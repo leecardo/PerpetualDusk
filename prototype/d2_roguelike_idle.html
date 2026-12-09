@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>庇护所编年史：暗黑2文字肉鸽挂机原型</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --d2-unique: #c7b377;
+      --d2-set: #22c55e;
+      --d2-rare: #facc15;
+      --d2-magic: #60a5fa;
+      --d2-craft: #fb923c;
+      --d2-eth: #9ca3af;
+      --d2-corrupt: #f87171;
+      --d2-fused: #c084fc;
+    }
+    body {
+      background-color: #0b0a09;
+      background-image:
+        radial-gradient(circle at 18% 0%, rgba(120, 35, 18, 0.16), transparent 42%),
+        radial-gradient(circle at 82% 10%, rgba(88, 28, 135, 0.14), transparent 40%);
+      color: #e7e5e4;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .gothic-title {
+      font-family: Georgia, "Noto Serif SC", "Songti SC", serif;
+      letter-spacing: 0.06em;
+    }
+    .mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .d2-card {
+      background: linear-gradient(180deg, rgba(24, 22, 20, 0.96) 0%, rgba(14, 13, 12, 0.98) 100%);
+      border: 1px solid #383129;
+      box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.06), 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    .d2-tooltip-box {
+      background: rgba(8, 8, 10, 0.96);
+      border: 1px solid #6b5b3e;
+      box-shadow: 0 0 0 1px #1c1917, 0 12px 32px rgba(0, 0, 0, 0.85);
+    }
+    .q-unique { color: var(--d2-unique); }
+    .q-set { color: var(--d2-set); }
+    .q-rare { color: var(--d2-rare); }
+    .q-magic { color: var(--d2-magic); }
+    .q-crafted, .q-rune { color: var(--d2-craft); }
+    .q-normal, .q-superior, .q-low_quality { color: #e5e7eb; }
+    .q-eth { color: var(--d2-eth); }
+    .q-corrupt { color: var(--d2-corrupt); }
+    .q-fused { color: var(--d2-fused); }
+    .tz-glow {
+      border-color: rgba(168, 85, 247, 0.65);
+      box-shadow: 0 0 14px rgba(147, 51, 234, 0.22);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #141210; }
+    ::-webkit-scrollbar-thumb { background: #443c32; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-900/60 selection:text-amber-100">
+
+  <header class="sticky top-0 z-30 border-b border-stone-800 bg-stone-950/95 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-900/80 to-red-950 border border-amber-600/50 flex items-center justify-center text-amber-300 font-bold gothic-title text-lg shadow">
+          ☬
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="gothic-title text-base sm:text-lg font-bold text-amber-200">庇护所编年史 · 暗黑II现代肉鸽挂机</h1>
+            <span id="hudTzBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-purple-950/90 border border-purple-600/60 text-purple-200 mono-num">TZ Lv.89</span>
+          </div>
+          <p id="hudHeroSub" class="text-xs text-stone-400 mono-num">冰雷女巫 Lv.89 · 25fps 帧级确定性引擎运行中</p>
+        </div>
+      </div>
+
+      <div id="hudBreakpoints" class="flex flex-wrap items-center gap-1.5 text-xs mono-num"></div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnTogglePause" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-amber-900/50 hover:bg-amber-800/60 border border-amber-600/50 text-amber-100 transition">
+          暂停挂机
+        </button>
+        <button id="btnCycleSpeed" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 mono-num transition">
+          1x (25fps)
+        </button>
+        <button id="btnOfflineSim" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-indigo-950/80 hover:bg-indigo-900/80 border border-indigo-600/50 text-indigo-200 transition">
+          离线2h模拟
+        </button>
+        <button id="btnCycleRenderTier" type="button" class="px-2.5 py-1.5 rounded text-xs font-semibold bg-purple-950/90 hover:bg-purple-900 border border-purple-500/60 text-purple-100 transition" title="快捷键 G：无缝热切换无头引擎挂载的表现层渲染器">
+          视图[G]: 纯文字
+        </button>
+        <button id="btnToggleAudio" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 transition">
+          音效: 关
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-3 pb-2 flex flex-wrap items-center justify-between gap-2 border-t border-stone-900/90 pt-2">
+      <nav id="mainTabNav" class="flex flex-wrap items-center gap-1">
+        <button type="button" data-tab="battle" class="tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60">
+          远征与25fps战场
+        </button>
+        <button type="button" data-tab="inventory" class="tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800 hover:bg-stone-800">
+          装备与通货抽屉
+        </button>
+        <button type="button" data-tab="workshop" class="tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800 hover:bg-stone-800">
+          赫拉迪姆现代工坊
+        </button>
+        <button type="button" data-tab="gambit" class="tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800 hover:bg-stone-800">
+          Gambit与异界星盘
+        </button>
+        <button type="button" data-tab="grail" class="tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800 hover:bg-stone-800">
+          圣杯图鉴与幻影码
+        </button>
+      </nav>
+
+      <div id="hudCurrencyStrip" class="flex flex-wrap items-center gap-2 text-xs mono-num text-stone-300"></div>
+    </div>
+  </header>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <div id="offlineModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="d2-card rounded-xl max-w-lg w-full p-5 border border-amber-700/60">
+      <div class="flex items-center justify-between border-b border-stone-800 pb-3 mb-3">
+        <h2 class="gothic-title text-base font-bold text-amber-200">蒙特卡洛离线挂机结算报告</h2>
+        <button id="btnCloseOfflineModal" type="button" class="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
+      </div>
+      <div id="offlineModalBody" class="space-y-2.5 text-xs text-stone-300"></div>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 space-y-3">
+
+    <section id="view-battle" class="space-y-3">
+      <div class="d2-card rounded-xl p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div>
+            <h2 class="gothic-title text-sm font-bold text-amber-200">肉鸽恐怖地带远征图（点击下一层分支推进，营地可安全入库）</h2>
+            <p class="text-xs text-stone-400">随身未撤离战利品：<span id="expeditionBagCount" class="text-amber-300 mono-num font-semibold">0</span> 件（若阵亡将遗失随身未存箱装备；符文与粉尘已直通永久抽屉永不掉落）</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnExtractToStash" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200 transition">
+              营地回城入库
+            </button>
+            <button id="btnSpawnPhantom" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-red-950/90 hover:bg-red-900 border border-red-600/60 text-red-200 transition">
+              召唤奈非天幻影乱入
+            </button>
+            <button id="btnNewExpedition" type="button" class="px-2.5 py-1.5 rounded text-xs font-medium bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 transition">
+              重置新远征轮次
+            </button>
+          </div>
+        </div>
+        <div id="roguelikeMapGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
+      </div>
+
+      <div id="visualStageWrapper" class="hidden d2-card rounded-xl p-3 space-y-2 border border-purple-700/60">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="stageTierBadge" class="px-2 py-0.5 rounded bg-purple-950 border border-purple-500/60 text-purple-200 font-bold mono-num">IRenderAdapter: FC 8-Bit</span>
+            <span class="text-stone-400">共享同一 25fps (40ms) 无头逻辑帧 · 60fps Alpha 插值平滑渲染（按 <kbd class="px-1.5 py-0.5 rounded bg-stone-800 text-amber-200 mono-num">G</kbd> 键实时热切换）</span>
+          </div>
+          <span id="stageTelemetry" class="text-[11px] mono-num text-amber-300">Stage 12×3 · α=0.00</span>
+        </div>
+        <div class="w-full overflow-hidden rounded-lg border border-stone-800 bg-black">
+          <canvas id="stageRenderCanvas" class="w-full h-52 block"></canvas>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-stone-800 pb-2">
+              <span class="gothic-title text-sm font-bold text-amber-200">奈非天与第二幕枪兵（25fps 帧进度）</span>
+              <span id="tickCounterBadge" class="text-[11px] mono-num text-stone-400">Tick #0 (0.0s)</span>
+            </div>
+            <div id="heroBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
+            <div id="mercBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
+          </div>
+
+          <div class="pt-2 border-t border-stone-800">
+            <div class="flex items-center justify-between text-xs text-stone-400 mb-1.5">
+              <span>赫拉迪姆腰带（Gambit 自动饮用，也可手动点击应急）</span>
+              <button id="btnRefillBelt" type="button" class="text-[11px] text-amber-300 hover:underline">补充药水</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button id="btnDrinkRejuv" type="button" class="px-2 py-1.5 rounded bg-purple-950/70 hover:bg-purple-900/80 border border-purple-600/50 text-purple-200 text-xs mono-num transition">
+                大紫 ×<span id="potCountRejuv">4</span>
+              </button>
+              <button id="btnDrinkHeal" type="button" class="px-2 py-1.5 rounded bg-red-950/70 hover:bg-red-900/80 border border-red-700/50 text-red-200 text-xs mono-num transition">
+                超红 ×<span id="potCountHeal">4</span>
+              </button>
+              <button id="btnDrinkMana" type="button" class="px-2 py-1.5 rounded bg-blue-950/70 hover:bg-blue-900/80 border border-blue-700/50 text-blue-200 text-xs mono-num transition">
+                超蓝 ×<span id="potCountMana">4</span>
+              </button>
+              <button id="btnFeedMerc" type="button" class="px-2 py-1.5 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-xs transition">
+                喂米山
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2 mb-2.5">
+              <div>
+                <h3 id="currentZoneTitle" class="gothic-title text-sm font-bold text-amber-200">当前区域：冰冷之原（恐怖地带）</h3>
+                <p id="currentZoneMod" class="text-[11px] text-purple-300">信念灵气与破免大板将实时折算怪物抗性</p>
+              </div>
+              <span id="dpsReadout" class="text-xs mono-num px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">实时 DPS: 0</span>
+            </div>
+            <div id="enemiesContainer" class="space-y-2"></div>
+          </div>
+
+          <div class="pt-2 border-t border-stone-800">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-stone-300">高信噪比战斗与掉落日志（已自动折叠普通平A）</span>
+              <button id="btnClearLog" type="button" class="text-[11px] text-stone-400 hover:text-stone-200">清空日志</button>
+            </div>
+            <div id="combatLogList" class="h-44 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-inventory" class="hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-5 space-y-3">
+          <div class="d2-card rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-stone-800 pb-2">
+              <h2 class="gothic-title text-sm font-bold text-amber-200">角色与米山穿戴装备（点击检视）</h2>
+              <label class="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer">
+                <input id="chkSunderCharm" type="checkbox" class="rounded border-stone-600 bg-stone-900 text-red-600" checked />
+                <span>携带破电免大板 (-72%自身电抗)</span>
+              </label>
+            </div>
+            <div id="equippedSlotsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+          <div id="itemInspectorBox" class="d2-tooltip-box rounded-xl p-4 text-center min-h-[250px] flex flex-col justify-between"></div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-3">
+          <div class="d2-card rounded-xl p-3.5">
+            <h3 class="gothic-title text-sm font-bold text-amber-200 mb-2">现代智能过滤器（Loot Filter · 掉落现场自动拆解为工艺粉尘）</h3>
+            <div class="flex flex-wrap items-center gap-4 text-xs text-stone-300">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="chkFilterWhite" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
+                <span>自动分解无孔白板/劣质底材</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="chkFilterMagic" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
+                <span>自动分解非4孔蓝装 (→奥术粉尘)</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="chkFilterRare" type="checkbox" class="rounded bg-stone-900 border-stone-600" />
+                <span>自动分解少于4词缀过渡黄装 (→铁匠碎块)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="d2-card rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+              <div class="flex items-center gap-2">
+                <button id="btnShowBagTab" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60">
+                  随身战利品 (<span id="bagCountLabel">0</span>/16)
+                </button>
+                <button id="btnShowStashTab" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700">
+                  赫拉迪姆永久箱 (<span id="stashCountLabel">0</span>)
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnIdentifyAll" type="button" class="px-2.5 py-1 rounded text-xs bg-indigo-950 hover:bg-indigo-900 border border-indigo-600/60 text-indigo-200">
+                  凯恩一键全鉴定
+                </button>
+                <button id="btnQuickDepositAll" type="button" class="px-2.5 py-1 rounded text-xs bg-emerald-950 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200">
+                  全部转入永久箱
+                </button>
+              </div>
+            </div>
+            <div id="inventoryItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="d2-card rounded-xl p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="gothic-title text-sm font-bold text-amber-200">无限堆叠通货抽屉（符文与工艺材料不占背包格，满3颗同号符文可向上合成）</h3>
+            </div>
+            <div id="currencyDrawerGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-workshop" class="hidden space-y-3">
+      <div class="d2-card rounded-xl p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5 mb-3">
+          <div class="flex flex-wrap items-center gap-1.5" id="workshopSubNav">
+            <button type="button" data-ws="runeword" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60">
+              1. 符文镶嵌与15#洗孔
+            </button>
+            <button type="button" data-ws="fp" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800">
+              2. FP锻造潜能工艺
+            </button>
+            <button type="button" data-ws="lp" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800">
+              3. LP暗金永恒吞噬
+            </button>
+            <button type="button" data-ws="corrupt" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-red-300 border border-stone-800">
+              4. 世界之石腐化祭坛
+            </button>
+          </div>
+          <span class="text-xs text-stone-400">所有工坊操作均直接读取永久箱与随身包内已鉴定物品</span>
+        </div>
+        <div id="workshopContentArea"></div>
+      </div>
+    </section>
+
+    <section id="view-gambit" class="hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 space-y-3">
+          <div class="border-b border-stone-800 pb-2">
+            <h2 class="gothic-title text-sm font-bold text-amber-200">Gambit 自动战斗战术触发链（按从上至下优先级实时短路判定）</h2>
+            <p class="text-xs text-stone-400">可随时开关规则、调整触发阈值或上移优先级，下一帧（40ms）立即生效</p>
+          </div>
+          <div id="gambitRulesList" class="space-y-2"></div>
+        </div>
+
+        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between border-b border-stone-800 pb-2">
+            <div>
+              <h2 class="gothic-title text-sm font-bold text-purple-200">庇护所异界星盘（Atlas 天赋树）</h2>
+              <p class="text-xs text-stone-400">定制你的专属刷宝农场生态（击败精英与魔神获取星盘点）</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-stone-400">可用星盘点：</span>
+              <span id="atlasPointsBadge" class="text-sm font-bold text-purple-300 mono-num">3</span>
+              <button id="btnResetAtlas" type="button" class="ml-2 text-[11px] px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">洗点</button>
+            </div>
+          </div>
+          <div id="atlasNodesList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-grail" class="hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between border-b border-stone-800 pb-2">
+            <div>
+              <h2 class="gothic-title text-sm font-bold text-amber-200">赫拉迪姆圣杯图鉴（Holy Grail · 实体化永久收集特权）</h2>
+              <p class="text-xs text-stone-400">首次掉落暗金或合成符文之语自动点亮，提供克制且实用的跨周目舒适度加成</p>
+            </div>
+            <span id="grailProgressBadge" class="text-xs mono-num px-2 py-1 rounded bg-amber-950/80 border border-amber-700/50 text-amber-200">进度 0/11</span>
+          </div>
+          <div id="grailBonusesSummary" class="p-2.5 rounded-lg bg-stone-900/90 border border-amber-900/50 text-xs text-amber-100 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          <div id="grailCollectionGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 space-y-3">
+          <div class="border-b border-stone-800 pb-2">
+            <h2 class="gothic-title text-sm font-bold text-red-200">异步联机 · 堕落奈非天幻影构建码（Build Code）</h2>
+            <p class="text-xs text-stone-400">将当前女巫配装与 Gambit 导出为分享码，或导入任意分享码召唤高爆率幻影强敌乱入战场</p>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <button id="btnExportBuildCode" type="button" class="px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 hover:bg-amber-800/70 border border-amber-600/60 text-amber-100">
+                生成并复制当前构建码
+              </button>
+              <button id="btnLoadPresetBuildCode" type="button" class="px-3 py-1.5 rounded text-xs bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200">
+                填入预设“满配电法幻影码”
+              </button>
+            </div>
+            <textarea id="txtBuildCode" rows="4" placeholder="在此粘贴 D2R-IDLE-... 构建分享码" class="w-full rounded-lg bg-black/80 border border-stone-700 p-2.5 text-xs mono-num text-amber-200 focus:outline-none focus:border-amber-500"></textarea>
+            <button id="btnChallengeBuildCode" type="button" class="w-full py-2 rounded-lg text-xs font-bold bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-100 transition">
+              解析构建码并召唤【堕落奈非天幻影】至当前战场！
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SoundFx = {
+      enabled: false,
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      playTone(freq, duration, type = 'sine', gainVal = 0.08, slideFreq = null) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideFreq) osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      runeDrop() {
+        this.playTone(1320, 0.14, 'triangle', 0.1);
+        setTimeout(() => this.playTone(1760, 0.25, 'sine', 0.09), 70);
+      },
+      uniqueDrop() {
+        this.playTone(293.66, 0.35, 'triangle', 0.12);
+        setTimeout(() => this.playTone(440, 0.45, 'sine', 0.1), 110);
+      },
+      socketClink() {
+        this.playTone(880, 0.09, 'square', 0.05, 440);
+      },
+      corruptSlam(bricked) {
+        if (bricked) {
+          this.playTone(150, 0.45, 'sawtooth', 0.12, 55);
+        } else {
+          this.playTone(523.25, 0.18, 'triangle', 0.1);
+          setTimeout(() => this.playTone(783.99, 0.38, 'triangle', 0.12), 90);
+        }
+      }
+    };
+
+    const STAT_LABELS = {
+      all_skills: '+ 所有技能等级',
+      sorceress_skills: '+ 法师技能等级',
+      faster_cast_rate: '% 快速施法速度 (FCR)',
+      increased_attack_speed: '% 攻击速度 (IAS)',
+      faster_hit_recovery: '% 快速打击恢复 (FHR)',
+      enhanced_defense_pct: '% 增强防御',
+      enhanced_damage_pct: '% 增强伤害 (ED)',
+      flat_defense: '+ 防御力',
+      all_resistances: '% 所有抗性',
+      lightning_resist: '% 闪电抗性',
+      fire_resist: '% 火焰抗性',
+      cold_resist: '% 冰冷抗性',
+      poison_resist: '% 毒素抗性',
+      magic_find: '% 更佳机会取得魔法装备 (MF)',
+      damage_reduced_pct: '% 物理伤害减少 (物免)',
+      enemy_light_res_pierce: '% 敌人闪电抗性削减',
+      conviction_aura_lvl: '级信念灵气 (装备赋予)',
+      meditation_aura_lvl: '级冥思灵气 (装备赋予)',
+      crushing_blow_pct: '% 压碎性打击 (CB)',
+      teleport_oskill: '+ 传送 (跨职业 Oskill)',
+      max_life: '+ 最大生命',
+      max_mana: '+ 最大法力',
+      strength: '+ 力量'
+    };
+
+    function formatStatLine(stat, val) {
+      if (stat === 'enemy_light_res_pierce') return `-${Math.abs(val)}% 敌人闪电抗性`;
+      if (stat === 'conviction_aura_lvl') return `装备时赋予 ${val} 级信念灵气 (-85%敌抗)`;
+      if (stat === 'meditation_aura_lvl') return `装备时赋予 ${val} 级冥思灵气 (高速回蓝)`;
+      if (stat === 'teleport_oskill') return `+${val} 传送 (全职业可用)`;
+      const sign = val >= 0 ? '+' : '';
+      const label = STAT_LABELS[stat] || stat;
+      if (label.startsWith('+ ')) return `${sign}${val} ${label.slice(2)}`;
+      return `${sign}${val}${label}`;
+    }
+
+    const BASES = {
+      oculus_base: { id: 'oculus_base', name: '涡流水晶', slot: 'weapon', subType: 'orb', qlvl: 50, magicLvl: 0, baseDamage: [18, 42], maxSoc: 3, canEth: true },
+      crystal_sword: { id: 'crystal_sword', name: '水晶剑', slot: 'weapon', subType: 'sword', qlvl: 11, magicLvl: 0, baseDamage: [5, 15], maxSoc: 4, canEth: true },
+      shako_base: { id: 'shako_base', name: '军帽', slot: 'helm', subType: 'helm', qlvl: 58, magicLvl: 0, baseDef: [98, 141], maxSoc: 2, canEth: true },
+      diadem: { id: 'diadem', name: '权冠', slot: 'helm', subType: 'circlet', qlvl: 85, magicLvl: 18, baseDef: [50, 60], maxSoc: 3, canEth: false },
+      archon_plate: { id: 'archon_plate', name: '执政官铠甲', slot: 'armor', subType: 'body_armor', qlvl: 84, magicLvl: 0, baseDef: [410, 524], maxSoc: 4, canEth: true },
+      serpentskin: { id: 'serpentskin', name: '海蛇皮甲', slot: 'armor', subType: 'body_armor', qlvl: 36, magicLvl: 0, baseDef: [111, 126], maxSoc: 2, canEth: true },
+      monarch: { id: 'monarch', name: '统治者大盾', slot: 'shield', subType: 'shield', qlvl: 72, magicLvl: 0, baseDef: [133, 148], maxSoc: 4, canEth: true },
+      giant_thresher: { id: 'giant_thresher', name: '巨长斧', slot: 'merc_weapon', subType: 'polearm', qlvl: 85, magicLvl: 0, baseDamage: [40, 114], wsm: -10, maxSoc: 4, canEth: true },
+      war_pike: { id: 'war_pike', name: '战枪(长矛类)', slot: 'merc_weapon', subType: 'spear', qlvl: 85, magicLvl: 0, baseDamage: [33, 178], wsm: 20, maxSoc: 4, canEth: true }
+    };
+
+    const RUNES = [
+      { id: 'rune_06_ith', order: 6, name: '6# 伊司 (Ith)', eff: { weapon: ['max_mana', 10], armor: ['max_mana', 15], shield: ['max_mana', 15] } },
+      { id: 'rune_07_tal', order: 7, name: '7# 塔尔 (Tal)', eff: { weapon: ['poison_resist', 20], armor: ['poison_resist', 30], shield: ['poison_resist', 35] } },
+      { id: 'rune_08_ral', order: 8, name: '8# 拉尔 (Ral)', eff: { weapon: ['fire_resist', 20], armor: ['fire_resist', 30], shield: ['fire_resist', 35] } },
+      { id: 'rune_09_ort', order: 9, name: '9# 欧特 (Ort)', eff: { weapon: ['lightning_resist', 20], armor: ['lightning_resist', 30], shield: ['lightning_resist', 35] } },
+      { id: 'rune_10_thul', order: 10, name: '10# 书尔 (Thul)', eff: { weapon: ['cold_resist', 20], armor: ['cold_resist', 30], shield: ['cold_resist', 35] } },
+      { id: 'rune_11_amn', order: 11, name: '11# 安姆 (Amn)', eff: { weapon: ['strength', 8], armor: ['flat_defense', 14], shield: ['flat_defense', 14] } },
+      { id: 'rune_12_sol', order: 12, name: '12# 索尔 (Sol)', eff: { weapon: ['enhanced_damage_pct', 20], armor: ['damage_reduced_pct', 3], shield: ['damage_reduced_pct', 3] } },
+      { id: 'rune_15_hel', order: 15, name: '15# 海尔 (Hel·洗孔专用)', eff: { weapon: ['strength', 10], armor: ['strength', 10], shield: ['strength', 10] } },
+      { id: 'rune_23_mal', order: 23, name: '23# 马尔 (Mal)', eff: { weapon: ['magic_find', 15], armor: ['all_resistances', 7], shield: ['all_resistances', 7] } },
+      { id: 'rune_24_ist', order: 24, name: '24# 伊司特 (Ist)', eff: { weapon: ['magic_find', 30], armor: ['magic_find', 25], shield: ['magic_find', 25] } },
+      { id: 'rune_30_ber', order: 30, name: '30# 贝 (Ber)', eff: { weapon: ['crushing_blow_pct', 20], armor: ['damage_reduced_pct', 8], shield: ['damage_reduced_pct', 8] } },
+      { id: 'rune_31_jah', order: 31, name: '31# 乔 (Jah)', eff: { weapon: ['enhanced_damage_pct', 25], armor: ['max_life', 50], shield: ['max_life', 50] } }
+    ];
+    const RUNE_MAP = Object.fromEntries(RUNES.map(r => [r.id, r]));
+
+    const RUNEWORDS = [
+      {
+        id: 'rw_spirit',
+        name: '精神 (Spirit)',
+        desc: '4孔剑/盾：7# Tal + 10# Thul + 9# Ort + 11# Amn',
+        allowedSubTypes: ['sword', 'shield'],
+        seq: ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'],
+        mods: [
+          ['all_skills', 2, 2],
+          ['faster_cast_rate', 25, 35],
+          ['faster_hit_recovery', 55, 55],
+          ['max_mana', 89, 112]
+        ]
+      },
+      {
+        id: 'rw_insight',
+        name: '眼光 (Insight)',
+        desc: '4孔长柄：8# Ral + 7# Tal + 9# Ort + 12# Sol',
+        allowedSubTypes: ['polearm'],
+        seq: ['rune_08_ral', 'rune_07_tal', 'rune_09_ort', 'rune_12_sol'],
+        mods: [
+          ['meditation_aura_lvl', 12, 17],
+          ['faster_cast_rate', 35, 35],
+          ['enhanced_damage_pct', 200, 260]
+        ]
+      },
+      {
+        id: 'rw_enigma',
+        name: '谜团 (Enigma)',
+        desc: '3孔胸甲：31# Jah + 6# Ith + 30# Ber',
+        allowedSubTypes: ['body_armor'],
+        seq: ['rune_31_jah', 'rune_06_ith', 'rune_30_ber'],
+        mods: [
+          ['all_skills', 2, 2],
+          ['teleport_oskill', 1, 1],
+          ['flat_defense', 750, 775],
+          ['magic_find', 65, 95],
+          ['strength', 45, 65]
+        ]
+      },
+      {
+        id: 'rw_infinity',
+        name: '无限 (Infinity)',
+        desc: '4孔长柄(长矛不可)：30# Ber + 23# Mal + 30# Ber + 24# Ist',
+        allowedSubTypes: ['polearm'],
+        seq: ['rune_30_ber', 'rune_23_mal', 'rune_30_ber', 'rune_24_ist'],
+        mods: [
+          ['conviction_aura_lvl', 12, 12],
+          ['enhanced_damage_pct', 255, 325],
+          ['enemy_light_res_pierce', 45, 55],
+          ['crushing_blow_pct', 40, 40]
+        ]
+      }
+    ];
+
+    const UNIQUES = [
+      {
+        id: 'uniq_shako',
+        name: '谐角之冠',
+        baseId: 'shako_base',
+        qlvl: 69,
+        mods: [['all_skills', 2, 2], ['damage_reduced_pct', 10, 10], ['magic_find', 50, 50], ['max_life', 110, 140], ['max_mana', 110, 140]]
+      },
+      {
+        id: 'uniq_griffon',
+        name: '格利风之眼',
+        baseId: 'diadem',
+        qlvl: 84,
+        mods: [['all_skills', 1, 1], ['faster_cast_rate', 25, 25], ['enemy_light_res_pierce', 15, 20], ['flat_defense', 100, 200]]
+      },
+      {
+        id: 'uniq_oculus',
+        name: '眼球 (The Oculus)',
+        baseId: 'oculus_base',
+        qlvl: 50,
+        mods: [['sorceress_skills', 3, 3], ['faster_cast_rate', 30, 30], ['all_resistances', 20, 20], ['magic_find', 50, 50]]
+      },
+      {
+        id: 'uniq_vipermagi',
+        name: '海蛇皮甲 (蛇魔法师之皮)',
+        baseId: 'serpentskin',
+        qlvl: 36,
+        mods: [['all_skills', 1, 1], ['faster_cast_rate', 30, 30], ['all_resistances', 20, 35], ['enhanced_defense_pct', 120, 120]]
+      },
+      {
+        id: 'uniq_stormshield',
+        name: '暴风之盾 (物免盾)',
+        baseId: 'monarch',
+        qlvl: 77,
+        mods: [['damage_reduced_pct', 35, 35], ['cold_resist', 60, 60], ['lightning_resist', 25, 25], ['strength', 30, 30]]
+      },
+      {
+        id: 'uniq_reapers',
+        name: '死神的丧钟',
+        baseId: 'giant_thresher',
+        qlvl: 83,
+        mods: [['enhanced_damage_pct', 190, 240], ['increased_attack_speed', 35, 35], ['crushing_blow_pct', 25, 25]]
+      }
+    ];
+
+    const AFFIX_POOL = [
+      { id: 'pfx_archangel', slot: 'prefix', name: '大天使之', group: 'sk', alvl: 75, sub: ['circlet', 'orb'], mods: [['sorceress_skills', 2, 2]] },
+      { id: 'pfx_prismatic', slot: 'prefix', name: '棱镜之', group: 'res', alvl: 42, sub: ['circlet', 'shield', 'body_armor', 'helm', 'orb'], mods: [['all_resistances', 15, 20]] },
+      { id: 'pfx_cruel', slot: 'prefix', name: '残忍之', group: 'ed', alvl: 56, sub: ['polearm', 'spear', 'sword'], mods: [['enhanced_damage_pct', 200, 295]] },
+      { id: 'pfx_saintly', slot: 'prefix', name: '神圣之', group: 'def', alvl: 40, sub: ['body_armor', 'helm', 'shield', 'circlet'], mods: [['enhanced_defense_pct', 110, 180]] },
+      { id: 'pfx_cobalt', slot: 'prefix', name: '深蓝之', group: 'mana', alvl: 30, sub: ['circlet', 'orb', 'helm', 'body_armor', 'shield'], mods: [['max_mana', 55, 95]] },
+      { id: 'sfx_magus', slot: 'suffix', name: '大法师', group: 'fcr', alvl: 29, sub: ['circlet', 'orb'], mods: [['faster_cast_rate', 20, 20]] },
+      { id: 'sfx_balance', slot: 'suffix', name: '平衡', group: 'fhr', alvl: 20, sub: ['body_armor', 'helm', 'shield', 'circlet'], mods: [['faster_hit_recovery', 17, 24]] },
+      { id: 'sfx_colossus', slot: 'suffix', name: '巨神', group: 'life', alvl: 55, sub: ['body_armor', 'helm', 'shield', 'circlet'], mods: [['max_life', 50, 85]] },
+      { id: 'sfx_fortune', slot: 'suffix', name: '好运', group: 'mf', alvl: 35, sub: ['circlet', 'helm', 'body_armor', 'shield', 'orb'], mods: [['magic_find', 20, 35]] },
+      { id: 'sfx_quickness', slot: 'suffix', name: '急速', group: 'ias', alvl: 46, sub: ['polearm', 'spear', 'sword'], mods: [['increased_attack_speed', 30, 40]] }
+    ];
+
+    const ATLAS_NODES = [
+      { id: 'at_tz_surge', name: '恐怖浪潮', maxRank: 3, desc: '每级使所有恐怖地带怪物等级 +2，暗金获得 LP 传奇潜能概率 +25%' },
+      { id: 'at_rune_echo', name: '高塔符文共鸣', maxRank: 3, desc: '每级使符文掉落率提升 35%，但怪物攻击速度 +12%' },
+      { id: 'at_worldstone', name: '世界之石裂隙', maxRank: 2, desc: '每级使精英金怪额外有 22% 概率掉落【世界之石碎片】' },
+      { id: 'at_pack_size', name: '地狱群落倍增', maxRank: 2, desc: '每级等效组队人数系数 +2（大幅压低 NoDrop 空掉率）' }
+    ];
+
+    function randInt(min, max) {
+      return min + Math.floor(Math.random() * (max - min + 1));
+    }
+
+    function uid(prefix = 'i') {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function calcSorcCastFrames(fcr, isLightning) {
+      const efcr = Math.min(75, Math.floor((Math.max(0, fcr) * 120) / (Math.max(0, fcr) + 120)));
+      const step = Math.floor((256 * (100 + efcr)) / 100);
+      if (isLightning) {
+        return Math.max(1, Math.ceil((256 * 19) / step));
+      }
+      return Math.max(1, Math.ceil((256 * 14) / step) - 1);
+    }
+
+    function calcSorcFhrFrames(fhr) {
+      const efhr = Math.floor((Math.max(0, fhr) * 120) / (Math.max(0, fhr) + 120));
+      const step = Math.floor((256 * (50 + efhr)) / 100);
+      return Math.max(1, Math.ceil((256 * 8) / step) - 1);
+    }
+
+    function calcMercJabFrames(ias, wsm) {
+      const dimIas = Math.floor((Math.max(0, ias) * 120) / (Math.max(0, ias) + 120));
+      const eias = Math.max(-85, Math.min(75, dimIas - (wsm || 0)));
+      const step = Math.max(38, Math.floor((256 * (100 + eias)) / 100));
+      return Math.max(4, Math.ceil((256 * 14) / step) - 1);
+    }
+
+    function probeNextBp(curVal, fn) {
+      const curF = fn(curVal);
+      for (let v = curVal + 1; v <= 300; v++) {
+        if (fn(v) < curF) return { curF, nextVal: v, diff: v - curVal };
+      }
+      return { curF, nextVal: null, diff: null };
+    }
+
+    function calcAlvl(ilvl, base) {
+      const cl = Math.max(1, Math.min(99, ilvl));
+      const eff = Math.max(cl, base.qlvl);
+      if (base.magicLvl > 0) return Math.min(99, eff + base.magicLvl);
+      const half = Math.floor(base.qlvl / 2);
+      return Math.max(1, Math.min(99, eff < 99 - half ? eff - half : 2 * eff - 99));
+    }
+
+    function calcEffectiveUniqueMf(mf) {
+      if (mf <= 10) return Math.max(0, mf);
+      return Math.floor((mf * 250) / (mf + 250));
+    }
+
+    const Game = {
+      paused: false,
+      speedMult: 1,
+      timerId: null,
+      activeTab: 'battle',
+      inventoryTab: 'bag',
+      workshopTab: 'runeword',
+      selectedItemUid: null,
+      wsSelectedHostUid: null,
+      wsSelectedDonorUid: null,
+      sunderEnabled: true,
+      filter: { ignoreWhite: true, salvageMagic: true, salvageLowRare: false },
+      atlasPoints: 3,
+      atlasRanks: { at_tz_surge: 1, at_rune_echo: 0, at_worldstone: 1, at_pack_size: 0 },
+      drawer: {
+        runes: {
+          rune_06_ith: 2, rune_07_tal: 4, rune_08_ral: 3, rune_09_ort: 4,
+          rune_10_thul: 3, rune_11_amn: 3, rune_12_sol: 2, rune_15_hel: 3,
+          rune_23_mal: 1, rune_24_ist: 1, rune_30_ber: 1, rune_31_jah: 1
+        },
+        materials: { arcane_dust: 48, blacksmith_shard: 18, worldstone_shard: 4, eternal_ember: 2 }
+      },
+      grail: {
+        uniques: new Set(['uniq_oculus', 'uniq_vipermagi']),
+        runewords: new Set(['rw_infinity']),
+        runes: new Set(['rune_07_tal', 'rune_09_ort', 'rune_10_thul', 'rune_11_amn', 'rune_15_hel', 'rune_30_ber'])
+      },
+      equipped: { weapon: null, helm: null, armor: null, shield: null, merc_weapon: null },
+      bag: [],
+      stash: [],
+      gambits: [
+        { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: true, threshold: 25, kind: 'evacuate' },
+        { id: 'g_rejuv', label: '女巫濒危秒喝腰带药水', enabled: true, threshold: 42, kind: 'self_heal', lastTick: -99 },
+        { id: 'g_merc', label: '米山残血自动喂药 (Shift+药水)', enabled: true, threshold: 38, kind: 'merc_heal', lastTick: -99 },
+        { id: 'g_lr', label: '目标仍处于电免时 → 切副手放【降低抵抗】诅咒 (-41%全抗)', enabled: true, threshold: 0, kind: 'curse_lr', lastTick: -99 },
+        { id: 'g_static', label: '精英血量高于阈值时 → 施放【静电立场】削血25% (地狱下限50%)', enabled: true, threshold: 55, kind: 'static_field' },
+        { id: 'g_cl', label: '存活敌人数 ≥ 2 时 → 施放【连锁闪电】群体清场', enabled: true, threshold: 2, kind: 'chain_light' },
+        { id: 'g_bolt', label: '单体目标 → 施放高伤【闪电束】点杀', enabled: true, threshold: 0, kind: 'light_bolt' }
+      ],
+      mapNodes: [],
+      currentNodeIndex: 0,
+      combat: {
+        tick: 0,
+        belt: { rejuv: 4, heal: 4, mana: 4 },
+        hero: { hp: 1480, maxHp: 1480, mana: 960, maxMana: 960, state: 'idle', skillName: '待命', elapsed: 0, actionF: 7, totalF: 12, fhrLeft: 0 },
+        merc: { hp: 2700, maxHp: 2700, state: 'idle', skillName: '双连戳刺', elapsed: 0, actionF: 5, totalF: 11, fhrLeft: 0 },
+        enemies: [],
+        logs: [],
+        recentDmgWindow: []
+      }
+    };
+
+    function createItemFromUnique(uniqId, identified = true, forceLp = null) {
+      const u = UNIQUES.find(x => x.id === uniqId);
+      const base = BASES[u.baseId];
+      const mods = u.mods.map(([stat, min, max]) => ({ stat, value: randInt(min, max), source: 'unique_set' }));
+      const lp = forceLp !== null ? forceLp : (Math.random() < 0.35 ? randInt(1, 2) : 0);
+      return finalizeItemDefenseAndDamage({
+        uid: uid('unq'), baseId: base.id, displayName: u.name, quality: 'unique', uniqueId: u.id,
+        ilvl: 87, alvl: calcAlvl(87, base), identified, ethereal: false, sockets: 0, socketedRunes: [],
+        affixIds: [], legendaryPotential: lp, isLegendaryFused: false, corrupted: false, corruptionTag: '', modifiers: mods
+      });
+    }
+
+    function createRareItem(baseId, ilvl = 87, identified = true, minAffixes = 4) {
+      const base = BASES[baseId];
+      const alvl = calcAlvl(ilvl, base);
+      const count = randInt(minAffixes, 5);
+      const usedGroups = new Set();
+      const chosenAffixes = [];
+      let pCount = 0, sCount = 0;
+      const eligible = AFFIX_POOL.filter(a => a.alvl <= alvl && a.sub.includes(base.subType));
+      const shuffled = [...eligible].sort(() => Math.random() - 0.5);
+      for (const afx of shuffled) {
+        if (chosenAffixes.length >= count) break;
+        if (usedGroups.has(afx.group)) continue;
+        if (afx.slot === 'prefix' && pCount >= 3) continue;
+        if (afx.slot === 'suffix' && sCount >= 3) continue;
+        chosenAffixes.push(afx);
+        usedGroups.add(afx.group);
+        if (afx.slot === 'prefix') pCount++; else sCount++;
+      }
+      const mods = [];
+      for (const afx of chosenAffixes) {
+        for (const [stat, min, max] of afx.mods) {
+          mods.push({ stat, value: randInt(min, max), source: 'affix' });
+        }
+      }
+      const pNames = ['风暴', '毁灭', '骸骨', '恶魔', '乌鸦', '痛苦'];
+      const sNames = ['王冠', '纹章', '外壳', '之握', '印记', '咆哮'];
+      const title = pNames[randInt(0, pNames.length - 1)] + sNames[randInt(0, sNames.length - 1)] + ' ' + base.name;
+      return finalizeItemDefenseAndDamage({
+        uid: uid('rar'), baseId: base.id, displayName: title, quality: 'rare', ilvl, alvl, identified,
+        ethereal: base.canEth && Math.random() < 0.06, sockets: 0, socketedRunes: [],
+        affixIds: chosenAffixes.map(a => a.id), forgingPotential: randInt(26, 40) + getGrailBonuses().bonusFp,
+        corrupted: false, corruptionTag: '', modifiers: mods
+      });
+    }
+
+    function createSocketedBase(baseId, sockets, quality = 'normal', ethereal = false) {
+      const base = BASES[baseId];
+      const mods = [];
+      let name = base.name;
+      if (quality === 'superior') {
+        name = '超强的 ' + base.name;
+        mods.push({ stat: base.baseDef ? 'enhanced_defense_pct' : 'enhanced_damage_pct', value: 15, source: 'base_superior' });
+      } else if (quality === 'magic') {
+        name = '珠宝匠之 ' + base.name + '·巨神';
+        mods.push({ stat: 'max_life', value: 58, source: 'affix' });
+      }
+      return finalizeItemDefenseAndDamage({
+        uid: uid('bas'), baseId: base.id, displayName: name, quality, ilvl: 87, alvl: calcAlvl(87, base),
+        identified: true, ethereal, sockets, socketedRunes: [], affixIds: [], corrupted: false, corruptionTag: '', modifiers: mods
+      });
+    }
+
+    function finalizeItemDefenseAndDamage(item) {
+      const base = BASES[item.baseId];
+      if (!base) return item;
+      if (base.baseDef) {
+        const ed = item.modifiers.filter(m => m.stat === 'enhanced_defense_pct').reduce((s, m) => s + m.value, 0);
+        const flat = item.modifiers.filter(m => m.stat === 'flat_defense').reduce((s, m) => s + m.value, 0);
+        let raw = ed > 0 ? base.baseDef[1] + 1 : (item.rawDefRoll || randInt(base.baseDef[0], base.baseDef[1]));
+        item.rawDefRoll = raw;
+        if (item.ethereal) raw = Math.floor(raw * 1.5);
+        item.defense = Math.floor((raw * (100 + ed)) / 100) + flat;
+      }
+      if (base.baseDamage) {
+        const ed = item.modifiers.filter(m => m.stat === 'enhanced_damage_pct').reduce((s, m) => s + m.value, 0);
+        let [mn, mx] = base.baseDamage;
+        if (item.ethereal) { mn = Math.floor(mn * 1.5); mx = Math.floor(mx * 1.5); }
+        item.weaponDamage = [Math.floor((mn * (100 + ed)) / 100), Math.floor((mx * (100 + ed)) / 100)];
+      }
+      return item;
+    }
+
+    function socketRuneIntoItem(host, runeId, silent = false) {
+      if (host.corrupted) {
+        if (!silent) showToast('已腐化装备结构已封锁，无法更改镶嵌', 'error');
+        return false;
+      }
+      if (host.sockets <= 0 || host.socketedRunes.length >= host.sockets) {
+        if (!silent) showToast('该装备已无空闲插槽（可用 15# Hel 洗孔）', 'error');
+        return false;
+      }
+      if ((Game.drawer.runes[runeId] || 0) <= 0) {
+        if (!silent) showToast('通货抽屉中该符文库存不足', 'error');
+        return false;
+      }
+      const rune = RUNE_MAP[runeId];
+      const base = BASES[host.baseId];
+      Game.drawer.runes[runeId] -= 1;
+      host.socketedRunes.push(runeId);
+      const slotType = base.slot === 'shield' ? 'shield' : (base.baseDamage ? 'weapon' : 'armor');
+      const [rStat, rVal] = rune.eff[slotType];
+      host.modifiers.push({ stat: rStat, value: rVal, source: 'socketable' });
+      SoundFx.socketClink();
+
+      if (host.socketedRunes.length === host.sockets) {
+        if (host.quality === 'normal' || host.quality === 'superior') {
+          const matchedRw = RUNEWORDS.find(rw =>
+            rw.seq.length === host.sockets &&
+            rw.allowedSubTypes.includes(base.subType) &&
+            rw.seq.every((rid, idx) => rid === host.socketedRunes[idx])
+          );
+          if (matchedRw) {
+            host.activeRunewordId = matchedRw.id;
+            host.displayName = `${matchedRw.name} [${base.name}]`;
+            for (const [st, mn, mx] of matchedRw.mods) {
+              host.modifiers.push({ stat: st, value: randInt(mn, mx), source: 'runeword' });
+            }
+            Game.grail.runewords.add(matchedRw.id);
+            finalizeItemDefenseAndDamage(host);
+            SoundFx.uniqueDrop();
+            if (!silent) showToast(`符文之语觉醒：成功合成【${matchedRw.name}】！`, 'gold');
+            return true;
+          } else if (!silent) {
+            showToast('插槽已镶满，但底材类型或符文顺序未匹配任何符文之语！', 'warn');
+          }
+        } else if (!silent) {
+          showToast('原版铁律触发：蓝色魔法/稀有装备即使孔数与顺序正确，也绝不会激活符文之语！', 'error');
+        }
+      }
+      finalizeItemDefenseAndDamage(host);
+      return true;
+    }
+
+    function unsocketWithHel(host) {
+      if (host.corrupted) { showToast('已腐化装备无法洗孔', 'error'); return; }
+      if (host.socketedRunes.length === 0) { showToast('该装备孔内没有镶嵌物', 'warn'); return; }
+      if ((Game.drawer.runes.rune_15_hel || 0) <= 0) { showToast('缺少 15# 海尔 (Hel) 符文', 'error'); return; }
+      Game.drawer.runes.rune_15_hel -= 1;
+      host.socketedRunes = [];
+      host.activeRunewordId = null;
+      host.modifiers = host.modifiers.filter(m => m.source !== 'socketable' && m.source !== 'runeword');
+      const base = BASES[host.baseId];
+      host.displayName = host.quality === 'superior' ? '超强的 ' + base.name : base.name;
+      finalizeItemDefenseAndDamage(host);
+      SoundFx.socketClink();
+      showToast(`已消耗 15# Hel 洗空【${host.displayName}】插槽，可重新冲击满变符文之语！`, 'info');
+    }
+
+    function initStarterLoadout() {
+      Game.equipped.weapon = createItemFromUnique('uniq_oculus', true, 1);
+      Game.equipped.armor = createItemFromUnique('uniq_vipermagi', true, 2);
+      Game.equipped.helm = createRareItem('diadem', 88, true, 4);
+      const spiritShield = createSocketedBase('monarch', 4, 'normal', false);
+      Game.drawer.runes.rune_07_tal += 1;
+      Game.drawer.runes.rune_10_thul += 1;
+      Game.drawer.runes.rune_09_ort += 1;
+      Game.drawer.runes.rune_11_amn += 1;
+      socketRuneIntoItem(spiritShield, 'rune_07_tal', true);
+      socketRuneIntoItem(spiritShield, 'rune_10_thul', true);
+      socketRuneIntoItem(spiritShield, 'rune_09_ort', true);
+      socketRuneIntoItem(spiritShield, 'rune_11_amn', true);
+      Game.equipped.shield = spiritShield;
+
+      const infinityPolearm = createSocketedBase('giant_thresher', 4, 'superior', true);
+      infinityPolearm.activeRunewordId = 'rw_infinity';
+      infinityPolearm.socketedRunes = ['rune_30_ber', 'rune_23_mal', 'rune_30_ber', 'rune_24_ist'];
+      infinityPolearm.displayName = '无限 (Infinity) [无形巨长斧]';
+      infinityPolearm.modifiers.push(
+        { stat: 'conviction_aura_lvl', value: 12, source: 'runeword' },
+        { stat: 'enhanced_damage_pct', value: 305, source: 'runeword' },
+        { stat: 'enemy_light_res_pierce', value: 51, source: 'runeword' },
+        { stat: 'crushing_blow_pct', value: 40, source: 'runeword' }
+      );
+      finalizeItemDefenseAndDamage(infinityPolearm);
+      Game.equipped.merc_weapon = infinityPolearm;
+
+      const unidShako = createItemFromUnique('uniq_shako', false, 2);
+      const enigmaBase = createSocketedBase('archon_plate', 3, 'superior', false);
+      const blankMonarch = createSocketedBase('monarch', 4, 'normal', false);
+      const trapBlueMonarch = createSocketedBase('monarch', 4, 'magic', false);
+      const craftDiadem = createRareItem('diadem', 90, true, 4);
+      Game.stash.push(unidShako, enigmaBase, blankMonarch, craftDiadem, trapBlueMonarch);
+      Game.selectedItemUid = unidShako.uid;
+      Game.wsSelectedHostUid = enigmaBase.uid;
+    }
+    function getGrailBonuses() {
+      const uCount = Game.grail.uniques.size;
+      const rwCount = Game.grail.runewords.size;
+      const rCount = Game.grail.runes.size;
+      return {
+        totalUnlocked: uCount + rwCount,
+        freeId: uCount >= 2,
+        bonusFp: (uCount + rwCount) * 2,
+        lpMult: Number((1 + uCount * 0.15 + Game.atlasRanks.at_tz_surge * 0.25).toFixed(2)),
+        bonusMf: uCount * 8 + rwCount * 10,
+        maxOfflineHrs: 8 + Math.floor((uCount + rwCount + rCount) / 2)
+      };
+    }
+
+    function getHeroAggregatedStats() {
+      const st = {
+        all_skills: 0, sorceress_skills: 0, faster_cast_rate: 20, faster_hit_recovery: 5,
+        lightning_resist: 75, all_resistances: 0, magic_find: 80 + getGrailBonuses().bonusMf,
+        damage_reduced_pct: 8, enemy_light_res_pierce: 0, max_life: 0, max_mana: 0
+      };
+      for (const slot of ['weapon', 'helm', 'armor', 'shield']) {
+        const it = Game.equipped[slot];
+        if (!it || !it.identified) continue;
+        for (const m of it.modifiers) st[m.stat] = (st[m.stat] || 0) + m.value;
+      }
+      st.lightning_resist = Math.min(75, 45 + st.all_resistances + (st.lightning_resist - 75));
+      if (Game.sunderEnabled) st.lightning_resist -= 72;
+      st.maxHp = 1150 + st.max_life * 2;
+      st.maxMana = 720 + st.max_mana * 2;
+      return st;
+    }
+
+    function getMercAggregatedStats() {
+      const wep = Game.equipped.merc_weapon;
+      const st = { increased_attack_speed: 45, conviction_aura_lvl: 0, meditation_aura_lvl: 0, crushing_blow_pct: 0, wsm: -10, dmg: [180, 420] };
+      if (wep && wep.identified) {
+        const base = BASES[wep.baseId];
+        st.wsm = base.wsm || 0;
+        if (wep.weaponDamage) st.dmg = [wep.weaponDamage[0] + 120, wep.weaponDamage[1] + 240];
+        for (const m of wep.modifiers) st[m.stat] = (st[m.stat] || 0) + m.value;
+      }
+      return st;
+    }
+
+    function buildExpeditionMap() {
+      const tzBoost = Game.atlasRanks.at_tz_surge * 2;
+      Game.mapNodes = [
+        { idx: 0, name: '冰冷之原 · 恐怖地带', type: 'tz', lvl: 87 + tzBoost, mod: '暗金 LP 潜能率翻倍 · 精英掉世界之石碎片' },
+        { idx: 1, name: '遗忘高塔 · 第五层', type: 'rune', lvl: 85 + tzBoost, mod: '女伯爵秘藏：高号符文掉落权重 ×2.5' },
+        { idx: 2, name: '混沌避难所 · 封印金怪群', type: 'elite', lvl: 88 + tzBoost, mod: '顽固闪电强化金怪 (120%原始电抗)' },
+        { idx: 3, name: '赫拉迪姆先祖营地', type: 'camp', lvl: 85, mod: '点击自动将随身战利品安全存入永久箱并补满腰带' },
+        { idx: 4, name: '世界之石大殿 · 巴尔王座', type: 'boss', lvl: 91 + tzBoost, mod: '终局魔神：必掉永恒余烬与高阶 TC87 战利品' }
+      ];
+      Game.currentNodeIndex = 0;
+      spawnWaveForCurrentNode();
+    }
+
+    function spawnWaveForCurrentNode(customPhantom = null) {
+      const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+      if (customPhantom) {
+        Game.combat.enemies = [customPhantom];
+        pushLog(`警告：异步构建入侵！【${customPhantom.name}】携带玩家战术乱入战场！`, 'q-corrupt font-bold');
+        return;
+      }
+      if (node.type === 'boss') {
+        Game.combat.enemies = [{
+          uid: uid('mob'), name: '毁灭之王·巴尔 (地狱魔神)', isBoss: true, isElite: true, lvl: node.lvl,
+          hp: 36000, maxHp: 36000, rawLightRes: 115, physRes: 50, atkDmg: [210, 360], elapsed: 0, totalF: 17, lowerResistTicks: 0
+        }];
+      } else {
+        const eliteLightRes = node.type === 'elite' ? 122 : 108;
+        Game.combat.enemies = [
+          {
+            uid: uid('mob'), name: node.type === 'rune' ? '遗忘女伯爵 (符文领主)' : '闪电强化·死神领主 (金怪)',
+            isBoss: false, isElite: true, lvl: node.lvl, hp: 19500, maxHp: 19500, rawLightRes: eliteLightRes,
+            physRes: 35, atkDmg: [165, 290], elapsed: 0, totalF: 16, lowerResistTicks: 0
+          },
+          {
+            uid: uid('mob'), name: '地狱死神侍从 A', isBoss: false, isElite: false, lvl: node.lvl - 2,
+            hp: 7800, maxHp: 7800, rawLightRes: 105, physRes: 20, atkDmg: [95, 165], elapsed: 0, totalF: 19, lowerResistTicks: 0
+          },
+          {
+            uid: uid('mob'), name: '地狱死神侍从 B', isBoss: false, isElite: false, lvl: node.lvl - 2,
+            hp: 7800, maxHp: 7800, rawLightRes: 65, physRes: 20, atkDmg: [95, 165], elapsed: 0, totalF: 19, lowerResistTicks: 0
+          }
+        ];
+      }
+    }
+
+    function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats) {
+      let baseRes = enemy.rawLightRes;
+      let sunderApplied = false;
+      if (Game.sunderEnabled && baseRes >= 100) { baseRes = 95; sunderApplied = true; }
+      const convPierce = mercStats.conviction_aura_lvl > 0 && Game.combat.merc.hp > 0 ? Math.min(150, 25 + mercStats.conviction_aura_lvl * 5) : 0;
+      const lrPierce = enemy.lowerResistTicks > 0 ? 41 : 0;
+      const auraCurseSum = convPierce + lrPierce;
+      let working = baseRes;
+      let brokenByAura = false;
+      if (baseRes >= 100) {
+        working = baseRes - Math.floor(auraCurseSum / 5);
+        if (working >= 100) return { res: working, immune: true, sunderApplied: false, brokenByAura: false };
+        brokenByAura = true;
+      } else if (sunderApplied) {
+        working = baseRes - Math.floor(auraCurseSum / 5);
+      } else {
+        working = baseRes - auraCurseSum;
+      }
+      const gearPierce = heroStats.enemy_light_res_pierce || 0;
+      working = Math.max(-100, Math.min(99, working - gearPierce));
+      return { res: working, immune: false, sunderApplied, brokenByAura };
+    }
+
+    function stepSingleTick() {
+      if (Game.paused) return;
+      const c = Game.combat;
+      c.tick += 1;
+      StageBridge.notifyTick();
+      const heroStats = getHeroAggregatedStats();
+      const mercStats = getMercAggregatedStats();
+      c.hero.maxHp = heroStats.maxHp;
+      c.hero.maxMana = heroStats.maxMana;
+      if (c.hero.hp > c.hero.maxHp) c.hero.hp = c.hero.maxHp;
+
+      const medBonus = (mercStats.meditation_aura_lvl > 0 && c.merc.hp > 0) ? 3.4 : 0.8;
+      c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + medBonus);
+
+      for (const e of c.enemies) {
+        if (e.hp > 0 && e.lowerResistTicks > 0) e.lowerResistTicks -= 1;
+      }
+
+      const aliveEnemies = c.enemies.filter(e => e.hp > 0);
+      if (aliveEnemies.length === 0) {
+        spawnWaveForCurrentNode();
+        return;
+      }
+
+      for (const g of Game.gambits) {
+        if (!g.enabled) continue;
+        if (g.kind === 'evacuate') {
+          const hpPct = (c.hero.hp / c.hero.maxHp) * 100;
+          if (hpPct < g.threshold && c.belt.rejuv <= 0 && c.belt.heal <= 0) {
+            extractBagToStash(true);
+            c.hero.hp = c.hero.maxHp;
+            c.hero.mana = c.hero.maxMana;
+            c.merc.hp = c.merc.maxHp;
+            c.belt = { rejuv: 4, heal: 4, mana: 4 };
+            return;
+          }
+        } else if (g.kind === 'self_heal' && c.tick - (g.lastTick || -99) >= 18) {
+          if ((c.hero.hp / c.hero.maxHp) * 100 < g.threshold) {
+            if (drinkBeltPotion('hero', 'rejuv')) {
+              g.lastTick = c.tick;
+              pushLog(`Gambit【${g.label}】触发：瞬间恢复女巫生命法力！`, 'text-purple-300');
+            }
+          }
+        } else if (g.kind === 'merc_heal' && c.merc.hp > 0 && c.tick - (g.lastTick || -99) >= 20) {
+          if ((c.merc.hp / c.merc.maxHp) * 100 < g.threshold) {
+            if (drinkBeltPotion('merc', 'rejuv')) {
+              g.lastTick = c.tick;
+              pushLog(`Gambit【${g.label}】触发：给米山喂下救命药水！`, 'text-amber-300');
+            }
+          }
+        }
+      }
+
+      if (c.hero.fhrLeft > 0) {
+        c.hero.fhrLeft -= 1;
+      } else {
+        if (c.hero.state === 'idle') {
+          const chosen = pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats);
+          if (chosen) {
+            const isLight = chosen.kind === 'chain_light' || chosen.kind === 'light_bolt';
+            const totalF = calcSorcCastFrames(heroStats.faster_cast_rate, isLight);
+            const actionF = Math.max(1, Math.floor(totalF * 0.48));
+            c.hero.state = 'casting';
+            c.hero.skillKind = chosen.kind;
+            c.hero.skillName = chosen.name;
+            c.hero.elapsed = 0;
+            c.hero.totalF = totalF;
+            c.hero.actionF = actionF;
+            c.hero.fired = false;
+            c.hero.mana = Math.max(0, c.hero.mana - chosen.mana);
+          }
+        }
+        if (c.hero.state === 'casting') {
+          c.hero.elapsed += 1;
+          if (!c.hero.fired && c.hero.elapsed >= c.hero.actionF) {
+            c.hero.fired = true;
+            executeHeroSkill(c.hero.skillKind, aliveEnemies, heroStats, mercStats);
+          }
+          if (c.hero.elapsed >= c.hero.totalF) c.hero.state = 'idle';
+        }
+      }
+
+      if (c.merc.hp > 0) {
+        if (c.merc.fhrLeft > 0) {
+          c.merc.fhrLeft -= 1;
+        } else {
+          c.merc.totalF = calcMercJabFrames(mercStats.increased_attack_speed, mercStats.wsm);
+          c.merc.actionF = Math.max(1, Math.floor(c.merc.totalF * 0.45));
+          c.merc.elapsed += 1;
+          if (c.merc.elapsed === c.merc.actionF) {
+            const target = aliveEnemies[0];
+            if (target && target.hp > 0) {
+              let dmg = randInt(mercStats.dmg[0], mercStats.dmg[1]);
+              if (Math.random() * 100 < (mercStats.crushing_blow_pct || 0)) {
+                dmg += Math.floor(target.hp / (target.isBoss ? 8 : 4));
+              }
+              dmg = Math.max(1, Math.floor(dmg * (1 - target.physRes / 100)));
+              damageEnemy(target, dmg, heroStats);
+            }
+          }
+          if (c.merc.elapsed >= c.merc.totalF) c.merc.elapsed = 0;
+        }
+      }
+
+      const speedFactor = 1 + Game.atlasRanks.at_rune_echo * 0.12;
+      for (const e of aliveEnemies) {
+        if (e.hp <= 0) continue;
+        e.elapsed += speedFactor;
+        if (e.elapsed >= e.totalF) {
+          e.elapsed = 0;
+          const hitMerc = c.merc.hp > 0 && Math.random() < 0.72;
+          let raw = randInt(e.atkDmg[0], e.atkDmg[1]);
+          if (hitMerc) {
+            c.merc.hp = Math.max(0, c.merc.hp - raw);
+            if (c.merc.hp === 0) {
+              pushLog('佣兵米山力战倒下（信念灵气暂时中断，3秒后营地复活）！', 'text-red-400');
+              setTimeout(() => { Game.combat.merc.hp = Game.combat.merc.maxHp; }, 3000);
+            }
+          } else {
+            const dr = Math.min(50, heroStats.damage_reduced_pct || 0);
+            const resPenaltyMult = heroStats.lightning_resist < 20 ? 1.25 : 1.0;
+            const finalDmg = Math.max(1, Math.floor(raw * (1 - dr / 100) * resPenaltyMult));
+            c.hero.hp = Math.max(0, c.hero.hp - finalDmg);
+            if (c.hero.hp <= 0) { handleHeroDefeat(); return; }
+            if (finalDmg >= c.hero.maxHp / 12 && Math.random() < 0.45) {
+              const fhrF = calcSorcFhrFrames(heroStats.faster_hit_recovery);
+              const interrupted = c.hero.state === 'casting' && !c.hero.fired;
+              c.hero.fhrLeft = fhrF;
+              c.hero.state = 'idle';
+              if (interrupted) pushLog(`受击重创 (-${finalDmg} HP) 触发 ${fhrF} 帧硬直，女巫施法前摇被打断！`, 'text-orange-300');
+            }
+          }
+        }
+      }
+
+      const cutoff = c.tick - 125;
+      while (c.recentDmgWindow.length > 0 && c.recentDmgWindow[0].tick < cutoff) c.recentDmgWindow.shift();
+    }
+
+    function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
+      const primary = aliveEnemies[0];
+      const resInfo = calcEnemyEffectiveLightRes(primary, heroStats, mercStats);
+      for (const g of Game.gambits) {
+        if (!g.enabled) continue;
+        if (g.kind === 'curse_lr') {
+          if (resInfo.immune && primary.lowerResistTicks <= 0 && Game.combat.hero.mana >= 20) return { kind: 'curse_lr', name: '副手聚气·降低抵抗', mana: 20 };
+        } else if (g.kind === 'static_field') {
+          if (primary.isElite && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > g.threshold && Game.combat.hero.mana >= 9) return { kind: 'static_field', name: '静电立场', mana: 9 };
+        } else if (g.kind === 'chain_light') {
+          if (aliveEnemies.length >= g.threshold && Game.combat.hero.mana >= 26) return { kind: 'chain_light', name: '连锁闪电', mana: 26 };
+        } else if (g.kind === 'light_bolt') {
+          if (Game.combat.hero.mana >= 16) return { kind: 'light_bolt', name: '闪电束', mana: 16 };
+        }
+      }
+      return { kind: 'light_bolt', name: '基础电火花', mana: 0 };
+    }
+
+    function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
+      const skillBonus = (heroStats.all_skills || 0) + (heroStats.sorceress_skills || 0);
+      const mult = 1 + skillBonus * 0.22;
+      if (kind === 'curse_lr') {
+        for (const e of aliveEnemies) e.lowerResistTicks = 25 * 20;
+        pushLog('切换副手聚气魔杖施放【降低抵抗】(-41%全抗)，协同信念灵气强行撕裂闪电免疫！', 'text-purple-300');
+        return;
+      }
+      if (kind === 'static_field') {
+        for (const e of aliveEnemies) {
+          const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+          if (ri.immune) continue;
+          const floorHp = Math.ceil(e.maxHp * 0.5);
+          if (e.hp > floorHp) {
+            const cut = Math.max(1, Math.floor(e.hp * 0.25 * (1 - ri.res / 100)));
+            const dealt = e.hp - Math.max(floorHp, e.hp - cut);
+            e.hp -= dealt;
+            Game.combat.recentDmgWindow.push({ tick: Game.combat.tick, dmg: dealt });
+          }
+        }
+        return;
+      }
+      if (kind === 'chain_light') {
+        for (const e of aliveEnemies) {
+          const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+          if (ri.immune) continue;
+          const raw = Math.floor(randInt(120, 1850) * mult);
+          damageEnemy(e, Math.max(1, Math.floor(raw * (1 - ri.res / 100))), heroStats);
+        }
+      } else {
+        const target = aliveEnemies[0];
+        if (!target) return;
+        const ri = calcEnemyEffectiveLightRes(target, heroStats, mercStats);
+        if (ri.immune) return;
+        const raw = Math.floor(randInt(90, 3400) * mult);
+        damageEnemy(target, Math.max(1, Math.floor(raw * (1 - ri.res / 100))), heroStats);
+      }
+    }
+
+    function damageEnemy(enemy, dmg, heroStats) {
+      if (enemy.hp <= 0) return;
+      const actual = Math.min(enemy.hp, dmg);
+      enemy.hp -= actual;
+      Game.combat.recentDmgWindow.push({ tick: Game.combat.tick, dmg: actual });
+      if (enemy.hp <= 0) onMonsterKilled(enemy, heroStats);
+    }
+
+    function onMonsterKilled(enemy, heroStats) {
+      const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+      if (enemy.isBoss) {
+        Game.drawer.materials.eternal_ember += 1;
+        Game.atlasPoints += 1;
+        pushLog(`讨伐魔神【${enemy.name}】成功！获得【永恒余烬 +1】与【异界星盘点 +1】！`, 'q-fused font-bold');
+      }
+      const wsChance = (enemy.isElite ? 0.16 : 0.03) + Game.atlasRanks.at_worldstone * 0.22;
+      if (Math.random() < wsChance) {
+        Game.drawer.materials.worldstone_shard += 1;
+        pushLog(`裂隙共鸣：【${enemy.name}】掉落了【世界之石碎片 ×1】！`, 'q-corrupt');
+      }
+      const runeChance = (node.type === 'rune' ? 0.55 : 0.22) * (1 + Game.atlasRanks.at_rune_echo * 0.35);
+      if (Math.random() < runeChance) {
+        const weights = [20, 26, 22, 22, 18, 16, 12, 10, 4, 3, 1.4, 1.1];
+        const sum = weights.reduce((a, b) => a + b, 0);
+        let r = Math.random() * sum;
+        let picked = RUNES[0];
+        for (let i = 0; i < RUNES.length; i++) {
+          if (r < weights[i]) { picked = RUNES[i]; break; }
+          r -= weights[i];
+        }
+        Game.drawer.runes[picked.id] = (Game.drawer.runes[picked.id] || 0) + 1;
+        Game.grail.runes.add(picked.id);
+        SoundFx.runeDrop();
+        pushLog(`符文落地：【${picked.name}】已自动收入无限通货抽屉！`, 'q-rune font-semibold');
+      }
+      const noDropProb = Math.pow(0.42, 1 + Game.atlasRanks.at_pack_size * 2 + (enemy.isElite ? 2 : 0));
+      if (Math.random() < noDropProb) return;
+
+      const baseKeys = Object.keys(BASES);
+      const baseId = baseKeys[randInt(0, baseKeys.length - 1)];
+      const base = BASES[baseId];
+      const effUniqueMf = calcEffectiveUniqueMf(heroStats.magic_find || 0);
+      const uniqueChance = (enemy.isElite ? 0.085 : 0.025) * (1 + effUniqueMf / 100);
+      const rareChance = 0.26 * (1 + (heroStats.magic_find || 0) / 300);
+      const roll = Math.random();
+      let dropped = null;
+
+      if (roll < uniqueChance) {
+        const matchUniq = UNIQUES.find(u => u.baseId === baseId && u.qlvl <= enemy.lvl);
+        if (matchUniq) {
+          const lpBonus = getGrailBonuses().lpMult * (node.type === 'tz' ? 1.5 : 1);
+          const lpRoll = Math.random();
+          const lp = lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0;
+          dropped = createItemFromUnique(matchUniq.id, false, lp);
+          Game.grail.uniques.add(matchUniq.id);
+          SoundFx.uniqueDrop();
+        } else {
+          dropped = createRareItem(baseId, enemy.lvl, false, 4);
+        }
+      } else if (roll < uniqueChance + rareChance) {
+        dropped = createRareItem(baseId, enemy.lvl, false, 3);
+      } else if (roll < 0.76) {
+        if (Game.filter.salvageMagic) {
+          Game.drawer.materials.arcane_dust += 4;
+          pushLog(`过滤器现场拆解了魔法【${base.name}】→ 奥术粉尘 +4`, 'text-sky-400/80');
+          return;
+        }
+        dropped = createSocketedBase(baseId, base.maxSoc >= 4 && Math.random() < 0.25 ? 4 : 0, 'magic', false);
+      } else {
+        const soc = base.maxSoc > 0 && Math.random() < 0.55 ? randInt(2, base.maxSoc) : 0;
+        const eth = base.canEth && Math.random() < 0.12;
+        if (soc === 0 && !eth && Game.filter.ignoreWhite) { Game.drawer.materials.arcane_dust += 1; return; }
+        dropped = createSocketedBase(baseId, soc, Math.random() < 0.25 ? 'superior' : 'normal', eth);
+      }
+      if (!dropped) return;
+      if (dropped.quality === 'rare' && Game.filter.salvageLowRare && dropped.affixIds.length < 4) {
+        Game.drawer.materials.blacksmith_shard += 3;
+        pushLog(`过滤器现场拆解了过渡亮金【${base.name}】→ 铁匠碎块 +3`, 'text-yellow-300/80');
+        return;
+      }
+      if (Game.bag.length >= 16) {
+        Game.drawer.materials.arcane_dust += 2;
+        pushLog('随身战利品包已满(16/16)！建议点【营地回城入库】，溢出物品已折算粉尘 +2', 'text-amber-400');
+        return;
+      }
+      Game.bag.push(dropped);
+      const qClass = dropped.quality === 'unique' ? 'q-unique font-bold' : dropped.quality === 'rare' ? 'q-rare' : 'q-eth';
+      const label = dropped.identified ? dropped.displayName : `未鉴定的 ${base.name}`;
+      pushLog(`战利品入包：${label}${dropped.ethereal ? ' [无形]' : ''}${dropped.sockets > 0 ? ` [${dropped.sockets}孔]` : ''}${dropped.legendaryPotential ? ` [★${dropped.legendaryPotential}LP]` : ''}`, qClass);
+    }
+
+    function handleHeroDefeat() {
+      const lostCount = Game.bag.length;
+      Game.bag = [];
+      Game.combat.hero.hp = Game.combat.hero.maxHp;
+      Game.combat.hero.mana = Game.combat.hero.maxMana;
+      Game.combat.merc.hp = Game.combat.merc.maxHp;
+      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+      Game.currentNodeIndex = 0;
+      spawnWaveForCurrentNode();
+      pushLog(`女巫阵亡退回营地！随身未撤离的 ${lostCount} 件临时战利品已遗失（永久箱与通货抽屉完好无损）。`, 'text-red-400 font-bold');
+      showToast(`角色阵亡！遗失随身包 ${lostCount} 件未入库物品，已退回起点恢复状态`, 'error');
+    }
+
+    function extractBagToStash(isEmergency = false) {
+      const moved = Game.bag.length;
+      while (Game.bag.length > 0) Game.stash.unshift(Game.bag.pop());
+      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+      if (isEmergency) {
+        pushLog(`触发危急回城卷轴！成功保全随身 ${moved} 件战利品转入赫拉迪姆永久箱！`, 'text-emerald-300 font-bold');
+        showToast(`危急回城撤离成功！已保全 ${moved} 件战利品存入永久箱`, 'gold');
+      } else {
+        pushLog(`营地休整完毕：${moved} 件战利品已安全转入赫拉迪姆永久箱，腰带药水已补满。`, 'text-emerald-300');
+        showToast(`已将 ${moved} 件随身战利品安全转入永久箱`, 'info');
+      }
+      renderAll();
+    }
+
+    function drinkBeltPotion(who, type) {
+      const b = Game.combat.belt;
+      let use = type;
+      if (b[use] <= 0) {
+        if (b.rejuv > 0) use = 'rejuv';
+        else if (b.heal > 0 && who !== 'mana') use = 'heal';
+        else return false;
+      }
+      b[use] -= 1;
+      const target = who === 'merc' ? Game.combat.merc : Game.combat.hero;
+      if (use === 'rejuv') {
+        target.hp = target.maxHp;
+        if (target.maxMana) target.mana = target.maxMana;
+      } else if (use === 'heal') {
+        target.hp = Math.min(target.maxHp, target.hp + Math.floor(target.maxHp * 0.5));
+      } else {
+        Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.floor(Game.combat.hero.maxMana * 0.55));
+      }
+      return true;
+    }
+
+    function findItemAnywhere(itemUid) {
+      for (const slot of Object.keys(Game.equipped)) {
+        if (Game.equipped[slot] && Game.equipped[slot].uid === itemUid) return { item: Game.equipped[slot], loc: 'equipped', slot };
+      }
+      const bIdx = Game.bag.findIndex(x => x.uid === itemUid);
+      if (bIdx >= 0) return { item: Game.bag[bIdx], loc: 'bag', idx: bIdx };
+      const sIdx = Game.stash.findIndex(x => x.uid === itemUid);
+      if (sIdx >= 0) return { item: Game.stash[sIdx], loc: 'stash', idx: sIdx };
+      return null;
+    }
+
+    function getAllOwnedItems() {
+      const list = [];
+      for (const [, it] of Object.entries(Game.equipped)) if (it) list.push({ item: it, tag: '已穿戴' });
+      for (const it of Game.stash) list.push({ item: it, tag: '永久箱' });
+      for (const it of Game.bag) list.push({ item: it, tag: '随身包' });
+      return list;
+    }
+
+    function runFpCraft(itemUid, mode) {
+      const found = findItemAnywhere(itemUid);
+      if (!found) return;
+      const item = found.item;
+      if (item.corrupted || item.quality !== 'rare' || !item.identified) { showToast('仅未腐化且已鉴定的亮金装备可执行锻造潜能工艺', 'error'); return; }
+      if ((item.forgingPotential || 0) <= 0) { showToast('该装备锻造潜能已归零封盘！', 'warn'); return; }
+      const dustCost = mode === 'divine' ? 6 : 10;
+      const shardCost = mode === 'divine' ? 1 : 3;
+      if (Game.drawer.materials.arcane_dust < dustCost || Game.drawer.materials.blacksmith_shard < shardCost) {
+        showToast(`材料不足：需奥术粉尘 ${dustCost} 与铁匠碎块 ${shardCost}`, 'error');
+        return;
+      }
+      Game.drawer.materials.arcane_dust -= dustCost;
+      Game.drawer.materials.blacksmith_shard -= shardCost;
+      const critFree = Math.random() < 0.18;
+      const costFp = critFree ? 0 : Math.min(item.forgingPotential, randInt(5, 11));
+      item.forgingPotential -= costFp;
+
+      const base = BASES[item.baseId];
+      if (mode === 'divine') {
+        const nextMods = [];
+        for (const aid of item.affixIds) {
+          const afx = AFFIX_POOL.find(a => a.id === aid);
+          if (!afx) continue;
+          for (const [st, mn, mx] of afx.mods) nextMods.push({ stat: st, value: randInt(mn, mx), source: 'affix' });
+        }
+        if (nextMods.length > 0) item.modifiers = nextMods;
+      } else {
+        const keepSlot = mode === 'lock_prefix' ? 'prefix' : 'suffix';
+        const rollSlot = keepSlot === 'prefix' ? 'suffix' : 'prefix';
+        const keptAffixes = item.affixIds.map(id => AFFIX_POOL.find(a => a.id === id)).filter(a => a && a.slot === keepSlot);
+        const keptStats = new Set(keptAffixes.flatMap(a => a.mods.map(m => m[0])));
+        const preservedMods = item.modifiers.filter(m => keptStats.has(m.stat));
+        const pool = AFFIX_POOL.filter(a => a.slot === rollSlot && a.alvl <= item.alvl && a.sub.includes(base.subType));
+        const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 2);
+        const newMods = [];
+        for (const afx of shuffled) for (const [st, mn, mx] of afx.mods) newMods.push({ stat: st, value: randInt(mn, mx), source: 'affix' });
+        item.affixIds = [...keptAffixes.map(a => a.id), ...shuffled.map(a => a.id)];
+        item.modifiers = [...preservedMods, ...newMods];
+      }
+      finalizeItemDefenseAndDamage(item);
+      SoundFx.socketClink();
+      showToast(`${critFree ? '【锻造暴击·0潜能消耗】' : `消耗 ${costFp} FP：`}工艺重铸完成（剩余 ${item.forgingPotential} FP）`, critFree ? 'gold' : 'info');
+      renderAll();
+    }
+
+    function runLpFusion(hostUid, donorUid) {
+      const hFound = findItemAnywhere(hostUid);
+      const dFound = findItemAnywhere(donorUid);
+      if (!hFound || !dFound || hostUid === donorUid) { showToast('请分别选择带 LP 潜能的暗金宿主与同部位亮金祭品', 'error'); return; }
+      const host = hFound.item;
+      const donor = dFound.item;
+      if (host.quality !== 'unique' || !host.identified || (host.legendaryPotential || 0) <= 0 || host.isLegendaryFused) {
+        showToast('宿主必须是已鉴定、带 LP 潜能且尚未融合过的暗金装备', 'error'); return;
+      }
+      if (donor.quality !== 'rare' || !donor.identified || dFound.loc === 'equipped') {
+        showToast('祭品必须是背包/仓库内已鉴定且未穿戴的亮金装备', 'error'); return;
+      }
+      if (BASES[host.baseId].slot !== BASES[donor.baseId].slot) { showToast('宿主暗金与亮金祭品必须属于相同穿戴部位！', 'error'); return; }
+      if (Game.drawer.materials.eternal_ember < 1) { showToast('缺少【永恒余烬】（讨伐世界之石大殿巴尔获取）', 'error'); return; }
+
+      Game.drawer.materials.eternal_ember -= 1;
+      const pool = [...donor.modifiers];
+      const count = Math.min(host.legendaryPotential, pool.length);
+      for (let i = 0; i < count; i++) {
+        const picked = pool.splice(randInt(0, pool.length - 1), 1)[0];
+        host.modifiers.push({ stat: picked.stat, value: picked.value, source: 'legendary_fused' });
+      }
+      host.isLegendaryFused = true;
+      host.displayName = '传奇·' + host.displayName;
+      finalizeItemDefenseAndDamage(host);
+      if (dFound.loc === 'bag') Game.bag.splice(dFound.idx, 1);
+      else if (dFound.loc === 'stash') Game.stash.splice(dFound.idx, 1);
+      Game.wsSelectedDonorUid = null;
+      SoundFx.uniqueDrop();
+      pushLog(`永恒祭坛轰鸣：【${host.displayName}】吞噬了【${donor.displayName}】，永久继承 ${count} 条紫色传奇词缀！`, 'q-fused font-bold');
+      showToast(`永恒融合成功！继承了 ${count} 条传奇词条！`, 'gold');
+      renderAll();
+    }
+
+    function runWorldstoneCorrupt(itemUid) {
+      const found = findItemAnywhere(itemUid);
+      if (!found) return;
+      const item = found.item;
+      if (item.corrupted || !item.identified) { showToast('仅已鉴定且未腐化的装备可投入世界之石祭坛', 'error'); return; }
+      if (Game.drawer.materials.worldstone_shard < 1) { showToast('缺少【世界之石碎片】（刷恐怖地带精英掉落）', 'error'); return; }
+      Game.drawer.materials.worldstone_shard -= 1;
+      item.corrupted = true;
+      item.forgingPotential = 0;
+      const r = Math.random();
+      const base = BASES[item.baseId];
+
+      if (r < 0.28) {
+        const implicits = [['all_skills', 1, '+1 所有技能'], ['faster_cast_rate', 10, '+10% 快速施法速度'], ['enemy_light_res_pierce', 8, '-8% 敌人闪电抗性'], ['damage_reduced_pct', 8, '+8% 物理伤害减少']];
+        const [st, val, tag] = implicits[randInt(0, implicits.length - 1)];
+        item.modifiers.push({ stat: st, value: val, source: 'worldstone_corrupt' });
+        item.corruptionTag = `腐化神恩: ${tag}`;
+        finalizeItemDefenseAndDamage(item);
+        SoundFx.corruptSlam(false);
+        pushLog(`世界之石红光冲天！【${item.displayName}】觉醒腐化基底（${tag}）！`, 'q-corrupt font-bold');
+        showToast(`腐化大成功！额外获得神级基底：${tag}`, 'gold');
+      } else if (r < 0.52) {
+        if (!item.activeRunewordId && base.maxSoc > item.sockets) {
+          item.sockets = base.maxSoc;
+          item.corruptionTag = `腐化满孔 (${base.maxSoc}孔)`;
+          SoundFx.corruptSlam(false);
+          showToast(`腐化贯穿结构：装备直接获得满额 ${base.maxSoc} 孔！`, 'gold');
+        } else {
+          item.modifiers.push({ stat: 'all_resistances', value: 15, source: 'worldstone_corrupt' });
+          item.corruptionTag = '腐化棱镜: +15% 所有抗性';
+          SoundFx.corruptSlam(false);
+          showToast('腐化共鸣：额外追加 +15% 所有抗性基底！', 'gold');
+        }
+      } else if (r < 0.76) {
+        if (item.modifiers.length > 0) {
+          const targetMod = item.modifiers[randInt(0, item.modifiers.length - 1)];
+          targetMod.value += Math.max(1, Math.ceil(targetMod.value * 0.25));
+        }
+        item.corruptionTag = '腐化超载 (+25%突破上限)';
+        finalizeItemDefenseAndDamage(item);
+        SoundFx.corruptSlam(false);
+        showToast('腐化超载：一条核心词缀突破原版上限提升 25%！', 'info');
+      } else {
+        const brick = createRareItem(item.baseId, item.ilvl, true, 3);
+        item.quality = 'rare'; item.uniqueId = null; item.activeRunewordId = null;
+        item.legendaryPotential = 0; item.isLegendaryFused = false; item.sockets = 0; item.socketedRunes = [];
+        item.displayName = '崩坏之 ' + base.name; item.affixIds = brick.affixIds; item.modifiers = brick.modifiers;
+        item.corruptionTag = '腐化砖化 (崩解为亮金)';
+        finalizeItemDefenseAndDamage(item);
+        SoundFx.corruptSlam(true);
+        pushLog(`祭坛剧烈坍缩……你的装备惨遭【砖化】，崩解成了随机亮金【${item.displayName}】！`, 'text-red-500 font-bold');
+        showToast('祭坛坍缩！装备不幸砖化退化成了随机黄装……', 'error');
+      }
+      renderAll();
+    }
+
+    function simulateOfflineTwoHours() {
+      const heroStats = getHeroAggregatedStats();
+      const castF = calcSorcCastFrames(heroStats.faster_cast_rate, true);
+      const skillLv = 20 + (heroStats.all_skills || 0) + (heroStats.sorceress_skills || 0);
+      const estDps = Math.round(((1900 * (1 + skillLv * 0.22)) / (castF / 25)) * (Game.sunderEnabled ? 1.25 : 0.85));
+      const avgClearSec = Number(Math.max(2.4, 38000 / Math.max(800, estDps)).toFixed(2));
+      const clearWaves = Math.floor((2 * 3600) / avgClearSec);
+      let runesFound = 0, uniquesFound = 0, dustGained = 0, shardsGained = 0, wsGained = 0;
+      for (let i = 0; i < Math.min(280, Math.floor(clearWaves / 4)); i++) {
+        if (Math.random() < 0.24) {
+          const r = RUNES[randInt(0, RUNES.length - 1)];
+          Game.drawer.runes[r.id] = (Game.drawer.runes[r.id] || 0) + 1;
+          Game.grail.runes.add(r.id);
+          runesFound++;
+        }
+        if (Math.random() < 0.045 && Game.stash.length < 40) {
+          const u = UNIQUES[randInt(0, UNIQUES.length - 1)];
+          Game.stash.unshift(createItemFromUnique(u.id, false, Math.random() < 0.35 ? randInt(1, 3) : 0));
+          Game.grail.uniques.add(u.id);
+          uniquesFound++;
+        }
+        if (Math.random() < 0.06) { Game.drawer.materials.worldstone_shard += 1; wsGained++; }
+        dustGained += 2;
+        if (i % 3 === 0) shardsGained += 1;
+      }
+      Game.drawer.materials.arcane_dust += dustGained;
+      Game.drawer.materials.blacksmith_shard += shardsGained;
+      SoundFx.uniqueDrop();
+      document.getElementById('offlineModalBody').innerHTML = `
+        <div class="p-3 rounded-lg bg-stone-900 border border-stone-800 space-y-1 mono-num">
+          <div>当前闪电施法档位：<span class="text-amber-300 font-bold">${castF} 帧</span> · 测算有效秒伤：<span class="text-amber-300 font-bold">${estDps.toLocaleString()} DPS</span></div>
+          <div>单波精英平均清场耗时 (TTK)：<span class="text-emerald-300 font-bold">${avgClearSec} 秒</span> · 2小时离线共完成 <span class="text-emerald-300 font-bold">${clearWaves}</span> 轮讨伐</div>
+        </div>
+        <div class="p-3 rounded-lg bg-black/60 border border-amber-900/50 space-y-1.5">
+          <div class="q-unique font-semibold">★ 离线斩获未鉴定暗金装备：${uniquesFound} 件（已自动安全存入赫拉迪姆永久箱）</div>
+          <div class="q-rune font-semibold">★ 自动吸入通货抽屉符文：${runesFound} 颗</div>
+          <div class="q-corrupt">★ 世界之石碎片：+${wsGained} 枚</div>
+          <div class="text-sky-300">★ 过滤器现场自动分解产出：奥术粉尘 +${dustGained} · 铁匠碎块 +${shardsGained}</div>
+        </div>
+      `;
+      document.getElementById('offlineModal').classList.remove('hidden');
+      renderAll();
+    }
+
+    function exportCurrentBuildCode() {
+      const st = getHeroAggregatedStats();
+      const payload = { v: 1, name: '极光冰雷女巫', lvl: 89, fcr: st.faster_cast_rate, sk: (st.all_skills || 0) + (st.sorceress_skills || 0), pierce: st.enemy_light_res_pierce || 0, hp: st.maxHp };
+      const code = 'D2R-IDLE-' + btoa(encodeURIComponent(JSON.stringify(payload)));
+      document.getElementById('txtBuildCode').value = code;
+      copyTextSafe(code);
+      showToast('已生成当前配装构建码并复制到剪贴板！', 'gold');
+    }
+
+    function summonPhantomFromCode(rawCode) {
+      let parsed = { name: '天梯第一电法·卡夏之影', lvl: 94, hp: 1800, sk: 16 };
+      if (rawCode && rawCode.trim().startsWith('D2R-IDLE-')) {
+        try {
+          const obj = JSON.parse(decodeURIComponent(atob(rawCode.trim().replace(/^D2R-IDLE-/, ''))));
+          if (obj && obj.name) parsed = obj;
+        } catch (err) { showToast('构建码格式无效，已为你召唤默认满配奈非天幻影！', 'warn'); }
+      }
+      const phantom = {
+        uid: uid('phm'), name: `堕落奈非天幻影 · ${parsed.name} (Lv.${parsed.lvl || 92})`, isBoss: true, isElite: true,
+        lvl: 93, hp: Math.max(28000, (parsed.hp || 1500) * 20), maxHp: Math.max(28000, (parsed.hp || 1500) * 20),
+        rawLightRes: 112, physRes: 40, atkDmg: [230, 390], elapsed: 0, totalF: 14, lowerResistTicks: 0
+      };
+      switchMainTab('battle');
+      spawnWaveForCurrentNode(phantom);
+      showToast(`【${phantom.name}】已降临战场！击败必掉永恒余烬与世界之石碎片！`, 'gold');
+      renderAll();
+    }
+
+    function copyTextSafe(str) {
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(str).catch(() => {}); return; } } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    function pushLog(msg, cls = 'text-stone-300') {
+      const sec = (Game.combat.tick / 25).toFixed(1);
+      Game.combat.logs.unshift({ sec, msg, cls });
+      if (Game.combat.logs.length > 45) Game.combat.logs.pop();
+      renderCombatLogs();
+    }
+
+    function showToast(text, tone = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const borderMap = {
+        gold: 'border-amber-500/80 bg-amber-950/95 text-amber-100',
+        error: 'border-red-500/80 bg-red-950/95 text-red-100',
+        warn: 'border-yellow-600/80 bg-stone-900/95 text-yellow-200',
+        info: 'border-stone-600 bg-stone-900/95 text-stone-100'
+      };
+      el.className = `px-3.5 py-2.5 rounded-lg border text-xs shadow-xl transition-opacity duration-300 ${borderMap[tone] || borderMap.info}`;
+      el.textContent = text;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    function qualityCssClass(item) {
+      if (!item) return 'text-stone-400';
+      if (item.activeRunewordId) return 'q-unique';
+      return 'q-' + item.quality;
+    }
+
+    function renderHud() {
+      const st = getHeroAggregatedStats();
+      const castBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, false));
+      const lightBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, true));
+      const fhrBp = probeNextBp(st.faster_hit_recovery, v => calcSorcFhrFrames(v));
+      const effMf = calcEffectiveUniqueMf(st.magic_find);
+      const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+      document.getElementById('hudTzBadge').textContent = `${node.type === 'tz' ? '恐怖地带' : '区域'} Lv.${node.lvl}`;
+      document.getElementById('hudBreakpoints').innerHTML = `
+        <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200">施法 ${castBp.curF}帧 (${st.faster_cast_rate}%${castBp.nextVal ? ` · 差${castBp.diff}%升档` : ' · 极速'})</span>
+        <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200">闪电 ${lightBp.curF}帧 (${lightBp.nextVal ? `下档${lightBp.nextVal}%` : '满档'})</span>
+        <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-emerald-200">FHR ${fhrBp.curF}帧 (${st.faster_hit_recovery}%)</span>
+        <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-yellow-200">MF ${st.magic_find}% (暗金有效+${effMf}%)</span>
+      `;
+      const m = Game.drawer.materials;
+      const totalRunes = Object.values(Game.drawer.runes).reduce((a, b) => a + b, 0);
+      document.getElementById('hudCurrencyStrip').innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-sky-300">奥术粉尘: ${m.arcane_dust}</span>
+        <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-yellow-300">铁匠碎块: ${m.blacksmith_shard}</span>
+        <span class="px-2 py-0.5 rounded bg-stone-900 border border-red-900/60 q-corrupt">世界之石碎片: ${m.worldstone_shard}</span>
+        <span class="px-2 py-0.5 rounded bg-stone-900 border border-purple-900/60 q-fused">永恒余烬: ${m.eternal_ember}</span>
+        <span class="px-2 py-0.5 rounded bg-stone-900 border border-amber-900/60 q-rune">符文总计: ${totalRunes}</span>
+      `;
+    }
+
+    function renderBattleDynamic() {
+      if (Game.activeTab !== 'battle') return;
+      const c = Game.combat;
+      const heroStats = getHeroAggregatedStats();
+      const mercStats = getMercAggregatedStats();
+      document.getElementById('tickCounterBadge').textContent = `Tick #${c.tick} (${(c.tick / 25).toFixed(1)}s)`;
+      document.getElementById('expeditionBagCount').textContent = String(Game.bag.length);
+      document.getElementById('potCountRejuv').textContent = String(c.belt.rejuv);
+      document.getElementById('potCountHeal').textContent = String(c.belt.heal);
+      document.getElementById('potCountMana').textContent = String(c.belt.mana);
+      const dps = Math.round(c.recentDmgWindow.reduce((s, x) => s + x.dmg, 0) / 5);
+      document.getElementById('dpsReadout').textContent = `实时 DPS: ${dps.toLocaleString()}`;
+
+      const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / c.hero.maxHp) * 100)));
+      const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / c.hero.maxMana) * 100)));
+      const hFramePct = c.hero.totalF > 0 ? Math.min(100, Math.round((c.hero.elapsed / c.hero.totalF) * 100)) : 0;
+      document.getElementById('heroBattleCard').innerHTML = `
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-amber-200">冰雷女巫·伊森德拉 ${Game.sunderEnabled ? '<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">破电免板生效</span>' : ''}</span>
+          <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? 'text-red-400 font-bold' : 'text-sky-300'}">${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${c.hero.skillName} [${c.hero.elapsed}/${c.hero.totalF}帧]`}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px] mono-num">
+          <div><div class="flex justify-between text-red-300 mb-0.5"><span>生命</span><span>${Math.round(c.hero.hp)}/${c.hero.maxHp}</span></div><div class="h-2 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-red-600" style="width:${hHpPct}%"></div></div></div>
+          <div><div class="flex justify-between text-blue-300 mb-0.5"><span>法力</span><span>${Math.round(c.hero.mana)}/${c.hero.maxMana}</span></div><div class="h-2 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-blue-600" style="width:${hMpPct}%"></div></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-stone-400 mono-num mb-0.5"><span>25fps 动作帧轴（第 ${c.hero.actionF} 帧出手结算）</span><span>自身电抗: ${heroStats.lightning_resist}%</span></div>
+          <div class="h-1.5 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-amber-400" style="width:${hFramePct}%"></div></div>
+        </div>
+      `;
+
+      const mHpPct = Math.max(0, Math.min(100, Math.round((c.merc.hp / c.merc.maxHp) * 100)));
+      const mFramePct = c.merc.totalF > 0 ? Math.min(100, Math.round((c.merc.elapsed / c.merc.totalF) * 100)) : 0;
+      const wepName = Game.equipped.merc_weapon ? Game.equipped.merc_weapon.displayName : '未装备长柄';
+      document.getElementById('mercBattleCard').innerHTML = `
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-stone-200">第二幕枪兵·米山</span>
+          <span class="text-[11px] text-emerald-300 mono-num">${mercStats.conviction_aura_lvl > 0 && c.merc.hp > 0 ? `Lv.${mercStats.conviction_aura_lvl} 信念灵气 (-85%抗)` : (mercStats.meditation_aura_lvl > 0 ? `Lv.${mercStats.meditation_aura_lvl} 冥思灵气` : '无灵气')}</span>
+        </div>
+        <div class="text-[11px] text-stone-400 truncate">武器：<span class="q-unique">${wepName}</span> (${mercStats.crushing_blow_pct || 0}% CB压碎)</div>
+        <div class="text-[11px] mono-num"><div class="flex justify-between text-red-300 mb-0.5"><span>佣兵生命</span><span>${c.merc.hp > 0 ? `${c.merc.hp}/${c.merc.maxHp}` : '重伤复活中...'}</span></div><div class="h-2 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-red-700" style="width:${mHpPct}%"></div></div></div>
+        <div class="h-1.5 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${mFramePct}%"></div></div>
+      `;
+
+      document.getElementById('enemiesContainer').innerHTML = c.enemies.map(e => {
+        const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / e.maxHp) * 100)));
+        const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+        const resBadge = ri.immune
+          ? `<span class="px-1.5 py-0.5 rounded bg-yellow-950 border border-yellow-600 text-yellow-300 font-bold">闪电免疫 (${ri.res}%)</span>`
+          : (e.rawLightRes >= 100 ? `<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-500 text-purple-200">已破电免 (${e.rawLightRes}% → ${ri.res}%)</span>` : `<span class="px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">有效电抗 ${ri.res}%</span>`);
+        const lrBadge = e.lowerResistTicks > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-500 text-indigo-200">降低抵抗 ${(e.lowerResistTicks / 25).toFixed(0)}s</span>` : '';
+        return `
+          <div class="p-2.5 rounded-lg bg-stone-900/90 border ${e.isBoss ? 'border-red-600/60' : e.isElite ? 'border-amber-700/50' : 'border-stone-800'} space-y-1.5 ${e.hp <= 0 ? 'opacity-40' : ''}">
+            <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
+              <span class="font-bold ${e.isBoss ? 'text-red-300' : e.isElite ? 'text-amber-300' : 'text-stone-200'}">${e.name} (Lv.${e.lvl})</span>
+              <div class="flex items-center gap-1 text-[11px] mono-num">${lrBadge}${resBadge}</div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] mono-num">
+              <div class="flex-1 h-2.5 rounded bg-stone-950 overflow-hidden"><div class="h-full ${e.isBoss ? 'bg-gradient-to-r from-red-800 to-amber-600' : 'bg-red-700'}" style="width:${hpPct}%"></div></div>
+              <span class="w-28 text-right text-stone-300">${Math.max(0, e.hp).toLocaleString()} / ${e.maxHp.toLocaleString()}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRoguelikeMap() {
+      const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+      document.getElementById('currentZoneTitle').textContent = `当前区域：${node.name} (Lv.${node.lvl})`;
+      document.getElementById('currentZoneMod').textContent = node.mod;
+      document.getElementById('roguelikeMapGrid').innerHTML = Game.mapNodes.map(n => {
+        const active = n.idx === Game.currentNodeIndex;
+        const isTz = n.type === 'tz' || n.type === 'boss';
+        return `
+          <button type="button" data-node-idx="${n.idx}" class="map-node-btn text-left p-2.5 rounded-lg border transition ${active ? 'bg-amber-950/50 border-amber-500' : (isTz ? 'bg-stone-900/80 tz-glow hover:bg-stone-800/80' : 'bg-stone-900/80 border-stone-800 hover:bg-stone-800')}">
+            <div class="flex items-center justify-between text-xs mb-1"><span class="font-bold ${active ? 'text-amber-200' : isTz ? 'text-purple-200' : 'text-stone-200'}">${n.idx + 1}. ${n.name}</span><span class="text-[10px] mono-num px-1 rounded bg-black/60 text-stone-300">Lv.${n.lvl}</span></div>
+            <p class="text-[11px] text-stone-400 line-clamp-2">${n.mod}</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderCombatLogs() {
+      const box = document.getElementById('combatLogList');
+      if (box) box.innerHTML = Game.combat.logs.map(l => `<div class="${l.cls}"><span class="text-stone-500">[${l.sec}s]</span> ${l.msg}</div>`).join('');
+    }
+
+    function renderInventoryView() {
+      if (Game.activeTab !== 'inventory') return;
+      document.getElementById('bagCountLabel').textContent = String(Game.bag.length);
+      document.getElementById('stashCountLabel').textContent = String(Game.stash.length);
+      const slotNames = { weapon: '女巫主手武器', helm: '女巫头盔/头环', armor: '女巫胸甲', shield: '女巫盾牌', merc_weapon: '米山长柄武器' };
+      document.getElementById('equippedSlotsGrid').innerHTML = Object.entries(slotNames).map(([slot, label]) => {
+        const it = Game.equipped[slot];
+        const sel = it && it.uid === Game.selectedItemUid;
+        return `
+          <button type="button" data-select-uid="${it ? it.uid : ''}" class="item-select-btn text-left p-2.5 rounded-lg bg-stone-900/90 border ${sel ? 'border-amber-400' : 'border-stone-800'} hover:border-stone-600 transition">
+            <div class="text-[10px] text-stone-500">${label}</div>
+            <div class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it ? it.displayName : '空置'}</div>
+            ${it ? `<div class="text-[10px] text-stone-400 mono-num mt-0.5">${it.sockets > 0 ? `[${it.socketedRunes.length}/${it.sockets}孔] ` : ''}${it.legendaryPotential ? `★${it.legendaryPotential}LP ` : ''}${it.corrupted ? '<span class="q-corrupt">[已腐化]</span>' : ''}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      const list = Game.inventoryTab === 'bag' ? Game.bag : Game.stash;
+      const grid = document.getElementById('inventoryItemsGrid');
+      grid.innerHTML = list.length === 0
+        ? '<div class="col-span-2 py-8 text-center text-xs text-stone-500">当前容器为空（战斗掉落将自动进入随身战利品包）</div>'
+        : list.map(it => {
+            const base = BASES[it.baseId];
+            const sel = it.uid === Game.selectedItemUid;
+            return `
+              <button type="button" data-select-uid="${it.uid}" class="item-select-btn text-left p-2.5 rounded-lg bg-stone-900/90 border ${sel ? 'border-amber-400 bg-amber-950/20' : 'border-stone-800'} hover:border-stone-600 transition">
+                <div class="flex items-center justify-between gap-1"><span class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it.identified ? it.displayName : '未鉴定的 ' + base.name}</span>${!it.identified ? '<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">未鉴定</span>' : ''}</div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[10px] mono-num text-stone-400 mt-1">
+                  <span>ilvl ${it.ilvl}</span>${it.ethereal ? '<span class="q-eth">[无形]</span>' : ''}${it.sockets > 0 ? `<span class="text-stone-300">[${it.socketedRunes.length}/${it.sockets}孔]</span>` : ''}
+                  ${it.legendaryPotential ? `<span class="q-fused font-bold">★LP ${it.legendaryPotential}</span>` : ''}${it.forgingPotential !== undefined && !it.corrupted ? `<span class="text-amber-300">FP ${it.forgingPotential}</span>` : ''}${it.corrupted ? '<span class="q-corrupt font-bold">[已腐化]</span>' : ''}
+                </div>
+              </button>
+            `;
+          }).join('');
+      renderItemInspector();
+      renderCurrencyDrawer();
+    }
+
+    function renderItemInspector() {
+      const box = document.getElementById('itemInspectorBox');
+      const found = Game.selectedItemUid ? findItemAnywhere(Game.selectedItemUid) : null;
+      if (!found) { box.innerHTML = '<div class="my-auto text-xs text-stone-500">点击任意已穿戴或仓库内的装备，查看暗黑2原版对称词缀卡片</div>'; return; }
+      const { item, loc } = found;
+      const base = BASES[item.baseId];
+      const title = item.identified ? item.displayName : `未鉴定的 ${base.name}`;
+      let statsHtml = '';
+      if (!item.identified) {
+        statsHtml = '<div class="py-6 text-red-400 text-xs font-semibold">未鉴定 · 使用辨识卷轴揭晓随机变量与潜能</div>';
+      } else {
+        const modLines = item.modifiers.map(m => {
+          const cls = m.source === 'legendary_fused' ? 'q-fused font-semibold' : m.source === 'worldstone_corrupt' ? 'q-corrupt font-semibold' : 'q-magic';
+          const pfx = m.source === 'legendary_fused' ? '◆ ' : m.source === 'worldstone_corrupt' ? '❖ ' : '';
+          return `<div class="${cls}">${pfx}${formatStatLine(m.stat, m.value)}</div>`;
+        }).join('');
+        const runeCircles = item.sockets > 0
+          ? `<div class="flex items-center justify-center gap-1.5 my-2">${Array.from({ length: item.sockets }).map((_, idx) => {
+              const rid = item.socketedRunes[idx];
+              const r = rid ? RUNE_MAP[rid] : null;
+              return `<span class="px-2 py-0.5 rounded-full text-[10px] mono-num border ${r ? 'border-amber-500 bg-amber-950/80 q-rune' : 'border-stone-600 bg-stone-900 text-stone-500'}">${r ? r.name.split(' ')[0] + ' ' + r.name.split(' ')[1] : '空孔'}</span>`;
+            }).join('')}</div>`
+          : '';
+        statsHtml = `
+          <div class="space-y-0.5 text-xs mono-num my-2">
+            ${item.defense ? `<div class="text-stone-200">防御力: <span class="text-white font-bold">${item.defense}</span></div>` : ''}
+            ${item.weaponDamage ? `<div class="text-stone-200">武器伤害: <span class="text-white font-bold">${item.weaponDamage[0]} - ${item.weaponDamage[1]}</span></div>` : ''}
+            <div class="text-[11px] text-stone-400">物品等级 ilvl ${item.ilvl} · 词缀等级 alvl ${item.alvl}</div>
+            ${item.ethereal ? '<div class="q-eth text-[11px]">无形的 (基础防/伤×1.5，无法修理)</div>' : ''}
+            ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成吞噬融合)' : '(可在工坊吞噬同部位亮金)'}</div>` : ''}
+            ${item.forgingPotential !== undefined ? `<div class="text-amber-300 text-[11px]">赫拉迪姆锻造潜能: ${item.forgingPotential} FP</div>` : ''}
+          </div>
+          ${runeCircles}
+          <div class="space-y-0.5 text-xs mono-num border-t border-stone-800 pt-2">${modLines || '<div class="text-stone-500">无魔法词缀（优质符文之语底材）</div>'}</div>
+          ${item.corrupted ? `<div class="mt-2 text-xs font-bold q-corrupt tracking-wider">[ 已腐化 · ${item.corruptionTag || '世界之石印记'} ]</div>` : ''}
+        `;
+      }
+      const actions = [];
+      if (!item.identified) {
+        actions.push(`<button type="button" data-act="identify" class="insp-act-btn px-3 py-1.5 rounded text-xs font-bold bg-indigo-900 hover:bg-indigo-800 text-indigo-100">${getGrailBonuses().freeId ? '辨识鉴定 (圣杯特权免费)' : '消耗辨识卷轴鉴定'}</button>`);
+      } else if (loc !== 'equipped') {
+        actions.push('<button type="button" data-act="equip" class="insp-act-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-800 hover:bg-amber-700 text-amber-100">穿戴替换</button>');
+        actions.push('<button type="button" data-act="send_ws" class="insp-act-btn px-3 py-1.5 rounded text-xs bg-purple-950 hover:bg-purple-900 border border-purple-600/60 text-purple-200">送入工坊改造</button>');
+        if (loc === 'bag') actions.push('<button type="button" data-act="to_stash" class="insp-act-btn px-2.5 py-1.5 rounded text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-200">存永久箱</button>');
+        actions.push('<button type="button" data-act="salvage" class="insp-act-btn px-2.5 py-1.5 rounded text-xs bg-red-950/80 hover:bg-red-900 text-red-200">分解</button>');
+      } else {
+        actions.push('<button type="button" data-act="send_ws" class="insp-act-btn px-3 py-1.5 rounded text-xs bg-purple-950 hover:bg-purple-900 border border-purple-600/60 text-purple-200">在工坊强化/腐化</button>');
+      }
+      box.innerHTML = `<div><div class="gothic-title text-base font-bold ${qualityCssClass(item)}">${title}</div><div class="text-xs text-stone-400">${base.name} (${loc === 'equipped' ? '当前已穿戴' : loc === 'stash' ? '赫拉迪姆永久箱' : '随身战利品包'})</div></div>${statsHtml}<div class="flex flex-wrap items-center justify-center gap-1.5 pt-3 border-t border-stone-800/80 mt-2">${actions.join('')}</div>`;
+    }
+
+    function renderCurrencyDrawer() {
+      document.getElementById('currencyDrawerGrid').innerHTML = RUNES.map((r, idx) => {
+        const cnt = Game.drawer.runes[r.id] || 0;
+        const canUp = cnt >= 3 && RUNES[idx + 1] && r.order < 31;
+        return `<div class="p-2 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-col justify-between text-xs mono-num"><div class="q-rune font-semibold truncate">${r.name}</div><div class="flex items-center justify-between mt-1.5"><span class="text-stone-300">×${cnt}</span>${canUp ? `<button type="button" data-up-rune="${r.id}" class="up-rune-btn text-[10px] px-1.5 py-0.5 rounded bg-amber-900/70 hover:bg-amber-800 text-amber-100">3合1升阶</button>` : ''}</div></div>`;
+      }).join('');
+    }
+
+    function renderWorkshopView() {
+      if (Game.activeTab !== 'workshop') return;
+      const area = document.getElementById('workshopContentArea');
+      const allOwned = getAllOwnedItems().filter(x => x.item.identified);
+
+      if (Game.workshopTab === 'runeword') {
+        const socketables = allOwned.filter(x => x.item.sockets > 0);
+        if (!socketables.some(x => x.item.uid === Game.wsSelectedHostUid) && socketables.length > 0) Game.wsSelectedHostUid = socketables[0].item.uid;
+        const host = (socketables.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
+        area.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 space-y-2.5">
+              <div class="text-xs font-semibold text-amber-200">步骤 A：选择有孔宿主底材（含蓝色4孔统盾供验证防坑铁律）</div>
+              <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${socketables.map(({ item, tag }) => `<button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-amber-400 bg-amber-950/30' : 'border-stone-800 bg-stone-900'} text-xs"><div class="flex justify-between"><span class="font-bold ${qualityCssClass(item)}">${item.displayName}</span><span class="text-[10px] text-stone-400">${tag} · ${item.socketedRunes.length}/${item.sockets}孔</span></div></button>`).join('')}</div>
+              <div class="p-2.5 rounded-lg bg-black/50 border border-stone-800 text-[11px] text-stone-300 space-y-1"><div class="font-bold text-amber-300">经典符文之语顺序速查：</div>${RUNEWORDS.map(rw => `<div>· <span class="q-unique font-semibold">${rw.name}</span>：${rw.desc}</div>`).join('')}</div>
+            </div>
+            <div class="lg:col-span-7 space-y-3">
+              ${host ? `
+                <div class="p-3.5 rounded-xl bg-stone-900/90 border border-stone-700 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-sm font-bold ${qualityCssClass(host)}">${host.displayName}</div><div class="text-xs text-stone-400">成色: ${host.quality} · 插槽进度: ${host.socketedRunes.length} / ${host.sockets}</div></div><button type="button" id="btnHelUnsocket" class="px-3 py-1.5 rounded text-xs bg-red-950 hover:bg-red-900 border border-red-700/60 text-red-200">消耗 15# Hel 洗空插槽 (余 ${Game.drawer.runes.rune_15_hel || 0})</button></div>
+                  <div class="flex flex-wrap gap-2 py-1">${Array.from({ length: host.sockets }).map((_, i) => { const rid = host.socketedRunes[i]; return `<span class="px-3 py-1 rounded-full text-xs mono-num border ${rid ? 'border-amber-500 bg-amber-950 q-rune' : 'border-stone-600 bg-black text-stone-500'}">${rid ? RUNE_MAP[rid].name : `插槽 #${i + 1} (待镶入)`}</span>`; }).join('')}</div>
+                  <div class="text-xs text-stone-300 space-y-0.5 mono-num border-t border-stone-800 pt-2">${host.modifiers.map(m => `<div class="q-magic">${formatStatLine(m.stat, m.value)}</div>`).join('') || '<div class="text-stone-500">等待按顺序镶入符文...</div>'}</div>
+                </div>
+                <div><div class="text-xs font-semibold text-amber-200 mb-2">步骤 B：点击通货抽屉中的符文按顺序镶入孔槽</div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${RUNES.filter(r => r.id !== 'rune_15_hel').map(r => { const cnt = Game.drawer.runes[r.id] || 0; return `<button type="button" data-insert-rune="${r.id}" ${cnt <= 0 ? 'disabled' : ''} class="insert-rune-btn p-2 rounded-lg border text-left text-xs mono-num transition ${cnt > 0 ? 'bg-stone-900 hover:bg-amber-950/40 border-stone-700 q-rune' : 'bg-stone-950 border-stone-900 text-stone-600 cursor-not-allowed'}"><div class="font-semibold">${r.name}</div><div class="text-[10px] text-stone-400">库存 ×${cnt}</div></button>`; }).join('')}</div></div>
+              ` : '<div class="text-xs text-stone-500">请先选择一件带孔底材</div>'}
+            </div>
+          </div>`;
+      } else if (Game.workshopTab === 'fp') {
+        const rares = allOwned.filter(x => x.item.quality === 'rare');
+        if (!rares.some(x => x.item.uid === Game.wsSelectedHostUid) && rares.length > 0) Game.wsSelectedHostUid = rares[0].item.uid;
+        const host = (rares.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
+        area.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 space-y-1.5 max-h-80 overflow-y-auto"><div class="text-xs font-semibold text-amber-200 mb-1">选择要定向洗练的亮金装备：</div>${rares.map(({ item, tag }) => `<button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-amber-400 bg-amber-950/30' : 'border-stone-800 bg-stone-900'} text-xs"><div class="flex justify-between"><span class="q-rare font-bold">${item.displayName}</span><span class="mono-num text-amber-300">${item.forgingPotential || 0} FP (${tag})</span></div></button>`).join('')}</div>
+            <div class="lg:col-span-7">${host ? `<div class="p-4 rounded-xl bg-stone-900/90 border border-yellow-700/50 space-y-3"><div class="flex items-center justify-between"><span class="text-sm font-bold q-rare">${host.displayName}</span><span class="px-2.5 py-1 rounded bg-amber-950 border border-amber-600/60 text-amber-200 text-xs mono-num font-bold">剩余锻造潜能: ${host.forgingPotential || 0} FP</span></div><div class="space-y-1 text-xs mono-num border-y border-stone-800 py-2.5">${host.modifiers.map(m => `<div class="q-magic">${formatStatLine(m.stat, m.value)}</div>`).join('')}</div><p class="text-[11px] text-stone-400">每次工艺消耗 5~11 点潜能（18% 概率暴击 0 潜能消耗），潜能归零即封盘定型。</p><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><button type="button" data-fp-mode="lock_prefix" class="fp-craft-btn p-2.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-100 text-xs font-semibold">锁前缀 · 重铸后缀<div class="text-[10px] text-stone-300 font-normal mt-0.5">耗 10粉尘 + 3碎块</div></button><button type="button" data-fp-mode="lock_suffix" class="fp-craft-btn p-2.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-100 text-xs font-semibold">锁后缀 · 重铸前缀<div class="text-[10px] text-stone-300 font-normal mt-0.5">耗 10粉尘 + 3碎块</div></button><button type="button" data-fp-mode="divine" class="fp-craft-btn p-2.5 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-600/60 text-indigo-100 text-xs font-semibold">神圣数值重Roll<div class="text-[10px] text-stone-300 font-normal mt-0.5">耗 6粉尘 + 1碎块</div></button></div></div>` : ''}</div>
+          </div>`;
+      } else if (Game.workshopTab === 'lp') {
+        const lpUniques = allOwned.filter(x => x.item.quality === 'unique' && (x.item.legendaryPotential || 0) > 0 && !x.item.isLegendaryFused);
+        if (!lpUniques.some(x => x.item.uid === Game.wsSelectedHostUid) && lpUniques.length > 0) Game.wsSelectedHostUid = lpUniques[0].item.uid;
+        const host = (lpUniques.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
+        const hostSlot = host ? BASES[host.baseId].slot : null;
+        const matchingRares = allOwned.filter(x => x.tag !== '已穿戴' && x.item.quality === 'rare' && (!hostSlot || BASES[x.item.baseId].slot === hostSlot));
+        if (!matchingRares.some(x => x.item.uid === Game.wsSelectedDonorUid) && matchingRares.length > 0) Game.wsSelectedDonorUid = matchingRares[0].item.uid;
+        area.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 space-y-2">
+              <div class="text-xs font-semibold q-fused">1. 选择带 LP 传奇潜能的暗金宿主：</div>
+              <div class="space-y-1.5 max-h-48 overflow-y-auto">${lpUniques.map(({ item, tag }) => `<button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-purple-400 bg-purple-950/30' : 'border-stone-800 bg-stone-900'} text-xs"><div class="flex justify-between"><span class="q-unique font-bold">${item.displayName}</span><span class="q-fused font-bold">★ ${item.legendaryPotential} LP (${tag})</span></div></button>`).join('') || '<div class="text-xs text-stone-500 p-2 bg-stone-900 rounded">先去仓库鉴定永久箱里的未鉴定军帽！</div>'}</div>
+              <div class="text-xs font-semibold q-rare pt-2">2. 选择同部位未穿戴亮金祭品：</div>
+              <div class="space-y-1.5 max-h-48 overflow-y-auto">${matchingRares.map(({ item, tag }) => `<button type="button" data-ws-donor="${item.uid}" class="ws-donor-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedDonorUid ? 'border-yellow-400 bg-yellow-950/20' : 'border-stone-800 bg-stone-900'} text-xs"><div class="flex justify-between"><span class="q-rare font-bold">${item.displayName}</span><span class="text-stone-400">${item.modifiers.length}词条 (${tag})</span></div></button>`).join('') || '<div class="text-xs text-stone-500 p-2 bg-stone-900 rounded">暂无同部位未穿戴亮金祭品</div>'}</div>
+            </div>
+            <div class="lg:col-span-7 flex flex-col justify-center"><div class="p-5 rounded-xl bg-gradient-to-b from-purple-950/40 to-stone-950 border border-purple-700/60 text-center space-y-3"><div class="gothic-title text-base font-bold text-purple-200">永恒传奇融合祭坛</div><p class="text-xs text-stone-300">消耗 1 枚【永恒余烬】（拥有: <span class="q-fused font-bold">${Game.drawer.materials.eternal_ember}</span>），将亮金祭品随机 <span class="q-fused font-bold">${host ? host.legendaryPotential : 'N'}</span> 条词缀永久拓印到暗金宿主上！</p><button type="button" id="btnExecuteLpFuse" class="px-5 py-2.5 rounded-lg text-xs font-bold bg-purple-800 hover:bg-purple-700 border border-purple-400/60 text-white shadow-lg transition">启动永恒传奇吞噬融合</button></div></div>
+          </div>`;
+      } else {
+        const corruptibles = allOwned.filter(x => !x.item.corrupted);
+        if (!corruptibles.some(x => x.item.uid === Game.wsSelectedHostUid) && corruptibles.length > 0) Game.wsSelectedHostUid = corruptibles[0].item.uid;
+        const host = (corruptibles.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
+        area.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 space-y-1.5 max-h-80 overflow-y-auto"><div class="text-xs font-semibold q-corrupt mb-1">选择要投入世界之石裂隙的装备（不可逆！）：</div>${corruptibles.map(({ item, tag }) => `<button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-red-500 bg-red-950/30' : 'border-stone-800 bg-stone-900'} text-xs"><div class="flex justify-between"><span class="font-bold ${qualityCssClass(item)}">${item.displayName}</span><span class="text-stone-400">${tag}</span></div></button>`).join('')}</div>
+            <div class="lg:col-span-7"><div class="p-5 rounded-xl bg-gradient-to-b from-red-950/40 to-stone-950 border border-red-700/60 space-y-3"><div class="flex items-center justify-between"><span class="gothic-title text-base font-bold text-red-200">世界之石腐化祭坛 (Vaal 终局博弈)</span><span class="text-xs mono-num q-corrupt">碎片库存: ${Game.drawer.materials.worldstone_shard}</span></div>${host ? `<div class="p-3 rounded bg-black/60 border border-stone-800 text-xs"><div class="font-bold ${qualityCssClass(host)} mb-1">${host.displayName}</div><div class="text-stone-400 mono-num">${host.modifiers.map(m => formatStatLine(m.stat, m.value)).join(' · ')}</div></div>` : ''}<div class="grid grid-cols-2 gap-2 text-[11px] text-stone-300"><div class="p-2 rounded bg-stone-900/80 border border-stone-800">· 28% 觉醒神级基底 (+1全技能 / +10%FCR / -8%敌电抗)</div><div class="p-2 rounded bg-stone-900/80 border border-stone-800">· 24% 强行冲开底材满孔 或 +15%全抗基底</div><div class="p-2 rounded bg-stone-900/80 border border-stone-800">· 24% 随机一条核心词缀突破上限 +25%</div><div class="p-2 rounded bg-red-950/50 border border-red-900/70 text-red-300">· 24% 【惨遭砖化】崩解退化为随机亮金！</div></div><button type="button" id="btnExecuteCorrupt" class="w-full py-2.5 rounded-lg text-xs font-bold bg-red-900 hover:bg-red-800 border border-red-400/60 text-white shadow-lg transition">献祭 1 枚世界之石碎片 · 执行不可逆腐化！</button></div></div>
+          </div>`;
+      }
+    }
+
+    function renderGambitAndAtlasView() {
+      if (Game.activeTab !== 'gambit') return;
+      document.getElementById('gambitRulesList').innerHTML = Game.gambits.map((g, idx) => `
+        <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2"><input type="checkbox" data-gambit-toggle="${idx}" ${g.enabled ? 'checked' : ''} class="gambit-chk rounded bg-stone-950 border-stone-600" /><span class="mono-num text-amber-400 font-bold">#${idx + 1}</span><span class="${g.enabled ? 'text-stone-200' : 'text-stone-500 line-through'}">${g.label}</span></div>
+          <div class="flex items-center gap-2">${g.threshold > 0 ? `<label class="flex items-center gap-1 text-[11px] text-stone-400 mono-num"><span>阈值:</span><input type="number" data-gambit-th="${idx}" value="${g.threshold}" min="1" max="95" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" /></label>` : ''}<button type="button" data-gambit-up="${idx}" ${idx === 0 ? 'disabled' : ''} class="gambit-up-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">上移</button></div>
+        </div>`).join('');
+      document.getElementById('atlasPointsBadge').textContent = String(Game.atlasPoints);
+      document.getElementById('atlasNodesList').innerHTML = ATLAS_NODES.map(n => {
+        const rk = Game.atlasRanks[n.id] || 0;
+        return `<div class="p-3 rounded-lg bg-stone-900/90 border ${rk > 0 ? 'border-purple-600/60' : 'border-stone-800'} space-y-1.5"><div class="flex items-center justify-between"><span class="text-xs font-bold text-purple-200">${n.name} (${rk}/${n.maxRank})</span><button type="button" data-atlas-id="${n.id}" ${rk >= n.maxRank || Game.atlasPoints <= 0 ? 'disabled' : ''} class="atlas-alloc-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-purple-900 hover:bg-purple-800 text-purple-100 disabled:opacity-30">点亮星盘 (+1)</button></div><p class="text-[11px] text-stone-400">${n.desc}</p></div>`;
+      }).join('');
+    }
+
+    function renderGrailView() {
+      if (Game.activeTab !== 'grail') return;
+      const b = getGrailBonuses();
+      document.getElementById('grailProgressBadge').textContent = `神装圣杯 ${b.totalUnlocked}/${UNIQUES.length + RUNEWORDS.length} · 符文 ${Game.grail.runes.size}/${RUNES.length}`;
+      document.getElementById('grailBonusesSummary').innerHTML = `
+        <div>· 辨识卷轴特权：<span class="font-bold text-emerald-300">${b.freeId ? '永久免费鉴定' : '未解锁'}</span></div>
+        <div>· 亮金初始潜能：<span class="font-bold text-amber-300">+${b.bonusFp} FP</span></div>
+        <div>· 暗金 LP 出现率：<span class="font-bold q-fused">×${b.lpMult}</span></div>
+        <div>· 圣杯全局 MF：<span class="font-bold text-yellow-300">+${b.bonusMf}%</span></div>
+        <div>· 离线收益上限：<span class="font-bold text-sky-300">${b.maxOfflineHrs} 小时</span></div>`;
+      const cards = [...UNIQUES.map(u => ({ name: u.name, sub: BASES[u.baseId].name + ' (暗金)', ok: Game.grail.uniques.has(u.id), cls: 'q-unique' })), ...RUNEWORDS.map(rw => ({ name: rw.name, sub: '符文之语', ok: Game.grail.runewords.has(rw.id), cls: 'q-craft' }))];
+      document.getElementById('grailCollectionGrid').innerHTML = cards.map(c => `<div class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/20 border-amber-700/50' : 'bg-stone-950 border-stone-900 opacity-50'} text-xs"><div class="font-bold ${c.cls}">${c.ok ? '★ ' : '🔒 '}${c.name}</div><div class="text-[10px] text-stone-400 mt-0.5">${c.sub} · ${c.ok ? '已点亮收藏' : '尚未收集'}</div></div>`).join('');
+    }
+
+    function renderAll() {
+      renderHud(); renderRoguelikeMap(); renderBattleDynamic(); renderCombatLogs();
+      renderInventoryView(); renderWorkshopView(); renderGambitAndAtlasView(); renderGrailView();
+    }
+
+    function switchMainTab(tabId) {
+      Game.activeTab = tabId;
+      for (const sec of ['battle', 'inventory', 'workshop', 'gambit', 'grail']) document.getElementById('view-' + sec).classList.toggle('hidden', sec !== tabId);
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === tabId;
+        btn.className = active ? 'tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60' : 'tab-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800 hover:bg-stone-800';
+      });
+      renderAll();
+    }
+
+    function restartLoopTimer() {
+      if (Game.timerId) clearInterval(Game.timerId);
+      const intervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
+      const ticksPerStep = Game.speedMult === 5 ? 2 : 1;
+      Game.timerId = setInterval(() => {
+        if (Game.paused) return;
+        for (let i = 0; i < ticksPerStep; i++) stepSingleTick();
+        renderHud(); renderBattleDynamic();
+      }, intervalMs);
+    }
+
+    function syncWorkshopTabStyles() {
+      document.querySelectorAll('.ws-btn').forEach(b => {
+        b.className = b.getAttribute('data-ws') === Game.workshopTab
+          ? 'ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60'
+          : 'ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800';
+      });
+    }
+
+    function bindAllEvents() {
+      document.getElementById('mainTabNav').addEventListener('click', e => { const btn = e.target.closest('.tab-btn'); if (btn) switchMainTab(btn.getAttribute('data-tab')); });
+      document.getElementById('btnTogglePause').addEventListener('click', e => { Game.paused = !Game.paused; e.currentTarget.textContent = Game.paused ? '继续挂机' : '暂停挂机'; showToast(Game.paused ? '已暂停 25fps 帧引擎' : '已恢复 25fps 帧引擎运行', 'info'); });
+      document.getElementById('btnCycleSpeed').addEventListener('click', e => { Game.speedMult = Game.speedMult === 1 ? 2 : Game.speedMult === 2 ? 5 : 1; e.currentTarget.textContent = `${Game.speedMult}x (${Game.speedMult * 25}fps)`; restartLoopTimer(); });
+      document.getElementById('btnOfflineSim').addEventListener('click', () => simulateOfflineTwoHours());
+      document.getElementById('btnCloseOfflineModal').addEventListener('click', () => document.getElementById('offlineModal').classList.add('hidden'));
+      document.getElementById('btnCycleRenderTier').addEventListener('click', () => StageBridge.cycleTier());
+      window.addEventListener('keydown', e => {
+        if ((e.key === 'g' || e.key === 'G') && document.activeElement?.tagName !== 'TEXTAREA' && document.activeElement?.tagName !== 'INPUT') {
+          StageBridge.cycleTier();
+        }
+      });
+      window.addEventListener('resize', () => StageBridge.resizeCanvas());
+      document.getElementById('btnToggleAudio').addEventListener('click', e => { SoundFx.enabled = !SoundFx.enabled; if (SoundFx.enabled) SoundFx.runeDrop(); e.currentTarget.textContent = `音效: ${SoundFx.enabled ? '开' : '关'}`; });
+
+      document.getElementById('roguelikeMapGrid').addEventListener('click', e => {
+        const btn = e.target.closest('.map-node-btn'); if (!btn) return;
+        Game.currentNodeIndex = Number(btn.getAttribute('data-node-idx'));
+        if (Game.mapNodes[Game.currentNodeIndex].type === 'camp') extractBagToStash(false);
+        spawnWaveForCurrentNode(); renderAll();
+      });
+      document.getElementById('btnExtractToStash').addEventListener('click', () => extractBagToStash(false));
+      document.getElementById('btnSpawnPhantom').addEventListener('click', () => summonPhantomFromCode(''));
+      document.getElementById('btnNewExpedition').addEventListener('click', () => { buildExpeditionMap(); showToast('已刷新新一轮恐怖地带远征路线', 'info'); renderAll(); });
+      document.getElementById('btnDrinkRejuv').addEventListener('click', () => { drinkBeltPotion('hero', 'rejuv'); renderBattleDynamic(); });
+      document.getElementById('btnDrinkHeal').addEventListener('click', () => { drinkBeltPotion('hero', 'heal'); renderBattleDynamic(); });
+      document.getElementById('btnDrinkMana').addEventListener('click', () => { drinkBeltPotion('hero', 'mana'); renderBattleDynamic(); });
+      document.getElementById('btnFeedMerc').addEventListener('click', () => { drinkBeltPotion('merc', 'rejuv'); renderBattleDynamic(); });
+      document.getElementById('btnRefillBelt').addEventListener('click', () => { Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 }; showToast('腰带药水已补满', 'info'); renderBattleDynamic(); });
+      document.getElementById('btnClearLog').addEventListener('click', () => { Game.combat.logs = []; renderCombatLogs(); });
+
+      document.getElementById('chkSunderCharm').addEventListener('change', e => { Game.sunderEnabled = e.target.checked; showToast(Game.sunderEnabled ? '已启用【破空裂隙】：怪物电免锁 95%，自身电抗 -72%' : '已卸下破电免大板', 'info'); renderAll(); });
+      document.getElementById('chkFilterWhite').addEventListener('change', e => { Game.filter.ignoreWhite = e.target.checked; });
+      document.getElementById('chkFilterMagic').addEventListener('change', e => { Game.filter.salvageMagic = e.target.checked; });
+      document.getElementById('chkFilterRare').addEventListener('change', e => { Game.filter.salvageLowRare = e.target.checked; });
+
+      document.getElementById('btnShowBagTab').addEventListener('click', e => {
+        Game.inventoryTab = 'bag';
+        e.currentTarget.className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
+        document.getElementById('btnShowStashTab').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700';
+        renderInventoryView();
+      });
+      document.getElementById('btnShowStashTab').addEventListener('click', e => {
+        Game.inventoryTab = 'stash';
+        e.currentTarget.className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
+        document.getElementById('btnShowBagTab').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700';
+        renderInventoryView();
+      });
+      document.getElementById('btnIdentifyAll').addEventListener('click', () => {
+        let cnt = 0; for (const it of [...Game.bag, ...Game.stash]) if (!it.identified) { it.identified = true; cnt++; }
+        SoundFx.runeDrop(); showToast(cnt > 0 ? `迪卡·凯恩已为你鉴定全部 ${cnt} 件未鉴定物品！` : '当前没有需要鉴定的物品', 'gold'); renderInventoryView();
+      });
+      document.getElementById('btnQuickDepositAll').addEventListener('click', () => extractBagToStash(false));
+
+      document.getElementById('view-inventory').addEventListener('click', e => {
+        const selBtn = e.target.closest('.item-select-btn');
+        if (selBtn) { const id = selBtn.getAttribute('data-select-uid'); if (id) { Game.selectedItemUid = id; renderInventoryView(); } return; }
+        const upBtn = e.target.closest('.up-rune-btn');
+        if (upBtn) {
+          const rid = upBtn.getAttribute('data-up-rune'); const idx = RUNES.findIndex(r => r.id === rid);
+          if (idx >= 0 && idx + 1 < RUNES.length && (Game.drawer.runes[rid] || 0) >= 3) {
+            Game.drawer.runes[rid] -= 3; const nextR = RUNES[idx + 1]; Game.drawer.runes[nextR.id] = (Game.drawer.runes[nextR.id] || 0) + 1;
+            Game.grail.runes.add(nextR.id); SoundFx.runeDrop(); showToast(`赫拉迪姆三合一：成功合成【${nextR.name}】！`, 'gold'); renderAll();
+          }
+          return;
+        }
+        const actBtn = e.target.closest('.insp-act-btn');
+        if (actBtn && Game.selectedItemUid) {
+          const act = actBtn.getAttribute('data-act'); const found = findItemAnywhere(Game.selectedItemUid); if (!found) return;
+          const { item, loc, idx } = found;
+          if (act === 'identify') { item.identified = true; SoundFx.uniqueDrop(); showToast(`鉴定揭晓：【${item.displayName}】${item.legendaryPotential ? ` (附带 ★${item.legendaryPotential} LP 传奇潜能！)` : ''}`, 'gold'); renderAll(); }
+          else if (act === 'equip' && loc !== 'equipped') {
+            const slot = BASES[item.baseId].slot; const prev = Game.equipped[slot];
+            if (loc === 'bag') Game.bag.splice(idx, 1); else Game.stash.splice(idx, 1);
+            if (prev) Game.stash.unshift(prev); Game.equipped[slot] = item; showToast(`已穿戴【${item.displayName}】，25fps 档位已实时重算`, 'info'); renderAll();
+          } else if (act === 'to_stash' && loc === 'bag') { Game.bag.splice(idx, 1); Game.stash.unshift(item); showToast('已安全存入赫拉迪姆永久箱', 'info'); renderAll(); }
+          else if (act === 'salvage' && loc !== 'equipped') {
+            if (loc === 'bag') Game.bag.splice(idx, 1); else Game.stash.splice(idx, 1);
+            Game.drawer.materials.arcane_dust += 5; Game.drawer.materials.blacksmith_shard += 2; Game.selectedItemUid = null;
+            showToast(`已拆解【${item.displayName}】→ 奥术粉尘 +5, 铁匠碎块 +2`, 'info'); renderAll();
+          } else if (act === 'send_ws') {
+            Game.wsSelectedHostUid = item.uid;
+            Game.workshopTab = (item.quality === 'unique' && (item.legendaryPotential || 0) > 0 && !item.isLegendaryFused) ? 'lp' : (item.quality === 'rare' && !item.corrupted) ? 'fp' : (item.sockets > 0 && !item.activeRunewordId) ? 'runeword' : 'corrupt';
+            syncWorkshopTabStyles(); switchMainTab('workshop');
+          }
+        }
+      });
+
+      document.getElementById('workshopSubNav').addEventListener('click', e => { const btn = e.target.closest('.ws-btn'); if (!btn) return; Game.workshopTab = btn.getAttribute('data-ws'); syncWorkshopTabStyles(); renderWorkshopView(); });
+      document.getElementById('workshopContentArea').addEventListener('click', e => {
+        const hostBtn = e.target.closest('.ws-host-btn'); if (hostBtn) { Game.wsSelectedHostUid = hostBtn.getAttribute('data-ws-host'); renderWorkshopView(); return; }
+        const donorBtn = e.target.closest('.ws-donor-btn'); if (donorBtn) { Game.wsSelectedDonorUid = donorBtn.getAttribute('data-ws-donor'); renderWorkshopView(); return; }
+        const runeBtn = e.target.closest('.insert-rune-btn'); if (runeBtn && Game.wsSelectedHostUid) { const f = findItemAnywhere(Game.wsSelectedHostUid); if (f) { socketRuneIntoItem(f.item, runeBtn.getAttribute('data-insert-rune'), false); renderAll(); } return; }
+        if (e.target.closest('#btnHelUnsocket') && Game.wsSelectedHostUid) { const f = findItemAnywhere(Game.wsSelectedHostUid); if (f) { unsocketWithHel(f.item); renderAll(); } return; }
+        const fpBtn = e.target.closest('.fp-craft-btn'); if (fpBtn && Game.wsSelectedHostUid) { runFpCraft(Game.wsSelectedHostUid, fpBtn.getAttribute('data-fp-mode')); return; }
+        if (e.target.closest('#btnExecuteLpFuse')) { runLpFusion(Game.wsSelectedHostUid, Game.wsSelectedDonorUid); return; }
+        if (e.target.closest('#btnExecuteCorrupt') && Game.wsSelectedHostUid) runWorldstoneCorrupt(Game.wsSelectedHostUid);
+      });
+
+      document.getElementById('gambitRulesList').addEventListener('change', e => {
+        if (e.target.classList.contains('gambit-chk')) { Game.gambits[Number(e.target.getAttribute('data-gambit-toggle'))].enabled = e.target.checked; renderGambitAndAtlasView(); }
+        else if (e.target.classList.contains('gambit-th-input')) { Game.gambits[Number(e.target.getAttribute('data-gambit-th'))].threshold = Math.max(1, Math.min(95, Number(e.target.value) || 1)); }
+      });
+      document.getElementById('gambitRulesList').addEventListener('click', e => {
+        const up = e.target.closest('.gambit-up-btn');
+        if (up) { const i = Number(up.getAttribute('data-gambit-up')); if (i > 0) { const t = Game.gambits[i - 1]; Game.gambits[i - 1] = Game.gambits[i]; Game.gambits[i] = t; renderGambitAndAtlasView(); } }
+      });
+      document.getElementById('atlasNodesList').addEventListener('click', e => {
+        const btn = e.target.closest('.atlas-alloc-btn'); if (!btn) return;
+        const id = btn.getAttribute('data-atlas-id'); const def = ATLAS_NODES.find(n => n.id === id);
+        if (def && Game.atlasPoints > 0 && (Game.atlasRanks[id] || 0) < def.maxRank) { Game.atlasRanks[id] = (Game.atlasRanks[id] || 0) + 1; Game.atlasPoints -= 1; buildExpeditionMap(); showToast(`已点亮星盘【${def.name}】，恐怖地带生态已实时升级！`, 'gold'); renderAll(); }
+      });
+      document.getElementById('btnResetAtlas').addEventListener('click', () => { let s = 0; for (const k of Object.keys(Game.atlasRanks)) { s += Game.atlasRanks[k]; Game.atlasRanks[k] = 0; } Game.atlasPoints += s; buildExpeditionMap(); showToast('已重置庇护所异界星盘点数', 'info'); renderAll(); });
+
+      document.getElementById('btnExportBuildCode').addEventListener('click', () => exportCurrentBuildCode());
+      document.getElementById('btnLoadPresetBuildCode').addEventListener('click', () => {
+        const preset = { v: 1, name: '200FCR极限新星女巫·阿卡拉之怒', lvl: 96, fcr: 200, sk: 22, pierce: 55, hp: 2100 };
+        document.getElementById('txtBuildCode').value = 'D2R-IDLE-' + btoa(encodeURIComponent(JSON.stringify(preset)));
+        showToast('已填入满配新星女巫构建码，点击下方按钮即可召唤切磋！', 'info');
+      });
+      document.getElementById('btnChallengeBuildCode').addEventListener('click', () => summonPhantomFromCode(document.getElementById('txtBuildCode').value));
+    }
+
+    // =========================================================================
+    // 无头核心快照投影 + 可插拔三态渲染适配器（Text / FC 8-Bit / HD-2D 八方剧场）
+    // =========================================================================
+    const StageBridge = {
+      tier: 'text_gothic', // 'text_gothic' | 'fc_8bit' | 'hd2d_diorama'
+      lastTickTimeMs: performance.now(),
+      rafId: null,
+      pops: [],
+      breakFlashFrames: 0,
+      lastKnownBrokenIds: new Set(),
+      frameSeq: 0,
+      sprites8x8: {
+        sorc: [0x18, 0x3c, 0x7e, 0x3d, 0x3d, 0x7d, 0x6d, 0x45],
+        merc: [0x39, 0x7d, 0x39, 0x7f, 0x79, 0x39, 0x69, 0x69],
+        boss: [0xc3, 0x7e, 0xff, 0xdb, 0xff, 0x7e, 0x66, 0xc3],
+        mob:  [0x3c, 0x7e, 0x5a, 0x7e, 0x3c, 0x7e, 0x66, 0x42]
+      },
+      cycleTier() {
+        const order = ['text_gothic', 'fc_8bit', 'hd2d_diorama'];
+        this.tier = order[(order.indexOf(this.tier) + 1) % order.length];
+        const names = { text_gothic: '纯文字', fc_8bit: 'FC 8-Bit', hd2d_diorama: 'HD-2D 八方剧场' };
+        document.getElementById('btnCycleRenderTier').textContent = `视图[G]: ${names[this.tier]}`;
+        const wrap = document.getElementById('visualStageWrapper');
+        wrap.classList.toggle('hidden', this.tier === 'text_gothic');
+        document.getElementById('stageTierBadge').textContent = `IRenderAdapter: ${names[this.tier]}`;
+        this.resizeCanvas();
+        showToast(`已热切换至【${names[this.tier]}】渲染器（Tick #${Game.combat.tick} 零丢帧无缝延续）`, 'gold');
+      },
+      resizeCanvas() {
+        const cvs = document.getElementById('stageRenderCanvas');
+        if (!cvs || cvs.clientWidth === 0) return;
+        cvs.width = cvs.clientWidth;
+        cvs.height = cvs.clientHeight || 208;
+      },
+      notifyTick() {
+        this.lastTickTimeMs = performance.now();
+        const heroSt = getHeroAggregatedStats();
+        const mercSt = getMercAggregatedStats();
+        for (const e of Game.combat.enemies) {
+          if (e.hp <= 0) continue;
+          const ri = calcEnemyEffectiveLightRes(e, heroSt, mercSt);
+          if (e.rawLightRes >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
+            this.lastKnownBrokenIds.add(e.uid);
+            this.breakFlashFrames = 26;
+            this.pops.push({ text: 'BREAK!', x: 7.6, lane: 1, color: '#e879f9', ttl: 34 });
+          }
+        }
+        const latestDmg = Game.combat.recentDmgWindow[Game.combat.recentDmgWindow.length - 1];
+        if (latestDmg && latestDmg.tick === Game.combat.tick) {
+          this.pops.push({ text: `-${latestDmg.dmg}`, x: 7.5 + (Math.random() * 1.6), lane: Game.combat.tick % 3, color: '#7dd3fc', ttl: 22 });
+        }
+      },
+      buildSnapshot(alpha) {
+        const c = Game.combat;
+        const units = [
+          { id: 'sorc', kind: 'sorc', team: 'ally', x: 2.1, lane: 1, hp: c.hero.hp, maxHp: c.hero.maxHp, phase: c.hero.fhrLeft > 0 ? 'hit_stun' : (c.hero.state === 'casting' ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle'), prog: c.hero.totalF ? (c.hero.elapsed + alpha) / c.hero.totalF : 0, color: '#60a5fa', glow: '#38bdf8', scale: 1.0 },
+          { id: 'merc', kind: 'merc', team: 'ally', x: 4.6, lane: 1, hp: c.merc.hp, maxHp: c.merc.maxHp, phase: c.merc.hp <= 0 ? 'dead' : (c.merc.elapsed === c.merc.actionF ? 'active' : 'windup'), prog: c.merc.totalF ? (c.merc.elapsed + alpha) / c.merc.totalF : 0, color: '#34d399', glow: '#10b981', scale: 1.08 }
+        ];
+        c.enemies.forEach((e, idx) => {
+          if (e.hp <= 0) return;
+          const lane = idx === 0 ? 1 : idx === 1 ? 0 : 2;
+          const baseX = idx === 0 ? 7.3 : 8.7 + idx * 0.4;
+          const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * 0.18;
+          units.push({ id: e.uid, kind: e.isElite ? 'boss' : 'mob', team: 'enemy', x: baseX + sway, lane, hp: e.hp, maxHp: e.maxHp, phase: e.elapsed + 1 >= e.totalF ? 'active' : 'idle', prog: 0, color: e.isBoss ? '#f87171' : (e.isElite ? '#fbbf24' : '#a8a29e'), glow: e.isElite ? '#f59e0b' : null, scale: e.isBoss ? 1.35 : (e.isElite ? 1.18 : 0.95) });
+        });
+        return units;
+      },
+      renderLoop() {
+        this.rafId = requestAnimationFrame(() => this.renderLoop());
+        if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
+        const cvs = document.getElementById('stageRenderCanvas');
+        if (!cvs) return;
+        if (cvs.width !== cvs.clientWidth && cvs.clientWidth > 0) this.resizeCanvas();
+        const ctx = cvs.getContext('2d');
+        if (!ctx) return;
+        this.frameSeq += 1;
+        const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
+        const alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (performance.now() - this.lastTickTimeMs) / stepMs));
+        document.getElementById('stageTelemetry').textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
+        const units = this.buildSnapshot(alpha);
+        if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, cvs.width, cvs.height, units, alpha);
+        else this.drawHd2dDiorama(ctx, cvs.width, cvs.height, units, alpha);
+      },
+      drawFc8Bit(ctx, w, h, units, alpha) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, Math.floor(h * 0.32));
+        ctx.fillStyle = '#181512'; ctx.fillRect(0, Math.floor(h * 0.32), w, Math.ceil(h * 0.68));
+        for (let l = 0; l < 3; l++) {
+          const ly = Math.round(h * 0.46 + l * (h * 0.21));
+          ctx.strokeStyle = '#292524'; ctx.lineWidth = 2; ctx.strokeRect(14, ly - 14, w - 28, 22);
+        }
+        units.sort((a, b) => a.lane - b.lane).forEach(u => {
+          if (u.phase === 'dead') return;
+          const sx = Math.round(28 + ((u.x - 0.5) / 11) * (w - 56));
+          const sy = Math.round(h * 0.46 + u.lane * (h * 0.21));
+          const sc = u.kind === 'boss' ? 5 : 4;
+          const rows = this.sprites8x8[u.kind] || this.sprites8x8.mob;
+          const lunge = u.phase === 'active' ? (u.team === 'ally' ? 6 : -6) : (u.phase === 'hit_stun' ? -5 : 0);
+          const bob = u.phase === 'windup' ? -3 : 0;
+          ctx.fillStyle = u.phase === 'hit_stun' ? '#ffffff' : u.color;
+          for (let r = 0; r < 8; r++) {
+            for (let col = 0; col < 8; col++) {
+              const bit = u.team === 'ally' ? 7 - col : col;
+              if ((rows[r] >> bit) & 1) ctx.fillRect(sx - 4 * sc + col * sc + lunge, sy - 8 * sc + r * sc + bob, sc, sc);
+            }
+          }
+          const bw = 32, hpW = Math.max(0, Math.round(bw * (u.hp / u.maxHp)));
+          ctx.fillStyle = '#000'; ctx.fillRect(sx - 16, sy - 8 * sc - 8, bw, 4);
+          ctx.fillStyle = u.team === 'ally' ? '#22c55e' : '#ef4444'; ctx.fillRect(sx - 16, sy - 8 * sc - 8, hpW, 4);
+        });
+        // 8-Bit 折线闪电弹道
+        const sorc = units.find(u => u.id === 'sorc');
+        const enemies = units.filter(u => u.team === 'enemy');
+        if (sorc && enemies.length > 0 && sorc.prog >= 0.42 && sorc.prog <= 0.92) {
+          ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2; ctx.beginPath();
+          let px = Math.round(28 + ((sorc.x - 0.5) / 11) * (w - 56)) + 12;
+          let py = Math.round(h * 0.46 + sorc.lane * (h * 0.21)) - 18;
+          ctx.moveTo(px, py);
+          enemies.forEach((en, idx) => {
+            const ex = Math.round(28 + ((en.x - 0.5) / 11) * (w - 56));
+            const ey = Math.round(h * 0.46 + en.lane * (h * 0.21)) - 18;
+            ctx.lineTo((px + ex) / 2, (py + ey) / 2 + (idx % 2 === 0 ? -10 : 10));
+            ctx.lineTo(ex, ey); px = ex; py = ey;
+          });
+          ctx.stroke();
+        }
+        // CRT 扫描线与像素跳字
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+        this.drawFloatingPops(ctx, w, h, false);
+      },
+      drawHd2dDiorama(ctx, w, h, units, alpha) {
+        const shake = this.breakFlashFrames > 0 ? Math.round(Math.sin(this.frameSeq * 1.8) * 3.5) : 0;
+        const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+        sky.addColorStop(0, '#07050c'); sky.addColorStop(1, '#241326');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+        // 2.5D 透视石板梯形沙盘
+        ctx.fillStyle = '#181412';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.11 + shake, h * 0.36); ctx.lineTo(w * 0.89 + shake, h * 0.36);
+        ctx.lineTo(w * 0.98 + shake, h * 0.93); ctx.lineTo(w * 0.02 + shake, h * 0.93);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#3f352c'; ctx.lineWidth = 1; ctx.stroke();
+        // 八方旅人式破防背景压暗特写
+        if (this.breakFlashFrames > 0) {
+          ctx.fillStyle = `rgba(0,0,0,${(this.breakFlashFrames / 26) * 0.55})`;
+          ctx.fillRect(0, 0, w, h);
+          this.breakFlashFrames -= 1;
+        }
+        const projPt = (x, lane) => {
+          const d = lane / 2;
+          const rw = (w - 64) * (0.78 + d * 0.22);
+          const rl = (w - rw) / 2;
+          return { sx: Math.round(rl + ((x - 0.5) / 11) * rw) + shake, sy: Math.round(h * 0.46 + d * (h * 0.36)), sc: 0.84 + d * 0.32 };
+        };
+        // 地面动态点光源径向光池
+        units.forEach(u => {
+          if (!u.glow || u.phase === 'dead') return;
+          const p = projPt(u.x, u.lane);
+          const g = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, 54 * p.sc);
+          g.addColorStop(0, u.phase === 'active' ? 'rgba(56,189,248,0.45)' : 'rgba(16,185,129,0.28)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g; ctx.fillRect(p.sx - 60, p.sy - 26, 120, 52);
+        });
+        // Z轴深度排序纸片人立牌 + 地面斜长阴影
+        units.sort((a, b) => a.lane - b.lane).forEach(u => {
+          if (u.phase === 'dead') return;
+          const p = projPt(u.x, u.lane);
+          const bh = Math.round(36 * u.scale * p.sc), bw = Math.round(bh * 0.62);
+          ctx.fillStyle = 'rgba(0,0,0,0.48)';
+          ctx.beginPath(); ctx.ellipse(p.sx - 6, p.sy + 2, bw * 0.7, 6 * p.sc, -0.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = u.phase === 'hit_stun' ? '#ffffff' : u.color;
+          ctx.fillRect(p.sx - bw / 2, p.sy - bh, bw, bh);
+          ctx.strokeStyle = 'rgba(254,243,199,0.85)'; ctx.lineWidth = 1.2; ctx.strokeRect(p.sx - bw / 2, p.sy - bh, bw, bh);
+          const hpW = Math.max(0, Math.round(34 * (u.hp / u.maxHp)));
+          ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(p.sx - 17, p.sy - bh - 9, 34, 4);
+          ctx.fillStyle = u.team === 'ally' ? '#34d399' : '#f87171'; ctx.fillRect(p.sx - 17, p.sy - bh - 9, hpW, 4);
+        });
+        // 高亮辉光连锁电弧与地面反光
+        const sorc = units.find(u => u.id === 'sorc');
+        const enemies = units.filter(u => u.team === 'enemy');
+        if (sorc && enemies.length > 0 && sorc.prog >= 0.4 && sorc.prog <= 0.94) {
+          ctx.save();
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          let p0 = projPt(sorc.x, sorc.lane);
+          ctx.moveTo(p0.sx + 10, p0.sy - 20);
+          enemies.forEach((en, idx) => {
+            const pe = projPt(en.x, en.lane);
+            ctx.lineTo((p0.sx + pe.sx) / 2, (p0.sy + pe.sy) / 2 - 26 + (idx % 2) * 14);
+            ctx.lineTo(pe.sx, pe.sy - 22); p0 = pe;
+          });
+          ctx.stroke(); ctx.restore();
+        }
+        // 前景移轴景深 Bokeh 飘浮光斑
+        for (let i = 0; i < 7; i++) {
+          const bx = (i * 151 + this.frameSeq * (0.4 + (i % 3) * 0.2)) % w;
+          const by = h * 0.14 + Math.sin(this.frameSeq * 0.025 + i) * 22 + (i % 2) * (h * 0.68);
+          const rg = ctx.createRadialGradient(bx, by, 1, bx, by, 12 + (i % 3) * 5);
+          rg.addColorStop(0, 'rgba(251,191,36,0.22)'); rg.addColorStop(1, 'rgba(251,191,36,0)');
+          ctx.fillStyle = rg; ctx.fillRect(bx - 18, by - 18, 36, 36);
+        }
+        this.drawFloatingPops(ctx, w, h, true);
+      },
+      drawFloatingPops(ctx, w, h, isHd2d) {
+        ctx.font = 'bold 11px monospace';
+        this.pops = this.pops.filter(p => {
+          const sx = Math.round(32 + ((p.x - 0.5) / 11) * (w - 64));
+          const sy = Math.round(h * 0.44 + (p.lane / 2) * (h * 0.34)) - (34 - p.ttl);
+          ctx.fillStyle = p.color; ctx.fillText(p.text, sx, sy);
+          p.ttl -= 1;
+          return p.ttl > 0;
+        });
+      }
+    };
+
+    window.addEventListener('load', () => {
+      initStarterLoadout();
+      buildExpeditionMap();
+      bindAllEvents();
+      pushLog('欢迎来到庇护所！永久箱已为你备好未鉴定 2LP 军帽、3孔执政官铠甲与谜团/精神符文，随时可在【现代工坊】体验合成与腐化。', 'q-unique');
+      renderAll();
+      restartLoopTimer();
+      StageBridge.renderLoop();
+    });
+  </script>
+</body>
+</html>
