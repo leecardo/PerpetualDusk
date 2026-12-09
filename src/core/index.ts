@@ -4,3 +4,6 @@ export * from './fixed_clock.ts';
 export * from './asset_manifest.ts';
 export * from './asymmetric_mastery.ts';
 export * from './headless_session.ts';
+export * from './expedition_dag.ts';
+export * from './save_repository.ts';
+export * from './horadric_merc_charm_engine.ts';

@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "verify:headless": "node scripts/verify_headless_architecture.ts",
-    "verify:mastery": "node scripts/verify_asymmetric_mastery.ts"
+    "verify:mastery": "node scripts/verify_asymmetric_mastery.ts",
+    "verify:stage05_06": "node scripts/verify_stage05_06.ts"
   },
   "devDependencies": {
     "typescript": "^5.6.0"
