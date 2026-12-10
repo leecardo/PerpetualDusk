@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import {
-  ALL_SIX_MASTERIES,
-  THIRTY_KEYSTONE_MATRIX,
+  ALL_EIGHT_MASTERIES,
+  FIFTY_SIX_KEYSTONE_MATRIX,
   auditAllThirtyCombinationsBalance,
   evaluateHolyCrusaderPrivileges,
   evaluateShadowAssassinFadeAndCombo,
   resolveAsymmetricKeystone,
 } from '../src/core/asymmetric_mastery_engine.ts';
 
-assert.equal(ALL_SIX_MASTERIES.length, 6);
-assert.equal(Object.keys(THIRTY_KEYSTONE_MATRIX).length, 30);
+assert.equal(ALL_EIGHT_MASTERIES.length, 8);
+assert.equal(Object.keys(FIFTY_SIX_KEYSTONE_MATRIX).length, 56);
 
-for (const a of ALL_SIX_MASTERIES) {
-  for (const b of ALL_SIX_MASTERIES) {
+for (const a of ALL_EIGHT_MASTERIES) {
+  for (const b of ALL_EIGHT_MASTERIES) {
     if (a === b) {
       assert.throws(() => resolveAsymmetricKeystone(a, b));
       continue;
@@ -69,9 +69,9 @@ for (const a of ALL_SIX_MASTERIES) {
 
 {
   const rows = auditAllThirtyCombinationsBalance();
-  assert.equal(rows.length, 30);
+  assert.equal(rows.length, 56);
   const ttks = rows.map((r) => r.standardWaveTtkSec);
   assert.ok(Math.max(...ttks) / Math.min(...ttks) < 1.55);
 }
 
-console.log('6 Masteries x 30 Asymmetric Keystones (Holy Crusader + Shadow Assassin + Balance Audit) ALL TESTS PASSED!');
+console.log('8 Masteries / 56 Asymmetric Keystones (Holy Crusader + Shadow Assassin + Balance Audit) ALL TESTS PASSED!');

@@ -82,12 +82,9 @@ export class TextGothicRenderer implements IRenderAdapter {
 
     const dm = currSnapshot.dualMastery;
     const dmHeader = dm
-      ? `[${dm.primaryName}70% + ${dm.secondaryName}30% | 蜕变:${dm.transmuterName}] ${dm.resourceLabel}: ${dm.resourceCurrent}/${dm.resourceMax} | 地面亡骸:${dm.corpseCount}${dm.ironGolemItemName ? ` | 铁魔:${dm.ironGolemItemName}` : ''}
-`
+      ? `[${dm.primaryName}70% + ${dm.secondaryName}30% | 蜕变:${dm.transmuterName}] ${dm.resourceLabel}: ${dm.resourceCurrent}/${dm.resourceMax} | 地面亡骸:${dm.corpseCount}${dm.ironGolemItemName ? ` | 铁魔:${dm.ironGolemItemName}` : ''}\n`
       : '';
-    this.latestSummary = `Tick #${currSnapshot.tick} | DPS ${currSnapshot.dps}
-` + dmHeader + unitLines.join('
-');
+    this.latestSummary = `Tick #${currSnapshot.tick} | DPS ${currSnapshot.dps}\n` + dmHeader + unitLines.join('\n');
 
     if (this.container) {
       this.container.innerHTML = `<pre style="margin:0;font-size:12px;line-height:1.5;color:#e7e5e4;">${this.latestSummary}</pre>`;

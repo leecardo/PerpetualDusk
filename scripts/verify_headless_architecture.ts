@@ -58,6 +58,11 @@ const tickAfterText = session.getCurrentSnapshot().tick;
 assert.equal(tickAfterText, 37, `Expected 37 logic ticks at 1500.3ms, got ${tickAfterText}`);
 assert.ok(nonZeroAlphaCount > 50, 'Expected fractional alpha interpolation between 40ms ticks');
 assert.ok(textRenderer.getRecentLogs().some((l) => l.includes('破除免疫')), 'Expected TextRenderer to capture IMMUNITY_BROKEN event');
+const textSnapshot = session.getCurrentSnapshot();
+const summaryLines = textRenderer.getLatestSummary().split('\n');
+assert.equal(summaryLines[0], `Tick #${textSnapshot.tick} | DPS ${textSnapshot.dps}`);
+assert.equal(summaryLines.length, 1 + (textSnapshot.dualMastery ? 1 : 0) + textSnapshot.units.filter((u) => u.alive).length,
+  'Expected separate header, mastery and living-unit lines in the text summary');
 
 // 阶段 2：在战斗中途（第 37 逻辑帧，弹道飞行中！）热插拔切换至 FC 8-Bit 像素渲染器
 scheduler.hotSwapAdapter(fc8BitRenderer, spy8Bit.host, createVisualManifestForTier('fc_8bit'));
