@@ -164,7 +164,7 @@
     <div class="border-t border-[#221c16] bg-[#100e0c]">
       <div id="wikiChapterTabs" class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center gap-1.5 text-xs">
         <button type="button" data-ch="onboarding" class="wiki-ch-btn ruin-btn-active px-3 py-1.5 font-semibold">一、零基础纯净开荒 (Lv.1→99)</button>
-        <button type="button" data-ch="planner" class="wiki-ch-btn ruin-btn px-3 py-1.5">二、70/30 双专精与属性技能模拟器</button>
+        <button type="button" data-ch="planner" class="wiki-ch-btn ruin-btn px-3 py-1.5">二、70/30 双专精模拟器 &amp; 56双职阶位矩阵</button>
         <button type="button" data-ch="armory" class="wiki-ch-btn ruin-btn px-3 py-1.5">三、符文之语 / 暗金 / 八大职业套装</button>
         <button type="button" data-ch="calculator" class="wiki-ch-btn ruin-btn px-3 py-1.5">四、25fps 帧率断点 &amp; 破免计算器</button>
         <button type="button" data-ch="endgame" class="wiki-ch-btn ruin-btn px-3 py-1.5">五、方块打孔 / Lv.93橙链 / 红门三魔神</button>
@@ -296,6 +296,30 @@
 
           <div id="plannerOutputCard" class="lg:col-span-7 p-4 bg-[#12100d] border border-[#4a3a26] space-y-3"></div>
         </div>
+      </div>
+
+      <!-- v39：56 种主副非对称（A+B ≠ B+A）双职晋升阶位与蜕变圣契完整速查矩阵 -->
+      <div class="ruin-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2b231b] pb-3">
+          <div>
+            <h3 class="gothic-title text-base sm:text-lg font-bold text-[#ebd9bc]">赫拉迪姆异端修会 · 56 种双职晋升阶位完整速查矩阵（A+B ≠ B+A）</h3>
+            <p class="text-xs text-[#9c907e]">纵列代表 <strong>70% 主修阶位（决定固定性别立绘、核心技能树与路线 A/B）</strong>，横列代表 <strong>30% 辅修阶位（封顶 Lv.18 跨界支援并激活唯一圣契）</strong>；点击任意阶位格即可一键载入上方模拟器。</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" data-matrix-mode="grid" id="btnWikiMatrixGrid" class="ruin-btn-active px-2.5 py-1 font-semibold">▦ 8×8 全景交叉矩阵</button>
+            <button type="button" data-matrix-mode="list" id="btnWikiMatrixList" class="ruin-btn px-2.5 py-1">☰ 56 阶位圣契完整详表</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="wikiMatrixFilterPills" class="flex flex-wrap items-center gap-1"></div>
+          <div class="flex items-center gap-1.5 min-w-[230px] flex-1 sm:flex-initial">
+            <input id="inpWikiMatrixSearch" type="text" placeholder="🔍 搜双职阶位(星渊破法者/苍白审讯官)或机制(压碎/尸爆/穿刺)..." class="w-full sm:w-72 px-2.5 py-1 bg-[#0b0908] border border-[#3a3025] text-xs text-[#ebd9bc] placeholder-[#786c5d] focus:outline-none focus:border-[#c89d54]" />
+            <span id="lblWikiMatrixCount" class="mono-num text-[11px] text-[#c7b083] whitespace-nowrap">56 / 56 阶</span>
+          </div>
+        </div>
+
+        <div id="wikiDualOrderMatrixContainer" class="overflow-x-auto"></div>
       </div>
     </section>
 
@@ -1090,8 +1114,123 @@
         else if (t.includes('链')) k = 'eq_amulet';
         else if (t.includes('戒') || t.includes('指环') || t.includes('乔丹') || t.includes('婚戒')) k = 'eq_ring';
         return bank[k] || '';
+        this.renderDualOrderMatrix();
       },
 
+      renderDualOrderMatrix() {
+        if (!this.matrixMode) this.matrixMode = 'grid';
+        if (!this.matrixFilter) this.matrixFilter = 'all';
+        const q = (this.matrixQuery || '').trim().toLowerCase();
+
+        const modeGridBtn = document.getElementById('btnWikiMatrixGrid');
+        const modeListBtn = document.getElementById('btnWikiMatrixList');
+        if (modeGridBtn && modeListBtn) {
+          modeGridBtn.className = this.matrixMode === 'grid' ? 'ruin-btn-active px-2.5 py-1 font-semibold' : 'ruin-btn px-2.5 py-1';
+          modeListBtn.className = this.matrixMode === 'list' ? 'ruin-btn-active px-2.5 py-1 font-semibold' : 'ruin-btn px-2.5 py-1';
+        }
+
+        const pillsEl = document.getElementById('wikiMatrixFilterPills');
+        if (pillsEl) {
+          const fltOpts = [
+            ['all', '全部 56 阶'],
+            ['male', '♂ 男性主修 (28)'],
+            ['female', '♀ 女性主修 (28)'],
+            ...Object.entries(WIKI_MASTERIES).map(([k, d]) => [k, `${d.name}${d.gender.slice(0, 1)}`])
+          ];
+          pillsEl.innerHTML = fltOpts.map(([fid, lbl]) => `
+            <button type="button" data-matrix-flt="${fid}" class="px-2 py-0.5 border text-[11px] transition ${this.matrixFilter === fid ? 'ruin-btn-active font-bold' : 'ruin-btn'}">${lbl}</button>
+          `).join('');
+        }
+
+        // Build all 56 records
+        const allPairs = [];
+        for (const [pk, pd] of Object.entries(WIKI_MASTERIES)) {
+          for (const [sk, sd] of Object.entries(WIKI_MASTERIES)) {
+            if (pk === sk) continue;
+            const dualTitle = getDualClassTitle(pk, sk);
+            const [ksName, ksDesc] = WIKI_KEYSTONES[`${pk}+${sk}`] || ['【双职圣契】', ''];
+            const passFlt = this.matrixFilter === 'all'
+              || (this.matrixFilter === 'male' && pd.gender.includes('男'))
+              || (this.matrixFilter === 'female' && pd.gender.includes('女'))
+              || this.matrixFilter === pk;
+            const hay = `${dualTitle} ${pd.name} ${sd.name} ${pd.gender} ${ksName} ${ksDesc}`.toLowerCase();
+            const passQ = !q || hay.includes(q);
+            allPairs.push({ pk, pd, sk, sd, dualTitle, ksName, ksDesc, matched: passFlt && passQ });
+          }
+        }
+        const matchedPairs = allPairs.filter(x => x.matched);
+        const cntEl = document.getElementById('lblWikiMatrixCount');
+        if (cntEl) cntEl.textContent = `命中 ${matchedPairs.length} / 56 阶`;
+
+        const box = document.getElementById('wikiDualOrderMatrixContainer');
+        if (!box) return;
+
+        if (this.matrixMode === 'grid') {
+          const mEntries = Object.entries(WIKI_MASTERIES);
+          const rowEntries = mEntries.filter(([rk, rd]) => {
+            if (this.matrixFilter === 'male') return rd.gender.includes('男');
+            if (this.matrixFilter === 'female') return rd.gender.includes('女');
+            if (WIKI_MASTERIES[this.matrixFilter]) return rk === this.matrixFilter;
+            return true;
+          });
+          box.innerHTML = `
+            <table class="w-full border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#181410] text-[#d5c09a] border-b border-[#362c20]">
+                  <th class="p-2 text-left border border-[#2b231a] whitespace-nowrap">主修 (70%) \ 辅修 (30%)</th>
+                  ${mEntries.map(([, cd]) => `<th class="p-2 text-center border border-[#2b231a] whitespace-nowrap">辅修 · ${cd.short}<span class="text-[10px] opacity-75 ml-0.5">${cd.gender.slice(0, 1)}</span></th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${rowEntries.map(([rk, rd]) => `
+                  <tr>
+                    <td class="p-2 font-bold bg-[#16120e] border border-[#2b231a] text-[#f0ddb9] whitespace-nowrap">
+                      <div>${rd.name}</div>
+                      <div class="text-[10px] font-normal ${rd.gender.includes('女') ? 'text-[#efb8d2]' : 'text-[#a9d1ed]'} mono-num">${rd.gender} · 主修70%</div>
+                    </td>
+                    ${mEntries.map(([ck]) => {
+                      if (rk === ck) {
+                        return `<td class="p-1.5 text-center bg-[#0b0908] border border-[#221c15] text-[#594f43] text-[11px] mono-num">— 同修 —</td>`;
+                      }
+                      const rec = allPairs.find(x => x.pk === rk && x.sk === ck);
+                      const isSimSelected = rk === this.simPri && ck === this.simSec;
+                      const dimCls = (q && !rec.matched) ? 'opacity-25' : '';
+                      const hlCls = (q && rec.matched) ? 'ring-1 ring-[#f2c45a]' : '';
+                      return `<td class="p-1.5 border border-[#2b231a] align-top transition ${isSimSelected ? 'bg-[#2c2010] ring-1 ring-[#e6b94f]' : 'bg-[#120f0c] hover:bg-[#1c1711]'} ${dimCls} ${hlCls}">
+                        <button type="button" data-sim-pair="${rk}+${ck}" class="w-full text-left space-y-0.5" title="${rec.ksName}：${rec.ksDesc}">
+                          <div class="font-bold text-[12px] ${isSimSelected ? 'text-[#ffe59e]' : 'text-[#e8cfa0]'} whitespace-nowrap">${rec.dualTitle}</div>
+                          <div class="text-[10px] text-[#b59e76] whitespace-nowrap">${rec.ksName.replace(/[【】]/g, '')}</div>
+                        </button>
+                      </td>`;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+        } else {
+          if (matchedPairs.length === 0) {
+            box.innerHTML = `<div class="p-6 text-center text-xs text-[#948775]">当前筛选下暂无匹配的双职阶位，请清空关键词或切换至「全部 56 阶」。</div>`;
+            return;
+          }
+          box.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[540px] overflow-y-auto pr-1">
+              ${matchedPairs.map(rec => {
+                const isSimSelected = rec.pk === this.simPri && rec.sk === this.simSec;
+                return `
+                  <div data-sim-pair="${rec.pk}+${rec.sk}" class="cursor-pointer p-3 border transition ${isSimSelected ? 'bg-[#291e10] border-[#e6b94f]' : 'bg-[#12100d] border-[#2e261d] hover:border-[#635038]'} space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                      <span class="gothic-title font-bold text-sm text-[#f3d999]">【${rec.dualTitle}】 <span class="text-xs text-[#d6ba82]">${rec.ksName}</span></span>
+                      <span class="text-[10px] mono-num px-1.5 py-0.5 bg-[#1b1611] border border-[#3a3024] text-[#cbb899]">主:${rec.pd.name}(${rec.pd.gender}) × 辅:${rec.sd.name}</span>
+                    </div>
+                    <p class="text-xs text-[#b8aa95] leading-relaxed">${rec.ksDesc.replace(/^[^：]+：/, '')}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+      },
       renderArmory() {
         const box = document.getElementById('armoryDatabaseBody');
         const isPix = (document.documentElement.getAttribute('data-ui-theme') || '') === 'fc_8bit';
@@ -1285,7 +1424,13 @@
 
         const rwMatches = WIKI_RUNEWORDS.filter(x => (x.name + x.base + x.seq + x.stats + x.tier).toLowerCase().includes(q));
         const uMatches = WIKI_UNIQUES.filter(x => x.join(' ').toLowerCase().includes(q));
-        const ksMatches = Object.entries(WIKI_KEYSTONES).filter(([, v]) => v.join(' ').toLowerCase().includes(q));
+        const ksMatches = Object.entries(WIKI_KEYSTONES).filter(([pairKey, v]) => {
+          const [pk, sk] = pairKey.split('+');
+          const dt = getDualClassTitle(pk, sk);
+          const pNm = WIKI_MASTERIES[pk]?.name || '';
+          const sNm = WIKI_MASTERIES[sk]?.name || '';
+          return (dt + ' ' + pNm + ' ' + sNm + ' ' + v.join(' ')).toLowerCase().includes(q);
+        });
         const mMatches = Object.values(WIKI_MASTERIES).filter(m => (m.name + m.priv + m.bis + m.skills.join(' ')).toLowerCase().includes(q));
 
         const total = rwMatches.length + uMatches.length + ksMatches.length + mMatches.length;
@@ -1302,7 +1447,7 @@
           blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的传世暗金 (${uMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">${uMatches.map(([n, b, s]) => `<div class="p-3 bg-[#12100d] border border-[#2c241c]"><div class="q-unique font-bold">${n} (${b})</div><div class="q-magic mono-num text-[11px] mt-1">${s}</div></div>`).join('')}</div></div>`);
         }
         if (ksMatches.length > 0) {
-          blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的 70/30 双专精基石 (${ksMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${ksMatches.map(([, [t, d]]) => `<div class="p-3 bg-[#12100d] border border-[#382d20]"><div class="font-bold text-[#e8ca88]">${t}</div><div class="text-[#afa28e] mt-0.5">${d}</div></div>`).join('')}</div></div>`);
+          blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的 70/30 双专精基石 (${ksMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${ksMatches.map(([pairKey, [t, d]]) => { const [pk, sk] = pairKey.split('+'); const dt = getDualClassTitle(pk, sk); const pObj = WIKI_MASTERIES[pk]; const sObj = WIKI_MASTERIES[sk]; return `<div class="p-3 bg-[#12100d] border border-[#382d20]"><div class="flex flex-wrap items-center justify-between gap-1"><span class="font-bold text-[#f3d999]">【${dt}】· ${t}</span><span class="text-[10px] mono-num text-[#a99b86]">主:${pObj?.name || ''}(${pObj?.gender || ''}) + 辅:${sObj?.name || ''}</span></div><div class="text-[#afa28e] mt-1">${d}</div></div>`; }).join('')}</div></div>`);
         }
         if (blocks.length === 0) {
           blocks.push(`<div class="ruin-card p-8 text-center text-xs text-[#968977]">未找到包含「${rawQ}」的条目，请尝试检索如：隐秘、无限、悔恨、圣盾、影武、格里风、塔·拉夏</div>`);
@@ -1325,8 +1470,28 @@
           const dBtn = e.target.closest('[data-sim-doc]');
           if (dBtn) { this.simDoc = dBtn.getAttribute('data-sim-doc'); this.renderPlanner(); return; }
           const sBtn = e.target.closest('[data-sim-sec]');
-          if (sBtn) { this.simSec = sBtn.getAttribute('data-sim-sec'); this.renderPlanner(); }
+          if (sBtn) { this.simSec = sBtn.getAttribute('data-sim-sec'); this.renderPlanner(); return; }
+          const modeBtn = e.target.closest('[data-matrix-mode]');
+          if (modeBtn) { this.matrixMode = modeBtn.getAttribute('data-matrix-mode'); this.renderDualOrderMatrix(); return; }
+          const fltBtn = e.target.closest('[data-matrix-flt]');
+          if (fltBtn) { this.matrixFilter = fltBtn.getAttribute('data-matrix-flt'); this.renderDualOrderMatrix(); return; }
+          const pairBtn = e.target.closest('[data-sim-pair]');
+          if (pairBtn) {
+            const [pk, sk] = (pairBtn.getAttribute('data-sim-pair') || '').split('+');
+            if (pk && sk && pk !== sk) {
+              this.simPri = pk;
+              this.simSec = sk;
+              this.renderPlanner();
+            }
+          }
         });
+        const inpMat = document.getElementById('inpWikiMatrixSearch');
+        if (inpMat) {
+          inpMat.addEventListener('input', e => {
+            this.matrixQuery = e.target.value || '';
+            this.renderDualOrderMatrix();
+          });
+        }
         for (const id of ['rngSimLevel', 'rngSimPriAoe', 'rngSimPriSingle', 'rngSimSecTotal']) {
           document.getElementById(id).addEventListener('input', () => this.renderPlanner());
         }
