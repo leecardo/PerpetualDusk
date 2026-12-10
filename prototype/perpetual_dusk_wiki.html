@@ -196,7 +196,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           <div class="p-3.5 bg-[#12100d] border border-[#2f261d] space-y-1.5">
             <div class="font-bold text-[#e6ca8a]">第一步：篝火定轨 70/30 双专精</div>
-            <p class="text-[#a99c89]">进入游戏首屏即达<strong>荒野残垣篝火大厅</strong>。新手开荒最稳健的三大推荐组合：<br>1. <strong>圣盾祝锤(70%) + 秘术学者(30%)</strong>：自带 75% 满格挡与 85% 抗性上限，螺旋祝锤清场极稳；<br>2. <strong>影武陷阱(70%) + 死灵构装(30%)</strong>：5 座哨卫远距离自动齐射加亡者尸爆，影散享 60% 物免；<br>3. <strong>雷暴元素(70%) + 秘术学者(30%)</strong>：高频连锁闪电清屏最快，适合软核速刷符文。</p>
+            <p class="text-[#a99c89]">进入游戏首屏即达<strong>荒野残垣篝火大厅</strong>。新手开荒最稳健的三大推荐组合：<br>1. <strong>圣堂裁决官(70%) + 司辰秘术师(30%)</strong>：自带 75% 满格挡与 85% 抗性上限，螺旋祝锤清场极稳；<br>2. <strong>夜帷刺客(70%) + 圣骸炼金师(30%)</strong>：5 座哨卫远距离自动齐射加亡者尸爆，影散享 60% 物免；<br>3. <strong>苍穹司祭(70%) + 司辰秘术师(30%)</strong>：高频连锁闪电清屏最快，适合软核速刷符文。</p>
           </div>
           <div class="p-3.5 bg-[#12100d] border border-[#2f261d] space-y-1.5">
             <div class="font-bold text-[#e6ca8a]">第二步：每级 +5 属性与 +1 技能配点</div>
@@ -440,7 +440,7 @@
 
             <div class="p-3 bg-[#12100d] border border-[#3d3324] space-y-1.5">
               <div class="font-bold text-[#f0d58c]">3. 打破「米山垄断」：四大异构契约随从体系与最优职业搭配</div>
-              <p>· <strong>A1 修女游侠·艾莲娜 (后排弓弩 · 22%低仇恨+30%闪避)</strong>：可持【4孔眼光弓】或【信心弓(全队狂热)】，切「内视破甲」赋予全队 <strong>+18% 致命暴击与 -15% 怪物的物抗</strong>，最契合苦修狂战、影武刺客与前排已有兽群的召唤流。</p>
+              <p>· <strong>A1 修女游侠·艾莲娜 (后排弓弩 · 22%低仇恨+30%闪避)</strong>：可持【4孔眼光弓】或【信心弓(全队狂热)】，切「内视破甲」赋予全队 <strong>+18% 致命暴击与 -15% 怪物的物抗</strong>，最契合荆棘苦修者、影武刺客与前排已有兽群的召唤流。</p>
               <p>· <strong>A2 沙漠枪兵·米山 (前排长柄 · 68%仇恨)</strong>：持【无限】提供信念破免，但前排承伤压力大，最契合中近程元素法系（雷暴/圣盾）。</p>
               <p>· <strong>A3 铁狼法师·艾苏尔 (中排剑盾法卫 · 吃FCR档位)</strong>：可持【新月剑(-35%敌抗)】或【寂静骨钟杖】，「军团附魔」给全团 <strong>+45% 召唤统御与 +16% 双专精谐振</strong>，「寒冰圣铠」给主角 <strong>+5% 最大抗性上限与 +10% 物免</strong>（死灵/德鲁伊/专家HC首选）。</p>
               <p>· <strong>A5 亚瑞特重卫·科力克 (重装血牛 · 1.45倍血+82%强嘲讽)</strong>：可持 5 孔幻化之刃【悔恨】或【暮光裁决】，「破甲战嚎」直接<strong>削减全场怪物 22% 攻击伤害</strong>，「先祖血誓」给主角 +25% 最大生命，是后排脆皮弓马游侠与 200FCR 玻璃大炮的最强保镖！</p>
@@ -496,112 +496,184 @@
   <script>
     const WIKI_MASTERIES = {
       storm_sorcery: {
-        name: '雷暴元素', short: '雷暴', priv: '独立闪电帧率表 (117%/194% FCR) + 雷云能量护盾法力抵伤 + 全职业唯一【静电立场】百分比削血',
+        name: '苍穹司祭', short: '司祭', gender: '♂男', priv: '独立闪电帧率表 (117%/194% FCR) + 雷云能量护盾法力抵伤 + 全职业唯一【静电立场】百分比削血',
         skills: ['雷云能量护盾 (护盾未覆盖触发·法力分担25%伤+自动感电落雷)', '静电立场 (女巫独有·精英HP>52%百分比削血)', '连锁闪电 (高频多目标主攻)', '闪电束 (高上限单体穿刺)'],
         bis: '主手【死亡深度(镶5/5刻面)】· 头盔【格里风之眼】· 胸甲【谜团/精华升阶海蛇皮】· 副手【精神君主盾(156力)】· 手套【法师之拳(+20%FCR)】· 战靴【沙暴之旅/战争旅者】· 腰带【蜘蛛之网】· 项链【Lv.93手工2/20橙链】· 双戒【乔丹之石+灰烬双生】· 米山【无形无限巨长斧+安脸+刚毅】',
         gambit: '#1 濒危喝大紫(42%) → #2 随从喂药(38%) → #3 免抗目标放降低抵抗 → #4 精英HP>55%放静电立场 → #5 敌≥2放连锁闪电 → #6 单体放闪电束'
       },
       necrotic_artifice: {
-        name: '死灵构装', short: '死灵', priv: '正统深渊双诅咒(-抗-速) + 持续剧毒蚀骨 DoT 跳字 & 白骨护甲 + 产尸百分比连环尸爆 + 持久化【钢铁石魔】',
+        name: '圣骸炼金师', short: '圣骸', gender: '♂男', priv: '正统深渊双诅咒(-抗-速) + 持续剧毒蚀骨 DoT 跳字 & 白骨护甲 + 产尸百分比连环尸爆 + 持久化【钢铁石魔】',
         skills: ['衰老与降抗双咒 (未挂咒触发·深幅减抗+攻速-30%)', '剧毒蚀骨瘴气 (未染毒触发·8秒持续跳毒DoT+白骨吸收盾)', '白骨之矛·引尸 (贯穿全排+有尸必爆百分比混伤)', '噬魂追猎·号令铁魔 (高倍噬魂+铁魔协同重击)'],
         bis: '主手【寂静骨钟图腾杖/瘟疫法杖】· 头盔【谐角之冠】· 胸甲【谜团】· 副手【万兽古树魂匣/精神盾】· 手套【法师之拳】· 战靴【沙暴之旅(70%毒抗)】· 腰带【蜘蛛之网】· 钢铁石魔【吞噬眼光获冥思】· 米山【无形无限巨长斧】',
         gambit: '#1 濒危喝大紫 → #2 免抗目标放衰老降抗双咒 → #3 精英HP>50%放剧毒新星 → #4 敌≥2贯射白骨之矛 → #5 单体放白骨之魂'
       },
       horadric_arcanist: {
-        name: '秘术学者', short: '秘术', priv: '时间膨胀慢动作力场 + 控温 [60..88] 超频减 2 帧 + 攒热达 72 倾泻【以太满载泄压炮】必暴无视半抗并回蓝',
+        name: '司辰秘术师', short: '司辰', gender: '♀女', priv: '时间膨胀慢动作力场 + 控温 [60..88] 超频减 2 帧 + 攒热达 72 倾泻【以太满载泄压炮】必暴无视半抗并回蓝',
         skills: ['时间膨胀结界 (结界未覆盖触发·恶魔攻速-32%+超频增益)', '以太满载泄压炮 (炉温≥72触发·耗42热必暴无视半抗+回蓝28%)', '秘法星轨奔流 (攒热双螺旋扫荡)', '赫拉迪姆奥术弹 (精准控温轰击)'],
         bis: '套装流【塔·拉夏5件满套】+【精神统盾】+【法师之拳】+【战争旅者】+【双乔丹】；或散件 200% FCR 极限超频流（脾气棒40+格里风25+海蛇皮30+精神盾35+法拳20+蜘蛛腰20+2/20橙链+双FCR戒）',
         gambit: '#1 濒危喝大紫 → #2 免抗目标放赫拉迪姆破法印 → #3 精英HP>55%激发重力坍缩 → #4 敌≥2倾泻秘法星轨 → #5 单体放奥术弹'
       },
       zealot_penitent: {
-        name: '苦修狂战', short: '苦修', priv: '0 蓝耗前排近战攒怒体系 + 亚瑞特战斗体制血盾战吼 + 怒满55【先祖断头处决】纯魔无视物免大流血 + 战后挖尸双抽TC',
+        name: '荆棘苦修者', short: '苦修', gender: '♂男', priv: '0 蓝耗前排近战攒怒体系 + 亚瑞特战斗体制血盾战吼 + 怒满55【先祖断头处决】纯魔无视物免大流血 + 战后挖尸双抽TC',
         skills: ['亚瑞特战斗体制吼 (战吼未覆盖触发·血气护盾+破物抗)', '先祖断头处决 (怒气≥55触发·纯魔无视物免+必出CB+6秒大流血)', '亚瑞特旋风斩 (0蓝贴身双刃攒怒)', '狂乱双刃连斩 (0蓝极速攒怒吸血)'],
         bis: '主手【6孔无形巨神之刃·死亡呼吸 BotD / 5孔幻化悔恨 Grief】· 头盔【年纪之冠】· 胸甲【刚毅(+300%ED)】· 手套【安置手(+20%IAS/+50%火抗)或鲜血20/10橙手】· 战靴【蚀肉骑士(15%CB/15%暴/20%撕裂)】· 腰带【鲜血断疗扣带/雷神】· 双戒【乌鸦之霜+婚戒】',
         gambit: '#1 濒危喝大紫 → #2 免抗放战斗狂嗥 → #3 精英HP>60%碎颅重劈 → #4 敌≥2亚瑞特旋风斩 → #5 单体狂乱双刃连斩'
       },
       holy_crusader: {
-        name: '圣盾祝锤', short: '圣盾', priv: '神圣之盾 75% 满格挡反震圣光 + 85% 抗性上限 + 【奉献圣地】持续地面圣火灼烧与全队群疗 + 贴身必中盾击CB',
+        name: '圣堂裁决官', short: '圣堂', gender: '♀女', priv: '神圣之盾 75% 满格挡反震圣光 + 85% 抗性上限 + 【奉献圣地】持续地面圣火灼烧与全队群疗 + 贴身必中盾击CB',
         skills: ['神圣之盾·信念光环 (光环未覆盖触发·常驻破抗+格挡反震)', '奉献圣地·圣光涌流 (圣火未铺或友方受损触发·10秒圣火DoT+群疗)', '祝福之锤螺旋阵 (纯魔公转力场)', '神圣盾击 Smite (突进贴脸100%必中+CB)'],
         bis: '主手【橡树之心(祝锤)/悔恨(红门盾击)】· 头盔【军帽/年冠】· 胸甲【谜团】· 副手【饰金盾HoZ/流亡圣盾】· 手套【法师之拳(祝锤125FCR)/卓古拉之握(红门偷命)】· 战靴【蚀肉骑士/沙暴之旅】· 双戒【乌鸦之霜+乔丹】',
         gambit: '#1 濒危喝大紫 → #2 免抗烙印审判圣印 → #3 精英HP>55%降天堂之拳 → #4 敌≥2祝福之锤螺旋阵 → #5 单体神圣盾击必中CB'
       },
       shadow_assassin: {
-        name: '影武陷阱', short: '影武', priv: '地面独立 5 座雷光/亡者哨卫塔(0反伤自动齐射尸爆) + 武学普攻攒满 3 颗聚气球触发贴身 5 段双龙爪终结技 + 影散60%物免',
+        name: '夜帷刺客', short: '夜帷', gender: '♀女', priv: '地面独立 5 座雷光/亡者哨卫塔(0反伤自动齐射尸爆) + 武学普攻攒满 3 颗聚气球触发贴身 5 段双龙爪终结技 + 影散60%物免',
         skills: ['布设雷光亡者哨卫 (在场哨卫<5座触发·补设2座独立火力塔)', '三球终结·双龙爪爆 (聚气满3球触发·贴身5连压碎飞踢+混沌爆)', '魔影飞镖·刃之怒 (攒聚气球+致盲)', '虎击·眼镜蛇双吸爪 (贴身攒球+双吸回血蓝)'],
         bis: '主手【3孔符文爪·瘟疫 Plague(净化+受击降抗) / 巴特克猛击】· 头盔【格里风/年冠】· 胸甲【谜团/背信】· 手套【鲜血20IAS/10CB橙手 或 卓古拉之握】· 战靴【升阶极速胫甲·蚀肉骑士】· 双戒【乌鸦之霜+灰烬双生】',
         gambit: '#1 濒危喝大紫 → #2 免抗施放魔影斗篷 → #3 精英HP>55%引爆心灵震爆 → #4 敌≥2驱动雷光亡者哨卫齐射 → #5 单体虎击双龙爪'
       },
       valkyrie_ranger: {
-        name: '游侠猎手', short: '游侠', priv: '内视死穴印记(+22%暴击易伤) + 持续9秒【高空霜火箭雨弹幕区】 + 100%穿刺排箭/泰坦裂变雷标 + 38%无硬直侧闪 & 女武神',
+        name: '朔风游侠', short: '朔风', gender: '♀女', priv: '内视死穴印记(+22%暴击易伤) + 持续9秒【高空霜火箭雨弹幕区】 + 100%穿刺排箭/泰坦裂变雷标 + 38%无硬直侧闪 & 女武神',
         skills: ['内视狩猎印记·诱饵 (未标记触发·+22%暴击易伤+刷新女武神)', '高空霜火箭雨弹幕 (弹幕未覆盖触发·9秒持续箭雨打击+霜冻)', '多重箭扇面齐射 (100%穿刺二次折返)', '导引穿心箭·炮轰 (必中双倍致命暴击+击退)'],
         bis: '主手【大院长信心 Faith / 风之力(镶40/15红白珠)】· 副手【裂隙织命箭袋/群星箭匣】· 胸甲【刚毅】· 手套【安置手(+20%IAS/+150%ED)或鲜血CB橙手】· 战靴【战争旅者(+28绝对均伤/+50%MF)或蚀肉骑士】· 腰带【升阶雷泽之尾】· 双戒【乌鸦之霜+灰烬双生】',
         gambit: '#1 濒危喝大紫 → #2 免抗激发内视慢速箭阵 → #3 精英HP>55%齐射冰冻爆裂箭 → #4 敌≥2多重箭扇面穿刺 → #5 单体导引穿心箭炮轰'
       },
       primal_druid: {
-        name: '荒野德鲁伊', short: '德鲁伊', priv: '极地飓风吸收护盾(抵消受击伤害) + 【万兽奔袭统帅令】驱动狼熊双倍齐扑震晕大流血 + 橡木图腾全队+35%生命 & 兽群分摊36%伤',
+        name: '荒野古祭司', short: '荒野', gender: '♂男', priv: '极地飓风吸收护盾(抵消受击伤害) + 【万兽奔袭统帅令】驱动狼熊双倍齐扑震晕大流血 + 橡木图腾全队+35%生命 & 兽群分摊36%伤',
         skills: ['极地飓风甲·橡木盾 (吸收盾耗尽触发·生成寒风吸收护盾+冻伤)', '万兽奔袭统帅令 (5s号角就绪触发·狼熊立即双倍齐扑震晕+大流血)', '极地龙卷风群 (多道风涡贯穿)', '毁天灭地·火山裂 (冰火重击+压碎眩晕)'],
         bis: '头盔【加尔的长发(镶30/10兽魂珠)】· 主手【橡树之心/荒野万兽套杖】· 胸甲【谜团】· 副手【万兽古树魂匣/暴风盾】· 手套【法师之拳(冲99/163FCR风德)】· 战靴【沙暴之旅/蚀肉骑士】· 双戒【乌鸦之霜+乔丹】· A5重卫【悔恨/瘟疫】',
         gambit: '#1 濒危喝大紫 → #2 免抗蔓延蚀抗荆棘藤蔓 → #3 精英HP>55%席卷极地暴风 → #4 敌≥2龙卷风群狼奔袭 → #5 单体号令灰熊碎颅重拍'
       }
     };
 
+    const DUAL_CLASS_TITLES = {
+      // 1. 主【苍穹司祭 (男·元素)】× 7
+      'storm_sorcery+necrotic_artifice': '苍白引雷使',
+      'storm_sorcery+horadric_arcanist': '星渊破法者',
+      'storm_sorcery+zealot_penitent':   '狂雷苦修士',
+      'storm_sorcery+holy_crusader':     '天罚大主教',
+      'storm_sorcery+shadow_assassin':   '暗雷夜行官',
+      'storm_sorcery+valkyrie_ranger':   '雷鹰狩魔司',
+      'storm_sorcery+primal_druid':      '极北风暴先知',
+      // 2. 主【圣骸炼金师 (男·死灵)】× 7
+      'necrotic_artifice+storm_sorcery':     '雷骸构装师',
+      'necrotic_artifice+horadric_arcanist': '秘银尸骸学者',
+      'necrotic_artifice+zealot_penitent':   '血棘守墓人',
+      'necrotic_artifice+holy_crusader':     '圣骨匣执事',
+      'necrotic_artifice+shadow_assassin':   '腐毒解剖官',
+      'necrotic_artifice+valkyrie_ranger':   '冥翎狩魂师',
+      'necrotic_artifice+primal_druid':      '枯林万骸主祭',
+      // 3. 主【司辰秘术师 (女·秘术)】× 7
+      'horadric_arcanist+storm_sorcery':     '天体坍缩使',
+      'horadric_arcanist+necrotic_artifice': '魂火占星官',
+      'horadric_arcanist+zealot_penitent':   '沸血秘仪官',
+      'horadric_arcanist+holy_crusader':     '圣焰观星使',
+      'horadric_arcanist+shadow_assassin':   '夜蚀秘术师',
+      'horadric_arcanist+valkyrie_ranger':   '星弦司命官',
+      'horadric_arcanist+primal_druid':      '荒星守望者',
+      // 4. 主【荆棘苦修者 (男·苦修)】× 7
+      'zealot_penitent+storm_sorcery':     '怒雷鞭笞者',
+      'zealot_penitent+necrotic_artifice': '食尸苦行僧',
+      'zealot_penitent+horadric_arcanist': '铭痕破界者',
+      'zealot_penitent+holy_crusader':     '血誓十字军',
+      'zealot_penitent+shadow_assassin':   '剥皮处刑官',
+      'zealot_penitent+valkyrie_ranger':   '裂风掠夺者',
+      'zealot_penitent+primal_druid':      '荒血狂信徒',
+      // 5. 主【圣堂裁决官 (女·圣骑)】× 7
+      'holy_crusader+storm_sorcery':     '雷霆审判官',
+      'holy_crusader+necrotic_artifice': '苍白审讯官',
+      'holy_crusader+horadric_arcanist': '星环圣殿骑士',
+      'holy_crusader+zealot_penitent':   '铁血异端锤',
+      'holy_crusader+shadow_assassin':   '灰烬猎巫人',
+      'holy_crusader+valkyrie_ranger':   '银翼圣堂骑',
+      'holy_crusader+primal_druid':      '古树护教军',
+      // 6. 主【夜帷刺客 (女·刺客)】× 7
+      'shadow_assassin+storm_sorcery':     '雷影弑法者',
+      'shadow_assassin+necrotic_artifice': '尸骸织影者',
+      'shadow_assassin+horadric_arcanist': '幻星潜杀官',
+      'shadow_assassin+zealot_penitent':   '血刃处决者',
+      'shadow_assassin+holy_crusader':     '圣罚暗影司',
+      'shadow_assassin+valkyrie_ranger':   '暗羽猎杀者',
+      'shadow_assassin+primal_druid':      '腐林夜猎官',
+      // 7. 主【朔风游侠 (女·游侠)】× 7
+      'valkyrie_ranger+storm_sorcery':     '雷翎神射手',
+      'valkyrie_ranger+necrotic_artifice': '冥矢送葬人',
+      'valkyrie_ranger+horadric_arcanist': '星矢司弦官',
+      'valkyrie_ranger+zealot_penitent':   '怒风破阵使',
+      'valkyrie_ranger+holy_crusader':     '圣翎女武神',
+      'valkyrie_ranger+shadow_assassin':   '极夜追猎者',
+      'valkyrie_ranger+primal_druid':      '苍林巡林官',
+      // 8. 主【荒野古祭司 (男·德鲁伊)】× 7
+      'primal_druid+storm_sorcery':        '灾变唤雷师',
+      'primal_druid+necrotic_artifice':    '腐殖荒神官',
+      'primal_druid+horadric_arcanist':    '星蚀荒野使',
+      'primal_druid+zealot_penitent':      '狂兽血祭司',
+      'primal_druid+holy_crusader':        '圣橡守林官',
+      'primal_druid+shadow_assassin':      '夜嚎猎首祭',
+      'primal_druid+valkyrie_ranger':      '霜月兽王祭'
+    };
+
+    function getDualClassTitle(pri, sec) {
+      if (!pri || !sec || pri === sec) return (WIKI_MASTERIES[pri]?.name || '异端先驱');
+      return DUAL_CLASS_TITLES[`${pri}+${sec}`] || `${WIKI_MASTERIES[pri]?.short || ''}·${WIKI_MASTERIES[sec]?.short || ''}行者`;
+    }
+
     const WIKI_KEYSTONES = {
-      'storm_sorcery+necrotic_artifice': ['【骸骨避雷针】', '地面怪物尸体化为导电骨桩，每次施法自动折射次级闪电束'],
-      'storm_sorcery+horadric_arcanist': ['【超频雷暴矩阵】', '连锁闪电享受奥术谐振 +18% FCR 与额外 +15% 破免穿透'],
-      'storm_sorcery+zealot_penitent': ['【狂雷战吼导流】', '苦修战吼灌注雷云，最大生命 +18% 且电弧附带 15% 压碎打击'],
-      'storm_sorcery+holy_crusader': ['【圣光折跃电弧】', '获得副修圣光护盾 +35% 格挡率与 +15% 全抗，格挡瞬间瞬发新星'],
-      'storm_sorcery+shadow_assassin': ['【影袭感电诡雷】', '副修影散提供 +12% 额外物免，闪电命中自动埋设感电火花雷'],
-      'necrotic_artifice+storm_sorcery': ['【魂电导流魔像】', '本体电弧为钢铁石魔充能，石魔普攻附带 +680 范围电击新星'],
-      'necrotic_artifice+horadric_arcanist': ['【秘银构装核心】', '钢铁石魔镀上赫拉迪姆秘银层，攻速提升 35% 且本体享奥术回蓝'],
-      'necrotic_artifice+zealot_penitent': ['【荆棘血誓构装】', '钢铁石魔继承狂热攻速与荆棘反伤，前排压碎率 +20% CB'],
-      'necrotic_artifice+holy_crusader': ['【圣光祝福铁魔】', '钢铁石魔披挂撒卡兰姆圣纹，全队共享祈祷护盾与 +15% 全抗'],
-      'necrotic_artifice+shadow_assassin': ['【淬毒刃甲尸爆】', '钢铁石魔重击必挂撕裂伤口断回血，且尸爆附带暗影穿透'],
-      'horadric_arcanist+storm_sorcery': ['【星落电弧坍缩】', '热量达满载倾泻时触发全屏奥术星落电爆并重置热量'],
-      'horadric_arcanist+necrotic_artifice': ['【魂火虹吸反应堆】', '汲取地面骸骨维持 [60..88] 超频温区，并生成骸骨护甲吸收重击'],
-      'horadric_arcanist+zealot_penitent': ['【沸血熔炉超载】', '超频期间蓝耗大幅降低，星落倾泻附带物理粉碎震波'],
-      'horadric_arcanist+holy_crusader': ['【圣曜星轨棱镜】', '超频温区额外赋予 +15% 全抗与圣光折射护盾'],
-      'horadric_arcanist+shadow_assassin': ['【虚空暗影坍缩】', '副修影散提供 +12% 物免，星轨命中施加暗影易伤印记'],
-      'zealot_penitent+storm_sorcery': ['【雷霆狂怒战斧】', '0蓝狂乱挥砍每次命中激发连锁雷暴电弧'],
-      'zealot_penitent+necrotic_artifice': ['【掘墓嗜血狂战】', '击杀产尸并触发战后挖尸双抽 TC，汲取尸魂恢复生命'],
-      'zealot_penitent+horadric_arcanist': ['【奥术狂热符文刃】', '攻速与 FCR 双向折算提速，普攻附带秘法破甲'],
-      'zealot_penitent+holy_crusader': ['【撒卡兰姆狂热战神】', '兼具苦修 0 蓝双抽掉落与圣光 +15% 全抗护体，红门站撸无忧'],
-      'zealot_penitent+shadow_assassin': ['【影刃撕裂狂袭】', '获得影散 +12% 额外物免，双刃连斩必挂撕裂伤口锁死魔神回血'],
-      'holy_crusader+storm_sorcery': ['【天罚雷霆祝锤】', '螺旋祝锤附带 -18% 敌人闪电抗性穿透，格挡瞬发天堂雷光'],
-      'holy_crusader+necrotic_artifice': ['【圣骨赎罪壁垒】', '净化地面骸骨恢复全队生命并强化祝锤穿透伤害'],
-      'holy_crusader+horadric_arcanist': ['【超频星轨祝锤阵】', '额外 +20% FCR 轻松满档 9 帧，同时在场螺旋祝锤上限提升至 7 枚！'],
-      'holy_crusader+zealot_penitent': ['【神圣狂热碎颅锤】', '神圣盾击压碎性打击率提升至 50% CB，红门魔神血条蒸发器'],
-      'holy_crusader+shadow_assassin': ['【圣影不灭壁垒】', '85% 抗性上限 + 75% 满格挡 + 影散 +12% 物免，专家级 HC 最硬铁壁'],
-      'shadow_assassin+storm_sorcery': ['【极电雷光哨卫阵】', '5 座雷光哨卫额外获得 -20% 敌电抗穿透，清屏效率质变'],
-      'shadow_assassin+necrotic_artifice': ['【亡者连环尸爆网】', '亡者守卫引爆尸体伤害提升至 32% 最大生命，且每次尸爆返还 1 颗武学聚气球！'],
-      'shadow_assassin+horadric_arcanist': ['【超频机关哨卫】', '+22% FCR 且 5 座哨卫齐射冷却周期缩短 20%'],
-      'shadow_assassin+zealot_penitent': ['【五连狂龙破甲踢】', '三球终结技进化为 5 段双龙爪连踢，每踢独立判定 35% 压碎打击 CB！'],
-      'shadow_assassin+holy_crusader': ['【圣影幻身宗师】', '影散 60% 物免上限叠副修圣盾 +15% 全抗与格挡，攻守兼备'],
-      'storm_sorcery+valkyrie_ranger': ['【穿刺雷鹰导引弧】', '闪电束获得 100% 穿刺与 18% 无硬直闪避，暴击追加导引电箭'],
-      'storm_sorcery+primal_druid': ['【极地雷暴橡木核】', '橡木智者赋予全队 +15% 最大生命，极地飓风甲迟缓近身恶魔'],
-      'necrotic_artifice+valkyrie_ranger': ['【骨矛穿刺猎杀阵】', '白骨之矛享游侠穿刺折返，女武神与钢铁石魔双前排并肩作战'],
-      'necrotic_artifice+primal_druid': ['【冥界万兽死灵王】', '钢铁石魔 + 荒野灵狼 + 橡木图腾(+15%全队生命) + 米山五路大军围殴'],
-      'horadric_arcanist+valkyrie_ranger': ['【星轨穿云棱镜弓】', '超频奥术弹获得游侠穿刺与 18% 无硬直侧闪，不断施法前摇'],
-      'horadric_arcanist+primal_druid': ['【星辰古树恒温界】', '橡木图腾 +15% 生命上限，热量超频时飓风甲自动卷起奥术龙卷风'],
-      'zealot_penitent+valkyrie_ranger': ['【飞斧穿心掠夺者】', '0蓝狂乱连斩附带双倍致命暴击与 18% 闪避残影，挖尸高变率提升'],
-      'zealot_penitent+primal_druid': ['【太古狂熊不灭血牛】', '战斗体制 BO 与橡木智者(+15%生命)双重乘算叠血，站撸红门'],
-      'holy_crusader+valkyrie_ranger': ['【神圣穿刺十字弩骑】', '75% 圣盾格挡叠加 18% 游侠无硬直侧闪，螺旋祝锤享致命暴击'],
-      'holy_crusader+primal_druid': ['【撒卡兰姆古树圣卫】', '85% 抗性上限 + 75% 格挡 + 橡木图腾 +15% 生命，HC 终极不死铁壁'],
-      'shadow_assassin+valkyrie_ranger': ['【暗影飞镖穿刺哨卫】', '5 座哨卫射线获得穿刺暴击增幅，影散 60% 物免叠 18% 闪避'],
-      'shadow_assassin+primal_druid': ['【腐林狼影尸爆宗师】', '灵狼撕咬造尸并挂撕裂伤口，瞬间引爆 5 座亡者守卫连环尸爆'],
-      'valkyrie_ranger+storm_sorcery': ['【天罚雷霆穿刺弓(电马)】', '每支穿刺箭在贯穿路径上炸开连锁闪电弧，享 -18% 敌电抗穿透'],
-      'valkyrie_ranger+necrotic_artifice': ['【蚀骨死神穿心箭】', '穿刺排箭附带衰老破甲诅咒，击杀骸骨化为骨墙阻截恶魔突进'],
-      'valkyrie_ranger+horadric_arcanist': ['【相位超频机关神弓】', '+22% 攻速折算直冲 7 帧极速排箭与无限回蓝箭袋，扇面洗地'],
-      'valkyrie_ranger+zealot_penitent': ['【风之力狂热重炮弓】', '穿刺箭获得双倍暴击与 +20% 压碎打击 CB，风之力击退令首领寸步难行'],
-      'valkyrie_ranger+holy_crusader': ['【女武神圣光裁决弓】', '前排女武神披挂撒卡兰姆圣光，全队 +15% 全抗并附神圣破防'],
-      'valkyrie_ranger+shadow_assassin': ['【淬毒暗影穿云猎手】', '享影散 +12% 物免，导引穿心箭必挂撕裂伤口锁死红门魔神回血'],
-      'valkyrie_ranger+primal_druid': ['【丛林兽王神射(动物园弓马)】', '女武神+灵狼兽群+米山三重肉盾护驾，橡木+15%生命，后排100%穿刺机关枪安逸输出'],
-      'primal_druid+storm_sorcery': ['【九天雷暴飓风德】', '极地龙卷风裹挟连锁雷暴，享 -18% 敌抗穿透清扫全屏'],
-      'primal_druid+necrotic_artifice': ['【荒野万兽死灵统帅】', '橡木+35%血 + 狂狼灰熊产尸引爆自然尸爆，召唤群共享骸骨装甲'],
-      'primal_druid+horadric_arcanist': ['【星界古树龙卷风】', '+22% FCR 直冲 8 帧极速龙卷风档位，狼熊扑咬享秘银附魔'],
-      'primal_druid+zealot_penitent': ['【狂吼灰熊兽神团】', '狂狼与巨熊继承狂热攻速与 +25% 压碎 CB，碎颅重拍秒杀魔神'],
-      'primal_druid+holy_crusader': ['【圣树庇护万兽骑】', '橡木+35%生命叠副修圣盾 +15% 全抗与格挡，人兽全员坚不可摧'],
-      'primal_druid+shadow_assassin': ['【暗影毒狼撕裂群】', '兽群分摊 36% 伤害 + 影散 12% 物免，狂狼扑咬 100% 挂撕裂断回血'],
-      'primal_druid+valkyrie_ranger': ['【森林猎神兽群齐射】', '女武神与巨型灰熊双巨兽镇守前线，狼獾之心强化全队穿刺暴击']
+      'storm_sorcery+necrotic_artifice': ['【圣骸引雷仪】', '苍白引雷使：地面骸骨化为导电骨桩，每次施法自动折射次级天罚电弧'],
+      'storm_sorcery+horadric_arcanist': ['【星轨天罚圣印】', '星渊破法者：连锁闪电享受星轨谐振 +18% FCR 与额外 +15% 破免穿透'],
+      'storm_sorcery+zealot_penitent': ['【铁棘雷鸣圣咏】', '狂雷苦修士：苦修战吼灌注雷云，最大生命 +18% 且电弧附带 15% 压碎打击'],
+      'storm_sorcery+holy_crusader': ['【圣堂折光雷冕】', '天罚大主教：获得圣堂护盾 +35% 格挡率与 +15% 全抗，格挡瞬间瞬发雷暴新星'],
+      'storm_sorcery+shadow_assassin': ['【夜帷惊雷秘契】', '暗雷夜行官：影散提供 +12% 额外物免，天雷命中自动埋设感电暗雷'],
+      'storm_sorcery+valkyrie_ranger': ['【贯云雷翎圣契】', '雷鹰狩魔司：闪电束获得 100% 穿刺与 18% 无硬直侧闪，暴击追加导引雷矢'],
+      'storm_sorcery+primal_druid': ['【霜林雷暴古印】', '极北风暴先知：枯木图腾赋予全队 +15% 最大生命，极地飓风甲迟缓近身恶魔'],
+      'necrotic_artifice+storm_sorcery': ['【魂电导流魔像】', '雷骸构装师：天罚电弧为钢铁石魔充能，石魔普攻迸发范围魂电新星'],
+      'necrotic_artifice+horadric_arcanist': ['【秘银圣骸炉心】', '秘银尸骸学者：钢铁石魔镀上赫拉迪姆秘银层，攻速提升 35% 且本体享星轨回蓝'],
+      'necrotic_artifice+zealot_penitent': ['【荆棘血誓魔像】', '血棘守墓人：钢铁石魔继承狂热攻速与铁棘反伤，前排压碎率 +20% CB'],
+      'necrotic_artifice+holy_crusader': ['【撒卡兰姆圣骨匣】', '圣骨匣执事：钢铁石魔披挂圣堂铭文，全队共享祈祷护盾与 +18% 全抗'],
+      'necrotic_artifice+shadow_assassin': ['【夜帷蚀骨秘仪】', '腐毒解剖官：钢铁石魔重击必挂撕裂伤口断回血，且尸爆附带夜帷暗影穿透'],
+      'necrotic_artifice+valkyrie_ranger': ['【白骨穿云猎阵】', '冥翎狩魂师：白骨之矛享穿刺折返，女武神与钢铁石魔双前排镇守'],
+      'necrotic_artifice+primal_druid': ['【冥林万兽骸契】', '枯林万骸主祭：钢铁石魔协同荒野灵狼与枯木图腾(+15%全队生命)，统御五路冥界军团'],
+      'horadric_arcanist+storm_sorcery': ['【星落雷渊坍缩】', '天体坍缩使：炉温满载倾泻时触发全屏星落雷渊坍缩并重置热量'],
+      'horadric_arcanist+necrotic_artifice': ['【魂火虹吸星盘】', '魂火占星官：汲取地面骸骨维持 [60..88] 超频温区，并凝结骸骨护甲吸收重击'],
+      'horadric_arcanist+zealot_penitent': ['【沸血超载秘炉】', '沸血秘仪官：超频期间蓝耗大幅降低，星落倾泻附带物理粉碎震波'],
+      'horadric_arcanist+holy_crusader': ['【圣焰恒温棱镜】', '圣焰观星使：超频温区额外赋予 +15% 全抗与圣光折射护盾'],
+      'horadric_arcanist+shadow_assassin': ['【夜蚀相位诡印】', '夜蚀秘术师：影散提供 +12% 物免，炉温跨阈值自动投掷夜蚀震爆诡雷'],
+      'horadric_arcanist+valkyrie_ranger': ['【星轨穿云棱镜】', '星弦司命官：超频奥术弹获穿刺与 18% 无硬直侧闪，不断施法前摇'],
+      'horadric_arcanist+primal_druid': ['【苍星古树结界】', '荒星守望者：枯木图腾 +15% 生命上限，热量超频时飓风甲自动卷起星界龙卷'],
+      'zealot_penitent+storm_sorcery': ['【雷霆苦修圣痕】', '怒雷鞭笞者：0蓝狂乱挥砍每次命中激发天罚连锁电弧'],
+      'zealot_penitent+necrotic_artifice': ['【血肉圣餐秘礼】', '食尸苦行僧：战后剖尸圣礼双抽 TC 并引爆骸骨尸爆恢复 12% 生命'],
+      'zealot_penitent+horadric_arcanist': ['【秘文烙铁狂怒】', '铭痕破界者：秘文烙铁战刃穿透敌抗 +15%，战后剖尸额外产出奥术粉尘'],
+      'zealot_penitent+holy_crusader': ['【苦修圣印铁誓】', '血誓十字军：兼具苦修 0 蓝双抽掉落与圣堂格挡全抗护体，红门屹立不倒'],
+      'zealot_penitent+shadow_assassin': ['【夜帷剖尸圣礼】', '剥皮处刑官：获影散物免，双刃连斩必挂撕裂伤口锁死魔神自愈'],
+      'zealot_penitent+valkyrie_ranger': ['【朔风断骨血契】', '裂风掠夺者：0蓝狂乱连斩附带双倍致命暴击与 18% 侧闪残影'],
+      'zealot_penitent+primal_druid': ['【太古荒血图腾】', '荒血狂信徒：战斗体制战吼与枯木图腾(+15%生命)双重乘算叠血，硬撼红门'],
+      'holy_crusader+storm_sorcery': ['【天罚神圣雷冕】', '雷霆审判官：螺旋祝锤附带 -18% 敌人闪电抗性穿透，格挡瞬发天堂雷光'],
+      'holy_crusader+necrotic_artifice': ['【净骨圣物壁垒】', '苍白审讯官：每次 2 帧圣盾格挡净化骸骨恢复全队生命'],
+      'holy_crusader+horadric_arcanist': ['【星轨圣锤圣域】', '星环圣殿骑士：额外 FCR 直冲 9 帧满档，同屏螺旋祝锤上限扩至 7 柄'],
+      'holy_crusader+zealot_penitent': ['【狂热裁决铁印】', '铁血异端锤：神圣盾击压碎性打击跃升至 50% CB，专克红门魔神'],
+      'holy_crusader+shadow_assassin': ['【影散圣铠裁决】', '灰烬猎巫人：85% 抗上限 + 75% 满格挡 + 影散物免，格挡必挂撕裂断疗'],
+      'holy_crusader+valkyrie_ranger': ['【圣光穿刺羽誓】', '银翼圣堂骑：75% 圣盾格挡叠 18% 无硬直侧闪，螺旋祝锤享致命暴击'],
+      'holy_crusader+primal_druid': ['【古橡圣堂铁壁】', '古树护教军：85% 抗上限 + 75% 格挡 + 枯木图腾 +15% 生命，专家级 HC 不朽铁壁'],
+      'shadow_assassin+storm_sorcery': ['【极电夜帷哨阵】', '雷影弑法者：5 座雷光哨卫额外获 -20% 敌电抗穿透，清屏效率质变'],
+      'shadow_assassin+necrotic_artifice': ['【亡者连环葬仪】', '尸骸织影者：亡者哨卫引爆尸骸造成 32% 最大生命范围伤，每爆1尸返还1颗聚气球'],
+      'shadow_assassin+horadric_arcanist': ['【星蚀超频影阵】', '幻星潜杀官：每次三球终结技令全场 5 座机括哨卫齐射超频提速 25%'],
+      'shadow_assassin+zealot_penitent': ['【狂怒裂影连环】', '血刃处决者：三球终结技进化为 5 段极速处决连击，每段独立判定 35% 压碎 CB'],
+      'shadow_assassin+holy_crusader': ['【圣堂双爪审判】', '圣罚暗影司：十字双爪格挡率达 55%，哨卫射线附带圣堂破邪穿刺'],
+      'shadow_assassin+valkyrie_ranger': ['【夜羽穿心机括】', '暗羽猎杀者：5 座哨卫射线获穿刺暴击增幅，影散 60% 物免叠 18% 侧闪'],
+      'shadow_assassin+primal_druid': ['【腐林狼影葬歌】', '腐林夜猎官：灵狼撕咬造尸并挂撕裂伤口，瞬间引爆 5 座亡者哨卫连环葬仪'],
+      'valkyrie_ranger+storm_sorcery': ['【天罚雷霆羽契】', '雷翎神射手：每支穿刺箭在贯穿路径炸开连锁闪电弧，享 -18% 敌电抗穿透'],
+      'valkyrie_ranger+necrotic_artifice': ['【蚀骨冥矢猎印】', '冥矢送葬人：穿刺排箭附带衰老破甲诅咒，击杀骸骨化为骨墙阻截突进'],
+      'valkyrie_ranger+horadric_arcanist': ['【星轨超频神弓】', '星矢司弦官：+22% 攻速折算直冲 7 帧极速排箭与回蓝箭袋，扇面洗地'],
+      'valkyrie_ranger+zealot_penitent': ['【狂怒破城重矢】', '怒风破阵使：穿刺箭获双倍暴击与 +20% 压碎打击 CB，风之力击退拒敌千里'],
+      'valkyrie_ranger+holy_crusader': ['【圣堂女武神契】', '圣翎女武神：前排女武神披挂圣堂辉光，全队 +15% 全抗并附神圣破防'],
+      'valkyrie_ranger+shadow_assassin': ['【夜帷断疗穿心】', '极夜追猎者：享影散 +12% 物免，导引穿心箭必挂撕裂伤口锁死魔神自愈'],
+      'valkyrie_ranger+primal_druid': ['【荒林万兽护猎】', '苍林巡林官：女武神+灵狼兽群+随从三重护卫拦截，枯木图腾 +15% 生命从容狙杀'],
+      'primal_druid+storm_sorcery': ['【极北灾变雷涡】', '灾变唤雷师：极地龙卷风裹挟天罚雷暴，享 -18% 敌抗穿透席卷全屏'],
+      'primal_druid+necrotic_artifice': ['【荒冢腐殖兽契】', '腐殖荒神官：枯木+35%血 + 狂狼灰熊产尸引爆荒冢毒爆，召唤群享骸骨护甲'],
+      'primal_druid+horadric_arcanist': ['【星蚀古林秘印】', '星蚀荒野使：+22% FCR 直冲 8 帧极速灾变风档位，狼熊扑咬享秘银附魔'],
+      'primal_druid+zealot_penitent': ['【沸血巨兽图腾】', '狂兽血祭司：狼熊真身与巨熊继承狂热攻速及 +25% 压碎 CB，重爪撕裂魔神'],
+      'primal_druid+holy_crusader': ['【圣橡不朽誓约】', '圣橡守林官：枯木+35%生命叠圣堂 +15% 全抗与格挡，人兽全员坚不可摧'],
+      'primal_druid+shadow_assassin': ['【夜嚎撕裂兽群】', '夜嚎猎首祭：兽群分摊 36% 伤害 + 影散 12% 物免，扑咬 100% 挂撕裂断疗'],
+      'primal_druid+valkyrie_ranger': ['【霜月双兽先锋】', '霜月兽王祭：女武神与巨型灰熊双巨兽镇守前线，狼獾之心强化全队穿刺暴击']
     };
 
     const WIKI_RUNEWORDS = [
@@ -627,7 +699,7 @@
       { name: '瘟疫 (Plague)', tier: '净化降抗秘刃', base: '3 孔符文爪 / 剑 / 法杖 (主角/A3铁狼/A5重卫)', seq: '32# 查姆 (Cham) + 13# 夏 (Shael) + 22# 乌姆 (Um)', stats: '赋予 Lv.15 净化灵气(冰冻/诅咒缩减65%) · 受击35%触发降低抵抗 · +1~2 全技能 · -23% 敌抗 · 25% 撕裂流血' },
       { name: '星界超频 (Astral Overclock · 原创)', tier: '秘术/双修法系专武', base: '3 孔赫拉迪姆星盘仪 / 魂匣 / 盾牌 / 法杖', seq: '18# 科 (Ko) + 22# 乌姆 (Um) + 24# 伊司特 (Ist)', stats: '+2 所有技能 · +30% FCR · +28~36% 奥术超频增幅 · +25% 全抗 · +35% MF' },
       { name: '血誓狂歌 (Blood Oath · 原创)', tier: '苦修/变形沸血神兵', base: '4 孔苦修血誓链刃 / 剑 / 战锤', seq: '13# 夏 (Shael) + 23# 马尔 (Mal) + 28# 罗 (Lo) + 11# 安姆 (Amn)', stats: '+270~310% ED · +40% IAS · +35~45% 沸血狂怒增幅 · +24% 致命暴击 · +20% CB · 10% 吸血' },
-      { name: '构装神机 (Artificer · 原创)', tier: '死灵构装/哨卫统御', base: '3 孔拉斯玛构装魂炉 / 胸甲', seq: '21# 普尔 (Pul) + 22# 乌姆 (Um) + 27# 欧姆 (Ohm)', stats: '+2 所有技能 · +55~70% 构装兽群统御 · +30~38% 武学构装共鸣 · +25% 全抗 · 14% 物理减伤' },
+      { name: '构装神机 (Artificer · 原创)', tier: '圣骸炼金师/哨卫统御', base: '3 孔拉斯玛构装魂炉 / 胸甲', seq: '21# 普尔 (Pul) + 22# 乌姆 (Um) + 27# 欧姆 (Ohm)', stats: '+2 所有技能 · +55~70% 构装兽群统御 · +30~38% 武学构装共鸣 · +25% 全抗 · 14% 物理减伤' },
       { name: '双生破界 (Duality · 原创)', tier: '70/30双专精毕业头冠', base: '3 孔头盔 / 头环 / 太古兽灵冠', seq: '13# 夏 (Shael) + 21# 普尔 (Pul) + 26# 伐克斯 (Vex)', stats: '+2 所有技能 · +20% FCR · +20% IAS · +30~38% 双专精基石谐振 · +28~35% 副专精跨界急速 · +20% 全抗' }
     ];
 
@@ -690,7 +762,7 @@
     const WIKI_CLASS_SETS = [
       {
         title: "Ⅰ. 塔·拉夏的外袍 (Tal Rasha's Wrappings · 5件套)",
-        mastery: '雷暴元素 (电弧风暴 A / 凛冬陨火 B)',
+        mastery: '苍穹司祭 (电弧风暴 A / 凛冬陨火 B)',
         pieces: [
           ['塔·拉夏的警惕之眼 (涡流水晶)', '+2 法师技能 · +20% FCR · +57 生命 · +77 法力 | [≥2件] +1 全技 · -15% 敌抗'],
           ['塔·拉夏的赫拉迪克纹章 (军帽)', '10% 生命偷取 · +15% 全抗 · +60 生命 · +30 法力'],
@@ -702,7 +774,7 @@
       },
       {
         title: "Ⅱ. 塔格奥的化身 (Trang-Oul's Avatar · 4件套)",
-        mastery: '死灵构装 (白骨构装 A / 瘟疫尸爆 B)',
+        mastery: '圣骸炼金师 (白骨构装 A / 瘟疫尸爆 B)',
         pieces: [
           ['塔格奥的蚀骨魔杖 (图腾法杖)', '+2 全技 · +30% FCR · -15% 敌抗 · +55 法力 | [≥2件] +30% 武学构装共鸣'],
           ['塔格奥的骸骨外罩 (头冠)', '+1 全技 · +25% FHR · +55% 毒抗 · 12% 物免 | [≥3件] +110 生命'],
@@ -713,7 +785,7 @@
       },
       {
         title: "Ⅲ. 佐敦·库勒的星界秘典 (Kulle's Astral Codex · 4件套)",
-        mastery: '秘术学者 (星轨超频 A / 奇点熔炉 B)',
+        mastery: '司辰秘术师 (星轨超频 A / 奇点熔炉 B)',
         pieces: [
           ['库勒的坍缩权杖 (次元碎片)', '+2 全技 · +35% FCR · +28% 奥术超频 · +75 法力 | [≥2件] -15% 敌抗'],
           ['库勒的以太星盘 (赫拉迪姆星盘仪)', '+2 全技 · +25% FCR · +25% 副系跨界急速 · +25% 全抗 | [≥3件] +25% 双专精谐振'],
@@ -724,7 +796,7 @@
       },
       {
         title: "Ⅳ. 不朽之王的苦修意志 (Immortal King's Penance · 4件套)",
-        mastery: '苦修狂战 (亚瑞特旋风 A / 沸血舍身 B)',
+        mastery: '荆棘苦修者 (亚瑞特旋风 A / 沸血舍身 B)',
         pieces: [
           ['不朽之王的碎魂链刃 (苦修血誓链刃)', '+240% ED · +40% IAS · +35% 压碎 CB · 永不磨损 | [≥2件] +135 绝对撕裂伤'],
           ['不朽之王的先祖战盔 (头冠)', '+2 全技 · +30% FHR · +65% MF · +75 生命 | [≥3件] +25% 沸血狂怒'],
@@ -735,7 +807,7 @@
       },
       {
         title: "Ⅴ. 格瑞斯华尔德的圣光救赎 (Griswold's Legacy · 4件套)",
-        mastery: '圣盾祝锤 (撒卡兰姆祝锤 A / 狂热盾击 B)',
+        mastery: '圣堂裁决官 (撒卡兰姆祝锤 A / 狂热盾击 B)',
         pieces: [
           ['格瑞斯华尔德的救赎权杖 (幻化之刃)', '+2 全技 · +30% FCR · +40% IAS · +145 神圣绝对伤 | [≥2件] +20% CB · -15% 敌抗'],
           ['格瑞斯华尔德的荣耀圣盾 (撒卡兰姆盾)', '+2 全技 · +45% 全抗 · +30% FHR · +220 防御 | [≥3件] +5% 最大抗性上限'],
@@ -746,7 +818,7 @@
       },
       {
         title: "Ⅵ. 娜塔亚的暗影非难 (Natalya's Odium · 4件套)",
-        mastery: '影武陷阱 (机关亡者哨卫 A / 凤凰武学影刃 B)',
+        mastery: '夜帷刺客 (机关亡者哨卫 A / 凤凰武学影刃 B)',
         pieces: [
           ['娜塔亚的机括影爪 (凤凰裂空战爪)', '+2 全技 · +40% IAS · +210% ED · +55% 哨卫统御 | [≥2件] -16% 敌抗 · +30% 武学构装共鸣'],
           ['娜塔亚的图腾面甲 (权冠)', '+1 全技 · +20 力量 · +25 敏捷 · +25% 全抗 | [≥3件] +22% 致命双倍暴击'],
@@ -757,7 +829,7 @@
       },
       {
         title: 'Ⅶ. 暮光猎神之羽 (Plumes of Dusk Hunt · 4件套)',
-        mastery: '游侠猎手 (物理风之力弓马 A / 泰坦雷霆标枪 B)',
+        mastery: '朔风游侠 (物理风之力弓马 A / 泰坦雷霆标枪 B)',
         pieces: [
           ['暮光猎神的穿云弓 (大院长之弓)', '+220% ED · +30% IAS · 8% 吸血 | [≥2件] +25% 压碎 CB'],
           ['暮光猎神的白羽箭匣 (猎鹰穿甲箭袋)', '+33% 穿刺 · +18% 致命暴击 · +20% 全抗 | [≥3件] -18% 敌抗穿透'],
@@ -768,7 +840,7 @@
       },
       {
         title: 'Ⅷ. 荒野万兽古契 (Primeval Pack Covenant · 4件套)',
-        mastery: '荒野德鲁伊 (极地风暴元素 A / 太古狼熊变形 B)',
+        mastery: '荒野古祭司 (极地风暴元素 A / 太古狼熊变形 B)',
         pieces: [
           ['万兽古契的苍鹿王冠 (天空之灵)', '+2 全技 · +45% 召唤统御 · +25% 全抗 | [≥2件] +20% 双专精谐振'],
           ['万兽古契的号令骨杖 (图腾法杖)', '+2 全技 · +30% FCR · +30% IAS · +65% 召唤统御 | [≥3件] -15% 敌抗'],
@@ -809,7 +881,7 @@
           this.simSec = Object.keys(WIKI_MASTERIES).find(k => k !== this.simPri) || 'horadric_arcanist';
         }
         document.getElementById('plannerPriGrid').innerHTML = Object.entries(WIKI_MASTERIES).map(([k, d]) => `
-          <button type="button" data-sim-pri="${k}" class="text-left px-2.5 py-1.5 border ${k === this.simPri ? 'ruin-btn-active font-bold' : 'ruin-btn'}">主: ${d.name}</button>
+          <button type="button" data-sim-pri="${k}" class="text-left px-2.5 py-1.5 border flex items-center justify-between gap-1 ${k === this.simPri ? 'ruin-btn-active font-bold' : 'ruin-btn'}"><span>主: ${d.name}</span><span class="text-[10px] opacity-80">${d.gender}</span></button>
         `).join('');
         document.getElementById('plannerSecGrid').innerHTML = Object.entries(WIKI_MASTERIES).map(([k, d]) => `
           <button type="button" data-sim-sec="${k}" ${k === this.simPri ? 'disabled' : ''} class="text-left px-2.5 py-1.5 border ${k === this.simPri ? 'opacity-25 cursor-not-allowed bg-[#110f0d] border-[#221c16]' : k === this.simSec ? 'ruin-btn-active font-bold' : 'ruin-btn'}">副: ${d.name}</button>
@@ -905,7 +977,7 @@
         document.getElementById('plannerOutputCard').innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2c241b] pb-2">
             <div>
-              <div class="gothic-title text-base font-bold text-[#f0d8a8]">${pInfo.name} [${docTitle}] × 副${sInfo.name} (30%)</div>
+              <div class="gothic-title text-base font-bold text-[#f0d8a8]">【${getDualClassTitle(this.simPri, this.simSec)}】· ${pInfo.name}(${pInfo.gender}) [${docTitle}] × 辅修${sInfo.name}</div>
               <div class="text-[11px] text-[#cbb48c]">蜕变基石：<strong class="text-[#f5d78e]">${ksTitle}</strong> — ${ksDesc}</div>
             </div>
             <span class="px-2 py-0.5 mono-num text-[11px] border ${usedSkill <= totalSkillPts ? 'bg-[#142417] border-[#3b6e44] text-[#95e2a3]' : 'bg-[#2a1312] border-[#7c322e] text-[#f4a29e]'}">
@@ -1106,12 +1178,12 @@
 
         const martialEff = Math.round(Math.max(fcr, ias * 1.35) + Math.min(fcr, ias) * 0.35);
         const tables = [
-          { title: '雷暴元素 · 闪电施法档位 (FCR)', val: fcr, tiers: [[0,19],[7,18],[15,17],[23,16],[35,15],[52,14],[78,13],[117,12],[194,11]] },
-          { title: '死灵构装 / 秘术学者 · 标准施法档位 (FCR · 秘术超频再-2帧)', val: fcr, tiers: [[0,13],[9,12],[20,11],[37,10],[63,9],[105,8],[200,7]] },
-          { title: '圣盾祝锤 · 祝福之锤施法档位 (FCR)', val: fcr, tiers: [[0,15],[9,14],[18,13],[30,12],[48,11],[75,10],[125,9]] },
-          { title: '游侠猎手 · 弓弩排箭极速档位 (IAS×1.45 + FCR×0.25)', val: Math.round(ias * 1.45 + fcr * 0.25), tiers: [[0,11],[22,10],[48,9],[80,8],[120,7]] },
-          { title: '荒野德鲁伊 · 极地龙卷风施法档位 (Druid Human FCR)', val: fcr, tiers: [[0,13],[20,12],[46,11],[68,10],[99,9],[163,8]] },
-          { title: '苦修狂战 / 影武陷阱 · 武学等效极速档位 (IAS/FCR折算=' + martialEff + '%)', val: martialEff, tiers: [[0,12],[18,11],[35,10],[58,9],[86,8],[125,7]] },
+          { title: '苍穹司祭 · 闪电施法档位 (FCR)', val: fcr, tiers: [[0,19],[7,18],[15,17],[23,16],[35,15],[52,14],[78,13],[117,12],[194,11]] },
+          { title: '圣骸炼金师 / 司辰秘术师 · 标准施法档位 (FCR · 秘术超频再-2帧)', val: fcr, tiers: [[0,13],[9,12],[20,11],[37,10],[63,9],[105,8],[200,7]] },
+          { title: '圣堂裁决官 · 祝福之锤施法档位 (FCR)', val: fcr, tiers: [[0,15],[9,14],[18,13],[30,12],[48,11],[75,10],[125,9]] },
+          { title: '朔风游侠 · 弓弩排箭极速档位 (IAS×1.45 + FCR×0.25)', val: Math.round(ias * 1.45 + fcr * 0.25), tiers: [[0,11],[22,10],[48,9],[80,8],[120,7]] },
+          { title: '荒野古祭司 · 极地龙卷风施法档位 (Druid Human FCR)', val: fcr, tiers: [[0,13],[20,12],[46,11],[68,10],[99,9],[163,8]] },
+          { title: '荆棘苦修者 / 夜帷刺客 · 武学等效极速档位 (IAS/FCR折算=' + martialEff + '%)', val: martialEff, tiers: [[0,12],[18,11],[35,10],[58,9],[86,8],[125,7]] },
           { title: '第二幕枪兵米山 · 巨长斧戳刺档位 (IAS)', val: ias, tiers: [[0,14],[9,13],[20,12],[37,11],[63,10],[105,9]] },
           { title: '全角色受击硬直恢复档位 (FHR)', val: fhr, tiers: [[0,15],[5,14],[9,13],[14,12],[20,11],[30,10],[42,9],[60,8],[86,7],[142,6]] }
         ];
