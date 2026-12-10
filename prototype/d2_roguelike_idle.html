@@ -779,13 +779,14 @@
             <span class="text-[#8e8475] hidden sm:inline">按 <kbd class="px-1.5 py-0.2 bg-[#141210] border border-[#3a3228] text-[#cbb474] mono-num">G</kbd> 切换纯文字 / FC 8-Bit / HD-2D</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btnToggleCultGrade" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换冷峻邪典 Cult 移轴暗调 (低饱和冷铁明暗对比 + 八方移轴暗角 + 三段切片骨骼动画) 与 余烬哥特原色">🎨 画风: 冷峻邪典 Cult</button>
+            <button id="btnToggleHd2dSpriteStyle" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]" title="在「暗黑冷铁雕塑受光写实立绘」与「八方旅人真 HD-2D 高精暗黑像素立绘（立于 WebGL 光学移轴景深 + HDR 辉光箱庭）」之间一键切换">⚔ 立绘: 暗黑冷铁写实</button>
+            <button id="btnToggleCultGrade" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换 WebGL ACES 冷峻邪典 Cult 移轴暗调与余烬哥特原色">🎨 画风: 冷峻邪典 Cult</button>
             <button id="btnPreviewLootBeams" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]" title="在废墟舞台上试演暗金/塔拉夏绿装/高号符文通天光柱效果">✦ 试演光柱</button>
             <span id="stageTelemetry" class="text-xs mono-num text-[#a8926e]">Stage 12×3 · α=0.00</span>
           </div>
         </div>
         <div class="w-full overflow-hidden border border-[#2b241d] bg-[#070605]">
-          <canvas id="stageRenderCanvas" class="w-full h-52 sm:h-56 block"></canvas>
+          <canvas id="stageRenderCanvas" class="w-full h-64 sm:h-72 block"></canvas>
         </div>
         <!-- 战场圣物通天光柱快览条：点击刚爆出的暗金/绿装胶囊直接跳转至行囊原地铁匠台检视 -->
         <div id="stageRecentDropsBar" class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] mono-num text-[#8e8373]">
@@ -9825,6 +9826,32 @@
 
       pushBurstFx(vfxKey, x, lane, opts = {}) {
         if (!this.burstFx) this.burstFx = [];
+        if (this.tier === 'hd2d_diorama' && typeof document !== 'undefined') {
+          const cvs = document.getElementById('stageRenderCanvas');
+          const cw = (cvs && cvs.width) ? cvs.width : 920;
+          const ch = (cvs && cvs.height) ? cvs.height : 288;
+          const d = Math.max(0, Math.min(2, lane)) / 2;
+          const rw = (cw - 68) * (0.76 + d * 0.24);
+          const sx = Math.round((cw - rw) / 2 + ((x - 0.5) / 11) * rw);
+          const sy = Math.round(ch * 0.51 + d * (ch * 0.35)) - 22;
+          const burstCol = vfxKey.includes('poison') ? '#4ade80' : (vfxKey.includes('holy') ? '#fde047' : (vfxKey.includes('frozen') ? '#7dd3fc' : (vfxKey.includes('arcane') ? '#e879f9' : '#fb7185')));
+          for (let i = 0; i < 10; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 1.4 + Math.random() * 4.2;
+            this.spawnHd2dParticle({
+              x: sx, y: sy,
+              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2,
+              grav: 0.16, floorY: sy + 26,
+              size: 1.8 + Math.random() * 1.8,
+              color: burstCol,
+              maxLife: 18,
+              streak: true
+            });
+          }
+          if ((opts.size || 62) >= 72) {
+            this.triggerShockwave(sx, sy, cw, ch, 0.72);
+          }
+        }
         this.burstFx.push({
           vfxKey,
           x: Math.max(0.8, Math.min(11.3, x)),
@@ -11468,55 +11495,1098 @@
         ctx.restore();
       },
 
+      // ==================== v40：真 HD-2D WebGL GLSL 光学箱庭着色器 + 动态点光源受光/长影 + HDR 粒子法术管线 ====================
+      hd2dSpriteStyle: 'etched_grimdark', // 'etched_grimdark' (暗黑冷铁受光写实) | 'octopath_pixel' (八方高精像素真HD-2D)
+      frameLights: [],
+      vfxParticles: [],
+      shockwaves: [],
+      camZoomPunch: 0,
+      camFocusX: 0.5,
+      _lastHeroSkillHash: '',
+      _hdSceneCvs: null,
+      _hdEmissiveCvs: null,
+      _unitLitCvs: null,
+      _unitShadowCvs: null,
+      _glState: null,
+
+      toggleHd2dSpriteStyle() {
+        this.hd2dSpriteStyle = this.hd2dSpriteStyle === 'etched_grimdark' ? 'octopath_pixel' : 'etched_grimdark';
+        const btn = document.getElementById('btnToggleHd2dSpriteStyle');
+        if (btn) {
+          btn.textContent = this.hd2dSpriteStyle === 'octopath_pixel' ? '⚔ 立绘: 八方高精像素' : '⚔ 立绘: 暗黑冷铁写实';
+        }
+        if (typeof showToast === 'function') {
+          showToast(this.hd2dSpriteStyle === 'octopath_pixel'
+            ? '已切换至【八方旅人真 HD-2D 像素立绘】：锐利暗黑像素角色立于 WebGL 光学移轴景深 + HDR 辉光 + 真实斜切长影箱庭！'
+            : '已切换至【暗黑冷铁雕塑写实立绘】：动态点光源金属边缘受光 + 脚底环境光遮蔽 + 真实斜切长影与湿石倒影！', 'info');
+        }
+      },
+
+      ensureOffscreenBuffers(w, h) {
+        if (typeof document === 'undefined') return null;
+        if (!this._hdSceneCvs) {
+          this._hdSceneCvs = document.createElement('canvas');
+          this._hdEmissiveCvs = document.createElement('canvas');
+          this._unitLitCvs = document.createElement('canvas');
+          this._unitLitCvs.width = 240;
+          this._unitLitCvs.height = 240;
+          this._unitShadowCvs = document.createElement('canvas');
+          this._unitShadowCvs.width = 240;
+          this._unitShadowCvs.height = 240;
+        }
+        if (this._hdSceneCvs.width !== w || this._hdSceneCvs.height !== h) {
+          this._hdSceneCvs.width = w;
+          this._hdSceneCvs.height = h;
+          this._hdEmissiveCvs.width = w;
+          this._hdEmissiveCvs.height = h;
+        }
+        return {
+          sCvs: this._hdSceneCvs,
+          sCtx: this._hdSceneCvs.getContext('2d'),
+          eCvs: this._hdEmissiveCvs,
+          eCtx: this._hdEmissiveCvs.getContext('2d')
+        };
+      },
+
+      initWebGLCompositor(w, h) {
+        if (typeof document === 'undefined') return null;
+        if (this._glState && this._glState.failed) return null;
+        if (!this._glState) {
+          try {
+            const cvs = document.createElement('canvas');
+            cvs.width = w;
+            cvs.height = h;
+            const gl = (typeof cvs.getContext === 'function')
+              ? (cvs.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false }) || cvs.getContext('experimental-webgl'))
+              : null;
+            if (!gl || typeof gl.createShader !== 'function') {
+              this._glState = { failed: true };
+              return null;
+            }
+            const vsSrc = `
+              attribute vec2 aPos;
+              varying vec2 vUv;
+              void main() {
+                vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+                gl_Position = vec4(aPos, 0.0, 1.0);
+              }
+            `;
+            const fsSrc = `
+              precision highp float;
+              varying vec2 vUv;
+              uniform sampler2D uScene;
+              uniform sampler2D uEmissive;
+              uniform vec2 uTexel;
+              uniform float uTime;
+              uniform float uGrimMode;
+              uniform vec2 uLightOrigin;
+              uniform vec4 uShock;
+
+              vec3 acesFilm(vec3 x) {
+                float a = 2.51;
+                float b = 0.03;
+                float c = 2.43;
+                float d = 0.59;
+                float e = 0.14;
+                return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+              }
+
+              float hash12(vec2 p) {
+                vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return fract((p3.x + p3.y) * p3.z);
+              }
+
+              void main() {
+                vec2 uv = vUv;
+                float aspect = uTexel.y / max(0.00001, uTexel.x);
+
+                // 1. 屏幕空间冲击波径向折射与微色散 (Screen-Space Radial Shockwave Refraction)
+                float chroma = 0.0;
+                if (uShock.w > 0.001) {
+                  vec2 dVec = uv - uShock.xy;
+                  dVec.x *= aspect;
+                  float dist = length(dVec);
+                  float band = exp(-pow((dist - uShock.z) * 26.0, 2.0));
+                  float wave = sin((dist - uShock.z) * 58.0) * band * uShock.w;
+                  vec2 dir = normalize(dVec + vec2(0.0001));
+                  uv += vec2(dir.x / aspect, dir.y) * wave * 0.022;
+                  chroma = band * uShock.w * 0.0065;
+                }
+                uv = clamp(uv, vec2(0.001), vec2(0.999));
+
+                // 2. 12-Tap 泊松圆盘光学移轴散景景深 (Octopath Tilt-Shift Optical Bokeh DoF)
+                float farBlur = smoothstep(0.31, 0.02, uv.y);
+                float nearBlur = smoothstep(0.87, 0.995, uv.y);
+                float coc = max(farBlur * 3.2, nearBlur * 2.8);
+
+                vec3 sceneCol = texture2D(uScene, uv).rgb;
+                if (chroma > 0.0002) {
+                  sceneCol.r = texture2D(uScene, clamp(uv + vec2(chroma, 0.0), 0.001, 0.999)).r;
+                  sceneCol.b = texture2D(uScene, clamp(uv - vec2(chroma, 0.0), 0.001, 0.999)).b;
+                }
+
+                if (coc > 0.08) {
+                  vec3 acc = sceneCol * 1.35;
+                  float wSum = 1.35;
+                  for (int i = 0; i < 12; i++) {
+                    float fi = float(i);
+                    float ang = fi * 2.3999632;
+                    float rad = sqrt((fi + 0.5) / 12.0) * coc;
+                    vec2 off = vec2(cos(ang), sin(ang)) * uTexel * rad;
+                    vec3 s = texture2D(uScene, clamp(uv + off, 0.001, 0.999)).rgb;
+                    float luma = dot(s, vec3(0.299, 0.587, 0.114));
+                    float bw = 1.0 + smoothstep(0.55, 0.95, luma) * 1.45;
+                    acc += s * bw;
+                    wSum += bw;
+                  }
+                  sceneCol = acc / wSum;
+                }
+
+                // 转入线性光照空间做物理级 HDR 合成
+                vec3 linScene = pow(max(sceneCol, vec3(0.0)), vec3(2.15));
+
+                // 3. 多尺度线性空间 GPU HDR 辉光溢出 (高反差电浆/刀锋白炽锐利，柔和环境光晕绝不过曝糊脸)
+                vec3 emCore = pow(max(texture2D(uEmissive, uv).rgb, vec3(0.0)), vec3(1.85));
+                vec3 emTight = vec3(0.0);
+                vec3 emWide = vec3(0.0);
+                for (int i = 0; i < 10; i++) {
+                  float fi = float(i);
+                  float ang = fi * 2.3999632 + 0.35;
+                  vec2 dir = vec2(cos(ang), sin(ang));
+                  vec3 sT = pow(max(texture2D(uEmissive, clamp(uv + dir * uTexel * (2.5 + mod(fi, 2.0) * 1.6), 0.001, 0.999)).rgb, vec3(0.0)), vec3(1.75));
+                  vec3 sW = pow(max(texture2D(uEmissive, clamp(uv + dir * uTexel * (8.0 + fi * 1.55), 0.001, 0.999)).rgb, vec3(0.0)), vec3(1.65));
+                  emTight += sT;
+                  emWide  += sW;
+                }
+                emTight *= 0.10;
+                emWide  *= 0.10;
+
+                // 4. 体积斜射丁达尔冷光束 (Crepuscular God-Rays from Cathedral Arch / Eclipse)
+                vec2 rayDelta = (uLightOrigin - uv) * 0.068;
+                vec2 rUv = uv;
+                float shaft = 0.0;
+                float decay = 1.0;
+                for (int i = 0; i < 8; i++) {
+                  rUv = clamp(rUv + rayDelta, 0.001, 0.999);
+                  vec3 rs = texture2D(uScene, rUv).rgb;
+                  vec3 re = texture2D(uEmissive, rUv).rgb;
+                  float skyLum = smoothstep(0.32, 0.78, dot(rs, vec3(0.3, 0.5, 0.2))) * (1.0 - smoothstep(0.0, 0.56, rUv.y));
+                  float emLum = dot(re, vec3(0.35, 0.45, 0.25)) * 0.45;
+                  shaft += (skyLum + emLum) * decay;
+                  decay *= 0.84;
+                }
+                vec3 godRayCol = mix(vec3(0.24, 0.20, 0.15), vec3(0.15, 0.19, 0.25), uGrimMode) * (shaft * 0.14);
+
+                // 合成线性 HDR 总辐射度
+                vec3 hdrLinear = linScene * 1.06 + godRayCol + emCore * 1.18 + emTight * 0.96 + emWide * 0.72;
+
+                // 5. 冷峻邪典暗部冷铁洗色与 ACES Filmic 电影级高反差色调映射
+                if (uGrimMode > 0.5) {
+                  float lum = dot(hdrLinear, vec3(0.2126, 0.7152, 0.0722));
+                  hdrLinear = mix(vec3(lum), hdrLinear, 0.82);
+                  // 暗部注入冷青铁色，高光保留冷银与烈焰反差
+                  vec3 shadowTint = vec3(0.84, 0.92, 1.08);
+                  vec3 hiTint = vec3(1.03, 0.99, 0.94);
+                  hdrLinear *= mix(shadowTint, hiTint, clamp(lum * 1.8, 0.0, 1.0));
+                  hdrLinear *= 1.06;
+                } else {
+                  hdrLinear *= 1.12;
+                }
+
+                vec3 mapped = acesFilm(hdrLinear);
+                vec3 outSrgb = pow(mapped, vec3(1.0 / 2.2));
+
+                // 6. 光学暗角与细腻 35mm 银盐胶片颗粒（彻底消除页游数码塑料平滑感）
+                vec2 vigUv = (vUv - vec2(0.5, 0.52)) * vec2(1.12, 1.32);
+                float vig = clamp(1.0 - dot(vigUv, vigUv) * (uGrimMode > 0.5 ? 0.62 : 0.44), 0.24, 1.0);
+                outSrgb *= vig;
+
+                float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 97.0) - 0.5) * (uGrimMode > 0.5 ? 0.032 : 0.018);
+                outSrgb = clamp(outSrgb + grain, 0.0, 1.0);
+
+                gl_FragColor = vec4(outSrgb, 1.0);
+              }
+            `;
+            const compile = (type, src) => {
+              const sh = gl.createShader(type);
+              gl.shaderSource(sh, src);
+              gl.compileShader(sh);
+              if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+                throw new Error(gl.getShaderInfoLog(sh) || 'GLSL compile error');
+              }
+              return sh;
+            };
+            const prog = gl.createProgram();
+            gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+            gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+              throw new Error(gl.getProgramInfoLog(prog) || 'GLSL link error');
+            }
+            const quadBuf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+            const makeTex = () => {
+              const t = gl.createTexture();
+              gl.bindTexture(gl.TEXTURE_2D, t);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+              return t;
+            };
+
+            this._glState = {
+              failed: false,
+              cvs,
+              gl,
+              prog,
+              quadBuf,
+              texScene: makeTex(),
+              texEmissive: makeTex(),
+              aPos: gl.getAttribLocation(prog, 'aPos'),
+              uScene: gl.getUniformLocation(prog, 'uScene'),
+              uEmissive: gl.getUniformLocation(prog, 'uEmissive'),
+              uTexel: gl.getUniformLocation(prog, 'uTexel'),
+              uTime: gl.getUniformLocation(prog, 'uTime'),
+              uGrimMode: gl.getUniformLocation(prog, 'uGrimMode'),
+              uLightOrigin: gl.getUniformLocation(prog, 'uLightOrigin'),
+              uShock: gl.getUniformLocation(prog, 'uShock')
+            };
+          } catch (_) {
+            this._glState = { failed: true };
+            return null;
+          }
+        }
+        if (this._glState.cvs.width !== w || this._glState.cvs.height !== h) {
+          this._glState.cvs.width = w;
+          this._glState.cvs.height = h;
+        }
+        return this._glState;
+      },
+
+      triggerShockwave(sx, sy, w, h, strength = 0.85) {
+        if (!w || !h) return;
+        this.shockwaves.push({
+          ux: Math.max(0.05, Math.min(0.95, sx / w)),
+          uy: Math.max(0.10, Math.min(0.90, sy / h)),
+          r: 0.015,
+          maxR: 0.52,
+          strength
+        });
+        if (this.shockwaves.length > 3) this.shockwaves.shift();
+      },
+
+      spawnHd2dParticle(opts) {
+        if (this.vfxParticles.length > 380) this.vfxParticles.shift();
+        this.vfxParticles.push({
+          x: opts.x || 0,
+          y: opts.y || 0,
+          vx: opts.vx || 0,
+          vy: opts.vy || 0,
+          grav: opts.grav ?? 0.14,
+          floorY: opts.floorY ?? 9999,
+          bounce: opts.bounce ?? 0.42,
+          size: opts.size || 2.5,
+          color: opts.color || '#ffd580',
+          core: opts.core || '#ffffff',
+          life: 0,
+          maxLife: opts.maxLife || 24,
+          streak: Boolean(opts.streak)
+        });
+      },
+
+      addDynamicLight(x, y, radius, r, g, b, intensity = 1.0) {
+        if (this.frameLights.length < 20) {
+          this.frameLights.push({ x, y, radius, r, g, b, intensity });
+        }
+      },
+
+      seedActEnvironmentLights(w, h, eCtx, shake = 0) {
+        this.frameLights = [];
+        const actNum = Number(this.getActiveSceneActNum()) || 1;
+        const flick = 0.88 + Math.sin(this.frameSeq * 0.19) * 0.12;
+        const addEnv = (fx, fy, rad, r, g, b, inten, drawHdr = true) => {
+          const lx = fx * w + shake;
+          const ly = fy * h;
+          this.addDynamicLight(lx, ly, rad, r, g, b, inten * flick);
+          if (drawHdr && eCtx) {
+            const grd = eCtx.createRadialGradient(lx, ly, 1, lx, ly, rad * 0.62);
+            grd.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${Math.min(0.65, 0.34 * inten * flick)})`);
+            grd.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${Math.min(0.28, 0.13 * inten * flick)})`);
+            grd.addColorStop(1, 'rgba(0,0,0,0)');
+            eCtx.fillStyle = grd;
+            eCtx.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
+          }
+        };
+        if (actNum === 1) {
+          addEnv(0.065, 0.79, 130, 255, 138, 56, 1.05);
+          addEnv(0.935, 0.79, 130, 255, 138, 56, 1.05);
+          addEnv(0.50, 0.20, 175, 132, 165, 210, 0.55, false);
+        } else if (actNum === 2) {
+          addEnv(0.50, 0.18, 170, 218, 186, 124, 0.85);
+          addEnv(0.11, 0.58, 115, 232, 152, 72, 0.75);
+          addEnv(0.89, 0.58, 115, 232, 152, 72, 0.75);
+        } else if (actNum === 3) {
+          addEnv(0.075, 0.63, 125, 245, 98, 48, 1.0);
+          addEnv(0.925, 0.63, 125, 245, 98, 48, 1.0);
+          addEnv(0.48, 0.25, 165, 124, 172, 138, 0.50, false);
+        } else if (actNum === 4) {
+          addEnv(0.32, 0.44, 120, 255, 94, 36, 0.95);
+          addEnv(0.68, 0.44, 120, 255, 94, 36, 0.95);
+          addEnv(0.50, 0.74, 160, 235, 68, 28, 0.85);
+        } else {
+          addEnv(0.08, 0.62, 140, 236, 42, 74, 1.10);
+          addEnv(0.92, 0.62, 140, 236, 42, 74, 1.10);
+          addEnv(0.67, 0.17, 175, 168, 202, 240, 0.75);
+        }
+      },
+
+      // 潮湿石板地面高光反射池：让每道闪电、火球、圣锤与火盆真实照亮脚下裂隙石板
+      drawWetStoneLightReflections(sCtx, eCtx, w, h) {
+        const floorTop = h * 0.48;
+        sCtx.save();
+        sCtx.globalCompositeOperation = 'screen';
+        for (const L of this.frameLights) {
+          const distToFloor = Math.max(0, floorTop - L.y);
+          if (distToFloor > L.radius * 0.95) continue;
+          const ry = Math.max(floorTop + 6, Math.min(h - 6, L.y + 18));
+          const rx = L.x;
+          const spreadX = L.radius * 0.78;
+          const spreadY = Math.max(14, L.radius * 0.24);
+          const alpha = Math.min(0.20, 0.095 * L.intensity);
+          sCtx.save();
+          sCtx.translate(rx, ry);
+          sCtx.scale(1.0, spreadY / Math.max(1, spreadX));
+          const g = sCtx.createRadialGradient(0, 0, 1, 0, 0, spreadX);
+          g.addColorStop(0, `rgba(${L.r}, ${L.g}, ${L.b}, ${alpha})`);
+          g.addColorStop(0.5, `rgba(${L.r}, ${L.g}, ${L.b}, ${alpha * 0.38})`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          sCtx.fillStyle = g;
+          sCtx.beginPath();
+          sCtx.arc(0, 0, spreadX, 0, Math.PI * 2);
+          sCtx.fill();
+          sCtx.restore();
+        }
+        sCtx.restore();
+      },
+
+      // 程序化分叉电浆闪电链（同时写入场景与 HDR 过曝辉光层）
+      drawHdrPlasmaBolt(sCtx, eCtx, x0, y0, x1, y1, rgbGlow = '86,178,255', coreHex = '#ffffff', branches = 2) {
+        const dist = Math.hypot(x1 - x0, y1 - y0);
+        const segs = Math.max(5, Math.min(16, Math.round(dist / 16)));
+        const pts = [{ x: x0, y: y0 }];
+        const nx = -(y1 - y0) / Math.max(1, dist);
+        const ny = (x1 - x0) / Math.max(1, dist);
+        const seed = this.frameSeq * 1.37 + x0 * 0.13;
+        for (let i = 1; i < segs; i++) {
+          const t = i / segs;
+          const env = Math.sin(t * Math.PI);
+          const jitter = (Math.sin(seed * 3.1 + i * 5.7) + Math.cos(seed * 1.9 - i * 3.3)) * 8.5 * env;
+          pts.push({
+            x: x0 + (x1 - x0) * t + nx * jitter,
+            y: y0 + (y1 - y0) * t + ny * jitter
+          });
+        }
+        pts.push({ x: x1, y: y1 });
+
+        const strokePath = (c, width, style, alpha = 1) => {
+          if (!c) return;
+          c.save();
+          c.globalAlpha = alpha;
+          c.strokeStyle = style;
+          c.lineWidth = width;
+          c.lineCap = 'round';
+          c.lineJoin = 'round';
+          c.beginPath();
+          c.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+          c.stroke();
+          c.restore();
+        };
+
+        // 写入 HDR 辉光层（外圈宽电离光晕 + 高亮电浆芯）
+        strokePath(eCtx, 11, `rgba(${rgbGlow}, 0.46)`, 1);
+        strokePath(eCtx, 4.5, `rgba(${rgbGlow}, 0.92)`, 1);
+        strokePath(eCtx, 2.0, coreHex, 1);
+        // 写入主场景层
+        strokePath(sCtx, 5.5, `rgba(${rgbGlow}, 0.55)`, 1);
+        strokePath(sCtx, 2.0, coreHex, 0.96);
+
+        // 递归次级电弧分叉
+        if (branches > 0 && pts.length >= 5) {
+          for (let b = 0; b < branches; b++) {
+            const idx = Math.min(pts.length - 2, 2 + ((b * 3 + (this.frameSeq % 3)) % (pts.length - 3)));
+            const origin = pts[idx];
+            const bAng = Math.atan2(y1 - y0, x1 - x0) + (b % 2 === 0 ? 0.62 : -0.58);
+            const bLen = dist * 0.28;
+            this.drawHdrPlasmaBolt(sCtx, eCtx, origin.x, origin.y, origin.x + Math.cos(bAng) * bLen, origin.y + Math.sin(bAng) * bLen, rgbGlow, coreHex, 0);
+          }
+        }
+      },
+
+      // 八方旅人风格 3D 透视旋转双层奥术星环 + 上升辉光光丝
+      drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, radius, rgbStr = '240,192,96', intensity = 1.0) {
+        const rot = this.frameSeq * 0.055;
+        for (const target of [sCtx, eCtx]) {
+          if (!target) continue;
+          const isHdr = target === eCtx;
+          target.save();
+          target.translate(cx, footY - 1);
+          target.scale(1.0, 0.30);
+          target.strokeStyle = `rgba(${rgbStr}, ${isHdr ? 0.85 * intensity : 0.55 * intensity})`;
+          target.lineWidth = isHdr ? 3.2 : 1.6;
+          target.beginPath();
+          target.arc(0, 0, radius, 0, Math.PI * 2);
+          target.stroke();
+
+          target.rotate(rot);
+          target.lineWidth = isHdr ? 2.2 : 1.1;
+          target.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a0 = (i * Math.PI) / 4;
+            const a1 = ((i + 3) * Math.PI) / 4;
+            target.moveTo(Math.cos(a0) * radius * 0.92, Math.sin(a0) * radius * 0.92);
+            target.lineTo(Math.cos(a1) * radius * 0.92, Math.sin(a1) * radius * 0.92);
+          }
+          target.stroke();
+          target.restore();
+        }
+        // 垂直上升圣芒柱丝
+        if (eCtx) {
+          const g = eCtx.createLinearGradient(cx, footY, cx, footY - radius * 1.45);
+          g.addColorStop(0, `rgba(${rgbStr}, ${0.42 * intensity})`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          eCtx.fillStyle = g;
+          eCtx.fillRect(cx - radius * 0.72, footY - radius * 1.45, radius * 1.44, radius * 1.45);
+        }
+      },
+
+      // 近战重击渐变收尖金属/烈焰新月刀弧丝带 (HDR Tapered Crescent Blade Ribbon)
+      drawHdrCrescentSlash(sCtx, eCtx, cx, cy, radius, rgbGlow = '255,110,64', dir = 1, tilt = -0.25) {
+        for (const target of [eCtx, sCtx]) {
+          if (!target) continue;
+          const isHdr = target === eCtx;
+          target.save();
+          target.translate(cx, cy);
+          target.scale(dir, 1);
+          target.rotate(tilt);
+
+          target.fillStyle = isHdr ? `rgba(${rgbGlow}, 0.92)` : `rgba(${rgbGlow}, 0.68)`;
+          target.beginPath();
+          target.arc(0, 0, radius, -1.18, 1.12, false);
+          target.arc(-radius * 0.24, 2, radius * 0.88, 1.05, -1.12, true);
+          target.closePath();
+          target.fill();
+
+          // 白炽刀锋最外沿高光芯
+          target.strokeStyle = '#ffffff';
+          target.lineWidth = isHdr ? 2.8 : 1.6;
+          target.beginPath();
+          target.arc(0, 0, radius - 1, -1.02, 0.98, false);
+          target.stroke();
+          target.restore();
+        }
+      },
+
+      // 飞行投射物 HDR 彗星体积拖尾与辉光弹芯
+      drawHdrCometTrail(sCtx, eCtx, x0, y0, curX, curY, radius, rgbGlow = '255,140,56') {
+        const ang = Math.atan2(curY - y0, curX - x0);
+        const tailLen = Math.min(86, Math.max(24, Math.hypot(curX - x0, curY - y0) * 0.52));
+        const tx = curX - Math.cos(ang) * tailLen;
+        const ty = curY - Math.sin(ang) * tailLen;
+        for (const target of [eCtx, sCtx]) {
+          if (!target) continue;
+          const isHdr = target === eCtx;
+          const grad = target.createLinearGradient(tx, ty, curX, curY);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.65, `rgba(${rgbGlow}, ${isHdr ? 0.55 : 0.35})`);
+          grad.addColorStop(1, isHdr ? '#ffffff' : `rgba(${rgbGlow}, 0.95)`);
+          target.save();
+          target.strokeStyle = grad;
+          target.lineWidth = isHdr ? radius * 1.35 : radius * 0.85;
+          target.lineCap = 'round';
+          target.beginPath();
+          target.moveTo(tx, ty);
+          target.lineTo(curX, curY);
+          target.stroke();
+
+          const orb = target.createRadialGradient(curX, curY, 1, curX, curY, radius * (isHdr ? 1.9 : 1.2));
+          orb.addColorStop(0, '#ffffff');
+          orb.addColorStop(0.38, `rgba(${rgbGlow}, 0.92)`);
+          orb.addColorStop(1, 'rgba(0,0,0,0)');
+          target.fillStyle = orb;
+          target.beginPath();
+          target.arc(curX, curY, radius * (isHdr ? 1.9 : 1.2), 0, Math.PI * 2);
+          target.fill();
+          target.restore();
+        }
+      },
+
+      // 八专精 HDR 体积化多层次技能演出（叠加在法术精灵之上并注册实时点光源、溅射物理粒子与屏幕折射冲击波！）
+      renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit) {
+        if (!sorc || !enemies.length) return;
+        const p0 = projPt(sorc.x, sorc.lane);
+        const primary = projPt(enemies[0].x, enemies[0].lane);
+        const sk = sorc.skillKind || 'light_bolt';
+        const doc = kit.doctrine || 'A';
+        const isMelee = this.isHeroMeleeAction(sorc.mastery, kit, sk);
+        const travelT = Math.max(0, Math.min(1, (sorc.prog - 0.36) / 0.56));
+
+        // 检测新一轮出招的冲击瞬间，触发物理火花爆发、镜头微推进与屏幕空间折射冲击波
+        const actionHash = `${Game.tick}_${sorc.mastery}_${sk}_${sorc.prog > 0.52 ? 'hit' : 'cast'}`;
+        const isNewImpact = (sorc.prog >= 0.52 && sorc.prog <= 0.66 && this._lastHeroSkillHash !== actionHash);
+        if (isNewImpact) {
+          this._lastHeroSkillHash = actionHash;
+        }
+
+        // 施法者脚下八方旅人式 3D 透视旋转法阵
+        const masteryPalette = {
+          storm_sorcery:     doc === 'B' ? [96, 195, 255] : [110, 185, 255],
+          necrotic_artifice: doc === 'B' ? [92, 238, 128] : [178, 242, 198],
+          horadric_arcanist: [228, 118, 255],
+          zealot_penitent:   [255, 112, 52],
+          holy_crusader:     [255, 214, 102],
+          shadow_assassin:   doc === 'B' ? [255, 142, 72] : [108, 212, 255],
+          valkyrie_ranger:   doc === 'B' ? [116, 198, 255] : [255, 206, 108],
+          primal_druid:      doc === 'B' ? [242, 92, 58] : [126, 224, 182]
+        };
+        const [cr, cg, cb] = masteryPalette[sorc.mastery] || [220, 185, 110];
+        const rgbStr = `${cr},${cg},${cb}`;
+
+        if (!isMelee || sk === 'curse_lr' || sorc.mastery === 'holy_crusader') {
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, p0.sx, p0.sy + 4, 30 * (p0.sc || 1), rgbStr, 0.9);
+          this.addDynamicLight(p0.sx, p0.sy - 18, 115, cr, cg, cb, 1.15);
+        }
+
+        if (isMelee) {
+          const hitX = Math.round((p0.sx + primary.sx) * 0.54);
+          const hitY = Math.round(primary.sy - 28 * (primary.sc || 1));
+          this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(44 * (primary.sc || 1)), rgbStr, 1, (this.frameSeq % 2 === 0) ? -0.28 : 0.24);
+          if (sk === 'chain_light' || sorc.mastery === 'shadow_assassin') {
+            this.drawHdrCrescentSlash(sCtx, eCtx, hitX + 8, hitY - 4, Math.round(36 * (primary.sc || 1)), '255,235,190', 1, 0.48);
+          }
+          this.addDynamicLight(hitX, hitY, 145, cr, cg, cb, 1.45);
+          if (isNewImpact) {
+            this.camZoomPunch = Math.max(this.camZoomPunch, 0.028);
+            this.triggerShockwave(hitX, hitY, w, h, sk === 'light_bolt' || sk === 'static_field' ? 0.95 : 0.62);
+            for (let i = 0; i < 18; i++) {
+              const ang = -1.3 + Math.random() * 2.6;
+              const spd = 2.4 + Math.random() * 5.6;
+              this.spawnHd2dParticle({
+                x: hitX, y: hitY,
+                vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.2,
+                grav: 0.22, floorY: primary.sy + 4, bounce: 0.45,
+                size: 1.8 + Math.random() * 2.2,
+                color: `rgb(${cr},${cg},${cb})`,
+                maxLife: 18 + Math.floor(Math.random() * 12),
+                streak: true
+              });
+            }
+          }
+          return;
+        }
+
+        // 远程电系 / 裂变雷标 / 雷光哨卫 / 天堂之拳：分叉真实 HDR 电浆闪电链！
+        const isLightningAction = (kit.fxStyle === 'lightning' && !(sorc.mastery === 'storm_sorcery' && doc === 'B'))
+          || (sorc.mastery === 'shadow_assassin' && doc !== 'B' && sk === 'light_bolt')
+          || (sorc.mastery === 'holy_crusader' && sk === 'light_bolt');
+
+        if (isLightningAction) {
+          if (sorc.mastery === 'holy_crusader' && sk === 'light_bolt') {
+            // 天堂之拳：从穹顶劈落的圣雷光柱 + 地面十字电弧裂变
+            this.drawHdrPlasmaBolt(sCtx, eCtx, primary.sx - 6, 4, primary.sx, primary.sy - 16, '255,224,120', '#ffffff', 3);
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, primary.sx, primary.sy + 4, 38, '255,224,120', 1.2);
+            this.addDynamicLight(primary.sx, primary.sy - 28, 175, 255, 226, 130, 1.65);
+          } else {
+            let cur = { sx: p0.sx + 16, sy: p0.sy - 28 };
+            const targets = (sk === 'chain_light' || (sorc.mastery === 'valkyrie_ranger' && doc === 'B')) ? enemies.slice(0, 4) : [enemies[0]];
+            targets.forEach((en, idx) => {
+              const pe = projPt(en.x, en.lane);
+              const tx = pe.sx, ty = pe.sy - 26;
+              this.drawHdrPlasmaBolt(sCtx, eCtx, cur.sx, cur.sy, tx, ty, rgbStr, '#ffffff', idx === 0 ? 2 : 1);
+              this.addDynamicLight(tx, ty, 135, cr, cg, cb, 1.35);
+              cur = { sx: tx, sy: ty };
+            });
+          }
+          if (isNewImpact) {
+            this.camZoomPunch = Math.max(this.camZoomPunch, 0.022);
+            this.triggerShockwave(primary.sx, primary.sy - 24, w, h, 0.70);
+            for (let i = 0; i < 16; i++) {
+              this.spawnHd2dParticle({
+                x: primary.sx, y: primary.sy - 24,
+                vx: (Math.random() - 0.5) * 7.5, vy: -1.5 - Math.random() * 4.8,
+                grav: 0.18, floorY: primary.sy + 4,
+                size: 1.8 + Math.random() * 1.8,
+                color: `rgb(${cr},${cg},${cb})`,
+                maxLife: 15 + Math.floor(Math.random() * 10),
+                streak: true
+              });
+            }
+          }
+          return;
+        }
+
+        // 冰火九天陨石 / 秘术黑洞坍缩 / 死灵白骨与毒爆 / 游侠穿刺排箭 / 德鲁伊灾变龙卷：体积彗星尾迹 + 爆炸冲击环
+        const dst = projPt(enemies[Math.min(enemies.length - 1, sk === 'chain_light' ? 1 : 0)].x, enemies[0].lane);
+        const curX = p0.sx + 18 + (dst.sx - p0.sx - 14) * travelT;
+        const curY = (p0.sy - 26) + ((dst.sy - 26) - (p0.sy - 26)) * travelT;
+        if (sorc.mastery === 'storm_sorcery' && doc === 'B') {
+          // 冰封球寒霜尾迹 + 高空坠落烈焰陨石双重动态光源
+          this.drawHdrCometTrail(sCtx, eCtx, p0.sx + 16, p0.sy - 28, curX, curY, 12, '96,205,255');
+          this.addDynamicLight(curX, curY, 130, 96, 205, 255, 1.3);
+          const metX = dst.sx - (1 - travelT) * 72;
+          const metY = (dst.sy - 22) - (1 - travelT) * 84;
+          this.drawHdrCometTrail(sCtx, eCtx, metX - 38, metY - 46, metX, metY, 16, '255,104,42');
+          this.addDynamicLight(metX, metY, 165, 255, 112, 46, 1.6);
+        } else if (sorc.mastery === 'horadric_arcanist' && (doc === 'B' || sk === 'static_field')) {
+          // 视界奇点黑洞吸积盘光环 + 引力折射冲击波
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, primary.sx, primary.sy - 24, 34, '228,118,255', 1.35);
+          this.addDynamicLight(primary.sx, primary.sy - 24, 170, 228, 118, 255, 1.55);
+        } else {
+          this.drawHdrCometTrail(sCtx, eCtx, p0.sx + 16, p0.sy - 26, curX, curY, sk === 'chain_light' ? 13 : 10, rgbStr);
+          this.addDynamicLight(curX, curY, 135, cr, cg, cb, 1.30);
+        }
+
+        if (this.frameSeq % 2 === 0) {
+          for (let i = 0; i < 3; i++) {
+            this.spawnHd2dParticle({
+              x: curX + (Math.random() - 0.5) * 10,
+              y: curY + (Math.random() - 0.5) * 10,
+              vx: (Math.random() - 0.5) * 2.2,
+              vy: -0.8 - Math.random() * 1.8,
+              grav: 0.05, floorY: dst.sy + 6,
+              size: 1.6 + Math.random() * 1.8,
+              color: `rgb(${cr},${cg},${cb})`,
+              maxLife: 16,
+              streak: false
+            });
+          }
+        }
+        if (isNewImpact) {
+          this.camZoomPunch = Math.max(this.camZoomPunch, 0.025);
+          this.triggerShockwave(dst.sx, dst.sy - 24, w, h, 0.82);
+          for (let i = 0; i < 16; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 1.6 + Math.random() * 4.8;
+            this.spawnHd2dParticle({
+              x: dst.sx, y: dst.sy - 24,
+              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.4,
+              grav: 0.14, floorY: dst.sy + 4,
+              size: 2.0 + Math.random() * 2.0,
+              color: `rgb(${cr},${cg},${cb})`,
+              maxLife: 20,
+              streak: true
+            });
+          }
+        }
+      },
+
+      updateAndDrawHd2dParticles(sCtx, eCtx, w, h) {
+        // 补充场景纵深漂浮灰烬/火星微粒
+        if (this.frameSeq % 4 === 0 && this.vfxParticles.length < 120) {
+          const actNum = Number(this.getActiveSceneActNum()) || 1;
+          const col = actNum === 4 ? '#ff6b35' : (actNum === 5 ? '#dbeafe' : (actNum === 3 ? '#86efac' : '#e2c792'));
+          this.spawnHd2dParticle({
+            x: Math.random() * w,
+            y: actNum === 4 ? h - 8 : (h * 0.25 + Math.random() * h * 0.65),
+            vx: actNum === 5 ? -1.4 : (Math.random() - 0.5) * 0.6,
+            vy: actNum === 4 ? (-0.7 - Math.random() * 0.9) : (actNum === 5 ? 0.7 : -0.25),
+            grav: 0,
+            floorY: h + 20,
+            size: 1.3 + Math.random() * 1.4,
+            color: col,
+            maxLife: 55
+          });
+        }
+        for (let i = this.vfxParticles.length - 1; i >= 0; i--) {
+          const pt = this.vfxParticles[i];
+          pt.life += 1;
+          if (pt.life >= pt.maxLife) {
+            this.vfxParticles.splice(i, 1);
+            continue;
+          }
+          const prevX = pt.x, prevY = pt.y;
+          pt.vy += pt.grav;
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          if (pt.y > pt.floorY) {
+            pt.y = pt.floorY;
+            pt.vy = -Math.abs(pt.vy) * pt.bounce;
+            pt.vx *= 0.76;
+          }
+          const alpha = 1.0 - pt.life / pt.maxLife;
+          for (const target of [eCtx, sCtx]) {
+            if (!target) continue;
+            const isHdr = target === eCtx;
+            target.save();
+            target.globalAlpha = isHdr ? alpha * 0.95 : alpha * 0.82;
+            if (pt.streak) {
+              target.strokeStyle = isHdr ? pt.color : pt.core;
+              target.lineWidth = isHdr ? pt.size * 1.35 : pt.size * 0.85;
+              target.lineCap = 'round';
+              target.beginPath();
+              target.moveTo(prevX, prevY);
+              target.lineTo(pt.x, pt.y);
+              target.stroke();
+            } else {
+              target.fillStyle = pt.color;
+              target.beginPath();
+              target.arc(pt.x, pt.y, isHdr ? pt.size * 1.5 : pt.size, 0, Math.PI * 2);
+              target.fill();
+            }
+            target.restore();
+          }
+        }
+        // 推进屏幕空间冲击波半径
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+          const sw = this.shockwaves[i];
+          sw.r += 0.024;
+          sw.strength *= 0.89;
+          if (sw.r >= sw.maxR || sw.strength < 0.03) {
+            this.shockwaves.splice(i, 1);
+          }
+        }
+        this.camZoomPunch *= 0.86;
+      },
+
+      // 物理级三维接地角色立牌渲染：湿石平面微倒影 + 动态点光源斜切真实轮廓长影 + 背光体积压暗 + 动态彩色金属边缘受光 (Rim-Light)
+      drawHd2dLitUnit(sCtx, eCtx, u, p) {
+        const sc = u.scale * p.sc;
+        const dir = u.team === 'ally' ? 1 : -1;
+        const lungeX = u.isTurret ? 0 : (u.phase === 'active' ? dir * Math.round(9 * p.sc) : (u.phase === 'hit_stun' ? -dir * 6 : 0));
+        const floatY = u.isFloatingTotem ? Math.round((-20 + Math.sin(this.frameSeq * 0.09) * 4.5) * p.sc) : 0;
+        const bobY = (u.phase === 'windup' ? -Math.round(3.5 * p.sc) : Math.round(Math.sin(this.frameSeq * 0.1 + u.x) * 1.3)) + floatY;
+        const cx = p.sx + lungeX;
+        const cy = p.sy + bobY;
+
+        const assetKey = this.resolveUnitAssetKey(u);
+        const useOctoPixel = (this.hd2dSpriteStyle === 'octopath_pixel') || (u.hideOverheadBars && this.tier === 'fc_8bit');
+        const bank = useOctoPixel ? this.imgCache.fc8_units : this.imgCache.hd2d_units;
+        const sp = (assetKey && bank) ? bank[assetKey] : null;
+        if (!sp || !sp.img || !sp.img.complete || !sp.img.naturalWidth) {
+          this.drawPaperStandee(sCtx, u, p);
+          return null;
+        }
+
+        const isColossalBoss = !u.hideOverheadBars && Boolean(u.isPrimeBoss || u.isUber);
+        const baseTall = u.hideOverheadBars ? 72 : (isColossalBoss ? 132 : (u.isElite ? 94 : 84));
+        const maxTallCap = isColossalBoss ? 162 : 122;
+        const drawH = Math.min(maxTallCap, Math.round(baseTall * sc));
+        const drawW = Math.max(16, Math.round(drawH * (sp.w / sp.h)));
+        const footY = cy + (isColossalBoss ? 8 : 5);
+
+        // 查找影响该角色最强的实时动态点光源（决定长影斜切方向与盔甲边缘光颜色）
+        let bestL = { x: cx - dir * 90, y: footY - 80, r: 196, g: 210, b: 232, intensity: 0.55 };
+        let bestScore = 0;
+        for (const L of this.frameLights) {
+          const d = Math.max(24, Math.hypot(L.x - cx, L.y - (footY - drawH * 0.5)));
+          const score = (L.intensity * L.radius) / d;
+          if (score > bestScore) {
+            bestScore = score;
+            bestL = L;
+          }
+        }
+        const lightDirX = bestL.x >= cx ? 1 : -1;
+        const shadowSkew = Math.max(-0.85, Math.min(0.85, ((cx - bestL.x) / 180) * 0.68));
+
+        // 1. 潮湿黑石地面角色平面微倒影 (Wet-Stone Planar Reflection)
+        sCtx.save();
+        sCtx.globalAlpha = 0.13;
+        sCtx.imageSmoothingEnabled = !useOctoPixel;
+        sCtx.translate(cx, footY + 1);
+        sCtx.scale(dir, -0.32);
+        sCtx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
+        sCtx.restore();
+
+        // 2. 真实轮廓透视斜切投射长影 (Skewed Silhouette Cast Shadow) + 脚底接触遮蔽 (Contact AO)
+        if (this._unitShadowCvs) {
+          const shCvs = this._unitShadowCvs;
+          const shCtx = shCvs.getContext('2d');
+          shCtx.clearRect(0, 0, shCvs.width, shCvs.height);
+          shCtx.save();
+          shCtx.imageSmoothingEnabled = !useOctoPixel;
+          shCtx.drawImage(sp.img, 0, 0, drawW, drawH);
+          shCtx.globalCompositeOperation = 'source-in';
+          const shGrad = shCtx.createLinearGradient(0, 0, 0, drawH);
+          shGrad.addColorStop(0, 'rgba(3, 5, 9, 0.10)');
+          shGrad.addColorStop(0.55, 'rgba(3, 5, 9, 0.42)');
+          shGrad.addColorStop(1, 'rgba(2, 3, 6, 0.76)');
+          shCtx.fillStyle = shGrad;
+          shCtx.fillRect(0, 0, drawW, drawH);
+          shCtx.restore();
+
+          sCtx.save();
+          sCtx.translate(cx, footY);
+          sCtx.transform(dir, 0, shadowSkew, 0.30, 0, 0);
+          sCtx.drawImage(shCvs, 0, 0, drawW, drawH, -Math.round(drawW / 2), -drawH, drawW, drawH);
+          sCtx.restore();
+        }
+
+        // 脚踝紧贴石板的深渊接触环境遮蔽 (Tight Boot Contact AO) 与守关魔神暗血法阵
+        sCtx.save();
+        if (isColossalBoss) {
+          const dreadR = Math.max(34, drawW * 0.50);
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, dreadR * 0.85, '215,38,48', 0.95);
+          this.addDynamicLight(cx, footY - 24, 150, 220, 38, 48, 1.15);
+        }
+        const aoG = sCtx.createRadialGradient(cx, footY, 1, cx, footY, Math.max(14, drawW * 0.34));
+        aoG.addColorStop(0, 'rgba(2, 3, 5, 0.82)');
+        aoG.addColorStop(0.65, 'rgba(4, 5, 8, 0.38)');
+        aoG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        sCtx.fillStyle = aoG;
+        sCtx.beginPath();
+        sCtx.ellipse(cx, footY, Math.max(14, drawW * 0.34), Math.max(3.5, 4.8 * p.sc), 0, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.restore();
+
+        // 3. 离屏雕塑化受光合成：三段骨骼切片 + 背光冷铁压暗 + 脚底环境遮蔽渐变 + 动态彩色金属边缘受光 (Rim-Light)
+        if (this._unitLitCvs) {
+          const uCvs = this._unitLitCvs;
+          const uCtx = uCvs.getContext('2d');
+          const ox = 120, oy = 216;
+          uCtx.clearRect(0, 0, uCvs.width, uCvs.height);
+
+          // 3a. 先在朝向光源侧偏移 2px 绘制高亮彩色金属边缘光剪影底衬 (Rim-Light Rim)
+          const rimShiftScreen = lightDirX * (useOctoPixel ? 2 : 2.2);
+          if (u.phase !== 'hit_stun' && bestScore > 0.28) {
+            uCtx.save();
+            uCtx.imageSmoothingEnabled = !useOctoPixel;
+            uCtx.translate(ox + rimShiftScreen, oy);
+            uCtx.scale(dir, 1);
+            if (useOctoPixel) {
+              uCtx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
+            } else {
+              this.drawSlicedPuppetSprite(uCtx, sp.img, drawW, drawH, {
+                phase: u.phase,
+                phaseSeed: (u.x || 0) * 1.7 + (u.lane || 0),
+                isTurret: u.isTurret
+              });
+            }
+            uCtx.globalCompositeOperation = 'source-in';
+            const rimAlpha = Math.min(0.92, 0.35 + bestScore * 0.26);
+            uCtx.fillStyle = `rgba(${bestL.r}, ${bestL.g}, ${bestL.b}, ${rimAlpha})`;
+            uCtx.fillRect(-ox, -oy, uCvs.width, uCvs.height);
+            uCtx.restore();
+          }
+
+          // 3b. 绘制角色本体并施加冷峻明暗法 (Chiaroscuro) 背光体积压暗与脚底接地遮蔽
+          uCtx.save();
+          uCtx.imageSmoothingEnabled = !useOctoPixel;
+          uCtx.translate(ox, oy);
+          uCtx.scale(dir, 1);
+          if (u.phase === 'hit_stun') {
+            uCtx.filter = 'brightness(2.1) contrast(1.3)';
+          }
+          if (useOctoPixel) {
+            const step = Math.floor(this.frameSeq / 7) % 2;
+            const splitY = Math.floor((sp.img.naturalHeight || drawH) * 0.64);
+            const dTopH = Math.round(drawH * 0.64);
+            const topDx = u.isTurret ? 0 : (u.phase === 'active' ? 2 : u.phase === 'windup' ? -1 : 0);
+            const topDy = u.isTurret ? 0 : -step;
+            const sw = sp.img.naturalWidth || drawW;
+            const sh = sp.img.naturalHeight || drawH;
+            uCtx.drawImage(sp.img, 0, splitY, sw, sh - splitY, -Math.round(drawW / 2), -drawH + dTopH, drawW, drawH - dTopH);
+            uCtx.drawImage(sp.img, 0, 0, sw, splitY, -Math.round(drawW / 2) + topDx, -drawH + topDy, drawW, dTopH + 1);
+          } else {
+            this.drawSlicedPuppetSprite(uCtx, sp.img, drawW, drawH, {
+              phase: u.phase,
+              phaseSeed: (u.x || 0) * 1.7 + (u.lane || 0),
+              isTurret: u.isTurret
+            });
+          }
+          uCtx.restore();
+
+          // 对本体叠加三维圆柱背光暗面与靴底接地暗化 (source-atop 仅作用于不透明像素)
+          if (u.phase !== 'hit_stun') {
+            uCtx.save();
+            uCtx.globalCompositeOperation = 'source-atop';
+            const sideG = uCtx.createLinearGradient(ox - lightDirX * drawW * 0.55, oy - drawH * 0.5, ox + lightDirX * drawW * 0.55, oy - drawH * 0.5);
+            sideG.addColorStop(0, 'rgba(4, 7, 13, 0.44)');
+            sideG.addColorStop(0.62, 'rgba(6, 9, 15, 0.12)');
+            sideG.addColorStop(1, `rgba(${bestL.r}, ${bestL.g}, ${bestL.b}, ${Math.min(0.26, 0.08 + bestScore * 0.07)})`);
+            uCtx.fillStyle = sideG;
+            uCtx.fillRect(ox - drawW, oy - drawH - 12, drawW * 2, drawH + 16);
+
+            const bootAo = uCtx.createLinearGradient(0, oy - drawH * 0.28, 0, oy);
+            bootAo.addColorStop(0, 'rgba(0,0,0,0)');
+            bootAo.addColorStop(1, 'rgba(3, 4, 7, 0.48)');
+            uCtx.fillStyle = bootAo;
+            uCtx.fillRect(ox - drawW, oy - drawH * 0.30, drawW * 2, drawH * 0.34);
+            uCtx.restore();
+          }
+
+          // 近战突进冷铁残影
+          if (u.id === 'sorc' && u.isMeleeDash) {
+            sCtx.save();
+            sCtx.globalAlpha = 0.28;
+            sCtx.drawImage(uCvs, cx - ox - Math.round(24 * p.sc), footY - oy);
+            sCtx.restore();
+          }
+          sCtx.drawImage(uCvs, cx - ox, footY - oy);
+
+          // 受击闪白或施法蓄力时同步向 HDR 辉光层投射微弱角色轮廓溢光
+          if (eCtx && (u.phase === 'hit_stun' || (u.phase === 'active' && (u.id === 'sorc' || isColossalBoss)))) {
+            eCtx.save();
+            eCtx.globalAlpha = u.phase === 'hit_stun' ? 0.55 : 0.22;
+            eCtx.drawImage(uCvs, cx - ox, footY - oy);
+            eCtx.restore();
+          }
+        }
+
+        this.drawProceduralCultOrnaments(sCtx, u, cx, footY, drawW, drawH, dir, sc);
+        return { u, cx, topY: footY - drawH + 4, sc };
+      },
+
+      compositeHd2dToScreen(outCtx, sCvs, eCvs, w, h) {
+        const glSt = this.initWebGLCompositor(w, h);
+        if (glSt && !glSt.failed) {
+          const gl = glSt.gl;
+          gl.viewport(0, 0, w, h);
+          gl.useProgram(glSt.prog);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, glSt.texScene);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sCvs);
+          gl.uniform1i(glSt.uScene, 0);
+
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, glSt.texEmissive);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, eCvs);
+          gl.uniform1i(glSt.uEmissive, 1);
+
+          gl.uniform2f(glSt.uTexel, 1.0 / Math.max(1, w), 1.0 / Math.max(1, h));
+          gl.uniform1f(glSt.uTime, (this.frameSeq || 0) * 0.016);
+          gl.uniform1f(glSt.uGrimMode, this.cultVisualGrade === 'grim_cult' ? 1.0 : 0.0);
+
+          const actNum = Number(this.getActiveSceneActNum()) || 1;
+          const origX = actNum === 5 ? 0.67 : (actNum === 1 ? 0.48 : 0.50);
+          gl.uniform2f(glSt.uLightOrigin, origX, 0.08);
+
+          const sw = this.shockwaves.length > 0 ? this.shockwaves[this.shockwaves.length - 1] : null;
+          if (sw) gl.uniform4f(glSt.uShock, sw.ux, sw.uy, sw.r, sw.strength);
+          else gl.uniform4f(glSt.uShock, 0.5, 0.5, 0.0, 0.0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, glSt.quadBuf);
+          gl.enableVertexAttribArray(glSt.aPos);
+          gl.vertexAttribPointer(glSt.aPos, 2, gl.FLOAT, false, 0, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+          outCtx.save();
+          outCtx.drawImage(glSt.cvs, 0, 0, w, h);
+          outCtx.restore();
+          return;
+        }
+
+        // 无 WebGL 环境（如纯 Node VM 测试桩）自动优雅回退至多通道 Canvas2D 线性加法 HDR 合成
+        outCtx.save();
+        outCtx.drawImage(sCvs, 0, 0, w, h);
+        outCtx.globalCompositeOperation = 'lighter';
+        outCtx.filter = 'blur(8px)';
+        outCtx.globalAlpha = 0.85;
+        outCtx.drawImage(eCvs, 0, 0, w, h);
+        outCtx.filter = 'none';
+        outCtx.globalAlpha = 0.95;
+        outCtx.drawImage(eCvs, 0, 0, w, h);
+        outCtx.restore();
+        this.applyCultPostGrading(outCtx, w, h, false);
+      },
+
       drawHd2dDiorama(ctx, w, h, units) {
         const kit = getActiveMasteryKit();
-        const shake = this.breakFlashFrames > 0 ? Math.round(Math.sin(this.frameSeq * 1.8) * 3.5) : 0;
+        const shake = this.breakFlashFrames > 0 ? Math.round(Math.sin(this.frameSeq * 1.8) * 3.8) : 0;
+        const bufs = this.ensureOffscreenBuffers(w, h);
+        const sCtx = (bufs && bufs.sCtx) ? bufs.sCtx : ctx;
+        const eCtx = (bufs && bufs.eCtx) ? bufs.eCtx : null;
 
-        // 1. 哥特大教堂废墟远景 + 12×3 透视黑曜石板地砖
-        this.drawRuinedCathedralBackdrop(ctx, w, h, shake);
+        if (sCtx !== ctx) sCtx.clearRect(0, 0, w, h);
+        if (eCtx) {
+          eCtx.save();
+          eCtx.globalCompositeOperation = 'source-over';
+          eCtx.fillStyle = '#000000';
+          eCtx.fillRect(0, 0, w, h);
+          eCtx.globalCompositeOperation = 'lighter';
+          eCtx.restore();
+          eCtx.globalCompositeOperation = 'lighter';
+        }
+
+        // 动态微呼吸镜头推拉与重击 Zoom Punch（彻底告别死板固定机位页游感）
+        const zoom = 1.0 + this.camZoomPunch + Math.sin(this.frameSeq * 0.015) * 0.006;
+        const bgParallaxX = Math.round(Math.sin(this.frameSeq * 0.012) * 4) + shake;
+
+        sCtx.save();
+        if (zoom > 1.001) {
+          sCtx.translate(w * 0.5, h * 0.56);
+          sCtx.scale(zoom, zoom);
+          sCtx.translate(-w * 0.5, -h * 0.56);
+        }
+
+        // 1. 五幕冷峻邪典大教堂/古墓/冻土背景原画 + 环境动态点光源注册
+        this.drawRuinedCathedralBackdrop(sCtx, w, h, bgParallaxX);
+        this.seedActEnvironmentLights(w, h, eCtx, bgParallaxX);
 
         if (this.breakFlashFrames > 0) {
-          ctx.fillStyle = `rgba(216, 180, 254, ${(this.breakFlashFrames / 26) * 0.16})`;
-          ctx.fillRect(0, 0, w, h);
+          if (eCtx) {
+            eCtx.fillStyle = `rgba(185, 210, 255, ${(this.breakFlashFrames / 26) * 0.30})`;
+            eCtx.fillRect(0, 0, w, h);
+          }
           this.breakFlashFrames -= 1;
         }
 
         const projPt = (x, lane) => {
           const d = lane / 2;
-          const rw = (w - 64) * (0.78 + d * 0.22);
+          const rw = (w - 68) * (0.76 + d * 0.24);
           const rl = (w - rw) / 2;
-          return { sx: Math.round(rl + ((x - 0.5) / 11) * rw) + shake, sy: Math.round(h * 0.49 + d * (h * 0.36)), sc: 0.84 + d * 0.32 };
+          return {
+            sx: Math.round(rl + ((x - 0.5) / 11) * rw) + shake,
+            sy: Math.round(h * 0.51 + d * (h * 0.35)),
+            sc: 0.86 + d * 0.34
+          };
         };
 
-        // 2. 地面灵气微光（克制低透明度，不抢爆装光柱视觉焦点）
-        units.forEach(u => {
-          if (!u.glow || u.phase === 'dead') return;
-          const p = projPt(u.x, u.lane);
-          const g = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, 44 * p.sc);
-          g.addColorStop(0, u.team === 'ally' ? 'rgba(203, 180, 116, 0.18)' : 'rgba(220, 38, 38, 0.20)');
-          g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = g;
-          ctx.fillRect(p.sx - 50, p.sy - 22, 100, 44);
+        // 预先登记本帧爆装光柱与主角/随从法术动态光源，确保角色边缘光与潮湿地面反光 100% 同帧响应！
+        this.lootBeams.forEach(b => {
+          const pb = projPt(b.x, b.lane);
+          const rgb = b.tier === 'set' ? [40, 210, 108] : (b.tier === 'rune' ? [245, 132, 46] : [228, 186, 68]);
+          this.addDynamicLight(pb.sx, pb.sy - 16, 130, rgb[0], rgb[1], rgb[2], 1.25);
         });
 
-        // 3. 爆装通天光柱层（暗金 / 绿装 / 高号符文）
-        this.drawLootBeamsLayer(ctx, w, h, projPt, false);
-
-        // 4. 2.5D 纸片剪影立牌角色与恶魔层（按纵深 lane 排序）
-        units.sort((a, b) => a.lane - b.lane).forEach(u => {
-          if (u.phase === 'dead') return;
-          const p = projPt(u.x, u.lane);
-          this.drawPaperStandee(ctx, u, p);
-        });
-
-        // 5. 八专精与远程/法系契约随从弹道特效
         const sorc = units.find(u => u.id === 'sorc');
         const mercUnit = units.find(u => u.id === 'merc');
         const enemies = units.filter(u => u.team === 'enemy');
-        if (sorc && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94) {
-          this.drawMasterySkillFx(ctx, sorc, enemies, projPt, kit, false);
+
+        // 2. 爆装通天光柱（同步写入场景与 HDR 辉光缓冲，使暗金/绿装光柱产生真实丁达尔溢光）
+        this.drawLootBeamsLayer(sCtx, w, h, projPt, false);
+        if (eCtx && this.lootBeams.length > 0) {
+          this.drawLootBeamsLayer(eCtx, w, h, projPt, false);
         }
-        this.drawEnemyProjectilesFx(ctx, projPt, false);
+
+        // 3. 八专精 HDR 体积化多层次技能演出与动态光源投射（先计算点光源并铺设潮湿地面高光反射池）
+        const hasHeroSkillFx = Boolean(sorc && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94);
+        if (hasHeroSkillFx) {
+          this.renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit);
+        }
+        this.drawWetStoneLightReflections(sCtx, eCtx, w, h);
+
+        // 4. 物理级三维受光角色与巨型魔神层（按纵深 lane 排序：湿石微倒影 + 动态斜切长影 + 雕塑边缘受光）
+        const uiPlates = [];
+        units.sort((a, b) => a.lane - b.lane).forEach(u => {
+          if (u.phase === 'dead') return;
+          const p = projPt(u.x, u.lane);
+          const plate = this.drawHd2dLitUnit(sCtx, eCtx, u, p);
+          if (plate && !u.hideOverheadBars) uiPlates.push(plate);
+        });
+
+        // 5. 叠加法术精灵贴图、随从远程弹道、敌方诅咒/投射物与 HDR 物理火花粒子池
+        if (hasHeroSkillFx) {
+          this.drawMasterySkillFx(sCtx, sorc, enemies, projPt, kit, false);
+          if (eCtx) this.drawMasterySkillFx(eCtx, sorc, enemies, projPt, kit, false);
+        }
+        this.drawEnemyProjectilesFx(sCtx, projPt, false);
+        if (eCtx) this.drawEnemyProjectilesFx(eCtx, projPt, false);
+
         if (mercUnit && mercUnit.phase !== 'dead' && enemies.length > 0 && mercUnit.prog >= 0.38 && mercUnit.prog <= 0.86) {
           const pm = projPt(mercUnit.x, mercUnit.lane);
           const pe = projPt(enemies[0].x, enemies[0].lane);
@@ -11525,32 +12595,39 @@
           const my = (pm.sy - 24) + ((pe.sy - 24) - (pm.sy - 24)) * tM;
           const mAng = Math.atan2((pe.sy - 24) - (pm.sy - 24), pe.sx - pm.sx);
           if (Game.mercType === 'act1_rogue') {
-            const kRogue = Game.mercAura === 'freezing_volley' ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley';
-            if (!this.drawVfxSprite(ctx, kRogue, mx, my, { is8Bit: false, size: 38, rot: kRogue === 'vfx_frozen_orb' ? this.frameSeq * 0.25 : mAng, alpha: 0.94, additive: true })) {
-              ctx.save(); ctx.strokeStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(pm.sx + 14, pm.sy - 24); ctx.lineTo(pe.sx + 12, pe.sy - 22); ctx.stroke(); ctx.restore();
-            }
+            const isFreeze = Game.mercAura === 'freezing_volley';
+            this.drawHdrCometTrail(sCtx, eCtx, pm.sx + 14, pm.sy - 24, mx, my, 8, isFreeze ? '110,205,255' : '255,204,102');
+            this.drawVfxSprite(sCtx, isFreeze ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: false, size: 40, rot: isFreeze ? this.frameSeq * 0.25 : mAng, alpha: 0.95, additive: true });
           } else if (Game.mercType === 'act3_ironwolf') {
-            const kWolf = Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : (Game.mercAura === 'glacial_spike' ? 'vfx_frozen_orb' : 'vfx_lightning_arc');
-            if (!this.drawVfxSprite(ctx, kWolf, mx, my, { is8Bit: false, size: 42, rot: kWolf === 'vfx_lightning_arc' ? mAng : 0, alpha: 0.94, additive: true })) {
-              ctx.save(); ctx.strokeStyle = '#7dd3fc'; ctx.beginPath(); ctx.moveTo(pm.sx + 12, pm.sy - 24); ctx.lineTo(pe.sx, pe.sy - 22); ctx.stroke(); ctx.restore();
+            if (Game.mercAura !== 'enchant_pack' && Game.mercAura !== 'glacial_spike') {
+              this.drawHdrPlasmaBolt(sCtx, eCtx, pm.sx + 14, pm.sy - 24, pe.sx, pe.sy - 24, '96,190,255', '#ffffff', 1);
+            } else {
+              const rgbW = Game.mercAura === 'enchant_pack' ? '255,112,48' : '110,210,255';
+              this.drawHdrCometTrail(sCtx, eCtx, pm.sx + 14, pm.sy - 24, mx, my, 9, rgbW);
+              this.drawVfxSprite(sCtx, Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_frozen_orb', mx, my, { is8Bit: false, size: 42, alpha: 0.95, additive: true });
             }
           }
         }
-        this.drawBurstFxLayer(ctx, projPt, false);
 
-        // 6. 漂浮灰烬尘埃粒子（低饱和余烬微粒）
-        for (let i = 0; i < 8; i++) {
-          const bx = (i * 149 + this.frameSeq * (0.32 + (i % 3) * 0.16)) % w;
-          const by = h * 0.16 + Math.sin(this.frameSeq * 0.024 + i) * 20 + (i % 2) * (h * 0.58);
-          const rg = ctx.createRadialGradient(bx, by, 0.5, bx, by, 7 + (i % 3) * 3);
-          rg.addColorStop(0, 'rgba(214, 178, 120, 0.16)');
-          rg.addColorStop(1, 'rgba(214, 178, 120, 0)');
-          ctx.fillStyle = rg;
-          ctx.fillRect(bx - 12, by - 12, 24, 24);
+        this.drawBurstFxLayer(sCtx, projPt, false);
+        if (eCtx) this.drawBurstFxLayer(eCtx, projPt, false);
+        this.updateAndDrawHd2dParticles(sCtx, eCtx, w, h);
+
+        // 6. 前景 1.45× 建筑剪影视差层（吊笼锁链 / 星环铅锤 / 腐沼毒雾 / 黑铁荆棘肋拱 / 世界之石暗红晶簇）
+        this.drawCultArchitecturalOverlay(sCtx, w, h, Math.round(bgParallaxX * 1.45), false);
+        sCtx.restore();
+
+        // 7. WebGL GLSL 光学移轴散景 + 丁达尔神光 + 多尺度 HDR 辉光 + 冲击波折射 + ACES 冷铁色调映射上屏！
+        if (sCtx !== ctx && eCtx) {
+          this.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
+        } else {
+          this.applyCultPostGrading(ctx, w, h, false);
         }
 
-        this.drawCultArchitecturalOverlay(ctx, w, h, shake, false);
-        this.applyCultPostGrading(ctx, w, h, false);
+        // 8. 后处理之上绘制 100% 锐利无虚化的头顶等级血蓝铭牌与伤害跳字（八方旅人式清晰 HUD 叠层）
+        for (const pl of uiPlates) {
+          this.drawOverheadStatusPlate(ctx, pl.u, pl.cx, pl.topY, pl.sc, false);
+        }
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.drawStageOverlays(ctx, w, h, 'hd2d_diorama');
         this.drawFloatingPops(ctx, w, h);
       },
@@ -17940,6 +19017,10 @@
         if (btnPreviewBeams) {
           btnPreviewBeams.addEventListener('click', () => StageBridge.triggerDemoLootBeams());
         }
+        const btnSpriteStyle = document.getElementById('btnToggleHd2dSpriteStyle');
+        if (btnSpriteStyle) {
+          btnSpriteStyle.addEventListener('click', () => StageBridge.toggleHd2dSpriteStyle());
+        }
         const btnCultGrade = document.getElementById('btnToggleCultGrade');
         if (btnCultGrade) {
           btnCultGrade.addEventListener('click', () => StageBridge.toggleCultVisualGrade());
@@ -18887,119 +19968,167 @@
       },
 
       drawCampfireScene(ctx, w, h) {
-        if (typeof StageBridge !== 'undefined') {
-          if (StageBridge.tier === 'fc_8bit' && StageBridge.drawStageBackdropImage(ctx, w, h, 0, 'fc_8bit', 1)) {
-            // 8-Bit Act 1 pixel backdrop rendered
+        const isFc8Camp = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
+        if (isFc8Camp || typeof StageBridge === 'undefined') {
+          if (typeof StageBridge !== 'undefined' && StageBridge.drawStageBackdropImage(ctx, w, h, 0, 'fc_8bit', 1)) {
+            // 8-Bit Act 1 pixel backdrop
           } else {
-            StageBridge.drawRuinedCathedralBackdrop(ctx, w, h, 0, 1);
+            ctx.fillStyle = '#0b0908';
+            ctx.fillRect(0, 0, w, h);
           }
-        } else {
-          ctx.fillStyle = '#0b0908';
-          ctx.fillRect(0, 0, w, h);
+          const fireX = Math.round(w * 0.50);
+          const fireY = Math.round(h * 0.77);
+          const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
+          const xFracs = [0.09, 0.19, 0.29, 0.39, 0.61, 0.71, 0.81, 0.91];
+          const yFracs = [0.81, 0.72, 0.64, 0.59, 0.59, 0.64, 0.72, 0.81];
+          this.campfireHitBoxes = [];
+          keys.forEach((mKey, idx) => {
+            const selected = mKey === this.campfirePri;
+            const sx = Math.round(w * xFracs[idx]);
+            const sy = Math.round(h * (selected ? yFracs[idx] + 0.05 : yFracs[idx]));
+            const kit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
+            this.campfireHitBoxes.push({ mKey, x0: sx - 32, x1: sx + 32, y0: sy - 64, y1: sy + 12 });
+            if (typeof StageBridge !== 'undefined') {
+              StageBridge.drawPaperStandee(ctx, {
+                id: mKey, kind: 'sorc', mastery: mKey, team: idx < 4 ? 'ally' : 'enemy',
+                x: idx, lane: 1, hp: 100, maxHp: 100, phase: selected ? 'windup' : 'idle',
+                color: kit.fxColor, scale: selected ? 1.22 : 1.0, hideOverheadBars: true
+              }, { sx, sy, sc: 1.0 });
+            }
+            ctx.font = `${selected ? '700' : '500'} 11px "Noto Serif SC", sans-serif`;
+            const lbl = `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}`;
+            const tw = ctx.measureText(lbl).width;
+            ctx.fillStyle = selected ? '#f3dc99' : '#9c8f7e';
+            ctx.fillText(lbl, Math.round(sx - tw / 2), sy + 17);
+          });
+          const fireAsset = (typeof StageBridge !== 'undefined') ? StageBridge.imgCache.fc8_units.campfire_prop : null;
+          if (fireAsset && fireAsset.img && fireAsset.img.complete && fireAsset.img.naturalWidth > 0) {
+            const fhDraw = 62;
+            const fwDraw = Math.round(62 * (fireAsset.w / fireAsset.h));
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
+            ctx.restore();
+          }
+          return;
         }
+
+        // HD-2D 模式篝火大厅：接入 WebGL GLSL 移轴散景 + 中央篝火 HDR 动态点光源 + 八先驱向外辐射斜切长影 + 暖金盔甲火光边缘受光！
+        StageBridge.frameSeq = (StageBridge.frameSeq || 0) + 1;
+        const bufs = StageBridge.ensureOffscreenBuffers(w, h);
+        const sCtx = (bufs && bufs.sCtx) ? bufs.sCtx : ctx;
+        const eCtx = (bufs && bufs.eCtx) ? bufs.eCtx : null;
+        if (sCtx !== ctx) sCtx.clearRect(0, 0, w, h);
+        if (eCtx) {
+          eCtx.globalCompositeOperation = 'source-over';
+          eCtx.fillStyle = '#000000';
+          eCtx.fillRect(0, 0, w, h);
+          eCtx.globalCompositeOperation = 'lighter';
+        }
+
+        StageBridge.drawRuinedCathedralBackdrop(sCtx, w, h, 0, 1);
 
         const fireX = Math.round(w * 0.50);
         const fireY = Math.round(h * 0.77);
+        const flick = 0.92 + Math.sin(this.campfireFrame * 0.17) * 0.10;
 
-        // 篝火暖橙地面辐射光圈
-        const pulse = 1 + Math.sin(this.campfireFrame * 0.14) * 0.07;
-        const fg = ctx.createRadialGradient(fireX, fireY - 6, 4, fireX, fireY - 4, Math.round(135 * pulse));
-        fg.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
-        fg.addColorStop(0.45, 'rgba(194, 108, 38, 0.16)');
-        fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = fg;
-        ctx.fillRect(fireX - 180, fireY - 110, 360, 145);
+        // 注册中央篝火强点光源 + 两侧修道院冷蓝月光，驱动八位先驱向外侧投射斜切长影并镀上暖金火光边缘！
+        StageBridge.frameLights = [
+          { x: fireX, y: fireY - 18, radius: Math.round(w * 0.44), r: 255, g: 152, b: 64, intensity: 1.55 * flick },
+          { x: w * 0.04, y: h * 0.25, radius: 160, r: 120, g: 156, b: 205, intensity: 0.45 },
+          { x: w * 0.96, y: h * 0.25, radius: 160, r: 120, g: 156, b: 205, intensity: 0.45 }
+        ];
+        StageBridge.drawWetStoneLightReflections(sCtx, eCtx, w, h);
 
-        // 八大专精先驱围坐篝火半圆阵列（左4右4对称环绕，选中主专精向前迈步并点亮金色聚光）
+        if (eCtx) {
+          const fg = eCtx.createRadialGradient(fireX, fireY - 22, 2, fireX, fireY - 18, Math.round(64 * flick));
+          fg.addColorStop(0, 'rgba(255, 172, 78, 0.42)');
+          fg.addColorStop(0.50, 'rgba(224, 96, 32, 0.16)');
+          fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          eCtx.fillStyle = fg;
+          eCtx.fillRect(fireX - 80, fireY - 90, 160, 110);
+        }
+
         const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
         const xFracs = [0.09, 0.19, 0.29, 0.39, 0.61, 0.71, 0.81, 0.91];
         const yFracs = [0.81, 0.72, 0.64, 0.59, 0.59, 0.64, 0.72, 0.81];
         this.campfireHitBoxes = [];
+        const labelsToDraw = [];
 
         keys.forEach((mKey, idx) => {
           const selected = mKey === this.campfirePri;
           const sx = Math.round(w * xFracs[idx]);
           const sy = Math.round(h * (selected ? yFracs[idx] + 0.05 : yFracs[idx]));
           const kit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
-          this.campfireHitBoxes.push({ mKey, x0: sx - 32, x1: sx + 32, y0: sy - 64, y1: sy + 12 });
+          this.campfireHitBoxes.push({ mKey, x0: sx - 32, x1: sx + 32, y0: sy - 68, y1: sy + 14 });
 
           if (selected) {
-            const sg = ctx.createLinearGradient(sx, 8, sx, sy + 4);
-            sg.addColorStop(0, 'rgba(227, 198, 120, 0)');
-            sg.addColorStop(1, 'rgba(227, 198, 120, 0.24)');
-            ctx.fillStyle = sg;
-            ctx.fillRect(sx - 22, 8, 44, sy - 4);
+            StageBridge.drawHdrBoostRunicCircle(sCtx, eCtx, sx, sy + 4, 22, '238,192,98', 0.52);
+            const sg = sCtx.createLinearGradient(sx, 10, sx, sy + 4);
+            sg.addColorStop(0, 'rgba(227, 192, 112, 0)');
+            sg.addColorStop(1, 'rgba(227, 192, 112, 0.18)');
+            sCtx.fillStyle = sg;
+            sCtx.fillRect(sx - 18, 10, 36, sy - 6);
           }
 
-          if (typeof StageBridge !== 'undefined') {
-            StageBridge.drawPaperStandee(ctx, {
-              id: mKey,
-              kind: 'sorc',
-              mastery: mKey,
-              team: idx < 4 ? 'ally' : 'enemy', // 左4朝右、右4朝左围坐篝火
-              x: idx,
-              lane: 1,
-              hp: 100,
-              maxHp: 100,
-              phase: selected ? 'windup' : 'idle',
-              color: kit.fxColor,
-              scale: selected ? 1.24 : 1.0,
-              hideOverheadBars: true
-            }, { sx, sy, sc: 1.0 });
-          }
+          StageBridge.drawHd2dLitUnit(sCtx, eCtx, {
+            id: mKey, kind: 'sorc', mastery: mKey, team: idx < 4 ? 'ally' : 'enemy',
+            x: idx, lane: 1, hp: 100, maxHp: 100, phase: selected ? 'windup' : 'idle',
+            color: kit.fxColor, scale: selected ? 1.18 : 0.96, hideOverheadBars: true
+          }, { sx, sy, sc: 1.0 });
 
-          // 脚下专精铭牌
-          ctx.font = `${selected ? '700' : '500'} 11px "Noto Serif SC", sans-serif`;
-          const lbl = `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}`;
-          const tw = ctx.measureText(lbl).width;
-          ctx.fillStyle = selected ? '#f3dc99' : '#9c8f7e';
-          ctx.fillText(lbl, Math.round(sx - tw / 2), sy + 17);
+          labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}` });
         });
 
-        // 中央核心篝火：优先绘制 Nano Banana 双模式（HD-2D / FC 8-Bit）石圈焦木篝火模型 + 呼吸火光动画
-        const isFc8Camp = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
-        const fireAsset = (typeof StageBridge !== 'undefined')
-          ? (isFc8Camp ? StageBridge.imgCache.fc8_units.campfire_prop : StageBridge.imgCache.hd2d_units.campfire_prop)
-          : null;
+        // 中央石圈焦木篝火与飞升火星
+        const fireAsset = StageBridge.imgCache.hd2d_units.campfire_prop;
         if (fireAsset && fireAsset.img && fireAsset.img.complete && fireAsset.img.naturalWidth > 0) {
-          const baseFireH = isFc8Camp ? 62 : 70;
           const breathY = 1 + Math.sin(this.campfireFrame * 0.20) * 0.035;
           const breathX = 1 + Math.cos(this.campfireFrame * 0.15) * 0.018;
-          const fhDraw = Math.round(baseFireH * breathY);
-          const fwDraw = Math.round(baseFireH * (fireAsset.w / fireAsset.h) * breathX);
-          ctx.save();
-          ctx.imageSmoothingEnabled = !isFc8Camp;
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.50)';
-          ctx.beginPath();
-          ctx.ellipse(fireX, fireY + 5, Math.round(fwDraw * 0.44), 6, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
-          ctx.restore();
-        } else {
-          ctx.strokeStyle = '#3b2819';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(fireX - 18, fireY + 4); ctx.lineTo(fireX + 18, fireY - 5);
-          ctx.moveTo(fireX - 16, fireY - 5); ctx.lineTo(fireX + 17, fireY + 4);
-          ctx.stroke();
-          for (let f = 0; f < 3; f++) {
-            const sway = Math.sin(this.campfireFrame * 0.22 + f * 1.7) * 5;
-            const fh = 24 + (f === 1 ? 10 : 0) + Math.cos(this.campfireFrame * 0.19 + f) * 4;
-            ctx.fillStyle = f === 1 ? '#fde047' : '#f97316';
-            ctx.beginPath();
-            ctx.moveTo(fireX - 11 + f * 4, fireY);
-            ctx.quadraticCurveTo(fireX + sway, fireY - fh, fireX + 5 + f * 3, fireY);
-            ctx.closePath();
-            ctx.fill();
+          const fhDraw = Math.round(72 * breathY);
+          const fwDraw = Math.round(72 * (fireAsset.w / fireAsset.h) * breathX);
+          sCtx.save();
+          sCtx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          sCtx.beginPath();
+          sCtx.ellipse(fireX, fireY + 5, Math.round(fwDraw * 0.46), 6, 0, 0, Math.PI * 2);
+          sCtx.fill();
+          sCtx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
+          sCtx.restore();
+          if (eCtx) {
+            eCtx.save();
+            eCtx.globalAlpha = 0.34;
+            eCtx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
+            eCtx.restore();
           }
         }
+        // 篝火飘升 HDR 火星
+        for (let i = 0; i < 14; i++) {
+          const prog = ((this.campfireFrame * (0.9 + (i % 4) * 0.28) + i * 19) % 76) / 76;
+          const ex = fireX + Math.sin(this.campfireFrame * 0.06 + i * 1.7) * (10 + prog * 28);
+          const ey = (fireY - 12) - prog * (h * 0.62);
+          const er = Math.max(0.8, (1 - prog) * 2.3);
+          if (eCtx) {
+            eCtx.fillStyle = `rgba(255, ${165 + (i % 3) * 30}, 82, ${(1 - prog) * 0.92})`;
+            eCtx.beginPath(); eCtx.arc(ex, ey, er * 1.4, 0, Math.PI * 2); eCtx.fill();
+          }
+          sCtx.fillStyle = `rgba(255, 224, 150, ${(1 - prog) * 0.85})`;
+          sCtx.beginPath(); sCtx.arc(ex, ey, er, 0, Math.PI * 2); sCtx.fill();
+        }
 
-        // 上升火星粒子
-        for (let sp = 0; sp < 7; sp++) {
-          const py = fireY - 12 - ((this.campfireFrame * 0.9 + sp * 17) % 72);
-          const px = fireX + Math.sin(this.campfireFrame * 0.08 + sp * 2) * 16;
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
-          ctx.fillRect(px, py, 2, 2);
+        StageBridge.drawCultArchitecturalOverlay(sCtx, w, h, 0, false, 1);
+
+        if (sCtx !== ctx && eCtx) {
+          StageBridge.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
+        }
+
+        // 在 WebGL 光学散景之后绘制 100% 锐利清晰的修会阶位铭牌
+        for (const item of labelsToDraw) {
+          ctx.font = `${item.selected ? '700' : '600'} 11px "Noto Serif SC", sans-serif`;
+          const tw = ctx.measureText(item.lbl).width;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+          ctx.fillText(item.lbl, Math.round(item.sx - tw / 2) + 1, item.sy + 18);
+          ctx.fillStyle = item.selected ? '#ffe49e' : '#b4a692';
+          ctx.fillText(item.lbl, Math.round(item.sx - tw / 2), item.sy + 17);
         }
       },
 
