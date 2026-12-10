@@ -774,7 +774,7 @@
       <div id="visualStageWrapper" class="d2-card p-3.5 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2.5">
-            <span id="stageTierBadge" class="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num">IRenderAdapter: HD-2D 八方剧场</span>
+            <span id="stageTierBadge" class="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num">视图: HD-2D 剧场</span>
             <span id="stageMasteryKitBadge" class="px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">专精武技: 雷暴元素</span>
             <span class="text-[#8e8475] hidden sm:inline">按 <kbd class="px-1.5 py-0.2 bg-[#141210] border border-[#3a3228] text-[#cbb474] mono-num">G</kbd> 切换纯文字 / FC 8-Bit / HD-2D</span>
           </div>
@@ -796,7 +796,7 @@
       <div id="narrativeStageBanner" class="d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 border border-[#5e492f]/80 narrative-scroll-fade">
         <div class="flex items-center gap-2 min-w-0">
           <span id="narrativeChapterBadge" class="gothic-title text-xs font-bold px-2 py-0.5 bg-[#261c12] border border-[#7c603b] text-[#edd8b1] shrink-0">序章 · 罗格先祖营地</span>
-          <span id="narrativeTypewriterText" class="text-xs text-[#dfd2bc] truncate">篝火余烬在残垣间摇曳，按 [G] 可在「纯文字哥特 / FC 8-Bit 像素 / HD-2D 八方剧场」三套主题皮肤与开源字体间无缝切换。</span>
+          <span id="narrativeTypewriterText" class="text-xs text-[#dfd2bc] truncate">篝火余烬在残垣间摇曳，五幕深渊中的远程弓弩、死灵咒术与疫毒魔潮正在裂隙深处集结。</span>
         </div>
         <span id="activeThemePillBadge" class="text-[10px] mono-num px-2 py-0.5 bg-black/50 border border-[#4d3d2b] text-[#cbb489] shrink-0">主题: HD-2D 剧场</span>
       </div>
@@ -4249,12 +4249,14 @@
       st.uncapped_poison_resist = st.poison_resist;
 
       const enemyConvStrip = (typeof Stage7Runtime !== "undefined") ? Stage7Runtime.getActiveEnemyConvictionStrip() : 0;
+      const enemyLrCurseStrip = (typeof MonsterEcologyRuntime !== "undefined") ? MonsterEcologyRuntime.getCurseLowerResistStrip() : 0;
       st.enemy_conviction_strip = enemyConvStrip;
-      // 原版信念审判剥离火/冰/电三系抗性，不剥离毒抗
-      st.lightning_resist = Math.max(-100, Math.min(maxResCap, st.lightning_resist - enemyConvStrip));
-      st.fire_resist      = Math.max(-100, Math.min(maxResCap, st.fire_resist - enemyConvStrip));
-      st.cold_resist      = Math.max(-100, Math.min(maxResCap, st.cold_resist - enemyConvStrip));
-      st.poison_resist    = Math.max(-100, Math.min(maxResCap, st.poison_resist));
+      st.enemy_lr_curse_strip = enemyLrCurseStrip;
+      // 原版信念审判剥离火/冰/电三系抗性；敌方【降低抵抗】死灵诅咒同时剥离火/冰/电/毒四系抗性！
+      st.lightning_resist = Math.max(-100, Math.min(maxResCap, st.lightning_resist - enemyConvStrip - enemyLrCurseStrip));
+      st.fire_resist      = Math.max(-100, Math.min(maxResCap, st.fire_resist - enemyConvStrip - enemyLrCurseStrip));
+      st.cold_resist      = Math.max(-100, Math.min(maxResCap, st.cold_resist - enemyConvStrip - enemyLrCurseStrip));
+      st.poison_resist    = Math.max(-100, Math.min(maxResCap, st.poison_resist - enemyLrCurseStrip));
 
       if (activeMastery === 'shadow_assassin') {
         const avgUncapped = Math.floor((st.uncapped_lightning_resist + st.uncapped_fire_resist + st.uncapped_cold_resist) / 3);
@@ -4298,10 +4300,10 @@
           } else if (mStance === 'glacial_ward') {
             st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + 5;
             st.max_resist_cap = Math.min(95, (st.max_resist_cap || 75) + 5);
-            st.lightning_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_lightning_resist - (st.enemy_conviction_strip || 0)));
-            st.fire_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_fire_resist - (st.enemy_conviction_strip || 0)));
-            st.cold_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_cold_resist - (st.enemy_conviction_strip || 0)));
-            st.poison_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_poison_resist));
+            st.lightning_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_lightning_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
+            st.fire_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_fire_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
+            st.cold_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_cold_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
+            st.poison_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_poison_resist - (st.enemy_lr_curse_strip || 0)));
             st.damage_reduced_pct = Math.min(activeMastery === 'shadow_assassin' ? 60 : 50, (st.damage_reduced_pct || 0) + 10);
             st.mana_regen_pct = (st.mana_regen_pct || 0) + 35;
           }
@@ -4440,6 +4442,380 @@
       spawnWaveForCurrentNode();
     }
 
+    // =========================================================================
+    // 五幕多维恶魔生态引擎（18类战术兵种 · 五系差异化抗性 · 远程狙击 / 穿透法系 / 四系死灵诅咒 / 三系持续 DoT）
+    // =========================================================================
+    const MonsterEcologyRuntime = {
+      ROLE_META: {
+        melee_bruiser:  { tag: '🛡重装前锋', cls: 'bg-stone-800 border-stone-500 text-stone-200', stageXOffset: 0.0, visualType: 'melee' },
+        ranged_archer:  { tag: '🏹远程齐射', cls: 'bg-amber-950/90 border-amber-500/70 text-amber-200', stageXOffset: 1.35, visualType: 'archer' },
+        ranged_caster:  { tag: '⚡穿透法系', cls: 'bg-sky-950/90 border-sky-500/70 text-sky-200', stageXOffset: 1.55, visualType: 'caster' },
+        hexer_curser:   { tag: '🔮死灵咒术', cls: 'bg-fuchsia-950/90 border-fuchsia-500/75 text-fuchsia-200', stageXOffset: 1.65, visualType: 'hexer' },
+        dot_inflictor:  { tag: '☣疫毒灼烧', cls: 'bg-lime-950/90 border-lime-500/70 text-lime-200', stageXOffset: 0.45, visualType: 'dot' }
+      },
+      CURSE_META: {
+        amplify:      { name: '伤害加深', icon: '🩸', color: '#f472b6', cls: 'bg-rose-950 border-rose-500 text-rose-200' },
+        decrepify:    { name: '衰老迟缓', icon: '⛓', color: '#c084fc', cls: 'bg-purple-950 border-purple-500 text-purple-200' },
+        lower_resist: { name: '降低抵抗', icon: '🔮', color: '#38bdf8', cls: 'bg-indigo-950 border-indigo-400 text-indigo-200' },
+        blood_mana:   { name: '血魔诅咒', icon: '💔', color: '#fb7185', cls: 'bg-red-950 border-red-500 text-red-200' }
+      },
+      DOT_META: {
+        poison: { name: '剧毒瘴气', icon: '☠', color: '#84cc16', cls: 'bg-lime-950 border-lime-500 text-lime-200' },
+        bleed:  { name: '撕裂流血', icon: '🩸', color: '#ef4444', cls: 'bg-red-950 border-red-500 text-red-200' },
+        burn:   { name: '地狱灼烧', icon: '🔥', color: '#f97316', cls: 'bg-orange-950 border-orange-500 text-orange-200' }
+      },
+      BESTIARY: {
+        1: [
+          { id: 'a1_spear_rogue',    name: '堕落罗格长矛手', role: 'melee_bruiser', atkElem: 'phys',   atkLabel: '穿甲突刺·撕裂', hpM: 1.05, dmgM: 1.00, baseF: 16, resDelta: { phys: 10, light: 0, fire: -5, cold: 15, magic: 0 }, dotKind: 'bleed', dotChance: 0.36, projColor: '#f87171' },
+          { id: 'a1_corrupt_archer', name: '腐化罗格神射手', role: 'ranged_archer', atkElem: 'cold',   atkLabel: '霜火穿刺排箭', hpM: 0.82, dmgM: 1.08, baseF: 15, resDelta: { phys: -10, light: 5, fire: 20, cold: 35, magic: 0 }, snipeProb: 0.45, projStyle: 'arrow', projColor: '#7dd3fc' },
+          { id: 'a1_plague_ghoul',   name: '腐尸剧毒食尸鬼', role: 'dot_inflictor', atkElem: 'poison', atkLabel: '尸毒腐爪(剧毒DoT)', hpM: 1.12, dmgM: 0.92, baseF: 18, resDelta: { phys: 5, light: 0, fire: -20, cold: 25, magic: 15 }, dotKind: 'poison', dotChance: 0.65, projColor: '#84cc16' },
+          { id: 'a1_abbey_hexer',    name: '修道院暗影巫师', role: 'hexer_curser',  atkElem: 'fire',   atkLabel: '暗影火弹+伤害加深', hpM: 0.86, dmgM: 0.96, baseF: 17, resDelta: { phys: -5, light: 20, fire: 25, cold: 10, magic: 35 }, cursePool: ['amplify'], curseChance: 0.45, bypassDef: true, projStyle: 'orb', projColor: '#e879f9' }
+        ],
+        2: [
+          { id: 'a2_scarab_vanguard', name: '死亡圣甲虫重卫', role: 'melee_bruiser', atkElem: 'light',  atkLabel: '雷霆颚击·电火花', hpM: 1.14, dmgM: 1.02, baseF: 16, resDelta: { phys: 22, light: 45, fire: 0, cold: -10, magic: 10 }, electricThorns: true, projColor: '#fde047' },
+          { id: 'a2_slinger_cat',     name: '剧毒投矛猫人猎手', role: 'ranged_archer', atkElem: 'poison', atkLabel: '淬毒飞矛(绕前排+毒DoT)', hpM: 0.84, dmgM: 1.06, baseF: 14, resDelta: { phys: -8, light: 10, fire: 15, cold: 0, magic: 0 }, snipeProb: 0.48, dotKind: 'poison', dotChance: 0.55, projStyle: 'javelin', projColor: '#a3e635' },
+          { id: 'a2_unraveler_mage',  name: '赫拉迪姆复苏古尸', role: 'hexer_curser',  atkElem: 'magic',  atkLabel: '冥火骨魂+衰老诅咒', hpM: 1.08, dmgM: 0.98, baseF: 18, resDelta: { phys: 15, light: 15, fire: 15, cold: 25, magic: 55 }, cursePool: ['decrepify'], curseChance: 0.50, bypassDef: true, projStyle: 'orb', projColor: '#c084fc' },
+          { id: 'a2_claw_viper',      name: '利爪蝮蛇督军',   role: 'dot_inflictor', atkElem: 'cold',   atkLabel: '极寒突进+撕裂毒牙', hpM: 0.96, dmgM: 1.10, baseF: 14, resDelta: { phys: 10, light: 0, fire: 5, cold: 40, magic: 10 }, dotKind: 'poison', dotChance: 0.52, projColor: '#38bdf8' }
+        ],
+        3: [
+          { id: 'a3_blowgun_fetish',     name: '冥河吹箭巫医鬼娃', role: 'ranged_archer', atkElem: 'poison', atkLabel: '极速吹箭(12帧连射+毒针)', hpM: 0.68, dmgM: 0.86, baseF: 12, resDelta: { phys: -12, light: 15, fire: 0, cold: 10, magic: 20 }, snipeProb: 0.52, dotKind: 'poison', dotChance: 0.58, projStyle: 'dart', projColor: '#4ade80' },
+          { id: 'a3_council_zealot',     name: '崔凡克议会高阶祭司', role: 'ranged_caster', atkElem: 'fire',   atkLabel: '九头海德拉火海(灼烧DoT)', hpM: 1.15, dmgM: 1.12, baseF: 16, resDelta: { phys: 12, light: 30, fire: 42, cold: -5, magic: 15 }, bypassDef: true, dotKind: 'burn', dotChance: 0.62, projStyle: 'fireball', projColor: '#fb923c' },
+          { id: 'a3_zakarum_hierophant', name: '库拉斯特血祭大巫医', role: 'hexer_curser',  atkElem: 'light',  atkLabel: '神殿落雷+降低抵抗诅咒', hpM: 0.90, dmgM: 1.04, baseF: 17, resDelta: { phys: 0, light: 35, fire: 20, cold: 25, magic: 20 }, bypassDef: true, cursePool: ['lower_resist'], curseChance: 0.52, projStyle: 'beam', projColor: '#38bdf8' },
+          { id: 'a3_stygian_mauler',     name: '神庙狂信重锤卫',   role: 'melee_bruiser', atkElem: 'phys',   atkLabel: '碎颅重锤·眩晕撕裂', hpM: 1.24, dmgM: 1.10, baseF: 18, resDelta: { phys: 28, light: 10, fire: 10, cold: 0, magic: 0 }, dotKind: 'bleed', dotChance: 0.44, projColor: '#f87171' }
+        ],
+        4: [
+          { id: 'a4_burning_soul',    name: '平原燃烧灵魂(电鬼)', role: 'ranged_caster', atkElem: 'light', atkLabel: '贯通幽冥电束(穿排+燃蓝)', hpM: 0.80, dmgM: 1.16, baseF: 15, resDelta: { phys: 30, light: 55, fire: 0, cold: 15, magic: 25 }, bypassDef: true, pierceAllies: true, manaBurnPct: 0.14, projStyle: 'beam', projColor: '#e0f2fe' },
+          { id: 'a4_oblivion_knight', name: '混沌遗忘骑士',       role: 'hexer_curser',  atkElem: 'cold',  atkLabel: '元素骨魂+三咒轮转', hpM: 1.00, dmgM: 1.05, baseF: 16, resDelta: { phys: 15, light: 25, fire: 25, cold: 42, magic: 30 }, bypassDef: true, cursePool: ['decrepify', 'lower_resist', 'amplify'], curseChance: 0.62, projStyle: 'orb', projColor: '#c084fc' },
+          { id: 'a4_venom_pitlord',   name: '深渊剧毒炎魔领主',   role: 'dot_inflictor', atkElem: 'fire',  atkLabel: '地狱火息(烈焰灼烧+剧毒)', hpM: 1.26, dmgM: 1.12, baseF: 17, resDelta: { phys: 18, light: 15, fire: 45, cold: -10, magic: 15 }, dotKind: 'burn', altDotKind: 'poison', dotChance: 0.68, projStyle: 'fireball', projColor: '#f97316' },
+          { id: 'a4_doom_knight',     name: '混沌厄运黑骑士',     role: 'melee_bruiser', atkElem: 'phys',  atkLabel: '暗焰双手重斩(撕裂流血)', hpM: 1.18, dmgM: 1.15, baseF: 15, resDelta: { phys: 25, light: 10, fire: 35, cold: 0, magic: 10 }, dotKind: 'bleed', dotChance: 0.48, projColor: '#ef4444' }
+        ],
+        5: [
+          { id: 'a5_frenzy_minotaur', name: '狂暴死神牛头怪',   role: 'melee_bruiser', atkElem: 'phys',  atkLabel: '11帧双斧狂乱(重度流血DoT)', hpM: 1.28, dmgM: 1.16, baseF: 11, resDelta: { phys: 32, light: 10, fire: 10, cold: 20, magic: 0 }, dotKind: 'bleed', dotChance: 0.62, projColor: '#ef4444' },
+          { id: 'a5_succubus_siren',  name: '世界之石魅魔血巫', role: 'hexer_curser',  atkElem: 'magic', atkLabel: '绯红血星连射+血魔/破甲咒', hpM: 0.85, dmgM: 1.08, baseF: 14, resDelta: { phys: -5, light: 15, fire: 20, cold: 35, magic: 40 }, bypassDef: true, snipeProb: 0.50, cursePool: ['blood_mana', 'amplify'], curseChance: 0.56, projStyle: 'orb', projColor: '#fb7185' },
+          { id: 'a5_bone_javazon',    name: '冰河骸骨投矛魔',   role: 'ranged_archer', atkElem: 'cold',  atkLabel: '破甲冰骨标枪(迟缓+流血)', hpM: 0.94, dmgM: 1.12, baseF: 15, resDelta: { phys: 12, light: 0, fire: -10, cold: 48, magic: 10 }, snipeProb: 0.46, dotKind: 'bleed', dotChance: 0.48, projStyle: 'javelin', projColor: '#67e8f9' },
+          { id: 'a5_hellfire_imp',    name: '毁灭王座熔火魔侍', role: 'ranged_caster', atkElem: 'fire',  atkLabel: '折跃熔火流星(灼烧DoT)', hpM: 0.88, dmgM: 1.10, baseF: 15, resDelta: { phys: 5, light: 15, fire: 50, cold: -15, magic: 15 }, bypassDef: true, dotKind: 'burn', dotChance: 0.60, projStyle: 'fireball', projColor: '#fb923c' }
+        ]
+      },
+
+      ensureCombatStatusContainers(c) {
+        if (!c) return;
+        if (!c.heroCurses) c.heroCurses = { amplify: 0, decrepify: 0, lower_resist: 0, blood_mana: 0 };
+        if (!c.mercCurses) c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
+        if (!c.heroDots) c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+        if (!c.mercDots) c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+      },
+
+      getCurseLowerResistStrip() {
+        const c = (typeof Game !== 'undefined') ? Game.combat : null;
+        if (!c || !c.heroCurses || (c.heroCurses.lower_resist || 0) <= 0) return 0;
+        const diffId = getActiveDifficultySpec().id;
+        return diffId === 'hell' ? 38 : (diffId === 'nightmare' ? 26 : 16);
+      },
+
+      getCursePhysDrStrip(who = 'hero') {
+        const c = (typeof Game !== 'undefined') ? Game.combat : null;
+        if (!c) return 0;
+        this.ensureCombatStatusContainers(c);
+        const bag = who === 'merc' ? c.mercCurses : c.heroCurses;
+        const diffId = getActiveDifficultySpec().id;
+        let strip = 0;
+        if ((bag.amplify || 0) > 0 || (who === 'hero' && typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0)) {
+          strip += diffId === 'hell' ? 55 : (diffId === 'nightmare' ? 40 : 25);
+        }
+        if ((bag.decrepify || 0) > 0) {
+          strip += diffId === 'hell' ? 24 : 16;
+        }
+        return strip;
+      },
+
+      hasAnyCurseOrDot(who = 'hero') {
+        const c = (typeof Game !== 'undefined') ? Game.combat : null;
+        if (!c) return false;
+        this.ensureCombatStatusContainers(c);
+        const curses = who === 'merc' ? c.mercCurses : c.heroCurses;
+        const dots = who === 'merc' ? c.mercDots : c.heroDots;
+        const ampLegacy = who === 'hero' && typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0;
+        return ampLegacy || Object.values(curses).some(v => v > 0) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
+      },
+
+      cleanseTarget(who = 'hero', mode = 'rejuv') {
+        const c = (typeof Game !== 'undefined') ? Game.combat : null;
+        if (!c) return;
+        this.ensureCombatStatusContainers(c);
+        const curses = who === 'merc' ? c.mercCurses : c.heroCurses;
+        const dots = who === 'merc' ? c.mercDots : c.heroDots;
+        if (mode === 'rejuv' || mode === 'full') {
+          dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
+          const mult = mode === 'full' ? 0 : 0.30;
+          for (const k of Object.keys(curses)) curses[k] = Math.floor((curses[k] || 0) * mult);
+          if (who === 'hero' && typeof Stage7Runtime !== 'undefined') {
+            Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
+          }
+        } else if (mode === 'heal') {
+          dots.poisonTicks = Math.floor(dots.poisonTicks * 0.45);
+          dots.bleedTicks = Math.floor(dots.bleedTicks * 0.45);
+          dots.burnTicks = Math.floor(dots.burnTicks * 0.55);
+        } else if (mode === 'consecration') {
+          dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
+          for (const k of Object.keys(curses)) curses[k] = 0;
+          if (who === 'hero' && typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
+        }
+      },
+
+      getDurationResistanceScale() {
+        const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+        if (!sl) return 1.0;
+        if (sl.primaryMastery === 'shadow_assassin') return 0.38; // 影散高额缩短诅咒与剧毒时间
+        if (sl.secondaryMastery === 'shadow_assassin') return 0.65;
+        return 1.0;
+      },
+
+      inflictCurse(enemy, targetWho, curseKey) {
+        const c = Game.combat;
+        this.ensureCombatStatusContainers(c);
+        const bag = targetWho === 'merc' ? c.mercCurses : c.heroCurses;
+        if (!(curseKey in bag)) return;
+        const scale = targetWho === 'hero' ? this.getDurationResistanceScale() : 0.85;
+        const dur = Math.max(45, Math.round(150 * scale));
+        const wasZero = (bag[curseKey] || 0) <= 0;
+        bag[curseKey] = Math.max(bag[curseKey] || 0, dur);
+        const meta = this.CURSE_META[curseKey] || this.CURSE_META.amplify;
+        if (typeof StageBridge !== 'undefined') {
+          const tx = targetWho === 'merc' ? getActiveMercSpec().stageX : 2.5;
+          StageBridge.pops.push({ text: `${meta.icon}${meta.name}!`, x: tx, lane: targetWho === 'merc' ? 2 : 0, color: meta.color, ttl: 24 });
+          StageBridge.pushEnemyProjectileFx(enemy, targetWho, 'curse', meta.color);
+        }
+        if (wasZero && targetWho === 'hero') {
+          pushLog(`🔮 敌方咒术：【${enemy.name}】对先驱降下【${meta.name}】诅咒（持续 ${(dur / 25).toFixed(1)}s，饮大紫[1]或圣光可驱散）！`, 'text-fuchsia-300');
+        }
+      },
+
+      inflictDot(enemy, targetWho, dotKind, rawHitDmg, heroStats, mercStats) {
+        const c = Game.combat;
+        this.ensureCombatStatusContainers(c);
+        const bag = targetWho === 'merc' ? c.mercDots : c.heroDots;
+        const scale = targetWho === 'hero' ? this.getDurationResistanceScale() : 0.85;
+        const dur = Math.max(50, Math.round(135 * scale));
+        let basePer5f = Math.max(3, Math.round(rawHitDmg * 0.14));
+        if (dotKind === 'poison') {
+          const pRes = targetWho === 'hero' ? (heroStats.poison_resist ?? 0) : (mercStats.all_resistances ?? 45);
+          const mult = pRes >= 75 ? Math.max(0.25, 0.72 - (pRes - 75) * 0.02) : (0.72 + ((75 - pRes) / 100) * 0.55);
+          basePer5f = Math.max(2, Math.round(basePer5f * mult));
+          bag.poisonTicks = Math.max(bag.poisonTicks, dur);
+          bag.poisonDmg = Math.max(bag.poisonDmg || 0, basePer5f);
+        } else if (dotKind === 'bleed') {
+          const dr = targetWho === 'hero' ? Math.max(-40, (heroStats.damage_reduced_pct || 0) - this.getCursePhysDrStrip('hero')) : (mercStats.damage_reduced_pct || 8);
+          basePer5f = Math.max(2, Math.round(basePer5f * Math.max(0.35, 1 - dr / 100)));
+          bag.bleedTicks = Math.max(bag.bleedTicks, dur);
+          bag.bleedDmg = Math.max(bag.bleedDmg || 0, basePer5f);
+        } else if (dotKind === 'burn') {
+          const fRes = targetWho === 'hero' ? (heroStats.fire_resist ?? 0) : (mercStats.fire_resist ?? 45);
+          const mult = fRes >= 75 ? Math.max(0.25, 0.72 - (fRes - 75) * 0.02) : (0.72 + ((75 - fRes) / 100) * 0.55);
+          basePer5f = Math.max(2, Math.round(basePer5f * mult));
+          bag.burnTicks = Math.max(bag.burnTicks, dur);
+          bag.burnDmg = Math.max(bag.burnDmg || 0, basePer5f);
+        }
+      },
+
+      stepAlliedCursesAndDots(c, heroStats, mercStats, hasPlagueCleansing) {
+        this.ensureCombatStatusContainers(c);
+        const decay = hasPlagueCleansing ? 3 : 1;
+        for (const k of Object.keys(c.heroCurses)) {
+          if (c.heroCurses[k] > 0) c.heroCurses[k] = Math.max(0, c.heroCurses[k] - decay);
+        }
+        for (const k of Object.keys(c.mercCurses)) {
+          if (c.mercCurses[k] > 0) c.mercCurses[k] = Math.max(0, c.mercCurses[k] - decay);
+        }
+        const applyUnitDots = (unit, dots, isHero, xPos) => {
+          if (!unit || unit.hp <= 0) return;
+          let totalTickLoss = 0;
+          let leadMeta = null;
+          for (const [kind, tKey, dKey] of [['poison', 'poisonTicks', 'poisonDmg'], ['bleed', 'bleedTicks', 'bleedDmg'], ['burn', 'burnTicks', 'burnDmg']]) {
+            if (dots[tKey] > 0) {
+              dots[tKey] = Math.max(0, dots[tKey] - decay);
+              if (c.tick % 5 === 0) {
+                let d = Math.max(1, dots[dKey] || 3);
+                // 撕裂流血在角色高速冲刺/施法中额外加剧 20%
+                if (kind === 'bleed' && isHero && unit.state === 'casting') d = Math.round(d * 1.20);
+                // 还原暗黑2剧毒铁律：毒素持续伤害最低将生命扣至 1 点，而流血与烈焰灼烧可直接致死（先过吸收护盾）
+                if (isHero && (unit.absorbShield || 0) > 0) {
+                  const ab = Math.min(unit.absorbShield, d);
+                  unit.absorbShield -= ab;
+                  d -= ab;
+                }
+                if (d > 0) {
+                  if (kind === 'poison') {
+                    const nextHp = Math.max(1, unit.hp - d);
+                    totalTickLoss += (unit.hp - nextHp);
+                    unit.hp = nextHp;
+                  } else {
+                    totalTickLoss += d;
+                    unit.hp = Math.max(0, unit.hp - d);
+                  }
+                  if (!leadMeta) leadMeta = this.DOT_META[kind];
+                }
+              }
+            }
+          }
+          if (totalTickLoss > 0 && c.tick % 15 === 0 && leadMeta && typeof StageBridge !== 'undefined') {
+            StageBridge.pops.push({ text: `${leadMeta.icon}-${totalTickLoss * 3}`, x: xPos, lane: isHero ? 1 : 2, color: leadMeta.color, ttl: 16 });
+          }
+        };
+        applyUnitDots(c.hero, c.heroDots, true, 2.45);
+        if (c.hero.hp <= 0) {
+          handleHeroDefeat('深渊疫毒与灼烧侵蚀');
+          return true;
+        }
+        applyUnitDots(c.merc, c.mercDots, false, getActiveMercSpec().stageX);
+        if (c.merc.hp === 0 && (c.merc.reviveTicks || 0) <= 0) {
+          c.merc.reviveTicks = 150;
+          this.cleanseTarget('merc', 'full');
+        }
+        return false;
+      },
+
+      buildActWaveEnemies(curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct) {
+        const pool = this.BESTIARY[curAct] || this.BESTIARY[5];
+        const seedIdx = Math.abs((node.depth || 1) * 7 + (Game.currentNodeIndex || 0) * 3 + (Game.combat?.tick || 0)) % pool.length;
+        // 确保每波由 3 类互补战术职责构成（前锋/疫毒 + 远程弓手/法系 + 咒术巫师/精锐）
+        const meleeOrDot = pool.filter(m => m.role === 'melee_bruiser' || m.role === 'dot_inflictor');
+        const rangedOrCaster = pool.filter(m => m.role === 'ranged_archer' || m.role === 'ranged_caster');
+        const hexers = pool.filter(m => m.role === 'hexer_curser');
+
+        const eliteSpec = (node.type === 'rune')
+          ? { id: 'a1_countess', name: '遗忘女伯爵', role: 'hexer_curser', atkElem: 'fire', atkLabel: '暗影火墙(灼烧DoT+降抗咒)', hpM: 1.12, dmgM: 1.08, baseF: 15, resDelta: { phys: 15, light: 15, fire: 38, cold: 55, magic: 25 }, bypassDef: true, cursePool: ['lower_resist', 'amplify'], curseChance: 0.55, dotKind: 'burn', dotChance: 0.60, projStyle: 'fireball', projColor: '#fb923c' }
+          : pool[seedIdx];
+        const vanguardSpec = meleeOrDot[seedIdx % meleeOrDot.length] || pool[0];
+        const backlineSpec = (seedIdx % 2 === 0 && hexers.length > 0)
+          ? hexers[seedIdx % hexers.length]
+          : (rangedOrCaster[seedIdx % Math.max(1, rangedOrCaster.length)] || pool[(seedIdx + 1) % pool.length]);
+
+        const makeMob = (spec, isEliteUnit, suffixTag) => {
+          const baseHp = isEliteUnit ? 56000 : 24000;
+          const hp = Math.max(isEliteUnit ? 680 : 260, Math.round(baseHp * (spec.hpM || 1) * depthHpScale * diffSpec.hpMult * ppHpMult));
+          const baseMin = isEliteUnit ? 162 : 92;
+          const baseMax = isEliteUnit ? 286 : 162;
+          const minD = Math.max(9, Math.round(baseMin * (spec.dmgM || 1) * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
+          const maxD = Math.max(16, Math.round(baseMax * (spec.dmgM || 1) * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
+          const rBase = isEliteUnit
+            ? (node.type === 'elite' ? diffSpec.eliteLightRes + 6 : diffSpec.eliteLightRes - 6)
+            : Math.max(8, diffSpec.eliteLightRes - 32);
+          const pBase = diffSpec.id === 'hell' ? (isEliteUnit ? 32 : 16) : (diffSpec.id === 'nightmare' ? 16 : 6);
+          const rd = spec.resDelta || {};
+          const resProfile = {
+            phys: Math.max(0, Math.min(95, pBase + (rd.phys || 0))),
+            light: Math.max(-25, rBase + (rd.light || 0)),
+            fire: Math.max(-25, rBase + (rd.fire || 0)),
+            cold: Math.max(-25, rBase + (rd.cold || 0)),
+            magic: Math.max(0, (diffSpec.id === 'hell' ? 28 : 10) + (rd.magic || 0))
+          };
+          // 保留女伯爵地狱冰火高抗特色，同时严格遵守最多双免疫上限
+          if (spec.id === 'a1_countess' && diffSpec.id === 'hell') {
+            resProfile.fire = 108;
+            resProfile.cold = 115;
+            if (resProfile.light >= 100) resProfile.light = 75;
+          }
+          let immSeen = 0;
+          for (const rk of ['phys', 'light', 'fire', 'cold']) {
+            if (resProfile[rk] >= 100) {
+              immSeen += 1;
+              if (immSeen > 2) resProfile[rk] = 92;
+            }
+          }
+          const mob = {
+            uid: uid('mob'),
+            speciesId: spec.id,
+            combatRole: spec.role,
+            atkElem: spec.atkElem,
+            atkLabel: spec.atkLabel,
+            bypassDef: Boolean(spec.bypassDef),
+            pierceAllies: Boolean(spec.pierceAllies),
+            snipeProb: spec.snipeProb || 0,
+            manaBurnPct: spec.manaBurnPct || 0,
+            cursePool: spec.cursePool || null,
+            curseChance: spec.curseChance || 0,
+            dotKind: spec.dotKind || null,
+            altDotKind: spec.altDotKind || null,
+            dotChance: spec.dotChance || 0,
+            electricThorns: Boolean(spec.electricThorns),
+            projStyle: spec.projStyle || null,
+            projColor: spec.projColor || '#f87171',
+            name: isEliteUnit
+              ? `${isTzAct ? '⚡[恐怖] ' : ''}★${spec.name} (${diffSpec.name}·${pp}PP)`
+              : `${spec.name}${suffixTag}`,
+            isBoss: false,
+            isElite: isEliteUnit,
+            isTerrorized: isEliteUnit && isTzAct,
+            lvl: isEliteUnit ? effNodeLvl : Math.max(1, effNodeLvl - 2),
+            hp,
+            maxHp: hp,
+            rawLightRes: resProfile.light,
+            physRes: resProfile.phys,
+            resProfile,
+            atkDmg: [minD, maxD],
+            elapsed: 0,
+            totalF: Math.max(10, spec.baseF || 16),
+            lowerResistTicks: 0
+          };
+          if (isEliteUnit && typeof Stage7Runtime !== 'undefined') {
+            Stage7Runtime.decorateSpawnedElite(mob, node);
+          }
+          return mob;
+        };
+
+        return [
+          makeMob(eliteSpec, true, ''),
+          makeMob(vanguardSpec, false, ' · 前锋'),
+          makeMob(backlineSpec, false, ' · 后卫')
+        ];
+      },
+
+      renderHeroAfflictionStripHtml(c) {
+        this.ensureCombatStatusContainers(c);
+        const pills = [];
+        const addCurse = (k, ticks) => {
+          if (ticks <= 0) return;
+          const m = this.CURSE_META[k];
+          const extra = k === 'amplify' ? `-${this.getCursePhysDrStrip('hero')}%物免`
+            : (k === 'decrepify' ? '帧率迟缓+26%'
+            : (k === 'lower_resist' ? `-${this.getCurseLowerResistStrip()}%四抗` : '施法燃血'));
+          pills.push(`<span class="px-1.5 py-0.5 rounded border ${m.cls}">${m.icon}${m.name}(${extra} · ${(ticks / 25).toFixed(1)}s)</span>`);
+        };
+        const ampTicks = Math.max(c.heroCurses.amplify || 0, (typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.heroAmplifyTicks : 0) || 0);
+        addCurse('amplify', ampTicks);
+        addCurse('decrepify', c.heroCurses.decrepify || 0);
+        addCurse('lower_resist', c.heroCurses.lower_resist || 0);
+        addCurse('blood_mana', c.heroCurses.blood_mana || 0);
+
+        for (const [kind, tKey, dKey] of [['poison', 'poisonTicks', 'poisonDmg'], ['bleed', 'bleedTicks', 'bleedDmg'], ['burn', 'burnTicks', 'burnDmg']]) {
+          const t = c.heroDots[tKey] || 0;
+          if (t > 0) {
+            const m = this.DOT_META[kind];
+            const dps = (c.heroDots[dKey] || 3) * 5;
+            pills.push(`<span class="px-1.5 py-0.5 rounded border ${m.cls}">${m.icon}${m.name}(-${dps}/s · ${(t / 25).toFixed(1)}s)</span>`);
+          }
+        }
+        if (pills.length === 0) return '';
+        return `<div class="px-2 py-1 rounded bg-rose-950/35 border border-rose-700/50 flex flex-wrap items-center justify-between gap-1 text-[10px] mono-num">
+          <div class="flex flex-wrap items-center gap-1">${pills.join('')}</div>
+          <span class="text-rose-300/90">饮大紫[1]可净化</span>
+        </div>`;
+      },
+
+      renderEnemyTacticalMetaHtml(e) {
+        const roleObj = this.ROLE_META[e.combatRole] || (e.isBoss ? { tag: '👑守关魔神', cls: 'bg-red-950 border-red-500/80 text-red-200' } : this.ROLE_META.melee_bruiser);
+        const rp = e.resProfile || { phys: e.physRes || 25, light: e.rawLightRes || 50, fire: 50, cold: 50, magic: 25 };
+        const atkSig = e.atkLabel || (e.atkElem === 'poison' ? '剧毒喷吐(毒DoT)' : e.atkElem === 'fire' ? '地狱火海(灼烧DoT)' : e.atkElem === 'light' ? '穿透雷暴' : e.atkElem === 'cold' ? '极寒冰刺' : '重装劈砍');
+        return `<div class="flex flex-wrap items-center justify-between gap-1 text-[10px] mono-num text-stone-400">
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="px-1.5 py-0.2 rounded border ${roleObj.cls}">${roleObj.tag}</span>
+            <span class="px-1.5 py-0.2 rounded bg-stone-950 border border-stone-700/80 text-amber-200/90">招式: ${atkSig}</span>
+          </div>
+          <span>原始抗性: <span class="text-stone-300">物${rp.phys ?? 25}%</span> · <span class="text-sky-300">电${rp.light ?? 50}%</span> · <span class="text-orange-300">火${rp.fire ?? 50}%</span> · <span class="text-cyan-300">冰${rp.cold ?? 50}%</span> · <span class="text-fuchsia-300">魔${rp.magic ?? 20}%</span></span>
+        </div>`;
+      }
+    };
+
     function spawnWaveForCurrentNode(customPhantom = null) {
       const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
       if (customPhantom) {
@@ -4498,6 +4874,23 @@
               cold: (curAct === 2 || curAct === 5) ? diffSpec.bossLightRes : bElemBase,
               magic: diffSpec.id === 'hell' ? 45 : 20
             },
+            combatRole: curAct === 3 || curAct === 5 ? 'hexer_curser' : (curAct === 4 ? 'ranged_caster' : 'dot_inflictor'),
+            atkLabel: ({
+              1: '剧毒新星喷吐(强效剧毒DoT)',
+              2: '神圣冰冻冲撞(冰缓+撕裂流血)',
+              3: '颅骨电球+降低抵抗诅咒',
+              4: '绯红闪电吐息(穿排+地狱火灼烧)',
+              5: '霜冻巨浪燃蓝+衰老/血魔双咒'
+            })[curAct] || '魔神毁灭吐息',
+            bypassDef: curAct >= 3,
+            pierceAllies: curAct === 4,
+            manaBurnPct: curAct === 5 ? 0.16 : 0,
+            cursePool: curAct === 3 ? ['lower_resist'] : (curAct === 5 ? ['decrepify', 'blood_mana'] : null),
+            curseChance: (curAct === 3 || curAct === 5) ? 0.55 : 0,
+            dotKind: curAct === 1 ? 'poison' : (curAct === 2 ? 'bleed' : (curAct === 4 ? 'burn' : null)),
+            dotChance: (curAct === 1 || curAct === 2 || curAct === 4) ? 0.68 : 0,
+            projStyle: curAct === 4 ? 'beam' : (curAct >= 3 ? 'orb' : null),
+            projColor: curAct === 1 ? '#84cc16' : (curAct === 3 ? '#7dd3fc' : (curAct === 4 ? '#ef4444' : '#c084fc')),
             atkDmg: [bMin, bMax],
             elapsed: 0,
             totalF: 17,
@@ -4505,73 +4898,9 @@
           }
         ];
       } else {
-        const eliteLightRes = node.type === 'elite' ? (diffSpec.eliteLightRes + 10) : (diffSpec.eliteLightRes - 4);
-        const eHp = Math.max(680, Math.round(56000 * depthHpScale * diffSpec.hpMult * ppHpMult));
-        const mHp = Math.max(280, Math.round(24000 * depthHpScale * diffSpec.hpMult * ppHpMult));
-        const ePhys = diffSpec.id === 'hell' ? (curAct === 2 ? 60 : 35) : (diffSpec.id === 'nightmare' ? 20 : 10);
-        const baseElite = {
-          uid: uid('mob'),
-          atkElem: ['phys', 'poison', 'cold', 'light', 'fire', 'cold'][curAct] || 'phys',
-          name: `${isTzAct ? '⚡[恐怖] ' : ''}${node.type === 'rune' ? `遗忘女伯爵 (${diffSpec.name}·${pp}PP)` : `深渊死神领主 (${diffSpec.name}·${pp}PP)`}`,
-          isBoss: false,
-          isElite: true,
-          isTerrorized: isTzAct,
-          lvl: effNodeLvl,
-          hp: eHp,
-          maxHp: eHp,
-          rawLightRes: eliteLightRes,
-          physRes: ePhys,
-          resProfile: {
-            phys: ePhys,
-            light: eliteLightRes,
-            fire: node.type === 'rune' && diffSpec.id === 'hell' ? 108 : (diffSpec.id === 'hell' ? 75 : 40),
-            cold: node.type === 'rune' && diffSpec.id === 'hell' ? 115 : (diffSpec.id === 'hell' ? 72 : 35),
-            magic: (curAct === 2 && diffSpec.id === 'hell') ? 105 : (diffSpec.id === 'hell' ? 35 : 15)
-          },
-          atkDmg: [Math.max(18, Math.round(165 * diffSpec.dmgMult * ppDmgMult)), Math.max(32, Math.round(290 * diffSpec.dmgMult * ppDmgMult))],
-          elapsed: 0,
-          totalF: 16,
-          lowerResistTicks: 0
-        };
-        if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.decorateSpawnedElite(baseElite, node);
-        const mResBase = Math.max(10, diffSpec.eliteLightRes - 30);
-        Game.combat.enemies = [
-          baseElite,
-          {
-            uid: uid('mob'),
-            atkElem: curAct === 4 ? 'fire' : (curAct === 3 ? 'light' : 'phys'),
-            name: `${diffSpec.name}死神侍从 A`,
-            isBoss: false,
-            isElite: false,
-            lvl: Math.max(1, node.lvl - 2),
-            hp: mHp,
-            maxHp: mHp,
-            rawLightRes: Math.max(15, diffSpec.eliteLightRes - 10),
-            physRes: diffSpec.id === 'hell' ? 25 : 8,
-            resProfile: { phys: diffSpec.id === 'hell' ? 25 : 8, light: mResBase + 15, fire: mResBase + 10, cold: mResBase + 10, magic: diffSpec.id === 'hell' ? 20 : 5 },
-            atkDmg: [Math.max(10, Math.round(95 * diffSpec.dmgMult)), Math.max(18, Math.round(165 * diffSpec.dmgMult))],
-            elapsed: 0,
-            totalF: 19,
-            lowerResistTicks: 0
-          },
-          {
-            uid: uid('mob'),
-            atkElem: curAct === 1 ? 'poison' : (curAct === 5 ? 'cold' : 'phys'),
-            name: `${diffSpec.name}死神侍从 B`,
-            isBoss: false,
-            isElite: false,
-            lvl: Math.max(1, node.lvl - 2),
-            hp: mHp,
-            maxHp: mHp,
-            rawLightRes: Math.max(10, diffSpec.eliteLightRes - 35),
-            physRes: diffSpec.id === 'hell' ? 15 : 5,
-            resProfile: { phys: diffSpec.id === 'hell' ? 15 : 5, light: mResBase, fire: mResBase, cold: mResBase + 5, magic: diffSpec.id === 'hell' ? 15 : 0 },
-            atkDmg: [Math.max(9, Math.round(90 * diffSpec.dmgMult)), Math.max(16, Math.round(150 * diffSpec.dmgMult))],
-            elapsed: 0,
-            totalF: 20,
-            lowerResistTicks: 0
-          }
-        ];
+        Game.combat.enemies = MonsterEcologyRuntime.buildActWaveEnemies(
+          curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct
+        );
       }
       // 普通难度前期 (Lv.1 ~ Lv.28) 新手村平滑过渡，保证 Lv.1 白手起家在 D1~D5 顺畅打宝升级
       const activeSl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
@@ -4858,8 +5187,13 @@
       if (hasPlagueCleansing && typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0) {
         Stage7Runtime.heroAmplifyTicks = Math.max(0, Stage7Runtime.heroAmplifyTicks - 2);
       }
+      if (typeof MonsterEcologyRuntime !== 'undefined') {
+        if (MonsterEcologyRuntime.stepAlliedCursesAndDots(c, heroStats, mercStats, hasPlagueCleansing)) {
+          return;
+        }
+      }
 
-      // 2. 六专精异构 25fps 施法/武技帧状态推进（含苦修0蓝耗、圣盾祝锤FCR档位、秘术超频减帧、近战IAS折算）
+      // 2. 八专精异构 25fps 施法/武技帧状态推进（含苦修0蓝耗、圣盾祝锤FCR档位、秘术超频减帧、近战IAS折算与敌方血魔诅咒交互）
       if (c.hero.fhrLeft > 0) {
         c.hero.fhrLeft -= 1;
       } else {
@@ -4876,6 +5210,10 @@
             c.hero.actionF = actionF;
             c.hero.fired = false;
             c.hero.mana = Math.max(0, c.hero.mana - chosen.mana);
+            if (chosen.mana > 0 && c.heroCurses && (c.heroCurses.blood_mana || 0) > 0 && c.hero.hp > 2) {
+              const bmCost = Math.min(c.hero.hp - 1, Math.max(2, Math.round(chosen.mana * 0.35)));
+              c.hero.hp -= bmCost;
+            }
           }
         }
         if (c.hero.state === 'casting') {
@@ -4990,15 +5328,41 @@
         e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.70 : 1.0);
         if (e.elapsed >= e.totalF) {
           e.elapsed = 0;
-          const hitMerc = c.merc.hp > 0 && Math.random() < (mercSpec.aggroProb || 0.68);
+          // 远程弓弩/吹箭/魅魔具备绕过前排随从直接狙击后排主角的战术威胁；电鬼/红电吐息则直接贯通随从与主角！
+          const baseAggro = mercSpec.aggroProb || 0.68;
+          const effMercAggro = e.snipeProb ? Math.max(0.20, baseAggro * (1 - e.snipeProb)) : (e.bypassDef ? baseAggro * 0.72 : baseAggro);
+          const pierceBoth = Boolean(e.pierceAllies && c.merc.hp > 0);
+          const hitMerc = !pierceBoth && c.merc.hp > 0 && Math.random() < effMercAggro;
           let raw = Math.max(1, Math.round(randInt(e.atkDmg[0], e.atkDmg[1]) * enemyAtkMult));
+
+          if (e.projStyle && typeof StageBridge !== 'undefined') {
+            StageBridge.pushEnemyProjectileFx(e, hitMerc ? 'merc' : 'hero', e.projStyle, e.projColor);
+          }
+
+          // 死灵咒术巫师 / 遗忘骑士 / 魅魔 / 巴尔：独立吟唱施加四系死灵诅咒
+          if (e.cursePool && e.cursePool.length > 0 && Math.random() < (e.curseChance || 0.45)) {
+            const pickedCurse = e.cursePool[randInt(0, e.cursePool.length - 1)];
+            MonsterEcologyRuntime.inflictCurse(e, hitMerc && pickedCurse !== 'blood_mana' ? (Math.random() < 0.45 ? 'merc' : 'hero') : 'hero', pickedCurse);
+          }
+
+          // 贯通攻击（电鬼幽冥电束 / 迪亚波罗红电）顺带灼击前排随从
+          if (pierceBoth && c.merc.hp > 0) {
+            const splashMerc = Math.max(1, Math.floor(raw * 0.58 * (1 - (mercStats.damage_reduced_pct || 0) / 100)));
+            c.merc.hp = Math.max(0, c.merc.hp - splashMerc);
+            if (c.merc.hp === 0) {
+              c.merc.reviveTicks = 150;
+              MonsterEcologyRuntime.cleanseTarget('merc', 'full');
+              pushLog(`契约随从【${mercSpec.name}】在贯通雷焰下力战负伤退场（150帧后重整归队）！`, 'text-red-400');
+            }
+          }
+
           if (hitMerc) {
-            if ((mercSpec.dodgePct || 0) > 0 && Math.random() * 100 < mercSpec.dodgePct) {
+            if (!e.bypassDef && (mercSpec.dodgePct || 0) > 0 && Math.random() * 100 < mercSpec.dodgePct) {
               StageBridge.pops.push({ text: '游侠侧闪!', x: mercSpec.stageX, lane: 1, color: '#fde68a', ttl: 16 });
               continue;
             }
-            const mercCth = calcMonsterHitChance(e.lvl, heroStats.heroLevel || 85, mercStats.defense || 920, e.isBoss, e.isElite);
-            if (!e.isUber && Math.random() > mercCth) {
+            const mercCth = e.bypassDef ? 1.0 : calcMonsterHitChance(e.lvl, heroStats.heroLevel || 85, mercStats.defense || 920, e.isBoss, e.isElite);
+            if (!e.isUber && !e.bypassDef && Math.random() > mercCth) {
               if (Math.random() < 0.45) StageBridge.pops.push({ text: '重甲偏斜!', x: mercSpec.stageX, lane: 2, color: '#94a3b8', ttl: 15 });
               continue;
             }
@@ -5006,11 +5370,15 @@
               for (const em of aliveEnemies) em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 250);
               if (typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '☣瘟疫降抗!', x: mercSpec.stageX, lane: 0, color: '#a3e635', ttl: 20 });
             }
-            const mercDr = mercStats.damage_reduced_pct || 0;
+            const mercDr = Math.max(-35, (mercStats.damage_reduced_pct || 0) - MonsterEcologyRuntime.getCursePhysDrStrip('merc'));
             const mercFinal = Math.max(1, Math.floor(raw * (1 - mercDr / 100)));
             c.merc.hp = Math.max(0, c.merc.hp - mercFinal);
+            if (e.dotKind && Math.random() < (e.dotChance || 0.45)) {
+              MonsterEcologyRuntime.inflictDot(e, 'merc', e.dotKind, raw, heroStats, mercStats);
+            }
             if (c.merc.hp === 0) {
-              c.merc.reviveTicks = 150; // 150帧 = 1x倍速下6.0秒确定性重整，也可在随从卡花金币找卡夏立即买活！
+              c.merc.reviveTicks = 150;
+              MonsterEcologyRuntime.cleanseTarget('merc', 'full');
               pushLog(`契约随从【${mercSpec.name}】力战负伤退场（光环暂断，150帧后重整归队，也可花金币立即买活）！`, 'text-red-400');
             }
           } else {
@@ -5018,23 +5386,26 @@
               StageBridge.pops.push({ text: '✦谜团折跃!', x: 2.25, lane: 0, color: '#c084fc', ttl: 20 });
               continue;
             }
-            // 暗黑2防御命中检定 (AR vs Total Defense)：高防神圣甲/谜团/刚毅/神圣之盾大幅降低怪物物理命中率！
-            const heroCth = calcMonsterHitChance(e.lvl, heroStats.heroLevel || 85, heroStats.total_defense || 400, e.isBoss, e.isElite);
-            if (!e.isUber && Math.random() > heroCth) {
+            // 物理/弓箭攻击检定护甲闪避 (AR vs Total Defense)；穿透元素法术 (bypassDef) 无视物理护甲直检元素抗性与护盾！
+            const heroCth = e.bypassDef ? 1.0 : calcMonsterHitChance(e.lvl, heroStats.heroLevel || 85, heroStats.total_defense || 400, e.isBoss, e.isElite);
+            if (!e.isUber && !e.bypassDef && Math.random() > heroCth) {
               if (Math.random() < 0.5) StageBridge.pops.push({ text: '护甲偏斜!', x: 2.35, lane: 2, color: '#cbd5e1', ttl: 16 });
               continue;
             }
             if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.tryMasteryBlockOrParry(e)) {
               continue;
             }
-            if ((heroStats.shield_block_pct || 0) > 0 && getActiveMasteryKey() !== 'holy_crusader' && Math.random() * 100 < heroStats.shield_block_pct * 0.55) {
+            if (!e.bypassDef && (heroStats.shield_block_pct || 0) > 0 && getActiveMasteryKey() !== 'holy_crusader' && Math.random() * 100 < heroStats.shield_block_pct * 0.55) {
               StageBridge.pops.push({ text: '盾牌格挡!', x: 2.3, lane: 1, color: '#e3c678', ttl: 18 });
               continue;
             }
             if (typeof Stage7Runtime !== 'undefined') raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, 'hero');
-            const ampStrip = (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0) ? 100 : 0;
+            if ((e.manaBurnPct || 0) > 0 && getActiveMasteryKey() !== 'zealot_penitent') {
+              c.hero.mana = Math.max(0, c.hero.mana - Math.round(c.hero.maxMana * e.manaBurnPct));
+            }
+            const cursePhysStrip = MonsterEcologyRuntime.getCursePhysDrStrip('hero');
             const maxDrCap = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.getActiveSlot()?.primaryMastery === 'shadow_assassin') ? 60 : 50;
-            const dr = Math.max(-60, Math.min(maxDrCap, (heroStats.damage_reduced_pct || 0) - ampStrip));
+            const dr = Math.max(-60, Math.min(maxDrCap, (heroStats.damage_reduced_pct || 0) - cursePhysStrip));
             // 按怪物元素属性（火强/电强/安姐剧毒/督瑞尔极寒/红电）真实查表结算主角对应火/冰/电/毒抗性减免！
             applyHeroEtherealWear('armor');
             if ((heroStats.cleansing_lr_proc || 0) > 0 && Math.random() < 0.35) {
@@ -5101,9 +5472,17 @@
               }
             }
             c.hero.hp = Math.max(0, c.hero.hp - finalDmg);
+            const effAffs = e.affixIds || [];
+            const procDotKind = e.dotKind || (effAffs.includes('poison_enchanted') ? 'poison' : (effAffs.includes('fire_enchanted') ? 'burn' : null));
+            if (procDotKind && Math.random() < (e.dotChance || 0.45)) {
+              MonsterEcologyRuntime.inflictDot(e, 'hero', procDotKind, raw, heroStats, mercStats);
+              if (e.altDotKind && Math.random() < 0.45) {
+                MonsterEcologyRuntime.inflictDot(e, 'hero', e.altDotKind, Math.round(raw * 0.7), heroStats, mercStats);
+              }
+            }
 
             if (c.hero.hp <= 0) {
-              handleHeroDefeat();
+              handleHeroDefeat(e.name);
               return;
             }
             // 原版受击超过 1/12 最大生命触发 FHR 硬直并打断未出手施法前摇
@@ -5440,6 +5819,10 @@
       if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
         frames = Math.ceil(frames * 1.35);
       }
+      // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（不受无法冰冻豁免，需靠净化/大紫瓶/圣光驱散！）
+      if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+        frames = Math.ceil(frames * 1.26);
+      }
       return frames;
     }
 
@@ -5704,7 +6087,11 @@
           const healRatio = Math.min(0.30, (14 + rk1 * 0.6) / 100);
           c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(c.hero.maxHp * healRatio));
           if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * (healRatio + 0.05)));
-          StageBridge.pops.push({ text: '✝奉献圣地+群疗!', x: 6.8, lane: 1, color: '#fde047', ttl: 26 });
+          if (typeof MonsterEcologyRuntime !== 'undefined') {
+            MonsterEcologyRuntime.cleanseTarget('hero', 'consecration');
+            MonsterEcologyRuntime.cleanseTarget('merc', 'consecration');
+          }
+          StageBridge.pops.push({ text: '✝奉献圣地·净化群疗!', x: 6.8, lane: 1, color: '#fde047', ttl: 26 });
         } else if (mKey === 'shadow_assassin') {
           // 影武：倾泻全部 3 颗武学聚气球，贴脸轰出 5 段【双龙爪压碎飞踢 + 凤凰混沌爆】！
           if (cr) cr.martialCharges = 0;
@@ -6161,8 +6548,10 @@
       if (use === 'rejuv') {
         target.hp = target.maxHp;
         if (target.maxMana) target.mana = target.maxMana;
+        if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget(who === 'merc' ? 'merc' : 'hero', 'rejuv');
       } else if (use === 'heal') {
         target.hp = Math.min(target.maxHp, target.hp + Math.floor(target.maxHp * 0.5));
+        if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget(who === 'merc' ? 'merc' : 'hero', 'heal');
       } else {
         Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.floor(Game.combat.hero.maxMana * 0.55));
       }
@@ -6750,11 +7139,12 @@
               <span class="${heroStats.fire_resist < 25 ? 'text-red-400 font-bold' : 'text-orange-300'}">火${heroStats.fire_resist}%</span> ·
               <span class="${heroStats.cold_resist < 25 ? 'text-red-400 font-bold' : 'text-cyan-300'}">冰${heroStats.cold_resist}%</span> ·
               <span class="${heroStats.poison_resist < 25 ? 'text-red-400 font-bold' : 'text-lime-300'}">毒${heroStats.poison_resist}%</span>
-              <span class="text-stone-500">(上限${heroStats.max_resist_cap || 75}%${heroStats.enemy_conviction_strip ? ` · 信念-${heroStats.enemy_conviction_strip}%` : ''}${(typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0) ? ' · 伤害加深!' : ''}${(c.heroChillTicks || 0) > 0 && (heroStats.cannot_be_frozen || 0) <= 0 ? ` · <strong class="text-cyan-300">❄️冰冻迟缓(${c.heroChillTicks}f)</strong>` : ((heroStats.cannot_be_frozen || 0) > 0 ? ' · <span class="text-cyan-200">🛡防冰</span>' : '')})</span>
+              <span class="text-stone-500">(上限${heroStats.max_resist_cap || 75}%${heroStats.enemy_conviction_strip ? ` · 信念-${heroStats.enemy_conviction_strip}%` : ''}${heroStats.enemy_lr_curse_strip ? ` · <strong class="text-fuchsia-300">降抗咒-${heroStats.enemy_lr_curse_strip}%</strong>` : ''}${(c.heroChillTicks || 0) > 0 && (heroStats.cannot_be_frozen || 0) <= 0 ? ` · <strong class="text-cyan-300">❄️冰冻迟缓(${c.heroChillTicks}f)</strong>` : ((heroStats.cannot_be_frozen || 0) > 0 ? ' · <span class="text-cyan-200">🛡防冰</span>' : '')})</span>
             </span>
           </div>
           <div class="h-1.5 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-amber-400" style="width:${hFramePct}%"></div></div>
         </div>
+        ${(typeof MonsterEcologyRuntime !== 'undefined') ? MonsterEcologyRuntime.renderHeroAfflictionStripHtml(c) : ''}
         ${(() => {
           const mk = getActiveMasteryKey();
           const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
@@ -6867,6 +7257,7 @@
               <span class="font-bold ${e.isUber ? 'text-rose-300' : e.isBoss ? 'text-red-300' : e.isElite ? 'text-amber-300' : 'text-stone-200'}">${e.name} (Lv.${e.lvl})</span>
               <div class="flex items-center gap-1 text-[11px] mono-num">${e.hp > 0 ? (e.elapsed < 0 ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-950/90 border border-fuchsia-500/70 text-fuchsia-200 font-semibold">✦脱锁追击(${Math.abs(Math.floor(e.elapsed))}f)</span>` : `<span class="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-800 text-stone-400">攻帧 ${Math.floor(e.elapsed)}/${e.totalF}f</span>`) : ''}${lrBadge}${resBadge}</div>
             </div>
+            ${(typeof MonsterEcologyRuntime !== 'undefined') ? MonsterEcologyRuntime.renderEnemyTacticalMetaHtml(e) : ''}
             ${(typeof Stage7Runtime !== 'undefined') ? Stage7Runtime.renderEnemyAffixRowHtml(e) : ''}
             <div class="flex items-center gap-2 text-[11px] mono-num">
               <div class="flex-1 h-2.5 rounded bg-stone-950 overflow-hidden">
@@ -8148,25 +8539,16 @@
           fc_8bit: 'FC 8-Bit',
           hd2d_diorama: 'HD-2D 剧场'
         };
-        const fontNotes = {
-          text_gothic: '思源宋Heavy + 等宽黑体 + Cinzel碑刻微光',
-          fc_8bit: 'Fusion Pixel 12px整数点阵 + Press Start 2P + NES双线框',
-          hd2d_diorama: '霞鹜文楷Bold + 思源宋 + 羊皮纸暗角打字机剧场'
-        };
         const btn = document.getElementById('btnCycleRenderTier');
         if (btn) btn.textContent = `视图[G]: ${names[this.tier]}`;
         const wrap = document.getElementById('visualStageWrapper');
         if (wrap) wrap.classList.toggle('hidden', this.tier === 'text_gothic');
         const stBadge = document.getElementById('stageTierBadge');
-        if (stBadge) stBadge.textContent = `IRenderAdapter: ${names[this.tier]} · ${fontNotes[this.tier]}`;
+        if (stBadge) stBadge.textContent = `视图: ${names[this.tier]}`;
         const pill = document.getElementById('activeThemePillBadge');
         if (pill) pill.textContent = `主题: ${names[this.tier]}`;
 
         this.resizeCanvas();
-        if (showFeedback) {
-          this.playNarrativeScroll(`视觉重铸 · ${names[this.tier]}`, `已同步切换全局字体与界面材质：${fontNotes[this.tier]}（Tick #${Game.combat.tick} 零丢帧延续）。`);
-          showToast(`已切换至【${names[this.tier]}】全UI皮肤（${fontNotes[this.tier]}）`, 'gold');
-        }
       },
 
       playNarrativeScroll(chapterTitle, lineText) {
@@ -8379,14 +8761,26 @@
         if (slotMeta && slotMeta.ironGolem) {
           units.push({ id: 'golem', kind: 'golem', team: 'ally', lvl: heroLvl, x: 5.55, lane: 2, hp: slotMeta.ironGolem.hp || slotMeta.ironGolem.maxHp, maxHp: Math.max(1, slotMeta.ironGolem.maxHp), mp: ((c.tick % 18) + alpha) / 18, maxMp: 1, phase: (c.tick % 14 < 4) ? 'active' : 'idle', prog: 0, color: '#cbd5e1', glow: '#f59e0b', scale: 1.24 });
         }
+        const heroHasCurse = Boolean(c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0)) || (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0);
+        const heroDotColor = c.heroDots ? (c.heroDots.poisonTicks > 0 ? '#84cc16' : (c.heroDots.burnTicks > 0 ? '#f97316' : (c.heroDots.bleedTicks > 0 ? '#ef4444' : null))) : null;
+        units[0].isCursed = heroHasCurse;
+        units[0].dotColor = heroDotColor;
+        if (units[1]) {
+          units[1].isCursed = Boolean(c.mercCurses && (c.mercCurses.amplify > 0 || c.mercCurses.decrepify > 0 || c.mercCurses.lower_resist > 0));
+          units[1].dotColor = c.mercDots ? (c.mercDots.poisonTicks > 0 ? '#84cc16' : (c.mercDots.burnTicks > 0 ? '#f97316' : (c.mercDots.bleedTicks > 0 ? '#ef4444' : null))) : null;
+        }
         const enemyLaneCycle = [1, 0, 2, 0, 2, 1];
         c.enemies.forEach((e, idx) => {
           if (e.hp <= 0) return;
           const lane = enemyLaneCycle[idx % enemyLaneCycle.length];
-          const baseX = idx === 0 ? 7.38 : Math.min(11.15, 8.48 + idx * 0.52);
+          const roleOff = (!e.isBoss && typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.ROLE_META[e.combatRole])
+            ? (idx === 0 ? MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset * 0.42 : MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset)
+            : 0;
+          const baseX = Math.min(11.18, (idx === 0 ? 7.38 : 8.15 + idx * 0.45) + roleOff);
           const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * 0.14;
           const eEnergy = e.elapsed < 0 ? 0.12 : Math.max(0.14, Math.min(1, (e.elapsed + alpha) / Math.max(1, e.totalF)));
-          units.push({ id: e.uid, kind: (e.isBoss || e.isElite) ? 'boss' : 'mob', isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber), lvl: e.lvl || 1, team: 'enemy', x: baseX + sway + (e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0), lane, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1, phase: e.elapsed + 1 >= e.totalF ? 'active' : 'idle', prog: eEnergy, color: e.isBoss ? '#ef4444' : (e.isElite ? '#eab308' : '#a8a096'), glow: e.isBoss ? '#dc2626' : (e.isElite ? '#d97706' : null), scale: e.isBoss ? 1.42 : (e.isElite ? 1.22 : 0.98) });
+          const roleColor = e.isBoss ? '#ef4444' : (e.isElite ? '#eab308' : (e.combatRole === 'hexer_curser' ? '#e879f9' : (e.combatRole === 'ranged_caster' ? '#38bdf8' : (e.combatRole === 'ranged_archer' ? '#fbbf24' : (e.combatRole === 'dot_inflictor' ? '#84cc16' : '#a8a096')))));
+          units.push({ id: e.uid, kind: (e.isBoss || e.isElite) ? 'boss' : 'mob', combatRole: e.combatRole || 'melee_bruiser', isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber), isCursed: (e.lowerResistTicks || 0) > 0, dotColor: (e.poisonDotTicks || 0) > 0 ? '#84cc16' : ((e.bleedDotTicks || 0) > 0 ? '#ef4444' : null), lvl: e.lvl || 1, team: 'enemy', x: baseX + sway + (e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0), lane, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1, phase: e.elapsed + 1 >= e.totalF ? 'active' : 'idle', prog: eEnergy, color: roleColor, glow: e.isBoss ? '#dc2626' : (e.isElite ? '#d97706' : (e.combatRole === 'hexer_curser' ? '#c084fc' : null)), scale: e.isBoss ? 1.42 : (e.isElite ? 1.22 : 0.98) });
         });
         return units;
       },
@@ -8456,13 +8850,15 @@
         });
         const sorc = units.find(u => u.id === 'sorc');
         const enemies = units.filter(u => u.team === 'enemy');
+        const fcProj = (x, lane) => ({
+          sx: Math.round(28 + ((x - 0.5) / 11) * (w - 56)),
+          sy: Math.round(h * 0.48 + lane * (h * 0.20)),
+          sc: 0.9
+        });
         if (sorc && enemies.length > 0 && sorc.prog >= 0.40 && sorc.prog <= 0.92) {
-          this.drawMasterySkillFx(ctx, sorc, enemies, (x, lane) => ({
-            sx: Math.round(28 + ((x - 0.5) / 11) * (w - 56)),
-            sy: Math.round(h * 0.48 + lane * (h * 0.20)),
-            sc: 0.9
-          }), kit, true);
+          this.drawMasterySkillFx(ctx, sorc, enemies, fcProj, kit, true);
         }
+        this.drawEnemyProjectilesFx(ctx, fcProj, true);
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.drawStageOverlays(ctx, w, h, 'fc_8bit');
@@ -8910,8 +9306,48 @@
           ctx.closePath();
           ctx.fill();
           ctx.globalAlpha = 1;
+        } else if (u.combatRole === 'ranged_archer') {
+          // 后排恶魔弓弩手 / 投矛猎手 / 吹箭鬼娃：流线兜帽 + 骸骨反曲猎弓与淬毒箭矢
+          ctx.beginPath();
+          ctx.moveTo(-wUnit * 0.34, 0);
+          ctx.lineTo(-wUnit * 0.26, -hUnit * 0.68);
+          ctx.lineTo(-wUnit * 0.04, -hUnit * 1.00);
+          ctx.lineTo(wUnit * 0.22, -hUnit * 0.72);
+          ctx.lineTo(wUnit * 0.30, 0);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = accentFill;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(wUnit * 0.24, -hUnit * 0.56, hUnit * 0.38, -1.1, 1.1);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(wUnit * 0.10, -hUnit * 0.56);
+          ctx.lineTo(wUnit * 0.76, -hUnit * 0.56);
+          ctx.stroke();
+        } else if (u.combatRole === 'ranged_caster' || u.combatRole === 'hexer_curser') {
+          // 死灵咒术巫师 / 遗忘骑士 / 电鬼幽魂：高耸巫妖尖冠长袍 + 颅骨法杖 + 悬浮咒印球
+          ctx.beginPath();
+          ctx.moveTo(-wUnit * 0.40, 0);
+          ctx.lineTo(-wUnit * 0.28, -hUnit * 0.74);
+          ctx.lineTo(-wUnit * 0.14, -hUnit * 1.12);
+          ctx.lineTo(wUnit * 0.12, -hUnit * 0.88);
+          ctx.lineTo(wUnit * 0.28, -hUnit * 0.60);
+          ctx.lineTo(wUnit * 0.34, 0);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = accentFill;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(wUnit * 0.30, -2);
+          ctx.lineTo(wUnit * 0.48, -hUnit * 1.02);
+          ctx.stroke();
+          ctx.fillStyle = accentFill;
+          ctx.beginPath();
+          ctx.arc(wUnit * 0.48, -hUnit * 1.08, 4.2 * sc, 0, Math.PI * 2);
+          ctx.fill();
         } else {
-          // 地狱喽啰 (羊头魔 / 厄运骑士)：羊角剪影 + 锯齿战斧
+          // 前排重装恶魔 / 疫毒食尸鬼 / 狂暴牛头怪：羊角剪影 + 锯齿战斧
           ctx.beginPath();
           ctx.moveTo(-wUnit * 0.38, 0);
           ctx.lineTo(-wUnit * 0.32, -hUnit * 0.66);
@@ -8924,9 +9360,9 @@
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = '#ef4444';
+          ctx.fillStyle = u.combatRole === 'dot_inflictor' ? '#84cc16' : '#ef4444';
           ctx.fillRect(wUnit * 0.06, -hUnit * 0.76, 3.2 * sc, 2.2 * sc);
-          ctx.strokeStyle = '#a89f91';
+          ctx.strokeStyle = u.combatRole === 'dot_inflictor' ? '#a3e635' : '#a89f91';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(wUnit * 0.30, -hUnit * 0.32);
@@ -9011,6 +9447,83 @@
           ctx.fillText(lvlText, Math.round(cx) + 1, by - 3);
           ctx.fillStyle = u.team === 'ally' ? '#f3dfab' : (u.isPrimeBoss ? '#fca5a5' : (u.isElite ? '#fde047' : '#d6ccc2'));
           ctx.fillText(lvlText, Math.round(cx), by - 4);
+        }
+        // 头顶诅咒紫红咒印环 & 身周持续 DoT 侵蚀微粒（8-Bit 与 HD-2D 双模式同步可见）
+        if (u.isCursed) {
+          const cyTop = is8Bit ? Math.max(8, Math.round(unitTopY - 24)) : Math.max(9, Math.round(unitTopY - 26));
+          ctx.strokeStyle = u.team === 'ally' ? '#e879f9' : '#818cf8';
+          ctx.lineWidth = is8Bit ? 1.5 : 1.8;
+          ctx.beginPath();
+          ctx.ellipse(Math.round(cx), cyTop, is8Bit ? 10 : 12, 3.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (u.dotColor) {
+          ctx.fillStyle = u.dotColor;
+          for (let p = 0; p < 3; p++) {
+            const px = Math.round(cx - 10 + p * 10 + Math.sin(this.frameSeq * 0.2 + p) * 3);
+            const py = Math.round(unitTopY + 14 + ((this.frameSeq + p * 7) % 14));
+            ctx.fillRect(px, py, is8Bit ? 3 : 2.5, is8Bit ? 3 : 2.5);
+          }
+        }
+        ctx.restore();
+      },
+
+      enemyProjectiles: [],
+      pushEnemyProjectileFx(enemy, targetWho, style, color) {
+        const idx = (Game.combat && Game.combat.enemies) ? Math.max(0, Game.combat.enemies.indexOf(enemy)) : 0;
+        const enemyLaneCycle = [1, 0, 2, 0, 2, 1];
+        const fromLane = enemyLaneCycle[idx % enemyLaneCycle.length];
+        const roleOff = (!enemy.isBoss && typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.ROLE_META[enemy.combatRole])
+          ? MonsterEcologyRuntime.ROLE_META[enemy.combatRole].stageXOffset : 0;
+        const fromX = Math.min(11.1, (idx === 0 ? 7.38 : 8.15 + idx * 0.45) + roleOff);
+        const toX = targetWho === 'merc' ? getActiveMercSpec().stageX : (this.isHeroMeleeVanguard(getActiveMasteryKey(), getActiveMasteryKit()) ? 5.25 : 2.25);
+        const toLane = targetWho === 'merc' ? (Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : 1)) : 1;
+        this.enemyProjectiles.push({ fromX, fromLane, toX, toLane, style: style || 'orb', color: color || '#f87171', age: 0, maxAge: style === 'beam' ? 9 : 13 });
+        if (this.enemyProjectiles.length > 14) this.enemyProjectiles.shift();
+      },
+
+      drawEnemyProjectilesFx(ctx, projPt, is8Bit = false) {
+        if (!this.enemyProjectiles || this.enemyProjectiles.length === 0) return;
+        ctx.save();
+        for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+          const ep = this.enemyProjectiles[i];
+          ep.age += 1;
+          const t = Math.min(1, ep.age / ep.maxAge);
+          const pFrom = projPt(ep.fromX, ep.fromLane);
+          const pTo = projPt(ep.toX, ep.toLane);
+          const curX = Math.round(pFrom.sx + (pTo.sx - pFrom.sx) * t);
+          const curY = Math.round((pFrom.sy - 22) + ((pTo.sy - 20) - (pFrom.sy - 22)) * t);
+          ctx.strokeStyle = ep.color;
+          ctx.fillStyle = ep.color;
+          if (ep.style === 'beam') {
+            ctx.lineWidth = is8Bit ? 2 : 2.4;
+            ctx.beginPath();
+            ctx.moveTo(pFrom.sx - 8, pFrom.sy - 24);
+            ctx.lineTo((pFrom.sx + pTo.sx) * 0.5, (pFrom.sy + pTo.sy) * 0.5 - 30 + (this.frameSeq % 2 === 0 ? 7 : -7));
+            ctx.lineTo(pTo.sx + 6, pTo.sy - 20);
+            ctx.stroke();
+          } else if (ep.style === 'curse') {
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(pTo.sx, pTo.sy - 34, 12 + t * 10, 5 + t * 3, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (ep.style === 'arrow' || ep.style === 'javelin' || ep.style === 'dart') {
+            ctx.lineWidth = ep.style === 'javelin' ? 2.4 : 1.8;
+            ctx.beginPath();
+            ctx.moveTo(curX + 12, curY - 1);
+            ctx.lineTo(curX - 6, curY + 1);
+            ctx.stroke();
+          } else {
+            // orb / fireball
+            if (is8Bit) {
+              ctx.fillRect(curX - 3, curY - 3, 6, 6);
+            } else {
+              ctx.beginPath();
+              ctx.arc(curX, curY, ep.style === 'fireball' ? 4.8 : 3.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (ep.age >= ep.maxAge) this.enemyProjectiles.splice(i, 1);
         }
         ctx.restore();
       },
@@ -9392,6 +9905,7 @@
         if (sorc && enemies.length > 0 && sorc.prog >= 0.38 && sorc.prog <= 0.94) {
           this.drawMasterySkillFx(ctx, sorc, enemies, projPt, kit, false);
         }
+        this.drawEnemyProjectilesFx(ctx, projPt, false);
         if (mercUnit && mercUnit.phase !== 'dead' && enemies.length > 0 && mercUnit.prog >= 0.38 && mercUnit.prog <= 0.86) {
           const pm = projPt(mercUnit.x, mercUnit.lane);
           const pe = projPt(enemies[0].x, enemies[0].lane);
@@ -13378,6 +13892,8 @@
         stone_skin:          { id: 'stone_skin', name: '皮肤硬化', tag: '皮肤硬化(+50%物抗)', cls: 'bg-stone-800 border-stone-500 text-stone-200', speed: 1.0, physMult: 1.0, res: { phys: 50 } },
         mana_burn:           { id: 'mana_burn', name: '法力燃烧', tag: '法力燃烧(燃蓝26%)', cls: 'bg-blue-950 border-blue-500/80 text-blue-200', speed: 1.0, physMult: 1.0, manaBurn: 0.26, res: { light: 20 } },
         magic_resistant:     { id: 'magic_resistant', name: '魔法抵抗', tag: '魔法抵抗(+40%三抗)', cls: 'bg-purple-950 border-purple-500/70 text-purple-200', speed: 1.0, physMult: 1.0, res: { light: 40, fire: 40, cold: 40 } },
+        cold_enchanted:      { id: 'cold_enchanted', name: '冰冷强化', tag: '冰冷强化(+75%冰·冰缓新星)', cls: 'bg-cyan-950 border-cyan-500/80 text-cyan-200', speed: 1.0, physMult: 1.08, res: { cold: 75 } },
+        poison_enchanted:    { id: 'poison_enchanted', name: '剧毒强化', tag: '剧毒强化(腐蚀毒瘴DoT)', cls: 'bg-lime-950 border-lime-500/80 text-lime-200', speed: 1.0, physMult: 1.05, res: { magic: 35 } },
         teleportation:       { id: 'teleportation', name: '传送闪烁', tag: '残血闪烁回血', cls: 'bg-indigo-950 border-indigo-500/70 text-indigo-200', speed: 1.0, physMult: 1.0, blink: true, res: {} }
       },
 
@@ -13496,7 +14012,8 @@
       },
 
       hasHighThreatAffixOnField() {
-        return Game.combat.enemies.some(e => e.hp > 0 && (
+        const hasCurseOrDot = (typeof MonsterEcologyRuntime !== 'undefined') && MonsterEcologyRuntime.hasAnyCurseOrDot('hero');
+        return hasCurseOrDot || Game.combat.enemies.some(e => e.hp > 0 && (
           e.isUber || e.convictionStrip > 0 || (e.affixIds && (e.affixIds.includes('fanaticism_aura') || e.affixIds.includes('cursed')))
         )) || this.heroAmplifyTicks > 0;
       },
@@ -13504,8 +14021,9 @@
       activateArcaneWard(c) {
         drinkBeltPotion('hero', 'rejuv') || drinkBeltPotion('hero', 'heal');
         this.arcaneWardTicks = 25 * 5; // 持续5秒
-        this.heroAmplifyTicks = 0;     // 净化伤害加深诅咒
-        pushLog('Gambit【高危词缀反制】触发：净化伤害加深并开启 5 秒奥术护体 (+25%物免 / +35%抗性补偿)！', 'text-emerald-300 font-bold');
+        this.heroAmplifyTicks = 0;
+        if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'full');
+        pushLog('Gambit【高危词缀与诅咒反制】触发：净化全部敌方诅咒/持续DoT并开启 5 秒奥术护体 (+25%物免 / +35%抗性补偿)！', 'text-emerald-300 font-bold');
       },
 
       applyHeroStatusModifiers(st) {
@@ -13552,7 +14070,7 @@
         }
         // 闪电强化（LE）受击放射充能弹反伤（影武陷阱刺客的 5 座哨卫属于独立召唤物，本体零反伤！）
         const curPri = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot()?.primaryMastery : null;
-        if (curPri !== 'shadow_assassin' && enemy.affixIds && enemy.affixIds.includes('lightning_enchanted') && Math.random() < 0.28) {
+        if (curPri !== 'shadow_assassin' && (enemy.electricThorns || (enemy.affixIds && enemy.affixIds.includes('lightning_enchanted'))) && Math.random() < 0.28) {
           this.boltSparkFrames = 10;
           const resFactor = Math.max(0.25, 1 - (heroStats.lightning_resist || 0) / 100);
           const boltDmg = Math.max(4, Math.round(46 * resFactor));
@@ -16517,8 +17035,9 @@
                 <p class="text-[#a89b88]">· <strong>高跑冲锋系（+FRW% · 刚毅/隐秘/暮光猎神套）& 暗影突袭系（背信/巴特克/影武）</strong>：高跑令远程角色开场拉开距离赋予近战怪<strong>负向追击空帧（风筝推条）</strong>，令近战角色将<strong>击杀溢出伤害顺劈轰入其余敌人或蓄势轰入下一波</strong>；暗影突袭则越过前排侍从直锁首领打出 <strong>2.15 倍破甲背刺</strong>！</p>
               </div>
               <div class="md:col-span-2 p-3.5 bg-[#12100d] border border-[#5c482c] space-y-1">
-                <div class="font-bold text-[#f3dc99]">6. 三主题全 UI 联动换肤与开源商用字体矩阵（快捷键 [G] 一键切换）</div>
-                <p class="text-[#cfc1ab]">· <strong>纯文字哥特</strong>（思源宋 Heavy + 等宽黑体 + Cinzel · 1px黑描边与#C7B377暗金微光） / <strong>FC 8-Bit 像素</strong>（Fusion Pixel 12px 严格整数点阵 + Press Start 2P + NES 双线白金像素窗框） / <strong>八方风 HD-2D 剧场</strong>（霞鹜文楷 Bold + Cormorant Garamond + 羊皮纸暗角与剧情打字机卷轴），全主题装备词缀统一锁定 <strong>≥12~13px、1.34 紧凑行高与 Tabular 等宽数字</strong>！</p>
+                <div class="font-bold text-[#f3dc99]">6. 五幕多维恶魔生态：远程穿刺 / 穿透法系 / 四系死灵诅咒 / 三系持续 DoT 与净化反制</div>
+                <p class="text-[#cfc1ab]">· <strong>五大战术兵种同屏协同</strong>：怪物编队由<strong>🛡重装冲锋前锋</strong>、<strong>🏹后排远程齐射</strong>（45%概率绕过随从狙击后排，吃护甲闪避与盾牌格挡）、<strong>⚡穿透元素法系</strong>（无视物理防御直检四系抗性，如电鬼贯通电束与崔凡克九头火蛇）、<strong>🔮死灵咒术巫师</strong>（施放【伤害加深 -物免】【衰老 -攻速-物免】【降低抵抗 -四抗】【血魔诅咒 耗蓝扣血】）与<strong>☣持续疫毒源</strong>（【剧毒瘴气】【撕裂大流血】【地狱烈焰灼烧】每5帧真实跳血）共同构成。</p>
+                <p class="text-[#a89b88]">· <strong>正统净化反制</strong>：饮用腰带<strong>大紫瓶 [1]</strong> 可立即清除全部持续 DoT 并大幅削减诅咒时长；穿戴<strong>《瘟疫》净化灵气</strong>、刺客<strong>【影散】</strong>、圣骑施放<strong>【奉献圣地】</strong>或触发 Gambit<strong>【高危词缀与诅咒护体】</strong>均可强效驱散敌方诅咒与疫毒！</p>
               </div>
             </div>
           `;
