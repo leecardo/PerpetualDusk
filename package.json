@@ -5,12 +5,13 @@
   "description": "暗黑破坏神2风格现代化文字肉鸽挂机 Web 游戏（PerpetualDusk / 庇护所编年史）",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "verify:headless": "node scripts/verify_headless_architecture.ts",
-    "verify:mastery": "node scripts/verify_asymmetric_mastery.ts",
-    "verify:stage05_06": "node scripts/verify_stage05_06.ts"
+    "verify:stage07": "node scripts/verify_stage07.ts",
+    "verify:stage08": "node scripts/verify_stage08.ts",
+    "verify:stage09": "node scripts/verify_stage09.ts",
+    "verify:mastery6": "node scripts/verify_stage10_masteries.ts",
+    "verify:armory": "node scripts/verify_armory_expansion.ts"
   },
   "devDependencies": {
     "typescript": "^5.6.0"
-  },
-  "type": "module"
+  }
 }

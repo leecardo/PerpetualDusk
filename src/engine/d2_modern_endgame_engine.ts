@@ -11,61 +11,90 @@
  */
 
 import {
+  AffixDef,
+  BaseItemDef,
   Diablo2LootEngine,
+  DropContext,
+  GameDataRegistry,
+  ItemInstance,
+  ItemQuality,
+  ItemSubType,
+  RolledStatModifier,
   SeededRng,
-  type AffixDef,
-  type GameDataRegistry,
-  type ItemInstance,
-  type RolledStatModifier,
-  type StatKey,
-  type StatModifierTemplate,
-} from './d2_loot_engine.ts';
+  StatKey,
+  StatModifierTemplate,
+} from './d2_loot_engine';
 
-import type {
+import {
   CharacterClassId,
   CombatUnit,
   DamageElement,
   GambitRule,
-} from './d2_combat_gambit_engine.ts';
+} from './d2_combat_gambit_engine';
 
+// ============================================================================
+// 1. 现代化装备扩展结构（无损兼容 ItemInstance）
+// ============================================================================
+
+/** 现代扩展属性词条来源 */
 export type ModernModifierSource =
   | RolledStatModifier['source']
-  | 'legendary_fused'
-  | 'worldstone_corrupt'
-  | 'sunder_charm';
+  | 'legendary_fused'      // 暗金 LP 吞噬亮金继承的紫色词条
+  | 'worldstone_corrupt'   // 世界之石腐化注入的红色基底词条
+  | 'sunder_charm';        // 破免板词条
 
 export interface ModernRolledModifier extends Omit<RolledStatModifier, 'source'> {
   source: ModernModifierSource;
 }
 
+/** 带有现代锻造潜能、传奇潜能与腐化标记的增强物品实例 */
 export interface ModernItemInstance extends Omit<ItemInstance, 'modifiers'> {
   modifiers: ModernRolledModifier[];
+  /** 亮金/手工装备专属：剩余锻造潜能（0 表示已封盘定型，不可再做定向工艺） */
   forgingPotential?: number;
+  /** 暗金装备专属：传奇潜能点数（0~3，代表可从同部位 4 词缀亮金吞噬继承的词缀条数） */
   legendaryPotential?: number;
+  /** 是否已完成传奇融合（每件带 LP 的暗金仅限融合一次） */
   isLegendaryFused?: boolean;
+  /** 是否已承受过世界之石腐化（不可逆：已腐化装备无法再次腐化或洗练） */
   corrupted?: boolean;
+  /** 腐化结果标签（用于 UI 展示红色印记） */
   corruptionOutcomeTag?: string;
+  /** 破免板专属：破除的元素免疫系别 */
   sunderElement?: DamageElement;
 }
 
+// ============================================================================
+// 2. 无限通货抽屉、自动拆解过滤器与圣杯图鉴数据结构
+// ============================================================================
+
+/** 通货抽屉资源类型（除所有 rune_* 外，新增现代工艺通货） */
 export type CraftingCurrencyKey =
-  | 'arcane_dust'
-  | 'blacksmith_shard'
-  | 'worldstone_shard'
-  | 'eternal_ember';
+  | 'arcane_dust'         // 奥术粉尘（自动拆解蓝装产出，用于重Roll词缀数值）
+  | 'blacksmith_shard'    // 铁匠碎块（自动拆解黄装产出，用于锁前缀/锁后缀半定向锻造）
+  | 'worldstone_shard'    // 世界之石碎片（恐怖地带/精英掉落，用于腐化祭坛博弈）
+  | 'eternal_ember';      // 永恒余烬（关底 Boss 掉落，用于催化暗金 LP 传奇融合）
 
 export interface CurrencyDrawerState {
+  /** 符文无限堆叠库存：key 为 BaseItemDef.id（如 'rune_07_tal', 'rune_30_ber'） */
   runes: Record<string, number>;
+  /** 现代工艺材料无限堆叠库存 */
   materials: Record<CraftingCurrencyKey, number>;
 }
 
+/** 自动化拾取与现场拆解过滤器配置 */
 export interface AutoSalvageFilterConfig {
+  /** 自动将未带孔/非超强的普通与劣质白装丢弃或拆解 */
   ignoreLowAndPlainBases: boolean;
+  /** 自动拆解所有蓝色魔法装备为奥术粉尘（保留高孔珠宝匠特例可配置） */
   autoSalvageMagic: boolean;
+  /** 自动拆解低于指定词缀数量的亮金装备为铁匠碎块 */
   autoSalvageRareBelowAffixCount: number;
+  /** 仅保留指定序号及以上的符文提示高亮（所有符文均自动吸入通货抽屉不占背包格！） */
   highlightRuneMinOrder: number;
 }
 
+/** 圣杯图鉴（Holy Grail）全局收集与永久账号增益 */
 export interface HolyGrailState {
   unlockedUniqueIds: Set<string>;
   unlockedRunewordIds: Set<string>;
@@ -73,12 +102,21 @@ export interface HolyGrailState {
 }
 
 export interface HolyGrailBonuses {
+  /** 鉴定卷轴永久免消耗（收集满 2 件暗金解锁） */
   freeIdentification: boolean;
+  /** 新掉落亮金初始锻造潜能上限加成 */
   bonusForgingPotential: number;
+  /** 暗金产出附带 LP 传奇潜能的额外倍率（如 1.25 表示 +25% 相对概率） */
   lpSpawnChanceMultiplier: number;
+  /** 离线挂机收益结算最大时长上限（小时） */
   maxOfflineHours: number;
+  /** 全局额外 MF 收藏奖励（克制型加成，每件暗金 +2% MF，封顶 +50%） */
   bonusMf: number;
 }
+
+// ============================================================================
+// 3. 庇护所异界星盘（Atlas Tree）、恐怖地带肉鸽地图与奈非天幻影（Build Code）
+// ============================================================================
 
 export interface AtlasNodeDef {
   id: string;
@@ -86,21 +124,21 @@ export interface AtlasNodeDef {
   description: string;
   maxRank: number;
   effect: {
-    terrorZoneLevelBoost?: number;
-    runeWeightMultiplier?: number;
-    worldstoneShardDropChance?: number;
-    lpChanceMultiplier?: number;
-    enemyDamageMultiplier?: number;
+    terrorZoneLevelBoost?: number;      // 区域怪物等级提升（升格为 87+ 恐怖地带）
+    runeWeightMultiplier?: number;      // 符文掉落权重倍率
+    worldstoneShardDropChance?: number; // 精英额外掉落世界之石碎片概率
+    lpChanceMultiplier?: number;        // 暗金带 LP 概率倍率
+    enemyDamageMultiplier?: number;     // 风险代价：怪物伤害倍率
   };
 }
 
 export type RoguelikeNodeType =
-  | 'skirmish'
-  | 'terror_zone'
-  | 'elite_lair'
-  | 'worldstone_altar'
-  | 'camp_extraction'
-  | 'act_boss';
+  | 'skirmish'          // 普通刷怪区
+  | 'terror_zone'       // 恐怖地带（动态高等级 + 高 LP / 世界之石碎片掉率）
+  | 'elite_lair'        // 精英金怪巢穴
+  | 'worldstone_altar'  // 世界之石腐化/永恒融合祭坛事件
+  | 'camp_extraction'   // 赫拉迪姆营地（可将随身战利品安全转入永久仓库！）
+  | 'act_boss';         // 关底魔神
 
 export interface RoguelikeMapNode {
   id: string;
@@ -113,6 +151,7 @@ export interface RoguelikeMapNode {
   nextNodeIds: string[];
 }
 
+/** 异步“堕落奈非天幻影”可分享构建快照 */
 export interface NephalemBuildSnapshot {
   version: 1;
   heroName: string;
@@ -124,17 +163,21 @@ export interface NephalemBuildSnapshot {
   signatureBaseId: string;
 }
 
-export class Diablo2ModernEndgameEngine {
-  private readonly registry: GameDataRegistry;
-  private readonly lootEngine: Diablo2LootEngine;
-  constructor(
-    registry: GameDataRegistry,
-    lootEngine: Diablo2LootEngine
-  ) {
-    this.registry = registry;
-    this.lootEngine = lootEngine;
-  }
+// ============================================================================
+// 4. 现代化工艺、图鉴与肉鸽星盘核心引擎实现
+// ============================================================================
 
+export class Diablo2ModernEndgameEngine {
+  constructor(
+    private readonly registry: GameDataRegistry,
+    private readonly lootEngine: Diablo2LootEngine
+  ) {}
+
+  /**
+   * 将原版掉落物品升级包装为现代化物品实例：
+   * - 亮金/手工装备自动赋予初始锻造潜能（FP 22~38 + 圣杯图鉴加成）
+   * - 暗金装备按概率检定赋予传奇潜能（1~3 LP，越稀有暗金出 3LP 越珍贵）
+   */
   public upgradeDroppedItemToModern(
     rawItem: ItemInstance,
     grailBonuses: HolyGrailBonuses,
@@ -167,6 +210,12 @@ export class Diablo2ModernEndgameEngine {
     return modern;
   }
 
+  /**
+   * 执行自动化拾取与现场拆解流水线（Loot Filter + Auto-Salvage）：
+   * - 符文直接自动吸入无限堆叠通货抽屉（不占 10×4 随身背包格！）
+   * - 命中拆解规则的蓝黄白装现场转化为奥术粉尘/铁匠碎块
+   * - 高价值暗金、有孔底材、多词缀极品亮金进入随身战利品背包并同步点亮圣杯图鉴
+   */
   public processLootWithFilter(
     item: ModernItemInstance,
     filter: AutoSalvageFilterConfig,
@@ -178,6 +227,7 @@ export class Diablo2ModernEndgameEngine {
   } {
     const base = this.registry.bases.get(item.baseId);
 
+    // 1. 符文自动归入通货抽屉并点亮符文圣杯
     if (base?.category === 'rune') {
       drawer.runes[item.baseId] = (drawer.runes[item.baseId] ?? 0) + 1;
       grail.unlockedRuneIds.add(item.baseId);
@@ -187,6 +237,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 2. 劣质与无孔普通白装过滤拆解
     if (
       filter.ignoreLowAndPlainBases &&
       (item.quality === 'low_quality' || (item.quality === 'normal' && item.sockets === 0 && !item.ethereal))
@@ -198,6 +249,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 3. 蓝色魔法装备现场拆解（保留 4 孔高价值底材特例）
     if (filter.autoSalvageMagic && item.quality === 'magic' && item.sockets < 4) {
       const yieldDust = 3 + item.affixIds.length * 2;
       drawer.materials.arcane_dust += yieldDust;
@@ -207,6 +259,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 4. 低词缀亮金自动拆解为铁匠碎块
     if (
       item.quality === 'rare' &&
       item.affixIds.length < filter.autoSalvageRareBelowAffixCount
@@ -219,6 +272,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 5. 暗金点亮圣杯图鉴
     if (item.quality === 'unique' && item.uniqueOrSetId) {
       grail.unlockedUniqueIds.add(item.uniqueOrSetId);
     }
@@ -228,6 +282,10 @@ export class Diablo2ModernEndgameEngine {
       summary: `拾取入包：【${item.identified ? item.displayName : '未鉴定的 ' + (base?.name ?? item.baseId)}】`,
     };
   }
+
+  // --------------------------------------------------------------------------
+  // 现代工艺一：锻造潜能（FP）半定向洗练（锁前缀重铸后缀 / 神圣数值重Roll）
+  // --------------------------------------------------------------------------
 
   public craftWithForgingPotential(
     item: ModernItemInstance,
@@ -268,11 +326,13 @@ export class Diablo2ModernEndgameEngine {
     drawer.materials.arcane_dust -= dustCost;
     drawer.materials.blacksmith_shard -= shardCost;
 
+    // 15% 概率触发“赫拉迪姆锻造暴击”：本次工艺完全不消耗锻造潜能！
     const criticalFree = rng.nextFloat() < 0.15;
     const fpSpent = criticalFree ? 0 : Math.min(currentFp, rng.nextInt(4, 11));
     item.forgingPotential = currentFp - fpSpent;
 
     if (mode === 'divine_reroll_values') {
+      // 在现有词缀池区间内重新投骰数值，追求满变
       const nextMods: ModernRolledModifier[] = [];
       for (const afxId of item.affixIds) {
         const afx = this.registry.affixes.find((a) => a.id === afxId);
@@ -296,6 +356,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 锁前缀洗后缀 或 锁后缀洗前缀
     const keepSlot = mode === 'lock_prefix_reroll_suffix' ? 'prefix' : 'suffix';
     const rerollSlot = keepSlot === 'prefix' ? 'suffix' : 'prefix';
 
@@ -323,6 +384,7 @@ export class Diablo2ModernEndgameEngine {
       usedGroups.add(picked.groupId);
     }
 
+    // 保留被锁定一侧的原有固化数值，仅对重洗一侧重新投骰
     const keptStatSet = new Set<StatKey>(
       keptAffixes.flatMap((a) => a.modifiers.map((m) => m.stat))
     );
@@ -348,6 +410,10 @@ export class Diablo2ModernEndgameEngine {
       message: `${criticalFree ? '【锻造暴击·免耗潜能】' : `消耗 ${fpSpent} 点潜能：`}已锁定${keepSlot === 'prefix' ? '前缀' : '后缀'}并重塑 ${newlyRolled.length} 条新${rerollSlot === 'prefix' ? '前缀' : '后缀'}（剩余 ${item.forgingPotential} FP）`,
     };
   }
+
+  // --------------------------------------------------------------------------
+  // 现代工艺二：暗金传奇潜能融合（LP 1~3 吞噬同部位亮金继承词条）
+  // --------------------------------------------------------------------------
 
   public fuseLegendaryPotential(
     uniqueHost: ModernItemInstance,
@@ -380,6 +446,7 @@ export class Diablo2ModernEndgameEngine {
 
     drawer.materials.eternal_ember -= 1;
 
+    // 从亮金祭品的词条池中不放回随机抽取 lp 条属性永久拓印进暗金
     const pool = [...rareDonor.modifiers];
     const inheritedMods: ModernRolledModifier[] = [];
     const pickCount = Math.min(lp, pool.length);
@@ -405,6 +472,10 @@ export class Diablo2ModernEndgameEngine {
       message: `永恒融合成功！【${uniqueHost.displayName}】吞噬了亮金祭品，完美继承 ${inheritedMods.length} 条传奇词缀！`,
     };
   }
+
+  // --------------------------------------------------------------------------
+  // 现代工艺三：世界之石腐化祭坛（Vaal 四分支高风险终局博弈）
+  // --------------------------------------------------------------------------
 
   public corruptWithWorldstoneShard(
     item: ModernItemInstance,
@@ -436,6 +507,7 @@ export class Diablo2ModernEndgameEngine {
 
     const branchRoll = rng.nextFloat();
 
+    // 分支 1（25%）：注入神级腐化基底词条（+1全技能 / +10%高施 / -10%敌电抗 / +15%压碎打击）
     if (branchRoll < 0.25) {
       const godlyPool: Array<{ label: string; mod: StatModifierTemplate }> = [
         { label: '+1 所有技能', mod: { stat: 'all_skills', min: 1, max: 1 } },
@@ -457,6 +529,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 分支 2（25%）：无视拉苏克限制强行冲开最大孔数（若已有符文之语则改为追加全抗基底）
     if (branchRoll < 0.5) {
       const maxSoc = base.maxSocketsByIlvl[2];
       if (!item.activeRunewordId && maxSoc > item.sockets) {
@@ -482,6 +555,7 @@ export class Diablo2ModernEndgameEngine {
       }
     }
 
+    // 分支 3（25%）：强化增幅（随机一条现有正向属性直接突破上限提升 20%）
     if (branchRoll < 0.75) {
       if (item.modifiers.length > 0) {
         const idx = rng.nextInt(0, item.modifiers.length - 1);
@@ -497,6 +571,7 @@ export class Diablo2ModernEndgameEngine {
       };
     }
 
+    // 分支 4（25%）：惨遭砖化（Bricked！）——暗金/符文之语崩解退化为一件随机词缀亮金黄装！
     const bricked = this.lootEngine.instantiateDroppedItem(
       base,
       { unique: 0, set: 0, rare: 1024, magic: 1024 },
@@ -522,6 +597,10 @@ export class Diablo2ModernEndgameEngine {
       message: `祭坛发生剧烈坍缩……你的装备不幸【砖化】，原有暗金/符文之力彻底瓦解成了随机亮金【${item.displayName}】！`,
     };
   }
+
+  // --------------------------------------------------------------------------
+  // 现代机制四：破免大板（Sunder Charm）生成与战斗预处理
+  // --------------------------------------------------------------------------
 
   public createSunderCharm(element: 'lightning' | 'fire' | 'cold' | 'physical', rng: SeededRng): ModernItemInstance {
     const names: Record<typeof element, string> = {
@@ -562,6 +641,10 @@ export class Diablo2ModernEndgameEngine {
     };
   }
 
+  /**
+   * 战斗开场或刷怪时应用玩家背包中的破免板：将怪物 >=100% 免疫强制敲碎锁定至 95% 上限，
+   * 随后信念灵气、降低抵抗与格利风减抗便可顺畅穿透！
+   */
   public applySunderCharmsToEnemies(
     backpackCharms: ModernItemInstance[],
     enemies: CombatUnit[]
@@ -581,6 +664,10 @@ export class Diablo2ModernEndgameEngine {
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 现代机制五：圣杯图鉴全局特权结算与肉鸽恐怖地带节点图生成
+  // --------------------------------------------------------------------------
+
   public evaluateHolyGrailBonuses(grail: HolyGrailState): HolyGrailBonuses {
     const uniqueCount = grail.unlockedUniqueIds.size;
     const rwCount = grail.unlockedRunewordIds.size;
@@ -596,6 +683,9 @@ export class Diablo2ModernEndgameEngine {
     };
   }
 
+  /**
+   * 生成带动态恐怖地带（Terror Zones）、腐化祭坛与撤离营地的分支肉鸽远征地图
+   */
   public generateRoguelikeExpeditionMap(
     heroLevel: number,
     terrorZoneBoost: number,
@@ -677,6 +767,10 @@ export class Diablo2ModernEndgameEngine {
 
     return nodes;
   }
+
+  // --------------------------------------------------------------------------
+  // 现代机制六：异步“堕落奈非天幻影”构建分享码（Build Code 编码与入侵生成）
+  // --------------------------------------------------------------------------
 
   public exportNephalemBuildCode(
     hero: CombatUnit,

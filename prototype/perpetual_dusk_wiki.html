@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ui-theme="hd2d_diorama">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>庇护所编年史 · 官方赫拉迪姆攻略圣典与构筑百科 Wiki</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fusion-pixel-12px-proportional-sc@5.3.0/index.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fusion-pixel-12px-monospaced-sc@5.3.0/index.min.css" />
+  <style>
+    :root {
+      --bg-abyss: #0a0908;
+      --bg-slate: #13110f;
+      --bg-slate-hi: #1b1713;
+      --border-ash: #2e271f;
+      --border-bronze: #6e5635;
+      --text-bone: #dfd6c7;
+      --text-ash: #9a8e7d;
+      --gold-unique: #cbb474;
+      --green-set: #28c766;
+      --orange-rune: #ea7a2e;
+      --blue-magic: #7da8d6;
+    }
+    body {
+      background-color: var(--bg-abyss);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(110, 86, 53, 0.14), transparent 55%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+      color: var(--text-bone);
+      font-family: 'Noto Serif SC', Georgia, serif;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .gothic-title {
+      font-family: 'Cinzel', 'Noto Serif SC', serif;
+      letter-spacing: 0.04em;
+    }
+    .mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .ruin-card {
+      background: linear-gradient(180deg, rgba(24, 20, 17, 0.96) 0%, rgba(15, 13, 11, 0.98) 100%);
+      border: 1px solid var(--border-ash);
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+      box-shadow: inset 0 1px 0 rgba(227, 198, 120, 0.06), 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    .ruin-btn {
+      background: #171411;
+      border: 1px solid #352d24;
+      color: #cfc4b2;
+      transition: all 0.15s ease;
+    }
+    .ruin-btn:hover {
+      background: #221d17;
+      border-color: #5c4b35;
+      color: #efe3ce;
+    }
+    .ruin-btn-active {
+      background: linear-gradient(180deg, #2e2214 0%, #1d150c 100%);
+      border: 1px solid #b58d47;
+      color: #f5e2ba;
+      box-shadow: inset 0 0 10px rgba(203, 180, 116, 0.14);
+    }
+    .q-unique { color: #d6bc76; }
+    .q-set { color: #36d172; }
+    .q-rune { color: #f08a3e; }
+    .q-crafted { color: #f59e42; }
+    .q-magic { color: #82aee0; }
+    .q-corrupt { color: #e86b6b; }
+    .q-fused { color: #c78bfa; }
+
+    /* Wiki 三主题同步预览矩阵 */
+    .mono-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+    html[data-ui-theme="text_gothic"] body {
+      background-color: #0B0B0D;
+      font-family: "Sarasa Mono SC", "Noto Sans SC", sans-serif;
+    }
+    html[data-ui-theme="text_gothic"] .gothic-title {
+      font-family: "Cinzel", "Noto Serif SC", serif;
+      font-weight: 900;
+      text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 10px rgba(199, 179, 119, 0.24);
+    }
+    html[data-ui-theme="text_gothic"] .q-unique {
+      color: #C7B377;
+      text-shadow: -1px -1px 0 #000, 1px 1px 0 #000, 0 0 8px rgba(199, 179, 119, 0.20);
+    }
+
+    html[data-ui-theme="fc_8bit"] body {
+      background-color: #000000 !important;
+      background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px) !important;
+      background-size: 12px 12px !important;
+      font-family: "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", monospace !important;
+      font-size: 12px !important;
+      line-height: 16px !important;
+    }
+    html[data-ui-theme="fc_8bit"] *,
+    html[data-ui-theme="fc_8bit"] .text-xs,
+    html[data-ui-theme="fc_8bit"] .text-sm,
+    html[data-ui-theme="fc_8bit"] .text-\[11px\] {
+      border-radius: 0 !important;
+      font-size: 12px !important;
+      line-height: 16px !important;
+    }
+    html[data-ui-theme="fc_8bit"] .gothic-title {
+      font-family: "Press Start 2P", "Fusion Pixel 12px Proportional SC", monospace !important;
+      text-shadow: 2px 2px 0 #000 !important;
+    }
+    html[data-ui-theme="fc_8bit"] .ruin-card {
+      background: #04060e !important;
+      clip-path: none !important;
+      border: 2px solid #f2f2ea !important;
+      box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px #9a8452, 4px 4px 0 #000 !important;
+    }
+    html[data-ui-theme="fc_8bit"] .q-unique { color: #ffd84d; }
+    html[data-ui-theme="fc_8bit"] .q-set { color: #38ff6c; }
+
+    html[data-ui-theme="hd2d_diorama"] body {
+      background-color: #100c09;
+      font-family: "Noto Serif SC", Georgia, serif;
+      color: #eae0cc;
+    }
+    html[data-ui-theme="hd2d_diorama"] .gothic-title {
+      font-family: "Cormorant Garamond", "LXGW WenKai", "Noto Serif SC", serif;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 顶部圣殿导航栏 -->
+  <header class="sticky top-0 z-30 border-b border-[#2c251d] bg-[#0c0a08]/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-[#1b1611] border border-[#7c6139] flex items-center justify-center gothic-title text-lg font-bold text-[#dcc084]">
+          ☬
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="gothic-title text-base sm:text-lg font-bold text-[#ece0ca]">庇护所编年史 · 官方赫拉迪姆攻略圣典 Wiki</h1>
+            <span class="px-2 py-0.5 text-[11px] mono-num bg-[#1e1812] border border-[#59462c] text-[#d6bc84]">PERPETUAL DUSK CODEX</span>
+          </div>
+          <p class="text-xs text-[#998d7b]">零基础开荒全流程 · 8专精×56基石模拟 · 20符文之语/32暗金/3大职业绿套/38阶词缀池(含原创副手箭袋与魂匣) · 25fps计算器</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div id="wikiThemeSwitcher" class="inline-flex items-center gap-1 text-[11px] mono-num">
+          <button type="button" data-wiki-theme="text_gothic" class="wiki-theme-btn ruin-btn px-2 py-1" title="思源宋Heavy + 等宽黑体 + Cinzel碑刻微光">哥特碑刻</button>
+          <button type="button" data-wiki-theme="fc_8bit" class="wiki-theme-btn ruin-btn px-2 py-1" title="Fusion Pixel 12px整数点阵 + Press Start 2P + NES双线像素框">FC 8-Bit</button>
+          <button type="button" data-wiki-theme="hd2d_diorama" class="wiki-theme-btn ruin-btn-active px-2 py-1 font-semibold" title="霞鹜文楷Bold + Cormorant Garamond + 羊皮纸剧场">HD-2D 剧场</button>
+        </div>
+        <div class="w-full sm:w-64 relative">
+          <input id="inpGlobalWikiSearch" type="text" placeholder="全局检索：隐秘 / 无限 / 悔恨 / 奶牛关..." class="w-full bg-[#090807] border border-[#3d3327] px-3 py-1.5 text-xs text-[#ece0ca] focus:outline-none focus:border-[#b8924f]" />
+          <button id="btnClearGlobalSearch" type="button" class="hidden absolute right-2 top-1.5 px-1.5 py-0.5 text-[10px] bg-[#241d15] text-[#cbb48c]">清除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 章节切换导航 -->
+    <div class="border-t border-[#221c16] bg-[#100e0c]">
+      <div id="wikiChapterTabs" class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+        <button type="button" data-ch="onboarding" class="wiki-ch-btn ruin-btn-active px-3 py-1.5 font-semibold">一、零基础纯净开荒 (Lv.1→99)</button>
+        <button type="button" data-ch="planner" class="wiki-ch-btn ruin-btn px-3 py-1.5">二、70/30 双专精与属性技能模拟器</button>
+        <button type="button" data-ch="armory" class="wiki-ch-btn ruin-btn px-3 py-1.5">三、符文之语 / 暗金 / 塔拉夏图鉴</button>
+        <button type="button" data-ch="calculator" class="wiki-ch-btn ruin-btn px-3 py-1.5">四、25fps 帧率断点 &amp; 破免计算器</button>
+        <button type="button" data-ch="endgame" class="wiki-ch-btn ruin-btn px-3 py-1.5">五、方块打孔 / Lv.93橙链 / 红门三魔神</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-5">
+    <!-- 全局搜索结果面板 -->
+    <section id="sec-search-results" class="hidden space-y-4">
+      <div class="ruin-card p-4 flex items-center justify-between">
+        <span id="lblSearchSummary" class="gothic-title text-sm font-bold text-[#e5cfa4]">检索结果</span>
+        <button id="btnExitSearchView" type="button" class="ruin-btn px-3 py-1 text-xs">返回章节目录</button>
+      </div>
+      <div id="boxGlobalSearchResults" class="space-y-4"></div>
+    </section>
+
+    <!-- 第一章：零基础纯净开荒全路线 -->
+    <section id="sec-onboarding" class="space-y-4">
+      <div class="ruin-card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2b231b] pb-3">
+          <div>
+            <h2 class="gothic-title text-lg font-bold text-[#ebd9bc]">从零开始踏入庇护所 · 纯净零遗产开荒保姆级手册</h2>
+            <p class="text-xs text-[#9c907e]">适用于在「🔥 荒野篝火选人大厅」选择【开启 Lv.1 纯净零遗产开荒】的新玩家，物理隔离预设演示箱，100% 体验从白板布甲到满配圣杯的正统暗黑2成长心流。</p>
+          </div>
+          <span class="px-2.5 py-1 text-xs mono-num bg-[#21190f] border border-[#6e532b] text-[#e3c678]">核心快捷键：H 选人厅 · C 角色加点 · X 切I/II套主副手(CTA) · W 圣典 · G 切视图</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 bg-[#12100d] border border-[#2f261d] space-y-1.5">
+            <div class="font-bold text-[#e6ca8a]">第一步：篝火定轨 70/30 双专精</div>
+            <p class="text-[#a99c89]">进入游戏首屏即达<strong>荒野残垣篝火大厅</strong>。新手开荒最稳健的三大推荐组合：<br>1. <strong>圣盾祝锤(70%) + 秘术学者(30%)</strong>：自带 75% 满格挡与 85% 抗性上限，螺旋祝锤清场极稳；<br>2. <strong>影武陷阱(70%) + 死灵构装(30%)</strong>：5 座哨卫远距离自动齐射加亡者尸爆，影散享 60% 物免；<br>3. <strong>雷暴元素(70%) + 秘术学者(30%)</strong>：高频连锁闪电清屏最快，适合软核速刷符文。</p>
+          </div>
+          <div class="p-3.5 bg-[#12100d] border border-[#2f261d] space-y-1.5">
+            <div class="font-bold text-[#e6ca8a]">第二步：每级 +5 属性与 +1 技能配点</div>
+            <p class="text-[#a99c89]">建号即送阿卡拉邪恶洞穴赐福（<strong>+5 属性点 / +1 技能点</strong>），且每升 1 级固定获 +5 属性与 +1 技能。点击顶栏<strong>「角色加点 [C]」</strong>：<br>· <strong>属性黄金铁律</strong>：力量点到 <strong>156</strong>（激活君主盾统御 +10%FCR/+12%全抗），持盾流补适量敏捷凑 75% 格挡，<strong>其余全部灌入体力</strong>！<br>· <strong>技能协同铁律</strong>：主专精群体技与单体技互相提供<strong>每级 +4% 协同乘区增伤</strong>，优先对点双主攻；副专精投满 6 点即可觉醒基石二阶 +20% 全局乘区。</p>
+          </div>
+          <div class="p-3.5 bg-[#12100d] border border-[#2f261d] space-y-1.5">
+            <div class="font-bold text-[#e6ca8a]">第三步：智能巡航与古路点撤离纪律</div>
+            <p class="text-[#a99c89]">战场默认开启<strong>「巡航：岔路/路点驻停」</strong>，清完怪会自动推进并在岔路或 <strong>D4 / D8 / D12 古路点</strong>停下提示。<br>· <strong>撤离博弈</strong>：随身前 2 件高价值掉落自动护入<strong>2格赫拉迪姆保险匣</strong>（捏回城卷轴或专家阵亡均 100% 保底继承），第 3~18 件进入<strong>风险脏包</strong>（必须踩 D4/D8/D12 路点或击败守关魔神回城方可带出）！</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 四大等级阶段路线卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="ruin-card p-4 space-y-2 border-l-2 border-l-[#c79d52]">
+          <div class="flex items-center justify-between">
+            <span class="gothic-title text-sm font-bold text-[#ebd6af]">阶段 I · 普通拓荒期 (Lv.1 ~ Lv.24)</span>
+            <span class="mono-num text-[11px] text-[#c79d52]">核心目标：2孔开荒三件套</span>
+          </div>
+          <p class="text-[#afa28e]">利用开局随身附赠的 2 孔白板布甲，推进至 <strong>D1 遗忘高塔第五层</strong> 反复刷遗忘女伯爵。集齐 <span class="q-rune">7# 塔尔 + 5# 爱斯</span> 后，直接在「装备与通货抽屉」点击布甲，于左侧<strong>原地赫拉迪姆铁匠台</strong>点击「★ 一键镶嵌：隐秘」，立刻获得 <strong>+25% FCR 与 +25% FHR</strong> 质变！随后顺手做出 2 孔头盔【知识 (9#+12# · +1全技)】与 2 孔盾牌【韵律 (13#+5# · +25%全抗/+25%MF)】。</p>
+        </div>
+
+        <div class="ruin-card p-4 space-y-2 border-l-2 border-l-[#7da8d6]">
+          <div class="flex items-center justify-between">
+            <span class="gothic-title text-sm font-bold text-[#ebd6af]">阶段 II · 噩梦成型期 (Lv.25 ~ Lv.59)</span>
+            <span class="mono-num text-[11px] text-[#7da8d6]">核心目标：精神剑 + 米山眼光永动</span>
+          </div>
+          <p class="text-[#afa28e]">保留掉落的普通白色 0 孔【水晶剑】与【巨长斧】，用原地铁匠台<strong>「方块 1d6 随机打孔」</strong>（最大4孔底材投出 4/5/6 均得 4 孔，成功率高达 50%！）。主手做出 <span class="q-unique">精神 (7#+10#+9#+11#)</span> 拿 +2全技能/+35%FCR/+55%FHR；给第二幕枪兵米山穿上 <span class="q-unique">眼光 (8#+7#+9#+12#)</span> 开启 Lv.12~17 冥思灵气，法力回复飙升 4 倍实现无限火力！</p>
+        </div>
+
+        <div class="ruin-card p-4 space-y-2 border-l-2 border-l-[#c78bfa]">
+          <div class="flex items-center justify-between">
+            <span class="gothic-title text-sm font-bold text-[#ebd6af]">阶段 III · 三难度晋升、破免掉落与副手CTA (Lv.60 ~ Lv.92)</span>
+            <span class="mono-num text-[11px] text-[#c78bfa]">核心目标：D15通关晋升 + 地狱刷破免板 + 副手II套CTA</span>
+          </div>
+          <p class="text-[#afa28e]">击败普通与噩梦 <strong>D15 毁灭之王·巴尔</strong> 后依次解锁噩梦（-40%全抗）与地狱难度（-100%全抗）。踏入地狱讨伐精英将<strong>真实掉落对应系别的 1×3【破免超大护身符】</strong>，置入 10×4 矩阵即可敲碎怪物免疫至 95%！做出 5 孔 <span class="q-unique">战争召唤 (CTA · 11#+8#+23#+24#+27#)</span> 与【精神盾】点击「挂入副手II栏」（快捷键 <strong>X</strong> 随时切枪），无需换下主力武器即可常驻享受<strong>战斗指挥(+1全技)与战斗体制(最高+95%血蓝上限)</strong>！</p>
+        </div>
+
+        <div class="ruin-card p-4 space-y-2 border-l-2 border-l-[#e86b6b]">
+          <div class="flex items-center justify-between">
+            <span class="gothic-title text-sm font-bold text-[#ebd6af]">阶段 IV · 庇护所终局登顶 (Lv.93 ~ Lv.99)</span>
+            <span class="mono-num text-[11px] text-[#e86b6b]">核心目标：2/20橙链 + 火炬 + 毁灭 + 圣杯</span>
+          </div>
+          <p class="text-[#afa28e]">角色达到关键等级 <strong>Lv.93</strong> 后，前往工坊第 6 项使用 <span class="q-rune">8# 拉尔 + 12 粉尘</span> 熔铸<strong>橙色手工施法者项链</strong>（此时合成 ilvl 稳定 ≥ 90，100% 解锁 +2 全技能词缀池，冲击 +2技能/+20%FCR 传世毕业链）。给毕业暗金开启 <strong>🔒 圣物防误拆防砖化锁</strong>，用多余暗金冲击 ★LP 传奇吞噬与世界之石瓦尔腐化，最后通关红门三魔神与地表超级暗黑集齐双唯一护身符！</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第二章：交互式 70/30 双专精与属性技能构筑模拟器 -->
+    <section id="sec-planner" class="hidden space-y-4">
+      <div class="ruin-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2b231b] pb-3">
+          <div>
+            <h2 class="gothic-title text-lg font-bold text-[#ebd9bc]">70/30 非对称双专精 · 8 专精 × 56 大蜕变基石与协同构筑模拟器</h2>
+            <p class="text-xs text-[#9c907e]">任选主专精 (70%) 与副专精 (30%)，实时推演双专精蜕变基石、技能协同倍率、属性阈值与毕业 10 槽配装方案。</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs mono-num">
+            <span>模拟角色等级:</span>
+            <input id="rngSimLevel" type="range" min="1" max="99" value="93" class="w-32 accent-amber-500" />
+            <span id="lblSimLevel" class="px-2 py-0.5 bg-[#241b10] border border-[#6e532b] text-[#f0d58c] font-bold">Lv.93</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+          <div class="lg:col-span-5 space-y-3">
+            <div>
+              <div class="font-semibold text-[#d6be8a] mb-1.5">选择主专精 (70% · Lv.20满级树 + 破格机制特权)：</div>
+              <div id="plannerPriGrid" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+            <div>
+              <div class="font-semibold text-[#a89a86] mb-1.5">选择副专精 (30% · 铁律封顶 Lv.18 辅助树)：</div>
+              <div id="plannerSecGrid" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+            <div class="p-3 bg-[#12100d] border border-[#2d251d] space-y-2 mono-num">
+              <div class="font-bold text-[#cbb48c]">协同技能加点模拟 (测试暗黑2 Synergy 乘区)：</div>
+              <div class="flex items-center justify-between">
+                <span>群体主攻技基础投入 (0~20):</span>
+                <input id="rngSimPriAoe" type="range" min="0" max="20" value="20" class="w-28 accent-amber-500" />
+                <span id="lblSimPriAoe" class="text-[#e3c678] font-bold">20级</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span>单体终结技基础投入 (0~20):</span>
+                <input id="rngSimPriSingle" type="range" min="0" max="20" value="20" class="w-28 accent-amber-500" />
+                <span id="lblSimPriSingle" class="text-[#e3c678] font-bold">20级</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span>副专精辅助累计投入 (0~54):</span>
+                <input id="rngSimSecTotal" type="range" min="0" max="54" value="18" class="w-28 accent-amber-500" />
+                <span id="lblSimSecTotal" class="text-[#e3c678] font-bold">18点</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="plannerOutputCard" class="lg:col-span-7 p-4 bg-[#12100d] border border-[#4a3a26] space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第三章：装备与符文全图鉴 -->
+    <section id="sec-armory" class="hidden space-y-4">
+      <div class="ruin-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2b231b] pb-3">
+          <div>
+            <h2 class="gothic-title text-lg font-bold text-[#ebd9bc]">赫拉迪姆军械圣杯全书 2.4（20 符文之语 · 26 符文至33#萨德 · 32 暗金 · 3 大绿装套）</h2>
+            <p class="text-xs text-[#9c907e]">包含开荒期 2 孔符文之语至 TC87 终局圣物的完整底材限制、精确镶嵌顺序与词缀范围。</p>
+          </div>
+          <div id="armorySubFilter" class="flex flex-wrap gap-1.5 text-xs">
+            <button type="button" data-arm-tab="runewords" class="arm-tab-btn ruin-btn-active px-3 py-1 font-semibold">18 大符文之语</button>
+            <button type="button" data-arm-tab="uniques" class="arm-tab-btn ruin-btn px-3 py-1">32 件传世/原创暗金</button>
+            <button type="button" data-arm-tab="sets" class="arm-tab-btn ruin-btn px-3 py-1">3 大流派绿装套(13件)</button>
+            <button type="button" data-arm-tab="runes" class="arm-tab-btn ruin-btn px-3 py-1">38 阶词缀与 24 符文</button>
+          </div>
+        </div>
+
+        <div class="p-3 bg-[#1a140e] border-l-2 border-[#d4af37] text-xs text-[#dfd0b8]">
+          <strong>⚠ 符文之语防废底材三铁律</strong>：① 仅限<strong>普通白色 / 无形灰色 / 超强白色底材</strong>（蓝色魔法、黄色亮金、暗金与绿装带孔绝不生效！）；② <strong>底材总孔数必须严格等于符文颗数</strong>（如 4 孔精神不可镶在 5 孔幻化之刃上）；③ <strong>武器子类严格区分</strong>（橡树之心仅限 4 孔连枷锤类，剑类无效；无限仅限 4 孔长柄斧，长矛无效；镶错可用 15# 海尔洗空补救）。
+        </div>
+
+        <div id="armoryDatabaseBody"></div>
+      </div>
+    </section>
+
+    <!-- 第四章：25fps 帧率断点与破免交互计算器 -->
+    <section id="sec-calculator" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+        <!-- 左：25fps 帧率模拟器 -->
+        <div class="lg:col-span-7 ruin-card p-5 space-y-3.5">
+          <div class="border-b border-[#2b231b] pb-2">
+            <h2 class="gothic-title text-base font-bold text-[#ebd9bc]">25fps (40ms/Tick) 全专精离散帧率断点交互计算器</h2>
+            <p class="text-[#9c907e]">拖动下方滑块模拟你的装备面板，实时查看六大专精与米山的真实动作帧数及下一档所需数值。</p>
+          </div>
+          <div class="space-y-2.5 mono-num p-3 bg-[#12100d] border border-[#2c241c]">
+            <div class="flex items-center justify-between gap-3">
+              <span class="w-40">快速施法 (FCR):</span>
+              <input id="rngCalcFcr" type="range" min="0" max="210" value="105" class="flex-1 accent-amber-500" />
+              <span id="lblCalcFcr" class="w-16 text-right text-[#e3c678] font-bold">105%</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="w-40">攻击速度 (IAS):</span>
+              <input id="rngCalcIas" type="range" min="0" max="150" value="45" class="flex-1 accent-amber-500" />
+              <span id="lblCalcIas" class="w-16 text-right text-[#e3c678] font-bold">45%</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="w-40">打击恢复 (FHR):</span>
+              <input id="rngCalcFhr" type="range" min="0" max="150" value="60" class="flex-1 accent-amber-500" />
+              <span id="lblCalcFhr" class="w-16 text-right text-[#e3c678] font-bold">60%</span>
+            </div>
+          </div>
+          <div id="boxBreakpointSimTables" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 右：破免板与 1/5 信念减抗折算计算器 -->
+        <div class="lg:col-span-5 ruin-card p-5 space-y-3.5">
+          <div class="border-b border-[#2b231b] pb-2">
+            <h2 class="gothic-title text-base font-bold text-[#ebd9bc]">D2R 破免大板与 1/5 信念减抗推演器</h2>
+            <p class="text-[#9c907e]">精确还原「破免锁 95% → 信念/降抗 1/5 效率 → 装备减抗 100% 全额穿透」三段式结算。</p>
+          </div>
+          <div class="space-y-2.5 mono-num p-3 bg-[#12100d] border border-[#2c241c]">
+            <div class="flex items-center justify-between gap-2">
+              <span>怪物原始电抗:</span>
+              <input id="rngMonRes" type="range" min="40" max="135" value="115" class="w-36 accent-amber-500" />
+              <span id="lblMonRes" class="text-[#f87171] font-bold">115%</span>
+            </div>
+            <label class="flex items-center justify-between cursor-pointer pt-1">
+              <span>携带破电免板 (怪锁95% / 自身-72%):</span>
+              <input id="chkSimSunder" type="checkbox" checked class="accent-amber-500" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span>米山【无限】Lv.12 信念灵气 (-85%):</span>
+              <input id="chkSimInfinity" type="checkbox" checked class="accent-amber-500" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span>触发【降低抵抗】诅咒 (-41%):</span>
+              <input id="chkSimLowerRes" type="checkbox" class="accent-amber-500" />
+            </label>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span>装备直接减敌电抗 (格里风/新月等):</span>
+              <input id="rngSimPierce" type="range" min="0" max="75" value="25" class="w-28 accent-amber-500" />
+              <span id="lblSimPierce" class="text-[#7dd3fc] font-bold">-25%</span>
+            </div>
+          </div>
+          <div id="boxSunderMathResult" class="p-3.5 bg-[#15120e] border border-[#4a3a26] space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第五章：赫拉迪姆工坊公式与红门三魔神机制 -->
+    <section id="sec-endgame" class="hidden space-y-4 text-xs">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- 左：Lv.93 橙色手工项链交互测算器 + 1d6 方块打孔概率表 -->
+        <div class="lg:col-span-6 ruin-card p-5 space-y-3.5">
+          <h2 class="gothic-title text-base font-bold text-[#f59e42] border-b border-[#2b231b] pb-2">Lv.93 橙色手工施法者项链 (2/20 神链) 等级公式计算器</h2>
+          <div class="p-3 bg-[#12100d] border border-[#2d251c] space-y-2 mono-num">
+            <div class="flex items-center justify-between gap-2">
+              <span>当前角色等级 (clvl):</span>
+              <input id="rngCraftClvl" type="range" min="1" max="99" value="93" class="w-40 accent-amber-500" />
+              <span id="lblCraftClvl" class="text-[#f59e42] font-bold">Lv.93</span>
+            </div>
+            <div id="boxCasterCraftFormulaOut" class="pt-1 text-[#dfd0b8] space-y-1"></div>
+          </div>
+
+          <h3 class="gothic-title text-sm font-bold text-[#e2cfa9] pt-2">赫拉迪姆方块 1d6 随机打孔数学期望表（仅限普通白/无形灰 0 孔底材）</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse mono-num text-[11px]">
+              <thead>
+                <tr class="bg-[#1b1611] border-b border-[#3a3024] text-[#d8c39e]">
+                  <th class="p-2">代表底材</th>
+                  <th class="p-2">底材上限</th>
+                  <th class="p-2">1d6 截断机制</th>
+                  <th class="p-2">满孔概率</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#241e18] text-[#b3a592]">
+                <tr><td class="p-2">君主盾 / 水晶剑 / 巨长斧</td><td class="p-2">最大 4 孔</td><td class="p-2">掷出 4、5、6 均截断得 4 孔</td><td class="p-2 text-emerald-300 font-bold">3/6 = 50.0%</td></tr>
+                <tr><td class="p-2">法师铠甲 / 权冠</td><td class="p-2">最大 3 孔</td><td class="p-2">掷出 3、4、5、6 均得 3 孔</td><td class="p-2 text-emerald-300 font-bold">4/6 = 66.7%</td></tr>
+                <tr><td class="p-2">幻化之刃 (悔恨/CTA底材)</td><td class="p-2">最大 5 孔</td><td class="p-2">掷出 5、6 得 5 孔 (掷出4可做精神)</td><td class="p-2 text-amber-300 font-bold">2/6 = 33.3%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 右：红门三魔神、地表超级暗黑与软硬核撤离规则 -->
+        <div class="lg:col-span-6 ruin-card p-5 space-y-3.5">
+          <h2 class="gothic-title text-base font-bold text-[#e86b6b] border-b border-[#2b231b] pb-2">终局红门三魔神、地表暗黑与 15 层深渊生存法则</h2>
+          <div class="space-y-2.5 text-[#b5a794]">
+            <div class="p-3 bg-[#12100d] border border-[#3a2422] space-y-1">
+              <div class="font-bold text-[#f2b6b2]">1. 混沌崔斯特瑞姆 (Uber Tristram) 攻坚三要素</div>
+              <p>· <strong>收集钥匙与器官</strong>：刷女伯爵掉【恐惧之钥】、召唤者掉【憎恨之钥】、尼拉塞克掉【毁灭之钥】→ 工坊开启三道次级红门收集暗黑之角、巴尔之眼、墨菲斯托之脑。</p>
+              <p>· <strong>溢出电抗防秒杀</strong>：超级墨菲斯托自带 <strong>Lv.20 信念审判光环 (-125% 抗性剥离)</strong>！若你的未截断总堆叠电抗不足 200%，面板电抗会瞬间跌入负数被闪电秒杀。</p>
+              <p>· <strong>撕裂伤口断自愈</strong>：红门魔神拥有恐怖的每秒百分比生命自愈，必须穿戴或利用死灵/影武/米山附带的<strong>撕裂伤口 (Open Wounds)</strong> 锁死其回血并配合<strong>压碎性打击 (CB)</strong> 削血，通关必掉唯一 1×2 <strong>【地狱火炬 (+3专精/+12~20属性/+12~20全抗)】</strong>！</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#352a3b] space-y-1">
+              <div class="font-bold text-[#d2b4f8]">2. 地表超级暗黑 (Diablo Clone) 与唯一毁灭小符</div>
+              <p>恐怖地带精英推进世界事件进度满 100%，或在行囊检视暗金戒指<strong>【乔丹之石 (SoJ)】</strong>点击「★ 献祭乔丹之石召唤地表超级暗黑」，击败必掉唯一 1×1 <strong>【毁灭小护身符 (+1全技能/+12~20属性/+12~20全抗/+5~10%MF与经验)】</strong>。</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#3d3324] space-y-1.5">
+              <div class="font-bold text-[#f0d58c]">3. 打破「米山垄断」：四大异构契约随从体系与最优职业搭配</div>
+              <p>· <strong>A1 修女游侠·艾莲娜 (后排弓弩 · 22%低仇恨+30%闪避)</strong>：可持【4孔眼光弓】或【信心弓(全队狂热)】，切「内视破甲」赋予全队 <strong>+18% 致命暴击与 -15% 怪物的物抗</strong>，最契合苦修狂战、影武刺客与前排已有兽群的召唤流。</p>
+              <p>· <strong>A2 沙漠枪兵·米山 (前排长柄 · 68%仇恨)</strong>：持【无限】提供信念破免，但前排承伤压力大，最契合中近程元素法系（雷暴/圣盾）。</p>
+              <p>· <strong>A3 铁狼法师·艾苏尔 (中排剑盾法卫 · 吃FCR档位)</strong>：可持【新月剑(-35%敌抗)】或【寂静骨钟杖】，「军团附魔」给全团 <strong>+45% 召唤统御与 +16% 双专精谐振</strong>，「寒冰圣铠」给主角 <strong>+5% 最大抗性上限与 +10% 物免</strong>（死灵/德鲁伊/专家HC首选）。</p>
+              <p>· <strong>A5 亚瑞特重卫·科力克 (重装血牛 · 1.45倍血+82%强嘲讽)</strong>：可持 5 孔幻化之刃【悔恨】或【暮光裁决】，「破甲战嚎」直接<strong>削减全场怪物 22% 攻击伤害</strong>，「先祖血誓」给主角 +25% 最大生命，是后排脆皮弓马游侠与 200FCR 玻璃大炮的最强保镖！</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#2c251d] space-y-1">
+              <div class="font-bold text-[#e3c678]">4. 文字/帧轴三系机动赛道：《谜团》空间折跃 vs《刚毅》高跑顺劈 vs《背信》暗影切后排</div>
+              <p>· <strong>空间折跃系（《谜团》/ 法系 / 副手《娜吉69发聚气杖》或基德黑市《卓格南33发传送杖》）</strong>：解锁远征地图<strong>「✦ 传送越层折跃 (D(n)→D(n+2))」</strong>与巡航<strong>「✦ 斩首金怪跳小怪」</strong>；Gambit 自动触发<strong>「相位牵引」</strong>把残血随从拽出包围圈清空全场怪物攻击读条；跨波飞图耗时自动读取 <strong>I/II 套武器栏中更高一档的 FCR（最快7帧）</strong>！</p>
+              <p>· <strong>高跑冲锋系（FRW · 刚毅/隐秘/猎神套）与暗影突袭系（背信/巴特克）</strong>：高跑赋予远程游侠<strong>风筝推条（怪物附加追击空帧）</strong>与近战<strong>击杀溢出伤害破阵顺劈</strong>；暗影突袭则无视前排侍从直锁首领打出 <strong>2.15 倍破甲背刺</strong>。搭配单孔 <strong>5/5 彩虹刻面 / 40/15 红白宝珠</strong> 与 <strong>1PP~8PP 动态恐怖地带</strong>，构筑百花齐放！</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#3a4a2c] space-y-1">
+              <div class="font-bold text-[#bef264]">5. 五系抗性/防御闪避真实结算、🐄秘密奶牛关与四精华【赦免徽章】</div>
+              <p>· <strong>五系分流与防御命中率 (CtH)</strong>：8 大专精各自对应<strong>电/火/冰/物/魔毒</strong>独立破免通道与自适应破免大板，主角四系抗性（含安头 -30% 火抗、信念剥离与溢出堆叠）及<strong>总防御力物理偏斜闪避</strong>、死灵<strong>眼光/无限/狂热钢铁石魔</strong>全量接入 25fps 帧结算！</p>
+              <p>· <strong>哞哞牧场与终局洗点</strong>：通关 D15 巴尔解锁<strong>「🐄 秘密奶牛关」</strong>（5波高密狂牛+牛魔王，专产 3~4 孔执政官/君主盾/无形巨长斧与彩虹刻面）；地狱首领掉落四色精华熔铸<strong>【赦免徽章】</strong>无限洗点，符文抽屉支持<strong>「⚡保留2枚一键合阶」</strong>！</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#5c482c] space-y-1">
+              <div class="font-bold text-[#f3dc99]">6. 三主题全 UI 联动换肤与开源商用字体矩阵（游戏内按 [G] / 顶栏右侧即刻切换）</div>
+              <p>· <strong>100% 开源可商用（SIL OFL 1.1）</strong>：<strong>纯文字哥特</strong>（思源宋 Heavy + 更纱/思源等宽黑体 + Cinzel + 1px 黑描边 `#C7B377` 暗金微光） · <strong>FC 8-Bit 像素</strong>（Fusion Pixel 12px 严格整数点阵 + Press Start 2P + NES 双线白金窗框） · <strong>八方风 HD-2D 剧场</strong>（霞鹜文楷 Bold + Cormorant Garamond + 羊皮纸暗角与关键剧情打字机卷轴）！</p>
+              <p>· <strong>小窗口与横屏铁律</strong>：全主题装备词缀锁定 <strong>≥12~13px 下限、1.34 黄金紧凑行高与 Tabular 等宽数字</strong>，一屏完整展示 12 词条传奇暗金且左右对比零跳字！</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#4a3c22] space-y-1">
+              <div class="font-bold text-[#f7d97e]">7. 金币飞轮、基德黑市赌博、双戒指槽与三难度首通赐福</div>
+              <p>· <strong>全链路产金与自动清包</strong>：刷怪、过滤器自动拆解、一键批量分解与离线推演均产出金币；在工坊第 8 页基德赌博台可开启<strong>「自动拆解非极品蓝黄(返25%金+粉尘)」</strong>无忧五连豪赌，且支持<strong>左右双戒指槽</strong>同时穿戴乔丹之石 + 布尔凯索婚戒 / 灰烬双生圣印！</p>
+              <p>· <strong>三难度章节首通永久赐福</strong>：在普通/噩梦/地狱首次击破 <strong>D5 获拉达曼特 +1 技能书</strong>、<strong>D10 获库拉斯特黄金鸟 +20 基础生命</strong>、<strong>D15 获安雅 +10% 永久全抗卷轴与 1 张拉苏克免材满孔券</strong>；战斗杀怪还会实时掉落腰带药水保障长线巡航续航，随从负伤支持 25fps 帧重整或卡夏金币立即买活！</p>
+            </div>
+
+            <div class="p-3 bg-[#12100d] border border-[#324a52] space-y-1">
+              <div class="font-bold text-[#7dd3fc]">8. 冰冻迟缓与无法冰冻、无形耐久/33#萨德博弈、鲜血橙装与绿装同套转换</div>
+              <p>· <strong>冰冻迟缓 vs 无法冰冻 (CBF) + 32#查姆/33#萨德终极符语</strong>：受冰冷精英或督瑞尔打击将陷入<strong>❄️冰冻迟缓（动作总帧数恶化 +35%）</strong>，穿戴<strong>【乌鸦之霜】、【韵律盾】或镶嵌【32# 查姆 Cham】</strong>可彻底免疫，或用 3 孔<strong>《瘟疫 Plague》</strong>净化灵气极速驱散并受击反挂降低抵抗！主角穿戴无形装备将随挥砍/受击损耗耐久（归零破损失效，<strong>随从穿戴无形 100% 零损耗</strong>），镶入<strong>【33# 萨德 Zod】</strong>或打造 6 孔无形巨神之刃/战枪<strong>《死亡呼吸 BotD》</strong>即获永不磨损与 1.5 倍无形面板爆发！</p>
+              <p>· <strong>三系手工橙装 + 同套绿装转换 + 洗大板/超蓝Gambit</strong>：工坊第 6 页现集齐<strong>施法者橙链 (8#Ral)</strong>、<strong>鲜血吸血橙戒 (12#Sol)</strong>、<strong>鲜血撕裂重扣带 (7#Tal)</strong> 与<strong>「同套绿装定向转换祭坛」</strong>（消耗重复绿装必出同家族缺失部位）；备用护身符匣支持<strong>「↻4尘三宝石洗1×3技能45命肉板」</strong>与一键拆尘，Gambit 新增<strong>自动瞬饮超蓝防燃蓝断档</strong>、上下移与一键恢复专精推荐链！</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const WIKI_MASTERIES = {
+      storm_sorcery: {
+        name: '雷暴元素', short: '雷暴', priv: '独立闪电帧率表 (117%/194% FCR) 与多段电弧折射',
+        skills: ['副手聚气·降低抵抗 (-41%~-61%全抗)', '静电立场 (25%百分比削血)', '连锁闪电 (高频多目标主攻)', '闪电束 (高上限单体穿刺)'],
+        bis: '主手【死亡深度/橡树之心】· 头盔【格里风之眼】· 胸甲【谜团/海蛇皮】· 副手【精神君主盾(156力)】· 腰带【蜘蛛之网】· 项链【Lv.93手工2/20橙链】· 戒指【乔丹之石】· 米山【无形无限巨长斧+安脸+刚毅】',
+        gambit: '#1 濒危喝大紫(42%) → #2 米山喂药(38%) → #3 免抗目标放降低抵抗 → #4 精英HP>55%放静电立场 → #5 敌≥2放连锁闪电 → #6 单体放闪电束'
+      },
+      necrotic_artifice: {
+        name: '死灵构装', short: '死灵', priv: '地面骸骨尸体资源池 + 永久吞噬真实装备铸造继承光环的【钢铁石魔】',
+        skills: ['衰老与降抗双咒 (破免+迟缓)', '剧毒新星·蚀骨 (范围百分比腐蚀)', '白骨之矛齐射 (贯穿全排+引爆骸骨)', '白骨之魂追猎 (高倍率单体噬魂)'],
+        bis: '主手【橡树之心】· 头盔【谐角之冠(军帽)】· 胸甲【谜团】· 副手【精神统盾】· 腰带【蜘蛛之网】· 钢铁石魔【吞噬眼光长柄获冥思光环】· 米山【无限巨长斧获信念光环】(双光环共存！)',
+        gambit: '#1 濒危喝大紫 → #2 免抗目标放衰老降抗双咒 → #3 精英HP>50%放剧毒新星 → #4 敌≥2贯射白骨之矛 → #5 单体放白骨之魂'
+      },
+      horadric_arcanist: {
+        name: '秘术学者', short: '秘术', priv: '奥术热量槽控温 [60..88] 超频直减 2 帧动作周期，满载触发全屏星落坍缩',
+        skills: ['赫拉迪姆破法印 (剥离元素壁垒)', '超频重力坍缩 (百分比重力压血)', '秘法星轨奔流 (紫金双螺旋扫荡)', '赫拉迪姆奥术弹 (高倍率定点轰击)'],
+        bis: '毕业套装流【塔·拉夏的外袍 5件满套（激活脚下金光环与全系减抗）】+【精神统盾】+【乔丹之石】；或散件 200% FCR 极限超频流（7帧-2帧=5帧极速倾泻）',
+        gambit: '#1 濒危喝大紫 → #2 免抗目标放赫拉迪姆破法印 → #3 精英HP>55%激发重力坍缩 → #4 敌≥2倾泻秘法星轨 → #5 单体放奥术弹'
+      },
+      zealot_penitent: {
+        name: '苦修狂战', short: '苦修', priv: '全技能 0 蓝耗狂怒近战体系 + 战后挖尸 (Find Item) 无视 NoDrop 独立二次抽 TC 战利品！',
+        skills: ['战斗狂嗥·破甲 (0蓝震碎护甲抗性)', '碎颅重劈·压碎 (0蓝跃击削血)', '亚瑞特旋风斩 (0蓝双刃群体绞杀)', '狂乱双刃连斩 (0蓝极速附悔恨绝对伤+CB+吸血)'],
+        bis: '主手【5孔幻化之刃·悔恨 Grief (+400绝对伤/+35%IAS/+25%CB)】· 头盔【年纪之冠】· 胸甲【刚毅 (+300%ED/+5%电抗上限)】· 副手【暴风之盾(物免盾)】· 腰带【雷神之力】· 项链【大君之怒】· 戒指【布尔凯索婚戒】',
+        gambit: '#1 濒危喝大紫 → #2 免抗放战斗狂嗥 → #3 精英HP>60%碎颅重劈 → #4 敌≥2亚瑞特旋风斩 → #5 单体狂乱双刃连斩'
+      },
+      holy_crusader: {
+        name: '圣盾祝锤', short: '圣盾', priv: '神圣之盾 75% 满格挡(2帧无硬直激荡螺旋祝锤) + 盾牌抗性×1.5 且抗性上限直提 85% + 每3击夹带必中神圣盾击(CB)',
+        skills: ['审判信念圣印 (圣光洞穿免抗)', '天堂之拳·天罚 (圣光雷霆削血)', '祝福之锤螺旋阵 (公转力场清场)', '神圣盾击 Smite (100%必中+压碎打击克星)'],
+        bis: '主手【橡树之心/悔恨】· 头盔【年纪之冠/军帽】· 胸甲【谜团】· 副手【撒卡兰姆使者(饰金盾)/流亡圣盾】· 腰带【蜘蛛之网/雷神】· 项链【马拉的万花筒】(凑 125% FCR 满档 9 帧祝锤)',
+        gambit: '#1 濒危喝大紫 → #2 免抗烙印审判圣印 → #3 精英HP>55%降天堂之拳 → #4 敌≥2祝福之锤螺旋阵 → #5 单体神圣盾击必中CB'
+      },
+      shadow_assassin: {
+        name: '影武陷阱', short: '影武', priv: '三球武学聚气连段终结 + 5 座独立雷光/亡者尸爆哨卫(召唤物享0反伤特权) + 影散未截断抗性 6:1 转物免(上限解锁60%)',
+        skills: ['魔影斗篷·蚀魂 (致盲并削解抗性)', '心灵震爆·苦痛 (震碎心智百分比削血)', '雷光亡者齐射 (驱动5座哨卫电弧+自动尸爆)', '虎击·双龙爪 (倾泻三球聚气多段撕裂+CB)'],
+        bis: '主手【巴特克的猛击(大师爪)/新月】· 头盔【格里风/年冠】· 胸甲【背信(+45%IAS/+影散)/谜团】· 副手【精神统盾/物免盾】· 腰带【蜘蛛之网】· 项链【大君/马拉】',
+        gambit: '#1 濒危喝大紫 → #2 免抗施放魔影斗篷 → #3 精英HP>55%引爆心灵震爆 → #4 敌≥2驱动雷光亡者哨卫齐射 → #5 单体虎击双龙爪'
+      },
+      valkyrie_ranger: {
+        name: '游侠猎手', short: '游侠', priv: '敏捷 1:1.6 直转远程增强伤害 (ED%) + 100% 穿刺折返箭袋 & 风之力击退迟滞 + 38% 无硬直闪避三连 + 前排金甲女武神先锋',
+        skills: ['内视与慢速箭阵 (-41%~-61%抗+迟滞弹道)', '冰冻爆裂箭·霜封 (25%百分比冻结崩解)', '多重箭扇面齐射 (100%穿刺二次折返清场)', '导引穿心箭·炮轰 (必中双倍致命暴击+击退+CB)'],
+        bis: '主手【4孔大院长之弓·信心 Faith(狂热光环) / 风之力 Windforce(击退)】· 头盔【格里风/年冠】· 胸甲【刚毅(+300%ED)】· 腰带【雷泽之尾(穿刺腰带+33%穿刺)】· 项链【大君之怒】· 戒指【乌鸦之霜/婚戒】',
+        gambit: '#1 濒危喝大紫 → #2 免抗激发内视慢速箭阵 → #3 精英HP>55%齐射冰冻爆裂箭 → #4 敌≥2多重箭扇面穿刺 → #5 单体导引穿心箭炮轰'
+      },
+      primal_druid: {
+        name: '荒野德鲁伊', short: '德鲁伊', priv: '橡木智者灵体图腾(全队最大生命乘算 +35%) + 狂狼×2与巨型灰熊活体兽群(主动扑挡分摊36%伤+撕裂断回血+灰熊震晕CB) + 极地飓风甲',
+        skills: ['蚀抗荆棘藤蔓 (撕裂抗性+刷新飓风甲)', '极地暴风·火山裂 (冰火风暴百分比削血)', '龙卷风群狼奔袭 (多道风涡+狂狼撕咬全场)', '狂怒灰熊·碎颅拍 (巨熊重拍30%~45%压碎CB+眩晕)'],
+        bis: '头盔【加尔的长发(传世狼头)】· 主手【橡树之心(HOTO)】· 胸甲【谜团】· 副手【精神统盾/暴风之盾】· 腰带【蜘蛛之网】· 项链【马拉/2-20手工橙链】· 米山【无限/死神丧钟】',
+        gambit: '#1 濒危喝大紫 → #2 免抗蔓延蚀抗荆棘藤蔓 → #3 精英HP>55%席卷极地暴风 → #4 敌≥2龙卷风群狼奔袭 → #5 单体号令灰熊碎颅重拍'
+      }
+    };
+
+    const WIKI_KEYSTONES = {
+      'storm_sorcery+necrotic_artifice': ['【骸骨避雷针】', '地面怪物尸体化为导电骨桩，每次施法自动折射次级闪电束'],
+      'storm_sorcery+horadric_arcanist': ['【超频雷暴矩阵】', '连锁闪电享受奥术谐振 +18% FCR 与额外 +15% 破免穿透'],
+      'storm_sorcery+zealot_penitent': ['【狂雷战吼导流】', '苦修战吼灌注雷云，最大生命 +18% 且电弧附带 15% 压碎打击'],
+      'storm_sorcery+holy_crusader': ['【圣光折跃电弧】', '获得副修圣光护盾 +35% 格挡率与 +15% 全抗，格挡瞬间瞬发新星'],
+      'storm_sorcery+shadow_assassin': ['【影袭感电诡雷】', '副修影散提供 +12% 额外物免，闪电命中自动埋设感电火花雷'],
+      'necrotic_artifice+storm_sorcery': ['【魂电导流魔像】', '本体电弧为钢铁石魔充能，石魔普攻附带 +680 范围电击新星'],
+      'necrotic_artifice+horadric_arcanist': ['【秘银构装核心】', '钢铁石魔镀上赫拉迪姆秘银层，攻速提升 35% 且本体享奥术回蓝'],
+      'necrotic_artifice+zealot_penitent': ['【荆棘血誓构装】', '钢铁石魔继承狂热攻速与荆棘反伤，前排压碎率 +20% CB'],
+      'necrotic_artifice+holy_crusader': ['【圣光祝福铁魔】', '钢铁石魔披挂撒卡兰姆圣纹，全队共享祈祷护盾与 +15% 全抗'],
+      'necrotic_artifice+shadow_assassin': ['【淬毒刃甲尸爆】', '钢铁石魔重击必挂撕裂伤口断回血，且尸爆附带暗影穿透'],
+      'horadric_arcanist+storm_sorcery': ['【星落电弧坍缩】', '热量达满载倾泻时触发全屏奥术星落电爆并重置热量'],
+      'horadric_arcanist+necrotic_artifice': ['【魂火虹吸反应堆】', '汲取地面骸骨维持 [60..88] 超频温区，并生成骸骨护甲吸收重击'],
+      'horadric_arcanist+zealot_penitent': ['【沸血熔炉超载】', '超频期间蓝耗大幅降低，星落倾泻附带物理粉碎震波'],
+      'horadric_arcanist+holy_crusader': ['【圣曜星轨棱镜】', '超频温区额外赋予 +15% 全抗与圣光折射护盾'],
+      'horadric_arcanist+shadow_assassin': ['【虚空暗影坍缩】', '副修影散提供 +12% 物免，星轨命中施加暗影易伤印记'],
+      'zealot_penitent+storm_sorcery': ['【雷霆狂怒战斧】', '0蓝狂乱挥砍每次命中激发连锁雷暴电弧'],
+      'zealot_penitent+necrotic_artifice': ['【掘墓嗜血狂战】', '击杀产尸并触发战后挖尸双抽 TC，汲取尸魂恢复生命'],
+      'zealot_penitent+horadric_arcanist': ['【奥术狂热符文刃】', '攻速与 FCR 双向折算提速，普攻附带秘法破甲'],
+      'zealot_penitent+holy_crusader': ['【撒卡兰姆狂热战神】', '兼具苦修 0 蓝双抽掉落与圣光 +15% 全抗护体，红门站撸无忧'],
+      'zealot_penitent+shadow_assassin': ['【影刃撕裂狂袭】', '获得影散 +12% 额外物免，双刃连斩必挂撕裂伤口锁死魔神回血'],
+      'holy_crusader+storm_sorcery': ['【天罚雷霆祝锤】', '螺旋祝锤附带 -18% 敌人闪电抗性穿透，格挡瞬发天堂雷光'],
+      'holy_crusader+necrotic_artifice': ['【圣骨赎罪壁垒】', '净化地面骸骨恢复全队生命并强化祝锤穿透伤害'],
+      'holy_crusader+horadric_arcanist': ['【超频星轨祝锤阵】', '额外 +20% FCR 轻松满档 9 帧，同时在场螺旋祝锤上限提升至 7 枚！'],
+      'holy_crusader+zealot_penitent': ['【神圣狂热碎颅锤】', '神圣盾击压碎性打击率提升至 50% CB，红门魔神血条蒸发器'],
+      'holy_crusader+shadow_assassin': ['【圣影不灭壁垒】', '85% 抗性上限 + 75% 满格挡 + 影散 +12% 物免，专家级 HC 最硬铁壁'],
+      'shadow_assassin+storm_sorcery': ['【极电雷光哨卫阵】', '5 座雷光哨卫额外获得 -20% 敌电抗穿透，清屏效率质变'],
+      'shadow_assassin+necrotic_artifice': ['【亡者连环尸爆网】', '亡者守卫引爆尸体伤害提升至 32% 最大生命，且每次尸爆返还 1 颗武学聚气球！'],
+      'shadow_assassin+horadric_arcanist': ['【超频机关哨卫】', '+22% FCR 且 5 座哨卫齐射冷却周期缩短 20%'],
+      'shadow_assassin+zealot_penitent': ['【五连狂龙破甲踢】', '三球终结技进化为 5 段双龙爪连踢，每踢独立判定 35% 压碎打击 CB！'],
+      'shadow_assassin+holy_crusader': ['【圣影幻身宗师】', '影散 60% 物免上限叠副修圣盾 +15% 全抗与格挡，攻守兼备'],
+      'storm_sorcery+valkyrie_ranger': ['【穿刺雷鹰导引弧】', '闪电束获得 100% 穿刺与 18% 无硬直闪避，暴击追加导引电箭'],
+      'storm_sorcery+primal_druid': ['【极地雷暴橡木核】', '橡木智者赋予全队 +15% 最大生命，极地飓风甲迟缓近身恶魔'],
+      'necrotic_artifice+valkyrie_ranger': ['【骨矛穿刺猎杀阵】', '白骨之矛享游侠穿刺折返，女武神与钢铁石魔双前排并肩作战'],
+      'necrotic_artifice+primal_druid': ['【冥界万兽死灵王】', '钢铁石魔 + 荒野灵狼 + 橡木图腾(+15%全队生命) + 米山五路大军围殴'],
+      'horadric_arcanist+valkyrie_ranger': ['【星轨穿云棱镜弓】', '超频奥术弹获得游侠穿刺与 18% 无硬直侧闪，不断施法前摇'],
+      'horadric_arcanist+primal_druid': ['【星辰古树恒温界】', '橡木图腾 +15% 生命上限，热量超频时飓风甲自动卷起奥术龙卷风'],
+      'zealot_penitent+valkyrie_ranger': ['【飞斧穿心掠夺者】', '0蓝狂乱连斩附带双倍致命暴击与 18% 闪避残影，挖尸高变率提升'],
+      'zealot_penitent+primal_druid': ['【太古狂熊不灭血牛】', '战斗体制 BO 与橡木智者(+15%生命)双重乘算叠血，站撸红门'],
+      'holy_crusader+valkyrie_ranger': ['【神圣穿刺十字弩骑】', '75% 圣盾格挡叠加 18% 游侠无硬直侧闪，螺旋祝锤享致命暴击'],
+      'holy_crusader+primal_druid': ['【撒卡兰姆古树圣卫】', '85% 抗性上限 + 75% 格挡 + 橡木图腾 +15% 生命，HC 终极不死铁壁'],
+      'shadow_assassin+valkyrie_ranger': ['【暗影飞镖穿刺哨卫】', '5 座哨卫射线获得穿刺暴击增幅，影散 60% 物免叠 18% 闪避'],
+      'shadow_assassin+primal_druid': ['【腐林狼影尸爆宗师】', '灵狼撕咬造尸并挂撕裂伤口，瞬间引爆 5 座亡者守卫连环尸爆'],
+      'valkyrie_ranger+storm_sorcery': ['【天罚雷霆穿刺弓(电马)】', '每支穿刺箭在贯穿路径上炸开连锁闪电弧，享 -18% 敌电抗穿透'],
+      'valkyrie_ranger+necrotic_artifice': ['【蚀骨死神穿心箭】', '穿刺排箭附带衰老破甲诅咒，击杀骸骨化为骨墙阻截恶魔突进'],
+      'valkyrie_ranger+horadric_arcanist': ['【相位超频机关神弓】', '+22% 攻速折算直冲 7 帧极速排箭与无限回蓝箭袋，扇面洗地'],
+      'valkyrie_ranger+zealot_penitent': ['【风之力狂热重炮弓】', '穿刺箭获得双倍暴击与 +20% 压碎打击 CB，风之力击退令首领寸步难行'],
+      'valkyrie_ranger+holy_crusader': ['【女武神圣光裁决弓】', '前排女武神披挂撒卡兰姆圣光，全队 +15% 全抗并附神圣破防'],
+      'valkyrie_ranger+shadow_assassin': ['【淬毒暗影穿云猎手】', '享影散 +12% 物免，导引穿心箭必挂撕裂伤口锁死红门魔神回血'],
+      'valkyrie_ranger+primal_druid': ['【丛林兽王神射(动物园弓马)】', '女武神+灵狼兽群+米山三重肉盾护驾，橡木+15%生命，后排100%穿刺机关枪安逸输出'],
+      'primal_druid+storm_sorcery': ['【九天雷暴飓风德】', '极地龙卷风裹挟连锁雷暴，享 -18% 敌抗穿透清扫全屏'],
+      'primal_druid+necrotic_artifice': ['【荒野万兽死灵统帅】', '橡木+35%血 + 狂狼灰熊产尸引爆自然尸爆，召唤群共享骸骨装甲'],
+      'primal_druid+horadric_arcanist': ['【星界古树龙卷风】', '+22% FCR 直冲 8 帧极速龙卷风档位，狼熊扑咬享秘银附魔'],
+      'primal_druid+zealot_penitent': ['【狂吼灰熊兽神团】', '狂狼与巨熊继承狂热攻速与 +25% 压碎 CB，碎颅重拍秒杀魔神'],
+      'primal_druid+holy_crusader': ['【圣树庇护万兽骑】', '橡木+35%生命叠副修圣盾 +15% 全抗与格挡，人兽全员坚不可摧'],
+      'primal_druid+shadow_assassin': ['【暗影毒狼撕裂群】', '兽群分摊 36% 伤害 + 影散 12% 物免，狂狼扑咬 100% 挂撕裂断回血'],
+      'primal_druid+valkyrie_ranger': ['【森林猎神兽群齐射】', '女武神与巨型灰熊双巨兽镇守前线，狼獾之心强化全队穿刺暴击']
+    };
+
+    const WIKI_RUNEWORDS = [
+      { name: '隐秘 (Stealth)', tier: 'Lv.1 开荒神甲', base: '2 孔普通/超强胸甲', seq: '7# 塔尔 (Tal) + 5# 爱斯 (Eth)', stats: '+25% 快速施法 (FCR) · +25% 打击恢复 (FHR) · +20% 法力再生 · +30% 毒抗' },
+      { name: '知识 (Lore)', tier: 'Lv.15 开荒头冠', base: '2 孔普通/超强头盔/头环', seq: '9# 欧特 (Ort) + 12# 索尔 (Sol)', stats: '+1 所有技能 · +30% 闪电抗性 · +5% 物理减伤 · +35 最大法力' },
+      { name: '韵律 (Rhyme)', tier: 'Lv.18 开荒防冰盾', base: '2 孔普通/超强盾牌', seq: '13# 夏 (Shael) + 5# 爱斯 (Eth)', stats: '+25% 所有抗性 · 无法冰冻 (CBF) · +20% 打击恢复 (FHR) · +25% MF · +15% 法力再生' },
+      { name: '精神 (Spirit)', tier: '中期法系核心', base: '4 孔剑 / 4 孔盾牌 (君主盾/圣盾)', seq: '7# 塔尔 + 10# 书尔 + 9# 欧特 + 11# 安姆', stats: '+2 所有技能 · +25%~35% FCR · +55% FHR · +89~112 法力' },
+      { name: '眼光 (Insight)', tier: '米山/铁魔回蓝核', base: '4 孔长柄武器 (巨长斧等)', seq: '8# 拉尔 + 7# 塔尔 + 9# 欧特 + 12# 索尔', stats: '赋予 Lv.12~17 冥思灵气(4倍回蓝) · +35% FCR · +200%~260% 增强伤害' },
+      { name: '新月 (Crescent Moon)', tier: '平民破电免利器', base: '3 孔剑 / 3 孔长柄', seq: '13# 夏 (Shael) + 22# 乌姆 (Um) + 3# 特尔 (Tir)', stats: '-35% 敌人闪电抗性(破免后100%全额生效) · +20% 攻速 · +180%~220% 增伤' },
+      { name: '背信 (Treachery)', tier: '米山/刺客高攻速甲', base: '3 孔胸甲 / 米山重甲', seq: '13# 夏 (Shael) + 10# 书尔 (Thul) + 18# 科/20#', stats: '+45% 攻击速度 (IAS) · +20% FHR · 触发影散提供全抗与 15% 物免' },
+      { name: '橡树之心 (HOTO)', tier: '法系全能毕业武', base: '4 孔连枷 (锤类限定，剑类不可！)', seq: '18# 科 (Ko) + 26# 伐克斯 (Vex) + 21# 普尔 (Pul) + 10# 书尔 (Thul)', stats: '+3 所有技能 · +40% FCR · +30%~40% 所有抗性 · +75 最大法力' },
+      { name: '战争召唤 (CTA)', tier: '全职业血蓝倍增器', base: '5 孔幻化之刃/连枷/长柄', seq: '11# 安姆 + 8# 拉尔 + 23# 马尔 + 24# 伊司特 + 27# 欧姆', stats: '+1 所有技能 · +2~6 战斗体制 (大幅百分比乘算最大生命与法力) · +40% IAS' },
+      { name: '悔恨 (Grief)', tier: '物理近战第一神兵', base: '5 孔幻化之刃 (永不磨损)', seq: '5# 爱斯 + 3# 特尔 + 28# 罗 (Lo) + 23# 马尔 + 8# 拉尔', stats: '伤害 +340~400 (无视武器底伤直加绝对伤) · +30%~40% IAS · +25% 压碎打击' },
+      { name: '刚毅 (Fortitude)', tier: '物理与米山毕业甲', base: '4 孔胸甲 / 米山重甲 / 武器', seq: '1# 艾尔 + 12# 索尔 + 14# 多尔 + 28# 罗 (Lo)', stats: '+300% 增强伤害 (ED) · +200% 增强防御 · +25~30% 全抗 · +5% 最大电抗上限 · +125 生命' },
+      { name: '流亡 (Exile)', tier: '圣盾红门不死盾', base: '4 孔撒卡兰姆圣盾/君主盾', seq: '26# 伐克斯 + 27# 欧姆 + 24# 伊司特 + 14# 多尔', stats: '+2 所有技能 · +220%~260% 增强防御 · +5% 最大电抗上限 · 15% 生命偷取' },
+      { name: '无限 (Infinity)', tier: '法系终极破免长柄', base: '4 孔无形巨长斧 (长矛不可！)', seq: '30# 贝 (Ber) + 23# 马尔 + 30# 贝 (Ber) + 24# 伊司特', stats: '赋予 Lv.12 信念灵气 (-85%敌全抗) · -45%~55% 敌电抗 · +40% 压碎打击 CB · +300% ED' },
+      { name: '信心 (Faith)', tier: '游侠/召唤终极神弓', base: '4 孔大院长之弓 / 九头蛇弓', seq: '27# 欧姆 (Ohm) + 31# 乔 (Jah) + 18# 科 (Ko) + 14# 多尔 (Dol)', stats: '赋予 Lv.15 狂热灵气(全队+35%IAS/+288%ED) · +2 所有技能 · +330% 增伤 · +15% 全抗' },
+      { name: '群星箭匣 (Astral Quiver · 原创)', tier: '游侠副手神筒', base: '3 孔猎鹰穿甲箭袋 (副手槽)', seq: '13# 夏 (Shael) + 18# 科 (Ko) + 22# 乌姆 (Um)', stats: '+35% 攻击速度 (IAS) · +35% 穿刺攻击 · +20% 致命双倍暴击 · +22% 全抗' },
+      { name: '百兽盟约 (Pact of the Pack · 原创)', tier: '召唤统御圣典', base: '3 孔古树骸骨魂匣 / 召唤法杖', seq: '21# 普尔 (Pul) + 22# 乌姆 (Um) + 24# 伊司特 (Ist)', stats: '+2 所有技能 · +85%~105% 召唤构装与兽群统御 · +30% 全抗 · +45% MF' },
+      { name: '暮光裁决 (Perpetual Dusk · 原创)', tier: '70/30双专精武甲', base: '4 孔剑 / 弓弩 / 长柄 / 胸甲', seq: '26# 伐克斯 + 28# 罗 + 23# 马尔 + 12# 索尔', stats: '+2 所有技能 · +270~310% ED · +28~35% 双专精基石谐振 · +24% 致命暴击 · +35% 撕裂流血' },
+      { name: '谜团 (Enigma)', tier: '庇护所终极圣甲', base: '3 孔法师铠甲/执政官铠甲 (切勿用4孔)', seq: '31# 乔 (Jah) + 6# 伊司 (Ith) + 30# 贝 (Ber)', stats: '+2 所有技能 · +1 传送 (全职业 Oskill) · +750~775 防御 · +45~65 力量(轻松够156穿统盾) · +65~95% MF' },
+      { name: '死亡呼吸 (Breath of the Dying)', tier: '无形不灭物理巅峰', base: '6 孔无形巨神之刃 / 6 孔无形战枪', seq: '26# 伐克斯 + 15# 海尔 + 1# 艾尔 + 3# 特尔 + 33# 萨德 (Zod) + 5# 爱斯', stats: '永不磨损 (无形1.5倍底伤零损耗) · +350%~400% ED · +60% IAS · 12%~15% 吸血 · +30 力量' },
+      { name: '瘟疫 (Plague)', tier: '净化降抗秘刃', base: '3 孔符文爪 / 剑 / 法杖 (主角/A3铁狼/A5重卫)', seq: '32# 查姆 (Cham) + 13# 夏 (Shael) + 22# 乌姆 (Um)', stats: '赋予 Lv.15 净化灵气(冰冻/诅咒缩减65%) · 受击35%触发降低抵抗 · +1~2 全技能 · -23% 敌抗 · 25% 撕裂流血' }
+    ];
+
+    const WIKI_UNIQUES = [
+      ['眼球 (The Oculus)', '涡流水晶', '+3 法师技能 · +30% FCR · +20% 全抗 · +50% MF'],
+      ['死亡深度 (Death\'s Fathom)', '次元碎片 (TC87)', '+3 法师技能 · +20% FCR · -18%~25% 敌电抗 · +30~40% 电/火抗'],
+      ['艾丝屈塔的脾气 (脾气棒)', '涡流水晶', '+3 法师技能 · +40% FCR · -12%~20% 敌电抗 · +30 法力'],
+      ['巴特克的猛击 (大师爪)', '符文爪', '+2 全技能 · +25% FCR · +30% FHR · +170~200% ED · +20% CB'],
+      ['死神的丧钟 (米山物理武)', '巨长斧', '+190~240% ED · +35% IAS · +25% CB · 触发衰老破物免'],
+      ['谐角之冠 (军帽 Shako)', '军帽', '+2 全技能 · 10% 物理减伤 · +50% MF · +110~140 生命与法力'],
+      ['格里风之眼 (Griffon\'s Eye)', '权冠 (TC87)', '+1 全技能 · +25% FCR · -15%~20% 敌电抗'],
+      ['年纪之冠 (年冠 CoA)', '头冠 (TC87)', '+1 全技能 · +30% FHR · 10%~15% 物理减伤 · +20~30% 全抗'],
+      ['安达利尔的面貌 (安脸)', '恶魔头盖骨(米山)', '+2 全技能 · +20% IAS · 8%~10% 吸血 · (注意 -30% 火抗短板)'],
+      ['吉永之脸 (CB攻坚头)', '恶魔头盖骨(米山)', '+35% 压碎性打击 (CB) · +30% FHR · +15 力量'],
+      ['蛇魔法师之皮 (海蛇皮)', '古龙皮', '+1 全技能 · +30% FCR · +20%~35% 全抗'],
+      ['泰瑞尔的力量 (圣杯终极TC87)', '神圣盔甲', '+1 全技能 · +20~30% 全抗 · +25~30 力量 · 12% 物理减伤 · 永不磨损'],
+      ['暴风之盾 (物免盾)', '君主盾', '35% 物理伤害减少 (物免核心) · +60% 冰抗 · +25% 电抗 · +30 力量'],
+      ['撒卡兰姆使者 (饰金盾 HoZ)', '撒卡兰姆盾', '+2 全技能 · +50% 所有抗性 · +25% FHR · +20 力量'],
+      ['蜘蛛之网 (技能腰带)', '蜘蛛网腰带', '+1 全技能 · +20% FCR · +55 最大法力'],
+      ['雷神之力 (电鬼克星腰)', '蜘蛛网腰带', '+10% 最大电抗上限 · +25% 电抗 · +20 力量 · +45 生命'],
+      ['马拉的万花筒', '项链', '+2 全技能 · +20%~30% 所有抗性 · +25 生命'],
+      ['大君之怒 (物理项链)', '项链', '+1 全技能 · +20% 攻击速度 (IAS) · +35% 电抗 · +20% CB'],
+      ['乔丹之石 (SoJ)', '戒指', '+1 全技能 · +120 最大法力 · +25% 法力再生 · (可献祭召唤地表超级暗黑)'],
+      ['布尔凯索之戒 (婚戒)', '戒指', '+1 全技能 · +55 最大生命 · 5% 生命偷取'],
+      ['乌鸦之霜', '戒指', '+35% 冰抗 · +40 法力 · +15% FHR · 无法被冰冻'],
+      ['风之力 (Windforce · TC87神弓)', '九头蛇弓', '+250% ED · +40% IAS · +35% 穿刺 · +25% 压碎与击退 · 8% 吸血 · +35 力量'],
+      ['雷泽之尾 (穿刺腰带 Razortail)', '蜘蛛网腰带', '+33% 穿刺攻击(配合游侠直达100%穿刺) · +35% ED · +15% IAS · +45 生命'],
+      ["加尔的长发 (Jalal's Mane · 狼头)", '天空之灵(德鲁伊)', '+2 全技能 · +30% FHR · +30% 所有抗性 · +20 力量 · +65 法力'],
+      ['裂隙织命箭袋 (原创游侠副手)', '猎鹰穿甲箭袋(副手)', '+1 全技能 · +35% 穿刺 · +30% IAS · +22% 致命暴击 · +25% 双专精基石谐振'],
+      ['万兽古树魂匣 (原创召唤副手)', '古树骸骨魂匣(副手)', '+2 全技能 · +80~100% 召唤构装与兽群统御 · +25% FCR · +28~35% 全抗 · Lv.13 冥思灵气'],
+      ['赫拉迪姆末日机括弩 (原创重弩)', '连发重弩', '+260~300% ED · +45% IAS · +25% 压碎 CB · +45% 撕裂流血断自愈 · -18~24% 敌抗'],
+      ['寂静骨钟图腾杖 (原创统御杖)', '焦木图腾杖', '+3 全技能 · +90~115% 召唤构装与兽群统御 · +30% FCR · -15~20% 敌抗穿透'],
+      ['灰烬双生圣印 (原创双专精戒)', '黑曜裂隙指环', '+1 全技能 · +30~38% 双专精基石谐振 · +15% FCR · +15% IAS · +18% 全抗'],
+      ['世界之石断片扣带 (原创重腰)', '秘银战术扣带', '12% 物理减伤 · +5% 最大抗性上限 · +20% 致命暴击 · +25% FHR · +75 生命'],
+      ['余烬先知之冠 (原创暴击法冠)', '权冠 (TC87)', '+2 全技能 · +25% FCR · +24% 致命双倍暴击 · +25% 双专精基石谐振 · +20% 全抗'],
+      ['冥河审判破城枪 (原创米山枪)', '冥河破城战枪', '+290~330% ED · +40% IAS · +35% 压碎 CB · +55% 撕裂流血 · 10% 吸血']
+    ];
+
+    const WIKI_TAL_RASHA = [
+      ['塔·拉夏的警惕之眼 (法球)', '+2 法师技能 · +20% FCR · +57 生命 · +77 法力 | [≥2件绿字] +1 全技能 · -15% 敌电抗'],
+      ['塔·拉夏的赫拉迪克纹章 (面具)', '10% 生命偷取 · +15% 全抗 · +60 生命 · +30 法力'],
+      ['塔·拉夏的守护 (7+ 漆甲 · TC84)', '+400 防御 · +40% 全抗 · +88% MF | [≥2件绿字] +10% FCR'],
+      ['塔·拉夏的判决 (绿项链)', '+2 法师技能 · +33% 电抗 · +50 生命 · +42 法力 | [≥4件绿字] +10% FCR'],
+      ['塔·拉夏的纤细衣服 (织网腰带)', '+37% MF · +20 敏捷 · +30 法力 | [≥3件绿字] +10% FCR'],
+      ['★ 塔·拉夏 5 件满套金光圣环', '2件:+25%回蓝 | 3件:+65%MF/+15%FHR | 4件:+25%FHR/+10%物免 | ★5件满套:+3全技/+150生命/+50%全抗 + 舞台金色圣环！'],
+      ['【原创套装 II】暮光猎神之羽 (4件：穿云弓+白羽箭匣+影袭衣+机括带)', '远程游侠/武学暴击套 → 2件:+30%IAS/+25%穿刺 | 3件:+24%致命暴击/+35%撕裂流血 | ★4件满套:+3全技/+260%ED/+12%物免/+30%双专精谐振 + 金色圣环！'],
+      ['【原创套装 III】荒野万兽古契 (4件：苍鹿冠+号令骨杖+灵树魂匣+血脉徽)', '德鲁伊兽群/死灵/哨卫召唤套 → 2件:+60%召唤统御/+25%FCR | 3件:+30%全抗/+90生命 | ★4件满套:+3全技/+110%召唤统御/+15%物免/Lv.12信念灵气 + 金色圣环！']
+    ];
+
+    const WIKI_RUNES = [
+      '1# El (艾尔)', '3# Tir (特尔)', '5# Eth (爱斯)', '6# Ith (伊司)', '7# Tal (塔尔)', '8# Ral (拉尔)',
+      '9# Ort (欧特)', '10# Thul (书尔)', '11# Amn (安姆)', '12# Sol (索尔)', '13# Shael (夏)', '14# Dol (多尔)',
+      '15# Hel (海尔·洗孔专用)', '18# Ko (科)', '21# Pul (普尔·起2合1)', '22# Um (乌姆)', '23# Mal (马尔)', '24# Ist (伊司特)',
+      '26# Vex (伐克斯)', '27# Ohm (欧姆)', '28# Lo (罗)', '29# Sur (瑟·2合1升30#贝)', '30# Ber (贝)', '31# Jah (乔)', '32# Cham (查姆·防冰)', '33# Zod (萨德·永不磨损)'
+    ];
+
+    const WikiApp = {
+      activeCh: 'onboarding',
+      armTab: 'runewords',
+      simPri: 'storm_sorcery',
+      simSec: 'horadric_arcanist',
+
+      switchChapter(ch) {
+        this.activeCh = ch;
+        document.getElementById('sec-search-results').classList.add('hidden');
+        for (const id of ['onboarding', 'planner', 'armory', 'calculator', 'endgame']) {
+          document.getElementById('sec-' + id).classList.toggle('hidden', id !== ch);
+        }
+        document.querySelectorAll('.wiki-ch-btn').forEach(b => {
+          const on = b.getAttribute('data-ch') === ch;
+          b.className = on ? 'wiki-ch-btn ruin-btn-active px-3 py-1.5 font-semibold' : 'wiki-ch-btn ruin-btn px-3 py-1.5';
+        });
+      },
+
+      renderPlanner() {
+        if (this.simSec === this.simPri) {
+          this.simSec = Object.keys(WIKI_MASTERIES).find(k => k !== this.simPri) || 'horadric_arcanist';
+        }
+        document.getElementById('plannerPriGrid').innerHTML = Object.entries(WIKI_MASTERIES).map(([k, d]) => `
+          <button type="button" data-sim-pri="${k}" class="text-left px-2.5 py-1.5 border ${k === this.simPri ? 'ruin-btn-active font-bold' : 'ruin-btn'}">主: ${d.name}</button>
+        `).join('');
+        document.getElementById('plannerSecGrid').innerHTML = Object.entries(WIKI_MASTERIES).map(([k, d]) => `
+          <button type="button" data-sim-sec="${k}" ${k === this.simPri ? 'disabled' : ''} class="text-left px-2.5 py-1.5 border ${k === this.simPri ? 'opacity-25 cursor-not-allowed bg-[#110f0d] border-[#221c16]' : k === this.simSec ? 'ruin-btn-active font-bold' : 'ruin-btn'}">副: ${d.name}</button>
+        `).join('');
+
+        const lvl = Number(document.getElementById('rngSimLevel').value) || 93;
+        const rAoe = Number(document.getElementById('rngSimPriAoe').value) || 20;
+        const rSin = Number(document.getElementById('rngSimPriSingle').value) || 20;
+        const rSec = Number(document.getElementById('rngSimSecTotal').value) || 18;
+        document.getElementById('lblSimLevel').textContent = `Lv.${lvl}`;
+        document.getElementById('lblSimPriAoe').textContent = `${rAoe}级`;
+        document.getElementById('lblSimPriSingle').textContent = `${rSin}级`;
+        document.getElementById('lblSimSecTotal').textContent = `${rSec}点`;
+
+        const totalStatPts = (lvl - 1) * 5 + 5;
+        const totalSkillPts = (lvl - 1) + 1;
+        const usedSkill = rAoe + rSin + rSec;
+        const aoeMult = ((1 + rAoe * 0.08) * (1 + rSin * 0.04) * (rSec >= 6 ? 1.2 : 1)).toFixed(2);
+        const sinMult = ((1 + rSin * 0.09) * (1 + rAoe * 0.04) * (rSec >= 6 ? 1.2 : 1)).toFixed(2);
+        const pInfo = WIKI_MASTERIES[this.simPri];
+        const sInfo = WIKI_MASTERIES[this.simSec];
+        const [ksTitle, ksDesc] = WIKI_KEYSTONES[`${this.simPri}+${this.simSec}`] || ['双专精基石', ''];
+
+        document.getElementById('plannerOutputCard').innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2c241b] pb-2">
+            <div>
+              <div class="gothic-title text-base font-bold text-[#f0d8a8]">${pInfo.name} (70%) × ${sInfo.name} (30%)</div>
+              <div class="text-[11px] text-[#cbb48c]">蜕变基石：<strong class="text-[#f5d78e]">${ksTitle}</strong> — ${ksDesc}</div>
+            </div>
+            <span class="px-2 py-0.5 mono-num text-[11px] border ${usedSkill <= totalSkillPts ? 'bg-[#142417] border-[#3b6e44] text-[#95e2a3]' : 'bg-[#2a1312] border-[#7c322e] text-[#f4a29e]'}">
+              技能点消耗: ${usedSkill} / ${totalSkillPts}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mono-num">
+            <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
+              <div class="text-[11px] text-[#948877]">可用总属性点</div>
+              <div class="text-sm font-bold text-[#e3c678]">${totalStatPts} 点</div>
+              <div class="text-[10px] text-[#857968]">建议131投力(凑156) · 余灌体</div>
+            </div>
+            <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
+              <div class="text-[11px] text-[#948877]">群体主攻协同倍率</div>
+              <div class="text-sm font-bold text-emerald-300">×${aoeMult} 倍</div>
+              <div class="text-[10px] text-[#857968]">含单体技 +${rSin * 4}% 协同</div>
+            </div>
+            <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
+              <div class="text-[11px] text-[#948877]">单体点杀协同倍率</div>
+              <div class="text-sm font-bold text-sky-300">×${sinMult} 倍</div>
+              <div class="text-[10px] text-[#857968]">${rSec >= 6 ? '★基石二阶+20%已激活' : '副系未满6点'}</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 text-[#b8aa96]">
+            <div><strong class="text-[#e2cfa9]">主专精破格特权：</strong>${pInfo.priv}</div>
+            <div><strong class="text-[#e2cfa9]">专属四技能体系：</strong>${pInfo.skills.join(' / ')}</div>
+            <div><strong class="text-[#e2cfa9]">10 槽终局毕业配装：</strong>${pInfo.bis}</div>
+            <div><strong class="text-[#e2cfa9]">推荐 Gambit 战术链：</strong><span class="mono-num text-[11px] text-[#cbb48c]">${pInfo.gambit}</span></div>
+          </div>
+        `;
+      },
+
+      renderArmory() {
+        const box = document.getElementById('armoryDatabaseBody');
+        if (this.armTab === 'runewords') {
+          box.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            ${WIKI_RUNEWORDS.map(rw => `
+              <div class="p-3.5 bg-[#12100d] border border-[#2e261d] space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sm q-unique">${rw.name}</span>
+                  <span class="px-2 py-0.5 text-[10px] mono-num bg-[#1f1912] border border-[#54432b] text-[#d6be8a]">${rw.tier}</span>
+                </div>
+                <div class="text-[#b8a994]">适用白/灰底材：<strong>${rw.base}</strong></div>
+                <div class="mono-num q-rune font-semibold">镶嵌顺序：${rw.seq}</div>
+                <div class="mono-num text-[11px] q-magic pt-1 border-t border-[#221c16]">${rw.stats}</div>
+              </div>
+            `).join('')}
+          </div>`;
+        } else if (this.armTab === 'uniques') {
+          box.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            ${WIKI_UNIQUES.map(([name, base, mods]) => `
+              <div class="p-3 bg-[#12100d] border border-[#2c241c] space-y-1">
+                <div class="font-bold q-unique">${name}</div>
+                <div class="text-[11px] text-[#968977]">底材：${base}</div>
+                <div class="text-[11px] mono-num q-magic">${mods}</div>
+              </div>
+            `).join('')}
+          </div>`;
+        } else if (this.armTab === 'sets') {
+          box.innerHTML = `<div class="space-y-2.5 text-xs">
+            ${WIKI_TAL_RASHA.map(([name, mods], i) => `
+              <div class="p-3.5 bg-[#12100d] border ${i === 5 ? 'border-[#287a48] bg-[#101c14]' : 'border-[#2c241c]'} space-y-1">
+                <div class="font-bold q-set">${name}</div>
+                <div class="mono-num text-[#b8cbbd]">${mods}</div>
+              </div>
+            `).join('')}
+          </div>`;
+        } else {
+          box.innerHTML = `
+            <div class="space-y-3 text-xs">
+              <div class="p-3 bg-[#15120f] border border-[#3a2f22] text-[#cbb48c]">
+                ✦ <strong>赫拉迪姆无限通货抽屉升阶规则</strong>：1# ~ 18# 低中号符文满 <strong>3 颗同号合 1 颗高一号</strong>；<strong>21# 普尔 (Pul) 至 30# 贝 (Ber) 仅需 2 颗同号即可合 1 颗高一号</strong>（例如 2 颗 29# 瑟直接合成 1 颗 30# 贝！）。20# 以上掉落将在战场触发赤橙通天光柱。
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mono-num">
+                ${WIKI_RUNES.map(r => `<div class="p-2.5 bg-[#12100d] border border-[#2c241c] q-rune font-semibold">${r}</div>`).join('')}
+              </div>
+            </div>
+          `;
+        }
+      },
+
+      renderCalculators() {
+        const fcr = Number(document.getElementById('rngCalcFcr').value) || 0;
+        const ias = Number(document.getElementById('rngCalcIas').value) || 0;
+        const fhr = Number(document.getElementById('rngCalcFhr').value) || 0;
+        document.getElementById('lblCalcFcr').textContent = `${fcr}%`;
+        document.getElementById('lblCalcIas').textContent = `${ias}%`;
+        document.getElementById('lblCalcFhr').textContent = `${fhr}%`;
+
+        const martialEff = Math.round(Math.max(fcr, ias * 1.35) + Math.min(fcr, ias) * 0.35);
+        const tables = [
+          { title: '雷暴元素 · 闪电施法档位 (FCR)', val: fcr, tiers: [[0,19],[7,18],[15,17],[23,16],[35,15],[52,14],[78,13],[117,12],[194,11]] },
+          { title: '死灵构装 / 秘术学者 · 标准施法档位 (FCR · 秘术超频再-2帧)', val: fcr, tiers: [[0,13],[9,12],[20,11],[37,10],[63,9],[105,8],[200,7]] },
+          { title: '圣盾祝锤 · 祝福之锤施法档位 (FCR)', val: fcr, tiers: [[0,15],[9,14],[18,13],[30,12],[48,11],[75,10],[125,9]] },
+          { title: '游侠猎手 · 弓弩排箭极速档位 (IAS×1.45 + FCR×0.25)', val: Math.round(ias * 1.45 + fcr * 0.25), tiers: [[0,11],[22,10],[48,9],[80,8],[120,7]] },
+          { title: '荒野德鲁伊 · 极地龙卷风施法档位 (Druid Human FCR)', val: fcr, tiers: [[0,13],[20,12],[46,11],[68,10],[99,9],[163,8]] },
+          { title: '苦修狂战 / 影武陷阱 · 武学等效极速档位 (IAS/FCR折算=' + martialEff + '%)', val: martialEff, tiers: [[0,12],[18,11],[35,10],[58,9],[86,8],[125,7]] },
+          { title: '第二幕枪兵米山 · 巨长斧戳刺档位 (IAS)', val: ias, tiers: [[0,14],[9,13],[20,12],[37,11],[63,10],[105,9]] },
+          { title: '全角色受击硬直恢复档位 (FHR)', val: fhr, tiers: [[0,15],[5,14],[9,13],[14,12],[20,11],[30,10],[42,9],[60,8],[86,7],[142,6]] }
+        ];
+
+        document.getElementById('boxBreakpointSimTables').innerHTML = tables.map(tb => {
+          let actIdx = 0;
+          tb.tiers.forEach(([req], idx) => { if (tb.val >= req) actIdx = idx; });
+          const nextTier = tb.tiers[actIdx + 1];
+          const curFrames = tb.tiers[actIdx][1];
+          return `
+            <div class="p-2.5 bg-[#12100d] border border-[#2b231b] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <span class="font-bold text-[#e2cfa9]">${tb.title}</span>
+                <span class="mono-num text-[11px] text-[#e3c678]">当前 ${curFrames} 帧 (${(25 / curFrames).toFixed(2)}次/秒)${nextTier ? ` · 距 ${nextTier[1]}帧还差 +${nextTier[0] - tb.val}%` : ' · ★已达极限满档'}</span>
+              </div>
+              <div class="flex flex-wrap gap-1 mono-num text-[11px]">
+                ${tb.tiers.map(([req, fr], i) => `<span class="px-1.5 py-0.5 border ${i === actIdx ? 'bg-[#2b2011] border-[#d4af37] text-[#fef08a] font-bold' : 'bg-[#161310] border-[#28211a] text-[#8a7e6d]'}">${req}%:${fr}f</span>`).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 右侧破免计算器
+        const rawRes = Number(document.getElementById('rngMonRes').value) || 115;
+        const sunder = document.getElementById('chkSimSunder').checked;
+        const inf = document.getElementById('chkSimInfinity').checked;
+        const lr = document.getElementById('chkSimLowerRes').checked;
+        const gearP = Number(document.getElementById('rngSimPierce').value) || 0;
+        document.getElementById('lblMonRes').textContent = `${rawRes}%`;
+        document.getElementById('lblSimPierce').textContent = `-${gearP}%`;
+
+        let working = rawRes;
+        const steps = [];
+        const auraSum = (inf ? 85 : 0) + (lr ? 41 : 0);
+        let immune = false;
+
+        if (rawRes >= 100 && sunder) {
+          working = 95;
+          steps.push(`1. 破免大板敲碎免疫：${rawRes}% → 锁定至 95%`);
+          const cut = Math.floor(auraSum / 5);
+          working -= cut;
+          steps.push(`2. 信念/降抗按 1/5 效率折算：-${auraSum}% ÷ 5 = -${cut}% → ${working}%`);
+        } else if (rawRes >= 100) {
+          const cut = Math.floor(auraSum / 5);
+          working = rawRes - cut;
+          steps.push(`1. 未带破免板，光环诅咒按 1/5 硬破：${rawRes}% - ${cut}% = ${working}%`);
+          if (working >= 100) immune = true;
+        } else {
+          working -= auraSum;
+          steps.push(`1. 怪物原生非免疫，光环诅咒 100% 全额生效：${rawRes}% - ${auraSum}% = ${working}%`);
+        }
+
+        if (!immune) {
+          working = Math.max(-100, Math.min(99, working - gearP));
+          steps.push(`3. 装备直接减敌抗 100% 全额扣除：-${gearP}% → 最终有效抗性 ${working}%`);
+        } else {
+          steps.push(`结果：抗性仍 ≥ 100%，怪物保持【完全免疫】（装备 -${gearP}% 减抗对未破免目标无效）！`);
+        }
+
+        const dmgMult = immune ? 0 : (1 - working / 100);
+        document.getElementById('boxSunderMathResult').innerHTML = `
+          <div class="text-sm font-bold ${immune ? 'text-red-400' : 'text-emerald-300'} mono-num">
+            ${immune ? '⚠ 无法破免 · 最终伤害倍率 0%' : `★ 破免成功 · 怪物有效抗性 ${working}% · 承受伤害倍率 ${(dmgMult * 100).toFixed(0)}%`}
+          </div>
+          <div class="space-y-1 text-[11px] mono-num text-[#b5a793] pt-1 border-t border-[#2c241c]">
+            ${steps.map(s => `<div>· ${s}</div>`).join('')}
+          </div>
+        `;
+      },
+
+      renderCasterCraftCalc() {
+        const clvl = Number(document.getElementById('rngCraftClvl').value) || 93;
+        document.getElementById('lblCraftClvl').textContent = `Lv.${clvl}`;
+        const minGamble = Math.max(1, clvl - 5);
+        const worstCraftIlvl = Math.floor(clvl / 2) + Math.floor(minGamble / 2);
+        const gameEquivBlue = Math.max(1, Math.min(99, clvl >= 93 ? 94 : clvl));
+        const gameCraftIlvl = Math.floor(clvl / 2) + Math.floor(gameEquivBlue / 2);
+        const ok = gameCraftIlvl >= 90;
+        document.getElementById('boxCasterCraftFormulaOut').innerHTML = `
+          <div>· 原版赌博蓝链最低等级 = clvl - 5 = <strong>${minGamble}</strong> (最差合成 ilvl = ${worstCraftIlvl})</div>
+          <div>· 编年史工坊实时合成 ilvl = floor(${clvl}/2) + floor(${gameEquivBlue}/2) = <strong class="${ok ? 'text-emerald-300' : 'text-amber-300'}">${gameCraftIlvl}</strong></div>
+          <div class="${ok ? 'text-emerald-300 font-bold' : 'text-[#e0948e]'}">
+            ${ok ? '★ 已达 ≥ 90 词缀阈值！每次熔铸均有机会随出【+2 全技能】+【+20% FCR】传世神链！' : `⚠ 未达 90 线（差 ${90 - gameCraftIlvl} ilvl），当前最高只能随出 +1 技能，请继续刷怪升至 Lv.93！`}
+          </div>
+        `;
+      },
+
+      runGlobalSearch(rawQ) {
+        const q = rawQ.trim().toLowerCase();
+        document.getElementById('btnClearGlobalSearch').classList.toggle('hidden', q.length === 0);
+        if (!q) {
+          this.switchChapter(this.activeCh);
+          return;
+        }
+        for (const id of ['onboarding', 'planner', 'armory', 'calculator', 'endgame']) {
+          document.getElementById('sec-' + id).classList.add('hidden');
+        }
+        document.getElementById('sec-search-results').classList.remove('hidden');
+
+        const rwMatches = WIKI_RUNEWORDS.filter(x => (x.name + x.base + x.seq + x.stats + x.tier).toLowerCase().includes(q));
+        const uMatches = WIKI_UNIQUES.filter(x => x.join(' ').toLowerCase().includes(q));
+        const ksMatches = Object.entries(WIKI_KEYSTONES).filter(([, v]) => v.join(' ').toLowerCase().includes(q));
+        const mMatches = Object.values(WIKI_MASTERIES).filter(m => (m.name + m.priv + m.bis + m.skills.join(' ')).toLowerCase().includes(q));
+
+        const total = rwMatches.length + uMatches.length + ksMatches.length + mMatches.length;
+        document.getElementById('lblSearchSummary').textContent = `全局检索「${rawQ}」：共找到 ${total} 条攻略与图鉴记录`;
+        const blocks = [];
+
+        if (mMatches.length > 0) {
+          blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的主专精流派 (${mMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${mMatches.map(m => `<div class="p-3 bg-[#12100d] border border-[#332a20] space-y-1"><div class="font-bold text-sm text-[#f0d8a8]">${m.name}</div><div class="text-[#cbb48c]">${m.priv}</div><div class="text-[11px] text-[#9e917f]">毕业配装：${m.bis}</div></div>`).join('')}</div></div>`);
+        }
+        if (rwMatches.length > 0) {
+          blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的符文之语 (${rwMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${rwMatches.map(rw => `<div class="p-3 bg-[#12100d] border border-[#332a20] space-y-1"><div class="font-bold q-unique">${rw.name} (${rw.base})</div><div class="q-rune mono-num">${rw.seq}</div><div class="q-magic mono-num text-[11px]">${rw.stats}</div></div>`).join('')}</div></div>`);
+        }
+        if (uMatches.length > 0) {
+          blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的传世暗金 (${uMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">${uMatches.map(([n, b, s]) => `<div class="p-3 bg-[#12100d] border border-[#2c241c]"><div class="q-unique font-bold">${n} (${b})</div><div class="q-magic mono-num text-[11px] mt-1">${s}</div></div>`).join('')}</div></div>`);
+        }
+        if (ksMatches.length > 0) {
+          blocks.push(`<div class="ruin-card p-4 space-y-2 text-xs"><div class="font-bold text-[#e5cfa4]">匹配的 70/30 双专精基石 (${ksMatches.length})</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${ksMatches.map(([, [t, d]]) => `<div class="p-3 bg-[#12100d] border border-[#382d20]"><div class="font-bold text-[#e8ca88]">${t}</div><div class="text-[#afa28e] mt-0.5">${d}</div></div>`).join('')}</div></div>`);
+        }
+        if (blocks.length === 0) {
+          blocks.push(`<div class="ruin-card p-8 text-center text-xs text-[#968977]">未找到包含「${rawQ}」的条目，请尝试检索如：隐秘、无限、悔恨、圣盾、影武、格里风、塔·拉夏</div>`);
+        }
+        document.getElementById('boxGlobalSearchResults').innerHTML = blocks.join('');
+      },
+
+      init() {
+        document.getElementById('wikiChapterTabs').addEventListener('click', e => {
+          const btn = e.target.closest('[data-ch]');
+          if (!btn) return;
+          document.getElementById('inpGlobalWikiSearch').value = '';
+          document.getElementById('btnClearGlobalSearch').classList.add('hidden');
+          this.switchChapter(btn.getAttribute('data-ch'));
+        });
+
+        document.getElementById('sec-planner').addEventListener('click', e => {
+          const pBtn = e.target.closest('[data-sim-pri]');
+          if (pBtn) { this.simPri = pBtn.getAttribute('data-sim-pri'); this.renderPlanner(); return; }
+          const sBtn = e.target.closest('[data-sim-sec]');
+          if (sBtn) { this.simSec = sBtn.getAttribute('data-sim-sec'); this.renderPlanner(); }
+        });
+        for (const id of ['rngSimLevel', 'rngSimPriAoe', 'rngSimPriSingle', 'rngSimSecTotal']) {
+          document.getElementById(id).addEventListener('input', () => this.renderPlanner());
+        }
+
+        document.getElementById('armorySubFilter').addEventListener('click', e => {
+          const btn = e.target.closest('[data-arm-tab]');
+          if (!btn) return;
+          this.armTab = btn.getAttribute('data-arm-tab');
+          document.querySelectorAll('.arm-tab-btn').forEach(b => {
+            const on = b.getAttribute('data-arm-tab') === this.armTab;
+            b.className = on ? 'arm-tab-btn ruin-btn-active px-3 py-1 font-semibold' : 'arm-tab-btn ruin-btn px-3 py-1';
+          });
+          this.renderArmory();
+        });
+
+        for (const id of ['rngCalcFcr', 'rngCalcIas', 'rngCalcFhr', 'rngMonRes', 'rngSimPierce']) {
+          document.getElementById(id).addEventListener('input', () => this.renderCalculators());
+        }
+        for (const id of ['chkSimSunder', 'chkSimInfinity', 'chkSimLowerRes']) {
+          document.getElementById(id).addEventListener('change', () => this.renderCalculators());
+        }
+        document.getElementById('rngCraftClvl').addEventListener('input', () => this.renderCasterCraftCalc());
+
+        document.getElementById('inpGlobalWikiSearch').addEventListener('input', e => this.runGlobalSearch(e.target.value));
+        const clearFn = () => {
+          document.getElementById('inpGlobalWikiSearch').value = '';
+          this.runGlobalSearch('');
+        };
+        document.getElementById('btnClearGlobalSearch').addEventListener('click', clearFn);
+        document.getElementById('btnExitSearchView').addEventListener('click', clearFn);
+
+        const applyWikiTheme = (tKey) => {
+          const valid = ['text_gothic', 'fc_8bit', 'hd2d_diorama'];
+          const chosen = valid.includes(tKey) ? tKey : 'hd2d_diorama';
+          document.documentElement.setAttribute('data-ui-theme', chosen);
+          try { if (typeof localStorage !== 'undefined' && localStorage) localStorage.setItem('pd_ui_theme_v23', chosen); } catch (_) {}
+          document.querySelectorAll('.wiki-theme-btn').forEach(b => {
+            const on = b.getAttribute('data-wiki-theme') === chosen;
+            b.className = on ? 'wiki-theme-btn ruin-btn-active px-2 py-1 font-semibold' : 'wiki-theme-btn ruin-btn px-2 py-1';
+          });
+        };
+        let initTheme = 'hd2d_diorama';
+        try {
+          if (typeof localStorage !== 'undefined' && localStorage) {
+            const st = localStorage.getItem('pd_ui_theme_v23');
+            if (st) initTheme = st;
+          }
+        } catch (_) {}
+        applyWikiTheme(initTheme);
+        document.getElementById('wikiThemeSwitcher').addEventListener('click', e => {
+          const btn = e.target.closest('[data-wiki-theme]');
+          if (btn) applyWikiTheme(btn.getAttribute('data-wiki-theme'));
+        });
+
+        this.renderPlanner();
+        this.renderArmory();
+        this.renderCalculators();
+        this.renderCasterCraftCalc();
+      }
+    };
+
+    window.addEventListener('load', () => WikiApp.init());
+  </script>
+</body>
+</html>
