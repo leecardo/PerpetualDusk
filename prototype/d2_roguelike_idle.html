@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=EB+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fusion-pixel-12px-proportional-sc@5.3.0/index.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fusion-pixel-12px-monospaced-sc@5.3.0/index.min.css" />
@@ -45,7 +45,7 @@
       color: var(--ruin-bone);
       font-size: 13.5px;
       line-height: 1.62;
-      font-family: "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif;
+      font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
       letter-spacing: 0.015em;
     }
     /* 风化碑刻仪式标题字体栈 */
@@ -279,10 +279,14 @@
       color: #eae0cc;
     }
     html[data-ui-theme="hd2d_diorama"] .gothic-title {
-      font-family: "Cormorant Garamond", "LXGW WenKai", "Noto Serif SC", serif;
+      font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "LXGW WenKai", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
       font-weight: 700;
       letter-spacing: 0.065em;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 18px rgba(218, 176, 108, 0.18);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 18px rgba(196, 160, 98, 0.16);
+    }
+    html[data-ui-theme="hd2d_diorama"] .mono-num {
+      font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "Palatino Linotype", Georgia, "Noto Serif CJK SC", "Noto Serif SC", serif;
+      font-variant-numeric: tabular-nums lining-nums;
     }
     html[data-ui-theme="hd2d_diorama"] .d2-card {
       background: linear-gradient(180deg, rgba(31, 24, 18, 0.96) 0%, rgba(18, 14, 10, 0.98) 100%);
@@ -298,7 +302,8 @@
       box-shadow: inset 0 0 0 1px rgba(236, 207, 157, 0.14), inset 0 0 36px rgba(158, 118, 62, 0.11), 0 16px 40px rgba(0, 0, 0, 0.88);
     }
     html[data-ui-theme="hd2d_diorama"] .d2-affix-list {
-      font-family: "JetBrains Mono", "Noto Serif SC", serif;
+      font-family: "EB Garamond", "Cormorant Garamond", "Cinzel", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+      font-variant-numeric: tabular-nums lining-nums;
     }
 
     #hd2dVignetteOverlay {
@@ -11108,28 +11113,28 @@
           // 像素外框（黑底 + 复古单像素亮边）
           ctx.fillStyle = '#050507';
           ctx.fillRect(bx - 1, by - 1, bw + 2, 10);
-          ctx.strokeStyle = u.team === 'ally' ? '#7dd3fc' : (u.isPrimeBoss ? '#fca5a5' : (u.isElite ? '#facc15' : '#78716c'));
+          ctx.strokeStyle = u.team === 'ally' ? '#7b8e99' : (u.isPrimeBoss ? '#9e5c58' : (u.isElite ? '#9e8554' : '#575049'));
           ctx.lineWidth = 1;
           ctx.strokeRect(bx - 1.5, by - 1.5, bw + 3, 11);
-          // 红条 HP (4px) + 1px 分隔 + 蓝条 MP (3px)
-          ctx.fillStyle = '#2a0a0d';
+          // 暗凝血红条 HP (4px) + 1px 分隔 + 幽蓝青金条 MP (3px)（低饱和暗黑调色）
+          ctx.fillStyle = '#1f090b';
           ctx.fillRect(bx, by, bw, 4);
-          ctx.fillStyle = '#ff3b30';
+          ctx.fillStyle = '#9c2d2d';
           if (hpW > 0) ctx.fillRect(bx, by, hpW, 4);
-          ctx.fillStyle = '#081a33';
+          ctx.fillStyle = '#091321';
           ctx.fillRect(bx, by + 5, bw, 3);
-          ctx.fillStyle = '#29adff';
+          ctx.fillStyle = '#345c85';
           if (mpW > 0) ctx.fillRect(bx, by + 5, mpW, 3);
-          // 12px 原生点阵像素对齐等级字样 + 四向 1px 纯黑描边
-          const lx = Math.round(cx), ly = by - 4;
-          ctx.font = '700 12px "Fusion Pixel 12px Monospaced SC", "Microsoft YaHei", monospace';
+          // FC 8-Bit 复古 8×8 点阵碑刻等级字样 + 四向 1px 深黑铁描边（风化古铜/骨灰低亮度配色）
+          const lx = Math.round(cx), ly = by - 5;
+          ctx.font = '400 8px "Press Start 2P", "Fusion Pixel 12px Monospaced SC", "SimSun", monospace';
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#000000';
+          ctx.fillStyle = '#080706';
           ctx.fillText(lvlText, lx - 1, ly);
           ctx.fillText(lvlText, lx + 1, ly);
           ctx.fillText(lvlText, lx, ly - 1);
           ctx.fillText(lvlText, lx, ly + 1);
-          ctx.fillStyle = u.team === 'ally' ? '#fde68a' : (u.isPrimeBoss ? '#fca5a5' : (u.isElite ? '#fde047' : '#f5f5f4'));
+          ctx.fillStyle = u.team === 'ally' ? '#b39b6d' : (u.isPrimeBoss ? '#b57874' : (u.isElite ? '#b59962' : '#999084'));
           ctx.fillText(lvlText, lx, ly);
         } else {
           const clampSc = Math.min(1.22, Math.max(0.86, sc));
@@ -11138,41 +11143,44 @@
           const by = Math.max(15, Math.round(unitTopY - 14 * clampSc));
           const hpW = Math.round(bw * hpRatio);
           const mpW = Math.round(bw * mpRatio);
-          // 黑曜石底槽 + 古铜金描边
-          ctx.fillStyle = 'rgba(8, 7, 6, 0.90)';
+          // 风化黑铁底槽 + 旧古铜暗金描边
+          ctx.fillStyle = 'rgba(9, 8, 7, 0.88)';
           ctx.fillRect(bx - 1, by - 1, bw + 2, 10);
-          ctx.strokeStyle = u.team === 'ally' ? 'rgba(203, 180, 116, 0.85)' : (u.isPrimeBoss ? 'rgba(248, 113, 113, 0.9)' : (u.isElite ? 'rgba(234, 179, 8, 0.8)' : 'rgba(92, 80, 66, 0.7)'));
+          ctx.strokeStyle = u.team === 'ally' ? 'rgba(148, 126, 84, 0.64)' : (u.isPrimeBoss ? 'rgba(156, 76, 72, 0.72)' : (u.isElite ? 'rgba(158, 128, 72, 0.66)' : 'rgba(78, 68, 58, 0.58)'));
           ctx.lineWidth = 1;
           ctx.strokeRect(bx - 1, by - 1, bw + 2, 10);
-          // 红条 HP (4px) + 顶部微高光
-          ctx.fillStyle = '#290d0d';
+          // 凝血暗红 HP (4px) + 克制微反光
+          ctx.fillStyle = '#1f0b0b';
           ctx.fillRect(bx, by, bw, 4);
           if (hpW > 0) {
-            ctx.fillStyle = u.isPrimeBoss ? '#ef4444' : '#dc2626';
+            ctx.fillStyle = u.isPrimeBoss ? '#a33131' : '#8f2929';
             ctx.fillRect(bx, by, hpW, 4);
-            ctx.fillStyle = 'rgba(254, 202, 202, 0.42)';
+            ctx.fillStyle = 'rgba(206, 148, 142, 0.22)';
             ctx.fillRect(bx, by, hpW, 1);
           }
-          // 蓝条 MP / 行动能量 (3px)
-          ctx.fillStyle = '#0c192e';
+          // 幽邃青金蓝 MP / 行动能量 (3px)
+          ctx.fillStyle = '#0a1322';
           ctx.fillRect(bx, by + 5, bw, 3);
           if (mpW > 0) {
-            ctx.fillStyle = '#3b82f6';
+            ctx.fillStyle = '#31577d';
             ctx.fillRect(bx, by + 5, mpW, 3);
-            ctx.fillStyle = 'rgba(191, 219, 254, 0.45)';
+            ctx.fillStyle = 'rgba(152, 178, 206, 0.22)';
             ctx.fillRect(bx, by + 5, mpW, 1);
           }
-          // 头顶等级铭文
+          // 头顶古典罗马碑刻等级铭文（Cinzel / Garamond 衬线体 + 低饱和风化古铜骨色）
           const lx = Math.round(cx), ly = by - 4;
-          ctx.font = `700 ${u.isPrimeBoss || u.id === 'sorc' ? 12 : 11}px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", sans-serif`;
+          ctx.save();
+          ctx.globalAlpha = 0.90;
+          ctx.font = `600 ${u.isPrimeBoss || u.id === 'sorc' ? 11.5 : 10.5}px "Cinzel", "EB Garamond", "Cormorant Garamond", "Palatino Linotype", Georgia, serif`;
           ctx.textAlign = 'center';
           ctx.lineJoin = 'round';
           ctx.miterLimit = 2;
-          ctx.lineWidth = 3.0;
-          ctx.strokeStyle = 'rgba(4, 3, 3, 0.95)';
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(10, 8, 6, 0.90)';
           ctx.strokeText(lvlText, lx, ly);
-          ctx.fillStyle = u.team === 'ally' ? '#f6e3b4' : (u.isPrimeBoss ? '#fecaca' : (u.isElite ? '#fef08a' : '#e7e0d6'));
+          ctx.fillStyle = u.team === 'ally' ? '#b89f72' : (u.isPrimeBoss ? '#ba7d78' : (u.isElite ? '#b89c64' : '#9e9589'));
           ctx.fillText(lvlText, lx, ly);
+          ctx.restore();
         }
         // 头顶诅咒紫红咒印环 & 身周持续 DoT 侵蚀微粒（8-Bit 与 HD-2D 双模式同步可见）
         if (u.isCursed) {
@@ -11644,20 +11652,24 @@
           ctx.globalAlpha = fade * 0.85;
           ctx.fillRect(p.sx - 1, 8, 2, p.sy - 6);
 
-          // 3. 悬浮切角黑曜石铭牌（错落排布高度避免重叠）
+          // 3. 悬浮切角黑曜石碑刻铭牌（古典衬线 + 风化低饱和金属色，错落排布避免重叠）
           if (!is8Bit) {
-            ctx.globalAlpha = fade * 0.95;
-            ctx.font = '600 11px "Noto Serif SC", "JetBrains Mono", sans-serif';
-            const tagText = `${b.icon} ${b.label}`;
+            ctx.globalAlpha = fade * 0.90;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.font = '600 11px "Cinzel", "EB Garamond", "Cormorant Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif';
+            const cleanIcon = this.formatCultBattleText(b.icon || '❖');
+            const tagText = `${cleanIcon} ${b.label}`;
             const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
             const tagY = Math.max(18, p.sy - 64 - (idx % 3) * 20);
             const tagX = Math.max(8, Math.min(w - tw - 8, Math.round(p.sx - tw / 2)));
-            ctx.fillStyle = 'rgba(14, 12, 10, 0.90)';
+            const pal = this.temperCultTextColor(b.main || b.core, true);
+            ctx.fillStyle = 'rgba(11, 9, 8, 0.90)';
             ctx.fillRect(tagX, tagY - 13, tw, 18);
-            ctx.strokeStyle = b.main;
-            ctx.lineWidth = 1.1;
+            ctx.strokeStyle = pal.mid;
+            ctx.lineWidth = 1.0;
             ctx.strokeRect(tagX, tagY - 13, tw, 18);
-            ctx.fillStyle = b.core;
+            ctx.fillStyle = pal.top;
             ctx.fillText(tagText, tagX + 6, tagY);
           }
           return true;
@@ -13046,6 +13058,95 @@
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.drawStageOverlays(ctx, w, h, 'hd2d_diorama');
         this.drawFloatingPops(ctx, w, h);
       },
+      _cultColorCache: new Map(),
+
+      // 将现代彩色立体 Emoji 与冷僻字符统一净化为全古典衬线字库 (Cinzel / Garamond / Noto Serif CJK / SimSun / Fusion Pixel) 100% 原生支持的单色哥特符印
+      formatCultBattleText(rawText) {
+        let t = String(rawText || '').replace(/[\uFE0E\uFE0F]/g, '');
+        const sigilMap = [
+          [/⚡|🧪|✧/g, '◇'],
+          [/❄️|❄|🛡|◈|❈/g, '◆'],
+          [/🗡|🏹|✝|⚔/g, '†'],
+          [/⚙|🐾|🐺|💢|🔥|💣|✦/g, '❖'],
+          [/💀|☠|☣/g, '‡']
+        ];
+        for (const [rx, rep] of sigilMap) t = t.replace(rx, rep);
+        // 兜底剥离其余补充平面彩色 Emoji，彻底杜绝系统 Apple/Segoe/Noto Color Emoji 跳出高饱和贴纸或方框
+        t = t.replace(/[\u{1F300}-\u{1FAFF}]/gu, '❖');
+        return t;
+      },
+
+      // 低饱和、克制亮度暗黑矿物与风化古金属调色器（将高饱和霓虹色淬炼为旧古铜、骨灰羊皮、凝血铁锈、冷钢灰蓝、古铜绿与暗紫晶）
+      temperCultTextColor(rawColor, isImportant = false) {
+        const key = `${rawColor || ''}_${isImportant ? 1 : 0}`;
+        const hit = this._cultColorCache.get(key);
+        if (hit) return hit;
+
+        let hex = String(rawColor || '#c2a673').trim();
+        const m3 = /^#([0-9a-fA-F]{3})$/.exec(hex);
+        if (m3) hex = '#' + m3[1].split('').map(ch => ch + ch).join('');
+        const m6 = /^#([0-9a-fA-F]{6})$/.exec(hex);
+        let r = 186, g = 160, b = 112;
+        if (m6) {
+          const n = parseInt(m6[1], 16);
+          r = (n >> 16) & 255;
+          g = (n >> 8) & 255;
+          b = n & 255;
+        }
+        const rf = r / 255, gf = g / 255, bf = b / 255;
+        const max = Math.max(rf, gf, bf), min = Math.min(rf, gf, bf);
+        let h = 38, s = 0.22;
+        const d = max - min;
+        if (d > 0.001) {
+          const l0 = (max + min) / 2;
+          s = l0 > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === rf) h = ((gf - bf) / d + (gf < bf ? 6 : 0)) * 60;
+          else if (max === gf) h = ((bf - rf) / d + 2) * 60;
+          else h = ((rf - gf) / d + 4) * 60;
+        } else {
+          // 中性银灰/白统一微偏暖风化骸骨色温，避免冷白现代电子感
+          h = 35;
+          s = 0.11;
+        }
+
+        // 将柠檬荧光黄(50°~66°)向古旧黄铜/暗金(39°~43°)微移，荧光青绿向古铜绿微收
+        if (h >= 44 && h <= 68) h = 39 + (h - 44) * 0.22;
+        else if (h > 68 && h <= 115) h = 82 + (h - 68) * 0.35;
+
+        // 大幅压降霓虹饱和度（从 75%~98% 压至 15%~34% 风化矿物色域）并克制明度峰值
+        const satCap = isImportant ? 0.34 : 0.27;
+        const satFloor = d <= 0.03 ? 0.10 : (isImportant ? 0.20 : 0.15);
+        const sOut = Math.min(satCap, Math.max(satFloor, s * 0.34));
+
+        const lMid = isImportant ? 0.60 : 0.55;
+        const lTop = isImportant ? 0.67 : 0.61;
+        const lBot = isImportant ? 0.47 : 0.43;
+
+        const hslToHex = (hh, ss, ll) => {
+          const c = (1 - Math.abs(2 * ll - 1)) * ss;
+          const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+          const m = ll - c / 2;
+          let r1 = 0, g1 = 0, b1 = 0;
+          if (hh < 60) { r1 = c; g1 = x; }
+          else if (hh < 120) { r1 = x; g1 = c; }
+          else if (hh < 180) { g1 = c; b1 = x; }
+          else if (hh < 240) { g1 = x; b1 = c; }
+          else if (hh < 300) { r1 = x; b1 = c; }
+          else { r1 = c; b1 = x; }
+          const toH = v => Math.round(Math.max(0, Math.min(255, (v + m) * 255))).toString(16).padStart(2, '0');
+          return `#${toH(r1)}${toH(g1)}${toH(b1)}`;
+        };
+
+        const res = {
+          top: hslToHex(h, Math.min(0.36, sOut * 0.92), lTop),
+          mid: hslToHex(h, sOut, lMid),
+          bot: hslToHex(h, Math.min(0.38, sOut * 1.08), lBot)
+        };
+        if (this._cultColorCache.size > 256) this._cultColorCache.clear();
+        this._cultColorCache.set(key, res);
+        return res;
+      },
+
       drawFloatingPops(ctx, w, h) {
         const is8Bit = (this.tier === 'fc_8bit');
         const slotBuckets = new Map();
@@ -13059,8 +13160,10 @@
             p.x = resolved.x;
             p.lane = resolved.lane;
             p.maxTtl = p.maxTtl || p.ttl || 26;
+            p.cleanText = this.formatCultBattleText(p.text);
             p._snapped = true;
           }
+          const txt = p.cleanText || this.formatCultBattleText(p.text);
           const pt = this.projectStagePoint(w, h, p.x, p.lane, is8Bit);
           const bKey = `${Math.round(p.x)}_${p.lane}`;
           const stackIdx = slotBuckets.get(bKey) || 0;
@@ -13068,37 +13171,53 @@
 
           const age = Math.max(0, (p.maxTtl || 26) - p.ttl);
           const lifeFrac = p.ttl / Math.max(1, p.maxTtl || 26);
-          const headBaseOffset = is8Bit ? 54 : 74;
-          const rise = Math.round(age * (is8Bit ? 0.9 : 1.05));
+          const headBaseOffset = is8Bit ? 68 : 96;
+          const rise = Math.round(age * (is8Bit ? 0.85 : 0.96));
           const sx = Math.round(pt.sx);
-          const sy = Math.max(16, Math.round(pt.sy - headBaseOffset - rise - stackIdx * (is8Bit ? 14 : 16)));
-          const isImportant = Boolean(p.big) || /!|暴击|终结|破免|BREAK|尸爆|处决|泄压/.test(String(p.text));
-          const alpha = lifeFrac < 0.25 ? Math.max(0, lifeFrac / 0.25) : 1.0;
+          const sy = Math.max(15, Math.round(pt.sy - headBaseOffset - rise - stackIdx * (is8Bit ? 14 : 16)));
+          const isImportant = Boolean(p.big) || /!|暴击|终结|破免|BREAK|尸爆|处决|泄压|LEVEL/.test(txt);
+          const hasCJK = /[\u4e00-\u9fff]/.test(txt);
+          const baseAlpha = isImportant ? 0.93 : 0.86;
+          const fadeIn = age < 2 ? 0.72 + age * 0.14 : 1.0;
+          const fadeOut = lifeFrac < 0.28 ? Math.max(0, lifeFrac / 0.28) : 1.0;
+          const pal = this.temperCultTextColor(p.color || '#c2a673', isImportant);
 
-          ctx.globalAlpha = alpha;
+          ctx.globalAlpha = baseAlpha * fadeIn * fadeOut;
           if (is8Bit) {
-            // FC 8-Bit：严格使用 12px 点阵原生整数倍字号 + 四向 1px 纯黑像素硬描边，零灰边模糊！
-            const pxSize = isImportant ? 14 : 12;
-            ctx.font = `700 ${pxSize}px "Fusion Pixel 12px Monospaced SC", "Microsoft YaHei", "PingFang SC", monospace`;
-            ctx.fillStyle = '#000000';
-            ctx.fillText(p.text, sx - 1, sy);
-            ctx.fillText(p.text, sx + 1, sy);
-            ctx.fillText(p.text, sx, sy - 1);
-            ctx.fillText(p.text, sx, sy + 1);
-            ctx.fillText(p.text, sx + 1, sy + 1);
-            ctx.fillStyle = p.color || '#fde68a';
-            ctx.fillText(p.text, sx, sy);
+            // FC 8-Bit：纯数字/拉丁使用 8px/10px Press Start 2P 经典街机像素体；汉字严格锁定 12px 常规点阵宋体网格 + 深铁黑硬边 + 风化低饱和矿物色
+            if (!hasCJK && /^[\x20-\x7E]+$/.test(txt)) {
+              ctx.font = `400 ${isImportant ? 10 : 8}px "Press Start 2P", "Fusion Pixel 12px Monospaced SC", "SimSun", monospace`;
+            } else {
+              ctx.font = '400 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "NSimSun", "Songti SC", "Noto Serif CJK SC", serif';
+            }
+            ctx.fillStyle = '#080706';
+            ctx.fillText(txt, sx - 1, sy);
+            ctx.fillText(txt, sx + 1, sy);
+            ctx.fillText(txt, sx, sy - 1);
+            ctx.fillText(txt, sx, sy + 1);
+            ctx.fillText(txt, sx + 1, sy + 1);
+            ctx.fillStyle = pal.mid;
+            ctx.fillText(txt, sx, sy);
           } else {
-            // HD-2D：高清晰度中西文混排屏显字重 + 3.6px 圆角深黑外廓描边 + 亮色内芯，在高分屏 DPR 下刀锋般锐利！
-            const fontSize = isImportant ? 15 : 13;
-            ctx.font = `800 ${fontSize}px "JetBrains Mono", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
+            // HD-2D：罗马石刻碑文衬线 (Cinzel / EB Garamond) + 古籍刻本宋体 (Noto Serif SC / Songti SC) + 上浅下暗风化金属凿刻渐变
+            const fontSize = hasCJK ? (isImportant ? 14 : 12.5) : (isImportant ? 15 : 13.5);
+            ctx.font = `${isImportant ? 700 : 600} ${fontSize}px "Cinzel", "EB Garamond", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif`;
             ctx.lineJoin = 'round';
             ctx.miterLimit = 2;
-            ctx.lineWidth = isImportant ? 4.0 : 3.4;
-            ctx.strokeStyle = 'rgba(4, 3, 3, 0.96)';
-            ctx.strokeText(p.text, sx, sy);
-            ctx.fillStyle = p.color || '#f5d78e';
-            ctx.fillText(p.text, sx, sy);
+            // 1px 碑刻下沉底影
+            ctx.fillStyle = 'rgba(4, 3, 2, 0.72)';
+            ctx.fillText(txt, sx, sy + 1.2);
+            // 暖黑曜石凿刻描边（摒弃死黑粗卡通边）
+            ctx.lineWidth = isImportant ? 2.8 : 2.3;
+            ctx.strokeStyle = 'rgba(11, 8, 6, 0.90)';
+            ctx.strokeText(txt, sx, sy);
+            // 纵向双色阶风化古铜/骨灰碑刻渐变填充（彻底消除高饱和荧光刺眼感）
+            const grad = ctx.createLinearGradient(sx, sy - fontSize * 0.52, sx, sy + fontSize * 0.52);
+            grad.addColorStop(0, pal.top);
+            grad.addColorStop(0.55, pal.mid);
+            grad.addColorStop(1, pal.bot);
+            ctx.fillStyle = grad;
+            ctx.fillText(txt, sx, sy);
           }
           p.ttl -= 1;
           return p.ttl > 0;
@@ -20475,11 +20594,15 @@
                 color: kit.fxColor, scale: selected ? 1.22 : 1.0, hideOverheadBars: true
               }, { sx, sy, sc: 1.0 });
             }
-            ctx.font = `${selected ? '700' : '500'} 11px "Noto Serif SC", sans-serif`;
+            ctx.font = '400 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "Songti SC", serif';
             const lbl = `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}`;
             const tw = ctx.measureText(lbl).width;
-            ctx.fillStyle = selected ? '#f3dc99' : '#9c8f7e';
-            ctx.fillText(lbl, Math.round(sx - tw / 2), sy + 17);
+            const lx = Math.round(sx - tw / 2);
+            ctx.fillStyle = '#080706';
+            ctx.fillText(lbl, lx + 1, sy + 18);
+            ctx.fillText(lbl, lx - 1, sy + 17);
+            ctx.fillStyle = selected ? '#c4aa76' : '#8c8070';
+            ctx.fillText(lbl, lx, sy + 17);
           });
           const fireAsset = (typeof StageBridge !== 'undefined') ? StageBridge.imgCache.fc8_units.campfire_prop : null;
           if (fireAsset && fireAsset.img && fireAsset.img.complete && fireAsset.img.naturalWidth > 0) {
@@ -20601,14 +20724,17 @@
           StageBridge.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
         }
 
-        // 在 WebGL 光学散景之后绘制 100% 锐利清晰的修会阶位铭牌
+        // 在 WebGL 光学散景之后绘制古典碑刻衬线修会阶位铭牌（低饱和旧古铜金/风化骨灰）
         for (const item of labelsToDraw) {
-          ctx.font = `${item.selected ? '700' : '600'} 11px "Noto Serif SC", sans-serif`;
+          ctx.font = `${item.selected ? '700' : '600'} 11.5px "Cinzel", "EB Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif`;
           const tw = ctx.measureText(item.lbl).width;
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-          ctx.fillText(item.lbl, Math.round(item.sx - tw / 2) + 1, item.sy + 18);
-          ctx.fillStyle = item.selected ? '#ffe49e' : '#b4a692';
-          ctx.fillText(item.lbl, Math.round(item.sx - tw / 2), item.sy + 17);
+          const lx = Math.round(item.sx - tw / 2);
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = 'rgba(9, 7, 5, 0.88)';
+          ctx.strokeText(item.lbl, lx, item.sy + 17);
+          ctx.fillStyle = item.selected ? '#c4a974' : '#9c8f7e';
+          ctx.fillText(item.lbl, lx, item.sy + 17);
         }
       },
 
