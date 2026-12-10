@@ -143,7 +143,7 @@
             <h1 class="gothic-title text-base sm:text-lg font-bold text-[#ece0ca]">庇护所编年史 · 官方赫拉迪姆攻略圣典 Wiki</h1>
             <span class="px-2 py-0.5 text-[11px] mono-num bg-[#1e1812] border border-[#59462c] text-[#d6bc84]">PERPETUAL DUSK CODEX</span>
           </div>
-          <p class="text-xs text-[#998d7b]">零基础开荒全流程 · 8专精×56基石模拟 · 20符文之语/38暗金/3大职业绿套/38阶词缀池(含原创副手箭袋与魂匣) · 25fps计算器</p>
+          <p class="text-xs text-[#998d7b]">零基础开荒全流程 · 8主专精双流派(A/B)×8副专精跨界主动技×56基石 · 24符文之语/48暗金(含新职业原创专武)/3大绿套 · 25fps计算器</p>
         </div>
       </div>
 
@@ -263,11 +263,15 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
           <div class="lg:col-span-5 space-y-3">
             <div>
-              <div class="font-semibold text-[#d6be8a] mb-1.5">选择主专精 (70% · Lv.20满级树 + 破格机制特权)：</div>
+              <div class="font-semibold text-[#d6be8a] mb-1.5">① 选择主专精 (70% · Lv.20满级树 + 破格特权)：</div>
               <div id="plannerPriGrid" class="grid grid-cols-2 gap-1.5"></div>
             </div>
             <div>
-              <div class="font-semibold text-[#a89a86] mb-1.5">选择副专精 (30% · 铁律封顶 Lv.18 辅助树)：</div>
+              <div class="font-semibold text-[#e6c888] mb-1.5">② 选择主专精流派分支 (路线 A vs 路线 B)：</div>
+              <div id="plannerDocGrid" class="grid grid-cols-1 gap-1.5"></div>
+            </div>
+            <div>
+              <div class="font-semibold text-[#a89a86] mb-1.5">③ 选择副专精 (30% · 异构被动 + 跨界主动支援技)：</div>
               <div id="plannerSecGrid" class="grid grid-cols-2 gap-1.5"></div>
             </div>
             <div class="p-3 bg-[#12100d] border border-[#2d251d] space-y-2 mono-num">
@@ -300,11 +304,11 @@
       <div class="ruin-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2b231b] pb-3">
           <div>
-            <h2 class="gothic-title text-lg font-bold text-[#ebd9bc]">赫拉迪姆军械圣杯全书 2.5（20 符文之语 · 26 符文 · 38 暗金含手靴名器 · 四系手工橙装）</h2>
+            <h2 class="gothic-title text-lg font-bold text-[#ebd9bc]">赫拉迪姆军械圣杯全书 2.8（24 符文之语 · 26 符文 · 48 暗金含十大新职业原创圣物 · 四系手工橙装）</h2>
             <p class="text-xs text-[#9c907e]">包含开荒期 2 孔符文之语至 TC87 终局圣物的完整底材限制、精确镶嵌顺序与词缀范围。</p>
           </div>
           <div id="armorySubFilter" class="flex flex-wrap gap-1.5 text-xs">
-            <button type="button" data-arm-tab="runewords" class="arm-tab-btn ruin-btn-active px-3 py-1 font-semibold">18 大符文之语</button>
+            <button type="button" data-arm-tab="runewords" class="arm-tab-btn ruin-btn-active px-3 py-1 font-semibold">24 大符文之语</button>
             <button type="button" data-arm-tab="uniques" class="arm-tab-btn ruin-btn px-3 py-1">32 件传世/原创暗金</button>
             <button type="button" data-arm-tab="sets" class="arm-tab-btn ruin-btn px-3 py-1">3 大流派绿装套(13件)</button>
             <button type="button" data-arm-tab="runes" class="arm-tab-btn ruin-btn px-3 py-1">38 阶词缀与 24 符文</button>
@@ -614,7 +618,11 @@
       { name: '暮光裁决 (Perpetual Dusk · 原创)', tier: '70/30双专精武甲', base: '4 孔剑 / 弓弩 / 长柄 / 胸甲', seq: '26# 伐克斯 + 28# 罗 + 23# 马尔 + 12# 索尔', stats: '+2 所有技能 · +270~310% ED · +28~35% 双专精基石谐振 · +24% 致命暴击 · +35% 撕裂流血' },
       { name: '谜团 (Enigma)', tier: '庇护所终极圣甲', base: '3 孔法师铠甲/执政官铠甲 (切勿用4孔)', seq: '31# 乔 (Jah) + 6# 伊司 (Ith) + 30# 贝 (Ber)', stats: '+2 所有技能 · +1 传送 (全职业 Oskill) · +750~775 防御 · +45~65 力量(轻松够156穿统盾) · +65~95% MF' },
       { name: '死亡呼吸 (Breath of the Dying)', tier: '无形不灭物理巅峰', base: '6 孔无形巨神之刃 / 6 孔无形战枪', seq: '26# 伐克斯 + 15# 海尔 + 1# 艾尔 + 3# 特尔 + 33# 萨德 (Zod) + 5# 爱斯', stats: '永不磨损 (无形1.5倍底伤零损耗) · +350%~400% ED · +60% IAS · 12%~15% 吸血 · +30 力量' },
-      { name: '瘟疫 (Plague)', tier: '净化降抗秘刃', base: '3 孔符文爪 / 剑 / 法杖 (主角/A3铁狼/A5重卫)', seq: '32# 查姆 (Cham) + 13# 夏 (Shael) + 22# 乌姆 (Um)', stats: '赋予 Lv.15 净化灵气(冰冻/诅咒缩减65%) · 受击35%触发降低抵抗 · +1~2 全技能 · -23% 敌抗 · 25% 撕裂流血' }
+      { name: '瘟疫 (Plague)', tier: '净化降抗秘刃', base: '3 孔符文爪 / 剑 / 法杖 (主角/A3铁狼/A5重卫)', seq: '32# 查姆 (Cham) + 13# 夏 (Shael) + 22# 乌姆 (Um)', stats: '赋予 Lv.15 净化灵气(冰冻/诅咒缩减65%) · 受击35%触发降低抵抗 · +1~2 全技能 · -23% 敌抗 · 25% 撕裂流血' },
+      { name: '星界超频 (Astral Overclock · 原创)', tier: '秘术/双修法系专武', base: '3 孔赫拉迪姆星盘仪 / 魂匣 / 盾牌 / 法杖', seq: '18# 科 (Ko) + 22# 乌姆 (Um) + 24# 伊司特 (Ist)', stats: '+2 所有技能 · +30% FCR · +28~36% 奥术超频增幅 · +25% 全抗 · +35% MF' },
+      { name: '血誓狂歌 (Blood Oath · 原创)', tier: '苦修/变形沸血神兵', base: '4 孔苦修血誓链刃 / 剑 / 战锤', seq: '13# 夏 (Shael) + 23# 马尔 (Mal) + 28# 罗 (Lo) + 11# 安姆 (Amn)', stats: '+270~310% ED · +40% IAS · +35~45% 沸血狂怒增幅 · +24% 致命暴击 · +20% CB · 10% 吸血' },
+      { name: '构装神机 (Artificer · 原创)', tier: '死灵构装/哨卫统御', base: '3 孔拉斯玛构装魂炉 / 胸甲', seq: '21# 普尔 (Pul) + 22# 乌姆 (Um) + 27# 欧姆 (Ohm)', stats: '+2 所有技能 · +55~70% 构装兽群统御 · +30~38% 武学构装共鸣 · +25% 全抗 · 14% 物理减伤' },
+      { name: '双生破界 (Duality · 原创)', tier: '70/30双专精毕业头冠', base: '3 孔头盔 / 头环 / 太古兽灵冠', seq: '13# 夏 (Shael) + 21# 普尔 (Pul) + 26# 伐克斯 (Vex)', stats: '+2 所有技能 · +20% FCR · +20% IAS · +30~38% 双专精基石谐振 · +28~35% 副专精跨界急速 · +20% 全抗' }
     ];
 
     const WIKI_UNIQUES = [
@@ -655,7 +663,17 @@
       ["卓古拉之握 (Dracul's Grasp)", '吸血鬼骸骨手套(手套槽)', '10%~12% 生命偷取 · +25% 撕裂流血断红门自愈 · +15 力量 · +100~120% ED'],
       ['蚀肉骑士 (Gore Rider)', '极速战神胫甲(战靴槽)', '+30% 高跑 FRW · +15% 压碎打击 (CB) · +15% 致命暴击 · +20% 撕裂流血'],
       ['战争旅者 (War Traveler)', '战场之靴(战靴槽)', '+25% 高跑 FRW · 附加 +22~28 绝对物理均伤 · +35%~50% MF · +10 力量 · +35 生命'],
-      ['沙暴之旅 (Sandstorm Trek)', '极速战神胫甲(战靴槽)', '永不磨损 (无形1.5倍高防首选) · +20% FRW · +20% FHR · +55%~70% 毒抗 · +15 力量']
+      ['沙暴之旅 (Sandstorm Trek)', '极速战神胫甲(战靴槽)', '永不磨损 (无形1.5倍高防首选) · +20% FRW · +20% FHR · +55%~70% 毒抗 · +15 力量'],
+      ['佐敦·库勒的以太星轨仪 (原创秘术副手)', '赫拉迪姆星盘仪(副手)', '+2 全技能 · +30% FCR · +32~42% 奥术超频增幅 · +22~28% 双专精基石谐振 · +20~25% 全抗'],
+      ['时间撕裂者·奥术棱镜冠 (原创超频法冠)', '权冠 (TC87)', '+2 全技能 · +25% FCR · +24~30% 奥术超频增幅 · +25~32% 副专精跨界急速 · -15~20% 敌抗'],
+      ['阿卡拉特的苦修血誓链刃 (原创苦修专武)', '苦修血誓链刃(主手)', '+260~310% ED · +35% IAS · +38~48% 沸血狂怒增幅 · +25% CB · 10~12% 吸血 · +35% 撕裂'],
+      ['不朽先祖的沸血狂铠 (原创狂战/变形甲)', '执政官铠甲', '+2 全技能 · +25% IAS · +30~38% 沸血狂怒增幅 · 18~22% 物理减伤 · 无法冰冻 · +85~110 生命'],
+      ['拉斯玛的发条魔像魂炉 (原创构装副手)', '拉斯玛构装魂炉(副手)', '+2 全技能 · +65~85% 召唤构装统御 · +28~35% 武学构装共鸣 · 赋予 Lv.12 狂热灵气 · +28~35% 全抗'],
+      ['泰坦的复仇·裂变雷霆标 (原创游侠电标)', '女族长雷霆标枪(主手)', '+2 全技能 · 永不磨损 · +210~260% ED · +35% IAS · +30% FRW · +30~38% 武学裂变共鸣 · -15~20% 敌电抗'],
+      ['巴尔图克的凤凰炎雷爪 (原创武学战爪)', '凤凰裂空战爪(主手)', '+2 全技能 · +40% IAS · +32~42% 武学聚气共鸣 · -15~18% 敌抗 · +20% CB · 9~12% 吸血'],
+      ['乌鸦之王的太古兽灵冠 (原创德鲁伊神冠)', '太古鹿角兽灵冠(头盔)', '+2 全技能 · +50~68% 召唤兽群统御 · +22~28% 沸血狂怒 · +20% FCR/+25% IAS · -16~22% 敌抗'],
+      ['撒卡兰姆的天罚审判锤 (原创圣骑双修武)', '幻化之刃', '+2 全技能 · +30% FCR · +35% IAS · +165~210 神圣绝对伤 · +25% CB · +20~25% 全抗'],
+      ['伊纳瑞斯的跨界共鸣圣戒 (原创双专精戒)', '黑曜裂隙指环', '+1 全技能 · +28~36% 双专精基石谐振 · +28~36% 副专精跨界急速 · +12% FCR/IAS · +14~18% 全抗']
     ];
 
     const WIKI_TAL_RASHA = [
@@ -716,17 +734,50 @@
 
         const totalStatPts = (lvl - 1) * 5 + 5;
         const totalSkillPts = (lvl - 1) + 1;
+        if (!this.simDoc) this.simDoc = 'A';
+        const WIKI_DOCTRINES = {
+          storm_sorcery:     { A: ['路线A·电弧风暴使', '纯雷高频117/194档', ['连锁闪电', '闪电束'], '主手【死亡深度(镶5/5刻面)】· 头盔【格里风之眼】· 胸甲【谜团】· 副手【精神统盾】'], B: ['路线B·凛冬陨火使', '冰火双修自动取低抗', ['冰封球·九天陨石', '极寒冰尖柱·炎爆'], '主手【脾气棒】· 头盔【时间撕裂者·奥术棱镜冠(原创)】· 副手【星界超频(原创符语)】· 胸甲【塔拉夏漆甲/谜团】'] },
+          necrotic_artifice: { A: ['路线A·白骨构装师', '纯魔贯穿+狂热铁魔', ['白骨之矛齐射', '白骨之魂追猎'], '主手【寂静骨钟图腾杖】· 副手【拉斯玛的发条魔像魂炉(原创)】· 胸甲【构装神机(原创符语)】'], B: ['路线B·瘟疫尸爆王', '剧毒侵蚀+主动连环尸爆', ['剧毒新星·漫延', '秽血尸爆引信'], '主手【瘟疫(Plague)秘法杖】· 副手【万兽古树魂匣】· 头盔【双生破界(原创符语)】· 战靴【沙暴之旅】'] },
+          horadric_arcanist: { A: ['路线A·星轨超频派', '恒温[60..88]减2帧极速', ['秘法星轨奔流', '赫拉迪姆奥术弹'], '主手【橡树之心】· 副手【佐敦·库勒的以太星轨仪(原创)】· 头盔【时间撕裂者·奥术棱镜冠(原创)】'], B: ['路线B·奇点熔炉派', '引力退条+1.65倍满载星落核爆', ['视界引力黑洞', '以太棱镜坍缩炮'], '主手【脾气棒】· 副手【星界超频(3孔星盘仪原创符语)】· 头盔【双生破界(原创符语)】· 胸甲【谜团】'] },
+          zealot_penitent:   { A: ['路线A·亚瑞特双刃旋风', '0蓝高频+挖尸寻宝特化', ['亚瑞特旋风斩', '狂乱双刃连斩'], '主手【5孔幻化悔恨 / 6孔无形死亡呼吸】· 胸甲【刚毅】· 头盔【年纪之冠】'], B: ['路线B·沸血舍身重击', '燃血狂暴+物理纯魔破免', ['血誓震地裂斩', '舍身断头重劈(狂暴)'], '主手【阿卡拉特的苦修血誓链刃(原创) / 血誓狂歌(原创符语)】· 胸甲【不朽先祖的沸血狂铠(原创)】· 手套【卓古拉之握】'] },
+          holy_crusader:     { A: ['路线A·撒卡兰姆祝锤', '125FCR纯魔公转力场', ['祝福之锤螺旋阵', '天堂神圣裁决'], '主手【橡树之心】· 副手【撒卡兰姆使者HoZ】· 胸甲【谜团】· 手套【法师之拳】'], B: ['路线B·狂热圣剑盾击', 'IAS近战必中+高CB偷命', ['热诚圣焰五连斩', '神圣盾击·处决(必中)'], '主手【撒卡兰姆的天罚审判锤(原创) / 悔恨】· 副手【流亡圣盾】· 手套【卓古拉之握】· 战靴【蚀肉骑士】'] },
+          shadow_assassin:   { A: ['路线A·机关亡者哨卫', '5座哨卫+零反伤尸爆网', ['雷光亡者齐射', '高压电能聚焦'], '主手【瘟疫符文爪】· 胸甲【构装神机(原创符语)/谜团】· 头盔【格里风之眼】'], B: ['路线B·凤凰武学影刃', '双倍聚气+炎雷五连踢', ['凤凰炎雷风暴爪', '双龙爪·五连破甲踢'], '主手【巴尔图克的凤凰炎雷爪(原创)】· 胸甲【背信/刚毅】· 头盔【双生破界(原创符语)】· 手套【鲜血20IAS/10CB橙手】'] },
+          valkyrie_ranger:   { A: ['路线A·物理风之力弓马', '100%穿刺+敏捷ED%击退', ['多重箭扇面齐射', '导引穿心箭·炮轰'], '主手【大院长信心 Faith / 风之力】· 副手【裂隙织命箭袋】· 胸甲【刚毅】· 腰带【雷泽之尾】'], B: ['路线B·泰坦雷霆标枪马', '怪群成倍裂变闪电+四重充能雷矛', ['闪电之怒·裂变雷标', '充能一击·四重雷矛'], '主手【泰坦的复仇·裂变雷霆标(原创)】· 副手【精神统盾/星界超频盾】· 头盔【格里风之眼】· 胸甲【谜团】'] },
+          primal_druid:      { A: ['路线A·极地风暴元素德', 'FCR冰风龙卷+飓风甲', ['极地龙卷风群', '毁天灭地熔岩裂'], '主手【橡树之心】· 头盔【乌鸦之王的太古兽灵冠(原创)】· 副手【万兽古树魂匣】· 胸甲【谜团】'], B: ['路线B·太古狼熊变形王', 'IAS狂怒肉搏+万兽齐扑', ['狂怒狼神·连环撕裂', '太古熊神·震波碎颅'], '主手【血誓狂歌(原创符语) / 死亡呼吸】· 头盔【乌鸦之王的太古兽灵冠(原创)】· 胸甲【不朽先祖的沸血狂铠(原创)】'] }
+        };
+        const WIKI_SEC_CROSS = {
+          storm_sorcery:     ['感电冰雷环 (周期雷伤+迟缓敌群20%攻速)', '+12% FCR / -12% 敌抗穿透 / 高速回蓝', '双戒【伊纳瑞斯的跨界共鸣圣戒(原创)+乔丹】· 随从【A2米山持无形无限】'],
+          necrotic_artifice: ['蚀骨魂爆术 (全场挂降抗咒印+主角回血6%)', '+25% 构装兽群统御 / 白骨物免 / +20% 撕裂断回血', '双戒【伊纳瑞斯圣戒+婚戒】· 随从【A5蛮卫破甲战嚎协同魂爆】'],
+          horadric_arcanist: ['时空缓速星阵 (倒推敌群30%行动条+回蓝12%)', '+20% 奥术超频增幅 / +15% 跨界技急速 / 四系全抗', '项链【Lv.93手工2/20橙链】· 双戒【伊纳瑞斯圣戒+灰烬双生】· 随从【A3铁狼军团附魔】'],
+          zealot_penitent:   ['破胆裂甲战吼 (全场震击+必挂撕裂锁死魔神自愈)', '+20% 沸血狂怒增幅 / +15% 压碎CB / 攻速吸血与寻宝', '项链【大君之怒】· 双戒【乌鸦之霜+鲜血双吸橙戒】· 随从【A2力量米山持丧钟】'],
+          holy_crusader:     ['神圣天罚圣光 (神圣纯魔裁决+治疗主角8%/随从12%)', '+15% 全抗 / +3% 最大抗性上限 / 圣盾格挡加成', '腰带【世界之石断片扣带(+5%最大抗)】· 双戒【乌鸦之霜+伊纳瑞斯圣戒】· 随从【A3铁狼寒冰圣铠】'],
+          shadow_assassin:   ['暗影诡雷连爆 (双排诡雷轰炸+持续撕裂流血)', '+20% 武学构装共鸣 / +18% 高跑FRW / 影散物免', '战靴【升阶蚀肉骑士(+30%FRW顺劈/风筝)】· 双戒【伊纳瑞斯圣戒+乌鸦】· 随从【A1游侠内视破甲】'],
+          valkyrie_ranger:   ['女武神穿云齐射 (女武神幻影全排穿刺齐射)', '18% 无硬直侧闪 / +14% 致命暴击 / +22% 穿刺率', '手套【安置手/鲜血20IAS橙手】· 双戒【灰烬双生+乌鸦之霜】· 随从【A1游侠持信心狂热弓】'],
+          primal_druid:      ['荒野狂狼扑袭 (狂狼扑咬断回血+反哺主角7%生命)', '副修橡木图腾+15%生命 / 灵狼18%护主分摊 / +压碎CB', '副手II栏【5孔CTA+精神盾(叠橡木双乘算血牛)】· 双戒【婚戒+伊纳瑞斯圣戒】· 随从【A5蛮卫先祖血誓】']
+        };
+
+        const docGrid = document.getElementById('plannerDocGrid');
+        if (docGrid) {
+          const dm = WIKI_DOCTRINES[this.simPri];
+          docGrid.innerHTML = ['A', 'B'].map(c => `<button type="button" data-sim-doc="${c}" class="text-left px-2.5 py-1.5 border transition ${this.simDoc === c ? 'ruin-btn-active font-bold' : 'ruin-btn'}">${this.simDoc === c ? '★ ' : ''}${dm[c][0]} <span class="text-[10px] opacity-80">(${dm[c][1]})</span></button>`).join('');
+        }
+
         const usedSkill = rAoe + rSin + rSec;
-        const aoeMult = ((1 + rAoe * 0.08) * (1 + rSin * 0.04) * (rSec >= 6 ? 1.2 : 1)).toFixed(2);
-        const sinMult = ((1 + rSin * 0.09) * (1 + rAoe * 0.04) * (rSec >= 6 ? 1.2 : 1)).toFixed(2);
+        const ksBonus = rSec >= 6 ? 1.12 * (1 + Math.min(18, rSec) * 0.008) : 1.0;
+        const aoeMult = ((1 + rAoe * 0.032) * (1 + rSin * 0.016) * ksBonus).toFixed(2);
+        const sinMult = ((1 + rSin * 0.036) * (1 + rAoe * 0.016) * ksBonus).toFixed(2);
         const pInfo = WIKI_MASTERIES[this.simPri];
         const sInfo = WIKI_MASTERIES[this.simSec];
+        const [docTitle, docTag, docPairSkills, docCoreBis] = WIKI_DOCTRINES[this.simPri][this.simDoc];
+        const [secCrossName, secPassiveSummary, secAddonBis] = WIKI_SEC_CROSS[this.simSec];
         const [ksTitle, ksDesc] = WIKI_KEYSTONES[`${this.simPri}+${this.simSec}`] || ['双专精基石', ''];
+        const fullSkillsText = `[破免] ${pInfo.skills[0].split(' ')[0]} / [削血] ${pInfo.skills[1].split(' ')[0]} / [主攻] ${docPairSkills[0]} / [终结] ${docPairSkills[1]} ＋ ★[副系跨界技] ${secCrossName.split(' ')[0]}`;
+        const dynGambit = `#1 濒危喝大紫(42%) → #2 随从喂药(38%) → #3 免抗放${pInfo.skills[0].split(' ')[0]} → #4 ⚡副系自动触发【${secCrossName.split(' ')[0]}】 → #5 精英HP>55%放${pInfo.skills[1].split(' ')[0]} → #6 敌≥2放【${docPairSkills[0]}】 → #7 单体放【${docPairSkills[1]}】`;
 
         document.getElementById('plannerOutputCard').innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2c241b] pb-2">
             <div>
-              <div class="gothic-title text-base font-bold text-[#f0d8a8]">${pInfo.name} (70%) × ${sInfo.name} (30%)</div>
+              <div class="gothic-title text-base font-bold text-[#f0d8a8]">${pInfo.name} [${docTitle}] × 副${sInfo.name} (30%)</div>
               <div class="text-[11px] text-[#cbb48c]">蜕变基石：<strong class="text-[#f5d78e]">${ksTitle}</strong> — ${ksDesc}</div>
             </div>
             <span class="px-2 py-0.5 mono-num text-[11px] border ${usedSkill <= totalSkillPts ? 'bg-[#142417] border-[#3b6e44] text-[#95e2a3]' : 'bg-[#2a1312] border-[#7c322e] text-[#f4a29e]'}">
@@ -743,20 +794,21 @@
             <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
               <div class="text-[11px] text-[#948877]">群体主攻协同倍率</div>
               <div class="text-sm font-bold text-emerald-300">×${aoeMult} 倍</div>
-              <div class="text-[10px] text-[#857968]">含单体技 +${rSin * 4}% 协同</div>
+              <div class="text-[10px] text-[#857968]">含单体技 +${(rSin * 1.6).toFixed(0)}% 协同</div>
             </div>
             <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
               <div class="text-[11px] text-[#948877]">单体点杀协同倍率</div>
               <div class="text-sm font-bold text-sky-300">×${sinMult} 倍</div>
-              <div class="text-[10px] text-[#857968]">${rSec >= 6 ? '★基石二阶+20%已激活' : '副系未满6点'}</div>
+              <div class="text-[10px] text-[#857968]">${rSec >= 6 ? '★基石二阶与跨界技已激活' : '副系未满6点'}</div>
             </div>
           </div>
 
           <div class="space-y-1.5 text-[#b8aa96]">
-            <div><strong class="text-[#e2cfa9]">主专精破格特权：</strong>${pInfo.priv}</div>
-            <div><strong class="text-[#e2cfa9]">专属四技能体系：</strong>${pInfo.skills.join(' / ')}</div>
-            <div><strong class="text-[#e2cfa9]">10 槽终局毕业配装：</strong>${pInfo.bis}</div>
-            <div><strong class="text-[#e2cfa9]">推荐 Gambit 战术链：</strong><span class="mono-num text-[11px] text-[#cbb48c]">${pInfo.gambit}</span></div>
+            <div><strong class="text-[#e2cfa9]">双专精复合特权：</strong>${pInfo.priv} ＋ <span class="text-[#f3d58d]">[副${sInfo.short}加成：${secPassiveSummary}]</span></div>
+            <div><strong class="text-[#e2cfa9]">路线与跨界五技能组：</strong>${fullSkillsText}</div>
+            <div><strong class="text-[#f3d58d]">副专精跨界主动技：</strong>${secCrossName}</div>
+            <div><strong class="text-[#e2cfa9]">动态 10 槽毕业配装：</strong>${docCoreBis} · ${secAddonBis}</div>
+            <div><strong class="text-[#e2cfa9]">动态 Gambit 战术链：</strong><span class="mono-num text-[11px] text-[#cbb48c]">${dynGambit}</span></div>
           </div>
         `;
       },
@@ -964,6 +1016,8 @@
         document.getElementById('sec-planner').addEventListener('click', e => {
           const pBtn = e.target.closest('[data-sim-pri]');
           if (pBtn) { this.simPri = pBtn.getAttribute('data-sim-pri'); this.renderPlanner(); return; }
+          const dBtn = e.target.closest('[data-sim-doc]');
+          if (dBtn) { this.simDoc = dBtn.getAttribute('data-sim-doc'); this.renderPlanner(); return; }
           const sBtn = e.target.closest('[data-sim-sec]');
           if (sBtn) { this.simSec = sBtn.getAttribute('data-sim-sec'); this.renderPlanner(); }
         });

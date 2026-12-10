@@ -50,3 +50,10 @@ PerpetualDusk/
 - Dynamic Hero & Mercenary Naming across `#bottomTacticalDock`, belt feed button, HUD breakpoints, and Gambits (zero hardcoded `女巫` / `米山`).
 - `FC 8-Bit` & `HD-2D` Canvas Overhead Status Plates (`Lv.X` + Red HP bar + Blue MP/Energy bar) for Hero, Mercenary, Iron Golem, and all alive Monsters.
 - Long-term idle pacing recalibration: level-scaled Hero/Merc/Summon damage vs depth-scaled Monster HP (`5~16s` regular wave TTK, `12~25s` Act Boss TTK), smooth monotonic `Lv.1~99` D2 XP curve with `clvl vs mlvl` decay, and exponential D2 Rune pyramid (`110` down to `0.04`) unified across live drops and offline Monte Carlo.
+
+
+## v28 Update
+- Global Delete Character buttons on top roster pills (`×`), Character Sheet `[C]` (`🗑 归隐删除角色`), Campfire Hall, and Archive Modal, supporting safe deletion even when only 1 character exists.
+- Dynamic friendly battle panel header (`#friendlyPanelHeaderTitle`) reflecting active hero name and contracted mercenary title.
+- Dual-Doctrine (`路线A / 路线B`) 6-node Primary Skill Trees across all 8 Masteries + Heterogeneous 4-node Secondary Mastery Trees featuring live active Cross-Class Tactical Skills (`★跨界技`) + 56 pairwise Keystone stat/proc matrix, synced dynamically across in-game `[W]` Codex and standalone Wiki (`112` distinct `Pri × Doctrine × Sec` BiS & Gambit profiles).
+- Sanctuary Original Class Armory Expansion: 4 new custom class stats (`arcane_overclock_pct`, `blood_fury_mult_pct`, `martial_sentry_sync_pct`, `cross_skill_cdr_pct`), 6 custom class bases, 10 original class-defining Uniques (`48` total), and 4 original Runewords (`24` total).
