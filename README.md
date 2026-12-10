@@ -34,3 +34,8 @@ PerpetualDusk/
 - **P0**: Hero martial/bow/claw `weaponDamage` real scaling; `10x4` Charm 4-element & overcapped resist fix; `g_mana` Super Mana Potion Gambit.
 - **P1**: Cold Chill (`+35%` frames) vs `cannot_be_frozen` (`Raven Frost`, `Rhyme`, `32# Cham`); `33# Zod` + 20 Runewords (`Breath of the Dying`, `Plague`, `Treachery`); Hero Ethereal Durability wear/break vs Mercenary zero-wear; Blood Ring & Blood Belt crafting; Same-Family Green Set Converter.
 - **P2**: Reserve Charm `1x3` Grand Charm 4-Dust reroll & `+3` Dust salvage; Gambit Move-Down & Reset-Default; Full-Dimension Equip Diff (`武器均伤`, 4-res, `FRW`, `防冰冻`, `永不磨损`).
+
+## v25 10-Slot Gloves/Boots Armory & [~] Horadric Dev Inspector Seal (P0 + P1 + P2)
+- **P0**: Crafted Orange items unlocked in FP Crafting (innate `crafted_fixed` mods locked) & `★LP` Legendary Fusion; authentic `Lv.1` starter bases (`hunter_bow` / `quilted_armor`) with zero re-equip friction; Offline Monte Carlo full-mastery martial weapon & 4-element bottleneck resistance parity.
+- **P1**: `gloves` & `boots` equipment slots (`38` Uniques including Magefist, Laying of Hands, Dracul's Grasp, Gore Rider, War Traveler, Sandstorm Trek) + Blood CB Gloves (`9# Ort`); slot-smart Worldstone Vaal Corruption implicits & Gheed Gloves/Boots/Armor stocks; In-Game Codex `[W]` full search across Green Sets, Jewels, Crafted recipes, and Boss Essences.
+- **P2**: In-Game `[~]` (`HoradricDevInspector`) featuring 100-tick 7-point Invariant Watchdog, live outgoing/incoming Combat Formula & CtH Breakdown Logger, and 1-click Playtest Sandbox Console.
