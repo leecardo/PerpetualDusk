@@ -9669,21 +9669,66 @@
       },
 
       projectStagePoint(w, h, x, lane, is8Bit = false) {
+        const clampedLane = Math.max(0, Math.min(2, Number(lane) || 0));
         if (is8Bit) {
           return {
-            sx: Math.round(28 + ((x - 0.5) / 11) * (w - 56)),
-            sy: Math.round(h * 0.48 + lane * (h * 0.20)),
+            sx: Math.round(30 + ((x - 0.5) / 11) * (w - 60)),
+            sy: Math.round(h * 0.67 + clampedLane * (h * 0.115)),
             sc: 1.0
           };
         }
-        const d = lane / 2;
-        const rw = (w - 64) * (0.78 + d * 0.22);
+        const d = clampedLane / 2;
+        const rw = (w - 68) * (0.80 + d * 0.20);
         const rl = (w - rw) / 2;
         return {
           sx: Math.round(rl + ((x - 0.5) / 11) * rw),
-          sy: Math.round(h * 0.49 + d * (h * 0.36)),
-          sc: 0.84 + d * 0.32
+          sy: Math.round(h * 0.67 + d * (h * 0.23)),
+          sc: 0.88 + d * 0.26
         };
+      },
+
+      // 计算任意战场单位的真实视觉锚点（脚底、胸口受击中心、武器/法杖发射口、头顶咒印点），彻底杜绝特效从膝盖射出或劈空气！
+      getUnitAnchors(u, projPt, is8Bit = false) {
+        const p = projPt(u.x, u.lane);
+        const sc = (u.scale || 1) * (p.sc || 1);
+        const dir = u.team === 'ally' ? 1 : -1;
+        const isBoss = Boolean(u.isPrimeBoss || u.isUber);
+        let drawH = 68;
+        let drawW = 46;
+        if (is8Bit) {
+          const hMult = isBoss ? 1.55 : ((u.isElite || u.kind === 'golem' || u.mercType === 'act5_barbarian' || u.summonKey === 'sum_grizzly') ? 1.15 : (u.isSummon ? 0.86 : 1.0));
+          drawH = Math.min(isBoss ? 90 : 74, Math.round(54 * hMult));
+          drawW = Math.round(drawH * 0.68);
+        } else {
+          const baseTall = isBoss ? 124 : (u.isElite ? 90 : (u.isTurret ? 54 : 80));
+          drawH = Math.min(isBoss ? 150 : 114, Math.round(baseTall * sc));
+          drawW = Math.round(drawH * 0.68);
+        }
+        const footY = p.sy + (is8Bit ? 2 : (isBoss ? 5 : 3));
+        const chestY = Math.round(footY - drawH * 0.54);
+        const muzzleY = Math.round(footY - drawH * (u.isTurret ? 0.66 : 0.62));
+        const muzzleX = Math.round(p.sx + dir * Math.max(12, drawW * 0.36));
+        const headTopY = Math.round(footY - drawH - (is8Bit ? 8 : 10));
+        return { sx: p.sx, sy: p.sy, sc: p.sc || 1, dir, footY, chestY, muzzleX, muzzleY, headTopY, drawW, drawH };
+      },
+
+      resolveLiveTargetCoord(rawX, rawLane) {
+        if (rawX <= 2.65 && this.liveHeroPos) {
+          return { x: this.liveHeroPos.x, lane: this.liveHeroPos.lane };
+        }
+        if (rawX >= 6.45 && this.liveEnemyPositions && this.liveEnemyPositions.length > 0) {
+          let best = this.liveEnemyPositions[0];
+          let bestD = 999;
+          for (const ep of this.liveEnemyPositions) {
+            const d = Math.abs(ep.lane - rawLane) * 1.2 + Math.abs(ep.x - rawX) * 0.35;
+            if (d < bestD) {
+              bestD = d;
+              best = ep;
+            }
+          }
+          return { x: best.x, lane: best.lane };
+        }
+        return { x: rawX, lane: rawLane };
       },
 
       resolveUnitAssetKey(u) {
@@ -9826,55 +9871,50 @@
 
       pushBurstFx(vfxKey, x, lane, opts = {}) {
         if (!this.burstFx) this.burstFx = [];
-        if (this.tier === 'hd2d_diorama' && typeof document !== 'undefined') {
-          const cvs = document.getElementById('stageRenderCanvas');
-          const cw = (cvs && cvs.width) ? cvs.width : 920;
-          const ch = (cvs && cvs.height) ? cvs.height : 288;
-          const d = Math.max(0, Math.min(2, lane)) / 2;
-          const rw = (cw - 68) * (0.76 + d * 0.24);
-          const sx = Math.round((cw - rw) / 2 + ((x - 0.5) / 11) * rw);
-          const sy = Math.round(ch * 0.51 + d * (ch * 0.35)) - 22;
-          const burstCol = vfxKey.includes('poison') ? '#4ade80' : (vfxKey.includes('holy') ? '#fde047' : (vfxKey.includes('frozen') ? '#7dd3fc' : (vfxKey.includes('arcane') ? '#e879f9' : '#fb7185')));
-          for (let i = 0; i < 10; i++) {
-            const a = Math.random() * Math.PI * 2;
-            const sp = 1.4 + Math.random() * 4.2;
-            this.spawnHd2dParticle({
-              x: sx, y: sy,
-              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2,
-              grav: 0.16, floorY: sy + 26,
-              size: 1.8 + Math.random() * 1.8,
-              color: burstCol,
-              maxLife: 18,
-              streak: true
-            });
-          }
-          if ((opts.size || 62) >= 72) {
-            this.triggerShockwave(sx, sy, cw, ch, 0.72);
-          }
-        }
+        const snapped = opts.exactCoord ? { x, lane } : this.resolveLiveTargetCoord(x, lane);
         this.burstFx.push({
           vfxKey,
-          x: Math.max(0.8, Math.min(11.3, x)),
-          lane: Math.max(0, Math.min(2, lane)),
+          x: Math.max(0.8, Math.min(11.3, snapped.x)),
+          lane: Math.max(0, Math.min(2, snapped.lane)),
           age: 0,
           maxAge: opts.maxAge || 16,
           size: opts.size || 62,
           rotSpeed: opts.rotSpeed || 0,
-          squashY: opts.squashY || 1,
-          yOff: opts.yOff ?? -22
+          yOff: opts.yOff ?? -38,
+          squashY: opts.squashY || 1
         });
-        if (this.burstFx.length > 18) this.burstFx.shift();
+        if (this.burstFx.length > 14) this.burstFx.shift();
+        if (this.tier === 'hd2d_diorama') {
+          const cw = this.logicalW || 960;
+          const ch = this.logicalH || 272;
+          const pt = this.projectStagePoint(cw, ch, snapped.x, snapped.lane, false);
+          const sy = pt.sy - 36;
+          const burstCol = vfxKey.includes('poison') ? '#4ade80' : (vfxKey.includes('holy') ? '#fde047' : (vfxKey.includes('frozen') ? '#7dd3fc' : (vfxKey.includes('arcane') ? '#e879f9' : '#fb7185')));
+          for (let i = 0; i < 8; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 1.3 + Math.random() * 3.6;
+            this.spawnHd2dParticle({
+              x: pt.sx, y: sy,
+              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.1,
+              grav: 0.16, floorY: pt.sy + 3,
+              size: 1.6 + Math.random() * 1.6,
+              color: burstCol,
+              maxLife: 16,
+              streak: true
+            });
+          }
+        }
       },
 
-      drawBurstFxLayer(ctx, projPt, is8Bit = false) {
+      drawBurstFxLayer(ctx, projPt, is8Bit = false, advanceAge = true) {
         if (!this.burstFx || this.burstFx.length === 0) return;
         for (let i = this.burstFx.length - 1; i >= 0; i--) {
           const b = this.burstFx[i];
-          b.age += 1;
+          if (advanceAge) b.age += 1;
           const t = b.age / Math.max(1, b.maxAge);
           const p = projPt(b.x, b.lane);
-          const grow = 0.78 + Math.sin(Math.min(1, t) * Math.PI * 0.75) * 0.36;
-          const alpha = t < 0.25 ? (0.45 + t * 2.2) : Math.max(0, 1.0 - (t - 0.25) / 0.75);
+          const grow = 0.78 + Math.sin(Math.min(1, t) * Math.PI * 0.75) * 0.34;
+          const alpha = (t < 0.25 ? (0.45 + t * 2.1) : Math.max(0, 1.0 - (t - 0.25) / 0.75)) * (advanceAge ? 1.0 : 0.45);
           this.drawVfxSprite(ctx, b.vfxKey, p.sx, p.sy + b.yOff * (p.sc || 1), {
             is8Bit,
             size: Math.round(b.size * grow * (p.sc || 1)),
@@ -9883,7 +9923,7 @@
             alpha,
             additive: true
           });
-          if (b.age >= b.maxAge) this.burstFx.splice(i, 1);
+          if (advanceAge && b.age >= b.maxAge) this.burstFx.splice(i, 1);
         }
       },
 
@@ -9894,25 +9934,51 @@
         if (!im || !im.complete || !im.naturalWidth) return false;
         const iw = im.naturalWidth;
         const ih = im.naturalHeight;
-        const dstRatio = w / Math.max(1, h);
-        const srcRatio = iw / Math.max(1, ih);
-        let sx = 0, sy = 0, sw = iw, sh = ih;
-        if (dstRatio > srcRatio) {
-          sh = Math.round(iw / dstRatio);
-          sy = Math.round((ih - sh) * 0.42);
-        } else {
-          sw = Math.round(ih * dstRatio);
-          sx = Math.round((iw - sw) * 0.50);
+
+        // v41 双区地平线锚定投射：无论超宽屏还是窄屏，绝不裁掉下半幅石板地面！
+        // 原画 0..68% 为哥特拱廊/星盘/日蚀建筑立面 -> 映射至画布上半 0..53%
+        // 原画 68%..100% 为透视裂隙石板/砂岩/铁格地面 -> 完整映射至画布下半 53%..100%（47% 纵深实体战道地面！）
+        // 按各幕建筑栏杆/墙基真实像素分界线精确切分（第4幕骸骨栏杆与第5幕冻土石栏位于 0.755*ih 下方），确保地面区 100% 纯净无栏杆！
+        const actHorMap = { '1': 0.685, '2': 0.690, '3': 0.690, '4': 0.755, '5': 0.760 };
+        const horFrac = actHorMap[actNum] || 0.690;
+        const srcWallTop = Math.round(ih * 0.025);
+        const srcHorizon = Math.round(ih * horFrac);
+        const srcWallH = Math.max(1, srcHorizon - srcWallTop);
+        const srcFloorH = Math.max(1, ih - srcHorizon);
+
+        const dstHorizon = Math.round(h * 0.50);
+        const dstFloorH = h - dstHorizon;
+
+        // 水平方向保持建筑自然宽高比居中取景，避免超宽屏横向拉扁立柱
+        const wallDstRatio = w / Math.max(1, dstHorizon);
+        const wallSrcRatio = iw / srcWallH;
+        let wx = 0, ww = iw;
+        if (wallSrcRatio > wallDstRatio) {
+          ww = Math.round(srcWallH * wallDstRatio);
+          wx = Math.round((iw - ww) * 0.5);
         }
+
         ctx.save();
         ctx.imageSmoothingEnabled = (mode !== 'fc_8bit');
-        ctx.drawImage(im, sx, sy, sw, sh, shake, 0, w, h);
-        // 克制顶底剧场暗角，确保头顶 Lv.X 红蓝条、掉落通天光柱与伤害跳字高对比清晰可读
+        // 1) 绘制上半区哥特建筑背景立面
+        ctx.drawImage(im, wx, srcWallTop, ww, srcWallH, shake, 0, w, dstHorizon + 2);
+        // 2) 绘制下半区完整透视石板战斗地面（覆盖 y = 53%..100%，全三战道脚踏实地！）
+        ctx.drawImage(im, 0, srcHorizon, iw, srcFloorH, shake, dstHorizon, w, dstFloorH);
+
+        // 3) 墙基与地面交界处自然接触暗影带（消除拼缝并强化地面折角立体纵深）
+        const seamG = ctx.createLinearGradient(0, dstHorizon - 10, 0, dstHorizon + 16);
+        seamG.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        seamG.addColorStop(0.45, mode === 'fc_8bit' ? 'rgba(4, 4, 6, 0.46)' : 'rgba(5, 5, 7, 0.52)');
+        seamG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = seamG;
+        ctx.fillRect(0, dstHorizon - 10, w, 26);
+
+        // 克制顶底边缘暗角
         const vig = ctx.createLinearGradient(0, 0, 0, h);
-        vig.addColorStop(0, 'rgba(5, 4, 4, 0.36)');
-        vig.addColorStop(0.24, 'rgba(0, 0, 0, 0.06)');
-        vig.addColorStop(0.76, 'rgba(0, 0, 0, 0.08)');
-        vig.addColorStop(1, 'rgba(6, 5, 4, 0.42)');
+        vig.addColorStop(0, 'rgba(5, 4, 4, 0.30)');
+        vig.addColorStop(0.20, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(0.84, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, 'rgba(5, 4, 4, 0.36)');
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, w, h);
         ctx.restore();
@@ -10013,11 +10079,27 @@
         const nextTier = order[(order.indexOf(this.tier) + 1) % order.length];
         this.applyThemeToDom(nextTier, true);
       },
+      dpr: 1,
+      logicalW: 960,
+      logicalH: 272,
+      liveEnemyPositions: [],
+      lastBrokenEnemyPos: null,
+
       resizeCanvas() {
         const cvs = document.getElementById('stageRenderCanvas');
         if (!cvs || cvs.clientWidth === 0) return;
-        cvs.width = cvs.clientWidth;
-        cvs.height = cvs.clientHeight || 216;
+        const dpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
+        const cssW = Math.max(320, Math.round(cvs.clientWidth));
+        const cssH = Math.max(220, Math.round(cvs.clientHeight || 272));
+        const physW = Math.round(cssW * dpr);
+        const physH = Math.round(cssH * dpr);
+        this.dpr = dpr;
+        this.logicalW = cssW;
+        this.logicalH = cssH;
+        if (cvs.width !== physW || cvs.height !== physH) {
+          cvs.width = physW;
+          cvs.height = physH;
+        }
       },
       spawnLootBeam({ tier = 'unique', label = '未鉴定的圣物', subTag = '暗金圣物', itemUid = null, isPreview = false }) {
         const palette = tier === 'set'
@@ -10098,14 +10180,21 @@
           const ri = calcEnemyEffectiveLightRes(e, heroSt, mercSt);
           if (e.rawLightRes >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
             this.lastKnownBrokenIds.add(e.uid);
-            this.breakFlashFrames = 26;
+            this.breakFlashFrames = 14;
+            const bCoord = this.resolveLiveTargetCoord(7.5, 1);
+            this.lastBrokenEnemyPos = bCoord;
             SoundFx.breakShatter();
-            this.pops.push({ text: 'BREAK!', x: 7.6, lane: 1, color: '#e879f9', ttl: 34 });
+            this.pops.push({ text: '✦ 破免 BREAK!', x: bCoord.x, lane: bCoord.lane, color: '#f0abfc', ttl: 34, maxTtl: 34, big: true });
           }
         }
         const latestDmg = Game.combat.recentDmgWindow[Game.combat.recentDmgWindow.length - 1];
-        if (latestDmg && latestDmg.tick === Game.combat.tick) {
-          this.pops.push({ text: `-${latestDmg.dmg}`, x: 7.4 + (Math.random() * 1.7), lane: Game.combat.tick % 3, color: kit.fxColor, ttl: 22 });
+        if (latestDmg && latestDmg.tick === Game.combat.tick && this.lastDmgPopTick !== Game.combat.tick) {
+          this.lastDmgPopTick = Game.combat.tick;
+          const liveTargets = (this.liveEnemyPositions && this.liveEnemyPositions.length > 0)
+            ? this.liveEnemyPositions
+            : [{ x: 7.45, lane: 1 }];
+          const pick = liveTargets[Game.combat.tick % liveTargets.length];
+          this.pops.push({ text: `-${latestDmg.dmg.toLocaleString()}`, x: pick.x, lane: pick.lane, color: kit.fxColor, ttl: 28, maxTtl: 28 });
         }
       },
       isHeroMeleeVanguard(mKey, kit) {
@@ -10119,10 +10208,13 @@
       isHeroMeleeAction(mKey, kit, skillKind) {
         const doc = kit?.doctrine || 'A';
         if (this.isHeroMeleeVanguard(mKey, kit)) {
-          // 近战先锋释放主动攻击/终结技时贴脸扑击；吼血盾/影散/圣盾/野性战躯原地蓄势
-          return skillKind !== 'curse_lr';
+          if (skillKind === 'curse_lr') return false;
+          // 圣堂路线B【奉献圣地】与荒野路线B【万兽奔袭统帅令】为领域/号令技，无需挥剑劈砍假动作
+          if (mKey === 'holy_crusader' && skillKind === 'static_field') return false;
+          if (mKey === 'primal_druid' && skillKind === 'static_field') return false;
+          return true;
         }
-        // 泰坦雷霆标枪马（游侠路线B）：平时中排投掷裂变雷标，仅单体【充能一击·四重雷矛】平滑突刺首领后撤回中排！
+        // 泰坦雷霆标枪马（游侠路线B）：仅单体【充能一击·四重雷矛】突刺首领！
         if (mKey === 'valkyrie_ranger' && doc === 'B' && skillKind === 'light_bolt') return true;
         return false;
       },
@@ -10152,19 +10244,33 @@
         const heroLvl = slotMeta ? (slotMeta.level || 1) : (getHeroAggregatedStats().heroLevel || 1);
         const curSk = c.hero.skillKind || 'light_bolt';
         const heroProg = c.hero.totalF ? Math.max(0, Math.min(1, (c.hero.elapsed + alpha) / c.hero.totalF)) : 0;
-        const aliveList = c.enemies.filter(e => e.hp > 0);
-        const hasEnemy = aliveList.length > 0;
-        const leadEnemyX = hasEnemy ? (7.38 + (aliveList[0].elapsed < 0 ? Math.min(1.15, Math.abs(aliveList[0].elapsed) * 0.14) : 0)) : 7.38;
+        const enemyLaneCyclePre = [1, 0, 2, 0, 2, 1];
+        const computedEnemies = [];
+        c.enemies.forEach((e, idx) => {
+          if (e.hp <= 0) return;
+          const lane = enemyLaneCyclePre[idx % enemyLaneCyclePre.length];
+          const roleOff = (!e.isBoss && typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.ROLE_META[e.combatRole])
+            ? (idx === 0 ? MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset * 0.42 : MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset)
+            : 0;
+          const baseEx = Math.min(11.18, (idx === 0 ? 7.38 : 8.15 + idx * 0.45) + roleOff);
+          const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * 0.12;
+          const knockOff = e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0;
+          computedEnemies.push({ e, idx, lane, x: baseEx + sway + knockOff });
+        });
+        this.liveEnemyPositions = computedEnemies.map(ce => ({ uid: ce.e.uid, x: ce.x, lane: ce.lane, isBoss: Boolean(ce.e.isBoss) }));
+        const hasEnemy = computedEnemies.length > 0;
+        const leadEnemy = hasEnemy ? computedEnemies[0] : { x: 7.38, lane: 1 };
+        const leadEnemyX = leadEnemy.x;
         const isVanguard = this.isHeroMeleeVanguard(mKey, kit);
         const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk);
         const baseX = this.getBaseFormationHeroX(mKey, kit);
         let targetHeroX = baseX;
-        let heroLane = 1;
+        let heroLane = (hasEnemy && (isVanguard || isMeleeAct)) ? leadEnemy.lane : 1;
         let isMeleeDash = false;
         let dashOriginX = baseX;
         if (hasEnemy && (isVanguard || isMeleeAct)) {
-          const standX = isVanguard ? Math.max(5.58, leadEnemyX - 1.46) : baseX;
-          const contactX = Math.max(6.08, leadEnemyX - 0.68);
+          const standX = isVanguard ? Math.max(5.58, leadEnemyX - 1.32) : baseX;
+          const contactX = Math.max(6.05, leadEnemyX - 0.66);
           dashOriginX = standX;
           if (c.hero.state === 'casting' && isMeleeAct) {
             const strikeCurve = Math.sin(Math.min(1, Math.max(0, heroProg)) * Math.PI);
@@ -10174,7 +10280,7 @@
             targetHeroX = standX;
           }
         } else if (!hasEnemy && isVanguard) {
-          targetHeroX = 4.65; // 跨波推进先锋行军身位
+          targetHeroX = 4.65;
           dashOriginX = 4.65;
         }
         const formSig = `${slotMeta ? slotMeta.slotId : 'default'}:${mKey}:${doc}`;
@@ -10269,16 +10375,23 @@
         if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
         const cvs = document.getElementById('stageRenderCanvas');
         if (!cvs) return;
-        if (cvs.width !== cvs.clientWidth && cvs.clientWidth > 0) this.resizeCanvas();
+        const curDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
+        if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
+          this.resizeCanvas();
+        }
         const ctx = cvs.getContext('2d');
         if (!ctx) return;
+        const w = this.logicalW || cvs.clientWidth || cvs.width || 960;
+        const h = this.logicalH || cvs.clientHeight || cvs.height || 272;
+        const dpr = this.dpr || 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.frameSeq += 1;
         const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
         const alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (performance.now() - this.lastTickTimeMs) / stepMs));
         document.getElementById('stageTelemetry').textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
         const units = this.buildSnapshot(alpha);
-        if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, cvs.width, cvs.height, units);
-        else this.drawHd2dDiorama(ctx, cvs.width, cvs.height, units);
+        if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
+        else this.drawHd2dDiorama(ctx, w, h, units);
       },
       drawFc8Bit(ctx, w, h, units) {
         const kit = getActiveMasteryKit();
@@ -10298,15 +10411,13 @@
             ctx.strokeStyle = '#29231e'; ctx.lineWidth = 2; ctx.strokeRect(14, ly - 14, w - 28, 22);
           }
         }
-        this.drawLootBeamsLayer(ctx, w, h, (x, lane) => ({
-          sx: Math.round(28 + ((x - 0.5) / 11) * (w - 56)),
-          sy: Math.round(h * 0.48 + lane * (h * 0.20)),
-          sc: 1
-        }), true);
+        const fcProj = (x, lane) => this.projectStagePoint(w, h, x, lane, true);
+        this.drawLootBeamsLayer(ctx, w, h, fcProj, true);
         units.sort((a, b) => a.lane - b.lane).forEach(u => {
           if (u.phase === 'dead') return;
-          const sx = Math.round(28 + ((u.x - 0.5) / 11) * (w - 56));
-          const sy = Math.round(h * 0.48 + u.lane * (h * 0.20));
+          const fp = fcProj(u.x, u.lane);
+          const sx = fp.sx;
+          const sy = fp.sy;
           const lunge = u.phase === 'active' ? (u.team === 'ally' ? 8 : -6) : (u.phase === 'hit_stun' ? -5 : 0);
           const bob = u.phase === 'windup' ? -3 : 0;
           if (u.id === 'sorc' && u.isMeleeDash) {
@@ -10322,7 +10433,7 @@
             const drawW = Math.round(drawH * (sp.w / sp.h));
             const cx = sx + (u.isTurret ? 0 : lunge);
             const floatLift = u.isFloatingTotem ? Math.round(-16 + Math.sin(this.frameSeq * 0.11) * 4) : 0;
-            const footY = sy + 8 + bob + floatLift;
+            const footY = sy + 2 + bob + floatLift;
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             ctx.fillStyle = 'rgba(0,0,0,0.48)';
@@ -10370,21 +10481,16 @@
         });
         const sorc = units.find(u => u.id === 'sorc');
         const enemies = units.filter(u => u.team === 'enemy');
-        const fcProj = (x, lane) => ({
-          sx: Math.round(28 + ((x - 0.5) / 11) * (w - 56)),
-          sy: Math.round(h * 0.48 + lane * (h * 0.20)),
-          sc: 0.9
-        });
         if (sorc && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94) {
           this.drawMasterySkillFx(ctx, sorc, enemies, fcProj, kit, true);
         }
         const mercFc = units.find(u => u.id === 'merc');
         if (mercFc && mercFc.phase !== 'dead' && enemies.length > 0 && mercFc.prog >= 0.38 && mercFc.prog <= 0.86) {
-          const pm = fcProj(mercFc.x, mercFc.lane);
-          const pe = fcProj(enemies[0].x, enemies[0].lane);
+          const mAnc = this.getUnitAnchors(mercFc, fcProj, true);
+          const eAnc = this.getUnitAnchors(enemies[0], fcProj, true);
           const tM = (mercFc.prog - 0.38) / 0.48;
-          const mx = pm.sx + 12 + (pe.sx - pm.sx - 12) * tM;
-          const my = (pm.sy - 22) + ((pe.sy - 22) - (pm.sy - 22)) * tM;
+          const mx = Math.round(mAnc.muzzleX + (eAnc.sx - mAnc.muzzleX) * tM);
+          const my = Math.round(mAnc.muzzleY + (eAnc.chestY - mAnc.muzzleY) * tM);
           if (Game.mercType === 'act1_rogue') {
             this.drawVfxSprite(ctx, Game.mercAura === 'freezing_volley' ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: true, size: 30, alpha: 0.92 });
           } else if (Game.mercType === 'act3_ironwolf') {
@@ -11014,13 +11120,17 @@
           ctx.fillRect(bx, by + 5, bw, 3);
           ctx.fillStyle = '#29adff';
           if (mpW > 0) ctx.fillRect(bx, by + 5, mpW, 3);
-          // 整数像素等级字样
-          ctx.font = 'bold 10px "Fusion Pixel 12px Monospaced SC", "Press Start 2P", "JetBrains Mono", monospace';
+          // 12px 原生点阵像素对齐等级字样 + 四向 1px 纯黑描边
+          const lx = Math.round(cx), ly = by - 4;
+          ctx.font = '700 12px "Fusion Pixel 12px Monospaced SC", "Microsoft YaHei", monospace';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#000000';
-          ctx.fillText(lvlText, Math.round(cx) + 1, by - 3);
-          ctx.fillStyle = u.team === 'ally' ? '#fde68a' : (u.isPrimeBoss ? '#fca5a5' : (u.isElite ? '#fde047' : '#e7e5e4'));
-          ctx.fillText(lvlText, Math.round(cx), by - 4);
+          ctx.fillText(lvlText, lx - 1, ly);
+          ctx.fillText(lvlText, lx + 1, ly);
+          ctx.fillText(lvlText, lx, ly - 1);
+          ctx.fillText(lvlText, lx, ly + 1);
+          ctx.fillStyle = u.team === 'ally' ? '#fde68a' : (u.isPrimeBoss ? '#fca5a5' : (u.isElite ? '#fde047' : '#f5f5f4'));
+          ctx.fillText(lvlText, lx, ly);
         } else {
           const clampSc = Math.min(1.22, Math.max(0.86, sc));
           const bw = Math.round((u.isPrimeBoss ? 46 : (u.isElite || u.id === 'sorc' ? 38 : 32)) * clampSc);
@@ -11053,12 +11163,16 @@
             ctx.fillRect(bx, by + 5, mpW, 1);
           }
           // 头顶等级铭文
-          ctx.font = '600 10px "Cinzel", "JetBrains Mono", "Noto Serif SC", serif';
+          const lx = Math.round(cx), ly = by - 4;
+          ctx.font = `700 ${u.isPrimeBoss || u.id === 'sorc' ? 12 : 11}px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
-          ctx.fillText(lvlText, Math.round(cx) + 1, by - 3);
-          ctx.fillStyle = u.team === 'ally' ? '#f3dfab' : (u.isPrimeBoss ? '#fca5a5' : (u.isElite ? '#fde047' : '#d6ccc2'));
-          ctx.fillText(lvlText, Math.round(cx), by - 4);
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.lineWidth = 3.0;
+          ctx.strokeStyle = 'rgba(4, 3, 3, 0.95)';
+          ctx.strokeText(lvlText, lx, ly);
+          ctx.fillStyle = u.team === 'ally' ? '#f6e3b4' : (u.isPrimeBoss ? '#fecaca' : (u.isElite ? '#fef08a' : '#e7e0d6'));
+          ctx.fillText(lvlText, lx, ly);
         }
         // 头顶诅咒紫红咒印环 & 身周持续 DoT 侵蚀微粒（8-Bit 与 HD-2D 双模式同步可见）
         if (u.isCursed) {
@@ -11102,18 +11216,20 @@
         if (this.enemyProjectiles.length > 14) this.enemyProjectiles.shift();
       },
 
-      drawEnemyProjectilesFx(ctx, projPt, is8Bit = false) {
+      drawEnemyProjectilesFx(ctx, projPt, is8Bit = false, advanceAge = true) {
         if (!this.enemyProjectiles || this.enemyProjectiles.length === 0) return;
         ctx.save();
+        const fromChest = is8Bit ? 28 : 44;
+        const toChest = is8Bit ? 26 : 42;
         for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
           const ep = this.enemyProjectiles[i];
-          ep.age += 1;
+          if (advanceAge) ep.age += 1;
           const t = Math.min(1, ep.age / ep.maxAge);
           const pFrom = projPt(ep.fromX, ep.fromLane);
           const pTo = projPt(ep.toX, ep.toLane);
           const curX = Math.round(pFrom.sx + (pTo.sx - pFrom.sx) * t);
-          const curY = Math.round((pFrom.sy - 22) + ((pTo.sy - 20) - (pFrom.sy - 22)) * t);
-          const ang = Math.atan2((pTo.sy - 20) - (pFrom.sy - 22), pTo.sx - pFrom.sx);
+          const curY = Math.round((pFrom.sy - fromChest) + ((pTo.sy - toChest) - (pFrom.sy - fromChest)) * t);
+          const ang = Math.atan2((pTo.sy - toChest) - (pFrom.sy - fromChest), pTo.sx - pFrom.sx);
           let drewSprite = false;
           if (ep.style === 'beam') {
             drewSprite = this.drawVfxSprite(ctx, 'vfx_lightning_arc', (pFrom.sx + pTo.sx) * 0.5, (pFrom.sy + pTo.sy) * 0.5 - 22, {
@@ -11164,58 +11280,128 @@
               ctx.fill();
             }
           }
-          if (ep.age >= ep.maxAge) this.enemyProjectiles.splice(i, 1);
+          if (advanceAge && ep.age >= ep.maxAge) this.enemyProjectiles.splice(i, 1);
         }
         ctx.restore();
       },
 
       // 绘制 8 专精×双流派 Nano Banana 双模式近战刀弧/旋风/龙爪与远程法术/元素/弹道技能特效
       drawMasterySkillFx(ctx, sorc, enemies, projPt, kit, is8Bit = false) {
-        const p0 = projPt(sorc.x, sorc.lane);
-        const primary = projPt(enemies[0].x, enemies[0].lane);
+        if (!sorc || !enemies || enemies.length === 0) return;
+        const hAnc = this.getUnitAnchors(sorc, projPt, is8Bit);
+        const t0Anc = this.getUnitAnchors(enemies[0], projPt, is8Bit);
         const sk = sorc.skillKind || 'light_bolt';
         const doc = kit.doctrine || 'A';
-        const isMelee = this.isHeroMeleeAction(sorc.mastery, kit, sk);
+        const mKey = sorc.mastery;
+        const isMelee = this.isHeroMeleeAction(mKey, kit, sk);
         const travelT = Math.max(0, Math.min(1, (sorc.prog - 0.36) / 0.56));
         ctx.save();
 
-        // 1. 近战流派贴身打击特效（苦修旋风/沸血重劈、圣骑盾击/圣剑、刺客双龙爪/凤凰爆、标马充能雷矛、德鲁伊狼熊撕裂）
-        if (isMelee) {
-          const hitX = Math.round((p0.sx + primary.sx) * 0.54);
-          const hitY = Math.round(primary.sy - 24 * (primary.sc || 1));
-          if (sk === 'curse_lr') {
-            this.drawVfxSprite(ctx, 'vfx_whirlwind_warcry', p0.sx + 6, p0.sy - 18, {
-              is8Bit, size: Math.round((is8Bit ? 52 : 68) * (0.75 + travelT * 0.45)), rot: this.frameSeq * 0.25, squashY: 0.72, alpha: 0.92, additive: true
+        // 1. 槽位0 (curse_lr)：护盾 / 战吼 / 影散 / 野性咆哮 / 布设哨卫 / 诅咒 / 狩猎印记（逐职精确映射，绝不串用死灵骷髅头！）
+        if (sk === 'curse_lr') {
+          if (mKey === 'storm_sorcery') {
+            this.drawVfxSprite(ctx, 'vfx_static_storm_shield', hAnc.sx, hAnc.chestY, {
+              is8Bit, size: is8Bit ? 50 : 66, rot: this.frameSeq * 0.14, alpha: 0.90, additive: true
             });
-            ctx.restore();
-            return;
-          }
-          if (sorc.mastery === 'holy_crusader') {
-            if (doc === 'B' && sk === 'chain_light') {
-              this.drawVfxSprite(ctx, 'vfx_crimson_cleave', hitX + 6, hitY, {
-                is8Bit, size: Math.round((is8Bit ? 48 : 64) * (primary.sc || 1)), filter: 'hue-rotate(24deg) brightness(1.2)', alpha: 0.96, additive: true
+          } else if (mKey === 'zealot_penitent') {
+            // 亚瑞特战斗体制战吼：英雄胸前扩张金色战吼冲击环
+            this.drawVfxSprite(ctx, 'vfx_holy_consecration', hAnc.sx, hAnc.footY, {
+              is8Bit, size: Math.round((is8Bit ? 48 : 66) * (0.75 + travelT * 0.4)), squashY: 0.48, alpha: 0.88, additive: true
+            });
+          } else if (mKey === 'holy_crusader') {
+            // 神圣之盾·信念光环：英雄胸前圣盾辉光 + 首领脚底信念审判环
+            this.drawVfxSprite(ctx, 'vfx_holy_consecration', hAnc.sx, hAnc.chestY, {
+              is8Bit, size: is8Bit ? 46 : 60, alpha: 0.90, additive: true
+            });
+            this.drawVfxSprite(ctx, 'vfx_holy_consecration', t0Anc.sx, t0Anc.footY, {
+              is8Bit, size: is8Bit ? 52 : 70, squashY: 0.42, filter: is8Bit ? '' : 'hue-rotate(78deg)', alpha: 0.78, additive: true
+            });
+          } else if (mKey === 'shadow_assassin') {
+            if (doc === 'B') {
+              // 影散·速度爆发：刺客周身暗影疾风护体（绝不给怪物头顶画死灵诅咒！）
+              this.drawVfxSprite(ctx, 'vfx_static_storm_shield', hAnc.sx, hAnc.chestY, {
+                is8Bit, size: is8Bit ? 46 : 60, rot: -this.frameSeq * 0.18, filter: is8Bit ? '' : 'hue-rotate(140deg)', alpha: 0.82, additive: true
+              });
+            } else {
+              // 布设雷光亡者哨卫：在真实哨卫中场阵地 (x=4.2) 展开机关齿轮阵
+              const tp = projPt(4.2, 1);
+              this.drawVfxSprite(ctx, 'vfx_static_storm_shield', tp.sx, tp.sy - 16, {
+                is8Bit, size: is8Bit ? 42 : 54, squashY: 0.50, alpha: 0.88, additive: true
               });
             }
-            this.drawVfxSprite(ctx, 'vfx_holy_consecration', primary.sx, hitY + 8, {
-              is8Bit, size: Math.round((is8Bit ? 50 : 66) * (primary.sc || 1)), alpha: 0.94, additive: true
+          } else if (mKey === 'primal_druid') {
+            if (doc === 'B') {
+              // 野性狂暴·狼熊战躯：狼人/巨熊脚下野性血气震环（绝不画人形态龙卷风！）
+              this.drawVfxSprite(ctx, 'vfx_crimson_cleave', hAnc.sx + 6, hAnc.chestY, {
+                is8Bit, size: is8Bit ? 48 : 64, filter: is8Bit ? '' : 'hue-rotate(85deg)', alpha: 0.88, additive: true
+              });
+            } else {
+              // 极地飓风甲：人形态寒风护体
+              this.drawVfxSprite(ctx, 'vfx_primal_tornado', hAnc.sx, hAnc.chestY, {
+                is8Bit, size: is8Bit ? 50 : 66, alpha: 0.86, additive: true
+              });
+            }
+          } else if (mKey === 'horadric_arcanist') {
+            // 时间膨胀结界：敌阵地面展开时空星盘
+            this.drawVfxSprite(ctx, 'vfx_arcane_singularity', t0Anc.sx + 10, t0Anc.chestY, {
+              is8Bit, size: is8Bit ? 56 : 76, rot: -this.frameSeq * 0.14, alpha: 0.88, additive: true
             });
-          } else if (sorc.mastery === 'shadow_assassin') {
-            this.drawVfxSprite(ctx, 'vfx_phoenix_dragon_claw', hitX + 4, hitY - 2, {
-              is8Bit, size: Math.round((is8Bit ? 54 : 70) * (primary.sc || 1)), rot: (this.frameSeq % 2) * 0.14, alpha: 0.96, additive: true
-            });
-          } else if (sorc.mastery === 'valkyrie_ranger') {
-            this.drawVfxSprite(ctx, 'vfx_lightning_arc', hitX + 8, hitY - 2, {
-              is8Bit, size: Math.round((is8Bit ? 52 : 66) * (primary.sc || 1)), alpha: 0.96, additive: true
-            });
-          } else if (sorc.mastery === 'zealot_penitent' && doc === 'A' && sk === 'chain_light') {
-            this.drawVfxSprite(ctx, 'vfx_whirlwind_warcry', hitX, hitY + 4, {
-              is8Bit, size: Math.round((is8Bit ? 58 : 76) * (primary.sc || 1)), rot: this.frameSeq * 0.42, squashY: 0.76, alpha: 0.95, additive: true
+          } else if (mKey === 'valkyrie_ranger') {
+            // 内视狩猎印记：精准锁定每只怪物头顶上方 (headTopY)
+            enemies.slice(0, 4).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
+              this.drawVfxSprite(ctx, 'vfx_holy_consecration', ea.sx, ea.headTopY, {
+                is8Bit, size: Math.round((is8Bit ? 24 : 32) * ea.sc), alpha: 0.92, additive: true
+              });
             });
           } else {
-            const isDruidFeral = sorc.mastery === 'primal_druid';
-            this.drawVfxSprite(ctx, 'vfx_crimson_cleave', hitX + 6, hitY - 2, {
-              is8Bit, size: Math.round((is8Bit ? 54 : 72) * (primary.sc || 1)),
-              filter: isDruidFeral ? 'hue-rotate(85deg) saturate(1.3)' : '',
+            // 圣骸炼金师【衰老与降抗双咒】：死灵专属骷髅咒印锁定每只怪物头顶 (headTopY)！
+            enemies.slice(0, 4).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
+              this.drawVfxSprite(ctx, 'vfx_necrotic_curse', ea.sx, ea.headTopY, {
+                is8Bit, size: Math.round((is8Bit ? 28 : 38) * ea.sc), alpha: 0.94, additive: true
+              });
+            });
+          }
+          ctx.restore();
+          return;
+        }
+
+        // 2. 近战贴身流派（命中点严格锚定在目标首怪胸膛 t0Anc.sx / t0Anc.chestY！）
+        if (isMelee) {
+          const hitX = Math.round(t0Anc.sx - 4);
+          const hitY = t0Anc.chestY;
+          if (mKey === 'holy_crusader') {
+            if (sk === 'chain_light') {
+              // 热诚圣焰五连斩：圣金剑弧连劈敌胸
+              this.drawVfxSprite(ctx, 'vfx_crimson_cleave', hitX, hitY, {
+                is8Bit, size: Math.round((is8Bit ? 50 : 68) * t0Anc.sc), filter: is8Bit ? '' : 'hue-rotate(36deg) brightness(1.25)', alpha: 0.95, additive: true
+              });
+            } else {
+              // 神圣盾击·处决：金色圣盾重击爆芒
+              this.drawVfxSprite(ctx, 'vfx_fist_of_heavens', hitX, hitY, {
+                is8Bit, size: Math.round((is8Bit ? 46 : 62) * t0Anc.sc), alpha: 0.95, additive: true
+              });
+            }
+          } else if (mKey === 'shadow_assassin') {
+            this.drawVfxSprite(ctx, 'vfx_phoenix_dragon_claw', hitX, hitY, {
+              is8Bit, size: Math.round((is8Bit ? 54 : 72) * t0Anc.sc), rot: (this.frameSeq % 2) * 0.16, alpha: 0.96, additive: true
+            });
+          } else if (mKey === 'valkyrie_ranger') {
+            // 充能一击·四重雷矛：枪尖雷芒直刺目标胸膛
+            this.drawVfxSprite(ctx, 'vfx_lightning_arc', hitX + 4, hitY, {
+              is8Bit, size: Math.round((is8Bit ? 52 : 68) * t0Anc.sc), alpha: 0.96, additive: true
+            });
+          } else if (mKey === 'zealot_penitent' && doc === 'A' && sk === 'chain_light') {
+            // 亚瑞特旋风斩：围绕英雄与首怪交界高速旋转剑刃风暴
+            this.drawVfxSprite(ctx, 'vfx_whirlwind_warcry', Math.round((hAnc.sx + hitX) * 0.5), hitY + 4, {
+              is8Bit, size: Math.round((is8Bit ? 58 : 78) * t0Anc.sc), rot: this.frameSeq * 0.45, squashY: 0.72, alpha: 0.95, additive: true
+            });
+          } else {
+            const isDruidFeral = (mKey === 'primal_druid');
+            this.drawVfxSprite(ctx, 'vfx_crimson_cleave', hitX, hitY, {
+              is8Bit, size: Math.round((is8Bit ? 54 : 74) * t0Anc.sc),
+              filter: (!is8Bit && isDruidFeral) ? 'hue-rotate(85deg) saturate(1.3)' : '',
               alpha: 0.96, additive: true
             });
           }
@@ -11223,38 +11409,34 @@
           return;
         }
 
-        // 2. 夜帷刺客路线A（纯远程阵地）：布设哨卫塔、火焰爆震簇弹弧线投掷、魔影飞镖扇面与电能守卫聚能电弧
-        if (sorc.mastery === 'shadow_assassin' && doc !== 'B') {
-          if (sk === 'curse_lr') {
-            this.drawVfxSprite(ctx, 'vfx_static_storm_shield', p0.sx + 44, p0.sy - 12, {
-              is8Bit, size: is8Bit ? 40 : 52, squashY: 0.55, alpha: 0.88, additive: true
-            });
-          } else if (sk === 'static_field' || sk === 'light_bolt') {
+        // 3. 远程流派精准弹道（一律从英雄武器发射口 hAnc.muzzleX/Y 飞向目标胸膛 ea.chestY 或脚底 ea.footY！）
+        if (mKey === 'shadow_assassin' && doc !== 'B') {
+          if (sk === 'static_field' || sk === 'light_bolt') {
             const targets = sk === 'static_field' ? enemies.slice(0, 3) : [enemies[0]];
             targets.forEach((en, ti) => {
-              const pe = projPt(en.x, en.lane);
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
               const tSub = Math.min(1, Math.max(0, travelT * 1.12 - ti * 0.10));
-              const sx = p0.sx + 14 + (pe.sx - p0.sx - 14) * tSub;
-              const arcLift = Math.sin(tSub * Math.PI) * (sk === 'static_field' ? 34 : 20);
-              const sy = (p0.sy - 24) + ((pe.sy - 24) - (p0.sy - 24)) * tSub - arcLift;
+              const sx = Math.round(hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * tSub);
+              const arcLift = Math.sin(tSub * Math.PI) * (sk === 'static_field' ? 32 : 18);
+              const dstY = sk === 'light_bolt' ? (ea.footY - 6) : ea.chestY;
+              const sy = Math.round(hAnc.muzzleY + (dstY - hAnc.muzzleY) * tSub - arcLift);
               this.drawVfxSprite(ctx, 'vfx_fire_blast_trap', sx, sy, {
-                is8Bit, size: sk === 'static_field' ? (is8Bit ? 44 : 58) : (is8Bit ? 36 : 48), rot: this.frameSeq * 0.25 + ti, alpha: 0.96, additive: true
+                is8Bit, size: sk === 'static_field' ? (is8Bit ? 42 : 56) : (is8Bit ? 34 : 44), rot: this.frameSeq * 0.25 + ti, alpha: 0.96, additive: true
               });
               if (sk === 'light_bolt' && tSub > 0.45) {
-                this.drawVfxSprite(ctx, 'vfx_lightning_arc', pe.sx, pe.sy - 26, {
-                  is8Bit, size: is8Bit ? 44 : 58, rot: 0.35, alpha: 0.92, additive: true
+                this.drawVfxSprite(ctx, 'vfx_lightning_arc', ea.sx, ea.chestY, {
+                  is8Bit, size: is8Bit ? 44 : 58, rot: 0.25, alpha: 0.92, additive: true
                 });
               }
             });
           } else {
-            const targets = enemies.slice(0, 3);
-            targets.forEach((en, ti) => {
-              const pe = projPt(en.x, en.lane);
+            enemies.slice(0, 3).forEach((en, ti) => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
               const tSub = Math.min(1, Math.max(0, travelT * 1.15 - ti * 0.12));
-              const sx = p0.sx + 14 + (pe.sx - p0.sx - 14) * tSub;
-              const sy = (p0.sy - 24) + ((pe.sy - 24) - (p0.sy - 24)) * tSub;
+              const sx = Math.round(hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * tSub);
+              const sy = Math.round(hAnc.muzzleY + (ea.chestY - hAnc.muzzleY) * tSub);
               this.drawVfxSprite(ctx, 'vfx_blade_shuriken', sx, sy, {
-                is8Bit, size: is8Bit ? 32 : 42, rot: this.frameSeq * 0.48 + ti, alpha: 0.95, additive: true
+                is8Bit, size: is8Bit ? 30 : 40, rot: this.frameSeq * 0.48 + ti, alpha: 0.95, additive: true
               });
             });
           }
@@ -11262,180 +11444,168 @@
           return;
         }
 
-        // 3. 远程护体结界 / 诅咒降临 / 弱点印记 (curse_lr 槽位)
-        if (sk === 'curse_lr') {
-          if (sorc.mastery === 'storm_sorcery') {
-            this.drawVfxSprite(ctx, 'vfx_static_storm_shield', p0.sx, p0.sy - 26, {
-              is8Bit, size: is8Bit ? 52 : 66, rot: this.frameSeq * 0.14, alpha: 0.92, additive: true
+        if (mKey === 'storm_sorcery') {
+          if (sk === 'static_field') {
+            // 静电立场（A/B路线均精准显示电磁场，绝不误出冰封球！）
+            this.drawVfxSprite(ctx, 'vfx_static_storm_shield', t0Anc.sx + 12, t0Anc.chestY, {
+              is8Bit, size: Math.round((is8Bit ? 62 : 84) * (0.68 + travelT * 0.45)), rot: this.frameSeq * 0.2, squashY: 0.56, alpha: 0.90, additive: true
             });
-          } else if (sorc.mastery === 'holy_crusader') {
-            this.drawVfxSprite(ctx, 'vfx_holy_consecration', p0.sx, p0.sy - 14, {
-              is8Bit, size: is8Bit ? 50 : 66, alpha: 0.92, additive: true
+          } else if (doc === 'B' && sk === 'chain_light') {
+            // 冰封球·九天陨石
+            const orbX = Math.round(hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT);
+            const orbY = Math.round(hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT);
+            this.drawVfxSprite(ctx, 'vfx_frozen_orb', orbX, orbY, {
+              is8Bit, size: is8Bit ? 42 : 56, rot: this.frameSeq * 0.28, alpha: 0.95, additive: true
             });
-          } else if (sorc.mastery === 'primal_druid') {
-            this.drawVfxSprite(ctx, 'vfx_primal_tornado', p0.sx, p0.sy - 26, {
-              is8Bit, size: is8Bit ? 50 : 64, alpha: 0.88, additive: true
+            const mTgt = this.getUnitAnchors(enemies[Math.min(enemies.length - 1, 1)], projPt, is8Bit);
+            const metX = Math.round(mTgt.sx - (1 - travelT) * 60);
+            const metY = Math.round((mTgt.footY - 10) - (1 - travelT) * 86);
+            this.drawVfxSprite(ctx, 'vfx_meteor_fireball', metX, metY, {
+              is8Bit, size: is8Bit ? 46 : 62, alpha: 0.96, additive: true
             });
-          } else if (sorc.mastery === 'horadric_arcanist') {
-            this.drawVfxSprite(ctx, 'vfx_arcane_singularity', primary.sx, primary.sy - 26, {
-              is8Bit, size: is8Bit ? 56 : 74, rot: -this.frameSeq * 0.15, alpha: 0.90, additive: true
+          } else if (doc === 'B' && sk === 'light_bolt') {
+            // 极寒冰尖柱·炎爆（单点直贯首领胸口）
+            const bx = Math.round(hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT);
+            const by = Math.round(hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT);
+            this.drawVfxSprite(ctx, 'vfx_frozen_orb', bx, by, {
+              is8Bit, size: is8Bit ? 34 : 46, rot: 0, alpha: 0.95, additive: true
+            });
+            if (travelT > 0.55) {
+              this.drawVfxSprite(ctx, 'vfx_meteor_fireball', t0Anc.sx, t0Anc.chestY, {
+                is8Bit, size: is8Bit ? 42 : 56, alpha: 0.92, additive: true
+              });
+            }
+          } else {
+            // 路线A：连锁闪电 / 闪电束
+            let cur = { sx: hAnc.muzzleX, sy: hAnc.muzzleY };
+            const targets = sk === 'chain_light' ? enemies.slice(0, 4) : [enemies[0]];
+            targets.forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
+              const dist = Math.max(32, Math.hypot(ea.sx - cur.sx, ea.chestY - cur.sy));
+              const ang = Math.atan2(ea.chestY - cur.sy, ea.sx - cur.sx);
+              this.drawVfxSprite(ctx, 'vfx_lightning_arc', Math.round((cur.sx + ea.sx) * 0.5), Math.round((cur.sy + ea.chestY) * 0.5), {
+                is8Bit, size: Math.min(108, Math.round(dist * 0.90)), rot: ang, alpha: 0.94, additive: true
+              });
+              cur = { sx: ea.sx, sy: ea.chestY };
+            });
+          }
+        } else if (mKey === 'necrotic_artifice') {
+          if (doc === 'B' || sk === 'static_field') {
+            const targets = sk === 'chain_light' ? enemies.slice(0, 4) : [enemies[0]];
+            targets.forEach((en, idx) => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
+              this.drawVfxSprite(ctx, 'vfx_poison_corpse_blast', ea.sx, ea.chestY, {
+                is8Bit, size: Math.round((is8Bit ? 44 : 60) * (0.8 + travelT * 0.32)), rot: idx * 0.7, alpha: 0.94, additive: true
+              });
+            });
+          } else if (sk === 'chain_light') {
+            // 白骨之矛：水平直线贯穿敌排胸口
+            const farAnc = this.getUnitAnchors(enemies[enemies.length - 1], projPt, is8Bit);
+            const bx = Math.round(hAnc.muzzleX + (farAnc.sx - hAnc.muzzleX) * travelT);
+            const by = Math.round(hAnc.muzzleY + (farAnc.chestY - hAnc.muzzleY) * travelT);
+            const ang = Math.atan2(farAnc.chestY - hAnc.muzzleY, farAnc.sx - hAnc.muzzleX);
+            this.drawVfxSprite(ctx, 'vfx_bone_spear', bx, by, {
+              is8Bit, size: is8Bit ? 52 : 70, rot: ang, alpha: 0.96, additive: true
             });
           } else {
-            const markKey = sorc.mastery === 'valkyrie_ranger' ? 'vfx_holy_consecration' : 'vfx_necrotic_curse';
-            enemies.forEach(en => {
-              const pe = projPt(en.x, en.lane);
-              this.drawVfxSprite(ctx, markKey, pe.sx, pe.sy - 44 * (pe.sc || 1), {
-                is8Bit, size: Math.round((is8Bit ? 30 : 38) * (pe.sc || 1)), alpha: 0.92, additive: true
-              });
+            // 噬魂追猎（白骨之魂）：弧线追踪首领胸口
+            const arcLift = Math.sin(travelT * Math.PI) * 26;
+            const bx = Math.round(hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT);
+            const by = Math.round(hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT - arcLift);
+            const ang = Math.atan2(t0Anc.chestY - by, Math.max(8, t0Anc.sx - bx));
+            this.drawVfxSprite(ctx, 'vfx_bone_spear', bx, by, {
+              is8Bit, size: is8Bit ? 46 : 62, rot: ang, filter: is8Bit ? '' : 'hue-rotate(55deg) brightness(1.15)', alpha: 0.96, additive: true
             });
           }
-          ctx.restore();
-          return;
-        }
-
-        // 4. 八专精×双流派核心远程法术 / 元素弹道特效
-        if (sorc.mastery === 'storm_sorcery' && doc === 'B') {
-          // 路线B【凛冬陨火使】：旋转冰封球横扫 + 九天陨火流星从高空砸落！
-          const orbX = p0.sx + 18 + (primary.sx - p0.sx - 12) * travelT;
-          const orbY = (p0.sy - 28) + ((primary.sy - 26) - (p0.sy - 28)) * travelT;
-          this.drawVfxSprite(ctx, 'vfx_frozen_orb', orbX, orbY, {
-            is8Bit, size: is8Bit ? 44 : 58, rot: this.frameSeq * 0.28, alpha: 0.95, additive: true
+        } else if (mKey === 'horadric_arcanist') {
+          const isStationaryHole = (doc === 'B' && sk === 'chain_light') || sk === 'static_field';
+          const ax = isStationaryHole ? t0Anc.sx : Math.round(hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT);
+          const ay = isStationaryHole ? t0Anc.chestY : Math.round(hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT);
+          this.drawVfxSprite(ctx, 'vfx_arcane_singularity', ax, ay, {
+            is8Bit, size: isStationaryHole ? (is8Bit ? 58 : 76) : (is8Bit ? 42 : 56),
+            rot: this.frameSeq * 0.24, alpha: 0.95, additive: true
           });
-          const metTarget = enemies[Math.min(enemies.length - 1, sk === 'chain_light' ? 1 : 0)];
-          const pm = projPt(metTarget.x, metTarget.lane);
-          const metX = pm.sx - (1 - travelT) * 68;
-          const metY = (pm.sy - 22) - (1 - travelT) * 76;
-          this.drawVfxSprite(ctx, 'vfx_meteor_fireball', metX, metY, {
-            is8Bit, size: is8Bit ? 48 : 64, alpha: 0.96, additive: true
-          });
-        } else if (kit.fxStyle === 'lightning') {
+        } else if (mKey === 'holy_crusader') {
           if (sk === 'static_field') {
-            this.drawVfxSprite(ctx, 'vfx_static_storm_shield', primary.sx, primary.sy - 18, {
-              is8Bit, size: Math.round((is8Bit ? 64 : 88) * (0.65 + travelT * 0.55)), rot: this.frameSeq * 0.2, squashY: 0.58, alpha: 0.92, additive: true
+            // 奉献圣地：铺在目标脚底石板地面上 (footY)！
+            this.drawVfxSprite(ctx, 'vfx_holy_consecration', t0Anc.sx, t0Anc.footY, {
+              is8Bit, size: is8Bit ? 58 : 80, squashY: 0.45, alpha: 0.92, additive: true
             });
-          } else if (sorc.mastery === 'valkyrie_ranger' && doc === 'B') {
-            // 游侠路线B【闪电之怒·裂变雷标】：主雷标直贯首怪并在怪群间裂变多道闪电弧！
-            const jx = p0.sx + 16 + (primary.sx - p0.sx - 16) * travelT;
-            const jy = (p0.sy - 25) + ((primary.sy - 25) - (p0.sy - 25)) * travelT;
-            const ang0 = Math.atan2((primary.sy - 25) - (p0.sy - 25), primary.sx - p0.sx);
+          } else if (sk === 'light_bolt') {
+            // 天堂之拳：从目标头顶垂直劈入胸膛
+            const skyY = Math.round(t0Anc.headTopY - (1 - travelT) * 28 + travelT * (t0Anc.chestY - t0Anc.headTopY));
+            this.drawVfxSprite(ctx, 'vfx_fist_of_heavens', t0Anc.sx, skyY, {
+              is8Bit, size: is8Bit ? 56 : 76, alpha: 0.97, additive: true
+            });
+          } else {
+            // 祝福之锤螺旋飞旋
+            const ang = travelT * Math.PI * 2.2 + this.frameSeq * 0.12;
+            const rx = 24 + travelT * Math.max(42, Math.abs(t0Anc.sx - hAnc.sx));
+            const ry = 10 + travelT * 22;
+            const hx = Math.round(hAnc.sx + Math.cos(ang) * rx);
+            const hy = Math.round(hAnc.chestY + Math.sin(ang) * ry);
+            this.drawVfxSprite(ctx, 'vfx_blessed_hammer', hx, hy, {
+              is8Bit, size: is8Bit ? 40 : 54, rot: this.frameSeq * 0.34, alpha: 0.96, additive: true
+            });
+          }
+        } else if (mKey === 'valkyrie_ranger') {
+          if (sk === 'static_field') {
+            // 高空霜火箭雨：斜插至每只怪物胸膛与脚底
+            enemies.slice(0, 3).forEach((en, idx) => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
+              const subT = Math.min(1, Math.max(0, travelT * 1.15 - idx * 0.08));
+              this.drawVfxSprite(ctx, 'vfx_golden_arrow_volley', Math.round(ea.sx - (1 - subT) * 36), Math.round(ea.chestY - (1 - subT) * 64), {
+                is8Bit, size: is8Bit ? 38 : 50, rot: 1.05, alpha: 0.94, additive: true
+              });
+            });
+          } else if (doc === 'B' && sk === 'chain_light') {
+            // 闪电之怒·裂变雷标：从弓/肩投向首怪胸口并向周围怪胸口裂变电弧！
+            const jx = Math.round(hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * Math.min(1, travelT * 1.3));
+            const jy = Math.round(hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * Math.min(1, travelT * 1.3));
+            const ang0 = Math.atan2(t0Anc.chestY - hAnc.muzzleY, t0Anc.sx - hAnc.muzzleX);
             this.drawVfxSprite(ctx, 'vfx_golden_arrow_volley', jx, jy, {
-              is8Bit, size: is8Bit ? 42 : 54, rot: ang0, alpha: 0.96, additive: true
+              is8Bit, size: is8Bit ? 40 : 52, rot: ang0, alpha: 0.96, additive: true
             });
-            if (travelT >= 0.45) {
-              enemies.forEach((en, idx) => {
-                const pe = projPt(en.x, en.lane);
-                const fAng = Math.atan2(pe.sy - primary.sy, Math.max(18, pe.sx - primary.sx + idx * 14));
-                this.drawVfxSprite(ctx, 'vfx_lightning_arc', (primary.sx + pe.sx) * 0.5 + 8, (primary.sy + pe.sy) * 0.5 - 24, {
-                  is8Bit, size: is8Bit ? 42 : 56, rot: fAng, alpha: 0.92, additive: true
+            if (travelT >= 0.42) {
+              enemies.slice(1, 4).forEach(en => {
+                const ea = this.getUnitAnchors(en, projPt, is8Bit);
+                const fAng = Math.atan2(ea.chestY - t0Anc.chestY, Math.max(14, ea.sx - t0Anc.sx));
+                this.drawVfxSprite(ctx, 'vfx_lightning_arc', Math.round((t0Anc.sx + ea.sx) * 0.5), Math.round((t0Anc.chestY + ea.chestY) * 0.5), {
+                  is8Bit, size: is8Bit ? 40 : 54, rot: fAng, alpha: 0.92, additive: true
                 });
               });
             }
           } else {
-            // 雷暴路线A：连锁闪电 / 闪电束多段导向电弧
-            let cur = { sx: p0.sx + 14, sy: p0.sy - 26 };
-            const targets = sk === 'chain_light' ? enemies : [enemies[0]];
-            targets.forEach((en) => {
-              const pe = projPt(en.x, en.lane);
-              const tx = pe.sx, ty = pe.sy - 24;
-              const dist = Math.max(34, Math.hypot(tx - cur.sx, ty - cur.sy));
-              const ang = Math.atan2(ty - cur.sy, tx - cur.sx);
-              this.drawVfxSprite(ctx, 'vfx_lightning_arc', (cur.sx + tx) * 0.5, (cur.sy + ty) * 0.5, {
-                is8Bit, size: Math.min(110, Math.round(dist * 0.92)), rot: ang, alpha: 0.95, additive: true
-              });
-              cur = { sx: tx, sy: ty };
-            });
-          }
-        } else if (kit.fxStyle === 'bonespear') {
-          if (doc === 'B' || sk === 'static_field') {
-            // 死灵路线B【剧毒新星·连环尸爆】或【剧毒蚀骨瘴气】
-            const targets = sk === 'chain_light' ? enemies : [enemies[0]];
-            targets.forEach((en, idx) => {
-              const pe = projPt(en.x, en.lane);
-              this.drawVfxSprite(ctx, 'vfx_poison_corpse_blast', pe.sx, pe.sy - 24 * (pe.sc || 1), {
-                is8Bit, size: Math.round((is8Bit ? 46 : 62) * (0.8 + travelT * 0.35)), rot: idx * 0.7, alpha: 0.94, additive: true
-              });
-            });
-          } else {
-            // 死灵路线A【白骨之矛 / 噬魂追猎】
-            const farEn = projPt(enemies[enemies.length - 1].x, enemies[enemies.length - 1].lane);
-            const dst = sk === 'chain_light' ? farEn : primary;
-            const bx = p0.sx + 16 + (dst.sx - p0.sx) * travelT;
-            const by = (p0.sy - 24) + ((dst.sy - 24) - (p0.sy - 24)) * travelT;
-            const ang = Math.atan2((dst.sy - 24) - (p0.sy - 24), dst.sx - p0.sx);
-            this.drawVfxSprite(ctx, 'vfx_bone_spear', bx, by, {
-              is8Bit, size: is8Bit ? 54 : 72, rot: ang, alpha: 0.96, additive: true
-            });
-          }
-        } else if (kit.fxStyle === 'arcane_helix') {
-          // 司辰秘术师：视界引力黑洞 / 以太满载泄压炮 / 秘法星轨
-          const ax = (doc === 'B' || sk === 'static_field') ? primary.sx : (p0.sx + 16 + (primary.sx - p0.sx - 16) * travelT);
-          const ay = (doc === 'B' || sk === 'static_field') ? (primary.sy - 26) : ((p0.sy - 25) + ((primary.sy - 25) - (p0.sy - 25)) * travelT);
-          this.drawVfxSprite(ctx, 'vfx_arcane_singularity', ax, ay, {
-            is8Bit, size: (sk === 'static_field' || doc === 'B') ? (is8Bit ? 58 : 78) : (is8Bit ? 44 : 58),
-            rot: this.frameSeq * 0.24, alpha: 0.95, additive: true
-          });
-          if (sk === 'static_field') {
-            const ang = Math.atan2((primary.sy - 25) - (p0.sy - 25), primary.sx - p0.sx);
-            this.drawVfxSprite(ctx, 'vfx_lightning_arc', (p0.sx + primary.sx) * 0.5, (p0.sy + primary.sy) * 0.5 - 24, {
-              is8Bit, size: Math.max(56, Math.round(Math.abs(primary.sx - p0.sx) * 0.78)), rot: ang, filter: 'hue-rotate(68deg)', alpha: 0.92, additive: true
-            });
-          }
-        } else if (kit.fxStyle === 'holy_hammer') {
-          // 圣堂裁决官路线A（纯远程中场法系）：奉献圣地 / 天堂之拳神圣天雷 / 螺旋祝福之锤飞旋
-          if (sk === 'static_field') {
-            this.drawVfxSprite(ctx, 'vfx_holy_consecration', primary.sx, primary.sy - 10, {
-              is8Bit, size: is8Bit ? 58 : 78, alpha: 0.94, additive: true
-            });
-          } else if (sk === 'light_bolt') {
-            const skyY = primary.sy - 34 - (1 - travelT) * 28;
-            this.drawVfxSprite(ctx, 'vfx_fist_of_heavens', primary.sx, skyY, {
-              is8Bit, size: is8Bit ? 58 : 78, alpha: 0.97, additive: true
-            });
-          } else {
-            const hx = p0.sx + 20 + (primary.sx - p0.sx - 16) * travelT;
-            const hy = (p0.sy - 28) - Math.sin(travelT * Math.PI) * 20;
-            this.drawVfxSprite(ctx, 'vfx_blessed_hammer', hx, hy, {
-              is8Bit, size: is8Bit ? 42 : 56, rot: this.frameSeq * 0.34, alpha: 0.96, additive: true
-            });
-          }
-        } else if (kit.fxStyle === 'pierce_volley') {
-          if (sk === 'static_field') {
-            // 高空霜火箭雨起手齐射
-            enemies.slice(0, 3).forEach((en, idx) => {
-              const pe = projPt(en.x, en.lane);
-              this.drawVfxSprite(ctx, 'vfx_golden_arrow_volley', pe.sx - 18, pe.sy - 56 + travelT * 32, {
-                is8Bit, size: is8Bit ? 40 : 52, rot: 1.05 + idx * 0.06, alpha: 0.94, additive: true
-              });
-            });
-          } else {
-            const farEn = projPt(enemies[enemies.length - 1].x, enemies[enemies.length - 1].lane);
-            const dst = sk === 'chain_light' ? farEn : primary;
-            const vx = p0.sx + 18 + (dst.sx + 16 - p0.sx - 18) * travelT;
-            const vy = (p0.sy - 25) + ((dst.sy - 24) - (p0.sy - 25)) * travelT;
-            const ang = Math.atan2((dst.sy - 24) - (p0.sy - 25), dst.sx - p0.sx);
+            // 路线A：多重箭扇面齐射 vs 导引穿心箭
+            const farAnc = this.getUnitAnchors(enemies[enemies.length - 1], projPt, is8Bit);
+            const dst = sk === 'chain_light' ? farAnc : t0Anc;
+            const vx = Math.round(hAnc.muzzleX + (dst.sx - hAnc.muzzleX) * travelT);
+            const vy = Math.round(hAnc.muzzleY + (dst.chestY - hAnc.muzzleY) * travelT);
+            const ang = Math.atan2(dst.chestY - hAnc.muzzleY, dst.sx - hAnc.muzzleX);
             this.drawVfxSprite(ctx, 'vfx_golden_arrow_volley', vx, vy, {
-              is8Bit, size: sk === 'chain_light' ? (is8Bit ? 52 : 68) : (is8Bit ? 40 : 52), rot: ang, alpha: 0.96, additive: true
+              is8Bit, size: sk === 'chain_light' ? (is8Bit ? 50 : 66) : (is8Bit ? 38 : 50), rot: ang, alpha: 0.96, additive: true
             });
           }
-        } else if (kit.fxStyle === 'primal_tornado') {
+        } else if (mKey === 'primal_druid') {
           if (sk === 'light_bolt') {
-            // 毁天灭地·火山裂
-            this.drawVfxSprite(ctx, 'vfx_meteor_fireball', primary.sx, primary.sy - 30 + travelT * 10, {
-              is8Bit, size: is8Bit ? 48 : 64, alpha: 0.95, additive: true
+            // 毁天灭地·火山裂：锚定在目标脚底地面 (footY) 向上喷涌，绝不悬空！
+            this.drawVfxSprite(ctx, 'vfx_meteor_fireball', t0Anc.sx, Math.round(t0Anc.footY - 12 - travelT * 12), {
+              is8Bit, size: is8Bit ? 46 : 62, alpha: 0.95, additive: true
             });
           } else if (sk === 'static_field') {
-            // 万兽奔袭统帅号角震波
-            this.drawVfxSprite(ctx, 'vfx_whirlwind_warcry', p0.sx + 48, p0.sy - 18, {
-              is8Bit, size: is8Bit ? 52 : 68, filter: 'hue-rotate(85deg)', squashY: 0.65, alpha: 0.90, additive: true
+            // 万兽奔袭统帅令：祭司身前翠绿震波 + 目标胸口兽爪抓痕
+            this.drawVfxSprite(ctx, 'vfx_crimson_cleave', t0Anc.sx, t0Anc.chestY, {
+              is8Bit, size: is8Bit ? 48 : 64, filter: is8Bit ? '' : 'hue-rotate(85deg)', alpha: 0.92, additive: true
             });
           } else {
-            const targets = enemies.slice(0, 3);
-            targets.forEach((en, idx) => {
-              const pe = projPt(en.x, en.lane);
-              const tx = p0.sx + 26 + (pe.sx - p0.sx - 22) * Math.min(1, travelT * 1.1);
-              const wob = Math.sin(this.frameSeq * 0.25 + idx) * 6;
-              this.drawVfxSprite(ctx, 'vfx_primal_tornado', tx, pe.sy - 28 * (pe.sc || 1) + wob, {
-                is8Bit, size: Math.round((is8Bit ? 46 : 62) * (pe.sc || 1)), alpha: 0.94, additive: true
+            // 极地龙卷风群：风柱底部贴地 (footY - 26) 向前席卷敌阵！
+            enemies.slice(0, 3).forEach((en, idx) => {
+              const ea = this.getUnitAnchors(en, projPt, is8Bit);
+              const tx = Math.round(hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * Math.min(1, travelT * 1.1));
+              const ty = Math.round(hAnc.footY - 26 + (ea.footY - hAnc.footY) * Math.min(1, travelT * 1.1));
+              const wob = Math.round(Math.sin(this.frameSeq * 0.25 + idx) * 5);
+              this.drawVfxSprite(ctx, 'vfx_primal_tornado', tx, ty + wob, {
+                is8Bit, size: is8Bit ? 46 : 62, alpha: 0.94, additive: true
               });
             });
           }
@@ -11524,27 +11694,34 @@
 
       ensureOffscreenBuffers(w, h) {
         if (typeof document === 'undefined') return null;
+        const dpr = this.dpr || 1;
+        const pw = Math.max(1, Math.round(w * dpr));
+        const ph = Math.max(1, Math.round(h * dpr));
         if (!this._hdSceneCvs) {
           this._hdSceneCvs = document.createElement('canvas');
           this._hdEmissiveCvs = document.createElement('canvas');
           this._unitLitCvs = document.createElement('canvas');
-          this._unitLitCvs.width = 240;
-          this._unitLitCvs.height = 240;
+          this._unitLitCvs.width = 256;
+          this._unitLitCvs.height = 256;
           this._unitShadowCvs = document.createElement('canvas');
-          this._unitShadowCvs.width = 240;
-          this._unitShadowCvs.height = 240;
+          this._unitShadowCvs.width = 256;
+          this._unitShadowCvs.height = 256;
         }
-        if (this._hdSceneCvs.width !== w || this._hdSceneCvs.height !== h) {
-          this._hdSceneCvs.width = w;
-          this._hdSceneCvs.height = h;
-          this._hdEmissiveCvs.width = w;
-          this._hdEmissiveCvs.height = h;
+        if (this._hdSceneCvs.width !== pw || this._hdSceneCvs.height !== ph) {
+          this._hdSceneCvs.width = pw;
+          this._hdSceneCvs.height = ph;
+          this._hdEmissiveCvs.width = pw;
+          this._hdEmissiveCvs.height = ph;
         }
+        const sCtx = this._hdSceneCvs.getContext('2d');
+        const eCtx = this._hdEmissiveCvs.getContext('2d');
+        if (sCtx && sCtx.setTransform) sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (eCtx && eCtx.setTransform) eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         return {
           sCvs: this._hdSceneCvs,
-          sCtx: this._hdSceneCvs.getContext('2d'),
+          sCtx,
           eCvs: this._hdEmissiveCvs,
-          eCtx: this._hdEmissiveCvs.getContext('2d')
+          eCtx
         };
       },
 
@@ -11662,21 +11839,19 @@
                 emTight *= 0.10;
                 emWide  *= 0.10;
 
-                // 4. 体积斜射丁达尔冷光束 (Crepuscular God-Rays from Cathedral Arch / Eclipse)
-                vec2 rayDelta = (uLightOrigin - uv) * 0.068;
+                // 4. 静态建筑穹顶微弱丁达尔冷光束（严格隔离 uEmissive，确保施法绝不引发全屏天空频闪！）
+                vec2 rayDelta = (uLightOrigin - uv) * 0.055;
                 vec2 rUv = uv;
                 float shaft = 0.0;
                 float decay = 1.0;
-                for (int i = 0; i < 8; i++) {
+                for (int i = 0; i < 6; i++) {
                   rUv = clamp(rUv + rayDelta, 0.001, 0.999);
                   vec3 rs = texture2D(uScene, rUv).rgb;
-                  vec3 re = texture2D(uEmissive, rUv).rgb;
-                  float skyLum = smoothstep(0.32, 0.78, dot(rs, vec3(0.3, 0.5, 0.2))) * (1.0 - smoothstep(0.0, 0.56, rUv.y));
-                  float emLum = dot(re, vec3(0.35, 0.45, 0.25)) * 0.45;
-                  shaft += (skyLum + emLum) * decay;
-                  decay *= 0.84;
+                  float skyLum = smoothstep(0.42, 0.86, dot(rs, vec3(0.3, 0.5, 0.2))) * (1.0 - smoothstep(0.0, 0.36, rUv.y));
+                  shaft += skyLum * decay;
+                  decay *= 0.80;
                 }
-                vec3 godRayCol = mix(vec3(0.24, 0.20, 0.15), vec3(0.15, 0.19, 0.25), uGrimMode) * (shaft * 0.14);
+                vec3 godRayCol = mix(vec3(0.18, 0.15, 0.11), vec3(0.11, 0.14, 0.19), uGrimMode) * (shaft * 0.09);
 
                 // 合成线性 HDR 总辐射度
                 vec3 hdrLinear = linScene * 1.06 + godRayCol + emCore * 1.18 + emTight * 0.96 + emWide * 0.72;
@@ -12026,159 +12201,411 @@
       },
 
       // 八专精 HDR 体积化多层次技能演出（叠加在法术精灵之上并注册实时点光源、溅射物理粒子与屏幕折射冲击波！）
-      renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit) {
+      // 八专精×A/B双路线×4槽位：零全屏频闪、精准解剖锚点（法杖尖/弓弦/胸口/脚底）的局部 HDR 体积能量与粒子特效
+      renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit, allUnits = []) {
         if (!sorc || !enemies.length) return;
-        const p0 = projPt(sorc.x, sorc.lane);
-        const primary = projPt(enemies[0].x, enemies[0].lane);
+        const hAnc = this.getUnitAnchors(sorc, projPt, false);
+        const t0Anc = this.getUnitAnchors(enemies[0], projPt, false);
         const sk = sorc.skillKind || 'light_bolt';
         const doc = kit.doctrine || 'A';
-        const isMelee = this.isHeroMeleeAction(sorc.mastery, kit, sk);
+        const mKey = sorc.mastery;
+        const isMelee = this.isHeroMeleeAction(mKey, kit, sk);
         const travelT = Math.max(0, Math.min(1, (sorc.prog - 0.36) / 0.56));
 
-        // 检测新一轮出招的冲击瞬间，触发物理火花爆发、镜头微推进与屏幕空间折射冲击波
-        const actionHash = `${Game.tick}_${sorc.mastery}_${sk}_${sorc.prog > 0.52 ? 'hit' : 'cast'}`;
-        const isNewImpact = (sorc.prog >= 0.52 && sorc.prog <= 0.66 && this._lastHeroSkillHash !== actionHash);
-        if (isNewImpact) {
-          this._lastHeroSkillHash = actionHash;
-        }
+        const actionHash = `${Game.combat.tick}_${mKey}_${sk}_${sorc.prog > 0.52 ? 'hit' : 'cast'}`;
+        const isNewImpact = (sorc.prog >= 0.52 && sorc.prog <= 0.68 && this._lastHeroSkillHash !== actionHash);
+        if (isNewImpact) this._lastHeroSkillHash = actionHash;
 
-        // 施法者脚下八方旅人式 3D 透视旋转法阵
         const masteryPalette = {
           storm_sorcery:     doc === 'B' ? [96, 195, 255] : [110, 185, 255],
-          necrotic_artifice: doc === 'B' ? [92, 238, 128] : [178, 242, 198],
-          horadric_arcanist: [228, 118, 255],
-          zealot_penitent:   [255, 112, 52],
-          holy_crusader:     [255, 214, 102],
-          shadow_assassin:   doc === 'B' ? [255, 142, 72] : [108, 212, 255],
-          valkyrie_ranger:   doc === 'B' ? [116, 198, 255] : [255, 206, 108],
-          primal_druid:      doc === 'B' ? [242, 92, 58] : [126, 224, 182]
+          necrotic_artifice: doc === 'B' ? [116, 232, 108] : [208, 240, 214],
+          horadric_arcanist: [224, 118, 255],
+          zealot_penitent:   doc === 'B' ? [238, 68, 68] : [250, 142, 68],
+          holy_crusader:     [252, 214, 102],
+          shadow_assassin:   doc === 'B' ? [250, 136, 64] : [82, 218, 228],
+          valkyrie_ranger:   doc === 'B' ? [118, 198, 255] : [250, 204, 104],
+          primal_druid:      doc === 'B' ? [94, 224, 128] : [132, 228, 196]
         };
-        const [cr, cg, cb] = masteryPalette[sorc.mastery] || [220, 185, 110];
+        const [cr, cg, cb] = masteryPalette[mKey] || [220, 185, 110];
         const rgbStr = `${cr},${cg},${cb}`;
 
-        if (!isMelee || sk === 'curse_lr' || sorc.mastery === 'holy_crusader') {
-          this.drawHdrBoostRunicCircle(sCtx, eCtx, p0.sx, p0.sy + 4, 30 * (p0.sc || 1), rgbStr, 0.9);
-          this.addDynamicLight(p0.sx, p0.sy - 18, 115, cr, cg, cb, 1.15);
+        // 施法/增益起手脚下局部几何星环（克制半径 75px 点光源，绝不照亮全屏）
+        if (!isMelee) {
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, hAnc.sx, hAnc.footY, Math.round(24 * hAnc.sc), rgbStr, 0.55);
+          this.addDynamicLight(hAnc.muzzleX, hAnc.muzzleY, 72, cr, cg, cb, 0.85);
         }
 
-        if (isMelee) {
-          const hitX = Math.round((p0.sx + primary.sx) * 0.54);
-          const hitY = Math.round(primary.sy - 28 * (primary.sc || 1));
-          this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(44 * (primary.sc || 1)), rgbStr, 1, (this.frameSeq % 2 === 0) ? -0.28 : 0.24);
-          if (sk === 'chain_light' || sorc.mastery === 'shadow_assassin') {
-            this.drawHdrCrescentSlash(sCtx, eCtx, hitX + 8, hitY - 4, Math.round(36 * (primary.sc || 1)), '255,235,190', 1, 0.48);
-          }
-          this.addDynamicLight(hitX, hitY, 145, cr, cg, cb, 1.45);
-          if (isNewImpact) {
-            this.camZoomPunch = Math.max(this.camZoomPunch, 0.028);
-            this.triggerShockwave(hitX, hitY, w, h, sk === 'light_bolt' || sk === 'static_field' ? 0.95 : 0.62);
-            for (let i = 0; i < 18; i++) {
-              const ang = -1.3 + Math.random() * 2.6;
-              const spd = 2.4 + Math.random() * 5.6;
-              this.spawnHd2dParticle({
-                x: hitX, y: hitY,
-                vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.2,
-                grav: 0.22, floorY: primary.sy + 4, bounce: 0.45,
-                size: 1.8 + Math.random() * 2.2,
-                color: `rgb(${cr},${cg},${cb})`,
-                maxLife: 18 + Math.floor(Math.random() * 12),
-                streak: true
-              });
-            }
-          }
-          return;
-        }
-
-        // 远程电系 / 裂变雷标 / 雷光哨卫 / 天堂之拳：分叉真实 HDR 电浆闪电链！
-        const isLightningAction = (kit.fxStyle === 'lightning' && !(sorc.mastery === 'storm_sorcery' && doc === 'B'))
-          || (sorc.mastery === 'shadow_assassin' && doc !== 'B' && sk === 'light_bolt')
-          || (sorc.mastery === 'holy_crusader' && sk === 'light_bolt');
-
-        if (isLightningAction) {
-          if (sorc.mastery === 'holy_crusader' && sk === 'light_bolt') {
-            // 天堂之拳：从穹顶劈落的圣雷光柱 + 地面十字电弧裂变
-            this.drawHdrPlasmaBolt(sCtx, eCtx, primary.sx - 6, 4, primary.sx, primary.sy - 16, '255,224,120', '#ffffff', 3);
-            this.drawHdrBoostRunicCircle(sCtx, eCtx, primary.sx, primary.sy + 4, 38, '255,224,120', 1.2);
-            this.addDynamicLight(primary.sx, primary.sy - 28, 175, 255, 226, 130, 1.65);
-          } else {
-            let cur = { sx: p0.sx + 16, sy: p0.sy - 28 };
-            const targets = (sk === 'chain_light' || (sorc.mastery === 'valkyrie_ranger' && doc === 'B')) ? enemies.slice(0, 4) : [enemies[0]];
-            targets.forEach((en, idx) => {
-              const pe = projPt(en.x, en.lane);
-              const tx = pe.sx, ty = pe.sy - 26;
-              this.drawHdrPlasmaBolt(sCtx, eCtx, cur.sx, cur.sy, tx, ty, rgbStr, '#ffffff', idx === 0 ? 2 : 1);
-              this.addDynamicLight(tx, ty, 135, cr, cg, cb, 1.35);
-              cur = { sx: tx, sy: ty };
-            });
-          }
-          if (isNewImpact) {
-            this.camZoomPunch = Math.max(this.camZoomPunch, 0.022);
-            this.triggerShockwave(primary.sx, primary.sy - 24, w, h, 0.70);
-            for (let i = 0; i < 16; i++) {
-              this.spawnHd2dParticle({
-                x: primary.sx, y: primary.sy - 24,
-                vx: (Math.random() - 0.5) * 7.5, vy: -1.5 - Math.random() * 4.8,
-                grav: 0.18, floorY: primary.sy + 4,
-                size: 1.8 + Math.random() * 1.8,
-                color: `rgb(${cr},${cg},${cb})`,
-                maxLife: 15 + Math.floor(Math.random() * 10),
-                streak: true
-              });
-            }
-          }
-          return;
-        }
-
-        // 冰火九天陨石 / 秘术黑洞坍缩 / 死灵白骨与毒爆 / 游侠穿刺排箭 / 德鲁伊灾变龙卷：体积彗星尾迹 + 爆炸冲击环
-        const dst = projPt(enemies[Math.min(enemies.length - 1, sk === 'chain_light' ? 1 : 0)].x, enemies[0].lane);
-        const curX = p0.sx + 18 + (dst.sx - p0.sx - 14) * travelT;
-        const curY = (p0.sy - 26) + ((dst.sy - 26) - (p0.sy - 26)) * travelT;
-        if (sorc.mastery === 'storm_sorcery' && doc === 'B') {
-          // 冰封球寒霜尾迹 + 高空坠落烈焰陨石双重动态光源
-          this.drawHdrCometTrail(sCtx, eCtx, p0.sx + 16, p0.sy - 28, curX, curY, 12, '96,205,255');
-          this.addDynamicLight(curX, curY, 130, 96, 205, 255, 1.3);
-          const metX = dst.sx - (1 - travelT) * 72;
-          const metY = (dst.sy - 22) - (1 - travelT) * 84;
-          this.drawHdrCometTrail(sCtx, eCtx, metX - 38, metY - 46, metX, metY, 16, '255,104,42');
-          this.addDynamicLight(metX, metY, 165, 255, 112, 46, 1.6);
-        } else if (sorc.mastery === 'horadric_arcanist' && (doc === 'B' || sk === 'static_field')) {
-          // 视界奇点黑洞吸积盘光环 + 引力折射冲击波
-          this.drawHdrBoostRunicCircle(sCtx, eCtx, primary.sx, primary.sy - 24, 34, '228,118,255', 1.35);
-          this.addDynamicLight(primary.sx, primary.sy - 24, 170, 228, 118, 255, 1.55);
-        } else {
-          this.drawHdrCometTrail(sCtx, eCtx, p0.sx + 16, p0.sy - 26, curX, curY, sk === 'chain_light' ? 13 : 10, rgbStr);
-          this.addDynamicLight(curX, curY, 135, cr, cg, cb, 1.30);
-        }
-
-        if (this.frameSeq % 2 === 0) {
-          for (let i = 0; i < 3; i++) {
+        const spawnImpactSparks = (ix, iy, floorY, count = 10, colHex = null) => {
+          if (!isNewImpact) return;
+          const cStr = colHex || `rgb(${cr},${cg},${cb})`;
+          for (let i = 0; i < count; i++) {
+            const ang = -Math.PI * 0.85 + Math.random() * Math.PI * 1.7;
+            const spd = 1.6 + Math.random() * 3.8;
             this.spawnHd2dParticle({
-              x: curX + (Math.random() - 0.5) * 10,
-              y: curY + (Math.random() - 0.5) * 10,
-              vx: (Math.random() - 0.5) * 2.2,
-              vy: -0.8 - Math.random() * 1.8,
-              grav: 0.05, floorY: dst.sy + 6,
-              size: 1.6 + Math.random() * 1.8,
-              color: `rgb(${cr},${cg},${cb})`,
-              maxLife: 16,
-              streak: false
-            });
-          }
-        }
-        if (isNewImpact) {
-          this.camZoomPunch = Math.max(this.camZoomPunch, 0.025);
-          this.triggerShockwave(dst.sx, dst.sy - 24, w, h, 0.82);
-          for (let i = 0; i < 16; i++) {
-            const a = Math.random() * Math.PI * 2;
-            const sp = 1.6 + Math.random() * 4.8;
-            this.spawnHd2dParticle({
-              x: dst.sx, y: dst.sy - 24,
-              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.4,
-              grav: 0.14, floorY: dst.sy + 4,
-              size: 2.0 + Math.random() * 2.0,
-              color: `rgb(${cr},${cg},${cb})`,
-              maxLife: 20,
+              x: ix, y: iy,
+              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.2,
+              grav: 0.18, floorY, bounce: 0.38,
+              size: 1.5 + Math.random() * 1.6,
+              color: cStr,
+              maxLife: 14 + Math.floor(Math.random() * 9),
               streak: true
+            });
+          }
+        };
+
+        // 1. 槽位0 护体/战吼/诅咒/印记/布塔 (curse_lr) — 按职业精准区分，绝不错挂死灵头骨！
+        if (sk === 'curse_lr') {
+          if (mKey === 'zealot_penitent' || (mKey === 'primal_druid' && doc === 'B')) {
+            // 亚瑞特战斗体制吼 / 野性狂暴狼熊咆哮：从英雄胸膛向外扩散双层声波气浪环
+            const rWave = 18 + travelT * 36;
+            for (const c of [sCtx, eCtx]) {
+              if (!c) continue;
+              c.save();
+              c.strokeStyle = `rgba(${rgbStr}, ${c === eCtx ? (1 - travelT) * 0.85 : (1 - travelT) * 0.65})`;
+              c.lineWidth = c === eCtx ? 3.0 : 1.8;
+              c.beginPath(); c.arc(hAnc.sx, hAnc.chestY, rWave, 0, Math.PI * 2); c.stroke();
+              c.beginPath(); c.arc(hAnc.sx, hAnc.chestY, rWave * 0.65, 0, Math.PI * 2); c.stroke();
+              c.restore();
+            }
+          } else if (mKey === 'shadow_assassin' && doc === 'B') {
+            // 影散·速度爆发：刺客周身环绕暗青迷雾残影与聚气星点
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, hAnc.sx, hAnc.footY, 28, '45,212,191', 0.85);
+          } else if (mKey === 'shadow_assassin' && doc !== 'B') {
+            // 布设雷光亡者哨卫：从刺客手中呈抛物线投向中场哨卫阵位 (x=4.2)
+            const dstTurret = projPt(4.2, 1);
+            const gx = hAnc.muzzleX + (dstTurret.sx - hAnc.muzzleX) * travelT;
+            const gy = hAnc.muzzleY + (dstTurret.sy - 14 - hAnc.muzzleY) * travelT - Math.sin(travelT * Math.PI) * 28;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, gx, gy, 7, '82,218,228');
+          } else if (mKey === 'necrotic_artifice' || mKey === 'valkyrie_ranger') {
+            // 衰老降抗双咒 / 内视狩猎印记：精准锁定每只怪物头顶上方 (headTopY)
+            enemies.slice(0, 4).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.addDynamicLight(ea.sx, ea.headTopY + 12, 56, cr, cg, cb, 0.75);
+            });
+          }
+          return;
+        }
+
+        // 2. 近战贴身流派（苦修双路线、圣堂路线B热诚/盾击、刺客路线B凤凰武学、游侠路线B充能雷矛、荒野路线B狼熊扑杀）
+        if (isMelee) {
+          const hitX = Math.round(t0Anc.sx - 6);
+          const hitY = t0Anc.chestY;
+          this.addDynamicLight(hitX, hitY, 88, cr, cg, cb, 1.15);
+
+          if (mKey === 'valkyrie_ranger' && doc === 'B') {
+            // 充能一击·四重雷矛：枪尖突刺首领胸口 + 向前扇形迸发 4 颗电浆雷球！
+            this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, 26, '255,230,128', 1, 0.05);
+            for (let b = 0; b < 4; b++) {
+              const bAng = -0.55 + b * 0.36;
+              const dist = 14 + travelT * 46;
+              const bx = hitX + Math.cos(bAng) * dist;
+              const by = hitY + Math.sin(bAng) * dist * 0.65;
+              this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, bx, by, '110,198,255', '#ffffff', 0);
+            }
+            spawnImpactSparks(hitX, hitY, t0Anc.footY, 12, '#7dd3fc');
+            return;
+          }
+
+          if (mKey === 'holy_crusader' && doc === 'B' && sk === 'light_bolt') {
+            // 神圣盾击·处决：重盾撞击十字金芒 + 胸前震晕冲击环（非刀剑劈砍！）
+            const ringR = 14 + travelT * 24;
+            for (const c of [sCtx, eCtx]) {
+              if (!c) continue;
+              c.save();
+              c.strokeStyle = c === eCtx ? '#ffffff' : '#fde047';
+              c.lineWidth = c === eCtx ? 3.2 : 2.0;
+              c.beginPath(); c.arc(hitX, hitY, ringR, 0, Math.PI * 2); c.stroke();
+              c.restore();
+            }
+            spawnImpactSparks(hitX, hitY, t0Anc.footY, 10, '#fde047');
+            return;
+          }
+
+          if (mKey === 'primal_druid' && doc === 'B') {
+            if (sk === 'chain_light') {
+              // 狂怒狼神·连环撕裂：四道平行斜向野性利爪撕裂痕直抓敌人胸膛！
+              for (let cl = -1; cl <= 2; cl++) {
+                const oy = cl * 7;
+                this.drawHdrCometTrail(sCtx, eCtx, hitX - 22, hitY - 16 + oy, hitX + 18, hitY + 14 + oy, 4.5, '94,234,138');
+              }
+            } else {
+              // 太古熊神·震波碎颅：垂直重掌拍击 + 脚下地面裂地冲击环
+              this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(38 * t0Anc.sc), '245,180,76', 1, 1.25);
+              this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, Math.round(34 * t0Anc.sc), '245,180,76', 0.85);
+            }
+            spawnImpactSparks(hitX, hitY, t0Anc.footY, 12);
+            return;
+          }
+
+          if (mKey === 'zealot_penitent' && sk === 'static_field') {
+            // 先祖断头处决：巨型垂直断头血刃从目标头顶劈入脚底！
+            this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(46 * t0Anc.sc), '248,72,58', 1, 1.38);
+            spawnImpactSparks(hitX, hitY, t0Anc.footY, 14, '#fb7185');
+            return;
+          }
+
+          // 标准近战挥砍（苦修旋风/狂乱/裂斩、圣堂五连热诚、刺客双龙爪/凤凰爪）
+          const tiltA = (this.frameSeq % 2 === 0) ? -0.32 : 0.28;
+          this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(38 * t0Anc.sc), rgbStr, 1, tiltA);
+          if (sk === 'chain_light' || sk === 'static_field' || mKey === 'shadow_assassin') {
+            this.drawHdrCrescentSlash(sCtx, eCtx, hitX + 4, hitY - 2, Math.round(32 * t0Anc.sc), '255,236,195', 1, -tiltA + 0.35);
+          }
+          if (mKey === 'shadow_assassin' && (sk === 'chain_light' || sk === 'static_field')) {
+            // 凤凰炎雷风暴爪：近战爪击同时向后排折射凤凰电弧！
+            enemies.slice(1, 3).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, ea.sx, ea.chestY, '96,205,255', '#ffffff', 1);
+            });
+          }
+          spawnImpactSparks(hitX, hitY, t0Anc.footY, 12);
+          return;
+        }
+
+        // 3. 远程流派各修会精细化弹道与落点锚定（从法杖/弓弦 muzzle 射向目标胸膛 chestY 或脚底地面 footY！）
+        if (mKey === 'storm_sorcery') {
+          if (sk === 'static_field') {
+            // 静电立场（A/B路线通用）：以敌群为中心展开电磁脉冲环 + 全员胸口跳电！
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx + 18, t0Anc.footY, 48, '110,198,255', 0.9);
+            enemies.slice(0, 4).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrPlasmaBolt(sCtx, eCtx, ea.sx - 12, ea.chestY - 12, ea.sx + 12, ea.chestY + 10, '110,198,255', '#ffffff', 0);
+            });
+          } else if (doc === 'B' && sk === 'chain_light') {
+            // 路线B群攻【冰封球·九天陨石】：旋转冰封球喷射冰针 + 高空斜砸九天陨石至敌群脚底地面！
+            const orbX = hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT;
+            const orbY = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, orbX, orbY, 10, '96,205,255');
+            for (let n = 0; n < 5; n++) {
+              const na = this.frameSeq * 0.25 + (n * Math.PI * 2) / 5;
+              this.drawHdrCometTrail(sCtx, eCtx, orbX, orbY, orbX + Math.cos(na) * 22, orbY + Math.sin(na) * 16, 3.2, '186,230,253');
+            }
+            const mTgt = this.getUnitAnchors(enemies[Math.min(enemies.length - 1, 1)], projPt, false);
+            const metX = mTgt.sx - (1 - travelT) * 64;
+            const metY = mTgt.footY - (1 - travelT) * 96;
+            this.drawHdrCometTrail(sCtx, eCtx, metX - 32, metY - 48, metX, metY, 14, '255,108,42');
+            this.addDynamicLight(metX, metY, 92, 255, 112, 46, 1.15);
+            spawnImpactSparks(mTgt.sx, mTgt.footY - 6, mTgt.footY, 12, '#fb923c');
+          } else if (doc === 'B' && sk === 'light_bolt') {
+            // 路线B单体【极寒冰尖柱·炎爆】：极速直线冰晶长枪贯胸 + 炎爆火环！
+            const lx = hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT;
+            const ly = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, lx, ly, 9, '125,211,252');
+            if (travelT > 0.55) {
+              this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, 20, '255,115,52', 0.95);
+            }
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, '#7dd3fc');
+          } else {
+            // 路线A：连锁闪电（多目标折线传导） vs 闪电束（单目标高能直贯双芯电浆炮）
+            let cur = { sx: hAnc.muzzleX, sy: hAnc.muzzleY };
+            const targets = sk === 'chain_light' ? enemies.slice(0, 4) : [enemies[0]];
+            targets.forEach((en, idx) => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrPlasmaBolt(sCtx, eCtx, cur.sx, cur.sy, ea.sx, ea.chestY, '104,192,255', '#ffffff', sk === 'light_bolt' ? 2 : (idx === 0 ? 1 : 0));
+              this.addDynamicLight(ea.sx, ea.chestY, 82, 104, 192, 255, 1.05);
+              cur = { sx: ea.sx, sy: ea.chestY };
+            });
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, '#93c5fd');
+          }
+          return;
+        }
+
+        if (mKey === 'necrotic_artifice') {
+          if (sk === 'static_field' || (doc === 'B' && sk === 'chain_light')) {
+            // 剧毒蚀骨瘴气 / 剧毒新星·漫延：向四周地面辐射 8 道翠绿毒牙弹幕 + 炼金师周身白骨护甲旋片！
+            for (let k = 0; k < 8; k++) {
+              const ka = (k * Math.PI * 2) / 8 + travelT * 0.3;
+              const r0 = 14 + travelT * 68;
+              const px = t0Anc.sx + Math.cos(ka) * r0;
+              const py = t0Anc.chestY + Math.sin(ka) * r0 * 0.42;
+              this.drawHdrCometTrail(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, px, py, 5, '132,204,22');
+            }
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 86, 132, 204, 22, 0.95);
+          } else if (doc === 'B' && sk === 'light_bolt') {
+            // 秽血尸爆引信：从目标脚下地面冲天炸开的暗红毒血尸爆柱！
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, 28, '225,58,72', 1.1);
+            this.drawHdrCometTrail(sCtx, eCtx, t0Anc.sx, t0Anc.footY, t0Anc.sx, t0Anc.headTopY + 8, 12, '225,58,72');
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, '#ef4444');
+          } else if (sk === 'chain_light') {
+            // 路线A【白骨之矛·引尸】：笔直惨白骨矛贯穿整排敌军胸膛！
+            const farAnc = this.getUnitAnchors(enemies[enemies.length - 1], projPt, false);
+            const bx = hAnc.muzzleX + (farAnc.sx + 24 - hAnc.muzzleX) * travelT;
+            const by = hAnc.muzzleY + (farAnc.chestY - hAnc.muzzleY) * travelT;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, bx, by, 8.5, '226,242,228');
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 9, '#ecfccb');
+          } else {
+            // 路线A【噬魂追猎·号令铁魔】：带弧度曲线追猎首领胸口的幽绿怨灵骨魂！
+            const arcY = -Math.sin(travelT * Math.PI) * 30;
+            const sx = hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT;
+            const sy = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT + arcY;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, sx, sy, 11, '163,230,53');
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 9, '#bef264');
+          }
+          return;
+        }
+
+        if (mKey === 'horadric_arcanist') {
+          if (sk === 'static_field') {
+            // 以太满载泄压炮：从司辰浑天仪射穿全屏敌阵胸膛的粗壮紫金超载激光洪流！
+            const farX = Math.min(w - 24, t0Anc.sx + 110);
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, farX, t0Anc.chestY, 14, '232,121,249');
+            this.drawHdrPlasmaBolt(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, farX, t0Anc.chestY, '250,204,21', '#ffffff', 1);
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 96, 232, 121, 249, 1.2);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, '#f0abfc');
+          } else if (doc === 'B' && sk === 'chain_light') {
+            // 视界引力黑洞：敌群中央深渊黑核 + 旋转紫金吸积盘！
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx + 14, t0Anc.chestY, 32, '192,132,252', 1.2);
+            sCtx.save();
+            sCtx.fillStyle = '#050308';
+            sCtx.beginPath(); sCtx.arc(t0Anc.sx + 14, t0Anc.chestY, 11, 0, Math.PI * 2); sCtx.fill();
+            sCtx.restore();
+            this.addDynamicLight(t0Anc.sx + 14, t0Anc.chestY, 90, 192, 132, 252, 1.1);
+          } else if (doc === 'B' && sk === 'light_bolt') {
+            // 以太棱镜坍缩炮：三束棱镜折光射线在首领胸膛交汇坍缩！
+            for (const offY of [-22, 0, 22]) {
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY + offY * 0.5, t0Anc.sx, t0Anc.chestY, 5.5, offY === 0 ? '253,224,71' : '217,70,239');
+            }
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, '#f5d0fe');
+          } else {
+            // 路线A：秘法星轨奔流（双螺旋交织星流） / 赫拉迪姆奥术弹
+            const waves = sk === 'chain_light' ? [-1, 1] : [0];
+            waves.forEach(sign => {
+              const wx = hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT;
+              const wy = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT + sign * Math.sin(travelT * Math.PI * 2.5) * 16;
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, wx, wy, 8, sign >= 0 ? '232,121,249' : '253,224,71');
+            });
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 8, '#e879f9');
+          }
+          return;
+        }
+
+        if (mKey === 'holy_crusader') {
+          // 路线A中场法系（以及路线B的奉献圣地 static_field）
+          if (sk === 'static_field') {
+            // 奉献圣地·圣光涌流：敌阵脚下金色燃烧圣纹 + 主角脚下翠金治愈光丝！
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx + 10, t0Anc.footY, 44, '253,224,71', 0.95);
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, hAnc.sx, hAnc.footY, 24, '110,231,183', 0.80);
+          } else if (sk === 'light_bolt') {
+            // 天堂之拳·圣光裁决：垂直天罚神圣雷柱直劈首领头顶->胸口，并向周围怪物胸口溅射纯魔圣光弹！
+            this.drawHdrPlasmaBolt(sCtx, eCtx, t0Anc.sx, 6, t0Anc.sx, t0Anc.chestY, '253,224,71', '#ffffff', 2);
+            enemies.slice(1, 4).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrCometTrail(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, ea.sx, ea.chestY, 6, '254,240,138');
+            });
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 96, 253, 224, 71, 1.2);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, '#fef08a');
+          } else {
+            // 祝福之锤螺旋阵：围绕裁决官中场真身沿 3D 椭圆轨道向外螺旋扫荡敌群胸口！
+            const ang = travelT * Math.PI * 2.4 + this.frameSeq * 0.12;
+            const rx = 28 + travelT * Math.max(46, Math.abs(t0Anc.sx - hAnc.sx));
+            const ry = 12 + travelT * 26;
+            const hx = hAnc.sx + Math.cos(ang) * rx;
+            const hy = hAnc.chestY + Math.sin(ang) * ry;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.sx + Math.cos(ang - 0.5) * rx * 0.85, hAnc.chestY + Math.sin(ang - 0.5) * ry * 0.85, hx, hy, 8, '253,224,71');
+            this.addDynamicLight(hx, hy, 76, 253, 224, 71, 0.95);
+          }
+          return;
+        }
+
+        if (mKey === 'shadow_assassin' && doc !== 'B') {
+          // 路线A【机关亡者哨卫】：刺客本体投掷爆震火雷/飞镖/电阱 + 场上已部署的哨卫塔同步向怪物胸口发射青色电弧激光！
+          const sentries = allUnits.filter(u => u.isTurret);
+          sentries.slice(0, 3).forEach((st, si) => {
+            const sa = this.getUnitAnchors(st, projPt, false);
+            const tgt = enemies[si % enemies.length];
+            const ea = this.getUnitAnchors(tgt, projPt, false);
+            if ((sk === 'static_field') || ((this.frameSeq + si * 3) % 5 < 3)) {
+              this.drawHdrPlasmaBolt(sCtx, eCtx, sa.muzzleX, sa.muzzleY, ea.sx, ea.chestY, '45,212,191', '#ffffff', 0);
+            }
+          });
+          if (sk === 'static_field') {
+            // 火焰爆震簇弹抛物线砸入敌阵地面
+            enemies.slice(0, 3).forEach((en, ti) => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              const tSub = Math.min(1, Math.max(0, travelT * 1.1 - ti * 0.08));
+              const bx = hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * tSub;
+              const by = hAnc.muzzleY + (ea.footY - 8 - hAnc.muzzleY) * tSub - Math.sin(tSub * Math.PI) * 36;
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, bx, by, 8.5, '251,146,60');
+            });
+            spawnImpactSparks(t0Anc.sx, t0Anc.footY - 6, t0Anc.footY, 12, '#fb923c');
+          } else if (sk === 'light_bolt') {
+            // 电能守卫·聚能电阱：投在首领脚底地面向上交织高压电网！
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, 26, '56,189,248', 1.0);
+            this.drawHdrPlasmaBolt(sCtx, eCtx, t0Anc.sx - 16, t0Anc.footY, t0Anc.sx + 10, t0Anc.chestY - 12, '56,189,248', '#ffffff', 1);
+          } else {
+            // 魔影飞镖·刃之怒：冷铁寒芒飞镖直线射入敌胸
+            enemies.slice(0, 3).forEach((en, ti) => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              const tSub = Math.min(1, Math.max(0, travelT * 1.12 - ti * 0.1));
+              const sx = hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * tSub;
+              const sy = hAnc.muzzleY + (ea.chestY - hAnc.muzzleY) * tSub;
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, sx, sy, 5.5, '148,163,184');
+            });
+          }
+          return;
+        }
+
+        if (mKey === 'valkyrie_ranger') {
+          if (sk === 'static_field') {
+            // 高空霜火箭雨弹幕：6支冰蓝/烈焰箭矢从左上方天际精准斜插进每只怪物的胸口与地面！
+            for (let a = 0; a < 5; a++) {
+              const ea = this.getUnitAnchors(enemies[a % enemies.length], projPt, false);
+              const subT = Math.min(1, Math.max(0, travelT * 1.18 - a * 0.07));
+              const ax = ea.sx - (1 - subT) * 52 + (a - 2) * 8;
+              const ay = ea.chestY - (1 - subT) * 92;
+              this.drawHdrCometTrail(sCtx, eCtx, ax - 18, ay - 32, ax, ay, 5.5, a % 2 === 0 ? '251,146,60' : '96,205,255');
+            }
+          } else if (doc === 'B' && sk === 'chain_light') {
+            // 闪电之怒·裂变雷标：金色雷标从肩部投出命中首怪胸口，随即向所有后排怪物胸口裂变放射电浆闪电！
+            const jx = hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * Math.min(1, travelT * 1.35);
+            const jy = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * Math.min(1, travelT * 1.35);
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, jx, jy, 8, '250,204,21');
+            if (travelT >= 0.42) {
+              enemies.slice(1, 5).forEach(en => {
+                const ea = this.getUnitAnchors(en, projPt, false);
+                this.drawHdrPlasmaBolt(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, ea.sx, ea.chestY, '110,198,255', '#ffffff', 1);
+              });
+              spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, '#fde047');
+            }
+          } else if (sk === 'chain_light') {
+            // 路线A【多重箭扇面齐射】：从弓弦射出 5 支清晰分叉的扇面穿刺金箭覆盖三战道！
+            for (let f = -2; f <= 2; f++) {
+              const dstX = t0Anc.sx + 48;
+              const dstY = t0Anc.chestY + f * 17;
+              const ax = hAnc.muzzleX + (dstX - hAnc.muzzleX) * travelT;
+              const ay = hAnc.muzzleY + (dstY - hAnc.muzzleY) * travelT;
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, ax, ay, 4.8, '251,191,36');
+            }
+          } else {
+            // 路线A【导引穿心箭·炮轰】：高速破风狙击重箭直贯首领胸心！
+            const ax = hAnc.muzzleX + (t0Anc.sx + 16 - hAnc.muzzleX) * travelT;
+            const ay = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, ax, ay, 7.5, '253,224,71');
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 9, '#fde68a');
+          }
+          return;
+        }
+
+        if (mKey === 'primal_druid') {
+          if (sk === 'static_field') {
+            // 万兽奔袭统帅令：祭司翠绿号角声波环 + 敌群胸口同步浮现野兽双爪撕裂痕！
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, hAnc.sx, hAnc.footY, 32, '74,222,128', 0.9);
+            enemies.slice(0, 3).forEach(en => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrCrescentSlash(sCtx, eCtx, ea.sx, ea.chestY, 26, '74,222,128', 1, -0.3);
+            });
+          } else if (sk === 'light_bolt') {
+            // 毁天灭地·火山裂：严格在首领脚底石板地面裂开赤红熔岩火口并向上喷发岩浆火柱（绝不悬空！）
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, 30, '249,115,22', 1.15);
+            this.drawHdrCometTrail(sCtx, eCtx, t0Anc.sx, t0Anc.footY + 2, t0Anc.sx, t0Anc.chestY - 14 * travelT, 13, '249,115,22');
+            this.addDynamicLight(t0Anc.sx, t0Anc.footY - 12, 86, 249, 115, 22, 1.15);
+            spawnImpactSparks(t0Anc.sx, t0Anc.footY - 8, t0Anc.footY, 12, '#fb923c');
+          } else {
+            // 极地龙卷风群：接地的螺旋风柱沿地面席卷敌阵！
+            enemies.slice(0, 2).forEach((en, idx) => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              const wx = hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * travelT;
+              const wy = hAnc.footY + (ea.footY - hAnc.footY) * travelT + Math.sin(this.frameSeq * 0.22 + idx) * 6;
+              this.drawHdrCometTrail(sCtx, eCtx, wx, wy, wx + 4, wy - 54, 11, '167,243,208');
             });
           }
         }
@@ -12441,10 +12868,13 @@
       },
 
       compositeHd2dToScreen(outCtx, sCvs, eCvs, w, h) {
-        const glSt = this.initWebGLCompositor(w, h);
+        const dpr = this.dpr || 1;
+        const pw = Math.max(1, Math.round(w * dpr));
+        const ph = Math.max(1, Math.round(h * dpr));
+        const glSt = this.initWebGLCompositor(pw, ph);
         if (glSt && !glSt.failed) {
           const gl = glSt.gl;
-          gl.viewport(0, 0, w, h);
+          gl.viewport(0, 0, pw, ph);
           gl.useProgram(glSt.prog);
 
           gl.activeTexture(gl.TEXTURE0);
@@ -12496,7 +12926,6 @@
 
       drawHd2dDiorama(ctx, w, h, units) {
         const kit = getActiveMasteryKit();
-        const shake = this.breakFlashFrames > 0 ? Math.round(Math.sin(this.frameSeq * 1.8) * 3.8) : 0;
         const bufs = this.ensureOffscreenBuffers(w, h);
         const sCtx = (bufs && bufs.sCtx) ? bufs.sCtx : ctx;
         const eCtx = (bufs && bufs.eCtx) ? bufs.eCtx : null;
@@ -12507,70 +12936,58 @@
           eCtx.globalCompositeOperation = 'source-over';
           eCtx.fillStyle = '#000000';
           eCtx.fillRect(0, 0, w, h);
-          eCtx.globalCompositeOperation = 'lighter';
           eCtx.restore();
           eCtx.globalCompositeOperation = 'lighter';
         }
 
-        // 动态微呼吸镜头推拉与重击 Zoom Punch（彻底告别死板固定机位页游感）
-        const zoom = 1.0 + this.camZoomPunch + Math.sin(this.frameSeq * 0.015) * 0.006;
-        const bgParallaxX = Math.round(Math.sin(this.frameSeq * 0.012) * 4) + shake;
+        // 1. 稳定无晃眼缩放的五幕冷峻邪典建筑+47%纵深实体石板地面（完全移除引发眩晕的全屏频闪与缩放抽动！）
+        this.drawRuinedCathedralBackdrop(sCtx, w, h, 0);
+        this.seedActEnvironmentLights(w, h, eCtx, 0);
 
-        sCtx.save();
-        if (zoom > 1.001) {
-          sCtx.translate(w * 0.5, h * 0.56);
-          sCtx.scale(zoom, zoom);
-          sCtx.translate(-w * 0.5, -h * 0.56);
-        }
+        const projPt = (x, lane) => this.projectStagePoint(w, h, x, lane, false);
 
-        // 1. 五幕冷峻邪典大教堂/古墓/冻土背景原画 + 环境动态点光源注册
-        this.drawRuinedCathedralBackdrop(sCtx, w, h, bgParallaxX);
-        this.seedActEnvironmentLights(w, h, eCtx, bgParallaxX);
-
+        // 破免 BREAK 改为仅在目标怪物身上绽放局部紫晶碎裂光环，绝不全屏闪白光！
         if (this.breakFlashFrames > 0) {
-          if (eCtx) {
-            eCtx.fillStyle = `rgba(185, 210, 255, ${(this.breakFlashFrames / 26) * 0.30})`;
-            eCtx.fillRect(0, 0, w, h);
+          const bp = this.lastBrokenEnemyPos || { x: 7.5, lane: 1 };
+          const bPt = projPt(bp.x, bp.lane);
+          const progB = 1 - this.breakFlashFrames / 14;
+          const rB = 16 + progB * 34;
+          for (const c of [sCtx, eCtx]) {
+            if (!c) continue;
+            c.save();
+            c.strokeStyle = `rgba(232, 121, 249, ${(1 - progB) * 0.85})`;
+            c.lineWidth = c === eCtx ? 3.2 : 1.8;
+            c.beginPath(); c.arc(bPt.sx, bPt.sy - 42, rB, 0, Math.PI * 2); c.stroke();
+            c.restore();
           }
           this.breakFlashFrames -= 1;
         }
 
-        const projPt = (x, lane) => {
-          const d = lane / 2;
-          const rw = (w - 68) * (0.76 + d * 0.24);
-          const rl = (w - rw) / 2;
-          return {
-            sx: Math.round(rl + ((x - 0.5) / 11) * rw) + shake,
-            sy: Math.round(h * 0.51 + d * (h * 0.35)),
-            sc: 0.86 + d * 0.34
-          };
-        };
-
-        // 预先登记本帧爆装光柱与主角/随从法术动态光源，确保角色边缘光与潮湿地面反光 100% 同帧响应！
+        // 登记爆装通天光柱局部光源
         this.lootBeams.forEach(b => {
           const pb = projPt(b.x, b.lane);
           const rgb = b.tier === 'set' ? [40, 210, 108] : (b.tier === 'rune' ? [245, 132, 46] : [228, 186, 68]);
-          this.addDynamicLight(pb.sx, pb.sy - 16, 130, rgb[0], rgb[1], rgb[2], 1.25);
+          this.addDynamicLight(pb.sx, pb.sy - 14, 90, rgb[0], rgb[1], rgb[2], 1.0);
         });
 
         const sorc = units.find(u => u.id === 'sorc');
         const mercUnit = units.find(u => u.id === 'merc');
         const enemies = units.filter(u => u.team === 'enemy');
 
-        // 2. 爆装通天光柱（同步写入场景与 HDR 辉光缓冲，使暗金/绿装光柱产生真实丁达尔溢光）
+        // 2. 爆装通天光柱
         this.drawLootBeamsLayer(sCtx, w, h, projPt, false);
         if (eCtx && this.lootBeams.length > 0) {
           this.drawLootBeamsLayer(eCtx, w, h, projPt, false);
         }
 
-        // 3. 八专精 HDR 体积化多层次技能演出与动态光源投射（先计算点光源并铺设潮湿地面高光反射池）
+        // 3. 八专精精准锚点局部 HDR 体积法术与潮湿石板地面微反光
         const hasHeroSkillFx = Boolean(sorc && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94);
         if (hasHeroSkillFx) {
-          this.renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit);
+          this.renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit, units);
         }
         this.drawWetStoneLightReflections(sCtx, eCtx, w, h);
 
-        // 4. 物理级三维受光角色与巨型魔神层（按纵深 lane 排序：湿石微倒影 + 动态斜切长影 + 雕塑边缘受光）
+        // 4. 物理级三维受光角色与巨型魔神层（湿石微倒影 + 动态斜切长影 + 盔甲边缘受光，全员稳立于石板地面上！）
         const uiPlates = [];
         units.sort((a, b) => a.lane - b.lane).forEach(u => {
           if (u.phase === 'dead') return;
@@ -12579,52 +12996,50 @@
           if (plate && !u.hideOverheadBars) uiPlates.push(plate);
         });
 
-        // 5. 叠加法术精灵贴图、随从远程弹道、敌方诅咒/投射物与 HDR 物理火花粒子池
+        // 5. 叠加精准对齐武器口/胸口/脚底的法术贴图、随从远程弹道与敌方弹道（严格单次推进 age 帧计时！）
         if (hasHeroSkillFx) {
           this.drawMasterySkillFx(sCtx, sorc, enemies, projPt, kit, false);
-          if (eCtx) this.drawMasterySkillFx(eCtx, sorc, enemies, projPt, kit, false);
         }
-        this.drawEnemyProjectilesFx(sCtx, projPt, false);
-        if (eCtx) this.drawEnemyProjectilesFx(eCtx, projPt, false);
+        this.drawEnemyProjectilesFx(sCtx, projPt, false, true);
+        if (eCtx) this.drawEnemyProjectilesFx(eCtx, projPt, false, false);
 
         if (mercUnit && mercUnit.phase !== 'dead' && enemies.length > 0 && mercUnit.prog >= 0.38 && mercUnit.prog <= 0.86) {
-          const pm = projPt(mercUnit.x, mercUnit.lane);
-          const pe = projPt(enemies[0].x, enemies[0].lane);
+          const mAnc = this.getUnitAnchors(mercUnit, projPt, false);
+          const eAnc = this.getUnitAnchors(enemies[0], projPt, false);
           const tM = (mercUnit.prog - 0.38) / 0.48;
-          const mx = pm.sx + 14 + (pe.sx - pm.sx - 14) * tM;
-          const my = (pm.sy - 24) + ((pe.sy - 24) - (pm.sy - 24)) * tM;
-          const mAng = Math.atan2((pe.sy - 24) - (pm.sy - 24), pe.sx - pm.sx);
+          const mx = Math.round(mAnc.muzzleX + (eAnc.sx - mAnc.muzzleX) * tM);
+          const my = Math.round(mAnc.muzzleY + (eAnc.chestY - mAnc.muzzleY) * tM);
+          const mAng = Math.atan2(eAnc.chestY - mAnc.muzzleY, eAnc.sx - mAnc.muzzleX);
           if (Game.mercType === 'act1_rogue') {
             const isFreeze = Game.mercAura === 'freezing_volley';
-            this.drawHdrCometTrail(sCtx, eCtx, pm.sx + 14, pm.sy - 24, mx, my, 8, isFreeze ? '110,205,255' : '255,204,102');
-            this.drawVfxSprite(sCtx, isFreeze ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: false, size: 40, rot: isFreeze ? this.frameSeq * 0.25 : mAng, alpha: 0.95, additive: true });
+            this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx, my, 6.5, isFreeze ? '110,205,255' : '255,204,102');
+            this.drawVfxSprite(sCtx, isFreeze ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: false, size: 38, rot: isFreeze ? this.frameSeq * 0.25 : mAng, alpha: 0.95, additive: true });
           } else if (Game.mercType === 'act3_ironwolf') {
             if (Game.mercAura !== 'enchant_pack' && Game.mercAura !== 'glacial_spike') {
-              this.drawHdrPlasmaBolt(sCtx, eCtx, pm.sx + 14, pm.sy - 24, pe.sx, pe.sy - 24, '96,190,255', '#ffffff', 1);
+              this.drawHdrPlasmaBolt(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, eAnc.sx, eAnc.chestY, '96,190,255', '#ffffff', 1);
             } else {
               const rgbW = Game.mercAura === 'enchant_pack' ? '255,112,48' : '110,210,255';
-              this.drawHdrCometTrail(sCtx, eCtx, pm.sx + 14, pm.sy - 24, mx, my, 9, rgbW);
-              this.drawVfxSprite(sCtx, Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_frozen_orb', mx, my, { is8Bit: false, size: 42, alpha: 0.95, additive: true });
+              this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx, my, 7.5, rgbW);
+              this.drawVfxSprite(sCtx, Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_frozen_orb', mx, my, { is8Bit: false, size: 40, alpha: 0.95, additive: true });
             }
           }
         }
 
-        this.drawBurstFxLayer(sCtx, projPt, false);
-        if (eCtx) this.drawBurstFxLayer(eCtx, projPt, false);
+        this.drawBurstFxLayer(sCtx, projPt, false, true);
+        if (eCtx) this.drawBurstFxLayer(eCtx, projPt, false, false);
         this.updateAndDrawHd2dParticles(sCtx, eCtx, w, h);
 
-        // 6. 前景 1.45× 建筑剪影视差层（吊笼锁链 / 星环铅锤 / 腐沼毒雾 / 黑铁荆棘肋拱 / 世界之石暗红晶簇）
-        this.drawCultArchitecturalOverlay(sCtx, w, h, Math.round(bgParallaxX * 1.45), false);
-        sCtx.restore();
+        // 6. 前景建筑剪影与章节微氛围层
+        this.drawCultArchitecturalOverlay(sCtx, w, h, 0, false);
 
-        // 7. WebGL GLSL 光学移轴散景 + 丁达尔神光 + 多尺度 HDR 辉光 + 冲击波折射 + ACES 冷铁色调映射上屏！
+        // 7. WebGL GLSL 光学移轴散景 + 局部软膝 HDR Bloom + ACES 冷铁电影级色调映射上屏
         if (sCtx !== ctx && eCtx) {
           this.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
         } else {
           this.applyCultPostGrading(ctx, w, h, false);
         }
 
-        // 8. 后处理之上绘制 100% 锐利无虚化的头顶等级血蓝铭牌与伤害跳字（八方旅人式清晰 HUD 叠层）
+        // 8. 在高分屏原生 DPR 分辨率下绘制 100% 锐利描边的头顶铭牌与跳字（绝不经受景深模糊！）
         for (const pl of uiPlates) {
           this.drawOverheadStatusPlate(ctx, pl.u, pl.cx, pl.topY, pl.sc, false);
         }
@@ -12632,15 +13047,63 @@
         this.drawFloatingPops(ctx, w, h);
       },
       drawFloatingPops(ctx, w, h) {
-        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        const is8Bit = (this.tier === 'fc_8bit');
+        const slotBuckets = new Map();
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
         this.pops = this.pops.filter(p => {
-          const sx = Math.round(32 + ((p.x - 0.5) / 11) * (w - 64));
-          const sy = Math.round(h * 0.45 + (p.lane / 2) * (h * 0.34)) - (34 - p.ttl);
-          ctx.fillStyle = p.color;
-          ctx.fillText(p.text, sx, sy);
+          if (!p._snapped) {
+            const resolved = this.resolveLiveTargetCoord(p.x, p.lane);
+            p.x = resolved.x;
+            p.lane = resolved.lane;
+            p.maxTtl = p.maxTtl || p.ttl || 26;
+            p._snapped = true;
+          }
+          const pt = this.projectStagePoint(w, h, p.x, p.lane, is8Bit);
+          const bKey = `${Math.round(p.x)}_${p.lane}`;
+          const stackIdx = slotBuckets.get(bKey) || 0;
+          slotBuckets.set(bKey, stackIdx + 1);
+
+          const age = Math.max(0, (p.maxTtl || 26) - p.ttl);
+          const lifeFrac = p.ttl / Math.max(1, p.maxTtl || 26);
+          const headBaseOffset = is8Bit ? 54 : 74;
+          const rise = Math.round(age * (is8Bit ? 0.9 : 1.05));
+          const sx = Math.round(pt.sx);
+          const sy = Math.max(16, Math.round(pt.sy - headBaseOffset - rise - stackIdx * (is8Bit ? 14 : 16)));
+          const isImportant = Boolean(p.big) || /!|暴击|终结|破免|BREAK|尸爆|处决|泄压/.test(String(p.text));
+          const alpha = lifeFrac < 0.25 ? Math.max(0, lifeFrac / 0.25) : 1.0;
+
+          ctx.globalAlpha = alpha;
+          if (is8Bit) {
+            // FC 8-Bit：严格使用 12px 点阵原生整数倍字号 + 四向 1px 纯黑像素硬描边，零灰边模糊！
+            const pxSize = isImportant ? 14 : 12;
+            ctx.font = `700 ${pxSize}px "Fusion Pixel 12px Monospaced SC", "Microsoft YaHei", "PingFang SC", monospace`;
+            ctx.fillStyle = '#000000';
+            ctx.fillText(p.text, sx - 1, sy);
+            ctx.fillText(p.text, sx + 1, sy);
+            ctx.fillText(p.text, sx, sy - 1);
+            ctx.fillText(p.text, sx, sy + 1);
+            ctx.fillText(p.text, sx + 1, sy + 1);
+            ctx.fillStyle = p.color || '#fde68a';
+            ctx.fillText(p.text, sx, sy);
+          } else {
+            // HD-2D：高清晰度中西文混排屏显字重 + 3.6px 圆角深黑外廓描边 + 亮色内芯，在高分屏 DPR 下刀锋般锐利！
+            const fontSize = isImportant ? 15 : 13;
+            ctx.font = `800 ${fontSize}px "JetBrains Mono", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
+            ctx.lineJoin = 'round';
+            ctx.miterLimit = 2;
+            ctx.lineWidth = isImportant ? 4.0 : 3.4;
+            ctx.strokeStyle = 'rgba(4, 3, 3, 0.96)';
+            ctx.strokeText(p.text, sx, sy);
+            ctx.fillStyle = p.color || '#f5d78e';
+            ctx.fillText(p.text, sx, sy);
+          }
           p.ttl -= 1;
           return p.ttl > 0;
         });
+        ctx.restore();
       }
     };
 
@@ -14804,36 +15267,35 @@
         const is8Bit = (mode === 'fc_8bit');
         const c = Game.combat;
 
-        // 1. 地面骸骨尸骸堆（死灵尸爆 / 亡者守卫 / 苦修挖尸资源实体）
+        // 1. 地面骸骨尸骸堆（严格锚定在地面三战道 y=0.65h..0.90h 之上！）
         for (let i = 0; i < Math.min(6, this.corpsesOnStage); i++) {
-          const cx = Math.round(w * (0.58 + i * 0.052));
-          const cy = Math.round(h * (0.66 + (i % 2) * 0.14));
-          if (!StageBridge.drawSummonPropSprite(ctx, 'sum_corpse_pile', cx, cy, { is8Bit, height: is8Bit ? 26 : 32, alpha: 0.94 })) {
-            ctx.fillStyle = sl?.secondaryMastery === 'necrotic_artifice' ? '#bae6fd' : '#d6d3d1';
-            ctx.fillRect(cx - 5, cy - 3, 10, 4);
+          const cp = StageBridge.projectStagePoint(w, h, 7.1 + i * 0.58, (i + 1) % 3, is8Bit);
+          if (!StageBridge.drawSummonPropSprite(ctx, 'sum_corpse_pile', cp.sx, cp.sy + 3, { is8Bit, height: is8Bit ? 26 : 32, alpha: 0.94 })) {
+            ctx.fillStyle = '#d6d3d1';
+            ctx.fillRect(cp.sx - 5, cp.sy - 2, 10, 4);
           }
         }
 
-        // 2. 苦修挖尸二次 TC 金色通天圣光演出
+        // 2. 苦修剖尸圣礼局部金色圣柱
         if (StageBridge.horkBeamFrames > 0) {
+          const hp = StageBridge.projectStagePoint(w, h, 7.55, 1, is8Bit);
           const alpha = (StageBridge.horkBeamFrames / 24) * 0.72;
-          if (!StageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', Math.round(w * 0.68), Math.round(h * 0.64), { is8Bit, size: is8Bit ? 52 : 68, alpha, additive: true })) {
-            ctx.fillStyle = `rgba(251,191,36,${alpha})`;
-            ctx.fillRect(Math.round(w * 0.67), 10, 18, Math.round(h * 0.72));
-          }
+          StageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', hp.sx, hp.sy - 18, { is8Bit, size: is8Bit ? 50 : 66, alpha, additive: true });
           StageBridge.horkBeamFrames -= 1;
         }
 
-        // 3. 赫拉迪姆蓝色回城传送门 & 红门崔斯特瑞姆绯红魔神裂隙门
+        // 3. 赫拉迪姆回城传送门 & 红门裂隙（严格立于地面战道上）
         if (StageBridge.portalFrames > 0) {
-          const px = Math.round(w * 0.13), py = Math.round(h * 0.66);
+          const tpPt = StageBridge.projectStagePoint(w, h, 1.35, 0, is8Bit);
+          const px = tpPt.sx, py = tpPt.sy + 2;
           if (!StageBridge.drawSummonPropSprite(ctx, 'sum_mystic_portal', px, py, { is8Bit, height: is8Bit ? 56 : 72, alpha: 0.95 })) {
             ctx.save(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(px, py - 24, 16, 28, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
           }
           StageBridge.portalFrames -= 1;
         }
         if (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.activeSpecialEncounter) {
-          StageBridge.drawSummonPropSprite(ctx, 'sum_mystic_portal', Math.round(w * 0.91), Math.round(h * 0.64), {
+          const uberPt = StageBridge.projectStagePoint(w, h, 10.65, 0, is8Bit);
+          StageBridge.drawSummonPropSprite(ctx, 'sum_mystic_portal', uberPt.sx, uberPt.sy + 2, {
             is8Bit, height: is8Bit ? 58 : 76, filter: 'hue-rotate(138deg) saturate(2.1)', alpha: 0.88
           });
         }
@@ -14861,15 +15323,20 @@
         }
 
         // 5. 八专精常驻地面领域 / 护体雷盾 / 极地飓风甲 / 狼熊野性嗜血环 / 影散迷雾 / 时空缓速阵 / 高空霜火箭雨实时渲染
+        const heroChestOff = is8Bit ? 28 : 44;
+        const enemyPackLead = (StageBridge.liveEnemyPositions && StageBridge.liveEnemyPositions.length > 0)
+          ? StageBridge.liveEnemyPositions[0]
+          : { x: 7.6, lane: 1 };
+        const enemyCenterPt = StageBridge.projectStagePoint(w, h, enemyPackLead.x + 0.35, 1, is8Bit);
         if (c) {
           if ((c.stormShieldTicks || 0) > 0) {
-            StageBridge.drawVfxSprite(ctx, 'vfx_static_storm_shield', heroAnchorX, heroAnchorY - 24, {
-              is8Bit, size: is8Bit ? 48 : 62, rot: StageBridge.frameSeq * 0.08, alpha: 0.56, additive: true
+            StageBridge.drawVfxSprite(ctx, 'vfx_static_storm_shield', heroAnchorX, heroAnchorY - heroChestOff, {
+              is8Bit, size: is8Bit ? 48 : 64, rot: StageBridge.frameSeq * 0.08, alpha: 0.52, additive: true
             });
           }
           if ((c.hurricaneArmorTicks || 0) > 0 && !(sl?.primaryMastery === 'primal_druid' && docLive === 'B')) {
-            StageBridge.drawVfxSprite(ctx, 'vfx_primal_tornado', heroAnchorX, heroAnchorY - 24, {
-              is8Bit, size: is8Bit ? 48 : 62, alpha: 0.50, additive: true
+            StageBridge.drawVfxSprite(ctx, 'vfx_primal_tornado', heroAnchorX, heroAnchorY - heroChestOff, {
+              is8Bit, size: is8Bit ? 48 : 64, alpha: 0.46, additive: true
             });
           }
           if ((c.feralRageTicks || 0) > 0 && sl?.primaryMastery === 'primal_druid' && docLive === 'B') {
@@ -14891,22 +15358,27 @@
             ctx.restore();
           }
           if ((c.consecrationTicks || 0) > 0) {
-            StageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', Math.round(w * 0.66), Math.round(h * 0.67), {
-              is8Bit, size: is8Bit ? 68 : 92, squashY: 0.68, alpha: 0.54 + Math.sin(StageBridge.frameSeq * 0.14) * 0.10, additive: true
+            StageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', enemyCenterPt.sx, enemyCenterPt.sy + 2, {
+              is8Bit, size: is8Bit ? 68 : 94, squashY: 0.42, alpha: 0.50 + Math.sin(StageBridge.frameSeq * 0.12) * 0.08, additive: true
             });
           }
           if ((c.timeDilationTicks || 0) > 0) {
-            StageBridge.drawVfxSprite(ctx, 'vfx_arcane_singularity', Math.round(w * 0.70), Math.round(h * 0.64), {
-              is8Bit, size: is8Bit ? 66 : 88, rot: -StageBridge.frameSeq * 0.06, squashY: 0.55, alpha: 0.48, additive: true
+            StageBridge.drawVfxSprite(ctx, 'vfx_arcane_singularity', enemyCenterPt.sx, enemyCenterPt.sy - 2, {
+              is8Bit, size: is8Bit ? 68 : 92, rot: -StageBridge.frameSeq * 0.05, squashY: 0.44, alpha: 0.45, additive: true
             });
           }
           if ((c.arrowRainTicks || 0) > 0) {
-            for (let ar = 0; ar < 3; ar++) {
-              const prog = ((StageBridge.frameSeq * 0.075 + ar * 0.33) % 1);
-              const ax = Math.round(w * (0.58 + ar * 0.10) + prog * 18);
-              const ay = Math.round(h * (0.20 + prog * 0.48));
-              StageBridge.drawVfxSprite(ctx, ar === 1 ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', ax, ay, {
-                is8Bit, size: ar === 1 ? (is8Bit ? 26 : 34) : (is8Bit ? 34 : 46), rot: 1.12, alpha: Math.sin(prog * Math.PI) * 0.85, additive: true
+            const liveEns = (StageBridge.liveEnemyPositions && StageBridge.liveEnemyPositions.length > 0)
+              ? StageBridge.liveEnemyPositions
+              : [{ x: 7.4, lane: 0 }, { x: 8.1, lane: 1 }, { x: 8.7, lane: 2 }];
+            for (let ar = 0; ar < 4; ar++) {
+              const tgt = liveEns[ar % liveEns.length];
+              const tp = StageBridge.projectStagePoint(w, h, tgt.x, tgt.lane, is8Bit);
+              const prog = ((StageBridge.frameSeq * 0.085 + ar * 0.25) % 1);
+              const ax = Math.round(tp.sx - (1 - prog) * 44);
+              const ay = Math.round((tp.sy - 14) - (1 - prog) * 96);
+              StageBridge.drawVfxSprite(ctx, ar % 2 === 1 ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', ax, ay, {
+                is8Bit, size: ar % 2 === 1 ? (is8Bit ? 24 : 30) : (is8Bit ? 32 : 42), rot: 1.10, alpha: Math.sin(prog * Math.PI) * 0.86, additive: true
               });
             }
           }
@@ -14914,7 +15386,7 @@
 
         // 6. 第5专精路线A【撒卡兰姆祝锤】：金色翼锤严格围绕圣骑士当前中场真身螺旋公转横扫敌阵（路线B近战绝不渲染祝锤！）
         if (sl?.primaryMastery === 'holy_crusader' && docLive !== 'B' && this.orbitingHammers > 0) {
-          const cx = heroAnchorX, cy = heroAnchorY - 22;
+          const cx = heroAnchorX, cy = heroAnchorY - heroChestOff;
           for (let i = 0; i < this.orbitingHammers; i++) {
             const ang = (StageBridge.frameSeq * 0.11) + (i * Math.PI * 2 / this.orbitingHammers);
             const rx = 50 + i * 20;
@@ -17415,8 +17887,11 @@
       drawUberAndAffixOverlays(ctx, w, h, mode) {
         // 红门崔斯特瑞姆或地表暗黑降临时的绯红深渊雾气演出
         if (this.activeSpecialEncounter) {
-          ctx.fillStyle = 'rgba(220,38,38,0.14)';
-          ctx.fillRect(0, 0, w, h);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(220, 38, 38, 0.42)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
+          ctx.restore();
         }
         // 敌方信念光环（翠绿审判环）/ 狂热光环（烈焰橙环）渲染
         Game.combat.enemies.forEach((e, idx) => {
@@ -19955,14 +20430,19 @@
           this.campfireRaf = requestAnimationFrame(tickDraw);
           const cvs = document.getElementById('campfireHallCanvas');
           if (!cvs) return;
-          if (cvs.clientWidth > 0 && cvs.width !== cvs.clientWidth) {
-            cvs.width = cvs.clientWidth;
-            cvs.height = cvs.clientHeight || 184;
+          const cDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
+          const cW = cvs.clientWidth || 920;
+          const cH = cvs.clientHeight || 196;
+          if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cW * cDpr) || cvs.height !== Math.round(cH * cDpr))) {
+            cvs.width = Math.round(cW * cDpr);
+            cvs.height = Math.round(cH * cDpr);
           }
           const ctx = cvs.getContext('2d');
           if (!ctx) return;
+          ctx.setTransform(cDpr, 0, 0, cDpr, 0, 0);
+          if (typeof StageBridge !== 'undefined') StageBridge.dpr = cDpr;
           this.campfireFrame += 1;
-          this.drawCampfireScene(ctx, cvs.width, cvs.height);
+          this.drawCampfireScene(ctx, cW, cH);
         };
         tickDraw();
       },
