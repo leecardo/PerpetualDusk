@@ -4982,11 +4982,12 @@
       }
 
       // 4. 怪物攻击（按随从站位仇恨权重分配：A5蛮卫82%嘲讽 > A2米山68% > A3铁狼34% > A1游侠22%）与 FHR 硬直检定
-      const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0);
+      const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1.0;
+      const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0) * timeSlowMult;
       const enemyAtkMult = mercStats.enemyDmgReductionFactor || 1.0;
       for (const e of aliveEnemies) {
         if (e.hp <= 0) continue;
-        e.elapsed += speedFactor;
+        e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.70 : 1.0);
         if (e.elapsed >= e.totalF) {
           e.elapsed = 0;
           const hitMerc = c.merc.hp > 0 && Math.random() < (mercSpec.aggroProb || 0.68);
@@ -5082,6 +5083,23 @@
                 finalDmg, cbf: (heroStats.cannot_be_frozen || 0) > 0
               });
             }
+            // 1) 雷暴元素【雷云能量护盾】法力分担受击伤害
+            if ((c.stormShieldTicks || 0) > 0 && c.hero.mana > 8) {
+              const manaShare = Math.min(c.hero.mana - 4, Math.floor(finalDmg * (c.stormShieldRatio || 0.25)));
+              if (manaShare > 0) {
+                c.hero.mana -= manaShare;
+                finalDmg = Math.max(1, finalDmg - manaShare);
+              }
+            }
+            // 2) 死灵白骨护甲 / 德鲁伊极地飓风甲 / 苦修血气护盾 吸收伤害
+            if ((c.hero.absorbShield || 0) > 0) {
+              const absorbed = Math.min(c.hero.absorbShield, finalDmg);
+              c.hero.absorbShield -= absorbed;
+              finalDmg -= absorbed;
+              if (absorbed > 0 && Math.random() < 0.4 && typeof StageBridge !== 'undefined') {
+                StageBridge.pops.push({ text: `🛡护盾-${absorbed}`, x: 2.4, lane: 1, color: '#67e8f9', ttl: 16 });
+              }
+            }
             c.hero.hp = Math.max(0, c.hero.hp - finalDmg);
 
             if (c.hero.hp <= 0) {
@@ -5116,108 +5134,116 @@
     const MASTERY_SKILL_KITS = {
       storm_sorcery: {
         kitTitle: '雷暴元素 · 折线电弧',
+        archetypeTag: '法力护盾 · 唯一百分比静电削血',
         fxStyle: 'lightning',
         fxColor: '#7dd3fc',
         fxCore: '#e0f2fe',
         isMartial: false,
         skills: {
-          curse_lr:     { name: '副手聚气·降低抵抗', mana: 20, log: '切换副手聚气魔杖施放【降低抵抗】(-41%全抗)，协同信念灵气强行撕裂闪电免疫！', gambit: '目标仍处于免抗时 → 切副手放【降低抵抗】诅咒 (-41%全抗)' },
-          static_field: { name: '静电立场', mana: 9, gambit: '精英血量高于阈值时 → 施放【静电立场】削血25% (地狱下限50%)' },
+          curse_lr:     { name: '雷云能量护盾', role: '护体·自动落雷盾', mana: 18, effectFn: (rk) => `维持 ${(14 + rk * 0.4).toFixed(1)}s 法力分担 ${24 + rk}% 受击伤，每10帧自动劈落感电雷霆 (-${26 + rk}%敌抗)`, log: '披挂【雷云能量护盾】：法力池分担受击伤害，头顶雷云持续自动劈落感电雷霆！', gambit: '雷云能量护盾未覆盖时 → 开启【雷云能量护盾】法力抵伤并自动感电削抗' },
+          static_field: { name: '静电立场(独有)', role: '女巫独有·百分比削血', mana: 9, effectFn: (rk) => `女巫唯一专属：瞬间按当前生命比例削减 ${(14 + rk * 0.35).toFixed(1)}% 血量 (地狱下限52%)`, gambit: '精英血量高于阈值%时 → 施放女巫独有【静电立场】百分比电磁削血' },
           chain_light:  { name: '连锁闪电', mana: 26, aoeRange: [70, 780], gambit: '存活敌人数 ≥ 阈值时 → 施放【连锁闪电】多段电弧清场' },
-          light_bolt:   { name: '闪电束', mana: 16, fallback: '基础电火花', singleRange: [110, 1180], gambit: '单体目标 → 施放高穿刺【闪电束】点杀' }
+          light_bolt:   { name: '闪电束', mana: 16, fallback: '基础电火花', singleRange: [110, 1180], gambit: '单体目标 → 施放高穿刺【闪电束】极速点杀' }
         }
       },
       necrotic_artifice: {
-        kitTitle: '死灵构装 · 骨矛尸爆',
+        kitTitle: '死灵构装 · 诅咒毒爆',
+        archetypeTag: '深渊双咒 · 持续毒蚀DoT + 产尸连爆',
         fxStyle: 'bonespear',
         fxColor: '#bef264',
         fxCore: '#ecfccb',
         isMartial: false,
         skills: {
-          curse_lr:     { name: '衰老与降抗双咒', mana: 18, log: '挥动巫妖法杖降下【衰老+降低抵抗】复合死灵咒印 (-41%全抗并迟滞攻速)！', gambit: '目标仍处于免抗时 → 降下【衰老与降低抵抗】复合死灵诅咒' },
-          static_field: { name: '剧毒新星·蚀骨', mana: 14, gambit: '精英血量高于阈值时 → 扩散【剧毒新星】百分比蚀骨削血25% (下限50%)' },
-          chain_light:  { name: '白骨之矛齐射', mana: 22, aoeRange: [250, 540], gambit: '存活敌人数 ≥ 阈值时 → 贯射【白骨之矛】穿透全排并引爆骸骨' },
-          light_bolt:   { name: '白骨之魂追猎', mana: 18, fallback: '骨牙飞刺', singleRange: [380, 860], gambit: '单体目标 → 放逐追踪【白骨之魂】噬魂点杀' }
+          curse_lr:     { name: '衰老与降抗双咒', role: '死灵独有·深渊双咒', mana: 18, effectFn: (rk) => `死灵正统双咒：剥离敌群 -${48 + Math.round(rk * 1.2)}% 全抗并迟缓 -30% 攻速，持续 ${(20 + rk * 0.6).toFixed(1)}s`, log: '挥动巫妖法杖降下【衰老+降低抵抗】正统死灵双咒，深幅剥离抗性并令恶魔步履蹒跚！', gambit: '敌群未挂衰老降抗双咒时 → 降下【衰老与降低抵抗】剥离抗性并迟缓30%攻速' },
+          static_field: { name: '剧毒蚀骨瘴气', role: '持续DoT·白骨护甲', mana: 16, effectFn: (rk) => `传染持续 8 秒剧毒蚀骨 DoT（每5帧跳毒伤并锁死回血），同时凝结 ${160 + rk * 22} 点白骨吸收盾`, gambit: '敌群未染剧毒蚀骨DoT或骨甲耗尽时 → 扩散【剧毒蚀骨瘴气】持续跳毒并凝结骨甲' },
+          chain_light:  { name: '白骨之矛·引尸', mana: 22, aoeRange: [250, 540], gambit: '存活敌人数 ≥ 阈值(或场上有尸骸)时 → 贯射【白骨之矛】并自动引爆尸骸' },
+          light_bolt:   { name: '噬魂追猎·号令铁魔', mana: 18, fallback: '骨牙飞刺', singleRange: [380, 860], gambit: '单体目标 → 放逐【白骨噬魂】并驱动钢铁石魔协同重击' }
         }
       },
       horadric_arcanist: {
-        kitTitle: '秘术学者 · 星轨坍缩',
+        kitTitle: '秘术学者 · 控温泄压',
+        archetypeTag: '时空缓速 · 攒热Builder → 满载泄压Spender',
         fxStyle: 'arcane_helix',
         fxColor: '#e879f9',
         fxCore: '#fef08a',
         isMartial: false,
         skills: {
-          curse_lr:     { name: '赫拉迪姆破法印', mana: 18, log: '展开赫拉迪姆古卷铭刻【奥术破法矩阵】(-41%全抗)，瓦解魔神元素壁垒！', gambit: '目标仍处于免抗时 → 展开【赫拉迪姆破法印】剥离元素抗性' },
-          static_field: { name: '超频重力坍缩', mana: 12, gambit: '精英血量高于阈值时 → 激发【超频重力坍缩】压缩生命25% (下限50%)' },
-          chain_light:  { name: '秘法星轨奔流', mana: 24, aoeRange: [230, 570], gambit: '存活敌人数 ≥ 阈值时 → 倾泻【秘法星轨奔流】双螺旋扫荡' },
-          light_bolt:   { name: '赫拉迪姆奥术弹', mana: 15, fallback: '奥术微光', singleRange: [350, 890], gambit: '单体目标 → 凝聚【赫拉迪姆奥术弹】高倍率轰击' }
+          curse_lr:     { name: '时间膨胀结界', role: '时空力场·全局慢动作', mana: 18, effectFn: (rk) => `展开 ${(12 + rk * 0.4).toFixed(1)}s 时空缓速阵：全场怪物攻击读条减慢 32%，自身奥术超频 +${22 + rk}%`, log: '展开赫拉迪姆【时间膨胀结界】：全场恶魔陷入时空慢动作 (-32%攻速)，奥术炉心进入超频态！', gambit: '时间膨胀结界未覆盖时 → 展开【时间膨胀结界】令全场恶魔攻速迟缓32%' },
+          static_field: { name: '以太满载泄压炮', role: '泄热终结·必暴破抗', mana: 10, effectFn: (rk) => `炉温 ≥72 触发：消耗42热量轰出必暴且无视50%正抗性的全屏以太洪流(倍率 +${rk * 4}%)，回蓝28%`, gambit: '奥术炉温 ≥ 72 高热态时 → 倾泻42点炉温轰出【以太满载泄压炮】必暴破抗并回蓝' },
+          chain_light:  { name: '秘法星轨奔流', mana: 24, aoeRange: [230, 570], gambit: '存活敌人数 ≥ 阈值时 → 倾泻【秘法星轨奔流】高频攒热扫荡 (+12热量)' },
+          light_bolt:   { name: '赫拉迪姆奥术弹', mana: 15, fallback: '奥术微光', singleRange: [350, 890], gambit: '单体目标 → 凝聚【赫拉迪姆奥术弹】精准控温轰击 (+9热量)' }
         }
       },
       zealot_penitent: {
-        kitTitle: '苦修狂战 · 零蓝狂怒',
+        kitTitle: '苦修狂战 · 攒怒处决',
+        archetypeTag: '0蓝战吼叠血 · 攒怒Builder → 纯魔流血断头台',
         fxStyle: 'cleave_arc',
         fxColor: '#fb923c',
         fxCore: '#fef08a',
         isMartial: true,
         skills: {
-          curse_lr:     { name: '战斗狂嗥·破甲', mana: 0, log: '仰天发出亚瑞特【战斗狂嗥】震碎敌阵护甲与抗性壁垒 (-41%全抗 · 0蓝耗)！', gambit: '目标仍处于免抗时 → 怒吼【战斗狂嗥】震碎护甲与抗性 (0蓝耗)' },
-          static_field: { name: '碎颅重劈·压碎', mana: 0, gambit: '精英血量高于阈值时 → 跃起【碎颅重劈】重创削血25% (0蓝耗)' },
-          chain_light:  { name: '亚瑞特旋风斩', mana: 0, aoeRange: [240, 530], gambit: '存活敌人数 ≥ 阈值时 → 化作【亚瑞特旋风斩】双刃绞杀全场 (0蓝耗)' },
-          light_bolt:   { name: '狂乱双刃连斩', mana: 0, fallback: '苦修重劈', singleRange: [360, 860], gambit: '单体目标 → 疾风【狂乱双刃连斩】附悔恨绝对伤与CB点杀 (0蓝耗)' }
+          curse_lr:     { name: '亚瑞特战斗体制吼', role: '战吼Buff·涨血破甲', mana: 0, effectFn: (rk) => `0蓝战吼 ${(16 + rk * 0.5).toFixed(1)}s：临时赋予护盾生命 +${18 + rk}%、削敌物抗 -${35 + rk}% 并标记挖尸率`, log: '仰天发出【亚瑞特战斗体制战吼】：震碎敌群护甲并激发出先祖血气护盾 (0蓝耗)！', gambit: '亚瑞特战吼Buff未覆盖时 → 怒吼【亚瑞特战斗体制】凝结血气护盾并破除物抗(0蓝)' },
+          static_field: { name: '先祖断头处决', role: '耗怒终结·纯魔大流血', mana: 0, effectFn: (rk) => `苦修怒气 ≥55 触发：消耗55怒气轰出纯魔破物免重斩(威力+${rk * 4}%)，必出压碎CB与6秒撕裂大流血`, gambit: '苦修怒气 ≥ 55 沸腾时 → 消耗怒气施展【先祖断头处决】纯魔无视物免+必出CB大流血' },
+          chain_light:  { name: '亚瑞特旋风斩', mana: 0, aoeRange: [240, 530], gambit: '存活敌人数 ≥ 阈值时 → 近身【亚瑞特旋风斩】双刃绞杀攒怒 (+22怒气)' },
+          light_bolt:   { name: '狂乱双刃连斩', mana: 0, fallback: '苦修重劈', singleRange: [360, 860], gambit: '单体目标 → 贴脸【狂乱双刃连斩】极速攒怒吸血 (+28怒气)' }
         }
       },
       holy_crusader: {
-        kitTitle: '圣盾祝锤 · 撒卡兰姆',
+        kitTitle: '圣盾祝锤 · 圣地光环',
+        archetypeTag: '圣盾格挡反震 · 奉献圣地持续灼烧与群疗',
         fxStyle: 'holy_hammer',
         fxColor: '#fde047',
         fxCore: '#ffffff',
         isMartial: false,
         skills: {
-          curse_lr:     { name: '审判信念圣印', mana: 14, log: '高举撒卡兰姆圣盾烙印【审判信念圣印】(-41%全抗)，璀璨圣光洞穿免抗！', gambit: '目标仍处于免抗时 → 烙印【审判信念圣印】洞穿免抗壁垒' },
-          static_field: { name: '天堂之拳·天罚', mana: 14, gambit: '精英血量高于阈值时 → 降下【天堂之拳】圣光雷霆削血25% (下限50%)' },
-          chain_light:  { name: '祝福之锤螺旋阵', mana: 20, aoeRange: [275, 550], gambit: '存活敌人数 ≥ 阈值时 → 激荡【祝福之锤螺旋阵】无视恶魔不死抗性清场' },
-          light_bolt:   { name: '神圣盾击(必中CB)', mana: 10, fallback: '热诚圣击', singleRange: [380, 850], gambit: '单体目标 → 猛击【神圣盾击】100%必中并附加压碎性打击' }
+          curse_lr:     { name: '神圣之盾·信念光环', role: '常驻光环·格挡圣光反震', mana: 14, effectFn: (rk) => `维持 ${(16 + rk * 0.5).toFixed(1)}s 神圣之盾：满格挡反震圣光新星，并在场辐射 -${34 + rk}% 信念破抗光环`, log: '高举撒卡兰姆圣盾开启【神圣之盾·信念光环】：辐射信念破抗，每次格挡自动反震圣光！', gambit: '神圣之盾光环未覆盖时 → 开启【神圣之盾·信念光环】常驻破抗并激活格挡反震' },
+          static_field: { name: '奉献圣地·圣光涌流', role: '地面圣火·全队群疗', mana: 16, effectFn: (rk) => `铺设 10 秒奉献圣火（每8帧对全体恶魔跳神圣纯魔伤），并立即治疗主角与随从 ${14 + Math.floor(rk * 0.6)}% 生命`, gambit: '奉献圣火未铺设或友方生命受损时 → 铺设【奉献圣地】持续圣火灼烧并治疗全队' },
+          chain_light:  { name: '祝福之锤螺旋阵', mana: 20, aoeRange: [275, 550], gambit: '存活敌人数 ≥ 阈值时 → 激荡【祝福之锤螺旋阵】纯魔公转力场清场' },
+          light_bolt:   { name: '神圣盾击(必中CB)', mana: 10, fallback: '热诚圣击', singleRange: [380, 850], gambit: '单体目标 → 突进贴身【神圣盾击】100%必中并附加压碎性打击' }
         }
       },
       shadow_assassin: {
-        kitTitle: '影武陷阱 · 武学哨卫',
+        kitTitle: '影武陷阱 · 攒豆机关',
+        archetypeTag: '独立5哨卫塔布阵 · 攒满3球五连踢终结',
         fxStyle: 'shadow_claw',
         fxColor: '#2dd4bf',
         fxCore: '#ccfbf1',
         isMartial: true,
         skills: {
-          curse_lr:     { name: '魔影斗篷·蚀魂', mana: 15, log: '隐入暗影施放【魔影斗篷】致盲敌群并削解护甲抗性 (-41%全抗)！', gambit: '目标仍处于免抗时 → 施放【魔影斗篷】致盲敌阵并削解抗性' },
-          static_field: { name: '心灵震爆·苦痛', mana: 12, gambit: '精英血量高于阈值时 → 引爆【心灵震爆】震碎心智削血25% (下限50%)' },
-          chain_light:  { name: '雷光亡者齐射', mana: 20, aoeRange: [240, 545], gambit: '存活敌人数 ≥ 阈值时 → 协同5座【雷光/亡者哨卫】电弧尸爆齐射' },
-          light_bolt:   { name: '虎击·双龙爪', mana: 12, fallback: '淬毒爪击', singleRange: [365, 870], gambit: '单体目标 → 倾泻聚气连段【虎击·双龙爪】附CB撕裂重创' }
+          curse_lr:     { name: '布设雷光亡者哨卫', role: '召唤机关·零反伤火力塔', mana: 16, effectFn: (rk) => `一次性补设 2 座独立哨卫塔(上限5座 · 哨卫威力+${rk * 4}%)，自动发射雷光并引爆场上尸骸`, log: '掷出暗影机括补设【雷光与亡者哨卫塔】：建立零反伤独立雷射与自动尸爆火力网！', gambit: '在场机关哨卫 < 5 座时 → 优先补设【雷光与亡者哨卫塔】维持5塔满编齐射' },
+          static_field: { name: '三球终结·双龙爪爆', role: '满3球终结·五连压碎踢', mana: 12, effectFn: (rk) => `攒满 3 颗武学聚气球触发：消耗3球贴脸轰出5段双龙爪压碎飞踢与三系混沌爆破(威力+${rk * 5}%)`, gambit: '武学聚气球攒满 3 颗时 → 倾泻三球贴身释放【双龙爪混沌终结技】五连压碎踢爆' },
+          chain_light:  { name: '魔影飞镖·刃之怒', mana: 16, aoeRange: [240, 545], gambit: '存活敌人数 ≥ 阈值时 → 挥洒【魔影飞镖·刃之怒】攒聚气球并致盲敌群' },
+          light_bolt:   { name: '虎击·眼镜蛇双吸爪', mana: 10, fallback: '淬毒爪击', singleRange: [365, 870], gambit: '单体目标 → 贴身【虎击·眼镜蛇爪】快速攒聚气球并双吸回血回蓝' }
         }
       },
       valkyrie_ranger: {
-        kitTitle: '游侠猎手 · 穿刺神弓',
+        kitTitle: '游侠猎手 · 印记箭雨',
+        archetypeTag: '弱点暴击印记 · 持续高空箭雨区 + 穿刺齐射',
         fxStyle: 'pierce_volley',
         fxColor: '#fbbf24',
         fxCore: '#fef3c7',
         isMartial: true,
         isRangedBow: true,
         skills: {
-          curse_lr:     { name: '内视与慢速箭阵', mana: 10, log: '张弓激发【内视+慢速箭阵】照亮敌群死穴 (-41%全抗) 并迟滞敌方弹道！', gambit: '目标仍处于免抗时 → 激发【内视与慢速箭阵】剥离抗性并迟缓敌群' },
-          static_field: { name: '冰冻爆裂箭·霜封', mana: 12, gambit: '精英血量高于阈值时 → 齐射【冰冻爆裂箭】百分比崩解生命25% (下限50%)' },
+          curse_lr:     { name: '内视狩猎印记·诱饵', role: '弱点标记·暴击易伤', mana: 10, effectFn: (rk) => `标记敌群死穴 ${(14 + rk * 0.4).toFixed(1)}s：受暴击率 +${20 + rk}%、抗性 -${28 + rk}% 并刷新前排女武神嘲讽`, log: '张弓点亮【内视狩猎印记】：暴露敌群死穴大幅提升暴击率，女武神幻影持矛顶上前排！', gambit: '首领未挂内视狩猎印记时 → 标记【内视狩猎印记】暴击易伤并刷新女武神' },
+          static_field: { name: '高空霜火箭雨弹幕', role: '持续弹幕区·冻结灼烧', mana: 14, effectFn: (rk) => `向敌阵倾泻持续 9 秒高空霜火箭雨（每6帧独立打击全体恶魔并迟缓25%攻速 · 箭雨威力+${rk * 4}%）`, gambit: '敌阵未覆盖高空箭雨弹幕时 → 齐射【高空霜火箭雨】持续9秒覆盖打击与霜冻' },
           chain_light:  { name: '多重箭扇面齐射', mana: 15, aoeRange: [245, 555], gambit: '存活敌人数 ≥ 阈值时 → 满弓【多重箭扇面齐射】100%穿刺覆盖全排' },
-          light_bolt:   { name: '导引穿心箭·炮轰', mana: 9, fallback: '魔法穿刺箭', singleRange: [375, 880], gambit: '单体目标 → 锁定【导引穿心箭·炮轰】必中双倍暴击与风之力击退' }
+          light_bolt:   { name: '导引穿心箭·炮轰', mana: 9, fallback: '魔法穿刺箭', singleRange: [375, 880], gambit: '单体目标 → 锁定【导引穿心箭·炮轰】必中双倍致命暴击与击退' }
         }
       },
       primal_druid: {
-        kitTitle: '荒野德鲁伊 · 兽群风火',
+        kitTitle: '荒野德鲁伊 · 护盾兽王',
+        archetypeTag: '极地飓风吸收护盾 · 万兽奔袭统帅双倍齐扑',
         fxStyle: 'primal_tornado',
         fxColor: '#4ade80',
         fxCore: '#dcfce7',
         isMartial: false,
         isNaturePack: true,
         skills: {
-          curse_lr:     { name: '蚀抗荆棘藤蔓', mana: 14, log: '呼唤荒野古树蔓延【蚀抗荆棘藤蔓】撕裂敌阵抗性 (-41%全抗) 并刷新极地飓风甲！', gambit: '目标仍处于免抗时 → 蔓延【蚀抗荆棘藤蔓】破除免疫并刷新飓风甲' },
-          static_field: { name: '极地暴风·火山裂', mana: 14, gambit: '精英血量高于阈值时 → 席卷【极地暴风与火山】百分比削血25% (下限50%)' },
-          chain_light:  { name: '龙卷风群狼奔袭', mana: 18, aoeRange: [245, 550], gambit: '存活敌人数 ≥ 阈值时 → 卷起【龙卷风】并号令狂狼兽群撕咬全场' },
-          light_bolt:   { name: '狂怒灰熊·碎颅拍', mana: 12, fallback: '风暴怒袭', singleRange: [375, 875], gambit: '单体目标 → 号令【狂怒灰熊】碎颅重拍触发压碎CB与眩晕' }
+          curse_lr:     { name: '极地飓风甲·橡木盾', role: '吸收护盾·寒风环绕', mana: 14, effectFn: (rk) => `凝结 ${220 + rk * 28} 点极地飓风吸收护盾抵消受击伤害，并持续冻伤减抗 -${26 + rk}%`, log: '呼唤荒野风暴披挂【极地飓风吸收甲】：生成厚实寒风护盾抵消伤害并冻伤周围恶魔！', gambit: '极地飓风吸收护盾耗尽时 → 重聚【极地飓风甲】生成吸收护盾并冻伤减抗' },
+          static_field: { name: '万兽奔袭统帅令', role: '兽群号令·齐扑震晕流血', mana: 12, effectFn: (rk) => `吹响兽王号角(5s冷却)：驱动狂狼与灰熊立即发动双倍伤害协同扑杀(威力+${rk * 5}%)、震晕推条与大流血`, gambit: '万兽统帅号角冷却就绪时 → 吹响【万兽奔袭统帅令】驱动狼熊双倍齐扑震晕大流血' },
+          chain_light:  { name: '极地龙卷风群', mana: 18, aoeRange: [245, 550], gambit: '存活敌人数 ≥ 阈值时 → 卷起【极地龙卷风】多道风涡贯穿敌阵' },
+          light_bolt:   { name: '毁天灭地·火山裂', mana: 12, fallback: '风暴怒袭', singleRange: [375, 875], gambit: '单体目标 → 引爆【毁天灭地·火山裂】冰火重击触发压碎与眩晕' }
         }
       }
     };
@@ -5420,28 +5446,75 @@
     function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
       const primary = aliveEnemies[0];
       const resInfo = calcEnemyEffectiveLightRes(primary, heroStats, mercStats);
+      const mKey = getActiveMasteryKey();
       const kit = getActiveMasteryKit();
+      const c = Game.combat;
+      const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
 
       for (const g of Game.gambits) {
         if (!g.enabled) continue;
         const sk = kit.skills[g.kind];
-        if (!sk) continue;
+        if (!sk || c.hero.mana < sk.mana) continue;
+
         if (g.kind === 'curse_lr') {
-          if (resInfo.immune && primary.lowerResistTicks <= 0 && Game.combat.hero.mana >= sk.mana) {
-            return { kind: 'curse_lr', name: sk.name, mana: sk.mana };
+          // 8专精各自独立的战术起手/护体/阵地触发条件（彻底告别千篇一律的“仅免疫放诅咒”！）
+          let shouldTrigger0 = false;
+          if (mKey === 'storm_sorcery') {
+            shouldTrigger0 = (c.stormShieldTicks || 0) <= 0;
+          } else if (mKey === 'necrotic_artifice') {
+            shouldTrigger0 = primary.lowerResistTicks <= 0 && (primary.isElite || resInfo.immune || resInfo.res >= 35);
+          } else if (mKey === 'horadric_arcanist') {
+            shouldTrigger0 = (c.timeDilationTicks || 0) <= 0;
+          } else if (mKey === 'zealot_penitent') {
+            shouldTrigger0 = (c.battleCryBuffTicks || 0) <= 0;
+          } else if (mKey === 'holy_crusader') {
+            shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= 0;
+          } else if (mKey === 'shadow_assassin') {
+            shouldTrigger0 = cr ? (cr.activeSentries || 0) < 5 : false;
+          } else if (mKey === 'valkyrie_ranger') {
+            shouldTrigger0 = (primary.huntersMarkTicks || 0) <= 0 && (primary.isElite || aliveEnemies.length >= 2);
+          } else if (mKey === 'primal_druid') {
+            shouldTrigger0 = (c.hero.absorbShield || 0) <= 20 && (c.hurricaneArmorTicks || 0) <= 0;
           }
+          if (shouldTrigger0) return { kind: 'curse_lr', name: sk.name, mana: sk.mana };
         } else if (g.kind === 'static_field') {
-          if (primary.isElite && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > g.threshold && Game.combat.hero.mana >= sk.mana) {
-            return { kind: 'static_field', name: sk.name, mana: sk.mana };
+          // 8专精各自独立的资源终结技 / 持续DoT / 地面领域 / 兽群号令触发条件！
+          let shouldTrigger1 = false;
+          if (mKey === 'storm_sorcery') {
+            // 仅雷暴女巫拥有原版百分比【静电立场】！
+            shouldTrigger1 = primary.isElite && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > Math.max(52, g.threshold);
+          } else if (mKey === 'necrotic_artifice') {
+            // 死灵：目标未挂剧毒蚀骨DoT 或 白骨护甲耗尽
+            shouldTrigger1 = (primary.poisonDotTicks || 0) <= 25 || (c.hero.absorbShield || 0) <= 0;
+          } else if (mKey === 'horadric_arcanist') {
+            // 秘术：奥术热量蓄满 ≥72 时释放满载泄压终结炮！
+            shouldTrigger1 = cr ? (cr.arcaneHeat || 0) >= 72 : false;
+          } else if (mKey === 'zealot_penitent') {
+            // 苦修：怒气蓄满 ≥55（或遇到物免怪且怒气 ≥30）时释放纯魔流血断头处决！
+            const rage = c.penitentRage || 0;
+            shouldTrigger1 = rage >= 55 || (resInfo.immune && rage >= 30);
+          } else if (mKey === 'holy_crusader') {
+            // 圣骑：奉献圣火未铺设 或 主角/随从生命低于80%需要圣光群疗
+            const allyHurt = c.hero.hp < c.hero.maxHp * 0.80 || (c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * 0.80);
+            shouldTrigger1 = (c.consecrationTicks || 0) <= 0 || (allyHurt && (c.consecrationTicks || 0) <= 130);
+          } else if (mKey === 'shadow_assassin') {
+            // 影武：武学聚气球攒满 3 颗时释放双龙爪五连踢终结！
+            shouldTrigger1 = cr ? (cr.martialCharges || 0) >= 3 : false;
+          } else if (mKey === 'valkyrie_ranger') {
+            // 游侠：敌阵尚未覆盖高空霜火箭雨弹幕
+            shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (aliveEnemies.length >= 2 || primary.isElite);
+          } else if (mKey === 'primal_druid') {
+            // 德鲁伊：万兽奔袭统帅号角冷却就绪
+            shouldTrigger1 = (c.packStampedeCd || 0) <= 0;
           }
+          if (shouldTrigger1) return { kind: 'static_field', name: sk.name, mana: sk.mana };
         } else if (g.kind === 'chain_light') {
-          if (aliveEnemies.length >= g.threshold && Game.combat.hero.mana >= sk.mana) {
+          const necroHasCorpse = mKey === 'necrotic_artifice' && cr && (cr.corpsesOnStage || 0) >= 1;
+          if ((aliveEnemies.length >= g.threshold || necroHasCorpse) && c.hero.mana >= sk.mana) {
             return { kind: 'chain_light', name: sk.name, mana: sk.mana };
           }
         } else if (g.kind === 'light_bolt') {
-          if (Game.combat.hero.mana >= sk.mana) {
-            return { kind: 'light_bolt', name: sk.name, mana: sk.mana };
-          }
+          return { kind: 'light_bolt', name: sk.name, mana: sk.mana };
         }
       }
       const fb = kit.skills.light_bolt;
@@ -5508,32 +5581,187 @@
       }
       const skillMult = 1 + Math.min(12, skillBonus) * 0.075 + Math.max(0, skillBonus - 12) * 0.038;
       const keystoneMult = (heroStats.keystone_awakened ? 1.12 : 1.0) * (1 + (heroStats.keystone_synergy_pct || 0) / 140);
-      const critChance = heroStats.crit_deadly_pct || 0;
+      const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 22 : 0;
+      const critChance = (heroStats.crit_deadly_pct || 0) + markCritAdd;
       const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
       const critMult = isCritRoll ? 1.45 : 1.0;
       const mult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
 
       const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
+      const c = Game.combat;
+      const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
+      const rk0 = utilRanks.r0 || 0;
+      const rk1 = utilRanks.r1 || 0;
+
+      // ==================== 槽位 0：八专精非对称护体/双咒/时空阵/战吼/光环/哨卫塔/印记/飓风盾 ====================
       if (kind === 'curse_lr') {
-        for (const e of aliveEnemies) e.lowerResistTicks = utilRanks.curseDurationTicks;
-        pushLog(`${kit.skills.curse_lr.log} (破抗 -${utilRanks.curseElemPierce}% · 持续 ${(utilRanks.curseDurationTicks / 25).toFixed(1)}s)`, 'text-purple-300');
+        if (mKey === 'storm_sorcery') {
+          c.stormShieldTicks = Math.round((14 + rk0 * 0.4) * 25);
+          c.stormShieldRatio = Math.min(0.48, (24 + rk0) / 100);
+          pushLog(`${kit.skills.curse_lr.log}`, 'text-sky-300');
+        } else if (mKey === 'necrotic_artifice') {
+          for (const e of aliveEnemies) {
+            e.lowerResistTicks = utilRanks.curseDurationTicks;
+            e.decrepifySlowTicks = utilRanks.curseDurationTicks;
+          }
+          pushLog(`${kit.skills.curse_lr.log} (破抗 -${48 + Math.round(rk0 * 1.2)}% · 攻速-30%)`, 'text-lime-300');
+        } else if (mKey === 'horadric_arcanist') {
+          c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
+          for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+          pushLog(`${kit.skills.curse_lr.log}`, 'text-fuchsia-300');
+        } else if (mKey === 'zealot_penitent') {
+          c.battleCryBuffTicks = Math.round((16 + rk0 * 0.5) * 25);
+          const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 0.008));
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + boShield);
+          c.penitentRage = Math.min(100, (c.penitentRage || 0) + 20);
+          for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 300);
+          pushLog(`${kit.skills.curse_lr.log} (血气护盾 +${boShield})`, 'text-orange-300');
+        } else if (mKey === 'holy_crusader') {
+          c.holyShieldBuffTicks = Math.round((16 + rk0 * 0.5) * 25);
+          for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, c.holyShieldBuffTicks);
+          pushLog(`${kit.skills.curse_lr.log}`, 'text-yellow-200');
+        } else if (mKey === 'shadow_assassin') {
+          if (cr) cr.activeSentries = Math.min(5, (cr.activeSentries || 0) + 2);
+          StageBridge.pops.push({ text: `⚙哨卫塔 ${cr ? cr.activeSentries : 2}/5!`, x: 5.1, lane: 0, color: '#2dd4bf', ttl: 24 });
+          pushLog(`${kit.skills.curse_lr.log} (当前在场 ${cr ? cr.activeSentries : 2}/5 座)`, 'text-teal-300');
+        } else if (mKey === 'valkyrie_ranger') {
+          const dur = Math.round((14 + rk0 * 0.4) * 25);
+          for (const e of aliveEnemies) {
+            e.huntersMarkTicks = dur;
+            e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, dur);
+          }
+          pushLog(`${kit.skills.curse_lr.log}`, 'text-amber-300');
+        } else if (mKey === 'primal_druid') {
+          const shieldAmt = Math.round((220 + rk0 * 28) * lvlScale);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.60), shieldAmt);
+          c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
+          pushLog(`${kit.skills.curse_lr.log} (吸收盾 ${shieldAmt})`, 'text-emerald-300');
+        }
         return;
       }
 
+      // ==================== 槽位 1：八专精完全异构的核心机制（唯一静电 / 剧毒DoT / 泄热核爆 / 耗怒纯魔断头 / 奉献群疗 / 三球五连踢 / 箭雨区 / 万兽齐扑） ====================
       if (kind === 'static_field') {
-        for (const e of aliveEnemies) {
-          const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
-          if (ri.immune) continue;
-          const effFloor = e.isUber ? Math.max(0.65, utilRanks.staticFloorRatio) : utilRanks.staticFloorRatio;
-          const floorHp = Math.ceil(e.maxHp * effFloor);
-          if (e.hp > floorHp) {
-            const cut = Math.max(1, Math.floor(e.hp * utilRanks.staticCutRatio * (1 - ri.res / 100)));
-            const dealt = e.hp - Math.max(floorHp, e.hp - cut);
-            e.hp -= dealt;
-            Game.combat.recentDmgWindow.push({ tick: Game.combat.tick, dmg: dealt });
+        if (mKey === 'storm_sorcery') {
+          // 唯一保留百分比削血的女巫专属【静电立场】
+          for (const e of aliveEnemies) {
+            const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+            if (ri.immune) continue;
+            const effFloor = e.isUber ? Math.max(0.65, utilRanks.staticFloorRatio) : utilRanks.staticFloorRatio;
+            const floorHp = Math.ceil(e.maxHp * effFloor);
+            if (e.hp > floorHp) {
+              const cut = Math.max(1, Math.floor(e.hp * utilRanks.staticCutRatio * (1 - ri.res / 100)));
+              const dealt = e.hp - Math.max(floorHp, e.hp - cut);
+              e.hp -= dealt;
+              c.recentDmgWindow.push({ tick: c.tick, dmg: dealt });
+            }
           }
+          StageBridge.pops.push({ text: '⚡静电立场!', x: 7.4, lane: 1, color: '#7dd3fc', ttl: 20 });
+        } else if (mKey === 'necrotic_artifice') {
+          // 死灵：挂载持续 8 秒剧毒蚀骨 DoT（每5帧跳字）+ 白骨吸收护甲！
+          const tickPoison = Math.max(12, Math.round((115 + rk1 * 14) * lvlScale * skillMult * customClassMult));
+          for (const e of aliveEnemies) {
+            e.poisonDotTicks = 200;
+            e.poisonDotDmg = tickPoison;
+            e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 200);
+          }
+          const boneShield = Math.round((160 + rk1 * 22) * lvlScale);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), boneShield);
+          StageBridge.pops.push({ text: `☠蚀骨毒瘴+${boneShield}骨甲!`, x: 7.3, lane: 1, color: '#a3e635', ttl: 24 });
+        } else if (mKey === 'horadric_arcanist') {
+          // 秘术：消耗 42 点奥术炉温轰出必暴且无视一半正抗性的【以太满载泄压炮】并回蓝 28%！
+          if (cr) cr.arcaneHeat = Math.max(18, (cr.arcaneHeat || 75) - 42);
+          c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.28));
+          const ventBase = Math.round((560 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * 1.55);
+          for (const e of aliveEnemies) {
+            const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+            const effR = ri.res > 0 ? Math.floor(ri.res * 0.5) : ri.res;
+            const vDmg = Math.max(1, Math.floor(ventBase * (1 - Math.min(90, effR) / 100)));
+            damageEnemy(e, vDmg, heroStats);
+          }
+          StageBridge.pops.push({ text: '✦满载以太泄压!', x: 7.5, lane: 0, color: '#f0abfc', ttl: 28 });
+        } else if (mKey === 'zealot_penitent') {
+          // 苦修：消耗 55 怒气施展【先祖断头处决】—— 纯魔狂暴无视物理免疫 + 必出压碎CB + 持续大流血 DoT！
+          c.penitentRage = Math.max(0, (c.penitentRage || 55) - 55);
+          applyHeroEtherealWear('weapon');
+          const target = aliveEnemies[0];
+          if (target) {
+            const guilRaw = Math.round((540 + wepScaleSingle + griefBonus) * lvlScale * skillMult * keystoneMult * customClassMult * (1 + rk1 * 0.04));
+            const cbDiv = target.isUber ? 22 : (target.isBoss ? 14 : 8);
+            const cbCut = Math.min(Math.floor(target.maxHp * 0.065), Math.floor(target.hp / cbDiv));
+            const magicRes = target.resProfile?.magic ?? 25;
+            const finalGuil = Math.max(1, Math.floor((guilRaw + cbCut) * (1 - Math.min(80, magicRes) / 100)));
+            target.bleedDotTicks = 150;
+            target.bleedDotDmg = Math.max(18, Math.round(guilRaw * 0.16));
+            target.openWoundsTicks = 160;
+            damageEnemy(target, finalGuil, heroStats);
+            StageBridge.pops.push({ text: '💢先祖断头·纯魔撕裂!', x: 7.2, lane: 1, color: '#f97316', ttl: 28 });
+          }
+        } else if (mKey === 'holy_crusader') {
+          // 圣骑：铺设 10 秒【奉献圣地】持续地面圣火 + 立即治疗主角与随从！
+          c.consecrationTicks = 250;
+          c.consecrationDmg = Math.max(14, Math.round((135 + rk1 * 15) * lvlScale * skillMult));
+          const healRatio = Math.min(0.30, (14 + rk1 * 0.6) / 100);
+          c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(c.hero.maxHp * healRatio));
+          if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * (healRatio + 0.05)));
+          StageBridge.pops.push({ text: '✝奉献圣地+群疗!', x: 6.8, lane: 1, color: '#fde047', ttl: 26 });
+        } else if (mKey === 'shadow_assassin') {
+          // 影武：倾泻全部 3 颗武学聚气球，贴脸轰出 5 段【双龙爪压碎飞踢 + 凤凰混沌爆】！
+          if (cr) cr.martialCharges = 0;
+          applyHeroEtherealWear('weapon');
+          const target = aliveEnemies[0];
+          if (target) {
+            const perKick = Math.max(18, Math.round((175 + wepScaleSingle * 0.45) * lvlScale * skillMult * customClassMult * (1 + rk1 * 0.04)));
+            let sumKick = 0;
+            for (let k = 0; k < 5; k++) {
+              let kd = perKick;
+              if (Math.random() < 0.32) {
+                const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 10);
+                kd += Math.min(Math.floor(target.maxHp * 0.04), Math.floor(target.hp / cbDiv));
+              }
+              sumKick += kd;
+            }
+            damageEnemy(target, sumKick, heroStats);
+            for (const em of aliveEnemies.slice(1)) {
+              damageEnemy(em, Math.round(perKick * 1.65), heroStats);
+            }
+            StageBridge.pops.push({ text: '🗡三球终结·五连龙爪!', x: 7.2, lane: 1, color: '#2dd4bf', ttl: 28 });
+          }
+        } else if (mKey === 'valkyrie_ranger') {
+          // 游侠：铺设持续 9 秒的【高空霜火箭雨弹幕区】（每6帧覆盖打击全体恶魔并霜冻迟缓）！
+          c.arrowRainTicks = 225;
+          c.arrowRainDmg = Math.max(14, Math.round((130 + wepScaleAoe * 0.65 + rk1 * 14) * lvlScale * skillMult));
+          for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
+          StageBridge.pops.push({ text: '🏹霜火箭雨覆盖!', x: 7.6, lane: 0, color: '#fbbf24', ttl: 24 });
+        } else if (mKey === 'primal_druid') {
+          // 德鲁伊：吹响【万兽奔袭统帅令】（5s冷却）—— 狼熊立即双倍齐扑 + 震晕推条 + 撕裂大流血 DoT！
+          c.packStampedeCd = 125;
+          const sumBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 110;
+          const stampDmg = Math.max(28, Math.round((460 + rk1 * 26) * lvlScale * sumBoost * (1 + rk1 * 0.03)));
+          for (const e of aliveEnemies) {
+            e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.35);
+            e.bleedDotTicks = 150;
+            e.bleedDotDmg = Math.max(15, Math.round(stampDmg * 0.18));
+            e.openWoundsTicks = 160;
+            damageEnemy(e, stampDmg, heroStats);
+          }
+          StageBridge.pops.push({ text: '🐺万兽奔袭齐扑!', x: 7.1, lane: 2, color: '#4ade80', ttl: 26 });
         }
         return;
+      }
+
+      // 主攻与单点技能积攒各专精专属异构资源（苦修怒气 / 武学聚气球 / 死灵产尸引爆 / 游侠印记暴击增幅）
+      if (mKey === 'zealot_penitent') {
+        c.penitentRage = Math.min(100, (c.penitentRage || 0) + (kind === 'chain_light' ? 22 : 28));
+      } else if (mKey === 'shadow_assassin' && cr) {
+        cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + 1);
+      } else if (mKey === 'necrotic_artifice' && kind === 'chain_light' && cr && (cr.corpsesOnStage || 0) > 0) {
+        cr.corpsesOnStage -= 1;
+        for (const em of aliveEnemies) {
+          const ce = Math.min(Math.round(7600 * lvlScale), Math.max(45, Math.floor(em.maxHp * 0.16)));
+          damageEnemy(em, ce, heroStats);
+        }
+        StageBridge.pops.push({ text: '💀骸骨尸爆!', x: 7.8, lane: 0, color: '#bef264', ttl: 22 });
       }
 
       if (kind === 'chain_light') {
@@ -6527,6 +6755,35 @@
           </div>
           <div class="h-1.5 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-amber-400" style="width:${hFramePct}%"></div></div>
         </div>
+        ${(() => {
+          const mk = getActiveMasteryKey();
+          const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
+          let stateHtml = '';
+          if (mk === 'storm_sorcery') {
+            stateHtml = `⚡ 雷云法力盾: ${(c.stormShieldTicks || 0) > 0 ? `${(c.stormShieldTicks / 25).toFixed(1)}s (分担${Math.round((c.stormShieldRatio || 0.25) * 100)}%伤)` : '待开启'} · 独有【静电立场】百分比削血`;
+          } else if (mk === 'necrotic_artifice') {
+            const pCnt = c.enemies.filter(e => e.hp > 0 && (e.poisonDotTicks || 0) > 0).length;
+            stateHtml = `☠ 蚀骨毒瘴感染: ${pCnt}敌 · 白骨护盾: ${c.hero.absorbShield || 0} · 舞台骸骨: ${cr ? (cr.corpsesOnStage || 0) : 0}具`;
+          } else if (mk === 'horadric_arcanist') {
+            const heat = cr ? (cr.arcaneHeat || 20) : 20;
+            stateHtml = `🔥 奥术炉温: ${heat}/100 ${heat >= 72 ? '[★满载可放以太泄压炮!]' : (heat >= 60 ? '[超频-2帧激活]' : '[攒热中]')} · 时空缓速: ${(c.timeDilationTicks || 0) > 0 ? `${(c.timeDilationTicks / 25).toFixed(1)}s` : '待展开'}`;
+          } else if (mk === 'zealot_penitent') {
+            const rage = c.penitentRage || 0;
+            stateHtml = `💢 苦修怒气: ${rage}/100 ${rage >= 55 ? '[★先祖断头处决就绪!]' : '[挥砍攒怒中]'} · 战吼血盾: ${c.hero.absorbShield || 0}`;
+          } else if (mk === 'holy_crusader') {
+            stateHtml = `✝ 神圣信念盾: ${(c.holyShieldBuffTicks || 0) > 0 ? `${(c.holyShieldBuffTicks / 25).toFixed(1)}s` : '待举盾'} · 奉献圣火场: ${(c.consecrationTicks || 0) > 0 ? `${(c.consecrationTicks / 25).toFixed(1)}s` : '待铺设'}`;
+          } else if (mk === 'shadow_assassin') {
+            const orbs = cr ? (cr.martialCharges || 0) : 0;
+            const sents = cr ? (cr.activeSentries || 0) : 0;
+            stateHtml = `🗡 机关哨卫塔: ${sents}/5座 · 武学聚气球: ${'●'.repeat(orbs)}${'○'.repeat(Math.max(0, 3 - orbs))} (${orbs}/3${orbs >= 3 ? '·★五连终结就绪' : ''})`;
+          } else if (mk === 'valkyrie_ranger') {
+            const marked = c.enemies[0] && (c.enemies[0].huntersMarkTicks || 0) > 0;
+            stateHtml = `🏹 内视死穴印记: ${marked ? '已锁定(+22%暴击)' : '待标记'} · 高空霜火箭雨: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'}`;
+          } else if (mk === 'primal_druid') {
+            stateHtml = `🌪 飓风吸收护盾: ${c.hero.absorbShield || 0} · 万兽统帅齐扑: ${(c.packStampedeCd || 0) > 0 ? `冷却${(c.packStampedeCd / 25).toFixed(1)}s` : '★号角就绪'}`;
+          }
+          return `<div class="px-2 py-1 rounded bg-stone-950/90 border border-stone-800 text-[10px] mono-num text-amber-200/90">${stateHtml}</div>`;
+        })()}
         ${(() => {
           const ig = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot()?.ironGolem : null;
           if (!ig) return '';
@@ -8058,6 +8315,23 @@
           this.pops.push({ text: `-${latestDmg.dmg}`, x: 7.4 + (Math.random() * 1.7), lane: Game.combat.tick % 3, color: kit.fxColor, ttl: 22 });
         }
       },
+      isHeroMeleeAction(mKey, kit, skillKind) {
+        const doc = kit?.doctrine || 'A';
+        if (mKey === 'zealot_penitent') return true;
+        if (mKey === 'primal_druid' && doc === 'B') return true;
+        if (mKey === 'holy_crusader' && (doc === 'B' || skillKind === 'light_bolt')) return true;
+        if (mKey === 'shadow_assassin' && (doc === 'B' || skillKind === 'light_bolt' || skillKind === 'static_field')) return true;
+        if (mKey === 'valkyrie_ranger' && doc === 'B' && skillKind === 'light_bolt') return true; // 充能一击贴身雷矛刺击
+        return false;
+      },
+      isHeroMeleeVanguard(mKey, kit) {
+        const doc = kit?.doctrine || 'A';
+        if (mKey === 'zealot_penitent') return true;
+        if (mKey === 'primal_druid' && doc === 'B') return true;
+        if (mKey === 'holy_crusader' && doc === 'B') return true;
+        if (mKey === 'shadow_assassin' && doc === 'B') return true;
+        return false;
+      },
       buildSnapshot(alpha) {
         const c = Game.combat;
         const mKey = getActiveMasteryKey();
@@ -8071,10 +8345,35 @@
           : mKey === 'valkyrie_ranger' ? '#fbbf24'
           : mKey === 'primal_druid' ? '#4ade80' : '#7dd3fc';
         const heroLvl = slotMeta ? (slotMeta.level || 1) : (getHeroAggregatedStats().heroLevel || 1);
-        const heroX = (kit.isMartial && !kit.isRangedBow) && c.hero.state === 'casting' && c.hero.elapsed >= c.hero.actionF - 1 ? 3.5 : (kit.isRangedBow ? 1.85 : 2.15);
+        const curSk = c.hero.skillKind || 'light_bolt';
+        const heroProg = c.hero.totalF ? Math.max(0, Math.min(1, (c.hero.elapsed + alpha) / c.hero.totalF)) : 0;
+        const aliveList = c.enemies.filter(e => e.hp > 0);
+        const hasEnemy = aliveList.length > 0;
+        const leadEnemyX = hasEnemy ? (7.38 + (aliveList[0].elapsed < 0 ? Math.min(1.15, Math.abs(aliveList[0].elapsed) * 0.14) : 0)) : 7.38;
+        const isVanguard = this.isHeroMeleeVanguard(mKey, kit);
+        const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk);
+        let heroX = kit.isRangedBow ? 1.85 : (mKey === 'shadow_assassin' ? 3.05 : 2.15);
+        let heroLane = 1;
+        let isMeleeDash = false;
+        let dashOriginX = heroX;
+        if (hasEnemy && (isVanguard || isMeleeAct)) {
+          const standX = isVanguard ? Math.max(5.15, leadEnemyX - 1.48) : 3.15;
+          const contactX = Math.max(5.65, leadEnemyX - 0.72);
+          dashOriginX = standX;
+          if (c.hero.state === 'casting' && isMeleeAct) {
+            const strikeCurve = Math.sin(Math.min(1, Math.max(0, heroProg)) * Math.PI);
+            heroX = standX + (contactX - standX) * strikeCurve;
+            isMeleeDash = strikeCurve > 0.25;
+            heroLane = 1; // 对齐首怪主战道贴脸交锋
+          } else {
+            heroX = standX;
+          }
+        } else if (!hasEnemy && isVanguard) {
+          heroX = 3.85;
+        }
         const mercProg = c.merc.totalF > 0 ? Math.max(0, Math.min(1, (c.merc.elapsed + alpha) / c.merc.totalF)) : 0;
         const units = [
-          { id: 'sorc', kind: 'sorc', mastery: mKey, skillKind: c.hero.skillKind || 'light_bolt', team: 'ally', lvl: heroLvl, x: heroX, lane: 1, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: c.hero.fhrLeft > 0 ? 'hit_stun' : (c.hero.state === 'casting' ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle'), prog: c.hero.totalF ? (c.hero.elapsed + alpha) / c.hero.totalF : 0, color: heroTint, glow: kit.fxColor, scale: 1.08 },
+          { id: 'sorc', kind: 'sorc', mastery: mKey, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: c.hero.fhrLeft > 0 ? 'hit_stun' : (c.hero.state === 'casting' ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle'), prog: heroProg, color: heroTint, glow: kit.fxColor, scale: 1.08 },
           { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: getActiveMercSpec().stageX, lane: Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : 1), hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: c.merc.hp <= 0 ? 'dead' : (c.merc.elapsed >= c.merc.actionF - 1 && c.merc.elapsed <= c.merc.actionF + 1 ? 'active' : 'windup'), prog: mercProg, color: getActiveMercSpec().tint, glow: getActiveMercSpec().tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
         ];
         if (slotMeta && slotMeta.ironGolem) {
@@ -8139,8 +8438,13 @@
           const sy = Math.round(h * 0.48 + u.lane * (h * 0.20));
           const sc = u.kind === 'boss' ? 5 : 4;
           const rows = this.sprites8x8[u.kind] || this.sprites8x8.mob;
-          const lunge = u.phase === 'active' ? (u.team === 'ally' ? 6 : -6) : (u.phase === 'hit_stun' ? -5 : 0);
+          const lunge = u.phase === 'active' ? (u.team === 'ally' ? 8 : -6) : (u.phase === 'hit_stun' ? -5 : 0);
           const bob = u.phase === 'windup' ? -3 : 0;
+          if (u.id === 'sorc' && u.isMeleeDash) {
+            const ox = Math.round(28 + ((u.dashOriginX - 0.5) / 11) * (w - 56));
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+            ctx.fillRect(Math.min(ox, sx), sy - 18, Math.max(8, Math.abs(sx - ox)), 6);
+          }
           ctx.fillStyle = u.phase === 'hit_stun' ? '#ffffff' : u.color;
           for (let r = 0; r < 8; r++) {
             for (let col = 0; col < 8; col++) {
@@ -8302,6 +8606,16 @@
         const cy = p.sy + bobY;
 
         ctx.save();
+        if (u.id === 'sorc' && u.isMeleeDash) {
+          ctx.strokeStyle = 'rgba(245, 194, 107, 0.35)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cx - Math.round(26 * p.sc), p.sy - Math.round(18 * p.sc));
+          ctx.lineTo(cx - 4, p.sy - Math.round(18 * p.sc));
+          ctx.moveTo(cx - Math.round(18 * p.sc), p.sy - Math.round(28 * p.sc));
+          ctx.lineTo(cx - 2, p.sy - Math.round(28 * p.sc));
+          ctx.stroke();
+        }
         // 1. 地面透视阴影 + 古铜立牌底座圆盘
         ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
         ctx.beginPath();
@@ -8701,30 +9015,137 @@
         ctx.restore();
       },
 
-      // 绘制 6 专精专属施法/挥砍弹道特效
+      // 绘制 8 专精专属近战贴身刀弧/盾击震波与远程施法/哨卫弹道特效
       drawMasterySkillFx(ctx, sorc, enemies, projPt, kit, is8Bit = false) {
         const p0 = projPt(sorc.x, sorc.lane);
         const primary = projPt(enemies[0].x, enemies[0].lane);
         const sk = sorc.skillKind || 'light_bolt';
+        const isMelee = this.isHeroMeleeAction(sorc.mastery, kit, sk);
         ctx.save();
 
-        if (sk === 'curse_lr') {
-          // 破免诅咒/战吼印记：敌群头顶降下紫金/猩红赫拉迪姆破法阵
-          enemies.forEach(en => {
-            const pe = projPt(en.x, en.lane);
-            ctx.strokeStyle = '#c084fc';
-            ctx.lineWidth = 2;
+        if (!is8Bit) {
+          ctx.shadowColor = kit.fxColor;
+          ctx.shadowBlur = 13;
+        }
+
+        // 近战职业专属贴身交锋特效（绝不绘制跨屏远程飞行弹道！）
+        if (isMelee) {
+          const hitX = Math.round((p0.sx + primary.sx) * 0.52);
+          const hitY = Math.round(primary.sy - 24 * primary.sc);
+          if (sk === 'curse_lr') {
+            // 近战战吼震波环：从前排英雄胸口向外炸开双重赤金声浪环
+            ctx.strokeStyle = kit.fxColor;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
-            ctx.ellipse(pe.sx, pe.sy - 46 * pe.sc, 16 * pe.sc, 6 * pe.sc, 0, 0, Math.PI * 2);
+            ctx.ellipse(p0.sx + 10, p0.sy - 20, 38 * sorc.prog + 12, 16 * sorc.prog + 6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
+          if (sorc.mastery === 'holy_crusader') {
+            // 圣盾猛击 / 热诚圣剑：盾面贴脸撞击金光冲击扇 + 近身十字剑芒
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.arc(hitX, hitY, 20 * primary.sc, -0.85, 0.85);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(hitX - 12, hitY - 14); ctx.lineTo(hitX + 16, hitY + 14);
+            ctx.moveTo(hitX - 10, hitY + 12); ctx.lineTo(hitX + 18, hitY - 12);
+            ctx.stroke();
+          } else if (sorc.mastery === 'shadow_assassin') {
+            // 武学双龙爪 / 凤凰炎雷爪：贴脸双爪疾风交叉撕裂 + 踢击气爆星芒
+            const r = 19 * primary.sc;
+            ctx.strokeStyle = kit.fxColor;
+            ctx.lineWidth = 3.0;
+            ctx.beginPath();
+            ctx.moveTo(hitX - r, hitY - r); ctx.lineTo(hitX + r, hitY + r);
+            ctx.moveTo(hitX + r, hitY - r); ctx.lineTo(hitX - r, hitY + r);
+            ctx.stroke();
+            ctx.strokeStyle = kit.fxCore;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(hitX + 4, hitY, 14 * primary.sc, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (sorc.mastery === 'valkyrie_ranger') {
+            // 充能一击·四重贴身雷矛：从英雄手中长矛直刺首怪胸口并在接触点爆出4颗短距电球
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3.0;
+            ctx.beginPath();
+            ctx.moveTo(p0.sx + 6, p0.sy - 24);
+            ctx.lineTo(primary.sx + 4, hitY);
+            ctx.stroke();
+            ctx.fillStyle = '#7dd3fc';
+            for (let b = 0; b < 4; b++) {
+              const ang = (this.frameSeq * 0.25) + b * (Math.PI / 2);
+              ctx.beginPath();
+              ctx.arc(hitX + Math.cos(ang) * 14, hitY + Math.sin(ang) * 9, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            // 苦修狂战 / 狼熊变形德鲁伊：重型近身新月劈砍双刀弧 + 碎地冲击裂纹
+            ctx.strokeStyle = kit.fxColor;
+            ctx.lineWidth = 3.8;
+            ctx.beginPath();
+            ctx.arc(hitX - 4, hitY, 26 * primary.sc, -1.05, 1.05);
+            ctx.stroke();
+            ctx.strokeStyle = kit.fxCore;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(hitX + 2, hitY, 19 * primary.sc, -0.8, 0.8);
+            ctx.stroke();
+            if (sk === 'chain_light' || sk === 'static_field') {
+              ctx.beginPath();
+              ctx.ellipse(primary.sx, primary.sy + 1, 24 * primary.sc, 7 * primary.sc, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+          return;
+        }
+
+        // 影武陷阱路线A：地面机关哨卫塔（非本体挥爪，由中场哨卫塔向敌群发射雷光激光！）
+        if (sorc.mastery === 'shadow_assassin' && kit.doctrine !== 'B') {
+          const turretPositions = [projPt(4.95, 0), projPt(5.35, 2)];
+          ctx.strokeStyle = '#2dd4bf';
+          ctx.fillStyle = '#134e4a';
+          turretPositions.forEach((tp, ti) => {
+            ctx.fillRect(tp.sx - 4, tp.sy - 14, 8, 14);
+            ctx.strokeRect(tp.sx - 4, tp.sy - 14, 8, 14);
+            const tEn = projPt(enemies[ti % enemies.length].x, enemies[ti % enemies.length].lane);
+            ctx.strokeStyle = kit.fxCore;
+            ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.moveTo(tp.sx + 4, tp.sy - 12);
+            ctx.lineTo(tEn.sx, tEn.sy - 22);
             ctx.stroke();
           });
           ctx.restore();
           return;
         }
 
-        if (!is8Bit) {
-          ctx.shadowColor = kit.fxColor;
-          ctx.shadowBlur = 13;
+        if (sk === 'curse_lr') {
+          // 远程法阵/护盾/印记：根据专精展示护体结界或敌群头顶咒印
+          if (sorc.mastery === 'storm_sorcery' || sorc.mastery === 'holy_crusader' || sorc.mastery === 'primal_druid') {
+            ctx.strokeStyle = kit.fxColor;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(p0.sx, p0.sy - 22, 22 * p0.sc, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            enemies.forEach(en => {
+              const pe = projPt(en.x, en.lane);
+              ctx.strokeStyle = kit.fxColor || '#c084fc';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(pe.sx, pe.sy - 46 * pe.sc, 16 * pe.sc, 6 * pe.sc, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            });
+          }
+          ctx.restore();
+          return;
         }
 
         if (kit.fxStyle === 'lightning') {
@@ -9869,6 +10290,55 @@
           this.rotateTerrorZoneAct(false);
         }
         const pScale = calcHeroLevelDamageScale(sl.level || heroStats.heroLevel || 85);
+        const c = Game.combat;
+        // === v29 八专精非对称持续 DoT / 地面圣火 / 箭雨弹幕 / 护体结界逐帧步进 ===
+        if ((c.stormShieldTicks || 0) > 0) {
+          c.stormShieldTicks -= 1;
+          if (c.tick % 10 === 0 && aliveEnemies[0]) {
+            const leadE = aliveEnemies[0];
+            leadE.lowerResistTicks = Math.max(leadE.lowerResistTicks || 0, 120);
+            damageEnemy(leadE, Math.max(10, Math.round(145 * pScale)), heroStats);
+          }
+        }
+        if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
+        if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
+        if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
+        if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
+        if ((c.hurricaneArmorTicks || 0) > 0) {
+          c.hurricaneArmorTicks -= 1;
+          if (c.tick % 10 === 0) {
+            for (const em of aliveEnemies) {
+              em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 100);
+              damageEnemy(em, Math.max(8, Math.round(95 * pScale)), heroStats);
+            }
+          }
+        }
+        if ((c.consecrationTicks || 0) > 0) {
+          c.consecrationTicks -= 1;
+          if (c.tick % 8 === 0) {
+            const hTick = c.consecrationDmg || Math.max(12, Math.round(125 * pScale));
+            for (const em of aliveEnemies) damageEnemy(em, hTick, heroStats);
+          }
+        }
+        if ((c.arrowRainTicks || 0) > 0) {
+          c.arrowRainTicks -= 1;
+          if (c.tick % 6 === 0) {
+            const aTick = c.arrowRainDmg || Math.max(12, Math.round(120 * pScale));
+            for (const em of aliveEnemies) damageEnemy(em, aTick, heroStats);
+          }
+        }
+        for (const em of aliveEnemies) {
+          if ((em.decrepifySlowTicks || 0) > 0) em.decrepifySlowTicks -= 1;
+          if ((em.huntersMarkTicks || 0) > 0) em.huntersMarkTicks -= 1;
+          if ((em.poisonDotTicks || 0) > 0) {
+            em.poisonDotTicks -= 1;
+            if (c.tick % 5 === 0) damageEnemy(em, em.poisonDotDmg || Math.max(10, Math.round(110 * pScale)), heroStats);
+          }
+          if ((em.bleedDotTicks || 0) > 0) {
+            em.bleedDotTicks -= 1;
+            if (c.tick % 5 === 0) damageEnemy(em, em.bleedDotDmg || Math.max(12, Math.round(120 * pScale)), heroStats);
+          }
+        }
         // 奥术热量与苦修狂怒动态脉动
         if (sl.primaryMastery === 'horadric_arcanist') {
           if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
@@ -15251,7 +15721,7 @@
       const sinName = (doc === 'B' && docInfo.overrideKit) ? docInfo.overrideKit.single.name : mKit.skills.light_bolt.name;
 
       const secGambitStep = `⚡副系自动脉冲【${crossSk.name.replace('★跨界技：', '')}】`;
-      const gambitChain = `#1 濒危喝大紫(42%) → #2 随从喂药(38%) → #3 免抗放【${mKit.skills.curse_lr.name}】 → #4 ${secGambitStep} → #5 精英HP>55%放【${mKit.skills.static_field.name}】 → #6 敌≥2放【${aoeName}】 → #7 单体放【${sinName}】`;
+      const gambitChain = `#1 濒危喝大紫 → #2 随从喂药 → #3 ${mKit.skills.curse_lr.gambit} → #4 ${mKit.skills.static_field.gambit} → #5 ${secGambitStep} → #6 敌≥2放【${aoeName}】 → #7 单体放【${sinName}】`;
 
       return {
         docInfo,
@@ -15580,8 +16050,8 @@
         }
         const gearBonus = (st.all_skills || 0) + (st.sorceress_skills || 0);
         const priEntries = [
-          { idx: 0, branch: 'ALL', sk: baseKitA.skills.curse_lr, role: '通用·破免控场', effectFn: (rk) => `破除敌群对应抗性 -${41 + rk}%，持续 ${(20 + rk * 0.6).toFixed(1)} 秒` },
-          { idx: 1, branch: 'ALL', sk: baseKitA.skills.static_field, role: '通用·百分比削血', effectFn: (rk) => `瞬间剥离精英当前生命 ${(14 + rk * 0.35).toFixed(1)}%` },
+          { idx: 0, branch: 'ALL', sk: baseKitA.skills.curse_lr, role: baseKitA.skills.curse_lr.role || '专精机制·起手', effectFn: (rk) => baseKitA.skills.curse_lr.effectFn ? baseKitA.skills.curse_lr.effectFn(rk) : baseKitA.skills.curse_lr.gambit },
+          { idx: 1, branch: 'ALL', sk: baseKitA.skills.static_field, role: baseKitA.skills.static_field.role || '专精机制·核心', effectFn: (rk) => baseKitA.skills.static_field.effectFn ? baseKitA.skills.static_field.effectFn(rk) : baseKitA.skills.static_field.gambit },
           { idx: 2, branch: 'A', sk: baseKitA.skills.chain_light, role: '路线A·群体主攻', effectFn: (rk) => `路线A群体伤害 +${(rk * 3.2).toFixed(1)}% · 并为路线B提供跨线协同 +${(rk * 0.8).toFixed(1)}%` },
           { idx: 3, branch: 'A', sk: baseKitA.skills.light_bolt, role: '路线A·单体终结', effectFn: (rk) => `路线A单体伤害 +${(rk * 3.6).toFixed(1)}% · 协同路线A群攻 +${(rk * 1.6).toFixed(1)}%` },
           { idx: 4, branch: 'B', sk: ovB.aoe, role: '路线B·异变群攻', effectFn: (rk) => `路线B群体伤害 +${(rk * 3.2).toFixed(1)}% · 并为路线A提供跨线协同 +${(rk * 0.8).toFixed(1)}%` },
