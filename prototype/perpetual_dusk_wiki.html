@@ -768,10 +768,33 @@
           docGrid.innerHTML = ['A', 'B'].map(c => `<button type="button" data-sim-doc="${c}" class="text-left px-2.5 py-1.5 border transition ${this.simDoc === c ? 'ruin-btn-active font-bold' : 'ruin-btn'}">${this.simDoc === c ? '★ ' : ''}${dm[c][0]} <span class="text-[10px] opacity-80">(${dm[c][1]})</span></button>`).join('');
         }
 
+        const PRI_DOC_SYNERGY = {
+          storm_sorcery:     { A: [0.039, 0.022, 0.042, 0.021, '纯电高频陡峭互协'], B: [0.036, 0.015, 0.037, 0.016, '冰火双修均衡覆盖'] },
+          necrotic_artifice: { A: [0.030, 0.018, 0.044, 0.021, '白骨噬魂单点高穿'], B: [0.044, 0.021, 0.027, 0.012, '剧毒尸爆广域清屏'] },
+          horadric_arcanist: { A: [0.035, 0.017, 0.035, 0.017, '恒温超频双轨平衡'], B: [0.041, 0.019, 0.045, 0.020, '奇点坍缩双高爆发'] },
+          zealot_penitent:   { A: [0.038, 0.016, 0.033, 0.014, '双刃旋风多段顺劈'], B: [0.027, 0.013, 0.048, 0.023, '舍身狂暴极道处决'] },
+          holy_crusader:     { A: [0.043, 0.021, 0.031, 0.015, '螺旋祝锤力场清场'], B: [0.031, 0.014, 0.046, 0.021, '必中盾击弑神特化'] },
+          shadow_assassin:   { A: [0.042, 0.020, 0.030, 0.014, '五塔齐射阵地火力'], B: [0.033, 0.015, 0.047, 0.022, '凤凰双爪五连终结'] },
+          valkyrie_ranger:   { A: [0.040, 0.017, 0.033, 0.015, '满穿排箭扇面覆盖'], B: [0.039, 0.019, 0.047, 0.022, '裂变雷标+四重雷矛'] },
+          primal_druid:      { A: [0.037, 0.018, 0.033, 0.015, '极地风火持续席卷'], B: [0.033, 0.015, 0.043, 0.020, '狼熊狂怒撕裂碎颅'] }
+        };
+        const SEC_PAS_SYNERGY = {
+          storm_sorcery:     [0.0060, 0.0045, '感电破抗偏群'],
+          necrotic_artifice: [0.0050, 0.0055, '蚀骨破甲均衡'],
+          horadric_arcanist: [0.0065, 0.0060, '奥术超频全能'],
+          zealot_penitent:   [0.0035, 0.0085, '沸血狂怒偏单'],
+          holy_crusader:     [0.0040, 0.0038, '圣盾攻守稳健'],
+          shadow_assassin:   [0.0052, 0.0072, '武学致命偏单'],
+          valkyrie_ranger:   [0.0068, 0.0058, '穿刺暴击双优'],
+          primal_druid:      [0.0038, 0.0052, '兽灵压碎厚血']
+        };
         const usedSkill = rAoe + rSin + rSec;
-        const ksBonus = rSec >= 6 ? 1.12 * (1 + Math.min(18, rSec) * 0.008) : 1.0;
-        const aoeMult = ((1 + rAoe * 0.032) * (1 + rSin * 0.016) * ksBonus).toFixed(2);
-        const sinMult = ((1 + rSin * 0.036) * (1 + rAoe * 0.016) * ksBonus).toFixed(2);
+        const effSecPts = Math.min(18, rSec);
+        const pSyn = (PRI_DOC_SYNERGY[this.simPri] || PRI_DOC_SYNERGY.storm_sorcery)[this.simDoc];
+        const sSyn = SEC_PAS_SYNERGY[this.simSec] || SEC_PAS_SYNERGY.horadric_arcanist;
+        const ksBonus = rSec >= 6 ? 1.12 * (1 + effSecPts * 0.008) : 1.0;
+        const aoeMult = ((1 + rAoe * pSyn[0]) * (1 + rSin * pSyn[1]) * (1 + effSecPts * sSyn[0]) * ksBonus).toFixed(2);
+        const sinMult = ((1 + rSin * pSyn[2]) * (1 + rAoe * pSyn[3]) * (1 + effSecPts * sSyn[1]) * ksBonus).toFixed(2);
         const pInfo = WIKI_MASTERIES[this.simPri];
         const sInfo = WIKI_MASTERIES[this.simSec];
         const [docTitle, docTag, docPairSkills, docCoreBis] = WIKI_DOCTRINES[this.simPri][this.simDoc];
@@ -800,12 +823,12 @@
             <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
               <div class="text-[11px] text-[#948877]">群体主攻协同倍率</div>
               <div class="text-sm font-bold text-emerald-300">×${aoeMult} 倍</div>
-              <div class="text-[10px] text-[#857968]">含单体技 +${(rSin * 1.6).toFixed(0)}% 协同</div>
+              <div class="text-[10px] text-[#857968]">${pSyn[4]} · 互协 +${(rSin * pSyn[1] * 100).toFixed(0)}%</div>
             </div>
             <div class="p-2.5 bg-[#161310] border border-[#2c251d]">
               <div class="text-[11px] text-[#948877]">单体点杀协同倍率</div>
               <div class="text-sm font-bold text-sky-300">×${sinMult} 倍</div>
-              <div class="text-[10px] text-[#857968]">${rSec >= 6 ? '★基石二阶与跨界技已激活' : '副系未满6点'}</div>
+              <div class="text-[10px] text-[#857968]">${sSyn[2]} · ${rSec >= 6 ? '★二阶基石激活' : '副系未满6点'}</div>
             </div>
           </div>
 
