@@ -20567,6 +20567,8 @@
       },
 
       drawCampfireScene(ctx, w, h) {
+        this.campfireLogicalW = w;
+        this.campfireLogicalH = h;
         const isFc8Camp = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
         if (isFc8Camp || typeof StageBridge === 'undefined') {
           if (typeof StageBridge !== 'undefined' && StageBridge.drawStageBackdropImage(ctx, w, h, 0, 'fc_8bit', 1)) {
@@ -20586,7 +20588,7 @@
             const sx = Math.round(w * xFracs[idx]);
             const sy = Math.round(h * (selected ? yFracs[idx] + 0.05 : yFracs[idx]));
             const kit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
-            this.campfireHitBoxes.push({ mKey, x0: sx - 32, x1: sx + 32, y0: sy - 64, y1: sy + 12 });
+            this.campfireHitBoxes.push({ mKey, cx: sx, cy: sy - 28, x0: sx - 38, x1: sx + 38, y0: sy - 86, y1: sy + 26 });
             if (typeof StageBridge !== 'undefined') {
               StageBridge.drawPaperStandee(ctx, {
                 id: mKey, kind: 'sorc', mastery: mKey, team: idx < 4 ? 'ally' : 'enemy',
@@ -20663,7 +20665,7 @@
           const sx = Math.round(w * xFracs[idx]);
           const sy = Math.round(h * (selected ? yFracs[idx] + 0.05 : yFracs[idx]));
           const kit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
-          this.campfireHitBoxes.push({ mKey, x0: sx - 32, x1: sx + 32, y0: sy - 68, y1: sy + 14 });
+          this.campfireHitBoxes.push({ mKey, cx: sx, cy: sy - 32, x0: sx - 40, x1: sx + 40, y0: sy - 94, y1: sy + 28 });
 
           if (selected) {
             StageBridge.drawHdrBoostRunicCircle(sCtx, eCtx, sx, sy + 4, 22, '238,192,98', 0.52);
@@ -21178,11 +21180,25 @@
         const campCvs = document.getElementById('campfireHallCanvas');
         campCvs.addEventListener('click', e => {
           const rect = campCvs.getBoundingClientRect();
-          const mx = (e.clientX - rect.left) * (campCvs.width / Math.max(1, rect.width));
-          const my = (e.clientY - rect.top) * (campCvs.height / Math.max(1, rect.height));
-          const hit = this.campfireHitBoxes.find(b => mx >= b.x0 && mx <= b.x1 && my >= b.y0 && my <= b.y1);
+          const logW = this.campfireLogicalW || rect.width || 1;
+          const logH = this.campfireLogicalH || rect.height || 1;
+          const mx = (e.clientX - rect.left) * (logW / Math.max(1, rect.width));
+          const my = (e.clientY - rect.top) * (logH / Math.max(1, rect.height));
+          const candidates = this.campfireHitBoxes.filter(b => mx >= b.x0 && mx <= b.x1 && my >= b.y0 && my <= b.y1);
+          candidates.sort((a, b) => Math.hypot(mx - (a.cx ?? (a.x0 + a.x1) / 2), my - (a.cy ?? (a.y0 + a.y1) / 2)) - Math.hypot(mx - (b.cx ?? (b.x0 + b.x1) / 2), my - (b.cy ?? (b.y0 + b.y1) / 2)));
+          const hit = candidates[0];
           if (hit) {
             this.campfirePri = hit.mKey;
+            if (this.campfireSec === this.campfirePri) {
+              this.campfireSec = Object.keys(MASTERY_DEFS).find(k => k !== this.campfirePri) || 'horadric_arcanist';
+            }
+            const inpNm = document.getElementById('inpCampfireHeroName');
+            if (inpNm) {
+              const starterNames = new Set(['荒野拓荒者·艾丹', '先驱·艾丹', ...Object.values(MASTERY_DEFS).map(d => d.defaultHero)]);
+              if (!inpNm.value.trim() || starterNames.has(inpNm.value.trim())) {
+                inpNm.value = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
+              }
+            }
             SoundFx.socketClink();
             this.renderCampfireSelectorUI();
           }
