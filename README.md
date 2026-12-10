@@ -39,3 +39,14 @@ PerpetualDusk/
 - **P0**: Crafted Orange items unlocked in FP Crafting (innate `crafted_fixed` mods locked) & `★LP` Legendary Fusion; authentic `Lv.1` starter bases (`hunter_bow` / `quilted_armor`) with zero re-equip friction; Offline Monte Carlo full-mastery martial weapon & 4-element bottleneck resistance parity.
 - **P1**: `gloves` & `boots` equipment slots (`38` Uniques including Magefist, Laying of Hands, Dracul's Grasp, Gore Rider, War Traveler, Sandstorm Trek) + Blood CB Gloves (`9# Ort`); slot-smart Worldstone Vaal Corruption implicits & Gheed Gloves/Boots/Armor stocks; In-Game Codex `[W]` full search across Green Sets, Jewels, Crafted recipes, and Boss Essences.
 - **P2**: In-Game `[~]` (`HoradricDevInspector`) featuring 100-tick 7-point Invariant Watchdog, live outgoing/incoming Combat Formula & CtH Breakdown Logger, and 1-click Playtest Sandbox Console.
+
+## v26 5-Act Boss Essence Closure, Elite Base Upgrade & Anti-Leak Seal (P0 + P1 + P2)
+- **P0**: 5-Act Bosses aligned at `D3/D6/D9/D12/D15` with Waypoints at `D2/D5/D8/D11/D14` so all 4 Hell Essences drop naturally; Primary Skill Tree Ranks 0 & 1 (`curse_lr` & `static_field`) dynamically scale pierce/duration/%-cut; all 7 Uber/DClone bosses have 5-channel `resProfile` + elemental `atkElem` and Hellfire Torch covers all 8 Masteries (`+3` main / `+2` secondary); mid-abyss equip anti-stash-smuggling guard + immediate HP/Mana cap clamping + monotonic collision-free `uid()`.
+- **P1**: Side-by-side Dual-Ring (`ring` & `ring_2`) Equip Diff; `🧹 杂物秒拆` preserves 2-socket & Superior bases; Horadric Cube Elite Base Upgrade (`18# Ko + 21# Pul + 5 Shards`) upgrades Magefist, Vipermagi (~1155 Def!), War Traveler, Oculus, Razortail, Crystal Sword, Hunter's Bow, etc. in-place.
+- **P2**: Non-destructive `migrateLegacySaveToV26()` + `perpetual_dusk_wiki.html` 8-Mastery 10-slot BiS & Elite Upgrade guide sync.
+
+
+## v27 Update
+- Dynamic Hero & Mercenary Naming across `#bottomTacticalDock`, belt feed button, HUD breakpoints, and Gambits (zero hardcoded `女巫` / `米山`).
+- `FC 8-Bit` & `HD-2D` Canvas Overhead Status Plates (`Lv.X` + Red HP bar + Blue MP/Energy bar) for Hero, Mercenary, Iron Golem, and all alive Monsters.
+- Long-term idle pacing recalibration: level-scaled Hero/Merc/Summon damage vs depth-scaled Monster HP (`5~16s` regular wave TTK, `12~25s` Act Boss TTK), smooth monotonic `Lv.1~99` D2 XP curve with `clvl vs mlvl` decay, and exponential D2 Rune pyramid (`110` down to `0.04`) unified across live drops and offline Monte Carlo.
