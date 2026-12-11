@@ -231,18 +231,18 @@ $$
 
 设主专精 6 个技能槽投入点数为 $[r_0, r_1, r_2, r_3, r_4, r_5]$（每槽上限 `20`），其中 $r_2, r_3$ 为路线 A 的【群攻 / 单体】主攻槽，$r_4, r_5$ 为路线 B 的【群攻 / 单体】主攻槽：
 
-* **主/副专精独立定契锁定与洗点解锁法则（`v56`）**：当主专精已投入点数 $\sum_{i=0}^{5} r_i = 0$ 时可零成本自由预选 `路线 A / 路线 B`；一旦 $\sum r_i > 0$ 即锁定当前主专精路线（副专精同理独立判定：$\sum_{j=0}^{3} s_j = 0$ 时可自由切换 `倾向 A / 倾向 B` 预览 4 项技能与动态图标，$\sum s_j > 0$ 后定契锁定）。消耗阿卡拉免费洗点（每角色 `3` 次）或地狱四精华熔铸的【赦免徽章】重置技能点归零后，主/副专精 A/B 路线锁立即同步解除。另一分支投入点数按跨分支协同 $\text{CrossSyn} = (r_{\text{另一分支群}} + r_{\text{另一分支单}}) \times k_{\text{cross}}$ 计入总乘区（兼容旧存档保底 $R_{\text{aoe}} = \max(r_4, \lfloor 0.75 r_2 \rfloor)$、$R_{\text{sin}} = \max(r_5, \lfloor 0.75 r_3 \rfloor)$）。
+* **主/副专精独立定契锁定、A/B 路线专属技能槽严格互斥加点锁与洗点解锁法则（`v56` / `v61`）**：当主专精已投入点数 $\sum_{i=0}^{5} r_i = 0$ 时可零成本自由预选 `路线 A / 路线 B`；**全八大职业均严格执行路线专属加点互斥锁**——处于 `路线 A` 时仅开放公共机制槽 `[0, 1]` 与路线 A 主攻槽 `[2, 3]` 加点（路线 B 专属槽 `[4, 5]` 仅作技能预览并禁用加点按钮与底层 `allocateSkill` 写入）；处于 `路线 B` 时仅开放 `[0, 1]` 与 `[4, 5]` 加点（封锁 `[2, 3]`）。旧存档若在非当前路线残留误投点数，`ensureBuild` 自动将其 **100% 无损退回可用技能池**（若退回后已投点归零则同步解除路线定契锁）。消耗阿卡拉免费洗点（每角色 `3` 次）或【赦免徽章】重置归零后，主/副专精 A/B 路线锁同步解除。
 
 * **本系 4 技能硬点双向协同网与技能树总乘数（`v60`，严格仅计基础投入点 $r_i \in [0,20]$，`+技能`装备不触发互协，封顶 `18.0×`）**：
 
   * 除本路线双主攻互协（$k_{\text{sin}\to\text{aoe}}$ 与 $k_{\text{aoe}\to\text{sin}}$）外，第 1 槽起手护体/诅咒技基础点 $r_0$ 与第 2 槽核心机制技基础点 $r_1$ 对双主攻提供硬点协同 $\text{UtilSyn} = 0.008 r_0 + 0.011 r_1$（满级合计 `+38%`）；同时本路线双主攻基础点反哺第 2 槽核心机制技威力 $M_{\text{util1}} = 1 + 0.008 r_0 + 0.012 (r_{\text{本线主攻1}} + r_{\text{本线主攻2}})$（满级 `+64%`）：
 
   $$
-  M_{\text{tree, AoE}} = \min\left(18.0,\ (1 + R_{\text{aoe}} \cdot k_{\text{aoe}}) \times (1 + R_{\text{sin}} \cdot k_{\text{sin}\to\text{aoe}} + \text{UtilSyn} + \text{CrossSyn}) \times (1 + S_{\text{sec}} \cdot k_{\text{sec,aoe}}) \times M_{\text{res}} \times M_{\text{tier2}}\right)
+  M_{\text{tree, AoE}} = \min\left(18.0,\ (1 + R_{\text{aoe}} \cdot k_{\text{aoe}}) \times (1 + R_{\text{sin}} \cdot k_{\text{sin}\to\text{aoe}} + \text{UtilSyn}) \times (1 + S_{\text{sec}} \cdot k_{\text{sec,aoe}}) \times M_{\text{res}} \times M_{\text{tier2}}\right)
   $$
 
   $$
-  M_{\text{tree, Single}} = \min\left(18.0,\ (1 + R_{\text{sin}} \cdot k_{\text{sin}}) \times (1 + R_{\text{aoe}} \cdot k_{\text{aoe}\to\text{sin}} + \text{UtilSyn} + \text{CrossSyn}) \times (1 + S_{\text{sec}} \cdot k_{\text{sec,sin}}) \times M_{\text{res}} \times M_{\text{tier2}}\right)
+  M_{\text{tree, Single}} = \min\left(18.0,\ (1 + R_{\text{sin}} \cdot k_{\text{sin}}) \times (1 + R_{\text{aoe}} \cdot k_{\text{aoe}\to\text{sin}} + \text{UtilSyn}) \times (1 + S_{\text{sec}} \cdot k_{\text{sec,sin}}) \times M_{\text{res}} \times M_{\text{tier2}}\right)
   $$
 
    其中副专精总投入点 $S_{\text{sec}} = \min(24, s_0+s_1+s_2+s_3)$，当 $S_{\text{sec}} \ge 18$ 时二阶显化额外赋予 $M_{\text{tier2}} = 1.08$。

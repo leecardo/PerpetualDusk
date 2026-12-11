@@ -25852,6 +25852,14 @@
           const v = Number(sl.charBuild.priSkills[i]);
           sl.charBuild.priSkills[i] = Number.isFinite(v) ? Math.max(0, Math.min(20, Math.floor(v))) : 0;
         }
+        // v61 路线互斥防误点无损退点保护：主专精处于路线 A 时严禁驻留路线 B 专属槽 [4,5] 点数（反之处于路线 B 时自动无损退回 [2,3] 点数至可用技能池；若退回后已投点归零则同步自动解除路线定契锁！）
+        if (sl.charBuild.doctrine === 'B') {
+          sl.charBuild.priSkills[2] = 0;
+          sl.charBuild.priSkills[3] = 0;
+        } else {
+          sl.charBuild.priSkills[4] = 0;
+          sl.charBuild.priSkills[5] = 0;
+        }
         let secRunning = 0;
         for (let j = 0; j < 4; j++) {
           const rawV = Number(sl.charBuild.secSkills[j]);
@@ -26209,22 +26217,21 @@
         const [r0, r1, r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
         const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
         const isDocB = prof.doc === 'B';
-        const activeAoeRk = isDocB ? Math.max(r4, Math.floor(r2 * 0.75)) : r2;
-        const activeSinRk = isDocB ? Math.max(r5, Math.floor(r3 * 0.75)) : r3;
+        const activeAoeRk = isDocB ? r4 : r2;
+        const activeSinRk = isDocB ? r5 : r3;
         const utilHardSyn = (r0 || 0) * prof.util0ToMain + (r1 || 0) * prof.util1ToMain;
-        const crossBranchSyn = (isDocB ? (r2 + r3) : (r4 + r5)) * prof.crossPerLvl;
         const tier1Mult = secTotal >= 6 ? (1.12 * (1 + secTotal * 0.0075)) : 1.0;
         const tier2Mult = secTotal >= 18 ? 1.08 : 1.0;
         const ksMult = includeKeystoneDisplay ? (tier1Mult * tier2Mult) : tier2Mult;
         const dualResMult = prof.resonance ? prof.resonance.skillMult : 1.0;
         if (skillKind === 'chain_light') {
           const secMod = (1 + secTotal * prof.secAoePerPt) * dualResMult;
-          const rawM = (1 + activeAoeRk * prof.aoePerLvl) * (1 + activeSinRk * prof.sinToAoe + utilHardSyn + crossBranchSyn) * secMod * ksMult;
+          const rawM = (1 + activeAoeRk * prof.aoePerLvl) * (1 + activeSinRk * prof.sinToAoe + utilHardSyn) * secMod * ksMult;
           return Number.isFinite(rawM) ? Math.min(18.0, Math.max(1.0, rawM)) : 1.0;
         }
         if (skillKind === 'light_bolt') {
           const secMod = (1 + secTotal * prof.secSinPerPt) * dualResMult;
-          const rawM = (1 + activeSinRk * prof.sinPerLvl) * (1 + activeAoeRk * prof.aoeToSin + utilHardSyn + crossBranchSyn) * secMod * ksMult;
+          const rawM = (1 + activeSinRk * prof.sinPerLvl) * (1 + activeAoeRk * prof.aoeToSin + utilHardSyn) * secMod * ksMult;
           return Number.isFinite(rawM) ? Math.min(18.0, Math.max(1.0, rawM)) : 1.0;
         }
         return 1.0;
@@ -26386,6 +26393,23 @@
         const cap = isSec ? 12 : 20;
         const arr = isSec ? b.secSkills : b.priSkills;
         if (idx < 0 || idx >= arr.length) return;
+        if (!isSec) {
+          const curDocHere = b.doctrine === 'B' ? 'B' : 'A';
+          const isInactiveBranchSlot = (curDocHere === 'A' && (idx === 4 || idx === 5)) || (curDocHere === 'B' && (idx === 2 || idx === 3));
+          if (isInactiveBranchSlot) {
+            const targetRoute = curDocHere === 'A' ? 'B' : 'A';
+            const curPriTitle = MASTERY_DOCTRINES[sl.primaryMastery]?.[curDocHere]?.title || `路线${curDocHere}`;
+            const priSpentHere = (b.priSkills || []).reduce((s, v) => s + (v || 0), 0);
+            SoundFx.socketClink();
+            showToast(
+              priSpentHere > 0
+                ? `🔒 当前主专精已定契为【${curPriTitle}】，无法向路线${targetRoute}专属技能加点！（如需改玩路线${targetRoute}，请先点击右上【✦ 洗点】）`
+                : `🔒 当前预选为【${curPriTitle}】，请先在上方点击切换至【路线${targetRoute}】后再为该路线技能加点！`,
+              'warn'
+            );
+            return;
+          }
+        }
         const cur = arr[idx] || 0;
         const secSumBefore = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
         if (isSec && secSumBefore >= 24) {
@@ -26628,31 +26652,32 @@
         const priEntries = [
           { idx: 0, branch: 'ALL', sk: utilSk0, role: utilSk0.role || '专精机制·起手', effectFn: (rk) => utilSk0.effectFn ? utilSk0.effectFn(rk) : utilSk0.gambit },
           { idx: 1, branch: 'ALL', sk: utilSk1, role: utilSk1.role || '专精机制·核心', effectFn: (rk) => utilSk1.effectFn ? utilSk1.effectFn(rk) : utilSk1.gambit },
-          { idx: 2, branch: 'A', sk: baseKitA.skills.chain_light, role: isDualA ? '路线A·高频范围主攻' : '路线A·群体主攻', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `高频范围主攻伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同地火范围 +${(rk * pA[3] * 100).toFixed(1)}% · 踩地裂目标额外+12%易伤` : `路线A群体伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同A单体 +${(rk * pA[3] * 100).toFixed(1)}% · 跨线 +${(rk * pA[4] * 100).toFixed(1)}%`; } },
-          { idx: 3, branch: 'A', sk: baseKitA.skills.light_bolt, role: isDualA ? `路线A·周期范围(${((baseKitA.skills.light_bolt.cdTicks || 90) / 25).toFixed(1)}s)` : '路线A·单体终结', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `周期范围爆发&灼烧区 +${(rk * pA[2] * 100).toFixed(1)}% · 协同高频风涡 +${(rk * pA[1] * 100).toFixed(1)}% · 铺设4.0s地裂灼烧带` : `路线A单体伤害 +${(rk * pA[2] * 100).toFixed(1)}% · 协同A群攻 +${(rk * pA[1] * 100).toFixed(1)}% · 跨线 +${(rk * pA[4] * 100).toFixed(1)}%`; } },
-          { idx: 4, branch: 'B', sk: ovB.aoe, role: isDualB ? '路线B·高频范围主攻' : '路线B·异变群攻', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `高频范围主攻伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同周期领域 +${(rk * pB[3] * 100).toFixed(1)}% · 领域内目标+12%易伤` : `路线B群体伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同B单体 +${(rk * pB[3] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%`; } },
-          { idx: 5, branch: 'B', sk: ovB.single, role: isDualB ? `路线B·周期范围(${((ovB.single.cdTicks || 85) / 25).toFixed(1)}s)` : '路线B·异变终结', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `周期范围领域&直伤 +${(rk * pB[2] * 100).toFixed(1)}% · 协同高频范围 +${(rk * pB[1] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%` : `路线B单体伤害 +${(rk * pB[2] * 100).toFixed(1)}% · 协同B群攻 +${(rk * pB[1] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%`; } }
+          { idx: 2, branch: 'A', sk: baseKitA.skills.chain_light, role: isDualA ? '路线A·高频范围主攻' : '路线A·群体主攻', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `高频范围主攻伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同地火范围 +${(rk * pA[3] * 100).toFixed(1)}% · 踩地裂目标额外+12%易伤` : `路线A群体伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同路线A单体 +${(rk * pA[3] * 100).toFixed(1)}% (+${(pA[3] * 100).toFixed(1)}%/级)`; } },
+          { idx: 3, branch: 'A', sk: baseKitA.skills.light_bolt, role: isDualA ? `路线A·周期范围(${((baseKitA.skills.light_bolt.cdTicks || 90) / 25).toFixed(1)}s)` : '路线A·单体终结', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `周期范围爆发&灼烧区 +${(rk * pA[2] * 100).toFixed(1)}% · 协同高频风涡 +${(rk * pA[1] * 100).toFixed(1)}% · 铺设4.0s地裂灼烧带` : `路线A单体伤害 +${(rk * pA[2] * 100).toFixed(1)}% · 协同路线A群攻 +${(rk * pA[1] * 100).toFixed(1)}% (+${(pA[1] * 100).toFixed(1)}%/级)`; } },
+          { idx: 4, branch: 'B', sk: ovB.aoe, role: isDualB ? '路线B·高频范围主攻' : '路线B·异变群攻', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `高频范围主攻伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同周期领域 +${(rk * pB[3] * 100).toFixed(1)}% · 领域内目标+12%易伤` : `路线B群体伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同路线B单体 +${(rk * pB[3] * 100).toFixed(1)}% (+${(pB[3] * 100).toFixed(1)}%/级)`; } },
+          { idx: 5, branch: 'B', sk: ovB.single, role: isDualB ? `路线B·周期范围(${((ovB.single.cdTicks || 85) / 25).toFixed(1)}s)` : '路线B·异变终结', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `周期范围领域&直伤 +${(rk * pB[2] * 100).toFixed(1)}% · 协同高频范围 +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/级)` : `路线B单体伤害 +${(rk * pB[2] * 100).toFixed(1)}% · 协同路线B群攻 +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/级)`; } }
         ];
         document.getElementById('primarySkillTreeGrid').innerHTML = priEntries.map(p => {
-          const baseRk = b.priSkills[p.idx] || 0;
-          const effRk = baseRk > 0 ? baseRk + gearBonus : gearBonus;
           const branchActive = p.branch === 'ALL' || p.branch === curDoc;
+          const baseRk = branchActive ? (b.priSkills[p.idx] || 0) : 0;
+          const effRk = branchActive ? (baseRk > 0 ? baseRk + gearBonus : gearBonus) : 0;
           const embDoc = p.branch === 'ALL' ? curDoc : p.branch;
           const skEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.primaryMastery, p.idx, embDoc) : '';
           const isPixEmb = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
           const [dmgLbl, dmgCls] = this.getPrimarySkillDamageBadge(sl.primaryMastery, p.idx, curDoc);
+          const disablePriBtn = !branchActive || pools.unspentSkill < 1 || baseRk >= 20;
           return `
-            <div class="p-3 bg-[#13100d] border ${branchActive ? (baseRk >= 20 ? 'border-[#b88938]' : 'border-[#4a3c29]') : 'border-[#221c16] opacity-75'} flex flex-col justify-between space-y-2">
+            <div class="p-3 bg-[#13100d] border ${branchActive ? (baseRk >= 20 ? 'border-[#b88938]' : 'border-[#4a3c29]') : 'border-[#201a14] opacity-60'} flex flex-col justify-between space-y-2">
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="flex items-center gap-2 min-w-0">
                     ${skEmblem ? `<span class="w-8 h-8 rounded bg-black/80 border ${branchActive ? 'border-amber-600/60' : 'border-stone-800'} flex items-center justify-center shrink-0"><img src="${skEmblem}" alt="" class="w-7 h-7 object-contain" style="${isPixEmb ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
-                    <span class="text-xs font-bold truncate ${branchActive ? 'text-[#ead7b7]' : 'text-[#9e917f]'}">${branchActive && p.branch !== 'ALL' ? '⚔ ' : ''}${p.sk.name}</span>
+                    <span class="text-xs font-bold truncate ${branchActive ? 'text-[#ead7b7]' : 'text-[#8c8070]'}">${branchActive ? (p.branch !== 'ALL' ? '⚔ ' : '') : '🔒 '}${p.sk.name}</span>
                   </div>
                   <span class="text-[10px] px-1.5 py-0.2 bg-[#1e1914] border border-[#45392b] text-[#b8a586] mono-num shrink-0">${p.role}</span>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-1 pt-0.5">
-                  <span class="text-[11px] mono-num text-[#e3c678]">基础 ${baseRk}/20 · 实战 Lv.${effRk} (蓝耗 ${p.sk.mana})</span>
+                  <span class="text-[11px] mono-num ${branchActive ? 'text-[#e3c678]' : 'text-stone-500'}">${branchActive ? `基础 ${baseRk}/20 · 实战 Lv.${effRk} (蓝耗 ${p.sk.mana})` : `🔒 路线${p.branch}专属预览 · 当前不参战 (蓝耗 ${p.sk.mana})`}</span>
                   <span class="text-[10px] px-1.5 py-0.2 rounded border font-semibold ${dmgCls}">${dmgLbl}</span>
                 </div>
                 <p class="text-[11px] text-[#9b8f7e]">${p.effectFn(baseRk)}</p>
@@ -26660,34 +26685,34 @@
                   const [rk0, rk1, rk2, rk3, rk4, rk5] = b.priSkills || [0, 0, 0, 0, 0, 0];
                   const secPts = Math.min(24, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0));
                   const pRowHere = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery)[p.branch === 'B' ? 'B' : (p.branch === 'A' ? 'A' : curDoc)];
-                  const main1Name = curDoc === 'B' ? ovB.aoe.name : baseKitA.skills.chain_light.name;
-                  const main2Name = curDoc === 'B' ? ovB.single.name : baseKitA.skills.light_bolt.name;
                   if (p.idx === 0) {
-                    return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">🔗 协同输出(仅基础点)：每级为本线双主攻与【${utilSk1.name}】+0.8% 协同（当前已提供 <strong>+${(rk0 * 0.8).toFixed(1)}%</strong>）</div>`;
+                    return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">🔗 协同输出(仅基础点)：每级为当前路线双主攻与【${utilSk1.name}】+0.8% 协同（当前已提供 <strong>+${(rk0 * 0.8).toFixed(1)}%</strong>）</div>`;
                   }
                   if (p.idx === 1) {
                     const mainPts = curDoc === 'B' ? (rk4 + rk5) : (rk2 + rk3);
                     const recvPct = rk0 * 0.8 + mainPts * 1.2;
-                    return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">🔗 双向协同：受【${utilSk0.name}+双主攻】基础点加成 <strong>+${recvPct.toFixed(1)}%</strong> ｜ 已为双主攻提供 <strong>+${(rk1 * 1.1).toFixed(1)}%</strong> (+1.1%/级)</div>`;
+                    return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">🔗 双向协同：受【${utilSk0.name}+当前双主攻】基础点加成 <strong>+${recvPct.toFixed(1)}%</strong> ｜ 已为双主攻提供 <strong>+${(rk1 * 1.1).toFixed(1)}%</strong> (+1.1%/级)</div>`;
                   }
                   const isBNode = p.branch === 'B';
                   const isAoeNode = p.idx === 2 || p.idx === 4;
                   const mateName = isBNode ? (isAoeNode ? ovB.single.name : ovB.aoe.name) : (isAoeNode ? baseKitA.skills.light_bolt.name : baseKitA.skills.chain_light.name);
+                  if (!branchActive) {
+                    const mateSlopePreview = (isAoeNode ? pRowHere[1] : pRowHere[3]) * 100;
+                    return `<div class="mt-1 px-2 py-1 rounded bg-[#14110f] border border-[#2b241d] text-[10px] mono-num text-stone-400 leading-snug">🔒 切换至【路线${p.branch}】后解锁加点：与【${mateName.split('·')[0]}】享 +${mateSlopePreview.toFixed(1)}%/级互协 + 机制双技最高 +38%</div>`;
+                  }
                   const mateRk = isBNode ? (isAoeNode ? rk5 : rk4) : (isAoeNode ? rk3 : rk2);
                   const mateSlope = isAoeNode ? pRowHere[1] : pRowHere[3];
                   const mateBonus = mateRk * mateSlope * 100;
                   const utilBonus = (rk0 * 0.8 + rk1 * 1.1);
-                  const crossPts = isBNode ? (rk2 + rk3) : (rk4 + rk5);
-                  const crossBonus = crossPts * pRowHere[4] * 100;
                   const secBonus = secPts * ((isAoeNode ? synProf.secAoePerPt : synProf.secSinPerPt) + (synProf.resonance.isSameType ? 0.0075 : 0.0055)) * 100;
-                  return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">🔗 获协拆解：【${mateName.split('·')[0]}】+${mateBonus.toFixed(1)}% · 机制双技 +${utilBonus.toFixed(1)}%${crossBonus > 0 ? ` · 跨分支 +${crossBonus.toFixed(1)}%` : ''} · 副修${synProf.resonance.isSameType ? '同系' : '异系'} +${secBonus.toFixed(1)}%</div>`;
+                  return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">🔗 获协拆解：【${mateName.split('·')[0]}】+${mateBonus.toFixed(1)}% · 机制双技 +${utilBonus.toFixed(1)}% · 副修${synProf.resonance.isSameType ? '同系' : '异系'} +${secBonus.toFixed(1)}%</div>`;
                 })()}
               </div>
               <div class="flex items-center justify-between pt-1.5 border-t border-[#241e18] mono-num">
-                <span class="text-[10px] text-[#857968]">${baseRk >= 20 ? '★ 已达基础满级' : '可投入技能点'}</span>
+                <span class="text-[10px] ${branchActive ? 'text-[#857968]' : 'text-stone-500'}">${!branchActive ? `🔒 路线${p.branch}专属 (${priDocLocked ? '需洗点后改选' : `先在上方切至路线${p.branch}`})` : (baseRk >= 20 ? '★ 已达基础满级' : '可投入技能点')}</span>
                 <div class="flex items-center gap-1">
-                  <button type="button" data-alloc-skill="pri" data-skill-idx="${p.idx}" data-alloc-amt="1" ${pools.unspentSkill < 1 || baseRk >= 20 ? 'disabled' : ''} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-30">+1</button>
-                  <button type="button" data-alloc-skill="pri" data-skill-idx="${p.idx}" data-alloc-amt="5" ${pools.unspentSkill < 1 || baseRk >= 20 ? 'disabled' : ''} class="ruin-btn px-2 py-0.5 text-xs disabled:opacity-30">+5</button>
+                  <button type="button" data-alloc-skill="pri" data-skill-idx="${p.idx}" data-alloc-amt="1" ${disablePriBtn ? 'disabled' : ''} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed">+1</button>
+                  <button type="button" data-alloc-skill="pri" data-skill-idx="${p.idx}" data-alloc-amt="5" ${disablePriBtn ? 'disabled' : ''} class="ruin-btn px-2 py-0.5 text-xs disabled:opacity-25 disabled:cursor-not-allowed">+5</button>
                 </div>
               </div>
             </div>
