@@ -186,6 +186,21 @@ export const ChronicleStageOverlayRenderer: any = {
         ctx.stroke();
         ctx.restore();
       }
+      // v65 脚下【审判官封印阵 (Inquisitor Seal)】：双层金色八芒圣印护阵
+      if ((c.inquisitorSealTicks || 0) > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(heroAnchorX, heroAnchorY + 2, 30 + Math.sin(RealStageBridge.frameSeq * 0.14) * 2, 9.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(heroAnchorX, heroAnchorY + 2, 19, 6.0, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       if ((c.arrowRainTicks || 0) > 0 && RealStageBridge.liveEnemyPositions && RealStageBridge.liveEnemyPositions.length > 0) {
         const liveEns = RealStageBridge.liveEnemyPositions;
         const isJavStorm = sl?.primaryMastery === 'valkyrie_ranger' && docLive === 'B';
@@ -949,7 +964,8 @@ export const RealStageBridge: any = {
       // 1) 主手兵刃与远程武器细分（彻底消除连枷显剑、标枪/重弩显弓、骨杖/兽神槌显法球、战枪显镰刀错配！）
       if (bid === 'wrist_blade' || bid === 'greater_talons' || bid === 'runic_talons' || bid === 'katar_phoenix_talon') return 'eq_katar_claw';
       if (bid === 'titan_matriarch_jav') return 'eq_javelin_spear';
-      if (bid === 'repeater_xbow') return 'eq_crossbow';
+      if (bid === 'repeater_xbow' || bid === 'inquisitor_hand_xbow' || bid === 'purifier_twin_repeater') return 'eq_crossbow';
+      if (bid === 'primal_thunder_halberd') return 'eq_polearm_axe';
       if (b.subType === 'bow') return 'eq_bow_jav';
       if (bid === 'oaken_wand') return 'eq_necro_wand';
       if (bid === 'elder_feral_staff') return 'eq_feral_maul_staff';
@@ -3858,7 +3874,11 @@ export const RealStageBridge: any = {
       valkyrie_ranger:   doc === 'B' ? [118, 198, 255] : [250, 204, 104],
       primal_druid:      doc === 'B' ? [94, 224, 128] : [132, 228, 196]
     };
-    const [cr, cg, cb] = masteryPalette[mKey] || [220, 185, 110];
+    const liveDmgProf = typeof getActiveDamageProfile === 'function' ? getActiveDamageProfile() : null;
+    const convRgb = liveDmgProf && (liveDmgProf as any).convertedFromPhys
+      ? (liveDmgProf.elem === 'cold' ? [56, 189, 248] : (liveDmgProf.elem === 'poison' ? [163, 230, 53] : [251, 113, 36]))
+      : null;
+    const [cr, cg, cb] = convRgb || masteryPalette[mKey] || [220, 185, 110];
     const rgbStr = `${cr},${cg},${cb}`;
 
     // 施法/增益起手脚下局部几何星环（克制半径 75px 点光源，绝不照亮全屏）

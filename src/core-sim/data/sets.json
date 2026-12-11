@@ -1638,6 +1638,334 @@
           ]
         }
       ]
+    },
+    {
+      "id": "set_inf_blade",
+      "setId": "gd_infiltrator_pact",
+      "name": "渗透者的寒霜夜刃",
+      "baseId": "phase_blade",
+      "qlvl": 76,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "increased_attack_speed",
+          25,
+          25
+        ],
+        [
+          "enhanced_damage_pct",
+          230,
+          230
+        ],
+        [
+          "cold_resist",
+          35,
+          35
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +20% 致命暴击 · 无法冰冻",
+          "stats": [
+            [
+              "crit_deadly_pct",
+              20
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_inf_veil",
+      "setId": "gd_infiltrator_pact",
+      "name": "渗透者的凛冬面甲",
+      "baseId": "diadem",
+      "qlvl": 76,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "all_resistances",
+          25,
+          25
+        ],
+        [
+          "dexterity",
+          20,
+          20
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +12% 物免 · +80 生命",
+          "stats": [
+            [
+              "damage_reduced_pct",
+              12
+            ],
+            [
+              "max_life",
+              80
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_warder_halberd",
+      "setId": "gd_warder_pact",
+      "name": "守望者的原初雷霆戟",
+      "baseId": "primal_thunder_halberd",
+      "qlvl": 78,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "increased_attack_speed",
+          25,
+          25
+        ],
+        [
+          "enhanced_damage_pct",
+          275,
+          275
+        ],
+        [
+          "crushing_blow_pct",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +35% 兽群构装统御 · +8% 吸血",
+          "stats": [
+            [
+              "summon_pack_power_pct",
+              35
+            ],
+            [
+              "life_leech_pct",
+              8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_warder_plate",
+      "setId": "gd_warder_pact",
+      "name": "守望者的巨兽图腾铠",
+      "baseId": "archon_plate",
+      "qlvl": 78,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "enhanced_defense_pct",
+          200,
+          200
+        ],
+        [
+          "all_resistances",
+          30,
+          30
+        ],
+        [
+          "max_life",
+          140,
+          140
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +30% 打击恢复 · 无法冰冻",
+          "stats": [
+            [
+              "faster_hit_recovery",
+              30
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_purifier_xbow1",
+      "setId": "gd_purifier_pact",
+      "name": "净罪官的烈焰连发手弩",
+      "baseId": "purifier_twin_repeater",
+      "qlvl": 77,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "increased_attack_speed",
+          25,
+          25
+        ],
+        [
+          "enhanced_damage_pct",
+          235,
+          235
+        ],
+        [
+          "life_leech_pct",
+          7,
+          7
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: -15% 敌抗穿透 · +20% 致命暴击",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              15
+            ],
+            [
+              "crit_deadly_pct",
+              20
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_purifier_amulet",
+      "setId": "gd_purifier_pact",
+      "name": "净罪官的审判圣印徽",
+      "baseId": "amulet_base",
+      "qlvl": 77,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "all_resistances",
+          22,
+          22
+        ],
+        [
+          "max_life",
+          95,
+          95
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +10% 物免 · 无法冰冻",
+          "stats": [
+            [
+              "damage_reduced_pct",
+              10
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_cab_wand",
+      "setId": "gd_cabalist_pact",
+      "name": "秘仪师的汲魂骨杖",
+      "baseId": "oaken_wand",
+      "qlvl": 76,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          25,
+          25
+        ],
+        [
+          "max_mana",
+          110,
+          110
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +25% 奥术超频 · +100 生命",
+          "stats": [
+            [
+              "arcane_overclock_pct",
+              25
+            ],
+            [
+              "max_life",
+              100
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_cab_trophy",
+      "setId": "gd_cabalist_pact",
+      "name": "秘仪师的鲜血圣匣",
+      "baseId": "cantor_trophy",
+      "qlvl": 76,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "all_resistances",
+          28,
+          28
+        ],
+        [
+          "max_life",
+          110,
+          110
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "2件共鸣绿字: +12% 物免 · +35% 回蓝",
+          "stats": [
+            [
+              "damage_reduced_pct",
+              12
+            ],
+            [
+              "mana_regen_pct",
+              35
+            ]
+          ]
+        }
+      ]
     }
   ],
   "TAL_RASHA_GLOBAL_TIERS": [
@@ -2451,6 +2779,162 @@
           ]
         }
       }
+    },
+    "gd_infiltrator_pact": {
+      "id": "gd_infiltrator_pact",
+      "mastery": null,
+      "name": "夜刃渗透者之契 (2件双职契约套 · 冰冷双持×凛冬破抗)",
+      "fullPieces": 2,
+      "poolCount": 2,
+      "tiers": [
+        {
+          "req": 2,
+          "isFullAura": true,
+          "label": "★2件双职满套【冰冷双持渗透者】: ★100%物理转冰冷 · +2所有技能 · +30%攻速 · -22%敌抗穿透 · 击中28%冰封球！",
+          "stats": [
+            [
+              "convert_phys_to_cold",
+              100
+            ],
+            [
+              "all_skills",
+              2
+            ],
+            [
+              "increased_attack_speed",
+              30
+            ],
+            [
+              "enemy_light_res_pierce",
+              22
+            ],
+            [
+              "proc_frozen_orb_on_hit",
+              28
+            ]
+          ]
+        }
+      ]
+    },
+    "gd_warder_pact": {
+      "id": "gd_warder_pact",
+      "mastery": null,
+      "name": "原初守望者之契 (2件双职契约套 · 萨满雷霆重武×铁律血铠)",
+      "fullPieces": 2,
+      "poolCount": 2,
+      "tiers": [
+        {
+          "req": 2,
+          "isFullAura": true,
+          "label": "★2件双职满套【原初雷霆守望者】: ★双手100%触发原初雷怒链 · +2所有技能 · +35%攻速 · +260生命 · +15%物免 · -22%敌电抗！",
+          "stats": [
+            [
+              "proc_primal_strike_pct",
+              100
+            ],
+            [
+              "all_skills",
+              2
+            ],
+            [
+              "increased_attack_speed",
+              35
+            ],
+            [
+              "max_life",
+              260
+            ],
+            [
+              "damage_reduced_pct",
+              15
+            ],
+            [
+              "enemy_light_res_pierce",
+              22
+            ]
+          ]
+        }
+      ]
+    },
+    "gd_purifier_pact": {
+      "id": "gd_purifier_pact",
+      "mastery": null,
+      "name": "净罪审判官之契 (2件双职契约套 · 双弩爆破×审判封印阵)",
+      "fullPieces": 2,
+      "poolCount": 2,
+      "tiers": [
+        {
+          "req": 2,
+          "isFullAura": true,
+          "label": "★2件双职满套【双弩净罪审判官】: ★展开脚下审判封印减伤阵 · +42% WPS爆裂火雷弹 · +2所有技能 · +30%攻速 · +30%全抗！",
+          "stats": [
+            [
+              "inquisitor_seal_lvl",
+              1
+            ],
+            [
+              "wps_explosive_rounds_pct",
+              42
+            ],
+            [
+              "all_skills",
+              2
+            ],
+            [
+              "increased_attack_speed",
+              30
+            ],
+            [
+              "pierce_arrow_pct",
+              25
+            ],
+            [
+              "all_resistances",
+              30
+            ]
+          ]
+        }
+      ]
+    },
+    "gd_cabalist_pact": {
+      "id": "gd_cabalist_pact",
+      "mastery": null,
+      "name": "鲜血秘仪师之契 (2件双职契约套 · 死灵虚空法吸×召唤咒术)",
+      "fullPieces": 2,
+      "poolCount": 2,
+      "tiers": [
+        {
+          "req": 2,
+          "isFullAura": true,
+          "label": "★2件双职满套【鲜血虹吸秘仪师】: ★+20%法术伤害吸血(法坦站桩) · +3所有技能 · +30% FCR · +40%构装召唤统御 · -20%敌抗穿透！",
+          "stats": [
+            [
+              "spell_vamp_pct",
+              20
+            ],
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "faster_cast_rate",
+              30
+            ],
+            [
+              "summon_pack_power_pct",
+              40
+            ],
+            [
+              "enemy_light_res_pierce",
+              20
+            ],
+            [
+              "proc_bonespear_on_cast",
+              30
+            ]
+          ]
+        }
+      ]
     }
   }
 }

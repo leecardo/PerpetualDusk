@@ -113,11 +113,11 @@ assert.strictEqual(typeof pureNodeGlobal.window, 'undefined', 'window is strictl
 assert.strictEqual(typeof pureNodeGlobal.document, 'undefined', 'document is strictly undefined');
 
 // Verify JSON data table counts
-assert.strictEqual(Object.keys(CoreSim.BASES).length, 79, '79 Bases loaded from bases.json');
+assert.strictEqual(Object.keys(CoreSim.BASES).length, 82, '82 Bases loaded from bases.json');
 assert.strictEqual(CoreSim.RUNES.length, 33, '33 Runes loaded from runes.json');
-assert.strictEqual(CoreSim.RUNEWORDS.length, 41, '41 Runewords loaded from runewords.json');
-assert.strictEqual(CoreSim.SET_ITEMS.length, 40, '40 Set items loaded from sets.json');
-assert.strictEqual(CoreSim.HORADRIC_JEWELS.length, 14, '14 Jewels loaded from jewels.json');
+assert.strictEqual(CoreSim.RUNEWORDS.length, 44, '44 Runewords loaded from runewords.json');
+assert.strictEqual(CoreSim.SET_ITEMS.length, 48, '48 Set items loaded from sets.json');
+assert.strictEqual(CoreSim.HORADRIC_JEWELS.length, 17, '17 Jewels loaded from jewels.json');
 assert.strictEqual(Object.keys(CoreSim.KEYSTONE_MAP).length, 56, '56 Dual-class keystones loaded from masteries.json');
 
 // Verify MemoryStorageAdapter, TauriFsCloudStorageAdapter, and MiniGameStorageAdapter

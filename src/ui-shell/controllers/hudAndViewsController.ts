@@ -18,7 +18,7 @@ import {
   getActiveMasteryKit, getDynamicGambitLabel, calcMasteryActionFrames,
   getMobilityProfile, isItemIndestructible, getUsedSocketCount,
   resolveSocketedJewelLabel, formatAllowedClassesLabel, getItemAllowedClasses,
-  CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
+  CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid
@@ -55,6 +55,7 @@ export function showToast(text, tone = 'info') {
 
 export function qualityCssClass(item) {
   if (!item) return 'text-stone-400';
+  if (item.isMonsterInfrequent) return 'text-lime-300 font-bold';
   if (item.activeRunewordId) return 'q-unique';
   return 'q-' + item.quality;
 }
@@ -251,7 +252,7 @@ export function renderBattleDynamic() {
     </div>
     <div>
       <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[10px] text-stone-400 mono-num mb-0.5">
-        <span>防御 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (闪避${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` · 盾格挡${heroStats.shield_block_pct}%` : (heroStats.weapon_block_pct ? ` · <strong class="text-amber-200">${heroStats.dual_wield_mode === 'dual_claw' ? '双爪格挡' : '双刃招架'}${heroStats.weapon_block_pct}%</strong>` : '')} · 物免${heroStats.damage_reduced_pct || 0}%)</span>
+        <span>防御 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (闪避${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` · 盾格挡${heroStats.shield_block_pct}%` : (heroStats.weapon_block_pct ? ` · <strong class="text-amber-200">${heroStats.dual_wield_mode === 'dual_claw' ? '双爪格挡' : (heroStats.dual_wield_mode === 'dual_xbow' ? '双弩侧闪' : '双刃招架')}${heroStats.weapon_block_pct}%</strong>` : '')}${heroStats.rata_flat_damage ? ` · <strong class="text-amber-300">🛡RATA+${heroStats.rata_flat_damage}</strong>` : ''}${heroStats.spell_vamp_pct ? ` · <strong class="text-rose-300">🩸法吸${heroStats.spell_vamp_pct}%</strong>` : ''}${(c.inquisitorSealTicks || 0) > 0 ? ` · <strong class="text-amber-200">🔯审判阵${(c.inquisitorSealTicks / 25).toFixed(0)}s</strong>` : ''} · 物免${heroStats.damage_reduced_pct || 0}%)</span>
         <span>
           <span class="${heroStats.lightning_resist < 25 ? 'text-red-400 font-bold' : 'text-sky-300'}">电${heroStats.lightning_resist}%</span> ·
           <span class="${heroStats.fire_resist < 25 ? 'text-red-400 font-bold' : 'text-orange-300'}">火${heroStats.fire_resist}%</span> ·
@@ -453,7 +454,7 @@ export function renderInventoryView() {
   const slotNames = {
     weapon: `主手武器 [${setTagCur}]`,
     shield: (Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === 'weapon')
-      ? `${CLAW_BASE_IDS.includes(Game.equipped.shield.baseId) ? '副手双爪' : '副手双持'} [${setTagCur}]`
+      ? `${CLAW_BASE_IDS.includes(Game.equipped.shield.baseId) ? '副手双爪' : (HAND_XBOW_BASE_IDS.includes(Game.equipped.shield.baseId) ? '副手双弩' : '副手双持')} [${setTagCur}]`
       : `副手护具 [${setTagCur}]`,
     alt_weapon: `II套副武 [${setTagAlt}]`,
     alt_shield: (Game.equipped.alt_shield && BASES[Game.equipped.alt_shield.baseId]?.slot === 'weapon')
@@ -960,6 +961,8 @@ export function renderItemInspector() {
         actions.push(`<button type="button" data-act="equip_offhand_claw" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-teal-900/90 hover:bg-teal-800 border border-teal-400/70 text-teal-100" title="夜帷刺客专属特权：将第二把刺客腕爪装备至副手槽组成双持双爪（享副爪55%白字合击 + 16%攻速 + 44%~60%十字双爪格挡！）">🗡 装备副手双爪</button>`);
       } else if (WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.getActiveSlot()?.primaryMastery === 'zealot_penitent') {
         actions.push(`<button type="button" data-act="equip_offhand_dual" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-orange-900/90 hover:bg-orange-800 border border-amber-400/75 text-amber-100" title="荆棘苦修者(亚瑞特狂战)专属特权：将单手剑/连枷/巨神之刃装备至副手槽组成双持（享副手55%白字合击 + 20%狂乱攻速 + 28%~42%双刃招架！）">⚔ 装备副手双持</button>`);
+      } else if (HAND_XBOW_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.getActiveSlot()?.primaryMastery === 'valkyrie_ranger') {
+        actions.push(`<button type="button" data-act="equip_offhand_dual" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-900/90 hover:bg-amber-800 border border-yellow-400/75 text-yellow-100" title="朔风游侠(净罪枪手)专属特权：将第二把单手机括手弩装备至副手槽组成双持连弩（享副弩55%白字合击 + 22%连发攻速 + 18%穿刺 + 叠加WPS爆裂火雷弹！）">🏹 装备副手双弩</button>`);
       }
       if (base.slot === 'weapon' || base.slot === 'shield') {
         actions.push(`<button type="button" data-act="equip_alt_swap" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-950/90 hover:bg-amber-900 border border-amber-500/60 text-amber-200" title="放入后台副手套装栏（若放入战争召唤CTA+精神盾，无需切枪即可常驻生效战斗体制BO！）">挂入副手II栏(CTA)</button>`);

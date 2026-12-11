@@ -1114,6 +1114,51 @@
       ],
       "maxSoc": 4,
       "canEth": true
+    },
+    "primal_thunder_halberd": {
+      "id": "primal_thunder_halberd",
+      "name": "太古雷霆战戟 (双手原初重武)",
+      "slot": "weapon",
+      "subType": "mace",
+      "qlvl": 76,
+      "magicLvl": 0,
+      "baseDamage": [
+        74,
+        172
+      ],
+      "wsm": 5,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "inquisitor_hand_xbow": {
+      "id": "inquisitor_hand_xbow",
+      "name": "审判官机括手弩 (单手双持轻弩)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 42,
+      "magicLvl": 0,
+      "baseDamage": [
+        26,
+        68
+      ],
+      "wsm": -20,
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "purifier_twin_repeater": {
+      "id": "purifier_twin_repeater",
+      "name": "净罪连发手弩 (精华双持神弩)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 78,
+      "magicLvl": 0,
+      "baseDamage": [
+        46,
+        108
+      ],
+      "wsm": -25,
+      "maxSoc": 3,
+      "canEth": false
     }
   },
   "CLAW_BASE_IDS": [
@@ -1214,12 +1259,55 @@
     "worldtree_fetish": [
       "necrotic_artifice",
       "primal_druid"
+    ],
+    "inquisitor_hand_xbow": [
+      "valkyrie_ranger"
+    ],
+    "purifier_twin_repeater": [
+      "valkyrie_ranger"
     ]
   },
   "ITEM_CLASS_RESTRICTION_OVERRIDES": {
     "uniq_naj_tele_staff": null,
     "set_nat_core": [
       "shadow_assassin"
+    ],
+    "uniq_thornwall_bastion": [
+      "holy_crusader",
+      "zealot_penitent"
+    ],
+    "uniq_bloodsigil_codex": [
+      "necrotic_artifice",
+      "horadric_arcanist",
+      "storm_sorcery",
+      "primal_druid"
+    ],
+    "mi_andariel_venomblade": [
+      "zealot_penitent",
+      "shadow_assassin"
+    ],
+    "mi_mephisto_stormpelt": [
+      "primal_druid",
+      "storm_sorcery"
+    ],
+    "mi_diablo_hellfire_xbow": [
+      "valkyrie_ranger",
+      "shadow_assassin"
+    ],
+    "mi_baal_void_orb": [
+      "horadric_arcanist",
+      "storm_sorcery",
+      "necrotic_artifice"
+    ],
+    "set_cab_wand": [
+      "necrotic_artifice",
+      "horadric_arcanist",
+      "storm_sorcery"
+    ],
+    "set_cab_trophy": [
+      "necrotic_artifice",
+      "horadric_arcanist",
+      "storm_sorcery"
     ]
   },
   "BASE_TIER_UPGRADE_CHAIN": {
@@ -1418,6 +1506,10 @@
     "templar_coat_merc": {
       "to": "merc_archon",
       "stage": 2
+    },
+    "inquisitor_hand_xbow": {
+      "to": "purifier_twin_repeater",
+      "stage": 2
     }
   },
   "WARRIOR_DUAL_WIELD_BASE_IDS": [
@@ -1428,5 +1520,9 @@
     "colossus_blade",
     "flail",
     "knout"
+  ],
+  "HAND_XBOW_BASE_IDS": [
+    "inquisitor_hand_xbow",
+    "purifier_twin_repeater"
   ]
 }

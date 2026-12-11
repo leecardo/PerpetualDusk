@@ -6,7 +6,7 @@ import { h, renderToString } from '../jsx-runtime';
 import { MercEquipDiffCard } from '../components/MercEquipDiffCard';
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, HORADRIC_JEWELS, JEWEL_MAP,
-  CLAW_BASE_IDS, isOffhandDualWieldEligible, formatStatLine, matchesRunewordBase
+  CLAW_BASE_IDS, HAND_XBOW_BASE_IDS, isOffhandDualWieldEligible, formatStatLine, matchesRunewordBase
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
@@ -342,7 +342,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   buildHeroSingleSlotDiffCard(item, slot, titlePrefix = '主角同部位已穿戴') {
     const cur = Game.equipped[slot];
     if (!cur) {
-      return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ 主角换装预览：当前【${slot}】槽位空置可直接穿戴，全部词缀为纯正向净增益</div>`;
+      return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ ${titlePrefix}（【${slot}】空置）：可直接穿戴，全部词缀为纯正向净增益</div>`;
     }
     const curBase = BASES[cur.baseId] || { name: '' };
     const curMetric = cur.weaponDamage ? `武器伤 ${cur.weaponDamage[0]}-${cur.weaponDamage[1]}` : (cur.defense ? `防御 ${cur.defense}` : curBase.name);
@@ -389,7 +389,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const activePri = activeSl ? activeSl.primaryMastery : '';
     const canOffhandDw = slot === 'weapon' && isOffhandDualWieldEligible(item.baseId, activePri);
     const offhandDiffHtml = canOffhandDw
-      ? this.buildHeroSingleSlotDiffCard(item, 'shield', CLAW_BASE_IDS.includes(item.baseId) ? '副手双爪槽在穿' : '副手双持槽在穿')
+      ? this.buildHeroSingleSlotDiffCard(item, 'shield', CLAW_BASE_IDS.includes(item.baseId) ? '副手双爪槽在穿' : (HAND_XBOW_BASE_IDS.includes(item.baseId) ? '副手双弩槽在穿' : '副手双持槽在穿'))
       : '';
     const mercTargetSlot = typeof getMercTargetSlotForHeroGear === 'function' ? getMercTargetSlotForHeroGear(item) : null;
     const mercDiffHtml = mercTargetSlot ? this.buildMercEquipDiffHtml(item, mercTargetSlot, '授予随从换装对比') : '';

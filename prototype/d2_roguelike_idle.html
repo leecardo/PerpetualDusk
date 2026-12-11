@@ -1431,6 +1431,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     ELITE_BASE_UPGRADE_MAP: () => ELITE_BASE_UPGRADE_MAP,
     Game: () => Game,
     GheedGambleRuntime: () => GheedGambleRuntime,
+    HAND_XBOW_BASE_IDS: () => HAND_XBOW_BASE_IDS,
     HORADRIC_JEWELS: () => HORADRIC_JEWELS,
     HeadlessEventLog: () => HeadlessEventLog,
     ITEM_CLASS_RESTRICTION_OVERRIDES: () => ITEM_CLASS_RESTRICTION_OVERRIDES,
@@ -1530,7 +1531,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     formatAllowedClassesLabel: () => formatAllowedClassesLabel,
     formatSecondaryPassiveLiveLine: () => formatSecondaryPassiveLiveLine,
     formatStatLine: () => formatStatLine,
-    getActiveDamageProfile: () => getActiveDamageProfile2,
+    getActiveDamageProfile: () => getActiveDamageProfile3,
     getActiveDifficultySpec: () => getActiveDifficultySpec,
     getActiveDoctrineCode: () => getActiveDoctrineCode2,
     getActiveMasteryKey: () => getActiveMasteryKey2,
@@ -1543,6 +1544,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     getDynamicGambitLabel: () => getDynamicGambitLabel,
     getEffectiveHeroSkillBonus: () => getEffectiveHeroSkillBonus,
     getEligibleEliteUpgradeBaseId: () => getEligibleEliteUpgradeBaseId,
+    getEquippedConversionElem: () => getEquippedConversionElem,
     getGrailBonuses: () => getGrailBonuses,
     getHeroAggregatedStats: () => getHeroAggregatedStats,
     getItemAllowedClasses: () => getItemAllowedClasses2,
@@ -3030,6 +3032,51 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         ],
         maxSoc: 4,
         canEth: true
+      },
+      primal_thunder_halberd: {
+        id: "primal_thunder_halberd",
+        name: "\u592A\u53E4\u96F7\u9706\u6218\u621F (\u53CC\u624B\u539F\u521D\u91CD\u6B66)",
+        slot: "weapon",
+        subType: "mace",
+        qlvl: 76,
+        magicLvl: 0,
+        baseDamage: [
+          74,
+          172
+        ],
+        wsm: 5,
+        maxSoc: 4,
+        canEth: true
+      },
+      inquisitor_hand_xbow: {
+        id: "inquisitor_hand_xbow",
+        name: "\u5BA1\u5224\u5B98\u673A\u62EC\u624B\u5F29 (\u5355\u624B\u53CC\u6301\u8F7B\u5F29)",
+        slot: "weapon",
+        subType: "bow",
+        qlvl: 42,
+        magicLvl: 0,
+        baseDamage: [
+          26,
+          68
+        ],
+        wsm: -20,
+        maxSoc: 3,
+        canEth: false
+      },
+      purifier_twin_repeater: {
+        id: "purifier_twin_repeater",
+        name: "\u51C0\u7F6A\u8FDE\u53D1\u624B\u5F29 (\u7CBE\u534E\u53CC\u6301\u795E\u5F29)",
+        slot: "weapon",
+        subType: "bow",
+        qlvl: 78,
+        magicLvl: 0,
+        baseDamage: [
+          46,
+          108
+        ],
+        wsm: -25,
+        maxSoc: 3,
+        canEth: false
       }
     },
     CLAW_BASE_IDS: [
@@ -3130,12 +3177,55 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       worldtree_fetish: [
         "necrotic_artifice",
         "primal_druid"
+      ],
+      inquisitor_hand_xbow: [
+        "valkyrie_ranger"
+      ],
+      purifier_twin_repeater: [
+        "valkyrie_ranger"
       ]
     },
     ITEM_CLASS_RESTRICTION_OVERRIDES: {
       uniq_naj_tele_staff: null,
       set_nat_core: [
         "shadow_assassin"
+      ],
+      uniq_thornwall_bastion: [
+        "holy_crusader",
+        "zealot_penitent"
+      ],
+      uniq_bloodsigil_codex: [
+        "necrotic_artifice",
+        "horadric_arcanist",
+        "storm_sorcery",
+        "primal_druid"
+      ],
+      mi_andariel_venomblade: [
+        "zealot_penitent",
+        "shadow_assassin"
+      ],
+      mi_mephisto_stormpelt: [
+        "primal_druid",
+        "storm_sorcery"
+      ],
+      mi_diablo_hellfire_xbow: [
+        "valkyrie_ranger",
+        "shadow_assassin"
+      ],
+      mi_baal_void_orb: [
+        "horadric_arcanist",
+        "storm_sorcery",
+        "necrotic_artifice"
+      ],
+      set_cab_wand: [
+        "necrotic_artifice",
+        "horadric_arcanist",
+        "storm_sorcery"
+      ],
+      set_cab_trophy: [
+        "necrotic_artifice",
+        "horadric_arcanist",
+        "storm_sorcery"
       ]
     },
     BASE_TIER_UPGRADE_CHAIN: {
@@ -3334,6 +3424,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       templar_coat_merc: {
         to: "merc_archon",
         stage: 2
+      },
+      inquisitor_hand_xbow: {
+        to: "purifier_twin_repeater",
+        stage: 2
       }
     },
     WARRIOR_DUAL_WIELD_BASE_IDS: [
@@ -3344,6 +3438,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       "colossus_blade",
       "flail",
       "knout"
+    ],
+    HAND_XBOW_BASE_IDS: [
+      "inquisitor_hand_xbow",
+      "purifier_twin_repeater"
     ]
   };
 
@@ -5693,6 +5791,145 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           10
         ]
       ]
+    },
+    {
+      id: "rw_primal_tempest",
+      name: "\u539F\u521D\u96F7\u6012 (Primal Tempest \xB7 \u53CC\u624B\u539F\u521D\u6253\u51FB\u795E\u5175)",
+      desc: "4\u5B54\u53CC\u624B\u91CD\u6B66/\u9524\u6756/\u5200\u5251\uFF1A13# Shael + 22# Um + 28# Lo + 9# Ort (\u53CC\u624B\u653B\u51FB100%\u5F15\u7206\u539F\u521D\u96F7\u9706\u94FE / +35%\u653B\u901F / -20%\u654C\u7535\u6297 / +25%CB)",
+      allowedSubTypes: [
+        "mace",
+        "sword",
+        "polearm"
+      ],
+      seq: [
+        "rune_13_shael",
+        "rune_22_um",
+        "rune_28_lo",
+        "rune_09_ort"
+      ],
+      mods: [
+        [
+          "proc_primal_strike_pct",
+          100,
+          100
+        ],
+        [
+          "increased_attack_speed",
+          35,
+          35
+        ],
+        [
+          "enhanced_damage_pct",
+          280,
+          330
+        ],
+        [
+          "enemy_light_res_pierce",
+          20,
+          20
+        ],
+        [
+          "crushing_blow_pct",
+          25,
+          25
+        ],
+        [
+          "max_life",
+          180,
+          180
+        ]
+      ]
+    },
+    {
+      id: "rw_inquisitor_seal",
+      name: "\u51C0\u7F6A\u5723\u5370 (Purifier's Seal \xB7 \u53CC\u5F29\u5BA1\u5224\u5C01\u5370\u7B26\u8BED)",
+      desc: "3\u5B54\u624B\u5F29/\u5F13\u5F29\uFF1A13# Shael + 21# Pul + 11# Amn (\u811A\u4E0B\u5C55\u5F00\u5BA1\u5224\u5B98\u5C01\u5370\u51CF\u4F24\u9635 / 32% WPS\u7206\u88C2\u706B\u96F7\u5F39 / +28%\u653B\u901F / +20%\u5168\u6297)",
+      allowedSubTypes: [
+        "bow"
+      ],
+      seq: [
+        "rune_13_shael",
+        "rune_21_pul",
+        "rune_11_amn"
+      ],
+      mods: [
+        [
+          "inquisitor_seal_lvl",
+          1,
+          1
+        ],
+        [
+          "wps_explosive_rounds_pct",
+          32,
+          32
+        ],
+        [
+          "increased_attack_speed",
+          28,
+          28
+        ],
+        [
+          "enhanced_damage_pct",
+          210,
+          250
+        ],
+        [
+          "life_leech_pct",
+          7,
+          7
+        ],
+        [
+          "all_resistances",
+          20,
+          20
+        ]
+      ]
+    },
+    {
+      id: "rw_retaliation_bastion",
+      name: "\u8346\u68D8\u58C1\u5792 (Bastion of Thorns \xB7 \u53CD\u4F24\u8F6C\u653BRATA\u7B26\u8BED)",
+      desc: "3\u5B54\u76FE\u724C/\u80F8\u7532\uFF1A12# Sol + 22# Um + 18# Ko (\u260524%\u8346\u68D8\u62A4\u7532\u8F6C\u4E3B\u653BRATA / \u53D7\u51FB\u683C\u632150%\u795E\u5723\u65B0\u661F / +210%\u9632\u5FA1 / +12%\u7269\u514D / +28%\u5168\u6297)",
+      allowedSubTypes: [
+        "shield",
+        "body_armor"
+      ],
+      seq: [
+        "rune_12_sol",
+        "rune_22_um",
+        "rune_18_ko"
+      ],
+      mods: [
+        [
+          "rata_thorns_pct",
+          24,
+          24
+        ],
+        [
+          "proc_holy_nova_when_struck",
+          50,
+          50
+        ],
+        [
+          "enhanced_defense_pct",
+          190,
+          230
+        ],
+        [
+          "damage_reduced_pct",
+          12,
+          12
+        ],
+        [
+          "all_resistances",
+          28,
+          28
+        ],
+        [
+          "dexterity",
+          15,
+          15
+        ]
+      ]
     }
   ];
 
@@ -7649,6 +7886,487 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           130
         ]
       ]
+    },
+    {
+      id: "uniq_chillstrife_blade",
+      name: "\u971C\u88C2\u591C\u5203\xB7\u6E17\u900F\u8005\u5BD2\u661F\u5251 (\u51B0\u51B7\u53CC\u6301\u8F6C\u4F24\u795E\u5251)",
+      baseId: "phase_blade",
+      qlvl: 79,
+      mods: [
+        [
+          "convert_phys_to_cold",
+          100,
+          100
+        ],
+        [
+          "increased_attack_speed",
+          35,
+          35
+        ],
+        [
+          "enhanced_damage_pct",
+          240,
+          290
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          24
+        ],
+        [
+          "proc_frozen_orb_on_hit",
+          24,
+          24
+        ],
+        [
+          "cannot_be_frozen",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      id: "uniq_venomlash_talon",
+      name: "\u66FC\u9640\u7F57\xB7\u6BD2\u5F71\u53CC\u751F\u523A\u722A (\u6BD2\u9178\u6B66\u5B66\u8F6C\u4F24\u4E13\u6B66)",
+      baseId: "katar_phoenix_talon",
+      qlvl: 80,
+      mods: [
+        [
+          "convert_to_poison",
+          100,
+          100
+        ],
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          30
+        ],
+        [
+          "enhanced_damage_pct",
+          220,
+          270
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          25
+        ],
+        [
+          "proc_poison_nova_on_kill",
+          45,
+          45
+        ]
+      ]
+    },
+    {
+      id: "uniq_oathfire_greatsword",
+      name: "\u708E\u8A93\u5BA1\u5224\xB7\u5B88\u8A93\u8005\u70BD\u7130\u91CD\u5251 (\u70C8\u7130\u65CB\u98CE\u8F6C\u4F24\u91CD\u5251)",
+      baseId: "colossus_blade",
+      qlvl: 82,
+      mods: [
+        [
+          "convert_phys_to_fire",
+          100,
+          100
+        ],
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "increased_attack_speed",
+          35,
+          35
+        ],
+        [
+          "enhanced_damage_pct",
+          280,
+          340
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          24
+        ],
+        [
+          "proc_firestorm_on_hit",
+          32,
+          32
+        ]
+      ]
+    },
+    {
+      id: "uniq_ultos_stormmaul",
+      name: "\u4E4C\u5C14\u6258\u65AF\u7684\u98CE\u66B4\u56FE\u817E\u6218\u621F (\u53CC\u624B\u539F\u521D\u96F7\u9706\u795E\u5175)",
+      baseId: "primal_thunder_halberd",
+      qlvl: 83,
+      mods: [
+        [
+          "proc_primal_strike_pct",
+          100,
+          100
+        ],
+        [
+          "all_skills",
+          3,
+          3
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          35
+        ],
+        [
+          "enhanced_damage_pct",
+          290,
+          350
+        ],
+        [
+          "enemy_light_res_pierce",
+          22,
+          28
+        ],
+        [
+          "holy_shock_aura_lvl",
+          15,
+          15
+        ],
+        [
+          "max_life",
+          240,
+          240
+        ]
+      ]
+    },
+    {
+      id: "uniq_dagallon_purifier",
+      name: "\u8FBE\u52A0\u9686\u7684\u51C0\u7F6A\u70C8\u7130\u624B\u5F29 (\u53CC\u6301\u5BA1\u5224\u7206\u7834\u4E13\u6B66)",
+      baseId: "purifier_twin_repeater",
+      qlvl: 81,
+      mods: [
+        [
+          "inquisitor_seal_lvl",
+          1,
+          1
+        ],
+        [
+          "wps_explosive_rounds_pct",
+          38,
+          38
+        ],
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          30
+        ],
+        [
+          "enhanced_damage_pct",
+          235,
+          280
+        ],
+        [
+          "enemy_light_res_pierce",
+          15,
+          20
+        ]
+      ]
+    },
+    {
+      id: "uniq_thornwall_bastion",
+      name: "\u9A6C\u5C14\u79D1\u592B\u7684\u8346\u68D8\u94C1\u58C1\u5723\u76FE (\u53CD\u4F24\u6218\u9886RATA\u795E\u76FE)",
+      baseId: "zakarum_shield",
+      qlvl: 82,
+      mods: [
+        [
+          "rata_thorns_pct",
+          32,
+          32
+        ],
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "enhanced_defense_pct",
+          180,
+          230
+        ],
+        [
+          "shield_block_bonus_pct",
+          30,
+          30
+        ],
+        [
+          "proc_holy_nova_when_struck",
+          65,
+          65
+        ],
+        [
+          "proc_poison_nova_when_struck",
+          35,
+          35
+        ],
+        [
+          "damage_reduced_pct",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      id: "uniq_bloodsigil_codex",
+      name: "\u9C9C\u8840\u76DB\u5BB4\xB7\u865A\u7A7A\u8679\u5438\u79D8\u5178 (\u6D3B\u529B\u6CD5\u5438\u7AD9\u6869\u526F\u624B)",
+      baseId: "cantor_trophy",
+      qlvl: 79,
+      mods: [
+        [
+          "spell_vamp_pct",
+          18,
+          22
+        ],
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          25,
+          25
+        ],
+        [
+          "enemy_light_res_pierce",
+          15,
+          20
+        ],
+        [
+          "max_life",
+          130,
+          170
+        ],
+        [
+          "all_resistances",
+          24,
+          30
+        ]
+      ]
+    },
+    {
+      id: "mi_andariel_venomblade",
+      name: "\u3010\u7279\u7EFFMI\u3011\u5B89\u8FBE\u5229\u5C14\u7684\u8680\u9AA8\u6BD2\u7259\u94FE\u5203",
+      baseId: "penitent_chainblade",
+      qlvl: 72,
+      isMonsterInfrequent: true,
+      miBossAct: 1,
+      miBossName: "\u5B89\u8FBE\u5229\u5C14",
+      mods: [
+        [
+          "convert_to_poison",
+          100,
+          100
+        ],
+        [
+          "mi_venom_whirl_nova",
+          1,
+          1
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          35
+        ],
+        [
+          "enhanced_damage_pct",
+          230,
+          275
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          24
+        ],
+        [
+          "life_leech_pct",
+          9,
+          12
+        ]
+      ]
+    },
+    {
+      id: "mi_duriel_frostcarapace",
+      name: "\u3010\u7279\u7EFFMI\u3011\u7763\u745E\u5C14\u7684\u6781\u5BD2\u866B\u58F3\u58C1\u5792",
+      baseId: "grim_shield",
+      qlvl: 74,
+      isMonsterInfrequent: true,
+      miBossAct: 2,
+      miBossName: "\u7763\u745E\u5C14",
+      mods: [
+        [
+          "rata_thorns_pct",
+          28,
+          28
+        ],
+        [
+          "mi_duriel_holy_freeze",
+          1,
+          1
+        ],
+        [
+          "enhanced_defense_pct",
+          200,
+          250
+        ],
+        [
+          "cannot_be_frozen",
+          1,
+          1
+        ],
+        [
+          "damage_reduced_pct",
+          14,
+          14
+        ],
+        [
+          "all_resistances",
+          30,
+          38
+        ]
+      ]
+    },
+    {
+      id: "mi_mephisto_stormpelt",
+      name: "\u3010\u7279\u7EFFMI\u3011\u58A8\u83F2\u65AF\u6258\u7684\u618E\u6068\u96F7\u9706\u517D\u51A0",
+      baseId: "totemic_antler_pelt",
+      qlvl: 78,
+      isMonsterInfrequent: true,
+      miBossAct: 3,
+      miBossName: "\u58A8\u83F2\u65AF\u6258",
+      mods: [
+        [
+          "mi_storm_wolf_chain",
+          1,
+          1
+        ],
+        [
+          "all_skills",
+          2,
+          3
+        ],
+        [
+          "faster_cast_rate",
+          25,
+          25
+        ],
+        [
+          "summon_pack_power_pct",
+          40,
+          55
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          25
+        ],
+        [
+          "all_resistances",
+          24,
+          32
+        ]
+      ]
+    },
+    {
+      id: "mi_diablo_hellfire_xbow",
+      name: "\u3010\u7279\u7EFFMI\u3011\u8FEA\u4E9A\u6CE2\u7F57\u7684\u7EA2\u7535\u72F1\u706B\u624B\u5F29",
+      baseId: "purifier_twin_repeater",
+      qlvl: 82,
+      isMonsterInfrequent: true,
+      miBossAct: 4,
+      miBossName: "\u8FEA\u4E9A\u6CE2\u7F57",
+      mods: [
+        [
+          "mi_hellfire_laser_hose",
+          1,
+          1
+        ],
+        [
+          "inquisitor_seal_lvl",
+          1,
+          1
+        ],
+        [
+          "wps_explosive_rounds_pct",
+          42,
+          42
+        ],
+        [
+          "increased_attack_speed",
+          32,
+          32
+        ],
+        [
+          "enhanced_damage_pct",
+          240,
+          285
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          24
+        ]
+      ]
+    },
+    {
+      id: "mi_baal_void_orb",
+      name: "\u3010\u7279\u7EFFMI\u3011\u5DF4\u5C14\u7684\u4E16\u754C\u4E4B\u77F3\u865A\u7A7A\u7403",
+      baseId: "dimensional_shard",
+      qlvl: 85,
+      isMonsterInfrequent: true,
+      miBossAct: 5,
+      miBossName: "\u5DF4\u5C14",
+      mods: [
+        [
+          "mi_baal_rift_tentacle",
+          1,
+          1
+        ],
+        [
+          "spell_vamp_pct",
+          16,
+          20
+        ],
+        [
+          "all_skills",
+          3,
+          3
+        ],
+        [
+          "faster_cast_rate",
+          35,
+          35
+        ],
+        [
+          "arcane_overclock_pct",
+          32,
+          42
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          24
+        ]
+      ]
     }
   ];
 
@@ -9293,6 +10011,334 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             ]
           }
         ]
+      },
+      {
+        id: "set_inf_blade",
+        setId: "gd_infiltrator_pact",
+        name: "\u6E17\u900F\u8005\u7684\u5BD2\u971C\u591C\u5203",
+        baseId: "phase_blade",
+        qlvl: 76,
+        fixedSockets: 2,
+        mods: [
+          [
+            "increased_attack_speed",
+            25,
+            25
+          ],
+          [
+            "enhanced_damage_pct",
+            230,
+            230
+          ],
+          [
+            "cold_resist",
+            35,
+            35
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +20% \u81F4\u547D\u66B4\u51FB \xB7 \u65E0\u6CD5\u51B0\u51BB",
+            stats: [
+              [
+                "crit_deadly_pct",
+                20
+              ],
+              [
+                "cannot_be_frozen",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_inf_veil",
+        setId: "gd_infiltrator_pact",
+        name: "\u6E17\u900F\u8005\u7684\u51DB\u51AC\u9762\u7532",
+        baseId: "diadem",
+        qlvl: 76,
+        fixedSockets: 1,
+        mods: [
+          [
+            "all_skills",
+            1,
+            1
+          ],
+          [
+            "all_resistances",
+            25,
+            25
+          ],
+          [
+            "dexterity",
+            20,
+            20
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +12% \u7269\u514D \xB7 +80 \u751F\u547D",
+            stats: [
+              [
+                "damage_reduced_pct",
+                12
+              ],
+              [
+                "max_life",
+                80
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_warder_halberd",
+        setId: "gd_warder_pact",
+        name: "\u5B88\u671B\u8005\u7684\u539F\u521D\u96F7\u9706\u621F",
+        baseId: "primal_thunder_halberd",
+        qlvl: 78,
+        fixedSockets: 2,
+        mods: [
+          [
+            "increased_attack_speed",
+            25,
+            25
+          ],
+          [
+            "enhanced_damage_pct",
+            275,
+            275
+          ],
+          [
+            "crushing_blow_pct",
+            25,
+            25
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +35% \u517D\u7FA4\u6784\u88C5\u7EDF\u5FA1 \xB7 +8% \u5438\u8840",
+            stats: [
+              [
+                "summon_pack_power_pct",
+                35
+              ],
+              [
+                "life_leech_pct",
+                8
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_warder_plate",
+        setId: "gd_warder_pact",
+        name: "\u5B88\u671B\u8005\u7684\u5DE8\u517D\u56FE\u817E\u94E0",
+        baseId: "archon_plate",
+        qlvl: 78,
+        fixedSockets: 2,
+        mods: [
+          [
+            "enhanced_defense_pct",
+            200,
+            200
+          ],
+          [
+            "all_resistances",
+            30,
+            30
+          ],
+          [
+            "max_life",
+            140,
+            140
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +30% \u6253\u51FB\u6062\u590D \xB7 \u65E0\u6CD5\u51B0\u51BB",
+            stats: [
+              [
+                "faster_hit_recovery",
+                30
+              ],
+              [
+                "cannot_be_frozen",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_purifier_xbow1",
+        setId: "gd_purifier_pact",
+        name: "\u51C0\u7F6A\u5B98\u7684\u70C8\u7130\u8FDE\u53D1\u624B\u5F29",
+        baseId: "purifier_twin_repeater",
+        qlvl: 77,
+        fixedSockets: 2,
+        mods: [
+          [
+            "increased_attack_speed",
+            25,
+            25
+          ],
+          [
+            "enhanced_damage_pct",
+            235,
+            235
+          ],
+          [
+            "life_leech_pct",
+            7,
+            7
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: -15% \u654C\u6297\u7A7F\u900F \xB7 +20% \u81F4\u547D\u66B4\u51FB",
+            stats: [
+              [
+                "enemy_light_res_pierce",
+                15
+              ],
+              [
+                "crit_deadly_pct",
+                20
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_purifier_amulet",
+        setId: "gd_purifier_pact",
+        name: "\u51C0\u7F6A\u5B98\u7684\u5BA1\u5224\u5723\u5370\u5FBD",
+        baseId: "amulet_base",
+        qlvl: 77,
+        fixedSockets: 0,
+        mods: [
+          [
+            "all_skills",
+            2,
+            2
+          ],
+          [
+            "all_resistances",
+            22,
+            22
+          ],
+          [
+            "max_life",
+            95,
+            95
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +10% \u7269\u514D \xB7 \u65E0\u6CD5\u51B0\u51BB",
+            stats: [
+              [
+                "damage_reduced_pct",
+                10
+              ],
+              [
+                "cannot_be_frozen",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_cab_wand",
+        setId: "gd_cabalist_pact",
+        name: "\u79D8\u4EEA\u5E08\u7684\u6C72\u9B42\u9AA8\u6756",
+        baseId: "oaken_wand",
+        qlvl: 76,
+        fixedSockets: 2,
+        mods: [
+          [
+            "all_skills",
+            2,
+            2
+          ],
+          [
+            "faster_cast_rate",
+            25,
+            25
+          ],
+          [
+            "max_mana",
+            110,
+            110
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +25% \u5965\u672F\u8D85\u9891 \xB7 +100 \u751F\u547D",
+            stats: [
+              [
+                "arcane_overclock_pct",
+                25
+              ],
+              [
+                "max_life",
+                100
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        id: "set_cab_trophy",
+        setId: "gd_cabalist_pact",
+        name: "\u79D8\u4EEA\u5E08\u7684\u9C9C\u8840\u5723\u5323",
+        baseId: "cantor_trophy",
+        qlvl: 76,
+        fixedSockets: 1,
+        mods: [
+          [
+            "all_skills",
+            1,
+            1
+          ],
+          [
+            "all_resistances",
+            28,
+            28
+          ],
+          [
+            "max_life",
+            110,
+            110
+          ]
+        ],
+        partialMods: [
+          {
+            minPieces: 2,
+            label: "2\u4EF6\u5171\u9E23\u7EFF\u5B57: +12% \u7269\u514D \xB7 +35% \u56DE\u84DD",
+            stats: [
+              [
+                "damage_reduced_pct",
+                12
+              ],
+              [
+                "mana_regen_pct",
+                35
+              ]
+            ]
+          }
+        ]
       }
     ],
     TAL_RASHA_GLOBAL_TIERS: [
@@ -10106,6 +11152,162 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             ]
           }
         }
+      },
+      gd_infiltrator_pact: {
+        id: "gd_infiltrator_pact",
+        mastery: null,
+        name: "\u591C\u5203\u6E17\u900F\u8005\u4E4B\u5951 (2\u4EF6\u53CC\u804C\u5951\u7EA6\u5957 \xB7 \u51B0\u51B7\u53CC\u6301\xD7\u51DB\u51AC\u7834\u6297)",
+        fullPieces: 2,
+        poolCount: 2,
+        tiers: [
+          {
+            req: 2,
+            isFullAura: true,
+            label: "\u26052\u4EF6\u53CC\u804C\u6EE1\u5957\u3010\u51B0\u51B7\u53CC\u6301\u6E17\u900F\u8005\u3011: \u2605100%\u7269\u7406\u8F6C\u51B0\u51B7 \xB7 +2\u6240\u6709\u6280\u80FD \xB7 +30%\u653B\u901F \xB7 -22%\u654C\u6297\u7A7F\u900F \xB7 \u51FB\u4E2D28%\u51B0\u5C01\u7403\uFF01",
+            stats: [
+              [
+                "convert_phys_to_cold",
+                100
+              ],
+              [
+                "all_skills",
+                2
+              ],
+              [
+                "increased_attack_speed",
+                30
+              ],
+              [
+                "enemy_light_res_pierce",
+                22
+              ],
+              [
+                "proc_frozen_orb_on_hit",
+                28
+              ]
+            ]
+          }
+        ]
+      },
+      gd_warder_pact: {
+        id: "gd_warder_pact",
+        mastery: null,
+        name: "\u539F\u521D\u5B88\u671B\u8005\u4E4B\u5951 (2\u4EF6\u53CC\u804C\u5951\u7EA6\u5957 \xB7 \u8428\u6EE1\u96F7\u9706\u91CD\u6B66\xD7\u94C1\u5F8B\u8840\u94E0)",
+        fullPieces: 2,
+        poolCount: 2,
+        tiers: [
+          {
+            req: 2,
+            isFullAura: true,
+            label: "\u26052\u4EF6\u53CC\u804C\u6EE1\u5957\u3010\u539F\u521D\u96F7\u9706\u5B88\u671B\u8005\u3011: \u2605\u53CC\u624B100%\u89E6\u53D1\u539F\u521D\u96F7\u6012\u94FE \xB7 +2\u6240\u6709\u6280\u80FD \xB7 +35%\u653B\u901F \xB7 +260\u751F\u547D \xB7 +15%\u7269\u514D \xB7 -22%\u654C\u7535\u6297\uFF01",
+            stats: [
+              [
+                "proc_primal_strike_pct",
+                100
+              ],
+              [
+                "all_skills",
+                2
+              ],
+              [
+                "increased_attack_speed",
+                35
+              ],
+              [
+                "max_life",
+                260
+              ],
+              [
+                "damage_reduced_pct",
+                15
+              ],
+              [
+                "enemy_light_res_pierce",
+                22
+              ]
+            ]
+          }
+        ]
+      },
+      gd_purifier_pact: {
+        id: "gd_purifier_pact",
+        mastery: null,
+        name: "\u51C0\u7F6A\u5BA1\u5224\u5B98\u4E4B\u5951 (2\u4EF6\u53CC\u804C\u5951\u7EA6\u5957 \xB7 \u53CC\u5F29\u7206\u7834\xD7\u5BA1\u5224\u5C01\u5370\u9635)",
+        fullPieces: 2,
+        poolCount: 2,
+        tiers: [
+          {
+            req: 2,
+            isFullAura: true,
+            label: "\u26052\u4EF6\u53CC\u804C\u6EE1\u5957\u3010\u53CC\u5F29\u51C0\u7F6A\u5BA1\u5224\u5B98\u3011: \u2605\u5C55\u5F00\u811A\u4E0B\u5BA1\u5224\u5C01\u5370\u51CF\u4F24\u9635 \xB7 +42% WPS\u7206\u88C2\u706B\u96F7\u5F39 \xB7 +2\u6240\u6709\u6280\u80FD \xB7 +30%\u653B\u901F \xB7 +30%\u5168\u6297\uFF01",
+            stats: [
+              [
+                "inquisitor_seal_lvl",
+                1
+              ],
+              [
+                "wps_explosive_rounds_pct",
+                42
+              ],
+              [
+                "all_skills",
+                2
+              ],
+              [
+                "increased_attack_speed",
+                30
+              ],
+              [
+                "pierce_arrow_pct",
+                25
+              ],
+              [
+                "all_resistances",
+                30
+              ]
+            ]
+          }
+        ]
+      },
+      gd_cabalist_pact: {
+        id: "gd_cabalist_pact",
+        mastery: null,
+        name: "\u9C9C\u8840\u79D8\u4EEA\u5E08\u4E4B\u5951 (2\u4EF6\u53CC\u804C\u5951\u7EA6\u5957 \xB7 \u6B7B\u7075\u865A\u7A7A\u6CD5\u5438\xD7\u53EC\u5524\u5492\u672F)",
+        fullPieces: 2,
+        poolCount: 2,
+        tiers: [
+          {
+            req: 2,
+            isFullAura: true,
+            label: "\u26052\u4EF6\u53CC\u804C\u6EE1\u5957\u3010\u9C9C\u8840\u8679\u5438\u79D8\u4EEA\u5E08\u3011: \u2605+20%\u6CD5\u672F\u4F24\u5BB3\u5438\u8840(\u6CD5\u5766\u7AD9\u6869) \xB7 +3\u6240\u6709\u6280\u80FD \xB7 +30% FCR \xB7 +40%\u6784\u88C5\u53EC\u5524\u7EDF\u5FA1 \xB7 -20%\u654C\u6297\u7A7F\u900F\uFF01",
+            stats: [
+              [
+                "spell_vamp_pct",
+                20
+              ],
+              [
+                "all_skills",
+                3
+              ],
+              [
+                "faster_cast_rate",
+                30
+              ],
+              [
+                "summon_pack_power_pct",
+                40
+              ],
+              [
+                "enemy_light_res_pierce",
+                20
+              ],
+              [
+                "proc_bonespear_on_cast",
+                30
+              ]
+            ]
+          }
+        ]
       }
     }
   };
@@ -10341,11 +11543,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         short: "\u2605\u57FA\u77F3\xB7\u8840\u8089\u796D\u793C",
         tier: "keystone",
         cls: "q-keystone",
-        desc: "\u6280\u80FD\u96F6\u6CD5\u529B\u6D88\u8017(\u6539\u71C32%\u5F53\u524D\u751F\u547D) \xB7 +32%\u6CB8\u8840\u72C2\u6012 \xB7 +6%\u5438\u8840 \xB7 +85\u751F\u547D\uFF08\u65E0\u89C6\u70E7\u84DD\u72C2\u6218\u6838\uFF09",
+        desc: "\u6280\u80FD\u96F6\u6CD5\u529B\u6D88\u8017(\u71C32%\u8840) \xB7 \u2605+12%\u6CD5\u672F\u4F24\u5BB3\u5438\u8840(\u6CD5\u5766\u8679\u5438) \xB7 +32%\u6CB8\u8840\u72C2\u6012 \xB7 +6%\u7269\u7406\u5438\u8840 \xB7 +85\u751F\u547D",
         mods: [
           [
             "ks_blood_magic",
             1
+          ],
+          [
+            "spell_vamp_pct",
+            12
           ],
           [
             "blood_fury_mult_pct",
@@ -10385,8 +11591,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         short: "\u2605\u57FA\u77F3\xB7\u94C1\u58C1\u53CD\u9707",
         tier: "keystone",
         cls: "q-keystone",
-        desc: "\u53D7\u51FB\u6216\u76FE\u724C\u683C\u632145%\u89E6\u53D1\u795E\u5723\u51B2\u51FB\u65B0\u661F\u53CD\u9707 \xB7 +8%\u7269\u514D \xB7 +12%\u5168\u6297\uFF08\u5723\u76FE\u8346\u68D8\u5821\u5792\u6838\uFF09",
+        desc: "\u2605\u8346\u68D8\u8F6C\u653B(RATA 18%\u603B\u9632+\u683C\u6321\u6298\u7B97\u70B9\u4F24) \xB7 \u53D7\u51FB/\u683C\u632145%\u53CD\u9707\u65B0\u661F \xB7 +8%\u7269\u514D \xB7 +12%\u5168\u6297\uFF08\u53CD\u4F24\u6218\u9886\u6838\uFF09",
         mods: [
+          [
+            "rata_thorns_pct",
+            18
+          ],
           [
             "proc_holy_nova_when_struck",
             45
@@ -10398,6 +11608,72 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           [
             "all_resistances",
             12
+          ]
+        ]
+      },
+      {
+        id: "jwl_ks_cold_infiltrator",
+        name: "\u2605\u57FA\u77F3\u5B9D\u73E0\xB7\u51DB\u51AC\u591C\u5203",
+        short: "\u2605\u57FA\u77F3\xB7\u51DB\u51AC\u591C\u5203",
+        tier: "keystone",
+        cls: "q-keystone",
+        desc: "\u2605100%\u7269\u7406/\u6B66\u5B66\u4F24\u5BB3\u8F6C\u5316\u4E3A\u51B0\u51B7\u4F24\u5BB3 \xB7 -10%\u654C\u6297\u7A7F\u900F \xB7 +15%\u653B\u901F\uFF08\u51B0\u51B7\u53CC\u6301\u6E17\u900F\u8005/\u5BD2\u971C\u65CB\u98CE\u6838\uFF09",
+        mods: [
+          [
+            "convert_phys_to_cold",
+            100
+          ],
+          [
+            "enemy_light_res_pierce",
+            10
+          ],
+          [
+            "increased_attack_speed",
+            15
+          ]
+        ]
+      },
+      {
+        id: "jwl_ks_venom_dervish",
+        name: "\u2605\u57FA\u77F3\u5B9D\u73E0\xB7\u8680\u9AA8\u6BD2\u821E",
+        short: "\u2605\u57FA\u77F3\xB7\u8680\u9AA8\u6BD2\u821E",
+        tier: "keystone",
+        cls: "q-keystone",
+        desc: "\u2605100%\u7269\u7406/\u6B66\u5B66/\u708E\u96F7\u4F24\u5BB3\u8F6C\u5316\u4E3A\u5267\u6BD2\u9178\u8680\u4F24\u5BB3 \xB7 -10%\u654C\u6297\u7A7F\u900F \xB7 +22%\u6495\u88C2\u7981\u7597\uFF08\u6BD2\u9178\u53CC\u722A/\u8150\u8680\u76FE\u51FB\u6838\uFF09",
+        mods: [
+          [
+            "convert_to_poison",
+            100
+          ],
+          [
+            "enemy_light_res_pierce",
+            10
+          ],
+          [
+            "open_wounds_chance_pct",
+            22
+          ]
+        ]
+      },
+      {
+        id: "jwl_ks_fire_oath",
+        name: "\u2605\u57FA\u77F3\u5B9D\u73E0\xB7\u708E\u8A93\u88C1\u51B3",
+        short: "\u2605\u57FA\u77F3\xB7\u708E\u8A93\u88C1\u51B3",
+        tier: "keystone",
+        cls: "q-keystone",
+        desc: "\u2605100%\u7269\u7406\u65CB\u98CE/\u76FE\u51FB\u4F24\u5BB3\u8F6C\u5316\u4E3A\u795E\u5723\u70C8\u7130\u4F24\u5BB3 \xB7 -10%\u654C\u6297\u7A7F\u900F \xB7 +35%\u589E\u5F3A\u4F24\u5BB3\uFF08\u70C8\u7130\u65CB\u98CE\u5B88\u8A93\u8005\u6838\uFF09",
+        mods: [
+          [
+            "convert_phys_to_fire",
+            100
+          ],
+          [
+            "enemy_light_res_pierce",
+            10
+          ],
+          [
+            "enhanced_damage_pct",
+            35
           ]
         ]
       }
@@ -15472,10 +16748,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     "flail",
     "knout"
   ];
+  var HAND_XBOW_BASE_IDS = bases_default.HAND_XBOW_BASE_IDS || [
+    "inquisitor_hand_xbow",
+    "purifier_twin_repeater"
+  ];
   function isOffhandDualWieldEligible(baseId, primaryMastery) {
     if (!baseId) return false;
     if (primaryMastery === "shadow_assassin" && CLAW_BASE_IDS.includes(baseId)) return true;
     if (primaryMastery === "zealot_penitent" && WARRIOR_DUAL_WIELD_BASE_IDS.includes(baseId)) return true;
+    if (primaryMastery === "valkyrie_ranger" && HAND_XBOW_BASE_IDS.includes(baseId)) return true;
     return false;
   }
   var PELT_OR_HELM_SUBTYPES = bases_default.PELT_OR_HELM_SUBTYPES;
@@ -15594,6 +16875,19 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   );
   var MONSTER_ECOLOGY_DATA = monsters_default;
   function formatStatLine(stat, val, hostItem) {
+    if (stat === "convert_phys_to_cold") return `\u2605\u8DE8\u7CFB\u8F6C\u4F24\u3010\u51DB\u51AC\u591C\u5203\u3011\uFF1A\u7269\u7406\u4E0E\u6B66\u5B66\u4E3B\u653B ${val}% \u8F6C\u5316\u4E3A\u3010\u2744\uFE0F\u51B0\u51B7\u4F24\u5BB3\u3011(\u5403\u7834\u51B0/\u51B0\u589E\u4F24/\u5143\u7D20\u8D85\u8F7D\u5E76\u9644\u52A0\u971C\u51BB)`;
+    if (stat === "convert_to_poison") return `\u2605\u8DE8\u7CFB\u8F6C\u4F24\u3010\u8680\u9AA8\u6BD2\u821E\u3011\uFF1A\u7269\u7406/\u6B66\u5B66/\u708E\u96F7\u4E3B\u653B ${val}% \u8F6C\u5316\u4E3A\u3010\u2623\uFE0F\u5267\u6BD2\u9178\u8680\u4F24\u5BB3\u3011(\u5403\u7834\u6BD2/\u5143\u7D20\u8D85\u8F7D\u5E76\u7981\u7597)`;
+    if (stat === "convert_phys_to_fire") return `\u2605\u8DE8\u7CFB\u8F6C\u4F24\u3010\u708E\u8A93\u88C1\u51B3\u3011\uFF1A\u7269\u7406\u65CB\u98CE/\u76FE\u51FB\u4E3B\u653B ${val}% \u8F6C\u5316\u4E3A\u3010\u{1F525}\u795E\u5723\u70C8\u7130\u4F24\u5BB3\u3011(\u5403\u7834\u706B/\u706B\u589E\u4F24/\u5143\u7D20\u8D85\u8F7D)`;
+    if (stat === "proc_primal_strike_pct") return `\u26A1 \u539F\u521D\u6253\u51FB (Primal Strike)\uFF1A\u53CC\u624B\u8FD1\u6218 ${val}% \u5F15\u7206\u3010\u539F\u521D\u96F7\u9706\u94FE\u3011(\u540C\u4EAB\u6B66\u5668\u767D\u5B57ED\u4E0E\u95EA\u7535\u6CD5\u4F24\u53CC\u4E58\u533A)`;
+    if (stat === "inquisitor_seal_lvl") return `\u{1F52F} \u5BA1\u5224\u5B98\u5C01\u5370 (Lv.${val})\uFF1A\u6218\u6597\u4E2D\u5728\u811A\u4E0B\u5C55\u5F00 12s\u3010\u5BA1\u5224\u5C01\u5370\u9635\u3011(\u5E38\u9A7B\u5B9A\u989D\u4F24\u5BB3\u5438\u6536 +15%\u5168\u6297 +22%\u9635\u5185\u589E\u4F24)`;
+    if (stat === "wps_explosive_rounds_pct") return `\u{1F4A5} \u6B66\u5668\u6C60\u89E6\u53D1 (WPS)\uFF1A\u653B\u51FB\u65F6 ${val}% \u53D1\u5C04\u3010\u7206\u88C2\u706B\u96F7\u5F39\u3011\u8D2F\u901A\u6E85\u5C04 3 \u540D\u76EE\u6807 (\u53CC\u5F29\u53EF\u53E0\u52A0\u89E6\u53D1\u7387)`;
+    if (stat === "rata_thorns_pct") return `\u{1F6E1} \u8346\u68D8\u62A4\u7532\u8F6C\u653B (RATA)\uFF1A\u5C06\u603B\u9632\u5FA1\u4E0E\u76FE\u683C\u6321\u53CD\u4F24\u6309 ${val}% \u6298\u7B97\u76F4\u63A5\u9644\u52A0\u81F3\u8FD1\u6218/\u76FE\u51FB/\u795D\u9524\u70B9\u4F24\uFF0C\u4E14\u53CD\u9707\u65E0\u51B7\u5374`;
+    if (stat === "spell_vamp_pct") return `\u{1FA78} \u6CD5\u672F\u4F24\u5BB3\u5438\u8840 (ADCtH)\uFF1A\u9020\u6210\u7684\u6CD5\u672F\u4E0E\u9886\u57DF\u4F24\u5BB3\u6309 ${val}% \u8679\u5438\u8F6C\u5316\u4E3A\u751F\u547D\u503C (\u6CD5\u5766\u7AD9\u6869\u6838\u5FC3)`;
+    if (stat === "mi_venom_whirl_nova") return `\u2605\u9B54\u795E\u7279\u7EFF\u5F02\u53D8\u3010\u5B89\u8FBE\u5229\u5C14\u6BD2\u65CB\u3011\uFF1A\u65CB\u98CE/\u53CC\u722A\u6BCF\u51FB\u9644\u52A0\u8680\u9AA8\u6BD2\u96FE\uFF0C\u6BCF\u7B2C 3 \u51FB\u5FC5\u7206\u5168\u573A\u3010\u5267\u6BD2\u65B0\u661F\u3011`;
+    if (stat === "mi_duriel_holy_freeze") return `\u2605\u9B54\u795E\u7279\u7EFF\u5F02\u53D8\u3010\u7763\u745E\u5C14\u5BD2\u58F3\u3011\uFF1A\u5E38\u9A7B\u795E\u5723\u51B0\u51BB\u529B\u573A(\u654C\u7FA4\u653B\u901F-28%)\uFF0C\u4E14\u76FE\u51FB/\u795D\u9524\u9644\u5E26\u6781\u5BD2\u788E\u51B0\u91CD\u521B`;
+    if (stat === "mi_storm_wolf_chain") return `\u2605\u9B54\u795E\u7279\u7EFF\u5F02\u53D8\u3010\u58A8\u83F2\u65AF\u6258\u96F7\u72FC\u3011\uFF1A\u72C2\u72FC/\u7070\u718A\u6251\u6740\u4E0E\u9F99\u5377\u98CE 100% \u5F15\u7206\u618E\u6068\u8FDE\u9501\u95EA\u7535`;
+    if (stat === "mi_hellfire_laser_hose") return `\u2605\u9B54\u795E\u7279\u7EFF\u5F02\u53D8\u3010\u8FEA\u4E9A\u6CE2\u7F57\u72F1\u706B\u3011\uFF1A\u6392\u7BAD/\u624B\u5F29\u4E0E\u54E8\u536B\u9F50\u5C04\u989D\u5916\u8FF8\u53D1\u7EA2\u7535\u5410\u606F\u8D2F\u901A\u5168\u6392`;
+    if (stat === "mi_baal_rift_tentacle") return `\u2605\u9B54\u795E\u7279\u7EFF\u5F02\u53D8\u3010\u5DF4\u5C14\u865A\u7A7A\u89E6\u987B\u3011\uFF1A\u6CD5\u672F\u4E3B\u653B\u547D\u4E2D\u53EC\u5524\u4E16\u754C\u4E4B\u77F3\u89E6\u987B\u5012\u63A8 18% \u8BFB\u6761\u5E76\u8679\u5438 4% \u6CD5\u529B`;
     if (stat === "proc_decrepify_on_hit") return `\u26A1 \u51FB\u4E2D\u65F6\u6709 ${val}% \u6982\u7387\u65BD\u5C55\u3010\u8870\u8001\u8BC5\u5492\u3011(\u654C\u4EBA\u7269\u6297-50% / \u653B\u901F-30%)`;
     if (stat === "proc_lifetap_on_hit") return `\u{1FA78} \u51FB\u4E2D\u65F6\u6709 ${val}% \u6982\u7387\u65BD\u5C55\u3010\u5077\u53D6\u751F\u547D\u3011(\u653B\u51FB\u53D7\u5492\u76EE\u6807\u76F4\u56DE 5.5% \u751F\u547D)`;
     if (stat === "proc_frozen_orb_on_hit") return `\u2744\uFE0F \u51FB\u4E2D\u65F6\u6709 ${val}% \u6982\u7387\u8FF8\u53D1\u3010\u6781\u5BD2\u51B0\u5C01\u7403\u3011\u65CB\u8F6C\u51B0\u523A\u5F39\u5E55`;
@@ -17638,7 +18932,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       ChronicleRuntime.stepHeterogeneousResources(aliveEnemies, heroStats, mercStats);
     }
     const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1;
-    const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1) * timeSlowMult;
+    const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1;
+    const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1) * timeSlowMult * durielFreezeMult;
     const enemyAtkMult = mercStats.enemyDmgReductionFactor || 1;
     for (const e of aliveEnemies) {
       if (e.hp <= 0) continue;
@@ -17777,6 +19072,16 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
               cbf: (heroStats.cannot_be_frozen || 0) > 0
             });
           }
+          if ((c.inquisitorSealTicks || 0) > 0 && finalDmg > 1) {
+            const sealFlat = Math.round(65 + (heroStats.heroLevel || 60) * 2.4);
+            const absorbedSeal = Math.min(finalDmg - 1, sealFlat);
+            if (absorbedSeal > 0) {
+              finalDmg = Math.max(1, finalDmg - absorbedSeal);
+              if (Math.random() < 0.3 && typeof StageBridge !== "undefined") {
+                StageBridge.pops.push({ text: `\u{1F52F}\u5BA1\u5224\u9635-${absorbedSeal}`, x: 2.34, lane: 1, color: "#fbbf24", ttl: 16 });
+              }
+            }
+          }
           const activeStormRatio = (c.stormShieldTicks || 0) > 0 ? c.stormShieldRatio || 0.25 : 0;
           const activeMedEsRatio = heroStats.meditation_es_ratio || 0;
           const effEsRatio = Math.max(activeStormRatio, activeMedEsRatio);
@@ -17873,7 +19178,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const badges = [];
       if (!forMerc) {
         if ((st.ks_elem_overload || 0) > 0) {
-          const profNow = typeof getActiveDamageProfile2 === "function" ? getActiveDamageProfile2() : { elem: "light" };
+          const profNow = typeof getActiveDamageProfile3 === "function" ? getActiveDamageProfile3() : { elem: "light" };
           const elemActive = profNow.elem !== "phys" || Boolean(profNow.altElem);
           badges.push(elemActive ? ["\u2605\u5143\u7D20\u8D85\u8F7D\xD71.38", "border-fuchsia-500/70 bg-purple-950/90 text-fuchsia-200"] : ["\u2605\u5143\u7D20\u8D85\u8F7D(\u7EAF\u7269\u65E0\u52A0\u6210)", "border-amber-600/70 bg-stone-900 text-amber-300"]);
         }
@@ -18014,6 +19319,84 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           }
           this.recordProc("\u98CE\u4E4B\u529B\u5377\u8D77\u3010\u7834\u9635\u98D3\u98CE\u3011\u5F3A\u884C\u51FB\u9000\u654C\u7FA4 45% \u884C\u52A8\u6761\uFF01", "text-emerald-300");
         }
+        const psProb = heroStats.proc_primal_strike_pct || 0;
+        const isTwoHandGrip = !Game.equipped?.shield;
+        if (psProb > 0 && isTwoHandGrip && Math.random() * 100 < psProb && this.canFire("hero_primal_strike", 6)) {
+          const eqW = Game.equipped?.weapon;
+          const wAvg = eqW && Array.isArray(eqW.weaponDamage) ? Math.round((eqW.weaponDamage[0] + eqW.weaponDamage[1]) * 0.5) : 95;
+          const edBoost = 1 + Math.min(900, heroStats.enhanced_damage_pct || 0) / 360;
+          const psBase = Math.round(290 + wAvg * 0.85 * edBoost);
+          for (const em of aliveEnemies.slice(0, 4)) {
+            const d = this.calcProcSpellDamage(psBase, heroStats, mercStats, em, "light");
+            if (d > 0) damageEnemy(em, d, heroStats);
+          }
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_fist_of_heavens", 7.4, 1, { size: 84, maxAge: 16 });
+            StageBridge.pushBurstFx("vfx_lightning_arc", 7.7, 0, { size: 78, maxAge: 15 });
+            StageBridge.pops.push({ text: "\u26A1\u539F\u521D\u96F7\u9706\u6253\u51FB!", x: 7.4, lane: 0, color: "#38bdf8", ttl: 23 });
+          }
+          this.recordProc("\u53CC\u624B\u795E\u5175\u5F15\u7206\u3010\u539F\u521D\u96F7\u9706\u6253\u51FB (Primal Strike)\u3011\u9AD8\u538B\u8FDE\u9501\u96F7\u66B4\uFF01", "text-sky-300 font-semibold");
+        }
+        const wpsProb = Math.min(90, heroStats.wps_explosive_rounds_pct || 0);
+        if (wpsProb > 0 && Math.random() * 100 < wpsProb && this.canFire("hero_wps_rounds", 7)) {
+          for (const em of aliveEnemies.slice(0, 3)) {
+            const dFire = this.calcProcSpellDamage(245, heroStats, mercStats, em, "fire");
+            const dLight = this.calcProcSpellDamage(215, heroStats, mercStats, em, "light");
+            const totWps = dFire + dLight;
+            if (totWps > 0) damageEnemy(em, totWps, heroStats);
+          }
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_fire_blast_trap", 7.45, 1, { size: 76, maxAge: 16 });
+            StageBridge.pops.push({ text: "\u{1F4A5}WPS\u7206\u88C2\u706B\u96F7\u5F39!", x: 7.45, lane: 2, color: "#fb923c", ttl: 21 });
+          }
+        }
+        if ((heroStats.mi_venom_whirl_nova || 0) > 0) {
+          Game.combat._miAndyHitSeq = ((Game.combat._miAndyHitSeq || 0) + 1) % 3;
+          if (Game.combat._miAndyHitSeq === 0 && this.canFire("mi_andy_nova", 5)) {
+            for (const em of aliveEnemies) {
+              em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, 160);
+              const d = this.calcProcSpellDamage(380, heroStats, mercStats, em, "poison");
+              if (d > 0) damageEnemy(em, d, heroStats);
+            }
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pushBurstFx("vfx_poison_corpse_blast", 7.4, 1, { size: 84, maxAge: 18 });
+              StageBridge.pops.push({ text: "\u2623\u7279\u7EFF\xB7\u5B89\u59D0\u6BD2\u96FE\u65B0\u661F!", x: 7.4, lane: 1, color: "#a3e635", ttl: 23 });
+            }
+          }
+        }
+        if ((heroStats.mi_storm_wolf_chain || 0) > 0 && this.canFire("mi_meph_chain", 8)) {
+          for (const em of aliveEnemies.slice(0, 4)) {
+            const d = this.calcProcSpellDamage(330, heroStats, mercStats, em, "light");
+            if (d > 0) damageEnemy(em, d, heroStats);
+          }
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_lightning_arc", 7.5, 1, { size: 78, maxAge: 15 });
+            StageBridge.pops.push({ text: "\u26A1\u7279\u7EFF\xB7\u618E\u6068\u96F7\u94FE!", x: 7.5, lane: 0, color: "#7dd3fc", ttl: 20 });
+          }
+        }
+        if ((heroStats.mi_hellfire_laser_hose || 0) > 0 && this.canFire("mi_diablo_hose", 8)) {
+          for (const em of aliveEnemies) {
+            const d = this.calcProcSpellDamage(365, heroStats, mercStats, em, "fire");
+            if (d > 0) damageEnemy(em, d, heroStats);
+          }
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_meteor_fireball", 7.6, 1, { size: 80, maxAge: 16 });
+            StageBridge.pops.push({ text: "\u{1F525}\u7279\u7EFF\xB7\u7EA2\u7535\u72F1\u706B\u5410\u606F!", x: 7.6, lane: 1, color: "#ef4444", ttl: 22 });
+          }
+        }
+        if ((heroStats.mi_baal_rift_tentacle || 0) > 0 && this.canFire("mi_baal_tentacle", 9)) {
+          const lead2 = aliveEnemies[0];
+          if (lead2) {
+            lead2.elapsed = Math.max(-12, lead2.elapsed - lead2.totalF * 0.18);
+            const d = this.calcProcSpellDamage(340, heroStats, mercStats, lead2, "magic");
+            if (d > 0) damageEnemy(lead2, d, heroStats);
+          }
+          Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.max(4, Math.round(Game.combat.hero.maxMana * 0.04)));
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_arcane_singularity", 7.4, 1, { size: 76, maxAge: 16, rotSpeed: -0.25 });
+            StageBridge.pops.push({ text: "\u{1F30C}\u7279\u7EFF\xB7\u5DF4\u5C14\u865A\u7A7A\u89E6\u987B!", x: 7.4, lane: 2, color: "#c084fc", ttl: 21 });
+          }
+        }
       } finally {
         this._inProc = false;
       }
@@ -18133,14 +19516,21 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             StageBridge.pops.push({ text: "\u{1F480}\u6267\u5FF5\xB7\u8870\u8001\u8BC5\u5492!", x: 7.2, lane: 1, color: "#cbd5e1", ttl: 22 });
           }
         }
-        if ((st.proc_holy_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_holy_nova_when_struck && this.canFire("struck_holynova", 11)) {
+        if (who === "hero" && (st.inquisitor_seal_lvl || 0) > 0 && (Game.combat.inquisitorSealTicks || 0) <= 0) {
+          Game.combat.inquisitorSealTicks = 300;
+          if (typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u{1F52F}\u5BA1\u5224\u5B98\u5C01\u5370\u5C55\u5F00!", x: 2.35, lane: 1, color: "#fbbf24", ttl: 22 });
+        }
+        const hasRata = (st.rata_thorns_pct || 0) > 0;
+        const novaIcd = hasRata ? 2 : 11;
+        if ((st.proc_holy_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_holy_nova_when_struck && this.canFire("struck_holynova", novaIcd)) {
+          const rataNovaAdd = hasRata ? Math.round((st.rata_flat_damage || 0) * 1.15) : 0;
           for (const em of aliveEnemies) {
-            const d = this.calcProcSpellDamage(355, heroStats, mercStats, em, "magic");
+            const d = this.calcProcSpellDamage(355 + rataNovaAdd, heroStats, mercStats, em, "magic");
             if (d > 0) damageEnemy(em, d, heroStats);
           }
           if (typeof StageBridge !== "undefined") {
             StageBridge.pushBurstFx("vfx_holy_consecration", 6.5, 1, { size: 78, maxAge: 16 });
-            StageBridge.pops.push({ text: "\u2734\u94C1\u58C1\xB7\u795E\u5723\u53CD\u9707!", x: 6.5, lane: 1, color: "#fde047", ttl: 22 });
+            StageBridge.pops.push({ text: hasRata ? "\u{1F6E1}RATA\xB7\u8346\u68D8\u94C1\u58C1\u53CD\u9707!" : "\u2734\u94C1\u58C1\xB7\u795E\u5723\u53CD\u9707!", x: 6.5, lane: 1, color: "#fde047", ttl: 22 });
           }
         }
       } finally {
@@ -18262,7 +19652,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     }
     const rawGriefFlat = heroStats.flat_grief_damage || 0;
     const effGriefFlat = rawGriefFlat <= 400 ? rawGriefFlat : 400 + Math.round((rawGriefFlat - 400) * 0.55);
-    const griefBonus = kit.isMartial ? effGriefFlat * 0.62 : 0;
+    const rataFlatAdd = (heroStats.rata_flat_damage || 0) * 0.65;
+    const griefBonus = (kit.isMartial ? effGriefFlat * 0.62 : 0) + rataFlatAdd;
+    if ((heroStats.inquisitor_seal_lvl || 0) > 0 && Game.combat && ((Game.combat.inquisitorSealTicks || 0) <= 25 || kind === "curse_lr")) {
+      const wasDown = (Game.combat.inquisitorSealTicks || 0) <= 0;
+      Game.combat.inquisitorSealTicks = 300;
+      if (wasDown && typeof StageBridge !== "undefined") {
+        StageBridge.pops.push({ text: "\u{1F52F}\u5BA1\u5224\u5B98\u5C01\u5370\u9635(12s)!", x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: "#fbbf24", ttl: 24 });
+      }
+    }
     const rawEd = heroStats.enhanced_damage_pct || 0;
     const edMult = kit.isMartial ? (1 + Math.min(1200, rawEd) / 480 + Math.max(0, rawEd - 1200) / 1200) * (heroStats.energy_martial_enchant_mult || 1) : heroStats.energy_spell_mult || 1;
     let treeMult = 1;
@@ -18270,7 +19668,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       treeMult = BuildSynergyCore.calcPrimarySkillMultiplier(ChronicleRuntime.getActiveSlot(), kind);
     }
     const docCode = kit.doctrine || "A";
-    let customClassMult = kit.isMartial && heroStats.dual_wield_active ? 1.12 : 1;
+    let customClassMult = (kit.isMartial || mKey === "valkyrie_ranger") && heroStats.dual_wield_active ? 1.12 : 1;
+    if (Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0 && (heroStats.inquisitor_seal_lvl || 0) > 0) {
+      customClassMult *= 1.22;
+    }
     if (!kit.isMartial || mKey === "horadric_arcanist" || mKey === "storm_sorcery") {
       customClassMult *= 1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150);
     }
@@ -18309,7 +19710,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const skillMult = 1 + Math.min(12, skillBonus) * 0.075 + Math.max(0, skillBonus - 12) * 0.038;
     const ksSecScale = heroStats.keystone_awakened ? 1 + (heroStats.sec_allocated_total || 0) * 8e-3 : 1;
     const keystoneMult = (heroStats.keystone_awakened ? 1.12 : 1) * ksSecScale * (1 + Math.min(1.8, (heroStats.keystone_synergy_pct || 0) / 140));
-    const activeDmgProf = getActiveDamageProfile2();
+    const activeDmgProf = getActiveDamageProfile3();
     const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
     const isElemOrMagicSkill = activeDmgProf.elem !== "phys" || Boolean(activeDmgProf.altElem);
     const markCritAdd = aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 22 : 0;
@@ -18655,14 +20056,22 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             keystoneMult,
             critMult,
             raw,
-            elem: getActiveDamageProfile2().label,
+            elem: getActiveDamageProfile3().label,
             effRes: ri.res,
             sundered: ri.sundered,
             cbCut: 0,
             finalDmg: dmg
           });
         }
+        if (activeDmgProf.convertedFromPhys) {
+          if (activeDmgProf.elem === "cold") e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
+          else if (activeDmgProf.elem === "poison") e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 130);
+        }
         damageEnemy(e, dmg, heroStats);
+        if ((heroStats.spell_vamp_pct || 0) > 0 && (!kit.isMartial || activeDmgProf.elem !== "phys") && c.hero.hp > 0) {
+          const svHeal = Math.max(1, Math.floor(dmg * (heroStats.spell_vamp_pct / (aliveEnemies.length > 1 ? 460 : 280))));
+          c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svHeal);
+        }
         applyCrossMasteryDiscordStrike(e, raw, false);
       }
     } else if (kit.isDualAoeRoute && kit.skills.light_bolt && kit.skills.light_bolt.isTacticalAoe && !(c && c.hero && c.hero.isBasicFallback)) {
@@ -18716,7 +20125,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             keystoneMult,
             critMult,
             raw,
-            elem: riTac.elemLabel || getActiveDamageProfile2().label,
+            elem: riTac.elemLabel || getActiveDamageProfile3().label,
             effRes: riTac.res,
             sundered: riTac.sunderApplied,
             cbCut: 0,
@@ -18724,6 +20133,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           });
         }
         damageEnemy(e, dmg, heroStats);
+        if ((heroStats.spell_vamp_pct || 0) > 0 && c.hero.hp > 0) {
+          const svTac = Math.max(1, Math.floor(dmg * (heroStats.spell_vamp_pct / 420)));
+          c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svTac);
+        }
         applyCrossMasteryDiscordStrike(e, raw, false);
       }
       if (typeof StageBridge !== "undefined") {
@@ -18776,9 +20189,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (mKey === "valkyrie_ranger" && docCode === "B") {
           raw = Math.floor(raw * (target.isBoss ? 1.38 : 1.22));
         }
-        const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === "holy_crusader" && docCode === "B" ? 20 : 0);
+        const durielCbAdd = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 25 : 0;
+        const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === "holy_crusader" && docCode === "B" ? 20 : 0) + durielCbAdd;
         let lastCbCut = 0;
-        if ((kit.isMartial || mKey === "holy_crusader" || mKey === "primal_druid") && heroCb > 0 && Math.random() * 100 < heroCb) {
+        if ((kit.isMartial || mKey === "holy_crusader" || mKey === "primal_druid" || durielCbAdd > 0) && heroCb > 0 && Math.random() * 100 < heroCb) {
           const cbDiv = target.isUber ? 28 : target.isBoss ? 18 : 9;
           lastCbCut = Math.min(Math.floor(target.maxHp * 0.06), Math.floor(target.hp / cbDiv));
           raw += lastCbCut;
@@ -18797,7 +20211,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             keystoneMult,
             critMult,
             raw,
-            elem: getActiveDamageProfile2().label,
+            elem: getActiveDamageProfile3().label,
             effRes: ri.res,
             sundered: ri.sundered,
             cbCut: lastCbCut,
@@ -18815,11 +20229,19 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (mKey === "shadow_assassin" && docCode !== "B") {
           StageBridge.pushBurstFx("vfx_fire_blast_trap", 7.4, 1, { size: 68, maxAge: 15 });
         }
+        if (activeDmgProf.convertedFromPhys) {
+          if (activeDmgProf.elem === "cold") target.elapsed = Math.max(-10, target.elapsed - target.totalF * 0.16);
+          else if (activeDmgProf.elem === "poison") target.openWoundsTicks = Math.max(target.openWoundsTicks || 0, 150);
+        }
         const feralLeechBonus = mKey === "primal_druid" && docCode === "B" && (Game.combat.feralRageTicks || 0) > 0 ? 12 : 0;
         const totLeech = (heroStats.life_leech_pct || 0) + feralLeechBonus;
         if (kit.isMartial && totLeech > 0 && Game.combat.hero.hp > 0) {
           const leech = Math.max(1, Math.floor(dmg * (totLeech / 340)));
           Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + leech);
+        }
+        if ((heroStats.spell_vamp_pct || 0) > 0 && (!kit.isMartial || activeDmgProf.elem !== "phys") && Game.combat.hero.hp > 0) {
+          const svSingle = Math.max(2, Math.floor(dmg * (heroStats.spell_vamp_pct / 270)));
+          Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + svSingle);
         }
       }
     }
@@ -19114,9 +20536,28 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
       return candBlue;
     };
+    if (enemy.isBoss) {
+      const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, node && node.act || Math.ceil((node && node.depth || 3) / 3)));
+      const bossMiDef = UNIQUES.find((u) => u.isMonsterInfrequent && u.miBossAct === bossActNum);
+      const miProb = diffSpec.id === "hell" ? 0.4 : diffSpec.id === "nightmare" ? 0.3 : 0.2;
+      const maxCapMi = typeof Stage6Runtime !== "undefined" ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+      if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
+        const miLp = mLvl >= 48 ? Math.random() < 0.25 ? 2 : 1 : 0;
+        const miItem = createItemFromUnique(bossMiDef.id, true, miLp);
+        miItem._isNewLoot = true;
+        Game.bag.push(miItem);
+        Game.grail.uniques.add(bossMiDef.id);
+        if (typeof ChronicleRuntime !== "undefined") ChronicleRuntime.rebalanceDualSatchel(miItem);
+        SoundFx.t0GrailDrop();
+        if (typeof StageBridge !== "undefined") {
+          StageBridge.spawnLootBeam({ tier: "set", label: miItem.displayName, subTag: `\u2605\u7B2C${bossActNum}\u5E55\u9B54\u795E\u7279\u7EFF(MI)`, itemUid: miItem.uid, isT0: true });
+        }
+        pushLog(`\u2605\u3010\u9B54\u795E\u4E13\u5C5E\u7279\u7EFF MI \u6389\u843D\u3011\u51FB\u8D25\u3010${enemy.name}\u3011\u65A9\u83B7\u6280\u80FD\u5F02\u53D8\u7279\u7EFF\uFF1A\u3010${miItem.displayName}\u3011${miLp ? ` [\u2605${miLp}LP]` : ""}\uFF01`, "text-lime-300 font-bold");
+      }
+    }
     const eligibleSets = SET_ITEMS.filter((si) => si.baseId === baseId && (si.qlvl || 55) <= mLvl + 6);
     if (roll < uniqueChance) {
-      const candidates = UNIQUES.filter((u) => u.baseId === baseId && u.qlvl <= mLvl + 4);
+      const candidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && u.baseId === baseId && u.qlvl <= mLvl + 4);
       const matchUniq = candidates.length > 0 ? candidates[randInt(0, candidates.length - 1)] : null;
       if (matchUniq) {
         const lpBonus = getGrailBonuses().lpMult * (node.type === "tz" ? 1.5 : 1);
@@ -21048,6 +22489,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         c.dualAoeZoneDmg = 0;
         c.timeDilationTicks = 0;
         c.gravityWardTicks = 0;
+        c.inquisitorSealTicks = 0;
         c.arrowRainTicks = 0;
         c.innerSightTicks = 0;
         c.fadeBuffTicks = 0;
@@ -21459,6 +22901,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
       if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
       if ((c.gravityWardTicks || 0) > 0) c.gravityWardTicks -= 1;
+      if ((c.inquisitorSealTicks || 0) > 0) c.inquisitorSealTicks -= 1;
       if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
       if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
       if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
@@ -21696,6 +23139,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
         for (const e of isPri || twinSecWolves ? aliveEnemies.slice(0, 2) : [pTarget]) {
           damageEnemy(e, packDmg, heroStats);
+        }
+        if ((heroStats.mi_storm_wolf_chain || 0) > 0) {
+          const wolfBolt = Math.max(22, Math.round(packDmg * 0.68));
+          for (const em of aliveEnemies.slice(0, 4)) damageEnemy(em, wolfBolt, heroStats);
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_lightning_arc", 7.3, 1, { size: 76, maxAge: 14 });
+            StageBridge.pops.push({ text: "\u26A1\u96F7\u72FC\u618E\u6068\u94FE!", x: 6.4, lane: 2, color: "#7dd3fc", ttl: 20 });
+          }
         }
       }
       if (secManifestLive && sl.secondaryMastery && sl.secondaryMastery !== sl.primaryMastery && aliveEnemies.length > 0) {
@@ -22135,6 +23586,33 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         });
         added = true;
       }
+      if (!Object.values(this.itemsLedger).some((it) => it.uniqueId === "uniq_chillstrife_blade")) {
+        const gdArmoryShowcase = [
+          createItemFromUnique("uniq_chillstrife_blade", true, 2),
+          createItemFromUnique("uniq_venomlash_talon", true, 2),
+          createItemFromUnique("uniq_oathfire_greatsword", true, 2),
+          createItemFromUnique("uniq_ultos_stormmaul", true, 2),
+          createItemFromUnique("uniq_dagallon_purifier", true, 2),
+          createItemFromUnique("uniq_thornwall_bastion", true, 2),
+          createItemFromUnique("uniq_bloodsigil_codex", true, 2),
+          createItemFromUnique("mi_andariel_venomblade", true, 2),
+          createItemFromUnique("mi_duriel_frostcarapace", true, 2),
+          createItemFromUnique("mi_mephisto_stormpelt", true, 2),
+          createItemFromUnique("mi_diablo_hellfire_xbow", true, 2),
+          createItemFromUnique("mi_baal_void_orb", true, 2),
+          createSocketedBase("primal_thunder_halberd", 4, "superior", false),
+          createSocketedBase("purifier_twin_repeater", 3, "superior", false)
+        ];
+        for (const it of gdArmoryShowcase) {
+          this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
+        }
+        if (this.realms[scRealm] && this.realms[scRealm].jewels) {
+          this.realms[scRealm].jewels.jwl_ks_cold_infiltrator = (this.realms[scRealm].jewels.jwl_ks_cold_infiltrator || 0) + 2;
+          this.realms[scRealm].jewels.jwl_ks_venom_dervish = (this.realms[scRealm].jewels.jwl_ks_venom_dervish || 0) + 2;
+          this.realms[scRealm].jewels.jwl_ks_fire_oath = (this.realms[scRealm].jewels.jwl_ks_fire_oath || 0) + 2;
+        }
+        added = true;
+      }
       if (!Object.values(this.itemsLedger).some((it) => it.uniqueId === "uniq_twin_dusk_ring")) {
         const armory2Showcase = [
           createItemFromUnique("uniq_twin_dusk_ring", true, 2),
@@ -22230,6 +23708,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           this._lastDefenseWasBlock = true;
           if (liveHeroSt.dual_wield_mode === "dual_claw") {
             StageBridge.pops.push({ text: "\u{1F5E1}\u5341\u5B57\u53CC\u722A\u683C\u6321!", x: popHeroX, lane: 1, color: "#5eead4", ttl: 19 });
+          } else if (liveHeroSt.dual_wield_mode === "dual_xbow") {
+            StageBridge.pops.push({ text: "\u{1F3F9}\u53CC\u5F29\u6ED1\u6B65\u4FA7\u95EA!", x: popHeroX, lane: 1, color: "#fde68a", ttl: 19 });
           } else {
             if (Game.combat) Game.combat.penitentRage = Math.min(100, (Game.combat.penitentRage || 0) + 8);
             StageBridge.pops.push({ text: "\u2694\u53CC\u5203\u62DB\u67B6+8\u6012!", x: popHeroX, lane: 1, color: "#fbbf24", ttl: 19 });
@@ -23786,7 +25266,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const dA = doc === "B" ? "B" : "A";
       const dS = secDoc === "B" ? "B" : "A";
       const pts = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
-      const priElems = (this.PRI_ROUTE_ELEMENTS[pri] || this.PRI_ROUTE_ELEMENTS.storm_sorcery)[dA] || ["light"];
+      const basePriElems = (this.PRI_ROUTE_ELEMENTS[pri] || this.PRI_ROUTE_ELEMENTS.storm_sorcery)[dA] || ["light"];
+      const activeSlHere = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      const isInspectingLiveSlot = Boolean(activeSlHere && activeSlHere.primaryMastery === pri);
+      const liveConv = isInspectingLiveSlot && typeof getEquippedConversionElem === "function" ? getEquippedConversionElem() : null;
+      const isConvertiblePri = pri === "zealot_penitent" || pri === "shadow_assassin" || pri === "holy_crusader" || pri === "valkyrie_ranger" || pri === "primal_druid" && dA === "B";
+      const priElems = liveConv && isConvertiblePri ? [liveConv] : basePriElems;
       const secElems = (this.SEC_ROUTE_ELEMENTS[sec] || this.SEC_ROUTE_ELEMENTS.horadric_arcanist)[dS] || ["magic"];
       const sharedElems = priElems.filter((e) => secElems.includes(e));
       const isSameType = sharedElems.length > 0;
@@ -24443,7 +25928,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const isPuttingWeaponInOffhand = (targetSlot === "shield" || targetSlot === "alt_shield") && itemBaseObj && itemBaseObj.slot === "weapon";
     const okOffhandDualWield = !isPuttingWeaponInOffhand || isOffhandDualWieldEligible(item.baseId, activePri);
     const finalOkClass = okClass && okOffhandDualWield;
-    const dualWieldHintLabel = item && CLAW_BASE_IDS.includes(item.baseId) ? "\u591C\u5E37\u523A\u5BA2(\u53CC\u722A)" : item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) ? "\u8346\u68D8\u82E6\u4FEE\u8005(\u53CC\u6301\u6B66\u5668)" : reqClassLabel || "\u4E13\u5C5E\u53CC\u6301\u804C\u4E1A";
+    const dualWieldHintLabel = item && CLAW_BASE_IDS.includes(item.baseId) ? "\u591C\u5E37\u523A\u5BA2(\u53CC\u722A)" : item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) ? "\u8346\u68D8\u82E6\u4FEE\u8005(\u53CC\u6301\u6B66\u5668)" : item && HAND_XBOW_BASE_IDS.includes(item.baseId) ? "\u6714\u98CE\u6E38\u4FA0(\u53CC\u6301\u624B\u5F29)" : reqClassLabel || "\u4E13\u5C5E\u53CC\u6301\u804C\u4E1A";
     const reason = !finalOkClass ? isPuttingWeaponInOffhand && !okOffhandDualWield ? `\u526F\u624B\u53CC\u6301\u9650\u5236\uFF1A\u3010${item?.displayName || itemBaseObj?.name || "\u8BE5\u6B66\u5668"}\u3011\u4EC5\u9650\u3010${dualWieldHintLabel}\u3011\u88C5\u5165\u526F\u624B\u53CC\u6301\u69FD\uFF08\u5F53\u524D\u4E3B\u4FEE\uFF1A${activePriName}\uFF09` : `\u804C\u4E1A\u9650\u5236\uFF1A\u3010${item?.displayName || itemBaseObj?.name || "\u8BE5\u88C5\u5907"}\u3011\u4EC5\u9650\u3010${reqClassLabel || "\u4E13\u5C5E\u804C\u4E1A"}\u3011\u7A7F\u6234\uFF08\u5F53\u524D\u4E3B\u4FEE\uFF1A${activePriName}\uFF09` : `\u4E3B\u89D2\u672A\u8FBE\u7A7F\u6234\u95E8\u69DB\uFF1A\u9700 Lv.${req.reqLvl}${req.reqStr ? ` \xB7 \u529B${req.reqStr}` : ""}${req.reqDex ? ` \xB7 \u654F${req.reqDex}` : ""}\uFF08\u5F53\u524D Lv.${heroLvl} \xB7 \u529B${curStr} \xB7 \u654F${curDex}\uFF09`;
     return {
       ok: okLvl && okStr && okDex && finalOkClass,
@@ -24688,10 +26173,59 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (sl && sl.charBuild && sl.charBuild.doctrine === "B") return "B";
     return "A";
   }
-  function getActiveDamageProfile2() {
+  function getEquippedConversionElem() {
+    if (!Game || !Game.equipped) return null;
+    let toCold = 0, toPoison = 0, toFire = 0;
+    const setPieces = /* @__PURE__ */ new Set();
+    let hasGrandeur = false;
+    for (const slot of ["weapon", "helm", "armor", "shield", "amulet", "belt_eq", "gloves", "boots", "ring", "ring_2"]) {
+      const it = Game.equipped[slot];
+      if (!it || !it.identified || it.ethBroken) continue;
+      if (it.quality === "set" && it.setItemId) setPieces.add(it.setItemId);
+      for (const m of it.modifiers || []) {
+        if (m.stat === "convert_phys_to_cold") toCold += m.value;
+        else if (m.stat === "convert_to_poison") toPoison += m.value;
+        else if (m.stat === "convert_phys_to_fire") toFire += m.value;
+        else if (m.stat === "set_req_reduce" && m.value > 0) hasGrandeur = true;
+      }
+    }
+    if (setPieces.size >= 2) {
+      const counts = {};
+      for (const pid of setPieces) {
+        const sDef = SET_ITEMS.find((x) => x.id === pid);
+        if (sDef) counts[sDef.setId] = (counts[sDef.setId] || 0) + 1;
+      }
+      for (const [famId, rawCnt] of Object.entries(counts)) {
+        const fam = SET_FAMILIES[famId];
+        if (!fam || rawCnt < 2) continue;
+        const effCnt = rawCnt + (hasGrandeur ? 1 : 0);
+        for (const tier of fam.tiers || []) {
+          if (effCnt >= tier.req) {
+            for (const [k, v] of tier.stats || []) {
+              if (k === "convert_phys_to_cold") toCold += v;
+              else if (k === "convert_to_poison") toPoison += v;
+              else if (k === "convert_phys_to_fire") toFire += v;
+            }
+          }
+        }
+      }
+    }
+    if (toCold >= 50 && toCold >= toPoison && toCold >= toFire) return "cold";
+    if (toPoison >= 50 && toPoison >= toFire) return "poison";
+    if (toFire >= 50) return "fire";
+    return null;
+  }
+  function getActiveDamageProfile3() {
     const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
     const pri = sl ? sl.primaryMastery : "storm_sorcery";
     const doc = getActiveDoctrineCode2(sl);
+    const convElem = getEquippedConversionElem();
+    const isConvertibleMartial = pri === "zealot_penitent" || pri === "shadow_assassin" || pri === "holy_crusader" || pri === "valkyrie_ranger" || pri === "primal_druid" && doc === "B";
+    if (convElem && isConvertibleMartial) {
+      if (convElem === "cold") return { elem: "cold", altElem: null, label: "\u971C\u8F6C", shortRes: "\u51B0", fullRes: "\u51DB\u51AC\u591C\u5203(100%\u8F6C\u51B0\u51B7\u6E17\u900F)", sunderTag: "\u7834\u51B0\u514D\u677F", selfResKey: "cold_resist", convertedFromPhys: true };
+      if (convElem === "poison") return { elem: "poison", altElem: "magic", label: "\u6BD2\u8F6C", shortRes: "\u6BD2\u9B54", fullRes: "\u8680\u9AA8\u6BD2\u821E(100%\u8F6C\u5267\u6BD2\u9178\u8680)", sunderTag: "\u7834\u9B54\u6BD2\u677F", selfResKey: "poison_resist", convertedFromPhys: true };
+      if (convElem === "fire") return { elem: "fire", altElem: null, label: "\u708E\u8F6C", shortRes: "\u706B", fullRes: "\u708E\u8A93\u88C1\u51B3(100%\u8F6C\u795E\u5723\u70C8\u7130)", sunderTag: "\u7834\u706B\u514D\u677F", selfResKey: "fire_resist", convertedFromPhys: true };
+    }
     if (doc === "B") {
       if (pri === "storm_sorcery") return { elem: "cold", altElem: "fire", label: "\u51B0\u706B", shortRes: "\u51B0\u706B", fullRes: "\u51DB\u51AC\u9668\u706B(\u53CC\u5143\u7D20\u53D6\u4F4E\u6297)", sunderTag: "\u7834\u51B0\u706B\u677F", selfResKey: "cold_resist" };
       if (pri === "necrotic_artifice") return { elem: "magic", altElem: "fire", label: "\u6BD2\u7206", shortRes: "\u6BD2\u9B54", fullRes: "\u761F\u75AB\u5C38\u7206(\u6BD2\u9B54\u706B\u6DF7\u4F24)", sunderTag: "\u7834\u9B54\u6BD2\u677F", selfResKey: "poison_resist" };
@@ -24821,9 +26355,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (typeof Game !== "undefined" && Game.combat && (Game.combat.gravityWardTicks || 0) > 0) {
       st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
     }
+    if (typeof Game !== "undefined" && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0) {
+      st.lightning_resist += 15;
+      st.fire_resist += 15;
+      st.cold_resist += 15;
+      st.poison_resist += 15;
+    }
     const activeSlotObj = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
     const activeMastery = activeSlotObj ? activeSlotObj.primaryMastery : "storm_sorcery";
-    const dmgProf = getActiveDamageProfile2();
+    const dmgProf = getActiveDamageProfile3();
     st.primaryDamageElem = dmgProf.elem;
     st.sunderBadgeTag = dmgProf.sunderTag;
     if (Game.sunderEnabled) {
@@ -24874,8 +26414,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const offValidWep = Boolean(offEq && offEq.identified && !offEq.ethBroken && BASES[offEq.baseId]?.slot === "weapon");
       const isAsnDualClaw = activeMastery === "shadow_assassin" && mainValidWep && offValidWep && CLAW_BASE_IDS.includes(mainEq.baseId) && CLAW_BASE_IDS.includes(offEq.baseId);
       const isZealotDualWep = activeMastery === "zealot_penitent" && mainValidWep && offValidWep && WARRIOR_DUAL_WIELD_BASE_IDS.includes(mainEq.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(offEq.baseId);
-      st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep);
-      st.dual_wield_mode = isAsnDualClaw ? "dual_claw" : isZealotDualWep ? "warrior_twin" : "";
+      const isRangerDualXbow = activeMastery === "valkyrie_ranger" && mainValidWep && offValidWep && HAND_XBOW_BASE_IDS.includes(mainEq.baseId) && HAND_XBOW_BASE_IDS.includes(offEq.baseId);
+      st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep || isRangerDualXbow);
+      st.dual_wield_mode = isAsnDualClaw ? "dual_claw" : isZealotDualWep ? "warrior_twin" : isRangerDualXbow ? "dual_xbow" : "";
       st.offhand_weapon_damage = st.dual_wield_active && Array.isArray(offEq.weaponDamage) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
       if (isAsnDualClaw) {
         st.weapon_block_pct = Math.min(60, 44 + Math.floor(bonusDex * 0.08));
@@ -24885,6 +26426,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         st.weapon_block_pct = Math.min(42, 28 + Math.floor(bonusDex * 0.07));
         st.increased_attack_speed = (st.increased_attack_speed || 0) + 20;
         st.faster_run_walk = (st.faster_run_walk || 0) + 15;
+      } else if (isRangerDualXbow) {
+        st.weapon_block_pct = Math.min(40, 26 + Math.floor(bonusDex * 0.08));
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + 22;
+        st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + 18;
       } else {
         st.weapon_block_pct = 0;
       }
@@ -25129,6 +26674,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const globalDefBonusPct = Math.round((st.enhanced_defense_pct || 0) * 0.25) + holyShieldDefPct + glacialDefPct;
     st.total_defense = Math.max(120, Math.round((110 + heroLvl * 9 + rawEquippedDef + (st.flat_defense || 0)) * (1 + globalDefBonusPct / 100)));
     st.est_evade_pct = Math.round((1 - calcMonsterHitChance(heroLvl, heroLvl, st.total_defense, false, true)) * 100);
+    st.rata_flat_damage = (st.rata_thorns_pct || 0) > 0 ? Math.round((st.total_defense * 0.22 + (st.shield_block_pct || 0) * 9.5) * ((st.rata_thorns_pct || 0) / 24)) : 0;
     const mWep = Game.equipped.merc_weapon;
     const mercHasFanaticism = mercAlive && mWep && mWep.identified && (mWep.modifiers || []).some((m) => m.stat === "fanaticism_aura_lvl" && m.value > 0);
     const golemHasFanaticism = Boolean(activeSlotObj && activeSlotObj.ironGolem && (activeSlotObj.ironGolem.fanaticismLvl || 0) > 0);
@@ -25337,7 +26883,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     };
   }
   function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null) {
-    const prof = getActiveDamageProfile2();
+    const prof = getActiveDamageProfile3();
     const rp = enemy.resProfile || {};
     const readRawElem = (el) => el === "phys" ? rp.phys ?? enemy.physRes ?? 25 : el === "magic" ? rp.magic ?? 25 : rp[el] ?? enemy.rawLightRes ?? 50;
     let elem = prof.elem;
@@ -25734,6 +27280,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       isPerfectRoll: isPerfect,
       quality: "unique",
       uniqueId: u.id,
+      isMonsterInfrequent: Boolean(u.isMonsterInfrequent),
+      miBossAct: u.miBossAct || 0,
+      miBossName: u.miBossName || "",
       ilvl: Math.max(u.qlvl || 50, 85),
       alvl: calcAlvl(Math.max(u.qlvl || 50, 85), base),
       identified,
@@ -26426,6 +27975,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const activeDoc = sl?.charBuild?.doctrine === "B" ? "B" : "A";
     let simulatedMainWeaponIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
     let simulatedMainWeaponIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
+    let simulatedMainWeaponIsHandXbow = Boolean(Game.equipped.weapon && HAND_XBOW_BASE_IDS.includes(Game.equipped.weapon.baseId));
     const curShieldIsWeapon = Boolean(Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === "weapon");
     const virtualPool = Game.bag.slice();
     for (const slot of stdSlots) {
@@ -26438,7 +27988,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const matchDirect = base.slot === slot;
         const matchOffhandClaw = slot === "shield" && activePri === "shadow_assassin" && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(it.baseId);
         const matchOffhandWarriorDw = slot === "shield" && activePri === "zealot_penitent" && (activeDoc === "A" || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId);
-        if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw) return false;
+        const matchOffhandHandXbow = slot === "shield" && activePri === "valkyrie_ranger" && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId);
+        if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
         if ((it.ilvl || 1) <= curIlvl) return false;
         return checkCanEquipToTarget(it, slot).ok;
       }).sort(compareAutoEquipCandidatesDesc);
@@ -26448,10 +27999,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (slot === "weapon") {
           simulatedMainWeaponIsClaw = CLAW_BASE_IDS.includes(cands[0].baseId);
           simulatedMainWeaponIsWarriorDw = WARRIOR_DUAL_WIELD_BASE_IDS.includes(cands[0].baseId);
+          simulatedMainWeaponIsHandXbow = HAND_XBOW_BASE_IDS.includes(cands[0].baseId);
           if (curIt && !curIt.ethBroken) {
             const canCascadeClaw = activePri === "shadow_assassin" && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(curIt.baseId);
             const canCascadeWar = activePri === "zealot_penitent" && (activeDoc === "A" || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
-            if (canCascadeClaw || canCascadeWar) virtualPool.push(curIt);
+            const canCascadeXbow = activePri === "valkyrie_ranger" && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
+            if (canCascadeClaw || canCascadeWar || canCascadeXbow) virtualPool.push(curIt);
           }
         }
       }
@@ -26506,6 +28059,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const activeDoc = sl?.charBuild?.doctrine === "B" ? "B" : "A";
         const mainWepIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
         const mainWepIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
+        const mainWepIsHandXbow = Boolean(Game.equipped.weapon && HAND_XBOW_BASE_IDS.includes(Game.equipped.weapon.baseId));
         const curShieldIsWep = Boolean(curIt && BASES[curIt.baseId]?.slot === "weapon");
         const cands = Game.bag.filter((it) => {
           if (!it || it.ethBroken) return false;
@@ -26514,7 +28068,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           const matchDirect = base.slot === slot;
           const matchOffhandClaw = slot === "shield" && activePri === "shadow_assassin" && mainWepIsClaw && CLAW_BASE_IDS.includes(it.baseId);
           const matchOffhandWarriorDw = slot === "shield" && activePri === "zealot_penitent" && (activeDoc === "A" || curShieldIsWep) && mainWepIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId);
-          if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw) return false;
+          const matchOffhandHandXbow = slot === "shield" && activePri === "valkyrie_ranger" && mainWepIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId);
+          if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
           if ((it.ilvl || 1) <= curIlvl) return false;
           return checkCanEquipToTarget(it, slot).ok;
         }).sort(compareAutoEquipCandidatesDesc);
@@ -26537,8 +28092,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             const curShNow = Game.equipped.shield;
             const shIsWepNow = Boolean(curShNow && BASES[curShNow.baseId]?.slot === "weapon");
             const canCascadeWar = slot === "weapon" && activePri === "zealot_penitent" && (activeDoc === "A" || shIsWepNow) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(best.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
+            const canCascadeXbow = slot === "weapon" && activePri === "valkyrie_ranger" && HAND_XBOW_BASE_IDS.includes(best.baseId) && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
             const shIlvlNow = curShNow ? curShNow.ilvl || 1 : 0;
-            if ((canCascadeClaw || canCascadeWar) && !curIt.ethBroken && (curIt.ilvl || 1) > shIlvlNow) {
+            if ((canCascadeClaw || canCascadeWar || canCascadeXbow) && !curIt.ethBroken && (curIt.ilvl || 1) > shIlvlNow) {
               Game.bag.push(curIt);
             } else {
               oldToReturn.push(curIt);
@@ -29431,6 +30987,20 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           ctx.stroke();
           ctx.restore();
         }
+        if ((c.inquisitorSealTicks || 0) > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(heroAnchorX, heroAnchorY + 2, 30 + Math.sin(RealStageBridge.frameSeq * 0.14) * 2, 9.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(249, 115, 22, 0.65)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(heroAnchorX, heroAnchorY + 2, 19, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         if ((c.arrowRainTicks || 0) > 0 && RealStageBridge.liveEnemyPositions && RealStageBridge.liveEnemyPositions.length > 0) {
           const liveEns = RealStageBridge.liveEnemyPositions;
           const isJavStorm = sl?.primaryMastery === "valkyrie_ranger" && docLive === "B";
@@ -30166,7 +31736,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const bid = b.id || "";
         if (bid === "wrist_blade" || bid === "greater_talons" || bid === "runic_talons" || bid === "katar_phoenix_talon") return "eq_katar_claw";
         if (bid === "titan_matriarch_jav") return "eq_javelin_spear";
-        if (bid === "repeater_xbow") return "eq_crossbow";
+        if (bid === "repeater_xbow" || bid === "inquisitor_hand_xbow" || bid === "purifier_twin_repeater") return "eq_crossbow";
+        if (bid === "primal_thunder_halberd") return "eq_polearm_axe";
         if (b.subType === "bow") return "eq_bow_jav";
         if (bid === "oaken_wand") return "eq_necro_wand";
         if (bid === "elder_feral_staff") return "eq_feral_maul_staff";
@@ -33125,7 +34696,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         valkyrie_ranger: doc === "B" ? [118, 198, 255] : [250, 204, 104],
         primal_druid: doc === "B" ? [94, 224, 128] : [132, 228, 196]
       };
-      const [cr, cg, cb] = masteryPalette[mKey] || [220, 185, 110];
+      const liveDmgProf = typeof getActiveDamageProfile === "function" ? getActiveDamageProfile() : null;
+      const convRgb = liveDmgProf && liveDmgProf.convertedFromPhys ? liveDmgProf.elem === "cold" ? [56, 189, 248] : liveDmgProf.elem === "poison" ? [163, 230, 53] : [251, 113, 36] : null;
+      const [cr, cg, cb] = convRgb || masteryPalette[mKey] || [220, 185, 110];
       const rgbStr = `${cr},${cg},${cb}`;
       if (!isMelee) {
         this.drawHdrBoostRunicCircle(sCtx, eCtx, hAnc.sx, hAnc.footY, Math.round(24 * hAnc.sc), rgbStr, 0.55);
@@ -34687,7 +36260,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     buildHeroSingleSlotDiffCard(item, slot, titlePrefix = "\u4E3B\u89D2\u540C\u90E8\u4F4D\u5DF2\u7A7F\u6234") {
       const cur = Game.equipped[slot];
       if (!cur) {
-        return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">\u25B2 \u4E3B\u89D2\u6362\u88C5\u9884\u89C8\uFF1A\u5F53\u524D\u3010${slot}\u3011\u69FD\u4F4D\u7A7A\u7F6E\u53EF\u76F4\u63A5\u7A7F\u6234\uFF0C\u5168\u90E8\u8BCD\u7F00\u4E3A\u7EAF\u6B63\u5411\u51C0\u589E\u76CA</div>`;
+        return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">\u25B2 ${titlePrefix}\uFF08\u3010${slot}\u3011\u7A7A\u7F6E\uFF09\uFF1A\u53EF\u76F4\u63A5\u7A7F\u6234\uFF0C\u5168\u90E8\u8BCD\u7F00\u4E3A\u7EAF\u6B63\u5411\u51C0\u589E\u76CA</div>`;
       }
       const curBase = BASES[cur.baseId] || { name: "" };
       const curMetric = cur.weaponDamage ? `\u6B66\u5668\u4F24 ${cur.weaponDamage[0]}-${cur.weaponDamage[1]}` : cur.defense ? `\u9632\u5FA1 ${cur.defense}` : curBase.name;
@@ -34726,7 +36299,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const activeSl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
       const activePri = activeSl ? activeSl.primaryMastery : "";
       const canOffhandDw = slot === "weapon" && isOffhandDualWieldEligible(item.baseId, activePri);
-      const offhandDiffHtml = canOffhandDw ? this.buildHeroSingleSlotDiffCard(item, "shield", CLAW_BASE_IDS.includes(item.baseId) ? "\u526F\u624B\u53CC\u722A\u69FD\u5728\u7A7F" : "\u526F\u624B\u53CC\u6301\u69FD\u5728\u7A7F") : "";
+      const offhandDiffHtml = canOffhandDw ? this.buildHeroSingleSlotDiffCard(item, "shield", CLAW_BASE_IDS.includes(item.baseId) ? "\u526F\u624B\u53CC\u722A\u69FD\u5728\u7A7F" : HAND_XBOW_BASE_IDS.includes(item.baseId) ? "\u526F\u624B\u53CC\u5F29\u69FD\u5728\u7A7F" : "\u526F\u624B\u53CC\u6301\u69FD\u5728\u7A7F") : "";
       const mercTargetSlot = typeof getMercTargetSlotForHeroGear === "function" ? getMercTargetSlotForHeroGear(item) : null;
       const mercDiffHtml = mercTargetSlot ? this.buildMercEquipDiffHtml(item, mercTargetSlot, "\u6388\u4E88\u968F\u4ECE\u6362\u88C5\u5BF9\u6BD4") : "";
       return heroDiffHtml + offhandDiffHtml + mercDiffHtml;
@@ -35359,7 +36932,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u4E3B\u653B\u52A8\u4F5C\u5E27:</span> <strong class="text-[#e3c678]">${curFrames} \u5E27 (${(25 / curFrames).toFixed(2)}/s)</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">FCR / IAS / FRW:</span> <strong class="text-stone-200">${st.faster_cast_rate || 0}% / ${st.increased_attack_speed || 0}% / ${st.faster_run_walk || 0}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u56DB\u7CFB\u6297\u6027(\u7535\u706B\u51B0\u6BD2):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped2() ? "\u76FE\u683C\u6321" : st.weapon_block_pct ? st.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : "\u53CC\u5203\u62DB\u67B6" : "\u8EAB\u6CD5\u95EA\u907F"} / \u7269\u514D / \u66B4\u51FB:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped2() ? st.shield_block_pct || 0 : st.weapon_block_pct || st.dex_dodge_pct || 0}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
+      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped2() ? "\u76FE\u683C\u6321" : st.weapon_block_pct ? st.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : st.dual_wield_mode === "dual_xbow" ? "\u53CC\u5F29\u4FA7\u95EA" : "\u53CC\u5203\u62DB\u67B6" : "\u8EAB\u6CD5\u95EA\u907F"} / \u7269\u514D / \u66B4\u51FB:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped2() ? st.shield_block_pct || 0 : st.weapon_block_pct || st.dex_dodge_pct || 0}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
+      ${st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl ? `<div class="p-2 bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">\u2605\u8DE8\u7CFB\u6784\u5EFA\u7279\u6548:</span> ${[st.rata_flat_damage ? `\u{1F6E1}RATA\u8346\u68D8\u62A4\u7532\u8F6C\u653B +${st.rata_flat_damage} \u70B9\u4F24` : "", st.spell_vamp_pct ? `\u{1FA78}\u6CD5\u672F\u4F24\u5BB3\u5438\u8840 ${st.spell_vamp_pct}%` : "", st.inquisitor_seal_lvl ? `\u{1F52F}\u5BA1\u5224\u5B98\u5C01\u5370\u9635 Lv.${st.inquisitor_seal_lvl}(\u5B9A\u989D\u51CF\u4F24+22%\u589E\u4F24)` : ""].filter(Boolean).join(" \xB7 ")}</div>` : ""}
       <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">\u6FC0\u6D3B\u5C5E\u6027\u91CC\u7A0B\u7891:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? "\u2605156\u529B\xB7\u91CD\u88C5\u7EDF\u5FA1" : "", st.dex_136_unlocked ? "\u2605136\u654F\xB7\u5E7B\u5316\u5251\u5723" : "", st.ene_120_unlocked ? `\u2605120\u7CBE\xB7\u51A5\u601D\u62A4\u76FE(${Math.round((st.meditation_es_ratio || 0) * 100)}%\u62B5\u4F24)` : ""].filter(Boolean).join(" \xB7 ") || "\u5C1A\u672A\u8FBE\u6807 (156\u529B / 136\u654F / 120\u7CBE)"}</strong></div>
       ${(() => {
         const curDocNow = b.doctrine === "B" ? "B" : "A";
@@ -36310,7 +37884,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             return `<span class="px-2 py-1 border mono-num text-[11px] ${on ? "bg-[#2e2211] border-[#e6b94f] text-[#fef08a] font-bold" : isNext ? "bg-[#171d18] border-[#3d6b47] text-[#a7f3d0]" : "bg-[#141210] border-[#2a231c] text-[#8e8270]"}">${req}% \u2192 ${fr}\u5E27 (${(25 / fr).toFixed(2)}\u6B21/s)${on ? " \u2605\u5F53\u524D" : isNext ? ` [\u4E0B\u4E00\u6863 \u5DEE+${req - curVal}]` : ""}</span>`;
           }).join("");
         };
-        const dmgProf = getActiveDamageProfile2();
+        const dmgProf = getActiveDamageProfile3();
         const mainElem = dmgProf.elem;
         const elemCnMap = { light: "\u95EA\u7535", fire: "\u706B\u7130", cold: "\u51B0\u51B7", poison: "\u6BD2\u7D20", magic: "\u7EAF\u9B54\u6CD5", phys: "\u7269\u7406" };
         const mainElemCn = elemCnMap[mainElem] || dmgProf.label;
@@ -36614,7 +38188,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         { title: "\u9C9C\u8840\u7CFB\u5438\u8840\u6A59\u6212 & \u65AD\u7597\u91CD\u6263\u5E26", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 \u9C9C\u8840\u7CFB", body: "\u9C9C\u8840\u6212 (12# Sol + 10\u7C89\u5C18\uFF1A\u5438\u8840+\u529B\u91CF+\u751F\u547D) \xB7 \u9C9C\u8840\u91CD\u8170\u5E26 (7# Tal + 10\u7C89\u5C18\uFF1A15~35% \u6495\u88C2\u6D41\u8840\u9501\u6B7B\u7EA2\u95E8\u4E09\u9B54\u795E\u56DE\u8840 + 24%FHR)\uFF01" },
         { title: "\u5730\u72F1\u56DB\u8272\u9996\u9886\u7CBE\u534E & \u8D66\u514D\u5FBD\u7AE0 (\u65E0\u9650\u6D17\u70B9)", tag: "\u5DE5\u574A\u7B2C7\u9875 \xB7 \u7EC8\u5C40\u5723\u7269", body: "\u5730\u72F1\u96BE\u5EA6\u51FB\u8D25 D5 \u5B89\u8FBE\u5229\u5C14/\u7763\u745E\u5C14(\u626D\u66F2\u7CBE\u534E)\u3001D10 \u58A8\u83F2\u65AF\u6258(\u5145\u80FD\u7CBE\u534E)\u3001\u6DF7\u6C8C\u8FEA\u4E9A\u6CE2\u7F57(\u71C3\u70E7\u7CBE\u534E)\u3001D15 \u5DF4\u5C14(\u8150\u8D25\u7CBE\u534E)\uFF0C\u56DB\u8272\u54041\u679A\u5728\u5DE5\u574A\u7B2C7\u9875\u7194\u94F8\u3010\u8D66\u514D\u5FBD\u7AE0\u3011(+1 \u6D17\u70B9\u6B21\u6570)\uFF01" },
         { title: "\u{1F404} \u79D8\u5BC6\u5976\u725B\u5173 (\u54DE\u54DE\u7267\u573A\u5E95\u6750\u5723\u5730)", tag: "\u5DE5\u574A\u7B2C7\u9875 \xB7 \u7EC8\u5C40\u7267\u573A", body: "\u5F53\u524D\u96BE\u5EA6\u901A\u5173 D15 \u5DF4\u5C14\u540E\u5728\u5DE5\u574A\u7B2C7\u9875\u5F00\u542F\uFF085\u6CE2\u9AD8\u5BC6\u72C2\u725B+\u725B\u9B54\u738B\uFF09\uFF0C82% \u9AD8\u591A\u5B54\u7387\u4E13\u4EA7 3~4 \u5B54\u6267\u653F\u5B98/\u541B\u4E3B\u76FE/6\u5B54\u65E0\u5F62\u5DE8\u795E\u4E4B\u5203\u4E0E\u5F69\u8679\u523B\u9762\u5B9D\u73E0\uFF01" },
-        { title: "\u8D6B\u62C9\u8FEA\u59C6\u540C\u5957\u7EFF\u88C5\u5B9A\u5411\u8F6C\u6362\u796D\u575B", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 \u516B\u5927\u5957\u88C5\u8F6C\u6362", body: "\u6D88\u8017\u4EFB\u610F\u672A\u4E0A\u9501\u95F2\u7F6E\u7EFF\u8272\u5957\u88C5\u90E8\u4EF6 + 10 \u5965\u672F\u7C89\u5C18 + 2 \u94C1\u5320\u788E\u5757\uFF0C\u5FC5\u5B9A\u91CD\u94F8\u4E3A\u540C\u4E00\u804C\u4E1A\u5957\u88C5\u5BB6\u65CF\uFF08\u5854\xB7\u62C9\u590F / \u5854\u683C\u5965 / \u5E93\u52D2\u79D8\u5178 / \u4E0D\u673D\u4E4B\u738B / \u683C\u745E\u65AF\u534E\u5C14\u5FB7 / \u5A1C\u5854\u4E9A / \u66AE\u5149\u730E\u795E / \u8352\u91CE\u4E07\u517D\uFF09\u7684\u5176\u4ED6\u7F3A\u5931\u90E8\u4F4D\uFF01" }
+        { title: "\u8D6B\u62C9\u8FEA\u59C6\u540C\u5957\u7EFF\u88C5\u5B9A\u5411\u8F6C\u6362\u796D\u575B", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 12\u5957\u7EFF\u88C5\u8F6C\u6362", body: "\u6D88\u8017\u4EFB\u610F\u672A\u4E0A\u9501\u95F2\u7F6E\u7EFF\u8272\u5957\u88C5\u90E8\u4EF6 + 10 \u5965\u672F\u7C89\u5C18 + 2 \u94C1\u5320\u788E\u5757\uFF0C\u5FC5\u5B9A\u91CD\u94F8\u4E3A\u540C\u5957\u88C5\u5BB6\u65CF\uFF088\u5927\u804C\u4E1A\u4E3B\u5957 + 4\u5957\u8DE8\u4E13\u7CBE\u53CC\u804C2\u4EF6\u5951\u7EA6\u5957\uFF09\u7684\u5176\u4ED6\u7F3A\u5931\u90E8\u4F4D\uFF01" },
+        { title: "\u2605100% \u8DE8\u7CFB\u4F24\u5BB3\u8F6C\u5316 & \u53CC\u804C 2 \u4EF6\u5951\u7EA6\u5957", tag: "v65 \xB7 \u8DE8\u7CFB\u6784\u5EFA", body: "\u9576\u5D4C\u3010\u2605\u51DB\u51AC\u591C\u5203 / \u2605\u8680\u9AA8\u6BD2\u821E / \u2605\u708E\u8A93\u88C1\u51B3\u3011\u57FA\u77F3\u5B9D\u73E0\u6216\u7A7F\u6234\u8F6C\u4F24\u6697\u91D1/2\u4EF6\u53CC\u804C\u5957\uFF0C\u53EF\u5C06\u53CC\u6301/\u65CB\u98CE/\u76FE\u51FB 100% \u8F6C\u5316\u4E3A\u51B0\u51B7/\u5267\u6BD2/\u70C8\u7130\u4F24\u5BB3\uFF0C\u52A8\u6001\u6FC0\u6D3B\u5143\u7D20\u7834\u514D\u677F\u3001\u540C\u7CFB\u5143\u7D20\u5171\u9E23\u4E0E \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38)\uFF01" },
+        { title: "\u26A1\u53CC\u624B\u539F\u521D\u96F7\u9706 \xB7 \u{1F52F}\u53CC\u5F29\u5BA1\u5224\u5C01\u5370 \xB7 \u{1F6E1}RATA\u53CD\u4F24 \xB7 \u{1FA78}\u6CD5\u5438\u4E0E\u4E94\u5E55\u9B54\u795E\u7279\u7EFF(MI)", tag: "v65 \xB7 \u4E94\u5927\u6D41\u6D3E", body: "\u53CC\u624B\u91CD\u6B66\u300A\u539F\u521D\u96F7\u6012\u300B100%\u5F15\u7206\u96F7\u9706\u94FE\uFF1B\u6E38\u4FA0\u53CC\u6301\u300A\u51C0\u7F6A\u8FDE\u53D1\u624B\u5F29\u300B\u94FA\u8BBE\u811A\u4E0B\u5BA1\u5224\u5C01\u5370\u9635\u5E76\u53D1\u5C04WPS\u7206\u88C2\u706B\u96F7\u5F39\uFF1B\u300A\u8346\u68D8\u58C1\u5792\u300B\u5C06\u603B\u62A4\u7532\u4E0E\u683C\u6321\u6298\u7B97\u5165\u4E3B\u653B(RATA)\uFF1B\u300A\u9C9C\u8840\u76DB\u5BB4\u300B\u8D4B\u4E88\u6CD5\u672F\u5438\u8840\uFF1B\u51FB\u8D25\u7B2C1~5\u5E55\u9B54\u795E\u66F4\u53EF\u5B9A\u70B9\u5237\u51FA\u4E13\u5C5E\u6280\u80FD\u5F02\u53D8\u3010\u7279\u7EFFMI\u3011\uFF01" }
       ].filter((g2) => (g2.title + g2.tag + g2.body).toLowerCase().includes(q));
       const ksHits = Object.entries(KEYSTONE_MAP).filter(([k, v]) => v.name.toLowerCase().includes(q) || v.desc.toLowerCase().includes(q));
       return `
@@ -38943,7 +40519,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
         gridEl.innerHTML = cells.join("");
         const a = sum.agg;
-        const sunderLbl = typeof getActiveDamageProfile2 === "function" ? getActiveDamageProfile2().sunderTag : "\u7834\u514D\u5927\u677F";
+        const sunderLbl = typeof getActiveDamageProfile3 === "function" ? getActiveDamageProfile3().sunderTag : "\u7834\u514D\u5927\u677F";
         document.getElementById("charmAggStatsBar").textContent = `\u80CC\u5305\u751F\u6548\u52A0\u6210\uFF1A+${a.allSkills + a.skills} \u6280\u80FD \xB7 +${a.life} \u751F\u547D \xB7 +${a.allRes}% \u5168\u6297 \xB7 +${a.lightRes}% \u7535\u6297 \xB7 +${a.fhr}% FHR \xB7 +${a.mf}% MF${a.hasSunder ? ` \xB7 [${sunderLbl}\u751F\u6548]` : ""}`;
         const resEl = document.getElementById("charmReserveList");
         resEl.innerHTML = this.reserveCharms.length === 0 ? '<span class="text-[11px] text-stone-500">\u5907\u7528\u5323\u4E3A\u7A7A\uFF08\u70B9\u51FB\u4E0A\u65B9 10\xD74 \u7F51\u683C\u53EF\u5378\u4E0B\u62A4\u8EAB\u7B26\u817E\u51FA\u6361\u88C5\u7A7A\u95F4\uFF09</span>' : this.reserveCharms.map((ch) => {
@@ -40037,6 +41613,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   }
   function qualityCssClass(item) {
     if (!item) return "text-stone-400";
+    if (item.isMonsterInfrequent) return "text-lime-300 font-bold";
     if (item.activeRunewordId) return "q-unique";
     return "q-" + item.quality;
   }
@@ -40206,7 +41783,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     </div>
     <div>
       <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[10px] text-stone-400 mono-num mb-0.5">
-        <span>\u9632\u5FA1 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (\u95EA\u907F${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` \xB7 \u76FE\u683C\u6321${heroStats.shield_block_pct}%` : heroStats.weapon_block_pct ? ` \xB7 <strong class="text-amber-200">${heroStats.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : "\u53CC\u5203\u62DB\u67B6"}${heroStats.weapon_block_pct}%</strong>` : ""} \xB7 \u7269\u514D${heroStats.damage_reduced_pct || 0}%)</span>
+        <span>\u9632\u5FA1 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (\u95EA\u907F${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` \xB7 \u76FE\u683C\u6321${heroStats.shield_block_pct}%` : heroStats.weapon_block_pct ? ` \xB7 <strong class="text-amber-200">${heroStats.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : heroStats.dual_wield_mode === "dual_xbow" ? "\u53CC\u5F29\u4FA7\u95EA" : "\u53CC\u5203\u62DB\u67B6"}${heroStats.weapon_block_pct}%</strong>` : ""}${heroStats.rata_flat_damage ? ` \xB7 <strong class="text-amber-300">\u{1F6E1}RATA+${heroStats.rata_flat_damage}</strong>` : ""}${heroStats.spell_vamp_pct ? ` \xB7 <strong class="text-rose-300">\u{1FA78}\u6CD5\u5438${heroStats.spell_vamp_pct}%</strong>` : ""}${(c.inquisitorSealTicks || 0) > 0 ? ` \xB7 <strong class="text-amber-200">\u{1F52F}\u5BA1\u5224\u9635${(c.inquisitorSealTicks / 25).toFixed(0)}s</strong>` : ""} \xB7 \u7269\u514D${heroStats.damage_reduced_pct || 0}%)</span>
         <span>
           <span class="${heroStats.lightning_resist < 25 ? "text-red-400 font-bold" : "text-sky-300"}">\u7535${heroStats.lightning_resist}%</span> \xB7
           <span class="${heroStats.fire_resist < 25 ? "text-red-400 font-bold" : "text-orange-300"}">\u706B${heroStats.fire_resist}%</span> \xB7
@@ -40387,7 +41964,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const setTagAlt = Game.activeWeaponSet === 2 ? "I\u5957\u540E\u53F0" : "II\u5957\u6218\u543C/\u5907\u7528";
     const slotNames = {
       weapon: `\u4E3B\u624B\u6B66\u5668 [${setTagCur}]`,
-      shield: Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === "weapon" ? `${CLAW_BASE_IDS.includes(Game.equipped.shield.baseId) ? "\u526F\u624B\u53CC\u722A" : "\u526F\u624B\u53CC\u6301"} [${setTagCur}]` : `\u526F\u624B\u62A4\u5177 [${setTagCur}]`,
+      shield: Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === "weapon" ? `${CLAW_BASE_IDS.includes(Game.equipped.shield.baseId) ? "\u526F\u624B\u53CC\u722A" : HAND_XBOW_BASE_IDS.includes(Game.equipped.shield.baseId) ? "\u526F\u624B\u53CC\u5F29" : "\u526F\u624B\u53CC\u6301"} [${setTagCur}]` : `\u526F\u624B\u62A4\u5177 [${setTagCur}]`,
       alt_weapon: `II\u5957\u526F\u6B66 [${setTagAlt}]`,
       alt_shield: Game.equipped.alt_shield && BASES[Game.equipped.alt_shield.baseId]?.slot === "weapon" ? `II\u5957\u53CC\u6301 [${setTagAlt}]` : `II\u5957\u526F\u76FE [${setTagAlt}]`,
       helm: "\u5934\u76D4 / \u5934\u73AF",
@@ -40851,6 +42428,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           actions.push(`<button type="button" data-act="equip_offhand_claw" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-teal-900/90 hover:bg-teal-800 border border-teal-400/70 text-teal-100" title="\u591C\u5E37\u523A\u5BA2\u4E13\u5C5E\u7279\u6743\uFF1A\u5C06\u7B2C\u4E8C\u628A\u523A\u5BA2\u8155\u722A\u88C5\u5907\u81F3\u526F\u624B\u69FD\u7EC4\u6210\u53CC\u6301\u53CC\u722A\uFF08\u4EAB\u526F\u722A55%\u767D\u5B57\u5408\u51FB + 16%\u653B\u901F + 44%~60%\u5341\u5B57\u53CC\u722A\u683C\u6321\uFF01\uFF09">\u{1F5E1} \u88C5\u5907\u526F\u624B\u53CC\u722A</button>`);
         } else if (WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.getActiveSlot()?.primaryMastery === "zealot_penitent") {
           actions.push(`<button type="button" data-act="equip_offhand_dual" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-orange-900/90 hover:bg-orange-800 border border-amber-400/75 text-amber-100" title="\u8346\u68D8\u82E6\u4FEE\u8005(\u4E9A\u745E\u7279\u72C2\u6218)\u4E13\u5C5E\u7279\u6743\uFF1A\u5C06\u5355\u624B\u5251/\u8FDE\u67B7/\u5DE8\u795E\u4E4B\u5203\u88C5\u5907\u81F3\u526F\u624B\u69FD\u7EC4\u6210\u53CC\u6301\uFF08\u4EAB\u526F\u624B55%\u767D\u5B57\u5408\u51FB + 20%\u72C2\u4E71\u653B\u901F + 28%~42%\u53CC\u5203\u62DB\u67B6\uFF01\uFF09">\u2694 \u88C5\u5907\u526F\u624B\u53CC\u6301</button>`);
+        } else if (HAND_XBOW_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.getActiveSlot()?.primaryMastery === "valkyrie_ranger") {
+          actions.push(`<button type="button" data-act="equip_offhand_dual" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-900/90 hover:bg-amber-800 border border-yellow-400/75 text-yellow-100" title="\u6714\u98CE\u6E38\u4FA0(\u51C0\u7F6A\u67AA\u624B)\u4E13\u5C5E\u7279\u6743\uFF1A\u5C06\u7B2C\u4E8C\u628A\u5355\u624B\u673A\u62EC\u624B\u5F29\u88C5\u5907\u81F3\u526F\u624B\u69FD\u7EC4\u6210\u53CC\u6301\u8FDE\u5F29\uFF08\u4EAB\u526F\u5F2955%\u767D\u5B57\u5408\u51FB + 22%\u8FDE\u53D1\u653B\u901F + 18%\u7A7F\u523A + \u53E0\u52A0WPS\u7206\u88C2\u706B\u96F7\u5F39\uFF01\uFF09">\u{1F3F9} \u88C5\u5907\u526F\u624B\u53CC\u5F29</button>`);
         }
         if (base.slot === "weapon" || base.slot === "shield") {
           actions.push(`<button type="button" data-act="equip_alt_swap" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-950/90 hover:bg-amber-900 border border-amber-500/60 text-amber-200" title="\u653E\u5165\u540E\u53F0\u526F\u624B\u5957\u88C5\u680F\uFF08\u82E5\u653E\u5165\u6218\u4E89\u53EC\u5524CTA+\u7CBE\u795E\u76FE\uFF0C\u65E0\u9700\u5207\u67AA\u5373\u53EF\u5E38\u9A7B\u751F\u6548\u6218\u6597\u4F53\u5236BO\uFF01\uFF09">\u6302\u5165\u526F\u624BII\u680F(CTA)</button>`);

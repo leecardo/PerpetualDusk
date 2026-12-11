@@ -1679,5 +1679,144 @@
         10
       ]
     ]
+  },
+  {
+    "id": "rw_primal_tempest",
+    "name": "原初雷怒 (Primal Tempest · 双手原初打击神兵)",
+    "desc": "4孔双手重武/锤杖/刀剑：13# Shael + 22# Um + 28# Lo + 9# Ort (双手攻击100%引爆原初雷霆链 / +35%攻速 / -20%敌电抗 / +25%CB)",
+    "allowedSubTypes": [
+      "mace",
+      "sword",
+      "polearm"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_22_um",
+      "rune_28_lo",
+      "rune_09_ort"
+    ],
+    "mods": [
+      [
+        "proc_primal_strike_pct",
+        100,
+        100
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "enhanced_damage_pct",
+        280,
+        330
+      ],
+      [
+        "enemy_light_res_pierce",
+        20,
+        20
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "max_life",
+        180,
+        180
+      ]
+    ]
+  },
+  {
+    "id": "rw_inquisitor_seal",
+    "name": "净罪圣印 (Purifier's Seal · 双弩审判封印符语)",
+    "desc": "3孔手弩/弓弩：13# Shael + 21# Pul + 11# Amn (脚下展开审判官封印减伤阵 / 32% WPS爆裂火雷弹 / +28%攻速 / +20%全抗)",
+    "allowedSubTypes": [
+      "bow"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_21_pul",
+      "rune_11_amn"
+    ],
+    "mods": [
+      [
+        "inquisitor_seal_lvl",
+        1,
+        1
+      ],
+      [
+        "wps_explosive_rounds_pct",
+        32,
+        32
+      ],
+      [
+        "increased_attack_speed",
+        28,
+        28
+      ],
+      [
+        "enhanced_damage_pct",
+        210,
+        250
+      ],
+      [
+        "life_leech_pct",
+        7,
+        7
+      ],
+      [
+        "all_resistances",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "rw_retaliation_bastion",
+    "name": "荆棘壁垒 (Bastion of Thorns · 反伤转攻RATA符语)",
+    "desc": "3孔盾牌/胸甲：12# Sol + 22# Um + 18# Ko (★24%荆棘护甲转主攻RATA / 受击格挡50%神圣新星 / +210%防御 / +12%物免 / +28%全抗)",
+    "allowedSubTypes": [
+      "shield",
+      "body_armor"
+    ],
+    "seq": [
+      "rune_12_sol",
+      "rune_22_um",
+      "rune_18_ko"
+    ],
+    "mods": [
+      [
+        "rata_thorns_pct",
+        24,
+        24
+      ],
+      [
+        "proc_holy_nova_when_struck",
+        50,
+        50
+      ],
+      [
+        "enhanced_defense_pct",
+        190,
+        230
+      ],
+      [
+        "damage_reduced_pct",
+        12,
+        12
+      ],
+      [
+        "all_resistances",
+        28,
+        28
+      ],
+      [
+        "dexterity",
+        15,
+        15
+      ]
+    ]
   }
 ]

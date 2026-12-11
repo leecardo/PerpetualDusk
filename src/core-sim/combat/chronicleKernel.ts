@@ -632,6 +632,7 @@ export const ChronicleRuntime: any = {
       c.dualAoeZoneDmg = 0;
       c.timeDilationTicks = 0;
       c.gravityWardTicks = 0;
+      c.inquisitorSealTicks = 0;
       c.arrowRainTicks = 0;
       c.innerSightTicks = 0;
       c.fadeBuffTicks = 0;
@@ -1058,6 +1059,7 @@ export const ChronicleRuntime: any = {
     }
     if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
     if ((c.gravityWardTicks || 0) > 0) c.gravityWardTicks -= 1;
+    if ((c.inquisitorSealTicks || 0) > 0) c.inquisitorSealTicks -= 1;
     if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
     if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
     if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
@@ -1312,6 +1314,14 @@ export const ChronicleRuntime: any = {
       }
       for (const e of ((isPri || twinSecWolves) ? aliveEnemies.slice(0, 2) : [pTarget])) {
         damageEnemy(e, packDmg, heroStats);
+      }
+      if ((heroStats.mi_storm_wolf_chain || 0) > 0) {
+        const wolfBolt = Math.max(22, Math.round(packDmg * 0.68));
+        for (const em of aliveEnemies.slice(0, 4)) damageEnemy(em, wolfBolt, heroStats);
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_lightning_arc', 7.3, 1, { size: 76, maxAge: 14 });
+          StageBridge.pops.push({ text: '⚡雷狼憎恨链!', x: 6.4, lane: 2, color: '#7dd3fc', ttl: 20 });
+        }
       }
     }
 
@@ -1734,6 +1744,34 @@ export const ChronicleRuntime: any = {
       });
       added = true;
     }
+    // v65《恐怖黎明》五大跨系构建补给：在软核标准沙盒箱补入转伤暗金、原初雷戟、双持净罪手弩、RATA荆棘圣盾、法吸秘典与五幕魔神特绿 MI（绝不影响纯净开荒域！）
+    if (!Object.values(this.itemsLedger).some((it: any) => it.uniqueId === 'uniq_chillstrife_blade')) {
+      const gdArmoryShowcase = [
+        createItemFromUnique('uniq_chillstrife_blade', true, 2),
+        createItemFromUnique('uniq_venomlash_talon', true, 2),
+        createItemFromUnique('uniq_oathfire_greatsword', true, 2),
+        createItemFromUnique('uniq_ultos_stormmaul', true, 2),
+        createItemFromUnique('uniq_dagallon_purifier', true, 2),
+        createItemFromUnique('uniq_thornwall_bastion', true, 2),
+        createItemFromUnique('uniq_bloodsigil_codex', true, 2),
+        createItemFromUnique('mi_andariel_venomblade', true, 2),
+        createItemFromUnique('mi_duriel_frostcarapace', true, 2),
+        createItemFromUnique('mi_mephisto_stormpelt', true, 2),
+        createItemFromUnique('mi_diablo_hellfire_xbow', true, 2),
+        createItemFromUnique('mi_baal_void_orb', true, 2),
+        createSocketedBase('primal_thunder_halberd', 4, 'superior', false),
+        createSocketedBase('purifier_twin_repeater', 3, 'superior', false)
+      ];
+      for (const it of gdArmoryShowcase) {
+        this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
+      }
+      if (this.realms[scRealm] && this.realms[scRealm].jewels) {
+        this.realms[scRealm].jewels.jwl_ks_cold_infiltrator = (this.realms[scRealm].jewels.jwl_ks_cold_infiltrator || 0) + 2;
+        this.realms[scRealm].jewels.jwl_ks_venom_dervish = (this.realms[scRealm].jewels.jwl_ks_venom_dervish || 0) + 2;
+        this.realms[scRealm].jewels.jwl_ks_fire_oath = (this.realms[scRealm].jewels.jwl_ks_fire_oath || 0) + 2;
+      }
+      added = true;
+    }
     // Armory 2.0 非破坏性补给：在软核标准沙盒箱补入原创暗金【灰烬双生圣印】、【末日机括重弩】及新套装与3孔箭袋/魂匣底材（不影响纯净开荒域！）
     if (!Object.values(this.itemsLedger).some(it => it.uniqueId === 'uniq_twin_dusk_ring')) {
       const armory2Showcase = [
@@ -1835,6 +1873,8 @@ export const ChronicleRuntime: any = {
         this._lastDefenseWasBlock = true;
         if (liveHeroSt.dual_wield_mode === 'dual_claw') {
           StageBridge.pops.push({ text: '🗡十字双爪格挡!', x: popHeroX, lane: 1, color: '#5eead4', ttl: 19 });
+        } else if (liveHeroSt.dual_wield_mode === 'dual_xbow') {
+          StageBridge.pops.push({ text: '🏹双弩滑步侧闪!', x: popHeroX, lane: 1, color: '#fde68a', ttl: 19 });
         } else {
           if (Game.combat) Game.combat.penitentRage = Math.min(100, (Game.combat.penitentRage || 0) + 8);
           StageBridge.pops.push({ text: '⚔双刃招架+8怒!', x: popHeroX, lane: 1, color: '#fbbf24', ttl: 19 });

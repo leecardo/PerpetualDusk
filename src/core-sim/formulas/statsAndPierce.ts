@@ -5,8 +5,8 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, SET_FAMILIES, RUNEWORDS,
-  HORADRIC_JEWELS, ATLAS_NODES, DIFFICULTY_TIERS, WAYPOINT_HUNT_ZONES,
-  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, isOffhandDualWieldEligible,
+  HORADRIC_JEWELS, JEWEL_MAP, ATLAS_NODES, DIFFICULTY_TIERS, WAYPOINT_HUNT_ZONES,
+  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec
 } from '../data';
@@ -308,7 +308,9 @@ export function checkCanEquipToTarget(item, targetSlot) {
   const finalOkClass = okClass && okOffhandDualWield;
   const dualWieldHintLabel = item && CLAW_BASE_IDS.includes(item.baseId)
     ? '夜帷刺客(双爪)'
-    : (item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) ? '荆棘苦修者(双持武器)' : (reqClassLabel || '专属双持职业'));
+    : (item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId)
+      ? '荆棘苦修者(双持武器)'
+      : (item && HAND_XBOW_BASE_IDS.includes(item.baseId) ? '朔风游侠(双持手弩)' : (reqClassLabel || '专属双持职业')));
   const reason = !finalOkClass
     ? (isPuttingWeaponInOffhand && !okOffhandDualWield
       ? `副手双持限制：【${item?.displayName || itemBaseObj?.name || '该武器'}】仅限【${dualWieldHintLabel}】装入副手双持槽（当前主修：${activePriName}）`
@@ -609,10 +611,61 @@ export function getActiveDoctrineCode(slOpt = null) {
   return 'A';
 }
 
+// v65 借鉴《恐怖黎明》100% 跨系伤害类型转化探测器（无递归扫描在穿装备与2件双职套，驱动破免板、同系共鸣与元素超载自适应切换！）
+export function getEquippedConversionElem(): 'cold' | 'poison' | 'fire' | null {
+  if (!Game || !Game.equipped) return null;
+  let toCold = 0, toPoison = 0, toFire = 0;
+  const setPieces = new Set<string>();
+  let hasGrandeur = false;
+  for (const slot of ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots', 'ring', 'ring_2']) {
+    const it = Game.equipped[slot];
+    if (!it || !it.identified || it.ethBroken) continue;
+    if (it.quality === 'set' && it.setItemId) setPieces.add(it.setItemId);
+    for (const m of (it.modifiers || [])) {
+      if (m.stat === 'convert_phys_to_cold') toCold += m.value;
+      else if (m.stat === 'convert_to_poison') toPoison += m.value;
+      else if (m.stat === 'convert_phys_to_fire') toFire += m.value;
+      else if (m.stat === 'set_req_reduce' && m.value > 0) hasGrandeur = true;
+    }
+  }
+  if (setPieces.size >= 2) {
+    const counts: Record<string, number> = {};
+    for (const pid of setPieces) {
+      const sDef = SET_ITEMS.find(x => x.id === pid);
+      if (sDef) counts[sDef.setId] = (counts[sDef.setId] || 0) + 1;
+    }
+    for (const [famId, rawCnt] of Object.entries(counts)) {
+      const fam = SET_FAMILIES[famId];
+      if (!fam || rawCnt < 2) continue;
+      const effCnt = rawCnt + (hasGrandeur ? 1 : 0);
+      for (const tier of (fam.tiers || [])) {
+        if (effCnt >= tier.req) {
+          for (const [k, v] of (tier.stats || [])) {
+            if (k === 'convert_phys_to_cold') toCold += v;
+            else if (k === 'convert_to_poison') toPoison += v;
+            else if (k === 'convert_phys_to_fire') toFire += v;
+          }
+        }
+      }
+    }
+  }
+  if (toCold >= 50 && toCold >= toPoison && toCold >= toFire) return 'cold';
+  if (toPoison >= 50 && toPoison >= toFire) return 'poison';
+  if (toFire >= 50) return 'fire';
+  return null;
+}
+
 export function getActiveDamageProfile() {
   const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
   const pri = sl ? sl.primaryMastery : 'storm_sorcery';
   const doc = getActiveDoctrineCode(sl);
+  const convElem = getEquippedConversionElem();
+  const isConvertibleMartial = pri === 'zealot_penitent' || pri === 'shadow_assassin' || pri === 'holy_crusader' || pri === 'valkyrie_ranger' || (pri === 'primal_druid' && doc === 'B');
+  if (convElem && isConvertibleMartial) {
+    if (convElem === 'cold')   return { elem: 'cold',   altElem: null, label: '霜转', shortRes: '冰',   fullRes: '凛冬夜刃(100%转冰冷渗透)', sunderTag: '破冰免板', selfResKey: 'cold_resist', convertedFromPhys: true };
+    if (convElem === 'poison') return { elem: 'poison', altElem: 'magic', label: '毒转', shortRes: '毒魔', fullRes: '蚀骨毒舞(100%转剧毒酸蚀)', sunderTag: '破魔毒板', selfResKey: 'poison_resist', convertedFromPhys: true };
+    if (convElem === 'fire')   return { elem: 'fire',   altElem: null, label: '炎转', shortRes: '火',   fullRes: '炎誓裁决(100%转神圣烈焰)', sunderTag: '破火免板', selfResKey: 'fire_resist', convertedFromPhys: true };
+  }
   if (doc === 'B') {
     if (pri === 'storm_sorcery')     return { elem: 'cold',  altElem: 'fire',  label: '冰火', shortRes: '冰火', fullRes: '凛冬陨火(双元素取低抗)', sunderTag: '破冰火板', selfResKey: 'cold_resist' };
     if (pri === 'necrotic_artifice') return { elem: 'magic', altElem: 'fire',  label: '毒爆', shortRes: '毒魔', fullRes: '瘟疫尸爆(毒魔火混伤)', sunderTag: '破魔毒板', selfResKey: 'poison_resist' };
@@ -751,6 +804,9 @@ export function getHeroAggregatedStats() {
   if (typeof Game !== 'undefined' && Game.combat && (Game.combat.gravityWardTicks || 0) > 0) {
     st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
   }
+  if (typeof Game !== 'undefined' && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0) {
+    st.lightning_resist += 15; st.fire_resist += 15; st.cold_resist += 15; st.poison_resist += 15;
+  }
 
   const activeSlotObj = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
   const activeMastery = activeSlotObj ? activeSlotObj.primaryMastery : 'storm_sorcery';
@@ -816,9 +872,10 @@ export function getHeroAggregatedStats() {
     const offValidWep = Boolean(offEq && offEq.identified && !offEq.ethBroken && BASES[offEq.baseId]?.slot === 'weapon');
     const isAsnDualClaw = activeMastery === 'shadow_assassin' && mainValidWep && offValidWep && CLAW_BASE_IDS.includes(mainEq.baseId) && CLAW_BASE_IDS.includes(offEq.baseId);
     const isZealotDualWep = activeMastery === 'zealot_penitent' && mainValidWep && offValidWep && WARRIOR_DUAL_WIELD_BASE_IDS.includes(mainEq.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(offEq.baseId);
+    const isRangerDualXbow = activeMastery === 'valkyrie_ranger' && mainValidWep && offValidWep && HAND_XBOW_BASE_IDS.includes(mainEq.baseId) && HAND_XBOW_BASE_IDS.includes(offEq.baseId);
 
-    st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep);
-    st.dual_wield_mode = isAsnDualClaw ? 'dual_claw' : (isZealotDualWep ? 'warrior_twin' : '');
+    st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep || isRangerDualXbow);
+    st.dual_wield_mode = isAsnDualClaw ? 'dual_claw' : (isZealotDualWep ? 'warrior_twin' : (isRangerDualXbow ? 'dual_xbow' : ''));
     st.offhand_weapon_damage = (st.dual_wield_active && Array.isArray(offEq.weaponDamage)) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
 
     if (isAsnDualClaw) {
@@ -831,6 +888,11 @@ export function getHeroAggregatedStats() {
       st.weapon_block_pct = Math.min(42, 28 + Math.floor(bonusDex * 0.07));
       st.increased_attack_speed = (st.increased_attack_speed || 0) + 20;
       st.faster_run_walk = (st.faster_run_walk || 0) + 15;
+    } else if (isRangerDualXbow) {
+      // 借鉴《恐怖黎明》双枪净化者【双持机括手弩特权】：连发双弩 +22% 极速攻速、+18% 穿刺与 26%~40% 机动滑步侧闪！
+      st.weapon_block_pct = Math.min(40, 26 + Math.floor(bonusDex * 0.08));
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 22;
+      st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + 18;
     } else {
       st.weapon_block_pct = 0;
     }
@@ -1079,6 +1141,10 @@ export function getHeroAggregatedStats() {
   const globalDefBonusPct = Math.round((st.enhanced_defense_pct || 0) * 0.25) + holyShieldDefPct + glacialDefPct;
   st.total_defense = Math.max(120, Math.round((110 + heroLvl * 9 + rawEquippedDef + (st.flat_defense || 0)) * (1 + globalDefBonusPct / 100)));
   st.est_evade_pct = Math.round((1 - calcMonsterHitChance(heroLvl, heroLvl, st.total_defense, false, true)) * 100);
+  // v65 借鉴《恐怖黎明》荆棘护甲转主攻 (RATA - Retaliation Added to Attack)：总护甲与盾格挡率按比例直接转化为全技能附加点伤！
+  st.rata_flat_damage = (st.rata_thorns_pct || 0) > 0
+    ? Math.round(((st.total_defense * 0.22) + ((st.shield_block_pct || 0) * 9.5)) * ((st.rata_thorns_pct || 0) / 24))
+    : 0;
 
   // 随从契约姿态、随从光环装备（如【信心】神弓）及死灵【狂热钢铁石魔】对全队的实时协同注入！
   const mWep = Game.equipped.merc_weapon;

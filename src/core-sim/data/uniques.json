@@ -1950,5 +1950,486 @@
         130
       ]
     ]
+  },
+  {
+    "id": "uniq_chillstrife_blade",
+    "name": "霜裂夜刃·渗透者寒星剑 (冰冷双持转伤神剑)",
+    "baseId": "phase_blade",
+    "qlvl": 79,
+    "mods": [
+      [
+        "convert_phys_to_cold",
+        100,
+        100
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "enhanced_damage_pct",
+        240,
+        290
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        24
+      ],
+      [
+        "proc_frozen_orb_on_hit",
+        24,
+        24
+      ],
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "uniq_venomlash_talon",
+    "name": "曼陀罗·毒影双生刺爪 (毒酸武学转伤专武)",
+    "baseId": "katar_phoenix_talon",
+    "qlvl": 80,
+    "mods": [
+      [
+        "convert_to_poison",
+        100,
+        100
+      ],
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        30,
+        30
+      ],
+      [
+        "enhanced_damage_pct",
+        220,
+        270
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        25
+      ],
+      [
+        "proc_poison_nova_on_kill",
+        45,
+        45
+      ]
+    ]
+  },
+  {
+    "id": "uniq_oathfire_greatsword",
+    "name": "炎誓审判·守誓者炽焰重剑 (烈焰旋风转伤重剑)",
+    "baseId": "colossus_blade",
+    "qlvl": 82,
+    "mods": [
+      [
+        "convert_phys_to_fire",
+        100,
+        100
+      ],
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "enhanced_damage_pct",
+        280,
+        340
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        24
+      ],
+      [
+        "proc_firestorm_on_hit",
+        32,
+        32
+      ]
+    ]
+  },
+  {
+    "id": "uniq_ultos_stormmaul",
+    "name": "乌尔托斯的风暴图腾战戟 (双手原初雷霆神兵)",
+    "baseId": "primal_thunder_halberd",
+    "qlvl": 83,
+    "mods": [
+      [
+        "proc_primal_strike_pct",
+        100,
+        100
+      ],
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "increased_attack_speed",
+        30,
+        35
+      ],
+      [
+        "enhanced_damage_pct",
+        290,
+        350
+      ],
+      [
+        "enemy_light_res_pierce",
+        22,
+        28
+      ],
+      [
+        "holy_shock_aura_lvl",
+        15,
+        15
+      ],
+      [
+        "max_life",
+        240,
+        240
+      ]
+    ]
+  },
+  {
+    "id": "uniq_dagallon_purifier",
+    "name": "达加隆的净罪烈焰手弩 (双持审判爆破专武)",
+    "baseId": "purifier_twin_repeater",
+    "qlvl": 81,
+    "mods": [
+      [
+        "inquisitor_seal_lvl",
+        1,
+        1
+      ],
+      [
+        "wps_explosive_rounds_pct",
+        38,
+        38
+      ],
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        30,
+        30
+      ],
+      [
+        "enhanced_damage_pct",
+        235,
+        280
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "uniq_thornwall_bastion",
+    "name": "马尔科夫的荆棘铁壁圣盾 (反伤战领RATA神盾)",
+    "baseId": "zakarum_shield",
+    "qlvl": 82,
+    "mods": [
+      [
+        "rata_thorns_pct",
+        32,
+        32
+      ],
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "enhanced_defense_pct",
+        180,
+        230
+      ],
+      [
+        "shield_block_bonus_pct",
+        30,
+        30
+      ],
+      [
+        "proc_holy_nova_when_struck",
+        65,
+        65
+      ],
+      [
+        "proc_poison_nova_when_struck",
+        35,
+        35
+      ],
+      [
+        "damage_reduced_pct",
+        15,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "uniq_bloodsigil_codex",
+    "name": "鲜血盛宴·虚空虹吸秘典 (活力法吸站桩副手)",
+    "baseId": "cantor_trophy",
+    "qlvl": 79,
+    "mods": [
+      [
+        "spell_vamp_pct",
+        18,
+        22
+      ],
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ],
+      [
+        "max_life",
+        130,
+        170
+      ],
+      [
+        "all_resistances",
+        24,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "mi_andariel_venomblade",
+    "name": "【特绿MI】安达利尔的蚀骨毒牙链刃",
+    "baseId": "penitent_chainblade",
+    "qlvl": 72,
+    "isMonsterInfrequent": true,
+    "miBossAct": 1,
+    "miBossName": "安达利尔",
+    "mods": [
+      [
+        "convert_to_poison",
+        100,
+        100
+      ],
+      [
+        "mi_venom_whirl_nova",
+        1,
+        1
+      ],
+      [
+        "increased_attack_speed",
+        30,
+        35
+      ],
+      [
+        "enhanced_damage_pct",
+        230,
+        275
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        24
+      ],
+      [
+        "life_leech_pct",
+        9,
+        12
+      ]
+    ]
+  },
+  {
+    "id": "mi_duriel_frostcarapace",
+    "name": "【特绿MI】督瑞尔的极寒虫壳壁垒",
+    "baseId": "grim_shield",
+    "qlvl": 74,
+    "isMonsterInfrequent": true,
+    "miBossAct": 2,
+    "miBossName": "督瑞尔",
+    "mods": [
+      [
+        "rata_thorns_pct",
+        28,
+        28
+      ],
+      [
+        "mi_duriel_holy_freeze",
+        1,
+        1
+      ],
+      [
+        "enhanced_defense_pct",
+        200,
+        250
+      ],
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ],
+      [
+        "damage_reduced_pct",
+        14,
+        14
+      ],
+      [
+        "all_resistances",
+        30,
+        38
+      ]
+    ]
+  },
+  {
+    "id": "mi_mephisto_stormpelt",
+    "name": "【特绿MI】墨菲斯托的憎恨雷霆兽冠",
+    "baseId": "totemic_antler_pelt",
+    "qlvl": 78,
+    "isMonsterInfrequent": true,
+    "miBossAct": 3,
+    "miBossName": "墨菲斯托",
+    "mods": [
+      [
+        "mi_storm_wolf_chain",
+        1,
+        1
+      ],
+      [
+        "all_skills",
+        2,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "summon_pack_power_pct",
+        40,
+        55
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        25
+      ],
+      [
+        "all_resistances",
+        24,
+        32
+      ]
+    ]
+  },
+  {
+    "id": "mi_diablo_hellfire_xbow",
+    "name": "【特绿MI】迪亚波罗的红电狱火手弩",
+    "baseId": "purifier_twin_repeater",
+    "qlvl": 82,
+    "isMonsterInfrequent": true,
+    "miBossAct": 4,
+    "miBossName": "迪亚波罗",
+    "mods": [
+      [
+        "mi_hellfire_laser_hose",
+        1,
+        1
+      ],
+      [
+        "inquisitor_seal_lvl",
+        1,
+        1
+      ],
+      [
+        "wps_explosive_rounds_pct",
+        42,
+        42
+      ],
+      [
+        "increased_attack_speed",
+        32,
+        32
+      ],
+      [
+        "enhanced_damage_pct",
+        240,
+        285
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        24
+      ]
+    ]
+  },
+  {
+    "id": "mi_baal_void_orb",
+    "name": "【特绿MI】巴尔的世界之石虚空球",
+    "baseId": "dimensional_shard",
+    "qlvl": 85,
+    "isMonsterInfrequent": true,
+    "miBossAct": 5,
+    "miBossName": "巴尔",
+    "mods": [
+      [
+        "mi_baal_rift_tentacle",
+        1,
+        1
+      ],
+      [
+        "spell_vamp_pct",
+        16,
+        20
+      ],
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        35,
+        35
+      ],
+      [
+        "arcane_overclock_pct",
+        32,
+        42
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        24
+      ]
+    ]
   }
 ]

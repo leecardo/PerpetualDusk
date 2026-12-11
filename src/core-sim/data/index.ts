@@ -20,11 +20,15 @@ export const CLAW_BASE_IDS: string[] = basesJson.CLAW_BASE_IDS;
 export const WARRIOR_DUAL_WIELD_BASE_IDS: string[] = (basesJson as any).WARRIOR_DUAL_WIELD_BASE_IDS || [
   'crystal_sword', 'dimensional_blade', 'phase_blade', 'penitent_chainblade', 'colossus_blade', 'flail', 'knout'
 ];
+export const HAND_XBOW_BASE_IDS: string[] = (basesJson as any).HAND_XBOW_BASE_IDS || [
+  'inquisitor_hand_xbow', 'purifier_twin_repeater'
+];
 
 export function isOffhandDualWieldEligible(baseId: string, primaryMastery: string): boolean {
   if (!baseId) return false;
   if (primaryMastery === 'shadow_assassin' && CLAW_BASE_IDS.includes(baseId)) return true;
   if (primaryMastery === 'zealot_penitent' && WARRIOR_DUAL_WIELD_BASE_IDS.includes(baseId)) return true;
+  if (primaryMastery === 'valkyrie_ranger' && HAND_XBOW_BASE_IDS.includes(baseId)) return true;
   return false;
 }
 export const PELT_OR_HELM_SUBTYPES: string[] = basesJson.PELT_OR_HELM_SUBTYPES;
@@ -159,6 +163,19 @@ export const SECONDARY_SUPPORT_SKILLS: Record<string, any> = Object.fromEntries(
 export const MONSTER_ECOLOGY_DATA = monstersJson;
 
 export function formatStatLine(stat, val, hostItem) {
+  if (stat === 'convert_phys_to_cold') return `★跨系转伤【凛冬夜刃】：物理与武学主攻 ${val}% 转化为【❄️冰冷伤害】(吃破冰/冰增伤/元素超载并附加霜冻)`;
+  if (stat === 'convert_to_poison') return `★跨系转伤【蚀骨毒舞】：物理/武学/炎雷主攻 ${val}% 转化为【☣️剧毒酸蚀伤害】(吃破毒/元素超载并禁疗)`;
+  if (stat === 'convert_phys_to_fire') return `★跨系转伤【炎誓裁决】：物理旋风/盾击主攻 ${val}% 转化为【🔥神圣烈焰伤害】(吃破火/火增伤/元素超载)`;
+  if (stat === 'proc_primal_strike_pct') return `⚡ 原初打击 (Primal Strike)：双手近战 ${val}% 引爆【原初雷霆链】(同享武器白字ED与闪电法伤双乘区)`;
+  if (stat === 'inquisitor_seal_lvl') return `🔯 审判官封印 (Lv.${val})：战斗中在脚下展开 12s【审判封印阵】(常驻定额伤害吸收 +15%全抗 +22%阵内增伤)`;
+  if (stat === 'wps_explosive_rounds_pct') return `💥 武器池触发 (WPS)：攻击时 ${val}% 发射【爆裂火雷弹】贯通溅射 3 名目标 (双弩可叠加触发率)`;
+  if (stat === 'rata_thorns_pct') return `🛡 荆棘护甲转攻 (RATA)：将总防御与盾格挡反伤按 ${val}% 折算直接附加至近战/盾击/祝锤点伤，且反震无冷却`;
+  if (stat === 'spell_vamp_pct') return `🩸 法术伤害吸血 (ADCtH)：造成的法术与领域伤害按 ${val}% 虹吸转化为生命值 (法坦站桩核心)`;
+  if (stat === 'mi_venom_whirl_nova') return `★魔神特绿异变【安达利尔毒旋】：旋风/双爪每击附加蚀骨毒雾，每第 3 击必爆全场【剧毒新星】`;
+  if (stat === 'mi_duriel_holy_freeze') return `★魔神特绿异变【督瑞尔寒壳】：常驻神圣冰冻力场(敌群攻速-28%)，且盾击/祝锤附带极寒碎冰重创`;
+  if (stat === 'mi_storm_wolf_chain') return `★魔神特绿异变【墨菲斯托雷狼】：狂狼/灰熊扑杀与龙卷风 100% 引爆憎恨连锁闪电`;
+  if (stat === 'mi_hellfire_laser_hose') return `★魔神特绿异变【迪亚波罗狱火】：排箭/手弩与哨卫齐射额外迸发红电吐息贯通全排`;
+  if (stat === 'mi_baal_rift_tentacle') return `★魔神特绿异变【巴尔虚空触须】：法术主攻命中召唤世界之石触须倒推 18% 读条并虹吸 4% 法力`;
   if (stat === 'proc_decrepify_on_hit') return `⚡ 击中时有 ${val}% 概率施展【衰老诅咒】(敌人物抗-50% / 攻速-30%)`;
   if (stat === 'proc_lifetap_on_hit') return `🩸 击中时有 ${val}% 概率施展【偷取生命】(攻击受咒目标直回 5.5% 生命)`;
   if (stat === 'proc_frozen_orb_on_hit') return `❄️ 击中时有 ${val}% 概率迸发【极寒冰封球】旋转冰刺弹幕`;

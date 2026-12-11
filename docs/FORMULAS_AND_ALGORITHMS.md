@@ -806,3 +806,19 @@ $$
 $$
 M_{\text{nova}}(H) = 1.38 + \min\!\left(0.45,\; 0.022 \cdot \max(0, H - 80)\right), \qquad D_{\text{crush}} = \min\!\left(\lfloor 0.065 \cdot \text{HP}_{\max} \rfloor,\; \left\lfloor \frac{\text{HP}_{\text{cur}}}{d_{\text{tier}}} \right\rfloor\right)
 $$
+
+### 16.6 《恐怖黎明》风格五大跨系构建算子：100% 伤害转化、原初打击、审判封印、RATA 荆棘转攻与法术吸血（v65）
+
+* **100% 跨系伤害类型转化算子（Damage Conversion）**：当穿戴 `convert_phys_to_cold`、`convert_to_poison` 或 `convert_phys_to_fire` 达 $\ge 50\%$ 时，物理/武学主攻元素集合 $E_{\text{pri}}$ 动态映射为目标元素 $\{e_{\text{conv}}\}$（$e_{\text{conv}} \in \{\text{cold}, \text{poison}, \text{fire}\}$），同步重绑定破免大板抗性键、激活 `★元素超载` 独立乘区 $1.38\times$，并与副专精元素集 $E_{\text{sec}}$ 实时重算 `65/35` 同系专精共鸣（$E_{\text{pri}} \cap E_{\text{sec}} \ne \varnothing \implies M_{\text{same}} = 1 + 0.0075 \cdot P_{\text{sec}}$）。
+
+* **双手原初打击（Primal Strike）双乘区耦合与脚下审判官封印（Inquisitor Seal）定额吸收**：双手无盾握持（$\text{Shield} = \varnothing$）触发 `proc_primal_strike_pct` 时，基础雷暴威力 $B_{\text{ps}}$ 同时耦合双手武器平均白字 $\overline{W}_{\text{2H}}$、增强伤害 $\text{ED}\%$ 与法术技能乘区 $M_{\text{spell}}$；站立于脚下 `inquisitorSealTicks > 0` 的【审判官封印阵】内时，除获得 $+15\%$ 四系全抗与 $1.22\times$ 阵内增伤外，对每次敌方命中折后伤害 $D_{\text{in}}$ 施加定额伤害吸收 $A_{\text{seal}}$：
+
+$$
+B_{\text{ps}} = \left\lfloor 290 + 0.85 \cdot \overline{W}_{\text{2H}} \cdot \left(1 + \frac{\min(900, \text{ED}\%)}{360}\right) \right\rfloor, \qquad D_{\text{in}}^{\prime} = \max\!\left(1,\; D_{\text{in}} - \lfloor 65 + 2.4 \cdot L_{\text{hero}} \rfloor\right)
+$$
+
+* **荆棘护甲转主攻（RATA）与法术伤害吸血（Spell Leech ADCtH）**：设角色总防御为 $\text{Def}_{\text{tot}}$、盾牌格挡率为 $B_{\text{sh}}\%$、荆棘转攻比例为 $R_{\text{rata}}\%$、法术吸血比例为 $V_{\text{spell}}\%$，则附加至主攻技能的 RATA 点伤 $\Delta W_{\text{rata}}$ 与法术命中单次生命虹吸量 $\Delta \text{HP}_{\text{vamp}}$ 为：
+
+$$
+\Delta W_{\text{rata}} = \left\lfloor \left(0.22 \cdot \text{Def}_{\text{tot}} + 9.5 \cdot B_{\text{sh}}\right) \cdot \frac{R_{\text{rata}}}{24} \right\rfloor, \qquad \Delta \text{HP}_{\text{vamp}} = \max\!\left(1,\; \left\lfloor \frac{D_{\text{spell}} \cdot V_{\text{spell}}}{K_{\text{aoe}}} \right\rfloor\right)
+$$

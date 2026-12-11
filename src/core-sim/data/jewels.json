@@ -228,11 +228,15 @@
       "short": "★基石·血肉祭礼",
       "tier": "keystone",
       "cls": "q-keystone",
-      "desc": "技能零法力消耗(改燃2%当前生命) · +32%沸血狂怒 · +6%吸血 · +85生命（无视烧蓝狂战核）",
+      "desc": "技能零法力消耗(燃2%血) · ★+12%法术伤害吸血(法坦虹吸) · +32%沸血狂怒 · +6%物理吸血 · +85生命",
       "mods": [
         [
           "ks_blood_magic",
           1
+        ],
+        [
+          "spell_vamp_pct",
+          12
         ],
         [
           "blood_fury_mult_pct",
@@ -272,8 +276,12 @@
       "short": "★基石·铁壁反震",
       "tier": "keystone",
       "cls": "q-keystone",
-      "desc": "受击或盾牌格挡45%触发神圣冲击新星反震 · +8%物免 · +12%全抗（圣盾荆棘堡垒核）",
+      "desc": "★荆棘转攻(RATA 18%总防+格挡折算点伤) · 受击/格挡45%反震新星 · +8%物免 · +12%全抗（反伤战领核）",
       "mods": [
+        [
+          "rata_thorns_pct",
+          18
+        ],
         [
           "proc_holy_nova_when_struck",
           45
@@ -285,6 +293,72 @@
         [
           "all_resistances",
           12
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_cold_infiltrator",
+      "name": "★基石宝珠·凛冬夜刃",
+      "short": "★基石·凛冬夜刃",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "★100%物理/武学伤害转化为冰冷伤害 · -10%敌抗穿透 · +15%攻速（冰冷双持渗透者/寒霜旋风核）",
+      "mods": [
+        [
+          "convert_phys_to_cold",
+          100
+        ],
+        [
+          "enemy_light_res_pierce",
+          10
+        ],
+        [
+          "increased_attack_speed",
+          15
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_venom_dervish",
+      "name": "★基石宝珠·蚀骨毒舞",
+      "short": "★基石·蚀骨毒舞",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "★100%物理/武学/炎雷伤害转化为剧毒酸蚀伤害 · -10%敌抗穿透 · +22%撕裂禁疗（毒酸双爪/腐蚀盾击核）",
+      "mods": [
+        [
+          "convert_to_poison",
+          100
+        ],
+        [
+          "enemy_light_res_pierce",
+          10
+        ],
+        [
+          "open_wounds_chance_pct",
+          22
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_fire_oath",
+      "name": "★基石宝珠·炎誓裁决",
+      "short": "★基石·炎誓裁决",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "★100%物理旋风/盾击伤害转化为神圣烈焰伤害 · -10%敌抗穿透 · +35%增强伤害（烈焰旋风守誓者核）",
+      "mods": [
+        [
+          "convert_phys_to_fire",
+          100
+        ],
+        [
+          "enemy_light_res_pierce",
+          10
+        ],
+        [
+          "enhanced_damage_pct",
+          35
         ]
       ]
     }

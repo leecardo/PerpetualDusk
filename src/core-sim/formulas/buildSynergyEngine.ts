@@ -13,7 +13,7 @@ import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
 import { Stage7Runtime } from '../combat/monsterEcology';
-import { getHeroAggregatedStats, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards } from './statsAndPierce';
+import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards } from './statsAndPierce';
 
 export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
@@ -565,7 +565,12 @@ export const BuildSynergyCore: any = {
     const dA = doc === 'B' ? 'B' : 'A';
     const dS = secDoc === 'B' ? 'B' : 'A';
     const pts = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
-    const priElems = ((this.PRI_ROUTE_ELEMENTS[pri] || this.PRI_ROUTE_ELEMENTS.storm_sorcery)[dA]) || ['light'];
+    const basePriElems = ((this.PRI_ROUTE_ELEMENTS[pri] || this.PRI_ROUTE_ELEMENTS.storm_sorcery)[dA]) || ['light'];
+    const activeSlHere = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    const isInspectingLiveSlot = Boolean(activeSlHere && activeSlHere.primaryMastery === pri);
+    const liveConv = isInspectingLiveSlot && typeof getEquippedConversionElem === 'function' ? getEquippedConversionElem() : null;
+    const isConvertiblePri = pri === 'zealot_penitent' || pri === 'shadow_assassin' || pri === 'holy_crusader' || pri === 'valkyrie_ranger' || (pri === 'primal_druid' && dA === 'B');
+    const priElems = (liveConv && isConvertiblePri) ? [liveConv] : basePriElems;
     const secElems = ((this.SEC_ROUTE_ELEMENTS[sec] || this.SEC_ROUTE_ELEMENTS.horadric_arcanist)[dS]) || ['magic'];
     const sharedElems = priElems.filter(e => secElems.includes(e));
     const isSameType = sharedElems.length > 0;

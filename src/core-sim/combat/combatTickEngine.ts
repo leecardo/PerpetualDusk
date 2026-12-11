@@ -329,7 +329,8 @@ export function stepSingleTick() {
 
   // 4. 怪物攻击（按随从站位仇恨权重分配：A5蛮卫82%嘲讽 > A2米山68% > A3铁狼34% > A1游侠22%）与 FHR 硬直检定
   const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1.0;
-  const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0) * timeSlowMult;
+  const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1.0;
+  const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0) * timeSlowMult * durielFreezeMult;
   const enemyAtkMult = mercStats.enemyDmgReductionFactor || 1.0;
   for (const e of aliveEnemies) {
     if (e.hp <= 0) continue;
@@ -476,6 +477,17 @@ export function stepSingleTick() {
             rawHit: raw, hitElem, drPct: dr, elemRes: hitElem === 'phys' ? dr : (({ light: heroStats.lightning_resist, fire: heroStats.fire_resist, cold: heroStats.cold_resist, poison: heroStats.poison_resist })[hitElem] ?? 0),
             finalDmg, cbf: (heroStats.cannot_be_frozen || 0) > 0
           });
+        }
+        // 0.8) v65 借鉴《恐怖黎明》【审判官封印阵 (Inquisitor Seal)】定额伤害吸收（克制高频弹幕与多段打击！）
+        if ((c.inquisitorSealTicks || 0) > 0 && finalDmg > 1) {
+          const sealFlat = Math.round(65 + (heroStats.heroLevel || 60) * 2.4);
+          const absorbedSeal = Math.min(finalDmg - 1, sealFlat);
+          if (absorbedSeal > 0) {
+            finalDmg = Math.max(1, finalDmg - absorbedSeal);
+            if (Math.random() < 0.30 && typeof StageBridge !== 'undefined') {
+              StageBridge.pops.push({ text: `🔯审判阵-${absorbedSeal}`, x: 2.34, lane: 1, color: '#fbbf24', ttl: 16 });
+            }
+          }
         }
         // 1) 苍穹司祭【雷云能量护盾】与 120 精力【赫拉迪姆冥思护盾】法力抵伤（取最高护盾比例，保留15%施法底蓝不哑火，1点伤害仅耗0.8法力）
         const activeStormRatio = (c.stormShieldTicks || 0) > 0 ? (c.stormShieldRatio || 0.25) : 0;
@@ -751,6 +763,90 @@ export const ItemProcRuntime: any = {
         }
         this.recordProc('风之力卷起【破阵飓风】强行击退敌群 45% 行动条！', 'text-emerald-300');
       }
+
+      // 9) v65《恐怖黎明》双手原初打击 (Primal Strike)：无副手双手握持重武时 100% 引爆原初雷霆链（同享武器白字ED与闪电法伤乘区！）
+      const psProb = heroStats.proc_primal_strike_pct || 0;
+      const isTwoHandGrip = !Game.equipped?.shield;
+      if (psProb > 0 && isTwoHandGrip && Math.random() * 100 < psProb && this.canFire('hero_primal_strike', 6)) {
+        const eqW = Game.equipped?.weapon;
+        const wAvg = (eqW && Array.isArray(eqW.weaponDamage)) ? Math.round((eqW.weaponDamage[0] + eqW.weaponDamage[1]) * 0.5) : 95;
+        const edBoost = 1 + Math.min(900, heroStats.enhanced_damage_pct || 0) / 360;
+        const psBase = Math.round(290 + wAvg * 0.85 * edBoost);
+        for (const em of aliveEnemies.slice(0, 4)) {
+          const d = this.calcProcSpellDamage(psBase, heroStats, mercStats, em, 'light');
+          if (d > 0) damageEnemy(em, d, heroStats);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_fist_of_heavens', 7.4, 1, { size: 84, maxAge: 16 });
+          StageBridge.pushBurstFx('vfx_lightning_arc', 7.7, 0, { size: 78, maxAge: 15 });
+          StageBridge.pops.push({ text: '⚡原初雷霆打击!', x: 7.4, lane: 0, color: '#38bdf8', ttl: 23 });
+        }
+        this.recordProc('双手神兵引爆【原初雷霆打击 (Primal Strike)】高压连锁雷暴！', 'text-sky-300 font-semibold');
+      }
+
+      // 10) v65《恐怖黎明》武器池触发 (WPS - Storm Spread / Explosive Rounds)：双持手弩可叠加触发火雷爆裂弹！
+      const wpsProb = Math.min(90, heroStats.wps_explosive_rounds_pct || 0);
+      if (wpsProb > 0 && Math.random() * 100 < wpsProb && this.canFire('hero_wps_rounds', 7)) {
+        for (const em of aliveEnemies.slice(0, 3)) {
+          const dFire = this.calcProcSpellDamage(245, heroStats, mercStats, em, 'fire');
+          const dLight = this.calcProcSpellDamage(215, heroStats, mercStats, em, 'light');
+          const totWps = dFire + dLight;
+          if (totWps > 0) damageEnemy(em, totWps, heroStats);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.45, 1, { size: 76, maxAge: 16 });
+          StageBridge.pops.push({ text: '💥WPS爆裂火雷弹!', x: 7.45, lane: 2, color: '#fb923c', ttl: 21 });
+        }
+      }
+
+      // 11) v65 五幕守关魔神专属【特绿 MI】技能形态异变触发器！
+      if ((heroStats.mi_venom_whirl_nova || 0) > 0) {
+        Game.combat._miAndyHitSeq = ((Game.combat._miAndyHitSeq || 0) + 1) % 3;
+        if (Game.combat._miAndyHitSeq === 0 && this.canFire('mi_andy_nova', 5)) {
+          for (const em of aliveEnemies) {
+            em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, 160);
+            const d = this.calcProcSpellDamage(380, heroStats, mercStats, em, 'poison');
+            if (d > 0) damageEnemy(em, d, heroStats);
+          }
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.4, 1, { size: 84, maxAge: 18 });
+            StageBridge.pops.push({ text: '☣特绿·安姐毒雾新星!', x: 7.4, lane: 1, color: '#a3e635', ttl: 23 });
+          }
+        }
+      }
+      if ((heroStats.mi_storm_wolf_chain || 0) > 0 && this.canFire('mi_meph_chain', 8)) {
+        for (const em of aliveEnemies.slice(0, 4)) {
+          const d = this.calcProcSpellDamage(330, heroStats, mercStats, em, 'light');
+          if (d > 0) damageEnemy(em, d, heroStats);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_lightning_arc', 7.5, 1, { size: 78, maxAge: 15 });
+          StageBridge.pops.push({ text: '⚡特绿·憎恨雷链!', x: 7.5, lane: 0, color: '#7dd3fc', ttl: 20 });
+        }
+      }
+      if ((heroStats.mi_hellfire_laser_hose || 0) > 0 && this.canFire('mi_diablo_hose', 8)) {
+        for (const em of aliveEnemies) {
+          const d = this.calcProcSpellDamage(365, heroStats, mercStats, em, 'fire');
+          if (d > 0) damageEnemy(em, d, heroStats);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_meteor_fireball', 7.6, 1, { size: 80, maxAge: 16 });
+          StageBridge.pops.push({ text: '🔥特绿·红电狱火吐息!', x: 7.6, lane: 1, color: '#ef4444', ttl: 22 });
+        }
+      }
+      if ((heroStats.mi_baal_rift_tentacle || 0) > 0 && this.canFire('mi_baal_tentacle', 9)) {
+        const lead = aliveEnemies[0];
+        if (lead) {
+          lead.elapsed = Math.max(-12, lead.elapsed - lead.totalF * 0.18);
+          const d = this.calcProcSpellDamage(340, heroStats, mercStats, lead, 'magic');
+          if (d > 0) damageEnemy(lead, d, heroStats);
+        }
+        Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.max(4, Math.round(Game.combat.hero.maxMana * 0.04)));
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_arcane_singularity', 7.4, 1, { size: 76, maxAge: 16, rotSpeed: -0.25 });
+          StageBridge.pops.push({ text: '🌌特绿·巴尔虚空触须!', x: 7.4, lane: 2, color: '#c084fc', ttl: 21 });
+        }
+      }
     } finally {
       this._inProc = false;
     }
@@ -878,15 +974,23 @@ export const ItemProcRuntime: any = {
           StageBridge.pops.push({ text: '💀执念·衰老诅咒!', x: 7.2, lane: 1, color: '#cbd5e1', ttl: 22 });
         }
       }
-      // ★基石【铁壁反震】：神圣冲击新星
-      if ((st.proc_holy_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_holy_nova_when_struck && this.canFire('struck_holynova', 11)) {
+      // 受击自动激活【审判官封印阵】应急护体
+      if (who === 'hero' && (st.inquisitor_seal_lvl || 0) > 0 && (Game.combat.inquisitorSealTicks || 0) <= 0) {
+        Game.combat.inquisitorSealTicks = 300;
+        if (typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '🔯审判官封印展开!', x: 2.35, lane: 1, color: '#fbbf24', ttl: 22 });
+      }
+      // ★基石【铁壁反震】与《恐怖黎明》RATA 荆棘壁垒：装备 RATA 时反震冷却缩至 2 帧并叠加护甲反伤点伤！
+      const hasRata = (st.rata_thorns_pct || 0) > 0;
+      const novaIcd = hasRata ? 2 : 11;
+      if ((st.proc_holy_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_holy_nova_when_struck && this.canFire('struck_holynova', novaIcd)) {
+        const rataNovaAdd = hasRata ? Math.round((st.rata_flat_damage || 0) * 1.15) : 0;
         for (const em of aliveEnemies) {
-          const d = this.calcProcSpellDamage(355, heroStats, mercStats, em, 'magic');
+          const d = this.calcProcSpellDamage(355 + rataNovaAdd, heroStats, mercStats, em, 'magic');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
           StageBridge.pushBurstFx('vfx_holy_consecration', 6.5, 1, { size: 78, maxAge: 16 });
-          StageBridge.pops.push({ text: '✴铁壁·神圣反震!', x: 6.5, lane: 1, color: '#fde047', ttl: 22 });
+          StageBridge.pops.push({ text: hasRata ? '🛡RATA·荆棘铁壁反震!' : '✴铁壁·神圣反震!', x: 6.5, lane: 1, color: '#fde047', ttl: 22 });
         }
       }
     } finally {
@@ -1019,7 +1123,15 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   }
   const rawGriefFlat = heroStats.flat_grief_damage || 0;
   const effGriefFlat = rawGriefFlat <= 400 ? rawGriefFlat : 400 + Math.round((rawGriefFlat - 400) * 0.55);
-  const griefBonus = kit.isMartial ? effGriefFlat * 0.62 : 0;
+  const rataFlatAdd = (heroStats.rata_flat_damage || 0) * 0.65;
+  const griefBonus = (kit.isMartial ? effGriefFlat * 0.62 : 0) + rataFlatAdd;
+  if ((heroStats.inquisitor_seal_lvl || 0) > 0 && Game.combat && ((Game.combat.inquisitorSealTicks || 0) <= 25 || kind === 'curse_lr')) {
+    const wasDown = (Game.combat.inquisitorSealTicks || 0) <= 0;
+    Game.combat.inquisitorSealTicks = 300;
+    if (wasDown && typeof StageBridge !== 'undefined') {
+      StageBridge.pops.push({ text: '🔯审判官封印阵(12s)!', x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: '#fbbf24', ttl: 24 });
+    }
+  }
   const rawEd = heroStats.enhanced_damage_pct || 0;
   const edMult = kit.isMartial
     ? (1 + Math.min(1200, rawEd) / 480 + Math.max(0, rawEd - 1200) / 1200) * (heroStats.energy_martial_enchant_mult || 1)
@@ -1030,7 +1142,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   }
   const docCode = kit.doctrine || 'A';
   // 原创专精词缀与路线A/B专属机制乘区结算（补齐机关哨卫/圣骸炼金师/极地德鲁伊对统御词缀的主攻收益，并平滑防膨胀！）
-  let customClassMult = (kit.isMartial && heroStats.dual_wield_active) ? 1.12 : 1.0;
+  let customClassMult = ((kit.isMartial || mKey === 'valkyrie_ranger') && heroStats.dual_wield_active) ? 1.12 : 1.0;
+  if (Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0 && (heroStats.inquisitor_seal_lvl || 0) > 0) {
+    customClassMult *= 1.22; // 站立于【审判官封印阵】内享 +22% 净罪增伤
+  }
   if (!kit.isMartial || mKey === 'horadric_arcanist' || mKey === 'storm_sorcery') {
     customClassMult *= (1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150));
   }
@@ -1429,7 +1544,15 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sundered, cbCut: 0, finalDmg: dmg
         });
       }
+      if (activeDmgProf.convertedFromPhys) {
+        if (activeDmgProf.elem === 'cold') e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
+        else if (activeDmgProf.elem === 'poison') e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 130);
+      }
       damageEnemy(e, dmg, heroStats);
+      if ((heroStats.spell_vamp_pct || 0) > 0 && (!kit.isMartial || activeDmgProf.elem !== 'phys') && c.hero.hp > 0) {
+        const svHeal = Math.max(1, Math.floor(dmg * (heroStats.spell_vamp_pct / (aliveEnemies.length > 1 ? 460 : 280))));
+        c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svHeal);
+      }
       applyCrossMasteryDiscordStrike(e, raw, false);
     }
   } else if (kit.isDualAoeRoute && kit.skills.light_bolt && kit.skills.light_bolt.isTacticalAoe && !(c && c.hero && c.hero.isBasicFallback)) {
@@ -1480,6 +1603,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         });
       }
       damageEnemy(e, dmg, heroStats);
+      if ((heroStats.spell_vamp_pct || 0) > 0 && c.hero.hp > 0) {
+        const svTac = Math.max(1, Math.floor(dmg * (heroStats.spell_vamp_pct / 420)));
+        c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svTac);
+      }
       applyCrossMasteryDiscordStrike(e, raw, false);
     }
     if (typeof StageBridge !== 'undefined') {
@@ -1537,9 +1664,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (mKey === 'valkyrie_ranger' && docCode === 'B') {
         raw = Math.floor(raw * (target.isBoss ? 1.38 : 1.22));
       }
-      const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0);
+      const durielCbAdd = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 25 : 0;
+      const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0) + durielCbAdd;
       let lastCbCut = 0;
-      if ((kit.isMartial || mKey === 'holy_crusader' || mKey === 'primal_druid') && heroCb > 0 && Math.random() * 100 < heroCb) {
+      if ((kit.isMartial || mKey === 'holy_crusader' || mKey === 'primal_druid' || durielCbAdd > 0) && heroCb > 0 && Math.random() * 100 < heroCb) {
         const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 9);
         lastCbCut = Math.min(Math.floor(target.maxHp * 0.06), Math.floor(target.hp / cbDiv));
         raw += lastCbCut;
@@ -1564,12 +1692,20 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (mKey === 'shadow_assassin' && docCode !== 'B') {
         StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.4, 1, { size: 68, maxAge: 15 });
       }
-      // 物理/弓系/狼熊战躯享受生命偷取 (狼熊战躯自带额外 +12% 嗜血偷命)
+      if (activeDmgProf.convertedFromPhys) {
+        if (activeDmgProf.elem === 'cold') target.elapsed = Math.max(-10, target.elapsed - target.totalF * 0.16);
+        else if (activeDmgProf.elem === 'poison') target.openWoundsTicks = Math.max(target.openWoundsTicks || 0, 150);
+      }
+      // 物理/弓系/狼熊战躯享受生命偷取；v65 法系/转伤流派享受【法术伤害吸血 (spell_vamp_pct)】站桩虹吸！
       const feralLeechBonus = (mKey === 'primal_druid' && docCode === 'B' && (Game.combat.feralRageTicks || 0) > 0) ? 12 : 0;
       const totLeech = (heroStats.life_leech_pct || 0) + feralLeechBonus;
       if (kit.isMartial && totLeech > 0 && Game.combat.hero.hp > 0) {
         const leech = Math.max(1, Math.floor(dmg * (totLeech / 340)));
         Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + leech);
+      }
+      if ((heroStats.spell_vamp_pct || 0) > 0 && (!kit.isMartial || activeDmgProf.elem !== 'phys') && Game.combat.hero.hp > 0) {
+        const svSingle = Math.max(2, Math.floor(dmg * (heroStats.spell_vamp_pct / 270)));
+        Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + svSingle);
       }
     }
   }
@@ -1904,9 +2040,30 @@ export function onMonsterKilled(enemy, heroStats) {
     return candBlue;
   };
 
+  // v65 借鉴《恐怖黎明》五幕守关魔神专属【特绿 Monster Infrequent (MI)】定向掉落（支持刷特定幕魔神定点获取技能异变特绿！）
+  if (enemy.isBoss) {
+    const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, (node && node.act) || Math.ceil(((node && node.depth) || 3) / 3)));
+    const bossMiDef = UNIQUES.find(u => u.isMonsterInfrequent && u.miBossAct === bossActNum);
+    const miProb = diffSpec.id === 'hell' ? 0.40 : (diffSpec.id === 'nightmare' ? 0.30 : 0.20);
+    const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+    if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
+      const miLp = mLvl >= 48 ? (Math.random() < 0.25 ? 2 : 1) : 0;
+      const miItem = createItemFromUnique(bossMiDef.id, true, miLp);
+      miItem._isNewLoot = true;
+      Game.bag.push(miItem);
+      Game.grail.uniques.add(bossMiDef.id);
+      if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel(miItem);
+      SoundFx.t0GrailDrop();
+      if (typeof StageBridge !== 'undefined') {
+        StageBridge.spawnLootBeam({ tier: 'set', label: miItem.displayName, subTag: `★第${bossActNum}幕魔神特绿(MI)`, itemUid: miItem.uid, isT0: true });
+      }
+      pushLog(`★【魔神专属特绿 MI 掉落】击败【${enemy.name}】斩获技能异变特绿：【${miItem.displayName}】${miLp ? ` [★${miLp}LP]` : ''}！`, 'text-lime-300 font-bold');
+    }
+  }
+
   const eligibleSets = SET_ITEMS.filter(si => si.baseId === baseId && (si.qlvl || 55) <= mLvl + 6);
   if (roll < uniqueChance) {
-    const candidates = UNIQUES.filter(u => u.baseId === baseId && u.qlvl <= mLvl + 4);
+    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && u.baseId === baseId && u.qlvl <= mLvl + 4);
     const matchUniq = candidates.length > 0 ? candidates[randInt(0, candidates.length - 1)] : null;
     if (matchUniq) {
       const lpBonus = getGrailBonuses().lpMult * (node.type === 'tz' ? 1.5 : 1);

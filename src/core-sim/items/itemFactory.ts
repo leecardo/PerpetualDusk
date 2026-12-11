@@ -5,7 +5,7 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, AFFIX_POOL,
-  HORADRIC_JEWELS, JEWEL_MAP, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, PELT_OR_HELM_SUBTYPES,
+  HORADRIC_JEWELS, JEWEL_MAP, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, PELT_OR_HELM_SUBTYPES,
   BASE_CLASS_RESTRICTIONS, BASE_TIER_UPGRADE_CHAIN, ELITE_BASE_UPGRADE_MAP,
   rollProceduralRareJewel, matchesRunewordBase
 } from '../data';
@@ -138,6 +138,9 @@ export function createItemFromUnique(uniqId, identified = true, forceLp = null) 
     isPerfectRoll: isPerfect,
     quality: 'unique',
     uniqueId: u.id,
+    isMonsterInfrequent: Boolean(u.isMonsterInfrequent),
+    miBossAct: u.miBossAct || 0,
+    miBossName: u.miBossName || '',
     ilvl: Math.max(u.qlvl || 50, 85),
     alvl: calcAlvl(Math.max(u.qlvl || 50, 85), base),
     identified,
@@ -871,6 +874,7 @@ export function countAutoEquipUpgradesInBag() {
   const activeDoc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
   let simulatedMainWeaponIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
   let simulatedMainWeaponIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
+  let simulatedMainWeaponIsHandXbow = Boolean(Game.equipped.weapon && HAND_XBOW_BASE_IDS.includes(Game.equipped.weapon.baseId));
   const curShieldIsWeapon = Boolean(Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === 'weapon');
   const virtualPool = Game.bag.slice();
 
@@ -884,7 +888,8 @@ export function countAutoEquipUpgradesInBag() {
       const matchDirect = base.slot === slot;
       const matchOffhandClaw = (slot === 'shield' && activePri === 'shadow_assassin' && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(it.baseId));
       const matchOffhandWarriorDw = (slot === 'shield' && activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId));
-      if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw) return false;
+      const matchOffhandHandXbow = (slot === 'shield' && activePri === 'valkyrie_ranger' && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId));
+      if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
       if ((it.ilvl || 1) <= curIlvl) return false;
       return checkCanEquipToTarget(it, slot).ok;
     }).sort(compareAutoEquipCandidatesDesc);
@@ -894,10 +899,12 @@ export function countAutoEquipUpgradesInBag() {
       if (slot === 'weapon') {
         simulatedMainWeaponIsClaw = CLAW_BASE_IDS.includes(cands[0].baseId);
         simulatedMainWeaponIsWarriorDw = WARRIOR_DUAL_WIELD_BASE_IDS.includes(cands[0].baseId);
+        simulatedMainWeaponIsHandXbow = HAND_XBOW_BASE_IDS.includes(cands[0].baseId);
         if (curIt && !curIt.ethBroken) {
           const canCascadeClaw = activePri === 'shadow_assassin' && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(curIt.baseId);
           const canCascadeWar = activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
-          if (canCascadeClaw || canCascadeWar) virtualPool.push(curIt);
+          const canCascadeXbow = activePri === 'valkyrie_ranger' && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
+          if (canCascadeClaw || canCascadeWar || canCascadeXbow) virtualPool.push(curIt);
         }
       }
     }
@@ -953,6 +960,7 @@ export function autoEquipHigherIlvlFromBag() {
       const activeDoc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
       const mainWepIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
       const mainWepIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
+      const mainWepIsHandXbow = Boolean(Game.equipped.weapon && HAND_XBOW_BASE_IDS.includes(Game.equipped.weapon.baseId));
       const curShieldIsWep = Boolean(curIt && BASES[curIt.baseId]?.slot === 'weapon');
 
       const cands = Game.bag.filter(it => {
@@ -962,7 +970,8 @@ export function autoEquipHigherIlvlFromBag() {
         const matchDirect = base.slot === slot;
         const matchOffhandClaw = (slot === 'shield' && activePri === 'shadow_assassin' && mainWepIsClaw && CLAW_BASE_IDS.includes(it.baseId));
         const matchOffhandWarriorDw = (slot === 'shield' && activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWep) && mainWepIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId));
-        if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw) return false;
+        const matchOffhandHandXbow = (slot === 'shield' && activePri === 'valkyrie_ranger' && mainWepIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId));
+        if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
         if ((it.ilvl || 1) <= curIlvl) return false;
         return checkCanEquipToTarget(it, slot).ok;
       }).sort(compareAutoEquipCandidatesDesc);
@@ -988,8 +997,9 @@ export function autoEquipHigherIlvlFromBag() {
           const curShNow = Game.equipped.shield;
           const shIsWepNow = Boolean(curShNow && BASES[curShNow.baseId]?.slot === 'weapon');
           const canCascadeWar = slot === 'weapon' && activePri === 'zealot_penitent' && (activeDoc === 'A' || shIsWepNow) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(best.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
+          const canCascadeXbow = slot === 'weapon' && activePri === 'valkyrie_ranger' && HAND_XBOW_BASE_IDS.includes(best.baseId) && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
           const shIlvlNow = curShNow ? (curShNow.ilvl || 1) : 0;
-          if ((canCascadeClaw || canCascadeWar) && !curIt.ethBroken && (curIt.ilvl || 1) > shIlvlNow) {
+          if ((canCascadeClaw || canCascadeWar || canCascadeXbow) && !curIt.ethBroken && (curIt.ilvl || 1) > shIlvlNow) {
             // 双持主副手智能级联：换下的高阶主手武器若优于当前副手双持槽，自动流转至副手槽参与择优！
             Game.bag.push(curIt);
           } else {
