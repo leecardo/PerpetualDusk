@@ -788,3 +788,21 @@ $$\text{Deps}(L_{\text{storage}}) = \varnothing, \quad \text{Deps}(L_{\text{core
 * **`src/storage-adapter/`（跨端异步持久化接口 `IStorageAdapter`）**：统一封装 `loadSlot`、`saveSlot`、`loadRollingBuffer`、`saveRollingBuffer` 与 `wipeAll`，同时提供 Web `IndexedDbStorageAdapter`（A/B 双缓冲 CRC32 校验）、Steam 桌面端 `TauriFsCloudStorageAdapter`（`.tmp` 写入后原子 `rename` + Steam Cloud 同步）、微信/抖音小游戏 `MiniGameStorageAdapter`（`wx.setStorage` / `tt.setStorage`）与 Node `MemoryStorageAdapter`。
 
 * **`src/render-stage/` & `src/ui-shell/` + 双目标构建**：`190` 枚双模式精灵还原为 `public/assets/sprites/<bank>/<key>.webp` 原生二进制贴图（总计 $1.11\text{ MB}$，较 Base64 缩减约 $29\%$ 编码体积并在标准构建 `npm run build` 下实现 JS 包 $0\text{ B}$ Base64 零驻留）；`npm run build:singlefile` 则由虚拟图集模块与 `vite-plugin-singlefile`（以及 `scripts/build_targets.mjs`）从同一套四层 TS + `12` 个 Preact `.tsx` 组件一键编译出单文件离线 `.html`。
+
+### 16.5 近战双持武器合击、十字双爪格挡与司辰秘术师双热力学算子（v64）
+
+* **近战双持（Dual-Wielding）攻防耦合算子**：夜帷刺客（主副手同穿 `CLAW_BASE_IDS` 刺客战爪）与荆棘苦修者（主副手同穿 `WARRIOR_DUAL_WIELD_BASE_IDS` 单手剑/链刃/连枷或暗黑 2 蛮族单手握持双手重剑 `colossus_blade`）激活双持态 `dual_wield_active = true`。设主手白字掷骰为 $W_{\text{main}}$，副手白字掷骰为 $W_{\text{off}}$，叠加平伤（如双持《悔恨》）为 $G_{\text{sum}}$，则双持有效武器基数、软上限平伤与无盾武器格挡/招架率 $P_{\text{wblk}}$ 满足：
+
+$$
+W_{\text{eff}} = W_{\text{main}} + \left\lfloor 0.55 \cdot W_{\text{off}} \right\rfloor, \qquad G_{\text{eff}} = \min(400, G_{\text{sum}}) + \left\lfloor 0.55 \cdot \max(0, G_{\text{sum}} - 400) \right\rfloor
+$$
+
+$$
+M_{\text{dw}} = 1.12, \qquad P_{\text{wblk}} = \begin{cases} \min\!\left(60\%,\; 44\% + \lfloor 0.08 \cdot \Delta\text{Dex} \rfloor\right), & \text{夜帷刺客双爪（+16\% IAS，可格挡投射物）} \\ \min\!\left(42\%,\; 28\% + \lfloor 0.07 \cdot \Delta\text{Dex} \rfloor\right), & \text{荆棘苦修双刃（+20\% IAS / +15\% FRW，招架+8怒）} \end{cases}
+$$
+
+* **司辰秘术师 A/B 正交双热力学状态机**：设当前炉温为 $H \in [0, 100]$，路线 A（`星轨棱镜超频`，$\text{Magic} + \text{Cold}$）以恒温稳态窗 $H \in [58, 88]$ 常驻获得 $\Delta F = -2$ 帧极速（下限 $7$ 帧）、微泄 $20$ 热不断档，且单体破界射线按对同一目标连续聚焦层数 $s \in [1, 5]$ 获得 $M_{\text{focus}}(s) = 1 + 0.14 s$（最高 $+70\%$）融王增益；路线 B（`奇点熔炉核爆`，$\text{Fire} + \text{Phys}$ 引力取低抗）以引力护盾（$+22$ 热）、黑洞（$+18$ 热）与坍缩裂变阵（$+16$ 热）快速冲上沸点 $H \ge 80$，触发【超新星奇点熔毁】一次性倾泻炉温并附加压碎冲击 $D_{\text{crush}}$：
+
+$$
+M_{\text{nova}}(H) = 1.38 + \min\!\left(0.45,\; 0.022 \cdot \max(0, H - 80)\right), \qquad D_{\text{crush}} = \min\!\left(\lfloor 0.065 \cdot \text{HP}_{\max} \rfloor,\; \left\lfloor \frac{\text{HP}_{\text{cur}}}{d_{\text{tier}}} \right\rfloor\right)
+$$

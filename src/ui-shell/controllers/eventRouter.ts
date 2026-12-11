@@ -3,7 +3,7 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, HORADRIC_JEWELS,
-  ATLAS_NODES, MERC_ARCHETYPES, CLAW_BASE_IDS
+  ATLAS_NODES, MERC_ARCHETYPES, CLAW_BASE_IDS, isOffhandDualWieldEligible
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
@@ -435,7 +435,10 @@ export function bindAllEvents() {
           showToast(!eqChk.okClass ? eqChk.reason : `无法挂入副手：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力量 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏捷 ${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} / 力 ${eqChk.curStr} / 敏 ${eqChk.curDex}，可按 [C] 加点或镶 15#Hel 减需）`, 'warn');
           return;
         }
-        const altSlot = baseObj.slot === 'weapon' ? 'alt_weapon' : 'alt_shield';
+        const curPriForAlt = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? (ChronicleRuntime.getActiveSlot()?.primaryMastery || '') : '';
+        const altSlot = baseObj.slot === 'weapon'
+          ? ((Game.equipped.alt_weapon && !Game.equipped.alt_shield && isOffhandDualWieldEligible(item.baseId, curPriForAlt)) ? 'alt_shield' : 'alt_weapon')
+          : 'alt_shield';
         const prevAlt = Game.equipped[altSlot];
         if (loc === 'bag') Game.bag.splice(idx, 1);
         else Game.stash.splice(idx, 1);
@@ -446,13 +449,13 @@ export function bindAllEvents() {
         const heroSt = getHeroAggregatedStats();
         showToast(`已将【${item.displayName}】挂入后台副手套装栏${heroSt.cta_from_swap ? '，【战争召唤 BO】已常驻生效！' : ''}`, 'gold');
         renderAll();
-      } else if ((act === 'equip' || act === 'equip_offhand_claw' || act === 'equip_ring_2' || act === 'equip_merc_wep' || act === 'equip_merc_gear') && loc !== 'equipped') {
+      } else if ((act === 'equip' || act === 'equip_offhand_claw' || act === 'equip_offhand_dual' || act === 'equip_ring_2' || act === 'equip_merc_wep' || act === 'equip_merc_gear') && loc !== 'equipped') {
         const baseObj = BASES[item.baseId];
         let slot = act === 'equip_merc_wep'
           ? 'merc_weapon'
           : (act === 'equip_merc_gear'
             ? (baseObj.slot === 'helm' ? 'merc_helm' : 'merc_armor')
-            : (act === 'equip_offhand_claw'
+            : ((act === 'equip_offhand_claw' || act === 'equip_offhand_dual')
               ? 'shield'
               : (act === 'equip_ring_2' ? 'ring_2' : baseObj.slot)));
         if (slot === 'merc_weapon' && !isItemCompatibleWithActiveMercWeapon(item)) {

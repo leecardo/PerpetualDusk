@@ -1419,5 +1419,14 @@
       "to": "merc_archon",
       "stage": 2
     }
-  }
+  },
+  "WARRIOR_DUAL_WIELD_BASE_IDS": [
+    "crystal_sword",
+    "dimensional_blade",
+    "phase_blade",
+    "penitent_chainblade",
+    "colossus_blade",
+    "flail",
+    "knout"
+  ]
 }

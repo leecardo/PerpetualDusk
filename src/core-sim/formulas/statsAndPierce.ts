@@ -6,7 +6,7 @@
 import {
   BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, SET_FAMILIES, RUNEWORDS,
   HORADRIC_JEWELS, ATLAS_NODES, DIFFICULTY_TIERS, WAYPOINT_HUNT_ZONES,
-  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS,
+  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec
 } from '../data';
@@ -302,11 +302,17 @@ export function checkCanEquipToTarget(item, targetSlot) {
   const okStr = curStr >= req.reqStr;
   const okDex = curDex >= req.reqDex;
   const okClass = !allowedClasses || allowedClasses.includes(activePri);
-  const isOffhandClawSlot = (targetSlot === 'shield' || targetSlot === 'alt_shield') && item && CLAW_BASE_IDS.includes(item.baseId);
-  const okDualClaw = !isOffhandClawSlot || activePri === 'shadow_assassin';
-  const finalOkClass = okClass && okDualClaw;
+  const itemBaseObj = item ? BASES[item.baseId] : null;
+  const isPuttingWeaponInOffhand = (targetSlot === 'shield' || targetSlot === 'alt_shield') && itemBaseObj && itemBaseObj.slot === 'weapon';
+  const okOffhandDualWield = !isPuttingWeaponInOffhand || isOffhandDualWieldEligible(item.baseId, activePri);
+  const finalOkClass = okClass && okOffhandDualWield;
+  const dualWieldHintLabel = item && CLAW_BASE_IDS.includes(item.baseId)
+    ? '夜帷刺客(双爪)'
+    : (item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) ? '荆棘苦修者(双持武器)' : (reqClassLabel || '专属双持职业'));
   const reason = !finalOkClass
-    ? `职业限制：【${item?.displayName || BASES[item?.baseId]?.name || '该装备'}】仅限【${reqClassLabel || '夜帷刺客'}】穿戴（当前主修：${activePriName}）`
+    ? (isPuttingWeaponInOffhand && !okOffhandDualWield
+      ? `副手双持限制：【${item?.displayName || itemBaseObj?.name || '该武器'}】仅限【${dualWieldHintLabel}】装入副手双持槽（当前主修：${activePriName}）`
+      : `职业限制：【${item?.displayName || itemBaseObj?.name || '该装备'}】仅限【${reqClassLabel || '专属职业'}】穿戴（当前主修：${activePriName}）`)
     : `主角未达穿戴门槛：需 Lv.${req.reqLvl}${req.reqStr ? ` · 力${req.reqStr}` : ''}${req.reqDex ? ` · 敏${req.reqDex}` : ''}（当前 Lv.${heroLvl} · 力${curStr} · 敏${curDex}）`;
   return {
     ok: okLvl && okStr && okDex && finalOkClass,
@@ -610,7 +616,7 @@ export function getActiveDamageProfile() {
   if (doc === 'B') {
     if (pri === 'storm_sorcery')     return { elem: 'cold',  altElem: 'fire',  label: '冰火', shortRes: '冰火', fullRes: '凛冬陨火(双元素取低抗)', sunderTag: '破冰火板', selfResKey: 'cold_resist' };
     if (pri === 'necrotic_artifice') return { elem: 'magic', altElem: 'fire',  label: '毒爆', shortRes: '毒魔', fullRes: '瘟疫尸爆(毒魔火混伤)', sunderTag: '破魔毒板', selfResKey: 'poison_resist' };
-    if (pri === 'horadric_arcanist') return { elem: 'fire',  altElem: 'magic', label: '奇点', shortRes: '奥火', fullRes: '奇点引力(奥火纯魔双穿)', sunderTag: '破火奥板', selfResKey: 'fire_resist' };
+    if (pri === 'horadric_arcanist') return { elem: 'fire',  altElem: 'phys',  label: '熔炉', shortRes: '火物', fullRes: '奇点熔炉(烈焰+引力物理取低抗)', sunderTag: '破火物板', selfResKey: 'fire_resist' };
     if (pri === 'zealot_penitent')   return { elem: 'phys',  altElem: 'magic', label: '血狂', shortRes: '物魔', fullRes: '沸血舍身(物理+纯魔破免)', sunderTag: '破物免板', selfResKey: 'phys' };
     if (pri === 'holy_crusader')     return { elem: 'phys',  altElem: 'magic', label: '圣武', shortRes: '物圣', fullRes: '热诚盾击(必中物理圣光)', sunderTag: '破物免板', selfResKey: 'phys' };
     if (pri === 'shadow_assassin')   return { elem: 'fire',  altElem: 'light', label: '炎雷', shortRes: '炎雷', fullRes: '凤凰三系(火雷双穿聚气)', sunderTag: '破电火板', selfResKey: 'lightning_resist' };
@@ -618,7 +624,7 @@ export function getActiveDamageProfile() {
     if (pri === 'primal_druid')      return { elem: 'phys',  altElem: 'cold',  label: '狼熊', shortRes: '物寒', fullRes: '狼熊变形(狂怒物理撕裂)', sunderTag: '破物免板', selfResKey: 'phys' };
   }
   const base = MASTERY_DAMAGE_PROFILES[pri] || MASTERY_DAMAGE_PROFILES.storm_sorcery;
-  return Object.assign({ label: base.shortRes, altElem: null }, base);
+  return Object.assign({ label: base.shortRes, altElem: base.altElem || null }, base);
 }
 
 // 暗黑2经典命中率公式：CtH = clamp(2 * AR / (AR + Def) * mlvl / (mlvl + tlvl), 12%, 95%)
@@ -742,6 +748,9 @@ export function getHeroAggregatedStats() {
   if (typeof Game !== 'undefined' && Game.combat && (Game.combat.chillingArmorTicks || 0) > 0) {
     st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 35;
   }
+  if (typeof Game !== 'undefined' && Game.combat && (Game.combat.gravityWardTicks || 0) > 0) {
+    st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
+  }
 
   const activeSlotObj = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
   const activeMastery = activeSlotObj ? activeSlotObj.primaryMastery : 'storm_sorcery';
@@ -799,8 +808,33 @@ export function getHeroAggregatedStats() {
       st.monarch_156_unlocked = true;
     }
 
-    // ② 敏捷 (Dex)：全系暴击率 (+0.12%/点，上限+32%) + 持盾格挡/无盾身法闪避双轨防御 + 136 幻化剑圣里程碑
+    // ② 敏捷 (Dex)：全系暴击率 (+0.12%/点，上限+32%) + 持盾格挡 / 刺客十字双爪格挡 / 苦修双刃招架 / 无盾身法闪避 + 136 幻化剑圣里程碑
     const hasRealShield = isRealBlockShieldEquipped();
+    const mainEq = Game.equipped ? Game.equipped.weapon : null;
+    const offEq = Game.equipped ? Game.equipped.shield : null;
+    const mainValidWep = Boolean(mainEq && mainEq.identified && !mainEq.ethBroken && BASES[mainEq.baseId]?.slot === 'weapon');
+    const offValidWep = Boolean(offEq && offEq.identified && !offEq.ethBroken && BASES[offEq.baseId]?.slot === 'weapon');
+    const isAsnDualClaw = activeMastery === 'shadow_assassin' && mainValidWep && offValidWep && CLAW_BASE_IDS.includes(mainEq.baseId) && CLAW_BASE_IDS.includes(offEq.baseId);
+    const isZealotDualWep = activeMastery === 'zealot_penitent' && mainValidWep && offValidWep && WARRIOR_DUAL_WIELD_BASE_IDS.includes(mainEq.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(offEq.baseId);
+
+    st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep);
+    st.dual_wield_mode = isAsnDualClaw ? 'dual_claw' : (isZealotDualWep ? 'warrior_twin' : '');
+    st.offhand_weapon_damage = (st.dual_wield_active && Array.isArray(offEq.weaponDamage)) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
+
+    if (isAsnDualClaw) {
+      // 暗黑2正统刺客【十字双爪武器格挡 Weapon Block】：无需持盾即可格挡近战与远程法术投射物！
+      st.weapon_block_pct = Math.min(60, 44 + Math.floor(bonusDex * 0.08));
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 16;
+      st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + 18;
+    } else if (isZealotDualWep) {
+      // 亚瑞特苦修狂战士【双持单手/巨神剑特权】：狂乱双持 +20% 攻速、+15% 机动与 28%~42% 双刃招架反击！
+      st.weapon_block_pct = Math.min(42, 28 + Math.floor(bonusDex * 0.07));
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 20;
+      st.faster_run_walk = (st.faster_run_walk || 0) + 15;
+    } else {
+      st.weapon_block_pct = 0;
+    }
+
     const baseShieldBlk = hasRealShield ? (activeMastery === 'holy_crusader' ? 52 : 28) : 0;
     st.shield_block_pct = hasRealShield
       ? Math.min(75, baseShieldBlk + (st.shield_block_bonus_pct || 0) + Math.floor(bonusDex * 0.42))
@@ -1455,9 +1489,13 @@ export function calcMasteryActionFrames(skillKind, heroStats) {
     frames = calcSorcCastFrames(fcr, isLight);
   }
 
-  // 司辰秘术师奥术热量 [60..88] 超频温区减 2 帧特权
-  if (mKey === 'horadric_arcanist' && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.arcaneHeat >= 60 && ChronicleRuntime.arcaneHeat <= 88) {
-    frames = Math.max(7, frames - 2);
+  // 司辰秘术师 A/B 差异化炉温帧率机制：路线A恒温 [58..88] 常驻直减 2 帧(最低7帧)；路线B高热沸腾 (>=75) 蓄爆加速 1 帧！
+  if (mKey === 'horadric_arcanist' && typeof ChronicleRuntime !== 'undefined') {
+    if (activeKit.doctrine === 'B') {
+      if (ChronicleRuntime.arcaneHeat >= 75) frames = Math.max(8, frames - 1);
+    } else if (ChronicleRuntime.arcaneHeat >= 58 && ChronicleRuntime.arcaneHeat <= 88) {
+      frames = Math.max(7, frames - 2);
+    }
   }
   // 暗黑2正统冰冻迟缓：未穿戴【乌鸦之霜 / 韵律盾 / 32# 查姆】受到冰冷打击时，动作总帧数恶化 +35%！
   if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
@@ -1493,7 +1531,9 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
       } else if (mKey === 'necrotic_artifice') {
         shouldTrigger0 = primary.lowerResistTicks <= 0 && (primary.isElite || resInfo.immune || resInfo.res >= 35);
       } else if (mKey === 'horadric_arcanist') {
-        shouldTrigger0 = (c.timeDilationTicks || 0) <= 0;
+        shouldTrigger0 = (kit.doctrine === 'B')
+          ? ((c.gravityWardTicks || 0) <= 0 || ((c.hero.absorbShield || 0) <= 20 && (c.gravityWardTicks || 0) <= 80))
+          : ((c.timeDilationTicks || 0) <= 0);
       } else if (mKey === 'zealot_penitent') {
         shouldTrigger0 = (c.battleCryBuffTicks || 0) <= 0;
       } else if (mKey === 'holy_crusader') {
@@ -1520,8 +1560,10 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
         // 死灵：目标未挂剧毒蚀骨DoT 或 白骨护甲耗尽
         shouldTrigger1 = (primary.poisonDotTicks || 0) <= 25 || (c.hero.absorbShield || 0) <= 0;
       } else if (mKey === 'horadric_arcanist') {
-        // 秘术：奥术热量蓄满 ≥72 时释放满载泄压终结炮！
-        shouldTrigger1 = cr ? (cr.arcaneHeat || 0) >= 72 : false;
+        // 秘术路线A：炉温 ≥82 微泄20热稳守恒温超频带；路线B：炉温 ≥80 一次性引爆【超新星奇点熔毁】！
+        shouldTrigger1 = cr
+          ? (kit.doctrine === 'B' ? (cr.arcaneHeat || 0) >= 80 : (cr.arcaneHeat || 0) >= 82)
+          : false;
       } else if (mKey === 'zealot_penitent') {
         // 苦修：怒气蓄满 ≥55（或遇到物免怪且怒气 ≥30）时释放纯魔流血断头处决！
         const rage = c.penitentRage || 0;

@@ -1472,6 +1472,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     StageBridge: () => StageBridge,
     TAL_RASHA_GLOBAL_TIERS: () => TAL_RASHA_GLOBAL_TIERS,
     UNIQUES: () => UNIQUES,
+    WARRIOR_DUAL_WIELD_BASE_IDS: () => WARRIOR_DUAL_WIELD_BASE_IDS,
     WAYPOINT_HUNT_ZONES: () => WAYPOINT_HUNT_ZONES,
     applyHeroEtherealWear: () => applyHeroEtherealWear,
     autoEquipHigherIlvlFromBag: () => autoEquipHigherIlvlFromBag,
@@ -1559,6 +1560,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     isCraftableRareOrOrange: () => isCraftableRareOrOrange,
     isItemCompatibleWithActiveMercWeapon: () => isItemCompatibleWithActiveMercWeapon,
     isItemIndestructible: () => isItemIndestructible,
+    isOffhandDualWieldEligible: () => isOffhandDualWieldEligible,
     isRealBlockShieldEquipped: () => isRealBlockShieldEquipped2,
     isT0DropItem: () => isT0DropItem,
     matchesRunewordBase: () => matchesRunewordBase,
@@ -3333,7 +3335,16 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         to: "merc_archon",
         stage: 2
       }
-    }
+    },
+    WARRIOR_DUAL_WIELD_BASE_IDS: [
+      "crystal_sword",
+      "dimensional_blade",
+      "phase_blade",
+      "penitent_chainblade",
+      "colossus_blade",
+      "flail",
+      "knout"
+    ]
   };
 
   // intermediate/perpetual_dusk_ts_repo/src/core-sim/data/runes.json
@@ -12569,7 +12580,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         orderTitle: "\u8D6B\u62C9\u8FEA\u59C6\u9690\u4FEE\u9662",
         defaultHero: "\u745F\u7433\u5A1C",
         color: "text-fuchsia-300",
-        priv: "\u5965\u672F\u70ED\u91CF\u69FD [60..88] \u8D85\u9891\u51CF2\u5E27 + FCR\u6298\u7B97\u5EF6\u8FDF"
+        priv: "\u8DEF\u7EBFA\u6052\u6E29[58..88]\u5E38\u9A7B\u51CF2\u5E27\u661F\u971C\u5C04\u7EBF vs \u8DEF\u7EBFB\u84C4\u70ED80\xB0+\u5F15\u529B\u805A\u602A\u8D85\u65B0\u661F\u7194\u6BC1"
       },
       zealot_penitent: {
         name: "\u8346\u68D8\u82E6\u4FEE\u8005",
@@ -12579,7 +12590,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         orderTitle: "\u4E9A\u745E\u7279\u82E6\u884C\u94C1\u5F8B",
         defaultHero: "\u79D1\u529B\u514B",
         color: "text-orange-300",
-        priv: "0\u84DD\u8017\u72C2\u6012\u653B\u901F + \u6218\u540E\u5256\u5C38\u5723\u793C\u65E0\u89C6NoDrop\u53CC\u62BDTC"
+        priv: "\u4E9A\u745E\u7279\u53CC\u6301\u5355\u624B/\u5DE8\u795E\u5251(+20%\u653B\u901F/\u53CC\u5203\u62DB\u67B6) + 0\u84DD\u72C2\u6012 + \u5256\u5C38\u65E0\u89C6NoDrop\u53CC\u62BDTC"
       },
       holy_crusader: {
         name: "\u5723\u5802\u88C1\u51B3\u5B98",
@@ -12599,7 +12610,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         orderTitle: "\u8D39\u65AF\u6770\u5229\u730E\u6CD5\u53F8",
         defaultHero: "\u5A1C\u5854\u4E9A",
         color: "text-teal-300",
-        priv: "\u4E09\u7403\u6B66\u5B66\u805A\u6C14\u8FDE\u6BB5 + 5\u5EA7\u96F7\u5149/\u4EA1\u8005\u5C38\u7206\u54E8\u536B(\u53EC\u5524\u72690\u53CD\u4F24) + \u5F71\u656360%\u7269\u514D\u4E0A\u9650"
+        priv: "\u53CC\u722A\u53CC\u6301(\u5341\u5B57\u722A\u683C\u632144%~60%+\u53CC\u722A\u5408\u51FB) + \u4E09\u7403\u6B66\u5B66/5\u5EA7\u96F7\u5149\u54E8\u536B + \u5F71\u656360%\u7269\u514D\u4E0A\u9650"
       },
       valkyrie_ranger: {
         name: "\u6714\u98CE\u6E38\u4FA0",
@@ -12638,11 +12649,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         selfResKey: "poison_resist"
       },
       horadric_arcanist: {
-        elem: "fire",
-        shortRes: "\u706B",
-        fullRes: "\u5965\u672F\u70C8\u7130",
-        sunderTag: "\u7834\u706B\u5965\u677F",
-        selfResKey: "fire_resist"
+        elem: "magic",
+        altElem: "cold",
+        shortRes: "\u9B54\u51B0",
+        fullRes: "\u661F\u8F68\u68F1\u955C(\u7EAF\u9B54+\u661F\u971C\u5C04\u7EBF)",
+        sunderTag: "\u7834\u9B54\u51B0\u677F",
+        selfResKey: "cold_resist"
       },
       zealot_penitent: {
         elem: "phys",
@@ -13564,44 +13576,44 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
       },
       horadric_arcanist: {
-        kitTitle: "\u53F8\u8FB0\u79D8\u672F\u5E08 \xB7 \u63A7\u6E29\u6CC4\u538B",
-        archetypeTag: "\u65F6\u7A7A\u7F13\u901F \xB7 \u6512\u70EDBuilder \u2192 \u6EE1\u8F7D\u6CC4\u538BSpender",
-        fxStyle: "arcane_helix",
-        fxColor: "#e879f9",
-        fxCore: "#fef08a",
+        kitTitle: "\u661F\u8F68\u68F1\u955C \xB7 \u6052\u6E29\u8D85\u9891",
+        archetypeTag: "\u6052\u6E29[58..88]\u5E38\u9A7B\u51CF2\u5E27 \xB7 \u5FAE\u6CC4\u7A33\u6001\u6FC0\u5149 \xB7 \u53E0\u5C42\u7834\u754C\u878D\u738B\u5C04\u7EBF",
+        fxStyle: "arcane_prism_beam",
+        fxColor: "#38bdf8",
+        fxCore: "#f0abfc",
         isMartial: false,
         skills: {
           curse_lr: {
-            name: "\u65F6\u95F4\u81A8\u80C0\u7ED3\u754C",
-            role: "\u65F6\u7A7A\u529B\u573A\xB7\u5168\u5C40\u6162\u52A8\u4F5C",
+            name: "\u65F6\u95F4\u81A8\u80C0\u68F1\u955C\u754C",
+            role: "\u65F6\u7A7A\u7F13\u901F\xB7\u4E00\u952E\u9501\u516568\xB0\u6052\u6E29\u5E26",
             mana: 18,
-            log: "\u5C55\u5F00\u8D6B\u62C9\u8FEA\u59C6\u3010\u65F6\u95F4\u81A8\u80C0\u7ED3\u754C\u3011\uFF1A\u5168\u573A\u6076\u9B54\u9677\u5165\u65F6\u7A7A\u6162\u52A8\u4F5C (-32%\u653B\u901F)\uFF0C\u5965\u672F\u7089\u5FC3\u8FDB\u5165\u8D85\u9891\u6001\uFF01",
-            gambit: "\u65F6\u95F4\u81A8\u80C0\u7ED3\u754C\u672A\u8986\u76D6\u65F6 \u2192 \u5C55\u5F00\u3010\u65F6\u95F4\u81A8\u80C0\u7ED3\u754C\u3011\u4EE4\u5168\u573A\u6076\u9B54\u653B\u901F\u8FDF\u7F1332%"
+            log: "\u5C55\u5F00\u8D6B\u62C9\u8FEA\u59C6\u3010\u65F6\u95F4\u81A8\u80C0\u68F1\u955C\u754C\u3011\uFF1A\u5168\u573A\u6076\u9B54\u9677\u5165\u65F6\u7A7A\u6162\u52A8\u4F5C (-32%\u653B\u901F)\uFF0C\u5E76\u5C06\u661F\u8F68\u7089\u5FC3\u76F4\u63A5\u6821\u51C6\u9501\u5165 68\xB0 \u9EC4\u91D1\u8D85\u9891\u5E26\uFF01",
+            gambit: "\u65F6\u95F4\u81A8\u80C0\u68F1\u955C\u754C\u672A\u8986\u76D6\u65F6 \u2192 \u5C55\u5F00\u3010\u65F6\u95F4\u81A8\u80C0\u68F1\u955C\u754C\u3011\u7F13\u901F\u654C\u7FA432%\u5E76\u9501\u516568\xB0\u6052\u6E29\u51CF2\u5E27\u5E26"
           },
           static_field: {
-            name: "\u4EE5\u592A\u6EE1\u8F7D\u6CC4\u538B\u70AE",
-            role: "\u6CC4\u70ED\u7EC8\u7ED3\xB7\u5FC5\u66B4\u7834\u6297",
+            name: "\u661F\u8F68\u7A33\u6001\u6298\u5C04\u70AE",
+            role: "\u5FAE\u6CC420\u70ED\u4E0D\u65AD\u6863\xB7\u5FC5\u66B4\u8D2F\u901A\u6FC0\u5149",
             mana: 10,
-            gambit: "\u5965\u672F\u7089\u6E29 \u2265 72 \u9AD8\u70ED\u6001\u65F6 \u2192 \u503E\u6CFB42\u70B9\u7089\u6E29\u8F70\u51FA\u3010\u4EE5\u592A\u6EE1\u8F7D\u6CC4\u538B\u70AE\u3011\u5FC5\u66B4\u7834\u6297\u5E76\u56DE\u84DD"
+            gambit: "\u7089\u6E29 \u2265 82 \u903C\u8FD1\u8FC7\u70ED\u65F6 \u2192 \u5FAE\u6CC420\u7089\u6E29\u7A33\u5B88 [58..88] \u8D85\u9891\u5E26\uFF0C\u8F70\u51FA\u3010\u661F\u8F68\u7A33\u6001\u6298\u5C04\u70AE\u3011\u5FC5\u66B4\u7834\u6297\u5E76\u56DE\u84DD"
           },
           chain_light: {
             name: "\u79D8\u6CD5\u661F\u8F68\u5954\u6D41",
-            mana: 24,
+            mana: 22,
             aoeRange: [
-              230,
-              570
+              235,
+              575
             ],
-            gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u503E\u6CFB\u3010\u79D8\u6CD5\u661F\u8F68\u5954\u6D41\u3011\u9AD8\u9891\u6512\u70ED\u626B\u8361 (+12\u70ED\u91CF)"
+            gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u503E\u6CFB\u3010\u79D8\u6CD5\u661F\u8F68\u5954\u6D41\u3011\u9752\u7D2B\u661F\u971C\u53CC\u87BA\u65CB\u9AD8\u9891\u626B\u8361 (+7\u6E29\u548C\u63A7\u6E29)"
           },
           light_bolt: {
-            name: "\u8D6B\u62C9\u8FEA\u59C6\u5965\u672F\u5F39",
-            mana: 15,
-            fallback: "\u5965\u672F\u5FAE\u5149",
+            name: "\u8D6B\u62C9\u8FEA\u59C6\u7834\u754C\u5C04\u7EBF",
+            mana: 14,
+            fallback: "\u661F\u8F68\u5FAE\u5149\u675F",
             singleRange: [
-              350,
-              890
+              365,
+              910
             ],
-            gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u51DD\u805A\u3010\u8D6B\u62C9\u8FEA\u59C6\u5965\u672F\u5F39\u3011\u7CBE\u51C6\u63A7\u6E29\u8F70\u51FB (+9\u70ED\u91CF)"
+            gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u6301\u7EED\u805A\u7126\u3010\u8D6B\u62C9\u8FEA\u59C6\u7834\u754C\u5C04\u7EBF\u3011\u8FDE\u7EED\u7167\u5C04\u53E0\u4E58\u6700\u9AD8+70%\u878D\u738B\u7A7F\u900F (+6\u6E29\u548C\u63A7\u6E29)"
           }
         }
       },
@@ -13916,44 +13928,59 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       },
       horadric_arcanist: {
         A: {
-          title: "\u8DEF\u7EBFA \xB7 \u661F\u8F68\u8D85\u9891\u6D3E",
-          tag: "\u6052\u6E29[60..88] \xB7 \u51CF2\u5E27\u6781\u901F",
-          desc: "\u7CBE\u51C6\u63A7\u6E29\u7EF4\u6301 [60..88] \u8D85\u9891\u533A\u95F4\u76F4\u51CF 2 \u5E27\u65BD\u6CD5\u5468\u671F\uFF0C\u503E\u6CFB\u9AD8\u9891\u53CC\u87BA\u65CB\u661F\u8F68\u3002"
+          title: "\u8DEF\u7EBFA \xB7 \u661F\u8F68\u68F1\u955C\u8D85\u9891",
+          shortTitle: "\u661F\u8F68\u68F1\u955C",
+          tag: "\u2726\u2744\uFE0F\u7EAF\u9B54\u661F\u971C \xB7 \u6052\u6E29[58..88]\u5E38\u9A7B-2\u5E27+\u53E0\u5C42\u5C04\u7EBF",
+          desc: "\u7CBE\u5BC6\u63A7\u6E29\u5E38\u9A7B [58..88] \u9EC4\u91D1\u8D85\u9891\u5E26\u76F4\u51CF 2 \u5E27\u65BD\u6CD5\u5468\u671F(\u6700\u4F4E7\u5E27)\uFF0C\u5FAE\u6CC420\u70ED\u6C38\u4E0D\u65AD\u6863\uFF0C\u9AD8\u9891\u503E\u6CFB\u9752\u7D2B\u53CC\u87BA\u65CB\u4E0E\u6700\u9AD8+70%\u53E0\u5C42\u7834\u754C\u5C04\u7EBF\uFF01"
         },
         B: {
-          title: "\u8DEF\u7EBFB \xB7 \u5947\u70B9\u7194\u7089\u6D3E",
-          tag: "\u5965\u706B\u53CC\u8303\u56F4 \xB7 \u9ED1\u6D1E\u62C9\u6761+\u574D\u7F29\u88C2\u53D8\u9635",
-          desc: "\u53CC\u8303\u56F4\u5F15\u529B\u8F6E\u8F6C\uFF1A\u6BCF3.4s\u5C55\u5F00\u5168\u573A\u3010\u661F\u8FB0\u574D\u7F29\u88C2\u53D8\u9635\u3011\u6CE8\u5165\u7089\u6E29\u5E76\u9644\u52A0\u5965\u672F\u6613\u4F24\uFF0C\u914D\u5408\u9AD8\u9891\u3010\u89C6\u754C\u5F15\u529B\u9ED1\u6D1E\u3011\u62C9\u6761\u6025\u5145\u661F\u843D\u6838\u7206\uFF01",
+          title: "\u8DEF\u7EBFB \xB7 \u5947\u70B9\u7194\u7089\u6838\u7206",
+          shortTitle: "\u5947\u70B9\u7194\u7089",
+          tag: "\u{1F525}\u2694\u70C8\u7130\u5F15\u529B\u78BE\u538B \xB7 \u84C4\u70ED80\xB0+\u8D85\u65B0\u661F\u574D\u7F29\u6838\u7206",
+          desc: "\u6452\u5F03\u6052\u6E29\u63A7\u901F\uFF0C\u6539\u8D70\u66B4\u529B\u84C4\u70ED\u5F15\u529B\u574D\u7F29\uFF01\u5F15\u529B\u62A4\u76FE\u805A\u602A\u788E\u7532+\u9ED1\u6D1E\u4E0E\u574D\u7F29\u9635\u731B\u704C\u7089\u6E29\uFF0C\u51B2\u4E0A80\xB0\u5F15\u7206\u3010\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1\u3011\u9644\u538B\u788E\u91CD\u521B\u4E0E\u7194\u706B\u76FE\uFF01",
           overrideKit: {
-            kitTitle: "\u5947\u70B9\u7194\u7089 \xB7 \u53CC\u8303\u56F4\u574D\u7F29",
-            fxStyle: "arcane_helix",
-            fxColor: "#c084fc",
+            kitTitle: "\u5947\u70B9\u7194\u7089 \xB7 \u5F15\u529B\u6838\u7206",
+            fxStyle: "arcane_singularity_furnace",
+            fxColor: "#f97316",
             fxCore: "#fde047",
             isMartial: false,
             isDualAoeRoute: true,
+            util0: {
+              name: "\u5F15\u529B\u6298\u8DC3\u574D\u7F29\u76FE",
+              role: "\u89C6\u754C\u504F\u6298\u76FE\xB7\u805A\u602A\u788E\u7532+\u731B\u704C22\u70ED",
+              mana: 18,
+              log: "\u5C55\u5F00\u3010\u5F15\u529B\u6298\u8DC3\u574D\u7F29\u76FE\u3011\uFF1A\u51DD\u7ED3\u4E8B\u4EF6\u89C6\u754C\u504F\u6298\u62A4\u76FE\uFF0C\u5F3A\u884C\u62D6\u62FD\u805A\u62E2\u654C\u7FA4 (-35%\u706B/\u7269\u6297) \u5E76\u731B\u704C +22 \u7194\u7089\u70ED\u91CF\uFF01",
+              gambit: "\u5F15\u529B\u6298\u8DC3\u62A4\u76FE\u672A\u8986\u76D6\u65F6 \u2192 \u5C55\u5F00\u3010\u5F15\u529B\u6298\u8DC3\u574D\u7F29\u76FE\u3011\u83B7\u89C6\u754C\u5438\u6536\u76FE\u3001\u805A\u602A\u788E\u7532\u5E76\u731B\u704C+22\u7089\u6E29"
+            },
+            util1: {
+              name: "\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1",
+              role: "\u7089\u6E29\u226580\u6838\u7206\xB7\u706B\u7269\u538B\u788E+\u7194\u706B\u76FE",
+              mana: 14,
+              gambit: "\u7194\u7089\u70ED\u91CF\u84C4\u6EE1 \u2265 80 \u6CB8\u70B9\u65F6 \u2192 \u503E\u6CFB\u5168\u90E8\u7089\u6E29\u5F15\u7206\u3010\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1\u3011\u5168\u5C4F\u706B\u7269\u6838\u7206+\u538B\u788E\u524A\u8840+\u51DD\u7ED3\u7194\u706B\u76FE"
+            },
             aoe: {
               name: "\u89C6\u754C\u5F15\u529B\u9ED1\u6D1E",
               mana: 24,
               aoeRange: [
-                275,
-                595
+                280,
+                605
               ],
-              gambit: "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\uFF08\u574D\u7F29\u9635\u51B7\u5374\u671F\u5168\u8986\u76D6\uFF09\u2192 \u574D\u7F29\u3010\u89C6\u754C\u5F15\u529B\u9ED1\u6D1E\u3011\u5168\u573A\u5012\u63A8\u884C\u52A8\u6761\u5E76\u6025\u5145\u7089\u6E29\u6838\u7206"
+              gambit: "\u9AD8\u9891\u5F15\u529B\u805A\u602A\uFF08\u574D\u7F29\u9635\u51B7\u5374\u671F\u5168\u8986\u76D6\uFF09\u2192 \u574D\u7F29\u3010\u89C6\u754C\u5F15\u529B\u9ED1\u6D1E\u3011\u5F3A\u529B\u62D6\u62FD\u63A8\u6761\u5E76\u6025\u5145+18\u7089\u6E29"
             },
             single: {
               name: "\u661F\u8FB0\u574D\u7F29\u88C2\u53D8\u9635",
               mana: 18,
-              fallback: "\u4EE5\u592A\u8109\u51B2",
+              fallback: "\u65E5\u5195\u5F15\u529B\u6CE2",
               isTacticalAoe: true,
               cdTicks: 85,
               zoneTicks: 90,
               zoneKind: "arc_collapse",
-              procElem: "magic",
+              procElem: "fire_phys_low",
               singleRange: [
-                205,
-                455
+                210,
+                465
               ],
-              gambit: "\u5468\u671F\u8303\u56F4\u7834\u754C\uFF083.4s\u51B7\u5374\u5C31\u7EEA\u65F6\u4F18\u5148\u5C55\u5F00\uFF09\u2192 \u5F15\u7206\u3010\u661F\u8FB0\u574D\u7F29\u88C2\u53D8\u9635\u3011\u5168\u573A\u7EAF\u9B54\u9707\u6CE2\u63A8\u6761\u5E76\u6CE8\u5165+12\u7089\u6E29"
+              gambit: "\u5468\u671F\u65E5\u5195\u91CD\u529B\u573A\uFF083.4s\u51B7\u5374\u5C31\u7EEA\u65F6\u4F18\u5148\u5C55\u5F00\uFF09\u2192 \u94FA\u8BBE\u3010\u661F\u8FB0\u574D\u7F29\u88C2\u53D8\u9635\u3011\u70C8\u7130+\u5F15\u529B\u7269\u7406\u53D6\u4F4E\u6297\u78BE\u538B\u5E76\u704C\u6CE8+16\u7089\u6E29"
             }
           }
         }
@@ -14229,18 +14256,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       },
       horadric_arcanist: {
         A: {
-          dmgTag: "\u{1F525}\u2726 \u5965\u672F\u70C8\u7130\u9B54\u6CD5",
-          cls: "border-fuchsia-400/75 bg-purple-950/85 text-fuchsia-200",
-          pattern: "\u8303\u56F4\u5954\u6D41 + \u5355\u4F53\u63A7\u6E29",
+          dmgTag: "\u2726\u2744\uFE0F \u7EAF\u9B54\u6CD5 + \u661F\u971C\u68F1\u955C\u5C04\u7EBF",
+          cls: "border-sky-400/75 bg-indigo-950/85 text-sky-200",
+          pattern: "\u6052\u6E29-2\u5E27\u5954\u6D41 + \u53E0\u5C42\u878D\u738B\u5C04\u7EBF",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863([60..88]\u8D85\u9891\u76F4\u51CF2\u5E27) \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38)"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(\u6052\u6E29[58..88]\u5E38\u9A7B\u76F4\u51CF2\u5E27\u81F37\u5E27!) \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u9B54/\u51B0\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D \uFF5C \u7834\u754C\u5C04\u7EBF\u8FDE\u5C04\u9996\u9886\u6700\u9AD8+70%"
         },
         B: {
-          dmgTag: "\u2726\u{1F525} \u5965\u706B + \u7EAF\u9B54\u6DF7\u4F24",
-          cls: "border-purple-400/80 bg-fuchsia-950/85 text-purple-200",
-          pattern: "\u2605\u53CC\u8303\u56F4\u5F15\u529B\u8F6E\u8F6C",
+          dmgTag: "\u{1F525}\u2694 \u7194\u7089\u70C8\u7130 + \u5F15\u529B\u7269\u7406\u78BE\u538B",
+          cls: "border-orange-400/80 bg-rose-950/85 text-amber-200",
+          pattern: "\u2605\u53CC\u8303\u56F4\u805A\u602A\u84C4\u70ED \u2192 \u8D85\u65B0\u661F\u6838\u7206",
           isDualAoe: true,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863 \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C \u5F15\u529B\u9ED1\u6D1E\u62C9\u6761+3.4s\u661F\u8FB0\u574D\u7F29\u9635\u6025\u5145\u661F\u843D\u6838\u7206"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863 \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u706B/\u7269\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D \uFF5C \u9ED1\u6D1E+\u574D\u7F29\u9635\u731B\u704C80\xB0+\u7089\u6E29\u5F15\u7206\u3010\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1\u3011\u9644\u538B\u788E%HP\u4E0E\u7194\u706B\u76FE"
         }
       },
       zealot_penitent: {
@@ -14249,7 +14276,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           cls: "border-amber-500/75 bg-stone-900/95 text-amber-200",
           pattern: "\u8303\u56F4\u65CB\u98CE + \u5355\u4F53\u53CC\u5203",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A\u6B66\u5668\u767D\u5B57/\u6094\u6068\u5E73\u4F24 \xB7 +%ED \xB7 IAS\u653B\u901F \xB7 \u538B\u788E(CB)/\u66B4\u51FB \xB7 \u5438\u8840 \xB7 \u8870\u8001(-50%\u7269\u6297) \uFF5C \u8017\u6012\u3010\u65AD\u5934\u5904\u51B3\u3011\u4E3A\u7EAF\u9B54\u7834\u7269\u514D"
+          scaling: "\u5403\uFF1A\u2605\u53CC\u6301\u5355\u624B\u5251/\u8FDE\u67B7/\u5DE8\u795E\u4E4B\u5203(\u526F\u624B55%\u767D\u5B57\u5408\u51FB+20%\u53CC\u6301\u653B\u901F+\u53CC\u5203\u62DB\u67B6) \xB7 \u6094\u6068\u5E73\u4F24 \xB7 +%ED \xB7 IAS \xB7 \u538B\u788E(CB)/\u5438\u8840 \uFF5C \u3010\u65AD\u5934\u5904\u51B3\u3011\u7EAF\u9B54\u7834\u7269\u514D"
         },
         B: {
           dmgTag: "\u2694\u2726 \u7269\u7406 + \u7EAF\u9B54\u6CD5\u6DF7\u4F24",
@@ -14288,7 +14315,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           cls: "border-orange-500/80 bg-orange-950/85 text-amber-200",
           pattern: "\u8303\u56F4\u51E4\u51F0\u722A + \u4E94\u8FDE\u9F99\u722A\u7EC8\u7ED3",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A\u53CC\u722A\u767D\u5B57+%ED \xB7 IAS\u653B\u901F \xB7 +\u6280\u80FD\u7B49\u7EA7 \xB7 \u6B66\u5B66\u5171\u9E23% \xB7 \u538B\u788E(CB)/\u5438\u8840 \xB7 \u2605\u65E0\u76F8\u4FDD\u7403(\u9A6C\u8D5B\u514B) \xB7 -%\u654C\u706B\u7535\u6297"
+          scaling: "\u5403\uFF1A\u2605\u53CC\u6301\u523A\u5BA2\u722A(\u526F\u722A55%\u767D\u5B57\u5408\u51FB+16%\u653B\u901F+44%~60%\u5341\u5B57\u53CC\u722A\u683C\u6321) \xB7 +%ED \xB7 IAS \xB7 +\u6280\u80FD \xB7 \u6B66\u5B66\u5171\u9E23% \xB7 \u538B\u788E(CB)/\u5438\u8840 \xB7 \u2605\u53CC\u9A6C\u8D5B\u514B\u65E0\u76F8\u4FDD\u7403"
         }
       },
       valkyrie_ranger: {
@@ -14445,20 +14472,20 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       },
       horadric_arcanist: {
         A: [
-          0.035,
-          0.017,
-          0.035,
-          0.017,
+          0.034,
+          0.016,
+          0.043,
+          0.02,
           9e-3,
-          "\u6052\u6E29\u8D85\u9891\u53CC\u8F68\u5E73\u8861"
+          "\u6052\u6E29\u6781\u901F\u5C04\u7EBF\u878D\u738B"
         ],
         B: [
-          0.041,
-          0.019,
-          0.045,
+          0.043,
+          0.02,
+          0.044,
           0.02,
           0.01,
-          "\u5947\u70B9\u574D\u7F29\u53CC\u9AD8\u7206\u53D1"
+          "\u5947\u70B9\u84C4\u70ED\u65E5\u5195\u6838\u7206"
         ]
       },
       zealot_penitent: {
@@ -14616,12 +14643,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       },
       horadric_arcanist: {
         A: [
-          "fire",
-          "magic"
+          "magic",
+          "cold"
         ],
         B: [
-          "magic",
-          "fire"
+          "fire",
+          "phys"
         ]
       },
       zealot_penitent: {
@@ -15436,6 +15463,21 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   // intermediate/perpetual_dusk_ts_repo/src/core-sim/data/index.ts
   var BASES = bases_default.BASES;
   var CLAW_BASE_IDS = bases_default.CLAW_BASE_IDS;
+  var WARRIOR_DUAL_WIELD_BASE_IDS = bases_default.WARRIOR_DUAL_WIELD_BASE_IDS || [
+    "crystal_sword",
+    "dimensional_blade",
+    "phase_blade",
+    "penitent_chainblade",
+    "colossus_blade",
+    "flail",
+    "knout"
+  ];
+  function isOffhandDualWieldEligible(baseId, primaryMastery) {
+    if (!baseId) return false;
+    if (primaryMastery === "shadow_assassin" && CLAW_BASE_IDS.includes(baseId)) return true;
+    if (primaryMastery === "zealot_penitent" && WARRIOR_DUAL_WIELD_BASE_IDS.includes(baseId)) return true;
+    return false;
+  }
   var PELT_OR_HELM_SUBTYPES = bases_default.PELT_OR_HELM_SUBTYPES;
   var BASE_CLASS_RESTRICTIONS = bases_default.BASE_CLASS_RESTRICTIONS;
   var ITEM_CLASS_RESTRICTION_OVERRIDES = bases_default.ITEM_CLASS_RESTRICTION_OVERRIDES;
@@ -15486,8 +15528,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       static_field: (rk) => `\u4F20\u67D3\u6301\u7EED 8 \u79D2\u5267\u6BD2\u8680\u9AA8 DoT\uFF08\u6BCF5\u5E27\u8DF3\u6BD2\u4F24\u5E76\u9501\u6B7B\u56DE\u8840\uFF09\uFF0C\u540C\u65F6\u51DD\u7ED3 ${160 + rk * 22} \u70B9\u767D\u9AA8\u5438\u6536\u76FE`
     },
     horadric_arcanist: {
-      curse_lr: (rk) => `\u5C55\u5F00 ${(12 + rk * 0.4).toFixed(1)}s \u65F6\u7A7A\u7F13\u901F\u9635\uFF1A\u5168\u573A\u602A\u7269\u653B\u51FB\u8BFB\u6761\u51CF\u6162 32%\uFF0C\u81EA\u8EAB\u5965\u672F\u8D85\u9891 +${22 + rk}%`,
-      static_field: (rk) => `\u7089\u6E29 \u226572 \u89E6\u53D1\uFF1A\u6D88\u801742\u70ED\u91CF\u8F70\u51FA\u5FC5\u66B4\u4E14\u65E0\u89C650%\u6B63\u6297\u6027\u7684\u5168\u5C4F\u4EE5\u592A\u6D2A\u6D41(\u500D\u7387 +${rk * 4}%)\uFF0C\u56DE\u84DD28%`
+      curse_lr: (rk) => `\u5C55\u5F00 ${(12 + rk * 0.4).toFixed(1)}s \u65F6\u7A7A\u68F1\u955C\u754C\uFF1A\u654C\u7FA4\u653B\u901F\u51CF\u6162 32%\uFF0C\u5E76\u5C06\u7089\u6E29\u76F4\u63A5\u6821\u51C6\u9501\u5165 68\xB0 \u6052\u6E29\u51CF2\u5E27\u8D85\u9891\u5E26(\u8D85\u9891+${22 + rk}%)`,
+      static_field: (rk) => `\u7089\u6E29 \u226582 \u7A33\u6001\u89E6\u53D1\uFF1A\u4EC5\u5FAE\u6CC420\u70ED\u91CF(\u4E0D\u65AD\u6863-2\u5E27\u8D85\u9891!)\u8F70\u51FA\u5FC5\u66B4\u4E14\u65E0\u89C650%\u6B63\u6297\u6027\u7684\u5168\u6392\u661F\u971C\u68F1\u955C\u6FC0\u5149(\u5A01\u529B+${rk * 4}%)\uFF0C\u56DE\u84DD24%`
     },
     zealot_penitent: {
       curse_lr: (rk) => `0\u84DD\u6218\u543C ${(16 + rk * 0.5).toFixed(1)}s\uFF1A\u4E34\u65F6\u8D4B\u4E88\u62A4\u76FE\u751F\u547D +${18 + rk}%\u3001\u524A\u654C\u7269\u6297 -${35 + rk}% \u5E76\u6807\u8BB0\u6316\u5C38\u7387`,
@@ -15511,6 +15553,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     }
   };
   var DOCTRINE_B_OVERRIDE_EFFECT_FNS = {
+    horadric_arcanist: {
+      util0: (rk) => `\u5C55\u5F00 ${(13 + rk * 0.4).toFixed(1)}s \u5F15\u529B\u6298\u8DC3\u62A4\u76FE\uFF1A\u51DD\u7ED3 ${220 + rk * 28} \u70B9\u89C6\u754C\u5438\u6536\u76FE(+15%\u5F15\u529B\u51CF\u4F24)\uFF0C\u805A\u62E2\u63A8\u6761\u654C\u7FA4\u3001\u5265\u79BB -${35 + rk}% \u706B/\u7269\u6297\u5E76\u731B\u704C +22 \u7089\u6E29`,
+      util1: (rk) => `\u7194\u7089\u70ED\u91CF \u226580 \u6CB8\u70B9\u89E6\u53D1\uFF1A\u503E\u6CFB\u5168\u90E8\u7089\u6E29\u5F15\u7206\u8D85\u65B0\u661F\u65E5\u5195\u6838\u7206(\u706B+\u7269\u53D6\u4F4E\u6297 \xB7 \u5A01\u529B+${rk * 5}% \xB7 \u9644\u6700\u59276.5%\u751F\u547D\u538B\u788E\u91CD\u521B)\u5E76\u51DD\u7ED318%\u7194\u706B\u62A4\u76FE`
+    },
     shadow_assassin: {
       util0: (rk) => `\u5F00\u542F ${(15 + rk * 0.5).toFixed(1)}s \u5F71\u6563\u4E0E\u901F\u5EA6\u7206\u53D1\uFF1A\u51DD\u7ED3\u6697\u5F71\u5438\u6536\u62A4\u76FE\u3001\u51C0\u5316\u8BC5\u5492\u5E76\u7ACB\u5373\u83B7\u5F97 +1 \u9897\u6B66\u5B66\u805A\u6C14\u7403`,
       util1: (rk) => `\u6512\u6EE1 3 \u9897\u6B66\u5B66\u805A\u6C14\u7403\u89E6\u53D1\uFF1A\u6D88\u80173\u7403\u8D34\u8138\u8F70\u51FA5\u6BB5\u53CC\u9F99\u722A\u538B\u788E\u98DE\u8E22\u4E0E\u4E09\u7CFB\u51E4\u51F0\u7206\u7834(\u5A01\u529B+${rk * 5}%)`
@@ -18202,14 +18248,21 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const lvlScale = calcHeroLevelDamageScale(heroLvl);
     const skillBonus = getEffectiveHeroSkillBonus(heroStats);
     const eqWep = Game.equipped ? Game.equipped.weapon : null;
+    const eqOff = Game.equipped ? Game.equipped.shield : null;
     const wepValid = eqWep && eqWep.identified && !eqWep.ethBroken && Array.isArray(eqWep.weaponDamage);
-    const wepRoll = wepValid ? randInt(eqWep.weaponDamage[0], eqWep.weaponDamage[1]) : 0;
+    const offWepValid = Boolean(heroStats.dual_wield_active && eqOff && eqOff.identified && !eqOff.ethBroken && Array.isArray(eqOff.weaponDamage));
+    const mainWepRoll = wepValid ? randInt(eqWep.weaponDamage[0], eqWep.weaponDamage[1]) : 0;
+    const offWepRoll = offWepValid ? randInt(eqOff.weaponDamage[0], eqOff.weaponDamage[1]) : 0;
+    const wepRoll = mainWepRoll + Math.round(offWepRoll * 0.55);
     const wepScaleAoe = kit.isMartial ? Math.round(wepRoll * 1.18) : 0;
     const wepScaleSingle = kit.isMartial ? Math.round(wepRoll * 1.78) : 0;
     if (kit.isMartial && !kit.isTrapRanged && kind !== "curse_lr" && kind !== "static_field") {
       applyHeroEtherealWear("weapon");
+      if (offWepValid) applyHeroEtherealWear("shield");
     }
-    const griefBonus = kit.isMartial ? (heroStats.flat_grief_damage || 0) * 0.62 : 0;
+    const rawGriefFlat = heroStats.flat_grief_damage || 0;
+    const effGriefFlat = rawGriefFlat <= 400 ? rawGriefFlat : 400 + Math.round((rawGriefFlat - 400) * 0.55);
+    const griefBonus = kit.isMartial ? effGriefFlat * 0.62 : 0;
     const rawEd = heroStats.enhanced_damage_pct || 0;
     const edMult = kit.isMartial ? (1 + Math.min(1200, rawEd) / 480 + Math.max(0, rawEd - 1200) / 1200) * (heroStats.energy_martial_enchant_mult || 1) : heroStats.energy_spell_mult || 1;
     let treeMult = 1;
@@ -18217,7 +18270,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       treeMult = BuildSynergyCore.calcPrimarySkillMultiplier(ChronicleRuntime.getActiveSlot(), kind);
     }
     const docCode = kit.doctrine || "A";
-    let customClassMult = 1;
+    let customClassMult = kit.isMartial && heroStats.dual_wield_active ? 1.12 : 1;
     if (!kit.isMartial || mKey === "horadric_arcanist" || mKey === "storm_sorcery") {
       customClassMult *= 1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150);
     }
@@ -18237,8 +18290,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (mKey === "zealot_penitent" && Game.combat.hero.hp > Game.combat.hero.maxHp * 0.28) {
         Game.combat.hero.hp = Math.max(1, Math.round(Game.combat.hero.hp * 0.96));
       } else if (mKey === "horadric_arcanist" && typeof ChronicleRuntime !== "undefined") {
-        ChronicleRuntime.arcaneHeat = Math.min(100, (ChronicleRuntime.arcaneHeat || 25) + 9);
-        for (const em of aliveEnemies) em.elapsed = Math.max(-10, em.elapsed - em.totalF * 0.22);
+        ChronicleRuntime.arcaneHeat = Math.min(100, (ChronicleRuntime.arcaneHeat || 25) + 11);
+        for (const em of aliveEnemies) em.elapsed = Math.max(-12, em.elapsed - em.totalF * 0.24);
       } else if (mKey === "shadow_assassin" && typeof ChronicleRuntime !== "undefined") {
         ChronicleRuntime.martialCharges = Math.min(3, (ChronicleRuntime.martialCharges || 0) + 1);
       } else if (mKey === "necrotic_artifice" && typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.corpsesOnStage || 0) > 0) {
@@ -18297,9 +18350,32 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
         pushLog(`${kit.skills.curse_lr.log} (\u7834\u6297 -${48 + Math.round(rk0 * 1.2)}% \xB7 \u653B\u901F-30%)`, "text-lime-300");
       } else if (mKey === "horadric_arcanist") {
-        c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
-        for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
-        pushLog(`${kit.skills.curse_lr.log}`, "text-fuchsia-300");
+        if (docCode === "B") {
+          c.gravityWardTicks = Math.round((13 + rk0 * 0.4) * 25);
+          const gravShield = Math.round((220 + rk0 * 28) * lvlScale);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), (c.hero.absorbShield || 0) + gravShield);
+          if (cr) cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 30) + 22);
+          for (const e of aliveEnemies) {
+            e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.28);
+            e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 260);
+          }
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pops.push({ text: `\u{1F30C}\u5F15\u529B\u6298\u8DC3\u76FE+${gravShield}!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 1, color: "#fb923c", ttl: 24 });
+          }
+          pushLog(`${kit.skills.curse_lr.log} (\u89C6\u754C\u5438\u6536\u76FE +${gravShield})`, "text-orange-300");
+        } else {
+          c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
+          if (cr && (cr.arcaneHeat < 58 || cr.arcaneHeat > 88)) {
+            cr.arcaneHeat = 68;
+          } else if (cr) {
+            cr.arcaneHeat = Math.min(80, Math.max(66, cr.arcaneHeat));
+          }
+          for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pops.push({ text: "\u2744\uFE0F\u661F\u8F68\u9501\u6E2968\xB0(-2\u5E27)!", x: StageBridge.liveHeroPos?.x || 2.15, lane: 0, color: "#38bdf8", ttl: 24 });
+          }
+          pushLog(`${kit.skills.curse_lr.log}`, "text-sky-300");
+        }
       } else if (mKey === "zealot_penitent") {
         c.battleCryBuffTicks = Math.round((16 + rk0 * 0.5) * 25);
         const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 8e-3));
@@ -18386,17 +18462,45 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       } else if (mKey === "horadric_arcanist") {
         const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
         const preservedVent = preserveVentPct > 0 && Math.random() * 100 < preserveVentPct;
-        if (cr && !preservedVent) cr.arcaneHeat = Math.max(18, (cr.arcaneHeat || 75) - 42);
-        else if (preservedVent && typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u4FDD\u7089\u6E29!", x: 5.8, lane: 0, color: "#5eead4", ttl: 20 });
-        c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.28));
-        const ventBase = Math.round((560 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * 1.55);
-        for (const e of aliveEnemies) {
-          const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
-          const effR = ri.res > 0 ? Math.floor(ri.res * 0.5) : ri.res;
-          const vDmg = Math.max(1, Math.floor(ventBase * (1 - Math.min(90, effR) / 100)));
-          damageEnemy(e, vDmg, heroStats);
+        if (docCode === "B") {
+          const heatUsed = cr ? Math.max(80, cr.arcaneHeat || 85) : 85;
+          if (cr) cr.arcaneHeat = preservedVent ? 56 : 18;
+          if (preservedVent && typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u4FDD\u4F59\u70EC56\xB0!", x: 5.8, lane: 0, color: "#fbbf24", ttl: 20 });
+          const heatSurgeMult = 1.38 + Math.min(0.45, Math.max(0, heatUsed - 80) * 0.022);
+          const novaBase = Math.round((640 + rk1 * 34) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult);
+          const moltenShield = Math.round(c.hero.maxHp * 0.18);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), (c.hero.absorbShield || 0) + moltenShield);
+          c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.18));
+          for (const e of aliveEnemies) {
+            const riFire = calcEnemyEffectiveLightRes(e, heroStats, mercStats, "fire");
+            const riPhys = calcEnemyEffectiveLightRes(e, heroStats, mercStats, "phys");
+            const riLow = !riFire.immune && (riPhys.immune || riFire.res <= riPhys.res) ? riFire : riPhys;
+            const cbDiv = e.isUber ? 24 : e.isBoss ? 15 : 9;
+            const crushShock = Math.min(Math.floor(e.maxHp * 0.065), Math.floor(e.hp / cbDiv));
+            const effR = riLow.res > 0 ? Math.floor(riLow.res * 0.55) : riLow.res;
+            const nDmg = Math.max(1, Math.floor((novaBase + crushShock) * (1 - Math.min(90, effR) / 100)));
+            e.elapsed = Math.max(-14, e.elapsed - e.totalF * 0.36);
+            damageEnemy(e, nDmg, heroStats);
+          }
+          if (typeof StageBridge !== "undefined") {
+            StageBridge.pushBurstFx("vfx_arcane_singularity", 7.55, 1, { size: 96, maxAge: 22, rotSpeed: -0.26 });
+            StageBridge.pushBurstFx("vfx_meteor_fireball", 7.55, 1, { size: 92, maxAge: 20 });
+            StageBridge.pops.push({ text: `\u{1F4A5}\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1(${heatUsed}\xB0)!`, x: 7.5, lane: 0, color: "#fb923c", ttl: 30 });
+          }
+        } else {
+          if (cr && !preservedVent) cr.arcaneHeat = Math.max(60, Math.min(72, (cr.arcaneHeat || 84) - 20));
+          else if (preservedVent && typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u7A33\u6001\u6052\u6E29!", x: 5.8, lane: 0, color: "#5eead4", ttl: 20 });
+          c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.24));
+          const ventBase = Math.round((545 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52);
+          for (const e of aliveEnemies) {
+            const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+            const effR = ri.res > 0 ? Math.floor(ri.res * 0.5) : ri.res;
+            const vDmg = Math.max(1, Math.floor(ventBase * (1 - Math.min(90, effR) / 100)));
+            e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
+            damageEnemy(e, vDmg, heroStats);
+          }
+          StageBridge.pops.push({ text: "\u2726\u661F\u8F68\u7A33\u6001\u6298\u5C04(-2\u5E27\u4E0D\u65AD\u6863)!", x: 7.5, lane: 0, color: "#38bdf8", ttl: 26 });
         }
-        StageBridge.pops.push({ text: "\u2726\u6EE1\u8F7D\u4EE5\u592A\u6CC4\u538B!", x: 7.5, lane: 0, color: "#f0abfc", ttl: 28 });
       } else if (mKey === "zealot_penitent") {
         c.penitentRage = Math.max(0, (c.penitentRage || 55) - 55);
         applyHeroEtherealWear("weapon");
@@ -18534,6 +18638,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.2);
         } else if (mKey === "primal_druid" && docCode !== "B") {
           e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
+        } else if (mKey === "horadric_arcanist" && docCode !== "B") {
+          e.elapsed = Math.max(-9, e.elapsed - e.totalF * 0.1);
         }
         const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
         if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled && e === aliveEnemies[0]) {
@@ -18573,7 +18679,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (c.dualAoeZoneKind === "necro_miasma" && cr) {
         cr.corpsesOnStage = Math.min(6, (cr.corpsesOnStage || 0) + 1);
       } else if (c.dualAoeZoneKind === "arc_collapse" && cr) {
-        cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 25) + 12);
+        cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 25) + 16);
       }
       for (const e of aliveEnemies) {
         let riTac;
@@ -18633,8 +18739,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           StageBridge.pushBurstFx("vfx_poison_corpse_blast", 7.5, 1, { size: 82, maxAge: 18 });
           StageBridge.pops.push({ text: "\u2620\u79FD\u8840\u9AA8\u7262\xB7\u51DD\u5C38\u75AB\u9635!", x: 7.5, lane: 2, color: "#a3e635", ttl: 24 });
         } else if (c.dualAoeZoneKind === "arc_collapse") {
-          StageBridge.pushBurstFx("vfx_arcane_singularity", 7.5, 1, { size: 86, maxAge: 18, rotSpeed: 0.2 });
-          StageBridge.pops.push({ text: "\u2726\u661F\u8FB0\u574D\u7F29\xB7\u7834\u754C\u529B\u573A!", x: 7.5, lane: 1, color: "#e879f9", ttl: 24 });
+          StageBridge.pushBurstFx("vfx_arcane_singularity", 7.5, 1, { size: 88, maxAge: 19, rotSpeed: -0.24 });
+          StageBridge.pushBurstFx("vfx_meteor_fireball", 7.55, 1, { size: 78, maxAge: 18 });
+          StageBridge.pops.push({ text: "\u{1F525}\u661F\u8FB0\u574D\u7F29\xB7\u65E5\u5195\u91CD\u529B\u9635!", x: 7.5, lane: 1, color: "#fb923c", ttl: 24 });
         }
       }
     } else {
@@ -18657,6 +18764,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
             const pDmg = Math.max(1, Math.floor(raw * 0.65 * (1 - ri.res / 100)));
             damageEnemy(aliveEnemies[1], pDmg, heroStats);
+          }
+        }
+        if (mKey === "horadric_arcanist" && docCode !== "B") {
+          target._prismFocusStacks = Math.min(5, (target._prismFocusStacks || 0) + 1);
+          raw = Math.floor(raw * (1 + target._prismFocusStacks * 0.14));
+          if (target._prismFocusStacks >= 3 && typeof StageBridge !== "undefined" && (target._prismFocusStacks === 5 || Math.random() < 0.45)) {
+            StageBridge.pops.push({ text: `\u2726\u7834\u754C\u805A\u7126\xD7${target._prismFocusStacks}(+${target._prismFocusStacks * 14}%)!`, x: 7.35, lane: 1, color: "#38bdf8", ttl: 20 });
           }
         }
         if (mKey === "valkyrie_ranger" && docCode === "B") {
@@ -20933,6 +21047,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         c.dualAoeZoneTicks = 0;
         c.dualAoeZoneDmg = 0;
         c.timeDilationTicks = 0;
+        c.gravityWardTicks = 0;
         c.arrowRainTicks = 0;
         c.innerSightTicks = 0;
         c.fadeBuffTicks = 0;
@@ -21237,8 +21352,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         st.magic_find = (st.magic_find || 0) + streakMf;
         st.expedition_streak_mf = streakMf;
       }
-      if (sl.primaryMastery === "horadric_arcanist" && this.arcaneHeat >= 60 && this.arcaneHeat <= 88) {
-        st.faster_cast_rate += 35;
+      if (sl.primaryMastery === "horadric_arcanist") {
+        const arcDocNow = getActiveDoctrineCode2(sl);
+        if (arcDocNow !== "B" && this.arcaneHeat >= 58 && this.arcaneHeat <= 88) {
+          st.faster_cast_rate += 35;
+          st.crit_deadly_pct = (st.crit_deadly_pct || 0) + 14;
+          st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + 10;
+        } else if (arcDocNow === "B" && this.arcaneHeat >= 75) {
+          st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + 28;
+        }
       }
       if (sl.primaryMastery === "storm_sorcery" && sl.secondaryMastery === "horadric_arcanist") {
         st.faster_cast_rate += 18;
@@ -21336,6 +21458,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
       }
       if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
+      if ((c.gravityWardTicks || 0) > 0) c.gravityWardTicks -= 1;
       if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
       if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
       if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
@@ -21395,27 +21518,41 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
       }
       if (sl.primaryMastery === "horadric_arcanist") {
+        const arcDocLive = getActiveDoctrineCode2(sl);
         if (Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
-          this.arcaneHeat = Math.min(100, this.arcaneHeat + 9);
-          if (this.arcaneHeat >= 94) {
+          const curSkKind = Game.combat.hero.skillKind || "light_bolt";
+          const heatAdd = arcDocLive === "B" ? curSkKind === "static_field" ? 0 : 7 : curSkKind === "static_field" || curSkKind === "curse_lr" ? 0 : curSkKind === "chain_light" ? 7 : 6;
+          this.arcaneHeat = Math.min(100, this.arcaneHeat + heatAdd);
+          if (arcDocLive !== "B" && this.arcaneHeat >= 94) {
+            this.arcaneHeat = 64;
+            const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
+            const prismPulse = Math.max(28, Math.round(780 * pScale * ocMult));
+            for (const e of aliveEnemies) damageEnemy(e, prismPulse, heroStats);
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pops.push({ text: "\u2744\uFE0F\u661F\u8F68\u6052\u6E29\u6CC4\u6D41(\u7A33\u5B8864\xB0)!", x: 7.2, lane: 0, color: "#38bdf8", ttl: 22 });
+            }
+          } else if (arcDocLive === "B" && this.arcaneHeat >= 94) {
             const preserveHeatPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
             const keepOverclock = preserveHeatPct > 0 && Math.random() * 100 < preserveHeatPct;
             this.arcaneHeat = keepOverclock ? 64 : 22;
-            if (keepOverclock && typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u7A33\u6001\u4F59\u6E29!", x: 5.8, lane: 0, color: "#5eead4", ttl: 20 });
-            }
-            const docMult = getActiveDoctrineCode2(sl) === "B" ? 1.65 : 1;
             const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
-            const starDmg = Math.max(32, Math.round(1150 * pScale * docMult * ocMult));
-            for (const e of aliveEnemies) damageEnemy(e, starDmg, heroStats);
-            if (typeof StageBridge !== "undefined") {
-              StageBridge.pushBurstFx("vfx_arcane_singularity", 7.6, 1, { size: 92, maxAge: 22, rotSpeed: 0.22 });
-              StageBridge.pushBurstFx("vfx_meteor_fireball", 8.4, 0, { size: 72, maxAge: 18 });
+            const starDmg = Math.max(48, Math.round(1920 * pScale * ocMult));
+            for (const e of aliveEnemies) {
+              e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.3);
+              damageEnemy(e, starDmg, heroStats);
             }
-            pushLog(`\u53F8\u8FB0\u79D8\u672F\u5E08\u3010\u5965\u672F\u8FC7\u8F7D\u503E\u6CFB\u3011\uFF1A\u89E6\u53D1\u5168\u5C4F\u661F\u843D\u574D\u7F29 (${starDmg} \u8303\u56F4\u5965\u672F\u4F24) \u5E76\u91CD\u7F6E\u70ED\u91CF\u69FD\uFF01`, "text-fuchsia-300 font-bold");
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pushBurstFx("vfx_arcane_singularity", 7.6, 1, { size: 96, maxAge: 22, rotSpeed: -0.25 });
+              StageBridge.pushBurstFx("vfx_meteor_fireball", 7.7, 1, { size: 88, maxAge: 20 });
+            }
+            pushLog(`\u53F8\u8FB0\u79D8\u672F\u5E08\u3010\u5947\u70B9\u6781\u9650\u8FC7\u8F7D\u3011\uFF1A\u7194\u7089\u51B2\u7834\u4E34\u754C\u70B9\u5F15\u53D1\u8D85\u65B0\u661F\u574D\u7F29 (${starDmg} \u5168\u5C4F\u706B\u7269\u4F24)\uFF01`, "text-orange-300 font-bold");
           }
-        } else if (Game.combat.tick % 12 === 0) {
-          this.arcaneHeat = Math.max(15, this.arcaneHeat - 2);
+        } else if (Game.combat.tick % 14 === 0) {
+          if (arcDocLive !== "B" && this.arcaneHeat >= 60 && this.arcaneHeat <= 74) {
+            this.arcaneHeat = Math.max(58, this.arcaneHeat - 1);
+          } else {
+            this.arcaneHeat = Math.max(18, this.arcaneHeat - 2);
+          }
         }
       }
       if (sl.ironGolem && Game.combat.tick % 18 === 0 && aliveEnemies[0]) {
@@ -22084,6 +22221,22 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
         SoundFx.socketClink();
         return true;
+      }
+      const liveHeroSt = getHeroAggregatedStats();
+      const wepBlkPct = liveHeroSt.weapon_block_pct || 0;
+      if (wepBlkPct > 0 && !enemy.isUber) {
+        const canParryThis = liveHeroSt.dual_wield_mode === "dual_claw" || !enemy.bypassDef;
+        if (canParryThis && Math.random() * 100 < wepBlkPct * 0.72) {
+          this._lastDefenseWasBlock = true;
+          if (liveHeroSt.dual_wield_mode === "dual_claw") {
+            StageBridge.pops.push({ text: "\u{1F5E1}\u5341\u5B57\u53CC\u722A\u683C\u6321!", x: popHeroX, lane: 1, color: "#5eead4", ttl: 19 });
+          } else {
+            if (Game.combat) Game.combat.penitentRage = Math.min(100, (Game.combat.penitentRage || 0) + 8);
+            StageBridge.pops.push({ text: "\u2694\u53CC\u5203\u62DB\u67B6+8\u6012!", x: popHeroX, lane: 1, color: "#fbbf24", ttl: 19 });
+          }
+          SoundFx.socketClink();
+          return true;
+        }
       }
       const dodgePct = sl.primaryMastery === "valkyrie_ranger" ? 38 : sl.secondaryMastery === "valkyrie_ranger" ? 18 : 0;
       if (dodgePct > 0 && Math.random() * 100 < dodgePct) {
@@ -22850,8 +23003,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           eqHelm = mkUniqOrRare("uniq_shako", "diadem", 1);
         } else if (pri === "zealot_penitent") {
           eqWep = mkGriefPhaseBlade();
-          eqShield = createRareItem("penitent_chainblade", 85, true, 4);
-          eqShield = mkSpiritMonarch();
+          const offChainblade = createRareItem("penitent_chainblade", 85, true, 4);
+          offChainblade.reqStrOverride = 65;
+          offChainblade.reqDexOverride = 65;
+          eqShield = offChainblade;
+          const backupShield = mkSpiritMonarch();
+          this.registerLedgerItem(backupShield, rKey, `shared:${rKey}:stash`);
           eqHelm = mkUniqOrRare("uniq_guillaume", "corona", 1);
         } else if (pri === "primal_druid") {
           eqWep = mkHotoFlail();
@@ -23193,14 +23350,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       "storm_sorcery:B": "\u4E3B\u624B\u3010\u813E\u6C14\u68D2/\u6A61\u6811\u4E4B\u5FC3\u3011\xB7 \u5934\u76D4\u3010\u65F6\u95F4\u6495\u88C2\u8005\xB7\u5965\u672F\u68F1\u955C\u51A0(\u539F\u521B)\u3011\xB7 \u80F8\u7532\u3010\u5854\xB7\u62C9\u590F\u6F06\u7532/\u8C1C\u56E2\u3011\xB7 \u526F\u624B\u3010\u661F\u754C\u8D85\u9891(\u539F\u521B\u7B26\u8BED)\u3011",
       "necrotic_artifice:A": "\u4E3B\u624B\u3010\u5BC2\u9759\u9AA8\u949F\u56FE\u817E\u6756\u3011\xB7 \u526F\u624B\u3010\u62C9\u65AF\u739B\u7684\u53D1\u6761\u9B54\u50CF\u9B42\u7089(\u539F\u521B\xB7\u81EA\u5E26\u72C2\u70ED)\u3011\xB7 \u80F8\u7532\u3010\u6784\u88C5\u795E\u673A(\u539F\u521B\u7B26\u8BED)/\u8C1C\u56E2\u3011\xB7 \u94C1\u9B54\u3010\u541E\u566C\u773C\u5149\u3011",
       "necrotic_artifice:B": "\u4E3B\u624B\u3010\u761F\u75AB(Plague)\u79D8\u6CD5\u6756\u3011\xB7 \u526F\u624B\u3010\u4E07\u517D\u53E4\u6811\u9B42\u5323\u3011\xB7 \u5934\u76D4\u3010\u53CC\u751F\u7834\u754C(\u539F\u521B\u7B26\u8BED)\u3011\xB7 \u6218\u9774\u3010\u6C99\u66B4\u4E4B\u65C5\u3011",
-      "horadric_arcanist:A": "\u4E3B\u624B\u3010\u6A61\u6811\u4E4B\u5FC3/\u5854\u62C9\u590F\u6CD5\u7403\u3011\xB7 \u526F\u624B\u3010\u4F50\u6566\xB7\u5E93\u52D2\u7684\u4EE5\u592A\u661F\u8F68\u4EEA(\u539F\u521B)\u3011\xB7 \u5934\u76D4\u3010\u65F6\u95F4\u6495\u88C2\u8005\xB7\u5965\u672F\u68F1\u955C\u51A0(\u539F\u521B)\u3011\xB7 \u624B\u5957\u3010\u6CD5\u5E08\u4E4B\u62F3\u3011",
-      "horadric_arcanist:B": "\u4E3B\u624B\u3010\u813E\u6C14\u68D2\u3011\xB7 \u526F\u624B\u3010\u661F\u754C\u8D85\u9891(3\u5B54\u661F\u76D8\u4EEA\u539F\u521B\u7B26\u8BED)\u3011\xB7 \u5934\u76D4\u3010\u53CC\u751F\u7834\u754C(\u539F\u521B\u7B26\u8BED)\u3011\xB7 \u80F8\u7532\u3010\u8C1C\u56E2\u3011",
-      "zealot_penitent:A": "\u4E3B\u624B\u30105\u5B54\u5E7B\u5316\u6094\u6068 / 6\u5B54\u65E0\u5F62\u6B7B\u4EA1\u547C\u5438\u3011\xB7 \u80F8\u7532\u3010\u521A\u6BC5\u3011\xB7 \u5934\u76D4\u3010\u5E74\u7EAA\u4E4B\u51A0\u3011\xB7 \u6218\u9774\u3010\u8680\u8089\u9A91\u58EB\u3011",
+      "horadric_arcanist:A": "\u4E3B\u624B\u3010\u6B21\u5143\u788E\u7247/\u6A61\u6811\u4E4B\u5FC3\u3011\xB7 \u526F\u624B\u3010\u4F50\u6566\xB7\u5E93\u52D2\u7684\u4EE5\u592A\u661F\u8F68\u4EEA(\u539F\u521B)\u3011\xB7 \u5934\u76D4\u3010\u65F6\u95F4\u6495\u88C2\u8005\xB7\u5965\u672F\u68F1\u955C\u51A0(\u539F\u521B)\u3011\xB7 \u80F8\u7532\u3010\u6D77\u86C7\u76AE/\u8363\u8000\u4E4B\u94FE\u3011(\u6052\u6E297\u5E27\u661F\u971C\u5C04\u7EBF)",
+      "horadric_arcanist:B": "\u4E3B\u624B\u3010\u813E\u6C14\u68D2(+\u706B\u4F24)\u3011\xB7 \u526F\u624B\u3010\u661F\u754C\u8D85\u9891(3\u5B54\u661F\u76D8\u4EEA\u7B26\u8BED)\u3011\xB7 \u5934\u76D4\u3010\u6447\u66F3\u4E4B\u7130/\u53CC\u751F\u7834\u754C\u3011\xB7 \u80F8\u7532\u3010\u8C1C\u56E2\u3011(\u84C4\u70ED80\xB0+\u8D85\u65B0\u661F\u6838\u7206)",
+      "zealot_penitent:A": "\u4E3B\u526F\u53CC\u6301\u30105\u5B54\u5E7B\u5316\u6094\u6068 + \u82E6\u4FEE\u8840\u8A93\u94FE\u5203/\u9752\u8272\u5FFF\u6012(\u6216\u53CC\u6301\u65E0\u5F62\u6B7B\u4EA1\u547C\u5438\u5DE8\u795E\u5203)\u3011\xB7 \u80F8\u7532\u3010\u521A\u6BC5\u3011\xB7 \u5934\u76D4\u3010\u4E9A\u745E\u7279\u4E4B\u5BB9/\u5409\u6C38\u3011\xB7 \u6218\u9774\u3010\u8680\u8089\u9A91\u58EB\u3011",
       "zealot_penitent:B": "\u4E3B\u624B\u3010\u963F\u5361\u62C9\u7279\u7684\u82E6\u4FEE\u8840\u8A93\u94FE\u5203(\u539F\u521B) / \u8840\u8A93\u72C2\u6B4C(\u539F\u521B\u7B26\u8BED)\u3011\xB7 \u80F8\u7532\u3010\u4E0D\u673D\u5148\u7956\u7684\u6CB8\u8840\u72C2\u94E0(\u539F\u521B)\u3011\xB7 \u624B\u5957\u3010\u5353\u53E4\u62C9\u4E4B\u63E1/\u9C9C\u8840CB\u6A59\u624B\u3011",
       "holy_crusader:A": "\u4E3B\u624B\u3010\u6A61\u6811\u4E4B\u5FC3\u3011\xB7 \u526F\u624B\u3010\u6492\u5361\u5170\u59C6\u4F7F\u8005HoZ\u3011\xB7 \u80F8\u7532\u3010\u8C1C\u56E2\u3011\xB7 \u624B\u5957\u3010\u6CD5\u5E08\u4E4B\u62F3(\u6EE1125FCR\u795D\u9524)\u3011",
       "holy_crusader:B": "\u4E3B\u624B\u3010\u6492\u5361\u5170\u59C6\u7684\u5929\u7F5A\u5BA1\u5224\u9524(\u539F\u521B) / \u6094\u6068\u3011\xB7 \u526F\u624B\u3010\u6D41\u4EA1\u5723\u76FE\u3011\xB7 \u624B\u5957\u3010\u5353\u53E4\u62C9\u4E4B\u63E1\u3011\xB7 \u6218\u9774\u3010\u8680\u8089\u9A91\u58EB\u3011",
       "shadow_assassin:A": "\u4E3B\u624B\u3010\u761F\u75AB\u7B26\u6587\u722A\u3011\xB7 \u80F8\u7532\u3010\u6784\u88C5\u795E\u673A(\u539F\u521B\u7B26\u8BED)/\u8C1C\u56E2\u3011\xB7 \u5934\u76D4\u3010\u683C\u91CC\u98CE\u4E4B\u773C\u3011\xB7 \u8170\u5E26\u3010\u8718\u86DB\u4E4B\u7F51\u3011",
-      "shadow_assassin:B": "\u4E3B\u624B\u3010\u5DF4\u5C14\u56FE\u514B\u7684\u51E4\u51F0\u708E\u96F7\u722A(\u539F\u521B)\u3011\xB7 \u80F8\u7532\u3010\u80CC\u4FE1/\u521A\u6BC5\u3011\xB7 \u5934\u76D4\u3010\u53CC\u751F\u7834\u754C(\u539F\u521B\u7B26\u8BED)\u3011\xB7 \u624B\u5957\u3010\u9C9C\u884020IAS/10CB\u6A59\u624B\u3011",
+      "shadow_assassin:B": "\u4E3B\u526F\u53CC\u722A\u3010\u5DF4\u5C14\u56FE\u514B\u7684\u51E4\u51F0\u708E\u96F7\u722A + \u9A6C\u8D5B\u514B\u7B26\u6587\u722A(\u53CC\u722A85%\u4FDD\u7403+\u5341\u5B57\u53CC\u722A\u683C\u6321)\u3011\xB7 \u80F8\u7532\u3010\u80CC\u4FE1/\u521A\u6BC5\u3011\xB7 \u5934\u76D4\u3010\u53CC\u751F\u7834\u754C\u3011\xB7 \u624B\u5957\u301020IAS/10CB\u6A59\u624B\u3011",
       "valkyrie_ranger:A": "\u4E3B\u624B\u3010\u5927\u9662\u957F\u4FE1\u5FC3 Faith / \u98CE\u4E4B\u529B\u3011\xB7 \u526F\u624B\u3010\u88C2\u9699\u7EC7\u547D\u7BAD\u888B\u3011\xB7 \u80F8\u7532\u3010\u521A\u6BC5\u3011\xB7 \u8170\u5E26\u3010\u96F7\u6CFD\u4E4B\u5C3E(100%\u7A7F\u523A)\u3011",
       "valkyrie_ranger:B": "\u4E3B\u624B\u3010\u6CF0\u5766\u7684\u590D\u4EC7\xB7\u88C2\u53D8\u96F7\u9706\u6807(\u539F\u521B)\u3011\xB7 \u526F\u624B\u3010\u7CBE\u795E\u7EDF\u76FE/\u661F\u754C\u8D85\u9891\u76FE\u3011\xB7 \u5934\u76D4\u3010\u683C\u91CC\u98CE\u4E4B\u773C\u3011\xB7 \u80F8\u7532\u3010\u8C1C\u56E2\u3011",
       "primal_druid:A": "\u4E3B\u624B\u3010\u6A61\u6811\u4E4B\u5FC3\u3011\xB7 \u5934\u76D4\u3010\u4E4C\u9E26\u4E4B\u738B\u7684\u592A\u53E4\u517D\u7075\u51A0(\u539F\u521B)\u3011\xB7 \u526F\u624B\u3010\u4E07\u517D\u53E4\u6811\u9B42\u5323\u3011\xB7 \u80F8\u7532\u3010\u8C1C\u56E2\u3011",
@@ -23399,27 +23556,27 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       },
       horadric_arcanist: {
         A: {
-          dmgTag: "\u{1F525}\u2726 \u5965\u672F\u70C8\u7130\u9B54\u6CD5",
-          cls: "border-fuchsia-400/75 bg-purple-950/85 text-fuchsia-200",
-          pattern: "\u8303\u56F4\u5954\u6D41 + \u5355\u4F53\u63A7\u6E29",
+          dmgTag: "\u2726\u2744\uFE0F \u7EAF\u9B54\u6CD5 + \u661F\u971C\u68F1\u955C\u5C04\u7EBF",
+          cls: "border-sky-400/75 bg-indigo-950/85 text-sky-200",
+          pattern: "\u6052\u6E29-2\u5E27\u5954\u6D41 + \u53E0\u5C42\u878D\u738B\u5C04\u7EBF",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863([60..88]\u8D85\u9891\u76F4\u51CF2\u5E27) \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38)"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(\u6052\u6E29[58..88]\u5E38\u9A7B\u76F4\u51CF2\u5E27\u81F37\u5E27!) \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u9B54/\u51B0\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D \uFF5C \u7834\u754C\u5C04\u7EBF\u8FDE\u5C04\u9996\u9886\u6700\u9AD8+70%"
         },
         B: {
-          dmgTag: "\u2726\u{1F525} \u5965\u706B + \u7EAF\u9B54\u6DF7\u4F24",
-          cls: "border-purple-400/80 bg-fuchsia-950/85 text-purple-200",
-          pattern: "\u2605\u53CC\u8303\u56F4\u5F15\u529B\u8F6E\u8F6C",
+          dmgTag: "\u{1F525}\u2694 \u7194\u7089\u70C8\u7130 + \u5F15\u529B\u7269\u7406\u78BE\u538B",
+          cls: "border-orange-400/80 bg-rose-950/85 text-amber-200",
+          pattern: "\u2605\u53CC\u8303\u56F4\u805A\u602A\u84C4\u70ED \u2192 \u8D85\u65B0\u661F\u6838\u7206",
           isDualAoe: true,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863 \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C \u5F15\u529B\u9ED1\u6D1E\u62C9\u6761+3.4s\u661F\u8FB0\u574D\u7F29\u9635\u6025\u5145\u661F\u843D\u6838\u7206"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863 \xB7 \u5965\u672F\u8D85\u9891% \xB7 -%\u654C\u706B/\u7269\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D \uFF5C \u9ED1\u6D1E+\u574D\u7F29\u9635\u731B\u704C80\xB0+\u7089\u6E29\u5F15\u7206\u3010\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1\u3011\u9644\u538B\u788E%HP\u4E0E\u7194\u706B\u76FE"
         }
       },
       zealot_penitent: {
         A: {
-          dmgTag: "\u2694 \u7EAF\u7269\u7406\u8FD1\u6218 (\u65AD\u5934\u9644\u7EAF\u9B54)",
+          dmgTag: "\u2694 \u7EAF\u7269\u7406\u53CC\u6301\u8FD1\u6218 (\u65AD\u5934\u9644\u7EAF\u9B54)",
           cls: "border-amber-500/75 bg-stone-900/95 text-amber-200",
-          pattern: "\u8303\u56F4\u65CB\u98CE + \u5355\u4F53\u53CC\u5203",
+          pattern: "\u53CC\u6301\u65CB\u98CE + \u72C2\u4E71\u53CC\u5203",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A\u6B66\u5668\u767D\u5B57/\u6094\u6068\u5E73\u4F24 \xB7 +%ED \xB7 IAS\u653B\u901F \xB7 \u538B\u788E(CB)/\u66B4\u51FB \xB7 \u5438\u8840 \xB7 \u8870\u8001(-50%\u7269\u6297) \uFF5C \u8017\u6012\u3010\u65AD\u5934\u5904\u51B3\u3011\u4E3A\u7EAF\u9B54\u7834\u7269\u514D"
+          scaling: "\u5403\uFF1A\u2605\u53CC\u6301\u5355\u624B\u5251/\u8FDE\u67B7/\u5DE8\u795E\u4E4B\u5203(\u526F\u624B55%\u767D\u5B57\u5408\u51FB+20%\u53CC\u6301\u653B\u901F+\u53CC\u5203\u62DB\u67B6) \xB7 \u6094\u6068\u5E73\u4F24 \xB7 +%ED \xB7 IAS \xB7 \u538B\u788E(CB)/\u5438\u8840 \uFF5C \u3010\u65AD\u5934\u5904\u51B3\u3011\u7EAF\u9B54\u7834\u7269\u514D"
         },
         B: {
           dmgTag: "\u2694\u2726 \u7269\u7406 + \u7EAF\u9B54\u6CD5\u6DF7\u4F24",
@@ -23454,11 +23611,11 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 \u53EC\u5524\u6784\u88C5\u7EDF\u5FA1% \xB7 \u6B66\u5B66\u6784\u88C5\u5171\u9E23% \xB7 IAS/FCR\u878D\u5408\u6863 \xB7 -%\u654C\u7535\u706B\u6297 \uFF5C \u540E\u6392\u54E8\u536B\u72EC\u7ACB\u8F93\u51FA\u672C\u4F53\u96F6\u53CD\u4F24"
         },
         B: {
-          dmgTag: "\u{1F525}\u26A1\u2694 \u708E\u96F7\u4E09\u7CFB + \u7269\u7406\u6B66\u5B66\u6DF7\u4F24",
+          dmgTag: "\u{1F525}\u26A1\u2694 \u708E\u96F7\u4E09\u7CFB + \u53CC\u722A\u6B66\u5B66\u6DF7\u4F24",
           cls: "border-orange-500/80 bg-orange-950/85 text-amber-200",
-          pattern: "\u8303\u56F4\u51E4\u51F0\u722A + \u4E94\u8FDE\u9F99\u722A\u7EC8\u7ED3",
+          pattern: "\u53CC\u722A\u51E4\u51F0\u98CE\u66B4 + \u4E94\u8FDE\u9F99\u722A\u7EC8\u7ED3",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A\u53CC\u722A\u767D\u5B57+%ED \xB7 IAS\u653B\u901F \xB7 +\u6280\u80FD\u7B49\u7EA7 \xB7 \u6B66\u5B66\u5171\u9E23% \xB7 \u538B\u788E(CB)/\u5438\u8840 \xB7 \u2605\u65E0\u76F8\u4FDD\u7403(\u9A6C\u8D5B\u514B) \xB7 -%\u654C\u706B\u7535\u6297"
+          scaling: "\u5403\uFF1A\u2605\u53CC\u6301\u523A\u5BA2\u722A(\u526F\u722A55%\u767D\u5B57\u5408\u51FB+16%\u653B\u901F+44%~60%\u5341\u5B57\u53CC\u722A\u683C\u6321) \xB7 +%ED \xB7 IAS \xB7 +\u6280\u80FD \xB7 \u6B66\u5B66\u5171\u9E23% \xB7 \u538B\u788E(CB)/\u5438\u8840 \xB7 \u2605\u53CC\u9A6C\u8D5B\u514B\u65E0\u76F8\u4FDD\u7403"
         }
       },
       valkyrie_ranger: {
@@ -23523,12 +23680,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           ["\u2623\u2726 \u6BD2\u9B54\u6DF7\u4F24+\u4EA7\u5C38\u7981\u7597 \xB7 3.8s\u5468\u671F\u8303\u56F4", "text-emerald-200 border-emerald-500/70 bg-emerald-950/85"]
         ],
         horadric_arcanist: [
-          ["\u23F3 \u65F6\u7A7A\u51CF\u901F\u529B\u573A+\u8D85\u9891Buff \xB7 \u5168\u573A", "text-indigo-200 border-indigo-500/60 bg-indigo-950/80"],
-          ["\u2726\u{1F525} \u5965\u706B\u5FC5\u66B4\u534A\u65E0\u89C6\u6297\u6027 \xB7 \u5168\u5C4F\u8303\u56F4", "text-fuchsia-200 border-fuchsia-500/70 bg-fuchsia-950/85"],
-          ["\u{1F525}\u2726 \u5965\u672F\u70C8\u7130\u9B54\u6CD5 \xB7 \u9AD8\u9891\u8303\u56F4", "text-fuchsia-200 border-purple-500/70 bg-purple-950/85"],
-          ["\u{1F525}\u2726 \u5965\u672F\u70C8\u7130\u9B54\u6CD5 \xB7 \u5355\u4F53\u7CBE\u51C6", "text-purple-200 border-purple-500/70 bg-purple-950/85"],
-          ["\u2726\u{1F525} \u5965\u706B\u5F15\u529B\u9B54\u6CD5 \xB7 \u9AD8\u9891\u8303\u56F4\u62C9\u6761", "text-purple-200 border-purple-400/75 bg-purple-950/85"],
-          ["\u2726 \u7EAF\u9B54\u6CD5\u7834\u754C\u9707\u6CE2 \xB7 3.4s\u5468\u671F\u8303\u56F4", "text-fuchsia-200 border-fuchsia-400/75 bg-fuchsia-950/85"]
+          curDoc === "B" ? ["\u{1F6E1}\u{1F30C} \u89C6\u754C\u5438\u6536\u76FE+\u805A\u602A\u788E\u7532+\u704C22\u70ED", "text-amber-200 border-orange-500/70 bg-rose-950/80"] : ["\u23F3\u2744\uFE0F \u65F6\u7A7A\u7F13\u901F32%+\u950168\xB0\u6052\u6E29\u51CF2\u5E27", "text-sky-200 border-sky-500/65 bg-indigo-950/85"],
+          curDoc === "B" ? ["\u{1F525}\u2694 \u8D85\u65B0\u661F\u706B\u7269\u6838\u7206+\u538B\u788E%HP+\u7194\u706B\u76FE", "text-amber-100 border-orange-400/80 bg-rose-950/90"] : ["\u2726\u2744\uFE0F \u5FAE\u6CC420\u70ED\u7A33\u6001\u5FC5\u66B4\u8D2F\u901A\u6FC0\u5149 \xB7 \u5168\u6392", "text-sky-100 border-cyan-400/75 bg-indigo-950/85"],
+          ["\u2726\u2744\uFE0F \u7EAF\u9B54+\u661F\u971C\u53CC\u87BA\u65CB \xB7 \u6052\u6E29\u9AD8\u9891\u8303\u56F4", "text-sky-200 border-sky-400/75 bg-indigo-950/85"],
+          ["\u2726\u2744\uFE0F \u7EAF\u9B54\u805A\u7126\u6FC0\u5149 \xB7 \u8FDE\u5C04\u53E0\u4E58+70%\u878D\u738B", "text-cyan-100 border-sky-400/75 bg-slate-900/90"],
+          ["\u{1F525}\u{1F30C} \u5F15\u529B\u9ED1\u6D1E\u805A\u602A\u62C9\u6761 \xB7 \u6025\u5145+18\u7089\u6E29", "text-orange-200 border-orange-500/75 bg-rose-950/85"],
+          ["\u{1F525}\u2694 \u70C8\u7130+\u5F15\u529B\u7269\u7406\u53D6\u4F4E\u6297 \xB7 3.4s\u65E5\u5195\u7194\u7089", "text-amber-200 border-amber-500/75 bg-orange-950/85"]
         ],
         zealot_penitent: [
           ["\u{1F6E1} 0\u84DD\u6218\u543C\u62A4\u76FE+\u524A\u654C\u7269\u6297 \xB7 \u5168\u573A", "text-amber-200 border-amber-600/60 bg-stone-900/90"],
@@ -23578,7 +23735,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     PRI_DOCTRINE_SYNERGY: {
       storm_sorcery: { A: [0.039, 0.022, 0.042, 0.021, 9e-3, "\u7EAF\u7535\u9AD8\u9891\u9661\u5CED\u4E92\u534F"], B: [0.036, 0.015, 0.037, 0.016, 0.01, "\u51B0\u706B\u53CC\u4FEE\u5747\u8861\u8986\u76D6"] },
       necrotic_artifice: { A: [0.03, 0.018, 0.044, 0.021, 8e-3, "\u767D\u9AA8\u566C\u9B42\u5355\u70B9\u9AD8\u7A7F"], B: [0.044, 0.021, 0.027, 0.012, 9e-3, "\u5267\u6BD2\u5C38\u7206\u5E7F\u57DF\u6E05\u5C4F"] },
-      horadric_arcanist: { A: [0.035, 0.017, 0.035, 0.017, 9e-3, "\u6052\u6E29\u8D85\u9891\u53CC\u8F68\u5E73\u8861"], B: [0.041, 0.019, 0.045, 0.02, 0.01, "\u5947\u70B9\u574D\u7F29\u53CC\u9AD8\u7206\u53D1"] },
+      horadric_arcanist: { A: [0.034, 0.016, 0.043, 0.02, 9e-3, "\u6052\u6E29\u6781\u901F\u5C04\u7EBF\u878D\u738B"], B: [0.043, 0.02, 0.044, 0.02, 0.01, "\u5947\u70B9\u84C4\u70ED\u65E5\u5195\u6838\u7206"] },
       zealot_penitent: { A: [0.038, 0.016, 0.033, 0.014, 8e-3, "\u53CC\u5203\u65CB\u98CE\u591A\u6BB5\u987A\u5288"], B: [0.027, 0.013, 0.048, 0.023, 9e-3, "\u820D\u8EAB\u72C2\u66B4\u6781\u9053\u5904\u51B3"] },
       holy_crusader: { A: [0.043, 0.021, 0.031, 0.015, 8e-3, "\u87BA\u65CB\u795D\u9524\u529B\u573A\u6E05\u573A"], B: [0.031, 0.014, 0.046, 0.021, 8e-3, "\u5FC5\u4E2D\u76FE\u51FB\u5F11\u795E\u7279\u5316"] },
       shadow_assassin: { A: [0.042, 0.02, 0.03, 0.014, 8e-3, "\u4E94\u5854\u9F50\u5C04\u9635\u5730\u706B\u529B"], B: [0.033, 0.015, 0.047, 0.022, 9e-3, "\u51E4\u51F0\u53CC\u722A\u4E94\u8FDE\u7EC8\u7ED3"] },
@@ -23600,7 +23757,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     PRI_ROUTE_ELEMENTS: {
       storm_sorcery: { A: ["light"], B: ["cold", "fire"] },
       necrotic_artifice: { A: ["magic", "phys"], B: ["poison", "fire"] },
-      horadric_arcanist: { A: ["fire", "magic"], B: ["magic", "fire"] },
+      horadric_arcanist: { A: ["magic", "cold"], B: ["fire", "phys"] },
       zealot_penitent: { A: ["phys"], B: ["phys", "magic"] },
       holy_crusader: { A: ["magic", "light"], B: ["phys", "magic"] },
       shadow_assassin: { A: ["light", "fire"], B: ["fire", "light", "phys"] },
@@ -24282,10 +24439,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const okStr = curStr >= req.reqStr;
     const okDex = curDex >= req.reqDex;
     const okClass = !allowedClasses || allowedClasses.includes(activePri);
-    const isOffhandClawSlot = (targetSlot === "shield" || targetSlot === "alt_shield") && item && CLAW_BASE_IDS.includes(item.baseId);
-    const okDualClaw = !isOffhandClawSlot || activePri === "shadow_assassin";
-    const finalOkClass = okClass && okDualClaw;
-    const reason = !finalOkClass ? `\u804C\u4E1A\u9650\u5236\uFF1A\u3010${item?.displayName || BASES[item?.baseId]?.name || "\u8BE5\u88C5\u5907"}\u3011\u4EC5\u9650\u3010${reqClassLabel || "\u591C\u5E37\u523A\u5BA2"}\u3011\u7A7F\u6234\uFF08\u5F53\u524D\u4E3B\u4FEE\uFF1A${activePriName}\uFF09` : `\u4E3B\u89D2\u672A\u8FBE\u7A7F\u6234\u95E8\u69DB\uFF1A\u9700 Lv.${req.reqLvl}${req.reqStr ? ` \xB7 \u529B${req.reqStr}` : ""}${req.reqDex ? ` \xB7 \u654F${req.reqDex}` : ""}\uFF08\u5F53\u524D Lv.${heroLvl} \xB7 \u529B${curStr} \xB7 \u654F${curDex}\uFF09`;
+    const itemBaseObj = item ? BASES[item.baseId] : null;
+    const isPuttingWeaponInOffhand = (targetSlot === "shield" || targetSlot === "alt_shield") && itemBaseObj && itemBaseObj.slot === "weapon";
+    const okOffhandDualWield = !isPuttingWeaponInOffhand || isOffhandDualWieldEligible(item.baseId, activePri);
+    const finalOkClass = okClass && okOffhandDualWield;
+    const dualWieldHintLabel = item && CLAW_BASE_IDS.includes(item.baseId) ? "\u591C\u5E37\u523A\u5BA2(\u53CC\u722A)" : item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) ? "\u8346\u68D8\u82E6\u4FEE\u8005(\u53CC\u6301\u6B66\u5668)" : reqClassLabel || "\u4E13\u5C5E\u53CC\u6301\u804C\u4E1A";
+    const reason = !finalOkClass ? isPuttingWeaponInOffhand && !okOffhandDualWield ? `\u526F\u624B\u53CC\u6301\u9650\u5236\uFF1A\u3010${item?.displayName || itemBaseObj?.name || "\u8BE5\u6B66\u5668"}\u3011\u4EC5\u9650\u3010${dualWieldHintLabel}\u3011\u88C5\u5165\u526F\u624B\u53CC\u6301\u69FD\uFF08\u5F53\u524D\u4E3B\u4FEE\uFF1A${activePriName}\uFF09` : `\u804C\u4E1A\u9650\u5236\uFF1A\u3010${item?.displayName || itemBaseObj?.name || "\u8BE5\u88C5\u5907"}\u3011\u4EC5\u9650\u3010${reqClassLabel || "\u4E13\u5C5E\u804C\u4E1A"}\u3011\u7A7F\u6234\uFF08\u5F53\u524D\u4E3B\u4FEE\uFF1A${activePriName}\uFF09` : `\u4E3B\u89D2\u672A\u8FBE\u7A7F\u6234\u95E8\u69DB\uFF1A\u9700 Lv.${req.reqLvl}${req.reqStr ? ` \xB7 \u529B${req.reqStr}` : ""}${req.reqDex ? ` \xB7 \u654F${req.reqDex}` : ""}\uFF08\u5F53\u524D Lv.${heroLvl} \xB7 \u529B${curStr} \xB7 \u654F${curDex}\uFF09`;
     return {
       ok: okLvl && okStr && okDex && finalOkClass,
       okClass: finalOkClass,
@@ -24536,7 +24695,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (doc === "B") {
       if (pri === "storm_sorcery") return { elem: "cold", altElem: "fire", label: "\u51B0\u706B", shortRes: "\u51B0\u706B", fullRes: "\u51DB\u51AC\u9668\u706B(\u53CC\u5143\u7D20\u53D6\u4F4E\u6297)", sunderTag: "\u7834\u51B0\u706B\u677F", selfResKey: "cold_resist" };
       if (pri === "necrotic_artifice") return { elem: "magic", altElem: "fire", label: "\u6BD2\u7206", shortRes: "\u6BD2\u9B54", fullRes: "\u761F\u75AB\u5C38\u7206(\u6BD2\u9B54\u706B\u6DF7\u4F24)", sunderTag: "\u7834\u9B54\u6BD2\u677F", selfResKey: "poison_resist" };
-      if (pri === "horadric_arcanist") return { elem: "fire", altElem: "magic", label: "\u5947\u70B9", shortRes: "\u5965\u706B", fullRes: "\u5947\u70B9\u5F15\u529B(\u5965\u706B\u7EAF\u9B54\u53CC\u7A7F)", sunderTag: "\u7834\u706B\u5965\u677F", selfResKey: "fire_resist" };
+      if (pri === "horadric_arcanist") return { elem: "fire", altElem: "phys", label: "\u7194\u7089", shortRes: "\u706B\u7269", fullRes: "\u5947\u70B9\u7194\u7089(\u70C8\u7130+\u5F15\u529B\u7269\u7406\u53D6\u4F4E\u6297)", sunderTag: "\u7834\u706B\u7269\u677F", selfResKey: "fire_resist" };
       if (pri === "zealot_penitent") return { elem: "phys", altElem: "magic", label: "\u8840\u72C2", shortRes: "\u7269\u9B54", fullRes: "\u6CB8\u8840\u820D\u8EAB(\u7269\u7406+\u7EAF\u9B54\u7834\u514D)", sunderTag: "\u7834\u7269\u514D\u677F", selfResKey: "phys" };
       if (pri === "holy_crusader") return { elem: "phys", altElem: "magic", label: "\u5723\u6B66", shortRes: "\u7269\u5723", fullRes: "\u70ED\u8BDA\u76FE\u51FB(\u5FC5\u4E2D\u7269\u7406\u5723\u5149)", sunderTag: "\u7834\u7269\u514D\u677F", selfResKey: "phys" };
       if (pri === "shadow_assassin") return { elem: "fire", altElem: "light", label: "\u708E\u96F7", shortRes: "\u708E\u96F7", fullRes: "\u51E4\u51F0\u4E09\u7CFB(\u706B\u96F7\u53CC\u7A7F\u805A\u6C14)", sunderTag: "\u7834\u7535\u706B\u677F", selfResKey: "lightning_resist" };
@@ -24544,7 +24703,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (pri === "primal_druid") return { elem: "phys", altElem: "cold", label: "\u72FC\u718A", shortRes: "\u7269\u5BD2", fullRes: "\u72FC\u718A\u53D8\u5F62(\u72C2\u6012\u7269\u7406\u6495\u88C2)", sunderTag: "\u7834\u7269\u514D\u677F", selfResKey: "phys" };
     }
     const base = MASTERY_DAMAGE_PROFILES[pri] || MASTERY_DAMAGE_PROFILES.storm_sorcery;
-    return Object.assign({ label: base.shortRes, altElem: null }, base);
+    return Object.assign({ label: base.shortRes, altElem: base.altElem || null }, base);
   }
   function calcMonsterHitChance(mlvl, targetLvl, targetDef, isBoss = false, isElite = false) {
     const mL = Math.max(1, mlvl || 10);
@@ -24659,6 +24818,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (typeof Game !== "undefined" && Game.combat && (Game.combat.chillingArmorTicks || 0) > 0) {
       st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 35;
     }
+    if (typeof Game !== "undefined" && Game.combat && (Game.combat.gravityWardTicks || 0) > 0) {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
+    }
     const activeSlotObj = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
     const activeMastery = activeSlotObj ? activeSlotObj.primaryMastery : "storm_sorcery";
     const dmgProf = getActiveDamageProfile2();
@@ -24706,6 +24868,26 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         st.monarch_156_unlocked = true;
       }
       const hasRealShield = isRealBlockShieldEquipped2();
+      const mainEq = Game.equipped ? Game.equipped.weapon : null;
+      const offEq = Game.equipped ? Game.equipped.shield : null;
+      const mainValidWep = Boolean(mainEq && mainEq.identified && !mainEq.ethBroken && BASES[mainEq.baseId]?.slot === "weapon");
+      const offValidWep = Boolean(offEq && offEq.identified && !offEq.ethBroken && BASES[offEq.baseId]?.slot === "weapon");
+      const isAsnDualClaw = activeMastery === "shadow_assassin" && mainValidWep && offValidWep && CLAW_BASE_IDS.includes(mainEq.baseId) && CLAW_BASE_IDS.includes(offEq.baseId);
+      const isZealotDualWep = activeMastery === "zealot_penitent" && mainValidWep && offValidWep && WARRIOR_DUAL_WIELD_BASE_IDS.includes(mainEq.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(offEq.baseId);
+      st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep);
+      st.dual_wield_mode = isAsnDualClaw ? "dual_claw" : isZealotDualWep ? "warrior_twin" : "";
+      st.offhand_weapon_damage = st.dual_wield_active && Array.isArray(offEq.weaponDamage) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
+      if (isAsnDualClaw) {
+        st.weapon_block_pct = Math.min(60, 44 + Math.floor(bonusDex * 0.08));
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + 16;
+        st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + 18;
+      } else if (isZealotDualWep) {
+        st.weapon_block_pct = Math.min(42, 28 + Math.floor(bonusDex * 0.07));
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + 20;
+        st.faster_run_walk = (st.faster_run_walk || 0) + 15;
+      } else {
+        st.weapon_block_pct = 0;
+      }
       const baseShieldBlk = hasRealShield ? activeMastery === "holy_crusader" ? 52 : 28 : 0;
       st.shield_block_pct = hasRealShield ? Math.min(75, baseShieldBlk + (st.shield_block_bonus_pct || 0) + Math.floor(bonusDex * 0.42)) : 0;
       st.dex_dodge_pct = !hasRealShield ? Math.min(28, Math.floor(bonusDex * 0.14)) : 0;
@@ -25321,8 +25503,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const isLight = mKey === "storm_sorcery" && activeKit.doctrine !== "B" && (skillKind === "chain_light" || skillKind === "light_bolt");
       frames = calcSorcCastFrames(fcr, isLight);
     }
-    if (mKey === "horadric_arcanist" && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.arcaneHeat >= 60 && ChronicleRuntime.arcaneHeat <= 88) {
-      frames = Math.max(7, frames - 2);
+    if (mKey === "horadric_arcanist" && typeof ChronicleRuntime !== "undefined") {
+      if (activeKit.doctrine === "B") {
+        if (ChronicleRuntime.arcaneHeat >= 75) frames = Math.max(8, frames - 1);
+      } else if (ChronicleRuntime.arcaneHeat >= 58 && ChronicleRuntime.arcaneHeat <= 88) {
+        frames = Math.max(7, frames - 2);
+      }
     }
     if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
       frames = Math.ceil(frames * 1.35);
@@ -25352,7 +25538,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         } else if (mKey === "necrotic_artifice") {
           shouldTrigger0 = primary.lowerResistTicks <= 0 && (primary.isElite || resInfo.immune || resInfo.res >= 35);
         } else if (mKey === "horadric_arcanist") {
-          shouldTrigger0 = (c.timeDilationTicks || 0) <= 0;
+          shouldTrigger0 = kit.doctrine === "B" ? (c.gravityWardTicks || 0) <= 0 || (c.hero.absorbShield || 0) <= 20 && (c.gravityWardTicks || 0) <= 80 : (c.timeDilationTicks || 0) <= 0;
         } else if (mKey === "zealot_penitent") {
           shouldTrigger0 = (c.battleCryBuffTicks || 0) <= 0;
         } else if (mKey === "holy_crusader") {
@@ -25372,7 +25558,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         } else if (mKey === "necrotic_artifice") {
           shouldTrigger1 = (primary.poisonDotTicks || 0) <= 25 || (c.hero.absorbShield || 0) <= 0;
         } else if (mKey === "horadric_arcanist") {
-          shouldTrigger1 = cr ? (cr.arcaneHeat || 0) >= 72 : false;
+          shouldTrigger1 = cr ? kit.doctrine === "B" ? (cr.arcaneHeat || 0) >= 80 : (cr.arcaneHeat || 0) >= 82 : false;
         } else if (mKey === "zealot_penitent") {
           const rage = c.penitentRage || 0;
           shouldTrigger1 = rage >= 55 || resInfo.immune && rage >= 30;
@@ -26237,24 +26423,37 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const usedUids = /* @__PURE__ */ new Set();
     let upgradeSlots = 0;
     const stdSlots = ["weapon", "helm", "armor", "shield", "amulet", "belt_eq", "gloves", "boots"];
+    const activeDoc = sl?.charBuild?.doctrine === "B" ? "B" : "A";
     let simulatedMainWeaponIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
+    let simulatedMainWeaponIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
+    const curShieldIsWeapon = Boolean(Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === "weapon");
+    const virtualPool = Game.bag.slice();
     for (const slot of stdSlots) {
       const curIt = Game.equipped[slot];
       const curIlvl = curIt ? curIt.ilvl || 1 : 0;
-      const cands = Game.bag.filter((it) => {
+      const cands = virtualPool.filter((it) => {
         if (!it || it.ethBroken || usedUids.has(it.uid)) return false;
         const base = BASES[it.baseId];
         if (!base || base.slot.startsWith("merc_")) return false;
         const matchDirect = base.slot === slot;
         const matchOffhandClaw = slot === "shield" && activePri === "shadow_assassin" && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(it.baseId);
-        if (!matchDirect && !matchOffhandClaw) return false;
+        const matchOffhandWarriorDw = slot === "shield" && activePri === "zealot_penitent" && (activeDoc === "A" || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId);
+        if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw) return false;
         if ((it.ilvl || 1) <= curIlvl) return false;
         return checkCanEquipToTarget(it, slot).ok;
       }).sort(compareAutoEquipCandidatesDesc);
       if (cands.length > 0) {
         usedUids.add(cands[0].uid);
         upgradeSlots++;
-        if (slot === "weapon") simulatedMainWeaponIsClaw = CLAW_BASE_IDS.includes(cands[0].baseId);
+        if (slot === "weapon") {
+          simulatedMainWeaponIsClaw = CLAW_BASE_IDS.includes(cands[0].baseId);
+          simulatedMainWeaponIsWarriorDw = WARRIOR_DUAL_WIELD_BASE_IDS.includes(cands[0].baseId);
+          if (curIt && !curIt.ethBroken) {
+            const canCascadeClaw = activePri === "shadow_assassin" && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(curIt.baseId);
+            const canCascadeWar = activePri === "zealot_penitent" && (activeDoc === "A" || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
+            if (canCascadeClaw || canCascadeWar) virtualPool.push(curIt);
+          }
+        }
       }
     }
     const ringIlvls = [
@@ -26304,14 +26503,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       for (const slot of stdSlots) {
         const curIt = Game.equipped[slot];
         const curIlvl = curIt ? curIt.ilvl || 1 : 0;
+        const activeDoc = sl?.charBuild?.doctrine === "B" ? "B" : "A";
         const mainWepIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
+        const mainWepIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
+        const curShieldIsWep = Boolean(curIt && BASES[curIt.baseId]?.slot === "weapon");
         const cands = Game.bag.filter((it) => {
           if (!it || it.ethBroken) return false;
           const base = BASES[it.baseId];
           if (!base || base.slot.startsWith("merc_")) return false;
           const matchDirect = base.slot === slot;
           const matchOffhandClaw = slot === "shield" && activePri === "shadow_assassin" && mainWepIsClaw && CLAW_BASE_IDS.includes(it.baseId);
-          if (!matchDirect && !matchOffhandClaw) return false;
+          const matchOffhandWarriorDw = slot === "shield" && activePri === "zealot_penitent" && (activeDoc === "A" || curShieldIsWep) && mainWepIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId);
+          if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw) return false;
           if ((it.ilvl || 1) <= curIlvl) return false;
           return checkCanEquipToTarget(it, slot).ok;
         }).sort(compareAutoEquipCandidatesDesc);
@@ -26329,7 +26532,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             continue;
           }
           if (wasUnid) autoIdentifiedCnt++;
-          if (curIt) oldToReturn.push(curIt);
+          if (curIt) {
+            const canCascadeClaw = slot === "weapon" && activePri === "shadow_assassin" && CLAW_BASE_IDS.includes(best.baseId) && CLAW_BASE_IDS.includes(curIt.baseId);
+            const curShNow = Game.equipped.shield;
+            const shIsWepNow = Boolean(curShNow && BASES[curShNow.baseId]?.slot === "weapon");
+            const canCascadeWar = slot === "weapon" && activePri === "zealot_penitent" && (activeDoc === "A" || shIsWepNow) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(best.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
+            const shIlvlNow = curShNow ? curShNow.ilvl || 1 : 0;
+            if ((canCascadeClaw || canCascadeWar) && !curIt.ethBroken && (curIt.ilvl || 1) > shIlvlNow) {
+              Game.bag.push(curIt);
+            } else {
+              oldToReturn.push(curIt);
+            }
+          }
           const prevOriginalIlvl = replacedBySlot[slot] ? replacedBySlot[slot].fromIlvl : curIlvl;
           replacedBySlot[slot] = {
             slot,
@@ -29203,9 +29417,19 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             size: is8Bit ? 68 : 92,
             rot: -RealStageBridge.frameSeq * 0.05,
             squashY: 0.44,
+            filter: is8Bit ? "" : "hue-rotate(-55deg) brightness(1.15)",
             alpha: 0.45,
             additive: true
           });
+        }
+        if ((c.gravityWardTicks || 0) > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(251, 146, 60, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(heroAnchorX, heroAnchorY + 1, 24 + Math.sin(RealStageBridge.frameSeq * 0.18) * 3, 7.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
         if ((c.arrowRainTicks || 0) > 0 && RealStageBridge.liveEnemyPositions && RealStageBridge.liveEnemyPositions.length > 0) {
           const liveEns = RealStageBridge.liveEnemyPositions;
@@ -30078,6 +30302,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         token = "unit:crusader_zeal_sword";
       } else if (masteryKey === "zealot_penitent" && doc === "B" && nodeIdx === 4) {
         token = "unit:zealot_berserker_2h";
+      } else if (masteryKey === "horadric_arcanist" && doc === "B" && nodeIdx === 0) {
+        token = "vfx_static_storm_shield";
+      } else if (masteryKey === "horadric_arcanist" && doc === "B" && nodeIdx === 1) {
+        token = "vfx_meteor_fireball";
+      } else if (masteryKey === "horadric_arcanist" && doc !== "B" && nodeIdx === 1) {
+        token = "vfx_lightning_arc";
       }
       return this._resolveEmblemTokenUri(token);
     },
@@ -30480,7 +30710,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const kit = getActiveMasteryKit();
       const doc = kit.doctrine || "A";
       const slotMeta = typeof ChronicleRuntime !== "undefined" ? ChronicleRuntime.getActiveSlot() : null;
-      const heroTint = mKey === "necrotic_artifice" ? "#a3e635" : mKey === "horadric_arcanist" ? "#e879f9" : mKey === "zealot_penitent" ? "#fb923c" : mKey === "holy_crusader" ? "#fde047" : mKey === "shadow_assassin" ? "#2dd4bf" : mKey === "valkyrie_ranger" ? "#fbbf24" : mKey === "primal_druid" ? "#4ade80" : "#7dd3fc";
+      const heroTint = mKey === "necrotic_artifice" ? "#a3e635" : mKey === "horadric_arcanist" ? doc === "B" ? "#fb923c" : "#38bdf8" : mKey === "zealot_penitent" ? "#fb923c" : mKey === "holy_crusader" ? "#fde047" : mKey === "shadow_assassin" ? "#2dd4bf" : mKey === "valkyrie_ranger" ? "#fbbf24" : mKey === "primal_druid" ? "#4ade80" : "#7dd3fc";
       const heroLvl = slotMeta ? slotMeta.level || 1 : getHeroAggregatedStats().heroLevel || 1;
       const curSk = c.hero.skillKind || "light_bolt";
       const heroProg = c.hero.totalF ? Math.max(0, Math.min(1, (c.hero.elapsed + alpha) / c.hero.totalF)) : 0;
@@ -30790,7 +31020,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const enemyZonePt = projPt(7.6, 1);
         if ((c.dualAoeZoneTicks || 0) > 0) {
           const zk = c.dualAoeZoneKind || "druid_fissure";
-          const zCol = zk === "sorc_pyre" ? "rgba(251, 146, 60, 0.90)" : zk === "necro_miasma" ? "rgba(163, 230, 53, 0.86)" : zk === "arc_collapse" ? "rgba(216, 180, 254, 0.88)" : "rgba(251, 113, 36, 0.94)";
+          const zCol = zk === "sorc_pyre" ? "rgba(251, 146, 60, 0.90)" : zk === "necro_miasma" ? "rgba(163, 230, 53, 0.86)" : zk === "arc_collapse" ? "rgba(251, 146, 60, 0.90)" : "rgba(251, 113, 36, 0.94)";
           paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 3, 52 + Math.sin(fSeq * 0.18) * 4, 14.5, zCol, 2.2, [9, 4], 0.64);
           paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 3, 31 + Math.cos(fSeq * 0.22) * 3, 8.8, zCol, 1.5, null, 0.52);
           const fissureCoords = [[7.15, 0], [7.65, 1], [8.15, 2]];
@@ -30869,21 +31099,21 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
               }
             });
           } else if (zk === "arc_collapse") {
-            if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 86, 217, 70, 239, 0.86);
+            if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 92, 249, 115, 22, 0.96);
             for (const tCtx of [sCtx, eCtx]) {
               if (!tCtx) continue;
               tCtx.save();
               if (tCtx === sCtx) {
-                tCtx.fillStyle = "rgba(8, 4, 16, 0.82)";
+                tCtx.fillStyle = "rgba(6, 3, 12, 0.88)";
                 tCtx.beginPath();
-                tCtx.ellipse(enemyZonePt.sx, enemyZonePt.sy + 2, is8Bit ? 12 : 17, is8Bit ? 4.5 : 6.2, 0, 0, Math.PI * 2);
+                tCtx.ellipse(enemyZonePt.sx, enemyZonePt.sy + 2, is8Bit ? 14 : 20, is8Bit ? 5 : 7, 0, 0, Math.PI * 2);
                 tCtx.fill();
               }
-              tCtx.strokeStyle = tCtx === eCtx ? "rgba(232, 121, 249, 0.55)" : "rgba(253, 224, 71, 0.85)";
-              tCtx.lineWidth = tCtx === eCtx ? 3.4 : 1.7;
-              const a0 = fSeq * 0.14;
+              tCtx.strokeStyle = tCtx === eCtx ? "rgba(249, 115, 22, 0.68)" : "rgba(253, 224, 71, 0.92)";
+              tCtx.lineWidth = tCtx === eCtx ? 3.6 : 1.9;
+              const a0 = fSeq * 0.16;
               tCtx.beginPath();
-              tCtx.ellipse(enemyZonePt.sx, enemyZonePt.sy + 2, is8Bit ? 18 : 25, is8Bit ? 6 : 8.5, 0, a0, a0 + Math.PI * 1.35);
+              tCtx.ellipse(enemyZonePt.sx, enemyZonePt.sy + 2, is8Bit ? 20 : 28, is8Bit ? 6.5 : 9.2, 0, a0, a0 + Math.PI * 1.45);
               tCtx.stroke();
               tCtx.restore();
             }
@@ -31855,13 +32085,33 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             }, 0.26);
           }
         } else if (mKey === "horadric_arcanist") {
-          drawSkillSprite("vfx_arcane_singularity", t0Anc.sx + 10, t0Anc.chestY, {
-            is8Bit,
-            size: is8Bit ? 58 : 80,
-            rot: -this.frameSeq * 0.14,
-            alpha: 0.92,
-            additive: true
-          }, 0.4);
+          if (doc === "B") {
+            drawSkillSprite("vfx_static_storm_shield", hAnc.sx, hAnc.chestY, {
+              is8Bit,
+              size: is8Bit ? 48 : 64,
+              rot: -this.frameSeq * 0.18,
+              filter: is8Bit ? "" : "hue-rotate(155deg) saturate(1.4)",
+              alpha: 0.86,
+              additive: true
+            }, 0.28);
+            drawSkillSprite("vfx_arcane_singularity", t0Anc.sx + 10, t0Anc.chestY, {
+              is8Bit,
+              size: is8Bit ? 56 : 76,
+              rot: -this.frameSeq * 0.22,
+              filter: is8Bit ? "" : "hue-rotate(48deg) saturate(1.35)",
+              alpha: 0.92,
+              additive: true
+            }, 0.38);
+          } else {
+            drawSkillSprite("vfx_arcane_singularity", t0Anc.sx + 10, t0Anc.chestY, {
+              is8Bit,
+              size: is8Bit ? 58 : 80,
+              rot: this.frameSeq * 0.14,
+              filter: is8Bit ? "" : "hue-rotate(-58deg) brightness(1.18)",
+              alpha: 0.9,
+              additive: true
+            }, 0.36);
+          }
         } else if (mKey === "valkyrie_ranger") {
           enemies.slice(0, 4).forEach((en) => {
             const ea = this.getUnitAnchors(en, projPt, is8Bit);
@@ -32159,18 +32409,51 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
               is8Bit,
               size: Math.round((is8Bit ? 46 : 62) * (0.8 + travelT * 0.34)),
               rot: -this.frameSeq * 0.28 + idx * 0.6,
+              filter: is8Bit ? "" : "hue-rotate(46deg) saturate(1.35)",
               alpha: 0.95,
               additive: true
             }, 0.44);
+            if (idx < 2) {
+              drawSkillSprite("vfx_meteor_fireball", ea.sx, ea.chestY - 4, {
+                is8Bit,
+                size: is8Bit ? 34 : 46,
+                alpha: 0.78,
+                additive: true
+              }, 0.28);
+            }
           });
-        } else if (doc === "B" && sk === "chain_light" || sk === "static_field") {
+        } else if (doc === "B" && sk === "static_field") {
           drawSkillSprite("vfx_arcane_singularity", t0Anc.sx + 10, t0Anc.chestY, {
             is8Bit,
-            size: is8Bit ? 64 : 86,
-            rot: this.frameSeq * 0.26,
+            size: is8Bit ? 72 : 98,
+            rot: -this.frameSeq * 0.34,
+            filter: is8Bit ? "" : "hue-rotate(48deg) saturate(1.45)",
+            alpha: 0.96,
+            additive: true
+          }, 0.48);
+          drawSkillSprite("vfx_meteor_fireball", t0Anc.sx + 10, t0Anc.chestY - 4, {
+            is8Bit,
+            size: is8Bit ? 64 : 88,
+            alpha: 0.92,
+            additive: true
+          }, 0.42);
+        } else if (doc === "B" && sk === "chain_light") {
+          drawSkillSprite("vfx_arcane_singularity", t0Anc.sx + 10, t0Anc.chestY, {
+            is8Bit,
+            size: is8Bit ? 66 : 90,
+            rot: -this.frameSeq * 0.28,
+            filter: is8Bit ? "" : "hue-rotate(42deg) saturate(1.3)",
             alpha: 0.96,
             additive: true
           }, 0.44);
+        } else if (sk === "static_field") {
+          drawSkillSprite("vfx_frozen_orb", t0Anc.sx + 8, t0Anc.chestY, {
+            is8Bit,
+            size: is8Bit ? 54 : 74,
+            rot: this.frameSeq * 0.28,
+            alpha: 0.9,
+            additive: true
+          }, 0.32);
         } else if (sk === "chain_light") {
           const targets = enemies.slice(0, 3);
           targets.forEach((en, idx) => {
@@ -32179,24 +32462,23 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             const wobY = Math.round(Math.sin(tSub * Math.PI * 2.4 + idx) * 12);
             const ax = Math.round(hAnc.muzzleX + (ea.sx - hAnc.muzzleX) * tSub);
             const ay = Math.round(hAnc.muzzleY + (ea.chestY - hAnc.muzzleY) * tSub + wobY);
-            drawSkillSprite("vfx_arcane_singularity", ax, ay, {
+            drawSkillSprite(idx % 2 === 0 ? "vfx_frozen_orb" : "vfx_arcane_singularity", ax, ay, {
               is8Bit,
-              size: is8Bit ? 44 : 58,
+              size: is8Bit ? 40 : 54,
               rot: this.frameSeq * 0.3 + idx,
-              alpha: 0.95,
+              filter: !is8Bit && idx % 2 === 1 ? "hue-rotate(-55deg) brightness(1.18)" : "",
+              alpha: 0.92,
               additive: true
-            }, 0.44);
+            }, 0.34);
           });
         } else {
-          const ax = Math.round(hAnc.muzzleX + (t0Anc.sx - hAnc.muzzleX) * travelT);
-          const ay = Math.round(hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT);
-          drawSkillSprite("vfx_arcane_singularity", ax, ay, {
+          drawSkillSprite("vfx_frozen_orb", t0Anc.sx, t0Anc.chestY, {
             is8Bit,
-            size: is8Bit ? 46 : 62,
-            rot: this.frameSeq * 0.26,
-            alpha: 0.95,
+            size: is8Bit ? 42 : 56,
+            rot: this.frameSeq * 0.34,
+            alpha: 0.92,
             additive: true
-          }, 0.42);
+          }, 0.32);
         }
       } else if (mKey === "holy_crusader") {
         if (sk === "static_field") {
@@ -32836,7 +33118,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const masteryPalette = {
         storm_sorcery: doc === "B" ? [96, 195, 255] : [110, 185, 255],
         necrotic_artifice: doc === "B" ? [116, 232, 108] : [208, 240, 214],
-        horadric_arcanist: [224, 118, 255],
+        horadric_arcanist: doc === "B" ? [249, 115, 22] : [56, 189, 248],
         zealot_penitent: doc === "B" ? [238, 68, 68] : [250, 142, 68],
         holy_crusader: [252, 214, 102],
         shadow_assassin: doc === "B" ? [250, 136, 64] : [82, 218, 228],
@@ -32963,7 +33245,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
         const tiltA = this.frameSeq % 2 === 0 ? -0.32 : 0.28;
         this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(38 * t0Anc.sc), rgbStr, 1, tiltA);
-        if (sk === "chain_light" || sk === "static_field" || mKey === "shadow_assassin") {
+        const heroDualNow = Boolean(Game.equipped?.shield && BASES[Game.equipped.shield.baseId]?.slot === "weapon");
+        if (sk === "chain_light" || sk === "static_field" || mKey === "shadow_assassin" || heroDualNow) {
           this.drawHdrCrescentSlash(sCtx, eCtx, hitX + 4, hitY - 2, Math.round(32 * t0Anc.sc), "255,236,195", 1, -tiltA + 0.35);
         }
         if (mKey === "shadow_assassin" && (sk === "chain_light" || sk === "static_field")) {
@@ -33069,55 +33352,86 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         return;
       }
       if (mKey === "horadric_arcanist") {
-        if (sk === "static_field") {
-          const farX = Math.min(w - 24, t0Anc.sx + 110);
-          this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, farX, t0Anc.chestY, 14, "232,121,249");
-          this.drawHdrPlasmaBolt(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, farX, t0Anc.chestY, "250,204,21", "#ffffff", 1);
-          this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 96, 232, 121, 249, 1.2);
-          spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, "#f0abfc");
-        } else if (doc === "B" && sk === "chain_light") {
-          const cxHole = t0Anc.sx + 14;
-          const cyHole = t0Anc.chestY;
-          this.drawHdrBoostRunicCircle(sCtx, eCtx, cxHole, cyHole, 38, "192,132,252", 1.25);
-          for (let arm = 0; arm < 4; arm++) {
-            const aAng = this.frameSeq * 0.18 + arm * Math.PI / 2;
-            const outerR = 46 * (1 - travelT * 0.35);
-            const ox = cxHole + Math.cos(aAng) * outerR;
-            const oy = cyHole + Math.sin(aAng) * outerR * 0.58;
-            this.drawHdrCometTrail(sCtx, eCtx, ox, oy, cxHole, cyHole, 5.2, arm % 2 === 0 ? "216,180,254" : "253,224,71");
+        if (doc === "B") {
+          if (sk === "static_field") {
+            const cxNova = t0Anc.sx + 12;
+            const cyNova = t0Anc.chestY;
+            const shockR = Math.round(24 + travelT * 64);
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, cxNova, t0Anc.footY, shockR, "249,115,22", 1.35);
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, cxNova, cyNova, Math.round(shockR * 0.72), "253,224,71", 1.22);
+            for (let ray = 0; ray < 6; ray++) {
+              const ang = ray * Math.PI / 3 + travelT * 0.7;
+              const rx = cxNova + Math.cos(ang) * (20 + travelT * 52);
+              const ry = cyNova + Math.sin(ang) * (12 + travelT * 32);
+              this.drawHdrCometTrail(sCtx, eCtx, cxNova, cyNova, rx, ry, 7.5, ray % 2 === 0 ? "249,115,22" : "253,224,71");
+            }
+            sCtx.save();
+            sCtx.fillStyle = "#07030c";
+            sCtx.beginPath();
+            sCtx.arc(cxNova, cyNova, 14 * (1 - travelT * 0.35), 0, Math.PI * 2);
+            sCtx.fill();
+            sCtx.strokeStyle = "rgba(251, 146, 60, 0.95)";
+            sCtx.lineWidth = 2.2;
+            sCtx.stroke();
+            sCtx.restore();
+            this.addDynamicLight(cxNova, cyNova, 118, 249, 115, 22, 1.35);
+            spawnImpactSparks(cxNova, cyNova, t0Anc.footY, 16, "#fb923c");
+          } else if (sk === "chain_light") {
+            const cxHole = t0Anc.sx + 14;
+            const cyHole = t0Anc.chestY;
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, cxHole, cyHole, 40, "249,115,22", 1.25);
+            for (let arm = 0; arm < 4; arm++) {
+              const aAng = -this.frameSeq * 0.2 + arm * Math.PI / 2;
+              const outerR = 48 * (1 - travelT * 0.38);
+              const ox = cxHole + Math.cos(aAng) * outerR;
+              const oy = cyHole + Math.sin(aAng) * outerR * 0.58;
+              this.drawHdrCometTrail(sCtx, eCtx, ox, oy, cxHole, cyHole, 5.6, arm % 2 === 0 ? "249,115,22" : "253,224,71");
+            }
+            sCtx.save();
+            sCtx.fillStyle = "#050308";
+            sCtx.beginPath();
+            sCtx.arc(cxHole, cyHole, 14, 0, Math.PI * 2);
+            sCtx.fill();
+            sCtx.strokeStyle = "rgba(251, 146, 60, 0.92)";
+            sCtx.lineWidth = 1.9;
+            sCtx.stroke();
+            sCtx.restore();
+            this.addDynamicLight(cxHole, cyHole, 96, 249, 115, 22, 1.18);
+          } else {
+            enemies.slice(0, 4).forEach((en, idx) => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrCometTrail(sCtx, eCtx, ea.sx - 10, Math.max(12, ea.headTopY - 46), ea.sx, ea.footY, idx === 0 ? 8.2 : 6, idx % 2 === 0 ? "249,115,22" : "253,224,71");
+              this.drawHdrBoostRunicCircle(sCtx, eCtx, ea.sx, ea.footY, idx === 0 ? 32 : 24, "249,115,22", 1.12);
+            });
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 98, 249, 115, 22, 1.18);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, "#fdba74");
           }
-          sCtx.save();
-          sCtx.fillStyle = "#050308";
-          sCtx.beginPath();
-          sCtx.arc(cxHole, cyHole, 13, 0, Math.PI * 2);
-          sCtx.fill();
-          sCtx.strokeStyle = "rgba(232, 121, 249, 0.85)";
-          sCtx.lineWidth = 1.6;
-          sCtx.stroke();
-          sCtx.restore();
-          this.addDynamicLight(cxHole, cyHole, 94, 192, 132, 252, 1.15);
-        } else if (doc === "B" && sk === "light_bolt") {
-          enemies.slice(0, 4).forEach((en, idx) => {
-            const ea = this.getUnitAnchors(en, projPt, false);
-            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, ea.sx, ea.chestY, idx === 0 ? 7.2 : 5.4, idx % 2 === 0 ? "217,70,239" : "253,224,71");
-            this.drawHdrBoostRunicCircle(sCtx, eCtx, ea.sx, ea.footY, idx === 0 ? 30 : 23, "217,70,239", 1.05);
-          });
-          this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 94, 217, 70, 239, 1.15);
-          spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, "#f5d0fe");
         } else {
-          const farAnc = this.getUnitAnchors(enemies[Math.min(enemies.length - 1, 2)], projPt, false);
-          const dstAnc = sk === "chain_light" ? farAnc : t0Anc;
-          const waves = sk === "chain_light" ? [-1, 1] : [0];
-          let tipX = t0Anc.sx, tipY = t0Anc.chestY;
-          waves.forEach((sign) => {
-            const wx = hAnc.muzzleX + (dstAnc.sx - hAnc.muzzleX) * travelT;
-            const wy = hAnc.muzzleY + (dstAnc.chestY - hAnc.muzzleY) * travelT + sign * Math.sin(travelT * Math.PI * 2.6) * 18;
-            tipX = wx;
-            tipY = wy;
-            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, wx, wy, 9.5, sign >= 0 ? "232,121,249" : "253,224,71");
-          });
-          this.addDynamicLight(tipX, tipY, 88, 232, 121, 249, 1.06);
-          spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, "#e879f9");
+          if (sk === "static_field") {
+            const farX = Math.min(w - 24, t0Anc.sx + 118);
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, farX, t0Anc.chestY, 13, "56,189,248");
+            this.drawHdrPlasmaBolt(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, farX, t0Anc.chestY, "192,132,252", "#ffffff", 0, 0.92);
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 96, 56, 189, 248, 1.18);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, "#7dd3fc");
+          } else if (sk === "light_bolt") {
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, t0Anc.sx, t0Anc.chestY, 8.8, "56,189,248");
+            this.drawHdrPlasmaBolt(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, t0Anc.sx, t0Anc.chestY, "56,189,248", "#f0f9ff", 0, 0.86);
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, 18 + Math.round(travelT * 10), "56,189,248", 0.95);
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 84, 56, 189, 248, 1.08);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, "#7dd3fc");
+          } else {
+            const farAnc = this.getUnitAnchors(enemies[Math.min(enemies.length - 1, 2)], projPt, false);
+            let tipX = t0Anc.sx, tipY = t0Anc.chestY;
+            [-1, 1].forEach((sign) => {
+              const wx = hAnc.muzzleX + (farAnc.sx - hAnc.muzzleX) * travelT;
+              const wy = hAnc.muzzleY + (farAnc.chestY - hAnc.muzzleY) * travelT + sign * Math.sin(travelT * Math.PI * 2.6) * 18;
+              tipX = wx;
+              tipY = wy;
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, wx, wy, 9, sign >= 0 ? "56,189,248" : "217,70,239");
+            });
+            this.addDynamicLight(tipX, tipY, 88, 56, 189, 248, 1.05);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, "#38bdf8");
+          }
         }
         return;
       }
@@ -34059,30 +34373,19 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (chip.tone === "eth") return base + "q-eth";
     return base + "text-stone-400";
   }
-  function GearSideBox({ card }) {
-    if (!card.exists) {
-      return /* @__PURE__ */ h("div", { className: "p-2 rounded bg-[#0f1512] border border-emerald-800/40 space-y-1" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between text-[10px] text-emerald-300/90" }, /* @__PURE__ */ h("span", null, card.roleBadge), /* @__PURE__ */ h("span", null, "\u7A7A\u69FD\u4F4D")), /* @__PURE__ */ h("div", { className: "text-xs font-semibold text-stone-400" }, card.displayName), /* @__PURE__ */ h("div", { className: "text-[10px] text-emerald-300/80 leading-snug" }, "\u7A7F\u6234\u540E\u65B0\u88C5\u5907\u5168\u90E8\u57FA\u7840\u5C5E\u6027\u3001\u8BCD\u7F00\u4E0E\u5149\u73AF\u5747\u4E3A 100% \u7EAF\u51C0\u589E\u76CA"));
+  function renderEligibilityBadge(diff) {
+    if (diff.canEquip) {
+      return /* @__PURE__ */ h("span", { className: "text-[10px] px-1.5 py-0.2 rounded bg-emerald-950/90 border border-emerald-600/50 text-emerald-200" }, "\u2713 ", diff.mercShortTab, "\u53EF\u7A7F");
     }
-    return /* @__PURE__ */ h(
-      "div",
-      {
-        className: `p-2 rounded ${card.isCandidate ? "bg-[#101915] border border-emerald-500/45" : "bg-[#141210] border border-stone-700/80"} space-y-1`
-      },
-      /* @__PURE__ */ h("div", { className: "flex items-center justify-between gap-1 text-[10px]" }, /* @__PURE__ */ h("span", { className: card.isCandidate ? "text-emerald-300 font-semibold" : "text-stone-400" }, card.roleBadge), /* @__PURE__ */ h("span", { className: "text-stone-400" }, "iLvl ", card.ilvl)),
-      /* @__PURE__ */ h("div", { className: `text-[11px] font-bold truncate ${qualityCssForTag(card.qualityClassTag)}`, title: card.displayName }, card.displayName),
-      /* @__PURE__ */ h("div", { className: "text-[10px] text-stone-300 flex flex-wrap items-center gap-1" }, /* @__PURE__ */ h("span", null, card.primaryMetric), card.etherealState === "broken" ? /* @__PURE__ */ h("span", { className: "text-red-400 font-bold" }, "[\u65E0\u5F62\u7834\u635F]") : null, card.etherealState === "intact" ? /* @__PURE__ */ h("span", { className: "q-eth font-semibold" }, "[\u65E0\u5F62\xB7\u968F\u4ECE\u514D\u635F]") : null, card.socketText ? /* @__PURE__ */ h("span", { className: "text-stone-300" }, card.socketText) : null),
-      /* @__PURE__ */ h(
-        "div",
-        {
-          className: `text-[10px] ${card.isCandidate ? "text-[#9ec7b0]" : "text-[#8ca6bf]"} leading-snug space-y-0.5 pt-0.5 border-t border-stone-800/80`
-        },
-        card.topModLines.length > 0 ? card.topModLines.map((line, i) => /* @__PURE__ */ h("div", { key: i, className: "truncate", title: line }, "\xB7 ", line)) : /* @__PURE__ */ h("div", { className: "text-stone-500" }, "\xB7 \u65E0\u989D\u5916\u9B54\u6CD5\u8BCD\u7F00"),
-        card.extraModCount > 0 ? /* @__PURE__ */ h("div", { className: "text-stone-500" }, "\u2026\u5176\u4F59 ", card.extraModCount, " \u6761\u8BCD\u7F00") : null
-      )
-    );
+    return /* @__PURE__ */ h("span", { className: "text-[10px] px-1.5 py-0.2 rounded bg-red-950/80 border border-red-600/50 text-red-300" }, !diff.okClass ? "\u26A0 \u804C\u4E1A\u4E13\u6B66\u9650\u5236" : `\u26A0 \u9700Lv.${diff.reqLvl}${diff.reqStr ? `/\u529B${diff.reqStr}` : ""}`);
   }
   function MercEquipDiffCard({ diff }) {
-    return /* @__PURE__ */ h("div", { className: "mt-2 p-2.5 rounded-lg bg-[#0f1412] border border-emerald-700/55 text-[11px] mono-num space-y-2 text-left" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-emerald-900/70" }, /* @__PURE__ */ h("span", { className: "text-emerald-200 font-semibold" }, "\u{1F6E1} ", diff.headerTitle, "\uFF08", diff.mercShortTab, " \xB7 ", diff.slotCn, " \xB7 \u5F53\u524D", diff.curFrames, "\u5E27\uFF09"), diff.canEquip ? /* @__PURE__ */ h("span", { className: "text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-600/50 text-emerald-200" }, "\u2713 ", diff.mercShortTab, "\u53EF\u7A7F\u6234") : /* @__PURE__ */ h("span", { className: "text-[10px] px-1.5 py-0.5 rounded bg-red-950/80 border border-red-600/50 text-red-300" }, !diff.okClass ? "\u26A0 \u804C\u4E1A\u4E13\u6B66\u9650\u5236" : `\u26A0 \u9700Lv.${diff.reqLvl}${diff.reqStr ? `/\u529B${diff.reqStr}` : ""}`)), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }, /* @__PURE__ */ h(GearSideBox, { card: diff.candidateCard }), /* @__PURE__ */ h(GearSideBox, { card: diff.oldEquippedCard })), /* @__PURE__ */ h("div", { className: "pt-1 border-t border-emerald-900/60 space-y-0.5" }, /* @__PURE__ */ h("div", { className: "text-[10px] text-emerald-300/85" }, "\u21C4 \u6362\u88C5\u540E\u3010", diff.mercShortTab, "\u3011\u5B9E\u6218\u5C5E\u6027\u4E0E\u6863\u4F4D\u51C0\u53D8\u5316\uFF1A"), /* @__PURE__ */ h("div", { className: "flex flex-wrap gap-x-3 gap-y-0.5" }, diff.netChips.length > 0 ? diff.netChips.map((chip, idx) => /* @__PURE__ */ h("span", { key: idx, className: chipToneClass(chip) }, chip.text)) : /* @__PURE__ */ h("span", { className: "text-stone-400" }, "\u6838\u5FC3\u653B\u9632\u9762\u677F\u4E0E\u5E27\u7387\u6863\u4F4D\u5B8C\u5168\u6301\u5E73"))));
+    const oldCard = diff.oldEquippedCard;
+    if (!oldCard.exists) {
+      return /* @__PURE__ */ h("div", { className: "mt-2 px-2.5 py-1.5 bg-[#121915] border border-emerald-800/55 text-[11px] text-[#9ec7b0] mono-num flex flex-wrap items-center justify-between gap-1 text-left" }, /* @__PURE__ */ h("span", null, "\u25B2 ", diff.headerTitle, "\uFF08", diff.mercShortTab, " \xB7 ", diff.slotCn, "\uFF09\uFF1A\u5F53\u524D\u7A7A\u7F6E\u53EF\u76F4\u63A5\u7A7F\u6234\uFF0C\u5168\u90E8\u8BCD\u7F00\u4E0E\u5149\u73AF\u4E3A\u7EAF\u6B63\u5411\u51C0\u589E\u76CA"), renderEligibilityBadge(diff));
+    }
+    const compactOldMods = oldCard.topModLines.slice(0, 4).join(" \xB7 ");
+    return /* @__PURE__ */ h("div", { className: "mt-2 p-2.5 bg-[#121614] border border-emerald-800/55 text-[11px] mono-num space-y-1 text-left" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-stone-800/90" }, /* @__PURE__ */ h("span", { className: "text-stone-400" }, "\u21C4 ", diff.headerTitle, "\uFF08", diff.mercShortTab, "\u5728\u7A7F\uFF09\uFF1A", /* @__PURE__ */ h("strong", { className: qualityCssForTag(oldCard.qualityClassTag) }, oldCard.displayName), " ", /* @__PURE__ */ h("span", { className: "text-[10px] text-stone-500" }, "(iLvl ", oldCard.ilvl, ")")), /* @__PURE__ */ h("span", { className: "text-stone-400 flex flex-wrap items-center gap-1" }, /* @__PURE__ */ h("span", null, oldCard.primaryMetric), oldCard.etherealState === "broken" ? /* @__PURE__ */ h("span", { className: "text-red-400 font-bold" }, "[\u65E0\u5F62\u7834\u635F]") : null, oldCard.etherealState === "intact" ? /* @__PURE__ */ h("span", { className: "q-eth font-semibold" }, "[\u65E0\u5F62\xB7\u514D\u635F]") : null, oldCard.socketText ? /* @__PURE__ */ h("span", null, "\xB7 ", oldCard.socketText) : null, renderEligibilityBadge(diff))), compactOldMods ? /* @__PURE__ */ h("div", { className: "text-[10px] text-[#8ca6bf] leading-snug truncate", title: compactOldMods }, "\u5728\u7A7F\u8BCD\u7F00\uFF1A", compactOldMods, oldCard.extraModCount > 0 ? ` (+${oldCard.extraModCount}\u6761)` : "") : null, /* @__PURE__ */ h("div", { className: "pt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5" }, /* @__PURE__ */ h("span", { className: "text-emerald-300/85" }, "\u968F\u4ECE\u6362\u88C5\u51C0\u53D8\u5316\uFF1A"), diff.netChips.length > 0 ? diff.netChips.map((chip, idx) => /* @__PURE__ */ h("span", { key: idx, className: chipToneClass(chip) }, chip.text)) : /* @__PURE__ */ h("span", { className: "text-stone-400" }, "\u6838\u5FC3\u653B\u9632\u9762\u677F\u4E0E\u5E27\u7387\u6863\u4F4D\u5B8C\u5168\u6301\u5E73")));
   }
 
   // intermediate/perpetual_dusk_ts_repo/src/ui-shell/hooks/useSimSnapshot.ts
@@ -34420,9 +34723,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         return `<div class="mt-2 px-2.5 py-1.5 bg-[#141210] border border-[#332b22] text-[11px] mono-num space-y-1.5 text-left">${blocks.join('<div class="border-t border-stone-800/80 pt-1"></div>')}</div>`;
       }
       const heroDiffHtml = this.buildHeroSingleSlotDiffCard(item, slot, "\u4E3B\u89D2\u540C\u90E8\u4F4D\u5DF2\u7A7F\u6234");
+      const activeSl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      const activePri = activeSl ? activeSl.primaryMastery : "";
+      const canOffhandDw = slot === "weapon" && isOffhandDualWieldEligible(item.baseId, activePri);
+      const offhandDiffHtml = canOffhandDw ? this.buildHeroSingleSlotDiffCard(item, "shield", CLAW_BASE_IDS.includes(item.baseId) ? "\u526F\u624B\u53CC\u722A\u69FD\u5728\u7A7F" : "\u526F\u624B\u53CC\u6301\u69FD\u5728\u7A7F") : "";
       const mercTargetSlot = typeof getMercTargetSlotForHeroGear === "function" ? getMercTargetSlotForHeroGear(item) : null;
       const mercDiffHtml = mercTargetSlot ? this.buildMercEquipDiffHtml(item, mercTargetSlot, "\u6388\u4E88\u968F\u4ECE\u6362\u88C5\u5BF9\u6BD4") : "";
-      return heroDiffHtml + mercDiffHtml;
+      return heroDiffHtml + offhandDiffHtml + mercDiffHtml;
     },
     // 核心交互升级：在装备详情框内直接渲染【主角/随从新旧换装对比 + 原地上下文智能铁匠台】（无需跳转赫拉迪姆工坊页！）
     renderEquipDiffAndInlineForgeHtml(item, loc, eqSlot = null) {
@@ -35022,7 +35329,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       document.getElementById("skillPtsRemainBadge").textContent = `\u53EF\u7528\u6280\u80FD\u70B9: ${pools.unspentSkill}`;
       const attrRows = [
         { key: "str", name: "\u529B\u91CF (Strength)", base: 25, add: b.str, total: st.total_strength || 25 + b.str, desc: `+0.9% ED / +2.5 \u62A4\u7532 \xB7 \u8FBE 156 \u6FC0\u6D3B\u3010\u91CD\u88C5\u7EDF\u5FA1: +5%\u7269\u514D/+12%\u5168\u6297/+5%\u538B\u788E\u3011(${st.monarch_156_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 156 - (st.total_strength || 25))}`})` },
-        { key: "dex", name: "\u654F\u6377 (Dexterity)", base: 25, add: b.dex, total: st.total_dexterity || 25 + b.dex, desc: `+0.12%/\u70B9\u5168\u7CFB\u66B4\u51FB \xB7 ${isRealBlockShieldEquipped2() ? `\u6301\u76FE\u683C\u6321 ${st.shield_block_pct || 0}%/75%` : `\u65E0\u76FE\u8EAB\u6CD5\u95EA\u907F ${st.dex_dodge_pct || 0}%/28%`} \xB7 \u8FBE 136 \u6FC0\u6D3B\u3010\u5E7B\u5316\u5251\u5723: +15%\u653B\u901F/+8%\u538B\u788E/1.62\xD7\u66B4\u4F24\u3011(${st.dex_136_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 136 - (st.total_dexterity || 25))}`})` },
+        { key: "dex", name: "\u654F\u6377 (Dexterity)", base: 25, add: b.dex, total: st.total_dexterity || 25 + b.dex, desc: `+0.12%/\u70B9\u5168\u7CFB\u66B4\u51FB \xB7 ${isRealBlockShieldEquipped2() ? `\u6301\u76FE\u683C\u6321 ${st.shield_block_pct || 0}%/75%` : st.weapon_block_pct ? `${st.dual_wield_mode === "dual_claw" ? "\u5341\u5B57\u53CC\u722A\u683C\u6321" : "\u4E9A\u745E\u7279\u53CC\u5203\u62DB\u67B6"} ${st.weapon_block_pct}% + \u8EAB\u6CD5\u95EA\u907F ${st.dex_dodge_pct || 0}%` : `\u65E0\u76FE\u8EAB\u6CD5\u95EA\u907F ${st.dex_dodge_pct || 0}%/28%`} \xB7 \u8FBE 136 \u6FC0\u6D3B\u3010\u5E7B\u5316\u5251\u5723: +15%\u653B\u901F/+8%\u538B\u788E/1.62\xD7\u66B4\u4F24\u3011(${st.dex_136_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 136 - (st.total_dexterity || 25))}`})` },
         { key: "vit", name: "\u4F53\u529B (Vitality)", base: 30, add: b.vit, total: st.total_vitality || 30 + b.vit, desc: `+4.5 \u57FA\u7840\u751F\u547D\uFF08\u5403\u526F\u624B CTA \u4E0E\u6A61\u6728\u667A\u8005\u4E58\u7B97\u653E\u5927\uFF09\xB7 \u6BCF 10 \u70B9 +1% \u6253\u51FB\u6062\u590D (FHR)` },
         { key: "ene", name: "\u7CBE\u529B (Energy)", base: 25, add: b.ene, total: st.total_energy || 25 + b.ene, desc: `+4 \u6CD5\u529B / \u5168\u7CFB\u6025\u901F FCR+IAS / \u6CD5\u4F24\u4E0E\u6B66\u5B66\u79D8\u6CD5\u9644\u9B54 \xB7 \u8FBE 120 \u6FC0\u6D3B\u3010\u51A5\u601D\u62A4\u76FE: +10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%\u6CD5\u529B\u62B5\u4F24\u3011(${st.ene_120_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 120 - (st.total_energy || 25))}`})` }
       ];
@@ -35052,7 +35359,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u4E3B\u653B\u52A8\u4F5C\u5E27:</span> <strong class="text-[#e3c678]">${curFrames} \u5E27 (${(25 / curFrames).toFixed(2)}/s)</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">FCR / IAS / FRW:</span> <strong class="text-stone-200">${st.faster_cast_rate || 0}% / ${st.increased_attack_speed || 0}% / ${st.faster_run_walk || 0}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u56DB\u7CFB\u6297\u6027(\u7535\u706B\u51B0\u6BD2):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped2() ? "\u76FE\u683C\u6321" : "\u8EAB\u6CD5\u95EA\u907F"} / \u7269\u514D / \u66B4\u51FB:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped2() ? st.shield_block_pct || 0 : st.dex_dodge_pct || 0}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
+      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped2() ? "\u76FE\u683C\u6321" : st.weapon_block_pct ? st.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : "\u53CC\u5203\u62DB\u67B6" : "\u8EAB\u6CD5\u95EA\u907F"} / \u7269\u514D / \u66B4\u51FB:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped2() ? st.shield_block_pct || 0 : st.weapon_block_pct || st.dex_dodge_pct || 0}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">\u6FC0\u6D3B\u5C5E\u6027\u91CC\u7A0B\u7891:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? "\u2605156\u529B\xB7\u91CD\u88C5\u7EDF\u5FA1" : "", st.dex_136_unlocked ? "\u2605136\u654F\xB7\u5E7B\u5316\u5251\u5723" : "", st.ene_120_unlocked ? `\u2605120\u7CBE\xB7\u51A5\u601D\u62A4\u76FE(${Math.round((st.meditation_es_ratio || 0) * 100)}%\u62B5\u4F24)` : ""].filter(Boolean).join(" \xB7 ") || "\u5C1A\u672A\u8FBE\u6807 (156\u529B / 136\u654F / 120\u7CBE)"}</strong></div>
       ${(() => {
         const curDocNow = b.doctrine === "B" ? "B" : "A";
@@ -35323,7 +35630,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const roleTags = {
         storm_sorcery: "\u8FDC\u7A0B\u9AD8\u9891\u7535\u5F27 \xB7 \u6781\u901F\u8DF3\u5E27",
         necrotic_artifice: "\u767D\u9AA8\u8D2F\u7A7F \xB7 \u94A2\u94C1\u77F3\u9B54\u6784\u88C5",
-        horadric_arcanist: "\u70ED\u91CF\u8D85\u9891 \xB7 \u53CC\u87BA\u65CB\u661F\u8F68",
+        horadric_arcanist: "A\u6052\u6E29\u5C04\u7EBF \xB7 B\u5947\u70B9\u7194\u7089\u6838\u7206",
         zealot_penitent: "0\u84DD\u8017\u53CC\u65A7 \xB7 \u6316\u5C38\u53CC\u500D\u6389\u843D",
         holy_crusader: "75%\u6EE1\u683C\u6321 \xB7 \u87BA\u65CB\u795D\u9524+\u76FE\u51FB",
         shadow_assassin: "\u4E09\u7403\u6B66\u5B66\u53CC\u722A \xB7 5\u5EA7\u5C38\u7206\u54E8\u536B",
@@ -35928,7 +36235,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             title: "\u2461 \u51DB\u51AC\u9668\u706B\u5973\u5DEB(B) / \u5723\u9AB8\u70BC\u91D1\u5E08(A&B) / \u53F8\u8FB0\u79D8\u672F\u5E08(A&B) \u6807\u51C6\u6CD5\u7CFB\u8868",
             statName: "\u5FEB\u901F\u65BD\u6CD5 FCR",
             curVal: fcr,
-            unitHint: activePri === "horadric_arcanist" ? "\u5403 FCR\uFF08\u53F8\u8FB0\u7089\u6E29\u63A7\u5728 [60..88] \u8D85\u9891\u533A\u53EF\u989D\u5916\u518D\u51CF 2 \u5E27\uFF0C\u6700\u4F4E 7 \u5E27\uFF01\uFF09" : "\u6BCF +1% FCR = +1 \u70B9\u8FDB\u5EA6",
+            unitHint: activePri === "horadric_arcanist" ? activeDoc === "B" ? "\u5403 FCR\uFF08\u8DEF\u7EBFB\u5947\u70B9\u7194\u7089 \u226575\xB0 \u6CB8\u817E\u52A0\u901F 1 \u5E27\uFF0C\u6EE1 80\xB0 \u5F15\u7206\u8D85\u65B0\u661F\uFF01\uFF09" : "\u5403 FCR\uFF08\u8DEF\u7EBFA\u661F\u8F68\u68F1\u955C\u6052\u6E29 [58..88] \u5E38\u9A7B\u518D\u51CF 2 \u5E27\uFF0C\u6700\u4F4E 7 \u5E27\uFF01\uFF09" : "\u6BCF +1% FCR = +1 \u70B9\u8FDB\u5EA6",
             gearAdvice: "\u53CC\u7CBE\u795E(+55~70% FCR)\u3001\u6A61\u6811\u4E4B\u5FC3(+40%)\u3001\u6CD5\u5E08\u4E4B\u62F3/\u5854\u683C\u5965\u624B(+20%)\u3001\u9690\u79D8/\u86C7\u76AE\u7532(+25~30%)\uFF1B\u5F00\u8352\u5148\u5361 63% (9\u5E27)\uFF0C\u6210\u578B\u5FC5\u5361 105% (8\u5E27)\uFF01",
             tiers: [[0, 13], [9, 12], [20, 11], [37, 10], [63, 9], [105, 8], [200, 7]]
           },
@@ -36984,7 +37291,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             showToastUi(!eqChk.okClass ? eqChk.reason : `\u65E0\u6CD5\u6302\u5165\u526F\u624B\uFF1A\u9700\u8981 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / \u529B\u91CF ${eqChk.req.reqStr}` : ""}${eqChk.req.reqDex ? ` / \u654F\u6377 ${eqChk.req.reqDex}` : ""}\uFF08\u5F53\u524D Lv.${eqChk.curLvl} / \u529B ${eqChk.curStr} / \u654F ${eqChk.curDex}\uFF0C\u53EF\u6309 [C] \u52A0\u70B9\u6216\u9576 15#Hel \u51CF\u9700\uFF09`, "warn");
             return;
           }
-          const altSlot = baseObj.slot === "weapon" ? "alt_weapon" : "alt_shield";
+          const curPriForAlt = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot()?.primaryMastery || "" : "";
+          const altSlot = baseObj.slot === "weapon" ? Game.equipped.alt_weapon && !Game.equipped.alt_shield && isOffhandDualWieldEligible(item.baseId, curPriForAlt) ? "alt_shield" : "alt_weapon" : "alt_shield";
           const prevAlt = Game.equipped[altSlot];
           if (loc === "bag") Game.bag.splice(idx, 1);
           else Game.stash.splice(idx, 1);
@@ -36995,9 +37303,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           const heroSt = getHeroAggregatedStats();
           showToastUi(`\u5DF2\u5C06\u3010${item.displayName}\u3011\u6302\u5165\u540E\u53F0\u526F\u624B\u5957\u88C5\u680F${heroSt.cta_from_swap ? "\uFF0C\u3010\u6218\u4E89\u53EC\u5524 BO\u3011\u5DF2\u5E38\u9A7B\u751F\u6548\uFF01" : ""}`, "gold");
           renderAllUi();
-        } else if ((act === "equip" || act === "equip_offhand_claw" || act === "equip_ring_2" || act === "equip_merc_wep" || act === "equip_merc_gear") && loc !== "equipped") {
+        } else if ((act === "equip" || act === "equip_offhand_claw" || act === "equip_offhand_dual" || act === "equip_ring_2" || act === "equip_merc_wep" || act === "equip_merc_gear") && loc !== "equipped") {
           const baseObj = BASES[item.baseId];
-          let slot = act === "equip_merc_wep" ? "merc_weapon" : act === "equip_merc_gear" ? baseObj.slot === "helm" ? "merc_helm" : "merc_armor" : act === "equip_offhand_claw" ? "shield" : act === "equip_ring_2" ? "ring_2" : baseObj.slot;
+          let slot = act === "equip_merc_wep" ? "merc_weapon" : act === "equip_merc_gear" ? baseObj.slot === "helm" ? "merc_helm" : "merc_armor" : act === "equip_offhand_claw" || act === "equip_offhand_dual" ? "shield" : act === "equip_ring_2" ? "ring_2" : baseObj.slot;
           if (slot === "merc_weapon" && !isItemCompatibleWithActiveMercWeapon(item)) {
             const clsRestr = getItemAllowedClasses2(item);
             if (clsRestr) {
@@ -39898,7 +40206,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     </div>
     <div>
       <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[10px] text-stone-400 mono-num mb-0.5">
-        <span>\u9632\u5FA1 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (\u95EA\u907F${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` \xB7 \u683C\u6321${heroStats.shield_block_pct}%` : ""} \xB7 \u7269\u514D${heroStats.damage_reduced_pct || 0}%)</span>
+        <span>\u9632\u5FA1 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (\u95EA\u907F${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` \xB7 \u76FE\u683C\u6321${heroStats.shield_block_pct}%` : heroStats.weapon_block_pct ? ` \xB7 <strong class="text-amber-200">${heroStats.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : "\u53CC\u5203\u62DB\u67B6"}${heroStats.weapon_block_pct}%</strong>` : ""} \xB7 \u7269\u514D${heroStats.damage_reduced_pct || 0}%)</span>
         <span>
           <span class="${heroStats.lightning_resist < 25 ? "text-red-400 font-bold" : "text-sky-300"}">\u7535${heroStats.lightning_resist}%</span> \xB7
           <span class="${heroStats.fire_resist < 25 ? "text-red-400 font-bold" : "text-orange-300"}">\u706B${heroStats.fire_resist}%</span> \xB7
@@ -39923,10 +40231,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         stateHtml = `\u2620 \u8680\u9AA8\u6BD2\u7634: ${pCnt}\u654C \xB7 \u767D\u9AA8\u62A4\u76FE: ${c.hero.absorbShield || 0} \xB7 \u821E\u53F0\u9AB8\u9AA8: ${cr ? cr.corpsesOnStage || 0 : 0}\u5177 (${docNow === "B" ? "\u761F\u75AB\u8FDE\u73AF\u5C38\u7206" : "\u7EAF\u9B54\u9AA8\u77DB\u6784\u88C5"})`;
       } else if (mk === "horadric_arcanist") {
         const heat = cr ? cr.arcaneHeat || 20 : 20;
-        stateHtml = `\u{1F525} \u5965\u672F\u7089\u6E29: ${heat}/100 ${heat >= 72 ? "[\u2605\u6EE1\u8F7D\u53EF\u653E\u4EE5\u592A\u6CC4\u538B\u70AE!]" : heat >= 60 ? "[\u8D85\u9891-2\u5E27\u6FC0\u6D3B]" : "[\u6512\u70ED\u4E2D]"} \xB7 \u65F6\u7A7A\u7ED3\u754C: ${(c.timeDilationTicks || 0) > 0 ? `${(c.timeDilationTicks / 25).toFixed(1)}s` : "\u5F85\u5C55\u5F00"}`;
+        if (docNow === "B") {
+          stateHtml = `\u{1F525} \u5947\u70B9\u7194\u7089\u84C4\u70ED: ${heat}/100 ${heat >= 80 ? "[\u2605\u6CB8\u70B9\u53EF\u7206\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1!]" : heat >= 75 ? "[\u6CB8\u817E\u52A0\u901F-1\u5E27]" : "[\u805A\u602A\u731B\u704C\u7089\u6E29]"} \xB7 \u5F15\u529B\u6298\u8DC3\u76FE: ${(c.gravityWardTicks || 0) > 0 ? `${(c.gravityWardTicks / 25).toFixed(1)}s(+15%\u51CF\u4F24)` : "\u5F85\u5C55\u5F00"}`;
+        } else {
+          stateHtml = `\u2744\uFE0F\u2726 \u661F\u8F68\u6052\u6E29\u7089\u5FC3: ${heat}/100 ${heat >= 58 && heat <= 88 ? "[\u2605\u6052\u6E29\u8D85\u9891-2\u5E27\u6FC0\u6D3B!]" : heat > 88 ? "[\u7A33\u6001\u5FAE\u6CC4\u4E2D]" : "[\u6821\u51C6\u5347\u6E29\u4E2D]"} \xB7 \u68F1\u955C\u65F6\u7A7A\u754C: ${(c.timeDilationTicks || 0) > 0 ? `${(c.timeDilationTicks / 25).toFixed(1)}s` : "\u5F85\u5C55\u5F00"}`;
+        }
       } else if (mk === "zealot_penitent") {
         const rage = c.penitentRage || 0;
-        stateHtml = `\u{1F4A2} \u82E6\u4FEE\u6012\u6C14: ${rage}/100 ${rage >= 55 ? "[\u2605\u5148\u7956\u65AD\u5934\u5904\u51B3\u5C31\u7EEA!]" : "[\u524D\u6392\u6325\u780D\u6512\u6012]"} \xB7 \u6218\u543C\u8840\u76FE: ${c.hero.absorbShield || 0} (${docNow === "B" ? "\u71C3\u8840\u72C2\u66B4\u7834\u514D" : "\u53CC\u5203\u65CB\u98CE\u6316\u5C38"})`;
+        const dwTag = heroStats.dual_wield_active ? "\u2605\u53CC\u6301\u5408\u51FB\u6FC0\u6D3B" : docNow === "B" ? "\u71C3\u8840\u72C2\u66B4\u7834\u514D" : "\u53CC\u5203\u65CB\u98CE\u6316\u5C38";
+        stateHtml = `\u{1F4A2} \u82E6\u4FEE\u6012\u6C14: ${rage}/100 ${rage >= 55 ? "[\u2605\u5148\u7956\u65AD\u5934\u5904\u51B3\u5C31\u7EEA!]" : "[\u524D\u6392\u6325\u780D\u6512\u6012]"} \xB7 \u6218\u543C\u8840\u76FE: ${c.hero.absorbShield || 0} (${dwTag})`;
       } else if (mk === "holy_crusader") {
         const hamInfo = docNow === "B" ? `\u524D\u6392\u5FC5\u4E2D\u76FE\u51FB\u8FDE\u6BB5: ${cr?.smiteCounter || 0}/3` : `\u87BA\u65CB\u795D\u9524\u5728\u573A: ${cr ? cr.orbitingHammers || 0 : 0}\u67C4`;
         stateHtml = `\u271D \u795E\u5723\u4FE1\u5FF5\u76FE: ${(c.holyShieldBuffTicks || 0) > 0 ? `${(c.holyShieldBuffTicks / 25).toFixed(1)}s` : "\u5F85\u4E3E\u76FE"} \xB7 ${hamInfo} \xB7 \u5949\u732E\u5723\u706B: ${(c.consecrationTicks || 0) > 0 ? `${(c.consecrationTicks / 25).toFixed(1)}s` : "\u5F85\u94FA\u8BBE"}`;
@@ -40074,9 +40387,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const setTagAlt = Game.activeWeaponSet === 2 ? "I\u5957\u540E\u53F0" : "II\u5957\u6218\u543C/\u5907\u7528";
     const slotNames = {
       weapon: `\u4E3B\u624B\u6B66\u5668 [${setTagCur}]`,
-      shield: `\u526F\u624B\u62A4\u5177 [${setTagCur}]`,
+      shield: Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === "weapon" ? `${CLAW_BASE_IDS.includes(Game.equipped.shield.baseId) ? "\u526F\u624B\u53CC\u722A" : "\u526F\u624B\u53CC\u6301"} [${setTagCur}]` : `\u526F\u624B\u62A4\u5177 [${setTagCur}]`,
       alt_weapon: `II\u5957\u526F\u6B66 [${setTagAlt}]`,
-      alt_shield: `II\u5957\u526F\u76FE [${setTagAlt}]`,
+      alt_shield: Game.equipped.alt_shield && BASES[Game.equipped.alt_shield.baseId]?.slot === "weapon" ? `II\u5957\u53CC\u6301 [${setTagAlt}]` : `II\u5957\u526F\u76FE [${setTagAlt}]`,
       helm: "\u5934\u76D4 / \u5934\u73AF",
       armor: "\u80F8\u7532",
       amulet: "\u9879\u94FE",
@@ -40535,7 +40848,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           actions.push(`<button type="button" data-act="equip" class="insp-act-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-800 hover:bg-amber-700 text-amber-100">${base.slot.startsWith("merc_") ? `\u7ED9\u3010${getActiveMercSpec().shortTab}\u3011\u7A7F\u6234` : "\u4E3B\u89D2\u7A7F\u6234"}</button>`);
         }
         if (CLAW_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.getActiveSlot()?.primaryMastery === "shadow_assassin") {
-          actions.push(`<button type="button" data-act="equip_offhand_claw" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-teal-900/90 hover:bg-teal-800 border border-teal-400/70 text-teal-100" title="\u591C\u5E37\u523A\u5BA2\u4E13\u5C5E\u7279\u6743\uFF1A\u5C06\u7B2C\u4E8C\u628A\u523A\u5BA2\u8155\u722A\u88C5\u5907\u81F3\u526F\u624B\u69FD\u7EC4\u6210\u53CC\u6301\u53CC\u722A\uFF08\u652F\u6301\u53CC\u6301\u9A6C\u8D5B\u514B85%+\u65E0\u76F8\u4FDD\u7403\uFF01\uFF09">\u{1F5E1} \u88C5\u5907\u526F\u624B\u53CC\u722A</button>`);
+          actions.push(`<button type="button" data-act="equip_offhand_claw" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-teal-900/90 hover:bg-teal-800 border border-teal-400/70 text-teal-100" title="\u591C\u5E37\u523A\u5BA2\u4E13\u5C5E\u7279\u6743\uFF1A\u5C06\u7B2C\u4E8C\u628A\u523A\u5BA2\u8155\u722A\u88C5\u5907\u81F3\u526F\u624B\u69FD\u7EC4\u6210\u53CC\u6301\u53CC\u722A\uFF08\u4EAB\u526F\u722A55%\u767D\u5B57\u5408\u51FB + 16%\u653B\u901F + 44%~60%\u5341\u5B57\u53CC\u722A\u683C\u6321\uFF01\uFF09">\u{1F5E1} \u88C5\u5907\u526F\u624B\u53CC\u722A</button>`);
+        } else if (WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.getActiveSlot()?.primaryMastery === "zealot_penitent") {
+          actions.push(`<button type="button" data-act="equip_offhand_dual" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-orange-900/90 hover:bg-orange-800 border border-amber-400/75 text-amber-100" title="\u8346\u68D8\u82E6\u4FEE\u8005(\u4E9A\u745E\u7279\u72C2\u6218)\u4E13\u5C5E\u7279\u6743\uFF1A\u5C06\u5355\u624B\u5251/\u8FDE\u67B7/\u5DE8\u795E\u4E4B\u5203\u88C5\u5907\u81F3\u526F\u624B\u69FD\u7EC4\u6210\u53CC\u6301\uFF08\u4EAB\u526F\u624B55%\u767D\u5B57\u5408\u51FB + 20%\u72C2\u4E71\u653B\u901F + 28%~42%\u53CC\u5203\u62DB\u67B6\uFF01\uFF09">\u2694 \u88C5\u5907\u526F\u624B\u53CC\u6301</button>`);
         }
         if (base.slot === "weapon" || base.slot === "shield") {
           actions.push(`<button type="button" data-act="equip_alt_swap" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-950/90 hover:bg-amber-900 border border-amber-500/60 text-amber-200" title="\u653E\u5165\u540E\u53F0\u526F\u624B\u5957\u88C5\u680F\uFF08\u82E5\u653E\u5165\u6218\u4E89\u53EC\u5524CTA+\u7CBE\u795E\u76FE\uFF0C\u65E0\u9700\u5207\u67AA\u5373\u53EF\u5E38\u9A7B\u751F\u6548\u6218\u6597\u4F53\u5236BO\uFF01\uFF09">\u6302\u5165\u526F\u624BII\u680F(CTA)</button>`);

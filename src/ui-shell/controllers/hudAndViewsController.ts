@@ -18,7 +18,7 @@ import {
   getActiveMasteryKit, getDynamicGambitLabel, calcMasteryActionFrames,
   getMobilityProfile, isItemIndestructible, getUsedSocketCount,
   resolveSocketedJewelLabel, formatAllowedClassesLabel, getItemAllowedClasses,
-  CLAW_BASE_IDS, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
+  CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid
@@ -251,7 +251,7 @@ export function renderBattleDynamic() {
     </div>
     <div>
       <div class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[10px] text-stone-400 mono-num mb-0.5">
-        <span>防御 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (闪避${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` · 格挡${heroStats.shield_block_pct}%` : ''} · 物免${heroStats.damage_reduced_pct || 0}%)</span>
+        <span>防御 <strong class="text-stone-200">${heroStats.total_defense || 350}</strong> (闪避${heroStats.est_evade_pct || 18}%${heroStats.shield_block_pct ? ` · 盾格挡${heroStats.shield_block_pct}%` : (heroStats.weapon_block_pct ? ` · <strong class="text-amber-200">${heroStats.dual_wield_mode === 'dual_claw' ? '双爪格挡' : '双刃招架'}${heroStats.weapon_block_pct}%</strong>` : '')} · 物免${heroStats.damage_reduced_pct || 0}%)</span>
         <span>
           <span class="${heroStats.lightning_resist < 25 ? 'text-red-400 font-bold' : 'text-sky-300'}">电${heroStats.lightning_resist}%</span> ·
           <span class="${heroStats.fire_resist < 25 ? 'text-red-400 font-bold' : 'text-orange-300'}">火${heroStats.fire_resist}%</span> ·
@@ -276,10 +276,15 @@ export function renderBattleDynamic() {
         stateHtml = `☠ 蚀骨毒瘴: ${pCnt}敌 · 白骨护盾: ${c.hero.absorbShield || 0} · 舞台骸骨: ${cr ? (cr.corpsesOnStage || 0) : 0}具 (${docNow === 'B' ? '瘟疫连环尸爆' : '纯魔骨矛构装'})`;
       } else if (mk === 'horadric_arcanist') {
         const heat = cr ? (cr.arcaneHeat || 20) : 20;
-        stateHtml = `🔥 奥术炉温: ${heat}/100 ${heat >= 72 ? '[★满载可放以太泄压炮!]' : (heat >= 60 ? '[超频-2帧激活]' : '[攒热中]')} · 时空结界: ${(c.timeDilationTicks || 0) > 0 ? `${(c.timeDilationTicks / 25).toFixed(1)}s` : '待展开'}`;
+        if (docNow === 'B') {
+          stateHtml = `🔥 奇点熔炉蓄热: ${heat}/100 ${heat >= 80 ? '[★沸点可爆超新星奇点熔毁!]' : (heat >= 75 ? '[沸腾加速-1帧]' : '[聚怪猛灌炉温]')} · 引力折跃盾: ${(c.gravityWardTicks || 0) > 0 ? `${(c.gravityWardTicks / 25).toFixed(1)}s(+15%减伤)` : '待展开'}`;
+        } else {
+          stateHtml = `❄️✦ 星轨恒温炉心: ${heat}/100 ${(heat >= 58 && heat <= 88) ? '[★恒温超频-2帧激活!]' : (heat > 88 ? '[稳态微泄中]' : '[校准升温中]')} · 棱镜时空界: ${(c.timeDilationTicks || 0) > 0 ? `${(c.timeDilationTicks / 25).toFixed(1)}s` : '待展开'}`;
+        }
       } else if (mk === 'zealot_penitent') {
         const rage = c.penitentRage || 0;
-        stateHtml = `💢 苦修怒气: ${rage}/100 ${rage >= 55 ? '[★先祖断头处决就绪!]' : '[前排挥砍攒怒]'} · 战吼血盾: ${c.hero.absorbShield || 0} (${docNow === 'B' ? '燃血狂暴破免' : '双刃旋风挖尸'})`;
+        const dwTag = heroStats.dual_wield_active ? '★双持合击激活' : (docNow === 'B' ? '燃血狂暴破免' : '双刃旋风挖尸');
+        stateHtml = `💢 苦修怒气: ${rage}/100 ${rage >= 55 ? '[★先祖断头处决就绪!]' : '[前排挥砍攒怒]'} · 战吼血盾: ${c.hero.absorbShield || 0} (${dwTag})`;
       } else if (mk === 'holy_crusader') {
         const hamInfo = docNow === 'B'
           ? `前排必中盾击连段: ${(cr?.smiteCounter || 0)}/3`
@@ -447,9 +452,13 @@ export function renderInventoryView() {
   const setTagAlt = Game.activeWeaponSet === 2 ? 'I套后台' : 'II套战吼/备用';
   const slotNames = {
     weapon: `主手武器 [${setTagCur}]`,
-    shield: `副手护具 [${setTagCur}]`,
+    shield: (Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === 'weapon')
+      ? `${CLAW_BASE_IDS.includes(Game.equipped.shield.baseId) ? '副手双爪' : '副手双持'} [${setTagCur}]`
+      : `副手护具 [${setTagCur}]`,
     alt_weapon: `II套副武 [${setTagAlt}]`,
-    alt_shield: `II套副盾 [${setTagAlt}]`,
+    alt_shield: (Game.equipped.alt_shield && BASES[Game.equipped.alt_shield.baseId]?.slot === 'weapon')
+      ? `II套双持 [${setTagAlt}]`
+      : `II套副盾 [${setTagAlt}]`,
     helm: '头盔 / 头环',
     armor: '胸甲',
     amulet: '项链',
@@ -948,7 +957,9 @@ export function renderItemInspector() {
         actions.push(`<button type="button" data-act="equip" class="insp-act-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-800 hover:bg-amber-700 text-amber-100">${base.slot.startsWith('merc_') ? `给【${getActiveMercSpec().shortTab}】穿戴` : '主角穿戴'}</button>`);
       }
       if (CLAW_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.getActiveSlot()?.primaryMastery === 'shadow_assassin') {
-        actions.push(`<button type="button" data-act="equip_offhand_claw" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-teal-900/90 hover:bg-teal-800 border border-teal-400/70 text-teal-100" title="夜帷刺客专属特权：将第二把刺客腕爪装备至副手槽组成双持双爪（支持双持马赛克85%+无相保球！）">🗡 装备副手双爪</button>`);
+        actions.push(`<button type="button" data-act="equip_offhand_claw" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-teal-900/90 hover:bg-teal-800 border border-teal-400/70 text-teal-100" title="夜帷刺客专属特权：将第二把刺客腕爪装备至副手槽组成双持双爪（享副爪55%白字合击 + 16%攻速 + 44%~60%十字双爪格挡！）">🗡 装备副手双爪</button>`);
+      } else if (WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId) && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.getActiveSlot()?.primaryMastery === 'zealot_penitent') {
+        actions.push(`<button type="button" data-act="equip_offhand_dual" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-orange-900/90 hover:bg-orange-800 border border-amber-400/75 text-amber-100" title="荆棘苦修者(亚瑞特狂战)专属特权：将单手剑/连枷/巨神之刃装备至副手槽组成双持（享副手55%白字合击 + 20%狂乱攻速 + 28%~42%双刃招架！）">⚔ 装备副手双持</button>`);
       }
       if (base.slot === 'weapon' || base.slot === 'shield') {
         actions.push(`<button type="button" data-act="equip_alt_swap" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-950/90 hover:bg-amber-900 border border-amber-500/60 text-amber-200" title="放入后台副手套装栏（若放入战争召唤CTA+精神盾，无需切枪即可常驻生效战斗体制BO！）">挂入副手II栏(CTA)</button>`);

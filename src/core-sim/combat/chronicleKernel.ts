@@ -631,6 +631,7 @@ export const ChronicleRuntime: any = {
       c.dualAoeZoneTicks = 0;
       c.dualAoeZoneDmg = 0;
       c.timeDilationTicks = 0;
+      c.gravityWardTicks = 0;
       c.arrowRainTicks = 0;
       c.innerSightTicks = 0;
       c.fadeBuffTicks = 0;
@@ -951,8 +952,15 @@ export const ChronicleRuntime: any = {
       st.expedition_streak_mf = streakMf;
     }
     // 70/30 六大专精与破格特权属性修正
-    if (sl.primaryMastery === 'horadric_arcanist' && this.arcaneHeat >= 60 && this.arcaneHeat <= 88) {
-      st.faster_cast_rate += 35; // 热量超频区间等效提速 2 帧
+    if (sl.primaryMastery === 'horadric_arcanist') {
+      const arcDocNow = getActiveDoctrineCode(sl);
+      if (arcDocNow !== 'B' && this.arcaneHeat >= 58 && this.arcaneHeat <= 88) {
+        st.faster_cast_rate += 35; // 路线A恒温超频区间常驻等效提速 2 帧 + 额外破界暴击穿透
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + 14;
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + 10;
+      } else if (arcDocNow === 'B' && this.arcaneHeat >= 75) {
+        st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + 28; // 路线B熔炉沸腾期额外爆发增幅
+      }
     }
     if (sl.primaryMastery === 'storm_sorcery' && sl.secondaryMastery === 'horadric_arcanist') {
       st.faster_cast_rate += 18;
@@ -1049,6 +1057,7 @@ export const ChronicleRuntime: any = {
       }
     }
     if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
+    if ((c.gravityWardTicks || 0) > 0) c.gravityWardTicks -= 1;
     if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
     if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
     if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
@@ -1107,26 +1116,47 @@ export const ChronicleRuntime: any = {
         if (c.tick % 5 === 0) damageEnemy(em, em.bleedDotDmg || Math.max(12, Math.round(120 * pScale)), heroStats);
       }
     }
-    // 奥术热量与苦修狂怒动态脉动
+    // 司辰秘术师 A/B 差异化炉温状态机：路线A恒温稳态锁驻 [58..88] vs 路线B蓄热冲顶 96° 自动超新星熔毁！
     if (sl.primaryMastery === 'horadric_arcanist') {
+      const arcDocLive = getActiveDoctrineCode(sl);
       if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
-        this.arcaneHeat = Math.min(100, this.arcaneHeat + 9);
-        if (this.arcaneHeat >= 94) {
+        const curSkKind = Game.combat.hero.skillKind || 'light_bolt';
+        const heatAdd = arcDocLive === 'B'
+          ? (curSkKind === 'static_field' ? 0 : 7)
+          : (curSkKind === 'static_field' || curSkKind === 'curse_lr' ? 0 : (curSkKind === 'chain_light' ? 7 : 6));
+        this.arcaneHeat = Math.min(100, this.arcaneHeat + heatAdd);
+        if (arcDocLive !== 'B' && this.arcaneHeat >= 94) {
+          // 路线A恒温调速阀：即使关闭泄压Gambit，触顶亦稳态微调回 64° 恒温带，确保减2帧激光永不断档！
+          this.arcaneHeat = 64;
+          const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
+          const prismPulse = Math.max(28, Math.round(780 * pScale * ocMult));
+          for (const e of aliveEnemies) damageEnemy(e, prismPulse, heroStats);
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pops.push({ text: '❄️星轨恒温泄流(稳守64°)!', x: 7.2, lane: 0, color: '#38bdf8', ttl: 22 });
+          }
+        } else if (arcDocLive === 'B' && this.arcaneHeat >= 94) {
           const preserveHeatPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
           const keepOverclock = preserveHeatPct > 0 && Math.random() * 100 < preserveHeatPct;
           this.arcaneHeat = keepOverclock ? 64 : 22;
-          if (keepOverclock && typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: '★无相稳态余温!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
-          }
-          const docMult = getActiveDoctrineCode(sl) === 'B' ? 1.65 : 1.0;
           const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
-          const starDmg = Math.max(32, Math.round(1150 * pScale * docMult * ocMult));
-          for (const e of aliveEnemies) damageEnemy(e, starDmg, heroStats);
-          if (typeof StageBridge !== 'undefined') { StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 92, maxAge: 22, rotSpeed: 0.22 }); StageBridge.pushBurstFx('vfx_meteor_fireball', 8.4, 0, { size: 72, maxAge: 18 }); }
-          pushLog(`司辰秘术师【奥术过载倾泻】：触发全屏星落坍缩 (${starDmg} 范围奥术伤) 并重置热量槽！`, 'text-fuchsia-300 font-bold');
+          const starDmg = Math.max(48, Math.round(1920 * pScale * ocMult));
+          for (const e of aliveEnemies) {
+            e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.30);
+            damageEnemy(e, starDmg, heroStats);
+          }
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 96, maxAge: 22, rotSpeed: -0.25 });
+            StageBridge.pushBurstFx('vfx_meteor_fireball', 7.7, 1, { size: 88, maxAge: 20 });
+          }
+          pushLog(`司辰秘术师【奇点极限过载】：熔炉冲破临界点引发超新星坍缩 (${starDmg} 全屏火物伤)！`, 'text-orange-300 font-bold');
         }
-      } else if (Game.combat.tick % 12 === 0) {
-        this.arcaneHeat = Math.max(15, this.arcaneHeat - 2);
+      } else if (Game.combat.tick % 14 === 0) {
+        if (arcDocLive !== 'B' && this.arcaneHeat >= 60 && this.arcaneHeat <= 74) {
+          // 路线A恒温惯性：处于黄金温区中心时缓慢保温，减少无谓掉温
+          this.arcaneHeat = Math.max(58, this.arcaneHeat - 1);
+        } else {
+          this.arcaneHeat = Math.max(18, this.arcaneHeat - 2);
+        }
       }
     }
     // 死灵钢铁石魔独立攻击帧
@@ -1795,6 +1825,23 @@ export const ChronicleRuntime: any = {
       }
       SoundFx.socketClink();
       return true;
+    }
+    // 夜帷刺客【十字双爪武器格挡 (Weapon Block)】与荆棘苦修者【亚瑞特双刃招架】：真实读取双持状态！
+    const liveHeroSt = getHeroAggregatedStats();
+    const wepBlkPct = liveHeroSt.weapon_block_pct || 0;
+    if (wepBlkPct > 0 && !enemy.isUber) {
+      const canParryThis = liveHeroSt.dual_wield_mode === 'dual_claw' || !enemy.bypassDef;
+      if (canParryThis && Math.random() * 100 < wepBlkPct * 0.72) {
+        this._lastDefenseWasBlock = true;
+        if (liveHeroSt.dual_wield_mode === 'dual_claw') {
+          StageBridge.pops.push({ text: '🗡十字双爪格挡!', x: popHeroX, lane: 1, color: '#5eead4', ttl: 19 });
+        } else {
+          if (Game.combat) Game.combat.penitentRage = Math.min(100, (Game.combat.penitentRage || 0) + 8);
+          StageBridge.pops.push({ text: '⚔双刃招架+8怒!', x: popHeroX, lane: 1, color: '#fbbf24', ttl: 19 });
+        }
+        SoundFx.socketClink();
+        return true;
+      }
     }
     // 朔风游侠【闪避三连 (Dodge/Avoid/Evade)】：无硬直灵巧侧闪，不断施法/拉弓前摇！
     const dodgePct = sl.primaryMastery === 'valkyrie_ranger' ? 38 : (sl.secondaryMastery === 'valkyrie_ranger' ? 18 : 0);
@@ -2622,9 +2669,13 @@ export const ChronicleRuntime: any = {
         eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
       } else if (pri === 'zealot_penitent') {
         eqWep = mkGriefPhaseBlade();
-        eqShield = createRareItem('penitent_chainblade', 85, true, 4);
-        // 若副手槽为 shield 则配暴风/精神盾
-        eqShield = mkSpiritMonarch();
+        const offChainblade = createRareItem('penitent_chainblade', 85, true, 4);
+        offChainblade.reqStrOverride = 65;
+        offChainblade.reqDexOverride = 65;
+        eqShield = offChainblade;
+        // 备用精神统盾放入同域公共箱，方便随时切路线B持盾或双手重击
+        const backupShield = mkSpiritMonarch();
+        this.registerLedgerItem(backupShield, rKey, `shared:${rKey}:stash`);
         eqHelm = mkUniqOrRare('uniq_guillaume', 'corona', 1);
       } else if (pri === 'primal_druid') {
         eqWep = mkHotoFlail();

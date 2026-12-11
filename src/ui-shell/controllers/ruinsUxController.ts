@@ -6,7 +6,7 @@ import { h, renderToString } from '../jsx-runtime';
 import { MercEquipDiffCard } from '../components/MercEquipDiffCard';
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, HORADRIC_JEWELS, JEWEL_MAP,
-  formatStatLine, matchesRunewordBase
+  CLAW_BASE_IDS, isOffhandDualWieldEligible, formatStatLine, matchesRunewordBase
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
@@ -383,11 +383,17 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       return `<div class="mt-2 px-2.5 py-1.5 bg-[#141210] border border-[#332b22] text-[11px] mono-num space-y-1.5 text-left">${blocks.join('<div class="border-t border-stone-800/80 pt-1"></div>')}</div>`;
     }
 
-    // 3) 主角常规部位对比 + 若该装备同时可授予当前契约随从（武器/头盔/胸甲），同步附上随从新旧装备完整对比！
+    // 3) 主角常规部位对比（若为刺客双爪或苦修狂战双持武器，同步展示副手双持槽对比！）+ 可授予随从时附上紧凑版随从对比
     const heroDiffHtml = this.buildHeroSingleSlotDiffCard(item, slot, '主角同部位已穿戴');
+    const activeSl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    const activePri = activeSl ? activeSl.primaryMastery : '';
+    const canOffhandDw = slot === 'weapon' && isOffhandDualWieldEligible(item.baseId, activePri);
+    const offhandDiffHtml = canOffhandDw
+      ? this.buildHeroSingleSlotDiffCard(item, 'shield', CLAW_BASE_IDS.includes(item.baseId) ? '副手双爪槽在穿' : '副手双持槽在穿')
+      : '';
     const mercTargetSlot = typeof getMercTargetSlotForHeroGear === 'function' ? getMercTargetSlotForHeroGear(item) : null;
     const mercDiffHtml = mercTargetSlot ? this.buildMercEquipDiffHtml(item, mercTargetSlot, '授予随从换装对比') : '';
-    return heroDiffHtml + mercDiffHtml;
+    return heroDiffHtml + offhandDiffHtml + mercDiffHtml;
   },
 
   // 核心交互升级：在装备详情框内直接渲染【主角/随从新旧换装对比 + 原地上下文智能铁匠台】（无需跳转赫拉迪姆工坊页！）

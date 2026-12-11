@@ -28,7 +28,7 @@
       "orderTitle": "赫拉迪姆隐修院",
       "defaultHero": "瑟琳娜",
       "color": "text-fuchsia-300",
-      "priv": "奥术热量槽 [60..88] 超频减2帧 + FCR折算延迟"
+      "priv": "路线A恒温[58..88]常驻减2帧星霜射线 vs 路线B蓄热80°+引力聚怪超新星熔毁"
     },
     "zealot_penitent": {
       "name": "荆棘苦修者",
@@ -38,7 +38,7 @@
       "orderTitle": "亚瑞特苦行铁律",
       "defaultHero": "科力克",
       "color": "text-orange-300",
-      "priv": "0蓝耗狂怒攻速 + 战后剖尸圣礼无视NoDrop双抽TC"
+      "priv": "亚瑞特双持单手/巨神剑(+20%攻速/双刃招架) + 0蓝狂怒 + 剖尸无视NoDrop双抽TC"
     },
     "holy_crusader": {
       "name": "圣堂裁决官",
@@ -58,7 +58,7 @@
       "orderTitle": "费斯杰利猎法司",
       "defaultHero": "娜塔亚",
       "color": "text-teal-300",
-      "priv": "三球武学聚气连段 + 5座雷光/亡者尸爆哨卫(召唤物0反伤) + 影散60%物免上限"
+      "priv": "双爪双持(十字爪格挡44%~60%+双爪合击) + 三球武学/5座雷光哨卫 + 影散60%物免上限"
     },
     "valkyrie_ranger": {
       "name": "朔风游侠",
@@ -97,11 +97,12 @@
       "selfResKey": "poison_resist"
     },
     "horadric_arcanist": {
-      "elem": "fire",
-      "shortRes": "火",
-      "fullRes": "奥术烈焰",
-      "sunderTag": "破火奥板",
-      "selfResKey": "fire_resist"
+      "elem": "magic",
+      "altElem": "cold",
+      "shortRes": "魔冰",
+      "fullRes": "星轨棱镜(纯魔+星霜射线)",
+      "sunderTag": "破魔冰板",
+      "selfResKey": "cold_resist"
     },
     "zealot_penitent": {
       "elem": "phys",
@@ -1023,44 +1024,44 @@
       }
     },
     "horadric_arcanist": {
-      "kitTitle": "司辰秘术师 · 控温泄压",
-      "archetypeTag": "时空缓速 · 攒热Builder → 满载泄压Spender",
-      "fxStyle": "arcane_helix",
-      "fxColor": "#e879f9",
-      "fxCore": "#fef08a",
+      "kitTitle": "星轨棱镜 · 恒温超频",
+      "archetypeTag": "恒温[58..88]常驻减2帧 · 微泄稳态激光 · 叠层破界融王射线",
+      "fxStyle": "arcane_prism_beam",
+      "fxColor": "#38bdf8",
+      "fxCore": "#f0abfc",
       "isMartial": false,
       "skills": {
         "curse_lr": {
-          "name": "时间膨胀结界",
-          "role": "时空力场·全局慢动作",
+          "name": "时间膨胀棱镜界",
+          "role": "时空缓速·一键锁入68°恒温带",
           "mana": 18,
-          "log": "展开赫拉迪姆【时间膨胀结界】：全场恶魔陷入时空慢动作 (-32%攻速)，奥术炉心进入超频态！",
-          "gambit": "时间膨胀结界未覆盖时 → 展开【时间膨胀结界】令全场恶魔攻速迟缓32%"
+          "log": "展开赫拉迪姆【时间膨胀棱镜界】：全场恶魔陷入时空慢动作 (-32%攻速)，并将星轨炉心直接校准锁入 68° 黄金超频带！",
+          "gambit": "时间膨胀棱镜界未覆盖时 → 展开【时间膨胀棱镜界】缓速敌群32%并锁入68°恒温减2帧带"
         },
         "static_field": {
-          "name": "以太满载泄压炮",
-          "role": "泄热终结·必暴破抗",
+          "name": "星轨稳态折射炮",
+          "role": "微泄20热不断档·必暴贯通激光",
           "mana": 10,
-          "gambit": "奥术炉温 ≥ 72 高热态时 → 倾泻42点炉温轰出【以太满载泄压炮】必暴破抗并回蓝"
+          "gambit": "炉温 ≥ 82 逼近过热时 → 微泄20炉温稳守 [58..88] 超频带，轰出【星轨稳态折射炮】必暴破抗并回蓝"
         },
         "chain_light": {
           "name": "秘法星轨奔流",
-          "mana": 24,
+          "mana": 22,
           "aoeRange": [
-            230,
-            570
+            235,
+            575
           ],
-          "gambit": "存活敌人数 ≥ 阈值时 → 倾泻【秘法星轨奔流】高频攒热扫荡 (+12热量)"
+          "gambit": "存活敌人数 ≥ 阈值时 → 倾泻【秘法星轨奔流】青紫星霜双螺旋高频扫荡 (+7温和控温)"
         },
         "light_bolt": {
-          "name": "赫拉迪姆奥术弹",
-          "mana": 15,
-          "fallback": "奥术微光",
+          "name": "赫拉迪姆破界射线",
+          "mana": 14,
+          "fallback": "星轨微光束",
           "singleRange": [
-            350,
-            890
+            365,
+            910
           ],
-          "gambit": "单体目标 → 凝聚【赫拉迪姆奥术弹】精准控温轰击 (+9热量)"
+          "gambit": "单体目标 → 持续聚焦【赫拉迪姆破界射线】连续照射叠乘最高+70%融王穿透 (+6温和控温)"
         }
       }
     },
@@ -1375,44 +1376,59 @@
     },
     "horadric_arcanist": {
       "A": {
-        "title": "路线A · 星轨超频派",
-        "tag": "恒温[60..88] · 减2帧极速",
-        "desc": "精准控温维持 [60..88] 超频区间直减 2 帧施法周期，倾泻高频双螺旋星轨。"
+        "title": "路线A · 星轨棱镜超频",
+        "shortTitle": "星轨棱镜",
+        "tag": "✦❄️纯魔星霜 · 恒温[58..88]常驻-2帧+叠层射线",
+        "desc": "精密控温常驻 [58..88] 黄金超频带直减 2 帧施法周期(最低7帧)，微泄20热永不断档，高频倾泻青紫双螺旋与最高+70%叠层破界射线！"
       },
       "B": {
-        "title": "路线B · 奇点熔炉派",
-        "tag": "奥火双范围 · 黑洞拉条+坍缩裂变阵",
-        "desc": "双范围引力轮转：每3.4s展开全场【星辰坍缩裂变阵】注入炉温并附加奥术易伤，配合高频【视界引力黑洞】拉条急充星落核爆！",
+        "title": "路线B · 奇点熔炉核爆",
+        "shortTitle": "奇点熔炉",
+        "tag": "🔥⚔烈焰引力碾压 · 蓄热80°+超新星坍缩核爆",
+        "desc": "摒弃恒温控速，改走暴力蓄热引力坍缩！引力护盾聚怪碎甲+黑洞与坍缩阵猛灌炉温，冲上80°引爆【超新星奇点熔毁】附压碎重创与熔火盾！",
         "overrideKit": {
-          "kitTitle": "奇点熔炉 · 双范围坍缩",
-          "fxStyle": "arcane_helix",
-          "fxColor": "#c084fc",
+          "kitTitle": "奇点熔炉 · 引力核爆",
+          "fxStyle": "arcane_singularity_furnace",
+          "fxColor": "#f97316",
           "fxCore": "#fde047",
           "isMartial": false,
           "isDualAoeRoute": true,
+          "util0": {
+            "name": "引力折跃坍缩盾",
+            "role": "视界偏折盾·聚怪碎甲+猛灌22热",
+            "mana": 18,
+            "log": "展开【引力折跃坍缩盾】：凝结事件视界偏折护盾，强行拖拽聚拢敌群 (-35%火/物抗) 并猛灌 +22 熔炉热量！",
+            "gambit": "引力折跃护盾未覆盖时 → 展开【引力折跃坍缩盾】获视界吸收盾、聚怪碎甲并猛灌+22炉温"
+          },
+          "util1": {
+            "name": "超新星奇点熔毁",
+            "role": "炉温≥80核爆·火物压碎+熔火盾",
+            "mana": 14,
+            "gambit": "熔炉热量蓄满 ≥ 80 沸点时 → 倾泻全部炉温引爆【超新星奇点熔毁】全屏火物核爆+压碎削血+凝结熔火盾"
+          },
           "aoe": {
             "name": "视界引力黑洞",
             "mana": 24,
             "aoeRange": [
-              275,
-              595
+              280,
+              605
             ],
-            "gambit": "高频范围主攻（坍缩阵冷却期全覆盖）→ 坍缩【视界引力黑洞】全场倒推行动条并急充炉温核爆"
+            "gambit": "高频引力聚怪（坍缩阵冷却期全覆盖）→ 坍缩【视界引力黑洞】强力拖拽推条并急充+18炉温"
           },
           "single": {
             "name": "星辰坍缩裂变阵",
             "mana": 18,
-            "fallback": "以太脉冲",
+            "fallback": "日冕引力波",
             "isTacticalAoe": true,
             "cdTicks": 85,
             "zoneTicks": 90,
             "zoneKind": "arc_collapse",
-            "procElem": "magic",
+            "procElem": "fire_phys_low",
             "singleRange": [
-              205,
-              455
+              210,
+              465
             ],
-            "gambit": "周期范围破界（3.4s冷却就绪时优先展开）→ 引爆【星辰坍缩裂变阵】全场纯魔震波推条并注入+12炉温"
+            "gambit": "周期日冕重力场（3.4s冷却就绪时优先展开）→ 铺设【星辰坍缩裂变阵】烈焰+引力物理取低抗碾压并灌注+16炉温"
           }
         }
       }
@@ -1688,18 +1704,18 @@
     },
     "horadric_arcanist": {
       "A": {
-        "dmgTag": "🔥✦ 奥术烈焰魔法",
-        "cls": "border-fuchsia-400/75 bg-purple-950/85 text-fuchsia-200",
-        "pattern": "范围奔流 + 单体控温",
+        "dmgTag": "✦❄️ 纯魔法 + 星霜棱镜射线",
+        "cls": "border-sky-400/75 bg-indigo-950/85 text-sky-200",
+        "pattern": "恒温-2帧奔流 + 叠层融王射线",
         "isDualAoe": false,
-        "scaling": "吃：+技能等级 · FCR施法档([60..88]超频直减2帧) · 奥术超频% · -%敌抗 · ★元素超载(×1.38)"
+        "scaling": "吃：+技能等级 · FCR施法档(恒温[58..88]常驻直减2帧至7帧!) · 奥术超频% · -%敌魔/冰抗 · ★元素超载 ｜ 破界射线连射首领最高+70%"
       },
       "B": {
-        "dmgTag": "✦🔥 奥火 + 纯魔混伤",
-        "cls": "border-purple-400/80 bg-fuchsia-950/85 text-purple-200",
-        "pattern": "★双范围引力轮转",
+        "dmgTag": "🔥⚔ 熔炉烈焰 + 引力物理碾压",
+        "cls": "border-orange-400/80 bg-rose-950/85 text-amber-200",
+        "pattern": "★双范围聚怪蓄热 → 超新星核爆",
         "isDualAoe": true,
-        "scaling": "吃：+技能等级 · FCR施法档 · 奥术超频% · -%敌抗 · ★元素超载(×1.38) ｜ 引力黑洞拉条+3.4s星辰坍缩阵急充星落核爆"
+        "scaling": "吃：+技能等级 · FCR施法档 · 奥术超频% · -%敌火/物抗 · ★元素超载 ｜ 黑洞+坍缩阵猛灌80°+炉温引爆【超新星奇点熔毁】附压碎%HP与熔火盾"
       }
     },
     "zealot_penitent": {
@@ -1708,7 +1724,7 @@
         "cls": "border-amber-500/75 bg-stone-900/95 text-amber-200",
         "pattern": "范围旋风 + 单体双刃",
         "isDualAoe": false,
-        "scaling": "吃：武器白字/悔恨平伤 · +%ED · IAS攻速 · 压碎(CB)/暴击 · 吸血 · 衰老(-50%物抗) ｜ 耗怒【断头处决】为纯魔破物免"
+        "scaling": "吃：★双持单手剑/连枷/巨神之刃(副手55%白字合击+20%双持攻速+双刃招架) · 悔恨平伤 · +%ED · IAS · 压碎(CB)/吸血 ｜ 【断头处决】纯魔破物免"
       },
       "B": {
         "dmgTag": "⚔✦ 物理 + 纯魔法混伤",
@@ -1747,7 +1763,7 @@
         "cls": "border-orange-500/80 bg-orange-950/85 text-amber-200",
         "pattern": "范围凤凰爪 + 五连龙爪终结",
         "isDualAoe": false,
-        "scaling": "吃：双爪白字+%ED · IAS攻速 · +技能等级 · 武学共鸣% · 压碎(CB)/吸血 · ★无相保球(马赛克) · -%敌火电抗"
+        "scaling": "吃：★双持刺客爪(副爪55%白字合击+16%攻速+44%~60%十字双爪格挡) · +%ED · IAS · +技能 · 武学共鸣% · 压碎(CB)/吸血 · ★双马赛克无相保球"
       }
     },
     "valkyrie_ranger": {
@@ -1904,20 +1920,20 @@
     },
     "horadric_arcanist": {
       "A": [
-        0.035,
-        0.017,
-        0.035,
-        0.017,
+        0.034,
+        0.016,
+        0.043,
+        0.02,
         0.009,
-        "恒温超频双轨平衡"
+        "恒温极速射线融王"
       ],
       "B": [
-        0.041,
-        0.019,
-        0.045,
+        0.043,
+        0.02,
+        0.044,
         0.02,
         0.01,
-        "奇点坍缩双高爆发"
+        "奇点蓄热日冕核爆"
       ]
     },
     "zealot_penitent": {
@@ -2075,12 +2091,12 @@
     },
     "horadric_arcanist": {
       "A": [
-        "fire",
-        "magic"
+        "magic",
+        "cold"
       ],
       "B": [
-        "magic",
-        "fire"
+        "fire",
+        "phys"
       ]
     },
     "zealot_penitent": {

@@ -86,7 +86,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     const attrRows = [
       { key: 'str', name: '力量 (Strength)', base: 25, add: b.str, total: st.total_strength || (25 + b.str), desc: `+0.9% ED / +2.5 护甲 · 达 156 激活【重装统御: +5%物免/+12%全抗/+5%压碎】(${st.monarch_156_unlocked ? '★已激活' : `差 ${Math.max(0, 156 - (st.total_strength || 25))}`})` },
-      { key: 'dex', name: '敏捷 (Dexterity)', base: 25, add: b.dex, total: st.total_dexterity || (25 + b.dex), desc: `+0.12%/点全系暴击 · ${isRealBlockShieldEquipped() ? `持盾格挡 ${st.shield_block_pct || 0}%/75%` : `无盾身法闪避 ${st.dex_dodge_pct || 0}%/28%`} · 达 136 激活【幻化剑圣: +15%攻速/+8%压碎/1.62×暴伤】(${st.dex_136_unlocked ? '★已激活' : `差 ${Math.max(0, 136 - (st.total_dexterity || 25))}`})` },
+      { key: 'dex', name: '敏捷 (Dexterity)', base: 25, add: b.dex, total: st.total_dexterity || (25 + b.dex), desc: `+0.12%/点全系暴击 · ${isRealBlockShieldEquipped() ? `持盾格挡 ${st.shield_block_pct || 0}%/75%` : (st.weapon_block_pct ? `${st.dual_wield_mode === 'dual_claw' ? '十字双爪格挡' : '亚瑞特双刃招架'} ${st.weapon_block_pct}% + 身法闪避 ${st.dex_dodge_pct || 0}%` : `无盾身法闪避 ${st.dex_dodge_pct || 0}%/28%`)} · 达 136 激活【幻化剑圣: +15%攻速/+8%压碎/1.62×暴伤】(${st.dex_136_unlocked ? '★已激活' : `差 ${Math.max(0, 136 - (st.total_dexterity || 25))}`})` },
       { key: 'vit', name: '体力 (Vitality)', base: 30, add: b.vit, total: st.total_vitality || (30 + b.vit), desc: `+4.5 基础生命（吃副手 CTA 与橡木智者乘算放大）· 每 10 点 +1% 打击恢复 (FHR)` },
       { key: 'ene', name: '精力 (Energy)', base: 25, add: b.ene, total: st.total_energy || (25 + b.ene), desc: `+4 法力 / 全系急速 FCR+IAS / 法伤与武学秘法附魔 · 达 120 激活【冥思护盾: +10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤】(${st.ene_120_unlocked ? '★已激活' : `差 ${Math.max(0, 120 - (st.total_energy || 25))}`})` }
     ];
@@ -117,7 +117,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">主攻动作帧:</span> <strong class="text-[#e3c678]">${curFrames} 帧 (${(25 / curFrames).toFixed(2)}/s)</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">FCR / IAS / FRW:</span> <strong class="text-stone-200">${st.faster_cast_rate || 0}% / ${st.increased_attack_speed || 0}% / ${st.faster_run_walk || 0}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">四系抗性(电火冰毒):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped() ? '盾格挡' : '身法闪避'} / 物免 / 暴击:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped() ? (st.shield_block_pct || 0) : (st.dex_dodge_pct || 0)}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
+      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped() ? '盾格挡' : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '双爪格挡' : '双刃招架') : '身法闪避')} / 物免 / 暴击:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped() ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0)}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">激活属性里程碑:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? '★156力·重装统御' : '', st.dex_136_unlocked ? '★136敏·幻化剑圣' : '', st.ene_120_unlocked ? `★120精·冥思护盾(${Math.round((st.meditation_es_ratio || 0) * 100)}%抵伤)` : ''].filter(Boolean).join(' · ') || '尚未达标 (156力 / 136敏 / 120精)'}</strong></div>
       ${(() => {
         const curDocNow = b.doctrine === 'B' ? 'B' : 'A';
@@ -390,7 +390,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const roleTags = {
       storm_sorcery: '远程高频电弧 · 极速跳帧',
       necrotic_artifice: '白骨贯穿 · 钢铁石魔构装',
-      horadric_arcanist: '热量超频 · 双螺旋星轨',
+      horadric_arcanist: 'A恒温射线 · B奇点熔炉核爆',
       zealot_penitent: '0蓝耗双斧 · 挖尸双倍掉落',
       holy_crusader: '75%满格挡 · 螺旋祝锤+盾击',
       shadow_assassin: '三球武学双爪 · 5座尸爆哨卫',
@@ -1011,7 +1011,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           title: '② 凛冬陨火女巫(B) / 圣骸炼金师(A&B) / 司辰秘术师(A&B) 标准法系表',
           statName: '快速施法 FCR',
           curVal: fcr,
-          unitHint: activePri === 'horadric_arcanist' ? '吃 FCR（司辰炉温控在 [60..88] 超频区可额外再减 2 帧，最低 7 帧！）' : '每 +1% FCR = +1 点进度',
+          unitHint: activePri === 'horadric_arcanist' ? (activeDoc === 'B' ? '吃 FCR（路线B奇点熔炉 ≥75° 沸腾加速 1 帧，满 80° 引爆超新星！）' : '吃 FCR（路线A星轨棱镜恒温 [58..88] 常驻再减 2 帧，最低 7 帧！）') : '每 +1% FCR = +1 点进度',
           gearAdvice: '双精神(+55~70% FCR)、橡树之心(+40%)、法师之拳/塔格奥手(+20%)、隐秘/蛇皮甲(+25~30%)；开荒先卡 63% (9帧)，成型必卡 105% (8帧)！',
           tiers: [[0,13],[9,12],[20,11],[37,10],[63,9],[105,8],[200,7]]
         },

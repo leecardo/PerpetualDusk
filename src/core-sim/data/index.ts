@@ -17,6 +17,16 @@ import { randInt, uid } from '../formulas/animBreakpoints';
 
 export const BASES: Record<string, any> = basesJson.BASES;
 export const CLAW_BASE_IDS: string[] = basesJson.CLAW_BASE_IDS;
+export const WARRIOR_DUAL_WIELD_BASE_IDS: string[] = (basesJson as any).WARRIOR_DUAL_WIELD_BASE_IDS || [
+  'crystal_sword', 'dimensional_blade', 'phase_blade', 'penitent_chainblade', 'colossus_blade', 'flail', 'knout'
+];
+
+export function isOffhandDualWieldEligible(baseId: string, primaryMastery: string): boolean {
+  if (!baseId) return false;
+  if (primaryMastery === 'shadow_assassin' && CLAW_BASE_IDS.includes(baseId)) return true;
+  if (primaryMastery === 'zealot_penitent' && WARRIOR_DUAL_WIELD_BASE_IDS.includes(baseId)) return true;
+  return false;
+}
 export const PELT_OR_HELM_SUBTYPES: string[] = basesJson.PELT_OR_HELM_SUBTYPES;
 export const BASE_CLASS_RESTRICTIONS: Record<string, string[]> = basesJson.BASE_CLASS_RESTRICTIONS;
 export const ITEM_CLASS_RESTRICTION_OVERRIDES: Record<string, string[] | null> = basesJson.ITEM_CLASS_RESTRICTION_OVERRIDES;
@@ -76,8 +86,8 @@ const SKILL_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> =
     static_field: (rk) => `传染持续 8 秒剧毒蚀骨 DoT（每5帧跳毒伤并锁死回血），同时凝结 ${160 + rk * 22} 点白骨吸收盾`,
   },
   horadric_arcanist: {
-    curse_lr: (rk) => `展开 ${(12 + rk * 0.4).toFixed(1)}s 时空缓速阵：全场怪物攻击读条减慢 32%，自身奥术超频 +${22 + rk}%`,
-    static_field: (rk) => `炉温 ≥72 触发：消耗42热量轰出必暴且无视50%正抗性的全屏以太洪流(倍率 +${rk * 4}%)，回蓝28%`,
+    curse_lr: (rk) => `展开 ${(12 + rk * 0.4).toFixed(1)}s 时空棱镜界：敌群攻速减慢 32%，并将炉温直接校准锁入 68° 恒温减2帧超频带(超频+${22 + rk}%)`,
+    static_field: (rk) => `炉温 ≥82 稳态触发：仅微泄20热量(不断档-2帧超频!)轰出必暴且无视50%正抗性的全排星霜棱镜激光(威力+${rk * 4}%)，回蓝24%`,
   },
   zealot_penitent: {
     curse_lr: (rk) => `0蓝战吼 ${(16 + rk * 0.5).toFixed(1)}s：临时赋予护盾生命 +${18 + rk}%、削敌物抗 -${35 + rk}% 并标记挖尸率`,
@@ -102,6 +112,10 @@ const SKILL_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> =
 };
 
 const DOCTRINE_B_OVERRIDE_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> = {
+  horadric_arcanist: {
+    util0: (rk) => `展开 ${(13 + rk * 0.4).toFixed(1)}s 引力折跃护盾：凝结 ${220 + rk * 28} 点视界吸收盾(+15%引力减伤)，聚拢推条敌群、剥离 -${35 + rk}% 火/物抗并猛灌 +22 炉温`,
+    util1: (rk) => `熔炉热量 ≥80 沸点触发：倾泻全部炉温引爆超新星日冕核爆(火+物取低抗 · 威力+${rk * 5}% · 附最大6.5%生命压碎重创)并凝结18%熔火护盾`,
+  },
   shadow_assassin: {
     util0: (rk) => `开启 ${(15 + rk * 0.5).toFixed(1)}s 影散与速度爆发：凝结暗影吸收护盾、净化诅咒并立即获得 +1 颗武学聚气球`,
     util1: (rk) => `攒满 3 颗武学聚气球触发：消耗3球贴脸轰出5段双龙爪压碎飞踢与三系凤凰爆破(威力+${rk * 5}%)`,

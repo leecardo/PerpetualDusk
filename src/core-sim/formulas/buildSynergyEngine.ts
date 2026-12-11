@@ -183,14 +183,14 @@ export function buildDynamicDualMasteryGuide(pri, sec, doc = 'A', secDoc = 'A') 
     'storm_sorcery:B': '主手【脾气棒/橡树之心】· 头盔【时间撕裂者·奥术棱镜冠(原创)】· 胸甲【塔·拉夏漆甲/谜团】· 副手【星界超频(原创符语)】',
     'necrotic_artifice:A': '主手【寂静骨钟图腾杖】· 副手【拉斯玛的发条魔像魂炉(原创·自带狂热)】· 胸甲【构装神机(原创符语)/谜团】· 铁魔【吞噬眼光】',
     'necrotic_artifice:B': '主手【瘟疫(Plague)秘法杖】· 副手【万兽古树魂匣】· 头盔【双生破界(原创符语)】· 战靴【沙暴之旅】',
-    'horadric_arcanist:A': '主手【橡树之心/塔拉夏法球】· 副手【佐敦·库勒的以太星轨仪(原创)】· 头盔【时间撕裂者·奥术棱镜冠(原创)】· 手套【法师之拳】',
-    'horadric_arcanist:B': '主手【脾气棒】· 副手【星界超频(3孔星盘仪原创符语)】· 头盔【双生破界(原创符语)】· 胸甲【谜团】',
-    'zealot_penitent:A': '主手【5孔幻化悔恨 / 6孔无形死亡呼吸】· 胸甲【刚毅】· 头盔【年纪之冠】· 战靴【蚀肉骑士】',
+    'horadric_arcanist:A': '主手【次元碎片/橡树之心】· 副手【佐敦·库勒的以太星轨仪(原创)】· 头盔【时间撕裂者·奥术棱镜冠(原创)】· 胸甲【海蛇皮/荣耀之链】(恒温7帧星霜射线)',
+    'horadric_arcanist:B': '主手【脾气棒(+火伤)】· 副手【星界超频(3孔星盘仪符语)】· 头盔【摇曳之焰/双生破界】· 胸甲【谜团】(蓄热80°+超新星核爆)',
+    'zealot_penitent:A': '主副双持【5孔幻化悔恨 + 苦修血誓链刃/青色忿怒(或双持无形死亡呼吸巨神刃)】· 胸甲【刚毅】· 头盔【亚瑞特之容/吉永】· 战靴【蚀肉骑士】',
     'zealot_penitent:B': '主手【阿卡拉特的苦修血誓链刃(原创) / 血誓狂歌(原创符语)】· 胸甲【不朽先祖的沸血狂铠(原创)】· 手套【卓古拉之握/鲜血CB橙手】',
     'holy_crusader:A': '主手【橡树之心】· 副手【撒卡兰姆使者HoZ】· 胸甲【谜团】· 手套【法师之拳(满125FCR祝锤)】',
     'holy_crusader:B': '主手【撒卡兰姆的天罚审判锤(原创) / 悔恨】· 副手【流亡圣盾】· 手套【卓古拉之握】· 战靴【蚀肉骑士】',
     'shadow_assassin:A': '主手【瘟疫符文爪】· 胸甲【构装神机(原创符语)/谜团】· 头盔【格里风之眼】· 腰带【蜘蛛之网】',
-    'shadow_assassin:B': '主手【巴尔图克的凤凰炎雷爪(原创)】· 胸甲【背信/刚毅】· 头盔【双生破界(原创符语)】· 手套【鲜血20IAS/10CB橙手】',
+    'shadow_assassin:B': '主副双爪【巴尔图克的凤凰炎雷爪 + 马赛克符文爪(双爪85%保球+十字双爪格挡)】· 胸甲【背信/刚毅】· 头盔【双生破界】· 手套【20IAS/10CB橙手】',
     'valkyrie_ranger:A': '主手【大院长信心 Faith / 风之力】· 副手【裂隙织命箭袋】· 胸甲【刚毅】· 腰带【雷泽之尾(100%穿刺)】',
     'valkyrie_ranger:B': '主手【泰坦的复仇·裂变雷霆标(原创)】· 副手【精神统盾/星界超频盾】· 头盔【格里风之眼】· 胸甲【谜团】',
     'primal_druid:A': '主手【橡树之心】· 头盔【乌鸦之王的太古兽灵冠(原创)】· 副手【万兽古树魂匣】· 胸甲【谜团】',
@@ -376,14 +376,14 @@ export const BuildSynergyCore: any = {
            scaling: '吃：+技能等级 · FCR施法档 · -%敌毒/全抗(降低抵抗) · 构装共鸣 · ★元素超载 ｜ 3.8s秽血骨牢阵自动产尸供剧毒新星连爆' }
     },
     horadric_arcanist: {
-      A: { dmgTag: '🔥✦ 奥术烈焰魔法', cls: 'border-fuchsia-400/75 bg-purple-950/85 text-fuchsia-200', pattern: '范围奔流 + 单体控温', isDualAoe: false,
-           scaling: '吃：+技能等级 · FCR施法档([60..88]超频直减2帧) · 奥术超频% · -%敌抗 · ★元素超载(×1.38)' },
-      B: { dmgTag: '✦🔥 奥火 + 纯魔混伤', cls: 'border-purple-400/80 bg-fuchsia-950/85 text-purple-200', pattern: '★双范围引力轮转', isDualAoe: true,
-           scaling: '吃：+技能等级 · FCR施法档 · 奥术超频% · -%敌抗 · ★元素超载(×1.38) ｜ 引力黑洞拉条+3.4s星辰坍缩阵急充星落核爆' }
+      A: { dmgTag: '✦❄️ 纯魔法 + 星霜棱镜射线', cls: 'border-sky-400/75 bg-indigo-950/85 text-sky-200', pattern: '恒温-2帧奔流 + 叠层融王射线', isDualAoe: false,
+           scaling: '吃：+技能等级 · FCR施法档(恒温[58..88]常驻直减2帧至7帧!) · 奥术超频% · -%敌魔/冰抗 · ★元素超载 ｜ 破界射线连射首领最高+70%' },
+      B: { dmgTag: '🔥⚔ 熔炉烈焰 + 引力物理碾压', cls: 'border-orange-400/80 bg-rose-950/85 text-amber-200', pattern: '★双范围聚怪蓄热 → 超新星核爆', isDualAoe: true,
+           scaling: '吃：+技能等级 · FCR施法档 · 奥术超频% · -%敌火/物抗 · ★元素超载 ｜ 黑洞+坍缩阵猛灌80°+炉温引爆【超新星奇点熔毁】附压碎%HP与熔火盾' }
     },
     zealot_penitent: {
-      A: { dmgTag: '⚔ 纯物理近战 (断头附纯魔)', cls: 'border-amber-500/75 bg-stone-900/95 text-amber-200', pattern: '范围旋风 + 单体双刃', isDualAoe: false,
-           scaling: '吃：武器白字/悔恨平伤 · +%ED · IAS攻速 · 压碎(CB)/暴击 · 吸血 · 衰老(-50%物抗) ｜ 耗怒【断头处决】为纯魔破物免' },
+      A: { dmgTag: '⚔ 纯物理双持近战 (断头附纯魔)', cls: 'border-amber-500/75 bg-stone-900/95 text-amber-200', pattern: '双持旋风 + 狂乱双刃', isDualAoe: false,
+           scaling: '吃：★双持单手剑/连枷/巨神之刃(副手55%白字合击+20%双持攻速+双刃招架) · 悔恨平伤 · +%ED · IAS · 压碎(CB)/吸血 ｜ 【断头处决】纯魔破物免' },
       B: { dmgTag: '⚔✦ 物理 + 纯魔法混伤', cls: 'border-rose-500/80 bg-rose-950/85 text-rose-200', pattern: '范围裂斩 + 单体狂暴', isDualAoe: false,
            scaling: '吃：双手高白字武器 · +%ED · IAS攻速 · 沸血狂怒(低血高倍) · 压碎(CB)/暴击 · 吸血 ｜ 自带纯魔转化无视物理免疫' }
     },
@@ -396,8 +396,8 @@ export const BuildSynergyCore: any = {
     shadow_assassin: {
       A: { dmgTag: '⚡🔥 雷火机关 + 尸爆混伤', cls: 'border-teal-400/75 bg-teal-950/85 text-teal-200', pattern: '5塔独立雷射 + 范围飞镖/簇炸', isDualAoe: false,
            scaling: '吃：+技能等级 · 召唤构装统御% · 武学构装共鸣% · IAS/FCR融合档 · -%敌电火抗 ｜ 后排哨卫独立输出本体零反伤' },
-      B: { dmgTag: '🔥⚡⚔ 炎雷三系 + 物理武学混伤', cls: 'border-orange-500/80 bg-orange-950/85 text-amber-200', pattern: '范围凤凰爪 + 五连龙爪终结', isDualAoe: false,
-           scaling: '吃：双爪白字+%ED · IAS攻速 · +技能等级 · 武学共鸣% · 压碎(CB)/吸血 · ★无相保球(马赛克) · -%敌火电抗' }
+      B: { dmgTag: '🔥⚡⚔ 炎雷三系 + 双爪武学混伤', cls: 'border-orange-500/80 bg-orange-950/85 text-amber-200', pattern: '双爪凤凰风暴 + 五连龙爪终结', isDualAoe: false,
+           scaling: '吃：★双持刺客爪(副爪55%白字合击+16%攻速+44%~60%十字双爪格挡) · +%ED · IAS · +技能 · 武学共鸣% · 压碎(CB)/吸血 · ★双马赛克无相保球' }
     },
     valkyrie_ranger: {
       A: { dmgTag: '⚔ 纯物理穿刺 (箭雨附冰火)', cls: 'border-amber-400/75 bg-stone-900/90 text-amber-100', pattern: '扇面满穿齐射 + 导引穿心箭', isDualAoe: false,
@@ -443,12 +443,16 @@ export const BuildSynergyCore: any = {
         ['☣✦ 毒魔混伤+产尸禁疗 · 3.8s周期范围', 'text-emerald-200 border-emerald-500/70 bg-emerald-950/85']
       ],
       horadric_arcanist: [
-        ['⏳ 时空减速力场+超频Buff · 全场', 'text-indigo-200 border-indigo-500/60 bg-indigo-950/80'],
-        ['✦🔥 奥火必暴半无视抗性 · 全屏范围', 'text-fuchsia-200 border-fuchsia-500/70 bg-fuchsia-950/85'],
-        ['🔥✦ 奥术烈焰魔法 · 高频范围', 'text-fuchsia-200 border-purple-500/70 bg-purple-950/85'],
-        ['🔥✦ 奥术烈焰魔法 · 单体精准', 'text-purple-200 border-purple-500/70 bg-purple-950/85'],
-        ['✦🔥 奥火引力魔法 · 高频范围拉条', 'text-purple-200 border-purple-400/75 bg-purple-950/85'],
-        ['✦ 纯魔法破界震波 · 3.4s周期范围', 'text-fuchsia-200 border-fuchsia-400/75 bg-fuchsia-950/85']
+        curDoc === 'B'
+          ? ['🛡🌌 视界吸收盾+聚怪碎甲+灌22热', 'text-amber-200 border-orange-500/70 bg-rose-950/80']
+          : ['⏳❄️ 时空缓速32%+锁68°恒温减2帧', 'text-sky-200 border-sky-500/65 bg-indigo-950/85'],
+        curDoc === 'B'
+          ? ['🔥⚔ 超新星火物核爆+压碎%HP+熔火盾', 'text-amber-100 border-orange-400/80 bg-rose-950/90']
+          : ['✦❄️ 微泄20热稳态必暴贯通激光 · 全排', 'text-sky-100 border-cyan-400/75 bg-indigo-950/85'],
+        ['✦❄️ 纯魔+星霜双螺旋 · 恒温高频范围', 'text-sky-200 border-sky-400/75 bg-indigo-950/85'],
+        ['✦❄️ 纯魔聚焦激光 · 连射叠乘+70%融王', 'text-cyan-100 border-sky-400/75 bg-slate-900/90'],
+        ['🔥🌌 引力黑洞聚怪拉条 · 急充+18炉温', 'text-orange-200 border-orange-500/75 bg-rose-950/85'],
+        ['🔥⚔ 烈焰+引力物理取低抗 · 3.4s日冕熔炉', 'text-amber-200 border-amber-500/75 bg-orange-950/85']
       ],
       zealot_penitent: [
         ['🛡 0蓝战吼护盾+削敌物抗 · 全场', 'text-amber-200 border-amber-600/60 bg-stone-900/90'],
@@ -509,7 +513,7 @@ export const BuildSynergyCore: any = {
   PRI_DOCTRINE_SYNERGY: {
     storm_sorcery:     { A: [0.039, 0.022, 0.042, 0.021, 0.009, '纯电高频陡峭互协'], B: [0.036, 0.015, 0.037, 0.016, 0.010, '冰火双修均衡覆盖'] },
     necrotic_artifice: { A: [0.030, 0.018, 0.044, 0.021, 0.008, '白骨噬魂单点高穿'], B: [0.044, 0.021, 0.027, 0.012, 0.009, '剧毒尸爆广域清屏'] },
-    horadric_arcanist: { A: [0.035, 0.017, 0.035, 0.017, 0.009, '恒温超频双轨平衡'], B: [0.041, 0.019, 0.045, 0.020, 0.010, '奇点坍缩双高爆发'] },
+    horadric_arcanist: { A: [0.034, 0.016, 0.043, 0.020, 0.009, '恒温极速射线融王'], B: [0.043, 0.020, 0.044, 0.020, 0.010, '奇点蓄热日冕核爆'] },
     zealot_penitent:   { A: [0.038, 0.016, 0.033, 0.014, 0.008, '双刃旋风多段顺劈'], B: [0.027, 0.013, 0.048, 0.023, 0.009, '舍身狂暴极道处决'] },
     holy_crusader:     { A: [0.043, 0.021, 0.031, 0.015, 0.008, '螺旋祝锤力场清场'], B: [0.031, 0.014, 0.046, 0.021, 0.008, '必中盾击弑神特化'] },
     shadow_assassin:   { A: [0.042, 0.020, 0.030, 0.014, 0.008, '五塔齐射阵地火力'], B: [0.033, 0.015, 0.047, 0.022, 0.009, '凤凰双爪五连终结'] },
@@ -531,7 +535,7 @@ export const BuildSynergyCore: any = {
   PRI_ROUTE_ELEMENTS: {
     storm_sorcery:     { A: ['light'],              B: ['cold', 'fire'] },
     necrotic_artifice: { A: ['magic', 'phys'],      B: ['poison', 'fire'] },
-    horadric_arcanist: { A: ['fire', 'magic'],      B: ['magic', 'fire'] },
+    horadric_arcanist: { A: ['magic', 'cold'],      B: ['fire', 'phys'] },
     zealot_penitent:   { A: ['phys'],               B: ['phys', 'magic'] },
     holy_crusader:     { A: ['magic', 'light'],     B: ['phys', 'magic'] },
     shadow_assassin:   { A: ['light', 'fire'],      B: ['fire', 'light', 'phys'] },

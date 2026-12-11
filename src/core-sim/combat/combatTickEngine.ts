@@ -1004,14 +1004,22 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const lvlScale = calcHeroLevelDamageScale(heroLvl);
   const skillBonus = getEffectiveHeroSkillBonus(heroStats);
   const eqWep = Game.equipped ? Game.equipped.weapon : null;
+  const eqOff = Game.equipped ? Game.equipped.shield : null;
   const wepValid = eqWep && eqWep.identified && !eqWep.ethBroken && Array.isArray(eqWep.weaponDamage);
-  const wepRoll = wepValid ? randInt(eqWep.weaponDamage[0], eqWep.weaponDamage[1]) : 0;
+  const offWepValid = Boolean(heroStats.dual_wield_active && eqOff && eqOff.identified && !eqOff.ethBroken && Array.isArray(eqOff.weaponDamage));
+  const mainWepRoll = wepValid ? randInt(eqWep.weaponDamage[0], eqWep.weaponDamage[1]) : 0;
+  const offWepRoll = offWepValid ? randInt(eqOff.weaponDamage[0], eqOff.weaponDamage[1]) : 0;
+  // 双持合击结算：主手 100% + 副手 55% 白字挥砍贡献（兼容双爪凤凰武学与亚瑞特双持旋风/狂乱双刃！）
+  const wepRoll = mainWepRoll + Math.round(offWepRoll * 0.55);
   const wepScaleAoe = kit.isMartial ? Math.round(wepRoll * 1.18) : 0;
   const wepScaleSingle = kit.isMartial ? Math.round(wepRoll * 1.78) : 0;
   if (kit.isMartial && !kit.isTrapRanged && kind !== 'curse_lr' && kind !== 'static_field') {
     applyHeroEtherealWear('weapon');
+    if (offWepValid) applyHeroEtherealWear('shield');
   }
-  const griefBonus = kit.isMartial ? (heroStats.flat_grief_damage || 0) * 0.62 : 0;
+  const rawGriefFlat = heroStats.flat_grief_damage || 0;
+  const effGriefFlat = rawGriefFlat <= 400 ? rawGriefFlat : 400 + Math.round((rawGriefFlat - 400) * 0.55);
+  const griefBonus = kit.isMartial ? effGriefFlat * 0.62 : 0;
   const rawEd = heroStats.enhanced_damage_pct || 0;
   const edMult = kit.isMartial
     ? (1 + Math.min(1200, rawEd) / 480 + Math.max(0, rawEd - 1200) / 1200) * (heroStats.energy_martial_enchant_mult || 1)
@@ -1022,7 +1030,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   }
   const docCode = kit.doctrine || 'A';
   // 原创专精词缀与路线A/B专属机制乘区结算（补齐机关哨卫/圣骸炼金师/极地德鲁伊对统御词缀的主攻收益，并平滑防膨胀！）
-  let customClassMult = 1.0;
+  let customClassMult = (kit.isMartial && heroStats.dual_wield_active) ? 1.12 : 1.0;
   if (!kit.isMartial || mKey === 'horadric_arcanist' || mKey === 'storm_sorcery') {
     customClassMult *= (1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150));
   }
@@ -1043,8 +1051,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     if (mKey === 'zealot_penitent' && Game.combat.hero.hp > Game.combat.hero.maxHp * 0.28) {
       Game.combat.hero.hp = Math.max(1, Math.round(Game.combat.hero.hp * 0.96));
     } else if (mKey === 'horadric_arcanist' && typeof ChronicleRuntime !== 'undefined') {
-      ChronicleRuntime.arcaneHeat = Math.min(100, (ChronicleRuntime.arcaneHeat || 25) + 9);
-      for (const em of aliveEnemies) em.elapsed = Math.max(-10, em.elapsed - em.totalF * 0.22);
+      ChronicleRuntime.arcaneHeat = Math.min(100, (ChronicleRuntime.arcaneHeat || 25) + 11);
+      for (const em of aliveEnemies) em.elapsed = Math.max(-12, em.elapsed - em.totalF * 0.24);
     } else if (mKey === 'shadow_assassin' && typeof ChronicleRuntime !== 'undefined') {
       ChronicleRuntime.martialCharges = Math.min(3, (ChronicleRuntime.martialCharges || 0) + 1);
     } else if (mKey === 'necrotic_artifice' && typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.corpsesOnStage || 0) > 0) {
@@ -1105,9 +1113,32 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       }
       pushLog(`${kit.skills.curse_lr.log} (破抗 -${48 + Math.round(rk0 * 1.2)}% · 攻速-30%)`, 'text-lime-300');
     } else if (mKey === 'horadric_arcanist') {
-      c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
-      for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
-      pushLog(`${kit.skills.curse_lr.log}`, 'text-fuchsia-300');
+      if (docCode === 'B') {
+        c.gravityWardTicks = Math.round((13 + rk0 * 0.4) * 25);
+        const gravShield = Math.round((220 + rk0 * 28) * lvlScale);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), (c.hero.absorbShield || 0) + gravShield);
+        if (cr) cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 30) + 22);
+        for (const e of aliveEnemies) {
+          e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.28);
+          e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 260);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pops.push({ text: `🌌引力折跃盾+${gravShield}!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 1, color: '#fb923c', ttl: 24 });
+        }
+        pushLog(`${kit.skills.curse_lr.log} (视界吸收盾 +${gravShield})`, 'text-orange-300');
+      } else {
+        c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
+        if (cr && (cr.arcaneHeat < 58 || cr.arcaneHeat > 88)) {
+          cr.arcaneHeat = 68;
+        } else if (cr) {
+          cr.arcaneHeat = Math.min(80, Math.max(66, cr.arcaneHeat));
+        }
+        for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pops.push({ text: '❄️星轨锁温68°(-2帧)!', x: StageBridge.liveHeroPos?.x || 2.15, lane: 0, color: '#38bdf8', ttl: 24 });
+        }
+        pushLog(`${kit.skills.curse_lr.log}`, 'text-sky-300');
+      }
     } else if (mKey === 'zealot_penitent') {
       c.battleCryBuffTicks = Math.round((16 + rk0 * 0.5) * 25);
       const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 0.008));
@@ -1196,20 +1227,49 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), boneShield);
       StageBridge.pops.push({ text: `☠蚀骨毒瘴+${boneShield}骨甲!`, x: 7.3, lane: 1, color: '#a3e635', ttl: 24 });
     } else if (mKey === 'horadric_arcanist') {
-      // 秘术：消耗 42 点奥术炉温轰出必暴且无视一半正抗性的【以太满载泄压炮】并回蓝 28%（无相聚气可概率保留炉温）！
       const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
       const preservedVent = preserveVentPct > 0 && Math.random() * 100 < preserveVentPct;
-      if (cr && !preservedVent) cr.arcaneHeat = Math.max(18, (cr.arcaneHeat || 75) - 42);
-      else if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相保炉温!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
-      c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.28));
-      const ventBase = Math.round((560 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * 1.55);
-      for (const e of aliveEnemies) {
-        const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
-        const effR = ri.res > 0 ? Math.floor(ri.res * 0.5) : ri.res;
-        const vDmg = Math.max(1, Math.floor(ventBase * (1 - Math.min(90, effR) / 100)));
-        damageEnemy(e, vDmg, heroStats);
+      if (docCode === 'B') {
+        // 路线B【超新星奇点熔毁】：一次性倾泻全部沸腾炉温(≥80)，轰出烈焰+引力物理核爆、附带最大6.5%压碎重创与18%熔火护盾！
+        const heatUsed = cr ? Math.max(80, cr.arcaneHeat || 85) : 85;
+        if (cr) cr.arcaneHeat = preservedVent ? 56 : 18;
+        if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相保余烬56°!', x: 5.8, lane: 0, color: '#fbbf24', ttl: 20 });
+        const heatSurgeMult = 1.38 + Math.min(0.45, Math.max(0, heatUsed - 80) * 0.022);
+        const novaBase = Math.round((640 + rk1 * 34) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult);
+        const moltenShield = Math.round(c.hero.maxHp * 0.18);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), (c.hero.absorbShield || 0) + moltenShield);
+        c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.18));
+        for (const e of aliveEnemies) {
+          const riFire = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'fire');
+          const riPhys = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'phys');
+          const riLow = (!riFire.immune && (riPhys.immune || riFire.res <= riPhys.res)) ? riFire : riPhys;
+          const cbDiv = e.isUber ? 24 : (e.isBoss ? 15 : 9);
+          const crushShock = Math.min(Math.floor(e.maxHp * 0.065), Math.floor(e.hp / cbDiv));
+          const effR = riLow.res > 0 ? Math.floor(riLow.res * 0.55) : riLow.res;
+          const nDmg = Math.max(1, Math.floor((novaBase + crushShock) * (1 - Math.min(90, effR) / 100)));
+          e.elapsed = Math.max(-14, e.elapsed - e.totalF * 0.36);
+          damageEnemy(e, nDmg, heroStats);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pushBurstFx('vfx_arcane_singularity', 7.55, 1, { size: 96, maxAge: 22, rotSpeed: -0.26 });
+          StageBridge.pushBurstFx('vfx_meteor_fireball', 7.55, 1, { size: 92, maxAge: 20 });
+          StageBridge.pops.push({ text: `💥超新星奇点熔毁(${heatUsed}°)!`, x: 7.5, lane: 0, color: '#fb923c', ttl: 30 });
+        }
+      } else {
+        // 路线A【星轨稳态折射炮】：仅微泄 20 点炉温（精准维持在 [58..88] 恒温减2帧带！），射穿全排必暴星霜棱镜激光并回蓝 24%！
+        if (cr && !preservedVent) cr.arcaneHeat = Math.max(60, Math.min(72, (cr.arcaneHeat || 84) - 20));
+        else if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相稳态恒温!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
+        c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.24));
+        const ventBase = Math.round((545 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52);
+        for (const e of aliveEnemies) {
+          const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+          const effR = ri.res > 0 ? Math.floor(ri.res * 0.5) : ri.res;
+          const vDmg = Math.max(1, Math.floor(ventBase * (1 - Math.min(90, effR) / 100)));
+          e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
+          damageEnemy(e, vDmg, heroStats);
+        }
+        StageBridge.pops.push({ text: '✦星轨稳态折射(-2帧不断档)!', x: 7.5, lane: 0, color: '#38bdf8', ttl: 26 });
       }
-      StageBridge.pops.push({ text: '✦满载以太泄压!', x: 7.5, lane: 0, color: '#f0abfc', ttl: 28 });
     } else if (mKey === 'zealot_penitent') {
       // 苦修：消耗 55 怒气施展【先祖断头处决】—— 纯魔狂暴无视物理免疫 + 必出压碎CB + 持续大流血 DoT！
       c.penitentRage = Math.max(0, (c.penitentRage || 55) - 55);
@@ -1359,6 +1419,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.20); // 凛冬冰封球霜冻迟缓
       } else if (mKey === 'primal_druid' && docCode !== 'B') {
         e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14); // 极地龙卷风寒流推条
+      } else if (mKey === 'horadric_arcanist' && docCode !== 'B') {
+        e.elapsed = Math.max(-9, e.elapsed - e.totalF * 0.10); // 星轨棱镜星霜微寒减速
       }
       const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
       if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled && e === aliveEnemies[0]) {
@@ -1386,7 +1448,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     if (c.dualAoeZoneKind === 'necro_miasma' && cr) {
       cr.corpsesOnStage = Math.min(6, (cr.corpsesOnStage || 0) + 1);
     } else if (c.dualAoeZoneKind === 'arc_collapse' && cr) {
-      cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 25) + 12);
+      cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 25) + 16);
     }
 
     for (const e of aliveEnemies) {
@@ -1433,8 +1495,9 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.5, 1, { size: 82, maxAge: 18 });
         StageBridge.pops.push({ text: '☠秽血骨牢·凝尸疫阵!', x: 7.5, lane: 2, color: '#a3e635', ttl: 24 });
       } else if (c.dualAoeZoneKind === 'arc_collapse') {
-        StageBridge.pushBurstFx('vfx_arcane_singularity', 7.5, 1, { size: 86, maxAge: 18, rotSpeed: 0.20 });
-        StageBridge.pops.push({ text: '✦星辰坍缩·破界力场!', x: 7.5, lane: 1, color: '#e879f9', ttl: 24 });
+        StageBridge.pushBurstFx('vfx_arcane_singularity', 7.5, 1, { size: 88, maxAge: 19, rotSpeed: -0.24 });
+        StageBridge.pushBurstFx('vfx_meteor_fireball', 7.55, 1, { size: 78, maxAge: 18 });
+        StageBridge.pops.push({ text: '🔥星辰坍缩·日冕重力阵!', x: 7.5, lane: 1, color: '#fb923c', ttl: 24 });
       }
     }
   } else {
@@ -1460,6 +1523,14 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
           const pDmg = Math.max(1, Math.floor(raw * 0.65 * (1 - ri.res / 100)));
           damageEnemy(aliveEnemies[1], pDmg, heroStats);
+        }
+      }
+      // 司辰秘术师路线A【赫拉迪姆破界射线】：连续聚焦同一目标逐层升温解体，每层 +14% 融王伤害（最高5层 +70%！）
+      if (mKey === 'horadric_arcanist' && docCode !== 'B') {
+        target._prismFocusStacks = Math.min(5, (target._prismFocusStacks || 0) + 1);
+        raw = Math.floor(raw * (1 + target._prismFocusStacks * 0.14));
+        if (target._prismFocusStacks >= 3 && typeof StageBridge !== 'undefined' && (target._prismFocusStacks === 5 || Math.random() < 0.45)) {
+          StageBridge.pops.push({ text: `✦破界聚焦×${target._prismFocusStacks}(+${target._prismFocusStacks * 14}%)!`, x: 7.35, lane: 1, color: '#38bdf8', ttl: 20 });
         }
       }
       // 圣盾路线B盾击处决额外 +20% 压碎率；游侠路线B充能一击对大体型首领倾泻四重感电雷球！
