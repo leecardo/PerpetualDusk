@@ -394,17 +394,23 @@
       </div>
     </div>
 
-    <!-- 按需展开抽屉 A：多角色先驱名册与存档导入导出（默认收起，保持主屏清爽） -->
+    <!-- 按需展开抽屉 A：多角色先驱名册、改名、排序与存档导入导出 -->
     <div id="rosterCollapseDrawer" class="hidden border-t border-[#2c251e] bg-[#110f0d]/98">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-xs gothic-title text-[#b59c73] mr-1">切换出战先驱:</span>
+          <span class="text-xs gothic-title text-[#b59c73] mr-1">先驱名册:</span>
           <div id="slotSwitcherPills" class="flex flex-wrap items-center gap-1.5"></div>
           <button id="btnOpenNewSlotModal" type="button" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">
             + 新建存档角色
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <div id="topRosterSortBar" class="inline-flex items-center gap-1 mr-1">
+            <span class="text-[11px] text-[#8f8270]">排序:</span>
+            <button type="button" data-roster-sort="level_desc" class="ruin-btn px-2 py-0.5 text-[11px]" title="按角色等级从高到低排序">等级↓</button>
+            <button type="button" data-roster-sort="realm_group" class="ruin-btn px-2 py-0.5 text-[11px]" title="按纯净开荒域/终局沙盒域与软硬核分组排序">按域</button>
+            <button type="button" data-roster-sort="mastery" class="ruin-btn px-2 py-0.5 text-[11px]" title="按八大主修会归类排序">修会</button>
+          </div>
           <button id="btnOpenDispatchOnly" type="button" class="ruin-btn px-2.5 py-1">
             多槽驻守派遣
           </button>
@@ -448,6 +454,33 @@
 
   <!-- 浮动消息提示框（替代 alert） -->
   <div id="toastContainer" class="fixed bottom-16 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- v47：先驱角色碑刻重命名弹窗（零原生 prompt · 支持篝火大厅/顶栏名册/角色页/存档库顶层唤起） -->
+  <div id="renameHeroModal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="d2-card rounded-xl max-w-md w-full p-4 sm:p-5 border border-[#8c6d3f] space-y-3.5 text-xs">
+      <div class="flex items-center justify-between border-b border-[#2c241c] pb-2">
+        <h3 class="gothic-title text-sm font-bold text-[#ead9bc]">✎ 重铸先驱碑刻名号</h3>
+        <button id="btnCloseRenameHeroX" type="button" class="px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 text-stone-400">✕</button>
+      </div>
+      <div id="renameHeroTargetMeta" class="text-[11px] text-[#b5a58d] mono-num"></div>
+      <div class="space-y-1.5">
+        <label for="inpRenameHeroValue" class="block text-[11px] text-[#a99c8a]">新名号（1~18 字符，支持按 Enter 立即保存）</label>
+        <input id="inpRenameHeroValue" type="text" maxlength="18" placeholder="输入新的先驱名号..." class="w-full bg-[#090807] border border-[#4d3e2d] px-3 py-2 text-sm text-[#f3e3c6] focus:outline-none focus:border-[#c89d54]" />
+      </div>
+      <div id="renameQuickTagBar" class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] text-[#8e806e]">快捷铭文:</span>
+        <button type="button" data-rename-tag="random_lore" class="ruin-btn px-2 py-0.5 text-[11px]">🎲 随机修会名</button>
+        <button type="button" data-rename-tag="prefix_pioneer" class="ruin-btn px-2 py-0.5 text-[11px]">+[开荒]</button>
+        <button type="button" data-rename-tag="prefix_mf" class="ruin-btn px-2 py-0.5 text-[11px]">+[速刷]</button>
+        <button type="button" data-rename-tag="prefix_uber" class="ruin-btn px-2 py-0.5 text-[11px]">+[红门]</button>
+        <button type="button" data-rename-tag="strip_tag" class="ruin-btn px-2 py-0.5 text-[11px]">去前缀</button>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1 border-t border-[#262019]">
+        <button id="btnCancelRenameHero" type="button" class="ruin-btn px-3 py-1.5">取消</button>
+        <button id="btnConfirmRenameHero" type="button" class="ruin-btn-ember px-3.5 py-1.5 font-bold">确认铭刻</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 环节 v25：赫拉迪姆开发者自检看门狗、实时伤害公式拆解与沙盒调试台 (快捷键 [~]) -->
   <div id="devInspectorModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
@@ -694,9 +727,16 @@
         <!-- 右：当前账号已保存角色存档槽列表 -->
         <div class="lg:col-span-5 p-3.5 bg-[#12100e] border border-[#2f271f] flex flex-col justify-between space-y-3">
           <div class="space-y-2">
-            <div class="flex items-center justify-between border-b border-[#262019] pb-2">
-              <span class="gothic-title text-sm font-bold text-[#d8c39e]">篝火旁待命的先驱档案</span>
-              <span id="campfireSlotCountBadge" class="text-[11px] mono-num text-[#968977]">0 位先驱</span>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#262019] pb-2">
+              <div class="flex items-center gap-2">
+                <span class="gothic-title text-sm font-bold text-[#d8c39e]">篝火旁待命的先驱档案</span>
+                <span id="campfireSlotCountBadge" class="text-[11px] mono-num text-[#968977]">0 位先驱</span>
+              </div>
+              <div id="campfireRosterSortBar" class="inline-flex items-center gap-1 text-[11px]">
+                <button type="button" data-roster-sort="level_desc" class="ruin-btn px-1.5 py-0.5 text-[10px]" title="按等级从高到低排序">等级↓</button>
+                <button type="button" data-roster-sort="realm_group" class="ruin-btn px-1.5 py-0.5 text-[10px]" title="按开荒域/沙盒域与软硬核分组">按域</button>
+                <button type="button" data-roster-sort="mastery" class="ruin-btn px-1.5 py-0.5 text-[10px]" title="按八大主修会排序">修会</button>
+              </div>
             </div>
             <div id="campfireRosterCards" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
           </div>
@@ -723,7 +763,11 @@
       </div>
       <div class="space-y-2 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-semibold text-amber-200">当前账号全部角色存档槽（点击可直接切换或归隐删除）</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-amber-200">角色存档槽（支持改名、上下调序与切换）</span>
+            <button type="button" data-roster-sort="level_desc" class="ruin-btn px-1.5 py-0.5 text-[10px]">等级↓</button>
+            <button type="button" data-roster-sort="realm_group" class="ruin-btn px-1.5 py-0.5 text-[10px]">按域</button>
+          </div>
           <button id="btnResetPureSeason" type="button" class="px-2.5 py-1 rounded bg-stone-900 hover:bg-red-950/70 border border-amber-700/60 text-amber-200 text-[11px] font-semibold" title="清空纯净开荒赛季域 (pioneer_s1) 的公共箱、通货与开荒角色，重新开启全新零遗产赛季（不影响终局沙盒角色）">
             🔥 重置纯净开荒赛季域
           </button>
@@ -1209,6 +1253,7 @@
       <div class="d2-card p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <h2 id="charSheetTitle" class="gothic-title text-base font-bold text-[#eadac0]" title="每升 1 级获 +5 属性点与 +1 技能点；亲手投入的基础技能点触发暗黑2协同乘区增伤">角色属性与双专精</h2>
+          <button id="btnRenameActiveHero" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]" title="重命名当前先驱角色">✎ 改名</button>
           <span id="charSheetSeasonTag" class="px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]">标准域</span>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs mono-num">
@@ -9517,6 +9562,74 @@
         btnCodexBack.addEventListener('click', () => switchMainTab('battle'));
       }
 
+      // v47：角色重命名弹窗、角色面板改名按钮与全局多维名册排序绑定
+      const btnRenameActive = document.getElementById('btnRenameActiveHero');
+      if (btnRenameActive) {
+        btnRenameActive.addEventListener('click', () => {
+          if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.openRenameSlotModal(ChronicleRuntime.activeSlotId);
+        });
+      }
+      const btnConfirmRen = document.getElementById('btnConfirmRenameHero');
+      if (btnConfirmRen) {
+        btnConfirmRen.addEventListener('click', () => {
+          if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.renamingSlotId) return;
+          const inp = document.getElementById('inpRenameHeroValue');
+          ChronicleRuntime.renameCharacterSlot(ChronicleRuntime.renamingSlotId, inp ? inp.value : '');
+        });
+      }
+      const closeRenFn = () => {
+        if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.closeRenameSlotModal();
+      };
+      const btnCancelRen = document.getElementById('btnCancelRenameHero');
+      if (btnCancelRen) btnCancelRen.addEventListener('click', closeRenFn);
+      const btnCloseRenX = document.getElementById('btnCloseRenameHeroX');
+      if (btnCloseRenX) btnCloseRenX.addEventListener('click', closeRenFn);
+      const inpRenVal = document.getElementById('inpRenameHeroValue');
+      if (inpRenVal) {
+        inpRenVal.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.renamingSlotId) {
+              ChronicleRuntime.renameCharacterSlot(ChronicleRuntime.renamingSlotId, inpRenVal.value);
+            }
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            closeRenFn();
+          }
+        });
+      }
+      const renTagBar = document.getElementById('renameQuickTagBar');
+      if (renTagBar) {
+        renTagBar.addEventListener('click', e => {
+          const tBtn = e.target.closest('[data-rename-tag]');
+          if (!tBtn || typeof ChronicleRuntime === 'undefined') return;
+          const inp = document.getElementById('inpRenameHeroValue');
+          if (!inp) return;
+          const act = tBtn.getAttribute('data-rename-tag');
+          const sl = ChronicleRuntime.slots.find(s => s.slotId === ChronicleRuntime.renamingSlotId) || ChronicleRuntime.getActiveSlot();
+          let cur = String(inp.value || '').trim();
+          const stripped = cur.replace(/^\[(开荒|速刷|红门)\]\s*/, '');
+          if (act === 'random_lore') {
+            inp.value = ChronicleRuntime.rollLoreNameForMastery(sl ? sl.primaryMastery : 'storm_sorcery');
+          } else if (act === 'prefix_pioneer') {
+            inp.value = `[开荒] ${stripped}`.slice(0, 18);
+          } else if (act === 'prefix_mf') {
+            inp.value = `[速刷] ${stripped}`.slice(0, 18);
+          } else if (act === 'prefix_uber') {
+            inp.value = `[红门] ${stripped}`.slice(0, 18);
+          } else if (act === 'strip_tag') {
+            inp.value = stripped;
+          }
+          inp.focus();
+        });
+      }
+      document.addEventListener('click', e => {
+        const sortBtn = e.target.closest('[data-roster-sort]');
+        if (sortBtn && typeof ChronicleRuntime !== 'undefined') {
+          ChronicleRuntime.sortCharacterSlots(sortBtn.getAttribute('data-roster-sort'));
+        }
+      });
+
       // 工坊视图交互
       document.getElementById('workshopSubNav').addEventListener('click', e => {
         const btn = e.target.closest('.ws-btn');
@@ -15845,6 +15958,154 @@
         showToast(`钢铁石魔铸造完成！已继承【${item.displayName}】词缀光环并持久化入档`, 'gold');
       },
 
+      renamingSlotId: null,
+
+      sanitizeHeroName(rawName, fallbackName = '无名先驱') {
+        const cleaned = String(rawName || '')
+          .replace(/[<>\r\n\t]/g, '')
+          .trim()
+          .slice(0, 18);
+        return cleaned || fallbackName;
+      },
+
+      rollLoreNameForMastery(priKey) {
+        const pool = {
+          storm_sorcery: ['奥尔德林', '伊森德拉', '维斯帕·星陨', '赛琳·雷鸣'],
+          necrotic_artifice: ['拉斯玛之影', '莫尔顿', '维克托·铸骨', '卡兰·魂匠'],
+          horadric_arcanist: ['佐敦·星轨', '艾德莉亚', '塔·拉夏余脉', '米瑞恩'],
+          zealot_penitent: ['布尔凯索之裔', '科力克', '沃尔·血誓', '冈姆·断罪'],
+          holy_crusader: ['乔汉娜', '阿卡拉之剑', '卡萨·圣盾', '薇拉·裁决'],
+          shadow_assassin: ['娜塔亚', '维拉·夜帷', '辛德拉·残影', '凯拉·毒牙'],
+          valkyrie_ranger: ['弗拉维', '卡夏·朔风', '莱娜·穿云', '艾琳·猎魔'],
+          primal_druid: ['菲亚克', '乌尔萨·荒野', '托尔·橡木', '布兰·风暴']
+        };
+        const arr = pool[priKey] || ['奥尔德林', '乔汉娜', '娜塔亚', '弗拉维'];
+        return arr[Math.floor(Math.random() * arr.length)];
+      },
+
+      openRenameSlotModal(slotId) {
+        const target = this.slots.find(s => s.slotId === (slotId || this.activeSlotId));
+        if (!target) {
+          showToast('当前尚无已创建的先驱角色可供改名', 'warn');
+          return false;
+        }
+        this.renamingSlotId = target.slotId;
+        const modal = document.getElementById('renameHeroModal');
+        const meta = document.getElementById('renameHeroTargetMeta');
+        const inp = document.getElementById('inpRenameHeroValue');
+        if (meta) {
+          const dualTitle = getDualClassTitle(target.primaryMastery, target.secondaryMastery);
+          meta.textContent = `当前档案：Lv.${target.level || 1} ${target.heroName} · 【${dualTitle}】(${target.realm === 'hardcore' ? '专家HC' : '软核SC'})`;
+        }
+        if (inp) {
+          inp.value = target.heroName || '';
+        }
+        if (modal) {
+          modal.classList.remove('hidden');
+          setTimeout(() => {
+            if (inp) { inp.focus(); inp.select(); }
+          }, 20);
+        }
+        return true;
+      },
+
+      closeRenameSlotModal() {
+        this.renamingSlotId = null;
+        const modal = document.getElementById('renameHeroModal');
+        if (modal) modal.classList.add('hidden');
+      },
+
+      renameCharacterSlot(slotId, rawNewName) {
+        const target = this.slots.find(s => s.slotId === slotId);
+        if (!target) return false;
+        const trimmed = String(rawNewName || '').replace(/[<>\r\n\t]/g, '').trim().slice(0, 18);
+        if (!trimmed) {
+          showToast('角色名号不能为空，请输入 1~18 个字符', 'warn');
+          return false;
+        }
+        const oldName = target.heroName;
+        target.heroName = trimmed;
+        if (target.isFallenHardcore && typeof target.epitaph === 'string' && oldName) {
+          target.epitaph = target.epitaph.replace(oldName, trimmed);
+        }
+        this.syncLedgerScopesAndSave();
+        this.flushToIdb(true);
+        this.closeRenameSlotModal();
+        this.refreshAllRosterSurfaces();
+        if (oldName !== trimmed) {
+          showToast(`✎ 已将角色【${oldName}】重命名为【${trimmed}】`, 'gold');
+        }
+        return true;
+      },
+
+      moveCharacterSlot(slotId, dir) {
+        const idx = this.slots.findIndex(s => s.slotId === slotId);
+        if (idx < 0 || this.slots.length <= 1) return false;
+        let targetIdx = idx;
+        if (dir === 'top') targetIdx = 0;
+        else if (dir === 'up' || dir === -1) targetIdx = Math.max(0, idx - 1);
+        else if (dir === 'down' || dir === 1) targetIdx = Math.min(this.slots.length - 1, idx + 1);
+        if (targetIdx === idx) return false;
+
+        const [picked] = this.slots.splice(idx, 1);
+        this.slots.splice(targetIdx, 0, picked);
+        this.syncLedgerScopesAndSave();
+        this.flushToIdb(true);
+        this.refreshAllRosterSurfaces();
+        return true;
+      },
+
+      sortCharacterSlots(mode = 'level_desc') {
+        if (!Array.isArray(this.slots) || this.slots.length <= 1) {
+          showToast('当前角色数量不足 2 位，无需排序', 'info');
+          return false;
+        }
+        const masteryOrder = Object.keys(MASTERY_DEFS);
+        const realmWeight = (s) => {
+          if (s.isFallenHardcore) return 90;
+          const isPure = (s.seasonId || 'standard').startsWith('pioneer');
+          if (isPure && s.realm !== 'hardcore') return 10;
+          if (isPure && s.realm === 'hardcore') return 20;
+          if (!isPure && s.realm !== 'hardcore') return 30;
+          return 40;
+        };
+        this.slots.sort((a, b) => {
+          if (Boolean(a.isFallenHardcore) !== Boolean(b.isFallenHardcore)) {
+            return a.isFallenHardcore ? 1 : -1;
+          }
+          if (mode === 'realm_group') {
+            const rw = realmWeight(a) - realmWeight(b);
+            if (rw !== 0) return rw;
+          } else if (mode === 'mastery') {
+            const mw = masteryOrder.indexOf(a.primaryMastery) - masteryOrder.indexOf(b.primaryMastery);
+            if (mw !== 0) return mw;
+          }
+          const lvDiff = (b.level || 1) - (a.level || 1);
+          if (lvDiff !== 0) return lvDiff;
+          const xpDiff = (b.xp || 0) - (a.xp || 0);
+          if (xpDiff !== 0) return xpDiff;
+          return String(a.heroName || '').localeCompare(String(b.heroName || ''), 'zh-CN');
+        });
+        this.syncLedgerScopesAndSave();
+        this.flushToIdb(true);
+        this.refreshAllRosterSurfaces();
+        const modeNames = { level_desc: '等级从高到低', realm_group: '赛季域与软硬核分组', mastery: '八大主修会归类' };
+        showToast(`⇅ 先驱名册已按【${modeNames[mode] || mode}】重新排序并保存`, 'gold');
+        return true;
+      },
+
+      refreshAllRosterSurfaces() {
+        renderAll();
+        if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+          SanctuaryBuildAndCodex.renderCampfireSelectorUI();
+          SanctuaryBuildAndCodex.renderCharacterSheetView();
+        }
+        const archModal = document.getElementById('archiveManagerModal');
+        if (archModal && !archModal.classList.contains('hidden')) {
+          this.renderArchiveModalBody();
+        }
+      },
+
       canAccessSharedStashHere() {
         const sl = this.getActiveSlot();
         if (sl && sl.battleTrackMode === 'waypoint') return true;
@@ -16800,8 +17061,12 @@
             const hcTag = s.realm === 'hardcore'
               ? (s.isFallenHardcore ? '<span class="text-red-400">[英灵]</span>' : '<span class="text-red-300">[HC]</span>')
               : '<span class="text-emerald-300">[SC]</span>';
+            const totalSlots = this.slots.length;
             return `<span class="inline-flex items-stretch rounded overflow-hidden border ${active ? 'border-amber-400' : 'border-stone-700'}">
+              ${totalSlots > 1 && i > 0 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="up" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-r border-stone-800" title="向前移动顺位">◀</button>` : ''}
               <button type="button" data-switch-slot="${s.slotId}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${s.heroName} · ${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}</button>
+              <button type="button" data-top-rename-slot="${s.slotId}" class="px-1.5 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-[#d8be8c] border-l border-stone-800" title="重命名【${s.heroName}】">✎</button>
+              ${totalSlots > 1 && i < totalSlots - 1 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="down" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-l border-stone-800" title="向后移动顺位">▶</button>` : ''}
               <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（装备自动退回同域公共箱）">${armed ? '确认删?' : '×'}</button>
             </span>`;
           }).join('');
@@ -17146,9 +17411,14 @@
                   ${s.isFallenHardcore ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-950 text-red-300 text-[10px] font-bold">已陨落封存</span>' : ''}
                   <div class="text-[11px] text-stone-400 mono-num mt-0.5">穿戴: ${eqCnt} 件 · 所属分区公共大箱子(${rKey}): ${sharedCnt} 件${s.ironGolem ? ` · 持久化钢铁石魔: ${s.ironGolem.sourceName}` : ''}</div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" data-modal-switch="${s.slotId}" class="modal-slot-switch px-2.5 py-1 rounded text-xs font-semibold ${isCur ? 'bg-amber-800 text-amber-100' : 'bg-stone-800 hover:bg-stone-700 text-stone-200'}">${isCur ? '当前激活中' : '切换至此存档'}</button>
-                  <button type="button" data-modal-delete="${s.slotId}" class="modal-slot-delete px-2 py-1 rounded text-xs font-semibold border ${this.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white' : 'bg-stone-950 hover:bg-red-950/60 border-stone-700 text-red-300'}">${this.armedDeleteSlotId === s.slotId ? '确认永删?' : '归隐删除'}</button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${this.slots.length > 1 ? `
+                    <button type="button" data-modal-move="${s.slotId}" data-move-dir="up" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-300 disabled:opacity-25" title="上移">▲</button>
+                    <button type="button" data-modal-move="${s.slotId}" data-move-dir="down" ${idx === this.slots.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-300 disabled:opacity-25" title="下移">▼</button>
+                  ` : ''}
+                  <button type="button" data-modal-rename="${s.slotId}" class="px-2 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-xs text-amber-200" title="重命名此角色">✎ 改名</button>
+                  <button type="button" data-modal-switch="${s.slotId}" class="modal-slot-switch px-2.5 py-1 rounded text-xs font-semibold ${isCur ? 'bg-amber-800 text-amber-100' : 'bg-stone-800 hover:bg-stone-700 text-stone-200'}">${isCur ? '当前激活' : '切换'}</button>
+                  <button type="button" data-modal-delete="${s.slotId}" class="modal-slot-delete px-2 py-1 rounded text-xs font-semibold border ${this.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white' : 'bg-stone-950 hover:bg-red-950/60 border-stone-700 text-red-300'}">${this.armedDeleteSlotId === s.slotId ? '确认永删?' : '删除'}</button>
                 </div>
               </div>
             `;
@@ -17165,6 +17435,18 @@
 
       bindChronicleEvents() {
         document.getElementById('slotSwitcherPills').addEventListener('click', e => {
+          const renBtn = e.target.closest('[data-top-rename-slot]');
+          if (renBtn) {
+            e.stopPropagation();
+            this.openRenameSlotModal(renBtn.getAttribute('data-top-rename-slot'));
+            return;
+          }
+          const mvBtn = e.target.closest('[data-top-move-slot]');
+          if (mvBtn) {
+            e.stopPropagation();
+            this.moveCharacterSlot(mvBtn.getAttribute('data-top-move-slot'), mvBtn.getAttribute('data-move-dir'));
+            return;
+          }
           const delBtn = e.target.closest('.slot-pill-del');
           if (delBtn) {
             e.stopPropagation();
@@ -17297,6 +17579,16 @@
           if (delBtn) {
             const sid = delBtn.getAttribute('data-modal-delete');
             if (sid) this.handleSafeDeleteSlotClick(sid, () => this.renderArchiveModalBody());
+            return;
+          }
+          const mRen = e.target.closest('[data-modal-rename]');
+          if (mRen) {
+            this.openRenameSlotModal(mRen.getAttribute('data-modal-rename'));
+            return;
+          }
+          const mMv = e.target.closest('[data-modal-move]');
+          if (mMv) {
+            this.moveCharacterSlot(mMv.getAttribute('data-modal-move'), mMv.getAttribute('data-move-dir'));
             return;
           }
           const sw = e.target.closest('.modal-slot-switch');
@@ -22236,11 +22528,19 @@
                     ${unspent > 0 ? ` · <span class="text-[#e3c678]">+${unspent}点待加</span>` : ''}
                   </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" data-camp-enter-slot="${s.slotId}" class="${active ? 'ruin-btn-ember font-bold' : 'ruin-btn'} px-3 py-1.5 text-xs">
-                    ${active ? '▶ 继续征途' : '切换进入'}
+                <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                  ${slots.length > 1 ? `
+                    <div class="inline-flex rounded overflow-hidden border border-[#332a20]">
+                      <button type="button" data-camp-move-slot="${s.slotId}" data-move-dir="up" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 text-[10px] bg-[#12100d] hover:bg-[#221c15] text-[#bfa984] disabled:opacity-25" title="上移顺位">▲</button>
+                      <button type="button" data-camp-move-slot="${s.slotId}" data-move-dir="down" ${idx === slots.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 text-[10px] bg-[#12100d] hover:bg-[#221c15] text-[#bfa984] border-l border-[#2a221a] disabled:opacity-25" title="下移顺位">▼</button>
+                      ${idx > 0 ? `<button type="button" data-camp-move-slot="${s.slotId}" data-move-dir="top" class="px-1.5 py-1 text-[10px] bg-[#12100d] hover:bg-[#221c15] text-[#e3c678] border-l border-[#2a221a]" title="置顶此角色">⤒</button>` : ''}
+                    </div>
+                  ` : ''}
+                  <button type="button" data-camp-rename-slot="${s.slotId}" class="ruin-btn px-2 py-1 text-[11px] text-[#e3c678]" title="重命名此先驱角色">✎</button>
+                  <button type="button" data-camp-enter-slot="${s.slotId}" class="${active ? 'ruin-btn-ember font-bold' : 'ruin-btn'} px-2.5 py-1 text-xs">
+                    ${active ? '▶ 继续' : '进入'}
                   </button>
-                  <button type="button" data-camp-del-slot="${s.slotId}" class="px-2 py-1.5 text-[11px] border ${ChronicleRuntime.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white font-bold' : 'ruin-btn text-[#c98b86]'}" title="归隐移除此角色槽（装备自动退回同域公共箱）">${ChronicleRuntime.armedDeleteSlotId === s.slotId ? '确认删?' : '删槽'}</button>
+                  <button type="button" data-camp-del-slot="${s.slotId}" class="px-2 py-1 text-[11px] border ${ChronicleRuntime.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white font-bold' : 'ruin-btn text-[#c98b86]'}" title="归隐移除此角色槽（装备自动退回同域公共箱）">${ChronicleRuntime.armedDeleteSlotId === s.slotId ? '确认删?' : '×'}</button>
                 </div>
               </div>
             `;
@@ -22935,6 +23235,16 @@
           if (delSlotBtn && typeof ChronicleRuntime !== 'undefined') {
             const sid = delSlotBtn.getAttribute('data-camp-del-slot');
             ChronicleRuntime.handleSafeDeleteSlotClick(sid, () => this.renderCampfireSelectorUI());
+            return;
+          }
+          const campRenBtn = e.target.closest('[data-camp-rename-slot]');
+          if (campRenBtn && typeof ChronicleRuntime !== 'undefined') {
+            ChronicleRuntime.openRenameSlotModal(campRenBtn.getAttribute('data-camp-rename-slot'));
+            return;
+          }
+          const campMoveBtn = e.target.closest('[data-camp-move-slot]');
+          if (campMoveBtn && typeof ChronicleRuntime !== 'undefined') {
+            ChronicleRuntime.moveCharacterSlot(campMoveBtn.getAttribute('data-camp-move-slot'), campMoveBtn.getAttribute('data-move-dir'));
             return;
           }
           const enterBtn = e.target.closest('[data-camp-enter-slot]');
