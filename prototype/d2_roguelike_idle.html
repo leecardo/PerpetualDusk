@@ -340,67 +340,56 @@
   <!-- 单层 52px 降噪末世废墟圣殿顶栏（收拢角色名册与底层遥测至按需抽屉） -->
   <header class="sticky top-0 z-30 border-b border-[#2c251e] bg-[#0c0b09]/95 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-3 min-h-[52px] py-1.5 flex flex-wrap items-center justify-between gap-2">
-      <!-- 左：碑刻徽记 + 当前先驱下拉触发器 -->
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 bg-[#1c1713] border border-[#6e5638] flex items-center justify-center text-[#c9a86a] font-bold gothic-title text-base shadow-inner">
+      <!-- 左：单行紧凑先驱铭牌 + 篝火入口 -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 bg-[#1c1713] border border-[#6e5638] flex items-center justify-center text-[#c9a86a] font-bold gothic-title text-sm shadow-inner shrink-0">
           ☬
         </div>
-        <button id="btnToggleRosterDrawer" type="button" class="ruin-btn px-2.5 py-1 flex items-center gap-2 text-left" title="点击切换先驱存档槽、新建角色或进入英灵殿">
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="gothic-title text-sm font-bold text-[#e6d5b8]">庇护所编年史</span>
-              <span id="hudTzBadge" class="text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#b8a58b] mono-num">Lv.85</span>
-            </div>
-            <p id="hudHeroSub" class="text-[11px] text-[#9c9080] mono-num truncate max-w-[185px]">奥尔德林 · 星渊破法者</p>
-          </div>
-          <span class="text-[#a88958] text-xs shrink-0">名册 ▾</span>
+        <button id="btnToggleRosterDrawer" type="button" class="ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0" title="切换先驱存档槽、多槽驻守派遣或导入导出存档">
+          <span id="hudTzBadge" class="text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">Lv.1</span>
+          <span id="hudHeroSub" class="text-xs text-[#e6d5b8] mono-num truncate max-w-[175px] sm:max-w-[230px]">尚未创建角色</span>
+          <span class="text-[#a88958] text-[11px] shrink-0">▾</span>
         </button>
-        <button id="btnOpenCampfireHall" type="button" class="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 H：打开荒野篝火选人大厅（支持 Lv.1 纯净零遗产开荒与切换角色）">
-          🔥 选人厅
+        <button id="btnOpenCampfireHall" type="button" class="ruin-btn-ember px-2 py-1 text-xs font-semibold shrink-0" title="快捷键 H：荒野篝火选人大厅（创建 Lv.1 纯净开荒或 Lv.88 终局沙盒角色）">
+          🔥 选人
         </button>
       </div>
 
-      <!-- 中：高内聚圣殿主导航（新增角色属性/技能加点与实时联动赫拉迪姆攻略圣典） -->
-      <nav id="mainTabNav" class="flex flex-wrap items-center gap-1">
-        <button type="button" data-tab="battle" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn-ember">
-          远征与25fps战场
+      <!-- 中：极简四大核心主导航（征战 / 角色 / 行囊 / 祭坛） -->
+      <nav id="mainTabNav" class="flex items-center gap-1">
+        <button type="button" data-tab="battle" class="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember" title="快捷键 Alt+1：主战场、古路点直传速刷与 15 层深渊远征">
+          ⚔ 征战
         </button>
-        <button type="button" data-tab="character" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn" title="快捷键 C：分配升级属性点(力/敏/体/精)与 65/35 双专精技能树">
-          角色加点<span id="navUnspentPtsBadge" class="hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]">+0</span>
+        <button type="button" data-tab="character" class="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 C：四维属性、65/35 双专精技能树与 Gambit 战术预设">
+          ✦ 角色<span id="navUnspentPtsBadge" class="hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]">+0</span>
         </button>
-        <button type="button" data-tab="inventory" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn">
-          装备与通货抽屉
+        <button type="button" data-tab="inventory" class="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、10×4 护身符矩阵、随身包与共享大箱子">
+          ❖ 行囊
         </button>
-        <button type="button" data-tab="workshop" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn">
-          赫拉迪姆现代工坊
-        </button>
-        <button type="button" data-tab="gambit" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn">
-          Gambit与异界星盘
-        </button>
-        <button type="button" data-tab="grail" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn">
-          圣杯图鉴与幻影码
-        </button>
-        <button type="button" data-tab="codex" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：查阅实时比对库存的符文之语、开荒攻略、25fps帧率表与机制百科">
-          攻略圣典[W]
+        <button id="navTabWorkshopBtn" type="button" data-tab="workshop" class="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、锻造洗练、红门讨伐、异界星盘与圣杯图鉴">
+          ⚒ 祭坛
         </button>
       </nav>
 
-      <!-- 右：克制的播放控制 + 圣殿引擎/离线/断点折叠抽屉 -->
+      <!-- 右：紧凑播放与视图控制 + 圣典独立按钮 -->
       <div class="flex items-center gap-1">
-        <button id="btnTogglePause" type="button" class="ruin-btn px-2 py-1 text-xs font-medium">
-          暂停挂机
+        <button id="btnTogglePause" type="button" class="ruin-btn px-2 py-1 text-xs font-medium" title="快捷键 Space：暂停或恢复战斗">
+          暂停
         </button>
-        <button id="btnCycleSpeed" type="button" class="ruin-btn px-2 py-1 text-xs mono-num">
-          1x (25fps)
+        <button id="btnCycleSpeed" type="button" class="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 S：切换 1x / 2x / 5x 挂机倍速">
+          1x
         </button>
-        <button id="btnCycleRenderTier" type="button" class="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 G：无缝热切换表现层渲染器">
-          视图[G]: 纯文字
+        <button id="btnCycleRenderTier" type="button" class="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 G：切换 HD-2D 剧场 / FC 8-Bit / 纯文字碑刻">
+          HD-2D
         </button>
-        <button id="btnToggleSanctuaryMenu" type="button" class="ruin-btn px-2 py-1 text-xs text-[#c7b089]" title="展开 25fps 详细断点、多槽离线派遣、声学与存档遥测">
-          ⚙ 圣殿 ▾
+        <button id="btnTopOpenCodex" type="button" data-tab="codex" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">
+          📖 圣典
         </button>
-        <button id="btnOpenDevInspector" type="button" class="ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：打开赫拉迪姆开发者自检看门狗、伤害公式拆解与沙盒测试台">
-          🛠 诊断[~]
+        <button id="btnToggleSanctuaryMenu" type="button" class="ruin-btn px-2 py-1 text-xs text-[#c7b089]" title="展开帧率断点、离线模拟、音效、渐进极简/专家全显开关与存档落盘">
+          ⚙
+        </button>
+        <button id="btnOpenDevInspector" type="button" class="ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">
+          🛠
         </button>
       </div>
     </div>
@@ -431,6 +420,9 @@
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div id="hudBreakpoints" class="flex flex-wrap items-center gap-1.5 text-xs mono-num"></div>
         <div class="flex flex-wrap items-center gap-1.5 text-xs mono-num">
+          <button id="btnToggleUiCleanMode" type="button" class="ruin-btn px-2.5 py-1 text-[#e3c678]" title="在「里程碑渐进极简（按等级与进度逐步解锁高阶页签）」与「专家全显（直接展开全部页签与控件）」之间切换">
+            界面: 渐进极简
+          </button>
           <button id="btnOfflineSim" type="button" class="ruin-btn-ember px-2.5 py-1 font-semibold">
             离线2h模拟
           </button>
@@ -775,174 +767,183 @@
         </button>
       </div>
 
-      <!-- 视觉重心：末世废墟微缩剧场舞台（默认展开 HD-2D 废墟剪影立牌与爆装光柱，按 G 键可在纯文字/8-Bit/HD-2D 间无缝切换） -->
-      <div id="visualStageWrapper" class="d2-card p-3.5 space-y-2">
+      <!-- 视觉重心：末世废墟剧场舞台（剔除冗余提示文字，仅留画面与简洁微控） -->
+      <div id="visualStageWrapper" class="d2-card p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <span id="stageTierBadge" class="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num">视图: HD-2D 剧场</span>
-            <span id="stageMasteryKitBadge" class="px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">专精武技: 苍穹司祭</span>
-            <span class="text-[#8e8475] hidden sm:inline">按 <kbd class="px-1.5 py-0.2 bg-[#141210] border border-[#3a3228] text-[#cbb474] mono-num">G</kbd> 切换纯文字 / FC 8-Bit / HD-2D</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="stageTierBadge" class="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num" title="按快捷键 G 可切换 HD-2D / FC 8-Bit / 纯文字">HD-2D 剧场</span>
+            <span id="stageMasteryKitBadge" class="px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">苍穹司祭</span>
+            <span id="narrativeChapterBadge" class="gothic-title text-[11px] px-2 py-0.5 bg-[#201810] border border-[#5e492f] text-[#dec79e]">序章 · 罗格营地</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btnToggleHd2dSpriteStyle" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]" title="在「暗黑冷铁雕塑受光写实立绘」与「八方旅人真 HD-2D 高精暗黑像素立绘（立于 WebGL 光学移轴景深 + HDR 辉光箱庭）」之间一键切换">⚔ 立绘: 暗黑冷铁写实</button>
-            <button id="btnToggleCultGrade" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换 WebGL ACES 冷峻邪典 Cult 移轴暗调与余烬哥特原色">🎨 画风: 冷峻邪典 Cult</button>
-            <button id="btnPreviewLootBeams" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]" title="在废墟舞台上试演暗金/塔拉夏绿装/高号符文通天光柱效果">✦ 试演光柱</button>
-            <span id="stageTelemetry" class="text-xs mono-num text-[#a8926e]">Stage 12×3 · α=0.00</span>
+            <button id="btnToggleHd2dSpriteStyle" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]" title="切换「暗黑冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
+            <button id="btnToggleCultGrade" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换 ACES 冷铁暗调与余烬原色">🎨 冷铁色调</button>
+            <button id="btnPreviewLootBeams" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]" title="试演暗金/绿装/高号符文通天光柱">✦ 光柱</button>
+            <span id="stageTelemetry" class="hidden sm:inline text-[11px] mono-num text-[#8f7c5e]">60fps</span>
           </div>
         </div>
         <div class="w-full overflow-hidden border border-[#2b241d] bg-[#070605]">
           <canvas id="stageRenderCanvas" class="w-full h-64 sm:h-72 block"></canvas>
         </div>
-        <!-- 战场圣物通天光柱快览条：点击刚爆出的暗金/绿装胶囊直接跳转至行囊原地铁匠台检视 -->
-        <div id="stageRecentDropsBar" class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] mono-num text-[#8e8373]">
-          <span>✦ 圣物通天光柱监控：暗金 / 塔·拉夏绿装 / 20#+高号符文落地时自动激发光柱</span>
+        <!-- 隐藏保留叙事打字机与主题徽标节点（供章节切换与脚本零报错驱动） -->
+        <div id="narrativeStageBanner" class="hidden px-2.5 py-1 bg-[#14110e] border border-[#3a2e20] text-[11px] text-[#c7b79e] flex items-center justify-between gap-2">
+          <span id="narrativeTypewriterText" class="truncate">篝火余烬在残垣间摇曳。</span>
+          <span id="activeThemePillBadge" class="text-[10px] mono-num text-[#9e8a6b] shrink-0">HD-2D</span>
         </div>
-      </div>
+        <!-- 爆装光柱胶囊条：无高价值掉落时静默收窄，掉落暗金/绿装/20#+时亮起可点击胶囊 -->
+        <div id="stageRecentDropsBar" class="hidden flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] mono-num text-[#8e8373]"></div>
 
-      <!-- 叙事剧场卷轴横幅（仅在进入新章节/魔神殿、首通赐福、红门与秘密奶牛关开启时触发 HD-2D 羊皮纸打字机浮现演出，零干扰刷宝日志！） -->
-      <div id="narrativeStageBanner" class="d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 border border-[#5e492f]/80 narrative-scroll-fade">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="narrativeChapterBadge" class="gothic-title text-xs font-bold px-2 py-0.5 bg-[#261c12] border border-[#7c603b] text-[#edd8b1] shrink-0">序章 · 罗格先祖营地</span>
-          <span id="narrativeTypewriterText" class="text-xs text-[#dfd2bc] truncate">篝火余烬在残垣间摇曳，五幕深渊中的远程弓弩、死灵咒术与疫毒魔潮正在裂隙深处集结。</span>
-        </div>
-        <span id="activeThemePillBadge" class="text-[10px] mono-num px-2 py-0.5 bg-black/50 border border-[#4d3d2b] text-[#cbb489] shrink-0">主题: HD-2D 剧场</span>
-      </div>
-
-      <!-- 呼吸感降噪远征石碑：智能自动巡航（遇岔路/古路点/魔神自动驻停）+ 撤离抉择 -->
-      <div class="d2-card p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="gothic-title text-sm sm:text-base font-bold text-[#e5d4b7]">荒野五幕深渊远征</h2>
-              <span id="dagRealmBadge" class="text-[11px] px-2 py-0.5 font-semibold mono-num bg-[#1a2018] border border-[#3d5238] text-[#a5c89e]">软核 SC</span>
-              <div id="dagDifficultySelector" class="inline-flex items-center gap-1 text-[11px] mono-num"></div>
-              <button id="btnCyclePlayersCount" type="button" class="px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition" title="单机暗黑灵魂机制：切换 /players 1 / 3 / 5 / 8 多人难度模拟（提高怪物血量与经验金币倍率，大幅压低 NoDrop 空掉率！）">
-                👥 1PP (标准)
-              </button>
-              <button id="btnRotateTerrorZone" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition" title="动态轮换恐怖地带幕数：处于恐怖地带的章节怪物等级动态追平 角色Lv+2 (最高Lv.96)，经验+45%，破免板与暗金宝珠爆率倍增！点击可主动轮换下一幕">
-                ⚡ 恐怖地带: 第1幕
-              </button>
-              <span id="dagKeystoneBadge" class="text-[11px] px-2 py-0.5 mono-num bg-[#1d1915] border border-[#4a3e30] text-[#cbb48c]">65/35 双专精</span>
+        <!-- 舞台底栏：单行紧凑实时状态条 + 4格腰带 + 战术详单折叠开关 -->
+        <div id="compactBattleHudStrip" class="pt-1.5 border-t border-[#26201a] flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div class="flex items-center gap-1.5" title="先驱当前生命值">
+              <span class="text-[11px] text-[#c9b79c]">血</span>
+              <div class="w-16 sm:w-20 h-2 rounded bg-stone-950 border border-stone-800 overflow-hidden">
+                <div id="compactHeroHpBar" class="h-full bg-red-700 transition-all" style="width:100%"></div>
+              </div>
+              <span id="compactHeroHpText" class="text-[11px] text-red-200">100%</span>
             </div>
-            <p class="text-xs text-[#9c9182] mono-num">
-              行囊未入库 <span id="expeditionBagCount" class="text-[#e2c68d] font-semibold">0</span> 件
-              （保险匣 <span id="lockboxCountHud" class="text-[#cbb474] font-semibold">0/2</span> · 风险脏包 <span id="dirtyBagCountHud" class="text-[#c98a5b]">0/16</span>）
-              · <span id="deliriumMetricsHud" class="text-[#a89b89]">深渊 D0</span>
-            </p>
+            <div class="flex items-center gap-1.5" title="先驱当前法力值">
+              <span class="text-[11px] text-[#9cb3c9]">蓝</span>
+              <div class="w-12 sm:w-16 h-2 rounded bg-stone-950 border border-stone-800 overflow-hidden">
+                <div id="compactHeroMpBar" class="h-full bg-sky-700 transition-all" style="width:100%"></div>
+              </div>
+              <span id="compactHeroMpText" class="text-[11px] text-sky-200">100%</span>
+            </div>
+            <span id="compactMercHpPill" class="text-[11px] px-1.5 py-0.5 rounded bg-[#141813] border border-[#31402d] text-emerald-300" title="契约随从生命状态">随从 100%</span>
+            <span id="dpsReadout" class="text-[11px] px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">DPS: 0</span>
+            <span id="compactWaveSummary" class="text-[11px] text-[#b5a793] truncate max-w-[180px] sm:max-w-[240px]">待命</span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <!-- 智能自动巡航模式切换按钮 -->
-            <button id="btnToggleAutoCruise" type="button" class="ruin-btn-ember px-3 py-1.5 text-xs font-semibold" title="自动推进清剿节点，在遇到岔路抉择、D4/D8/D12古路点入库决策、守关魔神门前或行囊满载时自动驻停提醒">
-              ● 巡航: 岔路/路点驻停
+          <div class="flex flex-wrap items-center gap-1">
+            <button id="btnDrinkRejuv" type="button" class="px-2 py-1 rounded bg-purple-950/70 hover:bg-purple-900/80 border border-purple-600/50 text-purple-200 text-[11px] transition" title="快捷键 1：饮用大紫瞬回满血蓝">
+              紫×<span id="potCountRejuv">4</span>
             </button>
-            <button id="btnExtractToStash" type="button" class="ruin-btn px-3 py-1.5 text-xs font-semibold">
-              营地回城入库
+            <button id="btnDrinkHeal" type="button" class="px-2 py-1 rounded bg-red-950/70 hover:bg-red-900/80 border border-red-700/50 text-red-200 text-[11px] transition" title="快捷键 2：饮用超红恢复生命">
+              红×<span id="potCountHeal">4</span>
             </button>
-            <button id="btnEmergencyTp" type="button" class="ruin-btn px-2.5 py-1.5 text-xs mono-num" title="仅保底抢救 2 格赫拉迪姆保险匣退回营地">
-              捏回城卷轴 (<span id="tpScrollCountLabel">3</span>)
+            <button id="btnDrinkMana" type="button" class="px-2 py-1 rounded bg-blue-950/70 hover:bg-blue-900/80 border border-blue-700/50 text-blue-200 text-[11px] transition" title="快捷键 3：饮用超蓝恢复法力">
+              蓝×<span id="potCountMana">4</span>
             </button>
-            <button id="btnToggleMoreExpedition" type="button" class="ruin-btn px-2 py-1.5 text-xs text-[#968b7b]" title="展开行囊双轨详情与压测操作">
-              更多 ▾
+            <button id="btnFeedMerc" type="button" class="px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition" title="快捷键 4：给契约随从喂药">
+              喂佣兵
+            </button>
+            <button id="btnRefillBelt" type="button" class="px-1.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-amber-300" title="补满腰带药水">补药</button>
+            <button id="btnQuickToggleLootFilter" type="button" class="px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/60 text-[11px] text-emerald-200 transition" title="自动分解劣质白板与普通蓝装为金币粉尘（自动保护多孔底材、无形/超强与黄绿暗金）">🧹秒拆:开</button>
+            <button id="btnToggleBattleDetailsDrawer" type="button" class="ruin-btn px-2 py-1 text-[11px] text-[#d6be96]" title="展开/收起帧动作面板、怪物抗性词缀明细与战斗掉落日志">
+              详单与日志 ▾
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 双轨征战石碑：方案 B【古路点直传速刷（12大五幕地标） + 15层深渊连斩远征】 -->
+      <div class="d2-card p-3.5 space-y-2.5">
+        <!-- 顶行：双轨模式切换器 + 难度 / 多人PP / 恐怖地带 / 撤离控制 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div id="battleTrackModeBar" class="inline-flex rounded overflow-hidden border border-[#5a462c] bg-[#120f0c] text-xs">
+              <button type="button" id="btnTrackModeExpedition" data-track-mode="expedition" class="px-2.5 py-1 font-semibold bg-amber-900/80 text-amber-100 transition" title="15层随机分支推进：每深入1层享 +6% MF 与 +2.5% 经验金币连斩加成，击败每幕守关魔神永久点亮对应幕古路点">
+                🗺 深渊远征
+              </button>
+              <button type="button" id="btnTrackModeWaypoint" data-track-mode="waypoint" class="px-2.5 py-1 font-semibold text-stone-300 hover:text-amber-200 transition" title="直接传送至已通关章节的标志性刷宝地标（女伯爵/安姐/劳模/超市/巴尔），无限循环刷宝且享 100% 安全随时入库">
+                ✦ 古路点直传 <span id="waypointUnlockCountBadge" class="mono-num text-[10px] text-[#cbb474]">(0/5幕)</span>
+              </button>
+            </div>
+
+            <span id="dagRealmBadge" class="text-[11px] px-2 py-0.5 font-semibold mono-num bg-[#1a2018] border border-[#3d5238] text-[#a5c89e]">SC</span>
+            <div id="dagDifficultySelector" class="inline-flex items-center gap-1 text-[11px] mono-num"></div>
+            <button id="btnCyclePlayersCount" type="button" class="px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition" title="切换 /players 1 / 3 / 5 / 8 多人难度（提高怪物血量与经验金币，压低空掉率）">
+              👥 1PP
+            </button>
+            <button id="btnRotateTerrorZone" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition" title="恐怖地带怪物等级动态追平 角色Lv+2，经验+45%，破免板与宝珠高爆；点击主动轮换下一幕">
+              ⚡ TZ:第1幕
+            </button>
+            <span id="dagKeystoneBadge" class="hidden xl:inline-block text-[11px] px-2 py-0.5 mono-num bg-[#1d1915] border border-[#4a3e30] text-[#cbb48c]">双专精</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-[#9c9182] mono-num mr-1" title="随身行囊战利品（2格保险匣保底 + 16格风险脏包）">
+              行囊 <strong id="expeditionBagCount" class="text-[#e2c68d]">0</strong>
+              <span class="hidden sm:inline">(<span id="lockboxCountHud" class="text-[#cbb474]">0/2</span>·<span id="dirtyBagCountHud" class="text-[#c98a5b]">0/16</span>)</span>
+            </span>
+            <button id="btnToggleAutoCruise" type="button" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold" title="切换自动巡航策略（岔路/路点驻停、全自动推进、手动驻留刷怪）">
+              ● 巡航
+            </button>
+            <button id="btnExtractToStash" type="button" class="ruin-btn px-2.5 py-1 text-xs font-semibold" title="快捷键 E：在营地/古路点/已杀王节点将随身战利品 100% 存入公共宝库">
+              回城入库
+            </button>
+            <button id="btnEmergencyTp" type="button" class="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 T：紧急捏碎回城卷轴，仅保底抢救 2 格保险匣退回营地">
+              回城卷(<span id="tpScrollCountLabel">3</span>)
+            </button>
+            <button id="btnToggleMoreExpedition" type="button" class="ruin-btn px-2 py-1 text-xs text-[#968b7b]" title="展开深渊指标、保险匣预览与压测工具">
+              ▾
             </button>
           </div>
         </div>
 
-        <!-- 全息远征推进指引与自动推图实时进度总控台 -->
-        <div id="expeditionAutoGuideStrip" class="p-3 rounded-lg bg-[#110f0d] border border-[#3a3024] space-y-2 text-xs mono-num"></div>
+        <!-- 远征/速刷单行进度与快捷破阻条 -->
+        <div id="expeditionAutoGuideStrip" class="px-3 py-2 rounded-lg bg-[#110f0d] border border-[#3a3024] space-y-1.5 text-xs mono-num"></div>
 
-        <!-- 巡航驻停提示条（仅当抵达岔路、古路点待撤离或魔神门前时温和亮起烛火提示） -->
-        <div id="cruisePauseBanner" class="hidden px-3 py-2 bg-[#211910] border-l-2 border-[#c28e46] text-xs text-[#e8d5b5] flex flex-wrap items-center justify-between gap-2">
-          <span id="cruisePauseReasonText">前方出现岔路石碑，请抉择推进路线。</span>
-          <span class="text-[11px] text-[#a39176] mono-num">选定分支后自动恢复巡航</span>
+        <!-- 古路点直传面板（仅在 battleTrackMode === 'waypoint' 时显示） -->
+        <div id="waypointDirectPanel" class="hidden space-y-2 pt-1"></div>
+
+        <!-- 巡航驻停提示条 -->
+        <div id="cruisePauseBanner" class="hidden px-3 py-1.5 bg-[#211910] border-l-2 border-[#c28e46] text-xs text-[#e8d5b5] flex flex-wrap items-center justify-between gap-2">
+          <span id="cruisePauseReasonText">前方出现岔路石碑，请抉择路线。</span>
+          <span class="text-[11px] text-[#a39176] mono-num">选定后自动恢复</span>
         </div>
 
-        <!-- 15 层碑刻步进轴 -->
+        <!-- 15 层简洁圆点步进轴 -->
         <div id="dagDepthStepper" class="flex flex-wrap items-center gap-1 text-[11px] mono-num"></div>
 
         <!-- 当前所在层与下一步可达分支石碑 -->
-        <div id="roguelikeMapGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <div id="roguelikeMapGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
 
-        <!-- 次级折叠抽屉：双轨保险匣明细与幻影/致死压测按钮（默认折叠降噪，有掉落也可随时点开） -->
-        <div id="expeditionExtraDrawer" class="hidden pt-2.5 border-t border-[#26201a] space-y-2.5">
-          <div id="dualSatchelPreview" class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 text-xs"></div>
+        <!-- 次级折叠抽屉：深渊剥离读数、双轨保险匣明细与压测按钮 -->
+        <div id="expeditionExtraDrawer" class="hidden pt-2 border-t border-[#26201a] space-y-2">
+          <p id="deliriumMetricsHud" class="text-[11px] text-[#a89b89] mono-num">深渊 D0</p>
+          <div id="dualSatchelPreview" class="grid grid-cols-1 lg:grid-cols-12 gap-2 text-xs"></div>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <button id="btnSpawnPhantom" type="button" class="ruin-btn px-2.5 py-1 text-xs">
-              召唤奈非天幻影乱入
-            </button>
-            <button id="btnSimulateLethal" type="button" class="ruin-btn px-2.5 py-1 text-xs text-[#c77b7b]">
-              测试致死结算
-            </button>
-            <button id="btnNewExpedition" type="button" class="ruin-btn px-2.5 py-1 text-xs">
-              重置新远征轮次
-            </button>
+            <button id="btnSpawnPhantom" type="button" class="ruin-btn px-2.5 py-1 text-xs">召唤幻影乱入</button>
+            <button id="btnSimulateLethal" type="button" class="ruin-btn px-2.5 py-1 text-xs text-[#c77b7b]">测试致死结算</button>
+            <button id="btnNewExpedition" type="button" class="ruin-btn px-2.5 py-1 text-xs">重置远征轮次</button>
           </div>
         </div>
       </div>
 
-      <!-- 25fps 实时帧级对抗面板 + 腰带药水 + 战斗掉落日志 -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左：友方双核（女巫 + 米山）帧动作与腰带 -->
+      <!-- 默认收起的战术帧动作详单、怪物抗性面板与战斗掉落日志（点击舞台底栏【详单与日志 ▾】随时展开） -->
+      <div id="battleDetailsDrawer" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左：友方双核帧动作详单 -->
         <div class="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-              <span id="friendlyPanelHeaderTitle" class="gothic-title text-sm font-bold text-amber-200">先驱与契约随从（25fps 帧进度）</span>
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between border-b border-stone-800 pb-1.5">
+              <span id="friendlyPanelHeaderTitle" class="gothic-title text-xs font-bold text-amber-200">先驱与随从帧级状态</span>
               <span id="tickCounterBadge" class="text-[11px] mono-num text-stone-400">Tick #0 (0.0s)</span>
             </div>
-
-            <!-- 女巫状态卡 -->
             <div id="heroBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
-
-            <!-- 米山状态卡 -->
             <div id="mercBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
-          </div>
-
-          <!-- 腰带快捷栏 -->
-          <div class="pt-2 border-t border-stone-800">
-            <div class="flex items-center justify-between text-xs text-stone-400 mb-1.5">
-              <span>赫拉迪姆腰带（Gambit 自动饮用，也可手动点击应急）</span>
-              <button id="btnRefillBelt" type="button" class="text-[11px] text-amber-300 hover:underline">补充药水</button>
-            </div>
-            <div class="grid grid-cols-4 gap-1.5">
-              <button id="btnDrinkRejuv" type="button" class="px-2 py-1.5 rounded bg-purple-950/70 hover:bg-purple-900/80 border border-purple-600/50 text-purple-200 text-xs mono-num transition">
-                大紫 ×<span id="potCountRejuv">4</span>
-              </button>
-              <button id="btnDrinkHeal" type="button" class="px-2 py-1.5 rounded bg-red-950/70 hover:bg-red-900/80 border border-red-700/50 text-red-200 text-xs mono-num transition">
-                超红 ×<span id="potCountHeal">4</span>
-              </button>
-              <button id="btnDrinkMana" type="button" class="px-2 py-1.5 rounded bg-blue-950/70 hover:bg-blue-900/80 border border-blue-700/50 text-blue-200 text-xs mono-num transition">
-                超蓝 ×<span id="potCountMana">4</span>
-              </button>
-              <button id="btnFeedMerc" type="button" class="px-2 py-1.5 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-xs transition" title="快捷键 4：给当前契约随从喂药">
-                喂随从
-              </button>
-            </div>
           </div>
         </div>
 
-        <!-- 中：地狱怪物抗性与破免实时面板 -->
+        <!-- 右：怪物抗性词缀明细与战斗掉落日志 -->
         <div class="lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
           <div>
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2 mb-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-1.5 mb-2">
               <div>
-                <h3 id="currentZoneTitle" class="gothic-title text-sm font-bold text-amber-200">当前区域：冰冷之原（恐怖地带）</h3>
-                <p id="currentZoneMod" class="text-xs text-[#a59884]">信念灵气与破免大板将实时折算怪物抗性</p>
+                <h3 id="currentZoneTitle" class="gothic-title text-xs font-bold text-amber-200">当前区域</h3>
+                <p id="currentZoneMod" class="text-[11px] text-[#a59884]"></p>
               </div>
-              <span id="dpsReadout" class="text-xs mono-num px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">实时 DPS: 0</span>
             </div>
             <div id="enemiesContainer" class="space-y-2"></div>
           </div>
 
-          <!-- 精简高价值事件与掉落日志 + 战场拾取自动拆解快捷开关 -->
           <div class="pt-2 border-t border-stone-800">
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-              <span class="text-xs font-semibold text-stone-300">高信噪比战斗与掉落日志（已自动折叠普通平A）</span>
-              <div class="flex items-center gap-2">
-                <button id="btnQuickToggleLootFilter" type="button" class="px-2 py-0.5 rounded bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/60 text-[11px] text-emerald-200 mono-num transition" title="开启后掉落无孔/单孔劣质白板与非4孔普通蓝装时，现场自动拆解为金币与奥术粉尘，绝不挤占16格随身脏包（自动保护4孔珠宝匠蓝盾、≥2孔符文底材、无形/超强、黄绿暗金！）">🧹 杂物秒拆: 开</button>
-                <button id="btnClearLog" type="button" class="text-[11px] text-stone-400 hover:text-stone-200">清空日志</button>
-              </div>
+              <span class="text-xs font-semibold text-stone-300">战斗与高价值掉落日志</span>
+              <button id="btnClearLog" type="button" class="text-[11px] text-stone-400 hover:text-stone-200">清空日志</button>
             </div>
-            <div id="combatLogList" class="h-44 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num"></div>
+            <div id="combatLogList" class="h-40 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num"></div>
           </div>
         </div>
       </div>
@@ -950,78 +951,77 @@
 
     <!-- ==================== TAB 2: 行囊与原地赫拉迪姆铁匠台（二合一零跳转） ==================== -->
     <section id="view-inventory" class="hidden space-y-3.5">
-      <!-- 通货与信物石匣条（已从全局顶栏移入行囊工坊页，消除战场彩虹胶囊干扰） -->
-      <div class="d2-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <span class="gothic-title text-xs font-bold text-[#c9b28a]">赫拉迪姆通货与红门信物储藏</span>
+      <!-- 通货与信物条 -->
+      <div class="d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="gothic-title text-xs font-bold text-[#c9b28a]">通货与信物</span>
         <div id="hudCurrencyStrip" class="flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]"></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- 左：10大穿戴栏 + 暗黑碑刻检视与【原地上下文智能铁匠台】（无需跳转工坊页！） -->
-        <div class="lg:col-span-6 space-y-3.5">
+        <!-- 左：穿戴栏 + 检视台 + 10×4 护身符矩阵 -->
+        <div class="lg:col-span-6 space-y-3">
           <div class="d2-card rounded-xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="gothic-title text-sm font-bold text-amber-200">角色与随从穿戴装备</h2>
-                <button id="btnSwapWeaponSet" type="button" class="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="快捷键 [X]：切换第 I 主战套装 与 第 II 副手战吼套装（副手挂战争召唤CTA+精神盾可常驻生效战斗体制BO！）">
-                  ⇄ 切主副手 [X] (当前: I套)
+                <h2 class="gothic-title text-sm font-bold text-amber-200">穿戴装备</h2>
+                <button id="btnSwapWeaponSet" type="button" class="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="快捷键 [X]：切换主战 I 套与副手战吼 II 套（副手挂战争召唤 CTA 可常驻生效战斗体制）">
+                  ⇄ I / II 套 [X]
                 </button>
               </div>
-              <label class="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer" title="需真实拥有【破免超大护身符】并置入下方10×4护身符矩阵方可激活（地狱难度精英/恐怖地带掉落）">
+              <label id="sunderCheckboxLabelWrap" class="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer" title="需拥有破免超大护身符并置入 10×4 矩阵方可激活（地狱精英/恐怖地带掉落）">
                 <input id="chkSunderCharm" type="checkbox" class="rounded border-stone-600 bg-stone-900 text-red-600" checked />
-                <span>破免大板激活 (-72%抗)</span>
+                <span>破免板激活</span>
               </label>
             </div>
             <div id="equippedSlotsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
           </div>
 
-          <!-- 暗黑2原版风格居中词缀悬浮框面板 -->
-          <div id="itemInspectorBox" class="d2-tooltip-box rounded-xl p-4 text-center min-h-[250px] flex flex-col justify-between"></div>
+          <div id="itemInspectorBox" class="d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between"></div>
 
-          <!-- 环节 06：10×4 (40格) 背包护身符俄罗斯方块空间博弈矩阵 -->
-          <div id="charmMatrixCard" class="d2-card rounded-xl p-3.5 space-y-2.5 border border-amber-700/50">
+          <div id="charmMatrixCard" class="d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50">
             <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2">
               <div>
-                <h3 class="gothic-title text-sm font-bold text-amber-200">10×4 背包护身符空间矩阵（点击格子卸下 · 塞太满将压缩拾取容量）</h3>
-                <p id="charmSpaceReadout" class="text-[11px] text-stone-400 mono-num">占用 0/40 格 · 随身远征拾取上限 18 件</p>
+                <h3 class="gothic-title text-sm font-bold text-amber-200" title="置入 10×4 矩阵的护身符实时生效；点击已摆入格子可卸下，塞太满会压缩随身拾取上限">10×4 护身符矩阵</h3>
+                <p id="charmSpaceReadout" class="text-[11px] text-stone-400 mono-num">0/40 格 · 拾取上限 18</p>
               </div>
               <div class="flex items-center gap-1.5">
-                <label class="flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer" title="方块占 2×2=4 格，但盒内提供折叠储物空间，净增 +4 件战利品容量">
+                <label class="flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer" title="方块占 2×2=4 格，折叠空间净增 +4 件战利品容量">
                   <input id="chkCarryCubeInBag" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
-                  <span>携方块盒(2×2)</span>
+                  <span>方块盒(2×2)</span>
                 </label>
-                <button id="btnRollNewCharm" type="button" class="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200">
-                  + 鉴定护身符(6粉尘)
+                <button id="btnRollNewCharm" type="button" class="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200" title="消耗 6 点奥术粉尘灌注一枚新护身符">
+                  + 灌注护符(6尘)
                 </button>
               </div>
             </div>
             <div id="charmGrid10x4" class="grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none"></div>
             <div id="charmAggStatsBar" class="text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800"></div>
             <div>
-              <div class="text-[11px] text-stone-400 mb-1">备用护身符储藏匣（放箱子不生效，点击自动寻位塞入 10×4 背包）：</div>
+              <div class="text-[11px] text-stone-400 mb-1" title="放在备用匣中不占格也不生效，点击自动塞入上方 10×4 矩阵">备用护符匣（点击摆入）：</div>
               <div id="charmReserveList" class="flex flex-wrap gap-1.5"></div>
             </div>
           </div>
         </div>
 
-        <!-- 右：随身战利品包 + 永久储藏箱 + 无限堆叠符文抽屉 + 智能拆解过滤器 -->
-        <div class="lg:col-span-6 space-y-3.5">
-          <!-- 自动拾取与现场拆解过滤器 -->
-          <div class="d2-card rounded-xl p-3.5">
-            <h3 class="gothic-title text-sm font-bold text-amber-200 mb-2">现代智能过滤器（Loot Filter · 掉落现场自动拆解为工艺粉尘）</h3>
-            <div class="flex flex-wrap items-center gap-4 text-xs text-stone-300">
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input id="chkFilterWhite" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
-                <span>自动分解无孔白板/劣质底材</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input id="chkFilterMagic" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
-                <span>自动分解非4孔蓝装 (→奥术粉尘)</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input id="chkFilterRare" type="checkbox" class="rounded bg-stone-900 border-stone-600" />
-                <span>自动分解少于4词缀过渡黄装 (→铁匠碎块)</span>
-              </label>
+        <!-- 右：拾取过滤 + 随身包 / 永久共享大箱子 -->
+        <div class="lg:col-span-6 space-y-3">
+          <div class="d2-card rounded-xl p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="gothic-title text-xs font-bold text-amber-200" title="掉落现场自动拆解低价值杂物，自动保护≥2孔底材、4孔蓝盾、无形/超强与暗金绿装">拾取自动分解</span>
+              <div class="flex flex-wrap items-center gap-3 text-xs text-stone-300">
+                <label class="flex items-center gap-1 cursor-pointer" title="自动分解无孔或劣质普通白板">
+                  <input id="chkFilterWhite" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
+                  <span>无孔白板</span>
+                </label>
+                <label class="flex items-center gap-1 cursor-pointer" title="自动分解非 4 孔普通蓝装为奥术粉尘">
+                  <input id="chkFilterMagic" type="checkbox" checked class="rounded bg-stone-900 border-stone-600" />
+                  <span>普通蓝装</span>
+                </label>
+                <label class="flex items-center gap-1 cursor-pointer" title="自动分解少于 4 词缀的过渡黄装为铁匠碎块">
+                  <input id="chkFilterRare" type="checkbox" class="rounded bg-stone-900 border-stone-600" />
+                  <span>过渡黄装</span>
+                </label>
+              </div>
             </div>
           </div>
 
@@ -1112,196 +1112,196 @@
     </section>
 
     <!-- ==================== TAB 3: 赫拉迪姆现代工坊 ==================== -->
+    <!-- ==================== TAB: 赫拉迪姆祭坛（合并现代工坊 + 异界星盘 + 圣杯图鉴/幻影码） ==================== -->
     <section id="view-workshop" class="hidden space-y-3">
-      <div class="d2-card rounded-xl p-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5 mb-3">
+      <div class="d2-card rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
           <div class="flex flex-wrap items-center gap-1.5" id="workshopSubNav">
-            <button type="button" data-ws="runeword" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60">
-              1. 符文镶嵌与15#洗孔
+            <button type="button" data-ws="runeword" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60" title="符文镶嵌与 15# 海尔洗孔">
+              符文镶嵌
             </button>
-            <button type="button" data-ws="fp" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800">
-              2. FP锻造潜能工艺
+            <button type="button" data-ws="cube_socket" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-sky-300 border border-stone-800" title="方块 1d6 打孔、拉苏克满孔与底材升阶">
+              打孔升阶
             </button>
-            <button type="button" data-ws="lp" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800">
-              3. LP暗金永恒吞噬
+            <button type="button" data-ws="fp" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800" title="FP 锻造潜能定向洗练">
+              FP洗练
             </button>
-            <button type="button" data-ws="corrupt" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-red-300 border border-stone-800">
-              4. 世界之石腐化祭坛
+            <button type="button" data-ws="gamble" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-yellow-300 border border-yellow-700/60" title="基德金币赌博与传送聚气杖商店">
+              基德赌博
             </button>
-            <button type="button" data-ws="cube_socket" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-sky-300 border border-stone-800">
-              5. 方块1d6打孔与拉苏克
+            <button type="button" data-ws="caster_craft" data-ws-tier="mid" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 q-crafted border border-stone-800" title="手工施法橙装与职业绿装转换">
+              橙装绿套
             </button>
-            <button type="button" data-ws="caster_craft" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 q-crafted border border-stone-800">
-              6. 手工橙装与绿装转换
+            <button type="button" data-ws="lp" data-ws-tier="late" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800" title="LP 暗金吞噬高阶亮金合成永恒紫装">
+              LP吞噬
             </button>
-            <button type="button" data-ws="pandemonium" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-red-950/80 text-red-200 border border-red-600/70">
-              7. 红门三魔神与地表暗黑
+            <button type="button" data-ws="corrupt" data-ws-tier="late" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-red-300 border border-stone-800" title="世界之石碎片腐化祭坛">
+              腐化祭坛
             </button>
-            <button type="button" data-ws="gamble" class="ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-yellow-300 border border-yellow-700/60">
-              8. 基德赌博商店
+            <button type="button" data-ws="pandemonium" data-ws-tier="late" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-red-950/80 text-red-200 border border-red-600/70" title="红门三魔神地狱火炬与地表超级暗黑">
+              红门讨伐
+            </button>
+            <button type="button" data-ws="atlas_embed" data-ws-tier="mid" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-purple-200 border border-stone-800" title="快捷键 Alt+4：庇护所异界星盘天赋树">
+              ✦ 异界星盘
+            </button>
+            <button type="button" data-ws="grail_embed" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-amber-200 border border-stone-800" title="快捷键 Alt+5：赫拉迪姆圣杯图鉴与异步幻影挑战码">
+              🏆 圣杯图鉴
             </button>
           </div>
-          <span class="text-xs text-stone-400">所有工坊操作均直接读取永久箱与随身包内已鉴定物品</span>
         </div>
 
-        <!-- 工坊动态渲染区 -->
+        <!-- 工坊 8 大工艺动态渲染区 -->
         <div id="workshopContentArea"></div>
-      </div>
-    </section>
 
-    <!-- ==================== TAB 4: Gambit 战术链与异界星盘 ==================== -->
-    <section id="view-gambit" class="hidden space-y-3">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左：Gambit 战术触发链编辑器 -->
-        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
-            <div>
-              <h2 class="gothic-title text-sm font-bold text-amber-200">Gambit 自动战斗战术触发链（按从上至下优先级实时短路判定）</h2>
-              <p class="text-xs text-stone-400">可随时开关规则、调整触发阈值或上下移动优先级，下一帧（40ms）立即生效</p>
+        <!-- 内嵌子页：庇护所异界星盘（原 #view-gambit 右侧，保留完整 ID） -->
+        <div id="view-gambit" class="hidden pt-1">
+          <div class="d2-card rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+              <h2 class="gothic-title text-sm font-bold text-purple-200" title="击败精英与守关魔神获取星盘点，永久定制刷宝生态">庇护所异界星盘</h2>
+              <div>
+                <span class="text-xs text-stone-400">可用星盘点：</span>
+                <span id="atlasPointsBadge" class="text-sm font-bold text-purple-300 mono-num">0</span>
+                <button id="btnResetAtlas" type="button" class="ml-2 text-[11px] px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">洗点</button>
+              </div>
             </div>
-            <button id="btnResetGambitsDefault" type="button" class="text-[11px] px-2.5 py-1 rounded bg-amber-950/85 hover:bg-amber-900 border border-amber-600/60 text-amber-200 font-semibold transition" title="按当前主专精（法系/近战/专家HC）一键恢复推荐战术顺序与阈值">↺ 恢复专精推荐链</button>
+            <div id="atlasNodesList" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
           </div>
-          <div id="gambitRulesList" class="space-y-2"></div>
         </div>
 
-        <!-- 右：庇护所异界星盘（Atlas 天赋树） -->
-        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 space-y-3">
-          <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-            <div>
-              <h2 class="gothic-title text-sm font-bold text-purple-200">庇护所异界星盘（Atlas 天赋树）</h2>
-              <p class="text-xs text-stone-400">定制你的专属刷宝农场生态（击败精英与魔神获取星盘点）</p>
+        <!-- 内嵌子页：圣杯图鉴与幻影构建码（原 #view-grail，保留完整 ID） -->
+        <div id="view-grail" class="hidden pt-1">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-7 d2-card rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between border-b border-stone-800 pb-2">
+                <h2 class="gothic-title text-sm font-bold text-amber-200" title="首次掉落暗金、绿装或合成符文之语自动点亮跨周目永久加成">赫拉迪姆圣杯图鉴</h2>
+                <span id="grailProgressBadge" class="text-xs mono-num px-2 py-1 rounded bg-amber-950/80 border border-amber-700/50 text-amber-200">进度 0/11</span>
+              </div>
+              <div id="grailBonusesSummary" class="p-2.5 rounded-lg bg-stone-900/90 border border-amber-900/50 text-xs text-amber-100 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+              <div id="grailCollectionGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
             </div>
-            <div class="text-right">
-              <span class="text-xs text-stone-400">可用星盘点：</span>
-              <span id="atlasPointsBadge" class="text-sm font-bold text-purple-300 mono-num">3</span>
-              <button id="btnResetAtlas" type="button" class="ml-2 text-[11px] px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">洗点</button>
-            </div>
-          </div>
-          <div id="atlasNodesList" class="space-y-2"></div>
-        </div>
-      </div>
-    </section>
 
-    <!-- ==================== TAB 5: 圣杯图鉴与幻影构建码 ==================== -->
-    <section id="view-grail" class="hidden space-y-3">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 space-y-3">
-          <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-            <div>
-              <h2 class="gothic-title text-sm font-bold text-amber-200">赫拉迪姆圣杯图鉴（Holy Grail · 实体化永久收集特权）</h2>
-              <p class="text-xs text-stone-400">首次掉落暗金或合成符文之语自动点亮，提供克制且实用的跨周目舒适度加成</p>
+            <div class="lg:col-span-5 d2-card rounded-xl p-3.5 space-y-3">
+              <div class="border-b border-stone-800 pb-2">
+                <h2 class="gothic-title text-sm font-bold text-red-200" title="导出当前配装分享码，或解析他人分享码召唤高爆率幻影强敌乱入战场">堕落奈非天幻影码</h2>
+              </div>
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btnExportBuildCode" type="button" class="px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 hover:bg-amber-800/70 border border-amber-600/60 text-amber-100">
+                    导出当前构建码
+                  </button>
+                  <button id="btnLoadPresetBuildCode" type="button" class="px-3 py-1.5 rounded text-xs bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200">
+                    填入满配电法码
+                  </button>
+                </div>
+                <textarea id="txtBuildCode" rows="4" placeholder="粘贴 D2R-IDLE-... 构建分享码" class="w-full rounded-lg bg-black/80 border border-stone-700 p-2.5 text-xs mono-num text-amber-200 focus:outline-none focus:border-amber-500"></textarea>
+                <button id="btnChallengeBuildCode" type="button" class="w-full py-2 rounded-lg text-xs font-bold bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-100 transition">
+                  召唤【堕落奈非天幻影】切磋
+                </button>
+              </div>
             </div>
-            <span id="grailProgressBadge" class="text-xs mono-num px-2 py-1 rounded bg-amber-950/80 border border-amber-700/50 text-amber-200">进度 0/11</span>
-          </div>
-          <div id="grailBonusesSummary" class="p-2.5 rounded-lg bg-stone-900/90 border border-amber-900/50 text-xs text-amber-100 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-          <div id="grailCollectionGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-        </div>
-
-        <!-- 右：异步“堕落奈非天幻影”构建分享码 -->
-        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 space-y-3">
-          <div class="border-b border-stone-800 pb-2">
-            <h2 class="gothic-title text-sm font-bold text-red-200">异步联机 · 堕落奈非天幻影构建码（Build Code）</h2>
-            <p class="text-xs text-stone-400">将当前先驱配装与 Gambit 导出为分享码，或导入任意分享码召唤高爆率幻影强敌乱入战场</p>
-          </div>
-          <div class="space-y-2">
-            <div class="flex items-center gap-2">
-              <button id="btnExportBuildCode" type="button" class="px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 hover:bg-amber-800/70 border border-amber-600/60 text-amber-100">
-                生成并复制当前构建码
-              </button>
-              <button id="btnLoadPresetBuildCode" type="button" class="px-3 py-1.5 rounded text-xs bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200">
-                填入预设“满配电法幻影码”
-              </button>
-            </div>
-            <textarea id="txtBuildCode" rows="4" placeholder="在此粘贴 D2R-IDLE-... 构建分享码" class="w-full rounded-lg bg-black/80 border border-stone-700 p-2.5 text-xs mono-num text-amber-200 focus:outline-none focus:border-amber-500"></textarea>
-            <button id="btnChallengeBuildCode" type="button" class="w-full py-2 rounded-lg text-xs font-bold bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-100 transition">
-              解析构建码并召唤【堕落奈非天幻影】至当前战场！
-            </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB: 角色属性(力/敏/体/精)与 65/35 双专精协同技能树加点 ==================== -->
+    <!-- ==================== TAB: 角色（四维属性 + 65/35 双专精技能树 + Gambit 战术预设与微调抽屉） ==================== -->
     <section id="view-character" class="hidden space-y-3.5">
-      <div class="d2-card p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="space-y-0.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 id="charSheetTitle" class="gothic-title text-base font-bold text-[#eadac0]">奈非天属性与双专精碑刻加点</h2>
-            <span id="charSheetSeasonTag" class="px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]">标准沙盒域</span>
-          </div>
-          <p class="text-xs text-[#9c907f]">每升 1 级获 <span class="text-[#e3c678] font-semibold">+5 属性点</span> 与 <span class="text-[#e3c678] font-semibold">+1 技能点</span> · 基础硬投入技能点将为同系主攻技提供暗黑2原版协同乘区增伤 (Synergy)</p>
+      <div class="d2-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 id="charSheetTitle" class="gothic-title text-base font-bold text-[#eadac0]" title="每升 1 级获 +5 属性点与 +1 技能点；亲手投入的基础技能点触发暗黑2协同乘区增伤">角色属性与双专精</h2>
+          <span id="charSheetSeasonTag" class="px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]">标准域</span>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs mono-num">
           <span id="charUnspentSummaryBadge" class="px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold">未分配: 0 属性 / 0 技能</span>
-          <button id="btnSmartAlloc156Vit" type="button" class="ruin-btn-ember px-3 py-1.5 font-semibold" title="自动将力量补足至 156（解锁君主盾统御奖励），剩余自由属性点全部灌注体力（吃 CTA 战斗体制乘算生命）">
-            ⚡ 一键够156力其余全灌体力
+          <button id="btnSmartAlloc156Vit" type="button" class="ruin-btn-ember px-2.5 py-1.5 font-semibold" title="力量补足至 156（解锁君主盾统御奖励），其余自由点全灌体力">
+            ⚡ 够156力余灌体
           </button>
-          <button id="btnAkaraRespec" type="button" class="ruin-btn px-3 py-1.5 text-[#d4a373]" title="阿卡拉洗点重置：退回全部已分配属性点与主副专精技能点以便重新构筑流派">
-            ✦ 阿卡拉洗点重置 (<span id="respecCountLabel">3</span>次免费)
+          <button id="btnAkaraRespec" type="button" class="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">
+            ✦ 洗点 (<span id="respecCountLabel">3</span>)
           </button>
-          <button id="btnDeleteActiveHero" type="button" class="ruin-btn px-3 py-1.5 text-[#e5989b] border-[#6b2d2c]" title="归隐删除当前先驱角色（两步防误删确认，已穿戴装备自动安全退回所属域公共大箱子）">
-            🗑 归隐删除角色
+          <button id="btnDeleteActiveHero" type="button" class="ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]" title="两步防误删确认，已穿戴装备与护身符自动退回同域公共大箱子">
+            🗑 归隐角色
           </button>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- 左：暗黑2四维属性石碑 + 衍生攻防阈值读数 -->
-        <div class="lg:col-span-5 space-y-3.5">
-          <div class="d2-card p-4 space-y-3">
-            <div class="flex items-center justify-between border-b border-[#29221b] pb-2">
-              <span class="gothic-title text-sm font-bold text-[#e2cfa9]">四维基础属性 (Attributes)</span>
-              <span id="statPtsRemainBadge" class="text-xs mono-num text-[#e3c678] font-bold">可用属性点: 0</span>
+        <!-- 左：四维属性 + 实时衍生面板 -->
+        <div class="lg:col-span-5 space-y-3">
+          <div class="d2-card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-[#29221b] pb-1.5">
+              <span class="gothic-title text-sm font-bold text-[#e2cfa9]">四维属性</span>
+              <span id="statPtsRemainBadge" class="text-xs mono-num text-[#e3c678] font-bold">可用: 0</span>
             </div>
-            <div id="charAttributesList" class="space-y-2.5"></div>
+            <div id="charAttributesList" class="space-y-2"></div>
           </div>
 
-          <div class="d2-card p-4 space-y-2">
-            <div class="gothic-title text-sm font-bold text-[#cbb48c] border-b border-[#29221b] pb-1.5">实时衍生面板与阈值激活状态</div>
+          <div class="d2-card p-3.5 space-y-2">
+            <div class="gothic-title text-sm font-bold text-[#cbb48c] border-b border-[#29221b] pb-1.5">衍生攻防与断点</div>
             <div id="charDerivedMetricsGrid" class="grid grid-cols-2 gap-2 text-xs mono-num"></div>
           </div>
         </div>
 
-        <!-- 右：70% 主专精协同技能树 (上限 Lv.20) + 30% 副专精辅助技能树 (封顶 Lv.18) -->
-        <div class="lg:col-span-7 space-y-3.5">
-          <div class="d2-card p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-2">
-              <div>
-                <span id="priTreeHeaderTitle" class="gothic-title text-sm font-bold text-[#e6d3ad]">主专精技能树 (70% · 基础上限 Lv.20)</span>
-                <p class="text-[11px] text-[#968a79]">装备「+所有技能」可突破 Lv.20 上限；唯有亲手投入的基础点数可触发【协同增伤 Synergy】</p>
-              </div>
-              <span id="skillPtsRemainBadge" class="text-xs mono-num text-[#e3c678] font-bold">可用技能点: 0</span>
+        <!-- 右：主专精树 + 副专精支援树 -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="d2-card p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5">
+              <span id="priTreeHeaderTitle" class="gothic-title text-sm font-bold text-[#e6d3ad]" title="装备 +所有技能 可突破 Lv.20；仅亲手投入的基础点数触发协同增伤">主专精技能树 (上限 Lv.20)</span>
+              <span id="skillPtsRemainBadge" class="text-xs mono-num text-[#e3c678] font-bold">可用: 0</span>
             </div>
             <div id="priDoctrineSwitchBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             <div id="primarySkillTreeGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           </div>
 
-          <div class="d2-card p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-2">
+          <div class="d2-card p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5">
               <div>
-                <span id="secTreeHeaderTitle" class="gothic-title text-sm font-bold text-[#c7b597]">副专精异构支援树 (35% · 总池 24 点封顶 · 单槽 Lv.12)</span>
-                <p id="secKeystoneAwakenHint" class="text-[11px] text-[#968a79]">累计 ≥ 6 点激活【一阶圣契觉醒】，累计 ≥ 18 点具象化【二阶战场显化】</p>
+                <span id="secTreeHeaderTitle" class="gothic-title text-sm font-bold text-[#c7b597]" title="总池 24 点封顶，单技能 Lv.12；≥6 点激活一阶觉醒，≥18 点激活二阶战场显化">副专精支援树 (24点封顶)</span>
+                <p id="secKeystoneAwakenHint" class="hidden text-[11px] text-[#968a79]">≥6点一阶觉醒 · ≥18点二阶显化</p>
               </div>
-              <span id="secInvestedCountBadge" class="text-xs mono-num text-[#b8a586]">已投 0 / 24 点</span>
+              <span id="secInvestedCountBadge" class="text-xs mono-num text-[#b8a586]">0 / 24 点</span>
             </div>
             <div id="secDoctrineSwitchBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-            <div id="secManifestStatusCard" class="p-2.5 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]"></div>
+            <div id="secManifestStatusCard" class="p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]"></div>
             <div id="secondarySkillTreeGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           </div>
         </div>
       </div>
+
+      <!-- 角色底部：Gambit 自动战斗 AI 预设条 + 按需展开规则微调抽屉 -->
+      <div class="d2-card p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="gothic-title text-sm font-bold text-amber-200" title="按从上至下优先级每帧(40ms)自动判定喝药、牵引随从、诅咒削血与主攻施放">Gambit 自动战术 AI</span>
+            <div id="gambitPresetBtnGroup" class="inline-flex flex-wrap items-center gap-1 text-xs">
+              <button type="button" data-gambit-preset="speed" class="ruin-btn px-2 py-0.5 text-[11px]" title="激进速刷：压低喝药与保命阈值，最大化群攻清场频率">⚡ 速刷清场</button>
+              <button type="button" data-gambit-preset="balanced" class="ruin-btn-ember px-2 py-0.5 text-[11px]" title="均衡推进：兼顾药水续航、降抗破免与主力输出">⚖ 均衡推进</button>
+              <button type="button" data-gambit-preset="survival" class="ruin-btn px-2 py-0.5 text-[11px]" title="专家保命：高血线提前饮紫药、积极TP牵引随从与紧急回城">🛡 稳健保命</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnResetGambitsDefault" type="button" class="text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition">↺ 专精默认</button>
+            <button id="btnToggleCharGambitDrawer" type="button" class="ruin-btn px-2.5 py-1 text-xs text-[#d6be96]">
+              自定义规则链 ▾
+            </button>
+          </div>
+        </div>
+        <div id="charGambitRulesDrawer" class="hidden pt-2 border-t border-stone-800">
+          <div id="gambitRulesList" class="space-y-1.5"></div>
+        </div>
+      </div>
     </section>
 
-    <!-- ==================== TAB: 内嵌实时联动《赫拉迪姆攻略圣典 (In-Game Codex Wiki)》 ==================== -->
+    <!-- ==================== 独立浮层页：赫拉迪姆攻略圣典（右上角 📖 按钮直达） ==================== -->
     <section id="view-codex" class="hidden space-y-3.5">
-      <div class="d2-card p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241c] pb-3">
-          <div>
-            <h2 class="gothic-title text-base font-bold text-[#ead9bc]">赫拉迪姆攻略圣典（实时库存与角色进度联动百科）</h2>
-            <p class="text-xs text-[#9c907f]">自动读取你当前角色的等级、面板 FCR/IAS 帧档以及通货抽屉符文/底材库存，零盲猜防踩坑</p>
+      <div class="d2-card p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241c] pb-2.5">
+          <div class="flex items-center gap-2.5">
+            <button id="btnCodexBackToBattle" type="button" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">← 返回征战</button>
+            <h2 class="gothic-title text-base font-bold text-[#ead9bc]">赫拉迪姆攻略圣典</h2>
           </div>
           <div class="w-full sm:w-72">
-            <input id="inpInGameCodexSearch" type="text" placeholder="检索符文之语 / 专精 / 档位 / 机制 (如: 隐秘, 无限, 93, 红门)..." class="w-full bg-[#090807] border border-[#3d3328] px-3 py-1.5 text-xs text-[#ead9bc] focus:outline-none focus:border-[#b89252]" />
+            <input id="inpInGameCodexSearch" type="text" placeholder="检索符文之语 / 专精 / 档位 / 机制..." class="w-full bg-[#090807] border border-[#3d3328] px-3 py-1.5 text-xs text-[#ead9bc] focus:outline-none focus:border-[#b89252]" />
           </div>
         </div>
 
@@ -1382,13 +1382,11 @@
   <footer id="bottomTacticalDock" class="fixed bottom-0 inset-x-0 z-30 border-t border-stone-800 bg-stone-950/95 backdrop-blur px-2.5 py-1.5">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 overflow-x-auto text-xs mono-num">
       <div class="flex items-center gap-1 shrink-0">
-        <button type="button" data-dock-tab="battle" class="dock-tab-btn px-2 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold">战场</button>
-        <button type="button" data-dock-tab="inventory" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">背包</button>
-        <button type="button" data-dock-tab="workshop" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">工坊</button>
-        <button type="button" data-dock-tab="gambit" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">战术</button>
-        <button type="button" data-dock-tab="character" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">加点</button>
-        <button type="button" data-dock-tab="grail" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">圣杯</button>
-        <button type="button" data-dock-tab="codex" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-[#d6be8a] border border-stone-800">圣典</button>
+        <button type="button" data-dock-tab="battle" class="dock-tab-btn px-2.5 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold">征战</button>
+        <button type="button" data-dock-tab="character" class="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">角色</button>
+        <button type="button" data-dock-tab="inventory" class="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">行囊</button>
+        <button type="button" data-dock-tab="workshop" class="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">祭坛</button>
+        <button type="button" data-dock-tab="codex" class="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-[#d6be8a] border border-stone-800" title="赫拉迪姆攻略圣典">📖</button>
       </div>
 
       <div id="dockLiveVitals" class="flex items-center gap-1.5 text-[11px] text-stone-300 shrink-0">
@@ -3492,7 +3490,7 @@
       const qBtn = document.getElementById('btnQuickToggleLootFilter');
       if (qBtn) {
         const active = Boolean(Game.filter.ignoreWhite && Game.filter.salvageMagic);
-        qBtn.textContent = active ? '🧹 杂物秒拆: 开' : '🧹 杂物秒拆: 关';
+        qBtn.textContent = active ? '🧹秒拆:开' : '🧹秒拆:关';
         qBtn.className = active
           ? 'px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-500/70 text-[11px] text-emerald-200 mono-num font-semibold transition'
           : 'px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-400 mono-num transition';
@@ -3703,6 +3701,160 @@
         titleReward: '庇护所大宗师 (Guardian)',
         pillActiveCls: 'bg-red-950 border-red-400 text-red-100 font-bold',
         pillIdleCls: 'bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300'
+      }
+    };
+
+    // =========================================================================
+    // v46：五幕 12 大标志性刷宝古路点定义与里程碑渐进极简 UI 控制器
+    // =========================================================================
+    const WAYPOINT_HUNT_ZONES = [
+      { id: 'wp_a1_countess', act: 1, depth: 2, type: 'rune', name: '遗忘高塔 · 女伯爵', tag: '符文×2 / 恐惧钥', mod: '高塔第五层符文密室 · 符文爆率倍增 · 地狱产恐惧之钥' },
+      { id: 'wp_a1_andariel', act: 1, depth: 3, type: 'boss', name: '地下墓穴 · 安达利尔', tag: '首饰暗金 / 扭曲精华', mod: '修道院底层魔神 · 火抗-50%弱点 · 地狱产扭曲精华' },
+      { id: 'wp_a2_tunnels', act: 2, depth: 5, type: 'tz', name: '古代通道 · 85墓穴', tag: '高阶底材 / 无冰免', mod: '遗失古城地下密道 · 高密度精英群 · 专产多孔底材' },
+      { id: 'wp_a2_arcane', act: 2, depth: 6, type: 'rune', name: '神秘避难所 · 召唤者', tag: '符文 / 憎恨钥', mod: '虚空星图四向回廊 · 赫拉森幻象 · 地狱产憎恨之钥' },
+      { id: 'wp_a2_duriel', act: 2, depth: 6, type: 'boss', name: '塔·拉夏古墓 · 督瑞尔', tag: '圣甲虫暗金 / 充能精华', mod: '真实古墓密室 · 圣冰光环重装冲击 · 地狱产充能精华' },
+      { id: 'wp_a3_travincal', act: 3, depth: 8, type: 'rune', name: '崔凡克 · 高阶议会', tag: '高符 / 海量金币', mod: '撒卡兰姆评议会祭坛 · 高号符文与赌博金币圣地' },
+      { id: 'wp_a3_mephisto', act: 3, depth: 9, type: 'boss', name: '憎恨囚牢 · 墨菲斯托', tag: '军帽 / 海蛇皮 / 技能腰', mod: '憎恨三层冥河暗金宝库 · 经典日用暗金核心产地' },
+      { id: 'wp_a4_river', act: 4, depth: 11, type: 'rune', name: '火焰之河 · 地狱熔炉', tag: '高符 / 世界之石', mod: '地狱铁砧熔岩裂隙 · 高号符文与世界之石碎片共鸣' },
+      { id: 'wp_a4_diablo', act: 4, depth: 12, type: 'boss', name: '混沌避难所 · 迪亚波罗', tag: 'TC87暗金 / 燃烧精华', mod: '五封印核心圣殿 · 高阶暗金绿装 · 地狱产燃烧精华' },
+      { id: 'wp_a5_nihlathak', act: 5, depth: 14, type: 'elite', name: '痛苦之厅 · 尼拉塞克', tag: '毁灭钥 / 高ilvl板', mod: '塞斯切隆神殿底层 · 地狱产毁灭之钥与高阶技能大板' },
+      { id: 'wp_a5_worldstone', act: 5, depth: 14, type: 'tz', name: '世界之石要塞 · 王座', tag: 'TC87底材 / 冲99级', mod: '毁灭王座前厅 · 五小队高经验精英潮 · 冲级圣地' },
+      { id: 'wp_a5_baal', act: 5, depth: 15, type: 'boss', name: '世界之石大殿 · 巴尔', tag: '全掉落池 / 腐败精华', mod: '世界之石核心 · 全TC87终局掉落池 · 地狱产腐败精华' }
+    ];
+
+    function ensureSlotWaypointFields(sl) {
+      if (!sl) return { unlockedActs: [], mode: 'expedition', wp: WAYPOINT_HUNT_ZONES[0] };
+      ensureSlotDifficultyFields(sl);
+      if (!sl.unlockedActsByDiff || typeof sl.unlockedActsByDiff !== 'object') {
+        sl.unlockedActsByDiff = { normal: [], nightmare: [], hell: [] };
+      }
+      for (const d of ['normal', 'nightmare', 'hell']) {
+        if (!Array.isArray(sl.unlockedActsByDiff[d])) sl.unlockedActsByDiff[d] = [];
+      }
+      const isEndgameSandbox = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 85) >= 75;
+      if (isEndgameSandbox) {
+        sl.unlockedActsByDiff.normal = [1, 2, 3, 4, 5];
+        sl.unlockedActsByDiff.nightmare = [1, 2, 3, 4, 5];
+        sl.unlockedActsByDiff.hell = [1, 2, 3, 4, 5];
+      }
+      for (const cd of (sl.clearedDifficulties || [])) {
+        if (sl.unlockedActsByDiff[cd]) sl.unlockedActsByDiff[cd] = [1, 2, 3, 4, 5];
+      }
+      const qr = sl.questRewards && Array.isArray(sl.questRewards.completed) ? sl.questRewards.completed : [];
+      for (const d of ['normal', 'nightmare', 'hell']) {
+        const setActs = new Set(sl.unlockedActsByDiff[d]);
+        if (qr.includes(`${d}:d5`)) { setActs.add(1); setActs.add(2); }
+        if (qr.includes(`${d}:d10`)) { setActs.add(1); setActs.add(2); setActs.add(3); }
+        if (qr.includes(`${d}:d15`)) { [1, 2, 3, 4, 5].forEach(a => setActs.add(a)); }
+        if (sl.difficulty === d && Array.isArray(sl.dagNodes)) {
+          for (const n of sl.dagNodes) {
+            if (n.type === 'boss' && n.cleared) {
+              const a = Math.min(5, Math.max(1, n.act || Math.ceil((n.depth || 3) / 3)));
+              for (let k = 1; k <= a; k++) setActs.add(k);
+            }
+          }
+        }
+        sl.unlockedActsByDiff[d] = Array.from(setActs).filter(a => a >= 1 && a <= 5).sort((a, b) => a - b);
+      }
+      sl.battleTrackMode = sl.battleTrackMode === 'waypoint' ? 'waypoint' : 'expedition';
+      sl.activeWaypointId = sl.activeWaypointId || 'wp_a1_countess';
+      sl.autoFollowTzWaypoint = Boolean(sl.autoFollowTzWaypoint);
+      sl.expeditionStreak = Math.max(0, Math.min(15, Number(sl.expeditionStreak) || 0));
+
+      const curActs = sl.unlockedActsByDiff[sl.difficulty] || [];
+      if (sl.battleTrackMode === 'waypoint' && curActs.length === 0) {
+        sl.battleTrackMode = 'expedition';
+      }
+      let wpObj = WAYPOINT_HUNT_ZONES.find(w => w.id === sl.activeWaypointId) || WAYPOINT_HUNT_ZONES[0];
+      if (curActs.length > 0 && !curActs.includes(wpObj.act)) {
+        wpObj = WAYPOINT_HUNT_ZONES.find(w => curActs.includes(w.act)) || WAYPOINT_HUNT_ZONES[0];
+        sl.activeWaypointId = wpObj.id;
+      }
+      return { unlockedActs: curActs, mode: sl.battleTrackMode, wp: wpObj };
+    }
+
+    const ProgressiveUiRuntime = {
+      expertShowAll: false,
+      _notifiedAltarSlotIds: new Set(),
+
+      init() {
+        try {
+          this.expertShowAll = localStorage.getItem('pd_ui_expert_all_v46') === '1';
+        } catch (_e) {
+          this.expertShowAll = false;
+        }
+        this.syncModeBtnText();
+      },
+
+      toggleMode() {
+        this.expertShowAll = !this.expertShowAll;
+        try {
+          localStorage.setItem('pd_ui_expert_all_v46', this.expertShowAll ? '1' : '0');
+        } catch (_e) {}
+        this.syncModeBtnText();
+        this.sync();
+        showToast(this.expertShowAll ? '已切换至【专家全显模式】：所有高阶祭坛子页与周目控件全部常驻显示' : '已切换至【里程碑渐进极简模式】：按角色成长进度清爽解锁控件', 'info');
+      },
+
+      syncModeBtnText() {
+        const btn = document.getElementById('btnToggleUiCleanMode');
+        if (btn) btn.textContent = this.expertShowAll ? '界面: 专家全显' : '界面: 渐进极简';
+      },
+
+      sync() {
+        if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
+        const sl = ChronicleRuntime.getActiveSlot();
+        if (!sl) return;
+        const hasHero = ChronicleRuntime.hasActiveCharacter();
+        const wpInfo = ensureSlotWaypointFields(sl);
+        const isEndgame = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') || (sl.level || 1) >= 70 || (sl.clearedDifficulties && sl.clearedDifficulties.length > 0);
+        const hasRunes = Object.values((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
+        const mats = (Game.drawer && Game.drawer.materials) || {};
+        const hasCraftMat = (mats.arcane_dust || 0) > 0 || (mats.blacksmith_shard || 0) > 0 || (mats.worldstone_shard || 0) > 0 || (mats.eternal_ember || 0) > 0;
+        const allItems = typeof getAllOwnedItems === 'function' ? getAllOwnedItems() : [];
+        const hasJewels = Object.values((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0);
+        const hasCraftGear = hasJewels || (mats.gold || 0) >= 5000 || allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
+
+        const unlockAltar = this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
+        if (unlockAltar && hasHero && !isEndgame && (sl.level || 1) < 6 && (hasRunes || hasCraftMat || hasCraftGear) && !this._notifiedAltarSlotIds.has(sl.slotId)) {
+          this._notifiedAltarSlotIds.add(sl.slotId);
+          showToast('⚒ 已解锁顶栏【祭坛】：可随时进行符文之语镶嵌、打孔与圣杯收集！', 'gold');
+        }
+
+        const wsTopBtn = document.getElementById('navTabWorkshopBtn');
+        const wsDockBtn = document.querySelector('[data-dock-tab="workshop"]');
+        if (wsTopBtn) wsTopBtn.classList.toggle('hidden', !unlockAltar);
+        if (wsDockBtn) wsDockBtn.classList.toggle('hidden', !unlockAltar);
+
+        const showPp = this.expertShowAll || isEndgame || (sl.level || 1) >= 10 || wpInfo.unlockedActs.length > 0;
+        const ppBtn = document.getElementById('btnCyclePlayersCount');
+        if (ppBtn) ppBtn.classList.toggle('hidden', !showPp);
+
+        const showTz = this.expertShowAll || isEndgame || (sl.level || 1) >= 36;
+        const tzBtn = document.getElementById('btnRotateTerrorZone');
+        if (tzBtn) tzBtn.classList.toggle('hidden', !showTz);
+
+        const showDiff = this.expertShowAll || (Array.isArray(sl.unlockedDifficulties) && sl.unlockedDifficulties.length > 1);
+        const diffBox = document.getElementById('dagDifficultySelector');
+        if (diffBox) diffBox.classList.toggle('hidden', !showDiff);
+
+        const ownsSunder = typeof Stage6Runtime !== 'undefined' && typeof Stage6Runtime.ownsAnySunderCharm === 'function' && Stage6Runtime.ownsAnySunderCharm();
+        const showSunder = this.expertShowAll || sl.difficulty === 'hell' || ownsSunder;
+        const sunderWrap = document.getElementById('sunderCheckboxLabelWrap');
+        if (sunderWrap) sunderWrap.classList.toggle('hidden', !showSunder);
+
+        // 祭坛高阶子页渐进折叠：前期仅展示符文镶嵌、打孔升阶、FP洗练、基德赌博、圣杯图鉴
+        const showMidAltar = this.expertShowAll || isEndgame || (sl.level || 1) >= 24 || (Game.atlasPoints || 0) > 0 || Object.values(Game.atlasRanks || {}).some(v => v > 0);
+        const hasLpItem = allItems.some(x => x.item && (x.item.legendaryPotential || 0) > 0);
+        const hasKeys = typeof Stage7Runtime !== 'undefined' && ((Stage7Runtime.keys?.terror || 0) + (Stage7Runtime.keys?.hate || 0) + (Stage7Runtime.keys?.destruction || 0) > 0);
+        const showLateAltar = this.expertShowAll || isEndgame || sl.difficulty !== 'normal' || (sl.level || 1) >= 40 || (mats.worldstone_shard || 0) > 0 || hasLpItem || hasKeys;
+
+        document.querySelectorAll('#workshopSubNav [data-ws-tier="mid"]').forEach(el => {
+          el.classList.toggle('hidden', !showMidAltar && Game.workshopTab !== el.getAttribute('data-ws'));
+        });
+        document.querySelectorAll('#workshopSubNav [data-ws-tier="late"]').forEach(el => {
+          el.classList.toggle('hidden', !showLateAltar && Game.workshopTab !== el.getAttribute('data-ws'));
+        });
       }
     };
 
@@ -6774,14 +6926,18 @@
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
         ChronicleRuntime.grantMonsterKillXp(enemy, node);
       }
+      const activeSlForDrop = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+      const expStreakNow = (activeSlForDrop && activeSlForDrop.battleTrackMode !== 'waypoint') ? Math.min(15, Number(activeSlForDrop.expeditionStreak) || 0) : 0;
       if (enemy.isBoss) {
-        Game.drawer.materials.eternal_ember += 1;
+        const extraEmber = (expStreakNow >= 9 && Math.random() < 0.35) ? 1 : 0;
+        Game.drawer.materials.eternal_ember += (1 + extraEmber);
         Game.atlasPoints += 1;
-        pushLog(`讨伐魔神【${enemy.name}】成功！获得【永恒余烬 +1】与【异界星盘点 +1】！`, 'q-fused font-bold');
+        pushLog(`讨伐魔神【${enemy.name}】成功！获得【永恒余烬 +${1 + extraEmber}】${extraEmber ? '(深渊连斩暴击!)' : ''}与【异界星盘点 +1】！`, 'q-fused font-bold');
       }
 
-      // 世界之石碎片掉落判定
-      const wsChance = (enemy.isElite ? 0.16 : 0.03) + Game.atlasRanks.at_worldstone * 0.22;
+      // 世界之石碎片掉落判定（深渊 9 连斩以上精英/魔神享 +18% 额外碎片共鸣率）
+      const streakWsBonus = (expStreakNow >= 9 && (enemy.isElite || enemy.isBoss)) ? 0.18 : 0;
+      const wsChance = (enemy.isElite ? 0.16 : 0.03) + Game.atlasRanks.at_worldstone * 0.22 + streakWsBonus;
       if (Math.random() < wsChance) {
         Game.drawer.materials.worldstone_shard += 1;
         pushLog(`裂隙共鸣：【${enemy.name}】掉落了【世界之石碎片 ×1】！`, 'q-corrupt');
@@ -6792,8 +6948,9 @@
       const ppRewardMult = 1 + (pp - 1) * 0.50;
       const isTzKill = Boolean(enemy.isTerrorized) || (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && (node.act || 1) === ChronicleRuntime.activeTerrorAct);
 
-      // 金币掉落结算（受 /players N 倍率加成）
-      const goldMult = (enemy.isBoss ? 8.5 : enemy.isElite ? 3.2 : 1.0) * (1 + (heroStats.magic_find || 0) * 0.0035) * ppRewardMult;
+      // 金币掉落结算（受 /players N 与深渊连斩 +2.5%/层 倍率加成）
+      const streakGoldMult = 1 + expStreakNow * 0.025;
+      const goldMult = (enemy.isBoss ? 8.5 : enemy.isElite ? 3.2 : 1.0) * (1 + (heroStats.magic_find || 0) * 0.0035) * ppRewardMult * streakGoldMult;
       const goldGain = Math.max(18, Math.round((26 + (enemy.lvl || 10) * 16) * goldMult));
       Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + goldGain;
 
@@ -6837,7 +6994,8 @@
           : (node.type === 'rune'
             ? (enemy.isElite ? 0.42 : 0.06)
             : (enemy.isBoss ? 0.22 : (enemy.isElite ? 0.085 : 0.032))));
-      const runeChance = baseRuneProb * (1 + Game.atlasRanks.at_rune_echo * 0.18);
+      const isCountessWp = node && node.nodeId === 'wp_a1_countess' && enemy.isElite;
+      const runeChance = Math.min(0.92, baseRuneProb * (isCountessWp ? 1.75 : 1.0) * (1 + Game.atlasRanks.at_rune_echo * 0.18));
       if (Math.random() < runeChance) {
         const allowedRunes = RUNES.filter(x => x.order <= diffSpec.maxRuneOrder);
         const picked = rollWeightedRuneFromPool(allowedRunes);
@@ -7620,11 +7778,36 @@
       if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
       const windowDmg = c.recentDmgWindow.reduce((s, x) => s + x.dmg, 0);
       const dps = Math.round(windowDmg / 5);
-      document.getElementById('dpsReadout').textContent = `实时 DPS: ${dps.toLocaleString()}`;
+      document.getElementById('dpsReadout').textContent = `DPS: ${dps.toLocaleString()}`;
 
-      // 女巫帧动作卡片
-      const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / c.hero.maxHp) * 100)));
-      const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / c.hero.maxMana) * 100)));
+      // 女巫帧动作卡片 + 舞台底栏单行紧凑生命/法力/随从/波次同步
+      const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100)));
+      const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / Math.max(1, c.hero.maxMana)) * 100)));
+      const mHpPctCompact = c.merc.hp <= 0 ? 0 : Math.max(0, Math.min(100, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100)));
+      const chpBar = document.getElementById('compactHeroHpBar');
+      const chpTxt = document.getElementById('compactHeroHpText');
+      const cmpBar = document.getElementById('compactHeroMpBar');
+      const cmpTxt = document.getElementById('compactHeroMpText');
+      const cmPill = document.getElementById('compactMercHpPill');
+      const cwSum = document.getElementById('compactWaveSummary');
+      if (chpBar) chpBar.style.width = `${hHpPct}%`;
+      if (chpTxt) chpTxt.textContent = `${Math.max(0, Math.round(c.hero.hp))}`;
+      if (cmpBar) cmpBar.style.width = `${hMpPct}%`;
+      if (cmpTxt) cmpTxt.textContent = `${Math.max(0, Math.round(c.hero.mana))}`;
+      if (cmPill) {
+        const mShort = getActiveMercSpec().shortTab;
+        cmPill.textContent = c.merc.hp <= 0 ? `${mShort} 复活中` : `${mShort} ${mHpPctCompact}%`;
+        cmPill.className = c.merc.hp <= 0
+          ? 'text-[11px] px-1.5 py-0.5 rounded bg-red-950/80 border border-red-700/60 text-red-300'
+          : 'text-[11px] px-1.5 py-0.5 rounded bg-[#141813] border border-[#31402d] text-emerald-300';
+      }
+      if (cwSum) {
+        const aliveE = (c.enemies || []).filter(e => e.hp > 0);
+        const leadBoss = aliveE.find(e => e.isBoss || e.isUber) || aliveE[0];
+        cwSum.textContent = leadBoss
+          ? `${leadBoss.name.replace(/\s*\(.*?\)/, '')} ${aliveE.length > 1 ? `×${aliveE.length}` : `${Math.max(0, Math.round((leadBoss.hp / Math.max(1, leadBoss.maxHp)) * 100))}%`}`
+          : '清场待刷新';
+      }
       const hFramePct = c.hero.totalF > 0 ? Math.min(100, Math.round((c.hero.elapsed / c.hero.totalF) * 100)) : 0;
       document.getElementById('heroBattleCard').innerHTML = `
         <div class="flex items-center justify-between text-xs">
@@ -7840,21 +8023,21 @@
       const setTagCur = Game.activeWeaponSet === 2 ? 'II套当前' : 'I套主战';
       const setTagAlt = Game.activeWeaponSet === 2 ? 'I套后台' : 'II套战吼/备用';
       const slotNames = {
-        weapon: `角色① 主手武器 [${setTagCur}]`,
-        shield: `角色④ 副手(盾/箭袋/魂匣) [${setTagCur}]`,
-        alt_weapon: `副手栏① 副手武器(挂CTA/传送杖) [${setTagAlt}]`,
-        alt_shield: `副手栏② 战吼副盾(挂精神) [${setTagAlt}]`,
-        helm: '角色② 头盔/头环',
-        armor: '角色③ 胸甲',
-        amulet: '角色⑤ 项链 (暗金/绿/橙)',
-        belt_eq: '角色⑥ 腰带 (技能腰/雷神/鲜血腰)',
-        gloves: '角色⑦ 手套 (法拳/安置手/鲜血CB手)',
-        boots: '角色⑧ 战靴 (蚀肉骑士/战旅/沙暴)',
-        ring: '角色⑨ 左手戒指① (乔丹/乌鸦/橙戒)',
-        ring_2: '角色⑩ 右手戒指② (婚戒/双生/全抗)',
-        merc_weapon: getActiveMercSpec().wepSlotLabel,
-        merc_helm: `${getActiveMercSpec().shortTab}② 随从头盔(安脸/吉永)`,
-        merc_armor: `${getActiveMercSpec().shortTab}③ 随从胸甲(刚毅/背信)`
+        weapon: `主手武器 [${setTagCur}]`,
+        shield: `副手护具 [${setTagCur}]`,
+        alt_weapon: `II套副武 [${setTagAlt}]`,
+        alt_shield: `II套副盾 [${setTagAlt}]`,
+        helm: '头盔 / 头环',
+        armor: '胸甲',
+        amulet: '项链',
+        belt_eq: '腰带',
+        gloves: '手套',
+        boots: '战靴',
+        ring: '左戒 ①',
+        ring_2: '右戒 ②',
+        merc_weapon: `${getActiveMercSpec().shortTab} · 武器`,
+        merc_helm: `${getActiveMercSpec().shortTab} · 头盔`,
+        merc_armor: `${getActiveMercSpec().shortTab} · 胸甲`
       };
       if (typeof Stage6Runtime !== 'undefined') Stage6Runtime.renderCharmMatrixUI();
       document.getElementById('equippedSlotsGrid').innerHTML = Object.entries(slotNames).map(([slot, label]) => {
@@ -8400,10 +8583,25 @@
       }).join('');
     }
 
-    // 渲染赫拉迪姆现代工坊四大子视图
+    // 渲染赫拉迪姆祭坛（8大工艺 + 内嵌异界星盘 + 内嵌圣杯图鉴/幻影码）
     function renderWorkshopView() {
       if (Game.activeTab !== 'workshop') return;
       const area = document.getElementById('workshopContentArea');
+      const embedAtlas = document.getElementById('view-gambit');
+      const embedGrail = document.getElementById('view-grail');
+      const isAtlasTab = Game.workshopTab === 'atlas_embed';
+      const isGrailTab = Game.workshopTab === 'grail_embed';
+      if (area) area.classList.toggle('hidden', isAtlasTab || isGrailTab);
+      if (embedAtlas) embedAtlas.classList.toggle('hidden', !isAtlasTab);
+      if (embedGrail) embedGrail.classList.toggle('hidden', !isGrailTab);
+      if (isAtlasTab) {
+        renderGambitAndAtlasView();
+        return;
+      }
+      if (isGrailTab) {
+        renderGrailView();
+        return;
+      }
       const allOwned = getAllOwnedItems().filter(x => x.item.identified);
 
       if (Game.workshopTab === 'runeword') {
@@ -8647,7 +8845,9 @@
     }
 
     function renderGambitAndAtlasView() {
-      if (Game.activeTab !== 'gambit') return;
+      const showGambitInChar = Game.activeTab === 'character';
+      const showAtlasInAltar = (Game.activeTab === 'workshop' && Game.workshopTab === 'atlas_embed') || Game.activeTab === 'gambit';
+      if (!showGambitInChar && !showAtlasInAltar) return;
       const gMKey = getActiveMasteryKey();
       const gDocB = getActiveDoctrineCode() === 'B';
       const isPixGam = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
@@ -8693,7 +8893,7 @@
     }
 
     function renderGrailView() {
-      if (Game.activeTab !== 'grail') return;
+      if (Game.activeTab !== 'grail' && !(Game.activeTab === 'workshop' && Game.workshopTab === 'grail_embed')) return;
       const b = getGrailBonuses();
       const setUnlocked = Game.grail.sets ? Game.grail.sets.size : 0;
       const totalItems = UNIQUES.length + RUNEWORDS.length + SET_ITEMS.length;
@@ -8721,6 +8921,7 @@
     }
 
     function renderAll() {
+      if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync();
       renderHud();
       if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
       renderRoguelikeMap();
@@ -8738,21 +8939,31 @@
     }
 
     // =========================================================================
-    // 12. 事件委托与主定时器管理（确保每个按钮 100% 响应且无句柄泄漏）
+    // 12. 事件委托与主定时器管理（7→4 高内聚页签路由：gambit/grail 无缝映射至祭坛子页）
     // =========================================================================
     function switchMainTab(tabId) {
-      Game.activeTab = tabId;
-      for (const sec of ['battle', 'character', 'inventory', 'workshop', 'gambit', 'grail', 'codex']) {
-        const el = document.getElementById('view-' + sec);
-        if (el) el.classList.toggle('hidden', sec !== tabId);
+      let resolvedTab = tabId;
+      if (tabId === 'gambit') {
+        resolvedTab = 'workshop';
+        Game.workshopTab = 'atlas_embed';
+        syncWorkshopTabStyles();
+      } else if (tabId === 'grail') {
+        resolvedTab = 'workshop';
+        Game.workshopTab = 'grail_embed';
+        syncWorkshopTabStyles();
       }
-      if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.syncDockActiveTab(tabId);
+      Game.activeTab = resolvedTab;
+      for (const sec of ['battle', 'character', 'inventory', 'workshop', 'codex']) {
+        const el = document.getElementById('view-' + sec);
+        if (el) el.classList.toggle('hidden', sec !== resolvedTab);
+      }
+      if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.syncDockActiveTab(resolvedTab);
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const t = btn.getAttribute('data-tab');
-        const active = t === tabId;
+        const active = t === resolvedTab;
         btn.className = active
-          ? 'tab-btn px-2 py-1 text-xs font-semibold ruin-btn-ember'
-          : 'tab-btn px-2 py-1 text-xs font-semibold ruin-btn' + (t === 'codex' ? ' text-[#d6be8a]' : '');
+          ? 'tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember'
+          : 'tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn' + (t === 'codex' ? ' text-[#d6be8a]' : '');
       });
       renderAll();
     }
@@ -8783,7 +8994,7 @@
       // 顶部栏控制
       document.getElementById('btnTogglePause').addEventListener('click', e => {
         Game.paused = !Game.paused;
-        e.currentTarget.textContent = Game.paused ? '继续挂机' : '暂停挂机';
+        e.currentTarget.textContent = Game.paused ? '▶ 继续' : '暂停';
         showToast(Game.paused ? '已暂停 25fps 帧引擎' : '已恢复 25fps 帧引擎运行', 'info');
       });
 
@@ -9204,6 +9415,108 @@
         }
       });
 
+      // v46：渐进极简/专家全显切换、主战场折叠详单、双轨古路点直传、角色页 Gambit 预设与圣典返回绑定
+      if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.init();
+
+      const btnCleanUi = document.getElementById('btnToggleUiCleanMode');
+      if (btnCleanUi) {
+        btnCleanUi.addEventListener('click', () => {
+          if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.toggleMode();
+        });
+      }
+
+      const btnBattleDrawer = document.getElementById('btnToggleBattleDetailsDrawer');
+      if (btnBattleDrawer) {
+        btnBattleDrawer.addEventListener('click', () => {
+          const drw = document.getElementById('battleDetailsDrawer');
+          if (!drw) return;
+          const willOpen = drw.classList.contains('hidden');
+          drw.classList.toggle('hidden', !willOpen);
+          btnBattleDrawer.textContent = willOpen ? '收起详单 ▴' : '详单与日志 ▾';
+          if (willOpen) {
+            renderBattleDynamic();
+            renderCombatLogs();
+          }
+        });
+      }
+
+      const trackBar = document.getElementById('battleTrackModeBar');
+      if (trackBar) {
+        trackBar.addEventListener('click', e => {
+          const mBtn = e.target.closest('[data-track-mode]');
+          if (!mBtn || typeof ChronicleRuntime === 'undefined') return;
+          ChronicleRuntime.setBattleTrackMode(mBtn.getAttribute('data-track-mode'));
+        });
+      }
+
+      const wpDirectPanel = document.getElementById('waypointDirectPanel');
+      if (wpDirectPanel) {
+        wpDirectPanel.addEventListener('click', e => {
+          const wpBtn = e.target.closest('[data-select-waypoint]');
+          if (wpBtn && typeof ChronicleRuntime !== 'undefined') {
+            ChronicleRuntime.selectDirectWaypoint(wpBtn.getAttribute('data-select-waypoint'));
+            return;
+          }
+          if (e.target.closest('[data-toggle-tz-follow]') && typeof ChronicleRuntime !== 'undefined') {
+            ChronicleRuntime.toggleAutoFollowTzWaypoint();
+            return;
+          }
+          if (e.target.closest('[data-open-cow-level]') && typeof Stage7Runtime !== 'undefined') {
+            Stage7Runtime.openSecretCowLevel();
+          }
+        });
+      }
+
+      const btnCharGambitDrawer = document.getElementById('btnToggleCharGambitDrawer');
+      if (btnCharGambitDrawer) {
+        btnCharGambitDrawer.addEventListener('click', () => {
+          const gDrw = document.getElementById('charGambitRulesDrawer');
+          if (!gDrw) return;
+          const openNow = gDrw.classList.contains('hidden');
+          gDrw.classList.toggle('hidden', !openNow);
+          btnCharGambitDrawer.textContent = openNow ? '收起规则链 ▴' : '自定义规则链 ▾';
+          if (openNow) renderGambitAndAtlasView();
+        });
+      }
+
+      const gambitPresetGrp = document.getElementById('gambitPresetBtnGroup');
+      if (gambitPresetGrp) {
+        gambitPresetGrp.addEventListener('click', e => {
+          const pBtn = e.target.closest('[data-gambit-preset]');
+          if (!pBtn) return;
+          const preset = pBtn.getAttribute('data-gambit-preset');
+          const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+          const pri = sl ? sl.primaryMastery : 'storm_sorcery';
+          const baseChain = buildDefaultGambitsForMastery(pri, preset === 'survival');
+          for (const g of baseChain) {
+            if (preset === 'speed') {
+              if (g.kind === 'evacuate') { g.enabled = false; g.threshold = 15; }
+              else if (g.kind === 'self_heal') g.threshold = 35;
+              else if (g.kind === 'merc_leash') g.threshold = 28;
+            } else if (preset === 'survival') {
+              if (g.kind === 'evacuate') { g.enabled = true; g.threshold = 32; }
+              else if (g.kind === 'self_heal') g.threshold = 65;
+              else if (g.kind === 'merc_leash') { g.enabled = true; g.threshold = 50; }
+              else if (g.kind === 'anti_affix_ward') { g.enabled = true; g.threshold = 75; }
+            }
+          }
+          Game.gambits = baseChain;
+          if (sl) sl.gambits = JSON.parse(JSON.stringify(Game.gambits));
+          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          gambitPresetGrp.querySelectorAll('[data-gambit-preset]').forEach(b => {
+            b.className = b === pBtn ? 'ruin-btn-ember px-2 py-0.5 text-[11px]' : 'ruin-btn px-2 py-0.5 text-[11px]';
+          });
+          const labelMap = { speed: '⚡ 速刷清场', balanced: '⚖ 均衡推进', survival: '🛡 稳健保命' };
+          showToast(`已切换 Gambit 战术预设为【${labelMap[preset] || preset}】！`, 'gold');
+          renderGambitAndAtlasView();
+        });
+      }
+
+      const btnCodexBack = document.getElementById('btnCodexBackToBattle');
+      if (btnCodexBack) {
+        btnCodexBack.addEventListener('click', () => switchMainTab('battle'));
+      }
+
       // 工坊视图交互
       document.getElementById('workshopSubNav').addEventListener('click', e => {
         const btn = e.target.closest('.ws-btn');
@@ -9377,10 +9690,11 @@
 
     function syncWorkshopTabStyles() {
       document.querySelectorAll('.ws-btn').forEach(b => {
+        const wasHidden = b.classList.contains('hidden');
         const act = b.getAttribute('data-ws') === Game.workshopTab;
-        b.className = act
-          ? 'ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60'
-          : 'ws-btn px-3 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800';
+        b.className = (act
+          ? 'ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60'
+          : 'ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800') + (wasHidden && !act ? ' hidden' : '');
       });
     }
 
@@ -10301,8 +10615,10 @@
       renderRecentDropsBar() {
         const bar = document.getElementById('stageRecentDropsBar');
         if (!bar) return;
+        bar.classList.toggle('hidden', this.recentRelicDrops.length === 0);
+        bar.classList.toggle('flex', this.recentRelicDrops.length > 0);
         if (this.recentRelicDrops.length === 0) {
-          bar.innerHTML = `<span>✦ 圣物通天光柱监控：暗金 / 塔·拉夏绿装 / 20#+高号符文落地时自动激发光柱</span>`;
+          bar.innerHTML = ``;
           return;
         }
         const pills = this.recentRelicDrops.map((d, idx) => {
@@ -14307,7 +14623,7 @@
         this.scrubTransientCombatAndStageState(sl.currentNodeId || 'd0_camp');
         Game.paused = Boolean(sl.isFallenHardcore);
         const pauseBtn = document.getElementById('btnTogglePause');
-        if (pauseBtn) pauseBtn.textContent = Game.paused ? '继续挂机' : '暂停挂机';
+        if (pauseBtn) pauseBtn.textContent = Game.paused ? '▶ 继续' : '暂停';
         const rKey = `${sl.realm}:${sl.seasonId || 'standard'}`;
         const realmObj = this.getActiveRealmObj();
 
@@ -14454,9 +14770,37 @@
         renderAll();
       },
 
+      buildVirtualWaypointNode(sl) {
+        const wpInfo = ensureSlotWaypointFields(sl);
+        const diffSpec = ensureSlotDifficultyFields(sl);
+        const wp = wpInfo.wp;
+        const lvl = Math.min(diffSpec.id === 'hell' ? 96 : (diffSpec.id === 'nightmare' ? 71 : 45), diffSpec.lvlBase + wp.depth * diffSpec.lvlStep);
+        return {
+          idx: 0,
+          nodeId: wp.id,
+          depth: wp.depth,
+          act: wp.act,
+          name: wp.name,
+          type: wp.type,
+          rawType: wp.type,
+          tag: wp.tag,
+          lvl,
+          mod: wp.mod,
+          nextNodeIds: [],
+          cleared: true,
+          isDirectWaypoint: true
+        };
+      },
+
       syncDagToLegacyMapNodes() {
         const sl = this.getActiveSlot();
         if (!sl.dagNodes || sl.dagNodes.length === 0) sl.dagNodes = this.generate15LayerDag(Date.now());
+        const wpInfo = ensureSlotWaypointFields(sl);
+        if (wpInfo.mode === 'waypoint') {
+          Game.mapNodes = [this.buildVirtualWaypointNode(sl)];
+          Game.currentNodeIndex = 0;
+          return;
+        }
         Game.mapNodes = sl.dagNodes.map((n, idx) => ({
           idx, nodeId: n.nodeId, depth: n.depth, act: n.act,
           name: n.name, type: n.type === 'waypoint' ? 'camp' : (n.type === 'relic' ? 'tz' : n.type),
@@ -14468,6 +14812,10 @@
 
       getCurrentDagNode() {
         const sl = this.getActiveSlot();
+        const wpInfo = ensureSlotWaypointFields(sl);
+        if (wpInfo.mode === 'waypoint') {
+          return this.buildVirtualWaypointNode(sl);
+        }
         return sl.dagNodes.find(n => n.nodeId === sl.currentNodeId) || sl.dagNodes[0];
       },
 
@@ -14491,10 +14839,15 @@
         st.fire_resist += diffResDelta;
         st.cold_resist += diffResDelta;
         st.poison_resist += diffResDelta;
-        // 局内神殿赐福
+        // 局内神殿赐福 + 15层深渊连斩远征特权 (+6% MF / 连斩层数)
         for (const sh of (sl.activeShrines || [])) {
           st.faster_cast_rate += (sh.fcr || 0);
           st.magic_find += (sh.mf || 0);
+        }
+        if (sl.battleTrackMode !== 'waypoint' && (sl.expeditionStreak || 0) > 0) {
+          const streakMf = Math.min(15, sl.expeditionStreak) * 6;
+          st.magic_find = (st.magic_find || 0) + streakMf;
+          st.expedition_streak_mf = streakMf;
         }
         // 70/30 六大专精与破格特权属性修正
         if (sl.primaryMastery === 'horadric_arcanist' && this.arcaneHeat >= 60 && this.arcaneHeat <= 88) {
@@ -15311,8 +15664,18 @@
         const currNode = this.getCurrentDagNode();
         if (enemy.isBoss && currNode) {
           currNode.cleared = true;
-          pushLog(`已击溃守关魔神！当前节点【${currNode.name}】已解锁 100% 完美撤离传送门！`, 'text-emerald-300 font-bold');
           const diffNow = ensureSlotDifficultyFields(sl);
+          const wpState = ensureSlotWaypointFields(sl);
+          const bossAct = Math.min(5, Math.max(1, currNode.act || Math.ceil((currNode.depth || 3) / 3)));
+          if (!sl.unlockedActsByDiff[diffNow.id].includes(bossAct)) {
+            sl.unlockedActsByDiff[diffNow.id].push(bossAct);
+            sl.unlockedActsByDiff[diffNow.id].sort((a, b) => a - b);
+            pushLog(`✦【古路点点亮】已解锁【${diffNow.name}·第${bossAct}幕】全部直传刷宝地标！可随时切换至【古路点直传】定向速刷。`, 'text-sky-300 font-bold');
+            showToast(`已点亮 ${diffNow.name}·第${bossAct}幕 古路点直传！`, 'gold');
+          }
+          if (wpState.mode !== 'waypoint') {
+            pushLog(`已击溃守关魔神！当前节点【${currNode.name}】已解锁 100% 完美撤离传送门！`, 'text-emerald-300 font-bold');
+          }
           const qr = ensureSlotQuestRewards(sl);
           if ((currNode.depth === 6 || currNode.depth === 5) && !qr.completed.includes(`${diffNow.id}:d5`)) {
             qr.completed.push(`${diffNow.id}:d5`);
@@ -15358,7 +15721,7 @@
                 pushLog(`👑【地狱终局登顶】毁灭之王巴尔伏诛！荣膺最高头衔【${diffSpec.titleReward}】，获凯旋赏金 +${bonusGold.toLocaleString()} 金币与星盘点 +2！`, 'q-unique font-bold');
                 showToast(`地狱终章凯旋！获封【${diffSpec.titleReward}】与 +${bonusGold.toLocaleString()} 金币！`, 'gold');
               }
-            } else {
+            } else if (sl.battleTrackMode !== 'waypoint') {
               pushLog(`★ D15 终章巴尔周目讨伐完成：额外获得凯旋赏金 +${bonusGold.toLocaleString()} 金币！可点击下方凯旋传送门满载入库并开启新轮次。`, 'text-amber-300 font-bold');
             }
           }
@@ -15483,8 +15846,79 @@
       },
 
       canAccessSharedStashHere() {
+        const sl = this.getActiveSlot();
+        if (sl && sl.battleTrackMode === 'waypoint') return true;
         const curr = this.getCurrentDagNode();
         return !curr || curr.depth === 0 || curr.type === 'camp' || curr.type === 'waypoint' || (curr.type === 'boss' && curr.cleared);
+      },
+
+      setBattleTrackMode(mode) {
+        const sl = this.getActiveSlot();
+        if (!sl || sl.isFallenHardcore) return;
+        const wpInfo = ensureSlotWaypointFields(sl);
+        if (mode === 'waypoint') {
+          if (wpInfo.unlockedActs.length === 0) {
+            const dSpec = ensureSlotDifficultyFields(sl);
+            showToast(`当前【${dSpec.name}】尚未通关任何章节！请先在深渊远征击败 D3 安达利尔点亮第一幕古路点`, 'warn');
+            return;
+          }
+          if (Game.bag.length > 0 && !this.canAccessSharedStashHere()) {
+            showToast('当前身处深渊危险裂隙且携有未入库脏包！请先至古路点入库或捏回城卷轴后再切换古路点直传', 'warn');
+            return;
+          }
+          if (Game.bag.length > 0) {
+            while (Game.bag.length > 0) {
+              const it = Game.bag.shift();
+              it._inLockbox = false;
+              it._pinnedLockbox = false;
+              Game.stash.unshift(it);
+            }
+          }
+          sl.battleTrackMode = 'waypoint';
+          sl.expeditionStreak = 0;
+          ensureSlotWaypointFields(sl);
+          this.syncDagToLegacyMapNodes();
+          spawnWaveForCurrentNode();
+          this.syncLedgerScopesAndSave();
+          showToast(`✦ 已切换至【古路点直传速刷】：当前驻留【${this.getCurrentDagNode().name}】，可无限刷宝并随时安全入库`, 'gold');
+        } else {
+          sl.battleTrackMode = 'expedition';
+          this.syncDagToLegacyMapNodes();
+          spawnWaveForCurrentNode();
+          this.syncLedgerScopesAndSave();
+          showToast('🗺 已切换至【15层深渊连斩远征】：连续深入享 +6%/层 MF 与 +2.5%/层 经验金币加成', 'info');
+        }
+        renderAll();
+      },
+
+      selectDirectWaypoint(wpId) {
+        const sl = this.getActiveSlot();
+        if (!sl || sl.isFallenHardcore) return;
+        const wpInfo = ensureSlotWaypointFields(sl);
+        const targetWp = WAYPOINT_HUNT_ZONES.find(w => w.id === wpId);
+        if (!targetWp) return;
+        if (!wpInfo.unlockedActs.includes(targetWp.act)) {
+          showToast(`尚未解锁第 ${targetWp.act} 幕古路点！请先在深渊远征击败第 ${targetWp.act} 幕守关魔神 (D${targetWp.act * 3})`, 'warn');
+          return;
+        }
+        sl.battleTrackMode = 'waypoint';
+        sl.activeWaypointId = targetWp.id;
+        if (typeof StageBridge !== 'undefined') StageBridge.portalFrames = 22;
+        SoundFx.portalWhoosh();
+        this.syncDagToLegacyMapNodes();
+        spawnWaveForCurrentNode();
+        this.syncLedgerScopesAndSave();
+        pushLog(`✦【古路点跃迁】踩亮法阵直接降临第 ${targetWp.act} 幕【${targetWp.name}】(${targetWp.tag})！`, 'text-sky-300 font-bold');
+        renderAll();
+      },
+
+      toggleAutoFollowTzWaypoint() {
+        const sl = this.getActiveSlot();
+        if (!sl) return;
+        sl.autoFollowTzWaypoint = !sl.autoFollowTzWaypoint;
+        this.syncLedgerScopesAndSave();
+        showToast(sl.autoFollowTzWaypoint ? '⚡ 已开启【自动追随恐怖地带】：恐怖地带轮换至已解锁章节时将自动跃迁至该幕最高阶古路点' : '已关闭自动追随恐怖地带：固定驻留当前所选古路点速刷', 'info');
+        renderAll();
       },
 
       switchSlotDifficulty(targetDiffId, fromD15Victory = false) {
@@ -15510,7 +15944,7 @@
             Game.stash.unshift(it);
           }
         }
-        sl.difficulty = targetDiffId;
+        sl.difficulty = targetDiffId; sl.expeditionStreak = 0;
         sl.dagNodes = this.generate15LayerDag((Date.now() & 0x7fffffff) ^ (Math.random() * 999999 | 0), targetDiffId);
         sl.currentNodeId = 'd0_camp';
         rechargeTeleportItemsAtCamp();
@@ -15557,6 +15991,9 @@
           this.extractAtWaypointOrCamp();
           return;
         }
+        if (target.depth > (curr ? curr.depth : 0)) {
+          sl.expeditionStreak = Math.min(15, (Number(sl.expeditionStreak) || 0) + (target.depth - (curr ? curr.depth : 0)));
+        }
         sl.currentNodeId = target.nodeId;
         if (target.type === 'waypoint') {
           target.cleared = true;
@@ -15598,7 +16035,10 @@
           it._pinnedLockbox = false;
           Game.stash.unshift(it);
         }
-        sl.currentNodeId = 'd0_camp';
+        if (sl.battleTrackMode !== 'waypoint') {
+          sl.currentNodeId = 'd0_camp';
+        }
+        sl.expeditionStreak = 0;
         rechargeTeleportItemsAtCamp();
         sl.tpScrolls = 3;
         sl.activeShrines = [];
@@ -15620,6 +16060,7 @@
           return false;
         }
         sl.tpScrolls -= 1;
+        sl.expeditionStreak = 0;
         StageBridge.portalFrames = 42;
         SoundFx.portalWhoosh();
         const savedItems = Game.bag.filter(x => x._inLockbox);
@@ -15649,6 +16090,7 @@
       settleDefeat(killerName = '深渊狂热金怪重击') {
         const sl = this.getActiveSlot();
         if (!sl || sl.isFallenHardcore) return;
+        sl.expeditionStreak = 0;
         const curr = this.getCurrentDagNode();
         const lockboxItems = Game.bag.filter(x => x._inLockbox);
         const dirtyItems = Game.bag.filter(x => !x._inLockbox);
@@ -15746,9 +16188,12 @@
         let gain = Math.max(1, Math.round(baseXp * rankMult * ppXpMult * effPenalty));
         const isTzNode = Boolean(enemy.isTerrorized) || (node && ((node.act || 1) === this.activeTerrorAct || node.type === 'tz'));
         if (isTzNode) gain = Math.round(gain * 1.45);
-        // 毁灭小护身符经验加成联动
+        // 毁灭小护身符经验加成 + 15层深渊连斩经验加成 (+2.5% / 层)
         if (typeof Stage6Runtime !== 'undefined' && Stage6Runtime.placedCharms.some(c => (c.charm && c.charm.uniqueGroup === 'anni') || c.uniqueGroup === 'anni')) {
           gain = Math.round(gain * 1.10);
+        }
+        if (sl.battleTrackMode !== 'waypoint' && (sl.expeditionStreak || 0) > 0) {
+          gain = Math.round(gain * (1 + Math.min(15, sl.expeditionStreak) * 0.025));
         }
 
         sl.xp += gain;
@@ -16341,8 +16786,8 @@
         const subEl = document.getElementById('hudHeroSub');
         if (subEl) {
           subEl.textContent = !this.hasActiveCharacter()
-            ? '尚未创建角色 · 请点击顶栏【🔥 选人厅】开启 Lv.1 纯净开荒或 Lv.88 终局沙盒'
-            : `[${sl.realm === 'hardcore' ? '专家HC' : '软核SC'}] ${sl.heroName} Lv.${sl.level} · 【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】(${priDef.genderSign}${priDef.short}/${secDef.short})${sl.ironGolem ? ` · 铁魔[${sl.ironGolem.sourceName}]` : ''}`;
+            ? '点击【🔥 选人】创建角色'
+            : `${sl.realm === 'hardcore' ? '[HC] ' : ''}${sl.heroName} · ${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}`;
         }
 
         const pillsBox = document.getElementById('slotSwitcherPills');
@@ -16382,7 +16827,7 @@
         // 远征顶部指标条
         const rBadge = document.getElementById('dagRealmBadge');
         if (rBadge) {
-          rBadge.textContent = sl.realm === 'hardcore' ? '专家级 HC (一命制)' : '普通模式 SC';
+          rBadge.textContent = sl.realm === 'hardcore' ? 'HC 专家' : 'SC';
           rBadge.className = sl.realm === 'hardcore'
             ? 'text-[11px] px-2 py-0.5 rounded font-bold mono-num bg-red-950 border border-red-500/70 text-red-200'
             : 'text-[11px] px-2 py-0.5 rounded font-bold mono-num bg-emerald-950 border border-emerald-600/60 text-emerald-200';
@@ -16390,12 +16835,12 @@
         const ppBtn = document.getElementById('btnCyclePlayersCount');
         if (ppBtn) {
           const pp = Game.playersCount || 1;
-          ppBtn.textContent = `👥 ${pp}PP (${pp === 1 ? '标准' : `血/经验×${(1 + (pp - 1) * 0.5).toFixed(1)}`})`;
+          ppBtn.textContent = `👥 ${pp}PP`;
         }
         const tzBtn = document.getElementById('btnRotateTerrorZone');
         if (tzBtn) {
           const onTzHere = curr && curr.depth > 0 && curr.act === this.activeTerrorAct;
-          tzBtn.textContent = `⚡ 恐怖地带: 第${this.activeTerrorAct}幕${onTzHere ? '(当前生效!)' : ''}`;
+          tzBtn.textContent = `⚡ TZ:第${this.activeTerrorAct}幕${onTzHere ? '★' : ''}`;
         }
         const kBadge = document.getElementById('dagKeystoneBadge');
         if (kBadge) {
@@ -16425,38 +16870,118 @@
         const extBtn = document.getElementById('btnExtractToStash');
         if (extBtn) {
           const canSafe = this.canAccessSharedStashHere();
-          extBtn.textContent = canSafe ? '路点/营地完美入库 (100%)' : '非路点 (需至D2/5/8/11/14或杀王)';
+          extBtn.textContent = canSafe ? '完美入库(100%)' : '非路点(禁入库)';
           extBtn.className = canSafe
             ? 'px-2.5 py-1.5 rounded text-xs font-bold bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-400 text-emerald-100 transition'
             : 'px-2.5 py-1.5 rounded text-xs font-medium bg-stone-900 border border-stone-700 text-stone-400 transition';
         }
 
-        // 15 层进度步进条
+        // 双轨模式按钮状态、古路点直传矩阵与 15 层紧凑步进条
+        const wpInfoNow = ensureSlotWaypointFields(sl);
+        const isWpMode = wpInfoNow.mode === 'waypoint';
+        const btnExpTrack = document.getElementById('btnTrackModeExpedition');
+        const btnWpTrack = document.getElementById('btnTrackModeWaypoint');
+        const wpCntBadge = document.getElementById('waypointUnlockCountBadge');
+        if (wpCntBadge) wpCntBadge.textContent = `(${wpInfoNow.unlockedActs.length}/5幕)`;
+        if (btnExpTrack) {
+          btnExpTrack.className = !isWpMode
+            ? 'px-2.5 py-1 font-semibold bg-amber-900/85 text-amber-100 transition'
+            : 'px-2.5 py-1 font-semibold text-stone-400 hover:text-amber-200 transition';
+        }
+        if (btnWpTrack) {
+          btnWpTrack.className = isWpMode
+            ? 'px-2.5 py-1 font-semibold bg-sky-900/85 text-sky-100 transition'
+            : (wpInfoNow.unlockedActs.length > 0
+              ? 'px-2.5 py-1 font-semibold text-stone-300 hover:text-sky-200 transition'
+              : 'px-2.5 py-1 font-semibold text-stone-600 transition');
+        }
+        const cruiseBtnEl = document.getElementById('btnToggleAutoCruise');
+        const tpBtnEl = document.getElementById('btnEmergencyTp');
+        const wpPanel = document.getElementById('waypointDirectPanel');
+        const mapGridEl = document.getElementById('roguelikeMapGrid');
+        if (cruiseBtnEl) cruiseBtnEl.classList.toggle('hidden', isWpMode);
+        if (tpBtnEl) tpBtnEl.classList.toggle('hidden', isWpMode);
+        if (wpPanel) wpPanel.classList.toggle('hidden', !isWpMode);
+        if (mapGridEl) mapGridEl.classList.toggle('hidden', isWpMode);
+
+        if (isWpMode && wpPanel) {
+          const diffSpecWp = ensureSlotDifficultyFields(sl);
+          const actTitles = { 1: 'A1 修道院', 2: 'A2 鲁高因', 3: 'A3 库拉斯特', 4: 'A4 混沌城', 5: 'A5 亚瑞特' };
+          const cowReady = typeof Stage7Runtime !== 'undefined' && Stage7Runtime.canOpenSecretCowLevel();
+          wpPanel.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] mono-num">
+                ${[1, 2, 3, 4, 5].map(a => {
+                  const unl = wpInfoNow.unlockedActs.includes(a);
+                  const isTzA = this.activeTerrorAct === a;
+                  return `<span class="px-2 py-0.5 rounded border ${unl ? (isTzA ? 'bg-purple-950/80 border-purple-400 text-purple-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-300') : 'bg-stone-950 border-stone-800 text-stone-600'}">${unl ? '' : '🔒'}${actTitles[a]}${isTzA ? ' ⚡TZ' : ''}</span>`;
+                }).join('')}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" data-toggle-tz-follow="1" class="px-2.5 py-1 rounded border text-[11px] font-semibold transition ${sl.autoFollowTzWaypoint ? 'bg-purple-900/80 border-purple-400 text-purple-100' : 'bg-stone-900 border-stone-700 text-stone-300 hover:border-purple-500/60'}" title="开启后每当恐怖地带轮换至已解锁章节，清完当前波自动跃迁至该幕最高阶古路点">
+                  ⚡ 自动追随TZ: ${sl.autoFollowTzWaypoint ? '开' : '关'}
+                </button>
+                ${cowReady ? `<button type="button" data-open-cow-level="1" class="px-2.5 py-1 rounded border border-amber-400/70 bg-amber-950/50 hover:bg-amber-900/60 text-[11px] font-bold text-amber-200">🐄 秘密奶牛关</button>` : ''}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              ${WAYPOINT_HUNT_ZONES.map(w => {
+                const unl = wpInfoNow.unlockedActs.includes(w.act);
+                const isSel = sl.activeWaypointId === w.id;
+                const isTzW = this.activeTerrorAct === w.act;
+                const baseLvl = Math.min(diffSpecWp.id === 'hell' ? 96 : (diffSpecWp.id === 'nightmare' ? 71 : 45), diffSpecWp.lvlBase + w.depth * diffSpecWp.lvlStep);
+                const effLvl = isTzW ? Math.min(diffSpecWp.id === 'hell' ? 96 : (diffSpecWp.id === 'nightmare' ? 71 : 45), Math.max(baseLvl, (sl.level || 1) + 2)) : baseLvl;
+                const cls = !unl
+                  ? 'border-stone-800/70 bg-stone-950/60 opacity-50 cursor-not-allowed'
+                  : isSel
+                    ? 'border-2 border-sky-400 bg-sky-950/45 shadow-inner'
+                    : (w.type === 'boss' ? 'border-[#5c2c28] bg-[#171110] hover:border-red-400/70' : 'border-[#332c24] bg-[#141210] hover:border-sky-400/60');
+                return `
+                  <button type="button" data-select-waypoint="${w.id}" class="text-left p-2 rounded-lg border transition ${cls}" title="${unl ? w.mod : `需先在${diffSpecWp.name}深渊远征击败第${w.act}幕守关魔神 (D${w.act * 3}) 解锁`}">
+                    <div class="flex items-center justify-between gap-1 text-xs">
+                      <span class="font-semibold truncate ${isSel ? 'text-sky-200' : (w.type === 'boss' ? 'text-red-200' : 'text-[#e5d4b7]')}">${isSel ? '▶ ' : (!unl ? '🔒 ' : '')}${w.name}</span>
+                      <span class="text-[10px] mono-num px-1 rounded bg-black/60 ${isTzW ? 'text-purple-300 font-bold' : 'text-stone-400'}">${isTzW ? '⚡' : ''}Lv.${effLvl}</span>
+                    </div>
+                    <div class="text-[10px] mono-num text-[#b8a27e] truncate mt-0.5">${w.tag}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        // 15 层进度步进条（古路点直传模式下隐藏，远征模式下显示紧凑节点）
         const stepper = document.getElementById('dagDepthStepper');
         if (stepper) {
-          const pills = [];
-          for (let d = 0; d <= 15; d++) {
-            const isCur = curr.depth === d;
-            const isWp = sl.dagNodes ? sl.dagNodes.some(n => n.depth === d && n.type === 'waypoint') : (d % 3 === 2);
-            const isBoss = sl.dagNodes ? sl.dagNodes.some(n => n.depth === d && n.type === 'boss') : (d > 0 && d % 3 === 0);
-            const cls = isCur
-              ? 'bg-amber-600 text-black font-bold border-amber-300'
-              : d < curr.depth
-                ? 'bg-stone-800 text-stone-400 border-stone-700'
-                : isBoss
-                  ? 'bg-red-950/70 text-red-300 border-red-700/60'
-                  : isWp
-                    ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
-                    : 'bg-stone-900/80 text-stone-400 border-stone-800';
-            const tag = d === 0 ? '营地' : isWp ? `D${d}路点` : isBoss ? `D${d}魔神` : `D${d}`;
-            pills.push(`<span class="px-1.5 py-0.5 rounded border ${cls}">${tag}</span>`);
-          }
-          if ((sl.activeShrines || []).length > 0) {
-            for (const sh of sl.activeShrines) {
-              pills.push(`<span class="px-2 py-0.5 rounded bg-indigo-950 border border-indigo-500 text-indigo-200 font-semibold">赐福: ${sh.name}</span>`);
+          stepper.classList.toggle('hidden', isWpMode);
+          if (!isWpMode) {
+            const pills = [];
+            for (let d = 0; d <= 15; d++) {
+              const isCur = curr.depth === d;
+              const isWp = sl.dagNodes ? sl.dagNodes.some(n => n.depth === d && n.type === 'waypoint') : (d % 3 === 2);
+              const isBoss = sl.dagNodes ? sl.dagNodes.some(n => n.depth === d && n.type === 'boss') : (d > 0 && d % 3 === 0);
+              const cls = isCur
+                ? 'bg-amber-600 text-black font-bold border-amber-300'
+                : d < curr.depth
+                  ? 'bg-stone-800 text-stone-400 border-stone-700'
+                  : isBoss
+                    ? 'bg-red-950/70 text-red-300 border-red-700/60'
+                    : isWp
+                      ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                      : 'bg-stone-900/80 text-stone-400 border-stone-800';
+              const tag = d === 0 ? '营' : isBoss ? `D${d}王` : isWp ? `D${d}路` : `${d}`;
+              pills.push(`<span class="px-1.5 py-0.5 rounded border ${cls}" title="${isBoss ? '章节守关魔神' : isWp ? '安全古路点' : `深渊第 ${d} 层`}">${tag}</span>`);
             }
+            if ((sl.expeditionStreak || 0) > 0) {
+              pills.push(`<span class="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-500/70 text-amber-200 font-semibold" title="连续深入层数奖励：每层 +6% MF 与 +2.5% 经验金币，9层+额外提升世界之石与余烬掉率">🔥连斩×${sl.expeditionStreak} (+${sl.expeditionStreak * 6}%MF)</span>`);
+            }
+            if ((sl.activeShrines || []).length > 0) {
+              for (const sh of sl.activeShrines) {
+                pills.push(`<span class="px-2 py-0.5 rounded bg-indigo-950 border border-indigo-500 text-indigo-200 font-semibold">${sh.name}</span>`);
+              }
+            }
+            stepper.innerHTML = pills.join('');
           }
-          stepper.innerHTML = pills.join('');
         }
 
         // 双轨容器快览（2格赫拉迪姆保险匣 vs 16格随身脏包）
@@ -16717,6 +17242,7 @@
           ensureSlotDifficultyFields(sl);
           sl.dagNodes = this.generate15LayerDag((Date.now() & 0x7fffffff) ^ (Math.random() * 999999 | 0), sl.difficulty);
           sl.currentNodeId = 'd0_camp';
+          sl.expeditionStreak = 0;
         rechargeTeleportItemsAtCamp();
           sl.tpScrolls = 3;
           sl.activeShrines = [];
@@ -19862,6 +20388,28 @@
           this.wavesClearedInCurrentNode = 0;
         }
 
+        if (sl.battleTrackMode === 'waypoint') {
+          const isTzNow = curr.act === ChronicleRuntime.activeTerrorAct;
+          const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+          box.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-sky-950 border border-sky-400/70 text-sky-200 font-bold">✦ 古路点无限速刷</span>
+                <span class="text-[#ead9bc] font-semibold">第${curr.act}幕 · ${curr.name}</span>
+                <span class="text-[#b8a27e]">(${curr.tag || '定向掉落'})</span>
+                ${isTzNow ? '<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-400 text-purple-200 font-bold">⚡恐怖地带生效(+45%经验)</span>' : ''}
+              </div>
+              <div class="flex items-center gap-2 text-[11px] text-stone-400">
+                <span>已连刷 <strong class="text-sky-300">${this.wavesClearedInCurrentNode}</strong> 波 · 满包 (${Game.bag.length}/${maxCapWp}) 自动转存大箱子</span>
+                ${Game.bag.length > 0 ? `<button type="button" data-guide-act="extract_now" class="px-2 py-0.5 rounded bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-400/70 text-emerald-100 font-semibold">立即入库(${Game.bag.length})</button>` : ''}
+              </div>
+            </div>
+          `;
+          const pBanner = document.getElementById('cruisePauseBanner');
+          if (pBanner) pBanner.classList.add('hidden');
+          return;
+        }
+
         const actNames = { 1: '第一幕·修女盲眼修道院', 2: '第二幕·鲁·高因黄沙古墓', 3: '第三幕·库拉斯特憎恨神庙', 4: '第四幕·混沌避难所熔炉', 5: '第五幕·亚瑞特世界之石' };
         const actId = curr.depth === 0 ? 1 : (curr.act || Math.min(5, Math.ceil(curr.depth / 3)));
         const overallPct = Math.min(100, Math.round((curr.depth / 15) * 100));
@@ -20074,6 +20622,42 @@
           this.wavesClearedInCurrentNode = 0;
         }
         this.wavesClearedInCurrentNode += 1;
+
+        // 方案 B 古路点直传模式：满包自动安全转入大箱子 + 可选自动追随恐怖地带，永不卡波次无限连刷！
+        if (sl.battleTrackMode === 'waypoint') {
+          const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+          if (Game.bag.length >= maxCapWp && Game.stash.length < 160) {
+            let movedCnt = 0;
+            while (Game.bag.length > 0 && Game.stash.length < 160) {
+              const it = Game.bag.shift();
+              it._inLockbox = false;
+              it._pinnedLockbox = false;
+              Game.stash.unshift(it);
+              movedCnt += 1;
+            }
+            if (movedCnt > 0) {
+              ChronicleRuntime.syncLedgerScopesAndSave();
+              pushLog(`🏛【古路点自动入库】随身包满载，已将 ${movedCnt} 件战利品零损转入公共大箱子，继续无缝速刷！`, 'text-emerald-300 font-semibold');
+            }
+          }
+          if (sl.autoFollowTzWaypoint) {
+            const wpInfo = ensureSlotWaypointFields(sl);
+            const tzAct = ChronicleRuntime.activeTerrorAct;
+            if (curr.act !== tzAct && wpInfo.unlockedActs.includes(tzAct)) {
+              const tzCands = WAYPOINT_HUNT_ZONES.filter(w => w.act === tzAct);
+              const pickWp = tzCands[tzCands.length - 1];
+              if (pickWp && pickWp.id !== sl.activeWaypointId) {
+                sl.activeWaypointId = pickWp.id;
+                this.lastTrackedNodeId = pickWp.id;
+                this.wavesClearedInCurrentNode = 0;
+                ChronicleRuntime.syncDagToLegacyMapNodes();
+                ChronicleRuntime.syncLedgerScopesAndSave();
+                pushLog(`⚡【追随恐怖地带】恐怖裂隙轮换至第 ${tzAct} 幕，已自动传送至【${pickWp.name}】！`, 'text-purple-300 font-bold');
+              }
+            }
+          }
+          return false;
+        }
 
         if (this.cruiseMode === 'manual') return false;
         // 在每个节点默认打满 2 波（营地 D0 或穿戴《谜团 Enigma》拥有 +1 传送时清完 1 波即可折跃下一层！）
