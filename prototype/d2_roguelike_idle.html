@@ -9470,36 +9470,45 @@
 
       // 三段式网格切片骨骼变形渲染（对单张 Nano Banana 写实立绘实时施加头肩/胸武/披风下摆独立相位呼吸、蓄力后倾与挥砍前突剪切！）
       drawSlicedPuppetSprite(ctx, img, drawW, drawH, opts = {}) {
-        const sw = img.naturalWidth || drawW;
-        const sh = img.naturalHeight || drawH;
+        // v45 防撕裂连续骨骼形变：废除将立绘横向硬切成 3 条错位平移的做法，改用脚底 (0,0) 锚定的连续仿射倾斜与弹性呼吸缩放，彻底根除武器/法杖/披风横向断层撕裂！
         const phaseSeed = opts.phaseSeed || 0;
-        const breath = Math.sin(this.frameSeq * 0.085 + phaseSeed);
-        const cloakWave = Math.sin(this.frameSeq * 0.11 + phaseSeed + 1.3);
+        const tSec = (typeof this.smoothTimeSec === 'number' && Number.isFinite(this.smoothTimeSec))
+          ? this.smoothTimeSec
+          : (this.frameSeq * 0.0167);
+        const breath = Math.sin(tSec * 3.2 + phaseSeed);
+        const sway = Math.sin(tSec * 2.1 + phaseSeed + 1.1);
         const isWindup = opts.phase === 'windup';
         const isActive = opts.phase === 'active';
         const isHit = opts.phase === 'hit_stun';
         const isTurret = Boolean(opts.isTurret);
 
-        const headOffX = isTurret ? 0 : (isActive ? 3.4 : isWindup ? -2.2 : isHit ? -3.8 : breath * 0.65);
-        const torsoOffX = isTurret ? 0 : (isActive ? 2.2 : isWindup ? -1.4 : isHit ? -2.4 : breath * 0.35);
-        const hemOffX = isTurret ? 0 : (cloakWave * 1.15);
-        const breathLift = isTurret ? 0 : (isWindup ? -1.8 : isActive ? 0.8 : breath * 1.1);
-
-        const cuts = [
-          [0.00, 0.36, headOffX, breathLift],
-          [0.36, 0.72, torsoOffX, breathLift * 0.55],
-          [0.72, 1.00, hemOffX, 0]
-        ];
-        const halfW = Math.round(drawW / 2);
-        for (const [r0, r1, dx, dy] of cuts) {
-          const sy0 = Math.max(0, Math.floor(sh * r0));
-          const sy1 = Math.min(sh, Math.ceil(sh * r1));
-          const sH = Math.max(1, sy1 - sy0);
-          const dy0 = Math.round(-drawH + drawH * r0 + dy);
-          const dH = Math.max(1, Math.ceil(drawH * (r1 - r0)) + 1);
-          const stretchW = (isActive && r1 <= 0.75) ? Math.round(drawW * 1.04) : drawW;
-          ctx.drawImage(img, 0, sy0, sw, sH, -halfW + Math.round(dx), dy0, stretchW, dH);
+        let scaleX = 1.0;
+        let scaleY = 1.0;
+        let shearX = 0.0;
+        if (!isTurret) {
+          if (isActive) {
+            // y 从脚底 0 向上延伸至 -drawH，负 shearX 使上半身与兵刃整体前倾突刺而双脚稳钉地面
+            shearX = -0.058;
+            scaleX = 1.032;
+            scaleY = 0.985;
+          } else if (isWindup) {
+            shearX = 0.042;
+            scaleX = 0.986;
+            scaleY = 1.020;
+          } else if (isHit) {
+            shearX = 0.068;
+            scaleX = 1.018;
+            scaleY = 0.976;
+          } else {
+            shearX = sway * 0.011;
+            scaleY = 1.0 + breath * 0.013;
+            scaleX = 1.0 - breath * 0.006;
+          }
         }
+        ctx.save();
+        ctx.transform(scaleX, 0, shearX, scaleY, 0, 0);
+        ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+        ctx.restore();
       },
 
       // 程序化 Canvas/SVG 级矢量动态配饰叠层（八方旅人风旋转几何 Boost 法阵环、飘动邪典残破披风尾带、武器挥砍寒芒弧与受击破防碎晶！）
@@ -10431,8 +10440,10 @@
           this.lastFormationSig = formSig;
           this.smoothHeroX = targetHeroX;
         } else {
-          this.smoothHeroX += (targetHeroX - this.smoothHeroX) * 0.36;
-          if (Math.abs(targetHeroX - this.smoothHeroX) < 0.015) this.smoothHeroX = targetHeroX;
+          const dtScale = Math.max(0.25, Math.min(3.0, (this.frameDtSec || 0.0167) * 60));
+          const followAlpha = 1 - Math.pow(1 - 0.36, dtScale);
+          this.smoothHeroX += (targetHeroX - this.smoothHeroX) * followAlpha;
+          if (Math.abs(targetHeroX - this.smoothHeroX) < 0.008) this.smoothHeroX = targetHeroX;
         }
         const heroX = this.smoothHeroX;
         this.liveHeroPos = { x: heroX, lane: heroLane };
@@ -10541,9 +10552,28 @@
         this.resizeCanvas();
         this.renderLoop();
       },
-      renderLoop() {
-        this.rafId = requestAnimationFrame(() => this.renderLoop());
+      renderLoop(rafTs) {
+        this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
         if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
+        // 篝火选人大厅全屏遮罩开启时暂停底层战场重绘，避免双画布同帧争抢 GPU
+        const campModal = document.getElementById('campfireHallModal');
+        if (campModal && !campModal.classList.contains('hidden')) return;
+
+        const nowMs = (typeof rafTs === 'number' && rafTs > 0) ? rafTs : performance.now();
+        const rawDt = this._lastRafMs ? (nowMs - this._lastRafMs) : 16.67;
+        this._lastRafMs = nowMs;
+        this.frameDtSec = Math.min(0.05, Math.max(0.002, rawDt / 1000));
+        this.smoothTimeSec = (this.smoothTimeSec || 0) + (Game.paused ? 0 : this.frameDtSec);
+
+        // 前台可见时直接在 VSync 同一帧开头推进固定步长累加器并读取精确无拍频抖动的插值因子 alpha
+        let alpha = 0;
+        if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
+          alpha = Stage8Runtime.stepFromVsync(nowMs);
+        } else {
+          const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
+          alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));
+        }
+
         const cvs = document.getElementById('stageRenderCanvas');
         if (!cvs) return;
         const curDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
@@ -10557,9 +10587,10 @@
         const dpr = this.dpr || 1;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.frameSeq += 1;
-        const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
-        const alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (performance.now() - this.lastTickTimeMs) / stepMs));
-        document.getElementById('stageTelemetry').textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
+        if (this.frameSeq % 6 === 0) {
+          const telEl = document.getElementById('stageTelemetry');
+          if (telEl) telEl.textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
+        }
         const units = this.buildSnapshot(alpha);
         if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
         else this.drawHd2dDiorama(ctx, w, h, units);
@@ -10615,20 +10646,14 @@
               ctx.drawImage(sp.img, cx - Math.round(drawW / 2) - 18, footY - drawH, drawW, drawH);
               ctx.globalAlpha = 1.0;
             }
-            const stepTick8 = Math.floor((this.frameSeq + Math.round(u.x * 3)) / 7) % 2;
-            const upperShiftY = u.isTurret ? 0 : (u.phase === 'windup' ? -1 : (stepTick8 === 1 ? -1 : 0));
-            const upperShiftX = u.isTurret ? 0 : (u.phase === 'active' ? 2 : (u.phase === 'windup' ? -1 : (u.phase === 'hit_stun' ? -2 : 0)));
+            const stepTick8 = Math.floor(((this.smoothTimeSec || 0) * 7.5) + Math.round(u.x * 3)) % 2;
+            const wholeStepY = u.isTurret ? 0 : (u.phase === 'windup' ? -1 : (stepTick8 === 1 ? -1 : 0));
+            const wholeStepX = u.isTurret ? 0 : (u.phase === 'active' ? 2 : (u.phase === 'windup' ? -1 : (u.phase === 'hit_stun' ? -2 : 0)));
             ctx.translate(cx, footY);
             if (u.team !== 'ally') ctx.scale(-1, 1);
-            if (u.phase === 'hit_stun') ctx.filter = 'brightness(2.1) contrast(1.4)';
-            const sw8 = sp.img.naturalWidth || drawW;
-            const sh8 = sp.img.naturalHeight || drawH;
-            const splitSrcY = Math.floor(sh8 * 0.64);
-            const splitDstH = Math.floor(drawH * 0.64);
             const halfW8 = Math.round(drawW / 2);
-            // 8-Bit 整数像素上下半身错位抽帧动画（严守整数坐标，零亚像素模糊！）
-            ctx.drawImage(sp.img, 0, 0, sw8, splitSrcY, -halfW8 + upperShiftX, -drawH + upperShiftY, drawW, splitDstH + 1);
-            ctx.drawImage(sp.img, 0, splitSrcY, sw8, sh8 - splitSrcY, -halfW8, -drawH + splitDstH, drawW, drawH - splitDstH);
+            // 8-Bit 整图整数像素步进（废除腰部切开平移，彻底消除像素角色腰部断裂，同时零 ctx.filter 软件滤镜阻塞！）
+            ctx.drawImage(sp.img, -halfW8 + wholeStepX, -drawH + wholeStepY, drawW, drawH);
             // 8-Bit 出招阶梯像素刀芒配饰
             if (u.phase === 'active' && !u.isTurret) {
               ctx.fillStyle = u.team === 'ally' ? '#e2e8f0' : '#f87171';
@@ -10681,12 +10706,8 @@
 
       // 绘制五幕 HD-2D 哥特战场背景（优先绘制 Nano Banana 五幕宽幅原画，未就绪时优雅回退至矢量残垣）
       drawRuinedCathedralBackdrop(ctx, w, h, shake, forceAct = null) {
-        ctx.save();
-        if (this.cultVisualGrade === 'grim_cult') {
-          ctx.filter = 'saturate(0.72) contrast(1.16) brightness(0.88)';
-        }
+        // v45 性能关键修复：移除全屏 Canvas2D ctx.filter（原先在 Canvas2D->WebGL texImage2D 管线下每帧触发 GPU ReadPixels 同步停顿！冷铁饱和度/对比度统一由 WebGL GLSL uGrimMode 零开销完成）
         const okBg = this.drawStageBackdropImage(ctx, w, h, shake, 'hd2d_diorama', forceAct);
-        ctx.restore();
         if (okBg) {
           return;
         }
@@ -10867,11 +10888,6 @@
           }
           ctx.translate(cx, footY);
           ctx.scale(dir, 1);
-          if (u.phase === 'hit_stun') {
-            ctx.filter = 'brightness(1.9) contrast(1.25)';
-          } else if (!useFc8InCamp && this.cultVisualGrade === 'grim_cult') {
-            ctx.filter = 'saturate(0.80) contrast(1.14) brightness(0.95)';
-          }
           if (useFc8InCamp) {
             ctx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
           } else {
@@ -11873,9 +11889,10 @@
 
       ensureOffscreenBuffers(w, h) {
         if (typeof document === 'undefined') return null;
-        const dpr = this.dpr || 1;
-        const pw = Math.max(1, Math.round(w * dpr));
-        const ph = Math.max(1, Math.round(h * dpr));
+        // WebGL 38-tap 光学景深与辉光离屏缓冲上限锁定 1.5x 超采样（在 2x~2.5x 4K/Retina 屏上立省 64% 纹理上传带宽与着色器负载，而头顶铭牌与伤害跳字仍保持原生 2.5x 满物理像素锐度！）
+        const glDpr = Math.min(1.5, this.dpr || 1);
+        const pw = Math.max(1, Math.round(w * glDpr));
+        const ph = Math.max(1, Math.round(h * glDpr));
         if (!this._hdSceneCvs) {
           this._hdSceneCvs = document.createElement('canvas');
           this._hdEmissiveCvs = document.createElement('canvas');
@@ -11894,8 +11911,8 @@
         }
         const sCtx = this._hdSceneCvs.getContext('2d');
         const eCtx = this._hdEmissiveCvs.getContext('2d');
-        if (sCtx && sCtx.setTransform) sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (eCtx && eCtx.setTransform) eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (sCtx && sCtx.setTransform) sCtx.setTransform(glDpr, 0, 0, glDpr, 0, 0);
+        if (eCtx && eCtx.setTransform) eCtx.setTransform(glDpr, 0, 0, glDpr, 0, 0);
         return {
           sCvs: this._hdSceneCvs,
           sCtx,
@@ -12907,11 +12924,13 @@
         sCtx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
         sCtx.restore();
 
-        // 2. 真实轮廓透视斜切投射长影 (Skewed Silhouette Cast Shadow) + 脚底接触遮蔽 (Contact AO)
+        // 2. 真实轮廓透视斜切投射长影 (Skewed Silhouette Cast Shadow · 紧凑脏矩形清理省去 75% 空像素填充)
         if (this._unitShadowCvs) {
           const shCvs = this._unitShadowCvs;
           const shCtx = shCvs.getContext('2d');
-          shCtx.clearRect(0, 0, shCvs.width, shCvs.height);
+          const clW = Math.min(shCvs.width, drawW + 4);
+          const clH = Math.min(shCvs.height, drawH + 4);
+          shCtx.clearRect(0, 0, clW, clH);
           shCtx.save();
           shCtx.imageSmoothingEnabled = !useOctoPixel;
           shCtx.drawImage(sp.img, 0, 0, drawW, drawH);
@@ -12948,15 +12967,21 @@
         sCtx.fill();
         sCtx.restore();
 
-        // 3. 离屏雕塑化受光合成：三段骨骼切片 + 背光冷铁压暗 + 脚底环境遮蔽渐变 + 动态彩色金属边缘受光 (Rim-Light)
+        // 3. 离屏雕塑化受光合成：连续仿射骨骼形变 + 紧凑脏矩形裁剪 + 零 ctx.filter 硬件加速受击闪白与金属边缘受光
         if (this._unitLitCvs) {
           const uCvs = this._unitLitCvs;
           const uCtx = uCvs.getContext('2d');
-          const ox = 120, oy = 216;
-          uCtx.clearRect(0, 0, uCvs.width, uCvs.height);
+          const ox = 128, oy = 224;
+          const padX = Math.ceil(drawW * 0.65) + 14;
+          const padY = Math.ceil(drawH * 1.06) + 12;
+          const dirtyX = Math.max(0, ox - padX);
+          const dirtyY = Math.max(0, oy - padY);
+          const dirtyW = Math.min(uCvs.width - dirtyX, padX * 2);
+          const dirtyH = Math.min(uCvs.height - dirtyY, padY + 10);
+          uCtx.clearRect(dirtyX, dirtyY, dirtyW, dirtyH);
 
           // 3a. 先在朝向光源侧偏移 2px 绘制高亮彩色金属边缘光剪影底衬 (Rim-Light Rim)
-          const rimShiftScreen = lightDirX * (useOctoPixel ? 2 : 2.2);
+          const rimShiftScreen = lightDirX * (useOctoPixel ? 2 : 2.1);
           if (u.phase !== 'hit_stun' && bestScore > 0.28) {
             uCtx.save();
             uCtx.imageSmoothingEnabled = !useOctoPixel;
@@ -12971,31 +12996,25 @@
                 isTurret: u.isTurret
               });
             }
+            uCtx.restore();
+            uCtx.save();
             uCtx.globalCompositeOperation = 'source-in';
             const rimAlpha = Math.min(0.92, 0.35 + bestScore * 0.26);
             uCtx.fillStyle = `rgba(${bestL.r}, ${bestL.g}, ${bestL.b}, ${rimAlpha})`;
-            uCtx.fillRect(-ox, -oy, uCvs.width, uCvs.height);
+            uCtx.fillRect(dirtyX, dirtyY, dirtyW, dirtyH);
             uCtx.restore();
           }
 
-          // 3b. 绘制角色本体并施加冷峻明暗法 (Chiaroscuro) 背光体积压暗与脚底接地遮蔽
+          // 3b. 绘制角色本体（零 ctx.filter 软件滤镜，避免触发 GPU ReadPixels 阻塞）
           uCtx.save();
           uCtx.imageSmoothingEnabled = !useOctoPixel;
           uCtx.translate(ox, oy);
           uCtx.scale(dir, 1);
-          if (u.phase === 'hit_stun') {
-            uCtx.filter = 'brightness(2.1) contrast(1.3)';
-          }
           if (useOctoPixel) {
-            const step = Math.floor(this.frameSeq / 7) % 2;
-            const splitY = Math.floor((sp.img.naturalHeight || drawH) * 0.64);
-            const dTopH = Math.round(drawH * 0.64);
-            const topDx = u.isTurret ? 0 : (u.phase === 'active' ? 2 : u.phase === 'windup' ? -1 : 0);
-            const topDy = u.isTurret ? 0 : -step;
-            const sw = sp.img.naturalWidth || drawW;
-            const sh = sp.img.naturalHeight || drawH;
-            uCtx.drawImage(sp.img, 0, splitY, sw, sh - splitY, -Math.round(drawW / 2), -drawH + dTopH, drawW, drawH - dTopH);
-            uCtx.drawImage(sp.img, 0, 0, sw, splitY, -Math.round(drawW / 2) + topDx, -drawH + topDy, drawW, dTopH + 1);
+            const step = Math.floor(((this.smoothTimeSec || 0) * 7.5) + (u.x || 0)) % 2;
+            const wholeDx = u.isTurret ? 0 : (u.phase === 'active' ? 2 : u.phase === 'windup' ? -1 : u.phase === 'hit_stun' ? -2 : 0);
+            const wholeDy = u.isTurret ? 0 : -step;
+            uCtx.drawImage(sp.img, -Math.round(drawW / 2) + wholeDx, -drawH + wholeDy, drawW, drawH);
           } else {
             this.drawSlicedPuppetSprite(uCtx, sp.img, drawW, drawH, {
               phase: u.phase,
@@ -13005,52 +13024,55 @@
           }
           uCtx.restore();
 
-          // 对本体叠加三维圆柱背光暗面与靴底接地暗化 (source-atop 仅作用于不透明像素)
-          if (u.phase !== 'hit_stun') {
-            uCtx.save();
-            uCtx.globalCompositeOperation = 'source-atop';
+          // 3c. 对本体叠加硬件加速 source-atop 受击闪白或三维圆柱背光暗面与靴底接地暗化
+          uCtx.save();
+          uCtx.globalCompositeOperation = 'source-atop';
+          if (u.phase === 'hit_stun') {
+            uCtx.fillStyle = 'rgba(255, 244, 222, 0.56)';
+            uCtx.fillRect(dirtyX, dirtyY, dirtyW, dirtyH);
+          } else {
             const sideG = uCtx.createLinearGradient(ox - lightDirX * drawW * 0.55, oy - drawH * 0.5, ox + lightDirX * drawW * 0.55, oy - drawH * 0.5);
             sideG.addColorStop(0, 'rgba(4, 7, 13, 0.44)');
             sideG.addColorStop(0.62, 'rgba(6, 9, 15, 0.12)');
             sideG.addColorStop(1, `rgba(${bestL.r}, ${bestL.g}, ${bestL.b}, ${Math.min(0.26, 0.08 + bestScore * 0.07)})`);
             uCtx.fillStyle = sideG;
-            uCtx.fillRect(ox - drawW, oy - drawH - 12, drawW * 2, drawH + 16);
+            uCtx.fillRect(dirtyX, dirtyY, dirtyW, dirtyH);
 
             const bootAo = uCtx.createLinearGradient(0, oy - drawH * 0.28, 0, oy);
             bootAo.addColorStop(0, 'rgba(0,0,0,0)');
             bootAo.addColorStop(1, 'rgba(3, 4, 7, 0.48)');
             uCtx.fillStyle = bootAo;
-            uCtx.fillRect(ox - drawW, oy - drawH * 0.30, drawW * 2, drawH * 0.34);
-            uCtx.restore();
+            uCtx.fillRect(dirtyX, oy - Math.ceil(drawH * 0.30), dirtyW, Math.ceil(drawH * 0.34));
           }
+          uCtx.restore();
 
-          // 近战突进冷铁残影
+          const dstX = cx - ox + dirtyX;
+          const dstY = footY - oy + dirtyY;
           if (u.id === 'sorc' && u.isMeleeDash) {
             sCtx.save();
             sCtx.globalAlpha = 0.28;
-            sCtx.drawImage(uCvs, cx - ox - Math.round(24 * p.sc), footY - oy);
+            sCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX - Math.round(24 * p.sc), dstY, dirtyW, dirtyH);
             sCtx.restore();
           }
           if (u.spectralAlpha) {
             sCtx.save();
             sCtx.globalAlpha = u.spectralAlpha;
-            sCtx.drawImage(uCvs, cx - ox, footY - oy);
+            sCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX, dstY, dirtyW, dirtyH);
             sCtx.restore();
             if (eCtx) {
               eCtx.save();
               eCtx.globalAlpha = 0.18;
-              eCtx.drawImage(uCvs, cx - ox, footY - oy);
+              eCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX, dstY, dirtyW, dirtyH);
               eCtx.restore();
             }
           } else {
-            sCtx.drawImage(uCvs, cx - ox, footY - oy);
+            sCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX, dstY, dirtyW, dirtyH);
           }
 
-          // 受击闪白或施法蓄力时同步向 HDR 辉光层投射微弱角色轮廓溢光
           if (eCtx && (u.phase === 'hit_stun' || (u.phase === 'active' && (u.id === 'sorc' || isColossalBoss)))) {
             eCtx.save();
-            eCtx.globalAlpha = u.phase === 'hit_stun' ? 0.55 : 0.22;
-            eCtx.drawImage(uCvs, cx - ox, footY - oy);
+            eCtx.globalAlpha = u.phase === 'hit_stun' ? 0.52 : 0.22;
+            eCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX, dstY, dirtyW, dirtyH);
             eCtx.restore();
           }
         }
@@ -13061,8 +13083,9 @@
 
       compositeHd2dToScreen(outCtx, sCvs, eCvs, w, h) {
         const dpr = this.dpr || 1;
-        const pw = Math.max(1, Math.round(w * dpr));
-        const ph = Math.max(1, Math.round(h * dpr));
+        const glDpr = Math.min(1.5, dpr);
+        const pw = Math.max(1, Math.round(w * glDpr));
+        const ph = Math.max(1, Math.round(h * glDpr));
         const glSt = this.initWebGLCompositor(pw, ph);
         if (glSt && !glSt.failed) {
           const gl = glSt.gl;
@@ -13079,8 +13102,8 @@
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, eCvs);
           gl.uniform1i(glSt.uEmissive, 1);
 
-          gl.uniform2f(glSt.uTexel, 1.0 / Math.max(1, w), 1.0 / Math.max(1, h));
-          gl.uniform1f(glSt.uTime, (this.frameSeq || 0) * 0.016);
+          gl.uniform2f(glSt.uTexel, glDpr / Math.max(1, pw), glDpr / Math.max(1, ph));
+          gl.uniform1f(glSt.uTime, typeof this.smoothTimeSec === 'number' ? this.smoothTimeSec : ((this.frameSeq || 0) * 0.016));
           gl.uniform1f(glSt.uGrimMode, this.cultVisualGrade === 'grim_cult' ? 1.0 : 0.0);
 
           const actNum = Number(this.getActiveSceneActNum()) || 1;
@@ -13097,7 +13120,8 @@
           gl.drawArrays(gl.TRIANGLES, 0, 6);
 
           outCtx.save();
-          outCtx.drawImage(glSt.cvs, 0, 0, w, h);
+          outCtx.imageSmoothingEnabled = (glDpr < dpr);
+          outCtx.drawImage(glSt.cvs, 0, 0, pw, ph, 0, 0, w, h);
           outCtx.restore();
           return;
         }
@@ -19038,17 +19062,35 @@
         this.fallbackTimerId = setInterval(() => this.onClockHeartbeat(performance.now()), targetIntervalMs);
       },
 
-      onClockHeartbeat(nowMs) {
+      _lastVsyncDrivenMs: 0,
+      _lastDomHudSyncMs: 0,
+      _lastAliveEnemySig: '',
+
+      syncBattleDomThrottled(nowMs, force = false) {
+        const aliveCnt = (Game.combat && Array.isArray(Game.combat.enemies))
+          ? Game.combat.enemies.filter(e => e.hp > 0).length
+          : 0;
+        const curSig = `${Game.currentNodeIndex}:${aliveCnt}:${Game.combat?.hero?.fhrLeft > 0 ? 1 : 0}`;
+        const sigChanged = curSig !== this._lastAliveEnemySig;
+        if (force || sigChanged || (nowMs - (this._lastDomHudSyncMs || 0) >= 96)) {
+          this._lastAliveEnemySig = curSig;
+          this._lastDomHudSyncMs = nowMs;
+          renderHud();
+          renderBattleDynamic();
+        }
+      },
+
+      _advanceFixedAccumulator(nowMs) {
         if (this.lastPulseMs === null) {
           this.lastPulseMs = nowMs;
-          return;
+          return 0;
         }
         const deltaMs = Math.max(0, nowMs - this.lastPulseMs);
         this.lastPulseMs = nowMs;
 
         if (Game.paused) {
           this.accumulatorMs = 0;
-          return;
+          return 0;
         }
 
         const stepMs = 40 / Game.speedMult;
@@ -19066,12 +19108,12 @@
             this.executeParallelMonteCarlo(awaySec, true);
           }
           this.updateClockBadge();
-          return;
+          this.syncBattleDomThrottled(nowMs, true);
+          return 0;
         }
 
         this.accumulatorMs += deltaMs;
         let ticksToRun = Math.floor(this.accumulatorMs / stepMs);
-        // 单拍安全上限 15 帧
         if (ticksToRun > 15) ticksToRun = 15;
         this.accumulatorMs -= ticksToRun * stepMs;
 
@@ -19080,10 +19122,25 @@
           this.tickHistory.push({ t: nowMs, n: ticksToRun });
           const cutoff = nowMs - 1500;
           while (this.tickHistory.length > 0 && this.tickHistory[0].t < cutoff) this.tickHistory.shift();
-          renderHud();
-          renderBattleDynamic();
+          this.syncBattleDomThrottled(nowMs, false);
           if (Game.combat.tick % 12 === 0) this.updateClockBadge();
         }
+        return Math.max(0, Math.min(0.995, this.accumulatorMs / stepMs));
+      },
+
+      stepFromVsync(nowMs) {
+        this._lastVsyncDrivenMs = nowMs;
+        return this._advanceFixedAccumulator(nowMs);
+      },
+
+      onClockHeartbeat(nowMs) {
+        // 当页面处于前台且 VSync 画布渲染循环正在实时驱动固定步长时，跳过 Worker 异步抢拍以彻底根除双时钟拍频顿挫；
+        // 一旦切至后台标签页、最小化或切换到非画布页签 (>90ms 无 rAF)，Worker 立即零缝隙接管后台 25fps 帧推进！
+        const pageHidden = (typeof document !== 'undefined' && document.hidden === true);
+        if (!pageHidden && (nowMs - (this._lastVsyncDrivenMs || 0) < 90)) {
+          return;
+        }
+        this._advanceFixedAccumulator(nowMs);
       },
 
       getClockTelemetry() {
