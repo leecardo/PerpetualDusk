@@ -4341,6 +4341,12 @@
         if (!silent) showToast('宝珠抽屉中该赫拉迪姆宝珠库存不足（刷精英掉落或用粉尘雕琢）', 'warn');
         return false;
       }
+      const hostSlotName = (BASES[host.baseId] && BASES[host.baseId].slot) || '';
+      const isHeroOnlyKeystone = Array.isArray(jwl.mods) && jwl.mods.some(([stK]) => ['ks_elem_overload', 'ks_mind_over_matter', 'ks_charge_preserve_pct', 'ks_blood_magic'].includes(stK));
+      if (hostSlotName.startsWith('merc_') && isHeroOnlyKeystone) {
+        if (!silent) showToast('该★基石宝珠仅作用于主角技能/法力池！随从装备可镶嵌【★授印同心】【★铁壁反震】、元素刻面或亮金宝珠', 'warn');
+        return false;
+      }
       Game.drawer.jewels[jewelId] -= 1;
       host.socketedJewels.push(jewelId);
       for (const [st, val] of jwl.mods) {
@@ -6129,7 +6135,8 @@
         }
         return false;
       })();
-      if (heroBondActive) {
+      const anyBondActive = Boolean(heroBondActive || (st.ks_merc_bond || 0) > 0);
+      if (anyBondActive) {
         st.increased_attack_speed += 25;
         st.damage_reduced_pct += 12;
         st.ks_merc_bond_active = true;
@@ -6137,7 +6144,7 @@
       if ((Game.combat && (Game.combat.mercChillingArmorTicks || 0) > 0)) {
         st.defense = Math.round(st.defense * 1.18);
       }
-      const bondMult = heroBondActive ? 1.65 : 1.0;
+      const bondMult = anyBondActive ? 1.65 : 1.0;
       const mult = (spec.isCaster
         ? (1 + (45 + (st.all_skills || 0) * 18 + st.faster_cast_rate * 0.75) / 100)
         : (1 + (55 + totalEdPct * 0.52) / 100)) * bondMult;
@@ -6702,7 +6709,7 @@
       };
     }
 
-    function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats) {
+    function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null) {
       const prof = getActiveDamageProfile();
       const rp = enemy.resProfile || {};
       const readRawElem = (el) => el === 'phys'
@@ -6710,7 +6717,21 @@
         : (el === 'magic' ? (rp.magic ?? 25) : (rp[el] ?? enemy.rawLightRes ?? 50));
       let elem = prof.elem;
       let rawBase = readRawElem(elem);
-      if (prof.altElem) {
+      if (elemOverride) {
+        if (elemOverride === 'tri_elem') {
+          let bestEl = 'fire';
+          let bestVal = readRawElem('fire');
+          for (const cand of ['cold', 'light']) {
+            const cv = readRawElem(cand);
+            if (cv < bestVal) { bestEl = cand; bestVal = cv; }
+          }
+          elem = bestEl;
+          rawBase = bestVal;
+        } else {
+          elem = elemOverride;
+          rawBase = readRawElem(elem);
+        }
+      } else if (prof.altElem) {
         const altRaw = readRawElem(prof.altElem);
         if (altRaw < rawBase) {
           elem = prof.altElem;
@@ -6720,7 +6741,8 @@
 
       let baseRes = rawBase;
       let sunderApplied = false;
-      if (Game.sunderEnabled && baseRes >= 100) {
+      const sunderMatchesElem = !elemOverride || elem === prof.elem || elem === prof.altElem;
+      if (Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
         baseRes = 95;
         sunderApplied = true;
       }
@@ -6756,7 +6778,8 @@
       if (baseRes >= 100) {
         working = baseRes - Math.floor(auraCurseSum / 5);
         if (working >= 100) {
-          return { res: working, rawBase, elemLabel: prof.shortRes, sunderTag: prof.sunderTag, immune: true, sunderApplied: false, brokenByAura: false };
+          const ovLbl = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
+          return { res: working, rawBase, elem, elemLabel: ovLbl, sunderTag: prof.sunderTag, immune: true, sunderApplied: false, brokenByAura: false };
         }
         brokenByAura = true;
       } else if (sunderApplied) {
@@ -6771,7 +6794,8 @@
       const rawGearPierce = ((heroStats && heroStats.enemy_light_res_pierce) || 0) + mercArcanePierce;
       const gearPierce = elem === 'phys' ? Math.round(rawGearPierce * 0.65) : rawGearPierce;
       working = Math.max(-100, Math.min(99, working - gearPierce));
-      return { res: working, rawBase, elemLabel: prof.shortRes, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
+      const ovLblOk = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
+      return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
     }
 
     // =========================================================================
@@ -7140,6 +7164,9 @@
               continue;
             }
             if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.tryMasteryBlockOrParry(e)) {
+              if (ChronicleRuntime._lastDefenseWasBlock && typeof ItemProcRuntime !== 'undefined') {
+                ItemProcRuntime.onUnitStruck('hero', e, aliveEnemies.filter(x => x.hp > 0), heroStats, mercStats);
+              }
               continue;
             }
             if (!e.bypassDef && (heroStats.shield_block_pct || 0) > 0 && getActiveMasteryKey() !== 'holy_crusader' && Math.random() * 100 < heroStats.shield_block_pct * 0.55) {
@@ -7752,7 +7779,7 @@
           if (inspectCard) {
             inspectCard.onclick = () => {
               Game.selectedItemUid = itemUid;
-              Game.inventoryTab = 'bag';
+              Game.inventoryTab = (Array.isArray(Game.stash) && Game.stash.some(x => x && x.uid === itemUid)) ? 'stash' : 'bag';
               switchMainTab('inventory');
               bannerEl.classList.add('hidden');
             };
@@ -7826,11 +7853,17 @@
         const st = forMerc ? (mercStats || {}) : (heroStats || {});
         const badges = [];
         if (!forMerc) {
-          if ((st.ks_elem_overload || 0) > 0) badges.push(['★元素超载×1.38', 'border-fuchsia-500/70 bg-purple-950/90 text-fuchsia-200']);
+          if ((st.ks_elem_overload || 0) > 0) {
+            const profNow = typeof getActiveDamageProfile === 'function' ? getActiveDamageProfile() : { elem: 'light' };
+            const elemActive = (profNow.elem !== 'phys') || Boolean(profNow.altElem);
+            badges.push(elemActive
+              ? ['★元素超载×1.38', 'border-fuchsia-500/70 bg-purple-950/90 text-fuchsia-200']
+              : ['★元素超载(纯物无加成)', 'border-amber-600/70 bg-stone-900 text-amber-300']);
+          }
           if ((st.ks_mind_over_matter || 0) > 0) badges.push([`★心灵昇华${st.ks_mind_over_matter}%`, 'border-indigo-400/70 bg-indigo-950/90 text-indigo-200']);
           if ((st.ks_charge_preserve_pct || 0) > 0) badges.push([`★无相聚气${st.ks_charge_preserve_pct}%`, 'border-teal-400/70 bg-teal-950/90 text-teal-200']);
           if ((st.ks_blood_magic || 0) > 0) badges.push(['★血肉祭礼0蓝', 'border-rose-500/70 bg-rose-950/90 text-rose-200']);
-          if ((st.ks_merc_bond || 0) > 0) badges.push(['★授印同心×1.65', 'border-amber-400/70 bg-amber-950/90 text-amber-200']);
+          if ((st.ks_merc_bond || 0) > 0 || (mercStats && mercStats.ks_merc_bond_active)) badges.push(['★授印同心×1.65', 'border-amber-400/70 bg-amber-950/90 text-amber-200']);
         } else if (st.ks_merc_bond_active) {
           badges.push(['★同心强化×1.65', 'border-amber-400/70 bg-amber-950/90 text-amber-200']);
         }
@@ -7848,14 +7881,14 @@
         return badges.slice(0, 6);
       },
 
-      calcProcSpellDamage(baseVal, heroStats, mercStats, target) {
+      calcProcSpellDamage(baseVal, heroStats, mercStats, target, procElem = 'magic') {
         const heroLvl = (heroStats && heroStats.heroLevel) || 85;
         const lvlSc = calcHeroLevelDamageScale(heroLvl);
         const sk = getEffectiveHeroSkillBonus(heroStats || {});
         const skMult = 1 + sk * 0.065;
         const ksMult = 1 + Math.min(1.5, ((heroStats && heroStats.keystone_synergy_pct) || 0) / 160);
-        const overloadMult = (heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.38 : 1.0;
-        const ri = target ? calcEnemyEffectiveLightRes(target, heroStats, mercStats) : { res: 25, immune: false };
+        const overloadMult = (procElem !== 'phys' && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.38 : 1.0;
+        const ri = target ? calcEnemyEffectiveLightRes(target, heroStats, mercStats, procElem) : { res: 25, immune: false };
         if (ri.immune) return 0;
         const raw = baseVal * lvlSc * skMult * ksMult * overloadMult;
         return Math.max(12, Math.round(raw * (1 - Math.min(90, ri.res) / 100)));
@@ -7900,7 +7933,7 @@
           const orbProb = (heroStats.proc_frozen_orb_on_hit || 0) + (heroStats.proc_frozen_orb_on_cast || 0);
           if (orbProb > 0 && Math.random() * 100 < orbProb && this.canFire('hero_forb', 11)) {
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(365, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(365, heroStats, mercStats, em, 'cold');
               if (d > 0) {
                 em.elapsed = Math.max(-10, em.elapsed - em.totalF * 0.24);
                 damageEnemy(em, d, heroStats);
@@ -7918,7 +7951,7 @@
           if (fireProb > 0 && Math.random() * 100 < fireProb && this.canFire('hero_firestorm', 12)) {
             const isMeteor = (heroStats.proc_meteor_on_cast || 0) >= (heroStats.proc_firestorm_on_hit || 0);
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(410, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(410, heroStats, mercStats, em, 'fire');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -7932,7 +7965,7 @@
           const mosProb = heroStats.proc_phoenix_chaos_on_hit || 0;
           if (mosProb > 0 && Math.random() * 100 < mosProb && this.canFire('hero_mosaic', 10)) {
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(445, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(445, heroStats, mercStats, em, 'tri_elem');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -7946,7 +7979,7 @@
           const clProb = heroStats.proc_chain_lightning_on_hit || 0;
           if (clProb > 0 && Math.random() * 100 < clProb && this.canFire('hero_cl', 11)) {
             for (const em of aliveEnemies.slice(0, 4)) {
-              const d = this.calcProcSpellDamage(380, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(380, heroStats, mercStats, em, 'light');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -7960,7 +7993,7 @@
           const bsProb = heroStats.proc_bonespear_on_cast || 0;
           if (bsProb > 0 && Math.random() * 100 < bsProb && this.canFire('hero_bspear', 11)) {
             for (const em of aliveEnemies.slice(0, 3)) {
-              const d = this.calcProcSpellDamage(395, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(395, heroStats, mercStats, em, 'magic');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -7975,7 +8008,7 @@
           if (wfProb > 0 && Math.random() * 100 < wfProb && this.canFire('hero_wftornado', 12)) {
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-12, em.elapsed - em.totalF * 0.45);
-              const d = this.calcProcSpellDamage(320, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(320, heroStats, mercStats, em, 'phys');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8010,10 +8043,10 @@
             }
             this.recordProc('随从【死神的丧钟】触发衰老诅咒：全场物抗 -50% 并减速 30%！', 'text-amber-200 font-semibold');
           }
-          const orbProb = mercStats.proc_frozen_orb_on_hit || 0;
+          const orbProb = (mercStats.proc_frozen_orb_on_hit || 0) + (mercStats.proc_frozen_orb_on_cast || 0);
           if (orbProb > 0 && Math.random() * 100 < orbProb && this.canFire('merc_forb', 12)) {
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(340, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(340, heroStats, mercStats, em, 'cold');
               if (d > 0) {
                 em.elapsed = Math.max(-10, em.elapsed - em.totalF * 0.22);
                 damageEnemy(em, d, heroStats);
@@ -8025,10 +8058,10 @@
             }
             this.recordProc('随从神兵迸发【裂隙冰封球】冰刺弹幕！', 'text-cyan-300');
           }
-          const fireProb = mercStats.proc_firestorm_on_hit || 0;
+          const fireProb = (mercStats.proc_firestorm_on_hit || 0) + (mercStats.proc_meteor_on_cast || 0);
           if (fireProb > 0 && Math.random() * 100 < fireProb && this.canFire('merc_fire', 13)) {
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(370, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(370, heroStats, mercStats, em, 'fire');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8040,7 +8073,7 @@
           const clProb = mercStats.proc_chain_lightning_on_hit || 0;
           if (clProb > 0 && Math.random() * 100 < clProb && this.canFire('merc_cl', 12)) {
             for (const em of aliveEnemies.slice(0, 4)) {
-              const d = this.calcProcSpellDamage(350, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(350, heroStats, mercStats, em, 'light');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8079,7 +8112,7 @@
           // 雷神之力：天堂之拳反击
           if ((st.proc_foh_when_struck || 0) > 0 && Math.random() * 100 < st.proc_foh_when_struck && this.canFire('struck_foh', 14)) {
             for (const em of aliveEnemies.slice(0, 3)) {
-              const d = this.calcProcSpellDamage(420, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(420, heroStats, mercStats, em, 'light');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8091,7 +8124,7 @@
           // 野兽荆棘：受击剧毒新星
           if ((st.proc_poison_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_poison_nova_when_struck && this.canFire('struck_pnova', 14)) {
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(385, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(385, heroStats, mercStats, em, 'poison');
               if (d > 0) {
                 em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, 150);
                 damageEnemy(em, d, heroStats);
@@ -8114,7 +8147,7 @@
           // ★基石【铁壁反震】：神圣冲击新星
           if ((st.proc_holy_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_holy_nova_when_struck && this.canFire('struck_holynova', 11)) {
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(355, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(355, heroStats, mercStats, em, 'magic');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8148,7 +8181,7 @@
           const pNovaProb = (heroStats?.proc_poison_nova_on_kill || 0) + (c.merc.hp > 0 ? (mercStats?.proc_poison_nova_on_kill || 0) : 0);
           if (pNovaProb > 0 && Math.random() * 100 < pNovaProb && this.canFire('kill_pnova', 10)) {
             for (const sv of survivors) {
-              const d = this.calcProcSpellDamage(450, heroStats, mercStats, sv);
+              const d = this.calcProcSpellDamage(450, heroStats, mercStats, sv, 'poison');
               if (d > 0) {
                 sv.openWoundsTicks = Math.max(sv.openWoundsTicks || 0, 150);
                 damageEnemy(sv, d, heroStats);
@@ -8163,7 +8196,7 @@
           const clKillProb = (heroStats?.proc_chain_lightning_on_kill || 0) + (c.merc.hp > 0 ? (mercStats?.proc_chain_lightning_on_kill || 0) : 0);
           if (clKillProb > 0 && Math.random() * 100 < clKillProb && this.canFire('kill_cl', 10)) {
             for (const sv of survivors) {
-              const d = this.calcProcSpellDamage(415, heroStats, mercStats, sv);
+              const d = this.calcProcSpellDamage(415, heroStats, mercStats, sv, 'light');
               if (d > 0) damageEnemy(sv, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8201,7 +8234,7 @@
           if (hsLvl > 0 && c.tick % 18 === 0) {
             const pulseBase = 115 + hsLvl * 18;
             for (const em of aliveEnemies) {
-              const d = this.calcProcSpellDamage(pulseBase, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(pulseBase, heroStats, mercStats, em, 'light');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined') {
@@ -8217,7 +8250,7 @@
           if (sanctLvl > 0 && c.tick % 22 === 0) {
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-8, em.elapsed - em.totalF * 0.16);
-              const d = this.calcProcSpellDamage(140 + sanctLvl * 12, heroStats, mercStats, em);
+              const d = this.calcProcSpellDamage(140 + sanctLvl * 12, heroStats, mercStats, em, 'magic');
               if (d > 0) damageEnemy(em, d, heroStats);
             }
             if (typeof StageBridge !== 'undefined' && c.tick % 44 === 0) {
@@ -8292,11 +8325,13 @@
       const skillMult = 1 + Math.min(12, skillBonus) * 0.075 + Math.max(0, skillBonus - 12) * 0.038;
       const ksSecScale = heroStats.keystone_awakened ? (1 + (heroStats.sec_allocated_total || 0) * 0.008) : 1.0;
       const keystoneMult = (heroStats.keystone_awakened ? 1.12 : 1.0) * ksSecScale * (1 + Math.min(1.8, (heroStats.keystone_synergy_pct || 0) / 140));
+      const activeDmgProf = getActiveDamageProfile();
       const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
+      const isElemOrMagicSkill = (activeDmgProf.elem !== 'phys') || Boolean(activeDmgProf.altElem);
       const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 22 : 0;
       const critChance = hasElemOverload ? 0 : Math.min(92, (heroStats.crit_deadly_pct || 0) + markCritAdd);
       const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
-      const critMult = hasElemOverload ? 1.38 : (isCritRoll ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0);
+      const critMult = hasElemOverload ? (isElemOrMagicSkill ? 1.38 : 1.0) : (isCritRoll ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0);
       const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
       const mult = Number.isFinite(rawTotalMult) ? Math.max(0.1, Math.min(480, rawTotalMult)) : 1.0;
 
@@ -8410,8 +8445,11 @@
           c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), boneShield);
           StageBridge.pops.push({ text: `☠蚀骨毒瘴+${boneShield}骨甲!`, x: 7.3, lane: 1, color: '#a3e635', ttl: 24 });
         } else if (mKey === 'horadric_arcanist') {
-          // 秘术：消耗 42 点奥术炉温轰出必暴且无视一半正抗性的【以太满载泄压炮】并回蓝 28%！
-          if (cr) cr.arcaneHeat = Math.max(18, (cr.arcaneHeat || 75) - 42);
+          // 秘术：消耗 42 点奥术炉温轰出必暴且无视一半正抗性的【以太满载泄压炮】并回蓝 28%（无相聚气可概率保留炉温）！
+          const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
+          const preservedVent = preserveVentPct > 0 && Math.random() * 100 < preserveVentPct;
+          if (cr && !preservedVent) cr.arcaneHeat = Math.max(18, (cr.arcaneHeat || 75) - 42);
+          else if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相保炉温!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
           c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.28));
           const ventBase = Math.round((560 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * 1.55);
           for (const e of aliveEnemies) {
@@ -8517,6 +8555,10 @@
           }
           StageBridge.pops.push({ text: '🐺万兽奔袭齐扑!', x: 7.1, lane: 2, color: '#4ade80', ttl: 26 });
         }
+        if (mKey !== 'holy_crusader' && typeof ItemProcRuntime !== 'undefined') {
+          const stillAliveSf = aliveEnemies.filter(x => x.hp > 0);
+          if (stillAliveSf.length > 0) ItemProcRuntime.onHeroActionHit(kind, kit.isMartial, stillAliveSf, heroStats, mercStats);
+        }
         return;
       }
 
@@ -8572,58 +8614,59 @@
         const target = aliveEnemies[0];
         if (!target) return;
         const ri = calcEnemyEffectiveLightRes(target, heroStats, mercStats);
-        if (ri.immune) return;
-        const rawSingle = kit.skills.light_bolt.singleRange || [110, 1180];
-        const [minD, maxD] = [Math.max(18, Math.round(rawSingle[0] * lvlScale)), Math.max(36, Math.round(rawSingle[1] * lvlScale))];
-        let raw = Math.floor((randInt(minD, maxD) + wepScaleSingle + griefBonus) * mult);
-        // 朔风游侠：导引穿心箭双倍致命暴击 (CS) + 风之力击退打断 + 贯穿后排敌人！
-        if (mKey === 'valkyrie_ranger') {
-          if (Math.random() < 0.48) {
-            raw = Math.floor(raw * 1.75);
-            StageBridge.pops.push({ text: '双倍致命箭!', x: 7.4, lane: 1, color: '#fde047', ttl: 22 });
+        if (!ri.immune) {
+          const rawSingle = kit.skills.light_bolt.singleRange || [110, 1180];
+          const [minD, maxD] = [Math.max(18, Math.round(rawSingle[0] * lvlScale)), Math.max(36, Math.round(rawSingle[1] * lvlScale))];
+          let raw = Math.floor((randInt(minD, maxD) + wepScaleSingle + griefBonus) * mult);
+          // 朔风游侠：导引穿心箭双倍致命暴击 (CS) + 风之力击退打断 + 贯穿后排敌人！
+          if (mKey === 'valkyrie_ranger') {
+            if (Math.random() < 0.48) {
+              raw = Math.floor(raw * 1.75);
+              StageBridge.pops.push({ text: '双倍致命箭!', x: 7.4, lane: 1, color: '#fde047', ttl: 22 });
+            }
+            target.elapsed = Math.max(0, target.elapsed - target.totalF * 0.34); // 风之力击退迟滞
+            if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
+              const pDmg = Math.max(1, Math.floor(raw * 0.65 * (1 - ri.res / 100)));
+              damageEnemy(aliveEnemies[1], pDmg, heroStats);
+            }
           }
-          target.elapsed = Math.max(0, target.elapsed - target.totalF * 0.34); // 风之力击退迟滞
-          if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
-            const pDmg = Math.max(1, Math.floor(raw * 0.65 * (1 - ri.res / 100)));
-            damageEnemy(aliveEnemies[1], pDmg, heroStats);
+          // 圣盾路线B盾击处决额外 +20% 压碎率；游侠路线B充能一击对大体型首领倾泻四重感电雷球！
+          if (mKey === 'valkyrie_ranger' && docCode === 'B') {
+            raw = Math.floor(raw * (target.isBoss ? 1.38 : 1.22));
           }
-        }
-        // 圣盾路线B盾击处决额外 +20% 压碎率；游侠路线B充能一击对大体型首领倾泻四重感电雷球！
-        if (mKey === 'valkyrie_ranger' && docCode === 'B') {
-          raw = Math.floor(raw * (target.isBoss ? 1.38 : 1.22));
-        }
-        const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0);
-        let lastCbCut = 0;
-        if ((kit.isMartial || mKey === 'holy_crusader' || mKey === 'primal_druid') && heroCb > 0 && Math.random() * 100 < heroCb) {
-          const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 9);
-          lastCbCut = Math.min(Math.floor(target.maxHp * 0.06), Math.floor(target.hp / cbDiv));
-          raw += lastCbCut;
-        }
-        const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
-        if (typeof HoradricDevInspector !== 'undefined' && HoradricDevInspector.traceFormulaEnabled) {
-          HoradricDevInspector.recordOutgoingTrace({
-            skill: kit.skills.light_bolt.name, target: target.name, baseRange: [minD, maxD], wepAdd: wepScaleSingle, griefAdd: Math.round(griefBonus),
-            skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sundered, cbCut: lastCbCut, finalDmg: dmg
-          });
-        }
-        damageEnemy(target, dmg, heroStats);
-        // 圣骑路线A【天堂之拳·圣光裁决】：神圣天雷命中主目标后向周围恶魔溅射纯魔圣光弹！
-        if (mKey === 'holy_crusader' && docCode !== 'B') {
-          StageBridge.pushBurstFx('vfx_fist_of_heavens', 7.4, 1, { size: 78, maxAge: 16 });
-          for (const extra of aliveEnemies.slice(1, 3)) {
-            damageEnemy(extra, Math.max(1, Math.round(dmg * 0.42)), heroStats);
+          const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0);
+          let lastCbCut = 0;
+          if ((kit.isMartial || mKey === 'holy_crusader' || mKey === 'primal_druid') && heroCb > 0 && Math.random() * 100 < heroCb) {
+            const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 9);
+            lastCbCut = Math.min(Math.floor(target.maxHp * 0.06), Math.floor(target.hp / cbDiv));
+            raw += lastCbCut;
           }
-        }
-        // 影武路线A【电能守卫·聚能电阱】：远程电阱爆发视觉特效
-        if (mKey === 'shadow_assassin' && docCode !== 'B') {
-          StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.4, 1, { size: 68, maxAge: 15 });
-        }
-        // 物理/弓系/狼熊战躯享受生命偷取 (狼熊战躯自带额外 +12% 嗜血偷命)
-        const feralLeechBonus = (mKey === 'primal_druid' && docCode === 'B' && (Game.combat.feralRageTicks || 0) > 0) ? 12 : 0;
-        const totLeech = (heroStats.life_leech_pct || 0) + feralLeechBonus;
-        if (kit.isMartial && totLeech > 0 && Game.combat.hero.hp > 0) {
-          const leech = Math.max(1, Math.floor(dmg * (totLeech / 340)));
-          Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + leech);
+          const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
+          if (typeof HoradricDevInspector !== 'undefined' && HoradricDevInspector.traceFormulaEnabled) {
+            HoradricDevInspector.recordOutgoingTrace({
+              skill: kit.skills.light_bolt.name, target: target.name, baseRange: [minD, maxD], wepAdd: wepScaleSingle, griefAdd: Math.round(griefBonus),
+              skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sundered, cbCut: lastCbCut, finalDmg: dmg
+            });
+          }
+          damageEnemy(target, dmg, heroStats);
+          // 圣骑路线A【天堂之拳·圣光裁决】：神圣天雷命中主目标后向周围恶魔溅射纯魔圣光弹！
+          if (mKey === 'holy_crusader' && docCode !== 'B') {
+            StageBridge.pushBurstFx('vfx_fist_of_heavens', 7.4, 1, { size: 78, maxAge: 16 });
+            for (const extra of aliveEnemies.slice(1, 3)) {
+              damageEnemy(extra, Math.max(1, Math.round(dmg * 0.42)), heroStats);
+            }
+          }
+          // 影武路线A【电能守卫·聚能电阱】：远程电阱爆发视觉特效
+          if (mKey === 'shadow_assassin' && docCode !== 'B') {
+            StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.4, 1, { size: 68, maxAge: 15 });
+          }
+          // 物理/弓系/狼熊战躯享受生命偷取 (狼熊战躯自带额外 +12% 嗜血偷命)
+          const feralLeechBonus = (mKey === 'primal_druid' && docCode === 'B' && (Game.combat.feralRageTicks || 0) > 0) ? 12 : 0;
+          const totLeech = (heroStats.life_leech_pct || 0) + feralLeechBonus;
+          if (kit.isMartial && totLeech > 0 && Game.combat.hero.hp > 0) {
+            const leech = Math.max(1, Math.floor(dmg * (totLeech / 340)));
+            Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + leech);
+          }
         }
       }
       if (typeof ItemProcRuntime !== 'undefined') {
@@ -9338,11 +9381,19 @@
           item.sockets = base.maxSoc;
           item.corruptionTag = `腐化满孔 (${base.maxSoc}孔)`;
           SoundFx.corruptSlam(false);
+          if (typeof HoradricCeremonyUI !== 'undefined') {
+            HoradricCeremonyUI.triggerForgeCeremony({ kind: 'corrupt', title: item.displayName, subtitle: `世界之石贯穿 · 直接洞开满额 ${base.maxSoc} 孔` });
+          }
+          pushLog(`世界之石贯穿结构！【${item.displayName}】直接洞开满额 ${base.maxSoc} 孔！`, 'q-corrupt font-bold');
           showToast(`腐化贯穿结构：装备直接获得满额 ${base.maxSoc} 孔！`, 'gold');
         } else {
           item.modifiers.push({ stat: 'all_resistances', value: 15, source: 'worldstone_corrupt' });
           item.corruptionTag = '腐化棱镜: +15% 所有抗性';
           SoundFx.corruptSlam(false);
+          if (typeof HoradricCeremonyUI !== 'undefined') {
+            HoradricCeremonyUI.triggerForgeCeremony({ kind: 'corrupt', title: item.displayName, subtitle: '世界之石棱镜共鸣 · +15% 所有抗性' });
+          }
+          pushLog(`世界之石棱镜共鸣！【${item.displayName}】追加腐化基底（+15% 所有抗性）！`, 'q-corrupt font-bold');
           showToast('腐化共鸣：额外追加 +15% 所有抗性基底！', 'gold');
         }
       } else if (r < 0.76) {
@@ -9353,6 +9404,10 @@
         item.corruptionTag = '腐化超载 (+25%突破上限)';
         finalizeItemDefenseAndDamage(item);
         SoundFx.corruptSlam(false);
+        if (typeof HoradricCeremonyUI !== 'undefined') {
+          HoradricCeremonyUI.triggerForgeCeremony({ kind: 'corrupt', title: item.displayName, subtitle: '世界之石词缀超载 · 核心词缀突破上限 +25%' });
+        }
+        pushLog(`世界之石词缀超载！【${item.displayName}】核心词缀突破上限提升 25%！`, 'q-corrupt font-bold');
         showToast('腐化超载：一条核心词缀突破原版上限提升 25%！', 'info');
       } else {
         // 24% 惨遭砖化！
@@ -9366,6 +9421,7 @@
         item.sockets = 0;
         item.socketedRunes = [];
         item.socketedJewels = [];
+        item.socketedJewelMetas = {};
         item.displayName = '崩坏之 ' + base.name;
         item.affixIds = brick.affixIds;
         item.modifiers = brick.modifiers;
@@ -13135,6 +13191,73 @@
         if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
         else this.drawHd2dDiorama(ctx, w, h, units);
       },
+      drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, is8Bit) {
+        if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
+        const sl = ChronicleRuntime.getActiveSlot();
+        const c = Game.combat;
+        const heroSt = getHeroAggregatedStats();
+        const mercSt = getMercAggregatedStats();
+        const liveKit = getActiveMasteryKit();
+        const heroPt = projPt(
+          this.liveHeroPos?.x || this.getBaseFormationHeroX(sl?.primaryMastery, liveKit),
+          this.liveHeroPos?.lane ?? 1
+        );
+        const mercAlive = Boolean(c && c.merc && c.merc.hp > 0);
+        const mercPt = projPt(this.liveMercPos?.x ?? 5.1, this.liveMercPos?.lane ?? 1);
+        const fSeq = this.frameSeq || 0;
+
+        const paintEllipseRing = (cx, cy, rx, ry, strokeCol, lw, dashArr = null, bloomAlpha = 0.55) => {
+          for (const targetCtx of [sCtx, eCtx]) {
+            if (!targetCtx) continue;
+            targetCtx.save();
+            targetCtx.strokeStyle = strokeCol;
+            targetCtx.lineWidth = targetCtx === eCtx ? lw * 1.45 : lw;
+            if (targetCtx === eCtx) targetCtx.globalAlpha = bloomAlpha;
+            if (dashArr) targetCtx.setLineDash(dashArr);
+            targetCtx.beginPath();
+            targetCtx.ellipse(cx, cy, Math.max(4, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
+            targetCtx.stroke();
+            targetCtx.restore();
+          }
+        };
+
+        // 1) 职业绿装满套圣辉金环（主角脚底底层）
+        if (heroSt.hasFullSetAura) {
+          paintEllipseRing(heroPt.sx, heroPt.sy + 2, 26 + Math.sin(fSeq * 0.12) * 3, 8, 'rgba(253, 224, 71, 0.88)', 2.1, null, 0.62);
+        }
+        // 2) 《无限 Infinity》翠绿信念破抗矩阵环（主角或存活随从各自脚底）
+        if ((heroSt.conviction_aura_lvl || 0) > 0) {
+          paintEllipseRing(heroPt.sx, heroPt.sy + 3, 29 + Math.sin(fSeq * 0.14) * 2.5, 9, 'rgba(52, 211, 153, 0.86)', 1.9, [6, 4], 0.58);
+        }
+        if (mercAlive && (mercSt.conviction_aura_lvl || 0) > 0) {
+          paintEllipseRing(mercPt.sx, mercPt.sy + 3, 28 + Math.sin(fSeq * 0.14) * 2.5, 8.8, 'rgba(52, 211, 153, 0.86)', 1.9, [6, 4], 0.58);
+        }
+        // 3) 《梦境 Dream》神圣冲击雷电脉冲环（支持主角双梦 Lv.30 双环 + 随从 3 孔梦境头独立电环！）
+        if ((heroSt.holy_shock_aura_lvl || 0) > 0) {
+          const isDual = heroSt.holy_shock_aura_lvl >= 25;
+          paintEllipseRing(heroPt.sx, heroPt.sy + 1, 22 + (fSeq % 5), 7.4, isDual ? 'rgba(56, 189, 248, 0.94)' : 'rgba(125, 211, 252, 0.78)', isDual ? 2.3 : 1.6, null, isDual ? 0.72 : 0.50);
+        }
+        if (mercAlive && (mercSt.holy_shock_aura_lvl || 0) > 0) {
+          paintEllipseRing(mercPt.sx, mercPt.sy + 1, 21 + (fSeq % 5), 7.0, 'rgba(125, 211, 252, 0.80)', 1.7, null, 0.52);
+        }
+        // 4) 《凤凰 Phoenix》救赎金红圣火羽环（主角或随从手持 4 孔凤凰长柄均独立渲染！）
+        if ((heroSt.redemption_aura_lvl || 0) > 0) {
+          paintEllipseRing(heroPt.sx, heroPt.sy + 4, 24 + Math.cos(fSeq * 0.16) * 3, 7.8, 'rgba(251, 146, 60, 0.84)', 1.8, null, 0.56);
+        }
+        if (mercAlive && (mercSt.redemption_aura_lvl || 0) > 0) {
+          paintEllipseRing(mercPt.sx, mercPt.sy + 4, 23 + Math.cos(fSeq * 0.16) * 2.8, 7.4, 'rgba(251, 146, 60, 0.82)', 1.7, null, 0.54);
+        }
+        // 5) 《青色忿怒》庇护所星辰环 & 《治愈 Cure》祈祷净化翠环
+        if ((heroSt.sanctuary_aura_lvl || 0) > 0) {
+          paintEllipseRing(heroPt.sx, heroPt.sy + 2, 20 + Math.sin(fSeq * 0.18) * 2, 6.6, 'rgba(165, 243, 252, 0.78)', 1.5, [3, 3], 0.50);
+        }
+        if (mercAlive && (mercSt.sanctuary_aura_lvl || 0) > 0) {
+          paintEllipseRing(mercPt.sx, mercPt.sy + 2, 20 + Math.sin(fSeq * 0.18) * 2, 6.6, 'rgba(165, 243, 252, 0.78)', 1.5, [3, 3], 0.50);
+        }
+        if (mercAlive && (mercSt.prayer_cleanse_aura || 0) > 0) {
+          paintEllipseRing(mercPt.sx, mercPt.sy + 2, 19 + Math.cos(fSeq * 0.13) * 2, 6.2, 'rgba(110, 231, 183, 0.72)', 1.4, null, 0.44);
+        }
+      },
       drawFc8Bit(ctx, w, h, units) {
         const kit = getActiveMasteryKit();
         ctx.imageSmoothingEnabled = false;
@@ -13154,6 +13277,7 @@
           }
         }
         const fcProj = (x, lane) => this.projectStagePoint(w, h, x, lane, true);
+        this.drawGroundRelicAurasLayer(ctx, null, w, h, fcProj, true);
         this.drawLootBeamsLayer(ctx, w, h, fcProj, true);
         units.sort((a, b) => a.lane - b.lane).forEach(u => {
           if (u.phase === 'dead') return;
@@ -15750,7 +15874,10 @@
         const mercUnit = units.find(u => u.id === 'merc');
         const enemies = units.filter(u => u.team === 'enemy');
 
-        // 2. 爆装通天光柱
+        // 2. 地面圣物与满套法阵（严格先于角色精灵绘制在石板地砖底层，并同步注入 eCtx 参与湿石倒影与 HDR 辉光！）
+        this.drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, false);
+
+        // 2b. 爆装通天光柱
         this.drawLootBeamsLayer(sCtx, w, h, projPt, false, true);
         if (eCtx && this.lootBeams.length > 0) {
           this.drawLootBeamsLayer(eCtx, w, h, projPt, false, false);
@@ -16790,6 +16917,8 @@
           c.battleCryTicks = 0;
           c.arcaneHeat = 0;
           c.penitentRage = 0;
+          c.chillingArmorTicks = 0;
+          c.mercChillingArmorTicks = 0;
           c.heroActionFramesLeft = 0;
           c.mercActionFramesLeft = 0;
           c.heroCurses = {};
@@ -16807,7 +16936,9 @@
         if (typeof StageBridge !== 'undefined') {
           StageBridge.pops = [];
           StageBridge.lootBeams = [];
+          StageBridge.burstFx = [];
           StageBridge.burstFxList = [];
+          StageBridge.hitStopFrames = 0;
           StageBridge.enemyProjectiles = [];
           StageBridge.smoothHeroX = undefined;
           StageBridge.smoothMercX = undefined;
@@ -17244,7 +17375,12 @@
           if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
             this.arcaneHeat = Math.min(100, this.arcaneHeat + 9);
             if (this.arcaneHeat >= 94) {
-              this.arcaneHeat = 22;
+              const preserveHeatPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
+              const keepOverclock = preserveHeatPct > 0 && Math.random() * 100 < preserveHeatPct;
+              this.arcaneHeat = keepOverclock ? 64 : 22;
+              if (keepOverclock && typeof StageBridge !== 'undefined') {
+                StageBridge.pops.push({ text: '★无相稳态余温!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
+              }
               const docMult = getActiveDoctrineCode(sl) === 'B' ? 1.65 : 1.0;
               const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
               const starDmg = Math.max(32, Math.round(1150 * pScale * docMult * ocMult));
@@ -17315,7 +17451,13 @@
             this.trapOverloadCharges = 0;
             if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
               if (this.martialCharges >= 3) {
-                this.martialCharges = 0;
+                const preserveAutoPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
+                const preservedAuto = preserveAutoPct > 0 && Math.random() * 100 < preserveAutoPct;
+                if (!preservedAuto) {
+                  this.martialCharges = 0;
+                } else if (typeof StageBridge !== 'undefined') {
+                  StageBridge.pops.push({ text: '★马赛克保球×3!', x: 5.9, lane: 0, color: '#5eead4', ttl: 20 });
+                }
                 const kicks = sl.secondaryMastery === 'zealot_penitent' ? 5 : 4;
                 const target = aliveEnemies[0];
                 if (target) {
@@ -17331,6 +17473,10 @@
                   damageEnemy(target, totalKick, heroStats);
                   StageBridge.pushBurstFx('vfx_phoenix_dragon_claw', 7.2, 1, { size: 78, maxAge: 18, rotSpeed: 0.08 });
                   StageBridge.pops.push({ text: `双龙爪×${kicks}!`, x: 7.2, lane: 1, color: '#f97316', ttl: 28 });
+                  if (typeof ItemProcRuntime !== 'undefined') {
+                    const survAuto = aliveEnemies.filter(x => x.hp > 0);
+                    if (survAuto.length > 0) ItemProcRuntime.onHeroActionHit('martial_finisher', true, survAuto, heroStats, mercStats);
+                  }
                 }
               }
             }
@@ -17603,6 +17749,21 @@
 
       migrateLegacySaveToV26() {
         let changed = false;
+        // v55：向老存档已获取的未腐化职业绿装无损补齐 v54 原生宝珠插槽
+        if (this.itemsLedger && typeof SET_ITEMS !== 'undefined') {
+          for (const it of Object.values(this.itemsLedger)) {
+            if (it && it.quality === 'set' && it.setItemId && !it.corrupted && (!it.sockets || it.sockets <= 0)) {
+              const sDef = SET_ITEMS.find(x => x.id === it.setItemId);
+              if (sDef && (sDef.fixedSockets || 0) > 0) {
+                const bMax = (BASES[it.baseId] && BASES[it.baseId].maxSoc) || sDef.fixedSockets;
+                it.sockets = Math.min(bMax, sDef.fixedSockets);
+                if (!Array.isArray(it.socketedJewels)) it.socketedJewels = [];
+                if (!Array.isArray(it.socketedRunes)) it.socketedRunes = [];
+                changed = true;
+              }
+            }
+          }
+        }
         // 1. 将旧存档 D5/D10/D15 三首领地图无缝热升级为完整五幕首领 (D3安姐/D6督瑞尔/D9墨菲/D12暗黑/D15巴尔)，保留当前所在层数进度！
         this.slots.forEach((sl, idx) => {
           if (Array.isArray(sl.dagNodes) && !sl.dagNodes.some(n => n.depth === 3 && n.type === 'boss')) {
@@ -17866,6 +18027,7 @@
       },
 
       tryMasteryBlockOrParry(enemy) {
+        this._lastDefenseWasBlock = false;
         if (!this.initialized) return false;
         const sl = this.getActiveSlot();
         if (!sl) return false;
@@ -17876,6 +18038,7 @@
 
         const popHeroX = StageBridge.liveHeroPos?.x || 2.3;
         if (blockPct > 0 && Math.random() * 100 < blockPct) {
+          this._lastDefenseWasBlock = true;
           if (sl.primaryMastery === 'holy_crusader') {
             if (getActiveDoctrineCode() !== 'B') {
               const maxHam = sl.secondaryMastery === 'horadric_arcanist' ? 7 : 5;
@@ -18995,60 +19158,16 @@
         );
         const heroAnchorX = heroLivePt.sx;
         const heroAnchorY = heroLivePt.sy;
-        if (heroStLive.hasFullSetAura) {
-          ctx.save();
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.ellipse(heroAnchorX, heroAnchorY + 2, 26 + Math.sin(StageBridge.frameSeq * 0.12) * 3, 8, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-        // v53：穿戴终局圣物可视化战场威能光环（无限翠绿信念环 / 双梦神圣电弧 / 凤凰救赎火环 / 谜团虚空残影 / 刚毅寒冰晶甲 / 瓦尔红电）
+        // v55：地面满套/无限/梦境/凤凰/庇护光环已移至角色脚底底层 StageBridge.drawGroundRelicAurasLayer（严格先于精灵渲染并接入湿石 HDR 辉光）；
+        // 此处仅叠加角色上半身《谜团》虚空残影、主角/随从《刚毅》寒冰晶甲与非砖化瓦尔神兵红电微芒！
         {
-          const mercStLive = getMercAggregatedStats();
+          const mercAliveOv = Boolean(c && c.merc && c.merc.hp > 0);
           const mercLivePt = StageBridge.projectStagePoint(
             w, h,
             StageBridge.liveMercPos?.x ?? 5.1,
             StageBridge.liveMercPos?.lane ?? 1,
             is8Bit
           );
-          // 1) 《无限 Infinity》翠绿信念破抗矩阵环（自动锚定持有人：随从或主角）
-          const mercHasInf = c && c.merc.hp > 0 && (mercStLive.conviction_aura_lvl || 0) > 0;
-          const heroHasInf = (heroStLive.conviction_aura_lvl || 0) > 0;
-          if (mercHasInf || heroHasInf) {
-            const infX = mercHasInf ? mercLivePt.sx : heroAnchorX;
-            const infY = mercHasInf ? mercLivePt.sy : heroAnchorY;
-            ctx.save();
-            ctx.strokeStyle = 'rgba(52, 211, 153, 0.82)';
-            ctx.lineWidth = 1.9;
-            ctx.setLineDash([6, 4]);
-            ctx.beginPath();
-            ctx.ellipse(infX, infY + 3, 28 + Math.sin(StageBridge.frameSeq * 0.14) * 2.5, 9, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-          // 2) 《梦境 Dream》神圣冲击电环
-          if ((heroStLive.holy_shock_aura_lvl || 0) > 0) {
-            ctx.save();
-            ctx.strokeStyle = (heroStLive.holy_shock_aura_lvl >= 25) ? 'rgba(56, 189, 248, 0.92)' : 'rgba(125, 211, 252, 0.72)';
-            ctx.lineWidth = heroStLive.holy_shock_aura_lvl >= 25 ? 2.3 : 1.6;
-            ctx.beginPath();
-            ctx.ellipse(heroAnchorX, heroAnchorY - 2, 22 + (StageBridge.frameSeq % 5), 7.5, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-          // 3) 《凤凰 Phoenix》救赎金红圣火羽环
-          if ((heroStLive.redemption_aura_lvl || 0) > 0) {
-            ctx.save();
-            ctx.strokeStyle = 'rgba(251, 146, 60, 0.80)';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.ellipse(heroAnchorX, heroAnchorY + 4, 24 + Math.cos(StageBridge.frameSeq * 0.16) * 3, 7.8, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-          // 4) 《谜团 Enigma》冲刺/施法紫黑虚空相位残影
           if ((heroStLive.teleport_oskill || 0) > 0 && c && c.hero.state === 'casting') {
             ctx.save();
             ctx.fillStyle = 'rgba(168, 85, 247, 0.20)';
@@ -19057,7 +19176,6 @@
             ctx.fill();
             ctx.restore();
           }
-          // 5) 《刚毅 Fortitude》寒冰装甲晶环 & 瓦尔腐化神兵红电微芒
           if (c && (c.chillingArmorTicks || 0) > 0) {
             ctx.save();
             ctx.strokeStyle = 'rgba(103, 232, 249, 0.75)';
@@ -19067,13 +19185,31 @@
             ctx.stroke();
             ctx.restore();
           }
-          const eqW = Game.equipped && Game.equipped.weapon;
-          if (eqW && eqW.corrupted && eqW.quality !== 'rare') {
+          if (mercAliveOv && (c.mercChillingArmorTicks || 0) > 0) {
             ctx.save();
-            ctx.fillStyle = 'rgba(244, 63, 94, 0.78)';
+            ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(mercLivePt.sx, mercLivePt.sy - (is8Bit ? 21 : 32), is8Bit ? 17 : 23, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          const eqW = Game.equipped && Game.equipped.weapon;
+          if (eqW && eqW.corrupted && !String(eqW.displayName || '').startsWith('崩坏之 ')) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.80)';
             const wx = heroAnchorX + 14 + Math.round(Math.sin(StageBridge.frameSeq * 0.22) * 3);
             const wy = heroAnchorY - (is8Bit ? 24 : 38) + Math.round(Math.cos(StageBridge.frameSeq * 0.19) * 3);
             ctx.fillRect(wx, wy, 3, 3);
+            ctx.restore();
+          }
+          const eqMW = Game.equipped && Game.equipped.merc_weapon;
+          if (mercAliveOv && eqMW && eqMW.corrupted && !String(eqMW.displayName || '').startsWith('崩坏之 ')) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.78)';
+            const mwx = mercLivePt.sx + 13 + Math.round(Math.cos(StageBridge.frameSeq * 0.21) * 3);
+            const mwy = mercLivePt.sy - (is8Bit ? 23 : 36) + Math.round(Math.sin(StageBridge.frameSeq * 0.18) * 3);
+            ctx.fillRect(mwx, mwy, 3, 3);
             ctx.restore();
           }
         }
@@ -21309,9 +21445,25 @@
         this.lastGambledItems = results.slice(0, 6);
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         if (hitHigh) {
-          SoundFx.uniqueDrop();
-          pushLog(`🎲【基德赌博奇迹出货】花费 ${totalCost.toLocaleString()} 金币赌出了暗金/绿装圣物：【${results.find(x => x.quality === 'unique' || x.quality === 'set')?.displayName}】！`, 'q-unique font-bold');
-          showToast(`基德赌博欧皇爆发！赌出【${results.find(x => x.quality === 'unique' || x.quality === 'set')?.displayName}】！`, 'gold');
+          const prizeItem = results.find(x => x.quality === 'unique' || x.quality === 'set');
+          const t0Gambled = results.find(x => typeof HoradricCeremonyUI !== 'undefined' && HoradricCeremonyUI.isT0DropItem(x, BASES[x.baseId]));
+          if (t0Gambled) {
+            if (typeof SoundFx.t0GrailDrop === 'function') SoundFx.t0GrailDrop();
+            else SoundFx.uniqueDrop();
+            HoradricCeremonyUI.triggerT0DropCeremony({
+              tier: t0Gambled.quality === 'set' ? 'set' : 'unique',
+              title: t0Gambled.displayName,
+              subTag: '基德神秘盲赌 · 太古圣杯奇迹出货',
+              itemUid: t0Gambled.uid
+            });
+            if (typeof StageBridge !== 'undefined') {
+              StageBridge.spawnLootBeam({ tier: t0Gambled.quality === 'set' ? 'set' : 'unique', isT0: true, label: t0Gambled.displayName, subTag: '★T0基德圣杯', itemUid: t0Gambled.uid });
+            }
+          } else {
+            SoundFx.uniqueDrop();
+          }
+          pushLog(`🎲【基德赌博奇迹出货】花费 ${totalCost.toLocaleString()} 金币赌出了暗金/绿装圣物：【${prizeItem?.displayName}】！`, 'q-unique font-bold');
+          showToast(`基德赌博欧皇爆发！赌出【${prizeItem?.displayName}】！`, 'gold');
         } else {
           SoundFx.socketClink();
           showToast(`基德揭晓 ${count} 件神秘装备（已自动鉴定入库）${this.lastBlueAmuletIlvl ? ` · 最新蓝链 ilvl ${this.lastBlueAmuletIlvl}` : ''}`, 'info');
@@ -22027,9 +22179,18 @@
         this.lastDroppedTorch = torch;
         Stage6Runtime.reserveCharms.unshift(torch);
         Game.drawer.materials.eternal_ember += 2;
-        SoundFx.uniqueDrop();
+        if (typeof SoundFx.t0GrailDrop === 'function') SoundFx.t0GrailDrop();
+        else SoundFx.uniqueDrop();
+        if (typeof HoradricCeremonyUI !== 'undefined') {
+          HoradricCeremonyUI.triggerT0DropCeremony({
+            tier: 'unique',
+            title: torch.name,
+            subTag: is2020 ? '混沌崔斯特瑞姆 ★20/20 完美满变火炬' : '混沌崔斯特瑞姆 · 唯一红门圣物大符',
+            itemUid: null
+          });
+        }
         if (typeof StageBridge !== 'undefined') {
-          StageBridge.spawnLootBeam({ tier: 'unique', label: torch.name, subTag: '红门唯一大符', itemUid: null });
+          StageBridge.spawnLootBeam({ tier: 'unique', isT0: true, label: torch.name, subTag: is2020 ? '★20/20满变火炬' : '★T0红门火炬', itemUid: null });
         }
         pushLog(`【混沌崔斯特瑞姆通关】斩获唯一暗金大型护身符【${torch.name}】！已放入 10×4 备用护身符匣（点击即可原位以旧换新）！`, 'q-crafted font-bold');
         showToast(`红门三魔神讨伐成功！掉落【${torch.name}】！`, 'gold');
@@ -22054,9 +22215,18 @@
         };
         this.lastDroppedAnni = anni;
         Stage6Runtime.reserveCharms.unshift(anni);
-        SoundFx.uniqueDrop();
+        if (typeof SoundFx.t0GrailDrop === 'function') SoundFx.t0GrailDrop();
+        else SoundFx.uniqueDrop();
+        if (typeof HoradricCeremonyUI !== 'undefined') {
+          HoradricCeremonyUI.triggerT0DropCeremony({
+            tier: 'unique',
+            title: anni.name,
+            subTag: isPerf ? '地表超级暗黑 ★20/20/10 完美满变毁灭' : '世界事件 · 唯一地表暗黑圣物小符',
+            itemUid: null
+          });
+        }
         if (typeof StageBridge !== 'undefined') {
-          StageBridge.spawnLootBeam({ tier: 'unique', label: anni.name, subTag: '地表暗黑唯一小符', itemUid: null });
+          StageBridge.spawnLootBeam({ tier: 'unique', isT0: true, label: anni.name, subTag: isPerf ? '★20/20/10毁灭' : '★T0毁灭小符', itemUid: null });
         }
         pushLog(`【地表超级暗黑讨伐成功】掉落唯一暗金小符【${anni.name}】！已存入 10×4 备用护身符匣！`, 'q-fused font-bold');
         showToast(`击败地表超级暗黑！获得【${anni.name}】！`, 'gold');
@@ -22400,6 +22570,11 @@
         this.lastPulseMs = nowMs;
 
         if (Game.paused) {
+          this.accumulatorMs = 0;
+          return 0;
+        }
+        if (typeof StageBridge !== 'undefined' && (StageBridge.hitStopFrames || 0) > 0) {
+          StageBridge.hitStopFrames = Math.max(0, StageBridge.hitStopFrames - 1);
           this.accumulatorMs = 0;
           return 0;
         }
@@ -25864,15 +26039,17 @@
                 ${Object.values(SET_FAMILIES).map(fam => {
                   const pieces = SET_ITEMS.filter(si => si.setId === fam.id);
                   const eqCnt = pieces.filter(p => equippedSetMap.has(p.id)).length;
+                  const hasGrandeurCodex = ['ring', 'ring_2', 'amulet'].some(sk => Game.equipped?.[sk]?.identified && (Game.equipped[sk]?.modifiers || []).some(m => m.stat === 'set_req_reduce' && m.value > 0));
+                  const effEqCnt = (eqCnt >= 2 && hasGrandeurCodex) ? (eqCnt + 1) : eqCnt;
                   const ownCnt = pieces.filter(p => ownedSetMap.has(p.id)).length;
                   const mName = (fam.mastery && typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[fam.mastery]) ? MASTERY_DEFS[fam.mastery].name : '跨系通用';
-                  return `<div class="p-3.5 bg-[#111512] border ${eqCnt >= fam.fullPieces ? 'border-amber-400 shadow-lg' : 'border-[#27422c]'} space-y-2">
+                  return `<div class="p-3.5 bg-[#111512] border ${effEqCnt >= fam.fullPieces ? 'border-amber-400 shadow-lg' : 'border-[#27422c]'} space-y-2">
                     <div class="flex items-center justify-between gap-2 border-b border-[#203324] pb-1.5">
                       <div>
                         <div class="font-bold text-sm q-set">${fam.name}</div>
                         <div class="text-[11px] text-[#9ab59f]">本命专精：<strong class="text-amber-200">${mName}</strong> (A/B 双流派兼容)</div>
                       </div>
-                      <span class="px-2 py-0.5 mono-num text-[10px] border ${eqCnt >= fam.fullPieces ? 'bg-amber-950 border-amber-400 text-amber-200 font-bold' : 'bg-[#152418] border-[#35633e] text-emerald-200'}">满套门槛 ${fam.fullPieces}件 (已穿 ${eqCnt} · 候选库藏 ${ownCnt}/${pieces.length})</span>
+                      <span class="px-2 py-0.5 mono-num text-[10px] border ${effEqCnt >= fam.fullPieces ? 'bg-amber-950 border-amber-400 text-amber-200 font-bold' : 'bg-[#152418] border-[#35633e] text-emerald-200'}">满套门槛 ${fam.fullPieces}件 (已穿 ${eqCnt}${eqCnt >= 2 && hasGrandeurCodex ? '+1👑' : ''} · 候选库藏 ${ownCnt}/${pieces.length})</span>
                     </div>
                     <div class="space-y-1.5">
                       ${pieces.map(p => {
