@@ -2,6 +2,20 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v63 — 四层模块化 TypeScript / Preact TSX 架构全面重构 + 10 张纯 JSON 配表与 190 枚二进制 WebP 解包 + Vite 单文件/多端双目标构建
+
+1. **确立「模块化 TS 源码开发 + Vite 单文件 / 多端双目标构建」标准工程体系（`vite.config.ts` & `scripts/build_targets.mjs`）**
+
+   * **开发态与多端分包构建（`npm run dev` / `npm run build`）**：将全部 `190` 枚内嵌双模式贴图还原为 `public/assets/sprites/<8大分类>/*.webp` 原生二进制图像（总计 `1.11 MB`）并生成 `atlas-manifest.json`；多端标准构建输出的 `dist/assets/app.js` **零 Base64 图像驻留**，直接适配正式 Web/PWA、Steam 桌面端（附 `src-tauri/tauri.conf.json`）与 iOS/Android 移动端（附 `capacitor.config.ts`）。
+   * **单文件离线试玩与 Canvas 构建（`npm run build:singlefile`）**：通过 `vite-plugin-singlefile` 与自定义虚拟模块 `virtual:perpetual-dusk-inline-sprites`（同时内置零 Vite 依赖的 `scripts/build_targets.mjs` `esbuild` 双目标编译器），从同一套四层 TS/TSX 源码一键编译生成单个离线 `d2_roguelike_idle.html`（本次交付的 `d2_roguelike_idle.html` 即由该编译管线直接从四层 TS/TSX 源码编译产出）。
+
+2. **按「四层单向依赖边界」彻底拆分源码（100% 保留全部核心机制并通过 `19/19` 全量 E2E 回归套件）**
+
+   * **`src/core-sim/`（纯 TS 无 DOM 仿真内核）**：将 `79` 底材、`33` 符文、`41` 符语、`57` 暗金、`40` 套装件、`14` 神珠、`69` 词缀、`8` 专精 `56` 圣契、`4` 随从与 `20` 五幕恶魔抽离为 `10` 张纯 `.json` 策划配表；25fps 帧状态机、Gambit、破免与 CtC 算子、一键高 `iLvl` 换装、佣兵换装秒伤推演与离线蒙特卡洛 **零 `window` / `document` 依赖**，经 `npm run test:headless` 在纯 Node 无头环境实测可直接复用至服务端与微信/抖音小游戏 JS 运行时。
+   * **`src/storage-adapter/`（跨平台异步存档接口层 `IStorageAdapter`）**：抽象 `loadSlot` / `saveSlot` / `loadRollingBuffer` / `saveRollingBuffer` / `wipeAll` 异步接口，内置 Web `IndexedDbStorageAdapter`（A/B 双缓冲 CRC32）、Steam 桌面端 `TauriFsCloudStorageAdapter`（`.tmp -> rename` 原子写入 + Steam Cloud 同步）、小游戏 `MiniGameStorageAdapter`（`wx.setStorage` / `tt.setStorage`）与 Node `MemoryStorageAdapter`。
+   * **`src/render-stage/`（独立舞台渲染与声学包）**：独立拆分 WebGL GLSL 移轴散景景深/ACES/HDR 着色器（`hd2dShaders.ts`）、双模式贴图加载器（`assetProvider.ts`）、三态舞台合成器（`stageBridge.ts`）与 Web Audio 程序化哥特声学（`soundFx.ts`）。
+   * **`src/ui-shell/`（Preact TSX 组件化界面层）**：拆分为 `AppShell.tsx`、`HeaderHudBar.tsx`、`CampfireLobbyModal.tsx`、`BattleExpeditionView.tsx`、`InventoryVaultView.tsx`、`MercEquipDiffCard.tsx`、`WorkshopCubeView.tsx`、`CharacterMasteryView.tsx`、`HoradricCodexView.tsx`、`DevInspectorModal.tsx` 等 **12 个独立 `.tsx` 组件** 与职责分离的视图协调器，通过 `useSimSnapshot` 单向订阅 `coreSimStore` 只读快照。
+
 ## v62 — 全八大职业技能特效清晰度与降闪重平衡 + 随身背包一键高 iLvl 智能换装 + 契约佣兵换装新旧双栏属性与档位对比
 
 1. **全八大职业（16 条 A/B 流派）技能动画辨识度强化与过曝降闪重平衡（`StageBridge` & `ChronicleRuntime`）**

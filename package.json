@@ -1,17 +1,27 @@
 {
   "name": "perpetual-dusk",
-  "version": "0.1.0",
+  "version": "2.0.0-v63",
   "private": true,
-  "description": "暗黑破坏神2风格现代化文字肉鸽挂机 Web 游戏（PerpetualDusk / 庇护所编年史）",
+  "type": "module",
+  "description": "庇护所编年史（PerpetualDusk）— 四层模块化 TypeScript + Vite 单文件/多端双目标暗黑2肉鸽挂机引擎",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:singlefile": "BUILD_TARGET=singlefile vite build --outDir dist-singlefile",
+    "build:esbuild": "node scripts/build_targets.mjs --target=web",
+    "build:esbuild:singlefile": "node scripts/build_targets.mjs --target=singlefile",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "verify:stage07": "node scripts/verify_stage07.ts",
-    "verify:stage08": "node scripts/verify_stage08.ts",
-    "verify:stage09": "node scripts/verify_stage09.ts",
-    "verify:mastery6": "node scripts/verify_stage10_masteries.ts",
-    "verify:armory": "node scripts/verify_armory_expansion.ts"
+    "test:headless": "node scripts/test_headless_core_sim.mjs"
+  },
+  "dependencies": {
+    "preact": "^10.24.3"
   },
   "devDependencies": {
-    "typescript": "^5.6.0"
+    "@types/node": "^22.9.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.1",
+    "vite-plugin-singlefile": "^2.0.2"
   }
 }

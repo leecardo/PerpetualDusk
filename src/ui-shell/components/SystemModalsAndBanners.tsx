@@ -1,0 +1,234 @@
+import { h, Fragment } from '../jsx-runtime';
+import type { SimSnapshot } from '../../core-sim/types';
+
+export interface SystemModalsAndBannersProps {
+  snapshot?: SimSnapshot;
+}
+
+export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
+  return (
+    <Fragment>
+{/* 浮动消息提示框（替代 alert） */}
+<div id="toastContainer" className="fixed bottom-16 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+{/* v53：T0 圣杯神物出货全屏边缘流光层（pointer-events-none 绝不阻挡挂机点击，纯文字/8-Bit/HD-2D 全模式可见） */}
+<div id="t0RelicScreenEdgePulse" aria-hidden="true" className="hidden fixed inset-0 z-[55] pointer-events-none"></div>
+
+{/* v53：T0 圣杯降临顶部悬浮碑刻铭牌（点击可直达背包检视，自动淡出） */}
+<div id="t0RelicDropBanner" className="hidden fixed top-14 left-1/2 -translate-x-1/2 z-[56] max-w-md w-[92vw] sm:w-auto"></div>
+
+{/* v53：赫拉迪姆符文之语共鸣 / 传奇吞噬 / 瓦尔觉醒铭刻仪式横幅（点击任意处即刻收起） */}
+<div id="horadricForgeCeremonyBanner" className="hidden fixed top-24 left-1/2 -translate-x-1/2 z-[57] max-w-lg w-[94vw] sm:w-auto"></div>
+
+{/* v54：一键清空仓库二次确认弹窗（零原生 confirm · 默认保护🔒上锁圣物并折算金币粉尘碎块） */}
+<div id="clearStashConfirmModal" className="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div className="d2-card rounded-xl max-w-md w-full p-4 sm:p-5 border border-red-700/70 space-y-3.5 text-xs">
+    <div className="flex items-center justify-between border-b border-[#2c241c] pb-2">
+      <h3 className="gothic-title text-sm font-bold text-red-200">🗑 确认清空公共仓库</h3>
+      <button id="btnCloseClearStashModal" type="button" className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 hover:text-stone-200">✕</button>
+    </div>
+    <div id="clearStashSummaryBox" className="p-3 rounded-lg bg-[#14100d] border border-[#3a2a22] space-y-1.5 mono-num text-[#d8cab4]"></div>
+    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-red-950/35 border border-red-800/50 text-red-200 cursor-pointer select-none">
+      <input id="chkClearStashIncludeLocked" type="checkbox" className="rounded bg-stone-950 border-red-600" />
+      <span>连同已开启 <strong>🔒 圣物锁</strong> 的装备也一并强制清空（谨慎勾选）</span>
+    </label>
+    <div className="p-2 rounded bg-stone-950/90 border border-stone-800 text-[11px] text-stone-400 flex flex-wrap items-center justify-between gap-2">
+      <span>提示：此处仅清理仓库装备并折算材料；如需连同粉尘、宝珠、符文与角色全部归零：</span>
+      <button id="btnJumpToWipeAllFromClearStash" type="button" className="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-200 font-semibold">☠ 清空全部存档 →</button>
+    </div>
+    <div className="flex items-center justify-end gap-2 pt-1">
+      <button id="btnCancelClearStash" type="button" className="ruin-btn px-3 py-1.5 text-xs">取消保留</button>
+      <button id="btnConfirmClearStash" type="button" className="px-3.5 py-1.5 rounded text-xs font-bold bg-red-900 hover:bg-red-800 border border-red-500 text-red-50 transition">确认清空并折算材料</button>
+    </div>
+  </div>
+</div>
+
+{/* v56：彻底清空全部存档（出厂归零）双重确认弹窗（抹除全部角色、仓库、符文、宝珠、粉尘金币、护身符与圣杯图鉴） */}
+<div id="wipeAllChronicleModal" className="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+  <div className="d2-card rounded-xl max-w-lg w-full p-4 sm:p-5 border-2 border-red-600/80 shadow-[0_0_40px_rgba(185,28,28,0.35)] space-y-3.5 text-xs">
+    <div className="flex items-center justify-between border-b border-red-950 pb-2">
+      <h3 className="gothic-title text-sm sm:text-base font-bold text-red-200">☠ 彻底清空全部存档 · 重置庇护所编年史</h3>
+      <button id="btnCloseWipeAllModal" type="button" className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 hover:text-stone-200">✕</button>
+    </div>
+    <p className="text-[#d6c5ae] leading-relaxed">
+      此操作将<strong>彻底抹除</strong>当前浏览器 IndexedDB 双缓冲账本中的<strong>全部存档数据</strong>（区别于仅拆解装备的「一键清空仓库」），恢复至首次打开游戏的纯净零存档状态：
+    </p>
+    <div id="wipeAllSummaryBox" className="p-3 rounded-lg bg-[#140d0d] border border-red-900/60 space-y-1.5 mono-num text-[#e6d5c3]"></div>
+    <label className="flex items-start gap-2 p-2.5 rounded-lg bg-red-950/45 border border-red-700/70 text-red-100 cursor-pointer select-none">
+      <input id="chkConfirmWipeAllChronicle" type="checkbox" className="mt-0.5 rounded bg-stone-950 border-red-500" />
+      <span>我已知晓此操作<strong>不可撤销</strong>（如需留档请先在「存档库」导出存档码），确认彻底抹除全部角色、装备、符文、宝珠、粉尘金币与圣杯进度</span>
+    </label>
+    <div className="flex items-center justify-end gap-2 pt-1">
+      <button id="btnCancelWipeAllChronicle" type="button" className="ruin-btn px-3 py-1.5 text-xs">取消保留</button>
+      <button id="btnConfirmWipeAllChronicle" type="button" disabled={true} className="px-3.5 py-1.5 rounded text-xs font-bold bg-red-800 hover:bg-red-700 border border-red-400 text-white disabled:opacity-35 disabled:cursor-not-allowed transition">☠ 确认彻底清空全部存档</button>
+    </div>
+  </div>
+</div>
+
+{/* v47：先驱角色碑刻重命名弹窗（零原生 prompt · 支持篝火大厅/顶栏名册/角色页/存档库顶层唤起） */}
+<div id="renameHeroModal" className="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div className="d2-card rounded-xl max-w-md w-full p-4 sm:p-5 border border-[#8c6d3f] space-y-3.5 text-xs">
+    <div className="flex items-center justify-between border-b border-[#2c241c] pb-2">
+      <h3 className="gothic-title text-sm font-bold text-[#ead9bc]">✎ 重铸先驱碑刻名号</h3>
+      <button id="btnCloseRenameHeroX" type="button" className="px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 text-stone-400">✕</button>
+    </div>
+    <div id="renameHeroTargetMeta" className="text-[11px] text-[#b5a58d] mono-num"></div>
+    <div className="space-y-1.5">
+      <label htmlFor="inpRenameHeroValue" className="block text-[11px] text-[#a99c8a]">新名号（1~18 字符，支持按 Enter 立即保存）</label>
+      <input id="inpRenameHeroValue" type="text" maxLength="18" placeholder="输入新的先驱名号..." className="w-full bg-[#090807] border border-[#4d3e2d] px-3 py-2 text-sm text-[#f3e3c6] focus:outline-none focus:border-[#c89d54]" />
+    </div>
+    <div id="renameQuickTagBar" className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] text-[#8e806e]">快捷铭文:</span>
+      <button type="button" data-rename-tag="random_lore" className="ruin-btn px-2 py-0.5 text-[11px]">🎲 随机修会名</button>
+      <button type="button" data-rename-tag="prefix_pioneer" className="ruin-btn px-2 py-0.5 text-[11px]">+[开荒]</button>
+      <button type="button" data-rename-tag="prefix_mf" className="ruin-btn px-2 py-0.5 text-[11px]">+[速刷]</button>
+      <button type="button" data-rename-tag="prefix_uber" className="ruin-btn px-2 py-0.5 text-[11px]">+[红门]</button>
+      <button type="button" data-rename-tag="strip_tag" className="ruin-btn px-2 py-0.5 text-[11px]">去前缀</button>
+    </div>
+    <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#262019]">
+      <button id="btnCancelRenameHero" type="button" className="ruin-btn px-3 py-1.5">取消</button>
+      <button id="btnConfirmRenameHero" type="button" className="ruin-btn-ember px-3.5 py-1.5 font-bold">确认铭刻</button>
+    </div>
+  </div>
+</div>
+
+{/* 环节 08：多角色并行驻守派遣与蒙特卡洛离线挂机结算中心 */}
+<div id="offlineModal" className="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div className="d2-card rounded-xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-5 border border-indigo-500/60">
+    <div className="flex items-center justify-between border-b border-stone-800 pb-3 mb-3">
+      <div>
+        <h2 className="gothic-title text-base font-bold text-amber-200">多角色并行驻守派遣 & 蒙特卡洛离线结算中心</h2>
+        <p className="text-[11px] text-stone-400">软核与专家级收益严格按分区入账 · 专家级(HC)角色内置濒危自动回城零冤死熔断保护</p>
+      </div>
+      <button id="btnCloseOfflineModal" type="button" className="text-xs px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200">关闭</button>
+    </div>
+    <div id="offlineModalBody" className="space-y-3 text-xs text-stone-300"></div>
+  </div>
+</div>
+
+{/* 新建角色存档弹窗（65/35 主副非对称双专精 + 软核/专家级物理分区） */}
+<div id="newSlotModal" className="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div className="d2-card rounded-xl max-w-lg w-full p-5 border border-amber-600/60 space-y-3.5">
+    <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">
+      <h2 className="gothic-title text-base font-bold text-amber-200">创建新奈非天存档槽（65/35 主副双专精）</h2>
+      <button id="btnCloseNewSlotModal" type="button" className="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
+    </div>
+    <div className="space-y-3 text-xs">
+      <div>
+        <label htmlFor="inpNewHeroName" className="block text-stone-300 mb-1">角色名号</label>
+        <input id="inpNewHeroName" type="text" maxLength="18" value="卡兰图的守望者" className="w-full rounded bg-black/80 border border-stone-700 px-2.5 py-1.5 text-amber-100 focus:outline-none focus:border-amber-500" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label htmlFor="selPrimaryMastery" className="block text-amber-200 font-semibold mb-1">主专精 (65% · 单槽 Lv.20 + 破格特权)</label>
+          <select id="selPrimaryMastery" className="w-full rounded bg-stone-900 border border-amber-700/60 px-2 py-1.5 text-amber-100">
+            <option value="storm_sorcery">苍穹司祭 (电弧折射 · 独立闪电帧)</option>
+            <option value="necrotic_artifice" selected={true}>圣骸炼金师 (尸体池 · 吞装备钢铁石魔)</option>
+            <option value="horadric_arcanist">司辰秘术师 (奥术热量超频 · FCR缩延迟)</option>
+            <option value="zealot_penitent">荆棘苦修者 (0蓝怒气 · 战后挖尸双抽TC)</option>
+            <option value="holy_crusader">圣堂裁决官 (2帧满格挡螺旋祝锤 · 85%抗上限+必中盾击)</option>
+            <option value="shadow_assassin">夜帷刺客 (三球武学聚气 · 5座亡者尸爆哨卫+影散60%物免)</option>
+            <option value="valkyrie_ranger">朔风游侠 (远程100%穿刺排箭+击退 · 闪避三连+女武神先锋)</option>
+            <option value="primal_druid">荒野古祭司 (橡木图腾+35%全队生命 · 狂狼灰熊活体兽群+极地龙卷风)</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="selSecondaryMastery" className="block text-stone-300 font-semibold mb-1">副专精 (35% · 总池 24 点封顶 · 含 A/B 倾向与 18 点二阶显化)</label>
+          <select id="selSecondaryMastery" className="w-full rounded bg-stone-900 border border-stone-700 px-2 py-1.5 text-stone-200">
+            <option value="storm_sorcery" selected={true}>苍穹司祭 (≤24点 电弧辅助)</option>
+            <option value="necrotic_artifice">圣骸炼金师 (≤24点 骸骨装甲/尸体)</option>
+            <option value="horadric_arcanist">司辰秘术师 (≤24点 秘法谐振)</option>
+            <option value="zealot_penitent">荆棘苦修者 (≤24点 狂热攻速)</option>
+            <option value="holy_crusader">圣堂裁决官 (≤24点 圣光护盾格挡)</option>
+            <option value="shadow_assassin">夜帷刺客 (≤24点 影散减伤与诡雷)</option>
+            <option value="valkyrie_ranger">朔风游侠 (≤24点 穿刺箭术与闪避残影)</option>
+            <option value="primal_druid">荒野古祭司 (≤24点 橡木智者图腾+15%生命与灵狼)</option>
+          </select>
+        </div>
+      </div>
+      <div id="keystonePreviewBox" className="p-2.5 rounded-lg bg-indigo-950/50 border border-indigo-600/50 text-indigo-200 space-y-1"></div>
+      <div>
+        <span className="block text-stone-300 mb-1">建号路径选择（两条路径物理隔离，纯净域绝不混入沙盒遗产）</span>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex items-center gap-2 p-2 rounded border border-[#5e4b32] bg-[#1a1612] cursor-pointer">
+            <input type="radio" name="newSlotStartMode" value="pure_zero_legacy_lv1" defaultChecked={true} />
+            <span><strong className="text-[#e3c678]">🔥 Lv.1 纯净零遗产开荒</strong><br /><span className="text-[10px] text-stone-400">独立空箱 · 0金0符白手拓荒</span></span>
+          </label>
+          <label className="flex items-center gap-2 p-2 rounded border border-stone-700 bg-stone-900/80 cursor-pointer">
+            <input type="radio" name="newSlotStartMode" value="lv88_endgame" />
+            <span><strong className="text-stone-200">⚡ Lv.88 终局沙盒速测号</strong><br /><span className="text-[10px] text-stone-400">满配本命兵刃防具 · 共享百宝沙盒箱</span></span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <span className="block text-stone-300 mb-1">存档分区模式（同模式共享公共大箱子与通货，软硬核严格物理隔离）</span>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex items-center gap-2 p-2 rounded border border-emerald-700/50 bg-emerald-950/30 cursor-pointer">
+            <input type="radio" name="newSlotRealm" value="softcore" defaultChecked={true} />
+            <span><strong className="text-emerald-300">普通模式 (Softcore)</strong><br /><span className="text-[10px] text-stone-400">阵亡仅掉随身脏包与铁魔</span></span>
+          </label>
+          <label className="flex items-center gap-2 p-2 rounded border border-red-700/60 bg-red-950/40 cursor-pointer">
+            <input type="radio" name="newSlotRealm" value="hardcore" />
+            <span><strong className="text-red-300">专家级 (Hardcore)</strong><br /><span className="text-[10px] text-stone-400">一命通关 · 陨落入英灵殿留遗物</span></span>
+          </label>
+        </div>
+      </div>
+      <button id="btnConfirmCreateSlot" type="button" className="w-full py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-500 text-amber-50 transition">
+        创建角色并切换至该存档槽
+      </button>
+    </div>
+  </div>
+</div>
+
+{/* IndexedDB 存档账本管理 / 导入导出 / 英灵殿纪念碑弹窗 */}
+<div id="archiveManagerModal" className="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div className="d2-card rounded-xl max-w-2xl w-full p-5 border border-indigo-500/60 space-y-3.5 max-h-[90vh] overflow-y-auto">
+    <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">
+      <div>
+        <h2 className="gothic-title text-base font-bold text-indigo-200">IndexedDB 三层分区账本 · 存档导入导出与英灵殿</h2>
+        <p id="archiveTelemetryLine" className="text-[11px] text-stone-400 mono-num">A/B 双缓冲滚动校验正常</p>
+      </div>
+      <button id="btnCloseArchiveModal" type="button" className="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
+    </div>
+    <div className="space-y-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-amber-200">角色存档槽（支持改名、上下调序与切换）</span>
+          <button type="button" data-roster-sort="level_desc" className="ruin-btn px-1.5 py-0.5 text-[10px]">等级↓</button>
+          <button type="button" data-roster-sort="realm_group" className="ruin-btn px-1.5 py-0.5 text-[10px]">按域</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button id="btnResetPureSeason" type="button" className="px-2.5 py-1 rounded bg-stone-900 hover:bg-red-950/70 border border-amber-700/60 text-amber-200 text-[11px] font-semibold" title="仅清空纯净开荒赛季域 (pioneer_s1) 的公共箱、通货与开荒角色（不影响终局沙盒角色）">
+            🔥 重置纯净开荒赛季域
+          </button>
+          <button id="btnOpenWipeAllFromArchive" type="button" className="px-2.5 py-1 rounded bg-red-950/85 hover:bg-red-900 border border-red-600/80 text-red-100 text-[11px] font-bold" title="彻底抹除全部角色（含沙盒与开荒）、仓库装备、符文、宝珠、奥术粉尘、金币与圣杯图鉴">
+            ☠ 清空全部存档
+          </button>
+        </div>
+      </div>
+      <div id="archiveSlotsTable" className="space-y-1.5"></div>
+    </div>
+    <div className="space-y-1.5 text-xs border-t border-stone-800 pt-2.5">
+      <div className="font-semibold text-red-300">专家级英灵殿纪念碑（Hall of the Fallen · 遗物已自动转入专家公共大箱子）</div>
+      <div id="hallOfFallenList" className="space-y-1 text-[11px] text-stone-400"></div>
+    </div>
+    <div className="space-y-2 text-xs border-t border-stone-800 pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-indigo-200">全库存档码（含所有角色槽、软硬核公共大箱子与 CRC32 校验头）</span>
+        <div className="flex items-center gap-1.5">
+          <button id="btnExportChronicle" type="button" className="px-2.5 py-1 rounded bg-amber-900/70 hover:bg-amber-800 border border-amber-500/60 text-amber-100 font-semibold">
+            导出并复制 D2CHRONICLE 存档码
+          </button>
+          <button id="btnImportChronicle" type="button" className="px-2.5 py-1 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200 font-semibold">
+            校验并导入上方存档码
+          </button>
+        </div>
+      </div>
+      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴 D2CHRONICLE-V2-... 全库存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
+    </div>
+  </div>
+</div>
+
+    </Fragment>
+  );
+}

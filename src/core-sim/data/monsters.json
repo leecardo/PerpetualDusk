@@ -1,0 +1,529 @@
+{
+  "ROLE_META": {
+    "melee_bruiser": {
+      "tag": "🛡重装前锋",
+      "cls": "bg-stone-800 border-stone-500 text-stone-200",
+      "stageXOffset": 0,
+      "visualType": "melee"
+    },
+    "ranged_archer": {
+      "tag": "🏹远程齐射",
+      "cls": "bg-amber-950/90 border-amber-500/70 text-amber-200",
+      "stageXOffset": 1.35,
+      "visualType": "archer"
+    },
+    "ranged_caster": {
+      "tag": "⚡穿透法系",
+      "cls": "bg-sky-950/90 border-sky-500/70 text-sky-200",
+      "stageXOffset": 1.55,
+      "visualType": "caster"
+    },
+    "hexer_curser": {
+      "tag": "🔮死灵咒术",
+      "cls": "bg-fuchsia-950/90 border-fuchsia-500/75 text-fuchsia-200",
+      "stageXOffset": 1.65,
+      "visualType": "hexer"
+    },
+    "dot_inflictor": {
+      "tag": "☣疫毒灼烧",
+      "cls": "bg-lime-950/90 border-lime-500/70 text-lime-200",
+      "stageXOffset": 0.45,
+      "visualType": "dot"
+    }
+  },
+  "CURSE_META": {
+    "amplify": {
+      "name": "伤害加深",
+      "icon": "🩸",
+      "color": "#f472b6",
+      "cls": "bg-rose-950 border-rose-500 text-rose-200"
+    },
+    "decrepify": {
+      "name": "衰老迟缓",
+      "icon": "⛓",
+      "color": "#c084fc",
+      "cls": "bg-purple-950 border-purple-500 text-purple-200"
+    },
+    "lower_resist": {
+      "name": "降低抵抗",
+      "icon": "🔮",
+      "color": "#38bdf8",
+      "cls": "bg-indigo-950 border-indigo-400 text-indigo-200"
+    },
+    "blood_mana": {
+      "name": "血魔诅咒",
+      "icon": "💔",
+      "color": "#fb7185",
+      "cls": "bg-red-950 border-red-500 text-red-200"
+    }
+  },
+  "DOT_META": {
+    "poison": {
+      "name": "剧毒瘴气",
+      "icon": "☠",
+      "color": "#84cc16",
+      "cls": "bg-lime-950 border-lime-500 text-lime-200"
+    },
+    "bleed": {
+      "name": "撕裂流血",
+      "icon": "🩸",
+      "color": "#ef4444",
+      "cls": "bg-red-950 border-red-500 text-red-200"
+    },
+    "burn": {
+      "name": "地狱灼烧",
+      "icon": "🔥",
+      "color": "#f97316",
+      "cls": "bg-orange-950 border-orange-500 text-orange-200"
+    }
+  },
+  "BESTIARY": {
+    "1": [
+      {
+        "id": "a1_spear_rogue",
+        "name": "堕落罗格长矛手",
+        "role": "melee_bruiser",
+        "atkElem": "phys",
+        "atkLabel": "穿甲突刺·撕裂",
+        "hpM": 1.05,
+        "dmgM": 1,
+        "baseF": 16,
+        "resDelta": {
+          "phys": 10,
+          "light": 0,
+          "fire": -5,
+          "cold": 15,
+          "magic": 0
+        },
+        "dotKind": "bleed",
+        "dotChance": 0.36,
+        "projColor": "#f87171"
+      },
+      {
+        "id": "a1_corrupt_archer",
+        "name": "腐化罗格神射手",
+        "role": "ranged_archer",
+        "atkElem": "cold",
+        "atkLabel": "霜火穿刺排箭",
+        "hpM": 0.82,
+        "dmgM": 1.08,
+        "baseF": 15,
+        "resDelta": {
+          "phys": -10,
+          "light": 5,
+          "fire": 20,
+          "cold": 35,
+          "magic": 0
+        },
+        "snipeProb": 0.45,
+        "projStyle": "arrow",
+        "projColor": "#7dd3fc"
+      },
+      {
+        "id": "a1_plague_ghoul",
+        "name": "腐尸剧毒食尸鬼",
+        "role": "dot_inflictor",
+        "atkElem": "poison",
+        "atkLabel": "尸毒腐爪(剧毒DoT)",
+        "hpM": 1.12,
+        "dmgM": 0.92,
+        "baseF": 18,
+        "resDelta": {
+          "phys": 5,
+          "light": 0,
+          "fire": -20,
+          "cold": 25,
+          "magic": 15
+        },
+        "dotKind": "poison",
+        "dotChance": 0.65,
+        "projColor": "#84cc16"
+      },
+      {
+        "id": "a1_abbey_hexer",
+        "name": "修道院暗影巫师",
+        "role": "hexer_curser",
+        "atkElem": "fire",
+        "atkLabel": "暗影火弹+伤害加深",
+        "hpM": 0.86,
+        "dmgM": 0.96,
+        "baseF": 17,
+        "resDelta": {
+          "phys": -5,
+          "light": 20,
+          "fire": 25,
+          "cold": 10,
+          "magic": 35
+        },
+        "cursePool": [
+          "amplify"
+        ],
+        "curseChance": 0.45,
+        "bypassDef": true,
+        "projStyle": "orb",
+        "projColor": "#e879f9"
+      }
+    ],
+    "2": [
+      {
+        "id": "a2_scarab_vanguard",
+        "name": "死亡圣甲虫重卫",
+        "role": "melee_bruiser",
+        "atkElem": "light",
+        "atkLabel": "雷霆颚击·电火花",
+        "hpM": 1.14,
+        "dmgM": 1.02,
+        "baseF": 16,
+        "resDelta": {
+          "phys": 22,
+          "light": 45,
+          "fire": 0,
+          "cold": -10,
+          "magic": 10
+        },
+        "electricThorns": true,
+        "projColor": "#fde047"
+      },
+      {
+        "id": "a2_slinger_cat",
+        "name": "剧毒投矛猫人猎手",
+        "role": "ranged_archer",
+        "atkElem": "poison",
+        "atkLabel": "淬毒飞矛(绕前排+毒DoT)",
+        "hpM": 0.84,
+        "dmgM": 1.06,
+        "baseF": 14,
+        "resDelta": {
+          "phys": -8,
+          "light": 10,
+          "fire": 15,
+          "cold": 0,
+          "magic": 0
+        },
+        "snipeProb": 0.48,
+        "dotKind": "poison",
+        "dotChance": 0.55,
+        "projStyle": "javelin",
+        "projColor": "#a3e635"
+      },
+      {
+        "id": "a2_unraveler_mage",
+        "name": "赫拉迪姆复苏古尸",
+        "role": "hexer_curser",
+        "atkElem": "magic",
+        "atkLabel": "冥火骨魂+衰老诅咒",
+        "hpM": 1.08,
+        "dmgM": 0.98,
+        "baseF": 18,
+        "resDelta": {
+          "phys": 15,
+          "light": 15,
+          "fire": 15,
+          "cold": 25,
+          "magic": 55
+        },
+        "cursePool": [
+          "decrepify"
+        ],
+        "curseChance": 0.5,
+        "bypassDef": true,
+        "projStyle": "orb",
+        "projColor": "#c084fc"
+      },
+      {
+        "id": "a2_claw_viper",
+        "name": "利爪蝮蛇督军",
+        "role": "dot_inflictor",
+        "atkElem": "cold",
+        "atkLabel": "极寒突进+撕裂毒牙",
+        "hpM": 0.96,
+        "dmgM": 1.1,
+        "baseF": 14,
+        "resDelta": {
+          "phys": 10,
+          "light": 0,
+          "fire": 5,
+          "cold": 40,
+          "magic": 10
+        },
+        "dotKind": "poison",
+        "dotChance": 0.52,
+        "projColor": "#38bdf8"
+      }
+    ],
+    "3": [
+      {
+        "id": "a3_blowgun_fetish",
+        "name": "冥河吹箭巫医鬼娃",
+        "role": "ranged_archer",
+        "atkElem": "poison",
+        "atkLabel": "极速吹箭(12帧连射+毒针)",
+        "hpM": 0.68,
+        "dmgM": 0.86,
+        "baseF": 12,
+        "resDelta": {
+          "phys": -12,
+          "light": 15,
+          "fire": 0,
+          "cold": 10,
+          "magic": 20
+        },
+        "snipeProb": 0.52,
+        "dotKind": "poison",
+        "dotChance": 0.58,
+        "projStyle": "dart",
+        "projColor": "#4ade80"
+      },
+      {
+        "id": "a3_council_zealot",
+        "name": "崔凡克议会高阶祭司",
+        "role": "ranged_caster",
+        "atkElem": "fire",
+        "atkLabel": "九头海德拉火海(灼烧DoT)",
+        "hpM": 1.15,
+        "dmgM": 1.12,
+        "baseF": 16,
+        "resDelta": {
+          "phys": 12,
+          "light": 30,
+          "fire": 42,
+          "cold": -5,
+          "magic": 15
+        },
+        "bypassDef": true,
+        "dotKind": "burn",
+        "dotChance": 0.62,
+        "projStyle": "fireball",
+        "projColor": "#fb923c"
+      },
+      {
+        "id": "a3_zakarum_hierophant",
+        "name": "库拉斯特血祭大巫医",
+        "role": "hexer_curser",
+        "atkElem": "light",
+        "atkLabel": "神殿落雷+降低抵抗诅咒",
+        "hpM": 0.9,
+        "dmgM": 1.04,
+        "baseF": 17,
+        "resDelta": {
+          "phys": 0,
+          "light": 35,
+          "fire": 20,
+          "cold": 25,
+          "magic": 20
+        },
+        "bypassDef": true,
+        "cursePool": [
+          "lower_resist"
+        ],
+        "curseChance": 0.52,
+        "projStyle": "beam",
+        "projColor": "#38bdf8"
+      },
+      {
+        "id": "a3_stygian_mauler",
+        "name": "神庙狂信重锤卫",
+        "role": "melee_bruiser",
+        "atkElem": "phys",
+        "atkLabel": "碎颅重锤·眩晕撕裂",
+        "hpM": 1.24,
+        "dmgM": 1.1,
+        "baseF": 18,
+        "resDelta": {
+          "phys": 28,
+          "light": 10,
+          "fire": 10,
+          "cold": 0,
+          "magic": 0
+        },
+        "dotKind": "bleed",
+        "dotChance": 0.44,
+        "projColor": "#f87171"
+      }
+    ],
+    "4": [
+      {
+        "id": "a4_burning_soul",
+        "name": "平原燃烧灵魂(电鬼)",
+        "role": "ranged_caster",
+        "atkElem": "light",
+        "atkLabel": "贯通幽冥电束(穿排+燃蓝)",
+        "hpM": 0.8,
+        "dmgM": 1.16,
+        "baseF": 15,
+        "resDelta": {
+          "phys": 30,
+          "light": 55,
+          "fire": 0,
+          "cold": 15,
+          "magic": 25
+        },
+        "bypassDef": true,
+        "pierceAllies": true,
+        "manaBurnPct": 0.14,
+        "projStyle": "beam",
+        "projColor": "#e0f2fe"
+      },
+      {
+        "id": "a4_oblivion_knight",
+        "name": "混沌遗忘骑士",
+        "role": "hexer_curser",
+        "atkElem": "cold",
+        "atkLabel": "元素骨魂+三咒轮转",
+        "hpM": 1,
+        "dmgM": 1.05,
+        "baseF": 16,
+        "resDelta": {
+          "phys": 15,
+          "light": 25,
+          "fire": 25,
+          "cold": 42,
+          "magic": 30
+        },
+        "bypassDef": true,
+        "cursePool": [
+          "decrepify",
+          "lower_resist",
+          "amplify"
+        ],
+        "curseChance": 0.62,
+        "projStyle": "orb",
+        "projColor": "#c084fc"
+      },
+      {
+        "id": "a4_venom_pitlord",
+        "name": "深渊剧毒炎魔领主",
+        "role": "dot_inflictor",
+        "atkElem": "fire",
+        "atkLabel": "地狱火息(烈焰灼烧+剧毒)",
+        "hpM": 1.26,
+        "dmgM": 1.12,
+        "baseF": 17,
+        "resDelta": {
+          "phys": 18,
+          "light": 15,
+          "fire": 45,
+          "cold": -10,
+          "magic": 15
+        },
+        "dotKind": "burn",
+        "altDotKind": "poison",
+        "dotChance": 0.68,
+        "projStyle": "fireball",
+        "projColor": "#f97316"
+      },
+      {
+        "id": "a4_doom_knight",
+        "name": "混沌厄运黑骑士",
+        "role": "melee_bruiser",
+        "atkElem": "phys",
+        "atkLabel": "暗焰双手重斩(撕裂流血)",
+        "hpM": 1.18,
+        "dmgM": 1.15,
+        "baseF": 15,
+        "resDelta": {
+          "phys": 25,
+          "light": 10,
+          "fire": 35,
+          "cold": 0,
+          "magic": 10
+        },
+        "dotKind": "bleed",
+        "dotChance": 0.48,
+        "projColor": "#ef4444"
+      }
+    ],
+    "5": [
+      {
+        "id": "a5_frenzy_minotaur",
+        "name": "狂暴死神牛头怪",
+        "role": "melee_bruiser",
+        "atkElem": "phys",
+        "atkLabel": "11帧双斧狂乱(重度流血DoT)",
+        "hpM": 1.28,
+        "dmgM": 1.16,
+        "baseF": 11,
+        "resDelta": {
+          "phys": 32,
+          "light": 10,
+          "fire": 10,
+          "cold": 20,
+          "magic": 0
+        },
+        "dotKind": "bleed",
+        "dotChance": 0.62,
+        "projColor": "#ef4444"
+      },
+      {
+        "id": "a5_succubus_siren",
+        "name": "世界之石魅魔血巫",
+        "role": "hexer_curser",
+        "atkElem": "magic",
+        "atkLabel": "绯红血星连射+血魔/破甲咒",
+        "hpM": 0.85,
+        "dmgM": 1.08,
+        "baseF": 14,
+        "resDelta": {
+          "phys": -5,
+          "light": 15,
+          "fire": 20,
+          "cold": 35,
+          "magic": 40
+        },
+        "bypassDef": true,
+        "snipeProb": 0.5,
+        "cursePool": [
+          "blood_mana",
+          "amplify"
+        ],
+        "curseChance": 0.56,
+        "projStyle": "orb",
+        "projColor": "#fb7185"
+      },
+      {
+        "id": "a5_bone_javazon",
+        "name": "冰河骸骨投矛魔",
+        "role": "ranged_archer",
+        "atkElem": "cold",
+        "atkLabel": "破甲冰骨标枪(迟缓+流血)",
+        "hpM": 0.94,
+        "dmgM": 1.12,
+        "baseF": 15,
+        "resDelta": {
+          "phys": 12,
+          "light": 0,
+          "fire": -10,
+          "cold": 48,
+          "magic": 10
+        },
+        "snipeProb": 0.46,
+        "dotKind": "bleed",
+        "dotChance": 0.48,
+        "projStyle": "javelin",
+        "projColor": "#67e8f9"
+      },
+      {
+        "id": "a5_hellfire_imp",
+        "name": "毁灭王座熔火魔侍",
+        "role": "ranged_caster",
+        "atkElem": "fire",
+        "atkLabel": "折跃熔火流星(灼烧DoT)",
+        "hpM": 0.88,
+        "dmgM": 1.1,
+        "baseF": 15,
+        "resDelta": {
+          "phys": 5,
+          "light": 15,
+          "fire": 50,
+          "cold": -15,
+          "magic": 15
+        },
+        "bypassDef": true,
+        "dotKind": "burn",
+        "dotChance": 0.6,
+        "projStyle": "fireball",
+        "projColor": "#fb923c"
+      }
+    ]
+  }
+}

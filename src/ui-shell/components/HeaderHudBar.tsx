@@ -1,0 +1,134 @@
+import { h, Fragment } from '../jsx-runtime';
+import type { SimSnapshot } from '../../core-sim/types';
+
+export interface HeaderHudBarProps {
+  snapshot?: SimSnapshot;
+}
+
+export function HeaderHudBar(_props: HeaderHudBarProps) {
+  return (
+    <Fragment>
+{/* HD-2D 剧场四周暗角渐变层（纯展示 pointer-events-none，哥特与8-Bit模式自动隐藏） */}
+<div id="hd2dVignetteOverlay" aria-hidden="true"></div>
+
+{/* 单层 52px 降噪末世废墟圣殿顶栏（收拢角色名册与底层遥测至按需抽屉） */}
+<header className="sticky top-0 z-30 border-b border-[#2c251e] bg-[#0c0b09]/95 backdrop-blur-md">
+  <div className="max-w-7xl mx-auto px-3 min-h-[52px] py-1.5 flex flex-wrap items-center justify-between gap-2">
+    {/* 左：单行紧凑先驱铭牌 + 篝火入口 */}
+    <div className="flex items-center gap-2 min-w-0">
+      <div className="w-7 h-7 bg-[#1c1713] border border-[#6e5638] flex items-center justify-center text-[#c9a86a] font-bold gothic-title text-sm shadow-inner shrink-0">
+        ☬
+      </div>
+      <button id="btnToggleRosterDrawer" type="button" className="ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0" title="切换先驱存档槽、多槽驻守派遣或导入导出存档">
+        <span id="hudTzBadge" className="text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">Lv.1</span>
+        <span id="hudHeroSub" className="text-xs text-[#e6d5b8] mono-num truncate max-w-[175px] sm:max-w-[230px]">尚未创建角色</span>
+        <span className="text-[#a88958] text-[11px] shrink-0">▾</span>
+      </button>
+      <button id="btnOpenCampfireHall" type="button" className="ruin-btn-ember px-2 py-1 text-xs font-semibold shrink-0" title="快捷键 H：荒野篝火选人大厅（创建 Lv.1 纯净开荒或 Lv.88 终局沙盒角色）">
+        🔥 选人
+      </button>
+    </div>
+
+    {/* 中：极简四大核心主导航（征战 / 角色 / 行囊 / 祭坛） */}
+    <nav id="mainTabNav" className="flex items-center gap-1">
+      <button type="button" data-tab="battle" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember" title="快捷键 Alt+1：主战场、古路点直传速刷与 15 层深渊远征">
+        ⚔ 征战
+      </button>
+      <button type="button" data-tab="character" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 C：四维属性、65/35 双专精技能树与 Gambit 战术预设">
+        ✦ 角色<span id="navUnspentPtsBadge" className="hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]">+0</span>
+      </button>
+      <button type="button" data-tab="inventory" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、10×4 护身符矩阵、随身包与共享大箱子">
+        ❖ 行囊
+      </button>
+      <button id="navTabWorkshopBtn" type="button" data-tab="workshop" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、锻造洗练、红门讨伐、异界星盘与圣杯图鉴">
+        ⚒ 祭坛
+      </button>
+    </nav>
+
+    {/* 右：紧凑播放与视图控制 + 圣典独立按钮 */}
+    <div className="flex items-center gap-1">
+      <button id="btnTogglePause" type="button" className="ruin-btn px-2 py-1 text-xs font-medium" title="快捷键 Space：暂停或恢复战斗">
+        暂停
+      </button>
+      <button id="btnCycleSpeed" type="button" className="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 S：切换 1x / 2x / 5x 挂机倍速">
+        1x
+      </button>
+      <button id="btnCycleRenderTier" type="button" className="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 G：切换 HD-2D 剧场 / FC 8-Bit / 纯文字碑刻">
+        HD-2D
+      </button>
+      <button id="btnTopOpenCodex" type="button" data-tab="codex" className="tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">
+        📖 圣典
+      </button>
+      <button id="btnToggleSanctuaryMenu" type="button" className="ruin-btn px-2 py-1 text-xs text-[#c7b089]" title="展开帧率断点、离线模拟、音效、渐进极简/专家全显开关与存档落盘">
+        ⚙
+      </button>
+      <button id="btnOpenDevInspector" type="button" className="ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">
+        🛠
+      </button>
+    </div>
+  </div>
+
+  {/* 按需展开抽屉 A：多角色先驱名册、改名、排序与存档导入导出 */}
+  <div id="rosterCollapseDrawer" className="hidden border-t border-[#2c251e] bg-[#110f0d]/98">
+    <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs gothic-title text-[#b59c73] mr-1">先驱名册:</span>
+        <div id="slotSwitcherPills" className="flex flex-wrap items-center gap-1.5"></div>
+        <button id="btnOpenNewSlotModal" type="button" className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">
+          + 新建存档角色
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div id="topRosterSortBar" className="inline-flex items-center gap-1 mr-1">
+          <span className="text-[11px] text-[#8f8270]">排序:</span>
+          <button type="button" data-roster-sort="level_desc" className="ruin-btn px-2 py-0.5 text-[11px]" title="按角色等级从高到低排序">等级↓</button>
+          <button type="button" data-roster-sort="realm_group" className="ruin-btn px-2 py-0.5 text-[11px]" title="按纯净开荒域/终局沙盒域与软硬核分组排序">按域</button>
+          <button type="button" data-roster-sort="mastery" className="ruin-btn px-2 py-0.5 text-[11px]" title="按八大主修会归类排序">修会</button>
+        </div>
+        <button id="btnOpenDispatchOnly" type="button" className="ruin-btn px-2.5 py-1">
+          多槽驻守派遣
+        </button>
+        <button id="btnOpenArchiveModal" type="button" className="ruin-btn px-2.5 py-1">
+          存档库 / 导入导出 / 英灵殿
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {/* 按需展开抽屉 B：25fps 帧率断点明细、离线推演、声学与底层账本遥测（默认收起，消除监控仪表盘杂乱感） */}
+  <div id="sanctuaryEngineDrawer" className="hidden border-t border-[#2c251e] bg-[#110f0d]/98">
+    <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div id="hudBreakpoints" className="flex flex-wrap items-center gap-1.5 text-xs mono-num"></div>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs mono-num">
+        <button id="btnToggleUiCleanMode" type="button" className="ruin-btn px-2.5 py-1 text-[#e3c678]" title="在「里程碑渐进极简（按等级与进度逐步解锁高阶页签）」与「专家全显（直接展开全部页签与控件）」之间切换">
+          界面: 渐进极简
+        </button>
+        <button id="btnOfflineSim" type="button" className="ruin-btn-ember px-2.5 py-1 font-semibold">
+          离线2h模拟
+        </button>
+        <button id="btnToggleAudio" type="button" className="ruin-btn px-2.5 py-1">
+          音效: 关
+        </button>
+        <button id="btnOpenTacticalDrawerTop" type="button" className="ruin-btn px-2.5 py-1">
+          调音/快捷[D]
+        </button>
+        <span id="workerClockBadge" className="px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]">
+          Worker: 启动中...
+        </span>
+        <span id="idbStatusBadge" className="px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]">
+          IDB: 初始化中...
+        </span>
+        <button id="btnFlushSaveNow" type="button" className="ruin-btn px-2 py-1">
+          立即落盘
+        </button>
+        <button id="btnOpenWipeAllFromDrawer" type="button" className="px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition" title="彻底抹除全部角色、仓库装备、符文、宝珠、奥术粉尘、金币与圣杯图鉴，恢复出厂零存档状态">
+          ☠ 清空全部存档
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+    </Fragment>
+  );
+}

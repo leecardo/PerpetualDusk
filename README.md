@@ -1,45 +1,76 @@
-# PerpetualDusk（庇护所编年史）
+# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v63`)
 
-基于《暗黑破坏神 2（Diablo II 1.10+ / D2R）》底层数学模型、融合现代刷宝 ARPG 终局工艺与 70/30 非对称双专精肉鸽机制的 **单文件 Web 挂机角色扮演游戏**。
+基于 **暗黑破坏神 II（1.10+ / D2R）硬核底材词缀/帧率/破免数学** + **现代 ARPG 终局工艺（FP/LP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。
 
-> 版本升级记录与历次架构演进明细已独立迁移至 [`CHANGELOG.md`](./CHANGELOG.md)。
+## 一、快速启动与双目标构建指令
 
-## 目录结构
+```bash
+# 1. 安装依赖（Vite 6 + Preact + TypeScript 5.6 + vite-plugin-singlefile）
+npm install
 
-```text
-PerpetualDusk/
-├── README.md                                  # 项目导航、核心架构与快速启动说明
-├── CHANGELOG.md                               # 独立版本演进与架构升级变更日志
-├── package.json                               # TypeScript 工程配置
-├── tsconfig.json                              # TypeScript 严格模式编译配置
-├── docs/
-│   ├── 01_CORE_MECHANICS_AND_IDLE_LOOP.md     # 暗黑2帧率档位/破免模型与挂机战斗循环设计
-│   ├── 02_MODERN_ENDGAME_SYSTEMS.md           # 现代终局工艺（FP锻造/LP融合/瓦尔腐化/通货抽屉/圣杯/星盘）
-│   ├── 03_CUSTOM_CLASSES_AND_BALANCE.md       # 八大异构专精、双流派路线、56蜕变基石与蒙特卡洛平衡架构
-│   ├── 07_ELITE_AFFIX_AND_UBER_TRISTRAM.md    # 精英词缀组合、秘密奶牛关、红门三魔神与地表超级暗黑
-│   ├── 08_WEB_WORKER_CLOCK_AND_PARALLEL_MONTE_CARLO.md # Web Worker 防休眠时钟与多角色并行离线推演
-│   └── 09_PROCEDURAL_GOTHIC_AUDIO_AND_MOBILE_UX.md     # Web Audio 程序化音效、三主题换肤与移动端交互
-├── src/
-│   ├── core/                                  # 双专精、远征DAG、离线Worker、三主题排版与经济闭环模块
-│   └── engine/                                # TC掉落、25fps战斗档位结算与现代终局锻造核心引擎
-└── prototype/
-    ├── d2_roguelike_idle.html                 # 零本地依赖单文件可游玩主程序（浏览器直接打开即可运行）
-    └── perpetual_dusk_wiki.html               # 独立官方《赫拉迪姆攻略圣典 Wiki》与交互构筑计算器
+# 2. 开发态：VS Code / WebCodex 模块化开发 + 秒级热更新（HMR，直接按需加载二进制 .webp 贴图）
+npm run dev
+
+# 3. 正式多端构建：输出分包 JS/CSS + 190 枚原生二进制 .webp 图集至 dist/（零 Base64 膨胀，适用于 Web / PWA / Steam Tauri 2.0 / Capacitor App）
+npm run build
+
+# 4. 单文件离线构建：通过 vite-plugin-singlefile + 虚拟图集内联插件一键编译为单个独立离线 HTML 至 dist-singlefile/
+npm run build:singlefile
+
+# 5. 纯 Node.js 零 DOM 内核回归校验（window === undefined && document === undefined）
+npm run test:headless
+
+# 6. TypeScript 类型检查
+npm run typecheck
 ```
 
-## 快速启动与游玩指南
+> 离线无 Vite 环境快速编译：亦可直接运行 `npm run build:esbuild`（生成多文件 `dist/`）或 `npm run build:esbuild:singlefile`（生成单文件 `dist-singlefile/d2_roguelike_idle.html`）。
 
-1. **直接运行**：在现代桌面或移动端浏览器中打开 `prototype/d2_roguelike_idle.html`（或通过 `python3 -m http.server` 启动静态服务），无需编译或安装本地依赖。
-2. **三主题同步换肤（快捷键 `G`）**：支持在 **纯文字哥特碑刻**、**FC 8-Bit 整数像素双线框** 与 **HD-2D 羊皮纸暗角剧场** 三套视觉材质与开源商用字体间无缝切换。
-3. **非对称双专精与流派路线（快捷键 `H` / `C`）**：支持 8 大主专精（各含路线 A / 路线 B 两种流派与独立非对称战斗状态机）搭配 30% 副专精跨界主动支援技，激活 56 种双专精蜕变基石。
-4. **内置圣典与开发者诊断台（快捷键 `W` / `~`）**：按 `W` 可随时查阅与当前角色库存实时联动的攻略圣典；按 `~` 可呼出内置不变量看门狗、逐击伤害/命中率公式拆解流与沙盒调试台。
+## 二、四层严格单向依赖目录结构
 
-## 三主题视觉材质与开源字体技术规范
-
-游戏界面遵循零技术术语外露原则（游戏内仅显示简洁视图名，切换主题静默无弹窗），底层采用 100% 开源可商用（SIL OFL 1.1）字体与 CSS 变量矩阵：
-
-| 视图主题 | 标题与仪式跳字字体栈 | 正文与装备词缀字体栈 | 界面材质与排版特征 |
-| :--- | :--- | :--- | :--- |
-| **纯文字哥特** (`text_gothic`) | `Cinzel` + `Noto Serif SC (Heavy)` | 更纱/思源等宽黑体 + `JetBrains Mono` | 黑曜岩底板、`1px` 黑描边与 `#C7B377` 暗金微光碑刻 |
-| **FC 8-Bit** (`fc_8bit`) | `Press Start 2P` + `Fusion Pixel 12px` | `Fusion Pixel 12px Monospaced SC` | `12px/24px` 整数像素对齐、NES 双线白金像素框、扫描线画布 |
-| **HD-2D 剧场** (`hd2d_diorama`) | `Cormorant Garamond` + `LXGW WenKai (霞鹜文楷 Bold)` | `Noto Serif SC (SemiBold)` + `JetBrains Mono` | 暖羊皮纸暗角边框、2.5D 哥特立牌透视舞台、剧情打字机卷轴 |
+```text
+perpetual-dusk/
+├── index.html                        # 标准 Vite SPA 挂载入口 (<div id="app"></div>)
+├── vite.config.ts                    # Vite 6 分包/二进制 WebP vs vite-plugin-singlefile 单文件双目标配置
+├── tsconfig.json                     # TypeScript 5.6 + Preact JSX 路径别名配置
+├── src-tauri/tauri.conf.json         # Steam 桌面端 Tauri 2.0 打包配置
+├── capacitor.config.ts               # iOS / Android 移动端 Capacitor 打包配置
+├── public/
+│   ├── manifest.webmanifest          # PWA 离线安装清单
+│   └── assets/
+│       ├── atlas-manifest.json       # 190 枚双模式精灵尺寸与字节索引清单
+│       └── sprites/<8大分类>/*.webp   # 190 枚原生二进制 WebP 贴图（总计 1.11 MB，零 Base64 膨胀）
+├── src/
+│   ├── main.ts                       # 组合根（注入平台存档适配器 -> 连接四层端口 -> 挂载 AppShell）
+│   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核（Web/桌面/App/Node/微信抖音小游戏 100% 原样复用）
+│   │   ├── data/*.json               # 10 张纯 JSON 策划配表（79 底材 / 33 符文 / 41 符语 / 57 暗金 / 40 绿装 / 14 宝珠 / 69 词缀 / 8 专精 56 圣契 / 4 随从 / 20 生态恶魔）
+│   │   ├── formulas/                 # 25fps (40ms/Tick) AnimData 帧率断点、破免三段穿透、CtH、4 节点协同与 65/35 共鸣数学
+│   │   ├── items/                    # 掉落生成、符语铭刻、一键高 iLvl 智能换装、零副作用佣兵新旧装备 25fps 秒伤沙盒对比、方块/橙装/赌博
+│   │   ├── combat/                   # 25fps 战斗状态机、Gambit、CtC 触发器、五幕恶魔生态、15 层 DAG 账本、离线蒙特卡洛与 7 大不变量看门狗
+│   │   ├── ports.ts                  # 六边形输出端口（零 DOM 默认实现）
+│   │   └── store.ts                  # 单向只读快照发布中心（coreSimStore.subscribe）
+│   ├── storage-adapter/              # 【第二层】异步存档接口层（IStorageAdapter）
+│   │   ├── indexedDbAdapter.ts       # Web 端 IndexedDB v2 A/B 双缓冲 CRC32 原子事务存储
+│   │   ├── tauriFsCloudAdapter.ts    # Steam 桌面端（Tauri 2.0 / Electron）本地 .tmp->rename 原子落盘 + Steam Cloud 同步
+│   │   ├── miniGameAdapter.ts        # 微信 / 抖音小游戏（wx.setStorage / tt.setStorage）异步 KV 适配器
+│   │   └── memoryAdapter.ts          # Node 服务端 / 单元测试纯内存适配器
+│   ├── render-stage/                 # 【第三层】独立舞台渲染与程序化声学包
+│   │   ├── assets/assetProvider.ts   # 双模式贴图加载器（多端加载二进制 .webp URL，单文件自动切换编译期内联虚拟模块）
+│   │   ├── webgl/hd2dShaders.ts      # 独立 GLSL 顶点/片元着色器（移轴散景 DoF、ACES 色调映射、冷铁暗角与 HDR 泛光）
+│   │   ├── audio/soundFx.ts          # Web Audio API 哥特程序化合成音效
+│   │   └── stageBridge.ts            # HD-2D / FC 8-Bit / 纯文字哥特三态渲染器
+│   └── ui-shell/                     # 【第四层】Preact TSX 组件化界面层（单向订阅 coreSimStore 快照）
+│       ├── components/*.tsx          # 12 个独立 TSX 视图与卡片组件（AppShell、BattleExpeditionView、InventoryVaultView、MercEquipDiffCard 等）
+│       ├── hooks/useSimSnapshot.ts   # 只读订阅 core-sim 快照 Hook
+│       ├── controllers/*.ts          # 按职责拆分的视图增量协调器与事件委托路由
+│       └── styles/gothicTheme.css    # 三主题联动响应式样式表
+├── scripts/
+│   ├── build_targets.mjs             # 零 Vite 依赖独立 esbuild 双目标编译器
+│   └── test_headless_core_sim.mjs    # 纯 Node 零 DOM 架构边界与 300 帧战斗回归测试
+├── prototype/
+│   ├── d2_roguelike_idle.html        # 由四层 TS/TSX 源码一键编译生成的单文件离线试玩包
+│   └── perpetual_dusk_wiki.html      # 官方赫拉迪姆攻略圣典与 65/35 构筑模拟器
+└── docs/
+    ├── FORMULAS_AND_ALGORITHMS.md    # 核心数值公式与算法技术白皮书
+    └── 10_MODULAR_REFACTOR_AND_PLATFORM_MIGRATION.md
+```

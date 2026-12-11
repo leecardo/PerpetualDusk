@@ -774,3 +774,17 @@ $$\neg x.\text{ethBroken} \ \land \ \neg \text{slot}(x).\text{startsWith}(\text{
 $$\Delta \text{DPS}_{\text{merc}} = \left\lfloor \overline{D}_{\text{next}} \cdot \frac{25}{F_{\text{merc,next}}} \right\rfloor - \left\lfloor \overline{D}_{\text{cur}} \cdot \frac{25}{F_{\text{merc,cur}}} \right\rfloor$$
 
   * 同时逐项对比随从 $25\text{fps}$ 攻击/施法动作帧率档位（$F_{\text{merc,cur}} \to F_{\text{merc,next}}$）、总生命、总防御、有效全抗、物理减伤 $\text{DR}\%$、吸血 $\text{LL}\%$、压碎 $\text{CB}\%$、撕裂 $\text{OW}\%$、无形 $1.5\times$ 永不磨损特权及 7 大团队光环（信念 / 冥思 / 狂热 / 救赎 / 神圣冲击 / 庇护所 / 祈祷净化）的激活与失去提示。
+
+## 十、四层无头模块化架构与双目标编译管线规范（`v63`）
+
+### 10.1 四层严格单向依赖有向无环图（DAG）
+
+* 源码工程按单向依赖边界划分为 4 个正交层，令层集合为 $\mathcal{L} = \{L_{\text{storage}}, L_{\text{core}}, L_{\text{render}}, L_{\text{ui}}\}$，任意模块引用关系 $A \to B$ 严格满足偏序约束：
+
+$$\text{Deps}(L_{\text{storage}}) = \varnothing, \quad \text{Deps}(L_{\text{core}}) \subseteq \{L_{\text{storage}}\}, \quad \text{Deps}(L_{\text{render}}) \subseteq \{L_{\text{core}}\}, \quad \text{Deps}(L_{\text{ui}}) \subseteq \{L_{\text{storage}}, L_{\text{core}}, L_{\text{render}}\}$$
+
+* **`src/core-sim/`（零 DOM 纯 TS 仿真内核）**：`79` 底材、`33` 符文、`41` 符文之语、`57` 暗金、`40` 套装件、`14` 神珠、`69` 词缀、`8` 专精 `56` 圣契、`4` 随从与 `20` 生态恶魔全量抽离为 `10` 张纯 `.json` 配表；内核不含任何 `window` 或 `document` 符号，所有外部副作用经六边形端口 `SimPorts` 输出，并通过 `coreSimStore` 向外单向广播版本号单调递增的不可变快照 $S_k$（$v_{k+1} = v_k + 1$）。
+
+* **`src/storage-adapter/`（跨端异步持久化接口 `IStorageAdapter`）**：统一封装 `loadSlot`、`saveSlot`、`loadRollingBuffer`、`saveRollingBuffer` 与 `wipeAll`，同时提供 Web `IndexedDbStorageAdapter`（A/B 双缓冲 CRC32 校验）、Steam 桌面端 `TauriFsCloudStorageAdapter`（`.tmp` 写入后原子 `rename` + Steam Cloud 同步）、微信/抖音小游戏 `MiniGameStorageAdapter`（`wx.setStorage` / `tt.setStorage`）与 Node `MemoryStorageAdapter`。
+
+* **`src/render-stage/` & `src/ui-shell/` + 双目标构建**：`190` 枚双模式精灵还原为 `public/assets/sprites/<bank>/<key>.webp` 原生二进制贴图（总计 $1.11\text{ MB}$，较 Base64 缩减约 $29\%$ 编码体积并在标准构建 `npm run build` 下实现 JS 包 $0\text{ B}$ Base64 零驻留）；`npm run build:singlefile` 则由虚拟图集模块与 `vite-plugin-singlefile`（以及 `scripts/build_targets.mjs`）从同一套四层 TS + `12` 个 Preact `.tsx` 组件一键编译出单文件离线 `.html`。

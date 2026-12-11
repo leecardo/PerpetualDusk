@@ -1,0 +1,268 @@
+/**
+ * Pure JSON Config Loader & Hydrator (`src/core-sim/data/index.ts`)
+ * Loads 79 Bases, 33 Runes, 41 Runewords, 57 Uniques, 40 Set Items, 14 Jewels,
+ * 69 Affixes, 8 Masteries / 56 Keystones, 4 Mercenaries, and 20 Ecological Monsters.
+ */
+import basesJson from './bases.json';
+import runesJson from './runes.json';
+import runewordsJson from './runewords.json';
+import uniquesJson from './uniques.json';
+import setsJson from './sets.json';
+import jewelsJson from './jewels.json';
+import affixesJson from './affixes.json';
+import masteriesJson from './masteries.json';
+import mercenariesJson from './mercenaries.json';
+import monstersJson from './monsters.json';
+import { randInt, uid } from '../formulas/animBreakpoints';
+
+export const BASES: Record<string, any> = basesJson.BASES;
+export const CLAW_BASE_IDS: string[] = basesJson.CLAW_BASE_IDS;
+export const PELT_OR_HELM_SUBTYPES: string[] = basesJson.PELT_OR_HELM_SUBTYPES;
+export const BASE_CLASS_RESTRICTIONS: Record<string, string[]> = basesJson.BASE_CLASS_RESTRICTIONS;
+export const ITEM_CLASS_RESTRICTION_OVERRIDES: Record<string, string[] | null> = basesJson.ITEM_CLASS_RESTRICTION_OVERRIDES;
+export const BASE_TIER_UPGRADE_CHAIN: Record<string, { to: string; stage: number }> = basesJson.BASE_TIER_UPGRADE_CHAIN;
+export const ELITE_BASE_UPGRADE_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries(BASE_TIER_UPGRADE_CHAIN).map(([k, v]) => [k, v.to])
+);
+
+export const RUNES: any[] = runesJson;
+export const RUNE_MAP: Record<string, any> = Object.fromEntries(RUNES.map((r: any) => [r.id, r]));
+
+export const RUNEWORDS: any[] = runewordsJson;
+export const UNIQUES: any[] = uniquesJson;
+
+export const SET_ITEMS: any[] = setsJson.SET_ITEMS;
+export const TAL_RASHA_GLOBAL_TIERS: any[] = setsJson.TAL_RASHA_GLOBAL_TIERS;
+export const SET_FAMILIES: Record<string, any> = setsJson.SET_FAMILIES;
+
+export const HORADRIC_JEWELS: any[] = jewelsJson.HORADRIC_JEWELS;
+export const JEWEL_MAP: Record<string, any> = Object.fromEntries(HORADRIC_JEWELS.map((j: any) => [j.id, j]));
+export const RARE_JEWEL_PREFIXES: string[] = jewelsJson.RARE_JEWEL_PREFIXES;
+export const RARE_JEWEL_SUFFIXES: string[] = jewelsJson.RARE_JEWEL_SUFFIXES;
+export const RARE_JEWEL_AFFIX_POOL: any[] = jewelsJson.RARE_JEWEL_AFFIX_SPECS.map((sp: any) => ({
+  ...sp,
+  tag: (v: number) => String(sp.tagTemplate).replace('{v}', String(v)),
+}));
+
+export const STAT_LABELS: Record<string, string> = affixesJson.STAT_LABELS;
+export const AFFIX_POOL: any[] = affixesJson.AFFIX_POOL;
+export const ATLAS_NODES: any[] = affixesJson.ATLAS_NODES;
+export const DIFFICULTY_TIERS: Record<string, any> = affixesJson.DIFFICULTY_TIERS;
+export const WAYPOINT_HUNT_ZONES: any[] = affixesJson.WAYPOINT_HUNT_ZONES;
+
+export const MERC_ARCHETYPES: Record<string, any> = mercenariesJson;
+
+export const MASTERY_DEFS: Record<string, any> = masteriesJson.MASTERY_DEFS;
+export const MASTERY_DAMAGE_PROFILES: Record<string, any> = masteriesJson.MASTERY_DAMAGE_PROFILES;
+export const DUAL_CLASS_TITLES: Record<string, string> = masteriesJson.DUAL_CLASS_TITLES;
+export const KEYSTONE_MAP: Record<string, any> = masteriesJson.KEYSTONE_MAP;
+export const SECONDARY_DOCTRINES: Record<string, any> = masteriesJson.SECONDARY_DOCTRINES;
+export const ROUTE_DAMAGE_GUIDE: Record<string, any> = masteriesJson.ROUTE_DAMAGE_GUIDE;
+export const SEC_ROUTE_DAMAGE_GUIDE: Record<string, any> = masteriesJson.SEC_ROUTE_DAMAGE_GUIDE;
+export const PRI_DOCTRINE_SYNERGY: Record<string, any> = masteriesJson.PRI_DOCTRINE_SYNERGY;
+export const SEC_PASSIVE_SYNERGY: Record<string, any> = masteriesJson.SEC_PASSIVE_SYNERGY;
+export const PRI_ROUTE_ELEMENTS: Record<string, any> = masteriesJson.PRI_ROUTE_ELEMENTS;
+export const SEC_ROUTE_ELEMENTS: Record<string, any> = masteriesJson.SEC_ROUTE_ELEMENTS;
+export const ELEMENT_NAMES_CN: Record<string, string> = masteriesJson.ELEMENT_NAMES_CN;
+
+// Hydrate dynamic effectFn formatters onto pure JSON skill kits & route overrides
+const SKILL_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> = {
+  storm_sorcery: {
+    curse_lr: (rk) => `维持 ${(14 + rk * 0.4).toFixed(1)}s 法力分担 ${24 + rk}% 受击伤，每10帧自动劈落感电雷霆 (-${26 + rk}%敌抗)`,
+    static_field: (rk) => `女巫唯一专属：瞬间按当前生命比例削减 ${(14 + rk * 0.35).toFixed(1)}% 血量 (地狱下限52%)`,
+  },
+  necrotic_artifice: {
+    curse_lr: (rk) => `死灵正统双咒：剥离敌群 -${48 + Math.round(rk * 1.2)}% 全抗并迟缓 -30% 攻速，持续 ${(20 + rk * 0.6).toFixed(1)}s`,
+    static_field: (rk) => `传染持续 8 秒剧毒蚀骨 DoT（每5帧跳毒伤并锁死回血），同时凝结 ${160 + rk * 22} 点白骨吸收盾`,
+  },
+  horadric_arcanist: {
+    curse_lr: (rk) => `展开 ${(12 + rk * 0.4).toFixed(1)}s 时空缓速阵：全场怪物攻击读条减慢 32%，自身奥术超频 +${22 + rk}%`,
+    static_field: (rk) => `炉温 ≥72 触发：消耗42热量轰出必暴且无视50%正抗性的全屏以太洪流(倍率 +${rk * 4}%)，回蓝28%`,
+  },
+  zealot_penitent: {
+    curse_lr: (rk) => `0蓝战吼 ${(16 + rk * 0.5).toFixed(1)}s：临时赋予护盾生命 +${18 + rk}%、削敌物抗 -${35 + rk}% 并标记挖尸率`,
+    static_field: (rk) => `苦修怒气 ≥55 触发：消耗55怒气轰出纯魔破物免重斩(威力+${rk * 4}%)，必出压碎CB与6秒撕裂大流血`,
+  },
+  holy_crusader: {
+    curse_lr: (rk) => `维持 ${(16 + rk * 0.5).toFixed(1)}s 神圣之盾：满格挡反震圣光新星，并在场辐射 -${34 + rk}% 信念破抗光环`,
+    static_field: (rk) => `铺设 10 秒奉献圣火（每8帧对全体恶魔跳神圣纯魔伤），并立即治疗主角与随从 ${14 + Math.floor(rk * 0.6)}% 生命`,
+  },
+  shadow_assassin: {
+    curse_lr: (rk) => `后排安全距离一次性补设 2 座独立哨卫塔(上限5座 · 哨卫威力+${rk * 4}%)，自动齐射雷光并引爆尸骸`,
+    static_field: (rk) => `攒满 3 层机关超载充能触发：远程投掷火焰爆震簇弹并号令场上全部哨卫塔立即超载齐射(威力+${rk * 5}%)`,
+  },
+  valkyrie_ranger: {
+    curse_lr: (rk) => `标记敌群死穴 ${(14 + rk * 0.4).toFixed(1)}s：受暴击率 +${20 + rk}%、抗性 -${28 + rk}% 并刷新前排女武神嘲讽`,
+    static_field: (rk) => `向敌阵倾泻持续 9 秒高空霜火箭雨（每6帧独立打击全体恶魔并迟缓25%攻速 · 箭雨威力+${rk * 4}%）`,
+  },
+  primal_druid: {
+    curse_lr: (rk) => `凝结 ${220 + rk * 28} 点极地飓风吸收护盾抵消受击伤害，并持续冻伤减抗 -${26 + rk}%`,
+    static_field: (rk) => `吹响兽王号角(5s冷却)：驱动狂狼与灰熊立即发动双倍伤害协同扑杀(威力+${rk * 5}%)、震晕推条与大流血`,
+  },
+};
+
+const DOCTRINE_B_OVERRIDE_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> = {
+  shadow_assassin: {
+    util0: (rk) => `开启 ${(15 + rk * 0.5).toFixed(1)}s 影散与速度爆发：凝结暗影吸收护盾、净化诅咒并立即获得 +1 颗武学聚气球`,
+    util1: (rk) => `攒满 3 颗武学聚气球触发：消耗3球贴脸轰出5段双龙爪压碎飞踢与三系凤凰爆破(威力+${rk * 5}%)`,
+  },
+  valkyrie_ranger: {
+    util0: (rk) => `标记敌群感电死穴 ${(14 + rk * 0.4).toFixed(1)}s：受暴击率 +${20 + rk}%、抗性 -${28 + rk}% 并刷新前排女武神持矛嘲讽`,
+    util1: (rk) => `向敌阵高空投射持续 9 秒雷云风暴标（每6帧降下天罚雷矛打击全体恶魔并麻痹迟缓25%攻速 · 雷暴威力+${rk * 4}%）`,
+  },
+  primal_druid: {
+    util0: (rk) => `激发太古狼熊战躯：凝结 ${260 + rk * 32} 点野性厚皮护盾、赋予嗜血偷命并震慑敌群减抗 -${28 + rk}%`,
+  },
+};
+
+export const MASTERY_SKILL_KITS: Record<string, any> = JSON.parse(JSON.stringify(masteriesJson.MASTERY_SKILL_KITS_RAW));
+for (const [mKey, kit] of Object.entries(MASTERY_SKILL_KITS)) {
+  const fnMap = SKILL_EFFECT_FNS[mKey] || {};
+  for (const [skKey, fn] of Object.entries(fnMap)) {
+    if (kit.skills?.[skKey]) kit.skills[skKey].effectFn = fn;
+  }
+}
+
+export const MASTERY_DOCTRINES: Record<string, any> = JSON.parse(JSON.stringify(masteriesJson.MASTERY_DOCTRINES_RAW));
+for (const [mKey, docs] of Object.entries(MASTERY_DOCTRINES)) {
+  const bFns = DOCTRINE_B_OVERRIDE_EFFECT_FNS[mKey];
+  if (bFns && docs?.B?.overrideKit) {
+    for (const [uKey, fn] of Object.entries(bFns)) {
+      if (docs.B.overrideKit[uKey]) docs.B.overrideKit[uKey].effectFn = fn;
+    }
+  }
+}
+
+export function getSecondaryDoctrineSpec(sec: string, secDoc = 'A'): any {
+  const fam = SECONDARY_DOCTRINES[sec] || SECONDARY_DOCTRINES.storm_sorcery;
+  return (secDoc === 'B' ? fam.B : fam.A) || fam.A;
+}
+
+export const SECONDARY_SUPPORT_SKILLS: Record<string, any> = Object.fromEntries(
+  Object.entries(SECONDARY_DOCTRINES).map(([k, v]: [string, any]) => [k, v.A.nodes])
+);
+
+export const MONSTER_ECOLOGY_DATA = monstersJson;
+
+export function formatStatLine(stat, val, hostItem) {
+  if (stat === 'proc_decrepify_on_hit') return `⚡ 击中时有 ${val}% 概率施展【衰老诅咒】(敌人物抗-50% / 攻速-30%)`;
+  if (stat === 'proc_lifetap_on_hit') return `🩸 击中时有 ${val}% 概率施展【偷取生命】(攻击受咒目标直回 5.5% 生命)`;
+  if (stat === 'proc_frozen_orb_on_hit') return `❄️ 击中时有 ${val}% 概率迸发【极寒冰封球】旋转冰刺弹幕`;
+  if (stat === 'proc_frozen_orb_on_cast') return `❄️ 施法/命中时 ${val}% 概率迸发【极寒冰封球】冰缓全场`;
+  if (stat === 'proc_meteor_on_cast') return `☄️ 施法/命中时 ${val}% 概率降下【九天陨石火雨】范围轰炸`;
+  if (stat === 'proc_firestorm_on_hit') return `🔥 攻击/施法 ${val}% 概率倾泻【地狱火风暴】烈焰浪潮`;
+  if (stat === 'proc_chain_lightning_on_hit') return `⚡ 击中时有 ${val}% 概率迸发【高压连锁闪电】多段跳跃`;
+  if (stat === 'proc_chain_lightning_on_kill') return `⚡ 击杀恶魔时 ${val}% 概率引爆【雷霆风暴链】`;
+  if (stat === 'proc_poison_nova_on_kill') return `☣️ 击杀恶魔时 ${val}% 概率爆发 Lv.20【剧毒新星】洗地`;
+  if (stat === 'proc_poison_nova_when_struck') return `☣️ 被击中时 ${val}% 概率反噬爆发【蚀骨剧毒新星】`;
+  if (stat === 'proc_foh_when_struck') return `🌩 被击中时 ${val}% 概率降下【天堂之拳】天罚圣雷`;
+  if (stat === 'proc_decrepify_when_struck') return `💀 被击中时 ${val}% 概率扩散【衰老诅咒】破甲减速`;
+  if (stat === 'proc_phase_blink_when_struck') return `✦ 被击中时 ${val}% 概率【奥术相位闪现】(免硬直+凝15%法力护盾)`;
+  if (stat === 'proc_holy_nova_when_struck') return `✴️ 受击或格挡时 ${val}% 概率反震【神圣冲击新星】`;
+  if (stat === 'proc_phoenix_chaos_on_hit') return `🦅 击中时有 ${val}% 概率引爆【凤凰冰火雷三系混沌爆】`;
+  if (stat === 'proc_bonespear_on_cast') return `🦴 施法时有 ${val}% 概率齐射【白骨魂矛群】纯魔贯穿`;
+  if (stat === 'proc_tornado_knock_on_hit') return `🌪 击中时有 ${val}% 概率卷起【破阵飓风】贯穿推条 45%`;
+  if (stat === 'holy_shock_aura_lvl') return `装备时赋予 ${val} 级神圣冲击灵气 (周期脉冲全场闪电雷击，多件可叠加等级)`;
+  if (stat === 'redemption_aura_lvl') return `装备时赋予 ${val} 级救赎灵气 (击杀超度亡魂立即回复 12% 生命与法力)`;
+  if (stat === 'sanctuary_aura_lvl') return `装备时赋予 ${val} 级庇护所星辰灵气 (脉冲星火击退恶魔并无视其正物抗)`;
+  if (stat === 'prayer_cleanse_aura') return `赋予祈祷与净化协同灵气 (全队每秒回血并双倍速驱散诅咒与冰缓)`;
+  if (stat === 'chilling_armor_proc') return `受击时激发 Lv.15【寒冰装甲】(+18%总防御并冰冷迟缓攻击者)`;
+  if (stat === 'ks_elem_overload') return `★基石【元素超载】：暴击倍率锁定 1.0×，元素与纯魔技能总伤害独立 ×1.38`;
+  if (stat === 'ks_mind_over_matter') return `★基石【心灵昇华】：所受伤害的 ${val}% 优先由法力抵消 (1点法力抵1.6点伤害)`;
+  if (stat === 'ks_charge_preserve_pct') return `★无相聚气：终结技释放时有 ${val}% 概率保留全部聚气球/超载层数`;
+  if (stat === 'ks_blood_magic') return `★基石【血肉祭礼】：技能零法力消耗，改为燃烧 2% 当前生命施放`;
+  if (stat === 'ks_merc_bond') return `★基石【授印同心】：契约随从全伤害 ×1.65、攻速+25%、物免+12%，并共享主角诅咒与撕裂`;
+  if (stat === 'set_req_reduce') return `👑 赫拉迪姆皇家华戒特权：所有已穿 ≥2 件的职业套装激活门槛 -${val} 件 (最低2件直享满套！)`;
+  if (stat === 'arcane_overclock_pct') return `+${val}% 奥术超频与星轨炉温增幅 (放大法系/秘术超频与核爆威力)`;
+  if (stat === 'blood_fury_mult_pct') return `+${val}% 沸血狂怒与舍身处决增幅 (放大苦修/变形近战与低血狂暴乘区)`;
+  if (stat === 'martial_sentry_sync_pct') return `+${val}% 武学聚气与机关构装共鸣 (同步强化哨卫/聚气/标枪裂变/铁魔)`;
+  if (stat === 'cross_skill_cdr_pct') return `+${val}% 副专精跨界技急速与威力 (缩短30%副系主动技冷却并增伤)`;
+  if (stat === 'fanaticism_aura_lvl') return `装备时赋予 ${val} 级狂热灵气 (全队攻速+35% / 增伤+288%)`;
+  if (stat === 'pierce_arrow_pct') return `+${val}% 穿刺攻击 (箭矢穿透前排二次折返)`;
+  if (stat === 'enemy_light_res_pierce') return `-${Math.abs(val)}% 敌人闪电抗性`;
+  if (stat === 'conviction_aura_lvl') return `装备时赋予 ${val} 级信念灵气 (-85%敌抗)`;
+  if (stat === 'meditation_aura_lvl') return `装备时赋予 ${val} 级冥思灵气 (高速回蓝)`;
+  if (stat === 'teleport_oskill') return `+${val} 传送 (全职业零消耗折跃 · 解锁越层/斩首/TP救随从)`;
+  if (stat === 'teleport_charges') {
+    const cur = (hostItem && typeof hostItem.curTeleCharges === 'number') ? hostItem.curTeleCharges : val;
+    return `等级 1 传送术 (${cur}/${val} 聚气 · 挂副手可越层/飞图/TP救随从)`;
+  }
+  if (stat === 'shadow_ambush') return `+${val} 暗影突袭 (无视侍从直斩首领 · 开场2.15倍破甲背刺)`;
+  if (stat === 'cannot_be_frozen') return '无法冰冻 (免疫冰冷攻击与神圣冰冻35%帧率迟缓)';
+  if (stat === 'indestructible') return '永不磨损 (无形装备耐久恒定不灭)';
+  if (stat === 'cleansing_lr_proc') return '赋予 Lv.15 净化灵气 (冰冻/诅咒缩减65%) · 受击35%触发降低抵抗';
+  if (stat === 'battle_orders_oskill') return `+${val} 战斗体制 (Battle Orders · 大幅乘算血蓝上限)`;
+  if (stat === 'flat_grief_damage') return `伤害 +${val} (悔恨无视面板直加绝对伤)`;
+  const sign = val >= 0 ? '+' : '';
+  const label = STAT_LABELS[stat] || stat;
+  if (label.startsWith('+ ')) return `${sign}${val} ${label.slice(2)}`;
+  return `${sign}${val}${label}`;
+}
+
+
+export function rollWeightedRuneFromPool(pool) {
+  const list = (Array.isArray(pool) && pool.length > 0) ? pool : RUNES;
+  let sum = 0;
+  for (let i = 0; i < list.length; i++) sum += (list[i].dropWeight || 1);
+  let r = Math.random() * sum;
+  for (let i = 0; i < list.length; i++) {
+    const w = list[i].dropWeight || 1;
+    if (r < w) return list[i];
+    r -= w;
+  }
+  return list[0];
+}
+
+
+export function rollProceduralRareJewel(affixCount = null) {
+  const cnt = affixCount || (Math.random() < 0.48 ? 4 : 3);
+  const shuffled = [...RARE_JEWEL_AFFIX_POOL].sort(() => Math.random() - 0.5).slice(0, cnt);
+  let ratioSum = 0;
+  const mods = [];
+  const shortTags = [];
+  for (const af of shuffled) {
+    const val = af.min + Math.floor(Math.random() * (af.max - af.min + 1));
+    ratioSum += af.max > af.min ? (val - af.min) / (af.max - af.min) : 1;
+    mods.push([af.stat, val]);
+    shortTags.push(af.tag(val));
+  }
+  const avgRatio = ratioSum / shuffled.length;
+  const isPerfect = cnt >= 4 && avgRatio >= 0.88;
+  const pfx = RARE_JEWEL_PREFIXES[Math.floor(Math.random() * RARE_JEWEL_PREFIXES.length)];
+  const sfx = RARE_JEWEL_SUFFIXES[Math.floor(Math.random() * RARE_JEWEL_SUFFIXES.length)];
+  const baseName = `${pfx}·${sfx}${isPerfect ? ' [★满变神珠]' : ''}`;
+  return {
+    uid: 'rjwl_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36).slice(-4),
+    name: baseName,
+    short: `❖${shortTags.slice(0, 2).join('/')}`,
+    desc: shortTags.join(' · '),
+    mods,
+    isPerfect,
+    locked: isPerfect
+  };
+}
+
+export function matchesRunewordBase(rw, base) {
+  if (!rw || !base) return false;
+  if (Array.isArray(rw.allowedBaseIds) && rw.allowedBaseIds.length > 0) {
+    if (rw.allowedBaseIds.includes(base.id)) return true;
+    if (rw.strictBaseIdsOnly) return false;
+  }
+  return Array.isArray(rw.allowedSubTypes) && rw.allowedSubTypes.includes(base.subType);
+}
+
+
+export function getDualClassTitle(pri, sec) {
+  if (!pri || !sec || pri === sec) return (MASTERY_DEFS[pri]?.name || '异端先驱');
+  return DUAL_CLASS_TITLES[`${pri}+${sec}`] || `${MASTERY_DEFS[pri]?.short || ''}·${MASTERY_DEFS[sec]?.short || ''}行者`;
+}
+
+
+export function getKeystoneInfo(pri, sec) {
+  const base = KEYSTONE_MAP[`${pri}+${sec}`] || {
+    name: `【${MASTERY_DEFS[pri]?.short || ''}·${MASTERY_DEFS[sec]?.short || ''}秘契】`,
+    desc: `${getDualClassTitle(pri, sec)}（主${MASTERY_DEFS[pri]?.name || ''}[65%] · 辅${MASTERY_DEFS[sec]?.name || ''}[35%]）：跨系硬点协同生效（A+B ≠ B+A）`
+  };
+  return { ...base, dualTitle: getDualClassTitle(pri, sec) };
+}
+

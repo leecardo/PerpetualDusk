@@ -1,0 +1,1954 @@
+[
+  {
+    "id": "uniq_shako",
+    "name": "谐角之冠",
+    "baseId": "shako_base",
+    "qlvl": 69,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "damage_reduced_pct",
+        10,
+        10
+      ],
+      [
+        "magic_find",
+        38,
+        52
+      ],
+      [
+        "max_life",
+        105,
+        145
+      ],
+      [
+        "max_mana",
+        110,
+        140
+      ]
+    ]
+  },
+  {
+    "id": "uniq_griffon",
+    "name": "格利风之眼",
+    "baseId": "diadem",
+    "qlvl": 84,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ],
+      [
+        "flat_defense",
+        100,
+        200
+      ]
+    ]
+  },
+  {
+    "id": "uniq_oculus",
+    "name": "眼球 (The Oculus)",
+    "baseId": "oculus_base",
+    "qlvl": 50,
+    "mods": [
+      [
+        "sorceress_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "all_resistances",
+        16,
+        24
+      ],
+      [
+        "magic_find",
+        38,
+        55
+      ],
+      [
+        "proc_phase_blink_when_struck",
+        25,
+        25
+      ]
+    ]
+  },
+  {
+    "id": "uniq_vipermagi",
+    "name": "海蛇皮甲 (蛇魔法师之皮)",
+    "baseId": "serpentskin",
+    "qlvl": 36,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "all_resistances",
+        20,
+        35
+      ],
+      [
+        "enhanced_defense_pct",
+        95,
+        135
+      ]
+    ]
+  },
+  {
+    "id": "uniq_stormshield",
+    "name": "暴风之盾 (物免盾)",
+    "baseId": "monarch",
+    "qlvl": 77,
+    "mods": [
+      [
+        "damage_reduced_pct",
+        35,
+        35
+      ],
+      [
+        "shield_block_bonus_pct",
+        25,
+        25
+      ],
+      [
+        "cold_resist",
+        50,
+        65
+      ],
+      [
+        "lightning_resist",
+        22,
+        30
+      ],
+      [
+        "strength",
+        24,
+        32
+      ]
+    ]
+  },
+  {
+    "id": "uniq_reapers",
+    "name": "死神的丧钟",
+    "baseId": "giant_thresher",
+    "qlvl": 83,
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        190,
+        240
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "life_leech_pct",
+        11,
+        15
+      ],
+      [
+        "proc_decrepify_on_hit",
+        33,
+        33
+      ]
+    ]
+  },
+  {
+    "id": "uniq_hoz",
+    "name": "撒卡兰姆使者 (饰金盾)",
+    "baseId": "zakarum_shield",
+    "qlvl": 82,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_hit_recovery",
+        25,
+        25
+      ],
+      [
+        "shield_block_bonus_pct",
+        25,
+        30
+      ],
+      [
+        "all_resistances",
+        42,
+        52
+      ],
+      [
+        "enhanced_defense_pct",
+        155,
+        200
+      ],
+      [
+        "strength",
+        18,
+        24
+      ],
+      [
+        "vitality",
+        18,
+        24
+      ]
+    ]
+  },
+  {
+    "id": "uniq_naj_tele_staff",
+    "name": "娜吉的解谜秘杖 (聚气传送杖)",
+    "baseId": "oaken_wand",
+    "qlvl": 43,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "all_resistances",
+        35,
+        35
+      ],
+      [
+        "max_mana",
+        70,
+        70
+      ],
+      [
+        "teleport_charges",
+        69,
+        69
+      ]
+    ]
+  },
+  {
+    "id": "uniq_bartuc",
+    "name": "巴特克的猛击 (大师爪)",
+    "baseId": "runic_talons",
+    "qlvl": 81,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "shadow_ambush",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "faster_hit_recovery",
+        30,
+        30
+      ],
+      [
+        "enhanced_damage_pct",
+        170,
+        200
+      ],
+      [
+        "crushing_blow_pct",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "uniq_deaths_fathom",
+    "name": "死亡深度 (TC87法球)",
+    "baseId": "dimensional_shard",
+    "qlvl": 85,
+    "mods": [
+      [
+        "sorceress_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        25
+      ],
+      [
+        "lightning_resist",
+        30,
+        40
+      ],
+      [
+        "fire_resist",
+        30,
+        40
+      ],
+      [
+        "proc_frozen_orb_on_cast",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "uniq_eschuta",
+    "name": "艾丝屈塔的脾气 (脾气棒)",
+    "baseId": "oculus_base",
+    "qlvl": 72,
+    "mods": [
+      [
+        "sorceress_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        40,
+        40
+      ],
+      [
+        "enemy_light_res_pierce",
+        12,
+        20
+      ],
+      [
+        "max_mana",
+        30,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "uniq_coa",
+    "name": "年纪之冠 (年冠 · TC87)",
+    "baseId": "corona",
+    "qlvl": 85,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_hit_recovery",
+        30,
+        30
+      ],
+      [
+        "damage_reduced_pct",
+        10,
+        15
+      ],
+      [
+        "all_resistances",
+        20,
+        30
+      ],
+      [
+        "enhanced_defense_pct",
+        130,
+        150
+      ]
+    ]
+  },
+  {
+    "id": "uniq_tyrael",
+    "name": "泰瑞尔的力量 (圣杯终极TC87)",
+    "baseId": "sacred_armor",
+    "qlvl": 85,
+    "mods": [
+      [
+        "indestructible",
+        1,
+        1
+      ],
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "enhanced_defense_pct",
+        120,
+        150
+      ],
+      [
+        "all_resistances",
+        20,
+        30
+      ],
+      [
+        "strength",
+        25,
+        30
+      ],
+      [
+        "damage_reduced_pct",
+        12,
+        12
+      ]
+    ]
+  },
+  {
+    "id": "uniq_arachnid",
+    "name": "蜘蛛之网 (技能腰带)",
+    "baseId": "spiderweb_sash",
+    "qlvl": 80,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "enhanced_defense_pct",
+        90,
+        120
+      ],
+      [
+        "max_mana",
+        55,
+        55
+      ]
+    ]
+  },
+  {
+    "id": "uniq_thundergod",
+    "name": "雷神之力 (电鬼克星腰带)",
+    "baseId": "spiderweb_sash",
+    "qlvl": 75,
+    "mods": [
+      [
+        "max_light_res_cap_bonus",
+        10,
+        10
+      ],
+      [
+        "lightning_resist",
+        25,
+        25
+      ],
+      [
+        "strength",
+        20,
+        20
+      ],
+      [
+        "max_life",
+        45,
+        45
+      ],
+      [
+        "proc_foh_when_struck",
+        25,
+        25
+      ]
+    ]
+  },
+  {
+    "id": "uniq_maras",
+    "name": "马拉的万花筒 (暗金项链)",
+    "baseId": "amulet_base",
+    "qlvl": 80,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "all_resistances",
+        20,
+        30
+      ],
+      [
+        "max_life",
+        25,
+        25
+      ]
+    ]
+  },
+  {
+    "id": "uniq_highlord",
+    "name": "大君之怒 (物理毕业项链)",
+    "baseId": "amulet_base",
+    "qlvl": 73,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "lightning_resist",
+        35,
+        35
+      ],
+      [
+        "crushing_blow_pct",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "uniq_soj",
+    "name": "乔丹之石 (The Stone of Jordan)",
+    "baseId": "ring_base",
+    "qlvl": 39,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "max_mana",
+        95,
+        135
+      ],
+      [
+        "mana_regen_pct",
+        20,
+        30
+      ],
+      [
+        "energy",
+        10,
+        18
+      ]
+    ]
+  },
+  {
+    "id": "uniq_bk_ring",
+    "name": "布尔凯索之戒 (婚戒)",
+    "baseId": "ring_base",
+    "qlvl": 66,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "max_life",
+        42,
+        65
+      ],
+      [
+        "life_leech_pct",
+        3,
+        6
+      ],
+      [
+        "vitality",
+        10,
+        16
+      ]
+    ]
+  },
+  {
+    "id": "uniq_raven_frost",
+    "name": "乌鸦之霜 (防冰冻指环)",
+    "baseId": "ring_base",
+    "qlvl": 53,
+    "mods": [
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ],
+      [
+        "dexterity",
+        15,
+        22
+      ],
+      [
+        "cold_resist",
+        28,
+        40
+      ],
+      [
+        "max_mana",
+        35,
+        50
+      ],
+      [
+        "faster_hit_recovery",
+        15,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "uniq_guillaume",
+    "name": "吉永之脸 (米山35%CB攻坚头)",
+    "baseId": "demonhead_merc",
+    "qlvl": 55,
+    "mods": [
+      [
+        "crushing_blow_pct",
+        35,
+        35
+      ],
+      [
+        "faster_hit_recovery",
+        30,
+        30
+      ],
+      [
+        "strength",
+        15,
+        15
+      ],
+      [
+        "enhanced_defense_pct",
+        120,
+        120
+      ]
+    ]
+  },
+  {
+    "id": "uniq_windforce",
+    "name": "风之力 (Windforce · TC87物理神弓)",
+    "baseId": "hydra_bow",
+    "qlvl": 85,
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        220,
+        265
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        42
+      ],
+      [
+        "pierce_arrow_pct",
+        35,
+        35
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "life_leech_pct",
+        8,
+        8
+      ],
+      [
+        "strength",
+        35,
+        35
+      ],
+      [
+        "proc_tornado_knock_on_hit",
+        22,
+        22
+      ]
+    ]
+  },
+  {
+    "id": "uniq_razortail",
+    "name": "雷泽之尾 (穿刺腰带 Razortail)",
+    "baseId": "spiderweb_sash",
+    "qlvl": 52,
+    "mods": [
+      [
+        "pierce_arrow_pct",
+        33,
+        33
+      ],
+      [
+        "enhanced_damage_pct",
+        35,
+        35
+      ],
+      [
+        "increased_attack_speed",
+        15,
+        15
+      ],
+      [
+        "max_life",
+        45,
+        45
+      ]
+    ]
+  },
+  {
+    "id": "uniq_jalal",
+    "name": "加尔的长发 (Jalal's Mane · 传世狼头)",
+    "baseId": "sky_spirit",
+    "qlvl": 68,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_hit_recovery",
+        30,
+        30
+      ],
+      [
+        "all_resistances",
+        30,
+        30
+      ],
+      [
+        "strength",
+        20,
+        20
+      ],
+      [
+        "max_mana",
+        65,
+        65
+      ]
+    ]
+  },
+  {
+    "id": "uniq_rift_quiver",
+    "name": "裂隙织命箭袋 (原创游侠毕业副手)",
+    "baseId": "bladed_quiver",
+    "qlvl": 76,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "pierce_arrow_pct",
+        28,
+        38
+      ],
+      [
+        "increased_attack_speed",
+        24,
+        34
+      ],
+      [
+        "crit_deadly_pct",
+        18,
+        26
+      ],
+      [
+        "keystone_synergy_pct",
+        20,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "uniq_worldtree_reliquary",
+    "name": "万兽古树魂匣 (原创召唤/图腾副手)",
+    "baseId": "worldtree_fetish",
+    "qlvl": 78,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "summon_pack_power_pct",
+        80,
+        100
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "all_resistances",
+        28,
+        35
+      ],
+      [
+        "meditation_aura_lvl",
+        13,
+        13
+      ]
+    ]
+  },
+  {
+    "id": "uniq_doom_repeater",
+    "name": "赫拉迪姆末日机括弩 (原创极速破魔重弩)",
+    "baseId": "repeater_xbow",
+    "qlvl": 84,
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        260,
+        300
+      ],
+      [
+        "increased_attack_speed",
+        45,
+        45
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "open_wounds_chance_pct",
+        45,
+        45
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        24
+      ]
+    ]
+  },
+  {
+    "id": "uniq_ossuary_wand",
+    "name": "寂静骨钟图腾杖 (原创死灵/德鲁伊统御杖)",
+    "baseId": "oaken_wand",
+    "qlvl": 75,
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "summon_pack_power_pct",
+        90,
+        115
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "uniq_twin_dusk_ring",
+    "name": "灰烬双生圣印 (原创65/35双专精毕业戒)",
+    "baseId": "obsidian_signet",
+    "qlvl": 82,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "keystone_synergy_pct",
+        30,
+        38
+      ],
+      [
+        "faster_cast_rate",
+        15,
+        15
+      ],
+      [
+        "increased_attack_speed",
+        15,
+        15
+      ],
+      [
+        "all_resistances",
+        18,
+        18
+      ]
+    ]
+  },
+  {
+    "id": "uniq_worldstone_girdle",
+    "name": "世界之石断片扣带 (原创高防暴击腰带)",
+    "baseId": "runic_belt",
+    "qlvl": 80,
+    "mods": [
+      [
+        "damage_reduced_pct",
+        12,
+        12
+      ],
+      [
+        "max_light_res_cap_bonus",
+        5,
+        5
+      ],
+      [
+        "crit_deadly_pct",
+        20,
+        20
+      ],
+      [
+        "faster_hit_recovery",
+        25,
+        25
+      ],
+      [
+        "max_life",
+        75,
+        75
+      ]
+    ]
+  },
+  {
+    "id": "uniq_cinder_seer",
+    "name": "余烬先知之冠 (原创法术暴击谐振冠)",
+    "baseId": "diadem",
+    "qlvl": 85,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "crit_deadly_pct",
+        24,
+        24
+      ],
+      [
+        "keystone_synergy_pct",
+        25,
+        25
+      ],
+      [
+        "all_resistances",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "uniq_stygian_sunder_merc",
+    "name": "冥河审判破城枪 (原创米山撕裂攻坚枪)",
+    "baseId": "stygian_pike_merc",
+    "qlvl": 85,
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        290,
+        330
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "crushing_blow_pct",
+        35,
+        35
+      ],
+      [
+        "open_wounds_chance_pct",
+        55,
+        55
+      ],
+      [
+        "life_leech_pct",
+        10,
+        10
+      ]
+    ]
+  },
+  {
+    "id": "uniq_magefist",
+    "name": "法师之拳 (Magefist · 法系20FCR护手)",
+    "baseId": "light_gauntlets",
+    "qlvl": 31,
+    "mods": [
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "mana_regen_pct",
+        25,
+        25
+      ],
+      [
+        "fire_resist",
+        20,
+        20
+      ],
+      [
+        "enhanced_defense_pct",
+        30,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "uniq_laying_of_hands",
+    "name": "安置手 (Laying of Hands · 极速屠魔护手)",
+    "baseId": "vampirebone_gloves",
+    "qlvl": 63,
+    "mods": [
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "enhanced_damage_pct",
+        125,
+        150
+      ],
+      [
+        "fire_resist",
+        50,
+        50
+      ],
+      [
+        "faster_hit_recovery",
+        15,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "uniq_dracul",
+    "name": "卓古拉之握 (Dracul's Grasp · 红门偷命铁手)",
+    "baseId": "vampirebone_gloves",
+    "qlvl": 76,
+    "mods": [
+      [
+        "life_leech_pct",
+        10,
+        12
+      ],
+      [
+        "open_wounds_chance_pct",
+        25,
+        25
+      ],
+      [
+        "strength",
+        15,
+        15
+      ],
+      [
+        "enhanced_defense_pct",
+        100,
+        120
+      ],
+      [
+        "proc_lifetap_on_hit",
+        18,
+        18
+      ]
+    ]
+  },
+  {
+    "id": "uniq_gorerider",
+    "name": "蚀肉骑士 (Gore Rider · 物理三维毕业战靴)",
+    "baseId": "myrmidon_greaves",
+    "qlvl": 55,
+    "mods": [
+      [
+        "faster_run_walk",
+        30,
+        30
+      ],
+      [
+        "crushing_blow_pct",
+        15,
+        15
+      ],
+      [
+        "crit_deadly_pct",
+        15,
+        15
+      ],
+      [
+        "open_wounds_chance_pct",
+        20,
+        20
+      ],
+      [
+        "enhanced_defense_pct",
+        160,
+        200
+      ]
+    ]
+  },
+  {
+    "id": "uniq_wartraveler",
+    "name": "战争旅者 (War Traveler · 附加均伤寻魔战靴)",
+    "baseId": "battle_boots",
+    "qlvl": 50,
+    "mods": [
+      [
+        "faster_run_walk",
+        25,
+        25
+      ],
+      [
+        "flat_grief_damage",
+        22,
+        28
+      ],
+      [
+        "magic_find",
+        35,
+        50
+      ],
+      [
+        "strength",
+        10,
+        10
+      ],
+      [
+        "max_life",
+        35,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_sandstorm",
+    "name": "沙暴之旅 (Sandstorm Trek · 无形不灭抗毒靴)",
+    "baseId": "myrmidon_greaves",
+    "qlvl": 68,
+    "mods": [
+      [
+        "indestructible",
+        1,
+        1
+      ],
+      [
+        "faster_run_walk",
+        20,
+        20
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        20
+      ],
+      [
+        "poison_resist",
+        55,
+        70
+      ],
+      [
+        "strength",
+        15,
+        15
+      ],
+      [
+        "max_life",
+        45,
+        45
+      ]
+    ]
+  },
+  {
+    "id": "uniq_kulle_astrolabe",
+    "name": "佐敦·库勒的以太星轨仪 (秘术超频专武副手)",
+    "baseId": "horadric_astrolabe",
+    "qlvl": 75,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "arcane_overclock_pct",
+        32,
+        42
+      ],
+      [
+        "keystone_synergy_pct",
+        22,
+        28
+      ],
+      [
+        "all_resistances",
+        20,
+        25
+      ]
+    ]
+  },
+  {
+    "id": "uniq_chrono_prism",
+    "name": "时间撕裂者·奥术棱镜冠 (秘术/冰火双修法冠)",
+    "baseId": "diadem",
+    "qlvl": 82,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "arcane_overclock_pct",
+        24,
+        30
+      ],
+      [
+        "cross_skill_cdr_pct",
+        25,
+        32
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ],
+      [
+        "max_mana",
+        70,
+        95
+      ]
+    ]
+  },
+  {
+    "id": "uniq_penitent_bloodblade",
+    "name": "阿卡拉特的苦修血誓链刃 (苦修沸血专武)",
+    "baseId": "penitent_chainblade",
+    "qlvl": 76,
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        260,
+        310
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "blood_fury_mult_pct",
+        38,
+        48
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "life_leech_pct",
+        10,
+        12
+      ],
+      [
+        "open_wounds_chance_pct",
+        35,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_arreat_bloodmail",
+    "name": "不朽先祖的沸血狂铠 (苦修/狼熊重甲)",
+    "baseId": "archon_plate",
+    "qlvl": 80,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        25,
+        25
+      ],
+      [
+        "blood_fury_mult_pct",
+        30,
+        38
+      ],
+      [
+        "damage_reduced_pct",
+        18,
+        22
+      ],
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ],
+      [
+        "max_life",
+        85,
+        110
+      ]
+    ]
+  },
+  {
+    "id": "uniq_rathma_clockwork",
+    "name": "拉斯玛的发条魔像魂炉 (圣骸炼金师专武副手)",
+    "baseId": "construct_core_shield",
+    "qlvl": 78,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "summon_pack_power_pct",
+        65,
+        85
+      ],
+      [
+        "martial_sentry_sync_pct",
+        28,
+        35
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "fanaticism_aura_lvl",
+        12,
+        12
+      ],
+      [
+        "all_resistances",
+        28,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_titans_revenge",
+    "name": "泰坦的复仇·裂变雷霆标 (游侠标枪路线核心)",
+    "baseId": "titan_matriarch_jav",
+    "qlvl": 72,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "indestructible",
+        1,
+        1
+      ],
+      [
+        "enhanced_damage_pct",
+        210,
+        260
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "faster_run_walk",
+        30,
+        30
+      ],
+      [
+        "martial_sentry_sync_pct",
+        30,
+        38
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ],
+      [
+        "proc_chain_lightning_on_hit",
+        24,
+        24
+      ]
+    ]
+  },
+  {
+    "id": "uniq_phoenix_talon",
+    "name": "巴尔图克的凤凰炎雷爪 (影武武学路线专武)",
+    "baseId": "katar_phoenix_talon",
+    "qlvl": 77,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "martial_sentry_sync_pct",
+        32,
+        42
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        18
+      ],
+      [
+        "crushing_blow_pct",
+        20,
+        20
+      ],
+      [
+        "life_leech_pct",
+        9,
+        12
+      ]
+    ]
+  },
+  {
+    "id": "uniq_ravenlore_pelt",
+    "name": "乌鸦之王的太古兽灵冠 (德鲁伊风火/狼熊神冠)",
+    "baseId": "totemic_antler_pelt",
+    "qlvl": 76,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "summon_pack_power_pct",
+        50,
+        68
+      ],
+      [
+        "blood_fury_mult_pct",
+        22,
+        28
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "increased_attack_speed",
+        25,
+        25
+      ],
+      [
+        "enemy_light_res_pierce",
+        16,
+        22
+      ],
+      [
+        "all_resistances",
+        22,
+        28
+      ]
+    ]
+  },
+  {
+    "id": "uniq_zakarum_scepter",
+    "name": "撒卡兰姆的天罚审判锤 (圣堂裁决官/盾击双修权杖)",
+    "baseId": "phase_blade",
+    "qlvl": 79,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "flat_grief_damage",
+        165,
+        210
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "all_resistances",
+        20,
+        25
+      ]
+    ]
+  },
+  {
+    "id": "uniq_inarius_band",
+    "name": "伊纳瑞斯的跨界共鸣圣戒 (65/35双专精毕业神戒)",
+    "baseId": "obsidian_signet",
+    "qlvl": 81,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "keystone_synergy_pct",
+        28,
+        36
+      ],
+      [
+        "cross_skill_cdr_pct",
+        28,
+        36
+      ],
+      [
+        "faster_cast_rate",
+        12,
+        12
+      ],
+      [
+        "increased_attack_speed",
+        12,
+        12
+      ],
+      [
+        "all_resistances",
+        14,
+        18
+      ]
+    ]
+  },
+  {
+    "id": "uniq_royal_grandeur",
+    "name": "赫拉迪姆皇家圣印 (华戒 · 绿装混搭神戒)",
+    "baseId": "obsidian_signet",
+    "qlvl": 75,
+    "mods": [
+      [
+        "set_req_reduce",
+        1,
+        1
+      ],
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        10,
+        10
+      ],
+      [
+        "increased_attack_speed",
+        10,
+        10
+      ],
+      [
+        "all_resistances",
+        12,
+        16
+      ],
+      [
+        "magic_find",
+        25,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_deaths_web",
+    "name": "死亡之网·破毒白骨魔杖 (死灵毒爆/骨魂毕业杖)",
+    "baseId": "oaken_wand",
+    "qlvl": 85,
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "enemy_light_res_pierce",
+        24,
+        30
+      ],
+      [
+        "martial_sentry_sync_pct",
+        30,
+        40
+      ],
+      [
+        "max_mana",
+        50,
+        75
+      ],
+      [
+        "proc_poison_nova_on_kill",
+        35,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_jade_trap_claw",
+    "name": "碧玉雷光机括爪 (影武机关亡者哨卫专武)",
+    "baseId": "runic_talons",
+    "qlvl": 82,
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "summon_pack_power_pct",
+        55,
+        75
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        20
+      ],
+      [
+        "all_resistances",
+        25,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_ribcracker_fury",
+    "name": "太古碎骨者·狂狼巨熊神杖 (德鲁伊狼熊变形专武)",
+    "baseId": "elder_feral_staff",
+    "qlvl": 82,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "enhanced_damage_pct",
+        260,
+        310
+      ],
+      [
+        "increased_attack_speed",
+        50,
+        50
+      ],
+      [
+        "crushing_blow_pct",
+        45,
+        50
+      ],
+      [
+        "blood_fury_mult_pct",
+        30,
+        40
+      ],
+      [
+        "faster_hit_recovery",
+        30,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "uniq_azurewrath_sanctuary",
+    "name": "青色忿怒·圣堂星辰神剑 (圣骑热诚盾击/狂战神剑)",
+    "baseId": "phase_blade",
+    "qlvl": 85,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "flat_grief_damage",
+        175,
+        215
+      ],
+      [
+        "enemy_light_res_pierce",
+        16,
+        22
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "all_resistances",
+        18,
+        24
+      ],
+      [
+        "sanctuary_aura_lvl",
+        13,
+        13
+      ]
+    ]
+  },
+  {
+    "id": "uniq_nightwings_veil",
+    "name": "夜翼面纱·极寒陨火冠 (凛冬冰火法/极地风德神冠)",
+    "baseId": "corona",
+    "qlvl": 81,
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        18,
+        22
+      ],
+      [
+        "arcane_overclock_pct",
+        24,
+        36
+      ],
+      [
+        "enemy_light_res_pierce",
+        15,
+        23
+      ],
+      [
+        "cold_resist",
+        32,
+        45
+      ],
+      [
+        "dexterity",
+        14,
+        22
+      ],
+      [
+        "proc_frozen_orb_on_cast",
+        16,
+        16
+      ]
+    ]
+  },
+  {
+    "id": "uniq_pelta_lunata",
+    "name": "新月小盾 (Pelta Lunata · 开荒全能轻盾)",
+    "baseId": "kite_shield",
+    "qlvl": 10,
+    "mods": [
+      [
+        "shield_block_bonus_pct",
+        18,
+        24
+      ],
+      [
+        "enhanced_defense_pct",
+        35,
+        55
+      ],
+      [
+        "all_resistances",
+        12,
+        18
+      ],
+      [
+        "vitality",
+        10,
+        16
+      ],
+      [
+        "energy",
+        10,
+        16
+      ],
+      [
+        "max_life",
+        28,
+        45
+      ]
+    ]
+  },
+  {
+    "id": "uniq_mosers",
+    "name": "摩西祝福之环 (Moser's · 2孔镶钻抗性神盾)",
+    "baseId": "round_shield",
+    "qlvl": 42,
+    "fixedSockets": 2,
+    "mods": [
+      [
+        "shield_block_bonus_pct",
+        22,
+        28
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        25
+      ],
+      [
+        "all_resistances",
+        25,
+        32
+      ],
+      [
+        "enhanced_defense_pct",
+        180,
+        220
+      ]
+    ]
+  },
+  {
+    "id": "uniq_lidless",
+    "name": "利德之墙 (警戒之墙 · 法系施法骨盾)",
+    "baseId": "grim_shield",
+    "qlvl": 50,
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        25
+      ],
+      [
+        "energy",
+        12,
+        22
+      ],
+      [
+        "max_mana",
+        55,
+        85
+      ],
+      [
+        "mana_regen_pct",
+        18,
+        28
+      ],
+      [
+        "enhanced_defense_pct",
+        90,
+        130
+      ]
+    ]
+  }
+]

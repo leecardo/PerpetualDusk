@@ -1,0 +1,662 @@
+[
+  {
+    "id": "rune_01_el",
+    "order": 1,
+    "dropWeight": 110,
+    "name": "1# 艾尔 (El)",
+    "eff": {
+      "weapon": [
+        "flat_defense",
+        15
+      ],
+      "armor": [
+        "flat_defense",
+        15
+      ],
+      "shield": [
+        "flat_defense",
+        15
+      ]
+    }
+  },
+  {
+    "id": "rune_02_eld",
+    "order": 2,
+    "dropWeight": 108,
+    "name": "2# 艾德 (Eld)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        18
+      ],
+      "armor": [
+        "flat_defense",
+        18
+      ],
+      "shield": [
+        "shield_block_bonus_pct",
+        7
+      ]
+    }
+  },
+  {
+    "id": "rune_03_tir",
+    "order": 3,
+    "dropWeight": 105,
+    "name": "3# 特尔 (Tir)",
+    "eff": {
+      "weapon": [
+        "max_mana",
+        12
+      ],
+      "armor": [
+        "max_mana",
+        12
+      ],
+      "shield": [
+        "max_mana",
+        12
+      ]
+    }
+  },
+  {
+    "id": "rune_04_nef",
+    "order": 4,
+    "dropWeight": 99,
+    "name": "4# 那夫 (Nef)",
+    "eff": {
+      "weapon": [
+        "open_wounds_chance_pct",
+        10
+      ],
+      "armor": [
+        "flat_defense",
+        30
+      ],
+      "shield": [
+        "flat_defense",
+        30
+      ]
+    }
+  },
+  {
+    "id": "rune_05_eth",
+    "order": 5,
+    "dropWeight": 95,
+    "name": "5# 爱斯 (Eth)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        15
+      ],
+      "armor": [
+        "mana_regen_pct",
+        15
+      ],
+      "shield": [
+        "mana_regen_pct",
+        15
+      ]
+    }
+  },
+  {
+    "id": "rune_06_ith",
+    "order": 6,
+    "dropWeight": 90,
+    "name": "6# 伊司 (Ith)",
+    "eff": {
+      "weapon": [
+        "max_mana",
+        10
+      ],
+      "armor": [
+        "max_mana",
+        15
+      ],
+      "shield": [
+        "max_mana",
+        15
+      ]
+    }
+  },
+  {
+    "id": "rune_07_tal",
+    "order": 7,
+    "dropWeight": 92,
+    "name": "7# 塔尔 (Tal)",
+    "eff": {
+      "weapon": [
+        "poison_resist",
+        20
+      ],
+      "armor": [
+        "poison_resist",
+        30
+      ],
+      "shield": [
+        "poison_resist",
+        35
+      ]
+    }
+  },
+  {
+    "id": "rune_08_ral",
+    "order": 8,
+    "dropWeight": 88,
+    "name": "8# 拉尔 (Ral)",
+    "eff": {
+      "weapon": [
+        "fire_resist",
+        20
+      ],
+      "armor": [
+        "fire_resist",
+        30
+      ],
+      "shield": [
+        "fire_resist",
+        35
+      ]
+    }
+  },
+  {
+    "id": "rune_09_ort",
+    "order": 9,
+    "dropWeight": 82,
+    "name": "9# 欧特 (Ort)",
+    "eff": {
+      "weapon": [
+        "lightning_resist",
+        20
+      ],
+      "armor": [
+        "lightning_resist",
+        30
+      ],
+      "shield": [
+        "lightning_resist",
+        35
+      ]
+    }
+  },
+  {
+    "id": "rune_10_thul",
+    "order": 10,
+    "dropWeight": 76,
+    "name": "10# 书尔 (Thul)",
+    "eff": {
+      "weapon": [
+        "cold_resist",
+        20
+      ],
+      "armor": [
+        "cold_resist",
+        30
+      ],
+      "shield": [
+        "cold_resist",
+        35
+      ]
+    }
+  },
+  {
+    "id": "rune_11_amn",
+    "order": 11,
+    "dropWeight": 68,
+    "name": "11# 安姆 (Amn)",
+    "eff": {
+      "weapon": [
+        "life_leech_pct",
+        7
+      ],
+      "armor": [
+        "flat_defense",
+        14
+      ],
+      "shield": [
+        "flat_defense",
+        14
+      ]
+    }
+  },
+  {
+    "id": "rune_12_sol",
+    "order": 12,
+    "dropWeight": 60,
+    "name": "12# 索尔 (Sol)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        20
+      ],
+      "armor": [
+        "damage_reduced_pct",
+        3
+      ],
+      "shield": [
+        "damage_reduced_pct",
+        3
+      ]
+    }
+  },
+  {
+    "id": "rune_13_shael",
+    "order": 13,
+    "dropWeight": 28,
+    "name": "13# 夏 (Shael)",
+    "eff": {
+      "weapon": [
+        "increased_attack_speed",
+        20
+      ],
+      "armor": [
+        "faster_hit_recovery",
+        20
+      ],
+      "shield": [
+        "faster_hit_recovery",
+        20
+      ]
+    }
+  },
+  {
+    "id": "rune_14_dol",
+    "order": 14,
+    "dropWeight": 21,
+    "name": "14# 多尔 (Dol)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        20
+      ],
+      "armor": [
+        "max_life",
+        18
+      ],
+      "shield": [
+        "max_life",
+        18
+      ]
+    }
+  },
+  {
+    "id": "rune_15_hel",
+    "order": 15,
+    "dropWeight": 18,
+    "name": "15# 海尔 (Hel·洗孔)",
+    "eff": {
+      "weapon": [
+        "strength",
+        10
+      ],
+      "armor": [
+        "strength",
+        10
+      ],
+      "shield": [
+        "strength",
+        10
+      ]
+    }
+  },
+  {
+    "id": "rune_16_io",
+    "order": 16,
+    "dropWeight": 13.5,
+    "name": "16# 艾欧 (Io)",
+    "eff": {
+      "weapon": [
+        "vitality",
+        10
+      ],
+      "armor": [
+        "vitality",
+        10
+      ],
+      "shield": [
+        "vitality",
+        10
+      ]
+    }
+  },
+  {
+    "id": "rune_17_lum",
+    "order": 17,
+    "dropWeight": 10.5,
+    "name": "17# 卢姆 (Lum)",
+    "eff": {
+      "weapon": [
+        "energy",
+        10
+      ],
+      "armor": [
+        "energy",
+        10
+      ],
+      "shield": [
+        "energy",
+        10
+      ]
+    }
+  },
+  {
+    "id": "rune_18_ko",
+    "order": 18,
+    "dropWeight": 8.2,
+    "name": "18# 科 (Ko)",
+    "eff": {
+      "weapon": [
+        "dexterity",
+        10
+      ],
+      "armor": [
+        "dexterity",
+        10
+      ],
+      "shield": [
+        "dexterity",
+        10
+      ]
+    }
+  },
+  {
+    "id": "rune_19_fal",
+    "order": 19,
+    "dropWeight": 6.4,
+    "name": "19# 法尔 (Fal)",
+    "eff": {
+      "weapon": [
+        "strength",
+        10
+      ],
+      "armor": [
+        "strength",
+        10
+      ],
+      "shield": [
+        "strength",
+        10
+      ]
+    }
+  },
+  {
+    "id": "rune_20_lem",
+    "order": 20,
+    "dropWeight": 4.9,
+    "name": "20# 兰姆 (Lem)",
+    "eff": {
+      "weapon": [
+        "magic_find",
+        25
+      ],
+      "armor": [
+        "magic_find",
+        20
+      ],
+      "shield": [
+        "magic_find",
+        20
+      ]
+    }
+  },
+  {
+    "id": "rune_21_pul",
+    "order": 21,
+    "dropWeight": 3.8,
+    "name": "21# 普尔 (Pul)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        30
+      ],
+      "armor": [
+        "enhanced_defense_pct",
+        30
+      ],
+      "shield": [
+        "enhanced_defense_pct",
+        30
+      ]
+    }
+  },
+  {
+    "id": "rune_22_um",
+    "order": 22,
+    "dropWeight": 2.3,
+    "name": "22# 乌姆 (Um)",
+    "eff": {
+      "weapon": [
+        "crushing_blow_pct",
+        15
+      ],
+      "armor": [
+        "all_resistances",
+        15
+      ],
+      "shield": [
+        "all_resistances",
+        22
+      ]
+    }
+  },
+  {
+    "id": "rune_23_mal",
+    "order": 23,
+    "dropWeight": 1.5,
+    "name": "23# 马尔 (Mal)",
+    "eff": {
+      "weapon": [
+        "magic_find",
+        15
+      ],
+      "armor": [
+        "all_resistances",
+        7
+      ],
+      "shield": [
+        "all_resistances",
+        7
+      ]
+    }
+  },
+  {
+    "id": "rune_24_ist",
+    "order": 24,
+    "dropWeight": 0.95,
+    "name": "24# 伊司特 (Ist)",
+    "eff": {
+      "weapon": [
+        "magic_find",
+        30
+      ],
+      "armor": [
+        "magic_find",
+        25
+      ],
+      "shield": [
+        "magic_find",
+        25
+      ]
+    }
+  },
+  {
+    "id": "rune_25_gul",
+    "order": 25,
+    "dropWeight": 0.62,
+    "name": "25# 古尔 (Gul)",
+    "eff": {
+      "weapon": [
+        "crit_deadly_pct",
+        15
+      ],
+      "armor": [
+        "max_light_res_cap_bonus",
+        3
+      ],
+      "shield": [
+        "max_light_res_cap_bonus",
+        3
+      ]
+    }
+  },
+  {
+    "id": "rune_26_vex",
+    "order": 26,
+    "dropWeight": 0.4,
+    "name": "26# 伐克斯 (Vex)",
+    "eff": {
+      "weapon": [
+        "mana_regen_pct",
+        15
+      ],
+      "armor": [
+        "fire_resist",
+        15
+      ],
+      "shield": [
+        "fire_resist",
+        15
+      ]
+    }
+  },
+  {
+    "id": "rune_27_ohm",
+    "order": 27,
+    "dropWeight": 0.26,
+    "name": "27# 欧姆 (Ohm)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        50
+      ],
+      "armor": [
+        "cold_resist",
+        15
+      ],
+      "shield": [
+        "cold_resist",
+        15
+      ]
+    }
+  },
+  {
+    "id": "rune_28_lo",
+    "order": 28,
+    "dropWeight": 0.18,
+    "name": "28# 罗 (Lo)",
+    "eff": {
+      "weapon": [
+        "crushing_blow_pct",
+        20
+      ],
+      "armor": [
+        "max_light_res_cap_bonus",
+        5
+      ],
+      "shield": [
+        "max_light_res_cap_bonus",
+        5
+      ]
+    }
+  },
+  {
+    "id": "rune_29_sur",
+    "order": 29,
+    "dropWeight": 0.26,
+    "name": "29# 瑟 (Sur·2合1升贝)",
+    "eff": {
+      "weapon": [
+        "max_mana",
+        35
+      ],
+      "armor": [
+        "max_mana",
+        50
+      ],
+      "shield": [
+        "max_mana",
+        50
+      ]
+    }
+  },
+  {
+    "id": "rune_30_ber",
+    "order": 30,
+    "dropWeight": 0.068,
+    "name": "30# 贝 (Ber)",
+    "eff": {
+      "weapon": [
+        "crushing_blow_pct",
+        20
+      ],
+      "armor": [
+        "damage_reduced_pct",
+        8
+      ],
+      "shield": [
+        "damage_reduced_pct",
+        8
+      ]
+    }
+  },
+  {
+    "id": "rune_31_jah",
+    "order": 31,
+    "dropWeight": 0.052,
+    "name": "31# 乔 (Jah)",
+    "eff": {
+      "weapon": [
+        "enhanced_damage_pct",
+        25
+      ],
+      "armor": [
+        "max_life",
+        50
+      ],
+      "shield": [
+        "max_life",
+        50
+      ]
+    }
+  },
+  {
+    "id": "rune_32_cham",
+    "order": 32,
+    "dropWeight": 0.03,
+    "name": "32# 查姆 (Cham·防冰)",
+    "eff": {
+      "weapon": [
+        "crit_deadly_pct",
+        20
+      ],
+      "armor": [
+        "cannot_be_frozen",
+        1
+      ],
+      "shield": [
+        "cannot_be_frozen",
+        1
+      ]
+    }
+  },
+  {
+    "id": "rune_33_zod",
+    "order": 33,
+    "dropWeight": 0.016,
+    "name": "33# 萨德 (Zod·不灭)",
+    "eff": {
+      "weapon": [
+        "indestructible",
+        1
+      ],
+      "armor": [
+        "indestructible",
+        1
+      ],
+      "shield": [
+        "indestructible",
+        1
+      ]
+    }
+  }
+]

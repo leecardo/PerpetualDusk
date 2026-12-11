@@ -1,0 +1,143 @@
+{
+  "act1_rogue": {
+    "id": "act1_rogue",
+    "shortTab": "A1游侠",
+    "name": "第一幕修女游侠·艾莲娜",
+    "roleTag": "后排远程穿刺 · 低仇恨零暴毙",
+    "allowedWeaponSubs": [
+      "bow"
+    ],
+    "wepSlotLabel": "随从① 远程弓弩(信心/眼光弓)",
+    "stageX": 2.75,
+    "aggroProb": 0.22,
+    "hpMult": 0.88,
+    "baseDr": 5,
+    "dodgePct": 30,
+    "tint": "#fbbf24",
+    "isRanged": true,
+    "stances": [
+      [
+        "inner_sight",
+        "内视破甲",
+        "标记弱点：全队+18%致命暴击 · 削怪物物抗-15%"
+      ],
+      [
+        "freezing_volley",
+        "冰封排箭",
+        "寒冰齐射：敌群攻速-22% · 命中击退推条"
+      ],
+      [
+        "flame_pierce",
+        "炽焰裂箭",
+        "爆裂火箭：无视物抗元素副伤 + 40%撕裂断自愈"
+      ]
+    ]
+  },
+  "act2_desert": {
+    "id": "act2_desert",
+    "shortTab": "A2米山",
+    "name": "第二幕沙漠枪兵·米山",
+    "roleTag": "前排中坚光环 · 长柄破免",
+    "allowedWeaponSubs": [
+      "polearm",
+      "spear"
+    ],
+    "wepSlotLabel": "随从① 长柄战枪(无限/丧钟)",
+    "stageX": 4.55,
+    "aggroProb": 0.68,
+    "hpMult": 1,
+    "baseDr": 8,
+    "dodgePct": 0,
+    "tint": "#34d399",
+    "isRanged": false,
+    "stances": [
+      [
+        "holy_freeze",
+        "神圣冰冻",
+        "寒气光环：周围敌军攻击速度降低 24%"
+      ],
+      [
+        "might",
+        "力量光环",
+        "武勇光环：随从物理伤害 +135% · 主角增伤 +45%"
+      ],
+      [
+        "prayer",
+        "祈祷回血",
+        "生命光环：随从与主角每帧额外持续恢复生命"
+      ]
+    ]
+  },
+  "act3_ironwolf": {
+    "id": "act3_ironwolf",
+    "shortTab": "A3铁狼",
+    "name": "第三幕铁狼法师·艾苏尔",
+    "roleTag": "中排剑盾法卫 · 附魔与抗性上限",
+    "allowedWeaponSubs": [
+      "sword",
+      "orb"
+    ],
+    "wepSlotLabel": "随从① 法剑/法球(新月/精神)",
+    "stageX": 3.2,
+    "aggroProb": 0.34,
+    "hpMult": 0.94,
+    "baseDr": 12,
+    "dodgePct": 0,
+    "tint": "#38bdf8",
+    "isRanged": true,
+    "isCaster": true,
+    "stances": [
+      [
+        "enchant_pack",
+        "军团附魔",
+        "圣焰附魔：全队+45%召唤统御 · +16%双专精基石谐振"
+      ],
+      [
+        "static_breach",
+        "静电破盾",
+        "奥术脉冲：出手削首领6%生命(≥50%时) · 减敌抗-18%"
+      ],
+      [
+        "glacial_ward",
+        "寒冰圣铠",
+        "冰晶护主：主角+5%最大抗性上限 · +10%物免 · +35%回蓝"
+      ]
+    ]
+  },
+  "act5_barbarian": {
+    "id": "act5_barbarian",
+    "shortTab": "A5蛮卫",
+    "name": "第五幕亚瑞特重卫·科力克",
+    "roleTag": "重装嘲讽血牛 · 战吼减伤与红门处决",
+    "allowedWeaponSubs": [
+      "sword",
+      "mace",
+      "polearm"
+    ],
+    "wepSlotLabel": "随从① 重剑/战锤(悔恨/裁决)",
+    "stageX": 5.25,
+    "aggroProb": 0.82,
+    "hpMult": 1.45,
+    "baseDr": 18,
+    "dodgePct": 0,
+    "tint": "#fb923c",
+    "isRanged": false,
+    "stances": [
+      [
+        "battle_cry",
+        "破甲战嚎",
+        "震慑嘲讽：全场怪物攻击伤害降低 22% · 物抗-25%"
+      ],
+      [
+        "arreat_bo",
+        "先祖血誓",
+        "蛮族战吼：主角额外 +25% 最大生命 · +30% 打击恢复FHR"
+      ],
+      [
+        "frenzy_slayer",
+        "弑神狂乱",
+        "双刃处决：自身攻速+35% · +25%压碎CB · 55%撕裂断回血"
+      ]
+    ]
+  }
+}

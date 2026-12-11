@@ -1,0 +1,213 @@
+/**
+ * Layer 4 Barrel & Application UI Shell Bootstrap (`src/ui-shell/index.ts`)
+ */
+import { h, renderToString, mountVNode } from './jsx-runtime';
+import { AppShell } from './components/AppShell';
+import { MercEquipDiffCard } from './components/MercEquipDiffCard';
+import { getSimSnapshot, subscribeSimSnapshot } from './hooks/useSimSnapshot';
+import { bindRenderStageToPorts, bindUiShellToPorts } from '../core-sim/ports';
+import { ChronicleRuntime, Stage6Runtime, Stage7Runtime, Stage8Runtime } from '../core-sim';
+import { RealStageBridge } from '../render-stage/stageBridge';
+import { RealSoundFx } from '../render-stage/audio/soundFx';
+import {
+  pushLog, showToast, renderAll, renderInventoryView, renderBattleDynamic,
+  renderHud, renderWorkshopView, renderCombatLogs, renderRoguelikeMap,
+  renderGambitAndAtlasView, renderGrailView, renderItemInspector,
+  renderSetInspectorBlock, renderCurrencyDrawer, qualityCssClass
+} from './controllers/hudAndViewsController';
+import {
+  ProgressiveUiRuntime, HoradricCeremonyUI, Stage9Runtime,
+  syncLootFilterControlsUI, refreshAutoEquipButtonsUI, copyTextSafe,
+  attachStageAndChronicleUiExtensions
+} from './controllers/ceremonyAndStageUiController';
+import { RuinsUxRuntime } from './controllers/ruinsUxController';
+import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
+import { HoradricDevInspector } from './controllers/devInspectorController';
+import {
+  bindAllEvents, switchMainTab, closeTopHeaderDrawers,
+  restartLoopTimer, syncWorkshopTabStyles
+} from './controllers/eventRouter';
+
+export {
+  AppShell,
+  MercEquipDiffCard,
+  getSimSnapshot,
+  subscribeSimSnapshot,
+  ProgressiveUiRuntime,
+  HoradricCeremonyUI,
+  Stage9Runtime,
+  RuinsUxRuntime,
+  SanctuaryBuildAndCodex,
+  HoradricDevInspector,
+  pushLog,
+  showToast,
+  renderAll,
+  renderInventoryView,
+  renderBattleDynamic,
+  renderHud,
+  renderWorkshopView,
+  renderCombatLogs,
+  renderRoguelikeMap,
+  renderGambitAndAtlasView,
+  renderGrailView,
+  renderItemInspector,
+  renderSetInspectorBlock,
+  renderCurrencyDrawer,
+  qualityCssClass,
+  syncLootFilterControlsUI,
+  refreshAutoEquipButtonsUI,
+  copyTextSafe,
+  bindAllEvents,
+  switchMainTab,
+  closeTopHeaderDrawers,
+  restartLoopTimer,
+  syncWorkshopTabStyles,
+};
+
+export function renderAppShellSsrHtml(): string {
+  return renderToString(h(AppShell, {}));
+}
+
+export function wireFourLayerPorts(): void {
+  attachStageAndChronicleUiExtensions();
+  bindRenderStageToPorts(RealStageBridge, RealSoundFx);
+
+  bindUiShellToPorts({
+    showToast,
+    pushLog,
+    renderAll,
+    renderInventoryView,
+    renderBattleDynamic,
+    renderCombatLogs,
+    renderGambitAndAtlasView,
+    renderHud,
+    renderExpeditionAndSlotsUI: () => {
+      if (typeof ChronicleRuntime.renderExpeditionAndSlotsUI === 'function') {
+        ChronicleRuntime.renderExpeditionAndSlotsUI();
+      }
+    },
+    renderArchiveModalIfOpen: () => {
+      if (typeof document === 'undefined') return;
+      const archModal = document.getElementById('archiveManagerModal');
+      if (archModal && !archModal.classList.contains('hidden') && typeof ChronicleRuntime.renderArchiveModalBody === 'function') {
+        ChronicleRuntime.renderArchiveModalBody();
+      }
+    },
+    renderCampfireAndCharIfActive: () => {
+      SanctuaryBuildAndCodex.renderCampfireSelectorUI();
+      SanctuaryBuildAndCodex.renderCharacterSheetView();
+    },
+    openCampfireHall: () => SanctuaryBuildAndCodex.openCampfireHall(),
+    switchMainTab,
+    closeTopHeaderDrawers,
+    syncLootFilterControlsUI,
+    refreshAutoEquipButtonsUI,
+    syncCruiseButtonUI: () => RuinsUxRuntime.syncCruiseButtonUI(),
+    syncPauseButtonUI: (paused: boolean, emptyRoster = false) => {
+      if (typeof document === 'undefined') return;
+      const pauseBtn = document.getElementById('btnTogglePause');
+      if (pauseBtn) pauseBtn.textContent = emptyRoster ? '继续挂机' : (paused ? '▶ 继续' : '暂停');
+    },
+    syncSunderCheckboxUI: (checked: boolean) => {
+      if (typeof document === 'undefined') return;
+      const chk = document.getElementById('chkSunderCharm') as HTMLInputElement | null;
+      if (chk) chk.checked = checked;
+    },
+    syncCarryCubeCheckboxUI: (checked: boolean) => {
+      if (typeof document === 'undefined') return;
+      const chk = document.getElementById('chkCarryCubeInBag') as HTMLInputElement | null;
+      if (chk) chk.checked = checked;
+    },
+    updateIdbBadgeUI: (label: string) => {
+      if (typeof document === 'undefined') return;
+      const badge = document.getElementById('idbStatusBadge');
+      if (badge) badge.textContent = label;
+    },
+    updateClockBadgeUI: (text: string) => {
+      if (typeof document === 'undefined') return;
+      const el = document.getElementById('workerClockBadge');
+      if (el) el.textContent = text;
+    },
+    updateDevInspectorBadgeUI: () => HoradricDevInspector.updateTopBadge(),
+    renderDevModalIfOpen: () => {
+      if (HoradricDevInspector.isOpen()) HoradricDevInspector.renderModal();
+    },
+    showOfflineReportModal: (rep) => {
+      if (typeof document === 'undefined') return;
+      const modal = document.getElementById('offlineModal');
+      const body = document.getElementById('offlineModalBody');
+      if (!modal || !body) return;
+      body.innerHTML = `
+        <div class="p-3 rounded-lg bg-stone-900 border border-stone-800 space-y-1 mono-num">
+          <div>当前闪电施法档位：<span class="text-amber-300 font-bold">${rep.castF} 帧</span></div>
+          <div>单波精英平均清场耗时 (TTK)：<span class="text-emerald-300 font-bold">${rep.avgClearSec} 秒</span> · 2小时离线共扫荡 <span class="text-amber-200 font-bold">${rep.clearWaves} 波</span></div>
+        </div>
+        <div class="p-3 rounded-lg bg-black/60 border border-amber-900/50 space-y-1.5">
+          <div class="q-unique font-semibold">★ 离线斩获未鉴定暗金装备：${rep.uniquesFound} 件（已自动安全存入赫拉迪姆永久箱）</div>
+          <div class="q-rune font-semibold">★ 自动吸入通货抽屉符文：${rep.runesFound} 颗</div>
+          <div class="q-corrupt">★ 世界之石碎片：+${rep.wsGained} 枚</div>
+          <div class="text-sky-300">★ 过滤器现场自动分解产出：奥术粉尘 +${rep.dustGained} · 铁匠碎块 +${rep.shardsGained}</div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    },
+    openStage8DispatchModal: (hours: number) => {
+      if (typeof Stage8Runtime.openOfflineDispatchModal === 'function') {
+        Stage8Runtime.openOfflineDispatchModal(hours);
+        return true;
+      }
+      return false;
+    },
+    onBuildCodeGenerated: (code: string) => {
+      if (typeof document !== 'undefined') {
+        const txt = document.getElementById('txtBuildCode') as HTMLInputElement | null;
+        if (txt) txt.value = code;
+      }
+      copyTextSafe(code);
+    },
+    hideModalById: (modalId: string) => {
+      if (typeof document === 'undefined') return;
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
+    },
+    isPageHidden: () => typeof document !== 'undefined' && (document as any).hidden === true,
+    triggerT0DropCeremony: (p) => HoradricCeremonyUI.triggerT0DropCeremony(p),
+    triggerForgeCeremony: (p) => HoradricCeremonyUI.triggerForgeCeremony(p),
+    syncProgressiveUi: () => ProgressiveUiRuntime.sync(),
+  });
+}
+
+export async function bootPerpetualDuskBrowserApp(): Promise<void> {
+  if (typeof document !== 'undefined') {
+    const appRoot = document.getElementById('app');
+    if (appRoot) {
+      mountVNode(h(AppShell, { snapshot: getSimSnapshot() }), appRoot);
+    }
+  }
+
+  // Unidirectional snapshot subscription: keep auto-equip badge & progressive UI synchronized on state changes
+  subscribeSimSnapshot(() => {
+    refreshAutoEquipButtonsUI();
+  });
+
+  Stage6Runtime.bindStage6Events();
+  Stage7Runtime.bindStage7Events();
+  Stage8Runtime.bindStage8Events();
+  Stage9Runtime.bindStage9Events();
+  RuinsUxRuntime.bindRuinsUxEvents();
+  bindAllEvents();
+  ChronicleRuntime.bindChronicleEvents();
+  SanctuaryBuildAndCodex.bindEvents();
+  HoradricDevInspector.bindEvents();
+
+  await RealStageBridge.preloadNanoBananaAssets();
+  await ChronicleRuntime.init();
+  HoradricDevInspector.runInvariantAudit(true);
+  pushLog(
+    'IndexedDB 三层分区账本已就绪：可随时点击顶栏【🔥 选人厅】开启 Lv.1 纯净零遗产开荒，在【角色加点】分配属性与 65/35 协同技能树，或查阅【攻略圣典[W]】！',
+    'q-unique'
+  );
+  renderAll();
+  SanctuaryBuildAndCodex.openCampfireHall();
+  restartLoopTimer();
+}

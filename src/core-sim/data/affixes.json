@@ -1,0 +1,2021 @@
+{
+  "STAT_LABELS": {
+    "all_skills": "+ 所有技能等级",
+    "sorceress_skills": "+ 法师技能等级",
+    "faster_cast_rate": "% 快速施法速度 (FCR)",
+    "increased_attack_speed": "% 攻击速度 (IAS)",
+    "faster_hit_recovery": "% 快速打击恢复 (FHR)",
+    "enhanced_defense_pct": "% 增强防御",
+    "enhanced_damage_pct": "% 增强伤害 (ED)",
+    "flat_defense": "+ 防御力",
+    "all_resistances": "% 所有抗性",
+    "lightning_resist": "% 闪电抗性",
+    "fire_resist": "% 火焰抗性",
+    "cold_resist": "% 冰冷抗性",
+    "poison_resist": "% 毒素抗性",
+    "magic_find": "% 更佳机会取得魔法装备 (MF)",
+    "damage_reduced_pct": "% 物理伤害减少 (物免)",
+    "enemy_light_res_pierce": "% 敌人闪电抗性削减",
+    "conviction_aura_lvl": "级信念灵气 (装备赋予)",
+    "meditation_aura_lvl": "级冥思灵气 (装备赋予)",
+    "crushing_blow_pct": "% 压碎性打击 (CB)",
+    "teleport_oskill": "+ 传送 (跨职业 Oskill)",
+    "battle_orders_oskill": "+ 战斗体制 (跨职业 Oskill · 乘算血蓝)",
+    "max_light_res_cap_bonus": "% 最大闪电抗性上限",
+    "flat_grief_damage": "+ 悔恨附加绝对伤害",
+    "life_leech_pct": "% 每次击中偷取生命 (LL)",
+    "mana_regen_pct": "% 法力再生速度",
+    "fanaticism_aura_lvl": "级狂热灵气 (全队极速与远程/近战增伤)",
+    "pierce_arrow_pct": "% 穿刺箭矢贯穿折返率",
+    "summon_pack_power_pct": "% 召唤构装与兽群/哨卫统御增伤",
+    "keystone_synergy_pct": "% 65/35双专精基石谐振增幅",
+    "crit_deadly_pct": "% 致命暴击率 (法术/物理1.65倍)",
+    "open_wounds_chance_pct": "% 撕裂流血概率 (锁死魔神回血)",
+    "faster_run_walk": "% 高跑冲锋机动 (FRW·远程风筝/近战顺劈)",
+    "teleport_charges": "发 聚气传送术 (挂副手可用·回营自动充能)",
+    "shadow_ambush": "+ 暗影潜行切后排 (首击2.15倍破甲背刺)",
+    "cannot_be_frozen": "+ 无法冰冻 (免疫冰冷与圣冰35%动作迟缓)",
+    "indestructible": "+ 永不磨损 (无形底材零耐久损耗)",
+    "cleansing_lr_proc": "+ 净化灵气与受击降抗诅咒 (瘟疫核心)",
+    "arcane_overclock_pct": "% 奥术超频与星轨炉温增幅 (秘术/法系原创)",
+    "blood_fury_mult_pct": "% 沸血狂怒与舍身处决增幅 (苦修/变形原创)",
+    "martial_sentry_sync_pct": "% 武学聚气与机关构装共鸣 (影武/构装/标枪原创)",
+    "cross_skill_cdr_pct": "% 副专精跨界支援技急速与威力 (65/35双专精原创)",
+    "max_life": "+ 最大生命",
+    "max_mana": "+ 最大法力",
+    "strength": "+ 力量",
+    "dexterity": "+ 敏捷",
+    "vitality": "+ 体力",
+    "energy": "+ 精力",
+    "shield_block_bonus_pct": "% 盾牌额外格挡率",
+    "proc_decrepify_on_hit": "% 击中触发【衰老诅咒】(破物免-50%物抗/减速30%)",
+    "proc_lifetap_on_hit": "% 击中触发【偷取生命血咒】(命中直回5.5%生命)",
+    "proc_frozen_orb_on_hit": "% 击中迸发【极寒冰封球】漫天冰刺",
+    "proc_frozen_orb_on_cast": "% 施法/攻击迸发【极寒冰封球】冰刺弹幕",
+    "proc_meteor_on_cast": "% 施法/攻击召唤【九天陨石火雨】轰炸",
+    "proc_firestorm_on_hit": "% 命中倾泻【迪亚波罗地狱火风暴】",
+    "proc_chain_lightning_on_hit": "% 击中迸发【高压连锁闪电】多段电弧",
+    "proc_chain_lightning_on_kill": "% 击杀引爆【雷霆风暴链】清扫残敌",
+    "proc_poison_nova_on_kill": "% 击杀爆发【蚀骨剧毒新星】全场漫延",
+    "proc_poison_nova_when_struck": "% 受击反噬爆发【剧毒新星】毒环",
+    "proc_foh_when_struck": "% 受击降下【天堂之拳】天罚圣雷",
+    "proc_decrepify_when_struck": "% 受击施展【衰老黑雾】迟滞敌群",
+    "proc_phase_blink_when_struck": "% 受击触发【奥术闪现】免硬直并凝法力盾",
+    "proc_holy_nova_when_struck": "% 受击/格挡迸发【神圣冲击新星】反震",
+    "proc_phoenix_chaos_on_hit": "% 击中引爆【凤凰冰火雷混沌波】",
+    "proc_bonespear_on_cast": "% 施法齐射【白骨魂矛群】纯魔贯穿",
+    "proc_tornado_knock_on_hit": "% 击中卷起【破阵飓风】强力推条45%",
+    "holy_shock_aura_lvl": "级神圣冲击灵气 (周期脉冲全场闪电伤害)",
+    "redemption_aura_lvl": "级救赎灵气 (超度亡魂回复生命与法力)",
+    "sanctuary_aura_lvl": "级庇护所星辰灵气 (周期神圣星火推条破恶魔物抗)",
+    "prayer_cleanse_aura": "+ 祈祷净化协同灵气 (全队持续回血并倍速驱散诅咒)",
+    "chilling_armor_proc": "+ 受击激发【寒冰装甲】(+18%总防御并冰缓攻击者)",
+    "ks_elem_overload": "★基石【元素超载】(暴击率锁死无暴击，元素与纯魔总伤×1.38)",
+    "ks_mind_over_matter": "% ★基石【心灵昇华】(所受伤害优先由法力池按1:1.6抵消)",
+    "ks_charge_preserve_pct": "% ★无相聚气 (释放聚气/哨卫超载/泄压时不消耗层数概率)",
+    "ks_blood_magic": "★基石【血肉祭礼】(技能0法力消耗，改燃2%当前生命施放)",
+    "ks_merc_bond": "★基石【授印同心】(随从全伤×1.65/攻速+25%并共享主角撕裂与诅咒)",
+    "set_req_reduce": "★皇家圣印特权 (职业绿装激活所需件数 -1，最低2件)"
+  },
+  "AFFIX_POOL": [
+    {
+      "id": "pfx_initiate",
+      "slot": "prefix",
+      "name": "学徒秘传之",
+      "group": "sk",
+      "alvl": 22,
+      "sub": [
+        "circlet",
+        "orb",
+        "totem",
+        "quiver",
+        "amulet",
+        "helm",
+        "bow"
+      ],
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "pfx_archangel",
+      "slot": "prefix",
+      "name": "大天使宗师之",
+      "group": "sk",
+      "alvl": 72,
+      "sub": [
+        "circlet",
+        "orb",
+        "totem",
+        "amulet",
+        "helm",
+        "bow",
+        "quiver"
+      ],
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "pfx_jagged_t3",
+      "slot": "prefix",
+      "name": "锋锐之",
+      "group": "ed",
+      "alvl": 1,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "polearm",
+        "spear",
+        "quiver"
+      ],
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          45,
+          95
+        ]
+      ]
+    },
+    {
+      "id": "pfx_merciless_t2",
+      "slot": "prefix",
+      "name": "无情之",
+      "group": "ed",
+      "alvl": 32,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "polearm",
+        "spear",
+        "quiver"
+      ],
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          110,
+          185
+        ]
+      ]
+    },
+    {
+      "id": "pfx_cruel",
+      "slot": "prefix",
+      "name": "残忍弑神之",
+      "group": "ed",
+      "alvl": 60,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "polearm",
+        "spear"
+      ],
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          210,
+          310
+        ]
+      ]
+    },
+    {
+      "id": "pfx_shimmer_t3",
+      "slot": "prefix",
+      "name": "微光抗魔之",
+      "group": "res",
+      "alvl": 1,
+      "sub": [
+        "circlet",
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "amulet",
+        "ring",
+        "belt",
+        "gloves",
+        "boots",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "all_resistances",
+          8,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "pfx_prismatic",
+      "slot": "prefix",
+      "name": "棱镜圣护之",
+      "group": "res",
+      "alvl": 40,
+      "sub": [
+        "circlet",
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "orb",
+        "amulet",
+        "ring",
+        "belt",
+        "gloves",
+        "boots",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "all_resistances",
+          16,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "pfx_chromatic_t1",
+      "slot": "prefix",
+      "name": "极光万象之",
+      "group": "res",
+      "alvl": 74,
+      "sub": [
+        "circlet",
+        "shield",
+        "totem",
+        "amulet",
+        "body_armor"
+      ],
+      "mods": [
+        [
+          "all_resistances",
+          25,
+          35
+        ],
+        [
+          "max_light_res_cap_bonus",
+          3,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "pfx_packleader_t3",
+      "slot": "prefix",
+      "name": "唤灵之",
+      "group": "summon",
+      "alvl": 4,
+      "sub": [
+        "totem",
+        "orb",
+        "helm",
+        "circlet",
+        "amulet",
+        "ring",
+        "body_armor"
+      ],
+      "mods": [
+        [
+          "summon_pack_power_pct",
+          20,
+          38
+        ]
+      ]
+    },
+    {
+      "id": "pfx_overlord_t1",
+      "slot": "prefix",
+      "name": "荒野万兽统御之",
+      "group": "summon",
+      "alvl": 58,
+      "sub": [
+        "totem",
+        "orb",
+        "helm",
+        "circlet",
+        "amulet",
+        "ring",
+        "body_armor"
+      ],
+      "mods": [
+        [
+          "summon_pack_power_pct",
+          50,
+          95
+        ]
+      ]
+    },
+    {
+      "id": "pfx_duality_t2",
+      "slot": "prefix",
+      "name": "双生交汇之",
+      "group": "keystone",
+      "alvl": 24,
+      "sub": [
+        "amulet",
+        "ring",
+        "belt",
+        "gloves",
+        "boots",
+        "quiver",
+        "totem",
+        "circlet"
+      ],
+      "mods": [
+        [
+          "keystone_synergy_pct",
+          12,
+          20
+        ]
+      ]
+    },
+    {
+      "id": "pfx_eclipse_t1",
+      "slot": "prefix",
+      "name": "暮光裂隙谐振之",
+      "group": "keystone",
+      "alvl": 68,
+      "sub": [
+        "amulet",
+        "ring",
+        "belt",
+        "gloves",
+        "boots",
+        "quiver",
+        "totem",
+        "circlet"
+      ],
+      "mods": [
+        [
+          "keystone_synergy_pct",
+          22,
+          36
+        ]
+      ]
+    },
+    {
+      "id": "pfx_sundering_t2",
+      "slot": "prefix",
+      "name": "蚀抗之",
+      "group": "pierce_res",
+      "alvl": 36,
+      "sub": [
+        "orb",
+        "bow",
+        "quiver",
+        "totem",
+        "circlet",
+        "shield",
+        "sword"
+      ],
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          8,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "pfx_voidpierce_t1",
+      "slot": "prefix",
+      "name": "虚空破法之",
+      "group": "pierce_res",
+      "alvl": 75,
+      "sub": [
+        "orb",
+        "bow",
+        "quiver",
+        "totem",
+        "circlet"
+      ],
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          14,
+          22
+        ]
+      ]
+    },
+    {
+      "id": "pfx_hawk_t3",
+      "slot": "prefix",
+      "name": "穿云之",
+      "group": "arrow_pierce",
+      "alvl": 6,
+      "sub": [
+        "bow",
+        "quiver",
+        "belt",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "pierce_arrow_pct",
+          15,
+          25
+        ]
+      ]
+    },
+    {
+      "id": "pfx_valkyrie_t1",
+      "slot": "prefix",
+      "name": "女武神贯日之",
+      "group": "arrow_pierce",
+      "alvl": 62,
+      "sub": [
+        "bow",
+        "quiver",
+        "belt"
+      ],
+      "mods": [
+        [
+          "pierce_arrow_pct",
+          28,
+          40
+        ],
+        [
+          "enhanced_damage_pct",
+          35,
+          65
+        ]
+      ]
+    },
+    {
+      "id": "pfx_sturdy_t3",
+      "slot": "prefix",
+      "name": "坚固之",
+      "group": "def",
+      "alvl": 1,
+      "sub": [
+        "body_armor",
+        "helm",
+        "shield",
+        "belt",
+        "gloves",
+        "boots",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "enhanced_defense_pct",
+          45,
+          95
+        ]
+      ]
+    },
+    {
+      "id": "pfx_saintly",
+      "slot": "prefix",
+      "name": "神圣壁垒之",
+      "group": "def",
+      "alvl": 44,
+      "sub": [
+        "body_armor",
+        "helm",
+        "shield",
+        "gloves",
+        "boots",
+        "circlet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "enhanced_defense_pct",
+          120,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "pfx_cobalt",
+      "slot": "prefix",
+      "name": "深渊魔泉之",
+      "group": "mana",
+      "alvl": 18,
+      "sub": [
+        "circlet",
+        "orb",
+        "totem",
+        "helm",
+        "body_armor",
+        "shield",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "max_mana",
+          45,
+          105
+        ],
+        [
+          "mana_regen_pct",
+          12,
+          22
+        ]
+      ]
+    },
+    {
+      "id": "sfx_apprentice_t3",
+      "slot": "suffix",
+      "name": "学徒疾咏",
+      "group": "fcr",
+      "alvl": 1,
+      "sub": [
+        "circlet",
+        "orb",
+        "totem",
+        "ring",
+        "amulet",
+        "belt",
+        "gloves",
+        "shield"
+      ],
+      "mods": [
+        [
+          "faster_cast_rate",
+          10,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "sfx_magus",
+      "slot": "suffix",
+      "name": "大法师超频",
+      "group": "fcr",
+      "alvl": 42,
+      "sub": [
+        "circlet",
+        "orb",
+        "totem",
+        "amulet",
+        "belt",
+        "gloves",
+        "shield"
+      ],
+      "mods": [
+        [
+          "faster_cast_rate",
+          18,
+          25
+        ]
+      ]
+    },
+    {
+      "id": "sfx_readiness_t3",
+      "slot": "suffix",
+      "name": "迅捷拉弓",
+      "group": "ias",
+      "alvl": 1,
+      "sub": [
+        "bow",
+        "quiver",
+        "sword",
+        "mace",
+        "polearm",
+        "spear",
+        "gloves",
+        "merc_helm",
+        "merc_armor"
+      ],
+      "mods": [
+        [
+          "increased_attack_speed",
+          15,
+          22
+        ]
+      ]
+    },
+    {
+      "id": "sfx_quickness",
+      "slot": "suffix",
+      "name": "狂飙极速",
+      "group": "ias",
+      "alvl": 46,
+      "sub": [
+        "bow",
+        "quiver",
+        "sword",
+        "mace",
+        "polearm",
+        "spear",
+        "gloves",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "increased_attack_speed",
+          30,
+          45
+        ]
+      ]
+    },
+    {
+      "id": "sfx_precision_t3",
+      "slot": "suffix",
+      "name": "鹰眼洞察",
+      "group": "crit",
+      "alvl": 8,
+      "sub": [
+        "bow",
+        "quiver",
+        "orb",
+        "totem",
+        "sword",
+        "circlet",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "crit_deadly_pct",
+          10,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "sfx_annihilation_t1",
+      "slot": "suffix",
+      "name": "湮灭暴击",
+      "group": "crit",
+      "alvl": 64,
+      "sub": [
+        "bow",
+        "quiver",
+        "orb",
+        "totem",
+        "sword",
+        "circlet",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "crit_deadly_pct",
+          18,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "sfx_crushing_t2",
+      "slot": "suffix",
+      "name": "碎骨重击",
+      "group": "cb",
+      "alvl": 28,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "quiver",
+        "polearm",
+        "spear",
+        "gloves",
+        "boots",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "crushing_blow_pct",
+          12,
+          18
+        ]
+      ]
+    },
+    {
+      "id": "sfx_executioner_t1",
+      "slot": "suffix",
+      "name": "弑神压碎",
+      "group": "cb",
+      "alvl": 66,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "quiver",
+        "polearm",
+        "spear",
+        "gloves",
+        "boots",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "crushing_blow_pct",
+          20,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "sfx_carnage_t2",
+      "slot": "suffix",
+      "name": "泣血撕裂",
+      "group": "leech_ow",
+      "alvl": 20,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "quiver",
+        "polearm",
+        "spear",
+        "ring",
+        "belt",
+        "gloves",
+        "boots",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "open_wounds_chance_pct",
+          22,
+          35
+        ],
+        [
+          "life_leech_pct",
+          5,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "sfx_zephyr_frw",
+      "slot": "suffix",
+      "name": "疾风破阵",
+      "group": "mobility_frw",
+      "alvl": 16,
+      "sub": [
+        "body_armor",
+        "belt",
+        "boots",
+        "quiver",
+        "circlet",
+        "shield"
+      ],
+      "mods": [
+        [
+          "faster_run_walk",
+          25,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "sfx_hemorrhage_t1",
+      "slot": "suffix",
+      "name": "断魂血咒",
+      "group": "leech_ow",
+      "alvl": 65,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "quiver",
+        "polearm",
+        "ring",
+        "belt",
+        "gloves",
+        "boots"
+      ],
+      "mods": [
+        [
+          "open_wounds_chance_pct",
+          38,
+          55
+        ],
+        [
+          "life_leech_pct",
+          8,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "sfx_vita_t3",
+      "slot": "suffix",
+      "name": "赤血生机",
+      "group": "life",
+      "alvl": 1,
+      "sub": [
+        "body_armor",
+        "helm",
+        "shield",
+        "quiver",
+        "totem",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "max_life",
+          24,
+          48
+        ]
+      ]
+    },
+    {
+      "id": "sfx_colossus",
+      "slot": "suffix",
+      "name": "巨神不朽",
+      "group": "life",
+      "alvl": 52,
+      "sub": [
+        "body_armor",
+        "helm",
+        "shield",
+        "quiver",
+        "totem",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor"
+      ],
+      "mods": [
+        [
+          "max_life",
+          60,
+          110
+        ]
+      ]
+    },
+    {
+      "id": "sfx_ironward_t2",
+      "slot": "suffix",
+      "name": "铁壁护体",
+      "group": "pdr",
+      "alvl": 30,
+      "sub": [
+        "body_armor",
+        "shield",
+        "belt",
+        "helm",
+        "merc_armor"
+      ],
+      "mods": [
+        [
+          "damage_reduced_pct",
+          6,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "sfx_adamant_t1",
+      "slot": "suffix",
+      "name": "黑曜不灭",
+      "group": "pdr",
+      "alvl": 70,
+      "sub": [
+        "body_armor",
+        "shield",
+        "belt",
+        "merc_armor"
+      ],
+      "mods": [
+        [
+          "damage_reduced_pct",
+          11,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "sfx_balance",
+      "slot": "suffix",
+      "name": "泰山平衡",
+      "group": "fhr",
+      "alvl": 1,
+      "sub": [
+        "body_armor",
+        "helm",
+        "shield",
+        "quiver",
+        "totem",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "merc_armor"
+      ],
+      "mods": [
+        [
+          "faster_hit_recovery",
+          17,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "sfx_titan_t2",
+      "slot": "suffix",
+      "name": "泰坦神力",
+      "group": "str",
+      "alvl": 26,
+      "sub": [
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "body_armor",
+        "helm",
+        "shield",
+        "quiver",
+        "circlet"
+      ],
+      "mods": [
+        [
+          "strength",
+          15,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "sfx_atlas_t1",
+      "slot": "suffix",
+      "name": "擎天巨力",
+      "group": "str",
+      "alvl": 66,
+      "sub": [
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "body_armor",
+        "shield"
+      ],
+      "mods": [
+        [
+          "strength",
+          28,
+          42
+        ]
+      ]
+    },
+    {
+      "id": "sfx_luck_t3",
+      "slot": "suffix",
+      "name": "寻宝猎奇",
+      "group": "mf",
+      "alvl": 5,
+      "sub": [
+        "circlet",
+        "helm",
+        "body_armor",
+        "shield",
+        "quiver",
+        "totem",
+        "orb",
+        "ring",
+        "amulet",
+        "belt",
+        "gloves",
+        "boots"
+      ],
+      "mods": [
+        [
+          "magic_find",
+          15,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "sfx_fortune",
+      "slot": "suffix",
+      "name": "贪婪圣杯",
+      "group": "mf",
+      "alvl": 45,
+      "sub": [
+        "circlet",
+        "helm",
+        "body_armor",
+        "shield",
+        "quiver",
+        "totem",
+        "orb",
+        "ring",
+        "amulet",
+        "gloves",
+        "boots"
+      ],
+      "mods": [
+        [
+          "magic_find",
+          28,
+          45
+        ]
+      ]
+    },
+    {
+      "id": "pfx_overclock_t1",
+      "slot": "prefix",
+      "name": "星轨超频之",
+      "group": "overclock",
+      "alvl": 28,
+      "sub": [
+        "orb",
+        "totem",
+        "circlet",
+        "amulet",
+        "ring",
+        "gloves"
+      ],
+      "mods": [
+        [
+          "arcane_overclock_pct",
+          16,
+          30
+        ]
+      ]
+    },
+    {
+      "id": "pfx_bloodfury_t1",
+      "slot": "prefix",
+      "name": "沸血舍身之",
+      "group": "bloodfury",
+      "alvl": 28,
+      "sub": [
+        "sword",
+        "mace",
+        "body_armor",
+        "helm",
+        "gloves",
+        "belt",
+        "ring"
+      ],
+      "mods": [
+        [
+          "blood_fury_mult_pct",
+          18,
+          32
+        ]
+      ]
+    },
+    {
+      "id": "sfx_artifice_sync",
+      "slot": "suffix",
+      "name": "机巧共鸣",
+      "group": "martsync",
+      "alvl": 26,
+      "sub": [
+        "sword",
+        "bow",
+        "quiver",
+        "totem",
+        "gloves",
+        "circlet",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "martial_sentry_sync_pct",
+          16,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "sfx_cross_haste",
+      "slot": "suffix",
+      "name": "跨界律动",
+      "group": "crosscdr",
+      "alvl": 24,
+      "sub": [
+        "ring",
+        "amulet",
+        "belt",
+        "boots",
+        "circlet",
+        "totem",
+        "quiver"
+      ],
+      "mods": [
+        [
+          "cross_skill_cdr_pct",
+          15,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "pfx_ruby_t3",
+      "slot": "prefix",
+      "name": "赤红辟火之",
+      "group": "f_res",
+      "alvl": 4,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "fire_resist",
+          16,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "pfx_ruby_t1",
+      "slot": "prefix",
+      "name": "炽炎红玉之",
+      "group": "f_res",
+      "alvl": 42,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "fire_resist",
+          28,
+          44
+        ]
+      ]
+    },
+    {
+      "id": "pfx_amber_t3",
+      "slot": "prefix",
+      "name": "琥珀避雷之",
+      "group": "l_res",
+      "alvl": 4,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "lightning_resist",
+          16,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "pfx_amber_t1",
+      "slot": "prefix",
+      "name": "天穹雷珀之",
+      "group": "l_res",
+      "alvl": 42,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "lightning_resist",
+          28,
+          44
+        ]
+      ]
+    },
+    {
+      "id": "pfx_sapphire_t3",
+      "slot": "prefix",
+      "name": "苍蓝御寒之",
+      "group": "c_res",
+      "alvl": 4,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "cold_resist",
+          16,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "pfx_sapphire_t1",
+      "slot": "prefix",
+      "name": "极北蓝玉之",
+      "group": "c_res",
+      "alvl": 42,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "merc_armor",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "cold_resist",
+          28,
+          44
+        ]
+      ]
+    },
+    {
+      "id": "pfx_emerald_t2",
+      "slot": "prefix",
+      "name": "翠玉净毒之",
+      "group": "p_res",
+      "alvl": 14,
+      "sub": [
+        "shield",
+        "quiver",
+        "totem",
+        "body_armor",
+        "helm",
+        "circlet",
+        "belt",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "poison_resist",
+          22,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "sfx_dex_t3",
+      "slot": "suffix",
+      "name": "灵猫身法",
+      "group": "dex",
+      "alvl": 3,
+      "sub": [
+        "bow",
+        "quiver",
+        "sword",
+        "shield",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "circlet",
+        "belt"
+      ],
+      "mods": [
+        [
+          "dexterity",
+          9,
+          17
+        ]
+      ]
+    },
+    {
+      "id": "sfx_dex_t2",
+      "slot": "suffix",
+      "name": "猎鹰精准",
+      "group": "dex",
+      "alvl": 30,
+      "sub": [
+        "bow",
+        "quiver",
+        "sword",
+        "shield",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "circlet"
+      ],
+      "mods": [
+        [
+          "dexterity",
+          18,
+          28
+        ]
+      ]
+    },
+    {
+      "id": "sfx_dex_t1",
+      "slot": "suffix",
+      "name": "幻影剑圣",
+      "group": "dex",
+      "alvl": 62,
+      "sub": [
+        "bow",
+        "quiver",
+        "sword",
+        "shield",
+        "gloves",
+        "boots",
+        "ring",
+        "amulet",
+        "circlet"
+      ],
+      "mods": [
+        [
+          "dexterity",
+          29,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "sfx_ene_t3",
+      "slot": "suffix",
+      "name": "冥思灵泉",
+      "group": "ene",
+      "alvl": 3,
+      "sub": [
+        "orb",
+        "totem",
+        "circlet",
+        "helm",
+        "shield",
+        "ring",
+        "amulet",
+        "belt",
+        "body_armor"
+      ],
+      "mods": [
+        [
+          "energy",
+          10,
+          19
+        ]
+      ]
+    },
+    {
+      "id": "sfx_ene_t2",
+      "slot": "suffix",
+      "name": "星象秘识",
+      "group": "ene",
+      "alvl": 32,
+      "sub": [
+        "orb",
+        "totem",
+        "circlet",
+        "helm",
+        "shield",
+        "ring",
+        "amulet",
+        "belt"
+      ],
+      "mods": [
+        [
+          "energy",
+          20,
+          31
+        ]
+      ]
+    },
+    {
+      "id": "sfx_ene_t1",
+      "slot": "suffix",
+      "name": "赫拉迪姆先知",
+      "group": "ene",
+      "alvl": 64,
+      "sub": [
+        "orb",
+        "totem",
+        "circlet",
+        "shield",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "energy",
+          32,
+          44
+        ]
+      ]
+    },
+    {
+      "id": "sfx_vit_t2",
+      "slot": "suffix",
+      "name": "蛮牛体魄",
+      "group": "vit",
+      "alvl": 18,
+      "sub": [
+        "body_armor",
+        "shield",
+        "helm",
+        "belt",
+        "boots",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "vitality",
+          12,
+          22
+        ]
+      ]
+    },
+    {
+      "id": "sfx_vit_t1",
+      "slot": "suffix",
+      "name": "远古血脉",
+      "group": "vit",
+      "alvl": 56,
+      "sub": [
+        "body_armor",
+        "shield",
+        "helm",
+        "belt",
+        "ring",
+        "amulet"
+      ],
+      "mods": [
+        [
+          "vitality",
+          23,
+          36
+        ]
+      ]
+    },
+    {
+      "id": "sfx_zodiac_t1",
+      "slot": "suffix",
+      "name": "黄道万象",
+      "group": "all_attr",
+      "alvl": 58,
+      "sub": [
+        "ring",
+        "amulet",
+        "circlet",
+        "shield",
+        "totem",
+        "quiver"
+      ],
+      "mods": [
+        [
+          "strength",
+          8,
+          15
+        ],
+        [
+          "dexterity",
+          8,
+          15
+        ],
+        [
+          "vitality",
+          8,
+          15
+        ],
+        [
+          "energy",
+          8,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "sfx_deflect_t3",
+      "slot": "suffix",
+      "name": "偏折格挡",
+      "group": "blk",
+      "alvl": 6,
+      "sub": [
+        "shield"
+      ],
+      "mods": [
+        [
+          "shield_block_bonus_pct",
+          12,
+          18
+        ],
+        [
+          "faster_hit_recovery",
+          10,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "sfx_deflect_t1",
+      "slot": "suffix",
+      "name": "圣堂不破壁垒",
+      "group": "blk",
+      "alvl": 44,
+      "sub": [
+        "shield"
+      ],
+      "mods": [
+        [
+          "shield_block_bonus_pct",
+          20,
+          30
+        ],
+        [
+          "faster_hit_recovery",
+          18,
+          25
+        ]
+      ]
+    },
+    {
+      "id": "sfx_thawing_cbf",
+      "slot": "suffix",
+      "name": "极昼破冰",
+      "group": "cbf",
+      "alvl": 34,
+      "sub": [
+        "shield",
+        "belt",
+        "boots",
+        "ring",
+        "circlet",
+        "body_armor"
+      ],
+      "mods": [
+        [
+          "cannot_be_frozen",
+          1,
+          1
+        ],
+        [
+          "cold_resist",
+          15,
+          25
+        ]
+      ]
+    },
+    {
+      "id": "pfx_king_ed_ar",
+      "slot": "prefix",
+      "name": "暴君破军之",
+      "group": "ed_crit",
+      "alvl": 38,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "polearm",
+        "spear",
+        "quiver"
+      ],
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          65,
+          125
+        ],
+        [
+          "crit_deadly_pct",
+          8,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "pfx_lich_caster",
+      "slot": "prefix",
+      "name": "巫王秘咒之",
+      "group": "caster_hyb",
+      "alvl": 48,
+      "sub": [
+        "orb",
+        "totem",
+        "circlet",
+        "amulet",
+        "shield"
+      ],
+      "mods": [
+        [
+          "faster_cast_rate",
+          10,
+          15
+        ],
+        [
+          "max_mana",
+          40,
+          80
+        ]
+      ]
+    },
+    {
+      "id": "pfx_iron_fortress",
+      "slot": "prefix",
+      "name": "钢铁圣堡之",
+      "group": "def_life",
+      "alvl": 34,
+      "sub": [
+        "shield",
+        "body_armor",
+        "helm",
+        "belt",
+        "merc_armor"
+      ],
+      "mods": [
+        [
+          "enhanced_defense_pct",
+          75,
+          135
+        ],
+        [
+          "flat_defense",
+          35,
+          85
+        ]
+      ]
+    },
+    {
+      "id": "pfx_hunter_greed",
+      "slot": "prefix",
+      "name": "吉运秘宝之",
+      "group": "mf_pfx",
+      "alvl": 16,
+      "sub": [
+        "ring",
+        "amulet",
+        "circlet",
+        "helm",
+        "boots",
+        "gloves",
+        "shield"
+      ],
+      "mods": [
+        [
+          "magic_find",
+          14,
+          28
+        ],
+        [
+          "all_resistances",
+          5,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "sfx_slayer_bleed",
+      "slot": "suffix",
+      "name": "屠魔断筋",
+      "group": "ias_ow",
+      "alvl": 35,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "quiver",
+        "gloves",
+        "polearm"
+      ],
+      "mods": [
+        [
+          "increased_attack_speed",
+          12,
+          20
+        ],
+        [
+          "open_wounds_chance_pct",
+          18,
+          30
+        ]
+      ]
+    },
+    {
+      "id": "sfx_vampire_sustain",
+      "slot": "suffix",
+      "name": "鲜血汲取",
+      "group": "sustain_hyb",
+      "alvl": 15,
+      "sub": [
+        "sword",
+        "mace",
+        "bow",
+        "ring",
+        "gloves",
+        "belt",
+        "merc_helm"
+      ],
+      "mods": [
+        [
+          "life_leech_pct",
+          4,
+          8
+        ],
+        [
+          "max_life",
+          20,
+          42
+        ]
+      ]
+    },
+    {
+      "id": "sfx_archmage_flow",
+      "slot": "suffix",
+      "name": "奥术潮汐",
+      "group": "mana_flow",
+      "alvl": 14,
+      "sub": [
+        "orb",
+        "totem",
+        "shield",
+        "ring",
+        "amulet",
+        "circlet",
+        "belt"
+      ],
+      "mods": [
+        [
+          "mana_regen_pct",
+          18,
+          32
+        ],
+        [
+          "faster_cast_rate",
+          6,
+          10
+        ]
+      ]
+    }
+  ],
+  "ATLAS_NODES": [
+    {
+      "id": "at_tz_surge",
+      "name": "恐怖浪潮",
+      "maxRank": 3,
+      "desc": "每级使所有恐怖地带怪物等级 +2，暗金获得 LP 传奇潜能概率 +25%"
+    },
+    {
+      "id": "at_rune_echo",
+      "name": "高塔符文共鸣",
+      "maxRank": 3,
+      "desc": "每级使符文掉落率提升 35%，但怪物攻击速度 +12%"
+    },
+    {
+      "id": "at_worldstone",
+      "name": "世界之石裂隙",
+      "maxRank": 2,
+      "desc": "每级使精英金怪额外有 22% 概率掉落【世界之石碎片】"
+    },
+    {
+      "id": "at_pack_size",
+      "name": "地狱群落倍增",
+      "maxRank": 2,
+      "desc": "每级等效组队人数系数 +2（大幅压低 NoDrop 空掉率）"
+    }
+  ],
+  "DIFFICULTY_TIERS": {
+    "normal": {
+      "id": "normal",
+      "name": "普通",
+      "fullLabel": "普通 (Normal)",
+      "lvlBase": 4,
+      "lvlStep": 2,
+      "resPenalty": 0,
+      "resOffsetFromHellBase": 60,
+      "hpMult": 0.052,
+      "dmgMult": 0.24,
+      "eliteLightRes": 42,
+      "bossLightRes": 50,
+      "maxRuneOrder": 12,
+      "allowUberKeys": false,
+      "allowSunderDrop": false,
+      "titleReward": "屠魔先驱 (Slayer)",
+      "pillActiveCls": "bg-emerald-950 border-emerald-400 text-emerald-100 font-bold",
+      "pillIdleCls": "bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300"
+    },
+    "nightmare": {
+      "id": "nightmare",
+      "name": "噩梦",
+      "fullLabel": "噩梦 (Nightmare)",
+      "lvlBase": 36,
+      "lvlStep": 2,
+      "resPenalty": 40,
+      "resOffsetFromHellBase": 25,
+      "hpMult": 0.22,
+      "dmgMult": 0.58,
+      "eliteLightRes": 78,
+      "bossLightRes": 85,
+      "maxRuneOrder": 21,
+      "allowUberKeys": false,
+      "allowSunderDrop": false,
+      "titleReward": "庇护所冠军 (Champion)",
+      "pillActiveCls": "bg-amber-950 border-amber-400 text-amber-100 font-bold",
+      "pillIdleCls": "bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300"
+    },
+    "hell": {
+      "id": "hell",
+      "name": "地狱",
+      "fullLabel": "地狱 (Hell)",
+      "lvlBase": 84,
+      "lvlStep": 1,
+      "resPenalty": 100,
+      "resOffsetFromHellBase": 0,
+      "hpMult": 1,
+      "dmgMult": 1,
+      "eliteLightRes": 112,
+      "bossLightRes": 115,
+      "maxRuneOrder": 33,
+      "allowUberKeys": true,
+      "allowSunderDrop": true,
+      "titleReward": "庇护所大宗师 (Guardian)",
+      "pillActiveCls": "bg-red-950 border-red-400 text-red-100 font-bold",
+      "pillIdleCls": "bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300"
+    }
+  },
+  "WAYPOINT_HUNT_ZONES": [
+    {
+      "id": "wp_a1_countess",
+      "act": 1,
+      "depth": 2,
+      "type": "rune",
+      "name": "遗忘高塔 · 女伯爵",
+      "tag": "符文×2 / 恐惧钥",
+      "mod": "高塔第五层符文密室 · 符文爆率倍增 · 地狱产恐惧之钥"
+    },
+    {
+      "id": "wp_a1_andariel",
+      "act": 1,
+      "depth": 3,
+      "type": "boss",
+      "name": "地下墓穴 · 安达利尔",
+      "tag": "首饰暗金 / 扭曲精华",
+      "mod": "修道院底层魔神 · 火抗-50%弱点 · 地狱产扭曲精华"
+    },
+    {
+      "id": "wp_a2_tunnels",
+      "act": 2,
+      "depth": 5,
+      "type": "tz",
+      "name": "古代通道 · 85墓穴",
+      "tag": "高阶底材 / 无冰免",
+      "mod": "遗失古城地下密道 · 高密度精英群 · 专产多孔底材"
+    },
+    {
+      "id": "wp_a2_arcane",
+      "act": 2,
+      "depth": 6,
+      "type": "rune",
+      "name": "神秘避难所 · 召唤者",
+      "tag": "符文 / 憎恨钥",
+      "mod": "虚空星图四向回廊 · 赫拉森幻象 · 地狱产憎恨之钥"
+    },
+    {
+      "id": "wp_a2_duriel",
+      "act": 2,
+      "depth": 6,
+      "type": "boss",
+      "name": "塔·拉夏古墓 · 督瑞尔",
+      "tag": "圣甲虫暗金 / 充能精华",
+      "mod": "真实古墓密室 · 圣冰光环重装冲击 · 地狱产充能精华"
+    },
+    {
+      "id": "wp_a3_travincal",
+      "act": 3,
+      "depth": 8,
+      "type": "rune",
+      "name": "崔凡克 · 高阶议会",
+      "tag": "高符 / 海量金币",
+      "mod": "撒卡兰姆评议会祭坛 · 高号符文与赌博金币圣地"
+    },
+    {
+      "id": "wp_a3_mephisto",
+      "act": 3,
+      "depth": 9,
+      "type": "boss",
+      "name": "憎恨囚牢 · 墨菲斯托",
+      "tag": "军帽 / 海蛇皮 / 技能腰",
+      "mod": "憎恨三层冥河暗金宝库 · 经典日用暗金核心产地"
+    },
+    {
+      "id": "wp_a4_river",
+      "act": 4,
+      "depth": 11,
+      "type": "rune",
+      "name": "火焰之河 · 地狱熔炉",
+      "tag": "高符 / 世界之石",
+      "mod": "地狱铁砧熔岩裂隙 · 高号符文与世界之石碎片共鸣"
+    },
+    {
+      "id": "wp_a4_diablo",
+      "act": 4,
+      "depth": 12,
+      "type": "boss",
+      "name": "混沌避难所 · 迪亚波罗",
+      "tag": "TC87暗金 / 燃烧精华",
+      "mod": "五封印核心圣殿 · 高阶暗金绿装 · 地狱产燃烧精华"
+    },
+    {
+      "id": "wp_a5_nihlathak",
+      "act": 5,
+      "depth": 14,
+      "type": "elite",
+      "name": "痛苦之厅 · 尼拉塞克",
+      "tag": "毁灭钥 / 高ilvl板",
+      "mod": "塞斯切隆神殿底层 · 地狱产毁灭之钥与高阶技能大板"
+    },
+    {
+      "id": "wp_a5_worldstone",
+      "act": 5,
+      "depth": 14,
+      "type": "tz",
+      "name": "世界之石要塞 · 王座",
+      "tag": "TC87底材 / 冲99级",
+      "mod": "毁灭王座前厅 · 五小队高经验精英潮 · 冲级圣地"
+    },
+    {
+      "id": "wp_a5_baal",
+      "act": 5,
+      "depth": 15,
+      "type": "boss",
+      "name": "世界之石大殿 · 巴尔",
+      "tag": "全掉落池 / 腐败精华",
+      "mod": "世界之石核心 · 全TC87终局掉落池 · 地狱产腐败精华"
+    }
+  ]
+}

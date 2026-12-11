@@ -1,0 +1,414 @@
+{
+  "HORADRIC_JEWELS": [
+    {
+      "id": "jwl_rainbow_facet",
+      "name": "5/5 彩虹刻面 (通用棱光珠)",
+      "short": "❖5/5通用刻面",
+      "tier": "unique",
+      "cls": "q-unique",
+      "desc": "-5% 敌方抗性 · +5% 双专精基石谐振（全流派通用单孔毕业珠）",
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          5
+        ],
+        [
+          "keystone_synergy_pct",
+          5
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ruby_fervor",
+      "name": "40/15 红白狂热宝珠",
+      "short": "❖40ED/15IAS",
+      "tier": "unique",
+      "cls": "text-rose-300",
+      "desc": "+40% 增强伤害(ED) · +15% 攻击速度(IAS)（风之力/物理头甲单孔神珠）",
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          40
+        ],
+        [
+          "increased_attack_speed",
+          15
+        ]
+      ]
+    },
+    {
+      "id": "jwl_scintillating",
+      "name": "15/7 翠绿棱镜宝珠",
+      "short": "❖15全抗/7FHR",
+      "tier": "rare",
+      "cls": "text-emerald-300",
+      "desc": "+15% 所有抗性 · +7% 快速打击恢复(FHR)（抵消破免板惩罚与硬核保命首选）",
+      "mods": [
+        [
+          "all_resistances",
+          15
+        ],
+        [
+          "faster_hit_recovery",
+          7
+        ]
+      ]
+    },
+    {
+      "id": "jwl_primal_pack",
+      "name": "30/10 荒古兽魂宝珠",
+      "short": "❖30召唤/10暴",
+      "tier": "rare",
+      "cls": "text-amber-300",
+      "desc": "+30% 召唤兽群统御 · +10% 致命双倍暴击（狼头/军帽/死灵副手首选）",
+      "mods": [
+        [
+          "summon_pack_power_pct",
+          30
+        ],
+        [
+          "crit_deadly_pct",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "jwl_facet_lightning",
+      "name": "5/5 雷霆彩虹刻面 (电死珠)",
+      "short": "⚡5/5雷刻面",
+      "tier": "unique",
+      "cls": "text-sky-300",
+      "desc": "-6% 敌方抗性 · +6% 奥术超频 · 击杀18%引爆雷霆风暴链（电法/雷标首选）",
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          6
+        ],
+        [
+          "arcane_overclock_pct",
+          6
+        ],
+        [
+          "proc_chain_lightning_on_kill",
+          18
+        ]
+      ]
+    },
+    {
+      "id": "jwl_facet_blizzard",
+      "name": "5/5 极寒彩虹刻面 (冰升珠)",
+      "short": "❄️5/5冰刻面",
+      "tier": "unique",
+      "cls": "text-cyan-300",
+      "desc": "-6% 敌方抗性 · +6% 基石谐振 · 施法/命中14%迸发极寒冰封球（冰火法/风德首选）",
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          6
+        ],
+        [
+          "keystone_synergy_pct",
+          6
+        ],
+        [
+          "proc_frozen_orb_on_cast",
+          14
+        ]
+      ]
+    },
+    {
+      "id": "jwl_facet_meteor",
+      "name": "5/5 烈焰彩虹刻面 (火陨珠)",
+      "short": "☄️5/5火刻面",
+      "tier": "unique",
+      "cls": "text-orange-300",
+      "desc": "-6% 敌方抗性 · +6% 奥术超频 · 施法/命中14%召唤九天陨石火雨（陨火/火陷阱首选）",
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          6
+        ],
+        [
+          "arcane_overclock_pct",
+          6
+        ],
+        [
+          "proc_meteor_on_cast",
+          14
+        ]
+      ]
+    },
+    {
+      "id": "jwl_facet_venom",
+      "name": "5/5 蚀骨彩虹刻面 (毒爆珠)",
+      "short": "☣️5/5毒刻面",
+      "tier": "unique",
+      "cls": "text-lime-300",
+      "desc": "-6% 敌方抗性 · +6% 武学构装共鸣 · 击杀22%爆发剧毒新星（毒死灵/刺客首选）",
+      "mods": [
+        [
+          "enemy_light_res_pierce",
+          6
+        ],
+        [
+          "martial_sentry_sync_pct",
+          6
+        ],
+        [
+          "proc_poison_nova_on_kill",
+          22
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_elemental_overload",
+      "name": "★基石宝珠·元素超载",
+      "short": "★基石·元素超载",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "暴击倍率锁定1.0×，但元素与纯魔总伤独立×1.38且-10%敌抗（免堆暴击法系/陷阱质变核）",
+      "mods": [
+        [
+          "ks_elem_overload",
+          1
+        ],
+        [
+          "enemy_light_res_pierce",
+          10
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_mind_over_matter",
+      "name": "★基石宝珠·心灵昇华",
+      "short": "★基石·心灵昇华",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "所受伤害28%优先由法力抵消(1法力抵1.6伤) · +18精力 · +25%回蓝（高精力冥思坦克核）",
+      "mods": [
+        [
+          "ks_mind_over_matter",
+          28
+        ],
+        [
+          "energy",
+          18
+        ],
+        [
+          "mana_regen_pct",
+          25
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_mosaic_zen",
+      "name": "★基石宝珠·无相聚气",
+      "short": "★基石·无相聚气",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "终结技释放时50%概率不消耗聚气球/超载层数 · +15%IAS · +15%FCR（武学/哨卫/超频连爆核）",
+      "mods": [
+        [
+          "ks_charge_preserve_pct",
+          50
+        ],
+        [
+          "increased_attack_speed",
+          15
+        ],
+        [
+          "faster_cast_rate",
+          15
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_blood_magic",
+      "name": "★基石宝珠·血肉祭礼",
+      "short": "★基石·血肉祭礼",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "技能零法力消耗(改燃2%当前生命) · +32%沸血狂怒 · +6%吸血 · +85生命（无视烧蓝狂战核）",
+      "mods": [
+        [
+          "ks_blood_magic",
+          1
+        ],
+        [
+          "blood_fury_mult_pct",
+          32
+        ],
+        [
+          "life_leech_pct",
+          6
+        ],
+        [
+          "max_life",
+          85
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_lone_wolf",
+      "name": "★基石宝珠·授印同心",
+      "short": "★基石·授印同心",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "契约随从全伤害×1.65、攻速+25%、物免+12%，并共享主角诅咒与撕裂（米山/蛮卫主C大哥流）",
+      "mods": [
+        [
+          "ks_merc_bond",
+          1
+        ],
+        [
+          "summon_pack_power_pct",
+          25
+        ]
+      ]
+    },
+    {
+      "id": "jwl_ks_iron_reflex",
+      "name": "★基石宝珠·铁壁反震",
+      "short": "★基石·铁壁反震",
+      "tier": "keystone",
+      "cls": "q-keystone",
+      "desc": "受击或盾牌格挡45%触发神圣冲击新星反震 · +8%物免 · +12%全抗（圣盾荆棘堡垒核）",
+      "mods": [
+        [
+          "proc_holy_nova_when_struck",
+          45
+        ],
+        [
+          "damage_reduced_pct",
+          8
+        ],
+        [
+          "all_resistances",
+          12
+        ]
+      ]
+    }
+  ],
+  "RARE_JEWEL_PREFIXES": [
+    "绯红",
+    "骸骨",
+    "圣甲虫",
+    "蝮蛇",
+    "苍鹰",
+    "星界",
+    "冥河",
+    "雷鸣",
+    "黑曜",
+    "灰烬"
+  ],
+  "RARE_JEWEL_SUFFIXES": [
+    "漩涡宝珠",
+    "狂热宝珠",
+    "棱镜宝珠",
+    "鹰眼宝珠",
+    "血石宝珠",
+    "天罚宝珠",
+    "秘仪宝珠",
+    "破军宝珠"
+  ],
+  "RARE_JEWEL_AFFIX_SPECS": [
+    {
+      "group": "ed",
+      "stat": "enhanced_damage_pct",
+      "min": 24,
+      "max": 40,
+      "tagTemplate": "{v}ED"
+    },
+    {
+      "group": "flat",
+      "stat": "flat_grief_damage",
+      "min": 10,
+      "max": 20,
+      "tagTemplate": "+{v}平伤"
+    },
+    {
+      "group": "ias",
+      "stat": "increased_attack_speed",
+      "min": 12,
+      "max": 15,
+      "tagTemplate": "{v}IAS"
+    },
+    {
+      "group": "fcr",
+      "stat": "faster_cast_rate",
+      "min": 8,
+      "max": 12,
+      "tagTemplate": "{v}FCR"
+    },
+    {
+      "group": "fhr",
+      "stat": "faster_hit_recovery",
+      "min": 7,
+      "max": 10,
+      "tagTemplate": "{v}FHR"
+    },
+    {
+      "group": "res",
+      "stat": "all_resistances",
+      "min": 10,
+      "max": 15,
+      "tagTemplate": "{v}全抗"
+    },
+    {
+      "group": "pierce",
+      "stat": "enemy_light_res_pierce",
+      "min": 3,
+      "max": 5,
+      "tagTemplate": "-{v}%敌抗"
+    },
+    {
+      "group": "cb",
+      "stat": "crushing_blow_pct",
+      "min": 6,
+      "max": 10,
+      "tagTemplate": "{v}CB"
+    },
+    {
+      "group": "crit",
+      "stat": "crit_deadly_pct",
+      "min": 8,
+      "max": 14,
+      "tagTemplate": "{v}暴击"
+    },
+    {
+      "group": "str_dex",
+      "stat": "strength",
+      "min": 7,
+      "max": 12,
+      "tagTemplate": "+{v}力"
+    },
+    {
+      "group": "dex_only",
+      "stat": "dexterity",
+      "min": 7,
+      "max": 12,
+      "tagTemplate": "+{v}敏"
+    },
+    {
+      "group": "life",
+      "stat": "max_life",
+      "min": 24,
+      "max": 45,
+      "tagTemplate": "+{v}血"
+    },
+    {
+      "group": "class_syn",
+      "stat": "keystone_synergy_pct",
+      "min": 10,
+      "max": 18,
+      "tagTemplate": "{v}谐振"
+    },
+    {
+      "group": "mf",
+      "stat": "magic_find",
+      "min": 12,
+      "max": 22,
+      "tagTemplate": "{v}MF"
+    }
+  ]
+}

@@ -1,0 +1,358 @@
+/* PerpetualDusk Tri-Theme Gothic / FC 8-Bit / HD-2D Responsive Stylesheet */
+:root {
+  color-scheme: dark;
+  /* 85% 末世废墟灰烬基底色板 */
+  --ruin-obsidian: #090807;
+  --ruin-slate: #151311;
+  --ruin-slate-hi: #1e1b18;
+  --ruin-iron: #2d2721;
+  --ruin-bronze: #8e734b;
+  --ruin-ember: #c28e46;
+  --ruin-bone: #d8d0c3;
+  --ruin-ash: #948a7b;
+  /* 战利品掉落专属高辨识品质色（平时克制，出货惊艳） */
+  --d2-unique: #cbb474;
+  --d2-set: #28c766;
+  --d2-rare: #e0c35a;
+  --d2-magic: #6e98dc;
+  --d2-craft: #e87e35;
+  --d2-eth: #9da3ae;
+  --d2-corrupt: #d45252;
+  --d2-fused: #b985f0;
+}
+html {
+  font-size: 16px;
+}
+body {
+  background-color: var(--ruin-obsidian);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(126, 88, 42, 0.11), transparent 54%),
+    radial-gradient(circle at 15% 85%, rgba(68, 26, 20, 0.09), transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
+  color: var(--ruin-bone);
+  font-size: 13.5px;
+  line-height: 1.62;
+  font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  letter-spacing: 0.015em;
+}
+/* 风化碑刻仪式标题字体栈 */
+.gothic-title {
+  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  letter-spacing: 0.085em;
+  text-shadow: 0 1px 0 rgba(255, 240, 210, 0.08), 0 2px 8px rgba(0, 0, 0, 0.92);
+}
+/* 铭文等宽跳动零抖动数字栈 */
+.mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+/* 提升历史 text-[10px]/text-[11px] 可读性底线，告别刺眼微字 */
+.text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
+.text-\[11px\] { font-size: 12.25px !important; line-height: 1.5 !important; }
+/* 切角风化黑曜石石板肌理（取代现代圆润大圆角） */
+.d2-card {
+  background: linear-gradient(180deg, rgba(24, 21, 18, 0.97) 0%, rgba(13, 12, 10, 0.99) 100%);
+  border: 1px solid var(--ruin-iron);
+  border-radius: 2px !important;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 8px);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 198, 162, 0.08),
+    inset 0 0 0 1px rgba(10, 9, 8, 0.9),
+    0 10px 28px rgba(0, 0, 0, 0.72);
+}
+.d2-tooltip-box {
+  background: linear-gradient(180deg, #0d0c0a 0%, #070605 100%);
+  border: 1px solid #5a4a33;
+  border-radius: 2px !important;
+  box-shadow: inset 0 0 0 1px #1d1915, inset 0 0 28px rgba(142, 115, 75, 0.06), 0 14px 36px rgba(0, 0, 0, 0.88);
+}
+.ruin-btn {
+  background: linear-gradient(180deg, #211d19 0%, #151210 100%);
+  border: 1px solid #3a3229;
+  color: #d6cec0;
+  border-radius: 2px;
+  transition: all 0.16s ease;
+}
+.ruin-btn:hover {
+  background: linear-gradient(180deg, #2c2620 0%, #1c1815 100%);
+  border-color: #7c6441;
+  color: #f3e8d2;
+}
+.ruin-btn-ember {
+  background: linear-gradient(180deg, #3c2a17 0%, #24190e 100%);
+  border: 1px solid #8e6f42;
+  color: #f2dec0;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 170, 0.14);
+  transition: all 0.16s ease;
+}
+.ruin-btn-ember:hover {
+  background: linear-gradient(180deg, #4e361d 0%, #2f2012 100%);
+  border-color: #b89258;
+}
+.q-unique { color: var(--d2-unique); }
+.q-set { color: var(--d2-set); }
+.q-rare { color: var(--d2-rare); }
+.q-magic { color: var(--d2-magic); }
+.q-crafted, .q-rune { color: var(--d2-craft); }
+.q-normal, .q-superior, .q-low_quality { color: #dfd9ce; }
+.q-eth { color: var(--d2-eth); }
+.q-corrupt { color: var(--d2-corrupt); }
+.q-fused { color: var(--d2-fused); }
+.tz-glow {
+  border-color: rgba(168, 128, 72, 0.72);
+  box-shadow: 0 0 16px rgba(150, 102, 42, 0.18);
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #100e0c; }
+::-webkit-scrollbar-thumb { background: #3b332b; border-radius: 1px; }
+
+/* =====================================================================
+   v23 三主题全 UI 联动换肤矩阵 + 13px/1.34 紧凑等宽词缀排版 + 小窗横屏铁律
+   ===================================================================== */
+.mono-num, .d2-affix-list, .d2-tooltip-box {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+/* 锁定词缀最小字号下限 13px 与黄金紧凑行高 1.34（一屏容纳 8~12 条暗金词缀不粘连） */
+.d2-affix-list {
+  font-size: 13px !important;
+  line-height: 1.34 !important;
+  letter-spacing: 0.01em;
+}
+.d2-affix-list > div {
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+.text-\[10px\] { font-size: 12px !important; line-height: 1.35 !important; }
+.text-\[11px\] { font-size: 12.5px !important; line-height: 1.38 !important; }
+
+/* ---------------- 主题 1：纯文字哥特碑刻 (text_gothic) ----------------
+   标题：Cinzel + 思源宋体 Heavy (900) | 正文词缀：更纱黑体 / 思源等宽黑体
+   材质：#0B0B0D 纯黑微噪点 + 装备名 1px 深黑描边与 #C7B377 20% 暗金外发光 */
+html[data-ui-theme="text_gothic"] {
+  --ruin-obsidian: #0B0B0D;
+  --ruin-slate: #121216;
+  --ruin-iron: #2b2930;
+  --ruin-bone: #dedad2;
+  --d2-unique: #C7B377;
+}
+html[data-ui-theme="text_gothic"] body {
+  background-color: #0B0B0D;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(199, 179, 119, 0.07), transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  font-family: "Sarasa Mono SC", "Sarasa Gothic SC", "Noto Sans Mono CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+html[data-ui-theme="text_gothic"] .gothic-title {
+  font-family: "Cinzel", "Noto Serif SC", "Source Han Serif SC", serif;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 10px rgba(199, 179, 119, 0.24);
+}
+html[data-ui-theme="text_gothic"] .q-unique,
+html[data-ui-theme="text_gothic"] .q-set,
+html[data-ui-theme="text_gothic"] .q-rare {
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 8px rgba(199, 179, 119, 0.20);
+}
+html[data-ui-theme="text_gothic"] .d2-affix-list,
+html[data-ui-theme="text_gothic"] .mono-num {
+  font-family: "JetBrains Mono", "Sarasa Mono SC", "Noto Sans SC", monospace;
+}
+html[data-ui-theme="text_gothic"] #hd2dVignetteOverlay {
+  display: none !important;
+}
+
+/* ---------------- 主题 2：FC 8-Bit 红白机像素 (fc_8bit) ----------------
+   标题/跳字：Press Start 2P + Fusion Pixel 12px (严格 12px / 24px 整数倍)
+   正文词缀：Fusion Pixel 12px Monospaced SC | 材质：NES 双线像素白金框 + 高饱和复古色盘 */
+html[data-ui-theme="fc_8bit"] {
+  --ruin-obsidian: #000000;
+  --ruin-slate: #06060c;
+  --ruin-iron: #f0f0e8;
+  --ruin-bone: #f8f8f2;
+  --d2-unique: #ffd84d;
+  --d2-set: #38ff6c;
+  --d2-rare: #fff033;
+  --d2-magic: #58adff;
+  --d2-craft: #ff8c24;
+  --d2-corrupt: #ff3b3b;
+  --d2-fused: #df6eff;
+}
+html[data-ui-theme="fc_8bit"] body {
+  background-color: #000000 !important;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) !important;
+  background-size: 12px 12px !important;
+  font-family: "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", monospace !important;
+  font-size: 12px !important;
+  line-height: 16px !important;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+}
+html[data-ui-theme="fc_8bit"] *,
+html[data-ui-theme="fc_8bit"] .text-xs,
+html[data-ui-theme="fc_8bit"] .text-sm,
+html[data-ui-theme="fc_8bit"] .text-\[10px\],
+html[data-ui-theme="fc_8bit"] .text-\[11px\],
+html[data-ui-theme="fc_8bit"] .d2-affix-list {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  font-size: 12px !important;
+  line-height: 16px !important;
+}
+html[data-ui-theme="fc_8bit"] .text-base,
+html[data-ui-theme="fc_8bit"] .text-lg {
+  font-size: 12px !important;
+  line-height: 18px !important;
+  letter-spacing: 0.04em;
+}
+html[data-ui-theme="fc_8bit"] .gothic-title {
+  font-family: "Press Start 2P", "Fusion Pixel 12px Proportional SC", monospace !important;
+  letter-spacing: 0.04em;
+  text-shadow: 2px 2px 0 #000000 !important;
+}
+html[data-ui-theme="fc_8bit"] .mono-num,
+html[data-ui-theme="fc_8bit"] .d2-affix-list {
+  font-family: "Fusion Pixel 12px Monospaced SC", "Fusion Pixel 12px Proportional SC", monospace !important;
+}
+html[data-ui-theme="fc_8bit"] .d2-card,
+html[data-ui-theme="fc_8bit"] .d2-tooltip-box {
+  background: #04060e !important;
+  clip-path: none !important;
+  border: 2px solid #f2f2ea !important;
+  box-shadow: inset 0 0 0 2px #000000, inset 0 0 0 4px #9a8452, 4px 4px 0 #000000 !important;
+}
+html[data-ui-theme="fc_8bit"] .ruin-btn {
+  background: #0e1324 !important;
+  border: 2px solid #9aa4bf !important;
+  color: #f8f8f2 !important;
+  box-shadow: 2px 2px 0 #000 !important;
+  transition: none !important;
+}
+html[data-ui-theme="fc_8bit"] .ruin-btn-ember {
+  background: #472408 !important;
+  border: 2px solid #ffd84d !important;
+  color: #fff6cc !important;
+  box-shadow: 2px 2px 0 #000 !important;
+  transition: none !important;
+}
+html[data-ui-theme="fc_8bit"] button:active {
+  transform: translate(1px, 1px);
+}
+html[data-ui-theme="fc_8bit"] #hd2dVignetteOverlay {
+  display: none !important;
+}
+
+/* ---------------- 主题 3：八方风 HD-2D 羊皮纸剧场 (hd2d_diorama) ----------------
+   标题：Cormorant Garamond + 霞鹜文楷 Bold | 正文：思源宋体 SemiBold 暖白羊皮纸底
+   材质：羊皮纸微纹理 + 全屏四周暗角 Vignette + 关键剧情打字机渐显横幅 */
+html[data-ui-theme="hd2d_diorama"] {
+  --ruin-obsidian: #100c09;
+  --ruin-slate: #19130e;
+  --ruin-iron: #463727;
+  --ruin-bone: #eae0cc;
+  --d2-unique: #dfbe78;
+}
+html[data-ui-theme="hd2d_diorama"] body {
+  background-color: #100c09;
+  background-image:
+    radial-gradient(ellipse at 50% 8%, rgba(212, 162, 89, 0.16), transparent 58%),
+    radial-gradient(circle at 82% 80%, rgba(124, 77, 36, 0.12), transparent 50%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.048' fill='%23d8be94'/%3E%3C/svg%3E");
+  font-family: "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  font-weight: 500;
+  color: #eae0cc;
+}
+html[data-ui-theme="hd2d_diorama"] .gothic-title {
+  font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "LXGW WenKai", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 18px rgba(196, 160, 98, 0.16);
+}
+html[data-ui-theme="hd2d_diorama"] .mono-num {
+  font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "Palatino Linotype", Georgia, "Noto Serif CJK SC", "Noto Serif SC", serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+html[data-ui-theme="hd2d_diorama"] .d2-card {
+  background: linear-gradient(180deg, rgba(31, 24, 18, 0.96) 0%, rgba(18, 14, 10, 0.98) 100%);
+  border: 1px solid #57442f;
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 204, 155, 0.11),
+    inset 0 0 32px rgba(68, 44, 20, 0.28),
+    0 14px 34px rgba(0, 0, 0, 0.78);
+}
+html[data-ui-theme="hd2d_diorama"] .d2-tooltip-box {
+  background: linear-gradient(180deg, #18120d 0%, #0e0a07 100%);
+  border: 1px solid #7c603d;
+  box-shadow: inset 0 0 0 1px rgba(236, 207, 157, 0.14), inset 0 0 36px rgba(158, 118, 62, 0.11), 0 16px 40px rgba(0, 0, 0, 0.88);
+}
+html[data-ui-theme="hd2d_diorama"] .d2-affix-list {
+  font-family: "EB Garamond", "Cormorant Garamond", "Cinzel", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+#hd2dVignetteOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  background: radial-gradient(ellipse at 50% 46%, transparent 56%, rgba(4, 3, 2, 0.62) 100%);
+  transition: opacity 0.35s ease;
+}
+.narrative-scroll-fade {
+  animation: hd2dScrollReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes hd2dScrollReveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------------- PC小窗口与移动端横屏适配铁律 ---------------- */
+@media (max-height: 580px) and (orientation: landscape) {
+  header > div { min-height: 42px !important; padding-top: 3px !important; padding-bottom: 3px !important; }
+  #stageRenderCanvas { height: 148px !important; }
+  #combatLogList { height: 112px !important; }
+  .d2-card { padding: 0.6rem !important; }
+  .d2-tooltip-box { padding: 0.65rem !important; min-height: 180px !important; }
+  #inventoryItemsGrid { max-height: 210px !important; }
+}
+
+/* v53: T0 圣杯出货异象边缘脉冲框、降临横幅与符语共鸣铭刻仪式（纯文字/8-Bit/HD-2D 三态通用） */
+.q-keystone { color: #f0abfc; text-shadow: 0 0 8px rgba(217, 70, 239, 0.35); }
+@keyframes t0EdgePulseAnim {
+  0%   { opacity: 0; transform: scale(1.01); }
+  18%  { opacity: 1; transform: scale(1.0); }
+  65%  { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+@keyframes t0BannerSlideIn {
+  0%   { opacity: 0; transform: translate(-50%, -14px) scale(0.96); }
+  14%  { opacity: 1; transform: translate(-50%, 0) scale(1.0); }
+  84%  { opacity: 1; transform: translate(-50%, 0) scale(1.0); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.98); }
+}
+@keyframes runeStarIgnite {
+  0%   { opacity: 0.15; transform: scale(0.78); filter: brightness(0.7); }
+  60%  { opacity: 1; transform: scale(1.14); filter: brightness(1.45); }
+  100% { opacity: 1; transform: scale(1.0); filter: brightness(1.08); }
+}
+.t0-edge-pulse-gold {
+  box-shadow: inset 0 0 54px rgba(212, 175, 55, 0.48), inset 0 0 16px rgba(254, 240, 138, 0.42);
+  animation: t0EdgePulseAnim 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.t0-edge-pulse-rune {
+  box-shadow: inset 0 0 58px rgba(234, 122, 46, 0.54), inset 0 0 18px rgba(253, 186, 116, 0.46);
+  animation: t0EdgePulseAnim 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.t0-edge-pulse-keystone {
+  box-shadow: inset 0 0 58px rgba(192, 38, 211, 0.50), inset 0 0 18px rgba(244, 114, 182, 0.42);
+  animation: t0EdgePulseAnim 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.t0-drop-banner-anim {
+  animation: t0BannerSlideIn 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.forge-rune-chip-lit {
+  animation: runeStarIgnite 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

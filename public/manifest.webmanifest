@@ -1,0 +1,9 @@
+{
+  "name": "庇护所编年史 (PerpetualDusk)",
+  "short_name": "庇护所编年史",
+  "description": "暗黑破坏神2风格 25fps 定点帧双专精肉鸽挂机 RPG",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090807",
+  "theme_color": "#0c0b09"
+}

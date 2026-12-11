@@ -1,0 +1,2456 @@
+{
+  "SET_ITEMS": [
+    {
+      "id": "set_tal_orb",
+      "setId": "tal_rasha",
+      "branchTag": "主手法球分支",
+      "name": "塔·拉夏的警惕之眼",
+      "baseId": "oculus_base",
+      "qlvl": 65,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "sorceress_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          20,
+          20
+        ],
+        [
+          "max_life",
+          57,
+          57
+        ],
+        [
+          "max_mana",
+          77,
+          77
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +1所有技能 · -15%敌人抗性穿透",
+          "stats": [
+            [
+              "all_skills",
+              1
+            ],
+            [
+              "enemy_light_res_pierce",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_tal_tome",
+      "setId": "tal_rasha",
+      "branchTag": "副手秘典分支",
+      "name": "塔·拉夏的星陨秘典",
+      "baseId": "horadric_astrolabe",
+      "qlvl": 72,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "sorceress_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          25,
+          25
+        ],
+        [
+          "enemy_light_res_pierce",
+          14,
+          14
+        ],
+        [
+          "proc_meteor_on_cast",
+          18,
+          18
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +24% 奥术超频增幅",
+          "stats": [
+            [
+              "arcane_overclock_pct",
+              24
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_tal_helm",
+      "setId": "tal_rasha",
+      "name": "塔·拉夏的赫拉迪克纹章",
+      "baseId": "shako_base",
+      "qlvl": 66,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "life_leech_pct",
+          10,
+          10
+        ],
+        [
+          "all_resistances",
+          15,
+          15
+        ],
+        [
+          "max_life",
+          60,
+          60
+        ],
+        [
+          "max_mana",
+          30,
+          30
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_tal_armor",
+      "setId": "tal_rasha",
+      "name": "塔·拉夏的守护 (7+ 漆甲)",
+      "baseId": "lacquered_plate",
+      "qlvl": 82,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "flat_defense",
+          400,
+          400
+        ],
+        [
+          "all_resistances",
+          40,
+          40
+        ],
+        [
+          "magic_find",
+          88,
+          88
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +10%快速施法速度(FCR)",
+          "stats": [
+            [
+              "faster_cast_rate",
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_tal_amulet",
+      "setId": "tal_rasha",
+      "name": "塔·拉夏的判决 (绿项链)",
+      "baseId": "amulet_base",
+      "qlvl": 67,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "sorceress_skills",
+          2,
+          2
+        ],
+        [
+          "lightning_resist",
+          33,
+          33
+        ],
+        [
+          "max_life",
+          50,
+          50
+        ],
+        [
+          "max_mana",
+          42,
+          42
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 4,
+          "label": "穿齐≥4件单件绿字: +10%快速施法速度(FCR)",
+          "stats": [
+            [
+              "faster_cast_rate",
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_tal_belt",
+      "setId": "tal_rasha",
+      "name": "塔·拉夏的细织衣服 (绿腰带)",
+      "baseId": "spiderweb_sash",
+      "qlvl": 56,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "magic_find",
+          15,
+          15
+        ],
+        [
+          "max_mana",
+          30,
+          30
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +10%快速施法速度(FCR)",
+          "stats": [
+            [
+              "faster_cast_rate",
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_trang_wand",
+      "setId": "trang_oul",
+      "branchTag": "A路线骨杖",
+      "name": "塔格奥的蚀骨魔杖",
+      "baseId": "oaken_wand",
+      "qlvl": 73,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          30,
+          30
+        ],
+        [
+          "enemy_light_res_pierce",
+          15,
+          15
+        ],
+        [
+          "max_mana",
+          55,
+          55
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +30% 武学构装共鸣",
+          "stats": [
+            [
+              "martial_sentry_sync_pct",
+              30
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_trang_gloves",
+      "setId": "trang_oul",
+      "branchTag": "B路线/免占武器手",
+      "name": "塔格奥的毒牙之爪",
+      "baseId": "vampirebone_gloves",
+      "qlvl": 71,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "faster_cast_rate",
+          20,
+          20
+        ],
+        [
+          "enemy_light_res_pierce",
+          15,
+          15
+        ],
+        [
+          "martial_sentry_sync_pct",
+          30,
+          30
+        ],
+        [
+          "poison_resist",
+          40,
+          40
+        ],
+        [
+          "proc_poison_nova_on_kill",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +15% 法力再生",
+          "stats": [
+            [
+              "mana_regen_pct",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_trang_helm",
+      "setId": "trang_oul",
+      "name": "塔格奥的骸骨外罩",
+      "baseId": "corona",
+      "qlvl": 76,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "faster_hit_recovery",
+          25,
+          25
+        ],
+        [
+          "poison_resist",
+          55,
+          55
+        ],
+        [
+          "damage_reduced_pct",
+          12,
+          12
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +110 最大生命",
+          "stats": [
+            [
+              "max_life",
+              110
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_trang_armor",
+      "setId": "trang_oul",
+      "name": "塔格奥的冥河鳞甲",
+      "baseId": "archon_plate",
+      "qlvl": 78,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_run_walk",
+          40,
+          40
+        ],
+        [
+          "summon_pack_power_pct",
+          65,
+          65
+        ],
+        [
+          "all_resistances",
+          30,
+          30
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_trang_shield",
+      "setId": "trang_oul",
+      "name": "塔格奥的构装魂翼",
+      "baseId": "construct_core_shield",
+      "qlvl": 75,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          20,
+          20
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          18
+        ],
+        [
+          "strength",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +25% 法力再生 · +45% MF",
+          "stats": [
+            [
+              "mana_regen_pct",
+              25
+            ],
+            [
+              "magic_find",
+              45
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_kulle_orb",
+      "setId": "kulle_archives",
+      "name": "库勒的坍缩权杖",
+      "baseId": "dimensional_shard",
+      "qlvl": 78,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          35,
+          35
+        ],
+        [
+          "arcane_overclock_pct",
+          28,
+          28
+        ],
+        [
+          "max_mana",
+          75,
+          75
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: -15% 敌人抗性穿透",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_kulle_astrolabe",
+      "setId": "kulle_archives",
+      "name": "库勒的以太星盘",
+      "baseId": "horadric_astrolabe",
+      "qlvl": 75,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          25,
+          25
+        ],
+        [
+          "cross_skill_cdr_pct",
+          25,
+          25
+        ],
+        [
+          "all_resistances",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +25% 双专精基石谐振",
+          "stats": [
+            [
+              "keystone_synergy_pct",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_kulle_diadem",
+      "setId": "kulle_archives",
+      "name": "库勒的时之冠冕",
+      "baseId": "diadem",
+      "qlvl": 77,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "faster_cast_rate",
+          20,
+          20
+        ],
+        [
+          "crit_deadly_pct",
+          24,
+          24
+        ],
+        [
+          "max_life",
+          65,
+          65
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_kulle_robe",
+      "setId": "kulle_archives",
+      "name": "库勒的星轨战袍",
+      "baseId": "archon_plate",
+      "qlvl": 79,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "faster_hit_recovery",
+          30,
+          30
+        ],
+        [
+          "all_resistances",
+          35,
+          35
+        ],
+        [
+          "damage_reduced_pct",
+          12,
+          12
+        ],
+        [
+          "magic_find",
+          65,
+          65
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +22% 奥术超频增幅",
+          "stats": [
+            [
+              "arcane_overclock_pct",
+              22
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_ik_weapon",
+      "setId": "immortal_king",
+      "branchTag": "B路线沸血专武",
+      "name": "不朽之王的碎魂链刃",
+      "baseId": "penitent_chainblade",
+      "qlvl": 76,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          240,
+          240
+        ],
+        [
+          "increased_attack_speed",
+          40,
+          40
+        ],
+        [
+          "crushing_blow_pct",
+          35,
+          35
+        ],
+        [
+          "indestructible",
+          1,
+          1
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +135 绝对撕裂武器伤",
+          "stats": [
+            [
+              "flat_grief_damage",
+              135
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_ik_boots",
+      "setId": "immortal_king",
+      "branchTag": "A路线/免占主武靴",
+      "name": "不朽之王的踏云重靴",
+      "baseId": "myrmidon_greaves",
+      "qlvl": 71,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "faster_run_walk",
+          40,
+          40
+        ],
+        [
+          "increased_attack_speed",
+          25,
+          25
+        ],
+        [
+          "crushing_blow_pct",
+          20,
+          20
+        ],
+        [
+          "magic_find",
+          45,
+          45
+        ],
+        [
+          "max_life",
+          65,
+          65
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +15% 所有抗性",
+          "stats": [
+            [
+              "all_resistances",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_ik_helm",
+      "setId": "immortal_king",
+      "name": "不朽之王的先祖战盔",
+      "baseId": "corona",
+      "qlvl": 72,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_hit_recovery",
+          30,
+          30
+        ],
+        [
+          "magic_find",
+          65,
+          65
+        ],
+        [
+          "max_life",
+          75,
+          75
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +25% 沸血狂怒增幅",
+          "stats": [
+            [
+              "blood_fury_mult_pct",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_ik_armor",
+      "setId": "immortal_king",
+      "name": "不朽之王的灵魂牢笼",
+      "baseId": "sacred_armor",
+      "qlvl": 82,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "flat_defense",
+          350,
+          350
+        ],
+        [
+          "faster_hit_recovery",
+          25,
+          25
+        ],
+        [
+          "all_resistances",
+          40,
+          40
+        ],
+        [
+          "damage_reduced_pct",
+          15,
+          15
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +25% 攻击速度(IAS)",
+          "stats": [
+            [
+              "increased_attack_speed",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_ik_belt",
+      "setId": "immortal_king",
+      "name": "不朽之王的熔炉重扣",
+      "baseId": "runic_belt",
+      "qlvl": 70,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "strength",
+          28,
+          28
+        ],
+        [
+          "fire_resist",
+          32,
+          32
+        ],
+        [
+          "lightning_resist",
+          32,
+          32
+        ],
+        [
+          "life_leech_pct",
+          10,
+          10
+        ],
+        [
+          "cannot_be_frozen",
+          1,
+          1
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_gris_weapon",
+      "setId": "griswold_legacy",
+      "branchTag": "B路线盾击剑",
+      "name": "格瑞斯华尔德的救赎权杖",
+      "baseId": "phase_blade",
+      "qlvl": 78,
+      "fixedSockets": 3,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          30,
+          30
+        ],
+        [
+          "increased_attack_speed",
+          40,
+          40
+        ],
+        [
+          "flat_grief_damage",
+          145,
+          145
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +20% 压碎CB · -15% 敌抗穿透",
+          "stats": [
+            [
+              "crushing_blow_pct",
+              20
+            ],
+            [
+              "enemy_light_res_pierce",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_gris_foh_scepter",
+      "setId": "griswold_legacy",
+      "branchTag": "A路线祝锤圣杖",
+      "name": "格瑞斯华尔德的天堂圣杖",
+      "baseId": "flail",
+      "qlvl": 77,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          3,
+          3
+        ],
+        [
+          "faster_cast_rate",
+          35,
+          35
+        ],
+        [
+          "enemy_light_res_pierce",
+          16,
+          16
+        ],
+        [
+          "proc_foh_when_struck",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +25% 奥术超频增幅",
+          "stats": [
+            [
+              "arcane_overclock_pct",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_gris_shield",
+      "setId": "griswold_legacy",
+      "name": "格瑞斯华尔德的荣耀圣盾",
+      "baseId": "zakarum_shield",
+      "qlvl": 80,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "all_resistances",
+          45,
+          45
+        ],
+        [
+          "faster_hit_recovery",
+          30,
+          30
+        ],
+        [
+          "flat_defense",
+          220,
+          220
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +5% 最大抗性上限",
+          "stats": [
+            [
+              "max_light_res_cap_bonus",
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_gris_helm",
+      "setId": "griswold_legacy",
+      "name": "格瑞斯华尔德的勇气皇冠",
+      "baseId": "corona",
+      "qlvl": 76,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "faster_cast_rate",
+          20,
+          20
+        ],
+        [
+          "all_resistances",
+          30,
+          30
+        ],
+        [
+          "magic_find",
+          55,
+          55
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_gris_armor",
+      "setId": "griswold_legacy",
+      "name": "格瑞斯华尔德的圣堂战甲",
+      "baseId": "sacred_armor",
+      "qlvl": 79,
+      "fixedSockets": 3,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "flat_defense",
+          450,
+          450
+        ],
+        [
+          "strength",
+          25,
+          25
+        ],
+        [
+          "max_life",
+          95,
+          95
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +20% FCR · +20% IAS",
+          "stats": [
+            [
+              "faster_cast_rate",
+              20
+            ],
+            [
+              "increased_attack_speed",
+              20
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_nat_claw",
+      "setId": "natalya_odium",
+      "branchTag": "B路线武学爪",
+      "name": "娜塔亚的机括影爪",
+      "baseId": "katar_phoenix_talon",
+      "qlvl": 79,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "increased_attack_speed",
+          40,
+          40
+        ],
+        [
+          "enhanced_damage_pct",
+          210,
+          210
+        ],
+        [
+          "summon_pack_power_pct",
+          55,
+          55
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: -16% 敌抗穿透 · +30% 武学构装共鸣",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              16
+            ],
+            [
+              "martial_sentry_sync_pct",
+              30
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_nat_core",
+      "setId": "natalya_odium",
+      "branchTag": "A路线哨卫匣",
+      "name": "娜塔亚的雷火机括匣",
+      "baseId": "construct_core_shield",
+      "qlvl": 76,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          30
+        ],
+        [
+          "summon_pack_power_pct",
+          60,
+          60
+        ],
+        [
+          "enemy_light_res_pierce",
+          16,
+          16
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +25% 双专精基石谐振",
+          "stats": [
+            [
+              "keystone_synergy_pct",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_nat_helm",
+      "setId": "natalya_odium",
+      "name": "娜塔亚的图腾面甲",
+      "baseId": "diadem",
+      "qlvl": 74,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "strength",
+          20,
+          20
+        ],
+        [
+          "dexterity",
+          25,
+          25
+        ],
+        [
+          "all_resistances",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +22% 致命双倍暴击",
+          "stats": [
+            [
+              "crit_deadly_pct",
+              22
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_nat_armor",
+      "setId": "natalya_odium",
+      "name": "娜塔亚的暗影鳞甲",
+      "baseId": "archon_plate",
+      "qlvl": 77,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "damage_reduced_pct",
+          15,
+          15
+        ],
+        [
+          "poison_resist",
+          75,
+          75
+        ],
+        [
+          "max_life",
+          95,
+          95
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_nat_boots",
+      "setId": "natalya_odium",
+      "name": "娜塔亚的织网战靴",
+      "baseId": "myrmidon_greaves",
+      "qlvl": 72,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "faster_run_walk",
+          40,
+          40
+        ],
+        [
+          "increased_attack_speed",
+          25,
+          25
+        ],
+        [
+          "lightning_resist",
+          25,
+          25
+        ],
+        [
+          "cold_resist",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +20% 压碎CB · 9% 生命偷取",
+          "stats": [
+            [
+              "crushing_blow_pct",
+              20
+            ],
+            [
+              "life_leech_pct",
+              9
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_hunt_bow",
+      "setId": "dusk_hunt",
+      "branchTag": "A路线穿云弓",
+      "name": "暮光猎神的穿云弓",
+      "baseId": "grand_matron_bow",
+      "qlvl": 74,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "enhanced_damage_pct",
+          220,
+          220
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          30
+        ],
+        [
+          "life_leech_pct",
+          8,
+          8
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +25% 压碎性打击(CB)",
+          "stats": [
+            [
+              "crushing_blow_pct",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_hunt_javelin",
+      "setId": "dusk_hunt",
+      "branchTag": "B路线裂变雷标",
+      "name": "暮光猎神的裂变雷标",
+      "baseId": "titan_matriarch_jav",
+      "qlvl": 74,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "increased_attack_speed",
+          35,
+          35
+        ],
+        [
+          "martial_sentry_sync_pct",
+          32,
+          32
+        ],
+        [
+          "enemy_light_res_pierce",
+          15,
+          15
+        ],
+        [
+          "indestructible",
+          1,
+          1
+        ],
+        [
+          "proc_chain_lightning_on_hit",
+          22,
+          22
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +25% 双专精基石谐振",
+          "stats": [
+            [
+              "keystone_synergy_pct",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_hunt_quiver",
+      "setId": "dusk_hunt",
+      "name": "暮光猎神的白羽箭匣",
+      "baseId": "bladed_quiver",
+      "qlvl": 68,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "pierce_arrow_pct",
+          33,
+          33
+        ],
+        [
+          "crit_deadly_pct",
+          18,
+          18
+        ],
+        [
+          "all_resistances",
+          20,
+          20
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: -18% 敌人抗性穿透",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              18
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_hunt_armor",
+      "setId": "dusk_hunt",
+      "name": "暮光猎神的影袭战衣",
+      "baseId": "serpentskin",
+      "qlvl": 70,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "martial_sentry_sync_pct",
+          25,
+          25
+        ],
+        [
+          "faster_hit_recovery",
+          30,
+          30
+        ],
+        [
+          "all_resistances",
+          28,
+          28
+        ],
+        [
+          "max_life",
+          65,
+          65
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_hunt_belt",
+      "setId": "dusk_hunt",
+      "name": "暮光猎神的机括扣带",
+      "baseId": "runic_belt",
+      "qlvl": 66,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "increased_attack_speed",
+          20,
+          20
+        ],
+        [
+          "damage_reduced_pct",
+          10,
+          10
+        ],
+        [
+          "strength",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +50% 寻魔率(MF)",
+          "stats": [
+            [
+              "magic_find",
+              50
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_pack_helm",
+      "setId": "primeval_pack",
+      "name": "万兽古契的苍鹿王冠",
+      "baseId": "sky_spirit",
+      "qlvl": 72,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "summon_pack_power_pct",
+          45,
+          45
+        ],
+        [
+          "all_resistances",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +20% 65/35双专精基石谐振",
+          "stats": [
+            [
+              "keystone_synergy_pct",
+              20
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_pack_wand",
+      "setId": "primeval_pack",
+      "branchTag": "A路线风火骨杖",
+      "name": "万兽古契的号令骨杖",
+      "baseId": "oaken_wand",
+      "qlvl": 74,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          30,
+          30
+        ],
+        [
+          "increased_attack_speed",
+          30,
+          30
+        ],
+        [
+          "summon_pack_power_pct",
+          65,
+          65
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: -15% 敌人抗性穿透",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_pack_maul",
+      "setId": "primeval_pack",
+      "branchTag": "B路线狼熊重槌",
+      "name": "万兽古契的碎颅铁木槌",
+      "baseId": "elder_feral_staff",
+      "qlvl": 78,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "enhanced_damage_pct",
+          275,
+          275
+        ],
+        [
+          "increased_attack_speed",
+          45,
+          45
+        ],
+        [
+          "crushing_blow_pct",
+          35,
+          35
+        ],
+        [
+          "blood_fury_mult_pct",
+          35,
+          35
+        ],
+        [
+          "life_leech_pct",
+          12,
+          12
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +125 绝对撕裂平伤",
+          "stats": [
+            [
+              "flat_grief_damage",
+              125
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_pack_totem",
+      "setId": "primeval_pack",
+      "name": "万兽古契的灵树魂匣",
+      "baseId": "worldtree_fetish",
+      "qlvl": 72,
+      "fixedSockets": 1,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "summon_pack_power_pct",
+          50,
+          50
+        ],
+        [
+          "faster_hit_recovery",
+          25,
+          25
+        ],
+        [
+          "all_resistances",
+          25,
+          25
+        ]
+      ],
+      "partialMods": []
+    },
+    {
+      "id": "set_pack_amulet",
+      "setId": "primeval_pack",
+      "name": "万兽古契的血脉圣徽",
+      "baseId": "amulet_base",
+      "qlvl": 68,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "max_life",
+          70,
+          70
+        ],
+        [
+          "mana_regen_pct",
+          25,
+          25
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +15% FCR · +45% MF",
+          "stats": [
+            [
+              "faster_cast_rate",
+              15
+            ],
+            [
+              "magic_find",
+              45
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "TAL_RASHA_GLOBAL_TIERS": [
+    {
+      "req": 2,
+      "label": "2件套全局: +25% 法力再生 · +20% 奥术超频增幅",
+      "stats": [
+        [
+          "mana_regen_pct",
+          25
+        ],
+        [
+          "arcane_overclock_pct",
+          20
+        ]
+      ]
+    },
+    {
+      "req": 3,
+      "label": "3件套全局(经典MF混搭核): +65% 寻魔率(MF) · +15% FHR",
+      "stats": [
+        [
+          "magic_find",
+          65
+        ],
+        [
+          "faster_hit_recovery",
+          15
+        ]
+      ]
+    },
+    {
+      "req": 4,
+      "label": "4件套全局: +25% FHR · +10% 物理伤害减少 · -12% 敌抗穿透",
+      "stats": [
+        [
+          "faster_hit_recovery",
+          25
+        ],
+        [
+          "damage_reduced_pct",
+          10
+        ],
+        [
+          "enemy_light_res_pierce",
+          12
+        ]
+      ]
+    },
+    {
+      "req": 5,
+      "isFullAura": true,
+      "label": "★5件满套(6选5)赫拉迪姆金光圣环: +3所有技能 · +50%全抗 · +150生命 · -15%敌抗穿透！",
+      "stats": [
+        [
+          "all_skills",
+          3
+        ],
+        [
+          "all_resistances",
+          50
+        ],
+        [
+          "max_life",
+          150
+        ],
+        [
+          "enemy_light_res_pierce",
+          15
+        ]
+      ]
+    }
+  ],
+  "SET_FAMILIES": {
+    "tal_rasha": {
+      "id": "tal_rasha",
+      "mastery": "storm_sorcery",
+      "name": "塔·拉夏的外袍 (6选5 · 雷暴/冰火宗师套)",
+      "fullPieces": 5,
+      "poolCount": 6,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +25% 法力再生 · +20% 奥术超频增幅",
+          "stats": [
+            [
+              "mana_regen_pct",
+              25
+            ],
+            [
+              "arcane_overclock_pct",
+              20
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "label": "3件套全局(经典MF混搭核): +65% 寻魔率(MF) · +15% FHR",
+          "stats": [
+            [
+              "magic_find",
+              65
+            ],
+            [
+              "faster_hit_recovery",
+              15
+            ]
+          ]
+        },
+        {
+          "req": 4,
+          "label": "4件套全局: +25% FHR · +10% 物理伤害减少 · -12% 敌抗穿透",
+          "stats": [
+            [
+              "faster_hit_recovery",
+              25
+            ],
+            [
+              "damage_reduced_pct",
+              10
+            ],
+            [
+              "enemy_light_res_pierce",
+              12
+            ]
+          ]
+        },
+        {
+          "req": 5,
+          "isFullAura": true,
+          "label": "★5件满套(6选5)赫拉迪姆金光圣环: +3所有技能 · +50%全抗 · +150生命 · -15%敌抗穿透！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "all_resistances",
+              50
+            ],
+            [
+              "max_life",
+              150
+            ],
+            [
+              "enemy_light_res_pierce",
+              15
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "⚡满套路线A神恩(电弧风暴): -12%敌抗穿透 · 命中24%迸发高压连锁闪电",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              12
+            ],
+            [
+              "proc_chain_lightning_on_hit",
+              24
+            ]
+          ]
+        },
+        "B": {
+          "label": "❄️满套路线B神恩(凛冬陨火): 施法20%极寒冰封球 + 20%九天陨石双系齐落",
+          "stats": [
+            [
+              "proc_frozen_orb_on_cast",
+              20
+            ],
+            [
+              "proc_meteor_on_cast",
+              20
+            ]
+          ]
+        }
+      }
+    },
+    "trang_oul": {
+      "id": "trang_oul",
+      "mastery": "necrotic_artifice",
+      "name": "塔格奥的化身 (5选4 · 白骨/毒爆死灵秘套)",
+      "fullPieces": 4,
+      "poolCount": 5,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +25% FCR · +50% 召唤构装统御",
+          "stats": [
+            [
+              "faster_cast_rate",
+              25
+            ],
+            [
+              "summon_pack_power_pct",
+              50
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "label": "3件套全局: -18% 敌抗穿透 · +15% 物理伤害减少",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              18
+            ],
+            [
+              "damage_reduced_pct",
+              15
+            ]
+          ]
+        },
+        {
+          "req": 4,
+          "isFullAura": true,
+          "label": "★4件满套(5选4)拉斯玛金光圣环: +3所有技能 · +90%构装统御 · +35%构装共鸣 · +45%全抗 · 无法冰冻！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "summon_pack_power_pct",
+              90
+            ],
+            [
+              "martial_sentry_sync_pct",
+              35
+            ],
+            [
+              "all_resistances",
+              45
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "🦴满套路线A神恩(白骨铁魔): +75%构装统御 · 施法25%齐射白骨魂矛群",
+          "stats": [
+            [
+              "summon_pack_power_pct",
+              75
+            ],
+            [
+              "proc_bonespear_on_cast",
+              25
+            ]
+          ]
+        },
+        "B": {
+          "label": "☣️满套路线B神恩(瘟疫尸爆): -15%敌抗穿透 · 击杀35%爆发蚀骨剧毒新星",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              15
+            ],
+            [
+              "proc_poison_nova_on_kill",
+              35
+            ]
+          ]
+        }
+      }
+    },
+    "kulle_archives": {
+      "id": "kulle_archives",
+      "mastery": "horadric_arcanist",
+      "name": "佐敦·库勒的星界秘典 (4选3 · 超频/奇点精修套)",
+      "fullPieces": 3,
+      "poolCount": 4,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +30% 奥术超频增幅 · +30% 法力再生 · -14% 敌抗穿透",
+          "stats": [
+            [
+              "arcane_overclock_pct",
+              30
+            ],
+            [
+              "mana_regen_pct",
+              30
+            ],
+            [
+              "enemy_light_res_pierce",
+              14
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "isFullAura": true,
+          "label": "★3件满套(4选3)星界金光圣环: +3所有技能 · +45%奥术超频 · +30%跨界急速 · +45%全抗 · +140生命！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "arcane_overclock_pct",
+              45
+            ],
+            [
+              "cross_skill_cdr_pct",
+              30
+            ],
+            [
+              "all_resistances",
+              45
+            ],
+            [
+              "max_life",
+              140
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "⚡满套路线A神恩(星轨超频): +25%快速施法(FCR) · 命中22%连锁雷弧",
+          "stats": [
+            [
+              "faster_cast_rate",
+              25
+            ],
+            [
+              "proc_chain_lightning_on_hit",
+              22
+            ]
+          ]
+        },
+        "B": {
+          "label": "☄️满套路线B神恩(奇点熔炉): +35%奥术超频 · 施法24%九天陨石核爆",
+          "stats": [
+            [
+              "arcane_overclock_pct",
+              35
+            ],
+            [
+              "proc_meteor_on_cast",
+              24
+            ]
+          ]
+        }
+      }
+    },
+    "immortal_king": {
+      "id": "immortal_king",
+      "mastery": "zealot_penitent",
+      "name": "不朽之王的苦修意志 (5选4 · 旋风/沸血重装套)",
+      "fullPieces": 4,
+      "poolCount": 5,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +25% 攻速(IAS) · +25% 沸血狂怒增幅 · 8% 生命偷取",
+          "stats": [
+            [
+              "increased_attack_speed",
+              25
+            ],
+            [
+              "blood_fury_mult_pct",
+              25
+            ],
+            [
+              "life_leech_pct",
+              8
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "label": "3件套全局: +35% 撕裂流血断自愈 · +12% 物理伤害减少",
+          "stats": [
+            [
+              "open_wounds_chance_pct",
+              35
+            ],
+            [
+              "damage_reduced_pct",
+              12
+            ]
+          ]
+        },
+        {
+          "req": 4,
+          "isFullAura": true,
+          "label": "★4件满套(5选4)亚瑞特金光圣环: +3所有技能 · +240%增强伤害 · +40%沸血狂怒 · +40%全抗 · +160生命！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "enhanced_damage_pct",
+              240
+            ],
+            [
+              "blood_fury_mult_pct",
+              40
+            ],
+            [
+              "all_resistances",
+              40
+            ],
+            [
+              "max_life",
+              160
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "🌪满套路线A神恩(双刃旋风): +30%攻速 · +60%寻宝MF · 击中22%破阵飓风",
+          "stats": [
+            [
+              "increased_attack_speed",
+              30
+            ],
+            [
+              "magic_find",
+              60
+            ],
+            [
+              "proc_tornado_knock_on_hit",
+              22
+            ]
+          ]
+        },
+        "B": {
+          "label": "💀满套路线B神恩(沸血舍身): +40%沸血狂怒 · 击中25%衰老诅咒(-50%物抗)",
+          "stats": [
+            [
+              "blood_fury_mult_pct",
+              40
+            ],
+            [
+              "proc_decrepify_on_hit",
+              25
+            ]
+          ]
+        }
+      }
+    },
+    "griswold_legacy": {
+      "id": "griswold_legacy",
+      "mastery": "holy_crusader",
+      "name": "格瑞斯华尔德的圣光救赎 (5选4 · 多孔宝珠圣骑套)",
+      "fullPieces": 4,
+      "poolCount": 5,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +25% FCR · +25% IAS · +20 力量",
+          "stats": [
+            [
+              "faster_cast_rate",
+              25
+            ],
+            [
+              "increased_attack_speed",
+              25
+            ],
+            [
+              "strength",
+              20
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "label": "3件套全局: +12% 物理伤害减少 · +110 最大生命",
+          "stats": [
+            [
+              "damage_reduced_pct",
+              12
+            ],
+            [
+              "max_life",
+              110
+            ]
+          ]
+        },
+        {
+          "req": 4,
+          "isFullAura": true,
+          "label": "★4件满套(5选4)撒卡兰姆金光圣环: +3所有技能 · +50%全抗 · +25%压碎CB · -18%敌抗 · 无法冰冻！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "all_resistances",
+              50
+            ],
+            [
+              "crushing_blow_pct",
+              25
+            ],
+            [
+              "enemy_light_res_pierce",
+              18
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "🌩满套路线A神恩(撒卡祝锤): +30%FCR · 受击/施法22%天堂之拳圣雷",
+          "stats": [
+            [
+              "faster_cast_rate",
+              30
+            ],
+            [
+              "proc_foh_when_struck",
+              22
+            ]
+          ]
+        },
+        "B": {
+          "label": "🩸满套路线B神恩(狂热盾击): +120悔恨附加平伤 · 击中20%偷取生命血咒",
+          "stats": [
+            [
+              "flat_grief_damage",
+              120
+            ],
+            [
+              "proc_lifetap_on_hit",
+              20
+            ]
+          ]
+        }
+      }
+    },
+    "natalya_odium": {
+      "id": "natalya_odium",
+      "mastery": "shadow_assassin",
+      "name": "娜塔亚的暗影非难 (5选3 · 哨卫/武学轻灵三件套)",
+      "fullPieces": 3,
+      "poolCount": 5,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +30% IAS · +30% 武学构装共鸣 · -15% 敌抗穿透",
+          "stats": [
+            [
+              "increased_attack_speed",
+              30
+            ],
+            [
+              "martial_sentry_sync_pct",
+              30
+            ],
+            [
+              "enemy_light_res_pierce",
+              15
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "isFullAura": true,
+          "label": "★3件满套(5选3)暗影金光圣环: +3所有技能 · +45%全抗 · +35%武学构装共鸣 · +18%物免 · 无法冰冻！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "all_resistances",
+              45
+            ],
+            [
+              "martial_sentry_sync_pct",
+              35
+            ],
+            [
+              "damage_reduced_pct",
+              18
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "💣满套路线A神恩(机关哨卫): +65%哨卫统御 · 施法/命中22%九天陨石轰炸",
+          "stats": [
+            [
+              "summon_pack_power_pct",
+              65
+            ],
+            [
+              "proc_meteor_on_cast",
+              22
+            ]
+          ]
+        },
+        "B": {
+          "label": "🦅满套路线B神恩(凤凰武学): ★+40%无相聚气保球率 · 击中25%凤凰混沌爆",
+          "stats": [
+            [
+              "ks_charge_preserve_pct",
+              40
+            ],
+            [
+              "proc_phoenix_chaos_on_hit",
+              25
+            ]
+          ]
+        }
+      }
+    },
+    "dusk_hunt": {
+      "id": "dusk_hunt",
+      "mastery": "valkyrie_ranger",
+      "name": "暮光猎神之羽 (5选3 · 穿云弓/裂变雷标双武三件套)",
+      "fullPieces": 3,
+      "poolCount": 5,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +30% 攻速(IAS) · +25% 穿刺 · +35% 高跑机动(FRW)",
+          "stats": [
+            [
+              "increased_attack_speed",
+              30
+            ],
+            [
+              "pierce_arrow_pct",
+              25
+            ],
+            [
+              "faster_run_walk",
+              35
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "isFullAura": true,
+          "label": "★3件满套(5选3)猎神金光圣环: +3所有技能 · +240%增强伤害 · -16%敌抗 · +24%暴击 · +12%物免！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "enhanced_damage_pct",
+              240
+            ],
+            [
+              "enemy_light_res_pierce",
+              16
+            ],
+            [
+              "crit_deadly_pct",
+              24
+            ],
+            [
+              "damage_reduced_pct",
+              12
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "🏹满套路线A神恩(风之力排箭): +35%穿刺折返 · 击中22%破阵飓风推条",
+          "stats": [
+            [
+              "pierce_arrow_pct",
+              35
+            ],
+            [
+              "proc_tornado_knock_on_hit",
+              22
+            ]
+          ]
+        },
+        "B": {
+          "label": "⚡满套路线B神恩(泰坦雷标): -15%敌抗穿透 · 击中25%高压连锁闪电",
+          "stats": [
+            [
+              "enemy_light_res_pierce",
+              15
+            ],
+            [
+              "proc_chain_lightning_on_hit",
+              25
+            ]
+          ]
+        }
+      }
+    },
+    "primeval_pack": {
+      "id": "primeval_pack",
+      "mastery": "primal_druid",
+      "name": "荒野万兽古契 (5选4 · 风火骨杖/狼熊重槌双武套)",
+      "fullPieces": 4,
+      "poolCount": 5,
+      "tiers": [
+        {
+          "req": 2,
+          "label": "2件套全局: +60% 召唤兽群统御 · +25% FCR · +25% IAS",
+          "stats": [
+            [
+              "summon_pack_power_pct",
+              60
+            ],
+            [
+              "faster_cast_rate",
+              25
+            ],
+            [
+              "increased_attack_speed",
+              25
+            ]
+          ]
+        },
+        {
+          "req": 3,
+          "label": "3件套全局: +30% 所有抗性 · +28% 沸血狂怒增幅 · +90 生命",
+          "stats": [
+            [
+              "all_resistances",
+              30
+            ],
+            [
+              "blood_fury_mult_pct",
+              28
+            ],
+            [
+              "max_life",
+              90
+            ]
+          ]
+        },
+        {
+          "req": 4,
+          "isFullAura": true,
+          "label": "★4件满套(5选4)万兽金光圣环: +3所有技能 · +110%召唤统御 · +25%压碎CB · +15%物免 · 12级信念灵气！",
+          "stats": [
+            [
+              "all_skills",
+              3
+            ],
+            [
+              "summon_pack_power_pct",
+              110
+            ],
+            [
+              "crushing_blow_pct",
+              25
+            ],
+            [
+              "damage_reduced_pct",
+              15
+            ],
+            [
+              "conviction_aura_lvl",
+              12
+            ]
+          ]
+        }
+      ],
+      "adaptiveFull": {
+        "A": {
+          "label": "❄️满套路线A神恩(极地风暴): +25%FCR · 施法20%迸发极寒冰封球",
+          "stats": [
+            [
+              "faster_cast_rate",
+              25
+            ],
+            [
+              "proc_frozen_orb_on_cast",
+              20
+            ]
+          ]
+        },
+        "B": {
+          "label": "🐾满套路线B神恩(太古狼熊): +220%增强伤害(ED) · 击中18%偷取生命血咒",
+          "stats": [
+            [
+              "enhanced_damage_pct",
+              220
+            ],
+            [
+              "proc_lifetap_on_hit",
+              18
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

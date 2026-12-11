@@ -1,0 +1,39 @@
+import { h, Fragment } from '../jsx-runtime';
+import type { SimSnapshot } from '../../core-sim/types';
+
+export interface HoradricCodexViewProps {
+  snapshot?: SimSnapshot;
+}
+
+export function HoradricCodexView(_props: HoradricCodexViewProps) {
+  return (
+    <Fragment>
+  {/* ==================== 独立浮层页：赫拉迪姆攻略圣典（右上角 📖 按钮直达） ==================== */}
+  <section id="view-codex" className="hidden space-y-3.5">
+    <div className="d2-card p-3.5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241c] pb-2.5">
+        <div className="flex items-center gap-2.5">
+          <button id="btnCodexBackToBattle" type="button" className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">← 返回征战</button>
+          <h2 className="gothic-title text-base font-bold text-[#ead9bc]">赫拉迪姆攻略圣典</h2>
+        </div>
+        <div className="w-full sm:w-72">
+          <input id="inpInGameCodexSearch" type="text" placeholder="检索符文之语 / 专精 / 档位 / 机制..." className="w-full bg-[#090807] border border-[#3d3328] px-3 py-1.5 text-xs text-[#ead9bc] focus:outline-none focus:border-[#b89252]" />
+        </div>
+      </div>
+
+      <div id="codexSubTabNav" className="flex flex-wrap items-center gap-1.5 text-xs">
+        <button type="button" data-codex-tab="walkthrough" className="codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold">1. 零基础开荒路线 (Lv.1→99)</button>
+        <button type="button" data-codex-tab="runewords" className="codex-tab-btn ruin-btn px-3 py-1.5">2. 符文之语全书 (实时比对库存)</button>
+        <button type="button" data-codex-tab="masteries" className="codex-tab-btn ruin-btn px-3 py-1.5">3. 8修会×56双职阶位速查矩阵</button>
+        <button type="button" data-codex-tab="breakpoints" className="codex-tab-btn ruin-btn px-3 py-1.5">4. 25fps帧率断点与破免数学</button>
+        <button type="button" data-codex-tab="mechanics" className="codex-tab-btn ruin-btn px-3 py-1.5">5. 方块配方 / Lv.93橙链 / 红门Boss</button>
+        <button type="button" data-codex-tab="class_sets" className="codex-tab-btn ruin-btn px-3 py-1.5">6. 八大弹性绿装套 (40件)</button>
+      </div>
+
+      <div id="codexContentContainer" className="pt-1"></div>
+    </div>
+  </section>
+
+    </Fragment>
+  );
+}

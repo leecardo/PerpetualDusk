@@ -1,0 +1,1683 @@
+[
+  {
+    "id": "rw_stealth",
+    "name": "隐秘 (Stealth · 开荒神甲)",
+    "desc": "2孔胸甲：7# Tal + 5# Eth (Lv.1开荒首选 · +25%FCR/+25%FHR)",
+    "allowedSubTypes": [
+      "body_armor"
+    ],
+    "seq": [
+      "rune_07_tal",
+      "rune_05_eth"
+    ],
+    "mods": [
+      [
+        "faster_run_walk",
+        25,
+        25
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "faster_hit_recovery",
+        25,
+        25
+      ],
+      [
+        "mana_regen_pct",
+        20,
+        20
+      ],
+      [
+        "poison_resist",
+        30,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "rw_lore",
+    "name": "知识 (Lore · 开荒法冠)",
+    "desc": "2孔头盔/头环：9# Ort + 12# Sol (+1全技能/+30%电抗)",
+    "allowedSubTypes": [
+      "helm",
+      "circlet"
+    ],
+    "seq": [
+      "rune_09_ort",
+      "rune_12_sol"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "lightning_resist",
+        30,
+        30
+      ],
+      [
+        "damage_reduced_pct",
+        5,
+        5
+      ],
+      [
+        "max_mana",
+        35,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "rw_rhyme",
+    "name": "韵律 (Rhyme · 开荒防冰圣盾)",
+    "desc": "2孔盾牌：13# Shael + 5# Eth (+25%全抗/无法冰冻/+25%MF/+20%FHR)",
+    "allowedSubTypes": [
+      "shield"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_05_eth"
+    ],
+    "mods": [
+      [
+        "all_resistances",
+        25,
+        25
+      ],
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        20
+      ],
+      [
+        "magic_find",
+        25,
+        25
+      ],
+      [
+        "mana_regen_pct",
+        15,
+        15
+      ],
+      [
+        "shield_block_bonus_pct",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "rw_ancients_pledge",
+    "name": "古代人的契约 (Ancient's Pledge · 三孔抗性盾)",
+    "desc": "3孔盾牌：8# Ral + 9# Ort + 7# Tal (+43~48%全抗/+50%防御/+15%格挡)",
+    "allowedSubTypes": [
+      "shield"
+    ],
+    "seq": [
+      "rune_08_ral",
+      "rune_09_ort",
+      "rune_07_tal"
+    ],
+    "mods": [
+      [
+        "all_resistances",
+        43,
+        48
+      ],
+      [
+        "enhanced_defense_pct",
+        50,
+        50
+      ],
+      [
+        "shield_block_bonus_pct",
+        15,
+        15
+      ],
+      [
+        "mana_regen_pct",
+        12,
+        12
+      ]
+    ]
+  },
+  {
+    "id": "rw_spirit",
+    "name": "精神 (Spirit)",
+    "desc": "4孔剑/盾：7# Tal + 10# Thul + 9# Ort + 11# Amn",
+    "allowedSubTypes": [
+      "sword",
+      "shield"
+    ],
+    "seq": [
+      "rune_07_tal",
+      "rune_10_thul",
+      "rune_09_ort",
+      "rune_11_amn"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        35
+      ],
+      [
+        "faster_hit_recovery",
+        55,
+        55
+      ],
+      [
+        "max_mana",
+        89,
+        112
+      ]
+    ]
+  },
+  {
+    "id": "rw_insight",
+    "name": "眼光 (Insight)",
+    "desc": "4孔长柄/4孔弓(A1游侠可用)：8# Ral + 7# Tal + 9# Ort + 12# Sol",
+    "allowedSubTypes": [
+      "polearm",
+      "bow"
+    ],
+    "seq": [
+      "rune_08_ral",
+      "rune_07_tal",
+      "rune_09_ort",
+      "rune_12_sol"
+    ],
+    "mods": [
+      [
+        "meditation_aura_lvl",
+        12,
+        17
+      ],
+      [
+        "faster_cast_rate",
+        35,
+        35
+      ],
+      [
+        "enhanced_damage_pct",
+        200,
+        260
+      ]
+    ]
+  },
+  {
+    "id": "rw_enigma",
+    "name": "谜团 (Enigma)",
+    "desc": "3孔胸甲：31# Jah + 6# Ith + 30# Ber",
+    "allowedSubTypes": [
+      "body_armor"
+    ],
+    "seq": [
+      "rune_31_jah",
+      "rune_06_ith",
+      "rune_30_ber"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "teleport_oskill",
+        1,
+        1
+      ],
+      [
+        "faster_run_walk",
+        45,
+        45
+      ],
+      [
+        "flat_defense",
+        750,
+        775
+      ],
+      [
+        "magic_find",
+        65,
+        95
+      ],
+      [
+        "strength",
+        45,
+        65
+      ]
+    ]
+  },
+  {
+    "id": "rw_infinity",
+    "name": "无限 (Infinity)",
+    "desc": "4孔长柄(长矛不可)：30# Ber + 23# Mal + 30# Ber + 24# Ist",
+    "allowedSubTypes": [
+      "polearm"
+    ],
+    "seq": [
+      "rune_30_ber",
+      "rune_23_mal",
+      "rune_30_ber",
+      "rune_24_ist"
+    ],
+    "mods": [
+      [
+        "conviction_aura_lvl",
+        12,
+        12
+      ],
+      [
+        "enhanced_damage_pct",
+        255,
+        325
+      ],
+      [
+        "enemy_light_res_pierce",
+        45,
+        55
+      ],
+      [
+        "crushing_blow_pct",
+        40,
+        40
+      ]
+    ]
+  },
+  {
+    "id": "rw_treachery",
+    "name": "背信 (Treachery · 影散极速甲)",
+    "desc": "3孔胸甲/米山重甲：13# Shael + 10# Thul + 18# Ko (+45%IAS/+1暗影突袭/影散+30%全抗+15%物免)",
+    "allowedSubTypes": [
+      "body_armor",
+      "merc_armor"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_10_thul",
+      "rune_18_ko"
+    ],
+    "mods": [
+      [
+        "increased_attack_speed",
+        45,
+        45
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        20
+      ],
+      [
+        "shadow_ambush",
+        1,
+        1
+      ],
+      [
+        "all_resistances",
+        30,
+        30
+      ],
+      [
+        "damage_reduced_pct",
+        15,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "rw_crescent_moon",
+    "name": "新月 (Crescent Moon)",
+    "desc": "3孔剑/长柄：13# Shael + 22# Um + 3# Tir (-35%敌电抗神器)",
+    "allowedSubTypes": [
+      "sword",
+      "polearm"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_22_um",
+      "rune_03_tir"
+    ],
+    "mods": [
+      [
+        "enemy_light_res_pierce",
+        35,
+        35
+      ],
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "enhanced_damage_pct",
+        180,
+        220
+      ]
+    ]
+  },
+  {
+    "id": "rw_hoto",
+    "name": "橡树之心 (Heart of the Oak)",
+    "desc": "4孔连枷(剑类不可！)：18# Ko + 26# Vex + 21# Pul + 10# Thul",
+    "allowedSubTypes": [
+      "mace"
+    ],
+    "seq": [
+      "rune_18_ko",
+      "rune_26_vex",
+      "rune_21_pul",
+      "rune_10_thul"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        40,
+        40
+      ],
+      [
+        "all_resistances",
+        30,
+        40
+      ],
+      [
+        "max_mana",
+        75,
+        75
+      ]
+    ]
+  },
+  {
+    "id": "rw_cta",
+    "name": "战争召唤 (Call to Arms)",
+    "desc": "5孔幻化之刃/武器：11# Amn + 8# Ral + 23# Mal + 24# Ist + 27# Ohm",
+    "allowedSubTypes": [
+      "sword",
+      "mace",
+      "polearm"
+    ],
+    "seq": [
+      "rune_11_amn",
+      "rune_08_ral",
+      "rune_23_mal",
+      "rune_24_ist",
+      "rune_27_ohm"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        1,
+        1
+      ],
+      [
+        "battle_orders_oskill",
+        2,
+        6
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "enhanced_damage_pct",
+        250,
+        290
+      ]
+    ]
+  },
+  {
+    "id": "rw_grief",
+    "name": "悔恨 (Grief)",
+    "desc": "5孔幻化之刃：5# Eth + 3# Tir + 28# Lo + 23# Mal + 8# Ral",
+    "allowedSubTypes": [
+      "sword"
+    ],
+    "seq": [
+      "rune_05_eth",
+      "rune_03_tir",
+      "rune_28_lo",
+      "rune_23_mal",
+      "rune_08_ral"
+    ],
+    "mods": [
+      [
+        "flat_grief_damage",
+        340,
+        400
+      ],
+      [
+        "increased_attack_speed",
+        30,
+        40
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "enhanced_damage_pct",
+        350,
+        400
+      ]
+    ]
+  },
+  {
+    "id": "rw_fortitude",
+    "name": "刚毅 (Fortitude · 300%ED寒冰装甲神甲)",
+    "desc": "4孔胸甲/米山重甲/长柄：1# El + 12# Sol + 14# Dol + 28# Lo",
+    "allowedSubTypes": [
+      "body_armor",
+      "merc_armor",
+      "polearm",
+      "sword"
+    ],
+    "seq": [
+      "rune_01_el",
+      "rune_12_sol",
+      "rune_14_dol",
+      "rune_28_lo"
+    ],
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        300,
+        300
+      ],
+      [
+        "faster_run_walk",
+        35,
+        35
+      ],
+      [
+        "enhanced_defense_pct",
+        200,
+        200
+      ],
+      [
+        "all_resistances",
+        25,
+        30
+      ],
+      [
+        "max_light_res_cap_bonus",
+        5,
+        5
+      ],
+      [
+        "max_life",
+        115,
+        135
+      ],
+      [
+        "chilling_armor_proc",
+        1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "rw_exile",
+    "name": "流亡 (Exile)",
+    "desc": "4孔圣盾：26# Vex + 27# Ohm + 24# Ist + 14# Dol (反抗灵气+偷取生命)",
+    "allowedSubTypes": [
+      "shield"
+    ],
+    "seq": [
+      "rune_26_vex",
+      "rune_27_ohm",
+      "rune_24_ist",
+      "rune_14_dol"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "enhanced_defense_pct",
+        220,
+        260
+      ],
+      [
+        "max_light_res_cap_bonus",
+        5,
+        5
+      ],
+      [
+        "life_leech_pct",
+        15,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "rw_faith",
+    "name": "信心 (Faith · 游侠与召唤终极神弓)",
+    "desc": "4孔大院长之弓/九头蛇弓：27# Ohm + 31# Jah + 18# Ko + 14# Dol (全队狂热灵气)",
+    "allowedSubTypes": [
+      "bow"
+    ],
+    "seq": [
+      "rune_27_ohm",
+      "rune_31_jah",
+      "rune_18_ko",
+      "rune_14_dol"
+    ],
+    "mods": [
+      [
+        "fanaticism_aura_lvl",
+        15,
+        15
+      ],
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "enhanced_damage_pct",
+        330,
+        330
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "all_resistances",
+        15,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "rw_astral_quiver",
+    "name": "群星箭匣 (Astral Quiver · 原创副手箭筒)",
+    "desc": "3孔副手箭袋：13# Shael + 18# Ko + 22# Um (+35%穿刺/+35%攻速/+20%暴击)",
+    "allowedSubTypes": [
+      "quiver"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_18_ko",
+      "rune_22_um"
+    ],
+    "mods": [
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "pierce_arrow_pct",
+        35,
+        35
+      ],
+      [
+        "crit_deadly_pct",
+        20,
+        20
+      ],
+      [
+        "all_resistances",
+        22,
+        22
+      ]
+    ]
+  },
+  {
+    "id": "rw_pack_pact",
+    "name": "百兽盟约 (Pact of the Pack · 原创召唤圣典)",
+    "desc": "3孔副手魂匣/法杖：21# Pul + 22# Um + 24# Ist (+2全技/+95%召唤统御)",
+    "allowedSubTypes": [
+      "totem",
+      "orb"
+    ],
+    "seq": [
+      "rune_21_pul",
+      "rune_22_um",
+      "rune_24_ist"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "summon_pack_power_pct",
+        85,
+        105
+      ],
+      [
+        "all_resistances",
+        30,
+        30
+      ],
+      [
+        "magic_find",
+        45,
+        45
+      ]
+    ]
+  },
+  {
+    "id": "rw_perpetual_dusk",
+    "name": "暮光裁决 (Perpetual Dusk · 编年史原创神兵)",
+    "desc": "4孔剑/弓/长柄/胸甲：26# Vex + 28# Lo + 23# Mal + 12# Sol (+32%双专精谐振)",
+    "allowedSubTypes": [
+      "sword",
+      "bow",
+      "polearm",
+      "body_armor"
+    ],
+    "seq": [
+      "rune_26_vex",
+      "rune_28_lo",
+      "rune_23_mal",
+      "rune_12_sol"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "enhanced_damage_pct",
+        270,
+        310
+      ],
+      [
+        "keystone_synergy_pct",
+        28,
+        35
+      ],
+      [
+        "crit_deadly_pct",
+        24,
+        24
+      ],
+      [
+        "open_wounds_chance_pct",
+        35,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "rw_botd",
+    "name": "死亡呼吸 (Breath of the Dying · 无形不灭神兵)",
+    "desc": "6孔剑/长矛/长柄：26# Vex + 15# Hel + 1# El + 3# Tir + 33# Zod + 5# Eth (永不磨损/+400%ED/+60%IAS)",
+    "allowedSubTypes": [
+      "sword",
+      "polearm",
+      "spear"
+    ],
+    "seq": [
+      "rune_26_vex",
+      "rune_15_hel",
+      "rune_01_el",
+      "rune_03_tir",
+      "rune_33_zod",
+      "rune_05_eth"
+    ],
+    "mods": [
+      [
+        "indestructible",
+        1,
+        1
+      ],
+      [
+        "enhanced_damage_pct",
+        350,
+        400
+      ],
+      [
+        "increased_attack_speed",
+        60,
+        60
+      ],
+      [
+        "life_leech_pct",
+        12,
+        15
+      ],
+      [
+        "strength",
+        30,
+        30
+      ],
+      [
+        "proc_poison_nova_on_kill",
+        50,
+        50
+      ]
+    ]
+  },
+  {
+    "id": "rw_plague",
+    "name": "瘟疫 (Plague · 净化降抗秘刃)",
+    "desc": "3孔刺客爪/剑/法杖：32# Cham + 13# Shael + 22# Um (净化灵气+受击触发降低抵抗-23%敌抗)",
+    "allowedBaseIds": [
+      "wrist_blade",
+      "greater_talons",
+      "runic_talons",
+      "katar_phoenix_talon"
+    ],
+    "allowedSubTypes": [
+      "sword",
+      "orb"
+    ],
+    "seq": [
+      "rune_32_cham",
+      "rune_13_shael",
+      "rune_22_um"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        1,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "enemy_light_res_pierce",
+        23,
+        23
+      ],
+      [
+        "open_wounds_chance_pct",
+        25,
+        25
+      ],
+      [
+        "cleansing_lr_proc",
+        1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "rw_astral_overclock",
+    "name": "星界超频 (Astral Overclock · 秘术星盘原创符语)",
+    "desc": "3孔星盘仪/魂匣/盾牌/法杖：18# Ko + 22# Um + 24# Ist (+2全技/+30%FCR/+32%奥术超频)",
+    "allowedSubTypes": [
+      "totem",
+      "shield",
+      "orb"
+    ],
+    "seq": [
+      "rune_18_ko",
+      "rune_22_um",
+      "rune_24_ist"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        30,
+        30
+      ],
+      [
+        "arcane_overclock_pct",
+        28,
+        36
+      ],
+      [
+        "all_resistances",
+        25,
+        25
+      ],
+      [
+        "magic_find",
+        35,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "rw_blood_oath",
+    "name": "血誓狂歌 (Blood Oath · 苦修/变形原创符语)",
+    "desc": "4孔链刃/剑/战锤：13# Shael + 23# Mal + 28# Lo + 11# Amn (+300%ED/+40%IAS/+42%沸血狂怒)",
+    "allowedSubTypes": [
+      "sword",
+      "mace"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_23_mal",
+      "rune_28_lo",
+      "rune_11_amn"
+    ],
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        270,
+        310
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "blood_fury_mult_pct",
+        35,
+        45
+      ],
+      [
+        "crit_deadly_pct",
+        24,
+        24
+      ],
+      [
+        "crushing_blow_pct",
+        20,
+        20
+      ],
+      [
+        "life_leech_pct",
+        10,
+        10
+      ]
+    ]
+  },
+  {
+    "id": "rw_artificer",
+    "name": "构装神机 (Artificer · 构装/哨卫/兽群原创符语)",
+    "desc": "3孔构装魂炉/胸甲：21# Pul + 22# Um + 27# Ohm (+2全技/+65%构装统御/+35%武学构装共鸣)",
+    "allowedSubTypes": [
+      "totem",
+      "body_armor"
+    ],
+    "seq": [
+      "rune_21_pul",
+      "rune_22_um",
+      "rune_27_ohm"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "summon_pack_power_pct",
+        55,
+        70
+      ],
+      [
+        "martial_sentry_sync_pct",
+        30,
+        38
+      ],
+      [
+        "all_resistances",
+        25,
+        25
+      ],
+      [
+        "damage_reduced_pct",
+        14,
+        14
+      ]
+    ]
+  },
+  {
+    "id": "rw_duality",
+    "name": "双生破界 (Duality · 65/35双专精原创符语)",
+    "desc": "3孔头盔/头环/兽灵冠：13# Shael + 21# Pul + 26# Vex (+2全技/+35%基石谐振/+30%副系跨界急速)",
+    "allowedSubTypes": [
+      "helm",
+      "circlet"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_21_pul",
+      "rune_26_vex"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "keystone_synergy_pct",
+        30,
+        38
+      ],
+      [
+        "cross_skill_cdr_pct",
+        28,
+        35
+      ],
+      [
+        "all_resistances",
+        20,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "rw_mosaic",
+    "name": "马赛克 (Mosaic · 无相影武神爪)",
+    "desc": "3孔刺客爪专属：23# Mal + 21# Pul + 11# Amn (50%终结技不耗聚气球+击中引爆凤凰冰火雷混沌波)",
+    "allowedBaseIds": [
+      "wrist_blade",
+      "greater_talons",
+      "runic_talons",
+      "katar_phoenix_talon"
+    ],
+    "strictBaseIdsOnly": true,
+    "seq": [
+      "rune_23_mal",
+      "rune_21_pul",
+      "rune_11_amn"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        25,
+        25
+      ],
+      [
+        "enhanced_damage_pct",
+        210,
+        260
+      ],
+      [
+        "ks_charge_preserve_pct",
+        50,
+        50
+      ],
+      [
+        "proc_phoenix_chaos_on_hit",
+        28,
+        35
+      ],
+      [
+        "life_leech_pct",
+        7,
+        7
+      ]
+    ]
+  },
+  {
+    "id": "rw_chaos",
+    "name": "混沌 (Chaos · 旋风冰封魔爪)",
+    "desc": "3孔刺客爪专属：18# Ko + 27# Ohm + 22# Um (+320%ED/+135平伤/击中24%迸发极寒冰封球)",
+    "allowedBaseIds": [
+      "wrist_blade",
+      "greater_talons",
+      "runic_talons",
+      "katar_phoenix_talon"
+    ],
+    "strictBaseIdsOnly": true,
+    "seq": [
+      "rune_18_ko",
+      "rune_27_ohm",
+      "rune_22_um"
+    ],
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        290,
+        340
+      ],
+      [
+        "increased_attack_speed",
+        35,
+        35
+      ],
+      [
+        "flat_grief_damage",
+        115,
+        145
+      ],
+      [
+        "open_wounds_chance_pct",
+        25,
+        25
+      ],
+      [
+        "proc_frozen_orb_on_hit",
+        24,
+        24
+      ]
+    ]
+  },
+  {
+    "id": "rw_rift",
+    "name": "裂隙 (Rift · 漫天冰封球神兵)",
+    "desc": "4孔长柄/连枷锤/弓弩：15# Hel + 18# Ko + 18# Ko + 21# Pul (击中32%迸发漫天冰封球弹幕)",
+    "allowedSubTypes": [
+      "polearm",
+      "mace",
+      "bow"
+    ],
+    "seq": [
+      "rune_15_hel",
+      "rune_18_ko",
+      "rune_18_ko",
+      "rune_21_pul"
+    ],
+    "mods": [
+      [
+        "increased_attack_speed",
+        25,
+        25
+      ],
+      [
+        "arcane_overclock_pct",
+        28,
+        36
+      ],
+      [
+        "enemy_light_res_pierce",
+        16,
+        20
+      ],
+      [
+        "proc_frozen_orb_on_hit",
+        32,
+        32
+      ],
+      [
+        "dexterity",
+        15,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "rw_dream",
+    "name": "梦境 (Dream · 神圣冲击双梦核)",
+    "desc": "3孔头盔/头环/随从头/盾牌：6# Ith + 31# Jah + 21# Pul (赋予Lv.15神圣冲击脉冲电环，头+盾可叠Lv.30！)",
+    "allowedSubTypes": [
+      "helm",
+      "circlet",
+      "merc_helm",
+      "shield"
+    ],
+    "seq": [
+      "rune_06_ith",
+      "rune_31_jah",
+      "rune_21_pul"
+    ],
+    "mods": [
+      [
+        "holy_shock_aura_lvl",
+        15,
+        15
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        30
+      ],
+      [
+        "all_resistances",
+        15,
+        22
+      ],
+      [
+        "magic_find",
+        18,
+        25
+      ],
+      [
+        "max_life",
+        55,
+        75
+      ]
+    ]
+  },
+  {
+    "id": "rw_phoenix",
+    "name": "凤凰 (Phoenix · 救赎火风暴圣盾/神武)",
+    "desc": "4孔盾牌/剑/弓/长柄：26# Vex + 26# Vex + 28# Lo + 31# Jah (Lv.14救赎吞魂回血蓝+380%ED+地狱火风暴)",
+    "allowedSubTypes": [
+      "shield",
+      "sword",
+      "bow",
+      "polearm"
+    ],
+    "seq": [
+      "rune_26_vex",
+      "rune_26_vex",
+      "rune_28_lo",
+      "rune_31_jah"
+    ],
+    "mods": [
+      [
+        "redemption_aura_lvl",
+        14,
+        14
+      ],
+      [
+        "enhanced_damage_pct",
+        350,
+        400
+      ],
+      [
+        "enemy_light_res_pierce",
+        24,
+        28
+      ],
+      [
+        "proc_firestorm_on_hit",
+        40,
+        40
+      ],
+      [
+        "max_light_res_cap_bonus",
+        5,
+        5
+      ]
+    ]
+  },
+  {
+    "id": "rw_cure",
+    "name": "治愈 (Cure · 佣兵祈祷净化神盔)",
+    "desc": "3孔随从头/头盔/头环：13# Shael + 18# Ko + 7# Tal (赋予祈祷净化协同回血驱散灵气+抗毒保命)",
+    "allowedSubTypes": [
+      "helm",
+      "circlet",
+      "merc_helm"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_18_ko",
+      "rune_07_tal"
+    ],
+    "mods": [
+      [
+        "prayer_cleanse_aura",
+        1,
+        1
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        20
+      ],
+      [
+        "poison_resist",
+        45,
+        55
+      ],
+      [
+        "max_life",
+        55,
+        75
+      ],
+      [
+        "enhanced_defense_pct",
+        80,
+        110
+      ]
+    ]
+  },
+  {
+    "id": "rw_bulwark",
+    "name": "壁垒 (Bulwark · 佣兵/近战物免吸血盔)",
+    "desc": "3孔随从头/头盔/头环：13# Shael + 18# Ko + 12# Sol (+15%物理物免DR/+6%吸血/+85生命开荒神头)",
+    "allowedSubTypes": [
+      "helm",
+      "circlet",
+      "merc_helm"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_18_ko",
+      "rune_12_sol"
+    ],
+    "mods": [
+      [
+        "damage_reduced_pct",
+        12,
+        15
+      ],
+      [
+        "life_leech_pct",
+        5,
+        7
+      ],
+      [
+        "faster_hit_recovery",
+        20,
+        20
+      ],
+      [
+        "max_life",
+        70,
+        95
+      ]
+    ]
+  },
+  {
+    "id": "rw_white",
+    "name": "白色 (White · 白骨死灵专武魔杖)",
+    "desc": "2孔魔杖/法球：14# Dol + 18# Ko (+3全技/+20%FCR/+35%构装共鸣/施法25%齐射白骨魂矛群)",
+    "allowedSubTypes": [
+      "orb"
+    ],
+    "seq": [
+      "rune_14_dol",
+      "rune_18_ko"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "martial_sentry_sync_pct",
+        30,
+        38
+      ],
+      [
+        "proc_bonespear_on_cast",
+        25,
+        25
+      ],
+      [
+        "max_mana",
+        45,
+        65
+      ]
+    ]
+  },
+  {
+    "id": "rw_metamorphosis",
+    "name": "变形 (Metamorphosis · 狼熊兽王神冠)",
+    "desc": "3孔兽灵头/头盔：18# Ko + 32# Cham + 18# Ko (+2全技/+25%IAS/+25%压碎/+38%沸血/无法冰冻)",
+    "allowedSubTypes": [
+      "helm"
+    ],
+    "seq": [
+      "rune_18_ko",
+      "rune_32_cham",
+      "rune_18_ko"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        25,
+        25
+      ],
+      [
+        "crushing_blow_pct",
+        25,
+        25
+      ],
+      [
+        "blood_fury_mult_pct",
+        32,
+        40
+      ],
+      [
+        "damage_reduced_pct",
+        10,
+        10
+      ],
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "rw_thunder_pact",
+    "name": "雷霆圣约 (Thunder Pact · 裂变电标/神弓符语)",
+    "desc": "3孔雷霆标枪/弓弩：13# Shael + 22# Um + 28# Lo (+2全技/+40%IAS/-24%敌抗/击中30%连锁闪电)",
+    "allowedSubTypes": [
+      "bow"
+    ],
+    "seq": [
+      "rune_13_shael",
+      "rune_22_um",
+      "rune_28_lo"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "enemy_light_res_pierce",
+        20,
+        25
+      ],
+      [
+        "pierce_arrow_pct",
+        30,
+        30
+      ],
+      [
+        "proc_chain_lightning_on_hit",
+        30,
+        30
+      ]
+    ]
+  },
+  {
+    "id": "rw_obsession",
+    "name": "执念 (Obsession · 冥思法盾不灭秘杖)",
+    "desc": "3孔次元法球/魂匣：33# Zod + 24# Ist + 26# Vex (+3全技/+45%FCR/24%心灵昇华法盾/受击衰老)",
+    "allowedSubTypes": [
+      "orb",
+      "totem"
+    ],
+    "seq": [
+      "rune_33_zod",
+      "rune_24_ist",
+      "rune_26_vex"
+    ],
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        45,
+        45
+      ],
+      [
+        "all_resistances",
+        35,
+        42
+      ],
+      [
+        "ks_mind_over_matter",
+        24,
+        24
+      ],
+      [
+        "proc_decrepify_when_struck",
+        25,
+        25
+      ],
+      [
+        "indestructible",
+        1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "rw_bramble",
+    "name": "野兽荆棘 (Bramble · 毒蚀反噬魔甲)",
+    "desc": "4孔胸甲：8# Ral + 27# Ohm + 29# Sur + 5# Eth (+45%构装毒蚀共鸣/-25%敌抗/受击50%剧毒新星)",
+    "allowedSubTypes": [
+      "body_armor"
+    ],
+    "seq": [
+      "rune_08_ral",
+      "rune_27_ohm",
+      "rune_29_sur",
+      "rune_05_eth"
+    ],
+    "mods": [
+      [
+        "martial_sentry_sync_pct",
+        40,
+        50
+      ],
+      [
+        "enemy_light_res_pierce",
+        20,
+        25
+      ],
+      [
+        "proc_poison_nova_when_struck",
+        50,
+        50
+      ],
+      [
+        "faster_hit_recovery",
+        30,
+        30
+      ],
+      [
+        "poison_resist",
+        55,
+        55
+      ]
+    ]
+  },
+  {
+    "id": "rw_radiance",
+    "name": "光辉 (Radiance · 冥思能量法冠)",
+    "desc": "3孔头盔：4# Nef + 12# Sol + 6# Ith (+35精力/+15体力/+45法力/+10%物理减伤)",
+    "allowedSubTypes": [
+      "helm",
+      "circlet",
+      "merc_helm"
+    ],
+    "seq": [
+      "rune_04_nef",
+      "rune_12_sol",
+      "rune_06_ith"
+    ],
+    "mods": [
+      [
+        "energy",
+        30,
+        35
+      ],
+      [
+        "vitality",
+        15,
+        15
+      ],
+      [
+        "max_mana",
+        40,
+        50
+      ],
+      [
+        "damage_reduced_pct",
+        8,
+        10
+      ],
+      [
+        "enhanced_defense_pct",
+        75,
+        75
+      ]
+    ]
+  },
+  {
+    "id": "rw_lionheart",
+    "name": "狮心 (Lionheart · 噩梦三维神甲)",
+    "desc": "3孔胸甲：15# Hel + 17# Lum + 19# Fal (+25力量/+15敏捷/+20体力/+30%全抗/+80%增强伤害)",
+    "allowedSubTypes": [
+      "body_armor",
+      "merc_armor"
+    ],
+    "seq": [
+      "rune_15_hel",
+      "rune_17_lum",
+      "rune_19_fal"
+    ],
+    "mods": [
+      [
+        "enhanced_damage_pct",
+        75,
+        85
+      ],
+      [
+        "strength",
+        25,
+        25
+      ],
+      [
+        "dexterity",
+        15,
+        15
+      ],
+      [
+        "vitality",
+        20,
+        20
+      ],
+      [
+        "all_resistances",
+        30,
+        30
+      ],
+      [
+        "max_life",
+        50,
+        50
+      ]
+    ]
+  },
+  {
+    "id": "rw_wealth",
+    "name": "财富 (Wealth · 赫拉迪姆打宝金甲)",
+    "desc": "3孔胸甲：20# Lem + 18# Ko + 3# Tir (+100%寻魔率MF/+10敏捷/+25%法力再生)",
+    "allowedSubTypes": [
+      "body_armor",
+      "merc_armor"
+    ],
+    "seq": [
+      "rune_20_lem",
+      "rune_18_ko",
+      "rune_03_tir"
+    ],
+    "mods": [
+      [
+        "magic_find",
+        100,
+        100
+      ],
+      [
+        "dexterity",
+        10,
+        10
+      ],
+      [
+        "mana_regen_pct",
+        25,
+        25
+      ]
+    ]
+  },
+  {
+    "id": "rw_kingslayer",
+    "name": "弑君者 (Kingslayer · 红门压碎撕裂专武)",
+    "desc": "4孔刀剑/锤杖：23# Mal + 22# Um + 25# Gul + 19# Fal (+30%攻速/+250%ED/+33%压碎CB/+50%撕裂OW)",
+    "allowedSubTypes": [
+      "sword",
+      "mace",
+      "polearm"
+    ],
+    "seq": [
+      "rune_23_mal",
+      "rune_22_um",
+      "rune_25_gul",
+      "rune_19_fal"
+    ],
+    "mods": [
+      [
+        "increased_attack_speed",
+        30,
+        30
+      ],
+      [
+        "enhanced_damage_pct",
+        230,
+        270
+      ],
+      [
+        "crushing_blow_pct",
+        33,
+        33
+      ],
+      [
+        "open_wounds_chance_pct",
+        50,
+        50
+      ],
+      [
+        "strength",
+        10,
+        10
+      ]
+    ]
+  }
+]

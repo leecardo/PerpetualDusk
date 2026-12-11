@@ -1,0 +1,1354 @@
+{
+  "schemaVersion": 1,
+  "engineVersion": "v63",
+  "totalSprites": 190,
+  "totalBinaryBytes": 1164090,
+  "banks": {
+    "hd2d_units": {
+      "storm_sorcery": {
+        "relPath": "assets/sprites/hd2d_units/storm_sorcery.webp",
+        "w": 92,
+        "h": 132,
+        "bytes": 6374,
+        "isStage": false
+      },
+      "necrotic_artifice": {
+        "relPath": "assets/sprites/hd2d_units/necrotic_artifice.webp",
+        "w": 108,
+        "h": 132,
+        "bytes": 8150,
+        "isStage": false
+      },
+      "horadric_arcanist": {
+        "relPath": "assets/sprites/hd2d_units/horadric_arcanist.webp",
+        "w": 90,
+        "h": 132,
+        "bytes": 6174,
+        "isStage": false
+      },
+      "zealot_penitent": {
+        "relPath": "assets/sprites/hd2d_units/zealot_penitent.webp",
+        "w": 115,
+        "h": 132,
+        "bytes": 7876,
+        "isStage": false
+      },
+      "holy_crusader": {
+        "relPath": "assets/sprites/hd2d_units/holy_crusader.webp",
+        "w": 92,
+        "h": 132,
+        "bytes": 6372,
+        "isStage": false
+      },
+      "shadow_assassin": {
+        "relPath": "assets/sprites/hd2d_units/shadow_assassin.webp",
+        "w": 89,
+        "h": 132,
+        "bytes": 4978,
+        "isStage": false
+      },
+      "valkyrie_ranger": {
+        "relPath": "assets/sprites/hd2d_units/valkyrie_ranger.webp",
+        "w": 117,
+        "h": 132,
+        "bytes": 6314,
+        "isStage": false
+      },
+      "primal_druid": {
+        "relPath": "assets/sprites/hd2d_units/primal_druid.webp",
+        "w": 101,
+        "h": 132,
+        "bytes": 8410,
+        "isStage": false
+      },
+      "act1_rogue": {
+        "relPath": "assets/sprites/hd2d_units/act1_rogue.webp",
+        "w": 113,
+        "h": 132,
+        "bytes": 5896,
+        "isStage": false
+      },
+      "act2_desert": {
+        "relPath": "assets/sprites/hd2d_units/act2_desert.webp",
+        "w": 124,
+        "h": 132,
+        "bytes": 6112,
+        "isStage": false
+      },
+      "act3_ironwolf": {
+        "relPath": "assets/sprites/hd2d_units/act3_ironwolf.webp",
+        "w": 93,
+        "h": 132,
+        "bytes": 5852,
+        "isStage": false
+      },
+      "act5_barbarian": {
+        "relPath": "assets/sprites/hd2d_units/act5_barbarian.webp",
+        "w": 122,
+        "h": 132,
+        "bytes": 6578,
+        "isStage": false
+      },
+      "iron_golem": {
+        "relPath": "assets/sprites/hd2d_units/iron_golem.webp",
+        "w": 120,
+        "h": 132,
+        "bytes": 7642,
+        "isStage": false
+      },
+      "campfire_prop": {
+        "relPath": "assets/sprites/hd2d_units/campfire_prop.webp",
+        "w": 121,
+        "h": 126,
+        "bytes": 4908,
+        "isStage": false
+      },
+      "mob_melee_bruiser": {
+        "relPath": "assets/sprites/hd2d_units/mob_melee_bruiser.webp",
+        "w": 110,
+        "h": 132,
+        "bytes": 6548,
+        "isStage": false
+      },
+      "mob_ranged_archer": {
+        "relPath": "assets/sprites/hd2d_units/mob_ranged_archer.webp",
+        "w": 101,
+        "h": 132,
+        "bytes": 7350,
+        "isStage": false
+      },
+      "mob_ranged_caster": {
+        "relPath": "assets/sprites/hd2d_units/mob_ranged_caster.webp",
+        "w": 135,
+        "h": 132,
+        "bytes": 8492,
+        "isStage": false
+      },
+      "mob_hexer_curser": {
+        "relPath": "assets/sprites/hd2d_units/mob_hexer_curser.webp",
+        "w": 109,
+        "h": 132,
+        "bytes": 8106,
+        "isStage": false
+      },
+      "mob_dot_inflictor": {
+        "relPath": "assets/sprites/hd2d_units/mob_dot_inflictor.webp",
+        "w": 146,
+        "h": 132,
+        "bytes": 9756,
+        "isStage": false
+      },
+      "mob_hell_cow": {
+        "relPath": "assets/sprites/hd2d_units/mob_hell_cow.webp",
+        "w": 140,
+        "h": 142,
+        "bytes": 8268,
+        "isStage": false
+      },
+      "boss_act1_andariel": {
+        "relPath": "assets/sprites/hd2d_units/boss_act1_andariel.webp",
+        "w": 142,
+        "h": 164,
+        "bytes": 13414,
+        "isStage": false
+      },
+      "boss_act2_duriel": {
+        "relPath": "assets/sprites/hd2d_units/boss_act2_duriel.webp",
+        "w": 179,
+        "h": 164,
+        "bytes": 13124,
+        "isStage": false
+      },
+      "boss_act3_mephisto": {
+        "relPath": "assets/sprites/hd2d_units/boss_act3_mephisto.webp",
+        "w": 130,
+        "h": 164,
+        "bytes": 13566,
+        "isStage": false
+      },
+      "boss_act4_diablo": {
+        "relPath": "assets/sprites/hd2d_units/boss_act4_diablo.webp",
+        "w": 147,
+        "h": 164,
+        "bytes": 10520,
+        "isStage": false
+      },
+      "boss_act5_baal": {
+        "relPath": "assets/sprites/hd2d_units/boss_act5_baal.webp",
+        "w": 156,
+        "h": 164,
+        "bytes": 13114,
+        "isStage": false
+      },
+      "boss_uber_izual": {
+        "relPath": "assets/sprites/hd2d_units/boss_uber_izual.webp",
+        "w": 163,
+        "h": 164,
+        "bytes": 12296,
+        "isStage": false
+      },
+      "sum_valkyrie": {
+        "relPath": "assets/sprites/hd2d_units/sum_valkyrie.webp",
+        "w": 128,
+        "h": 132,
+        "bytes": 7178,
+        "isStage": false
+      },
+      "sum_grizzly": {
+        "relPath": "assets/sprites/hd2d_units/sum_grizzly.webp",
+        "w": 155,
+        "h": 132,
+        "bytes": 7352,
+        "isStage": false
+      },
+      "sum_dire_wolf": {
+        "relPath": "assets/sprites/hd2d_units/sum_dire_wolf.webp",
+        "w": 188,
+        "h": 132,
+        "bytes": 9448,
+        "isStage": false
+      },
+      "sum_oak_sage": {
+        "relPath": "assets/sprites/hd2d_units/sum_oak_sage.webp",
+        "w": 89,
+        "h": 124,
+        "bytes": 8246,
+        "isStage": false
+      },
+      "sum_sentry_turret": {
+        "relPath": "assets/sprites/hd2d_units/sum_sentry_turret.webp",
+        "w": 102,
+        "h": 112,
+        "bytes": 8182,
+        "isStage": false
+      },
+      "sum_bone_warrior": {
+        "relPath": "assets/sprites/hd2d_units/sum_bone_warrior.webp",
+        "w": 95,
+        "h": 132,
+        "bytes": 7172,
+        "isStage": false
+      },
+      "sum_corpse_pile": {
+        "relPath": "assets/sprites/hd2d_units/sum_corpse_pile.webp",
+        "w": 112,
+        "h": 93,
+        "bytes": 7310,
+        "isStage": false
+      },
+      "sum_mystic_portal": {
+        "relPath": "assets/sprites/hd2d_units/sum_mystic_portal.webp",
+        "w": 85,
+        "h": 112,
+        "bytes": 5362,
+        "isStage": false
+      },
+      "druid_werewolf": {
+        "relPath": "assets/sprites/hd2d_units/druid_werewolf.webp",
+        "w": 109,
+        "h": 132,
+        "bytes": 7298,
+        "isStage": false
+      },
+      "druid_werebear": {
+        "relPath": "assets/sprites/hd2d_units/druid_werebear.webp",
+        "w": 127,
+        "h": 132,
+        "bytes": 6954,
+        "isStage": false
+      },
+      "valkyrie_javazon": {
+        "relPath": "assets/sprites/hd2d_units/valkyrie_javazon.webp",
+        "w": 109,
+        "h": 132,
+        "bytes": 10476,
+        "isStage": false
+      },
+      "zealot_berserker_2h": {
+        "relPath": "assets/sprites/hd2d_units/zealot_berserker_2h.webp",
+        "w": 127,
+        "h": 132,
+        "bytes": 8572,
+        "isStage": false
+      },
+      "crusader_zeal_sword": {
+        "relPath": "assets/sprites/hd2d_units/crusader_zeal_sword.webp",
+        "w": 89,
+        "h": 132,
+        "bytes": 8334,
+        "isStage": false
+      }
+    },
+    "fc8_units": {
+      "storm_sorcery": {
+        "relPath": "assets/sprites/fc8_units/storm_sorcery.webp",
+        "w": 47,
+        "h": 80,
+        "bytes": 1848,
+        "isStage": false
+      },
+      "necrotic_artifice": {
+        "relPath": "assets/sprites/fc8_units/necrotic_artifice.webp",
+        "w": 84,
+        "h": 80,
+        "bytes": 2692,
+        "isStage": false
+      },
+      "horadric_arcanist": {
+        "relPath": "assets/sprites/fc8_units/horadric_arcanist.webp",
+        "w": 57,
+        "h": 80,
+        "bytes": 1794,
+        "isStage": false
+      },
+      "zealot_penitent": {
+        "relPath": "assets/sprites/fc8_units/zealot_penitent.webp",
+        "w": 83,
+        "h": 80,
+        "bytes": 2668,
+        "isStage": false
+      },
+      "holy_crusader": {
+        "relPath": "assets/sprites/fc8_units/holy_crusader.webp",
+        "w": 52,
+        "h": 80,
+        "bytes": 1974,
+        "isStage": false
+      },
+      "shadow_assassin": {
+        "relPath": "assets/sprites/fc8_units/shadow_assassin.webp",
+        "w": 56,
+        "h": 80,
+        "bytes": 1514,
+        "isStage": false
+      },
+      "valkyrie_ranger": {
+        "relPath": "assets/sprites/fc8_units/valkyrie_ranger.webp",
+        "w": 69,
+        "h": 80,
+        "bytes": 1994,
+        "isStage": false
+      },
+      "primal_druid": {
+        "relPath": "assets/sprites/fc8_units/primal_druid.webp",
+        "w": 66,
+        "h": 80,
+        "bytes": 2422,
+        "isStage": false
+      },
+      "act1_rogue": {
+        "relPath": "assets/sprites/fc8_units/act1_rogue.webp",
+        "w": 75,
+        "h": 80,
+        "bytes": 2330,
+        "isStage": false
+      },
+      "act2_desert": {
+        "relPath": "assets/sprites/fc8_units/act2_desert.webp",
+        "w": 86,
+        "h": 80,
+        "bytes": 2316,
+        "isStage": false
+      },
+      "act3_ironwolf": {
+        "relPath": "assets/sprites/fc8_units/act3_ironwolf.webp",
+        "w": 57,
+        "h": 80,
+        "bytes": 2064,
+        "isStage": false
+      },
+      "act5_barbarian": {
+        "relPath": "assets/sprites/fc8_units/act5_barbarian.webp",
+        "w": 71,
+        "h": 80,
+        "bytes": 2254,
+        "isStage": false
+      },
+      "iron_golem": {
+        "relPath": "assets/sprites/fc8_units/iron_golem.webp",
+        "w": 79,
+        "h": 80,
+        "bytes": 2182,
+        "isStage": false
+      },
+      "campfire_prop": {
+        "relPath": "assets/sprites/fc8_units/campfire_prop.webp",
+        "w": 77,
+        "h": 76,
+        "bytes": 2174,
+        "isStage": false
+      },
+      "mob_melee_bruiser": {
+        "relPath": "assets/sprites/fc8_units/mob_melee_bruiser.webp",
+        "w": 75,
+        "h": 80,
+        "bytes": 2224,
+        "isStage": false
+      },
+      "mob_ranged_archer": {
+        "relPath": "assets/sprites/fc8_units/mob_ranged_archer.webp",
+        "w": 63,
+        "h": 80,
+        "bytes": 2048,
+        "isStage": false
+      },
+      "mob_ranged_caster": {
+        "relPath": "assets/sprites/fc8_units/mob_ranged_caster.webp",
+        "w": 91,
+        "h": 80,
+        "bytes": 2306,
+        "isStage": false
+      },
+      "mob_hexer_curser": {
+        "relPath": "assets/sprites/fc8_units/mob_hexer_curser.webp",
+        "w": 73,
+        "h": 80,
+        "bytes": 2438,
+        "isStage": false
+      },
+      "mob_dot_inflictor": {
+        "relPath": "assets/sprites/fc8_units/mob_dot_inflictor.webp",
+        "w": 67,
+        "h": 80,
+        "bytes": 2720,
+        "isStage": false
+      },
+      "mob_hell_cow": {
+        "relPath": "assets/sprites/fc8_units/mob_hell_cow.webp",
+        "w": 89,
+        "h": 88,
+        "bytes": 2824,
+        "isStage": false
+      },
+      "boss_act1_andariel": {
+        "relPath": "assets/sprites/fc8_units/boss_act1_andariel.webp",
+        "w": 93,
+        "h": 102,
+        "bytes": 3434,
+        "isStage": false
+      },
+      "boss_act2_duriel": {
+        "relPath": "assets/sprites/fc8_units/boss_act2_duriel.webp",
+        "w": 108,
+        "h": 102,
+        "bytes": 4218,
+        "isStage": false
+      },
+      "boss_act3_mephisto": {
+        "relPath": "assets/sprites/fc8_units/boss_act3_mephisto.webp",
+        "w": 94,
+        "h": 102,
+        "bytes": 3560,
+        "isStage": false
+      },
+      "boss_act4_diablo": {
+        "relPath": "assets/sprites/fc8_units/boss_act4_diablo.webp",
+        "w": 101,
+        "h": 102,
+        "bytes": 3926,
+        "isStage": false
+      },
+      "boss_act5_baal": {
+        "relPath": "assets/sprites/fc8_units/boss_act5_baal.webp",
+        "w": 106,
+        "h": 102,
+        "bytes": 4250,
+        "isStage": false
+      },
+      "boss_uber_izual": {
+        "relPath": "assets/sprites/fc8_units/boss_uber_izual.webp",
+        "w": 103,
+        "h": 102,
+        "bytes": 3768,
+        "isStage": false
+      },
+      "sum_valkyrie": {
+        "relPath": "assets/sprites/fc8_units/sum_valkyrie.webp",
+        "w": 85,
+        "h": 80,
+        "bytes": 2602,
+        "isStage": false
+      },
+      "sum_grizzly": {
+        "relPath": "assets/sprites/fc8_units/sum_grizzly.webp",
+        "w": 88,
+        "h": 80,
+        "bytes": 3192,
+        "isStage": false
+      },
+      "sum_dire_wolf": {
+        "relPath": "assets/sprites/fc8_units/sum_dire_wolf.webp",
+        "w": 128,
+        "h": 80,
+        "bytes": 3450,
+        "isStage": false
+      },
+      "sum_oak_sage": {
+        "relPath": "assets/sprites/fc8_units/sum_oak_sage.webp",
+        "w": 79,
+        "h": 76,
+        "bytes": 2952,
+        "isStage": false
+      },
+      "sum_sentry_turret": {
+        "relPath": "assets/sprites/fc8_units/sum_sentry_turret.webp",
+        "w": 56,
+        "h": 72,
+        "bytes": 1598,
+        "isStage": false
+      },
+      "sum_bone_warrior": {
+        "relPath": "assets/sprites/fc8_units/sum_bone_warrior.webp",
+        "w": 58,
+        "h": 80,
+        "bytes": 2306,
+        "isStage": false
+      },
+      "sum_corpse_pile": {
+        "relPath": "assets/sprites/fc8_units/sum_corpse_pile.webp",
+        "w": 72,
+        "h": 57,
+        "bytes": 1896,
+        "isStage": false
+      },
+      "sum_mystic_portal": {
+        "relPath": "assets/sprites/fc8_units/sum_mystic_portal.webp",
+        "w": 57,
+        "h": 72,
+        "bytes": 2028,
+        "isStage": false
+      },
+      "druid_werewolf": {
+        "relPath": "assets/sprites/fc8_units/druid_werewolf.webp",
+        "w": 70,
+        "h": 80,
+        "bytes": 2200,
+        "isStage": false
+      },
+      "druid_werebear": {
+        "relPath": "assets/sprites/fc8_units/druid_werebear.webp",
+        "w": 75,
+        "h": 80,
+        "bytes": 2548,
+        "isStage": false
+      },
+      "valkyrie_javazon": {
+        "relPath": "assets/sprites/fc8_units/valkyrie_javazon.webp",
+        "w": 66,
+        "h": 80,
+        "bytes": 3010,
+        "isStage": false
+      },
+      "zealot_berserker_2h": {
+        "relPath": "assets/sprites/fc8_units/zealot_berserker_2h.webp",
+        "w": 72,
+        "h": 80,
+        "bytes": 2516,
+        "isStage": false
+      },
+      "crusader_zeal_sword": {
+        "relPath": "assets/sprites/fc8_units/crusader_zeal_sword.webp",
+        "w": 55,
+        "h": 80,
+        "bytes": 2546,
+        "isStage": false
+      }
+    },
+    "hd2d_stages": {
+      "1": {
+        "relPath": "assets/sprites/hd2d_stages/1.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 43890,
+        "isStage": true
+      },
+      "2": {
+        "relPath": "assets/sprites/hd2d_stages/2.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 42676,
+        "isStage": true
+      },
+      "3": {
+        "relPath": "assets/sprites/hd2d_stages/3.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 39648,
+        "isStage": true
+      },
+      "4": {
+        "relPath": "assets/sprites/hd2d_stages/4.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 37686,
+        "isStage": true
+      },
+      "5": {
+        "relPath": "assets/sprites/hd2d_stages/5.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 45828,
+        "isStage": true
+      }
+    },
+    "fc8_stages": {
+      "1": {
+        "relPath": "assets/sprites/fc8_stages/1.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 37936,
+        "isStage": true
+      },
+      "2": {
+        "relPath": "assets/sprites/fc8_stages/2.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 44672,
+        "isStage": true
+      },
+      "3": {
+        "relPath": "assets/sprites/fc8_stages/3.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 34386,
+        "isStage": true
+      },
+      "4": {
+        "relPath": "assets/sprites/fc8_stages/4.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 40650,
+        "isStage": true
+      },
+      "5": {
+        "relPath": "assets/sprites/fc8_stages/5.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 51194,
+        "isStage": true
+      }
+    },
+    "hd2d_icons": {
+      "eq_sword_blade": {
+        "relPath": "assets/sprites/hd2d_icons/eq_sword_blade.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2518,
+        "isStage": true
+      },
+      "eq_bow_jav": {
+        "relPath": "assets/sprites/hd2d_icons/eq_bow_jav.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 3798,
+        "isStage": true
+      },
+      "eq_orb_staff": {
+        "relPath": "assets/sprites/hd2d_icons/eq_orb_staff.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2342,
+        "isStage": true
+      },
+      "eq_polearm_axe": {
+        "relPath": "assets/sprites/hd2d_icons/eq_polearm_axe.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2052,
+        "isStage": true
+      },
+      "eq_helm_shako": {
+        "relPath": "assets/sprites/hd2d_icons/eq_helm_shako.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2198,
+        "isStage": true
+      },
+      "eq_body_armor": {
+        "relPath": "assets/sprites/hd2d_icons/eq_body_armor.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2530,
+        "isStage": true
+      },
+      "eq_shield_totem": {
+        "relPath": "assets/sprites/hd2d_icons/eq_shield_totem.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1904,
+        "isStage": true
+      },
+      "eq_gloves": {
+        "relPath": "assets/sprites/hd2d_icons/eq_gloves.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 3128,
+        "isStage": true
+      },
+      "eq_boots": {
+        "relPath": "assets/sprites/hd2d_icons/eq_boots.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2750,
+        "isStage": true
+      },
+      "eq_belt": {
+        "relPath": "assets/sprites/hd2d_icons/eq_belt.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2480,
+        "isStage": true
+      },
+      "eq_amulet": {
+        "relPath": "assets/sprites/hd2d_icons/eq_amulet.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2638,
+        "isStage": true
+      },
+      "eq_ring": {
+        "relPath": "assets/sprites/hd2d_icons/eq_ring.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2956,
+        "isStage": true
+      },
+      "eq_katar_claw": {
+        "relPath": "assets/sprites/hd2d_icons/eq_katar_claw.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 3604,
+        "isStage": true
+      },
+      "eq_circlet_diadem": {
+        "relPath": "assets/sprites/hd2d_icons/eq_circlet_diadem.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2998,
+        "isStage": true
+      },
+      "eq_charm_torch": {
+        "relPath": "assets/sprites/hd2d_icons/eq_charm_torch.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2222,
+        "isStage": true
+      },
+      "eq_high_rune": {
+        "relPath": "assets/sprites/hd2d_icons/eq_high_rune.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2324,
+        "isStage": true
+      },
+      "eq_flail_mace": {
+        "relPath": "assets/sprites/hd2d_icons/eq_flail_mace.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2532,
+        "isStage": true
+      },
+      "eq_javelin_spear": {
+        "relPath": "assets/sprites/hd2d_icons/eq_javelin_spear.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2310,
+        "isStage": true
+      },
+      "eq_crossbow": {
+        "relPath": "assets/sprites/hd2d_icons/eq_crossbow.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2406,
+        "isStage": true
+      },
+      "eq_greatsword_chain": {
+        "relPath": "assets/sprites/hd2d_icons/eq_greatsword_chain.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1770,
+        "isStage": true
+      },
+      "eq_necro_wand": {
+        "relPath": "assets/sprites/hd2d_icons/eq_necro_wand.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1862,
+        "isStage": true
+      },
+      "eq_feral_maul_staff": {
+        "relPath": "assets/sprites/hd2d_icons/eq_feral_maul_staff.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1638,
+        "isStage": true
+      },
+      "eq_war_pike": {
+        "relPath": "assets/sprites/hd2d_icons/eq_war_pike.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1432,
+        "isStage": true
+      },
+      "eq_quiver_arrows": {
+        "relPath": "assets/sprites/hd2d_icons/eq_quiver_arrows.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2340,
+        "isStage": true
+      },
+      "eq_shrunken_totem": {
+        "relPath": "assets/sprites/hd2d_icons/eq_shrunken_totem.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 3464,
+        "isStage": true
+      },
+      "eq_astrolabe_core": {
+        "relPath": "assets/sprites/hd2d_icons/eq_astrolabe_core.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 4814,
+        "isStage": true
+      },
+      "eq_bone_grim_shield": {
+        "relPath": "assets/sprites/hd2d_icons/eq_bone_grim_shield.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2348,
+        "isStage": true
+      },
+      "eq_jewel_facet": {
+        "relPath": "assets/sprites/hd2d_icons/eq_jewel_facet.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2846,
+        "isStage": true
+      },
+      "eq_druid_pelt": {
+        "relPath": "assets/sprites/hd2d_icons/eq_druid_pelt.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 3272,
+        "isStage": true
+      },
+      "eq_skull_demon_helm": {
+        "relPath": "assets/sprites/hd2d_icons/eq_skull_demon_helm.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2306,
+        "isStage": true
+      },
+      "eq_royal_crown": {
+        "relPath": "assets/sprites/hd2d_icons/eq_royal_crown.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2962,
+        "isStage": true
+      },
+      "eq_light_robe": {
+        "relPath": "assets/sprites/hd2d_icons/eq_light_robe.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 2072,
+        "isStage": true
+      }
+    },
+    "fc8_icons": {
+      "eq_sword_blade": {
+        "relPath": "assets/sprites/fc8_icons/eq_sword_blade.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1162,
+        "isStage": true
+      },
+      "eq_bow_jav": {
+        "relPath": "assets/sprites/fc8_icons/eq_bow_jav.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1682,
+        "isStage": true
+      },
+      "eq_orb_staff": {
+        "relPath": "assets/sprites/fc8_icons/eq_orb_staff.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 896,
+        "isStage": true
+      },
+      "eq_polearm_axe": {
+        "relPath": "assets/sprites/fc8_icons/eq_polearm_axe.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1014,
+        "isStage": true
+      },
+      "eq_helm_shako": {
+        "relPath": "assets/sprites/fc8_icons/eq_helm_shako.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 988,
+        "isStage": true
+      },
+      "eq_body_armor": {
+        "relPath": "assets/sprites/fc8_icons/eq_body_armor.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1390,
+        "isStage": true
+      },
+      "eq_shield_totem": {
+        "relPath": "assets/sprites/fc8_icons/eq_shield_totem.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1186,
+        "isStage": true
+      },
+      "eq_gloves": {
+        "relPath": "assets/sprites/fc8_icons/eq_gloves.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1242,
+        "isStage": true
+      },
+      "eq_boots": {
+        "relPath": "assets/sprites/fc8_icons/eq_boots.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1240,
+        "isStage": true
+      },
+      "eq_belt": {
+        "relPath": "assets/sprites/fc8_icons/eq_belt.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1102,
+        "isStage": true
+      },
+      "eq_amulet": {
+        "relPath": "assets/sprites/fc8_icons/eq_amulet.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1122,
+        "isStage": true
+      },
+      "eq_ring": {
+        "relPath": "assets/sprites/fc8_icons/eq_ring.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1468,
+        "isStage": true
+      },
+      "eq_katar_claw": {
+        "relPath": "assets/sprites/fc8_icons/eq_katar_claw.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1472,
+        "isStage": true
+      },
+      "eq_circlet_diadem": {
+        "relPath": "assets/sprites/fc8_icons/eq_circlet_diadem.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1172,
+        "isStage": true
+      },
+      "eq_charm_torch": {
+        "relPath": "assets/sprites/fc8_icons/eq_charm_torch.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 690,
+        "isStage": true
+      },
+      "eq_high_rune": {
+        "relPath": "assets/sprites/fc8_icons/eq_high_rune.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1084,
+        "isStage": true
+      },
+      "eq_flail_mace": {
+        "relPath": "assets/sprites/fc8_icons/eq_flail_mace.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 844,
+        "isStage": true
+      },
+      "eq_javelin_spear": {
+        "relPath": "assets/sprites/fc8_icons/eq_javelin_spear.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1070,
+        "isStage": true
+      },
+      "eq_crossbow": {
+        "relPath": "assets/sprites/fc8_icons/eq_crossbow.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1020,
+        "isStage": true
+      },
+      "eq_greatsword_chain": {
+        "relPath": "assets/sprites/fc8_icons/eq_greatsword_chain.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 700,
+        "isStage": true
+      },
+      "eq_necro_wand": {
+        "relPath": "assets/sprites/fc8_icons/eq_necro_wand.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 884,
+        "isStage": true
+      },
+      "eq_feral_maul_staff": {
+        "relPath": "assets/sprites/fc8_icons/eq_feral_maul_staff.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 656,
+        "isStage": true
+      },
+      "eq_war_pike": {
+        "relPath": "assets/sprites/fc8_icons/eq_war_pike.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 472,
+        "isStage": true
+      },
+      "eq_quiver_arrows": {
+        "relPath": "assets/sprites/fc8_icons/eq_quiver_arrows.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 890,
+        "isStage": true
+      },
+      "eq_shrunken_totem": {
+        "relPath": "assets/sprites/fc8_icons/eq_shrunken_totem.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1184,
+        "isStage": true
+      },
+      "eq_astrolabe_core": {
+        "relPath": "assets/sprites/fc8_icons/eq_astrolabe_core.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1772,
+        "isStage": true
+      },
+      "eq_bone_grim_shield": {
+        "relPath": "assets/sprites/fc8_icons/eq_bone_grim_shield.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1238,
+        "isStage": true
+      },
+      "eq_jewel_facet": {
+        "relPath": "assets/sprites/fc8_icons/eq_jewel_facet.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1470,
+        "isStage": true
+      },
+      "eq_druid_pelt": {
+        "relPath": "assets/sprites/fc8_icons/eq_druid_pelt.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1070,
+        "isStage": true
+      },
+      "eq_skull_demon_helm": {
+        "relPath": "assets/sprites/fc8_icons/eq_skull_demon_helm.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 896,
+        "isStage": true
+      },
+      "eq_royal_crown": {
+        "relPath": "assets/sprites/fc8_icons/eq_royal_crown.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 1170,
+        "isStage": true
+      },
+      "eq_light_robe": {
+        "relPath": "assets/sprites/fc8_icons/eq_light_robe.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 966,
+        "isStage": true
+      }
+    },
+    "hd2d_vfx": {
+      "vfx_lightning_arc": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_lightning_arc.webp",
+        "w": 104,
+        "h": 68,
+        "bytes": 5214,
+        "isStage": false
+      },
+      "vfx_frozen_orb": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_frozen_orb.webp",
+        "w": 104,
+        "h": 102,
+        "bytes": 8174,
+        "isStage": false
+      },
+      "vfx_meteor_fireball": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_meteor_fireball.webp",
+        "w": 104,
+        "h": 98,
+        "bytes": 6646,
+        "isStage": false
+      },
+      "vfx_static_storm_shield": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_static_storm_shield.webp",
+        "w": 103,
+        "h": 104,
+        "bytes": 9050,
+        "isStage": false
+      },
+      "vfx_bone_spear": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_bone_spear.webp",
+        "w": 104,
+        "h": 51,
+        "bytes": 4770,
+        "isStage": false
+      },
+      "vfx_poison_corpse_blast": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_poison_corpse_blast.webp",
+        "w": 104,
+        "h": 100,
+        "bytes": 9206,
+        "isStage": false
+      },
+      "vfx_necrotic_curse": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_necrotic_curse.webp",
+        "w": 104,
+        "h": 95,
+        "bytes": 9220,
+        "isStage": false
+      },
+      "vfx_arcane_singularity": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_arcane_singularity.webp",
+        "w": 104,
+        "h": 94,
+        "bytes": 9432,
+        "isStage": false
+      },
+      "vfx_crimson_cleave": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_crimson_cleave.webp",
+        "w": 104,
+        "h": 91,
+        "bytes": 6376,
+        "isStage": false
+      },
+      "vfx_whirlwind_warcry": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_whirlwind_warcry.webp",
+        "w": 104,
+        "h": 85,
+        "bytes": 8010,
+        "isStage": false
+      },
+      "vfx_blessed_hammer": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_blessed_hammer.webp",
+        "w": 104,
+        "h": 104,
+        "bytes": 9052,
+        "isStage": false
+      },
+      "vfx_holy_consecration": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_holy_consecration.webp",
+        "w": 103,
+        "h": 104,
+        "bytes": 6782,
+        "isStage": false
+      },
+      "vfx_phoenix_dragon_claw": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_phoenix_dragon_claw.webp",
+        "w": 104,
+        "h": 103,
+        "bytes": 10938,
+        "isStage": false
+      },
+      "vfx_blade_shuriken": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_blade_shuriken.webp",
+        "w": 103,
+        "h": 104,
+        "bytes": 10932,
+        "isStage": false
+      },
+      "vfx_golden_arrow_volley": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_golden_arrow_volley.webp",
+        "w": 104,
+        "h": 87,
+        "bytes": 6834,
+        "isStage": false
+      },
+      "vfx_primal_tornado": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_primal_tornado.webp",
+        "w": 96,
+        "h": 104,
+        "bytes": 8698,
+        "isStage": false
+      },
+      "vfx_fire_blast_trap": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_fire_blast_trap.webp",
+        "w": 104,
+        "h": 96,
+        "bytes": 7576,
+        "isStage": false
+      },
+      "vfx_fist_of_heavens": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_fist_of_heavens.webp",
+        "w": 92,
+        "h": 104,
+        "bytes": 6548,
+        "isStage": false
+      },
+      "vfx_lightning_javelin": {
+        "relPath": "assets/sprites/hd2d_vfx/vfx_lightning_javelin.webp",
+        "w": 108,
+        "h": 39,
+        "bytes": 4474,
+        "isStage": false
+      }
+    },
+    "fc8_vfx": {
+      "vfx_lightning_arc": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_lightning_arc.webp",
+        "w": 72,
+        "h": 41,
+        "bytes": 2648,
+        "isStage": false
+      },
+      "vfx_frozen_orb": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_frozen_orb.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 3352,
+        "isStage": false
+      },
+      "vfx_meteor_fireball": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_meteor_fireball.webp",
+        "w": 72,
+        "h": 70,
+        "bytes": 3168,
+        "isStage": false
+      },
+      "vfx_static_storm_shield": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_static_storm_shield.webp",
+        "w": 72,
+        "h": 69,
+        "bytes": 4020,
+        "isStage": false
+      },
+      "vfx_bone_spear": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_bone_spear.webp",
+        "w": 72,
+        "h": 36,
+        "bytes": 1784,
+        "isStage": false
+      },
+      "vfx_poison_corpse_blast": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_poison_corpse_blast.webp",
+        "w": 72,
+        "h": 68,
+        "bytes": 3104,
+        "isStage": false
+      },
+      "vfx_necrotic_curse": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_necrotic_curse.webp",
+        "w": 72,
+        "h": 67,
+        "bytes": 3194,
+        "isStage": false
+      },
+      "vfx_arcane_singularity": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_arcane_singularity.webp",
+        "w": 72,
+        "h": 71,
+        "bytes": 4978,
+        "isStage": false
+      },
+      "vfx_crimson_cleave": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_crimson_cleave.webp",
+        "w": 72,
+        "h": 62,
+        "bytes": 2896,
+        "isStage": false
+      },
+      "vfx_whirlwind_warcry": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_whirlwind_warcry.webp",
+        "w": 72,
+        "h": 50,
+        "bytes": 3238,
+        "isStage": false
+      },
+      "vfx_blessed_hammer": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_blessed_hammer.webp",
+        "w": 72,
+        "h": 65,
+        "bytes": 3842,
+        "isStage": false
+      },
+      "vfx_holy_consecration": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_holy_consecration.webp",
+        "w": 64,
+        "h": 72,
+        "bytes": 3360,
+        "isStage": false
+      },
+      "vfx_phoenix_dragon_claw": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_phoenix_dragon_claw.webp",
+        "w": 67,
+        "h": 72,
+        "bytes": 4536,
+        "isStage": false
+      },
+      "vfx_blade_shuriken": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_blade_shuriken.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 3784,
+        "isStage": false
+      },
+      "vfx_golden_arrow_volley": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_golden_arrow_volley.webp",
+        "w": 66,
+        "h": 72,
+        "bytes": 3718,
+        "isStage": false
+      },
+      "vfx_primal_tornado": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_primal_tornado.webp",
+        "w": 69,
+        "h": 72,
+        "bytes": 3008,
+        "isStage": false
+      },
+      "vfx_fire_blast_trap": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_fire_blast_trap.webp",
+        "w": 72,
+        "h": 69,
+        "bytes": 2976,
+        "isStage": false
+      },
+      "vfx_fist_of_heavens": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_fist_of_heavens.webp",
+        "w": 59,
+        "h": 72,
+        "bytes": 1850,
+        "isStage": false
+      },
+      "vfx_lightning_javelin": {
+        "relPath": "assets/sprites/fc8_vfx/vfx_lightning_javelin.webp",
+        "w": 76,
+        "h": 20,
+        "bytes": 1248,
+        "isStage": false
+      }
+    }
+  }
+}

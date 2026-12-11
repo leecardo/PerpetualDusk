@@ -1,0 +1,1423 @@
+{
+  "BASES": {
+    "oculus_base": {
+      "id": "oculus_base",
+      "name": "涡流水晶",
+      "slot": "weapon",
+      "subType": "orb",
+      "qlvl": 50,
+      "magicLvl": 0,
+      "baseDamage": [
+        18,
+        42
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "crystal_sword": {
+      "id": "crystal_sword",
+      "name": "水晶剑",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 11,
+      "magicLvl": 0,
+      "baseDamage": [
+        5,
+        15
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "dimensional_shard": {
+      "id": "dimensional_shard",
+      "name": "次元碎片 (TC87法球)",
+      "slot": "weapon",
+      "subType": "orb",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDamage": [
+        30,
+        53
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "phase_blade": {
+      "id": "phase_blade",
+      "name": "幻化之刃 (5孔悔恨/CTA底材)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 73,
+      "magicLvl": 0,
+      "baseDamage": [
+        31,
+        35
+      ],
+      "wsm": -30,
+      "maxSoc": 5,
+      "canEth": false
+    },
+    "flail": {
+      "id": "flail",
+      "name": "连枷 (4孔橡树之心底材)",
+      "slot": "weapon",
+      "subType": "mace",
+      "qlvl": 19,
+      "magicLvl": 0,
+      "baseDamage": [
+        1,
+        24
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "shako_base": {
+      "id": "shako_base",
+      "name": "军帽",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 58,
+      "magicLvl": 0,
+      "baseDef": [
+        98,
+        141
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "diadem": {
+      "id": "diadem",
+      "name": "权冠",
+      "slot": "helm",
+      "subType": "circlet",
+      "qlvl": 85,
+      "magicLvl": 18,
+      "baseDef": [
+        50,
+        60
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "archon_plate": {
+      "id": "archon_plate",
+      "name": "执政官铠甲",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 84,
+      "magicLvl": 0,
+      "baseDef": [
+        410,
+        524
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "serpentskin": {
+      "id": "serpentskin",
+      "name": "海蛇皮甲",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 36,
+      "magicLvl": 0,
+      "baseDef": [
+        111,
+        126
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "monarch": {
+      "id": "monarch",
+      "name": "统治者大盾",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 72,
+      "magicLvl": 0,
+      "baseDef": [
+        133,
+        148
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "zakarum_shield": {
+      "id": "zakarum_shield",
+      "name": "撒卡兰姆圣盾(+45全抗基底)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 82,
+      "magicLvl": 0,
+      "baseDef": [
+        169,
+        193
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "runic_talons": {
+      "id": "runic_talons",
+      "name": "符文爪(刺客武学刃爪)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 81,
+      "magicLvl": 0,
+      "baseDamage": [
+        24,
+        44
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "hydra_bow": {
+      "id": "hydra_bow",
+      "name": "九头蛇弓 (TC87传世长弓)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDamage": [
+        35,
+        168
+      ],
+      "wsm": 10,
+      "maxSoc": 4,
+      "canEth": false
+    },
+    "grand_matron_bow": {
+      "id": "grand_matron_bow",
+      "name": "大院长之弓 (+3弓弩4孔信心底材)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 78,
+      "magicLvl": 0,
+      "baseDamage": [
+        42,
+        148
+      ],
+      "wsm": 10,
+      "maxSoc": 4,
+      "canEth": false
+    },
+    "sky_spirit": {
+      "id": "sky_spirit",
+      "name": "天空之灵 (德鲁伊鹿角狼头)",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 76,
+      "magicLvl": 0,
+      "baseDef": [
+        115,
+        155
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "corona": {
+      "id": "corona",
+      "name": "头冠 (TC87皇冠)",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDef": [
+        111,
+        165
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "sacred_armor": {
+      "id": "sacred_armor",
+      "name": "神圣盔甲 (TC87重甲)",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDef": [
+        487,
+        600
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "lacquered_plate": {
+      "id": "lacquered_plate",
+      "name": "漆甲 (7+套装重甲)",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 82,
+      "magicLvl": 0,
+      "baseDef": [
+        433,
+        541
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "amulet_base": {
+      "id": "amulet_base",
+      "name": "秘法项链",
+      "slot": "amulet",
+      "subType": "amulet",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "maxSoc": 0,
+      "canEth": false
+    },
+    "spiderweb_sash": {
+      "id": "spiderweb_sash",
+      "name": "蛛网腰带",
+      "slot": "belt_eq",
+      "subType": "belt",
+      "qlvl": 61,
+      "magicLvl": 0,
+      "baseDef": [
+        55,
+        62
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "ring_base": {
+      "id": "ring_base",
+      "name": "秘银指环",
+      "slot": "ring",
+      "subType": "ring",
+      "qlvl": 80,
+      "magicLvl": 0,
+      "maxSoc": 0,
+      "canEth": false
+    },
+    "giant_thresher": {
+      "id": "giant_thresher",
+      "name": "巨长斧",
+      "slot": "merc_weapon",
+      "subType": "polearm",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDamage": [
+        40,
+        114
+      ],
+      "wsm": -10,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "war_pike": {
+      "id": "war_pike",
+      "name": "战枪(6孔死亡呼吸长矛)",
+      "slot": "merc_weapon",
+      "subType": "spear",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDamage": [
+        33,
+        178
+      ],
+      "wsm": 20,
+      "maxSoc": 6,
+      "canEth": true
+    },
+    "demonhead_merc": {
+      "id": "demonhead_merc",
+      "name": "恶魔头盖骨面具(3孔米山头)",
+      "slot": "merc_helm",
+      "subType": "merc_helm",
+      "qlvl": 78,
+      "magicLvl": 0,
+      "baseDef": [
+        132,
+        154
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "merc_archon": {
+      "id": "merc_archon",
+      "name": "执政官重甲(米山甲)",
+      "slot": "merc_armor",
+      "subType": "merc_armor",
+      "qlvl": 84,
+      "magicLvl": 0,
+      "baseDef": [
+        440,
+        524
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "bladed_quiver": {
+      "id": "bladed_quiver",
+      "name": "猎鹰穿甲箭袋 (游侠副手)",
+      "slot": "shield",
+      "subType": "quiver",
+      "qlvl": 68,
+      "magicLvl": 8,
+      "baseDef": [
+        45,
+        72
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "worldtree_fetish": {
+      "id": "worldtree_fetish",
+      "name": "古树骸骨魂匣 (召唤/秘法副手)",
+      "slot": "shield",
+      "subType": "totem",
+      "qlvl": 72,
+      "magicLvl": 12,
+      "baseDef": [
+        58,
+        92
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "repeater_xbow": {
+      "id": "repeater_xbow",
+      "name": "赫拉迪姆连发重弩 (机括弩)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 82,
+      "magicLvl": 0,
+      "baseDamage": [
+        52,
+        138
+      ],
+      "wsm": -20,
+      "maxSoc": 4,
+      "canEth": false
+    },
+    "oaken_wand": {
+      "id": "oaken_wand",
+      "name": "焦木死灵图腾杖 (召唤法杖)",
+      "slot": "weapon",
+      "subType": "orb",
+      "qlvl": 70,
+      "magicLvl": 10,
+      "baseDamage": [
+        22,
+        48
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "runic_belt": {
+      "id": "runic_belt",
+      "name": "秘银战术扣带 (重装腰带)",
+      "slot": "belt_eq",
+      "subType": "belt",
+      "qlvl": 78,
+      "magicLvl": 0,
+      "baseDef": [
+        64,
+        88
+      ],
+      "maxSoc": 0,
+      "canEth": false
+    },
+    "obsidian_signet": {
+      "id": "obsidian_signet",
+      "name": "黑曜裂隙指环 (双生印戒)",
+      "slot": "ring",
+      "subType": "ring",
+      "qlvl": 84,
+      "magicLvl": 12,
+      "maxSoc": 0,
+      "canEth": false
+    },
+    "stygian_pike_merc": {
+      "id": "stygian_pike_merc",
+      "name": "冥河破城战枪 (米山重武)",
+      "slot": "merc_weapon",
+      "subType": "polearm",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDamage": [
+        58,
+        224
+      ],
+      "wsm": 0,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "colossus_blade": {
+      "id": "colossus_blade",
+      "name": "巨神之刃 (6孔死亡呼吸重剑)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 85,
+      "magicLvl": 0,
+      "baseDamage": [
+        58,
+        136
+      ],
+      "wsm": 5,
+      "maxSoc": 6,
+      "canEth": true
+    },
+    "hunter_bow": {
+      "id": "hunter_bow",
+      "name": "猎人之弓 (开荒轻弓)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 4,
+      "magicLvl": 0,
+      "baseDamage": [
+        4,
+        14
+      ],
+      "wsm": -10,
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "quilted_armor": {
+      "id": "quilted_armor",
+      "name": "绗缝皮甲 (2孔隐秘开荒轻甲)",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 3,
+      "magicLvl": 0,
+      "baseDef": [
+        22,
+        36
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "light_gauntlets": {
+      "id": "light_gauntlets",
+      "name": "轻型铁手套 (法系开荒护手)",
+      "slot": "gloves",
+      "subType": "gloves",
+      "qlvl": 20,
+      "magicLvl": 0,
+      "baseDef": [
+        18,
+        28
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "vampirebone_gloves": {
+      "id": "vampirebone_gloves",
+      "name": "吸血鬼骸骨手套 (攻速/鲜血护手)",
+      "slot": "gloves",
+      "subType": "gloves",
+      "qlvl": 76,
+      "magicLvl": 0,
+      "baseDef": [
+        56,
+        65
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "battle_boots": {
+      "id": "battle_boots",
+      "name": "战场之靴 (寻魔战靴)",
+      "slot": "boots",
+      "subType": "boots",
+      "qlvl": 52,
+      "magicLvl": 0,
+      "baseDef": [
+        39,
+        47
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "myrmidon_greaves": {
+      "id": "myrmidon_greaves",
+      "name": "极速战神胫甲 (压碎重靴)",
+      "slot": "boots",
+      "subType": "boots",
+      "qlvl": 78,
+      "magicLvl": 0,
+      "baseDef": [
+        62,
+        71
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "horadric_astrolabe": {
+      "id": "horadric_astrolabe",
+      "name": "赫拉迪姆星盘仪 (秘术副手秘器)",
+      "slot": "shield",
+      "subType": "totem",
+      "qlvl": 74,
+      "magicLvl": 14,
+      "baseDef": [
+        68,
+        108
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "penitent_chainblade": {
+      "id": "penitent_chainblade",
+      "name": "苦修血誓链刃 (狂战极速链剑)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 76,
+      "magicLvl": 8,
+      "baseDamage": [
+        46,
+        118
+      ],
+      "wsm": -15,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "construct_core_shield": {
+      "id": "construct_core_shield",
+      "name": "拉斯玛构装魂炉 (圣骸炼金师副手)",
+      "slot": "shield",
+      "subType": "totem",
+      "qlvl": 78,
+      "magicLvl": 12,
+      "baseDef": [
+        82,
+        126
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "titan_matriarch_jav": {
+      "id": "titan_matriarch_jav",
+      "name": "女族长雷霆标枪 (游侠电标专武)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 75,
+      "magicLvl": 10,
+      "baseDamage": [
+        48,
+        124
+      ],
+      "wsm": -15,
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "katar_phoenix_talon": {
+      "id": "katar_phoenix_talon",
+      "name": "凤凰裂空战爪 (影武武学专武)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 77,
+      "magicLvl": 10,
+      "baseDamage": [
+        44,
+        106
+      ],
+      "wsm": -20,
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "totemic_antler_pelt": {
+      "id": "totemic_antler_pelt",
+      "name": "太古鹿角兽灵冠 (德鲁伊神冠)",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 76,
+      "magicLvl": 12,
+      "baseDef": [
+        128,
+        172
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "elder_feral_staff": {
+      "id": "elder_feral_staff",
+      "name": "太古铁木兽神杖 (狼熊变形重武)",
+      "slot": "weapon",
+      "subType": "mace",
+      "qlvl": 82,
+      "magicLvl": 10,
+      "baseDamage": [
+        62,
+        148
+      ],
+      "wsm": -15,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "kite_shield": {
+      "id": "kite_shield",
+      "name": "鸢盾 (3孔契约/2孔韵律开荒盾)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 8,
+      "magicLvl": 0,
+      "baseDef": [
+        18,
+        28
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "bone_shield": {
+      "id": "bone_shield",
+      "name": "白骨盾 (法系轻型护盾)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 16,
+      "magicLvl": 0,
+      "baseDef": [
+        24,
+        38
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "heraldic_shield": {
+      "id": "heraldic_shield",
+      "name": "纹章圣盾 (4孔精神抗性圣盾)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 22,
+      "magicLvl": 0,
+      "baseDef": [
+        32,
+        48
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "shrunken_head": {
+      "id": "shrunken_head",
+      "name": "干瘪祭祀颅 (开荒死灵/秘术魂匣)",
+      "slot": "shield",
+      "subType": "totem",
+      "qlvl": 14,
+      "magicLvl": 4,
+      "baseDef": [
+        15,
+        28
+      ],
+      "maxSoc": 2,
+      "canEth": false
+    },
+    "hunting_quiver": {
+      "id": "hunting_quiver",
+      "name": "游骑兵猎箭袋 (开荒穿刺箭筒)",
+      "slot": "shield",
+      "subType": "quiver",
+      "qlvl": 18,
+      "magicLvl": 4,
+      "baseDef": [
+        16,
+        30
+      ],
+      "maxSoc": 2,
+      "canEth": false
+    },
+    "round_shield": {
+      "id": "round_shield",
+      "name": "圆型盾 (噩梦中坚护盾)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 41,
+      "magicLvl": 0,
+      "baseDef": [
+        72,
+        96
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "grim_shield": {
+      "id": "grim_shield",
+      "name": "冷酷之盾 (扩展高防骨盾)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 46,
+      "magicLvl": 0,
+      "baseDef": [
+        95,
+        138
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "skull_cap": {
+      "id": "skull_cap",
+      "name": "骷髅帽 (2孔知识开荒法帽)",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 6,
+      "magicLvl": 0,
+      "baseDef": [
+        11,
+        18
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "wolf_head": {
+      "id": "wolf_head",
+      "name": "狼头 (2孔开荒德鲁伊兽首)",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 14,
+      "magicLvl": 0,
+      "baseDef": [
+        14,
+        25
+      ],
+      "maxSoc": 2,
+      "canEth": false
+    },
+    "circlet_base": {
+      "id": "circlet_base",
+      "name": "头环 (开荒施法轻冠)",
+      "slot": "helm",
+      "subType": "circlet",
+      "qlvl": 18,
+      "magicLvl": 3,
+      "baseDef": [
+        20,
+        30
+      ],
+      "maxSoc": 2,
+      "canEth": false
+    },
+    "alpha_helm": {
+      "id": "alpha_helm",
+      "name": "阿尔法兽盔 (噩梦3孔德鲁伊狼头)",
+      "slot": "helm",
+      "subType": "helm",
+      "qlvl": 46,
+      "magicLvl": 4,
+      "baseDef": [
+        52,
+        68
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "tiara_base": {
+      "id": "tiara_base",
+      "name": "三重冠 (噩梦3孔高阶头环)",
+      "slot": "helm",
+      "subType": "circlet",
+      "qlvl": 52,
+      "magicLvl": 13,
+      "baseDef": [
+        40,
+        50
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "heavy_boots": {
+      "id": "heavy_boots",
+      "name": "重靴 (开荒疾行战靴)",
+      "slot": "boots",
+      "subType": "boots",
+      "qlvl": 7,
+      "magicLvl": 0,
+      "baseDef": [
+        8,
+        14
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "plated_belt": {
+      "id": "plated_belt",
+      "name": "扣带 (开荒重装腰带)",
+      "slot": "belt_eq",
+      "subType": "belt",
+      "qlvl": 10,
+      "magicLvl": 0,
+      "baseDef": [
+        12,
+        20
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "sharkskin_gloves": {
+      "id": "sharkskin_gloves",
+      "name": "鲨皮手套 (噩梦攻速护手)",
+      "slot": "gloves",
+      "subType": "gloves",
+      "qlvl": 45,
+      "magicLvl": 0,
+      "baseDef": [
+        36,
+        48
+      ],
+      "maxSoc": 0,
+      "canEth": true
+    },
+    "breast_plate": {
+      "id": "breast_plate",
+      "name": "胸甲 (3孔背信/谜团开荒甲)",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 16,
+      "magicLvl": 0,
+      "baseDef": [
+        65,
+        78
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "mage_plate": {
+      "id": "mage_plate",
+      "name": "法师铠甲 (3孔噩梦扩展轻甲)",
+      "slot": "armor",
+      "subType": "body_armor",
+      "qlvl": 55,
+      "magicLvl": 0,
+      "baseDef": [
+        225,
+        261
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "voulge_merc": {
+      "id": "voulge_merc",
+      "name": "钩镰枪 (4孔开荒眼光长柄)",
+      "slot": "merc_weapon",
+      "subType": "polearm",
+      "qlvl": 12,
+      "magicLvl": 0,
+      "baseDamage": [
+        10,
+        34
+      ],
+      "wsm": 0,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "full_helm_merc": {
+      "id": "full_helm_merc",
+      "name": "全罩铁盔 (2孔开荒随从护盔)",
+      "slot": "merc_helm",
+      "subType": "merc_helm",
+      "qlvl": 13,
+      "magicLvl": 0,
+      "baseDef": [
+        26,
+        36
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "chain_mail_merc": {
+      "id": "chain_mail_merc",
+      "name": "锁子重甲 (3孔开荒随从重甲)",
+      "slot": "merc_armor",
+      "subType": "merc_armor",
+      "qlvl": 14,
+      "magicLvl": 0,
+      "baseDef": [
+        72,
+        96
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "bec_de_corbin_merc": {
+      "id": "bec_de_corbin_merc",
+      "name": "战戟 (4孔噩梦米山长柄)",
+      "slot": "merc_weapon",
+      "subType": "polearm",
+      "qlvl": 48,
+      "magicLvl": 0,
+      "baseDamage": [
+        24,
+        92
+      ],
+      "wsm": -10,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "lance_merc": {
+      "id": "lance_merc",
+      "name": "长枪 (6孔噩梦重型长矛)",
+      "slot": "merc_weapon",
+      "subType": "spear",
+      "qlvl": 52,
+      "magicLvl": 0,
+      "baseDamage": [
+        27,
+        114
+      ],
+      "wsm": 20,
+      "maxSoc": 6,
+      "canEth": true
+    },
+    "death_mask_merc": {
+      "id": "death_mask_merc",
+      "name": "死亡面具 (3孔噩梦随从面甲)",
+      "slot": "merc_helm",
+      "subType": "merc_helm",
+      "qlvl": 48,
+      "magicLvl": 0,
+      "baseDef": [
+        68,
+        92
+      ],
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "templar_coat_merc": {
+      "id": "templar_coat_merc",
+      "name": "圣堂战袍 (4孔噩梦随从重甲)",
+      "slot": "merc_armor",
+      "subType": "merc_armor",
+      "qlvl": 50,
+      "magicLvl": 0,
+      "baseDef": [
+        252,
+        298
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "wrist_blade": {
+      "id": "wrist_blade",
+      "name": "腕刃 (开荒刺客双爪)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 10,
+      "magicLvl": 0,
+      "baseDamage": [
+        7,
+        16
+      ],
+      "wsm": -10,
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "jared_stone": {
+      "id": "jared_stone",
+      "name": "贾里德之石 (开荒元素法球)",
+      "slot": "weapon",
+      "subType": "orb",
+      "qlvl": 14,
+      "magicLvl": 2,
+      "baseDamage": [
+        8,
+        20
+      ],
+      "maxSoc": 2,
+      "canEth": true
+    },
+    "razor_bow": {
+      "id": "razor_bow",
+      "name": "剃刀之弓 (4孔噩梦极速弓)",
+      "slot": "weapon",
+      "subType": "bow",
+      "qlvl": 44,
+      "magicLvl": 0,
+      "baseDamage": [
+        16,
+        52
+      ],
+      "wsm": -10,
+      "maxSoc": 4,
+      "canEth": false
+    },
+    "razor_quiver": {
+      "id": "razor_quiver",
+      "name": "锐翎猎箭筒 (3孔噩梦穿刺箭袋)",
+      "slot": "shield",
+      "subType": "quiver",
+      "qlvl": 45,
+      "magicLvl": 6,
+      "baseDef": [
+        30,
+        48
+      ],
+      "maxSoc": 3,
+      "canEth": false
+    },
+    "dimensional_blade": {
+      "id": "dimensional_blade",
+      "name": "次元之刃 (5孔噩梦扩展水晶剑)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 45,
+      "magicLvl": 0,
+      "baseDamage": [
+        13,
+        34
+      ],
+      "wsm": 0,
+      "maxSoc": 5,
+      "canEth": true
+    },
+    "knout": {
+      "id": "knout",
+      "name": "铁皮鞭 (4孔噩梦扩展连枷)",
+      "slot": "weapon",
+      "subType": "mace",
+      "qlvl": 46,
+      "magicLvl": 0,
+      "baseDamage": [
+        14,
+        42
+      ],
+      "wsm": -10,
+      "maxSoc": 4,
+      "canEth": true
+    },
+    "cantor_trophy": {
+      "id": "cantor_trophy",
+      "name": "咏唱者印记 (噩梦死灵/秘术魂匣)",
+      "slot": "shield",
+      "subType": "totem",
+      "qlvl": 47,
+      "magicLvl": 8,
+      "baseDef": [
+        42,
+        64
+      ],
+      "maxSoc": 2,
+      "canEth": false
+    },
+    "greater_talons": {
+      "id": "greater_talons",
+      "name": "巨鹰爪 (3孔噩梦刺客快爪)",
+      "slot": "weapon",
+      "subType": "sword",
+      "qlvl": 50,
+      "magicLvl": 0,
+      "baseDamage": [
+        21,
+        37
+      ],
+      "wsm": -20,
+      "maxSoc": 3,
+      "canEth": true
+    },
+    "royal_shield": {
+      "id": "royal_shield",
+      "name": "皇家圣盾 (4孔噩梦高抗圣盾)",
+      "slot": "shield",
+      "subType": "shield",
+      "qlvl": 52,
+      "magicLvl": 0,
+      "baseDef": [
+        142,
+        168
+      ],
+      "maxSoc": 4,
+      "canEth": true
+    }
+  },
+  "CLAW_BASE_IDS": [
+    "wrist_blade",
+    "greater_talons",
+    "runic_talons",
+    "katar_phoenix_talon"
+  ],
+  "PELT_OR_HELM_SUBTYPES": [
+    "helm",
+    "circlet",
+    "merc_helm"
+  ],
+  "BASE_CLASS_RESTRICTIONS": {
+    "wolf_head": [
+      "primal_druid"
+    ],
+    "alpha_helm": [
+      "primal_druid"
+    ],
+    "sky_spirit": [
+      "primal_druid"
+    ],
+    "totemic_antler_pelt": [
+      "primal_druid"
+    ],
+    "elder_feral_staff": [
+      "primal_druid"
+    ],
+    "shrunken_head": [
+      "necrotic_artifice"
+    ],
+    "cantor_trophy": [
+      "necrotic_artifice"
+    ],
+    "construct_core_shield": [
+      "necrotic_artifice"
+    ],
+    "wrist_blade": [
+      "shadow_assassin"
+    ],
+    "greater_talons": [
+      "shadow_assassin"
+    ],
+    "runic_talons": [
+      "shadow_assassin"
+    ],
+    "katar_phoenix_talon": [
+      "shadow_assassin"
+    ],
+    "heraldic_shield": [
+      "holy_crusader"
+    ],
+    "royal_shield": [
+      "holy_crusader"
+    ],
+    "zakarum_shield": [
+      "holy_crusader"
+    ],
+    "grand_matron_bow": [
+      "valkyrie_ranger"
+    ],
+    "titan_matriarch_jav": [
+      "valkyrie_ranger"
+    ],
+    "hunting_quiver": [
+      "valkyrie_ranger"
+    ],
+    "razor_quiver": [
+      "valkyrie_ranger"
+    ],
+    "bladed_quiver": [
+      "valkyrie_ranger"
+    ],
+    "penitent_chainblade": [
+      "zealot_penitent"
+    ],
+    "jared_stone": [
+      "storm_sorcery",
+      "horadric_arcanist"
+    ],
+    "oculus_base": [
+      "storm_sorcery",
+      "horadric_arcanist"
+    ],
+    "dimensional_shard": [
+      "storm_sorcery",
+      "horadric_arcanist"
+    ],
+    "horadric_astrolabe": [
+      "storm_sorcery",
+      "horadric_arcanist"
+    ],
+    "oaken_wand": [
+      "necrotic_artifice",
+      "primal_druid"
+    ],
+    "worldtree_fetish": [
+      "necrotic_artifice",
+      "primal_druid"
+    ]
+  },
+  "ITEM_CLASS_RESTRICTION_OVERRIDES": {
+    "uniq_naj_tele_staff": null,
+    "set_nat_core": [
+      "shadow_assassin"
+    ]
+  },
+  "BASE_TIER_UPGRADE_CHAIN": {
+    "quilted_armor": {
+      "to": "serpentskin",
+      "stage": 1
+    },
+    "breast_plate": {
+      "to": "mage_plate",
+      "stage": 1
+    },
+    "skull_cap": {
+      "to": "shako_base",
+      "stage": 1
+    },
+    "wolf_head": {
+      "to": "alpha_helm",
+      "stage": 1
+    },
+    "circlet_base": {
+      "to": "tiara_base",
+      "stage": 1
+    },
+    "light_gauntlets": {
+      "to": "sharkskin_gloves",
+      "stage": 1
+    },
+    "heavy_boots": {
+      "to": "battle_boots",
+      "stage": 1
+    },
+    "plated_belt": {
+      "to": "spiderweb_sash",
+      "stage": 1
+    },
+    "hunter_bow": {
+      "to": "razor_bow",
+      "stage": 1
+    },
+    "crystal_sword": {
+      "to": "dimensional_blade",
+      "stage": 1
+    },
+    "flail": {
+      "to": "knout",
+      "stage": 1
+    },
+    "wrist_blade": {
+      "to": "greater_talons",
+      "stage": 1
+    },
+    "jared_stone": {
+      "to": "oculus_base",
+      "stage": 1
+    },
+    "kite_shield": {
+      "to": "round_shield",
+      "stage": 1
+    },
+    "bone_shield": {
+      "to": "grim_shield",
+      "stage": 1
+    },
+    "heraldic_shield": {
+      "to": "royal_shield",
+      "stage": 1
+    },
+    "shrunken_head": {
+      "to": "cantor_trophy",
+      "stage": 1
+    },
+    "hunting_quiver": {
+      "to": "razor_quiver",
+      "stage": 1
+    },
+    "voulge_merc": {
+      "to": "bec_de_corbin_merc",
+      "stage": 1
+    },
+    "full_helm_merc": {
+      "to": "death_mask_merc",
+      "stage": 1
+    },
+    "chain_mail_merc": {
+      "to": "templar_coat_merc",
+      "stage": 1
+    },
+    "serpentskin": {
+      "to": "archon_plate",
+      "stage": 2
+    },
+    "mage_plate": {
+      "to": "archon_plate",
+      "stage": 2
+    },
+    "lacquered_plate": {
+      "to": "sacred_armor",
+      "stage": 2
+    },
+    "shako_base": {
+      "to": "corona",
+      "stage": 2
+    },
+    "alpha_helm": {
+      "to": "sky_spirit",
+      "stage": 2
+    },
+    "sky_spirit": {
+      "to": "totemic_antler_pelt",
+      "stage": 2
+    },
+    "tiara_base": {
+      "to": "diadem",
+      "stage": 2
+    },
+    "sharkskin_gloves": {
+      "to": "vampirebone_gloves",
+      "stage": 2
+    },
+    "battle_boots": {
+      "to": "myrmidon_greaves",
+      "stage": 2
+    },
+    "spiderweb_sash": {
+      "to": "runic_belt",
+      "stage": 2
+    },
+    "razor_bow": {
+      "to": "hydra_bow",
+      "stage": 2
+    },
+    "grand_matron_bow": {
+      "to": "hydra_bow",
+      "stage": 2
+    },
+    "dimensional_blade": {
+      "to": "phase_blade",
+      "stage": 2
+    },
+    "knout": {
+      "to": "elder_feral_staff",
+      "stage": 2
+    },
+    "greater_talons": {
+      "to": "runic_talons",
+      "stage": 2
+    },
+    "runic_talons": {
+      "to": "katar_phoenix_talon",
+      "stage": 2
+    },
+    "oculus_base": {
+      "to": "dimensional_shard",
+      "stage": 2
+    },
+    "oaken_wand": {
+      "to": "dimensional_shard",
+      "stage": 2
+    },
+    "round_shield": {
+      "to": "monarch",
+      "stage": 2
+    },
+    "grim_shield": {
+      "to": "monarch",
+      "stage": 2
+    },
+    "royal_shield": {
+      "to": "zakarum_shield",
+      "stage": 2
+    },
+    "cantor_trophy": {
+      "to": "worldtree_fetish",
+      "stage": 2
+    },
+    "worldtree_fetish": {
+      "to": "construct_core_shield",
+      "stage": 2
+    },
+    "razor_quiver": {
+      "to": "bladed_quiver",
+      "stage": 2
+    },
+    "bec_de_corbin_merc": {
+      "to": "giant_thresher",
+      "stage": 2
+    },
+    "lance_merc": {
+      "to": "war_pike",
+      "stage": 2
+    },
+    "death_mask_merc": {
+      "to": "demonhead_merc",
+      "stage": 2
+    },
+    "templar_coat_merc": {
+      "to": "merc_archon",
+      "stage": 2
+    }
+  }
+}

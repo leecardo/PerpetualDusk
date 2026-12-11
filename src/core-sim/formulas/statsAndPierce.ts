@@ -1,0 +1,1582 @@
+/**
+ * Hero & Mercenary Panel Stat Aggregation, 3-Stage D2R Sunder + 1/5 Conviction/LR Pierce,
+ * Defense CtH, 4D Tactical Mobility & 25fps Mastery Action Frame Calculators.
+ * 100% Zero-DOM Pure TypeScript.
+ */
+import {
+  BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, SET_FAMILIES, RUNEWORDS,
+  HORADRIC_JEWELS, ATLAS_NODES, DIFFICULTY_TIERS, WAYPOINT_HUNT_ZONES,
+  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS,
+  MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
+  MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec
+} from '../data';
+import { Game } from '../state';
+import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
+import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames } from './animBreakpoints';
+import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
+import { isItemIndestructible } from '../items/itemFactory';
+import { Stage6Runtime } from '../items/craftingAndCube';
+import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode } from '../combat/monsterEcology';
+import { ChronicleRuntime } from '../combat/chronicleKernel';
+
+export function buildDefaultGambitsForMastery(pri = 'storm_sorcery', isHardcore = false) {
+  const isMelee = pri === 'zealot_penitent' || pri === 'holy_crusader' || pri === 'shadow_assassin';
+  const evacTh = isHardcore ? 34 : (isMelee ? 28 : 25);
+  const healTh = isHardcore ? 54 : (isMelee ? 48 : 42);
+  return [
+    { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: true, threshold: evacTh, kind: 'evacuate' },
+    { id: 'g_rejuv', label: '主角濒危秒喝腰带药水', enabled: true, threshold: healTh, kind: 'self_heal', lastTick: -99 },
+    { id: 'g_mana', label: '先驱法力低于阈值% (防燃蓝断档) → 瞬饮腰带超蓝药水', enabled: true, threshold: 32, kind: 'self_mana', lastTick: -99 },
+    { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 优先【相位牵引(TP救随从)】断锁省药水', enabled: true, threshold: 52, kind: 'merc_leash', lastTick: -99 },
+    { id: 'g_merc', label: '契约随从残血自动喂药 (Shift+药水)', enabled: true, threshold: 40, kind: 'merc_heal', lastTick: -99 },
+    { id: 'g_lr', label: '目标高抗或未挂减益时 → 施放【专精战术起手技】', enabled: true, threshold: 0, kind: 'curse_lr', lastTick: -99 },
+    { id: 'g_static', label: '精英血量高于阈值时 → 施放【专精削血/爆发技】', enabled: true, threshold: 55, kind: 'static_field' },
+    { id: 'g_cl', label: '存活敌人数 ≥ 2 时 → 施放【专精AOE清场技】', enabled: true, threshold: 2, kind: 'chain_light' },
+    { id: 'g_bolt', label: '默认常驻循环 → 施放【专精主攻单点技】', enabled: true, threshold: 0, kind: 'light_bolt' }
+  ];
+}
+
+export function getGrailBonuses() {
+  const uCount = Game.grail.uniques.size;
+  const sCount = Game.grail.sets ? Game.grail.sets.size : 0;
+  const rwCount = Game.grail.runewords.size;
+  const rCount = Game.grail.runes.size;
+  const totalPool = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
+  const unlockedAll = uCount + sCount + rwCount + rCount;
+  const completionPct = Math.min(100, Math.round((unlockedAll / Math.max(1, totalPool)) * 100));
+  const milestoneTitle = completionPct >= 90 ? '👑 永恒圣杯冠冕宗师 (≥90%)'
+    : (completionPct >= 65 ? '✦ 庇护所大贤者 (≥65%)'
+    : (completionPct >= 35 ? '❖ 赫拉迪姆学者 (≥35%)' : '荒野寻宝学徒'));
+  const rwRollFloorRatio = completionPct >= 90 ? 1.0 : (completionPct >= 65 ? 0.70 : (completionPct >= 35 ? 0.40 : 0));
+  const gheedLuckMult = completionPct >= 90 ? 1.60 : (completionPct >= 65 ? 1.35 : (completionPct >= 35 ? 1.18 : 1.0));
+  const grailSynergyPct = completionPct >= 90 ? 15 : (completionPct >= 65 ? 8 : 0);
+  return {
+    totalUnlocked: uCount + rwCount,
+    setsUnlocked: sCount,
+    completionPct,
+    milestoneTitle,
+    rwRollFloorRatio,
+    gheedLuckMult,
+    grailSynergyPct,
+    freeId: (uCount + sCount) >= 2,
+    bonusFp: (uCount + rwCount) * 2 + sCount,
+    lpMult: Number((1 + uCount * 0.15 + sCount * 0.06 + Game.atlasRanks.at_tz_surge * 0.25).toFixed(2)),
+    bonusMf: uCount * 8 + rwCount * 10 + sCount * 5,
+    maxOfflineHrs: 8 + Math.floor((uCount + rwCount + sCount + rCount) / 2)
+  };
+}
+
+
+export function ensureSlotWaypointFields(sl) {
+  if (!sl) return { unlockedActs: [], mode: 'expedition', wp: WAYPOINT_HUNT_ZONES[0] };
+  ensureSlotDifficultyFields(sl);
+  if (!sl.unlockedActsByDiff || typeof sl.unlockedActsByDiff !== 'object') {
+    sl.unlockedActsByDiff = { normal: [], nightmare: [], hell: [] };
+  }
+  for (const d of ['normal', 'nightmare', 'hell']) {
+    if (!Array.isArray(sl.unlockedActsByDiff[d])) sl.unlockedActsByDiff[d] = [];
+  }
+  const isEndgameSandbox = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 85) >= 75;
+  if (isEndgameSandbox) {
+    sl.unlockedActsByDiff.normal = [1, 2, 3, 4, 5];
+    sl.unlockedActsByDiff.nightmare = [1, 2, 3, 4, 5];
+    sl.unlockedActsByDiff.hell = [1, 2, 3, 4, 5];
+  }
+  for (const cd of (sl.clearedDifficulties || [])) {
+    if (sl.unlockedActsByDiff[cd]) sl.unlockedActsByDiff[cd] = [1, 2, 3, 4, 5];
+  }
+  const qr = sl.questRewards && Array.isArray(sl.questRewards.completed) ? sl.questRewards.completed : [];
+  for (const d of ['normal', 'nightmare', 'hell']) {
+    const setActs = new Set(sl.unlockedActsByDiff[d]);
+    if (qr.includes(`${d}:d5`)) { setActs.add(1); setActs.add(2); }
+    if (qr.includes(`${d}:d10`)) { setActs.add(1); setActs.add(2); setActs.add(3); }
+    if (qr.includes(`${d}:d15`)) { [1, 2, 3, 4, 5].forEach(a => setActs.add(a)); }
+    if (sl.difficulty === d && Array.isArray(sl.dagNodes)) {
+      for (const n of sl.dagNodes) {
+        if (n.type === 'boss' && n.cleared) {
+          const a = Math.min(5, Math.max(1, n.act || Math.ceil((n.depth || 3) / 3)));
+          for (let k = 1; k <= a; k++) setActs.add(k);
+        }
+      }
+    }
+    sl.unlockedActsByDiff[d] = Array.from(setActs).filter(a => a >= 1 && a <= 5).sort((a, b) => a - b);
+  }
+  sl.battleTrackMode = sl.battleTrackMode === 'waypoint' ? 'waypoint' : 'expedition';
+  sl.activeWaypointId = sl.activeWaypointId || 'wp_a1_countess';
+  sl.autoFollowTzWaypoint = Boolean(sl.autoFollowTzWaypoint);
+  sl.expeditionStreak = Math.max(0, Math.min(15, Number(sl.expeditionStreak) || 0));
+
+  const curActs = sl.unlockedActsByDiff[sl.difficulty] || [];
+  if (sl.battleTrackMode === 'waypoint' && curActs.length === 0) {
+    sl.battleTrackMode = 'expedition';
+  }
+  let wpObj = WAYPOINT_HUNT_ZONES.find(w => w.id === sl.activeWaypointId) || WAYPOINT_HUNT_ZONES[0];
+  if (curActs.length > 0 && !curActs.includes(wpObj.act)) {
+    wpObj = WAYPOINT_HUNT_ZONES.find(w => curActs.includes(w.act)) || WAYPOINT_HUNT_ZONES[0];
+    sl.activeWaypointId = wpObj.id;
+  }
+  return { unlockedActs: curActs, mode: sl.battleTrackMode, wp: wpObj };
+}
+
+export function ensureSlotDifficultyFields(sl) {
+  if (!sl) return DIFFICULTY_TIERS.hell;
+  const isLowPioneer = ((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 1) < 70;
+  if (!sl.difficulty) {
+    sl.difficulty = isLowPioneer ? ((sl.level || 1) >= 36 ? 'nightmare' : 'normal') : 'hell';
+  }
+  if (!Array.isArray(sl.unlockedDifficulties) || sl.unlockedDifficulties.length === 0) {
+    sl.unlockedDifficulties = sl.difficulty === 'hell'
+      ? ['normal', 'nightmare', 'hell']
+      : (sl.difficulty === 'nightmare' ? ['normal', 'nightmare'] : ['normal']);
+  }
+  if (!Array.isArray(sl.clearedDifficulties)) {
+    sl.clearedDifficulties = sl.difficulty === 'hell' ? ['normal', 'nightmare'] : [];
+  }
+  return DIFFICULTY_TIERS[sl.difficulty] || DIFFICULTY_TIERS.hell;
+}
+
+export function getActiveDifficultySpec() {
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    return ensureSlotDifficultyFields(ChronicleRuntime.getActiveSlot());
+  }
+  return DIFFICULTY_TIERS.hell;
+}
+
+export function ensureSlotQuestRewards(sl) {
+  if (!sl) return { completed: [], bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
+  if (!sl.questRewards) {
+    const isEndgameSandbox = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 85) >= 75;
+    sl.questRewards = isEndgameSandbox
+      ? {
+          completed: ['normal:d5', 'normal:d10', 'normal:d15', 'nightmare:d5', 'nightmare:d10', 'nightmare:d15'],
+          bonusSkillPts: 2,
+          bonusBaseLife: 40,
+          anyaAllRes: 20,
+          larzukVouchers: 1
+        }
+      : {
+          completed: [],
+          bonusSkillPts: 0,
+          bonusBaseLife: 0,
+          anyaAllRes: 0,
+          larzukVouchers: 0
+        };
+  }
+  return sl.questRewards;
+}
+
+export function getItemEquipRequirements(item) {
+  if (!item) return { reqLvl: 1, reqStr: 0, reqDex: 0 };
+  const maxSocRuneOrder = Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0
+    ? Math.max(...item.socketedRunes.map(rid => RUNE_MAP[rid]?.order || 1))
+    : 0;
+  if ((item.ilvl || 1) <= 5 && maxSocRuneOrder <= 13) return { reqLvl: 1, reqStr: 0, reqDex: 0 };
+  if (typeof item.reqLvlOverride === 'number' && maxSocRuneOrder <= 13) return { reqLvl: item.reqLvlOverride, reqStr: 0, reqDex: 0 };
+  const base = BASES[item.baseId] || { qlvl: 10, slot: 'armor', subType: 'body_armor' };
+  const hasHel = Array.isArray(item.socketedRunes) && item.socketedRunes.includes('rune_15_hel');
+  const reqMult = hasHel ? 0.8 : 1.0;
+  const ethDiscount = item.ethereal ? 10 : 0;
+
+  // 1. 镶嵌符文等级门槛（还原暗黑2符文号数门槛：7#Lv17, 11#Lv25, 12#Lv27, 27#Lv57, 30#Lv65）
+  let runeReqLvl = 1;
+  if (Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0) {
+    for (const rid of item.socketedRunes) {
+      const rObj = RUNE_MAP[rid];
+      if (rObj) {
+        const rl = rObj.order <= 7 ? 15 + Math.max(0, rObj.order - 5)
+          : (rObj.order <= 15 ? 15 + rObj.order
+          : Math.min(69, 30 + rObj.order));
+        if (rl > runeReqLvl) runeReqLvl = rl;
+      }
+    }
+  }
+
+  // 2. 品质与底材等级门槛
+  let gearReqLvl = 1;
+  if (item.quality === 'unique' && item.uniqueId) {
+    const uDef = UNIQUES.find(u => u.id === item.uniqueId);
+    gearReqLvl = Math.min(76, Math.max(8, Math.round(((uDef?.qlvl) || base.qlvl || 30) * 0.80)));
+  } else if (item.quality === 'set' && item.setItemId) {
+    const sDef = SET_ITEMS.find(s => s.id === item.setItemId);
+    gearReqLvl = Math.min(71, Math.max(18, Math.round(((sDef?.qlvl) || base.qlvl || 35) * 0.78)));
+  } else if (item.quality === 'crafted') {
+    const hasPlus2 = (item.modifiers || []).some(m => m.stat === 'all_skills' && m.value >= 2);
+    gearReqLvl = hasPlus2 ? (base.slot === 'amulet' ? 89 : 76) : Math.min(72, Math.max(12, Math.round((item.ilvl || 50) * 0.68)));
+  } else {
+    const effQ = Math.min(item.ilvl || 12, base.qlvl || 12);
+    gearReqLvl = effQ <= 20 ? Math.max(1, Math.floor(effQ * 0.45)) : Math.min(66, Math.round(effQ * 0.64));
+  }
+  const reqLvl = Math.max(1, runeReqLvl, gearReqLvl);
+
+  // 3. 力量与敏捷属性门槛（既阻止 Lv.1 白板小号越级穿神装，又契合角色加点体系）
+  let rawStr = 0;
+  let rawDex = 0;
+  const bq = Math.min(item.ilvl || 85, base.qlvl || 20);
+  if (base.id === 'monarch' || base.id === 'zakarum_shield') {
+    rawStr = base.id === 'monarch' ? 92 : 86;
+  } else if (base.subType === 'shield') {
+    rawStr = bq >= 40 ? 46 : 20;
+  } else if (base.subType === 'body_armor' || base.subType === 'merc_armor') {
+    rawStr = bq >= 80 ? 84 : (bq >= 50 ? 52 : 24);
+  } else if (base.subType === 'helm' || base.subType === 'merc_helm') {
+    rawStr = bq >= 75 ? 58 : 25;
+  } else if (base.subType === 'bow') {
+    rawStr = bq >= 75 ? 54 : 25;
+    rawDex = bq >= 75 ? 78 : 32;
+  } else if (base.subType === 'polearm' || base.subType === 'spear') {
+    rawStr = bq >= 75 ? 95 : 42;
+    rawDex = bq >= 75 ? 55 : 25;
+  } else if (base.subType === 'sword' || base.subType === 'mace') {
+    rawStr = bq >= 70 ? 45 : 22;
+    rawDex = base.id === 'phase_blade' ? 68 : 0;
+  }
+  const reqStr = rawStr > 0 ? Math.max(0, Math.round((rawStr - ethDiscount) * reqMult)) : 0;
+  const reqDex = rawDex > 0 ? Math.max(0, Math.round((rawDex - ethDiscount) * reqMult)) : 0;
+  return { reqLvl, reqStr, reqDex };
+}
+
+
+// v60：暗黑2原版职业专属底材穿戴限制映射表（覆盖狼头/兽神杖、死灵干瘪颅骨/魂炉、刺客腕爪、圣骑全抗圣盾、游侠大院长弓/雷标/箭袋、法师法球/星盘、苦修链刃）
+
+export function getItemAllowedClasses(item) {
+  if (!item) return null;
+  if (item.uniqueId && Object.prototype.hasOwnProperty.call(ITEM_CLASS_RESTRICTION_OVERRIDES, item.uniqueId)) {
+    return ITEM_CLASS_RESTRICTION_OVERRIDES[item.uniqueId];
+  }
+  if (item.setItemId && Object.prototype.hasOwnProperty.call(ITEM_CLASS_RESTRICTION_OVERRIDES, item.setItemId)) {
+    return ITEM_CLASS_RESTRICTION_OVERRIDES[item.setItemId];
+  }
+  const baseClasses = BASE_CLASS_RESTRICTIONS[item.baseId];
+  return Array.isArray(baseClasses) && baseClasses.length > 0 ? baseClasses : null;
+}
+
+export function formatAllowedClassesLabel(allowedClasses, shortMode = false) {
+  if (!Array.isArray(allowedClasses) || allowedClasses.length === 0) return '';
+  return allowedClasses.map(mk => {
+    const d = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mk]) ? MASTERY_DEFS[mk] : null;
+    return d ? (shortMode ? d.short : d.name) : mk;
+  }).join(' / ');
+}
+
+export function checkCanEquipToTarget(item, targetSlot) {
+  const req = getItemEquipRequirements(item);
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const heroLvl = sl ? (sl.level || 85) : 85;
+  const activePri = sl ? (sl.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
+  const activePriName = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[activePri]) ? MASTERY_DEFS[activePri].name : activePri;
+  const allowedClasses = getItemAllowedClasses(item);
+  const reqClassLabel = formatAllowedClassesLabel(allowedClasses, false);
+  const isMercTarget = (targetSlot || '').startsWith('merc_');
+
+  if (isMercTarget) {
+    const mercSpec = getActiveMercSpec();
+    const mercStr = Math.round(35 + heroLvl * 2.1);
+    const mercDex = Math.round(32 + heroLvl * 1.8);
+    const okLvl = heroLvl >= req.reqLvl;
+    const okStr = mercStr >= req.reqStr;
+    const okDex = mercDex >= req.reqDex;
+    // 还原暗黑2重置版随从职业专武规则：A1修女游侠可使用大院长之弓，其余职业专属狼头/刺客爪/链刃/法球等随从不可穿戴
+    const mercAllowsClassItem = !allowedClasses || (mercSpec.id === 'act1_rogue' && item && item.baseId === 'grand_matron_bow' && targetSlot === 'merc_weapon');
+    const okClass = Boolean(mercAllowsClassItem);
+    const reason = !okClass
+      ? `职业限制：该装备仅限【${reqClassLabel}】穿戴，随从【${mercSpec.shortTab}】无法装备`
+      : `随从穿戴未达标：需 Lv.${req.reqLvl}${req.reqStr ? ` · 力${req.reqStr}` : ''}${req.reqDex ? ` · 敏${req.reqDex}` : ''}`;
+    return {
+      ok: okLvl && okStr && okDex && okClass,
+      okClass,
+      allowedClasses,
+      reqClassLabel,
+      reason,
+      req,
+      actorLabel: mercSpec.shortTab,
+      curLvl: heroLvl,
+      curStr: mercStr,
+      curDex: mercDex
+    };
+  }
+
+  const heroSt = getHeroAggregatedStats();
+  const curStr = heroSt.total_strength || 25;
+  const curDex = heroSt.total_dexterity || 25;
+  const okLvl = heroLvl >= req.reqLvl;
+  const okStr = curStr >= req.reqStr;
+  const okDex = curDex >= req.reqDex;
+  const okClass = !allowedClasses || allowedClasses.includes(activePri);
+  const isOffhandClawSlot = (targetSlot === 'shield' || targetSlot === 'alt_shield') && item && CLAW_BASE_IDS.includes(item.baseId);
+  const okDualClaw = !isOffhandClawSlot || activePri === 'shadow_assassin';
+  const finalOkClass = okClass && okDualClaw;
+  const reason = !finalOkClass
+    ? `职业限制：【${item?.displayName || BASES[item?.baseId]?.name || '该装备'}】仅限【${reqClassLabel || '夜帷刺客'}】穿戴（当前主修：${activePriName}）`
+    : `主角未达穿戴门槛：需 Lv.${req.reqLvl}${req.reqStr ? ` · 力${req.reqStr}` : ''}${req.reqDex ? ` · 敏${req.reqDex}` : ''}（当前 Lv.${heroLvl} · 力${curStr} · 敏${curDex}）`;
+  return {
+    ok: okLvl && okStr && okDex && finalOkClass,
+    okClass: finalOkClass,
+    allowedClasses,
+    reqClassLabel,
+    activePriName,
+    reason,
+    req,
+    actorLabel: '主角',
+    curLvl: heroLvl,
+    curStr,
+    curDex
+  };
+}
+
+export function swapHeroWeaponSet() {
+  const tmpW = Game.equipped.weapon;
+  const tmpS = Game.equipped.shield;
+  Game.equipped.weapon = Game.equipped.alt_weapon || null;
+  Game.equipped.shield = Game.equipped.alt_shield || null;
+  Game.equipped.alt_weapon = tmpW || null;
+  Game.equipped.alt_shield = tmpS || null;
+  Game.activeWeaponSet = Game.activeWeaponSet === 1 ? 2 : 1;
+
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (sl) sl.activeWeaponSet = Game.activeWeaponSet;
+    ChronicleRuntime.syncLedgerScopesAndSave();
+  }
+  const heroSt = getHeroAggregatedStats();
+  if (Game.combat && Game.combat.hero) {
+    Game.combat.hero.maxHp = heroSt.maxHp;
+    Game.combat.hero.maxMana = heroSt.maxMana;
+    Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp);
+    Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana);
+  }
+  SoundFx.socketClink();
+  const curWName = Game.equipped.weapon ? Game.equipped.weapon.displayName : '空手';
+  const boTag = heroSt.battle_orders_pct > 0 ? ` · 战争召唤BO常驻生效 (+${heroSt.battle_orders_pct}%血蓝/+1全技)` : '';
+  pushLog(`武器栏切枪 [X]：已切至【第 ${Game.activeWeaponSet === 1 ? 'I 主战' : 'II 副手'}套装】(${curWName})${boTag}！`, 'text-amber-200 font-semibold');
+  showToast(`已切换至第 ${Game.activeWeaponSet === 1 ? 'I' : 'II'} 套主副手 (${curWName})${boTag}`, 'gold');
+  renderAll();
+}
+
+// 实时同步并夹取当前生命/法力至最新聚合上限（消除暂停态卸下 CTA / 高血装后 HP > maxHp 悬空越界）
+export function syncLiveVitalsToAggregatedCaps() {
+  if (!Game || !Game.combat || !Game.combat.hero) return;
+  const st = getHeroAggregatedStats();
+  Game.combat.hero.maxHp = st.maxHp;
+  Game.combat.hero.maxMana = st.maxMana;
+  if (Game.combat.hero.hp > st.maxHp) Game.combat.hero.hp = st.maxHp;
+  if (Game.combat.hero.mana > st.maxMana) Game.combat.hero.mana = st.maxMana;
+  if (Game.combat.merc) {
+    const mSt = getMercAggregatedStats();
+    Game.combat.merc.maxHp = mSt.maxHp || 2700;
+    if (Game.combat.merc.hp > Game.combat.merc.maxHp) Game.combat.merc.hp = Game.combat.merc.maxHp;
+  }
+}
+
+// 裂隙内换装防“隔空飞箱”安全回退：仅在营地/古路点/已净空魔神殿才允许旧装备入公共箱，危险裂隙内一律退回随身行囊！
+export function returnReplacedGearToSafeContainer(prevItem) {
+  if (!prevItem) return;
+  const canStash = typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized || ChronicleRuntime.canAccessSharedStashHere();
+  if (canStash) {
+    Game.stash.unshift(prevItem);
+  } else {
+    prevItem._inLockbox = false;
+    Game.bag.unshift(prevItem);
+    if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel();
+  }
+}
+
+
+export function findEquippedTeleportChargeItem() {
+  for (const slName of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
+    const it = Game.equipped[slName];
+    if (!it || !it.identified) continue;
+    const cMod = (it.modifiers || []).find(m => m.stat === 'teleport_charges' && m.value > 0);
+    if (cMod) {
+      if (typeof it.curTeleCharges !== 'number') it.curTeleCharges = cMod.value;
+      return { item: it, slot: slName, maxCharges: cMod.value };
+    }
+  }
+  return null;
+}
+
+export function rechargeTeleportItemsAtCamp() {
+  const found = findEquippedTeleportChargeItem();
+  if (found && found.item.curTeleCharges < found.maxCharges) {
+    const missing = found.maxCharges - found.item.curTeleCharges;
+    const cost = Math.min(Game.drawer.materials.gold || 0, missing * 160);
+    Game.drawer.materials.gold = Math.max(0, (Game.drawer.materials.gold || 0) - cost);
+    found.item.curTeleCharges = found.maxCharges;
+    pushLog(`✦ 营地秘法充能：已自动补满【${found.item.displayName}】传送聚气 (${found.maxCharges}/${found.maxCharges})${cost > 0 ? `，花费 ${cost.toLocaleString()} 金币` : ''}。`, 'text-violet-300');
+  }
+}
+
+export function getMobilityProfile(heroStats) {
+  const st = heroStats || getHeroAggregatedStats();
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const pri = sl ? sl.primaryMastery : 'storm_sorcery';
+  const innateTele = pri === 'storm_sorcery' || pri === 'horadric_arcanist';
+  const enigmaTele = (st.teleport_oskill || 0) > 0;
+  const hasPermanentTeleport = enigmaTele || innateTele;
+  const chargeObj = findEquippedTeleportChargeItem();
+  const chargesLeft = chargeObj ? (chargeObj.item.curTeleCharges || 0) : 0;
+  const hasTeleport = hasPermanentTeleport || chargesLeft > 0;
+
+  // 计算第 II 套副手武器栏若切出时的等效飞图 FCR（还原暗黑2副手双精神/巫师刺凑高FCR飞图、主手切悔恨/风之力输出！）
+  const sumFcrOn = (it) => (!it || !it.identified) ? 0 : (it.modifiers || []).filter(m => m.stat === 'faster_cast_rate').reduce((s, m) => s + m.value, 0);
+  const mainSetWepFcr = sumFcrOn(Game.equipped.weapon) + sumFcrOn(Game.equipped.shield);
+  const altSetWepFcr = sumFcrOn(Game.equipped.alt_weapon) + sumFcrOn(Game.equipped.alt_shield);
+  const swapTotalFcr = Math.max(0, (st.faster_cast_rate || 0) - mainSetWepFcr + altSetWepFcr);
+  const bestFlyFcr = Math.max(st.faster_cast_rate || 0, swapTotalFcr);
+  const usedOffhandFcr = swapTotalFcr > (st.faster_cast_rate || 0);
+
+  const activeKit = (typeof getActiveMasteryKit === 'function')
+    ? getActiveMasteryKit()
+    : ((typeof MASTERY_SKILL_KITS !== 'undefined' && MASTERY_SKILL_KITS[pri]) ? MASTERY_SKILL_KITS[pri] : { isMartial: false, isRangedBow: false, doctrine: 'A' });
+  const docCode = activeKit.doctrine || (typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A');
+  const isMeleeBuild = (pri === 'zealot_penitent')
+    || (pri === 'holy_crusader' && docCode === 'B')
+    || (pri === 'shadow_assassin' && docCode === 'B')
+    || (pri === 'primal_druid' && docCode === 'B');
+  const isRangedKiter = !isMeleeBuild;
+
+  // 天生流派步法修正：机关刺客自带速度爆发+15%风筝高跑，狼熊德自带野性狂暴+20%扑杀高跑，近战先锋与远程游侠自带+15%战术机动
+  const innateFrw = (pri === 'primal_druid' && docCode === 'B') ? 20
+    : ((pri === 'shadow_assassin' && docCode === 'A') ? 15
+    : (isMeleeBuild ? 15
+    : ((pri === 'valkyrie_ranger' || pri === 'holy_crusader' || pri === 'necrotic_artifice' || pri === 'primal_druid') ? 15 : 0)));
+  const rawGearFrw = st.faster_run_walk || 0;
+  const frw = rawGearFrw + innateFrw;
+
+  // 赛道 C（暗影切后排）严格限定为：武学影刃刺客（路线B），或穿戴背信/暗影突袭词缀的近战流派（绝不污染远程机关陷阱刺客路线A！）
+  const hasAmbushGear = Boolean((st.shadow_ambush || 0) > 0 || (Game.equipped.armor && Game.equipped.armor.activeRunewordId === 'rw_treachery') || (Game.equipped.weapon && Game.equipped.weapon.uniqueId === 'uniq_bartuc'));
+  const hasShadowAmbush = Boolean(!hasTeleport && ((pri === 'shadow_assassin' && docCode === 'B') || (isMeleeBuild && hasAmbushGear)));
+  const hasMeleeCleave = Boolean(!hasTeleport && isMeleeBuild && !hasShadowAmbush);
+
+  let transitFrames = 16; // 默认徒步跨波寻敌 16 帧 (0.64s)
+  if (hasTeleport) {
+    transitFrames = calcSorcCastFrames(bestFlyFcr, false); // 7~13 帧离散档位极速飞图！
+  } else if (frw > 0 || hasShadowAmbush) {
+    transitFrames = Math.max(8, 16 - Math.floor(frw / 10) - (hasShadowAmbush ? 3 : 0));
+  }
+
+  let badgeHtml = '';
+  if (enigmaTele) {
+    badgeHtml = `<span class="ml-1 text-[10px] px-1 rounded bg-purple-950 text-purple-200 border border-purple-400/80 font-semibold" title="空间折跃赛道：过波飞图${transitFrames}帧${usedOffhandFcr ? `(借副手${swapTotalFcr}%FCR)` : ''} · 可越层跳点/斩首跳怪/TP救随从/骑脸叠罗汉">✦谜团折跃(${transitFrames}f${usedOffhandFcr ? '·副FCR' : ''})</span>`;
+  } else if (innateTele) {
+    badgeHtml = `<span class="ml-1 text-[10px] px-1 rounded bg-indigo-950 text-indigo-200 border border-indigo-400/70" title="法系天生心灵传送：过波飞图${transitFrames}帧${usedOffhandFcr ? `(借副手${swapTotalFcr}%FCR)` : ''} · 可越层/斩首/TP救随从">✦法系传送(${transitFrames}f${usedOffhandFcr ? '·副FCR' : ''})</span>`;
+  } else if (chargesLeft > 0) {
+    badgeHtml = `<span class="ml-1 text-[10px] px-1 rounded bg-violet-950 text-violet-200 border border-violet-400/70" title="副手聚气传送杖生效：剩余${chargesLeft}发聚气（回营地自动充能）">✦聚气TP[${chargesLeft}发·${transitFrames}f]</span>`;
+  } else if (hasShadowAmbush) {
+    badgeHtml = `<span class="ml-1 text-[10px] px-1 rounded bg-teal-950 text-teal-200 border border-teal-500/70" title="武学暗影突袭赛道：越过前排侍从直斩金怪首领 · 每波首击2.15倍破甲背刺">🗡暗影切后排(${transitFrames}f)</span>`;
+  } else if (isRangedKiter && frw >= 15) {
+    const kiteLabel = (pri === 'shadow_assassin') ? '⚙机关疾风风筝'
+      : (pri === 'holy_crusader') ? '🛡圣阵行军风筝'
+      : (pri === 'valkyrie_ranger' && docCode === 'B') ? '⚡雷标游猎风筝'
+      : (pri === 'valkyrie_ranger') ? '🏹高跑穿刺风筝'
+      : (pri === 'primal_druid') ? '🌪风暴高跑风筝'
+      : '☠骨灵游走风筝';
+    badgeHtml = `<span class="ml-1 text-[10px] px-1 rounded bg-sky-950/90 text-sky-200 border border-sky-500/70" title="远程阵地风筝赛道(等效+${frw}%FRW)：保持后排安全射程，开波拉开身位令近战怪附加追击空帧">${kiteLabel}(${transitFrames}f)</span>`;
+  } else if (hasMeleeCleave && frw >= 15) {
+    const cleaveLabel = (pri === 'primal_druid') ? '🐾狂兽破阵扑杀'
+      : (pri === 'holy_crusader') ? '🛡圣剑破阵冲锋'
+      : '⚔狂战破阵顺劈';
+    badgeHtml = `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 text-emerald-200 border border-emerald-500/70" title="近战先锋破阵赛道(等效+${frw}%FRW)：贴身肉搏击杀溢出伤害直接顺劈其余敌人，清波余威轰入下波首怪">${cleaveLabel}(${transitFrames}f)</span>`;
+  }
+
+  return {
+    hasTeleport,
+    hasPermanentTeleport,
+    enigmaTele,
+    innateTele,
+    chargeObj,
+    chargesLeft,
+    bestFlyFcr,
+    usedOffhandFcr,
+    swapTotalFcr,
+    frw,
+    rawGearFrw,
+    isMeleeBuild,
+    isRangedKiter,
+    hasShadowAmbush,
+    hasMeleeCleave,
+    transitFrames,
+    badgeHtml
+  };
+}
+
+export function consumeTeleportChargeIfNeeded(prof) {
+  if (!prof || prof.hasPermanentTeleport) return true;
+  if (prof.chargeObj && prof.chargeObj.item.curTeleCharges > 0) {
+    prof.chargeObj.item.curTeleCharges -= 1;
+    return true;
+  }
+  return false;
+}
+
+
+export function getActiveMercSpec() {
+  return MERC_ARCHETYPES[Game.mercType] || MERC_ARCHETYPES.act2_desert;
+}
+
+export function ensureValidMercStance() {
+  const spec = getActiveMercSpec();
+  if (!spec.stances.some(s => s[0] === Game.mercAura)) {
+    Game.mercAura = spec.stances[0][0];
+  }
+  return Game.mercAura;
+}
+
+export function isItemCompatibleWithActiveMercWeapon(item) {
+  if (!item) return false;
+  const base = BASES[item.baseId];
+  if (!base) return false;
+  const spec = getActiveMercSpec();
+  const allowedClasses = getItemAllowedClasses(item);
+  if (allowedClasses && !(spec.id === 'act1_rogue' && item.baseId === 'grand_matron_bow')) {
+    return false;
+  }
+  if (item.baseId === 'titan_matriarch_jav') return false;
+  return (base.slot === 'merc_weapon' || base.slot === 'weapon') && spec.allowedWeaponSubs.includes(base.subType);
+}
+
+export function getMercTargetSlotForHeroGear(item) {
+  if (!item) return null;
+  const base = BASES[item.baseId];
+  if (!base) return null;
+  const allowedClasses = getItemAllowedClasses(item);
+  if (base.slot === 'helm' || base.slot === 'merc_helm') {
+    return allowedClasses ? null : 'merc_helm';
+  }
+  if (base.slot === 'armor' || base.slot === 'merc_armor') {
+    return allowedClasses ? null : 'merc_armor';
+  }
+  if (isItemCompatibleWithActiveMercWeapon(item)) return 'merc_weapon';
+  return null;
+}
+
+export function switchMercenaryContract(newType) {
+  if (!MERC_ARCHETYPES[newType] || newType === Game.mercType) return;
+  const prevSpec = getActiveMercSpec();
+  Game.mercType = newType;
+  const nextSpec = getActiveMercSpec();
+  Game.mercAura = nextSpec.stances[0][0];
+
+  // 随从装备无缝迁移铁律：
+  // 1) 头盔 (merc_helm) 与胸甲 (merc_armor) 四幕通用，100% 原位保留继续穿戴；
+  // 2) 武器 (merc_weapon) 若与新随从武器流派兼容（如 A3铁狼 <-> A5蛮卫共用单手剑），原位保留；
+  //    若不兼容（如 A2米山长柄切 A1游侠弓），优先安全退回同域公共大箱子，若大箱子满 160 格则退回随身行囊，绝不吞装备！
+  const curWep = Game.equipped.merc_weapon;
+  let returnedNote = '';
+  if (curWep && !nextSpec.allowedWeaponSubs.includes(BASES[curWep.baseId]?.subType)) {
+    Game.equipped.merc_weapon = null;
+    if (Game.stash.length < 160) {
+      Game.stash.unshift(curWep);
+      returnedNote = `（不兼容武器【${curWep.displayName}】已安全退回公共大箱子，头盔与胸甲已原位保留）`;
+    } else {
+      curWep._inLockbox = false;
+      Game.bag.unshift(curWep);
+      if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel();
+      returnedNote = `（大箱子已满，原武器【${curWep.displayName}】已退回随身行囊，头盔与胸甲已原位保留）`;
+    }
+  } else if (curWep) {
+    returnedNote = `（原武器【${curWep.displayName}】与头甲均兼容，已直接保留继承）`;
+  }
+
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (sl) {
+      sl.mercType = Game.mercType;
+      sl.mercAura = Game.mercAura;
+    }
+    ChronicleRuntime.syncLedgerScopesAndSave();
+  }
+  const mSt = getMercAggregatedStats();
+  Game.combat.merc.maxHp = mSt.maxHp;
+  Game.combat.merc.hp = mSt.maxHp;
+  Game.combat.merc.elapsed = 0;
+  SoundFx.cubeTransmute();
+  pushLog(`契约改签：已解雇 ${prevSpec.shortTab}，雇佣【${nextSpec.name}】(${nextSpec.roleTag})${returnedNote}！`, 'text-amber-300 font-bold');
+  showToast(`已切换契约随从为【${nextSpec.name}】${returnedNote}`, 'gold');
+  renderAll();
+}
+
+// 八大主专精主伤害元素分流与自适应破免大板配置（彻底终结全职业共用闪电抗性单轨问题！）
+
+export function getActiveDoctrineCode(slOpt = null) {
+  const sl = slOpt || ((typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null);
+  if (sl && sl.charBuild && sl.charBuild.doctrine === 'B') return 'B';
+  return 'A';
+}
+
+export function getActiveDamageProfile() {
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const pri = sl ? sl.primaryMastery : 'storm_sorcery';
+  const doc = getActiveDoctrineCode(sl);
+  if (doc === 'B') {
+    if (pri === 'storm_sorcery')     return { elem: 'cold',  altElem: 'fire',  label: '冰火', shortRes: '冰火', fullRes: '凛冬陨火(双元素取低抗)', sunderTag: '破冰火板', selfResKey: 'cold_resist' };
+    if (pri === 'necrotic_artifice') return { elem: 'magic', altElem: 'fire',  label: '毒爆', shortRes: '毒魔', fullRes: '瘟疫尸爆(毒魔火混伤)', sunderTag: '破魔毒板', selfResKey: 'poison_resist' };
+    if (pri === 'horadric_arcanist') return { elem: 'fire',  altElem: 'magic', label: '奇点', shortRes: '奥火', fullRes: '奇点引力(奥火纯魔双穿)', sunderTag: '破火奥板', selfResKey: 'fire_resist' };
+    if (pri === 'zealot_penitent')   return { elem: 'phys',  altElem: 'magic', label: '血狂', shortRes: '物魔', fullRes: '沸血舍身(物理+纯魔破免)', sunderTag: '破物免板', selfResKey: 'phys' };
+    if (pri === 'holy_crusader')     return { elem: 'phys',  altElem: 'magic', label: '圣武', shortRes: '物圣', fullRes: '热诚盾击(必中物理圣光)', sunderTag: '破物免板', selfResKey: 'phys' };
+    if (pri === 'shadow_assassin')   return { elem: 'fire',  altElem: 'light', label: '炎雷', shortRes: '炎雷', fullRes: '凤凰三系(火雷双穿聚气)', sunderTag: '破电火板', selfResKey: 'lightning_resist' };
+    if (pri === 'valkyrie_ranger')   return { elem: 'light', altElem: null,    label: '雷标', shortRes: '电',   fullRes: '泰坦雷标(裂变闪电穿刺)', sunderTag: '破电免板', selfResKey: 'lightning_resist' };
+    if (pri === 'primal_druid')      return { elem: 'phys',  altElem: 'cold',  label: '狼熊', shortRes: '物寒', fullRes: '狼熊变形(狂怒物理撕裂)', sunderTag: '破物免板', selfResKey: 'phys' };
+  }
+  const base = MASTERY_DAMAGE_PROFILES[pri] || MASTERY_DAMAGE_PROFILES.storm_sorcery;
+  return Object.assign({ label: base.shortRes, altElem: null }, base);
+}
+
+// 暗黑2经典命中率公式：CtH = clamp(2 * AR / (AR + Def) * mlvl / (mlvl + tlvl), 12%, 95%)
+export function calcMonsterHitChance(mlvl, targetLvl, targetDef, isBoss = false, isElite = false) {
+  const mL = Math.max(1, mlvl || 10);
+  const tL = Math.max(1, targetLvl || 10);
+  const def = Math.max(0, targetDef || 0);
+  const ar = Math.round((130 + mL * 36) * (isBoss ? 1.32 : isElite ? 1.14 : 1.0));
+  const cth = ((2 * ar) / Math.max(1, ar + def)) * (mL / (mL + tL));
+  return Math.max(0.12, Math.min(0.95, cth));
+}
+
+export function getEffectiveHeroSkillBonus(heroStats, slOpt = null) {
+  if (!heroStats) return 0;
+  const sl = slOpt || ((typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null);
+  const pri = sl ? sl.primaryMastery : 'storm_sorcery';
+  const sec = sl ? sl.secondaryMastery : 'horadric_arcanist';
+  const rawSorcSk = heroStats.sorceress_skills || 0;
+  const classMatchedSorcSk = (pri === 'storm_sorcery' || pri === 'horadric_arcanist')
+    ? rawSorcSk
+    : (sec === 'storm_sorcery' || sec === 'horadric_arcanist' ? Math.round(rawSorcSk * 0.65) : 0);
+  return (heroStats.all_skills || 0) + (heroStats.charm_skills || 0) + classMatchedSorcSk;
+}
+
+export function isRealBlockShieldEquipped() {
+  const sh = Game.equipped ? Game.equipped.shield : null;
+  return Boolean(sh && sh.identified && !sh.ethBroken && BASES[sh.baseId] && BASES[sh.baseId].subType === 'shield');
+}
+
+export function getHeroAggregatedStats() {
+  const st = {
+    all_skills: 0,
+    charm_skills: 0,
+    sorceress_skills: 0,
+    faster_cast_rate: 20, // 基础配装手镯戒指提供 20% FCR
+    faster_hit_recovery: 5,
+    lightning_resist: 0,
+    fire_resist: 0,
+    cold_resist: 0,
+    poison_resist: 0,
+    all_resistances: 0,
+    enhanced_defense_pct: 0,
+    flat_defense: 0,
+    magic_find: 80 + getGrailBonuses().bonusMf,
+    keystone_synergy_pct: getGrailBonuses().grailSynergyPct || 0,
+    damage_reduced_pct: 8,
+    enemy_light_res_pierce: 0,
+    max_life: 0,
+    max_mana: 0
+  };
+  let rawEquippedDef = 0;
+  const activeSetPieceIds = new Set();
+  for (const slot of ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots', 'ring', 'ring_2']) {
+    const it = Game.equipped[slot];
+    if (!it || !it.identified || it.ethBroken) continue;
+    if (it.defense) rawEquippedDef += it.defense;
+    if (it.quality === 'set' && it.setItemId) {
+      activeSetPieceIds.add(it.setItemId);
+      if (Game.grail && Game.grail.sets) Game.grail.sets.add(it.setItemId);
+    }
+    for (const m of it.modifiers) {
+      st[m.stat] = (st[m.stat] || 0) + m.value;
+    }
+  }
+  // 多套装家族解算（支持塔·拉夏5件套、暮光猎神4件套、荒野万兽4件套独立统计或混搭！）
+  const setCountsByFamily = {};
+  for (const pid of activeSetPieceIds) {
+    const def = SET_ITEMS.find(x => x.id === pid);
+    if (def) setCountsByFamily[def.setId] = (setCountsByFamily[def.setId] || 0) + 1;
+  }
+  const grandeurBonus = (st.set_req_reduce || 0) > 0 ? 1 : 0;
+  const effSetCount = (rawCnt) => (rawCnt >= 2 ? rawCnt + grandeurBonus : rawCnt);
+  const curDocForSet = typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A';
+  st.talRashaCount = effSetCount(setCountsByFamily.tal_rasha || 0);
+  st.activeSetSummary = '';
+  st.hasFullSetAura = false;
+  for (const pid of activeSetPieceIds) {
+    const def = SET_ITEMS.find(x => x.id === pid);
+    if (!def) continue;
+    const famCnt = effSetCount(setCountsByFamily[def.setId] || 0);
+    for (const pm of def.partialMods) {
+      if (famCnt >= pm.minPieces) {
+        for (const [k, v] of pm.stats) st[k] = (st[k] || 0) + v;
+      }
+    }
+  }
+  const activeSetTags = [];
+  for (const [famId, rawCnt] of Object.entries(setCountsByFamily)) {
+    const fam = SET_FAMILIES[famId];
+    if (!fam || rawCnt < 2) continue;
+    const famCnt = effSetCount(rawCnt);
+    activeSetTags.push(`${fam.name.split(' ')[0]}(${rawCnt}${grandeurBonus ? '+1👑' : ''}/${fam.fullPieces})`);
+    if (famCnt >= fam.fullPieces) {
+      st.hasFullSetAura = true;
+      if (fam.adaptiveFull && fam.adaptiveFull[curDocForSet]) {
+        for (const [ak, av] of fam.adaptiveFull[curDocForSet].stats) {
+          st[ak] = (st[ak] || 0) + av;
+        }
+      }
+    }
+    for (const tier of fam.tiers) {
+      if (famCnt >= tier.req) {
+        for (const [k, v] of tier.stats) st[k] = (st[k] || 0) + v;
+      }
+    }
+  }
+  st.activeSetSummary = activeSetTags.join(' + ');
+  // 还原暗黑2四系独立溢出抗性（电/火/冰/毒 Overcapped Resistances）：装备单抗、全抗、安头-30%火抗、难度抗罚与安雅卷轴全量真实生效！
+  const baseResAnchor = 65 + (st.all_resistances || 0);
+  st.lightning_resist = baseResAnchor + (st.lightning_resist || 0);
+  st.fire_resist      = baseResAnchor + (st.fire_resist || 0);
+  st.cold_resist      = baseResAnchor + (st.cold_resist || 0);
+  st.poison_resist    = baseResAnchor + (st.poison_resist || 0);
+
+  if (typeof ChronicleRuntime !== "undefined") ChronicleRuntime.applyExpeditionAndMasteryModifiers(st);
+  if (typeof Stage6Runtime !== 'undefined' && Array.isArray(Stage6Runtime.placedCharms)) {
+    if (Stage6Runtime.placedCharms.some(p => p && p.charm && p.charm.uniqueGroup === 'torch')) {
+      st.proc_firestorm_on_hit = (st.proc_firestorm_on_hit || 0) + 25;
+    }
+  }
+  if (typeof Game !== 'undefined' && Game.combat && (Game.combat.chillingArmorTicks || 0) > 0) {
+    st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 35;
+  }
+
+  const activeSlotObj = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const activeMastery = activeSlotObj ? activeSlotObj.primaryMastery : 'storm_sorcery';
+  const dmgProf = getActiveDamageProfile();
+  st.primaryDamageElem = dmgProf.elem;
+  st.sunderBadgeTag = dmgProf.sunderTag;
+
+  // 自适应破免大板代价：物理破免扣 15% 物免（碎骨裂隙），纯魔毒破免扣 55% 毒抗，元素破免对应扣除本系 -72% 抗性！
+  if (Game.sunderEnabled) {
+    if (dmgProf.selfResKey === 'phys') {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) - 15;
+    } else if (dmgProf.selfResKey === 'poison_resist') {
+      st.poison_resist -= 55;
+    } else {
+      st[dmgProf.selfResKey] -= 72;
+    }
+  }
+
+  const bonusCap = Math.min(10, st.max_light_res_cap_bonus || 0);
+  const maxResCap = Math.min(95, (activeMastery === 'holy_crusader' ? 85 : 75) + bonusCap);
+  st.max_resist_cap = maxResCap;
+
+  const heroLvl = activeSlotObj ? (activeSlotObj.level || 85) : 85;
+  st.heroLevel = heroLvl;
+
+  // 注入手动分配的四维属性 (力/敏/体/精) 与 30% 副专精被动技能树加成
+  let allocVitLife = 0, allocEneMana = 0;
+  if (Boolean(BuildSynergyCore) && activeSlotObj) {
+    const b = BuildSynergyCore.ensureBuild(activeSlotObj);
+    const allSkVal = st.all_skills || 0;
+    const totalStr = 25 + b.str + (st.strength || 0) + Math.floor(allSkVal * 1);
+    const totalDex = 25 + b.dex + (st.dexterity || 0) + Math.floor(allSkVal * 2);
+    const totalVit = 30 + b.vit + (st.vitality || 0);
+    const totalEne = 25 + b.ene + (st.energy || 0) + Math.floor(allSkVal * 1);
+    const bonusStr = Math.max(0, totalStr - 25);
+    const bonusDex = Math.max(0, totalDex - 25);
+    const bonusVit = Math.max(0, totalVit - 30);
+    const bonusEne = Math.max(0, totalEne - 25);
+
+    st.total_strength = totalStr;
+    st.total_dexterity = totalDex;
+    st.total_vitality = totalVit;
+    st.total_energy = totalEne;
+
+    // ① 力量 (Str)：重装护甲、近战增伤与 156 君主重装统御里程碑（+5%物免 / +12%全抗 / +5%压碎）
+    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(bonusStr * 0.9);
+    st.flat_defense = (st.flat_defense || 0) + Math.round(bonusStr * 2.5) + Math.round(totalDex * 1.5);
+    if (totalStr >= 156) {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 5;
+      st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 5;
+      st.lightning_resist += 12;
+      st.fire_resist += 12;
+      st.cold_resist += 12;
+      st.poison_resist += 12;
+      st.monarch_156_unlocked = true;
+    }
+
+    // ② 敏捷 (Dex)：全系暴击率 (+0.12%/点，上限+32%) + 持盾格挡/无盾身法闪避双轨防御 + 136 幻化剑圣里程碑
+    const hasRealShield = isRealBlockShieldEquipped();
+    const baseShieldBlk = hasRealShield ? (activeMastery === 'holy_crusader' ? 52 : 28) : 0;
+    st.shield_block_pct = hasRealShield
+      ? Math.min(75, baseShieldBlk + (st.shield_block_bonus_pct || 0) + Math.floor(bonusDex * 0.42))
+      : 0;
+    st.dex_dodge_pct = !hasRealShield
+      ? Math.min(28, Math.floor(bonusDex * 0.14))
+      : 0;
+    st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.min(32, Math.floor(bonusDex * 0.12));
+    st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.floor(bonusDex / 18);
+    if (totalDex >= 136) {
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 15;
+      st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 8;
+      st.dex_136_unlocked = true;
+    }
+
+    // ③ 体力 (Vit)：高额基础生命（吃 CTA 与橡木智者二次乘算）+ 硬直韧性 FHR (+1% / 10点)
+    allocVitLife = bonusVit * 4.5;
+    st.faster_hit_recovery = (st.faster_hit_recovery || 0) + Math.floor(bonusVit / 10);
+
+    // ④ 精力 (Ene)：法力池 + 全系施法/攻击急速 + 法系独立乘区/武学秘法附魔增伤 + 120 赫拉迪姆冥思护盾
+    allocEneMana = bonusEne * 4.0;
+    st.mana_regen_pct = (st.mana_regen_pct || 0) + Math.round(bonusEne * 1.2);
+    st.faster_cast_rate = (st.faster_cast_rate || 0) + Math.min(25, Math.floor(bonusEne * 0.10));
+    st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.min(15, Math.floor(bonusEne * 0.06));
+    st.energy_spell_mult = 1 + Math.min(0.85, bonusEne * 0.0032);
+    st.energy_martial_enchant_mult = 1 + Math.min(0.38, bonusEne * 0.0016);
+    if (totalEne >= 120) {
+      st.faster_cast_rate = (st.faster_cast_rate || 0) + 10;
+      st.meditation_es_ratio = Math.min(0.32, 0.22 + Math.floor((totalEne - 120) / 35) * 0.02);
+      st.ene_120_unlocked = true;
+    } else {
+      st.meditation_es_ratio = 0;
+    }
+
+    // v43：副专精 (35% · 总池硬封顶 24 点 · 单槽上限 Lv.12) + A/B 支援倾向二选一 + 6点一阶觉醒 / 18点二阶战场显化
+    let s0 = Math.max(0, Math.min(12, Math.floor(b.secSkills[0] || 0)));
+    let s1 = Math.max(0, Math.min(12, Math.floor(b.secSkills[1] || 0)));
+    let s2 = Math.max(0, Math.min(12, Math.floor(b.secSkills[2] || 0)));
+    let s3 = Math.max(0, Math.min(12, Math.floor(b.secSkills[3] || 0)));
+    if (s0 + s1 + s2 + s3 > 24) {
+      let rem = 24;
+      s0 = Math.min(s0, rem); rem -= s0;
+      s1 = Math.min(s1, rem); rem -= s1;
+      s2 = Math.min(s2, rem); rem -= s2;
+      s3 = Math.min(s3, rem);
+    }
+    const secTotal = s0 + s1 + s2 + s3;
+    const secDoc = b.secDoctrine === 'B' ? 'B' : 'A';
+    const isManifest = secTotal >= 18;
+    const drCapHere = activeMastery === 'shadow_assassin' ? 60 : 50;
+    const secKey = activeSlotObj.secondaryMastery || 'horadric_arcanist';
+
+    if (secKey === 'storm_sorcery') {
+      if (secDoc === 'B') {
+        st.faster_cast_rate += Math.round(s0 * 1.5);
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.5);
+        st.cold_resist += Math.round(s1 * 2.0);
+        st.fire_resist += Math.round(s1 * 2.0);
+        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 0.75) + (isManifest ? 6 : 0));
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.15);
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.3);
+      } else {
+        st.faster_cast_rate += Math.round(s0 * 2.0);
+        st.mana_regen_pct = (st.mana_regen_pct || 0) + Math.round(s0 * 3.5);
+        st.lightning_resist += Math.round(s1 * 2.2);
+        st.max_mana = (st.max_mana || 0) + s1 * 10;
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.25) + (isManifest ? 6 : 0);
+      }
+    } else if (secKey === 'necrotic_artifice') {
+      if (secDoc === 'B') {
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + s0 * 3;
+        st.cross_skill_cdr_pct = (st.cross_skill_cdr_pct || 0) + Math.round(s0 * 1.5);
+        st.poison_resist += Math.round(s1 * 2.5);
+        st.max_life = (st.max_life || 0) + s1 * 8;
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.35);
+        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + Math.round(s2 * 2.4);
+      } else {
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(s0 * 4.5) + (isManifest ? 22 : 0);
+        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 0.9));
+        st.poison_resist += Math.round(s1 * 2.2);
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.1);
+        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + s2 * 2;
+      }
+    } else if (secKey === 'horadric_arcanist') {
+      if (secDoc === 'B') {
+        st.faster_cast_rate += Math.round(s0 * 1.8);
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s0 * 1.0);
+        const arcResB = Math.round(s1 * 1.5);
+        st.lightning_resist += arcResB; st.fire_resist += arcResB; st.cold_resist += arcResB; st.poison_resist += arcResB;
+        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s1 * 1.1);
+        st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + Math.round(s2 * 2.2);
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 0.9) + (isManifest ? 5 : 0);
+      } else {
+        st.faster_cast_rate += Math.round(s0 * 1.6);
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6);
+        const arcRes = Math.round(s1 * 1.6);
+        st.lightning_resist += arcRes; st.fire_resist += arcRes; st.cold_resist += arcRes; st.poison_resist += arcRes;
+        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s1 * 1.0);
+        st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + Math.round(s2 * 2.0);
+        if (isManifest) st.cross_skill_cdr_pct = (st.cross_skill_cdr_pct || 0) + 12;
+      }
+    } else if (secKey === 'zealot_penitent') {
+      if (secDoc === 'B') {
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 2.1);
+        st.life_leech_pct = (st.life_leech_pct || 0) + Math.floor(s0 * 0.55);
+        st.max_life = (st.max_life || 0) + s1 * 9;
+        st.blood_fury_mult_pct = (st.blood_fury_mult_pct || 0) + Math.round(s1 * 2.0) + (isManifest ? 10 : 0);
+        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s2 * 1.35);
+        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + s2 * 2;
+      } else {
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6);
+        st.life_leech_pct = (st.life_leech_pct || 0) + Math.floor(s0 * 0.5);
+        st.max_life = (st.max_life || 0) + s1 * 13;
+        st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + s1 * 5;
+        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s2 * 1.0);
+        st.magic_find += s2 * 6 + (isManifest ? 25 : 0);
+        if (isManifest) st.sec_banner_life_pct = 12;
+      }
+    } else if (secKey === 'holy_crusader') {
+      if (secDoc === 'B') {
+        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(s0 * 7.5) + (isManifest ? 45 : 0);
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6) + (isManifest ? 14 : 0);
+        const palResB = Math.round(s1 * 1.5);
+        st.lightning_resist += palResB; st.fire_resist += palResB; st.cold_resist += palResB; st.poison_resist += palResB;
+        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s1 * 1.0);
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.15);
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.0);
+      } else {
+        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + s0 * 5;
+        st.faster_cast_rate += Math.round(s0 * 1.5);
+        const palRes = Math.round(s1 * 2.0);
+        st.lightning_resist += palRes; st.fire_resist += palRes; st.cold_resist += palRes; st.poison_resist += palRes;
+        st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + Math.floor(s1 / 4);
+        if (hasRealShield) st.shield_block_pct = Math.min(75, (st.shield_block_pct || 0) + Math.round(s2 * 1.6) + (isManifest ? 6 : 0));
+        if (isManifest) st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + 5);
+      }
+    } else if (secKey === 'shadow_assassin') {
+      if (secDoc === 'B') {
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 2.0);
+        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(s0 * 2.0);
+        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 1.0));
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.45) + (isManifest ? 8 : 0);
+        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + Math.round(s2 * 2.2);
+      } else {
+        st.faster_cast_rate += Math.round(s0 * 1.4);
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.4);
+        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(s0 * 1.5);
+        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 1.0));
+        st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + Math.round(s2 * 2.0) + (isManifest ? 18 : 0);
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 0.9);
+      }
+    } else if (secKey === 'valkyrie_ranger') {
+      if (secDoc === 'B') {
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6);
+        st.faster_cast_rate += Math.round(s0 * 1.2);
+        st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + Math.round(s0 * 1.8);
+        st.lightning_resist += s1 * 2;
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.15) + (isManifest ? 6 : 0);
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.1);
+      } else {
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.8);
+        st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + Math.round(s0 * 2.2);
+        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(s1 * 1.2);
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.4);
+        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + s2 * 5;
+      }
+    } else if (secKey === 'primal_druid') {
+      if (secDoc === 'B') {
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(s0 * 4.5) + (isManifest ? 24 : 0);
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.2);
+        st.max_life = (st.max_life || 0) + s1 * 11;
+        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s2 * 1.2);
+        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + s2 * 2;
+      } else {
+        st.faster_cast_rate += Math.round(s0 * 1.6);
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(s0 * 3.5);
+        st.max_life = (st.max_life || 0) + s1 * 13;
+        st.cold_resist += Math.round(s2 * 2.2);
+        st.fire_resist += Math.round(s2 * 2.2);
+        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s2 * 0.8));
+      }
+    }
+    st.cross_skill_cdr_pct = Math.min(55, Math.max(0, (st.cross_skill_cdr_pct || 0) + Math.round(s3 * 2.5)));
+    st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s3 * 1.2);
+    // v60：主专精路线 (65%) × 副专精倾向 (35%) 同系共鸣 vs 异系破壁互补实时属性注入
+    const dualResProf = BuildSynergyCore.getDualMasteryResonanceProfile(activeMastery, secKey, b.doctrine || 'A', secDoc, secTotal);
+    st.dual_resonance_mode = dualResProf.mode;
+    st.dual_resonance_profile = dualResProf;
+    if (secTotal > 0) {
+      if (dualResProf.isSameType) {
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + dualResProf.pierceBonus;
+        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + dualResProf.cbBonus;
+        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + dualResProf.edBonus;
+      } else {
+        st.faster_cast_rate += dualResProf.fcrIasBonus;
+        st.increased_attack_speed = (st.increased_attack_speed || 0) + dualResProf.fcrIasBonus;
+        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + dualResProf.drBonus);
+        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + dualResProf.ksSynBonus;
+        st.cross_elem_strike_ratio = dualResProf.crossStrikeRatio;
+        st.cross_elem_key = dualResProf.primarySecElem;
+      }
+    }
+    st.sec_cross_skill_rank = s3;
+    st.sec_doctrine = secDoc;
+    st.sec_allocated_total = secTotal;
+    st.keystone_awakened = secTotal >= 6;
+    st.sec_manifested = isManifest;
+  }
+  st.effective_skill_bonus = getEffectiveHeroSkillBonus(st, activeSlotObj);
+
+  st.uncapped_lightning_resist = st.lightning_resist;
+  st.uncapped_fire_resist = st.fire_resist;
+  st.uncapped_cold_resist = st.cold_resist;
+  st.uncapped_poison_resist = st.poison_resist;
+
+  const enemyConvStrip = (typeof Stage7Runtime !== "undefined") ? Stage7Runtime.getActiveEnemyConvictionStrip() : 0;
+  const enemyLrCurseStrip = (typeof MonsterEcologyRuntime !== "undefined") ? MonsterEcologyRuntime.getCurseLowerResistStrip() : 0;
+  st.enemy_conviction_strip = enemyConvStrip;
+  st.enemy_lr_curse_strip = enemyLrCurseStrip;
+  // 原版信念审判剥离火/冰/电三系抗性；敌方【降低抵抗】死灵诅咒同时剥离火/冰/电/毒四系抗性！
+  const dynMaxResCap = Math.min(90, (activeMastery === 'holy_crusader' ? 85 : 75) + Math.min(10, st.max_light_res_cap_bonus || 0));
+  st.max_resist_cap = dynMaxResCap;
+  st.lightning_resist = Math.max(-100, Math.min(dynMaxResCap, st.lightning_resist - enemyConvStrip - enemyLrCurseStrip));
+  st.fire_resist      = Math.max(-100, Math.min(dynMaxResCap, st.fire_resist - enemyConvStrip - enemyLrCurseStrip));
+  st.cold_resist      = Math.max(-100, Math.min(dynMaxResCap, st.cold_resist - enemyConvStrip - enemyLrCurseStrip));
+  st.poison_resist    = Math.max(-100, Math.min(dynMaxResCap, st.poison_resist - enemyLrCurseStrip));
+
+  if (activeMastery === 'shadow_assassin') {
+    const avgUncapped = Math.floor((st.uncapped_lightning_resist + st.uncapped_fire_resist + st.uncapped_cold_resist) / 3);
+    const fadeDr = Math.max(0, Math.min(25, Math.floor(Math.max(0, avgUncapped) / 6)));
+    st.fade_bonus_dr = fadeDr;
+    st.damage_reduced_pct = Math.min(60, (st.damage_reduced_pct || 0) + fadeDr);
+  }
+  if (typeof Stage7Runtime !== "undefined") Stage7Runtime.applyHeroStatusModifiers(st);
+
+  // 计算主角真实总防御力 (Total Defense) 与暗黑2同级精英闪避预期率！
+  const hasEqShield = isRealBlockShieldEquipped();
+  const holyShieldDefPct = (activeMastery === 'holy_crusader' && hasEqShield) ? 55 : 0;
+  const mercAlive = !Game.combat || Game.combat.merc.hp > 0;
+  const curMercStance = mercAlive ? ensureValidMercStance() : '';
+  const glacialDefPct = (mercAlive && Game.mercType === 'act3_ironwolf' && curMercStance === 'glacial_ward') ? 35 : 0;
+  const globalDefBonusPct = Math.round((st.enhanced_defense_pct || 0) * 0.25) + holyShieldDefPct + glacialDefPct;
+  st.total_defense = Math.max(120, Math.round((110 + heroLvl * 9 + rawEquippedDef + (st.flat_defense || 0)) * (1 + globalDefBonusPct / 100)));
+  st.est_evade_pct = Math.round((1 - calcMonsterHitChance(heroLvl, heroLvl, st.total_defense, false, true)) * 100);
+
+  // 随从契约姿态、随从光环装备（如【信心】神弓）及死灵【狂热钢铁石魔】对全队的实时协同注入！
+  const mWep = Game.equipped.merc_weapon;
+  const mercHasFanaticism = mercAlive && mWep && mWep.identified && (mWep.modifiers || []).some(m => m.stat === 'fanaticism_aura_lvl' && m.value > 0);
+  const golemHasFanaticism = Boolean(activeSlotObj && activeSlotObj.ironGolem && (activeSlotObj.ironGolem.fanaticismLvl || 0) > 0);
+  if ((st.fanaticism_aura_lvl || 0) > 0 || mercHasFanaticism || golemHasFanaticism) {
+    st.increased_attack_speed = (st.increased_attack_speed || 0) + 35;
+    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + 180;
+    st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 45;
+  }
+  let mercBoLifePct = 0;
+  if (mercAlive) {
+    const mStance = ensureValidMercStance();
+    if (Game.mercType === 'act1_rogue' && mStance === 'inner_sight') {
+      st.crit_deadly_pct = (st.crit_deadly_pct || 0) + 18;
+    } else if (Game.mercType === 'act2_desert' && mStance === 'might') {
+      st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + 45;
+      st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 35;
+    } else if (Game.mercType === 'act3_ironwolf') {
+      if (mStance === 'enchant_pack') {
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 45;
+        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + 16;
+      } else if (mStance === 'glacial_ward') {
+        st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + 5;
+        st.max_resist_cap = Math.min(95, (st.max_resist_cap || 75) + 5);
+        st.lightning_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_lightning_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
+        st.fire_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_fire_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
+        st.cold_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_cold_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
+        st.poison_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_poison_resist - (st.enemy_lr_curse_strip || 0)));
+        st.damage_reduced_pct = Math.min(activeMastery === 'shadow_assassin' ? 60 : 50, (st.damage_reduced_pct || 0) + 10);
+        st.mana_regen_pct = (st.mana_regen_pct || 0) + 35;
+      }
+    } else if (Game.mercType === 'act5_barbarian' && mStance === 'arreat_bo') {
+      mercBoLifePct = 25;
+      st.faster_hit_recovery = (st.faster_hit_recovery || 0) + 30;
+    }
+  }
+  // 朔风游侠特权：敏捷 (Dexterity) 按暗黑2弓马机制额外 1:1.6 转化为远程增强伤害与穿刺率
+  if (activeMastery === 'valkyrie_ranger') {
+    const bonusDex = Math.max(0, (st.total_dexterity || 25) - 25);
+    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(bonusDex * 1.6);
+    st.pierce_arrow_pct = Math.min(100, 45 + (st.pierce_arrow_pct || 0) + Math.floor(bonusDex * 0.35));
+  } else if (activeSlotObj?.secondaryMastery === 'valkyrie_ranger') {
+    st.pierce_arrow_pct = Math.min(100, 25 + (st.pierce_arrow_pct || 0));
+  }
+  // 荒野古祭司特权：【橡木智者灵体图腾 (Oak Sage)】百分比放大全队最大生命上限（主修 +35%，副修 +15%）！
+  const secMasteryKey = activeSlotObj?.secondaryMastery || '';
+  const baseOakPct = activeMastery === 'primal_druid'
+    ? 35
+    : (secMasteryKey === 'primal_druid' ? ((st.sec_manifested && st.sec_doctrine === 'A') ? 20 : 15) : 0);
+  const oakPct = baseOakPct + (st.sec_banner_life_pct || 0);
+  st.oak_sage_pct = oakPct;
+  // v43 统一百分比防溢出硬护栏（防止高配装+24点副修叠加越过暗黑2机制上限）
+  st.damage_reduced_pct = Math.max(-100, Math.min(activeMastery === 'shadow_assassin' ? 60 : 50, Math.round(st.damage_reduced_pct || 0)));
+  st.crushing_blow_pct = Math.max(0, Math.min(95, Math.round(st.crushing_blow_pct || 0)));
+  st.crit_deadly_pct = Math.max(0, Math.min(100, Math.round(st.crit_deadly_pct || 0)));
+  st.open_wounds_chance_pct = Math.max(0, Math.min(100, Math.round(st.open_wounds_chance_pct || 0)));
+  st.pierce_arrow_pct = Math.max(0, Math.min(100, Math.round(st.pierce_arrow_pct || 0)));
+  st.enemy_light_res_pierce = Math.max(0, Math.min(95, Math.round(st.enemy_light_res_pierce || 0)));
+
+  // 检查第 II 套副手武器栏 (alt_weapon / alt_shield) 是否挂载【战争召唤 CTA】（还原暗黑2切副手喊战斗指挥+战斗体制BO驻留机制！）
+  let swapBoOskill = 0;
+  let swapShieldSkills = 0;
+  for (const altSlot of ['alt_weapon', 'alt_shield']) {
+    const altIt = Game.equipped[altSlot];
+    if (!altIt || !altIt.identified) continue;
+    for (const m of (altIt.modifiers || [])) {
+      if (m.stat === 'battle_orders_oskill') swapBoOskill += m.value;
+      if (m.stat === 'all_skills') swapShieldSkills += m.value;
+    }
+  }
+  const hasAnyCta = (st.battle_orders_oskill || 0) > 0 || swapBoOskill > 0;
+  if (swapBoOskill > 0 && (st.battle_orders_oskill || 0) === 0) {
+    // 副手 CTA 【战斗指挥 Battle Command】驻留生效：额外 +1 所有技能！
+    st.all_skills = (st.all_skills || 0) + 1;
+    st.cta_from_swap = true;
+  }
+
+  // 等级里程碑：Lv.30 / Lv.60 / Lv.90 各领悟 +1 全技能感悟
+  const lvlSkillBonus = (heroLvl >= 30 ? 1 : 0) + (heroLvl >= 60 ? 1 : 0) + (heroLvl >= 90 ? 1 : 0);
+  st.all_skills = (st.all_skills || 0) + lvlSkillBonus;
+  const questLifeBonus = activeSlotObj ? (ensureSlotQuestRewards(activeSlotObj).bonusBaseLife || 0) : 0;
+  st.quest_base_life = questLifeBonus;
+  const baseLifeFromLvl = 240 + heroLvl * 8 + allocVitLife + questLifeBonus;
+  const baseManaFromLvl = 150 + heroLvl * 5.5 + allocEneMana;
+  const boBase = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
+  const boSkillTotal = boBase > 0 ? (boBase + (st.all_skills || 0) + (swapBoOskill > 0 ? Math.min(2, swapShieldSkills) : 0)) : 0;
+  const ctaPct = boBase > 0 ? Math.min(95, 32 + boSkillTotal * 3) : 0;
+  const effBoPct = Math.max(ctaPct, mercBoLifePct) + (ctaPct > 0 && mercBoLifePct > 0 ? 10 : 0);
+  const boMult = (1 + effBoPct / 100) * (1 + oakPct / 100);
+  st.battle_orders_pct = hasAnyCta ? Math.round(((boMult / (1 + oakPct / 100)) - 1) * 100) : 0;
+  st.maxHp = Math.round((baseLifeFromLvl + st.max_life * 2) * boMult);
+  st.maxMana = Math.round((baseManaFromLvl + st.max_mana * 2) * (boMult / (1 + oakPct / 100)));
+  return st;
+}
+
+export function getMercAggregatedStats() {
+  const spec = getActiveMercSpec();
+  const aura = ensureValidMercStance();
+  const heroLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot())
+    ? (ChronicleRuntime.getActiveSlot().level || 85) : 85;
+  const st = {
+    mercType: spec.id,
+    mercName: spec.name,
+    aura,
+    faster_cast_rate: 0,
+    increased_attack_speed: (spec.id === 'act5_barbarian' && aura === 'frenzy_slayer') ? 35 : 0,
+    life_leech_pct: spec.id === 'act5_barbarian' ? 6 : 0,
+    conviction_aura_lvl: 0,
+    meditation_aura_lvl: 0,
+    fanaticism_aura_lvl: 0,
+    enemy_light_res_pierce: (spec.id === 'act3_ironwolf' && aura === 'static_breach') ? 18 : 0,
+    crushing_blow_pct: (spec.id === 'act5_barbarian' && aura === 'frenzy_slayer') ? 25 : 0,
+    open_wounds_chance_pct: (spec.id === 'act1_rogue' && aura === 'flame_pierce') ? 40 : ((spec.id === 'act5_barbarian' && aura === 'frenzy_slayer') ? 55 : 0),
+    damage_reduced_pct: spec.baseDr || 8,
+    all_resistances: spec.id === 'act3_ironwolf' ? 60 : 45,
+    fire_resist: spec.id === 'act3_ironwolf' ? 60 : 45,
+    defense: 920,
+    wsm: -10,
+    flat_grief_damage: 0,
+    dmg: [160, 340],
+    maxHp: Math.round((850 + heroLvl * 22) * (spec.hpMult || 1.0)),
+    enemySlowFactor: (spec.id === 'act2_desert' && aura === 'holy_freeze') ? 0.76 : ((spec.id === 'act1_rogue' && aura === 'freezing_volley') ? 0.78 : 1.0),
+    enemyDmgReductionFactor: (spec.id === 'act5_barbarian' && aura === 'battle_cry') ? 0.78 : 1.0,
+    enemyPhysResStrip: (spec.id === 'act5_barbarian' && aura === 'battle_cry') ? 25 : ((spec.id === 'act1_rogue' && aura === 'inner_sight') ? 15 : 0)
+  };
+  let totalEdPct = (spec.id === 'act2_desert' && aura === 'might') ? 95 : 0;
+  const mercBaseMin = Math.round(14 + heroLvl * (spec.isCaster ? 1.05 : 0.85));
+  const mercBaseMax = Math.round(28 + heroLvl * (spec.isCaster ? 2.10 : 1.75));
+  let rawWepDmg = [mercBaseMin, mercBaseMax];
+  for (const slot of ['merc_weapon', 'merc_helm', 'merc_armor']) {
+    const it = Game.equipped[slot];
+    if (!it || !it.identified || it.ethBroken) continue;
+    const base = BASES[it.baseId];
+    if (slot === 'merc_weapon') {
+      st.wsm = base.wsm || 0;
+      if (it.weaponDamage) rawWepDmg = [it.weaponDamage[0], it.weaponDamage[1]];
+    }
+    if (it.defense) st.defense += it.defense;
+    for (const m of it.modifiers) {
+      if (m.stat === 'enhanced_damage_pct') totalEdPct += m.value;
+      else if (m.stat === 'all_resistances') { st.all_resistances += m.value; st.fire_resist += m.value; }
+      else if (m.stat === 'fire_resist' || m.stat === 'lightning_resist') { st.fire_resist += Math.round(m.value * 0.6); }
+      else if (m.stat === 'max_life') { st.maxHp += m.value * 2; }
+      else st[m.stat] = (st[m.stat] || 0) + m.value;
+    }
+  }
+  const activeSlForMerc = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const golemFanatForMerc = Boolean(activeSlForMerc && activeSlForMerc.ironGolem && (activeSlForMerc.ironGolem.fanaticismLvl || 0) > 0);
+  if (st.fanaticism_aura_lvl > 0 || golemFanatForMerc) {
+    st.increased_attack_speed += 35;
+    totalEdPct += 220;
+  }
+  const heroBondActive = (() => {
+    for (const sKey of ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots', 'ring', 'ring_2']) {
+      const hIt = Game.equipped && Game.equipped[sKey];
+      if (hIt && hIt.identified && !hIt.ethBroken && Array.isArray(hIt.modifiers) && hIt.modifiers.some(m => m.stat === 'ks_merc_bond' && m.value > 0)) {
+        return true;
+      }
+    }
+    return false;
+  })();
+  const anyBondActive = Boolean(heroBondActive || (st.ks_merc_bond || 0) > 0);
+  if (anyBondActive) {
+    st.increased_attack_speed += 25;
+    st.damage_reduced_pct += 12;
+    st.ks_merc_bond_active = true;
+  }
+  if ((Game.combat && (Game.combat.mercChillingArmorTicks || 0) > 0)) {
+    st.defense = Math.round(st.defense * 1.18);
+  }
+  const bondMult = anyBondActive ? 1.65 : 1.0;
+  const mult = (spec.isCaster
+    ? (1 + (45 + (st.all_skills || 0) * 18 + st.faster_cast_rate * 0.75) / 100)
+    : (1 + (55 + totalEdPct * 0.52) / 100)) * bondMult;
+  const griefFlat = Math.round((st.flat_grief_damage || 0) * 0.55);
+  st.dmg = [Math.floor((rawWepDmg[0] + griefFlat) * mult), Math.floor((rawWepDmg[1] + griefFlat) * mult)];
+  st.all_resistances = Math.min(75, st.all_resistances);
+  st.fire_resist = Math.min(75, st.fire_resist);
+  st.damage_reduced_pct = Math.min(50, st.damage_reduced_pct);
+  return st;
+}
+
+export function buildExpeditionMap() {
+  const tzBoost = Game.atlasRanks.at_tz_surge * 2;
+  Game.mapNodes = [
+    { idx: 0, name: '冰冷之原 · 恐怖地带', type: 'tz', lvl: 87 + tzBoost, mod: '暗金 LP 潜能率翻倍 · 精英掉世界之石碎片' },
+    { idx: 1, name: '遗忘高塔 · 第五层', type: 'rune', lvl: 85 + tzBoost, mod: '女伯爵秘藏：高号符文掉落权重 ×2.5' },
+    { idx: 2, name: '混沌避难所 · 封印金怪群', type: 'elite', lvl: 88 + tzBoost, mod: '顽固闪电强化金怪 (120%原始电抗)' },
+    { idx: 3, name: '赫拉迪姆先祖营地', type: 'camp', lvl: 85, mod: '点击自动将随身战利品安全存入永久箱并补满腰带' },
+    { idx: 4, name: '世界之石大殿 · 巴尔王座', type: 'boss', lvl: 91 + tzBoost, mod: '终局魔神：必掉永恒余烬与高阶 TC87 战利品' }
+  ];
+  Game.currentNodeIndex = 0;
+  spawnWaveForCurrentNode();
+}
+
+export function getPrimaryUtilitySkillRanks(heroStats) {
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const b = (Boolean(BuildSynergyCore) && sl) ? BuildSynergyCore.ensureBuild(sl) : null;
+  const rawR0 = b ? (b.priSkills?.[0] || 0) : 0;
+  const rawR1 = b ? (b.priSkills?.[1] || 0) : 0;
+  const gearSk = getEffectiveHeroSkillBonus(heroStats, sl);
+  const eff0 = Math.min(36, rawR0 > 0 ? rawR0 + Math.floor(gearSk * 0.5) : Math.floor(gearSk * 0.25));
+  const eff1 = Math.min(36, rawR1 > 0 ? rawR1 + Math.floor(gearSk * 0.5) : Math.floor(gearSk * 0.25));
+  return {
+    r0: eff0,
+    r1: eff1,
+    rawR0,
+    rawR1,
+    curseElemPierce: Math.min(75, 41 + rawR0 + Math.floor(eff0 * 0.35)),
+    cursePhysPierce: Math.min(80, 50 + Math.round(eff0 * 0.85)),
+    curseMagicPierce: Math.min(62, 35 + Math.round(eff0 * 0.75)),
+    curseDurationTicks: Math.round((20 + eff0 * 0.55) * 25),
+    staticCutRatio: Math.min(0.25, (14 + eff1 * 0.35) / 100),
+    staticFloorRatio: (() => {
+      const dId = getActiveDifficultySpec().id;
+      const baseFloor = dId === 'hell' ? 0.52 : (dId === 'nightmare' ? 0.38 : 0.25);
+      return Math.max(dId === 'hell' ? 0.44 : 0.20, baseFloor - eff1 * 0.0028);
+    })()
+  };
+}
+
+export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null) {
+  const prof = getActiveDamageProfile();
+  const rp = enemy.resProfile || {};
+  const readRawElem = (el) => el === 'phys'
+    ? (rp.phys ?? enemy.physRes ?? 25)
+    : (el === 'magic' ? (rp.magic ?? 25) : (rp[el] ?? enemy.rawLightRes ?? 50));
+  let elem = prof.elem;
+  let rawBase = readRawElem(elem);
+  if (elemOverride) {
+    if (elemOverride === 'tri_elem') {
+      let bestEl = 'fire';
+      let bestVal = readRawElem('fire');
+      for (const cand of ['cold', 'light']) {
+        const cv = readRawElem(cand);
+        if (cv < bestVal) { bestEl = cand; bestVal = cv; }
+      }
+      elem = bestEl;
+      rawBase = bestVal;
+    } else {
+      elem = elemOverride;
+      rawBase = readRawElem(elem);
+    }
+  } else if (prof.altElem) {
+    const altRaw = readRawElem(prof.altElem);
+    if (altRaw < rawBase) {
+      elem = prof.altElem;
+      rawBase = altRaw;
+    }
+  }
+
+  let baseRes = rawBase;
+  let sunderApplied = false;
+  const sunderMatchesElem = !elemOverride || elem === prof.elem || elem === prof.altElem;
+  if (Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
+    baseRes = 95;
+    sunderApplied = true;
+  }
+
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const heroConvLvl = (heroStats && heroStats.conviction_aura_lvl > 0) ? heroStats.conviction_aura_lvl : 0;
+  const mercConvLvl = (mercStats && mercStats.conviction_aura_lvl > 0 && Game.combat.merc.hp > 0) ? mercStats.conviction_aura_lvl : 0;
+  const golemConvLvl = (sl && sl.ironGolem && (sl.ironGolem.convictionLvl || 0) > 0) ? sl.ironGolem.convictionLvl : 0;
+  const effConvLvl = Math.max(heroConvLvl, mercConvLvl, golemConvLvl);
+
+  const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
+  let auraCurseSum = 0;
+  if (elem === 'phys') {
+    // 物理系吃随从战嚎/内视破甲 + 衰老(-50%物抗)/伤害加深诅咒 + 青色忿怒庇护所破恶魔不死正物抗！
+    const mercPhysStrip = (Game.combat.merc.hp > 0 && mercStats) ? (mercStats.enemyPhysResStrip || 0) : 0;
+    const cursePhysStrip = Math.max(
+      enemy.lowerResistTicks > 0 ? utilRanks.cursePhysPierce : 0,
+      (enemy.decrepifySlowTicks || 0) > 0 ? 50 : 0
+    );
+    const sanctBypass = ((heroStats && (heroStats.sanctuary_aura_lvl || 0) > 0) || (mercStats && Game.combat.merc.hp > 0 && (mercStats.sanctuary_aura_lvl || 0) > 0)) && baseRes > 0 ? Math.min(baseRes, 45) : 0;
+    auraCurseSum = mercPhysStrip + cursePhysStrip + sanctBypass;
+  } else if (elem === 'magic') {
+    auraCurseSum = enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0;
+  } else {
+    // 火/冰/电吃信念光环（含无限钢铁石魔！）+ 降低抵抗诅咒（随主专精第1技等级提升！）
+    const convPierce = effConvLvl > 0 ? Math.min(150, 25 + effConvLvl * 5) : 0;
+    const lrPierce = enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0;
+    auraCurseSum = convPierce + lrPierce;
+  }
+
+  let working = baseRes;
+  let brokenByAura = false;
+  if (baseRes >= 100) {
+    working = baseRes - Math.floor(auraCurseSum / 5);
+    if (working >= 100) {
+      const ovLbl = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
+      return { res: working, rawBase, elem, elemLabel: ovLbl, sunderTag: prof.sunderTag, immune: true, sunderApplied: false, brokenByAura: false };
+    }
+    brokenByAura = true;
+  } else if (sunderApplied) {
+    working = baseRes - Math.floor(auraCurseSum / 5);
+  } else {
+    working = baseRes - auraCurseSum;
+  }
+
+  const mercArcanePierce = (Game.combat.merc.hp > 0 && Game.mercType === 'act3_ironwolf' && mercStats)
+    ? Math.round((mercStats.enemy_light_res_pierce || 0) * 0.65)
+    : 0;
+  const rawGearPierce = ((heroStats && heroStats.enemy_light_res_pierce) || 0) + mercArcanePierce;
+  const gearPierce = elem === 'phys' ? Math.round(rawGearPierce * 0.65) : rawGearPierce;
+  working = Math.max(-100, Math.min(99, working - gearPierce));
+  const ovLblOk = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
+  return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
+}
+
+
+export function getActiveMasteryKey() {
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (sl && MASTERY_SKILL_KITS[sl.primaryMastery]) return sl.primaryMastery;
+  }
+  return 'storm_sorcery';
+}
+
+
+export function getActiveMasteryKit() {
+  const mKey = getActiveMasteryKey();
+  const baseKit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
+  const doc = getActiveDoctrineCode();
+  const docSpec = MASTERY_DOCTRINES[mKey] && MASTERY_DOCTRINES[mKey][doc];
+  if (doc === 'B' && docSpec && docSpec.overrideKit) {
+    const ov = docSpec.overrideKit;
+    return {
+      kitTitle: ov.kitTitle,
+      fxStyle: ov.fxStyle,
+      fxColor: ov.fxColor,
+      fxCore: ov.fxCore,
+      isMartial: ov.isMartial,
+      isRangedBow: Boolean(ov.isRangedBow),
+      isNaturePack: Boolean(ov.isNaturePack),
+      isTrapRanged: Boolean(ov.isTrapRanged),
+      isShapeshift: Boolean(ov.isShapeshift),
+      isDualAoeRoute: Boolean(ov.isDualAoeRoute),
+      doctrine: 'B',
+      skills: {
+        curse_lr: ov.util0 || baseKit.skills.curse_lr,
+        static_field: ov.util1 || baseKit.skills.static_field,
+        chain_light: ov.aoe,
+        light_bolt: ov.single
+      }
+    };
+  }
+  return Object.assign({ doctrine: 'A', isDualAoeRoute: Boolean(baseKit.isDualAoeRoute) }, baseKit);
+}
+
+export function getDynamicGambitLabel(g) {
+  if (!g) return '';
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  if (g.kind === 'self_heal') return `${sl ? sl.heroName : '先驱'}濒危秒喝腰带大紫/超红药水`;
+  if (g.kind === 'merc_heal') return `${getActiveMercSpec().shortTab}残血自动喂药 (Shift+药水)`;
+  const kit = getActiveMasteryKit();
+  if (kit.skills[g.kind] && kit.skills[g.kind].gambit) {
+    return kit.skills[g.kind].gambit;
+  }
+  return g.label;
+}
+
+export function calcMasteryActionFrames(skillKind, heroStats) {
+  const mKey = getActiveMasteryKey();
+  const activeKit = getActiveMasteryKit();
+  const fcr = heroStats.faster_cast_rate || 0;
+  const ias = heroStats.increased_attack_speed || 0;
+  let frames = 12;
+
+  if (mKey === 'valkyrie_ranger') {
+    // 亚马逊弓弩原版 7~11 帧极速排箭 IAS 档位表（信心狂热灵气 + 风之力 40%IAS 直冲 7 帧机关枪射速！）
+    const bowSpeed = Math.round(ias * 1.45 + fcr * 0.25);
+    if (bowSpeed >= 120) frames = 7;
+    else if (bowSpeed >= 80) frames = 8;
+    else if (bowSpeed >= 48) frames = 9;
+    else if (bowSpeed >= 22) frames = 10;
+    else frames = 11;
+  } else if (mKey === 'zealot_penitent' || mKey === 'shadow_assassin' || activeKit.isMartial) {
+    // 暗黑2正统：陷阱布设速度(Trap Laying)与武学/狂战/狼熊变形/狂热盾击均以 IAS 攻速为主轴（兼享 FCR 协同折算）
+    const effSpeed = Math.round(Math.max(fcr * (activeKit.isTrapRanged ? 0.92 : 0.78), ias * 1.38) + Math.min(fcr, ias) * 0.35);
+    if (effSpeed >= 125) frames = 7;
+    else if (effSpeed >= 86) frames = 8;
+    else if (effSpeed >= 58) frames = 9;
+    else if (effSpeed >= 35) frames = 10;
+    else if (effSpeed >= 18) frames = 11;
+    else frames = 12;
+  } else if (mKey === 'primal_druid') {
+    // 德鲁伊路线A（极地风暴人形态）原版 FCR 档位 (99% / 163% FCR)
+    if (fcr >= 163) frames = 8;
+    else if (fcr >= 99) frames = 9;
+    else if (fcr >= 68) frames = 10;
+    else if (fcr >= 46) frames = 11;
+    else if (fcr >= 20) frames = 12;
+    else frames = 13;
+  } else if (mKey === 'holy_crusader') {
+    // 圣骑士路线A（撒卡兰姆祝锤+天堂之拳）原版 125% FCR 9帧法系档位表
+    if (fcr >= 125) frames = 9;
+    else if (fcr >= 75) frames = 10;
+    else if (fcr >= 48) frames = 11;
+    else if (fcr >= 30) frames = 12;
+    else if (fcr >= 18) frames = 13;
+    else if (fcr >= 9) frames = 14;
+    else frames = 15;
+  } else {
+    // 女巫路线A（电弧风暴使）走闪电独立 117/194% FCR 档位；路线B（凛冬陨火使）走冰火标准 63/105/200% FCR 档位！
+    const isLight = mKey === 'storm_sorcery' && (activeKit.doctrine !== 'B') && (skillKind === 'chain_light' || skillKind === 'light_bolt');
+    frames = calcSorcCastFrames(fcr, isLight);
+  }
+
+  // 司辰秘术师奥术热量 [60..88] 超频温区减 2 帧特权
+  if (mKey === 'horadric_arcanist' && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.arcaneHeat >= 60 && ChronicleRuntime.arcaneHeat <= 88) {
+    frames = Math.max(7, frames - 2);
+  }
+  // 暗黑2正统冰冻迟缓：未穿戴【乌鸦之霜 / 韵律盾 / 32# 查姆】受到冰冷打击时，动作总帧数恶化 +35%！
+  if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
+    frames = Math.ceil(frames * 1.35);
+  }
+  // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（不受无法冰冻豁免，需靠净化/大紫瓶/圣光驱散！）
+  if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+    frames = Math.ceil(frames * 1.26);
+  }
+  return frames;
+}
+
+export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
+  const primary = aliveEnemies[0];
+  const resInfo = calcEnemyEffectiveLightRes(primary, heroStats, mercStats);
+  const mKey = getActiveMasteryKey();
+  const kit = getActiveMasteryKit();
+  const c = Game.combat;
+  const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
+  const hasBloodMagic = Boolean(heroStats && (heroStats.ks_blood_magic || 0) > 0);
+  const canPayMana = (cost) => hasBloodMagic || c.hero.mana >= (cost || 0);
+
+  for (const g of Game.gambits) {
+    if (!g.enabled) continue;
+    const sk = kit.skills[g.kind];
+    if (!sk || !canPayMana(sk.mana)) continue;
+
+    if (g.kind === 'curse_lr') {
+      // 8专精各自独立的战术起手/护体/阵地触发条件（彻底告别千篇一律的“仅免疫放诅咒”！）
+      let shouldTrigger0 = false;
+      if (mKey === 'storm_sorcery') {
+        shouldTrigger0 = (c.stormShieldTicks || 0) <= 0;
+      } else if (mKey === 'necrotic_artifice') {
+        shouldTrigger0 = primary.lowerResistTicks <= 0 && (primary.isElite || resInfo.immune || resInfo.res >= 35);
+      } else if (mKey === 'horadric_arcanist') {
+        shouldTrigger0 = (c.timeDilationTicks || 0) <= 0;
+      } else if (mKey === 'zealot_penitent') {
+        shouldTrigger0 = (c.battleCryBuffTicks || 0) <= 0;
+      } else if (mKey === 'holy_crusader') {
+        shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= 0;
+      } else if (mKey === 'shadow_assassin') {
+        shouldTrigger0 = (kit.doctrine === 'B')
+          ? ((c.shadowFadeTicks || 0) <= 0)
+          : (cr ? (cr.activeSentries || 0) < 5 : false);
+      } else if (mKey === 'valkyrie_ranger') {
+        shouldTrigger0 = (primary.huntersMarkTicks || 0) <= 0 && (primary.isElite || aliveEnemies.length >= 2);
+      } else if (mKey === 'primal_druid') {
+        shouldTrigger0 = (kit.doctrine === 'B')
+          ? ((c.hero.absorbShield || 0) <= 25 && (c.feralRageTicks || 0) <= 0)
+          : ((c.hero.absorbShield || 0) <= 20 && (c.hurricaneArmorTicks || 0) <= 0);
+      }
+      if (shouldTrigger0) return { kind: 'curse_lr', name: sk.name, mana: sk.mana };
+    } else if (g.kind === 'static_field') {
+      // 8专精各自独立的资源终结技 / 持续DoT / 地面领域 / 兽群号令触发条件！
+      let shouldTrigger1 = false;
+      if (mKey === 'storm_sorcery') {
+        // 仅雷暴女巫拥有原版百分比【静电立场】！
+        shouldTrigger1 = primary.isElite && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > Math.max(52, g.threshold);
+      } else if (mKey === 'necrotic_artifice') {
+        // 死灵：目标未挂剧毒蚀骨DoT 或 白骨护甲耗尽
+        shouldTrigger1 = (primary.poisonDotTicks || 0) <= 25 || (c.hero.absorbShield || 0) <= 0;
+      } else if (mKey === 'horadric_arcanist') {
+        // 秘术：奥术热量蓄满 ≥72 时释放满载泄压终结炮！
+        shouldTrigger1 = cr ? (cr.arcaneHeat || 0) >= 72 : false;
+      } else if (mKey === 'zealot_penitent') {
+        // 苦修：怒气蓄满 ≥55（或遇到物免怪且怒气 ≥30）时释放纯魔流血断头处决！
+        const rage = c.penitentRage || 0;
+        shouldTrigger1 = rage >= 55 || (resInfo.immune && rage >= 30);
+      } else if (mKey === 'holy_crusader') {
+        // 圣骑：奉献圣火未铺设 或 主角/随从生命低于80%需要圣光群疗
+        const allyHurt = c.hero.hp < c.hero.maxHp * 0.80 || (c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * 0.80);
+        shouldTrigger1 = (c.consecrationTicks || 0) <= 0 || (allyHurt && (c.consecrationTicks || 0) <= 130);
+      } else if (mKey === 'shadow_assassin') {
+        // 影武路线A：超载充能满3层释放远程【火焰爆震·全塔超载】；路线B：武学聚气球满3颗释放近战【三球终结·双龙爪爆】！
+        shouldTrigger1 = cr
+          ? (kit.doctrine === 'B' ? (cr.martialCharges || 0) >= 3 : ((cr.trapOverloadCharges || 0) >= 3 && (cr.activeSentries || 0) >= 1))
+          : false;
+      } else if (mKey === 'valkyrie_ranger') {
+        // 游侠：敌阵尚未覆盖高空霜火箭雨弹幕
+        shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (aliveEnemies.length >= 2 || primary.isElite);
+      } else if (mKey === 'primal_druid') {
+        // 德鲁伊：万兽奔袭统帅号角冷却就绪
+        shouldTrigger1 = (c.packStampedeCd || 0) <= 0;
+      }
+      if (shouldTrigger1) return { kind: 'static_field', name: sk.name, mana: sk.mana };
+    } else if (g.kind === 'chain_light') {
+      if (kit.isDualAoeRoute) {
+        // 双范围战术轮转流派：当第2范围技（火山裂/九天陨石/秽血骨牢/星辰坍缩阵）冷却就绪且已在Gambit启用时，优先铺设周期范围领域（无视场上1怪或群怪！）；
+        // 冷却期间则全程使用高频范围主攻（龙卷风/冰封球/剧毒新星/引力黑洞），即使面对单体Boss也持续高频范围覆盖！
+        const tacSk = kit.skills.light_bolt;
+        const tacGambitOn = Game.gambits.some(x => x.kind === 'light_bolt' && x.enabled);
+        if (tacSk && tacSk.isTacticalAoe && tacGambitOn && (c.dualAoeTacticalCd || 0) <= 0 && canPayMana(tacSk.mana)) {
+          return { kind: 'light_bolt', name: tacSk.name, mana: tacSk.mana, isBasicFallback: false };
+        }
+        if (canPayMana(sk.mana)) {
+          return { kind: 'chain_light', name: sk.name, mana: sk.mana, isBasicFallback: false };
+        }
+      } else {
+        const necroHasCorpse = mKey === 'necrotic_artifice' && cr && (cr.corpsesOnStage || 0) >= 1;
+        if ((aliveEnemies.length >= g.threshold || necroHasCorpse) && canPayMana(sk.mana)) {
+          return { kind: 'chain_light', name: sk.name, mana: sk.mana, isBasicFallback: false };
+        }
+      }
+    } else if (g.kind === 'light_bolt') {
+      if (kit.isDualAoeRoute && sk.isTacticalAoe && (c.dualAoeTacticalCd || 0) > 0) {
+        const mainAoe = kit.skills.chain_light;
+        if (mainAoe && canPayMana(mainAoe.mana)) {
+          return { kind: 'chain_light', name: mainAoe.name, mana: mainAoe.mana, isBasicFallback: false };
+        }
+        continue;
+      }
+      return { kind: 'light_bolt', name: sk.name, mana: sk.mana, isBasicFallback: false };
+    }
+  }
+  const fb = kit.skills.light_bolt;
+  return { kind: 'light_bolt', name: fb.fallback || fb.name, mana: 0, isBasicFallback: true };
+}
+
+export function calcHeroLevelDamageScale(lvl) {
+  const clamped = Math.max(1, Math.min(99, lvl || 1));
+  return 0.16 + 0.84 * Math.pow(clamped / 85, 1.15);
+}

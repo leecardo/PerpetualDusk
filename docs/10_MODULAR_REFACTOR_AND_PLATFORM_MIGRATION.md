@@ -1,28 +1,23 @@
-# 架构评估：单文件 HTML 交付与多平台模块化重构路线图
+# 四层模块化 TypeScript 架构与 Vite 单文件/多端双目标构建指南（`v63` 已落地实现）
 
-## 一、当前单文件 HTML 结构的成因与代码体量拆解
+本仓库已全面完成从早期单文件原型到 **「四层模块化 TypeScript / Preact TSX 源码 + 10 张纯 JSON 策划配表 + 190 枚原生二进制 `.webp` 图集 + Vite 单文件/多端双目标构建」** 的工业级工程化迁移。
 
-当前可玩交付物 `d2_roguelike_idle.html` 总体积约 `3.17 MB`，其真实构成如下：
+## 一、四层严格单向依赖边界（由 `npm run test:headless` 静态扫描强制守卫）
 
-1. **内嵌双模式美术资产（`StageBridge.nanoBananaRaw`）**：约 `1.56 MB`（占总文件体积 **`49.4%`**，包含 `190` 枚 `HD-2D` 与 `FC 8-Bit` WebP Base64 精灵、五幕背景与真装备图标）。
-2. **纯代码部分（HTML + CSS + JS）**：约 `1.60 MB`（约 `2.8` 万行），这是为了让零后端沙盒预览环境（如单文件 Canvas iframe 或双击本地离线打开）无需构建服务器与跨域静态资源即可 100% 运行而采用的 **“发布态单文件打包（Single-File Bundle）”** 形态。
+1. **`src/core-sim/`（纯 TS 无 DOM 仿真内核）**：
+   * 包含 `data/*.json`（`79` 底材、`33` 符文、`41` 符文之语、`57` 暗金、`40` 职业绿装、`14` 神珠、`69` 词缀、`8` 专精 `56` 圣契、`4` 契约随从、`20` 五幕战术恶魔）及 `25fps` 定点帧状态机、Gambit、破免三段穿透、CtC 触发器、一键高 `iLvl` 换装、佣兵新旧装备沙盒秒伤推演与离线蒙特卡洛。
+   * **零 `window` / `document` 依赖，零 `render-stage` / `ui-shell` 引用**：在 Web Worker、Node 服务端校验、Steam 桌面端、iOS/Android App 乃至微信/抖音小游戏 JS 虚拟机中 **100% 原样复用，一行不用重写**。
+2. **`src/storage-adapter/`（异步存档接口层 `IStorageAdapter`）**：
+   * 统一抽象 `loadSlot` / `saveSlot` / `loadRollingBuffer` / `saveRollingBuffer` / `wipeAll` 异步接口。
+   * 内置 4 套开箱即用实现：`IndexedDbStorageAdapter`（Web 默认 A/B 双缓冲 CRC32）、`TauriFsCloudStorageAdapter`（Steam 桌面端 `.tmp -> rename` 原子写入 + Steam Cloud 云同步）、`MiniGameStorageAdapter`（微信 `wx.setStorage` / 抖音 `tt.setStorage`）与 `MemoryStorageAdapter`（Node 无头压测）。
+3. **`src/render-stage/`（独立舞台渲染与声学适配包）**：
+   * 独立封装 WebGL GLSL 移轴散景景深/ACES/HDR 着色器（`webgl/hd2dShaders.ts`）、双模式 WebP 贴图提供器（`assets/assetProvider.ts`）、三态画布合成器（`stageBridge.ts`）与程序化哥特声学合成器（`audio/soundFx.ts`）。未来若需在特定平台替换为 PixiJS 或小游戏双 Canvas，仅需替换本目录。
+4. **`src/ui-shell/`（Preact TSX 组件化界面层）**：
+   * 将顶栏、篝火选人厅、远征战场、背包宝库、佣兵新旧装备双栏对比卡片（`MercEquipDiffCard.tsx`）、赫拉迪姆工坊、65/35 专精加点、攻略圣典、开发者自检台与移动端底栏拆分为 **12 个独立 `.tsx` 组件**，通过 `useSimSnapshot` 单向订阅 `coreSimStore` 快照。
 
-## 二、优势与工程局限性客观评估
+## 二、Vite / esbuild 双目标构建与多端发布工作流
 
-* **当前单文件形态的优势**：零依赖分发、双击即玩、离线可用，且内部在逻辑上已经实现了 **“无头 25fps 确定性仿真内核（Zero-UI Simulation Core）”** 与 **“三态渲染适配器（StageBridge WebGL/Canvas2D）”**、**“IndexedDB 双缓冲持久化（ChronicleRuntime）”** 的分层解耦（因此 `15` 套 Node.js 无头 E2E 测试无需浏览器即可直接驱动内核跑完数千帧仿真）。
-* **作为长期团队工程源文件的局限**：将 `2.8` 万行逻辑与 `1.56 MB` Base64 字符串直接混存于同一源文件**不符合中大型商业项目的多人协作工程规范**——主要痛点在于 Git Diff 噪音大、缺乏编译期 TypeScript 类型约束、IDE 符号跳转慢、无法对单个子系统做细粒度 Tree-Shaking 与热更新（HMR），以及跨端移植时需要将 Base64 还原为原生二进制贴图流。
-
-## 三、推荐的标准化工程重构与跨平台迁移架构（源码分模块 + 构建产单文件/多端包）
-
-最佳实践不是放弃单文件产物，而是将 **“开发态源码（Modular TypeScript + 独立 WebP 资产）”** 与 **“构建态产物（Vite + `vite-plugin-singlefile` / 多端目标包）”** 分离：
-
-1. **`packages/core-sim`（纯 TypeScript 零 DOM 仿真内核，100% 跨平台直接复用）**：
-   * `data/`：底材（`79`）、词缀、暗金（`54`）、绿装（`40`）、符语（`37`）、宝珠与专精表（纯 JSON / TS 常量，支持策划配表校验）。
-   * `combat/`：`25fps` 定点帧状态机、Gambit 选技、抗性破免链、`ItemProcRuntime` CtC 触发器、蒙特卡洛离线结算。
-   * **跨端复用率 `100%`**：不引用任何 `window` / `document`，可直接运行于 Web Worker、Node 服务端校验、Tauri/Electron 桌面端、React Native / Capacitor 移动端甚至微信/抖音小游戏 JS 虚拟机。
-2. **`packages/render-stage`（渲染适配层）**：
-   * 将 `190` 枚精灵存回独立 `.webp` 文件（如本仓库 `assets/batch1..5_*.webp`）并通过图集打包（TexturePacker Spritesheet JSON + PNG/WebP），显存占用与首屏解析速度优于 Base64 字符串；WebGL GLSL 移轴景深与 HDR 管线独立封装，迁移至 PixiJS / Phaser / Cocos / 小游戏 Canvas 时仅需替换该适配层。
-3. **`packages/storage-adapter`（存档抽象接口 `ISaveRepository`）**：
-   * Web 端实现为 `IndexedDB` A/B 双缓冲；桌面端（Steam / Tauri / Electron）替换为本地文件系统原子写入 + Steam Cloud；移动端/小游戏替换为原生异步 KV 存储。
-4. **`packages/ui-shell`（界面层）**：
-   * 将原手写 DOM 模板按页面拆分为组件（Preact / React / Vue + Tailwind），通过只读快照订阅 `core-sim` 状态；若仍需输出单文件离线版，由 `vite-plugin-singlefile` 一键编译出单 `.html` 产物，兼顾开发体验与单文件便携分发。
+* **正式网页 / PWA / Steam 桌面端（Tauri 2.0） / iOS & Android（Capacitor）**：
+  执行 `npm run build`，输出至 `dist/`。此时虚拟模块 `virtual:perpetual-dusk-inline-sprites` 返回 `null`，`JS` 主包不含任何 Base64 字符串，`190` 枚二进制 `.webp` 由浏览器图像解码线程异步流式解码并直传 GPU 纹理，首屏解析速度与显存效率显著优于 Base64 内联。
+* **单文件离线分发 / Canvas 沙盒预览**：
+  执行 `npm run build:singlefile`，`vite.config.ts` 自动激活内联图集插件与 `vite-plugin-singlefile`，从同一套四层 TS/TSX 源码一键编译出零外部资源依赖的单文件 `dist-singlefile/d2_roguelike_idle.html`。
