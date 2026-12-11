@@ -39,12 +39,12 @@
 
 角色裸装初始四维底数：**力量 `25`、敏捷 `25`、体力 `30`、精力 `25`**；裸装默认基础增益：`+20% FCR`、`+5% FHR`、`+8% 物理减伤 (DR%)`、`+80% 基础 MF`、四系抗性基准锚点 `+65%`（普通 `0%` 抗罚 / 噩梦 `-40%` 抗罚 / 地狱 `-100%` 抗罚）。
 
-| 属性维度 | 总面板值公式 | 每点投入（`b.str / dex / vit / ene`）转化机制 | 特殊阈值 / 专精特权 |
+| 属性维度 | 总面板值公式 | 净超出值（$\Delta = \text{Tot} - \text{Base}$）攻防一体转化机制（`v48 方案 A`） | 里程碑断点 / 专精特权 |
 | :--- | :--- | :--- | :--- |
-| **力量 (Strength)** | $S_{\text{tot}} = 25 + b_{\text{str}} + S_{\text{gear}}$ | 物理/武学增强伤害 $\text{ED}\% += \operatorname{round}(0.8 \times b_{\text{str}})$；基础护甲 $\text{FlatDef} += 2 \times b_{\text{str}}$ | **$S_{\text{tot}} \ge 156$ 君主统盾里程碑**：额外奖励 `+10% FCR` 与四系全抗 `+12%` |
-| **敏捷 (Dexterity)** | $D_{\text{tot}} = 25 + b_{\text{dex}} + D_{\text{gear}} + \lfloor 2 \times \text{AllSkills} \rfloor$ | 基础护甲 $\text{FlatDef} += \operatorname{round}(1.5 \times D_{\text{tot}})$；压碎打击 $\text{CB}\% += \lfloor b_{\text{dex}} / 20 \rfloor$；持真盾时格挡率 $\text{Block}\% = \min(75, B_0 + \lfloor 0.42 \times b_{\text{dex}} \rfloor)$（$B_0$：圣堂裁决官 `52%`，其他职业 `28%`） | **朔风游侠主修特权**：超出 25 的净敏捷 $\Delta D = D_{\text{tot}} - 25$ 额外提供 $\text{ED}\% += \operatorname{round}(1.6 \times \Delta D)$ 与穿刺率 $\text{Pierce}\% = \min(100, 45 + \text{GearPierce} + \lfloor 0.35 \times \Delta D \rfloor)$ |
-| **体力 (Vitality)** | $V_{\text{tot}} = 30 + b_{\text{vit}}$ | 基础生命池 $\text{AllocVitLife} = 4.5 \times b_{\text{vit}}$ | 受 `CTA 战斗体制` 与 `橡木智者` 百分比全额放大 |
-| **精力 (Energy)** | $E_{\text{tot}} = 25 + b_{\text{ene}}$ | 基础法力池 $\text{AllocEneMana} = 4.0 \times b_{\text{ene}}$；回蓝速度 $\text{ManaRegen}\% += \operatorname{round}(1.2 \times b_{\text{ene}})$ | **法系独立乘区**：$\text{EnergySpellMult} = 1 + \min(0.85, 0.003 \times b_{\text{ene}})$（最高 `+85%` 法术独立增伤） |
+| **力量 (Strength)** | $S_{\text{tot}} = 25 + b_{\text{str}} + S_{\text{gear}} + \lfloor \text{AllSkills} \rfloor$ | 增强伤害 $\text{ED}\% += \operatorname{round}(0.9 \times \Delta S)$；基础护甲 $\text{FlatDef} += \operatorname{round}(2.5 \times \Delta S)$ | **$S_{\text{tot}} \ge 156$ 【君主重装统御】**：永久奖励 **物理减伤 `+5% DR`、压碎打击 `+5% CB` 与四系全抗 `+12%`** |
+| **敏捷 (Dexterity)** | $D_{\text{tot}} = 25 + b_{\text{dex}} + D_{\text{gear}} + \lfloor 2 \times \text{AllSkills} \rfloor$ | 全系暴击率 $\text{Crit}\% += \min(32, \lfloor 0.12 \times \Delta D \rfloor)$；压碎 $\text{CB}\% += \lfloor \Delta D / 18 \rfloor$；护甲 $\text{FlatDef} += \operatorname{round}(1.5 \times D_{\text{tot}})$；**双轨防御**：持真盾时格挡率 $\text{Block}\% = \min(75, B_0 + \lfloor 0.42 \times \Delta D \rfloor)$，**未持真盾（双爪/双斧/弓/杖/箭袋/魂匣）时转化为身法闪避率** $\text{DexDodge}\% = \min(28, \lfloor 0.14 \times \Delta D \rfloor)$（穿透法术按 $0.65\times$ 折算闪避） | **$D_{\text{tot}} \ge 136$ 【幻化剑圣】**：额外奖励 **攻速 `+15% IAS`、压碎 `+8% CB` 且暴击伤害倍率由 `1.45×` 晋升至 `1.62×`**；朔风游侠额外享 $\text{ED}\% += \operatorname{round}(1.6 \times \Delta D)$ 与穿刺率转化 |
+| **体力 (Vitality)** | $V_{\text{tot}} = 30 + b_{\text{vit}} + V_{\text{gear}}$ | 基础生命池 $\text{AllocVitLife} = 4.5 \times \Delta V$；快速打击恢复 $\text{FHR}\% += \lfloor \Delta V / 10 \rfloor$ | 基础生命受副手 `CTA 战斗体制` 与 `橡木智者` 百分比二次乘算放大 |
+| **精力 (Energy)** | $E_{\text{tot}} = 25 + b_{\text{ene}} + E_{\text{gear}} + \lfloor \text{AllSkills} \rfloor$ | 基础法力池 $\text{AllocEneMana} = 4.0 \times \Delta E$；回蓝 $\text{ManaRegen}\% += \operatorname{round}(1.2 \times \Delta E)$；**全系急速**：$\text{FCR}\% += \min(25, \lfloor 0.10 \times \Delta E \rfloor)$，$\text{IAS}\% += \min(15, \lfloor 0.06 \times \Delta E \rfloor)$；**双系增伤**：法系乘区 $1 + \min(0.85, 0.0032 \times \Delta E)$，**武学物理系亦享秘法附魔乘区** $1 + \min(0.38, 0.0016 \times \Delta E)$ | **$E_{\text{tot}} \ge 120$ 【赫拉迪姆冥思护盾】**：奖励 **`+10% FCR`** 并常驻激活冥思法力护盾——当法力 $> 15\%$ 上限时（保底不断蓝），受击伤害的 $R_{\text{ES}} = \min(32\%, 22\% + 2\% \times \lfloor (E_{\text{tot}} - 120)/35 \rfloor)$ 优先由法力池按 **`1 伤 : 0.8 蓝`** 高效抵消 |
 
 ### 2.2 最大生命、最大法力、副手 CTA 驻留与橡木图腾合成
 
@@ -259,27 +259,33 @@ $$\text{LvlScale}(L_c) = 0.16 + 0.84 \times \left(\frac{\operatorname{clamp}(L_c
 | **地狱破免超大板** | 仅地狱难度精英/魔神掉落：$P_{\text{sunder}} = (\text{账号未拥有破免板} ? 0.22 : 0.045) \times (\text{TZ} ? 1.8 : 1.0)$（未拥有时高爆率保底首块） |
 | **红门三钥（地狱）** | 遗忘高塔女伯爵掉【恐惧之钥】、神秘避难所/崔凡克掉【憎恨之钥】、尼拉塞克神殿掉【毁灭之钥】（受 `/players N` 加成） |
 
-### 7.3 符文金字塔掉落率与 26 种实装符文权重表（`RUNES`）
+### 7.3 符文金字塔掉落率与陡峭化权重表（`v49 RUNES`）
 
-1. **第一层：是否掉落符文**：
-   $$P_{\text{rune}} = P_{\text{base}} \times (1 + 0.18 \times \text{AtlasRuneEcho}), \quad P_{\text{base}} = \begin{cases} 0.55, & \text{秘密奶牛关·牛王} \\ 0.42, & \text{符文节点(女伯爵塔)精英} \\ 0.22, & \text{守关魔神 Boss} \\ 0.095, & \text{秘密奶牛关·普通牛} \\ 0.085, & \text{常规精英} \\ 0.060, & \text{符文节点普通怪} \\ 0.032, & \text{常规普通小怪} \end{cases}$$
-2. **第二层：难度最高符文号数锁与加权抽取**：
+1. **第一层：是否掉落符文（常规图降频约 `72%`，回归暗黑 2 定向刷符节奏）**：
+   $$P_{\text{rune}} = \min\Big(0.55,\; P_{\text{base}} \times (\text{女伯爵精英} ? 2.10 : 1.0) \times (1 + 0.15 \times \text{AtlasRuneEcho})\Big)$$
+   $$P_{\text{base}} = \begin{cases} 0.220, & \text{秘密奶牛关·牛王} \\ 0.135, & \text{符文节点(高塔/避难所/崔凡克/熔炉)精英} \\ 0.065, & \text{守关魔神 Boss} \\ 0.030, & \text{秘密奶牛关·普通牛} \\ 0.024, & \text{常规精英} \\ 0.016, & \text{符文节点普通怪} \\ 0.0075, & \text{常规普通小怪} \end{cases}$$
+2. **第二层：难度最高符文号数锁与陡峭金字塔加权抽取**：
    * 普通难度最高掉落至 **`12# Sol`**；噩梦难度最高掉落至 **`21# Pul`**；地狱难度解锁全部 **`33# Zod`**。
-   * 在满足号数上限的池中按 `dropWeight` 线性加权抽取（`P(i) = weight_i / Σ weight`）：
-     * 低中号高权重区：`1# El (110)`、`3# Tir (105)`、`5# Eth (95)`、`6# Ith (90)`、`7# Tal (92)`、`8# Ral (88)`、`9# Ort (82)`、`10# Thul (76)`、`11# Amn (68)`、`12# Sol (60)`、`13# Shael (42)`、`14# Dol (34)`、`15# Hel (30)`、`18# Ko (16)`。
-     * 高号稀缺金字塔区：`21# Pul (8.5)`、`22# Um (5.2)`、`23# Mal (3.4)`、`24# Ist (2.2)`、`26# Vex (0.95)`、`27# Ohm (0.62)`、`28# Lo (0.42)`、`29# Sur (0.26)`、`30# Ber (0.16)`、`31# Jah (0.12)`、`32# Cham (0.07)`、`33# Zod (0.04)`。
+   * 在满足号数上限的池中按 `dropWeight` 加权抽取（`P(i) = weight_i / Σ weight`）：
+     * 开荒低号区：`1# El (110)`、`3# Tir (105)`、`5# Eth (95)`、`6# Ith (90)`、`7# Tal (92)`、`8# Ral (88)`、`9# Ort (82)`、`10# Thul (76)`、`11# Amn (68)`、`12# Sol (60)`。
+     * 中号过渡区：`13# Shael (28)`、`14# Dol (21)`、`15# Hel (18)`、`18# Ko (8.2)`、`21# Pul (3.8)`、`22# Um (2.3)`、`23# Mal (1.5)`。
+     * 高号稀缺金字塔区：`24# Ist (0.95)`、`26# Vex (0.40)`、`27# Ohm (0.26)`、`28# Lo (0.18)`、`29# Sur (0.11)`、`30# Ber (0.068)`、`31# Jah (0.052)`、`32# Cham (0.030)`、`33# Zod (0.016)`。
 
-### 7.4 装备品质级联、MF 递减、传奇潜能（LP）与圣杯特权
+### 7.4 两阶段部位均衡 TC、64+ 词缀池、隐式基底与品质级联（`v49`）
 
-1. **暗金有效寻魔率递减公式（因子 250，`calcEffectiveUniqueMf`）**：
+1. **第一阶段：难度 `qlvl` 分层与八大部位均衡抽样（彻底解决盾牌被武器淹没问题）**：
+   * 难度底材上限：普通（$L_m < 36$）限 `qlvl ≤ 44`（涵盖鸢盾 `8`、白骨盾 `16`、纹章圣盾 `22`、干瘪祭祀颅 `14`、猎箭袋 `18`）；噩梦（$36 \le L_m < 68$）限 `qlvl ≤ 78`（涵盖圆型盾 `41`、冷酷之盾 `46`、统治者大盾 `72`）；地狱（$L_m \ge 68$）全开至 `TC87`。
+   * **部位均衡权重桶**：`主手武器 22%` / **`真盾牌 10%` + `专属副手(箭袋·魂匣) 6%`（合计副手 `16%`）** / `胸甲 12%` / `头盔 12%` / `手套·战靴·腰带 17%` / `项链·戒指 12%` / `随从专武专甲 9%`（$L_m \ge 24$）。
+   * **职业专属隐式基底词缀（`rollBaseImplicitAutomods`）**：纹章圣盾自带 `+12~26%` 全抗、撒卡兰姆圣盾自带 `+30~45%` 全抗；箭袋自带 `+8~24%` 穿刺；魂匣自带全抗或召唤统御；法球自带法力或奥术超频；兽灵狼头自带生命。
+2. **暗金有效寻魔率递减公式（因子 250，`calcEffectiveUniqueMf`）**：
    $$\text{EffMF}_{\text{uniq}} = \begin{cases} \max(0, \text{MF}), & \text{MF} \le 10 \\ \left\lfloor \dfrac{\text{MF} \times 250}{\text{MF} + 250} \right\rfloor, & \text{MF} > 10 \end{cases}$$
-2. **装备品质级联判定（单次 `[0, 1)` 随机数 `roll` 顺序判定）**：
-   * **① 暗金（Unique）**：$P_{\text{uniq}} = (\text{isElite} ? 0.085 : 0.025) \times (1 + \text{EffMF}_{\text{uniq}} / 100)$。若选中底材无满足 `qlvl ≤ mLvl + 2` 的暗金，还原暗黑 2 原版规则自动降级为 4 词缀高潜能亮金。
-     * **暗金传奇潜能（`1~3 LP`，仅 $L_m \ge 50$）**：设放大因子 $K_{\text{LP}} = \text{GrailLpMult} \times (\text{TZ节点} ? 1.5 : 1.0)$，则 `3 LP` 概率 $0.05 K_{\text{LP}}$，`2 LP` 概率 $0.13 K_{\text{LP}}$，`1 LP` 概率 $0.24 K_{\text{LP}}$。
-   * **② 绿色职业套装（Set）**：$P_{\text{set}} = (\text{isElite} ? 0.065 : 0.020) \times (1 + \text{EffMF}_{\text{uniq}} / 90)$（需该底材存在 `qlvl ≤ mLvl + 5` 的套装件）。
-   * **③ 亮金（Rare）**：$P_{\text{rare}} = 0.26 \times (1 + \text{MF} / 300)$（随机生成 `3~5` 条前后缀，最多 3 前缀 + 3 后缀且同词缀组互斥，初始锻造潜能 $\text{FP} = \operatorname{randInt}(26, 40) + \text{GrailBonusFP}$）。
-   * **④ 蓝色魔法（Magic，`roll < 0.76` 且非奶牛关）**：最大孔数 $\ge 4$ 的底材有 `25%` 概率生成 **4 孔珠宝匠神盾/蓝甲（JMoD）**；其余普通蓝装若开启过滤器则现场秒拆为 `110 + 12 × mLvl` 金币与 `+4 奥术粉尘`。
-   * **⑤ 普通 / 超强符文之语底材（White / Superior）**：天然带孔率在秘密奶牛关为 **`44%`**（常规地图 `20%`），无形率在奶牛关为 **`22%`**（常规 `10%`），超强（`+15% ED / EDef`）率在奶牛关为 **`22%`**（常规 `10%`）；开启白板过滤时，仅自动拆解 `0~1` 孔且非无形非超强的普通白板，**100% 保留 `≥2` 孔、无形与超强优质底材**。
+3. **第二阶段：装备品质级联与变量随机机制**：
+   * 设怪物阶级品质系数 $M_q$：守关魔神 `2.2` / 精英 `1.0` / 普通小怪 `0.35`：
+   * **① 暗金（Unique）**：$P_{\text{uniq}} = 0.065 M_q (1 + \text{EffMF}_{\text{uniq}} / 100)$。所有浮动词缀独立滚 `[min, max]`，平均满变度 $\ge 95\%$ 自动铭刻 **`[★满变]`**（并支持 `5%` 无形暗金与摩西祝福之环天生 `2孔`）；无对应暗金时降级为 `5~6` 词缀高潜能亮金。
+   * **② 绿色职业套装（Set）**：$P_{\text{set}} = 0.052 M_q (1 + \text{EffMF}_{\text{uniq}} / 90)$。
+   * **③ 亮金（Rare）**：$P_{\text{rare}} = (\text{Boss} ? 0.42 : \text{Elite} ? 0.28 : 0.16) \times (1 + \text{MF} / 320)$。从 **64 条分档词缀库**（含单系高抗、敏/体/精/黄道全属性、盾牌偏折格挡、极昼破冰、复合进攻词缀）抽取 `3~6` 条词缀，有孔部位享 **`22%` 天然 `1~2 孔`（机械师亮金）**，并按 8 大部位专属哥特词库生成超 `1,400` 种名称。
+   * **④ 程序化蓝色魔法（Magic，`roll < 0.74` 且非奶牛关）**：真实抽取 `1前缀 + 1后缀`，并低概率产出 **魔法专属突破极限极品（`4孔珠宝匠偏向/巨鲸神盾重甲`、`大宗师 +3 全技能链/冠/球`、`吉运圣杯 +36~50% MF 戒/链`）**；智能蓝装过滤器自动保护上述极品与破冰蓝装，仅拆解平庸蓝装。
+   * **⑤ 普通 / 超强符文之语底材（White / Superior）**：盾牌与胸甲天然带孔率 `30%`（奶牛关 `46%`，且 `72%` 优先滚出 `≥2` 实用孔数）；超强底材随机浮动 **`+6% ~ +15% ED/EDef`**（`+15%` 铭刻满变）；白板过滤器保留 `≥2` 孔、无形、超强及 `25%` 精选高阶（`qlvl ≥ 72`）空白打孔胚。
 3. **神装圣杯（Holy Grail）全局永久加成（`getGrailBonuses`）**：
    * 总池 = 全部暗金 + 全部套装 + 全部符文之语 + 全部符文，完成度 $C\%$：
    * **符文之语变量下限抬升**：$C \ge 35\%$ 变量保底 `40%`；$C \ge 65\%$ 保底 `70%`；**$C \ge 90\%$ 打造符文之语 100% 必出满变**！
