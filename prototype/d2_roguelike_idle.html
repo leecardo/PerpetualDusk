@@ -4123,10 +4123,11 @@
           showToast('⚒ 已解锁顶栏【祭坛】：可随时进行符文之语镶嵌、打孔与圣杯收集！', 'gold');
         }
 
+        const showAltarNav = unlockAltar || Game.activeTab === 'workshop';
         const wsTopBtn = document.getElementById('navTabWorkshopBtn');
         const wsDockBtn = document.querySelector('[data-dock-tab="workshop"]');
-        if (wsTopBtn) wsTopBtn.classList.toggle('hidden', !unlockAltar);
-        if (wsDockBtn) wsDockBtn.classList.toggle('hidden', !unlockAltar);
+        if (wsTopBtn) wsTopBtn.classList.toggle('hidden', !showAltarNav);
+        if (wsDockBtn) wsDockBtn.classList.toggle('hidden', !showAltarNav);
 
         const showPp = this.expertShowAll || isEndgame || (sl.level || 1) >= 10 || wpInfo.unlockedActs.length > 0;
         const ppBtn = document.getElementById('btnCyclePlayersCount');
@@ -9394,7 +9395,15 @@
     // =========================================================================
     // 12. 事件委托与主定时器管理（7→4 高内聚页签路由：gambit/grail 无缝映射至祭坛子页）
     // =========================================================================
+    function closeTopHeaderDrawers() {
+      const rDrw = document.getElementById('rosterCollapseDrawer');
+      const eDrw = document.getElementById('sanctuaryEngineDrawer');
+      if (rDrw) rDrw.classList.add('hidden');
+      if (eDrw) eDrw.classList.add('hidden');
+    }
+
     function switchMainTab(tabId) {
+      closeTopHeaderDrawers();
       let resolvedTab = tabId;
       if (tabId === 'gambit') {
         resolvedTab = 'workshop';
@@ -9405,18 +9414,35 @@
         Game.workshopTab = 'grail_embed';
         syncWorkshopTabStyles();
       }
+      const noActiveHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter();
+      if (noActiveHero && resolvedTab !== 'codex') {
+        Game.activeTab = 'battle';
+        for (const sec of ['battle', 'character', 'inventory', 'workshop', 'codex']) {
+          const el = document.getElementById('view-' + sec);
+          if (el) el.classList.toggle('hidden', sec !== 'battle');
+        }
+        if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.openCampfireHall();
+        renderAll();
+        return;
+      }
       Game.activeTab = resolvedTab;
       for (const sec of ['battle', 'character', 'inventory', 'workshop', 'codex']) {
         const el = document.getElementById('view-' + sec);
         if (el) el.classList.toggle('hidden', sec !== resolvedTab);
       }
+      const backBtn = document.getElementById('btnCodexBackToBattle');
+      if (backBtn) {
+        backBtn.textContent = noActiveHero ? '← 返回篝火创建先驱' : '← 返回征战';
+      }
       if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.syncDockActiveTab(resolvedTab);
       document.querySelectorAll('.tab-btn').forEach(btn => {
+        const wasHidden = btn.classList.contains('hidden');
         const t = btn.getAttribute('data-tab');
         const active = t === resolvedTab;
-        btn.className = active
-          ? 'tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember'
-          : 'tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn' + (t === 'codex' ? ' text-[#d6be8a]' : '');
+        const padCls = btn.id === 'btnTopOpenCodex' ? 'px-2 py-1' : 'px-2.5 py-1';
+        btn.className = (active
+          ? `tab-btn ${padCls} text-xs font-semibold ruin-btn-ember`
+          : `tab-btn ${padCls} text-xs font-semibold ruin-btn` + (t === 'codex' ? ' text-[#d6be8a]' : '')) + (wasHidden && !active ? ' hidden' : '');
       });
       renderAll();
     }
@@ -9438,11 +9464,23 @@
     }
 
     function bindAllEvents() {
-      // 主导航切换
+      // 主导航切换 + 顶栏右侧独立【📖 圣典】按钮唤醒
       document.getElementById('mainTabNav').addEventListener('click', e => {
         const btn = e.target.closest('.tab-btn');
         if (btn) switchMainTab(btn.getAttribute('data-tab'));
       });
+      const btnTopCodex = document.getElementById('btnTopOpenCodex');
+      if (btnTopCodex) {
+        btnTopCodex.addEventListener('click', () => {
+          const campEl = document.getElementById('campfireHallModal');
+          if (campEl && !campEl.classList.contains('hidden') && typeof SanctuaryBuildAndCodex !== 'undefined') {
+            SanctuaryBuildAndCodex.closeCampfireHall(true);
+            switchMainTab('codex');
+            return;
+          }
+          switchMainTab(Game.activeTab === 'codex' ? 'battle' : 'codex');
+        });
+      }
 
       // 顶部栏控制
       document.getElementById('btnTogglePause').addEventListener('click', e => {
@@ -9457,10 +9495,19 @@
         restartLoopTimer();
       });
 
-      document.getElementById('btnOfflineSim').addEventListener('click', () => simulateOfflineTwoHours());
+      document.getElementById('btnOfflineSim').addEventListener('click', () => {
+        closeTopHeaderDrawers();
+        simulateOfflineTwoHours();
+      });
       document.getElementById('btnCloseOfflineModal').addEventListener('click', () => {
         document.getElementById('offlineModal').classList.add('hidden');
       });
+      const offModalEl = document.getElementById('offlineModal');
+      if (offModalEl) {
+        offModalEl.addEventListener('click', e => {
+          if (e.target === offModalEl) offModalEl.classList.add('hidden');
+        });
+      }
 
       document.getElementById('btnCycleRenderTier').addEventListener('click', () => StageBridge.cycleTier());
       window.addEventListener('resize', () => StageBridge.resizeCanvas());
@@ -9853,12 +9900,17 @@
             renderAll();
           } else if (act === 'send_ws') {
             Game.wsSelectedHostUid = item.uid;
+            const canSocketZero = !item.corrupted && (item.sockets || 0) === 0 && (BASES[item.baseId]?.maxSoc || 0) > 0 && (item.quality === 'normal' || item.quality === 'superior');
             if (item.quality === 'unique' && (item.legendaryPotential || 0) > 0 && !item.isLegendaryFused) {
               Game.workshopTab = 'lp';
+            } else if (canSocketZero) {
+              Game.workshopTab = 'cube_socket';
             } else if (isCraftableRareOrOrange(item) && !item.corrupted && (item.forgingPotential || 0) > 0) {
               Game.workshopTab = 'fp';
             } else if (item.sockets > 0 && !item.activeRunewordId) {
               Game.workshopTab = 'runeword';
+            } else if (typeof getEligibleEliteUpgradeBaseId === 'function' && getEligibleEliteUpgradeBaseId(item)) {
+              Game.workshopTab = 'cube_socket';
             } else {
               Game.workshopTab = 'corrupt';
             }
@@ -10057,6 +10109,12 @@
       if (btnCancelRen) btnCancelRen.addEventListener('click', closeRenFn);
       const btnCloseRenX = document.getElementById('btnCloseRenameHeroX');
       if (btnCloseRenX) btnCloseRenX.addEventListener('click', closeRenFn);
+      const renModalEl = document.getElementById('renameHeroModal');
+      if (renModalEl) {
+        renModalEl.addEventListener('click', e => {
+          if (e.target === renModalEl) closeRenFn();
+        });
+      }
       const inpRenVal = document.getElementById('inpRenameHeroValue');
       if (inpRenVal) {
         inpRenVal.addEventListener('keydown', e => {
@@ -18013,6 +18071,7 @@
 
         // 新建角色弹窗
         const openNewModal = () => {
+          closeTopHeaderDrawers();
           this.renderKeystonePreviewInModal();
           document.getElementById('newSlotModal').classList.remove('hidden');
         };
@@ -18025,6 +18084,12 @@
         document.getElementById('btnCloseNewSlotModal').addEventListener('click', () => {
           document.getElementById('newSlotModal').classList.add('hidden');
         });
+        const newSlotModalEl = document.getElementById('newSlotModal');
+        if (newSlotModalEl) {
+          newSlotModalEl.addEventListener('click', e => {
+            if (e.target === newSlotModalEl) newSlotModalEl.classList.add('hidden');
+          });
+        }
         document.getElementById('selPrimaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
         document.getElementById('selSecondaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
         document.getElementById('btnConfirmCreateSlot').addEventListener('click', () => {
@@ -18040,6 +18105,7 @@
 
         // 存档库与导入导出弹窗
         document.getElementById('btnOpenArchiveModal').addEventListener('click', () => {
+          closeTopHeaderDrawers();
           this.captureLiveGameIntoActiveSlot();
           this.renderArchiveModalBody();
           document.getElementById('txtChronicleCode').value = this.exportArchiveString();
@@ -18048,6 +18114,12 @@
         document.getElementById('btnCloseArchiveModal').addEventListener('click', () => {
           document.getElementById('archiveManagerModal').classList.add('hidden');
         });
+        const archModalEl = document.getElementById('archiveManagerModal');
+        if (archModalEl) {
+          archModalEl.addEventListener('click', e => {
+            if (e.target === archModalEl) archModalEl.classList.add('hidden');
+          });
+        }
         document.getElementById('archiveSlotsTable').addEventListener('click', e => {
           const delBtn = e.target.closest('.modal-slot-delete');
           if (delBtn) {
@@ -18620,6 +18692,40 @@
                   </div>
                 ` : '<div class="text-stone-500 py-6 text-center">请在左侧选择一件 0 孔装备</div>'}
               </div>
+
+              ${(() => {
+                const upgList = allOwned.filter(x => typeof getEligibleEliteUpgradeBaseId === 'function' && getEligibleEliteUpgradeBaseId(x.item));
+                const koCnt = Game.drawer.runes.rune_18_ko || 0;
+                const pulCnt = Game.drawer.runes.rune_21_pul || 0;
+                const shdCnt = Game.drawer.materials.blacksmith_shard || 0;
+                const canAffordUpg = koCnt >= 1 && pulCnt >= 1 && shdCnt >= 5;
+                return `
+                  <div class="mt-3 p-4 rounded-xl bg-stone-950 border border-amber-700/50 space-y-2.5 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="gothic-title text-sm font-bold text-amber-200">⬆ 赫拉迪姆方块 · 精华级底材升阶台（暗金 / 亮金 / 绿装 / 橙装）</span>
+                      <span class="mono-num text-[11px] ${canAffordUpg ? 'text-emerald-300' : 'text-stone-400'}">配方: 18#科(${koCnt}/1) + 21#普尔(${pulCnt}/1) + 碎块(${shdCnt}/5)</span>
+                    </div>
+                    <p class="text-[11px] text-stone-400">将普通/扩展级稀有防具、盾牌与兵刃直接晋升为精华级底材（保留全部原有词缀、孔数与无形 1.5× 加成；无形水晶剑升阶幻化之刃将蜕变为永不磨损神兵）。</p>
+                    <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                      ${upgList.map(({ item, tag }) => {
+                        const targetBid = getEligibleEliteUpgradeBaseId(item);
+                        const nextB = BASES[targetBid];
+                        return `
+                          <div class="p-2 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span class="font-bold ${qualityCssClass(item)}">${item.displayName}${item.ethereal ? ' [无形]' : ''}</span>
+                              <span class="text-[11px] text-stone-400 ml-1">(${tag} · ${BASES[item.baseId]?.name || item.baseId} → <strong class="text-amber-300">${nextB ? nextB.name : targetBid}</strong>)</span>
+                            </div>
+                            <button type="button" data-ws-upgrade-uid="${item.uid}" class="px-2.5 py-1 rounded text-[11px] font-bold ${canAffordUpg ? 'bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50' : 'bg-stone-800 border border-stone-700 text-stone-400'} transition">
+                              ⬆ 升阶至${nextB ? nextB.name : '精华底材'}
+                            </button>
+                          </div>
+                        `;
+                      }).join('') || '<div class="text-stone-500 py-2">当前已穿戴与宝库中暂无可继续升阶的普通/扩展级暗金、亮金、绿装或手工橙装</div>'}
+                    </div>
+                  </div>
+                `;
+              })()}
             </div>
           </div>
         `;
@@ -19123,8 +19229,16 @@
         });
         document.getElementById('btnRollNewCharm').addEventListener('click', () => this.rollNewCharmWithDust());
 
-        // 工坊子视图 5 & 6 点击委托
+        // 工坊子视图 5 & 6 点击委托（含精华级底材升阶）
         document.getElementById('workshopContentArea').addEventListener('click', e => {
+          const upgBtn = e.target.closest('[data-ws-upgrade-uid]');
+          if (upgBtn) {
+            const uid = upgBtn.getAttribute('data-ws-upgrade-uid');
+            if (uid && typeof upgradeItemBaseToElite === 'function' && upgradeItemBaseToElite(uid)) {
+              renderAll();
+            }
+            return;
+          }
           if (e.target.closest('#btnCubeRollSockets')) {
             this.executeCubeSocketRoll();
           } else if (e.target.closest('#btnLarzukSocket')) {
@@ -20856,7 +20970,10 @@
 
       bindStage8Events() {
         const btnDisp = document.getElementById('btnOpenDispatchOnly');
-        if (btnDisp) btnDisp.addEventListener('click', () => this.openOfflineDispatchModal(0));
+        if (btnDisp) btnDisp.addEventListener('click', () => {
+          closeTopHeaderDrawers();
+          this.openOfflineDispatchModal(0);
+        });
         const modalBody = document.getElementById('offlineModalBody');
         modalBody.addEventListener('change', e => {
           const sel = e.target.closest('.slot-route-select');
@@ -20937,10 +21054,12 @@
 
       syncDockActiveTab(tabId) {
         document.querySelectorAll('.dock-tab-btn').forEach(b => {
-          const act = b.getAttribute('data-dock-tab') === tabId;
-          b.className = act
-            ? 'dock-tab-btn px-2 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold'
-            : 'dock-tab-btn px-2 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800';
+          const wasHidden = b.classList.contains('hidden');
+          const t = b.getAttribute('data-dock-tab');
+          const act = t === tabId;
+          b.className = (act
+            ? 'dock-tab-btn px-2.5 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold'
+            : 'dock-tab-btn px-2.5 py-1 rounded bg-stone-900 border border-stone-800 ' + (t === 'codex' ? 'text-[#d6be8a]' : 'text-stone-300')) + (wasHidden && !act ? ' hidden' : '');
         });
       },
 
@@ -20991,8 +21110,14 @@
       },
 
       bindStage9Events() {
-        document.getElementById('btnToggleTacticalDrawer').addEventListener('click', () => this.toggleDrawer());
-        document.getElementById('btnOpenTacticalDrawerTop').addEventListener('click', () => this.toggleDrawer());
+        document.getElementById('btnToggleTacticalDrawer').addEventListener('click', () => {
+          closeTopHeaderDrawers();
+          this.toggleDrawer();
+        });
+        document.getElementById('btnOpenTacticalDrawerTop').addEventListener('click', () => {
+          closeTopHeaderDrawers();
+          this.toggleDrawer(true);
+        });
         document.getElementById('btnCloseTacticalDrawer').addEventListener('click', () => this.toggleDrawer(false));
 
         // 底部单手战术底栏快捷动作
@@ -21062,14 +21187,131 @@
           showToast(e.target.checked ? '已开启红门低频暗黑环境呼吸音 (-28dB)' : '已关闭暗黑环境呼吸音', 'info');
         });
 
-        // 桌面端全局无冲突热键路由（严格避让输入框焦点与系统修饰键）
+        // 桌面端全局无冲突热键路由（v51：统一顶层弹窗 Z 栈 Esc 逐层收起、遮罩防穿透与 0 角色防呆）
         window.addEventListener('keydown', e => {
           if (e.ctrlKey || e.metaKey) return;
+          const isOpenEl = (id) => {
+            const el = document.getElementById(id);
+            return Boolean(el && !el.classList.contains('hidden'));
+          };
+
+          // 1. 最高优先级 Esc：按 Z 轴由顶向下逐层关闭当前开启的模态框或抽屉
+          if (e.key === 'Escape') {
+            if (isOpenEl('renameHeroModal')) {
+              e.preventDefault();
+              if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.closeRenameSlotModal();
+              return;
+            }
+            if (typeof HoradricDevInspector !== 'undefined' && HoradricDevInspector.isOpen()) {
+              e.preventDefault();
+              HoradricDevInspector.closeModal();
+              return;
+            }
+            if (isOpenEl('newSlotModal')) {
+              e.preventDefault();
+              document.getElementById('newSlotModal').classList.add('hidden');
+              return;
+            }
+            if (isOpenEl('archiveManagerModal')) {
+              e.preventDefault();
+              document.getElementById('archiveManagerModal').classList.add('hidden');
+              return;
+            }
+            if (isOpenEl('offlineModal')) {
+              e.preventDefault();
+              document.getElementById('offlineModal').classList.add('hidden');
+              return;
+            }
+            if (isOpenEl('campfireHallModal')) {
+              e.preventDefault();
+              if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.closeCampfireHall();
+              return;
+            }
+            if (this.drawerOpen || isOpenEl('tacticalQuickDrawer')) {
+              e.preventDefault();
+              this.toggleDrawer(false);
+              return;
+            }
+            if (isOpenEl('rosterCollapseDrawer') || isOpenEl('sanctuaryEngineDrawer')) {
+              e.preventDefault();
+              closeTopHeaderDrawers();
+              return;
+            }
+            if (isOpenEl('compactMercQuickDrawer')) {
+              e.preventDefault();
+              document.getElementById('compactMercQuickDrawer').classList.add('hidden');
+              return;
+            }
+            if (Game.activeTab === 'codex') {
+              e.preventDefault();
+              switchMainTab('battle');
+              return;
+            }
+            return;
+          }
+
           const tag = (document.activeElement?.tagName || '').toUpperCase();
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+          // 开发者看门狗 [~] 全局随时可唤醒/收起
+          if (e.key === '`' || e.key === '~' || e.code === 'Backquote') {
+            e.preventDefault();
+            closeTopHeaderDrawers();
+            if (typeof HoradricDevInspector !== 'undefined') HoradricDevInspector.toggleModal();
+            return;
+          }
+
+          // 若二级功能模态框处于打开态，拦截后台战斗与切页热键防穿透误触
+          if (isOpenEl('renameHeroModal') || isOpenEl('devInspectorModal') || isOpenEl('newSlotModal') || isOpenEl('archiveManagerModal') || isOpenEl('offlineModal')) {
+            return;
+          }
+
+          const hasHeroNow = typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized || ChronicleRuntime.hasActiveCharacter();
+          const campOpen = isOpenEl('campfireHallModal');
+
+          // 篝火选人大厅打开时的热键直觉化穿透：W 直看攻略圣典；已有角色时按 C 或 Alt+1~5 自动收起篝火并切至对应面板
+          if (campOpen) {
+            if (e.key === 'w' || e.key === 'W') {
+              e.preventDefault();
+              if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.closeCampfireHall(true);
+              switchMainTab('codex');
+              return;
+            }
+            if (hasHeroNow) {
+              if (e.altKey) {
+                const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '4': 'gambit', '5': 'grail' };
+                if (tabs[e.key]) {
+                  e.preventDefault();
+                  if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.closeCampfireHall();
+                  switchMainTab(tabs[e.key]);
+                }
+                return;
+              }
+              if (e.key === 'c' || e.key === 'C') {
+                e.preventDefault();
+                if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.closeCampfireHall();
+                switchMainTab('character');
+                return;
+              }
+            }
+            return;
+          }
+
+          // 0 角色首屏阅读圣典期间：仅响应 W / H / G / M（切回篝火建号或调画质音效），拦截空角色战斗按键
+          if (!hasHeroNow) {
+            if (e.key === 'h' || e.key === 'H' || e.key === 'w' || e.key === 'W') {
+              e.preventDefault();
+              switchMainTab('battle');
+            } else if (e.key === 'g' || e.key === 'G') {
+              StageBridge.cycleTier();
+            } else if (e.key === 'm' || e.key === 'M') {
+              document.getElementById('btnToggleAudio').click();
+            }
+            return;
+          }
+
           if (e.altKey) {
-            const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '4': 'gambit', '5': 'grail' };
+            const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '3_num': 'workshop', '4': 'gambit', '5': 'grail' };
             if (tabs[e.key]) {
               e.preventDefault();
               switchMainTab(tabs[e.key]);
@@ -21089,6 +21331,7 @@
           } else if (e.key === 'x' || e.key === 'X') {
             swapHeroWeaponSet();
           } else if (e.key === 'd' || e.key === 'D') {
+            closeTopHeaderDrawers();
             this.toggleDrawer();
           } else if (e.key === '1') {
             drinkBeltPotion('hero', 'rejuv'); renderBattleDynamic();
@@ -21101,18 +21344,10 @@
           } else if (e.key === 'c' || e.key === 'C') {
             switchMainTab('character');
           } else if (e.key === 'w' || e.key === 'W') {
-            switchMainTab('codex');
-          } else if (e.key === '`' || e.key === '~' || e.code === 'Backquote') {
-            e.preventDefault();
-            if (typeof HoradricDevInspector !== 'undefined') HoradricDevInspector.toggleModal();
+            switchMainTab(Game.activeTab === 'codex' ? 'battle' : 'codex');
           } else if (e.key === 'h' || e.key === 'H') {
+            closeTopHeaderDrawers();
             if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.openCampfireHall();
-          } else if (e.key === 'Escape') {
-            if (typeof HoradricDevInspector !== 'undefined' && HoradricDevInspector.isOpen()) {
-              HoradricDevInspector.closeModal();
-            } else if (typeof SanctuaryBuildAndCodex !== 'undefined') {
-              SanctuaryBuildAndCodex.closeCampfireHall();
-            }
           } else if (e.key === 'e' || e.key === 'E') {
             if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.extractAtWaypointOrCamp();
           } else if (e.key === 't' || e.key === 'T') {
@@ -23858,7 +24093,7 @@
 
       bindEvents() {
         // 顶栏选人厅入口与选人厅内部交互
-        document.getElementById('btnOpenCampfireHall').addEventListener('click', () => this.openCampfireHall());
+        document.getElementById('btnOpenCampfireHall').addEventListener('click', () => { closeTopHeaderDrawers(); this.openCampfireHall(); });
         document.getElementById('btnResumeCurrentHero').addEventListener('click', () => this.closeCampfireHall());
         document.getElementById('btnCampfireOpenWiki').addEventListener('click', () => {
           this.closeCampfireHall(true);
@@ -24470,7 +24705,7 @@
         });
 
         const openBtn = document.getElementById('btnOpenDevInspector');
-        if (openBtn) openBtn.addEventListener('click', () => this.toggleModal());
+        if (openBtn) openBtn.addEventListener('click', () => { closeTopHeaderDrawers(); this.toggleModal(); });
         const closeBtn = document.getElementById('btnCloseDevInspector');
         if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
         const auditBtn = document.getElementById('btnDevRunAudit');
