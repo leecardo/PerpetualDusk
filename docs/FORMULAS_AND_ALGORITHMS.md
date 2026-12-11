@@ -284,7 +284,7 @@ $$\text{LvlScale}(L_c) = 0.16 + 0.84 \times \left(\frac{\operatorname{clamp}(L_c
 | :--- | :--- |
 | **金币掉落** | $\text{Gold} = \max\left(18, \operatorname{round}\left((26 + 16 L_m) \times M_{\text{rank}} \times (1 + 0.0035 \cdot \text{MF}) \times (1 + 0.5(P-1))\right)\right)$，其中 $M_{\text{rank}}$ 为普通 `1.0` / 精英 `3.2` / 魔神 `8.5` |
 | **守关魔神必掉** | 每次击杀守关魔神固定必掉：`永恒余烬 +1`、`异界星盘点 +1` |
-| **世界之石碎片** | $P_{\text{ws}} = (\text{isElite} ? 0.16 : 0.03) + 0.22 \times \text{AtlasWorldstoneRank}$ |
+| **世界之石碎片（`v54` 校准）** | 普通难度仅守关魔神 `4.5%`；噩梦为基础 `普通0.10% / 精英1.5% / 魔神6.5%`；地狱为基础 `普通0.24% / 精英3.2% / 魔神11%`。实际掉率 $P_{\text{ws}} = \min\big(0.28,\ P_{\text{base}} \times (\text{TZ}?1.65:1) \times (1 + 0.22 \cdot \text{AtlasWorldstoneRank}) + (\text{连斩}\ge 9 \land \text{精英/魔神} ? 0.025 : 0)\big)$ |
 | **赫拉迪姆终局宝珠** | 仅 $L_m \ge 36$ 的精英/魔神/奶牛掉落：$P_{\text{jwl}} = (\text{地狱} ? 0.11 : 0.05) \times (\text{TZ} ? 1.75 : 1.0) \times (1 + 0.12(P-1)) \times M_{\text{cow}}$（牛王 $6.5\times$，普通地狱牛 $1.85\times$） |
 | **地狱破免超大板** | 仅地狱难度精英/魔神掉落：$P_{\text{sunder}} = (\text{账号未拥有破免板} ? 0.22 : 0.045) \times (\text{TZ} ? 1.8 : 1.0)$（未拥有时高爆率保底首块） |
 | **红门三钥（地狱）** | 遗忘高塔女伯爵掉【恐惧之钥】、神秘避难所/崔凡克掉【憎恨之钥】、尼拉塞克神殿掉【毁灭之钥】（受 `/players N` 加成） |
@@ -393,6 +393,18 @@ $$\text{LvlScale}(L_c) = 0.16 + 0.84 \times \left(\frac{\operatorname{clamp}(L_c
 2. **精确底材匹配函数 `matchesRunewordBase(rw, base)` 与变量品级评分**：
    * 若符文之语定义了 `allowedBaseIds` 且 `strictBaseIdsOnly: true`（如刺客爪专属《马赛克》《混沌》限定 `wrist_blade / greater_talons / runic_talons / katar_phoenix_talon`），严格仅允许列表内专武激活，杜绝单手剑误触刺客爪符语；若未设 `strictBaseIdsOnly`，则 `allowedBaseIds` 与 `allowedSubTypes` 取并集（如《瘟疫》同时支持刺客爪、剑与法球；《治愈》《壁垒》《梦境》支持 `2~3` 孔随从头盔 `merc_helm`）。
    * **符语变量品级分（`rwRollQualityPct`）**：对所有浮动词缀（$\max_i > \min_i$）求均值百分比 $\operatorname{round}(100 \cdot \bar{q})\%$；当品级 $\ge 96\%$ 时授勋 **`[★满变]`** 并在铭刻仪式横幅高亮镌刻。
+
+### 8.4 八大职业绿装 `N+1 / N+2` 弹性双专武架构、皇家华戒与流派自适应满套法则（`v54`）
+
+1. **异构满套门槛（`3 ~ 5` 件）与 `N+1 / N+2` 候选分支池（共 `8` 套 `40` 件）**：
+   * 摒弃固定槽位锁死，各职业按流派槽位冲突特征设定差异化满套需求 $F_{\text{req}} \in \{3, 4, 5\}$ 与候选池容量 $C_{\text{pool}} \in \{4, 5, 6\}$：
+     * **`3` 件满套精悍型**：司辰《库勒秘典》（`4选3`）、刺客《娜塔亚》（`5选3`，含武学爪/哨卫匣双分支，主手可自由握《马赛克》）、游侠《暮光猎神》（`5选3`，含穿云弓/裂变雷标双分支，雷标流可自由搭《凤凰盾》）；
+     * **`4` 件满套双形态型**：死灵《塔格奥》（`5选4`，新增毒牙手解放主手拿《死亡之网/白色》）、苦修《不朽之王》（`5选4`，新增踏云靴解放主手拿《死亡呼吸/悔恨》）、圣骑《格瑞斯华尔德》（`5选4`，含盾击剑/天堂圣杖双分支且全套自带 `9~10` 个原生宝珠孔）、德鲁伊《荒野万兽》（`5选4`，含风火骨杖/狼熊铁木重槌双分支）；
+     * **`5` 件满套宗师型**：司祭《塔·拉夏》（`6选5`，新增星陨秘典副手，可弃漆甲穿《谜团》或弃主手拿《死亡深度》）。
+2. **【赫拉迪姆皇家圣印（华戒）】减件方程（`set_req_reduce`）与流派自适应满套神恩（`adaptiveFull`）**：
+   * 设某套装当前实际穿戴不同部件数为 $n_{\text{raw}}$，若佩戴华戒（`set_req_reduce ≥ 1`），有效激活件数为：
+     $$n_{\text{eff}} = \begin{cases} n_{\text{raw}} + 1, & n_{\text{raw}} \ge 2 \\ n_{\text{raw}}, & n_{\text{raw}} < 2 \end{cases}$$
+   * 当 $n_{\text{eff}} \ge F_{\text{req}}$ 时，除激活满套金光圣环固定属性外，实时读取角色当前主专精路线 $D \in \{\text{A}, \text{B}\}$ 动态注入对应流派的专属机制与 CtC 触发词缀（切换 A/B 路线即时无缝热切）。
 
 ## 九、装备 CtC 战斗触发引擎、脉冲灵气、五大基石法则与 T0 圣杯异象评定（`v53`）
 
