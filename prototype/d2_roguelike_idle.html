@@ -485,6 +485,9 @@
           <button id="btnFlushSaveNow" type="button" class="ruin-btn px-2 py-1">
             立即落盘
           </button>
+          <button id="btnOpenWipeAllFromDrawer" type="button" class="px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition" title="彻底抹除全部角色、仓库装备、符文、宝珠、奥术粉尘、金币与圣杯图鉴，恢复出厂零存档状态">
+            ☠ 清空全部存档
+          </button>
         </div>
       </div>
     </div>
@@ -514,9 +517,35 @@
         <input id="chkClearStashIncludeLocked" type="checkbox" class="rounded bg-stone-950 border-red-600" />
         <span>连同已开启 <strong>🔒 圣物锁</strong> 的装备也一并强制清空（谨慎勾选）</span>
       </label>
+      <div class="p-2 rounded bg-stone-950/90 border border-stone-800 text-[11px] text-stone-400 flex flex-wrap items-center justify-between gap-2">
+        <span>提示：此处仅清理仓库装备并折算材料；如需连同粉尘、宝珠、符文与角色全部归零：</span>
+        <button id="btnJumpToWipeAllFromClearStash" type="button" class="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-200 font-semibold">☠ 清空全部存档 →</button>
+      </div>
       <div class="flex items-center justify-end gap-2 pt-1">
         <button id="btnCancelClearStash" type="button" class="ruin-btn px-3 py-1.5 text-xs">取消保留</button>
         <button id="btnConfirmClearStash" type="button" class="px-3.5 py-1.5 rounded text-xs font-bold bg-red-900 hover:bg-red-800 border border-red-500 text-red-50 transition">确认清空并折算材料</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v56：彻底清空全部存档（出厂归零）双重确认弹窗（抹除全部角色、仓库、符文、宝珠、粉尘金币、护身符与圣杯图鉴） -->
+  <div id="wipeAllChronicleModal" class="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="d2-card rounded-xl max-w-lg w-full p-4 sm:p-5 border-2 border-red-600/80 shadow-[0_0_40px_rgba(185,28,28,0.35)] space-y-3.5 text-xs">
+      <div class="flex items-center justify-between border-b border-red-950 pb-2">
+        <h3 class="gothic-title text-sm sm:text-base font-bold text-red-200">☠ 彻底清空全部存档 · 重置庇护所编年史</h3>
+        <button id="btnCloseWipeAllModal" type="button" class="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 hover:text-stone-200">✕</button>
+      </div>
+      <p class="text-[#d6c5ae] leading-relaxed">
+        此操作将<strong>彻底抹除</strong>当前浏览器 IndexedDB 双缓冲账本中的<strong>全部存档数据</strong>（区别于仅拆解装备的「一键清空仓库」），恢复至首次打开游戏的纯净零存档状态：
+      </p>
+      <div id="wipeAllSummaryBox" class="p-3 rounded-lg bg-[#140d0d] border border-red-900/60 space-y-1.5 mono-num text-[#e6d5c3]"></div>
+      <label class="flex items-start gap-2 p-2.5 rounded-lg bg-red-950/45 border border-red-700/70 text-red-100 cursor-pointer select-none">
+        <input id="chkConfirmWipeAllChronicle" type="checkbox" class="mt-0.5 rounded bg-stone-950 border-red-500" />
+        <span>我已知晓此操作<strong>不可撤销</strong>（如需留档请先在「存档库」导出存档码），确认彻底抹除全部角色、装备、符文、宝珠、粉尘金币与圣杯进度</span>
+      </label>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnCancelWipeAllChronicle" type="button" class="ruin-btn px-3 py-1.5 text-xs">取消保留</button>
+        <button id="btnConfirmWipeAllChronicle" type="button" disabled class="px-3.5 py-1.5 rounded text-xs font-bold bg-red-800 hover:bg-red-700 border border-red-400 text-white disabled:opacity-35 disabled:cursor-not-allowed transition">☠ 确认彻底清空全部存档</button>
       </div>
     </div>
   </div>
@@ -798,10 +827,11 @@
                 <span class="gothic-title text-sm font-bold text-[#d8c39e]">篝火旁待命的先驱档案</span>
                 <span id="campfireSlotCountBadge" class="text-[11px] mono-num text-[#968977]">0 位先驱</span>
               </div>
-              <div id="campfireRosterSortBar" class="inline-flex items-center gap-1 text-[11px]">
+              <div id="campfireRosterSortBar" class="inline-flex flex-wrap items-center gap-1 text-[11px]">
                 <button type="button" data-roster-sort="level_desc" class="ruin-btn px-1.5 py-0.5 text-[10px]" title="按等级从高到低排序">等级↓</button>
                 <button type="button" data-roster-sort="realm_group" class="ruin-btn px-1.5 py-0.5 text-[10px]" title="按开荒域/沙盒域与软硬核分组">按域</button>
                 <button type="button" data-roster-sort="mastery" class="ruin-btn px-1.5 py-0.5 text-[10px]" title="按八大主修会排序">修会</button>
+                <button id="btnOpenWipeAllFromCampfire" type="button" class="px-1.5 py-0.5 rounded bg-red-950/70 hover:bg-red-900 border border-red-800/70 text-red-200 text-[10px] font-semibold" title="彻底抹除全部角色、公共仓库、符文、宝珠、粉尘与图鉴存档">☠清空存档</button>
               </div>
             </div>
             <div id="campfireRosterCards" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
@@ -834,9 +864,14 @@
             <button type="button" data-roster-sort="level_desc" class="ruin-btn px-1.5 py-0.5 text-[10px]">等级↓</button>
             <button type="button" data-roster-sort="realm_group" class="ruin-btn px-1.5 py-0.5 text-[10px]">按域</button>
           </div>
-          <button id="btnResetPureSeason" type="button" class="px-2.5 py-1 rounded bg-stone-900 hover:bg-red-950/70 border border-amber-700/60 text-amber-200 text-[11px] font-semibold" title="清空纯净开荒赛季域 (pioneer_s1) 的公共箱、通货与开荒角色，重新开启全新零遗产赛季（不影响终局沙盒角色）">
-            🔥 重置纯净开荒赛季域
-          </button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnResetPureSeason" type="button" class="px-2.5 py-1 rounded bg-stone-900 hover:bg-red-950/70 border border-amber-700/60 text-amber-200 text-[11px] font-semibold" title="仅清空纯净开荒赛季域 (pioneer_s1) 的公共箱、通货与开荒角色（不影响终局沙盒角色）">
+              🔥 重置纯净开荒赛季域
+            </button>
+            <button id="btnOpenWipeAllFromArchive" type="button" class="px-2.5 py-1 rounded bg-red-950/85 hover:bg-red-900 border border-red-600/80 text-red-100 text-[11px] font-bold" title="彻底抹除全部角色（含沙盒与开荒）、仓库装备、符文、宝珠、奥术粉尘、金币与圣杯图鉴">
+              ☠ 清空全部存档
+            </button>
+          </div>
         </div>
         <div id="archiveSlotsTable" class="space-y-1.5"></div>
       </div>
@@ -12517,33 +12552,89 @@
       },
 
       SKILL_EMBLEM_MAP: {
-        storm_sorcery:     ['vfx_static_storm_shield', 'vfx_static_storm_shield', 'vfx_lightning_arc', 'vfx_lightning_arc', 'vfx_frozen_orb', 'vfx_meteor_fireball', 'vfx_static_storm_shield'],
-        necrotic_artifice: ['vfx_necrotic_curse', 'vfx_poison_corpse_blast', 'vfx_bone_spear', 'unit:sum_bone_warrior', 'vfx_poison_corpse_blast', 'unit:sum_corpse_pile', 'vfx_necrotic_curse'],
-        horadric_arcanist: ['vfx_arcane_singularity', 'vfx_arcane_singularity', 'vfx_arcane_singularity', 'vfx_frozen_orb', 'vfx_arcane_singularity', 'vfx_lightning_arc', 'vfx_arcane_singularity'],
-        zealot_penitent:   ['vfx_whirlwind_warcry', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry', 'vfx_crimson_cleave', 'vfx_crimson_cleave', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry'],
-        holy_crusader:     ['vfx_holy_consecration', 'vfx_holy_consecration', 'vfx_blessed_hammer', 'vfx_fist_of_heavens', 'vfx_crimson_cleave', 'vfx_holy_consecration', 'vfx_fist_of_heavens'],
-        shadow_assassin:   ['unit:sum_sentry_turret', 'vfx_fire_blast_trap', 'vfx_blade_shuriken', 'vfx_fire_blast_trap', 'vfx_phoenix_dragon_claw', 'vfx_phoenix_dragon_claw', 'vfx_fire_blast_trap'],
-        valkyrie_ranger:   ['unit:sum_valkyrie', 'vfx_golden_arrow_volley', 'vfx_golden_arrow_volley', 'vfx_golden_arrow_volley', 'vfx_lightning_arc', 'vfx_lightning_arc', 'unit:sum_valkyrie'],
-        primal_druid:      ['unit:sum_oak_sage', 'unit:sum_grizzly', 'vfx_primal_tornado', 'vfx_meteor_fireball', 'unit:druid_werewolf', 'unit:druid_werebear', 'unit:sum_dire_wolf']
+        storm_sorcery:     ['vfx_static_storm_shield', 'vfx_static_storm_shield', 'vfx_lightning_arc', 'vfx_lightning_arc', 'vfx_frozen_orb', 'vfx_meteor_fireball', 'vfx_lightning_arc', 'vfx_frozen_orb'],
+        necrotic_artifice: ['vfx_necrotic_curse', 'vfx_poison_corpse_blast', 'vfx_bone_spear', 'unit:sum_bone_warrior', 'vfx_poison_corpse_blast', 'unit:sum_corpse_pile', 'vfx_bone_spear', 'vfx_poison_corpse_blast'],
+        horadric_arcanist: ['vfx_arcane_singularity', 'vfx_arcane_singularity', 'icon:eq_astrolabe_core', 'vfx_frozen_orb', 'vfx_arcane_singularity', 'vfx_lightning_arc', 'unit:sum_mystic_portal', 'vfx_arcane_singularity'],
+        zealot_penitent:   ['vfx_whirlwind_warcry', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry', 'vfx_crimson_cleave', 'vfx_crimson_cleave', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry', 'vfx_crimson_cleave'],
+        holy_crusader:     ['vfx_holy_consecration', 'vfx_holy_consecration', 'vfx_blessed_hammer', 'vfx_fist_of_heavens', 'vfx_crimson_cleave', 'icon:eq_shield_totem', 'vfx_holy_consecration', 'vfx_fist_of_heavens'],
+        shadow_assassin:   ['unit:sum_sentry_turret', 'vfx_fire_blast_trap', 'vfx_blade_shuriken', 'vfx_fire_blast_trap', 'vfx_phoenix_dragon_claw', 'vfx_phoenix_dragon_claw', 'vfx_fire_blast_trap', 'vfx_phoenix_dragon_claw'],
+        valkyrie_ranger:   ['unit:sum_valkyrie', 'vfx_golden_arrow_volley', 'vfx_golden_arrow_volley', 'vfx_golden_arrow_volley', 'icon:eq_javelin_spear', 'vfx_lightning_arc', 'vfx_golden_arrow_volley', 'vfx_lightning_arc'],
+        primal_druid:      ['unit:sum_oak_sage', 'unit:sum_grizzly', 'vfx_primal_tornado', 'vfx_meteor_fireball', 'unit:druid_werewolf', 'unit:druid_werebear', 'vfx_primal_tornado', 'unit:sum_dire_wolf']
       },
 
-      getSkillEmblemUri(masteryKey, nodeIdx = 0, docOverride = null) {
-        const doc = docOverride || (typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A');
-        const row = this.SKILL_EMBLEM_MAP[masteryKey] || this.SKILL_EMBLEM_MAP.storm_sorcery;
-        let token = row[Math.max(0, Math.min(row.length - 1, nodeIdx))] || 'vfx_lightning_arc';
-        if (masteryKey === 'shadow_assassin' && doc === 'B' && (nodeIdx === 0 || nodeIdx === 1)) {
-          token = 'vfx_phoenix_dragon_claw';
-        } else if (masteryKey === 'primal_druid' && doc === 'B' && nodeIdx === 0) {
-          token = 'unit:druid_werewolf';
+      // v56：副专精 8 修会 × A/B 双倾向 × 4 节点（3 被动 + 1 ★跨界主动技）精准独立图标表（彻底消除 A/B 切换不换图标问题！）
+      SEC_SKILL_EMBLEM_MAP: {
+        storm_sorcery: {
+          A: ['icon:eq_orb_staff', 'vfx_static_storm_shield', 'icon:eq_jewel_facet', 'vfx_lightning_arc'],
+          B: ['vfx_meteor_fireball', 'icon:eq_light_robe', 'icon:eq_circlet_diadem', 'vfx_frozen_orb']
+        },
+        necrotic_artifice: {
+          A: ['unit:sum_bone_warrior', 'icon:eq_bone_grim_shield', 'icon:eq_necro_wand', 'vfx_bone_spear'],
+          B: ['unit:sum_corpse_pile', 'icon:eq_shrunken_totem', 'vfx_necrotic_curse', 'vfx_poison_corpse_blast']
+        },
+        horadric_arcanist: {
+          A: ['icon:eq_astrolabe_core', 'icon:eq_jewel_facet', 'icon:eq_orb_staff', 'unit:sum_mystic_portal'],
+          B: ['vfx_lightning_arc', 'vfx_static_storm_shield', 'icon:eq_circlet_diadem', 'vfx_arcane_singularity']
+        },
+        zealot_penitent: {
+          A: ['icon:eq_flail_mace', 'icon:eq_skull_demon_helm', 'icon:eq_charm_torch', 'vfx_whirlwind_warcry'],
+          B: ['icon:eq_greatsword_chain', 'unit:zealot_penitent', 'icon:eq_polearm_axe', 'vfx_crimson_cleave']
+        },
+        holy_crusader: {
+          A: ['vfx_blessed_hammer', 'icon:eq_royal_crown', 'icon:eq_shield_totem', 'vfx_holy_consecration'],
+          B: ['icon:eq_sword_blade', 'icon:eq_body_armor', 'vfx_crimson_cleave', 'vfx_fist_of_heavens']
+        },
+        shadow_assassin: {
+          A: ['vfx_blade_shuriken', 'icon:eq_light_robe', 'unit:sum_sentry_turret', 'vfx_fire_blast_trap'],
+          B: ['icon:eq_boots', 'unit:shadow_assassin', 'icon:eq_katar_claw', 'vfx_phoenix_dragon_claw']
+        },
+        valkyrie_ranger: {
+          A: ['icon:eq_bow_jav', 'icon:eq_quiver_arrows', 'unit:sum_valkyrie', 'vfx_golden_arrow_volley'],
+          B: ['icon:eq_javelin_spear', 'vfx_static_storm_shield', 'icon:eq_circlet_diadem', 'vfx_lightning_arc']
+        },
+        primal_druid: {
+          A: ['vfx_meteor_fireball', 'unit:sum_oak_sage', 'icon:eq_druid_pelt', 'vfx_primal_tornado'],
+          B: ['unit:sum_grizzly', 'icon:eq_feral_maul_staff', 'unit:druid_werewolf', 'unit:sum_dire_wolf']
         }
+      },
+
+      _resolveEmblemTokenUri(token) {
+        if (!token) return '';
         const is8 = this.tier === 'fc_8bit';
         if (token.startsWith('unit:')) {
           const uk = token.slice(5);
           const uBank = is8 ? (this.nanoBananaRaw.fc8_units || {}) : (this.nanoBananaRaw.hd2d_units || {});
           return (uBank[uk] && uBank[uk].uri) ? uBank[uk].uri : '';
         }
+        if (token.startsWith('icon:')) {
+          const ik = token.slice(5);
+          const iBank = is8 ? (this.nanoBananaRaw.fc8_icons || {}) : (this.nanoBananaRaw.hd2d_icons || {});
+          const entry = iBank[ik];
+          return typeof entry === 'string' ? entry : ((entry && entry.uri) ? entry.uri : '');
+        }
         const vBank = is8 ? (this.nanoBananaRaw.fc8_vfx || {}) : (this.nanoBananaRaw.hd2d_vfx || {});
         return (vBank[token] && vBank[token].uri) ? vBank[token].uri : '';
+      },
+
+      getSecondarySkillEmblemUri(masteryKey, secDoc = 'A', secNodeIdx = 0) {
+        const mMap = this.SEC_SKILL_EMBLEM_MAP[masteryKey] || this.SEC_SKILL_EMBLEM_MAP.storm_sorcery;
+        const row = (secDoc === 'B' ? mMap.B : mMap.A) || mMap.A;
+        const token = row[Math.max(0, Math.min(row.length - 1, secNodeIdx))] || 'vfx_lightning_arc';
+        return this._resolveEmblemTokenUri(token);
+      },
+
+      getSkillEmblemUri(masteryKey, nodeIdx = 0, docOverride = null) {
+        const doc = docOverride || (typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A');
+        const row = this.SKILL_EMBLEM_MAP[masteryKey] || this.SKILL_EMBLEM_MAP.storm_sorcery;
+        let token = row[Math.max(0, Math.min(row.length - 1, nodeIdx))] || 'vfx_lightning_arc';
+        if (masteryKey === 'shadow_assassin' && doc === 'B' && nodeIdx === 0) {
+          token = 'unit:shadow_assassin';
+        } else if (masteryKey === 'shadow_assassin' && doc === 'B' && nodeIdx === 1) {
+          token = 'vfx_phoenix_dragon_claw';
+        } else if (masteryKey === 'primal_druid' && doc === 'B' && nodeIdx === 0) {
+          token = 'unit:druid_werewolf';
+        }
+        return this._resolveEmblemTokenUri(token);
       },
 
       drawVfxSprite(ctx, vfxKey, x, y, opts = {}) {
@@ -19063,6 +19154,130 @@
         badge.textContent = `${label} · 槽${writtenTag || this.activeBufferTag} · CRC:${this.lastCrc32.slice(0, 6)}`;
       },
 
+      openWipeAllChronicleModal() {
+        if (typeof closeTopHeaderDrawers === 'function') closeTopHeaderDrawers();
+        const clearModal = document.getElementById('clearStashConfirmModal');
+        if (clearModal) clearModal.classList.add('hidden');
+        const archModal = document.getElementById('archiveManagerModal');
+        if (archModal) archModal.classList.add('hidden');
+        this.captureLiveGameIntoActiveSlot();
+
+        // 跨所有领域分区汇总当前将被抹除的角色、装备、符文、宝珠与通货总量
+        const slotCnt = (this.slots || []).length;
+        const itemCnt = Object.keys(this.itemsLedger || {}).length;
+        let runeSum = 0, staticJewelSum = 0, rareJewelSum = 0, goldSum = 0, dustSum = 0, shardSum = 0, wsSum = 0, emberSum = 0, charmSum = 0, grailSum = 0;
+        for (const r of Object.values(this.realms || {})) {
+          if (!r) continue;
+          for (const v of Object.values(r.runes || {})) runeSum += (Number(v) || 0);
+          for (const v of Object.values(r.jewels || {})) staticJewelSum += (Number(v) || 0);
+          if (Array.isArray(r.customJewels)) rareJewelSum += r.customJewels.length;
+          const m = r.materials || {};
+          goldSum += (Number(m.gold) || 0);
+          dustSum += (Number(m.arcane_dust) || 0);
+          shardSum += (Number(m.blacksmith_shard) || 0);
+          wsSum += (Number(m.worldstone_shard) || 0);
+          emberSum += (Number(m.eternal_ember) || 0);
+          if (Array.isArray(r.reserveCharms)) charmSum += r.reserveCharms.length;
+          grailSum += ((r.grailUniques || []).length + (r.grailSets || []).length + (r.grailRunewords || []).length);
+        }
+        for (const sl of (this.slots || [])) {
+          if (sl && sl.charmState && Array.isArray(sl.charmState.placedCharms)) {
+            charmSum += sl.charmState.placedCharms.length;
+          }
+        }
+
+        const sumBox = document.getElementById('wipeAllSummaryBox');
+        if (sumBox) {
+          sumBox.innerHTML = `
+            <div>• <strong>先驱角色与英灵殿</strong>：<span class="text-red-300 font-bold">${slotCnt}</span> 位角色槽 · 跨角色装备账本 <span class="text-amber-300 font-bold">${itemCnt}</span> 件 · 护身符/火炬/毁灭 <span class="text-amber-300 font-bold">${charmSum}</span> 枚</div>
+            <div>• <strong>符文与宝珠匣</strong>：1#~33# 符文共 <span class="q-rune font-bold">${runeSum}</span> 枚 · 暗金/基石宝珠 <span class="text-fuchsia-300 font-bold">${staticJewelSum}</span> 颗 · 随机亮金宝珠 <span class="q-rare font-bold">${rareJewelSum}</span> 颗</div>
+            <div>• <strong>粉尘与终局通货</strong>：奥术粉尘 <span class="text-sky-300 font-bold">${dustSum.toLocaleString()}</span> · 铁匠碎块 <span class="text-stone-200 font-bold">${shardSum.toLocaleString()}</span> · 世界之石碎片 <span class="text-rose-300 font-bold">${wsSum}</span> · 永恒余烬 <span class="text-orange-300 font-bold">${emberSum}</span> · 金币 <span class="text-yellow-300 font-bold">${goldSum.toLocaleString()}</span></div>
+            <div>• <strong>全局收集与首领祭品</strong>：圣杯点亮记录 <span class="text-emerald-300 font-bold">${grailSum}</span> 项 · 红门钥匙/魔神器官/四色洗点精华/星盘点数全部归零</div>
+          `;
+        }
+        const chk = document.getElementById('chkConfirmWipeAllChronicle');
+        const btn = document.getElementById('btnConfirmWipeAllChronicle');
+        if (chk) chk.checked = false;
+        if (btn) btn.disabled = true;
+        const modal = document.getElementById('wipeAllChronicleModal');
+        if (modal) modal.classList.remove('hidden');
+      },
+
+      async wipeAllChronicleData() {
+        this.armedDeleteSlotId = null;
+        this.armedPureReset = false;
+        if (this.armedDeleteTimer) { clearTimeout(this.armedDeleteTimer); this.armedDeleteTimer = null; }
+        this.slots = [];
+        this.realms = {};
+        this.itemsLedger = {};
+        this.activeSlotId = '';
+        this.v44CleanRosterMigrated = true;
+
+        // 重置全局星盘、红门钥匙/器官/精华/赦免徽章、基德记录与 CtC 统计
+        Game.atlasPoints = 0;
+        Game.atlasRanks = { at_tz_surge: 0, at_rune_echo: 0, at_worldstone: 0, at_pack_size: 0 };
+        Game.logs = [];
+        if (typeof Stage6Runtime !== 'undefined') {
+          Stage6Runtime.carriesCubeInBag = true;
+          Stage6Runtime.placedCharms = [];
+          Stage6Runtime.reserveCharms = [];
+          Stage6Runtime.lastCraftedAmulet = null;
+        }
+        if (typeof Stage7Runtime !== 'undefined') {
+          Stage7Runtime.keys = { terror: 0, hate: 0, destruction: 0 };
+          Stage7Runtime.organs = { horn: 0, eye: 0, brain: 0 };
+          Stage7Runtime.essences = { twisted: 0, charged: 0, burning: 0, festering: 0 };
+          Stage7Runtime.absolutionTokens = 0;
+          Stage7Runtime.ubersSlain = 0;
+          Stage7Runtime.cowsCleared = 0;
+          Stage7Runtime.worldEventPct = 0;
+          Stage7Runtime.activeSpecialEncounter = null;
+          Stage7Runtime.lastDroppedTorch = null;
+          Stage7Runtime.lastDroppedAnni = null;
+          Stage7Runtime.heroAmplifyTicks = 0;
+        }
+        if (typeof GheedGambleRuntime !== 'undefined') {
+          GheedGambleRuntime.lastGambledItems = [];
+          GheedGambleRuntime.lastBlueAmuletIlvl = null;
+        }
+        if (typeof ItemProcRuntime !== 'undefined') {
+          ItemProcRuntime.totalProcTriggers = 0;
+          ItemProcRuntime.lastProcSummary = '';
+          ItemProcRuntime.lastTickByProc = {};
+        }
+
+        // 将实时 Game.drawer（符文、宝珠、亮金宝珠、粉尘、世界石、金币）、仓库、背包、穿戴与圣杯全部置零
+        this.loadSlotIntoLiveGame('', true);
+
+        // 清空 IndexedDB 全部 5 张对象表（含 A/B 双滚动缓冲槽，确保刷新页面绝不残留旧缓冲！）
+        if (this.db) {
+          await new Promise((resolve) => {
+            try {
+              const storeNames = ['rolling_buffers', 'account_profiles', 'character_slots', 'realm_partitions', 'items_ledger'].filter(
+                n => this.db.objectStoreNames.contains(n)
+              );
+              const tx = this.db.transaction(storeNames, 'readwrite');
+              for (const n of storeNames) tx.objectStore(n).clear();
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+            } catch (_) { resolve(false); }
+          });
+        }
+        // 双槽同步写入空白归零快照
+        await this.flushToIdb(true);
+        await this.flushToIdb(true);
+
+        const wipeModal = document.getElementById('wipeAllChronicleModal');
+        if (wipeModal) wipeModal.classList.add('hidden');
+        if (typeof SanctuaryBuildAndCodex !== 'undefined' && typeof SanctuaryBuildAndCodex.openCampfireHall === 'function') {
+          SanctuaryBuildAndCodex.openCampfireHall();
+        }
+        this.renderExpeditionAndSlotsUI();
+        renderAll();
+        SoundFx.corruptSlam(false);
+        showToast('已彻底清空全部存档！所有角色、仓库、符文、宝珠、粉尘通货与图鉴均已归零', 'gold');
+      },
+
       exportArchiveString() {
         this.captureLiveGameIntoActiveSlot();
         const payloadObj = {
@@ -19963,6 +20178,42 @@
             this.renderArchiveModalBody();
           }
         });
+        for (const openWipeId of ['btnOpenWipeAllFromArchive', 'btnOpenWipeAllFromDrawer', 'btnOpenWipeAllFromCampfire', 'btnJumpToWipeAllFromClearStash']) {
+          const trigEl = document.getElementById(openWipeId);
+          if (trigEl) {
+            trigEl.addEventListener('click', () => this.openWipeAllChronicleModal());
+          }
+        }
+        const wipeModalEl = document.getElementById('wipeAllChronicleModal');
+        const chkWipeEl = document.getElementById('chkConfirmWipeAllChronicle');
+        const btnConfirmWipeEl = document.getElementById('btnConfirmWipeAllChronicle');
+        const closeWipeFn = () => { if (wipeModalEl) wipeModalEl.classList.add('hidden'); };
+        if (chkWipeEl && btnConfirmWipeEl) {
+          chkWipeEl.addEventListener('change', () => {
+            btnConfirmWipeEl.disabled = !chkWipeEl.checked;
+          });
+        }
+        if (btnConfirmWipeEl) {
+          btnConfirmWipeEl.addEventListener('click', async () => {
+            if (!chkWipeEl || !chkWipeEl.checked) return;
+            await this.wipeAllChronicleData();
+          });
+        }
+        const btnCloseWipeX = document.getElementById('btnCloseWipeAllModal');
+        const btnCancelWipe = document.getElementById('btnCancelWipeAllChronicle');
+        if (btnCloseWipeX) btnCloseWipeX.addEventListener('click', closeWipeFn);
+        if (btnCancelWipe) btnCancelWipe.addEventListener('click', closeWipeFn);
+        if (wipeModalEl) {
+          wipeModalEl.addEventListener('click', e => {
+            if (e.target === wipeModalEl) closeWipeFn();
+          });
+        }
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && wipeModalEl && !wipeModalEl.classList.contains('hidden')) {
+            closeWipeFn();
+          }
+        });
+
         const resetPureBtn = document.getElementById('btnResetPureSeason');
         if (resetPureBtn) {
           resetPureBtn.addEventListener('click', () => {
@@ -25075,6 +25326,13 @@
         const b = this.ensureBuild(sl);
         const next = secDocCode === 'B' ? 'B' : 'A';
         if (b.secDoctrine === next) return;
+        const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
+        if (secSpentNow > 0) {
+          const curSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine || 'A');
+          SoundFx.socketClink();
+          showToast(`🔒 副专精已投入 ${secSpentNow} 点技能，支援倾向已定契锁定为【${curSpec.title}】！请先点击右上角【✦ 洗点】退回技能点后再改选倾向`, 'warn');
+          return;
+        }
         b.secDoctrine = next;
         const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, next);
         const st = getHeroAggregatedStats();
@@ -25089,7 +25347,7 @@
         SoundFx.cubeTransmute();
         ChronicleRuntime.syncLedgerScopesAndSave();
         pushLog(`❖ 副修支援倾向切换：【${sl.heroName}】副专精已切换至【${sSpec.title}】（18点显化：${sSpec.manifestTitle}）！`, 'text-amber-300 font-bold');
-        showToast(`已切换副修支援倾向为【${sSpec.title}】`, 'gold');
+        showToast(`已切换副修支援倾向为【${sSpec.title}】（投入技能点后将定契锁定）`, 'gold');
         renderAll();
       },
 
@@ -25100,6 +25358,13 @@
         const b = this.ensureBuild(sl);
         const next = docCode === 'B' ? 'B' : 'A';
         if (b.doctrine === next) return;
+        const priSpentNow = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
+        if (priSpentNow > 0) {
+          const curPriSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[b.doctrine || 'A'];
+          SoundFx.socketClink();
+          showToast(`🔒 主专精已投入 ${priSpentNow} 点技能，流派路线已定契锁定为【${curPriSpec ? curPriSpec.title : b.doctrine}】！请先点击右上角【✦ 洗点】退回技能点后再改选路线`, 'warn');
+          return;
+        }
         b.doctrine = next;
         if (typeof StageBridge !== 'undefined') StageBridge.smoothHeroX = null;
         if (!(sl.primaryMastery === 'holy_crusader' && next === 'A')) ChronicleRuntime.orbitingHammers = 0;
@@ -25273,7 +25538,7 @@
         Game.combat.hero.mana = Math.min(Game.combat.hero.mana, st.maxMana);
         SoundFx.cubeTransmute();
         ChronicleRuntime.syncLedgerScopesAndSave();
-        showToast(`洗点重塑完成（${usedSource}）！全部属性点与主副专精技能点已退回`, 'gold');
+        showToast(`洗点重塑完成（${usedSource}）！全部属性/技能点已退回，主/副专精 A/B 路线锁已同步解除`, 'gold');
         renderAll();
       },
 
@@ -25378,16 +25643,19 @@
         const docMap = MASTERY_DOCTRINES[sl.primaryMastery] || MASTERY_DOCTRINES.storm_sorcery;
         const curDoc = b.doctrine === 'B' ? 'B' : 'A';
         const ovB = docMap.B.overrideKit;
-        document.getElementById('priTreeHeaderTitle').textContent = `主专精：${priDef.name} (65% · 单槽上限 Lv.20 · 当前启用【${docMap[curDoc].title}】)`;
+        const priSum = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
+        const priDocLocked = priSum > 0;
+        document.getElementById('priTreeHeaderTitle').textContent = `主专精：${priDef.name} (65% · 单槽上限 Lv.20 · ${priDocLocked ? '🔒已定契' : '未加点可自由预选'}【${docMap[curDoc].title}】)`;
         const docBar = document.getElementById('priDoctrineSwitchBar');
         if (docBar) {
           docBar.innerHTML = ['A', 'B'].map(code => {
             const d = docMap[code];
             const on = curDoc === code;
-            return `<button type="button" data-switch-doctrine="${code}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]'}">
+            const lockedOther = !on && priDocLocked;
+            return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `主专精已投 ${priSum} 点，路线已锁定；点击右上【✦ 洗点】后可改选` : '0点状态下可自由切换预选主专精流派'}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-xs font-bold">${on ? '★ ' : ''}${d.title}</span>
-                <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#382914] border-[#b89248] text-[#fde68a]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${d.tag}</span>
+                <span class="text-xs font-bold">${on ? (priDocLocked ? '★🔒 ' : '★ ') : (lockedOther ? '🔒 ' : '')}${d.title}</span>
+                <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#382914] border-[#b89248] text-[#fde68a]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : d.tag}</span>
               </div>
               <p class="text-[11px] mt-1 leading-snug ${on ? 'text-[#d8c7a8]' : 'text-[#847866]'}">${d.desc}</p>
             </button>`;
@@ -25443,7 +25711,8 @@
         const secList = activeSecSpec.skills;
         const secSum = Math.min(24, (b.secSkills || []).reduce((a, x) => a + (x || 0), 0));
         const ksObj = KEYSTONE_MAP[`${sl.primaryMastery}+${sl.secondaryMastery}`] || { name: '双专精基石', desc: '' };
-        document.getElementById('secTreeHeaderTitle').textContent = `副专精：${secDef.name} (35% · 总池 24 点封顶 · 当前【${activeSecSpec.title}】)`;
+        const secDocLocked = secSum > 0;
+        document.getElementById('secTreeHeaderTitle').textContent = `副专精：${secDef.name} (35% · 总池 24 点封顶 · ${secDocLocked ? '🔒已定契' : '未加点可自由预选'}【${activeSecSpec.title}】)`;
         document.getElementById('secInvestedCountBadge').textContent = `已投 ${secSum} / 24 点 ${secSum >= 18 ? '★二阶显化已降临' : (secSum >= 6 ? `★一阶已觉醒 (差 ${18 - secSum} 点显化)` : `(差 ${6 - secSum} 点觉醒圣契)`)}`;
         document.getElementById('secKeystoneAwakenHint').textContent = `${ksObj.name}：${secSum >= 6 ? '◆ [≥6点] 一阶圣契谐振已激活' : '◇ [≥6点] 待激活一阶圣契谐振'} · ${secSum >= 18 ? `❖ [≥18点] 二阶战场显化${activeSecSpec.manifestTitle}已参战` : `◇ [≥18点] 解锁二阶战场显化${activeSecSpec.manifestTitle}`}`;
 
@@ -25452,10 +25721,11 @@
           secDocBar.innerHTML = ['A', 'B'].map(code => {
             const sd = secDocMap[code];
             const on = curSecDoc === code;
-            return `<button type="button" data-switch-sec-doctrine="${code}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]'}">
+            const lockedOther = !on && secDocLocked;
+            return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `副专精已投 ${secSum} 点，倾向已锁定；点击右上【✦ 洗点】后可改选` : '副专精0点状态下可自由切换倾向并预览4项技能与图标'}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-xs font-bold">${on ? '❖ ' : ''}${sd.title}</span>
-                <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#332512] border-[#a88442] text-[#e6cc8c]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${sd.tag}</span>
+                <span class="text-xs font-bold">${on ? (secDocLocked ? '❖🔒 ' : '❖ ') : (lockedOther ? '🔒 ' : '')}${sd.title}</span>
+                <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#332512] border-[#a88442] text-[#e6cc8c]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : sd.tag}</span>
               </div>
               <p class="text-[11px] mt-1 leading-snug ${on ? 'text-[#d4c3a4]' : 'text-[#847866]'}">${sd.desc}</p>
             </button>`;
@@ -25473,8 +25743,9 @@
         document.getElementById('secondarySkillTreeGrid').innerHTML = secList.map((sk, idx) => {
           const rk = b.secSkills[idx] || 0;
           const isCross = Boolean(sk.isActiveCross);
-          const secEmbIdx = isCross ? (curSecDoc === 'B' ? 7 : 6) : (idx === 0 ? 0 : idx === 1 ? 2 : 3);
-          const secEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.secondaryMastery, secEmbIdx) : '';
+          const secEmblem = (typeof StageBridge !== 'undefined')
+            ? StageBridge.getSecondarySkillEmblemUri(sl.secondaryMastery, curSecDoc, idx)
+            : '';
           const isPixSec = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
           const disableAdd = pools.unspentSkill < 1 || rk >= 12 || secPoolFull;
           return `
