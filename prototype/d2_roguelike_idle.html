@@ -562,7 +562,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label for="selPrimaryMastery" class="block text-amber-200 font-semibold mb-1">主专精 (70% · Lv.30 + 破格特权)</label>
+            <label for="selPrimaryMastery" class="block text-amber-200 font-semibold mb-1">主专精 (65% · 单槽 Lv.20 + 破格特权)</label>
             <select id="selPrimaryMastery" class="w-full rounded bg-stone-900 border border-amber-700/60 px-2 py-1.5 text-amber-100">
               <option value="storm_sorcery">苍穹司祭 (电弧折射 · 独立闪电帧)</option>
               <option value="necrotic_artifice" selected>圣骸炼金师 (尸体池 · 吞装备钢铁石魔)</option>
@@ -590,15 +590,15 @@
         </div>
         <div id="keystonePreviewBox" class="p-2.5 rounded-lg bg-indigo-950/50 border border-indigo-600/50 text-indigo-200 space-y-1"></div>
         <div>
-          <span class="block text-stone-300 mb-1">开荒起点心流（支持 Lv.1 零装备荒野成长 或 Lv.88 终局配装速测）</span>
+          <span class="block text-stone-300 mb-1">建号路径选择（两条路径物理隔离，纯净域绝不混入沙盒遗产）</span>
           <div class="grid grid-cols-2 gap-2">
             <label class="flex items-center gap-2 p-2 rounded border border-[#5e4b32] bg-[#1a1612] cursor-pointer">
-              <input type="radio" name="newSlotStartMode" value="lv1_pioneer" />
-              <span><strong class="text-[#e3c678]">Lv.1 荒野白手开荒</strong><br><span class="text-[10px] text-stone-400">粗制白板起步 · 逐级冲刺Lv.93/99</span></span>
+              <input type="radio" name="newSlotStartMode" value="pure_zero_legacy_lv1" checked />
+              <span><strong class="text-[#e3c678]">🔥 Lv.1 纯净零遗产开荒</strong><br><span class="text-[10px] text-stone-400">独立空箱 · 0金0符白手拓荒</span></span>
             </label>
             <label class="flex items-center gap-2 p-2 rounded border border-stone-700 bg-stone-900/80 cursor-pointer">
-              <input type="radio" name="newSlotStartMode" value="lv88_endgame" checked />
-              <span><strong class="text-stone-200">Lv.88 终局沙盒速测</strong><br><span class="text-[10px] text-stone-400">附赠海蛇皮与权冠 · 直战地狱深渊</span></span>
+              <input type="radio" name="newSlotStartMode" value="lv88_endgame" />
+              <span><strong class="text-stone-200">⚡ Lv.88 终局沙盒速测号</strong><br><span class="text-[10px] text-stone-400">满配本命兵刃防具 · 共享百宝沙盒箱</span></span>
             </label>
           </div>
         </div>
@@ -693,7 +693,7 @@
             <button id="btnStartPureZeroLegacyLv1" type="button" class="ruin-btn-ember py-2.5 px-3 font-bold text-xs text-center" title="进入完全独立的纯净开荒分区：Lv.1 起步、空公共大箱子、0初始高符，送 5 属性点 + 1 技能点与 2 孔白板开荒装，原汁原味从刷女伯爵凑【隐秘】甲开始！">
               🔥 开启 Lv.1 纯净零遗产开荒 (独立空箱)
             </button>
-            <button id="btnStartEndgameSandbox88" type="button" class="ruin-btn py-2.5 px-3 font-semibold text-xs text-center text-[#cfc4b2]" title="直接以 Lv.88 满配基础踏入标准沙盒域，与演示存档共享大箱子，快速体验深渊、符文之语与红门三魔神">
+            <button id="btnStartEndgameSandbox88" type="button" class="ruin-btn py-2.5 px-3 font-semibold text-xs text-center text-[#cfc4b2]" title="直接以 Lv.88 满配本命武器/副手/防具踏入标准沙盒域，沙盒公共大箱子预置全套 33 件职业绿装与核心暗金底材，快速体验深渊、符文之语与红门三魔神">
               ⚡ 创建 Lv.88 终局沙盒速测号
             </button>
           </div>
@@ -5451,6 +5451,7 @@
     // =========================================================================
     function stepSingleTick() {
       if (Game.paused) return;
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) return;
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.isCurrentSlotFallen()) return;
       const c = Game.combat;
       c.tick += 1;
@@ -7404,6 +7405,9 @@
       }
       Game.drawer.materials.arcane_dust += dustGained;
       Game.drawer.materials.blacksmith_shard += shardsGained;
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        ChronicleRuntime.syncLedgerScopesAndSave();
+      }
       SoundFx.uniqueDrop();
 
       const modal = document.getElementById('offlineModal');
@@ -8308,6 +8312,9 @@
             actions.push(`<button type="button" data-act="equip_merc_gear" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-500/60 text-emerald-100">授予【${getActiveMercSpec().shortTab}】穿戴</button>`);
           }
           actions.push(`<button type="button" data-act="send_ws" class="insp-act-btn px-3 py-1.5 rounded text-xs bg-purple-950 hover:bg-purple-900 border border-purple-600/60 text-purple-200">送入工坊改造</button>`);
+          if (loc === 'stash') {
+            actions.push(`<button type="button" data-act="to_bag" class="insp-act-btn px-2.5 py-1.5 rounded text-xs bg-teal-950 hover:bg-teal-900 border border-teal-600/60 text-teal-200" title="在营地或安全路点将该装备从公共大箱子取出至当前角色随身行囊">取出至随身行囊</button>`);
+          }
           if (loc === 'bag') {
             const inLb = item._inLockbox;
             actions.push(`<button type="button" data-act="toggle_lockbox" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold ${inLb ? 'bg-yellow-800 text-yellow-100 border border-yellow-400' : 'bg-stone-800 hover:bg-stone-700 text-yellow-200 border border-yellow-700/50'}">${inLb ? '★ 已在2格保险匣 (点击取消固定)' : '☆ 锁入2格赫拉迪姆保险匣'}</button>`);
@@ -8903,6 +8910,9 @@
         for (const it of [...Game.bag, ...Game.stash]) {
           if (!it.identified) { it.identified = true; cnt++; }
         }
+        if (cnt > 0 && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.syncLedgerScopesAndSave();
+        }
         SoundFx.runeDrop();
         showToast(cnt > 0 ? `迪卡·凯恩已为你鉴定全部 ${cnt} 件未鉴定物品！` : '当前没有需要鉴定的物品', 'gold');
         renderInventoryView();
@@ -8991,6 +9001,9 @@
             return;
           } else if (act === 'identify') {
             item.identified = true;
+            if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+              ChronicleRuntime.syncLedgerScopesAndSave();
+            }
             SoundFx.uniqueDrop();
             showToast(`鉴定揭晓：【${item.displayName}】${item.legendaryPotential ? ` (附带 ★${item.legendaryPotential} LP 传奇潜能！)` : ''}`, 'gold');
             renderAll();
@@ -9117,10 +9130,28 @@
               showToast('深渊战斗中无法直接远程塞入公共大箱子！请推进至【各幕古路点 (D2/D5/D8/D11/D14)】撤离，或将其锁入 2 格保险匣后捏回城卷轴。', 'warn');
               return;
             }
+            item._inLockbox = false;
             Game.bag.splice(idx, 1);
             Game.stash.unshift(item);
             ChronicleRuntime.syncLedgerScopesAndSave();
             showToast('已在安全区通过原子事务存入同域公共大箱子！', 'info');
+            renderAll();
+          } else if (act === 'to_bag' && loc === 'stash') {
+            if (!ChronicleRuntime.canAccessSharedStashHere()) {
+              showToast('深渊战斗中无法远程从公共大箱子取物！请返回罗格营地或推进至各幕古路点 (D2/D5/D8/D11/D14) 操作。', 'warn');
+              return;
+            }
+            const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+            if (Game.bag.length >= maxBagCap) {
+              showToast(`当前角色随身行囊已满 (${Game.bag.length}/${maxBagCap})！请先腾出空位或从 10×4 矩阵卸下护身符扩容。`, 'warn');
+              return;
+            }
+            Game.stash.splice(idx, 1);
+            item._inLockbox = false;
+            Game.bag.unshift(item);
+            ChronicleRuntime.rebalanceDualSatchel(item);
+            ChronicleRuntime.syncLedgerScopesAndSave();
+            showToast(`已将【${item.identified ? item.displayName : '未鉴定物品'}】从公共大箱子取出至随身行囊！`, 'info');
             renderAll();
           } else if (act === 'sell_soj_dclone' && loc !== 'equipped') {
             if (item.locked) {
@@ -9145,14 +9176,14 @@
             }
             if (loc === 'bag') Game.bag.splice(idx, 1);
             else Game.stash.splice(idx, 1);
-            if (typeof ChronicleRuntime !== 'undefined') {
-              delete ChronicleRuntime.itemsLedger[item.uid];
-              ChronicleRuntime.syncLedgerScopesAndSave();
-            }
             const salGold = 480 + (item.ilvl || 20) * 28;
             Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + salGold;
             Game.drawer.materials.arcane_dust += 5;
             Game.drawer.materials.blacksmith_shard += 2;
+            if (typeof ChronicleRuntime !== 'undefined') {
+              delete ChronicleRuntime.itemsLedger[item.uid];
+              ChronicleRuntime.syncLedgerScopesAndSave();
+            }
             Game.selectedItemUid = null;
             showToast(`已拆解【${item.identified ? item.displayName : '未鉴定装备'}】→ 金币 +${salGold}, 粉尘 +5, 碎块 +2`, 'info');
             renderAll();
@@ -13614,12 +13645,11 @@
         const restored = await this.tryRestoreFromIdb();
         if (!restored) {
           this.seedFreshMultiSlotChronicle();
-          this.ensureNewMasteryDemoSlots();
           await this.flushToIdb(true);
         } else {
-          const addedDemo = this.ensureNewMasteryDemoSlots();
+          const purgedLegacyDemos = this.purgeLegacyAutoDemoSlotsOnce();
           const migratedV26 = this.migrateLegacySaveToV26();
-          if (addedDemo || migratedV26) {
+          if (purgedLegacyDemos || migratedV26) {
             await this.flushToIdb(true);
           }
         }
@@ -13627,9 +13657,78 @@
         this.loadSlotIntoLiveGame(this.activeSlotId, true);
         if (this.autoSaveTimer) clearInterval(this.autoSaveTimer);
         this.autoSaveTimer = setInterval(() => {
+          if (!this.hasActiveCharacter()) return;
           this.captureLiveGameIntoActiveSlot();
           this.flushToIdb(true);
         }, 12000);
+      },
+
+      hasActiveCharacter() {
+        return Array.isArray(this.slots) && this.slots.length > 0;
+      },
+
+      _buildStandbyPreviewSlot() {
+        const pri = (typeof SanctuaryBuildAndCodex !== 'undefined' && SanctuaryBuildAndCodex.campfirePri) ? SanctuaryBuildAndCodex.campfirePri : 'storm_sorcery';
+        let sec = (typeof SanctuaryBuildAndCodex !== 'undefined' && SanctuaryBuildAndCodex.campfireSec) ? SanctuaryBuildAndCodex.campfireSec : 'horadric_arcanist';
+        if (sec === pri) sec = pri === 'storm_sorcery' ? 'horadric_arcanist' : 'storm_sorcery';
+        if (!this._standbyDag) this._standbyDag = this.generate15LayerDag(20261210, 'normal');
+        return {
+          slotId: '__standby_preview__',
+          isStandbyPreview: true,
+          heroName: '待缔约先驱',
+          level: 1,
+          xp: 0,
+          startMode: 'pure_zero_legacy_lv1',
+          realm: 'softcore',
+          seasonId: 'pioneer_s1',
+          charBuild: { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 },
+          primaryMastery: pri,
+          secondaryMastery: sec,
+          isFallenHardcore: false,
+          epitaph: '',
+          difficulty: 'normal',
+          unlockedDifficulties: ['normal'],
+          clearedDifficulties: [],
+          honorTitle: '',
+          activeWeaponSet: 1,
+          sunderEnabled: false,
+          ironGolem: null,
+          tpScrolls: 3,
+          activeShrines: [],
+          dagNodes: this._standbyDag,
+          currentNodeId: 'd0_camp'
+        };
+      },
+
+      purgeLegacyAutoDemoSlotsOnce() {
+        if (this.v44CleanRosterMigrated) return false;
+        this.v44CleanRosterMigrated = true;
+        const legacyDemoIds = new Set(['slot_sc_1', 'slot_sc_2', 'slot_hc_3', 'slot_sc_pal4', 'slot_sc_sin5', 'slot_sc_zon6', 'slot_sc_dru7']);
+        const beforeLen = (this.slots || []).length;
+        const removedIds = (this.slots || []).filter(s => legacyDemoIds.has(s.slotId)).map(s => s.slotId);
+        if (removedIds.length === 0) return true;
+        this.slots = (this.slots || []).filter(s => !legacyDemoIds.has(s.slotId));
+        for (const [uidKey, rec] of Object.entries(this.itemsLedger || {})) {
+          if (removedIds.some(did => (rec.ownerScope || '').startsWith(`char:${did}:`))) {
+            delete this.itemsLedger[uidKey];
+          }
+        }
+        // 若移除旧演示号后某标准沙盒域已无任何用户自建沙盒号，同步清空旧演示预塞仓库，待用户新建 Lv.88 沙盒号时按需初始化
+        for (const rKey of ['softcore:standard', 'hardcore:standard']) {
+          const hasUserSandboxHero = this.slots.some(s => `${s.realm}:${s.seasonId || 'standard'}` === rKey);
+          if (!hasUserSandboxHero) {
+            for (const [uidKey, rec] of Object.entries(this.itemsLedger || {})) {
+              if (rec.ownerScope === `shared:${rKey}:stash` || rec.realmKey === rKey) {
+                delete this.itemsLedger[uidKey];
+              }
+            }
+            delete this.realms[rKey];
+          }
+        }
+        if (!this.slots.some(s => s.slotId === this.activeSlotId)) {
+          this.activeSlotId = this.slots[0] ? this.slots[0].slotId : '';
+        }
+        return beforeLen !== this.slots.length;
       },
 
       async tryRestoreFromIdb() {
@@ -13655,7 +13754,8 @@
         this.slots = chosen.slots;
         this.realms = chosen.realms;
         this.itemsLedger = chosen.itemsLedger;
-        this.activeSlotId = chosen.activeSlotId || this.slots[0].slotId;
+        this.activeSlotId = chosen.activeSlotId || (this.slots[0] ? this.slots[0].slotId : '');
+        this.v44CleanRosterMigrated = Boolean(chosen.v44CleanRosterMigrated);
         this.lastCrc32 = chosen.checksumCrc32;
         this.activeBufferTag = chosen.bufferTag === 'A' ? 'B' : 'A';
         return true;
@@ -13750,73 +13850,85 @@
       },
 
       seedFreshMultiSlotChronicle() {
-        this.realms['softcore:standard'] = this.buildFreshRealm('softcore');
-        this.realms['hardcore:standard'] = this.buildFreshRealm('hardcore');
-        this.realms['hardcore:standard'].materials.worldstone_shard = 6;
-
-        // 复用现有教学神装生成器为软核槽1初始化装备，并把共享品放入 softcore:standard 公共箱
+        // v44 纯净首屏架构：初始不预塞任何高等级演示角色，交由玩家在篝火大厅自主选择「Lv.1 纯净零遗产开荒」或「Lv.88 终局沙盒速测号」
+        this.v44CleanRosterMigrated = true;
+        this.realms = {};
+        this.itemsLedger = {};
+        this.slots = [];
+        this.activeSlotId = '';
         Game.equipped = { weapon: null, helm: null, armor: null, shield: null, alt_weapon: null, alt_shield: null, amulet: null, belt_eq: null, gloves: null, boots: null, ring: null, ring_2: null, merc_weapon: null, merc_helm: null, merc_armor: null };
         Game.bag = [];
         Game.stash = [];
-        initStarterLoadout();
+      },
 
-        const scRealm = 'softcore:standard';
-        for (const [part, it] of Object.entries(Game.equipped)) {
-          if (it) this.registerLedgerItem(it, scRealm, `char:slot_sc_1:equipped:${part}`);
+      ensureSandboxArmorySeeded(realm = 'softcore') {
+        const rKey = `${realm}:standard`;
+        if (!this.realms[rKey]) this.realms[rKey] = this.buildFreshRealm(realm);
+        const realmObj = this.realms[rKey];
+        if (realmObj.sandboxArmorySeeded) return;
+        realmObj.sandboxArmorySeeded = true;
+
+        // 为终局沙盒域补齐常用符文之语测试符文（隐秘/精神/眼光/橡树之心/战争召唤/悔恨/刚毅/谜团/无限）
+        for (const [rk, addCnt] of [
+          ['rune_01_el', 2], ['rune_03_tir', 3], ['rune_05_eth', 3], ['rune_06_ith', 3],
+          ['rune_07_tal', 5], ['rune_08_ral', 4], ['rune_09_ort', 4], ['rune_10_thul', 4],
+          ['rune_11_amn', 4], ['rune_12_sol', 3], ['rune_13_shael', 3], ['rune_14_dol', 2],
+          ['rune_15_hel', 4], ['rune_18_ko', 3], ['rune_21_pul', 3], ['rune_22_um', 2],
+          ['rune_23_mal', 2], ['rune_24_ist', 2], ['rune_26_vex', 2], ['rune_27_ohm', 2],
+          ['rune_28_lo', 2], ['rune_30_ber', 2], ['rune_31_jah', 2], ['rune_32_cham', 1], ['rune_33_zod', 1]
+        ]) {
+          realmObj.runes[rk] = Math.max(realmObj.runes[rk] || 0, addCnt);
         }
-        for (const it of Game.stash) {
-          this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
-        }
 
-        // 软核槽 2：圣骸炼金师 70% + 苍穹司祭 30%（自带已吞噬眼光长柄的钢铁石魔，且与槽 1 共享软核公共箱！）
-        const necroWep = createItemFromUnique('uniq_oculus', true, 1);
-        necroWep.displayName = '李奥瑞克王的骨杖 [构装暗金]';
-        const necroArmor = createItemFromUnique('uniq_vipermagi', true, 1);
-        const necroMerc = createSocketedBase('giant_thresher', 4, 'superior', true);
-        necroMerc.displayName = '无限 (Infinity) [米山长柄]';
-        necroMerc.activeRunewordId = 'rw_infinity';
-        necroMerc.modifiers.push({ stat: 'conviction_aura_lvl', value: 12, source: 'runeword' }, { stat: 'crushing_blow_pct', value: 40, source: 'runeword' });
-        finalizeItemDefenseAndDamage(necroMerc);
-        this.registerLedgerItem(necroWep, scRealm, 'char:slot_sc_2:equipped:weapon');
-        this.registerLedgerItem(necroArmor, scRealm, 'char:slot_sc_2:equipped:armor');
-        this.registerLedgerItem(necroMerc, scRealm, 'char:slot_sc_2:equipped:merc_weapon');
+        const safeUniq = (uId, ided = true, lp = 1) =>
+          (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) ? createItemFromUnique(uId, ided, lp) : null;
 
-        // 专家级槽 3：荆棘苦修者 70% + 圣骸炼金师 30%（独立 hardcore:standard 公共箱！）
-        const hcRealm = 'hardcore:standard';
-        const hcWep = createRareItem('giant_thresher', 89, true, 4);
-        hcWep.displayName = '悔恨之誓·狂战符文刃';
-        const hcArmor = createItemFromUnique('uniq_vipermagi', true, 2);
-        const hcSharedShako = createItemFromUnique('uniq_shako', true, 3);
-        hcSharedShako.displayName = '专家级先祖军帽 [★3LP]';
-        this.registerLedgerItem(hcWep, hcRealm, 'char:slot_hc_3:equipped:weapon');
-        this.registerLedgerItem(hcArmor, hcRealm, 'char:slot_hc_3:equipped:armor');
-        this.registerLedgerItem(hcSharedShako, hcRealm, `shared:${hcRealm}:stash`);
+        const sandboxItems = [
+          // 核心暗金军械与饰品（含带 LP 潜能样本与无形底材样本，供直接测试工坊全流程）
+          safeUniq('uniq_shako', true, 2),
+          safeUniq('uniq_griffon', true, 1),
+          safeUniq('uniq_maras', true, 1),
+          safeUniq('uniq_soj', true, 0),
+          safeUniq('uniq_bk_ring', true, 1),
+          safeUniq('uniq_arachnid', true, 1),
+          safeUniq('uniq_deaths_fathom', true, 2),
+          safeUniq('uniq_deaths_web', true, 2),
+          safeUniq('uniq_windforce', true, 2),
+          safeUniq('uniq_hoz', true, 2),
+          safeUniq('uniq_bartuc', true, 2),
+          safeUniq('uniq_jalal', true, 2),
+          safeUniq('uniq_coa', true, 2),
+          safeUniq('uniq_guillaume', true, 1),
+          safeUniq('uniq_magefist', true, 1),
+          safeUniq('uniq_laying_of_hands', true, 1),
+          safeUniq('uniq_dracul', true, 1),
+          safeUniq('uniq_wartraveler', true, 1),
+          safeUniq('uniq_gorerider', true, 1),
+          safeUniq('uniq_sandstorm', true, 1),
+          // 经典符文之语与方块打孔测试底材
+          createSocketedBase('monarch', 4, 'normal', false),
+          createSocketedBase('flail', 4, 'normal', false),
+          createSocketedBase('phase_blade', 5, 'superior', false),
+          createSocketedBase('archon_plate', 3, 'superior', false),
+          createSocketedBase('giant_thresher', 4, 'normal', true),
+          createSocketedBase('grand_matron_bow', 4, 'superior', false),
+          createSocketedBase('giant_thresher', 0, 'normal', true),
+          createSocketedBase('archon_plate', 0, 'normal', false),
+          // 1 件同部位亮金头环供直接体验 LP 传奇吞噬融合与 FP 洗练
+          createRareItem('diadem', 88, true, 4),
+          // 八大修会全套 33 件职业绿装
+          ...SET_ITEMS.map(si => createItemFromSet(si.id, true))
+        ].filter(Boolean);
 
-        this.slots = [
-          {
-            slotId: 'slot_sc_1', heroName: '奥尔德林', level: 89, realm: 'softcore', seasonId: 'standard',
-            primaryMastery: 'storm_sorcery', secondaryMastery: 'horadric_arcanist',
-            isFallenHardcore: false, epitaph: '', sunderEnabled: true,
-            ironGolem: null, tpScrolls: 3, activeShrines: [],
-            dagNodes: this.generate15LayerDag(20261209), currentNodeId: 'd0_camp'
-          },
-          {
-            slotId: 'slot_sc_2', heroName: '莫尔德', level: 88, realm: 'softcore', seasonId: 'standard',
-            primaryMastery: 'necrotic_artifice', secondaryMastery: 'storm_sorcery',
-            isFallenHardcore: false, epitaph: '', sunderEnabled: true,
-            ironGolem: { sourceName: '眼光 (Insight) 巨长斧', meditationLvl: 16, convictionLvl: 0, cbPct: 35, hp: 4200, maxHp: 4200 },
-            tpScrolls: 3, activeShrines: [],
-            dagNodes: this.generate15LayerDag(20268888), currentNodeId: 'd0_camp'
-          },
-          {
-            slotId: 'slot_hc_3', heroName: '科力克', level: 87, realm: 'hardcore', seasonId: 'standard',
-            primaryMastery: 'zealot_penitent', secondaryMastery: 'necrotic_artifice',
-            isFallenHardcore: false, epitaph: '', sunderEnabled: false,
-            ironGolem: null, tpScrolls: 3, activeShrines: [],
-            dagNodes: this.generate15LayerDag(20269999), currentNodeId: 'd0_camp'
+        for (const item of sandboxItems) {
+          this.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
+          if (item.quality === 'unique' && item.uniqueId && !realmObj.grailUniques.includes(item.uniqueId)) {
+            realmObj.grailUniques.push(item.uniqueId);
           }
-        ];
-        this.activeSlotId = 'slot_sc_1';
+          if (item.quality === 'set' && item.setItemId && !realmObj.grailSets.includes(item.setItemId)) {
+            realmObj.grailSets.push(item.setItemId);
+          }
+        }
       },
 
       normalizeLegacySlotNames() {
@@ -13836,6 +13948,9 @@
 
       getActiveSlot() {
         this.normalizeLegacySlotNames();
+        if (!this.hasActiveCharacter()) {
+          return this._buildStandbyPreviewSlot();
+        }
         return this.slots.find(s => s.slotId === this.activeSlotId) || this.slots[0];
       },
 
@@ -13907,6 +14022,7 @@
       },
 
       handleSafeDeleteSlotClick(targetSlotId, afterUiRefresh) {
+        if (!targetSlotId || targetSlotId === '__standby_preview__') return;
         if (this.armedDeleteSlotId !== targetSlotId) {
           this.armedDeleteSlotId = targetSlotId;
           if (this.armedDeleteTimer) clearTimeout(this.armedDeleteTimer);
@@ -13919,7 +14035,7 @@
           this.renderExpeditionAndSlotsUI();
           if (afterUiRefresh) afterUiRefresh();
           renderAll();
-          showToast('再次点击【确认删号?】将永久移除该角色（身上装备会自动归还所属域公共大箱子）', 'warn');
+          showToast('再次点击【确认删号?】将永久移除该角色（已穿戴装备、保险匣与 10×4 护身符将自动归还同域公共仓库/备用匣）', 'warn');
           return;
         }
         this.armedDeleteSlotId = null;
@@ -13929,19 +14045,53 @@
         if (!target) return;
         const rKey = `${target.realm}:${target.seasonId || 'standard'}`;
         const wasPure = (target.seasonId || 'standard').startsWith('pioneer');
-        // 将该角色身上与保险匣中有价值装备归还同域公共大箱子，脏包垃圾清理
+        if (!this.realms[rKey]) {
+          this.realms[rKey] = wasPure ? this.buildPureZeroLegacyRealm(target.realm, target.seasonId || 'pioneer_s1') : this.buildFreshRealm(target.realm);
+        }
+        const targetRealmObj = this.realms[rKey];
+        const tNode = (target.dagNodes || []).find(n => n.nodeId === target.currentNodeId);
+        const atSafeZone = !target.isFallenHardcore && (!tNode || tNode.depth === 0 || tNode.type === 'camp' || tNode.type === 'waypoint' || tNode.cleared);
+
+        // 1. 将该角色穿戴装备、2格保险匣、以及安全区/高价值随身物品归还同域公共大箱子
+        let returnedItemsCnt = 0;
         for (const [uidKey, rec] of Object.entries(this.itemsLedger)) {
           if (rec.ownerScope.startsWith(`char:${targetSlotId}:equipped:`) || rec.ownerScope === `char:${targetSlotId}:lockbox`) {
+            rec._inLockbox = false;
             rec.ownerScope = `shared:${rKey}:stash`;
+            returnedItemsCnt += 1;
+          } else if (rec.ownerScope === `char:${targetSlotId}:dirty_bag`) {
+            const isValuable = Boolean(rec.locked || rec.activeRunewordId || rec.quality === 'unique' || rec.quality === 'set' || rec.quality === 'crafted');
+            if (atSafeZone || isValuable) {
+              rec._inLockbox = false;
+              rec.ownerScope = `shared:${rKey}:stash`;
+              returnedItemsCnt += 1;
+            } else {
+              delete this.itemsLedger[uidKey];
+            }
           } else if (rec.ownerScope.startsWith(`char:${targetSlotId}:`)) {
             delete this.itemsLedger[uidKey];
           }
         }
+
+        // 2. 将该角色 10×4 矩阵中装备的全部护身符（火炬/毁灭/破免板/基德/技能大板）无损归还同域共享备用护身符匣！
+        let returnedCharmsCnt = 0;
+        if (!Array.isArray(targetRealmObj.reserveCharms)) targetRealmObj.reserveCharms = [];
+        const existingCharmUids = new Set(targetRealmObj.reserveCharms.map(c => c && c.uid).filter(Boolean));
+        const placedList = (target.charmState && Array.isArray(target.charmState.placedCharms)) ? target.charmState.placedCharms : [];
+        for (const entry of placedList) {
+          if (entry && entry.charm && entry.charm.uid && !existingCharmUids.has(entry.charm.uid)) {
+            targetRealmObj.reserveCharms.unshift(JSON.parse(JSON.stringify(entry.charm)));
+            existingCharmUids.add(entry.charm.uid);
+            returnedCharmsCnt += 1;
+          }
+        }
+
+        // 3. 移除槽位：若已删空全部角色则回到 0 角色篝火大厅待命，绝不强行塞入默认角色
         this.slots = this.slots.filter(s => s.slotId !== targetSlotId);
-        let recreatedFresh = false;
-        if (this.slots.length === 0) {
-          recreatedFresh = true;
-          this.createNewCharacterSlot('新晋先驱·艾丹', 'softcore', 'storm_sorcery', 'horadric_arcanist', wasPure ? 'pure_zero_legacy_lv1' : 'lv1_pioneer');
+        const nowEmpty = this.slots.length === 0;
+        if (nowEmpty) {
+          this.activeSlotId = '';
+          this.loadSlotIntoLiveGame('', true);
         } else if (this.activeSlotId === targetSlotId) {
           this.activeSlotId = this.slots[0].slotId;
           this.loadSlotIntoLiveGame(this.activeSlotId, true);
@@ -13949,12 +14099,19 @@
           this.loadSlotIntoLiveGame(this.activeSlotId, true);
         }
         this.flushToIdb(true);
-        showToast(`角色【${target.heroName}】已归隐删除，穿戴装备已退回 (${rKey}) 公共大箱子${recreatedFresh ? '，请重新选择新先驱！' : ''}`, 'info');
+        showToast(
+          `角色【${target.heroName}】已归隐删除（${returnedItemsCnt} 件装备与 ${returnedCharmsCnt} 枚护身符已归还 ${rKey} 公共仓库）${nowEmpty ? '，请在篝火大厅创建新先驱！' : ''}`,
+          'info'
+        );
         this.renderExpeditionAndSlotsUI();
         if (afterUiRefresh) afterUiRefresh();
         renderAll();
-        if (recreatedFresh && typeof SanctuaryBuildAndCodex !== 'undefined') {
-          SanctuaryBuildAndCodex.openCampfireHall();
+        if (nowEmpty) {
+          const archModal = document.getElementById('archiveManagerModal');
+          if (archModal) archModal.classList.add('hidden');
+          if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+            SanctuaryBuildAndCodex.openCampfireHall();
+          }
         }
       },
 
@@ -13964,9 +14121,9 @@
       },
 
       captureLiveGameIntoActiveSlot() {
-        if (!this.initialized) return;
+        if (!this.initialized || !this.hasActiveCharacter()) return;
         const sl = this.getActiveSlot();
-        if (!sl) return;
+        if (!sl || sl.isStandbyPreview) return;
         const rKey = `${sl.realm}:${sl.seasonId || 'standard'}`;
         const realmObj = this.getActiveRealmObj();
 
@@ -14034,10 +14191,99 @@
         }
       },
 
+      scrubTransientCombatAndStageState(nextNodeId = 'd0_camp') {
+        const c = Game.combat;
+        if (c) {
+          c.stormShieldTicks = 0;
+          c.hurricaneArmorTicks = 0;
+          c.consecrationTicks = 0;
+          c.timeDilationTicks = 0;
+          c.arrowRainTicks = 0;
+          c.innerSightTicks = 0;
+          c.fadeBuffTicks = 0;
+          c.battleCryTicks = 0;
+          c.arcaneHeat = 0;
+          c.penitentRage = 0;
+          c.heroActionFramesLeft = 0;
+          c.mercActionFramesLeft = 0;
+          c.heroCurses = {};
+          c.heroDots = {};
+          c.mercCurses = {};
+          c.mercDots = {};
+          if (c.hero) {
+            c.hero.absorbShield = 0;
+            c.hero.boneArmor = 0;
+          }
+        }
+        Game.wsSelectedHostUid = null;
+        Game.wsSelectedDonorUid = null;
+        Game.selectedItemUid = null;
+        if (typeof StageBridge !== 'undefined') {
+          StageBridge.pops = [];
+          StageBridge.lootBeams = [];
+          StageBridge.burstFxList = [];
+          StageBridge.enemyProjectiles = [];
+          StageBridge.smoothHeroX = undefined;
+          StageBridge.smoothMercX = undefined;
+        }
+        if (typeof RuinsUxRuntime !== 'undefined') {
+          RuinsUxRuntime.wavesClearedInCurrentNode = 0;
+          RuinsUxRuntime.lastTrackedNodeId = nextNodeId || 'd0_camp';
+          RuinsUxRuntime.pauseBannerMsg = '';
+          RuinsUxRuntime.syncCruiseButtonUI();
+        }
+      },
+
       loadSlotIntoLiveGame(targetSlotId, skipCapture = false) {
         if (!skipCapture) this.captureLiveGameIntoActiveSlot();
+        if (!this.hasActiveCharacter()) {
+          this.activeSlotId = '';
+          this.scrubTransientCombatAndStageState('d0_camp');
+          Game.paused = true;
+          const pauseBtn = document.getElementById('btnTogglePause');
+          if (pauseBtn) pauseBtn.textContent = '继续挂机';
+          Game.sunderEnabled = false;
+          Game.equipped = { weapon: null, helm: null, armor: null, shield: null, alt_weapon: null, alt_shield: null, amulet: null, belt_eq: null, gloves: null, boots: null, ring: null, ring_2: null, merc_weapon: null, merc_helm: null, merc_armor: null };
+          Game.bag = [];
+          Game.stash = [];
+          Game.drawer.runes = {};
+          Game.drawer.jewels = {};
+          Game.drawer.materials = { gold: 0, arcane_dust: 0, blacksmith_shard: 0, worldstone_shard: 0, eternal_ember: 0 };
+          Game.grail.uniques = new Set();
+          Game.grail.sets = new Set();
+          Game.grail.runewords = new Set();
+          Game.grail.runes = new Set();
+          if (typeof Stage6Runtime !== 'undefined') {
+            Stage6Runtime.carriesCubeInBag = true;
+            Stage6Runtime.placedCharms = [];
+            Stage6Runtime.reserveCharms = [];
+          }
+          this.corpsesOnStage = 0;
+          this.orbitingHammers = 0;
+          this.martialCharges = 0;
+          this.trapOverloadCharges = 0;
+          this.activeSentries = 0;
+          this.syncDagToLegacyMapNodes();
+          const st0 = getHeroAggregatedStats();
+          const mSt0 = getMercAggregatedStats();
+          Game.combat.hero.maxHp = st0.maxHp;
+          Game.combat.hero.hp = st0.maxHp;
+          Game.combat.hero.maxMana = st0.maxMana;
+          Game.combat.hero.mana = st0.maxMana;
+          Game.combat.merc.maxHp = mSt0.maxHp;
+          Game.combat.merc.hp = mSt0.maxHp;
+          Game.combat.merc.reviveTicks = 0;
+          Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+          Game.combat.enemies = [];
+          renderAll();
+          return;
+        }
         const sl = this.slots.find(s => s.slotId === targetSlotId) || this.slots[0];
         this.activeSlotId = sl.slotId;
+        this.scrubTransientCombatAndStageState(sl.currentNodeId || 'd0_camp');
+        Game.paused = Boolean(sl.isFallenHardcore);
+        const pauseBtn = document.getElementById('btnTogglePause');
+        if (pauseBtn) pauseBtn.textContent = Game.paused ? '继续挂机' : '暂停挂机';
         const rKey = `${sl.realm}:${sl.seasonId || 'standard'}`;
         const realmObj = this.getActiveRealmObj();
 
@@ -15537,47 +15783,170 @@
         `;
       },
 
-      createNewCharacterSlot(heroName, realm, pri, sec, startMode = 'lv88_endgame') {
+      createNewCharacterSlot(heroName, realm, pri, sec, startMode = 'pure_zero_legacy_lv1') {
         if (pri === sec) {
-          showToast('主专精 (70%) 与副专精 (30%) 不能选择同一系！', 'error');
+          showToast('主专精 (65%) 与副专精 (35%) 不能选择同一修会！', 'error');
           return false;
         }
         this.captureLiveGameIntoActiveSlot();
-        const slotId = `slot_${realm === 'hardcore' ? 'hc' : 'sc'}_${Date.now().toString(36)}`;
-        const isZeroLegacy = startMode === 'pure_zero_legacy_lv1';
-        const isPioneer = startMode === 'lv1_pioneer' || isZeroLegacy;
-        const seasonId = isZeroLegacy ? 'pioneer_s1' : 'standard';
+        const uniqSuffix = `${Date.now().toString(36)}_${Math.floor(Math.random() * 1296).toString(36)}`;
+        const slotId = `slot_${realm === 'hardcore' ? 'hc' : 'sc'}_${uniqSuffix}`;
+        // v44 严格收束为两条建号路径：所有 Lv.1 开荒统一归入独立空箱 pioneer_s1，所有 Lv.88 终局速测归入 standard 沙盒域
+        const normalizedMode = (startMode === 'lv88_endgame') ? 'lv88_endgame' : 'pure_zero_legacy_lv1';
+        const isPioneer = normalizedMode === 'pure_zero_legacy_lv1';
+        const seasonId = isPioneer ? 'pioneer_s1' : 'standard';
         const rKey = `${realm}:${seasonId}`;
         if (!this.realms[rKey]) {
-          this.realms[rKey] = isZeroLegacy ? this.buildPureZeroLegacyRealm(realm, seasonId) : this.buildFreshRealm(realm);
+          this.realms[rKey] = isPioneer ? this.buildPureZeroLegacyRealm(realm, seasonId) : this.buildFreshRealm(realm);
+        }
+        if (!isPioneer) {
+          this.ensureSandboxArmorySeeded(realm);
         }
 
         if (isPioneer) {
-          // Lv.1 荒野白手开荒：配发正统低阶开荒底材（猎人之弓/水晶剑/法球 + 2孔绗缝皮甲），卸下打孔做《隐秘》后 100% 顺畅穿回！
-          const rusticBaseId = pri === 'valkyrie_ranger' ? 'hunter_bow' : (pri === 'zealot_penitent' || pri === 'holy_crusader' || pri === 'shadow_assassin' ? 'crystal_sword' : 'oculus_base');
-          const rusticWep = createSocketedBase(rusticBaseId, 2, 'normal', false);
+          // 路径一：Lv.1 纯净零遗产开荒 —— 配发零门槛本命粗制主手兵刃 + 2孔绗缝皮甲（刷齐 7#Tal+5#Eth 可原地直做《隐秘》！）
+          const rusticWepSpec = pri === 'valkyrie_ranger'
+            ? { baseId: 'hunter_bow', soc: 2, name: '见习游侠的粗制猎弓' }
+            : pri === 'shadow_assassin'
+              ? { baseId: 'runic_talons', soc: 2, name: '夜帷学徒的粗铁腕爪' }
+              : (pri === 'zealot_penitent' || pri === 'holy_crusader')
+                ? { baseId: 'crystal_sword', soc: 2, name: '修道院学徒的粗铁长剑' }
+                : (pri === 'necrotic_artifice' || pri === 'primal_druid')
+                  ? { baseId: 'oaken_wand', soc: 2, name: '荒野学徒的焦木短杖' }
+                  : { baseId: 'oculus_base', soc: 2, name: '司辰学徒的微光法球' };
+          const rusticWep = createSocketedBase(rusticWepSpec.baseId, rusticWepSpec.soc, 'normal', false);
           rusticWep.ilvl = 1;
           rusticWep.alvl = 1;
           rusticWep.reqLvlOverride = 1;
-          rusticWep.displayName = '学徒的粗制开荒兵刃';
+          rusticWep.reqStrOverride = 0;
+          rusticWep.reqDexOverride = 0;
+          rusticWep.displayName = rusticWepSpec.name;
+
           const rusticArm = createSocketedBase('quilted_armor', 2, 'normal', false);
           rusticArm.ilvl = 1;
           rusticArm.alvl = 1;
           rusticArm.reqLvlOverride = 1;
+          rusticArm.reqStrOverride = 0;
           rusticArm.displayName = '风化荒野行者皮甲 [2孔隐秘底材]';
           finalizeItemDefenseAndDamage(rusticWep);
           finalizeItemDefenseAndDamage(rusticArm);
           this.registerLedgerItem(rusticWep, rKey, `char:${slotId}:equipped:weapon`);
           this.registerLedgerItem(rusticArm, rKey, `char:${slotId}:equipped:armor`);
         } else {
-          // Lv.88 终局沙盒速测：配发传承亮金权冠与海蛇皮甲
-          const starterWep = createRareItem('diadem', 85, true, 4);
-          starterWep.displayName = `${heroName || '先驱'}的传承权冠`;
-          starterWep.locked = true;
-          const starterArm = createItemFromUnique('uniq_vipermagi', true, 1);
-          starterArm.locked = true;
-          this.registerLedgerItem(starterWep, rKey, `char:${slotId}:equipped:helm`);
-          this.registerLedgerItem(starterArm, rKey, `char:${slotId}:equipped:armor`);
+          // 路径二：Lv.88 终局沙盒速测号 —— 按八大修会精准配发满套本命武器 + 副手/圣盾 + 头冠 + 胸甲 + 手靴腰带，杜绝空手入地狱！
+          const mkUniqOrRare = (uId, fallbackBaseId, lp = 1) => {
+            if (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) {
+              return createItemFromUnique(uId, true, lp);
+            }
+            return createRareItem(fallbackBaseId, 85, true, 4);
+          };
+          const mkSpiritSword = () => {
+            const sw = createSocketedBase('crystal_sword', 4, 'normal', false);
+            sw.activeRunewordId = 'rw_spirit';
+            sw.socketedRunes = ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'];
+            sw.displayName = '精神 (Spirit) [水晶剑]';
+            sw.modifiers = [
+              { stat: 'all_skills', value: 2, source: 'runeword' },
+              { stat: 'faster_cast_rate', value: 35, source: 'runeword' },
+              { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
+              { stat: 'max_mana', value: 108, source: 'runeword' }
+            ];
+            return finalizeItemDefenseAndDamage(sw);
+          };
+          const mkSpiritMonarch = () => {
+            const sh = createSocketedBase('monarch', 4, 'normal', false);
+            sh.reqStrOverride = 60;
+            sh.activeRunewordId = 'rw_spirit';
+            sh.socketedRunes = ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'];
+            sh.displayName = '精神 (Spirit) [统治者大盾]';
+            sh.modifiers = [
+              { stat: 'all_skills', value: 2, source: 'runeword' },
+              { stat: 'faster_cast_rate', value: 35, source: 'runeword' },
+              { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
+              { stat: 'all_resistances', value: 35, source: 'runeword' }
+            ];
+            return finalizeItemDefenseAndDamage(sh);
+          };
+          const mkHotoFlail = () => {
+            const fl = createSocketedBase('flail', 4, 'normal', false);
+            fl.activeRunewordId = 'rw_hoto';
+            fl.socketedRunes = ['rune_18_ko', 'rune_26_vex', 'rune_21_pul', 'rune_10_thul'];
+            fl.displayName = '橡树之心 (HOTO) [连枷]';
+            fl.modifiers = [
+              { stat: 'all_skills', value: 3, source: 'runeword' },
+              { stat: 'faster_cast_rate', value: 40, source: 'runeword' },
+              { stat: 'all_resistances', value: 38, source: 'runeword' }
+            ];
+            return finalizeItemDefenseAndDamage(fl);
+          };
+          const mkGriefPhaseBlade = () => {
+            const pb = createSocketedBase('phase_blade', 5, 'superior', false);
+            pb.reqDexOverride = 60;
+            pb.activeRunewordId = 'rw_grief';
+            pb.socketedRunes = ['rune_05_eth', 'rune_03_tir', 'rune_28_lo', 'rune_23_mal', 'rune_08_ral'];
+            pb.displayName = '悔恨 (Grief) [幻化之刃]';
+            pb.modifiers = [
+              { stat: 'increased_attack_speed', value: 38, source: 'runeword' },
+              { stat: 'enhanced_damage_pct', value: 340, source: 'runeword' },
+              { stat: 'crushing_blow_pct', value: 25, source: 'runeword' },
+              { stat: 'crit_deadly_pct', value: 20, source: 'runeword' }
+            ];
+            return finalizeItemDefenseAndDamage(pb);
+          };
+
+          const isMartial = pri === 'zealot_penitent' || pri === 'shadow_assassin' || pri === 'valkyrie_ranger';
+          let eqWep = null, eqShield = null, eqHelm = null, eqArmor = null, eqGloves = null, eqBoots = null, eqBelt = null;
+
+          if (pri === 'valkyrie_ranger') {
+            eqWep = mkUniqOrRare('uniq_windforce', 'hydra_bow', 1);
+            eqWep.reqStrOverride = 60; eqWep.reqDexOverride = 60;
+            eqShield = mkUniqOrRare('uniq_rift_quiver', 'bladed_quiver', 1);
+            eqHelm = mkUniqOrRare('uniq_griffon', 'diadem', 1);
+          } else if (pri === 'shadow_assassin') {
+            eqWep = mkUniqOrRare('uniq_bartuc', 'runic_talons', 1);
+            eqShield = mkUniqOrRare('uniq_jade_trap_claw', 'monarch', 1);
+            eqHelm = mkUniqOrRare('uniq_griffon', 'diadem', 1);
+          } else if (pri === 'holy_crusader') {
+            eqWep = mkSpiritSword();
+            eqShield = mkUniqOrRare('uniq_hoz', 'zakarum_shield', 1);
+            eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
+          } else if (pri === 'zealot_penitent') {
+            eqWep = mkGriefPhaseBlade();
+            eqShield = createRareItem('penitent_chainblade', 85, true, 4);
+            // 若副手槽为 shield 则配暴风/精神盾
+            eqShield = mkSpiritMonarch();
+            eqHelm = mkUniqOrRare('uniq_guillaume', 'corona', 1);
+          } else if (pri === 'primal_druid') {
+            eqWep = mkHotoFlail();
+            eqShield = mkUniqOrRare('uniq_worldtree_reliquary', 'worldtree_fetish', 1);
+            eqHelm = mkUniqOrRare('uniq_jalal', 'sky_spirit', 1);
+          } else if (pri === 'necrotic_artifice') {
+            eqWep = mkUniqOrRare('uniq_deaths_web', 'oaken_wand', 1);
+            eqShield = createRareItem('construct_core_shield', 85, true, 4);
+            eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
+          } else {
+            eqWep = mkUniqOrRare('uniq_oculus', 'dimensional_shard', 1);
+            eqShield = mkSpiritMonarch();
+            eqHelm = createRareItem('diadem', 85, true, 4);
+            eqHelm.displayName = `${heroName || '先驱'}的传承权冠`;
+          }
+
+          eqArmor = mkUniqOrRare('uniq_vipermagi', 'serpentskin', 1);
+          eqGloves = isMartial ? mkUniqOrRare('uniq_laying_of_hands', 'vampirebone_gloves', 1) : mkUniqOrRare('uniq_magefist', 'light_gauntlets', 1);
+          eqBoots = isMartial ? mkUniqOrRare('uniq_gorerider', 'myrmidon_greaves', 1) : mkUniqOrRare('uniq_wartraveler', 'battle_boots', 1);
+          eqBelt = pri === 'valkyrie_ranger' ? mkUniqOrRare('uniq_razortail', 'runic_belt', 1) : mkUniqOrRare('uniq_arachnid', 'spiderweb_sash', 1);
+
+          for (const [part, gear] of [
+            ['weapon', eqWep], ['shield', eqShield], ['helm', eqHelm],
+            ['armor', eqArmor], ['gloves', eqGloves], ['boots', eqBoots], ['belt_eq', eqBelt]
+          ]) {
+            if (gear) {
+              if (!gear.reqStrOverride && (BASES[gear.baseId]?.qlvl || 0) >= 72) gear.reqStrOverride = 60;
+              if (!gear.reqDexOverride && (BASES[gear.baseId]?.qlvl || 0) >= 72) gear.reqDexOverride = 60;
+              gear.locked = true;
+              this.registerLedgerItem(gear, rKey, `char:${slotId}:equipped:${part}`);
+            }
+          }
         }
 
         const newSlot = {
@@ -15585,11 +15954,11 @@
           heroName: (heroName || '无名奈非天').trim(),
           level: isPioneer ? 1 : 88,
           xp: 0,
-          startMode,
+          startMode: normalizedMode,
           realm,
           seasonId,
           charBuild: isPioneer
-            ? { str: 0, dex: 0, vit: 0, ene: 0, priSkills: [0, 0, 0, 0], secSkills: [0, 0, 0], respecTokens: 3 }
+            ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 }
             : null,
           primaryMastery: pri,
           secondaryMastery: sec,
@@ -15604,13 +15973,13 @@
           ironGolem: (!isPioneer && pri === 'necrotic_artifice') ? { sourceName: '初始钢铁构装核', meditationLvl: 12, convictionLvl: 0, cbPct: 25, hp: 3400, maxHp: 3400 } : null,
           tpScrolls: 3,
           activeShrines: [],
-          dagNodes: this.generate15LayerDag(Date.now() & 0x7fffffff, isPioneer ? 'normal' : 'hell'),
+          dagNodes: this.generate15LayerDag((Date.now() ^ Math.floor(Math.random() * 0xffffff)) & 0x7fffffff, isPioneer ? 'normal' : 'hell'),
           currentNodeId: 'd0_camp'
         };
         this.slots.push(newSlot);
         this.loadSlotIntoLiveGame(slotId, true);
         this.flushToIdb(false);
-        showToast(`已创建【${isPioneer ? 'Lv.1 白手开荒' : 'Lv.88 终局沙盒'} · ${realm === 'hardcore' ? '专家HC' : '软核SC'}】角色：${newSlot.heroName}`, 'gold');
+        showToast(`已创建【${isPioneer ? 'Lv.1 纯净零遗产开荒' : 'Lv.88 终局沙盒速测号'} · ${realm === 'hardcore' ? '专家HC' : '软核SC'}】角色：${newSlot.heroName}`, 'gold');
         return true;
       },
 
@@ -15630,7 +15999,7 @@
         const checksumCrc32 = crc32Hex(JSON.stringify(payloadObj));
         this.lastCrc32 = checksumCrc32;
         const tag = this.activeBufferTag;
-        const bundle = { ...payloadObj, bufferTag: tag, checksumCrc32, savedAt: Date.now(), schemaVersion: 2 };
+        const bundle = { ...payloadObj, v44CleanRosterMigrated: true, bufferTag: tag, checksumCrc32, savedAt: Date.now(), schemaVersion: 2 };
 
         if (this.db) {
           await new Promise((resolve) => {
@@ -15942,17 +16311,21 @@
         const dm = this.getDeliriumMetrics();
         const ks = getKeystoneInfo(sl.primaryMastery, sl.secondaryMastery);
 
-        // 顶部角色副标题与存档槽切换药丸
+        // 顶部角色副标题与存档槽切换药丸（支持 0 角色待建号状态）
         const priDef = MASTERY_DEFS[sl.primaryMastery];
         const secDef = MASTERY_DEFS[sl.secondaryMastery];
         const subEl = document.getElementById('hudHeroSub');
         if (subEl) {
-          subEl.textContent = `[${sl.realm === 'hardcore' ? '专家HC' : '软核SC'}] ${sl.heroName} Lv.${sl.level} · 【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】(${priDef.genderSign}${priDef.short}/${secDef.short})${sl.ironGolem ? ` · 铁魔[${sl.ironGolem.sourceName}]` : ''}`;
+          subEl.textContent = !this.hasActiveCharacter()
+            ? '尚未创建角色 · 请点击顶栏【🔥 选人厅】开启 Lv.1 纯净开荒或 Lv.88 终局沙盒'
+            : `[${sl.realm === 'hardcore' ? '专家HC' : '软核SC'}] ${sl.heroName} Lv.${sl.level} · 【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】(${priDef.genderSign}${priDef.short}/${secDef.short})${sl.ironGolem ? ` · 铁魔[${sl.ironGolem.sourceName}]` : ''}`;
         }
 
         const pillsBox = document.getElementById('slotSwitcherPills');
         if (pillsBox) {
-          pillsBox.innerHTML = this.slots.map((s, i) => {
+          pillsBox.innerHTML = !this.hasActiveCharacter()
+            ? '<span class="text-[11px] text-amber-300/90 px-2 py-1">当前暂无角色存档，请点击【🔥 选人厅】或【+ 新建存档槽】创建先驱</span>'
+            : this.slots.map((s, i) => {
             const active = s.slotId === this.activeSlotId;
             const armed = this.armedDeleteSlotId === s.slotId;
             const hcTag = s.realm === 'hardcore'
@@ -16414,14 +16787,20 @@
               this.slots = remaining;
               this.activeSlotId = this.slots[0].slotId;
               this.loadSlotIntoLiveGame(this.activeSlotId, true);
+              this.flushToIdb(true);
+              this.renderArchiveModalBody();
+              showToast('纯净零遗产开荒赛季域 (pioneer_s1) 已彻底归零重置！（终局沙盒角色保留完好）', 'gold');
+              renderAll();
             } else {
               this.slots = [];
-              this.createNewCharacterSlot('新赛季拓荒者', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+              this.activeSlotId = '';
+              this.loadSlotIntoLiveGame('', true);
+              this.flushToIdb(true);
+              document.getElementById('archiveManagerModal').classList.add('hidden');
+              renderAll();
+              if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.openCampfireHall();
+              showToast('纯净零遗产开荒赛季域 (pioneer_s1) 已彻底归零重置！请在篝火大厅选择新赛季先驱', 'gold');
             }
-            this.flushToIdb(true);
-            this.renderArchiveModalBody();
-            showToast('纯净零遗产开荒赛季域 (pioneer_s1) 已彻底归零重置！可随时在选人厅开启新赛季征途', 'gold');
-            renderAll();
           });
         }
         document.getElementById('btnExportChronicle').addEventListener('click', () => {
@@ -21101,9 +21480,9 @@
 
       // ==================== 荒野篝火选人与纯净开荒大厅 ====================
       openCampfireHall() {
-        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.hasActiveCharacter()) {
           const cur = ChronicleRuntime.getActiveSlot();
-          if (cur) {
+          if (cur && !cur.isStandbyPreview) {
             this.campfirePri = cur.primaryMastery;
             if (cur.secondaryMastery !== this.campfirePri) this.campfireSec = cur.secondaryMastery;
           }
@@ -21113,7 +21492,11 @@
         this.startCampfireLoop();
       },
 
-      closeCampfireHall() {
+      closeCampfireHall(allowEmptyForWiki = false) {
+        if (!allowEmptyForWiki && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) {
+          showToast('当前尚无角色存档，请在左侧选择「开启 Lv.1 纯净零遗产开荒」或「创建 Lv.88 终局沙盒速测号」踏入庇护所！', 'warn');
+          return false;
+        }
         const modal = document.getElementById('campfireHallModal');
         if (modal) modal.classList.add('hidden');
         if (this.campfireRaf) {
@@ -21121,7 +21504,10 @@
           this.campfireRaf = null;
         }
         if (typeof StageBridge !== 'undefined') StageBridge.resizeCanvas();
+        return true;
       },
+
+      renderCampfireHall() { return this.renderCampfireSelectorUI(); },
 
       renderCampfireSelectorUI() {
         if (this.campfireSec === this.campfirePri) {
@@ -21177,11 +21563,21 @@
           <div class="text-[11px] text-[#b3a592] mt-0.5">${ks.desc}</div>
         `;
 
-        // 右侧已有存档卡片
+        // 右侧已有存档卡片 + 0 角色首屏引导态控制
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           const slots = ChronicleRuntime.slots || [];
+          const hasHero = slots.length > 0;
+          const btnResume = document.getElementById('btnResumeCurrentHero');
+          if (btnResume) btnResume.classList.toggle('hidden', !hasHero);
           document.getElementById('campfireSlotCountBadge').textContent = `${slots.length} 位先驱存档`;
-          document.getElementById('campfireRosterCards').innerHTML = slots.map((s, idx) => {
+          document.getElementById('campfireRosterCards').innerHTML = !hasHero
+            ? `<div class="p-4 bg-[#161310] border border-dashed border-[#5e4b32] text-xs text-[#b8a993] space-y-2">
+                <div class="font-bold text-[#ead2a2]">🔥 篝火旁尚无已缔约的先驱档案</div>
+                <div class="text-[11px] leading-relaxed text-[#9e907d]">已移除全部预设高等级演示角色。请在左侧选定八大修会主/副专精与软硬核模式，从两条纯净路径择一创建角色：</div>
+                <div class="text-[11px] text-[#d6be8a]">· <strong>Lv.1 纯净零遗产开荒</strong>：独立空箱 (pioneer_s1)、0 金币 0 符文起步；同域多个纯净开荒号彼此共享纯净公共大箱子与备用护身符匣。</div>
+                <div class="text-[11px] text-[#bfb3a0]">· <strong>Lv.88 终局沙盒速测号</strong>：配发本命武器/副手/防具直达地狱，沙盒公共箱预置全套 33 件绿装、核心暗金与符语底材供速测。</div>
+              </div>`
+            : slots.map((s, idx) => {
             const active = s.slotId === ChronicleRuntime.activeSlotId;
             const isPure = (s.seasonId || 'standard').startsWith('pioneer');
             const pools = this.getPointPools(s);
@@ -21842,7 +22238,7 @@
         document.getElementById('btnOpenCampfireHall').addEventListener('click', () => this.openCampfireHall());
         document.getElementById('btnResumeCurrentHero').addEventListener('click', () => this.closeCampfireHall());
         document.getElementById('btnCampfireOpenWiki').addEventListener('click', () => {
-          this.closeCampfireHall();
+          this.closeCampfireHall(true);
           switchMainTab('codex');
         });
 
@@ -21897,7 +22293,7 @@
           const delSlotBtn = e.target.closest('[data-camp-del-slot]');
           if (delSlotBtn && typeof ChronicleRuntime !== 'undefined') {
             const sid = delSlotBtn.getAttribute('data-camp-del-slot');
-            ChronicleRuntime.handleSafeDeleteSlotClick(sid, () => this.renderCampfireHall());
+            ChronicleRuntime.handleSafeDeleteSlotClick(sid, () => this.renderCampfireSelectorUI());
             return;
           }
           const enterBtn = e.target.closest('[data-camp-enter-slot]');
