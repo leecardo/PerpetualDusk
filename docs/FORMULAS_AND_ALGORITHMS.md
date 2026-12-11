@@ -215,6 +215,16 @@ $$
 
   * 纯徒步冲锋：按高跑 `FRW%` 压缩波次寻敌真空帧（默认 `16` 帧随 `FRW` 递减至最低 `8` 帧）。
 
+### 3.3 离散帧率断点独立增伤换算准则（卡档位配装定理）
+
+* 由于逻辑引擎以固定 $25	ext{ fps}$（$40	ext{ ms/Tick}$）离散整数帧推进，当角色动作周期由 $F_{	ext{old}}$ 帧跨入下一断点 $F_{	ext{new}}$ 帧时，每秒出手频次、击中偷取恢复与攻击/施法触发型 CtC 期望频率同步获得独立乘区提升：
+
+  $$
+  \Delta 	ext{DPS}_{\%} = \left(rac{F_{	ext{old}}}{F_{	ext{new}}} - 1ight) 	imes 100\%
+  $$
+
+* 在未达到下一档位阈值前，区间内溢出的 `FCR / IAS / FHR` 对动作帧数边际收益严格为 `0`；最优配装策略为精确卡准目标断点阈值后将剩余词缀预算分配至 `+所有技能`、`-% 敌方抗性`、暴击与压碎性打击（CB）。
+
 ## 四、`65 : 35` 双核专精、协同斜率与二阶战场显化算法
 
 ### 4.1 主专精 6 槽技能树内部互协与跨分支继承（`calcPrimarySkillMultiplier`）
@@ -706,3 +716,15 @@ $$
 3. 任意暗金、符文之语或 4 词缀亮金宝珠滚出 **`[★满变]`** 极品变量；
 
 4. 掉落 **`24# Ist ~ 33# Zod`** 终局高号符文、**★基石机制宝珠**，或讨伐红门/地表斩获 **地狱火炬 / 毁灭小符**。
+
+### 9.4 流派武器立绘与双模式技能特效状态机（`v58 StageBridge.resolveUnitAssetKey`）
+
+* **流派武器立牌自适应映射**（`HD-2D` 与 `FC 8-Bit` 双模式共 `190` 枚内嵌 WebP 资产实时切换）：
+
+  * `valkyrie_ranger`：路线 A 映射长弓游侠立牌 `valkyrie_ranger` 与羽箭弹幕特效；路线 B（泰坦雷霆标枪马）映射持雷标圣盾立牌 `valkyrie_javazon`，全技能组（`内视雷霆印记` / `雷云风暴标·天罚电网` / `闪电之怒·裂变雷标` / `充能一击·四重雷矛`）统一驱动黄金雷标飞掷特效 `vfx_lightning_javelin` 与裂变电弧 `vfx_lightning_arc`。
+
+  * `zealot_penitent`：路线 A 映射双持旋风刃 `zealot_penitent`；路线 B（沸血舍身重击）映射双手血纹巨剑 `zealot_berserker_2h`。
+
+  * `holy_crusader`：路线 A 映射祝锤连枷圣盾 `holy_crusader`；路线 B（狂热圣剑盾击）映射幻化圣剑撒卡兰姆盾 `crusader_zeal_sword`。
+
+  * `primal_druid`：路线 A 映射人形态古祭司 `primal_druid`（双范围风火轮转全场多目标火山裂隙特效）；路线 B 按当前动作实时切换双足狂狼 `druid_werewolf` 与披甲巨熊 `druid_werebear`。

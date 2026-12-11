@@ -620,3 +620,18 @@ export function auditAllThirtyCombinationsBalance(): MasteryBalanceAuditRow[] {
   }
   return results;
 }
+
+// v58: Route-specific weapon silhouette & Dual-AoE VFX asset resolver
+export function resolveRouteHeroSpriteKey(
+  mastery: string,
+  doctrine: 'A' | 'B' = 'A',
+  skillKind: string = 'chain_light'
+): string {
+  if (mastery === 'primal_druid' && doctrine === 'B') {
+    return skillKind === 'light_bolt' || skillKind === 'static_field' ? 'druid_werebear' : 'druid_werewolf';
+  }
+  if (mastery === 'valkyrie_ranger' && doctrine === 'B') return 'valkyrie_javazon';
+  if (mastery === 'zealot_penitent' && doctrine === 'B') return 'zealot_berserker_2h';
+  if (mastery === 'holy_crusader' && doctrine === 'B') return 'crusader_zeal_sword';
+  return mastery || 'storm_sorcery';
+}
