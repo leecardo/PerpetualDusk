@@ -68,14 +68,32 @@ export function renderHud() {
   const effMf = calcEffectiveUniqueMf(st.magic_find);
 
   const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+  const tzUnlockedHud = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.isTerrorZoneUnlockedForSlot() : false;
+  const hellOathHud = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveHellTormentSpec() : { tier: 0, short: '标准地狱', tzCap: 96 };
+  const diffSpecHud = getActiveDifficultySpec();
+  const tzCapHud = diffSpecHud.id === 'hell' ? (hellOathHud.tzCap || 96) : (diffSpecHud.id === 'nightmare' ? 71 : 45);
   const tzAct = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.activeTerrorAct : 1;
-  const inTz = (node.depth || 0) > 0 && (node.act || 1) === tzAct;
+  const inTz = tzUnlockedHud && (node.depth || 0) > 0 && ((node.act || 1) === tzAct || node.type === 'tz');
+  const effZoneLvl = (st.heroLevel && inTz) ? Math.min(tzCapHud, Math.max(node.lvl, st.heroLevel + 2)) : node.lvl;
+  const isCampNode = node.type === 'camp' || (node.depth || 0) === 0;
+  const rawXpEff = (!isCampNode && typeof ChronicleRuntime !== 'undefined')
+    ? ChronicleRuntime.calcLevelXpEfficiency(st.heroLevel || 1, effZoneLvl)
+    : 1.0;
+  const xpEffPct = Math.round(rawXpEff * 100);
   const hudTz = document.getElementById('hudTzBadge');
   if (hudTz) {
-    hudTz.textContent = `${inTz ? `⚡TZ·第${tzAct}幕` : `区域`} Lv.${st.heroLevel && inTz ? Math.min(96, Math.max(node.lvl, st.heroLevel + 2)) : node.lvl} · ${Game.playersCount || 1}PP`;
-    hudTz.className = inTz
-      ? 'text-[11px] px-1.5 py-0.2 bg-purple-950 border border-purple-400 text-purple-200 font-bold mono-num'
-      : 'text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#b8a58b] mono-num';
+    const xpTag = isCampNode
+      ? '营地休整'
+      : (xpEffPct <= 0 ? '⛔碾压·经验0%' : (xpEffPct < 75 ? `⚠越级·经验${xpEffPct}%` : `经验${xpEffPct}%`));
+    const oathSuffix = (diffSpecHud.id === 'hell' && hellOathHud.tier > 0) ? ` · ${hellOathHud.short}` : '';
+    hudTz.textContent = `${inTz ? `⚡TZ·第${tzAct}幕` : `区域`} Lv.${effZoneLvl} · ${xpTag} · ${Game.playersCount || 1}PP${oathSuffix}`;
+    hudTz.className = (!isCampNode && xpEffPct <= 0)
+      ? 'text-[11px] px-1.5 py-0.2 bg-red-950 border border-red-500 text-red-200 font-bold mono-num'
+      : (!isCampNode && xpEffPct < 75)
+        ? 'text-[11px] px-1.5 py-0.2 bg-amber-950 border border-amber-500 text-amber-200 font-semibold mono-num'
+        : inTz
+          ? 'text-[11px] px-1.5 py-0.2 bg-purple-950 border border-purple-400 text-purple-200 font-bold mono-num'
+          : 'text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#b8a58b] mono-num';
   }
 
   const mKeyHud = getActiveMasteryKey();

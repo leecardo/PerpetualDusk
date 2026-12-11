@@ -289,9 +289,12 @@ export const MonsterEcologyRuntime: any = {
       return mob;
     };
 
+    const hellOathHere = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? ChronicleRuntime.getActiveHellTormentSpec()
+      : { doubleElite: false };
     return [
       makeMob(eliteSpec, true, ''),
-      makeMob(vanguardSpec, false, ' · 前锋'),
+      makeMob(vanguardSpec, Boolean(hellOathHere.doubleElite), hellOathHere.doubleElite ? ' · 深渊副统领' : ' · 前锋'),
       makeMob(backlineSpec, false, ' · 后卫')
     ];
   },
@@ -354,12 +357,16 @@ export function spawnWaveForCurrentNode(customPhantom = null) {
   }
 
   const diffSpec = getActiveDifficultySpec();
+  const hellOath = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+    ? ChronicleRuntime.getActiveHellTormentSpec()
+    : { tier: 0, short: '标准地狱', hpMult: 1.0, dmgMult: 1.0, tzCap: 96 };
   const pp = Math.max(1, Game.playersCount || 1);
-  const ppHpMult = 1 + (pp - 1) * 0.50;
-  const ppDmgMult = 1 + (pp - 1) * 0.0625;
-  const isTzAct = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) && ((node.act || 1) === ChronicleRuntime.activeTerrorAct) && (node.depth || 0) > 0;
+  const ppHpMult = (1 + (pp - 1) * 0.50) * (hellOath.hpMult || 1.0);
+  const ppDmgMult = (1 + (pp - 1) * 0.0625) * (hellOath.dmgMult || 1.0);
+  const tzUnlocked = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) && ChronicleRuntime.isTerrorZoneUnlockedForSlot();
+  const isTzAct = tzUnlocked && ((node.act || 1) === ChronicleRuntime.activeTerrorAct) && (node.depth || 0) > 0;
   const heroCurLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()) ? (ChronicleRuntime.getActiveSlot().level || 1) : 85;
-  const tzCap = diffSpec.id === 'hell' ? 96 : (diffSpec.id === 'nightmare' ? 71 : 45);
+  const tzCap = diffSpec.id === 'hell' ? (hellOath.tzCap || 96) : (diffSpec.id === 'nightmare' ? 71 : 45);
   const effNodeLvl = isTzAct ? Math.min(tzCap, Math.max(node.lvl, heroCurLvl + 2)) : node.lvl;
   const actBossMap = {
     1: '痛苦女王·安达利尔',
@@ -552,10 +559,14 @@ export const Stage7Runtime: any = {
   },
 
   decorateSpawnedElite(elite, node) {
+    const hellOath = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? ChronicleRuntime.getActiveHellTormentSpec()
+      : { affixCount: 3, speedBonus: 1.0 };
+    const targetAffixCnt = hellOath.affixCount || 3;
     const pool = Object.keys(this.AFFIX_DEFS);
     const picked = [];
     let hasAura = false;
-    while (picked.length < 3 && pool.length > 0) {
+    while (picked.length < targetAffixCnt && pool.length > 0) {
       const idx = randInt(0, pool.length - 1);
       const id = pool.splice(idx, 1)[0];
       const isAura = (id === 'fanaticism_aura' || id === 'conviction_aura');
@@ -586,7 +597,7 @@ export const Stage7Runtime: any = {
     elite.resProfile = resProfile;
     elite.rawLightRes = resProfile.light;
     elite.physRes = Math.min(95, resProfile.phys);
-    elite.totalF = Math.max(8, Math.round(elite.totalF / speedMult));
+    elite.totalF = Math.max(7, Math.round(elite.totalF / (speedMult * (hellOath.speedBonus || 1.0))));
     elite.atkDmg = [Math.round(elite.atkDmg[0] * physMult), Math.round(elite.atkDmg[1] * physMult)];
     elite.dualCapTriggered = cappedThird;
     elite.convictionStrip = picked.includes('conviction_aura') ? 80 : 0;

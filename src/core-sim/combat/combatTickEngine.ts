@@ -478,10 +478,11 @@ export function stepSingleTick() {
             finalDmg, cbf: (heroStats.cannot_be_frozen || 0) > 0
           });
         }
-        // 0.8) v65 借鉴《恐怖黎明》【审判官封印阵 (Inquisitor Seal)】定额伤害吸收（克制高频弹幕与多段打击！）
+        // 0.8) v66 校准【审判官封印阵 (Inquisitor Seal)】定额伤害吸收：单次最多吸收该击 45% 伤害且遵循等级曲线，克制高频弹幕同时杜绝 1 滴血无敌站桩！
         if ((c.inquisitorSealTicks || 0) > 0 && finalDmg > 1) {
-          const sealFlat = Math.round(65 + (heroStats.heroLevel || 60) * 2.4);
-          const absorbedSeal = Math.min(finalDmg - 1, sealFlat);
+          const sealFlat = Math.round(20 + (heroStats.heroLevel || 60) * 1.45);
+          const sealHitCap = Math.floor(finalDmg * 0.45);
+          const absorbedSeal = Math.min(finalDmg - 1, sealHitCap, sealFlat);
           if (absorbedSeal > 0) {
             finalDmg = Math.max(1, finalDmg - absorbedSeal);
             if (Math.random() < 0.30 && typeof StageBridge !== 'undefined') {
@@ -784,12 +785,12 @@ export const ItemProcRuntime: any = {
         this.recordProc('双手神兵引爆【原初雷霆打击 (Primal Strike)】高压连锁雷暴！', 'text-sky-300 font-semibold');
       }
 
-      // 10) v65《恐怖黎明》武器池触发 (WPS - Storm Spread / Explosive Rounds)：双持手弩可叠加触发火雷爆裂弹！
-      const wpsProb = Math.min(90, heroStats.wps_explosive_rounds_pct || 0);
-      if (wpsProb > 0 && Math.random() * 100 < wpsProb && this.canFire('hero_wps_rounds', 7)) {
+      // 10) v66 校准武器池触发 (WPS - Explosive Rounds)：叠加上限 62% · 10帧内置冷却，使双弩净罪官与悔恨战士/双手守望者保持同档平衡！
+      const wpsProb = Math.min(62, heroStats.wps_explosive_rounds_pct || 0);
+      if (wpsProb > 0 && Math.random() * 100 < wpsProb && this.canFire('hero_wps_rounds', 10)) {
         for (const em of aliveEnemies.slice(0, 3)) {
-          const dFire = this.calcProcSpellDamage(245, heroStats, mercStats, em, 'fire');
-          const dLight = this.calcProcSpellDamage(215, heroStats, mercStats, em, 'light');
+          const dFire = this.calcProcSpellDamage(190, heroStats, mercStats, em, 'fire');
+          const dLight = this.calcProcSpellDamage(170, heroStats, mercStats, em, 'light');
           const totWps = dFire + dLight;
           if (totWps > 0) damageEnemy(em, totWps, heroStats);
         }
@@ -1144,7 +1145,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   // 原创专精词缀与路线A/B专属机制乘区结算（补齐机关哨卫/圣骸炼金师/极地德鲁伊对统御词缀的主攻收益，并平滑防膨胀！）
   let customClassMult = ((kit.isMartial || mKey === 'valkyrie_ranger') && heroStats.dual_wield_active) ? 1.12 : 1.0;
   if (Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0 && (heroStats.inquisitor_seal_lvl || 0) > 0) {
-    customClassMult *= 1.22; // 站立于【审判官封印阵】内享 +22% 净罪增伤
+    customClassMult *= 1.14; // 站立于【审判官封印阵】内享 +14% 净罪增伤
+  }
+  if (!kit.isMartial && skillBonus > 6) {
+    customClassMult *= (1 + Math.min(0.68, (skillBonus - 6) * 0.032)); // 纯法系高技能等级后期成长补偿，对齐武学武器白字乘区
   }
   if (!kit.isMartial || mKey === 'horadric_arcanist' || mKey === 'storm_sorcery') {
     customClassMult *= (1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150));
@@ -1549,8 +1553,15 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         else if (activeDmgProf.elem === 'poison') e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 130);
       }
       damageEnemy(e, dmg, heroStats);
+      const drainEffAoe = heroStats.leech_effectiveness_mult ?? 1.0;
+      const feralLeechAoe = (mKey === 'primal_druid' && docCode === 'B' && (c.feralRageTicks || 0) > 0) ? 12 : 0;
+      const totLeechAoe = (heroStats.life_leech_pct || 0) + feralLeechAoe;
+      if (kit.isMartial && totLeechAoe > 0 && c.hero.hp > 0) {
+        const aoeLeech = Math.max(1, Math.floor(dmg * drainEffAoe * (totLeechAoe / (aliveEnemies.length > 1 ? 520 : 340))));
+        c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + aoeLeech);
+      }
       if ((heroStats.spell_vamp_pct || 0) > 0 && (!kit.isMartial || activeDmgProf.elem !== 'phys') && c.hero.hp > 0) {
-        const svHeal = Math.max(1, Math.floor(dmg * (heroStats.spell_vamp_pct / (aliveEnemies.length > 1 ? 460 : 280))));
+        const svHeal = Math.max(1, Math.floor(dmg * drainEffAoe * (heroStats.spell_vamp_pct / (aliveEnemies.length > 1 ? 460 : 280))));
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svHeal);
       }
       applyCrossMasteryDiscordStrike(e, raw, false);
@@ -1604,7 +1615,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       }
       damageEnemy(e, dmg, heroStats);
       if ((heroStats.spell_vamp_pct || 0) > 0 && c.hero.hp > 0) {
-        const svTac = Math.max(1, Math.floor(dmg * (heroStats.spell_vamp_pct / 420)));
+        const drainEffTac = heroStats.leech_effectiveness_mult ?? 1.0;
+        const svTac = Math.max(1, Math.floor(dmg * drainEffTac * (heroStats.spell_vamp_pct / 420)));
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svTac);
       }
       applyCrossMasteryDiscordStrike(e, raw, false);
@@ -1697,14 +1709,15 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         else if (activeDmgProf.elem === 'poison') target.openWoundsTicks = Math.max(target.openWoundsTicks || 0, 150);
       }
       // 物理/弓系/狼熊战躯享受生命偷取；v65 法系/转伤流派享受【法术伤害吸血 (spell_vamp_pct)】站桩虹吸！
+      const drainEffSingle = heroStats.leech_effectiveness_mult ?? 1.0;
       const feralLeechBonus = (mKey === 'primal_druid' && docCode === 'B' && (Game.combat.feralRageTicks || 0) > 0) ? 12 : 0;
       const totLeech = (heroStats.life_leech_pct || 0) + feralLeechBonus;
       if (kit.isMartial && totLeech > 0 && Game.combat.hero.hp > 0) {
-        const leech = Math.max(1, Math.floor(dmg * (totLeech / 340)));
+        const leech = Math.max(1, Math.floor(dmg * drainEffSingle * (totLeech / 340)));
         Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + leech);
       }
       if ((heroStats.spell_vamp_pct || 0) > 0 && (!kit.isMartial || activeDmgProf.elem !== 'phys') && Game.combat.hero.hp > 0) {
-        const svSingle = Math.max(2, Math.floor(dmg * (heroStats.spell_vamp_pct / 270)));
+        const svSingle = Math.max(1, Math.floor(dmg * drainEffSingle * (heroStats.spell_vamp_pct / 270)));
         Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + svSingle);
       }
     }
@@ -2041,13 +2054,18 @@ export function onMonsterKilled(enemy, heroStats) {
   };
 
   // v65 借鉴《恐怖黎明》五幕守关魔神专属【特绿 Monster Infrequent (MI)】定向掉落（支持刷特定幕魔神定点获取技能异变特绿！）
+  const hellOathLoot = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+    ? ChronicleRuntime.getActiveHellTormentSpec()
+    : { miBonusMult: 1.0, lpBonusMult: 1.0 };
   if (enemy.isBoss) {
     const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, (node && node.act) || Math.ceil(((node && node.depth) || 3) / 3)));
     const bossMiDef = UNIQUES.find(u => u.isMonsterInfrequent && u.miBossAct === bossActNum);
-    const miProb = diffSpec.id === 'hell' ? 0.40 : (diffSpec.id === 'nightmare' ? 0.30 : 0.20);
+    const baseMiProb = diffSpec.id === 'hell' ? 0.40 : (diffSpec.id === 'nightmare' ? 0.30 : 0.20);
+    const miProb = Math.min(0.85, baseMiProb * (hellOathLoot.miBonusMult || 1.0));
     const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
     if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
-      const miLp = mLvl >= 48 ? (Math.random() < 0.25 ? 2 : 1) : 0;
+      const lpBoostMi = hellOathLoot.lpBonusMult || 1.0;
+      const miLp = mLvl >= 48 ? (Math.random() < 0.08 * lpBoostMi ? 3 : (Math.random() < 0.28 * lpBoostMi ? 2 : 1)) : 0;
       const miItem = createItemFromUnique(bossMiDef.id, true, miLp);
       miItem._isNewLoot = true;
       Game.bag.push(miItem);
@@ -2066,7 +2084,7 @@ export function onMonsterKilled(enemy, heroStats) {
     const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && u.baseId === baseId && u.qlvl <= mLvl + 4);
     const matchUniq = candidates.length > 0 ? candidates[randInt(0, candidates.length - 1)] : null;
     if (matchUniq) {
-      const lpBonus = getGrailBonuses().lpMult * (node.type === 'tz' ? 1.5 : 1);
+      const lpBonus = getGrailBonuses().lpMult * (node.type === 'tz' ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1.0);
       const lpRoll = Math.random();
       const lp = mLvl >= 48 ? (lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0) : 0;
       dropped = createItemFromUnique(matchUniq.id, false, lp);

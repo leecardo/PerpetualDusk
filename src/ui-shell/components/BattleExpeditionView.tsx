@@ -151,7 +151,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <button id="btnCyclePlayersCount" type="button" className="px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition" title="切换 /players 1 / 3 / 5 / 8 多人难度（提高怪物血量与经验金币，压低空掉率）">
             👥 1PP
           </button>
-          <button id="btnRotateTerrorZone" type="button" className="px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition" title="恐怖地带怪物等级动态追平 角色Lv+2，经验+45%，破免板与宝珠高爆；点击主动轮换下一幕">
+          <button id="btnCycleHellTorment" type="button" className="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-stone-900 hover:bg-stone-800 border border-stone-600/70 text-stone-200 transition" title="地狱终局深渊苦痛誓约（标准地狱 / 苦痛I / 苦痛II / 绝望III：提升精锐词缀数、自愈与抗性剥离，换取更高魔神特绿MI率、2~3LP潜能率、世界石与最高Lv.99恐怖地带上限）">
+            🔥 誓约:标准
+          </button>
+          <button id="btnRotateTerrorZone" type="button" className="px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition" title="通关当前难度D15巴尔后解锁：恐怖地带怪物等级动态追平 角色Lv+2，经验+45%，破免板与宝珠高爆；点击主动轮换下一幕">
             ⚡ TZ:第1幕
           </button>
           <span id="dagKeystoneBadge" className="hidden xl:inline-block text-[11px] px-2 py-0.5 mono-num bg-[#1d1915] border border-[#4a3e30] text-[#cbb48c]">双专精</span>

@@ -1141,9 +1141,9 @@ export function getHeroAggregatedStats() {
   const globalDefBonusPct = Math.round((st.enhanced_defense_pct || 0) * 0.25) + holyShieldDefPct + glacialDefPct;
   st.total_defense = Math.max(120, Math.round((110 + heroLvl * 9 + rawEquippedDef + (st.flat_defense || 0)) * (1 + globalDefBonusPct / 100)));
   st.est_evade_pct = Math.round((1 - calcMonsterHitChance(heroLvl, heroLvl, st.total_defense, false, true)) * 100);
-  // v65 借鉴《恐怖黎明》荆棘护甲转主攻 (RATA - Retaliation Added to Attack)：总护甲与盾格挡率按比例直接转化为全技能附加点伤！
+  // v66 校准《恐怖黎明》荆棘护甲转主攻 (RATA)：采用 sqrt(总护甲) 边际递减曲线 + 格挡率折算并设 460 毕业软上限，与《悔恨》(+400)同档平权且防后期线性爆炸！
   st.rata_flat_damage = (st.rata_thorns_pct || 0) > 0
-    ? Math.round(((st.total_defense * 0.22) + ((st.shield_block_pct || 0) * 9.5)) * ((st.rata_thorns_pct || 0) / 24))
+    ? Math.min(460, Math.round((Math.sqrt(st.total_defense) * 4.1 + (st.shield_block_pct || 0) * 2.15) * ((st.rata_thorns_pct || 0) / 24)))
     : 0;
 
   // 随从契约姿态、随从光环装备（如【信心】神弓）及死灵【狂热钢铁石魔】对全队的实时协同注入！

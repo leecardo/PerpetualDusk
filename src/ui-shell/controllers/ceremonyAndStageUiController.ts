@@ -443,10 +443,27 @@ export function attachStageAndChronicleUiExtensions(): void {
       const pp = Game.playersCount || 1;
       ppBtn.textContent = `👥 ${pp}PP`;
     }
+    const tormentBtn = document.getElementById('btnCycleHellTorment');
+    if (tormentBtn) {
+      const inHellNow = (sl.difficulty || 'normal') === 'hell';
+      tormentBtn.classList.toggle('hidden', !inHellNow);
+      if (inHellNow) {
+        const oathSpec = this.getActiveHellTormentSpec(sl);
+        tormentBtn.textContent = oathSpec.badge;
+        tormentBtn.className = `px-2 py-0.5 rounded text-[11px] font-bold mono-num border transition ${oathSpec.pillCls}`;
+        tormentBtn.title = `【${oathSpec.short}】${oathSpec.desc}（点击切换下一阶地狱苦痛誓约）`;
+      }
+    }
     const tzBtn = document.getElementById('btnRotateTerrorZone');
     if (tzBtn) {
-      const onTzHere = curr && curr.depth > 0 && curr.act === this.activeTerrorAct;
-      tzBtn.textContent = `⚡ TZ:第${this.activeTerrorAct}幕${onTzHere ? '★' : ''}`;
+      const tzUnlocked = this.isTerrorZoneUnlockedForSlot(sl);
+      const onTzHere = tzUnlocked && curr && curr.depth > 0 && curr.act === this.activeTerrorAct;
+      tzBtn.textContent = tzUnlocked
+        ? `⚡ TZ:第${this.activeTerrorAct}幕${onTzHere ? '★' : ''}`
+        : `🔒 TZ:杀巴尔开启`;
+      tzBtn.className = tzUnlocked
+        ? 'px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition'
+        : 'px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-stone-950 border border-stone-700 text-stone-400 opacity-85 transition';
     }
     const kBadge = document.getElementById('dagKeystoneBadge');
     if (kBadge) {
@@ -808,6 +825,8 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     const ppCycleBtn = document.getElementById('btnCyclePlayersCount');
     if (ppCycleBtn) ppCycleBtn.addEventListener('click', () => this.cyclePlayersDifficulty());
+    const hellTormentBtn = document.getElementById('btnCycleHellTorment');
+    if (hellTormentBtn) hellTormentBtn.addEventListener('click', () => this.cycleHellTormentTier());
     const tzRotBtn = document.getElementById('btnRotateTerrorZone');
     if (tzRotBtn) tzRotBtn.addEventListener('click', () => this.rotateTerrorZoneAct(true));
     const diffSelEl = document.getElementById('dagDifficultySelector');

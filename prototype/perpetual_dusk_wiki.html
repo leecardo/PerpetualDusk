@@ -143,7 +143,7 @@
             <h1 class="gothic-title text-base sm:text-lg font-bold text-[#ece0ca]">庇护所编年史 · 官方赫拉迪姆攻略圣典 Wiki</h1>
             <span class="px-2 py-0.5 text-[11px] mono-num bg-[#1e1812] border border-[#59462c] text-[#d6bc84]">PERPETUAL DUSK CODEX</span>
           </div>
-          <p class="text-xs text-[#998d7b]">零基础开荒全流程 · 8主专精双流派(含4大双范围法系轮转+物理/魔法/混伤全标注)×8副专精跨界技×56基石 · 44符文之语/69暗金(含5幕魔神特绿MI)/17神珠(9基石)/12套绿装(8主套+4双职契约套·48件) · 25fps计算器</p>
+          <p class="text-xs text-[#998d7b]">零基础开荒全流程 · 8主专精双流派(含4大双范围法系轮转+物理/魔法/混伤全标注)×8副专精跨界技×56基石 · 44符文之语/69暗金(含5幕魔神特绿MI)/17神珠(9基石)/13套绿装(8主套+5双职契约套·53件) · 25fps计算器</p>
         </div>
       </div>
 
@@ -238,9 +238,127 @@
         <div class="ruin-card p-4 space-y-2 border-l-2 border-l-[#e86b6b]">
           <div class="flex items-center justify-between">
             <span class="gothic-title text-sm font-bold text-[#ebd6af]">阶段 IV · 庇护所终局登顶 (Lv.93 ~ Lv.99)</span>
-            <span class="mono-num text-[11px] text-[#e86b6b]">核心目标：2/20橙链 + 火炬 + 毁灭 + 圣杯</span>
+            <span class="mono-num text-[11px] text-[#e86b6b]">核心目标：2+3+华戒双满套 + 四阶苦痛誓约 + 2/20橙链</span>
           </div>
-          <p class="text-[#afa28e]">角色达到关键等级 <strong>Lv.93</strong> 后，前往工坊第 6 项使用 <span class="q-rune">8# 拉尔 + 12 粉尘</span> 熔铸<strong>橙色手工施法者项链</strong>（此时合成 ilvl 稳定 ≥ 90，100% 解锁 +2 全技能词缀池，冲击 +2技能/+20%FCR 传世毕业链）。给毕业暗金开启 <strong>🔒 圣物防误拆防砖化锁</strong>，用多余暗金冲击 ★LP 传奇吞噬与世界之石瓦尔腐化，最后通关红门三魔神与地表超级暗黑集齐双唯一护身符！</p>
+          <p class="text-[#afa28e]">角色达到关键等级 <strong>Lv.93</strong> 后，前往工坊第 6 项使用 <span class="q-rune">8# 拉尔 + 12 粉尘</span> 熔铸<strong>橙色手工施法者项链</strong>（合成 ilvl ≥ 90 解锁 +2 全技能词缀池）。佩戴<strong>【赫拉迪姆皇家华戒】</strong>凑齐下方<strong>「2件双职契约套 + (N-1)件职业主套」双满套</strong>，开启地狱<strong>🔥四阶深渊苦痛誓约 (WT0~WT3)</strong> 定点刷取五幕魔神专属<strong>特绿 (MI)</strong> 与 2~3LP 传奇暗金！</p>
+        </div>
+      </div>
+
+      <!-- v66 新增：萌新零迷茫 Build 构建总纲 & 全8职业10流派「2件双职契约套 + (N-1)件主套 + 皇家华戒」毕业混搭速查表 -->
+      <div class="ruin-card p-5 space-y-4 border border-[#7c5d2b]">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332718] pb-3">
+          <div>
+            <h3 class="gothic-title text-base font-bold text-[#ffe39c]">👑 新专精配装构建总纲 &amp; 全 8 职业 10 流派「2件双职契约套 + 3件主套 + 皇家华戒」双满套毕业速查表</h3>
+            <p class="text-xs text-[#b5a793] mt-0.5">核心原理：【赫拉迪姆皇家华戒】使套装需求件数 -1（最少穿 2 件生效）—— 实穿 2 件双职契约套 (2/2满套) + 实穿 (N-1) 件职业主套 (3~5件满套) = 零部位冲突同时点亮双满套金光圣环，并腾出核心神兵槽装转伤宝珠、暗金/符语或五幕魔神特绿 (MI)！</p>
+          </div>
+          <div id="wikiBisClassFilterBar" class="flex flex-wrap items-center gap-1 text-[11px] mono-num">
+            <button type="button" data-bis-flt="all" class="bis-flt-btn ruin-btn-active px-2.5 py-1 font-semibold">全部8职业(10)</button>
+            <button type="button" data-bis-flt="storm_sorcery" class="bis-flt-btn ruin-btn px-2 py-1">苍穹司祭</button>
+            <button type="button" data-bis-flt="necrotic_artifice" class="bis-flt-btn ruin-btn px-2 py-1">圣骸炼金</button>
+            <button type="button" data-bis-flt="horadric_arcanist" class="bis-flt-btn ruin-btn px-2 py-1">司辰秘术</button>
+            <button type="button" data-bis-flt="zealot_penitent" class="bis-flt-btn ruin-btn px-2 py-1">荆棘苦修</button>
+            <button type="button" data-bis-flt="holy_crusader" class="bis-flt-btn ruin-btn px-2 py-1">圣教铁卫</button>
+            <button type="button" data-bis-flt="shadow_assassin" class="bis-flt-btn ruin-btn px-2 py-1">影武机关</button>
+            <button type="button" data-bis-flt="valkyrie_ranger" class="bis-flt-btn ruin-btn px-2 py-1">朔风游侠</button>
+            <button type="button" data-bis-flt="primal_druid" class="bis-flt-btn ruin-btn px-2 py-1">荒野古祭司</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[880px] border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#1b1610] text-[#d6be96] border-b border-[#3a2e20]">
+                <th class="p-2.5 text-left border border-[#2a2218] w-[18%]">职业流派 &amp; 65/35 双职搭配</th>
+                <th class="p-2.5 text-left border border-[#2a2218] w-[20%]">2件双职契约套 (实穿2件满套)</th>
+                <th class="p-2.5 text-left border border-[#2a2218] w-[22%]">职业主套 (穿N-1件 + 👑皇家华戒)</th>
+                <th class="p-2.5 text-left border border-[#2a2218] w-[20%]">腾空神兵槽 / 转伤宝珠 / 随从</th>
+                <th class="p-2.5 text-left border border-[#2a2218] w-[20%]">双满套化学反应与定位</th>
+              </tr>
+            </thead>
+            <tbody id="wikiBisMatrixTbody">
+              <tr data-bis-row="storm_sorcery" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">① 苍穹司祭 · 雷火虹吸法皇</strong><div class="text-[11px] text-[#9e8f7a]">主苍穹65% + 辅圣骸/司辰35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">鲜血秘仪师之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">汲魂骨杖[主手] + 鲜血圣匣[副手]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">塔·拉夏的外袍 4+1👑=5/5<br/><span class="text-[11px] text-[#9ec7a7]">纹章[头]+漆甲[胸]+判决[链]+织带[腰]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">手:法师之拳 · 靴:沙暴 · 副戒:乔丹 · 宝珠:★元素超载 · 随从:A2《无限》</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">+20%法术吸血法坦站桩 + 双套+6全技/+65%FCR/-35%穿抗与高MF寻宝</td>
+              </tr>
+              <tr data-bis-row="necrotic_artifice" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">② 圣骸炼金 · 冥河血咒统领</strong><div class="text-[11px] text-[#9e8f7a]">主圣骸65% + 辅苍穹/古祭司35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">鲜血秘仪师之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">汲魂骨杖[主手] + 鲜血圣匣[副手]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">塔格奥的化身 3+1👑=4/4<br/><span class="text-[11px] text-[#9ec7a7]">骸骨外罩[头]+冥河鳞甲[胸]+毒牙爪[手]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">链:Lv.93手工2/20橙链 · 腰:技能腰 · 靴:骨髓行走 · 随从:A3铁狼(附魔)</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">合计+130%构装召唤统御 + 20%法吸 + 施法30%齐射白骨魂矛群</td>
+              </tr>
+              <tr data-bis-row="horadric_arcanist" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">③ 司辰秘术 · 星轨奇点法坦</strong><div class="text-[11px] text-[#9e8f7a]">主司辰65% + 辅苍穹35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">鲜血秘仪师之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">汲魂骨杖[主手] + 鲜血圣匣[副手]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">佐敦·库勒秘库 2+1👑=3/3<br/><span class="text-[11px] text-[#9ec7a7]">时之冠冕[头] + 星轨战袍[胸]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">链:2/20手工橙链 · 手:法拳 · 腰:蜘蛛网 · 宝珠:★不灭星骸 · 可换巴尔特绿珠</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">仅4件绿装凑齐双满套！路线A锁恒温减2帧射激光，路线B蓄80°核爆奇点</td>
+              </tr>
+              <tr data-bis-row="zealot_penitent" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">④-A 荆棘苦修 · 冰冷双持渗透</strong><div class="text-[11px] text-[#9e8f7a]">主苦修A 65% + 辅影武/苍穹B 35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">夜刃渗透者之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">寒霜夜刃[主手] + 霜影护手[手套]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">不朽之王的意志 3+1👑=4/4<br/><span class="text-[11px] text-[#9ec7a7]">先祖战盔[头]+灵魂牢笼[胸]+熔炉扣[腰]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">副手双持:冰裂魔刃(或悔恨/安姐毒刃MI) · 链:大君 · 靴:蚀肉 · 宝珠:★元素超载</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">★100%物理旋风转冰伤！吃冰破免+元素超载1.38×+双持招架回怒+30%物免</td>
+              </tr>
+              <tr data-bis-row="zealot_penitent" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">④-B 荆棘苦修 · 双手原初雷怒</strong><div class="text-[11px] text-[#9e8f7a]">主苦修65% + 辅苍穹35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">原初守望者之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">原初雷霆戟[双手] + 巨兽图腾铠[胸]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">不朽之王的意志 3+1👑=4/4<br/><span class="text-[11px] text-[#9ec7a7]">先祖战盔[头]+熔炉重扣[腰]+踏云靴[鞋]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">链:大君之怒 · 手:20IAS/10CB鲜血橙手 · 副戒:乌鸦之霜 · 随从:A2《无限》</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">双手100%引爆原初雷霆链！同享武器ED与闪电穿抗双乘区，高血硬刚红门</td>
+              </tr>
+              <tr data-bis-row="holy_crusader" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">⑤ 圣教铁卫 · 铁壁RATA战领</strong><div class="text-[11px] text-[#9e8f7a]">主圣教B 65% + 辅苦修35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">铁壁战领之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">荆棘铁腕[手套] + 誓约重带[腰带]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">格瑞斯华尔德 3+1👑=4/4<br/><span class="text-[11px] text-[#9ec7a7]">救赎权杖[主手]+勇气皇冠[头]+战甲[胸]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">副手盾:★荆棘壁垒撒卡兰姆铁盾(+32% RATA) · 链:马拉 · 宝珠:★铁壁反震</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">腾出盾牌位叠满60% RATA！万甲满格挡折算+460点伤(齐平悔恨)+2帧圣光反震</td>
+              </tr>
+              <tr data-bis-row="shadow_assassin" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">⑥ 影武机关 · 双爪冰毒夜刃</strong><div class="text-[11px] text-[#9e8f7a]">主影武B 65% + 辅游侠/圣教35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">夜刃渗透者之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">凛冬面甲[头] + 霜影护手[手套]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">娜塔亚的非难 2+1👑=3/3<br/><span class="text-[11px] text-[#9ec7a7]">暗影鳞甲[胸] + 织网战靴[鞋]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">★主副双爪100%腾空：双《马赛克》神爪 或 蛇毒爪+安姐毒刃MI · 宝珠:★蚀骨毒舞</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">4件防具点亮双满套，彻底解放双爪！享50%+十字双爪格挡与凤凰三系混沌爆</td>
+              </tr>
+              <tr data-bis-row="valkyrie_ranger" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">⑦ 朔风游侠 · 双弩净罪审判官</strong><div class="text-[11px] text-[#9e8f7a]">主游侠65% + 辅圣教35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">净罪审判官之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">烈焰连发手弩[主手] + 审判圣印徽[链]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">暮光猎神之羽 2+1👑=3/3<br/><span class="text-[11px] text-[#9ec7a7]">影袭战衣[胸] + 机括扣带[腰带]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">副手双弩:★达加隆净罪弩(或大菠萝狱火弩MI) · 头:格利风 · 手:安置手 · 靴:旅者</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">脚下12s审判封印阵(吸收≤45%弹幕伤+14%增伤) + 62% WPS火雷爆裂弹清屏</td>
+              </tr>
+              <tr data-bis-row="primal_druid" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">⑧-A 荒野古祭司 · 双手雷狼守望</strong><div class="text-[11px] text-[#9e8f7a]">主古祭司B 65% + 辅苦修35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">原初守望者之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">原初雷霆戟[双手] + 巨兽图腾铠[胸]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">荒野万兽古契 3+1👑=4/4<br/><span class="text-[11px] text-[#9ec7a7]">苍鹿王冠[头]+血脉圣徽[链]+图腾带[腰]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">手:卓古拉之握(偷命血咒) · 靴:蚀肉 · 宝珠:★授印同心 · 随从:A5蛮卫(+25%血)</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">万兽4/4满套自带12级信念破抗光环(-85%敌抗)直喂原初雷霆链，肉度天花板</td>
+              </tr>
+              <tr data-bis-row="primal_druid" class="bg-[#110f0c] border-b border-[#241d15]">
+                <td class="p-2.5 border border-[#261f16]"><strong class="text-amber-200">⑧-B 荒野古祭司 · 鲜血风暴法坦</strong><div class="text-[11px] text-[#9e8f7a]">主古祭司A 65% + 辅苍穹35%</div></td>
+                <td class="p-2.5 border border-[#261f16] q-set font-semibold">鲜血秘仪师之契 2/2<br/><span class="text-[11px] font-normal text-[#a7d7b0]">汲魂骨杖[主手] + 鲜血圣匣[副手]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-emerald-300">荒野万兽古契 3+1👑=4/4<br/><span class="text-[11px] text-[#9ec7a7]">劳模雷狼头/苍鹿冠+血脉徽[链]+图腾带[腰]</span></td>
+                <td class="p-2.5 border border-[#261f16] text-[#9ec5e6]">★胸甲腾空直穿《谜团》飞图折跃！手:法拳 · 靴:沙暴 · 副戒:乔丹之石</td>
+                <td class="p-2.5 border border-[#261f16] text-[#bfb19c]">腾出胸甲穿《谜团》！风火双领域享20%法吸+万兽满套12级信念光环+兽群抗线</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
+          <div class="p-3 bg-[#141012] border border-[#5e3444] space-y-1">
+            <div class="font-bold text-rose-200">🔥 地狱终局四阶【深渊苦痛誓约 (WT0~WT3)】：机制挑战替代无脑血量膨胀</div>
+            <p class="text-[#c4b4ba]">进入地狱后点击征战石碑顶部 <strong>🔥 誓约</strong> 可在标准地狱 / 苦痛I / 苦痛II / 绝望III 间自由切换：怪物血量仅温和提升 1.0×→2.85×，核心考验<strong>抗性溢出储备（额外 -15%~-45% 剥离）</strong>、<strong>断疗词缀（撕裂伤口/剧毒抑制怪物 1.2%~2.8%/s 自愈）</strong>与<strong>四词缀双精英同屏反制</strong>，回报高达 <strong>74% 魔神特绿(MI)率、×2.10 倍 2~3LP 潜能率与 Lv.99 恐怖地带上限</strong>！</p>
+          </div>
+          <div class="p-3 bg-[#12100d] border border-[#4f3f29] space-y-1">
+            <div class="font-bold text-amber-200">⚖ 暗黑2正统「±5级黄金经验带」与巴尔恐怖地带门禁</div>
+            <p class="text-[#b8aa96]">角色与区域等级差 <strong>±5 级内享 100% 经验</strong>；高出地图 6~12 级按 81%→62%→43%→24%→5%→2%→1% 衰减；<strong>高出 ≥13 级直接 0% 经验（在线与离线挂机均不再升级）</strong>！击败当前难度 D15 巴尔后方可激活 <strong>⚡恐怖地带</strong> 动态追平等级。</p>
+          </div>
         </div>
       </div>
     </section>
@@ -1613,7 +1731,23 @@
             if (pk && sk && pk !== sk) {
               this.simPri = pk;
               this.simSec = sk;
-              this.renderPlanner();
+              const bisFltBar = document.getElementById('wikiBisClassFilterBar');
+        if (bisFltBar) {
+          bisFltBar.addEventListener('click', e => {
+            const btn = e.target.closest('[data-bis-flt]');
+            if (!btn) return;
+            const flt = btn.getAttribute('data-bis-flt');
+            document.querySelectorAll('.bis-flt-btn').forEach(b => {
+              const on = b.getAttribute('data-bis-flt') === flt;
+              b.className = on ? 'bis-flt-btn ruin-btn-active px-2.5 py-1 font-semibold' : 'bis-flt-btn ruin-btn px-2 py-1';
+            });
+            document.querySelectorAll('[data-bis-row]').forEach(tr => {
+              const show = flt === 'all' || tr.getAttribute('data-bis-row') === flt;
+              tr.classList.toggle('hidden', !show);
+            });
+          });
+        }
+        this.renderPlanner();
             }
           }
         });

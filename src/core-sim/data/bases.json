@@ -1138,10 +1138,10 @@
       "qlvl": 42,
       "magicLvl": 0,
       "baseDamage": [
-        26,
-        68
+        18,
+        42
       ],
-      "wsm": -20,
+      "wsm": -15,
       "maxSoc": 3,
       "canEth": false
     },
@@ -1153,10 +1153,10 @@
       "qlvl": 78,
       "magicLvl": 0,
       "baseDamage": [
-        46,
-        108
+        36,
+        78
       ],
-      "wsm": -25,
+      "wsm": -20,
       "maxSoc": 3,
       "canEth": false
     }
@@ -1302,12 +1302,14 @@
     "set_cab_wand": [
       "necrotic_artifice",
       "horadric_arcanist",
-      "storm_sorcery"
+      "storm_sorcery",
+      "primal_druid"
     ],
     "set_cab_trophy": [
       "necrotic_artifice",
       "horadric_arcanist",
-      "storm_sorcery"
+      "storm_sorcery",
+      "primal_druid"
     ]
   },
   "BASE_TIER_UPGRADE_CHAIN": {

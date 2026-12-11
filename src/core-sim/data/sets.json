@@ -1966,6 +1966,243 @@
           ]
         }
       ]
+    },
+    {
+      "id": "set_pack_belt",
+      "setId": "primeval_pack",
+      "branchTag": "双手/双套混搭腰带",
+      "name": "万兽古契的荒野图腾带",
+      "baseId": "runic_belt",
+      "qlvl": 72,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "all_skills",
+          1,
+          1
+        ],
+        [
+          "faster_hit_recovery",
+          24,
+          24
+        ],
+        [
+          "summon_pack_power_pct",
+          35,
+          35
+        ],
+        [
+          "max_life",
+          95,
+          95
+        ],
+        [
+          "all_resistances",
+          18,
+          18
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 3,
+          "label": "穿齐≥3件单件绿字: +15% 攻速(IAS) · -12% 敌人抗性穿透",
+          "stats": [
+            [
+              "increased_attack_speed",
+              15
+            ],
+            [
+              "enemy_light_res_pierce",
+              12
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_inf_gloves",
+      "setId": "gd_infiltrator_pact",
+      "branchTag": "双爪免占武器手",
+      "name": "渗透者的霜影护手",
+      "baseId": "vampirebone_gloves",
+      "qlvl": 74,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "increased_attack_speed",
+          20,
+          20
+        ],
+        [
+          "enemy_light_res_pierce",
+          12,
+          12
+        ],
+        [
+          "life_leech_pct",
+          8,
+          8
+        ],
+        [
+          "cold_resist",
+          35,
+          35
+        ],
+        [
+          "dexterity",
+          16,
+          16
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +15% 致命暴击 · 无法冰冻",
+          "stats": [
+            [
+              "crit_deadly_pct",
+              15
+            ],
+            [
+              "cannot_be_frozen",
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_warlord_gloves",
+      "setId": "gd_warlord_pact",
+      "branchTag": "RATA铁腕",
+      "name": "战领的荆棘铁腕",
+      "baseId": "vampirebone_gloves",
+      "qlvl": 75,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "rata_thorns_pct",
+          12,
+          12
+        ],
+        [
+          "increased_attack_speed",
+          20,
+          20
+        ],
+        [
+          "flat_defense",
+          180,
+          180
+        ],
+        [
+          "crushing_blow_pct",
+          10,
+          10
+        ],
+        [
+          "fire_resist",
+          30,
+          30
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +10% 物理伤害减免",
+          "stats": [
+            [
+              "damage_reduced_pct",
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_warlord_belt",
+      "setId": "gd_warlord_pact",
+      "branchTag": "RATA重带",
+      "name": "战领的誓约重带",
+      "baseId": "runic_belt",
+      "qlvl": 75,
+      "fixedSockets": 0,
+      "mods": [
+        [
+          "rata_thorns_pct",
+          12,
+          12
+        ],
+        [
+          "faster_hit_recovery",
+          24,
+          24
+        ],
+        [
+          "flat_defense",
+          210,
+          210
+        ],
+        [
+          "max_life",
+          110,
+          110
+        ],
+        [
+          "all_resistances",
+          18,
+          18
+        ]
+      ],
+      "partialMods": [
+        {
+          "minPieces": 2,
+          "label": "穿齐≥2件单件绿字: +15% 盾牌格挡率",
+          "stats": [
+            [
+              "shield_block_pct",
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "set_warlord_shield",
+      "setId": "gd_warlord_pact",
+      "branchTag": "通用RATA重盾",
+      "name": "战领的铁誓君主盾",
+      "baseId": "monarch",
+      "qlvl": 77,
+      "fixedSockets": 2,
+      "mods": [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "rata_thorns_pct",
+          18,
+          18
+        ],
+        [
+          "enhanced_defense_pct",
+          180,
+          180
+        ],
+        [
+          "shield_block_pct",
+          25,
+          25
+        ],
+        [
+          "all_resistances",
+          32,
+          32
+        ]
+      ],
+      "partialMods": []
     }
   ],
   "TAL_RASHA_GLOBAL_TIERS": [
@@ -2683,9 +2920,9 @@
     "primeval_pack": {
       "id": "primeval_pack",
       "mastery": "primal_druid",
-      "name": "荒野万兽古契 (5选4 · 风火骨杖/狼熊重槌双武套)",
+      "name": "荒野万兽古契 (6选4 · 风火骨杖/狼熊重槌/双套混搭)",
       "fullPieces": 4,
-      "poolCount": 5,
+      "poolCount": 6,
       "tiers": [
         {
           "req": 2,
@@ -2783,9 +3020,9 @@
     "gd_infiltrator_pact": {
       "id": "gd_infiltrator_pact",
       "mastery": null,
-      "name": "夜刃渗透者之契 (2件双职契约套 · 冰冷双持×凛冬破抗)",
+      "name": "夜刃渗透者之契 (3选2双职契约套 · 冰冷双持×凛冬破抗)",
       "fullPieces": 2,
-      "poolCount": 2,
+      "poolCount": 3,
       "tiers": [
         {
           "req": 2,
@@ -2931,6 +3168,46 @@
             [
               "proc_bonespear_on_cast",
               30
+            ]
+          ]
+        }
+      ]
+    },
+    "gd_warlord_pact": {
+      "id": "gd_warlord_pact",
+      "mastery": null,
+      "name": "铁壁战领之契 (3选2双职契约套 · RATA护甲格挡转主攻)",
+      "fullPieces": 2,
+      "poolCount": 3,
+      "tiers": [
+        {
+          "req": 2,
+          "isFullAura": true,
+          "label": "★2件双职满套【铁壁荆棘战领】: ★+28%荆棘护甲转主攻(RATA) · +2所有技能 · +320护甲 · +14%物免 · 受击50%神圣反震新星！",
+          "stats": [
+            [
+              "rata_thorns_pct",
+              28
+            ],
+            [
+              "all_skills",
+              2
+            ],
+            [
+              "flat_defense",
+              320
+            ],
+            [
+              "damage_reduced_pct",
+              14
+            ],
+            [
+              "all_resistances",
+              25
+            ],
+            [
+              "proc_holy_nova_when_struck",
+              50
             ]
           ]
         }

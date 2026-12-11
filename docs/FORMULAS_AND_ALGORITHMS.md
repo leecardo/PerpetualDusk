@@ -822,3 +822,18 @@ $$
 $$
 \Delta W_{\text{rata}} = \left\lfloor \left(0.22 \cdot \text{Def}_{\text{tot}} + 9.5 \cdot B_{\text{sh}}\right) \cdot \frac{R_{\text{rata}}}{24} \right\rfloor, \qquad \Delta \text{HP}_{\text{vamp}} = \max\!\left(1,\; \left\lfloor \frac{D_{\text{spell}} \cdot V_{\text{spell}}}{K_{\text{aoe}}} \right\rfloor\right)
 $$
+### 16.7 暗黑 2 正统等级差悬崖经验衰减、RATA/审判封印数值护栏与地狱四阶深渊苦痛誓约算子（v66）
+
+* **暗黑 2（1.10+/D2R）等级差经验效率函数与巴尔通关恐怖地带门禁（`calcLevelXpEfficiency` & `isTerrorZoneUnlockedForSlot`）**：设角色等级为 $L_c$，当前节点基础等级为 $L_{\text{node}}$，恐怖地带（TZ）仅在当前难度已击败 D15 巴尔（`clearedDifficulties.includes(diff)`）时解锁动态追级 $L_m = \min(L_{\text{tz,cap}}, \max(L_{\text{node}}, L_c + 2))$（未通关巴尔时严格锁定 $L_m = L_{\text{node}}$）。令等级差 $\Delta L = L_c - L_m$，则越级/碾压经验效率因子 $E_{\text{lvl}}(L_c, L_m)$ 满足（在线击杀与离线蒙特卡洛共享同一纯函数，$\Delta L \ge 13$ 时在线与离线经验获取严格归零）：
+
+$$
+E_{\text{diff}}(\Delta L) = \begin{cases} 1.00, & |\Delta L| \le 5 \\ \{0.81, 0.62, 0.43, 0.24, 0.05, 0.02, 0.01\}_{\Delta L - 6}, & 6 \le \Delta L \le 12 \\ 0, & \Delta L \ge 13 \\ f_{\text{under}}(|\Delta L|, L_c), & \Delta L \le -6 \end{cases}, \qquad E_{\text{lvl}}(L_c, L_m) = E_{\text{diff}}(\Delta L) \cdot H_{\text{ladder}}(L_c)
+$$
+
+* **前中后期四大平衡护栏校准（RATA 边际曲线、审判封印比例吸收上限与三难度吸血惩罚）**：为防止高护甲线性膨胀与定额吸收造成无敌站桩，将 RATA 护甲转攻点伤 $\Delta W_{\text{rata}}$ 重标定为平方根边际递减加 $460$ 软上限（与五孔《悔恨》$+400$ 同档平权），将【审判官封印阵】单次定额吸收 $A_{\text{seal}}$ 约束于单次受击伤害的 $45\%$ 以内，并对物理吸血与法术吸血统一施加难度衰减系数 $\eta_{\text{drain}} \in \{1.00, 0.70, 0.45, 0.38, 0.32, 0.26\}$：
+
+$$
+\Delta W_{\text{rata}} = \min\!\left(460,\; \left\lfloor \left(4.1 \sqrt{\text{Def}_{\text{tot}}} + 2.15 \cdot B_{\text{sh}}\right) \cdot \frac{R_{\text{rata}}}{24} \right\rfloor\right), \qquad A_{\text{seal}} = \min\!\left(D_{\text{in}} - 1,\; \lfloor 0.45 \cdot D_{\text{in}} \rfloor,\; \lfloor 20 + 1.45 \cdot L_c \rfloor\right)
+$$
+
+* **皇家华戒「2件双职契约套 + (N-1)件职业主套」双满套激活算子与地狱深渊苦痛誓约（WT0 ~ WT3）**：设套装家族 $F$ 的满套需求为 $N_F \in \{2, 3, 4, 5\}$、实穿不重复部件数为 $c_F$、皇家华戒减免项 $g \in \{0, 1\}$，有效件数 $c_F^{\text{eff}} = \mathbb{I}(c_F \ge 2)\cdot(c_F + g) + \mathbb{I}(c_F < 2)\cdot c_F$，故穿戴 $2$ 件双职契约套（$N_{F_1}=2, c_{F_1}=2$）与 $N_{F_2}-1$ 件本命主套（$N_{F_2} \ge 3, c_{F_2}=N_{F_2}-1 \ge 2$）加皇家华戒（$g=1$）共仅占用 $N_{F_2}+2 \le 7$ 个装备槽即可同时满足 $c_{F_1}^{\text{eff}} \ge 2 \land c_{F_2}^{\text{eff}} \ge N_{F_2}$。地狱苦痛誓约阶位 $w \in \{0, 1, 2, 3\}$ 在温和血量倍率 $M_{\text{hp}}(w) \in \{1.00, 1.45, 2.05, 2.85\}$ 下耦合额外全抗剥离 $\Delta R_{\text{strip}}(w) = 15w\%$、四词缀双精英（$w \ge 2$ 为 $4$ 词缀，$w=3$ 双精英同屏）与可被撕裂/剧毒锁死的每秒自愈率 $\rho_{\text{regen}}(w) \in \{0, 1.2\%, 2.0\%, 2.8\%\}$，换取魔神特绿（MI）爆率倍率 $\{1.00, 1.25, 1.50, 1.85\}$、LP 传奇潜能倍率 $\{1.00, 1.30, 1.65, 2.10\}$ 与恐怖地带等级上限 $96 + w$（最高 $\text{Lv.}99$）。

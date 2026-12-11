@@ -27,7 +27,8 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
         <button type="button" data-codex-tab="masteries" className="codex-tab-btn ruin-btn px-3 py-1.5">3. 8修会×56双职阶位速查矩阵</button>
         <button type="button" data-codex-tab="breakpoints" className="codex-tab-btn ruin-btn px-3 py-1.5">4. 25fps帧率断点与破免数学</button>
         <button type="button" data-codex-tab="mechanics" className="codex-tab-btn ruin-btn px-3 py-1.5">5. 方块配方 / Lv.93橙链 / 红门Boss</button>
-        <button type="button" data-codex-tab="class_sets" className="codex-tab-btn ruin-btn px-3 py-1.5">6. 八大弹性绿装套 (40件)</button>
+        <button type="button" data-codex-tab="class_sets" className="codex-tab-btn ruin-btn px-3 py-1.5">6. 十三套绿装与双职契约 (53件)</button>
+        <button type="button" data-codex-tab="build_master_guide" className="codex-tab-btn ruin-btn px-3 py-1.5 text-amber-200 border-amber-600/60">7. ★萌新Build总纲 &amp; 2+3+华戒毕业表</button>
       </div>
 
       <div id="codexContentContainer" className="pt-1"></div>

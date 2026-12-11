@@ -573,18 +573,23 @@ export const Stage8Runtime: any = {
         }
       }
 
-      // 离线刷怪经验同步推进（严格对齐在线暗黑2经验曲线与高阶衰减，杜绝离线秒满级！）
+      // 离线刷怪经验同步推进（v66 严格读取角色当前驻留地图节点真实等级与巴尔通关TZ门禁，高等级停在低级图挂机享 0 经验压制！）
       if ((sl.level || 85) < 99) {
+        const hellOathOff = ChronicleRuntime.getActiveHellTormentSpec(sl);
         let remWaves = waves;
         while (remWaves > 0 && sl.level < 99) {
           const stepWaves = Math.min(remWaves, 25);
           remWaves -= stepWaves;
           const curL = sl.level || 1;
-          const estMlvl = ev.routeId === 'tz_sanctuary' ? Math.min(96, curL + 2) : Math.min(88, curL + 1);
-          const waveBaseXp = (24 + Math.pow(Math.max(1, estMlvl), 1.52) * 2.1) * 4.8;
+          const nodeInfo = ChronicleRuntime.resolveSlotEffectiveNodeLevel(sl);
+          const estMlvl = nodeInfo.effMlvl;
           const effPen = ChronicleRuntime.calcLevelXpEfficiency(curL, estMlvl);
-          const tzMult = ev.routeId === 'tz_sanctuary' ? 1.35 : 1.0;
-          sl.xp = (sl.xp || 0) + Math.max(1, Math.round(stepWaves * waveBaseXp * effPen * tzMult));
+          if (effPen <= 0) break;
+          const waveBaseXp = (24 + Math.pow(Math.max(1, estMlvl), 1.52) * 2.1) * 4.8;
+          const tzMult = nodeInfo.isTz ? 1.35 : 1.0;
+          const addXp = Math.round(stepWaves * waveBaseXp * effPen * tzMult * (hellOathOff.xpBonusMult || 1.0));
+          if (addXp <= 0) break;
+          sl.xp = (sl.xp || 0) + addXp;
           while (sl.level < 99) {
             const req = ChronicleRuntime.calcXpRequiredForLevel(sl.level);
             if (sl.xp < req) break;

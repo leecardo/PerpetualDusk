@@ -116,7 +116,9 @@ assert.strictEqual(typeof pureNodeGlobal.document, 'undefined', 'document is str
 assert.strictEqual(Object.keys(CoreSim.BASES).length, 82, '82 Bases loaded from bases.json');
 assert.strictEqual(CoreSim.RUNES.length, 33, '33 Runes loaded from runes.json');
 assert.strictEqual(CoreSim.RUNEWORDS.length, 44, '44 Runewords loaded from runewords.json');
-assert.strictEqual(CoreSim.SET_ITEMS.length, 48, '48 Set items loaded from sets.json');
+assert.strictEqual(CoreSim.SET_ITEMS.length, 53, '53 Set items loaded from sets.json');
+assert.strictEqual(CoreSim.ChronicleRuntime.calcLevelXpEfficiency(35, 7), 0, 'D2 XP cliff zeroes XP when >=13 levels over-leveled');
+assert.strictEqual(CoreSim.ChronicleRuntime.calcLevelXpEfficiency(10, 7), 1, 'D2 XP golden band keeps 100% XP within +-5 levels');
 assert.strictEqual(CoreSim.HORADRIC_JEWELS.length, 17, '17 Jewels loaded from jewels.json');
 assert.strictEqual(Object.keys(CoreSim.KEYSTONE_MAP).length, 56, '56 Dual-class keystones loaded from masteries.json');
 

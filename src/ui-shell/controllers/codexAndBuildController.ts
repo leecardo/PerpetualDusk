@@ -118,7 +118,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">FCR / IAS / FRW:</span> <strong class="text-stone-200">${st.faster_cast_rate || 0}% / ${st.increased_attack_speed || 0}% / ${st.faster_run_walk || 0}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">四系抗性(电火冰毒):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
       <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped() ? '盾格挡' : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '双爪格挡' : (st.dual_wield_mode === 'dual_xbow' ? '双弩侧闪' : '双刃招架')) : '身法闪避')} / 物免 / 暴击:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped() ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0)}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
-      ${(st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl) ? `<div class="p-2 bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">★跨系构建特效:</span> ${[st.rata_flat_damage ? `🛡RATA荆棘护甲转攻 +${st.rata_flat_damage} 点伤` : '', st.spell_vamp_pct ? `🩸法术伤害吸血 ${st.spell_vamp_pct}%` : '', st.inquisitor_seal_lvl ? `🔯审判官封印阵 Lv.${st.inquisitor_seal_lvl}(定额减伤+22%增伤)` : ''].filter(Boolean).join(' · ')}</div>` : ''}
+      ${(st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl) ? `<div class="p-2 bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">★跨系构建特效:</span> ${[st.rata_flat_damage ? `🛡RATA荆棘护甲转攻 +${st.rata_flat_damage} 点伤` : '', st.spell_vamp_pct ? `🩸法术伤害吸血 ${st.spell_vamp_pct}%` : '', st.inquisitor_seal_lvl ? `🔯审判官封印阵 Lv.${st.inquisitor_seal_lvl}(定额减伤≤45%+14%增伤)` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">激活属性里程碑:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? '★156力·重装统御' : '', st.dex_136_unlocked ? '★136敏·幻化剑圣' : '', st.ene_120_unlocked ? `★120精·冥思护盾(${Math.round((st.meditation_es_ratio || 0) * 100)}%抵伤)` : ''].filter(Boolean).join(' · ') || '尚未达标 (156力 / 136敏 / 120精)'}</strong></div>
       ${(() => {
         const curDocNow = b.doctrine === 'B' ? 'B' : 'A';
@@ -933,7 +933,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       box.innerHTML = `
         <div class="space-y-3 text-xs">
           <div class="p-3 bg-[#111913] border border-[#2f5d38] text-[#c7e6ce] flex flex-wrap items-center justify-between gap-2">
-            <span>✦ <strong>八大专精 N+1 双专武弹性绿色套装全书（共 8 套 40 件 · 3~5件弹性满套 + 原生宝珠孔）</strong>：自由任选 A/B 分支武器或腾出槽位混搭符文之语/手工橙装/暗金（配合【赫拉迪姆皇家华戒】再减 1 件需求），集齐满套激活<strong>流派自适应神恩</strong>与金光圣环！</span>
+            <span>✦ <strong>十三套绿装与跨系双职契约全书（8大职业主套 + 5套双职2件契约套 · 共 13 套 53 件）</strong>：佩戴暗金【赫拉迪姆皇家华戒】（套装需求-1，最低2件生效）即可实现<strong>「2件双职契约套 + (N-1)件职业主套 = 双满套金光圣环同屏激活」</strong>，并腾出关键神兵槽穿戴暗金/符语/五幕魔神特绿(MI)！</span>
             <span class="mono-num text-emerald-300 font-bold">当前已持有 ${ownedSetMap.size} / ${SET_ITEMS.length} 件</span>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -978,6 +978,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           </div>
         </div>
       `;
+    } else if (this.codexTab === 'build_master_guide') {
+      box.innerHTML = this.renderCodexBuildMasterGuideHtml(sl, clvl);
     } else if (this.codexTab === 'breakpoints') {
       const st = getHeroAggregatedStats();
       const mercSt = getMercAggregatedStats();
@@ -1400,6 +1402,184 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               </div>
             `;
           }).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  renderCodexBuildMasterGuideHtml(sl, clvl) {
+    const curPri = sl?.primaryMastery || 'storm_sorcery';
+    const bisMatrix = [
+      {
+        pri: 'storm_sorcery',
+        archetype: '① 苍穹司祭 · 雷火虹吸法皇',
+        dualTitle: '鲜血雷鸣使 (主修苍穹65% + 辅修圣骸/司辰35%)',
+        pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手])',
+        classSet: '塔·拉夏的外袍 4+1👑=5/5 (纹章[头] + 漆甲[胸] + 判决[项链] + 织带[腰])',
+        freeBiS: '手套:法师之拳 · 靴子:沙暴之旅 · 副戒:乔丹之石 · 宝珠:★元素超载/电刻面 · 随从:A2米山《无限》',
+        coreMech: '+20%法术吸血站桩虹吸 + 5/5塔拉夏全系-15%穿抗与+65%FCR + 双满套+6全技能，兼顾高MF刷宝与法坦生存'
+      },
+      {
+        pri: 'necrotic_artifice',
+        archetype: '② 圣骸炼金师 · 冥河血咒统领',
+        dualTitle: '秘仪死灵师 (主修圣骸65% + 辅修苍穹/古祭司35%)',
+        pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手])',
+        classSet: '塔格奥的化身 3+1👑=4/4 (骸骨外罩[头] + 冥河鳞甲[胸] + 毒牙之爪[手])',
+        freeBiS: '项链:Lv.93手工2/20橙链 · 腰带:蜘蛛之网 · 靴子:骨髓行走 · 副戒:乔丹之石 · 随从:A3铁狼(构装附魔)',
+        coreMech: '双满套叠加 +130%构装召唤统御 + 20%法吸 + 施法30%齐射白骨魂矛群，召唤大军抗线同时本体高频爆破'
+      },
+      {
+        pri: 'horadric_arcanist',
+        archetype: '③ 司辰秘术师 · 星轨奇点法坦',
+        dualTitle: '虚空奥术官 (主修司辰65% + 辅修苍穹/圣骸35%)',
+        pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手]；极限爆发可换巴尔特绿虚空珠)',
+        classSet: '佐敦·库勒秘库 2+1👑=3/3 (时之冠冕[头] + 星轨战袍[胸])',
+        freeBiS: '项链:2/20手工橙链 · 手套:法师之拳 · 腰带:蜘蛛之网 · 靴子:战争旅者 · 宝珠:★不灭星骸 · 随从:A2《无限》',
+        coreMech: '仅占4件绿装即凑齐双满套！路线A锁[58..88]恒温减2帧射破界激光；路线B蓄满80°引爆火+物双系超新星奇点'
+      },
+      {
+        pri: 'zealot_penitent',
+        archetype: '④-A 荆棘苦修者 · 冰冷双持渗透狂战',
+        dualTitle: '凛冬渗透者 (主修苦修65%路线A + 辅修影武/游侠35%)',
+        pactSet: '夜刃渗透者之契 2/2 (寒霜夜刃[主手] + 霜影护手[手套])',
+        classSet: '不朽之王的意志 3+1👑=4/4 (先祖战盔[头] + 灵魂牢笼[胸] + 熔炉重扣[腰])',
+        freeBiS: '副手双持:冰裂魔刃(或《悔恨》/安姐特绿毒刃) · 项链:大君之怒 · 靴子:蚀肉骑士 · 宝珠:★元素超载(×1.38)',
+        coreMech: '★100%物理旋风转冰冷伤害！吃冰破免板+元素超载1.38×+双持招架回怒+不朽满套30%物免，控场与爆发兼备'
+      },
+      {
+        pri: 'zealot_penitent',
+        archetype: '④-B 荆棘苦修者 · 双手原初雷霆狂战',
+        dualTitle: '雷霆守望者 (主修苦修65% + 辅修苍穹/古祭司35%)',
+        pactSet: '原初守望者之契 2/2 (原初雷霆戟[双手重武] + 巨兽图腾铠[胸])',
+        classSet: '不朽之王的意志 3+1👑=4/4 (先祖战盔[头] + 熔炉重扣[腰] + 踏云重靴[鞋])',
+        freeBiS: '项链:大君之怒 · 手套:20IAS/10CB鲜血橙手 · 副戒:乌鸦之霜 · 宝珠:电彩虹刻面 · 随从:A2《无限》',
+        coreMech: '无副手双手握持100%引爆原初雷霆链！同享武器白字ED与闪电穿抗双乘区，面板血量破4000、硬吃红门重击'
+      },
+      {
+        pri: 'holy_crusader',
+        archetype: '⑤ 圣教铁卫 · 铁壁RATA荆棘战领',
+        dualTitle: '撒卡兰姆战领 (主修圣教65%路线B + 辅修苦修35%)',
+        pactSet: '铁壁战领之契 2/2 (荆棘铁腕[手套] + 誓约重带[腰带])',
+        classSet: '格瑞斯华尔德救赎 3+1👑=4/4 (救赎权杖[主手] + 勇气皇冠[头] + 圣堂战甲[胸])',
+        freeBiS: '副手神盾:★荆棘壁垒·撒卡兰姆铁盾(+32% RATA) · 项链:马拉万花筒 · 靴子:蚀肉骑士 · 宝珠:★铁壁反震',
+        coreMech: '腾出盾牌位叠满60% RATA！上万护甲与75%满格挡按边际曲线折算+460全域点伤(媲美悔恨)，受击2帧高频圣光反震'
+      },
+      {
+        pri: 'shadow_assassin',
+        archetype: '⑥ 影武机关师 · 双爪寒霜/剧毒夜刃',
+        dualTitle: '无相影舞者 (主修影武65%路线B + 辅修游侠/圣教35%)',
+        pactSet: '夜刃渗透者之契 2/2 (凛冬面甲[头] + 霜影护手[手套] —— ★双爪主副手100%腾空！)',
+        classSet: '娜塔亚的暗影非难 2+1👑=3/3 (暗影鳞甲[胸] + 织网战靴[鞋])',
+        freeBiS: '主副手双爪:双《马赛克》神爪 或 蛇毒暗影爪+安姐特绿毒刃 · 项链:大君 · 腰带:维尔登戈 · 宝珠:★蚀骨毒舞/★元素超载',
+        coreMech: '头+手+胸+鞋4件即激活双满套！主副手彻底解放双持马赛克或双毒爪，享50%+十字双爪格挡与凤凰三系混沌爆'
+      },
+      {
+        pri: 'valkyrie_ranger',
+        archetype: '⑦ 朔风游侠 · 双弩净罪审判官',
+        dualTitle: '净罪审判官 (主修游侠65% + 辅修圣教/影武35%)',
+        pactSet: '净罪审判官之契 2/2 (烈焰连发手弩[主手] + 审判圣印徽[项链])',
+        classSet: '暮光猎神之羽 2+1👑=3/3 (影袭战衣[胸] + 机括扣带[腰带])',
+        freeBiS: '副手双弩:★达加隆的净罪双弩(或迪亚波罗特绿狱火弩) · 头盔:格利风之眼 · 手套:安置手 · 靴子:旅者',
+        coreMech: '脚下常驻12s审判官封印阵(吸收≤45%高频弹幕伤+14%增伤)，双弩叠满62% WPS火雷爆裂弹+100%穿刺排箭清屏'
+      },
+      {
+        pri: 'primal_druid',
+        archetype: '⑧-A 荒野古祭司 · 双手原初雷狼/雷熊守望',
+        dualTitle: '荒野雷霆守望 (主修古祭司65%路线B + 辅修苦修/苍穹35%)',
+        pactSet: '原初守望者之契 2/2 (原初雷霆戟[双手重武] + 巨兽图腾铠[胸])',
+        classSet: '荒野万兽古契 3+1👑=4/4 (苍鹿王冠[头] + 血脉圣徽[项链] + 荒野图腾带[腰带])',
+        freeBiS: '手套:卓古拉之握(偷命血咒) · 靴子:蚀肉骑士 · 副戒:乌鸦之霜 · 宝珠:★授印同心 · 随从:A5蛮卫(战吼+25%血)',
+        coreMech: '万兽4/4满套自带【12级信念破抗光环(-85%敌抗)】直接喂饱原初守望者100%雷霆链！橡木智者+兽群分摊36%伤肉度天花板'
+      },
+      {
+        pri: 'primal_druid',
+        archetype: '⑧-B 荒野古祭司 · 鲜血极地风暴法坦',
+        dualTitle: '荒野秘仪祭司 (主修古祭司65%路线A + 辅修苍穹/圣骸35%)',
+        pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手])',
+        classSet: '荒野万兽古契 3+1👑=4/4 (苍鹿王冠/墨菲斯托特绿狼头 + 血脉圣徽[项链] + 荒野图腾带[腰])',
+        freeBiS: '胸甲:《谜团》执政官甲(解锁飞图折跃!) · 手套:法拳 · 靴子:沙暴 · 副戒:乔丹 · 宝珠:冰/火刻面',
+        coreMech: '腾出胸甲位直接穿《谜团》飞图！龙卷风+火山裂双范围法术享20%法术吸血+万兽满套12级信念破抗+兽群前排抗线'
+      }
+    ];
+
+    return `
+      <div class="space-y-4 text-xs">
+        <!-- 第一板块：萌新进游戏3分钟零迷茫 5 步总纲 -->
+        <div class="p-3.5 bg-[#17130e] border border-[#7c5d2b] space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332718] pb-2">
+            <div class="text-sm font-bold text-[#ffe39c]">🧭 新玩家进游戏不迷路：3 分钟看懂《庇护所编年史》Build 构建 5 步底层逻辑</div>
+            <span class="px-2 py-0.5 mono-num text-[11px] bg-[#2a1f10] border border-[#8c6830] text-[#f5d796]">主修定动作(65%) × 辅修凑破抗或保命(35%) × 2+3+华戒双满套</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-2 text-[11px] leading-relaxed">
+            <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
+              <div class="font-bold text-amber-300 mb-1">第1步：选主修(65%)与A/B派</div>
+              <p class="text-[#b5a793]">主修决定你的<strong>武器骨架与主攻技能</strong>。升级后在【角色加点】锁定路线A或路线B（只能专精一条主攻线，选错随时用阿卡拉洗点重置，前期大胆试错！）。</p>
+            </div>
+            <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
+              <div class="font-bold text-emerald-300 mb-1">第2步：选辅修(35%)激活共鸣</div>
+              <p class="text-[#b5a793]">辅修投满 6 点觉醒<strong>双职基石</strong>，投满 16 点化境。主辅同伤害系触发<strong>【同系极化：额外穿抗+增伤】</strong>；不同系触发<strong>【异系破壁：急速+减伤+破免追击】</strong>，绝不废点！</p>
+            </div>
+            <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
+              <div class="font-bold text-sky-300 mb-1">第3步：三阶段平滑换装</div>
+              <p class="text-[#b5a793]"><strong>普通(1~35)</strong>刷女伯爵做2孔《隐秘甲/知识头/钢铁》；<strong>噩梦(36~70)</strong>做4孔《精神剑》配佣兵《眼光》；<strong>地狱(71+)</strong>刷精英拿<strong>【破免大板】</strong>敲碎怪物免疫！</p>
+            </div>
+            <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
+              <div class="font-bold text-fuchsia-300 mb-1">第4步：吃透等级差经验铁律</div>
+              <p class="text-[#b5a793]">角色与区域等级差 <strong>±5级内享100%满额经验</strong>；高出地图 10 级仅剩 5%，<strong>高出 ≥13 级直接 0% 经验</strong>！顶栏变红时请立刻往深层推图，通关D15巴尔开启<strong>⚡恐怖地带</strong>追平等级。</p>
+            </div>
+            <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
+              <div class="font-bold text-orange-300 mb-1">第5步：2+3+华戒双满套毕业</div>
+              <p class="text-[#b5a793]">戴上暗金<strong>【赫拉迪姆皇家华戒】</strong>（套装需求-1，最低2件生效），穿<strong>2件双职契约套 + (N-1)件职业主套</strong>同时点亮<strong>双满套圣环</strong>，空余槽位镶转伤宝珠或刷五幕魔神特绿(MI)！</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第二板块：全8职业10大毕业流派「2件双职契约套 + 3件主套 + 皇家华戒」零冲突速查表 -->
+        <div class="p-3.5 bg-[#12100d] border border-[#4a3b27] space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-bold text-[#ead7b7]">👑 全 8 职业 10 流派「2件双职契约套 + (N-1)件职业主套 + 皇家华戒」双满套毕业混搭速查表</div>
+            <span class="text-[11px] mono-num text-emerald-300">★ 已为你自动高亮当前出战主修【${MASTERY_DEFS[curPri]?.name || curPri}】推荐方案（注意：2件契约套仍需实穿2件，华戒将3/4/5件主套减1！）</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[880px] border-collapse text-[11px]">
+              <thead>
+                <tr class="bg-[#1b1610] text-[#d6be96] border-b border-[#3a2e20]">
+                  <th class="p-2 text-left border border-[#2a2218] w-[17%]">职业流派 &amp; 双职阶位</th>
+                  <th class="p-2 text-left border border-[#2a2218] w-[20%]">2件双职契约套 (实穿2件满套)</th>
+                  <th class="p-2 text-left border border-[#2a2218] w-[22%]">职业主套 (穿N-1件+👑华戒满套)</th>
+                  <th class="p-2 text-left border border-[#2a2218] w-[21%]">腾空核心神兵槽 &amp; 基石宝珠/随从</th>
+                  <th class="p-2 text-left border border-[#2a2218] w-[20%]">化学反应与联动爽点</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bisMatrix.map(row => {
+                  const isMine = row.pri === curPri;
+                  return `<tr class="${isMine ? 'bg-[#251d11] ring-1 ring-inset ring-amber-500/70' : 'bg-[#110f0c] hover:bg-[#191510]'} border-b border-[#241d15]">
+                    <td class="p-2 border border-[#261f16] align-top">
+                      <div class="font-bold ${isMine ? 'text-amber-300' : 'text-[#e5d2b0]'}">${isMine ? '★ ' : ''}${row.archetype}</div>
+                      <div class="text-[10px] text-[#9e8f7a] mt-0.5">${row.dualTitle}</div>
+                    </td>
+                    <td class="p-2 border border-[#261f16] align-top q-set font-semibold">${row.pactSet}</td>
+                    <td class="p-2 border border-[#261f16] align-top text-emerald-300">${row.classSet}</td>
+                    <td class="p-2 border border-[#261f16] align-top text-[#9ec5e6]">${row.freeBiS}</td>
+                    <td class="p-2 border border-[#261f16] align-top text-[#bfb19c]">${row.coreMech}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 第三板块：地狱终局深渊苦痛誓约 (WT0~WT3) 与五幕魔神特绿 (MI) 定点刷宝指南 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3.5 bg-[#141012] border border-[#5e3444] space-y-1.5">
+            <div class="font-bold text-rose-200">🔥 地狱终局进阶：四阶【地狱深渊苦痛誓约 (WT0~WT3)】不靠血牛靠机制</div>
+            <p class="text-[11px] text-[#c4b4ba] leading-relaxed">进入地狱难度后，征战石碑顶部解锁 <strong>🔥 誓约切换器</strong>：无需承受上百倍无脑血量膨胀（WT0→WT3 怪物血量仅 1.0×→2.85×），而是考验<strong>抗性溢出储备（额外 -15%~-45% 剥离）</strong>、<strong>断疗手段（撕裂伤口/剧毒抑制怪物 1.2%~2.8%/s 自愈）</strong>与<strong>四词缀双精英走位</strong>。作为回报，魔神特绿(MI)爆率最高提升至 <strong>74%</strong>、2~3LP 传奇潜能率 <strong>×2.10</strong>，且恐怖地带上限直达 <strong>Lv.99</strong>，助你冲击 Lv.93 手工橙链与 Lv.99 天梯巅峰！</p>
+          </div>
+          <div class="p-3.5 bg-[#101511] border border-[#32573a] space-y-1.5">
+            <div class="font-bold text-lime-300">☣ 五幕守关魔神定点刷宝：专属【特绿 Monster Infrequents (MI)】速查</div>
+            <p class="text-[11px] text-[#b5cab9] leading-relaxed">· <strong>第1幕 安达利尔</strong>：【安达利尔的剧毒魔刃】(100%物转毒 · 每3击爆毒雾新星) → 毒双持苦修/刺客<br/>· <strong>第2幕 督瑞尔</strong>：【督瑞尔的极寒虫壳】(+320护甲 · 无法冰冻 · +20% RATA) → 全开荒防冰冻神甲/圣教战领<br/>· <strong>第3幕 墨菲斯托</strong>：【墨菲斯托的憎恨雷狼首】(+3古祭司 · 扑击附憎恨雷链) → 雷狼/风暴古祭司<br/>· <strong>第4幕 迪亚波罗</strong>：【迪亚波罗的狱火连弩】(100%物转火 · 射击喷红电狱火束) → 双弩净罪游侠<br/>· <strong>第5幕 巴尔</strong>：【巴尔的虚空裂隙宝珠】(+3全技 · +15%法吸 · 虚空触须推条回蓝) → 司辰/苍穹/圣骸三法系</p>
+          </div>
         </div>
       </div>
     `;

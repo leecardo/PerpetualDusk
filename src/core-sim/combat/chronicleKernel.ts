@@ -428,6 +428,67 @@ export const ChronicleRuntime: any = {
   armedDeleteSlotId: null,
   armedDeleteTimer: null,
 
+  HELL_TORMENT_OATHS: [
+    { tier: 0, id: 'wt0', short: '标准地狱', badge: '🔥 誓约:标准', pillCls: 'bg-stone-900 hover:bg-stone-800 border-stone-600/70 text-stone-200', hpMult: 1.0, dmgMult: 1.0, resStrip: 0, leechMult: 0.45, affixCount: 3, speedBonus: 1.0, regenPctPerSec: 0, miBonusMult: 1.0, lpBonusMult: 1.0, wsBonusMult: 1.0, xpBonusMult: 1.0, tzCap: 96, doubleElite: false, desc: '标准地狱终局基准：3词缀精锐 · -100%全抗惩罚 · 吸血效能45% · 恐怖地带上限Lv.96' },
+    { tier: 1, id: 'wt1', short: '苦痛I', badge: '🔥 誓约:苦痛I', pillCls: 'bg-orange-950/85 hover:bg-orange-900 border-orange-500/75 text-orange-200', hpMult: 1.45, dmgMult: 1.15, resStrip: 15, leechMult: 0.38, affixCount: 3, speedBonus: 1.08, regenPctPerSec: 1.2, miBonusMult: 1.25, lpBonusMult: 1.30, wsBonusMult: 1.25, xpBonusMult: 1.20, tzCap: 97, doubleElite: false, desc: '额外-15%抗性剥离 · 怪物攻速+8%与1.2%/s自愈(撕裂/剧毒可断疗) · 特绿MI率×1.25 · LP潜能×1.30 · 经验×1.20 · TZ上限Lv.97' },
+    { tier: 2, id: 'wt2', short: '苦痛II', badge: '🔥 誓约:苦痛II', pillCls: 'bg-red-950/85 hover:bg-red-900 border-red-500/75 text-red-200', hpMult: 2.05, dmgMult: 1.30, resStrip: 30, leechMult: 0.32, affixCount: 4, speedBonus: 1.14, regenPctPerSec: 2.0, miBonusMult: 1.50, lpBonusMult: 1.65, wsBonusMult: 1.50, xpBonusMult: 1.40, tzCap: 98, doubleElite: false, desc: '★四词缀高危精锐 · 额外-30%抗性剥离 · 吸血32% · 2.0%/s自愈 · 特绿MI率×1.50 · LP潜能×1.65 · 世界石×1.50 · 经验×1.40 · TZ上限Lv.98' },
+    { tier: 3, id: 'wt3', short: '绝望III', badge: '☠ 誓约:绝望III', pillCls: 'bg-fuchsia-950/90 hover:bg-fuchsia-900 border-fuchsia-400/80 text-fuchsia-200', hpMult: 2.85, dmgMult: 1.48, resStrip: 45, leechMult: 0.26, affixCount: 4, speedBonus: 1.20, regenPctPerSec: 2.8, miBonusMult: 1.85, lpBonusMult: 2.10, wsBonusMult: 2.00, xpBonusMult: 1.65, tzCap: 99, doubleElite: true, desc: '★四词缀双精英护卫 · 额外-45%抗性剥离(硬核考验抗性溢出!) · 吸血26% · 2.8%/s自愈 · 特绿MI率×1.85 · 2~3LP潜能×2.10 · 经验×1.65 · TZ上限Lv.99' }
+  ],
+
+  getActiveHellTormentSpec(slotArg = null) {
+    const s = slotArg || this.getActiveSlot();
+    if (!s || (s.difficulty || 'normal') !== 'hell') return this.HELL_TORMENT_OATHS[0];
+    const t = Math.max(0, Math.min(3, Number(s.hellTormentTier || 0)));
+    return this.HELL_TORMENT_OATHS[t] || this.HELL_TORMENT_OATHS[0];
+  },
+
+  cycleHellTormentTier() {
+    const sl = this.getActiveSlot();
+    if (!sl) return;
+    if ((sl.difficulty || 'normal') !== 'hell') {
+      showToast('🔒【地狱深渊誓约】仅在晋升至【地狱难度】后方可缔结！', 'warn');
+      return;
+    }
+    const nextTier = ((Number(sl.hellTormentTier || 0)) + 1) % this.HELL_TORMENT_OATHS.length;
+    sl.hellTormentTier = nextTier;
+    const spec = this.HELL_TORMENT_OATHS[nextTier];
+    spawnWaveForCurrentNode();
+    this.syncLedgerScopesAndSave();
+    pushLog(`🔥【地狱深渊誓约切换】已缔结【${spec.short}】(${spec.desc})！`, 'q-corrupt font-bold');
+    showToast(`${spec.badge}：${spec.desc}`, nextTier >= 2 ? 'gold' : 'info');
+    renderAll();
+  },
+
+  isTerrorZoneUnlockedForSlot(slotArg = null) {
+    const s = slotArg || this.getActiveSlot();
+    if (!s) return false;
+    const diffId = s.difficulty || 'normal';
+    const isPure = (s.seasonId || 'standard').startsWith('pioneer') || s.startMode === 'pure_zero_legacy_lv1' || s.startMode === 'lv1_pioneer';
+    return Boolean((s.clearedDifficulties || []).includes(diffId) || (!isPure && diffId === 'hell' && (s.level || 85) >= 85));
+  },
+
+  resolveSlotEffectiveNodeLevel(slotArg = null) {
+    const s = slotArg || this.getActiveSlot();
+    if (!s) return { baseLvl: 1, effMlvl: 1, isTz: false, tzUnlocked: false, act: 1, depth: 0 };
+    const diffSpec = ensureSlotDifficultyFields(s);
+    const hellOath = this.getActiveHellTormentSpec(s);
+    const wpInfo = ensureSlotWaypointFields(s);
+    let node = null;
+    if (wpInfo.mode === 'waypoint') {
+      node = this.buildVirtualWaypointNode(s);
+    } else if (Array.isArray(s.dagNodes) && s.dagNodes.length > 0) {
+      node = s.dagNodes.find(n => n.nodeId === s.currentNodeId) || s.dagNodes[0];
+    }
+    const act = (node && node.act) || 1;
+    const depth = (node && node.depth) || 0;
+    const baseLvl = (node && node.lvl) || Math.max(1, diffSpec.lvlBase + Math.max(1, depth) * diffSpec.lvlStep);
+    const tzUnlocked = this.isTerrorZoneUnlockedForSlot(s);
+    const isTz = Boolean(tzUnlocked && depth > 0 && (act === this.activeTerrorAct || (node && (node.type === 'tz' || node.type === 'relic'))));
+    const tzCap = diffSpec.id === 'hell' ? (hellOath.tzCap || 96) : (diffSpec.id === 'nightmare' ? 71 : 45);
+    const effMlvl = isTz ? Math.min(tzCap, Math.max(baseLvl, (s.level || 1) + 2)) : baseLvl;
+    return { baseLvl, effMlvl, isTz, tzUnlocked, act, depth };
+  },
+
   cyclePlayersDifficulty() {
     const order = [1, 3, 5, 8];
     const nextPp = order[(order.indexOf(Game.playersCount || 1) + 1) % order.length];
@@ -442,6 +503,10 @@ export const ChronicleRuntime: any = {
   },
 
   rotateTerrorZoneAct(manual = true) {
+    if (manual && !this.isTerrorZoneUnlockedForSlot()) {
+      showToast('🔒 需先击败当前难度 D15【毁灭之王·巴尔】通关本难度后，方可解锁恐怖地带动态追级！', 'warn');
+      return;
+    }
     this.activeTerrorAct = (this.activeTerrorAct % 5) + 1;
     this.lastTzRotateTick = Game.combat ? Game.combat.tick : 0;
     const actNames = { 1: '第一幕·修女埋骨地', 2: '第二幕·鲁高因古墓', 3: '第三幕·库拉斯特神庙', 4: '第四幕·混沌避难所', 5: '第五幕·世界之石要塞' };
@@ -932,12 +997,16 @@ export const ChronicleRuntime: any = {
     if (!this.initialized) return;
     const sl = this.getActiveSlot();
     const dm = this.getDeliriumMetrics();
-    // 三难度抗性惩罚阶梯 + 安雅救援抗性卷轴永久赐福 (+10%/难度，最高+30%全抗)
+    // 三难度抗性惩罚阶梯 + 地狱深渊苦痛誓约剥离 + 安雅救援抗性卷轴永久赐福 (+10%/难度，最高+30%全抗)
     const diffSpec = ensureSlotDifficultyFields(sl);
+    const hellOath = this.getActiveHellTormentSpec(sl);
     const qr = ensureSlotQuestRewards(sl);
-    st.difficulty_res_penalty = diffSpec.resPenalty;
+    st.difficulty_res_penalty = diffSpec.resPenalty + (hellOath.resStrip || 0);
+    st.hell_torment_tier = hellOath.tier || 0;
+    st.hell_torment_res_strip = hellOath.resStrip || 0;
+    st.leech_effectiveness_mult = diffSpec.id === 'hell' ? hellOath.leechMult : (diffSpec.id === 'nightmare' ? 0.70 : 1.0);
     st.anya_all_res = qr.anyaAllRes || 0;
-    const diffResDelta = diffSpec.resOffsetFromHellBase + (qr.anyaAllRes || 0) - Math.round(dm.abyssalStrip * (diffSpec.id === 'normal' ? 0.35 : diffSpec.id === 'nightmare' ? 0.7 : 1.0));
+    const diffResDelta = diffSpec.resOffsetFromHellBase + (qr.anyaAllRes || 0) - (hellOath.resStrip || 0) - Math.round(dm.abyssalStrip * (diffSpec.id === 'normal' ? 0.35 : diffSpec.id === 'nightmare' ? 0.7 : 1.0));
     st.lightning_resist += diffResDelta;
     st.fire_resist += diffResDelta;
     st.cold_resist += diffResDelta;
@@ -1045,6 +1114,15 @@ export const ChronicleRuntime: any = {
     if (!sl) return;
     if (Game.combat && Game.combat.tick - (this.lastTzRotateTick || 0) >= 4500) {
       this.rotateTerrorZoneAct(false);
+    }
+    const hellOathNow = this.getActiveHellTormentSpec(sl);
+    if (hellOathNow.regenPctPerSec > 0 && Game.combat && Game.combat.tick % 25 === 0 && aliveEnemies && aliveEnemies.length > 0) {
+      for (const em of aliveEnemies) {
+        const antiHealActive = (em.openWoundsTicks || 0) > 0 || (em.poisonTicks || 0) > 0;
+        if (em.hp > 0 && em.hp < em.maxHp && !antiHealActive) {
+          em.hp = Math.min(em.maxHp, em.hp + Math.max(15, Math.round(em.maxHp * (hellOathNow.regenPctPerSec / 100))));
+        }
+      }
     }
     const pScale = calcHeroLevelDamageScale(sl.level || heroStats.heroLevel || 85);
     const c = Game.combat;
@@ -2513,15 +2591,31 @@ export const ChronicleRuntime: any = {
   },
 
   calcLevelXpEfficiency(cLvl, mLvl) {
-    const diff = (cLvl || 1) - (mLvl || 1);
+    const heroL = Math.max(1, cLvl || 1);
+    const mobL = Math.max(1, mLvl || 1);
+    const diff = heroL - mobL;
     let diffMult = 1.0;
     if (diff > 5) {
-      // 角色等级高于怪物 >5 级时按暗黑2机制逐步衰减，驱动跨难度推进与恐怖地带刷图
-      diffMult = Math.max(0.06, 1 - (diff - 5) * 0.08);
-    } else if (diff < -7) {
-      diffMult = Math.max(0.15, 1 - (Math.abs(diff) - 7) * 0.07);
+      // v66 严格还原暗黑2 (1.10+/D2R) 高等级刷低级图悬崖衰减表：超过怪物 13 级及以上直接归零 (0% 经验)，彻底杜绝低级图挂机秒升级！
+      const OVER_CLIFF = { 6: 0.81, 7: 0.62, 8: 0.43, 9: 0.24, 10: 0.05, 11: 0.02, 12: 0.01 };
+      diffMult = OVER_CLIFF[diff] ?? 0;
+    } else if (diff < -5) {
+      const gap = -diff;
+      if (heroL < 25) {
+        const UNDER_LOW = { 6: 0.68, 7: 0.36, 8: 0.15, 9: 0.07 };
+        diffMult = UNDER_LOW[gap] ?? 0.02;
+      } else {
+        const UNDER_HIGH = { 6: 0.88, 7: 0.75, 8: 0.58, 9: 0.40, 10: 0.24 };
+        diffMult = UNDER_HIGH[gap] ?? Math.max(0.05, 0.24 * Math.pow(0.75, gap - 10));
+      }
     }
-    const highLvlMult = cLvl >= 85 ? Math.max(0.16, Math.pow(0.88, cLvl - 84)) : 1.0;
+    if (diffMult <= 0) return 0;
+    let highLvlMult = 1.0;
+    if (heroL >= 85) {
+      highLvlMult = Math.max(0.04, 0.68 * Math.pow(0.84, heroL - 84));
+    } else if (heroL >= 75) {
+      highLvlMult = Math.pow(0.96, heroL - 74);
+    }
     return diffMult * highLvlMult;
   },
 
@@ -2533,12 +2627,16 @@ export const ChronicleRuntime: any = {
     if (sl.level >= 99) return;
 
     const mLvl = enemy.lvl || node?.lvl || sl.level;
+    const effPenalty = this.calcLevelXpEfficiency(sl.level, mLvl);
+    if (effPenalty <= 0) return;
     const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.50;
     const baseXp = 24 + Math.pow(Math.max(1, mLvl), 1.52) * 2.1;
     const rankMult = enemy.isBoss ? 5.2 : (enemy.isElite ? 2.8 : 1.0);
-    const effPenalty = this.calcLevelXpEfficiency(sl.level, mLvl);
-    let gain = Math.max(1, Math.round(baseXp * rankMult * ppXpMult * effPenalty));
-    const isTzNode = Boolean(enemy.isTerrorized) || (node && ((node.act || 1) === this.activeTerrorAct || node.type === 'tz'));
+    const hellOath = this.getActiveHellTormentSpec(sl);
+    let gain = Math.round(baseXp * rankMult * ppXpMult * effPenalty * (hellOath.xpBonusMult || 1.0));
+    if (gain <= 0) return;
+    const tzUnlocked = this.isTerrorZoneUnlockedForSlot(sl);
+    const isTzNode = tzUnlocked && (Boolean(enemy.isTerrorized) || (node && ((node.act || 1) === this.activeTerrorAct || node.type === 'tz')));
     if (isTzNode) gain = Math.round(gain * 1.45);
     // 毁灭小护身符经验加成 + 15层深渊连斩经验加成 (+2.5% / 层)
     if (typeof Stage6Runtime !== 'undefined' && Stage6Runtime.placedCharms.some(c => (c.charm && c.charm.uniqueGroup === 'anni') || c.uniqueGroup === 'anni')) {
@@ -2758,6 +2856,7 @@ export const ChronicleRuntime: any = {
       startMode: normalizedMode,
       realm,
       seasonId,
+      hellTormentTier: 0,
       charBuild: isPioneer
         ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 }
         : null,
