@@ -811,23 +811,25 @@
         </button>
       </div>
 
-      <!-- 视觉重心：末世废墟剧场舞台（剔除冗余提示文字，仅留画面与简洁微控） -->
+      <!-- 视觉重心：末世废墟剧场舞台（纯文字哥特态自动收起动画画布并原位展开英雄/佣兵/怪物详单，保留底栏腰带与佣兵快切） -->
       <div id="visualStageWrapper" class="d2-card p-3 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="stageTierBadge" class="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num" title="按快捷键 G 可切换 HD-2D / FC 8-Bit / 纯文字">HD-2D 剧场</span>
-            <span id="stageMasteryKitBadge" class="px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">苍穹司祭</span>
-            <span id="narrativeChapterBadge" class="gothic-title text-[11px] px-2 py-0.5 bg-[#201810] border border-[#5e492f] text-[#dec79e]">序章 · 罗格营地</span>
+        <div id="graphicalStageCanvasBlock" class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="stageTierBadge" class="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num" title="按快捷键 G 可切换 HD-2D / FC 8-Bit / 纯文字">HD-2D 剧场</span>
+              <span id="stageMasteryKitBadge" class="px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">苍穹司祭</span>
+              <span id="narrativeChapterBadge" class="gothic-title text-[11px] px-2 py-0.5 bg-[#201810] border border-[#5e492f] text-[#dec79e]">序章 · 罗格营地</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnToggleHd2dSpriteStyle" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]" title="切换「暗黑冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
+              <button id="btnToggleCultGrade" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换 ACES 冷铁暗调与余烬原色">🎨 冷铁色调</button>
+              <button id="btnPreviewLootBeams" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]" title="试演暗金/绿装/高号符文通天光柱">✦ 光柱</button>
+              <span id="stageTelemetry" class="hidden sm:inline text-[11px] mono-num text-[#8f7c5e]">60fps</span>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btnToggleHd2dSpriteStyle" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]" title="切换「暗黑冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
-            <button id="btnToggleCultGrade" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换 ACES 冷铁暗调与余烬原色">🎨 冷铁色调</button>
-            <button id="btnPreviewLootBeams" type="button" class="ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]" title="试演暗金/绿装/高号符文通天光柱">✦ 光柱</button>
-            <span id="stageTelemetry" class="hidden sm:inline text-[11px] mono-num text-[#8f7c5e]">60fps</span>
+          <div class="w-full overflow-hidden border border-[#2b241d] bg-[#070605]">
+            <canvas id="stageRenderCanvas" class="w-full h-64 sm:h-72 block"></canvas>
           </div>
-        </div>
-        <div class="w-full overflow-hidden border border-[#2b241d] bg-[#070605]">
-          <canvas id="stageRenderCanvas" class="w-full h-64 sm:h-72 block"></canvas>
         </div>
         <!-- 隐藏保留叙事打字机与主题徽标节点（供章节切换与脚本零报错驱动） -->
         <div id="narrativeStageBanner" class="hidden px-2.5 py-1 bg-[#14110e] border border-[#3a2e20] text-[11px] text-[#c7b79e] flex items-center justify-between gap-2">
@@ -882,6 +884,42 @@
 
         <!-- v48：主战场一键展开契约佣兵总控条（无需翻找折叠日志，直接改签四幕佣兵、切光环姿态、买活或点检佣兵装备） -->
         <div id="compactMercQuickDrawer" class="hidden pt-2 border-t border-[#2b241c] text-xs mono-num"></div>
+      </div>
+
+      <!-- v52：战术帧动作详单、佣兵面板、怪物抗性词缀与战斗日志（纯文字哥特态自动展开作为主视窗；8-Bit/HD-2D 有动画默认收起） -->
+      <div id="battleDetailsDrawer" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左：友方双核帧动作详单 -->
+        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between border-b border-stone-800 pb-1.5">
+              <span id="friendlyPanelHeaderTitle" class="gothic-title text-xs font-bold text-amber-200">先驱与随从帧级状态</span>
+              <span id="tickCounterBadge" class="text-[11px] mono-num text-stone-400">Tick #0 (0.0s)</span>
+            </div>
+            <div id="heroBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
+            <div id="mercBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- 右：怪物抗性词缀明细与战斗掉落日志 -->
+        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-1.5 mb-2">
+              <div>
+                <h3 id="currentZoneTitle" class="gothic-title text-xs font-bold text-amber-200">当前区域</h3>
+                <p id="currentZoneMod" class="text-[11px] text-[#a59884]"></p>
+              </div>
+            </div>
+            <div id="enemiesContainer" class="space-y-2"></div>
+          </div>
+
+          <div class="pt-2 border-t border-stone-800">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+              <span class="text-xs font-semibold text-stone-300">战斗与高价值掉落日志</span>
+              <button id="btnClearLog" type="button" class="text-[11px] text-stone-400 hover:text-stone-200">清空日志</button>
+            </div>
+            <div id="combatLogList" class="h-40 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num"></div>
+          </div>
+        </div>
       </div>
 
       <!-- 双轨征战石碑：方案 B【古路点直传速刷（12大五幕地标） + 15层深渊连斩远征】 -->
@@ -959,41 +997,6 @@
         </div>
       </div>
 
-      <!-- 默认收起的战术帧动作详单、怪物抗性面板与战斗掉落日志（点击舞台底栏【详单与日志 ▾】随时展开） -->
-      <div id="battleDetailsDrawer" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 左：友方双核帧动作详单 -->
-        <div class="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between border-b border-stone-800 pb-1.5">
-              <span id="friendlyPanelHeaderTitle" class="gothic-title text-xs font-bold text-amber-200">先驱与随从帧级状态</span>
-              <span id="tickCounterBadge" class="text-[11px] mono-num text-stone-400">Tick #0 (0.0s)</span>
-            </div>
-            <div id="heroBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
-            <div id="mercBattleCard" class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2"></div>
-          </div>
-        </div>
-
-        <!-- 右：怪物抗性词缀明细与战斗掉落日志 -->
-        <div class="lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
-          <div>
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-1.5 mb-2">
-              <div>
-                <h3 id="currentZoneTitle" class="gothic-title text-xs font-bold text-amber-200">当前区域</h3>
-                <p id="currentZoneMod" class="text-[11px] text-[#a59884]"></p>
-              </div>
-            </div>
-            <div id="enemiesContainer" class="space-y-2"></div>
-          </div>
-
-          <div class="pt-2 border-t border-stone-800">
-            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-              <span class="text-xs font-semibold text-stone-300">战斗与高价值掉落日志</span>
-              <button id="btnClearLog" type="button" class="text-[11px] text-stone-400 hover:text-stone-200">清空日志</button>
-            </div>
-            <div id="combatLogList" class="h-40 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num"></div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- ==================== TAB 2: 行囊与原地赫拉迪姆铁匠台（二合一零跳转） ==================== -->
@@ -1800,7 +1803,7 @@
       colossus_blade: { id: 'colossus_blade', name: '巨神之刃 (6孔死亡呼吸重剑)', slot: 'weapon', subType: 'sword', qlvl: 85, magicLvl: 0, baseDamage: [58, 136], wsm: 5, maxSoc: 6, canEth: true },
       hunter_bow: { id: 'hunter_bow', name: '猎人之弓 (开荒轻弓)', slot: 'weapon', subType: 'bow', qlvl: 4, magicLvl: 0, baseDamage: [4, 14], wsm: -10, maxSoc: 3, canEth: false },
       quilted_armor: { id: 'quilted_armor', name: '绗缝皮甲 (2孔隐秘开荒轻甲)', slot: 'armor', subType: 'body_armor', qlvl: 3, magicLvl: 0, baseDef: [22, 36], maxSoc: 2, canEth: true },
-      light_gauntlets: { id: 'light_gauntlets', name: '轻型铁手套 (法系护手)', slot: 'gloves', subType: 'gloves', qlvl: 35, magicLvl: 0, baseDef: [28, 42], maxSoc: 0, canEth: true },
+      light_gauntlets: { id: 'light_gauntlets', name: '轻型铁手套 (法系开荒护手)', slot: 'gloves', subType: 'gloves', qlvl: 20, magicLvl: 0, baseDef: [18, 28], maxSoc: 0, canEth: true },
       vampirebone_gloves: { id: 'vampirebone_gloves', name: '吸血鬼骸骨手套 (攻速/鲜血护手)', slot: 'gloves', subType: 'gloves', qlvl: 76, magicLvl: 0, baseDef: [56, 65], maxSoc: 0, canEth: true },
       battle_boots: { id: 'battle_boots', name: '战场之靴 (寻魔战靴)', slot: 'boots', subType: 'boots', qlvl: 52, magicLvl: 0, baseDef: [39, 47], maxSoc: 0, canEth: true },
       myrmidon_greaves: { id: 'myrmidon_greaves', name: '极速战神胫甲 (压碎重靴)', slot: 'boots', subType: 'boots', qlvl: 78, magicLvl: 0, baseDef: [62, 71], maxSoc: 0, canEth: true },
@@ -1819,7 +1822,34 @@
       shrunken_head: { id: 'shrunken_head', name: '干瘪祭祀颅 (开荒死灵/秘术魂匣)', slot: 'shield', subType: 'totem', qlvl: 14, magicLvl: 4, baseDef: [15, 28], maxSoc: 2, canEth: false },
       hunting_quiver: { id: 'hunting_quiver', name: '游骑兵猎箭袋 (开荒穿刺箭筒)', slot: 'shield', subType: 'quiver', qlvl: 18, magicLvl: 4, baseDef: [16, 30], maxSoc: 2, canEth: false },
       round_shield: { id: 'round_shield', name: '圆型盾 (噩梦中坚护盾)', slot: 'shield', subType: 'shield', qlvl: 41, magicLvl: 0, baseDef: [72, 96], maxSoc: 2, canEth: true },
-      grim_shield: { id: 'grim_shield', name: '冷酷之盾 (扩展高防骨盾)', slot: 'shield', subType: 'shield', qlvl: 46, magicLvl: 0, baseDef: [95, 138], maxSoc: 2, canEth: true }
+      grim_shield: { id: 'grim_shield', name: '冷酷之盾 (扩展高防骨盾)', slot: 'shield', subType: 'shield', qlvl: 46, magicLvl: 0, baseDef: [95, 138], maxSoc: 2, canEth: true },
+      // v52：补全头盔/头环/兽盔、战靴、腰带、护手、胸甲、随从三件套及武器副手完整「普通 → 扩展 → 精华」三阶底材阶梯（共 79 种）
+      skull_cap: { id: 'skull_cap', name: '骷髅帽 (2孔知识开荒法帽)', slot: 'helm', subType: 'helm', qlvl: 6, magicLvl: 0, baseDef: [11, 18], maxSoc: 2, canEth: true },
+      wolf_head: { id: 'wolf_head', name: '狼头 (2孔开荒德鲁伊兽首)', slot: 'helm', subType: 'helm', qlvl: 14, magicLvl: 0, baseDef: [14, 25], maxSoc: 2, canEth: false },
+      circlet_base: { id: 'circlet_base', name: '头环 (开荒施法轻冠)', slot: 'helm', subType: 'circlet', qlvl: 18, magicLvl: 3, baseDef: [20, 30], maxSoc: 2, canEth: false },
+      alpha_helm: { id: 'alpha_helm', name: '阿尔法兽盔 (噩梦3孔德鲁伊狼头)', slot: 'helm', subType: 'helm', qlvl: 46, magicLvl: 4, baseDef: [52, 68], maxSoc: 3, canEth: false },
+      tiara_base: { id: 'tiara_base', name: '三重冠 (噩梦3孔高阶头环)', slot: 'helm', subType: 'circlet', qlvl: 52, magicLvl: 13, baseDef: [40, 50], maxSoc: 3, canEth: false },
+      heavy_boots: { id: 'heavy_boots', name: '重靴 (开荒疾行战靴)', slot: 'boots', subType: 'boots', qlvl: 7, magicLvl: 0, baseDef: [8, 14], maxSoc: 0, canEth: true },
+      plated_belt: { id: 'plated_belt', name: '扣带 (开荒重装腰带)', slot: 'belt_eq', subType: 'belt', qlvl: 10, magicLvl: 0, baseDef: [12, 20], maxSoc: 0, canEth: true },
+      sharkskin_gloves: { id: 'sharkskin_gloves', name: '鲨皮手套 (噩梦攻速护手)', slot: 'gloves', subType: 'gloves', qlvl: 45, magicLvl: 0, baseDef: [36, 48], maxSoc: 0, canEth: true },
+      breast_plate: { id: 'breast_plate', name: '胸甲 (3孔背信/谜团开荒甲)', slot: 'armor', subType: 'body_armor', qlvl: 16, magicLvl: 0, baseDef: [65, 78], maxSoc: 3, canEth: true },
+      mage_plate: { id: 'mage_plate', name: '法师铠甲 (3孔噩梦扩展轻甲)', slot: 'armor', subType: 'body_armor', qlvl: 55, magicLvl: 0, baseDef: [225, 261], maxSoc: 3, canEth: true },
+      voulge_merc: { id: 'voulge_merc', name: '钩镰枪 (4孔开荒眼光长柄)', slot: 'merc_weapon', subType: 'polearm', qlvl: 12, magicLvl: 0, baseDamage: [10, 34], wsm: 0, maxSoc: 4, canEth: true },
+      full_helm_merc: { id: 'full_helm_merc', name: '全罩铁盔 (开荒随从护盔)', slot: 'merc_helm', subType: 'merc_helm', qlvl: 13, magicLvl: 0, baseDef: [26, 36], maxSoc: 1, canEth: true },
+      chain_mail_merc: { id: 'chain_mail_merc', name: '锁子重甲 (3孔开荒随从重甲)', slot: 'merc_armor', subType: 'merc_armor', qlvl: 14, magicLvl: 0, baseDef: [72, 96], maxSoc: 3, canEth: true },
+      bec_de_corbin_merc: { id: 'bec_de_corbin_merc', name: '战戟 (4孔噩梦米山长柄)', slot: 'merc_weapon', subType: 'polearm', qlvl: 48, magicLvl: 0, baseDamage: [24, 92], wsm: -10, maxSoc: 4, canEth: true },
+      lance_merc: { id: 'lance_merc', name: '长枪 (6孔噩梦重型长矛)', slot: 'merc_weapon', subType: 'spear', qlvl: 52, magicLvl: 0, baseDamage: [27, 114], wsm: 20, maxSoc: 6, canEth: true },
+      death_mask_merc: { id: 'death_mask_merc', name: '死亡面具 (噩梦随从面甲)', slot: 'merc_helm', subType: 'merc_helm', qlvl: 48, magicLvl: 0, baseDef: [68, 92], maxSoc: 1, canEth: true },
+      templar_coat_merc: { id: 'templar_coat_merc', name: '圣堂战袍 (4孔噩梦随从重甲)', slot: 'merc_armor', subType: 'merc_armor', qlvl: 50, magicLvl: 0, baseDef: [252, 298], maxSoc: 4, canEth: true },
+      wrist_blade: { id: 'wrist_blade', name: '腕刃 (开荒刺客双爪)', slot: 'weapon', subType: 'sword', qlvl: 10, magicLvl: 0, baseDamage: [7, 16], wsm: -10, maxSoc: 2, canEth: true },
+      jared_stone: { id: 'jared_stone', name: '贾里德之石 (开荒元素法球)', slot: 'weapon', subType: 'orb', qlvl: 14, magicLvl: 2, baseDamage: [8, 20], maxSoc: 2, canEth: true },
+      razor_bow: { id: 'razor_bow', name: '剃刀之弓 (4孔噩梦极速弓)', slot: 'weapon', subType: 'bow', qlvl: 44, magicLvl: 0, baseDamage: [16, 52], wsm: -10, maxSoc: 4, canEth: false },
+      razor_quiver: { id: 'razor_quiver', name: '锐翎猎箭筒 (3孔噩梦穿刺箭袋)', slot: 'shield', subType: 'quiver', qlvl: 45, magicLvl: 6, baseDef: [30, 48], maxSoc: 3, canEth: false },
+      dimensional_blade: { id: 'dimensional_blade', name: '次元之刃 (5孔噩梦扩展水晶剑)', slot: 'weapon', subType: 'sword', qlvl: 45, magicLvl: 0, baseDamage: [13, 34], wsm: 0, maxSoc: 5, canEth: true },
+      knout: { id: 'knout', name: '铁皮鞭 (4孔噩梦扩展连枷)', slot: 'weapon', subType: 'mace', qlvl: 46, magicLvl: 0, baseDamage: [14, 42], wsm: -10, maxSoc: 4, canEth: true },
+      cantor_trophy: { id: 'cantor_trophy', name: '咏唱者印记 (噩梦死灵/秘术魂匣)', slot: 'shield', subType: 'totem', qlvl: 47, magicLvl: 8, baseDef: [42, 64], maxSoc: 2, canEth: false },
+      greater_talons: { id: 'greater_talons', name: '巨鹰爪 (3孔噩梦刺客快爪)', slot: 'weapon', subType: 'sword', qlvl: 50, magicLvl: 0, baseDamage: [21, 37], wsm: -20, maxSoc: 3, canEth: true },
+      royal_shield: { id: 'royal_shield', name: '皇家圣盾 (4孔噩梦高抗圣盾)', slot: 'shield', subType: 'shield', qlvl: 52, magicLvl: 0, baseDef: [142, 168], maxSoc: 4, canEth: true }
     };
 
     const RUNES = [
@@ -3266,6 +3296,8 @@
       const auto = [];
       if (base.id === 'zakarum_shield') {
         auto.push({ stat: 'all_resistances', value: randInt(30, 45), source: 'base_implicit' });
+      } else if (base.id === 'royal_shield') {
+        auto.push({ stat: 'all_resistances', value: randInt(22, 36), source: 'base_implicit' });
       } else if (base.id === 'heraldic_shield') {
         auto.push({ stat: 'all_resistances', value: randInt(12, 26), source: 'base_implicit' });
       } else if (base.subType === 'quiver') {
@@ -3278,8 +3310,8 @@
         }
       } else if (base.subType === 'orb' && Math.random() < 0.65) {
         auto.push({ stat: Math.random() < 0.5 ? 'max_mana' : 'arcane_overclock_pct', value: Math.random() < 0.5 ? randInt(18, 45) : randInt(10, 20), source: 'base_implicit' });
-      } else if ((base.id === 'sky_spirit' || base.id === 'totemic_antler_pelt') && Math.random() < 0.7) {
-        auto.push({ stat: 'max_life', value: randInt(22, 48), source: 'base_implicit' });
+      } else if ((base.id === 'wolf_head' || base.id === 'alpha_helm' || base.id === 'sky_spirit' || base.id === 'totemic_antler_pelt') && Math.random() < 0.7) {
+        auto.push({ stat: 'max_life', value: base.qlvl >= 70 ? randInt(24, 48) : randInt(12, 26), source: 'base_implicit' });
       }
       return auto;
     }
@@ -4244,7 +4276,7 @@
         gearReqLvl = Math.min(71, Math.max(18, Math.round(((sDef?.qlvl) || base.qlvl || 35) * 0.78)));
       } else if (item.quality === 'crafted') {
         const hasPlus2 = (item.modifiers || []).some(m => m.stat === 'all_skills' && m.value >= 2);
-        gearReqLvl = hasPlus2 ? 89 : Math.min(72, Math.max(24, Math.round((item.ilvl || 50) * 0.68)));
+        gearReqLvl = hasPlus2 ? (base.slot === 'amulet' ? 89 : 76) : Math.min(72, Math.max(12, Math.round((item.ilvl || 50) * 0.68)));
       } else {
         const effQ = Math.min(item.ilvl || 12, base.qlvl || 12);
         gearReqLvl = effQ <= 20 ? Math.max(1, Math.floor(effQ * 0.45)) : Math.min(66, Math.round(effQ * 0.64));
@@ -4375,55 +4407,109 @@
     }
 
     // 赫拉迪姆方块「暗金 / 亮金 / 绿装 / 手工橙装 → 精华级底材升阶表」(18# Ko + 21# Pul + 5 铁匠碎块)
-    const ELITE_BASE_UPGRADE_MAP = {
-      quilted_armor: 'archon_plate',
-      serpentskin: 'archon_plate',
-      lacquered_plate: 'sacred_armor',
-      shako_base: 'corona',
-      sky_spirit: 'totemic_antler_pelt',
-      light_gauntlets: 'vampirebone_gloves',
-      battle_boots: 'myrmidon_greaves',
-      spiderweb_sash: 'runic_belt',
-      hunter_bow: 'hydra_bow',
-      grand_matron_bow: 'hydra_bow',
-      crystal_sword: 'phase_blade',
-      flail: 'elder_feral_staff',
-      runic_talons: 'katar_phoenix_talon',
-      worldtree_fetish: 'construct_core_shield',
-      oculus_base: 'dimensional_shard',
-      oaken_wand: 'dimensional_shard',
-      kite_shield: 'monarch',
-      bone_shield: 'grim_shield',
-      heraldic_shield: 'zakarum_shield',
-      round_shield: 'monarch',
-      grim_shield: 'monarch',
-      shrunken_head: 'worldtree_fetish',
-      hunting_quiver: 'bladed_quiver'
+    // v52：统一完整的「普通 → 扩展 → 精华」两段底材升阶链（修复单次 baseUpgraded 锁死 Bug）
+    // 一阶（普通 → 扩展）：8# 拉尔 (Ral) + 10# 书尔 (Thul) + 3 铁匠碎块
+    // 二阶（扩展 → 精华）：18# 科 (Ko) + 21# 普尔 (Pul) + 5 铁匠碎块
+    const BASE_TIER_UPGRADE_CHAIN = {
+      // --- 一阶：普通级 (Normal) -> 扩展级 (Exceptional) ---
+      quilted_armor:   { to: 'serpentskin',        stage: 1 },
+      breast_plate:    { to: 'mage_plate',         stage: 1 },
+      skull_cap:       { to: 'shako_base',         stage: 1 },
+      wolf_head:       { to: 'alpha_helm',         stage: 1 },
+      circlet_base:    { to: 'tiara_base',         stage: 1 },
+      light_gauntlets: { to: 'sharkskin_gloves',   stage: 1 },
+      heavy_boots:     { to: 'battle_boots',       stage: 1 },
+      plated_belt:     { to: 'spiderweb_sash',     stage: 1 },
+      hunter_bow:      { to: 'razor_bow',          stage: 1 },
+      crystal_sword:   { to: 'dimensional_blade',  stage: 1 },
+      flail:           { to: 'knout',              stage: 1 },
+      wrist_blade:     { to: 'greater_talons',     stage: 1 },
+      jared_stone:     { to: 'oculus_base',        stage: 1 },
+      kite_shield:     { to: 'round_shield',       stage: 1 },
+      bone_shield:     { to: 'grim_shield',        stage: 1 },
+      heraldic_shield: { to: 'royal_shield',       stage: 1 },
+      shrunken_head:   { to: 'cantor_trophy',      stage: 1 },
+      hunting_quiver:  { to: 'razor_quiver',       stage: 1 },
+      voulge_merc:     { to: 'bec_de_corbin_merc', stage: 1 },
+      full_helm_merc:  { to: 'death_mask_merc',    stage: 1 },
+      chain_mail_merc: { to: 'templar_coat_merc',  stage: 1 },
+
+      // --- 二阶：扩展级 (Exceptional) -> 精华级 (Elite / 专精终阶) ---
+      serpentskin:        { to: 'archon_plate',          stage: 2 },
+      mage_plate:         { to: 'archon_plate',          stage: 2 },
+      lacquered_plate:    { to: 'sacred_armor',          stage: 2 },
+      shako_base:         { to: 'corona',                stage: 2 },
+      alpha_helm:         { to: 'sky_spirit',            stage: 2 },
+      sky_spirit:         { to: 'totemic_antler_pelt',   stage: 2 },
+      tiara_base:         { to: 'diadem',                stage: 2 },
+      sharkskin_gloves:   { to: 'vampirebone_gloves',    stage: 2 },
+      battle_boots:       { to: 'myrmidon_greaves',      stage: 2 },
+      spiderweb_sash:     { to: 'runic_belt',            stage: 2 },
+      razor_bow:          { to: 'hydra_bow',             stage: 2 },
+      grand_matron_bow:   { to: 'hydra_bow',             stage: 2 },
+      dimensional_blade:  { to: 'phase_blade',           stage: 2 },
+      knout:              { to: 'elder_feral_staff',     stage: 2 },
+      greater_talons:     { to: 'runic_talons',          stage: 2 },
+      runic_talons:       { to: 'katar_phoenix_talon',   stage: 2 },
+      oculus_base:        { to: 'dimensional_shard',     stage: 2 },
+      oaken_wand:         { to: 'dimensional_shard',     stage: 2 },
+      round_shield:       { to: 'monarch',               stage: 2 },
+      grim_shield:        { to: 'monarch',               stage: 2 },
+      royal_shield:       { to: 'zakarum_shield',        stage: 2 },
+      cantor_trophy:      { to: 'worldtree_fetish',      stage: 2 },
+      worldtree_fetish:   { to: 'construct_core_shield', stage: 2 },
+      razor_quiver:       { to: 'bladed_quiver',         stage: 2 },
+      bec_de_corbin_merc: { to: 'giant_thresher',        stage: 2 },
+      lance_merc:         { to: 'war_pike',              stage: 2 },
+      death_mask_merc:    { to: 'demonhead_merc',        stage: 2 },
+      templar_coat_merc:  { to: 'merc_archon',           stage: 2 }
     };
+    const ELITE_BASE_UPGRADE_MAP = Object.fromEntries(Object.entries(BASE_TIER_UPGRADE_CHAIN).map(([k, v]) => [k, v.to]));
+
+    function getBaseUpgradeRecipeSpec(item) {
+      if (!item || !item.identified || item.corrupted) return null;
+      if (!['unique', 'rare', 'crafted', 'set'].includes(item.quality)) return null;
+      const step = BASE_TIER_UPGRADE_CHAIN[item.baseId];
+      if (!step || !BASES[step.to]) return null;
+      const isStage1 = step.stage === 1;
+      const r1 = isStage1 ? 'rune_08_ral' : 'rune_18_ko';
+      const r2 = isStage1 ? 'rune_10_thul' : 'rune_21_pul';
+      const r1Name = isStage1 ? '8#拉尔' : '18#科';
+      const r2Name = isStage1 ? '10#书尔' : '21#普尔';
+      const shards = isStage1 ? 3 : 5;
+      const canAfford = (Game.drawer.runes[r1] || 0) >= 1 && (Game.drawer.runes[r2] || 0) >= 1 && (Game.drawer.materials.blacksmith_shard || 0) >= shards;
+      return {
+        to: step.to,
+        stage: step.stage,
+        stageTag: isStage1 ? '一阶:普通→扩展' : '二阶:扩展→精华',
+        btnLabel: isStage1 ? '晋升扩展底材' : '晋升精华底材',
+        r1, r2, r1Name, r2Name, shards, canAfford
+      };
+    }
 
     function getEligibleEliteUpgradeBaseId(item) {
-      if (!item || !item.identified || item.corrupted || item.baseUpgraded) return null;
-      if (!['unique', 'rare', 'crafted', 'set'].includes(item.quality)) return null;
-      return ELITE_BASE_UPGRADE_MAP[item.baseId] || null;
+      const spec = getBaseUpgradeRecipeSpec(item);
+      return spec ? spec.to : null;
     }
 
     function upgradeItemBaseToElite(itemUid) {
       const found = findItemAnywhere(itemUid);
       if (!found) return false;
       const item = found.item;
-      const targetBaseId = getEligibleEliteUpgradeBaseId(item);
-      if (!targetBaseId || !BASES[targetBaseId]) {
-        showToast('该装备已是精华级底材或不支持方块底材升阶', 'warn');
+      const spec = getBaseUpgradeRecipeSpec(item);
+      if (!spec || !BASES[spec.to]) {
+        showToast('该装备已达最高精华级底材或不支持方块底材升阶', 'warn');
         return false;
       }
-      if ((Game.drawer.runes.rune_18_ko || 0) < 1 || (Game.drawer.runes.rune_21_pul || 0) < 1 || (Game.drawer.materials.blacksmith_shard || 0) < 5) {
-        showToast('底材升阶材料不足：需要 18# 科 (Ko) ×1 + 21# 普尔 (Pul) ×1 + 铁匠碎块 ×5', 'error');
+      if (!spec.canAfford) {
+        showToast(`底材升阶（${spec.stageTag}）材料不足：需要 ${spec.r1Name} ×1 + ${spec.r2Name} ×1 + 铁匠碎块 ×${spec.shards}`, 'error');
         return false;
       }
+      const targetBaseId = spec.to;
       const nextBase = BASES[targetBaseId];
       // 若当前正穿在身上，先预检升阶后的力量/敏捷/等级门槛防止穿在身上卡死
       if (found.loc === 'equipped') {
-        const probe = Object.assign({}, item, { baseId: targetBaseId, ilvl: Math.max(item.ilvl || 75, nextBase.qlvl || 75), reqLvlOverride: undefined });
+        const probe = Object.assign({}, item, { baseId: targetBaseId, ilvl: Math.max(item.ilvl || 50, nextBase.qlvl || 50), reqLvlOverride: undefined });
         const chk = checkCanEquipToTarget(probe, found.slot);
         if (!chk.ok) {
           showToast(`防卡手保护：升阶为【${nextBase.name}】后需 Lv.${chk.req.reqLvl}${chk.req.reqStr ? ` / 力${chk.req.reqStr}` : ''}${chk.req.reqDex ? ` / 敏${chk.req.reqDex}` : ''}（当前未达标，请先加点或卸下再升阶）`, 'warn');
@@ -4434,30 +4520,31 @@
       const oldBaseName = BASES[item.baseId]?.name || item.baseId;
       const oldMetric = item.defense ? `防御 ${item.defense}` : (item.weaponDamage ? `伤害 ${item.weaponDamage[0]}-${item.weaponDamage[1]}` : oldBaseName);
 
-      Game.drawer.runes.rune_18_ko -= 1;
-      Game.drawer.runes.rune_21_pul -= 1;
-      Game.drawer.materials.blacksmith_shard -= 5;
+      Game.drawer.runes[spec.r1] -= 1;
+      Game.drawer.runes[spec.r2] -= 1;
+      Game.drawer.materials.blacksmith_shard -= spec.shards;
 
       item.baseId = targetBaseId;
-      item.baseUpgraded = true;
-      item.ilvl = Math.max(item.ilvl || 75, nextBase.qlvl || 75);
+      item.upgradeTierCount = (item.upgradeTierCount || 0) + 1;
+      const hasFurtherStep = Boolean(BASE_TIER_UPGRADE_CHAIN[targetBaseId]);
+      item.baseUpgraded = !hasFurtherStep;
+      item.ilvl = Math.max(item.ilvl || 45, nextBase.qlvl || 45);
       delete item.reqLvlOverride;
       delete item.rawDefRoll;
       if (nextBase.canEth === false && item.ethereal) {
-        // 还原暗黑2无形水晶剑升阶幻化之刃保留无形1.5倍底伤且天生永不磨损的传奇机制！
+        // 还原暗黑2无形水晶剑 -> 次元之刃 -> 幻化之刃保留无形1.5倍底伤且天生永不磨损的传奇机制！
         item.ethBroken = false;
       }
-      if (!item.displayName.includes('升阶')) {
-        item.displayName = `${item.displayName} [★精华升阶]`;
-      }
+      item.displayName = item.displayName.replace(/\s*\[★(?:一阶扩展|精华升阶)\]/g, '');
+      item.displayName = `${item.displayName} [${hasFurtherStep ? '★一阶扩展' : '★精华升阶'}]`;
       finalizeItemDefenseAndDamage(item);
       syncLiveVitalsToAggregatedCaps();
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
 
       const newMetric = item.defense ? `防御 ${item.defense}` : (item.weaponDamage ? `伤害 ${item.weaponDamage[0]}-${item.weaponDamage[1]}` : nextBase.name);
       SoundFx.cubeTransmute();
-      pushLog(`⬆【赫拉迪姆底材升阶】消耗 18#Ko + 21#Pul + 5碎块，将【${item.displayName}】底材从 ${oldBaseName} 晋升为精华级【${nextBase.name}】(${oldMetric} → ${newMetric})！`, 'q-unique font-bold');
-      showToast(`底材升阶大成功！${oldBaseName} → ${nextBase.name} (${oldMetric} → ${newMetric})`, 'gold');
+      pushLog(`⬆【赫拉迪姆底材升阶·${spec.stageTag}】消耗 ${spec.r1Name} + ${spec.r2Name} + ${spec.shards}碎块，将【${item.displayName}】从 ${oldBaseName} 晋升为【${nextBase.name}】(${oldMetric} → ${newMetric})！`, 'q-unique font-bold');
+      showToast(`底材升阶成功(${spec.stageTag})！${oldBaseName} → ${nextBase.name} (${oldMetric} → ${newMetric})`, 'gold');
       renderAll();
       return true;
     }
@@ -7435,7 +7522,7 @@
         const bObj = BASES[k];
         if (bObj.slot === 'amulet') return (bObj.id === 'amulet_base');
         if (bObj.slot === 'ring') return mLvl >= 68 ? true : (bObj.id === 'ring_base');
-        if (bObj.slot.startsWith('merc_') && mLvl < 24) return false;
+        if (bObj.slot.startsWith('merc_') && mLvl < 10) return false;
         return (bObj.qlvl || 10) <= maxQlvlHere;
       });
       const basePool = tierFilteredKeys.length > 0 ? tierFilteredKeys : allBaseKeys;
@@ -10001,6 +10088,9 @@
           const drw = document.getElementById('battleDetailsDrawer');
           if (!drw) return;
           const willOpen = drw.classList.contains('hidden');
+          if (typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
+            StageBridge._manualBattleDrawerOpen = willOpen;
+          }
           drw.classList.toggle('hidden', !willOpen);
           btnBattleDrawer.textContent = willOpen ? '收起详单 ▴' : '详单与日志 ▾';
           if (willOpen) {
@@ -10875,12 +10965,12 @@
         if (item && item.baseId && typeof BASES !== 'undefined' && BASES[item.baseId]) {
           const b = BASES[item.baseId];
           const bid = b.id || '';
-          if (bid === 'runic_talons' || bid === 'katar_phoenix_talon') return 'eq_katar_claw';
+          if (bid === 'wrist_blade' || bid === 'greater_talons' || bid === 'runic_talons' || bid === 'katar_phoenix_talon') return 'eq_katar_claw';
           if (b.subType === 'bow' || b.subType === 'quiver' || bid === 'titan_matriarch_jav') return 'eq_bow_jav';
           if (b.subType === 'orb' || bid === 'oaken_wand' || bid === 'elder_feral_staff') return 'eq_orb_staff';
           if (b.subType === 'polearm' || b.subType === 'spear' || b.slot === 'merc_weapon') return 'eq_polearm_axe';
           if (b.subType === 'sword' || b.subType === 'mace') return 'eq_sword_blade';
-          if (b.subType === 'circlet' || bid === 'corona' || bid === 'sky_spirit' || bid === 'totemic_antler_pelt') return 'eq_circlet_diadem';
+          if (b.subType === 'circlet' || bid === 'corona' || bid === 'wolf_head' || bid === 'alpha_helm' || bid === 'sky_spirit' || bid === 'totemic_antler_pelt') return 'eq_circlet_diadem';
           if (b.slot === 'helm' || b.slot === 'merc_helm') return 'eq_helm_shako';
           if (b.slot === 'armor' || b.slot === 'merc_armor') return 'eq_body_armor';
           if (b.slot === 'shield') return 'eq_shield_totem';
@@ -11123,8 +11213,23 @@
         };
         const btn = document.getElementById('btnCycleRenderTier');
         if (btn) btn.textContent = `视图[G]: ${names[this.tier]}`;
-        const wrap = document.getElementById('visualStageWrapper');
-        if (wrap) wrap.classList.toggle('hidden', this.tier === 'text_gothic');
+        const isPureText = this.tier === 'text_gothic';
+        const graphBlock = document.getElementById('graphicalStageCanvasBlock');
+        if (graphBlock) graphBlock.classList.toggle('hidden', isPureText);
+        const hudStrip = document.getElementById('compactBattleHudStrip');
+        if (hudStrip) {
+          hudStrip.classList.toggle('pt-1.5', !isPureText);
+          hudStrip.classList.toggle('border-t', !isPureText);
+        }
+        // v52：纯文字哥特态进入征战界面自动展开【先驱帧状态 + 随从卡 + 怪物词缀抗性 + 战斗日志】；8-Bit/HD-2D 恢复默认清爽折叠态
+        const bDrawer = document.getElementById('battleDetailsDrawer');
+        const bToggleBtn = document.getElementById('btnToggleBattleDetailsDrawer');
+        const shouldOpenDetails = isPureText ? true : Boolean(this._manualBattleDrawerOpen);
+        if (bDrawer) bDrawer.classList.toggle('hidden', !shouldOpenDetails);
+        if (bToggleBtn) {
+          bToggleBtn.textContent = shouldOpenDetails ? '收起详单 ▴' : '详单与日志 ▾';
+          bToggleBtn.classList.toggle('hidden', isPureText);
+        }
         const stBadge = document.getElementById('stageTierBadge');
         if (stBadge) stBadge.textContent = `视图: ${names[this.tier]}`;
         const pill = document.getElementById('activeThemePillBadge');
@@ -11132,6 +11237,10 @@
 
         this.resizeCanvas();
         if (typeof Game !== 'undefined') {
+          if (Game.activeTab === 'battle') {
+            if (typeof renderBattleDynamic === 'function') renderBattleDynamic();
+            if (typeof renderCombatLogs === 'function') renderCombatLogs();
+          }
           if (Game.activeTab === 'inventory' && typeof renderInventoryView === 'function') renderInventoryView();
           if (Game.activeTab === 'character' && typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.renderCharacterSheetView();
           if (Game.activeTab === 'gambit' && typeof renderGambitAndAtlasView === 'function') renderGambitAndAtlasView();
@@ -18694,30 +18803,31 @@
               </div>
 
               ${(() => {
-                const upgList = allOwned.filter(x => typeof getEligibleEliteUpgradeBaseId === 'function' && getEligibleEliteUpgradeBaseId(x.item));
+                const upgList = allOwned.filter(x => typeof getBaseUpgradeRecipeSpec === 'function' && getBaseUpgradeRecipeSpec(x.item));
+                const ralCnt = Game.drawer.runes.rune_08_ral || 0;
+                const thulCnt = Game.drawer.runes.rune_10_thul || 0;
                 const koCnt = Game.drawer.runes.rune_18_ko || 0;
                 const pulCnt = Game.drawer.runes.rune_21_pul || 0;
                 const shdCnt = Game.drawer.materials.blacksmith_shard || 0;
-                const canAffordUpg = koCnt >= 1 && pulCnt >= 1 && shdCnt >= 5;
                 return `
                   <div class="mt-3 p-4 rounded-xl bg-stone-950 border border-amber-700/50 space-y-2.5 text-xs">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="gothic-title text-sm font-bold text-amber-200">⬆ 赫拉迪姆方块 · 精华级底材升阶台（暗金 / 亮金 / 绿装 / 橙装）</span>
-                      <span class="mono-num text-[11px] ${canAffordUpg ? 'text-emerald-300' : 'text-stone-400'}">配方: 18#科(${koCnt}/1) + 21#普尔(${pulCnt}/1) + 碎块(${shdCnt}/5)</span>
+                      <span class="gothic-title text-sm font-bold text-amber-200">⬆ 赫拉迪姆方块 · 普通→扩展→精华级底材升阶台（暗金 / 亮金 / 绿装 / 橙装）</span>
+                      <span class="mono-num text-[11px] text-stone-300">一阶: 8#拉尔(${ralCnt})+10#书尔(${thulCnt})+3碎块 · 二阶: 18#科(${koCnt})+21#普尔(${pulCnt})+5碎块(余${shdCnt})</span>
                     </div>
-                    <p class="text-[11px] text-stone-400">将普通/扩展级稀有防具、盾牌与兵刃直接晋升为精华级底材（保留全部原有词缀、孔数与无形 1.5× 加成；无形水晶剑升阶幻化之刃将蜕变为永不磨损神兵）。</p>
-                    <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    <p class="text-[11px] text-stone-400">支持完整的「普通级 → 扩展级 → 精华级」两段连续升阶（保留全部原有词缀、孔数与无形 1.5× 加成；无形水晶剑升至次元之刃再升至幻化之刃将蜕变为永不磨损神兵）。</p>
+                    <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                       ${upgList.map(({ item, tag }) => {
-                        const targetBid = getEligibleEliteUpgradeBaseId(item);
-                        const nextB = BASES[targetBid];
+                        const uSpec = getBaseUpgradeRecipeSpec(item);
+                        const nextB = BASES[uSpec.to];
                         return `
                           <div class="p-2 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <span class="font-bold ${qualityCssClass(item)}">${item.displayName}${item.ethereal ? ' [无形]' : ''}</span>
-                              <span class="text-[11px] text-stone-400 ml-1">(${tag} · ${BASES[item.baseId]?.name || item.baseId} → <strong class="text-amber-300">${nextB ? nextB.name : targetBid}</strong>)</span>
+                              <span class="text-[11px] text-stone-400 ml-1">(${tag} · [${uSpec.stageTag}] ${BASES[item.baseId]?.name.split(' ')[0] || item.baseId} → <strong class="text-amber-300">${nextB ? nextB.name : uSpec.to}</strong>)</span>
                             </div>
-                            <button type="button" data-ws-upgrade-uid="${item.uid}" class="px-2.5 py-1 rounded text-[11px] font-bold ${canAffordUpg ? 'bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50' : 'bg-stone-800 border border-stone-700 text-stone-400'} transition">
-                              ⬆ 升阶至${nextB ? nextB.name : '精华底材'}
+                            <button type="button" data-ws-upgrade-uid="${item.uid}" class="px-2.5 py-1 rounded text-[11px] font-bold ${uSpec.canAfford ? 'bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50' : 'bg-stone-800 border border-stone-700 text-stone-400'} transition">
+                              ⬆ ${uSpec.btnLabel} (${uSpec.r1Name}+${uSpec.r2Name}+${uSpec.shards}块)
                             </button>
                           </div>
                         `;
@@ -18809,38 +18919,67 @@
         const craftedIlvl = Math.floor(charLvl / 2) + Math.floor(blueIlvl / 2);
         const canRollPlus2 = craftedIlvl >= 90;
         const curAmu = Game.equipped.amulet;
-        const previewCraft = this.lastCraftedBlood || this.lastCraftedAmulet;
+        const previewCraft = this.lastCraftedItem || this.lastCraftedBlood || this.lastCraftedAmulet;
         const setDuplicates = [
           ...Game.bag.filter(it => it && it.identified && it.quality === 'set' && it.setItemId && !it.locked).map(it => ({ it, locLabel: '行囊' })),
           ...Game.stash.filter(it => it && it.identified && it.quality === 'set' && it.setItemId && !it.locked).map(it => ({ it, locLabel: '大箱' }))
         ];
+        const rCnt = (id) => Game.drawer.runes[id] || 0;
 
         area.innerHTML = `
           <div class="space-y-4 text-xs">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div class="lg:col-span-7 p-4 rounded-xl bg-stone-950 border border-orange-600/60 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="gothic-title text-base font-bold q-crafted">赫拉迪姆手工橙装四系熔炉（橙链 + 鲜血戒/重腰/CB压碎手 · 支持FP洗练与LP献祭）</span>
-                  <span class="mono-num text-[11px] text-stone-300">8#Ral:${Game.drawer.runes.rune_08_ral || 0} · 12#Sol:${Game.drawer.runes.rune_12_sol || 0} · 7#Tal:${Game.drawer.runes.rune_07_tal || 0} · 9#Ort:${Game.drawer.runes.rune_09_ort || 0} · 粉尘:${Game.drawer.materials.arcane_dust}</span>
+                  <span class="gothic-title text-base font-bold q-crafted">赫拉迪姆手工橙装十部位全系熔炉（施法 / 鲜血 / 圣护三系 · 支持FP洗练、两段升阶与LP献祭）</span>
+                  <span class="mono-num text-[11px] text-stone-300">粉尘:${Game.drawer.materials.arcane_dust} · 3#Tir:${rCnt('rune_03_tir')} · 10#Thul:${rCnt('rune_10_thul')} · 5#Eth:${rCnt('rune_05_eth')} · 6#Ith:${rCnt('rune_06_ith')} · 7#Tal:${rCnt('rune_07_tal')} · 8#Ral:${rCnt('rune_08_ral')} · 9#Ort:${rCnt('rune_09_ort')} · 11#Amn:${rCnt('rune_11_amn')} · 12#Sol:${rCnt('rune_12_sol')}</span>
                 </div>
                 <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-1 mono-num text-[11px] text-stone-300">
-                  <div>· <strong class="q-crafted">施法者项链</strong> (8# Ral + 12粉尘)：craftedIlvl = <span class="${canRollPlus2 ? 'text-amber-300' : 'text-orange-400'} font-bold">${craftedIlvl} ${canRollPlus2 ? '(★≥90 解锁 +2全技 2/20 神链)' : '(升至Lv.93解锁+2全技)'}</span> · 固定 +5~10%FCR/+法力/+回蓝</div>
-                  <div>· <strong class="text-rose-300">鲜血压碎手套</strong> (9# Ort + 10粉尘)：固定 <span class="text-rose-300">6%~10% 压碎打击(CB) + 2%~4% 吸血 + 生命</span>，可随出 +20%IAS 冲 20/10 屠魔神手！</div>
-                  <div>· <strong class="text-rose-300">鲜血戒指 / 鲜血重扣带</strong> (12# Sol / 7# Tal + 10粉尘)：分别固定 <span class="text-rose-300">吸血+力量+生命</span> 与 <span class="text-rose-300">撕裂流血(断红门自愈)+吸血+生命</span></div>
+                  <div>· <strong class="q-crafted">施法四件套（项链 / 法冠头环 / 秘银轻甲 / 元素法球）</strong>：craftedIlvl = <span class="${canRollPlus2 ? 'text-amber-300' : 'text-orange-400'} font-bold">${craftedIlvl} ${canRollPlus2 ? '(★≥90 解锁 +2全技 2/20 神链)' : '(升至Lv.93解锁2/20神链)'}</span>，固定 FCR + 法力/穿透/超频</div>
+                  <div>· <strong class="text-rose-300">鲜血五件套（CB手套 / 双吸戒 / 撕裂腰带 / 狂战兵刃 / 疾风战靴）</strong>：固定生命偷取 + 生命 + 部位核心攻击属性（压碎CB / 撕裂断回血 / 高ED / 高跑FRW）</div>
+                  <div>· <strong class="text-sky-300">圣护偏折盾（副手盾牌）</strong>：固定 +15%~22% 圣盾格挡率 + 8%~12% 物理减伤(DR) + 四系全抗（低级角色自动匹配当前等级可穿戴阶位，后续可两段升阶至精华级！）</div>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <button type="button" id="btnCraftCasterAmulet" class="py-2 px-2 rounded-lg font-bold bg-orange-900/85 hover:bg-orange-800 border border-orange-400 text-orange-50 shadow transition">
-                    施法者橙链<br><span class="text-[10px] font-normal mono-num">8# Ral + 12尘</span>
-                  </button>
-                  <button type="button" id="btnCraftBloodGloves" class="py-2 px-2 rounded-lg font-bold bg-amber-950/95 hover:bg-amber-900 border border-orange-400/80 text-amber-100 shadow transition">
-                    鲜血CB手套<br><span class="text-[10px] font-normal mono-num">9# Ort + 10尘</span>
-                  </button>
-                  <button type="button" id="btnCraftBloodRing" class="py-2 px-2 rounded-lg font-bold bg-rose-950/90 hover:bg-rose-900 border border-rose-400/80 text-rose-100 shadow transition">
-                    鲜血系橙戒<br><span class="text-[10px] font-normal mono-num">12# Sol + 10尘</span>
-                  </button>
-                  <button type="button" id="btnCraftBloodBelt" class="py-2 px-2 rounded-lg font-bold bg-red-950/90 hover:bg-red-900 border border-red-400/80 text-red-100 shadow transition">
-                    鲜血重腰带<br><span class="text-[10px] font-normal mono-num">7# Tal + 10尘</span>
-                  </button>
+
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold text-orange-300">🔮 施法者系列 (Caster · FCR / 法力 / 技能 / 破抗)</div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" id="btnCraftCasterAmulet" class="py-2 px-2 rounded-lg font-bold bg-orange-900/85 hover:bg-orange-800 border border-orange-400 text-orange-50 shadow transition">
+                      施法者橙链<br><span class="text-[10px] font-normal mono-num">8#Ral + 12尘</span>
+                    </button>
+                    <button type="button" data-craft-recipe="caster_helm" class="py-2 px-2 rounded-lg font-bold bg-orange-950/90 hover:bg-orange-900 border border-orange-400/75 text-orange-100 shadow transition">
+                      施法者法冠<br><span class="text-[10px] font-normal mono-num">10#Thul + 10尘</span>
+                    </button>
+                    <button type="button" data-craft-recipe="caster_armor" class="py-2 px-2 rounded-lg font-bold bg-orange-950/90 hover:bg-orange-900 border border-orange-400/75 text-orange-100 shadow transition">
+                      施法者秘甲<br><span class="text-[10px] font-normal mono-num">7#Tal + 12尘</span>
+                    </button>
+                    <button type="button" data-craft-recipe="caster_weapon" class="py-2 px-2 rounded-lg font-bold bg-orange-950/90 hover:bg-orange-900 border border-orange-400/75 text-orange-100 shadow transition">
+                      施法者法球<br><span class="text-[10px] font-normal mono-num">3#Tir + 12尘</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold text-rose-300">🩸 鲜血与圣护系列 (Blood & Safety · 吸血 / 压碎CB / 撕裂 / 偏折物免盾)</div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    <button type="button" id="btnCraftBloodGloves" class="py-2 px-1.5 rounded-lg font-bold bg-amber-950/95 hover:bg-amber-900 border border-orange-400/80 text-amber-100 shadow transition">
+                      鲜血CB手套<br><span class="text-[10px] font-normal mono-num">9#Ort+10尘</span>
+                    </button>
+                    <button type="button" id="btnCraftBloodRing" class="py-2 px-1.5 rounded-lg font-bold bg-rose-950/90 hover:bg-rose-900 border border-rose-400/80 text-rose-100 shadow transition">
+                      鲜血系橙戒<br><span class="text-[10px] font-normal mono-num">12#Sol+10尘</span>
+                    </button>
+                    <button type="button" id="btnCraftBloodBelt" class="py-2 px-1.5 rounded-lg font-bold bg-red-950/90 hover:bg-red-900 border border-red-400/80 text-red-100 shadow transition">
+                      鲜血重腰带<br><span class="text-[10px] font-normal mono-num">7#Tal+10尘</span>
+                    </button>
+                    <button type="button" data-craft-recipe="blood_weapon" class="py-2 px-1.5 rounded-lg font-bold bg-red-950/90 hover:bg-red-900 border border-rose-400/80 text-rose-100 shadow transition">
+                      鲜血狂战刃<br><span class="text-[10px] font-normal mono-num">11#Amn+12尘</span>
+                    </button>
+                    <button type="button" data-craft-recipe="blood_boots" class="py-2 px-1.5 rounded-lg font-bold bg-rose-950/90 hover:bg-rose-900 border border-rose-400/80 text-rose-100 shadow transition">
+                      鲜血疾风靴<br><span class="text-[10px] font-normal mono-num">5#Eth+10尘</span>
+                    </button>
+                    <button type="button" data-craft-recipe="safety_shield" class="py-2 px-1.5 rounded-lg font-bold bg-sky-950/90 hover:bg-sky-900 border border-sky-400/80 text-sky-100 shadow transition">
+                      圣护偏折盾<br><span class="text-[10px] font-normal mono-num">6#Ith+10尘</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -18850,13 +18989,18 @@
                   ${previewCraft ? `
                     <div class="p-3 rounded-lg bg-black/75 border border-orange-500/70 space-y-1 text-center">
                       <div class="gothic-title text-sm font-bold q-crafted">${previewCraft.displayName}</div>
-                      <div class="text-[11px] text-stone-400 mono-num">手工橙装 · ilvl ${previewCraft.ilvl} · 锻造潜能 ${previewCraft.forgingPotential} FP</div>
+                      <div class="text-[11px] text-stone-400 mono-num">手工橙装 · 底材 ${BASES[previewCraft.baseId]?.name.split(' ')[0] || previewCraft.baseId} · ilvl ${previewCraft.ilvl} · 潜能 ${previewCraft.forgingPotential} FP</div>
+                      ${previewCraft.defense ? `<div class="text-[11px] text-amber-200 mono-num">防御力: ${previewCraft.defense}</div>` : ''}
+                      ${previewCraft.weaponDamage ? `<div class="text-[11px] text-amber-200 mono-num">武器伤害: ${previewCraft.weaponDamage[0]} - ${previewCraft.weaponDamage[1]}</div>` : ''}
                       <div class="d2-affix-list space-y-0.5 pt-1 mono-num q-magic">
                         ${previewCraft.modifiers.map(m => `<div>${formatStatLine(m.stat, m.value, previewCraft)}</div>`).join('')}
                       </div>
                       <div class="pt-2 flex flex-wrap justify-center gap-2">
-                        ${this.lastCraftedAmulet ? `<button type="button" id="btnEquipLastCraftedAmu" class="px-2.5 py-1 rounded font-bold bg-amber-800 hover:bg-amber-700 text-amber-100">穿戴最新橙链</button>` : ''}
-                        ${this.lastCraftedBlood ? `<button type="button" id="btnEquipLastCraftedBlood" class="px-2.5 py-1 rounded font-bold bg-rose-800 hover:bg-rose-700 text-rose-100">穿戴最新鲜血${BASES[this.lastCraftedBlood.baseId]?.slot === 'ring' ? '橙戒' : (BASES[this.lastCraftedBlood.baseId]?.slot === 'gloves' ? '橙手' : '橙腰')}</button>` : ''}
+                        ${this.lastCraftedAmulet && previewCraft.uid === this.lastCraftedAmulet.uid
+                          ? `<button type="button" id="btnEquipLastCraftedAmu" data-equip-crafted-uid="${previewCraft.uid}" class="px-3 py-1 rounded font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400/70 text-amber-50">一键穿戴最新橙链</button>`
+                          : (this.lastCraftedBlood && previewCraft.uid === this.lastCraftedBlood.uid
+                            ? `<button type="button" id="btnEquipLastCraftedBlood" data-equip-crafted-uid="${previewCraft.uid}" class="px-3 py-1 rounded font-bold bg-rose-800 hover:bg-rose-700 border border-rose-400/70 text-rose-50">一键穿戴此鲜血橙装</button>`
+                            : `<button type="button" data-equip-crafted-uid="${previewCraft.uid}" class="px-3 py-1 rounded font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400/70 text-amber-50">一键穿戴此橙装</button>`)}
                       </div>
                     </div>
                   ` : '<div class="py-6 text-center text-stone-500">点击左侧任一橙装配方开炉熔铸（成品自动存入同域公共大箱子）</div>'}
@@ -18953,12 +19097,173 @@
         Game.stash.unshift(amu);
         this.lastCraftedAmulet = amu;
         this.lastCraftedBlood = null;
+        this.lastCraftedItem = amu;
         Game.selectedItemUid = amu.uid;
         if (is220) SoundFx.uniqueDrop(); else SoundFx.cubeTransmute();
         pushLog(`赫拉迪姆手工熔铸出炉：【${amu.displayName}】(${sk ? `+${sk}技能 · ` : ''}+${totalFcr}% FCR${allRes ? ` · +${allRes}%全抗` : ''}) 已存入公共大箱子！`, 'q-crafted font-bold');
         showToast(is220 ? '奇迹降临！熔铸出 +2技能/+20%FCR 满变毕业神链！' : `手工熔铸完成：【${amu.displayName}】已入公共箱`, 'gold');
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         renderAll();
+      },
+
+      executeExtendedCraftRecipe(kind) {
+        const slNow = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot() : { level: 85 };
+        const clvl = slNow?.level || 85;
+        const cIlvl = Math.max(12, Math.min(99, clvl));
+        const tierIdx = clvl < 38 ? 0 : (clvl < 73 ? 1 : 2);
+
+        const RECIPES = {
+          caster_helm: {
+            rune: 'rune_10_thul', runeLbl: '10# 书尔 (Thul)', dust: 10,
+            bases: ['circlet_base', 'tiara_base', 'diadem'],
+            names: ['星辰圣冠', '秘法灵冕', '苍穹额环', '司辰天冠'],
+            buildMods() {
+              const fcr = randInt(10, 20);
+              const sk = (cIlvl >= 78 && Math.random() < 0.45) ? 2 : 1;
+              const mods = [
+                { stat: 'all_skills', value: sk, source: 'affix' },
+                { stat: 'faster_cast_rate', value: fcr, source: 'crafted_fixed' },
+                { stat: 'max_mana', value: randInt(40, 85), source: 'crafted_fixed' },
+                { stat: 'mana_regen_pct', value: randInt(10, 18), source: 'crafted_fixed' },
+                { stat: 'all_resistances', value: randInt(12, 22), source: 'affix' }
+              ];
+              if (Math.random() < 0.55) mods.push({ stat: 'max_life', value: randInt(30, 62), source: 'affix' });
+              else mods.push({ stat: 'magic_find', value: randInt(18, 32), source: 'affix' });
+              return { mods, tag: `[施法橙冠 +${sk}技/+${fcr}%FCR]` };
+            }
+          },
+          caster_armor: {
+            rune: 'rune_07_tal', runeLbl: '7# 塔尔 (Tal)', dust: 12,
+            bases: ['breast_plate', 'mage_plate', 'archon_plate'],
+            names: ['以太秘铠', '星轨圣袍', '虚空铭甲', '赫拉迪姆法衣'],
+            buildMods() {
+              const fcr = randInt(10, 15);
+              const mods = [
+                { stat: 'all_skills', value: 1, source: 'affix' },
+                { stat: 'faster_cast_rate', value: fcr, source: 'crafted_fixed' },
+                { stat: 'faster_hit_recovery', value: randInt(15, 24), source: 'crafted_fixed' },
+                { stat: 'max_mana', value: randInt(38, 75), source: 'crafted_fixed' },
+                { stat: 'all_resistances', value: randInt(14, 24), source: 'affix' },
+                { stat: 'enhanced_defense_pct', value: randInt(80, 145), source: 'affix' }
+              ];
+              if (Math.random() < 0.5) mods.push({ stat: 'damage_reduced_pct', value: randInt(6, 10), source: 'affix' });
+              return { mods, tag: `[施法橙甲 +1技/+${fcr}%FCR]` };
+            }
+          },
+          caster_weapon: {
+            rune: 'rune_03_tir', runeLbl: '3# 特尔 (Tir)', dust: 12,
+            bases: ['jared_stone', 'oculus_base', 'dimensional_shard'],
+            names: ['裂界魔枢', '风暴星核', '以太权杖', '深渊法珠'],
+            buildMods() {
+              const fcr = randInt(15, 25);
+              const pierce = randInt(8, 15);
+              const sk = cIlvl >= 65 ? 2 : 1;
+              const mods = [
+                { stat: 'all_skills', value: sk, source: 'affix' },
+                { stat: 'faster_cast_rate', value: fcr, source: 'crafted_fixed' },
+                { stat: 'arcane_overclock_pct', value: randInt(18, 32), source: 'crafted_fixed' },
+                { stat: 'enemy_light_res_pierce', value: pierce, source: 'crafted_fixed' },
+                { stat: 'max_mana', value: randInt(40, 80), source: 'affix' }
+              ];
+              return { mods, tag: `[施法橙球 +${sk}技/-${pierce}%穿透]` };
+            }
+          },
+          blood_weapon: {
+            rune: 'rune_11_amn', runeLbl: '11# 安姆 (Amn)', dust: 12,
+            bases: ['crystal_sword', 'dimensional_blade', 'phase_blade'],
+            names: ['嗜血断魂刃', '猩红裁决剑', '亚瑞特血锋', '狂战屠魔剑'],
+            buildMods() {
+              const ed = randInt(215, 290);
+              const ll = randInt(5, 9);
+              const ias = randInt(20, 35);
+              const mods = [
+                { stat: 'enhanced_damage_pct', value: ed, source: 'crafted_fixed' },
+                { stat: 'life_leech_pct', value: ll, source: 'crafted_fixed' },
+                { stat: 'max_life', value: randInt(45, 85), source: 'crafted_fixed' },
+                { stat: 'increased_attack_speed', value: ias, source: 'affix' },
+                { stat: 'crushing_blow_pct', value: randInt(12, 20), source: 'affix' },
+                { stat: 'crit_deadly_pct', value: randInt(15, 24), source: 'affix' }
+              ];
+              return { mods, tag: `[鲜血橙刃 +${ed}%ED/+${ias}%IAS]` };
+            }
+          },
+          blood_boots: {
+            rune: 'rune_05_eth', runeLbl: '5# 爱斯 (Eth)', dust: 10,
+            bases: ['heavy_boots', 'battle_boots', 'myrmidon_greaves'],
+            names: ['踏血疾风靴', '猩红战神胫', '猎魔追猎靴', '不灭血行靴'],
+            buildMods() {
+              const frw = randInt(25, 35);
+              const ll = randInt(3, 6);
+              const mods = [
+                { stat: 'faster_run_walk', value: frw, source: 'crafted_fixed' },
+                { stat: 'life_leech_pct', value: ll, source: 'crafted_fixed' },
+                { stat: 'max_life', value: randInt(40, 75), source: 'crafted_fixed' },
+                { stat: 'all_resistances', value: randInt(12, 20), source: 'affix' }
+              ];
+              if (Math.random() < 0.55) mods.push({ stat: 'crushing_blow_pct', value: randInt(10, 15), source: 'affix' });
+              else mods.push({ stat: 'magic_find', value: randInt(20, 34), source: 'affix' });
+              return { mods, tag: `[鲜血橙靴 +${frw}%高跑/+${ll}%吸血]` };
+            }
+          },
+          safety_shield: {
+            rune: 'rune_06_ith', runeLbl: '6# 伊司 (Ith)', dust: 10,
+            bases: ['kite_shield', 'round_shield', 'monarch'],
+            names: ['圣护偏折壁垒', '不朽铁幕盾', '撒卡兰姆棱镜', '庇护所坚盾'],
+            buildMods() {
+              const blk = randInt(15, 22);
+              const dr = randInt(8, 12);
+              const res = randInt(18, 28);
+              const mods = [
+                { stat: 'shield_block_bonus_pct', value: blk, source: 'crafted_fixed' },
+                { stat: 'damage_reduced_pct', value: dr, source: 'crafted_fixed' },
+                { stat: 'all_resistances', value: res, source: 'crafted_fixed' },
+                { stat: 'faster_hit_recovery', value: 17, source: 'affix' },
+                { stat: 'enhanced_defense_pct', value: randInt(90, 160), source: 'affix' }
+              ];
+              if (Math.random() < 0.5) mods.unshift({ stat: 'all_skills', value: 1, source: 'affix' });
+              if (Math.random() < 0.45) mods.push({ stat: 'cannot_be_frozen', value: 1, source: 'affix' });
+              return { mods, tag: `[圣护橙盾 +${blk}%格挡/+${dr}%物免]` };
+            }
+          }
+        };
+
+        const spec = RECIPES[kind];
+        if (!spec) return null;
+        if ((Game.drawer.runes[spec.rune] || 0) < 1 || (Game.drawer.materials.arcane_dust || 0) < spec.dust) {
+          showToast(`材料不足：该手工配方需要 ${spec.runeLbl} ×1 与奥术粉尘 ×${spec.dust}`, 'error');
+          return null;
+        }
+        Game.drawer.runes[spec.rune] -= 1;
+        Game.drawer.materials.arcane_dust -= spec.dust;
+
+        const baseId = spec.bases[tierIdx];
+        const built = spec.buildMods();
+        const crafted = finalizeItemDefenseAndDamage({
+          uid: uid('crf_ex'),
+          baseId,
+          displayName: `${spec.names[randInt(0, spec.names.length - 1)]} ${built.tag}`,
+          quality: 'crafted',
+          ilvl: cIlvl,
+          alvl: cIlvl,
+          identified: true,
+          ethereal: false,
+          sockets: 0,
+          socketedRunes: [],
+          socketedJewels: [],
+          affixIds: ['pfx_prismatic', 'pfx_duality_t2', 'sfx_apprentice_t3', 'sfx_vita_t3'],
+          forgingPotential: randInt(26, 38),
+          corrupted: false,
+          modifiers: built.mods
+        });
+        this.lastCraftedItem = crafted;
+        Game.stash.unshift(crafted);
+        Game.selectedItemUid = crafted.uid;
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        SoundFx.cubeTransmute();
+        pushLog(`赫拉迪姆手工橙装出炉：【${crafted.displayName}】(底材: ${BASES[baseId]?.name.split(' ')[0] || baseId}) 已存入公共大箱子！`, 'q-crafted font-bold');
+        showToast(`手工熔铸完成：【${crafted.displayName}】已存入大箱子！`, 'gold');
+        renderAll();
+        return crafted;
       },
 
       executeCraftBloodRing() {
@@ -19001,6 +19306,7 @@
           modifiers: mods
         });
         this.lastCraftedBlood = ring;
+        this.lastCraftedItem = ring;
         Game.stash.unshift(ring);
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
         SoundFx.uniqueDrop();
@@ -19049,6 +19355,7 @@
           modifiers: mods
         });
         this.lastCraftedBlood = belt;
+        this.lastCraftedItem = belt;
         Game.stash.unshift(belt);
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
         SoundFx.uniqueDrop();
@@ -19101,6 +19408,7 @@
           modifiers: mods
         });
         this.lastCraftedBlood = gloves;
+        this.lastCraftedItem = gloves;
         Game.stash.unshift(gloves);
         Game.selectedItemUid = gloves.uid;
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
@@ -19243,6 +19551,30 @@
             this.executeCubeSocketRoll();
           } else if (e.target.closest('#btnLarzukSocket')) {
             this.executeLarzukQuestSocket();
+          } else if (e.target.closest('[data-craft-recipe]')) {
+            this.executeExtendedCraftRecipe(e.target.closest('[data-craft-recipe]').getAttribute('data-craft-recipe'));
+          } else if (e.target.closest('[data-equip-crafted-uid]')) {
+            const cUid = e.target.closest('[data-equip-crafted-uid]').getAttribute('data-equip-crafted-uid');
+            const found = cUid ? findItemAnywhere(cUid) : null;
+            if (found && found.loc !== 'equipped') {
+              const rawSlot = BASES[found.item.baseId]?.slot || 'amulet';
+              const targetSlot = rawSlot === 'ring'
+                ? (!Game.equipped.ring ? 'ring' : (!Game.equipped.ring_2 ? 'ring_2' : 'ring'))
+                : rawSlot;
+              const chk = checkCanEquipToTarget(found.item, targetSlot);
+              if (!chk.ok) {
+                showToast(`未达穿戴门槛：需 Lv.${chk.req.reqLvl}${chk.req.reqStr ? ` · 力${chk.req.reqStr}` : ''}${chk.req.reqDex ? ` · 敏${chk.req.reqDex}` : ''}`, 'warn');
+                return;
+              }
+              if (found.loc === 'stash') Game.stash.splice(found.idx, 1);
+              else if (found.loc === 'bag') Game.bag.splice(found.idx, 1);
+              if (Game.equipped[targetSlot]) returnReplacedGearToSafeContainer(Game.equipped[targetSlot]);
+              Game.equipped[targetSlot] = found.item;
+              syncLiveVitalsToAggregatedCaps();
+              if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+              showToast(`已穿戴手工橙装【${found.item.displayName}】！`, 'gold');
+              renderAll();
+            }
           } else if (e.target.closest('#btnCraftCasterAmulet')) {
             this.executeCraftCasterAmulet();
           } else if (e.target.closest('#btnCraftBloodGloves')) {
@@ -21825,19 +22157,18 @@
         const diffHtml = loc !== 'equipped' ? this.buildEquipDiffHtml(item) : '';
         const forgeSections = [];
 
-        // AA. 赫拉迪姆方块「暗金/亮金/橙装/绿装 → 精华级底材升阶」
-        const upBaseId = getEligibleEliteUpgradeBaseId(item);
-        if (upBaseId && BASES[upBaseId]) {
-          const upBase = BASES[upBaseId];
-          const canAffordUp = (Game.drawer.runes.rune_18_ko || 0) >= 1 && (Game.drawer.runes.rune_21_pul || 0) >= 1 && (Game.drawer.materials.blacksmith_shard || 0) >= 5;
+        // AA. 赫拉迪姆方块「普通 → 扩展 → 精华」两段底材升阶
+        const upSpec = typeof getBaseUpgradeRecipeSpec === 'function' ? getBaseUpgradeRecipeSpec(item) : null;
+        if (upSpec && BASES[upSpec.to]) {
+          const upBase = BASES[upSpec.to];
           const previewRange = upBase.baseDef ? `基底防 ${upBase.baseDef[0]}~${upBase.baseDef[1]}` : (upBase.baseDamage ? `基底伤 ${upBase.baseDamage[0]}~${upBase.baseDamage[1]}` : upBase.name);
           forgeSections.push(`
             <div class="flex flex-wrap items-center justify-between gap-1.5 p-2 bg-[#16140f] border border-[#5e4b28] text-left">
               <div class="text-[11px]">
-                <div class="text-[#ebd298] font-semibold">⬆ 赫拉迪姆底材升阶 → 【${upBase.name}】(${previewRange})</div>
-                <div class="text-[10px] text-[#9e907a] mono-num">耗 18#Ko(${Game.drawer.runes.rune_18_ko || 0}) + 21#Pul(${Game.drawer.runes.rune_21_pul || 0}) + 5碎块(${Game.drawer.materials.blacksmith_shard || 0}) · 保留全部词缀与插槽</div>
+                <div class="text-[#ebd298] font-semibold">⬆ 底材升阶 [${upSpec.stageTag}] → 【${upBase.name}】(${previewRange})</div>
+                <div class="text-[10px] text-[#9e907a] mono-num">耗 ${upSpec.r1Name}(${Game.drawer.runes[upSpec.r1] || 0}) + ${upSpec.r2Name}(${Game.drawer.runes[upSpec.r2] || 0}) + ${upSpec.shards}碎块(${Game.drawer.materials.blacksmith_shard || 0}) · 保留词缀与插槽</div>
               </div>
-              <button type="button" data-inline-forge="upgrade_elite_base" class="${canAffordUp ? 'ruin-btn-ember font-bold' : 'ruin-btn opacity-55'} px-2.5 py-1 text-[11px]">晋升精华底材</button>
+              <button type="button" data-inline-forge="upgrade_elite_base" class="${upSpec.canAfford ? 'ruin-btn-ember font-bold' : 'ruin-btn opacity-55'} px-2.5 py-1 text-[11px]">${upSpec.btnLabel}</button>
             </div>
           `);
         }
@@ -23532,10 +23863,12 @@
           });
           const fireAsset = (typeof StageBridge !== 'undefined') ? StageBridge.imgCache.fc8_units.campfire_prop : null;
           if (fireAsset && fireAsset.img && fireAsset.img.complete && fireAsset.img.naturalWidth > 0) {
-            const fhDraw = 62;
-            const fwDraw = Math.round(62 * (fireAsset.w / fireAsset.h));
+            const fhDraw = 58;
+            const fwDraw = Math.round(58 * (fireAsset.w / fireAsset.h));
+            const slowBreath = 0.72 + 0.16 * (0.5 + 0.5 * Math.sin(this.campfireFrame * 0.020));
             ctx.save();
             ctx.imageSmoothingEnabled = false;
+            ctx.globalAlpha = slowBreath;
             ctx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
             ctx.restore();
           }
@@ -23559,23 +23892,28 @@
 
         const fireX = Math.round(w * 0.50);
         const fireY = Math.round(h * 0.77);
-        const flick = 0.92 + Math.sin(this.campfireFrame * 0.17) * 0.10;
+        // v52：安静、若隐若现的缓慢余烬呼吸（~0.20Hz 约5秒一息，消除高频闪烁与跳动）
+        const slowT = this.campfireFrame * 0.021;
+        const emberWave = 0.5 + 0.5 * (0.65 * Math.sin(slowT) + 0.35 * Math.sin(slowT * 0.47 + 1.1));
+        const flick = 0.94 + emberWave * 0.07;
 
-        // 注册中央篝火强点光源 + 两侧修道院冷蓝月光，驱动八位先驱向外侧投射斜切长影并镀上暖金火光边缘！
+        // 注册中央沉静余烬点光源 + 两侧修道院冷蓝月光
         StageBridge.frameLights = [
-          { x: fireX, y: fireY - 18, radius: Math.round(w * 0.44), r: 255, g: 152, b: 64, intensity: 1.55 * flick },
+          { x: fireX, y: fireY - 16, radius: Math.round(w * 0.42), r: 242, g: 146, b: 66, intensity: 1.16 * flick },
           { x: w * 0.04, y: h * 0.25, radius: 160, r: 120, g: 156, b: 205, intensity: 0.45 },
           { x: w * 0.96, y: h * 0.25, radius: 160, r: 120, g: 156, b: 205, intensity: 0.45 }
         ];
         StageBridge.drawWetStoneLightReflections(sCtx, eCtx, w, h);
 
         if (eCtx) {
-          const fg = eCtx.createRadialGradient(fireX, fireY - 22, 2, fireX, fireY - 18, Math.round(64 * flick));
-          fg.addColorStop(0, 'rgba(255, 172, 78, 0.42)');
-          fg.addColorStop(0.50, 'rgba(224, 96, 32, 0.16)');
+          const haloAlpha = (0.14 + emberWave * 0.13).toFixed(3);
+          const midAlpha = (0.05 + emberWave * 0.06).toFixed(3);
+          const fg = eCtx.createRadialGradient(fireX, fireY - 18, 2, fireX, fireY - 16, Math.round(52 + emberWave * 8));
+          fg.addColorStop(0, `rgba(245, 158, 72, ${haloAlpha})`);
+          fg.addColorStop(0.55, `rgba(198, 82, 28, ${midAlpha})`);
           fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
           eCtx.fillStyle = fg;
-          eCtx.fillRect(fireX - 80, fireY - 90, 160, 110);
+          eCtx.fillRect(fireX - 72, fireY - 82, 144, 98);
         }
 
         const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
@@ -23609,38 +23947,46 @@
           labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}` });
         });
 
-        // 中央石圈焦木篝火与飞升火星
+        // 中央石圈焦木篝火：底座完全静止不抖动，火光呈若隐若现的静谧明灭，伴随零星缓慢飘散的微弱火花
         const fireAsset = StageBridge.imgCache.hd2d_units.campfire_prop;
         if (fireAsset && fireAsset.img && fireAsset.img.complete && fireAsset.img.naturalWidth > 0) {
-          const breathY = 1 + Math.sin(this.campfireFrame * 0.20) * 0.035;
-          const breathX = 1 + Math.cos(this.campfireFrame * 0.15) * 0.018;
-          const fhDraw = Math.round(72 * breathY);
-          const fwDraw = Math.round(72 * (fireAsset.w / fireAsset.h) * breathX);
+          const fhDraw = 66;
+          const fwDraw = Math.round(66 * (fireAsset.w / fireAsset.h));
+          const drawX = Math.round(fireX - fwDraw / 2);
+          const drawY = Math.round(fireY + 8 - fhDraw);
           sCtx.save();
-          sCtx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          sCtx.fillStyle = 'rgba(0, 0, 0, 0.62)';
           sCtx.beginPath();
-          sCtx.ellipse(fireX, fireY + 5, Math.round(fwDraw * 0.46), 6, 0, 0, Math.PI * 2);
+          sCtx.ellipse(fireX, fireY + 5, Math.round(fwDraw * 0.45), 5.5, 0, 0, Math.PI * 2);
           sCtx.fill();
-          sCtx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
+          sCtx.globalAlpha = 0.64 + emberWave * 0.22; // 0.64 ~ 0.86 若隐若现呼吸
+          sCtx.drawImage(fireAsset.img, drawX, drawY, fwDraw, fhDraw);
           sCtx.restore();
           if (eCtx) {
             eCtx.save();
-            eCtx.globalAlpha = 0.34;
-            eCtx.drawImage(fireAsset.img, Math.round(fireX - fwDraw / 2), Math.round(fireY + 8 - fhDraw), fwDraw, fhDraw);
+            eCtx.globalAlpha = 0.09 + emberWave * 0.14; // 极柔和余烬辉光
+            eCtx.drawImage(fireAsset.img, drawX, drawY, fwDraw, fhDraw);
             eCtx.restore();
           }
         }
-        // 篝火飘升 HDR 火星
-        for (let i = 0; i < 14; i++) {
-          const prog = ((this.campfireFrame * (0.9 + (i % 4) * 0.28) + i * 19) % 76) / 76;
-          const ex = fireX + Math.sin(this.campfireFrame * 0.06 + i * 1.7) * (10 + prog * 28);
-          const ey = (fireY - 12) - prog * (h * 0.62);
-          const er = Math.max(0.8, (1 - prog) * 2.3);
+        // 零星火花（共 5 缕长周期稀疏微火星，同一时刻仅 2~3 点微光缓缓升起并自然隐没）
+        const sparkCycles = [310, 370, 430, 340, 410];
+        const sparkOffsets = [17, 139, 251, 83, 311];
+        for (let i = 0; i < 5; i++) {
+          const cyc = sparkCycles[i];
+          const phase = ((this.campfireFrame + sparkOffsets[i]) % cyc) / cyc;
+          if (phase > 0.46) continue; // 过半时间静默留白，营造偶发零星感
+          const localP = phase / 0.46; // 0 -> 1
+          const fade = Math.sin(Math.PI * localP); // 平滑淡入并缓缓隐没
+          const driftX = (i - 2) * 3.5 + Math.sin(localP * 3.2 + i * 2.1) * (3 + localP * 7);
+          const ex = fireX + driftX;
+          const ey = (fireY - 14) - localP * (h * 0.26);
+          const er = 0.65 + (1 - localP * 0.5) * 0.65;
           if (eCtx) {
-            eCtx.fillStyle = `rgba(255, ${165 + (i % 3) * 30}, 82, ${(1 - prog) * 0.92})`;
-            eCtx.beginPath(); eCtx.arc(ex, ey, er * 1.4, 0, Math.PI * 2); eCtx.fill();
+            eCtx.fillStyle = `rgba(245, ${155 + (i % 3) * 22}, 78, ${(fade * 0.42).toFixed(3)})`;
+            eCtx.beginPath(); eCtx.arc(ex, ey, er * 1.25, 0, Math.PI * 2); eCtx.fill();
           }
-          sCtx.fillStyle = `rgba(255, 224, 150, ${(1 - prog) * 0.85})`;
+          sCtx.fillStyle = `rgba(252, 214, 146, ${(fade * 0.62).toFixed(3)})`;
           sCtx.beginPath(); sCtx.arc(ex, ey, er, 0, Math.PI * 2); sCtx.fill();
         }
 
