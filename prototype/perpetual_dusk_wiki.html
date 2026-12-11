@@ -761,7 +761,11 @@
       { name: '变形 (Metamorphosis · v53)', tier: '狼熊变形兽王神冠', base: '3 孔德鲁伊兽灵头 / 头盔', seq: '18# 科 (Ko) + 32# 查姆 (Cham) + 18# 科 (Ko)', stats: '+2 所有技能 · +25% IAS · +25% 压碎CB · +32~40% 沸血狂怒 · +10% 物免 · 无法冰冻' },
       { name: '雷霆圣约 (Thunder Pact · v53)', tier: '裂变电标/远程雷暴专武', base: '3 孔雷霆标枪 / 弓弩', seq: '13# 夏 (Shael) + 22# 乌姆 (Um) + 28# 罗 (Lo)', stats: '+2 所有技能 · +40% IAS · -20~25% 敌抗 · +30% 穿刺 · 击中 30% 迸发高压连锁闪电' },
       { name: '执念 (Obsession · v53)', tier: '冥思法盾不灭秘杖', base: '3 孔次元法球 / 魂匣', seq: '33# 萨德 (Zod) + 24# 伊司特 (Ist) + 26# 伐克斯 (Vex)', stats: '+3 所有技能 · +45% FCR · +35~42% 全抗 · ★24% 心灵昇华法力抵伤 · 受击 25% 衰老诅咒 · 永不磨损' },
-      { name: '野兽荆棘 (Bramble · v53)', tier: '毒爆与反噬重甲', base: '4 孔胸甲', seq: '8# 拉尔 + 27# 欧姆 + 29# 瑟 + 5# 爱斯', stats: '+40~50% 构装毒蚀共鸣 · -20~25% 敌抗 · 受击 50% 反噬爆发剧毒新星 · +30% FHR · +55% 毒抗' }
+      { name: '野兽荆棘 (Bramble · v53)', tier: '毒爆与反噬重甲', base: '4 孔胸甲', seq: '8# 拉尔 + 27# 欧姆 + 29# 瑟 + 5# 爱斯', stats: '+40~50% 构装毒蚀共鸣 · -20~25% 敌抗 · 受击 50% 反噬爆发剧毒新星 · +30% FHR · +55% 毒抗' },
+      { name: '光辉 (Radiance · v60)', tier: '冥思能量法冠', base: '3 孔头盔 / 头环', seq: '4# 那夫 (Nef) + 12# 索尔 (Sol) + 6# 伊司 (Ith)', stats: '+30~35 精力 · +15 体力 · +40~50 法力 · +8~10% 物理减伤 · +75% 增强防御' },
+      { name: '狮心 (Lionheart · v60)', tier: '噩梦三维神甲', base: '3 孔胸甲', seq: '15# 海尔 (Hel) + 17# 卢姆 (Lum) + 19# 法尔 (Fal)', stats: '+75~85% 增强伤害 · +25 力量 · +15 敏捷 · +20 体力 · +30% 所有抗性 · +50 生命' },
+      { name: '财富 (Wealth · v60)', tier: '赫拉迪姆打宝金甲', base: '3 孔胸甲', seq: '20# 兰姆 (Lem) + 18# 科 (Ko) + 3# 特尔 (Tir)', stats: '+100% 寻魔率 (MF) · +10 敏捷 · +25% 法力再生' },
+      { name: '弑君者 (Kingslayer · v60)', tier: '红门压碎撕裂专武', base: '4 孔刀剑 / 锤杖 / 长柄', seq: '23# 马尔 + 22# 乌姆 + 25# 古尔 + 19# 法尔', stats: '+30% IAS · +230~270% 增强伤害 · +33% 压碎打击 (CB) · +50% 撕裂伤口 (OW) · +10 力量' }
     ];
 
     const WIKI_UNIQUES = [
@@ -921,10 +925,12 @@
     ];
 
     const WIKI_RUNES = [
-      '1# El (艾尔)', '3# Tir (特尔)', '5# Eth (爱斯)', '6# Ith (伊司)', '7# Tal (塔尔)', '8# Ral (拉尔)',
-      '9# Ort (欧特)', '10# Thul (书尔)', '11# Amn (安姆)', '12# Sol (索尔)', '13# Shael (夏)', '14# Dol (多尔)',
-      '15# Hel (海尔·洗孔专用)', '18# Ko (科)', '21# Pul (普尔·起2合1)', '22# Um (乌姆)', '23# Mal (马尔)', '24# Ist (伊司特)',
-      '26# Vex (伐克斯)', '27# Ohm (欧姆)', '28# Lo (罗)', '29# Sur (瑟·2合1升30#贝)', '30# Ber (贝)', '31# Jah (乔)', '32# Cham (查姆·防冰)', '33# Zod (萨德·永不磨损)'
+      '1# El (艾尔)', '2# Eld (艾德)', '3# Tir (特尔)', '4# Nef (那夫)', '5# Eth (爱斯)', '6# Ith (伊司)',
+      '7# Tal (塔尔)', '8# Ral (拉尔)', '9# Ort (欧特)', '10# Thul (书尔)', '11# Amn (安姆)', '12# Sol (索尔)',
+      '13# Shael (夏)', '14# Dol (多尔)', '15# Hel (海尔·洗孔专用)', '16# Io (艾欧)', '17# Lum (卢姆)', '18# Ko (科)',
+      '19# Fal (法尔)', '20# Lem (兰姆)', '21# Pul (普尔·起2合1)', '22# Um (乌姆)', '23# Mal (马尔)', '24# Ist (伊司特)',
+      '25# Gul (古尔)', '26# Vex (伐克斯)', '27# Ohm (欧姆)', '28# Lo (罗)', '29# Sur (瑟·2合1升30#贝)',
+      '30# Ber (贝)', '31# Jah (乔)', '32# Cham (查姆·防冰)', '33# Zod (萨德·永不磨损)'
     ];
 
     const WikiApp = {
@@ -1062,9 +1068,37 @@
         const usedSkill = rAoe + rSin + effSecPts;
         const pSyn = (PRI_DOC_SYNERGY[this.simPri] || PRI_DOC_SYNERGY.storm_sorcery)[this.simDoc];
         const [secDocTitle, secDocShortTag, secCrossName, secPassiveSummary, secManifestDesc, sSyn, secAddonBis] = WIKI_SEC_DOCTRINES[this.simSec][this.simSecDoc];
+        const PRI_ROUTE_ELEMENTS_WIKI = {
+          storm_sorcery: { A: ['⚡闪电'], B: ['❄️冰冷', '🔥火焰'] },
+          necrotic_artifice: { A: ['✦纯魔法', '⚔物理'], B: ['☣剧毒', '🔥火焰'] },
+          horadric_arcanist: { A: ['🔥火焰', '✦纯魔法'], B: ['✦纯魔法', '🔥火焰'] },
+          zealot_penitent: { A: ['⚔物理'], B: ['⚔物理', '✦纯魔法'] },
+          holy_crusader: { A: ['✦纯魔法', '⚡闪电'], B: ['⚔物理', '✦纯魔法'] },
+          shadow_assassin: { A: ['⚡闪电', '🔥火焰'], B: ['🔥火焰', '⚡闪电', '⚔物理'] },
+          valkyrie_ranger: { A: ['⚔物理'], B: ['⚡闪电', '⚔物理'] },
+          primal_druid: { A: ['❄️冰冷', '🔥火焰', '⚔物理'], B: ['⚔物理', '❄️冰冷'] }
+        };
+        const SEC_ROUTE_ELEMENTS_WIKI = {
+          storm_sorcery: { A: ['⚡闪电'], B: ['❄️冰冷', '🔥火焰'] },
+          necrotic_artifice: { A: ['✦纯魔法', '⚔物理'], B: ['☣剧毒', '🔥火焰'] },
+          horadric_arcanist: { A: ['✦纯魔法'], B: ['✦纯魔法', '🔥火焰'] },
+          zealot_penitent: { A: ['⚔物理'], B: ['⚔物理'] },
+          holy_crusader: { A: ['✦纯魔法'], B: ['⚡闪电', '⚔物理'] },
+          shadow_assassin: { A: ['🔥火焰', '⚡闪电'], B: ['⚔物理'] },
+          valkyrie_ranger: { A: ['⚔物理'], B: ['⚡闪电'] },
+          primal_druid: { A: ['❄️冰冷'], B: ['⚔物理'] }
+        };
+        const pEls = (PRI_ROUTE_ELEMENTS_WIKI[this.simPri] || PRI_ROUTE_ELEMENTS_WIKI.storm_sorcery)[this.simDoc];
+        const sEls = (SEC_ROUTE_ELEMENTS_WIKI[this.simSec] || SEC_ROUTE_ELEMENTS_WIKI.horadric_arcanist)[this.simSecDoc];
+        const sharedEls = pEls.filter(x => sEls.includes(x));
+        const isSameRes = sharedEls.length > 0;
+        const resMult = isSameRes ? (1 + effSecPts * 0.0075) : (1 + effSecPts * 0.0055);
+        const resSummaryCardHtml = isSameRes
+          ? `<div class="p-2.5 bg-[#16130e] border border-amber-500/60 text-[11px] space-y-0.5"><div class="font-bold text-amber-200">★ 同系专精共鸣 (${sharedEls.join('/')}) · 纵向穿透上限放大</div><div class="text-[#dfd1b6]">副修 ${effSecPts}/24 点提供：同系技能倍率 +${(effSecPts * 0.75).toFixed(1)}% · ${sharedEls.length === 1 && sharedEls[0] === '⚔物理' ? `压碎打击 +${Math.round(effSecPts * 0.5)}% · 增强伤害 +${effSecPts * 3}%` : `本系敌方抗性穿透 -${Math.round(effSecPts * 0.5)}%`}</div></div>`
+          : `<div class="p-2.5 bg-[#0e1514] border border-teal-500/60 text-[11px] space-y-0.5"><div class="font-bold text-teal-200">❖ 异系破壁互补 (${pEls.join('/')} × ${sEls.join('/')}) · 横向破免与双速补偿</div><div class="text-[#dfd1b6]">副修 ${effSecPts}/24 点提供：跨系倍率 +${(effSecPts * 0.55).toFixed(1)}% · 主攻附带 ${effSecPts > 0 ? (14 + effSecPts * 0.85).toFixed(1) : '0.0'}% ${sEls[0]}破免伤(遇主系免疫怪×1.45) · 攻施双速 +${Math.round(effSecPts * 0.8)}% · 物理减伤 +${Math.round(effSecPts * 0.35)}%</div></div>`;
         const ksBonus = (effSecPts >= 6 ? 1.12 * (1 + effSecPts * 0.0075) : 1.0) * (effSecPts >= 18 ? 1.08 : 1.0);
-        const aoeMult = ((1 + rAoe * pSyn[0]) * (1 + rSin * pSyn[1]) * (1 + effSecPts * sSyn[0]) * ksBonus).toFixed(2);
-        const sinMult = ((1 + rSin * pSyn[2]) * (1 + rAoe * pSyn[3]) * (1 + effSecPts * sSyn[1]) * ksBonus).toFixed(2);
+        const aoeMult = ((1 + rAoe * pSyn[0]) * (1 + rSin * pSyn[1]) * (1 + effSecPts * sSyn[0]) * resMult * ksBonus).toFixed(2);
+        const sinMult = ((1 + rSin * pSyn[2]) * (1 + rAoe * pSyn[3]) * (1 + effSecPts * sSyn[1]) * resMult * ksBonus).toFixed(2);
         const pInfo = WIKI_MASTERIES[this.simPri];
         const sInfo = WIKI_MASTERIES[this.simSec];
         const [docTitle, docTag, docPairSkills, docCoreBis] = WIKI_DOCTRINES[this.simPri][this.simDoc];
@@ -1104,6 +1138,7 @@
             </div>
           </div>
 
+          ${resSummaryCardHtml}
           ${this.renderSimVisualStripHtml(this.simPri, this.simDoc, this.simSec, docPairSkills, secCrossName)}
           <div class="space-y-1.5 text-[#b8aa96]">
             <div class="p-2 bg-[#161310] border border-[#342a1f] flex flex-wrap items-center justify-between gap-2 text-[11px] mono-num">
