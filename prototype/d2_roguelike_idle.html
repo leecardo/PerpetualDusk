@@ -5127,7 +5127,8 @@
             st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s2 * 0.8));
           }
         }
-        st.cross_skill_cdr_pct = Math.min(55, Math.max(0, (st.cross_skill_cdr_pct || 0) + Math.round(s3 * 2.4)));
+        st.cross_skill_cdr_pct = Math.min(55, Math.max(0, (st.cross_skill_cdr_pct || 0) + Math.round(s3 * 2.5)));
+        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s3 * 1.2);
         st.sec_cross_skill_rank = s3;
         st.sec_doctrine = secDoc;
         st.sec_allocated_total = secTotal;
@@ -15798,134 +15799,135 @@
           }
         }
 
-        // v43：35% 副专精第4节点【跨界主动支援技 (A/B 双倾向分化)】+ 56圣契实战脉冲闭环
+        // v50：35% 副专精第4节点【跨界主动支援技 (16流派全功能随等级单调成长 · 零等级倒挂)】
         const secRank = heroStats.sec_cross_skill_rank || 0;
         const secSumActive = Math.min(24, sl.charBuild && Array.isArray(sl.charBuild.secSkills) ? sl.charBuild.secSkills.reduce((a, b) => a + (b || 0), 0) : 0);
-        if ((secRank > 0 || secSumActive >= 6) && aliveEnemies.length > 0) {
-          const cdr = Math.min(0.55, Math.max(0, (heroStats.cross_skill_cdr_pct || 0) / 100));
-          const period = Math.max(28, Math.round(76 * (1 - cdr)));
-          if (Game.combat.tick > 0 && Game.combat.tick % period === 0) {
-            const effR = Math.max(1, Math.min(12, secRank || Math.floor(secSumActive / 3)));
-            const ksMult = (1 + ((heroStats.keystone_synergy_pct || 0) + effR * 4.2) / 100) * (secManifestLive ? 1.12 : 1.0);
-            const baseCross = Math.max(22, Math.round((265 + effR * 30) * pScale * ksMult));
+        const crossProf = calcSecondaryCrossSkillProfile(sl.secondaryMastery, secDocLive, secRank, secSumActive, heroStats, sl.level || 85);
+        if (crossProf.active && aliveEnemies.length > 0) {
+          if (Game.combat.tick > 0 && Game.combat.tick % crossProf.periodTicks === 0) {
+            const { baseCross, spec, effRank } = crossProf;
             const secKey = sl.secondaryMastery;
             const lead = aliveEnemies[0];
+            const hitDmg = Math.max(20, Math.round(baseCross * spec.dmgMult));
             if (secKey === 'storm_sorcery') {
-              const slowFrac = secDocLive === 'B' ? 0.32 : 0.20;
               for (const em of aliveEnemies) {
-                em.elapsed = Math.max(-9, em.elapsed - em.totalF * slowFrac);
-                damageEnemy(em, secDocLive === 'B' ? Math.round(baseCross * 1.10) : baseCross, heroStats);
+                em.elapsed = Math.max(-10, em.elapsed - em.totalF * spec.slowFrac);
+                damageEnemy(em, hitDmg, heroStats);
               }
               StageBridge.pushBurstFx(secDocLive === 'B' ? 'vfx_frozen_orb' : 'vfx_static_storm_shield', 7.4, 1, { size: 80, maxAge: 18, rotSpeed: 0.18, squashY: 0.65 });
-              StageBridge.pops.push({ text: secDocLive === 'B' ? '◆副系·极寒冰封新星!' : '◇副系·感电冰雷环!', x: 6.8, lane: 1, color: '#7dd3fc', ttl: 22 });
+              StageBridge.pops.push({ text: secDocLive === 'B' ? `◆极寒新星 Lv.${effRank}!` : `◇感电雷环 Lv.${effRank}!`, x: 6.8, lane: 1, color: '#7dd3fc', ttl: 22 });
             } else if (secKey === 'necrotic_artifice') {
               if (secDocLive === 'A') {
-                for (const em of aliveEnemies) damageEnemy(em, Math.round(baseCross * 1.22), heroStats);
-                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * 0.08));
+                for (const em of aliveEnemies) damageEnemy(em, hitDmg, heroStats);
+                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
                 StageBridge.pushBurstFx('vfx_bone_spear', 7.4, 1, { size: 78, maxAge: 16 });
-                StageBridge.pops.push({ text: '‡副系·白骨齐射魂刺!', x: 7.2, lane: 1, color: '#cbd5e1', ttl: 22 });
+                StageBridge.pops.push({ text: `‡白骨魂刺 Lv.${effRank}!`, x: 7.2, lane: 1, color: '#cbd5e1', ttl: 22 });
               } else {
                 for (const em of aliveEnemies) {
-                  em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 130);
-                  damageEnemy(em, Math.round(baseCross * 1.16), heroStats);
+                  em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
-                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * 0.06));
+                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
                 StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.5, 1, { size: 78, maxAge: 18 });
-                StageBridge.pops.push({ text: '‡副系·蚀骨瘟疫魂爆!', x: 7.2, lane: 2, color: '#bef264', ttl: 22 });
+                StageBridge.pops.push({ text: `‡蚀骨魂爆 Lv.${effRank}!`, x: 7.2, lane: 2, color: '#bef264', ttl: 22 });
               }
             } else if (secKey === 'horadric_arcanist') {
-              const arcMult = 1 + (heroStats.arcane_overclock_pct || 0) / 120;
               if (secDocLive === 'B') {
                 for (const em of aliveEnemies) {
-                  em.elapsed = Math.max(-9, em.elapsed - em.totalF * 0.24);
-                  damageEnemy(em, Math.round(baseCross * 1.24 * arcMult), heroStats);
+                  em.elapsed = Math.max(-10, em.elapsed - em.totalF * spec.slowFrac);
+                  em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
                 StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 84, maxAge: 20, rotSpeed: -0.22 });
-                StageBridge.pops.push({ text: '❖副系·微型引力黑洞!', x: 7.1, lane: 1, color: '#e879f9', ttl: 22 });
+                StageBridge.pops.push({ text: `❖引力黑洞 Lv.${effRank}!`, x: 7.1, lane: 1, color: '#e879f9', ttl: 22 });
               } else {
                 for (const em of aliveEnemies) {
-                  em.elapsed = Math.max(-10, em.elapsed - em.totalF * 0.30);
-                  damageEnemy(em, Math.round(baseCross * arcMult), heroStats);
+                  em.elapsed = Math.max(-11, em.elapsed - em.totalF * spec.slowFrac);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
-                Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.round(Game.combat.hero.maxMana * 0.12));
+                Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.round(Game.combat.hero.maxMana * (spec.manaPct / 100)));
                 StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 82, maxAge: 20, rotSpeed: -0.18 });
-                StageBridge.pops.push({ text: '❖副系·时空缓速星阵!', x: 7.0, lane: 0, color: '#e879f9', ttl: 22 });
+                StageBridge.pops.push({ text: `❖时空星阵 Lv.${effRank}!`, x: 7.0, lane: 0, color: '#e879f9', ttl: 22 });
               }
             } else if (secKey === 'zealot_penitent') {
               if (secDocLive === 'A') {
                 for (const em of aliveEnemies) {
-                  em.elapsed = Math.max(-6, em.elapsed - em.totalF * 0.18);
-                  damageEnemy(em, Math.round(baseCross * 1.12), heroStats);
+                  em.elapsed = Math.max(-8, em.elapsed - em.totalF * spec.slowFrac);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
-                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * 0.07));
-                if (Game.combat.merc.hp > 0) Game.combat.merc.hp = Math.min(Game.combat.merc.maxHp, Game.combat.merc.hp + Math.round(Game.combat.merc.maxHp * 0.09));
+                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
+                if (Game.combat.merc.hp > 0) Game.combat.merc.hp = Math.min(Game.combat.merc.maxHp, Game.combat.merc.hp + Math.round(Game.combat.merc.maxHp * (spec.mercHealPct / 100)));
                 StageBridge.pushBurstFx('vfx_whirlwind_warcry', 6.9, 1, { size: 80, maxAge: 18, rotSpeed: 0.22, squashY: 0.65 });
-                StageBridge.pops.push({ text: '❖副系·亚瑞特铁壁吼!', x: 6.5, lane: 1, color: '#fb923c', ttl: 22 });
+                StageBridge.pops.push({ text: `❖铁壁战吼 Lv.${effRank}!`, x: 6.5, lane: 1, color: '#fb923c', ttl: 22 });
               } else {
                 for (const em of aliveEnemies) {
-                  em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, 145);
-                  damageEnemy(em, Math.round(baseCross * 1.30), heroStats);
+                  em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, spec.owTicks);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
                 StageBridge.pushBurstFx('vfx_crimson_cleave', 7.2, 1, { size: 80, maxAge: 18 });
-                StageBridge.pops.push({ text: '❖副系·破胆裂甲吼!', x: 6.6, lane: 1, color: '#fb923c', ttl: 22 });
+                StageBridge.pops.push({ text: `❖破胆裂甲 Lv.${effRank}!`, x: 6.6, lane: 1, color: '#fb923c', ttl: 22 });
               }
             } else if (secKey === 'holy_crusader') {
               if (secDocLive === 'B') {
-                lead.lowerResistTicks = Math.max(lead.lowerResistTicks || 0, 120);
-                damageEnemy(lead, Math.round(baseCross * 1.55), heroStats);
+                lead.lowerResistTicks = Math.max(lead.lowerResistTicks || 0, spec.lrTicks);
+                damageEnemy(lead, hitDmg, heroStats);
                 StageBridge.pushBurstFx('vfx_fist_of_heavens', 7.4, 1, { size: 78, maxAge: 18 });
-                StageBridge.pops.push({ text: '†副系·神圣审判雷枪!', x: 7.2, lane: 1, color: '#fde047', ttl: 22 });
+                StageBridge.pops.push({ text: `†审判雷枪 Lv.${effRank}!`, x: 7.2, lane: 1, color: '#fde047', ttl: 22 });
               } else {
-                damageEnemy(lead, Math.round(baseCross * 1.42), heroStats);
-                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * 0.08));
-                if (Game.combat.merc.hp > 0) Game.combat.merc.hp = Math.min(Game.combat.merc.maxHp, Game.combat.merc.hp + Math.round(Game.combat.merc.maxHp * 0.12));
+                damageEnemy(lead, hitDmg, heroStats);
+                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
+                if (Game.combat.merc.hp > 0) Game.combat.merc.hp = Math.min(Game.combat.merc.maxHp, Game.combat.merc.hp + Math.round(Game.combat.merc.maxHp * (spec.mercHealPct / 100)));
                 StageBridge.pushBurstFx('vfx_holy_consecration', 7.4, 1, { size: 78, maxAge: 18 });
-                StageBridge.pops.push({ text: '†副系·神圣天罚圣光!', x: 7.1, lane: 0, color: '#fde047', ttl: 22 });
+                StageBridge.pops.push({ text: `†天罚圣光 Lv.${effRank}!`, x: 7.1, lane: 0, color: '#fde047', ttl: 22 });
               }
             } else if (secKey === 'shadow_assassin') {
               if (secDocLive === 'B') {
-                lead.openWoundsTicks = Math.max(lead.openWoundsTicks || 0, 160);
-                damageEnemy(lead, Math.round(baseCross * 1.52), heroStats);
+                lead.openWoundsTicks = Math.max(lead.openWoundsTicks || 0, spec.owTicks);
+                let burst = hitDmg;
+                if (Math.random() * 100 < (spec.cbProcPct || 15)) {
+                  burst += Math.min(Math.round(baseCross * 1.4), Math.round(lead.hp * (lead.isBoss ? 0.045 : 0.12)));
+                }
+                damageEnemy(lead, burst, heroStats);
                 StageBridge.pushBurstFx('vfx_phoenix_dragon_claw', 7.4, 1, { size: 76, maxAge: 18 });
-                StageBridge.pops.push({ text: '†副系·影分身龙爪破!', x: 7.3, lane: 1, color: '#2dd4bf', ttl: 22 });
+                StageBridge.pops.push({ text: `†影龙爪破 Lv.${effRank}!`, x: 7.3, lane: 1, color: '#2dd4bf', ttl: 22 });
               } else {
-                for (const em of aliveEnemies.slice(0, 2)) {
-                  em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, 150);
-                  damageEnemy(em, Math.round(baseCross * 1.32), heroStats);
+                for (const em of aliveEnemies.slice(0, spec.targets || 2)) {
+                  em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, spec.owTicks);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
                 StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.6, 1, { size: 74, maxAge: 18 });
-                StageBridge.pops.push({ text: '❖副系·暗影诡雷连爆!', x: 7.5, lane: 2, color: '#2dd4bf', ttl: 22 });
+                StageBridge.pops.push({ text: `❖暗影诡雷 Lv.${effRank}!`, x: 7.5, lane: 2, color: '#2dd4bf', ttl: 22 });
               }
             } else if (secKey === 'valkyrie_ranger') {
               if (secDocLive === 'B') {
                 for (const em of aliveEnemies) {
-                  em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 100);
-                  damageEnemy(em, Math.round(baseCross * 1.24), heroStats);
+                  em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
                 StageBridge.pushBurstFx('vfx_lightning_arc', 7.5, 1, { size: 76, maxAge: 16 });
-                StageBridge.pops.push({ text: '◇副系·裂变雷霆标枪!', x: 7.1, lane: 1, color: '#fbbf24', ttl: 22 });
+                StageBridge.pops.push({ text: `◇裂变雷标 Lv.${effRank}!`, x: 7.1, lane: 1, color: '#fbbf24', ttl: 22 });
               } else {
                 for (const em of aliveEnemies) {
-                  damageEnemy(em, Math.round(baseCross * 1.20), heroStats);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
                 StageBridge.pushBurstFx('vfx_golden_arrow_volley', 7.3, 0, { size: 74, maxAge: 16 });
-                StageBridge.pops.push({ text: '†副系·女武神穿云箭!', x: 6.9, lane: 0, color: '#fbbf24', ttl: 22 });
+                StageBridge.pops.push({ text: `†穿云齐射 Lv.${effRank}!`, x: 6.9, lane: 0, color: '#fbbf24', ttl: 22 });
               }
             } else if (secKey === 'primal_druid') {
               if (secDocLive === 'A') {
                 for (const em of aliveEnemies) {
-                  em.elapsed = Math.max(-8, em.elapsed - em.totalF * 0.22);
-                  damageEnemy(em, Math.round(baseCross * 1.15), heroStats);
+                  em.elapsed = Math.max(-10, em.elapsed - em.totalF * spec.slowFrac);
+                  damageEnemy(em, hitDmg, heroStats);
                 }
-                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * 0.07));
+                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
                 StageBridge.pushBurstFx('vfx_primal_tornado', 7.3, 1, { size: 78, maxAge: 18 });
-                StageBridge.pops.push({ text: '◆副系·极地冰风暴!', x: 6.9, lane: 1, color: '#4ade80', ttl: 22 });
+                StageBridge.pops.push({ text: `◆极地冰暴 Lv.${effRank}!`, x: 6.9, lane: 1, color: '#4ade80', ttl: 22 });
               } else {
-                lead.openWoundsTicks = Math.max(lead.openWoundsTicks || 0, 160);
-                damageEnemy(lead, Math.round(baseCross * 1.44), heroStats);
-                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * 0.07));
+                lead.openWoundsTicks = Math.max(lead.openWoundsTicks || 0, spec.owTicks);
+                damageEnemy(lead, hitDmg, heroStats);
+                Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
                 StageBridge.pushBurstFx('vfx_crimson_cleave', 7.3, 2, { size: 72, maxAge: 16 });
-                StageBridge.pops.push({ text: '❖副系·狂狼撕裂扑袭!', x: 6.7, lane: 2, color: '#4ade80', ttl: 22 });
+                StageBridge.pops.push({ text: `❖狂狼扑袭 Lv.${effRank}!`, x: 6.7, lane: 2, color: '#4ade80', ttl: 22 });
               }
             }
           }
@@ -22050,7 +22052,7 @@
             { name: '暖流极速咏唱', desc: '每级 +2.0% 快速施法 (FCR) · +3.5% 法力再生' },
             { name: '能量护盾导流', desc: '每级 +10 最大法力 · +2.2% 闪电抗性' },
             { name: '静电雷云渗透', desc: '每级 -1.25% 敌方元素抗性穿透' },
-            { name: '★跨界技：感电冰雷环', isActiveCross: true, desc: '周期瞬发感电雷环：全场雷伤并推迟敌群20%攻击帧（每级+威力与+2.4%跨界急速）' }
+            { name: '★跨界技：感电冰雷环', isActiveCross: true, desc: '周期瞬发感电雷环：全场雷伤并推迟敌群 17%~34% 攻击帧（每级+威力/推条、+2.5%急速、+1.2%圣契谐振）' }
           ]
         },
         B: {
@@ -22062,7 +22064,7 @@
             { name: '霜火双轨律动', desc: '每级 +1.5% 快速施法 (FCR) · +1.5% 攻击速度 (IAS)' },
             { name: '碎冰寒霜旋甲', desc: '每级 +2.0% 冰抗/火抗 · +0.75% 物理伤害减免' },
             { name: '凛冬陨火渗透', desc: '每级 -1.15% 敌抗穿透 · +1.3% 致命暴击' },
-            { name: '★跨界技：极寒冰封新星', isActiveCross: true, desc: '周期爆发极寒霜环：全场冰火混伤并深度冻结迟缓敌群 32% 攻击读条' }
+            { name: '★跨界技：极寒冰封新星', isActiveCross: true, desc: '周期爆发极寒霜环：全场冰火混伤并深度冻结迟缓敌群 25%~45% 攻击读条（每级+威力/冰缓、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22076,7 +22078,7 @@
             { name: '亡魂构装统御', desc: '每级 +4.5% 召唤构装与哨卫/兽群统御增伤' },
             { name: '白骨装甲镀层', desc: '每级 +0.9% 物理伤害减免 · +2.2% 毒抗' },
             { name: '穿骨破魔咒印', desc: '每级 -1.1% 敌抗穿透 · +2.0% 撕裂流血断回血' },
-            { name: '★跨界技：白骨齐射魂刺', isActiveCross: true, desc: '自动贯射纯魔白骨魂刺穿透全排，并为主角凝结回复 8% 最大生命' }
+            { name: '★跨界技：白骨齐射魂刺', isActiveCross: true, desc: '自动贯射纯魔白骨魂刺穿透全排，并为主角凝结回复 6.0%~12.7% 最大生命（每级+威力/回血、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22088,7 +22090,7 @@
             { name: '剧毒秽血增幅', desc: '每级 +3.0% 构装统御 · +1.5% 跨界支援急速' },
             { name: '腐血汲取镀层', desc: '每级 +2.5% 毒抗 · +8 基础最大生命' },
             { name: '衰老降抗深咒', desc: '每级 -1.35% 敌全抗穿透 · +2.4% 撕裂流血' },
-            { name: '★跨界技：蚀骨瘟疫魂爆', isActiveCross: true, desc: '自动引爆瘟疫魂火：全场挂降低抵抗咒印并为主角回复 6% 最大生命' }
+            { name: '★跨界技：蚀骨瘟疫魂爆', isActiveCross: true, desc: '自动引爆瘟疫魂火：全场挂 4.4s~9.4s 降低抵抗咒印并为主角回复 4.9%~10.8% 最大生命（每级+威力/降抗/回血、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22102,7 +22104,7 @@
             { name: '时空双轨律动', desc: '每级 +1.6% 施法速度 (FCR) 与 +1.6% 攻击速度 (IAS)' },
             { name: '秘银基石棱镜', desc: '每级 +1.6% 四系全抗 · +1.0% 双专精基石谐振' },
             { name: '超频以太炉心', desc: '每级 +2.0% 奥术超频增幅（强化法系与跨界威力）' },
-            { name: '★跨界技：时空缓速星阵', isActiveCross: true, desc: '自动展开星轨力场：倒推全场怪物30%攻击帧并回复主角12%法力' }
+            { name: '★跨界技：时空缓速星阵', isActiveCross: true, desc: '自动展开星轨力场：倒推全场怪物 23%~42% 攻击帧并回复主角 8.7%~18.2% 法力（每级+推条/回蓝/威力、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22114,7 +22116,7 @@
             { name: '坍缩聚焦律动', desc: '每级 +1.8% 快速施法 (FCR) · +1.0% 致命暴击' },
             { name: '虚空棱镜护盾', desc: '每级 +1.5% 四系全抗 · +1.1% 双专精基石谐振' },
             { name: '视界破界炉心', desc: '每级 +2.2% 奥术超频 · -0.9% 敌抗穿透' },
-            { name: '★跨界技：微型引力黑洞', isActiveCross: true, desc: '坍缩引力黑洞重创全场恶魔并倒推 24% 攻击读条' }
+            { name: '★跨界技：微型引力黑洞', isActiveCross: true, desc: '坍缩引力黑洞重创全场恶魔，倒推 19%~36% 读条并附加 3.3s~7.2s 破界降抗（每级+威力/推条/破抗、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22128,7 +22130,7 @@
             { name: '铁律嗜战攻速', desc: '每级 +1.6% 攻击速度 (IAS) · +0.5% 生命偷取' },
             { name: '亚瑞特战吼体魄', desc: '每级 +13 基础生命 · +5% 增强防御' },
             { name: '剖尸碎颅寻宝', desc: '每级 +1.0% 压碎打击 (CB) · +6% 魔法寻宝 (MF)' },
-            { name: '★跨界技：亚瑞特铁壁吼', isActiveCross: true, desc: '发出铁壁战吼震退敌群读条，并治疗主角 7% 与随从 9% 生命' }
+            { name: '★跨界技：亚瑞特铁壁吼', isActiveCross: true, desc: '发出铁壁战吼震退敌群 15%~29% 读条，并治疗主角 5.4%~11.3% 与随从 7.6%~15.3% 生命（每级+推条/双治疗、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22140,7 +22142,7 @@
             { name: '狂血双刃极速', desc: '每级 +2.1% 攻击速度 (IAS) · +0.55% 生命偷取' },
             { name: '沸血不屈战体', desc: '每级 +9 基础生命 · +2.0% 沸血狂怒处决增幅' },
             { name: '断头压碎重创', desc: '每级 +1.35% 压碎打击 (CB) · +2.0% 撕裂流血' },
-            { name: '★跨界技：破胆裂甲战吼', isActiveCross: true, desc: '自动发出破胆战吼：全场重击并必挂撕裂流血锁死红门回血' }
+            { name: '★跨界技：破胆裂甲战吼', isActiveCross: true, desc: '自动发出破胆战吼：全场裂甲重击并必挂 4.8s~9.8s 撕裂流血锁死红门回血（每级+威力/禁疗时长、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22154,7 +22156,7 @@
             { name: '撒卡兰姆圣咏', desc: '每级 +5% 增强伤害 (ED) · +1.5% 快速施法 (FCR)' },
             { name: '圣堂大抗性灵气', desc: '每级 +2.0% 四系全抗 · 每 4 级额外 +1% 最大抗性上限' },
             { name: '神圣壁垒格挡', desc: '每级 +1.6% 圣盾实战格挡率 (上限75%)' },
-            { name: '★跨界技：神圣天罚圣光', isActiveCross: true, desc: '自动降下天堂圣光裁决首领，并同时治疗主角8%与随从12%生命' }
+            { name: '★跨界技：神圣天罚圣光', isActiveCross: true, desc: '自动降下天堂圣光裁决首领，并同时治疗主角 6.0%~12.3% 与随从 9.2%~18.3% 生命（每级+威力/双治疗、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22166,7 +22168,7 @@
             { name: '狂热圣剑律令', desc: '每级 +7.5% 增强伤害 (ED) · +1.6% 攻击速度 (IAS)' },
             { name: '刚毅圣铠庇护', desc: '每级 +1.5% 四系全抗 · +1.0% 压碎打击 (CB)' },
             { name: '审判破界灵气', desc: '每级 -1.15% 敌全抗穿透 · +1.0% 致命暴击' },
-            { name: '★跨界技：神圣审判雷枪', isActiveCross: true, desc: '必中神圣天雷枪轰击首领并施加审判降抗印记' }
+            { name: '★跨界技：神圣审判雷枪', isActiveCross: true, desc: '必中神圣天雷枪轰击首领并施加 4.0s~9.0s 审判降抗印记（每级+高倍威力/降抗时长、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22180,7 +22182,7 @@
             { name: '机括迅捷残影', desc: '每级 +1.4% FCR · +1.4% IAS · +1.5% 高跑 (FRW)' },
             { name: '影散暗影帷幕', desc: '每级 +1.0% 物理伤害减少 (物免) · 缩短诅咒时间' },
             { name: '哨卫雷网共鸣', desc: '每级 +2.0% 武学构装共鸣 · -0.9% 敌抗穿透' },
-            { name: '★跨界技：暗影诡雷连爆', isActiveCross: true, desc: '自动投掷暗影亡者诡雷轰炸前两排强敌并附加持续撕裂流血' }
+            { name: '★跨界技：暗影诡雷连爆', isActiveCross: true, desc: '自动投掷暗影亡者诡雷连爆轰炸 2~5 名强敌并附加 4.8s~9.6s 撕裂流血（每级+目标数/威力/流血、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22192,7 +22194,7 @@
             { name: '速度爆发疾袭', desc: '每级 +2.0% 攻击速度 (IAS) · +2.0% 高跑机动 (FRW)' },
             { name: '影散虚化护体', desc: '每级 +1.0% 物理伤害减少 (物免)' },
             { name: '致命毒刃背刺', desc: '每级 +1.45% 致命暴击 · +2.2% 撕裂流血' },
-            { name: '★跨界技：影分身龙爪破', isActiveCross: true, desc: '暗影分身瞬切首领发动多段炎雷龙爪踢击并必挂深度流血' }
+            { name: '★跨界技：影分身龙爪破', isActiveCross: true, desc: '暗影分身瞬切首领发动龙爪踢击，附带 12%~34% 碎骨削血与 5.2s~10.2s 深度流血（每级+威力/碎骨率/流血、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22206,7 +22208,7 @@
             { name: '疾风穿云箭术', desc: '每级 +1.8% 攻击速度 (IAS) · +2.2% 穿刺贯穿率' },
             { name: '无硬直侧闪残影', desc: '激活副修 18% 无硬直闪避特权 · 每级 +1.2% 高跑' },
             { name: '致命鹰眼锁定', desc: '每级 +1.4% 致命暴击 · +5% 增强伤害 (ED)' },
-            { name: '★跨界技：女武神穿云齐射', isActiveCross: true, desc: '女武神周期发动全排穿刺齐射，协同主专精清扫残敌' }
+            { name: '★跨界技：女武神穿云齐射', isActiveCross: true, desc: '女武神周期发动全排穿刺齐射，实战达 Lv.8 解锁二段折返追击（每级+威力、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22218,7 +22220,7 @@
             { name: '雷霆投掷律动', desc: '每级 +1.6% IAS · +1.2% FCR · +1.8% 穿刺率' },
             { name: '疾电侧闪残影', desc: '激活副修 18% 无硬直闪避特权 · 每级 +2.0% 电抗' },
             { name: '内视破抗雷眼', desc: '每级 -1.15% 敌抗穿透 · +1.1% 致命暴击' },
-            { name: '★跨界技：裂变雷霆标枪', isActiveCross: true, desc: '投掷泰坦雷标命中首领并向全场恶魔弹射感电闪电链' }
+            { name: '★跨界技：裂变雷霆标枪', isActiveCross: true, desc: '投掷泰坦雷标向全场弹射感电雷链并附加 3.5s~8.0s 感电降抗（每级+威力/降抗时长、+2.5%急速、+1.2%谐振）' }
           ]
         }
       },
@@ -22232,7 +22234,7 @@
             { name: '自然风火谐振', desc: '每级 +1.6% 快速施法 (FCR) · +3.5% 召唤统御' },
             { name: '橡木智者灵体', desc: '激活橡木+15%全队生命(18点升至+20%)与18%护主 · 每级 +13 生命' },
             { name: '极地寒风护甲', desc: '每级 +2.2% 冰抗/火抗 · +0.8% 物理伤害减免' },
-            { name: '★跨界技：极地冰风暴', isActiveCross: true, desc: '席卷极地冰风暴迟缓全场敌群 22% 攻速并回复主角 7% 生命' }
+            { name: '★跨界技：极地冰风暴', isActiveCross: true, desc: '席卷极地冰风暴迟缓全场敌群 18%~34% 攻速并回复主角 5.4%~11.3% 生命（每级+威力/冰缓/回血、+2.5%急速、+1.2%谐振）' }
           ]
         },
         B: {
@@ -22244,11 +22246,166 @@
             { name: '狼獾万兽统御', desc: '每级 +4.5% 召唤兽群统御 · +1.2% 攻击速度 (IAS)' },
             { name: '灵狼护主血契', desc: '激活橡木+15%生命与灵狼18%护主(18点升至24%) · 每级 +11 生命' },
             { name: '狂野碎骨利爪', desc: '每级 +1.2% 压碎性打击 (CB) · +2.0% 撕裂流血' },
-            { name: '★跨界技：荒野狂狼扑袭', isActiveCross: true, desc: '号令狂狼重扑首领断绝自愈，并反哺主角 7% 最大生命' }
+            { name: '★跨界技：荒野狂狼扑袭', isActiveCross: true, desc: '号令狂狼重扑首领施加 4.8s~9.6s 禁疗撕裂，并反哺主角 5.4%~11.3% 最大生命（每级+威力/禁疗/回血、+2.5%急速、+1.2%谐振）' }
           ]
         }
       }
     };
+
+    // v50：副专精 4 节点（s0/s1/s2 被动 + s3 跨界主动技）统一单调成长解算器（消除 0点=Lv.8 倒挂 Bug 并驱动实时 UI 预览与实战结算）
+    function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
+      const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
+      const tot = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
+      const doc = secDoc === 'B' ? 'B' : 'A';
+      const active = s3 > 0 || tot >= 6;
+      const awakenBonus = tot >= 6 ? 1 : 0;
+      const manifestBonus = tot >= 18 ? 2 : 0;
+      const effRank = active ? (s3 + awakenBonus + manifestBonus) : 0; // 单调递增：1 ~ 15 级
+      const r = Math.max(1, effRank);
+
+      const gearCdr = heroStats ? Math.max(0, (heroStats.cross_skill_cdr_pct || 0)) : Math.min(55, Math.round(s3 * 2.5));
+      const cdrRatio = Math.min(0.55, gearCdr / 100);
+      const periodTicks = Math.max(28, Math.round(76 * (1 - cdrRatio)));
+      const cooldownSec = (periodTicks / 25).toFixed(2);
+      const ksBonusFromS3 = Math.round(s3 * 1.2);
+
+      const pScale = typeof calcHeroLevelDamageScale === 'function' ? calcHeroLevelDamageScale(heroLvl) : 1.0;
+      const ksStat = heroStats ? (heroStats.keystone_synergy_pct || 0) : ksBonusFromS3;
+      const ksMult = (1 + (ksStat + r * 4.5) / 100) * (tot >= 18 ? 1.12 : 1.0);
+      const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult));
+
+      // 16 个跨界技全量功能成长参数（回血% / 回蓝% / 推条% / 降抗帧 / 流血帧 / 目标数 / 倍率）
+      let spec = { dmgMult: 1.0, slowFrac: 0, heroHealPct: 0, mercHealPct: 0, manaPct: 0, lrTicks: 0, owTicks: 0, targets: 0, summary: '' };
+      if (secKey === 'storm_sorcery') {
+        if (doc === 'B') {
+          spec.dmgMult = 1.12 + r * 0.035;
+          spec.slowFrac = Math.min(0.46, 0.24 + r * 0.014);
+          spec.summary = `全场冰火伤 ${Math.round(baseCross * spec.dmgMult)} · 冰封推条 ${Math.round(spec.slowFrac * 100)}%`;
+        } else {
+          spec.dmgMult = 1.05 + r * 0.032;
+          spec.slowFrac = Math.min(0.35, 0.16 + r * 0.012);
+          spec.summary = `全场感电伤 ${Math.round(baseCross * spec.dmgMult)} · 麻痹推条 ${Math.round(spec.slowFrac * 100)}%`;
+        }
+      } else if (secKey === 'necrotic_artifice') {
+        if (doc === 'A') {
+          spec.dmgMult = 1.18 + r * 0.04;
+          spec.heroHealPct = Math.min(13.5, +(5.5 + r * 0.48).toFixed(1));
+          spec.summary = `全排纯魔骨刺 ${Math.round(baseCross * spec.dmgMult)} · 回血 ${spec.heroHealPct}%`;
+        } else {
+          spec.dmgMult = 1.14 + r * 0.038;
+          spec.lrTicks = Math.round((4.0 + r * 0.36) * 25);
+          spec.heroHealPct = Math.min(11.5, +(4.5 + r * 0.42).toFixed(1));
+          spec.summary = `全场疫爆 ${Math.round(baseCross * spec.dmgMult)} · 降抗 ${(spec.lrTicks / 25).toFixed(1)}s · 回血 ${spec.heroHealPct}%`;
+        }
+      } else if (secKey === 'horadric_arcanist') {
+        const arcMult = 1 + ((heroStats?.arcane_overclock_pct || 0) / 120);
+        if (doc === 'B') {
+          spec.dmgMult = (1.20 + r * 0.042) * arcMult;
+          spec.slowFrac = Math.min(0.38, 0.18 + r * 0.012);
+          spec.lrTicks = Math.round((3.0 + r * 0.28) * 25);
+          spec.summary = `奇点坍缩 ${Math.round(baseCross * spec.dmgMult)} · 推条 ${Math.round(spec.slowFrac * 100)}% · 破抗 ${(spec.lrTicks / 25).toFixed(1)}s`;
+        } else {
+          spec.dmgMult = (1.02 + r * 0.03) * arcMult;
+          spec.slowFrac = Math.min(0.44, 0.22 + r * 0.013);
+          spec.manaPct = Math.min(19.0, +(8.0 + r * 0.68).toFixed(1));
+          spec.summary = `星阵缓速推条 ${Math.round(spec.slowFrac * 100)}% · 回蓝 ${spec.manaPct}% · 奥伤 ${Math.round(baseCross * spec.dmgMult)}`;
+        }
+      } else if (secKey === 'zealot_penitent') {
+        if (doc === 'A') {
+          spec.dmgMult = 1.08 + r * 0.032;
+          spec.slowFrac = Math.min(0.30, 0.14 + r * 0.01);
+          spec.heroHealPct = Math.min(11.5, +(5.0 + r * 0.42).toFixed(1));
+          spec.mercHealPct = Math.min(16.0, +(7.0 + r * 0.55).toFixed(1));
+          spec.summary = `震退读条 ${Math.round(spec.slowFrac * 100)}% · 回血 主角${spec.heroHealPct}%/随从${spec.mercHealPct}%`;
+        } else {
+          spec.dmgMult = 1.24 + r * 0.048;
+          spec.owTicks = Math.round((4.4 + r * 0.36) * 25);
+          spec.summary = `全场裂甲重击 ${Math.round(baseCross * spec.dmgMult)} · 禁疗流血 ${(spec.owTicks / 25).toFixed(1)}s`;
+        }
+      } else if (secKey === 'holy_crusader') {
+        if (doc === 'B') {
+          spec.dmgMult = 1.45 + r * 0.058;
+          spec.lrTicks = Math.round((3.6 + r * 0.36) * 25);
+          spec.summary = `首领天雷 ${Math.round(baseCross * spec.dmgMult)} · 审判降抗 ${(spec.lrTicks / 25).toFixed(1)}s`;
+        } else {
+          spec.dmgMult = 1.34 + r * 0.048;
+          spec.heroHealPct = Math.min(12.5, +(5.5 + r * 0.45).toFixed(1));
+          spec.mercHealPct = Math.min(18.5, +(8.5 + r * 0.65).toFixed(1));
+          spec.summary = `圣光裁决 ${Math.round(baseCross * spec.dmgMult)} · 治疗 主角${spec.heroHealPct}%/随从${spec.mercHealPct}%`;
+        }
+      } else if (secKey === 'shadow_assassin') {
+        if (doc === 'B') {
+          spec.dmgMult = 1.42 + r * 0.058;
+          spec.owTicks = Math.round((4.8 + r * 0.36) * 25);
+          spec.cbProcPct = Math.min(35, 10 + Math.round(r * 1.6));
+          spec.summary = `龙爪瞬斩 ${Math.round(baseCross * spec.dmgMult)} · ${spec.cbProcPct}%碎骨 · 流血 ${(spec.owTicks / 25).toFixed(1)}s`;
+        } else {
+          spec.targets = Math.min(5, 2 + Math.floor(r / 4));
+          spec.dmgMult = 1.26 + r * 0.042;
+          spec.owTicks = Math.round((4.5 + r * 0.34) * 25);
+          spec.summary = `连爆轰炸 ${spec.targets} 目标 × ${Math.round(baseCross * spec.dmgMult)} · 流血 ${(spec.owTicks / 25).toFixed(1)}s`;
+        }
+      } else if (secKey === 'valkyrie_ranger') {
+        if (doc === 'B') {
+          spec.dmgMult = 1.20 + r * 0.042;
+          spec.lrTicks = Math.round((3.2 + r * 0.32) * 25);
+          spec.summary = `全场裂变雷链 ${Math.round(baseCross * spec.dmgMult)} · 感电降抗 ${(spec.lrTicks / 25).toFixed(1)}s`;
+        } else {
+          const pierceFollow = r >= 8 ? 1.22 : 1.0;
+          spec.dmgMult = (1.16 + r * 0.045) * pierceFollow;
+          spec.summary = `全排穿云齐射 ${Math.round(baseCross * spec.dmgMult)}${r >= 8 ? ' (含二段折返追击)' : ''}`;
+        }
+      } else if (secKey === 'primal_druid') {
+        if (doc === 'A') {
+          spec.dmgMult = 1.12 + r * 0.035;
+          spec.slowFrac = Math.min(0.34, 0.17 + r * 0.011);
+          spec.heroHealPct = Math.min(11.5, +(5.0 + r * 0.42).toFixed(1));
+          spec.summary = `极地冰暴 ${Math.round(baseCross * spec.dmgMult)} · 推条 ${Math.round(spec.slowFrac * 100)}% · 回血 ${spec.heroHealPct}%`;
+        } else {
+          spec.dmgMult = 1.36 + r * 0.052;
+          spec.owTicks = Math.round((4.5 + r * 0.34) * 25);
+          spec.heroHealPct = Math.min(11.5, +(5.0 + r * 0.42).toFixed(1));
+          spec.summary = `狂狼重扑 ${Math.round(baseCross * spec.dmgMult)} · 禁疗 ${(spec.owTicks / 25).toFixed(1)}s · 回血 ${spec.heroHealPct}%`;
+        }
+      }
+
+      return { active, s3, effRank, awakenBonus, manifestBonus, periodTicks, cooldownSec, ksBonusFromS3, baseCross, spec };
+    }
+
+    function formatSecondaryPassiveLiveLine(secKey, secDoc, idx, rk) {
+      if (rk <= 0) return '当前未投入（点击 +1 立即生效常驻被动）';
+      const d = secDoc === 'B' ? 'B' : 'A';
+      if (secKey === 'storm_sorcery') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 2.0)}% FCR · +${Math.round(rk * 3.5)}% 回蓝` : idx === 1 ? `当前生效: +${rk * 10} 基础法力 · +${Math.round(rk * 2.2)}% 电抗` : `当前生效: -${Math.round(rk * 1.25)}% 敌元素抗穿透`;
+        return idx === 0 ? `当前生效: +${Math.round(rk * 1.5)}% FCR · +${Math.round(rk * 1.5)}% IAS` : idx === 1 ? `当前生效: +${Math.round(rk * 2.0)}% 冰/火抗 · +${Math.round(rk * 0.75)}% 物免` : `当前生效: -${Math.round(rk * 1.15)}% 敌抗穿透 · +${Math.round(rk * 1.3)}% 暴击`;
+      }
+      if (secKey === 'necrotic_artifice') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 4.5)}% 召唤构装统御` : idx === 1 ? `当前生效: +${Math.round(rk * 0.9)}% 物免 · +${Math.round(rk * 2.2)}% 毒抗` : `当前生效: -${Math.round(rk * 1.1)}% 敌抗穿透 · +${rk * 2}% 撕裂`;
+        return idx === 0 ? `当前生效: +${rk * 3}% 构装统御 · +${Math.round(rk * 1.5)}% 跨界急速` : idx === 1 ? `当前生效: +${Math.round(rk * 2.5)}% 毒抗 · +${rk * 8} 基础生命` : `当前生效: -${Math.round(rk * 1.35)}% 敌抗穿透 · +${Math.round(rk * 2.4)}% 撕裂`;
+      }
+      if (secKey === 'horadric_arcanist') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% FCR · +${Math.round(rk * 1.6)}% IAS` : idx === 1 ? `当前生效: +${Math.round(rk * 1.6)}% 全抗 · +${rk}% 基石谐振` : `当前生效: +${rk * 2}% 奥术超频`;
+        return idx === 0 ? `当前生效: +${Math.round(rk * 1.8)}% FCR · +${rk}% 暴击` : idx === 1 ? `当前生效: +${Math.round(rk * 1.5)}% 全抗 · +${Math.round(rk * 1.1)}% 基石谐振` : `当前生效: +${Math.round(rk * 2.2)}% 超频 · -${Math.round(rk * 0.9)}% 敌抗穿透`;
+      }
+      if (secKey === 'zealot_penitent') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% IAS · +${Math.floor(rk * 0.5)}% 吸血` : idx === 1 ? `当前生效: +${rk * 13} 基础生命 · +${rk * 5}% 防御` : `当前生效: +${rk}% 压碎(CB) · +${rk * 6}% MF`;
+        return idx === 0 ? `当前生效: +${Math.round(rk * 2.1)}% IAS · +${Math.floor(rk * 0.55)}% 吸血` : idx === 1 ? `当前生效: +${rk * 9} 基础生命 · +${rk * 2}% 沸血狂怒` : `当前生效: +${Math.round(rk * 1.35)}% 压碎(CB) · +${rk * 2}% 撕裂`;
+      }
+      if (secKey === 'holy_crusader') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${rk * 5}% ED · +${Math.round(rk * 1.5)}% FCR` : idx === 1 ? `当前生效: +${rk * 2}% 全抗 · +${Math.floor(rk / 4)}% 最大抗上限` : `当前生效: 持盾额外 +${Math.round(rk * 1.6)}% 格挡率`;
+        return idx === 0 ? `当前生效: +${Math.round(rk * 7.5)}% ED · +${Math.round(rk * 1.6)}% IAS` : idx === 1 ? `当前生效: +${Math.round(rk * 1.5)}% 全抗 · +${rk}% 压碎(CB)` : `当前生效: -${Math.round(rk * 1.15)}% 敌抗穿透 · +${rk}% 暴击`;
+      }
+      if (secKey === 'shadow_assassin') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.4)}% FCR/IAS · +${Math.round(rk * 1.5)}% 高跑` : idx === 1 ? `当前生效: +${rk}% 物理减伤(物免)` : `当前生效: +${rk * 2}% 构装共鸣 · -${Math.round(rk * 0.9)}% 敌抗穿透`;
+        return idx === 0 ? `当前生效: +${rk * 2}% IAS · +${rk * 2}% 高跑` : idx === 1 ? `当前生效: +${rk}% 物理减伤(物免)` : `当前生效: +${Math.round(rk * 1.45)}% 暴击 · +${Math.round(rk * 2.2)}% 撕裂`;
+      }
+      if (secKey === 'valkyrie_ranger') {
+        if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.8)}% IAS · +${Math.round(rk * 2.2)}% 穿刺` : idx === 1 ? `当前生效: 18%无硬直侧闪 · +${Math.round(rk * 1.2)}% 高跑` : `当前生效: +${Math.round(rk * 1.4)}% 暴击 · +${rk * 5}% ED`;
+        return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% IAS · +${Math.round(rk * 1.2)}% FCR · +${Math.round(rk * 1.8)}% 穿刺` : idx === 1 ? `当前生效: 18%无硬直侧闪 · +${rk * 2}% 电抗` : `当前生效: -${Math.round(rk * 1.15)}% 敌抗穿透 · +${Math.round(rk * 1.1)}% 暴击`;
+      }
+      if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% FCR · +${Math.round(rk * 3.5)}% 召唤统御` : idx === 1 ? `当前生效: 橡木生命光环 · +${rk * 13} 基础生命` : `当前生效: +${Math.round(rk * 2.2)}% 冰/火抗 · +${Math.round(rk * 0.8)}% 物免`;
+      return idx === 0 ? `当前生效: +${Math.round(rk * 4.5)}% 召唤统御 · +${Math.round(rk * 1.2)}% IAS` : idx === 1 ? `当前生效: 灵狼护主分摊 · +${rk * 11} 基础生命` : `当前生效: +${Math.round(rk * 1.2)}% 压碎(CB) · +${rk * 2}% 撕裂`;
+    }
 
     function getSecondaryDoctrineSpec(sec, secDoc = 'A') {
       const m = SECONDARY_DOCTRINES[sec] || SECONDARY_DOCTRINES.horadric_arcanist;
@@ -22900,8 +23057,32 @@
                   </div>
                   ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 bg-[#2b1f10] border border-[#8f6b32] text-[#e6cc8c] mono-num shrink-0">倾向${curSecDoc}·跨界技</span>` : ''}
                 </div>
-                <div class="text-[11px] mono-num text-[#cbb489] mt-0.5">单槽等级 ${rk} / 12 ${secPoolFull && rk < 12 ? '(总池24点已满)' : ''}</div>
+                <div class="text-[11px] mono-num text-[#cbb489] mt-0.5">${(() => {
+                  if (!isCross) return `投入等级 ${rk} / 12 ${secPoolFull && rk < 12 ? '(总池24点已满)' : ''}`;
+                  const cp = calcSecondaryCrossSkillProfile(sl.secondaryMastery, curSecDoc, rk, secSum, st, sl.level || 85);
+                  if (!cp.active) return `投入 ${rk}/12 · 未激活（点 1 级或副修满 6 点免费觉醒 Lv.1）`;
+                  const bonusNote = cp.awakenBonus + cp.manifestBonus > 0 ? ` (投入${rk}+觉醒显化${cp.awakenBonus + cp.manifestBonus})` : '';
+                  return `实战 Lv.${cp.effRank}${bonusNote} · 触发周期 ${cp.cooldownSec}s${rk > 0 ? ` · 圣契谐振 +${cp.ksBonusFromS3}%` : ''}`;
+                })()}</div>
                 <p class="text-[11px] text-[#948877] mt-1">${sk.desc}</p>
+                <div class="mt-1.5 px-2 py-1 rounded bg-[#0c0a08] border border-[#2c241b] text-[10px] mono-num text-[#e3c678] space-y-0.5">${(() => {
+                  if (!isCross) {
+                    return `<div>${formatSecondaryPassiveLiveLine(sl.secondaryMastery, curSecDoc, idx, rk)}</div>`;
+                  }
+                  const cpNow = calcSecondaryCrossSkillProfile(sl.secondaryMastery, curSecDoc, rk, secSum, st, sl.level || 85);
+                  const curLine = cpNow.active
+                    ? `当前生效: ${cpNow.spec.summary}`
+                    : `Lv.1 预览: ${calcSecondaryCrossSkillProfile(sl.secondaryMastery, curSecDoc, 1, Math.max(1, secSum + 1), st, sl.level || 85).spec.summary}`;
+                  if (rk >= 12 || secPoolFull) return `<div>${curLine}</div>`;
+                  const dCdr = Math.round((rk + 1) * 2.5) - Math.round(rk * 2.5);
+                  const dKs = Math.round((rk + 1) * 1.2) - Math.round(rk * 1.2);
+                  const nextStats = Object.assign({}, st, {
+                    cross_skill_cdr_pct: Math.min(55, (st.cross_skill_cdr_pct || 0) + dCdr),
+                    keystone_synergy_pct: (st.keystone_synergy_pct || 0) + dKs
+                  });
+                  const cpNext = calcSecondaryCrossSkillProfile(sl.secondaryMastery, curSecDoc, rk + 1, Math.min(24, secSum + 1), nextStats, sl.level || 85);
+                  return `<div>${curLine}</div><div class="text-emerald-300/90">下一级(+1) → Lv.${cpNext.effRank} (${cpNext.cooldownSec}s) · ${cpNext.spec.summary} · 谐振+1.2%</div>`;
+                })()}</div>
               </div>
               <div class="flex items-center justify-end gap-1 pt-1.5 border-t border-[#221c16] mono-num">
                 <button type="button" data-alloc-skill="sec" data-skill-idx="${idx}" data-alloc-amt="1" ${disableAdd ? 'disabled' : ''} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-30">+1</button>
