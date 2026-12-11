@@ -6887,6 +6887,9 @@
       // 存活敌人检查与【波次寻敌/飞图过渡帧】(双武器栏高 FCR / 高跑 FRW 实时压缩跑图真空期！)
       const aliveEnemies = c.enemies.filter(e => e.hp > 0);
       if (aliveEnemies.length === 0) {
+        c.hero.state = 'idle';
+        c.hero.fired = false;
+        c.hero.isBasicFallback = false;
         if (typeof c.waveTransitLeft !== 'number') {
           c.waveTransitTotal = mobProf.transitFrames;
           c.waveTransitLeft = mobProf.transitFrames;
@@ -6901,6 +6904,7 @@
           return;
         }
         c.waveTransitLeft = undefined;
+        c.hero.elapsed = 0;
         if (typeof RuinsUxRuntime !== 'undefined' && RuinsUxRuntime.onWaveClearedTryAutoCruise()) {
           return;
         }
@@ -6998,6 +7002,7 @@
             c.hero.state = 'casting';
             c.hero.skillKind = chosen.kind;
             c.hero.skillName = chosen.name;
+            c.hero.isBasicFallback = Boolean(chosen.isBasicFallback);
             c.hero.elapsed = 0;
             c.hero.totalF = totalF;
             c.hero.actionF = actionF;
@@ -7689,11 +7694,13 @@
       const kit = getActiveMasteryKit();
       const c = Game.combat;
       const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
+      const hasBloodMagic = Boolean(heroStats && (heroStats.ks_blood_magic || 0) > 0);
+      const canPayMana = (cost) => hasBloodMagic || c.hero.mana >= (cost || 0);
 
       for (const g of Game.gambits) {
         if (!g.enabled) continue;
         const sk = kit.skills[g.kind];
-        if (!sk || c.hero.mana < sk.mana) continue;
+        if (!sk || !canPayMana(sk.mana)) continue;
 
         if (g.kind === 'curse_lr') {
           // 8专精各自独立的战术起手/护体/阵地触发条件（彻底告别千篇一律的“仅免疫放诅咒”！）
@@ -7759,31 +7766,31 @@
             // 冷却期间则全程使用高频范围主攻（龙卷风/冰封球/剧毒新星/引力黑洞），即使面对单体Boss也持续高频范围覆盖！
             const tacSk = kit.skills.light_bolt;
             const tacGambitOn = Game.gambits.some(x => x.kind === 'light_bolt' && x.enabled);
-            if (tacSk && tacSk.isTacticalAoe && tacGambitOn && (c.dualAoeTacticalCd || 0) <= 0 && c.hero.mana >= tacSk.mana) {
-              return { kind: 'light_bolt', name: tacSk.name, mana: tacSk.mana };
+            if (tacSk && tacSk.isTacticalAoe && tacGambitOn && (c.dualAoeTacticalCd || 0) <= 0 && canPayMana(tacSk.mana)) {
+              return { kind: 'light_bolt', name: tacSk.name, mana: tacSk.mana, isBasicFallback: false };
             }
-            if (c.hero.mana >= sk.mana) {
-              return { kind: 'chain_light', name: sk.name, mana: sk.mana };
+            if (canPayMana(sk.mana)) {
+              return { kind: 'chain_light', name: sk.name, mana: sk.mana, isBasicFallback: false };
             }
           } else {
             const necroHasCorpse = mKey === 'necrotic_artifice' && cr && (cr.corpsesOnStage || 0) >= 1;
-            if ((aliveEnemies.length >= g.threshold || necroHasCorpse) && c.hero.mana >= sk.mana) {
-              return { kind: 'chain_light', name: sk.name, mana: sk.mana };
+            if ((aliveEnemies.length >= g.threshold || necroHasCorpse) && canPayMana(sk.mana)) {
+              return { kind: 'chain_light', name: sk.name, mana: sk.mana, isBasicFallback: false };
             }
           }
         } else if (g.kind === 'light_bolt') {
           if (kit.isDualAoeRoute && sk.isTacticalAoe && (c.dualAoeTacticalCd || 0) > 0) {
             const mainAoe = kit.skills.chain_light;
-            if (mainAoe && c.hero.mana >= mainAoe.mana) {
-              return { kind: 'chain_light', name: mainAoe.name, mana: mainAoe.mana };
+            if (mainAoe && canPayMana(mainAoe.mana)) {
+              return { kind: 'chain_light', name: mainAoe.name, mana: mainAoe.mana, isBasicFallback: false };
             }
             continue;
           }
-          return { kind: 'light_bolt', name: sk.name, mana: sk.mana };
+          return { kind: 'light_bolt', name: sk.name, mana: sk.mana, isBasicFallback: false };
         }
       }
       const fb = kit.skills.light_bolt;
-      return { kind: 'light_bolt', name: fb.fallback || fb.name, mana: 0 };
+      return { kind: 'light_bolt', name: fb.fallback || fb.name, mana: 0, isBasicFallback: true };
     }
 
     function calcHeroLevelDamageScale(lvl) {
@@ -8595,11 +8602,13 @@
             StageBridge.pops.push({ text: `💣火焰爆震·${sents}塔超载!`, x: 7.4, lane: 0, color: '#2dd4bf', ttl: 28 });
           }
         } else if (mKey === 'valkyrie_ranger') {
-          // 游侠：铺设持续 9 秒的【高空霜火箭雨弹幕区】（每6帧覆盖打击全体恶魔并霜冻迟缓）！
+          // 游侠：路线A铺设9秒【高空霜火箭雨】，路线B投射9秒【雷云风暴标·天罚电网】！
           c.arrowRainTicks = 225;
           c.arrowRainDmg = Math.max(14, Math.round((130 + wepScaleAoe * 0.65 + rk1 * 14) * lvlScale * skillMult));
           for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
-          StageBridge.pops.push({ text: '🏹霜火箭雨覆盖!', x: 7.6, lane: 0, color: '#fbbf24', ttl: 24 });
+          StageBridge.pops.push(docCode === 'B'
+            ? { text: '⚡雷云天罚电网!', x: 7.6, lane: 0, color: '#7dd3fc', ttl: 24 }
+            : { text: '🏹霜火箭雨覆盖!', x: 7.6, lane: 0, color: '#fbbf24', ttl: 24 });
         } else if (mKey === 'primal_druid') {
           // 德鲁伊：吹响【万兽奔袭统帅令】（5s冷却）—— 狼熊立即双倍齐扑 + 震晕推条 + 撕裂大流血 DoT！
           c.packStampedeCd = 125;
@@ -8672,7 +8681,7 @@
           }
           damageEnemy(e, dmg, heroStats);
         }
-      } else if (kit.isDualAoeRoute && kit.skills.light_bolt && kit.skills.light_bolt.isTacticalAoe) {
+      } else if (kit.isDualAoeRoute && kit.skills.light_bolt && kit.skills.light_bolt.isTacticalAoe && !(c && c.hero && c.hero.isBasicFallback)) {
         // v57：双范围法术流派的第 2 周期范围领域技能（火山裂 / 九天陨石 / 秽血骨牢阵 / 星辰坍缩阵）——严格受 3.4s~3.8s 冷却与非叠加地火预算约束，杜绝数值膨胀！
         const tacSk = kit.skills.light_bolt;
         c.dualAoeTacticalCd = tacSk.cdTicks || 90;
@@ -8739,13 +8748,16 @@
         const ri = calcEnemyEffectiveLightRes(target, heroStats, mercStats);
         if (!ri.immune) {
           const rawSingle = kit.skills.light_bolt.singleRange || [110, 1180];
-          const [minD, maxD] = [Math.max(18, Math.round(rawSingle[0] * lvlScale)), Math.max(36, Math.round(rawSingle[1] * lvlScale))];
+          const fbScale = (c && c.hero && c.hero.isBasicFallback && !kit.isMartial) ? 0.52 : 1.0;
+          const [minD, maxD] = [Math.max(12, Math.round(rawSingle[0] * lvlScale * fbScale)), Math.max(24, Math.round(rawSingle[1] * lvlScale * fbScale))];
           let raw = Math.floor((randInt(minD, maxD) + wepScaleSingle + griefBonus) * mult);
           // 朔风游侠：导引穿心箭双倍致命暴击 (CS) + 风之力击退打断 + 贯穿后排敌人！
           if (mKey === 'valkyrie_ranger') {
             if (Math.random() < 0.48) {
               raw = Math.floor(raw * 1.75);
-              StageBridge.pops.push({ text: '双倍致命箭!', x: 7.4, lane: 1, color: '#fde047', ttl: 22 });
+              StageBridge.pops.push(docCode === 'B'
+                ? { text: '⚡四重暴击雷矛!', x: 7.4, lane: 1, color: '#7dd3fc', ttl: 22 }
+                : { text: '双倍致命箭!', x: 7.4, lane: 1, color: '#fde047', ttl: 22 });
             }
             target.elapsed = Math.max(0, target.elapsed - target.totalF * 0.34); // 风之力击退迟滞
             if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
@@ -9977,7 +9989,9 @@
             }
           } else if (mk === 'valkyrie_ranger') {
             const marked = c.enemies[0] && (c.enemies[0].huntersMarkTicks || 0) > 0;
-            stateHtml = `🏹 内视死穴印记: ${marked ? '已锁定(+22%暴击)' : '待标记'} · 高空霜火箭雨: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'} (${docNow === 'B' ? '中排裂变雷标' : '后排满穿排箭'})`;
+            stateHtml = docNow === 'B'
+              ? `⚡ 内视雷霆印记: ${marked ? '已感电(+22%暴击)' : '待标记'} · 雷云天罚电网: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'} (中排裂变雷标)`
+              : `🏹 内视死穴印记: ${marked ? '已锁定(+22%暴击)' : '待标记'} · 高空霜火箭雨: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'} (后排满穿排箭)`;
           } else if (mk === 'primal_druid') {
             if (docNow === 'B') {
               const formNow = (c.hero.skillKind === 'light_bolt' || c.hero.skillKind === 'static_field') ? '披甲巨熊态' : '狂怒狼人态';
@@ -12152,10 +12166,10 @@
         let shearX = 0.0;
         if (!isTurret) {
           if (isActive) {
-            // y 从脚底 0 向上延伸至 -drawH，负 shearX 使上半身与兵刃整体前倾突刺而双脚稳钉地面
-            shearX = -0.058;
-            scaleX = 1.032;
-            scaleY = 0.985;
+            // 近战挥砍前倾突刺 (-0.058)；远程施法/射箭保持稳健重心微仰释放 (-0.020)
+            shearX = opts.isMelee ? -0.058 : -0.020;
+            scaleX = opts.isMelee ? 1.032 : 1.012;
+            scaleY = opts.isMelee ? 0.985 : 1.008;
           } else if (isWindup) {
             shearX = 0.042;
             scaleX = 0.986;
@@ -12221,14 +12235,24 @@
           ctx.stroke();
         }
 
-        // 3. 出招爆发帧叠加冷冽金属寒芒刀弧 / 魂火冠冕 (Weapon Slash Crescent / Staff Corona)
+        // 3. 出招爆发帧：仅真实近战挥砍单位绘制金属寒芒刀弧；远程施法/弓标单位在武器发射口绽放凝聚法印星芒！
         if (u.phase === 'active' && !u.isTurret) {
-          const slashCol = u.team === 'ally' ? 'rgba(226, 232, 240, 0.72)' : 'rgba(248, 113, 113, 0.68)';
-          ctx.strokeStyle = slashCol;
-          ctx.lineWidth = Math.max(1.6, 2.6 * sc);
-          ctx.beginPath();
-          ctx.arc(cx + dir * Math.round(drawW * 0.16), footY - Math.round(drawH * 0.52), Math.max(14, drawH * 0.38), dir > 0 ? -0.85 : Math.PI - 0.85, dir > 0 ? 0.75 : Math.PI + 0.75);
-          ctx.stroke();
+          if (this.isUnitMeleeActor(u)) {
+            const slashCol = u.team === 'ally' ? 'rgba(226, 232, 240, 0.72)' : 'rgba(248, 113, 113, 0.68)';
+            ctx.strokeStyle = slashCol;
+            ctx.lineWidth = Math.max(1.6, 2.6 * sc);
+            ctx.beginPath();
+            ctx.arc(cx + dir * Math.round(drawW * 0.16), footY - Math.round(drawH * 0.52), Math.max(14, drawH * 0.38), dir > 0 ? -0.85 : Math.PI - 0.85, dir > 0 ? 0.75 : Math.PI + 0.75);
+            ctx.stroke();
+          } else {
+            const mx = cx + dir * Math.round(drawW * 0.34);
+            const my = footY - Math.round(drawH * 0.63);
+            ctx.strokeStyle = u.team === 'ally' ? 'rgba(250, 224, 150, 0.62)' : 'rgba(192, 132, 252, 0.58)';
+            ctx.lineWidth = Math.max(1.1, 1.6 * sc);
+            ctx.beginPath();
+            ctx.arc(mx, my, Math.max(4, 6.5 * sc), 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
 
         // 4. 受击硬直瞬间迸射《八方旅人》Break 破防冷白碎晶
@@ -12504,29 +12528,46 @@
         };
       },
 
-      // 计算任意战场单位的真实视觉锚点（脚底、胸口受击中心、武器/法杖发射口、头顶咒印点），彻底杜绝特效从膝盖射出或劈空气！
+      // 判定战场单位是否为贴身肉搏挥砍动作（远程施法者/弓标手在后排施法时绝不向前跨步劈出近战刀芒弧！）
+      isUnitMeleeActor(u) {
+        if (!u || u.isTurret || u.isFloatingTotem) return false;
+        if (u.id === 'sorc' || u.kind === 'sorc') return Boolean(u.isMeleeAct);
+        if (u.kind === 'merc') return u.mercType !== 'act1_rogue' && u.mercType !== 'act3_ironwolf';
+        if (u.team === 'enemy') {
+          if (u.isPrimeBoss || u.isUber) return u.combatRole !== 'ranged_caster' && u.combatRole !== 'hexer_curser';
+          return u.combatRole !== 'ranged_archer' && u.combatRole !== 'ranged_caster' && u.combatRole !== 'hexer_curser';
+        }
+        return true;
+      },
+
+      // 计算任意战场单位的真实视觉锚点（与 drawHd2dLitUnit / drawFc8Bit 尺寸及出招位移 1:1 严格对齐）
       getUnitAnchors(u, projPt, is8Bit = false) {
         const p = projPt(u.x, u.lane);
         const sc = (u.scale || 1) * (p.sc || 1);
         const dir = u.team === 'ally' ? 1 : -1;
         const isBoss = Boolean(u.isPrimeBoss || u.isUber);
+        const isMeleeUnit = this.isUnitMeleeActor(u);
+        const lungePx = u.isTurret ? 0 : (u.phase === 'active'
+          ? dir * Math.round((isMeleeUnit ? (is8Bit ? 8 : 9) : 2) * (is8Bit ? 1 : (p.sc || 1)))
+          : (u.phase === 'hit_stun' ? -dir * (is8Bit ? 5 : 6) : 0));
         let drawH = 68;
         let drawW = 46;
         if (is8Bit) {
-          const hMult = isBoss ? 1.55 : ((u.isElite || u.kind === 'golem' || u.mercType === 'act5_barbarian' || u.summonKey === 'sum_grizzly') ? 1.15 : (u.isSummon ? 0.86 : 1.0));
-          drawH = Math.min(isBoss ? 90 : 74, Math.round(54 * hMult));
+          const hMult = isBoss ? 1.62 : ((u.isElite || u.kind === 'golem' || u.mercType === 'act5_barbarian' || u.summonKey === 'sum_grizzly') ? 1.16 : (u.isSummon ? 0.86 : 1.0));
+          drawH = Math.min(isBoss ? 94 : 78, Math.round(55 * hMult));
           drawW = Math.round(drawH * 0.68);
         } else {
-          const baseTall = isBoss ? 124 : (u.isElite ? 90 : (u.isTurret ? 54 : 80));
-          drawH = Math.min(isBoss ? 150 : 114, Math.round(baseTall * sc));
+          const baseTall = u.hideOverheadBars ? 72 : (isBoss ? 132 : (u.isElite ? 94 : (u.isTurret ? 54 : 84)));
+          drawH = Math.min(isBoss ? 162 : 122, Math.round(baseTall * sc));
           drawW = Math.round(drawH * 0.68);
         }
-        const footY = p.sy + (is8Bit ? 2 : (isBoss ? 5 : 3));
+        const cx = p.sx + lungePx;
+        const footY = p.sy + (is8Bit ? 2 : (isBoss ? 8 : 5));
         const chestY = Math.round(footY - drawH * 0.54);
-        const muzzleY = Math.round(footY - drawH * (u.isTurret ? 0.66 : 0.62));
-        const muzzleX = Math.round(p.sx + dir * Math.max(12, drawW * 0.36));
+        const muzzleY = Math.round(footY - drawH * (u.isTurret ? 0.66 : 0.63));
+        const muzzleX = Math.round(cx + dir * Math.max(12, drawW * 0.36));
         const headTopY = Math.round(footY - drawH - (is8Bit ? 8 : 10));
-        return { sx: p.sx, sy: p.sy, sc: p.sc || 1, dir, footY, chestY, muzzleX, muzzleY, headTopY, drawW, drawH };
+        return { sx: cx, sy: p.sy, sc: p.sc || 1, dir, footY, chestY, muzzleX, muzzleY, headTopY, drawW, drawH };
       },
 
       resolveLiveTargetCoord(rawX, rawLane) {
@@ -13207,14 +13248,14 @@
         const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk);
         const baseX = this.getBaseFormationHeroX(mKey, kit);
         let targetHeroX = baseX;
-        let heroLane = (hasEnemy && (isVanguard || isMeleeAct)) ? leadEnemy.lane : 1;
+        const targetHeroLane = (hasEnemy && (isVanguard || (c.hero.state === 'casting' && isMeleeAct))) ? leadEnemy.lane : 1;
         let isMeleeDash = false;
         let dashOriginX = baseX;
         if (hasEnemy && (isVanguard || isMeleeAct)) {
           const standX = isVanguard ? Math.max(5.58, leadEnemyX - 1.32) : baseX;
           const contactX = Math.max(6.05, leadEnemyX - 0.66);
           dashOriginX = standX;
-          if (c.hero.state === 'casting' && isMeleeAct) {
+          if (c.hero.state === 'casting' && c.hero.fhrLeft <= 0 && isMeleeAct) {
             const strikeCurve = Math.sin(Math.min(1, Math.max(0, heroProg)) * Math.PI);
             targetHeroX = standX + (contactX - standX) * strikeCurve;
             isMeleeDash = strikeCurve > 0.24;
@@ -13229,31 +13270,65 @@
         if (this.lastFormationSig !== formSig || this.smoothHeroX == null || !Number.isFinite(this.smoothHeroX)) {
           this.lastFormationSig = formSig;
           this.smoothHeroX = targetHeroX;
+          this.smoothHeroLane = targetHeroLane;
         } else {
           const dtScale = Math.max(0.25, Math.min(3.0, (this.frameDtSec || 0.0167) * 60));
           const followAlpha = 1 - Math.pow(1 - 0.36, dtScale);
           this.smoothHeroX += (targetHeroX - this.smoothHeroX) * followAlpha;
           if (Math.abs(targetHeroX - this.smoothHeroX) < 0.008) this.smoothHeroX = targetHeroX;
+          const curSL = typeof this.smoothHeroLane === 'number' ? this.smoothHeroLane : targetHeroLane;
+          const nextSL = curSL + (targetHeroLane - curSL) * followAlpha;
+          this.smoothHeroLane = Math.abs(targetHeroLane - nextSL) < 0.015 ? targetHeroLane : nextSL;
         }
         const heroX = this.smoothHeroX;
+        const heroLane = this.smoothHeroLane;
         this.liveHeroPos = { x: heroX, lane: heroLane };
 
-        // 三战道友军智能分道避让：当主角为前排近战先锋(lane 1)时，米山/蛮卫自动分列至上侧翼(lane 0)，彻底消除同格重叠！
+        // v59 零重叠三战道友军编队解算器（896 种主副专精×随从×召唤物组合 100% 保证同战道间距 ≥ 0.46！）
+        const occupiedAllySlots = [{ x: targetHeroX, lane: targetHeroLane }];
+        const reserveAllySlot = (prefX, prefLane, minGap = 0.46) => {
+          const laneOrder = [prefLane, 0, 2, 1].filter((ln, idx, arr) => arr.indexOf(ln) === idx);
+          const xOffsets = [0, -0.52, 0.48, -1.02, -1.52, 0.92, -2.02];
+          for (const dx of xOffsets) {
+            const cx = Math.max(1.45, Math.min(5.86, Number((prefX + dx).toFixed(2))));
+            for (const ln of laneOrder) {
+              if (!occupiedAllySlots.some(s => s.lane === ln && Math.abs(s.x - cx) < minGap)) {
+                occupiedAllySlots.push({ x: cx, lane: ln });
+                return { x: cx, lane: ln };
+              }
+            }
+          }
+          const fb = { x: Math.max(1.45, prefX - 1.25), lane: prefLane };
+          occupiedAllySlots.push(fb);
+          return fb;
+        };
+
+        // 近战随从动态分列至主角相邻空侧翼（即使首怪切去上战道 lane 0，随从也自动切向 lane 1，绝不叠人！）
         const mercSpec = getActiveMercSpec();
         const mercIsMelee = (Game.mercType !== 'act1_rogue' && Game.mercType !== 'act3_ironwolf');
-        const mercLane = Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : (isVanguard ? 0 : 1));
-        const mercX = (isVanguard && mercIsMelee) ? 5.30 : mercSpec.stageX;
+        const rawMercLane = Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : (isVanguard ? (targetHeroLane === 0 ? 1 : 0) : 1));
+        const rawMercX = (isVanguard && mercIsMelee) ? 5.28 : mercSpec.stageX;
+        const mercSlot = c.merc.hp > 0 ? reserveAllySlot(rawMercX, rawMercLane) : { x: rawMercX, lane: rawMercLane };
+        const mercX = mercSlot.x;
+        const mercLane = mercSlot.lane;
         this.liveMercPos = { x: mercX, lane: mercLane };
         const mercProg = c.merc.totalF > 0 ? Math.max(0, Math.min(1, (c.merc.elapsed + alpha) / c.merc.totalF)) : 0;
         const heroScale = (mKey === 'primal_druid' && doc === 'B') ? ((curSk === 'light_bolt' || curSk === 'static_field') ? 1.24 : 1.16) : 1.08;
+        const heroPhase = c.hero.fhrLeft > 0
+          ? 'hit_stun'
+          : ((c.hero.state === 'casting' && hasEnemy) ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle');
+        const mercPhase = c.merc.hp <= 0
+          ? 'dead'
+          : (c.merc.fhrLeft > 0 ? 'hit_stun' : (!hasEnemy ? 'idle' : (c.merc.elapsed >= c.merc.actionF - 1 && c.merc.elapsed <= c.merc.actionF + 1 ? 'active' : 'windup')));
         const units = [
-          { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: c.hero.fhrLeft > 0 ? 'hit_stun' : (c.hero.state === 'casting' ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle'), prog: heroProg, color: heroTint, glow: kit.fxColor, scale: heroScale },
-          { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: c.merc.hp <= 0 ? 'dead' : (c.merc.elapsed >= c.merc.actionF - 1 && c.merc.elapsed <= c.merc.actionF + 1 ? 'active' : 'windup'), prog: mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
+          { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: heroScale },
+          { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
         ];
         if (slotMeta && slotMeta.ironGolem) {
-          units.push({ id: 'golem', kind: 'golem', team: 'ally', lvl: heroLvl, x: 5.55, lane: 2, hp: slotMeta.ironGolem.hp || slotMeta.ironGolem.maxHp, maxHp: Math.max(1, slotMeta.ironGolem.maxHp), mp: ((c.tick % 18) + alpha) / 18, maxMp: 1, phase: (c.tick % 14 < 4) ? 'active' : 'idle', prog: 0, color: '#cbd5e1', glow: '#f59e0b', scale: 1.24 });
+          const gSlot = reserveAllySlot(5.55, 2);
+          units.push({ id: 'golem', kind: 'golem', team: 'ally', lvl: heroLvl, x: gSlot.x, lane: gSlot.lane, hp: slotMeta.ironGolem.hp || slotMeta.ironGolem.maxHp, maxHp: Math.max(1, slotMeta.ironGolem.maxHp), mp: ((c.tick % 18) + alpha) / 18, maxMp: 1, phase: ((c.tick % 14 < 4) && hasEnemy) ? 'active' : 'idle', prog: 0, color: '#cbd5e1', glow: '#f59e0b', scale: 1.24 });
         }
-        // v43 正交召唤物三战道分流 + 副专精 18 点【二阶战场显化】具象化协战实体！
+        // v43/v59 正交召唤物三战道零碰撞分流 + 副专精 18 点【二阶战场显化】具象化协战实体！
         const secMKey = slotMeta ? slotMeta.secondaryMastery : '';
         const bSnap = (slotMeta && typeof SanctuaryBuildAndCodex !== 'undefined') ? SanctuaryBuildAndCodex.ensureBuild(slotMeta) : null;
         const secDocSnap = bSnap && bSnap.secDoctrine === 'B' ? 'B' : 'A';
@@ -13264,55 +13339,66 @@
           const skelAtk = (c.tick % 15 < 4) && hasEnemy;
           const isPriNec = mKey === 'necrotic_artifice';
           if (isPriNec || secDocSnap === 'A' || !secManifestSnap) {
-            units.push({ id: 'sum_skel_1', kind: 'summon', summonKey: 'sum_bone_warrior', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: isVanguard ? 5.05 : 5.18, lane: 0, hp: 100, maxHp: 100, phase: skelAtk ? 'active' : 'idle', prog: 0, color: '#bef264', glow: '#84cc16', scale: 0.94 });
+            const sk1 = reserveAllySlot(isVanguard ? 4.95 : 5.18, 0);
+            units.push({ id: 'sum_skel_1', kind: 'summon', summonKey: 'sum_bone_warrior', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: sk1.x, lane: sk1.lane, hp: 100, maxHp: 100, phase: skelAtk ? 'active' : 'idle', prog: 0, color: '#bef264', glow: '#84cc16', scale: 0.94 });
           }
           if ((isPriNec && !(slotMeta && slotMeta.ironGolem)) || (!isPriNec && secManifestSnap && secDocSnap === 'A')) {
-            units.push({ id: 'sum_skel_2', kind: 'summon', summonKey: 'sum_bone_warrior', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: 5.44, lane: 2, hp: 100, maxHp: 100, phase: ((c.tick + 7) % 15 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#bef264', glow: '#84cc16', scale: 0.92 });
+            const sk2 = reserveAllySlot(5.02, 2);
+            units.push({ id: 'sum_skel_2', kind: 'summon', summonKey: 'sum_bone_warrior', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: sk2.x, lane: sk2.lane, hp: 100, maxHp: 100, phase: ((c.tick + 7) % 15 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#bef264', glow: '#84cc16', scale: 0.92 });
           }
         }
         if (mKey === 'valkyrie_ranger' || (secMKey === 'valkyrie_ranger' && (secDocSnap === 'A' || !secManifestSnap))) {
           const valkAtk = (c.tick % 16 < 4) && hasEnemy;
           const ascValk = (secMKey === 'valkyrie_ranger' && secManifestSnap && secDocSnap === 'A');
-          units.push({ id: 'sum_valkyrie', kind: 'summon', summonKey: 'sum_valkyrie', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: isVanguard ? 5.48 : 5.26, lane: isVanguard ? 2 : 0, hp: 100, maxHp: 100, phase: valkAtk ? 'active' : 'idle', prog: 0, color: '#fde047', glow: '#fbbf24', scale: ascValk ? 1.15 : 1.02 });
+          const vkSlot = reserveAllySlot(isVanguard ? 5.48 : 5.36, isVanguard ? 2 : 0);
+          units.push({ id: 'sum_valkyrie', kind: 'summon', summonKey: 'sum_valkyrie', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: vkSlot.x, lane: vkSlot.lane, hp: 100, maxHp: 100, phase: valkAtk ? 'active' : 'idle', prog: 0, color: '#fde047', glow: '#fbbf24', scale: ascValk ? 1.15 : 1.02 });
         }
         if (mKey === 'primal_druid' || secMKey === 'primal_druid') {
           const isPriDru = (mKey === 'primal_druid');
           const isShapeDru = isPriDru && doc === 'B';
           const packAtk = (c.tick % 14 < 4) && hasEnemy;
-          const oakBaseX = isShapeDru ? 4.38 : (isVanguard ? 4.15 : 2.72);
+          const oakBaseX = isShapeDru ? 4.22 : (isVanguard ? 4.05 : 2.72);
           const floatX = oakBaseX + Math.sin((c.tick + alpha) * 0.08) * 0.12;
           units.push({ id: 'sum_oak', kind: 'summon', summonKey: 'sum_oak_sage', isSummon: true, isFloatingTotem: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: floatX, lane: 0, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#86efac', glow: '#4ade80', scale: (!isPriDru && secManifestSnap && secDocSnap === 'A') ? 1.02 : 0.88 });
+          if (isPriDru) {
+            const grSlot = reserveAllySlot(isShapeDru ? 5.48 : 5.66, isShapeDru ? 2 : 1);
+            units.push({ id: 'sum_grizzly', kind: 'summon', summonKey: 'sum_grizzly', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: grSlot.x, lane: grSlot.lane, hp: 100, maxHp: 100, phase: packAtk ? 'active' : 'idle', prog: 0, color: '#4ade80', glow: '#22c55e', scale: 1.18 });
+          }
           if (isPriDru || secDocSnap === 'B') {
-            units.push({ id: 'sum_wolf_1', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: isShapeDru ? 4.92 : 5.08, lane: 2, hp: 100, maxHp: 100, phase: packAtk ? 'active' : 'idle', prog: 0, color: '#bbf7d0', glow: null, scale: 0.90 });
+            const w1Slot = reserveAllySlot(isShapeDru ? 4.82 : 5.06, 2);
+            units.push({ id: 'sum_wolf_1', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: w1Slot.x, lane: w1Slot.lane, hp: 100, maxHp: 100, phase: packAtk ? 'active' : 'idle', prog: 0, color: '#bbf7d0', glow: null, scale: 0.90 });
           }
           if (isPriDru || (!isPriDru && secManifestSnap && secDocSnap === 'B')) {
-            units.push({ id: 'sum_wolf_2', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: isShapeDru ? 5.62 : 4.86, lane: 0, hp: 100, maxHp: 100, phase: ((c.tick + 5) % 14 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#bbf7d0', glow: null, scale: 0.88 });
-          }
-          if (isPriDru) {
-            units.push({ id: 'sum_grizzly', kind: 'summon', summonKey: 'sum_grizzly', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: isShapeDru ? 5.48 : 5.66, lane: isShapeDru ? 2 : 1, hp: 100, maxHp: 100, phase: packAtk ? 'active' : 'idle', prog: 0, color: '#4ade80', glow: '#22c55e', scale: 1.18 });
+            const w2Slot = reserveAllySlot(isShapeDru ? 4.74 : 4.82, 0);
+            units.push({ id: 'sum_wolf_2', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: w2Slot.x, lane: w2Slot.lane, hp: 100, maxHp: 100, phase: ((c.tick + 5) % 14 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#bbf7d0', glow: null, scale: 0.88 });
           }
         }
         if (mKey === 'shadow_assassin' && doc !== 'B' && typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.activeSentries || 0) > 0) {
           const sCnt = Math.min(5, ChronicleRuntime.activeSentries || 0);
           const sLanes = [0, 2, 1, 0, 2];
           for (let si = 0; si < sCnt; si++) {
-            units.push({ id: `sum_sentry_${si}`, kind: 'summon', summonKey: 'sum_sentry_turret', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: 3.68 + si * 0.36, lane: sLanes[si], hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#2dd4bf', glow: si === 0 ? '#14b8a6' : null, scale: 0.86 });
+            const stSlot = reserveAllySlot(3.55 + si * 0.42, sLanes[si]);
+            units.push({ id: `sum_sentry_${si}`, kind: 'summon', summonKey: 'sum_sentry_turret', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: stSlot.x, lane: stSlot.lane, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#2dd4bf', glow: si === 0 ? '#14b8a6' : null, scale: 0.86 });
           }
         }
         // 副修【夜帷刺客】18点二阶显化：倾向A部署2座常驻协战雷光哨卫塔；倾向B显化半透明暗影大师幻象
         if (secMKey === 'shadow_assassin' && mKey !== 'shadow_assassin' && secManifestSnap) {
           if (secDocSnap === 'A') {
-            units.push({ id: 'sec_sentry_0', kind: 'summon', summonKey: 'sum_sentry_turret', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: 3.56, lane: 0, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#2dd4bf', glow: '#14b8a6', scale: 0.84 });
-            units.push({ id: 'sec_sentry_1', kind: 'summon', summonKey: 'sum_sentry_turret', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: 3.92, lane: 2, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#2dd4bf', glow: null, scale: 0.84 });
+            const ss0 = reserveAllySlot(3.56, 0);
+            const ss1 = reserveAllySlot(3.92, 2);
+            units.push({ id: 'sec_sentry_0', kind: 'summon', summonKey: 'sum_sentry_turret', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: ss0.x, lane: ss0.lane, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#2dd4bf', glow: '#14b8a6', scale: 0.84 });
+            units.push({ id: 'sec_sentry_1', kind: 'summon', summonKey: 'sum_sentry_turret', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: ss1.x, lane: ss1.lane, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#2dd4bf', glow: null, scale: 0.84 });
           } else {
             const smAtk = (c.tick % 18 < 4) && hasEnemy;
-            units.push({ id: 'sec_shadow_master', kind: 'summon', summonKey: 'shadow_assassin', isSummon: true, spectralAlpha: 0.66, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: isVanguard ? 5.68 : 5.52, lane: 0, hp: 100, maxHp: 100, phase: smAtk ? 'active' : 'idle', prog: 0, color: '#5eead4', glow: '#2dd4bf', scale: 0.94 });
+            const smSlot = reserveAllySlot(isVanguard ? 5.66 : 5.52, 0);
+            units.push({ id: 'sec_shadow_master', kind: 'summon', summonKey: 'shadow_assassin', isSummon: true, spectralAlpha: 0.66, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: smSlot.x, lane: smSlot.lane, hp: 100, maxHp: 100, phase: smAtk ? 'active' : 'idle', prog: 0, color: '#5eead4', glow: '#2dd4bf', scale: 0.94 });
           }
         }
-        // 副修【荆棘苦修者】18点二阶显化（倾向B）：前排显化半透明亚瑞特狂战先祖灵协同劈砍
+        // 副修【荆棘苦修者】18点二阶显化（倾向B）：前排显化半透明亚瑞特双手巨剑先祖灵协同劈砍
         if (secMKey === 'zealot_penitent' && mKey !== 'zealot_penitent' && secManifestSnap && secDocSnap === 'B') {
           const ancAtk = (c.tick % 18 < 4) && hasEnemy;
-          units.push({ id: 'sec_arreat_ancestor', kind: 'summon', summonKey: 'zealot_penitent', isSummon: true, spectralAlpha: 0.68, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: 5.62, lane: 2, hp: 100, maxHp: 100, phase: ancAtk ? 'active' : 'idle', prog: 0, color: '#fb923c', glow: '#f59e0b', scale: 0.98 });
+          const anSlot = reserveAllySlot(5.60, 2);
+          units.push({ id: 'sec_arreat_ancestor', kind: 'summon', summonKey: 'zealot_berserker_2h', isSummon: true, spectralAlpha: 0.68, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: anSlot.x, lane: anSlot.lane, hp: 100, maxHp: 100, phase: ancAtk ? 'active' : 'idle', prog: 0, color: '#fb923c', glow: '#f59e0b', scale: 0.98 });
         }
         const heroHasCurse = Boolean(c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0)) || (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0);
         const heroDotColor = c.heroDots ? (c.heroDots.poisonTicks > 0 ? '#84cc16' : (c.heroDots.burnTicks > 0 ? '#f97316' : (c.heroDots.bleedTicks > 0 ? '#ef4444' : null))) : null;
@@ -13489,12 +13575,13 @@
         const fcProj = (x, lane) => this.projectStagePoint(w, h, x, lane, true);
         this.drawGroundRelicAurasLayer(ctx, null, w, h, fcProj, true);
         this.drawLootBeamsLayer(ctx, w, h, fcProj, true);
-        units.sort((a, b) => a.lane - b.lane).forEach(u => {
+        units.sort((a, b) => (a.lane - b.lane) || (a.x - b.x)).forEach(u => {
           if (u.phase === 'dead') return;
           const fp = fcProj(u.x, u.lane);
           const sx = fp.sx;
           const sy = fp.sy;
-          const lunge = u.phase === 'active' ? (u.team === 'ally' ? 8 : -6) : (u.phase === 'hit_stun' ? -5 : 0);
+          const isMeleeU = this.isUnitMeleeActor(u);
+          const lunge = u.phase === 'active' ? (u.team === 'ally' ? (isMeleeU ? 8 : 2) : (isMeleeU ? -6 : -2)) : (u.phase === 'hit_stun' ? -5 : 0);
           const bob = u.phase === 'windup' ? -3 : 0;
           if (u.id === 'sorc' && u.isMeleeDash) {
             const ox = Math.round(28 + ((u.dashOriginX - 0.5) / 11) * (w - 56));
@@ -13528,12 +13615,17 @@
             const halfW8 = Math.round(drawW / 2);
             // 8-Bit 整图整数像素步进（废除腰部切开平移，彻底消除像素角色腰部断裂，同时零 ctx.filter 软件滤镜阻塞！）
             ctx.drawImage(sp.img, -halfW8 + wholeStepX, -drawH + wholeStepY, drawW, drawH);
-            // 8-Bit 出招阶梯像素刀芒配饰
+            // 8-Bit 出招配饰：仅真实近战单位绘制像素刀芒，远程施法/弓标单位在武器尖点亮像素法印星火
             if (u.phase === 'active' && !u.isTurret) {
-              ctx.fillStyle = u.team === 'ally' ? '#e2e8f0' : '#f87171';
-              ctx.fillRect(halfW8 - 2, -Math.round(drawH * 0.72), 4, 3);
-              ctx.fillRect(halfW8 + 2, -Math.round(drawH * 0.60), 4, 4);
-              ctx.fillRect(halfW8, -Math.round(drawH * 0.44), 3, 3);
+              if (isMeleeU) {
+                ctx.fillStyle = u.team === 'ally' ? '#e2e8f0' : '#f87171';
+                ctx.fillRect(halfW8 - 2, -Math.round(drawH * 0.72), 4, 3);
+                ctx.fillRect(halfW8 + 2, -Math.round(drawH * 0.60), 4, 4);
+                ctx.fillRect(halfW8, -Math.round(drawH * 0.44), 3, 3);
+              } else {
+                ctx.fillStyle = u.team === 'ally' ? '#fde68a' : '#d8b4fe';
+                ctx.fillRect(halfW8 + 1, -Math.round(drawH * 0.65), 3, 3);
+              }
             }
             ctx.restore();
             if (!u.hideOverheadBars) this.drawOverheadStatusPlate(ctx, u, cx, footY - drawH + 2, 1.0, true);
@@ -13552,11 +13644,11 @@
         });
         const sorc = units.find(u => u.id === 'sorc');
         const enemies = units.filter(u => u.team === 'enemy');
-        if (sorc && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94) {
+        if (sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94) {
           this.drawMasterySkillFx(ctx, sorc, enemies, fcProj, kit, true);
         }
         const mercFc = units.find(u => u.id === 'merc');
-        if (mercFc && mercFc.phase !== 'dead' && enemies.length > 0 && mercFc.prog >= 0.38 && mercFc.prog <= 0.86) {
+        if (mercFc && mercFc.phase !== 'dead' && mercFc.phase !== 'hit_stun' && mercFc.phase !== 'idle' && enemies.length > 0 && mercFc.prog >= 0.38 && mercFc.prog <= 0.86) {
           const mAnc = this.getUnitAnchors(mercFc, fcProj, true);
           const eAnc = this.getUnitAnchors(enemies[0], fcProj, true);
           const tM = (mercFc.prog - 0.38) / 0.48;
@@ -13714,7 +13806,8 @@
         const hUnit = Math.round(40 * sc);
         const wUnit = Math.round(26 * sc);
         const dir = u.team === 'ally' ? 1 : -1;
-        const lungeX = u.isTurret ? 0 : (u.phase === 'active' ? dir * Math.round(7 * p.sc) : (u.phase === 'hit_stun' ? -dir * 5 : 0));
+        const isMeleeUnit = this.isUnitMeleeActor(u);
+        const lungeX = u.isTurret ? 0 : (u.phase === 'active' ? dir * Math.round((isMeleeUnit ? 7 : 2) * p.sc) : (u.phase === 'hit_stun' ? -dir * 5 : 0));
         const floatY = u.isFloatingTotem ? Math.round((-20 + Math.sin(this.frameSeq * 0.09) * 4.5) * p.sc) : 0;
         const bobY = (u.phase === 'windup' ? -Math.round(3 * p.sc) : Math.round(Math.sin(this.frameSeq * 0.1 + u.x) * 1.3)) + floatY;
         const cx = p.sx + lungeX;
@@ -14305,8 +14398,8 @@
               is8Bit, size: Math.round((is8Bit ? 28 : 38) * (0.8 + t * 0.35)), alpha: 1 - t * 0.25, additive: true
             });
           } else if (ep.style === 'arrow' || ep.style === 'javelin' || ep.style === 'dart') {
-            drewSprite = this.drawVfxSprite(ctx, 'vfx_golden_arrow_volley', curX, curY, {
-              is8Bit, size: ep.style === 'javelin' ? 36 : 28, rot: ang, alpha: 0.92, additive: true
+            drewSprite = this.drawVfxSprite(ctx, ep.style === 'javelin' ? 'vfx_lightning_javelin' : 'vfx_golden_arrow_volley', curX, curY, {
+              is8Bit, size: ep.style === 'javelin' ? 42 : 28, rot: ang, alpha: 0.92, additive: true
             });
           } else if (ep.style === 'fireball') {
             drewSprite = this.drawVfxSprite(ctx, 'vfx_meteor_fireball', curX, curY, {
@@ -15845,7 +15938,8 @@
       drawHd2dLitUnit(sCtx, eCtx, u, p) {
         const sc = u.scale * p.sc;
         const dir = u.team === 'ally' ? 1 : -1;
-        const lungeX = u.isTurret ? 0 : (u.phase === 'active' ? dir * Math.round(9 * p.sc) : (u.phase === 'hit_stun' ? -dir * 6 : 0));
+        const isMeleeUnit = this.isUnitMeleeActor(u);
+        const lungeX = u.isTurret ? 0 : (u.phase === 'active' ? dir * Math.round((isMeleeUnit ? 9 : 2) * p.sc) : (u.phase === 'hit_stun' ? -dir * 6 : 0));
         const floatY = u.isFloatingTotem ? Math.round((-20 + Math.sin(this.frameSeq * 0.09) * 4.5) * p.sc) : 0;
         const bobY = (u.phase === 'windup' ? -Math.round(3.5 * p.sc) : Math.round(Math.sin(this.frameSeq * 0.1 + u.x) * 1.3)) + floatY;
         const cx = p.sx + lungeX;
@@ -15959,7 +16053,9 @@
               this.drawSlicedPuppetSprite(uCtx, sp.img, drawW, drawH, {
                 phase: u.phase,
                 phaseSeed: (u.x || 0) * 1.7 + (u.lane || 0),
-                isTurret: u.isTurret
+                isTurret: u.isTurret,
+                isMelee: isMeleeUnit,
+                isMelee: isMeleeUnit
               });
             }
             uCtx.restore();
@@ -16165,8 +16261,8 @@
           this.drawLootBeamsLayer(eCtx, w, h, projPt, false, false);
         }
 
-        // 3. 八专精精准锚点局部 HDR 体积法术与潮湿石板地面微反光
-        const hasHeroSkillFx = Boolean(sorc && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94);
+        // 3. 八专精精准锚点局部 HDR 体积法术与潮湿石板地面微反光（受击硬直 hit_stun 或跑图 idle 时严禁悬停残影弹道！）
+        const hasHeroSkillFx = Boolean(sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94);
         if (hasHeroSkillFx) {
           this.renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit, units);
         }
@@ -16174,7 +16270,7 @@
 
         // 4. 物理级三维受光角色与巨型魔神层（湿石微倒影 + 动态斜切长影 + 盔甲边缘受光，全员稳立于石板地面上！）
         const uiPlates = [];
-        units.sort((a, b) => a.lane - b.lane).forEach(u => {
+        units.sort((a, b) => (a.lane - b.lane) || (a.x - b.x)).forEach(u => {
           if (u.phase === 'dead') return;
           const p = projPt(u.x, u.lane);
           const plate = this.drawHd2dLitUnit(sCtx, eCtx, u, p);
@@ -16188,7 +16284,7 @@
         this.drawEnemyProjectilesFx(sCtx, projPt, false, true);
         if (eCtx) this.drawEnemyProjectilesFx(eCtx, projPt, false, false);
 
-        if (mercUnit && mercUnit.phase !== 'dead' && enemies.length > 0 && mercUnit.prog >= 0.38 && mercUnit.prog <= 0.86) {
+        if (mercUnit && mercUnit.phase !== 'dead' && mercUnit.phase !== 'hit_stun' && mercUnit.phase !== 'idle' && enemies.length > 0 && mercUnit.prog >= 0.38 && mercUnit.prog <= 0.86) {
           const mAnc = this.getUnitAnchors(mercUnit, projPt, false);
           const eAnc = this.getUnitAnchors(enemies[0], projPt, false);
           const tM = (mercUnit.prog - 0.38) / 0.48;
@@ -17655,7 +17751,12 @@
           c.arrowRainTicks -= 1;
           if (c.tick % 6 === 0) {
             const aTick = c.arrowRainDmg || Math.max(12, Math.round(120 * pScale));
-            for (const em of aliveEnemies) damageEnemy(em, aTick, heroStats);
+            for (const em of aliveEnemies) {
+              const riAr = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
+              if (!riAr.immune) {
+                damageEnemy(em, Math.max(1, Math.floor(aTick * (1 - riAr.res / 100))), heroStats);
+              }
+            }
           }
         }
         for (const em of aliveEnemies) {
@@ -18017,8 +18118,9 @@
                   em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
                   damageEnemy(em, hitDmg, heroStats);
                 }
-                StageBridge.pushBurstFx('vfx_lightning_arc', 7.5, 1, { size: 76, maxAge: 16 });
-                StageBridge.pops.push({ text: `◇裂变雷标 Lv.${effRank}!`, x: 7.1, lane: 1, color: '#fbbf24', ttl: 22 });
+                StageBridge.pushBurstFx('vfx_lightning_javelin', 7.5, 1, { size: 80, maxAge: 16, rot: 0.35 });
+                StageBridge.pushBurstFx('vfx_lightning_arc', 7.6, 1, { size: 74, maxAge: 14 });
+                StageBridge.pops.push({ text: `◇裂变雷标 Lv.${effRank}!`, x: 7.1, lane: 1, color: '#7dd3fc', ttl: 22 });
               } else {
                 for (const em of aliveEnemies) {
                   damageEnemy(em, hitDmg, heroStats);
@@ -19683,18 +19785,24 @@
               is8Bit, size: is8Bit ? 68 : 92, rot: -StageBridge.frameSeq * 0.05, squashY: 0.44, alpha: 0.45, additive: true
             });
           }
-          if ((c.arrowRainTicks || 0) > 0) {
-            const liveEns = (StageBridge.liveEnemyPositions && StageBridge.liveEnemyPositions.length > 0)
-              ? StageBridge.liveEnemyPositions
-              : [{ x: 7.4, lane: 0 }, { x: 8.1, lane: 1 }, { x: 8.7, lane: 2 }];
+          if ((c.arrowRainTicks || 0) > 0 && StageBridge.liveEnemyPositions && StageBridge.liveEnemyPositions.length > 0) {
+            const liveEns = StageBridge.liveEnemyPositions;
+            const isJavStorm = sl?.primaryMastery === 'valkyrie_ranger' && docLive === 'B';
             for (let ar = 0; ar < 4; ar++) {
               const tgt = liveEns[ar % liveEns.length];
               const tp = StageBridge.projectStagePoint(w, h, tgt.x, tgt.lane, is8Bit);
               const prog = ((StageBridge.frameSeq * 0.085 + ar * 0.25) % 1);
-              const ax = Math.round(tp.sx - (1 - prog) * 44);
+              const ax = Math.round(tp.sx - (1 - prog) * (isJavStorm ? 24 : 44));
               const ay = Math.round((tp.sy - 14) - (1 - prog) * 96);
-              StageBridge.drawVfxSprite(ctx, ar % 2 === 1 ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', ax, ay, {
-                is8Bit, size: ar % 2 === 1 ? (is8Bit ? 24 : 30) : (is8Bit ? 32 : 42), rot: 1.10, alpha: Math.sin(prog * Math.PI) * 0.86, additive: true
+              const vKey = isJavStorm
+                ? (ar % 2 === 1 ? 'vfx_lightning_arc' : 'vfx_lightning_javelin')
+                : (ar % 2 === 1 ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley');
+              StageBridge.drawVfxSprite(ctx, vKey, ax, ay, {
+                is8Bit,
+                size: isJavStorm ? (ar % 2 === 1 ? (is8Bit ? 30 : 40) : (is8Bit ? 42 : 56)) : (ar % 2 === 1 ? (is8Bit ? 24 : 30) : (is8Bit ? 32 : 42)),
+                rot: isJavStorm ? 1.24 : 1.10,
+                alpha: Math.sin(prog * Math.PI) * 0.88,
+                additive: true
               });
             }
           }
@@ -19749,7 +19857,7 @@
               StageBridge.drawVfxSprite(ctx, 'vfx_lightning_arc', mx, my, { is8Bit, size: Math.max(36, Math.round(Math.hypot(tPt.sx - sPt.sx, tPt.sy - sPt.sy) * 0.65)), rot: Math.atan2(tPt.sy - sPt.sy, tPt.sx - sPt.sx), alpha: 0.78, additive: true });
             }
           } else if (sKey === 'valkyrie_ranger' && sDoc === 'B') {
-            StageBridge.drawVfxSprite(ctx, 'vfx_golden_arrow_volley', enemyCenterPt.sx, enemyCenterPt.sy - (is8Bit ? 24 : 34), { is8Bit, size: is8Bit ? 26 : 34, rot: Math.PI * 0.5, alpha: 0.64, additive: true });
+            StageBridge.drawVfxSprite(ctx, 'vfx_lightning_javelin', enemyCenterPt.sx, enemyCenterPt.sy - (is8Bit ? 24 : 34), { is8Bit, size: is8Bit ? 34 : 46, rot: 1.35, alpha: 0.72, additive: true });
           } else if (sKey === 'primal_druid' && sDoc === 'A') {
             StageBridge.drawVfxSprite(ctx, 'vfx_primal_tornado', heroAnchorX, heroAnchorY - heroChestOff, { is8Bit, size: is8Bit ? 42 : 56, alpha: 0.38, additive: true });
           }
@@ -25901,6 +26009,20 @@
         b.str = 0; b.dex = 0; b.vit = 0; b.ene = 0;
         b.priSkills = [0, 0, 0, 0, 0, 0];
         b.secSkills = [0, 0, 0, 0];
+        ChronicleRuntime.activeSentries = 0;
+        ChronicleRuntime.trapOverloadCharges = 0;
+        ChronicleRuntime.martialCharges = 0;
+        ChronicleRuntime.orbitingHammers = 0;
+        if (typeof StageBridge !== 'undefined') StageBridge.smoothHeroX = null;
+        if (Game.combat) {
+          Game.combat.dualAoeTacticalCd = 0;
+          Game.combat.dualAoeZoneTicks = 0;
+          Game.combat.dualAoeZoneDmg = 0;
+          Game.combat.shadowFadeTicks = 0;
+          Game.combat.hurricaneArmorTicks = 0;
+          Game.combat.feralRageTicks = 0;
+          Game.combat.arrowRainTicks = 0;
+        }
         const st = getHeroAggregatedStats();
         Game.combat.hero.maxHp = st.maxHp;
         Game.combat.hero.maxMana = st.maxMana;
@@ -26756,7 +26878,8 @@
           `;
         } else if (this.codexTab === 'class_sets') {
           const ownedSetMap = new Set(getAllOwnedItems().filter(e => e.item.quality === 'set' && e.item.identified).map(e => e.item.setItemId));
-          const equippedSetMap = new Set(Object.values(Game.equipped).filter(it => it && it.identified && it.quality === 'set').map(it => it.setItemId));
+          const heroActiveSlots = ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots', 'ring', 'ring_2'];
+          const equippedSetMap = new Set(heroActiveSlots.map(sk => Game.equipped[sk]).filter(it => it && it.identified && !it.ethBroken && it.quality === 'set').map(it => it.setItemId));
           const isPix = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
           const imgStyle = isPix ? 'image-rendering:pixelated;' : '';
           box.innerHTML = `

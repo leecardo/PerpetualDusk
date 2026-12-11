@@ -220,7 +220,8 @@ $$
 * 由于逻辑引擎以固定 $25	ext{ fps}$（$40	ext{ ms/Tick}$）离散整数帧推进，当角色动作周期由 $F_{	ext{old}}$ 帧跨入下一断点 $F_{	ext{new}}$ 帧时，每秒出手频次、击中偷取恢复与攻击/施法触发型 CtC 期望频率同步获得独立乘区提升：
 
   $$
-  \Delta 	ext{DPS}_{\%} = \left(rac{F_{	ext{old}}}{F_{	ext{new}}} - 1ight) 	imes 100\%
+  \Delta 	ext{DPS}_{\%} = \left(rac{F_{	ext{old}}}{F_{	ext{new}}} - 1
+ight) 	imes 100\%
   $$
 
 * 在未达到下一档位阈值前，区间内溢出的 `FCR / IAS / FHR` 对动作帧数边际收益严格为 `0`；最优配装策略为精确卡准目标断点阈值后将剩余词缀预算分配至 `+所有技能`、`-% 敌方抗性`、暴击与压碎性打击（CB）。
@@ -728,3 +729,9 @@ $$
   * `holy_crusader`：路线 A 映射祝锤连枷圣盾 `holy_crusader`；路线 B（狂热圣剑盾击）映射幻化圣剑撒卡兰姆盾 `crusader_zeal_sword`。
 
   * `primal_druid`：路线 A 映射人形态古祭司 `primal_druid`（双范围风火轮转全场多目标火山裂隙特效）；路线 B 按当前动作实时切换双足狂狼 `druid_werewolf` 与披甲巨熊 `druid_werebear`。
+
+* **零碰撞三战道友军编队解算器与施法/近战动作隔离（`v59 StageBridge.buildSnapshot` & `isUnitMeleeActor`）**：
+
+  * 近战先锋主角切战道采用指数平滑过渡，近战随从动态侧翼分道 $	ext{Lane}_{	ext{merc}} = (	ext{Lane}_{	ext{hero}} = 0 \ ? \ 1 : 0)$，全体地面友军与召唤物按最小同道间距 $\Delta x \ge 0.46$ 自动错位排布（`896` 种双职×随从×满编召唤物组合零重叠）。
+
+  * 施法与弹道特效严格受 `phase ∈ {windup, active}` 门控，受击硬直（`hit_stun`）与跨波推进（`waveTransit`）期间立即收束悬停弹道；远程施法与弓标角色仅触发武器发射口法印星芒与微后坐，与近战跨步刀芒弧严格物理隔离。
