@@ -7457,18 +7457,19 @@
         }
       },
       primal_druid: {
-        kitTitle: '荒野古祭司 · 护盾兽王',
-        archetypeTag: '极地飓风吸收护盾 · 万兽奔袭统帅双倍齐扑',
+        kitTitle: '荒野古祭司 · 极地风火双范围',
+        archetypeTag: '极地飓风吸收盾 · 风火双范围控场灼烧轮转',
         fxStyle: 'primal_tornado',
         fxColor: '#4ade80',
         fxCore: '#dcfce7',
         isMartial: false,
         isNaturePack: true,
+        isDualAoeRoute: true,
         skills: {
           curse_lr:     { name: '极地飓风甲·橡木盾', role: '吸收护盾·寒风环绕', mana: 14, effectFn: (rk) => `凝结 ${220 + rk * 28} 点极地飓风吸收护盾抵消受击伤害，并持续冻伤减抗 -${26 + rk}%`, log: '呼唤荒野风暴披挂【极地飓风吸收甲】：生成厚实寒风护盾抵消伤害并冻伤周围恶魔！', gambit: '极地飓风吸收护盾耗尽时 → 重聚【极地飓风甲】生成吸收护盾并冻伤减抗' },
           static_field: { name: '万兽奔袭统帅令', role: '兽群号令·齐扑震晕流血', mana: 12, effectFn: (rk) => `吹响兽王号角(5s冷却)：驱动狂狼与灰熊立即发动双倍伤害协同扑杀(威力+${rk * 5}%)、震晕推条与大流血`, gambit: '万兽统帅号角冷却就绪时 → 吹响【万兽奔袭统帅令】驱动狼熊双倍齐扑震晕大流血' },
-          chain_light:  { name: '极地龙卷风群', mana: 18, aoeRange: [245, 550], gambit: '存活敌人数 ≥ 阈值时 → 卷起【极地龙卷风】多道风涡贯穿敌阵' },
-          light_bolt:   { name: '毁天灭地·火山裂', mana: 12, fallback: '风暴怒袭', singleRange: [375, 875], gambit: '单体目标 → 引爆【毁天灭地·火山裂】冰火重击触发压碎与眩晕' }
+          chain_light:  { name: '极地龙卷风群', mana: 18, aoeRange: [245, 550], gambit: '高频范围主攻（火山裂冷却期全覆盖）→ 卷起【极地龙卷风群】多道寒风贯穿全场（踩地裂火目标+12%易伤）' },
+          light_bolt:   { name: '毁天灭地·火山裂', mana: 16, fallback: '风暴怒袭', isTacticalAoe: true, cdTicks: 90, zoneTicks: 100, zoneKind: 'druid_fissure', procElem: 'fire_phys_low', singleRange: [195, 435], gambit: '周期范围地火（3.6s冷却就绪时优先铺场）→ 引爆【毁天灭地·火山裂】全场火物混伤震退并铺设4.0s熔岩地裂易伤带' }
         }
       }
     };
@@ -7485,33 +7486,33 @@
       storm_sorcery: {
         A: { title: '路线A · 电弧风暴使', tag: '纯雷高频 · 117/194极速档', desc: '连锁闪电多段折射 + 高上限闪电束穿刺，最大化 -%敌电抗与高频 FCR 收益。' },
         B: {
-          title: '路线B · 凛冬陨火使', tag: '冰火双修 · 自动取敌低抗', desc: '冰封球与九天陨石冰火交织，自动命中敌人冰/火抗性较低一侧并附加35%霜冻迟缓，无惧单系免疫！',
+          title: '路线B · 凛冬陨火使', tag: '冰火双范围 · 冰球控场+陨石火海', desc: '双范围法术轮转：高频【冰封球】全场霜冻控速，每3.4s砸落范围【九天陨石】铺设焦土火海，冰火互补无惧单系免疫！',
           overrideKit: {
-            kitTitle: '凛冬陨火 · 冰火双修', fxStyle: 'arcane_helix', fxColor: '#38bdf8', fxCore: '#fb923c', isMartial: false,
-            aoe:    { name: '冰封球·九天陨石', mana: 24, aoeRange: [265, 610], gambit: '存活敌人数 ≥ 阈值时 → 倾泻【冰封球·九天陨石】冰火双修取低抗洗地' },
-            single: { name: '极寒冰尖柱·炎爆', mana: 16, fallback: '霜火箭', singleRange: [410, 920], gambit: '单体目标 → 轰击【极寒冰尖柱·炎爆】冻结迟缓并引爆灼烧' }
+            kitTitle: '凛冬陨火 · 双范围冰火', fxStyle: 'arcane_helix', fxColor: '#38bdf8', fxCore: '#fb923c', isMartial: false, isDualAoeRoute: true,
+            aoe:    { name: '冰封球·凛冬弹幕', mana: 22, aoeRange: [255, 585], gambit: '高频范围主攻（陨石冷却期全覆盖）→ 倾泻【冰封球·凛冬弹幕】全场霜冻迟缓（踩焦土火海+12%热震易伤）' },
+            single: { name: '九天陨石·焦土火海', mana: 20, fallback: '霜火箭', isTacticalAoe: true, cdTicks: 85, zoneTicks: 90, zoneKind: 'sorc_pyre', procElem: 'fire', singleRange: [210, 465], gambit: '周期范围重轰（3.4s冷却就绪时优先砸落）→ 召唤【九天陨石·焦土火海】轰击全体恶魔并铺设3.6s烈焰火海' }
           }
         }
       },
       necrotic_artifice: {
         A: { title: '路线A · 白骨构装师', tag: '纯魔贯穿 · 铁魔光环核', desc: '白骨之矛与白骨之魂纯魔穿透，强化持久化钢铁石魔攻速与压碎性打击。' },
         B: {
-          title: '路线B · 瘟疫尸爆王', tag: '剧毒侵蚀 · 主动连环尸爆', desc: '剧毒新星持续蚀骨，且每次出手自动引爆场上骸骨造成怪物最大生命百分比范围混伤！',
+          title: '路线B · 瘟疫尸爆王', tag: '毒魔双范围 · 毒环+凝尸骨牢阵', desc: '双范围瘟疫轮转：每3.8s爆发范围【秽血骨牢阵】禁疗并凭空凝结新尸骸，配合高频【剧毒新星】连环引爆尸骸清屏攻坚！',
           overrideKit: {
-            kitTitle: '瘟疫尸爆 · 毒蚀骸骨', fxStyle: 'bonespear', fxColor: '#84cc16', fxCore: '#fca5a5', isMartial: false,
-            aoe:    { name: '剧毒新星·漫延', mana: 20, aoeRange: [270, 560], gambit: '存活敌人数 ≥ 阈值时 → 扩散【剧毒新星·漫延】并主动引爆场上尸体' },
-            single: { name: '秽血尸爆引信', mana: 16, fallback: '淬毒骨刺', singleRange: [395, 880], gambit: '单体目标 → 刺入【秽血尸爆引信】蚀骨断疗并造尸连爆' }
+            kitTitle: '瘟疫尸爆 · 双范围蚀骨', fxStyle: 'bonespear', fxColor: '#84cc16', fxCore: '#fca5a5', isMartial: false, isDualAoeRoute: true,
+            aoe:    { name: '剧毒新星·漫延', mana: 20, aoeRange: [265, 555], gambit: '高频范围主攻（骨牢阵冷却期全覆盖）→ 360°扩散【剧毒新星·漫延】并主动引爆场上尸骸' },
+            single: { name: '秽血骨牢·瘟疫阵', mana: 16, fallback: '淬毒骨刺', isTacticalAoe: true, cdTicks: 95, zoneTicks: 100, zoneKind: 'necro_miasma', procElem: 'magic', singleRange: [190, 425], gambit: '周期范围疫阵（3.8s冷却就绪时优先铺场）→ 引爆【秽血骨牢·瘟疫阵】全场毒魔禁疗并凝结+1具新鲜尸骸' }
           }
         }
       },
       horadric_arcanist: {
         A: { title: '路线A · 星轨超频派', tag: '恒温[60..88] · 减2帧极速', desc: '精准控温维持 [60..88] 超频区间直减 2 帧施法周期，倾泻高频双螺旋星轨。' },
         B: {
-          title: '路线B · 奇点熔炉派', tag: '引力拉条 · 满载星落核爆', desc: '每击灌注双倍奥术炉温(+18热量)并倒推敌群30%行动条，高频触发强化1.65倍全屏星落核爆！',
+          title: '路线B · 奇点熔炉派', tag: '奥火双范围 · 黑洞拉条+坍缩裂变阵', desc: '双范围引力轮转：每3.4s展开全场【星辰坍缩裂变阵】注入炉温并附加奥术易伤，配合高频【视界引力黑洞】拉条急充星落核爆！',
           overrideKit: {
-            kitTitle: '奇点熔炉 · 引力核爆', fxStyle: 'arcane_helix', fxColor: '#c084fc', fxCore: '#fde047', isMartial: false,
-            aoe:    { name: '视界引力黑洞', mana: 25, aoeRange: [285, 615], gambit: '存活敌人数 ≥ 阈值时 → 坍缩【视界引力黑洞】击退行动条并急充炉温核爆' },
-            single: { name: '以太棱镜坍缩炮', mana: 18, fallback: '以太脉冲', singleRange: [420, 940], gambit: '单体目标 → 聚焦【以太棱镜坍缩炮】享奥术超频高倍贯穿' }
+            kitTitle: '奇点熔炉 · 双范围坍缩', fxStyle: 'arcane_helix', fxColor: '#c084fc', fxCore: '#fde047', isMartial: false, isDualAoeRoute: true,
+            aoe:    { name: '视界引力黑洞', mana: 24, aoeRange: [275, 595], gambit: '高频范围主攻（坍缩阵冷却期全覆盖）→ 坍缩【视界引力黑洞】全场倒推行动条并急充炉温核爆' },
+            single: { name: '星辰坍缩裂变阵', mana: 18, fallback: '以太脉冲', isTacticalAoe: true, cdTicks: 85, zoneTicks: 90, zoneKind: 'arc_collapse', procElem: 'magic', singleRange: [205, 455], gambit: '周期范围破界（3.4s冷却就绪时优先展开）→ 引爆【星辰坍缩裂变阵】全场纯魔震波推条并注入+12炉温' }
           }
         }
       },
@@ -7592,6 +7593,7 @@
           isNaturePack: Boolean(ov.isNaturePack),
           isTrapRanged: Boolean(ov.isTrapRanged),
           isShapeshift: Boolean(ov.isShapeshift),
+          isDualAoeRoute: Boolean(ov.isDualAoeRoute),
           doctrine: 'B',
           skills: {
             curse_lr: ov.util0 || baseKit.skills.curse_lr,
@@ -7601,7 +7603,7 @@
           }
         };
       }
-      return Object.assign({ doctrine: 'A' }, baseKit);
+      return Object.assign({ doctrine: 'A', isDualAoeRoute: Boolean(baseKit.isDualAoeRoute) }, baseKit);
     }
 
     function getDynamicGambitLabel(g) {
@@ -7750,11 +7752,31 @@
           }
           if (shouldTrigger1) return { kind: 'static_field', name: sk.name, mana: sk.mana };
         } else if (g.kind === 'chain_light') {
-          const necroHasCorpse = mKey === 'necrotic_artifice' && cr && (cr.corpsesOnStage || 0) >= 1;
-          if ((aliveEnemies.length >= g.threshold || necroHasCorpse) && c.hero.mana >= sk.mana) {
-            return { kind: 'chain_light', name: sk.name, mana: sk.mana };
+          if (kit.isDualAoeRoute) {
+            // 双范围战术轮转流派：当第2范围技（火山裂/九天陨石/秽血骨牢/星辰坍缩阵）冷却就绪且已在Gambit启用时，优先铺设周期范围领域（无视场上1怪或群怪！）；
+            // 冷却期间则全程使用高频范围主攻（龙卷风/冰封球/剧毒新星/引力黑洞），即使面对单体Boss也持续高频范围覆盖！
+            const tacSk = kit.skills.light_bolt;
+            const tacGambitOn = Game.gambits.some(x => x.kind === 'light_bolt' && x.enabled);
+            if (tacSk && tacSk.isTacticalAoe && tacGambitOn && (c.dualAoeTacticalCd || 0) <= 0 && c.hero.mana >= tacSk.mana) {
+              return { kind: 'light_bolt', name: tacSk.name, mana: tacSk.mana };
+            }
+            if (c.hero.mana >= sk.mana) {
+              return { kind: 'chain_light', name: sk.name, mana: sk.mana };
+            }
+          } else {
+            const necroHasCorpse = mKey === 'necrotic_artifice' && cr && (cr.corpsesOnStage || 0) >= 1;
+            if ((aliveEnemies.length >= g.threshold || necroHasCorpse) && c.hero.mana >= sk.mana) {
+              return { kind: 'chain_light', name: sk.name, mana: sk.mana };
+            }
           }
         } else if (g.kind === 'light_bolt') {
+          if (kit.isDualAoeRoute && sk.isTacticalAoe && (c.dualAoeTacticalCd || 0) > 0) {
+            const mainAoe = kit.skills.chain_light;
+            if (mainAoe && c.hero.mana >= mainAoe.mana) {
+              return { kind: 'chain_light', name: mainAoe.name, mana: mainAoe.mana };
+            }
+            continue;
+          }
           return { kind: 'light_bolt', name: sk.name, mana: sk.mana };
         }
       }
@@ -8619,10 +8641,11 @@
         const rawAoe = kit.skills.chain_light.aoeRange || [70, 780];
         const [minD, maxD] = [Math.max(12, Math.round(rawAoe[0] * lvlScale)), Math.max(24, Math.round(rawAoe[1] * lvlScale))];
         const pierceChance = heroStats.pierce_arrow_pct || 0;
+        const dualAoeAmp = (kit.isDualAoeRoute ? ((c.dualAoeZoneTicks || 0) > 0 ? 1.12 : 1.0) * (aliveEnemies.length === 1 ? 1.24 : 1.0) : 1.0);
         for (const e of aliveEnemies) {
           const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
           if (ri.immune) continue;
-          let raw = Math.floor((randInt(minD, maxD) + wepScaleAoe + griefBonus * 0.75) * mult);
+          let raw = Math.floor((randInt(minD, maxD) + wepScaleAoe + griefBonus * 0.75) * mult * dualAoeAmp);
           // 朔风游侠特权：路线A多重穿刺折返 vs 路线B泰坦闪电之怒按怪群密度裂变电弧！
           if (mKey === 'valkyrie_ranger') {
             if (docCode === 'B') {
@@ -8635,6 +8658,8 @@
           }
           if (mKey === 'storm_sorcery' && docCode === 'B') {
             e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.20); // 凛冬冰封球霜冻迟缓
+          } else if (mKey === 'primal_druid' && docCode !== 'B') {
+            e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14); // 极地龙卷风寒流推条
           }
           const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
           if (typeof HoradricDevInspector !== 'undefined' && HoradricDevInspector.traceFormulaEnabled && e === aliveEnemies[0]) {
@@ -8644,6 +8669,67 @@
             });
           }
           damageEnemy(e, dmg, heroStats);
+        }
+      } else if (kit.isDualAoeRoute && kit.skills.light_bolt && kit.skills.light_bolt.isTacticalAoe) {
+        // v57：双范围法术流派的第 2 周期范围领域技能（火山裂 / 九天陨石 / 秽血骨牢阵 / 星辰坍缩阵）——严格受 3.4s~3.8s 冷却与非叠加地火预算约束，杜绝数值膨胀！
+        const tacSk = kit.skills.light_bolt;
+        c.dualAoeTacticalCd = tacSk.cdTicks || 90;
+        c.dualAoeZoneTicks = tacSk.zoneTicks || 95;
+        c.dualAoeZoneKind = tacSk.zoneKind || 'druid_fissure';
+        const rawTac = tacSk.singleRange || [195, 435];
+        const [minT, maxT] = [Math.max(14, Math.round(rawTac[0] * lvlScale)), Math.max(28, Math.round(rawTac[1] * lvlScale))];
+        const loneCenterMult = aliveEnemies.length === 1 ? 1.24 : 1.0;
+        const avgTacBase = Math.round(((minT + maxT) * 0.5) * skillMult * keystoneMult * customClassMult);
+        c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.18));
+        c.dualAoeZoneElem = tacSk.procElem === 'fire_phys_low' ? 'fire' : (tacSk.procElem || 'fire');
+
+        if (c.dualAoeZoneKind === 'necro_miasma' && cr) {
+          cr.corpsesOnStage = Math.min(6, (cr.corpsesOnStage || 0) + 1);
+        } else if (c.dualAoeZoneKind === 'arc_collapse' && cr) {
+          cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 25) + 12);
+        }
+
+        for (const e of aliveEnemies) {
+          let riTac;
+          if (tacSk.procElem === 'fire_phys_low') {
+            const riFire = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'fire');
+            const riPhys = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'phys');
+            riTac = (!riFire.immune && (riPhys.immune || riFire.res <= riPhys.res)) ? riFire : riPhys;
+          } else {
+            riTac = calcEnemyEffectiveLightRes(e, heroStats, mercStats, tacSk.procElem || null);
+          }
+          if (c.dualAoeZoneKind === 'druid_fissure') {
+            e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.20);
+          } else if (c.dualAoeZoneKind === 'necro_miasma') {
+            e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 160);
+          } else if (c.dualAoeZoneKind === 'arc_collapse') {
+            e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.22);
+          }
+          if (riTac.immune) continue;
+          const raw = Math.floor(randInt(minT, maxT) * mult * loneCenterMult);
+          const dmg = Math.max(1, Math.floor(raw * (1 - riTac.res / 100)));
+          if (typeof HoradricDevInspector !== 'undefined' && HoradricDevInspector.traceFormulaEnabled && e === aliveEnemies[0]) {
+            HoradricDevInspector.recordOutgoingTrace({
+              skill: tacSk.name, target: e.name, baseRange: [minT, maxT], wepAdd: 0, griefAdd: 0,
+              skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: riTac.elemLabel || getActiveDamageProfile().label, effRes: riTac.res, sundered: riTac.sunderApplied, cbCut: 0, finalDmg: dmg
+            });
+          }
+          damageEnemy(e, dmg, heroStats);
+        }
+        if (typeof StageBridge !== 'undefined') {
+          if (c.dualAoeZoneKind === 'druid_fissure') {
+            StageBridge.pushBurstFx('vfx_meteor_fireball', 7.45, 1, { size: 84, maxAge: 18 });
+            StageBridge.pops.push({ text: '🌋火山地裂·熔岩灼烧!', x: 7.45, lane: 1, color: '#fb923c', ttl: 24 });
+          } else if (c.dualAoeZoneKind === 'sorc_pyre') {
+            StageBridge.pushBurstFx('vfx_meteor_fireball', 7.55, 1, { size: 88, maxAge: 20 });
+            StageBridge.pops.push({ text: '☄️九天陨石·焦土火海!', x: 7.55, lane: 0, color: '#f97316', ttl: 24 });
+          } else if (c.dualAoeZoneKind === 'necro_miasma') {
+            StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.5, 1, { size: 82, maxAge: 18 });
+            StageBridge.pops.push({ text: '☠秽血骨牢·凝尸疫阵!', x: 7.5, lane: 2, color: '#a3e635', ttl: 24 });
+          } else if (c.dualAoeZoneKind === 'arc_collapse') {
+            StageBridge.pushBurstFx('vfx_arcane_singularity', 7.5, 1, { size: 86, maxAge: 18, rotSpeed: 0.20 });
+            StageBridge.pops.push({ text: '✦星辰坍缩·破界力场!', x: 7.5, lane: 1, color: '#e879f9', ttl: 24 });
+          }
         }
       } else {
         const target = aliveEnemies[0];
@@ -17001,6 +17087,9 @@
           c.stormShieldTicks = 0;
           c.hurricaneArmorTicks = 0;
           c.consecrationTicks = 0;
+          c.dualAoeTacticalCd = 0;
+          c.dualAoeZoneTicks = 0;
+          c.dualAoeZoneDmg = 0;
           c.timeDilationTicks = 0;
           c.arrowRainTicks = 0;
           c.innerSightTicks = 0;
@@ -17426,6 +17515,21 @@
         if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
         if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
         if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
+        if ((c.dualAoeTacticalCd || 0) > 0) c.dualAoeTacticalCd -= 1;
+        if ((c.dualAoeZoneTicks || 0) > 0) {
+          c.dualAoeZoneTicks -= 1;
+          if (c.tick % 10 === 0 && aliveEnemies.length > 0) {
+            const zBase = c.dualAoeZoneDmg || Math.max(12, Math.round(110 * pScale));
+            const zElem = c.dualAoeZoneElem || 'fire';
+            for (const em of aliveEnemies) {
+              const riZ = calcEnemyEffectiveLightRes(em, heroStats, mercStats, zElem);
+              if (!riZ.immune) {
+                const zFinal = Math.max(1, Math.floor(zBase * (1 - Math.min(90, riZ.res) / 100)));
+                damageEnemy(em, zFinal, heroStats);
+              }
+            }
+          }
+        }
         if ((c.hurricaneArmorTicks || 0) > 0) {
           c.hurricaneArmorTicks -= 1;
           if (c.tick % 10 === 0) {
@@ -25260,6 +25364,146 @@
       },
 
 
+      // v57：八大主专精 × A/B 双流派伤害属性构成（物理 / 元素 / 纯魔法 / 混伤）、双范围轮转标记与配装吃词缀指南
+      ROUTE_DAMAGE_GUIDE: {
+        storm_sorcery: {
+          A: { dmgTag: '⚡ 纯闪电魔法', cls: 'border-sky-500/70 bg-sky-950/85 text-sky-200', pattern: '范围 + 单体穿刺', isDualAoe: false,
+               scaling: '吃：+技能等级 · FCR施法档(117/194%) · -%敌电抗/信念/降抗 · ★元素超载(×1.38) ｜ 不吃武器白字/ED' },
+          B: { dmgTag: '❄️🔥 冰+火双系元素', cls: 'border-cyan-400/75 bg-indigo-950/85 text-cyan-200', pattern: '★双范围法术轮转', isDualAoe: true,
+               scaling: '吃：+技能等级 · FCR施法档(63/105%) · -%敌冰/火抗 · ★元素超载(×1.38) ｜ 冰封球控场+3.4s九天陨石火海互补破单系免疫' }
+        },
+        necrotic_artifice: {
+          A: { dmgTag: '✦ 纯魔法 + ⚔铁魔物理', cls: 'border-slate-400/75 bg-slate-900/90 text-slate-100', pattern: '范围贯射 + 单体追猎', isDualAoe: false,
+               scaling: '吃：+技能等级 · FCR施法档 · 构装共鸣/统御 · ★元素超载(×1.38) ｜ 白骨纯魔极少天敌免疫，额外附尸爆混伤' },
+          B: { dmgTag: '☣🔥 剧毒 + 尸爆物火混伤', cls: 'border-lime-500/75 bg-lime-950/85 text-lime-200', pattern: '★双范围瘟疫轮转', isDualAoe: true,
+               scaling: '吃：+技能等级 · FCR施法档 · -%敌毒/全抗(降低抵抗) · 构装共鸣 · ★元素超载 ｜ 3.8s秽血骨牢阵自动产尸供剧毒新星连爆' }
+        },
+        horadric_arcanist: {
+          A: { dmgTag: '🔥✦ 奥术烈焰魔法', cls: 'border-fuchsia-400/75 bg-purple-950/85 text-fuchsia-200', pattern: '范围奔流 + 单体控温', isDualAoe: false,
+               scaling: '吃：+技能等级 · FCR施法档([60..88]超频直减2帧) · 奥术超频% · -%敌抗 · ★元素超载(×1.38)' },
+          B: { dmgTag: '✦🔥 奥火 + 纯魔混伤', cls: 'border-purple-400/80 bg-fuchsia-950/85 text-purple-200', pattern: '★双范围引力轮转', isDualAoe: true,
+               scaling: '吃：+技能等级 · FCR施法档 · 奥术超频% · -%敌抗 · ★元素超载(×1.38) ｜ 引力黑洞拉条+3.4s星辰坍缩阵急充星落核爆' }
+        },
+        zealot_penitent: {
+          A: { dmgTag: '⚔ 纯物理近战 (断头附纯魔)', cls: 'border-amber-500/75 bg-stone-900/95 text-amber-200', pattern: '范围旋风 + 单体双刃', isDualAoe: false,
+               scaling: '吃：武器白字/悔恨平伤 · +%ED · IAS攻速 · 压碎(CB)/暴击 · 吸血 · 衰老(-50%物抗) ｜ 耗怒【断头处决】为纯魔破物免' },
+          B: { dmgTag: '⚔✦ 物理 + 纯魔法混伤', cls: 'border-rose-500/80 bg-rose-950/85 text-rose-200', pattern: '范围裂斩 + 单体狂暴', isDualAoe: false,
+               scaling: '吃：双手高白字武器 · +%ED · IAS攻速 · 沸血狂怒(低血高倍) · 压碎(CB)/暴击 · 吸血 ｜ 自带纯魔转化无视物理免疫' }
+        },
+        holy_crusader: {
+          A: { dmgTag: '✦⚡ 神圣纯魔法 + 天雷', cls: 'border-yellow-400/75 bg-amber-950/85 text-yellow-100', pattern: '范围祝锤 + 远程天雷溅射', isDualAoe: false,
+               scaling: '吃：+技能等级 · 75/125%FCR施法档 · -%敌抗(自带信念光环) · ★元素超载(×1.38) ｜ 中场纯魔力场不吃武器白字' },
+          B: { dmgTag: '⚔✦ 物理 + 圣光纯魔混伤', cls: 'border-orange-400/80 bg-amber-950/90 text-orange-200', pattern: '范围热诚 + 必中盾击处决', isDualAoe: false,
+               scaling: '吃：武器白字/悔恨平伤 · +%ED · IAS攻速 · 压碎(CB，盾击额外+20%) · 偷取生命 ｜ 100%必中无视怪物防御闪避' }
+        },
+        shadow_assassin: {
+          A: { dmgTag: '⚡🔥 雷火机关 + 尸爆混伤', cls: 'border-teal-400/75 bg-teal-950/85 text-teal-200', pattern: '5塔独立雷射 + 范围飞镖/簇炸', isDualAoe: false,
+               scaling: '吃：+技能等级 · 召唤构装统御% · 武学构装共鸣% · IAS/FCR融合档 · -%敌电火抗 ｜ 后排哨卫独立输出本体零反伤' },
+          B: { dmgTag: '🔥⚡⚔ 炎雷三系 + 物理武学混伤', cls: 'border-orange-500/80 bg-orange-950/85 text-amber-200', pattern: '范围凤凰爪 + 五连龙爪终结', isDualAoe: false,
+               scaling: '吃：双爪白字+%ED · IAS攻速 · +技能等级 · 武学共鸣% · 压碎(CB)/吸血 · ★无相保球(马赛克) · -%敌火电抗' }
+        },
+        valkyrie_ranger: {
+          A: { dmgTag: '⚔ 纯物理穿刺 (箭雨附冰火)', cls: 'border-amber-400/75 bg-stone-900/90 text-amber-100', pattern: '扇面满穿齐射 + 导引穿心箭', isDualAoe: false,
+               scaling: '吃：弓弩高白字 · +%ED · IAS攻速 · 穿刺率% · 致命双倍暴击 · 压碎(CB)/吸血 · 衰老破物抗（不吃★元素超载）' },
+          B: { dmgTag: '⚡⚔ 裂变闪电 + 物理投掷混伤', cls: 'border-yellow-400/80 bg-sky-950/85 text-yellow-200', pattern: '范围裂变雷标 + 四重充能雷矛', isDualAoe: false,
+               scaling: '吃：+技能等级 · IAS攻速 · -%敌电抗/信念 · 穿刺率%(成倍裂变电弧) · 标枪白字+%ED' }
+        },
+        primal_druid: {
+          A: { dmgTag: '❄️🔥⚔ 极地寒风 + 熔岩火物混伤', cls: 'border-emerald-400/75 bg-emerald-950/85 text-emerald-100', pattern: '★双范围风火轮转', isDualAoe: true,
+               scaling: '吃：+技能等级 · FCR施法档(68/99%) · -%敌冰/火/物抗 · 召唤兽群统御% · ★元素超载(×1.38) ｜ 3.6s火山地裂+高频龙卷风群' },
+          B: { dmgTag: '⚔❄️ 野性物理 + 极寒撕裂混伤', cls: 'border-amber-500/80 bg-emerald-950/90 text-amber-200', pattern: '范围狂狼顺劈 + 熊神碎颅重击', isDualAoe: false,
+               scaling: '吃：双手重槌/长柄高白字 · +%ED · IAS攻速 · 压碎(CB)/沸血狂怒 · 高额吸血 · 召唤兽群统御%' }
+        }
+      },
+
+      SEC_ROUTE_DAMAGE_GUIDE: {
+        storm_sorcery:     { A: ['⚡ 闪电魔法 · 全场感电雷环', 'border-sky-500/60 text-sky-200'], B: ['❄️🔥 冰火混伤 · 全场霜环冰缓', 'border-cyan-400/60 text-cyan-200'] },
+        necrotic_artifice: { A: ['✦ 纯魔法骨刺 + ⚔双骨卫物理', 'border-slate-400/60 text-slate-200'], B: ['☣ 剧毒降抗魂爆 + 💥自动尸爆混伤', 'border-lime-500/60 text-lime-200'] },
+        horadric_arcanist: { A: ['✦ 纯魔星阵缓速 + 回蓝飞弹', 'border-purple-400/60 text-purple-200'], B: ['✦🔥 奥火纯魔黑洞 + 破抗坍缩', 'border-fuchsia-400/60 text-fuchsia-200'] },
+        zealot_penitent:   { A: ['🛡⚔ 物理震退战吼 + 战旗厚血挖尸', 'border-amber-500/60 text-amber-200'], B: ['⚔ 物理裂甲禁疗吼 + 先祖灵压碎', 'border-rose-400/60 text-rose-200'] },
+        holy_crusader:     { A: ['✦💚 神圣纯魔裁决 + 双疗守护锤', 'border-yellow-400/60 text-yellow-200'], B: ['⚡✦ 神圣天雷破抗枪 + 狂热攻速ED阵', 'border-orange-400/60 text-orange-200'] },
+        shadow_assassin:   { A: ['🔥⚡ 火雷诡雷连爆 + 双雷塔协射', 'border-teal-400/60 text-teal-200'], B: ['⚔🩸 物理龙爪碎骨流血 + 暗影分身', 'border-orange-400/60 text-amber-200'] },
+        valkyrie_ranger:   { A: ['⚔ 物理穿云齐射 + 金翼女武神CB', 'border-amber-400/60 text-amber-200'], B: ['⚡ 闪电裂变雷标 + 内视破抗雷矢', 'border-sky-400/60 text-yellow-200'] },
+        primal_druid:      { A: ['❄️💚 极寒冰暴回血 + 20%橡木飓风环', 'border-cyan-400/60 text-emerald-200'], B: ['⚔🩸 双狂狼物理压碎扑杀 + 24%护主', 'border-amber-500/60 text-amber-200'] }
+      },
+
+      getPrimarySkillDamageBadge(masteryKey, nodeIdx, curDoc = 'A') {
+        const table = {
+          storm_sorcery: [
+            ['⚡ 闪电护盾+落雷削抗', 'text-sky-300 border-sky-700/60 bg-sky-950/70'],
+            ['⚡ 闪电百分比削血 · 全场范围', 'text-sky-200 border-sky-500/60 bg-sky-950/80'],
+            ['⚡ 纯闪电魔法 · 多段范围', 'text-sky-200 border-sky-500/70 bg-sky-950/85'],
+            ['⚡ 纯闪电魔法 · 单体高穿', 'text-sky-200 border-sky-600/70 bg-sky-950/85'],
+            ['❄️ 极寒魔法 · 高频范围弹幕', 'text-cyan-200 border-cyan-500/70 bg-cyan-950/85'],
+            ['🔥 烈焰魔法 · 3.4s周期范围火海', 'text-orange-200 border-orange-500/70 bg-orange-950/85']
+          ],
+          necrotic_artifice: [
+            ['💀 全抗剥离+物理破甲双咒 · 全场', 'text-stone-200 border-stone-500/60 bg-stone-900/90'],
+            ['☣ 剧毒持续DoT+白骨盾 · 全场范围', 'text-lime-200 border-lime-600/70 bg-lime-950/80'],
+            ['✦💥 纯魔贯穿+尸爆混伤 · 范围', 'text-slate-100 border-slate-400/70 bg-slate-900/90'],
+            ['✦⚔ 纯魔法追猎+号令铁魔 · 单体', 'text-slate-200 border-slate-500/70 bg-slate-900/90'],
+            ['☣💥 剧毒魔法+主动尸爆 · 高频范围', 'text-lime-200 border-lime-500/70 bg-lime-950/85'],
+            ['☣✦ 毒魔混伤+产尸禁疗 · 3.8s周期范围', 'text-emerald-200 border-emerald-500/70 bg-emerald-950/85']
+          ],
+          horadric_arcanist: [
+            ['⏳ 时空减速力场+超频Buff · 全场', 'text-indigo-200 border-indigo-500/60 bg-indigo-950/80'],
+            ['✦🔥 奥火必暴半无视抗性 · 全屏范围', 'text-fuchsia-200 border-fuchsia-500/70 bg-fuchsia-950/85'],
+            ['🔥✦ 奥术烈焰魔法 · 高频范围', 'text-fuchsia-200 border-purple-500/70 bg-purple-950/85'],
+            ['🔥✦ 奥术烈焰魔法 · 单体精准', 'text-purple-200 border-purple-500/70 bg-purple-950/85'],
+            ['✦🔥 奥火引力魔法 · 高频范围拉条', 'text-purple-200 border-purple-400/75 bg-purple-950/85'],
+            ['✦ 纯魔法破界震波 · 3.4s周期范围', 'text-fuchsia-200 border-fuchsia-400/75 bg-fuchsia-950/85']
+          ],
+          zealot_penitent: [
+            ['🛡 0蓝战吼护盾+削敌物抗 · 全场', 'text-amber-200 border-amber-600/60 bg-stone-900/90'],
+            ['✦🩸 纯魔法破物免+CB流血 · 单体处决', 'text-fuchsia-200 border-orange-500/70 bg-orange-950/85'],
+            ['⚔ 纯物理近战(吃武器ED) · 范围旋风', 'text-amber-200 border-amber-500/70 bg-stone-900/95'],
+            ['⚔ 纯物理近战(吃武器ED) · 单体双刃', 'text-amber-200 border-amber-600/70 bg-stone-900/95'],
+            ['⚔✦ 物理+纯魔混伤(吃武器) · 范围裂斩', 'text-rose-200 border-rose-500/75 bg-rose-950/85'],
+            ['⚔✦ 物理+纯魔破物免(吃武器) · 单体重劈', 'text-rose-200 border-rose-500/75 bg-rose-950/85']
+          ],
+          holy_crusader: [
+            ['🛡⚡ 满格挡圣盾+信念破抗光环', 'text-yellow-200 border-yellow-500/60 bg-amber-950/80'],
+            ['✦💚 神圣纯魔地面火+群疗 · 全场范围', 'text-yellow-100 border-emerald-500/60 bg-emerald-950/75'],
+            ['✦ 神圣纯魔法 · 中场螺旋范围', 'text-yellow-100 border-yellow-400/70 bg-amber-950/85'],
+            ['⚡✦ 神圣闪电+纯魔溅射 · 远程点杀', 'text-sky-200 border-yellow-400/70 bg-sky-950/85'],
+            ['⚔✦ 物理+圣光混伤(吃武器) · 范围连斩', 'text-orange-200 border-orange-500/75 bg-amber-950/90'],
+            ['⚔✦ 必中物理+圣光(吃武器) · 单体盾击', 'text-orange-200 border-amber-400/80 bg-amber-950/90']
+          ],
+          shadow_assassin: [
+            curDoc === 'B'
+              ? ['🛡 暗影吸收盾+净化减伤+凝球', 'text-teal-200 border-teal-500/60 bg-teal-950/80']
+              : ['⚡💥 独立召唤雷射+尸爆混伤 · 5塔范围', 'text-teal-200 border-teal-500/70 bg-teal-950/85'],
+            curDoc === 'B'
+              ? ['⚔🔥⚡ 物理+炎雷压碎五连踢 · 近战终结', 'text-amber-200 border-orange-500/75 bg-orange-950/85']
+              : ['🔥⚡ 火焰簇弹+五塔超载齐射 · 全场范围', 'text-orange-200 border-teal-400/70 bg-orange-950/85'],
+            ['⚔⚡ 机关飞镖+雷电混伤 · 范围贯穿', 'text-teal-200 border-teal-500/70 bg-teal-950/85'],
+            ['⚡ 纯闪电陷阱 · 远程锁定+溅射', 'text-sky-200 border-teal-500/70 bg-sky-950/85'],
+            ['🔥⚡⚔ 炎雷+武学物理混伤(吃双爪) · 范围', 'text-orange-200 border-orange-500/75 bg-orange-950/85'],
+            ['⚔🔥 物理+炎雷双吸(吃双爪) · 单体连击', 'text-amber-200 border-orange-500/75 bg-stone-900/95']
+          ],
+          valkyrie_ranger: [
+            ['🎯 暴击易伤+全抗剥离印记 · 全场', 'text-amber-200 border-amber-500/60 bg-stone-900/90'],
+            ['❄️🔥 霜火持续弹幕区(吃弓伤) · 全场范围', 'text-cyan-200 border-amber-500/70 bg-sky-950/80'],
+            ['⚔ 纯物理穿刺(吃弓弩ED) · 扇面范围', 'text-amber-100 border-amber-400/75 bg-stone-900/95'],
+            ['⚔ 纯物理必中暴击(吃弓弩ED) · 单体贯穿', 'text-yellow-200 border-amber-500/75 bg-stone-900/95'],
+            ['⚡⚔ 裂变闪电+物理标枪 · 群体范围', 'text-yellow-200 border-sky-400/75 bg-sky-950/85'],
+            ['⚡ 充能四重雷矛魔法 · 单体秒王', 'text-sky-200 border-yellow-400/75 bg-sky-950/90']
+          ],
+          primal_druid: [
+            curDoc === 'B'
+              ? ['⚔🛡 野性厚皮盾+破甲吸血Buff', 'text-amber-200 border-amber-600/70 bg-stone-900/90']
+              : ['❄️🛡 极寒吸收护盾+冻伤减抗', 'text-cyan-200 border-emerald-500/60 bg-emerald-950/80'],
+            ['⚔🩸 召唤兽群物理齐扑+大流血 · 全场范围', 'text-emerald-200 border-emerald-500/70 bg-emerald-950/85'],
+            ['❄️ 极地寒风魔法 · 高频范围主攻', 'text-cyan-200 border-emerald-400/75 bg-emerald-950/85'],
+            ['🔥⚔ 熔岩火+物理取低抗 · 3.6s周期范围地火', 'text-orange-200 border-orange-500/75 bg-orange-950/85'],
+            ['⚔❄️ 野性物理+寒霜(吃双手武器) · 范围顺劈', 'text-amber-200 border-emerald-500/75 bg-stone-900/95'],
+            ['⚔ 野性物理高压碎(吃双手武器) · 单体碎颅', 'text-amber-200 border-amber-500/75 bg-stone-900/95']
+          ]
+        };
+        const rows = table[masteryKey] || table.storm_sorcery;
+        return rows[Math.max(0, Math.min(rows.length - 1, nodeIdx))];
+      },
+
       // 8主专精 × A/B双流派 非对称协同成长斜率表: [群攻每级%, 单体对群互协%, 单体每级%, 群攻对单互协%, 跨分支每级%, 协同特征标签]
       PRI_DOCTRINE_SYNERGY: {
         storm_sorcery:     { A: [0.039, 0.022, 0.042, 0.021, 0.009, '纯电高频陡峭互协'], B: [0.036, 0.015, 0.037, 0.016, 0.010, '冰火双修均衡覆盖'] },
@@ -25372,6 +25616,7 @@
         if (!(sl.primaryMastery === 'shadow_assassin' && next === 'B')) { ChronicleRuntime.martialCharges = 0; if (Game.combat) Game.combat.shadowFadeTicks = 0; }
         if (!(sl.primaryMastery === 'primal_druid' && next === 'A') && Game.combat) Game.combat.hurricaneArmorTicks = 0;
         if (!(sl.primaryMastery === 'primal_druid' && next === 'B') && Game.combat) Game.combat.feralRageTicks = 0;
+        if (Game.combat) { Game.combat.dualAoeTacticalCd = 0; Game.combat.dualAoeZoneTicks = 0; Game.combat.dualAoeZoneDmg = 0; }
         if (Game.combat && Game.combat.hero) {
           Game.combat.hero.totalF = calcMasteryActionFrames(Game.combat.hero.skillKind || 'chain_light', getHeroAggregatedStats());
           Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
@@ -25634,8 +25879,24 @@
           <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">四系抗性(电火冰毒):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
           <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped() ? '盾格挡' : '身法闪避'} / 物免 / 暴击:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped() ? (st.shield_block_pct || 0) : (st.dex_dodge_pct || 0)}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
           <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">激活属性里程碑:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? '★156力·重装统御' : '', st.dex_136_unlocked ? '★136敏·幻化剑圣' : '', st.ene_120_unlocked ? `★120精·冥思护盾(${Math.round((st.meditation_es_ratio || 0) * 100)}%抵伤)` : ''].filter(Boolean).join(' · ') || '尚未达标 (156力 / 136敏 / 120精)'}</strong></div>
-          <div class="p-2 bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">群体主攻协同:</span> <strong class="text-emerald-300">×${dispAoeMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
-          <div class="p-2 bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">单体点杀协同:</span> <strong class="text-sky-300">×${dispSinMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
+          ${(() => {
+            const curDocNow = b.doctrine === 'B' ? 'B' : 'A';
+            const rGuide = (this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery)[curDocNow];
+            const secGuide = (this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist)[b.secDoctrine === 'B' ? 'B' : 'A'];
+            return `
+              <div class="p-2 bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '高频范围主攻协同:' : '群体主攻协同:'}</span> <strong class="text-emerald-300">×${dispAoeMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
+              <div class="p-2 bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '周期领域范围协同:' : '单体点杀协同:'}</span> <strong class="text-sky-300">×${dispSinMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
+              <div class="p-2.5 bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[#b8a586] font-semibold">流派伤害构成:</span>
+                  <span class="px-1.5 py-0.2 rounded border text-[11px] font-bold ${rGuide.cls}">${rGuide.dmgTag}</span>
+                  <span class="px-1.5 py-0.2 rounded border border-[#4a3a25] bg-[#211a11] text-[#e6cc8c] text-[10px] mono-num">${rGuide.pattern}</span>
+                  <span class="px-1.5 py-0.2 rounded border bg-black/50 text-[10px] ${secGuide[1]}">辅修: ${secGuide[0]}</span>
+                </div>
+                <div class="text-[11px] text-[#c7b69b] leading-snug">${rGuide.scaling}</div>
+              </div>
+            `;
+          })()}
         `;
 
         // 主专精双流派路线切换器 (Doctrine A vs Doctrine B) + 6 节点主专精技能树
@@ -25645,11 +25906,13 @@
         const ovB = docMap.B.overrideKit;
         const priSum = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
         const priDocLocked = priSum > 0;
+        const priGuideMap = this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery;
         document.getElementById('priTreeHeaderTitle').textContent = `主专精：${priDef.name} (65% · 单槽上限 Lv.20 · ${priDocLocked ? '🔒已定契' : '未加点可自由预选'}【${docMap[curDoc].title}】)`;
         const docBar = document.getElementById('priDoctrineSwitchBar');
         if (docBar) {
           docBar.innerHTML = ['A', 'B'].map(code => {
             const d = docMap[code];
+            const rg = priGuideMap[code];
             const on = curDoc === code;
             const lockedOther = !on && priDocLocked;
             return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `主专精已投 ${priSum} 点，路线已锁定；点击右上【✦ 洗点】后可改选` : '0点状态下可自由切换预选主专精流派'}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
@@ -25657,7 +25920,12 @@
                 <span class="text-xs font-bold">${on ? (priDocLocked ? '★🔒 ' : '★ ') : (lockedOther ? '🔒 ' : '')}${d.title}</span>
                 <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#382914] border-[#b89248] text-[#fde68a]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : d.tag}</span>
               </div>
+              <div class="flex flex-wrap items-center gap-1 mt-1">
+                <span class="text-[10px] px-1.5 py-0.2 rounded border font-semibold ${rg.cls}">${rg.dmgTag}</span>
+                <span class="text-[10px] px-1.5 py-0.2 rounded border border-[#3e3223] bg-[#17130e] text-[#cbb692] mono-num">${rg.pattern}</span>
+              </div>
               <p class="text-[11px] mt-1 leading-snug ${on ? 'text-[#d8c7a8]' : 'text-[#847866]'}">${d.desc}</p>
+              <div class="text-[10px] mt-1 text-[#a89880] leading-snug">${rg.scaling}</div>
             </button>`;
           }).join('');
         }
@@ -25665,13 +25933,15 @@
         const utilSk0 = curActiveKit.skills.curse_lr;
         const utilSk1 = curActiveKit.skills.static_field;
         const gearBonus = getEffectiveHeroSkillBonus(st, sl);
+        const isDualA = Boolean(baseKitA.isDualAoeRoute);
+        const isDualB = Boolean(ovB.isDualAoeRoute);
         const priEntries = [
           { idx: 0, branch: 'ALL', sk: utilSk0, role: utilSk0.role || '专精机制·起手', effectFn: (rk) => utilSk0.effectFn ? utilSk0.effectFn(rk) : utilSk0.gambit },
           { idx: 1, branch: 'ALL', sk: utilSk1, role: utilSk1.role || '专精机制·核心', effectFn: (rk) => utilSk1.effectFn ? utilSk1.effectFn(rk) : utilSk1.gambit },
-          { idx: 2, branch: 'A', sk: baseKitA.skills.chain_light, role: '路线A·群体主攻', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return `路线A群体伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同A单体 +${(rk * pA[3] * 100).toFixed(1)}% · 跨线 +${(rk * pA[4] * 100).toFixed(1)}%`; } },
-          { idx: 3, branch: 'A', sk: baseKitA.skills.light_bolt, role: '路线A·单体终结', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return `路线A单体伤害 +${(rk * pA[2] * 100).toFixed(1)}% · 协同A群攻 +${(rk * pA[1] * 100).toFixed(1)}% · 跨线 +${(rk * pA[4] * 100).toFixed(1)}%`; } },
-          { idx: 4, branch: 'B', sk: ovB.aoe, role: '路线B·异变群攻', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return `路线B群体伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同B单体 +${(rk * pB[3] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%`; } },
-          { idx: 5, branch: 'B', sk: ovB.single, role: '路线B·异变终结', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return `路线B单体伤害 +${(rk * pB[2] * 100).toFixed(1)}% · 协同B群攻 +${(rk * pB[1] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%`; } }
+          { idx: 2, branch: 'A', sk: baseKitA.skills.chain_light, role: isDualA ? '路线A·高频范围主攻' : '路线A·群体主攻', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `高频范围主攻伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同地火范围 +${(rk * pA[3] * 100).toFixed(1)}% · 踩地裂目标额外+12%易伤` : `路线A群体伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同A单体 +${(rk * pA[3] * 100).toFixed(1)}% · 跨线 +${(rk * pA[4] * 100).toFixed(1)}%`; } },
+          { idx: 3, branch: 'A', sk: baseKitA.skills.light_bolt, role: isDualA ? `路线A·周期范围(${((baseKitA.skills.light_bolt.cdTicks || 90) / 25).toFixed(1)}s)` : '路线A·单体终结', effectFn: (rk) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `周期范围爆发&灼烧区 +${(rk * pA[2] * 100).toFixed(1)}% · 协同高频风涡 +${(rk * pA[1] * 100).toFixed(1)}% · 铺设4.0s地裂灼烧带` : `路线A单体伤害 +${(rk * pA[2] * 100).toFixed(1)}% · 协同A群攻 +${(rk * pA[1] * 100).toFixed(1)}% · 跨线 +${(rk * pA[4] * 100).toFixed(1)}%`; } },
+          { idx: 4, branch: 'B', sk: ovB.aoe, role: isDualB ? '路线B·高频范围主攻' : '路线B·异变群攻', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `高频范围主攻伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同周期领域 +${(rk * pB[3] * 100).toFixed(1)}% · 领域内目标+12%易伤` : `路线B群体伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同B单体 +${(rk * pB[3] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%`; } },
+          { idx: 5, branch: 'B', sk: ovB.single, role: isDualB ? `路线B·周期范围(${((ovB.single.cdTicks || 85) / 25).toFixed(1)}s)` : '路线B·异变终结', effectFn: (rk) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `周期范围领域&直伤 +${(rk * pB[2] * 100).toFixed(1)}% · 协同高频范围 +${(rk * pB[1] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%` : `路线B单体伤害 +${(rk * pB[2] * 100).toFixed(1)}% · 协同B群攻 +${(rk * pB[1] * 100).toFixed(1)}% · 跨线 +${(rk * pB[4] * 100).toFixed(1)}%`; } }
         ];
         document.getElementById('primarySkillTreeGrid').innerHTML = priEntries.map(p => {
           const baseRk = b.priSkills[p.idx] || 0;
@@ -25680,6 +25950,7 @@
           const embDoc = p.branch === 'ALL' ? curDoc : p.branch;
           const skEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.primaryMastery, p.idx, embDoc) : '';
           const isPixEmb = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
+          const [dmgLbl, dmgCls] = this.getPrimarySkillDamageBadge(sl.primaryMastery, p.idx, curDoc);
           return `
             <div class="p-3 bg-[#13100d] border ${branchActive ? (baseRk >= 20 ? 'border-[#b88938]' : 'border-[#4a3c29]') : 'border-[#221c16] opacity-75'} flex flex-col justify-between space-y-2">
               <div class="space-y-1">
@@ -25690,7 +25961,10 @@
                   </div>
                   <span class="text-[10px] px-1.5 py-0.2 bg-[#1e1914] border border-[#45392b] text-[#b8a586] mono-num shrink-0">${p.role}</span>
                 </div>
-                <div class="text-[11px] mono-num text-[#e3c678]">基础 ${baseRk}/20 · 实战 Lv.${effRk} (蓝耗 ${p.sk.mana})</div>
+                <div class="flex flex-wrap items-center justify-between gap-1 pt-0.5">
+                  <span class="text-[11px] mono-num text-[#e3c678]">基础 ${baseRk}/20 · 实战 Lv.${effRk} (蓝耗 ${p.sk.mana})</span>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded border font-semibold ${dmgCls}">${dmgLbl}</span>
+                </div>
                 <p class="text-[11px] text-[#9b8f7e]">${p.effectFn(baseRk)}</p>
               </div>
               <div class="flex items-center justify-between pt-1.5 border-t border-[#241e18] mono-num">
@@ -25716,10 +25990,12 @@
         document.getElementById('secInvestedCountBadge').textContent = `已投 ${secSum} / 24 点 ${secSum >= 18 ? '★二阶显化已降临' : (secSum >= 6 ? `★一阶已觉醒 (差 ${18 - secSum} 点显化)` : `(差 ${6 - secSum} 点觉醒圣契)`)}`;
         document.getElementById('secKeystoneAwakenHint').textContent = `${ksObj.name}：${secSum >= 6 ? '◆ [≥6点] 一阶圣契谐振已激活' : '◇ [≥6点] 待激活一阶圣契谐振'} · ${secSum >= 18 ? `❖ [≥18点] 二阶战场显化${activeSecSpec.manifestTitle}已参战` : `◇ [≥18点] 解锁二阶战场显化${activeSecSpec.manifestTitle}`}`;
 
+        const secGuidePair = this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist;
         const secDocBar = document.getElementById('secDoctrineSwitchBar');
         if (secDocBar) {
           secDocBar.innerHTML = ['A', 'B'].map(code => {
             const sd = secDocMap[code];
+            const sg = secGuidePair[code];
             const on = curSecDoc === code;
             const lockedOther = !on && secDocLocked;
             return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `副专精已投 ${secSum} 点，倾向已锁定；点击右上【✦ 洗点】后可改选` : '副专精0点状态下可自由切换倾向并预览4项技能与图标'}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
@@ -25727,6 +26003,7 @@
                 <span class="text-xs font-bold">${on ? (secDocLocked ? '❖🔒 ' : '❖ ') : (lockedOther ? '🔒 ' : '')}${sd.title}</span>
                 <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#332512] border-[#a88442] text-[#e6cc8c]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : sd.tag}</span>
               </div>
+              <div class="mt-1"><span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/55 font-semibold ${sg[1]}">${sg[0]}</span></div>
               <p class="text-[11px] mt-1 leading-snug ${on ? 'text-[#d4c3a4]' : 'text-[#847866]'}">${sd.desc}</p>
             </button>`;
           }).join('');
@@ -25756,7 +26033,7 @@
                     ${secEmblem ? `<span class="w-7 h-7 rounded bg-black/80 border ${isCross ? 'border-amber-500/70' : 'border-stone-800'} flex items-center justify-center shrink-0"><img src="${secEmblem}" alt="" class="w-6 h-6 object-contain" style="${isPixSec ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
                     <span class="text-xs font-bold truncate ${isCross ? 'text-[#e8cc88]' : 'text-[#d8c7ab]'}">${sk.name}</span>
                   </div>
-                  ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 bg-[#2b1f10] border border-[#8f6b32] text-[#e6cc8c] mono-num shrink-0">倾向${curSecDoc}·跨界技</span>` : ''}
+                  ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/60 font-semibold shrink-0 ${secGuidePair[curSecDoc][1]}">${secGuidePair[curSecDoc][0].split(' + ')[0]}</span>` : `<span class="text-[10px] px-1.5 py-0.2 rounded bg-[#181410] border border-[#342b21] text-[#9e917e] mono-num shrink-0">常驻被动</span>`}
                 </div>
                 <div class="text-[11px] mono-num text-[#cbb489] mt-0.5">${(() => {
                   if (!isCross) return `投入等级 ${rk} / 12 ${secPoolFull && rk < 12 ? '(总池24点已满)' : ''}`;
@@ -25877,6 +26154,17 @@
             <span class="text-[10px] mono-num px-1.5 py-0.2 rounded bg-[#231b11] border border-[#6b522c] text-[#e6c67c]">圣契 ${ks.name}</span>
           </div>
           <div class="text-[11px] text-[#b3a592] mt-0.5">${ks.desc}</div>
+          ${(() => {
+            const pg = this.ROUTE_DAMAGE_GUIDE[this.campfirePri] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery;
+            const sg = this.SEC_ROUTE_DAMAGE_GUIDE[this.campfireSec] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist;
+            return `<div class="flex flex-wrap items-center gap-1.5 pt-1 mt-1 border-t border-[#2d2419] text-[10px]">
+              <span class="text-[#9e907d]">主修可选系别:</span>
+              <span class="px-1.5 py-0.2 rounded border ${pg.A.cls}">A: ${pg.A.dmgTag} (${pg.A.pattern})</span>
+              <span class="px-1.5 py-0.2 rounded border ${pg.B.cls}">B: ${pg.B.dmgTag} (${pg.B.pattern})</span>
+              <span class="px-1.5 py-0.2 rounded border bg-black/50 ${sg.A[1]}">辅A: ${sg.A[0].split(' · ')[0]}</span>
+              <span class="px-1.5 py-0.2 rounded border bg-black/50 ${sg.B[1]}">辅B: ${sg.B[0].split(' · ')[0]}</span>
+            </div>`;
+          })()}
         `;
 
         // 右侧已有存档卡片 + 0 角色首屏引导态控制
