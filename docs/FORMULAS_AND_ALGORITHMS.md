@@ -748,3 +748,29 @@ $$
   * 近战先锋主角切战道采用指数平滑过渡，近战随从动态侧翼分道 $\text{Lane}_{\text{merc}} = (\text{Lane}_{\text{hero}} = 0 \ ? \ 1 : 0)$，全体地面友军与召唤物按最小同道间距 $\Delta x \ge 0.46$ 自动错位排布（`896` 种双职×随从×满编召唤物组合零重叠）。
 
   * 施法与弹道特效严格受 `phase ∈ {windup, active}` 门控，受击硬直（`hit_stun`）与跨波推进（`waveTransit`）期间立即收束悬停弹道；远程施法与弓标角色仅触发武器发射口法印星芒与微后坐，与近战跨步刀芒弧严格物理隔离。
+
+### 9.5 全八大职业 HDR 辉光回声与过曝抑制、一键高 iLvl 智能换装与契约随从沙盒对比算法（`v62`）
+
+* **受控 HDR 双通道辉光回声与电弧过曝收敛（`drawMasterySkillFx` & `drawHdrPlasmaBolt`）**：
+
+  * 针对 WebGL ACES 暗角与 `uGrimMode` 冷铁调色对纯 `sCtx` 中低亮度贴图（如 `vfx_primal_tornado` 加权亮度 $55.0$、`vfx_meteor_fireball` $41.4$、`vfx_bone_spear` $43.6$、`vfx_crimson_cleave` $39.0$、`vfx_golden_arrow_volley` $34.1$）造成的约 $45\%$ 压暗衰减，引入按贴图亮度标定的 `eCtx` 受控发光回声系数 $\eta_{\text{hdr}} \in [0.06, 0.50]$：
+
+$$\alpha_{eCtx} = \min\left(0.62,\ \alpha_{sCtx} \cdot \eta_{\text{hdr}}\right)$$
+
+  * 中低亮度贴图（德鲁伊三漏斗双层立体龙卷风、毁天灭地天降陨石与地面火山岩浆柱、游侠 5 箭扇面多重箭、死灵破空骨矛与 12 齿剧毒新星、秘术师多目标星轨与黑洞四旋臂吸积流、苦修双环旋风与狂暴魔柱、圣骑三扇弧热诚连斩）取 $\eta_{\text{hdr}} \in [0.38, 0.50]$ 并辅以三战道持续地面领域（`druid_fissure` / `sorc_pyre` / `necro_miasma` / `arc_collapse`）动态照明；高亮度贴图（`vfx_fist_of_heavens` 加权亮度 $114.3$、`vfx_lightning_arc` $74.8$）取 $\eta_{\text{hdr}} \in [0.06, 0.12]$，同时收敛程序化电浆闪电 `drawHdrPlasmaBolt` 外层泛光线宽（$11\text{px} \to 6.8 \cdot g\text{ px}$）并将刺客路线 A Tone-mapping 后置哨卫齐射束限制为每帧最多 $2$ 道轮值纤细电束（$\alpha = 0.34$），彻底消除四层加法过曝白条。
+
+* **随身背包一键高 `iLvl` 智能换装与防自锁多轮迭代算法（`autoEquipHigherIlvlFromBag`）**：
+
+  * 扫描主角 `10` 个主战穿戴槽 $S_{\text{hero}} = \{\text{weapon, helm, armor, shield, amulet, belt\_eq, gloves, boots, ring, ring\_2}\}$（双戒指槽每步优先选取 $\arg\min_{r \in \{\text{ring, ring\_2}\}} \text{iLvl}(E_r)$；夜帷刺客主手为腕爪时副手 `shield` 额外接纳双持腕爪），候选物品 $x \in \text{Bag}$ 须满足：
+
+$$\neg x.\text{ethBroken} \ \land \ \neg \text{slot}(x).\text{startsWith}(\text{'merc\_'}) \ \land \ \text{iLvl}(x) > \text{iLvl}(E_s) \ \land \ \text{CanEquip}(x, s)$$
+
+  * 空槽位视作 $\text{iLvl}(E_s) = 0$，候选集按字典序元组 $\big(\text{iLvl}(x),\ Q(x),\ |\text{mods}(x)|,\ M_{\text{base}}(x)\big)$ 降序择优（若未鉴定则由凯恩免费自动辨识），最多执行 $3$ 轮不动点迭代以使新穿戴装备提供的 $+\text{Str}/+\text{Dex}$ 解锁更高门槛装备；每次替换后立即复验 $\text{CanEquip}(x, s)$，若脱下旧装损失力敏导致自锁则原子回滚该槽位，换下的旧装备统一经 `returnReplacedGearToSafeContainer` 安全归入公共大箱子（营地/路点）或随身行囊（裂隙内零丢装）。
+
+* **契约随从新旧装备并排对比与零副作用沙盒秒伤推演（`RuinsUxRuntime.buildMercEquipDiffHtml`）**：
+
+  * 检视随从专用底材（`merc_*`）、兼容当前随从的通用武器/头盔/胸甲或支持「转授随从」的主角在穿装备时，在 `try / finally` 原子沙盒内临时替换 `Game.equipped[mercSlot]` 重算 `getMercAggregatedStats()`，精确输出候选新装与随从在穿旧装的双栏词缀对照及面板净变化：
+
+$$\Delta \text{DPS}_{\text{merc}} = \left\lfloor \overline{D}_{\text{next}} \cdot \frac{25}{F_{\text{merc,next}}} \right\rfloor - \left\lfloor \overline{D}_{\text{cur}} \cdot \frac{25}{F_{\text{merc,cur}}} \right\rfloor$$
+
+  * 同时逐项对比随从 $25\text{fps}$ 攻击/施法动作帧率档位（$F_{\text{merc,cur}} \to F_{\text{merc,next}}$）、总生命、总防御、有效全抗、物理减伤 $\text{DR}\%$、吸血 $\text{LL}\%$、压碎 $\text{CB}\%$、撕裂 $\text{OW}\%$、无形 $1.5\times$ 永不磨损特权及 7 大团队光环（信念 / 冥思 / 狂热 / 救赎 / 神圣冲击 / 庇护所 / 祈祷净化）的激活与失去提示。
