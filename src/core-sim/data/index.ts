@@ -50,7 +50,7 @@ export function isItemTwoHandedNoOffhand(item: any, primaryMastery = 'storm_sorc
   if (!b) return false;
   if (TWO_HANDED_NO_OFFHAND_BASE_IDS.includes(item.baseId)) return true;
   if (b.subType === 'polearm' || b.subType === 'spear' || b.subType === 'staff') return true;
-  // 还原暗黑2野蛮人/荆棘苦修者双手巨剑单持/双持特权：其他职业拿巨神之刃视为双手握持不可挂副手
+  // 承袭经典野蛮人/荆棘苦修者双手巨剑单持/双持特权：其他职业拿巨神之刃视为双手握持不可挂副手
   if (item.baseId === 'colossus_blade' && primaryMastery !== 'zealot_penitent') return true;
   return false;
 }
@@ -246,7 +246,7 @@ export function formatStatLine(stat, val, hostItem = null) {
   if (stat === 'mi_venom_whirl_nova') return `★魔神特绿异变【安达利尔毒旋】：旋风/双爪每击附加蚀骨毒雾，每第 3 击必爆全场【剧毒新星】`;
   if (stat === 'mi_duriel_holy_freeze') return `★魔神特绿异变【督瑞尔寒壳】：常驻神圣冰冻力场(敌群攻速-28%)，且盾击/祝锤附带极寒碎冰重创`;
   if (stat === 'mi_storm_wolf_chain') return `★魔神特绿异变【墨菲斯托雷狼】：狂狼/灰熊扑杀与龙卷风 100% 引爆憎恨连锁闪电`;
-  if (stat === 'mi_hellfire_laser_hose') return `★魔神特绿异变【迪亚波罗狱火】：排箭/手弩与哨卫齐射额外迸发红电吐息贯通全排`;
+  if (stat === 'mi_hellfire_laser_hose') return `★魔神特绿异变【恐惧狱火】：排箭/手弩与哨卫齐射额外迸发红电吐息贯通全排`;
   if (stat === 'mi_baal_rift_tentacle') return `★魔神特绿异变【巴尔虚空触须】：法术主攻命中召唤世界之石触须倒推 18% 读条并虹吸 4% 法力`;
   if (stat === 'proc_decrepify_on_hit') return `⚡ 击中时有 ${val}% 概率施展【衰老诅咒】(敌人物抗-50% / 攻速-30%)`;
   if (stat === 'proc_lifetap_on_hit') return `🩸 击中时有 ${val}% 概率施展【偷取生命】(攻击受咒目标直回 5.5% 生命)`;

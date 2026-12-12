@@ -220,14 +220,14 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <span className="font-semibold text-indigo-200">全库存档码（含所有角色槽、软硬核公共大箱子与 CRC32 校验头）</span>
         <div className="flex items-center gap-1.5">
           <button id="btnExportChronicle" type="button" className="px-2.5 py-1 rounded bg-amber-900/70 hover:bg-amber-800 border border-amber-500/60 text-amber-100 font-semibold">
-            导出并复制 D2CHRONICLE 存档码
+            导出并复制编年史全库存档码
           </button>
           <button id="btnImportChronicle" type="button" className="px-2.5 py-1 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200 font-semibold">
             校验并导入上方存档码
           </button>
         </div>
       </div>
-      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴 D2CHRONICLE-V2-... 全库存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
+      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴 PD-CHRONICLE-V2-... 全库存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
     </div>
   </div>
 </div>

@@ -457,5 +457,76 @@ assert.ok(
 );
 console.log('[PASS] v74 Single-Row Header & Build-Aware Live Combat Power Auto-Equip Engine Suite Green!');
 
+// === v75 Regression Suite: Gambit 3-Mode Tactical Differentiation, Instant Manual Skill Interrupt, Low-Level Affix/Indestructible Guard & Socket Scarcity ===
+// 1) Low-level non-ethereal bases (hunter_bow, ring_base, amulet_base) are NOT falsely marked Indestructible, and low-level rings roll low alvl
+const lv5Bow = CoreSim.createSocketedBase('hunter_bow', 2, 'normal', false, 5);
+const lv5Ring = CoreSim.createRareItem('ring_base', 5, true, 3);
+const lv5Amu = CoreSim.createRareItem('amulet_base', 6, true, 3);
+const pb75 = CoreSim.createSocketedBase('phase_blade', 5, 'normal', false, 75);
+assert.strictEqual(CoreSim.isItemIndestructible(lv5Bow), false, 'Lv.5 Hunter Bow is NOT falsely marked Indestructible');
+assert.strictEqual(CoreSim.isItemIndestructible(lv5Ring), false, 'Lv.5 Ring is NOT falsely marked Indestructible');
+assert.strictEqual(CoreSim.isItemIndestructible(pb75), true, 'Elite Phase Blade retains authentic inherent Indestructible trait');
+assert.ok(lv5Ring.alvl <= 6 && lv5Amu.alvl <= 6, `Lv.5-6 Ring/Amulet alvl (${lv5Ring.alvl}/${lv5Amu.alvl}) strictly matches low ilvl instead of 61-71`);
+
+// 2) Gambit 3 Tactical Modes genuinely alter skill selection & posture multipliers
+CoreSim.ChronicleRuntime.createNewCharacterSlot('战术AI校验号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+const gmSl = CoreSim.ChronicleRuntime.getActiveSlot();
+gmSl.currentNodeId = gmSl.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+CoreSim.spawnWaveForCurrentNode();
+CoreSim.Game.combat.enemies = [CoreSim.Game.combat.enemies[0]];
+CoreSim.Game.combat.enemies[0].isBoss = false;
+CoreSim.Game.combat.enemies[0].isElite = false;
+CoreSim.Game.combat.enemies[0].rawLightRes = 25;
+CoreSim.Game.combat.stormShieldTicks = 15;
+const stGm = CoreSim.getHeroAggregatedStats();
+const mStGm = CoreSim.getMercAggregatedStats();
+CoreSim.Game.combat.hero.mana = stGm.maxMana;
+
+const spSpec = CoreSim.applyGambitPresetMode('speed');
+assert.strictEqual(spSpec.dmgDealtMult, 1.10, 'Speed preset applies 1.10x offensive posture');
+const pickSpeed = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, stGm, mStGm);
+assert.strictEqual(pickSpeed.kind, 'chain_light', 'Speed preset spams main AOE skill even against 1 lone enemy and skips minor shield refresh');
+
+const balSpec = CoreSim.applyGambitPresetMode('balanced');
+assert.strictEqual(balSpec.dmgDealtMult, 1.0, 'Balanced preset applies 1.0x posture');
+const pickBal = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, stGm, mStGm);
+assert.strictEqual(pickBal.kind, 'light_bolt', 'Balanced preset switches to focused single-target skill against 1 lone enemy');
+
+const survSpec = CoreSim.applyGambitPresetMode('survival');
+assert.strictEqual(survSpec.dmgTakenMult, 0.86, 'Survival preset applies -14% incoming damage posture');
+const pickSurv = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, stGm, mStGm);
+assert.strictEqual(pickSurv.kind, 'curse_lr', 'Survival preset proactively refreshes defensive Storm Shield before expiry (<=60 ticks)');
+
+// 3) Instant manual skill interrupts mid-windup cast & executes immediately on next tick
+CoreSim.Game.paused = false;
+CoreSim.Game.combat.hero.state = 'casting';
+CoreSim.Game.combat.hero.skillKind = 'light_bolt';
+CoreSim.Game.combat.hero.elapsed = 2;
+CoreSim.Game.combat.hero.actionF = 8;
+CoreSim.Game.combat.hero.totalF = 16;
+CoreSim.Game.combat.hero.fired = false;
+const qOk = CoreSim.queueManualHeroSkill('chain_light');
+assert.strictEqual(qOk, true, 'queueManualHeroSkill accepted manual skill');
+assert.strictEqual(CoreSim.Game.combat.hero.state, 'idle', 'Manual skill interrupted ongoing pre-fire windup immediately');
+CoreSim.stepSingleTick();
+assert.strictEqual(CoreSim.Game.combat.hero.skillKind, 'chain_light', 'Next tick immediately launched the manual instant skill');
+assert.strictEqual(CoreSim.Game.combat.hero.fired, true, 'Manual instant skill fired on frame 1 with zero windup delay');
+
+// 4) Mercenary 3-hit signature skill cycle executes cleanly across all 4 Mercenary archetypes
+for (const mType of ['act1_rogue', 'act2_desert', 'act3_ironwolf', 'act5_barbarian']) {
+  CoreSim.Game.mercType = mType;
+  CoreSim.spawnWaveForCurrentNode();
+  CoreSim.Game.combat.merc.hp = 2500;
+  CoreSim.Game.combat.merc.comboStep = 2;
+  CoreSim.Game.combat.merc.fhrLeft = 0;
+  for (let t = 0; t < 35; t++) {
+    CoreSim.stepSingleTick();
+    if (String(CoreSim.Game.combat.merc.skillName || '').startsWith('★')) break;
+  }
+  assert.ok(String(CoreSim.Game.combat.merc.skillName || '').startsWith('★'), `Mercenary ${mType} executed 3rd-hit ★ signature skill (${CoreSim.Game.combat.merc.skillName})`);
+}
+console.log('[PASS] v75 De-Branding, 4-Act Merc Signature Skills, Gambit 3-Mode AI, Instant Manual Cast & Low-Level Affix/Socket Calibration Green!');
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

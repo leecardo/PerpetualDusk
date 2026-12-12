@@ -94,24 +94,7 @@ export const ChronicleStageOverlayRenderer: any = {
         ctx.fill();
         ctx.restore();
       }
-      if (c && (c.chillingArmorTicks || 0) > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(103, 232, 249, 0.75)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(heroAnchorX, heroAnchorY - (is8Bit ? 22 : 34), is8Bit ? 18 : 25, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-      if (mercAliveOv && (c.mercChillingArmorTicks || 0) > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(mercLivePt.sx, mercLivePt.sy - (is8Bit ? 21 : 32), is8Bit ? 17 : 23, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
+      // v75 移除人物与随从周身彩色圆圈描边（保留纯净立绘与光影）
       const eqW = Game.equipped && Game.equipped.weapon;
       if (eqW && eqW.corrupted && !String(eqW.displayName || '').startsWith('崩坏之 ')) {
         ctx.save();
@@ -149,58 +132,16 @@ export const ChronicleStageOverlayRenderer: any = {
           is8Bit, size: is8Bit ? 48 : 64, alpha: 0.46, additive: true
         });
       }
-      if ((c.feralRageTicks || 0) > 0 && sl?.primaryMastery === 'primal_druid' && docLive === 'B') {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(74, 222, 128, 0.72)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(heroAnchorX, heroAnchorY + 1, 24 + Math.sin(RealStageBridge.frameSeq * 0.18) * 3, 7, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-      if ((c.shadowFadeTicks || 0) > 0 && sl?.primaryMastery === 'shadow_assassin' && docLive === 'B') {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.68)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(heroAnchorX, heroAnchorY + 1, 22 + Math.cos(RealStageBridge.frameSeq * 0.16) * 3, 7, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
       if ((c.consecrationTicks || 0) > 0) {
         RealStageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', enemyCenterPt.sx, enemyCenterPt.sy + 2, {
-          is8Bit, size: is8Bit ? 68 : 94, squashY: 0.42, alpha: 0.50 + Math.sin(RealStageBridge.frameSeq * 0.12) * 0.08, additive: true
+          is8Bit, size: is8Bit ? 68 : 94, squashY: 0.42, alpha: 0.42 + Math.sin(RealStageBridge.frameSeq * 0.12) * 0.06, additive: true
         });
       }
       if ((c.timeDilationTicks || 0) > 0) {
         RealStageBridge.drawVfxSprite(ctx, 'vfx_arcane_singularity', enemyCenterPt.sx, enemyCenterPt.sy - 2, {
           is8Bit, size: is8Bit ? 68 : 92, rot: -RealStageBridge.frameSeq * 0.05, squashY: 0.44,
-          filter: is8Bit ? '' : 'hue-rotate(-55deg) brightness(1.15)', alpha: 0.45, additive: true
+          filter: is8Bit ? '' : 'hue-rotate(-55deg) brightness(1.15)', alpha: 0.42, additive: true
         });
-      }
-      if ((c.gravityWardTicks || 0) > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(heroAnchorX, heroAnchorY + 1, 24 + Math.sin(RealStageBridge.frameSeq * 0.18) * 3, 7.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-      // v65 脚下【审判官封印阵 (Inquisitor Seal)】：双层金色八芒圣印护阵
-      if ((c.inquisitorSealTicks || 0) > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.ellipse(heroAnchorX, heroAnchorY + 2, 30 + Math.sin(RealStageBridge.frameSeq * 0.14) * 2, 9.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(heroAnchorX, heroAnchorY + 2, 19, 6.0, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
       }
       if ((c.arrowRainTicks || 0) > 0 && RealStageBridge.liveEnemyPositions && RealStageBridge.liveEnemyPositions.length > 0) {
         const liveEns = RealStageBridge.liveEnemyPositions;
@@ -348,7 +289,7 @@ export const ChronicleStageOverlayRenderer: any = {
 
 export const PandemoniumStageOverlayRenderer: any = {
   drawUberAndAffixOverlays(ctx, w, h, mode) {
-    // 红门崔斯特瑞姆或地表暗黑降临时的绯红深渊雾气演出
+    // 红门崔斯特瑞姆或地表魔君降临时的绯红深渊雾气演出
     if (this.activeSpecialEncounter) {
       ctx.save();
       ctx.strokeStyle = 'rgba(220, 38, 38, 0.42)';
@@ -356,22 +297,7 @@ export const PandemoniumStageOverlayRenderer: any = {
       ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
       ctx.restore();
     }
-    // 敌方信念光环（翠绿审判环）/ 狂热光环（烈焰橙环）渲染
-    Game.combat.enemies.forEach((e, idx) => {
-      if (e.hp <= 0 || !e.auraHex) return;
-      const lane = idx === 0 ? 1 : idx === 1 ? 0 : 2;
-      const baseX = idx === 0 ? 7.3 : 8.7 + idx * 0.4;
-      const sx = Math.round(28 + ((baseX - 0.5) / 11) * (w - 56));
-      const sy = Math.round(h * 0.46 + lane * (h * 0.21));
-      ctx.save();
-      ctx.strokeStyle = e.auraHex;
-      ctx.lineWidth = mode === 'fc_8bit' ? 2 : 2.5;
-      ctx.beginPath();
-      const pulse = 22 + Math.sin(RealStageBridge.frameSeq * 0.14) * 5;
-      ctx.ellipse(sx, sy + 2, pulse, 8, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    });
+    // v75 取消敌方脚下彩色定位光圈（光环词缀已在怪物头顶铭牌清晰标注）
     // 闪电强化（LE）受击放射充能弹电弧火花
     if (this.boltSparkFrames > 0) {
       ctx.strokeStyle = '#fde047';
@@ -600,32 +526,7 @@ export const RealStageBridge: any = {
   drawProceduralCultOrnaments(ctx, u, cx, footY, drawW, drawH, dir, sc) {
     if (u.hideOverheadBars) return;
     ctx.save();
-    // 1. 蓄力/施法时脚下绽放《八方旅人》风格双层几何旋转星环 (Octopath Boost Sigil)
-    if ((u.phase === 'windup' || u.phase === 'active') && (u.id === 'sorc' || u.isPrimeBoss || u.isElite)) {
-      const rx = Math.max(18, drawW * 0.44);
-      const ry = Math.max(5, 7.5 * sc);
-      const rot = this.frameSeq * 0.065 * dir;
-      const sigilCol = u.team === 'ally'
-        ? (this.cultVisualGrade === 'grim_cult' ? 'rgba(186, 210, 228, 0.46)' : 'rgba(234, 195, 112, 0.50)')
-        : 'rgba(220, 58, 58, 0.48)';
-      ctx.strokeStyle = sigilCol;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.ellipse(cx, footY - 1, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      // 旋转内接八芒几何刻度
-      ctx.beginPath();
-      for (let k = 0; k < 8; k++) {
-        const a = rot + (k * Math.PI) / 4;
-        const x0 = cx + Math.cos(a) * rx * 0.68;
-        const y0 = (footY - 1) + Math.sin(a) * ry * 0.68;
-        const x1 = cx + Math.cos(a) * rx * 1.04;
-        const y1 = (footY - 1) + Math.sin(a) * ry * 1.04;
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-      }
-      ctx.stroke();
-    }
+    // v75 移除施法/蓄力时人物与怪脚下的几何定位圆环
 
     // 2. 主角与随从身后随风猎猎摆动的暗黑残破圣带/披风飘带 (Procedural Cloth Pennant)
     if ((u.id === 'sorc' || u.id === 'merc') && !u.isTurret) {
@@ -649,14 +550,6 @@ export const RealStageBridge: any = {
         ctx.lineWidth = Math.max(1.6, 2.6 * sc);
         ctx.beginPath();
         ctx.arc(cx + dir * Math.round(drawW * 0.16), footY - Math.round(drawH * 0.52), Math.max(14, drawH * 0.38), dir > 0 ? -0.85 : Math.PI - 0.85, dir > 0 ? 0.75 : Math.PI + 0.75);
-        ctx.stroke();
-      } else {
-        const mx = cx + dir * Math.round(drawW * 0.34);
-        const my = footY - Math.round(drawH * 0.63);
-        ctx.strokeStyle = u.team === 'ally' ? 'rgba(250, 224, 150, 0.62)' : 'rgba(192, 132, 252, 0.58)';
-        ctx.lineWidth = Math.max(1.1, 1.6 * sc);
-        ctx.beginPath();
-        ctx.arc(mx, my, Math.max(4, 6.5 * sc), 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -1721,19 +1614,31 @@ export const RealStageBridge: any = {
     const mercSpec = getActiveMercSpec();
     const mercIsMelee = (Game.mercType !== 'act1_rogue' && Game.mercType !== 'act3_ironwolf');
     const rawMercLane = Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : (isVanguard ? (targetHeroLane === 0 ? 1 : 0) : 1));
-    const rawMercX = (isVanguard && mercIsMelee) ? 5.28 : mercSpec.stageX;
-    const mercSlot = c.merc.hp > 0 ? reserveAllySlot(rawMercX, rawMercLane) : { x: rawMercX, lane: rawMercLane };
-    const mercX = mercSlot.x;
+    const mercProg = c.merc.totalF > 0 ? Math.max(0, Math.min(1, (c.merc.elapsed + alpha) / c.merc.totalF)) : 0;
+    let mercLungeOffset = 0;
+    if (hasEnemy && c.merc.hp > 0 && c.merc.fhrLeft <= 0) {
+      if (mercIsMelee) {
+        const peak = 0.45;
+        const thrustAmp = (c.merc.isSignatureCast ? 1.05 : 0.72) * (Game.mercType === 'act5_barbarian' ? 1.15 : 1.0);
+        mercLungeOffset = mercProg <= peak
+          ? Math.sin((mercProg / peak) * (Math.PI * 0.5)) * thrustAmp
+          : Math.max(0, Math.cos(((mercProg - peak) / (1 - peak)) * (Math.PI * 0.5)) * thrustAmp);
+      } else if (mercProg >= 0.40 && mercProg <= 0.72) {
+        mercLungeOffset = -0.14 * Math.sin(((mercProg - 0.40) / 0.32) * Math.PI);
+      }
+    }
+    const baseMercX = (isVanguard && mercIsMelee) ? 5.35 : mercSpec.stageX;
+    const mercSlot = c.merc.hp > 0 ? reserveAllySlot(baseMercX, rawMercLane) : { x: baseMercX, lane: rawMercLane };
+    const mercX = Math.min(6.85, mercSlot.x + mercLungeOffset);
     const mercLane = mercSlot.lane;
     this.liveMercPos = { x: mercX, lane: mercLane };
-    const mercProg = c.merc.totalF > 0 ? Math.max(0, Math.min(1, (c.merc.elapsed + alpha) / c.merc.totalF)) : 0;
     const heroScale = (mKey === 'primal_druid' && doc === 'B') ? ((curSk === 'light_bolt' || curSk === 'static_field') ? 1.24 : 1.16) : 1.08;
     const heroPhase = c.hero.fhrLeft > 0
       ? 'hit_stun'
       : ((c.hero.state === 'casting' && hasEnemy) ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle');
     const mercPhase = c.merc.hp <= 0
       ? 'dead'
-      : (c.merc.fhrLeft > 0 ? 'hit_stun' : (!hasEnemy ? 'idle' : (c.merc.elapsed >= c.merc.actionF - 1 && c.merc.elapsed <= c.merc.actionF + 1 ? 'active' : 'windup')));
+      : (c.merc.fhrLeft > 0 ? 'hit_stun' : (!hasEnemy ? 'idle' : (c.merc.elapsed >= Math.max(1, c.merc.actionF - 1) && c.merc.elapsed <= c.merc.actionF + 3 ? 'active' : 'windup')));
     const units: any[] = [
       { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: heroScale },
       { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
@@ -1928,20 +1833,8 @@ export const RealStageBridge: any = {
     const mercPt = projPt(this.liveMercPos?.x ?? 5.1, this.liveMercPos?.lane ?? 1);
     const fSeq = this.frameSeq || 0;
 
-    const paintEllipseRing = (cx, cy, rx, ry, strokeCol, lw, dashArr = null, bloomAlpha = 0.55) => {
-      for (const targetCtx of [sCtx, eCtx]) {
-        if (!targetCtx) continue;
-        targetCtx.save();
-        targetCtx.strokeStyle = strokeCol;
-        targetCtx.lineWidth = targetCtx === eCtx ? lw * 1.45 : lw;
-        if (targetCtx === eCtx) targetCtx.globalAlpha = bloomAlpha;
-        if (dashArr) targetCtx.setLineDash(dashArr);
-        targetCtx.beginPath();
-        targetCtx.ellipse(cx, cy, Math.max(4, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
-        targetCtx.stroke();
-        targetCtx.restore();
-      }
-    };
+    // v75 取消人物脚底与敌方技能落点的彩色定位椭圆圈（仅保留真实垂直火焰/骨刺/粒子光效与自然黑影）
+    const paintEllipseRing = (_cx: any, _cy: any, _rx: any, _ry: any, _strokeCol: any, _lw: any, _dashArr: any = null, _bloomAlpha = 0.55) => {};
 
     // 1) 职业绿装满套圣辉金环（主角脚底底层）
     if (heroSt.hasFullSetAura) {
@@ -2091,24 +1984,7 @@ export const RealStageBridge: any = {
             }
           });
         } else if (zk === 'arc_collapse') {
-          if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 92, 249, 115, 22, 0.96);
-          for (const tCtx of [sCtx, eCtx]) {
-            if (!tCtx) continue;
-            tCtx.save();
-            if (tCtx === sCtx) {
-              tCtx.fillStyle = 'rgba(6, 3, 12, 0.88)';
-              tCtx.beginPath();
-              tCtx.ellipse(enemyZonePt.sx, enemyZonePt.sy + 2, is8Bit ? 14 : 20, is8Bit ? 5 : 7, 0, 0, Math.PI * 2);
-              tCtx.fill();
-            }
-            tCtx.strokeStyle = tCtx === eCtx ? 'rgba(249, 115, 22, 0.68)' : 'rgba(253, 224, 71, 0.92)';
-            tCtx.lineWidth = tCtx === eCtx ? 3.6 : 1.9;
-            const a0 = fSeq * 0.16;
-            tCtx.beginPath();
-            tCtx.ellipse(enemyZonePt.sx, enemyZonePt.sy + 2, is8Bit ? 20 : 28, is8Bit ? 6.5 : 9.2, 0, a0, a0 + Math.PI * 1.45);
-            tCtx.stroke();
-            tCtx.restore();
-          }
+          if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 92, 249, 115, 22, 0.92);
         }
       }
       if ((c.arrowRainTicks || 0) > 0 && sl?.primaryMastery === 'valkyrie_ranger' && (liveKit?.doctrine === 'B')) {
@@ -2210,16 +2086,22 @@ export const RealStageBridge: any = {
       this.drawMasterySkillFx(ctx, sorc, enemies, fcProj, kit, true);
     }
     const mercFc = units.find(u => u.id === 'merc');
-    if (mercFc && mercFc.phase !== 'dead' && mercFc.phase !== 'hit_stun' && mercFc.phase !== 'idle' && enemies.length > 0 && mercFc.prog >= 0.38 && mercFc.prog <= 0.86) {
+    if (mercFc && mercFc.phase !== 'dead' && mercFc.phase !== 'hit_stun' && mercFc.phase !== 'idle' && enemies.length > 0 && mercFc.prog >= 0.36 && mercFc.prog <= 0.88) {
       const mAnc = this.getUnitAnchors(mercFc, fcProj, true);
       const eAnc = this.getUnitAnchors(enemies[0], fcProj, true);
-      const tM = (mercFc.prog - 0.38) / 0.48;
+      const isSigM = Boolean(Game.combat?.merc?.isSignatureCast);
+      const tM = Math.min(1, (mercFc.prog - 0.36) / 0.50);
       const mx = Math.round(mAnc.muzzleX + (eAnc.sx - mAnc.muzzleX) * tM);
       const my = Math.round(mAnc.muzzleY + (eAnc.chestY - mAnc.muzzleY) * tM);
       if (Game.mercType === 'act1_rogue') {
-        this.drawVfxSprite(ctx, Game.mercAura === 'freezing_volley' ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: true, size: 30, alpha: 0.92 });
+        this.drawVfxSprite(ctx, Game.mercAura === 'freezing_volley' ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: true, size: isSigM ? 38 : 30, alpha: 0.94 });
       } else if (Game.mercType === 'act3_ironwolf') {
-        this.drawVfxSprite(ctx, Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_lightning_arc', mx, my, { is8Bit: true, size: 32, alpha: 0.92 });
+        const a3Key = Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : (Game.mercAura === 'glacial_ward' ? 'vfx_frozen_orb' : 'vfx_lightning_arc');
+        this.drawVfxSprite(ctx, a3Key, mx, my, { is8Bit: true, size: isSigM ? 40 : 32, alpha: 0.94 });
+      } else if (Game.mercType === 'act5_barbarian' && mercFc.prog <= 0.72) {
+        this.drawVfxSprite(ctx, isSigM ? 'vfx_whirlwind_warcry' : 'vfx_crimson_cleave', Math.round((mAnc.muzzleX + eAnc.sx) * 0.5), eAnc.chestY, { is8Bit: true, size: isSigM ? 42 : 32, alpha: 0.90 });
+      } else if (Game.mercType === 'act2_desert' && mercFc.prog <= 0.72) {
+        this.drawVfxSprite(ctx, 'vfx_lightning_javelin', Math.round((mAnc.muzzleX + eAnc.sx) * 0.52), eAnc.chestY, { is8Bit: true, size: isSigM ? 38 : 28, alpha: 0.88 });
       }
     }
     this.drawEnemyProjectilesFx(ctx, fcProj, true);
@@ -2362,7 +2244,7 @@ export const RealStageBridge: any = {
     }
   },
 
-  // 绘制 2.5D 暗黑立牌（英雄8专精/4随从/钢铁石魔优先使用 Nano Banana 微缩立牌贴图，其余单位绘制矢量剪影）
+  // 绘制 2.5D 哥特立牌（英雄8专精/4随从/钢铁石魔优先使用 Nano Banana 微缩立牌贴图，其余单位绘制矢量剪影）
   drawPaperStandee(ctx, u, p) {
     const sc = u.scale * p.sc;
     const hUnit = Math.round(40 * sc);
@@ -2398,11 +2280,7 @@ export const RealStageBridge: any = {
         ctx.beginPath();
         ctx.ellipse(cx, footY - 1, dreadR * 1.25, Math.max(8, 11 * p.sc), 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(185, 38, 38, 0.42)';
-        ctx.lineWidth = 1.15;
-        ctx.beginPath();
-        ctx.ellipse(cx, footY - 1, dreadR * 0.86, Math.max(5.5, 7.2 * p.sc), 0, 0, Math.PI * 2);
-        ctx.stroke();
+        // v75 移除首领脚下红色椭圆线框，仅保留深色柔和接地暗影
       } else {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
         ctx.beginPath();
@@ -3560,7 +3438,7 @@ export const RealStageBridge: any = {
   },
 
   // ==================== v40：真 HD-2D WebGL GLSL 光学箱庭着色器 + 动态点光源受光/长影 + HDR 粒子法术管线 ====================
-  hd2dSpriteStyle: 'etched_grimdark', // 'etched_grimdark' (暗黑冷铁受光写实) | 'octopath_pixel' (八方高精像素真HD-2D)
+  hd2dSpriteStyle: 'etched_grimdark', // 'etched_grimdark' (哥特冷铁受光写实) | 'octopath_pixel' (八方高精像素真HD-2D)
   frameLights: [],
   vfxParticles: [],
   shockwaves: [],
@@ -3577,12 +3455,12 @@ export const RealStageBridge: any = {
     this.hd2dSpriteStyle = this.hd2dSpriteStyle === 'etched_grimdark' ? 'octopath_pixel' : 'etched_grimdark';
     const btn = document.getElementById('btnToggleHd2dSpriteStyle');
     if (btn) {
-      btn.textContent = this.hd2dSpriteStyle === 'octopath_pixel' ? '⚔ 立绘: 八方高精像素' : '⚔ 立绘: 暗黑冷铁写实';
+      btn.textContent = this.hd2dSpriteStyle === 'octopath_pixel' ? '⚔ 立绘: 八方高精像素' : '⚔ 立绘: 哥特冷铁写实';
     }
     if (typeof showToast === 'function') {
       showToast(this.hd2dSpriteStyle === 'octopath_pixel'
-        ? '已切换至【八方旅人真 HD-2D 像素立绘】：锐利暗黑像素角色立于 WebGL 光学移轴景深 + HDR 辉光 + 真实斜切长影箱庭！'
-        : '已切换至【暗黑冷铁雕塑写实立绘】：动态点光源金属边缘受光 + 脚底环境光遮蔽 + 真实斜切长影与湿石倒影！', 'info');
+        ? '已切换至【八方旅人真 HD-2D 像素立绘】：锐利高精像素角色立于 WebGL 光学移轴景深 + HDR 辉光 + 真实斜切长影箱庭！'
+        : '已切换至【哥特冷铁雕塑写实立绘】：动态点光源金属边缘受光 + 脚底环境光遮蔽 + 真实斜切长影与湿石倒影！', 'info');
     }
   },
 
@@ -3857,41 +3735,15 @@ export const RealStageBridge: any = {
     }
   },
 
-  // 八方旅人风格 3D 透视旋转双层奥术星环 + 上升辉光光丝
-  drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, rawRadius, rgbStr = '240,192,96', intensity = 1.0) {
+  // v75 取消人物脚下与技能落点的彩色几何法阵圆圈，仅保留柔和垂直受光雾气
+  drawHdrBoostRunicCircle(_sCtx: any, eCtx: any, cx: number, footY: number, rawRadius: number, rgbStr = '240,192,96', intensity = 1.0) {
     const radius = Math.max(2, Number(rawRadius) || 2);
-    const rot = this.frameSeq * 0.055;
-    for (const target of [sCtx, eCtx]) {
-      if (!target) continue;
-      const isHdr = target === eCtx;
-      target.save();
-      target.translate(cx, footY - 1);
-      target.scale(1.0, 0.30);
-      target.strokeStyle = `rgba(${rgbStr}, ${isHdr ? 0.85 * intensity : 0.55 * intensity})`;
-      target.lineWidth = isHdr ? 3.2 : 1.6;
-      target.beginPath();
-      target.arc(0, 0, radius, 0, Math.PI * 2);
-      target.stroke();
-
-      target.rotate(rot);
-      target.lineWidth = isHdr ? 2.2 : 1.1;
-      target.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a0 = (i * Math.PI) / 4;
-        const a1 = ((i + 3) * Math.PI) / 4;
-        target.moveTo(Math.cos(a0) * radius * 0.92, Math.sin(a0) * radius * 0.92);
-        target.lineTo(Math.cos(a1) * radius * 0.92, Math.sin(a1) * radius * 0.92);
-      }
-      target.stroke();
-      target.restore();
-    }
-    // 垂直上升圣芒柱丝
     if (eCtx) {
-      const g = eCtx.createLinearGradient(cx, footY, cx, footY - radius * 1.45);
-      g.addColorStop(0, `rgba(${rgbStr}, ${0.42 * intensity})`);
+      const g = eCtx.createLinearGradient(cx, footY, cx, footY - radius * 1.25);
+      g.addColorStop(0, `rgba(${rgbStr}, ${Math.min(0.32, 0.24 * intensity)})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       eCtx.fillStyle = g;
-      eCtx.fillRect(cx - radius * 0.72, footY - radius * 1.45, radius * 1.44, radius * 1.45);
+      eCtx.fillRect(cx - radius * 0.55, footY - radius * 1.25, radius * 1.10, radius * 1.25);
     }
   },
 
@@ -4572,28 +4424,7 @@ export const RealStageBridge: any = {
           this.drawHdrCometTrail(sCtx, eCtx, baseWx, baseWy + 2, baseWx + topSway, baseWy - 72, ti === 0 ? 14 : 11, '110,231,183');
           this.drawHdrCometTrail(sCtx, eCtx, baseWx - 3, baseWy, baseWx - topSway * 0.6, baseWy - 66, ti === 0 ? 7.5 : 5.8, '186,230,253');
 
-          // 5 层由窄至宽的 3D 透视旋转风环（塑造真实漏斗龙卷形态！）
-          for (let rIdx = 0; rIdx < 5; rIdx++) {
-            const fracH = rIdx / 4;
-            const ringY = baseWy - 4 - fracH * 64;
-            const ringSway = Math.sin(this.frameSeq * 0.32 + rIdx * 0.95 + ti * 1.7) * (3 + fracH * 7);
-            const ringRx = 9 + fracH * (ti === 0 ? 18 : 14);
-            const ringRy = 3.5 + fracH * 5.2;
-            const rotA = this.frameSeq * 0.26 + rIdx * 1.1 + ti;
-            for (const tCtx of [sCtx, eCtx]) {
-              if (!tCtx) continue;
-              const isHdr = tCtx === eCtx;
-              tCtx.save();
-              tCtx.strokeStyle = isHdr
-                ? (rIdx % 2 === 0 ? 'rgba(110, 231, 183, 0.58)' : 'rgba(125, 211, 252, 0.56)')
-                : (rIdx % 2 === 0 ? 'rgba(209, 250, 229, 0.92)' : 'rgba(224, 242, 254, 0.88)');
-              tCtx.lineWidth = isHdr ? 3.6 : 2.0;
-              tCtx.beginPath();
-              tCtx.ellipse(baseWx + ringSway, ringY, ringRx, ringRy, 0, rotA, rotA + Math.PI * 1.55);
-              tCtx.stroke();
-              tCtx.restore();
-            }
-          }
+          // v75 取消龙卷风外围的几何彩色圆环线框，保留纯粹精灵风柱与粒子光晕
         }
         this.addDynamicLight(leadWx, leadWy, 96, 110, 231, 195, 1.16);
         spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 14, '#a7f3d0');
@@ -4748,10 +4579,7 @@ export const RealStageBridge: any = {
     // 脚踝紧贴石板的深渊接触环境遮蔽 (Tight Boot Contact AO)、守关魔神暗血法阵 & v68 绝望III巅峰马萨伊尔死亡灵翼与夺魂黑雾！
     sCtx.save();
     if (u.bossId === 'wt3_pinnacle_malthael') {
-      const reaperR = Math.max(42, drawW * 0.58);
       const wingRgb = u.reaperPhase2 ? '34,211,238' : '129,140,248';
-      this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, reaperR, wingRgb, u.reaperPhase2 ? 1.32 : 1.08);
-      // 绘制马萨伊尔标志性堕天骨翼光丝弧
       for (const side of [-1, 1]) {
         for (let wf = 0; wf < 3; wf++) {
           const wy0 = footY - drawH * (0.62 + wf * 0.08);
@@ -4762,20 +4590,15 @@ export const RealStageBridge: any = {
       }
       this.addDynamicLight(cx, footY - 36, 165, 34, 211, 238, u.reaperPhase2 ? 1.35 : 1.15);
     } else if (isColossalBoss) {
-      const dreadR = Math.max(34, drawW * 0.50);
-      this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, dreadR * 0.85, '215,38,48', 0.95);
-      this.addDynamicLight(cx, footY - 24, 150, 220, 38, 48, 1.15);
+      this.addDynamicLight(cx, footY - 24, 150, 220, 38, 48, 1.12);
     }
     if (u.id === 'sorc' && (this.dashGhostFrames || 0) > 0) {
       const gOff = (this.dashDir || 1) * -22;
       this.drawHdrCometTrail(sCtx, eCtx, cx + gOff * 1.4, footY - drawH * 0.52, cx, footY - drawH * 0.52, 11, (this.dashDir || 1) > 0 ? '251,146,60' : '56,189,248');
     }
-    // v69 关键档位突破金翠双圣环与冲天晋升光柱特效
+    // v75 档位突破仅保留纯粹冲天金辉光柱，移除脚下彩色同心圆圈
     if (u.id === 'sorc' && (this.ascensionFlashFrames || 0) > 0) {
       const ascProg = 1 - this.ascensionFlashFrames / 34;
-      const ascR = Math.max(18, Math.round(28 + ascProg * 44));
-      this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, ascR, '250,204,21', 1.35 * (1 - ascProg * 0.45));
-      this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY - 12 - ascProg * 28, Math.round(ascR * 0.68), '52,211,153', 1.25 * (1 - ascProg * 0.45));
       this.drawHdrCometTrail(sCtx, eCtx, cx, footY + 2, cx, footY - drawH * (1.05 + ascProg * 0.45), 14 * (1 - ascProg * 0.5), '253,224,71');
       this.addDynamicLight(cx, footY - 26, 135, 250, 204, 21, 1.32 * (1 - ascProg * 0.5));
       this.ascensionFlashFrames -= 1;
@@ -5067,24 +4890,48 @@ export const RealStageBridge: any = {
     this.drawEnemyProjectilesFx(sCtx, projPt, false, true);
     if (eCtx) this.drawEnemyProjectilesFx(eCtx, projPt, false, false);
 
-    if (mercUnit && mercUnit.phase !== 'dead' && mercUnit.phase !== 'hit_stun' && mercUnit.phase !== 'idle' && enemies.length > 0 && mercUnit.prog >= 0.38 && mercUnit.prog <= 0.86) {
+    if (mercUnit && mercUnit.phase !== 'dead' && mercUnit.phase !== 'hit_stun' && mercUnit.phase !== 'idle' && enemies.length > 0 && mercUnit.prog >= 0.35 && mercUnit.prog <= 0.88) {
       const mAnc = this.getUnitAnchors(mercUnit, projPt, false);
       const eAnc = this.getUnitAnchors(enemies[0], projPt, false);
-      const tM = (mercUnit.prog - 0.38) / 0.48;
+      const isSigM = Boolean(Game.combat?.merc?.isSignatureCast);
+      const tM = Math.min(1, (mercUnit.prog - 0.35) / 0.50);
       const mx = Math.round(mAnc.muzzleX + (eAnc.sx - mAnc.muzzleX) * tM);
       const my = Math.round(mAnc.muzzleY + (eAnc.chestY - mAnc.muzzleY) * tM);
       const mAng = Math.atan2(eAnc.chestY - mAnc.muzzleY, eAnc.sx - mAnc.muzzleX);
       if (Game.mercType === 'act1_rogue') {
         const isFreeze = Game.mercAura === 'freezing_volley';
-        this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx, my, 6.5, isFreeze ? '110,205,255' : '255,204,102');
-        this.drawVfxSprite(sCtx, isFreeze ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: false, size: 38, rot: isFreeze ? this.frameSeq * 0.25 : mAng, alpha: 0.95, additive: true });
+        const rgbA1 = isFreeze ? '110,205,255' : (Game.mercAura === 'flame_pierce' ? '251,146,60' : '255,204,102');
+        this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx, my, isSigM ? 9.0 : 6.5, rgbA1);
+        this.drawVfxSprite(sCtx, isFreeze ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', mx, my, { is8Bit: false, size: isSigM ? 50 : 38, rot: isFreeze ? this.frameSeq * 0.25 : mAng, alpha: 0.96, additive: true });
+        if (isSigM && enemies[1]) {
+          const e2Anc = this.getUnitAnchors(enemies[1], projPt, false);
+          const mx2 = Math.round(mAnc.muzzleX + (e2Anc.sx - mAnc.muzzleX) * tM);
+          const my2 = Math.round(mAnc.muzzleY + (e2Anc.chestY - mAnc.muzzleY) * tM);
+          this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx2, my2, 6.0, rgbA1);
+        }
       } else if (Game.mercType === 'act3_ironwolf') {
-        if (Game.mercAura !== 'enchant_pack' && Game.mercAura !== 'glacial_spike') {
-          this.drawHdrPlasmaBolt(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, eAnc.sx, eAnc.chestY, '96,190,255', '#ffffff', 1);
+        if (Game.mercAura !== 'enchant_pack' && Game.mercAura !== 'glacial_ward') {
+          this.drawHdrPlasmaBolt(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, eAnc.sx, eAnc.chestY, '96,190,255', '#ffffff', isSigM ? 2 : 1);
+          if (isSigM && enemies[1]) {
+            const e2Anc = this.getUnitAnchors(enemies[1], projPt, false);
+            this.drawHdrPlasmaBolt(sCtx, eCtx, eAnc.sx, eAnc.chestY, e2Anc.sx, e2Anc.chestY, '125,211,252', '#e0f2fe', 1);
+          }
         } else {
           const rgbW = Game.mercAura === 'enchant_pack' ? '255,112,48' : '110,210,255';
-          this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx, my, 7.5, rgbW);
-          this.drawVfxSprite(sCtx, Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_frozen_orb', mx, my, { is8Bit: false, size: 40, alpha: 0.95, additive: true });
+          this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX, mAnc.muzzleY, mx, my, isSigM ? 10.5 : 7.5, rgbW);
+          this.drawVfxSprite(sCtx, Game.mercAura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_frozen_orb', mx, my, { is8Bit: false, size: isSigM ? 54 : 40, alpha: 0.96, additive: true });
+        }
+      } else if (Game.mercType === 'act5_barbarian' && mercUnit.prog <= 0.74) {
+        const hitX = Math.round(mAnc.muzzleX + (eAnc.sx - mAnc.muzzleX) * 0.78);
+        this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX - 10, mAnc.muzzleY - 14, hitX, eAnc.chestY + 8, isSigM ? 11 : 7.5, isSigM ? '251,146,60' : '248,113,113');
+        this.drawVfxSprite(sCtx, isSigM ? 'vfx_whirlwind_warcry' : 'vfx_crimson_cleave', hitX, eAnc.chestY, { is8Bit: false, size: isSigM ? 58 : 44, alpha: 0.92, additive: true });
+      } else if (Game.mercType === 'act2_desert' && mercUnit.prog <= 0.74) {
+        const tipX = Math.round(mAnc.muzzleX + (eAnc.sx - mAnc.muzzleX) * 0.88);
+        const lanceRgb = isSigM ? '250,204,21' : '148,216,255';
+        this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX - 12, mAnc.muzzleY, tipX, eAnc.chestY, isSigM ? 9.5 : 6.0, lanceRgb);
+        if (isSigM) {
+          this.drawHdrCometTrail(sCtx, eCtx, mAnc.muzzleX - 8, mAnc.muzzleY - 9, tipX + 6, eAnc.chestY - 9, 6.5, '125,211,252');
+          this.drawVfxSprite(sCtx, 'vfx_lightning_javelin', tipX, eAnc.chestY, { is8Bit: false, size: 46, rot: mAng, alpha: 0.90, additive: true });
         }
       }
     }
@@ -5132,7 +4979,7 @@ export const RealStageBridge: any = {
     return t;
   },
 
-  // 低饱和、克制亮度暗黑矿物与风化古金属调色器（将高饱和霓虹色淬炼为旧古铜、骨灰羊皮、凝血铁锈、冷钢灰蓝、古铜绿与暗紫晶）
+  // 低饱和、克制亮度深渊矿物与风化古金属调色器（将高饱和霓虹色淬炼为旧古铜、骨灰羊皮、凝血铁锈、冷钢灰蓝、古铜绿与暗紫晶）
   temperCultTextColor(rawColor, isImportant = false) {
     const key = `${rawColor || ''}_${isImportant ? 1 : 0}`;
     const hit = this._cultColorCache.get(key);

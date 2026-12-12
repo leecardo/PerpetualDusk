@@ -257,7 +257,7 @@ export function runWorldstoneCorrupt(itemUid) {
           ['crushing_blow_pct', 15, '+15% 压碎性打击 (CB)'],
           ['enhanced_damage_pct', 45, '+45% 增强伤害 (ED)'],
           ['crit_deadly_pct', 16, '+16% 致命暴击率'],
-          ['indestructible', 1, '永不磨损 (无形神恩)']
+          ...((item.ilvl || 1) >= 55 ? [['indestructible', 1, '永不磨损 (无形神恩)']] : [])
         ]
       : isCasterWep
       ? [
@@ -405,7 +405,7 @@ export const Stage6Runtime: any = {
         },
         {
           col: 3, row: 2,
-          charm: { uid: 'ch_anni', name: '毁灭小符 (Anni)', short: '毁灭SC', w: 1, h: 1, color: 'bg-purple-950/90 border-purple-400 text-purple-200', uniqueGroup: 'anni', stats: { allSkills: 1, allRes: 18 }, desc: '1×1 唯一地表暗黑小符：+1 所有技能，+18% 全抗' }
+          charm: { uid: 'ch_anni', name: '毁灭小符 (Anni)', short: '毁灭SC', w: 1, h: 1, color: 'bg-purple-950/90 border-purple-400 text-purple-200', uniqueGroup: 'anni', stats: { allSkills: 1, allRes: 18 }, desc: '1×1 唯一地表魔君小符：+1 所有技能，+18% 全抗' }
         }
       );
     }
@@ -603,7 +603,7 @@ export const Stage6Runtime: any = {
       },
       {
         col: 3, row: 2,
-        charm: { uid: 'ch_anni', name: '毁灭小符 (Anni)', short: '毁灭SC', w: 1, h: 1, color: 'bg-purple-950/90 border-purple-400 text-purple-200', uniqueGroup: 'anni', stats: { allSkills: 1, allRes: 18 }, desc: '1×1 唯一地表暗黑小符：+1 所有技能，+18% 全抗' }
+        charm: { uid: 'ch_anni', name: '毁灭小符 (Anni)', short: '毁灭SC', w: 1, h: 1, color: 'bg-purple-950/90 border-purple-400 text-purple-200', uniqueGroup: 'anni', stats: { allSkills: 1, allRes: 18 }, desc: '1×1 唯一地表魔君小符：+1 所有技能，+18% 全抗' }
       },
       {
         col: 0, row: 3,
@@ -1610,7 +1610,7 @@ export const GheedGambleRuntime: any = {
       const uniqCandidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
       const setCandidates = SET_ITEMS.filter(si => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
 
-      // v69 还原暗黑2正统基德赌博圣杯稀有度（暗金 ~1/2200 = 0.045%，绿装 ~1/1050 = 0.095%，彻底堵死金币秒刷满圣杯后门！）
+      // v69 还原古修会正统基德赌博圣杯稀有度（暗金 ~1/2200 = 0.045%，绿装 ~1/1050 = 0.095%，彻底堵死金币秒刷满圣杯后门！）
       const luckMult = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().gheedLuckMult || 1.0) : 1.0;
       const uPickCand = (roll < 0.00045 * luckMult && uniqCandidates.length > 0) ? rollWeightedUniqueFromPool(uniqCandidates) : null;
       const sPickCand = (!uPickCand && roll < 0.00140 * luckMult && setCandidates.length > 0) ? rollWeightedSetFromPool(setCandidates) : null;

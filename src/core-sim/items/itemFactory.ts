@@ -83,7 +83,11 @@ export function rollBaseImplicitAutomods(base, ilvl = 50) {
       auto.push({ stat: 'all_resistances', value: randInt(8, 18), source: 'base_implicit' });
     }
   } else if (base.subType === 'orb' && Math.random() < 0.65) {
-    auto.push({ stat: Math.random() < 0.5 ? 'max_mana' : 'arcane_overclock_pct', value: Math.random() < 0.5 ? randInt(18, 45) : randInt(10, 20), source: 'base_implicit' });
+    if (ilvl >= 24 && Math.random() < 0.45) {
+      auto.push({ stat: 'arcane_overclock_pct', value: randInt(10, 20), source: 'base_implicit' });
+    } else {
+      auto.push({ stat: 'max_mana', value: ilvl < 18 ? randInt(8, 20) : randInt(18, 45), source: 'base_implicit' });
+    }
   } else if ((base.id === 'wolf_head' || base.id === 'alpha_helm' || base.id === 'sky_spirit' || base.id === 'totemic_antler_pelt') && Math.random() < 0.7) {
     auto.push({ stat: 'max_life', value: base.qlvl >= 70 ? randInt(24, 48) : randInt(12, 26), source: 'base_implicit' });
   }
@@ -183,8 +187,8 @@ export function createRareItem(baseId, ilvl = 87, identified = true, minAffixes 
       mods.push({ stat, value: randInt(min, max), source: 'affix' });
     }
   }
-  // 机械师亮金：有孔部位 22% 概率天然自带 1~2 孔（可直接镶宝珠或 22#Um / 13#Shael / 33#Zod）
-  const rareSoc = (base.maxSoc > 0 && Math.random() < 0.22) ? randInt(1, Math.min(2, base.maxSoc)) : 0;
+  // v75 收紧带孔亮金出率（22% -> 7%），让天然带孔与打孔器更具稀缺价值
+  const rareSoc = (base.maxSoc > 0 && ilvl >= 18 && Math.random() < 0.07) ? randInt(1, Math.min(2, base.maxSoc)) : 0;
 
   return finalizeItemDefenseAndDamage({
     uid: uid('rar'),
@@ -215,9 +219,9 @@ export function createProceduralMagicItem(baseId, ilvl = 50, identified = false)
   let sfxName = '';
   let isMagicKeeper = false;
 
-  // 1) 4孔珠宝匠神盾/重甲 (JMoD / 血甲 · v71 收紧常规防具刷屏率，保留君主盾核心追猎)
-  const jmodProb = (base.id === 'monarch' || base.subType === 'shield') ? 0.055 : 0.018;
-  if (base.maxSoc >= 4 && ilvl >= 45 && Math.random() < jmodProb) {
+  // 1) 4孔珠宝匠神盾/重甲 (v75 进一步收紧高阶珠宝匠蓝装稀有度，限定 ilvl>=55)
+  const jmodProb = (base.id === 'monarch' || base.subType === 'shield') ? 0.022 : 0.007;
+  if (base.maxSoc >= 4 && ilvl >= 55 && Math.random() < jmodProb) {
     sockets = 4;
     pfxName = '珠宝匠之';
     isMagicKeeper = true;
@@ -268,7 +272,7 @@ export function createProceduralMagicItem(baseId, ilvl = 50, identified = false)
       for (const [st, mn, mx] of s.mods) mods.push({ stat: st, value: randInt(mn, mx), source: 'affix' });
       if (s.group === 'cbf' && ilvl < 32) isMagicKeeper = true;
     }
-    if (base.maxSoc > 0 && Math.random() < 0.14) sockets = randInt(1, Math.min(2, base.maxSoc));
+    if (base.maxSoc > 0 && ilvl >= 15 && Math.random() < 0.05) sockets = randInt(1, Math.min(2, base.maxSoc));
     return finalizeItemDefenseAndDamage({
       uid: uid('mag'),
       baseId: base.id,
@@ -344,7 +348,8 @@ export function createSocketedBase(baseId, sockets, quality = 'normal', ethereal
 export function isItemIndestructible(item) {
   if (!item) return false;
   const base = BASES[item.baseId];
-  if (base && base.canEth === false) return true;
+  // v75 仅精华级【幻化之刃】天生具备不灭属性；低级弓/戒指/项链/头环/箭袋等不可无形部位不再误判为“永不磨损”
+  if (base && base.id === 'phase_blade') return true;
   if (Array.isArray(item.socketedRunes) && item.socketedRunes.includes('rune_33_zod')) return true;
   return Array.isArray(item.modifiers) && item.modifiers.some(m => m.stat === 'indestructible' && m.value > 0);
 }
@@ -1586,7 +1591,7 @@ export function upgradeItemBaseToElite(itemUid) {
   delete item.reqLvlOverride;
   delete item.rawDefRoll;
   if (nextBase.canEth === false && item.ethereal) {
-    // 还原暗黑2无形水晶剑 -> 次元之刃 -> 幻化之刃保留无形1.5倍底伤且天生永不磨损的传奇机制！
+    // 承袭经典无形水晶剑 -> 次元之刃 -> 幻化之刃保留无形1.5倍底伤且天生永不磨损的传奇机制！
     item.ethBroken = false;
   }
   item.displayName = item.displayName.replace(/\s*\[★(?:一阶扩展|精华升阶)\]/g, '');

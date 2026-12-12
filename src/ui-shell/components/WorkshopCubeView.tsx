@@ -35,7 +35,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
           <button type="button" data-ws="corrupt" data-ws-tier="late" className="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-red-300 border border-stone-800" title="世界之石碎片腐化祭坛">
             腐化祭坛
           </button>
-          <button type="button" data-ws="pandemonium" data-ws-tier="late" className="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-red-950/80 text-red-200 border border-red-600/70" title="红门三魔神地狱火炬与地表超级暗黑">
+          <button type="button" data-ws="pandemonium" data-ws-tier="late" className="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-red-950/80 text-red-200 border border-red-600/70" title="红门三魔神地狱火炬与地表裂隙魔君">
             红门讨伐
           </button>
           <button type="button" data-ws="atlas_embed" data-ws-tier="mid" className="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-purple-200 border border-stone-800" title="快捷键 Alt+4：庇护所异界星盘天赋树">

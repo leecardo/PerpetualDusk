@@ -190,7 +190,7 @@ function buildGrailTooltipHtml(tipKey: string): string {
       1: '第1幕魔神·安达利尔',
       2: '第2幕魔神·督瑞尔',
       3: '第3幕魔神·墨菲斯托',
-      4: '第4幕魔神·迪亚波罗',
+      4: '第4幕魔神·恐惧魔君',
       5: '第5幕魔神·巴尔',
     };
     const catBadge = u.isWt3PinnacleRelic

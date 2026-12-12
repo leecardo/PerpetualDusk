@@ -113,7 +113,7 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
                 <textarea
                   id="txtBuildCode"
                   rows="4"
-                  placeholder="粘贴 D2R-IDLE-... 构建分享码"
+                  placeholder="粘贴 PD-BUILD-... 构建分享码"
                   className="w-full rounded-lg bg-black/80 border border-stone-700 p-2.5 text-xs mono-num text-amber-200 focus:outline-none focus:border-amber-500"
                 ></textarea>
                 <button

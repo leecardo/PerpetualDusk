@@ -260,7 +260,7 @@
       "name": "秘法项链",
       "slot": "amulet",
       "subType": "amulet",
-      "qlvl": 85,
+      "qlvl": 1,
       "magicLvl": 0,
       "maxSoc": 0,
       "canEth": false
@@ -284,7 +284,7 @@
       "name": "秘银指环",
       "slot": "ring",
       "subType": "ring",
-      "qlvl": 80,
+      "qlvl": 1,
       "magicLvl": 0,
       "maxSoc": 0,
       "canEth": false

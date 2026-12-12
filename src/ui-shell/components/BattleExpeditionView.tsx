@@ -31,7 +31,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             <span id="narrativeChapterBadge" className="gothic-title px-1.5 py-0.2 bg-[#201810] border border-[#5e492f] text-[#dec79e]">序章 · 罗格营地</span>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <button id="btnToggleHd2dSpriteStyle" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#e6cfa3]" title="切换「暗黑冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
+            <button id="btnToggleHd2dSpriteStyle" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#e6cfa3]" title="切换「哥特冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
             <button id="btnToggleCultGrade" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#b9c7d4]" title="切换 ACES 冷铁暗调与余烬原色">🎨 冷铁色调</button>
             <button id="btnPreviewLootBeams" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#cbb474]" title="试演暗金/绿装/高号符文通天光柱">✦ 光柱</button>
             <span id="stageTelemetry" className="hidden sm:inline text-[11px] mono-num text-[#8f7c5e] ml-0.5">60fps</span>

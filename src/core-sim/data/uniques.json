@@ -2352,12 +2352,12 @@
   },
   {
     "id": "mi_diablo_hellfire_xbow",
-    "name": "【特绿MI】迪亚波罗的红电狱火手弩",
+    "name": "【特绿MI】恐惧魔君的红电狱火手弩",
     "baseId": "purifier_twin_repeater",
     "qlvl": 82,
     "isMonsterInfrequent": true,
     "miBossAct": 4,
-    "miBossName": "迪亚波罗",
+    "miBossName": "恐惧魔君",
     "mods": [
       [
         "mi_hellfire_laser_hose",

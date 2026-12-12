@@ -1631,7 +1631,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         <div class="p-3 rounded-xl bg-purple-950/35 border border-fuchsia-500/50 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="font-bold text-fuchsia-200 text-xs">🔮 卓格南的秘法直供柜台 · 传送聚气橡木杖 (33/33 聚气 · 需Lv.18)</div>
-            <p class="text-[11px] text-purple-200/80 mt-0.5">还原暗黑2普通第三章刷商店传送杖神技：尚未集齐《谜团》的物理/召唤开荒号，购入后在行囊点击<strong>「装备到副手 II 栏」</strong>即可解锁地图越层折跃、斩首跳小怪与 Gambit 自动 TP 救随从（回营地自动充能）！</p>
+            <p class="text-[11px] text-purple-200/80 mt-0.5">承袭经典普通第三章刷商店传送杖神技：尚未集齐《谜团》的物理/召唤开荒号，购入后在行囊点击<strong>「装备到副手 II 栏」</strong>即可解锁地图越层折跃、斩首跳小怪与 Gambit 自动 TP 救随从（回营地自动充能）！</p>
           </div>
           <button type="button" data-buy-tele-staff="1" class="px-3 py-1.5 rounded bg-purple-900/90 hover:bg-purple-800 border border-fuchsia-400/80 text-fuchsia-100 font-bold mono-num shrink-0">
             ✦ 6,500金 直购聚气传送杖
@@ -1686,8 +1686,8 @@ export function attachStageAndChronicleUiExtensions(): void {
   renderHudBadgesHtml() {
     return `
       <span class="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-700/60 text-rose-200" title="恐惧/憎恨/毁灭三钥库存">红门钥: ${this.keys.terror}/${this.keys.hate}/${this.keys.destruction}</span>
-      <span class="px-2 py-0.5 rounded bg-orange-950/80 border border-orange-700/60 text-orange-200" title="暗黑之角/巴尔之眼/墨菲斯托之脑">器官: ${this.organs.horn}/${this.organs.eye}/${this.organs.brain}</span>
-      <span class="px-2 py-0.5 rounded bg-purple-950/80 border border-purple-700/60 text-purple-200" title="满100%触发地表超级暗黑世界事件">地表暗黑: ${this.worldEventPct}%</span>
+      <span class="px-2 py-0.5 rounded bg-orange-950/80 border border-orange-700/60 text-orange-200" title="恐惧之角/巴尔之眼/墨菲斯托之脑">器官: ${this.organs.horn}/${this.organs.eye}/${this.organs.brain}</span>
+      <span class="px-2 py-0.5 rounded bg-purple-950/80 border border-purple-700/60 text-purple-200" title="满100%触发地表裂隙魔君世界事件">地表魔君: ${this.worldEventPct}%</span>
     `;
   },
 
@@ -1727,7 +1727,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         <div class="lg:col-span-7 p-4 rounded-xl bg-gradient-to-b from-red-950/45 to-stone-950 border border-red-600/60 space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-red-900/60 pb-2">
             <span class="gothic-title text-base font-bold text-red-200">红门三魔神终局事件链 (Pandemonium Event · Uber Tristram)</span>
-            <span class="mono-num text-[11px] text-amber-300">已讨伐红门: ${this.ubersSlain} 次 · 地表暗黑: ${this.dcloneSlain} 次</span>
+            <span class="mono-num text-[11px] text-amber-300">已讨伐红门: ${this.ubersSlain} 次 · 地表魔君: ${this.dcloneSlain} 次</span>
           </div>
 
           <div class="grid grid-cols-3 gap-2 mono-num text-center">
@@ -1762,7 +1762,7 @@ export function attachStageAndChronicleUiExtensions(): void {
 
           <div class="grid grid-cols-3 gap-2 mono-num text-center">
             <div class="p-2.5 rounded-lg bg-black/70 border border-orange-700/60">
-              <div class="text-[11px] text-stone-400">暗黑破坏神之角</div>
+              <div class="text-[11px] text-stone-400">恐惧魔君之角</div>
               <div class="text-base font-bold text-orange-300 mt-0.5">${this.organs.horn}</div>
             </div>
             <div class="p-2.5 rounded-lg bg-black/70 border border-orange-700/60">
@@ -1780,11 +1780,11 @@ export function attachStageAndChronicleUiExtensions(): void {
           </button>
         </div>
 
-        <!-- 右：世界事件地表超级暗黑 + 火炬/毁灭唯一护身符以旧换新对比 -->
+        <!-- 右：世界事件地表裂隙魔君 + 火炬/毁灭唯一护身符以旧换新对比 -->
         <div class="lg:col-span-5 p-4 rounded-xl bg-stone-950 border border-purple-700/60 flex flex-col justify-between space-y-3">
           <div class="space-y-2.5">
             <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-              <span class="gothic-title text-sm font-bold text-purple-200">世界事件 · 地表超级暗黑破坏神 (World Event)</span>
+              <span class="gothic-title text-sm font-bold text-purple-200">世界事件 · 地表裂隙恐惧魔君 (World Event)</span>
               <span class="mono-num text-purple-300 font-bold">${this.worldEventPct}% / 100%</span>
             </div>
             <div class="h-2.5 rounded bg-black overflow-hidden border border-stone-800">
@@ -1792,7 +1792,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             </div>
             <p class="text-[11px] text-stone-300">地狱 Lv.85+ 精英极低速积累裂隙共鸣（<strong>绝不在挂机中自动乱入刷屏</strong>）；满 100% 后可投入 <span class="q-corrupt font-bold">5 枚世界石碎片</span> 召唤，未满时需献祭 <span class="q-corrupt font-bold">16 世界石碎片 + 3 永恒余烬</span>（首杀或售出【乔丹之石】100% 必掉 1×1【毁灭小护身符】，常规复刷掉率 28%）！</p>
             <button type="button" id="btnSummonDCloneNow" class="w-full py-2 rounded-lg font-bold bg-purple-900/90 hover:bg-purple-800 border border-purple-400/70 text-purple-50 transition">
-              ${(this.worldEventPct || 0) >= 100 ? '🔥 共鸣已满 100% + 献祭 5 枚世界石碎片 · 召唤地表超级暗黑！' : '献祭 16 世界石碎片 + 3 永恒余烬 · 强行召唤地表超级暗黑！'}
+              ${(this.worldEventPct || 0) >= 100 ? '🔥 共鸣已满 100% + 献祭 5 枚世界石碎片 · 召唤地表裂隙魔君！' : '献祭 16 世界石碎片 + 3 永恒余烬 · 强行召唤地表裂隙魔君！'}
             </button>
           </div>
 
@@ -1864,7 +1864,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             <div class="grid grid-cols-4 gap-1.5 mono-num text-center text-[11px]">
               <div class="p-2 rounded bg-black/70 border border-sky-800/60"><div class="text-sky-300">扭曲(安姐)</div><div class="text-sm font-bold mt-0.5">${this.essences?.twisted || 0}</div></div>
               <div class="p-2 rounded bg-black/70 border border-yellow-800/60"><div class="text-yellow-300">充能(墨菲)</div><div class="text-sm font-bold mt-0.5">${this.essences?.charged || 0}</div></div>
-              <div class="p-2 rounded bg-black/70 border border-red-800/60"><div class="text-red-300">燃烧(暗黑)</div><div class="text-sm font-bold mt-0.5">${this.essences?.burning || 0}</div></div>
+              <div class="p-2 rounded bg-black/70 border border-red-800/60"><div class="text-red-300">燃烧(恐惧)</div><div class="text-sm font-bold mt-0.5">${this.essences?.burning || 0}</div></div>
               <div class="p-2 rounded bg-black/70 border border-emerald-800/60"><div class="text-emerald-300">腐败(巴尔)</div><div class="text-sm font-bold mt-0.5">${this.essences?.festering || 0}</div></div>
             </div>
             <p class="text-[11px] text-stone-400">地狱难度各幕守关首领高概率掉落对应精华（恐怖地带必掉）；集齐四色精华即可合成【赦免徽章】，在角色面板 [C] 无限重塑属性与 65/35 专精加点！</p>
@@ -2195,7 +2195,7 @@ export const Stage9Runtime: any = {
     document.getElementById('chkAmbientDrone').addEventListener('change', e => {
       if ((e.target as HTMLInputElement).checked) this.ensureAudioUnmutedForAudition();
       SoundFx.setAmbientDrone((e.target as HTMLInputElement).checked);
-      showToast((e.target as HTMLInputElement).checked ? '已开启红门低频暗黑环境呼吸音 (-28dB)' : '已关闭暗黑环境呼吸音', 'info');
+      showToast((e.target as HTMLInputElement).checked ? '已开启裂隙低频深渊环境呼吸音 (-28dB)' : '已关闭深渊环境呼吸音', 'info');
     });
 
     // 桌面端全局无冲突热键路由（v51：统一顶层弹窗 Z 栈 Esc 逐层收起、遮罩防穿透与 0 角色防呆）

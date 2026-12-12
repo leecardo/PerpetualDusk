@@ -55,8 +55,11 @@ export function simulateOfflineTwoHours() {
       runesFound++;
     }
     if (Math.random() < 0.016 && Game.stash.length < 160) {
-      const u = UNIQUES[randInt(0, UNIQUES.length - 1)];
-      const it = createItemFromUnique(u.id, false, Math.random() < 0.35 ? randInt(1, 3) : 0);
+      const heroLvNow = ChronicleRuntime.initialized ? (ChronicleRuntime.getActiveSlot()?.level || 1) : (heroStats.heroLevel || 1);
+      const eligU = UNIQUES.filter(x => !x.isMonsterInfrequent && !x.isWt3PinnacleRelic && (x.qlvl || 30) <= Math.max(12, heroLvNow + 4));
+      const uPool = eligU.length > 0 ? eligU : UNIQUES.filter(x => !x.isMonsterInfrequent && !x.isWt3PinnacleRelic && (x.qlvl || 30) <= 36);
+      const u = uPool[randInt(0, uPool.length - 1)];
+      const it = createItemFromUnique(u.id, false, heroLvNow >= 48 && Math.random() < 0.35 ? randInt(1, 3) : 0);
       Game.stash.unshift(it);
       Game.grail.uniques.add(u.id);
       uniquesFound++;
@@ -102,7 +105,7 @@ export function exportCurrentBuildCode(): string {
     hp: st.maxHp || 1500,
     wep: Game.equipped.weapon ? Game.equipped.weapon.displayName : '徒手战技',
   };
-  const code = 'D2R-IDLE-' + encodeBase64Utf8(JSON.stringify(payload));
+  const code = 'PD-BUILD-' + encodeBase64Utf8(JSON.stringify(payload));
   getUiHooks().onBuildCodeGenerated(code);
   showToast(`已生成【Lv.${payload.lvl} ${payload.name} + ${payload.merc}】构建码并复制到剪贴板！`, 'gold');
   return code;
@@ -110,9 +113,9 @@ export function exportCurrentBuildCode(): string {
 
 export function summonPhantomFromCode(rawCode: string) {
   let parsed: any = { name: '天梯第一游侠·卡夏之影', lvl: 94, pri: 'valkyrie_ranger', merc: 'A5重卫', hp: 2100, sk: 16, ias: 45, fcr: 35, dr: 25 };
-  if (rawCode && rawCode.trim().startsWith('D2R-IDLE-')) {
+  if (rawCode && (rawCode.trim().startsWith('PD-BUILD-') || rawCode.trim().startsWith('D2R-IDLE-'))) {
     try {
-      const b64 = rawCode.trim().replace(/^D2R-IDLE-/, '');
+      const b64 = rawCode.trim().replace(/^(PD-BUILD-|D2R-IDLE-)/, '');
       const obj = JSON.parse(decodeBase64Utf8(b64));
       if (obj && obj.name) parsed = obj;
     } catch {

@@ -20,8 +20,75 @@ import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode } from '../combat/monsterEcology';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
 
-export function buildDefaultGambitsForMastery(pri = 'storm_sorcery', isHardcore = false) {
+export const GAMBIT_PRESET_SPECS: Record<string, {
+  id: 'speed' | 'balanced' | 'survival';
+  label: string;
+  shortBadge: string;
+  dmgDealtMult: number;
+  dmgTakenMult: number;
+  desc: string;
+}> = {
+  speed: {
+    id: 'speed',
+    label: '⚡ 速刷清场',
+    shortBadge: '速刷 (+10%伤害 / 全程群攻倾泻 / 自动突袭)',
+    dmgDealtMult: 1.10,
+    dmgTakenMult: 1.06,
+    desc: '激进速刷姿态：伤害输出 +10%（承伤 +6%），单怪亦强制倾泻群攻清场技，跳过小怪防御护盾起手，45%蓝线提前喝蓝并在精英战自动触发破阵突袭'
+  },
+  balanced: {
+    id: 'balanced',
+    label: '⚖ 均衡推进',
+    shortBadge: '均衡 (标准循环 · 群怪AOE / 单体攻坚)',
+    dmgDealtMult: 1.0,
+    dmgTakenMult: 1.0,
+    desc: '均衡推进姿态：维持专精增益/减益起手，精英 >55% 血量施放削血爆发，≥2 怪使用群攻清场、单怪自动切高倍率单点主攻'
+  },
+  survival: {
+    id: 'survival',
+    label: '🛡 稳健保命',
+    shortBadge: '保命 (-14%承伤 / 护盾无缝续杯 / 高血线喝药&护体)',
+    dmgDealtMult: 0.94,
+    dmgTakenMult: 0.86,
+    desc: '专家稳健姿态：角色承伤 -14%（输出 -6%），护盾/战吼/减伤提前 2.4 秒无缝续杯，开启高危词缀奥术护体，68% 高血线提前饮药并在残血自动滑步护盾'
+  }
+};
+
+export function getActiveGambitPresetId(slOpt: any = null): 'speed' | 'balanced' | 'survival' {
+  const sl = slOpt || ((typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null);
+  const raw = sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced';
+  return (raw === 'speed' || raw === 'survival' || raw === 'balanced') ? raw : 'balanced';
+}
+
+export function buildDefaultGambitsForMastery(pri = 'storm_sorcery', isHardcore = false, presetMode: 'speed' | 'balanced' | 'survival' = 'balanced') {
   const isMelee = pri === 'zealot_penitent' || pri === 'holy_crusader' || pri === 'shadow_assassin';
+  if (presetMode === 'speed') {
+    return [
+      { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: isHardcore, threshold: isHardcore ? 25 : 15, kind: 'evacuate' },
+      { id: 'g_rejuv', label: '主角濒危秒喝腰带药水', enabled: true, threshold: isHardcore ? 44 : 32, kind: 'self_heal', lastTick: -99 },
+      { id: 'g_mana', label: '先驱法力低于阈值% (激进速刷防断蓝) → 瞬饮腰带超蓝药水', enabled: true, threshold: 45, kind: 'self_mana', lastTick: -99 },
+      { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 【相位牵引(TP救随从)】', enabled: true, threshold: 30, kind: 'merc_leash', lastTick: -99 },
+      { id: 'g_merc', label: '契约随从残血自动喂药 (Shift+药水)', enabled: true, threshold: 28, kind: 'merc_heal', lastTick: -99 },
+      { id: 'g_static', label: '精英血量高于阈值时 → 激进抢放【专精爆发/终结技】', enabled: true, threshold: 35, kind: 'static_field' },
+      { id: 'g_cl', label: '全程群攻倾泻 (存活敌人数 ≥ 1) → 施放【专精AOE清场技】', enabled: true, threshold: 1, kind: 'chain_light' },
+      { id: 'g_lr', label: '仅迎战首领或免疫怪时 → 补放【专精破抗/起手技】', enabled: true, threshold: 0, kind: 'curse_lr', lastTick: -99 },
+      { id: 'g_bolt', label: '默认常驻循环 → 施放【专精主攻单点技】', enabled: true, threshold: 0, kind: 'light_bolt' }
+    ];
+  }
+  if (presetMode === 'survival') {
+    return [
+      { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: true, threshold: isHardcore ? 42 : 35, kind: 'evacuate' },
+      { id: 'g_ward', label: '遭遇信念/狂热/诅咒高危怪且HP低于阈值 → 开启5秒【奥术护体】', enabled: true, threshold: 86, kind: 'anti_affix_ward', lastTick: -99 },
+      { id: 'g_rejuv', label: '主角高血线提前饮用腰带药水防暴毙', enabled: true, threshold: 68, kind: 'self_heal', lastTick: -99 },
+      { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 积极【相位牵引(TP救随从)】', enabled: true, threshold: 60, kind: 'merc_leash', lastTick: -99 },
+      { id: 'g_merc', label: '契约随从高血线自动喂药护航', enabled: true, threshold: 55, kind: 'merc_heal', lastTick: -99 },
+      { id: 'g_mana', label: '先驱法力低于阈值% → 瞬饮腰带超蓝药水', enabled: true, threshold: 38, kind: 'self_mana', lastTick: -99 },
+      { id: 'g_lr', label: '无缝续杯护盾/减伤/诅咒 → 优先维持【专精战术起手技】', enabled: true, threshold: 0, kind: 'curse_lr', lastTick: -99 },
+      { id: 'g_static', label: '安全窗口施放【专精削血/群疗领域技】', enabled: true, threshold: 50, kind: 'static_field' },
+      { id: 'g_cl', label: '存活敌人数 ≥ 2 时 → 施放【专精AOE清场技】', enabled: true, threshold: 2, kind: 'chain_light' },
+      { id: 'g_bolt', label: '默认常驻循环 → 施放【专精主攻单点技】', enabled: true, threshold: 0, kind: 'light_bolt' }
+    ];
+  }
   const evacTh = isHardcore ? 34 : (isMelee ? 28 : 25);
   const healTh = isHardcore ? 54 : (isMelee ? 48 : 42);
   return [
@@ -35,6 +102,24 @@ export function buildDefaultGambitsForMastery(pri = 'storm_sorcery', isHardcore 
     { id: 'g_cl', label: '存活敌人数 ≥ 2 时 → 施放【专精AOE清场技】', enabled: true, threshold: 2, kind: 'chain_light' },
     { id: 'g_bolt', label: '默认常驻循环 → 施放【专精主攻单点技】', enabled: true, threshold: 0, kind: 'light_bolt' }
   ];
+}
+
+export function applyGambitPresetMode(preset: 'speed' | 'balanced' | 'survival') {
+  const mode: 'speed' | 'balanced' | 'survival' = (preset === 'speed' || preset === 'survival') ? preset : 'balanced';
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const pri = sl ? sl.primaryMastery : 'storm_sorcery';
+  const isHc = Boolean(sl && sl.realm === 'hardcore');
+  const nextChain = buildDefaultGambitsForMastery(pri, isHc, mode);
+  (Game as any).gambitPreset = mode;
+  Game.gambits = nextChain;
+  if (sl) {
+    sl.gambitPreset = mode;
+    sl.gambits = JSON.parse(JSON.stringify(nextChain));
+  }
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    ChronicleRuntime.syncLedgerScopesAndSave();
+  }
+  return GAMBIT_PRESET_SPECS[mode];
 }
 
 export function getGrailBonuses() {
@@ -178,7 +263,7 @@ export function getItemEquipRequirements(item) {
   const reqMult = hasHel ? 0.8 : 1.0;
   const ethDiscount = item.ethereal ? 10 : 0;
 
-  // 1. 镶嵌符文等级门槛（还原暗黑2符文号数门槛：7#Lv17, 11#Lv25, 12#Lv27, 27#Lv57, 30#Lv65）
+  // 1. 镶嵌符文等级门槛（承袭经典符文号数门槛：7#Lv17, 11#Lv25, 12#Lv27, 27#Lv57, 30#Lv65）
   let runeReqLvl = 1;
   if (Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0) {
     for (const rid of item.socketedRunes) {
@@ -237,7 +322,7 @@ export function getItemEquipRequirements(item) {
 }
 
 
-// v60：暗黑2原版职业专属底材穿戴限制映射表（覆盖狼头/兽神杖、死灵干瘪颅骨/魂炉、刺客腕爪、圣骑全抗圣盾、游侠大院长弓/雷标/箭袋、法师法球/星盘、苦修链刃）
+// v60：经典硬核法则职业专属底材穿戴限制映射表（覆盖狼头/兽神杖、死灵干瘪颅骨/魂炉、刺客腕爪、圣骑全抗圣盾、游侠大院长弓/雷标/箭袋、法师法球/星盘、苦修链刃）
 
 export function getItemAllowedClasses(item) {
   if (!item) return null;
@@ -276,7 +361,7 @@ export function checkCanEquipToTarget(item, targetSlot) {
     const okLvl = heroLvl >= req.reqLvl;
     const okStr = mercStr >= req.reqStr;
     const okDex = mercDex >= req.reqDex;
-    // 还原暗黑2重置版随从职业专武规则：A1修女游侠可使用大院长之弓，其余职业专属狼头/刺客爪/链刃/法球等随从不可穿戴
+    // 承袭经典重置版随从职业专武规则：A1修女游侠可使用大院长之弓，其余职业专属狼头/刺客爪/链刃/法球等随从不可穿戴
     const mercAllowsClassItem = !allowedClasses || (mercSpec.id === 'act1_rogue' && item && item.baseId === 'grand_matron_bow' && targetSlot === 'merc_weapon');
     const okClass = Boolean(mercAllowsClassItem);
     const reason = !okClass
@@ -437,7 +522,7 @@ export function getMobilityProfile(heroStats) {
   const chargesLeft = chargeObj ? (chargeObj.item.curTeleCharges || 0) : 0;
   const hasTeleport = hasPermanentTeleport || chargesLeft > 0;
 
-  // 计算第 II 套副手武器栏若切出时的等效飞图 FCR（还原暗黑2副手双精神/巫师刺凑高FCR飞图、主手切悔恨/风之力输出！）
+  // 计算第 II 套副手武器栏若切出时的等效飞图 FCR（承袭经典副手双精神/巫师刺凑高FCR飞图、主手切悔恨/风之力输出！）
   const sumFcrOn = (it) => (!it || !it.identified) ? 0 : (it.modifiers || []).filter(m => m.stat === 'faster_cast_rate').reduce((s, m) => s + m.value, 0);
   const mainSetWepFcr = sumFcrOn(Game.equipped.weapon) + sumFcrOn(Game.equipped.shield);
   const altSetWepFcr = sumFcrOn(Game.equipped.alt_weapon) + sumFcrOn(Game.equipped.alt_shield);
@@ -798,7 +883,7 @@ export function getHeroAggregatedStats() {
     }
   }
   st.activeSetSummary = activeSetTags.join(' + ');
-  // v72 还原暗黑2正统抗性曲线：裸装体质基准 +35%（普通 0惩罚 => +35%，噩梦 -50 => -15%，地狱 -100 => 裸奔 -65%，激活护符/马拉/安雅/闪烁珠与深渊溢出储备价值！）
+  // v72 还原古修会正统抗性曲线：裸装体质基准 +35%（普通 0惩罚 => +35%，噩梦 -50 => -15%，地狱 -100 => 裸奔 -65%，激活护符/马拉/安雅/闪烁珠与深渊溢出储备价值！）
   const baseResAnchor = 35 + (st.all_resistances || 0);
   st.lightning_resist = baseResAnchor + (st.lightning_resist || 0);
   st.fire_resist      = baseResAnchor + (st.fire_resist || 0);
@@ -892,7 +977,7 @@ export function getHeroAggregatedStats() {
     st.offhand_weapon_damage = (st.dual_wield_active && Array.isArray(offEq.weaponDamage)) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
 
     if (isAsnDualClaw) {
-      // 暗黑2正统刺客【十字双爪武器格挡 Weapon Block】：需高敏/技能积累逼近 56% 上限
+      // 古修会正统刺客【十字双爪武器格挡 Weapon Block】：需高敏/技能积累逼近 56% 上限
       st.weapon_block_pct = Math.min(56, 32 + Math.floor(bonusDex * 0.075));
       st.increased_attack_speed = (st.increased_attack_speed || 0) + 10;
       st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + 18;
@@ -910,7 +995,7 @@ export function getHeroAggregatedStats() {
       st.weapon_block_pct = 0;
     }
 
-    // v72 暗黑2正统等级与敏捷双挂钩盾牌格挡率：floor((盾基底 + 神圣之盾 + 装备/套装格挡加成) * (Dex - 15) / (2 * cLvl))
+    // v72 古修会正统等级与敏捷双挂钩盾牌格挡率：floor((盾基底 + 神圣之盾 + 装备/套装格挡加成) * (Dex - 15) / (2 * cLvl))
     const setShieldBlkBonus = hasRealShield ? (st.shield_block_pct || 0) : 0;
     const rawShieldBase = hasRealShield ? (SHIELD_BASE_BLOCK_MAP[offEq?.baseId || 'monarch'] || 42) : 0;
     const holyShieldAdd = (hasRealShield && activeMastery === 'holy_crusader') ? 32 : 0;
@@ -1223,7 +1308,7 @@ export function getHeroAggregatedStats() {
   st.pierce_arrow_pct = Math.max(0, Math.min(100, Math.round(st.pierce_arrow_pct || 0)));
   st.enemy_light_res_pierce = Math.max(0, Math.min(95, Math.round(st.enemy_light_res_pierce || 0)));
 
-  // 检查第 II 套副手武器栏 (alt_weapon / alt_shield) 是否挂载【战争召唤 CTA】（还原暗黑2切副手喊战斗指挥+战斗体制BO驻留机制！）
+  // 检查第 II 套副手武器栏 (alt_weapon / alt_shield) 是否挂载【战争召唤 CTA】（承袭经典切副手喊战斗指挥+战斗体制BO驻留机制！）
   let swapBoOskill = 0;
   let swapShieldSkills = 0;
   for (const altSlot of ['alt_weapon', 'alt_shield']) {
@@ -1586,7 +1671,7 @@ export function calcMasteryActionFrames(skillKind, heroStats) {
       frames = Math.max(7, frames - 2);
     }
   }
-  // 暗黑2正统冰冻迟缓：未穿戴【乌鸦之霜 / 韵律盾 / 32# 查姆】受到冰冷打击时，动作总帧数恶化 +35%！
+  // 古修会正统冰冻迟缓：未穿戴【乌鸦之霜 / 韵律盾 / 32# 查姆】受到冰冷打击时，动作总帧数恶化 +35%！
   if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
     frames = Math.ceil(frames * 1.35);
   }
@@ -1621,70 +1706,72 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     }
   }
 
+  const presetMode = getActiveGambitPresetId();
+  const refreshPad = presetMode === 'survival' ? 60 : 0;
+
   for (const g of Game.gambits) {
     if (!g.enabled) continue;
     const sk = kit.skills[g.kind];
     if (!sk || !canPayMana(sk.mana)) continue;
 
     if (g.kind === 'curse_lr') {
-      // 8专精各自独立的战术起手/护体/阵地触发条件（彻底告别千篇一律的“仅免疫放诅咒”！）
+      // 速刷模式(speed)对普通非免疫杂兵跳过防御护盾/降抗起手，直接倾泻主攻；保命模式(survival)提前 60 帧无缝续杯护盾！
+      const skipMinorBuffInSpeed = presetMode === 'speed' && !primary.isBoss && !resInfo.immune && !(mKey === 'shadow_assassin' && kit.doctrine !== 'B' && (cr?.activeSentries || 0) < 2);
+      if (skipMinorBuffInSpeed) continue;
+
       let shouldTrigger0 = false;
       if (mKey === 'storm_sorcery') {
-        shouldTrigger0 = (c.stormShieldTicks || 0) <= 0;
+        shouldTrigger0 = (c.stormShieldTicks || 0) <= refreshPad;
       } else if (mKey === 'necrotic_artifice') {
-        shouldTrigger0 = primary.lowerResistTicks <= 0 && (primary.isElite || resInfo.immune || resInfo.res >= 35);
+        shouldTrigger0 = primary.lowerResistTicks <= refreshPad && (presetMode === 'survival' || primary.isElite || resInfo.immune || resInfo.res >= 35);
       } else if (mKey === 'horadric_arcanist') {
         shouldTrigger0 = (kit.doctrine === 'B')
-          ? ((c.gravityWardTicks || 0) <= 0 || ((c.hero.absorbShield || 0) <= 20 && (c.gravityWardTicks || 0) <= 80))
-          : ((c.timeDilationTicks || 0) <= 0);
+          ? ((c.gravityWardTicks || 0) <= refreshPad || ((c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 65 : 20) && (c.gravityWardTicks || 0) <= 95))
+          : ((c.timeDilationTicks || 0) <= refreshPad);
       } else if (mKey === 'zealot_penitent') {
-        shouldTrigger0 = (c.battleCryBuffTicks || 0) <= 0;
+        shouldTrigger0 = (c.battleCryBuffTicks || 0) <= refreshPad;
       } else if (mKey === 'holy_crusader') {
-        shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= 0;
+        shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= refreshPad;
       } else if (mKey === 'shadow_assassin') {
         shouldTrigger0 = (kit.doctrine === 'B')
-          ? ((c.shadowFadeTicks || 0) <= 0)
+          ? ((c.shadowFadeTicks || 0) <= refreshPad)
           : (cr ? (cr.activeSentries || 0) < 5 : false);
       } else if (mKey === 'valkyrie_ranger') {
-        shouldTrigger0 = (primary.huntersMarkTicks || 0) <= 0 && (primary.isElite || aliveEnemies.length >= 2);
+        shouldTrigger0 = (primary.huntersMarkTicks || 0) <= refreshPad && (presetMode === 'survival' || primary.isElite || aliveEnemies.length >= 2);
       } else if (mKey === 'primal_druid') {
         shouldTrigger0 = (kit.doctrine === 'B')
-          ? ((c.hero.absorbShield || 0) <= 25 && (c.feralRageTicks || 0) <= 0)
-          : ((c.hero.absorbShield || 0) <= 20 && (c.hurricaneArmorTicks || 0) <= 0);
+          ? ((c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 75 : 25) && (c.feralRageTicks || 0) <= refreshPad)
+          : ((c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 75 : 20) && (c.hurricaneArmorTicks || 0) <= refreshPad);
       }
       if (shouldTrigger0) return { kind: 'curse_lr', name: sk.name, mana: sk.mana };
     } else if (g.kind === 'static_field') {
-      // 8专精各自独立的资源终结技 / 持续DoT / 地面领域 / 兽群号令触发条件！
       let shouldTrigger1 = false;
       if (mKey === 'storm_sorcery') {
-        // 仅雷暴女巫拥有原版百分比【静电立场】！
-        shouldTrigger1 = primary.isElite && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > Math.max(52, g.threshold);
+        const minStaticHp = presetMode === 'speed' ? 35 : Math.max(45, g.threshold);
+        shouldTrigger1 = (primary.isElite || (presetMode === 'speed' && aliveEnemies.length >= 2)) && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > minStaticHp;
       } else if (mKey === 'necrotic_artifice') {
-        // 死灵：目标未挂剧毒蚀骨DoT 或 白骨护甲耗尽
-        shouldTrigger1 = (primary.poisonDotTicks || 0) <= 25 || (c.hero.absorbShield || 0) <= 0;
+        shouldTrigger1 = (primary.poisonDotTicks || 0) <= (presetMode === 'survival' ? 50 : 25) || (c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 45 : 0);
       } else if (mKey === 'horadric_arcanist') {
-        // 秘术路线A：炉温 ≥82 微泄20热稳守恒温超频带；路线B：炉温 ≥80 一次性引爆【超新星奇点熔毁】！
+        const heatGate = presetMode === 'speed' ? 72 : 80;
         shouldTrigger1 = cr
-          ? (kit.doctrine === 'B' ? (cr.arcaneHeat || 0) >= 80 : (cr.arcaneHeat || 0) >= 82)
+          ? (kit.doctrine === 'B' ? (cr.arcaneHeat || 0) >= heatGate : (cr.arcaneHeat || 0) >= heatGate + 2)
           : false;
       } else if (mKey === 'zealot_penitent') {
-        // 苦修：怒气蓄满 ≥55（或遇到物免怪且怒气 ≥30）时释放纯魔流血断头处决！
         const rage = c.penitentRage || 0;
-        shouldTrigger1 = rage >= 55 || (resInfo.immune && rage >= 30);
+        const rageGate = presetMode === 'speed' ? 40 : 55;
+        shouldTrigger1 = rage >= rageGate || (resInfo.immune && rage >= 28);
       } else if (mKey === 'holy_crusader') {
-        // 圣骑：奉献圣火未铺设 或 主角/随从生命低于80%需要圣光群疗
-        const allyHurt = c.hero.hp < c.hero.maxHp * 0.80 || (c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * 0.80);
-        shouldTrigger1 = (c.consecrationTicks || 0) <= 0 || (allyHurt && (c.consecrationTicks || 0) <= 130);
+        const healLine = presetMode === 'survival' ? 0.92 : 0.80;
+        const allyHurt = c.hero.hp < c.hero.maxHp * healLine || (c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * healLine);
+        shouldTrigger1 = (c.consecrationTicks || 0) <= refreshPad || (allyHurt && (c.consecrationTicks || 0) <= 145);
       } else if (mKey === 'shadow_assassin') {
-        // 影武路线A：超载充能满3层释放远程【火焰爆震·全塔超载】；路线B：武学聚气球满3颗释放近战【三球终结·双龙爪爆】！
+        const reqChg = presetMode === 'speed' ? 2 : 3;
         shouldTrigger1 = cr
-          ? (kit.doctrine === 'B' ? (cr.martialCharges || 0) >= 3 : ((cr.trapOverloadCharges || 0) >= 3 && (cr.activeSentries || 0) >= 1))
+          ? (kit.doctrine === 'B' ? (cr.martialCharges || 0) >= reqChg : ((cr.trapOverloadCharges || 0) >= reqChg && (cr.activeSentries || 0) >= 1))
           : false;
       } else if (mKey === 'valkyrie_ranger') {
-        // 游侠：敌阵尚未覆盖高空霜火箭雨弹幕
-        shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (aliveEnemies.length >= 2 || primary.isElite);
+        shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (presetMode === 'speed' || aliveEnemies.length >= 2 || primary.isElite);
       } else if (mKey === 'primal_druid') {
-        // 德鲁伊：万兽奔袭统帅号角冷却就绪
         shouldTrigger1 = (c.packStampedeCd || 0) <= 0;
       }
       if (shouldTrigger1) return { kind: 'static_field', name: sk.name, mana: sk.mana };

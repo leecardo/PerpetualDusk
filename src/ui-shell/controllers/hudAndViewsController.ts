@@ -23,7 +23,7 @@ import {
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
-  getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics
+  getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -133,7 +133,7 @@ export function renderHud() {
       : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="雷暴闪电系独立FCR档位：7/15/23/35/52/78/117/194">闪电 ${lightBp.curF}帧 (${st.faster_cast_rate}%${lightBp.nextVal ? ` · 下档${lightBp.nextVal}%` : ' · 满档'})</span>
          <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="传送飞图标准FCR档位：9/20/37/63/105/200">传送 ${castBp.curF}帧</span>`)
     : (kitHud.isTrapRanged
-      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="暗黑2正统：机关哨卫与爆震投掷帧率以 IAS 攻速为主轴（兼受 FCR 协同）">机关布设 ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>
+      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="古修会正统：机关哨卫与爆震投掷帧率以 IAS 攻速为主轴（兼受 FCR 协同）">机关布设 ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>
          <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="后排风筝跨波机动帧数">机动 ${mobHud.transitFrames}帧 (${mobHud.hasTeleport ? '传送' : `风筝FRW ${mobHud.frw}%`})</span>`
       : (kitHud.isMartial
         ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>
@@ -186,7 +186,7 @@ export function renderBattleDynamic() {
   const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100)));
   const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / Math.max(1, c.hero.maxMana)) * 100)));
   const mHpPctCompact = c.merc.hp <= 0 ? 0 : Math.max(0, Math.min(100, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100)));
-  // v68 主动战术瞬发技能与破阵突袭/幻影滑步条实时同步
+  // v75 修复瞬发技能按钮点击失效：仅在专精/教义切换时挂载按钮 DOM，25fps 帧刷新仅原位更新 className/文案，彻底杜绝 innerHTML 高频重建吞掉鼠标点击！
   const tacStrip = document.getElementById('tacticalActiveSkillStrip');
   if (tacStrip) {
     const kitNow = getActiveMasteryKit();
@@ -197,35 +197,52 @@ export function renderBattleDynamic() {
       ['chain_light', '7'],
       ['light_bolt', '8']
     ];
-    const btnsHtml = skOrder.map(([k, hk]) => {
+    const kitSig = `${getActiveMasteryKey()}:${kitNow.doctrine || 'A'}`;
+    if (tacStrip.getAttribute('data-kit-sig') !== kitSig || !tacStrip.querySelector('[data-tactical-dash]')) {
+      tacStrip.setAttribute('data-kit-sig', kitSig);
+      const btnsHtml = skOrder.map(([k, hk]) => {
+        const skObj = kitNow.skills?.[k];
+        if (!skObj) return '';
+        return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]" title="快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})">[${hk}] ${skObj.name}</button>`;
+      }).join('');
+      tacStrip.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1">
+          <span class="text-[10px] text-[#8f7f68] mr-0.5">瞬发技:</span>
+          ${btnsHtml}
+        </div>
+        <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition cursor-pointer select-none" title="快捷键 F / Q：取消攻击前后摇、挣脱冰缓并锁定首领，近战获 +25% 致命暴击突袭，远程获 +35% 闪避与 14% 护盾滑步"></button>
+      `;
+    }
+    for (const [k, hk] of skOrder) {
       const skObj = kitNow.skills?.[k];
-      if (!skObj) return '';
+      const btnEl = tacStrip.querySelector<HTMLButtonElement>(`[data-manual-skill="${k}"]`);
+      if (!btnEl || !skObj) continue;
       const isCastingThis = c.hero.state === 'casting' && c.hero.skillKind === k;
       const isQueuedThis = c.queuedManualSkill === k;
-      const activeCls = (isCastingThis || isQueuedThis)
+      const nextCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${(isCastingThis || isQueuedThis)
         ? 'bg-amber-900/90 border-amber-300 text-amber-100 font-bold'
-        : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]';
-      return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition ${activeCls}" title="快捷键 ${hk} / F${Number(hk)-4}：零后摇瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})">[${hk}] ${skObj.name}</button>`;
-    }).join('');
-    const cdTicks = c.tacticalDashCdTicks || 0;
-    const buffTicks = c.tacticalBuffTicks || 0;
-    const dashLabel = buffTicks > 0
-      ? (isMeleeTac ? `⚡突袭爆发(${(buffTicks / 25).toFixed(1)}s)` : `💨滑步闪避(${(buffTicks / 25).toFixed(1)}s)`)
-      : (cdTicks > 0
-        ? `[F] 冷却 ${(cdTicks / 25).toFixed(1)}s`
-        : (isMeleeTac ? '[F] ⚡破阵突袭' : '[F] 💨幻影滑步'));
-    const dashCls = buffTicks > 0
-      ? 'bg-cyan-900/90 border-cyan-300 text-cyan-100 font-bold'
-      : (cdTicks > 0
-        ? 'bg-stone-950 border-stone-800 text-stone-500'
-        : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/75 text-sky-100 font-semibold');
-    tacStrip.innerHTML = `
-      <div class="flex flex-wrap items-center gap-1">
-        <span class="text-[10px] text-[#8f7f68] mr-0.5">瞬发技:</span>
-        ${btnsHtml}
-      </div>
-      <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition ${dashCls}" title="快捷键 F / Q：取消攻击后摇、挣脱冰缓并锁定首领，近战获 +25% 致命暴击突袭，远程获 +35% 闪避与 14% 护盾滑步">${dashLabel}</button>
-    `;
+        : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]'}`;
+      if (btnEl.className !== nextCls) btnEl.className = nextCls;
+      const nextLbl = `[${hk}] ${skObj.name}`;
+      if (btnEl.textContent !== nextLbl) btnEl.textContent = nextLbl;
+    }
+    const dashBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-tactical-dash="1"]');
+    if (dashBtnEl) {
+      const cdTicks = c.tacticalDashCdTicks || 0;
+      const buffTicks = c.tacticalBuffTicks || 0;
+      const dashLabel = buffTicks > 0
+        ? (isMeleeTac ? `⚡突袭爆发(${(buffTicks / 25).toFixed(1)}s)` : `💨滑步闪避(${(buffTicks / 25).toFixed(1)}s)`)
+        : (cdTicks > 0
+          ? `[F] 冷却 ${(cdTicks / 25).toFixed(1)}s`
+          : (isMeleeTac ? '[F] ⚡破阵突袭' : '[F] 💨幻影滑步'));
+      const dashCls = `px-2.5 py-0.5 rounded border transition cursor-pointer select-none ${buffTicks > 0
+        ? 'bg-cyan-900/90 border-cyan-300 text-cyan-100 font-bold'
+        : (cdTicks > 0
+          ? 'bg-stone-950 border-stone-800 text-stone-500'
+          : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/75 text-sky-100 font-semibold')}`;
+      if (dashBtnEl.textContent !== dashLabel) dashBtnEl.textContent = dashLabel;
+      if (dashBtnEl.className !== dashCls) dashBtnEl.className = dashCls;
+    }
   }
 
   const chpBar = document.getElementById('compactHeroHpBar');
@@ -274,7 +291,7 @@ export function renderBattleDynamic() {
     const arrow = (qDrw && !qDrw.classList.contains('hidden')) ? '▴' : '▾';
     cmPill.textContent = c.merc.hp <= 0
       ? `🛡 ${mSpecCur.shortTab} 重整(${(c.merc.reviveTicks / 25).toFixed(0)}s) ${arrow}`
-      : `🛡 ${mSpecCur.shortTab}[${mStanceCur[1]}${rwTag}] ${mHpPctCompact}% ${arrow}`;
+      : `🛡 ${mSpecCur.shortTab}[${mStanceCur[1]}${rwTag}${c.merc.skillName && c.merc.skillName.startsWith('★') ? '·' + c.merc.skillName : ''}] ${mHpPctCompact}% ${arrow}`;
     cmPill.className = c.merc.hp <= 0
       ? 'text-[11px] px-2 py-0.5 rounded bg-red-950/85 hover:bg-red-900/80 border border-red-600/70 text-red-200 transition cursor-pointer'
       : 'text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer';
@@ -472,7 +489,7 @@ export function renderBattleDynamic() {
       </div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
-      <span class="font-bold text-[#e6d5b8]">${mSpec.name} (${c.merc.totalF}帧 · ${mSpec.isCaster ? `${mercStats.faster_cast_rate}%FCR` : `${mercStats.increased_attack_speed}%IAS`})</span>
+      <span class="font-bold text-[#e6d5b8]">${mSpec.name} (${c.merc.totalF}帧 · ${mSpec.isCaster ? `${mercStats.faster_cast_rate}%FCR` : `${mercStats.increased_attack_speed}%IAS`}${c.merc.skillName ? ` · <span class="${c.merc.skillName.startsWith('★') ? 'text-amber-300' : 'text-stone-300'}">${c.merc.skillName}</span>` : ''})</span>
       <span class="text-[11px] text-emerald-300 mono-num">${gearAuraTag}</span>
     </div>
     <div class="text-[11px] text-stone-400 truncate">装备：<span class="q-unique">${wepName}</span> · <span class="text-amber-200">${hlmName}</span> · <span class="text-emerald-200">${armName}</span></div>
@@ -1110,7 +1127,7 @@ export function renderItemInspector() {
   const box = document.getElementById('itemInspectorBox');
   const found = Game.selectedItemUid ? findItemAnywhere(Game.selectedItemUid) : null;
   if (!found) {
-    box.innerHTML = `<div class="my-auto text-xs text-stone-500">点击任意已穿戴或仓库内的装备，查看暗黑2原版对称词缀卡片</div>`;
+    box.innerHTML = `<div class="my-auto text-xs text-stone-500">点击任意已穿戴或仓库内的装备，查看圣殿对称词缀检视卡片</div>`;
     return;
   }
   const { item, loc } = found;
@@ -1222,7 +1239,7 @@ export function renderItemInspector() {
         actions.push(`<button type="button" data-act="forge_iron_golem" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-bold bg-amber-950 hover:bg-amber-900 border border-amber-500/70 text-amber-200 ${item.locked ? 'opacity-40' : ''}">献祭吞噬铸造【钢铁石魔】</button>`);
       }
       if (item.uniqueId === 'uniq_soj') {
-        actions.push(`<button type="button" data-act="sell_soj_dclone" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-bold bg-purple-900 hover:bg-purple-800 border border-amber-400 text-amber-100 ${item.locked ? 'opacity-40' : ''}">★ 献祭乔丹之石召唤【地表超级暗黑】</button>`);
+        actions.push(`<button type="button" data-act="sell_soj_dclone" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-bold bg-purple-900 hover:bg-purple-800 border border-amber-400 text-amber-100 ${item.locked ? 'opacity-40' : ''}">★ 献祭乔丹之石召唤【地表裂隙魔君】</button>`);
       }
       actions.push(`<button type="button" data-act="salvage" class="insp-act-btn px-2.5 py-1.5 rounded text-xs bg-red-950/80 hover:bg-red-900 text-red-200 ${item.locked ? 'opacity-40' : ''}">分解</button>`);
     } else {
@@ -1572,7 +1589,7 @@ export function renderWorkshopView() {
         </div>
         <div class="lg:col-span-7 flex flex-col justify-center">
           <div class="p-5 rounded-xl bg-gradient-to-b from-purple-950/40 to-stone-950 border border-purple-700/60 text-center space-y-3">
-            <div class="gothic-title text-base font-bold text-purple-200">永恒传奇融合祭坛（盘活暗黑2全系暗金）</div>
+            <div class="gothic-title text-base font-bold text-purple-200">永恒传奇融合祭坛（盘活全系传世暗金）</div>
             <p class="text-xs text-stone-300">消耗 1 枚【永恒余烬】（当前拥有: <span class="q-fused font-bold">${Game.drawer.materials.eternal_ember}</span>），将亮金祭品随机 <span class="q-fused font-bold">${host ? host.legendaryPotential : 'N'}</span> 条词缀永久拓印到暗金宿主上，铸就独一无二的紫色传奇神装！</p>
             <button type="button" id="btnExecuteLpFuse" class="px-5 py-2.5 rounded-lg text-xs font-bold bg-purple-800 hover:bg-purple-700 border border-purple-400/60 text-white shadow-lg transition">
               启动永恒传奇吞噬融合
@@ -1637,6 +1654,19 @@ export function renderGambitAndAtlasView() {
   const showGambitInChar = Game.activeTab === 'character';
   const showAtlasInAltar = (Game.activeTab === 'workshop' && Game.workshopTab === 'atlas_embed') || Game.activeTab === 'gambit';
   if (!showGambitInChar && !showAtlasInAltar) return;
+  const activePreset = getActiveGambitPresetId();
+  const pSpec = GAMBIT_PRESET_SPECS[activePreset] || GAMBIT_PRESET_SPECS.balanced;
+  const grpEl = document.getElementById('gambitPresetBtnGroup');
+  if (grpEl) {
+    grpEl.querySelectorAll<HTMLElement>('[data-gambit-preset]').forEach(b => {
+      const on = b.getAttribute('data-gambit-preset') === activePreset;
+      b.className = on ? 'ruin-btn-ember px-2 py-0.5 text-[11px] font-bold' : 'ruin-btn px-2 py-0.5 text-[11px]';
+    });
+  }
+  const postureReadoutEl = document.getElementById('gambitActivePostureReadout');
+  if (postureReadoutEl) {
+    postureReadoutEl.textContent = `当前战术姿态：${pSpec.desc}`;
+  }
   const gMKey = getActiveMasteryKey();
   const gDocB = getActiveDoctrineCode() === 'B';
   const isPixGam = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
@@ -1740,7 +1770,7 @@ export function renderGrailView() {
     1: '第1幕魔神·安达利尔',
     2: '第2幕魔神·督瑞尔',
     3: '第3幕魔神·墨菲斯托',
-    4: '第4幕魔神·迪亚波罗',
+    4: '第4幕魔神·恐惧魔君',
     5: '第5幕魔神·巴尔'
   };
   const allCards = [

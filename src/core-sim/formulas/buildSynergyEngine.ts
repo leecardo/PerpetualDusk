@@ -883,7 +883,7 @@ export const BuildSynergyCore: any = {
       return;
     }
     if (cur >= cap) {
-      showToast(!isSec ? '主专精基础技能等级已达暗黑2原版上限 Lv.20（可通过装备+技能继续突破）' : '副专精单槽上限 Lv.12（总池封顶 24 点，建议搭配跨界主动技凑满 18 点二阶显化）！', 'warn');
+      showToast(!isSec ? '主专精基础技能等级已达修会经典上限 Lv.20（可通过装备+技能继续突破）' : '副专精单槽上限 Lv.12（总池封顶 24 点，建议搭配跨界主动技凑满 18 点二阶显化）！', 'warn');
       return;
     }
     const treeRem = isSec ? Math.max(0, 24 - secSumBefore) : 999;

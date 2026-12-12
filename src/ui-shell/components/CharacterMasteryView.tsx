@@ -12,7 +12,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
   <section id="view-character" className="hidden space-y-3.5">
     <div className="d2-card p-3.5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="charSheetTitle" className="gothic-title text-base font-bold text-[#eadac0]" title="每升 1 级获 +5 属性点与 +1 技能点；亲手投入的基础技能点触发暗黑2协同乘区增伤">角色属性与双专精</h2>
+        <h2 id="charSheetTitle" className="gothic-title text-base font-bold text-[#eadac0]" title="每升 1 级获 +5 属性点与 +1 技能点；亲手投入的基础技能点触发基础技能协同乘区增伤">角色属性与双专精</h2>
         <button id="btnRenameActiveHero" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]" title="重命名当前先驱角色">✎ 改名</button>
         <span id="charSheetSeasonTag" className="px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]">标准域</span>
       </div>
@@ -129,6 +129,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           </button>
         </div>
       </div>
+      <p id="gambitActivePostureReadout" className="text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5">当前战术姿态：维持专精增益/减益起手，≥2 怪使用群攻清场、单怪自动切高倍率单点主攻</p>
       <div id="charGambitRulesDrawer" className="hidden pt-2 border-t border-stone-800">
         <div id="gambitRulesList" className="space-y-1.5"></div>
       </div>

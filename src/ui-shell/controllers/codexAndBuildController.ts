@@ -64,7 +64,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         detail: `受击硬直由 ${prev.fhrFrames}F → ${cur.fhrFrames}F (当前 ${cur.curFhr}% FHR)`
       });
     }
-    if (cur.allResCapped && !prev.allResCapped) {
+    const isNormalDiffNow = (sl.difficulty || 'normal') === 'normal';
+    if (!isNormalDiffNow && cur.allResCapped && !prev.allResCapped) {
       upgrades.push({
         key: 'res_cap',
         title: '四系元素抗性全满达标!',
@@ -233,7 +234,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${bp.powerRank.cls}">${bp.powerRank.title}</span>
             <span class="text-[#d9c7a7] font-semibold">主攻 <strong class="text-amber-300">${bp.actionFrames}帧</strong> (${bp.attacksPerSec}/s) · 硬直 <strong class="text-sky-300">${bp.fhrFrames}帧</strong></span>
           </div>
-          <span class="text-[11px] ${bp.allResCapped ? 'text-emerald-300 font-bold' : 'text-amber-300/90'}">${bp.allResCapped ? '★ 四抗已满上限' : '⚠ 四抗未满75%'}</span>
+          <span class="text-[11px] ${(sl.difficulty || 'normal') === 'normal' ? 'text-stone-400' : (bp.allResCapped ? 'text-emerald-300 font-bold' : 'text-amber-300/90')}">${(sl.difficulty || 'normal') === 'normal' ? '普通难度 (0%抗性惩罚)' : (bp.allResCapped ? '★ 四抗已满上限' : '⚠ 四抗未满75%')}</span>
         </div>
         ${recAsc.lastBanner ? `<div class="mt-1.5 pt-1.5 border-t border-amber-500/30 text-[11px] text-amber-200 font-bold flex items-center justify-between gap-2"><span>⚡ 最新档位突破：${recAsc.lastBanner}</span><span class="text-[10px] text-emerald-300 shrink-0">✓ 晋升生效中</span></div>` : `<div class="mt-1 text-[10px] text-[#9b8d77]">提示：换装、镶嵌符文/宝珠、放置护身符或加点跨越任意帧率/满抗/属性阈值时，将触发金翠晋升圣环特效！</div>`}
       `;
@@ -431,7 +432,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           <div class="p-2.5 rounded-lg bg-[#111412] border ${resP.isSameType ? 'border-amber-600/60' : 'border-teal-600/60'} col-span-2 space-y-1">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${resP.badgeCls}">${resP.title}</span>
-              <span class="text-[10px] mono-num text-[#a89b87]">副修已投 ${resP.pts}/24 点 · 暗黑2铁律：技能互协仅计基础投入点</span>
+              <span class="text-[10px] mono-num text-[#a89b87]">副修已投 ${resP.pts}/24 点 · 圣殿铁律：技能互协仅计基础投入点</span>
             </div>
             <div class="text-[11px] text-[#ded0b6] leading-snug">${resP.summary}</div>
             <div class="text-[10px] text-[#9b907e] leading-snug">⚖ 平衡法则：${resP.balanceRule}</div>
@@ -1043,8 +1044,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         {
           range: [93, 99],
           title: '阶段四：庇护所终局登顶 (Lv.93 ~ Lv.99) · 基德赌 Lv.93 蓝链合 2/20 橙链与红门双圣物',
-          zones: '地狱 D15 世界之石大殿 / 混沌崔斯特瑞姆红门 / 地表超级暗黑',
-          goal: '升至【Lv.93】后先去【8. 基德赌博商店】盲赌项链获取高 ilvl 蓝链，无缝联动第 6 页熔铸 2/20 传世手工橙链；开启 🔒 圣物锁防误拆，集齐红门【地狱火炬】与地表暗黑【毁灭小符】（现已全部随角色槽持久化写入 IndexedDB）！'
+          zones: '地狱 D15 世界之石大殿 / 混沌崔斯特瑞姆红门 / 地表裂隙魔君',
+          goal: '升至【Lv.93】后先去【8. 基德赌博商店】盲赌项链获取高 ilvl 蓝链，无缝联动第 6 页熔铸 2/20 传世手工橙链；开启 🔒 圣物锁防误拆，集齐红门【地狱火炬】与地表魔君【毁灭小符】（现已全部随角色槽持久化写入 IndexedDB）！'
         }
       ];
       box.innerHTML = `
@@ -1335,7 +1336,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           title: '⑤ 朔风游侠（路线A风之力弓 / 路线B泰坦雷霆标枪）双曲线 EIAS 投射表',
           statName: '双曲线有效射速 EIAS (floor(150×IAS/(IAS+150)) + 狂热直加成)',
           curVal: bowHybridScore,
-          unitHint: '受暗黑2双曲线边际递减约束 · 【信心】狂热灵气额外直加 +14 EIAS！',
+          unitHint: '受双曲线边际递减约束 · 【信心】狂热灵气额外直加 +14 EIAS！',
           gearAdvice: '88级起步装约 80% IAS (8帧)；大君(+20%)+安置手(+20%)+裂隙箭袋(+20%)+红白狂热宝珠凑 ~140% IAS 进 7 帧；搭配【信心】狂热佣兵+满速腐化冲击 96 EIAS (★6帧神域极速)！',
           tiers: [[0,11],[16,10],[33,9],[52,8],[72,7],[96,6]]
         },
@@ -1551,7 +1552,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               </div>
               <div class="p-2.5 bg-[#0e0c0a] border border-[#292118]">
                 <div class="font-bold text-[#fde047] mb-1">第二步：光环与诅咒削抗（非免全额 / 破免1/5）</div>
-                <p class="text-[#a99b88]">对原生非免疫怪（如 75% 抗首领），信念光环(-85%)与降抗诅咒 <strong>100% 全额扣除</strong>，一发直接压成负抗秒杀！对刚被破免板敲碎到 95% 的怪，信念与诅咒按 D2R 铁律打 <strong>1/5 折</strong>（如 -85%÷5 = 再减 <strong>17%</strong> → 压到 78%）。</p>
+                <p class="text-[#a99b88]">对原生非免疫怪（如 75% 抗首领），信念光环(-85%)与降抗诅咒 <strong>100% 全额扣除</strong>，一发直接压成负抗秒杀！对刚被破免板敲碎到 95% 的怪，信念与诅咒按破免折减铁律打 <strong>1/5 折</strong>（如 -85%÷5 = 再减 <strong>17%</strong> → 压到 78%）。</p>
               </div>
               <div class="p-2.5 bg-[#0e0c0a] border border-[#292118]">
                 <div class="font-bold text-[#7dd3fc] mb-1">第三步：装备「-%敌抗」100% 全额倍增（质变！）</div>
@@ -1622,8 +1623,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <p class="text-[#a89b88]">· <strong>瓦尔腐化</strong>：28% 觉醒 +1全技/+10%FCR/-8%敌抗神级基底，24% 满孔/+15%全抗，24% 词缀超载 +25%，<strong>24% 惨遭砖化退化为黄装</strong>（重要毕业装请务必先点亮 <span class="text-[#e3c678]">🔒 锁定保护</span>）！</p>
           </div>
           <div class="p-3.5 bg-[#12100e] border border-[#382d21] space-y-1.5">
-            <div class="font-bold text-[#f87171]">4. 红门三魔神、地表超级暗黑、秘密奶牛关 & 四精华赦免徽章</div>
-            <p class="text-[#a89b88]">· <strong>红门与地表暗黑</strong>：三钥夺三器官决战超级墨菲斯托（Lv.20 信念剥离 -125% 火/冰/电抗）赢取 1×2【地狱火炬】，献祭乔丹之石或世界石召地表暗黑必掉 1×1【毁灭小符】！</p>
+            <div class="font-bold text-[#f87171]">4. 红门三魔神、地表裂隙魔君、秘密奶牛关 & 四精华赦免徽章</div>
+            <p class="text-[#a89b88]">· <strong>红门与地表魔君</strong>：三钥夺三器官决战超级墨菲斯托（Lv.20 信念剥离 -125% 火/冰/电抗）赢取 1×2【地狱火炬】，献祭乔丹之石或世界石召地表魔君必掉 1×1【毁灭小符】！</p>
             <p class="text-[#a89b88]">· <strong>🐄 秘密奶牛关与赦免徽章</strong>：通关当前难度 D15 巴尔后可用 15,000 金（维特之脚+回城书）开启 5 波双倍密度哞哞牧场专刷多孔无形精英底材与高号符文；讨伐地狱四幕魔王集齐四色精华可在工坊第 7 页熔铸【赦免徽章】无限洗点！</p>
           </div>
           <div class="md:col-span-2 p-3.5 bg-[#151118] border border-[#5d3d7a] space-y-1.5">
@@ -1770,7 +1771,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         dualTitle: '净罪审判官 (主修游侠65% + 辅修圣教/影武35%)',
         pactSet: '净罪审判官之契 2/2 (烈焰连发手弩[主手] + 审判圣印徽[项链])',
         classSet: '暮光猎神之羽 2+1👑=3/3 (影袭战衣[胸] + 机括扣带[腰带])',
-        freeBiS: '副手双弩:★达加隆的净罪双弩(或迪亚波罗特绿狱火弩) · 头盔:格利风之眼 · 手套:安置手 · 靴子:旅者',
+        freeBiS: '副手双弩:★达加隆的净罪双弩(或恐惧魔君特绿狱火弩) · 头盔:格利风之眼 · 手套:安置手 · 靴子:旅者',
         coreMech: '脚下常驻12s审判官封印阵(吸收≤45%高频弹幕伤+14%增伤)，双弩叠满62% WPS火雷爆裂弹+100%穿刺排箭清屏'
       },
       {
@@ -1869,7 +1870,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           </div>
           <div class="p-3.5 bg-[#101511] border border-[#32573a] space-y-1.5">
             <div class="font-bold text-lime-300">☣ 五幕守关魔神定点刷宝：专属【特绿 Monster Infrequents (MI)】速查</div>
-            <p class="text-[11px] text-[#b5cab9] leading-relaxed">· <strong>第1幕 安达利尔</strong>：【安达利尔的剧毒魔刃】(100%物转毒 · 每3击爆毒雾新星) → 毒双持苦修/刺客<br/>· <strong>第2幕 督瑞尔</strong>：【督瑞尔的极寒虫壳】(+320护甲 · 无法冰冻 · +20% RATA) → 全开荒防冰冻神甲/圣教战领<br/>· <strong>第3幕 墨菲斯托</strong>：【墨菲斯托的憎恨雷狼首】(+3古祭司 · 扑击附憎恨雷链) → 雷狼/风暴古祭司<br/>· <strong>第4幕 迪亚波罗</strong>：【迪亚波罗的狱火连弩】(100%物转火 · 射击喷红电狱火束) → 双弩净罪游侠<br/>· <strong>第5幕 巴尔</strong>：【巴尔的虚空裂隙宝珠】(+3全技 · +15%法吸 · 虚空触须推条回蓝) → 司辰/苍穹/圣骸三法系</p>
+            <p class="text-[11px] text-[#b5cab9] leading-relaxed">· <strong>第1幕 安达利尔</strong>：【安达利尔的剧毒魔刃】(100%物转毒 · 每3击爆毒雾新星) → 毒双持苦修/刺客<br/>· <strong>第2幕 督瑞尔</strong>：【督瑞尔的极寒虫壳】(+320护甲 · 无法冰冻 · +20% RATA) → 全开荒防冰冻神甲/圣教战领<br/>· <strong>第3幕 墨菲斯托</strong>：【墨菲斯托的憎恨雷狼首】(+3古祭司 · 扑击附憎恨雷链) → 雷狼/风暴古祭司<br/>· <strong>第4幕 恐惧魔君</strong>：【恐惧魔君的狱火连弩】(100%物转火 · 射击喷红电狱火束) → 双弩净罪游侠<br/>· <strong>第5幕 巴尔</strong>：【巴尔的虚空裂隙宝珠】(+3全技 · +15%法吸 · 虚空触须推条回蓝) → 司辰/苍穹/圣骸三法系</p>
           </div>
         </div>
       </div>
@@ -1897,7 +1898,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { title: '施法者手工橙链 (2/20 神链配方)', tag: '工坊第6页 · 橙装', body: '8# 拉尔 (Ral) + 12 奥术粉尘 · 角色达 Lv.93 配合基德蓝链使 craftedIlvl ≥ 90 解锁 +2 全技能与最高 +20% FCR，现支持 FP 洗练与 LP 献祭！' },
       { title: '鲜血压碎手套 (20IAS/10CB 屠魔橙手)', tag: '工坊第6页 · 鲜血系', body: '9# 欧特 (Ort) + 10 奥术粉尘 · 固定附带 6%~10% 压碎打击 (CB) + 吸血 + 生命，可随出 +20% IAS 冲击物理/弓马毕业护手！' },
       { title: '鲜血系吸血橙戒 & 断疗重扣带', tag: '工坊第6页 · 鲜血系', body: '鲜血戒 (12# Sol + 10粉尘：吸血+力量+生命) · 鲜血重腰带 (7# Tal + 10粉尘：15~35% 撕裂流血锁死红门三魔神回血 + 24%FHR)！' },
-      { title: '地狱四色首领精华 & 赦免徽章 (无限洗点)', tag: '工坊第7页 · 终局圣物', body: '地狱难度击败 D5 安达利尔/督瑞尔(扭曲精华)、D10 墨菲斯托(充能精华)、混沌迪亚波罗(燃烧精华)、D15 巴尔(腐败精华)，四色各1枚在工坊第7页熔铸【赦免徽章】(+1 洗点次数)！' },
+      { title: '地狱四色首领精华 & 赦免徽章 (无限洗点)', tag: '工坊第7页 · 终局圣物', body: '地狱难度击败 D5 安达利尔/督瑞尔(扭曲精华)、D10 墨菲斯托(充能精华)、混沌恐惧魔君(燃烧精华)、D15 巴尔(腐败精华)，四色各1枚在工坊第7页熔铸【赦免徽章】(+1 洗点次数)！' },
       { title: '🐄 秘密奶牛关 (哞哞牧场底材圣地)', tag: '工坊第7页 · 终局牧场', body: '当前难度通关 D15 巴尔后在工坊第7页开启（5波高密狂牛+牛魔王），82% 高多孔率专产 3~4 孔执政官/君主盾/6孔无形巨神之刃与彩虹刻面宝珠！' },
       { title: '赫拉迪姆同套绿装定向转换祭坛', tag: '工坊第6页 · 12套绿装转换', body: '消耗任意未上锁闲置绿色套装部件 + 10 奥术粉尘 + 2 铁匠碎块，必定重铸为同套装家族（8大职业主套 + 4套跨专精双职2件契约套）的其他缺失部位！' },
       { title: '★100% 跨系伤害转化 & 双职 2 件契约套', tag: 'v65 · 跨系构建', body: '镶嵌【★凛冬夜刃 / ★蚀骨毒舞 / ★炎誓裁决】基石宝珠或穿戴转伤暗金/2件双职套，可将双持/旋风/盾击 100% 转化为冰冷/剧毒/烈焰伤害，动态激活元素破免板、同系元素共鸣与 ★元素超载(×1.38)！' },

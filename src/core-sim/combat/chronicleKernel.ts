@@ -221,7 +221,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       { act: 1, zones: ['冰冷之原', '遗忘高塔第五层', '地下墓穴暗厅'], boss: '痛苦女王·安达利尔' },
       { act: 2, zones: ['古代通道', '神秘避难所星轨', '塔·拉夏古墓'], boss: '痛苦之王·督瑞尔' },
       { act: 3, zones: ['库拉斯特下层', '崔凡克议会厅', '憎恨囚牢二层'], boss: '憎恨之王·墨菲斯托' },
-      { act: 4, zones: ['绝望平原', '火焰之河熔炉', '混沌避难所'], boss: '恐惧之王·迪亚波罗' },
+      { act: 4, zones: ['绝望平原', '火焰之河熔炉', '混沌圣殿'], boss: '深渊之主·恐惧魔君' },
       { act: 5, zones: ['水晶通道冰窟', '尼拉塞克神殿', '世界之石要塞'], boss: '毁灭之王·巴尔' }
     ];
     const affixes = diffId === 'normal'
@@ -830,8 +830,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     Game.mercAura = sl.mercAura || MERC_ARCHETYPES[Game.mercType].stances[0][0];
     ensureValidMercStance();
 
+    sl.gambitPreset = (sl.gambitPreset === 'speed' || sl.gambitPreset === 'survival' || sl.gambitPreset === 'balanced') ? sl.gambitPreset : 'balanced';
+    (Game as any).gambitPreset = sl.gambitPreset;
     if (!Array.isArray(sl.gambits) || sl.gambits.length === 0) {
-      sl.gambits = buildDefaultGambitsForMastery(sl.primaryMastery, sl.realm === 'hardcore');
+      sl.gambits = buildDefaultGambitsForMastery(sl.primaryMastery, sl.realm === 'hardcore', sl.gambitPreset);
     } else {
       if (!sl.gambits.some(x => x.kind === 'self_mana')) {
         const hIdx = sl.gambits.findIndex(x => x.kind === 'self_heal');
@@ -2713,7 +2715,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const diff = heroL - mobL;
     let diffMult = 1.0;
     if (diff > 5) {
-      // v66 严格还原暗黑2 (1.10+/D2R) 高等级刷低级图悬崖衰减表：超过怪物 13 级及以上直接归零 (0% 经验)，彻底杜绝低级图挂机秒升级！
+      // v66 严格承袭经典 (1.10+/D2R) 高等级刷低级图悬崖衰减表：超过怪物 13 级及以上直接归零 (0% 经验)，彻底杜绝低级图挂机秒升级！
       const OVER_CLIFF = { 6: 0.81, 7: 0.62, 8: 0.43, 9: 0.24, 10: 0.05, 11: 0.02, 12: 0.01 };
       diffMult = OVER_CLIFF[diff] ?? 0;
     } else if (diff < -5) {
@@ -2821,12 +2823,12 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       const rusticWepSpec = pri === 'valkyrie_ranger'
         ? { baseId: 'hunter_bow', soc: 2, name: '见习游侠的粗制猎弓' }
         : pri === 'shadow_assassin'
-          ? { baseId: 'runic_talons', soc: 2, name: '夜帷学徒的粗铁腕爪' }
+          ? { baseId: 'wrist_blade', soc: 2, name: '夜帷学徒的粗铁腕刃' }
           : (pri === 'zealot_penitent' || pri === 'holy_crusader')
             ? { baseId: 'crystal_sword', soc: 2, name: '修道院学徒的粗铁长剑' }
             : (pri === 'necrotic_artifice' || pri === 'primal_druid')
-              ? { baseId: 'oaken_wand', soc: 2, name: '荒野学徒的焦木短杖' }
-              : { baseId: 'oculus_base', soc: 2, name: '司辰学徒的微光法球' };
+              ? { baseId: 'jared_stone', soc: 2, name: '荒野学徒的焦木灵石' }
+              : { baseId: 'jared_stone', soc: 2, name: '司辰学徒的微光法球' };
       const rusticWep = createSocketedBase(rusticWepSpec.baseId, rusticWepSpec.soc, 'normal', false);
       rusticWep.ilvl = 1;
       rusticWep.alvl = 1;
@@ -3115,11 +3117,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   async importArchiveString(rawStr: string) {
     try {
       const clean = (rawStr || '').trim();
-      if (!clean.startsWith('PD-CHRONICLE-V2-')) {
+      if (!clean.startsWith('PD-CHRONICLE-V2-') && !clean.startsWith('D2CHRONICLE-V2-')) {
         showToast('无效的编年史存档码前缀（需以 PD-CHRONICLE-V2- 开头）', 'error');
         return;
       }
-      const obj = JSON.parse(decodeBase64Utf8(clean.replace(/^PD-CHRONICLE-V2-/, '')));
+      const obj = JSON.parse(decodeBase64Utf8(clean.replace(/^(PD-CHRONICLE-V2-|D2CHRONICLE-V2-)/, '')));
       if (!Array.isArray(obj.slots) || !obj.realms || !obj.itemsLedger) throw new Error('bad structure');
       this.slots = obj.slots;
       this.realms = obj.realms;

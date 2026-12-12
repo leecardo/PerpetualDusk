@@ -26,7 +26,8 @@ import {
   calcMasteryActionFrames, calcMonsterHitChance, calcHeroLevelDamageScale,
   getEffectiveHeroSkillBonus, isRealBlockShieldEquipped, getPrimaryUtilitySkillRanks,
   calcEnemyEffectiveLightRes, getMobilityProfile, consumeTeleportChargeIfNeeded,
-  rechargeTeleportItemsAtCamp, getDynamicGambitLabel, pickHeroSkillFromGambit
+  rechargeTeleportItemsAtCamp, getDynamicGambitLabel, pickHeroSkillFromGambit,
+  GAMBIT_PRESET_SPECS, getActiveGambitPresetId
 } from '../formulas/statsAndPierce';
 import {
   applyHeroEtherealWear, createItemFromUnique, createItemFromSet,
@@ -166,7 +167,7 @@ export function stepSingleTick() {
         g.lastTick = c.tick;
       }
     } else if (g.kind === 'merc_leash' && c.merc.hp > 0 && c.tick - (g.lastTick || -99) >= 48) {
-      // 还原暗黑2微操精髓：一脚 TP 把残血佣兵从狂热怪堆里拽回安全位，强制清空全场怪物攻击读条！
+      // 承袭经典微操精髓：一脚 TP 把残血佣兵从狂热怪堆里拽回安全位，强制清空全场怪物攻击读条！
       if (mobProf.hasTeleport && (c.merc.hp / c.merc.maxHp) * 100 < g.threshold) {
         const windingMobs = aliveEnemies.filter(e => e.elapsed >= 2);
         if (windingMobs.length > 0 && consumeTeleportChargeIfNeeded(mobProf)) {
@@ -210,9 +211,17 @@ export function stepSingleTick() {
     }
   }
 
-  // v68 战术瞬步/破阵突袭冷却与增益计时推进
+  // v68/v75 战术瞬步冷却推进 + Gambit 速刷/保命模式自动战术机动协同
   if ((c.tacticalDashCdTicks || 0) > 0) c.tacticalDashCdTicks -= 1;
   if ((c.tacticalBuffTicks || 0) > 0) c.tacticalBuffTicks -= 1;
+  const activeGambitMode = getActiveGambitPresetId(activeSlTick);
+  if ((c.tacticalDashCdTicks || 0) <= 0 && aliveEnemies.length > 0) {
+    if (activeGambitMode === 'speed' && aliveEnemies.some(e => e.isElite || e.isBoss)) {
+      triggerTacticalManeuver();
+    } else if (activeGambitMode === 'survival' && (c.hero.hp / Math.max(1, c.hero.maxHp)) < 0.72) {
+      triggerTacticalManeuver();
+    }
+  }
   for (const em of aliveEnemies) {
     if ((em._hitFlashFrames || 0) > 0) em._hitFlashFrames -= 1;
   }
@@ -224,8 +233,9 @@ export function stepSingleTick() {
     if (c.hero.state === 'idle') {
       const chosen = pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats);
       if (chosen) {
-        const totalF = calcMasteryActionFrames(chosen.kind, heroStats);
-        const actionF = Math.max(1, Math.floor(totalF * 0.46));
+        const rawTotalF = calcMasteryActionFrames(chosen.kind, heroStats);
+        const totalF = chosen.isManualCast ? Math.max(4, Math.floor(rawTotalF * 0.65)) : rawTotalF;
+        const actionF = chosen.isManualCast ? 1 : Math.max(1, Math.floor(totalF * 0.46));
         c.hero.state = 'casting';
         c.hero.skillKind = chosen.kind;
         c.hero.skillName = chosen.name;
@@ -295,48 +305,105 @@ export function stepSingleTick() {
             target.openWoundsTicks = Math.max(target.openWoundsTicks || 0, 125);
           }
 
+          c.merc.comboStep = ((c.merc.comboStep || 0) + 1) % 3;
+          const isMercSigSkill = c.merc.comboStep === 0;
+          c.merc.isSignatureCast = isMercSigSkill;
+
           if (Game.mercType === 'act3_ironwolf') {
-            // 第三幕铁狼法师：元素法球穿透攻击 + 静电破盾姿态削血
+            // 第三幕铁狼秘法师：常驻元素秘弹 + 每 3 击释放【★双生元素新星 / 极寒冰封球 / 炽炎陨星爆】全场轰击！
+            c.merc.skillName = isMercSigSkill
+              ? (mercStats.aura === 'glacial_ward' ? '★极寒冰封球' : (mercStats.aura === 'enchant_pack' ? '★炽炎陨星爆' : '★雷暴连锁新星'))
+              : '元素穿透弹';
             if (mercStats.aura === 'static_breach' && target.hp > target.maxHp * 0.5) {
-              const sCut = Math.max(1, Math.floor(target.hp * 0.06));
+              const sCut = Math.max(1, Math.floor(target.hp * (isMercSigSkill ? 0.09 : 0.06)));
               target.hp = Math.max(Math.ceil(target.maxHp * 0.5), target.hp - sCut);
               c.recentDmgWindow.push({ tick: c.tick, dmg: sCut });
             }
-            const targets = mercStats.aura === 'glacial_ward' ? [target] : aliveEnemies.slice(0, 2);
+            const targets = isMercSigSkill ? aliveEnemies : (mercStats.aura === 'glacial_ward' ? [target] : aliveEnemies.slice(0, 2));
+            const sigMult = isMercSigSkill ? 1.48 : 1.0;
             for (const em of targets) {
+              if (mercStats.aura === 'glacial_ward' && isMercSigSkill && !em.isBoss) {
+                em.elapsed = Math.max(-6, em.elapsed - Math.round(em.totalF * 0.35));
+              }
               const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
               if (!ri.immune) {
-                const mRaw = randInt(mercStats.dmg[0], mercStats.dmg[1]);
+                const mRaw = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * sigMult);
                 damageEnemy(em, Math.max(1, Math.floor(mRaw * (1 - ri.res / 100))), heroStats);
               }
             }
-          } else if (Game.mercType === 'act1_rogue') {
-            // 第一幕修女游侠：远程穿刺排箭 + 冰封推条 / 炽焰元素混伤
-            if (mercStats.aura === 'freezing_volley') {
-              target.elapsed = Math.max(0, target.elapsed - target.totalF * 0.24);
+            if (isMercSigSkill && typeof StageBridge !== 'undefined') {
+              const vfxKey = mercStats.aura === 'glacial_ward' ? 'vfx_frozen_orb' : (mercStats.aura === 'enchant_pack' ? 'vfx_meteor_fireball' : 'vfx_lightning_arc');
+              StageBridge.pushBurstFx(vfxKey, 7.5, 1, { size: 58, maxAge: 13 });
             }
-            const targets = aliveEnemies.slice(0, 2);
+          } else if (Game.mercType === 'act1_rogue') {
+            // 第一幕修女游侠：远程穿刺排箭 + 每 3 击释放【★内视破甲箭雨 / ★霜爆齐射】覆盖全排并削减敌方物抗！
+            c.merc.skillName = isMercSigSkill
+              ? (mercStats.aura === 'freezing_volley' ? '★极寒霜爆箭雨' : '★内视破甲箭雨')
+              : '疾风穿刺箭';
+            if (mercStats.aura === 'freezing_volley' || isMercSigSkill) {
+              target.elapsed = Math.max(-4, target.elapsed - target.totalF * (isMercSigSkill ? 0.32 : 0.22));
+            }
+            const targets = isMercSigSkill ? aliveEnemies.slice(0, 3) : aliveEnemies.slice(0, 2);
+            const sigMult = isMercSigSkill ? 1.45 : 1.0;
             for (const em of targets) {
-              let rDmg = randInt(mercStats.dmg[0], mercStats.dmg[1]);
-              const effPhys = Math.max(0, em.physRes - (mercStats.enemyPhysResStrip || 0));
+              if (isMercSigSkill) em._rogueSightStrip = 10;
+              let rDmg = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * sigMult);
+              const effPhys = Math.max(-20, em.physRes - (mercStats.enemyPhysResStrip || 0) - (em._rogueSightStrip || 0));
               rDmg = Math.max(1, Math.floor(rDmg * (1 - effPhys / 100)));
               if (mercStats.aura === 'flame_pierce') rDmg = Math.floor(rDmg * 1.32);
               damageEnemy(em, rDmg, heroStats);
             }
+            if (isMercSigSkill && typeof StageBridge !== 'undefined') {
+              StageBridge.pushBurstFx(mercStats.aura === 'freezing_volley' ? 'vfx_frozen_orb' : 'vfx_golden_arrow_volley', 7.45, 1, { size: 56, maxAge: 12 });
+            }
+          } else if (Game.mercType === 'act5_barbarian') {
+            // 第五幕亚瑞特狂卫：重剑猛劈 + 每 3 击释放【★战吼震慑顺劈】双目标重斩并削弱敌方攻击与物抗！
+            c.merc.skillName = isMercSigSkill ? '★战吼震慑顺劈' : '亚瑞特重劈';
+            const targets = isMercSigSkill ? aliveEnemies.slice(0, 2) : [target];
+            let totalDealt = 0;
+            for (let ti = 0; ti < targets.length; ti++) {
+              const em = targets[ti];
+              if (isMercSigSkill) {
+                em._mercBattleCryTicks = 100;
+              }
+              let dmg = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * (isMercSigSkill ? (ti === 0 ? 1.58 : 1.05) : 1.0));
+              if (Math.random() * 100 < (mercStats.crushing_blow_pct || 0) + (isMercSigSkill ? 12 : 0)) {
+                const cbDiv = em.isUber ? 28 : (em.isBoss ? 18 : 9);
+                dmg += Math.min(Math.floor(em.maxHp * 0.055), Math.floor(em.hp / cbDiv));
+              }
+              const effPhys = Math.max(-35, em.physRes - (mercStats.enemyPhysResStrip || 0) - ((em._mercBattleCryTicks || 0) > 0 ? 10 : 0));
+              dmg = Math.max(1, Math.floor(dmg * (1 - effPhys / 100) * ((heroStats.teleport_oskill || 0) > 0 ? 1.28 : 1.0)));
+              damageEnemy(em, dmg, heroStats);
+              totalDealt += dmg;
+            }
+            if ((mercStats.life_leech_pct || 0) > 0 && c.merc.hp > 0 && totalDealt > 0) {
+              c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(totalDealt * (mercStats.life_leech_pct / 260))));
+            }
+            if (isMercSigSkill && typeof StageBridge !== 'undefined') {
+              StageBridge.pushBurstFx('vfx_crimson_cleave', 7.25, 1, { size: 62, maxAge: 12 });
+            }
           } else {
-            // 第二幕米山戳刺 / 第五幕亚瑞特蛮卫重劈
-            let dmg = randInt(mercStats.dmg[0], mercStats.dmg[1]);
-            if (Math.random() * 100 < (mercStats.crushing_blow_pct || 0)) {
+            // 第二幕沙漠枪卫：高速戳刺 + 每 3 击释放【★破阵穿云三连刺】贯穿前排并溅射次目标！
+            c.merc.skillName = isMercSigSkill ? '★破阵穿云三连刺' : '疾风枪刺';
+            const strikeMult = isMercSigSkill ? 1.55 : 1.0;
+            let dmg = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * strikeMult);
+            if (Math.random() * 100 < (mercStats.crushing_blow_pct || 0) + (isMercSigSkill ? 10 : 0)) {
               const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 9);
-              const cbCut = Math.min(Math.floor(target.maxHp * 0.055), Math.floor(target.hp / cbDiv));
-              dmg += cbCut;
+              dmg += Math.min(Math.floor(target.maxHp * 0.055), Math.floor(target.hp / cbDiv));
             }
             const effPhys = Math.max(-30, target.physRes - (mercStats.enemyPhysResStrip || 0));
             dmg = Math.max(1, Math.floor(dmg * (1 - effPhys / 100) * ((heroStats.teleport_oskill || 0) > 0 ? 1.28 : 1.0)));
             damageEnemy(target, dmg, heroStats);
+            if (isMercSigSkill && aliveEnemies[1] && aliveEnemies[1].hp > 0) {
+              const pierceSplash = Math.max(1, Math.floor(dmg * 0.65));
+              damageEnemy(aliveEnemies[1], pierceSplash, heroStats);
+            }
             if ((mercStats.life_leech_pct || 0) > 0 && c.merc.hp > 0) {
-              const leeched = Math.max(1, Math.floor(dmg * (mercStats.life_leech_pct / 280)));
+              const leeched = Math.max(1, Math.floor(dmg * (mercStats.life_leech_pct / 270)));
               c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + leeched);
+            }
+            if (isMercSigSkill && typeof StageBridge !== 'undefined') {
+              StageBridge.pushBurstFx('vfx_lightning_javelin', 7.25, 1, { size: 54, maxAge: 11 });
             }
           }
           if (typeof ItemProcRuntime !== 'undefined') {
@@ -381,7 +448,7 @@ export function stepSingleTick() {
         MonsterEcologyRuntime.inflictCurse(e, hitMerc && pickedCurse !== 'blood_mana' ? (Math.random() < 0.45 ? 'merc' : 'hero') : 'hero', pickedCurse);
       }
 
-      // 贯通攻击（电鬼幽冥电束 / 迪亚波罗红电）顺带灼击前排随从
+      // 贯通攻击（电鬼幽冥电束 / 恐惧魔君红电）顺带灼击前排随从
       if (pierceBoth && c.merc.hp > 0) {
         const splashMerc = Math.max(1, Math.floor(raw * 0.58 * (1 - (mercStats.damage_reduced_pct || 0) / 100)));
         c.merc.hp = Math.max(0, c.merc.hp - splashMerc);
@@ -560,6 +627,14 @@ export function stepSingleTick() {
             StageBridge.pops.push({ text: `🛡护盾-${absorbed}`, x: 2.4, lane: 1, color: '#67e8f9', ttl: 16 });
           }
         }
+        if ((e._mercBattleCryTicks || 0) > 0) {
+          e._mercBattleCryTicks = Math.max(0, e._mercBattleCryTicks - 12);
+          finalDmg = Math.max(1, Math.round(finalDmg * 0.86));
+        }
+        const gambitTakenMult = GAMBIT_PRESET_SPECS[getActiveGambitPresetId(activeSlTick)]?.dmgTakenMult ?? 1.0;
+        if (gambitTakenMult !== 1.0) {
+          finalDmg = Math.max(1, Math.round(finalDmg * gambitTakenMult));
+        }
         const struckProcRes = (typeof ItemProcRuntime !== 'undefined')
           ? ItemProcRuntime.onUnitStruck('hero', e, aliveEnemies.filter(x => x.hp > 0), heroStats, mercStats)
           : { skipFhr: false };
@@ -734,7 +809,7 @@ export const ItemProcRuntime: any = {
           StageBridge.pushBurstFx('vfx_meteor_fireball', 7.6, 1, { size: 86, maxAge: 20 });
           StageBridge.pops.push({ text: isMeteor ? '☄️圣物·九天陨石!' : '🔥火炬·地狱火风暴!', x: 7.6, lane: 1, color: '#fb923c', ttl: 24 });
         }
-        this.recordProc(isMeteor ? '召唤【九天陨石火雨】轰击敌阵！' : '倾泻迪亚波罗【地狱火风暴】焚烧敌群！', 'text-orange-300');
+        this.recordProc(isMeteor ? '召唤【九天陨石火雨】轰击敌阵！' : '倾泻【深渊地狱火风暴】焚烧敌群！', 'text-orange-300');
       }
 
       // 5) 马赛克神爪：凤凰三系混沌爆
@@ -1212,7 +1287,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (typeof StageBridge !== 'undefined') { StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.8, 1, { size: 80, maxAge: 18 }); StageBridge.pops.push({ text: '☣瘟疫尸爆!', x: 7.8, lane: 1, color: '#a3e635', ttl: 24 }); }
     }
   }
-  const skillMult = 1 + Math.min(12, skillBonus) * 0.075 + Math.max(0, skillBonus - 12) * 0.038;
+  const gambitOutMult = GAMBIT_PRESET_SPECS[getActiveGambitPresetId()]?.dmgDealtMult ?? 1.0;
+  const skillMult = (1 + Math.min(12, skillBonus) * 0.075 + Math.max(0, skillBonus - 12) * 0.038) * gambitOutMult;
   const ksSecScale = heroStats.keystone_awakened ? (1 + (heroStats.sec_allocated_total || 0) * 0.008) : 1.0;
   const keystoneMult = (heroStats.keystone_awakened ? 1.12 : 1.0) * ksSecScale * (1 + Math.min(1.8, (heroStats.keystone_synergy_pct || 0) / 140));
   const activeDmgProf = getActiveDamageProfile();
@@ -2009,7 +2085,7 @@ export function onMonsterKilled(enemy, heroStats) {
     pushLog(`${isT0Rune ? '★【T0 高符异象】' : '符文落地：'}【${picked.name}】已自动收入无限通货抽屉！`, 'q-rune font-bold');
   }
 
-  // 环节07：三钥掉落、次级红门三器官结算、混沌崔斯特瑞姆地狱火炬、地表超级暗黑毁灭小符结算
+  // 环节07：三钥掉落、次级红门三器官结算、混沌崔斯特瑞姆地狱火炬、地表裂隙魔君毁灭小符结算
   if (typeof Stage7Runtime !== 'undefined') {
     Stage7Runtime.onEnemyKilled(enemy, node);
   }
@@ -2065,7 +2141,8 @@ export function onMonsterKilled(enemy, heroStats) {
   // v49 两阶段部位均衡 TC 抽取（保证盾牌/副手在普通→噩梦→地狱全程拥有稳定 ~16% 掉落权重，不再被海量主手武器淹没！）
   const mLvl = enemy.lvl || 10;
   const allBaseKeys = Object.keys(BASES);
-  const maxQlvlHere = mLvl < 36 ? 44 : (mLvl < 68 ? 78 : 99);
+  // v75 严格按当前怪物等级平滑限制掉落底材 qlvl 上限，杜绝低级图越级爆出高阶扩展/精华底材与高等级词缀
+  const maxQlvlHere = Math.min(99, mLvl + (enemy.isBoss ? 6 : (enemy.isElite ? 4 : 3)));
   const tierFilteredKeys = allBaseKeys.filter(k => {
     const bObj = BASES[k];
     if (bObj.slot === 'amulet') return (bObj.id === 'amulet_base');
@@ -2102,7 +2179,7 @@ export function onMonsterKilled(enemy, heroStats) {
     const weights = pickedBucketKeys.map(k => {
       const reqC = BASE_CLASS_RESTRICTIONS[k];
       const clsW = !reqC ? 1.0 : (reqC.includes(activePriForLoot) ? 1.35 : 0.35);
-      // v68 还原暗黑2正统 TC 财宝阶梯稀有度金字塔：TC84/TC87 顶级菁英底材显著稀于普通/扩展底材！
+      // v68 还原古修会正统 TC 财宝阶梯稀有度金字塔：TC84/TC87 顶级菁英底材显著稀于普通/扩展底材！
       const bQlvl = BASES[k]?.qlvl || 15;
       // v71 进一步压低 TC72~TC87 顶级菁英底材泛滥率，令无形4孔巨长斧、君主盾、执政官铠甲等高阶胚子真正稀有保值
       const tcTierW = bQlvl >= 80 ? (isHighAlvlZone ? 0.085 : 0.045) : (bQlvl >= 69 ? 0.15 : (bQlvl >= 43 ? 0.52 : 1.0));
@@ -2210,7 +2287,7 @@ export function onMonsterKilled(enemy, heroStats) {
       SoundFx.uniqueDrop();
     } else if (Math.random() < (mLvl >= 48 ? 0.28 : 0.15)) {
       // 暗金失败降级：仅小比例出高词缀亮金，其余降级为高词缀蓝色魔法装，杜绝无暗金底材把亮金率翻倍！
-      dropped = createRareItem(baseId, mLvl, false, mLvl >= 45 ? 5 : 4);
+      dropped = createRareItem(baseId, mLvl, false, mLvl < 20 ? 3 : (mLvl >= 48 ? 5 : 4));
     } else {
       dropped = rollMagicOrAutoSalvage();
       if (!dropped) return;
@@ -2224,12 +2301,12 @@ export function onMonsterKilled(enemy, heroStats) {
       Game.grail.sets.add(candSet.id);
       SoundFx.uniqueDrop();
     } else {
-      // 还原暗黑2原版：绿色套装底材未命中时降级为双倍耐久蓝色魔法装（绝不穿透落入亮金池导致黄装泛滥！）
+      // 还原经典硬核法则：绿色套装底材未命中时降级为双倍耐久蓝色魔法装（绝不穿透落入亮金池导致黄装泛滥！）
       dropped = rollMagicOrAutoSalvage();
       if (!dropped) return;
     }
   } else if (roll < uniqueChance + setChance + rareChance) {
-    dropped = createRareItem(baseId, mLvl, false, mLvl >= 45 ? 4 : 3);
+    dropped = createRareItem(baseId, mLvl, false, mLvl < 18 ? 2 : (mLvl >= 48 ? 4 : 3));
   } else if (!enemy.isCow && roll < magicCeiling) {
     // v49 程序化真词缀蓝色魔法装：自动保护 4孔珠宝匠、+2/+3全技能、高MF圣杯戒/链与破冰蓝装！
     const candMagic = createProceduralMagicItem(baseId, mLvl, false);
@@ -2241,16 +2318,16 @@ export function onMonsterKilled(enemy, heroStats) {
     }
     dropped = candMagic;
   } else {
-    // v71 显著下调常规怪物有孔/无形/超强/空白菁英底材入包率（秘密奶牛关仍保留专属高底材农场定位！）
+    // v75 大幅收紧带孔底材与零孔超强/低阶无形白板掉率（此前盾牌 62% 带孔率导致底材泛滥；现常规怪压至 5%~8.5%，保留奶牛关刷底材特色）
     const isShieldOrArm = base.subType === 'shield' || base.subType === 'body_armor';
-    const socProb = enemy.isCow ? 0.40 : (base.subType === 'shield' ? 0.62 : (isShieldOrArm ? 0.16 : 0.11));
-    const minUsefulSoc = (base.maxSoc >= 2 && Math.random() < (base.subType === 'shield' ? 0.82 : 0.65)) ? 2 : 1;
+    const socProb = enemy.isCow ? 0.22 : (base.subType === 'shield' ? 0.085 : (isShieldOrArm ? 0.065 : 0.05));
+    const minUsefulSoc = (base.maxSoc >= 2 && Math.random() < (base.subType === 'shield' ? 0.78 : 0.62)) ? 2 : 1;
     const soc = base.maxSoc > 0 && Math.random() < socProb ? randInt(minUsefulSoc, base.maxSoc) : 0;
-    const eth = base.canEth && Math.random() < (enemy.isCow ? 0.16 : 0.055);
-    const isSup = Math.random() < (enemy.isCow ? 0.16 : 0.055);
-    const isEliteBlankKeeper = soc === 0 && (base.qlvl || 0) >= 76 && base.maxSoc >= 4 && Math.random() < 0.04;
-    // 智能白板过滤：拆解 0~1 孔普通劣质白板，保留 ≥2 孔符文底材、无形底材、超强底材及精选高阶空白打孔胚！
-    if (soc <= 1 && !eth && !isSup && !isEliteBlankKeeper && Game.filter.ignoreWhite) {
+    const eth = base.canEth && Math.random() < (enemy.isCow ? 0.10 : 0.025);
+    const isSup = Math.random() < (enemy.isCow ? 0.10 : 0.025);
+    const isHighEliteEthOrBlank = (base.qlvl || 0) >= 72 && base.maxSoc >= 3 && ((eth && soc === 0) || (soc === 0 && Math.random() < 0.02));
+    // 开启【无孔白板】过滤时：一切 0~1 孔普通/超强/低阶无形白装全部现场拆解，仅保留 ≥2 孔真实符语底材与地狱高阶无形打孔胚！
+    if (soc <= 1 && !isHighEliteEthOrBlank && Game.filter.ignoreWhite) {
       const wGold = 55 + mLvl * 6;
       Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + wGold;
       Game.drawer.materials.arcane_dust += 2;
@@ -2365,14 +2442,27 @@ export function queueManualHeroSkill(skillKind: string) {
   const kit = getActiveMasteryKit();
   const sk = kit?.skills?.[skillKind];
   if (!sk) return false;
+  const aliveEnemies = Array.isArray(c.enemies) ? c.enemies.filter((e: any) => e && e.hp > 0) : [];
   c.queuedManualSkill = skillKind;
-  // 若当前动作已完成出手点（处于收招后摇阶段），立即取消剩余后摇实现动作游戏级瞬发衔接！
-  if (c.hero.state === 'casting' && c.hero.fired) {
+
+  if (aliveEnemies.length === 0) {
+    showToast(`已预装瞬发【${sk.name}】：当前位于安全营地，进入战斗节点后立即施放`, 'info');
+    return true;
+  }
+  if (Game.paused) {
+    showToast(`战斗已暂停：已预装【${sk.name}】，恢复战斗后第一帧瞬发`, 'info');
+    return true;
+  }
+
+  // v75 真正瞬发：无论当前处于前摇蓄力还是收招后摇，均允许立即抢断并切入瞬发（内置 8 帧 0.32s 防连点宏过载间隔）
+  const sinceLastManual = (c.tick || 0) - (c.lastManualInterruptTick || -99);
+  if (c.hero.state === 'casting' && (c.hero.fired || sinceLastManual >= 8)) {
     c.hero.state = 'idle';
     c.hero.elapsed = 0;
+    c.lastManualInterruptTick = c.tick || 0;
   }
   if (typeof StageBridge !== 'undefined') {
-    StageBridge.pops.push({ text: `⚡瞬发:${sk.name}`, x: StageBridge.liveHeroPos?.x || 2.2, lane: 0, color: '#fde047', ttl: 16 });
+    StageBridge.pops.push({ text: `⚡瞬发:${sk.name}`, x: StageBridge.liveHeroPos?.x || 2.2, lane: 0, color: '#fde047', ttl: 18 });
   }
   return true;
 }

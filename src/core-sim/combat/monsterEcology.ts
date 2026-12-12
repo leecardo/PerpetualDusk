@@ -163,7 +163,7 @@ export const MonsterEcologyRuntime: any = {
             let d = Math.max(1, dots[dKey] || 3);
             // 撕裂流血在角色高速冲刺/施法中额外加剧 20%
             if (kind === 'bleed' && isHero && unit.state === 'casting') d = Math.round(d * 1.20);
-            // 还原暗黑2剧毒铁律：毒素持续伤害最低将生命扣至 1 点，而流血与烈焰灼烧可直接致死（先过吸收护盾）
+            // 承袭经典剧毒铁律：毒素持续伤害最低将生命扣至 1 点，而流血与烈焰灼烧可直接致死（先过吸收护盾）
             if (isHero && (unit.absorbShield || 0) > 0) {
               const ab = Math.min(unit.absorbShield, d);
               unit.absorbShield -= ab;
@@ -372,7 +372,7 @@ export function spawnWaveForCurrentNode(customPhantom = null) {
     1: '痛苦女王·安达利尔',
     2: '痛苦之王·督瑞尔',
     3: '憎恨之王·墨菲斯托',
-    4: '恐惧之王·迪亚波罗',
+    4: '深渊之主·恐惧魔君',
     5: '毁灭之王·巴尔'
   };
   const curAct = node.act || 5;
@@ -545,7 +545,7 @@ export const Stage7Runtime: any = {
     }
   },
 
-  // 严格执行暗黑2原版【最多双免疫硬上限法则】
+  // 严格执行经典硬核法则【最多双免疫硬上限法则】
   applyDualImmunityCap(resProfile, addMap) {
     let cappedThird = false;
     for (const k of ['phys', 'light', 'fire', 'cold']) {
@@ -746,7 +746,7 @@ export const Stage7Runtime: any = {
   },
 
   onEnemyKilled(enemy, node) {
-    // 1. 仅限【地狱难度 Hell】常规远征精英/首领掉落红门三把钥匙 + 累积地表暗黑世界事件进度（保护普通/噩梦开荒不被 Lv.99 地表暗黑乱入秒杀！）
+    // 1. 仅限【地狱难度 Hell】常规远征精英/首领掉落红门三把钥匙 + 累积地表魔君世界事件进度（保护普通/噩梦开荒不被 Lv.99 地表魔君乱入秒杀！）
     const diffAllowUbers = getActiveDifficultySpec().allowUberKeys;
     if (diffAllowUbers && !enemy.isUber && (enemy.isElite || enemy.isBoss)) {
       const depth = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
@@ -778,9 +778,9 @@ export const Stage7Runtime: any = {
           pushLog(`💀【绝望深渊 III 信物】斩获【绝望死神印记 ×1】（当前持有 ${this.despairSigils} 枚 · 可开启巅峰死神马萨伊尔挑战）！`, 'text-cyan-300 font-bold');
         }
       }
-      // v69 彻底根除挂机自动刷出地表暗黑与毁灭小护身符泛滥：
+      // v69 彻底根除挂机自动刷出地表魔君与毁灭小护身符泛滥：
       // 1) 仅地狱 mLvl>=85 精英/首领极低速积累裂隙共鸣（+0.006%/精英、+0.045%/首领，约16小时地狱挂机满一次，已持有毁灭时再×0.25）；
-      // 2) 共鸣满 100% 严禁在挂机中自动乱入刷出地表暗黑！必须由玩家在【工坊→终局红门】主动献祭仪式或售出【乔丹之石】召唤！
+      // 2) 共鸣满 100% 严禁在挂机中自动乱入刷出地表魔君！必须由玩家在【工坊→终局红门】主动献祭仪式或售出【乔丹之石】召唤！
       if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 85 && this.worldEventPct < 100) {
         const ownsAnniAlready = (this.dcloneSlain || 0) > 0 || (
           typeof Stage6Runtime !== 'undefined' && typeof Stage6Runtime.ownsAnyAnnihilus === 'function'
@@ -791,15 +791,15 @@ export const Stage7Runtime: any = {
         const prevPct = this.worldEventPct;
         this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 1000) / 1000);
         if (this.worldEventPct >= 100 && prevPct < 100) {
-          pushLog('🔥【乔丹裂隙共鸣已满 100%】不会打断当前挂机！可随时前往【工坊 → 第7页：终局红门】投入 5 枚世界石碎片举行地表暗黑召唤仪式！', 'text-purple-300 font-bold');
-          showToast('乔丹裂隙共鸣满 100%！可在工坊终局红门页手动开启地表暗黑仪式', 'gold');
+          pushLog('🔥【乔丹裂隙共鸣已满 100%】不会打断当前挂机！可随时前往【工坊 → 第7页：终局红门】投入 5 枚世界石碎片举行地表魔君召唤仪式！', 'text-purple-300 font-bold');
+          showToast('乔丹裂隙共鸣满 100%！可在工坊终局红门页手动开启地表魔君仪式', 'gold');
         }
       }
     }
 
     // 2. 次级红门魔神器官掉落
     if (enemy.dropsOrgan) {
-      const names = { horn: '暗黑破坏神之角', eye: '巴尔之眼', brain: '墨菲斯托之脑' };
+      const names = { horn: '恐惧魔君之角', eye: '巴尔之眼', brain: '墨菲斯托之脑' };
       this.organs[enemy.dropsOrgan] += 1;
       this.activeSpecialEncounter = null;
       SoundFx.uniqueDrop();
@@ -807,7 +807,7 @@ export const Stage7Runtime: any = {
       showToast(`成功夺取魔神器官：【${names[enemy.dropsOrgan]}】！`, 'gold');
     }
 
-    // 3. 地表超级暗黑破坏神结算：首杀或献祭真【乔丹之石】100%必掉毁灭小符；常规碎片/共鸣复刷为 28% 稀有掉率（未出毁灭时奖励永恒余烬+2）
+    // 3. 地表裂隙魔君破坏神结算：首杀或献祭真【乔丹之石】100%必掉毁灭小符；常规碎片/共鸣复刷为 28% 稀有掉率（未出毁灭时奖励永恒余烬+2）
     if (enemy.bossId === 'uber_diablo_clone') {
       const isFirstOrSoj = (this.dcloneSlain || 0) === 0 || Boolean(this._dcloneGuaranteedAnni);
       this.dcloneSlain += 1;
@@ -818,8 +818,8 @@ export const Stage7Runtime: any = {
       } else {
         Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + 2;
         SoundFx.uniqueDrop();
-        pushLog('【地表超级暗黑伏诛】本次裂隙投影未凝结出毁灭小护身符（复刷掉率 28%，献祭乔丹之石为 100%），额外斩获【永恒余烬 ×2】！', 'text-purple-300 font-bold');
-        showToast('击败地表超级暗黑！获得【永恒余烬 ×2】（复刷毁灭掉率 28%）', 'info');
+        pushLog('【地表裂隙魔君伏诛】本次裂隙投影未凝结出毁灭小护身符（复刷掉率 28%，献祭乔丹之石为 100%），额外斩获【永恒余烬 ×2】！', 'text-purple-300 font-bold');
+        showToast('击败地表裂隙魔君！获得【永恒余烬 ×2】（复刷毁灭掉率 28%）', 'info');
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
         renderAll();
       }
@@ -855,7 +855,7 @@ export const Stage7Runtime: any = {
           1: ['twisted', '扭曲精华 (安达利尔·蓝)'],
           2: ['charged', '充能精华 (督瑞尔·黄)'],
           3: ['charged', '充能精华 (墨菲斯托·黄)'],
-          4: ['burning', '燃烧精华 (迪亚波罗·红)'],
+          4: ['burning', '燃烧精华 (恐惧魔君·红)'],
           5: ['festering', '腐败精华 (巴尔·绿)']
         };
         const [eKey, eName] = essMap[actId] || essMap[5];
@@ -982,7 +982,7 @@ export const Stage7Runtime: any = {
   cubeTokenOfAbsolution() {
     const es = this.essences || { twisted: 0, charged: 0, burning: 0, festering: 0 };
     if ((es.twisted || 0) < 1 || (es.charged || 0) < 1 || (es.burning || 0) < 1 || (es.festering || 0) < 1) {
-      showToast('四色精华不足：需集齐地狱【扭曲(安姐) + 充能(墨菲) + 燃烧(暗黑) + 腐败(巴尔)】精华各 1 枚！', 'warn');
+      showToast('四色精华不足：需集齐地狱【扭曲(安姐) + 充能(墨菲) + 燃烧(恐惧) + 腐败(巴尔)】精华各 1 枚！', 'warn');
       return false;
     }
     this.essences.twisted -= 1;
@@ -1066,7 +1066,7 @@ export const Stage7Runtime: any = {
 
   openUberTristramPortal() {
     if (this.organs.horn < 1 || this.organs.eye < 1 || this.organs.brain < 1) {
-      showToast('魔神器官不足：需集齐【暗黑之角 + 巴尔之眼 + 墨菲斯托之脑】各 1 件！', 'error');
+      showToast('魔神器官不足：需集齐【恐惧之角 + 巴尔之眼 + 墨菲斯托之脑】各 1 件！', 'error');
       return;
     }
     this.organs.horn -= 1;
@@ -1103,7 +1103,7 @@ export const Stage7Runtime: any = {
       {
         uid: uid('uber_diablo'),
         bossId: 'uber_diablo_pandemonium',
-        name: '混沌超级暗黑破坏神 [地狱烈焰红电]',
+        name: '混沌裂隙恐惧魔君 [深渊烈焰红电]',
         atkElem: 'fire',
         resProfile: { phys: 50, light: 75, fire: 110, cold: 75, magic: 65 },
         isBoss: true, isElite: true, isUber: true, lvl: 110,
@@ -1116,7 +1116,7 @@ export const Stage7Runtime: any = {
     StageBridge.breakFlashFrames = 26;
     SoundFx.corruptSlam(false);
     if (typeof StageBridge !== 'undefined' && StageBridge.playNarrativeScroll) StageBridge.playNarrativeScroll('终局红门 · 混沌崔斯特瑞姆', '三魔神器官在烈焰中熔合，焦黑的崔斯特瑞姆废墟上空降下审判雷暴！');
-    pushLog('【终局红门开启】混沌崔斯特瑞姆降临！超级墨菲斯托 (Lv.20信念 -125%抗)、超级巴尔、超级暗黑同屏现身！', 'text-rose-400 font-bold');
+    pushLog('【终局红门开启】混沌崔斯特瑞姆降临！超级墨菲斯托 (Lv.20信念 -125%抗)、超级巴尔、裂隙魔君同屏现身！', 'text-rose-400 font-bold');
     showToast('混沌崔斯特瑞姆终极红门开启！击败三魔神必掉 1×2 地狱火炬！', 'gold');
     switchMainTab('battle');
   },
@@ -1140,11 +1140,11 @@ export const Stage7Runtime: any = {
     }
     this._dcloneGuaranteedAnni = Boolean(fromSojSacrifice);
     this.worldEventPct = 0;
-    this.activeSpecialEncounter = { kind: 'world_dclone', title: '世界事件 · 地表超级暗黑降临' };
+    this.activeSpecialEncounter = { kind: 'world_dclone', title: '世界事件 · 地表裂隙魔君降临' };
     Game.combat.enemies = [{
       uid: uid('dclone'),
       bossId: 'uber_diablo_clone',
-      name: '地表超级暗黑破坏神 (Diablo Clone · 四抗95%)',
+      name: '地表裂隙恐惧魔君 (World Event · 四抗95%)',
       atkElem: 'fire',
       resProfile: { phys: 50, light: 95, fire: 95, cold: 95, magic: 50 },
       isBoss: true, isElite: true, isUber: true, lvl: 110,
@@ -1155,8 +1155,8 @@ export const Stage7Runtime: any = {
     }];
     StageBridge.breakFlashFrames = 24;
     SoundFx.uniqueDrop();
-    pushLog('【世界事件广播】大地震颤——“暗黑破坏神出现在地表上了！(Diablo Walks the Earth!)”', 'text-amber-300 font-bold');
-    showToast('暗黑破坏神出现在地表上了！击败他必掉唯一 1×1【毁灭小护身符】！', 'gold');
+    pushLog('【世界事件广播】大地震颤——“深渊恐惧魔君降临地表了！”', 'text-amber-300 font-bold');
+    showToast('深渊恐惧魔君降临地表了！击败他必掉唯一 1×1【毁灭小护身符】！', 'gold');
     if (manualCost) switchMainTab('battle');
     else renderAll();
   },
@@ -1213,7 +1213,7 @@ export const Stage7Runtime: any = {
       color: 'bg-purple-950/95 border-purple-400 text-purple-200',
       uniqueGroup: 'anni',
       stats: { allSkills: 1, allRes: res, life: attr * 2, mf },
-      desc: `1×1 唯一地表暗黑小符：+1 所有技能，+${attr} 全属性，+${res}% 全抗，+${mf}% MF`
+      desc: `1×1 唯一地表魔君小符：+1 所有技能，+${attr} 全属性，+${res}% 全抗，+${mf}% MF`
     };
     this.lastDroppedAnni = anni;
     Stage6Runtime.reserveCharms.unshift(anni);
@@ -1223,15 +1223,15 @@ export const Stage7Runtime: any = {
       getUiHooks().triggerT0DropCeremony({
         tier: 'unique',
         title: anni.name,
-        subTag: isPerf ? '地表超级暗黑 ★20/20/10 完美满变毁灭' : '世界事件 · 唯一地表暗黑圣物小符',
+        subTag: isPerf ? '地表裂隙魔君 ★20/20/10 完美满变毁灭' : '世界事件 · 唯一地表魔君圣物小符',
         itemUid: null
       });
     }
     if (typeof StageBridge !== 'undefined') {
       StageBridge.spawnLootBeam({ tier: 'unique', isT0: true, label: anni.name, subTag: isPerf ? '★20/20/10毁灭' : '★T0毁灭小符', itemUid: null });
     }
-    pushLog(`【地表超级暗黑讨伐成功】掉落唯一暗金小符【${anni.name}】！已存入 10×4 备用护身符匣！`, 'q-fused font-bold');
-    showToast(`击败地表超级暗黑！获得【${anni.name}】！`, 'gold');
+    pushLog(`【地表裂隙魔君讨伐成功】掉落唯一暗金小符【${anni.name}】！已存入 10×4 备用护身符匣！`, 'q-fused font-bold');
+    showToast(`击败地表裂隙魔君！获得【${anni.name}】！`, 'gold');
     if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },

@@ -20,7 +20,7 @@ import {
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
   Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
   buildDefaultGambitsForMastery, getEligibleEliteUpgradeBaseId,
-  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid, queueManualHeroSkill, triggerTacticalManeuver
+  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid, queueManualHeroSkill, triggerTacticalManeuver, applyGambitPresetMode
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -188,19 +188,34 @@ export function bindAllEvents() {
 
   const tacSkillStripEl = document.getElementById('tacticalActiveSkillStrip');
   if (tacSkillStripEl) {
-    tacSkillStripEl.addEventListener('click', (e: any) => {
-      const skBtn = (e.target as HTMLElement).closest('[data-manual-skill]');
+    let lastTacPointerTs = 0;
+    const handleTacAction = (e: Event, isPointerDown: boolean) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      const skBtn = target.closest('[data-manual-skill]');
+      const dashBtn = target.closest('[data-tactical-dash]');
+      if (!skBtn && !dashBtn) return;
+      const now = Date.now();
+      if (!isPointerDown && now - lastTacPointerTs < 320) return;
+      if (isPointerDown) {
+        lastTacPointerTs = now;
+        e.preventDefault();
+      }
       if (skBtn) {
         const skKind = skBtn.getAttribute('data-manual-skill');
-        if (skKind) { queueManualHeroSkill(skKind); renderBattleDynamic(); }
+        if (skKind) {
+          queueManualHeroSkill(skKind);
+          renderBattleDynamic();
+        }
         return;
       }
-      const dashBtn = (e.target as HTMLElement).closest('[data-tactical-dash]');
       if (dashBtn) {
         triggerTacticalManeuver();
         renderBattleDynamic();
       }
-    });
+    };
+    tacSkillStripEl.addEventListener('pointerdown', (e: Event) => handleTacAction(e, true));
+    tacSkillStripEl.addEventListener('click', (e: Event) => handleTacAction(e, false));
   }
   document.getElementById('btnDrinkRejuv').addEventListener('click', () => { drinkBeltPotion('hero', 'rejuv'); renderBattleDynamic(); });
   document.getElementById('btnDrinkHeal').addEventListener('click', () => { drinkBeltPotion('hero', 'heal'); renderBattleDynamic(); });
@@ -341,7 +356,7 @@ export function bindAllEvents() {
       const idx = RUNES.findIndex(r => r.id === rid);
       if (idx < 0) return;
       if (idx + 1 >= RUNES.length) {
-        showToast('33# 萨德 (Zod) 已是暗黑2最高阶永恒符文，无法继续向上合成', 'info');
+        showToast('33# 萨德 (Zod) 已是最高阶永恒符文，无法继续向上合成', 'info');
         return;
       }
       const need = RUNES[idx].order >= 21 ? 2 : 3;
@@ -543,7 +558,7 @@ export function bindAllEvents() {
         renderAll();
       } else if (act === 'sell_soj_dclone' && loc !== 'equipped') {
         if (item.locked) {
-          showToast('该乔丹之石已开启【🔒圣物锁】保护！如需献祭召唤地表暗黑，请先解除锁定', 'warn');
+          showToast('该乔丹之石已开启【🔒圣物锁】保护！如需献祭召唤地表魔君，请先解除锁定', 'warn');
           return;
         }
         if (loc === 'bag') Game.bag.splice(idx, 1);
@@ -793,32 +808,13 @@ export function bindAllEvents() {
   const gambitPresetGrp = document.getElementById('gambitPresetBtnGroup');
   if (gambitPresetGrp) {
     gambitPresetGrp.addEventListener('click', e => {
-      const pBtn = (e.target as HTMLElement).closest('[data-gambit-preset]');
+      const pBtn = (e.target as HTMLElement)?.closest('[data-gambit-preset]');
       if (!pBtn) return;
-      const preset = pBtn.getAttribute('data-gambit-preset');
-      const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-      const pri = sl ? sl.primaryMastery : 'storm_sorcery';
-      const baseChain = buildDefaultGambitsForMastery(pri, preset === 'survival');
-      for (const g of baseChain) {
-        if (preset === 'speed') {
-          if (g.kind === 'evacuate') { g.enabled = false; g.threshold = 15; }
-          else if (g.kind === 'self_heal') g.threshold = 35;
-          else if (g.kind === 'merc_leash') g.threshold = 28;
-        } else if (preset === 'survival') {
-          if (g.kind === 'evacuate') { g.enabled = true; g.threshold = 32; }
-          else if (g.kind === 'self_heal') g.threshold = 65;
-          else if (g.kind === 'merc_leash') { g.enabled = true; g.threshold = 50; }
-          else if (g.kind === 'anti_affix_ward') { g.enabled = true; g.threshold = 75; }
-        }
-      }
-      Game.gambits = baseChain;
-      if (sl) sl.gambits = JSON.parse(JSON.stringify(Game.gambits));
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-      gambitPresetGrp.querySelectorAll('[data-gambit-preset]').forEach(b => {
-        b.className = b === pBtn ? 'ruin-btn-ember px-2 py-0.5 text-[11px]' : 'ruin-btn px-2 py-0.5 text-[11px]';
-      });
-      const labelMap = { speed: '⚡ 速刷清场', balanced: '⚖ 均衡推进', survival: '🛡 稳健保命' };
-      showToast(`已切换 Gambit 战术预设为【${labelMap[preset] || preset}】！`, 'gold');
+      const rawPreset = pBtn.getAttribute('data-gambit-preset') || 'balanced';
+      const preset = (rawPreset === 'speed' || rawPreset === 'survival') ? rawPreset : 'balanced';
+      const spec = applyGambitPresetMode(preset);
+      showToast(`已切换 Gambit 战术 AI 为【${spec.label}】(${spec.shortBadge})！`, 'gold');
+      pushLog(`⚙ Gambit 战术姿态切换 → 【${spec.label}】：${spec.desc}`, 'text-amber-200 font-semibold');
       renderGambitAndAtlasView();
     });
   }
@@ -1029,13 +1025,8 @@ export function bindAllEvents() {
   const btnResetGambits = document.getElementById('btnResetGambitsDefault');
   if (btnResetGambits) {
     btnResetGambits.addEventListener('click', () => {
-      const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-      const pri = sl ? sl.primaryMastery : 'storm_sorcery';
-      const isHc = sl ? sl.realm === 'hardcore' : false;
-      Game.gambits = buildDefaultGambitsForMastery(pri, isHc);
-      if (sl) sl.gambits = JSON.parse(JSON.stringify(Game.gambits));
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-      showToast('已恢复当前主专精推荐 Gambit 战术链顺序与阈值！', 'gold');
+      applyGambitPresetMode('balanced');
+      showToast('已恢复当前主专精推荐 Gambit 战术链与【⚖ 均衡推进】姿态！', 'gold');
       renderGambitAndAtlasView();
     });
   }
@@ -1103,7 +1094,7 @@ export function bindAllEvents() {
   document.getElementById('btnExportBuildCode').addEventListener('click', () => exportCurrentBuildCode());
   document.getElementById('btnLoadPresetBuildCode').addEventListener('click', () => {
     const preset = { v: 1, name: '200FCR极限新星女巫·阿卡拉之怒', lvl: 96, fcr: 200, sk: 22, pierce: 55, hp: 2100 };
-    document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value = 'D2R-IDLE-' + btoa(encodeURIComponent(JSON.stringify(preset)));
+    document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value = 'PD-BUILD-' + btoa(encodeURIComponent(JSON.stringify(preset)));
     showToast('已填入满配新星女巫构建码，点击下方按钮即可召唤切磋！', 'info');
   });
   document.getElementById('btnChallengeBuildCode').addEventListener('click', () => {

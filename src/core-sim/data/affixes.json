@@ -53,7 +53,7 @@
     "proc_frozen_orb_on_hit": "% 击中迸发【极寒冰封球】漫天冰刺",
     "proc_frozen_orb_on_cast": "% 施法/攻击迸发【极寒冰封球】冰刺弹幕",
     "proc_meteor_on_cast": "% 施法/攻击召唤【九天陨石火雨】轰炸",
-    "proc_firestorm_on_hit": "% 命中倾泻【迪亚波罗地狱火风暴】",
+    "proc_firestorm_on_hit": "% 命中倾泻【深渊地狱火风暴】",
     "proc_chain_lightning_on_hit": "% 击中迸发【高压连锁闪电】多段电弧",
     "proc_chain_lightning_on_kill": "% 击杀引爆【雷霆风暴链】清扫残敌",
     "proc_poison_nova_on_kill": "% 击杀爆发【蚀骨剧毒新星】全场漫延",
@@ -141,8 +141,8 @@
       "mods": [
         [
           "enhanced_damage_pct",
-          45,
-          95
+          20,
+          48
         ]
       ]
     },
@@ -194,7 +194,7 @@
       "slot": "prefix",
       "name": "微光抗魔之",
       "group": "res",
-      "alvl": 1,
+      "alvl": 12,
       "sub": [
         "circlet",
         "shield",
@@ -213,8 +213,8 @@
       "mods": [
         [
           "all_resistances",
-          8,
-          14
+          5,
+          11
         ]
       ]
     },
@@ -475,8 +475,8 @@
       "mods": [
         [
           "enhanced_defense_pct",
-          45,
-          95
+          20,
+          48
         ]
       ]
     },
@@ -585,7 +585,7 @@
       "slot": "suffix",
       "name": "迅捷拉弓",
       "group": "ias",
-      "alvl": 1,
+      "alvl": 6,
       "sub": [
         "bow",
         "quiver",
@@ -600,8 +600,8 @@
       "mods": [
         [
           "increased_attack_speed",
-          15,
-          22
+          10,
+          15
         ]
       ]
     },
@@ -836,8 +836,8 @@
       "mods": [
         [
           "max_life",
-          24,
-          48
+          12,
+          28
         ]
       ]
     },
@@ -915,7 +915,7 @@
       "slot": "suffix",
       "name": "泰山平衡",
       "group": "fhr",
-      "alvl": 1,
+      "alvl": 4,
       "sub": [
         "body_armor",
         "helm",
@@ -931,8 +931,8 @@
       "mods": [
         [
           "faster_hit_recovery",
-          17,
-          28
+          10,
+          17
         ]
       ]
     },
@@ -1986,7 +1986,7 @@
       "act": 4,
       "depth": 12,
       "type": "boss",
-      "name": "混沌避难所 · 迪亚波罗",
+      "name": "混沌圣殿 · 恐惧魔君",
       "tag": "TC87暗金 / 燃烧精华",
       "mod": "五封印核心圣殿 · 高阶暗金绿装 · 地狱产燃烧精华"
     },

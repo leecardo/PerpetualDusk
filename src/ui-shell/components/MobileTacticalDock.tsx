@@ -30,7 +30,7 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
         <span className="gothic-title font-bold text-amber-200">哥特程序化 Web Audio 调音与试听台</span>
         <label className="flex items-center gap-1.5 text-[11px] text-rose-200 cursor-pointer">
           <input id="chkAmbientDrone" type="checkbox" className="rounded bg-stone-950 border-stone-600" />
-          <span>红门低频暗黑环境脉动 (-28dB)</span>
+          <span>裂隙低频深渊环境脉动 (-28dB)</span>
         </label>
       </div>
       <div className="flex items-center gap-2 text-[11px] mono-num">
