@@ -55,6 +55,7 @@ const headlessStageState: any = {
   playNarrativeScroll(_title: string, _line: string) {},
   triggerShockwave(_sx: number, _sy: number, _w: number, _h: number, _str?: number) {},
   triggerImpactShake(_frames?: number, _amp?: number) {},
+  triggerBreakpointAscensionFx(_title: string, _sub?: string) {},
   resizeCanvas() {},
 };
 

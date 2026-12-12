@@ -482,3 +482,109 @@ export function getKeystoneInfo(pri, sec) {
   return { ...base, dualTitle: getDualClassTitle(pri, sec) };
 }
 
+
+
+// =========================================================================
+// v69 600小时（60天×10h/天）圣杯长线稀有度金字塔与核心构建装备分级权重
+// =========================================================================
+export const T0_MYTHIC_GRAIL_UNIQUE_IDS = new Set<string>([
+  'uniq_tyrael',
+  'uniq_griffon',
+  'uniq_deaths_fathom',
+  'uniq_deaths_web',
+  'uniq_windforce',
+  'uniq_coa',
+  'uniq_azurewrath_sanctuary',
+  'uniq_doom_repeater'
+]);
+
+export const T1_CORE_BUILD_UNIQUE_IDS = new Set<string>([
+  'uniq_royal_grandeur',
+  'uniq_soj',
+  'uniq_maras',
+  'uniq_arachnid',
+  'uniq_shako',
+  'uniq_hoz',
+  'uniq_highlord',
+  'uniq_titans_revenge',
+  'uniq_chillstrife_blade',
+  'uniq_venomlash_talon',
+  'uniq_oathfire_greatsword',
+  'uniq_ultos_stormmaul',
+  'uniq_dagallon_purifier',
+  'uniq_thornwall_bastion',
+  'uniq_bloodsigil_codex',
+  'uniq_inarius_band',
+  'uniq_twin_dusk_ring'
+]);
+
+export const T1_CORE_SET_ITEM_IDS = new Set<string>([
+  'set_tal_armor',
+  'set_tal_amulet',
+  'set_ik_armor',
+  'set_gris_weapon',
+  'set_gris_shield',
+  'set_nat_claw',
+  'set_trang_armor',
+  'set_kulle_robe',
+  'set_inf_blade',
+  'set_warder_halberd',
+  'set_purifier_xbow1',
+  'set_cab_wand',
+  'set_warlord_shield'
+]);
+
+export function getUniqueGrailRarityTier(u: any): { tier: 'T0' | 'T1' | 'T2' | 'T3'; weight: number; gate: number; badge: string } {
+  if (!u) return { tier: 'T3', weight: 1.0, gate: 1.0, badge: 'T3常规' };
+  if (T0_MYTHIC_GRAIL_UNIQUE_IDS.has(u.id)) {
+    return { tier: 'T0', weight: 0.065, gate: 0.15, badge: '★T0太古圣杯神物' };
+  }
+  if (T1_CORE_BUILD_UNIQUE_IDS.has(u.id)) {
+    return { tier: 'T1', weight: 0.14, gate: 0.30, badge: '◆T1流派核心引擎' };
+  }
+  if ((u.qlvl || 30) >= 68) {
+    return { tier: 'T2', weight: 0.45, gate: 0.72, badge: '◇T2高阶菁英暗金' };
+  }
+  return { tier: 'T3', weight: 1.0, gate: 1.0, badge: 'T3传世暗金' };
+}
+
+export function getSetGrailRarityTier(si: any): { tier: 'T1' | 'T2'; weight: number; gate: number; badge: string } {
+  if (si && T1_CORE_SET_ITEM_IDS.has(si.id)) {
+    return { tier: 'T1', weight: 0.18, gate: 0.32, badge: '◆T1套装核心重器' };
+  }
+  return { tier: 'T2', weight: 1.0, gate: 1.0, badge: 'T2套装部件' };
+}
+
+export function rollWeightedUniqueFromPool(pool: any[]) {
+  if (!Array.isArray(pool) || pool.length === 0) return null;
+  if (pool.length === 1) return pool[0];
+  let sum = 0;
+  const ws = pool.map(u => {
+    const w = getUniqueGrailRarityTier(u).weight;
+    sum += w;
+    return w;
+  });
+  let r = Math.random() * sum;
+  for (let i = 0; i < pool.length; i++) {
+    if (r < ws[i]) return pool[i];
+    r -= ws[i];
+  }
+  return pool[0];
+}
+
+export function rollWeightedSetFromPool(pool: any[]) {
+  if (!Array.isArray(pool) || pool.length === 0) return null;
+  if (pool.length === 1) return pool[0];
+  let sum = 0;
+  const ws = pool.map(s => {
+    const w = getSetGrailRarityTier(s).weight;
+    sum += w;
+    return w;
+  });
+  let r = Math.random() * sum;
+  for (let i = 0; i < pool.length; i++) {
+    if (r < ws[i]) return pool[i];
+    r -= ws[i];
+  }
+  return pool[0];
+}

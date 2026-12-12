@@ -512,7 +512,8 @@ export const Stage7Runtime: any = {
   absolutionTokens: 0,
   cowsCleared: 0,
   openedMiniPortals: [],
-  worldEventPct: 15,
+  worldEventPct: 0,
+  _dcloneGuaranteedAnni: false,
   ubersSlain: 0,
   dcloneSlain: 0,
   despairSigils: 0,
@@ -770,21 +771,21 @@ export const Stage7Runtime: any = {
           pushLog(`💀【绝望深渊 III 信物】斩获【绝望死神印记 ×1】（当前持有 ${this.despairSigils} 枚 · 可开启巅峰死神马萨伊尔挑战）！`, 'text-cyan-300 font-bold');
         }
       }
-      // v68 校准世界事件【地表超级暗黑】累积节奏（杜绝每25秒刷屏爆毁灭小符！仅 mLvl>=80 慢速积累，已持有毁灭小符时自动满槽待命不强行打断巡航）
-      if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 80 && this.worldEventPct < 100) {
-        const ownsAnniAlready = typeof Stage6Runtime !== 'undefined' && typeof Stage6Runtime.ownsAnyAnnihilus === 'function'
-          ? Stage6Runtime.ownsAnyAnnihilus()
-          : false;
-        const rawGain = (enemy.isBoss ? 2.2 : 0.45) * (ownsAnniAlready ? 0.35 : 1.0);
+      // v69 彻底根除挂机自动刷出地表暗黑与毁灭小护身符泛滥：
+      // 1) 仅地狱 mLvl>=85 精英/首领极低速积累裂隙共鸣（+0.006%/精英、+0.045%/首领，约16小时地狱挂机满一次，已持有毁灭时再×0.25）；
+      // 2) 共鸣满 100% 严禁在挂机中自动乱入刷出地表暗黑！必须由玩家在【工坊→终局红门】主动献祭仪式或售出【乔丹之石】召唤！
+      if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 85 && this.worldEventPct < 100) {
+        const ownsAnniAlready = (this.dcloneSlain || 0) > 0 || (
+          typeof Stage6Runtime !== 'undefined' && typeof Stage6Runtime.ownsAnyAnnihilus === 'function'
+            ? Stage6Runtime.ownsAnyAnnihilus()
+            : false
+        );
+        const rawGain = (enemy.isBoss ? 0.045 : 0.006) * (ownsAnniAlready ? 0.25 : 1.0);
         const prevPct = this.worldEventPct;
-        this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 100) / 100);
+        this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 1000) / 1000);
         if (this.worldEventPct >= 100 && prevPct < 100) {
-          if (!ownsAnniAlready) {
-            this.triggerWorldEventDiabloClone(false);
-          } else {
-            pushLog('🔥【世界事件共鸣满溢 100%】可随时前往【工坊 → 终局红门】免世界石碎片召唤地表超级暗黑！', 'text-purple-300 font-bold');
-            showToast('乔丹裂隙共鸣已达 100%！可在工坊红门页免碎片召唤地表暗黑', 'gold');
-          }
+          pushLog('🔥【乔丹裂隙共鸣已满 100%】不会打断当前挂机！可随时前往【工坊 → 第7页：终局红门】投入 5 枚世界石碎片举行地表暗黑召唤仪式！', 'text-purple-300 font-bold');
+          showToast('乔丹裂隙共鸣满 100%！可在工坊终局红门页手动开启地表暗黑仪式', 'gold');
         }
       }
     }
@@ -799,11 +800,22 @@ export const Stage7Runtime: any = {
       showToast(`成功夺取魔神器官：【${names[enemy.dropsOrgan]}】！`, 'gold');
     }
 
-    // 3. 地表超级暗黑破坏神必掉 1×1 毁灭小护身符 (Annihilus)
+    // 3. 地表超级暗黑破坏神结算：首杀或献祭真【乔丹之石】100%必掉毁灭小符；常规碎片/共鸣复刷为 28% 稀有掉率（未出毁灭时奖励永恒余烬+2）
     if (enemy.bossId === 'uber_diablo_clone') {
+      const isFirstOrSoj = (this.dcloneSlain || 0) === 0 || Boolean(this._dcloneGuaranteedAnni);
       this.dcloneSlain += 1;
+      this._dcloneGuaranteedAnni = false;
       this.activeSpecialEncounter = null;
-      this.awardRolledAnnihilus();
+      if (isFirstOrSoj || Math.random() < 0.28) {
+        this.awardRolledAnnihilus();
+      } else {
+        Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + 2;
+        SoundFx.uniqueDrop();
+        pushLog('【地表超级暗黑伏诛】本次裂隙投影未凝结出毁灭小护身符（复刷掉率 28%，献祭乔丹之石为 100%），额外斩获【永恒余烬 ×2】！', 'text-purple-300 font-bold');
+        showToast('击败地表超级暗黑！获得【永恒余烬 ×2】（复刷毁灭掉率 28%）', 'info');
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        renderAll();
+      }
     }
 
     // 4. 混沌崔斯特瑞姆三魔神全部阵亡时必掉 1×2 地狱火炬 (Hellfire Torch)
@@ -1102,18 +1114,24 @@ export const Stage7Runtime: any = {
     switchMainTab('battle');
   },
 
-  triggerWorldEventDiabloClone(manualCost = false) {
-    if (manualCost) {
+  triggerWorldEventDiabloClone(manualCost = false, fromSojSacrifice = false) {
+    if (manualCost && !fromSojSacrifice) {
       if ((this.worldEventPct || 0) >= 100) {
-        // 共鸣已满 100% 时免费直接召唤
-      } else {
-        if ((Game.drawer.materials.worldstone_shard || 0) < 2) {
-          showToast('需要共鸣满 100% 或献祭 2 枚【世界之石碎片】才能敲响地表暗黑世界事件！', 'error');
+        if ((Game.drawer.materials.worldstone_shard || 0) < 5) {
+          showToast('裂隙共鸣虽已满 100%，仍需献祭 5 枚【世界之石碎片】作为降临锚点！', 'error');
           return;
         }
-        Game.drawer.materials.worldstone_shard -= 2;
+        Game.drawer.materials.worldstone_shard -= 5;
+      } else {
+        if ((Game.drawer.materials.worldstone_shard || 0) < 16 || (Game.drawer.materials.eternal_ember || 0) < 3) {
+          showToast('共鸣未满 100% 时强行召唤需献祭 16 枚【世界之石碎片】+ 3 枚【永恒余烬】（或直接售出 1 枚乔丹之石）！', 'error');
+          return;
+        }
+        Game.drawer.materials.worldstone_shard -= 16;
+        Game.drawer.materials.eternal_ember -= 3;
       }
     }
+    this._dcloneGuaranteedAnni = Boolean(fromSojSacrifice);
     this.worldEventPct = 0;
     this.activeSpecialEncounter = { kind: 'world_dclone', title: '世界事件 · 地表超级暗黑降临' };
     Game.combat.enemies = [{

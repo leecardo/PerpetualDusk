@@ -462,7 +462,7 @@
   {
     "id": "rune_24_ist",
     "order": 24,
-    "dropWeight": 0.34,
+    "dropWeight": 0.22,
     "name": "24# 伊司特 (Ist)",
     "eff": {
       "weapon": [
@@ -482,7 +482,7 @@
   {
     "id": "rune_25_gul",
     "order": 25,
-    "dropWeight": 0.21,
+    "dropWeight": 0.12,
     "name": "25# 古尔 (Gul)",
     "eff": {
       "weapon": [
@@ -502,7 +502,7 @@
   {
     "id": "rune_26_vex",
     "order": 26,
-    "dropWeight": 0.12,
+    "dropWeight": 0.055,
     "name": "26# 伐克斯 (Vex)",
     "eff": {
       "weapon": [
@@ -522,7 +522,7 @@
   {
     "id": "rune_27_ohm",
     "order": 27,
-    "dropWeight": 0.075,
+    "dropWeight": 0.032,
     "name": "27# 欧姆 (Ohm)",
     "eff": {
       "weapon": [
@@ -542,7 +542,7 @@
   {
     "id": "rune_28_lo",
     "order": 28,
-    "dropWeight": 0.048,
+    "dropWeight": 0.018,
     "name": "28# 罗 (Lo)",
     "eff": {
       "weapon": [
@@ -562,7 +562,7 @@
   {
     "id": "rune_29_sur",
     "order": 29,
-    "dropWeight": 0.065,
+    "dropWeight": 0.014,
     "name": "29# 瑟 (Sur·2合1升贝)",
     "eff": {
       "weapon": [
@@ -582,7 +582,7 @@
   {
     "id": "rune_30_ber",
     "order": 30,
-    "dropWeight": 0.018,
+    "dropWeight": 0.0062,
     "name": "30# 贝 (Ber)",
     "eff": {
       "weapon": [
@@ -602,7 +602,7 @@
   {
     "id": "rune_31_jah",
     "order": 31,
-    "dropWeight": 0.014,
+    "dropWeight": 0.0045,
     "name": "31# 乔 (Jah)",
     "eff": {
       "weapon": [
@@ -622,7 +622,7 @@
   {
     "id": "rune_32_cham",
     "order": 32,
-    "dropWeight": 0.008,
+    "dropWeight": 0.0022,
     "name": "32# 查姆 (Cham·防冰)",
     "eff": {
       "weapon": [
@@ -642,7 +642,7 @@
   {
     "id": "rune_33_zod",
     "order": 33,
-    "dropWeight": 0.004,
+    "dropWeight": 0.0008,
     "name": "33# 萨德 (Zod·不灭)",
     "eff": {
       "weapon": [

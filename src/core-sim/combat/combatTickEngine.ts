@@ -6,7 +6,9 @@
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, BASE_CLASS_RESTRICTIONS,
-  MASTERY_DEFS, MASTERY_DAMAGE_PROFILES, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel
+  MASTERY_DEFS, MASTERY_DAMAGE_PROFILES, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel,
+  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool,
+  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool
 } from '../data';
 import { Game } from '../state';
 import {
@@ -2027,7 +2029,7 @@ export function onMonsterKilled(enemy, heroStats) {
       earlyPacingFloor = (0.81 - 0.50 * tNorm) / (1 + ppNoDropExp * 0.25);
     }
   }
-  const noDropProb = enemy.isBoss ? 0.01 : Math.min(0.90, Math.max(rawNoDrop, earlyPacingFloor));
+  const noDropProb = enemy.isBoss ? 0 : Math.min(0.90, Math.max(rawNoDrop, earlyPacingFloor));
   if (Math.random() < noDropProb) return;
 
   // 药水续航掉落闭环：怪物死亡按概率掉落超红/超蓝/大紫自动补入腰带空槽（解决长线自动巡航断药痛点！）
@@ -2116,9 +2118,12 @@ export function onMonsterKilled(enemy, heroStats) {
   const effSetMf = calcEffectiveSetMf(rawMf);
   const effRareMf = calcEffectiveRareMf(rawMf);
   const lvlMaturity = Math.min(1, Math.max(0, (mLvl - 6) / 74));
+  // v69 600小时（60天×10h/天）圣杯长线爆率模型：地狱难度暗金/绿装基础出率下调至 v68 的 0.85%（不足1%！），配合 T1核心(0.22)/T0神物(0.10) 分级闸门！
   const bossQMult = enemy.isBoss ? 1.80 : (enemy.isElite ? 0.68 : 0.14);
-  const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160);
-  const setChance = 0.026 * bossQMult * (1 + effSetMf / 165);
+  const hellGrailUniqScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.055 : 0.16);
+  const hellGrailSetScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.060 : 0.18);
+  const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
+  const setChance = 0.026 * bossQMult * (1 + effSetMf / 165) * hellGrailSetScale;
   // v60 校准金色(亮金)与蓝色(魔法)金字塔比例：显著下调早期与常规亮金泛滥率，抬升蓝色魔法装为主力过渡与珠宝匠/技能蓝装来源！
   const rareBase = enemy.isBoss
     ? (0.15 + 0.06 * lvlMaturity)
@@ -2147,7 +2152,8 @@ export function onMonsterKilled(enemy, heroStats) {
   if (enemy.isBoss && mLvl >= 42) {
     const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, (node && node.act) || Math.ceil(((node && node.depth) || 3) / 3)));
     const bossMiDef = UNIQUES.find(u => u.isMonsterInfrequent && u.miBossAct === bossActNum);
-    const baseMiProb = mLvl >= 66 ? 0.11 : 0.048;
+    // v69 同步收束五幕守关魔神特绿 (MI) 长线定点追猎掉率（噩梦 0.12% / 地狱 0.22%~0.41%，已持有同款 ×0.20）
+    const baseMiProb = mLvl >= 66 ? 0.0022 : 0.0012;
     const ownsThisMi = Boolean(
       bossMiDef && (
         Game.bag.some(it => it && it.uniqueId === bossMiDef.id) ||
@@ -2155,8 +2161,8 @@ export function onMonsterKilled(enemy, heroStats) {
         Object.values(Game.equipped || {}).some((it: any) => it && it.uniqueId === bossMiDef.id)
       )
     );
-    const dupDampen = ownsThisMi ? 0.35 : 1.0;
-    const miProb = Math.min(0.24, baseMiProb * (hellOathLoot.miBonusMult || 1.0) * dupDampen);
+    const dupDampen = ownsThisMi ? 0.20 : 1.0;
+    const miProb = Math.min(0.025, baseMiProb * (hellOathLoot.miBonusMult || 1.0) * dupDampen);
     const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
     if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
       const lpBoostMi = hellOathLoot.lpBonusMult || 1.0;
@@ -2178,22 +2184,14 @@ export function onMonsterKilled(enemy, heroStats) {
   if (roll < uniqueChance) {
     const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && u.qlvl <= mLvl + 4);
     let matchUniq = null;
-    if (candidates.length === 1) {
-      const onlyU = candidates[0];
-      const tc87Gate = (onlyU.qlvl || 30) >= 83 ? (enemy.isBoss ? 0.68 : (isTzKill ? 0.55 : 0.38)) : 1.0;
-      if (Math.random() < tc87Gate) matchUniq = onlyU;
-    } else if (candidates.length > 1) {
-      let uwSum = 0;
-      const uws = candidates.map(u => {
-        const uw = 1 / (1 + Math.max(0, (u.qlvl || 30) - 55) * 0.05);
-        uwSum += uw;
-        return uw;
-      });
-      let uRoll = Math.random() * uwSum;
-      matchUniq = candidates[0];
-      for (let ui = 0; ui < candidates.length; ui++) {
-        if (uRoll < uws[ui]) { matchUniq = candidates[ui]; break; }
-        uRoll -= uws[ui];
+    if (candidates.length > 0) {
+      const candU = rollWeightedUniqueFromPool(candidates);
+      if (candU) {
+        const tierInfo = getUniqueGrailRarityTier(candU);
+        const bossGateBoost = enemy.isBoss ? 1.25 : (isTzKill ? 1.12 : 1.0);
+        if (Math.random() < Math.min(1.0, tierInfo.gate * bossGateBoost)) {
+          matchUniq = candU;
+        }
       }
     }
     if (matchUniq) {
@@ -2211,11 +2209,12 @@ export function onMonsterKilled(enemy, heroStats) {
       if (!dropped) return;
     }
   } else if (roll < uniqueChance + setChance) {
-    if (eligibleSets.length > 0) {
-      const matchSet = eligibleSets[randInt(0, eligibleSets.length - 1)];
-      dropped = createItemFromSet(matchSet.id, false);
+    const candSet = eligibleSets.length > 0 ? rollWeightedSetFromPool(eligibleSets) : null;
+    const setGatePass = candSet ? (Math.random() < Math.min(1.0, getSetGrailRarityTier(candSet).gate * (enemy.isBoss ? 1.25 : 1.0))) : false;
+    if (candSet && setGatePass) {
+      dropped = createItemFromSet(candSet.id, false);
       Game.grail.sets = Game.grail.sets || new Set();
-      Game.grail.sets.add(matchSet.id);
+      Game.grail.sets.add(candSet.id);
       SoundFx.uniqueDrop();
     } else {
       // 还原暗黑2原版：绿色套装底材未命中时降级为双倍耐久蓝色魔法装（绝不穿透落入亮金池导致黄装泛滥！）

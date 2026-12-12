@@ -947,10 +947,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 <button id="btnSmartAlloc120EneVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 10%FCR），其余全灌体力">🔮 够120精余灌体</button>
 <button id="btnAkaraRespec" type="button" class="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">✦ 洗点 (<span id="respecCountLabel">3</span>)</button>
 <button id="btnDeleteActiveHero" type="button" class="ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]" title="两步防误删确认，已穿戴装备与护身符自动退回同域公共大箱子">🗑 归隐角色</button></div></div>
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-4"><div class="lg:col-span-5 space-y-3"><div class="d2-card p-3.5 space-y-2.5"><div class="flex items-center justify-between border-b border-[#29221b] pb-1.5"><span class="gothic-title text-sm font-bold text-[#e2cfa9]">四维属性</span>
-<span id="statPtsRemainBadge" class="text-xs mono-num text-[#e3c678] font-bold">可用: 0</span></div>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4"><div class="lg:col-span-5 space-y-3"><div id="charBreakpointAscensionBanner" class="d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num"></div>
+<div class="d2-card p-3.5 space-y-2.5"><div class="flex items-center justify-between border-b border-[#29221b] pb-1.5"><span class="gothic-title text-sm font-bold text-[#f3dfb9]">◈ 四维核心属性与基石阈值</span>
+<span id="statPtsRemainBadge" class="text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold">可用: 0</span></div>
 <div id="charAttributesList" class="space-y-2"></div></div>
-<div class="d2-card p-3.5 space-y-2"><div class="gothic-title text-sm font-bold text-[#cbb48c] border-b border-[#29221b] pb-1.5">衍生攻防与断点</div>
+<div class="d2-card p-3.5 space-y-2.5"><div class="flex items-center justify-between border-b border-[#29221b] pb-1.5"><span class="gothic-title text-sm font-bold text-[#f3dfb9]">⚡ 实时攻防面板 · 四抗溢出 &amp; 关键档位阶梯</span>
+<span class="text-[10px] mono-num text-[#9e8e74]">突破任意档位触发晋升圣环</span></div>
 <div id="charDerivedMetricsGrid" class="grid grid-cols-2 gap-2 text-xs mono-num"></div></div></div>
 <div class="lg:col-span-7 space-y-3"><div class="d2-card p-3.5 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5"><span id="priTreeHeaderTitle" class="gothic-title text-sm font-bold text-[#e6d3ad]" title="装备 +所有技能 可突破 Lv.20；仅亲手投入的基础点数触发协同增伤">主专精技能树 (上限 Lv.20)</span>
 <span id="skillPtsRemainBadge" class="text-xs mono-num text-[#e3c678] font-bold">可用: 0</span></div>
@@ -1490,6 +1492,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     Stage7Runtime: () => Stage7Runtime,
     Stage8Runtime: () => Stage8Runtime,
     StageBridge: () => StageBridge,
+    T0_MYTHIC_GRAIL_UNIQUE_IDS: () => T0_MYTHIC_GRAIL_UNIQUE_IDS,
+    T1_CORE_BUILD_UNIQUE_IDS: () => T1_CORE_BUILD_UNIQUE_IDS,
+    T1_CORE_SET_ITEM_IDS: () => T1_CORE_SET_ITEM_IDS,
     TAL_RASHA_GLOBAL_TIERS: () => TAL_RASHA_GLOBAL_TIERS,
     TWO_HANDED_NO_OFFHAND_BASE_IDS: () => TWO_HANDED_NO_OFFHAND_BASE_IDS,
     UNIQUES: () => UNIQUES2,
@@ -1525,6 +1530,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     checkWeaponOffhandPairCompat: () => checkWeaponOffhandPairCompat,
     closeTopHeaderDrawers: () => closeTopHeaderDrawers,
     compareAutoEquipCandidatesDesc: () => compareAutoEquipCandidatesDesc,
+    computeHeroBreakpointLadder: () => computeHeroBreakpointLadder,
     computeMercEquipComparison: () => computeMercEquipComparison,
     consumeTeleportChargeIfNeeded: () => consumeTeleportChargeIfNeeded,
     coreSimStore: () => coreSimStore,
@@ -1578,7 +1584,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     getMobilityProfile: () => getMobilityProfile,
     getPrimaryUtilitySkillRanks: () => getPrimaryUtilitySkillRanks,
     getSecondaryDoctrineSpec: () => getSecondaryDoctrineSpec,
+    getSetGrailRarityTier: () => getSetGrailRarityTier,
     getUiHooks: () => getUiHooks,
+    getUniqueGrailRarityTier: () => getUniqueGrailRarityTier,
     getUsedSocketCount: () => getUsedSocketCount2,
     handleHeroDefeat: () => handleHeroDefeat,
     initStarterLoadout: () => initStarterLoadout,
@@ -1616,6 +1624,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     rollRealAffixesForCrafted: () => rollRealAffixesForCrafted,
     rollVariableHoradricJewel: () => rollVariableHoradricJewel,
     rollWeightedRuneFromPool: () => rollWeightedRuneFromPool,
+    rollWeightedSetFromPool: () => rollWeightedSetFromPool,
+    rollWeightedUniqueFromPool: () => rollWeightedUniqueFromPool,
     runFpCraft: () => runFpCraft,
     runLpFusion: () => runLpFusion,
     runWorldstoneCorrupt: () => runWorldstoneCorrupt,
@@ -1690,6 +1700,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     triggerShockwave(_sx, _sy, _w, _h, _str) {
     },
     triggerImpactShake(_frames, _amp) {
+    },
+    triggerBreakpointAscensionFx(_title, _sub) {
     },
     resizeCanvas() {
     }
@@ -3949,7 +3961,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_24_ist",
       order: 24,
-      dropWeight: 0.34,
+      dropWeight: 0.22,
       name: "24# \u4F0A\u53F8\u7279 (Ist)",
       eff: {
         weapon: [
@@ -3969,7 +3981,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_25_gul",
       order: 25,
-      dropWeight: 0.21,
+      dropWeight: 0.12,
       name: "25# \u53E4\u5C14 (Gul)",
       eff: {
         weapon: [
@@ -3989,7 +4001,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_26_vex",
       order: 26,
-      dropWeight: 0.12,
+      dropWeight: 0.055,
       name: "26# \u4F10\u514B\u65AF (Vex)",
       eff: {
         weapon: [
@@ -4009,7 +4021,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_27_ohm",
       order: 27,
-      dropWeight: 0.075,
+      dropWeight: 0.032,
       name: "27# \u6B27\u59C6 (Ohm)",
       eff: {
         weapon: [
@@ -4029,7 +4041,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_28_lo",
       order: 28,
-      dropWeight: 0.048,
+      dropWeight: 0.018,
       name: "28# \u7F57 (Lo)",
       eff: {
         weapon: [
@@ -4049,7 +4061,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_29_sur",
       order: 29,
-      dropWeight: 0.065,
+      dropWeight: 0.014,
       name: "29# \u745F (Sur\xB72\u54081\u5347\u8D1D)",
       eff: {
         weapon: [
@@ -4069,7 +4081,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_30_ber",
       order: 30,
-      dropWeight: 0.018,
+      dropWeight: 62e-4,
       name: "30# \u8D1D (Ber)",
       eff: {
         weapon: [
@@ -4089,7 +4101,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_31_jah",
       order: 31,
-      dropWeight: 0.014,
+      dropWeight: 45e-4,
       name: "31# \u4E54 (Jah)",
       eff: {
         weapon: [
@@ -4109,7 +4121,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_32_cham",
       order: 32,
-      dropWeight: 8e-3,
+      dropWeight: 22e-4,
       name: "32# \u67E5\u59C6 (Cham\xB7\u9632\u51B0)",
       eff: {
         weapon: [
@@ -4129,7 +4141,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_33_zod",
       order: 33,
-      dropWeight: 4e-3,
+      dropWeight: 8e-4,
       name: "33# \u8428\u5FB7 (Zod\xB7\u4E0D\u706D)",
       eff: {
         weapon: [
@@ -17717,6 +17729,101 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     };
     return { ...base, dualTitle: getDualClassTitle(pri, sec) };
   }
+  var T0_MYTHIC_GRAIL_UNIQUE_IDS = /* @__PURE__ */ new Set([
+    "uniq_tyrael",
+    "uniq_griffon",
+    "uniq_deaths_fathom",
+    "uniq_deaths_web",
+    "uniq_windforce",
+    "uniq_coa",
+    "uniq_azurewrath_sanctuary",
+    "uniq_doom_repeater"
+  ]);
+  var T1_CORE_BUILD_UNIQUE_IDS = /* @__PURE__ */ new Set([
+    "uniq_royal_grandeur",
+    "uniq_soj",
+    "uniq_maras",
+    "uniq_arachnid",
+    "uniq_shako",
+    "uniq_hoz",
+    "uniq_highlord",
+    "uniq_titans_revenge",
+    "uniq_chillstrife_blade",
+    "uniq_venomlash_talon",
+    "uniq_oathfire_greatsword",
+    "uniq_ultos_stormmaul",
+    "uniq_dagallon_purifier",
+    "uniq_thornwall_bastion",
+    "uniq_bloodsigil_codex",
+    "uniq_inarius_band",
+    "uniq_twin_dusk_ring"
+  ]);
+  var T1_CORE_SET_ITEM_IDS = /* @__PURE__ */ new Set([
+    "set_tal_armor",
+    "set_tal_amulet",
+    "set_ik_armor",
+    "set_gris_weapon",
+    "set_gris_shield",
+    "set_nat_claw",
+    "set_trang_armor",
+    "set_kulle_robe",
+    "set_inf_blade",
+    "set_warder_halberd",
+    "set_purifier_xbow1",
+    "set_cab_wand",
+    "set_warlord_shield"
+  ]);
+  function getUniqueGrailRarityTier(u) {
+    if (!u) return { tier: "T3", weight: 1, gate: 1, badge: "T3\u5E38\u89C4" };
+    if (T0_MYTHIC_GRAIL_UNIQUE_IDS.has(u.id)) {
+      return { tier: "T0", weight: 0.065, gate: 0.15, badge: "\u2605T0\u592A\u53E4\u5723\u676F\u795E\u7269" };
+    }
+    if (T1_CORE_BUILD_UNIQUE_IDS.has(u.id)) {
+      return { tier: "T1", weight: 0.14, gate: 0.3, badge: "\u25C6T1\u6D41\u6D3E\u6838\u5FC3\u5F15\u64CE" };
+    }
+    if ((u.qlvl || 30) >= 68) {
+      return { tier: "T2", weight: 0.45, gate: 0.72, badge: "\u25C7T2\u9AD8\u9636\u83C1\u82F1\u6697\u91D1" };
+    }
+    return { tier: "T3", weight: 1, gate: 1, badge: "T3\u4F20\u4E16\u6697\u91D1" };
+  }
+  function getSetGrailRarityTier(si) {
+    if (si && T1_CORE_SET_ITEM_IDS.has(si.id)) {
+      return { tier: "T1", weight: 0.18, gate: 0.32, badge: "\u25C6T1\u5957\u88C5\u6838\u5FC3\u91CD\u5668" };
+    }
+    return { tier: "T2", weight: 1, gate: 1, badge: "T2\u5957\u88C5\u90E8\u4EF6" };
+  }
+  function rollWeightedUniqueFromPool(pool) {
+    if (!Array.isArray(pool) || pool.length === 0) return null;
+    if (pool.length === 1) return pool[0];
+    let sum = 0;
+    const ws = pool.map((u) => {
+      const w = getUniqueGrailRarityTier(u).weight;
+      sum += w;
+      return w;
+    });
+    let r = Math.random() * sum;
+    for (let i = 0; i < pool.length; i++) {
+      if (r < ws[i]) return pool[i];
+      r -= ws[i];
+    }
+    return pool[0];
+  }
+  function rollWeightedSetFromPool(pool) {
+    if (!Array.isArray(pool) || pool.length === 0) return null;
+    if (pool.length === 1) return pool[0];
+    let sum = 0;
+    const ws = pool.map((s) => {
+      const w = getSetGrailRarityTier(s).weight;
+      sum += w;
+      return w;
+    });
+    let r = Math.random() * sum;
+    for (let i = 0; i < pool.length; i++) {
+      if (r < ws[i]) return pool[i];
+      r -= ws[i];
+    }
+    return pool[0];
+  }
 
   // src/core-sim/items/craftingAndCube.ts
   function findItemAnywhere(itemUid) {
@@ -19093,10 +19200,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (siblings.length === 0) return null;
       Game.drawer.materials.arcane_dust -= 10;
       Game.drawer.materials.blacksmith_shard -= 2;
-      const ownedSetIds = new Set(getAllOwnedItems().filter((e) => e.item.quality === "set").map((e) => e.item.setItemId));
-      const missingPool = siblings.filter((x) => !ownedSetIds.has(x.id));
-      const pool = missingPool.length > 0 ? missingPool : siblings;
-      const targetDef = pool[randInt(0, pool.length - 1)];
+      const targetDef = rollWeightedSetFromPool(siblings) || siblings[randInt(0, siblings.length - 1)];
       const converted = createItemFromSet(targetDef.id, true);
       if (found.loc === "bag") Game.bag.splice(found.idx, 1, converted);
       else Game.stash.splice(found.idx, 1, converted);
@@ -19152,18 +19256,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const uniqCandidates = UNIQUES2.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
         const setCandidates = SET_ITEMS.filter((si) => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
         const luckMult = typeof getGrailBonuses === "function" ? getGrailBonuses().gheedLuckMult || 1 : 1;
-        if (roll < 0.048 * luckMult && uniqCandidates.length > 0) {
-          const uPick = uniqCandidates[randInt(0, uniqCandidates.length - 1)];
-          const lp = gIlvl >= 65 && Math.random() < 0.35 ? randInt(1, 2) : 0;
-          item = createItemFromUnique2(uPick.id, true, lp);
-          Game.grail.uniques.add(uPick.id);
+        const uPickCand = roll < 45e-5 * luckMult && uniqCandidates.length > 0 ? rollWeightedUniqueFromPool(uniqCandidates) : null;
+        const sPickCand = !uPickCand && roll < 14e-4 * luckMult && setCandidates.length > 0 ? rollWeightedSetFromPool(setCandidates) : null;
+        if (uPickCand && Math.random() < getUniqueGrailRarityTier(uPickCand).gate) {
+          const lp = gIlvl >= 65 && Math.random() < 0.3 ? randInt(1, 2) : 0;
+          item = createItemFromUnique2(uPickCand.id, true, lp);
+          Game.grail.uniques.add(uPickCand.id);
           hitHigh = true;
-        } else if (roll < 0.115 * luckMult && setCandidates.length > 0) {
-          const sPick = setCandidates[randInt(0, setCandidates.length - 1)];
-          item = createItemFromSet(sPick.id, true);
-          Game.grail.sets.add(sPick.id);
+        } else if (sPickCand && Math.random() < getSetGrailRarityTier(sPickCand).gate) {
+          item = createItemFromSet(sPickCand.id, true);
+          Game.grail.sets.add(sPickCand.id);
           hitHigh = true;
-        } else if (roll < 0.56) {
+        } else if (roll < 0.38) {
           item = createRareItem(baseId, gIlvl, true, 4);
         } else {
           item = createRareItem(baseId, gIlvl, true, 2);
@@ -21347,7 +21451,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         earlyPacingFloor = (0.81 - 0.5 * tNorm) / (1 + ppNoDropExp * 0.25);
       }
     }
-    const noDropProb = enemy.isBoss ? 0.01 : Math.min(0.9, Math.max(rawNoDrop, earlyPacingFloor));
+    const noDropProb = enemy.isBoss ? 0 : Math.min(0.9, Math.max(rawNoDrop, earlyPacingFloor));
     if (Math.random() < noDropProb) return;
     if (Game.combat && Game.combat.belt) {
       const b = Game.combat.belt;
@@ -21434,8 +21538,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const effRareMf = calcEffectiveRareMf(rawMf);
     const lvlMaturity = Math.min(1, Math.max(0, (mLvl - 6) / 74));
     const bossQMult = enemy.isBoss ? 1.8 : enemy.isElite ? 0.68 : 0.14;
-    const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160);
-    const setChance = 0.026 * bossQMult * (1 + effSetMf / 165);
+    const hellGrailUniqScale = diffSpec.id === "hell" ? 0.01 : diffSpec.id === "nightmare" ? 0.055 : 0.16;
+    const hellGrailSetScale = diffSpec.id === "hell" ? 0.01 : diffSpec.id === "nightmare" ? 0.06 : 0.18;
+    const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
+    const setChance = 0.026 * bossQMult * (1 + effSetMf / 165) * hellGrailSetScale;
     const rareBase = enemy.isBoss ? 0.15 + 0.06 * lvlMaturity : enemy.isElite ? 0.088 + 0.055 * lvlMaturity : 0.04 + 0.036 * lvlMaturity;
     const rareChance = rareBase * (1 + effRareMf / 260);
     const magicBase = enemy.isBoss ? 0.5 : enemy.isElite ? 0.5 : 0.46;
@@ -21456,12 +21562,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (enemy.isBoss && mLvl >= 42) {
       const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, node && node.act || Math.ceil((node && node.depth || 3) / 3)));
       const bossMiDef = UNIQUES2.find((u) => u.isMonsterInfrequent && u.miBossAct === bossActNum);
-      const baseMiProb = mLvl >= 66 ? 0.11 : 0.048;
+      const baseMiProb = mLvl >= 66 ? 22e-4 : 12e-4;
       const ownsThisMi = Boolean(
         bossMiDef && (Game.bag.some((it) => it && it.uniqueId === bossMiDef.id) || Game.stash.some((it) => it && it.uniqueId === bossMiDef.id) || Object.values(Game.equipped || {}).some((it) => it && it.uniqueId === bossMiDef.id))
       );
-      const dupDampen = ownsThisMi ? 0.35 : 1;
-      const miProb = Math.min(0.24, baseMiProb * (hellOathLoot.miBonusMult || 1) * dupDampen);
+      const dupDampen = ownsThisMi ? 0.2 : 1;
+      const miProb = Math.min(0.025, baseMiProb * (hellOathLoot.miBonusMult || 1) * dupDampen);
       const maxCapMi = typeof Stage6Runtime !== "undefined" ? Stage6Runtime.getEffectiveBagCapacity() : 18;
       if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
         const lpBoostMi = hellOathLoot.lpBonusMult || 1;
@@ -21482,25 +21588,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (roll < uniqueChance) {
       const candidates = UNIQUES2.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && u.qlvl <= mLvl + 4);
       let matchUniq = null;
-      if (candidates.length === 1) {
-        const onlyU = candidates[0];
-        const tc87Gate = (onlyU.qlvl || 30) >= 83 ? enemy.isBoss ? 0.68 : isTzKill ? 0.55 : 0.38 : 1;
-        if (Math.random() < tc87Gate) matchUniq = onlyU;
-      } else if (candidates.length > 1) {
-        let uwSum = 0;
-        const uws = candidates.map((u) => {
-          const uw = 1 / (1 + Math.max(0, (u.qlvl || 30) - 55) * 0.05);
-          uwSum += uw;
-          return uw;
-        });
-        let uRoll = Math.random() * uwSum;
-        matchUniq = candidates[0];
-        for (let ui = 0; ui < candidates.length; ui++) {
-          if (uRoll < uws[ui]) {
-            matchUniq = candidates[ui];
-            break;
+      if (candidates.length > 0) {
+        const candU = rollWeightedUniqueFromPool(candidates);
+        if (candU) {
+          const tierInfo = getUniqueGrailRarityTier(candU);
+          const bossGateBoost = enemy.isBoss ? 1.25 : isTzKill ? 1.12 : 1;
+          if (Math.random() < Math.min(1, tierInfo.gate * bossGateBoost)) {
+            matchUniq = candU;
           }
-          uRoll -= uws[ui];
         }
       }
       if (matchUniq) {
@@ -21517,11 +21612,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (!dropped) return;
       }
     } else if (roll < uniqueChance + setChance) {
-      if (eligibleSets.length > 0) {
-        const matchSet = eligibleSets[randInt(0, eligibleSets.length - 1)];
-        dropped = createItemFromSet(matchSet.id, false);
+      const candSet = eligibleSets.length > 0 ? rollWeightedSetFromPool(eligibleSets) : null;
+      const setGatePass = candSet ? Math.random() < Math.min(1, getSetGrailRarityTier(candSet).gate * (enemy.isBoss ? 1.25 : 1)) : false;
+      if (candSet && setGatePass) {
+        dropped = createItemFromSet(candSet.id, false);
         Game.grail.sets = Game.grail.sets || /* @__PURE__ */ new Set();
-        Game.grail.sets.add(matchSet.id);
+        Game.grail.sets.add(candSet.id);
         SoundFx.uniqueDrop();
       } else {
         dropped = rollMagicOrAutoSalvage();
@@ -22159,7 +22255,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     absolutionTokens: 0,
     cowsCleared: 0,
     openedMiniPortals: [],
-    worldEventPct: 15,
+    worldEventPct: 0,
+    _dcloneGuaranteedAnni: false,
     ubersSlain: 0,
     dcloneSlain: 0,
     despairSigils: 0,
@@ -22393,18 +22490,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             pushLog(`\u{1F480}\u3010\u7EDD\u671B\u6DF1\u6E0A III \u4FE1\u7269\u3011\u65A9\u83B7\u3010\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0 \xD71\u3011\uFF08\u5F53\u524D\u6301\u6709 ${this.despairSigils} \u679A \xB7 \u53EF\u5F00\u542F\u5DC5\u5CF0\u6B7B\u795E\u9A6C\u8428\u4F0A\u5C14\u6311\u6218\uFF09\uFF01`, "text-cyan-300 font-bold");
           }
         }
-        if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 80 && this.worldEventPct < 100) {
-          const ownsAnniAlready = typeof Stage6Runtime !== "undefined" && typeof Stage6Runtime.ownsAnyAnnihilus === "function" ? Stage6Runtime.ownsAnyAnnihilus() : false;
-          const rawGain = (enemy.isBoss ? 2.2 : 0.45) * (ownsAnniAlready ? 0.35 : 1);
+        if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 85 && this.worldEventPct < 100) {
+          const ownsAnniAlready = (this.dcloneSlain || 0) > 0 || (typeof Stage6Runtime !== "undefined" && typeof Stage6Runtime.ownsAnyAnnihilus === "function" ? Stage6Runtime.ownsAnyAnnihilus() : false);
+          const rawGain = (enemy.isBoss ? 0.045 : 6e-3) * (ownsAnniAlready ? 0.25 : 1);
           const prevPct = this.worldEventPct;
-          this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 100) / 100);
+          this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 1e3) / 1e3);
           if (this.worldEventPct >= 100 && prevPct < 100) {
-            if (!ownsAnniAlready) {
-              this.triggerWorldEventDiabloClone(false);
-            } else {
-              pushLog("\u{1F525}\u3010\u4E16\u754C\u4E8B\u4EF6\u5171\u9E23\u6EE1\u6EA2 100%\u3011\u53EF\u968F\u65F6\u524D\u5F80\u3010\u5DE5\u574A \u2192 \u7EC8\u5C40\u7EA2\u95E8\u3011\u514D\u4E16\u754C\u77F3\u788E\u7247\u53EC\u5524\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01", "text-purple-300 font-bold");
-              showToast("\u4E54\u4E39\u88C2\u9699\u5171\u9E23\u5DF2\u8FBE 100%\uFF01\u53EF\u5728\u5DE5\u574A\u7EA2\u95E8\u9875\u514D\u788E\u7247\u53EC\u5524\u5730\u8868\u6697\u9ED1", "gold");
-            }
+            pushLog("\u{1F525}\u3010\u4E54\u4E39\u88C2\u9699\u5171\u9E23\u5DF2\u6EE1 100%\u3011\u4E0D\u4F1A\u6253\u65AD\u5F53\u524D\u6302\u673A\uFF01\u53EF\u968F\u65F6\u524D\u5F80\u3010\u5DE5\u574A \u2192 \u7B2C7\u9875\uFF1A\u7EC8\u5C40\u7EA2\u95E8\u3011\u6295\u5165 5 \u679A\u4E16\u754C\u77F3\u788E\u7247\u4E3E\u884C\u5730\u8868\u6697\u9ED1\u53EC\u5524\u4EEA\u5F0F\uFF01", "text-purple-300 font-bold");
+            showToast("\u4E54\u4E39\u88C2\u9699\u5171\u9E23\u6EE1 100%\uFF01\u53EF\u5728\u5DE5\u574A\u7EC8\u5C40\u7EA2\u95E8\u9875\u624B\u52A8\u5F00\u542F\u5730\u8868\u6697\u9ED1\u4EEA\u5F0F", "gold");
           }
         }
       }
@@ -22417,9 +22510,20 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         showToast(`\u6210\u529F\u593A\u53D6\u9B54\u795E\u5668\u5B98\uFF1A\u3010${names[enemy.dropsOrgan]}\u3011\uFF01`, "gold");
       }
       if (enemy.bossId === "uber_diablo_clone") {
+        const isFirstOrSoj = (this.dcloneSlain || 0) === 0 || Boolean(this._dcloneGuaranteedAnni);
         this.dcloneSlain += 1;
+        this._dcloneGuaranteedAnni = false;
         this.activeSpecialEncounter = null;
-        this.awardRolledAnnihilus();
+        if (isFirstOrSoj || Math.random() < 0.28) {
+          this.awardRolledAnnihilus();
+        } else {
+          Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + 2;
+          SoundFx.uniqueDrop();
+          pushLog("\u3010\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\u4F0F\u8BDB\u3011\u672C\u6B21\u88C2\u9699\u6295\u5F71\u672A\u51DD\u7ED3\u51FA\u6BC1\u706D\u5C0F\u62A4\u8EAB\u7B26\uFF08\u590D\u5237\u6389\u7387 28%\uFF0C\u732E\u796D\u4E54\u4E39\u4E4B\u77F3\u4E3A 100%\uFF09\uFF0C\u989D\u5916\u65A9\u83B7\u3010\u6C38\u6052\u4F59\u70EC \xD72\u3011\uFF01", "text-purple-300 font-bold");
+          showToast("\u51FB\u8D25\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01\u83B7\u5F97\u3010\u6C38\u6052\u4F59\u70EC \xD72\u3011\uFF08\u590D\u5237\u6BC1\u706D\u6389\u7387 28%\uFF09", "info");
+          if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          renderAll();
+        }
       }
       if (this.activeSpecialEncounter && this.activeSpecialEncounter.kind === "uber_tristram") {
         const remainingUbers = Game.combat.enemies.filter((x) => x.hp > 0 && x.uid !== enemy.uid);
@@ -22736,17 +22840,24 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       showToast("\u6DF7\u6C8C\u5D14\u65AF\u7279\u745E\u59C6\u7EC8\u6781\u7EA2\u95E8\u5F00\u542F\uFF01\u51FB\u8D25\u4E09\u9B54\u795E\u5FC5\u6389 1\xD72 \u5730\u72F1\u706B\u70AC\uFF01", "gold");
       switchMainTab("battle");
     },
-    triggerWorldEventDiabloClone(manualCost = false) {
-      if (manualCost) {
+    triggerWorldEventDiabloClone(manualCost = false, fromSojSacrifice = false) {
+      if (manualCost && !fromSojSacrifice) {
         if ((this.worldEventPct || 0) >= 100) {
-        } else {
-          if ((Game.drawer.materials.worldstone_shard || 0) < 2) {
-            showToast("\u9700\u8981\u5171\u9E23\u6EE1 100% \u6216\u732E\u796D 2 \u679A\u3010\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u3011\u624D\u80FD\u6572\u54CD\u5730\u8868\u6697\u9ED1\u4E16\u754C\u4E8B\u4EF6\uFF01", "error");
+          if ((Game.drawer.materials.worldstone_shard || 0) < 5) {
+            showToast("\u88C2\u9699\u5171\u9E23\u867D\u5DF2\u6EE1 100%\uFF0C\u4ECD\u9700\u732E\u796D 5 \u679A\u3010\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u3011\u4F5C\u4E3A\u964D\u4E34\u951A\u70B9\uFF01", "error");
             return;
           }
-          Game.drawer.materials.worldstone_shard -= 2;
+          Game.drawer.materials.worldstone_shard -= 5;
+        } else {
+          if ((Game.drawer.materials.worldstone_shard || 0) < 16 || (Game.drawer.materials.eternal_ember || 0) < 3) {
+            showToast("\u5171\u9E23\u672A\u6EE1 100% \u65F6\u5F3A\u884C\u53EC\u5524\u9700\u732E\u796D 16 \u679A\u3010\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u3011+ 3 \u679A\u3010\u6C38\u6052\u4F59\u70EC\u3011\uFF08\u6216\u76F4\u63A5\u552E\u51FA 1 \u679A\u4E54\u4E39\u4E4B\u77F3\uFF09\uFF01", "error");
+            return;
+          }
+          Game.drawer.materials.worldstone_shard -= 16;
+          Game.drawer.materials.eternal_ember -= 3;
         }
       }
+      this._dcloneGuaranteedAnni = Boolean(fromSojSacrifice);
       this.worldEventPct = 0;
       this.activeSpecialEncounter = { kind: "world_dclone", title: "\u4E16\u754C\u4E8B\u4EF6 \xB7 \u5730\u8868\u8D85\u7EA7\u6697\u9ED1\u964D\u4E34" };
       Game.combat.enemies = [{
@@ -23971,7 +24082,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           absolutionTokens: 0,
           cowsCleared: 0,
           openedMiniPortals: [],
-          worldEventPct: isPureSlot ? 0 : 15,
+          worldEventPct: 0,
           ubersSlain: 0,
           dcloneSlain: 0,
           despairSigils: isPureSlot ? 0 : 1,
@@ -23983,7 +24094,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         Stage7Runtime.absolutionTokens = pd.absolutionTokens || 0;
         Stage7Runtime.cowsCleared = pd.cowsCleared || 0;
         Stage7Runtime.openedMiniPortals = [...pd.openedMiniPortals || []];
-        Stage7Runtime.worldEventPct = pd.worldEventPct ?? (isPureSlot ? 0 : 15);
+        Stage7Runtime.worldEventPct = pd.worldEventPct ?? 0;
         Stage7Runtime.ubersSlain = pd.ubersSlain || 0;
         Stage7Runtime.dcloneSlain = pd.dcloneSlain || 0;
         Stage7Runtime.despairSigils = pd.despairSigils ?? (isPureSlot ? 0 : 1);
@@ -28557,6 +28668,103 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const clamped = Math.max(1, Math.min(99, lvl || 1));
     return 0.16 + 0.84 * Math.pow(clamped / 85, 1.15);
   }
+  function computeHeroBreakpointLadder(heroStatsArg = null, slotArg = null) {
+    const st = heroStatsArg || getHeroAggregatedStats();
+    const hasCr = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0);
+    const sl = slotArg || (hasCr ? ChronicleRuntime.getActiveSlot() : null);
+    const mKey = sl ? sl.primaryMastery : getActiveMasteryKey2();
+    const kit = getActiveMasteryKit();
+    const isIasPrimary = Boolean(mKey === "valkyrie_ranger" || mKey === "zealot_penitent" || mKey === "shadow_assassin" || kit.isMartial);
+    const curFcr = Math.max(0, Math.round(st.faster_cast_rate || 0));
+    const curIas = Math.max(0, Math.round(st.increased_attack_speed || 0));
+    const curFhr = Math.max(0, Math.round(st.faster_hit_recovery || 0));
+    const curMf = Math.max(0, Math.round(st.magic_find || 0));
+    const curDr = Math.max(0, Math.min(50, Math.round(st.damage_reduced_pct || 0)));
+    const evalActionAtPrimaryAxis = (val) => {
+      const mock = { ...st };
+      if (isIasPrimary) mock.increased_attack_speed = val;
+      else mock.faster_cast_rate = val;
+      return calcMasteryActionFrames("chain_light", mock);
+    };
+    const primaryVal = isIasPrimary ? curIas : curFcr;
+    const actionBp = probeNextBp(primaryVal, evalActionAtPrimaryAxis);
+    let prevPrimaryTh = 0;
+    for (let v = primaryVal; v >= 0; v--) {
+      if (evalActionAtPrimaryAxis(v) > actionBp.curF) {
+        prevPrimaryTh = v + 1;
+        break;
+      }
+    }
+    const primaryPct = actionBp.nextVal === null ? 100 : Math.max(6, Math.min(99, Math.round((primaryVal - prevPrimaryTh) / Math.max(1, actionBp.nextVal - prevPrimaryTh) * 100)));
+    const fhrBp = probeNextBp(curFhr, calcSorcFhrFrames);
+    let prevFhrTh = 0;
+    for (let v = curFhr; v >= 0; v--) {
+      if (calcSorcFhrFrames(v) > fhrBp.curF) {
+        prevFhrTh = v + 1;
+        break;
+      }
+    }
+    const fhrPct = fhrBp.nextVal === null ? 100 : Math.max(6, Math.min(99, Math.round((curFhr - prevFhrTh) / Math.max(1, fhrBp.nextVal - prevFhrTh) * 100)));
+    const mfMilestones = [100, 200, 300, 400];
+    const nextMf = mfMilestones.find((m) => m > curMf) || null;
+    const prevMf = [...mfMilestones].reverse().find((m) => m <= curMf) || 0;
+    const mfTierIdx = mfMilestones.filter((m) => curMf >= m).length;
+    const mfPct = nextMf === null ? 100 : Math.max(5, Math.min(99, Math.round((curMf - prevMf) / Math.max(1, nextMf - prevMf) * 100)));
+    const resCapL = st.max_lightning_resist_cap || 75;
+    const resCapF = st.max_fire_resist_cap || 75;
+    const resCapC = st.max_cold_resist_cap || 75;
+    const resCapP = st.max_poison_resist_cap || 75;
+    const allResCapped = st.lightning_resist >= resCapL && st.fire_resist >= resCapF && st.cold_resist >= resCapC && st.poison_resist >= resCapP;
+    const hasShield = isRealBlockShieldEquipped2();
+    const defAvoidLabel = hasShield ? "\u5723\u76FE\u683C\u6321\u7387" : st.weapon_block_pct ? st.dual_wield_mode === "dual_claw" ? "\u5341\u5B57\u53CC\u722A\u683C\u6321" : "\u53CC\u5203\u6B66\u5668\u62DB\u67B6" : "\u8EAB\u6CD5\u95EA\u907F\u7387";
+    const defAvoidVal = hasShield ? st.shield_block_pct || 0 : st.weapon_block_pct || st.dex_dodge_pct || 0;
+    const defAvoidCap = hasShield ? 75 : st.weapon_block_pct ? st.dual_wield_mode === "dual_claw" ? 60 : 42 : 28;
+    let powerScore = (sl ? sl.level || 1 : 1) * 1.1 + (15 - actionBp.curF) * 14 + (10 - Math.min(10, fhrBp.curF)) * 6 + curDr * 1.2 + (allResCapped ? 28 : 0) + (st.monarch_156_unlocked ? 12 : 0) + (st.dex_136_unlocked ? 12 : 0) + (st.ene_120_unlocked ? 12 : 0);
+    const powerRank = powerScore >= 210 ? { title: "\u{1F451} \u7EDD\u671B\u6DF1\u6E0A\u795E\u9009", cls: "bg-cyan-950/90 border-cyan-400 text-cyan-200" } : powerScore >= 155 ? { title: "\u{1F525} \u5730\u72F1\u730E\u9B54\u5B97\u5E08", cls: "bg-amber-950/90 border-amber-400 text-amber-200" } : powerScore >= 95 ? { title: "\u2694 \u5669\u68A6\u7834\u9635\u5148\u950B", cls: "bg-purple-950/85 border-purple-400/80 text-purple-200" } : { title: "\u{1F6E1} \u8425\u5730\u62D3\u8352\u65B0\u9510", cls: "bg-stone-900 border-stone-600 text-stone-300" };
+    return {
+      isIasPrimary,
+      primaryAxisLabel: isIasPrimary ? "IAS \u653B\u51FB\u6781\u901F\u6863" : "FCR \u65BD\u6CD5\u6781\u901F\u6863",
+      primaryAxisShort: isIasPrimary ? "IAS" : "FCR",
+      primaryVal,
+      actionFrames: actionBp.curF,
+      attacksPerSec: Number((25 / Math.max(1, actionBp.curF)).toFixed(2)),
+      nextPrimaryVal: actionBp.nextVal,
+      diffPrimaryVal: actionBp.diff,
+      primaryPct,
+      curFcr,
+      curIas,
+      curFhr,
+      fhrFrames: fhrBp.curF,
+      nextFhrVal: fhrBp.nextVal,
+      diffFhrVal: fhrBp.diff,
+      fhrPct,
+      curMf,
+      effUniqMf: calcEffectiveUniqueMf(curMf),
+      mfTierIdx,
+      nextMf,
+      diffMf: nextMf ? nextMf - curMf : null,
+      mfPct,
+      curDr,
+      drMaxed: curDr >= 50,
+      defAvoidLabel,
+      defAvoidVal,
+      defAvoidCap,
+      defAvoidMaxed: defAvoidVal >= defAvoidCap,
+      res: {
+        light: { val: st.lightning_resist, cap: resCapL, over: Math.max(0, (st.uncapped_lightning_resist ?? st.lightning_resist) - resCapL) },
+        fire: { val: st.fire_resist, cap: resCapF, over: Math.max(0, (st.uncapped_fire_resist ?? st.fire_resist) - resCapF) },
+        cold: { val: st.cold_resist, cap: resCapC, over: Math.max(0, (st.uncapped_cold_resist ?? st.cold_resist) - resCapC) },
+        pois: { val: st.poison_resist, cap: resCapP, over: Math.max(0, (st.uncapped_poison_resist ?? st.poison_resist) - resCapP) }
+      },
+      allResCapped,
+      str156: Boolean(st.monarch_156_unlocked),
+      dex136: Boolean(st.dex_136_unlocked),
+      ene120: Boolean(st.ene_120_unlocked),
+      secAwakened: Boolean(st.keystone_awakened),
+      secManifested: Boolean(st.sec_manifested),
+      powerRank
+    };
+  }
 
   // src/core-sim/items/itemFactory.ts
   function isT0DropItem(item, base) {
@@ -30414,7 +30622,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             keys: isPure ? { terror: 0, hate: 0, destruction: 0 } : { terror: 1, hate: 1, destruction: 1 },
             organs: { horn: 0, eye: 0, brain: 0 },
             openedMiniPortals: [],
-            worldEventPct: isPure ? 0 : 45,
+            worldEventPct: 0,
             ubersSlain: 0,
             dcloneSlain: 0
           };
@@ -30453,7 +30661,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const sDust = Math.max(1, Math.round(waves * 0.48 * ev.horkMult));
         const sShards = Math.max(1, Math.round(waves * 0.16 * ev.horkMult));
         for (let b = 0; b < buckets; b++) {
-          const pRune = Math.min(0.65, 1 - Math.pow(1 - 0.011 * ev.route.runeMult * ev.horkMult, scale));
+          const pRune = Math.min(0.45, 1 - Math.pow(1 - 42e-4 * ev.route.runeMult * ev.horkMult, scale));
           if (runePool.length > 0 && Math.random() < pRune) {
             const rPick = rollWeightedRuneFromPool(runePool);
             targetRealm.runes[rPick.id] = (targetRealm.runes[rPick.id] || 0) + 1;
@@ -30465,33 +30673,38 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
               rg.highRunes++;
             }
           }
-          const pUniq = Math.min(0.45, 1 - Math.pow(1 - 45e-4 * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
+          const offHellScale = sl.difficulty === "hell" ? 85e-4 : sl.difficulty === "nightmare" ? 0.055 : 0.16;
+          const pUniq = Math.min(0.15, 1 - Math.pow(1 - 45e-4 * offHellScale * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
           if (sUniq < 6 && uniqPool.length > 0 && Math.random() < pUniq) {
-            const uDef = uniqPool[randInt(0, uniqPool.length - 1)];
-            const lp = sLvl >= 50 && Math.random() < 0.22 + ev.route.lpBonus ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
-            const item = createItemFromUnique2(uDef.id, false, lp);
-            ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
-            if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
-            sUniq++;
-            rg.uniques++;
-            if (lp > 0) {
-              sLp++;
-              rg.lpUniques++;
+            const uDef = rollWeightedUniqueFromPool(uniqPool);
+            if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
+              const lp = sLvl >= 50 && Math.random() < 0.22 + ev.route.lpBonus ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
+              const item = createItemFromUnique2(uDef.id, false, lp);
+              ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
+              if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
+              sUniq++;
+              rg.uniques++;
+              if (lp > 0) {
+                sLp++;
+                rg.lpUniques++;
+              }
             }
           }
           if (!targetRealm.jewels) targetRealm.jewels = {};
           const eligibleSetPool = SET_ITEMS.filter((si) => (si.qlvl || 55) <= maxUniqQlvl);
-          const pSet = Math.min(0.42, 1 - Math.pow(1 - 42e-4 * ev.route.uniqMult * effMfMult, scale));
+          const pSet = Math.min(0.15, 1 - Math.pow(1 - 42e-4 * offHellScale * ev.route.uniqMult * effMfMult, scale));
           if ((rg.sets || 0) < 6 && eligibleSetPool.length > 0 && Math.random() < pSet) {
-            const sDef = eligibleSetPool[randInt(0, eligibleSetPool.length - 1)];
-            const sItem = createItemFromSet(sDef.id, false);
-            ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
-            if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
-            rg.sets = (rg.sets || 0) + 1;
+            const sDef = rollWeightedSetFromPool(eligibleSetPool);
+            if (sDef && Math.random() < getSetGrailRarityTier(sDef).gate) {
+              const sItem = createItemFromSet(sDef.id, false);
+              ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
+              if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
+              rg.sets = (rg.sets || 0) + 1;
+            }
           }
           if (sl.difficulty === "hell" && sLvl >= 78) {
             if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
-            const pJwl = Math.min(0.12, 1 - Math.pow(1 - 16e-4 * ev.route.uniqMult, scale));
+            const pJwl = Math.min(0.05, 1 - Math.pow(1 - 32e-5 * ev.route.uniqMult, scale));
             if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
               const jr = Math.random();
               const ksPool = HORADRIC_JEWELS.filter((j) => j.tier === "keystone");
@@ -32768,9 +32981,38 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     impactShakeAmp: 0,
     dashGhostFrames: 0,
     dashDir: 1,
+    ascensionFlashFrames: 0,
+    ascensionLabel: "",
     triggerImpactShake(frames = 3, amp = 2) {
       this.impactShakeFrames = Math.max(this.impactShakeFrames || 0, Math.min(8, Math.round(frames)));
       this.impactShakeAmp = Math.max(this.impactShakeAmp || 0, Math.min(4.2, Number(amp) || 2));
+    },
+    triggerBreakpointAscensionFx(title, sub = "") {
+      this.ascensionFlashFrames = 34;
+      this.ascensionLabel = title;
+      this.triggerImpactShake(4, 2.2);
+      const hx = this.liveHeroPos?.x || 2.2;
+      this.pops.push({ text: `\u26A1\u6863\u4F4D\u7A81\u7834: ${title}`, x: hx, lane: 0, color: "#fde047", ttl: 40 });
+      if (sub) {
+        this.pops.push({ text: sub, x: hx + 0.15, lane: 1, color: "#6ee7b7", ttl: 34 });
+      }
+      for (let i = 0; i < 16; i++) {
+        const ang = i * Math.PI * 2 / 16;
+        const spd = 1.6 + i % 3 * 0.9;
+        this.spawnHd2dParticle({
+          x: 210 + Math.cos(ang) * 14,
+          y: 235 + Math.sin(ang) * 8,
+          vx: Math.cos(ang) * spd,
+          vy: -1.8 - Math.abs(Math.sin(ang)) * 2.2,
+          grav: 0.08,
+          floorY: 285,
+          bounce: 0.3,
+          size: 2.2,
+          color: i % 2 === 0 ? "#fde047" : "#34d399",
+          maxLife: 24,
+          streak: true
+        });
+      }
     },
     lastKnownBrokenIds: /* @__PURE__ */ new Set(),
     frameSeq: 0,
@@ -37002,6 +37244,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const gOff = (this.dashDir || 1) * -22;
         this.drawHdrCometTrail(sCtx, eCtx, cx + gOff * 1.4, footY - drawH * 0.52, cx, footY - drawH * 0.52, 11, (this.dashDir || 1) > 0 ? "251,146,60" : "56,189,248");
       }
+      if (u.id === "sorc" && (this.ascensionFlashFrames || 0) > 0) {
+        const ascProg = 1 - this.ascensionFlashFrames / 34;
+        const ascR = Math.max(18, Math.round(28 + ascProg * 44));
+        this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, ascR, "250,204,21", 1.35 * (1 - ascProg * 0.45));
+        this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY - 12 - ascProg * 28, Math.round(ascR * 0.68), "52,211,153", 1.25 * (1 - ascProg * 0.45));
+        this.drawHdrCometTrail(sCtx, eCtx, cx, footY + 2, cx, footY - drawH * (1.05 + ascProg * 0.45), 14 * (1 - ascProg * 0.5), "253,224,71");
+        this.addDynamicLight(cx, footY - 26, 135, 250, 204, 21, 1.32 * (1 - ascProg * 0.5));
+        this.ascensionFlashFrames -= 1;
+      }
       const aoG = sCtx.createRadialGradient(cx, footY, 1, cx, footY, Math.max(14, drawW * 0.34));
       aoG.addColorStop(0, "rgba(2, 3, 5, 0.82)");
       aoG.addColorStop(0.65, "rgba(4, 5, 8, 0.38)");
@@ -37608,7 +37859,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 
   // src/ui-shell/components/CharacterMasteryView.tsx
   function CharacterMasteryView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u6697\u9ED12\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-semibold", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +5%\u7269\u514D/+12%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +15%\u653B\u901F/+8%\u538B\u788E/\u66B4\u4F241.62\xD7 \u53CA\u9AD8\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 10%FCR\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#e2cfa9]" }, "\u56DB\u7EF4\u5C5E\u6027"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2" }, /* @__PURE__ */ h("div", { className: "gothic-title text-sm font-bold text-[#cbb48c] border-b border-[#29221b] pb-1.5" }, "\u884D\u751F\u653B\u9632\u4E0E\u65AD\u70B9"), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u6697\u9ED12\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-semibold", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +5%\u7269\u514D/+12%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +15%\u653B\u901F/+8%\u538B\u788E/\u66B4\u4F241.62\xD7 \u53CA\u9AD8\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 10%FCR\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
   }
 
   // src/ui-shell/components/HolyGrailSanctuaryView.tsx
@@ -38645,6 +38896,99 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 
   // src/ui-shell/controllers/codexAndBuildController.ts
   var SanctuaryBuildAndCodex = Object.assign(BuildSynergyCore, {
+    _bpSnapshotsBySlot: {},
+    _recentAscensionsBySlot: {},
+    resetSlotBreakpointBaseline(slotArg = null) {
+      const hasCr = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0);
+      const sl = slotArg || (hasCr ? ChronicleRuntime.getActiveSlot() : null);
+      if (!sl) return;
+      const bp = computeHeroBreakpointLadder(null, sl);
+      this._bpSnapshotsBySlot[sl.slotId] = bp;
+    },
+    evaluateAndCelebrateBreakpoints(forceSilentBaseline = false) {
+      const hasCr = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0);
+      if (!hasCr) return [];
+      const sl = ChronicleRuntime.getActiveSlot();
+      if (!sl || sl.isFallenHardcore) return [];
+      const cur = computeHeroBreakpointLadder(null, sl);
+      const prev = this._bpSnapshotsBySlot[sl.slotId];
+      this._bpSnapshotsBySlot[sl.slotId] = cur;
+      if (!prev || forceSilentBaseline) return [];
+      const upgrades = [];
+      if (cur.actionFrames < prev.actionFrames) {
+        upgrades.push({
+          key: "action_bp",
+          title: `${cur.primaryAxisLabel}\u664B\u5347 ${cur.actionFrames} \u5E27!`,
+          detail: `\u4E3B\u653B\u5E27\u7387\u7531 ${prev.actionFrames}F \u2192 ${cur.actionFrames}F (${cur.attacksPerSec}\u6B21/\u79D2)`
+        });
+      }
+      if (cur.fhrFrames < prev.fhrFrames) {
+        upgrades.push({
+          key: "fhr_bp",
+          title: `\u6253\u51FB\u6062\u590D\u664B\u5347 ${cur.fhrFrames} \u5E27\u6863!`,
+          detail: `\u53D7\u51FB\u786C\u76F4\u7531 ${prev.fhrFrames}F \u2192 ${cur.fhrFrames}F (\u5F53\u524D ${cur.curFhr}% FHR)`
+        });
+      }
+      if (cur.allResCapped && !prev.allResCapped) {
+        upgrades.push({
+          key: "res_cap",
+          title: "\u56DB\u7CFB\u5143\u7D20\u6297\u6027\u5168\u6EE1\u8FBE\u6807!",
+          detail: `\u7535${cur.res.light.val}% / \u706B${cur.res.fire.val}% / \u51B0${cur.res.cold.val}% / \u6BD2${cur.res.pois.val}% \u5168\u7EBF\u5C01\u9876`
+        });
+      }
+      if (cur.drMaxed && !prev.drMaxed) {
+        upgrades.push({
+          key: "dr_cap",
+          title: "\u7269\u7406\u4F24\u5BB3\u51CF\u514D\u8FBE\u6210 50% \u94C1\u58C1\u4E0A\u9650!",
+          detail: "\u6B63\u9762\u786C\u6297\u6DF1\u6E0A\u91CD\u51FB\u80FD\u529B\u8D28\u53D8"
+        });
+      }
+      if (cur.defAvoidMaxed && !prev.defAvoidMaxed) {
+        upgrades.push({
+          key: "avoid_cap",
+          title: `${cur.defAvoidLabel}\u8FBE\u6210 ${cur.defAvoidCap}% \u6EE1\u6863\u6781\u5883!`,
+          detail: `${cur.defAvoidLabel}\u5DF2\u53E0\u6EE1\u4E0A\u9650 ${cur.defAvoidCap}%`
+        });
+      }
+      if (cur.str156 && !prev.str156) {
+        upgrades.push({ key: "str_156", title: "156 \u529B\u91CF\u3010\u91CD\u88C5\u541B\u4E3B\u7EDF\u5FA1\u3011\u89C9\u9192!", detail: "\u89E3\u9501 +5%\u7269\u514D / +12%\u5168\u6297 / +5%\u538B\u788E\u6253\u51FB" });
+      }
+      if (cur.dex136 && !prev.dex136) {
+        upgrades.push({ key: "dex_136", title: "136 \u654F\u6377\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011\u89C9\u9192!", detail: "\u89E3\u9501 +15%\u653B\u901F / +8%\u538B\u788E / 1.62\xD7\u66B4\u4F24" });
+      }
+      if (cur.ene120 && !prev.ene120) {
+        upgrades.push({ key: "ene_120", title: "120 \u7CBE\u529B\u3010\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE\u3011\u89C9\u9192!", detail: "\u89E3\u9501 +10%FCR \u4E0E\u6CD5\u529B\u62B5\u4F24\u7ED3\u754C" });
+      }
+      if (cur.mfTierIdx > prev.mfTierIdx) {
+        const hitMf = [100, 200, 300, 400][cur.mfTierIdx - 1] || cur.curMf;
+        upgrades.push({ key: "mf_bp", title: `MF \u5BFB\u5B9D\u7A81\u7834 ${hitMf}% \u9EC4\u91D1\u5723\u676F\u9636!`, detail: `\u5F53\u524D ${cur.curMf}% MF (\u6709\u6548\u6697\u91D1\u5BFB\u5B9D +${cur.effUniqMf}%)` });
+      }
+      if (cur.secManifested && !prev.secManifested) {
+        upgrades.push({ key: "sec_18", title: "\u526F\u4E13\u7CBE 18 \u70B9\u3010\u4E8C\u9636\u6218\u573A\u663E\u5316\u3011\u5927\u6210!", detail: "\u8DE8\u754C\u526F\u4FEE\u534F\u6218\u5B9E\u4F53\u5DF2\u5E38\u9A7B\u964D\u4E34\u6218\u573A" });
+      } else if (cur.secAwakened && !prev.secAwakened) {
+        upgrades.push({ key: "sec_6", title: "\u526F\u4E13\u7CBE 6 \u70B9\u3010\u53CC\u804C\u4EA4\u6C47\u57FA\u77F3\u3011\u89C9\u9192!", detail: "65/35 \u53CC\u4E13\u7CBE\u8054\u52A8\u4E58\u533A\u6B63\u5F0F\u6FC0\u6D3B" });
+      }
+      if (upgrades.length > 0) {
+        const nowTs = Date.now();
+        const rec = this._recentAscensionsBySlot[sl.slotId] || { list: [], lastBanner: "" };
+        for (const u of upgrades) {
+          rec.list = [{ ...u, ts: nowTs }, ...rec.list.filter((x) => x.key !== u.key)].slice(0, 6);
+        }
+        const lead = upgrades[0];
+        rec.lastBanner = `${lead.title} \xB7 ${lead.detail}`;
+        this._recentAscensionsBySlot[sl.slotId] = rec;
+        if (typeof RealSoundFx !== "undefined") {
+          if (typeof RealSoundFx.forgeAwakenChord === "function") RealSoundFx.forgeAwakenChord();
+          else if (typeof RealSoundFx.holyChord === "function") RealSoundFx.holyChord();
+        }
+        if (typeof RealStageBridge !== "undefined" && typeof RealStageBridge.triggerBreakpointAscensionFx === "function") {
+          RealStageBridge.triggerBreakpointAscensionFx(lead.title, lead.detail);
+        }
+        pushLogUi(`\u26A1\u3010\u5173\u952E\u6863\u4F4D\u7A81\u7834\u3011${upgrades.map((u) => `${u.title}\uFF08${u.detail}\uFF09`).join("\uFF1B")}\uFF01`, "text-amber-300 font-bold");
+        showToastUi(`\u26A1 \u6863\u4F4D\u7A81\u7834\uFF01${lead.title} (${lead.detail})`, "gold");
+      }
+      return upgrades;
+    },
     syncUnspentBadges() {
       if (typeof ChronicleRuntime === "undefined" || !ChronicleRuntime.initialized) return;
       const sl = ChronicleRuntime.getActiveSlot();
@@ -38696,50 +39040,160 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
       document.getElementById("statPtsRemainBadge").textContent = `\u53EF\u7528\u5C5E\u6027\u70B9: ${pools.unspentStat}`;
       document.getElementById("skillPtsRemainBadge").textContent = `\u53EF\u7528\u6280\u80FD\u70B9: ${pools.unspentSkill}`;
-      const attrRows = [
-        { key: "str", name: "\u529B\u91CF (Strength)", base: 25, add: b.str, total: st.total_strength || 25 + b.str, desc: `+0.9% ED / +2.5 \u62A4\u7532 \xB7 \u8FBE 156 \u6FC0\u6D3B\u3010\u91CD\u88C5\u7EDF\u5FA1: +5%\u7269\u514D/+12%\u5168\u6297/+5%\u538B\u788E\u3011(${st.monarch_156_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 156 - (st.total_strength || 25))}`})` },
-        { key: "dex", name: "\u654F\u6377 (Dexterity)", base: 25, add: b.dex, total: st.total_dexterity || 25 + b.dex, desc: `+0.12%/\u70B9\u5168\u7CFB\u66B4\u51FB \xB7 ${isRealBlockShieldEquipped2() ? `\u6301\u76FE\u683C\u6321 ${st.shield_block_pct || 0}%/75%` : st.weapon_block_pct ? `${st.dual_wield_mode === "dual_claw" ? "\u5341\u5B57\u53CC\u722A\u683C\u6321" : "\u4E9A\u745E\u7279\u53CC\u5203\u62DB\u67B6"} ${st.weapon_block_pct}% + \u8EAB\u6CD5\u95EA\u907F ${st.dex_dodge_pct || 0}%` : `\u65E0\u76FE\u8EAB\u6CD5\u95EA\u907F ${st.dex_dodge_pct || 0}%/28%`} \xB7 \u8FBE 136 \u6FC0\u6D3B\u3010\u5E7B\u5316\u5251\u5723: +15%\u653B\u901F/+8%\u538B\u788E/1.62\xD7\u66B4\u4F24\u3011(${st.dex_136_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 136 - (st.total_dexterity || 25))}`})` },
-        { key: "vit", name: "\u4F53\u529B (Vitality)", base: 30, add: b.vit, total: st.total_vitality || 30 + b.vit, desc: `+4.5 \u57FA\u7840\u751F\u547D\uFF08\u5403\u526F\u624B CTA \u4E0E\u6A61\u6728\u667A\u8005\u4E58\u7B97\u653E\u5927\uFF09\xB7 \u6BCF 10 \u70B9 +1% \u6253\u51FB\u6062\u590D (FHR)` },
-        { key: "ene", name: "\u7CBE\u529B (Energy)", base: 25, add: b.ene, total: st.total_energy || 25 + b.ene, desc: `+4 \u6CD5\u529B / \u5168\u7CFB\u6025\u901F FCR+IAS / \u6CD5\u4F24\u4E0E\u6B66\u5B66\u79D8\u6CD5\u9644\u9B54 \xB7 \u8FBE 120 \u6FC0\u6D3B\u3010\u51A5\u601D\u62A4\u76FE: +10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%\u6CD5\u529B\u62B5\u4F24\u3011(${st.ene_120_unlocked ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE ${Math.max(0, 120 - (st.total_energy || 25))}`})` }
-      ];
-      document.getElementById("charAttributesList").innerHTML = attrRows.map((r) => `
-      <div class="p-2.5 bg-[#12100e] border border-[#2c251d] space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="text-xs font-bold text-[#e5d4b7]">${r.name}</span>
-            <span class="ml-2 text-xs mono-num text-[#e3c678] font-bold">${r.total}</span>
-            <span class="text-[11px] mono-num text-[#8e8270]">(\u57FA\u5E95${r.base} + \u6295\u5165${r.add})</span>
+      const bp = computeHeroBreakpointLadder(st, sl);
+      const recAsc = this._recentAscensionsBySlot[sl.slotId] || { list: [], lastBanner: "" };
+      const isFreshAsc = (k) => recAsc.list.some((x) => x.key === k && Date.now() - x.ts < 45e3);
+      const ascBadge = (k) => isFreshAsc(k) ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-500/25 border border-amber-300 text-amber-200 text-[10px] font-extrabold animate-pulse">\u2605\u521A\u7A81\u7834!</span>' : "";
+      const bannerEl = document.getElementById("charBreakpointAscensionBanner");
+      if (bannerEl) {
+        bannerEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${bp.powerRank.cls}">${bp.powerRank.title}</span>
+            <span class="text-[#d9c7a7] font-semibold">\u4E3B\u653B <strong class="text-amber-300">${bp.actionFrames}\u5E27</strong> (${bp.attacksPerSec}/s) \xB7 \u786C\u76F4 <strong class="text-sky-300">${bp.fhrFrames}\u5E27</strong></span>
           </div>
-          <div class="flex items-center gap-1 mono-num">
+          <span class="text-[11px] ${bp.allResCapped ? "text-emerald-300 font-bold" : "text-amber-300/90"}">${bp.allResCapped ? "\u2605 \u56DB\u6297\u5DF2\u6EE1\u4E0A\u9650" : "\u26A0 \u56DB\u6297\u672A\u6EE175%"}</span>
+        </div>
+        ${recAsc.lastBanner ? `<div class="mt-1.5 pt-1.5 border-t border-amber-500/30 text-[11px] text-amber-200 font-bold flex items-center justify-between gap-2"><span>\u26A1 \u6700\u65B0\u6863\u4F4D\u7A81\u7834\uFF1A${recAsc.lastBanner}</span><span class="text-[10px] text-emerald-300 shrink-0">\u2713 \u664B\u5347\u751F\u6548\u4E2D</span></div>` : `<div class="mt-1 text-[10px] text-[#9b8d77]">\u63D0\u793A\uFF1A\u6362\u88C5\u3001\u9576\u5D4C\u7B26\u6587/\u5B9D\u73E0\u3001\u653E\u7F6E\u62A4\u8EAB\u7B26\u6216\u52A0\u70B9\u8DE8\u8D8A\u4EFB\u610F\u5E27\u7387/\u6EE1\u6297/\u5C5E\u6027\u9608\u503C\u65F6\uFF0C\u5C06\u89E6\u53D1\u91D1\u7FE0\u664B\u5347\u5723\u73AF\u7279\u6548\uFF01</div>`}
+      `;
+      }
+      const strTot = st.total_strength || 25 + b.str;
+      const dexTot = st.total_dexterity || 25 + b.dex;
+      const vitTot = st.total_vitality || 30 + b.vit;
+      const eneTot = st.total_energy || 25 + b.ene;
+      const attrRows = [
+        { key: "str", ascKey: "str_156", icon: "\u2694", accent: "text-amber-300", barCls: "bg-amber-500", name: "\u529B\u91CF STR", base: 25, add: b.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: "156\u529B\xB7\u541B\u4E3B\u91CD\u88C5\u7EDF\u5FA1 (+5%\u7269\u514D/+12%\u5168\u6297/+5%CB)", sub: `+${(strTot * 0.9).toFixed(0)}% \u8FD1\u6218ED \xB7 +${Math.round(strTot * 2.5)} \u62A4\u7532` },
+        { key: "dex", ascKey: "dex_136", icon: "\u{1F5E1}", accent: "text-cyan-300", barCls: "bg-cyan-400", name: "\u654F\u6377 DEX", base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: "136\u654F\xB7\u5E7B\u5316\u5251\u5723\u6781\u610F (+15%IAS/+8%CB/1.62\xD7\u66B4\u4F24)", sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% \xB7 +${(dexTot * 0.12).toFixed(1)}% \u66B4\u51FB` },
+        { key: "vit", ascKey: "", icon: "\u2764", accent: "text-rose-300", barCls: "bg-rose-500", name: "\u4F53\u529B VIT", base: 30, add: b.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: "260\u4F53\xB7\u4E0D\u673D\u8840\u725B\u4F53\u9B44 (\u5403\u526F\u624BCTA\u4E0E\u6A61\u6728\u4E58\u7B97\u653E\u5927)", sub: `\u9762\u677F\u603B\u751F\u547D ${st.maxHp.toLocaleString()} \xB7 +${Math.floor(vitTot / 10)}% \u6253\u51FB\u6062\u590D` },
+        { key: "ene", ascKey: "ene_120", icon: "\u{1F52E}", accent: "text-purple-300", barCls: "bg-purple-400", name: "\u7CBE\u529B ENE", base: 25, add: b.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120\u7CBE\xB7\u51A5\u601D\u62A4\u76FE (+10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%\u6CD5\u529B\u62B5\u4F24)`, sub: `\u9762\u677F\u603B\u6CD5\u529B ${st.maxMana.toLocaleString()} \xB7 \u534F\u540C\u5168\u7CFB\u6025\u901F\u4E0E\u6CD5\u4F24` }
+      ];
+      document.getElementById("charAttributesList").innerHTML = attrRows.map((r) => {
+        const gearAdd = Math.max(0, r.total - r.base - r.add);
+        const pct = Math.min(100, Math.round(r.total / r.goal * 100));
+        const freshGlow = r.ascKey && isFreshAsc(r.ascKey) ? "border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.25)]" : r.unlocked ? "border-amber-600/60" : "border-[#2c251d]";
+        return `
+      <div class="p-2.5 rounded-lg bg-[#12100e] border ${freshGlow} space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span class="text-xs font-bold text-[#efe0c4]">${r.icon} ${r.name}</span>
+            <span class="text-base mono-num font-extrabold ${r.accent}">${r.total}</span>
+            <span class="text-[10px] mono-num text-[#9a8d7a]">(\u5E95${r.base}+\u70B9${r.add}${gearAdd > 0 ? `+\u88C5${gearAdd}` : ""})</span>
+            ${r.ascKey ? ascBadge(r.ascKey) : ""}
+          </div>
+          <div class="flex items-center gap-1 mono-num shrink-0">
             <button type="button" data-alloc-attr="${r.key}" data-alloc-amt="1" ${pools.unspentStat < 1 ? "disabled" : ""} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-30">+1</button>
             <button type="button" data-alloc-attr="${r.key}" data-alloc-amt="5" ${pools.unspentStat < 1 ? "disabled" : ""} class="ruin-btn px-2 py-0.5 text-xs font-semibold disabled:opacity-30">+5</button>
           </div>
         </div>
-        <div class="text-[11px] text-[#968a78]">${r.desc}</div>
-      </div>
-    `).join("");
-      const curFrames = calcMasteryActionFrames("chain_light", st);
+        <div class="flex items-center justify-between text-[10px] mono-num">
+          <span class="text-[#b5a690]">${r.sub}</span>
+          <span class="${r.unlocked ? "text-emerald-300 font-bold" : "text-amber-300/80"}">${r.unlocked ? "\u2605\u57FA\u77F3\u5DF2\u6FC0\u6D3B" : `\u8DDD${r.goal}\u5DEE ${r.goal - r.total}`}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black/80 border border-stone-800 overflow-hidden" title="${r.milestone}">
+          <div class="h-full ${r.unlocked ? "bg-emerald-400" : r.barCls}" style="width:${pct}%"></div>
+        </div>
+        <div class="text-[10px] ${r.unlocked ? "text-emerald-200/90" : "text-[#8e8270]"}">${r.milestone}</div>
+      </div>`;
+      }).join("");
       const synProf = this.getSynergyProfileForSlot(sl);
       const dispAoeMult = this.calcPrimarySkillMultiplier(sl, "chain_light", true).toFixed(2);
       const dispSinMult = this.calcPrimarySkillMultiplier(sl, "light_bolt", true).toFixed(2);
+      const resItems = [
+        { lbl: "\u26A1\u95EA\u7535\u6297\u6027", d: bp.res.light, bar: "bg-amber-400", txt: "text-amber-300" },
+        { lbl: "\u{1F525}\u706B\u7130\u6297\u6027", d: bp.res.fire, bar: "bg-rose-500", txt: "text-rose-300" },
+        { lbl: "\u2744\u51B0\u51B7\u6297\u6027", d: bp.res.cold, bar: "bg-cyan-400", txt: "text-cyan-300" },
+        { lbl: "\u2623\u6BD2\u7D20\u6297\u6027", d: bp.res.pois, bar: "bg-lime-400", txt: "text-lime-300" }
+      ];
       document.getElementById("charDerivedMetricsGrid").innerHTML = `
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u751F\u547D / \u6CD5\u529B:</span> <strong class="text-red-300">${st.maxHp}</strong> / <strong class="text-sky-300">${st.maxMana}</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u603B\u9632\u5FA1(\u95EA\u907F):</span> <strong class="text-stone-200">${st.total_defense || 350} (${st.est_evade_pct || 18}%)</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u4E3B\u653B\u52A8\u4F5C\u5E27:</span> <strong class="text-[#e3c678]">${curFrames} \u5E27 (${(25 / curFrames).toFixed(2)}/s)</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">FCR / IAS / FRW:</span> <strong class="text-stone-200">${st.faster_cast_rate || 0}% / ${st.increased_attack_speed || 0}% / ${st.faster_run_walk || 0}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">\u56DB\u7CFB\u6297\u6027(\u7535\u706B\u51B0\u6BD2):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped2() ? "\u76FE\u683C\u6321" : st.weapon_block_pct ? st.dual_wield_mode === "dual_claw" ? "\u53CC\u722A\u683C\u6321" : st.dual_wield_mode === "dual_xbow" ? "\u53CC\u5F29\u4FA7\u95EA" : "\u53CC\u5203\u62DB\u67B6" : "\u8EAB\u6CD5\u95EA\u907F"} / \u7269\u514D / \u66B4\u51FB:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped2() ? st.shield_block_pct || 0 : st.weapon_block_pct || st.dex_dodge_pct || 0}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
-      ${st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl ? `<div class="p-2 bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">\u2605\u8DE8\u7CFB\u6784\u5EFA\u7279\u6548:</span> ${[st.rata_flat_damage ? `\u{1F6E1}RATA\u8346\u68D8\u62A4\u7532\u8F6C\u653B +${st.rata_flat_damage} \u70B9\u4F24` : "", st.spell_vamp_pct ? `\u{1FA78}\u6CD5\u672F\u4F24\u5BB3\u5438\u8840 ${st.spell_vamp_pct}%` : "", st.inquisitor_seal_lvl ? `\u{1F52F}\u5BA1\u5224\u5B98\u5C01\u5370\u9635 Lv.${st.inquisitor_seal_lvl}(\u5B9A\u989D\u51CF\u4F24\u226445%+14%\u589E\u4F24)` : ""].filter(Boolean).join(" \xB7 ")}</div>` : ""}
-      <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">\u6FC0\u6D3B\u5C5E\u6027\u91CC\u7A0B\u7891:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? "\u2605156\u529B\xB7\u91CD\u88C5\u7EDF\u5FA1" : "", st.dex_136_unlocked ? "\u2605136\u654F\xB7\u5E7B\u5316\u5251\u5723" : "", st.ene_120_unlocked ? `\u2605120\u7CBE\xB7\u51A5\u601D\u62A4\u76FE(${Math.round((st.meditation_es_ratio || 0) * 100)}%\u62B5\u4F24)` : ""].filter(Boolean).join(" \xB7 ") || "\u5C1A\u672A\u8FBE\u6807 (156\u529B / 136\u654F / 120\u7CBE)"}</strong></div>
+      <!-- Zone 1: \u6838\u5FC3\u751F\u5B58\u4E0E\u7206\u53D1\u56DB\u5BAB\u683C\u5927\u5B57\u5361 -->
+      <div class="p-2.5 rounded-lg bg-[#14100e] border border-red-900/50 space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>\u2764 \u751F\u547D\u4E0A\u9650 / \u5438\u8840\u7EED\u822A</span><span class="text-rose-300">\u7269\u5438${st.life_leech_pct || 0}%\xB7\u6CD5\u5438${st.spell_vamp_pct || 0}%</span></div>
+        <div class="text-base font-extrabold text-red-300">${st.maxHp.toLocaleString()} <span class="text-[11px] font-normal text-sky-300">/ \u{1F4A7}${st.maxMana.toLocaleString()}\u84DD</span></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#131210] border ${isFreshAsc("dr_cap") ? "border-amber-400" : "border-stone-800"} space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>\u{1F6E1} \u62A4\u7532 &amp; \u7269\u514D\u4E0A\u9650(50%)</span>${ascBadge("dr_cap")}</div>
+        <div class="text-sm font-extrabold text-stone-100">${(st.total_defense || 350).toLocaleString()}\u9632 \xB7 <span class="${bp.drMaxed ? "text-emerald-300" : "text-amber-300"}">${bp.curDr}%\u7269\u514D</span></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#131210] border ${isFreshAsc("avoid_cap") ? "border-amber-400" : "border-stone-800"} space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>\u{1F530} ${bp.defAvoidLabel}</span>${ascBadge("avoid_cap")}</div>
+        <div class="text-sm font-extrabold ${bp.defAvoidMaxed ? "text-emerald-300" : "text-amber-200"}">${bp.defAvoidVal}% <span class="text-[10px] font-normal text-[#9c8e7a]">/ \u4E0A\u9650${bp.defAvoidCap}% \xB7 \u9AD8\u8DD1+${st.faster_run_walk || 0}%</span></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#14110d] border border-amber-900/50 space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>\u{1F4A5} \u66B4\u51FB / \u538B\u788ECB / \u6495\u88C2OW</span><span class="text-purple-300">-${st.enemy_light_res_pierce || 0}%\u7A7F\u6297</span></div>
+        <div class="text-sm font-extrabold text-amber-300">${st.crit_deadly_pct || 0}%\u66B4 \xB7 ${st.crushing_blow_pct || 0}%CB \xB7 ${st.open_wounds_chance_pct || 0}%\u6495</div>
+      </div>
+
+      <!-- Zone 2: \u56DB\u7CFB\u6297\u6027\u4E0E\u5730\u72F1\u6DF1\u6E0A\u6EA2\u51FA\u50A8\u5907\u53EF\u89C6\u5316\u77E9\u9635 -->
+      <div class="col-span-2 p-2.5 rounded-lg bg-[#111310] border ${isFreshAsc("res_cap") ? "border-amber-400" : bp.allResCapped ? "border-emerald-700/60" : "border-[#2c251d]"} space-y-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-[#e5d4b7]">\u{1F6E1} \u56DB\u7CFB\u51C0\u6297\u6027\u4E0E\u6DF1\u6E0A\u6EA2\u51FA\u50A8\u5907 ${ascBadge("res_cap")}</span>
+          <span class="text-[10px] ${st.cannot_be_frozen ? "text-cyan-300 font-bold" : "text-stone-500"}">${st.cannot_be_frozen ? "\u2744 \u65E0\u6CD5\u51B0\u51BB\u5DF2\u6FC0\u6D3B" : "\u26A0 \u672A\u9632\u51B0\u51BB"}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${resItems.map((ri) => {
+        const clampedPct = Math.max(0, Math.min(100, Math.round((ri.d.val + 100) / (ri.d.cap + 100) * 100)));
+        const hitCap = ri.d.val >= ri.d.cap;
+        return `
+              <div class="p-1.5 rounded bg-black/55 border border-stone-800/90 space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="${ri.txt} font-semibold">${ri.lbl}</span>
+                  <span class="${ri.d.val < 0 ? "text-red-400 font-extrabold" : hitCap ? "text-emerald-300 font-extrabold" : "text-stone-100 font-bold"}">${ri.d.val}%/${ri.d.cap}% ${ri.d.over > 0 ? `<span class="text-[10px] text-emerald-400">(\u6EA2+${ri.d.over})</span>` : ""}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-stone-950 overflow-hidden">
+                  <div class="h-full ${ri.d.val < 0 ? "bg-red-600" : hitCap ? "bg-emerald-400" : ri.bar}" style="width:${clampedPct}%"></div>
+                </div>
+              </div>`;
+      }).join("")}
+        </div>
+      </div>
+
+      <!-- Zone 3: \u5237\u5B9D\u6838\u5FC3\u9A71\u52A8\u529B \u2014\u2014 \u56DB\u5927\u5173\u952E\u6863\u4F4D\u9636\u68AF\u63A8\u8FDB\u5668 (FCR/IAS\u4E3B\u653B\u5E27\u6863 + FHR\u786C\u76F4\u6863 + MF\u5BFB\u5B9D\u9EC4\u91D1\u6863) -->
+      <div class="col-span-2 p-2.5 rounded-lg bg-[#15110c] border ${isFreshAsc("action_bp") ? "border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.28)]" : "border-amber-700/50"} space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-amber-200">\u26A1 ${bp.primaryAxisLabel}: \u5F53\u524D ${bp.primaryVal}% \u2192 <strong class="text-sm text-amber-300">${bp.actionFrames} \u5E27</strong> (${bp.attacksPerSec}\u6B21/\u79D2) ${ascBadge("action_bp")}</span>
+          <span class="text-[10px] ${bp.nextPrimaryVal === null ? "text-emerald-300 font-bold" : "text-amber-300"}">${bp.nextPrimaryVal === null ? "\u2605\u5DF2\u8FBE\u795E\u57DF\u6781\u901F\u4E0A\u9650!" : `\u4E0B\u4E00\u6863(${bp.actionFrames - 1}\u5E27): \u9700 ${bp.nextPrimaryVal}% (\u5DEE +${bp.diffPrimaryVal}%)`}</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-black border border-amber-900/60 overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-amber-600 to-yellow-300" style="width:${bp.primaryPct}%"></div>
+        </div>
+        <div class="text-[10px] text-[#9e907b] flex justify-between">
+          <span>\u53CC\u901F\u9762\u677F\uFF1A\u65BD\u6CD5 FCR ${bp.curFcr}% \xB7 \u653B\u901F IAS ${bp.curIas}%</span>
+          <span>\u6BCF\u7A81\u7834 1 \u5E27\u76F8\u5F53\u4E8E\u72EC\u7ACB\u603B\u8F93\u51FA\u76F4\u4E58 +${Math.round((1 / Math.max(1, bp.actionFrames - 1) - 1 / bp.actionFrames) * bp.actionFrames * 100)}%\uFF01</span>
+        </div>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-[#121417] border ${isFreshAsc("fhr_bp") ? "border-amber-300" : "border-sky-900/50"} space-y-1">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-sky-200">\u{1F9F1} \u6253\u51FB\u6062\u590D FHR ${bp.curFhr}%</span>
+          <span class="font-extrabold text-sky-300">${bp.fhrFrames} \u5E27 ${ascBadge("fhr_bp")}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black overflow-hidden">
+          <div class="h-full bg-sky-400" style="width:${bp.fhrPct}%"></div>
+        </div>
+        <div class="text-[10px] text-[#94a3b8]">${bp.nextFhrVal === null ? "\u2605\u5DF2\u8FBE\u6700\u5FEB\u786C\u76F4\u6781\u9650" : `\u4E0B\u4E00\u6863(${bp.fhrFrames - 1}F)\u9700 ${bp.nextFhrVal}% (\u5DEE+${bp.diffFhrVal}%)`}</div>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-[#15130d] border ${isFreshAsc("mf_bp") ? "border-amber-300" : "border-yellow-900/50"} space-y-1">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-yellow-200">\u{1F3C6} \u5BFB\u5B9D\u7387 MF ${bp.curMf}%</span>
+          <span class="font-extrabold text-yellow-300">\u6697\u91D1+${bp.effUniqMf}% ${ascBadge("mf_bp")}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black overflow-hidden">
+          <div class="h-full bg-yellow-400" style="width:${bp.mfPct}%"></div>
+        </div>
+        <div class="text-[10px] text-[#b5a78c]">${bp.nextMf === null ? "\u2605400%+\u592A\u53E4\u5BFB\u5B9D\u5B97\u5E08" : `\u4E0B\u4E00\u9636 ${bp.nextMf}% \u9EC4\u91D1\u6863 (\u5DEE+${bp.diffMf}%)`}</div>
+      </div>
+
+      ${st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl ? `<div class="p-2 rounded-lg bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">\u2605\u8DE8\u7CFB\u6784\u5EFA\u7279\u6548:</span> ${[st.rata_flat_damage ? `\u{1F6E1}RATA\u8346\u68D8\u62A4\u7532\u8F6C\u653B +${st.rata_flat_damage} \u70B9\u4F24` : "", st.spell_vamp_pct ? `\u{1FA78}\u6CD5\u672F\u4F24\u5BB3\u5438\u8840 ${st.spell_vamp_pct}%` : "", st.inquisitor_seal_lvl ? `\u{1F52F}\u5BA1\u5224\u5B98\u5C01\u5370\u9635 Lv.${st.inquisitor_seal_lvl}(\u5B9A\u989D\u51CF\u4F24\u226445%+14%\u589E\u4F24)` : ""].filter(Boolean).join(" \xB7 ")}</div>` : ""}
       ${(() => {
         const curDocNow = b.doctrine === "B" ? "B" : "A";
         const rGuide = (this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery)[curDocNow];
         const secGuide = (this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist)[b.secDoctrine === "B" ? "B" : "A"];
         const resP = synProf.resonance;
         return `
-          <div class="p-2 bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\u534F\u540C:" : "\u7FA4\u4F53\u4E3B\u653B\u534F\u540C:"}</span> <strong class="text-emerald-300">\xD7${dispAoeMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
-          <div class="p-2 bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u5468\u671F\u9886\u57DF\u8303\u56F4\u534F\u540C:" : "\u5355\u4F53\u70B9\u6740\u534F\u540C:"}</span> <strong class="text-sky-300">\xD7${dispSinMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
-          <div class="p-2.5 bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
+          <div class="p-2 rounded bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\u534F\u540C:" : "\u7FA4\u4F53\u4E3B\u653B\u534F\u540C:"}</span> <strong class="text-emerald-300">\xD7${dispAoeMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
+          <div class="p-2 rounded bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u5468\u671F\u9886\u57DF\u8303\u56F4\u534F\u540C:" : "\u5355\u4F53\u70B9\u6740\u534F\u540C:"}</span> <strong class="text-sky-300">\xD7${dispSinMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
+          <div class="p-2.5 rounded-lg bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-[#b8a586] font-semibold">\u6D41\u6D3E\u4F24\u5BB3\u6784\u6210:</span>
               <span class="px-1.5 py-0.2 rounded border text-[11px] font-bold ${rGuide.cls}">${rGuide.dmgTag}</span>
@@ -38748,7 +39202,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             </div>
             <div class="text-[11px] text-[#c7b69b] leading-snug">${rGuide.scaling}</div>
           </div>
-          <div class="p-2.5 bg-[#111412] border ${resP.isSameType ? "border-amber-600/60" : "border-teal-600/60"} col-span-2 space-y-1">
+          <div class="p-2.5 rounded-lg bg-[#111412] border ${resP.isSameType ? "border-amber-600/60" : "border-teal-600/60"} col-span-2 space-y-1">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${resP.badgeCls}">${resP.title}</span>
               <span class="text-[10px] mono-num text-[#a89b87]">\u526F\u4FEE\u5DF2\u6295 ${resP.pts}/24 \u70B9 \xB7 \u6697\u9ED12\u94C1\u5F8B\uFF1A\u6280\u80FD\u4E92\u534F\u4EC5\u8BA1\u57FA\u7840\u6295\u5165\u70B9</span>
@@ -40948,8 +41402,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             ChronicleRuntime.syncLedgerScopesAndSave();
           }
           Game.selectedItemUid = null;
-          pushLogUi("\u3010\u4E16\u754C\u4E8B\u4EF6\u732E\u796D\u3011\u4F60\u5411\u5E87\u62A4\u6240\u5546\u4EBA\u552E\u51FA\u4E86 1 \u679A\u3010\u4E54\u4E39\u4E4B\u77F3 (SoJ)\u3011\uFF01\u5927\u5730\u9707\u98A4\u4E0D\u5DF2\u2026\u2026", "text-amber-300 font-bold");
-          Stage7Runtime.triggerWorldEventDiabloClone(false);
+          pushLogUi("\u3010\u4E16\u754C\u4E8B\u4EF6\u732E\u796D\u3011\u4F60\u5411\u5E87\u62A4\u6240\u5546\u4EBA\u552E\u51FA\u4E86 1 \u679A\u3010\u4E54\u4E39\u4E4B\u77F3 (SoJ)\u3011\uFF01\u5927\u5730\u9707\u98A4\u4E0D\u5DF2\uFF08\u672C\u6B21\u8BA8\u4F10 100% \u5FC5\u6389\u6BC1\u706D\u5C0F\u62A4\u8EAB\u7B26\uFF09\u2026\u2026", "text-amber-300 font-bold");
+          Stage7Runtime.triggerWorldEventDiabloClone(false, true);
           switchMainTab4("battle");
           return;
         } else if (act === "salvage" && loc !== "equipped") {
@@ -43166,9 +43620,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             <div class="h-2.5 rounded bg-black overflow-hidden border border-stone-800">
               <div class="h-full bg-gradient-to-r from-purple-700 to-amber-500" style="width:${this.worldEventPct}%"></div>
             </div>
-            <p class="text-[11px] text-stone-300">\u5730\u72F1 Lv.80+ \u91D1\u602A/\u9996\u9886\u7F13\u6162\u7D2F\u79EF\u4E54\u4E39\u88C2\u9699\u5171\u9E23\uFF08\u9996\u6B21\u6EE1 100% \u81EA\u52A8\u964D\u4E34\uFF0C\u5DF2\u6301\u6709\u6BC1\u706D\u5C0F\u7B26\u65F6\u6EE1 100% \u53EF\u514D\u788E\u7247\u968F\u65F6\u53EC\u5524\uFF09\uFF1B\u4E5F\u53EF\u732E\u796D <span class="q-corrupt font-bold">2 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247</span>\uFF08\u5F53\u524D: ${Game.drawer.materials.worldstone_shard}\uFF09\u53EC\u5524 Lv.110 \u5730\u8868\u6697\u9ED1\uFF0C\u5FC5\u6389\u552F\u4E00 1\xD71\u3010\u6BC1\u706D\u5C0F\u62A4\u8EAB\u7B26\u3011\uFF01</p>
+            <p class="text-[11px] text-stone-300">\u5730\u72F1 Lv.85+ \u7CBE\u82F1\u6781\u4F4E\u901F\u79EF\u7D2F\u88C2\u9699\u5171\u9E23\uFF08<strong>\u7EDD\u4E0D\u5728\u6302\u673A\u4E2D\u81EA\u52A8\u4E71\u5165\u5237\u5C4F</strong>\uFF09\uFF1B\u6EE1 100% \u540E\u53EF\u6295\u5165 <span class="q-corrupt font-bold">5 \u679A\u4E16\u754C\u77F3\u788E\u7247</span> \u53EC\u5524\uFF0C\u672A\u6EE1\u65F6\u9700\u732E\u796D <span class="q-corrupt font-bold">16 \u4E16\u754C\u77F3\u788E\u7247 + 3 \u6C38\u6052\u4F59\u70EC</span>\uFF08\u9996\u6740\u6216\u552E\u51FA\u3010\u4E54\u4E39\u4E4B\u77F3\u3011100% \u5FC5\u6389 1\xD71\u3010\u6BC1\u706D\u5C0F\u62A4\u8EAB\u7B26\u3011\uFF0C\u5E38\u89C4\u590D\u5237\u6389\u7387 28%\uFF09\uFF01</p>
             <button type="button" id="btnSummonDCloneNow" class="w-full py-2 rounded-lg font-bold bg-purple-900/90 hover:bg-purple-800 border border-purple-400/70 text-purple-50 transition">
-              ${(this.worldEventPct || 0) >= 100 ? "\u{1F525} \u88C2\u9699\u5171\u9E23\u5DF2\u6EE1 100%\uFF08\u514D\u788E\u7247\uFF09\xB7 \u7ACB\u5373\u53EC\u5524\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01" : "\u732E\u796D 2 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247 \xB7 \u7ACB\u5373\u6572\u54CD\u201C\u6697\u9ED1\u7834\u574F\u795E\u51FA\u73B0\u5728\u5730\u8868\u4E0A\u4E86\uFF01\u201D"}
+              ${(this.worldEventPct || 0) >= 100 ? "\u{1F525} \u5171\u9E23\u5DF2\u6EE1 100% + \u732E\u796D 5 \u679A\u4E16\u754C\u77F3\u788E\u7247 \xB7 \u53EC\u5524\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01" : "\u732E\u796D 16 \u4E16\u754C\u77F3\u788E\u7247 + 3 \u6C38\u6052\u4F59\u70EC \xB7 \u5F3A\u884C\u53EC\u5524\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01"}
             </button>
           </div>
 
@@ -45155,14 +45609,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const allCards = [
       ...regUniques.map((u) => {
         const ql = u.qlvl || 30;
-        const tierHint = ql >= 80 ? "\u5730\u72F1\u540E\u671F\u9AD8\u5371\u533A / \u6050\u6016\u5730\u5E26 (TC87)" : ql >= 52 ? "\u5669\u68A6\u540E\u671F / \u5730\u72F1\u7CBE\u82F1\u4E0E\u9B54\u795E" : "\u666E\u901A\u540E\u671F / \u5669\u68A6\u5404\u5E55\u9996\u9886";
+        const rTier = getUniqueGrailRarityTier(u);
+        const tierHint = rTier.tier === "T0" ? "\u5730\u72F1 85+ \u9AD8\u5371\u533A / \u6050\u6016\u5730\u5E26 (\u592A\u53E4\u5723\u676F\u7EA7\u6781\u4F4E\u6389\u7387)" : rTier.tier === "T1" ? "\u5730\u72F1\u7CBE\u82F1\u4E0E\u5B88\u5173\u9B54\u795E (\u6D41\u6D3E\u6838\u5FC3\u7EA7\u7A00\u6709\u6389\u7387)" : ql >= 52 ? "\u5669\u68A6\u540E\u671F / \u5730\u72F1\u7CBE\u82F1\u4E0E\u9B54\u795E" : "\u666E\u901A\u540E\u671F / \u5669\u68A6\u5404\u5E55\u9996\u9886";
         return {
           cat: "uniques",
           name: u.name,
-          sub: `${BASES[u.baseId]?.name || u.baseId} \xB7 \u4F20\u4E16\u6697\u91D1 (qlvl ${ql})`,
+          sub: `${BASES[u.baseId]?.name || u.baseId} \xB7 ${rTier.badge} (qlvl ${ql})`,
           sourceHint: `\u6389\u843D\u51FA\u5904\uFF1A\u602A\u7269\u7B49\u7EA7 mLvl \u2265 ${Math.max(1, ql - 4)} \xB7 ${tierHint}`,
           ok: Game.grail.uniques.has(u.id),
-          cls: "q-unique"
+          cls: rTier.tier === "T0" ? "text-amber-300" : "q-unique"
         };
       }),
       ...pinUniques.map((u) => ({
@@ -45179,7 +45634,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           cat: "mis",
           name: u.name,
           sub: `${BASES[u.baseId]?.name || u.baseId} \xB7 \u2623\u9B54\u795E\u4E13\u5C5E\u7279\u7EFF(MI)`,
-          sourceHint: `\u5B9A\u70B9\u6389\u843D\uFF1A${actBossNames[actNo] || "\u5B88\u5173\u9B54\u795E"}\uFF08\u5669\u68A6 4.8% / \u5730\u72F1 11%~20%\uFF09`,
+          sourceHint: `\u5B9A\u70B9\u6389\u843D\uFF1A${actBossNames[actNo] || "\u5B88\u5173\u9B54\u795E"}\uFF08\u5669\u68A6 0.12% / \u5730\u72F1 0.22%~0.41% \u957F\u7EBF\u8FFD\u730E\uFF09`,
           ok: Game.grail.uniques.has(u.id),
           cls: "text-lime-300"
         };
@@ -45188,11 +45643,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const fam = SET_FAMILIES[si.setId];
         const famShort = fam ? fam.name.split(" ")[0] : "\u804C\u4E1A\u7EFF\u88C5";
         const ql = si.qlvl || 55;
+        const sTier = getSetGrailRarityTier(si);
         return {
           cat: "sets",
           name: si.name,
-          sub: `${famShort} (${fam ? `${fam.fullPieces}\u4EF6\u6EE1\u5957` : "\u5957\u88C5"}) \xB7 ${BASES[si.baseId]?.name || si.baseId}`,
-          sourceHint: `\u6389\u843D\u51FA\u5904\uFF1AmLvl \u2265 ${Math.max(1, ql - 6)} \u7CBE\u82F1/\u9B54\u795E\uFF0C\u6216\u796D\u575B\u3010\u540C\u5957\u90E8\u4EF6\u8F6C\u6362\u3011`,
+          sub: `${famShort} (${fam ? `${fam.fullPieces}\u4EF6\u6EE1\u5957` : "\u5957\u88C5"}) \xB7 ${BASES[si.baseId]?.name || si.baseId} \xB7 ${sTier.badge}`,
+          sourceHint: `\u6389\u843D\u51FA\u5904\uFF1AmLvl \u2265 ${Math.max(1, ql - 6)} \u7CBE\u82F1/\u9B54\u795E${sTier.tier === "T1" ? " (\u6838\u5FC3\u91CD\u5668\u7A00\u6709)" : ""}\uFF0C\u6216\u796D\u575B\u540C\u5957\u8F6C\u6362`,
           ok: Boolean(Game.grail.sets && Game.grail.sets.has(si.id)),
           cls: "q-set"
         };
@@ -45317,6 +45773,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     renderGambitAndAtlasView2();
     renderGrailView();
     if (typeof SanctuaryBuildAndCodex !== "undefined") {
+      if (typeof SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints === "function") {
+        SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints(false);
+      }
       SanctuaryBuildAndCodex.syncUnspentBadges();
       SanctuaryBuildAndCodex.renderCharacterSheetView();
       SanctuaryBuildAndCodex.renderCodexView();

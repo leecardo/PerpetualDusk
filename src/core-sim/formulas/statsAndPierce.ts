@@ -13,7 +13,7 @@ import {
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
-import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames } from './animBreakpoints';
+import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf } from './animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
@@ -1714,4 +1714,131 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
 export function calcHeroLevelDamageScale(lvl) {
   const clamped = Math.max(1, Math.min(99, lvl || 1));
   return 0.16 + 0.84 * Math.pow(clamped / 85, 1.15);
+}
+
+
+// =========================================================================
+// v69 角色面板清晰度重塑与关键档位阶梯探测器 (computeHeroBreakpointLadder)
+// =========================================================================
+export function computeHeroBreakpointLadder(heroStatsArg = null, slotArg = null) {
+  const st = heroStatsArg || getHeroAggregatedStats();
+  const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
+  const sl = slotArg || (hasCr ? ChronicleRuntime.getActiveSlot() : null);
+  const mKey = sl ? sl.primaryMastery : getActiveMasteryKey();
+  const kit = getActiveMasteryKit();
+  const isIasPrimary = Boolean(mKey === 'valkyrie_ranger' || mKey === 'zealot_penitent' || mKey === 'shadow_assassin' || kit.isMartial);
+
+  const curFcr = Math.max(0, Math.round(st.faster_cast_rate || 0));
+  const curIas = Math.max(0, Math.round(st.increased_attack_speed || 0));
+  const curFhr = Math.max(0, Math.round(st.faster_hit_recovery || 0));
+  const curMf = Math.max(0, Math.round(st.magic_find || 0));
+  const curDr = Math.max(0, Math.min(50, Math.round(st.damage_reduced_pct || 0)));
+
+  const evalActionAtPrimaryAxis = (val: number) => {
+    const mock = { ...st };
+    if (isIasPrimary) mock.increased_attack_speed = val;
+    else mock.faster_cast_rate = val;
+    return calcMasteryActionFrames('chain_light', mock);
+  };
+
+  const primaryVal = isIasPrimary ? curIas : curFcr;
+  const actionBp = probeNextBp(primaryVal, evalActionAtPrimaryAxis);
+  let prevPrimaryTh = 0;
+  for (let v = primaryVal; v >= 0; v--) {
+    if (evalActionAtPrimaryAxis(v) > actionBp.curF) { prevPrimaryTh = v + 1; break; }
+  }
+  const primaryPct = actionBp.nextVal === null
+    ? 100
+    : Math.max(6, Math.min(99, Math.round(((primaryVal - prevPrimaryTh) / Math.max(1, actionBp.nextVal - prevPrimaryTh)) * 100)));
+
+  const fhrBp = probeNextBp(curFhr, calcSorcFhrFrames);
+  let prevFhrTh = 0;
+  for (let v = curFhr; v >= 0; v--) {
+    if (calcSorcFhrFrames(v) > fhrBp.curF) { prevFhrTh = v + 1; break; }
+  }
+  const fhrPct = fhrBp.nextVal === null
+    ? 100
+    : Math.max(6, Math.min(99, Math.round(((curFhr - prevFhrTh) / Math.max(1, fhrBp.nextVal - prevFhrTh)) * 100)));
+
+  // MF 黄金边际档位: 0 -> 100 -> 200 -> 300 -> 400
+  const mfMilestones = [100, 200, 300, 400];
+  const nextMf = mfMilestones.find(m => m > curMf) || null;
+  const prevMf = [...mfMilestones].reverse().find(m => m <= curMf) || 0;
+  const mfTierIdx = mfMilestones.filter(m => curMf >= m).length;
+  const mfPct = nextMf === null ? 100 : Math.max(5, Math.min(99, Math.round(((curMf - prevMf) / Math.max(1, nextMf - prevMf)) * 100)));
+
+  // 抗性上限与地狱深渊溢出储备计算
+  const resCapL = st.max_lightning_resist_cap || 75;
+  const resCapF = st.max_fire_resist_cap || 75;
+  const resCapC = st.max_cold_resist_cap || 75;
+  const resCapP = st.max_poison_resist_cap || 75;
+  const allResCapped = (st.lightning_resist >= resCapL) && (st.fire_resist >= resCapF) && (st.cold_resist >= resCapC) && (st.poison_resist >= resCapP);
+
+  const hasShield = isRealBlockShieldEquipped();
+  const defAvoidLabel = hasShield
+    ? '圣盾格挡率'
+    : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '十字双爪格挡' : '双刃武器招架') : '身法闪避率');
+  const defAvoidVal = hasShield ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0);
+  const defAvoidCap = hasShield ? 75 : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 60 : 42) : 28);
+
+  // 综合战力阶级评定
+  let powerScore = (sl ? (sl.level || 1) : 1) * 1.1
+    + (15 - actionBp.curF) * 14
+    + (10 - Math.min(10, fhrBp.curF)) * 6
+    + curDr * 1.2
+    + (allResCapped ? 28 : 0)
+    + (st.monarch_156_unlocked ? 12 : 0)
+    + (st.dex_136_unlocked ? 12 : 0)
+    + (st.ene_120_unlocked ? 12 : 0);
+  const powerRank = powerScore >= 210
+    ? { title: '👑 绝望深渊神选', cls: 'bg-cyan-950/90 border-cyan-400 text-cyan-200' }
+    : (powerScore >= 155
+      ? { title: '🔥 地狱猎魔宗师', cls: 'bg-amber-950/90 border-amber-400 text-amber-200' }
+      : (powerScore >= 95
+        ? { title: '⚔ 噩梦破阵先锋', cls: 'bg-purple-950/85 border-purple-400/80 text-purple-200' }
+        : { title: '🛡 营地拓荒新锐', cls: 'bg-stone-900 border-stone-600 text-stone-300' }));
+
+  return {
+    isIasPrimary,
+    primaryAxisLabel: isIasPrimary ? 'IAS 攻击极速档' : 'FCR 施法极速档',
+    primaryAxisShort: isIasPrimary ? 'IAS' : 'FCR',
+    primaryVal,
+    actionFrames: actionBp.curF,
+    attacksPerSec: Number((25 / Math.max(1, actionBp.curF)).toFixed(2)),
+    nextPrimaryVal: actionBp.nextVal,
+    diffPrimaryVal: actionBp.diff,
+    primaryPct,
+    curFcr,
+    curIas,
+    curFhr,
+    fhrFrames: fhrBp.curF,
+    nextFhrVal: fhrBp.nextVal,
+    diffFhrVal: fhrBp.diff,
+    fhrPct,
+    curMf,
+    effUniqMf: calcEffectiveUniqueMf(curMf),
+    mfTierIdx,
+    nextMf,
+    diffMf: nextMf ? (nextMf - curMf) : null,
+    mfPct,
+    curDr,
+    drMaxed: curDr >= 50,
+    defAvoidLabel,
+    defAvoidVal,
+    defAvoidCap,
+    defAvoidMaxed: defAvoidVal >= defAvoidCap,
+    res: {
+      light: { val: st.lightning_resist, cap: resCapL, over: Math.max(0, (st.uncapped_lightning_resist ?? st.lightning_resist) - resCapL) },
+      fire:  { val: st.fire_resist,      cap: resCapF, over: Math.max(0, (st.uncapped_fire_resist ?? st.fire_resist) - resCapF) },
+      cold:  { val: st.cold_resist,      cap: resCapC, over: Math.max(0, (st.uncapped_cold_resist ?? st.cold_resist) - resCapC) },
+      pois:  { val: st.poison_resist,    cap: resCapP, over: Math.max(0, (st.uncapped_poison_resist ?? st.poison_resist) - resCapP) }
+    },
+    allResCapped,
+    str156: Boolean(st.monarch_156_unlocked),
+    dex136: Boolean(st.dex_136_unlocked),
+    ene120: Boolean(st.ene_120_unlocked),
+    secAwakened: Boolean(st.keystone_awakened),
+    secManifested: Boolean(st.sec_manifested),
+    powerRank
+  };
 }

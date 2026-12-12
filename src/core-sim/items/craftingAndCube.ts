@@ -5,6 +5,7 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, SET_FAMILIES, AFFIX_POOL,
+  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool,
   CLAW_BASE_IDS, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, formatStatLine
 } from '../data';
 import { Game } from '../state';
@@ -1377,11 +1378,8 @@ export const Stage6Runtime: any = {
     Game.drawer.materials.arcane_dust -= 10;
     Game.drawer.materials.blacksmith_shard -= 2;
 
-    // 优先随机转换出玩家当前尚未点亮图鉴或尚未穿戴的同套缺失部件！
-    const ownedSetIds = new Set(getAllOwnedItems().filter(e => e.item.quality === 'set').map(e => e.item.setItemId));
-    const missingPool = siblings.filter(x => !ownedSetIds.has(x.id));
-    const pool = missingPool.length > 0 ? missingPool : siblings;
-    const targetDef = pool[randInt(0, pool.length - 1)];
+    // v69 按套装部件稀有度权重重铸同家族其他部件（T1 漆甲/神圣甲/权杖核心件权重 0.14，保留毕业部件追猎成就感！）
+    const targetDef = rollWeightedSetFromPool(siblings) || siblings[randInt(0, siblings.length - 1)];
 
     const converted = createItemFromSet(targetDef.id, true);
     if (found.loc === 'bag') Game.bag.splice(found.idx, 1, converted);
@@ -1446,19 +1444,20 @@ export const GheedGambleRuntime: any = {
       const uniqCandidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
       const setCandidates = SET_ITEMS.filter(si => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
 
+      // v69 还原暗黑2正统基德赌博圣杯稀有度（暗金 ~1/2200 = 0.045%，绿装 ~1/1050 = 0.095%，彻底堵死金币秒刷满圣杯后门！）
       const luckMult = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().gheedLuckMult || 1.0) : 1.0;
-      if (roll < 0.048 * luckMult && uniqCandidates.length > 0) {
-        const uPick = uniqCandidates[randInt(0, uniqCandidates.length - 1)];
-        const lp = gIlvl >= 65 && Math.random() < 0.35 ? randInt(1, 2) : 0;
-        item = createItemFromUnique(uPick.id, true, lp);
-        Game.grail.uniques.add(uPick.id);
+      const uPickCand = (roll < 0.00045 * luckMult && uniqCandidates.length > 0) ? rollWeightedUniqueFromPool(uniqCandidates) : null;
+      const sPickCand = (!uPickCand && roll < 0.00140 * luckMult && setCandidates.length > 0) ? rollWeightedSetFromPool(setCandidates) : null;
+      if (uPickCand && Math.random() < getUniqueGrailRarityTier(uPickCand).gate) {
+        const lp = gIlvl >= 65 && Math.random() < 0.30 ? randInt(1, 2) : 0;
+        item = createItemFromUnique(uPickCand.id, true, lp);
+        Game.grail.uniques.add(uPickCand.id);
         hitHigh = true;
-      } else if (roll < 0.115 * luckMult && setCandidates.length > 0) {
-        const sPick = setCandidates[randInt(0, setCandidates.length - 1)];
-        item = createItemFromSet(sPick.id, true);
-        Game.grail.sets.add(sPick.id);
+      } else if (sPickCand && Math.random() < getSetGrailRarityTier(sPickCand).gate) {
+        item = createItemFromSet(sPickCand.id, true);
+        Game.grail.sets.add(sPickCand.id);
         hitHigh = true;
-      } else if (roll < 0.56) {
+      } else if (roll < 0.38) {
         item = createRareItem(baseId, gIlvl, true, 4);
       } else {
         item = createRareItem(baseId, gIlvl, true, 2);

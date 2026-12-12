@@ -883,3 +883,21 @@ $$
 * **绝望深渊 III（`WT3`）巅峰首领【堕天死神·马萨伊尔】二阶段状态机与双限定圣物保底**：门控谓词严格要求 $d = \text{hell} \land w = 3$ 且消耗 $1$ 枚【绝望死神印记】（$\text{WT3}$ 巴尔 $100\%$、首领 $42\%$、双精英 $3.2\%$ 产出）。Lv.115 马萨伊尔常驻 $-145\%$ 抗性剥离与 $\rho_{\text{reap}} = 3.2\%/\text{s}$ 灵魂虹吸（仅受撕裂伤口与剧毒断疗抑制），首次生命跌破阈值 $\text{HP} \le 0.50 \cdot \text{HP}_{\max}$ 时触发一次性二阶段跃迁 $\text{HP} \leftarrow \min(\text{HP}_{\max}, \text{HP} + \lfloor 0.16 \cdot \text{HP}_{\max} \rfloor)$ 且攻击周期帧由 $13\text{F} \to 10\text{F}$；讨伐胜利 $100\%$ 保底掉落唯一 `1×1`【夺魂圣匣】（`uniqueGroup = 'reaper'`）与 $1$ 件未收集优先的 $\text{WT3}$ 限定暗金圣物（`isWt3PinnacleRelic = true`，保底 $\text{LP} \in \{2, 3\}$，常规 TC 与基德赌博权重恒为 $0$）。
 
 * **主动战术瞬发后摇取消队列与 Canvas2D 正定几何半径护栏**：设角色动作帧进度为 $e \in [0, F_{\text{tot}})$、出手帧为 $F_{\text{act}} = \max(1, \lfloor 0.46 F_{\text{tot}} \rfloor)$；当玩家输入瞬发技能指令 $k_{\text{man}}$ 或战术机动（$5.0\text{s} = 125\text{ Ticks}$ 冷却）且满足已出手后摇态 $\text{fired} = \text{true} \; (e \ge F_{\text{act}})$ 时，状态机立即执行零延迟后摇截断 $(e \leftarrow 0, \text{state} \leftarrow \text{idle})$ 并在下一 Tick 优先消费 $k_{\text{man}}$。渲染管线对任意峰值帧数 $B_{\max} = \max(14, B_0)$ 的破免/红门脉冲归一化为 $p_B = \text{clamp}(1 - B_t / B_{\max}, 0, 1)$，$r_B = \max(2, 16 + 34 p_B) > 0$，并在 `CanvasRenderingContext2D.prototype` 注入幂等正定投影 $\tilde{r} = \max(10^{-3}, r)$，从代数上彻底根除负半径 `IndexSizeError`。
+
+### 16.10 600 小时（60 天 × 10h/天）加权赠券收集者圣杯稀有度模型、地表暗黑零乱入仪式约束与角色关键断点晋升算子（v69）
+
+* **600 小时圣杯大圆满加权赠券收集者（Weighted Coupon-Collector）概率模型**：以日均挂机 $10\text{ h}$、期望全收集周期 $T_{\text{grail}} \ge 600\text{ h}$（$\ge 60$ 天）为目标，将地狱难度暗金与套装基础缩放因子下调至 `v68` 的 $1\%$（$\kappa_{\text{hell}} = 0.010$），并对全部常规暗金划分四阶稀有度金字塔 $\mathcal{T} \in \{T_3, T_2, T_1, T_0\}$，赋予池内采样权重 $w(\mathcal{T}) \in \{1.00,\; 0.45,\; 0.14,\; 0.065\}$ 与暗金存活闸门 $g(\mathcal{T}) \in \{1.00,\; 0.72,\; 0.30,\; 0.15\}$（未通过闸门时遵循暗黑 2 正统机制降级为高词缀亮金装；核心套装重器设 $w_{\text{set}}(T_1) = 0.18, g_{\text{set}}(T_1) = 0.32$；基德赌博暗金/套装率同步收束 $100$ 倍至 $0.045\% / 0.095\%$）：
+
+$$
+P_{\text{drop}}(u \mid \text{kill}) = \big(1 - P_{\text{noDrop}}\big) \cdot P_{\text{base}}(b_u) \cdot P_{\text{uniq}}(\text{MF}) \cdot \kappa_{\text{hell}} \cdot \frac{w(\mathcal{T}_u)}{\sum_{v \in \mathcal{U}(b_u)} w(\mathcal{T}_v)} \cdot \min\!\big(1,\; g(\mathcal{T}_u)\cdot \beta_{\text{zone}}\big)
+$$
+
+  对 $N_0 = 8$ 件 $T_0$ 太古圣杯神物（如《泰瑞尔的力量》《格利风之眼》《死亡深度》《风之力》），单件泊松到达率约为 $\lambda_0 \approx 0.0032 \sim 0.0040\text{ h}^{-1}$，由调和级数 $H_8 = \sum_{k=1}^{8} k^{-1} \approx 2.7179$ 得 $T_0$ 圣杯全点亮期望时长满足：
+
+$$
+\mathbb{E}\!\left[T_{100\%\text{ Grail}}\right] \ge \frac{H_8}{\lambda_0} \approx 680 \sim 850\text{ h} \quad \Longleftrightarrow \quad 68 \sim 85\text{ 天（按每日 }10\text{ 小时在线/离线挂机计）}
+$$
+
+* **世界事件【地表超级暗黑】零挂机乱入仪式与复刷毁灭衰减**：取消挂机途中世界事件满值自动刷王机制；乔丹裂隙共鸣仅在 $d = \text{hell} \land L_m \ge 85$ 时按 $\Delta W = \{0.006\%\text{ (精英)},\; 0.045\%\text{ (首领)}\} \cdot (1 - 0.75 \cdot I_{\text{anni}})$ 极低速积累（首轮满 $100\%$ 约需 $1.67 \times 10^4$ 次 $85+$ 精英击杀 $\approx 16\text{ h}$），满 $100\%$ 后严格保持静默待命，须由玩家在终局红门祭坛主动投入 $5$ 枚世界石碎片（未满时需 $16$ 世界石 $+ 3$ 永恒余烬，或直接献祭 $1$ 枚 $T_1$ 核心暗金【乔丹之石】）开启挑战；毁灭小护身符掉落率满足 $P_{\text{anni}} = \mathbb{I}(N_{\text{kill}} = 0 \lor \text{SoJ}) \cdot 100\% + \mathbb{I}(N_{\text{kill}} > 0 \land \neg\text{SoJ}) \cdot 28\%$。
+
+* **角色四区断点阶梯探测与状态跃迁庆典触发器（`computeHeroBreakpointLadder` & `evaluateAndCelebrateBreakpoints`）**：对主速度轴 $v \in \{\text{FCR}, \text{IAS}\}$ 与打击恢复 $\text{FHR}$，实时反解当前帧档区间 $[v_{\text{prev}}, v_{\text{next}})$ 与档内推进度 $\eta = \text{clamp}\!\big((v - v_{\text{prev}})/(v_{\text{next}} - v_{\text{prev}}), 0.06, 0.99\big)$；令角色槽 $s$ 的十维断点向量为 $\mathbf{B}_t(s) = (-F_{\text{act}}, -F_{\text{fhr}}, \mathbb{I}_{\text{resCap}}, \mathbb{I}_{\text{dr50}}, \mathbb{I}_{\text{blkCap}}, \mathbb{I}_{\text{str156}}, \mathbb{I}_{\text{dex136}}, \mathbb{I}_{\text{ene120}}, k_{\text{MF}}, k_{\text{sec}})$，每当装备/镶嵌/加点引发任一分量严格单调递增 $\exists j:\; B_{t,j}(s) > B_{t-1,j}(s)$ 时，立即驱动舞台 `ascensionFlashFrames = 34` 金翠双圣环光柱、锻造觉醒和弦与面板 `★刚突破!` 高亮反馈。

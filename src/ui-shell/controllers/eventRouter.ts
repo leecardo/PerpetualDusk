@@ -547,8 +547,8 @@ export function bindAllEvents() {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
         Game.selectedItemUid = null;
-        pushLog('【世界事件献祭】你向庇护所商人售出了 1 枚【乔丹之石 (SoJ)】！大地震颤不已……', 'text-amber-300 font-bold');
-        Stage7Runtime.triggerWorldEventDiabloClone(false);
+        pushLog('【世界事件献祭】你向庇护所商人售出了 1 枚【乔丹之石 (SoJ)】！大地震颤不已（本次讨伐 100% 必掉毁灭小护身符）……', 'text-amber-300 font-bold');
+        Stage7Runtime.triggerWorldEventDiabloClone(false, true);
         switchMainTab('battle');
         return;
       } else if (act === 'salvage' && loc !== 'equipped') {

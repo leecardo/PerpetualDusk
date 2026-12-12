@@ -37,18 +37,23 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
     </div>
 
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* 左：四维属性 + 实时衍生面板 */}
+      {/* 左：战力档位晋升横幅 + 高对比四维属性基石 + 实时断点阶梯仪表盘 */}
       <div className="lg:col-span-5 space-y-3">
+        <div id="charBreakpointAscensionBanner" className="d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num"></div>
+
         <div className="d2-card p-3.5 space-y-2.5">
           <div className="flex items-center justify-between border-b border-[#29221b] pb-1.5">
-            <span className="gothic-title text-sm font-bold text-[#e2cfa9]">四维属性</span>
-            <span id="statPtsRemainBadge" className="text-xs mono-num text-[#e3c678] font-bold">可用: 0</span>
+            <span className="gothic-title text-sm font-bold text-[#f3dfb9]">◈ 四维核心属性与基石阈值</span>
+            <span id="statPtsRemainBadge" className="text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold">可用: 0</span>
           </div>
           <div id="charAttributesList" className="space-y-2"></div>
         </div>
 
-        <div className="d2-card p-3.5 space-y-2">
-          <div className="gothic-title text-sm font-bold text-[#cbb48c] border-b border-[#29221b] pb-1.5">衍生攻防与断点</div>
+        <div className="d2-card p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between border-b border-[#29221b] pb-1.5">
+            <span className="gothic-title text-sm font-bold text-[#f3dfb9]">⚡ 实时攻防面板 · 四抗溢出 &amp; 关键档位阶梯</span>
+            <span className="text-[10px] mono-num text-[#9e8e74]">突破任意档位触发晋升圣环</span>
+          </div>
           <div id="charDerivedMetricsGrid" className="grid grid-cols-2 gap-2 text-xs mono-num"></div>
         </div>
       </div>

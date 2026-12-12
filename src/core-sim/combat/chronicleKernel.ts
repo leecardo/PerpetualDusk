@@ -873,7 +873,7 @@ export const ChronicleRuntime: any = {
         essences: isPureSlot ? { twisted: 0, charged: 0, burning: 0, festering: 0 } : { twisted: 1, charged: 1, burning: 1, festering: 1 },
         absolutionTokens: 0,
         cowsCleared: 0,
-        openedMiniPortals: [], worldEventPct: isPureSlot ? 0 : 15, ubersSlain: 0, dcloneSlain: 0, despairSigils: isPureSlot ? 0 : 1, pinnacleSlain: 0
+        openedMiniPortals: [], worldEventPct: 0, ubersSlain: 0, dcloneSlain: 0, despairSigils: isPureSlot ? 0 : 1, pinnacleSlain: 0
       };
       Stage7Runtime.keys = { ...pd.keys };
       Stage7Runtime.organs = { ...pd.organs };
@@ -881,7 +881,7 @@ export const ChronicleRuntime: any = {
       Stage7Runtime.absolutionTokens = pd.absolutionTokens || 0;
       Stage7Runtime.cowsCleared = pd.cowsCleared || 0;
       Stage7Runtime.openedMiniPortals = [...(pd.openedMiniPortals || [])];
-      Stage7Runtime.worldEventPct = pd.worldEventPct ?? (isPureSlot ? 0 : 15);
+      Stage7Runtime.worldEventPct = pd.worldEventPct ?? 0;
       Stage7Runtime.ubersSlain = pd.ubersSlain || 0;
       Stage7Runtime.dcloneSlain = pd.dcloneSlain || 0;
       Stage7Runtime.despairSigils = pd.despairSigils ?? (isPureSlot ? 0 : 1);

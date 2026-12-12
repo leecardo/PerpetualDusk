@@ -439,9 +439,38 @@ export const RealStageBridge: any = {
   impactShakeAmp: 0,
   dashGhostFrames: 0,
   dashDir: 1,
+  ascensionFlashFrames: 0,
+  ascensionLabel: '',
   triggerImpactShake(frames = 3, amp = 2.0) {
     this.impactShakeFrames = Math.max(this.impactShakeFrames || 0, Math.min(8, Math.round(frames)));
     this.impactShakeAmp = Math.max(this.impactShakeAmp || 0, Math.min(4.2, Number(amp) || 2.0));
+  },
+  triggerBreakpointAscensionFx(title: string, sub = '') {
+    this.ascensionFlashFrames = 34;
+    this.ascensionLabel = title;
+    this.triggerImpactShake(4, 2.2);
+    const hx = this.liveHeroPos?.x || 2.2;
+    this.pops.push({ text: `⚡档位突破: ${title}`, x: hx, lane: 0, color: '#fde047', ttl: 40 });
+    if (sub) {
+      this.pops.push({ text: sub, x: hx + 0.15, lane: 1, color: '#6ee7b7', ttl: 34 });
+    }
+    for (let i = 0; i < 16; i++) {
+      const ang = (i * Math.PI * 2) / 16;
+      const spd = 1.6 + (i % 3) * 0.9;
+      this.spawnHd2dParticle({
+        x: 210 + Math.cos(ang) * 14,
+        y: 235 + Math.sin(ang) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: -1.8 - Math.abs(Math.sin(ang)) * 2.2,
+        grav: 0.08,
+        floorY: 285,
+        bounce: 0.3,
+        size: 2.2,
+        color: i % 2 === 0 ? '#fde047' : '#34d399',
+        maxLife: 24,
+        streak: true
+      });
+    }
   },
   lastKnownBrokenIds: new Set(),
   frameSeq: 0,
@@ -4706,6 +4735,16 @@ export const RealStageBridge: any = {
     if (u.id === 'sorc' && (this.dashGhostFrames || 0) > 0) {
       const gOff = (this.dashDir || 1) * -22;
       this.drawHdrCometTrail(sCtx, eCtx, cx + gOff * 1.4, footY - drawH * 0.52, cx, footY - drawH * 0.52, 11, (this.dashDir || 1) > 0 ? '251,146,60' : '56,189,248');
+    }
+    // v69 关键档位突破金翠双圣环与冲天晋升光柱特效
+    if (u.id === 'sorc' && (this.ascensionFlashFrames || 0) > 0) {
+      const ascProg = 1 - this.ascensionFlashFrames / 34;
+      const ascR = Math.max(18, Math.round(28 + ascProg * 44));
+      this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, ascR, '250,204,21', 1.35 * (1 - ascProg * 0.45));
+      this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY - 12 - ascProg * 28, Math.round(ascR * 0.68), '52,211,153', 1.25 * (1 - ascProg * 0.45));
+      this.drawHdrCometTrail(sCtx, eCtx, cx, footY + 2, cx, footY - drawH * (1.05 + ascProg * 0.45), 14 * (1 - ascProg * 0.5), '253,224,71');
+      this.addDynamicLight(cx, footY - 26, 135, 250, 204, 21, 1.32 * (1 - ascProg * 0.5));
+      this.ascensionFlashFrames -= 1;
     }
     const aoG = sCtx.createRadialGradient(cx, footY, 1, cx, footY, Math.max(14, drawW * 0.34));
     aoG.addColorStop(0, 'rgba(2, 3, 5, 0.82)');

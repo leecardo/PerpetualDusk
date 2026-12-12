@@ -17,7 +17,8 @@ import {
   getActiveMasteryKit, getActiveDoctrineCode, getActiveDamageProfile,
   calcMasteryActionFrames, getMobilityProfile, getEffectiveHeroSkillBonus,
   isRealBlockShieldEquipped, Stage6Runtime, Stage7Runtime, ChronicleRuntime,
-  ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount
+  ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
+  computeHeroBreakpointLadder
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -27,6 +28,105 @@ import {
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 
 export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
+  _bpSnapshotsBySlot: {} as Record<string, any>,
+  _recentAscensionsBySlot: {} as Record<string, { list: Array<{ key: string; title: string; detail: string; ts: number }>; lastBanner: string }>,
+
+  resetSlotBreakpointBaseline(slotArg = null) {
+    const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
+    const sl = slotArg || (hasCr ? ChronicleRuntime.getActiveSlot() : null);
+    if (!sl) return;
+    const bp = computeHeroBreakpointLadder(null, sl);
+    this._bpSnapshotsBySlot[sl.slotId] = bp;
+  },
+
+  evaluateAndCelebrateBreakpoints(forceSilentBaseline = false) {
+    const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
+    if (!hasCr) return [];
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (!sl || sl.isFallenHardcore) return [];
+    const cur = computeHeroBreakpointLadder(null, sl);
+    const prev = this._bpSnapshotsBySlot[sl.slotId];
+    this._bpSnapshotsBySlot[sl.slotId] = cur;
+    if (!prev || forceSilentBaseline) return [];
+
+    const upgrades: Array<{ key: string; title: string; detail: string }> = [];
+    if (cur.actionFrames < prev.actionFrames) {
+      upgrades.push({
+        key: 'action_bp',
+        title: `${cur.primaryAxisLabel}晋升 ${cur.actionFrames} 帧!`,
+        detail: `主攻帧率由 ${prev.actionFrames}F → ${cur.actionFrames}F (${cur.attacksPerSec}次/秒)`
+      });
+    }
+    if (cur.fhrFrames < prev.fhrFrames) {
+      upgrades.push({
+        key: 'fhr_bp',
+        title: `打击恢复晋升 ${cur.fhrFrames} 帧档!`,
+        detail: `受击硬直由 ${prev.fhrFrames}F → ${cur.fhrFrames}F (当前 ${cur.curFhr}% FHR)`
+      });
+    }
+    if (cur.allResCapped && !prev.allResCapped) {
+      upgrades.push({
+        key: 'res_cap',
+        title: '四系元素抗性全满达标!',
+        detail: `电${cur.res.light.val}% / 火${cur.res.fire.val}% / 冰${cur.res.cold.val}% / 毒${cur.res.pois.val}% 全线封顶`
+      });
+    }
+    if (cur.drMaxed && !prev.drMaxed) {
+      upgrades.push({
+        key: 'dr_cap',
+        title: '物理伤害减免达成 50% 铁壁上限!',
+        detail: '正面硬抗深渊重击能力质变'
+      });
+    }
+    if (cur.defAvoidMaxed && !prev.defAvoidMaxed) {
+      upgrades.push({
+        key: 'avoid_cap',
+        title: `${cur.defAvoidLabel}达成 ${cur.defAvoidCap}% 满档极境!`,
+        detail: `${cur.defAvoidLabel}已叠满上限 ${cur.defAvoidCap}%`
+      });
+    }
+    if (cur.str156 && !prev.str156) {
+      upgrades.push({ key: 'str_156', title: '156 力量【重装君主统御】觉醒!', detail: '解锁 +5%物免 / +12%全抗 / +5%压碎打击' });
+    }
+    if (cur.dex136 && !prev.dex136) {
+      upgrades.push({ key: 'dex_136', title: '136 敏捷【幻化剑圣极意】觉醒!', detail: '解锁 +15%攻速 / +8%压碎 / 1.62×暴伤' });
+    }
+    if (cur.ene120 && !prev.ene120) {
+      upgrades.push({ key: 'ene_120', title: '120 精力【赫拉迪姆冥思护盾】觉醒!', detail: '解锁 +10%FCR 与法力抵伤结界' });
+    }
+    if (cur.mfTierIdx > prev.mfTierIdx) {
+      const hitMf = [100, 200, 300, 400][cur.mfTierIdx - 1] || cur.curMf;
+      upgrades.push({ key: 'mf_bp', title: `MF 寻宝突破 ${hitMf}% 黄金圣杯阶!`, detail: `当前 ${cur.curMf}% MF (有效暗金寻宝 +${cur.effUniqMf}%)` });
+    }
+    if (cur.secManifested && !prev.secManifested) {
+      upgrades.push({ key: 'sec_18', title: '副专精 18 点【二阶战场显化】大成!', detail: '跨界副修协战实体已常驻降临战场' });
+    } else if (cur.secAwakened && !prev.secAwakened) {
+      upgrades.push({ key: 'sec_6', title: '副专精 6 点【双职交汇基石】觉醒!', detail: '65/35 双专精联动乘区正式激活' });
+    }
+
+    if (upgrades.length > 0) {
+      const nowTs = Date.now();
+      const rec = this._recentAscensionsBySlot[sl.slotId] || { list: [], lastBanner: '' };
+      for (const u of upgrades) {
+        rec.list = [{ ...u, ts: nowTs }, ...rec.list.filter(x => x.key !== u.key)].slice(0, 6);
+      }
+      const lead = upgrades[0];
+      rec.lastBanner = `${lead.title} · ${lead.detail}`;
+      this._recentAscensionsBySlot[sl.slotId] = rec;
+
+      if (typeof SoundFx !== 'undefined') {
+        if (typeof SoundFx.forgeAwakenChord === 'function') SoundFx.forgeAwakenChord();
+        else if (typeof SoundFx.holyChord === 'function') SoundFx.holyChord();
+      }
+      if (typeof StageBridge !== 'undefined' && typeof StageBridge.triggerBreakpointAscensionFx === 'function') {
+        StageBridge.triggerBreakpointAscensionFx(lead.title, lead.detail);
+      }
+      pushLog(`⚡【关键档位突破】${upgrades.map(u => `${u.title}（${u.detail}）`).join('；')}！`, 'text-amber-300 font-bold');
+      showToast(`⚡ 档位突破！${lead.title} (${lead.detail})`, 'gold');
+    }
+    return upgrades;
+  },
+
   syncUnspentBadges() {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const sl = ChronicleRuntime.getActiveSlot();
@@ -84,51 +184,165 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     document.getElementById('statPtsRemainBadge').textContent = `可用属性点: ${pools.unspentStat}`;
     document.getElementById('skillPtsRemainBadge').textContent = `可用技能点: ${pools.unspentSkill}`;
 
-    const attrRows = [
-      { key: 'str', name: '力量 (Strength)', base: 25, add: b.str, total: st.total_strength || (25 + b.str), desc: `+0.9% ED / +2.5 护甲 · 达 156 激活【重装统御: +5%物免/+12%全抗/+5%压碎】(${st.monarch_156_unlocked ? '★已激活' : `差 ${Math.max(0, 156 - (st.total_strength || 25))}`})` },
-      { key: 'dex', name: '敏捷 (Dexterity)', base: 25, add: b.dex, total: st.total_dexterity || (25 + b.dex), desc: `+0.12%/点全系暴击 · ${isRealBlockShieldEquipped() ? `持盾格挡 ${st.shield_block_pct || 0}%/75%` : (st.weapon_block_pct ? `${st.dual_wield_mode === 'dual_claw' ? '十字双爪格挡' : '亚瑞特双刃招架'} ${st.weapon_block_pct}% + 身法闪避 ${st.dex_dodge_pct || 0}%` : `无盾身法闪避 ${st.dex_dodge_pct || 0}%/28%`)} · 达 136 激活【幻化剑圣: +15%攻速/+8%压碎/1.62×暴伤】(${st.dex_136_unlocked ? '★已激活' : `差 ${Math.max(0, 136 - (st.total_dexterity || 25))}`})` },
-      { key: 'vit', name: '体力 (Vitality)', base: 30, add: b.vit, total: st.total_vitality || (30 + b.vit), desc: `+4.5 基础生命（吃副手 CTA 与橡木智者乘算放大）· 每 10 点 +1% 打击恢复 (FHR)` },
-      { key: 'ene', name: '精力 (Energy)', base: 25, add: b.ene, total: st.total_energy || (25 + b.ene), desc: `+4 法力 / 全系急速 FCR+IAS / 法伤与武学秘法附魔 · 达 120 激活【冥思护盾: +10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤】(${st.ene_120_unlocked ? '★已激活' : `差 ${Math.max(0, 120 - (st.total_energy || 25))}`})` }
-    ];
-    document.getElementById('charAttributesList').innerHTML = attrRows.map(r => `
-      <div class="p-2.5 bg-[#12100e] border border-[#2c251d] space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="text-xs font-bold text-[#e5d4b7]">${r.name}</span>
-            <span class="ml-2 text-xs mono-num text-[#e3c678] font-bold">${r.total}</span>
-            <span class="text-[11px] mono-num text-[#8e8270]">(基底${r.base} + 投入${r.add})</span>
+    const bp = computeHeroBreakpointLadder(st, sl);
+    const recAsc = this._recentAscensionsBySlot[sl.slotId] || { list: [], lastBanner: '' };
+    const isFreshAsc = (k: string) => recAsc.list.some((x: any) => x.key === k && (Date.now() - x.ts) < 45000);
+    const ascBadge = (k: string) => isFreshAsc(k)
+      ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-500/25 border border-amber-300 text-amber-200 text-[10px] font-extrabold animate-pulse">★刚突破!</span>'
+      : '';
+
+    const bannerEl = document.getElementById('charBreakpointAscensionBanner');
+    if (bannerEl) {
+      bannerEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${bp.powerRank.cls}">${bp.powerRank.title}</span>
+            <span class="text-[#d9c7a7] font-semibold">主攻 <strong class="text-amber-300">${bp.actionFrames}帧</strong> (${bp.attacksPerSec}/s) · 硬直 <strong class="text-sky-300">${bp.fhrFrames}帧</strong></span>
           </div>
-          <div class="flex items-center gap-1 mono-num">
+          <span class="text-[11px] ${bp.allResCapped ? 'text-emerald-300 font-bold' : 'text-amber-300/90'}">${bp.allResCapped ? '★ 四抗已满上限' : '⚠ 四抗未满75%'}</span>
+        </div>
+        ${recAsc.lastBanner ? `<div class="mt-1.5 pt-1.5 border-t border-amber-500/30 text-[11px] text-amber-200 font-bold flex items-center justify-between gap-2"><span>⚡ 最新档位突破：${recAsc.lastBanner}</span><span class="text-[10px] text-emerald-300 shrink-0">✓ 晋升生效中</span></div>` : `<div class="mt-1 text-[10px] text-[#9b8d77]">提示：换装、镶嵌符文/宝珠、放置护身符或加点跨越任意帧率/满抗/属性阈值时，将触发金翠晋升圣环特效！</div>`}
+      `;
+    }
+
+    const strTot = st.total_strength || (25 + b.str);
+    const dexTot = st.total_dexterity || (25 + b.dex);
+    const vitTot = st.total_vitality || (30 + b.vit);
+    const eneTot = st.total_energy || (25 + b.ene);
+    const attrRows = [
+      { key: 'str', ascKey: 'str_156', icon: '⚔', accent: 'text-amber-300', barCls: 'bg-amber-500', name: '力量 STR', base: 25, add: b.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: '156力·君主重装统御 (+5%物免/+12%全抗/+5%CB)', sub: `+${(strTot * 0.9).toFixed(0)}% 近战ED · +${Math.round(strTot * 2.5)} 护甲` },
+      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+15%IAS/+8%CB/1.62×暴伤)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% · +${(dexTot * 0.12).toFixed(1)}% 暴击` },
+      { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: 30, add: b.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(vitTot / 10)}% 打击恢复` },
+      { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: 25, add: b.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同全系急速与法伤` }
+    ];
+    document.getElementById('charAttributesList').innerHTML = attrRows.map(r => {
+      const gearAdd = Math.max(0, r.total - r.base - r.add);
+      const pct = Math.min(100, Math.round((r.total / r.goal) * 100));
+      const freshGlow = r.ascKey && isFreshAsc(r.ascKey) ? 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.25)]' : (r.unlocked ? 'border-amber-600/60' : 'border-[#2c251d]');
+      return `
+      <div class="p-2.5 rounded-lg bg-[#12100e] border ${freshGlow} space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span class="text-xs font-bold text-[#efe0c4]">${r.icon} ${r.name}</span>
+            <span class="text-base mono-num font-extrabold ${r.accent}">${r.total}</span>
+            <span class="text-[10px] mono-num text-[#9a8d7a]">(底${r.base}+点${r.add}${gearAdd > 0 ? `+装${gearAdd}` : ''})</span>
+            ${r.ascKey ? ascBadge(r.ascKey) : ''}
+          </div>
+          <div class="flex items-center gap-1 mono-num shrink-0">
             <button type="button" data-alloc-attr="${r.key}" data-alloc-amt="1" ${pools.unspentStat < 1 ? 'disabled' : ''} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-30">+1</button>
             <button type="button" data-alloc-attr="${r.key}" data-alloc-amt="5" ${pools.unspentStat < 1 ? 'disabled' : ''} class="ruin-btn px-2 py-0.5 text-xs font-semibold disabled:opacity-30">+5</button>
           </div>
         </div>
-        <div class="text-[11px] text-[#968a78]">${r.desc}</div>
-      </div>
-    `).join('');
+        <div class="flex items-center justify-between text-[10px] mono-num">
+          <span class="text-[#b5a690]">${r.sub}</span>
+          <span class="${r.unlocked ? 'text-emerald-300 font-bold' : 'text-amber-300/80'}">${r.unlocked ? '★基石已激活' : `距${r.goal}差 ${r.goal - r.total}`}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black/80 border border-stone-800 overflow-hidden" title="${r.milestone}">
+          <div class="h-full ${r.unlocked ? 'bg-emerald-400' : r.barCls}" style="width:${pct}%"></div>
+        </div>
+        <div class="text-[10px] ${r.unlocked ? 'text-emerald-200/90' : 'text-[#8e8270]'}">${r.milestone}</div>
+      </div>`;
+    }).join('');
 
-    const curFrames = calcMasteryActionFrames('chain_light', st);
     const synProf = this.getSynergyProfileForSlot(sl);
     const dispAoeMult = this.calcPrimarySkillMultiplier(sl, 'chain_light', true).toFixed(2);
     const dispSinMult = this.calcPrimarySkillMultiplier(sl, 'light_bolt', true).toFixed(2);
+    const resItems = [
+      { lbl: '⚡闪电抗性', d: bp.res.light, bar: 'bg-amber-400', txt: 'text-amber-300' },
+      { lbl: '🔥火焰抗性', d: bp.res.fire,  bar: 'bg-rose-500',  txt: 'text-rose-300' },
+      { lbl: '❄冰冷抗性', d: bp.res.cold,  bar: 'bg-cyan-400',  txt: 'text-cyan-300' },
+      { lbl: '☣毒素抗性', d: bp.res.pois,  bar: 'bg-lime-400',  txt: 'text-lime-300' }
+    ];
     document.getElementById('charDerivedMetricsGrid').innerHTML = `
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">生命 / 法力:</span> <strong class="text-red-300">${st.maxHp}</strong> / <strong class="text-sky-300">${st.maxMana}</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">总防御(闪避):</span> <strong class="text-stone-200">${st.total_defense || 350} (${st.est_evade_pct || 18}%)</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">主攻动作帧:</span> <strong class="text-[#e3c678]">${curFrames} 帧 (${(25 / curFrames).toFixed(2)}/s)</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">FCR / IAS / FRW:</span> <strong class="text-stone-200">${st.faster_cast_rate || 0}% / ${st.increased_attack_speed || 0}% / ${st.faster_run_walk || 0}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">四系抗性(电火冰毒):</span> <strong class="text-emerald-300">${st.lightning_resist}/${st.fire_resist}/${st.cold_resist}/${st.poison_resist}%</strong></div>
-      <div class="p-2 bg-[#12100e] border border-[#29221b]"><span class="text-[#8e8270]">${isRealBlockShieldEquipped() ? '盾格挡' : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '双爪格挡' : (st.dual_wield_mode === 'dual_xbow' ? '双弩侧闪' : '双刃招架')) : '身法闪避')} / 物免 / 暴击:</span> <strong class="text-amber-300">${isRealBlockShieldEquipped() ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0)}% / ${st.damage_reduced_pct || 0}% / ${st.crit_deadly_pct || 0}%</strong></div>
-      ${(st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl) ? `<div class="p-2 bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">★跨系构建特效:</span> ${[st.rata_flat_damage ? `🛡RATA荆棘护甲转攻 +${st.rata_flat_damage} 点伤` : '', st.spell_vamp_pct ? `🩸法术伤害吸血 ${st.spell_vamp_pct}%` : '', st.inquisitor_seal_lvl ? `🔯审判官封印阵 Lv.${st.inquisitor_seal_lvl}(定额减伤≤45%+14%增伤)` : ''].filter(Boolean).join(' · ')}</div>` : ''}
-      <div class="p-2 bg-[#12100e] border border-[#29221b] col-span-2"><span class="text-[#8e8270]">激活属性里程碑:</span> <strong class="text-[#e3c678]">${[st.monarch_156_unlocked ? '★156力·重装统御' : '', st.dex_136_unlocked ? '★136敏·幻化剑圣' : '', st.ene_120_unlocked ? `★120精·冥思护盾(${Math.round((st.meditation_es_ratio || 0) * 100)}%抵伤)` : ''].filter(Boolean).join(' · ') || '尚未达标 (156力 / 136敏 / 120精)'}</strong></div>
+      <!-- Zone 1: 核心生存与爆发四宫格大字卡 -->
+      <div class="p-2.5 rounded-lg bg-[#14100e] border border-red-900/50 space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>❤ 生命上限 / 吸血续航</span><span class="text-rose-300">物吸${st.life_leech_pct || 0}%·法吸${st.spell_vamp_pct || 0}%</span></div>
+        <div class="text-base font-extrabold text-red-300">${st.maxHp.toLocaleString()} <span class="text-[11px] font-normal text-sky-300">/ 💧${st.maxMana.toLocaleString()}蓝</span></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#131210] border ${isFreshAsc('dr_cap') ? 'border-amber-400' : 'border-stone-800'} space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>🛡 护甲 &amp; 物免上限(50%)</span>${ascBadge('dr_cap')}</div>
+        <div class="text-sm font-extrabold text-stone-100">${(st.total_defense || 350).toLocaleString()}防 · <span class="${bp.drMaxed ? 'text-emerald-300' : 'text-amber-300'}">${bp.curDr}%物免</span></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#131210] border ${isFreshAsc('avoid_cap') ? 'border-amber-400' : 'border-stone-800'} space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>🔰 ${bp.defAvoidLabel}</span>${ascBadge('avoid_cap')}</div>
+        <div class="text-sm font-extrabold ${bp.defAvoidMaxed ? 'text-emerald-300' : 'text-amber-200'}">${bp.defAvoidVal}% <span class="text-[10px] font-normal text-[#9c8e7a]">/ 上限${bp.defAvoidCap}% · 高跑+${st.faster_run_walk || 0}%</span></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#14110d] border border-amber-900/50 space-y-0.5">
+        <div class="text-[10px] text-[#a89984] flex justify-between"><span>💥 暴击 / 压碎CB / 撕裂OW</span><span class="text-purple-300">-${st.enemy_light_res_pierce || 0}%穿抗</span></div>
+        <div class="text-sm font-extrabold text-amber-300">${st.crit_deadly_pct || 0}%暴 · ${st.crushing_blow_pct || 0}%CB · ${st.open_wounds_chance_pct || 0}%撕</div>
+      </div>
+
+      <!-- Zone 2: 四系抗性与地狱深渊溢出储备可视化矩阵 -->
+      <div class="col-span-2 p-2.5 rounded-lg bg-[#111310] border ${isFreshAsc('res_cap') ? 'border-amber-400' : (bp.allResCapped ? 'border-emerald-700/60' : 'border-[#2c251d]')} space-y-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-[#e5d4b7]">🛡 四系净抗性与深渊溢出储备 ${ascBadge('res_cap')}</span>
+          <span class="text-[10px] ${st.cannot_be_frozen ? 'text-cyan-300 font-bold' : 'text-stone-500'}">${st.cannot_be_frozen ? '❄ 无法冰冻已激活' : '⚠ 未防冰冻'}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${resItems.map(ri => {
+            const clampedPct = Math.max(0, Math.min(100, Math.round(((ri.d.val + 100) / (ri.d.cap + 100)) * 100)));
+            const hitCap = ri.d.val >= ri.d.cap;
+            return `
+              <div class="p-1.5 rounded bg-black/55 border border-stone-800/90 space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="${ri.txt} font-semibold">${ri.lbl}</span>
+                  <span class="${ri.d.val < 0 ? 'text-red-400 font-extrabold' : (hitCap ? 'text-emerald-300 font-extrabold' : 'text-stone-100 font-bold')}">${ri.d.val}%/${ri.d.cap}% ${ri.d.over > 0 ? `<span class="text-[10px] text-emerald-400">(溢+${ri.d.over})</span>` : ''}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-stone-950 overflow-hidden">
+                  <div class="h-full ${ri.d.val < 0 ? 'bg-red-600' : (hitCap ? 'bg-emerald-400' : ri.bar)}" style="width:${clampedPct}%"></div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Zone 3: 刷宝核心驱动力 —— 四大关键档位阶梯推进器 (FCR/IAS主攻帧档 + FHR硬直档 + MF寻宝黄金档) -->
+      <div class="col-span-2 p-2.5 rounded-lg bg-[#15110c] border ${isFreshAsc('action_bp') ? 'border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.28)]' : 'border-amber-700/50'} space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-amber-200">⚡ ${bp.primaryAxisLabel}: 当前 ${bp.primaryVal}% → <strong class="text-sm text-amber-300">${bp.actionFrames} 帧</strong> (${bp.attacksPerSec}次/秒) ${ascBadge('action_bp')}</span>
+          <span class="text-[10px] ${bp.nextPrimaryVal === null ? 'text-emerald-300 font-bold' : 'text-amber-300'}">${bp.nextPrimaryVal === null ? '★已达神域极速上限!' : `下一档(${bp.actionFrames - 1}帧): 需 ${bp.nextPrimaryVal}% (差 +${bp.diffPrimaryVal}%)`}</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-black border border-amber-900/60 overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-amber-600 to-yellow-300" style="width:${bp.primaryPct}%"></div>
+        </div>
+        <div class="text-[10px] text-[#9e907b] flex justify-between">
+          <span>双速面板：施法 FCR ${bp.curFcr}% · 攻速 IAS ${bp.curIas}%</span>
+          <span>每突破 1 帧相当于独立总输出直乘 +${Math.round((1 / Math.max(1, bp.actionFrames - 1) - 1 / bp.actionFrames) * bp.actionFrames * 100)}%！</span>
+        </div>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-[#121417] border ${isFreshAsc('fhr_bp') ? 'border-amber-300' : 'border-sky-900/50'} space-y-1">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-sky-200">🧱 打击恢复 FHR ${bp.curFhr}%</span>
+          <span class="font-extrabold text-sky-300">${bp.fhrFrames} 帧 ${ascBadge('fhr_bp')}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black overflow-hidden">
+          <div class="h-full bg-sky-400" style="width:${bp.fhrPct}%"></div>
+        </div>
+        <div class="text-[10px] text-[#94a3b8]">${bp.nextFhrVal === null ? '★已达最快硬直极限' : `下一档(${bp.fhrFrames - 1}F)需 ${bp.nextFhrVal}% (差+${bp.diffFhrVal}%)`}</div>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-[#15130d] border ${isFreshAsc('mf_bp') ? 'border-amber-300' : 'border-yellow-900/50'} space-y-1">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-yellow-200">🏆 寻宝率 MF ${bp.curMf}%</span>
+          <span class="font-extrabold text-yellow-300">暗金+${bp.effUniqMf}% ${ascBadge('mf_bp')}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black overflow-hidden">
+          <div class="h-full bg-yellow-400" style="width:${bp.mfPct}%"></div>
+        </div>
+        <div class="text-[10px] text-[#b5a78c]">${bp.nextMf === null ? '★400%+太古寻宝宗师' : `下一阶 ${bp.nextMf}% 黄金档 (差+${bp.diffMf}%)`}</div>
+      </div>
+
+      ${(st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl) ? `<div class="p-2 rounded-lg bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">★跨系构建特效:</span> ${[st.rata_flat_damage ? `🛡RATA荆棘护甲转攻 +${st.rata_flat_damage} 点伤` : '', st.spell_vamp_pct ? `🩸法术伤害吸血 ${st.spell_vamp_pct}%` : '', st.inquisitor_seal_lvl ? `🔯审判官封印阵 Lv.${st.inquisitor_seal_lvl}(定额减伤≤45%+14%增伤)` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       ${(() => {
         const curDocNow = b.doctrine === 'B' ? 'B' : 'A';
         const rGuide = (this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery)[curDocNow];
         const secGuide = (this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist)[b.secDoctrine === 'B' ? 'B' : 'A'];
         const resP = synProf.resonance;
         return `
-          <div class="p-2 bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '高频范围主攻协同:' : '群体主攻协同:'}</span> <strong class="text-emerald-300">×${dispAoeMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
-          <div class="p-2 bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '周期领域范围协同:' : '单体点杀协同:'}</span> <strong class="text-sky-300">×${dispSinMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
-          <div class="p-2.5 bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
+          <div class="p-2 rounded bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '高频范围主攻协同:' : '群体主攻协同:'}</span> <strong class="text-emerald-300">×${dispAoeMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
+          <div class="p-2 rounded bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '周期领域范围协同:' : '单体点杀协同:'}</span> <strong class="text-sky-300">×${dispSinMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
+          <div class="p-2.5 rounded-lg bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-[#b8a586] font-semibold">流派伤害构成:</span>
               <span class="px-1.5 py-0.2 rounded border text-[11px] font-bold ${rGuide.cls}">${rGuide.dmgTag}</span>
@@ -137,7 +351,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
             <div class="text-[11px] text-[#c7b69b] leading-snug">${rGuide.scaling}</div>
           </div>
-          <div class="p-2.5 bg-[#111412] border ${resP.isSameType ? 'border-amber-600/60' : 'border-teal-600/60'} col-span-2 space-y-1">
+          <div class="p-2.5 rounded-lg bg-[#111412] border ${resP.isSameType ? 'border-amber-600/60' : 'border-teal-600/60'} col-span-2 space-y-1">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${resP.badgeCls}">${resP.title}</span>
               <span class="text-[10px] mono-num text-[#a89b87]">副修已投 ${resP.pts}/24 点 · 暗黑2铁律：技能互协仅计基础投入点</span>

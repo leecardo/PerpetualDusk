@@ -1732,9 +1732,9 @@ export function attachStageAndChronicleUiExtensions(): void {
             <div class="h-2.5 rounded bg-black overflow-hidden border border-stone-800">
               <div class="h-full bg-gradient-to-r from-purple-700 to-amber-500" style="width:${this.worldEventPct}%"></div>
             </div>
-            <p class="text-[11px] text-stone-300">地狱 Lv.80+ 金怪/首领缓慢累积乔丹裂隙共鸣（首次满 100% 自动降临，已持有毁灭小符时满 100% 可免碎片随时召唤）；也可献祭 <span class="q-corrupt font-bold">2 枚世界之石碎片</span>（当前: ${Game.drawer.materials.worldstone_shard}）召唤 Lv.110 地表暗黑，必掉唯一 1×1【毁灭小护身符】！</p>
+            <p class="text-[11px] text-stone-300">地狱 Lv.85+ 精英极低速积累裂隙共鸣（<strong>绝不在挂机中自动乱入刷屏</strong>）；满 100% 后可投入 <span class="q-corrupt font-bold">5 枚世界石碎片</span> 召唤，未满时需献祭 <span class="q-corrupt font-bold">16 世界石碎片 + 3 永恒余烬</span>（首杀或售出【乔丹之石】100% 必掉 1×1【毁灭小护身符】，常规复刷掉率 28%）！</p>
             <button type="button" id="btnSummonDCloneNow" class="w-full py-2 rounded-lg font-bold bg-purple-900/90 hover:bg-purple-800 border border-purple-400/70 text-purple-50 transition">
-              ${(this.worldEventPct || 0) >= 100 ? '🔥 裂隙共鸣已满 100%（免碎片）· 立即召唤地表超级暗黑！' : '献祭 2 枚世界之石碎片 · 立即敲响“暗黑破坏神出现在地表上了！”'}
+              ${(this.worldEventPct || 0) >= 100 ? '🔥 共鸣已满 100% + 献祭 5 枚世界石碎片 · 召唤地表超级暗黑！' : '献祭 16 世界石碎片 + 3 永恒余烬 · 强行召唤地表超级暗黑！'}
             </button>
           </div>
 

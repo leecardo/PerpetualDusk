@@ -5,7 +5,9 @@
  */
 import {
   BASES, RUNES, UNIQUES, SET_ITEMS, MASTERY_DEFS, DIFFICULTY_TIERS,
-  WAYPOINT_HUNT_ZONES, HORADRIC_JEWELS, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel, getDualClassTitle
+  WAYPOINT_HUNT_ZONES, HORADRIC_JEWELS, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel, getDualClassTitle,
+  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool,
+  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool
 } from '../data';
 import { Game } from '../state';
 import {
@@ -475,7 +477,7 @@ export const Stage8Runtime: any = {
         const isPure = sId.startsWith('pioneer');
         targetRealm.pandemonium = {
           keys: isPure ? { terror: 0, hate: 0, destruction: 0 } : { terror: 1, hate: 1, destruction: 1 },
-          organs: { horn: 0, eye: 0, brain: 0 }, openedMiniPortals: [], worldEventPct: isPure ? 0 : 45, ubersSlain: 0, dcloneSlain: 0
+          organs: { horn: 0, eye: 0, brain: 0 }, openedMiniPortals: [], worldEventPct: 0, ubersSlain: 0, dcloneSlain: 0
         };
       }
       if (!Array.isArray(targetRealm.grailSets)) targetRealm.grailSets = [];
@@ -518,7 +520,7 @@ export const Stage8Runtime: any = {
       const sShards = Math.max(1, Math.round(waves * 0.16 * ev.horkMult));
 
       for (let b = 0; b < buckets; b++) {
-        const pRune = Math.min(0.65, 1 - Math.pow(1 - 0.011 * ev.route.runeMult * ev.horkMult, scale));
+        const pRune = Math.min(0.45, 1 - Math.pow(1 - 0.0042 * ev.route.runeMult * ev.horkMult, scale));
         if (runePool.length > 0 && Math.random() < pRune) {
           const rPick = rollWeightedRuneFromPool(runePool);
           targetRealm.runes[rPick.id] = (targetRealm.runes[rPick.id] || 0) + 1;
@@ -527,31 +529,36 @@ export const Stage8Runtime: any = {
           if (rPick.order >= 23) { sHigh++; rg.highRunes++; }
         }
 
-        const pUniq = Math.min(0.45, 1 - Math.pow(1 - 0.0045 * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
+        const offHellScale = sl.difficulty === 'hell' ? 0.0085 : (sl.difficulty === 'nightmare' ? 0.055 : 0.16);
+        const pUniq = Math.min(0.15, 1 - Math.pow(1 - 0.0045 * offHellScale * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
         if (sUniq < 6 && uniqPool.length > 0 && Math.random() < pUniq) {
-          const uDef = uniqPool[randInt(0, uniqPool.length - 1)];
-          const lp = sLvl >= 50 && Math.random() < (0.22 + ev.route.lpBonus) ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
-          const item = createItemFromUnique(uDef.id, false, lp);
-          ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
-          if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
-          sUniq++; rg.uniques++;
-          if (lp > 0) { sLp++; rg.lpUniques++; }
+          const uDef = rollWeightedUniqueFromPool(uniqPool);
+          if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
+            const lp = sLvl >= 50 && Math.random() < (0.22 + ev.route.lpBonus) ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
+            const item = createItemFromUnique(uDef.id, false, lp);
+            ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
+            if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
+            sUniq++; rg.uniques++;
+            if (lp > 0) { sLp++; rg.lpUniques++; }
+          }
         }
 
-        // P1-4 离线同步产出职业绿色套装 (SET_ITEMS) 与赫拉迪姆终局宝珠 (HORADRIC_JEWELS)！
+        // P1-4 离线同步产出职业绿色套装 (SET_ITEMS) 与赫拉迪姆终局宝珠 (HORADRIC_JEWELS) —— 严格同步 600h 圣杯长线曲线！
         if (!targetRealm.jewels) targetRealm.jewels = {};
         const eligibleSetPool = SET_ITEMS.filter(si => (si.qlvl || 55) <= maxUniqQlvl);
-        const pSet = Math.min(0.42, 1 - Math.pow(1 - 0.0042 * ev.route.uniqMult * effMfMult, scale));
+        const pSet = Math.min(0.15, 1 - Math.pow(1 - 0.0042 * offHellScale * ev.route.uniqMult * effMfMult, scale));
         if ((rg.sets || 0) < 6 && eligibleSetPool.length > 0 && Math.random() < pSet) {
-          const sDef = eligibleSetPool[randInt(0, eligibleSetPool.length - 1)];
-          const sItem = createItemFromSet(sDef.id, false);
-          ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
-          if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
-          rg.sets = (rg.sets || 0) + 1;
+          const sDef = rollWeightedSetFromPool(eligibleSetPool);
+          if (sDef && Math.random() < getSetGrailRarityTier(sDef).gate) {
+            const sItem = createItemFromSet(sDef.id, false);
+            ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
+            if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
+            rg.sets = (rg.sets || 0) + 1;
+          }
         }
         if (sl.difficulty === 'hell' && sLvl >= 78) {
           if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
-          const pJwl = Math.min(0.12, 1 - Math.pow(1 - 0.0016 * ev.route.uniqMult, scale));
+          const pJwl = Math.min(0.05, 1 - Math.pow(1 - 0.00032 * ev.route.uniqMult, scale));
           if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
             const jr = Math.random();
             const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');

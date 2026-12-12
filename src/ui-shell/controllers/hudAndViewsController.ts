@@ -5,7 +5,8 @@
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, ATLAS_NODES, MERC_ARCHETYPES,
-  MASTERY_DEFS, MASTERY_DOCTRINES, DIFFICULTY_TIERS, formatStatLine
+  MASTERY_DEFS, MASTERY_DOCTRINES, DIFFICULTY_TIERS, formatStatLine,
+  getUniqueGrailRarityTier, getSetGrailRarityTier
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import { coreSimStore } from '../../core-sim/store';
@@ -1578,14 +1579,17 @@ export function renderGrailView() {
   const allCards = [
     ...regUniques.map(u => {
       const ql = u.qlvl || 30;
-      const tierHint = ql >= 80 ? '地狱后期高危区 / 恐怖地带 (TC87)' : (ql >= 52 ? '噩梦后期 / 地狱精英与魔神' : '普通后期 / 噩梦各幕首领');
+      const rTier = getUniqueGrailRarityTier(u);
+      const tierHint = rTier.tier === 'T0'
+        ? '地狱 85+ 高危区 / 恐怖地带 (太古圣杯级极低掉率)'
+        : (rTier.tier === 'T1' ? '地狱精英与守关魔神 (流派核心级稀有掉率)' : (ql >= 52 ? '噩梦后期 / 地狱精英与魔神' : '普通后期 / 噩梦各幕首领'));
       return {
         cat: 'uniques',
         name: u.name,
-        sub: `${BASES[u.baseId]?.name || u.baseId} · 传世暗金 (qlvl ${ql})`,
+        sub: `${BASES[u.baseId]?.name || u.baseId} · ${rTier.badge} (qlvl ${ql})`,
         sourceHint: `掉落出处：怪物等级 mLvl ≥ ${Math.max(1, ql - 4)} · ${tierHint}`,
         ok: Game.grail.uniques.has(u.id),
-        cls: 'q-unique'
+        cls: rTier.tier === 'T0' ? 'text-amber-300' : 'q-unique'
       };
     }),
     ...pinUniques.map(u => ({
@@ -1602,7 +1606,7 @@ export function renderGrailView() {
         cat: 'mis',
         name: u.name,
         sub: `${BASES[u.baseId]?.name || u.baseId} · ☣魔神专属特绿(MI)`,
-        sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（噩梦 4.8% / 地狱 11%~20%）`,
+        sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（噩梦 0.12% / 地狱 0.22%~0.41% 长线追猎）`,
         ok: Game.grail.uniques.has(u.id),
         cls: 'text-lime-300'
       };
@@ -1611,11 +1615,12 @@ export function renderGrailView() {
       const fam = SET_FAMILIES[si.setId];
       const famShort = fam ? fam.name.split(' ')[0] : '职业绿装';
       const ql = si.qlvl || 55;
+      const sTier = getSetGrailRarityTier(si);
       return {
         cat: 'sets',
         name: si.name,
-        sub: `${famShort} (${fam ? `${fam.fullPieces}件满套` : '套装'}) · ${BASES[si.baseId]?.name || si.baseId}`,
-        sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神，或祭坛【同套部件转换】`,
+        sub: `${famShort} (${fam ? `${fam.fullPieces}件满套` : '套装'}) · ${BASES[si.baseId]?.name || si.baseId} · ${sTier.badge}`,
+        sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神${sTier.tier === 'T1' ? ' (核心重器稀有)' : ''}，或祭坛同套转换`,
         ok: Boolean(Game.grail.sets && Game.grail.sets.has(si.id)),
         cls: 'q-set'
       };
@@ -1751,6 +1756,9 @@ export function renderAll() {
   renderGambitAndAtlasView();
   renderGrailView();
   if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+    if (typeof SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints === 'function') {
+      SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints(false);
+    }
     SanctuaryBuildAndCodex.syncUnspentBadges();
     SanctuaryBuildAndCodex.renderCharacterSheetView();
     SanctuaryBuildAndCodex.renderCodexView();
