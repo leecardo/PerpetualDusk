@@ -372,5 +372,90 @@ assert.strictEqual(lpHostTest.isLegendaryFused, false, 'LP Fusion refused locked
 assert.ok(CoreSim.Game.stash.some(x => x.uid === lockedDonorHelm.uid), 'Locked donor rare helm remained intact in stash');
 console.log('[PASS] v73 Anchored XP Pacing, Sunder Per-Type Uniqueness, Unique Charm Salvage & Jewel/LP Guards Suite Green!');
 
+// === v74 Regression Suite: Build-Aware Live Combat Power Auto-Equip Engine (Non-iLvl-Bound) ===
+CoreSim.ChronicleRuntime.createNewCharacterSlot('智能换装校验法师', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+const aeSl = CoreSim.ChronicleRuntime.getActiveSlot();
+aeSl.level = 72;
+aeSl.difficulty = 'hell';
+CoreSim.Game.combat.enemies = [];
+
+// 1) Equip an iLvl 80 melee physical sword (high weapon damage + ED, 0 caster skills/FCR) on Storm Sorcerer
+const highIlvlMeleeSword = CoreSim.createSocketedBase('phase_blade', 0, 'rare', false, 80);
+highIlvlMeleeSword.quality = 'rare';
+highIlvlMeleeSword.identified = true;
+highIlvlMeleeSword.reqDexOverride = 0;
+highIlvlMeleeSword.reqStrOverride = 0;
+highIlvlMeleeSword.displayName = '残暴高iLvl物理剑';
+highIlvlMeleeSword.modifiers = [
+  { stat: 'enhanced_damage_pct', value: 210, source: 'affix' },
+  { stat: 'gold_find_pct', value: 45, source: 'affix' }
+];
+CoreSim.finalizeItemDefenseAndDamage(highIlvlMeleeSword);
+CoreSim.Game.equipped.weapon = highIlvlMeleeSword;
+
+// Put a LOWER-iLvl (iLvl 32!) Spirit Crystal Sword (+2 All Skills, +35% FCR, +55% FHR, +105 Mana) in Bag
+const lowIlvlSpirit = CoreSim.createSocketedBase('crystal_sword', 4, 'normal', false, 32);
+lowIlvlSpirit.ilvl = 32;
+lowIlvlSpirit.activeRunewordId = 'rw_spirit';
+lowIlvlSpirit.identified = true;
+lowIlvlSpirit.displayName = '精神 (Spirit) [低iLvl水晶剑]';
+lowIlvlSpirit.modifiers = [
+  { stat: 'all_skills', value: 2, source: 'runeword' },
+  { stat: 'faster_cast_rate', value: 35, source: 'runeword' },
+  { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
+  { stat: 'max_mana', value: 105, source: 'runeword' }
+];
+CoreSim.Game.bag = [lowIlvlSpirit];
+assert.strictEqual(CoreSim.countAutoEquipUpgradesInBag(), 1, 'Build-aware scanner detects lower-iLvl Spirit Sword as an upgrade over iLvl 80 melee sword');
+const aeSwap1 = CoreSim.autoEquipHigherIlvlFromBag();
+assert.strictEqual(aeSwap1.replacedCount, 1, 'Auto-equip replaced iLvl 80 melee sword with iLvl 32 Spirit Sword');
+assert.strictEqual(CoreSim.Game.equipped.weapon.uid, lowIlvlSpirit.uid, 'iLvl 32 Spirit Sword is now equipped on caster');
+
+// 2) Verify higher-iLvl blank 3-socket Archon Plate base & higher-iLvl melee sword in bag do NOT overwrite Spirit or Stealth
+const lowIlvlStealth = CoreSim.createSocketedBase('quilted_armor', 2, 'normal', false, 22);
+lowIlvlStealth.ilvl = 22;
+lowIlvlStealth.activeRunewordId = 'rw_stealth';
+lowIlvlStealth.identified = true;
+lowIlvlStealth.displayName = '隐秘 (Stealth) [开荒甲]';
+lowIlvlStealth.modifiers = [
+  { stat: 'faster_cast_rate', value: 25, source: 'runeword' },
+  { stat: 'faster_hit_recovery', value: 25, source: 'runeword' },
+  { stat: 'faster_run_walk', value: 25, source: 'runeword' }
+];
+CoreSim.Game.equipped.armor = lowIlvlStealth;
+
+const blank85Archon = CoreSim.createSocketedBase('archon_plate', 3, 'superior', false, 85);
+blank85Archon.reqStrOverride = 0;
+CoreSim.Game.bag = [blank85Archon, highIlvlMeleeSword];
+assert.strictEqual(CoreSim.countAutoEquipUpgradesInBag(), 0, 'Higher-iLvl blank 3s Archon base and wrong-archetype melee sword are NOT marked as upgrades');
+const aeNoop = CoreSim.autoEquipHigherIlvlFromBag();
+assert.strictEqual(aeNoop.replacedCount, 0, 'Smart auto-equip protected iLvl 22 Stealth and iLvl 32 Spirit from iLvl 85 blank base & iLvl 80 melee sword');
+
+// 3) Verify lower-iLvl FCR + Hell Resistance ring replaces higher-iLvl Gold-Find trash ring
+const highIlvlTrashRing = {
+  uid: 'ring_trash_ilvl85', baseId: 'ring_base', displayName: '贪婪废词缀戒指', quality: 'magic',
+  ilvl: 85, alvl: 85, identified: true, sockets: 0, socketedRunes: [], modifiers: [{ stat: 'gold_find_pct', value: 38, source: 'affix' }]
+};
+const lowIlvlCasterResRing = {
+  uid: 'ring_fcr_res_ilvl41', baseId: 'ring_base', displayName: '棱镜施法亮金戒', quality: 'rare',
+  ilvl: 41, alvl: 41, identified: true, sockets: 0, socketedRunes: [],
+  modifiers: [
+    { stat: 'faster_cast_rate', value: 10, source: 'affix' },
+    { stat: 'all_resistances', value: 14, source: 'affix' },
+    { stat: 'fire_resist', value: 24, source: 'affix' },
+    { stat: 'max_life', value: 36, source: 'affix' }
+  ]
+};
+CoreSim.Game.equipped.ring = highIlvlTrashRing;
+CoreSim.Game.equipped.ring_2 = highIlvlTrashRing;
+CoreSim.Game.bag = [lowIlvlCasterResRing];
+const aeRingSwap = CoreSim.autoEquipHigherIlvlFromBag();
+assert.strictEqual(aeRingSwap.replacedCount, 1, 'Lower-iLvl FCR+AllRes+Life ring replaced higher-iLvl Gold Find ring in Hell');
+assert.ok(
+  CoreSim.Game.equipped.ring?.uid === 'ring_fcr_res_ilvl41' || CoreSim.Game.equipped.ring_2?.uid === 'ring_fcr_res_ilvl41',
+  'iLvl 41 FCR+Resist ring equipped into ring slot'
+);
+console.log('[PASS] v74 Single-Row Header & Build-Aware Live Combat Power Auto-Equip Engine Suite Green!');
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

@@ -26,7 +26,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
               <button id="btnSwapWeaponSet" type="button" className="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="快捷键 [X]：切换主战 I 套与副手战吼 II 套（副手挂战争召唤 CTA 可常驻生效战斗体制）">
                 ⇄ I / II 套 [X]
               </button>
-              <button id="btnAutoEquipBag" type="button" className="px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="一键换装：自动将随身行囊内物品等级(iLvl)高于当前对应部位（空槽视为0）且满足等级/力敏/职业限制的装备替换上身，换下旧装自动安全归置">
+              <button id="btnAutoEquipBag" type="button" className="px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="智能流派一键换装：实时模拟候选装备替换后的专精真实帧率/秒伤、抗性缺口有效生命(EHP)、套装共鸣与关键机制特性（防冰冻/谜团传送/双持&双手权衡），不再死板限制 iLvl 高低，自动拒绝高 iLvl 废词缀与空白符语底材误替">
                 ⚡ 一键换装
               </button>
             </div>
@@ -119,7 +119,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 <input id="chkAutoIdentify" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
                 <span>凯恩自动辨识</span>
               </label>
-              <button id="btnAutoEquipBagRight" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="自动辨识并将随身行囊内物品等级(iLvl)高于当前穿戴且满足职业/属性要求的装备一键替换上身">
+              <button id="btnAutoEquipBagRight" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="智能流派一键换装：自动辨识并按当前专精流派真实攻防帧率、抗性缺口、套装与核心词缀契合度择优换装（不限 iLvl 高低，自动保护空白符语底材）">
                 ⚡ 一键换装
               </button>
               <button id="btnIdentifyAll" type="button" className="ruin-btn px-2.5 py-1 text-xs">

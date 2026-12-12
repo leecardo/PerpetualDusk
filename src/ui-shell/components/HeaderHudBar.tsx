@@ -11,70 +11,70 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
 {/* HD-2D 剧场四周暗角渐变层（纯展示 pointer-events-none，哥特与8-Bit模式自动隐藏） */}
 <div id="hd2dVignetteOverlay" aria-hidden="true"></div>
 
-{/* 单层 52px 降噪末世废墟圣殿顶栏（收拢角色名册与底层遥测至按需抽屉） */}
-<header className="sticky top-0 z-30 border-b border-[#2c251e] bg-[#0c0b09]/95 backdrop-blur-md">
-  <div className="max-w-7xl mx-auto px-3 min-h-[52px] py-1.5 flex flex-wrap items-center justify-between gap-2">
-    {/* 左：单行紧凑先驱铭牌 + 篝火入口 */}
-    <div className="flex items-center gap-2 min-w-0">
-      <div className="w-7 h-7 bg-[#1c1713] border border-[#6e5638] flex items-center justify-center text-[#c9a86a] font-bold gothic-title text-sm shadow-inner shrink-0">
+{/* v74 单排合一紧凑圣殿顶栏（全档位字号锁定单行不折行：左先驱切换 | 中六大主导航 | 右暂停/倍速/视图/字体/引擎控制） */}
+<header className="pd-topbar-shell sticky top-0 z-30 border-b border-[#2c251e] bg-[#0c0b09]/95 backdrop-blur-md">
+  <div className="pd-topbar-row mx-auto px-2.5 min-h-[46px] py-1 flex items-center justify-between gap-1.5">
+    {/* 左：紧凑先驱铭牌 + 篝火入口 */}
+    <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+      <div className="hidden 2xl:flex w-6 h-6 bg-[#1c1713] border border-[#6e5638] items-center justify-center text-[#c9a86a] font-bold gothic-title text-xs shadow-inner shrink-0">
         ☬
       </div>
       <button id="btnToggleRosterDrawer" type="button" className="ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0" title="切换先驱存档槽、多槽驻守派遣或导入导出存档">
-        <span id="hudHeroLevelBadge" className="text-[11px] px-1.5 py-0.2 bg-amber-950/90 border border-amber-500/70 text-amber-200 font-bold mono-num shrink-0">Lv.1 · 0%</span>
+        <span id="hudHeroLevelBadge" className="pd-tb-badge px-1.5 py-0.2 bg-amber-950/90 border border-amber-500/70 text-amber-200 font-bold mono-num shrink-0">Lv.1 · 0%</span>
         <div className="flex flex-col min-w-0">
-          <span id="hudHeroSub" className="text-xs text-[#e6d5b8] mono-num truncate max-w-[160px] sm:max-w-[215px]">尚未创建角色</span>
+          <span id="hudHeroSub" className="pd-tb-sub text-[#e6d5b8] mono-num truncate max-w-[108px] xl:max-w-[165px]">尚未创建角色</span>
           <div className="w-full h-1 rounded-full bg-black/85 border border-[#3a2f22] overflow-hidden mt-0.5">
             <div id="hudHeroXpMiniBar" className="h-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-200 transition-all" style="width:0%"></div>
           </div>
         </div>
-        <span id="hudTzBadge" className="hidden md:inline-block text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">区域 Lv.1</span>
-        <span className="text-[#a88958] text-[11px] shrink-0">▾</span>
+        <span id="hudTzBadge" className="hidden 2xl:inline-block pd-tb-badge px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">区域 Lv.1</span>
+        <span className="text-[#a88958] pd-tb-badge shrink-0">▾</span>
       </button>
-      <button id="btnOpenCampfireHall" type="button" className="ruin-btn-ember px-2 py-1 text-xs font-semibold shrink-0" title="快捷键 H：荒野篝火选人大厅（创建 Lv.1 纯净开荒或 Lv.88 终局沙盒角色）">
+      <button id="btnOpenCampfireHall" type="button" className="ruin-btn-ember pd-tb-btn px-2 py-1 font-semibold shrink-0" title="快捷键 H：荒野篝火选人大厅（创建 Lv.1 纯净开荒或 Lv.88 终局沙盒角色）">
         🔥 选人
       </button>
     </div>
 
-    {/* 中：五大核心主导航（征战 / 角色 / 行囊 / 祭坛 / 圣杯） */}
-    <nav id="mainTabNav" className="flex items-center gap-1">
-      <button type="button" data-tab="battle" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember" title="快捷键 Alt+1：主战场、古路点直传速刷与 15 层深渊远征">
+    {/* 中：六大核心主导航（征战 / 角色 / 行囊 / 祭坛 / 圣杯 / 圣典 一排直达） */}
+    <nav id="mainTabNav" className="flex items-center gap-1 shrink-0">
+      <button type="button" data-tab="battle" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn-ember" title="快捷键 Alt+1：主战场、古路点直传速刷与 15 层深渊远征">
         ⚔ 征战
       </button>
-      <button type="button" data-tab="character" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 C：四维属性、65/35 双专精技能树与 Gambit 战术预设">
-        ✦ 角色<span id="navUnspentPtsBadge" className="hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]">+0</span>
+      <button type="button" data-tab="character" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 C：四维属性、65/35 双专精技能树与 Gambit 战术预设">
+        ✦ 角色<span id="navUnspentPtsBadge" className="hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num pd-tb-mini">+0</span>
       </button>
-      <button type="button" data-tab="inventory" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、10×4 护身符矩阵、随身包与共享大箱子">
+      <button type="button" data-tab="inventory" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、10×4 护身符矩阵、随身包与共享大箱子">
         ❖ 行囊
       </button>
-      <button id="navTabWorkshopBtn" type="button" data-tab="workshop" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、打孔升阶、锻造洗练、红门讨伐与异界星盘">
+      <button id="navTabWorkshopBtn" type="button" data-tab="workshop" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、打孔升阶、锻造洗练、红门讨伐与异界星盘">
         ⚒ 祭坛
       </button>
-      <button id="navTabGrailBtn" type="button" data-tab="grail" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn text-amber-200" title="快捷键 Alt+5：赫拉迪姆永恒圣杯图鉴殿堂（全圣物收集进度、未收集掉落出处与跨周目永久满变神恩）">
-        🏆 圣杯<span id="navGrailPctBadge" className="ml-1 px-1 bg-[#2a2013] border border-[#8c6d32] text-[#f3d796] mono-num text-[10px]">0%</span>
+      <button id="navTabGrailBtn" type="button" data-tab="grail" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn text-amber-200" title="快捷键 Alt+5：赫拉迪姆永恒圣杯图鉴殿堂（全圣物收集进度、未收集掉落出处与跨周目永久满变神恩）">
+        🏆 圣杯<span id="navGrailPctBadge" className="ml-1 px-1 bg-[#2a2013] border border-[#8c6d32] text-[#f3d796] mono-num pd-tb-mini">0%</span>
+      </button>
+      <button id="btnTopOpenCodex" type="button" data-tab="codex" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">
+        📖 圣典
       </button>
     </nav>
 
-    {/* 右：紧凑播放与视图控制 + 圣典独立按钮 */}
-    <div className="flex items-center gap-1">
-      <button id="btnTogglePause" type="button" className="ruin-btn px-2 py-1 text-xs font-medium" title="快捷键 Space：暂停或恢复战斗">
+    {/* 右：单排内嵌播放、倍速、视图、字体与系统控制组（不再折落至第二排） */}
+    <div className="flex items-center gap-1 pl-1.5 border-l border-[#2c241b] shrink-0">
+      <button id="btnTogglePause" type="button" className="ruin-btn pd-tb-btn px-2 py-1 font-medium" title="快捷键 Space：暂停或恢复战斗">
         暂停
       </button>
-      <button id="btnCycleSpeed" type="button" className="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 S：切换 1x / 2x / 5x 挂机倍速">
+      <button id="btnCycleSpeed" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 mono-num" title="快捷键 S：切换 1x / 2x / 5x 挂机倍速">
         1x
       </button>
-      <button id="btnCycleRenderTier" type="button" className="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 G：切换 HD-2D 剧场 / FC 8-Bit / 纯文字碑刻">
+      <button id="btnCycleRenderTier" type="button" className="ruin-btn-ember pd-tb-btn px-2 py-1 font-semibold" title="快捷键 G：切换 HD-2D 剧场 / FC 8-Bit / 纯文字碑刻视图">
         HD-2D
       </button>
-      <button id="btnCycleFontScale" type="button" className="ruin-btn px-2 py-1 text-xs font-semibold text-amber-200" title="切换 PC 护眼字号档位：舒适大字 (PC默认护眼) / 超大清晰 (2K/4K屏推荐) / 紧凑标准">
+      <button id="btnCycleFontScale" type="button" className="ruin-btn pd-tb-btn px-2 py-1 font-semibold text-amber-200" title="切换 PC 护眼字号档位：舒适大字 (PC默认护眼) / 超大清晰 (2K/4K屏推荐) / 紧凑标准">
         Aa 舒适
       </button>
-      <button id="btnTopOpenCodex" type="button" data-tab="codex" className="tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">
-        📖 圣典
-      </button>
-      <button id="btnToggleSanctuaryMenu" type="button" className="ruin-btn px-2 py-1 text-xs text-[#c7b089]" title="展开帧率断点、离线模拟、音效、渐进极简/专家全显开关与存档落盘">
+      <button id="btnToggleSanctuaryMenu" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 text-[#c7b089]" title="展开帧率断点、离线模拟、音效、渐进极简/专家全显开关与存档落盘">
         ⚙
       </button>
-      <button id="btnOpenDevInspector" type="button" className="ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">
+      <button id="btnOpenDevInspector" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">
         🛠
       </button>
     </div>

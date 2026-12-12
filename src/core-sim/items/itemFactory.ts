@@ -14,10 +14,11 @@ import {
   SoundFx, StageBridge, showToast, pushLog, renderAll,
   refreshAutoEquipButtonsUI, getUiHooks
 } from '../ports';
-import { randInt, uid, calcAlvl } from '../formulas/animBreakpoints';
+import { randInt, uid, calcAlvl, calcSorcFhrFrames } from '../formulas/animBreakpoints';
 import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer,
-  syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getActiveMasteryKit, getActiveDamageProfile, getItemAllowedClasses, getGrailBonuses
+  syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getActiveMasteryKit, getActiveDamageProfile, getItemAllowedClasses, getGrailBonuses,
+  getHeroAggregatedStats, getEffectiveHeroSkillBonus, calcMasteryActionFrames, isItemIndestructible
 } from '../formulas/statsAndPierce';
 import { findItemAnywhere } from './craftingAndCube';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
@@ -973,18 +974,25 @@ export function initStarterLoadout() {
 }
 
 
-export function getAutoEquipCandidatePriorityTuple(it) {
-  if (!it) return [-1, -1, -1, -1];
-  const qRankMap = { unique: 6, crafted: 5, set: 4, rare: 3, magic: 2, superior: 1, normal: 0 };
-  const qScore = it.activeRunewordId ? 7 : (qRankMap[it.quality] ?? 0);
-  const modCnt = Array.isArray(it.modifiers) ? it.modifiers.length : 0;
-  const baseMetric = Array.isArray(it.weaponDamage)
-    ? Math.round((it.weaponDamage[0] + it.weaponDamage[1]) * 0.5)
-    : (it.defense || 0);
-  return [it.ilvl || 1, qScore, modCnt, baseMetric];
+export function isBlankUninscribedBase(it: any): boolean {
+  if (!it || it.activeRunewordId) return false;
+  if (it.quality !== 'normal' && it.quality !== 'superior') return false;
+  const hasMods = Array.isArray(it.modifiers) && it.modifiers.length > 0;
+  const hasRunes = Array.isArray(it.socketedRunes) && it.socketedRunes.length > 0;
+  const hasJewels = Array.isArray(it.socketedJewels) && it.socketedJewels.length > 0;
+  return !hasMods && !hasRunes && !hasJewels;
 }
 
-export function compareAutoEquipCandidatesDesc(a, b) {
+export function getAutoEquipCandidatePriorityTuple(it: any) {
+  if (!it) return [-1, -1, -1, -1];
+  const fit = Math.round(scoreItemForActiveBuildFit(it));
+  const qRankMap: Record<string, number> = { unique: 6, crafted: 5, set: 4, rare: 3, magic: 2, superior: 1, normal: 0 };
+  const qScore = it.activeRunewordId ? 7 : (qRankMap[it.quality] ?? 0);
+  const modCnt = Array.isArray(it.modifiers) ? it.modifiers.length : 0;
+  return [fit, qScore, modCnt, it.ilvl || 1];
+}
+
+export function compareAutoEquipCandidatesDesc(a: any, b: any) {
   const ta = getAutoEquipCandidatePriorityTuple(a);
   const tb = getAutoEquipCandidatePriorityTuple(b);
   for (let i = 0; i < ta.length; i++) {
@@ -993,229 +1001,473 @@ export function compareAutoEquipCandidatesDesc(a, b) {
   return 0;
 }
 
-// 无副作用扫描随身行囊内可触发一键换装（iLvl 高于当前对应部位且主角当前可穿戴）的部位数
-export function countAutoEquipUpgradesInBag() {
+/**
+ * v74 流派感知全身实时战力评估器 (100% Zero-DOM):
+ * 直接调用真实战斗内核 `getHeroAggregatedStats()` + `calcMasteryActionFrames()`，
+ * 综合解算当前主/副专精与 A/B 教义下的【真实帧率秒伤 DPS】×【抗性缺口加权有效生命 EHP】×【关键机制特性与套装共鸣】，
+ * 彻底取代仅看 iLvl 高低的粗放规则。
+ */
+export function evaluateHeroLoadoutCombatPower(): {
+  totalPower: number;
+  dpsIndex: number;
+  ehpIndex: number;
+  utilityMult: number;
+  actionFrames: number;
+} {
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const st = getHeroAggregatedStats();
+  const mKey = getActiveMasteryKey();
+  const kit = getActiveMasteryKit();
+  const dmgProf = getActiveDamageProfile();
+
+  const isMartialWeaponAxis = Boolean(
+    kit.isMartial && !kit.isTrapRanged
+  ) || mKey === 'valkyrie_ranger' || mKey === 'zealot_penitent';
+  const isIasSpeedAxis = Boolean(
+    kit.isMartial || mKey === 'valkyrie_ranger' || mKey === 'zealot_penitent' || mKey === 'shadow_assassin'
+  );
+
+  const actionFrames = Math.max(5, calcMasteryActionFrames('chain_light', st));
+  const actionsPerSec = 25 / actionFrames;
+  // 断点间平滑边际速度奖励：跨帧直接跃升 +10%~16% actionsPerSec，未跨帧时向下一档逼近的 FCR/IAS 仍享有合理正向梯度
+  const subSpeedBonus = isIasSpeedAxis
+    ? Math.min(0.28, (st.increased_attack_speed || 0) * 0.0014 + (st.faster_cast_rate || 0) * 0.0003)
+    : Math.min(0.28, (st.faster_cast_rate || 0) * 0.0014);
+
+  const skillBonus = getEffectiveHeroSkillBonus(st, sl);
+  const eqWep = Game.equipped?.weapon;
+  const eqOff = Game.equipped?.shield;
+  const avgWep = (w: any) => (w && w.identified && !w.ethBroken && Array.isArray(w.weaponDamage))
+    ? (w.weaponDamage[0] + w.weaponDamage[1]) * 0.5
+    : 0;
+
+  let hitPower = 100;
+  if (isMartialWeaponAxis) {
+    const mainAvg = Math.max(12, avgWep(eqWep));
+    const offAvg = st.dual_wield_active ? avgWep(eqOff) * 0.55 : 0;
+    const rawGrief = st.flat_grief_damage || 0;
+    const effGrief = rawGrief <= 400 ? rawGrief : 400 + (rawGrief - 400) * 0.55;
+    const baseStrike = (mainAvg + offAvg) * 1.45 + effGrief * 0.62 + (st.rata_flat_damage || 0) * 0.65;
+    const rawEd = st.enhanced_damage_pct || 0;
+    const edMult = (1 + Math.min(1200, rawEd) / 480 + Math.max(0, rawEd - 1200) / 1200) * (st.energy_martial_enchant_mult || 1);
+    const critMult = 1 + Math.min(0.85, (st.crit_deadly_pct || 0) / 100) * 0.68;
+    const cbMult = 1 + Math.min(0.75, (st.crushing_blow_pct || 0) / 100) * 0.42;
+    const skillMult = 1 + skillBonus * (dmgProf.elem !== 'phys' ? 0.19 : 0.14);
+    const dwMult = st.dual_wield_active ? 1.12 : 1.0;
+    const fanatMult = (st.fanaticism_active || (st.fanaticism_aura_lvl || 0) > 0) ? 1.22 : 1.0;
+    const pierceArrowMult = mKey === 'valkyrie_ranger'
+      ? (1 + Math.min(1.0, (st.pierce_arrow_pct || 0) / 100) * 0.38)
+      : 1.0;
+    const bloodFuryMult = 1 + Math.min(0.85, (st.blood_fury_mult_pct || 0) / 100) * 0.52;
+    const elemPierceMult = dmgProf.elem !== 'phys'
+      ? (1 + Math.min(0.95, ((st.enemy_light_res_pierce || 0) + (st.conviction_aura_lvl || 0) * 4.5) * 0.0135))
+      : (1 + Math.min(0.35, (st.conviction_aura_lvl || 0) * 0.025));
+    hitPower = baseStrike * edMult * critMult * cbMult * skillMult * dwMult * fanatMult * pierceArrowMult * bloodFuryMult * elemPierceMult;
+
+    // 近战/弓弩使用非不灭且濒临破损的无形武器时施加折损惩罚，防止自动换上快碎裂的无形过渡兵刃
+    if (eqWep && eqWep.ethereal && !isItemIndestructible(eqWep) && (eqWep.ethDur ?? 36) <= 8) {
+      hitPower *= 0.72;
+    }
+  } else {
+    // 法系 / 召唤 / 圣锤 / 机关哨卫轴：完全围绕有效技能等级、施法/埋雷帧率、元素穿透与体系专有乘区解算，免疫高白字近战废武干扰
+    const spellScale = (1 + skillBonus * 0.25) * (skillBonus > 6 ? (1 + Math.min(0.68, (skillBonus - 6) * 0.032)) : 1.0);
+    const energyMult = st.energy_spell_mult || 1.0;
+    const pierceWeight = dmgProf.elem === 'magic' ? 0.006 : 0.0155;
+    const pierceMult = 1 + Math.min(1.15, ((st.enemy_light_res_pierce || 0) + (st.conviction_aura_lvl || 0) * 5) * pierceWeight);
+    const summonMult = (mKey === 'necrotic_artifice' || mKey === 'primal_druid' || kit.isTrapRanged)
+      ? (1 + Math.min(1.20, (st.summon_pack_power_pct || 0) * 0.011))
+      : 1.0;
+    const overclockMult = (mKey === 'horadric_arcanist' || mKey === 'storm_sorcery')
+      ? (1 + Math.min(0.90, (st.arcane_overclock_pct || 0) * 0.0095))
+      : 1.0;
+    hitPower = 185 * spellScale * energyMult * pierceMult * summonMult * overclockMult;
+  }
+
+  const synergyMult = (1 + Math.min(0.60, (st.keystone_synergy_pct || 0) * 0.008)) * ((st.inquisitor_seal_lvl || 0) > 0 ? 1.10 : 1.0);
+  const dpsIndex = Math.max(10, hitPower * synergyMult * actionsPerSec * (1 + subSpeedBonus));
+
+  // 抗性缺口敏感型有效生命 EHP：抗性低于 75%（尤其噩梦/地狱负抗）时补抗收益极高，满抗后溢出仅计微量审判缓冲分
+  const resMit = (resVal: number, uncapVal: number, capVal: number) => {
+    const clamped = Math.max(-100, Math.min(90, resVal || 0));
+    const baseMit = 1 / Math.max(0.22, 1 - clamped / 118);
+    const overBuf = Math.min(35, Math.max(0, (uncapVal ?? clamped) - capVal)) * 0.0014;
+    return baseMit * (1 + overBuf);
+  };
+  const capRes = st.max_resist_cap || 75;
+  const elemResFactor =
+    (resMit(st.lightning_resist, st.uncapped_lightning_resist, capRes) * 1.25 +
+     resMit(st.fire_resist, st.uncapped_fire_resist, capRes) * 1.20 +
+     resMit(st.cold_resist, st.uncapped_cold_resist, capRes) * 0.95 +
+     resMit(st.poison_resist, st.uncapped_poison_resist, capRes) * 0.65) / 4.05;
+
+  const drMit = 1 / Math.max(0.45, 1 - Math.min(50, st.damage_reduced_pct || 0) / 100);
+  const blockMit = 1 + Math.min(75, st.shield_block_pct || 0) * 0.0038;
+  const defMit = 1 + Math.min(0.26, (st.total_defense || 0) / 20000);
+  const fhrFrames = calcSorcFhrFrames(st.faster_hit_recovery || 0);
+  const fhrMit = 1 + Math.max(0, 15 - fhrFrames) * 0.011;
+  const manaWeight = (st.energy_shield_absorb_pct || 0) > 0 ? 0.55 : (isMartialWeaponAxis ? 0.08 : 0.22);
+  const hpPool = Math.max(80, st.maxHp || 100) + (st.maxMana || 0) * manaWeight;
+  const sustainMult = isMartialWeaponAxis
+    ? (1 + Math.min(0.24, (st.life_leech_pct || 0) * 0.014 + (st.mana_leech_pct || 0) * 0.012))
+    : (1 + Math.min(0.18, (st.mana_regen_pct || 0) * 0.0012 + ((st.meditation_aura_lvl || 0) > 0 ? 0.06 : 0)));
+  const ehpIndex = Math.max(50, hpPool * elemResFactor * drMit * blockMit * defMit * fhrMit * sustainMult);
+
+  // 关键战术特性（仅首件生效，重复堆叠零虚胖）+ 移速/寻宝与潜能微调决胜分
+  let utilityMult = 1.0;
+  if ((st.cannot_be_frozen || 0) > 0) utilityMult *= 1.062;
+  if ((st.teleport_oskill || 0) > 0) utilityMult *= 1.085;
+  if ((st.battle_orders_oskill || 0) > 0) utilityMult *= 1.055;
+  if (st.hasFullSetAura) utilityMult *= 1.05;
+  utilityMult *= (1 + Math.min(75, st.faster_run_walk || 0) * 0.00065);
+  utilityMult *= (1 + Math.min(180, st.magic_find || 0) * 0.00022);
+
+  // 极轻微品质/LP/孔位潜能决胜项（上限 < 0.8%，仅在两件攻防属性高度接近时优先保留暗金LP/符语）
+  let relicTieBonus = 0;
+  for (const eqIt of Object.values<any>(Game.equipped || {})) {
+    if (!eqIt || !eqIt.identified || eqIt.ethBroken) continue;
+    if (eqIt.activeRunewordId || eqIt.isLegendaryFused) relicTieBonus += 0.0012;
+    else if (eqIt.quality === 'unique' || eqIt.quality === 'set' || eqIt.quality === 'crafted') relicTieBonus += 0.0008 + (eqIt.legendaryPotential || 0) * 0.0004;
+  }
+  utilityMult *= (1 + Math.min(0.012, relicTieBonus));
+
+  const isHc = sl?.realm === 'hardcore';
+  const wOff = isHc ? 0.48 : 0.58;
+  const wDef = isHc ? 0.52 : 0.42;
+  const totalPower = Math.pow(dpsIndex, wOff) * Math.pow(ehpIndex, wDef) * utilityMult;
+
+  return { totalPower, dpsIndex, ehpIndex, utilityMult, actionFrames };
+}
+
+function isCandidateSlotCompatible(
+  it: any,
+  slot: string,
+  activePri: string,
+  activeDoc: string,
+  mainWep: any,
+  curShield: any,
+  usedUids?: Set<string>
+): boolean {
+  if (!it || it.ethBroken) return false;
+  if (usedUids && usedUids.has(it.uid)) return false;
+  const base = BASES[it.baseId];
+  if (!base || base.slot.startsWith('merc_')) return false;
+
+  if (slot === 'ring' || slot === 'ring_2') {
+    return base.slot === 'ring';
+  }
+  if (slot === 'shield' && !checkWeaponOffhandPairCompat(mainWep, it, activePri).ok) {
+    return false;
+  }
+  const mainWepIsClaw = Boolean(mainWep && CLAW_BASE_IDS.includes(mainWep.baseId));
+  const mainWepIsWarriorDw = Boolean(mainWep && WARRIOR_DUAL_WIELD_BASE_IDS.includes(mainWep.baseId));
+  const mainWepIsHandXbow = Boolean(mainWep && HAND_XBOW_BASE_IDS.includes(mainWep.baseId));
+  const curShieldIsWep = Boolean(curShield && BASES[curShield.baseId]?.slot === 'weapon');
+
+  const matchDirect = base.slot === slot;
+  const matchOffhandClaw = (slot === 'shield' && activePri === 'shadow_assassin' && mainWepIsClaw && CLAW_BASE_IDS.includes(it.baseId));
+  const matchOffhandWarriorDw = (slot === 'shield' && activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWep) && mainWepIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId));
+  const matchOffhandHandXbow = (slot === 'shield' && activePri === 'valkyrie_ranger' && mainWepIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId));
+  return Boolean(matchDirect || matchOffhandClaw || matchOffhandWarriorDw || matchOffhandHandXbow);
+}
+
+function simulateCandidateEquipInSlot(
+  slot: string,
+  cand: any,
+  activePri: string,
+  companionPool?: any[],
+  usedUids?: Set<string>
+): { ok: boolean; nextPower: number; gainRatio: number } {
+  const curIt = Game.equipped[slot] || null;
+  if (curIt && curIt.uid === cand.uid) return { ok: false, nextPower: 0, gainRatio: 0 };
+
+  // 严格保护已穿戴的词缀装备/符文之语不被背包内未镶嵌的空白符语底材（如 4孔白统盾 / 3孔执政官）顶替！
+  if (curIt && !isBlankUninscribedBase(curIt) && isBlankUninscribedBase(cand)) {
+    return { ok: false, nextPower: 0, gainRatio: 0 };
+  }
+  // 若当前身上也是开荒多孔白底材（如 Lv.1 预置 2孔隐秘底材皮甲），禁止被更少孔数的纯白板顶替
+  if (curIt && isBlankUninscribedBase(curIt) && isBlankUninscribedBase(cand) && (cand.sockets || 0) < (curIt.sockets || 0)) {
+    return { ok: false, nextPower: 0, gainRatio: 0 };
+  }
+
+  const baseScore = evaluateHeroLoadoutCombatPower().totalPower;
+  const savedSlotIt = Game.equipped[slot];
+  const savedShield = Game.equipped.shield;
+  const wasUnid = !cand.identified;
+  let tempShieldWasUnid = false;
+  let tempCompanionShield: any = null;
+
+  try {
+    if (wasUnid) cand.identified = true;
+    Game.equipped[slot] = cand;
+    if (slot === 'weapon' && Game.equipped.shield && !checkWeaponOffhandPairCompat(cand, Game.equipped.shield, activePri).ok) {
+      Game.equipped.shield = null;
+    }
+    if (!checkCanEquipToTarget(cand, slot).ok) {
+      return { ok: false, nextPower: 0, gainRatio: 0 };
+    }
+    let nextPower = evaluateHeroLoadoutCombatPower().totalPower;
+
+    // 若当前由双手武器尝试切换至包内单手武器（此时副手为空），同步探测包内可配对的最佳副手盾/双持进行组合评估，避免 1H+盾 因分步单测被双手武器压制
+    if (slot === 'weapon' && !Game.equipped.shield && Array.isArray(companionPool) && companionPool.length > 0) {
+      for (const offCand of companionPool) {
+        if (!offCand || offCand.uid === cand.uid || offCand.ethBroken || (usedUids && usedUids.has(offCand.uid))) continue;
+        if (isBlankUninscribedBase(offCand)) continue;
+        if (!checkWeaponOffhandPairCompat(cand, offCand, activePri).ok) continue;
+        const bOff = BASES[offCand.baseId];
+        if (!bOff || (bOff.slot !== 'shield' && !CLAW_BASE_IDS.includes(offCand.baseId) && !WARRIOR_DUAL_WIELD_BASE_IDS.includes(offCand.baseId) && !HAND_XBOW_BASE_IDS.includes(offCand.baseId))) continue;
+        tempCompanionShield = offCand;
+        tempShieldWasUnid = !offCand.identified;
+        if (tempShieldWasUnid) offCand.identified = true;
+        Game.equipped.shield = offCand;
+        if (checkCanEquipToTarget(offCand, 'shield').ok) {
+          const pairPower = evaluateHeroLoadoutCombatPower().totalPower;
+          if (pairPower > nextPower) nextPower = pairPower;
+        }
+        if (tempShieldWasUnid) offCand.identified = false;
+        tempCompanionShield = null;
+        tempShieldWasUnid = false;
+        Game.equipped.shield = null;
+      }
+    }
+
+    const gainRatio = baseScore > 0 ? (nextPower / baseScore) : 2.0;
+    const isSlotCurrentlyEmpty = !curIt && !(slot === 'shield' && savedSlotIt === null && savedShield === null && Game.equipped.weapon && !checkWeaponOffhandPairCompat(Game.equipped.weapon, cand, activePri).ok);
+    const minRatio = isSlotCurrentlyEmpty ? 1.001 : 1.012;
+    const minAbsDelta = isSlotCurrentlyEmpty ? 0.1 : 1.2;
+    const ok = gainRatio >= minRatio && (nextPower - baseScore) >= minAbsDelta;
+    return { ok, nextPower, gainRatio };
+  } finally {
+    if (tempCompanionShield && tempShieldWasUnid) tempCompanionShield.identified = false;
+    if (wasUnid) cand.identified = false;
+    Game.equipped[slot] = savedSlotIt;
+    Game.equipped.shield = savedShield;
+  }
+}
+
+// 无副作用扫描随身行囊内可触发智能流派一键换装（真实攻防契合战力净提升且主角当前可穿戴）的部位数
+export function countAutoEquipUpgradesInBag(): number {
   if (!Game || !Array.isArray(Game.bag) || Game.bag.length === 0) return 0;
   const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
   const activePri = sl ? (sl.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
-  const usedUids = new Set();
-  let upgradeSlots = 0;
-
-  const stdSlots = ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots'];
   const activeDoc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
-  let simulatedMainItem = Game.equipped.weapon || null;
-  let simulatedMainWeaponIsClaw = Boolean(simulatedMainItem && CLAW_BASE_IDS.includes(simulatedMainItem.baseId));
-  let simulatedMainWeaponIsWarriorDw = Boolean(simulatedMainItem && WARRIOR_DUAL_WIELD_BASE_IDS.includes(simulatedMainItem.baseId));
-  let simulatedMainWeaponIsHandXbow = Boolean(simulatedMainItem && HAND_XBOW_BASE_IDS.includes(simulatedMainItem.baseId));
-  const curShieldIsWeapon = Boolean(Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === 'weapon');
-  const virtualPool = Game.bag.slice();
 
-  for (const slot of stdSlots) {
-    const curIt = (slot === 'shield' && Game.equipped.shield && !checkWeaponOffhandPairCompat(simulatedMainItem, Game.equipped.shield, activePri).ok)
-      ? null
-      : Game.equipped[slot];
-    const curIlvl = curIt ? (curIt.ilvl || 1) : 0;
-    const cands = virtualPool.filter(it => {
-      if (!it || it.ethBroken || usedUids.has(it.uid)) return false;
-      const base = BASES[it.baseId];
-      if (!base || base.slot.startsWith('merc_')) return false;
-      if (slot === 'shield' && !checkWeaponOffhandPairCompat(simulatedMainItem, it, activePri).ok) return false;
-      const matchDirect = base.slot === slot;
-      const matchOffhandClaw = (slot === 'shield' && activePri === 'shadow_assassin' && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(it.baseId));
-      const matchOffhandWarriorDw = (slot === 'shield' && activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId));
-      const matchOffhandHandXbow = (slot === 'shield' && activePri === 'valkyrie_ranger' && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId));
-      if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
-      if ((it.ilvl || 1) <= curIlvl) return false;
-      if (slot === 'shield') {
-        const savedW = Game.equipped.weapon;
-        Game.equipped.weapon = simulatedMainItem;
-        const okSim = checkCanEquipToTarget(it, slot).ok;
-        Game.equipped.weapon = savedW;
-        return okSim;
+  const savedEquipped: Record<string, any> = {};
+  for (const k of Object.keys(Game.equipped || {})) savedEquipped[k] = Game.equipped[k];
+  const tempIdentified: any[] = [];
+  const usedUids = new Set<string>();
+  const upgradedSlots = new Set<string>();
+
+  try {
+    const virtualPool = Game.bag.slice();
+    const stdSlots = ['weapon', 'shield', 'helm', 'armor', 'amulet', 'belt_eq', 'gloves', 'boots'];
+
+    for (const slot of stdSlots) {
+      const cands = virtualPool
+        .filter(it => isCandidateSlotCompatible(it, slot, activePri, activeDoc, Game.equipped.weapon, Game.equipped.shield, usedUids))
+        .sort(compareAutoEquipCandidatesDesc);
+
+      let bestCand: any = null;
+      let bestPower = -1;
+      for (const cand of cands) {
+        const sim = simulateCandidateEquipInSlot(slot, cand, activePri, virtualPool, usedUids);
+        if (sim.ok && sim.nextPower > bestPower) {
+          bestPower = sim.nextPower;
+          bestCand = cand;
+        }
       }
-      return checkCanEquipToTarget(it, slot).ok;
-    }).sort(compareAutoEquipCandidatesDesc);
-    if (cands.length > 0) {
-      usedUids.add(cands[0].uid);
-      upgradeSlots++;
-      if (slot === 'weapon') {
-        simulatedMainItem = cands[0];
-        simulatedMainWeaponIsClaw = CLAW_BASE_IDS.includes(cands[0].baseId);
-        simulatedMainWeaponIsWarriorDw = WARRIOR_DUAL_WIELD_BASE_IDS.includes(cands[0].baseId);
-        simulatedMainWeaponIsHandXbow = HAND_XBOW_BASE_IDS.includes(cands[0].baseId);
-        if (curIt && !curIt.ethBroken) {
-          const canCascadeClaw = activePri === 'shadow_assassin' && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(curIt.baseId);
-          const canCascadeWar = activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
-          const canCascadeXbow = activePri === 'valkyrie_ranger' && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
-          if (canCascadeClaw || canCascadeWar || canCascadeXbow) virtualPool.push(curIt);
+      if (bestCand) {
+        const curIt = Game.equipped[slot];
+        if (!bestCand.identified) {
+          bestCand.identified = true;
+          tempIdentified.push(bestCand);
+        }
+        usedUids.add(bestCand.uid);
+        upgradedSlots.add(slot);
+        Game.equipped[slot] = bestCand;
+        if (slot === 'weapon' && Game.equipped.shield && !checkWeaponOffhandPairCompat(bestCand, Game.equipped.shield, activePri).ok) {
+          Game.equipped.shield = null;
+        }
+        if (slot === 'weapon' && curIt && !curIt.ethBroken) {
+          const canCascade = (activePri === 'shadow_assassin' && CLAW_BASE_IDS.includes(bestCand.baseId) && CLAW_BASE_IDS.includes(curIt.baseId))
+            || (activePri === 'zealot_penitent' && WARRIOR_DUAL_WIELD_BASE_IDS.includes(bestCand.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId))
+            || (activePri === 'valkyrie_ranger' && HAND_XBOW_BASE_IDS.includes(bestCand.baseId) && HAND_XBOW_BASE_IDS.includes(curIt.baseId));
+          if (canCascade) virtualPool.push(curIt);
         }
       }
     }
-  }
 
-  // 左右双戒指槽独立择优检测
-  const ringIlvls = [
-    Game.equipped.ring ? (Game.equipped.ring.ilvl || 1) : 0,
-    Game.equipped.ring_2 ? (Game.equipped.ring_2.ilvl || 1) : 0
-  ];
-  const ringCands = Game.bag.filter(it => {
-    if (!it || it.ethBroken || usedUids.has(it.uid)) return false;
-    const base = BASES[it.baseId];
-    return Boolean(base && base.slot === 'ring' && checkCanEquipToTarget(it, 'ring').ok);
-  }).sort(compareAutoEquipCandidatesDesc);
-
-  for (const rc of ringCands) {
-    const minIdx = ringIlvls[0] <= ringIlvls[1] ? 0 : 1;
-    if ((rc.ilvl || 1) > ringIlvls[minIdx]) {
-      ringIlvls[minIdx] = rc.ilvl || 1;
-      usedUids.add(rc.uid);
-      upgradeSlots++;
+    for (let rStep = 0; rStep < 2; rStep++) {
+      const ringCands = virtualPool
+        .filter(it => isCandidateSlotCompatible(it, 'ring', activePri, activeDoc, Game.equipped.weapon, Game.equipped.shield, usedUids))
+        .sort(compareAutoEquipCandidatesDesc);
+      let bestRing: any = null;
+      let bestSlot = 'ring';
+      let bestGain = 1.0;
+      for (const rc of ringCands) {
+        for (const rSlot of ['ring', 'ring_2']) {
+          const sim = simulateCandidateEquipInSlot(rSlot, rc, activePri);
+          if (sim.ok && sim.gainRatio > bestGain) {
+            bestGain = sim.gainRatio;
+            bestRing = rc;
+            bestSlot = rSlot;
+          }
+        }
+      }
+      if (!bestRing) break;
+      if (!bestRing.identified) {
+        bestRing.identified = true;
+        tempIdentified.push(bestRing);
+      }
+      usedUids.add(bestRing.uid);
+      upgradedSlots.add(bestSlot);
+      Game.equipped[bestSlot] = bestRing;
     }
+
+    return upgradedSlots.size;
+  } finally {
+    for (const it of tempIdentified) it.identified = false;
+    for (const k of Object.keys(savedEquipped)) Game.equipped[k] = savedEquipped[k];
   }
-  return upgradeSlots;
 }
 
-export function autoEquipHigherIlvlFromBag() {
+export function autoEquipBestGearFromBag() {
   if (!Game || !Array.isArray(Game.bag) || Game.bag.length === 0) {
-    showToast('随身行囊为空，暂无可替换的高等级装备', 'info');
+    showToast('随身行囊为空，暂无可评估换装的战利品', 'info');
     return { replacedCount: 0, details: [] };
   }
   const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
   const activePri = sl ? (sl.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
-  const slotCnMap = {
+  const slotCnMap: Record<string, string> = {
     weapon: '主武', helm: '头盔', armor: '胸甲', shield: '副手',
     amulet: '项链', belt_eq: '腰带', gloves: '手套', boots: '战靴',
     ring: '左戒①', ring_2: '右戒②'
   };
 
-  const replacedBySlot = {};
-  const oldToReturn = [];
+  const initialPower = evaluateHeroLoadoutCombatPower().totalPower;
+  const replacedBySlot: Record<string, any> = {};
+  const oldToReturn: any[] = [];
   let autoIdentifiedCnt = 0;
 
-  // 最多迭代 3 轮，以便新穿上的 +力量/+敏捷 装备自动解锁行囊内更高门槛装备，并校验脱下旧装后不自锁
+  // 最多迭代 3 轮，以便新穿上的 +力/+敏 或单手主武自动解锁行囊内副手/高门槛神装，并逐件检验真实全身契合战力净提升
   for (let pass = 0; pass < 3; pass++) {
     let changedInPass = false;
-    const stdSlots = ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots'];
+    const activeDoc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
+    const stdSlots = ['weapon', 'shield', 'helm', 'armor', 'amulet', 'belt_eq', 'gloves', 'boots'];
 
     for (const slot of stdSlots) {
       const curIt = Game.equipped[slot];
       const curIlvl = curIt ? (curIt.ilvl || 1) : 0;
-      const activeDoc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
-      const mainWepIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
-      const mainWepIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
-      const mainWepIsHandXbow = Boolean(Game.equipped.weapon && HAND_XBOW_BASE_IDS.includes(Game.equipped.weapon.baseId));
-      const curShieldIsWep = Boolean(curIt && BASES[curIt.baseId]?.slot === 'weapon');
+      const cands = Game.bag
+        .filter(it => isCandidateSlotCompatible(it, slot, activePri, activeDoc, Game.equipped.weapon, Game.equipped.shield))
+        .sort(compareAutoEquipCandidatesDesc);
 
-      const cands = Game.bag.filter(it => {
-        if (!it || it.ethBroken) return false;
-        const base = BASES[it.baseId];
-        if (!base || base.slot.startsWith('merc_')) return false;
-        const matchDirect = base.slot === slot;
-        const matchOffhandClaw = (slot === 'shield' && activePri === 'shadow_assassin' && mainWepIsClaw && CLAW_BASE_IDS.includes(it.baseId));
-        const matchOffhandWarriorDw = (slot === 'shield' && activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWep) && mainWepIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId));
-        const matchOffhandHandXbow = (slot === 'shield' && activePri === 'valkyrie_ranger' && mainWepIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId));
-        if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
-        if ((it.ilvl || 1) <= curIlvl) return false;
-        return checkCanEquipToTarget(it, slot).ok;
-      }).sort(compareAutoEquipCandidatesDesc);
-
-      for (const best of cands) {
-        const bIdx = Game.bag.findIndex(x => x && x.uid === best.uid);
-        if (bIdx < 0) continue;
-        const wasUnid = !best.identified;
-        if (wasUnid) best.identified = true;
-        Game.bag.splice(bIdx, 1);
-        Game.equipped[slot] = best;
-
-        // 二次自洽校验：防止脱下旧装备损失 +力/+敏 导致新装备自身属性不达标
-        if (!checkCanEquipToTarget(best, slot).ok) {
-          Game.equipped[slot] = curIt;
-          if (wasUnid) best.identified = false;
-          Game.bag.splice(bIdx, 0, best);
-          continue;
+      let bestCand: any = null;
+      let bestSim: { ok: boolean; nextPower: number; gainRatio: number } | null = null;
+      for (const cand of cands) {
+        const sim = simulateCandidateEquipInSlot(slot, cand, activePri, Game.bag);
+        if (sim.ok && (!bestSim || sim.nextPower > bestSim.nextPower)) {
+          bestSim = sim;
+          bestCand = cand;
         }
-        if (wasUnid) autoIdentifiedCnt++;
-        if (slot === 'weapon' && Game.equipped.shield && !checkWeaponOffhandPairCompat(best, Game.equipped.shield, activePri).ok) {
-          const evictedOffhand = Game.equipped.shield;
-          Game.equipped.shield = null;
-          oldToReturn.push(evictedOffhand);
-        }
-        if (curIt) {
-          const canCascadeClaw = slot === 'weapon' && activePri === 'shadow_assassin' && CLAW_BASE_IDS.includes(best.baseId) && CLAW_BASE_IDS.includes(curIt.baseId);
-          const curShNow = Game.equipped.shield;
-          const shIsWepNow = Boolean(curShNow && BASES[curShNow.baseId]?.slot === 'weapon');
-          const canCascadeWar = slot === 'weapon' && activePri === 'zealot_penitent' && (activeDoc === 'A' || shIsWepNow) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(best.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
-          const canCascadeXbow = slot === 'weapon' && activePri === 'valkyrie_ranger' && HAND_XBOW_BASE_IDS.includes(best.baseId) && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
-          const shIlvlNow = curShNow ? (curShNow.ilvl || 1) : 0;
-          if ((canCascadeClaw || canCascadeWar || canCascadeXbow) && !curIt.ethBroken && (curIt.ilvl || 1) > shIlvlNow) {
-            // 双持主副手智能级联：换下的高阶主手武器若优于当前副手双持槽，自动流转至副手槽参与择优！
-            Game.bag.push(curIt);
-          } else {
-            oldToReturn.push(curIt);
-          }
-        }
-        const prevOriginalIlvl = replacedBySlot[slot] ? replacedBySlot[slot].fromIlvl : curIlvl;
-        replacedBySlot[slot] = {
-          slot,
-          slotLabel: slotCnMap[slot] || slot,
-          fromIlvl: prevOriginalIlvl,
-          toIlvl: best.ilvl || 1,
-          itemName: best.displayName,
-          uid: best.uid
-        };
-        changedInPass = true;
-        break;
       }
+      if (!bestCand || !bestSim) continue;
+
+      const bIdx = Game.bag.findIndex(x => x && x.uid === bestCand.uid);
+      if (bIdx < 0) continue;
+      const powerBefore = evaluateHeroLoadoutCombatPower().totalPower;
+      const wasUnid = !bestCand.identified;
+      if (wasUnid) bestCand.identified = true;
+      Game.bag.splice(bIdx, 1);
+      Game.equipped[slot] = bestCand;
+
+      if (!checkCanEquipToTarget(bestCand, slot).ok) {
+        Game.equipped[slot] = curIt;
+        if (wasUnid) bestCand.identified = false;
+        Game.bag.splice(bIdx, 0, bestCand);
+        continue;
+      }
+      if (wasUnid) autoIdentifiedCnt++;
+
+      if (slot === 'weapon' && Game.equipped.shield && !checkWeaponOffhandPairCompat(bestCand, Game.equipped.shield, activePri).ok) {
+        const evictedOffhand = Game.equipped.shield;
+        Game.equipped.shield = null;
+        oldToReturn.push(evictedOffhand);
+      }
+      if (curIt) {
+        const canCascadeClaw = slot === 'weapon' && activePri === 'shadow_assassin' && CLAW_BASE_IDS.includes(bestCand.baseId) && CLAW_BASE_IDS.includes(curIt.baseId);
+        const curShNow = Game.equipped.shield;
+        const shIsWepNow = Boolean(curShNow && BASES[curShNow.baseId]?.slot === 'weapon');
+        const canCascadeWar = slot === 'weapon' && activePri === 'zealot_penitent' && (activeDoc === 'A' || shIsWepNow) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(bestCand.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(curIt.baseId);
+        const canCascadeXbow = slot === 'weapon' && activePri === 'valkyrie_ranger' && HAND_XBOW_BASE_IDS.includes(bestCand.baseId) && HAND_XBOW_BASE_IDS.includes(curIt.baseId);
+        if ((canCascadeClaw || canCascadeWar || canCascadeXbow) && !curIt.ethBroken) {
+          Game.bag.push(curIt);
+        } else {
+          oldToReturn.push(curIt);
+        }
+      }
+
+      const powerAfter = evaluateHeroLoadoutCombatPower().totalPower;
+      const gainPct = powerBefore > 0 ? Number((((Math.max(powerAfter, bestSim.nextPower) - powerBefore) / powerBefore) * 100).toFixed(1)) : 100;
+      const prevOriginalIlvl = replacedBySlot[slot] ? replacedBySlot[slot].fromIlvl : curIlvl;
+      replacedBySlot[slot] = {
+        slot,
+        slotLabel: slotCnMap[slot] || slot,
+        fromIlvl: prevOriginalIlvl,
+        toIlvl: bestCand.ilvl || 1,
+        gainPct: Math.max(0.5, gainPct),
+        itemName: bestCand.displayName,
+        uid: bestCand.uid
+      };
+      changedInPass = true;
     }
 
-    // 双戒指槽（优先替换当前 iLvl 更低的戒指槽或空戒指槽）
+    // 双戒指槽全局最优配对：联合比较放入左戒①或右戒②的全身净战力增益
     for (let rStep = 0; rStep < 2; rStep++) {
-      const r1 = Game.equipped.ring;
-      const r2 = Game.equipped.ring_2;
-      const ilvl1 = r1 ? (r1.ilvl || 1) : 0;
-      const ilvl2 = r2 ? (r2.ilvl || 1) : 0;
-      const targetRingSlot = ilvl1 <= ilvl2 ? 'ring' : 'ring_2';
+      const ringCands = Game.bag
+        .filter(it => isCandidateSlotCompatible(it, 'ring', activePri, activeDoc, Game.equipped.weapon, Game.equipped.shield))
+        .sort(compareAutoEquipCandidatesDesc);
+      let bestRing: any = null;
+      let targetRingSlot = 'ring';
+      let bestGainRatio = 1.0;
+
+      for (const rc of ringCands) {
+        for (const rSlot of ['ring', 'ring_2']) {
+          const sim = simulateCandidateEquipInSlot(rSlot, rc, activePri);
+          if (sim.ok && sim.gainRatio > bestGainRatio) {
+            bestGainRatio = sim.gainRatio;
+            bestRing = rc;
+            targetRingSlot = rSlot;
+          }
+        }
+      }
+      if (!bestRing) break;
+      const bIdx = Game.bag.findIndex(x => x && x.uid === bestRing.uid);
+      if (bIdx < 0) break;
       const curRing = Game.equipped[targetRingSlot];
       const curRingIlvl = curRing ? (curRing.ilvl || 1) : 0;
-
-      const ringCands = Game.bag.filter(it => {
-        if (!it || it.ethBroken) return false;
-        const base = BASES[it.baseId];
-        if (!base || base.slot !== 'ring') return false;
-        if ((it.ilvl || 1) <= curRingIlvl) return false;
-        return checkCanEquipToTarget(it, targetRingSlot).ok;
-      }).sort(compareAutoEquipCandidatesDesc);
-
-      let equippedRingThisStep = false;
-      for (const bestR of ringCands) {
-        const bIdx = Game.bag.findIndex(x => x && x.uid === bestR.uid);
-        if (bIdx < 0) continue;
-        const wasUnid = !bestR.identified;
-        if (wasUnid) bestR.identified = true;
-        Game.bag.splice(bIdx, 1);
-        Game.equipped[targetRingSlot] = bestR;
-        if (!checkCanEquipToTarget(bestR, targetRingSlot).ok) {
-          Game.equipped[targetRingSlot] = curRing;
-          if (wasUnid) bestR.identified = false;
-          Game.bag.splice(bIdx, 0, bestR);
-          continue;
-        }
-        if (wasUnid) autoIdentifiedCnt++;
-        if (curRing) oldToReturn.push(curRing);
-        const prevOrigRingIlvl = replacedBySlot[targetRingSlot] ? replacedBySlot[targetRingSlot].fromIlvl : curRingIlvl;
-        replacedBySlot[targetRingSlot] = {
-          slot: targetRingSlot,
-          slotLabel: slotCnMap[targetRingSlot],
-          fromIlvl: prevOrigRingIlvl,
-          toIlvl: bestR.ilvl || 1,
-          itemName: bestR.displayName,
-          uid: bestR.uid
-        };
-        changedInPass = true;
-        equippedRingThisStep = true;
+      const wasUnid = !bestRing.identified;
+      if (wasUnid) bestRing.identified = true;
+      Game.bag.splice(bIdx, 1);
+      Game.equipped[targetRingSlot] = bestRing;
+      if (!checkCanEquipToTarget(bestRing, targetRingSlot).ok) {
+        Game.equipped[targetRingSlot] = curRing;
+        if (wasUnid) bestRing.identified = false;
+        Game.bag.splice(bIdx, 0, bestRing);
         break;
       }
-      if (!equippedRingThisStep) break;
+      if (wasUnid) autoIdentifiedCnt++;
+      if (curRing) oldToReturn.push(curRing);
+      const prevOrigRingIlvl = replacedBySlot[targetRingSlot] ? replacedBySlot[targetRingSlot].fromIlvl : curRingIlvl;
+      replacedBySlot[targetRingSlot] = {
+        slot: targetRingSlot,
+        slotLabel: slotCnMap[targetRingSlot],
+        fromIlvl: prevOrigRingIlvl,
+        toIlvl: bestRing.ilvl || 1,
+        gainPct: Number(((bestGainRatio - 1) * 100).toFixed(1)),
+        itemName: bestRing.displayName,
+        uid: bestRing.uid
+      };
+      changedInPass = true;
     }
 
     if (!changedInPass) break;
@@ -1223,29 +1475,22 @@ export function autoEquipHigherIlvlFromBag() {
 
   const details = Object.values<any>(replacedBySlot);
   if (details.length === 0) {
-    const hasHigherButLockedReq = Game.bag.some(it => {
-      if (!it || it.ethBroken) return false;
+    const hasBlockedPotential = Game.bag.some(it => {
+      if (!it || it.ethBroken || isBlankUninscribedBase(it)) return false;
       const base = BASES[it.baseId];
       if (!base || base.slot.startsWith('merc_')) return false;
-      const cur = base.slot === 'ring'
-        ? ((Game.equipped.ring && Game.equipped.ring_2)
-          ? ((Game.equipped.ring.ilvl || 1) <= (Game.equipped.ring_2.ilvl || 1) ? Game.equipped.ring : Game.equipped.ring_2)
-          : null)
-        : Game.equipped[base.slot];
-      const curLv = cur ? (cur.ilvl || 1) : 0;
-      return (it.ilvl || 1) > curLv && !checkCanEquipToTarget(it, base.slot).ok;
+      return !checkCanEquipToTarget(it, base.slot).ok && scoreItemForActiveBuildFit(it) > 22000;
     });
     showToast(
-      hasHigherButLockedReq
-        ? '行囊内虽有更高 iLvl 装备，但受角色等级、力敏或职业限制暂不可穿戴'
-        : '随身行囊内没有物品等级(iLvl)高于当前穿戴且可装备的物品',
+      hasBlockedPotential
+        ? '行囊内有高契合装备受角色等级、力敏或职业门槛限制暂未满足穿戴条件'
+        : '随身行囊内暂无综合流派战力（帧率/技能/抗性/特效）优于当前在身配装的物品',
       'info'
     );
     refreshAutoEquipButtonsUI();
     return { replacedCount: 0, details: [] };
   }
 
-  // 将替换下来的旧装备安全送回公共大箱子（营地/路点）或随身行囊（裂隙内）
   for (const prevIt of oldToReturn) {
     returnReplacedGearToSafeContainer(prevIt);
   }
@@ -1256,12 +1501,18 @@ export function autoEquipHigherIlvlFromBag() {
     ChronicleRuntime.syncLedgerScopesAndSave();
   }
   SoundFx.socketClink();
-  const summaryStr = details.map(d => `${d.slotLabel}(${d.fromIlvl > 0 ? `iLvl${d.fromIlvl}` : '空'}→iLvl${d.toIlvl})`).join(' · ');
-  const idTag = autoIdentifiedCnt > 0 ? `（凯恩自动免费辨识 ${autoIdentifiedCnt} 件）` : '';
-  pushLog(`⚡ 一键换装：已自动替换 ${details.length} 个部位${idTag} — ${summaryStr}`, 'text-emerald-300 font-semibold');
-  showToast(`⚡ 一键换装完成：替换 ${details.length} 个部位 [${summaryStr}]`, 'gold');
+  const finalPower = evaluateHeroLoadoutCombatPower().totalPower;
+  const totalGainPct = initialPower > 0 ? Number((((finalPower - initialPower) / initialPower) * 100).toFixed(1)) : 100;
+  const summaryStr = details.map(d => `${d.slotLabel}→${d.itemName.split(' ')[0]}(+${d.gainPct}%)`).join(' · ');
+  const idTag = autoIdentifiedCnt > 0 ? `（凯恩自动辨识 ${autoIdentifiedCnt} 件）` : '';
+  pushLog(`⚡ 智能一键换装：已按流派契合度替换 ${details.length} 个部位（综合战力 +${Math.max(0.5, totalGainPct)}%）${idTag} — ${summaryStr}`, 'text-emerald-300 font-semibold');
+  showToast(`⚡ 智能换装完成 (+${Math.max(0.5, totalGainPct)}% 综合战力)：${summaryStr}`, 'gold');
   renderAll();
-  return { replacedCount: details.length, details };
+  return { replacedCount: details.length, details, totalGainPct };
+}
+
+export function autoEquipHigherIlvlFromBag() {
+  return autoEquipBestGearFromBag();
 }
 
 // 赫拉迪姆方块「暗金 / 亮金 / 绿装 / 手工橙装 → 精华级底材升阶表」(18# Ko + 21# Pul + 5 铁匠碎块)

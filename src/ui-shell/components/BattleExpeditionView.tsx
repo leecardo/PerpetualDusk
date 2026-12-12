@@ -23,23 +23,21 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
 
     {/* 视觉重心：末世废墟剧场舞台（纯文字哥特态自动收起动画画布并原位展开英雄/佣兵/怪物详单，保留底栏腰带与佣兵快切） */}
     <div id="visualStageWrapper" className="d2-card p-3 space-y-2">
-      <div id="graphicalStageCanvasBlock" className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span id="stageTierBadge" className="px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num" title="按快捷键 G 可切换 HD-2D / FC 8-Bit / 纯文字">HD-2D 剧场</span>
-            <span id="stageMasteryKitBadge" className="px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">苍穹司祭</span>
-            <span id="narrativeChapterBadge" className="gothic-title text-[11px] px-2 py-0.5 bg-[#201810] border border-[#5e492f] text-[#dec79e]">序章 · 罗格营地</span>
-          </div>
+      <div id="graphicalStageCanvasBlock" className="w-full overflow-hidden border border-[#2b241d] bg-[#070605]">
+        <div className="px-2.5 py-1 bg-[#100d0a] border-b border-[#241e18] flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <button id="btnToggleHd2dSpriteStyle" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]" title="切换「暗黑冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
-            <button id="btnToggleCultGrade" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]" title="切换 ACES 冷铁暗调与余烬原色">🎨 冷铁色调</button>
-            <button id="btnPreviewLootBeams" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]" title="试演暗金/绿装/高号符文通天光柱">✦ 光柱</button>
-            <span id="stageTelemetry" className="hidden sm:inline text-[11px] mono-num text-[#8f7c5e]">60fps</span>
+            <span id="stageTierBadge" className="px-1.5 py-0.2 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num" title="按快捷键 G 可切换 HD-2D / FC 8-Bit / 纯文字">HD-2D 剧场</span>
+            <span id="stageMasteryKitBadge" className="px-1.5 py-0.2 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num">苍穹司祭</span>
+            <span id="narrativeChapterBadge" className="gothic-title px-1.5 py-0.2 bg-[#201810] border border-[#5e492f] text-[#dec79e]">序章 · 罗格营地</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <button id="btnToggleHd2dSpriteStyle" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#e6cfa3]" title="切换「暗黑冷铁写实立绘」与「八方高精像素立绘」">⚔ 写实立绘</button>
+            <button id="btnToggleCultGrade" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#b9c7d4]" title="切换 ACES 冷铁暗调与余烬原色">🎨 冷铁色调</button>
+            <button id="btnPreviewLootBeams" type="button" className="ruin-btn px-1.5 py-0.2 text-[11px] text-[#cbb474]" title="试演暗金/绿装/高号符文通天光柱">✦ 光柱</button>
+            <span id="stageTelemetry" className="hidden sm:inline text-[11px] mono-num text-[#8f7c5e] ml-0.5">60fps</span>
           </div>
         </div>
-        <div className="w-full overflow-hidden border border-[#2b241d] bg-[#070605]">
-          <canvas id="stageRenderCanvas" className="w-full h-64 sm:h-72 block"></canvas>
-        </div>
+        <canvas id="stageRenderCanvas" className="w-full h-64 sm:h-72 block"></canvas>
       </div>
       {/* 隐藏保留叙事打字机与主题徽标节点（供章节切换与脚本零报错驱动） */}
       <div id="narrativeStageBanner" className="hidden px-2.5 py-1 bg-[#14110e] border border-[#3a2e20] text-[11px] text-[#c7b79e] flex items-center justify-between gap-2">
@@ -178,7 +176,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             行囊 <strong id="expeditionBagCount" className="text-[#e2c68d]">0</strong>
             <span className="hidden sm:inline">(<span id="lockboxCountHud" className="text-[#cbb474]">0/4</span>·<span id="dirtyBagCountHud" className="text-[#c98a5b]">0/44</span>)</span>
           </span>
-          <button id="btnBattleQuickAutoEquip" type="button" className="ruin-btn px-2 py-1 text-xs font-semibold text-emerald-300 border-emerald-700/60" title="一键换装：自动辨识并将随身行囊内物品等级(iLvl)高于当前穿戴（空槽视为0）且满足等级/力敏/职业限制的装备替换上身">
+          <button id="btnBattleQuickAutoEquip" type="button" className="ruin-btn px-2 py-1 text-xs font-semibold text-emerald-300 border-emerald-700/60" title="智能流派一键换装：基于当前主副专精流派（法系FCR/技能/破抗 vs 物理白字/IAS/暴击CB）、急速帧断点、抗性缺口EHP、套装共鸣与核心特效（防冰冻/传送）综合模拟全身净战力，无需更高 iLvl 亦可精准换上更契合的神装，并自动保护未镶嵌符语底材">
             ⚡ 换装
           </button>
           <button id="btnToggleAutoCruise" type="button" className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold" title="切换自动巡航策略（岔路/路点驻停、全自动推进、手动驻留刷怪）">
