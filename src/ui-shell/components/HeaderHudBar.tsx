@@ -20,8 +20,14 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
         ☬
       </div>
       <button id="btnToggleRosterDrawer" type="button" className="ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0" title="切换先驱存档槽、多槽驻守派遣或导入导出存档">
-        <span id="hudTzBadge" className="text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">Lv.1</span>
-        <span id="hudHeroSub" className="text-xs text-[#e6d5b8] mono-num truncate max-w-[175px] sm:max-w-[230px]">尚未创建角色</span>
+        <span id="hudHeroLevelBadge" className="text-[11px] px-1.5 py-0.2 bg-amber-950/90 border border-amber-500/70 text-amber-200 font-bold mono-num shrink-0">Lv.1 · 0%</span>
+        <div className="flex flex-col min-w-0">
+          <span id="hudHeroSub" className="text-xs text-[#e6d5b8] mono-num truncate max-w-[160px] sm:max-w-[215px]">尚未创建角色</span>
+          <div className="w-full h-1 rounded-full bg-black/85 border border-[#3a2f22] overflow-hidden mt-0.5">
+            <div id="hudHeroXpMiniBar" className="h-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-200 transition-all" style="width:0%"></div>
+          </div>
+        </div>
+        <span id="hudTzBadge" className="hidden md:inline-block text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">区域 Lv.1</span>
         <span className="text-[#a88958] text-[11px] shrink-0">▾</span>
       </button>
       <button id="btnOpenCampfireHall" type="button" className="ruin-btn-ember px-2 py-1 text-xs font-semibold shrink-0" title="快捷键 H：荒野篝火选人大厅（创建 Lv.1 纯净开荒或 Lv.88 终局沙盒角色）">

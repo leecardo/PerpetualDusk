@@ -187,6 +187,7 @@ ${safeJs}
 
   const outPath = path.join(outDir, 'd2_roguelike_idle.html');
   fs.writeFileSync(outPath, singleHtml, 'utf8');
+  fs.writeFileSync(path.join(outDir, 'index.html'), singleHtml, 'utf8');
   fs.mkdirSync(path.join(ROOT, 'prototype'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'prototype/d2_roguelike_idle.html'), singleHtml, 'utf8');
   console.log(`[Build:SingleFile] Built standalone HTML -> ${outPath} (${(singleHtml.length / (1024 * 1024)).toFixed(2)} MB)`);

@@ -37,8 +37,9 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
     </div>
 
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* 左：战力档位晋升横幅 + 8-Bit 英雄全身神龛(方案B双端同步) + 高对比四维属性基石 + 实时断点阶梯仪表盘 */}
+      {/* 左：升级经验进度卡 + 战力档位晋升横幅 + 8-Bit 英雄全身神龛 + 四维属性基石 + 实时断点阶梯仪表盘 */}
       <div className="lg:col-span-5 space-y-3">
+        <div id="charSheetXpProgressCard" className="d2-card p-3.5 border border-amber-600/55 bg-gradient-to-r from-[#1a140c] via-[#13100c] to-[#17130d] text-xs mono-num space-y-2"></div>
         <div id="charBreakpointAscensionBanner" className="d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num"></div>
 
         <div id="charHero8BitShrineCard" className="d2-card p-3.5 space-y-2.5 border border-[#5a462c]">

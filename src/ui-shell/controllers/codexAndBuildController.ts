@@ -18,7 +18,7 @@ import {
   calcMasteryActionFrames, getMobilityProfile, getEffectiveHeroSkillBonus,
   isRealBlockShieldEquipped, Stage6Runtime, Stage7Runtime, ChronicleRuntime,
   ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
-  computeHeroBreakpointLadder
+  computeHeroBreakpointLadder, getHeroXpProgressSnapshot, calcBowSpeedScore, calcMartialSpeedScore
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -191,6 +191,40 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-500/25 border border-amber-300 text-amber-200 text-[10px] font-extrabold animate-pulse">★刚突破!</span>'
       : '';
 
+    const xpSnap = getHeroXpProgressSnapshot(sl);
+    const xpCardEl = document.getElementById('charSheetXpProgressCard');
+    if (xpCardEl) {
+      const segTicks = Array.from({ length: 9 }).map((_, idx) => `<span class="absolute top-0 bottom-0 w-px bg-black/65" style="left:${(idx + 1) * 10}%"></span>`).join('');
+      const effTone = xpSnap.isMaxLevel
+        ? 'text-emerald-300 font-bold'
+        : (xpSnap.xpPenaltyState === 'zero_cliff' ? 'text-red-300 font-bold' : (xpSnap.xpPenaltyState === 'warn' ? 'text-amber-300' : 'text-emerald-300'));
+      const effNote = xpSnap.isMaxLevel
+        ? '★ 已登顶庇护所 Lv.99 满级天梯王座'
+        : xpSnap.isCamp
+          ? '当前在罗格营地休整 · 出征任意裂隙或古路点即可获取经验'
+          : xpSnap.xpPenaltyState === 'zero_cliff'
+            ? `⛔ 超过当前区域 (Lv.${xpSnap.effZoneLvl}) ≥13 级触发 0% 经验衰减，请晋升下一幕/难度或开启恐怖地带`
+            : `当前区域 Lv.${xpSnap.effZoneLvl}${xpSnap.isTz ? '(⚡TZ+45%)' : ''} · 经验效率 ${xpSnap.xpEffPct}% · 预计约 ~${xpSnap.estWavesToLevel} 波升级 (~${(xpSnap.estXpPerWave || 0).toLocaleString()}/波)`;
+      xpCardEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-400/80 text-amber-200 font-extrabold">${xpSnap.isMaxLevel ? '★ Lv.99 MAX' : `Lv.${xpSnap.level} → Lv.${xpSnap.nextLevel}`}</span>
+            <span class="text-[#efe0c4] font-bold">${xpSnap.isMaxLevel ? '天梯经验已圆满' : `经验进度 ${xpSnap.pct}%`}</span>
+          </div>
+          <span class="text-[11px] text-amber-300 font-semibold">${xpSnap.isMaxLevel ? '已解锁全部等级潜能' : `还差 ${xpSnap.remainXp.toLocaleString()} 经验升级`}</span>
+        </div>
+        <div class="relative w-full h-2.5 rounded-full bg-black/90 border border-amber-700/70 overflow-hidden shadow-inner">
+          <div class="h-full bg-gradient-to-r from-amber-700 via-amber-400 to-yellow-200 transition-all duration-200" style="width:${xpSnap.barWidthPct}%"></div>
+          ${segTicks}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+          <span class="text-[#cbb99d]">当前累计: <strong class="text-amber-100">${xpSnap.isMaxLevel ? 'MAX' : `${xpSnap.curXp.toLocaleString()} / ${xpSnap.reqXp.toLocaleString()}`}</strong></span>
+          <span class="text-sky-200">🎯 下一境界: ${xpSnap.nextMilestone.label}</span>
+        </div>
+        <div class="text-[10px] ${effTone} pt-0.5 border-t border-[#2c2319]">${effNote}</div>
+      `;
+    }
+
     const bannerEl = document.getElementById('charBreakpointAscensionBanner');
     if (bannerEl) {
       bannerEl.innerHTML = `
@@ -253,10 +287,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const vitTot = st.total_vitality || (30 + b.vit);
     const eneTot = st.total_energy || (25 + b.ene);
     const attrRows = [
-      { key: 'str', ascKey: 'str_156', icon: '⚔', accent: 'text-amber-300', barCls: 'bg-amber-500', name: '力量 STR', base: 25, add: b.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: '156力·君主重装统御 (+5%物免/+12%全抗/+5%CB)', sub: `+${(strTot * 0.9).toFixed(0)}% 近战ED · +${Math.round(strTot * 2.5)} 护甲` },
-      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+15%IAS/+8%CB/1.62×暴伤)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% · +${(dexTot * 0.12).toFixed(1)}% 暴击` },
-      { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: 30, add: b.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(vitTot / 10)}% 打击恢复` },
-      { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: 25, add: b.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+10%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同全系急速与法伤` }
+      { key: 'str', ascKey: 'str_156', icon: '⚔', accent: 'text-amber-300', barCls: 'bg-amber-500', name: '力量 STR', base: 25, add: b.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: '156力·君主重装统御 (+4%物免/+8%全抗/+5%CB)', sub: `+${(Math.max(0, strTot - 25) * 0.9).toFixed(0)}% 近战ED · +${Math.round(Math.max(0, strTot - 25) * 2.5)} 护甲` },
+      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+10%IAS/+6%CB/D2等级格挡)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% (随cLvl动态折算) · +${Math.min(28, Math.floor(Math.max(0, dexTot - 25) * 0.11))}% 暴击` },
+      { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: 30, add: b.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(Math.max(0, vitTot - 30) / 14)}% 打击恢复` },
+      { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: 25, add: b.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+6%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同急速与法伤` }
     ];
     document.getElementById('charAttributesList').innerHTML = attrRows.map(r => {
       const gearAdd = Math.max(0, r.total - r.base - r.add);
@@ -1249,10 +1283,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const activeDoc = activeKit.doctrine || 'A';
       const curActF = calcMasteryActionFrames('chain_light', st);
 
-      // 全部 8 职业 16 流派的 6 套精确速度断点表（与 calcMasteryActionFrames 100% 同源！）
-      const bowHybridScore = Math.round(ias * 1.45 + fcr * 0.25);
-      const trapFactor = activeKit.isTrapRanged ? 0.92 : 0.78;
-      const martialHybridScore = Math.round(Math.max(fcr * trapFactor, ias * 1.38) + Math.min(fcr, ias) * 0.35);
+      // 全部 8 职业 16 流派的 6 套双曲线 EIAS/EFCR 速度断点表（与 calcMasteryActionFrames 100% 同源，含神域巅峰追梦帧！）
+      const hasFanatCodex = Boolean(st.fanaticism_active || (st.fanaticism_aura_lvl || 0) > 0);
+      const bowHybridScore = calcBowSpeedScore(ias, fcr, hasFanatCodex);
+      const martialHybridScore = calcMartialSpeedScore(ias, fcr, Boolean(activeKit.isTrapRanged), hasFanatCodex);
 
       const speedTables = [
         {
@@ -1261,9 +1295,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           title: '① 苍穹司祭（路线A·电弧风暴）独立闪电施法表',
           statName: '快速施法 FCR',
           curVal: fcr,
-          unitHint: '每 +1% FCR = +1 点进度',
-          gearAdvice: '精神剑/盾(+25~35% FCR)、隐秘甲(+25%)、法师之拳(+20%)、格里风(+25%)、蜘蛛之网(+20%)、Lv.93施法橙链(+20%)；平民优先卡准 78% 或 117% 黄金档！',
-          tiers: [[0,19],[7,18],[15,17],[23,16],[35,15],[52,14],[78,13],[117,12],[194,11]]
+          unitHint: '无免费裸装 FCR · 260% 解锁 ★10帧雷神巅峰档',
+          gearAdvice: '精神剑/盾(+25~35%)、蛇皮甲(+30%)、法师之拳(+20%)、格里风(+25%)、蜘蛛之网(+20%)、Lv.93 2/20施法橙链(+20%)；中期卡 117% (12帧)，后期冲 194% (11帧)，瓦尔腐化满配追梦 260% (★10帧)！',
+          tiers: [[0,19],[7,18],[15,17],[23,16],[35,15],[52,14],[78,13],[117,12],[194,11],[260,10]]
         },
         {
           id: 'std_caster',
@@ -1272,7 +1306,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           statName: '快速施法 FCR',
           curVal: fcr,
           unitHint: activePri === 'horadric_arcanist' ? (activeDoc === 'B' ? '吃 FCR（路线B奇点熔炉 ≥75° 沸腾加速 1 帧，满 80° 引爆超新星！）' : '吃 FCR（路线A星轨棱镜恒温 [58..88] 常驻再减 2 帧，最低 7 帧！）') : '每 +1% FCR = +1 点进度',
-          gearAdvice: '双精神(+55~70% FCR)、橡树之心(+40%)、法师之拳/塔格奥手(+20%)、隐秘/蛇皮甲(+25~30%)；开荒先卡 63% (9帧)，成型必卡 105% (8帧)！',
+          gearAdvice: '双精神(+55~70% FCR)、橡树之心(+40%)、法师之拳(+20%)、蛇皮甲(+30%)、蜘蛛之网(+20%)；开荒卡 63% (9帧)，中期卡 105% (8帧)，终局极限追梦 200% (★7帧)！',
           tiers: [[0,13],[9,12],[20,11],[37,10],[63,9],[105,8],[200,7]]
         },
         {
@@ -1281,9 +1315,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           title: '③ 荒野古祭司（路线A·极地风火元素德）人形态施法表',
           statName: '快速施法 FCR',
           curVal: fcr,
-          unitHint: '每 +1% FCR = +1 点进度',
-          gearAdvice: '橡树之心(+40% FCR) + 精神盾(+35%) + 法师之拳(+20%) + 施法橙链(+10~20%) 即可轻松跨过 99% FCR (9帧) 毕业黄金线！',
-          tiers: [[0,13],[20,12],[46,11],[68,10],[99,9],[163,8]]
+          unitHint: '99% 黄金档 → 163% 大师档 → ★225% 7帧万兽天灾档',
+          gearAdvice: '橡树之心(+40%) + 精神盾(+35%) + 法师之拳(+20%) + 蜘蛛之网(+20%) 稳站 99% (9帧)；换 2/20 头环+2/20 橙链冲 163% (8帧)，满腐化极限追梦 225% (★7帧)！',
+          tiers: [[0,13],[20,12],[46,11],[68,10],[99,9],[163,8],[225,7]]
         },
         {
           id: 'pala_fcr',
@@ -1291,29 +1325,29 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           title: '④ 圣堂裁决官（路线A·撒卡兰姆祝锤）神圣施法表',
           statName: '快速施法 FCR',
           curVal: fcr,
-          unitHint: '每 +1% FCR = +1 点进度',
-          gearAdvice: '橡树之心(+40%) + 精神圣盾(+35%) + 法师之拳(+20%) + 蜘蛛之网(+20%) + 10%FCR戒 = 125% FCR 满档 9 帧螺旋祝锤机枪！',
-          tiers: [[0,15],[9,14],[18,13],[30,12],[48,11],[75,10],[125,9]]
+          unitHint: '75% 成型档 → 125% 经典档 → ★185% 8帧撒卡兰姆神域档',
+          gearAdvice: '橡树之心(+40%) + 精神圣盾(+35%) + 法师之拳(+20%) + 蜘蛛之网(+20%) + 10%戒 = 125% (9帧)；搭配 2/20 头环+2/20 橙链+FCR腐化可冲击 185% (★8帧)！',
+          tiers: [[0,15],[9,14],[18,13],[30,12],[48,11],[75,10],[125,9],[185,8]]
         },
         {
           id: 'ranger_bow_jav',
           match: activePri === 'valkyrie_ranger',
-          title: '⑤ 朔风游侠（路线A风之力弓 / 路线B泰坦雷霆标枪）极速投射表',
-          statName: '弓标综合速 (IAS×1.45 + FCR×0.25)',
+          title: '⑤ 朔风游侠（路线A风之力弓 / 路线B泰坦雷霆标枪）双曲线 EIAS 投射表',
+          statName: '双曲线有效射速 EIAS (floor(150×IAS/(IAS+150)) + 狂热直加成)',
           curVal: bowHybridScore,
-          unitHint: '主吃攻速 IAS（每 +20% IAS ≈ +29 点综合速）',
-          gearAdvice: '背信甲(+45% IAS)、安置手/20IAS手工橙手(+20%)、大君之怒(+20%)、风之力/泰坦雷标/信心狂热弓、13#夏符文(+20%)；凑约 56% IAS 即进 8 帧，83% IAS 满档 7 帧！',
-          tiers: [[0,11],[22,10],[48,9],[80,8],[120,7]]
+          unitHint: '受暗黑2双曲线边际递减约束 · 【信心】狂热灵气额外直加 +14 EIAS！',
+          gearAdvice: '88级起步装约 80% IAS (8帧)；大君(+20%)+安置手(+20%)+裂隙箭袋(+20%)+红白狂热宝珠凑 ~140% IAS 进 7 帧；搭配【信心】狂热佣兵+满速腐化冲击 96 EIAS (★6帧神域极速)！',
+          tiers: [[0,11],[16,10],[33,9],[52,8],[72,7],[96,6]]
         },
         {
           id: 'martial_trap',
           match: activePri === 'zealot_penitent' || activePri === 'shadow_assassin' || (activePri === 'holy_crusader' && activeDoc === 'B') || (activePri === 'primal_druid' && activeDoc === 'B'),
-          title: '⑥ 苦修蛮(A&B) / 圣堂剑盾(B) / 刺客哨卫与武学(A&B) / 狼熊变形(B) 武技极速表',
-          statName: '武技综合速 (主吃 IAS×1.38 + FCR 协同)',
+          title: '⑥ 苦修蛮(A&B) / 圣堂剑盾(B) / 刺客哨卫与武学(A&B) / 狼熊变形(B) 双曲线 EIAS 武技表',
+          statName: '双曲线有效武技速 EIAS (主吃 IAS 双曲线 + FCR 协同 + 狂热直加)',
           curVal: martialHybridScore,
-          unitHint: '主吃攻速 IAS（每 +20% IAS ≈ +28 点综合速；同时穿 FCR 亦有协同加成）',
-          gearAdvice: '悔恨幻化刃(+30~40% IAS)、背信甲(+45% IAS)、安置手/鲜血CB橙手(+20% IAS)、大君之怒(+20% IAS)、15%IAS狂热宝珠；凑约 63% IAS 进 8 帧，91% IAS 直达 7 帧极速！',
-          tiers: [[0,12],[18,11],[35,10],[58,9],[86,8],[125,7]]
+          unitHint: '告别线性乘算秒满档 · 【信心】/狂热铁魔额外直加 +14 EIAS！',
+          gearAdvice: '悔恨(+38%)+安置手(+20%) 起步约 9~8 帧；补背信(+45%)/大君(+20%)/15IAS宝珠达 ~150% IAS 进 7 帧；终局配合狂热灵气与瓦尔攻速腐化冲击 98 EIAS (★6帧神域极速)！',
+          tiers: [[0,12],[10,11],[21,10],[37,9],[55,8],[75,7],[98,6]]
         }
       ];
 
@@ -1935,7 +1969,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     // 点击篝火画布上的 6 大先驱剪影立牌直接切换主专精预览
     const campCvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
-    campCvs.addEventListener('click', e => {
+    if (campCvs) campCvs.addEventListener('click', e => {
       const rect = campCvs.getBoundingClientRect();
       const logW = this.campfireLogicalW || rect.width || 1;
       const logH = this.campfireLogicalH || rect.height || 1;
@@ -2008,7 +2042,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     document.getElementById('btnStartPureZeroLegacyLv1').addEventListener('click', () => {
-      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName').value || '荒野拓荒者';
+      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.value || '荒野拓荒者';
       const realm = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
       if (ChronicleRuntime.createNewCharacterSlot(name, realm, this.campfirePri, this.campfireSec, 'pure_zero_legacy_lv1')) {
         this.closeCampfireHall();
@@ -2018,7 +2052,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     document.getElementById('btnStartEndgameSandbox88').addEventListener('click', () => {
-      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName').value || '终局先驱';
+      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.value || '终局先驱';
       const realm = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
       if (ChronicleRuntime.createNewCharacterSlot(name, realm, this.campfirePri, this.campfireSec, 'lv88_endgame')) {
         this.closeCampfireHall();
@@ -2026,8 +2060,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
     });
 
-    // 战场角色卡上的待分配属性/技能提醒一键跳转加点页
-    document.getElementById('heroBattleCard').addEventListener('click', e => {
+    // 战场经验条与角色卡点击一键跳转 [C] 角色面板
+    document.getElementById('view-battle')?.addEventListener('click', e => {
       if ((e.target as HTMLElement).closest('[data-goto-charsheet]')) {
         switchMainTab('character');
       }
@@ -2073,7 +2107,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     // 内嵌赫拉迪姆攻略圣典事件委托
-    document.querySelector<HTMLInputElement>('#inpInGameCodexSearch').addEventListener('input', e => {
+    document.querySelector<HTMLInputElement>('#inpInGameCodexSearch')?.addEventListener('input', e => {
       this.codexQuery = (e.target as HTMLInputElement).value || '';
       this.renderCodexView();
     });
@@ -2082,7 +2116,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       if (tabBtn) {
         this.codexTab = tabBtn.getAttribute('data-codex-tab');
         this.codexQuery = '';
-        document.querySelector<HTMLInputElement>('#inpInGameCodexSearch').value = '';
+        const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch'); if (_codexSearchEl) _codexSearchEl.value = '';
         document.querySelectorAll('.codex-tab-btn').forEach(b => {
           const on = b.getAttribute('data-codex-tab') === this.codexTab;
           b.className = on ? 'codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold' : 'codex-tab-btn ruin-btn px-3 py-1.5';
@@ -2099,7 +2133,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
       if ((e.target as HTMLElement).closest('#btnClearCodexSearch')) {
         this.codexQuery = '';
-        document.querySelector<HTMLInputElement>('#inpInGameCodexSearch').value = '';
+        const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch'); if (_codexSearchEl) _codexSearchEl.value = '';
         this.renderCodexView();
         return;
       }

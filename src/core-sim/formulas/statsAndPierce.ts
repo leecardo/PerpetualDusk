@@ -13,7 +13,7 @@ import {
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
-import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf } from './animBreakpoints';
+import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf, calcHyperbolicEias, calcBowSpeedScore, calcMartialSpeedScore, SHIELD_BASE_BLOCK_MAP, calcD2ShieldBlockPct } from './animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
@@ -725,8 +725,8 @@ export function getHeroAggregatedStats() {
     all_skills: 0,
     charm_skills: 0,
     sorceress_skills: 0,
-    faster_cast_rate: 20, // 基础配装手镯戒指提供 20% FCR
-    faster_hit_recovery: 5,
+    faster_cast_rate: 0, // v72 移除裸装免费 20%FCR/5%FHR/8%物免，面板每一分属性完全来自真实配装与天赋基石
+    faster_hit_recovery: 0,
     lightning_resist: 0,
     fire_resist: 0,
     cold_resist: 0,
@@ -734,9 +734,9 @@ export function getHeroAggregatedStats() {
     all_resistances: 0,
     enhanced_defense_pct: 0,
     flat_defense: 0,
-    magic_find: 80 + getGrailBonuses().bonusMf,
+    magic_find: 50 + getGrailBonuses().bonusMf,
     keystone_synergy_pct: getGrailBonuses().grailSynergyPct || 0,
-    damage_reduced_pct: 8,
+    damage_reduced_pct: 0,
     enemy_light_res_pierce: 0,
     max_life: 0,
     max_mana: 0
@@ -798,8 +798,8 @@ export function getHeroAggregatedStats() {
     }
   }
   st.activeSetSummary = activeSetTags.join(' + ');
-  // 还原暗黑2四系独立溢出抗性（电/火/冰/毒 Overcapped Resistances）：装备单抗、全抗、安头-30%火抗、难度抗罚与安雅卷轴全量真实生效！
-  const baseResAnchor = 65 + (st.all_resistances || 0);
+  // v72 还原暗黑2正统抗性曲线：裸装体质基准 +35%（普通 0惩罚 => +35%，噩梦 -50 => -15%，地狱 -100 => 裸奔 -65%，激活护符/马拉/安雅/闪烁珠与深渊溢出储备价值！）
+  const baseResAnchor = 35 + (st.all_resistances || 0);
   st.lightning_resist = baseResAnchor + (st.lightning_resist || 0);
   st.fire_resist      = baseResAnchor + (st.fire_resist || 0);
   st.cold_resist      = baseResAnchor + (st.cold_resist || 0);
@@ -827,14 +827,14 @@ export function getHeroAggregatedStats() {
   st.primaryDamageElem = dmgProf.elem;
   st.sunderBadgeTag = dmgProf.sunderTag;
 
-  // 自适应破免大板代价：物理破免扣 15% 物免（碎骨裂隙），纯魔毒破免扣 55% 毒抗，元素破免对应扣除本系 -72% 抗性！
+  // 自适应破免大板代价（D2R 正统代价校准）：物理破免扣 12% 物免（碎骨裂隙），纯魔毒破免扣 50% 毒抗，元素破免对应扣除本系 -70% 抗性！
   if (Game.sunderEnabled) {
     if (dmgProf.selfResKey === 'phys') {
-      st.damage_reduced_pct = (st.damage_reduced_pct || 0) - 15;
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) - 12;
     } else if (dmgProf.selfResKey === 'poison_resist') {
-      st.poison_resist -= 55;
+      st.poison_resist -= 50;
     } else {
-      st[dmgProf.selfResKey] -= 72;
+      st[dmgProf.selfResKey] -= 70;
     }
   }
 
@@ -864,16 +864,16 @@ export function getHeroAggregatedStats() {
     st.total_vitality = totalVit;
     st.total_energy = totalEne;
 
-    // ① 力量 (Str)：重装护甲、近战增伤与 156 君主重装统御里程碑（+5%物免 / +12%全抗 / +5%压碎）
+    // ① 力量 (Str)：重装护甲、近战增伤与 156 君主重装统御里程碑（+4%物免 / +8%全抗 / +5%压碎，保留装备抗性与物免追求空间）
     st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(bonusStr * 0.9);
     st.flat_defense = (st.flat_defense || 0) + Math.round(bonusStr * 2.5) + Math.round(totalDex * 1.5);
     if (totalStr >= 156) {
-      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 5;
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 4;
       st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 5;
-      st.lightning_resist += 12;
-      st.fire_resist += 12;
-      st.cold_resist += 12;
-      st.poison_resist += 12;
+      st.lightning_resist += 8;
+      st.fire_resist += 8;
+      st.cold_resist += 8;
+      st.poison_resist += 8;
       st.monarch_156_unlocked = true;
     }
 
@@ -892,52 +892,56 @@ export function getHeroAggregatedStats() {
     st.offhand_weapon_damage = (st.dual_wield_active && Array.isArray(offEq.weaponDamage)) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
 
     if (isAsnDualClaw) {
-      // 暗黑2正统刺客【十字双爪武器格挡 Weapon Block】：无需持盾即可格挡近战与远程法术投射物！
-      st.weapon_block_pct = Math.min(60, 44 + Math.floor(bonusDex * 0.08));
-      st.increased_attack_speed = (st.increased_attack_speed || 0) + 16;
+      // 暗黑2正统刺客【十字双爪武器格挡 Weapon Block】：需高敏/技能积累逼近 56% 上限
+      st.weapon_block_pct = Math.min(56, 32 + Math.floor(bonusDex * 0.075));
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 10;
       st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + 18;
     } else if (isZealotDualWep) {
-      // 亚瑞特苦修狂战士【双持单手/巨神剑特权】：狂乱双持 +20% 攻速、+15% 机动与 28%~42% 双刃招架反击！
-      st.weapon_block_pct = Math.min(42, 28 + Math.floor(bonusDex * 0.07));
-      st.increased_attack_speed = (st.increased_attack_speed || 0) + 20;
+      // 亚瑞特苦修狂战士【双持单手/巨神剑特权】
+      st.weapon_block_pct = Math.min(38, 22 + Math.floor(bonusDex * 0.065));
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 12;
       st.faster_run_walk = (st.faster_run_walk || 0) + 15;
     } else if (isRangerDualXbow) {
-      // 借鉴《恐怖黎明》双枪净化者【双持机括手弩特权】：连发双弩 +22% 极速攻速、+18% 穿刺与 26%~40% 机动滑步侧闪！
-      st.weapon_block_pct = Math.min(40, 26 + Math.floor(bonusDex * 0.08));
-      st.increased_attack_speed = (st.increased_attack_speed || 0) + 22;
+      // 双枪净化者【双持机括手弩特权】
+      st.weapon_block_pct = Math.min(36, 20 + Math.floor(bonusDex * 0.065));
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 12;
       st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + 18;
     } else {
       st.weapon_block_pct = 0;
     }
 
-    const baseShieldBlk = hasRealShield ? (activeMastery === 'holy_crusader' ? 52 : 28) : 0;
+    // v72 暗黑2正统等级与敏捷双挂钩盾牌格挡率：floor((盾基底 + 神圣之盾 + 装备/套装格挡加成) * (Dex - 15) / (2 * cLvl))
+    const setShieldBlkBonus = hasRealShield ? (st.shield_block_pct || 0) : 0;
+    const rawShieldBase = hasRealShield ? (SHIELD_BASE_BLOCK_MAP[offEq?.baseId || 'monarch'] || 42) : 0;
+    const holyShieldAdd = (hasRealShield && activeMastery === 'holy_crusader') ? 32 : 0;
+    st.raw_shield_base_block = rawShieldBase + holyShieldAdd + (st.shield_block_bonus_pct || 0) + setShieldBlkBonus;
     st.shield_block_pct = hasRealShield
-      ? Math.min(75, baseShieldBlk + (st.shield_block_bonus_pct || 0) + Math.floor(bonusDex * 0.42))
+      ? calcD2ShieldBlockPct(rawShieldBase + holyShieldAdd, (st.shield_block_bonus_pct || 0) + setShieldBlkBonus, totalDex, heroLvl)
       : 0;
     st.dex_dodge_pct = !hasRealShield
-      ? Math.min(28, Math.floor(bonusDex * 0.14))
+      ? Math.min(22, Math.floor(bonusDex * 0.10))
       : 0;
-    st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.min(32, Math.floor(bonusDex * 0.12));
-    st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.floor(bonusDex / 18);
+    st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.min(28, Math.floor(bonusDex * 0.11));
+    st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.floor(bonusDex / 22);
     if (totalDex >= 136) {
-      st.increased_attack_speed = (st.increased_attack_speed || 0) + 15;
-      st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 8;
+      st.increased_attack_speed = (st.increased_attack_speed || 0) + 10;
+      st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 6;
       st.dex_136_unlocked = true;
     }
 
-    // ③ 体力 (Vit)：高额基础生命（吃 CTA 与橡木智者二次乘算）+ 硬直韧性 FHR (+1% / 10点)
+    // ③ 体力 (Vit)：高额基础生命（吃 CTA 与橡木智者二次乘算）+ 硬直韧性 FHR (+1% / 14点)
     allocVitLife = bonusVit * 4.5;
-    st.faster_hit_recovery = (st.faster_hit_recovery || 0) + Math.floor(bonusVit / 10);
+    st.faster_hit_recovery = (st.faster_hit_recovery || 0) + Math.floor(bonusVit / 14);
 
-    // ④ 精力 (Ene)：法力池 + 全系施法/攻击急速 + 法系独立乘区/武学秘法附魔增伤 + 120 赫拉迪姆冥思护盾
+    // ④ 精力 (Ene)：法力池 + 适度急速协同 + 法系独立乘区/武学秘法附魔增伤 + 120 赫拉迪姆冥思护盾
     allocEneMana = bonusEne * 4.0;
     st.mana_regen_pct = (st.mana_regen_pct || 0) + Math.round(bonusEne * 1.2);
-    st.faster_cast_rate = (st.faster_cast_rate || 0) + Math.min(25, Math.floor(bonusEne * 0.10));
-    st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.min(15, Math.floor(bonusEne * 0.06));
+    st.faster_cast_rate = (st.faster_cast_rate || 0) + Math.min(12, Math.floor(bonusEne * 0.05));
+    st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.min(8, Math.floor(bonusEne * 0.04));
     st.energy_spell_mult = 1 + Math.min(0.85, bonusEne * 0.0032);
     st.energy_martial_enchant_mult = 1 + Math.min(0.38, bonusEne * 0.0016);
     if (totalEne >= 120) {
-      st.faster_cast_rate = (st.faster_cast_rate || 0) + 10;
+      st.faster_cast_rate = (st.faster_cast_rate || 0) + 6;
       st.meditation_es_ratio = Math.min(0.32, 0.22 + Math.floor((totalEne - 120) / 35) * 0.02);
       st.ene_120_unlocked = true;
     } else {
@@ -1164,6 +1168,7 @@ export function getHeroAggregatedStats() {
   const mercHasFanaticism = mercAlive && mWep && mWep.identified && (mWep.modifiers || []).some(m => m.stat === 'fanaticism_aura_lvl' && m.value > 0);
   const golemHasFanaticism = Boolean(activeSlotObj && activeSlotObj.ironGolem && (activeSlotObj.ironGolem.fanaticismLvl || 0) > 0);
   if ((st.fanaticism_aura_lvl || 0) > 0 || mercHasFanaticism || golemHasFanaticism) {
+    st.fanaticism_active = true;
     st.increased_attack_speed = (st.increased_attack_speed || 0) + 35;
     st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + 180;
     st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 45;
@@ -1528,34 +1533,39 @@ export function calcMasteryActionFrames(skillKind, heroStats) {
   const ias = heroStats.increased_attack_speed || 0;
   let frames = 12;
 
+  const hasFanat = Boolean(heroStats.fanaticism_active || (heroStats.fanaticism_aura_lvl || 0) > 0);
   if (mKey === 'valkyrie_ranger') {
-    // 亚马逊弓弩原版 7~11 帧极速排箭 IAS 档位表（信心狂热灵气 + 风之力 40%IAS 直冲 7 帧机关枪射速！）
-    const bowSpeed = Math.round(ias * 1.45 + fcr * 0.25);
-    if (bowSpeed >= 120) frames = 7;
-    else if (bowSpeed >= 80) frames = 8;
-    else if (bowSpeed >= 48) frames = 9;
-    else if (bowSpeed >= 22) frames = 10;
+    // v72 双曲线 EIAS 弓标档位（11F → 6F 神域极速档：88级起步装约 9F/8F，140%IAS 达 7F，信心狂热+全身满速宝珠/腐化冲击 6F 巅峰！）
+    const bowScore = calcBowSpeedScore(ias, fcr, hasFanat);
+    if (bowScore >= 96) frames = 6;
+    else if (bowScore >= 72) frames = 7;
+    else if (bowScore >= 52) frames = 8;
+    else if (bowScore >= 33) frames = 9;
+    else if (bowScore >= 16) frames = 10;
     else frames = 11;
   } else if (mKey === 'zealot_penitent' || mKey === 'shadow_assassin' || activeKit.isMartial) {
-    // 暗黑2正统：陷阱布设速度(Trap Laying)与武学/狂战/狼熊变形/狂热盾击均以 IAS 攻速为主轴（兼享 FCR 协同折算）
-    const effSpeed = Math.round(Math.max(fcr * (activeKit.isTrapRanged ? 0.92 : 0.78), ias * 1.38) + Math.min(fcr, ias) * 0.35);
-    if (effSpeed >= 125) frames = 7;
-    else if (effSpeed >= 86) frames = 8;
-    else if (effSpeed >= 58) frames = 9;
-    else if (effSpeed >= 35) frames = 10;
-    else if (effSpeed >= 18) frames = 11;
+    // v72 双曲线 EIAS 武技/哨卫档位（12F → 6F 神域极速档：起步装约 9F，~86%IAS 进 8F，~150%IAS 进 7F，狂热灵气+瓦尔满速冲击 6F！）
+    const effScore = calcMartialSpeedScore(ias, fcr, Boolean(activeKit.isTrapRanged), hasFanat);
+    if (effScore >= 98) frames = 6;
+    else if (effScore >= 75) frames = 7;
+    else if (effScore >= 55) frames = 8;
+    else if (effScore >= 37) frames = 9;
+    else if (effScore >= 21) frames = 10;
+    else if (effScore >= 10) frames = 11;
     else frames = 12;
   } else if (mKey === 'primal_druid') {
-    // 德鲁伊路线A（极地风暴人形态）原版 FCR 档位 (99% / 163% FCR)
-    if (fcr >= 163) frames = 8;
+    // 德鲁伊路线A（极地风暴人形态）FCR 档位 (99% 9F -> 163% 8F -> ★225% 7F 万兽天灾神域档)
+    if (fcr >= 225) frames = 7;
+    else if (fcr >= 163) frames = 8;
     else if (fcr >= 99) frames = 9;
     else if (fcr >= 68) frames = 10;
     else if (fcr >= 46) frames = 11;
     else if (fcr >= 20) frames = 12;
     else frames = 13;
   } else if (mKey === 'holy_crusader') {
-    // 圣骑士路线A（撒卡兰姆祝锤+天堂之拳）原版 125% FCR 9帧法系档位表
-    if (fcr >= 125) frames = 9;
+    // 圣骑士路线A（撒卡兰姆祝锤+天堂之拳）FCR 档位 (75% 10F -> 125% 9F -> ★185% 8F 撒卡兰姆神域档)
+    if (fcr >= 185) frames = 8;
+    else if (fcr >= 125) frames = 9;
     else if (fcr >= 75) frames = 10;
     else if (fcr >= 48) frames = 11;
     else if (fcr >= 30) frames = 12;
@@ -1779,7 +1789,7 @@ export function computeHeroBreakpointLadder(heroStatsArg = null, slotArg = null)
     ? '圣盾格挡率'
     : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '十字双爪格挡' : '双刃武器招架') : '身法闪避率');
   const defAvoidVal = hasShield ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0);
-  const defAvoidCap = hasShield ? 75 : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 60 : 42) : 28);
+  const defAvoidCap = hasShield ? 75 : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 56 : (st.dual_wield_mode === 'dual_xbow' ? 36 : 38)) : 22);
 
   // 综合战力阶级评定
   let powerScore = (sl ? (sl.level || 1) : 1) * 1.1

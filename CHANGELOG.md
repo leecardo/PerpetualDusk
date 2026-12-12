@@ -2,6 +2,25 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v72 — 本地 TypeScript 基线采纳与加固、五维分类智能整理与同款圣物一键去重、终局抗性/格挡/双曲线极速帧重平衡及三端实时经验进度条
+
+1. **本地修复基线全面审计、采纳与防御性加固（`PerpetualDusk-bak` 全仓）**
+   * 完整保留并固化本地 TypeScript 模块化修复（`monsterEcology.ts` 显式导入、`stageBridge.ts` 经 `getUiHooks().triggerT0DropCeremony` 端口解耦、`combatTickEngine.ts` `sunderApplied` 追踪字段与 `damageEnemy` 命名空间、`buildSynergyEngine.ts` `cbProcPct`、严格泛型标注及 `docs/DEPLOYMENT_AND_RELEASE.md` 部署指南）。
+   * 修复 `chronicleKernel.ts` 旧档迁移中 `(it.realmKey || it.realm) === scRealm` 字段兼容判定，防止重复补发演示绿装/暗金；为全仓 `document.querySelector<T>(...)` 与 `.closest(...)` 补齐空安全可选链保护，并同步 `package.json` / `README.md` 版本号至 `v72`。
+
+2. **背包与赫拉迪姆永久大箱子分类自动整理增强（`itemFactory.ts` / `chronicleKernel.ts` / `InventoryVaultView.tsx` / `hudAndViewsController.ts` / `ruinsUxController.ts`）**
+   * **五维智能排序引擎与持久化顺序**：新增 `#selInventorySortMode`（**部位分类聚合** / **品质与★LP潜能优先** / **当前流派契合度** / **符语底材&孔数优先** / **物品等级iLvl降序**），并将 `_sortOrder` 与整理偏好写入存档域，切号或刷新页面不乱序。
+   * **分区标题栏与入库自动整理**：新增 `▤ 分区:开/关`（在列表与博物架中按主手兵刃/副手护具/防具/首饰清晰分组）与 `入库自动理` 开关（回城撤离或一键转入永久箱时自动归类排序）。
+   * **部位实时计数、同款优劣比对与【♻ 一键去重次级】**：筛选按钮实时显示当前分卷命中件数，新增 `♻ 重复收藏` 筛选器；自动为重复暗金/绿装标注 `★同款最佳(1/N)` 与 `同款次级`，支持一键自动上锁最佳件并安全拆解未锁、未镶嵌、未融合的次级重复收藏。
+
+3. **终局核心挡位、盾牌格挡与抗性深度重平衡（`animBreakpoints.ts` / `statsAndPierce.ts` / `chronicleKernel.ts` / `affixes.json` / `codexAndBuildController.ts`）**
+   * **移除裸装幻影抗性与免费急速/物免**：取消地狱裸奔白送的 `+65%` 抗性锚点与裸装免费 `20% FCR / 5% FHR / 8% 物免`，回归正统三难度抗性曲线（普通裸装 `+35%`、噩梦 `-15%`、地狱 **`-65%`**），大幅激活抗性护符、安雅卷轴、马拉、闪烁宝珠与深渊溢出抗性储备价值。
+   * **还原暗黑2等级与敏捷双挂钩盾牌格挡**：实装 `floor((ShieldBase + HolyShield + Bonus) * (Dex - 15) / (2 * cLvl))`（修复套装 `+格挡率` 被覆盖问题），高等级角色需真实投入敏捷或高格挡圣盾方可维持 `75%` 满格挡。
+   * **双曲线 `EIAS` 边际递减与神域巅峰追梦帧（`6F / 7F / 8F / 10F`）**：以双曲线 `EIAS = floor(150v/(v+150))` 取代旧线性乘算，并开放 **游侠/武技 `6F`**（需信心狂热+满速宝珠/瓦尔腐化）、**德鲁伊 `225% FCR 7F`**、**圣教军 `185% FCR 8F`**、**电法 `260% FCR 10F`** 巅峰上限，`8/8` 职业 Lv.88 起步装均不再出现“出场即满档满抗”。
+
+4. **三界面实时人物经验条与升级进度面板（`chronicleKernel.ts` / `HeaderHudBar.tsx` / `BattleExpeditionView.tsx` / `CharacterMasteryView.tsx`）**
+   * 新增零 DOM 快照 `getHeroXpProgressSnapshot`，在 **顶栏先驱铭牌（`#hudHeroLevelBadge` + 迷你金辉经验条）**、**主战场底栏（`#battleHeroXpStrip`）与帧详情卡（`#heroBattleCard`）**、**`[C]` 角色页专属经验里程碑卡（`#charSheetXpProgressCard`）** 实时显示当前经验/升级经验、百分比、还差多少经验升级、预估还需波次、低级图 `0%` 经验衰减告警以及下一等级境界（`Lv.30/60/90/93/99`）。
+
 ## v71 — 96×120 原生高精 8-Bit 英雄神龛与【战姿演武】升级、黄蓝装与高级底材掉率降噪、48 格扩容次元行囊（4格保险匣+满护符保底34格）及噩梦→地狱流程/UI断层修复
 
 1. **深度升级角色 8-Bit 全身像与动态纸娃娃视觉表现（`stageBridge.ts` / `CharacterMasteryView.tsx` / `InventoryVaultView.tsx` / `codexAndBuildController.ts`）**

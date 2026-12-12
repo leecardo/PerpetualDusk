@@ -27,7 +27,7 @@ import {
 } from '../formulas/statsAndPierce';
 import {
   createItemFromUnique, createItemFromSet, createRareItem,
-  createSocketedBase, socketRuneIntoItem, finalizeItemDefenseAndDamage, reconcileIncompatibleOffhand
+  createSocketedBase, socketRuneIntoItem, finalizeItemDefenseAndDamage, reconcileIncompatibleOffhand, sortInventoryContainer
 } from '../items/itemFactory';
 import { Stage6Runtime, GheedGambleRuntime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, AutoCruiseCore, spawnWaveForCurrentNode } from './monsterEcology';
@@ -674,15 +674,22 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         liveUids.add(it.uid);
       }
     }
-    for (const it of Game.bag) {
+    realmObj.invPrefs = {
+      invSortMode: Game.invSortMode || 'slot_category',
+      autoSortOnDeposit: Game.autoSortOnDeposit !== false,
+      invGroupHeaders: Game.invGroupHeaders !== false,
+    };
+    Game.bag.forEach((it: any, idx: number) => {
+      it._sortOrder = idx;
       const sub = it._inLockbox ? 'lockbox' : 'dirty_bag';
       this.registerLedgerItem(it, rKey, `char:${sl.slotId}:${sub}`);
       liveUids.add(it.uid);
-    }
-    for (const it of Game.stash) {
+    });
+    Game.stash.forEach((it: any, idx: number) => {
+      it._sortOrder = idx;
       this.registerLedgerItem(it, rKey, `shared:${rKey}:stash`);
       liveUids.add(it.uid);
-    }
+    });
     for (const [uidKey, rec] of Object.entries<ItemEntity>(this.itemsLedger)) {
       const belongsToSlot = rec.ownerScope.startsWith(`char:${sl.slotId}:`);
       const belongsToShared = rec.ownerScope === `shared:${rKey}:stash`;
@@ -896,6 +903,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     Game.bag = [];
     Game.stash = [];
 
+    if (realmObj.invPrefs) {
+      Game.invSortMode = realmObj.invPrefs.invSortMode || 'slot_category';
+      Game.autoSortOnDeposit = realmObj.invPrefs.autoSortOnDeposit !== false;
+      Game.invGroupHeaders = realmObj.invPrefs.invGroupHeaders !== false;
+    }
     for (const it of Object.values<ItemEntity>(this.itemsLedger)) {
       if (it.ownerScope.startsWith(`char:${sl.slotId}:equipped:`)) {
         const part = it.ownerScope.split(':').pop();
@@ -910,6 +922,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         it._inLockbox = false;
         Game.stash.push(it);
       }
+    }
+    if (Game.bag.some((x: any) => typeof x?._sortOrder === 'number')) {
+      Game.bag.sort((a: any, b: any) => (a?._sortOrder ?? 999999) - (b?._sortOrder ?? 999999));
+    }
+    if (Game.stash.some((x: any) => typeof x?._sortOrder === 'number')) {
+      Game.stash.sort((a: any, b: any) => (a?._sortOrder ?? 999999) - (b?._sortOrder ?? 999999));
+    } else if (Game.autoSortOnDeposit !== false && Game.stash.length > 1) {
+      sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
     }
     if (reconcileIncompatibleOffhand('weapon', true) || reconcileIncompatibleOffhand('alt_weapon', true)) {
       this.captureLiveGameIntoActiveSlot();
@@ -1024,7 +1044,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     st.hell_torment_res_strip = hellOath.resStrip || 0;
     st.leech_effectiveness_mult = diffSpec.id === 'hell' ? hellOath.leechMult : (diffSpec.id === 'nightmare' ? 0.70 : 1.0);
     st.anya_all_res = qr.anyaAllRes || 0;
-    const diffResDelta = diffSpec.resOffsetFromHellBase + (qr.anyaAllRes || 0) - (hellOath.resStrip || 0) - Math.round(dm.abyssalStrip * (diffSpec.id === 'normal' ? 0.35 : diffSpec.id === 'nightmare' ? 0.7 : 1.0));
+    const diffResDelta = -(diffSpec.resPenalty || 0) + (qr.anyaAllRes || 0) - (hellOath.resStrip || 0) - Math.round(dm.abyssalStrip * (diffSpec.id === 'normal' ? 0.35 : diffSpec.id === 'nightmare' ? 0.7 : 1.0));
     st.lightning_resist += diffResDelta;
     st.fire_resist += diffResDelta;
     st.cold_resist += diffResDelta;
@@ -1050,80 +1070,55 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + 28; // 路线B熔炉沸腾期额外爆发增幅
       }
     }
-    if (sl.primaryMastery === 'storm_sorcery' && sl.secondaryMastery === 'horadric_arcanist') {
-      st.faster_cast_rate += 18;
-      st.enemy_light_res_pierce += 15;
-    }
     if (sl.primaryMastery === 'holy_crusader') {
-      // 圣堂裁决官破格特权：穿戴真正盾牌(非箭袋/图腾)时所有抗性词缀享受 1.5 倍撒卡兰姆圣光倍增！
+      // 圣堂裁决官特权：穿戴真正盾牌(非箭袋/图腾)时盾牌抗性词缀享受 1.35 倍撒卡兰姆圣光增幅（移除旧版零成本白送急速与三重叠加！）
       const sh = Game.equipped.shield;
       if (sh && sh.identified && !sh.ethBroken && BASES[sh.baseId]?.subType === 'shield') {
         for (const m of sh.modifiers) {
-          const half = Math.round(m.value * 0.5);
+          const boost = Math.round(m.value * 0.35);
           if (m.stat === 'all_resistances') {
-            st.lightning_resist += half; st.fire_resist += half; st.cold_resist += half; st.poison_resist += half;
+            st.lightning_resist += boost; st.fire_resist += boost; st.cold_resist += boost; st.poison_resist += boost;
           } else if (m.stat === 'lightning_resist' || m.stat === 'fire_resist' || m.stat === 'cold_resist' || m.stat === 'poison_resist') {
-            st[m.stat] += half;
+            st[m.stat] += boost;
           }
         }
       }
-      if (sl.secondaryMastery === 'storm_sorcery') st.enemy_light_res_pierce += 18;
-      if (sl.secondaryMastery === 'horadric_arcanist') st.faster_cast_rate += 20;
-    }
-    if (sl.primaryMastery === 'shadow_assassin') {
-      st.faster_cast_rate += 18;
-      if (sl.secondaryMastery === 'storm_sorcery') st.enemy_light_res_pierce += 20;
-      if (sl.secondaryMastery === 'horadric_arcanist') st.faster_cast_rate += 22;
-    }
-    if (sl.secondaryMastery === 'holy_crusader') {
-      st.lightning_resist += 15;
-    }
-    if (sl.secondaryMastery === 'shadow_assassin') {
-      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 12;
-    }
-    if (sl.primaryMastery === 'valkyrie_ranger') {
-      st.increased_attack_speed = (st.increased_attack_speed || 0) + 20;
-      if (sl.secondaryMastery === 'storm_sorcery') st.enemy_light_res_pierce += 18;
-      if (sl.secondaryMastery === 'horadric_arcanist') st.increased_attack_speed += 22;
-      if (sl.secondaryMastery === 'zealot_penitent') st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 20;
-      if (sl.secondaryMastery === 'holy_crusader') st.lightning_resist += 15;
-    }
-    if (sl.primaryMastery === 'primal_druid') {
-      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 10; // 极地飓风装甲缓冲
-      if (sl.secondaryMastery === 'storm_sorcery') st.enemy_light_res_pierce += 18;
-      if (sl.secondaryMastery === 'horadric_arcanist') st.faster_cast_rate += 22;
-      if (sl.secondaryMastery === 'zealot_penitent') st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 25;
-      if (sl.secondaryMastery === 'holy_crusader') st.lightning_resist += 15;
     }
     if (sl.ironGolem && sl.ironGolem.convictionLvl > 0) {
-      st.enemy_light_res_pierce += 25;
+      st.enemy_light_res_pierce += 20;
     }
-    // 全 56 组 65/35 双专精蜕变基石实时被动属性矩阵（确保切换任意副专精均在面板与实战产生鲜明差异！）
-    const secM = sl.secondaryMastery;
-    if (secM === 'storm_sorcery') {
-      st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + 12;
-      st.faster_cast_rate = (st.faster_cast_rate || 0) + 12;
-    } else if (secM === 'necrotic_artifice') {
-      st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 25;
-      st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + 20;
-    } else if (secM === 'horadric_arcanist') {
-      st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + 20;
-      st.cross_skill_cdr_pct = (st.cross_skill_cdr_pct || 0) + 15;
-    } else if (secM === 'zealot_penitent') {
-      st.blood_fury_mult_pct = (st.blood_fury_mult_pct || 0) + 20;
-      st.crushing_blow_pct = (st.crushing_blow_pct || 0) + 15;
-    } else if (secM === 'holy_crusader') {
-      st.fire_resist += 15; st.cold_resist += 15; st.poison_resist += 15;
-      st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + 3;
-    } else if (secM === 'shadow_assassin') {
-      st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + 20;
-      st.faster_run_walk = (st.faster_run_walk || 0) + 18;
-    } else if (secM === 'valkyrie_ranger') {
-      st.crit_deadly_pct = (st.crit_deadly_pct || 0) + 14;
-      st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + 22;
-    } else if (secM === 'primal_druid') {
-      st.max_life = (st.max_life || 0) + Math.round(( sl.level || 85 ) * 1.8);
-      st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 22;
+    // v72 清理旧版零投入三重白送 FCR/IAS/抗性膨胀：副专精圣契被动须实际投入 ≥6 点觉醒后按投入点线性成长（满18点100%生效，Lv.1裸装严格 0 免费膨胀！）
+    const rawSecArr = (sl.charBuild && Array.isArray(sl.charBuild.secSkills)) ? sl.charBuild.secSkills : [0, 0, 0, 0];
+    const secInvested = Math.min(24, rawSecArr.reduce((a: number, b: number) => a + Math.max(0, Number(b) || 0), 0));
+    const secAwakenScale = secInvested >= 6 ? Math.min(1, secInvested / 18) : 0;
+    if (secAwakenScale > 0) {
+      const secM = sl.secondaryMastery;
+      if (secM === 'storm_sorcery') {
+        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(8 * secAwakenScale);
+        st.faster_cast_rate = (st.faster_cast_rate || 0) + Math.round(8 * secAwakenScale);
+      } else if (secM === 'necrotic_artifice') {
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(18 * secAwakenScale);
+        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + Math.round(14 * secAwakenScale);
+      } else if (secM === 'horadric_arcanist') {
+        st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + Math.round(16 * secAwakenScale);
+        st.cross_skill_cdr_pct = (st.cross_skill_cdr_pct || 0) + Math.round(10 * secAwakenScale);
+      } else if (secM === 'zealot_penitent') {
+        st.blood_fury_mult_pct = (st.blood_fury_mult_pct || 0) + Math.round(16 * secAwakenScale);
+        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(10 * secAwakenScale);
+      } else if (secM === 'holy_crusader') {
+        const hcRes = Math.round(8 * secAwakenScale);
+        st.lightning_resist += hcRes; st.fire_resist += hcRes; st.cold_resist += hcRes; st.poison_resist += hcRes;
+        if (secInvested >= 18) st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + 2;
+      } else if (secM === 'shadow_assassin') {
+        st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + Math.round(16 * secAwakenScale);
+        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(12 * secAwakenScale);
+      } else if (secM === 'valkyrie_ranger') {
+        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(10 * secAwakenScale);
+        st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + Math.round(14 * secAwakenScale);
+      } else if (secM === 'primal_druid') {
+        st.max_life = (st.max_life || 0) + Math.round((sl.level || 85) * 1.2 * secAwakenScale);
+        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(16 * secAwakenScale);
+      }
     }
   },
 
@@ -1653,7 +1648,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const scRealm = 'softcore:standard';
     if (this.realms[scRealm]) {
       const hasGloveBootInSc = Object.values<ItemEntity>(this.itemsLedger).some(it =>
-        it.realmKey === scRealm && ['gloves', 'boots'].includes(BASES[it.baseId]?.slot)
+        ((it as any).realmKey || (it as any).realm) === scRealm && ['gloves', 'boots'].includes(BASES[it.baseId]?.slot)
       );
       if (!hasGloveBootInSc) {
         for (const uidKey of ['uniq_magefist', 'uniq_laying_of_hands', 'uniq_dracul', 'uniq_gorerider', 'uniq_wartraveler', 'uniq_sandstorm']) {
@@ -1663,7 +1658,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         changed = true;
       }
       const hasV28CustomInSc = Object.values<ItemEntity>(this.itemsLedger).some(it =>
-        it.realmKey === scRealm && ['uniq_kulle_astrolabe', 'uniq_penitent_bloodblade', 'uniq_inarius_band'].includes(it.uniqueId)
+        ((it as any).realmKey || (it as any).realm) === scRealm && ['uniq_kulle_astrolabe', 'uniq_penitent_bloodblade', 'uniq_inarius_band'].includes(it.uniqueId)
       );
       if (!hasV28CustomInSc) {
         for (const uidKey of ['uniq_kulle_astrolabe', 'uniq_penitent_bloodblade', 'uniq_rathma_clockwork', 'uniq_titans_revenge', 'uniq_phoenix_talon', 'uniq_ravenlore_pelt', 'uniq_inarius_band']) {
@@ -1758,7 +1753,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     // v36 非破坏性八大职业专属套装与全流派毕业暗金补给（仅限终局沙盒 standard_softcore 公共大箱子，绝不污染纯净开荒域！）
     const existingScSetIds = new Set(
       Object.values<ItemEntity>(this.itemsLedger)
-        .filter(it => it && it.realm === scRealm && it.quality === 'set' && it.setItemId)
+        .filter(it => it && ((it as any).realmKey || (it as any).realm) === scRealm && it.quality === 'set' && it.setItemId)
         .map(it => it.setItemId)
     );
     for (const si of SET_ITEMS) {
@@ -1770,7 +1765,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
     const existingScUniqIds = new Set(
       Object.values<ItemEntity>(this.itemsLedger)
-        .filter(it => it && it.realm === scRealm && it.quality === 'unique' && it.uniqueId)
+        .filter(it => it && ((it as any).realmKey || (it as any).realm) === scRealm && it.quality === 'unique' && it.uniqueId)
         .map(it => it.uniqueId)
     );
     for (const uidNew of ['uniq_deaths_web', 'uniq_jade_trap_claw', 'uniq_ribcracker_fury', 'uniq_azurewrath_sanctuary', 'uniq_nightwings_veil']) {
@@ -2330,6 +2325,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           it._pinnedLockbox = false;
           Game.stash.unshift(it);
         }
+        if (Game.autoSortOnDeposit !== false) {
+          sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+        }
       }
       sl.battleTrackMode = 'waypoint';
       sl.expeditionStreak = 0;
@@ -2399,6 +2397,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         it._inLockbox = false;
         it._pinnedLockbox = false;
         Game.stash.unshift(it);
+      }
+      if (Game.autoSortOnDeposit !== false) {
+        sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
       }
     }
     sl.difficulty = targetDiffId; sl.expeditionStreak = 0;
@@ -2492,6 +2493,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       it._pinnedLockbox = false;
       Game.stash.unshift(it);
     }
+    if (totalMoved > 0 && Game.autoSortOnDeposit !== false) {
+      sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+    }
     if (sl.battleTrackMode !== 'waypoint') {
       sl.currentNodeId = 'd0_camp';
     }
@@ -2528,6 +2532,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       sv._inLockbox = false;
       sv._pinnedLockbox = false;
       Game.stash.unshift(sv);
+    }
+    if (savedItems.length > 0 && Game.autoSortOnDeposit !== false) {
+      sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
     }
     const prevDepth = this.getCurrentDagNode().depth;
     sl.currentNodeId = 'd0_camp';
@@ -2607,6 +2614,64 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   },
 
   XP_PACE_GLOBAL_MULT: 0.44,
+
+  getHeroXpProgressSnapshot(slotArg = null) {
+    const sl = slotArg || (this.initialized ? this.getActiveSlot() : null);
+    const level = Math.max(1, Math.min(99, sl ? (sl.level || 1) : 1));
+    const isMaxLevel = level >= 99;
+    const reqXp = isMaxLevel ? 0 : this.calcXpRequiredForLevel(level);
+    const curXp = isMaxLevel ? 0 : Math.max(0, Math.min(reqXp, Math.round(sl ? (sl.xp || 0) : 0)));
+    const remainXp = isMaxLevel ? 0 : Math.max(0, reqXp - curXp);
+    const pctNum = isMaxLevel ? 100 : (reqXp > 0 ? Math.min(99.9, Number(((curXp / reqXp) * 100).toFixed(1))) : 0);
+
+    const nodeInfo = sl ? this.resolveSlotEffectiveNodeLevel(sl) : { baseLvl: 1, effMlvl: 1, isTz: false, tzUnlocked: false, act: 1, depth: 0 };
+    const isCamp = (nodeInfo.depth || 0) === 0;
+    const rawEff = (!isCamp && !isMaxLevel) ? this.calcLevelXpEfficiency(level, nodeInfo.effMlvl) : 1.0;
+    const xpEffPct = Math.round(rawEff * 100);
+    const xpPenaltyState = isMaxLevel ? 'max' : (isCamp ? 'camp' : (xpEffPct <= 0 ? 'zero_cliff' : (xpEffPct < 75 ? 'warn' : 'normal')));
+
+    const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.50;
+    const paceMult = this.XP_PACE_GLOBAL_MULT || 0.44;
+    const baseMobXp = (18 + Math.pow(Math.max(1, nodeInfo.effMlvl), 1.48) * 1.85) * paceMult;
+    const hellOath = sl ? this.getActiveHellTormentSpec(sl) : { xpBonusMult: 1.0 };
+    const hasAnni = typeof Stage6Runtime !== 'undefined' && Array.isArray(Stage6Runtime.placedCharms) && Stage6Runtime.placedCharms.some((c: any) => (c?.charm && c.charm.uniqueGroup === 'anni') || c?.uniqueGroup === 'anni');
+    const streakMult = (sl && sl.battleTrackMode !== 'waypoint' && (sl.expeditionStreak || 0) > 0) ? (1 + Math.min(15, sl.expeditionStreak) * 0.025) : 1.0;
+    const estXpPerWave = (isMaxLevel || isCamp || rawEff <= 0)
+      ? 0
+      : Math.max(1, Math.round(baseMobXp * 4.65 * ppXpMult * rawEff * (hellOath.xpBonusMult || 1.0) * (nodeInfo.isTz ? 1.45 : 1.0) * (hasAnni ? 1.10 : 1.0) * streakMult));
+    const estWavesToLevel = (isMaxLevel || estXpPerWave <= 0) ? null : Math.max(1, Math.ceil(remainXp / estXpPerWave));
+
+    const nextMilestone = level < 30
+      ? { lvl: 30, label: 'Lv.30 宗师突破 (+1全技能)' }
+      : level < 60
+        ? { lvl: 60, label: 'Lv.60 传奇突破 (+1全技能)' }
+        : level < 90
+          ? { lvl: 90, label: 'Lv.90 神选突破 (+1全技能)' }
+          : level < 93
+            ? { lvl: 93, label: 'Lv.93 必出2/20手工橙链词缀线' }
+            : level < 99
+              ? { lvl: 99, label: 'Lv.99 庇护所天梯满级巅峰' }
+              : { lvl: 99, label: '★已登顶 Lv.99 天梯满级巅峰' };
+
+    return {
+      level,
+      nextLevel: Math.min(99, level + 1),
+      isMaxLevel,
+      curXp,
+      reqXp,
+      remainXp,
+      pct: pctNum,
+      barWidthPct: isMaxLevel ? 100 : Math.max(curXp > 0 ? 1.5 : 0, Math.min(100, pctNum)),
+      effZoneLvl: nodeInfo.effMlvl,
+      isTz: nodeInfo.isTz,
+      isCamp,
+      xpEffPct,
+      xpPenaltyState,
+      estXpPerWave,
+      estWavesToLevel,
+      nextMilestone,
+    };
+  },
 
   calcXpRequiredForLevel(lvl) {
     if (lvl >= 99) return 0;
@@ -3047,3 +3112,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
   },
 };
+
+export function getHeroXpProgressSnapshot(slotArg: any = null) {
+  return ChronicleRuntime.getHeroXpProgressSnapshot(slotArg);
+}

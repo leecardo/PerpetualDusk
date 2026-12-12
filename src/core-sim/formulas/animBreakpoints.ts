@@ -13,14 +13,52 @@ export function uid(prefix = 'i') {
   return prefix + '_' + _horadricUidSeq.toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 }
 
-// 女巫普通施法（base=14 -> 9/20/37/63/105/200）与闪电独立施法（base=19 -> 7/15/23/35/52/78/117/194）
+// 女巫普通施法（base=14 -> 9/20/37/63/105/200）与闪电独立施法（base=19 -> 7/15/23/35/52/78/117/194 + ★260% 10F雷神巅峰档）
 export function calcSorcCastFrames(fcr, isLightning) {
-  const efcr = Math.min(75, Math.floor((Math.max(0, fcr) * 120) / (Math.max(0, fcr) + 120)));
+  const f = Math.max(0, fcr || 0);
+  if (isLightning && f >= 260) return 10;
+  const efcr = Math.min(75, Math.floor((f * 120) / (f + 120)));
   const step = Math.floor((256 * (100 + efcr)) / 100);
   if (isLightning) {
     return Math.max(1, Math.ceil((256 * 19) / step));
   }
   return Math.max(1, Math.ceil((256 * 14) / step) - 1);
+}
+
+// v72 双曲线有效攻速/急速边际递减折算：EIAS = floor(150 * v / (v + 150))，告别线性乘算轻易满帧
+export function calcHyperbolicEias(val: number): number {
+  const v = Math.max(0, val || 0);
+  return Math.floor((150 * v) / (v + 150));
+}
+
+export function calcBowSpeedScore(ias: number, fcr: number, hasFanat = false): number {
+  return calcHyperbolicEias(ias) + Math.floor(calcHyperbolicEias(fcr) * 0.22) + (hasFanat ? 14 : 0);
+}
+
+export function calcMartialSpeedScore(ias: number, fcr: number, isTrap = false, hasFanat = false): number {
+  const mainE = Math.max(calcHyperbolicEias(ias), Math.floor(calcHyperbolicEias(fcr) * (isTrap ? 0.88 : 0.68)));
+  const synE = Math.floor(calcHyperbolicEias(Math.min(Math.max(0, ias || 0), Math.max(0, fcr || 0))) * 0.22);
+  return mainE + synE + (hasFanat ? 14 : 0);
+}
+
+// 暗黑2各阶盾牌原生基础格挡率与等级挂钩真实格挡公式：floor(ShieldBlock * (Dex - 15) / (2 * cLvl))
+export const SHIELD_BASE_BLOCK_MAP: Record<string, number> = {
+  kite_shield: 38,
+  bone_shield: 40,
+  heraldic_shield: 50,
+  round_shield: 42,
+  grim_shield: 40,
+  royal_shield: 55,
+  monarch: 42,
+  zakarum_shield: 52,
+};
+
+export function calcD2ShieldBlockPct(baseShieldBlock: number, bonusBlockPct: number, totalDex: number, heroLvl: number): number {
+  const effShield = Math.max(10, (baseShieldBlock || 42) + (bonusBlockPct || 0));
+  const dexFactor = Math.max(0, (totalDex || 25) - 15);
+  const lvlDenom = Math.max(2, 2 * Math.max(1, heroLvl || 1));
+  const raw = Math.floor((effShield * dexFactor) / lvlDenom);
+  return Math.max(5, Math.min(75, raw));
 }
 
 // 女巫与米山 FHR（AnimData GetHit 50 基准速率：base=8 -> 5/9/14/20/30/42/60/86/142/280）
@@ -40,7 +78,8 @@ export function calcMercJabFrames(ias, wsm) {
 
 export function probeNextBp(curVal, fn) {
   const curF = fn(curVal);
-  for (let v = curVal + 1; v <= 300; v++) {
+  const maxProbe = Math.max(360, (curVal || 0) + 260);
+  for (let v = curVal + 1; v <= maxProbe; v++) {
     if (fn(v) < curF) return { curF, nextVal: v, diff: v - curVal };
   }
   return { curF, nextVal: null, diff: null };

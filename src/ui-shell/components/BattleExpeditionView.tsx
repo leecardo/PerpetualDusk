@@ -66,6 +66,13 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             </div>
             <span id="compactHeroMpText" className="text-[11px] text-sky-200">100%</span>
           </div>
+          <button id="battleHeroXpStrip" type="button" data-goto-charsheet="1" className="flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-[#15120d] hover:bg-[#211b13] border border-[#493822] transition cursor-pointer" title="当前角色等级与升级经验进度（点击打开 [C] 角色页查看详细升级差值与境界里程碑）">
+            <span id="compactHeroLvlLabel" className="text-[11px] font-bold text-amber-300">Lv.1</span>
+            <div className="w-16 sm:w-20 h-2 rounded bg-stone-950 border border-amber-900/60 overflow-hidden">
+              <div id="compactHeroXpBar" className="h-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-200 transition-all" style="width:0%"></div>
+            </div>
+            <span id="compactHeroXpText" className="text-[11px] text-amber-200">经验 0%</span>
+          </button>
           <button id="compactMercHpPill" type="button" className="text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer" title="点击展开/收起契约佣兵快捷切换、光环姿态与穿戴装备面板">🛡 随从 100% ▾</button>
           <span id="dpsReadout" className="text-[11px] px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">DPS: 0</span>
           <span id="compactWaveSummary" className="text-[11px] text-[#b5a793] truncate max-w-[180px] sm:max-w-[240px]">待命</span>

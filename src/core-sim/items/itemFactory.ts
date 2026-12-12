@@ -17,7 +17,7 @@ import {
 import { randInt, uid, calcAlvl } from '../formulas/animBreakpoints';
 import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer,
-  syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getGrailBonuses
+  syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getActiveMasteryKit, getActiveDamageProfile, getItemAllowedClasses, getGrailBonuses
 } from '../formulas/statsAndPierce';
 import { findItemAnywhere } from './craftingAndCube';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
@@ -1329,3 +1329,235 @@ export function upgradeItemBaseToElite(itemUid) {
   return true;
 }
 
+
+// =========================================================================
+// v72 背包与赫拉迪姆永久大箱子：五维分类智能整理 & 同款暗金/套装优劣比对与一键去重引擎
+// =========================================================================
+export const INV_SORT_MODES: Array<{ id: string; label: string; shortLabel: string; desc: string }> = [
+  { id: 'slot_category', label: '部位分类聚合 (武→盾→防→饰)', shortLabel: '按部位分类', desc: '按 主手兵刃 → 副手护具 → 头冠/胸甲/手腰靴 → 项链/戒指 分区归类，同部位内按锁定/传奇/LP/孔数精排' },
+  { id: 'tier_lp', label: '品质与★LP潜能优先', shortLabel: '按品质/LP', desc: '按 🔒已锁 > 传奇融合/符文之语 > 暗金(LP降序) > 套装 > 手工橙 > 多孔无形底材 > 亮金(FP降序) 排序' },
+  { id: 'build_fit', label: '当前角色流派契合度', shortLabel: '按流派契合', desc: '结合当前激活专精的主速度轴(FCR/IAS)、主元素破抗、职业限定与核心词缀动态评分置顶毕业件' },
+  { id: 'base_sockets', label: '符语底材 & 孔数镶嵌优先', shortLabel: '按底材/孔数', desc: '将未镶嵌多孔精华底材(4孔/5孔/6孔/3孔)、无形 Ethereal 与超强 Superior 置顶，方便制作符文之语' },
+  { id: 'ilvl_desc', label: '物品等级 (iLvl) & 满变降序', shortLabel: '按iLvl降序', desc: '按物品等级 iLvl 从高到低排列，同等级按满变度与潜能排序' },
+];
+
+export function getItemSlotCategoryMeta(item: any): { groupKey: string; groupRank: number; subRank: number; title: string } {
+  const base = BASES[item?.baseId] || { slot: 'other', subType: '' };
+  const sl = base.slot || 'other';
+  if (sl === 'weapon' || sl === 'merc_weapon') {
+    return { groupKey: 'weapon_main', groupRank: 1, subRank: sl === 'weapon' ? 1 : 2, title: '⚔ 主手兵刃 & 随从长柄' };
+  }
+  if (sl === 'shield') {
+    const sub = base.subType === 'shield' ? 1 : (base.subType === 'quiver' ? 2 : 3);
+    return { groupKey: 'offhand', groupRank: 2, subRank: sub, title: '🛡 副手圣盾 · 箭袋 · 魂匣秘器' };
+  }
+  if (sl === 'helm' || sl === 'merc_helm' || sl === 'armor' || sl === 'merc_armor' || sl === 'gloves' || sl === 'belt_eq' || sl === 'boots') {
+    const subMap: Record<string, number> = { helm: 1, merc_helm: 2, armor: 3, merc_armor: 4, gloves: 5, belt_eq: 6, boots: 7 };
+    return { groupKey: 'armor_core', groupRank: 3, subRank: subMap[sl] || 8, title: '👑 头冠 · 胸甲 · 护手腰靴防具' };
+  }
+  if (sl === 'amulet' || sl === 'ring') {
+    return { groupKey: 'jewelry', groupRank: 4, subRank: sl === 'amulet' ? 1 : 2, title: '💍 项链 & 戒指秘饰' };
+  }
+  return { groupKey: 'other', groupRank: 5, subRank: 1, title: '📦 其他圣物藏品' };
+}
+
+export function calcItemIntrinsicQualityScore(it: any): number {
+  if (!it) return 0;
+  let score = (it.ilvl || 1) * 2 + (it.isPerfectRoll ? 350 : 0) + (it.corrupted ? 180 : 0);
+  if (it.isLegendaryFused) score += 90000 + (it.legendaryPotential || 0) * 1500;
+  else if (it.activeRunewordId) score += 82000 + (it.sockets || 0) * 400;
+  else if (it.quality === 'unique') {
+    const uDef = UNIQUES.find(u => u.id === it.uniqueId);
+    const tierBonus = uDef?.isWt3PinnacleRelic ? 9000 : (uDef?.isMonsterInfrequent ? 6500 : ((uDef?.qlvl || 50) * 60));
+    score += 60000 + (it.legendaryPotential || 0) * 2400 + tierBonus;
+  } else if (it.quality === 'set') {
+    score += 46000 + (it.sockets || 0) * 350;
+  } else if (it.quality === 'crafted') {
+    score += 38000 + (it.forgingPotential || 0) * 60;
+  } else if ((it.quality === 'normal' || it.quality === 'superior') && ((it.sockets || 0) >= 2 || it.ethereal || it.quality === 'superior')) {
+    score += 25000 + (it.sockets || 0) * 900 + (it.ethereal ? 1200 : 0) + (it.quality === 'superior' ? 700 : 0);
+  } else if (it.quality === 'rare') {
+    score += 15000 + (it.forgingPotential || 0) * 55 + ((it.modifiers || []).length * 220);
+  } else if (it.quality === 'magic') {
+    score += 7000 + (it.sockets || 0) * 500;
+  }
+  const modMagnitude = (it.modifiers || []).reduce((acc: number, m: any) => acc + Math.abs(Number(m?.value) || 0), 0);
+  return score + Math.min(1400, Math.round(modMagnitude * 1.5));
+}
+
+export function scoreItemForActiveBuildFit(it: any): number {
+  if (!it) return 0;
+  const mKey = getActiveMasteryKey();
+  const kit = getActiveMasteryKit();
+  const dmgProf = getActiveDamageProfile();
+  const isIasAxis = Boolean(mKey === 'valkyrie_ranger' || mKey === 'zealot_penitent' || mKey === 'shadow_assassin' || kit.isMartial);
+  const allowed = getItemAllowedClasses(it);
+  if (allowed && !allowed.includes(mKey)) {
+    return -25000 + calcItemIntrinsicQualityScore(it) * 0.15;
+  }
+  let fit = allowed && allowed.includes(mKey) ? 6500 : 0;
+  for (const m of (it.modifiers || [])) {
+    const st = m.stat;
+    const v = Math.abs(Number(m.value) || 0);
+    if (st === 'all_skills' || st === 'teleport_oskill' || st === 'battle_orders_oskill') fit += v * 2200;
+    else if (st === 'sorceress_skills' && (mKey === 'storm_sorcery' || mKey === 'horadric_arcanist')) fit += v * 2000;
+    else if (st === 'faster_cast_rate') fit += v * (isIasAxis ? 35 : 135);
+    else if (st === 'increased_attack_speed') fit += v * (isIasAxis ? 145 : 20);
+    else if (st === 'all_resistances') fit += v * 95;
+    else if (st.endsWith('_resist')) fit += v * 35;
+    else if (st === 'enemy_light_res_pierce' || st === 'conviction_aura_lvl') fit += (dmgProf.elem !== 'phys' ? v * 170 : v * 40);
+    else if (st === 'crushing_blow_pct' || st === 'flat_grief_damage' || st === 'fanaticism_aura_lvl') fit += (isIasAxis ? v * 115 : v * 15);
+    else if (st === 'crit_deadly_pct') fit += v * 85;
+    else if (st === 'damage_reduced_pct') fit += v * 90;
+    else if (st === 'summon_pack_power_pct' && (mKey === 'necrotic_artifice' || mKey === 'primal_druid')) fit += v * 95;
+    else if (st === 'arcane_overclock_pct' && (mKey === 'horadric_arcanist' || mKey === 'storm_sorcery')) fit += v * 95;
+    else if (st === 'blood_fury_mult_pct' && (mKey === 'zealot_penitent' || (mKey === 'primal_druid' && kit.isMartial))) fit += v * 95;
+    else if (st === 'pierce_arrow_pct' && mKey === 'valkyrie_ranger') fit += v * 95;
+  }
+  return fit + calcItemIntrinsicQualityScore(it) * 0.35;
+}
+
+export function sortInventoryContainer(container: any[], mode = 'slot_category', isBag = false): string {
+  if (!Array.isArray(container) || container.length <= 1) return mode;
+  const effMode = INV_SORT_MODES.some(m => m.id === mode) ? mode : 'slot_category';
+  container.sort((a, b) => {
+    // 随身包保底保险匣钉选优先，锁定装备在非分类模式下置顶（部位分类模式下同部位内锁定置顶）
+    if (isBag && Boolean(a?._pinnedLockbox) !== Boolean(b?._pinnedLockbox)) {
+      return a?._pinnedLockbox ? -1 : 1;
+    }
+    if (effMode === 'slot_category') {
+      const ca = getItemSlotCategoryMeta(a);
+      const cb = getItemSlotCategoryMeta(b);
+      if (ca.groupRank !== cb.groupRank) return ca.groupRank - cb.groupRank;
+      if (ca.subRank !== cb.subRank) return ca.subRank - cb.subRank;
+      if (Boolean(a?.locked) !== Boolean(b?.locked)) return a?.locked ? -1 : 1;
+      const qa = calcItemIntrinsicQualityScore(a);
+      const qb = calcItemIntrinsicQualityScore(b);
+      if (qb !== qa) return qb - qa;
+    } else if (effMode === 'build_fit') {
+      if (Boolean(a?.locked) !== Boolean(b?.locked)) return a?.locked ? -1 : 1;
+      const fa = scoreItemForActiveBuildFit(a);
+      const fb = scoreItemForActiveBuildFit(b);
+      if (fb !== fa) return fb - fa;
+    } else if (effMode === 'base_sockets') {
+      const isRawBase = (x: any) => Boolean(x && !x.activeRunewordId && (x.quality === 'normal' || x.quality === 'superior') && (x.sockets || 0) >= 2);
+      const ba = isRawBase(a) ? (100000 + (a.sockets || 0) * 5000 + (a.ethereal ? 2000 : 0) + (a.quality === 'superior' ? 1000 : 0) + (BASES[a.baseId]?.qlvl || 1) * 20) : calcItemIntrinsicQualityScore(a) * 0.5;
+      const bb = isRawBase(b) ? (100000 + (b.sockets || 0) * 5000 + (b.ethereal ? 2000 : 0) + (b.quality === 'superior' ? 1000 : 0) + (BASES[b.baseId]?.qlvl || 1) * 20) : calcItemIntrinsicQualityScore(b) * 0.5;
+      if (bb !== ba) return bb - ba;
+    } else if (effMode === 'ilvl_desc') {
+      const la = (a?.ilvl || 1) * 10000 + calcItemIntrinsicQualityScore(a) * 0.1;
+      const lb = (b?.ilvl || 1) * 10000 + calcItemIntrinsicQualityScore(b) * 0.1;
+      if (lb !== la) return lb - la;
+    } else {
+      // tier_lp
+      if (Boolean(a?.locked) !== Boolean(b?.locked)) return a?.locked ? -1 : 1;
+      const qa = calcItemIntrinsicQualityScore(a);
+      const qb = calcItemIntrinsicQualityScore(b);
+      if (qb !== qa) return qb - qa;
+    }
+    return String(a?.displayName || '').localeCompare(String(b?.displayName || ''), 'zh-CN');
+  });
+  container.forEach((it, idx) => {
+    if (it) it._sortOrder = idx;
+  });
+  return effMode;
+}
+
+export interface DuplicateRelicMeta {
+  familyKey: string;
+  rank: number;
+  total: number;
+  isBest: boolean;
+  rollScore: number;
+  canAutoSalvage: boolean;
+}
+
+export function analyzeDuplicateRelics(container: any[]): Map<string, DuplicateRelicMeta> {
+  const groups = new Map<string, any[]>();
+  for (const it of (container || [])) {
+    if (!it || !it.identified) continue;
+    let famKey = '';
+    if (it.quality === 'unique' && it.uniqueId && !it.activeRunewordId) famKey = `uniq:${it.uniqueId}`;
+    else if (it.quality === 'set' && it.setItemId) famKey = `set:${it.setItemId}`;
+    if (!famKey) continue;
+    const arr = groups.get(famKey) || [];
+    arr.push(it);
+    groups.set(famKey, arr);
+  }
+  const scoreCopy = (it: any): number => {
+    const usedSoc = getUsedSocketCount(it);
+    const modSum = (it.modifiers || []).reduce((s: number, m: any) => s + (Number(m?.value) || 0), 0);
+    return (it.isLegendaryFused ? 500000 : 0)
+      + (it.corrupted ? 40000 : 0)
+      + (it.legendaryPotential || 0) * 15000
+      + (it.isPerfectRoll ? 6000 : 0)
+      + (it.sockets || 0) * 900
+      + usedSoc * 1500
+      + (it.ethereal && !it.ethBroken ? 800 : 0)
+      + (it.upgradeTierCount || 0) * 1200
+      + modSum * 12
+      + (it.ilvl || 1);
+  };
+  const out = new Map<string, DuplicateRelicMeta>();
+  for (const [famKey, arr] of groups.entries()) {
+    if (arr.length < 2) continue;
+    const ranked = [...arr].sort((a, b) => scoreCopy(b) - scoreCopy(a));
+    ranked.forEach((it, idx) => {
+      const hasSocketedValuables = getUsedSocketCount(it) > 0;
+      const canSalv = idx > 0 && !it.locked && !it._inLockbox && !it.isLegendaryFused && !hasSocketedValuables;
+      out.set(it.uid, {
+        familyKey: famKey,
+        rank: idx + 1,
+        total: ranked.length,
+        isBest: idx === 0,
+        rollScore: scoreCopy(it),
+        canAutoSalvage: canSalv,
+      });
+    });
+  }
+  return out;
+}
+
+export function dedupeInferiorRelicsInContainer(targetTab: 'bag' | 'stash' = 'stash'): { salvagedCount: number; autoLockedBest: number; dustGain: number; shardGain: number; emberGain: number; goldGain: number } {
+  const container = targetTab === 'bag' ? Game.bag : Game.stash;
+  const dupMap = analyzeDuplicateRelics(container);
+  let salvagedCount = 0, autoLockedBest = 0, dustGain = 0, shardGain = 0, emberGain = 0, goldGain = 0;
+  const kept: any[] = [];
+  for (const it of container) {
+    const meta = it ? dupMap.get(it.uid) : undefined;
+    if (meta && meta.isBest && !it.locked) {
+      it.locked = true;
+      autoLockedBest += 1;
+    }
+    if (meta && !meta.isBest && meta.canAutoSalvage) {
+      salvagedCount += 1;
+      const lp = it.legendaryPotential || 0;
+      dustGain += (it.quality === 'unique' ? 8 : 6) + lp * 3;
+      shardGain += (it.quality === 'unique' ? 5 : 4) + lp * 2;
+      if (it.quality === 'unique' && lp >= 2) emberGain += 1;
+      goldGain += 1800 + (it.ilvl || 60) * 45;
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.itemsLedger) {
+        delete ChronicleRuntime.itemsLedger[it.uid];
+      }
+      if (Game.selectedItemUid === it.uid) Game.selectedItemUid = null;
+    } else {
+      kept.push(it);
+    }
+  }
+  if (salvagedCount > 0 || autoLockedBest > 0) {
+    if (targetTab === 'bag') Game.bag = kept;
+    else Game.stash = kept;
+    Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + goldGain;
+    Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dustGain;
+    Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + shardGain;
+    Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + emberGain;
+    if (targetTab === 'bag' && typeof ChronicleRuntime !== 'undefined') {
+      ChronicleRuntime.rebalanceDualSatchel();
+    }
+    sortInventoryContainer(targetTab === 'bag' ? Game.bag : Game.stash, Game.invSortMode || 'slot_category', targetTab === 'bag');
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      ChronicleRuntime.syncLedgerScopesAndSave();
+    }
+  }
+  return { salvagedCount, autoLockedBest, dustGain, shardGain, emberGain, goldGain };
+}

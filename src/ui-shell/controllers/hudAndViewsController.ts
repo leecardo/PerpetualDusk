@@ -22,7 +22,8 @@ import {
   CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, checkWeaponOffhandPairCompat, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
-  calcEnemyEffectiveLightRes, getActiveMasteryKey, uid
+  calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
+  getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -85,6 +86,25 @@ export function renderHud() {
     ? ChronicleRuntime.calcLevelXpEfficiency(st.heroLevel || 1, effZoneLvl)
     : 1.0;
   const xpEffPct = Math.round(rawXpEff * 100);
+  const hasHeroHud = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.hasActiveCharacter();
+  const xpSnapHud = getHeroXpProgressSnapshot();
+  const hudLvlBadge = document.getElementById('hudHeroLevelBadge');
+  const hudXpMini = document.getElementById('hudHeroXpMiniBar');
+  if (hudLvlBadge) {
+    if (!hasHeroHud) {
+      hudLvlBadge.textContent = '待建号';
+      hudLvlBadge.title = '点击【🔥 选人】创建先驱角色';
+    } else if (xpSnapHud.isMaxLevel) {
+      hudLvlBadge.textContent = 'Lv.99 MAX';
+      hudLvlBadge.title = '★已登顶庇护所 Lv.99 天梯满级巅峰！';
+    } else {
+      hudLvlBadge.textContent = `Lv.${xpSnapHud.level} · ${Math.floor(xpSnapHud.pct)}%`;
+      hudLvlBadge.title = `升级经验: ${xpSnapHud.curXp.toLocaleString()} / ${xpSnapHud.reqXp.toLocaleString()} (${xpSnapHud.pct}%) · 还差 ${xpSnapHud.remainXp.toLocaleString()}${xpSnapHud.estWavesToLevel ? ` · 约 ~${xpSnapHud.estWavesToLevel} 波升级` : ''} · 下一境界: ${xpSnapHud.nextMilestone.label}`;
+    }
+  }
+  if (hudXpMini) {
+    hudXpMini.style.width = `${hasHeroHud ? xpSnapHud.barWidthPct : 0}%`;
+  }
   const hudTz = document.getElementById('hudTzBadge');
   if (hudTz) {
     const xpTag = isCampNode
@@ -218,6 +238,31 @@ export function renderBattleDynamic() {
   if (chpTxt) chpTxt.textContent = `${Math.max(0, Math.round(c.hero.hp))}`;
   if (cmpBar) cmpBar.style.width = `${hMpPct}%`;
   if (cmpTxt) cmpTxt.textContent = `${Math.max(0, Math.round(c.hero.mana))}`;
+  const xpSnapBat = getHeroXpProgressSnapshot();
+  const cLvlEl = document.getElementById('compactHeroLvlLabel');
+  const cXpBarEl = document.getElementById('compactHeroXpBar');
+  const cXpTxtEl = document.getElementById('compactHeroXpText');
+  const xpStripBtn = document.getElementById('battleHeroXpStrip');
+  const fmtShortXp = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : (n >= 10_000 ? `${(n / 1_000).toFixed(1)}K` : n.toLocaleString());
+  if (cLvlEl) cLvlEl.textContent = `Lv.${xpSnapBat.level}`;
+  if (cXpBarEl) cXpBarEl.style.width = `${xpSnapBat.barWidthPct}%`;
+  if (cXpTxtEl) {
+    if (xpSnapBat.isMaxLevel) {
+      cXpTxtEl.textContent = '★满级 MAX';
+      cXpTxtEl.className = 'text-[11px] text-emerald-300 font-bold';
+    } else if (xpSnapBat.xpPenaltyState === 'zero_cliff') {
+      cXpTxtEl.textContent = `${xpSnapBat.pct}% · ⛔低级图0%经验`;
+      cXpTxtEl.className = 'text-[11px] text-red-300 font-bold';
+    } else {
+      cXpTxtEl.textContent = `${xpSnapBat.pct}% (差${fmtShortXp(xpSnapBat.remainXp)}${xpSnapBat.estWavesToLevel ? `·~${xpSnapBat.estWavesToLevel}波` : ''})`;
+      cXpTxtEl.className = 'text-[11px] text-amber-200';
+    }
+  }
+  if (xpStripBtn) {
+    xpStripBtn.title = xpSnapBat.isMaxLevel
+      ? '★已达 Lv.99 满级巅峰（点击查看角色面板）'
+      : `Lv.${xpSnapBat.level} → Lv.${xpSnapBat.nextLevel} 经验: ${xpSnapBat.curXp.toLocaleString()} / ${xpSnapBat.reqXp.toLocaleString()} (${xpSnapBat.pct}%) · 还差 ${xpSnapBat.remainXp.toLocaleString()} 经验${xpSnapBat.estWavesToLevel ? ` · 当前效率 ${xpSnapBat.xpEffPct}% 预计约 ~${xpSnapBat.estWavesToLevel} 波升级` : (xpSnapBat.isCamp ? ' · 当前在营地休整' : ' · 当前怪物等级过低经验为0%，请推进下一幕或开启恐怖地带')}（点击打开 [C] 角色面板）`;
+  }
   if (cmPill) {
     const mSpecCur = getActiveMercSpec();
     const mStanceCur = mSpecCur.stances.find(s => s[0] === mercStats.aura) || mSpecCur.stances[0];
@@ -313,6 +358,15 @@ export function renderBattleDynamic() {
       <div>
         <div class="flex justify-between text-blue-300 mb-0.5"><span>法力</span><span>${Math.round(c.hero.mana)}/${c.hero.maxMana}</span></div>
         <div class="h-2 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-blue-600 transition-all duration-75" style="width:${hMpPct}%"></div></div>
+      </div>
+    </div>
+    <div data-goto-charsheet="1" class="pt-0.5 cursor-pointer group" title="点击打开 [C] 角色页查看升级详情与里程碑">
+      <div class="flex flex-wrap items-center justify-between text-[10px] mono-num text-amber-200/95 mb-0.5">
+        <span>✦ 经验 Lv.${xpSnapBat.level}${xpSnapBat.isMaxLevel ? ' (★天梯满级)' : ` → Lv.${xpSnapBat.nextLevel} (${xpSnapBat.pct}%)`}</span>
+        <span class="${xpSnapBat.xpPenaltyState === 'zero_cliff' ? 'text-red-300 font-bold' : 'text-[#d8c49e]'}">${xpSnapBat.isMaxLevel ? 'MAX 99' : `${xpSnapBat.curXp.toLocaleString()} / ${xpSnapBat.reqXp.toLocaleString()} (差 ${xpSnapBat.remainXp.toLocaleString()}${xpSnapBat.estWavesToLevel ? ` · ~${xpSnapBat.estWavesToLevel}波` : (xpSnapBat.xpPenaltyState === 'zero_cliff' ? ' · ⛔0%经验' : '')})`}</span>
+      </div>
+      <div class="h-1.5 rounded bg-stone-950 border border-amber-900/60 overflow-hidden">
+        <div class="h-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-200 transition-all duration-150" style="width:${xpSnapBat.barWidthPct}%"></div>
       </div>
     </div>
     <div>
@@ -656,20 +710,75 @@ export function renderInventoryView() {
     }
   }
 
-  const activeFlt = ux.invFilter || 'all';
-  const list = rawList.filter(it => matchVaultPage(it, vaultPage)).filter(it => {
-    if (activeFlt === 'all') return true;
+  // v72 同步五维整理控件状态 + 同款暗金/套装重复比对分析 + 部位筛选条实时计数徽章
+  const selSortEl = document.querySelector<HTMLSelectElement>('#selInventorySortMode');
+  if (selSortEl && selSortEl.value !== (Game.invSortMode || 'slot_category')) {
+    selSortEl.value = Game.invSortMode || 'slot_category';
+  }
+  const chkAutoSortEl = document.querySelector<HTMLInputElement>('#chkAutoSortOnDeposit');
+  if (chkAutoSortEl) chkAutoSortEl.checked = Game.autoSortOnDeposit !== false;
+  const btnGrpHdrEl = document.getElementById('btnToggleInvGroupHeaders');
+  if (btnGrpHdrEl) {
+    const grpOn = Game.invGroupHeaders !== false;
+    btnGrpHdrEl.textContent = grpOn ? '▤ 分区:开' : '▤ 分区:关';
+    btnGrpHdrEl.className = grpOn
+      ? 'ruin-btn-ember px-2 py-1 text-[11px] mono-num font-semibold'
+      : 'ruin-btn px-2 py-1 text-[11px] mono-num text-stone-400';
+  }
+
+  const dupRelicMap = analyzeDuplicateRelics(rawList);
+  let salvageableDupCount = 0;
+  for (const dm of dupRelicMap.values()) {
+    if (!dm.isBest && dm.canAutoSalvage) salvageableDupCount += 1;
+  }
+  const btnDedupeEl = document.getElementById('btnDedupeInferiorRelics');
+  if (btnDedupeEl) {
+    btnDedupeEl.textContent = salvageableDupCount > 0 ? `♻ 去重次级(${salvageableDupCount})` : '♻ 一键去重次级';
+  }
+
+  const pageScopedList = rawList.filter(it => matchVaultPage(it, vaultPage));
+  const matchSlotFilter = (it: any, flt: string): boolean => {
+    if (flt === 'all') return true;
     const baseDef = BASES[it.baseId];
     const sl = baseDef?.slot || '';
-    if (activeFlt === 'weapon_grp') return sl === 'weapon';
-    if (activeFlt === 'offhand_grp') return sl === 'shield';
-    if (activeFlt === 'armor_grp') return sl === 'helm' || sl === 'armor' || sl === 'belt_eq' || sl === 'gloves' || sl === 'boots';
-    if (activeFlt === 'jewelry_grp') return sl === 'amulet' || sl === 'ring';
-    if (activeFlt === 'merc_grp') return sl.startsWith('merc_') || isItemCompatibleWithActiveMercWeapon(it);
-    if (activeFlt === 'socket_base') return (it.sockets > 0 && !it.activeRunewordId) || it.quality === 'normal' || it.quality === 'superior';
-    if (activeFlt === 'high_tier') return it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
+    if (flt === 'weapon_grp') return sl === 'weapon';
+    if (flt === 'offhand_grp') return sl === 'shield';
+    if (flt === 'armor_grp') return sl === 'helm' || sl === 'armor' || sl === 'belt_eq' || sl === 'gloves' || sl === 'boots';
+    if (flt === 'jewelry_grp') return sl === 'amulet' || sl === 'ring';
+    if (flt === 'merc_grp') return sl.startsWith('merc_') || isItemCompatibleWithActiveMercWeapon(it);
+    if (flt === 'socket_base') return (it.sockets > 0 && !it.activeRunewordId) || it.quality === 'normal' || it.quality === 'superior';
+    if (flt === 'high_tier') return it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
+    if (flt === 'duplicates') return dupRelicMap.has(it.uid);
     return true;
-  }).filter(it => {
+  };
+
+  const activeFlt = ux.invFilter || 'all';
+  const fltBarEl = document.getElementById('inventoryFilterBar');
+  if (fltBarEl) {
+    const fltBaseLabels: Record<string, string> = {
+      all: '全部',
+      weapon_grp: '主手武器',
+      offhand_grp: '副手',
+      armor_grp: '防具',
+      jewelry_grp: '首饰',
+      merc_grp: '随从装',
+      socket_base: '有孔底材',
+      high_tier: '暗金/绿/符语',
+      duplicates: '♻ 重复收藏',
+    };
+    fltBarEl.querySelectorAll<HTMLElement>('.inv-flt-btn').forEach(b => {
+      const fid = b.getAttribute('data-inv-filter') || 'all';
+      const cnt = pageScopedList.filter(x => matchSlotFilter(x, fid)).length;
+      const baseLbl = fltBaseLabels[fid] || b.textContent || fid;
+      b.textContent = `${baseLbl}(${cnt})`;
+      const on = fid === activeFlt;
+      b.className = on
+        ? 'inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold'
+        : 'inv-flt-btn ruin-btn px-2 py-0.5' + (fid === 'high_tier' ? ' text-[#d6be8a]' : (fid === 'duplicates' ? ' text-amber-200' : ''));
+    });
+  }
+
+  const list = pageScopedList.filter(it => matchSlotFilter(it, activeFlt)).filter(it => {
     const kw = (Game.invSearchQuery || '').trim().toLowerCase();
     if (!kw) return true;
     const bObj = BASES[it.baseId] || { name: '' };
@@ -838,23 +947,35 @@ export function renderInventoryView() {
     ? 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 max-h-[430px] overflow-y-auto pr-1'
     : 'grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1';
 
-  if (displayList.length === 0) {
-    grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-stone-500">${rawList.length === 0 ? '当前容器为空（战斗掉落将自动进入随身战利品包）' : '当前宝库分卷/词缀筛选下暂无命中藏品（可点「✦ 不限」或切换至「✨ 高亮浮现」模式）'}</div>`;
-  } else if (viewMode === 'gallery') {
-    grid.innerHTML = displayList.map(it => {
-      const base = BASES[it.baseId] || { name: it.baseId, slot: '' };
-      const sel = it.uid === Game.selectedItemUid;
+  const renderDupBadgeHtml = (it: any, compact = false) => {
+    const dm = dupRelicMap.get(it.uid);
+    if (!dm) return '';
+    if (dm.isBest) {
+      return compact
+        ? `<span class="px-1 rounded bg-emerald-950/90 border border-emerald-500/70 text-[8px] text-emerald-200 font-bold" title="同款 ${dm.total} 件中词缀/LP综合评分第 1 名">★最佳1/${dm.total}</span>`
+        : `<span class="px-1 rounded bg-emerald-950/90 border border-emerald-500/70 text-[10px] text-emerald-200 font-bold" title="同款 ${dm.total} 件中词缀/LP综合评分第 1 名（一键去重时自动加锁保留）">★同款最佳(1/${dm.total})</span>`;
+    }
+    return compact
+      ? `<span class="px-1 rounded bg-amber-950/85 border border-amber-700/70 text-[8px] text-amber-300" title="同款第 ${dm.rank}/${dm.total} 名次级重复件">次级${dm.rank}/${dm.total}</span>`
+      : `<span class="px-1 rounded bg-amber-950/85 border border-amber-700/70 text-[10px] text-amber-300" title="同款第 ${dm.rank}/${dm.total} 名次级重复件${dm.canAutoSalvage ? '（可一键去重拆解）' : '（已上锁或已镶嵌保护）'}">同款次级(${dm.rank}/${dm.total})</span>`;
+  };
+
+  const renderSingleInvCard = (it: any) => {
+    const base = BASES[it.baseId] || { name: it.baseId, slot: '' };
+    const sel = it.uid === Game.selectedItemUid;
+    const iconUri = (typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(it, base.slot || '') : '';
+    const isPixelIcon = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
+    const hl = affixEvalMap.get(it.uid);
+    if (viewMode === 'gallery') {
       const title = it.identified ? it.displayName : `未鉴定 ${base.name}`;
-      const iconUri = (typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(it, base.slot || '') : '';
-      const isPixelIcon = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
-      const hl = affixEvalMap.get(it.uid);
       const chips = (hl?.matched && hl.badges.length) ? hl.badges.slice(0, 2) : summarizeTopAffixes(it, 2);
       const usedS = getUsedSocketCount(it);
       const socDots = it.sockets > 0 ? Array.from({ length: Math.min(6, it.sockets) }).map((_, i) => i < usedS ? '●' : '○').join('') : '';
       return `
         <div data-select-uid="${it.uid}" class="item-select-btn cursor-pointer relative p-2 rounded-lg border transition flex flex-col items-center text-center justify-between gap-1 ${auraBorderForQuality(it, sel)}">
-          <div class="w-full flex items-center justify-between text-[9px] mono-num">
+          <div class="w-full flex items-center justify-between text-[9px] mono-num gap-0.5">
             <span class="${it._isNewLoot ? 'px-1 rounded bg-yellow-500/20 border border-yellow-400 text-yellow-200 font-bold' : 'text-stone-500'}">${it._isNewLoot ? '✨新' : `L${it.ilvl}`}</span>
+            ${renderDupBadgeHtml(it, true)}
             <button type="button" data-quick-lock="${it.uid}" class="px-1 rounded hover:bg-black/60 ${it.locked ? 'text-[#f3dc99]' : 'text-stone-600 hover:text-stone-300'}" title="${it.locked ? '已上锁保护（点击解锁）' : '点击快速锁定保护'}">${it.locked ? '🔒' : '🔓'}</button>
           </div>
           <div class="relative w-12 h-12 rounded-lg bg-black/80 border border-stone-700/70 flex items-center justify-center">
@@ -876,50 +997,66 @@ export function renderInventoryView() {
           </div>
         </div>
       `;
-    }).join('');
-  } else {
-    grid.innerHTML = displayList.map(it => {
-      const base = BASES[it.baseId] || { name: it.baseId, slot: '' };
-      const sel = it.uid === Game.selectedItemUid;
-      const title = it.identified ? it.displayName : `未鉴定的 ${base.name}`;
-      const iconUri = (typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(it, base.slot || '') : '';
-      const isPixelIcon = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
-      const hl = affixEvalMap.get(it.uid);
-      const baseChips = summarizeTopAffixes(it, 3);
-      return `
-        <div data-select-uid="${it.uid}" class="item-select-btn cursor-pointer text-left p-2 rounded-lg border transition flex items-start gap-2.5 ${auraBorderForQuality(it, sel)}">
-          ${iconUri ? `<div class="w-9 h-9 rounded bg-black/75 border border-stone-700/80 flex items-center justify-center shrink-0 mt-0.5"><img src="${iconUri}" alt="" class="w-8 h-8 object-contain" style="${isPixelIcon ? 'image-rendering:pixelated;' : ''}" /></div>` : ''}
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it._isNewLoot ? '<span class="px-1 mr-1 rounded bg-yellow-500/20 border border-yellow-400 text-[9px] text-yellow-200 font-bold">✨新</span>' : ''}${title}</span>
-              <div class="flex items-center gap-1 shrink-0">
-                ${!it.identified ? '<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">未鉴定</span>' : ''}
-                <button type="button" data-quick-lock="${it.uid}" class="px-1 py-0.2 rounded text-[11px] hover:bg-black/60 ${it.locked ? 'text-[#f3dc99]' : 'text-stone-600 hover:text-stone-300'}" title="${it.locked ? '已开启圣物锁（点击解锁）' : '点击一键上锁保护'}">${it.locked ? '🔒' : '🔓'}</button>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1 text-[10px] mono-num text-[#c7b89e] mt-0.5">
-              ${(hl?.matched ? hl.badges.map(b => `<span class="px-1.5 py-0.1 rounded bg-[#36270e] border border-[#f2c45a] text-[#ffe59e] font-bold">${b}</span>`) : []).concat(baseChips.map(c => `<span class="px-1.5 py-0.1 rounded bg-black/55 border border-stone-800">${c}</span>`)).slice(0, 4).join('')}
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 text-[10px] mono-num text-stone-400 mt-1">
-              <span>${base.name.split(' ')[0]} · ilvl ${it.ilvl}</span>
-              ${(() => {
-                const reqCls = getItemAllowedClasses(it);
-                if (!reqCls) return '';
-                const curPri = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()) ? ChronicleRuntime.getActiveSlot().primaryMastery : 'storm_sorcery';
-                const okC = reqCls.includes(curPri);
-                return `<span class="${okC ? 'text-amber-300' : 'text-red-400 font-semibold'}">[仅限:${formatAllowedClassesLabel(reqCls, true)}]</span>`;
-              })()}
-              ${it._inLockbox && Game.inventoryTab === 'bag' ? '<span class="text-yellow-300 font-semibold">[★保险匣]</span>' : ''}
-              ${it.ethereal ? (it.ethBroken ? '<span class="text-red-400 font-bold">[无形破损]</span>' : `<span class="q-eth">[无形${isItemIndestructible(it) ? '·不灭' : ` ${it.ethDur ?? 36}/${it.ethMaxDur ?? 36}`}]</span>`) : ''}
-              ${it.sockets > 0 ? `<span class="text-stone-300">[${getUsedSocketCount(it)}/${it.sockets}孔]</span>` : ''}
-              ${it.legendaryPotential ? `<span class="q-fused font-bold">★${it.legendaryPotential}LP</span>` : ''}
-              ${it.forgingPotential !== undefined && !it.corrupted ? `<span class="text-amber-300">FP ${it.forgingPotential}</span>` : ''}
-              ${it.corrupted ? '<span class="q-corrupt font-bold">[已腐化]</span>' : ''}
+    }
+    const title = it.identified ? it.displayName : `未鉴定的 ${base.name}`;
+    const baseChips = summarizeTopAffixes(it, 3);
+    return `
+      <div data-select-uid="${it.uid}" class="item-select-btn cursor-pointer text-left p-2 rounded-lg border transition flex items-start gap-2.5 ${auraBorderForQuality(it, sel)}">
+        ${iconUri ? `<div class="w-9 h-9 rounded bg-black/75 border border-stone-700/80 flex items-center justify-center shrink-0 mt-0.5"><img src="${iconUri}" alt="" class="w-8 h-8 object-contain" style="${isPixelIcon ? 'image-rendering:pixelated;' : ''}" /></div>` : ''}
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it._isNewLoot ? '<span class="px-1 mr-1 rounded bg-yellow-500/20 border border-yellow-400 text-[9px] text-yellow-200 font-bold">✨新</span>' : ''}${title}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${!it.identified ? '<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">未鉴定</span>' : ''}
+              <button type="button" data-quick-lock="${it.uid}" class="px-1 py-0.2 rounded text-[11px] hover:bg-black/60 ${it.locked ? 'text-[#f3dc99]' : 'text-stone-600 hover:text-stone-300'}" title="${it.locked ? '已开启圣物锁（点击解锁）' : '点击一键上锁保护'}">${it.locked ? '🔒' : '🔓'}</button>
             </div>
           </div>
+          <div class="flex flex-wrap items-center gap-1 text-[10px] mono-num text-[#c7b89e] mt-0.5">
+            ${(hl?.matched ? hl.badges.map((b: string) => `<span class="px-1.5 py-0.1 rounded bg-[#36270e] border border-[#f2c45a] text-[#ffe59e] font-bold">${b}</span>`) : []).concat(baseChips.map((c: string) => `<span class="px-1.5 py-0.1 rounded bg-black/55 border border-stone-800">${c}</span>`)).slice(0, 4).join('')}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] mono-num text-stone-400 mt-1">
+            <span>${base.name.split(' ')[0]} · ilvl ${it.ilvl}</span>
+            ${renderDupBadgeHtml(it, false)}
+            ${(() => {
+              const reqCls = getItemAllowedClasses(it);
+              if (!reqCls) return '';
+              const curPri = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()) ? ChronicleRuntime.getActiveSlot().primaryMastery : 'storm_sorcery';
+              const okC = reqCls.includes(curPri);
+              return `<span class="${okC ? 'text-amber-300' : 'text-red-400 font-semibold'}">[仅限:${formatAllowedClassesLabel(reqCls, true)}]</span>`;
+            })()}
+            ${it._inLockbox && Game.inventoryTab === 'bag' ? '<span class="text-yellow-300 font-semibold">[★保险匣]</span>' : ''}
+            ${it.ethereal ? (it.ethBroken ? '<span class="text-red-400 font-bold">[无形破损]</span>' : `<span class="q-eth">[无形${isItemIndestructible(it) ? '·不灭' : ` ${it.ethDur ?? 36}/${it.ethMaxDur ?? 36}`}]</span>`) : ''}
+            ${it.sockets > 0 ? `<span class="text-stone-300">[${getUsedSocketCount(it)}/${it.sockets}孔]</span>` : ''}
+            ${it.legendaryPotential ? `<span class="q-fused font-bold">★${it.legendaryPotential}LP</span>` : ''}
+            ${it.forgingPotential !== undefined && !it.corrupted ? `<span class="text-amber-300">FP ${it.forgingPotential}</span>` : ''}
+            ${it.corrupted ? '<span class="q-corrupt font-bold">[已腐化]</span>' : ''}
+          </div>
         </div>
-      `;
-    }).join('');
+      </div>
+    `;
+  };
+
+  if (displayList.length === 0) {
+    grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-stone-500">${rawList.length === 0 ? '当前容器为空（战斗掉落将自动进入随身战利品包）' : '当前宝库分卷/词缀筛选下暂无命中藏品（可点「✦ 不限」或切换至「✨ 高亮浮现」模式）'}</div>`;
+  } else if (Game.invGroupHeaders !== false) {
+    const bucketOrder = ['weapon_main', 'offhand', 'armor_core', 'jewelry', 'other'];
+    const buckets = new Map<string, { title: string; items: any[] }>();
+    for (const it of displayList) {
+      const cat = getItemSlotCategoryMeta(it);
+      const b = buckets.get(cat.groupKey) || { title: cat.title, items: [] };
+      b.items.push(it);
+      buckets.set(cat.groupKey, b);
+    }
+    const sectionsHtml: string[] = [];
+    for (const gk of bucketOrder) {
+      const b = buckets.get(gk);
+      if (!b || b.items.length === 0) continue;
+      sectionsHtml.push(`<div class="inv-category-group-header col-span-full px-2.5 py-1 rounded bg-[#16120e] border border-[#3a2e21] flex items-center justify-between text-[11px] mono-num"><span class="gothic-title font-bold text-[#e6cf9e]">${b.title}</span><span class="text-[#a89880]">${b.items.length} 件</span></div>`);
+      for (const it of b.items) sectionsHtml.push(renderSingleInvCard(it));
+    }
+    grid.innerHTML = sectionsHtml.join('');
+  } else {
+    grid.innerHTML = displayList.map(it => renderSingleInvCard(it)).join('');
   }
 
   renderItemInspector();

@@ -9,6 +9,9 @@ export const Game: { equipped: Record<string, ItemEntity | null>; [key: string]:
   speedMult: 1, // 1x(40ms), 2x(20ms), 5x(8ms)
   playersCount: 1, // 1 | 3 | 5 | 8 (/players N 单机多人难度模拟)
   invSearchQuery: '',
+  invSortMode: 'slot_category', // 'tier_lp' | 'slot_category' | 'build_fit' | 'base_sockets' | 'ilvl_desc'
+  autoSortOnDeposit: true,
+  invGroupHeaders: true,
   timerId: null,
   activeTab: 'battle',
   inventoryTab: 'bag', // 'bag' | 'stash'

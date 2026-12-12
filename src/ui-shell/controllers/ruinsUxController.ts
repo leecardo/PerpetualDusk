@@ -18,7 +18,8 @@ import {
   Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime, extractBagToStash,
   calcRuneReqLevelForHost, carveKeystoneJewelWithShard, carveRandomJewelWithDust,
   corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
-  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels, salvageImperfectCustomJewels
+  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels, salvageImperfectCustomJewels,
+  INV_SORT_MODES, sortInventoryContainer, dedupeInferiorRelicsInContainer
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -785,30 +786,69 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         renderInventoryView();
       });
     }
+    const runActiveInventorySort = (toastOnDone = true) => {
+      const isBag = Game.inventoryTab === 'bag';
+      const container = isBag ? Game.bag : Game.stash;
+      const effMode = sortInventoryContainer(container, Game.invSortMode || 'slot_category', isBag);
+      if (isBag && typeof ChronicleRuntime !== 'undefined') {
+        ChronicleRuntime.rebalanceDualSatchel();
+      }
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        ChronicleRuntime.syncLedgerScopesAndSave();
+      }
+      SoundFx.socketClink();
+      if (toastOnDone) {
+        const modeMeta = INV_SORT_MODES.find(m => m.id === effMode) || INV_SORT_MODES[0];
+        showToast(`⇅ 已按【${modeMeta.label}】整理${isBag ? '随身行囊' : '永久大箱子'}并持久化保存！`, 'gold');
+      }
+      renderInventoryView();
+    };
+    const selSortMode = document.querySelector<HTMLSelectElement>('#selInventorySortMode');
+    if (selSortMode) {
+      selSortMode.addEventListener('change', e => {
+        Game.invSortMode = (e.target as HTMLSelectElement).value || 'slot_category';
+        runActiveInventorySort(true);
+      });
+    }
     const btnSortInv = document.getElementById('btnSortInventory');
     if (btnSortInv) {
-      btnSortInv.addEventListener('click', () => {
-        const container = Game.inventoryTab === 'bag' ? Game.bag : Game.stash;
-        const rankItem = (it) => {
-          let score = (it.locked ? 100000 : 0) + (it.ilvl || 1);
-          if (it.activeRunewordId || it.isLegendaryFused) score += 50000;
-          else if (it.quality === 'unique') score += 40000 + (it.legendaryPotential || 0) * 1500;
-          else if (it.quality === 'set') score += 32000;
-          else if (it.quality === 'crafted') score += 26000;
-          else if ((it.quality === 'normal' || it.quality === 'superior') && (it.sockets >= 2 || it.ethereal || it.quality === 'superior')) score += 18000 + (it.sockets || 0) * 500;
-          else if (it.quality === 'rare') score += 10000 + (it.forgingPotential || 0) * 50;
-          return score;
-        };
-        container.sort((a, b) => rankItem(b) - rankItem(a));
-        if (Game.inventoryTab === 'bag' && typeof ChronicleRuntime !== 'undefined') {
-          ChronicleRuntime.rebalanceDualSatchel();
-        }
+      btnSortInv.addEventListener('click', () => runActiveInventorySort(true));
+    }
+    const btnGrpHdr = document.getElementById('btnToggleInvGroupHeaders');
+    if (btnGrpHdr) {
+      btnGrpHdr.addEventListener('click', () => {
+        Game.invGroupHeaders = Game.invGroupHeaders === false;
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
-        SoundFx.socketClink();
-        showToast(`已按【🔒锁定 > 符语/传奇 > 暗金LP > 绿装 > 橙装 > 优质有孔底材 > 亮金FP】整理排序！`, 'gold');
         renderInventoryView();
+      });
+    }
+    const chkAutoSortDep = document.querySelector<HTMLInputElement>('#chkAutoSortOnDeposit');
+    if (chkAutoSortDep) {
+      chkAutoSortDep.addEventListener('change', e => {
+        Game.autoSortOnDeposit = (e.target as HTMLInputElement).checked;
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.syncLedgerScopesAndSave();
+        }
+        showToast(Game.autoSortOnDeposit ? '已开启【入库自动分类整理】：每次撤离/存入大箱子将自动归类排序' : '已关闭入库自动整理', 'info');
+      });
+    }
+    const btnDedupe = document.getElementById('btnDedupeInferiorRelics');
+    if (btnDedupe) {
+      btnDedupe.addEventListener('click', () => {
+        const targetTab = Game.inventoryTab === 'bag' ? 'bag' : 'stash';
+        const res = dedupeInferiorRelicsInContainer(targetTab);
+        if (res.salvagedCount === 0 && res.autoLockedBest === 0) {
+          showToast('当前容器内没有可去重的未锁同款重复暗金/绿装（已上锁、已镶嵌或传奇融合件均受保护）', 'info');
+          return;
+        }
+        SoundFx.socketClink();
+        const emberStr = res.emberGain > 0 ? ` · 永恒余烬 +${res.emberGain}` : '';
+        const lockStr = res.autoLockedBest > 0 ? `（已自动为 ${res.autoLockedBest} 件同款最佳开启🔒保护）` : '';
+        pushLog(`♻【圣物智能去重】拆解次级重复暗金/套装 ×${res.salvagedCount}${lockStr} → 金币 +${res.goldGain.toLocaleString()} · 粉尘 +${res.dustGain} · 碎块 +${res.shardGain}${emberStr}`, 'text-amber-300 font-bold');
+        showToast(`♻ 去重完成：拆解次级重复 ×${res.salvagedCount}${lockStr} → 粉尘+${res.dustGain} / 碎块+${res.shardGain}${emberStr}`, 'gold');
+        renderAll();
       });
     }
     const btnBulkSalv = document.getElementById('btnBulkSalvageUnlocked');

@@ -150,9 +150,13 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
               <button type="button" data-inv-filter="merc_grp" className="inv-flt-btn ruin-btn px-2 py-0.5" title="随从专用与当前契约随从可穿戴的武器/头盔/胸甲">随从装</button>
               <button type="button" data-inv-filter="socket_base" className="inv-flt-btn ruin-btn px-2 py-0.5">有孔底材</button>
               <button type="button" data-inv-filter="high_tier" className="inv-flt-btn ruin-btn px-2 py-0.5 text-[#d6be8a]">暗金/绿/符语</button>
+              <button type="button" data-inv-filter="duplicates" className="inv-flt-btn ruin-btn px-2 py-0.5 text-amber-200" title="仅显示当前容器内拥有 ≥2 件同款的暗金或套装装备，自动标注 ★同款最佳 与 同款次级">♻ 重复收藏</button>
             </div>
-            <div className="flex items-center gap-1.5">
-              <button id="btnBulkSalvageUnlocked" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]" title="一键分解当前列表内未上锁(🔒)的普通亮金/蓝装/无孔白板（自动跳过🔒已锁、暗金、绿装、手工橙装、符文之语、2格保险匣与≥3孔优质底材）">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button id="btnDedupeInferiorRelics" type="button" className="px-2 py-0.5 rounded border border-amber-700/70 bg-amber-950/75 hover:bg-amber-900/80 text-[11px] text-amber-200 font-semibold transition" title="自动为每组重复暗金/绿装中评分最高的第 1 名开启 🔒圣物锁，并一键拆解其余未上锁、未镶嵌、未融合的同款次级重复件（≥2LP重复暗金额外返还永恒余烬）">
+                ♻ 一键去重次级
+              </button>
+              <button id="btnBulkSalvageUnlocked" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]" title="一键分解当前列表内未上锁(🔒)的普通亮金/蓝装/无孔白板（自动跳过🔒已锁、暗金、绿装、手工橙装、符文之语、保险匣与≥2孔优质底材）">
                 一键分解未锁黄蓝白
               </button>
               <button id="btnOpenClearStashModal" type="button" className="px-2 py-0.5 rounded border border-red-800/70 bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-200 transition" title="打开二次确认弹窗，一键清空永久公共仓库中的全部闲置装备（默认保留🔒上锁装备并自动折算金币/粉尘/碎块）">
@@ -160,13 +164,27 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
               </button>
             </div>
           </div>
-          {/* 关键词实时检索与一键品质/LP/孔数排序条 */}
+          {/* v72 关键词实时检索 + 五维分类智能整理引擎 + 分区标题开关 + 入库自动整理 */}
           <div className="flex flex-wrap items-center gap-1.5 pb-1">
-            <input id="inpInventorySearch" type="text" placeholder="🔍 搜装备名 / 词缀(FCR/IAS/全抗/穿刺) / 4孔 / 无形 / LP..." className="flex-1 min-w-[180px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" />
+            <input id="inpInventorySearch" type="text" placeholder="🔍 搜装备名 / 词缀(FCR/IAS/全抗/穿刺) / 4孔 / 无形 / LP..." className="flex-1 min-w-[165px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" />
             <button id="btnClearInvSearch" type="button" className="ruin-btn px-2 py-1 text-[11px] text-stone-400" title="清空搜索词与词缀高亮">清空</button>
-            <button id="btnSortInventory" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="按 🔒已锁 > 符语/传奇 > 暗金(LP降序) > 绿装 > 橙装 > 有孔/无形底材 > 亮金(FP降序) 一键整理">
-              ⇅ 品质/LP一键整理
+            <select id="selInventorySortMode" className="px-2 py-1 rounded bg-[#14110e] border border-[#4a3c2a] text-[11px] text-[#ead7b7] focus:outline-none focus:border-[#c99e52]" title="选择背包与公共大箱子的智能整理规则">
+              <option value="slot_category">部位分类聚合 (武→盾→防→饰)</option>
+              <option value="tier_lp">品质与★LP潜能优先</option>
+              <option value="build_fit">当前流派契合度优先</option>
+              <option value="base_sockets">符语底材 &amp; 孔数优先</option>
+              <option value="ilvl_desc">物品等级 (iLvl) 降序</option>
+            </select>
+            <button id="btnSortInventory" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="按当前选定的智能排序模式立即整理当前容器并持久化顺序">
+              ⇅ 立即整理
             </button>
+            <button id="btnToggleInvGroupHeaders" type="button" className="ruin-btn px-2 py-1 text-[11px] mono-num text-amber-200" title="在列表/博物架中显示或隐藏「主手兵刃 / 副手护具 / 防具 / 首饰」分区标题栏">
+              ▤ 分区:开
+            </button>
+            <label className="flex items-center gap-1 text-[11px] text-[#cbb894] cursor-pointer px-1.5 py-0.5 rounded bg-[#14110d] border border-[#30271d]" title="开启后每次回城撤离或一键转入永久大箱子时，自动按所选整理模式归类排序大箱子">
+              <input id="chkAutoSortOnDeposit" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
+              <span>入库自动理</span>
+            </label>
           </div>
           {/* v38：六页大箱子核心词缀一键高亮/复合筛选条（支持多词缀叠加寻猎如 FCR+技能 / IAS+压碎CB，支持「高亮浮现」与「仅显命中」双模式） */}
           <div id="vaultAffixHighlightBar" className="p-1.5 mb-1.5 rounded bg-[#110e0c] border border-[#2d241c] flex flex-wrap items-center justify-between gap-1 text-[11px] mono-num"></div>

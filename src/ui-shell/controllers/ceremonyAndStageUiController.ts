@@ -792,8 +792,8 @@ export function attachStageAndChronicleUiExtensions(): void {
   },
 
   renderKeystonePreviewInModal() {
-    const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery').value;
-    const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery').value;
+    const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery')?.value || 'storm_sorcery';
+    const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery')?.value || 'horadric_arcanist';
     const box = document.getElementById('keystonePreviewBox');
     if (!box) return;
     if (pri === sec) {
@@ -982,12 +982,12 @@ export function attachStageAndChronicleUiExtensions(): void {
         if ((e.target as HTMLElement) === newSlotModalEl) newSlotModalEl.classList.add('hidden');
       });
     }
-    document.querySelector<HTMLSelectElement>('#selPrimaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
-    document.querySelector<HTMLSelectElement>('#selSecondaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
+    document.querySelector<HTMLSelectElement>('#selPrimaryMastery')?.addEventListener('change', () => this.renderKeystonePreviewInModal());
+    document.querySelector<HTMLSelectElement>('#selSecondaryMastery')?.addEventListener('change', () => this.renderKeystonePreviewInModal());
     document.getElementById('btnConfirmCreateSlot').addEventListener('click', () => {
-      const name = document.querySelector<HTMLInputElement>('#inpNewHeroName').value;
-      const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery').value;
-      const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery').value;
+      const name = document.querySelector<HTMLInputElement>('#inpNewHeroName')?.value || '';
+      const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery')?.value || 'storm_sorcery';
+      const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery')?.value || 'horadric_arcanist';
       const realm = document.querySelector<HTMLInputElement>('input[name="newSlotRealm"]:checked')?.value || 'softcore';
       const startMode = document.querySelector<HTMLInputElement>('input[name="newSlotStartMode"]:checked')?.value || 'lv88_endgame';
       if (this.createNewCharacterSlot(name, realm, pri, sec, startMode)) {
@@ -1000,7 +1000,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       closeTopHeaderDrawers();
       this.captureLiveGameIntoActiveSlot();
       this.renderArchiveModalBody();
-      document.querySelector<HTMLTextAreaElement>('#txtChronicleCode').value = this.exportArchiveString();
+      { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = this.exportArchiveString(); }
       document.getElementById('archiveManagerModal').classList.remove('hidden');
     });
     document.getElementById('btnCloseArchiveModal').addEventListener('click', () => {
@@ -1121,12 +1121,12 @@ export function attachStageAndChronicleUiExtensions(): void {
     }
     document.getElementById('btnExportChronicle').addEventListener('click', () => {
       const code = this.exportArchiveString();
-      document.querySelector<HTMLTextAreaElement>('#txtChronicleCode').value = code;
+      { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = code; }
       copyTextSafe(code);
       showToast('已生成带 CRC32 校验头的全库存档码并复制到剪贴板！', 'gold');
     });
     document.getElementById('btnImportChronicle').addEventListener('click', () => {
-      const raw = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode').value;
+      const raw = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode')?.value || '';
       this.importArchiveString(raw);
     });
   }
@@ -1522,9 +1522,9 @@ export function attachStageAndChronicleUiExtensions(): void {
       } else if ((e.target as HTMLElement).closest('#btnLarzukSocket')) {
         this.executeLarzukQuestSocket();
       } else if ((e.target as HTMLElement).closest('[data-craft-recipe]')) {
-        this.executeExtendedCraftRecipe((e.target as HTMLElement).closest('[data-craft-recipe]').getAttribute('data-craft-recipe'));
+        this.executeExtendedCraftRecipe((e.target as HTMLElement).closest('[data-craft-recipe]')?.getAttribute('data-craft-recipe'));
       } else if ((e.target as HTMLElement).closest('[data-equip-crafted-uid]')) {
-        const cUid = (e.target as HTMLElement).closest('[data-equip-crafted-uid]').getAttribute('data-equip-crafted-uid');
+        const cUid = (e.target as HTMLElement).closest('[data-equip-crafted-uid]')?.getAttribute('data-equip-crafted-uid');
         const found = cUid ? findItemAnywhere(cUid) : null;
         if (found && found.loc !== 'equipped') {
           const rawSlot = BASES[found.item.baseId]?.slot || 'amulet';
