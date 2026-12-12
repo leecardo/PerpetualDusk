@@ -92,15 +92,56 @@ export function copyTextSafe(str) {
 
 export const ProgressiveUiRuntime: any = {
   expertShowAll: false,
+  fontScale: 'comfort', // 'comfort' (PC默认舒适护眼大字) | 'large' (2K/4K超大清晰) | 'standard' (紧凑原版)
   _notifiedAltarSlotIds: new Set(),
 
   init() {
     try {
       this.expertShowAll = localStorage.getItem('pd_ui_expert_all_v46') === '1';
+      const savedFs = localStorage.getItem('pd_ui_font_scale_v70');
+      if (savedFs === 'standard' || savedFs === 'comfort' || savedFs === 'large') {
+        this.fontScale = savedFs;
+      } else {
+        this.fontScale = 'comfort';
+      }
     } catch (_e) {
       this.expertShowAll = false;
+      this.fontScale = 'comfort';
     }
+    this.applyFontScaleToDom();
     this.syncModeBtnText();
+  },
+
+  applyFontScaleToDom() {
+    const fs = this.fontScale || 'comfort';
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.setAttribute('data-ui-font-scale', fs);
+    }
+    const btn = typeof document !== 'undefined' ? document.getElementById('btnCycleFontScale') : null;
+    if (btn) {
+      const labelMap: Record<string, string> = { comfort: 'Aa 舒适', large: 'Aa 超大', standard: 'Aa 紧凑' };
+      btn.textContent = labelMap[fs] || 'Aa 舒适';
+    }
+  },
+
+  cycleFontScale() {
+    const order = ['comfort', 'large', 'standard'];
+    const idx = order.indexOf(this.fontScale || 'comfort');
+    this.fontScale = order[(idx + 1) % order.length];
+    try {
+      localStorage.setItem('pd_ui_font_scale_v70', this.fontScale);
+    } catch (_e) {}
+    this.applyFontScaleToDom();
+    if (typeof StageBridge !== 'undefined') {
+      StageBridge.resizeCanvas();
+      StageBridge.renderHero8BitPaperDollCanvases();
+    }
+    const descMap: Record<string, string> = {
+      comfort: '已切换至【舒适护眼大字（PC默认）】：无衬线清晰正文 + 14.5px 词缀与高对比羊皮纸色阶',
+      large: '已切换至【超大清晰护眼字号】：16px 词缀与宽屏展厅比例，适合 2K/4K 显示器长时间挂机检视',
+      standard: '已切换至【紧凑标准字号】：高信息密度紧凑排版'
+    };
+    showToast(descMap[this.fontScale] || descMap.comfort, 'info');
   },
 
   toggleMode() {

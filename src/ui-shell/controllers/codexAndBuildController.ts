@@ -205,6 +205,45 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       `;
     }
 
+    // v70 布局方案 B：渲染角色页 8-Bit 先驱全身神龛与神装异象芯片
+    if (typeof StageBridge !== 'undefined' && typeof StageBridge.renderHero8BitPaperDollCanvases === 'function') {
+      const pdProf = StageBridge.renderHero8BitPaperDollCanvases() || StageBridge.computeHero8BitPaperDollProfile();
+      const animBtn = document.getElementById('btnToggle8BitPaperDollAnim');
+      if (animBtn) {
+        animBtn.textContent = StageBridge.paperDoll8BitAnimEnabled === false ? '⏸ 动效: 停' : '✨ 动效: 开';
+      }
+      const metaEl = document.getElementById('charHero8BitMetaBox');
+      if (metaEl && pdProf) {
+        metaEl.innerHTML = `
+          <div class="p-2 rounded bg-[#110f0c] border border-[#30271d] space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">当前形态</span>
+              <span class="text-amber-200 font-bold">${pdProf.formLabel} (${pdProf.activeSetNum})</span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">兵刃握持</span>
+              <span class="text-emerald-300 font-semibold">${pdProf.gripLabel}</span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">披甲外观</span>
+              <span class="text-[#e8d6b3]">${pdProf.armorThemeLabel}</span>
+            </div>
+          </div>
+        `;
+      }
+      const chipsEl = document.getElementById('charHero8BitFxChips');
+      if (chipsEl && pdProf) {
+        if (pdProf.activeRelicFx && pdProf.activeRelicFx.length > 0) {
+          chipsEl.innerHTML = pdProf.activeRelicFx.map((fx: any) => {
+            const isHl = StageBridge.highlightedRelicFxId === fx.id;
+            return `<button type="button" data-relic-fx-id="${fx.id}" class="px-2 py-0.5 rounded border text-[11px] font-semibold transition ${fx.badgeCls} ${isHl ? 'ring-2 ring-amber-300 scale-[1.02]' : 'hover:brightness-110'}" title="${fx.desc}">${fx.name}</button>`;
+          }).join('');
+        } else {
+          chipsEl.innerHTML = `<span class="text-[11px] text-[#9f917d] bg-[#14110e] border border-[#2d251d] rounded px-2 py-1">尚未激活核心神装光效 · 穿戴◆T1转伤专武 / ★T0圣物 / 凑齐2+3华戒双满套即可点亮专属像素光翼与法阵！</span>`;
+        }
+      }
+    }
+
     const strTot = st.total_strength || (25 + b.str);
     const dexTot = st.total_dexterity || (25 + b.dex);
     const vitTot = st.total_vitality || (30 + b.vit);
@@ -953,7 +992,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         },
         {
           range: [36, 70],
-          title: '阶段二：噩梦难度成型 (Lv.36 ~ Lv.70 · -40%全抗) · 双精神 + 四章随从协同',
+          title: '阶段二：噩梦难度成型 (Lv.38 ~ Lv.70 · -50%全抗) · 双精神 + 四章随从协同',
           zones: '噩梦难度 D1~D15（最高掉 21# 普尔 · D15 讨伐巴尔解锁地狱终局）',
           goal: '用方块 1d6 打孔做出【精神剑 (7#+10#+9#+11#)】；按流派签约 A1游侠(眼光弓/内视暴击)、A2米山、A3铁狼(召唤附魔/寒冰圣铠)或 A5蛮卫(嘲讽减伤/血誓)，并可将主角多余暗金头甲直接「授予随从穿戴」！'
         },

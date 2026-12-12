@@ -601,6 +601,56 @@ export function bindAllEvents() {
     });
   }
 
+  // v70 PC 护眼三档字号一键切换按钮
+  const btnFontScale = document.getElementById('btnCycleFontScale');
+  if (btnFontScale) {
+    btnFontScale.addEventListener('click', () => {
+      if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.cycleFontScale();
+    });
+  }
+
+  // v70 8-Bit 纸娃娃神装异象动效开关与悬停/点击单独聚光预览（角色神龛 + 行囊穿戴栏双处委托）
+  const btnPdAnim = document.getElementById('btnToggle8BitPaperDollAnim');
+  if (btnPdAnim) {
+    btnPdAnim.addEventListener('click', () => {
+      StageBridge.paperDoll8BitAnimEnabled = StageBridge.paperDoll8BitAnimEnabled === false;
+      btnPdAnim.textContent = StageBridge.paperDoll8BitAnimEnabled ? '✨ 动效: 开' : '⏸ 动效: 停';
+      StageBridge.renderHero8BitPaperDollCanvases();
+    });
+  }
+  const bindRelicFxChipPreview = (containerId: string) => {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    box.addEventListener('mouseover', (e: any) => {
+      const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-relic-fx-id]') : null;
+      if (chip) {
+        const fxId = chip.getAttribute('data-relic-fx-id') || '';
+        if (StageBridge.highlightedRelicFxId !== fxId) {
+          StageBridge.highlightedRelicFxId = fxId;
+          StageBridge.renderHero8BitPaperDollCanvases();
+        }
+      }
+    });
+    box.addEventListener('mouseleave', () => {
+      if (StageBridge.highlightedRelicFxId) {
+        StageBridge.highlightedRelicFxId = '';
+        StageBridge.renderHero8BitPaperDollCanvases();
+      }
+    });
+    box.addEventListener('click', (e: any) => {
+      const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-relic-fx-id]') : null;
+      if (chip) {
+        const fxId = chip.getAttribute('data-relic-fx-id') || '';
+        StageBridge.highlightedRelicFxId = (StageBridge.highlightedRelicFxId === fxId) ? '' : fxId;
+        StageBridge.renderHero8BitPaperDollCanvases();
+        if (Game.activeTab === 'character') SanctuaryBuildAndCodex.renderCharacterSheetView();
+        else if (Game.activeTab === 'inventory') renderInventoryView();
+      }
+    });
+  };
+  bindRelicFxChipPreview('charHero8BitFxChips');
+  bindRelicFxChipPreview('invHero8BitFxChips');
+
   // v48：主战场随从胶囊展开抽屉 + 行囊随从快切委托
   const btnCompactMerc = document.getElementById('compactMercHpPill');
   if (btnCompactMerc) {

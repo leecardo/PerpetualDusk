@@ -200,7 +200,7 @@ export const MonsterEcologyRuntime: any = {
     return false;
   },
 
-  buildActWaveEnemies(curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct) {
+  buildActWaveEnemies(curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct, depthDmgScale = 1.0) {
     const pool = this.BESTIARY[curAct] || this.BESTIARY[5];
     const seedIdx = Math.abs((node.depth || 1) * 7 + (Game.currentNodeIndex || 0) * 3 + (Game.combat?.tick || 0)) % pool.length;
     // 确保每波由 3 类互补战术职责构成（前锋/疫毒 + 远程弓手/法系 + 咒术巫师/精锐）
@@ -221,8 +221,8 @@ export const MonsterEcologyRuntime: any = {
       const hp = Math.max(isEliteUnit ? 680 : 260, Math.round(baseHp * (spec.hpM || 1) * depthHpScale * diffSpec.hpMult * ppHpMult));
       const baseMin = isEliteUnit ? 162 : 92;
       const baseMax = isEliteUnit ? 286 : 162;
-      const minD = Math.max(9, Math.round(baseMin * (spec.dmgM || 1) * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
-      const maxD = Math.max(16, Math.round(baseMax * (spec.dmgM || 1) * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
+      const minD = Math.max(9, Math.round(baseMin * (spec.dmgM || 1) * depthDmgScale * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
+      const maxD = Math.max(16, Math.round(baseMax * (spec.dmgM || 1) * depthDmgScale * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
       const rBase = isEliteUnit
         ? (node.type === 'elite' ? diffSpec.eliteLightRes + 6 : diffSpec.eliteLightRes - 6)
         : Math.max(8, diffSpec.eliteLightRes - 32);
@@ -377,13 +377,17 @@ export function spawnWaveForCurrentNode(customPhantom = null) {
   };
   const curAct = node.act || 5;
   const nodeDepth = Math.max(1, Math.min(15, node.depth || (curAct * 3)));
-  const depthHpScale = 0.55 + (nodeDepth / 15) * 0.85;
+  // v70 陡峭化章节纵深血量与攻击梯度 + 守关魔神装备检验门槛，激活前中期低中号符语、亮金与手工过渡装价值
+  const depthHpScale = 0.52 + Math.pow(nodeDepth / 15, 1.18) * 1.18;
+  const depthDmgScale = 0.76 + (nodeDepth / 15) * 0.58;
+  const bossHpGearCheck = 1.22;
+  const bossDmgGearCheck = 1.14;
   const bossBaseName = actBossMap[curAct] || '毁灭之王·巴尔';
   const bossAtkElemMap = { 1: 'poison', 2: 'cold', 3: 'light', 4: 'fire', 5: 'cold' };
   if (node.type === 'boss') {
-    const bHp = Math.max(2600, Math.round(240000 * depthHpScale * diffSpec.hpMult * ppHpMult));
-    const bMin = Math.max(24, Math.round(210 * diffSpec.dmgMult * ppDmgMult));
-    const bMax = Math.max(42, Math.round(360 * diffSpec.dmgMult * ppDmgMult));
+    const bHp = Math.max(3200, Math.round(240000 * depthHpScale * bossHpGearCheck * diffSpec.hpMult * ppHpMult));
+    const bMin = Math.max(28, Math.round(210 * depthDmgScale * bossDmgGearCheck * diffSpec.dmgMult * ppDmgMult));
+    const bMax = Math.max(48, Math.round(360 * depthDmgScale * bossDmgGearCheck * diffSpec.dmgMult * ppDmgMult));
     const bPhys = diffSpec.id === 'hell' ? 50 : (diffSpec.id === 'nightmare' ? 30 : 15);
     const bElemBase = diffSpec.id === 'hell' ? 75 : (diffSpec.id === 'nightmare' ? 50 : 25);
     Game.combat.enemies = [
@@ -432,18 +436,19 @@ export function spawnWaveForCurrentNode(customPhantom = null) {
     ];
   } else {
     Game.combat.enemies = MonsterEcologyRuntime.buildActWaveEnemies(
-      curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct
+      curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct, depthDmgScale
     );
   }
-  // 普通难度前期 (Lv.1 ~ Lv.28) 新手村平滑过渡，保证 Lv.1 白手起家在 D1~D5 顺畅打宝升级
+  // v70 普通难度分幕平滑与抗越级硬门槛：D1~D2 保护 Lv.1 白手开荒体验，Act 2(D4+) 起强制锁定章节下限，禁止低级白板裸奔速通！
   const activeSl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-  if (diffSpec.id === 'normal' && activeSl && (activeSl.level || 1) < 28) {
+  if (diffSpec.id === 'normal' && activeSl && (activeSl.level || 1) < 26 && nodeDepth < 10) {
     const clvl = Math.max(1, activeSl.level || 1);
-    const earlyScale = 0.22 + (clvl / 28) * 0.78;
+    const actMinFloor = nodeDepth <= 2 ? 0.22 : (nodeDepth === 3 ? 0.42 : (nodeDepth <= 6 ? 0.62 : 0.82));
+    const earlyScale = Math.max(actMinFloor, Math.min(1.0, 0.20 + (clvl / 26) * 0.80));
     for (const em of Game.combat.enemies) {
-      em.maxHp = Math.max(135, Math.round(em.maxHp * earlyScale));
+      em.maxHp = Math.max(165, Math.round(em.maxHp * earlyScale));
       em.hp = em.maxHp;
-      em.atkDmg = [Math.max(6, Math.round(em.atkDmg[0] * earlyScale)), Math.max(12, Math.round(em.atkDmg[1] * earlyScale))];
+      em.atkDmg = [Math.max(7, Math.round(em.atkDmg[0] * earlyScale)), Math.max(14, Math.round(em.atkDmg[1] * earlyScale))];
     }
   }
 

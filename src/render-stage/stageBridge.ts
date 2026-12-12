@@ -7,7 +7,8 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, HORADRIC_JEWELS,
-  MASTERY_DEFS, MERC_ARCHETYPES, getDualClassTitle
+  MASTERY_DEFS, MERC_ARCHETYPES, getDualClassTitle,
+  CLAW_BASE_IDS, HAND_XBOW_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand
 } from '../core-sim/data';
 import { Game } from '../core-sim/state';
 import { nowMonotonicMs, switchMainTab, renderAll, renderInventoryView, renderBattleDynamic, renderCombatLogs, renderGambitAndAtlasView, showToast, getUiHooks } from '../core-sim/ports';
@@ -15,7 +16,7 @@ import {
   getActiveMasteryKit, getActiveDoctrineCode, getHeroAggregatedStats,
   getMercAggregatedStats, getActiveMercSpec, getActiveDifficultySpec,
   findItemAnywhere, calcEnemyEffectiveLightRes, getActiveMasteryKey,
-  BuildSynergyCore, uid
+  BuildSynergyCore, Stage6Runtime, uid
 } from '../core-sim';
 import { ChronicleRuntime } from '../core-sim/combat/chronicleKernel';
 import { MonsterEcologyRuntime, Stage7Runtime } from '../core-sim/combat/monsterEcology';
@@ -1836,8 +1837,23 @@ export const RealStageBridge: any = {
     this.resizeCanvas();
     this.renderLoop();
   },
+  paperDoll8BitAnimEnabled: true,
+  highlightedRelicFxId: '',
+  _lastPaperDoll8BitMs: 0,
+  _paperDollFrameTick: 0,
+
   renderLoop(rafTs) {
     this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
+    const checkNowMs = (typeof rafTs === 'number' && rafTs > 0) ? rafTs : nowMonotonicMs();
+    if (Game.activeTab === 'character' || Game.activeTab === 'inventory') {
+      const campModalChk = document.getElementById('campfireHallModal');
+      const campOpen = campModalChk && !campModalChk.classList.contains('hidden');
+      if (!campOpen && this.paperDoll8BitAnimEnabled !== false && (checkNowMs - (this._lastPaperDoll8BitMs || 0)) >= 160) {
+        this._lastPaperDoll8BitMs = checkNowMs;
+        this._paperDollFrameTick = ((this._paperDollFrameTick || 0) + 1) % 240;
+        this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
+      }
+    }
     if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
     // 篝火选人大厅全屏遮罩开启时暂停底层战场重绘，避免双画布同帧争抢 GPU
     const campModal = document.getElementById('campfireHallModal');
@@ -5167,6 +5183,578 @@ export const RealStageBridge: any = {
     if (this._cultColorCache.size > 256) this._cultColorCache.clear();
     this._cultColorCache.set(key, res);
     return res;
+  },
+
+  // =========================================================================
+  // v70 布局方案 B：角色神龛 (#charHero8BitShrineCanvas) + 行囊纸娃娃 (#invHero8BitPaperDollCanvas)
+  // 三层 8-Bit 动态全身像与核心构建神装专属像素特效同步渲染引擎
+  // =========================================================================
+  computeHero8BitPaperDollProfile() {
+    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? ChronicleRuntime.getActiveSlot()
+      : null;
+    const pri = sl ? (sl.primaryMastery || 'storm_sorcery') : getActiveMasteryKey();
+    const sec = sl ? (sl.secondaryMastery || 'horadric_arcanist') : 'horadric_arcanist';
+    const doc = getActiveDoctrineCode();
+    const st = getHeroAggregatedStats();
+    const eq = Game.equipped || {};
+    const mainW = eq.weapon || null;
+    const offW = eq.shield || null;
+    const helm = eq.helm || null;
+    const armor = eq.armor || null;
+    const ring1 = eq.ring || null;
+    const ring2 = eq.ring_2 || null;
+
+    // 1. 解析第 1 层基底 8-Bit 像素角色立绘键值（含狂狼/巨熊/标枪女武神/双手狂战/热诚圣剑特化像素立绘）
+    let spriteKey = pri;
+    let formLabel = (MASTERY_DEFS[pri] ? MASTERY_DEFS[pri].name : '先驱');
+    if (pri === 'primal_druid' && doc === 'B') {
+      const b = sl && sl.build ? sl.build : null;
+      const isBear = b && b.priSkills && (b.priSkills.light_bolt || 0) > (b.priSkills.chain_light || 0);
+      spriteKey = isBear ? 'druid_werebear' : 'druid_werewolf';
+      formLabel = isBear ? '荒野巨熊形态' : '狂怒狼人形态';
+    } else if (pri === 'valkyrie_ranger' && doc === 'B') {
+      spriteKey = 'valkyrie_javazon';
+      formLabel = '雷霆标枪女武神';
+    } else if (pri === 'zealot_penitent' && doc === 'B') {
+      spriteKey = 'zealot_berserker_2h';
+      formLabel = '双手重武苦修狂战';
+    } else if (pri === 'holy_crusader' && doc === 'B') {
+      spriteKey = 'crusader_zeal_sword';
+      formLabel = '热诚圣剑裁决官';
+    }
+
+    // 2. 解析第 2 层模块化主副手 12 类真实握持剪影
+    const mBase = mainW ? BASES[mainW.baseId] : null;
+    const oBase = offW ? BASES[offW.baseId] : null;
+    let gripId = 'unarmed';
+    let gripLabel = '赤手空拳 · 待佩兵刃';
+    if (mainW) {
+      const mBid = mainW.baseId || '';
+      const oBid = offW ? (offW.baseId || '') : '';
+      if (CLAW_BASE_IDS.includes(mBid)) {
+        gripId = (offW && CLAW_BASE_IDS.includes(oBid)) ? 'dual_claw' : 'single_claw';
+        gripLabel = gripId === 'dual_claw' ? '双持暗影刃爪' : '单持暗影刃爪';
+      } else if (HAND_XBOW_BASE_IDS.includes(mBid)) {
+        gripId = (offW && HAND_XBOW_BASE_IDS.includes(oBid)) ? 'dual_xbow' : 'single_xbow';
+        gripLabel = gripId === 'dual_xbow' ? '双持净罪手弩' : '单持审判手弩';
+      } else if (isItemBowQuiverOnly(mainW)) {
+        const isHeavyXbow = mBid === 'repeater_xbow';
+        const hasQuiv = offW && isItemQuiverOffhand(offW);
+        gripId = isHeavyXbow ? 'heavy_xbow' : 'bow_quiver';
+        gripLabel = isHeavyXbow
+          ? (hasQuiv ? '连发重弩 + 裂隙箭袋' : '双手连发重弩')
+          : (hasQuiv ? '神弓 + 背负箭袋' : '双手长弓 (缺箭袋)');
+      } else if (isItemTwoHandedNoOffhand(mainW, pri)) {
+        const isPole = mBid === 'primal_thunder_halberd' || Boolean(mBase && (mBase.subType === 'polearm' || mBase.subType === 'spear'));
+        gripId = isPole ? 'two_hand_pole' : 'two_hand_staff_sword';
+        gripLabel = isPole ? '双手太古战戟 · 独占双槽' : '双手长杖/重剑 · 独占双槽';
+      } else if (offW && oBase && oBase.slot === 'weapon') {
+        gripId = 'dual_blade';
+        gripLabel = '双持左右开弓兵刃';
+      } else if (mBid.includes('jav') || (mBase && mBase.subType === 'javelin')) {
+        gripId = 'jav_shield';
+        gripLabel = offW ? '雷霆标枪 + 圣盾' : '单持投掷标枪';
+      } else if (mBid.includes('wand') || (mBase && mBase.subType === 'wand') || ['shrunken_head', 'cantor_trophy', 'construct_core_shield'].includes(oBid)) {
+        gripId = 'wand_trophy';
+        gripLabel = offW ? '死灵骨杖 + 魂匣盾' : '单持死灵骨杖';
+      } else if (mBase && (mBase.subType === 'orb' || mBase.subType === 'staff')) {
+        gripId = 'orb_caster';
+        gripLabel = offW ? '元素法球 + 符文盾' : '元素秘法球';
+      } else if (mBid === 'colossus_blade' && !offW) {
+        gripId = 'two_hand_greatsword';
+        gripLabel = '巨神重剑 · 双手握持';
+      } else {
+        gripId = offW ? 'mace_palshield' : 'single_blade';
+        gripLabel = offW ? '单手兵刃 + 战盾壁垒' : '单手近战兵刃';
+      }
+    } else if (offW) {
+      gripId = isItemQuiverOffhand(offW) ? 'quiver_only' : 'shield_only';
+      gripLabel = isItemQuiverOffhand(offW) ? '仅背负箭袋' : '仅持副手盾牌';
+    }
+
+    // 3. 解析胸甲与头冠像素配色方案
+    let armorThemeLabel = '粗布猎魔行装';
+    let armorTint = '#6b5b47';
+    let helmTint = '#8c7a62';
+    if (armor) {
+      if (armor.uniqueId === 'uniq_tyrael') { armorThemeLabel = '泰瑞尔神圣天蓝铠'; armorTint = '#38bdf8'; }
+      else if (armor.setItemId === 'set_tal_armor') { armorThemeLabel = '塔·拉夏紫金漆甲'; armorTint = '#a855f7'; }
+      else if (armor.setItemId === 'set_ik_armor') { armorThemeLabel = '不朽之王黑曜金甲'; armorTint = '#eab308'; }
+      else if (armor.setItemId === 'set_trang_armor') { armorThemeLabel = '塔格奥赤血骨铠'; armorTint = '#ef4444'; }
+      else if (armor.setItemId === 'set_gris_armor') { armorThemeLabel = '格瑞斯华尔德圣白铠'; armorTint = '#f8fafc'; }
+      else if (armor.setItemId === 'set_nat_armor') { armorThemeLabel = '娜塔亚暗影翠鳞甲'; armorTint = '#10b981'; }
+      else if (armor.setItemId === 'set_kulle_robe') { armorThemeLabel = '佐敦·库勒星界法袍'; armorTint = '#818cf8'; }
+      else if (armor.activeRunewordId === 'rw_enigma') { armorThemeLabel = '谜团·虚空符文法铠'; armorTint = '#c084fc'; }
+      else if (armor.activeRunewordId === 'rw_fortitude' || armor.activeRunewordId === 'rw_chains_of_honor') { armorThemeLabel = '高阶符语圣铠'; armorTint = '#f59e0b'; }
+      else if (armor.activeRunewordId) { armorThemeLabel = '符文之语战甲'; armorTint = '#d97706'; }
+      else if (armor.quality === 'unique') { armorThemeLabel = '暗金传世胸甲'; armorTint = '#cbb474'; }
+      else if (armor.quality === 'set') { armorThemeLabel = '绿装契约战甲'; armorTint = '#22c55e'; }
+      else if (armor.quality === 'crafted') { armorThemeLabel = '赫拉迪姆手工橙甲'; armorTint = '#fb923c'; }
+      else if (armor.quality === 'rare') { armorThemeLabel = '亮金铭文胸甲'; armorTint = '#facc15'; }
+    }
+    if (helm) {
+      if (helm.uniqueId === 'uniq_shako') helmTint = '#22c55e';
+      else if (helm.uniqueId === 'uniq_griffon') helmTint = '#fde047';
+      else if (helm.uniqueId === 'uniq_coa' || helm.uniqueId === 'uniq_wt3_tragoul_crown') helmTint = '#f59e0b';
+      else if (helm.quality === 'set') helmTint = '#34d399';
+      else if (helm.quality === 'unique' || helm.activeRunewordId) helmTint = '#eab308';
+    }
+
+    // 4. 检测第 3 层「核心神装与毕业里程碑」专属 8-Bit 像素特效列表（四大视觉分层互不遮挡）
+    const allEquipped = [mainW, offW, helm, armor, eq.amulet, ring1, ring2, eq.belt_eq, eq.gloves, eq.boots].filter(Boolean);
+    const hasUniq = (uidKey: string) => allEquipped.some(it => it.uniqueId === uidKey);
+    const hasSet = (sidKey: string) => allEquipped.some(it => it.setItemId === sidKey);
+    const hasRw = (rwKey: string) => allEquipped.some(it => it.activeRunewordId === rwKey);
+    const mercW = eq.merc_weapon || null;
+    const placedCharms = (typeof Stage6Runtime !== 'undefined' && Array.isArray(Stage6Runtime.placedCharms))
+      ? Stage6Runtime.placedCharms
+      : [];
+    const hasCharmGroup = (grp: string) => placedCharms.some(c => (c.charm && c.charm.uniqueGroup === grp) || c.uniqueGroup === grp);
+
+    const activeRelicFx: Array<{ id: string; slotGroup: string; name: string; badgeCls: string; hex: string; elemMode?: string; desc: string }> = [];
+
+    // 槽位 A：背部像素光翼槽（泰瑞尔大天使圣翼 / 绝望III马萨伊尔死神夺魂冥翼）
+    if (hasUniq('uniq_tyrael')) {
+      activeRelicFx.push({
+        id: 'fx_tyrael_wings',
+        slotGroup: '背部光翼',
+        name: '★泰瑞尔圣光羽翼',
+        badgeCls: 'bg-sky-950/90 border-sky-400 text-sky-200',
+        hex: '#38bdf8',
+        desc: 'T0 太古圣物【泰瑞尔的力量】：肩后舒展 6 道 8-Bit 冰蓝大天使光触羽翼'
+      });
+    }
+    if (hasUniq('uniq_wt3_reaper_blade') || hasUniq('uniq_wt3_tragoul_crown') || hasUniq('uniq_wt3_nephalem_ring') || hasCharmGroup('reaper')) {
+      activeRelicFx.push({
+        id: 'fx_reaper_wings',
+        slotGroup: '背部冥翼',
+        name: '💀死神夺魂冥翼',
+        badgeCls: 'bg-indigo-950/90 border-cyan-400 text-cyan-200',
+        hex: '#22d3ee',
+        desc: '绝望III巅峰马萨伊尔限定圣物：肩后展开幽青紫夺魂骨翼与漂浮魂火'
+      });
+    }
+
+    // 槽位 B：脚底石座圣坛槽（2+3+皇家华戒双满套 / 5件职业全套）
+    if (st.hasFullSetAura) {
+      const hasRorg = hasUniq('uniq_royal_grandeur');
+      activeRelicFx.push({
+        id: 'fx_dual_full_set',
+        slotGroup: '脚底圣坛',
+        name: hasRorg ? '👑2+3华戒双满套圣环' : '👑职业全套金翠共鸣',
+        badgeCls: 'bg-emerald-950/90 border-amber-400 text-amber-200',
+        hex: '#fbbf24',
+        desc: `${st.activeSetSummary || '套装满阶共鸣'}：石座旋转金翠双层符文光环，头顶悬浮皇家金冠像素印记`
+      });
+    }
+
+    // 槽位 C：周身雷冕与破免方环槽（格利风之眼 / 无限信念光环）
+    if (hasUniq('uniq_griffon') || hasRw('rw_infinity') || (mercW && mercW.activeRunewordId === 'rw_infinity')) {
+      activeRelicFx.push({
+        id: 'fx_griffon_infinity',
+        slotGroup: '雷冕法阵',
+        name: '⚡格利风·信念破免环',
+        badgeCls: 'bg-amber-950/90 border-emerald-400 text-emerald-200',
+        hex: '#34d399',
+        desc: '格利风之眼 / 无限信念光环：头冠跳跃 8-Bit 金蓝电弧，石座脉冲翠绿破免信念像素方环'
+      });
+    }
+
+    // 槽位 D：武器刀锋元素附魔流光槽（跨系 100% 转伤专武与 T0 圣杯主武）
+    let wepElemMode = '';
+    let wepFxTitle = '';
+    if (hasUniq('uniq_chillstrife_blade') || hasSet('set_inf_blade') || hasUniq('uniq_deaths_fathom') || hasUniq('uniq_azurewrath_sanctuary')) {
+      wepElemMode = 'cold'; wepFxTitle = '❄极寒霜刃晶尘';
+    } else if (hasUniq('uniq_venomlash_talon') || hasUniq('uniq_deaths_web')) {
+      wepElemMode = 'poison'; wepFxTitle = '☣剧毒蚀骨毒泡';
+    } else if (hasUniq('uniq_oathfire_greatsword') || hasRw('rw_phoenix') || hasRw('rw_hand_of_justice')) {
+      wepElemMode = 'fire'; wepFxTitle = '🔥炎誓熔火余烬';
+    } else if (hasUniq('uniq_ultos_stormmaul') || hasSet('set_warder_halberd') || hasUniq('uniq_titans_revenge') || hasRw('rw_crescent_moon')) {
+      wepElemMode = 'light'; wepFxTitle = '⚡原初雷霆电芒';
+    } else if (hasUniq('uniq_dagallon_purifier') || hasSet('set_purifier_xbow1') || hasUniq('uniq_bloodsigil_codex') || hasUniq('uniq_windforce') || hasUniq('uniq_doom_repeater')) {
+      wepElemMode = 'arcane'; wepFxTitle = '✦圣焰秘仪流光';
+    } else if (hasRw('rw_grief') || hasRw('rw_breath_of_the_dying') || hasRw('rw_last_wish')) {
+      wepElemMode = 'grief'; wepFxTitle = '⚔悔恨翠焰锋芒';
+    }
+    if (wepElemMode) {
+      const colMap: Record<string, string> = { cold: '#7dd3fc', poison: '#4ade80', fire: '#fb923c', light: '#fde047', arcane: '#e879f9', grief: '#34d399' };
+      activeRelicFx.push({
+        id: 'fx_elem_conversion_weapon',
+        slotGroup: '兵刃流光',
+        name: wepFxTitle,
+        badgeCls: 'bg-stone-900/95 border-amber-500/70 text-amber-100',
+        hex: colMap[wepElemMode] || '#fde047',
+        elemMode: wepElemMode,
+        desc: '核心专武 / 跨系转伤引擎：兵刃像素锋芒实时滴落对应元素晶粒与能量流光'
+      });
+    }
+
+    // 槽位 E：虚空相位与环绕浮游物槽（谜团折跃残像 / 荆棘铁壁 RATA 小盾 / 马赛克武学三球 / 火炬+毁灭双圣火）
+    if (hasRw('rw_enigma')) {
+      activeRelicFx.push({
+        id: 'fx_enigma_phase',
+        slotGroup: '虚空折跃',
+        name: '🔮谜团相位残像',
+        badgeCls: 'bg-purple-950/90 border-purple-400 text-purple-200',
+        hex: '#c084fc',
+        desc: '传世符语【谜团 (Enigma)】：身畔周期性闪烁紫影折跃残像与乔·伊司·贝符文微粒'
+      });
+    }
+    if (hasUniq('uniq_thornwall_bastion') || hasSet('set_warlord_shield') || hasSet('set_warlord_gloves')) {
+      activeRelicFx.push({
+        id: 'fx_rata_orbit',
+        slotGroup: '环绕圣盾',
+        name: '🛡RATA荆棘浮游盾',
+        badgeCls: 'bg-yellow-950/90 border-yellow-400 text-yellow-200',
+        hex: '#facc15',
+        desc: '铁壁战领 RATA 反伤流核心：周身环绕两枚 8-Bit 金色荆棘小圣盾'
+      });
+    } else if (hasRw('rw_mosaic') || (pri === 'shadow_assassin' && (hasSet('set_nat_claw') || gripId === 'dual_claw'))) {
+      activeRelicFx.push({
+        id: 'fx_mosaic_orbs',
+        slotGroup: '武学聚气',
+        name: '☯三球武学星环',
+        badgeCls: 'bg-fuchsia-950/90 border-pink-400 text-pink-200',
+        hex: '#f472b6',
+        desc: '马赛克 / 双爪武学刺客核心：周身环绕冰、火、电三枚 8-Bit 像素聚气星辰'
+      });
+    }
+    if (hasCharmGroup('anni') && hasCharmGroup('torch')) {
+      activeRelicFx.push({
+        id: 'fx_anni_torch_trinity',
+        slotGroup: '双圣火坛',
+        name: '🔥毁灭·火炬双圣火',
+        badgeCls: 'bg-red-950/90 border-orange-400 text-orange-200',
+        hex: '#f97316',
+        desc: '10×4 矩阵同时激活【毁灭】与【地狱火炬】：神龛石座左右燃起不灭红门圣火盆'
+      });
+    }
+
+    return {
+      heroName: sl ? sl.heroName : '尚未创建角色',
+      level: sl ? (sl.level || 1) : 1,
+      pri,
+      sec,
+      doc,
+      spriteKey,
+      formLabel,
+      gripId,
+      gripLabel,
+      activeSetNum: Game.activeWeaponSet === 2 ? 'II 套副战' : 'I 套主战',
+      armorThemeLabel,
+      armorTint,
+      helmTint,
+      hasHelm: Boolean(helm),
+      hasArmor: Boolean(armor),
+      activeRelicFx
+    };
+  },
+
+  drawHero8BitPaperDollToCanvas(cvs: any, prof: any, frameStep = 0) {
+    if (!cvs || typeof cvs.getContext !== 'function') return false;
+    const ctx = cvs.getContext('2d');
+    if (!ctx) return false;
+    const cw = cvs.width || 192;
+    const ch = cvs.height || 240;
+    const GW = 64;
+    const GH = 80;
+    const sx = cw / GW;
+    const sy = ch / GH;
+    const px = (gx: number, gy: number, gw: number, gh: number, col: string, alpha = 1) => {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = col;
+      const x0 = Math.round(gx * sx);
+      const y0 = Math.round(gy * sy);
+      const x1 = Math.round((gx + gw) * sx);
+      const y1 = Math.round((gy + gh) * sy);
+      ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+    };
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, cw, ch);
+
+    const f4 = Math.abs(frameStep) % 4;
+    const f8 = Math.abs(frameStep) % 8;
+    const bobY = (f4 === 1 || f4 === 2) ? -1 : 0;
+    const hlId = this.highlightedRelicFxId || '';
+    const fxAlpha = (id: string, base = 1.0) => (!hlId ? base : (hlId === id ? Math.min(1, base * 1.15) : base * 0.28));
+    const hasFx = (id: string) => prof.activeRelicFx.some((f: any) => f.id === id);
+
+    // 0. 哥特像素石龛背景与烛火微光
+    px(0, 0, GW, GH, '#090807');
+    px(2, 2, GW - 4, GH - 4, '#12100d');
+    // 拱门砖石像素肌理
+    for (let by = 6; by < 64; by += 8) {
+      px(4, by, GW - 8, 1, '#1a1612');
+    }
+    px(10, 5, GW - 20, 2, '#282119');
+    px(6, 7, GW - 12, 2, '#211b15');
+    // 顶部暖金烛火阶梯晕染
+    const torchFlicker = (f4 % 2 === 0) ? 0.12 : 0.09;
+    px(14, 10, 36, 44, '#c28e46', torchFlicker * 0.55);
+    px(20, 16, 24, 34, '#fbbf24', torchFlicker * 0.45);
+
+    // 石雕底座 (y = 65..75)
+    px(10, 68, 44, 6, '#26201a');
+    px(13, 65, 38, 3, '#3b3228');
+    px(15, 65, 34, 1, '#6e5a42');
+    px(8, 74, 48, 3, '#181410');
+
+    // 1. 石座神装特效：毁灭+火炬双圣火盆 / 信念破免方环 / 2+3双满套金翠圣环
+    if (hasFx('fx_anni_torch_trinity')) {
+      const a = fxAlpha('fx_anni_torch_trinity', 0.95);
+      for (const bx of [10, 50]) {
+        px(bx, 63, 4, 3, '#573b26', a);
+        px(bx + 1, 60 - (f4 % 2), 2, 3, '#ea580c', a);
+        px(bx + 1, 59 - ((f4 + 1) % 2), 1, 2, '#fde047', a);
+      }
+    }
+    if (hasFx('fx_griffon_infinity')) {
+      const a = fxAlpha('fx_griffon_infinity', 0.88);
+      const expand = f4 % 2;
+      px(14 - expand, 66, 36 + expand * 2, 1, '#10b981', a);
+      px(16 - expand, 68, 32 + expand * 2, 1, '#34d399', a * 0.8);
+      px(14 - expand, 66, 2, 2, '#6ee7b7', a);
+      px(48 + expand, 66, 2, 2, '#6ee7b7', a);
+    }
+    if (hasFx('fx_dual_full_set')) {
+      const a = fxAlpha('fx_dual_full_set', 0.95);
+      px(15, 65, 34, 1, '#fbbf24', a);
+      px(18, 67, 28, 1, '#34d399', a);
+      const runeDotX = 17 + ((f8 * 4) % 28);
+      px(runeDotX, 64, 2, 2, '#fef08a', a);
+      px(62 - runeDotX, 66, 2, 2, '#6ee7b7', a);
+    }
+
+    // 2. 背部光翼层：泰瑞尔大天使圣光羽翼 / 绝望III马萨伊尔死神夺魂冥翼 / 谜团相位紫影
+    if (hasFx('fx_tyrael_wings') || hasFx('fx_reaper_wings')) {
+      const isReaper = hasFx('fx_reaper_wings') && (!hasFx('fx_tyrael_wings') || hlId === 'fx_reaper_wings');
+      const wid = isReaper ? 'fx_reaper_wings' : 'fx_tyrael_wings';
+      const a = fxAlpha(wid, 0.92);
+      const cOuter = isReaper ? '#22d3ee' : '#bae6fd';
+      const cInner = isReaper ? '#818cf8' : '#38bdf8';
+      const flap = (f4 === 1 || f4 === 2) ? -1 : 1;
+      for (const side of [-1, 1]) {
+        const cx0 = 32 + side * 6;
+        // 三道上扬 8-Bit 光触像素羽翼
+        for (let tier = 0; tier < 3; tier++) {
+          const wy = 30 + tier * 6 + bobY;
+          for (let seg = 1; seg <= 5; seg++) {
+            const gx = cx0 + side * (seg * 3);
+            const gy = wy - seg * (2 - tier * 0.4) + (seg >= 4 ? flap : 0);
+            px(Math.round(gx), Math.round(gy), 2, 2, seg >= 4 ? cOuter : cInner, a * (1 - seg * 0.08));
+          }
+        }
+      }
+    }
+
+    const sp = (prof.spriteKey && this.imgCache && this.imgCache.fc8_units)
+      ? this.imgCache.fc8_units[prof.spriteKey]
+      : null;
+    const hasDecodedSprite = Boolean(sp && sp.img && sp.img.complete && sp.img.naturalWidth > 0);
+    const heroFootY = 65 + bobY;
+    const heroDrawH = Math.round(44 * sy);
+    const heroDrawW = hasDecodedSprite
+      ? Math.max(Math.round(24 * sx), Math.round(heroDrawH * (sp.w / Math.max(1, sp.h))))
+      : Math.round(26 * sx);
+    const heroCenterX = Math.round(32 * sx);
+
+    // 谜团虚空相位折跃紫影残像
+    if (hasFx('fx_enigma_phase')) {
+      const a = fxAlpha('fx_enigma_phase', 0.45);
+      const shiftPx = (f8 < 4 ? -5 : 5);
+      if (hasDecodedSprite) {
+        ctx.save();
+        ctx.globalAlpha = a * 0.65;
+        ctx.drawImage(sp.img, heroCenterX - Math.round(heroDrawW / 2) + Math.round(shiftPx * sx), Math.round(heroFootY * sy) - heroDrawH, heroDrawW, heroDrawH);
+        ctx.restore();
+      }
+      px(32 + shiftPx - 3, 28 + bobY, 6, 26, '#a855f7', a * 0.42);
+      px(22 + (f8 * 2) % 20, 24 + (f4 * 7) % 30, 1, 2, '#e879f9', a);
+    }
+
+    // 弓弩背负箭袋后景羽毛尖 (在角色肩膀后方绘制)
+    if (prof.gripId === 'bow_quiver' || prof.gripId === 'heavy_xbow' || prof.gripId === 'quiver_only') {
+      px(23, 23 + bobY, 3, 9, '#78350f', 0.95);
+      px(22, 21 + bobY, 2, 2, '#fef3c7', 0.95);
+      px(25, 20 + bobY, 2, 2, '#34d399', 0.95);
+    }
+
+    // 3. 绘制第 1 层 8-Bit 英雄像素本体（浏览器使用 fc8_units 高精度 8-Bit 精灵，Node 无头测试或未解码时使用精细 8-Bit 像素骑士回退）
+    ctx.globalAlpha = 1;
+    if (hasDecodedSprite) {
+      ctx.drawImage(
+        sp.img,
+        heroCenterX - Math.round(heroDrawW / 2),
+        Math.round(heroFootY * sy) - heroDrawH,
+        heroDrawW,
+        heroDrawH
+      );
+    } else {
+      // 纯像素英雄剪影回退（确保无头 E2E 测试与离线极速首帧 100% 完整绘制）
+      px(28, 22 + bobY, 8, 7, prof.helmTint || '#d6be96');
+      px(29, 25 + bobY, 6, 2, '#1c1917');
+      px(26, 29 + bobY, 12, 16, prof.armorTint || '#78716c');
+      px(27, 45 + bobY, 4, 18, '#44403c');
+      px(33, 45 + bobY, 4, 18, '#44403c');
+    }
+
+    // 4. 绘制第 2 层模块化头冠、肩甲色盘徽记与 12 类主副手真实握持像素剪影
+    if (prof.hasArmor) {
+      // 左右像素肩甲色盘点缀，直观映射穿戴胸甲流派配色
+      px(22, 31 + bobY, 3, 3, prof.armorTint, 0.92);
+      px(39, 31 + bobY, 3, 3, prof.armorTint, 0.92);
+    }
+    if (prof.hasHelm) {
+      px(29, 19 + bobY, 6, 2, prof.helmTint, 0.94);
+    }
+
+    // 主手锚点 (右前 x=42..52, y=34..54) & 副手锚点 (左前 x=13..23, y=34..54)
+    const wepFx = prof.activeRelicFx.find((f: any) => f.id === 'fx_elem_conversion_weapon');
+    const bladeMainCol = wepFx ? wepFx.hex : '#e2e8f0';
+    const gId = prof.gripId;
+
+    if (gId === 'dual_claw' || gId === 'single_claw') {
+      // 右手三刃暗影爪
+      px(42, 41 + bobY, 3, 3, '#92400e');
+      px(45, 39 + bobY, 6, 1, bladeMainCol);
+      px(45, 42 + bobY, 7, 1, bladeMainCol);
+      px(45, 45 + bobY, 6, 1, bladeMainCol);
+      if (gId === 'dual_claw') {
+        px(19, 41 + bobY, 3, 3, '#92400e');
+        px(13, 39 + bobY, 6, 1, bladeMainCol);
+        px(12, 42 + bobY, 7, 1, bladeMainCol);
+        px(13, 45 + bobY, 6, 1, bladeMainCol);
+      }
+    } else if (gId === 'dual_xbow' || gId === 'single_xbow') {
+      // 审判官双持手弩
+      px(42, 40 + bobY, 8, 2, '#78350f');
+      px(47, 37 + bobY, 2, 8, bladeMainCol);
+      px(49, 40 + bobY, 3, 1, '#fde047');
+      if (gId === 'dual_xbow') {
+        px(14, 40 + bobY, 8, 2, '#78350f');
+        px(15, 37 + bobY, 2, 8, bladeMainCol);
+        px(12, 40 + bobY, 3, 1, '#fde047');
+      }
+    } else if (gId === 'bow_quiver' || gId === 'heavy_xbow') {
+      // 猎神长弓 / 连发重弩
+      px(44, 29 + bobY, 2, 22, '#b45309');
+      px(42, 27 + bobY, 2, 3, '#d97706');
+      px(42, 50 + bobY, 2, 3, '#d97706');
+      px(41, 29 + bobY, 1, 22, '#e7e5e4', 0.75);
+      px(41, 39 + bobY, 8, 1, bladeMainCol);
+    } else if (gId === 'two_hand_pole' || gId === 'two_hand_staff_sword' || gId === 'two_hand_greatsword') {
+      // 双手太古战戟 / 双手巨剑 / 长杖
+      px(43, 20 + bobY, 2, 42, gId === 'two_hand_greatsword' ? bladeMainCol : '#78350f');
+      if (gId === 'two_hand_pole') {
+        px(41, 18 + bobY, 7, 6, bladeMainCol);
+        px(48, 20 + bobY, 3, 4, bladeMainCol);
+      } else {
+        px(42, 17 + bobY, 4, 16, bladeMainCol);
+        px(40, 33 + bobY, 8, 2, '#eab308');
+      }
+    } else if (gId === 'dual_blade') {
+      // 左右双持刀剑
+      px(43, 28 + bobY, 3, 15, bladeMainCol);
+      px(41, 43 + bobY, 7, 2, '#eab308');
+      px(18, 29 + bobY, 3, 14, bladeMainCol);
+      px(16, 43 + bobY, 7, 2, '#eab308');
+    } else if (gId === 'wand_trophy' || gId === 'orb_caster') {
+      // 法杖/骨杖 + 魂匣/精神盾
+      px(43, 30 + bobY, 2, 16, '#78350f');
+      px(42, 27 + bobY, 4, 4, gId === 'wand_trophy' ? '#bef264' : '#38bdf8');
+      if (prof.gripLabel.includes('+')) {
+        px(15, 36 + bobY, 6, 10, gId === 'wand_trophy' ? '#365314' : '#475569');
+        px(16, 38 + bobY, 4, 6, gId === 'wand_trophy' ? '#a3e635' : '#cbd5e1');
+      }
+    } else if (gId === 'jav_shield' || gId === 'mace_palshield' || gId === 'single_blade' || gId === 'shield_only') {
+      if (gId !== 'shield_only') {
+        px(43, 27 + bobY, 3, 17, bladeMainCol);
+        px(41, 43 + bobY, 7, 2, '#d97706');
+      }
+      if (gId === 'jav_shield' || gId === 'mace_palshield' || gId === 'shield_only') {
+        // 撒卡兰姆十字圣盾
+        px(14, 34 + bobY, 8, 13, '#ca8a04');
+        px(15, 35 + bobY, 6, 11, '#e2e8f0');
+        px(17, 36 + bobY, 2, 9, '#eab308');
+        px(15, 39 + bobY, 6, 2, '#eab308');
+      }
+    }
+
+    // 5. 前景神装像素特效：专武元素粒子滴落 / 格利风头冠电弧 / 双满套悬浮皇冠 / RATA圣盾或马赛克三球环绕
+    if (wepFx) {
+      const a = fxAlpha('fx_elem_conversion_weapon', 0.96);
+      const dropY = 30 + ((f8 * 3) % 18) + bobY;
+      px(47 + (f4 % 2), dropY, 2, 2, wepFx.hex, a);
+      px(44 - (f4 % 2), 24 + ((f8 * 2) % 14) + bobY, 1, 2, '#ffffff', a * 0.85);
+      if (gId === 'dual_claw' || gId === 'dual_blade' || gId === 'dual_xbow') {
+        px(14 + (f4 % 2), dropY + 2, 2, 2, wepFx.hex, a);
+      }
+    }
+    if (hasFx('fx_griffon_infinity')) {
+      const a = fxAlpha('fx_griffon_infinity', 0.95);
+      const lx = 26 + ((f8 * 3) % 12);
+      px(lx, 15 + bobY, 2, 1, '#fde047', a);
+      px(lx + 1, 16 + bobY, 1, 2, '#38bdf8', a);
+    }
+    if (hasFx('fx_dual_full_set')) {
+      const a = fxAlpha('fx_dual_full_set', 0.98);
+      const crownY = 12 + (f4 % 2 === 0 ? 0 : -1);
+      px(28, crownY + 2, 8, 2, '#f59e0b', a);
+      px(28, crownY, 1, 2, '#fef08a', a);
+      px(31, crownY - 1, 2, 3, '#fef08a', a);
+      px(35, crownY, 1, 2, '#fef08a', a);
+    }
+    if (hasFx('fx_rata_orbit')) {
+      const a = fxAlpha('fx_rata_orbit', 0.94);
+      const ang = (f8 / 8) * Math.PI * 2;
+      for (let k = 0; k < 2; k++) {
+        const ox = Math.round(31 + Math.cos(ang + k * Math.PI) * 18);
+        const oy = Math.round(42 + Math.sin(ang + k * Math.PI) * 5) + bobY;
+        px(ox, oy, 3, 4, '#eab308', a);
+        px(ox + 1, oy + 1, 1, 2, '#fef9c3', a);
+      }
+    } else if (hasFx('fx_mosaic_orbs')) {
+      const a = fxAlpha('fx_mosaic_orbs', 0.95);
+      const orbCols = ['#38bdf8', '#fb923c', '#fde047'];
+      const ang = (f8 / 8) * Math.PI * 2;
+      for (let k = 0; k < 3; k++) {
+        const ox = Math.round(31 + Math.cos(ang + (k * Math.PI * 2) / 3) * 17);
+        const oy = Math.round(40 + Math.sin(ang + (k * Math.PI * 2) / 3) * 6) + bobY;
+        px(ox, oy, 2, 2, orbCols[k], a);
+      }
+    }
+
+    // 悬停预览某项神装特效时点亮金框角标
+    if (hlId) {
+      px(2, 2, 6, 1, '#fbbf24', 0.95);
+      px(2, 2, 1, 6, '#fbbf24', 0.95);
+      px(GW - 8, 2, 6, 1, '#fbbf24', 0.95);
+      px(GW - 3, 2, 1, 6, '#fbbf24', 0.95);
+    }
+
+    // 四周暗金像素内边框
+    px(0, 0, GW, 1, '#4a3b28');
+    px(0, GH - 1, GW, 1, '#4a3b28');
+    px(0, 0, 1, GH, '#4a3b28');
+    px(GW - 1, 0, 1, GH, '#4a3b28');
+
+    ctx.restore();
+    return true;
+  },
+
+  renderHero8BitPaperDollCanvases(frameStepOverride?: number) {
+    if (typeof document === 'undefined') return null;
+    const charCvs = document.getElementById('charHero8BitShrineCanvas');
+    const invCvs = document.getElementById('invHero8BitPaperDollCanvas');
+    if (!charCvs && !invCvs) return null;
+    const prof = this.computeHero8BitPaperDollProfile();
+    const fStep = typeof frameStepOverride === 'number' ? frameStepOverride : (this._paperDollFrameTick || 0);
+    if (charCvs) this.drawHero8BitPaperDollToCanvas(charCvs, prof, fStep);
+    if (invCvs) this.drawHero8BitPaperDollToCanvas(invCvs, prof, fStep);
+    return prof;
   },
 
   drawFloatingPops(ctx, w, h) {

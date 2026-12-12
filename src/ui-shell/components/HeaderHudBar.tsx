@@ -59,6 +59,9 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <button id="btnCycleRenderTier" type="button" className="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 G：切换 HD-2D 剧场 / FC 8-Bit / 纯文字碑刻">
         HD-2D
       </button>
+      <button id="btnCycleFontScale" type="button" className="ruin-btn px-2 py-1 text-xs font-semibold text-amber-200" title="切换 PC 护眼字号档位：舒适大字 (PC默认护眼) / 超大清晰 (2K/4K屏推荐) / 紧凑标准">
+        Aa 舒适
+      </button>
       <button id="btnTopOpenCodex" type="button" data-tab="codex" className="tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">
         📖 圣典
       </button>

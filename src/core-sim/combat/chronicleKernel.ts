@@ -2594,15 +2594,18 @@ export const ChronicleRuntime: any = {
     renderAll();
   },
 
+  XP_PACE_GLOBAL_MULT: 0.44,
+
   calcXpRequiredForLevel(lvl) {
     if (lvl >= 99) return 0;
-    if (lvl < 15) return Math.round(420 + Math.pow(lvl, 1.95) * 75);
-    if (lvl < 40) return Math.round(15500 + Math.pow(lvl - 14, 1.92) * 260);
-    if (lvl < 70) return Math.round(158000 + Math.pow(lvl - 39, 1.88) * 980);
-    if (lvl < 85) return Math.round(835000 + Math.pow(lvl - 69, 1.95) * 4200);
-    if (lvl < 93) return Math.round(2050000 + Math.pow(lvl - 84, 2.15) * 68000);
+    // v70 全面拉长前中后期升级阶梯 (~3.5x~5.2x 升级经验需求 + 0.44x 击杀基础经验 = 约 8x~10x 升级减速)，让每一幕过渡装与低中阶符语充分发挥生命周期
+    if (lvl < 15) return Math.round(780 + Math.pow(lvl, 2.08) * 195);
+    if (lvl < 40) return Math.round(46000 + Math.pow(lvl - 14, 2.05) * 920);
+    if (lvl < 70) return Math.round(640000 + Math.pow(lvl - 39, 2.02) * 4200);
+    if (lvl < 85) return Math.round(4450000 + Math.pow(lvl - 69, 2.08) * 22000);
+    if (lvl < 93) return Math.round(11200000 + Math.pow(lvl - 84, 2.25) * 320000);
     // Lv.93 (2/20手工橙链解锁线) -> Lv.99 暗黑2天梯长线冲级荣耀曲线
-    return Math.round(8650000 + Math.pow(lvl - 92, 2.35) * 1450000);
+    return Math.round(46000000 + Math.pow(lvl - 92, 2.45) * 6800000);
   },
 
   calcLevelXpEfficiency(cLvl, mLvl) {
@@ -2627,9 +2630,9 @@ export const ChronicleRuntime: any = {
     if (diffMult <= 0) return 0;
     let highLvlMult = 1.0;
     if (heroL >= 85) {
-      highLvlMult = Math.max(0.04, 0.68 * Math.pow(0.84, heroL - 84));
+      highLvlMult = Math.max(0.032, 0.58 * Math.pow(0.83, heroL - 84));
     } else if (heroL >= 75) {
-      highLvlMult = Math.pow(0.96, heroL - 74);
+      highLvlMult = Math.pow(0.945, heroL - 74);
     }
     return diffMult * highLvlMult;
   },
@@ -2645,8 +2648,9 @@ export const ChronicleRuntime: any = {
     const effPenalty = this.calcLevelXpEfficiency(sl.level, mLvl);
     if (effPenalty <= 0) return;
     const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.50;
-    const baseXp = 24 + Math.pow(Math.max(1, mLvl), 1.52) * 2.1;
-    const rankMult = enemy.isBoss ? 5.2 : (enemy.isElite ? 2.8 : 1.0);
+    const paceMult = this.XP_PACE_GLOBAL_MULT || 0.44;
+    const baseXp = (18 + Math.pow(Math.max(1, mLvl), 1.48) * 1.85) * paceMult;
+    const rankMult = enemy.isBoss ? 4.5 : (enemy.isElite ? 2.4 : 1.0);
     const hellOath = this.getActiveHellTormentSpec(sl);
     let gain = Math.round(baseXp * rankMult * ppXpMult * effPenalty * (hellOath.xpBonusMult || 1.0));
     if (gain <= 0) return;

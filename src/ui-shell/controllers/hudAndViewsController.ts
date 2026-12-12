@@ -574,6 +574,27 @@ export function renderInventoryView() {
     `;
   }).join('');
 
+  // v70 布局方案 B：同步刷新 [I] 行囊穿戴栏左侧 8-Bit 动态全身纸娃娃、武器握持徽记与神装异象芯片
+  if (typeof StageBridge !== 'undefined' && typeof StageBridge.renderHero8BitPaperDollCanvases === 'function') {
+    const pdProfInv = StageBridge.renderHero8BitPaperDollCanvases() || StageBridge.computeHero8BitPaperDollProfile();
+    const gripBadgeEl = document.getElementById('invHero8BitGripBadge');
+    if (gripBadgeEl && pdProfInv) {
+      gripBadgeEl.textContent = `${pdProfInv.activeSetNum} · ${pdProfInv.gripLabel}`;
+      gripBadgeEl.title = `${pdProfInv.formLabel} · ${pdProfInv.armorThemeLabel}`;
+    }
+    const invChipsEl = document.getElementById('invHero8BitFxChips');
+    if (invChipsEl && pdProfInv) {
+      if (pdProfInv.activeRelicFx && pdProfInv.activeRelicFx.length > 0) {
+        invChipsEl.innerHTML = pdProfInv.activeRelicFx.map((fx: any) => {
+          const isHl = StageBridge.highlightedRelicFxId === fx.id;
+          return `<button type="button" data-relic-fx-id="${fx.id}" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold transition ${fx.badgeCls} ${isHl ? 'ring-1 ring-amber-300' : ''}" title="${fx.desc}">${fx.name}</button>`;
+        }).join('');
+      } else {
+        invChipsEl.innerHTML = `<span class="text-[10px] text-[#9f917d] text-center">穿戴核心T1/T0或满套点亮异象</span>`;
+      }
+    }
+  }
+
   // 赫拉迪姆六页分类大箱子宝库 + 博物架/词缀名录双视图渲染
   const rawList = Game.inventoryTab === 'bag' ? Game.bag : Game.stash;
   const ux = (typeof RuinsUxRuntime !== 'undefined') ? RuinsUxRuntime : { vaultPage: 'all', vaultViewMode: 'detail', invFilter: 'all' };

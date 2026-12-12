@@ -37,9 +37,30 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
     </div>
 
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* 左：战力档位晋升横幅 + 高对比四维属性基石 + 实时断点阶梯仪表盘 */}
+      {/* 左：战力档位晋升横幅 + 8-Bit 英雄全身神龛(方案B双端同步) + 高对比四维属性基石 + 实时断点阶梯仪表盘 */}
       <div className="lg:col-span-5 space-y-3">
         <div id="charBreakpointAscensionBanner" className="d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num"></div>
+
+        <div id="charHero8BitShrineCard" className="d2-card p-3.5 space-y-2.5 border border-[#5a462c]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5">
+            <span className="gothic-title text-sm font-bold text-[#f3dfb9]">🕹 8-Bit 先驱全身神龛 &amp; 核心神装异象</span>
+            <button id="btnToggle8BitPaperDollAnim" type="button" className="ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200" title="开启或暂停 8-Bit 呼吸待机与核心神装流光帧动画">
+              ✨ 动效: 开
+            </button>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-3">
+            <div className="shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center">
+              <canvas id="charHero8BitShrineCanvas" width={192} height={240} className="w-[144px] h-[180px] sm:w-[160px] sm:h-[200px] pixel-art-canvas block"></canvas>
+            </div>
+            <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full">
+              <div id="charHero8BitMetaBox" className="space-y-1 text-xs mono-num"></div>
+              <div className="space-y-1">
+                <div className="text-[11px] text-[#b8a78e] font-semibold">已激活神装像素异象（悬停芯片可单独聚光预览）：</div>
+                <div id="charHero8BitFxChips" className="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div className="d2-card p-3.5 space-y-2.5">
           <div className="flex items-center justify-between border-b border-[#29221b] pb-1.5">

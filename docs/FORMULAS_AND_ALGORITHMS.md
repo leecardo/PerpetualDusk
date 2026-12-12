@@ -901,3 +901,33 @@ $$
 * **世界事件【地表超级暗黑】零挂机乱入仪式与复刷毁灭衰减**：取消挂机途中世界事件满值自动刷王机制；乔丹裂隙共鸣仅在 $d = \text{hell} \land L_m \ge 85$ 时按 $\Delta W = \{0.006\%\text{ (精英)},\; 0.045\%\text{ (首领)}\} \cdot (1 - 0.75 \cdot I_{\text{anni}})$ 极低速积累（首轮满 $100\%$ 约需 $1.67 \times 10^4$ 次 $85+$ 精英击杀 $\approx 16\text{ h}$），满 $100\%$ 后严格保持静默待命，须由玩家在终局红门祭坛主动投入 $5$ 枚世界石碎片（未满时需 $16$ 世界石 $+ 3$ 永恒余烬，或直接献祭 $1$ 枚 $T_1$ 核心暗金【乔丹之石】）开启挑战；毁灭小护身符掉落率满足 $P_{\text{anni}} = \mathbb{I}(N_{\text{kill}} = 0 \lor \text{SoJ}) \cdot 100\% + \mathbb{I}(N_{\text{kill}} > 0 \land \neg\text{SoJ}) \cdot 28\%$。
 
 * **角色四区断点阶梯探测与状态跃迁庆典触发器（`computeHeroBreakpointLadder` & `evaluateAndCelebrateBreakpoints`）**：对主速度轴 $v \in \{\text{FCR}, \text{IAS}\}$ 与打击恢复 $\text{FHR}$，实时反解当前帧档区间 $[v_{\text{prev}}, v_{\text{next}})$ 与档内推进度 $\eta = \text{clamp}\!\big((v - v_{\text{prev}})/(v_{\text{next}} - v_{\text{prev}}), 0.06, 0.99\big)$；令角色槽 $s$ 的十维断点向量为 $\mathbf{B}_t(s) = (-F_{\text{act}}, -F_{\text{fhr}}, \mathbb{I}_{\text{resCap}}, \mathbb{I}_{\text{dr50}}, \mathbb{I}_{\text{blkCap}}, \mathbb{I}_{\text{str156}}, \mathbb{I}_{\text{dex136}}, \mathbb{I}_{\text{ene120}}, k_{\text{MF}}, k_{\text{sec}})$，每当装备/镶嵌/加点引发任一分量严格单调递增 $\exists j:\; B_{t,j}(s) > B_{t-1,j}(s)$ 时，立即驱动舞台 `ascensionFlashFrames = 34` 金翠双圣环光柱、锻造觉醒和弦与面板 `★刚突破!` 高亮反馈。
+
+### 16.11 三难度章节纵深攻防梯度、长线经验减速曲线与三层 8-Bit 整数像素纸娃娃投影算子（v70）
+
+* **三难度攻防基准抬升与章节纵深装备检验曲线（Act-Depth Gear-Check Scaling）**：为激活普通与噩梦难度低中号符文之语、亮金与手工橙装的阶段统治力，将三难度基础倍率重标定为 $(M_{\text{hp}}, M_{\text{dmg}}, \Delta R)_{\text{norm/nm/hell}} = \{(0.092, 0.35, 0\%),\; (0.38, 0.76, -50\%),\; (1.35, 1.22, -100\%)\}$，并对章节深度 $d \in [1, 15]$ 引入非线性血量与伤害纵深因子及幕首领（Act Boss）装备检验乘区 $(\gamma_{\text{boss,hp}}, \gamma_{\text{boss,dmg}}) = (1.22, 1.14)$：
+
+$$
+S_{\text{hp}}(d) = 0.52 + 1.18 \cdot \left(\frac{d}{15}\right)^{1.18}, \qquad S_{\text{dmg}}(d) = 0.76 + 0.58 \cdot \left(\frac{d}{15}\right)
+$$
+
+  在普通难度开荒期（$L_c < 26,\; d < 10$），施加章节最低强度底线 $\phi_{\min}(d) \in \{0.22\;(d\le 2),\; 0.42\;(d=3),\; 0.62\;(4\le d\le 6),\; 0.82\;(7\le d\le 9)\}$，既保障 `Lv.1` 零遗产角色在第一幕前两层平稳起步，又从机制上杜绝未凑齐过渡装时低级越幕速通。
+
+* **在线/离线一致的 8～10 倍长线升级减速模型（`XP_PACE_GLOBAL_MULT` & Steepened `calcXpRequiredForLevel`）**：保持暗黑 2 正统等级差悬崖衰减核 $\eta_{\Delta}(L_c, L_m)$（$|L_c - L_m| \le 5 \Rightarrow 100\%$，$L_c - L_m \ge 13 \Rightarrow 0\%$）不变，引入全局经验步速因子 $\kappa_{\text{xp}} = 0.44$ 并分段陡峭化升级需求函数 $E_{\text{req}}(L)$（在线击杀与离线蒙特卡洛共享同一 $\kappa_{\text{xp}}$）：
+
+$$
+\Delta \text{XP}(L_c, L_m) = \text{round}\!\Big(\kappa_{\text{xp}} \cdot \big(18 + 1.85 \cdot L_m^{1.48}\big) \cdot M_{\text{rank}} \cdot M_{\text{pp}} \cdot \eta_{\Delta}(L_c, L_m) \cdot M_{\text{oath}}\Big)
+$$
+
+$$
+E_{\text{req}}(L) = \begin{cases}
+780 + 195 \cdot L^{2.08}, & 1 \le L < 15 \\
+46\,000 + 920 \cdot (L - 14)^{2.05}, & 15 \le L < 40 \\
+640\,000 + 4\,200 \cdot (L - 39)^{2.02}, & 40 \le L < 70 \\
+4\,450\,000 + 22\,000 \cdot (L - 69)^{2.08}, & 70 \le L < 85 \\
+11\,200\,000 + 320\,000 \cdot (L - 84)^{2.25}, & 85 \le L < 93 \\
+46\,000\,000 + 6\,800\,000 \cdot (L - 92)^{2.45}, & 93 \le L \le 98
+\end{cases}
+$$
+
+* **三层 8-Bit 整数网格纸娃娃与神装异象同步光栅算子（`drawHero8BitPaperDollToCanvas`）**：在逻辑像素空间 $\Omega = [0, 64) \times [0, 80) \subset \mathbb{Z}^2$ 上执行最近邻整数块映射 $(x, y, w, h) \mapsto \big(\lfloor x s_x + 0.5\rfloor, \lfloor y s_y + 0.5\rfloor\big)$（关闭双线性插值 `imageSmoothingEnabled = false`），以 $6.25\text{ fps}$（$\Delta t = 160\text{ ms}$）四相呼吸位移 $b_t \in \{0, -1, -1, 0\}$ 同步驱动角色页神龛（$192\times 240$）与行囊穿戴台（$160\times 200$）双画布，按「石座圣坛层 $\to$ 背部光翼与相位残像层 $\to$ 基底 8-Bit 躯干层 $\to$ 12 类主副手握持与胸甲色盘层 $\to$ 前景刀锋元素流光与环绕星环层」五级画家序无冲突合成。
+

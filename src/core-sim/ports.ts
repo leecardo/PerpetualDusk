@@ -56,6 +56,10 @@ const headlessStageState: any = {
   triggerShockwave(_sx: number, _sy: number, _w: number, _h: number, _str?: number) {},
   triggerImpactShake(_frames?: number, _amp?: number) {},
   triggerBreakpointAscensionFx(_title: string, _sub?: string) {},
+  paperDoll8BitAnimEnabled: true,
+  highlightedRelicFxId: '',
+  computeHero8BitPaperDollProfile() { return { gripId: 'unarmed', gripLabel: '赤手开荒', armorThemeLabel: '粗布行装', activeRelicFx: [] }; },
+  renderHero8BitPaperDollCanvases() {},
   resizeCanvas() {},
 };
 

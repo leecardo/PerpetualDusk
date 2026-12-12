@@ -18,8 +18,8 @@
   --ruin-iron: #2d2721;
   --ruin-bronze: #8e734b;
   --ruin-ember: #c28e46;
-  --ruin-bone: #d8d0c3;
-  --ruin-ash: #948a7b;
+  --ruin-bone: #ece3d3;
+  --ruin-ash: #b6aa97;
   --d2-unique: #cbb474;
   --d2-set: #28c766;
   --d2-rare: #e0c35a;
@@ -45,21 +45,21 @@ body {
       transparent 45%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
   color: var(--ruin-bone);
-  font-size: 13.5px;
-  line-height: 1.62;
+  font-size: 14.5px;
+  line-height: 1.64;
   font-family:
-    "Cinzel",
-    "EB Garamond",
-    "Cormorant Garamond",
-    "Noto Serif CJK SC",
-    "Noto Serif SC",
-    "Source Han Serif SC",
-    "Songti SC",
-    "STSong",
-    "SimSun",
-    Georgia,
-    serif;
+    "Inter",
+    "Noto Sans SC",
+    "PingFang SC",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    "Source Han Sans SC",
+    system-ui,
+    -apple-system,
+    sans-serif;
   letter-spacing: 0.015em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 .gothic-title {
   font-family:
@@ -402,12 +402,14 @@ html[data-ui-theme=hd2d_diorama] body {
       transparent 50%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.048' fill='%23d8be94'/%3E%3C/svg%3E");
   font-family:
-    "Noto Serif SC",
-    "Source Han Serif SC",
-    Georgia,
-    serif;
-  font-weight: 500;
-  color: #eae0cc;
+    "Noto Sans SC",
+    "PingFang SC",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    "Source Han Sans SC",
+    sans-serif;
+  font-weight: 450;
+  color: #efe6d5;
 }
 html[data-ui-theme=hd2d_diorama] .gothic-title {
   font-family:
@@ -462,14 +464,12 @@ html[data-ui-theme=hd2d_diorama] .d2-tooltip-box {
 }
 html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   font-family:
-    "EB Garamond",
-    "Cormorant Garamond",
-    "Cinzel",
-    "Noto Serif CJK SC",
-    "Noto Serif SC",
-    "Source Han Serif SC",
-    "Songti SC",
-    serif;
+    "JetBrains Mono",
+    "Noto Sans SC",
+    "PingFang SC",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    sans-serif;
   font-variant-numeric: tabular-nums lining-nums;
 }
 #hd2dVignetteOverlay {
@@ -593,6 +593,69 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 .forge-rune-chip-lit {
   animation: runeStarIgnite 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.pixel-art-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.text-stone-500 {
+  color: #a89d8e !important;
+}
+.text-stone-400 {
+  color: #c4b9a8 !important;
+}
+.text-\[9px\] {
+  font-size: 12px !important;
+  line-height: 1.42 !important;
+}
+html[data-ui-font-scale=standard] {
+  font-size: 16px;
+}
+@media (min-width: 768px) {
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) {
+    font-size: 17.5px;
+  }
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) body {
+    font-size: 15px;
+  }
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) .text-\[9px\],
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) .text-\[10px\] {
+    font-size: 13px !important;
+    line-height: 1.46 !important;
+  }
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) .text-\[11px\] {
+    font-size: 13.75px !important;
+    line-height: 1.48 !important;
+  }
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) .d2-affix-list {
+    font-size: 14.5px !important;
+    line-height: 1.45 !important;
+  }
+  html:not([data-ui-font-scale=standard]):not([data-ui-font-scale=large]) .max-w-7xl {
+    max-width: 1440px !important;
+  }
+  html[data-ui-font-scale=large] {
+    font-size: 19px;
+  }
+  html[data-ui-font-scale=large] body {
+    font-size: 16.25px;
+  }
+  html[data-ui-font-scale=large] .text-\[9px\],
+  html[data-ui-font-scale=large] .text-\[10px\] {
+    font-size: 14px !important;
+    line-height: 1.48 !important;
+  }
+  html[data-ui-font-scale=large] .text-\[11px\] {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+  }
+  html[data-ui-font-scale=large] .d2-affix-list {
+    font-size: 15.75px !important;
+    line-height: 1.48 !important;
+  }
+  html[data-ui-font-scale=large] .max-w-7xl {
+    max-width: 1580px !important;
+  }
+}
 
   </style>
 </head>
@@ -611,6 +674,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 <div class="flex items-center gap-1"><button id="btnTogglePause" type="button" class="ruin-btn px-2 py-1 text-xs font-medium" title="快捷键 Space：暂停或恢复战斗">暂停</button>
 <button id="btnCycleSpeed" type="button" class="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 S：切换 1x / 2x / 5x 挂机倍速">1x</button>
 <button id="btnCycleRenderTier" type="button" class="ruin-btn-ember px-2 py-1 text-xs font-semibold" title="快捷键 G：切换 HD-2D 剧场 / FC 8-Bit / 纯文字碑刻">HD-2D</button>
+<button id="btnCycleFontScale" type="button" class="ruin-btn px-2 py-1 text-xs font-semibold text-amber-200" title="切换 PC 护眼字号档位：舒适大字 (PC默认护眼) / 超大清晰 (2K/4K屏推荐) / 紧凑标准">Aa 舒适</button>
 <button id="btnTopOpenCodex" type="button" data-tab="codex" class="tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">📖 圣典</button>
 <button id="btnToggleSanctuaryMenu" type="button" class="ruin-btn px-2 py-1 text-xs text-[#c7b089]" title="展开帧率断点、离线模拟、音效、渐进极简/专家全显开关与存档落盘">⚙</button>
 <button id="btnOpenDevInspector" type="button" class="ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">🛠</button></div></div>
@@ -851,7 +915,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 <button id="btnAutoEquipBag" type="button" class="px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="一键换装：自动将随身行囊内物品等级(iLvl)高于当前对应部位（空槽视为0）且满足等级/力敏/职业限制的装备替换上身，换下旧装自动安全归置">⚡ 一键换装</button></div>
 <label id="sunderCheckboxLabelWrap" class="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer" title="需拥有破免超大护身符并置入 10×4 矩阵方可激活（地狱精英/恐怖地带掉落）"><input id="chkSunderCharm" type="checkbox" class="rounded border-stone-600 bg-stone-900 text-red-600" checked />
 <span>破免板激活</span></label></div>
-<div id="equippedSlotsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+<div id="invHero8BitPaperDollWrap" class="flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1"><div class="w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5"><canvas id="invHero8BitPaperDollCanvas" width="160" height="200" class="w-[136px] h-[170px] xl:w-[152px] xl:h-[190px] pixel-art-canvas block"></canvas>
+<div id="invHero8BitGripBadge" class="w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1"></div>
+<div id="invHero8BitFxChips" class="w-full flex flex-wrap justify-center gap-1"></div></div>
+<div id="equippedSlotsGrid" class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2"></div></div>
 <div id="invMercQuickSwitchBar" class="pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div></div>
 <div id="itemInspectorBox" class="d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between"></div>
 <div id="charmMatrixCard" class="d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50"><div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2"><div><h3 class="gothic-title text-sm font-bold text-amber-200" title="置入 10×4 矩阵的护身符实时生效；点击已摆入格子可卸下，塞太满会压缩随身拾取上限">10×4 护身符矩阵</h3>
@@ -948,6 +1015,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 <button id="btnAkaraRespec" type="button" class="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">✦ 洗点 (<span id="respecCountLabel">3</span>)</button>
 <button id="btnDeleteActiveHero" type="button" class="ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]" title="两步防误删确认，已穿戴装备与护身符自动退回同域公共大箱子">🗑 归隐角色</button></div></div>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4"><div class="lg:col-span-5 space-y-3"><div id="charBreakpointAscensionBanner" class="d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num"></div>
+<div id="charHero8BitShrineCard" class="d2-card p-3.5 space-y-2.5 border border-[#5a462c]"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5"><span class="gothic-title text-sm font-bold text-[#f3dfb9]">🕹 8-Bit 先驱全身神龛 &amp; 核心神装异象</span>
+<button id="btnToggle8BitPaperDollAnim" type="button" class="ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200" title="开启或暂停 8-Bit 呼吸待机与核心神装流光帧动画">✨ 动效: 开</button></div>
+<div class="flex flex-col sm:flex-row items-center sm:items-stretch gap-3"><div class="shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center"><canvas id="charHero8BitShrineCanvas" width="192" height="240" class="w-[144px] h-[180px] sm:w-[160px] sm:h-[200px] pixel-art-canvas block"></canvas></div>
+<div class="flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full"><div id="charHero8BitMetaBox" class="space-y-1 text-xs mono-num"></div>
+<div class="space-y-1"><div class="text-[11px] text-[#b8a78e] font-semibold">已激活神装像素异象（悬停芯片可单独聚光预览）：</div>
+<div id="charHero8BitFxChips" class="flex flex-wrap gap-1.5"></div></div></div></div></div>
 <div class="d2-card p-3.5 space-y-2.5"><div class="flex items-center justify-between border-b border-[#29221b] pb-1.5"><span class="gothic-title text-sm font-bold text-[#f3dfb9]">◈ 四维核心属性与基石阈值</span>
 <span id="statPtsRemainBadge" class="text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold">可用: 0</span></div>
 <div id="charAttributesList" class="space-y-2"></div></div>
@@ -1702,6 +1775,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     triggerImpactShake(_frames, _amp) {
     },
     triggerBreakpointAscensionFx(_title, _sub) {
+    },
+    paperDoll8BitAnimEnabled: true,
+    highlightedRelicFxId: "",
+    computeHero8BitPaperDollProfile() {
+      return { gripId: "unarmed", gripLabel: "\u8D64\u624B\u5F00\u8352", armorThemeLabel: "\u7C97\u5E03\u884C\u88C5", activeRelicFx: [] };
+    },
+    renderHero8BitPaperDollCanvases() {
     },
     resizeCanvas() {
     }
@@ -14131,10 +14211,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         lvlStep: 2,
         resPenalty: 0,
         resOffsetFromHellBase: 60,
-        hpMult: 0.052,
-        dmgMult: 0.24,
-        eliteLightRes: 42,
-        bossLightRes: 50,
+        hpMult: 0.092,
+        dmgMult: 0.35,
+        eliteLightRes: 48,
+        bossLightRes: 58,
         maxRuneOrder: 12,
         allowUberKeys: false,
         allowSunderDrop: false,
@@ -14148,12 +14228,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         fullLabel: "\u5669\u68A6 (Nightmare)",
         lvlBase: 36,
         lvlStep: 2,
-        resPenalty: 40,
+        resPenalty: 50,
         resOffsetFromHellBase: 25,
-        hpMult: 0.22,
-        dmgMult: 0.58,
-        eliteLightRes: 78,
-        bossLightRes: 85,
+        hpMult: 0.38,
+        dmgMult: 0.76,
+        eliteLightRes: 84,
+        bossLightRes: 90,
         maxRuneOrder: 21,
         allowUberKeys: false,
         allowSunderDrop: false,
@@ -14169,8 +14249,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         lvlStep: 1,
         resPenalty: 100,
         resOffsetFromHellBase: 0,
-        hpMult: 1,
-        dmgMult: 1,
+        hpMult: 1.35,
+        dmgMult: 1.22,
         eliteLightRes: 112,
         bossLightRes: 115,
         maxRuneOrder: 33,
@@ -21973,7 +22053,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
       return false;
     },
-    buildActWaveEnemies(curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct) {
+    buildActWaveEnemies(curAct, node, diffSpec, effNodeLvl, depthHpScale, pp, ppHpMult, ppDmgMult, isTzAct, depthDmgScale = 1) {
       const pool = this.BESTIARY[curAct] || this.BESTIARY[5];
       const seedIdx = Math.abs((node.depth || 1) * 7 + (Game.currentNodeIndex || 0) * 3 + (Game.combat?.tick || 0)) % pool.length;
       const meleeOrDot = pool.filter((m) => m.role === "melee_bruiser" || m.role === "dot_inflictor");
@@ -21987,8 +22067,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const hp = Math.max(isEliteUnit ? 680 : 260, Math.round(baseHp * (spec.hpM || 1) * depthHpScale * diffSpec.hpMult * ppHpMult));
         const baseMin = isEliteUnit ? 162 : 92;
         const baseMax = isEliteUnit ? 286 : 162;
-        const minD = Math.max(9, Math.round(baseMin * (spec.dmgM || 1) * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
-        const maxD = Math.max(16, Math.round(baseMax * (spec.dmgM || 1) * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
+        const minD = Math.max(9, Math.round(baseMin * (spec.dmgM || 1) * depthDmgScale * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
+        const maxD = Math.max(16, Math.round(baseMax * (spec.dmgM || 1) * depthDmgScale * diffSpec.dmgMult * (isEliteUnit ? ppDmgMult : 1)));
         const rBase = isEliteUnit ? node.type === "elite" ? diffSpec.eliteLightRes + 6 : diffSpec.eliteLightRes - 6 : Math.max(8, diffSpec.eliteLightRes - 32);
         const pBase = diffSpec.id === "hell" ? isEliteUnit ? 32 : 16 : diffSpec.id === "nightmare" ? 16 : 6;
         const rd = spec.resDelta || {};
@@ -22126,13 +22206,16 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     };
     const curAct = node.act || 5;
     const nodeDepth = Math.max(1, Math.min(15, node.depth || curAct * 3));
-    const depthHpScale = 0.55 + nodeDepth / 15 * 0.85;
+    const depthHpScale = 0.52 + Math.pow(nodeDepth / 15, 1.18) * 1.18;
+    const depthDmgScale = 0.76 + nodeDepth / 15 * 0.58;
+    const bossHpGearCheck = 1.22;
+    const bossDmgGearCheck = 1.14;
     const bossBaseName = actBossMap[curAct] || "\u6BC1\u706D\u4E4B\u738B\xB7\u5DF4\u5C14";
     const bossAtkElemMap = { 1: "poison", 2: "cold", 3: "light", 4: "fire", 5: "cold" };
     if (node.type === "boss") {
-      const bHp = Math.max(2600, Math.round(24e4 * depthHpScale * diffSpec.hpMult * ppHpMult));
-      const bMin = Math.max(24, Math.round(210 * diffSpec.dmgMult * ppDmgMult));
-      const bMax = Math.max(42, Math.round(360 * diffSpec.dmgMult * ppDmgMult));
+      const bHp = Math.max(3200, Math.round(24e4 * depthHpScale * bossHpGearCheck * diffSpec.hpMult * ppHpMult));
+      const bMin = Math.max(28, Math.round(210 * depthDmgScale * bossDmgGearCheck * diffSpec.dmgMult * ppDmgMult));
+      const bMax = Math.max(48, Math.round(360 * depthDmgScale * bossDmgGearCheck * diffSpec.dmgMult * ppDmgMult));
       const bPhys = diffSpec.id === "hell" ? 50 : diffSpec.id === "nightmare" ? 30 : 15;
       const bElemBase = diffSpec.id === "hell" ? 75 : diffSpec.id === "nightmare" ? 50 : 25;
       Game.combat.enemies = [
@@ -22190,17 +22273,19 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         pp,
         ppHpMult,
         ppDmgMult,
-        isTzAct
+        isTzAct,
+        depthDmgScale
       );
     }
     const activeSl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
-    if (diffSpec.id === "normal" && activeSl && (activeSl.level || 1) < 28) {
+    if (diffSpec.id === "normal" && activeSl && (activeSl.level || 1) < 26 && nodeDepth < 10) {
       const clvl = Math.max(1, activeSl.level || 1);
-      const earlyScale = 0.22 + clvl / 28 * 0.78;
+      const actMinFloor = nodeDepth <= 2 ? 0.22 : nodeDepth === 3 ? 0.42 : nodeDepth <= 6 ? 0.62 : 0.82;
+      const earlyScale = Math.max(actMinFloor, Math.min(1, 0.2 + clvl / 26 * 0.8));
       for (const em of Game.combat.enemies) {
-        em.maxHp = Math.max(135, Math.round(em.maxHp * earlyScale));
+        em.maxHp = Math.max(165, Math.round(em.maxHp * earlyScale));
         em.hp = em.maxHp;
-        em.atkDmg = [Math.max(6, Math.round(em.atkDmg[0] * earlyScale)), Math.max(12, Math.round(em.atkDmg[1] * earlyScale))];
+        em.atkDmg = [Math.max(7, Math.round(em.atkDmg[0] * earlyScale)), Math.max(14, Math.round(em.atkDmg[1] * earlyScale))];
       }
     }
     const hStSpawn = getHeroAggregatedStats();
@@ -25762,14 +25847,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       showToast(`\u89D2\u8272\u9635\u4EA1\u9000\u56DE\u8425\u5730\uFF01\u9057\u5931 ${dirtyItems.length + lostLb.length} \u4EF6\u672A\u9501\u5B9A\u6218\u5229\u54C1${hadGolem ? "\uFF0C\u94A2\u94C1\u77F3\u9B54\u5DF2\u788E\u88C2" : ""}`, "error");
       renderAll();
     },
+    XP_PACE_GLOBAL_MULT: 0.44,
     calcXpRequiredForLevel(lvl) {
       if (lvl >= 99) return 0;
-      if (lvl < 15) return Math.round(420 + Math.pow(lvl, 1.95) * 75);
-      if (lvl < 40) return Math.round(15500 + Math.pow(lvl - 14, 1.92) * 260);
-      if (lvl < 70) return Math.round(158e3 + Math.pow(lvl - 39, 1.88) * 980);
-      if (lvl < 85) return Math.round(835e3 + Math.pow(lvl - 69, 1.95) * 4200);
-      if (lvl < 93) return Math.round(205e4 + Math.pow(lvl - 84, 2.15) * 68e3);
-      return Math.round(865e4 + Math.pow(lvl - 92, 2.35) * 145e4);
+      if (lvl < 15) return Math.round(780 + Math.pow(lvl, 2.08) * 195);
+      if (lvl < 40) return Math.round(46e3 + Math.pow(lvl - 14, 2.05) * 920);
+      if (lvl < 70) return Math.round(64e4 + Math.pow(lvl - 39, 2.02) * 4200);
+      if (lvl < 85) return Math.round(445e4 + Math.pow(lvl - 69, 2.08) * 22e3);
+      if (lvl < 93) return Math.round(112e5 + Math.pow(lvl - 84, 2.25) * 32e4);
+      return Math.round(46e6 + Math.pow(lvl - 92, 2.45) * 68e5);
     },
     calcLevelXpEfficiency(cLvl, mLvl) {
       const heroL = Math.max(1, cLvl || 1);
@@ -25792,9 +25878,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (diffMult <= 0) return 0;
       let highLvlMult = 1;
       if (heroL >= 85) {
-        highLvlMult = Math.max(0.04, 0.68 * Math.pow(0.84, heroL - 84));
+        highLvlMult = Math.max(0.032, 0.58 * Math.pow(0.83, heroL - 84));
       } else if (heroL >= 75) {
-        highLvlMult = Math.pow(0.96, heroL - 74);
+        highLvlMult = Math.pow(0.945, heroL - 74);
       }
       return diffMult * highLvlMult;
     },
@@ -25808,8 +25894,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const effPenalty = this.calcLevelXpEfficiency(sl.level, mLvl);
       if (effPenalty <= 0) return;
       const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.5;
-      const baseXp = 24 + Math.pow(Math.max(1, mLvl), 1.52) * 2.1;
-      const rankMult = enemy.isBoss ? 5.2 : enemy.isElite ? 2.8 : 1;
+      const paceMult = this.XP_PACE_GLOBAL_MULT || 0.44;
+      const baseXp = (18 + Math.pow(Math.max(1, mLvl), 1.48) * 1.85) * paceMult;
+      const rankMult = enemy.isBoss ? 4.5 : enemy.isElite ? 2.4 : 1;
       const hellOath = this.getActiveHellTormentSpec(sl);
       let gain = Math.round(baseXp * rankMult * ppXpMult * effPenalty * (hellOath.xpBonusMult || 1));
       if (gain <= 0) return;
@@ -30742,7 +30829,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             const estMlvl = nodeInfo.effMlvl;
             const effPen = ChronicleRuntime.calcLevelXpEfficiency(curL, estMlvl);
             if (effPen <= 0) break;
-            const waveBaseXp = (24 + Math.pow(Math.max(1, estMlvl), 1.52) * 2.1) * 4.8;
+            const paceMultOff = ChronicleRuntime.XP_PACE_GLOBAL_MULT || 0.44;
+            const waveBaseXp = (18 + Math.pow(Math.max(1, estMlvl), 1.48) * 1.85) * paceMultOff * 4.4;
             const tzMult = nodeInfo.isTz ? 1.35 : 1;
             const addXp = Math.round(stepWaves * waveBaseXp * effPen * tzMult * (hellOathOff.xpBonusMult || 1));
             if (addXp <= 0) break;
@@ -34284,8 +34372,22 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       this.resizeCanvas();
       this.renderLoop();
     },
+    paperDoll8BitAnimEnabled: true,
+    highlightedRelicFxId: "",
+    _lastPaperDoll8BitMs: 0,
+    _paperDollFrameTick: 0,
     renderLoop(rafTs) {
       this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
+      const checkNowMs = typeof rafTs === "number" && rafTs > 0 ? rafTs : nowMonotonicMs();
+      if (Game.activeTab === "character" || Game.activeTab === "inventory") {
+        const campModalChk = document.getElementById("campfireHallModal");
+        const campOpen = campModalChk && !campModalChk.classList.contains("hidden");
+        if (!campOpen && this.paperDoll8BitAnimEnabled !== false && checkNowMs - (this._lastPaperDoll8BitMs || 0) >= 160) {
+          this._lastPaperDoll8BitMs = checkNowMs;
+          this._paperDollFrameTick = ((this._paperDollFrameTick || 0) + 1) % 240;
+          this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
+        }
+      }
       if (this.tier === "text_gothic" || Game.activeTab !== "battle") return;
       const campModal = document.getElementById("campfireHallModal");
       if (campModal && !campModal.classList.contains("hidden")) return;
@@ -37629,6 +37731,539 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       this._cultColorCache.set(key, res);
       return res;
     },
+    // =========================================================================
+    // v70 布局方案 B：角色神龛 (#charHero8BitShrineCanvas) + 行囊纸娃娃 (#invHero8BitPaperDollCanvas)
+    // 三层 8-Bit 动态全身像与核心构建神装专属像素特效同步渲染引擎
+    // =========================================================================
+    computeHero8BitPaperDollProfile() {
+      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      const pri = sl ? sl.primaryMastery || "storm_sorcery" : getActiveMasteryKey2();
+      const sec = sl ? sl.secondaryMastery || "horadric_arcanist" : "horadric_arcanist";
+      const doc = getActiveDoctrineCode2();
+      const st = getHeroAggregatedStats();
+      const eq = Game.equipped || {};
+      const mainW = eq.weapon || null;
+      const offW = eq.shield || null;
+      const helm = eq.helm || null;
+      const armor = eq.armor || null;
+      const ring1 = eq.ring || null;
+      const ring2 = eq.ring_2 || null;
+      let spriteKey = pri;
+      let formLabel = MASTERY_DEFS[pri] ? MASTERY_DEFS[pri].name : "\u5148\u9A71";
+      if (pri === "primal_druid" && doc === "B") {
+        const b = sl && sl.build ? sl.build : null;
+        const isBear = b && b.priSkills && (b.priSkills.light_bolt || 0) > (b.priSkills.chain_light || 0);
+        spriteKey = isBear ? "druid_werebear" : "druid_werewolf";
+        formLabel = isBear ? "\u8352\u91CE\u5DE8\u718A\u5F62\u6001" : "\u72C2\u6012\u72FC\u4EBA\u5F62\u6001";
+      } else if (pri === "valkyrie_ranger" && doc === "B") {
+        spriteKey = "valkyrie_javazon";
+        formLabel = "\u96F7\u9706\u6807\u67AA\u5973\u6B66\u795E";
+      } else if (pri === "zealot_penitent" && doc === "B") {
+        spriteKey = "zealot_berserker_2h";
+        formLabel = "\u53CC\u624B\u91CD\u6B66\u82E6\u4FEE\u72C2\u6218";
+      } else if (pri === "holy_crusader" && doc === "B") {
+        spriteKey = "crusader_zeal_sword";
+        formLabel = "\u70ED\u8BDA\u5723\u5251\u88C1\u51B3\u5B98";
+      }
+      const mBase = mainW ? BASES[mainW.baseId] : null;
+      const oBase = offW ? BASES[offW.baseId] : null;
+      let gripId = "unarmed";
+      let gripLabel = "\u8D64\u624B\u7A7A\u62F3 \xB7 \u5F85\u4F69\u5175\u5203";
+      if (mainW) {
+        const mBid = mainW.baseId || "";
+        const oBid = offW ? offW.baseId || "" : "";
+        if (CLAW_BASE_IDS.includes(mBid)) {
+          gripId = offW && CLAW_BASE_IDS.includes(oBid) ? "dual_claw" : "single_claw";
+          gripLabel = gripId === "dual_claw" ? "\u53CC\u6301\u6697\u5F71\u5203\u722A" : "\u5355\u6301\u6697\u5F71\u5203\u722A";
+        } else if (HAND_XBOW_BASE_IDS.includes(mBid)) {
+          gripId = offW && HAND_XBOW_BASE_IDS.includes(oBid) ? "dual_xbow" : "single_xbow";
+          gripLabel = gripId === "dual_xbow" ? "\u53CC\u6301\u51C0\u7F6A\u624B\u5F29" : "\u5355\u6301\u5BA1\u5224\u624B\u5F29";
+        } else if (isItemBowQuiverOnly(mainW)) {
+          const isHeavyXbow = mBid === "repeater_xbow";
+          const hasQuiv = offW && isItemQuiverOffhand(offW);
+          gripId = isHeavyXbow ? "heavy_xbow" : "bow_quiver";
+          gripLabel = isHeavyXbow ? hasQuiv ? "\u8FDE\u53D1\u91CD\u5F29 + \u88C2\u9699\u7BAD\u888B" : "\u53CC\u624B\u8FDE\u53D1\u91CD\u5F29" : hasQuiv ? "\u795E\u5F13 + \u80CC\u8D1F\u7BAD\u888B" : "\u53CC\u624B\u957F\u5F13 (\u7F3A\u7BAD\u888B)";
+        } else if (isItemTwoHandedNoOffhand(mainW, pri)) {
+          const isPole = mBid === "primal_thunder_halberd" || Boolean(mBase && (mBase.subType === "polearm" || mBase.subType === "spear"));
+          gripId = isPole ? "two_hand_pole" : "two_hand_staff_sword";
+          gripLabel = isPole ? "\u53CC\u624B\u592A\u53E4\u6218\u621F \xB7 \u72EC\u5360\u53CC\u69FD" : "\u53CC\u624B\u957F\u6756/\u91CD\u5251 \xB7 \u72EC\u5360\u53CC\u69FD";
+        } else if (offW && oBase && oBase.slot === "weapon") {
+          gripId = "dual_blade";
+          gripLabel = "\u53CC\u6301\u5DE6\u53F3\u5F00\u5F13\u5175\u5203";
+        } else if (mBid.includes("jav") || mBase && mBase.subType === "javelin") {
+          gripId = "jav_shield";
+          gripLabel = offW ? "\u96F7\u9706\u6807\u67AA + \u5723\u76FE" : "\u5355\u6301\u6295\u63B7\u6807\u67AA";
+        } else if (mBid.includes("wand") || mBase && mBase.subType === "wand" || ["shrunken_head", "cantor_trophy", "construct_core_shield"].includes(oBid)) {
+          gripId = "wand_trophy";
+          gripLabel = offW ? "\u6B7B\u7075\u9AA8\u6756 + \u9B42\u5323\u76FE" : "\u5355\u6301\u6B7B\u7075\u9AA8\u6756";
+        } else if (mBase && (mBase.subType === "orb" || mBase.subType === "staff")) {
+          gripId = "orb_caster";
+          gripLabel = offW ? "\u5143\u7D20\u6CD5\u7403 + \u7B26\u6587\u76FE" : "\u5143\u7D20\u79D8\u6CD5\u7403";
+        } else if (mBid === "colossus_blade" && !offW) {
+          gripId = "two_hand_greatsword";
+          gripLabel = "\u5DE8\u795E\u91CD\u5251 \xB7 \u53CC\u624B\u63E1\u6301";
+        } else {
+          gripId = offW ? "mace_palshield" : "single_blade";
+          gripLabel = offW ? "\u5355\u624B\u5175\u5203 + \u6218\u76FE\u58C1\u5792" : "\u5355\u624B\u8FD1\u6218\u5175\u5203";
+        }
+      } else if (offW) {
+        gripId = isItemQuiverOffhand(offW) ? "quiver_only" : "shield_only";
+        gripLabel = isItemQuiverOffhand(offW) ? "\u4EC5\u80CC\u8D1F\u7BAD\u888B" : "\u4EC5\u6301\u526F\u624B\u76FE\u724C";
+      }
+      let armorThemeLabel = "\u7C97\u5E03\u730E\u9B54\u884C\u88C5";
+      let armorTint = "#6b5b47";
+      let helmTint = "#8c7a62";
+      if (armor) {
+        if (armor.uniqueId === "uniq_tyrael") {
+          armorThemeLabel = "\u6CF0\u745E\u5C14\u795E\u5723\u5929\u84DD\u94E0";
+          armorTint = "#38bdf8";
+        } else if (armor.setItemId === "set_tal_armor") {
+          armorThemeLabel = "\u5854\xB7\u62C9\u590F\u7D2B\u91D1\u6F06\u7532";
+          armorTint = "#a855f7";
+        } else if (armor.setItemId === "set_ik_armor") {
+          armorThemeLabel = "\u4E0D\u673D\u4E4B\u738B\u9ED1\u66DC\u91D1\u7532";
+          armorTint = "#eab308";
+        } else if (armor.setItemId === "set_trang_armor") {
+          armorThemeLabel = "\u5854\u683C\u5965\u8D64\u8840\u9AA8\u94E0";
+          armorTint = "#ef4444";
+        } else if (armor.setItemId === "set_gris_armor") {
+          armorThemeLabel = "\u683C\u745E\u65AF\u534E\u5C14\u5FB7\u5723\u767D\u94E0";
+          armorTint = "#f8fafc";
+        } else if (armor.setItemId === "set_nat_armor") {
+          armorThemeLabel = "\u5A1C\u5854\u4E9A\u6697\u5F71\u7FE0\u9CDE\u7532";
+          armorTint = "#10b981";
+        } else if (armor.setItemId === "set_kulle_robe") {
+          armorThemeLabel = "\u4F50\u6566\xB7\u5E93\u52D2\u661F\u754C\u6CD5\u888D";
+          armorTint = "#818cf8";
+        } else if (armor.activeRunewordId === "rw_enigma") {
+          armorThemeLabel = "\u8C1C\u56E2\xB7\u865A\u7A7A\u7B26\u6587\u6CD5\u94E0";
+          armorTint = "#c084fc";
+        } else if (armor.activeRunewordId === "rw_fortitude" || armor.activeRunewordId === "rw_chains_of_honor") {
+          armorThemeLabel = "\u9AD8\u9636\u7B26\u8BED\u5723\u94E0";
+          armorTint = "#f59e0b";
+        } else if (armor.activeRunewordId) {
+          armorThemeLabel = "\u7B26\u6587\u4E4B\u8BED\u6218\u7532";
+          armorTint = "#d97706";
+        } else if (armor.quality === "unique") {
+          armorThemeLabel = "\u6697\u91D1\u4F20\u4E16\u80F8\u7532";
+          armorTint = "#cbb474";
+        } else if (armor.quality === "set") {
+          armorThemeLabel = "\u7EFF\u88C5\u5951\u7EA6\u6218\u7532";
+          armorTint = "#22c55e";
+        } else if (armor.quality === "crafted") {
+          armorThemeLabel = "\u8D6B\u62C9\u8FEA\u59C6\u624B\u5DE5\u6A59\u7532";
+          armorTint = "#fb923c";
+        } else if (armor.quality === "rare") {
+          armorThemeLabel = "\u4EAE\u91D1\u94ED\u6587\u80F8\u7532";
+          armorTint = "#facc15";
+        }
+      }
+      if (helm) {
+        if (helm.uniqueId === "uniq_shako") helmTint = "#22c55e";
+        else if (helm.uniqueId === "uniq_griffon") helmTint = "#fde047";
+        else if (helm.uniqueId === "uniq_coa" || helm.uniqueId === "uniq_wt3_tragoul_crown") helmTint = "#f59e0b";
+        else if (helm.quality === "set") helmTint = "#34d399";
+        else if (helm.quality === "unique" || helm.activeRunewordId) helmTint = "#eab308";
+      }
+      const allEquipped = [mainW, offW, helm, armor, eq.amulet, ring1, ring2, eq.belt_eq, eq.gloves, eq.boots].filter(Boolean);
+      const hasUniq = (uidKey) => allEquipped.some((it) => it.uniqueId === uidKey);
+      const hasSet = (sidKey) => allEquipped.some((it) => it.setItemId === sidKey);
+      const hasRw = (rwKey) => allEquipped.some((it) => it.activeRunewordId === rwKey);
+      const mercW = eq.merc_weapon || null;
+      const placedCharms = typeof Stage6Runtime !== "undefined" && Array.isArray(Stage6Runtime.placedCharms) ? Stage6Runtime.placedCharms : [];
+      const hasCharmGroup = (grp) => placedCharms.some((c) => c.charm && c.charm.uniqueGroup === grp || c.uniqueGroup === grp);
+      const activeRelicFx = [];
+      if (hasUniq("uniq_tyrael")) {
+        activeRelicFx.push({
+          id: "fx_tyrael_wings",
+          slotGroup: "\u80CC\u90E8\u5149\u7FFC",
+          name: "\u2605\u6CF0\u745E\u5C14\u5723\u5149\u7FBD\u7FFC",
+          badgeCls: "bg-sky-950/90 border-sky-400 text-sky-200",
+          hex: "#38bdf8",
+          desc: "T0 \u592A\u53E4\u5723\u7269\u3010\u6CF0\u745E\u5C14\u7684\u529B\u91CF\u3011\uFF1A\u80A9\u540E\u8212\u5C55 6 \u9053 8-Bit \u51B0\u84DD\u5927\u5929\u4F7F\u5149\u89E6\u7FBD\u7FFC"
+        });
+      }
+      if (hasUniq("uniq_wt3_reaper_blade") || hasUniq("uniq_wt3_tragoul_crown") || hasUniq("uniq_wt3_nephalem_ring") || hasCharmGroup("reaper")) {
+        activeRelicFx.push({
+          id: "fx_reaper_wings",
+          slotGroup: "\u80CC\u90E8\u51A5\u7FFC",
+          name: "\u{1F480}\u6B7B\u795E\u593A\u9B42\u51A5\u7FFC",
+          badgeCls: "bg-indigo-950/90 border-cyan-400 text-cyan-200",
+          hex: "#22d3ee",
+          desc: "\u7EDD\u671BIII\u5DC5\u5CF0\u9A6C\u8428\u4F0A\u5C14\u9650\u5B9A\u5723\u7269\uFF1A\u80A9\u540E\u5C55\u5F00\u5E7D\u9752\u7D2B\u593A\u9B42\u9AA8\u7FFC\u4E0E\u6F02\u6D6E\u9B42\u706B"
+        });
+      }
+      if (st.hasFullSetAura) {
+        const hasRorg = hasUniq("uniq_royal_grandeur");
+        activeRelicFx.push({
+          id: "fx_dual_full_set",
+          slotGroup: "\u811A\u5E95\u5723\u575B",
+          name: hasRorg ? "\u{1F451}2+3\u534E\u6212\u53CC\u6EE1\u5957\u5723\u73AF" : "\u{1F451}\u804C\u4E1A\u5168\u5957\u91D1\u7FE0\u5171\u9E23",
+          badgeCls: "bg-emerald-950/90 border-amber-400 text-amber-200",
+          hex: "#fbbf24",
+          desc: `${st.activeSetSummary || "\u5957\u88C5\u6EE1\u9636\u5171\u9E23"}\uFF1A\u77F3\u5EA7\u65CB\u8F6C\u91D1\u7FE0\u53CC\u5C42\u7B26\u6587\u5149\u73AF\uFF0C\u5934\u9876\u60AC\u6D6E\u7687\u5BB6\u91D1\u51A0\u50CF\u7D20\u5370\u8BB0`
+        });
+      }
+      if (hasUniq("uniq_griffon") || hasRw("rw_infinity") || mercW && mercW.activeRunewordId === "rw_infinity") {
+        activeRelicFx.push({
+          id: "fx_griffon_infinity",
+          slotGroup: "\u96F7\u5195\u6CD5\u9635",
+          name: "\u26A1\u683C\u5229\u98CE\xB7\u4FE1\u5FF5\u7834\u514D\u73AF",
+          badgeCls: "bg-amber-950/90 border-emerald-400 text-emerald-200",
+          hex: "#34d399",
+          desc: "\u683C\u5229\u98CE\u4E4B\u773C / \u65E0\u9650\u4FE1\u5FF5\u5149\u73AF\uFF1A\u5934\u51A0\u8DF3\u8DC3 8-Bit \u91D1\u84DD\u7535\u5F27\uFF0C\u77F3\u5EA7\u8109\u51B2\u7FE0\u7EFF\u7834\u514D\u4FE1\u5FF5\u50CF\u7D20\u65B9\u73AF"
+        });
+      }
+      let wepElemMode = "";
+      let wepFxTitle = "";
+      if (hasUniq("uniq_chillstrife_blade") || hasSet("set_inf_blade") || hasUniq("uniq_deaths_fathom") || hasUniq("uniq_azurewrath_sanctuary")) {
+        wepElemMode = "cold";
+        wepFxTitle = "\u2744\u6781\u5BD2\u971C\u5203\u6676\u5C18";
+      } else if (hasUniq("uniq_venomlash_talon") || hasUniq("uniq_deaths_web")) {
+        wepElemMode = "poison";
+        wepFxTitle = "\u2623\u5267\u6BD2\u8680\u9AA8\u6BD2\u6CE1";
+      } else if (hasUniq("uniq_oathfire_greatsword") || hasRw("rw_phoenix") || hasRw("rw_hand_of_justice")) {
+        wepElemMode = "fire";
+        wepFxTitle = "\u{1F525}\u708E\u8A93\u7194\u706B\u4F59\u70EC";
+      } else if (hasUniq("uniq_ultos_stormmaul") || hasSet("set_warder_halberd") || hasUniq("uniq_titans_revenge") || hasRw("rw_crescent_moon")) {
+        wepElemMode = "light";
+        wepFxTitle = "\u26A1\u539F\u521D\u96F7\u9706\u7535\u8292";
+      } else if (hasUniq("uniq_dagallon_purifier") || hasSet("set_purifier_xbow1") || hasUniq("uniq_bloodsigil_codex") || hasUniq("uniq_windforce") || hasUniq("uniq_doom_repeater")) {
+        wepElemMode = "arcane";
+        wepFxTitle = "\u2726\u5723\u7130\u79D8\u4EEA\u6D41\u5149";
+      } else if (hasRw("rw_grief") || hasRw("rw_breath_of_the_dying") || hasRw("rw_last_wish")) {
+        wepElemMode = "grief";
+        wepFxTitle = "\u2694\u6094\u6068\u7FE0\u7130\u950B\u8292";
+      }
+      if (wepElemMode) {
+        const colMap = { cold: "#7dd3fc", poison: "#4ade80", fire: "#fb923c", light: "#fde047", arcane: "#e879f9", grief: "#34d399" };
+        activeRelicFx.push({
+          id: "fx_elem_conversion_weapon",
+          slotGroup: "\u5175\u5203\u6D41\u5149",
+          name: wepFxTitle,
+          badgeCls: "bg-stone-900/95 border-amber-500/70 text-amber-100",
+          hex: colMap[wepElemMode] || "#fde047",
+          elemMode: wepElemMode,
+          desc: "\u6838\u5FC3\u4E13\u6B66 / \u8DE8\u7CFB\u8F6C\u4F24\u5F15\u64CE\uFF1A\u5175\u5203\u50CF\u7D20\u950B\u8292\u5B9E\u65F6\u6EF4\u843D\u5BF9\u5E94\u5143\u7D20\u6676\u7C92\u4E0E\u80FD\u91CF\u6D41\u5149"
+        });
+      }
+      if (hasRw("rw_enigma")) {
+        activeRelicFx.push({
+          id: "fx_enigma_phase",
+          slotGroup: "\u865A\u7A7A\u6298\u8DC3",
+          name: "\u{1F52E}\u8C1C\u56E2\u76F8\u4F4D\u6B8B\u50CF",
+          badgeCls: "bg-purple-950/90 border-purple-400 text-purple-200",
+          hex: "#c084fc",
+          desc: "\u4F20\u4E16\u7B26\u8BED\u3010\u8C1C\u56E2 (Enigma)\u3011\uFF1A\u8EAB\u7554\u5468\u671F\u6027\u95EA\u70C1\u7D2B\u5F71\u6298\u8DC3\u6B8B\u50CF\u4E0E\u4E54\xB7\u4F0A\u53F8\xB7\u8D1D\u7B26\u6587\u5FAE\u7C92"
+        });
+      }
+      if (hasUniq("uniq_thornwall_bastion") || hasSet("set_warlord_shield") || hasSet("set_warlord_gloves")) {
+        activeRelicFx.push({
+          id: "fx_rata_orbit",
+          slotGroup: "\u73AF\u7ED5\u5723\u76FE",
+          name: "\u{1F6E1}RATA\u8346\u68D8\u6D6E\u6E38\u76FE",
+          badgeCls: "bg-yellow-950/90 border-yellow-400 text-yellow-200",
+          hex: "#facc15",
+          desc: "\u94C1\u58C1\u6218\u9886 RATA \u53CD\u4F24\u6D41\u6838\u5FC3\uFF1A\u5468\u8EAB\u73AF\u7ED5\u4E24\u679A 8-Bit \u91D1\u8272\u8346\u68D8\u5C0F\u5723\u76FE"
+        });
+      } else if (hasRw("rw_mosaic") || pri === "shadow_assassin" && (hasSet("set_nat_claw") || gripId === "dual_claw")) {
+        activeRelicFx.push({
+          id: "fx_mosaic_orbs",
+          slotGroup: "\u6B66\u5B66\u805A\u6C14",
+          name: "\u262F\u4E09\u7403\u6B66\u5B66\u661F\u73AF",
+          badgeCls: "bg-fuchsia-950/90 border-pink-400 text-pink-200",
+          hex: "#f472b6",
+          desc: "\u9A6C\u8D5B\u514B / \u53CC\u722A\u6B66\u5B66\u523A\u5BA2\u6838\u5FC3\uFF1A\u5468\u8EAB\u73AF\u7ED5\u51B0\u3001\u706B\u3001\u7535\u4E09\u679A 8-Bit \u50CF\u7D20\u805A\u6C14\u661F\u8FB0"
+        });
+      }
+      if (hasCharmGroup("anni") && hasCharmGroup("torch")) {
+        activeRelicFx.push({
+          id: "fx_anni_torch_trinity",
+          slotGroup: "\u53CC\u5723\u706B\u575B",
+          name: "\u{1F525}\u6BC1\u706D\xB7\u706B\u70AC\u53CC\u5723\u706B",
+          badgeCls: "bg-red-950/90 border-orange-400 text-orange-200",
+          hex: "#f97316",
+          desc: "10\xD74 \u77E9\u9635\u540C\u65F6\u6FC0\u6D3B\u3010\u6BC1\u706D\u3011\u4E0E\u3010\u5730\u72F1\u706B\u70AC\u3011\uFF1A\u795E\u9F9B\u77F3\u5EA7\u5DE6\u53F3\u71C3\u8D77\u4E0D\u706D\u7EA2\u95E8\u5723\u706B\u76C6"
+        });
+      }
+      return {
+        heroName: sl ? sl.heroName : "\u5C1A\u672A\u521B\u5EFA\u89D2\u8272",
+        level: sl ? sl.level || 1 : 1,
+        pri,
+        sec,
+        doc,
+        spriteKey,
+        formLabel,
+        gripId,
+        gripLabel,
+        activeSetNum: Game.activeWeaponSet === 2 ? "II \u5957\u526F\u6218" : "I \u5957\u4E3B\u6218",
+        armorThemeLabel,
+        armorTint,
+        helmTint,
+        hasHelm: Boolean(helm),
+        hasArmor: Boolean(armor),
+        activeRelicFx
+      };
+    },
+    drawHero8BitPaperDollToCanvas(cvs, prof, frameStep = 0) {
+      if (!cvs || typeof cvs.getContext !== "function") return false;
+      const ctx = cvs.getContext("2d");
+      if (!ctx) return false;
+      const cw = cvs.width || 192;
+      const ch = cvs.height || 240;
+      const GW = 64;
+      const GH = 80;
+      const sx = cw / GW;
+      const sy = ch / GH;
+      const px = (gx, gy, gw, gh, col, alpha = 1) => {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = col;
+        const x0 = Math.round(gx * sx);
+        const y0 = Math.round(gy * sy);
+        const x1 = Math.round((gx + gw) * sx);
+        const y1 = Math.round((gy + gh) * sy);
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+      };
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, cw, ch);
+      const f4 = Math.abs(frameStep) % 4;
+      const f8 = Math.abs(frameStep) % 8;
+      const bobY = f4 === 1 || f4 === 2 ? -1 : 0;
+      const hlId = this.highlightedRelicFxId || "";
+      const fxAlpha = (id, base = 1) => !hlId ? base : hlId === id ? Math.min(1, base * 1.15) : base * 0.28;
+      const hasFx = (id) => prof.activeRelicFx.some((f) => f.id === id);
+      px(0, 0, GW, GH, "#090807");
+      px(2, 2, GW - 4, GH - 4, "#12100d");
+      for (let by = 6; by < 64; by += 8) {
+        px(4, by, GW - 8, 1, "#1a1612");
+      }
+      px(10, 5, GW - 20, 2, "#282119");
+      px(6, 7, GW - 12, 2, "#211b15");
+      const torchFlicker = f4 % 2 === 0 ? 0.12 : 0.09;
+      px(14, 10, 36, 44, "#c28e46", torchFlicker * 0.55);
+      px(20, 16, 24, 34, "#fbbf24", torchFlicker * 0.45);
+      px(10, 68, 44, 6, "#26201a");
+      px(13, 65, 38, 3, "#3b3228");
+      px(15, 65, 34, 1, "#6e5a42");
+      px(8, 74, 48, 3, "#181410");
+      if (hasFx("fx_anni_torch_trinity")) {
+        const a = fxAlpha("fx_anni_torch_trinity", 0.95);
+        for (const bx of [10, 50]) {
+          px(bx, 63, 4, 3, "#573b26", a);
+          px(bx + 1, 60 - f4 % 2, 2, 3, "#ea580c", a);
+          px(bx + 1, 59 - (f4 + 1) % 2, 1, 2, "#fde047", a);
+        }
+      }
+      if (hasFx("fx_griffon_infinity")) {
+        const a = fxAlpha("fx_griffon_infinity", 0.88);
+        const expand = f4 % 2;
+        px(14 - expand, 66, 36 + expand * 2, 1, "#10b981", a);
+        px(16 - expand, 68, 32 + expand * 2, 1, "#34d399", a * 0.8);
+        px(14 - expand, 66, 2, 2, "#6ee7b7", a);
+        px(48 + expand, 66, 2, 2, "#6ee7b7", a);
+      }
+      if (hasFx("fx_dual_full_set")) {
+        const a = fxAlpha("fx_dual_full_set", 0.95);
+        px(15, 65, 34, 1, "#fbbf24", a);
+        px(18, 67, 28, 1, "#34d399", a);
+        const runeDotX = 17 + f8 * 4 % 28;
+        px(runeDotX, 64, 2, 2, "#fef08a", a);
+        px(62 - runeDotX, 66, 2, 2, "#6ee7b7", a);
+      }
+      if (hasFx("fx_tyrael_wings") || hasFx("fx_reaper_wings")) {
+        const isReaper = hasFx("fx_reaper_wings") && (!hasFx("fx_tyrael_wings") || hlId === "fx_reaper_wings");
+        const wid = isReaper ? "fx_reaper_wings" : "fx_tyrael_wings";
+        const a = fxAlpha(wid, 0.92);
+        const cOuter = isReaper ? "#22d3ee" : "#bae6fd";
+        const cInner = isReaper ? "#818cf8" : "#38bdf8";
+        const flap = f4 === 1 || f4 === 2 ? -1 : 1;
+        for (const side of [-1, 1]) {
+          const cx0 = 32 + side * 6;
+          for (let tier = 0; tier < 3; tier++) {
+            const wy = 30 + tier * 6 + bobY;
+            for (let seg = 1; seg <= 5; seg++) {
+              const gx = cx0 + side * (seg * 3);
+              const gy = wy - seg * (2 - tier * 0.4) + (seg >= 4 ? flap : 0);
+              px(Math.round(gx), Math.round(gy), 2, 2, seg >= 4 ? cOuter : cInner, a * (1 - seg * 0.08));
+            }
+          }
+        }
+      }
+      const sp = prof.spriteKey && this.imgCache && this.imgCache.fc8_units ? this.imgCache.fc8_units[prof.spriteKey] : null;
+      const hasDecodedSprite = Boolean(sp && sp.img && sp.img.complete && sp.img.naturalWidth > 0);
+      const heroFootY = 65 + bobY;
+      const heroDrawH = Math.round(44 * sy);
+      const heroDrawW = hasDecodedSprite ? Math.max(Math.round(24 * sx), Math.round(heroDrawH * (sp.w / Math.max(1, sp.h)))) : Math.round(26 * sx);
+      const heroCenterX = Math.round(32 * sx);
+      if (hasFx("fx_enigma_phase")) {
+        const a = fxAlpha("fx_enigma_phase", 0.45);
+        const shiftPx = f8 < 4 ? -5 : 5;
+        if (hasDecodedSprite) {
+          ctx.save();
+          ctx.globalAlpha = a * 0.65;
+          ctx.drawImage(sp.img, heroCenterX - Math.round(heroDrawW / 2) + Math.round(shiftPx * sx), Math.round(heroFootY * sy) - heroDrawH, heroDrawW, heroDrawH);
+          ctx.restore();
+        }
+        px(32 + shiftPx - 3, 28 + bobY, 6, 26, "#a855f7", a * 0.42);
+        px(22 + f8 * 2 % 20, 24 + f4 * 7 % 30, 1, 2, "#e879f9", a);
+      }
+      if (prof.gripId === "bow_quiver" || prof.gripId === "heavy_xbow" || prof.gripId === "quiver_only") {
+        px(23, 23 + bobY, 3, 9, "#78350f", 0.95);
+        px(22, 21 + bobY, 2, 2, "#fef3c7", 0.95);
+        px(25, 20 + bobY, 2, 2, "#34d399", 0.95);
+      }
+      ctx.globalAlpha = 1;
+      if (hasDecodedSprite) {
+        ctx.drawImage(
+          sp.img,
+          heroCenterX - Math.round(heroDrawW / 2),
+          Math.round(heroFootY * sy) - heroDrawH,
+          heroDrawW,
+          heroDrawH
+        );
+      } else {
+        px(28, 22 + bobY, 8, 7, prof.helmTint || "#d6be96");
+        px(29, 25 + bobY, 6, 2, "#1c1917");
+        px(26, 29 + bobY, 12, 16, prof.armorTint || "#78716c");
+        px(27, 45 + bobY, 4, 18, "#44403c");
+        px(33, 45 + bobY, 4, 18, "#44403c");
+      }
+      if (prof.hasArmor) {
+        px(22, 31 + bobY, 3, 3, prof.armorTint, 0.92);
+        px(39, 31 + bobY, 3, 3, prof.armorTint, 0.92);
+      }
+      if (prof.hasHelm) {
+        px(29, 19 + bobY, 6, 2, prof.helmTint, 0.94);
+      }
+      const wepFx = prof.activeRelicFx.find((f) => f.id === "fx_elem_conversion_weapon");
+      const bladeMainCol = wepFx ? wepFx.hex : "#e2e8f0";
+      const gId = prof.gripId;
+      if (gId === "dual_claw" || gId === "single_claw") {
+        px(42, 41 + bobY, 3, 3, "#92400e");
+        px(45, 39 + bobY, 6, 1, bladeMainCol);
+        px(45, 42 + bobY, 7, 1, bladeMainCol);
+        px(45, 45 + bobY, 6, 1, bladeMainCol);
+        if (gId === "dual_claw") {
+          px(19, 41 + bobY, 3, 3, "#92400e");
+          px(13, 39 + bobY, 6, 1, bladeMainCol);
+          px(12, 42 + bobY, 7, 1, bladeMainCol);
+          px(13, 45 + bobY, 6, 1, bladeMainCol);
+        }
+      } else if (gId === "dual_xbow" || gId === "single_xbow") {
+        px(42, 40 + bobY, 8, 2, "#78350f");
+        px(47, 37 + bobY, 2, 8, bladeMainCol);
+        px(49, 40 + bobY, 3, 1, "#fde047");
+        if (gId === "dual_xbow") {
+          px(14, 40 + bobY, 8, 2, "#78350f");
+          px(15, 37 + bobY, 2, 8, bladeMainCol);
+          px(12, 40 + bobY, 3, 1, "#fde047");
+        }
+      } else if (gId === "bow_quiver" || gId === "heavy_xbow") {
+        px(44, 29 + bobY, 2, 22, "#b45309");
+        px(42, 27 + bobY, 2, 3, "#d97706");
+        px(42, 50 + bobY, 2, 3, "#d97706");
+        px(41, 29 + bobY, 1, 22, "#e7e5e4", 0.75);
+        px(41, 39 + bobY, 8, 1, bladeMainCol);
+      } else if (gId === "two_hand_pole" || gId === "two_hand_staff_sword" || gId === "two_hand_greatsword") {
+        px(43, 20 + bobY, 2, 42, gId === "two_hand_greatsword" ? bladeMainCol : "#78350f");
+        if (gId === "two_hand_pole") {
+          px(41, 18 + bobY, 7, 6, bladeMainCol);
+          px(48, 20 + bobY, 3, 4, bladeMainCol);
+        } else {
+          px(42, 17 + bobY, 4, 16, bladeMainCol);
+          px(40, 33 + bobY, 8, 2, "#eab308");
+        }
+      } else if (gId === "dual_blade") {
+        px(43, 28 + bobY, 3, 15, bladeMainCol);
+        px(41, 43 + bobY, 7, 2, "#eab308");
+        px(18, 29 + bobY, 3, 14, bladeMainCol);
+        px(16, 43 + bobY, 7, 2, "#eab308");
+      } else if (gId === "wand_trophy" || gId === "orb_caster") {
+        px(43, 30 + bobY, 2, 16, "#78350f");
+        px(42, 27 + bobY, 4, 4, gId === "wand_trophy" ? "#bef264" : "#38bdf8");
+        if (prof.gripLabel.includes("+")) {
+          px(15, 36 + bobY, 6, 10, gId === "wand_trophy" ? "#365314" : "#475569");
+          px(16, 38 + bobY, 4, 6, gId === "wand_trophy" ? "#a3e635" : "#cbd5e1");
+        }
+      } else if (gId === "jav_shield" || gId === "mace_palshield" || gId === "single_blade" || gId === "shield_only") {
+        if (gId !== "shield_only") {
+          px(43, 27 + bobY, 3, 17, bladeMainCol);
+          px(41, 43 + bobY, 7, 2, "#d97706");
+        }
+        if (gId === "jav_shield" || gId === "mace_palshield" || gId === "shield_only") {
+          px(14, 34 + bobY, 8, 13, "#ca8a04");
+          px(15, 35 + bobY, 6, 11, "#e2e8f0");
+          px(17, 36 + bobY, 2, 9, "#eab308");
+          px(15, 39 + bobY, 6, 2, "#eab308");
+        }
+      }
+      if (wepFx) {
+        const a = fxAlpha("fx_elem_conversion_weapon", 0.96);
+        const dropY = 30 + f8 * 3 % 18 + bobY;
+        px(47 + f4 % 2, dropY, 2, 2, wepFx.hex, a);
+        px(44 - f4 % 2, 24 + f8 * 2 % 14 + bobY, 1, 2, "#ffffff", a * 0.85);
+        if (gId === "dual_claw" || gId === "dual_blade" || gId === "dual_xbow") {
+          px(14 + f4 % 2, dropY + 2, 2, 2, wepFx.hex, a);
+        }
+      }
+      if (hasFx("fx_griffon_infinity")) {
+        const a = fxAlpha("fx_griffon_infinity", 0.95);
+        const lx = 26 + f8 * 3 % 12;
+        px(lx, 15 + bobY, 2, 1, "#fde047", a);
+        px(lx + 1, 16 + bobY, 1, 2, "#38bdf8", a);
+      }
+      if (hasFx("fx_dual_full_set")) {
+        const a = fxAlpha("fx_dual_full_set", 0.98);
+        const crownY = 12 + (f4 % 2 === 0 ? 0 : -1);
+        px(28, crownY + 2, 8, 2, "#f59e0b", a);
+        px(28, crownY, 1, 2, "#fef08a", a);
+        px(31, crownY - 1, 2, 3, "#fef08a", a);
+        px(35, crownY, 1, 2, "#fef08a", a);
+      }
+      if (hasFx("fx_rata_orbit")) {
+        const a = fxAlpha("fx_rata_orbit", 0.94);
+        const ang = f8 / 8 * Math.PI * 2;
+        for (let k = 0; k < 2; k++) {
+          const ox = Math.round(31 + Math.cos(ang + k * Math.PI) * 18);
+          const oy = Math.round(42 + Math.sin(ang + k * Math.PI) * 5) + bobY;
+          px(ox, oy, 3, 4, "#eab308", a);
+          px(ox + 1, oy + 1, 1, 2, "#fef9c3", a);
+        }
+      } else if (hasFx("fx_mosaic_orbs")) {
+        const a = fxAlpha("fx_mosaic_orbs", 0.95);
+        const orbCols = ["#38bdf8", "#fb923c", "#fde047"];
+        const ang = f8 / 8 * Math.PI * 2;
+        for (let k = 0; k < 3; k++) {
+          const ox = Math.round(31 + Math.cos(ang + k * Math.PI * 2 / 3) * 17);
+          const oy = Math.round(40 + Math.sin(ang + k * Math.PI * 2 / 3) * 6) + bobY;
+          px(ox, oy, 2, 2, orbCols[k], a);
+        }
+      }
+      if (hlId) {
+        px(2, 2, 6, 1, "#fbbf24", 0.95);
+        px(2, 2, 1, 6, "#fbbf24", 0.95);
+        px(GW - 8, 2, 6, 1, "#fbbf24", 0.95);
+        px(GW - 3, 2, 1, 6, "#fbbf24", 0.95);
+      }
+      px(0, 0, GW, 1, "#4a3b28");
+      px(0, GH - 1, GW, 1, "#4a3b28");
+      px(0, 0, 1, GH, "#4a3b28");
+      px(GW - 1, 0, 1, GH, "#4a3b28");
+      ctx.restore();
+      return true;
+    },
+    renderHero8BitPaperDollCanvases(frameStepOverride) {
+      if (typeof document === "undefined") return null;
+      const charCvs = document.getElementById("charHero8BitShrineCanvas");
+      const invCvs = document.getElementById("invHero8BitPaperDollCanvas");
+      if (!charCvs && !invCvs) return null;
+      const prof = this.computeHero8BitPaperDollProfile();
+      const fStep = typeof frameStepOverride === "number" ? frameStepOverride : this._paperDollFrameTick || 0;
+      if (charCvs) this.drawHero8BitPaperDollToCanvas(charCvs, prof, fStep);
+      if (invCvs) this.drawHero8BitPaperDollToCanvas(invCvs, prof, fStep);
+      return prof;
+    },
     drawFloatingPops(ctx, w, h2) {
       const is8Bit = this.tier === "fc_8bit";
       const slotBuckets = /* @__PURE__ */ new Map();
@@ -37824,7 +38459,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 
   // src/ui-shell/components/HeaderHudBar.tsx
   function HeaderHudBar(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { id: "hd2dVignetteOverlay", "aria-hidden": "true" }), /* @__PURE__ */ h("header", { className: "sticky top-0 z-30 border-b border-[#2c251e] bg-[#0c0b09]/95 backdrop-blur-md" }, /* @__PURE__ */ h("div", { className: "max-w-7xl mx-auto px-3 min-h-[52px] py-1.5 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2 min-w-0" }, /* @__PURE__ */ h("div", { className: "w-7 h-7 bg-[#1c1713] border border-[#6e5638] flex items-center justify-center text-[#c9a86a] font-bold gothic-title text-sm shadow-inner shrink-0" }, "\u262C"), /* @__PURE__ */ h("button", { id: "btnToggleRosterDrawer", type: "button", className: "ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0", title: "\u5207\u6362\u5148\u9A71\u5B58\u6863\u69FD\u3001\u591A\u69FD\u9A7B\u5B88\u6D3E\u9063\u6216\u5BFC\u5165\u5BFC\u51FA\u5B58\u6863" }, /* @__PURE__ */ h("span", { id: "hudTzBadge", className: "text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0" }, "Lv.1"), /* @__PURE__ */ h("span", { id: "hudHeroSub", className: "text-xs text-[#e6d5b8] mono-num truncate max-w-[175px] sm:max-w-[230px]" }, "\u5C1A\u672A\u521B\u5EFA\u89D2\u8272"), /* @__PURE__ */ h("span", { className: "text-[#a88958] text-[11px] shrink-0" }, "\u25BE")), /* @__PURE__ */ h("button", { id: "btnOpenCampfireHall", type: "button", className: "ruin-btn-ember px-2 py-1 text-xs font-semibold shrink-0", title: "\u5FEB\u6377\u952E H\uFF1A\u8352\u91CE\u7BDD\u706B\u9009\u4EBA\u5927\u5385\uFF08\u521B\u5EFA Lv.1 \u7EAF\u51C0\u5F00\u8352\u6216 Lv.88 \u7EC8\u5C40\u6C99\u76D2\u89D2\u8272\uFF09" }, "\u{1F525} \u9009\u4EBA")), /* @__PURE__ */ h("nav", { id: "mainTabNav", className: "flex items-center gap-1" }, /* @__PURE__ */ h("button", { type: "button", "data-tab": "battle", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember", title: "\u5FEB\u6377\u952E Alt+1\uFF1A\u4E3B\u6218\u573A\u3001\u53E4\u8DEF\u70B9\u76F4\u4F20\u901F\u5237\u4E0E 15 \u5C42\u6DF1\u6E0A\u8FDC\u5F81" }, "\u2694 \u5F81\u6218"), /* @__PURE__ */ h("button", { type: "button", "data-tab": "character", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn", title: "\u5FEB\u6377\u952E C\uFF1A\u56DB\u7EF4\u5C5E\u6027\u300165/35 \u53CC\u4E13\u7CBE\u6280\u80FD\u6811\u4E0E Gambit \u6218\u672F\u9884\u8BBE" }, "\u2726 \u89D2\u8272", /* @__PURE__ */ h("span", { id: "navUnspentPtsBadge", className: "hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]" }, "+0")), /* @__PURE__ */ h("button", { type: "button", "data-tab": "inventory", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn", title: "\u5FEB\u6377\u952E Alt+2\uFF1A\u7A7F\u6234\u88C5\u5907\u300110\xD74 \u62A4\u8EAB\u7B26\u77E9\u9635\u3001\u968F\u8EAB\u5305\u4E0E\u5171\u4EAB\u5927\u7BB1\u5B50" }, "\u2756 \u884C\u56CA"), /* @__PURE__ */ h("button", { id: "navTabWorkshopBtn", type: "button", "data-tab": "workshop", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn", title: "\u5FEB\u6377\u952E Alt+3\uFF1A\u7B26\u6587\u9576\u5D4C\u3001\u6253\u5B54\u5347\u9636\u3001\u953B\u9020\u6D17\u7EC3\u3001\u7EA2\u95E8\u8BA8\u4F10\u4E0E\u5F02\u754C\u661F\u76D8" }, "\u2692 \u796D\u575B"), /* @__PURE__ */ h("button", { id: "navTabGrailBtn", type: "button", "data-tab": "grail", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn text-amber-200", title: "\u5FEB\u6377\u952E Alt+5\uFF1A\u8D6B\u62C9\u8FEA\u59C6\u6C38\u6052\u5723\u676F\u56FE\u9274\u6BBF\u5802\uFF08\u5168\u5723\u7269\u6536\u96C6\u8FDB\u5EA6\u3001\u672A\u6536\u96C6\u6389\u843D\u51FA\u5904\u4E0E\u8DE8\u5468\u76EE\u6C38\u4E45\u6EE1\u53D8\u795E\u6069\uFF09" }, "\u{1F3C6} \u5723\u676F", /* @__PURE__ */ h("span", { id: "navGrailPctBadge", className: "ml-1 px-1 bg-[#2a2013] border border-[#8c6d32] text-[#f3d796] mono-num text-[10px]" }, "0%"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1" }, /* @__PURE__ */ h("button", { id: "btnTogglePause", type: "button", className: "ruin-btn px-2 py-1 text-xs font-medium", title: "\u5FEB\u6377\u952E Space\uFF1A\u6682\u505C\u6216\u6062\u590D\u6218\u6597" }, "\u6682\u505C"), /* @__PURE__ */ h("button", { id: "btnCycleSpeed", type: "button", className: "ruin-btn px-2 py-1 text-xs mono-num", title: "\u5FEB\u6377\u952E S\uFF1A\u5207\u6362 1x / 2x / 5x \u6302\u673A\u500D\u901F" }, "1x"), /* @__PURE__ */ h("button", { id: "btnCycleRenderTier", type: "button", className: "ruin-btn-ember px-2 py-1 text-xs font-semibold", title: "\u5FEB\u6377\u952E G\uFF1A\u5207\u6362 HD-2D \u5267\u573A / FC 8-Bit / \u7EAF\u6587\u5B57\u7891\u523B" }, "HD-2D"), /* @__PURE__ */ h("button", { id: "btnTopOpenCodex", type: "button", "data-tab": "codex", className: "tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]", title: "\u5FEB\u6377\u952E W\uFF1A\u8D6B\u62C9\u8FEA\u59C6\u653B\u7565\u5723\u5178\uFF08\u5B9E\u65F6\u6BD4\u5BF9\u5E93\u5B58\u7B26\u6587\u4E4B\u8BED\u3001\u5F00\u8352\u8DEF\u7EBF\u4E0E\u65AD\u70B9\u767E\u79D1\uFF09" }, "\u{1F4D6} \u5723\u5178"), /* @__PURE__ */ h("button", { id: "btnToggleSanctuaryMenu", type: "button", className: "ruin-btn px-2 py-1 text-xs text-[#c7b089]", title: "\u5C55\u5F00\u5E27\u7387\u65AD\u70B9\u3001\u79BB\u7EBF\u6A21\u62DF\u3001\u97F3\u6548\u3001\u6E10\u8FDB\u6781\u7B80/\u4E13\u5BB6\u5168\u663E\u5F00\u5173\u4E0E\u5B58\u6863\u843D\u76D8" }, "\u2699"), /* @__PURE__ */ h("button", { id: "btnOpenDevInspector", type: "button", className: "ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70", title: "\u5FEB\u6377\u952E [~]\uFF1A\u5F00\u53D1\u8005\u770B\u95E8\u72D7\u3001\u4F24\u5BB3\u516C\u5F0F\u62C6\u89E3\u4E0E\u6C99\u76D2\u6D4B\u8BD5\u53F0" }, "\u{1F6E0}"))), /* @__PURE__ */ h("div", { id: "rosterCollapseDrawer", className: "hidden border-t border-[#2c251e] bg-[#110f0d]/98" }, /* @__PURE__ */ h("div", { className: "max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("span", { className: "text-xs gothic-title text-[#b59c73] mr-1" }, "\u5148\u9A71\u540D\u518C:"), /* @__PURE__ */ h("div", { id: "slotSwitcherPills", className: "flex flex-wrap items-center gap-1.5" }), /* @__PURE__ */ h("button", { id: "btnOpenNewSlotModal", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold" }, "+ \u65B0\u5EFA\u5B58\u6863\u89D2\u8272")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 text-xs" }, /* @__PURE__ */ h("div", { id: "topRosterSortBar", className: "inline-flex items-center gap-1 mr-1" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#8f8270]" }, "\u6392\u5E8F:"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "level_desc", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6309\u89D2\u8272\u7B49\u7EA7\u4ECE\u9AD8\u5230\u4F4E\u6392\u5E8F" }, "\u7B49\u7EA7\u2193"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "realm_group", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6309\u7EAF\u51C0\u5F00\u8352\u57DF/\u7EC8\u5C40\u6C99\u76D2\u57DF\u4E0E\u8F6F\u786C\u6838\u5206\u7EC4\u6392\u5E8F" }, "\u6309\u57DF"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "mastery", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6309\u516B\u5927\u4E3B\u4FEE\u4F1A\u5F52\u7C7B\u6392\u5E8F" }, "\u4FEE\u4F1A")), /* @__PURE__ */ h("button", { id: "btnOpenDispatchOnly", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u591A\u69FD\u9A7B\u5B88\u6D3E\u9063"), /* @__PURE__ */ h("button", { id: "btnOpenArchiveModal", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u5B58\u6863\u5E93 / \u5BFC\u5165\u5BFC\u51FA / \u82F1\u7075\u6BBF")))), /* @__PURE__ */ h("div", { id: "sanctuaryEngineDrawer", className: "hidden border-t border-[#2c251e] bg-[#110f0d]/98" }, /* @__PURE__ */ h("div", { className: "max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { id: "hudBreakpoints", className: "flex flex-wrap items-center gap-1.5 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 text-xs mono-num" }, /* @__PURE__ */ h("button", { id: "btnToggleUiCleanMode", type: "button", className: "ruin-btn px-2.5 py-1 text-[#e3c678]", title: "\u5728\u300C\u91CC\u7A0B\u7891\u6E10\u8FDB\u6781\u7B80\uFF08\u6309\u7B49\u7EA7\u4E0E\u8FDB\u5EA6\u9010\u6B65\u89E3\u9501\u9AD8\u9636\u9875\u7B7E\uFF09\u300D\u4E0E\u300C\u4E13\u5BB6\u5168\u663E\uFF08\u76F4\u63A5\u5C55\u5F00\u5168\u90E8\u9875\u7B7E\u4E0E\u63A7\u4EF6\uFF09\u300D\u4E4B\u95F4\u5207\u6362" }, "\u754C\u9762: \u6E10\u8FDB\u6781\u7B80"), /* @__PURE__ */ h("button", { id: "btnOfflineSim", type: "button", className: "ruin-btn-ember px-2.5 py-1 font-semibold" }, "\u79BB\u7EBF2h\u6A21\u62DF"), /* @__PURE__ */ h("button", { id: "btnToggleAudio", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u97F3\u6548: \u5173"), /* @__PURE__ */ h("button", { id: "btnOpenTacticalDrawerTop", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u8C03\u97F3/\u5FEB\u6377[D]"), /* @__PURE__ */ h("span", { id: "workerClockBadge", className: "px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]" }, "Worker: \u542F\u52A8\u4E2D..."), /* @__PURE__ */ h("span", { id: "idbStatusBadge", className: "px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]" }, "IDB: \u521D\u59CB\u5316\u4E2D..."), /* @__PURE__ */ h("button", { id: "btnFlushSaveNow", type: "button", className: "ruin-btn px-2 py-1" }, "\u7ACB\u5373\u843D\u76D8"), /* @__PURE__ */ h("button", { id: "btnOpenWipeAllFromDrawer", type: "button", className: "px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition", title: "\u5F7B\u5E95\u62B9\u9664\u5168\u90E8\u89D2\u8272\u3001\u4ED3\u5E93\u88C5\u5907\u3001\u7B26\u6587\u3001\u5B9D\u73E0\u3001\u5965\u672F\u7C89\u5C18\u3001\u91D1\u5E01\u4E0E\u5723\u676F\u56FE\u9274\uFF0C\u6062\u590D\u51FA\u5382\u96F6\u5B58\u6863\u72B6\u6001" }, "\u2620 \u6E05\u7A7A\u5168\u90E8\u5B58\u6863"))))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { id: "hd2dVignetteOverlay", "aria-hidden": "true" }), /* @__PURE__ */ h("header", { className: "sticky top-0 z-30 border-b border-[#2c251e] bg-[#0c0b09]/95 backdrop-blur-md" }, /* @__PURE__ */ h("div", { className: "max-w-7xl mx-auto px-3 min-h-[52px] py-1.5 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2 min-w-0" }, /* @__PURE__ */ h("div", { className: "w-7 h-7 bg-[#1c1713] border border-[#6e5638] flex items-center justify-center text-[#c9a86a] font-bold gothic-title text-sm shadow-inner shrink-0" }, "\u262C"), /* @__PURE__ */ h("button", { id: "btnToggleRosterDrawer", type: "button", className: "ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0", title: "\u5207\u6362\u5148\u9A71\u5B58\u6863\u69FD\u3001\u591A\u69FD\u9A7B\u5B88\u6D3E\u9063\u6216\u5BFC\u5165\u5BFC\u51FA\u5B58\u6863" }, /* @__PURE__ */ h("span", { id: "hudTzBadge", className: "text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0" }, "Lv.1"), /* @__PURE__ */ h("span", { id: "hudHeroSub", className: "text-xs text-[#e6d5b8] mono-num truncate max-w-[175px] sm:max-w-[230px]" }, "\u5C1A\u672A\u521B\u5EFA\u89D2\u8272"), /* @__PURE__ */ h("span", { className: "text-[#a88958] text-[11px] shrink-0" }, "\u25BE")), /* @__PURE__ */ h("button", { id: "btnOpenCampfireHall", type: "button", className: "ruin-btn-ember px-2 py-1 text-xs font-semibold shrink-0", title: "\u5FEB\u6377\u952E H\uFF1A\u8352\u91CE\u7BDD\u706B\u9009\u4EBA\u5927\u5385\uFF08\u521B\u5EFA Lv.1 \u7EAF\u51C0\u5F00\u8352\u6216 Lv.88 \u7EC8\u5C40\u6C99\u76D2\u89D2\u8272\uFF09" }, "\u{1F525} \u9009\u4EBA")), /* @__PURE__ */ h("nav", { id: "mainTabNav", className: "flex items-center gap-1" }, /* @__PURE__ */ h("button", { type: "button", "data-tab": "battle", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember", title: "\u5FEB\u6377\u952E Alt+1\uFF1A\u4E3B\u6218\u573A\u3001\u53E4\u8DEF\u70B9\u76F4\u4F20\u901F\u5237\u4E0E 15 \u5C42\u6DF1\u6E0A\u8FDC\u5F81" }, "\u2694 \u5F81\u6218"), /* @__PURE__ */ h("button", { type: "button", "data-tab": "character", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn", title: "\u5FEB\u6377\u952E C\uFF1A\u56DB\u7EF4\u5C5E\u6027\u300165/35 \u53CC\u4E13\u7CBE\u6280\u80FD\u6811\u4E0E Gambit \u6218\u672F\u9884\u8BBE" }, "\u2726 \u89D2\u8272", /* @__PURE__ */ h("span", { id: "navUnspentPtsBadge", className: "hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]" }, "+0")), /* @__PURE__ */ h("button", { type: "button", "data-tab": "inventory", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn", title: "\u5FEB\u6377\u952E Alt+2\uFF1A\u7A7F\u6234\u88C5\u5907\u300110\xD74 \u62A4\u8EAB\u7B26\u77E9\u9635\u3001\u968F\u8EAB\u5305\u4E0E\u5171\u4EAB\u5927\u7BB1\u5B50" }, "\u2756 \u884C\u56CA"), /* @__PURE__ */ h("button", { id: "navTabWorkshopBtn", type: "button", "data-tab": "workshop", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn", title: "\u5FEB\u6377\u952E Alt+3\uFF1A\u7B26\u6587\u9576\u5D4C\u3001\u6253\u5B54\u5347\u9636\u3001\u953B\u9020\u6D17\u7EC3\u3001\u7EA2\u95E8\u8BA8\u4F10\u4E0E\u5F02\u754C\u661F\u76D8" }, "\u2692 \u796D\u575B"), /* @__PURE__ */ h("button", { id: "navTabGrailBtn", type: "button", "data-tab": "grail", className: "tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn text-amber-200", title: "\u5FEB\u6377\u952E Alt+5\uFF1A\u8D6B\u62C9\u8FEA\u59C6\u6C38\u6052\u5723\u676F\u56FE\u9274\u6BBF\u5802\uFF08\u5168\u5723\u7269\u6536\u96C6\u8FDB\u5EA6\u3001\u672A\u6536\u96C6\u6389\u843D\u51FA\u5904\u4E0E\u8DE8\u5468\u76EE\u6C38\u4E45\u6EE1\u53D8\u795E\u6069\uFF09" }, "\u{1F3C6} \u5723\u676F", /* @__PURE__ */ h("span", { id: "navGrailPctBadge", className: "ml-1 px-1 bg-[#2a2013] border border-[#8c6d32] text-[#f3d796] mono-num text-[10px]" }, "0%"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1" }, /* @__PURE__ */ h("button", { id: "btnTogglePause", type: "button", className: "ruin-btn px-2 py-1 text-xs font-medium", title: "\u5FEB\u6377\u952E Space\uFF1A\u6682\u505C\u6216\u6062\u590D\u6218\u6597" }, "\u6682\u505C"), /* @__PURE__ */ h("button", { id: "btnCycleSpeed", type: "button", className: "ruin-btn px-2 py-1 text-xs mono-num", title: "\u5FEB\u6377\u952E S\uFF1A\u5207\u6362 1x / 2x / 5x \u6302\u673A\u500D\u901F" }, "1x"), /* @__PURE__ */ h("button", { id: "btnCycleRenderTier", type: "button", className: "ruin-btn-ember px-2 py-1 text-xs font-semibold", title: "\u5FEB\u6377\u952E G\uFF1A\u5207\u6362 HD-2D \u5267\u573A / FC 8-Bit / \u7EAF\u6587\u5B57\u7891\u523B" }, "HD-2D"), /* @__PURE__ */ h("button", { id: "btnCycleFontScale", type: "button", className: "ruin-btn px-2 py-1 text-xs font-semibold text-amber-200", title: "\u5207\u6362 PC \u62A4\u773C\u5B57\u53F7\u6863\u4F4D\uFF1A\u8212\u9002\u5927\u5B57 (PC\u9ED8\u8BA4\u62A4\u773C) / \u8D85\u5927\u6E05\u6670 (2K/4K\u5C4F\u63A8\u8350) / \u7D27\u51D1\u6807\u51C6" }, "Aa \u8212\u9002"), /* @__PURE__ */ h("button", { id: "btnTopOpenCodex", type: "button", "data-tab": "codex", className: "tab-btn px-2 py-1 text-xs font-semibold ruin-btn text-[#d6be8a]", title: "\u5FEB\u6377\u952E W\uFF1A\u8D6B\u62C9\u8FEA\u59C6\u653B\u7565\u5723\u5178\uFF08\u5B9E\u65F6\u6BD4\u5BF9\u5E93\u5B58\u7B26\u6587\u4E4B\u8BED\u3001\u5F00\u8352\u8DEF\u7EBF\u4E0E\u65AD\u70B9\u767E\u79D1\uFF09" }, "\u{1F4D6} \u5723\u5178"), /* @__PURE__ */ h("button", { id: "btnToggleSanctuaryMenu", type: "button", className: "ruin-btn px-2 py-1 text-xs text-[#c7b089]", title: "\u5C55\u5F00\u5E27\u7387\u65AD\u70B9\u3001\u79BB\u7EBF\u6A21\u62DF\u3001\u97F3\u6548\u3001\u6E10\u8FDB\u6781\u7B80/\u4E13\u5BB6\u5168\u663E\u5F00\u5173\u4E0E\u5B58\u6863\u843D\u76D8" }, "\u2699"), /* @__PURE__ */ h("button", { id: "btnOpenDevInspector", type: "button", className: "ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70", title: "\u5FEB\u6377\u952E [~]\uFF1A\u5F00\u53D1\u8005\u770B\u95E8\u72D7\u3001\u4F24\u5BB3\u516C\u5F0F\u62C6\u89E3\u4E0E\u6C99\u76D2\u6D4B\u8BD5\u53F0" }, "\u{1F6E0}"))), /* @__PURE__ */ h("div", { id: "rosterCollapseDrawer", className: "hidden border-t border-[#2c251e] bg-[#110f0d]/98" }, /* @__PURE__ */ h("div", { className: "max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("span", { className: "text-xs gothic-title text-[#b59c73] mr-1" }, "\u5148\u9A71\u540D\u518C:"), /* @__PURE__ */ h("div", { id: "slotSwitcherPills", className: "flex flex-wrap items-center gap-1.5" }), /* @__PURE__ */ h("button", { id: "btnOpenNewSlotModal", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold" }, "+ \u65B0\u5EFA\u5B58\u6863\u89D2\u8272")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 text-xs" }, /* @__PURE__ */ h("div", { id: "topRosterSortBar", className: "inline-flex items-center gap-1 mr-1" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#8f8270]" }, "\u6392\u5E8F:"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "level_desc", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6309\u89D2\u8272\u7B49\u7EA7\u4ECE\u9AD8\u5230\u4F4E\u6392\u5E8F" }, "\u7B49\u7EA7\u2193"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "realm_group", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6309\u7EAF\u51C0\u5F00\u8352\u57DF/\u7EC8\u5C40\u6C99\u76D2\u57DF\u4E0E\u8F6F\u786C\u6838\u5206\u7EC4\u6392\u5E8F" }, "\u6309\u57DF"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "mastery", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6309\u516B\u5927\u4E3B\u4FEE\u4F1A\u5F52\u7C7B\u6392\u5E8F" }, "\u4FEE\u4F1A")), /* @__PURE__ */ h("button", { id: "btnOpenDispatchOnly", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u591A\u69FD\u9A7B\u5B88\u6D3E\u9063"), /* @__PURE__ */ h("button", { id: "btnOpenArchiveModal", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u5B58\u6863\u5E93 / \u5BFC\u5165\u5BFC\u51FA / \u82F1\u7075\u6BBF")))), /* @__PURE__ */ h("div", { id: "sanctuaryEngineDrawer", className: "hidden border-t border-[#2c251e] bg-[#110f0d]/98" }, /* @__PURE__ */ h("div", { className: "max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { id: "hudBreakpoints", className: "flex flex-wrap items-center gap-1.5 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 text-xs mono-num" }, /* @__PURE__ */ h("button", { id: "btnToggleUiCleanMode", type: "button", className: "ruin-btn px-2.5 py-1 text-[#e3c678]", title: "\u5728\u300C\u91CC\u7A0B\u7891\u6E10\u8FDB\u6781\u7B80\uFF08\u6309\u7B49\u7EA7\u4E0E\u8FDB\u5EA6\u9010\u6B65\u89E3\u9501\u9AD8\u9636\u9875\u7B7E\uFF09\u300D\u4E0E\u300C\u4E13\u5BB6\u5168\u663E\uFF08\u76F4\u63A5\u5C55\u5F00\u5168\u90E8\u9875\u7B7E\u4E0E\u63A7\u4EF6\uFF09\u300D\u4E4B\u95F4\u5207\u6362" }, "\u754C\u9762: \u6E10\u8FDB\u6781\u7B80"), /* @__PURE__ */ h("button", { id: "btnOfflineSim", type: "button", className: "ruin-btn-ember px-2.5 py-1 font-semibold" }, "\u79BB\u7EBF2h\u6A21\u62DF"), /* @__PURE__ */ h("button", { id: "btnToggleAudio", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u97F3\u6548: \u5173"), /* @__PURE__ */ h("button", { id: "btnOpenTacticalDrawerTop", type: "button", className: "ruin-btn px-2.5 py-1" }, "\u8C03\u97F3/\u5FEB\u6377[D]"), /* @__PURE__ */ h("span", { id: "workerClockBadge", className: "px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]" }, "Worker: \u542F\u52A8\u4E2D..."), /* @__PURE__ */ h("span", { id: "idbStatusBadge", className: "px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]" }, "IDB: \u521D\u59CB\u5316\u4E2D..."), /* @__PURE__ */ h("button", { id: "btnFlushSaveNow", type: "button", className: "ruin-btn px-2 py-1" }, "\u7ACB\u5373\u843D\u76D8"), /* @__PURE__ */ h("button", { id: "btnOpenWipeAllFromDrawer", type: "button", className: "px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition", title: "\u5F7B\u5E95\u62B9\u9664\u5168\u90E8\u89D2\u8272\u3001\u4ED3\u5E93\u88C5\u5907\u3001\u7B26\u6587\u3001\u5B9D\u73E0\u3001\u5965\u672F\u7C89\u5C18\u3001\u91D1\u5E01\u4E0E\u5723\u676F\u56FE\u9274\uFF0C\u6062\u590D\u51FA\u5382\u96F6\u5B58\u6863\u72B6\u6001" }, "\u2620 \u6E05\u7A7A\u5168\u90E8\u5B58\u6863"))))));
   }
 
   // src/ui-shell/components/SystemModalsAndBanners.tsx
@@ -37849,7 +38484,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 
   // src/ui-shell/components/InventoryVaultView.tsx
   function InventoryVaultView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-inventory", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-[#c9b28a]" }, "\u901A\u8D27\u4E0E\u4FE1\u7269"), /* @__PURE__ */ h("div", { id: "hudCurrencyStrip", className: "flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]" })), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u7A7F\u6234\u88C5\u5907"), /* @__PURE__ */ h("button", { id: "btnSwapWeaponSet", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5FEB\u6377\u952E [X]\uFF1A\u5207\u6362\u4E3B\u6218 I \u5957\u4E0E\u526F\u624B\u6218\u543C II \u5957\uFF08\u526F\u624B\u6302\u6218\u4E89\u53EC\u5524 CTA \u53EF\u5E38\u9A7B\u751F\u6548\u6218\u6597\u4F53\u5236\uFF09" }, "\u21C4 I / II \u5957 [X]"), /* @__PURE__ */ h("button", { id: "btnAutoEquipBag", type: "button", className: "px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u4E00\u952E\u6362\u88C5\uFF1A\u81EA\u52A8\u5C06\u968F\u8EAB\u884C\u56CA\u5185\u7269\u54C1\u7B49\u7EA7(iLvl)\u9AD8\u4E8E\u5F53\u524D\u5BF9\u5E94\u90E8\u4F4D\uFF08\u7A7A\u69FD\u89C6\u4E3A0\uFF09\u4E14\u6EE1\u8DB3\u7B49\u7EA7/\u529B\u654F/\u804C\u4E1A\u9650\u5236\u7684\u88C5\u5907\u66FF\u6362\u4E0A\u8EAB\uFF0C\u6362\u4E0B\u65E7\u88C5\u81EA\u52A8\u5B89\u5168\u5F52\u7F6E" }, "\u26A1 \u4E00\u952E\u6362\u88C5")), /* @__PURE__ */ h("label", { id: "sunderCheckboxLabelWrap", className: "flex items-center gap-1.5 text-xs text-red-300 cursor-pointer", title: "\u9700\u62E5\u6709\u7834\u514D\u8D85\u5927\u62A4\u8EAB\u7B26\u5E76\u7F6E\u5165 10\xD74 \u77E9\u9635\u65B9\u53EF\u6FC0\u6D3B\uFF08\u5730\u72F1\u7CBE\u82F1/\u6050\u6016\u5730\u5E26\u6389\u843D\uFF09" }, /* @__PURE__ */ h("input", { id: "chkSunderCharm", type: "checkbox", className: "rounded border-stone-600 bg-stone-900 text-red-600", defaultChecked: true }), /* @__PURE__ */ h("span", null, "\u7834\u514D\u677F\u6FC0\u6D3B"))), /* @__PURE__ */ h("div", { id: "equippedSlotsGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "invMercQuickSwitchBar", className: "pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { id: "itemInspectorBox", className: "d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between" }), /* @__PURE__ */ h("div", { id: "charmMatrixCard", className: "d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u7F6E\u5165 10\xD74 \u77E9\u9635\u7684\u62A4\u8EAB\u7B26\u5B9E\u65F6\u751F\u6548\uFF1B\u70B9\u51FB\u5DF2\u6446\u5165\u683C\u5B50\u53EF\u5378\u4E0B\uFF0C\u585E\u592A\u6EE1\u4F1A\u538B\u7F29\u968F\u8EAB\u62FE\u53D6\u4E0A\u9650" }, "10\xD74 \u62A4\u8EAB\u7B26\u77E9\u9635"), /* @__PURE__ */ h("p", { id: "charmSpaceReadout", className: "text-[11px] text-stone-400 mono-num" }, "0/40 \u683C \xB7 \u62FE\u53D6\u4E0A\u9650 18")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer", title: "\u65B9\u5757\u5360 2\xD72=4 \u683C\uFF0C\u6298\u53E0\u7A7A\u95F4\u51C0\u589E +4 \u4EF6\u6218\u5229\u54C1\u5BB9\u91CF" }, /* @__PURE__ */ h("input", { id: "chkCarryCubeInBag", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65B9\u5757\u76D2(2\xD72)")), /* @__PURE__ */ h("button", { id: "btnRollNewCharm", type: "button", className: "px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200", title: "\u6D88\u8017 6 \u70B9\u5965\u672F\u7C89\u5C18\u704C\u6CE8\u9274\u5B9A\u4E00\u679A\u968F\u673A 1\xD71 / 1\xD72 / 1\xD73 \u9B54\u6CD5\u62A4\u8EAB\u7B26\uFF0811\u7C7B\u524D\u7F00 \xD7 7\u7C7B\u540E\u7F00\u72EC\u7ACB\u53D8\u91CF\u62BD\u53D6\uFF0C\u6781\u54C1/\u6280\u80FD\u677F\u81EA\u52A8\u52A0\u9501\uFF01\uFF09" }, "+ \u704C\u6CE8\u62A4\u7B26(6\u5C18)"), /* @__PURE__ */ h("button", { id: "btnSalvageNormalCharms", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-amber-200", title: "\u4E00\u952E\u62C6\u89E3\u5907\u7528\u5323\u5185\u672A\u9501\u5B9A\u7684\u666E\u901A\u8FC7\u6E21\u62A4\u8EAB\u7B26\uFF08\u81EA\u52A8\u4FDD\u62A4\u552F\u4E00\u706B\u70AC/\u6BC1\u706D/\u7834\u514D\u677F\u3001+1\u6280\u80FD\u5927\u677F\u4E0E\u2605\u6781\u54C1\u9501\u5B9A\u7B26\uFF09" }, "\u{1F9F9} \u62C6\u666E\u901A\u7B26(+3\u5C18)"))), /* @__PURE__ */ h("div", { id: "charmGrid10x4", className: "grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none" }), /* @__PURE__ */ h("div", { id: "charmAggStatsBar", className: "text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800" }), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-stone-400 mb-1", title: "\u653E\u5728\u5907\u7528\u5323\u4E2D\u4E0D\u5360\u683C\u4E5F\u4E0D\u751F\u6548\uFF0C\u70B9\u51FB\u81EA\u52A8\u585E\u5165\u4E0A\u65B9 10\xD74 \u77E9\u9635" }, "\u5907\u7528\u62A4\u7B26\u5323\uFF08\u70B9\u51FB\u6446\u5165\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charmReserveList", className: "flex flex-wrap gap-1.5" })))), /* @__PURE__ */ h("div", { className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-amber-200", title: "\u6389\u843D\u73B0\u573A\u81EA\u52A8\u62C6\u89E3\u4F4E\u4EF7\u503C\u6742\u7269\uFF0C\u81EA\u52A8\u4FDD\u62A4\u22652\u5B54\u5E95\u6750\u30014\u5B54\u84DD\u76FE\u3001\u65E0\u5F62/\u8D85\u5F3A\u4E0E\u6697\u91D1\u7EFF\u88C5" }, "\u62FE\u53D6\u81EA\u52A8\u5206\u89E3"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-3 text-xs text-stone-300" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u65E0\u5B54\u6216\u52A3\u8D28\u666E\u901A\u767D\u677F" }, /* @__PURE__ */ h("input", { id: "chkFilterWhite", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65E0\u5B54\u767D\u677F")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u975E 4 \u5B54\u666E\u901A\u84DD\u88C5\u4E3A\u5965\u672F\u7C89\u5C18" }, /* @__PURE__ */ h("input", { id: "chkFilterMagic", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u666E\u901A\u84DD\u88C5")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u5C11\u4E8E 4 \u8BCD\u7F00\u7684\u8FC7\u6E21\u9EC4\u88C5\u4E3A\u94C1\u5320\u788E\u5757" }, /* @__PURE__ */ h("input", { id: "chkFilterRare", type: "checkbox", className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u8FC7\u6E21\u9EC4\u88C5"))))), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5 space-y-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("button", { id: "btnShowBagTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60" }, "\u968F\u8EAB\u6218\u5229\u54C1 (", /* @__PURE__ */ h("span", { id: "bagCountLabel" }, "0"), "/16)"), /* @__PURE__ */ h("button", { id: "btnShowStashTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700" }, "\u8D6B\u62C9\u8FEA\u59C6\u6C38\u4E45\u7BB1 (", /* @__PURE__ */ h("span", { id: "stashCountLabel" }, "0"), ")"), /* @__PURE__ */ h("span", { id: "stashRealmTag", className: "text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300" }, "[\u8F6F\u6838SC\u540C\u57DF\u5171\u4EAB]")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-xs text-[#c7b48e] cursor-pointer", title: "\u5F00\u542F\u540E\u65B0\u6389\u843D\u4E0E\u56DE\u8425\u88C5\u5907\u7531\u8FEA\u5361\xB7\u51EF\u6069\u81EA\u52A8\u514D\u8D39\u8FA8\u8BC6\uFF0C\u514D\u53BB\u624B\u52A8\u9010\u4EF6\u9274\u5B9A" }, /* @__PURE__ */ h("input", { id: "chkAutoIdentify", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u51EF\u6069\u81EA\u52A8\u8FA8\u8BC6")), /* @__PURE__ */ h("button", { id: "btnAutoEquipBagRight", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u81EA\u52A8\u8FA8\u8BC6\u5E76\u5C06\u968F\u8EAB\u884C\u56CA\u5185\u7269\u54C1\u7B49\u7EA7(iLvl)\u9AD8\u4E8E\u5F53\u524D\u7A7F\u6234\u4E14\u6EE1\u8DB3\u804C\u4E1A/\u5C5E\u6027\u8981\u6C42\u7684\u88C5\u5907\u4E00\u952E\u66FF\u6362\u4E0A\u8EAB" }, "\u26A1 \u4E00\u952E\u6362\u88C5"), /* @__PURE__ */ h("button", { id: "btnIdentifyAll", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u51EF\u6069\u4E00\u952E\u5168\u9274\u5B9A"), /* @__PURE__ */ h("button", { id: "btnQuickDepositAll", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold" }, "\u5168\u90E8\u8F6C\u5165\u6C38\u4E45\u7BB1"))), /* @__PURE__ */ h("div", { id: "stashVaultHeaderPanel", className: "p-2.5 rounded-lg bg-[#110f0d] border border-[#32291f] space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5" }, /* @__PURE__ */ h("div", { id: "vaultTrophySummaryStrip", className: "text-[11px] mono-num text-[#cbb894]" }, "\u5B9D\u5E93\u6E05\u70B9\u4E2D\u2026"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnAutoLockValuables", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e8cf8c]", title: "\u4E00\u952E\u4E3A\u5305\u5185\u4E0E\u5927\u7BB1\u5B50\u4E2D\u6240\u6709\u6697\u91D1\u3001\u804C\u4E1A\u7EFF\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u53CA\u624B\u5DE5\u6A59\u88C5\u5F00\u542F\u{1F512}\u5723\u7269\u4FDD\u62A4\u9501" }, "\u{1F512} \u4E00\u952E\u9501\u6697\u91D1/\u7EFF/\u7B26\u8BED"), /* @__PURE__ */ h("button", { id: "btnToggleVaultViewMode", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5728\u300C\u8BCD\u7F00\u8BE6\u5217\u5361\uFF08\u76F4\u63A5\u9884\u89C8\u6838\u5FC3\u8BCD\u7F00\uFF09\u300D\u4E0E\u300C\u6218\u5229\u54C1\u535A\u7269\u67B6\uFF08\u5927\u56FE\u6807\u7F51\u683C\u9274\u8D4F\uFF09\u300D\u4E4B\u95F4\u5207\u6362" }, "\u25A6 \u5207\u4E3A\u535A\u7269\u67B6\u5927\u56FE\u6807"))), /* @__PURE__ */ h("div", { id: "stashVaultTabsBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 pb-1" }, /* @__PURE__ */ h("div", { id: "inventoryFilterBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" }, /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "all", className: "inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold" }, "\u5168\u90E8"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "weapon_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u4E3B\u624B\u6B66\u5668\uFF08\u5251/\u9524/\u5F13\u5F29/\u6CD5\u7403/\u56FE\u817E\u6756/\u5203\u722A\uFF09" }, "\u4E3B\u624B\u6B66\u5668"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "offhand_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u526F\u624B\u88C5\u5907\uFF08\u76FE\u724C/\u730E\u9E70\u7BAD\u888B/\u9AB8\u9AA8\u9B42\u5323/\u661F\u76D8\u4EEA\uFF09" }, "\u526F\u624B(\u76FE/\u7BAD\u888B/\u9B42\u5323)"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "armor_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u5934\u76D4/\u5934\u73AF/\u80F8\u7532/\u8170\u5E26/\u624B\u5957/\u6218\u9774" }, "\u9632\u5177"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "jewelry_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u9879\u94FE\u4E0E\u5DE6\u53F3\u6212\u6307" }, "\u9996\u9970"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "merc_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u968F\u4ECE\u4E13\u7528\u4E0E\u5F53\u524D\u5951\u7EA6\u968F\u4ECE\u53EF\u7A7F\u6234\u7684\u6B66\u5668/\u5934\u76D4/\u80F8\u7532" }, "\u968F\u4ECE\u88C5"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "socket_base", className: "inv-flt-btn ruin-btn px-2 py-0.5" }, "\u6709\u5B54\u5E95\u6750"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "high_tier", className: "inv-flt-btn ruin-btn px-2 py-0.5 text-[#d6be8a]" }, "\u6697\u91D1/\u7EFF/\u7B26\u8BED")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnBulkSalvageUnlocked", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]", title: "\u4E00\u952E\u5206\u89E3\u5F53\u524D\u5217\u8868\u5185\u672A\u4E0A\u9501(\u{1F512})\u7684\u666E\u901A\u4EAE\u91D1/\u84DD\u88C5/\u65E0\u5B54\u767D\u677F\uFF08\u81EA\u52A8\u8DF3\u8FC7\u{1F512}\u5DF2\u9501\u3001\u6697\u91D1\u3001\u7EFF\u88C5\u3001\u624B\u5DE5\u6A59\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u30012\u683C\u4FDD\u9669\u5323\u4E0E\u22653\u5B54\u4F18\u8D28\u5E95\u6750\uFF09" }, "\u4E00\u952E\u5206\u89E3\u672A\u9501\u9EC4\u84DD\u767D"), /* @__PURE__ */ h("button", { id: "btnOpenClearStashModal", type: "button", className: "px-2 py-0.5 rounded border border-red-800/70 bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-200 transition", title: "\u6253\u5F00\u4E8C\u6B21\u786E\u8BA4\u5F39\u7A97\uFF0C\u4E00\u952E\u6E05\u7A7A\u6C38\u4E45\u516C\u5171\u4ED3\u5E93\u4E2D\u7684\u5168\u90E8\u95F2\u7F6E\u88C5\u5907\uFF08\u9ED8\u8BA4\u4FDD\u7559\u{1F512}\u4E0A\u9501\u88C5\u5907\u5E76\u81EA\u52A8\u6298\u7B97\u91D1\u5E01/\u7C89\u5C18/\u788E\u5757\uFF09" }, "\u{1F5D1} \u4E00\u952E\u6E05\u7A7A\u4ED3\u5E93"))), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 pb-1" }, /* @__PURE__ */ h("input", { id: "inpInventorySearch", type: "text", placeholder: "\u{1F50D} \u641C\u88C5\u5907\u540D / \u8BCD\u7F00(FCR/IAS/\u5168\u6297/\u7A7F\u523A) / 4\u5B54 / \u65E0\u5F62 / LP...", className: "flex-1 min-w-[180px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" }), /* @__PURE__ */ h("button", { id: "btnClearInvSearch", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-stone-400", title: "\u6E05\u7A7A\u641C\u7D22\u8BCD\u4E0E\u8BCD\u7F00\u9AD8\u4EAE" }, "\u6E05\u7A7A"), /* @__PURE__ */ h("button", { id: "btnSortInventory", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6309 \u{1F512}\u5DF2\u9501 > \u7B26\u8BED/\u4F20\u5947 > \u6697\u91D1(LP\u964D\u5E8F) > \u7EFF\u88C5 > \u6A59\u88C5 > \u6709\u5B54/\u65E0\u5F62\u5E95\u6750 > \u4EAE\u91D1(FP\u964D\u5E8F) \u4E00\u952E\u6574\u7406" }, "\u21C5 \u54C1\u8D28/LP\u4E00\u952E\u6574\u7406")), /* @__PURE__ */ h("div", { id: "vaultAffixHighlightBar", className: "p-1.5 mb-1.5 rounded bg-[#110e0c] border border-[#2d241c] flex flex-wrap items-center justify-between gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "inventoryItemsGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1" })), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" }, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u65E0\u9650\u5806\u53E0\u7B26\u6587\u62BD\u5C49 & 60\u69FD\u53D8\u91CF\u5B9D\u73E0\u6536\u7EB3\u5323\uFF08\u5730\u72F1\u540E\u671F\u6389\u843D \xB7 \u96F6\u80CC\u5305\u5360\u7528\uFF09"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnBulkCombineRunes", type: "button", className: "ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold", title: "\u81EA\u52A8\u4E3A 1#~28# \u6BCF\u79CD\u7B26\u6587\u4FDD\u7559 2 \u679A\u5E38\u7528\u7B26\u6587\u4E4B\u8BED\u5E95\u6750\u4F59\u91CF\uFF08\u9632 7#/8#/10#/15# \u65AD\u7CAE\uFF09\uFF0C\u5C06\u8D85\u51FA\u4F59\u91CF\u7684\u4F4E\u4E2D\u53F7\u7B26\u6587\u4E00\u952E\u5411\u4E0A\u6279\u91CF\u5408\u6210\u9AD8\u9636\u7B26\u6587\uFF01" }, "\u26A1 \u4FDD\u75592\u679A\u4E00\u952E\u5408\u9636"), /* @__PURE__ */ h("button", { id: "btnCarveRandomJewel", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6D88\u8017 15 \u5965\u672F\u7C89\u5C18\u96D5\u7422 1 \u9897\u5B9D\u73E0\uFF0860%\u51FA 3~4\u8BCD\u7F00\u968F\u673A\u4EAE\u91D1\u5B9D\u73E0\uFF0C26%\u51FA\u56DB\u7CFB\u5F69\u8679\u523B\u9762/40-15\u6697\u91D1\u73E0\uFF0C14%\u51FA\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\uFF01\uFF09" }, "\u2756 15\u7C89\u5C18\u96D5\u7422\u5B9D\u73E0"), /* @__PURE__ */ h("button", { id: "btnCarveKeystoneJewel", type: "button", className: "px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition", title: "\u6D88\u8017 45 \u5965\u672F\u7C89\u5C18 + 1 \u4E16\u754C\u4E4B\u77F3\u788E\u7247\u5B9A\u5411\u51DD\u7EC3\uFF1A100% \u5FC5\u51FA\u3010\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\u3011\u6216\u3010\u56DB\u7CFB 5/5 \u5F69\u8679\u523B\u9762\u7279\u6548\u73E0\u3011\uFF01" }, "\u2605 45\u5C18+1\u4E16\u754C\u77F3\u51DD\u7EC3\u57FA\u77F3\u73E0"))), /* @__PURE__ */ h("div", { id: "jewelDrawerStrip", className: "space-y-2 mb-2.5" }), /* @__PURE__ */ h("div", { id: "currencyDrawerGrid", className: "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2" }))))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-inventory", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-[#c9b28a]" }, "\u901A\u8D27\u4E0E\u4FE1\u7269"), /* @__PURE__ */ h("div", { id: "hudCurrencyStrip", className: "flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]" })), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u7A7F\u6234\u88C5\u5907"), /* @__PURE__ */ h("button", { id: "btnSwapWeaponSet", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5FEB\u6377\u952E [X]\uFF1A\u5207\u6362\u4E3B\u6218 I \u5957\u4E0E\u526F\u624B\u6218\u543C II \u5957\uFF08\u526F\u624B\u6302\u6218\u4E89\u53EC\u5524 CTA \u53EF\u5E38\u9A7B\u751F\u6548\u6218\u6597\u4F53\u5236\uFF09" }, "\u21C4 I / II \u5957 [X]"), /* @__PURE__ */ h("button", { id: "btnAutoEquipBag", type: "button", className: "px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u4E00\u952E\u6362\u88C5\uFF1A\u81EA\u52A8\u5C06\u968F\u8EAB\u884C\u56CA\u5185\u7269\u54C1\u7B49\u7EA7(iLvl)\u9AD8\u4E8E\u5F53\u524D\u5BF9\u5E94\u90E8\u4F4D\uFF08\u7A7A\u69FD\u89C6\u4E3A0\uFF09\u4E14\u6EE1\u8DB3\u7B49\u7EA7/\u529B\u654F/\u804C\u4E1A\u9650\u5236\u7684\u88C5\u5907\u66FF\u6362\u4E0A\u8EAB\uFF0C\u6362\u4E0B\u65E7\u88C5\u81EA\u52A8\u5B89\u5168\u5F52\u7F6E" }, "\u26A1 \u4E00\u952E\u6362\u88C5")), /* @__PURE__ */ h("label", { id: "sunderCheckboxLabelWrap", className: "flex items-center gap-1.5 text-xs text-red-300 cursor-pointer", title: "\u9700\u62E5\u6709\u7834\u514D\u8D85\u5927\u62A4\u8EAB\u7B26\u5E76\u7F6E\u5165 10\xD74 \u77E9\u9635\u65B9\u53EF\u6FC0\u6D3B\uFF08\u5730\u72F1\u7CBE\u82F1/\u6050\u6016\u5730\u5E26\u6389\u843D\uFF09" }, /* @__PURE__ */ h("input", { id: "chkSunderCharm", type: "checkbox", className: "rounded border-stone-600 bg-stone-900 text-red-600", defaultChecked: true }), /* @__PURE__ */ h("span", null, "\u7834\u514D\u677F\u6FC0\u6D3B"))), /* @__PURE__ */ h("div", { id: "invHero8BitPaperDollWrap", className: "flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1" }, /* @__PURE__ */ h("div", { className: "w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5" }, /* @__PURE__ */ h("canvas", { id: "invHero8BitPaperDollCanvas", width: 160, height: 200, className: "w-[136px] h-[170px] xl:w-[152px] xl:h-[190px] pixel-art-canvas block" }), /* @__PURE__ */ h("div", { id: "invHero8BitGripBadge", className: "w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1" }), /* @__PURE__ */ h("div", { id: "invHero8BitFxChips", className: "w-full flex flex-wrap justify-center gap-1" })), /* @__PURE__ */ h("div", { id: "equippedSlotsGrid", className: "flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2" })), /* @__PURE__ */ h("div", { id: "invMercQuickSwitchBar", className: "pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { id: "itemInspectorBox", className: "d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between" }), /* @__PURE__ */ h("div", { id: "charmMatrixCard", className: "d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u7F6E\u5165 10\xD74 \u77E9\u9635\u7684\u62A4\u8EAB\u7B26\u5B9E\u65F6\u751F\u6548\uFF1B\u70B9\u51FB\u5DF2\u6446\u5165\u683C\u5B50\u53EF\u5378\u4E0B\uFF0C\u585E\u592A\u6EE1\u4F1A\u538B\u7F29\u968F\u8EAB\u62FE\u53D6\u4E0A\u9650" }, "10\xD74 \u62A4\u8EAB\u7B26\u77E9\u9635"), /* @__PURE__ */ h("p", { id: "charmSpaceReadout", className: "text-[11px] text-stone-400 mono-num" }, "0/40 \u683C \xB7 \u62FE\u53D6\u4E0A\u9650 18")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer", title: "\u65B9\u5757\u5360 2\xD72=4 \u683C\uFF0C\u6298\u53E0\u7A7A\u95F4\u51C0\u589E +4 \u4EF6\u6218\u5229\u54C1\u5BB9\u91CF" }, /* @__PURE__ */ h("input", { id: "chkCarryCubeInBag", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65B9\u5757\u76D2(2\xD72)")), /* @__PURE__ */ h("button", { id: "btnRollNewCharm", type: "button", className: "px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200", title: "\u6D88\u8017 6 \u70B9\u5965\u672F\u7C89\u5C18\u704C\u6CE8\u9274\u5B9A\u4E00\u679A\u968F\u673A 1\xD71 / 1\xD72 / 1\xD73 \u9B54\u6CD5\u62A4\u8EAB\u7B26\uFF0811\u7C7B\u524D\u7F00 \xD7 7\u7C7B\u540E\u7F00\u72EC\u7ACB\u53D8\u91CF\u62BD\u53D6\uFF0C\u6781\u54C1/\u6280\u80FD\u677F\u81EA\u52A8\u52A0\u9501\uFF01\uFF09" }, "+ \u704C\u6CE8\u62A4\u7B26(6\u5C18)"), /* @__PURE__ */ h("button", { id: "btnSalvageNormalCharms", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-amber-200", title: "\u4E00\u952E\u62C6\u89E3\u5907\u7528\u5323\u5185\u672A\u9501\u5B9A\u7684\u666E\u901A\u8FC7\u6E21\u62A4\u8EAB\u7B26\uFF08\u81EA\u52A8\u4FDD\u62A4\u552F\u4E00\u706B\u70AC/\u6BC1\u706D/\u7834\u514D\u677F\u3001+1\u6280\u80FD\u5927\u677F\u4E0E\u2605\u6781\u54C1\u9501\u5B9A\u7B26\uFF09" }, "\u{1F9F9} \u62C6\u666E\u901A\u7B26(+3\u5C18)"))), /* @__PURE__ */ h("div", { id: "charmGrid10x4", className: "grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none" }), /* @__PURE__ */ h("div", { id: "charmAggStatsBar", className: "text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800" }), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-stone-400 mb-1", title: "\u653E\u5728\u5907\u7528\u5323\u4E2D\u4E0D\u5360\u683C\u4E5F\u4E0D\u751F\u6548\uFF0C\u70B9\u51FB\u81EA\u52A8\u585E\u5165\u4E0A\u65B9 10\xD74 \u77E9\u9635" }, "\u5907\u7528\u62A4\u7B26\u5323\uFF08\u70B9\u51FB\u6446\u5165\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charmReserveList", className: "flex flex-wrap gap-1.5" })))), /* @__PURE__ */ h("div", { className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-amber-200", title: "\u6389\u843D\u73B0\u573A\u81EA\u52A8\u62C6\u89E3\u4F4E\u4EF7\u503C\u6742\u7269\uFF0C\u81EA\u52A8\u4FDD\u62A4\u22652\u5B54\u5E95\u6750\u30014\u5B54\u84DD\u76FE\u3001\u65E0\u5F62/\u8D85\u5F3A\u4E0E\u6697\u91D1\u7EFF\u88C5" }, "\u62FE\u53D6\u81EA\u52A8\u5206\u89E3"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-3 text-xs text-stone-300" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u65E0\u5B54\u6216\u52A3\u8D28\u666E\u901A\u767D\u677F" }, /* @__PURE__ */ h("input", { id: "chkFilterWhite", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65E0\u5B54\u767D\u677F")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u975E 4 \u5B54\u666E\u901A\u84DD\u88C5\u4E3A\u5965\u672F\u7C89\u5C18" }, /* @__PURE__ */ h("input", { id: "chkFilterMagic", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u666E\u901A\u84DD\u88C5")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u5C11\u4E8E 4 \u8BCD\u7F00\u7684\u8FC7\u6E21\u9EC4\u88C5\u4E3A\u94C1\u5320\u788E\u5757" }, /* @__PURE__ */ h("input", { id: "chkFilterRare", type: "checkbox", className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u8FC7\u6E21\u9EC4\u88C5"))))), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5 space-y-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("button", { id: "btnShowBagTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60" }, "\u968F\u8EAB\u6218\u5229\u54C1 (", /* @__PURE__ */ h("span", { id: "bagCountLabel" }, "0"), "/16)"), /* @__PURE__ */ h("button", { id: "btnShowStashTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700" }, "\u8D6B\u62C9\u8FEA\u59C6\u6C38\u4E45\u7BB1 (", /* @__PURE__ */ h("span", { id: "stashCountLabel" }, "0"), ")"), /* @__PURE__ */ h("span", { id: "stashRealmTag", className: "text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300" }, "[\u8F6F\u6838SC\u540C\u57DF\u5171\u4EAB]")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-xs text-[#c7b48e] cursor-pointer", title: "\u5F00\u542F\u540E\u65B0\u6389\u843D\u4E0E\u56DE\u8425\u88C5\u5907\u7531\u8FEA\u5361\xB7\u51EF\u6069\u81EA\u52A8\u514D\u8D39\u8FA8\u8BC6\uFF0C\u514D\u53BB\u624B\u52A8\u9010\u4EF6\u9274\u5B9A" }, /* @__PURE__ */ h("input", { id: "chkAutoIdentify", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u51EF\u6069\u81EA\u52A8\u8FA8\u8BC6")), /* @__PURE__ */ h("button", { id: "btnAutoEquipBagRight", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u81EA\u52A8\u8FA8\u8BC6\u5E76\u5C06\u968F\u8EAB\u884C\u56CA\u5185\u7269\u54C1\u7B49\u7EA7(iLvl)\u9AD8\u4E8E\u5F53\u524D\u7A7F\u6234\u4E14\u6EE1\u8DB3\u804C\u4E1A/\u5C5E\u6027\u8981\u6C42\u7684\u88C5\u5907\u4E00\u952E\u66FF\u6362\u4E0A\u8EAB" }, "\u26A1 \u4E00\u952E\u6362\u88C5"), /* @__PURE__ */ h("button", { id: "btnIdentifyAll", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u51EF\u6069\u4E00\u952E\u5168\u9274\u5B9A"), /* @__PURE__ */ h("button", { id: "btnQuickDepositAll", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold" }, "\u5168\u90E8\u8F6C\u5165\u6C38\u4E45\u7BB1"))), /* @__PURE__ */ h("div", { id: "stashVaultHeaderPanel", className: "p-2.5 rounded-lg bg-[#110f0d] border border-[#32291f] space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5" }, /* @__PURE__ */ h("div", { id: "vaultTrophySummaryStrip", className: "text-[11px] mono-num text-[#cbb894]" }, "\u5B9D\u5E93\u6E05\u70B9\u4E2D\u2026"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnAutoLockValuables", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e8cf8c]", title: "\u4E00\u952E\u4E3A\u5305\u5185\u4E0E\u5927\u7BB1\u5B50\u4E2D\u6240\u6709\u6697\u91D1\u3001\u804C\u4E1A\u7EFF\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u53CA\u624B\u5DE5\u6A59\u88C5\u5F00\u542F\u{1F512}\u5723\u7269\u4FDD\u62A4\u9501" }, "\u{1F512} \u4E00\u952E\u9501\u6697\u91D1/\u7EFF/\u7B26\u8BED"), /* @__PURE__ */ h("button", { id: "btnToggleVaultViewMode", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5728\u300C\u8BCD\u7F00\u8BE6\u5217\u5361\uFF08\u76F4\u63A5\u9884\u89C8\u6838\u5FC3\u8BCD\u7F00\uFF09\u300D\u4E0E\u300C\u6218\u5229\u54C1\u535A\u7269\u67B6\uFF08\u5927\u56FE\u6807\u7F51\u683C\u9274\u8D4F\uFF09\u300D\u4E4B\u95F4\u5207\u6362" }, "\u25A6 \u5207\u4E3A\u535A\u7269\u67B6\u5927\u56FE\u6807"))), /* @__PURE__ */ h("div", { id: "stashVaultTabsBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 pb-1" }, /* @__PURE__ */ h("div", { id: "inventoryFilterBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" }, /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "all", className: "inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold" }, "\u5168\u90E8"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "weapon_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u4E3B\u624B\u6B66\u5668\uFF08\u5251/\u9524/\u5F13\u5F29/\u6CD5\u7403/\u56FE\u817E\u6756/\u5203\u722A\uFF09" }, "\u4E3B\u624B\u6B66\u5668"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "offhand_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u526F\u624B\u88C5\u5907\uFF08\u76FE\u724C/\u730E\u9E70\u7BAD\u888B/\u9AB8\u9AA8\u9B42\u5323/\u661F\u76D8\u4EEA\uFF09" }, "\u526F\u624B(\u76FE/\u7BAD\u888B/\u9B42\u5323)"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "armor_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u5934\u76D4/\u5934\u73AF/\u80F8\u7532/\u8170\u5E26/\u624B\u5957/\u6218\u9774" }, "\u9632\u5177"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "jewelry_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u9879\u94FE\u4E0E\u5DE6\u53F3\u6212\u6307" }, "\u9996\u9970"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "merc_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u968F\u4ECE\u4E13\u7528\u4E0E\u5F53\u524D\u5951\u7EA6\u968F\u4ECE\u53EF\u7A7F\u6234\u7684\u6B66\u5668/\u5934\u76D4/\u80F8\u7532" }, "\u968F\u4ECE\u88C5"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "socket_base", className: "inv-flt-btn ruin-btn px-2 py-0.5" }, "\u6709\u5B54\u5E95\u6750"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "high_tier", className: "inv-flt-btn ruin-btn px-2 py-0.5 text-[#d6be8a]" }, "\u6697\u91D1/\u7EFF/\u7B26\u8BED")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnBulkSalvageUnlocked", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]", title: "\u4E00\u952E\u5206\u89E3\u5F53\u524D\u5217\u8868\u5185\u672A\u4E0A\u9501(\u{1F512})\u7684\u666E\u901A\u4EAE\u91D1/\u84DD\u88C5/\u65E0\u5B54\u767D\u677F\uFF08\u81EA\u52A8\u8DF3\u8FC7\u{1F512}\u5DF2\u9501\u3001\u6697\u91D1\u3001\u7EFF\u88C5\u3001\u624B\u5DE5\u6A59\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u30012\u683C\u4FDD\u9669\u5323\u4E0E\u22653\u5B54\u4F18\u8D28\u5E95\u6750\uFF09" }, "\u4E00\u952E\u5206\u89E3\u672A\u9501\u9EC4\u84DD\u767D"), /* @__PURE__ */ h("button", { id: "btnOpenClearStashModal", type: "button", className: "px-2 py-0.5 rounded border border-red-800/70 bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-200 transition", title: "\u6253\u5F00\u4E8C\u6B21\u786E\u8BA4\u5F39\u7A97\uFF0C\u4E00\u952E\u6E05\u7A7A\u6C38\u4E45\u516C\u5171\u4ED3\u5E93\u4E2D\u7684\u5168\u90E8\u95F2\u7F6E\u88C5\u5907\uFF08\u9ED8\u8BA4\u4FDD\u7559\u{1F512}\u4E0A\u9501\u88C5\u5907\u5E76\u81EA\u52A8\u6298\u7B97\u91D1\u5E01/\u7C89\u5C18/\u788E\u5757\uFF09" }, "\u{1F5D1} \u4E00\u952E\u6E05\u7A7A\u4ED3\u5E93"))), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 pb-1" }, /* @__PURE__ */ h("input", { id: "inpInventorySearch", type: "text", placeholder: "\u{1F50D} \u641C\u88C5\u5907\u540D / \u8BCD\u7F00(FCR/IAS/\u5168\u6297/\u7A7F\u523A) / 4\u5B54 / \u65E0\u5F62 / LP...", className: "flex-1 min-w-[180px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" }), /* @__PURE__ */ h("button", { id: "btnClearInvSearch", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-stone-400", title: "\u6E05\u7A7A\u641C\u7D22\u8BCD\u4E0E\u8BCD\u7F00\u9AD8\u4EAE" }, "\u6E05\u7A7A"), /* @__PURE__ */ h("button", { id: "btnSortInventory", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6309 \u{1F512}\u5DF2\u9501 > \u7B26\u8BED/\u4F20\u5947 > \u6697\u91D1(LP\u964D\u5E8F) > \u7EFF\u88C5 > \u6A59\u88C5 > \u6709\u5B54/\u65E0\u5F62\u5E95\u6750 > \u4EAE\u91D1(FP\u964D\u5E8F) \u4E00\u952E\u6574\u7406" }, "\u21C5 \u54C1\u8D28/LP\u4E00\u952E\u6574\u7406")), /* @__PURE__ */ h("div", { id: "vaultAffixHighlightBar", className: "p-1.5 mb-1.5 rounded bg-[#110e0c] border border-[#2d241c] flex flex-wrap items-center justify-between gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "inventoryItemsGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1" })), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" }, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u65E0\u9650\u5806\u53E0\u7B26\u6587\u62BD\u5C49 & 60\u69FD\u53D8\u91CF\u5B9D\u73E0\u6536\u7EB3\u5323\uFF08\u5730\u72F1\u540E\u671F\u6389\u843D \xB7 \u96F6\u80CC\u5305\u5360\u7528\uFF09"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnBulkCombineRunes", type: "button", className: "ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold", title: "\u81EA\u52A8\u4E3A 1#~28# \u6BCF\u79CD\u7B26\u6587\u4FDD\u7559 2 \u679A\u5E38\u7528\u7B26\u6587\u4E4B\u8BED\u5E95\u6750\u4F59\u91CF\uFF08\u9632 7#/8#/10#/15# \u65AD\u7CAE\uFF09\uFF0C\u5C06\u8D85\u51FA\u4F59\u91CF\u7684\u4F4E\u4E2D\u53F7\u7B26\u6587\u4E00\u952E\u5411\u4E0A\u6279\u91CF\u5408\u6210\u9AD8\u9636\u7B26\u6587\uFF01" }, "\u26A1 \u4FDD\u75592\u679A\u4E00\u952E\u5408\u9636"), /* @__PURE__ */ h("button", { id: "btnCarveRandomJewel", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6D88\u8017 15 \u5965\u672F\u7C89\u5C18\u96D5\u7422 1 \u9897\u5B9D\u73E0\uFF0860%\u51FA 3~4\u8BCD\u7F00\u968F\u673A\u4EAE\u91D1\u5B9D\u73E0\uFF0C26%\u51FA\u56DB\u7CFB\u5F69\u8679\u523B\u9762/40-15\u6697\u91D1\u73E0\uFF0C14%\u51FA\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\uFF01\uFF09" }, "\u2756 15\u7C89\u5C18\u96D5\u7422\u5B9D\u73E0"), /* @__PURE__ */ h("button", { id: "btnCarveKeystoneJewel", type: "button", className: "px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition", title: "\u6D88\u8017 45 \u5965\u672F\u7C89\u5C18 + 1 \u4E16\u754C\u4E4B\u77F3\u788E\u7247\u5B9A\u5411\u51DD\u7EC3\uFF1A100% \u5FC5\u51FA\u3010\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\u3011\u6216\u3010\u56DB\u7CFB 5/5 \u5F69\u8679\u523B\u9762\u7279\u6548\u73E0\u3011\uFF01" }, "\u2605 45\u5C18+1\u4E16\u754C\u77F3\u51DD\u7EC3\u57FA\u77F3\u73E0"))), /* @__PURE__ */ h("div", { id: "jewelDrawerStrip", className: "space-y-2 mb-2.5" }), /* @__PURE__ */ h("div", { id: "currencyDrawerGrid", className: "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2" }))))));
   }
 
   // src/ui-shell/components/WorkshopCubeView.tsx
@@ -37859,7 +38494,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 
   // src/ui-shell/components/CharacterMasteryView.tsx
   function CharacterMasteryView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u6697\u9ED12\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-semibold", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +5%\u7269\u514D/+12%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +15%\u653B\u901F/+8%\u538B\u788E/\u66B4\u4F241.62\xD7 \u53CA\u9AD8\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 10%FCR\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u6697\u9ED12\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-semibold", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +5%\u7269\u514D/+12%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +15%\u653B\u901F/+8%\u538B\u788E/\u66B4\u4F241.62\xD7 \u53CA\u9AD8\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 10%FCR\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "charHero8BitShrineCard", className: "d2-card p-3.5 space-y-2.5 border border-[#5a462c]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u{1F579} 8-Bit \u5148\u9A71\u5168\u8EAB\u795E\u9F9B & \u6838\u5FC3\u795E\u88C5\u5F02\u8C61"), /* @__PURE__ */ h("button", { id: "btnToggle8BitPaperDollAnim", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200", title: "\u5F00\u542F\u6216\u6682\u505C 8-Bit \u547C\u5438\u5F85\u673A\u4E0E\u6838\u5FC3\u795E\u88C5\u6D41\u5149\u5E27\u52A8\u753B" }, "\u2728 \u52A8\u6548: \u5F00")), /* @__PURE__ */ h("div", { className: "flex flex-col sm:flex-row items-center sm:items-stretch gap-3" }, /* @__PURE__ */ h("div", { className: "shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center" }, /* @__PURE__ */ h("canvas", { id: "charHero8BitShrineCanvas", width: 192, height: 240, className: "w-[144px] h-[180px] sm:w-[160px] sm:h-[200px] pixel-art-canvas block" })), /* @__PURE__ */ h("div", { className: "flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full" }, /* @__PURE__ */ h("div", { id: "charHero8BitMetaBox", className: "space-y-1 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#b8a78e] font-semibold" }, "\u5DF2\u6FC0\u6D3B\u795E\u88C5\u50CF\u7D20\u5F02\u8C61\uFF08\u60AC\u505C\u82AF\u7247\u53EF\u5355\u72EC\u805A\u5149\u9884\u89C8\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charHero8BitFxChips", className: "flex flex-wrap gap-1.5" }))))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
   }
 
   // src/ui-shell/components/HolyGrailSanctuaryView.tsx
@@ -39057,6 +39692,43 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         ${recAsc.lastBanner ? `<div class="mt-1.5 pt-1.5 border-t border-amber-500/30 text-[11px] text-amber-200 font-bold flex items-center justify-between gap-2"><span>\u26A1 \u6700\u65B0\u6863\u4F4D\u7A81\u7834\uFF1A${recAsc.lastBanner}</span><span class="text-[10px] text-emerald-300 shrink-0">\u2713 \u664B\u5347\u751F\u6548\u4E2D</span></div>` : `<div class="mt-1 text-[10px] text-[#9b8d77]">\u63D0\u793A\uFF1A\u6362\u88C5\u3001\u9576\u5D4C\u7B26\u6587/\u5B9D\u73E0\u3001\u653E\u7F6E\u62A4\u8EAB\u7B26\u6216\u52A0\u70B9\u8DE8\u8D8A\u4EFB\u610F\u5E27\u7387/\u6EE1\u6297/\u5C5E\u6027\u9608\u503C\u65F6\uFF0C\u5C06\u89E6\u53D1\u91D1\u7FE0\u664B\u5347\u5723\u73AF\u7279\u6548\uFF01</div>`}
       `;
       }
+      if (typeof RealStageBridge !== "undefined" && typeof RealStageBridge.renderHero8BitPaperDollCanvases === "function") {
+        const pdProf = RealStageBridge.renderHero8BitPaperDollCanvases() || RealStageBridge.computeHero8BitPaperDollProfile();
+        const animBtn = document.getElementById("btnToggle8BitPaperDollAnim");
+        if (animBtn) {
+          animBtn.textContent = RealStageBridge.paperDoll8BitAnimEnabled === false ? "\u23F8 \u52A8\u6548: \u505C" : "\u2728 \u52A8\u6548: \u5F00";
+        }
+        const metaEl = document.getElementById("charHero8BitMetaBox");
+        if (metaEl && pdProf) {
+          metaEl.innerHTML = `
+          <div class="p-2 rounded bg-[#110f0c] border border-[#30271d] space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">\u5F53\u524D\u5F62\u6001</span>
+              <span class="text-amber-200 font-bold">${pdProf.formLabel} (${pdProf.activeSetNum})</span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">\u5175\u5203\u63E1\u6301</span>
+              <span class="text-emerald-300 font-semibold">${pdProf.gripLabel}</span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">\u62AB\u7532\u5916\u89C2</span>
+              <span class="text-[#e8d6b3]">${pdProf.armorThemeLabel}</span>
+            </div>
+          </div>
+        `;
+        }
+        const chipsEl = document.getElementById("charHero8BitFxChips");
+        if (chipsEl && pdProf) {
+          if (pdProf.activeRelicFx && pdProf.activeRelicFx.length > 0) {
+            chipsEl.innerHTML = pdProf.activeRelicFx.map((fx) => {
+              const isHl = RealStageBridge.highlightedRelicFxId === fx.id;
+              return `<button type="button" data-relic-fx-id="${fx.id}" class="px-2 py-0.5 rounded border text-[11px] font-semibold transition ${fx.badgeCls} ${isHl ? "ring-2 ring-amber-300 scale-[1.02]" : "hover:brightness-110"}" title="${fx.desc}">${fx.name}</button>`;
+            }).join("");
+          } else {
+            chipsEl.innerHTML = `<span class="text-[11px] text-[#9f917d] bg-[#14110e] border border-[#2d251d] rounded px-2 py-1">\u5C1A\u672A\u6FC0\u6D3B\u6838\u5FC3\u795E\u88C5\u5149\u6548 \xB7 \u7A7F\u6234\u25C6T1\u8F6C\u4F24\u4E13\u6B66 / \u2605T0\u5723\u7269 / \u51D1\u9F502+3\u534E\u6212\u53CC\u6EE1\u5957\u5373\u53EF\u70B9\u4EAE\u4E13\u5C5E\u50CF\u7D20\u5149\u7FFC\u4E0E\u6CD5\u9635\uFF01</span>`;
+          }
+        }
+      }
       const strTot = st.total_strength || 25 + b.str;
       const dexTot = st.total_dexterity || 25 + b.dex;
       const vitTot = st.total_vitality || 30 + b.vit;
@@ -39789,7 +40461,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           },
           {
             range: [36, 70],
-            title: "\u9636\u6BB5\u4E8C\uFF1A\u5669\u68A6\u96BE\u5EA6\u6210\u578B (Lv.36 ~ Lv.70 \xB7 -40%\u5168\u6297) \xB7 \u53CC\u7CBE\u795E + \u56DB\u7AE0\u968F\u4ECE\u534F\u540C",
+            title: "\u9636\u6BB5\u4E8C\uFF1A\u5669\u68A6\u96BE\u5EA6\u6210\u578B (Lv.38 ~ Lv.70 \xB7 -50%\u5168\u6297) \xB7 \u53CC\u7CBE\u795E + \u56DB\u7AE0\u968F\u4ECE\u534F\u540C",
             zones: "\u5669\u68A6\u96BE\u5EA6 D1~D15\uFF08\u6700\u9AD8\u6389 21# \u666E\u5C14 \xB7 D15 \u8BA8\u4F10\u5DF4\u5C14\u89E3\u9501\u5730\u72F1\u7EC8\u5C40\uFF09",
             goal: "\u7528\u65B9\u5757 1d6 \u6253\u5B54\u505A\u51FA\u3010\u7CBE\u795E\u5251 (7#+10#+9#+11#)\u3011\uFF1B\u6309\u6D41\u6D3E\u7B7E\u7EA6 A1\u6E38\u4FA0(\u773C\u5149\u5F13/\u5185\u89C6\u66B4\u51FB)\u3001A2\u7C73\u5C71\u3001A3\u94C1\u72FC(\u53EC\u5524\u9644\u9B54/\u5BD2\u51B0\u5723\u94E0)\u6216 A5\u86EE\u536B(\u5632\u8BBD\u51CF\u4F24/\u8840\u8A93)\uFF0C\u5E76\u53EF\u5C06\u4E3B\u89D2\u591A\u4F59\u6697\u91D1\u5934\u7532\u76F4\u63A5\u300C\u6388\u4E88\u968F\u4ECE\u7A7F\u6234\u300D\uFF01"
           },
@@ -41452,6 +42124,52 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (typeof ProgressiveUiRuntime !== "undefined") ProgressiveUiRuntime.toggleMode();
       });
     }
+    const btnFontScale = document.getElementById("btnCycleFontScale");
+    if (btnFontScale) {
+      btnFontScale.addEventListener("click", () => {
+        if (typeof ProgressiveUiRuntime !== "undefined") ProgressiveUiRuntime.cycleFontScale();
+      });
+    }
+    const btnPdAnim = document.getElementById("btnToggle8BitPaperDollAnim");
+    if (btnPdAnim) {
+      btnPdAnim.addEventListener("click", () => {
+        RealStageBridge.paperDoll8BitAnimEnabled = RealStageBridge.paperDoll8BitAnimEnabled === false;
+        btnPdAnim.textContent = RealStageBridge.paperDoll8BitAnimEnabled ? "\u2728 \u52A8\u6548: \u5F00" : "\u23F8 \u52A8\u6548: \u505C";
+        RealStageBridge.renderHero8BitPaperDollCanvases();
+      });
+    }
+    const bindRelicFxChipPreview = (containerId) => {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      box.addEventListener("mouseover", (e) => {
+        const chip = e.target && typeof e.target.closest === "function" ? e.target.closest("[data-relic-fx-id]") : null;
+        if (chip) {
+          const fxId = chip.getAttribute("data-relic-fx-id") || "";
+          if (RealStageBridge.highlightedRelicFxId !== fxId) {
+            RealStageBridge.highlightedRelicFxId = fxId;
+            RealStageBridge.renderHero8BitPaperDollCanvases();
+          }
+        }
+      });
+      box.addEventListener("mouseleave", () => {
+        if (RealStageBridge.highlightedRelicFxId) {
+          RealStageBridge.highlightedRelicFxId = "";
+          RealStageBridge.renderHero8BitPaperDollCanvases();
+        }
+      });
+      box.addEventListener("click", (e) => {
+        const chip = e.target && typeof e.target.closest === "function" ? e.target.closest("[data-relic-fx-id]") : null;
+        if (chip) {
+          const fxId = chip.getAttribute("data-relic-fx-id") || "";
+          RealStageBridge.highlightedRelicFxId = RealStageBridge.highlightedRelicFxId === fxId ? "" : fxId;
+          RealStageBridge.renderHero8BitPaperDollCanvases();
+          if (Game.activeTab === "character") SanctuaryBuildAndCodex.renderCharacterSheetView();
+          else if (Game.activeTab === "inventory") renderInventoryView4();
+        }
+      });
+    };
+    bindRelicFxChipPreview("charHero8BitFxChips");
+    bindRelicFxChipPreview("invHero8BitFxChips");
     const btnCompactMerc = document.getElementById("compactMercHpPill");
     if (btnCompactMerc) {
       btnCompactMerc.addEventListener("click", () => {
@@ -42129,14 +42847,55 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   }
   var ProgressiveUiRuntime = {
     expertShowAll: false,
+    fontScale: "comfort",
+    // 'comfort' (PC默认舒适护眼大字) | 'large' (2K/4K超大清晰) | 'standard' (紧凑原版)
     _notifiedAltarSlotIds: /* @__PURE__ */ new Set(),
     init() {
       try {
         this.expertShowAll = localStorage.getItem("pd_ui_expert_all_v46") === "1";
+        const savedFs = localStorage.getItem("pd_ui_font_scale_v70");
+        if (savedFs === "standard" || savedFs === "comfort" || savedFs === "large") {
+          this.fontScale = savedFs;
+        } else {
+          this.fontScale = "comfort";
+        }
       } catch (_e) {
         this.expertShowAll = false;
+        this.fontScale = "comfort";
       }
+      this.applyFontScaleToDom();
       this.syncModeBtnText();
+    },
+    applyFontScaleToDom() {
+      const fs = this.fontScale || "comfort";
+      if (typeof document !== "undefined" && document.documentElement) {
+        document.documentElement.setAttribute("data-ui-font-scale", fs);
+      }
+      const btn = typeof document !== "undefined" ? document.getElementById("btnCycleFontScale") : null;
+      if (btn) {
+        const labelMap = { comfort: "Aa \u8212\u9002", large: "Aa \u8D85\u5927", standard: "Aa \u7D27\u51D1" };
+        btn.textContent = labelMap[fs] || "Aa \u8212\u9002";
+      }
+    },
+    cycleFontScale() {
+      const order = ["comfort", "large", "standard"];
+      const idx = order.indexOf(this.fontScale || "comfort");
+      this.fontScale = order[(idx + 1) % order.length];
+      try {
+        localStorage.setItem("pd_ui_font_scale_v70", this.fontScale);
+      } catch (_e) {
+      }
+      this.applyFontScaleToDom();
+      if (typeof RealStageBridge !== "undefined") {
+        RealStageBridge.resizeCanvas();
+        RealStageBridge.renderHero8BitPaperDollCanvases();
+      }
+      const descMap = {
+        comfort: "\u5DF2\u5207\u6362\u81F3\u3010\u8212\u9002\u62A4\u773C\u5927\u5B57\uFF08PC\u9ED8\u8BA4\uFF09\u3011\uFF1A\u65E0\u886C\u7EBF\u6E05\u6670\u6B63\u6587 + 14.5px \u8BCD\u7F00\u4E0E\u9AD8\u5BF9\u6BD4\u7F8A\u76AE\u7EB8\u8272\u9636",
+        large: "\u5DF2\u5207\u6362\u81F3\u3010\u8D85\u5927\u6E05\u6670\u62A4\u773C\u5B57\u53F7\u3011\uFF1A16px \u8BCD\u7F00\u4E0E\u5BBD\u5C4F\u5C55\u5385\u6BD4\u4F8B\uFF0C\u9002\u5408 2K/4K \u663E\u793A\u5668\u957F\u65F6\u95F4\u6302\u673A\u68C0\u89C6",
+        standard: "\u5DF2\u5207\u6362\u81F3\u3010\u7D27\u51D1\u6807\u51C6\u5B57\u53F7\u3011\uFF1A\u9AD8\u4FE1\u606F\u5BC6\u5EA6\u7D27\u51D1\u6392\u7248"
+      };
+      showToastUi(descMap[this.fontScale] || descMap.comfort, "info");
     },
     toggleMode() {
       this.expertShowAll = !this.expertShowAll;
@@ -44666,6 +45425,25 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       </button>
     `;
     }).join("");
+    if (typeof RealStageBridge !== "undefined" && typeof RealStageBridge.renderHero8BitPaperDollCanvases === "function") {
+      const pdProfInv = RealStageBridge.renderHero8BitPaperDollCanvases() || RealStageBridge.computeHero8BitPaperDollProfile();
+      const gripBadgeEl = document.getElementById("invHero8BitGripBadge");
+      if (gripBadgeEl && pdProfInv) {
+        gripBadgeEl.textContent = `${pdProfInv.activeSetNum} \xB7 ${pdProfInv.gripLabel}`;
+        gripBadgeEl.title = `${pdProfInv.formLabel} \xB7 ${pdProfInv.armorThemeLabel}`;
+      }
+      const invChipsEl = document.getElementById("invHero8BitFxChips");
+      if (invChipsEl && pdProfInv) {
+        if (pdProfInv.activeRelicFx && pdProfInv.activeRelicFx.length > 0) {
+          invChipsEl.innerHTML = pdProfInv.activeRelicFx.map((fx) => {
+            const isHl = RealStageBridge.highlightedRelicFxId === fx.id;
+            return `<button type="button" data-relic-fx-id="${fx.id}" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold transition ${fx.badgeCls} ${isHl ? "ring-1 ring-amber-300" : ""}" title="${fx.desc}">${fx.name}</button>`;
+          }).join("");
+        } else {
+          invChipsEl.innerHTML = `<span class="text-[10px] text-[#9f917d] text-center">\u7A7F\u6234\u6838\u5FC3T1/T0\u6216\u6EE1\u5957\u70B9\u4EAE\u5F02\u8C61</span>`;
+        }
+      }
+    }
     const rawList = Game.inventoryTab === "bag" ? Game.bag : Game.stash;
     const ux = typeof RuinsUxRuntime !== "undefined" ? RuinsUxRuntime : { vaultPage: "all", vaultViewMode: "detail", invFilter: "all" };
     const vaultPage = Game.inventoryTab === "stash" ? ux.vaultPage || "all" : "all";

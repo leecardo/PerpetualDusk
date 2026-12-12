@@ -35,7 +35,15 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
               <span>破免板激活</span>
             </label>
           </div>
-          <div id="equippedSlotsGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          {/* v70 布局方案 B：行囊穿戴栏同步嵌入实时 8-Bit 动态全身纸娃娃与神装异象芯片 */}
+          <div id="invHero8BitPaperDollWrap" className="flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1">
+            <div className="w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5">
+              <canvas id="invHero8BitPaperDollCanvas" width={160} height={200} className="w-[136px] h-[170px] xl:w-[152px] xl:h-[190px] pixel-art-canvas block"></canvas>
+              <div id="invHero8BitGripBadge" className="w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1"></div>
+              <div id="invHero8BitFxChips" className="w-full flex flex-wrap justify-center gap-1"></div>
+            </div>
+            <div id="equippedSlotsGrid" className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
           <div id="invMercQuickSwitchBar" className="pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div>
         </div>
 

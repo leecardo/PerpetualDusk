@@ -8,8 +8,8 @@
   --ruin-iron: #2d2721;
   --ruin-bronze: #8e734b;
   --ruin-ember: #c28e46;
-  --ruin-bone: #d8d0c3;
-  --ruin-ash: #948a7b;
+  --ruin-bone: #ece3d3;
+  --ruin-ash: #b6aa97;
   /* 战利品掉落专属高辨识品质色（平时克制，出货惊艳） */
   --d2-unique: #cbb474;
   --d2-set: #28c766;
@@ -30,10 +30,13 @@ body {
     radial-gradient(circle at 15% 85%, rgba(68, 26, 20, 0.09), transparent 45%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
   color: var(--ruin-bone);
-  font-size: 13.5px;
-  line-height: 1.62;
-  font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  font-size: 14.5px;
+  line-height: 1.64;
+  /* v70 PC 护眼字体优化：正文与密集数值统一采用高清晰无衬线黑体栈，消除 Windows/PC 细宋体发虚刺眼感；仪式衬线仅保留于 .gothic-title 标题 */
+  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", system-ui, -apple-system, sans-serif;
   letter-spacing: 0.015em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 /* 风化碑刻仪式标题字体栈 */
 .gothic-title {
@@ -261,9 +264,9 @@ html[data-ui-theme="hd2d_diorama"] body {
     radial-gradient(ellipse at 50% 8%, rgba(212, 162, 89, 0.16), transparent 58%),
     radial-gradient(circle at 82% 80%, rgba(124, 77, 36, 0.12), transparent 50%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.048' fill='%23d8be94'/%3E%3C/svg%3E");
-  font-family: "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
-  font-weight: 500;
-  color: #eae0cc;
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  font-weight: 450;
+  color: #efe6d5;
 }
 html[data-ui-theme="hd2d_diorama"] .gothic-title {
   font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "LXGW WenKai", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
@@ -289,7 +292,7 @@ html[data-ui-theme="hd2d_diorama"] .d2-tooltip-box {
   box-shadow: inset 0 0 0 1px rgba(236, 207, 157, 0.14), inset 0 0 36px rgba(158, 118, 62, 0.11), 0 16px 40px rgba(0, 0, 0, 0.88);
 }
 html[data-ui-theme="hd2d_diorama"] .d2-affix-list {
-  font-family: "EB Garamond", "Cormorant Garamond", "Cinzel", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  font-family: "JetBrains Mono", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -355,4 +358,71 @@ html[data-ui-theme="hd2d_diorama"] .d2-affix-list {
 }
 .forge-rune-chip-lit {
   animation: runeStarIgnite 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* =====================================================================
+   v70 PC Web 护眼大字体系与三档动态字号缩放 (标准紧凑 / 舒适护眼[PC默认] / 超大清晰)
+   ===================================================================== */
+.pixel-art-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+/* 提升暗调次级说明文字对比度，告别灰底暗灰字费眼感 */
+.text-stone-500 { color: #a89d8e !important; }
+.text-stone-400 { color: #c4b9a8 !important; }
+.text-\[9px\] { font-size: 12px !important; line-height: 1.42 !important; }
+
+/* 档位 1：紧凑标准 (standard · 100%) */
+html[data-ui-font-scale="standard"] {
+  font-size: 16px;
+}
+
+/* 档位 2：舒适大字 (comfort · PC 桌面端默认护眼档 110%~114%) */
+@media (min-width: 768px) {
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) {
+    font-size: 17.5px;
+  }
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) body {
+    font-size: 15px;
+  }
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) .text-\[9px\],
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) .text-\[10px\] {
+    font-size: 13px !important;
+    line-height: 1.46 !important;
+  }
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) .text-\[11px\] {
+    font-size: 13.75px !important;
+    line-height: 1.48 !important;
+  }
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) .d2-affix-list {
+    font-size: 14.5px !important;
+    line-height: 1.45 !important;
+  }
+  html:not([data-ui-font-scale="standard"]):not([data-ui-font-scale="large"]) .max-w-7xl {
+    max-width: 1440px !important;
+  }
+
+  /* 档位 3：超大清晰 (large · 2K/4K 高分屏远距护眼档 122%) */
+  html[data-ui-font-scale="large"] {
+    font-size: 19px;
+  }
+  html[data-ui-font-scale="large"] body {
+    font-size: 16.25px;
+  }
+  html[data-ui-font-scale="large"] .text-\[9px\],
+  html[data-ui-font-scale="large"] .text-\[10px\] {
+    font-size: 14px !important;
+    line-height: 1.48 !important;
+  }
+  html[data-ui-font-scale="large"] .text-\[11px\] {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+  }
+  html[data-ui-font-scale="large"] .d2-affix-list {
+    font-size: 15.75px !important;
+    line-height: 1.48 !important;
+  }
+  html[data-ui-font-scale="large"] .max-w-7xl {
+    max-width: 1580px !important;
+  }
 }
