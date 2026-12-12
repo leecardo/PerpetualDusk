@@ -18,7 +18,7 @@ import {
   Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime, extractBagToStash,
   calcRuneReqLevelForHost, carveKeystoneJewelWithShard, carveRandomJewelWithDust,
   corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
-  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels
+  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels, salvageImperfectCustomJewels
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -465,12 +465,19 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       let manualRuneChips = '';
       if (openSlots > 0) {
         const ownedJewels = HORADRIC_JEWELS.filter(j => ((Game.drawer.jewels && Game.drawer.jewels[j.id]) || 0) > 0);
-        const customJwls = Array.isArray(Game.drawer.customJewels) ? Game.drawer.customJewels.slice(0, 6) : [];
+        const customJwls = Array.isArray(Game.drawer.customJewels)
+          ? [...Game.drawer.customJewels].sort((a, b) => ((b.rollQualityPct ?? 50) - (a.rollQualityPct ?? 50))).slice(0, 10)
+          : [];
         const jewelChips = ownedJewels.map(j =>
           `<button type="button" data-inline-jewel="${j.id}" class="px-2 py-0.5 rounded ${j.tier === 'keystone' ? 'bg-[#2a0f33] border-fuchsia-400 text-fuchsia-200' : 'bg-purple-950/90 border-fuchsia-500/70 text-fuchsia-200'} hover:brightness-115 border text-[11px] mono-num font-semibold" title="${j.desc}">+${j.short}(×${Game.drawer.jewels[j.id]})</button>`
-        ).join('') + customJwls.map(cj =>
-          `<button type="button" data-inline-jewel="${cj.uid}" class="px-2 py-0.5 rounded bg-[#241c10] hover:bg-amber-950 border border-amber-500/70 text-[11px] mono-num q-rare font-semibold" title="${cj.name} · ${cj.desc}">+${cj.short}</button>`
-        ).join('');
+        ).join('') + customJwls.map(cj => {
+          const pillStyle = cj.tier === 'keystone'
+            ? 'bg-[#2a0f33] hover:bg-fuchsia-950 border-fuchsia-400 text-fuchsia-200'
+            : (cj.tier === 'unique'
+              ? 'bg-[#24180c] hover:bg-amber-950 border-amber-400 q-unique'
+              : 'bg-[#241c10] hover:bg-amber-950 border-amber-500/70 q-rare');
+          return `<button type="button" data-inline-jewel="${cj.uid}" class="px-2 py-0.5 rounded ${pillStyle} border text-[11px] mono-num font-semibold" title="${cj.name} · ${cj.desc}">+${cj.short}</button>`;
+        }).join('');
         const ownedRunes = RUNES.filter(r => (Game.drawer.runes[r.id] || 0) > 0);
         manualRuneChips = jewelChips + ownedRunes.slice(0, 8).map(r =>
           `<button type="button" data-inline-rune="${r.id}" class="ruin-btn px-1.5 py-0.5 text-[11px] mono-num q-rune" title="单颗手动镶入 (${Game.drawer.runes[r.id]}颗)">+${r.order}#${r.name.split(' ')[1]}</button>`
@@ -731,6 +738,16 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const jwlStripBox = document.getElementById('jewelDrawerStrip');
     if (jwlStripBox) {
       jwlStripBox.addEventListener('click', e => {
+        const fltBtn = e.target.closest('[data-jewel-vault-filter]');
+        if (fltBtn) {
+          (Game as any).jewelVaultFilter = fltBtn.getAttribute('data-jewel-vault-filter') || 'all';
+          renderCurrencyDrawer();
+          return;
+        }
+        if (e.target.closest('[data-salvage-imperfect-jewels]')) {
+          salvageImperfectCustomJewels();
+          return;
+        }
         if (e.target.closest('[data-salvage-rare-jewels]')) {
           salvageUnlockedCustomJewels();
           return;

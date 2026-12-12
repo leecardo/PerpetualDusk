@@ -52,8 +52,11 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 <input id="chkCarryCubeInBag" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
                 <span>方块盒(2×2)</span>
               </label>
-              <button id="btnRollNewCharm" type="button" className="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200" title="消耗 6 点奥术粉尘灌注一枚新护身符">
+              <button id="btnRollNewCharm" type="button" className="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200" title="消耗 6 点奥术粉尘灌注鉴定一枚随机 1×1 / 1×2 / 1×3 魔法护身符（11类前缀 × 7类后缀独立变量抽取，极品/技能板自动加锁！）">
                 + 灌注护符(6尘)
+              </button>
+              <button id="btnSalvageNormalCharms" type="button" className="ruin-btn px-2 py-1 text-[11px] text-amber-200" title="一键拆解备用匣内未锁定的普通过渡护身符（自动保护唯一火炬/毁灭/破免板、+1技能大板与★极品锁定符）">
+                🧹 拆普通符(+3尘)
               </button>
             </div>
           </div>
@@ -165,7 +168,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
         {/* 无限堆叠通货抽屉 */}
         <div className="d2-card rounded-xl p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h3 className="gothic-title text-sm font-bold text-amber-200">无限堆叠通货与宝珠抽屉（彩虹刻面/红白宝珠可镶入单孔暗金绿装）</h3>
+            <h3 className="gothic-title text-sm font-bold text-amber-200">无限堆叠符文抽屉 &amp; 60槽变量宝珠收纳匣（地狱后期掉落 · 零背包占用）</h3>
             <div className="flex flex-wrap items-center gap-1.5">
               <button id="btnBulkCombineRunes" type="button" className="ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold" title="自动为 1#~28# 每种符文保留 2 枚常用符文之语底材余量（防 7#/8#/10#/15# 断粮），将超出余量的低中号符文一键向上批量合成高阶符文！">
                 ⚡ 保留2枚一键合阶

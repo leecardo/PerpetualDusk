@@ -6,7 +6,7 @@
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, BASE_CLASS_RESTRICTIONS,
-  MASTERY_DEFS, MASTERY_DAMAGE_PROFILES, rollWeightedRuneFromPool, rollProceduralRareJewel
+  MASTERY_DEFS, MASTERY_DAMAGE_PROFILES, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel
 } from '../data';
 import { Game } from '../state';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../formulas/statsAndPierce';
 import {
   applyHeroEtherealWear, createItemFromUnique, createItemFromSet,
-  createRareItem, createProceduralMagicItem, createSocketedBase, isT0DropItem
+  createRareItem, createProceduralMagicItem, createSocketedBase, isT0DropItem, addCustomJewelToVault
 } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, AutoCruiseCore, spawnWaveForCurrentNode } from './monsterEcology';
@@ -106,6 +106,25 @@ export function stepSingleTick() {
     c.waveTransitLeft = undefined;
     c.hero.elapsed = 0;
     if (Boolean(AutoCruiseCore) && AutoCruiseCore.onWaveClearedTryAutoCruise()) {
+      return;
+    }
+    const curDagHere = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? ChronicleRuntime.getCurrentDagNode()
+      : null;
+    const isClearedExpBossGate = Boolean(
+      activeSlTick &&
+      activeSlTick.battleTrackMode !== 'waypoint' &&
+      curDagHere &&
+      curDagHere.type === 'boss' &&
+      curDagHere.cleared &&
+      !(typeof Stage7Runtime !== 'undefined' && Stage7Runtime.activeSpecialEncounter) &&
+      Boolean(AutoCruiseCore) &&
+      AutoCruiseCore.cruiseMode !== 'manual'
+    );
+    if (isClearedExpBossGate) {
+      c.hero.skillName = '魔神已伏诛 · 待择路推进';
+      c.hero.totalF = 16;
+      c.hero.elapsed = 0;
       return;
     }
     spawnWaveForCurrentNode();
@@ -1786,14 +1805,33 @@ export function onMonsterKilled(enemy, heroStats) {
   }
   const activeSlForDrop = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
   const expStreakNow = (activeSlForDrop && activeSlForDrop.battleTrackMode !== 'waypoint') ? Math.min(15, Number(activeSlForDrop.expeditionStreak) || 0) : 0;
-  if (enemy.isBoss) {
-    const extraEmber = (expStreakNow >= 9 && Math.random() < 0.35) ? 1 : 0;
-    Game.drawer.materials.eternal_ember += (1 + extraEmber);
-    Game.atlasPoints += 1;
-    pushLog(`讨伐魔神【${enemy.name}】成功！获得【永恒余烬 +${1 + extraEmber}】${extraEmber ? '(深渊连斩暴击!)' : ''}与【异界星盘点 +1】！`, 'q-fused font-bold');
-  }
-
   const diffSpec = getActiveDifficultySpec();
+  const currDagForBoss = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+    ? ChronicleRuntime.getCurrentDagNode()
+    : null;
+  if (enemy.isBoss) {
+    const isFirstExpBossClear = Boolean(
+      activeSlForDrop &&
+      activeSlForDrop.battleTrackMode !== 'waypoint' &&
+      currDagForBoss &&
+      currDagForBoss.type === 'boss' &&
+      !currDagForBoss.cleared
+    );
+    const emberChance = isFirstExpBossClear ? 1.0 : (diffSpec.id === 'hell' ? 0.35 : (diffSpec.id === 'nightmare' ? 0.16 : 0.06));
+    const atlasChance = isFirstExpBossClear ? 1.0 : (diffSpec.id === 'hell' ? 0.15 : (diffSpec.id === 'nightmare' ? 0.05 : 0));
+    const gotEmber = Math.random() < emberChance;
+    const gotAtlas = Math.random() < atlasChance;
+    if (gotEmber || gotAtlas) {
+      const extraEmber = (gotEmber && expStreakNow >= 9 && Math.random() < 0.35) ? 1 : 0;
+      const emberAdd = gotEmber ? (1 + extraEmber) : 0;
+      if (emberAdd > 0) Game.drawer.materials.eternal_ember += emberAdd;
+      if (gotAtlas) Game.atlasPoints += 1;
+      const rewardParts = [];
+      if (emberAdd > 0) rewardParts.push(`【永恒余烬 +${emberAdd}】${extraEmber ? '(连斩暴击!)' : ''}`);
+      if (gotAtlas) rewardParts.push('【异界星盘点 +1】');
+      pushLog(`讨伐魔神【${enemy.name}】成功！获得${rewardParts.join('与')}！`, 'q-fused font-bold');
+    }
+  }
   // v54 校准版世界之石碎片掉率（修复小怪固定+22%/星盘级泛滥问题；普通难度仅章节魔神低概率初见，噩梦/地狱聚焦恐怖地带精英与首领！）
   const isTzForWs = Boolean(node && (node.type === 'tz' || node.isTz));
   let baseWsProb = 0;
@@ -1816,9 +1854,10 @@ export function onMonsterKilled(enemy, heroStats) {
   const ppRewardMult = 1 + (pp - 1) * 0.50;
   const isTzKill = Boolean(enemy.isTerrorized) || (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && (node.act || 1) === ChronicleRuntime.activeTerrorAct);
 
-  // 金币掉落结算（受 /players N 与深渊连斩 +2.5%/层 倍率加成）
+  // 金币掉落结算（受 /players N、深渊连斩 +2.5%/层 与贪婪聚金护符 gold_find_pct 倍率加成）
   const streakGoldMult = 1 + expStreakNow * 0.025;
-  const goldMult = (enemy.isBoss ? 8.5 : enemy.isElite ? 3.2 : 1.0) * (1 + (heroStats.magic_find || 0) * 0.0035) * ppRewardMult * streakGoldMult;
+  const gfMult = 1 + Math.max(0, heroStats.gold_find_pct || 0) / 100;
+  const goldMult = (enemy.isBoss ? 8.5 : enemy.isElite ? 3.2 : 1.0) * (1 + (heroStats.magic_find || 0) * 0.0035) * ppRewardMult * streakGoldMult * gfMult;
   const goldGain = Math.max(18, Math.round((26 + (enemy.lvl || 10) * 16) * goldMult));
   Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + goldGain;
 
@@ -1827,44 +1866,64 @@ export function onMonsterKilled(enemy, heroStats) {
     ItemProcRuntime.onEnemySlainProc(enemy, heroStats, getMercAggregatedStats());
   }
 
-  // v53 赫拉迪姆宝珠体系 2.0 掉落（随机 3~4 词缀亮金宝珠 + 四系彩虹刻面 + ★基石机制神珠！）
-  if ((enemy.isElite || enemy.isBoss || enemy.isCow) && (enemy.lvl || 10) >= 36) {
-    const cowJwlMult = enemy.isCowKing ? 6.5 : (enemy.isCow ? 1.85 : 1.0);
-    const jewelProb = (diffSpec.id === 'hell' ? 0.115 : 0.055) * (isTzKill ? 1.75 : 1.0) * (1 + (pp - 1) * 0.12) * cowJwlMult;
+  // v67 赫拉迪姆宝珠地狱后期渐进掉落与全量变量收纳体系（普通/噩梦零掉落；地狱前中期仅极低率初见亮金珠；地狱后期 mLvl>=78 逐步解锁变量彩虹刻面与 mLvl>=84 ★基石宝珠！）
+  const jwlMlvl = enemy.lvl || 10;
+  if (diffSpec.id === 'hell' && (enemy.isElite || enemy.isBoss || enemy.isCow) && jwlMlvl >= 68) {
+    const baseHellJwlProb = enemy.isCowKing
+      ? (jwlMlvl >= 82 ? 0.16 : 0.05)
+      : (enemy.isBoss
+        ? (jwlMlvl >= 84 ? 0.055 : (jwlMlvl >= 78 ? 0.036 : 0.015))
+        : (enemy.isCow
+          ? (jwlMlvl >= 82 ? 0.0085 : 0.003)
+          : (jwlMlvl >= 85 ? 0.026 : (jwlMlvl >= 78 ? 0.015 : 0.0055))));
+    const jewelProb = Math.min(0.28, baseHellJwlProb * (isTzKill ? 1.45 : 1.0) * (1 + (pp - 1) * 0.10));
     if (Math.random() < jewelProb) {
-      if (!Array.isArray(Game.drawer.customJewels)) Game.drawer.customJewels = [];
       const jr = Math.random();
-      if (jr < 0.50 && Game.drawer.customJewels.length < 24) {
+      const allowUniqueFacet = jwlMlvl >= 78;
+      const allowKeystone = jwlMlvl >= 84;
+      if (!allowUniqueFacet || jr < 0.65) {
         const rareJwl = rollProceduralRareJewel();
-        Game.drawer.customJewels.unshift(rareJwl);
+        const vRes = addCustomJewelToVault(rareJwl);
         if (rareJwl.isPerfect) {
           SoundFx.t0GrailDrop();
-          if (typeof StageBridge !== 'undefined') StageBridge.spawnLootBeam({ tier: 'unique', label: rareJwl.name, subTag: 'T0满变亮金珠', itemUid: null, isT0: true });
-          if (true) getUiHooks().triggerT0DropCeremony({ tier: 'unique', title: rareJwl.name, subTag: rareJwl.desc });
+          if (typeof StageBridge !== 'undefined') StageBridge.spawnLootBeam({ tier: 'unique', label: rareJwl.name, subTag: '★满变亮金珠', itemUid: null, isT0: true });
+          getUiHooks().triggerT0DropCeremony({ tier: 'unique', title: rareJwl.name, subTag: rareJwl.desc });
         } else {
           SoundFx.uniqueDrop();
         }
-        pushLog(`❖ 亮金宝珠掉落：【${enemy.name}】掉落【${rareJwl.name}】(${rareJwl.desc})！`, 'q-rare font-semibold');
+        pushLog(`❖ 亮金宝珠掉落：【${enemy.name}】掉落【${rareJwl.name}】(${rareJwl.desc})${vRes.stored ? '，已收入 60 槽宝珠收纳匣' : '（满锁折算粉尘）'}！`, 'q-rare font-semibold');
       } else {
         const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
         const stdPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
-        const allowKs = diffSpec.id === 'hell' || (enemy.lvl || 10) >= 66;
-        const jPick = (allowKs && jr >= 0.84 && ksPool.length > 0)
+        const jPick = (allowKeystone && jr >= 0.89 && ksPool.length > 0)
           ? ksPool[randInt(0, ksPool.length - 1)]
           : stdPool[randInt(0, stdPool.length - 1)];
-        Game.drawer.jewels[jPick.id] = (Game.drawer.jewels[jPick.id] || 0) + 1;
-        const isKs = jPick.tier === 'keystone';
-        if (isKs) {
+        const rolledVar = rollVariableHoradricJewel(jPick);
+        const vRes = addCustomJewelToVault(rolledVar);
+        const isKs = rolledVar.tier === 'keystone';
+        if (isKs || rolledVar.isPerfect) {
           SoundFx.t0GrailDrop();
-          if (typeof StageBridge !== 'undefined') StageBridge.spawnLootBeam({ tier: 'keystone', label: jPick.name, subTag: '★基石机制神珠', itemUid: null, isT0: true });
-          if (true) getUiHooks().triggerT0DropCeremony({ tier: 'keystone', title: jPick.name, subTag: jPick.desc.split('（')[0] });
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.spawnLootBeam({
+              tier: isKs ? 'keystone' : 'unique',
+              label: rolledVar.name,
+              subTag: rolledVar.isPerfect ? '★100%满变神珠' : '★基石机制神珠',
+              itemUid: null,
+              isT0: true
+            });
+          }
+          getUiHooks().triggerT0DropCeremony({
+            tier: isKs ? 'keystone' : 'unique',
+            title: rolledVar.name,
+            subTag: rolledVar.desc
+          });
         } else {
           SoundFx.uniqueDrop();
-          if (jPick.tier === 'unique' && typeof StageBridge !== 'undefined') {
-            StageBridge.spawnLootBeam({ tier: 'unique', label: jPick.name, subTag: '赫拉迪姆宝珠', itemUid: null });
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.spawnLootBeam({ tier: 'unique', label: rolledVar.name, subTag: '地狱变量刻面珠', itemUid: null });
           }
         }
-        pushLog(`❖ 宝珠掉落：【${enemy.name}】掉落了【${jPick.name}】，已自动收入宝珠抽屉！`, isKs ? 'q-keystone font-bold' : 'q-unique font-semibold');
+        pushLog(`❖ 宝珠掉落：【${enemy.name}】掉落了【${rolledVar.name}】(${rolledVar.desc})${vRes.autoSalvagedLow ? ` [自动汰换 ${vRes.autoSalvagedLow}]` : ''}，已收入宝珠收纳匣！`, isKs ? 'q-keystone font-bold' : 'q-unique font-semibold');
       }
     }
   }
@@ -2057,11 +2116,19 @@ export function onMonsterKilled(enemy, heroStats) {
   const hellOathLoot = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
     ? ChronicleRuntime.getActiveHellTormentSpec()
     : { miBonusMult: 1.0, lpBonusMult: 1.0 };
-  if (enemy.isBoss) {
+  if (enemy.isBoss && mLvl >= 42) {
     const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, (node && node.act) || Math.ceil(((node && node.depth) || 3) / 3)));
     const bossMiDef = UNIQUES.find(u => u.isMonsterInfrequent && u.miBossAct === bossActNum);
-    const baseMiProb = diffSpec.id === 'hell' ? 0.40 : (diffSpec.id === 'nightmare' ? 0.30 : 0.20);
-    const miProb = Math.min(0.85, baseMiProb * (hellOathLoot.miBonusMult || 1.0));
+    const baseMiProb = mLvl >= 66 ? 0.11 : 0.048;
+    const ownsThisMi = Boolean(
+      bossMiDef && (
+        Game.bag.some(it => it && it.uniqueId === bossMiDef.id) ||
+        Game.stash.some(it => it && it.uniqueId === bossMiDef.id) ||
+        Object.values(Game.equipped || {}).some((it: any) => it && it.uniqueId === bossMiDef.id)
+      )
+    );
+    const dupDampen = ownsThisMi ? 0.35 : 1.0;
+    const miProb = Math.min(0.24, baseMiProb * (hellOathLoot.miBonusMult || 1.0) * dupDampen);
     const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
     if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
       const lpBoostMi = hellOathLoot.lpBonusMult || 1.0;

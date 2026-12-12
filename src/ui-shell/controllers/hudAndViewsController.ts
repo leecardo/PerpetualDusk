@@ -18,7 +18,7 @@ import {
   getActiveMasteryKit, getDynamicGambitLabel, calcMasteryActionFrames,
   getMobilityProfile, isItemIndestructible, getUsedSocketCount,
   resolveSocketedJewelLabel, formatAllowedClassesLabel, getItemAllowedClasses,
-  CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
+  CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, checkWeaponOffhandPairCompat, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid
@@ -502,17 +502,29 @@ export function renderInventoryView() {
       </div>
     `;
   }
+  const activeSlForEqGrid = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const activePriForEqGrid = activeSlForEqGrid ? (activeSlForEqGrid.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
   document.getElementById('equippedSlotsGrid').innerHTML = Object.entries(slotNames).map(([slot, label]) => {
     const it = Game.equipped[slot];
     const sel = it && it.uid === Game.selectedItemUid;
     const iconUri = (typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(it, slot) : '';
     const isPixelIcon = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
+    let emptySlotHint = '空置';
+    if (!it && (slot === 'shield' || slot === 'alt_shield')) {
+      const pairedMain = Game.equipped[slot === 'alt_shield' ? 'alt_weapon' : 'weapon'];
+      const pairInfo = checkWeaponOffhandPairCompat(pairedMain, null, activePriForEqGrid);
+      if (pairInfo.lockBadge === '双手武器占用副手') {
+        emptySlotHint = '<span class="text-amber-400/90">[双手武器占用副手]</span>';
+      } else if (pairInfo.lockBadge === '弓弩副手·仅限箭袋') {
+        emptySlotHint = '<span class="text-emerald-300/90">[空置 · 仅限挂载箭袋]</span>';
+      }
+    }
     return `
       <button type="button" data-select-uid="${it ? it.uid : ''}" class="item-select-btn text-left p-2 rounded-lg bg-stone-900/90 border ${sel ? 'border-amber-400' : 'border-stone-800'} hover:border-stone-600 transition flex items-center gap-2.5">
         ${iconUri ? `<div class="w-9 h-9 rounded bg-black/70 border ${it ? (it.quality === 'unique' || it.activeRunewordId ? 'border-amber-600/70' : it.quality === 'set' ? 'border-emerald-600/70' : it.quality === 'crafted' ? 'border-orange-500/70' : 'border-stone-700') : 'border-stone-800/80'} flex items-center justify-center shrink-0 overflow-hidden"><img src="${iconUri}" alt="" class="w-8 h-8 object-contain ${it ? '' : 'opacity-25 grayscale'}" style="${isPixelIcon ? 'image-rendering:pixelated;' : ''}" /></div>` : ''}
         <div class="min-w-0 flex-1">
           <div class="text-[10px] text-stone-500 truncate">${label}</div>
-          <div class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it ? `${it.locked ? '<span class="text-[#e5c46b]" title="已开启圣物防误操作锁">🔒 </span>' : ''}${it.displayName}` : '空置'}</div>
+          <div class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it ? `${it.locked ? '<span class="text-[#e5c46b]" title="已开启圣物防误操作锁">🔒 </span>' : ''}${it.displayName}` : emptySlotHint}</div>
           ${it ? `<div class="text-[10px] text-stone-400 mono-num mt-0.5 truncate">${it.sockets > 0 ? `[${getUsedSocketCount(it)}/${it.sockets}孔] ` : ''}${it.legendaryPotential ? `★${it.legendaryPotential}LP ` : ''}${it.corrupted ? '<span class="q-corrupt">[已腐化]</span>' : ''}</div>` : ''}
         </div>
       </button>
@@ -1043,50 +1055,87 @@ export function renderItemInspector() {
 export function renderCurrencyDrawer() {
   const jBox = document.getElementById('jewelDrawerStrip');
   if (jBox) {
-    const visibleStatic = HORADRIC_JEWELS.filter((jw, idx) => idx < 4 || ((Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0) > 0 || jw.tier === 'keystone');
-    const customList = Array.isArray(Game.drawer.customJewels) ? Game.drawer.customJewels : [];
-    const staticGridHtml = `
-      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
-        ${visibleStatic.map(jw => {
-          const cnt = (Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0;
-          const isKs = jw.tier === 'keystone';
-          const borderCls = isKs ? 'border-fuchsia-500/70 bg-[#1a0f20]' : 'border-purple-800/50 bg-[#161218]';
-          return `
-            <div class="p-2 rounded-lg border ${borderCls} ${cnt <= 0 ? 'opacity-60' : ''} flex flex-col justify-between text-xs mono-num" title="${jw.desc}">
-              <div class="flex items-center gap-1.5 min-w-0">
-                ${typeof StageBridge !== 'undefined' ? `<img src="${StageBridge.getRelicIconUri(null, 'jewel')}" alt="" class="w-4 h-4 object-contain shrink-0" />` : ''}
-                <div class="${jw.cls} font-bold truncate">${jw.short}</div>
+    const ownedLegacyStatic = HORADRIC_JEWELS.filter(jw => ((Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0) > 0);
+    const rawCustom = Array.isArray(Game.drawer.customJewels) ? Game.drawer.customJewels.filter(Boolean) : [];
+    const tierOrder = (t: string) => (t === 'keystone' ? 3 : (t === 'unique' ? 2 : 1));
+    const sortedCustom = [...rawCustom].sort((a, b) => {
+      if (Boolean(b.isPerfect) !== Boolean(a.isPerfect)) return b.isPerfect ? 1 : -1;
+      if (tierOrder(b.tier || 'rare') !== tierOrder(a.tier || 'rare')) return tierOrder(b.tier || 'rare') - tierOrder(a.tier || 'rare');
+      return (b.rollQualityPct ?? 50) - (a.rollQualityPct ?? 50);
+    });
+    const jwlFlt = (Game as any).jewelVaultFilter || 'all';
+    const filteredCustom = sortedCustom.filter(cj => {
+      if (jwlFlt === 'keystone_facet') return cj.tier === 'keystone' || cj.tier === 'unique';
+      if (jwlFlt === 'rare') return !cj.tier || cj.tier === 'rare';
+      if (jwlFlt === 'perfect') return Boolean(cj.isPerfect);
+      return true;
+    });
+    const ksFacetCnt = sortedCustom.filter(x => x.tier === 'keystone' || x.tier === 'unique').length;
+    const rareCnt = sortedCustom.filter(x => !x.tier || x.tier === 'rare').length;
+    const perfCnt = sortedCustom.filter(x => x.isPerfect).length;
+    const imperfectUnlockedCnt = sortedCustom.filter(x => !x.locked && !x.isPerfect).length;
+
+    const legacyHtml = ownedLegacyStatic.length > 0 ? `
+      <div class="p-2 rounded-lg bg-[#141018] border border-purple-800/50 space-y-1">
+        <div class="text-[10px] text-purple-300 font-semibold">🏛 传承典藏整珠库存（点击带孔装备可直接镶嵌）：</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          ${ownedLegacyStatic.map(jw => {
+            const cnt = (Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0;
+            const isKs = jw.tier === 'keystone';
+            return `
+              <div class="px-2 py-1.5 rounded border ${isKs ? 'border-fuchsia-500/70 bg-[#1a0f20]' : 'border-purple-800/50 bg-[#161218]'} flex items-center justify-between gap-1 text-[11px] mono-num" title="${jw.desc}">
+                <span class="${jw.cls} font-bold truncate">${jw.short}</span>
+                <span class="text-stone-200 font-semibold shrink-0">×${cnt}</span>
               </div>
-              <div class="text-[10px] text-stone-400 truncate mt-0.5">${jw.desc.split('（')[0]}</div>
-              <div class="flex items-center justify-between mt-1">
-                <span class="text-stone-200 font-semibold">库存 ×${cnt}</span>
-                <span class="text-[10px] ${isKs ? 'text-fuchsia-300 font-bold' : 'text-purple-300'}">${isKs ? '★基石机制' : '暗金/刻面'}</span>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-    const rareListHtml = customList.length > 0 ? `
-      <div class="p-2 rounded-lg bg-[#15120e] border border-[#4a3b24] space-y-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span class="q-rare font-bold">❖ 随机多词缀亮金宝珠匣 (${customList.length}/24 颗 · 点选带孔装备即可镶嵌)</span>
-          <button type="button" data-salvage-rare-jewels="1" class="ruin-btn px-2 py-0.5 text-[10px] text-amber-200">一键拆解未锁黄珠 (+8粉尘/颗)</button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-          ${customList.map(cj => `
-            <div class="px-2 py-1.5 rounded bg-black/60 border ${cj.isPerfect ? 'border-amber-400' : 'border-stone-800'} flex items-center justify-between gap-1.5 text-[11px] mono-num" title="${cj.desc}">
-              <div class="min-w-0">
-                <div class="q-rare font-semibold truncate">${cj.name}</div>
-                <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
-              </div>
-              <button type="button" data-lock-rare-jewel="${cj.uid}" class="shrink-0 px-1.5 py-0.5 rounded border ${cj.locked ? 'border-amber-500 bg-amber-950/70 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'} text-[10px]" title="锁定防拆解">${cj.locked ? '🔒已锁' : '🔓未锁'}</button>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       </div>
     ` : '';
-    jBox.innerHTML = staticGridHtml + rareListHtml;
+
+    const fltPills = [
+      ['all', `全部 (${sortedCustom.length}/60)`],
+      ['keystone_facet', `★基石/刻面 (${ksFacetCnt})`],
+      ['rare', `亮金珠 (${rareCnt})`],
+      ['perfect', `★满变 (${perfCnt})`]
+    ].map(([fid, lbl]) => {
+      const on = jwlFlt === fid;
+      return `<button type="button" data-jewel-vault-filter="${fid}" class="px-2 py-0.5 rounded border text-[10px] transition ${on ? 'bg-[#2a2013] border-[#d4af37] text-amber-200 font-bold' : 'bg-stone-900 border-stone-800 text-stone-400 hover:text-stone-200'}">${lbl}</button>`;
+    }).join('');
+
+    const vaultHtml = `
+      <div class="p-2.5 rounded-lg bg-[#15120e] border border-[#4a3b24] space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex flex-wrap items-center gap-1">${fltPills}</div>
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-salvage-imperfect-jewels="1" class="px-2 py-0.5 rounded border border-emerald-600/60 bg-emerald-950/80 hover:bg-emerald-900 text-[10px] text-emerald-200 font-semibold" title="一键拆解所有未加锁且非100%满变的过渡宝珠（自动保留全部★满变与🔒已锁宝珠，返还 8~18 粉尘/颗）">♻ 拆解未锁非满变 (${imperfectUnlockedCnt})</button>
+            <button type="button" data-salvage-rare-jewels="1" class="ruin-btn px-2 py-0.5 text-[10px] text-amber-200" title="仅拆解未上锁的普通亮金宝珠 (+8粉尘/颗)">🧹 拆未锁黄珠</button>
+          </div>
+        </div>
+        ${filteredCustom.length > 0 ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
+            ${filteredCustom.map(cj => {
+              const isKs = cj.tier === 'keystone';
+              const isUniq = cj.tier === 'unique';
+              const nameCls = isKs ? 'q-keystone' : (isUniq ? 'q-unique' : 'q-rare');
+              const cardBorder = cj.isPerfect
+                ? 'border-yellow-400/90 bg-[#1d170b]'
+                : (isKs ? 'border-fuchsia-500/70 bg-[#180d1e]' : (isUniq ? 'border-amber-600/55 bg-[#16120c]' : 'border-stone-800 bg-black/60'));
+              return `
+                <div class="px-2 py-1.5 rounded border ${cardBorder} flex items-center justify-between gap-1.5 text-[11px] mono-num" title="${cj.name} · ${cj.desc}">
+                  <div class="min-w-0">
+                    <div class="${nameCls} font-bold truncate">${cj.name}</div>
+                    <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
+                  </div>
+                  <button type="button" data-lock-rare-jewel="${cj.uid}" class="shrink-0 px-1.5 py-0.5 rounded border ${cj.locked ? 'border-amber-500 bg-amber-950/70 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'} text-[10px]" title="锁定防拆解">${cj.locked ? '🔒已锁' : '🔓未锁'}</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="text-[11px] text-stone-500 py-1.5 text-center">${sortedCustom.length === 0 ? '宝珠收纳匣为空（宝珠将在【地狱难度后期 mLvl≥78】逐步开始掉落，亦可用粉尘/世界石雕琢；所有刻面与基石均具独立变量，满变自动加锁！）' : '当前筛选分类下暂无宝珠'}</div>`}
+      </div>
+    `;
+    jBox.innerHTML = legacyHtml + vaultHtml;
   }
   const box = document.getElementById('currencyDrawerGrid');
   box.innerHTML = RUNES.map((r, idx) => {
@@ -1115,18 +1164,11 @@ export function renderWorkshopView() {
   if (Game.activeTab !== 'workshop') return;
   const area = document.getElementById('workshopContentArea');
   const embedAtlas = document.getElementById('view-gambit');
-  const embedGrail = document.getElementById('view-grail');
   const isAtlasTab = Game.workshopTab === 'atlas_embed';
-  const isGrailTab = Game.workshopTab === 'grail_embed';
-  if (area) area.classList.toggle('hidden', isAtlasTab || isGrailTab);
+  if (area) area.classList.toggle('hidden', isAtlasTab);
   if (embedAtlas) embedAtlas.classList.toggle('hidden', !isAtlasTab);
-  if (embedGrail) embedGrail.classList.toggle('hidden', !isGrailTab);
   if (isAtlasTab) {
     renderGambitAndAtlasView();
-    return;
-  }
-  if (isGrailTab) {
-    renderGrailView();
     return;
   }
   const allOwned = getAllOwnedItems().filter(x => x.item.identified);
@@ -1208,21 +1250,25 @@ export function renderWorkshopView() {
               </div>
               <div class="text-xs font-semibold text-fuchsia-200 mt-3 mb-1.5">步骤 C（可选）：镶嵌彩虹刻面、★基石机制神珠或随机亮金宝珠</div>
               <div class="grid grid-cols-2 gap-2">
-                ${HORADRIC_JEWELS.filter((jw, idx) => idx < 4 || ((Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0) > 0 || jw.tier === 'keystone').map(jw => {
+                ${HORADRIC_JEWELS.filter(jw => ((Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0) > 0).map(jw => {
                   const jCnt = (Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0;
                   return `
-                    <button type="button" data-insert-jewel="${jw.id}" ${jCnt <= 0 ? 'disabled' : ''} class="insert-jewel-btn p-2 rounded-lg border text-left text-xs mono-num transition ${jCnt > 0 ? 'bg-[#17121a] hover:bg-purple-950/60 border-purple-600/60 text-fuchsia-200' : 'bg-stone-950 border-stone-900 text-stone-600 cursor-not-allowed'}">
+                    <button type="button" data-insert-jewel="${jw.id}" class="insert-jewel-btn p-2 rounded-lg border text-left text-xs mono-num transition bg-[#17121a] hover:bg-purple-950/60 border-purple-600/60 text-fuchsia-200">
                       <div class="font-bold ${jw.cls} truncate">${jw.name} (×${jCnt})</div>
                       <div class="text-[10px] text-stone-400 truncate">${jw.desc.split('（')[0]}</div>
                     </button>
                   `;
                 }).join('')}
-                ${(Array.isArray(Game.drawer.customJewels) ? Game.drawer.customJewels : []).map(cj => `
-                  <button type="button" data-insert-jewel="${cj.uid}" class="insert-jewel-btn p-2 rounded-lg border border-amber-500/60 bg-[#1a150e] hover:bg-amber-950/50 text-left text-xs mono-num transition">
-                    <div class="font-bold q-rare truncate">${cj.name}</div>
-                    <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
-                  </button>
-                `).join('')}
+                ${(Array.isArray(Game.drawer.customJewels) ? [...Game.drawer.customJewels].sort((a, b) => ((b.rollQualityPct ?? 50) - (a.rollQualityPct ?? 50))) : []).map(cj => {
+                  const jCls = cj.tier === 'keystone' ? 'q-keystone' : (cj.tier === 'unique' ? 'q-unique' : 'q-rare');
+                  const bCls = cj.tier === 'keystone' ? 'border-fuchsia-500/70 bg-[#180d1e]' : (cj.tier === 'unique' ? 'border-amber-500/70 bg-[#19140d]' : 'border-stone-700 bg-[#171410]');
+                  return `
+                    <button type="button" data-insert-jewel="${cj.uid}" class="insert-jewel-btn p-2 rounded-lg border ${bCls} hover:brightness-115 text-left text-xs mono-num transition">
+                      <div class="font-bold ${jCls} truncate">${cj.name}</div>
+                      <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
           ` : '<div class="text-xs text-stone-500">请先在左侧选择一件带孔底材</div>'}
@@ -1426,31 +1472,217 @@ export function renderGambitAndAtlasView() {
 }
 
 export function renderGrailView() {
-  if (Game.activeTab !== 'grail' && !(Game.activeTab === 'workshop' && Game.workshopTab === 'grail_embed')) return;
   const b = getGrailBonuses();
-  const setUnlocked = Game.grail.sets ? Game.grail.sets.size : 0;
-  const totalItems = UNIQUES.length + RUNEWORDS.length + SET_ITEMS.length;
-  document.getElementById('grailProgressBadge').textContent = `神装圣杯 ${b.totalUnlocked + setUnlocked}/${totalItems} · 绿装 ${setUnlocked}/${SET_ITEMS.length} · 符文 ${Game.grail.runes.size}/${RUNES.length}`;
+  const navPctEl = document.getElementById('navGrailPctBadge');
+  if (navPctEl) navPctEl.textContent = `${b.completionPct}%`;
+  if (Game.activeTab !== 'grail') return;
 
-  document.getElementById('grailBonusesSummary').innerHTML = `
-    <div>· 圣杯冠冕头衔：<span class="font-bold q-unique">${b.milestoneTitle} (${b.completionPct}%)</span></div>
-    <div>· 符语变量神恩：<span class="font-bold text-amber-200">${b.rwRollFloorRatio >= 1 ? '★100%必出满变' : (b.rwRollFloorRatio > 0 ? `变量下限保底 ≥${Math.round(b.rwRollFloorRatio * 100)}%` : '集满35%解锁保底')}</span></div>
-    <div>· 基德赌博欧气：<span class="font-bold text-emerald-300">暗金/绿装率 ×${b.gheedLuckMult}</span></div>
-    <div>· 亮金潜能/LP率：<span class="font-bold q-fused">+${b.bonusFp} FP / LP×${b.lpMult}</span></div>
-    <div>· 全局MF/离线：<span class="font-bold text-yellow-300">+${b.bonusMf}% MF · ${b.maxOfflineHrs}h</span></div>
-  `;
+  const regUniques = UNIQUES.filter(u => !u.isMonsterInfrequent);
+  const miUniques = UNIQUES.filter(u => u.isMonsterInfrequent);
+  const regUniqGot = regUniques.filter(u => Game.grail.uniques.has(u.id)).length;
+  const miGot = miUniques.filter(u => Game.grail.uniques.has(u.id)).length;
+  const setGot = Game.grail.sets ? Game.grail.sets.size : 0;
+  const rwGot = Game.grail.runewords.size;
+  const runeGot = Game.grail.runes.size;
+  const totalAll = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
+  const gotAll = regUniqGot + miGot + setGot + rwGot + runeGot;
 
-  const cards = [
-    ...UNIQUES.map(u => ({ name: u.name, sub: BASES[u.baseId].name + ' (暗金)', ok: Game.grail.uniques.has(u.id), cls: 'q-unique' })),
-    ...SET_ITEMS.map(si => ({ name: si.name, sub: (SET_FAMILIES[si.setId]?.name.split(' ')[0] || '绿装套装'), ok: Boolean(Game.grail.sets && Game.grail.sets.has(si.id)), cls: 'q-set' })),
-    ...RUNEWORDS.map(rw => ({ name: rw.name, sub: '符文之语', ok: Game.grail.runewords.has(rw.id), cls: 'q-craft' }))
+  const badgeEl = document.getElementById('grailProgressBadge');
+  if (badgeEl) {
+    badgeEl.textContent = `总收集 ${gotAll}/${totalAll} (${b.completionPct}%) · 暗金 ${regUniqGot + miGot}/${UNIQUES.length} · 绿装 ${setGot}/${SET_ITEMS.length} · 符语 ${rwGot}/${RUNEWORDS.length} · 符文 ${runeGot}/${RUNES.length}`;
+  }
+  const fillEl = document.getElementById('grailProgressBarFill');
+  if (fillEl) fillEl.style.width = `${b.completionPct}%`;
+
+  const stepsEl = document.getElementById('grailMilestoneSteps');
+  if (stepsEl) {
+    const milestones = [
+      [35, '35% 赫拉迪姆学者', '符语保底≥40% · 赌博×1.18'],
+      [65, '65% 庇护所大贤者', '符语保底≥70% · 基石谐振+8%'],
+      [90, '90% 圣杯冠冕宗师', '★符语100%必满变 · 谐振+15%'],
+      [100, '100% 永恒圣杯大圆满', '全图鉴点亮 · 不朽刷宝冠冕']
+    ] as const;
+    stepsEl.innerHTML = milestones.map(([th, title, desc]) => {
+      const hit = b.completionPct >= th;
+      return `
+        <div class="px-2.5 py-1.5 rounded border ${hit ? 'bg-amber-950/45 border-amber-500/70 text-amber-200' : 'bg-stone-950/75 border-stone-800 text-stone-500'}">
+          <div class="font-bold">${hit ? '★ ' : '🔒 '}${title}</div>
+          <div class="text-[10px] ${hit ? 'text-amber-100/85' : 'text-stone-500'}">${desc}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const sumEl = document.getElementById('grailBonusesSummary');
+  if (sumEl) {
+    sumEl.innerHTML = `
+      <div>· 圣杯冠冕：<span class="font-bold q-unique">${b.milestoneTitle}</span></div>
+      <div>· 符语变量神恩：<span class="font-bold text-amber-200">${b.rwRollFloorRatio >= 1 ? '★100%必出满变' : (b.rwRollFloorRatio > 0 ? `下限保底 ≥${Math.round(b.rwRollFloorRatio * 100)}%` : '集满35%解锁')}</span></div>
+      <div>· 基德赌博欧气：<span class="font-bold text-emerald-300">暗金/绿装 ×${b.gheedLuckMult}</span></div>
+      <div>· 锻造/LP倍率：<span class="font-bold q-fused">+${b.bonusFp} FP / LP×${b.lpMult}</span></div>
+      <div>· 全局寻宝/离线：<span class="font-bold text-yellow-300">+${b.bonusMf}% MF · ${b.maxOfflineHrs}h</span></div>
+    `;
+  }
+
+  const actBossNames: Record<number, string> = {
+    1: '第1幕魔神·安达利尔',
+    2: '第2幕魔神·督瑞尔',
+    3: '第3幕魔神·墨菲斯托',
+    4: '第4幕魔神·迪亚波罗',
+    5: '第5幕魔神·巴尔'
+  };
+  const allCards = [
+    ...regUniques.map(u => {
+      const ql = u.qlvl || 30;
+      const tierHint = ql >= 80 ? '地狱后期高危区 / 恐怖地带 (TC87)' : (ql >= 52 ? '噩梦后期 / 地狱精英与魔神' : '普通后期 / 噩梦各幕首领');
+      return {
+        cat: 'uniques',
+        name: u.name,
+        sub: `${BASES[u.baseId]?.name || u.baseId} · 传世暗金 (qlvl ${ql})`,
+        sourceHint: `掉落出处：怪物等级 mLvl ≥ ${Math.max(1, ql - 4)} · ${tierHint}`,
+        ok: Game.grail.uniques.has(u.id),
+        cls: 'q-unique'
+      };
+    }),
+    ...miUniques.map(u => {
+      const actNo = u.miBossAct || 1;
+      return {
+        cat: 'mis',
+        name: u.name,
+        sub: `${BASES[u.baseId]?.name || u.baseId} · ☣魔神专属特绿(MI)`,
+        sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（噩梦 4.8% / 地狱 11%~20%）`,
+        ok: Game.grail.uniques.has(u.id),
+        cls: 'text-lime-300'
+      };
+    }),
+    ...SET_ITEMS.map(si => {
+      const fam = SET_FAMILIES[si.setId];
+      const famShort = fam ? fam.name.split(' ')[0] : '职业绿装';
+      const ql = si.qlvl || 55;
+      return {
+        cat: 'sets',
+        name: si.name,
+        sub: `${famShort} (${fam ? `${fam.fullPieces}件满套` : '套装'}) · ${BASES[si.baseId]?.name || si.baseId}`,
+        sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神，或祭坛【同套部件转换】`,
+        ok: Boolean(Game.grail.sets && Game.grail.sets.has(si.id)),
+        cls: 'q-set'
+      };
+    }),
+    ...RUNEWORDS.map(rw => {
+      const seqStr = (rw.seq || []).map((rid: string) => {
+        const rObj = RUNE_MAP[rid];
+        return rObj ? `${rObj.order}#${rObj.name.split(' ')[1] || ''}` : rid;
+      }).join(' + ');
+      return {
+        cat: 'runewords',
+        name: rw.name,
+        sub: `${(rw.seq || []).length}孔符文之语 · [${seqStr}]`,
+        sourceHint: `唤醒方式：在祭坛/原地铁匠台向 ${(rw.seq || []).length} 孔非魔法底材按序镶入上述符文`,
+        ok: Game.grail.runewords.has(rw.id),
+        cls: 'q-crafted'
+      };
+    }),
+    ...RUNES.map(r => {
+      const dropWhere = r.order <= 12
+        ? '普通/噩梦/地狱全境 & 高塔女伯爵'
+        : (r.order <= 20 ? '噩梦/地狱女伯爵、灵魂熔炉或 3合1 升阶' : '地狱高阶裂隙/牛场/恐怖地带或 2合1 升阶');
+      return {
+        cat: 'runes',
+        name: r.name,
+        sub: `第 ${r.order}# 号赫拉迪姆古符文`,
+        sourceHint: `获取途径：${dropWhere}`,
+        ok: Game.grail.runes.has(r.id),
+        cls: 'q-rune'
+      };
+    })
   ];
-  document.getElementById('grailCollectionGrid').innerHTML = cards.map(c => `
-    <div class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/20 border-amber-700/50' : 'bg-stone-950 border-stone-900 opacity-50'} text-xs">
-      <div class="font-bold ${c.cls}">${c.ok ? '★ ' : '🔒 '}${c.name}</div>
-      <div class="text-[10px] text-stone-400 mt-0.5">${c.sub} · ${c.ok ? '已点亮收藏' : '尚未收集'}</div>
-    </div>
-  `).join('');
+
+  const curCat = (Game as any).grailCategoryFilter || 'all';
+  const curStatus = (Game as any).grailStatusFilter || 'all';
+  const kw = String((Game as any).grailSearchQuery || '').trim().toLowerCase();
+
+  const catTabsEl = document.getElementById('grailCategoryTabs');
+  if (catTabsEl) {
+    const catDefs = [
+      ['all', `🏆 全部 (${gotAll}/${totalAll})`],
+      ['uniques', `⚔ 传世暗金 (${regUniqGot}/${regUniques.length})`],
+      ['mis', `☣ 魔神特绿MI (${miGot}/${miUniques.length})`],
+      ['sets', `🌿 13套绿装 (${setGot}/${SET_ITEMS.length})`],
+      ['runewords', `📜 符文之语 (${rwGot}/${RUNEWORDS.length})`],
+      ['runes', `◈ 古符文 (${runeGot}/${RUNES.length})`]
+    ];
+    catTabsEl.innerHTML = catDefs.map(([cid, lbl]) => {
+      const on = curCat === cid;
+      return `<button type="button" data-grail-cat="${cid}" class="px-2.5 py-1 rounded border transition ${on ? 'ruin-btn-ember font-bold' : 'ruin-btn'}">${lbl}</button>`;
+    }).join('');
+  }
+
+  const statusEl = document.getElementById('grailStatusFilterBar');
+  if (statusEl) {
+    const stDefs = [
+      ['all', '全部'],
+      ['collected', `★已点亮 (${gotAll})`],
+      ['missing', `🔒未收集 (${totalAll - gotAll})`]
+    ];
+    statusEl.innerHTML = stDefs.map(([sid, lbl]) => {
+      const on = curStatus === sid;
+      return `<button type="button" data-grail-status="${sid}" class="px-2 py-1 rounded border transition ${on ? 'bg-[#2a2013] border-[#d4af37] text-amber-200 font-bold' : 'bg-stone-900 border-stone-800 text-stone-400 hover:text-stone-200'}">${lbl}</button>`;
+    }).join('');
+  }
+
+  const breakdownEl = document.getElementById('grailCategoryBreakdownCard');
+  if (breakdownEl) {
+    const rows = [
+      ['传世暗金圣物', regUniqGot, regUniques.length, 'q-unique'],
+      ['五幕魔神特绿 (MI)', miGot, miUniques.length, 'text-lime-300'],
+      ['13套职业与双职绿装', setGot, SET_ITEMS.length, 'q-set'],
+      ['赫拉迪姆符文之语', rwGot, RUNEWORDS.length, 'q-crafted'],
+      ['33号太古符文序列', runeGot, RUNES.length, 'q-rune']
+    ] as const;
+    breakdownEl.innerHTML = `
+      <div class="gothic-title text-sm font-bold text-amber-200 border-b border-stone-800 pb-1.5">📊 五大圣杯分卷完成度</div>
+      <div class="space-y-2 pt-0.5 mono-num">
+        ${rows.map(([lbl, g, t, cls]) => {
+          const pct = Math.round((g / Math.max(1, t)) * 100);
+          return `
+            <div class="space-y-0.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="${cls} font-semibold">${lbl}</span>
+                <span class="text-stone-300">${g} / ${t} (${pct}%)</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-black/80 overflow-hidden">
+                <div class="h-full bg-amber-500/85" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  const filtered = allCards.filter(c => {
+    if (curCat !== 'all' && c.cat !== curCat) return false;
+    if (curStatus === 'collected' && !c.ok) return false;
+    if (curStatus === 'missing' && c.ok) return false;
+    if (kw && !`${c.name} ${c.sub} ${c.sourceHint}`.toLowerCase().includes(kw)) return false;
+    return true;
+  });
+
+  const gridEl = document.getElementById('grailCollectionGrid');
+  if (gridEl) {
+    gridEl.innerHTML = filtered.length > 0
+      ? filtered.map(c => `
+        <div class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/25 border-amber-600/60 shadow-sm' : 'bg-stone-950/90 border-stone-800/90 opacity-80'} text-xs space-y-1">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold ${c.cls} truncate">${c.ok ? '★ ' : '🔒 '}${c.name}</span>
+            <span class="text-[10px] shrink-0 px-1.5 py-0.2 rounded ${c.ok ? 'bg-amber-900/60 text-amber-200 border border-amber-600/50' : 'bg-stone-900 text-stone-400 border border-stone-800'}">${c.ok ? '已点亮' : '待收集'}</span>
+          </div>
+          <div class="text-[10px] text-stone-300 truncate">${c.sub}</div>
+          <div class="text-[10px] ${c.ok ? 'text-emerald-300/85' : 'text-amber-300/80'}">${c.sourceHint}</div>
+        </div>
+      `).join('')
+      : '<div class="col-span-full py-6 text-center text-xs text-stone-500">当前筛选条件下没有匹配的圣杯条目</div>';
+  }
 }
 
 export function renderAll() {

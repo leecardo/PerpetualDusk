@@ -837,3 +837,33 @@ $$
 $$
 
 * **皇家华戒「2件双职契约套 + (N-1)件职业主套」双满套激活算子与地狱深渊苦痛誓约（WT0 ~ WT3）**：设套装家族 $F$ 的满套需求为 $N_F \in \{2, 3, 4, 5\}$、实穿不重复部件数为 $c_F$、皇家华戒减免项 $g \in \{0, 1\}$，有效件数 $c_F^{\text{eff}} = \mathbb{I}(c_F \ge 2)\cdot(c_F + g) + \mathbb{I}(c_F < 2)\cdot c_F$，故穿戴 $2$ 件双职契约套（$N_{F_1}=2, c_{F_1}=2$）与 $N_{F_2}-1$ 件本命主套（$N_{F_2} \ge 3, c_{F_2}=N_{F_2}-1 \ge 2$）加皇家华戒（$g=1$）共仅占用 $N_{F_2}+2 \le 7$ 个装备槽即可同时满足 $c_{F_1}^{\text{eff}} \ge 2 \land c_{F_2}^{\text{eff}} \ge N_{F_2}$。地狱苦痛誓约阶位 $w \in \{0, 1, 2, 3\}$ 在温和血量倍率 $M_{\text{hp}}(w) \in \{1.00, 1.45, 2.05, 2.85\}$ 下耦合额外全抗剥离 $\Delta R_{\text{strip}}(w) = 15w\%$、四词缀双精英（$w \ge 2$ 为 $4$ 词缀，$w=3$ 双精英同屏）与可被撕裂/剧毒锁死的每秒自愈率 $\rho_{\text{regen}}(w) \in \{0, 1.2\%, 2.0\%, 2.8\%\}$，换取魔神特绿（MI）爆率倍率 $\{1.00, 1.25, 1.50, 1.85\}$、LP 传奇潜能倍率 $\{1.00, 1.30, 1.65, 2.10\}$ 与恐怖地带等级上限 $96 + w$（最高 $\text{Lv.}99$）。
+
+### 16.8 地狱后期变量宝珠掷骰与 60 槽秘匣、11×7 护身符词缀概率矩阵、全域掉率校准与双手/弓袋正交握持约束（v67）
+
+* **地狱后期宝珠渐进掉落曲线与全阶浮动变量算子（`rollVariableHoradricJewel` & 60 槽零占包宝珠秘匣）**：取消普通与噩梦难度（$L_m < 68$）的一切宝珠掉落，将宝珠严格后置为地狱中后期终局追猎物；设难度为 $d$、怪物等级为 $L_m$、精英阶位为 $\tau \in \{\text{elite}, \text{boss}, \text{cow\_king}\}$、恐怖地带加成为 $\kappa_{\text{tz}} \in \{1.00, 1.35, 1.45\}$，则单次击杀宝珠触发率 $P_{\text{jwl}}(d, L_m, \tau)$ 与品质分流满足：
+
+$$
+P_{\text{jwl}}(d, L_m, \tau) = \begin{cases} 0, & d \ne \text{hell} \lor L_m < 68 \\ \{0.55\%\text{ (精英)},\; 1.50\%\text{ (首领)}\} \cdot \kappa_{\text{tz}}, & 68 \le L_m \le 77\text{（仅限亮金宝珠）} \\ \{1.50\%\sim 2.60\%\text{ (精英)},\; 3.60\%\sim 5.50\%\text{ (首领)},\; 16.0\%\text{ (牛王)}\} \cdot \kappa_{\text{tz}}, & L_m \ge 78\text{（65\% 亮金 / 24\% 变量刻面暗金 / 11\% 变量基石 }L_m \ge 84\text{）} \end{cases}
+$$
+
+* **宝珠浮动变量品质度与秘匣淘汰不变量**：对任意暗金、彩虹刻面（双轴独立掷骰 $[3, 5]$ 或 $[3, 6]$）、红白珠（$\text{ED}\in [26, 40]\%, \text{IAS}\in [10, 15]\%$）及基石宝珠模板（保留 $100\%$ 跨系转伤与布尔机制恒定，数值轴 $v_{k,\max} \ge 3$ 独立均匀采样于 $[\max(1, \lfloor 0.62 v_{k,\max} \rfloor), v_{k,\max}]$），定义品质百分比 $Q_{\text{jwl}}$ 与满变判定 $\mathbb{I}_{\text{perf}}$ 为：
+
+$$
+Q_{\text{jwl}} = \text{round}\!\left(\frac{100}{|K|} \sum_{k \in K} \frac{v_k - v_{k,\min}}{v_{k,\max} - v_{k,\min}}\right)\%, \qquad \mathbb{I}_{\text{perf}} = \prod_{k \in K} \mathbb{I}(v_k = v_{k,\max})
+$$
+
+  容量上限 $C_{\text{vault}} = 60$ 的智能宝珠秘匣完全独立于随身背包格（占包体积 $= 0$），入库时对 $\mathbb{I}_{\text{perf}} = 1 \lor \text{tier} = \text{keystone}$ 自动加锁，满仓时仅淘汰未加锁且非满变的最低 $Q_{\text{jwl}}$ 实例。
+
+* **11×7 全变量护身符灌注矩阵与技能大板稀有度重标定（`Stage6Runtime.generateProceduralCharm`）**：奥术粉尘随机灌注（$6$ 粉尘）按尺寸分布 $\mathbb{P}(h=1,2,3) = (0.45, 0.25, 0.30)$ 与词缀拓扑（$26.0\%$ 单后缀、$31.8\%$ 单前缀、$42.2\%$ 前后缀双词条）在 $11$ 类前缀族与 $7$ 类后缀族上受成熟度系数 $\mu(\text{iLvl}) = \text{clamp}(\text{iLvl}/85, 0.35, 1.00)$ 约束采样；其中【$+1$ 专精技能】前缀严格门控于 $h = 3 \land \text{iLvl} \ge 42$（权重 $w_{\text{sk}} = 17/125$），【$+41\sim 45$ 巨神生命】后缀严格门控于 $h = 3 \land \text{iLvl} \ge 88$，从而使随机灌注与赫拉迪姆方块 `1×3` 大板重洗（$4$ 粉尘，$P_{\text{pfx}} = 0.80, w_{\text{sk}}^{\text{cube}} = 25/133$）的技能大板出率收敛至正统刷宝区间：
+
+$$
+P_{\text{skiller}}^{\text{infuse}} = 0.30 \times 0.74 \times \frac{17}{125} \approx 3.02\%, \qquad P_{\text{skiller+life}}^{\text{infuse}} = P_{\text{skiller}}^{\text{infuse}} \times 0.57 \times \frac{18}{85} \approx 0.36\%, \qquad P_{\text{skiller}}^{\text{cube\_gc}} = 0.80 \times \frac{25}{133} \approx 15.04\%
+$$
+
+* **五幕首领特绿（MI）与全域掉率校准算子**：修复战役首领关多波次连刷漏洞（锁定首领节点 `minWaves = 1` 且已通关首领关暂停巡航时不再无限重生首领），将五幕守关魔神特绿（MI）基础掉率校准为 $P_{\text{MI},0}(d) \in \{0\%\text{ (普通)},\; 4.8\%\text{ (噩梦)},\; 11.0\%\text{ (地狱 WT0)}\}$（配合苦痛誓约倍率 $\{1.00, 1.25, 1.50, 1.85\}$ 在 $\text{WT3}$ 达 $20.35\%$），并对背包/大箱子/身上已持有同款 `uniqueId` 的重复掉落施加 $\eta_{\text{dup}} = 0.35$ 衰减因子；同步将苦修者【寻找物品（Hork）】符文池严格截断于当前难度符文上限 $\{12\#, 21\#, 33\#\}$（精英/首领 $10\%$、普通怪 $2.2\%$），将重复刷路点首领的永恒余烬/舆图点由 $100\%$ 必掉改为首通必掉、复刷按难度 $\{6\%, 16\%, 35\%\}$ 与 $\{0\%, 5\%, 15\%\}$ 概率掉落，并将地狱红门钥匙校准为精英 $6.5\%$、首领 $22\%$（钥匙守卫路点 $\times 1.65$）。
+
+* **双手武器与游侠「长弓/重弩 ⇄ 箭袋」双向排他握持约束（`checkWeaponOffhandPairCompat`）**：令双手法弓与重弩集合为 $\mathcal{B}_{\text{bow}}$、箭袋集合为 $\mathcal{B}_{\text{quiv}}$、禁止副手的双手武器集合为 $\mathcal{B}_{\text{2H}}(c)$（含太古雷霆战戟、太古铁木兽神杖、双手聚气传送长杖，以及对非荆棘苦修者 $c \ne \text{zealot\_penitent}$ 的巨神之刃 `colossus_blade`），则主副手装备对 $(w, o)$ 合法当且仅当满足双向相容谓词 $\Phi_c(w, o)$：
+
+$$
+\Phi_c(w, o) = \Big(w \in \mathcal{B}_{\text{2H}}(c) \implies o = \varnothing\Big) \;\land\; \Big(w \in \mathcal{B}_{\text{bow}} \implies o \in \mathcal{B}_{\text{quiv}} \cup \{\varnothing\}\Big) \;\land\; \Big(o \in \mathcal{B}_{\text{quiv}} \implies w \in \mathcal{B}_{\text{bow}} \cup \{\varnothing\}\Big)
+$$

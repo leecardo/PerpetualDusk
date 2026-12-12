@@ -7,7 +7,7 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, AFFIX_POOL,
   HORADRIC_JEWELS, JEWEL_MAP, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, PELT_OR_HELM_SUBTYPES,
   BASE_CLASS_RESTRICTIONS, BASE_TIER_UPGRADE_CHAIN, ELITE_BASE_UPGRADE_MAP,
-  rollProceduralRareJewel, matchesRunewordBase
+  rollProceduralRareJewel, rollVariableHoradricJewel, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, matchesRunewordBase
 } from '../data';
 import { Game } from '../state';
 import {
@@ -544,26 +544,42 @@ export function socketJewelIntoItem(host, jewelId, silent = false) {
     if (!silent) showToast('该装备已无空闲插槽（可用 15# Hel 洗孔）', 'error');
     return false;
   }
-  // 分支 A：程序化随机亮金宝珠（uid 以 rjwl_ 开头）
-  if (typeof jewelId === 'string' && jewelId.startsWith('rjwl_')) {
+  // 分支 A：收纳匣内的随机变量宝珠（含 rjwl_ 亮金珠 & vjwl_ 暗金刻面/★基石变量珠）
+  if (typeof jewelId === 'string' && (jewelId.startsWith('rjwl_') || jewelId.startsWith('vjwl_'))) {
     if (!Array.isArray(Game.drawer.customJewels)) Game.drawer.customJewels = [];
     const cIdx = Game.drawer.customJewels.findIndex(x => x && x.uid === jewelId);
     if (cIdx < 0) {
-      if (!silent) showToast('未找到该随机亮金宝珠', 'warn');
+      if (!silent) showToast('未在宝珠收纳匣中找到该宝珠', 'warn');
       return false;
     }
-    const rJwl = Game.drawer.customJewels.splice(cIdx, 1)[0];
-    host.socketedJewels.push(rJwl.uid);
+    const cJwl = Game.drawer.customJewels[cIdx];
+    const hostSlotNameA = (BASES[host.baseId] && BASES[host.baseId].slot) || '';
+    const isHeroOnlyKsA = Array.isArray(cJwl.mods) && cJwl.mods.some(([stK]) => ['ks_elem_overload', 'ks_mind_over_matter', 'ks_charge_preserve_pct', 'ks_blood_magic'].includes(stK));
+    if (hostSlotNameA.startsWith('merc_') && isHeroOnlyKsA) {
+      if (!silent) showToast('该★基石宝珠仅作用于主角技能/法力池！随从装备可镶嵌【★授印同心】【★铁壁反震】、元素刻面或亮金宝珠', 'warn');
+      return false;
+    }
+    Game.drawer.customJewels.splice(cIdx, 1);
+    host.socketedJewels.push(cJwl.uid);
     if (!host.socketedJewelMetas) host.socketedJewelMetas = {};
-    host.socketedJewelMetas[rJwl.uid] = { name: rJwl.name, desc: rJwl.desc };
-    for (const [st, val] of rJwl.mods) {
+    host.socketedJewelMetas[cJwl.uid] = {
+      name: cJwl.name,
+      desc: cJwl.desc,
+      tier: cJwl.tier || 'rare',
+      baseJewelId: cJwl.baseJewelId || null,
+      rollQualityPct: cJwl.rollQualityPct
+    };
+    for (const [st, val] of cJwl.mods) {
       host.modifiers.push({ stat: st, value: val, source: 'socketable' });
     }
     finalizeItemDefenseAndDamage(host);
-    SoundFx.socketClink();
+    if (cJwl.tier === 'keystone') SoundFx.forgeAwakenChord();
+    else if (cJwl.tier === 'unique') SoundFx.uniqueDrop();
+    else SoundFx.socketClink();
     if (!silent) {
-      pushLog(`❖ 亮金宝珠镶嵌：已将【${rJwl.name}】(${rJwl.desc}) 镶入【${host.displayName}】！`, 'q-rare font-bold');
-      showToast(`已将【${rJwl.name}】镶入【${host.displayName}】！`, 'gold');
+      const logCls = cJwl.tier === 'keystone' ? 'q-keystone font-bold' : (cJwl.tier === 'unique' ? 'q-unique font-bold' : 'q-rare font-bold');
+      pushLog(`❖ 宝珠镶嵌成功：已将【${cJwl.name}】(${cJwl.desc}) 镶入【${host.displayName}】！`, logCls);
+      showToast(`已将【${cJwl.name}】镶入【${host.displayName}】！`, 'gold');
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
         ChronicleRuntime.syncLedgerScopesAndSave();
       }
@@ -601,54 +617,91 @@ export function socketJewelIntoItem(host, jewelId, silent = false) {
   return true;
 }
 
+export const JEWEL_VAULT_MAX_CAP = 60;
+
+export function getJewelSalvageDustValue(cj: any): number {
+  if (!cj) return 8;
+  if (cj.tier === 'keystone') return 18;
+  if (cj.tier === 'unique') return 12;
+  return 8;
+}
+
+export function addCustomJewelToVault(jwlObj: any): { stored: boolean; autoSalvagedLow?: string } {
+  if (!jwlObj) return { stored: false };
+  if (!Array.isArray(Game.drawer.customJewels)) Game.drawer.customJewels = [];
+  if (Game.drawer.customJewels.length < JEWEL_VAULT_MAX_CAP) {
+    Game.drawer.customJewels.unshift(jwlObj);
+    return { stored: true };
+  }
+  const tierRank = (t: string) => (t === 'keystone' ? 3 : (t === 'unique' ? 2 : 1));
+  let worstIdx = -1;
+  let worstScore = 999999;
+  for (let i = 0; i < Game.drawer.customJewels.length; i++) {
+    const cur = Game.drawer.customJewels[i];
+    if (!cur || cur.locked || cur.isPerfect) continue;
+    const sc = tierRank(cur.tier || 'rare') * 1000 + (cur.rollQualityPct ?? 50);
+    if (sc < worstScore) {
+      worstScore = sc;
+      worstIdx = i;
+    }
+  }
+  const incomingScore = tierRank(jwlObj.tier || 'rare') * 1000 + (jwlObj.rollQualityPct ?? 50);
+  if (worstIdx >= 0 && (jwlObj.isPerfect || incomingScore >= worstScore)) {
+    const removed = Game.drawer.customJewels.splice(worstIdx, 1)[0];
+    const dust = getJewelSalvageDustValue(removed);
+    Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dust;
+    Game.drawer.customJewels.unshift(jwlObj);
+    return { stored: true, autoSalvagedLow: `${removed.name}(+${dust}尘)` };
+  }
+  const fallbackDust = getJewelSalvageDustValue(jwlObj);
+  Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + fallbackDust;
+  return { stored: false };
+}
+
 export function carveRandomJewelWithDust() {
   if ((Game.drawer.materials.arcane_dust || 0) < 15) {
     showToast('雕琢宝珠需要 15 奥术粉尘（分解未锁黄蓝装或刷怪可快速获取）', 'warn');
     return;
   }
   Game.drawer.materials.arcane_dust -= 15;
-  if (!Array.isArray(Game.drawer.customJewels)) Game.drawer.customJewels = [];
   const r = Math.random();
-  if (r < 0.56 && Game.drawer.customJewels.length < 24) {
+  if (r < 0.64) {
     const rareJwl = rollProceduralRareJewel();
-    Game.drawer.customJewels.unshift(rareJwl);
+    const res = addCustomJewelToVault(rareJwl);
     if (rareJwl.isPerfect) {
       SoundFx.t0GrailDrop();
-      if (true) {
-        getUiHooks().triggerT0DropCeremony({
-          tier: 'unique',
-          title: rareJwl.name,
-          subTag: `4词缀满变亮金神珠 · ${rareJwl.desc}`,
-          itemUid: null
-        });
-      }
+      getUiHooks().triggerT0DropCeremony({
+        tier: 'unique',
+        title: rareJwl.name,
+        subTag: `4词缀满变亮金神珠 · ${rareJwl.desc}`,
+        itemUid: null
+      });
     } else {
       SoundFx.uniqueDrop();
     }
-    pushLog(`❖ 亮金宝珠雕琢出炉：获得【${rareJwl.name}】(${rareJwl.desc})！`, 'q-rare font-bold');
+    pushLog(`❖ 亮金宝珠雕琢出炉：获得【${rareJwl.name}】(${rareJwl.desc})${res.stored ? '，已收入 60 槽宝珠收纳匣' : '（收纳匣已满锁，自动折算粉尘）'}！`, 'q-rare font-bold');
     showToast(`雕琢出炉：【${rareJwl.name}】(${rareJwl.desc})`, 'gold');
   } else {
     const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
     const uniqPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
-    const picked = (r >= 0.86 && ksPool.length > 0)
+    const picked = (r >= 0.91 && ksPool.length > 0)
       ? ksPool[randInt(0, ksPool.length - 1)]
       : uniqPool[randInt(0, uniqPool.length - 1)];
-    Game.drawer.jewels[picked.id] = (Game.drawer.jewels[picked.id] || 0) + 1;
-    if (picked.tier === 'keystone') {
+    const rolledVar = rollVariableHoradricJewel(picked);
+    const res = addCustomJewelToVault(rolledVar);
+    if (rolledVar.tier === 'keystone' || rolledVar.isPerfect) {
       SoundFx.t0GrailDrop();
-      if (true) {
-        getUiHooks().triggerT0DropCeremony({
-          tier: 'keystone',
-          title: picked.name,
-          subTag: picked.desc.split('（')[0],
-          itemUid: null
-        });
-      }
+      getUiHooks().triggerT0DropCeremony({
+        tier: rolledVar.tier === 'keystone' ? 'keystone' : 'unique',
+        title: rolledVar.name,
+        subTag: `${rolledVar.isPerfect ? '★100%完美满变 · ' : ''}${rolledVar.desc}`,
+        itemUid: null
+      });
     } else {
       SoundFx.uniqueDrop();
     }
-    pushLog(`❖ 赫拉迪姆宝珠雕琢揭晓：获得【${picked.name}】(${picked.desc.split('（')[0]})！`, picked.tier === 'keystone' ? 'q-keystone font-bold' : 'q-unique font-bold');
-    showToast(`雕琢出炉：【${picked.name}】已存入宝珠抽屉！`, 'gold');
+    pushLog(`❖ 赫拉迪姆宝珠雕琢揭晓：获得【${rolledVar.name}】(${rolledVar.desc})${res.autoSalvagedLow ? ` [满匣自动汰换 ${res.autoSalvagedLow}]` : ''}！`, rolledVar.tier === 'keystone' ? 'q-keystone font-bold' : 'q-unique font-bold');
+    showToast(`雕琢出炉：【${rolledVar.name}】已存入宝珠收纳匣！`, 'gold');
   }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
     ChronicleRuntime.syncLedgerScopesAndSave();
@@ -665,49 +718,103 @@ export function carveKeystoneJewelWithShard() {
   Game.drawer.materials.worldstone_shard -= 1;
   const highPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone' || j.id.startsWith('jwl_facet_'));
   const picked = highPool[randInt(0, highPool.length - 1)];
-  Game.drawer.jewels[picked.id] = (Game.drawer.jewels[picked.id] || 0) + 1;
+  const rolledVar = rollVariableHoradricJewel(picked);
+  addCustomJewelToVault(rolledVar);
   SoundFx.t0GrailDrop();
-  if (true) {
-    getUiHooks().triggerT0DropCeremony({
-      tier: picked.tier === 'keystone' ? 'keystone' : 'unique',
-      title: picked.name,
-      subTag: `世界石凝练 · ${picked.desc.split('（')[0]}`,
-      itemUid: null
-    });
-  }
+  getUiHooks().triggerT0DropCeremony({
+    tier: rolledVar.tier === 'keystone' ? 'keystone' : 'unique',
+    title: rolledVar.name,
+    subTag: `世界石凝练 · ${rolledVar.desc}`,
+    itemUid: null
+  });
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
     ChronicleRuntime.syncLedgerScopesAndSave();
   }
-  pushLog(`★【世界石基石凝练】成功唤醒神珠【${picked.name}】(${picked.desc.split('（')[0]})！`, 'q-keystone font-bold');
-  showToast(`凝练成功：获得【${picked.name}】！`, 'gold');
+  pushLog(`★【世界石基石凝练】成功唤醒变量神珠【${rolledVar.name}】(${rolledVar.desc})！`, 'q-keystone font-bold');
+  showToast(`凝练成功：获得【${rolledVar.name}】！`, 'gold');
   renderAll();
 }
 
 export function salvageUnlockedCustomJewels() {
   if (!Array.isArray(Game.drawer.customJewels) || Game.drawer.customJewels.length === 0) {
-    showToast('当前没有可分解的随机亮金宝珠', 'info');
+    showToast('当前宝珠收纳匣为空', 'info');
     return;
   }
   const kept = [];
   let salvaged = 0;
+  let dustGain = 0;
   for (const cj of Game.drawer.customJewels) {
-    if (cj && cj.locked) kept.push(cj);
-    else salvaged += 1;
+    if (cj && cj.locked) {
+      kept.push(cj);
+    } else if (cj) {
+      salvaged += 1;
+      dustGain += getJewelSalvageDustValue(cj);
+    }
   }
   if (salvaged <= 0) {
-    showToast('所有随机亮金宝珠均处于🔒锁定保护状态', 'info');
+    showToast('没有未锁定的普通亮金宝珠可拆解（暗金刻面/基石请用【拆解非满变】或解锁后处理）', 'info');
     return;
   }
   Game.drawer.customJewels = kept;
-  const dustGain = salvaged * 8;
   Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dustGain;
   SoundFx.socketClink();
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
     ChronicleRuntime.syncLedgerScopesAndSave();
   }
-  pushLog(`❖ 批量拆解闲置亮金宝珠 ×${salvaged} → 回收奥术粉尘 +${dustGain}（🔒锁定满变珠已保留）`, 'text-amber-300');
+  pushLog(`❖ 批量拆解闲置亮金宝珠 ×${salvaged} → 回收奥术粉尘 +${dustGain}（🔒锁定珠与刻面/基石已保留）`, 'text-amber-300');
   showToast(`已拆解 ${salvaged} 颗未锁亮金宝珠 → 奥术粉尘 +${dustGain}`, 'gold');
   renderAll();
+}
+
+export function salvageImperfectCustomJewels() {
+  if (!Array.isArray(Game.drawer.customJewels) || Game.drawer.customJewels.length === 0) {
+    showToast('当前宝珠收纳匣为空', 'info');
+    return 0;
+  }
+  const kept = [];
+  let salvaged = 0;
+  let dustGain = 0;
+  for (const cj of Game.drawer.customJewels) {
+    if (cj && (cj.locked || cj.isPerfect)) {
+      kept.push(cj);
+    } else if (cj) {
+      salvaged += 1;
+      dustGain += getJewelSalvageDustValue(cj);
+    }
+  }
+  if (salvaged <= 0) {
+    showToast('收纳匣内所有宝珠均为【★满变】或处于【🔒锁定】保护状态', 'info');
+    return 0;
+  }
+  Game.drawer.customJewels = kept;
+  Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dustGain;
+  SoundFx.socketClink();
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    ChronicleRuntime.syncLedgerScopesAndSave();
+  }
+  pushLog(`♻【收纳匣精炼清理】已拆解未锁非满变宝珠 ×${salvaged} → 回收奥术粉尘 +${dustGain}（★满变与🔒锁定珠 100% 保留）！`, 'text-emerald-300 font-semibold');
+  showToast(`♻ 已拆解 ${salvaged} 颗非满变宝珠 → 奥术粉尘 +${dustGain}`, 'gold');
+  renderAll();
+  return salvaged;
+}
+
+export function reconcileIncompatibleOffhand(mainSlot: 'weapon' | 'alt_weapon' = 'weapon', silent = false) {
+  if (!Game || !Game.equipped) return null;
+  const offSlot = mainSlot === 'alt_weapon' ? 'alt_shield' : 'shield';
+  const mainIt = Game.equipped[mainSlot];
+  const offIt = Game.equipped[offSlot];
+  if (!offIt) return null;
+  const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const activePri = sl ? (sl.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
+  const compat = checkWeaponOffhandPairCompat(mainIt, offIt, activePri);
+  if (compat.ok) return null;
+  Game.equipped[offSlot] = null;
+  returnReplacedGearToSafeContainer(offIt);
+  if (!silent) {
+    pushLog(`⚔ 主副手握持校准：因装备【${mainIt?.displayName || '新主手武器'}】，冲突副手【${offIt.displayName}】已自动安全卸回行囊/仓库。`, 'text-amber-300');
+    showToast(`已自动卸下冲突副手【${offIt.displayName}】`, 'info');
+  }
+  return offIt;
 }
 
 // P2-1 符文抽屉一键保留余量批量合阶（自动为 1#~28# 每种符文保留 keepReserve=2 枚底材余量，绝不吃空常用符文！）
@@ -872,31 +979,43 @@ export function countAutoEquipUpgradesInBag() {
 
   const stdSlots = ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots'];
   const activeDoc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
-  let simulatedMainWeaponIsClaw = Boolean(Game.equipped.weapon && CLAW_BASE_IDS.includes(Game.equipped.weapon.baseId));
-  let simulatedMainWeaponIsWarriorDw = Boolean(Game.equipped.weapon && WARRIOR_DUAL_WIELD_BASE_IDS.includes(Game.equipped.weapon.baseId));
-  let simulatedMainWeaponIsHandXbow = Boolean(Game.equipped.weapon && HAND_XBOW_BASE_IDS.includes(Game.equipped.weapon.baseId));
+  let simulatedMainItem = Game.equipped.weapon || null;
+  let simulatedMainWeaponIsClaw = Boolean(simulatedMainItem && CLAW_BASE_IDS.includes(simulatedMainItem.baseId));
+  let simulatedMainWeaponIsWarriorDw = Boolean(simulatedMainItem && WARRIOR_DUAL_WIELD_BASE_IDS.includes(simulatedMainItem.baseId));
+  let simulatedMainWeaponIsHandXbow = Boolean(simulatedMainItem && HAND_XBOW_BASE_IDS.includes(simulatedMainItem.baseId));
   const curShieldIsWeapon = Boolean(Game.equipped.shield && BASES[Game.equipped.shield.baseId]?.slot === 'weapon');
   const virtualPool = Game.bag.slice();
 
   for (const slot of stdSlots) {
-    const curIt = Game.equipped[slot];
+    const curIt = (slot === 'shield' && Game.equipped.shield && !checkWeaponOffhandPairCompat(simulatedMainItem, Game.equipped.shield, activePri).ok)
+      ? null
+      : Game.equipped[slot];
     const curIlvl = curIt ? (curIt.ilvl || 1) : 0;
     const cands = virtualPool.filter(it => {
       if (!it || it.ethBroken || usedUids.has(it.uid)) return false;
       const base = BASES[it.baseId];
       if (!base || base.slot.startsWith('merc_')) return false;
+      if (slot === 'shield' && !checkWeaponOffhandPairCompat(simulatedMainItem, it, activePri).ok) return false;
       const matchDirect = base.slot === slot;
       const matchOffhandClaw = (slot === 'shield' && activePri === 'shadow_assassin' && simulatedMainWeaponIsClaw && CLAW_BASE_IDS.includes(it.baseId));
       const matchOffhandWarriorDw = (slot === 'shield' && activePri === 'zealot_penitent' && (activeDoc === 'A' || curShieldIsWeapon) && simulatedMainWeaponIsWarriorDw && WARRIOR_DUAL_WIELD_BASE_IDS.includes(it.baseId));
       const matchOffhandHandXbow = (slot === 'shield' && activePri === 'valkyrie_ranger' && simulatedMainWeaponIsHandXbow && HAND_XBOW_BASE_IDS.includes(it.baseId));
       if (!matchDirect && !matchOffhandClaw && !matchOffhandWarriorDw && !matchOffhandHandXbow) return false;
       if ((it.ilvl || 1) <= curIlvl) return false;
+      if (slot === 'shield') {
+        const savedW = Game.equipped.weapon;
+        Game.equipped.weapon = simulatedMainItem;
+        const okSim = checkCanEquipToTarget(it, slot).ok;
+        Game.equipped.weapon = savedW;
+        return okSim;
+      }
       return checkCanEquipToTarget(it, slot).ok;
     }).sort(compareAutoEquipCandidatesDesc);
     if (cands.length > 0) {
       usedUids.add(cands[0].uid);
       upgradeSlots++;
       if (slot === 'weapon') {
+        simulatedMainItem = cands[0];
         simulatedMainWeaponIsClaw = CLAW_BASE_IDS.includes(cands[0].baseId);
         simulatedMainWeaponIsWarriorDw = WARRIOR_DUAL_WIELD_BASE_IDS.includes(cands[0].baseId);
         simulatedMainWeaponIsHandXbow = HAND_XBOW_BASE_IDS.includes(cands[0].baseId);
@@ -992,6 +1111,11 @@ export function autoEquipHigherIlvlFromBag() {
           continue;
         }
         if (wasUnid) autoIdentifiedCnt++;
+        if (slot === 'weapon' && Game.equipped.shield && !checkWeaponOffhandPairCompat(best, Game.equipped.shield, activePri).ok) {
+          const evictedOffhand = Game.equipped.shield;
+          Game.equipped.shield = null;
+          oldToReturn.push(evictedOffhand);
+        }
         if (curIt) {
           const canCascadeClaw = slot === 'weapon' && activePri === 'shadow_assassin' && CLAW_BASE_IDS.includes(best.baseId) && CLAW_BASE_IDS.includes(curIt.baseId);
           const curShNow = Game.equipped.shield;

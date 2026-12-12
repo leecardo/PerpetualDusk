@@ -547,26 +547,38 @@ export const Stage6Runtime: any = {
     const freeCells = 40 - occupied;
     const cubeBonus = this.carriesCubeInBag ? 8 : 0;
     const bagCap = Math.min(18, Math.max(2, Math.floor((freeCells + cubeBonus) / 2)));
-    const agg = { allSkills: 0, skills: 0, life: 0, allRes: 0, lightRes: 0, fhr: 0, mf: 0, hasSunder: false };
+    const agg: any = {
+      allSkills: 0, skills: 0, life: 0, mana: 0, allRes: 0,
+      lightRes: 0, fireRes: 0, coldRes: 0, poisonRes: 0,
+      fhr: 0, frw: 0, mf: 0, gf: 0, str: 0, dex: 0, def: 0, ed: 0, flatDmg: 0,
+      hasSunder: false
+    };
     const activeSl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
     for (const { charm } of this.placedCharms) {
-      const s = charm.stats;
+      const s = charm.stats || {};
       agg.allSkills += s.allSkills || 0;
       if (s.torchMastery && activeSl) {
-        // 原版地狱火炬专精匹配机制：本命主专精享满额 +3 技能，30% 副专精享 +2 跨系协同技能，非本职业火炬仍享全属性与全抗！
         if (s.torchMastery === activeSl.primaryMastery) agg.skills += (s.skills || 3);
         else if (s.torchMastery === activeSl.secondaryMastery) agg.skills += Math.max(1, (s.skills || 3) - 1);
       } else {
         agg.skills += s.skills || 0;
       }
       agg.life += s.life || 0;
+      agg.mana += s.mana || 0;
       agg.allRes += s.allRes || 0;
       agg.lightRes += s.lightRes || 0;
-      agg.fireRes = (agg.fireRes || 0) + (s.fireRes || 0);
-      agg.coldRes = (agg.coldRes || 0) + (s.coldRes || 0);
-      agg.poisonRes = (agg.poisonRes || 0) + (s.poisonRes || 0);
+      agg.fireRes += s.fireRes || 0;
+      agg.coldRes += s.coldRes || 0;
+      agg.poisonRes += s.poisonRes || 0;
       agg.fhr += s.fhr || 0;
+      agg.frw += s.frw || 0;
       agg.mf += s.mf || 0;
+      agg.gf += s.gf || 0;
+      agg.str += s.str || 0;
+      agg.dex += s.dex || 0;
+      agg.def += s.def || 0;
+      agg.ed += s.ed || 0;
+      agg.flatDmg += s.flatDmg || 0;
       if (s.sunderLight) agg.hasSunder = true;
     }
     return { occupied, freeCells, bagCap, agg };
@@ -581,13 +593,21 @@ export const Stage6Runtime: any = {
     st.all_skills += agg.allSkills;
     st.charm_skills = (st.charm_skills || 0) + agg.skills;
     st.max_life += agg.life;
+    st.max_mana = (st.max_mana || 0) + (agg.mana || 0);
     const cAll = agg.allRes || 0;
     st.lightning_resist += cAll + (agg.lightRes || 0);
     st.fire_resist += cAll + (agg.fireRes || 0);
     st.cold_resist += cAll + (agg.coldRes || 0);
     st.poison_resist += cAll + (agg.poisonRes || 0);
     st.faster_hit_recovery += agg.fhr;
+    st.faster_run_walk = (st.faster_run_walk || 0) + (agg.frw || 0);
     st.magic_find += agg.mf;
+    st.gold_find_pct = (st.gold_find_pct || 0) + (agg.gf || 0);
+    st.strength = (st.strength || 0) + (agg.str || 0);
+    st.dexterity = (st.dexterity || 0) + (agg.dex || 0);
+    st.flat_defense = (st.flat_defense || 0) + (agg.def || 0);
+    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + (agg.ed || 0);
+    st.flat_grief_damage = (st.flat_grief_damage || 0) + (agg.flatDmg || 0);
   },
 
   unequipCharmToReserve(charmUid) {
@@ -648,24 +668,135 @@ export const Stage6Runtime: any = {
     showToast(`10×4 背包内没有连续 ${charm.h} 格竖向空位放下【${charm.name}】！请先点击网格卸下其他护身符。`, 'warn');
   },
 
+  generateProceduralCharm(forcedHeight = null, ilvlOpt = null, gcCubeBonus = false) {
+    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    const ilvl = Math.max(12, Number(ilvlOpt) || (sl ? (sl.level || 85) : 85));
+    const sizeRoll = Math.random();
+    const h = (forcedHeight === 1 || forcedHeight === 2 || forcedHeight === 3)
+      ? forcedHeight
+      : (sizeRoll < 0.45 ? 1 : (sizeRoll < 0.70 ? 2 : 3));
+    const sizeCn = h === 1 ? '小护身符(1×1)' : (h === 2 ? '大型护身符(1×2)' : '超大型护身符(1×3)');
+    const maturity = Math.min(1, Math.max(0.35, ilvl / 85));
+    const scRange = (mn: number, mx: number) => {
+      const capMx = Math.max(mn, Math.round(mn + (mx - mn) * maturity));
+      return [randInt(mn, capMx), mx] as const;
+    };
+
+    const structRoll = Math.random();
+    const hasPrefix = gcCubeBonus ? (structRoll < 0.80) : (structRoll < 0.74);
+    const hasSuffix = !hasPrefix ? true : (gcCubeBonus ? (Math.random() < 0.68) : (Math.random() < 0.57));
+
+    const prefixPool: Array<{ w: number; build: () => any }> = [
+      { w: 12, build: () => { const [v, mx] = h === 1 ? scRange(5, 11) : (h === 2 ? scRange(8, 15) : scRange(15, 30)); return { pfx: '琥珀之', short: `${v}电抗`, label: `+${v}% 电抗`, stats: { lightRes: v }, ratio: v / mx, color: 'bg-amber-950/80 border-amber-500/60 text-amber-200' }; } },
+      { w: 12, build: () => { const [v, mx] = h === 1 ? scRange(5, 11) : (h === 2 ? scRange(8, 15) : scRange(15, 30)); return { pfx: '红玉之', short: `${v}火抗`, label: `+${v}% 火抗`, stats: { fireRes: v }, ratio: v / mx, color: 'bg-rose-950/80 border-rose-500/60 text-rose-200' }; } },
+      { w: 12, build: () => { const [v, mx] = h === 1 ? scRange(5, 11) : (h === 2 ? scRange(8, 15) : scRange(15, 30)); return { pfx: '苍蓝之', short: `${v}冰抗`, label: `+${v}% 冰抗`, stats: { coldRes: v }, ratio: v / mx, color: 'bg-cyan-950/80 border-cyan-500/60 text-cyan-200' }; } },
+      { w: 11, build: () => { const [v, mx] = h === 1 ? scRange(5, 11) : (h === 2 ? scRange(8, 15) : scRange(15, 30)); return { pfx: '翡翠之', short: `${v}毒抗`, label: `+${v}% 毒抗`, stats: { poisonRes: v }, ratio: v / mx, color: 'bg-lime-950/80 border-lime-500/60 text-lime-200' }; } },
+      { w: 6,  build: () => { const [v, mx] = h === 1 ? scRange(3, 5)  : (h === 2 ? scRange(5, 8)  : scRange(8, 15));  return { pfx: '闪烁棱镜之', short: `${v}全抗`, label: `+${v}% 全抗`, stats: { allRes: v }, ratio: v / mx, color: 'bg-emerald-950/85 border-emerald-400/75 text-emerald-100' }; } },
+      { w: 13, build: () => { const [v, mx] = h === 1 ? scRange(8, 17) : (h === 2 ? scRange(16, 34): scRange(28, 59)); return { pfx: '巨蛇法力之', short: `${v}法力`, label: `+${v} 法力`, stats: { mana: v }, ratio: v / mx, color: 'bg-indigo-950/80 border-indigo-400/65 text-indigo-200' }; } },
+      { w: 12, build: () => {
+        const [edV, edMx] = h === 1 ? scRange(5, 10) : (h === 2 ? scRange(10, 20) : scRange(18, 32));
+        const [flV, flMx] = h === 1 ? scRange(1, 3)  : (h === 2 ? scRange(3, 6)   : scRange(5, 10));
+        return { pfx: '尖锐破甲之', short: `+${flV}伤/${edV}ED`, label: `+${flV} 平伤/+${edV}% 增强伤害`, stats: { flatDmg: flV, ed: edV }, ratio: ((edV / edMx) + (flV / flMx)) * 0.5, color: 'bg-red-950/80 border-red-500/65 text-red-200' };
+      } },
+      { w: 11, build: () => { const [v, mx] = h === 1 ? scRange(12, 30): (h === 2 ? scRange(30, 60): scRange(55, 100)); return { pfx: '坚固铁壁之', short: `+${v}防`, label: `+${v} 防御`, stats: { def: v }, ratio: v / mx, color: 'bg-stone-900/90 border-stone-500/70 text-stone-200' }; } },
+      { w: 10, build: () => { const [v, mx] = h === 1 ? scRange(3, 9)  : (h === 2 ? scRange(7, 16) : scRange(12, 26)); return { pfx: '雷鸣电弧之', short: `+${v}电伤`, label: `+${v} 元素点伤`, stats: { flatDmg: v }, ratio: v / mx, color: 'bg-sky-950/80 border-sky-500/65 text-sky-200' }; } },
+      { w: 9,  build: () => { const [v, mx] = h === 1 ? scRange(6, 14) : (h === 2 ? scRange(14, 24): scRange(22, 38)); return { pfx: '狂猛战意之', short: `+${v}%ED`, label: `+${v}% 增强伤害`, stats: { ed: v }, ratio: v / mx, color: 'bg-orange-950/80 border-orange-500/65 text-orange-200' }; } }
+    ];
+    if (h === 3 && ilvl >= 42) {
+      prefixPool.push({
+        w: gcCubeBonus ? 25 : 17,
+        build: () => ({ pfx: '专精导师之', short: '+1技能', label: '+1 专精技能', stats: { skills: 1 }, ratio: 1.0, isSkiller: true, color: 'bg-amber-950/90 border-amber-400/85 text-amber-100' })
+      });
+    }
+
+    const suffixPool: Array<{ w: number; build: () => any }> = [
+      { w: 18, build: () => {
+        const maxLifeHere = h === 1 ? (ilvl >= 65 ? 20 : 16) : (h === 2 ? (ilvl >= 65 ? 35 : 26) : (ilvl >= 88 ? 45 : (ilvl >= 65 ? 40 : 30)));
+        const minLifeHere = h === 1 ? 6 : (h === 2 ? 12 : 15);
+        const v = randInt(minLifeHere, maxLifeHere);
+        const sfxName = (h === 3 && v >= 41) ? '巨神生命' : '生命';
+        return { sfx: sfxName, short: `${v}命`, label: `+${v} 生命`, stats: { life: v }, ratio: v / (h === 1 ? 20 : (h === 2 ? 35 : 45)), color: 'bg-rose-950/80 border-rose-400/65 text-rose-100' };
+      } },
+      { w: 13, build: () => { const v = h === 1 ? 5 : (h === 2 ? 8 : 12); return { sfx: '平衡', short: `${v}FHR`, label: `+${v}% 打击恢复(FHR)`, stats: { fhr: v }, ratio: 1.0, color: 'bg-sky-950/80 border-sky-400/65 text-sky-100' }; } },
+      { w: 13, build: () => { const v = h === 1 ? 3 : (h === 2 ? 5 : 7);  return { sfx: '惯性疾跑', short: `${v}高跑`, label: `+${v}% 高跑(FRW)`, stats: { frw: v }, ratio: 1.0, color: 'bg-teal-950/80 border-teal-400/65 text-teal-100' }; } },
+      { w: 14, build: () => { const [v, mx] = h === 1 ? scRange(3, 7)  : (h === 2 ? scRange(4, 6)  : scRange(6, 12)); return { sfx: '好运', short: `${v}MF`, label: `+${v}% 寻魔(MF)`, stats: { mf: v }, ratio: v / mx, color: 'bg-yellow-950/80 border-yellow-400/65 text-yellow-200' }; } },
+      { w: 14, build: () => { const [v, mx] = h === 1 ? [randInt(1, 2), 2] : (h === 2 ? [randInt(2, 5), 5] : [randInt(3, 6), 6]); return { sfx: '巨力', short: `+${v}力`, label: `+${v} 力量`, stats: { str: v }, ratio: v / mx, color: 'bg-orange-950/80 border-orange-400/60 text-orange-200' }; } },
+      { w: 14, build: () => { const [v, mx] = h === 1 ? [randInt(1, 2), 2] : (h === 2 ? [randInt(2, 5), 5] : [randInt(3, 6), 6]); return { sfx: '灵巧', short: `+${v}敏`, label: `+${v} 敏捷`, stats: { dex: v }, ratio: v / mx, color: 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200' }; } },
+      { w: 14, build: () => { const [v, mx] = h === 1 ? scRange(5, 10) : (h === 2 ? scRange(10, 22): scRange(18, 40)); return { sfx: '贪婪聚金', short: `${v}GF`, label: `+${v}% 金币掉落`, stats: { gf: v }, ratio: v / mx, color: 'bg-amber-950/75 border-amber-500/55 text-amber-200' }; } }
+    ];
+
+    const pickWeighted = (pool: Array<{ w: number; build: () => any }>) => {
+      const tot = pool.reduce((s, x) => s + x.w, 0);
+      let r = Math.random() * tot;
+      for (const it of pool) {
+        if (r < it.w) return it.build();
+        r -= it.w;
+      }
+      return pool[0].build();
+    };
+
+    const pRes = hasPrefix ? pickWeighted(prefixPool) : null;
+    const sRes = hasSuffix ? pickWeighted(suffixPool) : null;
+    const mergedStats: Record<string, number> = {};
+    const labels: string[] = [];
+    const shorts: string[] = [];
+    let ratioAcc = 0;
+    let ratioCnt = 0;
+
+    if (pRes) {
+      for (const [k, v] of Object.entries(pRes.stats)) mergedStats[k] = (mergedStats[k] || 0) + Number(v);
+      labels.push(pRes.label);
+      shorts.push(pRes.short);
+      ratioAcc += pRes.ratio;
+      ratioCnt += 1;
+    }
+    if (sRes) {
+      for (const [k, v] of Object.entries(sRes.stats)) mergedStats[k] = (mergedStats[k] || 0) + Number(v);
+      labels.push(sRes.label);
+      shorts.push(sRes.short);
+      ratioAcc += sRes.ratio;
+      ratioCnt += 1;
+    }
+    const rollQualityPct = ratioCnt > 0 ? Math.round((ratioAcc / ratioCnt) * 100) : 75;
+    const isGodly = Boolean(
+      (mergedStats.skills && (mergedStats.life || 0) >= 38) ||
+      (h === 1 && (mergedStats.allRes || 0) >= 5 && (mergedStats.life || 0) >= 18) ||
+      (pRes && sRes && rollQualityPct >= 95)
+    );
+    const titleCore = `${pRes ? pRes.pfx : ''}${sizeCn}${sRes ? '·' + sRes.sfx : ''}`;
+    const chosenColor = isGodly
+      ? 'bg-amber-900/95 border-yellow-300 text-yellow-100'
+      : (pRes?.isSkiller ? pRes.color : (pRes ? pRes.color : (sRes ? sRes.color : 'bg-stone-900/85 border-stone-500/70 text-stone-200')));
+
+    return {
+      uid: uid('chm'),
+      ilvl,
+      name: `${titleCore} (${labels.join(' / ')}${isGodly ? ' ★极品' : ''})`,
+      short: `${isGodly ? '★' : ''}${shorts.join('+')}`,
+      w: 1,
+      h,
+      rollQualityPct,
+      isPerfect: isGodly,
+      locked: Boolean(isGodly || mergedStats.skills),
+      color: chosenColor,
+      stats: mergedStats,
+      desc: `${sizeCn} [iLvl ${ilvl} · 变量${rollQualityPct}%]：${labels.join(' · ')}`
+    };
+  },
+
   rollNewCharmWithDust() {
     if ((Game.drawer.materials.arcane_dust || 0) < 6) {
-      showToast('奥术粉尘不足 6 点，无法鉴定新护身符', 'error');
+      showToast('奥术粉尘不足 6 点，无法灌注鉴定新护身符', 'error');
       return;
     }
     Game.drawer.materials.arcane_dust -= 6;
-    const templates = [
-      { name: '技能生命超大板 (1×3)', short: '技能GC', w: 1, h: 3, color: 'bg-amber-950/80 border-amber-500/70 text-amber-200', stats: { skills: 1, life: randInt(28, 45) } },
-      { name: '全抗生命小符 (1×1)', short: '全抗SC', w: 1, h: 1, color: 'bg-emerald-950/80 border-emerald-500/70 text-emerald-200', stats: { life: randInt(15, 20), allRes: randInt(4, 5) } },
-      { name: 'FHR电抗小符 (1×1)', short: 'FHR/电', w: 1, h: 1, color: 'bg-sky-950/80 border-sky-500/70 text-sky-200', stats: { fhr: 5, lightRes: randInt(9, 11) } },
-      { name: '寻魔好运小符 (1×1)', short: '7MF', w: 1, h: 1, color: 'bg-yellow-950/80 border-yellow-500/70 text-yellow-200', stats: { mf: 7, life: randInt(10, 17) } }
-    ];
-    const t = templates[randInt(0, templates.length - 1)];
-    const created = { uid: uid('chm'), name: t.name, short: t.short, w: t.w, h: t.h, color: t.color, stats: t.stats, desc: JSON.stringify(t.stats) };
+    const created = this.generateProceduralCharm(null, null, false);
     this.reserveCharms.unshift(created);
     if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-    SoundFx.runeDrop();
-    showToast(`鉴定出【${created.name}】已放入下方备用匣，点击即可塞入 10×4 背包！`, 'gold');
+    if (created.isPerfect || (created.stats && created.stats.skills)) SoundFx.uniqueDrop();
+    else SoundFx.runeDrop();
+    pushLog(`✦ 护符灌注出炉：【${created.name}】${created.locked ? ' [已自动加锁保护]' : ''}！`, created.isPerfect ? 'q-unique font-bold' : 'text-sky-200');
+    showToast(`灌注出【${created.name}】已放入备用匣，点击即可装入 10×4 矩阵！`, 'gold');
     renderInventoryView();
   },
 
@@ -699,34 +830,55 @@ export const Stage6Runtime: any = {
       return false;
     }
     Game.drawer.materials.arcane_dust -= 4;
-    const roll = Math.random();
-    if (roll < 0.62) {
-      const life = randInt(26, 45);
-      const isGodly = life >= 42;
-      ch.stats = { skills: 1, life };
-      ch.short = isGodly ? `★技+${life}命` : `技+${life}命`;
-      ch.name = `专精技能生命超大板 (+1技能/+${life}生命${isGodly ? '·满变级' : ''})`;
-      ch.color = isGodly ? 'bg-amber-900/90 border-yellow-400 text-yellow-100' : 'bg-amber-950/80 border-amber-500/70 text-amber-200';
-    } else if (roll < 0.84) {
-      ch.stats = { skills: 1, fhr: 12 };
-      ch.short = '技+12FHR';
-      ch.name = '专精平衡超大板 (+1技能/+12%FHR)';
-      ch.color = 'bg-sky-950/85 border-sky-400/75 text-sky-100';
-    } else {
-      const allRes = randInt(13, 15);
-      const life = randInt(28, 40);
-      ch.stats = { allRes, life };
-      ch.short = `${allRes}抗+${life}命`;
-      ch.name = `棱镜巨神超大板 (+${allRes}%全抗/+${life}生命)`;
-      ch.color = 'bg-emerald-950/85 border-emerald-400/75 text-emerald-100';
-    }
-    ch.desc = JSON.stringify(ch.stats);
+    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    const effIlvl = Math.max(ch.ilvl || 0, sl ? (sl.level || 85) : 85);
+    const rerolled = this.generateProceduralCharm(3, effIlvl, true);
+    ch.ilvl = rerolled.ilvl;
+    ch.stats = rerolled.stats;
+    ch.short = rerolled.short;
+    ch.name = rerolled.name;
+    ch.color = rerolled.color;
+    ch.rollQualityPct = rerolled.rollQualityPct;
+    ch.isPerfect = rerolled.isPerfect;
+    ch.locked = rerolled.locked;
+    ch.desc = rerolled.desc;
     if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-    SoundFx.runeDrop();
-    pushLog(`↻ 三完美宝石洗大板出炉：【${ch.name}】！`, 'text-amber-200 font-bold');
+    if (ch.isPerfect || (ch.stats && ch.stats.skills)) SoundFx.uniqueDrop();
+    else SoundFx.runeDrop();
+    pushLog(`↻ 三完美宝石重洗 1×3 超大板出炉：【${ch.name}】！`, ch.isPerfect ? 'q-unique font-bold' : 'text-amber-200 font-bold');
     showToast(`超大板重洗完成：【${ch.name}】！`, 'gold');
     renderAll();
     return true;
+  },
+
+  salvageNormalReserveCharms() {
+    if (!Array.isArray(this.reserveCharms) || this.reserveCharms.length === 0) {
+      showToast('备用护身符匣为空', 'info');
+      return 0;
+    }
+    const kept = [];
+    let salvaged = 0;
+    for (const ch of this.reserveCharms) {
+      if (!ch) continue;
+      if (ch.uniqueGroup || ch.locked || ch.isPerfect || (ch.stats && ch.stats.skills)) {
+        kept.push(ch);
+      } else {
+        salvaged += 1;
+      }
+    }
+    if (salvaged <= 0) {
+      showToast('备用匣内均为唯一圣物、技能板或已加锁极品护符，无可拆解普通护符', 'info');
+      return 0;
+    }
+    this.reserveCharms = kept;
+    const dustGain = salvaged * 3;
+    Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dustGain;
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+    SoundFx.socketClink();
+    pushLog(`🧹 批量拆解备用普通护身符 ×${salvaged} → 回收奥术粉尘 +${dustGain}（技能大板/极品/圣物均已安全保留）`, 'text-sky-300');
+    showToast(`已拆解 ${salvaged} 枚普通备用护身符 → 奥术粉尘 +${dustGain}`, 'gold');
+    renderAll();
+    return salvaged;
   },
 
   getCubeSocketDist(maxSoc) {
@@ -1377,7 +1529,8 @@ export const GheedGambleRuntime: any = {
     const staff = finalizeItemDefenseAndDamage({
       uid: uid('tstaff'),
       baseId: 'oaken_wand',
-      displayName: '卓格南的传送聚气秘杖 [副手飞图杖]',
+      displayName: '卓格南的传送聚气长杖 [双手飞图杖]',
+      isTwoHandedItem: true,
       quality: 'magic',
       ilvl: 24,
       alvl: 24,

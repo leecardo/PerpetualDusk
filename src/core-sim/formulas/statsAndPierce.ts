@@ -6,7 +6,8 @@
 import {
   BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, SET_FAMILIES, RUNEWORDS,
   HORADRIC_JEWELS, JEWEL_MAP, ATLAS_NODES, DIFFICULTY_TIERS, WAYPOINT_HUNT_ZONES,
-  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, isOffhandDualWieldEligible,
+  BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS,
+  BOW_QUIVER_ONLY_BASE_IDS, QUIVER_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec
 } from '../data';
@@ -306,6 +307,15 @@ export function checkCanEquipToTarget(item, targetSlot) {
   const isPuttingWeaponInOffhand = (targetSlot === 'shield' || targetSlot === 'alt_shield') && itemBaseObj && itemBaseObj.slot === 'weapon';
   const okOffhandDualWield = !isPuttingWeaponInOffhand || isOffhandDualWieldEligible(item.baseId, activePri);
   const finalOkClass = okClass && okOffhandDualWield;
+  let okHandCompat = true;
+  let handCompatReason = '';
+  if (targetSlot === 'shield' || targetSlot === 'alt_shield') {
+    const pairedMainSlot = targetSlot === 'alt_shield' ? 'alt_weapon' : 'weapon';
+    const pairedMain = Game.equipped ? Game.equipped[pairedMainSlot] : null;
+    const pairChk = checkWeaponOffhandPairCompat(pairedMain, item, activePri);
+    okHandCompat = pairChk.ok;
+    handCompatReason = pairChk.reason;
+  }
   const dualWieldHintLabel = item && CLAW_BASE_IDS.includes(item.baseId)
     ? '夜帷刺客(双爪)'
     : (item && WARRIOR_DUAL_WIELD_BASE_IDS.includes(item.baseId)
@@ -315,10 +325,13 @@ export function checkCanEquipToTarget(item, targetSlot) {
     ? (isPuttingWeaponInOffhand && !okOffhandDualWield
       ? `副手双持限制：【${item?.displayName || itemBaseObj?.name || '该武器'}】仅限【${dualWieldHintLabel}】装入副手双持槽（当前主修：${activePriName}）`
       : `职业限制：【${item?.displayName || itemBaseObj?.name || '该装备'}】仅限【${reqClassLabel || '专属职业'}】穿戴（当前主修：${activePriName}）`)
-    : `主角未达穿戴门槛：需 Lv.${req.reqLvl}${req.reqStr ? ` · 力${req.reqStr}` : ''}${req.reqDex ? ` · 敏${req.reqDex}` : ''}（当前 Lv.${heroLvl} · 力${curStr} · 敏${curDex}）`;
+    : (!okHandCompat
+      ? handCompatReason
+      : `主角未达穿戴门槛：需 Lv.${req.reqLvl}${req.reqStr ? ` · 力${req.reqStr}` : ''}${req.reqDex ? ` · 敏${req.reqDex}` : ''}（当前 Lv.${heroLvl} · 力${curStr} · 敏${curDex}）`);
   return {
-    ok: okLvl && okStr && okDex && finalOkClass,
+    ok: okLvl && okStr && okDex && finalOkClass && okHandCompat,
     okClass: finalOkClass,
+    okHandCompat,
     allowedClasses,
     reqClassLabel,
     activePriName,

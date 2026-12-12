@@ -3,7 +3,7 @@
  * Elite Dual-Immunity Affix Cap, Secret Cow Level, Uber Tristram, Diablo Clone & Auto-Cruise State.
  * 100% Zero-DOM Pure TypeScript.
  */
-import { MONSTER_ECOLOGY_DATA, MASTERY_DEFS, DIFFICULTY_TIERS, BASES, HORADRIC_JEWELS, WAYPOINT_HUNT_ZONES } from '../data';
+import { MONSTER_ECOLOGY_DATA, MASTERY_DEFS, DIFFICULTY_TIERS, BASES, HORADRIC_JEWELS, WAYPOINT_HUNT_ZONES, rollProceduralRareJewel, rollVariableHoradricJewel } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, switchMainTab, getUiHooks } from '../ports';
 import { randInt, uid } from '../formulas/animBreakpoints';
@@ -12,7 +12,7 @@ import {
   getMobilityProfile, syncLiveVitalsToAggregatedCaps, getEffectiveHeroSkillBonus,
   ensureSlotDifficultyFields, ensureSlotWaypointFields, getActiveMercSpec
 } from '../formulas/statsAndPierce';
-import { createSocketedBase, isT0DropItem } from '../items/itemFactory';
+import { createSocketedBase, isT0DropItem, addCustomJewelToVault } from '../items/itemFactory';
 import { drinkBeltPotion, handleHeroDefeat } from './combatTickEngine';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
 import { Stage6Runtime } from '../items/craftingAndCube';
@@ -723,7 +723,9 @@ export const Stage7Runtime: any = {
     if (diffAllowUbers && !enemy.isUber && (enemy.isElite || enemy.isBoss)) {
       const depth = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
         ? ChronicleRuntime.getCurrentDagNode().depth : 1;
-      if (Math.random() < (enemy.isBoss ? 0.65 : 0.26)) {
+      const isKeyWardenWp = Boolean(node && ['wp_a1_countess', 'wp_a2_arcane', 'wp_a5_nihlathak'].includes(node.nodeId));
+      const keyDropProb = Math.min(0.38, (enemy.isBoss ? 0.22 : 0.065) * (isKeyWardenWp ? 1.65 : 1.0));
+      if (Math.random() < keyDropProb) {
         let keyType = 'terror';
         let keyLabel = '恐惧之钥 (女伯爵印记)';
         if (depth >= 11) { keyType = 'destruction'; keyLabel = '毁灭之钥 (尼拉塞克印记)'; }
@@ -787,24 +789,34 @@ export const Stage7Runtime: any = {
       }
     }
 
-    // 6. 秘密奶牛关【牛魔王 The Cow King】终极波击杀额外必掉 1 件高孔数精英符文底材 + 1 颗赫拉迪姆宝珠！
+    // 6. 秘密奶牛关【牛魔王 The Cow King】终极波击杀奖励对应难度多孔符文底材（仅地狱难度额外有 35% 概率掉落变量宝珠！）
     if (enemy.isCowKing) {
       this.cowsCleared = (this.cowsCleared || 0) + 1;
-      const eliteBasePool = ['archon_plate', 'monarch', 'giant_thresher', 'grand_matron_bow', 'phase_blade', 'sacred_armor'];
-      const bPick = eliteBasePool[randInt(0, eliteBasePool.length - 1)];
+      const cowBasePool = curDiff.id === 'hell'
+        ? ['archon_plate', 'monarch', 'giant_thresher', 'grand_matron_bow', 'phase_blade', 'sacred_armor']
+        : (curDiff.id === 'nightmare'
+          ? ['serpentskin', 'round_shield', 'dimensional_blade', 'razor_bow', 'bec_de_corbin_merc']
+          : ['crystal_sword', 'flail', 'kite_shield', 'quilted_armor', 'hunter_bow']);
+      const bPick = cowBasePool[randInt(0, cowBasePool.length - 1)];
       const maxS = BASES[bPick].maxSoc || 4;
       const socRoll = bPick === 'archon_plate' ? (Math.random() < 0.55 ? 3 : 4) : (bPick === 'phase_blade' ? 5 : Math.min(4, maxS));
       const cowBase = createSocketedBase(bPick, socRoll, 'superior', Boolean(BASES[bPick].canEth && bPick === 'giant_thresher'));
       cowBase.displayName = `牛魔王御赐·${cowBase.displayName} [${socRoll}孔]`;
       Game.stash.unshift(cowBase);
-      const jPick = HORADRIC_JEWELS[randInt(0, HORADRIC_JEWELS.length - 1)];
-      Game.drawer.jewels[jPick.id] = (Game.drawer.jewels[jPick.id] || 0) + 1;
+      let jwlBonusNote = '';
+      if (curDiff.id === 'hell' && Math.random() < 0.35) {
+        const rolledCowJwl = Math.random() < 0.55
+          ? rollProceduralRareJewel()
+          : rollVariableHoradricJewel(HORADRIC_JEWELS[randInt(0, HORADRIC_JEWELS.length - 1)]);
+        addCustomJewelToVault(rolledCowJwl);
+        jwlBonusNote = ` 与【${rolledCowJwl.name}】`;
+      }
       if (typeof StageBridge !== 'undefined') {
         StageBridge.spawnLootBeam({ tier: 'unique', label: cowBase.displayName, subTag: '牛魔王满品底材', itemUid: cowBase.uid });
       }
       SoundFx.uniqueDrop();
-      pushLog(`🐄【哞哞牧场凯旋】牛魔王伏诛！额外奖励精品底材【${cowBase.displayName}】(已直存入库) 与【${jPick.name} ×1】！`, 'q-unique font-bold');
-      showToast(`击败牛魔王！获得【${cowBase.displayName}】与【${jPick.name}】！`, 'gold');
+      pushLog(`🐄【哞哞牧场凯旋】牛魔王伏诛！额外奖励精品底材【${cowBase.displayName}】(已直存入库)${jwlBonusNote}！`, 'q-unique font-bold');
+      showToast(`击败牛魔王！获得【${cowBase.displayName}】${jwlBonusNote}！`, 'gold');
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     }
   },
@@ -1152,7 +1164,7 @@ export const AutoCruiseCore: any = {
   getCurrentNodeMinWaves(curr) {
     const mobProfCruise = getMobilityProfile(getHeroAggregatedStats());
     const fastWarp = mobProfCruise.enigmaTele || (this.cruiseMode === 'elite_snipe' && mobProfCruise.hasTeleport);
-    return (!curr || curr.depth === 0 || fastWarp) ? 1 : 2;
+    return (!curr || curr.depth === 0 || curr.type === 'boss' || fastWarp) ? 1 : 2;
   },
   syncCruiseButtonUI() { getUiHooks().syncCruiseButtonUI(); },
   onWaveClearedTryAutoCruise() {
@@ -1209,7 +1221,7 @@ export const AutoCruiseCore: any = {
     // 在每个节点默认打满 2 波（营地 D0 或穿戴《谜团 Enigma》拥有 +1 传送时清完 1 波即可折跃下一层！）
     const mobProfCruise = getMobilityProfile(getHeroAggregatedStats());
     const fastWarp = mobProfCruise.enigmaTele || (this.cruiseMode === 'elite_snipe' && mobProfCruise.hasTeleport);
-    const minWaves = (curr.depth === 0 || fastWarp) ? 1 : 2;
+    const minWaves = (curr.depth === 0 || curr.type === 'boss' || fastWarp) ? 1 : 2;
     if (this.wavesClearedInCurrentNode < minWaves) return false;
 
     const dirtyCount = Game.bag.filter(x => !x._inLockbox).length;

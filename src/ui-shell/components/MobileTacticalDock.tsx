@@ -74,6 +74,7 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
       <button type="button" data-dock-tab="character" className="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">角色</button>
       <button type="button" data-dock-tab="inventory" className="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">行囊</button>
       <button type="button" data-dock-tab="workshop" className="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">祭坛</button>
+      <button type="button" data-dock-tab="grail" className="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-amber-200 border border-stone-800" title="赫拉迪姆圣杯图鉴">🏆圣杯</button>
       <button type="button" data-dock-tab="codex" className="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-[#d6be8a] border border-stone-800" title="赫拉迪姆攻略圣典">📖</button>
     </div>
 

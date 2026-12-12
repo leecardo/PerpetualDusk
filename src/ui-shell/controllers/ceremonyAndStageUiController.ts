@@ -1101,8 +1101,27 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     const a = sum.agg;
     const sunderLbl = (typeof getActiveDamageProfile === 'function') ? getActiveDamageProfile().sunderTag : '破免大板';
+    const statChips: string[] = [];
+    if ((a.allSkills + a.skills) > 0) statChips.push(`+${a.allSkills + a.skills}技能`);
+    if (a.life > 0) statChips.push(`+${a.life}生命`);
+    if (a.mana > 0) statChips.push(`+${a.mana}法力`);
+    if (a.allRes > 0) statChips.push(`+${a.allRes}%全抗`);
+    if (a.lightRes > 0) statChips.push(`+${a.lightRes}%电抗`);
+    if (a.fireRes > 0) statChips.push(`+${a.fireRes}%火抗`);
+    if (a.coldRes > 0) statChips.push(`+${a.coldRes}%冰抗`);
+    if (a.poisonRes > 0) statChips.push(`+${a.poisonRes}%毒抗`);
+    if (a.ed > 0) statChips.push(`+${a.ed}%ED`);
+    if (a.flatDmg > 0) statChips.push(`+${a.flatDmg}点伤`);
+    if (a.fhr > 0) statChips.push(`+${a.fhr}%FHR`);
+    if (a.frw > 0) statChips.push(`+${a.frw}%高跑`);
+    if (a.str > 0) statChips.push(`+${a.str}力`);
+    if (a.dex > 0) statChips.push(`+${a.dex}敏`);
+    if (a.def > 0) statChips.push(`+${a.def}防`);
+    if (a.mf > 0) statChips.push(`+${a.mf}%MF`);
+    if (a.gf > 0) statChips.push(`+${a.gf}%聚金`);
+    if (a.hasSunder) statChips.push(`[${sunderLbl}生效]`);
     document.getElementById('charmAggStatsBar').textContent =
-      `背包生效加成：+${a.allSkills + a.skills} 技能 · +${a.life} 生命 · +${a.allRes}% 全抗 · +${a.lightRes}% 电抗 · +${a.fhr}% FHR · +${a.mf}% MF${a.hasSunder ? ` · [${sunderLbl}生效]` : ''}`;
+      `背包生效加成：${statChips.length > 0 ? statChips.join(' · ') : '暂无置入护身符'}`;
 
     const resEl = document.getElementById('charmReserveList');
     resEl.innerHTML = this.reserveCharms.length === 0
@@ -1110,9 +1129,10 @@ export function attachStageAndChronicleUiExtensions(): void {
       : this.reserveCharms.map(ch => {
           const isRerollableGc = ch.w === 1 && ch.h === 3 && !ch.uniqueGroup;
           const isSalvageable = !ch.uniqueGroup;
-          return `<span class="inline-flex items-center gap-0.5 rounded border border-stone-800/90 bg-stone-950/80 p-0.5">
+          return `<span class="inline-flex items-center gap-0.5 rounded border border-stone-800/90 bg-stone-950/80 p-0.5" title="${ch.desc || ch.name}">
             <button type="button" data-equip-charm="${ch.uid}" class="reserve-charm-btn px-2 py-0.5 rounded text-[11px] border ${ch.color} hover:brightness-125 transition">+ 放入 [${ch.w}×${ch.h}] ${ch.name}</button>
-            ${isRerollableGc ? `<button type="button" data-reroll-gc="${ch.uid}" class="reroll-gc-btn px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="消耗 4 奥术粉尘重洗 1×3 超大板（追梦 +1技能 +45生命 满变肉板）">↻4尘洗板</button>` : ''}
+            ${isSalvageable ? `<button type="button" data-lock-charm="${ch.uid}" class="lock-charm-btn px-1 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}" title="锁定防批量拆解">${ch.locked ? '🔒' : '🔓'}</button>` : ''}
+            ${isRerollableGc ? `<button type="button" data-reroll-gc="${ch.uid}" class="reroll-gc-btn px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="消耗 4 奥术粉尘重洗 1×3 超大板（11前缀×7后缀随机，追梦 +1技能 +45巨神生命！）">↻4尘洗板</button>` : ''}
             ${isSalvageable ? `<button type="button" data-salvage-charm="${ch.uid}" class="salvage-charm-btn px-1.5 py-0.5 rounded text-[10px] border border-red-800/60 bg-red-950/70 text-red-200 hover:bg-red-900" title="拆解该备用护身符，回收 +3 奥术粉尘">拆+3尘</button>` : ''}
           </span>`;
         }).join('');
@@ -1381,6 +1401,17 @@ export function attachStageAndChronicleUiExtensions(): void {
       if (btn) this.unequipCharmToReserve(btn.getAttribute('data-unequip-charm'));
     });
     document.getElementById('charmReserveList').addEventListener('click', e => {
+      const lockBtn = e.target.closest('.lock-charm-btn');
+      if (lockBtn) {
+        const targetUid = lockBtn.getAttribute('data-lock-charm');
+        const foundCh = this.reserveCharms.find(x => x && x.uid === targetUid);
+        if (foundCh) {
+          foundCh.locked = !foundCh.locked;
+          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          this.renderCharmMatrixUI();
+        }
+        return;
+      }
       const rerollBtn = e.target.closest('.reroll-gc-btn');
       if (rerollBtn) {
         this.rerollGrandCharmInReserve(rerollBtn.getAttribute('data-reroll-gc'));
@@ -1405,6 +1436,10 @@ export function attachStageAndChronicleUiExtensions(): void {
       renderInventoryView();
     });
     document.getElementById('btnRollNewCharm').addEventListener('click', () => this.rollNewCharmWithDust());
+    const btnSalvNormChm = document.getElementById('btnSalvageNormalCharms');
+    if (btnSalvNormChm) {
+      btnSalvNormChm.addEventListener('click', () => this.salvageNormalReserveCharms());
+    }
 
     // 工坊子视图 5 & 6 点击委托（含精华级底材升阶）
     document.getElementById('workshopContentArea').addEventListener('click', e => {

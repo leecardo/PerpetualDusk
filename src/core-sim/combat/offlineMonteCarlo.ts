@@ -5,7 +5,7 @@
  */
 import {
   BASES, RUNES, UNIQUES, SET_ITEMS, MASTERY_DEFS, DIFFICULTY_TIERS,
-  WAYPOINT_HUNT_ZONES, HORADRIC_JEWELS, rollWeightedRuneFromPool, getDualClassTitle
+  WAYPOINT_HUNT_ZONES, HORADRIC_JEWELS, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel, getDualClassTitle
 } from '../data';
 import { Game } from '../state';
 import {
@@ -549,11 +549,17 @@ export const Stage8Runtime: any = {
           if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
           rg.sets = (rg.sets || 0) + 1;
         }
-        if (sLvl >= 38) {
-          const pJwl = Math.min(0.7, 1 - Math.pow(1 - 0.014 * ev.route.uniqMult, scale));
-          if (Math.random() < pJwl) {
-            const jPick = HORADRIC_JEWELS[randInt(0, HORADRIC_JEWELS.length - 1)];
-            targetRealm.jewels[jPick.id] = (targetRealm.jewels[jPick.id] || 0) + 1;
+        if (sl.difficulty === 'hell' && sLvl >= 78) {
+          if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
+          const pJwl = Math.min(0.24, 1 - Math.pow(1 - 0.0036 * ev.route.uniqMult, scale));
+          if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
+            const jr = Math.random();
+            const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
+            const uPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
+            const rolledOffJwl = jr < 0.65
+              ? rollProceduralRareJewel()
+              : rollVariableHoradricJewel((sLvl >= 84 && jr >= 0.89 && ksPool.length > 0) ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
+            targetRealm.customJewels.unshift(rolledOffJwl);
             rg.jewels = (rg.jewels || 0) + 1;
           }
         }
@@ -562,8 +568,8 @@ export const Stage8Runtime: any = {
           if (Math.random() < pWs) { sWs++; rg.ws++; }
         }
 
-        if (sLvl >= 71) {
-          const pKey = Math.min(0.62, 1 - Math.pow(1 - ev.route.keyRate * 0.24, scale));
+        if (sl.difficulty === 'hell' && sLvl >= 75) {
+          const pKey = Math.min(0.24, 1 - Math.pow(1 - ev.route.keyRate * 0.065, scale));
           if (Math.random() < pKey) {
             const kType = ev.route.keyPool === 'mixed' ? ['terror', 'hate', 'destruction'][randInt(0, 2)] : ev.route.keyPool;
             targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;

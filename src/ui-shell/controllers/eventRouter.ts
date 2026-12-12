@@ -8,7 +8,7 @@ import {
 import { Game } from '../../core-sim/state';
 import {
   socketRuneIntoItem, socketJewelIntoItem, carveRandomJewelWithDust,
-  carveKeystoneJewelWithShard, salvageUnlockedCustomJewels,
+  carveKeystoneJewelWithShard, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, reconcileIncompatibleOffhand,
   bulkCombineRunesWithReserve, unsocketWithHel, checkCanEquipToTarget,
   swapHeroWeaponSet, syncLiveVitalsToAggregatedCaps, returnReplacedGearToSafeContainer,
   autoEquipHigherIlvlFromBag, upgradeItemBaseToElite, getActiveMercSpec,
@@ -49,15 +49,12 @@ export function switchMainTab(tabId) {
     resolvedTab = 'workshop';
     Game.workshopTab = 'atlas_embed';
     syncWorkshopTabStyles();
-  } else if (tabId === 'grail') {
-    resolvedTab = 'workshop';
-    Game.workshopTab = 'grail_embed';
-    syncWorkshopTabStyles();
   }
+  const ALL_MAIN_SECTIONS = ['battle', 'character', 'inventory', 'workshop', 'grail', 'codex'];
   const noActiveHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter();
   if (noActiveHero && resolvedTab !== 'codex') {
     Game.activeTab = 'battle';
-    for (const sec of ['battle', 'character', 'inventory', 'workshop', 'codex']) {
+    for (const sec of ALL_MAIN_SECTIONS) {
       const el = document.getElementById('view-' + sec);
       if (el) el.classList.toggle('hidden', sec !== 'battle');
     }
@@ -66,7 +63,7 @@ export function switchMainTab(tabId) {
     return;
   }
   Game.activeTab = resolvedTab;
-  for (const sec of ['battle', 'character', 'inventory', 'workshop', 'codex']) {
+  for (const sec of ALL_MAIN_SECTIONS) {
     const el = document.getElementById('view-' + sec);
     if (el) el.classList.toggle('hidden', sec !== resolvedTab);
   }
@@ -416,13 +413,14 @@ export function bindAllEvents() {
         if (!hSlot || hSlot.startsWith('merc_')) return;
         const eqChk = checkCanEquipToTarget(item, hSlot);
         if (!eqChk.ok) {
-          showToast(!eqChk.okClass ? eqChk.reason : `主角穿戴未达标：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏 ${eqChk.req.reqDex}` : ''}（可按 [C] 分配属性点）`, 'warn');
+          showToast((!eqChk.okClass || eqChk.okHandCompat === false) ? eqChk.reason : `主角穿戴未达标：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏 ${eqChk.req.reqDex}` : ''}（可按 [C] 分配属性点）`, 'warn');
           return;
         }
         const prevHero = Game.equipped[hSlot];
         Game.equipped[found.slot] = null;
         Game.equipped[hSlot] = item;
         if (prevHero) returnReplacedGearToSafeContainer(prevHero);
+        if (hSlot === 'weapon') reconcileIncompatibleOffhand('weapon');
         syncLiveVitalsToAggregatedCaps();
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         showToast(`已将【${item.displayName}】从随从转交主角穿戴！`, 'gold');
@@ -430,20 +428,21 @@ export function bindAllEvents() {
       } else if (act === 'equip_alt_swap' && loc !== 'equipped') {
         const baseObj = BASES[item.baseId];
         if (!baseObj || (baseObj.slot !== 'weapon' && baseObj.slot !== 'shield')) return;
-        const eqChk = checkCanEquipToTarget(item, baseObj.slot);
-        if (!eqChk.ok) {
-          showToast(!eqChk.okClass ? eqChk.reason : `无法挂入副手：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力量 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏捷 ${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} / 力 ${eqChk.curStr} / 敏 ${eqChk.curDex}，可按 [C] 加点或镶 15#Hel 减需）`, 'warn');
-          return;
-        }
         const curPriForAlt = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? (ChronicleRuntime.getActiveSlot()?.primaryMastery || '') : '';
         const altSlot = baseObj.slot === 'weapon'
           ? ((Game.equipped.alt_weapon && !Game.equipped.alt_shield && isOffhandDualWieldEligible(item.baseId, curPriForAlt)) ? 'alt_shield' : 'alt_weapon')
           : 'alt_shield';
+        const eqChk = checkCanEquipToTarget(item, altSlot);
+        if (!eqChk.ok) {
+          showToast((!eqChk.okClass || eqChk.okHandCompat === false) ? eqChk.reason : `无法挂入副手：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力量 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏捷 ${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} / 力 ${eqChk.curStr} / 敏 ${eqChk.curDex}，可按 [C] 加点或镶 15#Hel 减需）`, 'warn');
+          return;
+        }
         const prevAlt = Game.equipped[altSlot];
         if (loc === 'bag') Game.bag.splice(idx, 1);
         else Game.stash.splice(idx, 1);
         if (prevAlt) returnReplacedGearToSafeContainer(prevAlt);
         Game.equipped[altSlot] = item;
+        if (altSlot === 'alt_weapon') reconcileIncompatibleOffhand('alt_weapon');
         syncLiveVitalsToAggregatedCaps();
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         const heroSt = getHeroAggregatedStats();
@@ -469,7 +468,7 @@ export function bindAllEvents() {
         }
         const eqChk = checkCanEquipToTarget(item, slot);
         if (!eqChk.ok) {
-          showToast(!eqChk.okClass ? eqChk.reason : `${eqChk.actorLabel}未达穿戴门槛：需 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` · 力${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` · 敏${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} · 力${eqChk.curStr} · 敏${eqChk.curDex}，升级或按 [C] 分配属性点后可穿）`, 'warn');
+          showToast((!eqChk.okClass || eqChk.okHandCompat === false) ? eqChk.reason : `${eqChk.actorLabel}未达穿戴门槛：需 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` · 力${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` · 敏${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} · 力${eqChk.curStr} · 敏${eqChk.curDex}，升级或按 [C] 分配属性点后可穿）`, 'warn');
           return;
         }
         const prev = Game.equipped[slot];
@@ -477,6 +476,7 @@ export function bindAllEvents() {
         else Game.stash.splice(idx, 1);
         if (prev) returnReplacedGearToSafeContainer(prev);
         Game.equipped[slot] = item;
+        if (slot === 'weapon') reconcileIncompatibleOffhand('weapon');
         syncLiveVitalsToAggregatedCaps();
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         showToast(`已装备【${item.displayName}】至${slot.startsWith('merc_') ? getActiveMercSpec().shortTab : '主角'}槽位，25fps 档位已重算`, 'gold');
@@ -821,6 +821,10 @@ export function bindAllEvents() {
 
   // 工坊视图交互
   document.getElementById('workshopSubNav').addEventListener('click', e => {
+    if (e.target.closest('[data-goto-top-grail]')) {
+      switchMainTab('grail');
+      return;
+    }
     const btn = e.target.closest('.ws-btn');
     if (!btn) return;
     Game.workshopTab = btn.getAttribute('data-ws');
@@ -977,7 +981,42 @@ export function bindAllEvents() {
     renderAll();
   });
 
-  // 圣杯与幻影构建码
+  // 独立圣杯殿堂分类筛选、检索与幻影构建码
+  const grailCatTabs = document.getElementById('grailCategoryTabs');
+  if (grailCatTabs) {
+    grailCatTabs.addEventListener('click', e => {
+      const btn = e.target.closest('[data-grail-cat]');
+      if (!btn) return;
+      (Game as any).grailCategoryFilter = btn.getAttribute('data-grail-cat') || 'all';
+      renderGrailView();
+    });
+  }
+  const grailStatusBar = document.getElementById('grailStatusFilterBar');
+  if (grailStatusBar) {
+    grailStatusBar.addEventListener('click', e => {
+      const btn = e.target.closest('[data-grail-status]');
+      if (!btn) return;
+      (Game as any).grailStatusFilter = btn.getAttribute('data-grail-status') || 'all';
+      renderGrailView();
+    });
+  }
+  const inpGrailSearch = document.getElementById('inpGrailSearch') as HTMLInputElement | null;
+  if (inpGrailSearch) {
+    inpGrailSearch.addEventListener('input', e => {
+      (Game as any).grailSearchQuery = (e.target as HTMLInputElement).value || '';
+      renderGrailView();
+    });
+  }
+  const btnClrGrailSearch = document.getElementById('btnClearGrailSearch');
+  if (btnClrGrailSearch) {
+    btnClrGrailSearch.addEventListener('click', () => {
+      (Game as any).grailSearchQuery = '';
+      (Game as any).grailCategoryFilter = 'all';
+      (Game as any).grailStatusFilter = 'all';
+      if (inpGrailSearch) inpGrailSearch.value = '';
+      renderGrailView();
+    });
+  }
   document.getElementById('btnExportBuildCode').addEventListener('click', () => exportCurrentBuildCode());
   document.getElementById('btnLoadPresetBuildCode').addEventListener('click', () => {
     const preset = { v: 1, name: '200FCR极限新星女巫·阿卡拉之怒', lvl: 96, fcr: 200, sk: 22, pierce: 55, hp: 2100 };

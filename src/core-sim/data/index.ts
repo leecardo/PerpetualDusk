@@ -23,6 +23,78 @@ export const WARRIOR_DUAL_WIELD_BASE_IDS: string[] = (basesJson as any).WARRIOR_
 export const HAND_XBOW_BASE_IDS: string[] = (basesJson as any).HAND_XBOW_BASE_IDS || [
   'inquisitor_hand_xbow', 'purifier_twin_repeater'
 ];
+export const BOW_QUIVER_ONLY_BASE_IDS: string[] = [
+  'hunter_bow', 'razor_bow', 'hydra_bow', 'grand_matron_bow', 'repeater_xbow'
+];
+export const QUIVER_BASE_IDS: string[] = [
+  'hunting_quiver', 'razor_quiver', 'bladed_quiver'
+];
+export const TWO_HANDED_NO_OFFHAND_BASE_IDS: string[] = [
+  'elder_feral_staff', 'primal_thunder_halberd'
+];
+
+export function isItemBowQuiverOnly(item: any): boolean {
+  if (!item || !item.baseId) return false;
+  return BOW_QUIVER_ONLY_BASE_IDS.includes(item.baseId);
+}
+
+export function isItemQuiverOffhand(item: any): boolean {
+  if (!item || !item.baseId) return false;
+  return QUIVER_BASE_IDS.includes(item.baseId) || BASES[item.baseId]?.subType === 'quiver';
+}
+
+export function isItemTwoHandedNoOffhand(item: any, primaryMastery = 'storm_sorcery'): boolean {
+  if (!item) return false;
+  if (item.isTwoHandedItem || item.uniqueId === 'uniq_naj_tele_staff') return true;
+  const b = BASES[item.baseId];
+  if (!b) return false;
+  if (TWO_HANDED_NO_OFFHAND_BASE_IDS.includes(item.baseId)) return true;
+  if (b.subType === 'polearm' || b.subType === 'spear' || b.subType === 'staff') return true;
+  // 还原暗黑2野蛮人/荆棘苦修者双手巨剑单持/双持特权：其他职业拿巨神之刃视为双手握持不可挂副手
+  if (item.baseId === 'colossus_blade' && primaryMastery !== 'zealot_penitent') return true;
+  return false;
+}
+
+export function checkWeaponOffhandPairCompat(
+  mainItem: any,
+  offItem: any,
+  primaryMastery = 'storm_sorcery'
+): { ok: boolean; reason: string; lockBadge: string } {
+  if (mainItem && isItemTwoHandedNoOffhand(mainItem, primaryMastery)) {
+    const mName = mainItem.displayName || BASES[mainItem.baseId]?.name || '双手武器';
+    if (offItem) {
+      return {
+        ok: false,
+        reason: `双手武器限制：主手已握持双手兵刃【${mName}】，无法同时装备任何副手物品`,
+        lockBadge: '双手武器占用副手'
+      };
+    }
+    return { ok: true, reason: '', lockBadge: '双手武器占用副手' };
+  }
+  if (mainItem && isItemBowQuiverOnly(mainItem)) {
+    const mName = mainItem.displayName || BASES[mainItem.baseId]?.name || '弓弩';
+    if (offItem && !isItemQuiverOffhand(offItem)) {
+      return {
+        ok: false,
+        reason: `弓弩副手限制：主手装备【${mName}】时，副手仅限挂载【箭袋】，不可持盾、法器或双持武器`,
+        lockBadge: '弓弩副手·仅限箭袋'
+      };
+    }
+    return { ok: true, reason: '', lockBadge: '弓弩副手·仅限箭袋' };
+  }
+  if (offItem && isItemQuiverOffhand(offItem)) {
+    const oName = offItem.displayName || BASES[offItem.baseId]?.name || '箭袋';
+    const mainIsBowOrXbow = !mainItem || isItemBowQuiverOnly(mainItem) || HAND_XBOW_BASE_IDS.includes(mainItem.baseId);
+    if (!mainIsBowOrXbow) {
+      return {
+        ok: false,
+        reason: `箭袋搭配限制：【${oName}】仅限主手装备弓或弩时挂载（持标枪/近战/法器时副手请配盾牌或魂匣）`,
+        lockBadge: ''
+      };
+    }
+  }
+  return { ok: true, reason: '', lockBadge: '' };
+}
 
 export function isOffhandDualWieldEligible(baseId: string, primaryMastery: string): boolean {
   if (!baseId) return false;
@@ -258,18 +330,131 @@ export function rollProceduralRareJewel(affixCount = null) {
     shortTags.push(af.tag(val));
   }
   const avgRatio = ratioSum / shuffled.length;
-  const isPerfect = cnt >= 4 && avgRatio >= 0.88;
+  const rollQualityPct = Math.round(avgRatio * 100);
+  const isPerfect = cnt >= 4 && avgRatio >= 0.90;
   const pfx = RARE_JEWEL_PREFIXES[Math.floor(Math.random() * RARE_JEWEL_PREFIXES.length)];
   const sfx = RARE_JEWEL_SUFFIXES[Math.floor(Math.random() * RARE_JEWEL_SUFFIXES.length)];
-  const baseName = `${pfx}·${sfx}${isPerfect ? ' [★满变神珠]' : ''}`;
+  const baseName = `${pfx}·${sfx}${isPerfect ? ' [★满变黄珠]' : ` [${rollQualityPct}%]`}`;
   return {
     uid: 'rjwl_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36).slice(-4),
+    tier: 'rare',
+    cls: 'q-rare',
     name: baseName,
     short: `❖${shortTags.slice(0, 2).join('/')}`,
     desc: shortTags.join(' · '),
     mods,
+    rollQualityPct,
     isPerfect,
     locked: isPerfect
+  };
+}
+
+const FIXED_JEWEL_STAT_KEYS = new Set([
+  'ks_elem_overload', 'ks_blood_magic', 'ks_merc_bond',
+  'convert_phys_to_cold', 'convert_to_poison', 'convert_phys_to_fire'
+]);
+
+function calcJewelModMinBound(maxVal: number): number {
+  if (maxVal <= 1) return maxVal;
+  if (maxVal === 5) return 3;
+  if (maxVal === 6) return 3;
+  if (maxVal === 7) return 4;
+  if (maxVal === 10) return 6;
+  if (maxVal === 15) return 10;
+  if (maxVal === 40) return 26;
+  return Math.max(1, Math.round(maxVal * 0.62));
+}
+
+function summarizeRolledJewelMod(stat: string, val: number): string {
+  if (stat === 'enemy_light_res_pierce') return `-${val}%敌抗`;
+  if (stat === 'keystone_synergy_pct') return `+${val}%基石谐振`;
+  if (stat === 'arcane_overclock_pct') return `+${val}%奥术超频`;
+  if (stat === 'martial_sentry_sync_pct') return `+${val}%构装共鸣`;
+  if (stat === 'blood_fury_mult_pct') return `+${val}%沸血狂怒`;
+  if (stat === 'enhanced_damage_pct') return `+${val}%ED`;
+  if (stat === 'increased_attack_speed') return `+${val}%IAS`;
+  if (stat === 'faster_cast_rate') return `+${val}%FCR`;
+  if (stat === 'faster_hit_recovery') return `+${val}%FHR`;
+  if (stat === 'all_resistances') return `+${val}%全抗`;
+  if (stat === 'summon_pack_power_pct') return `+${val}%召唤统御`;
+  if (stat === 'crit_deadly_pct') return `+${val}%致命暴击`;
+  if (stat === 'spell_vamp_pct') return `+${val}%法术吸血`;
+  if (stat === 'rata_thorns_pct') return `${val}%荆棘转攻`;
+  if (stat === 'ks_mind_over_matter') return `${val}%法力承伤`;
+  if (stat === 'ks_charge_preserve_pct') return `${val}%无相保球`;
+  if (stat === 'damage_reduced_pct') return `+${val}%物免`;
+  if (stat === 'open_wounds_chance_pct') return `+${val}%撕裂`;
+  if (stat === 'life_leech_pct') return `+${val}%吸血`;
+  if (stat === 'max_life') return `+${val}生命`;
+  if (stat === 'energy') return `+${val}精力`;
+  if (stat === 'mana_regen_pct') return `+${val}%回蓝`;
+  if (stat === 'proc_chain_lightning_on_kill') return `击杀${val}%雷暴链`;
+  if (stat === 'proc_frozen_orb_on_cast') return `施法${val}%冰封球`;
+  if (stat === 'proc_meteor_on_cast') return `施法${val}%陨石雨`;
+  if (stat === 'proc_poison_nova_on_kill') return `击杀${val}%剧毒新星`;
+  if (stat === 'proc_holy_nova_when_struck') return `受击${val}%神圣新星`;
+  if (stat === 'ks_elem_overload') return '★元素超载(×1.38总伤)';
+  if (stat === 'ks_blood_magic') return '★血肉祭礼(零蓝燃血)';
+  if (stat === 'ks_merc_bond') return '★授印同心(随从×1.65)';
+  if (stat === 'convert_phys_to_cold') return '★100%转冰冷';
+  if (stat === 'convert_to_poison') return '★100%转剧毒';
+  if (stat === 'convert_phys_to_fire') return '★100%转烈焰';
+  return formatStatLine(stat, val, null);
+}
+
+export function rollVariableHoradricJewel(jewelDefOrId: any, forcePerfect = false) {
+  const jwl = typeof jewelDefOrId === 'string' ? JEWEL_MAP[jewelDefOrId] : jewelDefOrId;
+  const tpl = jwl || HORADRIC_JEWELS[0];
+  let varCnt = 0;
+  let ratioSum = 0;
+  let allAtMax = true;
+  const rolledMods: Array<[string, number]> = [];
+  const modSummaries: string[] = [];
+
+  for (const [st, maxV] of (tpl.mods || [])) {
+    if (FIXED_JEWEL_STAT_KEYS.has(st) || maxV <= 1) {
+      rolledMods.push([st, maxV]);
+      modSummaries.push(summarizeRolledJewelMod(st, maxV));
+      continue;
+    }
+    const minV = calcJewelModMinBound(maxV);
+    const val = forcePerfect ? maxV : randInt(minV, maxV);
+    varCnt += 1;
+    ratioSum += maxV > minV ? (val - minV) / (maxV - minV) : 1;
+    if (val < maxV) allAtMax = false;
+    rolledMods.push([st, val]);
+    modSummaries.push(summarizeRolledJewelMod(st, val));
+  }
+
+  const rollQualityPct = varCnt > 0 ? Math.round((ratioSum / varCnt) * 100) : 100;
+  const isPerfect = allAtMax;
+  let dynName = String(tpl.name || '赫拉迪姆宝珠');
+  let dynShort = String(tpl.short || '❖宝珠');
+  if (/^\d+\/\d+\s/.test(dynName) && rolledMods.length >= 2) {
+    const pairTag = `${rolledMods[0][1]}/${rolledMods[1][1]}`;
+    dynName = dynName.replace(/^\d+\/\d+/, pairTag);
+    dynShort = dynShort.replace(/\d+\/\d+/, pairTag);
+    if (tpl.id === 'jwl_ruby_fervor') {
+      dynShort = `❖${rolledMods[0][1]}ED/${rolledMods[1][1]}IAS`;
+    } else if (tpl.id === 'jwl_scintillating') {
+      dynShort = `❖${rolledMods[0][1]}全抗/${rolledMods[1][1]}FHR`;
+    } else if (tpl.id === 'jwl_primal_pack') {
+      dynShort = `❖${rolledMods[0][1]}召唤/${rolledMods[1][1]}暴`;
+    }
+  }
+  const qualSuffix = isPerfect ? ' [★满变]' : ` [${rollQualityPct}%]`;
+  return {
+    uid: 'vjwl_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36).slice(-4),
+    baseJewelId: tpl.id,
+    tier: tpl.tier || 'unique',
+    cls: tpl.cls || (tpl.tier === 'keystone' ? 'q-keystone' : 'q-unique'),
+    name: `${dynName}${qualSuffix}`,
+    short: `${dynShort}${isPerfect ? '★' : ''}`,
+    desc: modSummaries.join(' · '),
+    mods: rolledMods,
+    rollQualityPct,
+    isPerfect,
+    locked: Boolean(isPerfect || tpl.tier === 'keystone')
   };
 }
 

@@ -29,7 +29,7 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       </button>
     </div>
 
-    {/* 中：极简四大核心主导航（征战 / 角色 / 行囊 / 祭坛） */}
+    {/* 中：五大核心主导航（征战 / 角色 / 行囊 / 祭坛 / 圣杯） */}
     <nav id="mainTabNav" className="flex items-center gap-1">
       <button type="button" data-tab="battle" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn-ember" title="快捷键 Alt+1：主战场、古路点直传速刷与 15 层深渊远征">
         ⚔ 征战
@@ -40,8 +40,11 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <button type="button" data-tab="inventory" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、10×4 护身符矩阵、随身包与共享大箱子">
         ❖ 行囊
       </button>
-      <button id="navTabWorkshopBtn" type="button" data-tab="workshop" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、锻造洗练、红门讨伐、异界星盘与圣杯图鉴">
+      <button id="navTabWorkshopBtn" type="button" data-tab="workshop" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、打孔升阶、锻造洗练、红门讨伐与异界星盘">
         ⚒ 祭坛
+      </button>
+      <button id="navTabGrailBtn" type="button" data-tab="grail" className="tab-btn px-2.5 py-1 text-xs font-semibold ruin-btn text-amber-200" title="快捷键 Alt+5：赫拉迪姆永恒圣杯图鉴殿堂（全圣物收集进度、未收集掉落出处与跨周目永久满变神恩）">
+        🏆 圣杯<span id="navGrailPctBadge" className="ml-1 px-1 bg-[#2a2013] border border-[#8c6d32] text-[#f3d796] mono-num text-[10px]">0%</span>
       </button>
     </nav>
 

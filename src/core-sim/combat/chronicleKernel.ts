@@ -9,7 +9,7 @@ import { getActiveStorageAdapter, setActiveStorageAdapter } from '../../storage-
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
-  WAYPOINT_HUNT_ZONES, getDualClassTitle, getKeystoneInfo, rollProceduralRareJewel
+  WAYPOINT_HUNT_ZONES, getDualClassTitle, getKeystoneInfo, rollProceduralRareJewel, rollWeightedRuneFromPool
 } from '../data';
 import { Game } from '../state';
 import {
@@ -27,7 +27,7 @@ import {
 } from '../formulas/statsAndPierce';
 import {
   createItemFromUnique, createItemFromSet, createRareItem,
-  createSocketedBase, socketRuneIntoItem, finalizeItemDefenseAndDamage
+  createSocketedBase, socketRuneIntoItem, finalizeItemDefenseAndDamage, reconcileIncompatibleOffhand
 } from '../items/itemFactory';
 import { Stage6Runtime, GheedGambleRuntime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, AutoCruiseCore, spawnWaveForCurrentNode } from './monsterEcology';
@@ -902,6 +902,9 @@ export const ChronicleRuntime: any = {
         it._inLockbox = false;
         Game.stash.push(it);
       }
+    }
+    if (reconcileIncompatibleOffhand('weapon', true) || reconcileIncompatibleOffhand('alt_weapon', true)) {
+      this.captureLiveGameIntoActiveSlot();
     }
     this.rebalanceDualSatchel();
     this.corpsesOnStage = 0;
@@ -2049,19 +2052,23 @@ export const ChronicleRuntime: any = {
       currNode.cleared = true;
     }
 
-    // 尸体生成与【骸骨避雷针】/【苦修挖尸二次TC】
+    // 尸体生成与【骸骨避雷针】/【苦修挖尸二次TC】（v67 修复：严格遵守当前难度 diffSpec.maxRuneOrder 与真实掉落权重，杜绝普通难度挖出 30# 贝！）
     this.corpsesOnStage = Math.min(6, this.corpsesOnStage + 1);
-    if (sl.primaryMastery === 'zealot_penitent' && (enemy.isElite || Math.random() < 0.35)) {
+    const diffSpecHork = getActiveDifficultySpec();
+    if (sl.primaryMastery === 'zealot_penitent' && (enemy.isElite || enemy.isBoss || Math.random() < 0.24)) {
       this.corpsesOnStage = Math.max(0, this.corpsesOnStage - 1);
       StageBridge.horkBeamFrames = 24;
       StageBridge.pops.push({ text: '挖尸双抽TC!', x: 8.1, lane: 1, color: '#fbbf24', ttl: 32 });
-      if (Math.random() < 0.55) {
-        const highPool = ['rune_23_mal', 'rune_24_ist', 'rune_30_ber', 'rune_15_hel'];
-        const rid = highPool[randInt(0, highPool.length - 1)];
-        Game.drawer.runes[rid] = (Game.drawer.runes[rid] || 0) + 1;
-        Game.grail.runes.add(rid);
-        SoundFx.runeDrop();
-        pushLog(`苦修特权【圣物搜刮(Find Item)】无视 NoDrop 挖出高阶符文：【${RUNE_MAP[rid].name}】！`, 'q-rune font-bold');
+      const horkRuneProb = (enemy.isElite || enemy.isBoss) ? 0.10 : 0.022;
+      if (Math.random() < horkRuneProb) {
+        const allowedHorkRunes = RUNES.filter(x => x.order <= (diffSpecHork.maxRuneOrder || 12));
+        const pickedRune = rollWeightedRuneFromPool(allowedHorkRunes);
+        if (pickedRune) {
+          Game.drawer.runes[pickedRune.id] = (Game.drawer.runes[pickedRune.id] || 0) + 1;
+          Game.grail.runes.add(pickedRune.id);
+          SoundFx.runeDrop(pickedRune.order);
+          pushLog(`苦修特权【圣物搜刮(Find Item)】搜刮尸骸寻获符文：【${pickedRune.name}】！`, 'q-rune font-bold');
+        }
       }
       if (sl.secondaryMastery === 'necrotic_artifice') {
         Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.floor(Game.combat.hero.maxHp * 0.12));
@@ -2092,13 +2099,15 @@ export const ChronicleRuntime: any = {
         this.corpsesOnStage = Math.max(0, this.corpsesOnStage - 1);
         StageBridge.horkBeamFrames = 18;
         StageBridge.pops.push({ text: '❖战旗·副修剖尸!', x: 7.9, lane: 0, color: '#fbbf24', ttl: 24 });
-        if (Math.random() < 0.36) {
-          const secPool = ['rune_15_hel', 'rune_21_pul', 'rune_22_um', 'rune_23_mal', 'rune_24_ist'];
-          const rid = secPool[randInt(0, secPool.length - 1)];
-          Game.drawer.runes[rid] = (Game.drawer.runes[rid] || 0) + 1;
-          Game.grail.runes.add(rid);
-          SoundFx.runeDrop();
-          pushLog(`❖ 先祖战旗显化【副修剖尸寻宝】搜出符文：【${RUNE_MAP[rid].name}】！`, 'q-rune');
+        if (Math.random() < 0.08) {
+          const allowedSecRunes = RUNES.filter(x => x.order <= (diffSpecHork.maxRuneOrder || 12));
+          const pickedSecRune = rollWeightedRuneFromPool(allowedSecRunes);
+          if (pickedSecRune) {
+            Game.drawer.runes[pickedSecRune.id] = (Game.drawer.runes[pickedSecRune.id] || 0) + 1;
+            Game.grail.runes.add(pickedSecRune.id);
+            SoundFx.runeDrop(pickedSecRune.order);
+            pushLog(`❖ 先祖战旗显化【副修剖尸寻宝】搜出符文：【${pickedSecRune.name}】！`, 'q-rune');
+          }
         }
       }
     }
@@ -2727,6 +2736,18 @@ export const ChronicleRuntime: any = {
       finalizeItemDefenseAndDamage(rusticArm);
       this.registerLedgerItem(rusticWep, rKey, `char:${slotId}:equipped:weapon`);
       this.registerLedgerItem(rusticArm, rKey, `char:${slotId}:equipped:armor`);
+      if (pri === 'valkyrie_ranger') {
+        const rusticQuiver = createSocketedBase('hunting_quiver', 0, 'normal', false);
+        rusticQuiver.ilvl = 1;
+        rusticQuiver.alvl = 1;
+        rusticQuiver.reqLvlOverride = 1;
+        rusticQuiver.reqStrOverride = 0;
+        rusticQuiver.reqDexOverride = 0;
+        rusticQuiver.displayName = '见习游侠的粗皮箭袋';
+        rusticQuiver.modifiers = [{ stat: 'pierce_arrow_pct', value: 8, source: 'implicit' }];
+        finalizeItemDefenseAndDamage(rusticQuiver);
+        this.registerLedgerItem(rusticQuiver, rKey, `char:${slotId}:equipped:shield`);
+      }
     } else {
       // 路径二：Lv.88 终局沙盒速测号 —— 按八大修会精准配发满套本命武器 + 副手/圣盾 + 头冠 + 胸甲 + 手靴腰带，杜绝空手入地狱！
       const mkUniqOrRare = (uId, fallbackBaseId, lp = 1) => {

@@ -9,7 +9,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
   return (
     <Fragment>
   {/* ==================== TAB 3: 赫拉迪姆现代工坊 ==================== */}
-  {/* ==================== TAB: 赫拉迪姆祭坛（合并现代工坊 + 异界星盘 + 圣杯图鉴/幻影码） ==================== */}
+  {/* ==================== TAB: 赫拉迪姆祭坛（现代工坊 + 异界星盘） ==================== */}
   <section id="view-workshop" className="hidden space-y-3">
     <div className="d2-card rounded-xl p-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
@@ -41,7 +41,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
           <button type="button" data-ws="atlas_embed" data-ws-tier="mid" className="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-purple-200 border border-stone-800" title="快捷键 Alt+4：庇护所异界星盘天赋树">
             ✦ 异界星盘
           </button>
-          <button type="button" data-ws="grail_embed" className="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-amber-200 border border-stone-800" title="快捷键 Alt+5：赫拉迪姆圣杯图鉴与异步幻影挑战码">
+          <button type="button" data-goto-top-grail="1" className="px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 border border-amber-700/60 transition" title="快捷键 Alt+5：前往顶栏独立【🏆 圣杯】图鉴殿堂">
             🏆 圣杯图鉴
           </button>
         </div>
@@ -65,39 +65,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
         </div>
       </div>
 
-      {/* 内嵌子页：圣杯图鉴与幻影构建码（原 #view-grail，保留完整 ID） */}
-      <div id="view-grail" className="hidden pt-1">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-7 d2-card rounded-xl p-3.5 space-y-3">
-            <div className="flex items-center justify-between border-b border-stone-800 pb-2">
-              <h2 className="gothic-title text-sm font-bold text-amber-200" title="首次掉落暗金、绿装或合成符文之语自动点亮跨周目永久加成">赫拉迪姆圣杯图鉴</h2>
-              <span id="grailProgressBadge" className="text-xs mono-num px-2 py-1 rounded bg-amber-950/80 border border-amber-700/50 text-amber-200">进度 0/11</span>
-            </div>
-            <div id="grailBonusesSummary" className="p-2.5 rounded-lg bg-stone-900/90 border border-amber-900/50 text-xs text-amber-100 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-            <div id="grailCollectionGrid" className="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-          </div>
-
-          <div className="lg:col-span-5 d2-card rounded-xl p-3.5 space-y-3">
-            <div className="border-b border-stone-800 pb-2">
-              <h2 className="gothic-title text-sm font-bold text-red-200" title="导出当前配装分享码，或解析他人分享码召唤高爆率幻影强敌乱入战场">堕落奈非天幻影码</h2>
-            </div>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <button id="btnExportBuildCode" type="button" className="px-3 py-1.5 rounded text-xs font-semibold bg-amber-900/60 hover:bg-amber-800/70 border border-amber-600/60 text-amber-100">
-                  导出当前构建码
-                </button>
-                <button id="btnLoadPresetBuildCode" type="button" className="px-3 py-1.5 rounded text-xs bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200">
-                  填入满配电法码
-                </button>
-              </div>
-              <textarea id="txtBuildCode" rows="4" placeholder="粘贴 D2R-IDLE-... 构建分享码" className="w-full rounded-lg bg-black/80 border border-stone-700 p-2.5 text-xs mono-num text-amber-200 focus:outline-none focus:border-amber-500"></textarea>
-              <button id="btnChallengeBuildCode" type="button" className="w-full py-2 rounded-lg text-xs font-bold bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-100 transition">
-                召唤【堕落奈非天幻影】切磋
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* 圣杯图鉴已升格为顶栏独立一级菜单 #view-grail (HolyGrailSanctuaryView.tsx) */}
     </div>
   </section>
 

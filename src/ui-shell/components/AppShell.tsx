@@ -8,6 +8,7 @@ import { BattleExpeditionView } from './BattleExpeditionView';
 import { InventoryVaultView } from './InventoryVaultView';
 import { WorkshopCubeView } from './WorkshopCubeView';
 import { CharacterMasteryView } from './CharacterMasteryView';
+import { HolyGrailSanctuaryView } from './HolyGrailSanctuaryView';
 import { HoradricCodexView } from './HoradricCodexView';
 import { MobileTacticalDock } from './MobileTacticalDock';
 
@@ -26,6 +27,7 @@ export function AppShell({ snapshot }: AppShellProps) {
         <BattleExpeditionView snapshot={snapshot} />
         <InventoryVaultView snapshot={snapshot} />
         <WorkshopCubeView snapshot={snapshot} />
+        <HolyGrailSanctuaryView snapshot={snapshot} />
         <CharacterMasteryView snapshot={snapshot} />
         <HoradricCodexView snapshot={snapshot} />
       </main>
