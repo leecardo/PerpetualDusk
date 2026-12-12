@@ -182,6 +182,9 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <button id="btnToggleAutoCruise" type="button" className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold" title="切换自动巡航策略（岔路/路点驻停、全自动推进、手动驻留刷怪）">
             ● 巡航
           </button>
+          <button id="btnToggleAutoPathfind" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-500/65 text-cyan-200 transition" title="经验衰减自动寻路：开启后，当角色在当前地图挂机等级偏高、获取经验因等级差扣减至 ≤62%（高出区域怪物 ≥7 级）时，自动跨过驻留/岔路/路点/魔神门前限制进入下一张地图（在安全路点自动顺带入库）">
+            🧭 寻路:开
+          </button>
           <button id="btnExtractToStash" type="button" className="ruin-btn px-2.5 py-1 text-xs font-semibold" title="快捷键 E：在营地/古路点/已杀王节点将随身战利品 100% 存入公共宝库">
             回城入库
           </button>

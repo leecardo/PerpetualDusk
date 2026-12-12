@@ -12,7 +12,7 @@ import {
   getMobilityProfile, syncLiveVitalsToAggregatedCaps, getEffectiveHeroSkillBonus,
   ensureSlotDifficultyFields, ensureSlotWaypointFields, getActiveMercSpec
 } from '../formulas/statsAndPierce';
-import { createItemFromUnique, createSocketedBase, isT0DropItem, addCustomJewelToVault } from '../items/itemFactory';
+import { createItemFromUnique, createSocketedBase, isT0DropItem, addCustomJewelToVault, sortInventoryContainer } from '../items/itemFactory';
 import { drinkBeltPotion, handleHeroDefeat } from './combatTickEngine';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
 import { Stage6Runtime } from '../items/craftingAndCube';
@@ -1400,6 +1400,7 @@ export const Stage7Runtime: any = {
 
 export const AutoCruiseCore: any = {
   cruiseMode: 'pause_on_choice', // 'pause_on_choice' (岔路/路点/魔神驻停) | 'full_auto' (仅路点有脏包或魔神驻停) | 'manual' (驻留刷怪)
+  autoPathfindEnabled: true,     // v79 经验严重扣减时自动寻路进入下一张地图（默认开启）
   autoIdentifyEnabled: true,
   vaultPage: 'all',
   vaultViewMode: 'detail',
@@ -1414,6 +1415,144 @@ export const AutoCruiseCore: any = {
     return (!curr || curr.depth === 0 || curr.type === 'boss' || fastWarp) ? 1 : 2;
   },
   syncCruiseButtonUI() { getUiHooks().syncCruiseButtonUI(); },
+
+  autoBankBagAtSafeNode() {
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return 0;
+    if (Game.bag.length <= 0 || !ChronicleRuntime.canAccessSharedStashHere() || Game.stash.length >= 220) return 0;
+    let moved = 0;
+    while (Game.bag.length > 0 && Game.stash.length < 220) {
+      const it = Game.bag.shift();
+      it._inLockbox = false;
+      it._pinnedLockbox = false;
+      Game.stash.unshift(it);
+      moved += 1;
+    }
+    if (moved > 0) {
+      (Game as any)._lastDepositedToStashCount = moved;
+      if (Game.autoSortOnDeposit !== false) {
+        sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+      }
+      ChronicleRuntime.syncLedgerScopesAndSave();
+    }
+    return moved;
+  },
+
+  tryOverlevelAutoPathfind(slArg = null, currArg = null, forceImmediate = false) {
+    if (this.autoPathfindEnabled === false) return false;
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return false;
+    if (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.activeSpecialEncounter) return false;
+    const sl = slArg || ChronicleRuntime.getActiveSlot();
+    const curr = currArg || ChronicleRuntime.getCurrentDagNode();
+    if (!sl || !curr || sl.isFallenHardcore || (sl.level || 1) >= 99) return false;
+    if (!forceImmediate && this.wavesClearedInCurrentNode < 1) return false;
+
+    const xpInfo = ChronicleRuntime.getZoneOverlevelXpInfo(sl);
+    if (!xpInfo.isOverleveledSevere) return false;
+
+    const diffSpec = ensureSlotDifficultyFields(sl);
+    const nextDiffId = diffSpec.id === 'normal' ? 'nightmare' : (diffSpec.id === 'nightmare' ? 'hell' : null);
+
+    // A. 古路点直传模式 (battleTrackMode === 'waypoint')
+    if (sl.battleTrackMode === 'waypoint') {
+      const bankedWp = this.autoBankBagAtSafeNode();
+      const wpInfo = ensureSlotWaypointFields(sl);
+      const higherWps = WAYPOINT_HUNT_ZONES
+        .filter(w => wpInfo.unlockedActs.includes(w.act) && w.depth > (curr.depth || 0))
+        .sort((a, b) => a.depth - b.depth);
+
+      if (higherWps.length > 0) {
+        // 选择下一个更高等级的已解锁古路点（若下一锚点依然被碾压过多则直接跃迁至首个接近角色等级的锚点）
+        let targetWp = higherWps[0];
+        for (const cand of higherWps) {
+          const candLvl = Math.round(diffSpec.lvlBase + cand.depth * diffSpec.lvlStep);
+          targetWp = cand;
+          if ((sl.level || 1) - candLvl < (ChronicleRuntime.OVERLEVEL_ADVANCE_GAP_THRESHOLD || 7)) break;
+        }
+        sl.activeWaypointId = targetWp.id;
+        this.lastTrackedNodeId = targetWp.id;
+        this.wavesClearedInCurrentNode = 0;
+        if (typeof StageBridge !== 'undefined') StageBridge.portalFrames = 22;
+        SoundFx.portalWhoosh();
+        ChronicleRuntime.syncDagToLegacyMapNodes();
+        spawnWaveForCurrentNode();
+        ChronicleRuntime.syncLedgerScopesAndSave();
+        const bankNote = bankedWp > 0 ? `（顺带安全入库 ${bankedWp} 件战利品）` : '';
+        pushLog(`🧭【自动寻路跃迁】在【${curr.name}】等级偏高（Lv.${sl.level} vs 区域Lv.${xpInfo.effMlvl}，经验仅剩 ${xpInfo.zoneXpPct}%），已自动进入下一古路点【${targetWp.name}】${bankNote}！`, 'text-cyan-300 font-bold');
+        showToast(`🧭 经验衰减至 ${xpInfo.zoneXpPct}% → 已自动寻路前往【${targetWp.name}】`, 'gold');
+        renderAll();
+        return true;
+      }
+
+      // 当前已解锁的最高古路点依然等级过低：若下一难度已解锁则自动晋升难度，否则自动切回深渊远征推主线开新幕！
+      if (nextDiffId && Array.isArray(sl.unlockedDifficulties) && sl.unlockedDifficulties.includes(nextDiffId)) {
+        sl.battleTrackMode = 'expedition';
+        pushLog(`🧭【自动寻路跨难度晋升】当前难度古路点等级偏低（Lv.${sl.level} vs 区域Lv.${xpInfo.effMlvl}，经验仅剩 ${xpInfo.zoneXpPct}%），已自动晋升至下一难度！`, 'text-amber-300 font-bold');
+        ChronicleRuntime.switchSlotDifficulty(nextDiffId, true);
+        return true;
+      }
+
+      const maxUnlockedAct = wpInfo.unlockedActs.length > 0 ? Math.max(...wpInfo.unlockedActs) : 1;
+      const dagNow = Array.isArray(sl.dagNodes) ? sl.dagNodes : [];
+      const curDagObj = dagNow.find(n => n.nodeId === sl.currentNodeId) || dagNow[0];
+      const frontierBoss = dagNow.find(n => n.type === 'boss' && (n.act || Math.ceil((n.depth || 3) / 3)) === maxUnlockedAct && n.cleared);
+      const frontierWp = dagNow.find(n => n.type === 'waypoint' && (n.act || Math.ceil((n.depth || 2) / 3)) === maxUnlockedAct);
+      const jumpAnchor = (frontierBoss && (!curDagObj || frontierBoss.depth > curDagObj.depth))
+        ? frontierBoss
+        : ((frontierWp && (!curDagObj || frontierWp.depth > curDagObj.depth)) ? frontierWp : curDagObj);
+      if (jumpAnchor) {
+        const nextFromAnchor = (jumpAnchor.nextNodeIds || []).map(id => dagNow.find(n => n.nodeId === id)).filter(Boolean);
+        sl.battleTrackMode = 'expedition';
+        sl.currentNodeId = nextFromAnchor.length > 0 ? nextFromAnchor[0].nodeId : jumpAnchor.nodeId;
+        this.lastTrackedNodeId = sl.currentNodeId;
+        this.wavesClearedInCurrentNode = 0;
+        this.pauseBannerMsg = '';
+        ChronicleRuntime.syncDagToLegacyMapNodes();
+        spawnWaveForCurrentNode();
+        ChronicleRuntime.syncLedgerScopesAndSave();
+        const destName = ChronicleRuntime.getCurrentDagNode()?.name || '下一章节裂隙';
+        pushLog(`🧭【自动寻路推进主线】已解锁古路点经验衰减至 ${xpInfo.zoneXpPct}%，已自动切回深渊主线进入【${destName}】开拓新章节！`, 'text-cyan-300 font-bold');
+        showToast(`🧭 已自动切回深渊主线开拓新地图【${destName}】`, 'gold');
+        renderAll();
+        return true;
+      }
+      return false;
+    }
+
+    // B. 15 层深渊远征模式 (battleTrackMode === 'expedition')
+    const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
+    if (nextNodes.length > 0) {
+      const bossCand = nextNodes.find(n => n.type === 'boss');
+      if (bossCand && sl._autoPathBossCooldownNodeId === bossCand.nodeId) {
+        const nowTick = (Game.combat && Game.combat.tick) || 0;
+        if (nowTick < (sl._autoPathBossCooldownUntilTick || 0) && (sl.level || 1) < (sl._autoPathBossRetryAtLvl || 999)) {
+          return false;
+        }
+      }
+      const bankedExp = this.autoBankBagAtSafeNode();
+      const priority: Record<string, number> = { boss: 5, waypoint: 4, relic: 3, rune: 2, elite: 1, tz: 1 };
+      const bestNext = [...nextNodes].sort((a, b) => (priority[b.type] || 1) - (priority[a.type] || 1))[0];
+      this.pauseBannerMsg = '';
+      this.wavesClearedInCurrentNode = 0;
+      this.lastTrackedNodeId = bestNext.nodeId;
+      const bankNote = bankedExp > 0 ? `（顺带路点入库 ${bankedExp} 件战利品）` : '';
+      pushLog(`🧭【自动寻路推进】在【${curr.name}】等级偏高（Lv.${sl.level} vs 区域Lv.${xpInfo.effMlvl}，经验仅剩 ${xpInfo.zoneXpPct}%），已自动进入下一地图【${bestNext.name}】${bankNote}！`, 'text-cyan-300 font-bold');
+      showToast(`🧭 经验衰减至 ${xpInfo.zoneXpPct}% → 已自动寻路进入【${bestNext.name}】`, 'gold');
+      ChronicleRuntime.advanceToDagNode(bestNext.nodeId);
+      getUiHooks().syncCruiseButtonUI();
+      return true;
+    }
+
+    // D15 终章巴尔已击败且当前难度经验严重衰减：自动入库晋升下一难度（普通→噩梦 / 噩梦→地狱）
+    if (curr.depth === 15 && curr.cleared && nextDiffId && Array.isArray(sl.unlockedDifficulties) && sl.unlockedDifficulties.includes(nextDiffId)) {
+      this.autoBankBagAtSafeNode();
+      pushLog(`🧭【自动寻路跨难度晋升】本难度终章经验已衰减至 ${xpInfo.zoneXpPct}%（Lv.${sl.level} vs 区域Lv.${xpInfo.effMlvl}），已自动满载入库并晋升下一难度！`, 'text-amber-300 font-bold');
+      ChronicleRuntime.switchSlotDifficulty(nextDiffId, true);
+      return true;
+    }
+
+    return false;
+  },
+
   onWaveClearedTryAutoCruise() {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return false;
     if (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.activeSpecialEncounter) return false;
@@ -1427,6 +1566,11 @@ export const AutoCruiseCore: any = {
       this.wavesClearedInCurrentNode = 0;
     }
     this.wavesClearedInCurrentNode += 1;
+
+    // v79 经验衰减自动寻路：当角色在该地图挂机等级偏高导致经验严重扣减 (≤62%，高出怪物 ≥7 级) 时，自动突破当前驻留进入下一张地图！
+    if (this.autoPathfindEnabled !== false && this.tryOverlevelAutoPathfind(sl, curr, false)) {
+      return true;
+    }
 
     // 方案 B 古路点直传模式：满包自动安全转入大箱子 + 可选自动追随恐怖地带，永不卡波次无限连刷！
     if (sl.battleTrackMode === 'waypoint') {

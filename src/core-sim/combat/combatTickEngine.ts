@@ -124,6 +124,9 @@ export function stepSingleTick() {
       AutoCruiseCore.cruiseMode !== 'manual'
     );
     if (isClearedExpBossGate) {
+      if (Boolean(AutoCruiseCore) && AutoCruiseCore.autoPathfindEnabled !== false && AutoCruiseCore.tryOverlevelAutoPathfind(activeSlTick, curDagHere, true)) {
+        return;
+      }
       c.hero.skillName = '魔神已伏诛 · 待择路推进';
       c.hero.totalF = 16;
       c.hero.elapsed = 0;

@@ -740,5 +740,81 @@ const rangerBowRatio = rangerBowQuiv / Math.max(1, rangerDrops);
 assert.ok(rangerBowRatio > sorcBowRatio, `Valkyrie Ranger bow+quiver share (${(rangerBowRatio * 100).toFixed(1)}%) exceeds Sorceress (${(sorcBowRatio * 100).toFixed(1)}%)`);
 console.log(`[PASS] v78 Act 3 Kurast Stability, Softcore Zero-Item-Loss Protection & Bow Drop Balance (Sorc=${(sorcBowRatio * 100).toFixed(1)}%, Ranger=${(rangerBowRatio * 100).toFixed(1)}%) Suite Green!`);
 
+// === v79 Regression Suite: Over-Level XP Deduction Auto-Pathfinding (Expedition, Manual, Waypoint, Boss Gate & Anti-Bounce) ===
+CoreSim.ChronicleRuntime.createNewCharacterSlot('自动寻路测试号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv1_pioneer');
+const pfSl = CoreSim.ChronicleRuntime.getActiveSlot();
+pfSl.difficulty = 'normal';
+pfSl.level = 16; // D2 Normal mLvl = 7 -> levelGap = 9 -> zoneXpPct = 24% (severe deduction!)
+pfSl.dagNodes = CoreSim.ChronicleRuntime.generate15LayerDag(20261213, 'normal');
+const pfD2Wp = pfSl.dagNodes.find(n => n.depth === 2 && n.type === 'waypoint');
+const pfD3Boss = pfSl.dagNodes.find(n => n.depth === 3 && n.type === 'boss');
+pfSl.currentNodeId = pfD2Wp.nodeId;
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+
+// 1) Verify zone overlevel detection distinguishes zone gap from global Lv.85+ ladder scaling
+const xpOverD2 = CoreSim.ChronicleRuntime.getZoneOverlevelXpInfo(pfSl);
+assert.strictEqual(xpOverD2.zoneXpPct, 24, 'Lv.16 hero in mLvl 7 D2 has 24% zone XP retention');
+assert.strictEqual(xpOverD2.isOverleveledSevere, true, 'Lv.16 hero in mLvl 7 D2 triggers severe overlevel flag');
+
+// 2) When autoPathfindEnabled = false and cruiseMode = 'manual', character stays put on D2
+CoreSim.AutoCruiseCore.cruiseMode = 'manual';
+CoreSim.AutoCruiseCore.autoPathfindEnabled = false;
+CoreSim.AutoCruiseCore.lastTrackedNodeId = pfD2Wp.nodeId;
+CoreSim.AutoCruiseCore.wavesClearedInCurrentNode = 0;
+assert.strictEqual(CoreSim.AutoCruiseCore.onWaveClearedTryAutoCruise(), false, 'Auto-pathfind disabled respects manual stay');
+assert.strictEqual(pfSl.currentNodeId, pfD2Wp.nodeId, 'Hero remained on D2 when autoPathfindEnabled is false');
+
+// 3) Enable autoPathfindEnabled = true: even in 'manual' mode with dirty loot at a Waypoint before a Boss gate (D3),
+//    clearing a wave auto-banks the bag item and auto-advances D2 -> D3!
+CoreSim.AutoCruiseCore.autoPathfindEnabled = true;
+const dummyBagLoot = CoreSim.createRareItem('crystal_sword', 12, true, 3);
+CoreSim.Game.bag = [dummyBagLoot];
+const stashBeforePf = CoreSim.Game.stash.length;
+const hoppedD3 = CoreSim.AutoCruiseCore.onWaveClearedTryAutoCruise();
+assert.strictEqual(hoppedD3, true, 'Over-level auto-pathfind broke out of manual/waypoint/pre-boss hold');
+assert.strictEqual(pfSl.currentNodeId, pfD3Boss.nodeId, 'Hero automatically advanced from D2 into D3 Boss map');
+assert.strictEqual(CoreSim.Game.bag.length, 0, 'Auto-pathfind safely auto-banked bag loot at D2 Waypoint before advancing');
+assert.strictEqual(CoreSim.Game.stash.length, stashBeforePf + 1, 'Auto-banked loot safely added to shared Stash');
+
+// 4) Boss defeat cooldown prevents immediate infinite boss bounce until cooldown expires or +1 level gained
+CoreSim.Game.combat.tick = 1000;
+CoreSim.ChronicleRuntime.settleDefeat('痛苦女王·安达利尔');
+assert.strictEqual(pfSl.currentNodeId, pfD2Wp.nodeId, 'Boss defeat retreated to D2 Waypoint');
+assert.strictEqual(CoreSim.AutoCruiseCore.onWaveClearedTryAutoCruise(), false, 'Boss defeat cooldown prevents immediate bounce back into D3 Boss');
+pfSl.level = 17; // Gained +1 level -> retry unlocked!
+assert.strictEqual(CoreSim.AutoCruiseCore.onWaveClearedTryAutoCruise(), true, 'Gaining +1 level unlocks Boss retry via auto-pathfind');
+assert.strictEqual(pfSl.currentNodeId, pfD3Boss.nodeId, 'Hero re-entered D3 Boss after gaining +1 level');
+
+// 5) Once D3 Boss is cleared while still overleveled (Lv.17 vs D3 mLvl 9 -> gap 8 -> 43% XP), auto-pathfind advances into D4 Act 2!
+pfD3Boss.cleared = true;
+CoreSim.AutoCruiseCore.cruiseMode = 'pause_on_choice';
+const hoppedD4 = CoreSim.AutoCruiseCore.onWaveClearedTryAutoCruise();
+assert.strictEqual(hoppedD4, true, 'Over-level auto-pathfind bypassed D3->D4 fork pause and entered Act 2 D4');
+assert.strictEqual(CoreSim.ChronicleRuntime.getCurrentDagNode().depth, 4, 'Hero is now in Act 2 D4');
+
+// 6) Waypoint Direct Mode (battleTrackMode === 'waypoint') auto-warps to level-appropriate unlocked waypoint!
+pfSl.unlockedActsByDiff = { normal: [1, 2, 3], nightmare: [], hell: [] };
+pfSl.battleTrackMode = 'waypoint';
+pfSl.activeWaypointId = 'wp_a1_countess'; // depth 2, mLvl 7
+pfSl.level = 22; // gap 15 -> 0% XP at Countess!
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+CoreSim.AutoCruiseCore.lastTrackedNodeId = 'wp_a1_countess';
+CoreSim.AutoCruiseCore.wavesClearedInCurrentNode = 0;
+const hoppedWp = CoreSim.AutoCruiseCore.onWaveClearedTryAutoCruise();
+assert.strictEqual(hoppedWp, true, 'Waypoint mode auto-pathfind hopped out of 0%-XP Countess');
+assert.ok(pfSl.activeWaypointId.startsWith('wp_a3_'), `Waypoint mode hopped to level-appropriate Act 3 waypoint (${pfSl.activeWaypointId})`);
+
+// 7) High-level Hell hero (Lv.90 in mLvl 86 Hell zone -> gap 4 <= 5) has 100% zoneXpPct and does NOT falsely trigger overlevel hop
+pfSl.difficulty = 'hell';
+pfSl.battleTrackMode = 'waypoint';
+pfSl.unlockedActsByDiff.hell = [1, 2, 3, 4, 5];
+pfSl.activeWaypointId = 'wp_a5_worldstone';
+pfSl.level = 90;
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+const hellXpInfo = CoreSim.ChronicleRuntime.getZoneOverlevelXpInfo(pfSl);
+assert.strictEqual(hellXpInfo.zoneXpPct, 100, 'Lv.90 hero in mLvl 87 Hell Worldstone has 100% zone XP retention');
+assert.strictEqual(hellXpInfo.isOverleveledSevere, false, 'Lv.90 hero in Hell Worldstone does NOT falsely trigger over-level skip');
+console.log('[PASS] v79 Over-Level XP Penalty Auto-Pathfinding (Expedition, Manual, Fork, Waypoint, Boss Cooldown & Direct Waypoint Hop) Suite Green!');
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

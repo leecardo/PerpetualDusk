@@ -627,7 +627,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
     sl.playersCount = Game.playersCount || 1;
     sl.activeWeaponSet = Game.activeWeaponSet || 1;
-    if (Boolean(AutoCruiseCore)) sl.cruiseMode = AutoCruiseCore.cruiseMode || 'pause_on_choice';
+    if (Boolean(AutoCruiseCore)) {
+      sl.cruiseMode = AutoCruiseCore.cruiseMode || 'pause_on_choice';
+      sl.autoPathfindEnabled = AutoCruiseCore.autoPathfindEnabled !== false;
+    }
     sl.sunderEnabled = Game.sunderEnabled;
     sl.mercType = Game.mercType;
     sl.mercAura = Game.mercAura;
@@ -966,6 +969,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     syncLootFilterControlsUI();
     if (Boolean(AutoCruiseCore)) {
       AutoCruiseCore.cruiseMode = sl.cruiseMode || 'pause_on_choice';
+      AutoCruiseCore.autoPathfindEnabled = sl.autoPathfindEnabled !== false;
       AutoCruiseCore.syncCruiseButtonUI();
     }
     const st = getHeroAggregatedStats();
@@ -2703,6 +2707,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       const reqXp = this.calcXpRequiredForLevel(sl.level || 1);
       sl.xp = Math.max(0, Math.round((sl.xp || 0) - reqXp * xpLossRatio));
     }
+    if (curr && curr.type === 'boss') {
+      sl._autoPathBossCooldownNodeId = curr.nodeId;
+      sl._autoPathBossCooldownUntilTick = ((Game.combat && Game.combat.tick) || 0) + 2250;
+      sl._autoPathBossRetryAtLvl = (sl.level || 1) + 1;
+    }
     const retreatNodeId = this.resolveSameActSafeRetreatNodeId(sl, curr, true);
     const steppedBackFromBoss = retreatNodeId !== curr.nodeId;
     sl.currentNodeId = retreatNodeId;
@@ -2746,6 +2755,34 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     return 0.62;             // 地狱通关后终局天梯追梦期 (Lv.80~99)：长线圣杯与 Lv.93 橙链冲刺
   },
 
+  OVERLEVEL_ADVANCE_GAP_THRESHOLD: 7,
+
+  getZoneOverlevelXpInfo(slotArg = null) {
+    const sl = slotArg || (this.initialized ? this.getActiveSlot() : null);
+    const level = Math.max(1, Math.min(99, sl ? (sl.level || 1) : 1));
+    const isMaxLevel = level >= 99;
+    const nodeInfo = sl ? this.resolveSlotEffectiveNodeLevel(sl) : { baseLvl: 1, effMlvl: 1, isTz: false, tzUnlocked: false, act: 1, depth: 0 };
+    const effMlvl = Math.max(1, nodeInfo.effMlvl || 1);
+    const levelGap = level - effMlvl;
+    const OVER_CLIFF: Record<number, number> = { 6: 0.81, 7: 0.62, 8: 0.43, 9: 0.24, 10: 0.05, 11: 0.02, 12: 0.01 };
+    const zoneXpMult = isMaxLevel ? 1.0 : (levelGap <= 5 ? 1.0 : (OVER_CLIFF[levelGap] ?? 0));
+    const zoneXpPct = Math.round(zoneXpMult * 100);
+    const gapTh = this.OVERLEVEL_ADVANCE_GAP_THRESHOLD || 7;
+    const isOverleveledSevere = !isMaxLevel && levelGap >= gapTh;
+    return {
+      level,
+      isMaxLevel,
+      effMlvl,
+      levelGap,
+      zoneXpMult,
+      zoneXpPct,
+      isOverleveledSevere,
+      act: nodeInfo.act || 1,
+      depth: nodeInfo.depth || 0,
+      isTz: Boolean(nodeInfo.isTz),
+    };
+  },
+
   getHeroXpProgressSnapshot(slotArg = null) {
     const sl = slotArg || (this.initialized ? this.getActiveSlot() : null);
     const level = Math.max(1, Math.min(99, sl ? (sl.level || 1) : 1));
@@ -2759,7 +2796,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const isCamp = (nodeInfo.depth || 0) === 0;
     const rawEff = (!isCamp && !isMaxLevel) ? this.calcLevelXpEfficiency(level, nodeInfo.effMlvl) : 1.0;
     const xpEffPct = Math.round(rawEff * 100);
-    const xpPenaltyState = isMaxLevel ? 'max' : (isCamp ? 'camp' : (xpEffPct <= 0 ? 'zero_cliff' : (xpEffPct < 75 ? 'warn' : 'normal')));
+    const overInfo = this.getZoneOverlevelXpInfo(sl);
+    const xpPenaltyState = isMaxLevel ? 'max' : (isCamp ? 'camp' : (xpEffPct <= 0 ? 'zero_cliff' : ((xpEffPct < 75 || overInfo.zoneXpPct < 85) ? 'warn' : 'normal')));
 
     const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.50;
     const paceMult = this.calcXpPaceForLevel(level);
@@ -2797,6 +2835,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       isTz: nodeInfo.isTz,
       isCamp,
       xpEffPct,
+      zoneXpPct: overInfo.zoneXpPct,
+      levelGap: overInfo.levelGap,
+      isOverleveledSevere: overInfo.isOverleveledSevere,
       xpPenaltyState,
       estXpPerWave,
       estWavesToLevel,

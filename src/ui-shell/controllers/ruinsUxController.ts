@@ -47,6 +47,15 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       this.wavesClearedInCurrentNode = 0;
     }
 
+    const xpOverInfo = ChronicleRuntime.getZoneOverlevelXpInfo(sl);
+    const overlevelBadgeHtml = !xpOverInfo.isMaxLevel && xpOverInfo.zoneXpPct < 100
+      ? (xpOverInfo.isOverleveledSevere
+        ? (this.autoPathfindEnabled !== false
+          ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-400/75 text-cyan-200 font-bold">🧭 等级偏高(经验${xpOverInfo.zoneXpPct}%) · 本波后自动寻路进下一图</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-500/75 text-amber-200 font-semibold">⚠ 等级偏高(经验仅${xpOverInfo.zoneXpPct}% · 开「🧭寻路」可自动进下一图)</span>`)
+        : `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-600/50 text-amber-200/90">经验效率 ${xpOverInfo.zoneXpPct}%${this.autoPathfindEnabled !== false ? ' (≤62%自动寻路)' : ''}</span>`)
+      : '';
+
     if (sl.battleTrackMode === 'waypoint') {
       const isTzNow = ChronicleRuntime.isTerrorZoneUnlockedForSlot(sl) && (curr.act === ChronicleRuntime.activeTerrorAct);
       const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
@@ -58,6 +67,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
             <span class="text-[#ead9bc] font-semibold">第${curr.act}幕 · ${curr.name}</span>
             <span class="text-[#b8a27e]">(${curr.tag || '定向掉落'})</span>
             ${isTzNow ? '<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-400 text-purple-200 font-bold">⚡恐怖地带生效(+45%经验)</span>' : ''}
+            ${overlevelBadgeHtml}
           </div>
           <div class="flex items-center gap-2 text-[11px] text-stone-400">
             <span>已连刷 <strong class="text-sky-300">${this.wavesClearedInCurrentNode}</strong> 波 · 满 ${autoBankCap} 件 (${Game.bag.length}/${maxCapWp}) 自动零损入库</span>
@@ -162,6 +172,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         <div class="flex flex-wrap items-center gap-2">
           ${statePill}
           <span class="text-[#e5d4b7] font-semibold">${actNames[actId] || '庇护所荒野'} · 层级 D${curr.depth}/15 (${overallPct}%)</span>
+          ${overlevelBadgeHtml}
         </div>
         <div class="text-[11px] text-[#a89a84]">${wpHint} · ${bossHint}</div>
       </div>
@@ -247,7 +258,39 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     showToast(labels[this.cruiseMode], this.cruiseMode === 'elite_snipe' ? 'gold' : 'info');
   },
 
+  toggleAutoPathfind() {
+    this.autoPathfindEnabled = !(this.autoPathfindEnabled !== false);
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      const sl = ChronicleRuntime.getActiveSlot();
+      if (sl) sl.autoPathfindEnabled = this.autoPathfindEnabled;
+      ChronicleRuntime.syncLedgerScopesAndSave();
+      if (this.autoPathfindEnabled) {
+        const curr = ChronicleRuntime.getCurrentDagNode();
+        if (sl && curr && this.tryOverlevelAutoPathfind(sl, curr, this.wavesClearedInCurrentNode >= 1 || (curr.type === 'boss' && curr.cleared))) {
+          this.syncCruiseButtonUI();
+          return;
+        }
+      }
+    }
+    this.syncCruiseButtonUI();
+    this.renderExpeditionAutoGuide();
+    showToast(
+      this.autoPathfindEnabled
+        ? '🧭 已开启【经验衰减自动寻路】：当前图等级偏高导致经验扣减至 ≤62%（高出怪物 ≥7 级）时，将自动进入下一张地图！'
+        : '已关闭【经验衰减自动寻路】：角色将严格按当前巡航/驻留设置停留在所选地图',
+      this.autoPathfindEnabled ? 'gold' : 'info'
+    );
+  },
+
   syncCruiseButtonUI() {
+    const pfBtn = document.getElementById('btnToggleAutoPathfind');
+    if (pfBtn) {
+      const pfOn = this.autoPathfindEnabled !== false;
+      pfBtn.textContent = pfOn ? '🧭 寻路:开' : '🧭 寻路:关';
+      pfBtn.className = pfOn
+        ? 'px-2.5 py-1 rounded text-xs font-semibold bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-500/70 text-cyan-200 transition'
+        : 'ruin-btn px-2.5 py-1 text-xs text-stone-400';
+    }
     const btn = document.getElementById('btnToggleAutoCruise');
     if (!btn) return;
     const map = {
@@ -687,8 +730,9 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       if ((e.target as HTMLElement).closest('.slot-pill-btn')) rosterDrawer.classList.add('hidden');
     });
 
-    // 战场智能巡航开关与次级更多折叠抽屉
+    // 战场智能巡航开关、经验衰减自动寻路开关与次级更多折叠抽屉
     document.getElementById('btnToggleAutoCruise').addEventListener('click', () => this.cycleCruiseMode());
+    document.getElementById('btnToggleAutoPathfind')?.addEventListener('click', () => this.toggleAutoPathfind());
     document.getElementById('btnToggleMoreExpedition').addEventListener('click', e => {
       const extra = document.getElementById('expeditionExtraDrawer');
       const open = extra.classList.contains('hidden');
