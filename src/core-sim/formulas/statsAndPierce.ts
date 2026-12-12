@@ -229,25 +229,31 @@ export function getActiveDifficultySpec() {
 }
 
 export function ensureSlotQuestRewards(sl) {
-  if (!sl) return { completed: [], bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
+  if (!sl) return { completed: [], akaraAllStats: 0, bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
   if (!sl.questRewards) {
     const isEndgameSandbox = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 85) >= 75;
     sl.questRewards = isEndgameSandbox
       ? {
-          completed: ['normal:d5', 'normal:d10', 'normal:d15', 'nightmare:d5', 'nightmare:d10', 'nightmare:d15'],
-          bonusSkillPts: 2,
+          completed: [
+            'normal:d3', 'normal:d5', 'normal:d10', 'normal:d12', 'normal:d15',
+            'nightmare:d3', 'nightmare:d5', 'nightmare:d10', 'nightmare:d12', 'nightmare:d15'
+          ],
+          akaraAllStats: 10,
+          bonusSkillPts: 4,
           bonusBaseLife: 40,
           anyaAllRes: 20,
           larzukVouchers: 1
         }
       : {
           completed: [],
+          akaraAllStats: 0,
           bonusSkillPts: 0,
           bonusBaseLife: 0,
           anyaAllRes: 0,
           larzukVouchers: 0
         };
   }
+  if (typeof sl.questRewards.akaraAllStats !== 'number') sl.questRewards.akaraAllStats = 0;
   return sl.questRewards;
 }
 
@@ -899,11 +905,29 @@ export function getHeroAggregatedStats() {
   if (typeof Game !== 'undefined' && Game.combat && (Game.combat.chillingArmorTicks || 0) > 0) {
     st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 35;
   }
-  if (typeof Game !== 'undefined' && Game.combat && (Game.combat.gravityWardTicks || 0) > 0) {
-    st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
-  }
-  if (typeof Game !== 'undefined' && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0) {
-    st.lightning_resist += 15; st.fire_resist += 15; st.cold_resist += 15; st.poison_resist += 15;
+  if (typeof Game !== 'undefined' && Game.combat) {
+    if ((Game.combat.gravityWardTicks || 0) > 0) {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
+    }
+    if ((Game.combat.shadowFadeTicks || 0) > 0) {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 24;
+      st.lightning_resist += 48; st.fire_resist += 48; st.cold_resist += 48; st.poison_resist += 48;
+    }
+    if ((Game.combat.feralRageTicks || 0) > 0) {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 18;
+      st.lightning_resist += 20; st.fire_resist += 20; st.cold_resist += 20; st.poison_resist += 20;
+    }
+    if ((Game.combat.battleCryBuffTicks || 0) > 0) {
+      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 14;
+      st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 30;
+      st.lightning_resist += 22; st.fire_resist += 22; st.cold_resist += 22; st.poison_resist += 22;
+    }
+    if ((Game.combat.holyShieldBuffTicks || 0) > 0) {
+      st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 40;
+    }
+    if ((Game.combat.inquisitorSealTicks || 0) > 0) {
+      st.lightning_resist += 15; st.fire_resist += 15; st.cold_resist += 15; st.poison_resist += 15;
+    }
   }
 
   const activeSlotObj = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
@@ -934,11 +958,12 @@ export function getHeroAggregatedStats() {
   let allocVitLife = 0, allocEneMana = 0;
   if (Boolean(BuildSynergyCore) && activeSlotObj) {
     const b = BuildSynergyCore.ensureBuild(activeSlotObj);
+    const qrStats = ensureSlotQuestRewards(activeSlotObj).akaraAllStats || 0;
     const allSkVal = st.all_skills || 0;
-    const totalStr = 25 + b.str + (st.strength || 0) + Math.floor(allSkVal * 1);
-    const totalDex = 25 + b.dex + (st.dexterity || 0) + Math.floor(allSkVal * 2);
-    const totalVit = 30 + b.vit + (st.vitality || 0);
-    const totalEne = 25 + b.ene + (st.energy || 0) + Math.floor(allSkVal * 1);
+    const totalStr = 25 + b.str + qrStats + (st.strength || 0) + Math.floor(allSkVal * 1);
+    const totalDex = 25 + b.dex + qrStats + (st.dexterity || 0) + Math.floor(allSkVal * 2);
+    const totalVit = 30 + b.vit + qrStats + (st.vitality || 0);
+    const totalEne = 25 + b.ene + qrStats + (st.energy || 0) + Math.floor(allSkVal * 1);
     const bonusStr = Math.max(0, totalStr - 25);
     const bonusDex = Math.max(0, totalDex - 25);
     const bonusVit = Math.max(0, totalVit - 30);
@@ -1515,22 +1540,24 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   const effConvLvl = Math.max(heroConvLvl, mercConvLvl, golemConvLvl);
 
   const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
+  const markWeakpointStrip = (enemy.huntersMarkTicks || 0) > 0 ? Math.min(30, 16 + Math.round((utilRanks.r0 || 0) * 0.45)) : 0;
   let auraCurseSum = 0;
   if (elem === 'phys') {
-    // 物理系吃随从战嚎/内视破甲 + 衰老(-50%物抗)/伤害加深诅咒 + 青色忿怒庇护所破恶魔不死正物抗！
+    // 物理系吃随从战嚎/内视破甲 + 衰老(-50%物抗)/伤害加深诅咒/狩猎印记弱点破甲 + 青色忿怒庇护所破恶魔不死正物抗！
     const mercPhysStrip = (Game.combat.merc.hp > 0 && mercStats) ? (mercStats.enemyPhysResStrip || 0) : 0;
     const cursePhysStrip = Math.max(
       enemy.lowerResistTicks > 0 ? utilRanks.cursePhysPierce : 0,
-      (enemy.decrepifySlowTicks || 0) > 0 ? 50 : 0
+      (enemy.decrepifySlowTicks || 0) > 0 ? 50 : 0,
+      markWeakpointStrip
     );
     const sanctBypass = ((heroStats && (heroStats.sanctuary_aura_lvl || 0) > 0) || (mercStats && Game.combat.merc.hp > 0 && (mercStats.sanctuary_aura_lvl || 0) > 0)) && baseRes > 0 ? Math.min(baseRes, 45) : 0;
     auraCurseSum = mercPhysStrip + cursePhysStrip + sanctBypass;
   } else if (elem === 'magic') {
-    auraCurseSum = enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0;
+    auraCurseSum = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0, markWeakpointStrip);
   } else {
-    // 火/冰/电吃信念光环（含无限钢铁石魔！）+ 降低抵抗诅咒（随主专精第1技等级提升！）
+    // 火/冰/电吃信念光环（含无限钢铁石魔！）+ 降低抵抗诅咒（或游侠内视感电印记，取高不叠乘同源破抗）
     const convPierce = effConvLvl > 0 ? Math.min(150, 25 + effConvLvl * 5) : 0;
-    const lrPierce = enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0;
+    const lrPierce = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0, markWeakpointStrip);
     auraCurseSum = convPierce + lrPierce;
   }
 

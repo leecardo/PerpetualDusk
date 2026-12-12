@@ -275,7 +275,9 @@ export const BuildSynergyCore: any = {
       } else {
         const totalSt = Math.max(0, (lvl - 1) * 5 + 5 - 25);
         const sStr = Math.min(95, Math.floor(totalSt * 0.24));
-        const sDex = sl.primaryMastery === 'holy_crusader' || sl.primaryMastery === 'shadow_assassin' ? Math.min(65, Math.floor(totalSt * 0.16)) : Math.min(35, Math.floor(totalSt * 0.08));
+        const sDex = (sl.primaryMastery === 'valkyrie_ranger' || sl.primaryMastery === 'holy_crusader' || sl.primaryMastery === 'shadow_assassin')
+          ? Math.min(70, Math.floor(totalSt * 0.18))
+          : Math.min(35, Math.floor(totalSt * 0.08));
         const sEne = sl.primaryMastery === 'zealot_penitent' ? 0 : Math.min(35, Math.floor(totalSt * 0.08));
         const sVit = Math.max(0, totalSt - sStr - sDex - sEne);
 

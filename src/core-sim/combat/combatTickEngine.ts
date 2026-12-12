@@ -1226,10 +1226,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const offWepValid = Boolean(heroStats.dual_wield_active && eqOff && eqOff.identified && !eqOff.ethBroken && Array.isArray(eqOff.weaponDamage));
   const mainWepRoll = wepValid ? randInt(eqWep.weaponDamage[0], eqWep.weaponDamage[1]) : 0;
   const offWepRoll = offWepValid ? randInt(eqOff.weaponDamage[0], eqOff.weaponDamage[1]) : 0;
-  // 双持合击结算：主手 100% + 副手 55% 白字挥砍贡献（兼容双爪凤凰武学与亚瑞特双持旋风/狂乱双刃！）
-  const wepRoll = mainWepRoll + Math.round(offWepRoll * 0.55);
-  const wepScaleAoe = kit.isMartial ? Math.round(wepRoll * 1.18) : 0;
-  const wepScaleSingle = kit.isMartial ? Math.round(wepRoll * 1.78) : 0;
+  // 双持合击结算：主手 100% + 副手 55% 白字挥砍贡献，并对超高白字远程弓弩(>330)施加平滑软顶防早熟溢出
+  const rawWepRoll = mainWepRoll + Math.round(offWepRoll * 0.55);
+  const wepRoll = rawWepRoll <= 330 ? rawWepRoll : 330 + Math.round((rawWepRoll - 330) * 0.48);
+  const wepScaleAoe = kit.isMartial ? Math.round(wepRoll * 1.15) : 0;
+  const wepScaleSingle = kit.isMartial ? Math.round(wepRoll * 1.72) : 0;
   if (kit.isMartial && !kit.isTrapRanged && kind !== 'curse_lr' && kind !== 'static_field') {
     applyHeroEtherealWear('weapon');
     if (offWepValid) applyHeroEtherealWear('shield');
@@ -1237,7 +1238,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const rawGriefFlat = heroStats.flat_grief_damage || 0;
   const effGriefFlat = rawGriefFlat <= 400 ? rawGriefFlat : 400 + Math.round((rawGriefFlat - 400) * 0.55);
   const rataFlatAdd = (heroStats.rata_flat_damage || 0) * 0.65;
-  const griefBonus = (kit.isMartial ? effGriefFlat * 0.62 : 0) + rataFlatAdd;
+  const shieldSmiteAdd = (mKey === 'holy_crusader' && kit.isMartial)
+    ? Math.min(340, Math.round(((eqOff && eqOff.identified && !eqOff.ethBroken && eqOff.defense) ? eqOff.defense : 185) * 0.62))
+    : 0;
+  const griefBonus = (kit.isMartial ? effGriefFlat * 0.62 : 0) + rataFlatAdd + shieldSmiteAdd;
   if ((heroStats.inquisitor_seal_lvl || 0) > 0 && Game.combat && ((Game.combat.inquisitorSealTicks || 0) <= 25 || kind === 'curse_lr')) {
     const wasDown = (Game.combat.inquisitorSealTicks || 0) <= 0;
     Game.combat.inquisitorSealTicks = 300;
@@ -1259,28 +1263,36 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   if (Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0 && (heroStats.inquisitor_seal_lvl || 0) > 0) {
     customClassMult *= 1.14; // 站立于【审判官封印阵】内享 +14% 净罪增伤
   }
-  if (!kit.isMartial && skillBonus > 6) {
-    customClassMult *= (1 + Math.min(0.68, (skillBonus - 6) * 0.032)); // 纯法系高技能等级后期成长补偿，对齐武学武器白字乘区
+  if (!kit.isMartial) {
+    customClassMult *= 1.18 * (1 + Math.min(1.22, Math.max(0, skillBonus - 2) * 0.048)); // 纯法系全期法术专精补偿，对齐武学武器白字与ED乘区
+  } else if (mKey === 'holy_crusader' && docCode === 'B') {
+    customClassMult *= 1.12 * (1 + Math.min(0.85, Math.max(0, skillBonus - 2) * 0.036)); // 圣堂狂热盾击神圣技能等级共鸣
+  }
+  if (mKey === 'storm_sorcery') {
+    const stormCondMult = (Game.combat && (Game.combat.stormShieldTicks || 0) > 0) ? 1.24 : 1.10;
+    const lightFrameRefraction = docCode !== 'B' ? 1.44 : 1.18; // 路线A独立12F/11F闪电帧率表电弧折射倍率补偿
+    customClassMult *= stormCondMult * lightFrameRefraction;
   }
   if (!kit.isMartial || mKey === 'horadric_arcanist' || mKey === 'storm_sorcery') {
     customClassMult *= (1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150));
   }
   if (kit.isMartial || mKey === 'zealot_penitent' || (mKey === 'primal_druid' && docCode === 'B')) {
     const missingHpRatio = Game.combat ? Math.max(0, 1 - (Game.combat.hero.hp / Math.max(1, Game.combat.hero.maxHp))) : 0;
-    const furyStat = Math.min(1.8, (heroStats.blood_fury_mult_pct || 0) / 140);
-    const berserkBonus = (mKey === 'zealot_penitent' && docCode === 'B') ? (0.22 + missingHpRatio * 0.65) : (missingHpRatio * 0.25);
+    const furyStat = Math.min(1.45, (heroStats.blood_fury_mult_pct || 0) / 175);
+    const berserkBonus = (mKey === 'zealot_penitent' && docCode === 'B') ? (0.20 + missingHpRatio * 0.58) : (missingHpRatio * 0.24);
     customClassMult *= (1 + furyStat + berserkBonus);
   }
   if (mKey === 'shadow_assassin' || mKey === 'necrotic_artifice' || (mKey === 'valkyrie_ranger' && docCode === 'B')) {
-    customClassMult *= (1 + Math.min(1.6, (heroStats.martial_sentry_sync_pct || 0) / 145));
+    const syncDiv = (mKey === 'valkyrie_ranger' && docCode === 'B') ? 185 : 145;
+    customClassMult *= (1 + Math.min(1.4, (heroStats.martial_sentry_sync_pct || 0) / syncDiv));
   }
-  if (kit.isTrapRanged || mKey === 'necrotic_artifice' || (mKey === 'primal_druid' && docCode !== 'B')) {
-    customClassMult *= (1 + Math.min(1.10, (heroStats.summon_pack_power_pct || 0) / 210));
+  if (kit.isTrapRanged || mKey === 'necrotic_artifice' || mKey === 'primal_druid') {
+    customClassMult *= (1 + Math.min(1.25, (heroStats.summon_pack_power_pct || 0) / 185));
   }
   // 路线 B 专属出招附加机制（奇点急充炉温、沸血燃血狂暴、凤凰双倍攒球、瘟疫主动尸爆）
   if (docCode === 'B' && kind !== 'curse_lr' && kind !== 'static_field') {
-    if (mKey === 'zealot_penitent' && Game.combat.hero.hp > Game.combat.hero.maxHp * 0.28) {
-      Game.combat.hero.hp = Math.max(1, Math.round(Game.combat.hero.hp * 0.96));
+    if (mKey === 'zealot_penitent' && Game.combat.hero.hp > Game.combat.hero.maxHp * 0.55) {
+      Game.combat.hero.hp = Math.max(1, Math.round(Game.combat.hero.hp * 0.986));
     } else if (mKey === 'horadric_arcanist' && typeof ChronicleRuntime !== 'undefined') {
       ChronicleRuntime.arcaneHeat = Math.min(100, (ChronicleRuntime.arcaneHeat || 25) + 11);
       for (const em of aliveEnemies) em.elapsed = Math.max(-12, em.elapsed - em.totalF * 0.24);
@@ -1303,7 +1315,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
   const isElemOrMagicSkill = (activeDmgProf.elem !== 'phys') || Boolean(activeDmgProf.altElem);
   const tacCritAdd = (Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === 'assault') ? 25 : 0;
-  const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 22 : 0) + tacCritAdd;
+  const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 18 : 0) + tacCritAdd;
   const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
   const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
   const critMult = hasElemOverload ? (isElemOrMagicSkill ? 1.38 : 1.0) : (isCritRoll ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0);
@@ -1339,6 +1351,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     if (mKey === 'storm_sorcery') {
       c.stormShieldTicks = Math.round((14 + rk0 * 0.4) * 25);
       c.stormShieldRatio = Math.min(0.48, (24 + rk0) / 100);
+      const stormWard = Math.round((150 + rk0 * 20) * lvlScale);
+      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.40), (c.hero.absorbShield || 0) + stormWard);
+      c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round((c.hero.maxMana || 120) * 0.24));
+      for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
       pushLog(`${kit.skills.curse_lr.log}`, 'text-sky-300');
     } else if (mKey === 'necrotic_artifice') {
       for (const e of aliveEnemies) {
@@ -1362,12 +1378,17 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         pushLog(`${kit.skills.curse_lr.log} (视界吸收盾 +${gravShield})`, 'text-orange-300');
       } else {
         c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
+        const prismShield = Math.round((175 + rk0 * 22) * lvlScale);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + prismShield);
         if (cr && (cr.arcaneHeat < 58 || cr.arcaneHeat > 88)) {
           cr.arcaneHeat = 68;
         } else if (cr) {
           cr.arcaneHeat = Math.min(80, Math.max(66, cr.arcaneHeat));
         }
-        for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+        for (const e of aliveEnemies) {
+          e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+          e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
+        }
         if (typeof StageBridge !== 'undefined') {
           StageBridge.pops.push({ text: '❄️星轨锁温68°(-2帧)!', x: StageBridge.liveHeroPos?.x || 2.15, lane: 0, color: '#38bdf8', ttl: 24 });
         }
@@ -1402,6 +1423,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.activeSentries = Math.min(5, (cr.activeSentries || 0) + 2);
           cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
         }
+        c.shadowFadeTicks = Math.max(c.shadowFadeTicks || 0, Math.round((12 + rk0 * 0.4) * 25));
+        const cloakShield = Math.round((155 + rk0 * 20) * lvlScale);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + cloakShield);
+        for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
         c.sentryDeployCd = 42;
         StageBridge.pops.push({ text: `⚙哨卫塔 ${cr ? cr.activeSentries : 2}/5!`, x: 4.3, lane: 0, color: '#2dd4bf', ttl: 24 });
         pushLog(`${kit.skills.curse_lr.log} (当前在场 ${cr ? cr.activeSentries : 2}/5 座)`, 'text-teal-300');
@@ -1410,7 +1435,6 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       const dur = Math.round((14 + rk0 * 0.4) * 25);
       for (const e of aliveEnemies) {
         e.huntersMarkTicks = dur;
-        e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, dur);
       }
       pushLog(`${kit.skills.curse_lr.log}`, 'text-amber-300');
     } else if (mKey === 'primal_druid') {
@@ -1427,6 +1451,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.60), shieldAmt);
         c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
         c.feralRageTicks = 0;
+        for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
         pushLog(`${kit.skills.curse_lr.log} (吸收盾 ${shieldAmt})`, 'text-emerald-300');
       }
     }
@@ -1438,6 +1463,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     if (mKey === 'storm_sorcery') {
       // 唯一保留百分比削血的女巫专属【静电立场】（固定按闪电抗性结算，并记录每怪施放计数与冷却，彻底杜绝空放连读！）
       c.staticFieldCd = 65;
+      c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round((c.hero.maxMana || 120) * 0.20));
       for (const e of aliveEnemies) {
         e._staticCastCount = (e._staticCastCount || 0) + 1;
         const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'light');
@@ -1445,17 +1471,17 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         const effFloor = e.isUber ? Math.max(0.65, utilRanks.staticFloorRatio) : utilRanks.staticFloorRatio;
         const floorHp = Math.ceil(e.maxHp * effFloor);
         if (e.hp > floorHp) {
-          const cut = Math.max(1, Math.floor(e.hp * utilRanks.staticCutRatio * (1 - ri.res / 100)));
+          const staticCap = e.isUber ? 750000 : (e.isBoss ? 1150000 : 1600000);
+          const cut = Math.min(staticCap, Math.max(1, Math.floor(e.hp * utilRanks.staticCutRatio * (1 - ri.res / 100))));
           const dealt = e.hp - Math.max(floorHp, e.hp - cut);
-          e.hp -= dealt;
-          c.recentDmgWindow.push({ tick: c.tick, dmg: dealt });
+          if (dealt > 0) damageEnemy(e, dealt, heroStats, true);
         }
       }
       StageBridge.pops.push({ text: '⚡静电立场!', x: 7.4, lane: 1, color: '#7dd3fc', ttl: 20 });
     } else if (mKey === 'necrotic_artifice') {
       // 死灵：挂载持续 8 秒剧毒蚀骨 DoT（每5帧跳字）+ 白骨吸收护甲！
       c.necroMiasmaCd = 125;
-      const tickPoison = Math.max(12, Math.round((115 + rk1 * 14) * lvlScale * skillMult * customClassMult * utilCoreSynMult));
+      const tickPoison = Math.max(12, Math.round((115 + rk1 * 14) * lvlScale * skillMult * treeMult * customClassMult * utilCoreSynMult));
       for (const e of aliveEnemies) {
         e.poisonDotTicks = 200;
         e.poisonDotDmg = tickPoison;
@@ -1527,13 +1553,17 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         target.bleedDotDmg = Math.max(18, Math.round(guilRaw * 0.16));
         target.openWoundsTicks = 160;
         damageEnemy(target, finalGuil, heroStats);
+        if (c.hero.hp > 0) {
+          const guilHeal = Math.max(15, Math.round(c.hero.maxHp * 0.10) + Math.floor(finalGuil * ((heroStats.life_leech_pct || 6) / 320)));
+          c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + guilHeal);
+        }
         StageBridge.pops.push({ text: '💢先祖断头·纯魔撕裂!', x: 7.2, lane: 1, color: '#f97316', ttl: 28 });
       }
     } else if (mKey === 'holy_crusader') {
       // 圣骑：铺设 10 秒【奉献圣地】持续地面圣火 + 立即治疗主角与随从！
       c.consecrationCd = 130;
       c.consecrationTicks = 250;
-      c.consecrationDmg = Math.max(14, Math.round((135 + rk1 * 15) * lvlScale * skillMult * utilCoreSynMult));
+      c.consecrationDmg = Math.max(14, Math.round((145 + rk1 * 16) * lvlScale * skillMult * treeMult * customClassMult * utilCoreSynMult));
       const healRatio = Math.min(0.30, (14 + rk1 * 0.6) / 100);
       c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(c.hero.maxHp * healRatio));
       if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * (healRatio + 0.05)));
@@ -1563,6 +1593,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
             sumKick += kd;
           }
           damageEnemy(target, sumKick, heroStats);
+          if (c.hero.hp > 0) {
+            const kickHeal = Math.max(15, Math.round(c.hero.maxHp * 0.10) + Math.floor(sumKick * ((heroStats.life_leech_pct || 6) / 300)));
+            c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + kickHeal);
+          }
           for (const em of aliveEnemies.slice(1)) {
             damageEnemy(em, Math.round(perKick * 1.65), heroStats);
           }
@@ -1578,7 +1612,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.sentryLaserFrames = 5;
         }
         const trapBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 120;
-        const bombBase = Math.max(26, Math.round((310 + sents * 68) * lvlScale * skillMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05)));
+        const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * treeMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05)));
         for (const em of aliveEnemies) {
           const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
           if (!ri.immune) {
@@ -1593,7 +1627,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       // 游侠：路线A铺设9秒【高空霜火箭雨】，路线B投射9秒【雷云风暴标·天罚电网】，且出手瞬间立即落地造成首波弹幕直伤！
       c.arrowRainCd = 180;
       c.arrowRainTicks = 225;
-      c.arrowRainDmg = Math.max(14, Math.round((130 + wepScaleAoe * 0.65 + rk1 * 14) * lvlScale * skillMult * utilCoreSynMult));
+      c.arrowRainDmg = Math.max(14, Math.round((125 + wepScaleAoe * 0.55 + rk1 * 14) * lvlScale * skillMult * treeMult * utilCoreSynMult));
       for (const e of aliveEnemies) {
         e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
         const riAr = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
@@ -1608,7 +1642,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       // 德鲁伊：吹响【万兽奔袭统帅令】（5s冷却）—— 狼熊立即双倍齐扑 + 震晕推条 + 撕裂大流血 DoT！
       c.packStampedeCd = 125;
       const sumBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 110;
-      const stampDmg = Math.max(28, Math.round((460 + rk1 * 26) * lvlScale * sumBoost * utilCoreSynMult * (1 + rk1 * 0.03)));
+      const stampDmg = Math.max(28, Math.round((480 + rk1 * 28) * lvlScale * skillMult * treeMult * customClassMult * sumBoost * utilCoreSynMult * (1 + rk1 * 0.03)));
       for (const e of aliveEnemies) {
         e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.35);
         e.bleedDotTicks = 150;
@@ -1634,7 +1668,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     } else {
       cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
     }
-  } else if (mKey === 'necrotic_artifice' && kind === 'chain_light' && cr && (cr.corpsesOnStage || 0) > 0) {
+  } else if (mKey === 'necrotic_artifice' && docCode !== 'B' && kind === 'chain_light' && cr && (cr.corpsesOnStage || 0) > 0) {
     cr.corpsesOnStage -= 1;
     for (const em of aliveEnemies) {
       const ce = Math.min(Math.round(7600 * lvlScale), Math.max(45, Math.floor(em.maxHp * 0.16)));
@@ -1647,7 +1681,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     const rawAoe = kit.skills.chain_light.aoeRange || [70, 780];
     const [minD, maxD] = [Math.max(12, Math.round(rawAoe[0] * lvlScale)), Math.max(24, Math.round(rawAoe[1] * lvlScale))];
     const pierceChance = heroStats.pierce_arrow_pct || 0;
-    const dualAoeAmp = (kit.isDualAoeRoute ? ((c.dualAoeZoneTicks || 0) > 0 ? 1.12 : 1.0) * (aliveEnemies.length === 1 ? 1.24 : 1.0) : 1.0);
+    const dualAoeLoneMult = aliveEnemies.length === 1 ? (mKey === 'storm_sorcery' ? 1.88 : (mKey === 'primal_druid' ? 1.65 : 1.38)) : 1.0;
+    const dualAoeAmp = (kit.isDualAoeRoute ? ((c.dualAoeZoneTicks || 0) > 0 ? 1.16 : 1.0) * dualAoeLoneMult : 1.0);
     for (const e of aliveEnemies) {
       let raw = Math.floor((randInt(minD, maxD) + wepScaleAoe + griefBonus * 0.75) * mult * dualAoeAmp);
       const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
@@ -1658,10 +1693,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       // 朔风游侠特权：路线A多重穿刺折返 vs 路线B泰坦闪电之怒按怪群密度裂变电弧！
       if (mKey === 'valkyrie_ranger') {
         if (docCode === 'B') {
-          const splitBonus = 1 + Math.min(0.75, aliveEnemies.length * 0.16);
+          const splitBonus = 1 + Math.min(0.42, aliveEnemies.length * 0.10);
           raw = Math.floor(raw * splitBonus);
         } else if (Math.random() * 100 < pierceChance) {
-          raw = Math.floor(raw * 1.42);
+          raw = Math.floor(raw * 1.24);
           e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.22);
         }
       }
@@ -1705,9 +1740,9 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     c.dualAoeZoneKind = tacSk.zoneKind || 'druid_fissure';
     const rawTac = tacSk.singleRange || [195, 435];
     const [minT, maxT] = [Math.max(14, Math.round(rawTac[0] * lvlScale)), Math.max(28, Math.round(rawTac[1] * lvlScale))];
-    const loneCenterMult = aliveEnemies.length === 1 ? 1.24 : 1.0;
-    const avgTacBase = Math.round(((minT + maxT) * 0.5) * skillMult * keystoneMult * customClassMult);
-    c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.18));
+    const loneCenterMult = aliveEnemies.length === 1 ? (mKey === 'storm_sorcery' ? 1.98 : (mKey === 'primal_druid' ? 1.75 : 1.45)) : 1.0;
+    const avgTacBase = Math.round(((minT + maxT) * 0.5) * skillMult * treeMult * keystoneMult * customClassMult);
+    c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.24));
     c.dualAoeZoneElem = tacSk.procElem === 'fire_phys_low' ? 'fire' : (tacSk.procElem || 'fire');
 
     if (c.dualAoeZoneKind === 'necro_miasma' && cr) {
@@ -1781,19 +1816,24 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     if (ri.immune) {
       applyCrossMasteryDiscordStrike(target, raw, true);
     } else {
-      // 朔风游侠：导引穿心箭双倍致命暴击 (CS) + 风之力击退打断 + 贯穿后排敌人！
+      // 朔风游侠：导引穿心箭致命连矢 + 风之力击退打断 + 贯穿后排敌人（收敛二层独立乘算暴击防溢出）！
       if (mKey === 'valkyrie_ranger') {
-        if (Math.random() < 0.48) {
-          raw = Math.floor(raw * 1.75);
+        if (Math.random() < 0.28) {
+          raw = Math.floor(raw * 1.22);
           StageBridge.pops.push(docCode === 'B'
             ? { text: '⚡四重暴击雷矛!', x: 7.4, lane: 1, color: '#7dd3fc', ttl: 22 }
             : { text: '双倍致命箭!', x: 7.4, lane: 1, color: '#fde047', ttl: 22 });
         }
         target.elapsed = Math.max(0, target.elapsed - target.totalF * 0.34); // 风之力击退迟滞
         if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
-          const pDmg = Math.max(1, Math.floor(raw * 0.65 * (1 - ri.res / 100)));
+          const pDmg = Math.max(1, Math.floor(raw * 0.55 * (1 - ri.res / 100)));
           damageEnemy(aliveEnemies[1], pDmg, heroStats);
         }
+      }
+      // 苍穹司祭路线A【高压闪电束·电离击穿】：连续轰击同一首领逐层电离感电，每层 +11% 融王伤害（最高5层 +55%！）
+      if (mKey === 'storm_sorcery' && docCode !== 'B') {
+        target._stormIonizeStacks = Math.min(5, (target._stormIonizeStacks || 0) + 1);
+        raw = Math.floor(raw * (1 + target._stormIonizeStacks * 0.11));
       }
       // 司辰秘术师路线A【赫拉迪姆破界射线】：连续聚焦同一目标逐层升温解体，每层 +14% 融王伤害（最高5层 +70%！）
       if (mKey === 'horadric_arcanist' && docCode !== 'B') {
@@ -1805,7 +1845,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       }
       // 圣盾路线B盾击处决额外 +20% 压碎率；游侠路线B充能一击对大体型首领倾泻四重感电雷球！
       if (mKey === 'valkyrie_ranger' && docCode === 'B') {
-        raw = Math.floor(raw * (target.isBoss ? 1.38 : 1.22));
+        raw = Math.floor(raw * (target.isBoss ? 1.05 : 1.02));
+      } else if (mKey === 'holy_crusader' && docCode !== 'B' && target.isBoss) {
+        raw = Math.floor(raw * 1.24); // 天堂之拳对魔神首领降下圣光审判聚焦加成
+      } else if (mKey === 'shadow_assassin' && docCode !== 'B' && target.isBoss) {
+        raw = Math.floor(raw * 1.22); // 电能守卫聚能电阱对孤立首领高压锁死加成
       }
       const durielCbAdd = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 25 : 0;
       const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0) + durielCbAdd;
@@ -1859,11 +1903,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   }
 }
 
-export function damageEnemy(enemy, dmg, heroStats) {
+export function damageEnemy(enemy, dmg, heroStats, skipAmbush = false) {
   if (!enemy || enemy.hp <= 0) return;
   let effDmg = Number.isFinite(dmg) ? Math.max(1, Math.min(2500000, Math.round(dmg))) : 1;
   // 赛道 C：暗影潜行切后排 — 开场针对精英首领的首击必出 2.15 倍破甲背刺！
-  if (Game.combat && Game.combat.shadowAmbushReady && (enemy.isElite || enemy.isBoss)) {
+  if (!skipAmbush && Game.combat && Game.combat.shadowAmbushReady && (enemy.isElite || enemy.isBoss)) {
     Game.combat.shadowAmbushReady = false;
     effDmg = Math.round(effDmg * 2.15);
     if (typeof StageBridge !== 'undefined') {

@@ -412,8 +412,13 @@ export const Stage8Runtime: any = {
     const skillMult = 1 + Math.min(16, effSk) * 0.085 + Math.max(0, effSk - 16) * 0.04;
     const mercDpsBonus = slot.mercType === 'act1_rogue' ? 1.18 : (slot.mercType === 'act3_ironwolf' ? 1.16 : 1.10);
     const pierceMult = (slot.sunderEnabled ? 1.20 : 0.95) * (1 + pierce * 0.005) * mercDpsBonus;
+    const isPureCasterSlot = !['zealot_penitent', 'valkyrie_ranger'].includes(slot.primaryMastery)
+      && !(slot.primaryMastery === 'shadow_assassin' && slot?.charBuild?.doctrine === 'B')
+      && !(slot.primaryMastery === 'holy_crusader' && slot?.charBuild?.doctrine === 'B')
+      && !(slot.primaryMastery === 'primal_druid' && slot?.charBuild?.doctrine === 'B');
+    const casterParityMult = isPureCasterSlot ? (1.18 * (1 + Math.min(0.65, Math.max(0, skTotal - 2) * 0.026))) : 1.0;
     const baseDpsCoef = Math.round(1350 * calcHeroLevelDamageScale(sLvl));
-    const estDps = Math.round(baseDpsCoef * skillMult * castsPerSec * pierceMult * Math.min(2.6, martialPowerMult));
+    const estDps = Math.round(baseDpsCoef * skillMult * castsPerSec * pierceMult * Math.min(2.6, martialPowerMult * casterParityMult));
     const rawTtk = Math.max(6.2, effWaveHp / Math.max(140, estDps));
 
     const ehpRef = sLvl < 70 ? Math.max(240, 220 + sLvl * 20) : 1550;
@@ -497,9 +502,13 @@ export const Stage8Runtime: any = {
         const safeFrac = Math.max(0.22, Math.min(0.68, ev.survivalScore * 0.85));
         activeSec = Math.max(60, Math.round(cappedSec * safeFrac));
         if (activeSec < cappedSec) {
-          hcBailoutMsg = `第 ${Math.max(1, Math.round(activeSec / 60))} 分钟遭遇【信念+尸爆】高危精英尖刺（生存分 ${ev.survivalScore} < 0.78），Gambit 自动捏碎回城卷轴退回罗格营地安全待命（0阵亡 · 已获战利品全额入库）！`;
-          sl.currentNodeId = 'd0_camp';
-    rechargeTeleportItemsAtCamp();
+          const curDag = Array.isArray(sl.dagNodes) ? (sl.dagNodes.find(n => n.nodeId === sl.currentNodeId) || null) : null;
+          const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true);
+          const safeNodeObj = Array.isArray(sl.dagNodes) ? sl.dagNodes.find(n => n.nodeId === safeNodeId) : null;
+          const safeName = safeNodeObj ? safeNodeObj.name : '同幕安全营地';
+          hcBailoutMsg = `第 ${Math.max(1, Math.round(activeSec / 60))} 分钟遭遇【信念+尸爆】高危精英尖刺（生存分 ${ev.survivalScore} < 0.78），Gambit 自动捏碎回城卷轴退回【${safeName}】安全待命（0阵亡 · 已获战利品全额入库）！`;
+          sl.currentNodeId = safeNodeId;
+          rechargeTeleportItemsAtCamp();
         }
       }
 

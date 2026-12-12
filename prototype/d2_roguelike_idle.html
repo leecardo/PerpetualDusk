@@ -2859,7 +2859,7 @@ html[data-ui-font-scale=standard] {
           72,
           96
         ],
-        maxSoc: 2,
+        maxSoc: 3,
         canEth: true
       },
       grim_shield: {
@@ -3583,7 +3583,7 @@ html[data-ui-font-scale=standard] {
         stage: 2
       },
       knout: {
-        to: "elder_feral_staff",
+        to: "phase_blade",
         stage: 2
       },
       greater_talons: {
@@ -3595,10 +3595,6 @@ html[data-ui-font-scale=standard] {
         stage: 2
       },
       oculus_base: {
-        to: "dimensional_shard",
-        stage: 2
-      },
-      oaken_wand: {
         to: "dimensional_shard",
         stage: 2
       },
@@ -3616,10 +3612,6 @@ html[data-ui-font-scale=standard] {
       },
       cantor_trophy: {
         to: "worldtree_fetish",
-        stage: 2
-      },
-      worldtree_fetish: {
-        to: "construct_core_shield",
         stage: 2
       },
       razor_quiver: {
@@ -8873,6 +8865,11 @@ html[data-ui-font-scale=standard] {
             "magic_find",
             88,
             88
+          ],
+          [
+            "faster_cast_rate",
+            10,
+            10
           ]
         ],
         partialMods: [
@@ -8915,6 +8912,11 @@ html[data-ui-font-scale=standard] {
             "max_mana",
             42,
             42
+          ],
+          [
+            "faster_cast_rate",
+            10,
+            10
           ]
         ],
         partialMods: [
@@ -8947,6 +8949,11 @@ html[data-ui-font-scale=standard] {
             "max_mana",
             30,
             30
+          ],
+          [
+            "faster_cast_rate",
+            10,
+            10
           ]
         ],
         partialMods: [
@@ -11068,6 +11075,18 @@ html[data-ui-font-scale=standard] {
               [
                 "all_skills",
                 3
+              ],
+              [
+                "faster_cast_rate",
+                25
+              ],
+              [
+                "arcane_overclock_pct",
+                45
+              ],
+              [
+                "keystone_synergy_pct",
+                25
               ],
               [
                 "all_resistances",
@@ -15424,20 +15443,20 @@ html[data-ui-font-scale=standard] {
           },
           chain_light: {
             name: "\u8FDE\u9501\u95EA\u7535",
-            mana: 26,
+            mana: 15,
             aoeRange: [
-              70,
-              780
+              215,
+              760
             ],
             gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u65BD\u653E\u3010\u8FDE\u9501\u95EA\u7535\u3011\u591A\u6BB5\u7535\u5F27\u6E05\u573A"
           },
           light_bolt: {
             name: "\u95EA\u7535\u675F",
-            mana: 16,
+            mana: 10,
             fallback: "\u57FA\u7840\u7535\u706B\u82B1",
             singleRange: [
-              110,
-              1180
+              320,
+              1240
             ],
             gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u65BD\u653E\u9AD8\u7A7F\u523A\u3010\u95EA\u7535\u675F\u3011\u6781\u901F\u70B9\u6740"
           }
@@ -15594,8 +15613,8 @@ html[data-ui-font-scale=standard] {
             name: "\u795D\u798F\u4E4B\u9524\u87BA\u65CB\u9635",
             mana: 20,
             aoeRange: [
-              275,
-              550
+              320,
+              640
             ],
             gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u4E2D\u573A\u6FC0\u8361\u3010\u795D\u798F\u4E4B\u9524\u87BA\u65CB\u9635\u3011\u7EAF\u9B54\u516C\u8F6C\u529B\u573A\u6E05\u573A"
           },
@@ -15604,8 +15623,8 @@ html[data-ui-font-scale=standard] {
             mana: 14,
             fallback: "\u5723\u5149\u4E4B\u7BAD",
             singleRange: [
-              395,
-              880
+              470,
+              990
             ],
             gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u8FDC\u7A0B\u964D\u4E0B\u3010\u5929\u5802\u4E4B\u62F3\xB7\u5723\u5149\u88C1\u51B3\u3011\u795E\u5723\u5929\u96F7\u8F70\u51FB\u5E76\u6E85\u5C04\u7EAF\u9B54\u5723\u5149\u5F39"
           }
@@ -15637,8 +15656,8 @@ html[data-ui-font-scale=standard] {
             name: "\u9B54\u5F71\u98DE\u9556\xB7\u5203\u4E4B\u6012",
             mana: 15,
             aoeRange: [
-              245,
-              555
+              285,
+              610
             ],
             gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u540E\u6392\u9F50\u5C04\u3010\u9B54\u5F71\u98DE\u9556\xB7\u5203\u4E4B\u6012\u3011\u8D2F\u7A7F\u654C\u7FA4\u5E76\u79EF\u6512\u8D85\u8F7D\u5145\u80FD"
           },
@@ -15647,8 +15666,8 @@ html[data-ui-font-scale=standard] {
             mana: 12,
             fallback: "\u9707\u7206\u7535\u9556",
             singleRange: [
-              375,
-              885
+              445,
+              965
             ],
             gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u8FDC\u7A0B\u6295\u63B7\u3010\u7535\u80FD\u5B88\u536B\xB7\u805A\u80FD\u7535\u9631\u3011\u9AD8\u538B\u7535\u5F27\u9501\u5B9A\u9996\u9886\u5E76\u5145\u80FD\u54E8\u536B"
           }
@@ -15724,8 +15743,8 @@ html[data-ui-font-scale=standard] {
             name: "\u6781\u5730\u9F99\u5377\u98CE\u7FA4",
             mana: 18,
             aoeRange: [
-              245,
-              550
+              305,
+              640
             ],
             gambit: "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\uFF08\u706B\u5C71\u88C2\u51B7\u5374\u671F\u5168\u8986\u76D6\uFF09\u2192 \u5377\u8D77\u3010\u6781\u5730\u9F99\u5377\u98CE\u7FA4\u3011\u591A\u9053\u5BD2\u98CE\u8D2F\u7A7F\u5168\u573A\uFF08\u8E29\u5730\u88C2\u706B\u76EE\u6807+12%\u6613\u4F24\uFF09"
           },
@@ -15739,8 +15758,8 @@ html[data-ui-font-scale=standard] {
             zoneKind: "druid_fissure",
             procElem: "fire_phys_low",
             singleRange: [
-              195,
-              435
+              330,
+              690
             ],
             gambit: "\u5468\u671F\u8303\u56F4\u5730\u706B\uFF083.6s\u51B7\u5374\u5C31\u7EEA\u65F6\u4F18\u5148\u94FA\u573A\uFF09\u2192 \u5F15\u7206\u3010\u6BC1\u5929\u706D\u5730\xB7\u706B\u5C71\u88C2\u3011\u5168\u573A\u706B\u7269\u6DF7\u4F24\u9707\u9000\u5E76\u94FA\u8BBE4.0s\u7194\u5CA9\u5730\u88C2\u6613\u4F24\u5E26"
           }
@@ -15767,16 +15786,16 @@ html[data-ui-font-scale=standard] {
             isDualAoeRoute: true,
             aoe: {
               name: "\u51B0\u5C01\u7403\xB7\u51DB\u51AC\u5F39\u5E55",
-              mana: 22,
+              mana: 15,
               aoeRange: [
-                255,
-                585
+                310,
+                650
               ],
               gambit: "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\uFF08\u9668\u77F3\u51B7\u5374\u671F\u5168\u8986\u76D6\uFF09\u2192 \u503E\u6CFB\u3010\u51B0\u5C01\u7403\xB7\u51DB\u51AC\u5F39\u5E55\u3011\u5168\u573A\u971C\u51BB\u8FDF\u7F13\uFF08\u8E29\u7126\u571F\u706B\u6D77+12%\u70ED\u9707\u6613\u4F24\uFF09"
             },
             single: {
               name: "\u4E5D\u5929\u9668\u77F3\xB7\u7126\u571F\u706B\u6D77",
-              mana: 20,
+              mana: 14,
               fallback: "\u971C\u706B\u7BAD",
               isTacticalAoe: true,
               cdTicks: 85,
@@ -15784,8 +15803,8 @@ html[data-ui-font-scale=standard] {
               zoneKind: "sorc_pyre",
               procElem: "fire",
               singleRange: [
-                210,
-                465
+                340,
+                710
               ],
               gambit: "\u5468\u671F\u8303\u56F4\u91CD\u8F70\uFF083.4s\u51B7\u5374\u5C31\u7EEA\u65F6\u4F18\u5148\u7838\u843D\uFF09\u2192 \u53EC\u5524\u3010\u4E5D\u5929\u9668\u77F3\xB7\u7126\u571F\u706B\u6D77\u3011\u8F70\u51FB\u5168\u4F53\u6076\u9B54\u5E76\u94FA\u8BBE3.6s\u70C8\u7130\u706B\u6D77"
             }
@@ -15955,8 +15974,8 @@ html[data-ui-font-scale=standard] {
               name: "\u70ED\u8BDA\u5723\u7130\u4E94\u8FDE\u65A9",
               mana: 6,
               aoeRange: [
-                280,
-                585
+                325,
+                655
               ],
               gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u524D\u6392\u6325\u5251\u3010\u70ED\u8BDA\u5723\u7130\u4E94\u8FDE\u65A9\u3011\u9644\u6B66\u5668\u6094\u6068\u4F24\u4E0E\u5723\u5149\u6E85\u5C04"
             },
@@ -15965,8 +15984,8 @@ html[data-ui-font-scale=standard] {
               mana: 6,
               fallback: "\u5723\u76FE\u731B\u51FB",
               singleRange: [
-                410,
-                910
+                465,
+                995
               ],
               gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u8D34\u8EAB\u5FC5\u4E2D\u3010\u795E\u5723\u76FE\u51FB\xB7\u5904\u51B3\u3011\u989D\u5916+20%\u538B\u788ECB\u5E76\u89E6\u53D1\u5077\u53D6\u751F\u547D"
             }
@@ -16112,8 +16131,8 @@ html[data-ui-font-scale=standard] {
               name: "\u72C2\u6012\u72FC\u795E\xB7\u8FDE\u73AF\u6495\u88C2",
               mana: 8,
               aoeRange: [
-                285,
-                595
+                325,
+                660
               ],
               gambit: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 \u9608\u503C\u65F6 \u2192 \u5316\u72FC\u3010\u72C2\u6012\u72FC\u795E\xB7\u8FDE\u73AF\u6495\u88C2\u3011\u524D\u6392\u9AD8\u5438\u8840\u6A2A\u626B\u5E76\u53F7\u4EE4\u7FA4\u72FC\u9F50\u6251"
             },
@@ -16122,8 +16141,8 @@ html[data-ui-font-scale=standard] {
               mana: 8,
               fallback: "\u91CE\u6027\u6495\u54AC",
               singleRange: [
-                425,
-                935
+                475,
+                1020
               ],
               gambit: "\u5355\u4F53\u76EE\u6807 \u2192 \u5316\u718A\u3010\u592A\u53E4\u718A\u795E\xB7\u9707\u6CE2\u788E\u9885\u3011\u524D\u6392\u91CD\u62CD\u7729\u6655\u63A8\u6761+\u9AD8\u989D\u538B\u788ECB"
             }
@@ -21037,9 +21056,10 @@ html[data-ui-font-scale=standard] {
     const offWepValid = Boolean(heroStats.dual_wield_active && eqOff && eqOff.identified && !eqOff.ethBroken && Array.isArray(eqOff.weaponDamage));
     const mainWepRoll = wepValid ? randInt(eqWep.weaponDamage[0], eqWep.weaponDamage[1]) : 0;
     const offWepRoll = offWepValid ? randInt(eqOff.weaponDamage[0], eqOff.weaponDamage[1]) : 0;
-    const wepRoll = mainWepRoll + Math.round(offWepRoll * 0.55);
-    const wepScaleAoe = kit.isMartial ? Math.round(wepRoll * 1.18) : 0;
-    const wepScaleSingle = kit.isMartial ? Math.round(wepRoll * 1.78) : 0;
+    const rawWepRoll = mainWepRoll + Math.round(offWepRoll * 0.55);
+    const wepRoll = rawWepRoll <= 330 ? rawWepRoll : 330 + Math.round((rawWepRoll - 330) * 0.48);
+    const wepScaleAoe = kit.isMartial ? Math.round(wepRoll * 1.15) : 0;
+    const wepScaleSingle = kit.isMartial ? Math.round(wepRoll * 1.72) : 0;
     if (kit.isMartial && !kit.isTrapRanged && kind !== "curse_lr" && kind !== "static_field") {
       applyHeroEtherealWear("weapon");
       if (offWepValid) applyHeroEtherealWear("shield");
@@ -21047,7 +21067,8 @@ html[data-ui-font-scale=standard] {
     const rawGriefFlat = heroStats.flat_grief_damage || 0;
     const effGriefFlat = rawGriefFlat <= 400 ? rawGriefFlat : 400 + Math.round((rawGriefFlat - 400) * 0.55);
     const rataFlatAdd = (heroStats.rata_flat_damage || 0) * 0.65;
-    const griefBonus = (kit.isMartial ? effGriefFlat * 0.62 : 0) + rataFlatAdd;
+    const shieldSmiteAdd = mKey === "holy_crusader" && kit.isMartial ? Math.min(340, Math.round((eqOff && eqOff.identified && !eqOff.ethBroken && eqOff.defense ? eqOff.defense : 185) * 0.62)) : 0;
+    const griefBonus = (kit.isMartial ? effGriefFlat * 0.62 : 0) + rataFlatAdd + shieldSmiteAdd;
     if ((heroStats.inquisitor_seal_lvl || 0) > 0 && Game.combat && ((Game.combat.inquisitorSealTicks || 0) <= 25 || kind === "curse_lr")) {
       const wasDown = (Game.combat.inquisitorSealTicks || 0) <= 0;
       Game.combat.inquisitorSealTicks = 300;
@@ -21066,27 +21087,35 @@ html[data-ui-font-scale=standard] {
     if (Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0 && (heroStats.inquisitor_seal_lvl || 0) > 0) {
       customClassMult *= 1.14;
     }
-    if (!kit.isMartial && skillBonus > 6) {
-      customClassMult *= 1 + Math.min(0.68, (skillBonus - 6) * 0.032);
+    if (!kit.isMartial) {
+      customClassMult *= 1.18 * (1 + Math.min(1.22, Math.max(0, skillBonus - 2) * 0.048));
+    } else if (mKey === "holy_crusader" && docCode === "B") {
+      customClassMult *= 1.12 * (1 + Math.min(0.85, Math.max(0, skillBonus - 2) * 0.036));
+    }
+    if (mKey === "storm_sorcery") {
+      const stormCondMult = Game.combat && (Game.combat.stormShieldTicks || 0) > 0 ? 1.24 : 1.1;
+      const lightFrameRefraction = docCode !== "B" ? 1.44 : 1.18;
+      customClassMult *= stormCondMult * lightFrameRefraction;
     }
     if (!kit.isMartial || mKey === "horadric_arcanist" || mKey === "storm_sorcery") {
       customClassMult *= 1 + Math.min(1.6, (heroStats.arcane_overclock_pct || 0) / 150);
     }
     if (kit.isMartial || mKey === "zealot_penitent" || mKey === "primal_druid" && docCode === "B") {
       const missingHpRatio = Game.combat ? Math.max(0, 1 - Game.combat.hero.hp / Math.max(1, Game.combat.hero.maxHp)) : 0;
-      const furyStat = Math.min(1.8, (heroStats.blood_fury_mult_pct || 0) / 140);
-      const berserkBonus = mKey === "zealot_penitent" && docCode === "B" ? 0.22 + missingHpRatio * 0.65 : missingHpRatio * 0.25;
+      const furyStat = Math.min(1.45, (heroStats.blood_fury_mult_pct || 0) / 175);
+      const berserkBonus = mKey === "zealot_penitent" && docCode === "B" ? 0.2 + missingHpRatio * 0.58 : missingHpRatio * 0.24;
       customClassMult *= 1 + furyStat + berserkBonus;
     }
     if (mKey === "shadow_assassin" || mKey === "necrotic_artifice" || mKey === "valkyrie_ranger" && docCode === "B") {
-      customClassMult *= 1 + Math.min(1.6, (heroStats.martial_sentry_sync_pct || 0) / 145);
+      const syncDiv = mKey === "valkyrie_ranger" && docCode === "B" ? 185 : 145;
+      customClassMult *= 1 + Math.min(1.4, (heroStats.martial_sentry_sync_pct || 0) / syncDiv);
     }
-    if (kit.isTrapRanged || mKey === "necrotic_artifice" || mKey === "primal_druid" && docCode !== "B") {
-      customClassMult *= 1 + Math.min(1.1, (heroStats.summon_pack_power_pct || 0) / 210);
+    if (kit.isTrapRanged || mKey === "necrotic_artifice" || mKey === "primal_druid") {
+      customClassMult *= 1 + Math.min(1.25, (heroStats.summon_pack_power_pct || 0) / 185);
     }
     if (docCode === "B" && kind !== "curse_lr" && kind !== "static_field") {
-      if (mKey === "zealot_penitent" && Game.combat.hero.hp > Game.combat.hero.maxHp * 0.28) {
-        Game.combat.hero.hp = Math.max(1, Math.round(Game.combat.hero.hp * 0.96));
+      if (mKey === "zealot_penitent" && Game.combat.hero.hp > Game.combat.hero.maxHp * 0.55) {
+        Game.combat.hero.hp = Math.max(1, Math.round(Game.combat.hero.hp * 0.986));
       } else if (mKey === "horadric_arcanist" && typeof ChronicleRuntime !== "undefined") {
         ChronicleRuntime.arcaneHeat = Math.min(100, (ChronicleRuntime.arcaneHeat || 25) + 11);
         for (const em of aliveEnemies) em.elapsed = Math.max(-12, em.elapsed - em.totalF * 0.24);
@@ -21112,7 +21141,7 @@ html[data-ui-font-scale=standard] {
     const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
     const isElemOrMagicSkill = activeDmgProf.elem !== "phys" || Boolean(activeDmgProf.altElem);
     const tacCritAdd = Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === "assault" ? 25 : 0;
-    const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 22 : 0) + tacCritAdd;
+    const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 18 : 0) + tacCritAdd;
     const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
     const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
     const critMult = hasElemOverload ? isElemOrMagicSkill ? 1.38 : 1 : isCritRoll ? heroStats.dex_136_unlocked ? 1.62 : 1.45 : 1;
@@ -21143,6 +21172,10 @@ html[data-ui-font-scale=standard] {
       if (mKey === "storm_sorcery") {
         c.stormShieldTicks = Math.round((14 + rk0 * 0.4) * 25);
         c.stormShieldRatio = Math.min(0.48, (24 + rk0) / 100);
+        const stormWard = Math.round((150 + rk0 * 20) * lvlScale);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.4), (c.hero.absorbShield || 0) + stormWard);
+        c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round((c.hero.maxMana || 120) * 0.24));
+        for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
         pushLog(`${kit.skills.curse_lr.log}`, "text-sky-300");
       } else if (mKey === "necrotic_artifice") {
         for (const e of aliveEnemies) {
@@ -21166,12 +21199,17 @@ html[data-ui-font-scale=standard] {
           pushLog(`${kit.skills.curse_lr.log} (\u89C6\u754C\u5438\u6536\u76FE +${gravShield})`, "text-orange-300");
         } else {
           c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
+          const prismShield = Math.round((175 + rk0 * 22) * lvlScale);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + prismShield);
           if (cr && (cr.arcaneHeat < 58 || cr.arcaneHeat > 88)) {
             cr.arcaneHeat = 68;
           } else if (cr) {
             cr.arcaneHeat = Math.min(80, Math.max(66, cr.arcaneHeat));
           }
-          for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+          for (const e of aliveEnemies) {
+            e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.25);
+            e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
+          }
           if (typeof StageBridge !== "undefined") {
             StageBridge.pops.push({ text: "\u2744\uFE0F\u661F\u8F68\u9501\u6E2968\xB0(-2\u5E27)!", x: StageBridge.liveHeroPos?.x || 2.15, lane: 0, color: "#38bdf8", ttl: 24 });
           }
@@ -21206,6 +21244,10 @@ html[data-ui-font-scale=standard] {
             cr.activeSentries = Math.min(5, (cr.activeSentries || 0) + 2);
             cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
           }
+          c.shadowFadeTicks = Math.max(c.shadowFadeTicks || 0, Math.round((12 + rk0 * 0.4) * 25));
+          const cloakShield = Math.round((155 + rk0 * 20) * lvlScale);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + cloakShield);
+          for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
           c.sentryDeployCd = 42;
           StageBridge.pops.push({ text: `\u2699\u54E8\u536B\u5854 ${cr ? cr.activeSentries : 2}/5!`, x: 4.3, lane: 0, color: "#2dd4bf", ttl: 24 });
           pushLog(`${kit.skills.curse_lr.log} (\u5F53\u524D\u5728\u573A ${cr ? cr.activeSentries : 2}/5 \u5EA7)`, "text-teal-300");
@@ -21214,7 +21256,6 @@ html[data-ui-font-scale=standard] {
         const dur = Math.round((14 + rk0 * 0.4) * 25);
         for (const e of aliveEnemies) {
           e.huntersMarkTicks = dur;
-          e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, dur);
         }
         pushLog(`${kit.skills.curse_lr.log}`, "text-amber-300");
       } else if (mKey === "primal_druid") {
@@ -21231,6 +21272,7 @@ html[data-ui-font-scale=standard] {
           c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.6), shieldAmt);
           c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
           c.feralRageTicks = 0;
+          for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
           pushLog(`${kit.skills.curse_lr.log} (\u5438\u6536\u76FE ${shieldAmt})`, "text-emerald-300");
         }
       }
@@ -21239,6 +21281,7 @@ html[data-ui-font-scale=standard] {
     if (kind === "static_field") {
       if (mKey === "storm_sorcery") {
         c.staticFieldCd = 65;
+        c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round((c.hero.maxMana || 120) * 0.2));
         for (const e of aliveEnemies) {
           e._staticCastCount = (e._staticCastCount || 0) + 1;
           const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats, "light");
@@ -21246,16 +21289,16 @@ html[data-ui-font-scale=standard] {
           const effFloor = e.isUber ? Math.max(0.65, utilRanks.staticFloorRatio) : utilRanks.staticFloorRatio;
           const floorHp = Math.ceil(e.maxHp * effFloor);
           if (e.hp > floorHp) {
-            const cut = Math.max(1, Math.floor(e.hp * utilRanks.staticCutRatio * (1 - ri.res / 100)));
+            const staticCap = e.isUber ? 75e4 : e.isBoss ? 115e4 : 16e5;
+            const cut = Math.min(staticCap, Math.max(1, Math.floor(e.hp * utilRanks.staticCutRatio * (1 - ri.res / 100))));
             const dealt = e.hp - Math.max(floorHp, e.hp - cut);
-            e.hp -= dealt;
-            c.recentDmgWindow.push({ tick: c.tick, dmg: dealt });
+            if (dealt > 0) damageEnemy(e, dealt, heroStats, true);
           }
         }
         StageBridge.pops.push({ text: "\u26A1\u9759\u7535\u7ACB\u573A!", x: 7.4, lane: 1, color: "#7dd3fc", ttl: 20 });
       } else if (mKey === "necrotic_artifice") {
         c.necroMiasmaCd = 125;
-        const tickPoison = Math.max(12, Math.round((115 + rk1 * 14) * lvlScale * skillMult * customClassMult * utilCoreSynMult));
+        const tickPoison = Math.max(12, Math.round((115 + rk1 * 14) * lvlScale * skillMult * treeMult * customClassMult * utilCoreSynMult));
         for (const e of aliveEnemies) {
           e.poisonDotTicks = 200;
           e.poisonDotDmg = tickPoison;
@@ -21324,12 +21367,16 @@ html[data-ui-font-scale=standard] {
           target.bleedDotDmg = Math.max(18, Math.round(guilRaw * 0.16));
           target.openWoundsTicks = 160;
           damageEnemy(target, finalGuil, heroStats);
+          if (c.hero.hp > 0) {
+            const guilHeal = Math.max(15, Math.round(c.hero.maxHp * 0.1) + Math.floor(finalGuil * ((heroStats.life_leech_pct || 6) / 320)));
+            c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + guilHeal);
+          }
           StageBridge.pops.push({ text: "\u{1F4A2}\u5148\u7956\u65AD\u5934\xB7\u7EAF\u9B54\u6495\u88C2!", x: 7.2, lane: 1, color: "#f97316", ttl: 28 });
         }
       } else if (mKey === "holy_crusader") {
         c.consecrationCd = 130;
         c.consecrationTicks = 250;
-        c.consecrationDmg = Math.max(14, Math.round((135 + rk1 * 15) * lvlScale * skillMult * utilCoreSynMult));
+        c.consecrationDmg = Math.max(14, Math.round((145 + rk1 * 16) * lvlScale * skillMult * treeMult * customClassMult * utilCoreSynMult));
         const healRatio = Math.min(0.3, (14 + rk1 * 0.6) / 100);
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(c.hero.maxHp * healRatio));
         if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * (healRatio + 0.05)));
@@ -21358,6 +21405,10 @@ html[data-ui-font-scale=standard] {
               sumKick += kd;
             }
             damageEnemy(target, sumKick, heroStats);
+            if (c.hero.hp > 0) {
+              const kickHeal = Math.max(15, Math.round(c.hero.maxHp * 0.1) + Math.floor(sumKick * ((heroStats.life_leech_pct || 6) / 300)));
+              c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + kickHeal);
+            }
             for (const em of aliveEnemies.slice(1)) {
               damageEnemy(em, Math.round(perKick * 1.65), heroStats);
             }
@@ -21372,7 +21423,7 @@ html[data-ui-font-scale=standard] {
             cr.sentryLaserFrames = 5;
           }
           const trapBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 120;
-          const bombBase = Math.max(26, Math.round((310 + sents * 68) * lvlScale * skillMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05)));
+          const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * treeMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05)));
           for (const em of aliveEnemies) {
             const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
             if (!ri.immune) {
@@ -21386,7 +21437,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "valkyrie_ranger") {
         c.arrowRainCd = 180;
         c.arrowRainTicks = 225;
-        c.arrowRainDmg = Math.max(14, Math.round((130 + wepScaleAoe * 0.65 + rk1 * 14) * lvlScale * skillMult * utilCoreSynMult));
+        c.arrowRainDmg = Math.max(14, Math.round((125 + wepScaleAoe * 0.55 + rk1 * 14) * lvlScale * skillMult * treeMult * utilCoreSynMult));
         for (const e of aliveEnemies) {
           e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
           const riAr = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
@@ -21398,7 +21449,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "primal_druid") {
         c.packStampedeCd = 125;
         const sumBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 110;
-        const stampDmg = Math.max(28, Math.round((460 + rk1 * 26) * lvlScale * sumBoost * utilCoreSynMult * (1 + rk1 * 0.03)));
+        const stampDmg = Math.max(28, Math.round((480 + rk1 * 28) * lvlScale * skillMult * treeMult * customClassMult * sumBoost * utilCoreSynMult * (1 + rk1 * 0.03)));
         for (const e of aliveEnemies) {
           e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.35);
           e.bleedDotTicks = 150;
@@ -21422,7 +21473,7 @@ html[data-ui-font-scale=standard] {
       } else {
         cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
       }
-    } else if (mKey === "necrotic_artifice" && kind === "chain_light" && cr && (cr.corpsesOnStage || 0) > 0) {
+    } else if (mKey === "necrotic_artifice" && docCode !== "B" && kind === "chain_light" && cr && (cr.corpsesOnStage || 0) > 0) {
       cr.corpsesOnStage -= 1;
       for (const em of aliveEnemies) {
         const ce = Math.min(Math.round(7600 * lvlScale), Math.max(45, Math.floor(em.maxHp * 0.16)));
@@ -21434,7 +21485,8 @@ html[data-ui-font-scale=standard] {
       const rawAoe = kit.skills.chain_light.aoeRange || [70, 780];
       const [minD, maxD] = [Math.max(12, Math.round(rawAoe[0] * lvlScale)), Math.max(24, Math.round(rawAoe[1] * lvlScale))];
       const pierceChance = heroStats.pierce_arrow_pct || 0;
-      const dualAoeAmp = kit.isDualAoeRoute ? ((c.dualAoeZoneTicks || 0) > 0 ? 1.12 : 1) * (aliveEnemies.length === 1 ? 1.24 : 1) : 1;
+      const dualAoeLoneMult = aliveEnemies.length === 1 ? mKey === "storm_sorcery" ? 1.88 : mKey === "primal_druid" ? 1.65 : 1.38 : 1;
+      const dualAoeAmp = kit.isDualAoeRoute ? ((c.dualAoeZoneTicks || 0) > 0 ? 1.16 : 1) * dualAoeLoneMult : 1;
       for (const e of aliveEnemies) {
         let raw = Math.floor((randInt(minD, maxD) + wepScaleAoe + griefBonus * 0.75) * mult * dualAoeAmp);
         const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
@@ -21444,10 +21496,10 @@ html[data-ui-font-scale=standard] {
         }
         if (mKey === "valkyrie_ranger") {
           if (docCode === "B") {
-            const splitBonus = 1 + Math.min(0.75, aliveEnemies.length * 0.16);
+            const splitBonus = 1 + Math.min(0.42, aliveEnemies.length * 0.1);
             raw = Math.floor(raw * splitBonus);
           } else if (Math.random() * 100 < pierceChance) {
-            raw = Math.floor(raw * 1.42);
+            raw = Math.floor(raw * 1.24);
             e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.22);
           }
         }
@@ -21504,9 +21556,9 @@ html[data-ui-font-scale=standard] {
       c.dualAoeZoneKind = tacSk.zoneKind || "druid_fissure";
       const rawTac = tacSk.singleRange || [195, 435];
       const [minT, maxT] = [Math.max(14, Math.round(rawTac[0] * lvlScale)), Math.max(28, Math.round(rawTac[1] * lvlScale))];
-      const loneCenterMult = aliveEnemies.length === 1 ? 1.24 : 1;
-      const avgTacBase = Math.round((minT + maxT) * 0.5 * skillMult * keystoneMult * customClassMult);
-      c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.18));
+      const loneCenterMult = aliveEnemies.length === 1 ? mKey === "storm_sorcery" ? 1.98 : mKey === "primal_druid" ? 1.75 : 1.45 : 1;
+      const avgTacBase = Math.round((minT + maxT) * 0.5 * skillMult * treeMult * keystoneMult * customClassMult);
+      c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.24));
       c.dualAoeZoneElem = tacSk.procElem === "fire_phys_low" ? "fire" : tacSk.procElem || "fire";
       if (c.dualAoeZoneKind === "necro_miasma" && cr) {
         cr.corpsesOnStage = Math.min(6, (cr.corpsesOnStage || 0) + 1);
@@ -21593,15 +21645,19 @@ html[data-ui-font-scale=standard] {
         applyCrossMasteryDiscordStrike(target, raw, true);
       } else {
         if (mKey === "valkyrie_ranger") {
-          if (Math.random() < 0.48) {
-            raw = Math.floor(raw * 1.75);
+          if (Math.random() < 0.28) {
+            raw = Math.floor(raw * 1.22);
             StageBridge.pops.push(docCode === "B" ? { text: "\u26A1\u56DB\u91CD\u66B4\u51FB\u96F7\u77DB!", x: 7.4, lane: 1, color: "#7dd3fc", ttl: 22 } : { text: "\u53CC\u500D\u81F4\u547D\u7BAD!", x: 7.4, lane: 1, color: "#fde047", ttl: 22 });
           }
           target.elapsed = Math.max(0, target.elapsed - target.totalF * 0.34);
           if (aliveEnemies[1] && Math.random() * 100 < (heroStats.pierce_arrow_pct || 65)) {
-            const pDmg = Math.max(1, Math.floor(raw * 0.65 * (1 - ri.res / 100)));
+            const pDmg = Math.max(1, Math.floor(raw * 0.55 * (1 - ri.res / 100)));
             damageEnemy(aliveEnemies[1], pDmg, heroStats);
           }
+        }
+        if (mKey === "storm_sorcery" && docCode !== "B") {
+          target._stormIonizeStacks = Math.min(5, (target._stormIonizeStacks || 0) + 1);
+          raw = Math.floor(raw * (1 + target._stormIonizeStacks * 0.11));
         }
         if (mKey === "horadric_arcanist" && docCode !== "B") {
           target._prismFocusStacks = Math.min(5, (target._prismFocusStacks || 0) + 1);
@@ -21611,7 +21667,11 @@ html[data-ui-font-scale=standard] {
           }
         }
         if (mKey === "valkyrie_ranger" && docCode === "B") {
-          raw = Math.floor(raw * (target.isBoss ? 1.38 : 1.22));
+          raw = Math.floor(raw * (target.isBoss ? 1.05 : 1.02));
+        } else if (mKey === "holy_crusader" && docCode !== "B" && target.isBoss) {
+          raw = Math.floor(raw * 1.24);
+        } else if (mKey === "shadow_assassin" && docCode !== "B" && target.isBoss) {
+          raw = Math.floor(raw * 1.22);
         }
         const durielCbAdd = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 25 : 0;
         const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === "holy_crusader" && docCode === "B" ? 20 : 0) + durielCbAdd;
@@ -21675,10 +21735,10 @@ html[data-ui-font-scale=standard] {
       if (stillAlive.length > 0) ItemProcRuntime.onHeroActionHit(kind, kit.isMartial, stillAlive, heroStats, mercStats);
     }
   }
-  function damageEnemy(enemy, dmg, heroStats) {
+  function damageEnemy(enemy, dmg, heroStats, skipAmbush = false) {
     if (!enemy || enemy.hp <= 0) return;
     let effDmg = Number.isFinite(dmg) ? Math.max(1, Math.min(25e5, Math.round(dmg))) : 1;
-    if (Game.combat && Game.combat.shadowAmbushReady && (enemy.isElite || enemy.isBoss)) {
+    if (!skipAmbush && Game.combat && Game.combat.shadowAmbushReady && (enemy.isElite || enemy.isBoss)) {
       Game.combat.shadowAmbushReady = false;
       effDmg = Math.round(effDmg * 2.15);
       if (typeof StageBridge !== "undefined") {
@@ -24987,13 +25047,25 @@ html[data-ui-font-scale=standard] {
         }
       }
       const pScale = calcHeroLevelDamageScale(sl.level || heroStats.heroLevel || 85);
+      const heroSkLive = getEffectiveHeroSkillBonus(heroStats, sl);
+      const entitySkMult = (1 + Math.min(12, heroSkLive) * 0.068 + Math.max(0, heroSkLive - 12) * 0.036) * (1 + Math.min(1.15, (heroStats.keystone_synergy_pct || 0) / 165));
+      const entityTreeMult = Boolean(BuildSynergyCore) ? BuildSynergyCore.calcPrimarySkillMultiplier(sl, "chain_light") : 1;
+      const entityPowerScale = pScale * entitySkMult * entityTreeMult;
       const c = Game.combat;
       if ((c.stormShieldTicks || 0) > 0) {
         c.stormShieldTicks -= 1;
-        if (c.tick % 10 === 0 && aliveEnemies[0]) {
-          const leadE = aliveEnemies[0];
-          leadE.lowerResistTicks = Math.max(leadE.lowerResistTicks || 0, 120);
-          damageEnemy(leadE, Math.max(10, Math.round(145 * pScale)), heroStats);
+        if (c.tick % 10 === 0) {
+          c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.max(5, Math.round((c.hero.maxMana || 120) * 0.055)));
+        }
+        if (c.tick % 10 === 0 && aliveEnemies.length > 0) {
+          const arcDmg = Math.max(12, Math.round(185 * entityPowerScale));
+          for (const arcE of aliveEnemies.slice(0, 3)) {
+            arcE.lowerResistTicks = Math.max(arcE.lowerResistTicks || 0, 150);
+            const riArc = calcEnemyEffectiveLightRes(arcE, heroStats, mercStats, "light");
+            if (!riArc.immune) {
+              damageEnemy(arcE, Math.max(1, Math.floor(arcDmg * (1 - riArc.res / 100))), heroStats);
+            }
+          }
         }
       }
       if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
@@ -25026,9 +25098,13 @@ html[data-ui-font-scale=standard] {
       if ((c.hurricaneArmorTicks || 0) > 0) {
         c.hurricaneArmorTicks -= 1;
         if (c.tick % 10 === 0) {
+          const hurTick = Math.max(10, Math.round(120 * entityPowerScale));
           for (const em of aliveEnemies) {
-            em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 100);
-            damageEnemy(em, Math.max(8, Math.round(95 * pScale)), heroStats);
+            em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 140);
+            const riHur = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "cold");
+            if (!riHur.immune) {
+              damageEnemy(em, Math.max(1, Math.floor(hurTick * (1 - riHur.res / 100))), heroStats);
+            }
           }
         }
       }
@@ -25105,12 +25181,12 @@ html[data-ui-font-scale=standard] {
         const target = aliveEnemies[0];
         const enigmaFocus = (heroStats.teleport_oskill || 0) > 0 ? 1.24 : 1;
         const sumMult = (1 + (heroStats.summon_pack_power_pct || 0) / 130) * enigmaFocus;
-        let gDmg = Math.max(16, Math.round(240 * pScale * sumMult));
+        let gDmg = Math.max(16, Math.round(220 * entityPowerScale * sumMult));
         if (Math.random() * 100 < (sl.ironGolem.cbPct || 30)) {
           const cbDiv = target.isUber ? 28 : target.isBoss ? 18 : 10;
           gDmg += Math.min(Math.floor(target.maxHp * 0.05), Math.floor(target.hp / cbDiv));
         }
-        if (sl.secondaryMastery === "storm_sorcery") gDmg += Math.round(260 * pScale);
+        if (sl.secondaryMastery === "storm_sorcery") gDmg += Math.round(220 * entityPowerScale);
         damageEnemy(target, gDmg, heroStats);
       }
       if ((Game.combat.shadowFadeTicks || 0) > 0) Game.combat.shadowFadeTicks -= 1;
@@ -25125,7 +25201,11 @@ html[data-ui-font-scale=standard] {
               this.smiteCounter = 0;
               const bossTarget = aliveEnemies[0];
               const cbRate = sl.secondaryMastery === "zealot_penitent" ? 58 : 42;
-              let smiteDmg = Math.max(28, Math.round(640 * pScale));
+              const eqW = Game.equipped?.weapon;
+              const avgWep = eqW && eqW.identified && !eqW.ethBroken && Array.isArray(eqW.weaponDamage) ? Math.round((eqW.weaponDamage[0] + eqW.weaponDamage[1]) * 0.5) : 0;
+              const smiteGrief = Math.min(450, heroStats.flat_grief_damage || 0) * 0.55;
+              const smiteEd = 1 + Math.min(1e3, heroStats.enhanced_damage_pct || 0) / 520;
+              let smiteDmg = Math.max(28, Math.round((460 + avgWep + smiteGrief) * entityPowerScale * smiteEd));
               if (Math.random() * 100 < cbRate) {
                 const cbDiv = bossTarget.isUber ? 24 : bossTarget.isBoss ? 15 : 8;
                 smiteDmg += Math.min(Math.floor(bossTarget.maxHp * 0.06), Math.floor(bossTarget.hp / cbDiv));
@@ -25143,8 +25223,14 @@ html[data-ui-font-scale=standard] {
           }
           const hitPeriod = sl.secondaryMastery === "horadric_arcanist" ? 8 : 10;
           if (this.orbitingHammers > 0 && Game.combat.tick % hitPeriod === 0) {
-            const hDmg = Math.max(10, Math.round(185 * pScale)) * this.orbitingHammers;
-            for (const e of aliveEnemies) damageEnemy(e, hDmg, heroStats);
+            const loneHammerFocus = aliveEnemies.length === 1 ? 1.32 : 1;
+            const hBase = Math.max(12, Math.round(148 * entityPowerScale * loneHammerFocus)) * this.orbitingHammers;
+            for (const e of aliveEnemies) {
+              const riHam = calcEnemyEffectiveLightRes(e, heroStats, mercStats, "magic");
+              if (!riHam.immune) {
+                damageEnemy(e, Math.max(1, Math.floor(hBase * (1 - riHam.res / 100))), heroStats);
+              }
+            }
           }
         }
       }
@@ -25174,6 +25260,10 @@ html[data-ui-font-scale=standard] {
                   totalKick += kd;
                 }
                 damageEnemy(target, totalKick, heroStats);
+                if (Game.combat.hero.hp > 0) {
+                  const clawSiphon = Math.max(12, Math.round(Game.combat.hero.maxHp * 0.08) + Math.floor(totalKick * ((heroStats.life_leech_pct || 6) / 320)));
+                  Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + clawSiphon);
+                }
                 StageBridge.pushBurstFx("vfx_phoenix_dragon_claw", 7.2, 1, { size: 78, maxAge: 18, rotSpeed: 0.08 });
                 StageBridge.pops.push({ text: `\u53CC\u9F99\u722A\xD7${kicks}!`, x: 7.2, lane: 1, color: "#f97316", ttl: 28 });
                 if (typeof ItemProcRuntime !== "undefined") {
@@ -25185,13 +25275,16 @@ html[data-ui-font-scale=standard] {
           }
         } else {
           this.martialCharges = 0;
-          const sentryPeriod = sl.secondaryMastery === "horadric_arcanist" ? 11 : 14;
+          const sentryPeriod = sl.secondaryMastery === "horadric_arcanist" ? 11 : 13;
           if (this.activeSentries > 0 && Game.combat.tick % sentryPeriod === 0 && aliveEnemies.length > 0) {
             this.sentryLaserFrames = 4;
+            const loneSentryFocus = aliveEnemies.length === 1 ? 1.34 : 1;
+            const syncBoost = (1 + (heroStats.summon_pack_power_pct || 0) / 120) * (1 + Math.min(0.85, (heroStats.martial_sentry_sync_pct || 0) / 190));
             for (const e of aliveEnemies) {
+              e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 120);
               const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
               if (!ri.immune) {
-                const sDmg = Math.max(1, Math.floor(160 * pScale * this.activeSentries * (1 + (heroStats.summon_pack_power_pct || 0) / 120) * (1 - ri.res / 100)));
+                const sDmg = Math.max(1, Math.floor(135 * entityPowerScale * this.activeSentries * syncBoost * loneSentryFocus * (1 - ri.res / 100)));
                 damageEnemy(e, sDmg, heroStats);
               }
             }
@@ -25232,11 +25325,12 @@ html[data-ui-font-scale=standard] {
         if (pTarget.regenPerTick > 0 || sl.secondaryMastery === "shadow_assassin" || twinSecWolves) {
           pTarget.openWoundsTicks = Math.max(pTarget.openWoundsTicks || 0, 120);
         }
-        let packDmg = Math.max(14, Math.round((isPri ? 460 : twinSecWolves ? 295 : 210) * pScale * (1 + (heroStats.summon_pack_power_pct || 0) / 130)));
-        const bearCb = sl.secondaryMastery === "zealot_penitent" ? 42 : 28;
+        const packScale = isPri ? entityPowerScale : pScale * (1 + heroSkLive * 0.045);
+        let packDmg = Math.max(14, Math.round((isPri ? 380 : twinSecWolves ? 295 : 210) * packScale * (1 + (heroStats.summon_pack_power_pct || 0) / 120)));
+        const bearCb = sl.secondaryMastery === "zealot_penitent" ? 42 : 30;
         if (isPri && Math.random() * 100 < bearCb || twinSecWolves && Math.random() < 0.22) {
-          const cbDiv = pTarget.isUber ? 30 : pTarget.isBoss ? 19 : 11;
-          packDmg += Math.min(Math.round(6500 * pScale), Math.min(Math.floor(pTarget.maxHp * 0.05), Math.floor(pTarget.hp / cbDiv)));
+          const cbDiv = pTarget.isUber ? 28 : pTarget.isBoss ? 18 : 10;
+          packDmg += Math.min(Math.round(28e3 * packScale), Math.min(Math.floor(pTarget.maxHp * 0.055), Math.floor(pTarget.hp / cbDiv)));
           if (isPri) pTarget.elapsed = Math.max(0, pTarget.elapsed - pTarget.totalF * 0.35);
           StageBridge.pops.push({ text: isPri ? "\u2756\u7070\u718A\u91CD\u62CDCB!" : "\u2756\u53CC\u72FC\u788E\u9AA8CB!", x: 6.1, lane: 2, color: "#4ade80", ttl: 24 });
         }
@@ -25821,6 +25915,12 @@ html[data-ui-font-scale=standard] {
           return true;
         }
       }
+      if (sl.primaryMastery === "zealot_penitent" && wepBlkPct <= 0 && !enemy.isUber && Math.random() * 100 < 26) {
+        this._lastDefenseWasBlock = true;
+        if (Game.combat) Game.combat.penitentRage = Math.min(100, (Game.combat.penitentRage || 0) + 8);
+        StageBridge.pops.push({ text: "\u2694\u94C1\u9AA8\u91CD\u5203\u5378\u529B+8\u6012!", x: popHeroX, lane: 1, color: "#fb923c", ttl: 18 });
+        return true;
+      }
       const dodgePct = sl.primaryMastery === "valkyrie_ranger" ? 38 : sl.secondaryMastery === "valkyrie_ranger" ? 18 : 0;
       if (dodgePct > 0 && Math.random() * 100 < dodgePct) {
         StageBridge.pops.push({ text: "\u95EA\u907F\u4E09\u8FDE!", x: popHeroX, lane: 1, color: "#fde68a", ttl: 18 });
@@ -25854,7 +25954,18 @@ html[data-ui-font-scale=standard] {
           pushLog(`\u5DF2\u51FB\u6E83\u5B88\u5173\u9B54\u795E\uFF01\u5F53\u524D\u8282\u70B9\u3010${currNode.name}\u3011\u5DF2\u89E3\u9501 100% \u5B8C\u7F8E\u64A4\u79BB\u4F20\u9001\u95E8\uFF01`, "text-emerald-300 font-bold");
         }
         const qr = ensureSlotQuestRewards(sl);
-        if ((currNode.depth === 6 || currNode.depth === 5) && !qr.completed.includes(`${diffNow.id}:d5`)) {
+        if (currNode.depth === 3 && !qr.completed.includes(`${diffNow.id}:d3`)) {
+          qr.completed.push(`${diffNow.id}:d3`);
+          qr.akaraAllStats = (qr.akaraAllStats || 0) + 5;
+          const hSt = getHeroAggregatedStats();
+          Game.combat.hero.maxHp = hSt.maxHp;
+          Game.combat.hero.maxMana = hSt.maxMana;
+          Game.combat.hero.hp = hSt.maxHp;
+          Game.combat.hero.mana = hSt.maxMana;
+          SoundFx.levelUpChime();
+          pushLog(`\u{1F56F}\uFE0F\u3010${diffNow.name}\u7B2C\u4E00\u5E55\u9996\u901A\u8D50\u798F \xB7 \u4FEE\u9053\u9662\u51C0\u7F6A\u793C\u8D5E\u3011\u963F\u5361\u62C9\u8D50\u4E88\u6C38\u4E45\u3010+5 \u5168\u5C5E\u6027 (\u529B/\u654F/\u4F53/\u7CBE)\u3011\u5E76\u56DE\u6EE1\u72B6\u6001\uFF01`, "q-unique font-bold");
+          showToast(`${diffNow.name} \u7B2C\u4E00\u5E55\u9996\u901A\u8D50\u798F\uFF1A\u6C38\u4E45 +5 \u5168\u5C5E\u6027\uFF01`, "gold");
+        } else if ((currNode.depth === 6 || currNode.depth === 5) && !qr.completed.includes(`${diffNow.id}:d5`)) {
           qr.completed.push(`${diffNow.id}:d5`);
           qr.bonusSkillPts = (qr.bonusSkillPts || 0) + 1;
           SoundFx.levelUpChime();
@@ -25869,6 +25980,13 @@ html[data-ui-font-scale=standard] {
           SoundFx.levelUpChime();
           pushLog(`\u{1F426}\u3010${diffNow.name}\u7B2C\u4E09\u5E55\u9996\u901A\u8D50\u798F \xB7 \u5E93\u62C9\u65AF\u7279\u9EC4\u91D1\u9E1F\u3011\u827E\u67EF\u7684\u7FE1\u7FE0\u836F\u5242\u751F\u6548\uFF1A\u6C38\u4E45\u589E\u52A0\u3010+20 \u57FA\u7840\u6700\u5927\u751F\u547D\u3011\uFF08\u53D7 CTA \u4E0E\u6A61\u6728\u4E58\u7B97\u653E\u5927\uFF09\uFF01`, "q-unique font-bold");
           showToast(`${diffNow.name} \u7B2C\u4E09\u5E55\u9996\u901A\u8D50\u798F\uFF1A\u9EC4\u91D1\u9E1F\u6C38\u4E45 +20 \u57FA\u7840\u751F\u547D\uFF01`, "gold");
+        } else if (currNode.depth === 12 && !qr.completed.includes(`${diffNow.id}:d12`)) {
+          qr.completed.push(`${diffNow.id}:d12`);
+          qr.bonusSkillPts = (qr.bonusSkillPts || 0) + 1;
+          Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + 25;
+          SoundFx.levelUpChime();
+          pushLog(`\u{1F525}\u3010${diffNow.name}\u7B2C\u56DB\u5E55\u9996\u901A\u8D50\u798F \xB7 \u7EDD\u671B\u5E73\u539F\u6551\u8D4E\u3011\u6CF0\u745E\u5C14\u8D50\u4E88\u6C38\u4E45\u3010+1 \u4E13\u7CBE\u6280\u80FD\u70B9\u3011\u4E0E\u3010\u5965\u672F\u7C89\u5C18 \xD725\u3011\uFF01`, "q-unique font-bold");
+          showToast(`${diffNow.name} \u7B2C\u56DB\u5E55\u9996\u901A\u8D50\u798F\uFF1A\u6C38\u4E45 +1 \u4E13\u7CBE\u6280\u80FD\u70B9 & +25 \u5965\u672F\u7C89\u5C18\uFF01`, "gold");
         } else if (currNode.depth === 15 && !qr.completed.includes(`${diffNow.id}:d15`)) {
           qr.completed.push(`${diffNow.id}:d15`);
           qr.anyaAllRes = (qr.anyaAllRes || 0) + 10;
@@ -26250,7 +26368,8 @@ html[data-ui-font-scale=standard] {
       const curr = this.getCurrentDagNode();
       const target = sl.dagNodes.find((n) => n.nodeId === nodeId);
       if (!target) return;
-      const isValidTwoLayerSkip = isTeleportSkip && target.depth === curr.depth + 2 && curr.depth + 1 !== 5 && curr.depth + 1 !== 10;
+      const midLayerHasBoss = sl.dagNodes.some((n) => n.depth === curr.depth + 1 && n.type === "boss");
+      const isValidTwoLayerSkip = isTeleportSkip && target.depth === curr.depth + 2 && !midLayerHasBoss;
       if (isValidTwoLayerSkip) {
         const mobProf = getMobilityProfile(getHeroAggregatedStats());
         if (!mobProf.hasTeleport || !consumeTeleportChargeIfNeeded(mobProf)) {
@@ -26816,14 +26935,24 @@ html[data-ui-font-scale=standard] {
           eqWep.reqDexOverride = 60;
           eqShield = mkUniqOrRare("uniq_rift_quiver", "bladed_quiver", 1);
           eqHelm = mkUniqOrRare("uniq_griffon", "diadem", 1);
+          const backupJav = mkUniqOrRare("uniq_titans_revenge", "titan_matriarch_jav", 1);
+          backupJav.reqStrOverride = 60;
+          backupJav.reqDexOverride = 60;
+          this.registerLedgerItem(backupJav, rKey, `shared:${rKey}:stash`);
+          this.registerLedgerItem(mkSpiritMonarch(), rKey, `shared:${rKey}:stash`);
         } else if (pri === "shadow_assassin") {
           eqWep = mkUniqOrRare("uniq_bartuc", "runic_talons", 1);
           eqShield = mkUniqOrRare("uniq_jade_trap_claw", "monarch", 1);
           eqHelm = mkUniqOrRare("uniq_griffon", "diadem", 1);
+          const backupMaClaw = mkUniqOrRare("uniq_phoenix_talon", "katar_phoenix_talon", 1);
+          backupMaClaw.reqStrOverride = 60;
+          backupMaClaw.reqDexOverride = 60;
+          this.registerLedgerItem(backupMaClaw, rKey, `shared:${rKey}:stash`);
         } else if (pri === "holy_crusader") {
           eqWep = mkSpiritSword();
           eqShield = mkUniqOrRare("uniq_hoz", "zakarum_shield", 1);
           eqHelm = mkUniqOrRare("uniq_shako", "diadem", 1);
+          this.registerLedgerItem(mkGriefPhaseBlade(), rKey, `shared:${rKey}:stash`);
         } else if (pri === "zealot_penitent") {
           eqWep = mkGriefPhaseBlade();
           const offChainblade = createRareItem("penitent_chainblade", 85, true, 4);
@@ -26837,6 +26966,9 @@ html[data-ui-font-scale=standard] {
           eqWep = mkHotoFlail();
           eqShield = mkUniqOrRare("uniq_worldtree_reliquary", "worldtree_fetish", 1);
           eqHelm = mkUniqOrRare("uniq_jalal", "sky_spirit", 1);
+          const backupFeralStaff = mkUniqOrRare("uniq_ribcracker_fury", "elder_feral_staff", 1);
+          backupFeralStaff.reqStrOverride = 65;
+          this.registerLedgerItem(backupFeralStaff, rKey, `shared:${rKey}:stash`);
         } else if (pri === "necrotic_artifice") {
           eqWep = mkUniqOrRare("uniq_deaths_web", "oaken_wand", 1);
           eqShield = createRareItem("construct_core_shield", 85, true, 4);
@@ -27266,7 +27398,7 @@ html[data-ui-font-scale=standard] {
         } else {
           const totalSt = Math.max(0, (lvl - 1) * 5 + 5 - 25);
           const sStr = Math.min(95, Math.floor(totalSt * 0.24));
-          const sDex = sl.primaryMastery === "holy_crusader" || sl.primaryMastery === "shadow_assassin" ? Math.min(65, Math.floor(totalSt * 0.16)) : Math.min(35, Math.floor(totalSt * 0.08));
+          const sDex = sl.primaryMastery === "valkyrie_ranger" || sl.primaryMastery === "holy_crusader" || sl.primaryMastery === "shadow_assassin" ? Math.min(70, Math.floor(totalSt * 0.18)) : Math.min(35, Math.floor(totalSt * 0.08));
           const sEne = sl.primaryMastery === "zealot_penitent" ? 0 : Math.min(35, Math.floor(totalSt * 0.08));
           const sVit = Math.max(0, totalSt - sStr - sDex - sEne);
           const totalSk = Math.max(0, lvl - 1 + 1 - 4);
@@ -28211,23 +28343,37 @@ html[data-ui-font-scale=standard] {
     return DIFFICULTY_TIERS.hell;
   }
   function ensureSlotQuestRewards(sl) {
-    if (!sl) return { completed: [], bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
+    if (!sl) return { completed: [], akaraAllStats: 0, bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
     if (!sl.questRewards) {
       const isEndgameSandbox = !((sl.seasonId || "standard").startsWith("pioneer") || sl.startMode === "lv1_pioneer") && (sl.level || 85) >= 75;
       sl.questRewards = isEndgameSandbox ? {
-        completed: ["normal:d5", "normal:d10", "normal:d15", "nightmare:d5", "nightmare:d10", "nightmare:d15"],
-        bonusSkillPts: 2,
+        completed: [
+          "normal:d3",
+          "normal:d5",
+          "normal:d10",
+          "normal:d12",
+          "normal:d15",
+          "nightmare:d3",
+          "nightmare:d5",
+          "nightmare:d10",
+          "nightmare:d12",
+          "nightmare:d15"
+        ],
+        akaraAllStats: 10,
+        bonusSkillPts: 4,
         bonusBaseLife: 40,
         anyaAllRes: 20,
         larzukVouchers: 1
       } : {
         completed: [],
+        akaraAllStats: 0,
         bonusSkillPts: 0,
         bonusBaseLife: 0,
         anyaAllRes: 0,
         larzukVouchers: 0
       };
     }
+    if (typeof sl.questRewards.akaraAllStats !== "number") sl.questRewards.akaraAllStats = 0;
     return sl.questRewards;
   }
   function getItemEquipRequirements(item) {
@@ -28784,14 +28930,41 @@ html[data-ui-font-scale=standard] {
     if (typeof Game !== "undefined" && Game.combat && (Game.combat.chillingArmorTicks || 0) > 0) {
       st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 35;
     }
-    if (typeof Game !== "undefined" && Game.combat && (Game.combat.gravityWardTicks || 0) > 0) {
-      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
-    }
-    if (typeof Game !== "undefined" && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0) {
-      st.lightning_resist += 15;
-      st.fire_resist += 15;
-      st.cold_resist += 15;
-      st.poison_resist += 15;
+    if (typeof Game !== "undefined" && Game.combat) {
+      if ((Game.combat.gravityWardTicks || 0) > 0) {
+        st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 15;
+      }
+      if ((Game.combat.shadowFadeTicks || 0) > 0) {
+        st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 24;
+        st.lightning_resist += 48;
+        st.fire_resist += 48;
+        st.cold_resist += 48;
+        st.poison_resist += 48;
+      }
+      if ((Game.combat.feralRageTicks || 0) > 0) {
+        st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 18;
+        st.lightning_resist += 20;
+        st.fire_resist += 20;
+        st.cold_resist += 20;
+        st.poison_resist += 20;
+      }
+      if ((Game.combat.battleCryBuffTicks || 0) > 0) {
+        st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 14;
+        st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 30;
+        st.lightning_resist += 22;
+        st.fire_resist += 22;
+        st.cold_resist += 22;
+        st.poison_resist += 22;
+      }
+      if ((Game.combat.holyShieldBuffTicks || 0) > 0) {
+        st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + 40;
+      }
+      if ((Game.combat.inquisitorSealTicks || 0) > 0) {
+        st.lightning_resist += 15;
+        st.fire_resist += 15;
+        st.cold_resist += 15;
+        st.poison_resist += 15;
+      }
     }
     const activeSlotObj = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
     const activeMastery = activeSlotObj ? activeSlotObj.primaryMastery : "storm_sorcery";
@@ -28815,11 +28988,12 @@ html[data-ui-font-scale=standard] {
     let allocVitLife = 0, allocEneMana = 0;
     if (Boolean(BuildSynergyCore) && activeSlotObj) {
       const b = BuildSynergyCore.ensureBuild(activeSlotObj);
+      const qrStats = ensureSlotQuestRewards(activeSlotObj).akaraAllStats || 0;
       const allSkVal = st.all_skills || 0;
-      const totalStr = 25 + b.str + (st.strength || 0) + Math.floor(allSkVal * 1);
-      const totalDex = 25 + b.dex + (st.dexterity || 0) + Math.floor(allSkVal * 2);
-      const totalVit = 30 + b.vit + (st.vitality || 0);
-      const totalEne = 25 + b.ene + (st.energy || 0) + Math.floor(allSkVal * 1);
+      const totalStr = 25 + b.str + qrStats + (st.strength || 0) + Math.floor(allSkVal * 1);
+      const totalDex = 25 + b.dex + qrStats + (st.dexterity || 0) + Math.floor(allSkVal * 2);
+      const totalVit = 30 + b.vit + qrStats + (st.vitality || 0);
+      const totalEne = 25 + b.ene + qrStats + (st.energy || 0) + Math.floor(allSkVal * 1);
       const bonusStr = Math.max(0, totalStr - 25);
       const bonusDex = Math.max(0, totalDex - 25);
       const bonusVit = Math.max(0, totalVit - 30);
@@ -29361,20 +29535,22 @@ html[data-ui-font-scale=standard] {
     const golemConvLvl = sl && sl.ironGolem && (sl.ironGolem.convictionLvl || 0) > 0 ? sl.ironGolem.convictionLvl : 0;
     const effConvLvl = Math.max(heroConvLvl, mercConvLvl, golemConvLvl);
     const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
+    const markWeakpointStrip = (enemy.huntersMarkTicks || 0) > 0 ? Math.min(30, 16 + Math.round((utilRanks.r0 || 0) * 0.45)) : 0;
     let auraCurseSum = 0;
     if (elem === "phys") {
       const mercPhysStrip = Game.combat.merc.hp > 0 && mercStats ? mercStats.enemyPhysResStrip || 0 : 0;
       const cursePhysStrip = Math.max(
         enemy.lowerResistTicks > 0 ? utilRanks.cursePhysPierce : 0,
-        (enemy.decrepifySlowTicks || 0) > 0 ? 50 : 0
+        (enemy.decrepifySlowTicks || 0) > 0 ? 50 : 0,
+        markWeakpointStrip
       );
       const sanctBypass = (heroStats && (heroStats.sanctuary_aura_lvl || 0) > 0 || mercStats && Game.combat.merc.hp > 0 && (mercStats.sanctuary_aura_lvl || 0) > 0) && baseRes > 0 ? Math.min(baseRes, 45) : 0;
       auraCurseSum = mercPhysStrip + cursePhysStrip + sanctBypass;
     } else if (elem === "magic") {
-      auraCurseSum = enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0;
+      auraCurseSum = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0, markWeakpointStrip);
     } else {
       const convPierce = effConvLvl > 0 ? Math.min(150, 25 + effConvLvl * 5) : 0;
-      const lrPierce = enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0;
+      const lrPierce = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0, markWeakpointStrip);
       auraCurseSum = convPierce + lrPierce;
     }
     let working = baseRes;
@@ -31100,6 +31276,16 @@ html[data-ui-font-scale=standard] {
     if (!["unique", "rare", "crafted", "set"].includes(item.quality)) return null;
     const step = BASE_TIER_UPGRADE_CHAIN[item.baseId];
     if (!step || !BASES[step.to]) return null;
+    const nextBase = BASES[step.to];
+    if ((item.sockets || 0) > (nextBase.maxSoc || 0)) return null;
+    const activePri = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot() ? ChronicleRuntime.getActiveSlot().primaryMastery : "storm_sorcery";
+    const probeNext = Object.assign({}, item, { baseId: step.to });
+    if (isItemTwoHandedNoOffhand(item, activePri) !== isItemTwoHandedNoOffhand(probeNext, activePri)) return null;
+    const dstAllowed = getItemAllowedClasses2(probeNext);
+    if (Array.isArray(dstAllowed)) {
+      const srcAllowed = getItemAllowedClasses2(item);
+      if (!Array.isArray(srcAllowed) || srcAllowed.some((cls) => !dstAllowed.includes(cls))) return null;
+    }
     const isStage1 = step.stage === 1;
     const r1 = isStage1 ? "rune_08_ral" : "rune_18_ko";
     const r2 = isStage1 ? "rune_10_thul" : "rune_21_pul";
@@ -31948,8 +32134,10 @@ html[data-ui-font-scale=standard] {
       const skillMult = 1 + Math.min(16, effSk) * 0.085 + Math.max(0, effSk - 16) * 0.04;
       const mercDpsBonus = slot.mercType === "act1_rogue" ? 1.18 : slot.mercType === "act3_ironwolf" ? 1.16 : 1.1;
       const pierceMult = (slot.sunderEnabled ? 1.2 : 0.95) * (1 + pierce * 5e-3) * mercDpsBonus;
+      const isPureCasterSlot = !["zealot_penitent", "valkyrie_ranger"].includes(slot.primaryMastery) && !(slot.primaryMastery === "shadow_assassin" && slot?.charBuild?.doctrine === "B") && !(slot.primaryMastery === "holy_crusader" && slot?.charBuild?.doctrine === "B") && !(slot.primaryMastery === "primal_druid" && slot?.charBuild?.doctrine === "B");
+      const casterParityMult = isPureCasterSlot ? 1.18 * (1 + Math.min(0.65, Math.max(0, skTotal - 2) * 0.026)) : 1;
       const baseDpsCoef = Math.round(1350 * calcHeroLevelDamageScale(sLvl));
-      const estDps = Math.round(baseDpsCoef * skillMult * castsPerSec * pierceMult * Math.min(2.6, martialPowerMult));
+      const estDps = Math.round(baseDpsCoef * skillMult * castsPerSec * pierceMult * Math.min(2.6, martialPowerMult * casterParityMult));
       const rawTtk = Math.max(6.2, effWaveHp / Math.max(140, estDps));
       const ehpRef = sLvl < 70 ? Math.max(240, 220 + sLvl * 20) : 1550;
       const ehpScore = ehp / ehpRef * (1 + drPct * 0.011);
@@ -32016,8 +32204,12 @@ html[data-ui-font-scale=standard] {
           const safeFrac = Math.max(0.22, Math.min(0.68, ev.survivalScore * 0.85));
           activeSec = Math.max(60, Math.round(cappedSec * safeFrac));
           if (activeSec < cappedSec) {
-            hcBailoutMsg = `\u7B2C ${Math.max(1, Math.round(activeSec / 60))} \u5206\u949F\u906D\u9047\u3010\u4FE1\u5FF5+\u5C38\u7206\u3011\u9AD8\u5371\u7CBE\u82F1\u5C16\u523A\uFF08\u751F\u5B58\u5206 ${ev.survivalScore} < 0.78\uFF09\uFF0CGambit \u81EA\u52A8\u634F\u788E\u56DE\u57CE\u5377\u8F74\u9000\u56DE\u7F57\u683C\u8425\u5730\u5B89\u5168\u5F85\u547D\uFF080\u9635\u4EA1 \xB7 \u5DF2\u83B7\u6218\u5229\u54C1\u5168\u989D\u5165\u5E93\uFF09\uFF01`;
-            sl.currentNodeId = "d0_camp";
+            const curDag = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n) => n.nodeId === sl.currentNodeId) || null : null;
+            const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true);
+            const safeNodeObj = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n) => n.nodeId === safeNodeId) : null;
+            const safeName = safeNodeObj ? safeNodeObj.name : "\u540C\u5E55\u5B89\u5168\u8425\u5730";
+            hcBailoutMsg = `\u7B2C ${Math.max(1, Math.round(activeSec / 60))} \u5206\u949F\u906D\u9047\u3010\u4FE1\u5FF5+\u5C38\u7206\u3011\u9AD8\u5371\u7CBE\u82F1\u5C16\u523A\uFF08\u751F\u5B58\u5206 ${ev.survivalScore} < 0.78\uFF09\uFF0CGambit \u81EA\u52A8\u634F\u788E\u56DE\u57CE\u5377\u8F74\u9000\u56DE\u3010${safeName}\u3011\u5B89\u5168\u5F85\u547D\uFF080\u9635\u4EA1 \xB7 \u5DF2\u83B7\u6218\u5229\u54C1\u5168\u989D\u5165\u5E93\uFF09\uFF01`;
+            sl.currentNodeId = safeNodeId;
             rechargeTeleportItemsAtCamp2();
           }
         }

@@ -1534,6 +1534,18 @@ export function getBaseUpgradeRecipeSpec(item) {
   if (!['unique', 'rare', 'crafted', 'set'].includes(item.quality)) return null;
   const step = BASE_TIER_UPGRADE_CHAIN[item.baseId];
   if (!step || !BASES[step.to]) return null;
+  const nextBase = BASES[step.to];
+  if ((item.sockets || 0) > (nextBase.maxSoc || 0)) return null;
+  const activePri = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot())
+    ? ChronicleRuntime.getActiveSlot().primaryMastery
+    : 'storm_sorcery';
+  const probeNext = Object.assign({}, item, { baseId: step.to });
+  if (isItemTwoHandedNoOffhand(item, activePri) !== isItemTwoHandedNoOffhand(probeNext, activePri)) return null;
+  const dstAllowed = getItemAllowedClasses(probeNext);
+  if (Array.isArray(dstAllowed)) {
+    const srcAllowed = getItemAllowedClasses(item);
+    if (!Array.isArray(srcAllowed) || srcAllowed.some(cls => !dstAllowed.includes(cls))) return null;
+  }
   const isStage1 = step.stage === 1;
   const r1 = isStage1 ? 'rune_08_ral' : 'rune_18_ko';
   const r2 = isStage1 ? 'rune_10_thul' : 'rune_21_pul';

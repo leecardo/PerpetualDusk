@@ -726,7 +726,7 @@
         72,
         96
       ],
-      "maxSoc": 2,
+      "maxSoc": 3,
       "canEth": true
     },
     "grim_shield": {
@@ -1450,7 +1450,7 @@
       "stage": 2
     },
     "knout": {
-      "to": "elder_feral_staff",
+      "to": "phase_blade",
       "stage": 2
     },
     "greater_talons": {
@@ -1462,10 +1462,6 @@
       "stage": 2
     },
     "oculus_base": {
-      "to": "dimensional_shard",
-      "stage": 2
-    },
-    "oaken_wand": {
       "to": "dimensional_shard",
       "stage": 2
     },
@@ -1483,10 +1479,6 @@
     },
     "cantor_trophy": {
       "to": "worldtree_fetish",
-      "stage": 2
-    },
-    "worldtree_fetish": {
-      "to": "construct_core_shield",
       "stage": 2
     },
     "razor_quiver": {

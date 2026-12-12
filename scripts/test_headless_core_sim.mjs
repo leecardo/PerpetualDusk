@@ -816,5 +816,67 @@ assert.strictEqual(hellXpInfo.zoneXpPct, 100, 'Lv.90 hero in mLvl 87 Hell Worlds
 assert.strictEqual(hellXpInfo.isOverleveledSevere, false, 'Lv.90 hero in Hell Worldstone does NOT falsely trigger over-level skip');
 console.log('[PASS] v79 Over-Level XP Penalty Auto-Pathfinding (Expedition, Manual, Fork, Waypoint, Boss Cooldown & Direct Waypoint Hop) Suite Green!');
 
+// ==================== v80 Structural Review & 16-Build Calibration Suite ====================
+// 1) 5-Act Teleport 2-Layer Skip Validation: blocks skipping Act Bosses (D3/D6/D9/D12), permits valid D4->D6 & D9->D11 skips
+CoreSim.ChronicleRuntime.createNewCharacterSlot('越层折跃校验号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+const skipSl = CoreSim.ChronicleRuntime.getActiveSlot();
+skipSl.battleTrackMode = 'expedition';
+const d2Node = skipSl.dagNodes.find(n => n.depth === 2);
+const d4Node = skipSl.dagNodes.find(n => n.depth === 4);
+const d6Boss = skipSl.dagNodes.find(n => n.depth === 6);
+skipSl.currentNodeId = d2Node.nodeId;
+CoreSim.ChronicleRuntime.advanceToDagNode(d4Node.nodeId, true);
+assert.strictEqual(skipSl.currentNodeId, d2Node.nodeId, 'Teleport 2-layer skip cannot bypass D3 Act 1 Boss');
+skipSl.currentNodeId = d4Node.nodeId;
+CoreSim.ChronicleRuntime.advanceToDagNode(d6Boss.nodeId, true);
+assert.strictEqual(skipSl.currentNodeId, d6Boss.nodeId, 'Teleport 2-layer skip cleanly warps D4 -> D6 over non-boss D5');
+
+// 2) Base-Tier Upgrade Chain Guards: round_shield maxSoc === 3, no class-lockout on oaken_wand/worldtree_fetish, 1H knout -> 1H phase_blade
+assert.strictEqual(CoreSim.BASES.round_shield.maxSoc, 3, 'round_shield preserves 3 sockets when upgrading from kite_shield');
+assert.strictEqual(CoreSim.BASE_TIER_UPGRADE_CHAIN.oaken_wand, undefined, 'oaken_wand does not mutate into Sorc-only dimensional_shard');
+assert.strictEqual(CoreSim.BASE_TIER_UPGRADE_CHAIN.worldtree_fetish, undefined, 'worldtree_fetish does not mutate into Necro-only construct_core_shield');
+const rareKite3s = CoreSim.createRareItem('kite_shield', 35, true, 4);
+rareKite3s.sockets = 3;
+assert.strictEqual(CoreSim.getEligibleEliteUpgradeBaseId(rareKite3s), 'round_shield', '3-socket kite_shield is eligible to upgrade to 3-socket round_shield');
+const rareKnout = CoreSim.createRareItem('knout', 55, true, 4);
+assert.strictEqual(CoreSim.getEligibleEliteUpgradeBaseId(rareKnout), 'phase_blade', '1H unrestricted knout upgrades to 1H unrestricted phase_blade');
+
+// 3) Lv.88 Valkyrie Ranger Dexterity Auto-Seed (>=78 reqDex for class sets) & Route-B Stash Weapons
+CoreSim.ChronicleRuntime.createNewCharacterSlot('游侠敏捷校验号', 'softcore', 'valkyrie_ranger', 'shadow_assassin', 'lv88_endgame');
+const rngSt = CoreSim.getHeroAggregatedStats();
+assert.ok(rngSt.total_dexterity >= 88, `Lv.88 Ranger auto-seeded total_dexterity (${rngSt.total_dexterity}) meets >=78 class set requirement`);
+const huntBow = CoreSim.createItemFromSet('set_hunt_bow', true);
+assert.strictEqual(CoreSim.checkCanEquipToTarget(huntBow, 'weapon').ok, true, 'Lv.88 Ranger can equip Dusk Hunt class set bow immediately without respec');
+assert.ok(CoreSim.Game.stash.some(it => it && it.uniqueId === 'uniq_titans_revenge'), 'Lv.88 Ranger sandbox stash includes Route-B Titans Revenge javelin');
+
+// 4) 5-Act First-Clear Quest Rewards (D3 Akara +5 all stats & D12 Izual +1 skill point)
+CoreSim.ChronicleRuntime.createNewCharacterSlot('五幕首杀赐福号', 'softcore', 'holy_crusader', 'zealot_penitent', 'pure_zero_legacy_lv1');
+const qSl = CoreSim.ChronicleRuntime.getActiveSlot();
+const qD3 = qSl.dagNodes.find(n => n.depth === 3 && n.type === 'boss');
+qSl.currentNodeId = qD3.nodeId;
+CoreSim.ChronicleRuntime.onEnemySlain({ uid: 'b_a1', name: '安达利尔', isBoss: true, maxHp: 500 }, CoreSim.getHeroAggregatedStats());
+assert.strictEqual(CoreSim.ensureSlotQuestRewards(qSl).akaraAllStats, 5, 'Act 1 D3 Boss first clear grants +5 all attributes');
+const qD12 = qSl.dagNodes.find(n => n.depth === 12 && n.type === 'boss');
+qSl.currentNodeId = qD12.nodeId;
+CoreSim.ChronicleRuntime.onEnemySlain({ uid: 'b_a4', name: '恐惧魔神', isBoss: true, maxHp: 2500 }, CoreSim.getHeroAggregatedStats());
+assert.strictEqual(CoreSim.ensureSlotQuestRewards(qSl).bonusSkillPts, 1, 'Act 4 D12 Boss first clear grants +1 bonus skill point');
+
+// 5) Active Defensive Combat Buff Wiring & Capped Static Field via damageEnemy
+CoreSim.ChronicleRuntime.createNewCharacterSlot('影散静电校验号', 'softcore', 'shadow_assassin', 'storm_sorcery', 'lv88_endgame');
+const baseDrSin = CoreSim.getHeroAggregatedStats().damage_reduced_pct;
+CoreSim.Game.combat.shadowFadeTicks = 200;
+const fadeDrSin = CoreSim.getHeroAggregatedStats().damage_reduced_pct;
+assert.ok(fadeDrSin >= baseDrSin + 20, `Active shadowFadeTicks increases live DR% (${baseDrSin}% -> ${fadeDrSin}%)`);
+
+CoreSim.ChronicleRuntime.createNewCharacterSlot('静电上限校验号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+const bigBoss = { uid: 'test_8pp_boss', name: '测试魔神', isBoss: true, hp: 16000000, maxHp: 16000000, lvl: 94, resProfile: { light: 0, fire: 50, cold: 50, poison: 50, magic: 30, phys: 30 }, totalF: 40, elapsed: 0 };
+CoreSim.Game.combat.enemies = [bigBoss];
+const sorcSt = CoreSim.getHeroAggregatedStats();
+const sorcMercSt = CoreSim.getMercAggregatedStats();
+CoreSim.executeHeroSkill('static_field', [bigBoss], sorcSt, sorcMercSt);
+const staticDealt = 16000000 - bigBoss.hp;
+assert.ok(staticDealt > 0 && staticDealt <= 1150000, `Static Field routed cleanly with Boss single-cast cap (${staticDealt} <= 1,150,000)`);
+console.log('[PASS] v80 5-Act Skip/Quest Alignment, Base-Upgrade Safety, Defensive Buff Wiring & Static Cap Suite Green!');
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');
