@@ -752,6 +752,14 @@ export function renderInventoryView() {
   if (btnDedupeEl) {
     btnDedupeEl.textContent = salvageableDupCount > 0 ? `♻ 去重次级(${salvageableDupCount})` : '♻ 一键去重次级';
   }
+  const btnOpenClearStashEl = document.getElementById('btnOpenClearStashModal');
+  if (btnOpenClearStashEl) {
+    btnOpenClearStashEl.classList.toggle('hidden', Game.inventoryTab === 'bag');
+  }
+  const btnQuickDepEl = document.getElementById('btnQuickDepositAll');
+  if (btnQuickDepEl) {
+    btnQuickDepEl.classList.toggle('hidden', Game.inventoryTab !== 'bag');
+  }
 
   const pageScopedList = rawList.filter(it => matchVaultPage(it, vaultPage));
   const matchSlotFilter = (it: any, flt: string): boolean => {
@@ -1054,7 +1062,24 @@ export function renderInventoryView() {
   };
 
   if (displayList.length === 0) {
-    grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-stone-500">${rawList.length === 0 ? '当前容器为空（战斗掉落将自动进入随身战利品包）' : '当前宝库分卷/词缀筛选下暂无命中藏品（可点「✦ 不限」或切换至「✨ 高亮浮现」模式）'}</div>`;
+    if (rawList.length === 0 && Game.inventoryTab === 'bag' && Game.stash.length > 0) {
+      const stashRwCnt = Game.stash.filter(x => x.activeRunewordId).length;
+      const lastDep = Number((Game as any)._lastDepositedToStashCount) || 0;
+      const rwHint = stashRwCnt > 0 ? `（含 <span class="text-amber-300 font-bold">${stashRwCnt} 件符文之语</span>）` : '';
+      const depHint = lastDep > 0 ? `刚转入的 ${lastDep} 件装备及历史藏品均安全保存在「赫拉迪姆永久箱」中。` : '此前撤离或一键转入的战利品均安全保存在「赫拉迪姆永久箱」中。';
+      grid.innerHTML = `<div class="col-span-full py-7 px-4 text-center text-xs text-stone-400 space-y-2.5 rounded-lg bg-[#120f0c] border border-[#33291e]">
+        <div>随身战利品行囊当前为空（新战斗掉落将进入此处）。</div>
+        <div class="text-[#cbb894]">${depHint}当前永久箱共存有 <strong class="text-emerald-300">${Game.stash.length} 件</strong> 装备${rwHint}。</div>
+        <div><button type="button" id="btnEmptyBagJumpToStash" class="ruin-btn-ember px-3 py-1 text-xs font-semibold">→ 切至「赫拉迪姆永久箱」查看 (${Game.stash.length})</button></div>
+      </div>`;
+      setTimeout(() => {
+        document.getElementById('btnEmptyBagJumpToStash')?.addEventListener('click', () => {
+          document.getElementById('btnShowStashTab')?.click();
+        });
+      }, 0);
+    } else {
+      grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-stone-500">${rawList.length === 0 ? '当前容器为空（战斗掉落将自动进入随身战利品包）' : '当前宝库分卷/词缀筛选下暂无命中藏品（可点「✦ 不限」或切换至「✨ 高亮浮现」模式）'}</div>`;
+    }
   } else if (Game.invGroupHeaders !== false) {
     const bucketOrder = ['weapon_main', 'offhand', 'armor_core', 'jewelry', 'other'];
     const buckets = new Map<string, { title: string; items: any[] }>();

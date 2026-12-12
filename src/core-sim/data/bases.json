@@ -19,7 +19,7 @@
       "name": "水晶剑",
       "slot": "weapon",
       "subType": "sword",
-      "qlvl": 11,
+      "qlvl": 3,
       "magicLvl": 0,
       "baseDamage": [
         5,
@@ -62,7 +62,7 @@
       "name": "连枷 (4孔橡树之心底材)",
       "slot": "weapon",
       "subType": "mace",
-      "qlvl": 19,
+      "qlvl": 6,
       "magicLvl": 0,
       "baseDamage": [
         1,
@@ -463,7 +463,7 @@
       "name": "猎人之弓 (开荒轻弓)",
       "slot": "weapon",
       "subType": "bow",
-      "qlvl": 4,
+      "qlvl": 5,
       "magicLvl": 0,
       "baseDamage": [
         4,
@@ -492,7 +492,7 @@
       "name": "轻型铁手套 (法系开荒护手)",
       "slot": "gloves",
       "subType": "gloves",
-      "qlvl": 20,
+      "qlvl": 6,
       "magicLvl": 0,
       "baseDef": [
         18,
@@ -650,7 +650,7 @@
       "name": "鸢盾 (3孔契约/2孔韵律开荒盾)",
       "slot": "shield",
       "subType": "shield",
-      "qlvl": 8,
+      "qlvl": 4,
       "magicLvl": 0,
       "baseDef": [
         18,
@@ -692,7 +692,7 @@
       "name": "干瘪祭祀颅 (开荒死灵/秘术魂匣)",
       "slot": "shield",
       "subType": "totem",
-      "qlvl": 14,
+      "qlvl": 8,
       "magicLvl": 4,
       "baseDef": [
         15,
@@ -706,7 +706,7 @@
       "name": "游骑兵猎箭袋 (开荒穿刺箭筒)",
       "slot": "shield",
       "subType": "quiver",
-      "qlvl": 18,
+      "qlvl": 10,
       "magicLvl": 4,
       "baseDef": [
         16,
@@ -832,7 +832,7 @@
       "name": "扣带 (开荒重装腰带)",
       "slot": "belt_eq",
       "subType": "belt",
-      "qlvl": 10,
+      "qlvl": 5,
       "magicLvl": 0,
       "baseDef": [
         12,
@@ -989,7 +989,7 @@
       "name": "腕刃 (开荒刺客双爪)",
       "slot": "weapon",
       "subType": "sword",
-      "qlvl": 10,
+      "qlvl": 4,
       "magicLvl": 0,
       "baseDamage": [
         7,
@@ -1004,7 +1004,7 @@
       "name": "贾里德之石 (开荒元素法球)",
       "slot": "weapon",
       "subType": "orb",
-      "qlvl": 14,
+      "qlvl": 5,
       "magicLvl": 2,
       "baseDamage": [
         8,

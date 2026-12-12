@@ -33,7 +33,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
     <div id="clearStashSummaryBox" className="p-3 rounded-lg bg-[#14100d] border border-[#3a2a22] space-y-1.5 mono-num text-[#d8cab4]"></div>
     <label className="flex items-center gap-2 p-2.5 rounded-lg bg-red-950/35 border border-red-800/50 text-red-200 cursor-pointer select-none">
       <input id="chkClearStashIncludeLocked" type="checkbox" className="rounded bg-stone-950 border-red-600" />
-      <span>连同已开启 <strong>🔒 圣物锁</strong> 的装备也一并强制清空（谨慎勾选）</span>
+      <span>连同 <strong>🔒 已上锁装备</strong> 及 <strong>未上锁的符文之语 / 暗金 / 套装 / 手工橙装</strong> 也一并强制清空（默认全部保护，谨慎勾选）</span>
     </label>
     <div className="p-2 rounded bg-stone-950/90 border border-stone-800 text-[11px] text-stone-400 flex flex-wrap items-center justify-between gap-2">
       <span>提示：此处仅清理仓库装备并折算材料；如需连同粉尘、宝珠、符文与角色全部归零：</span>

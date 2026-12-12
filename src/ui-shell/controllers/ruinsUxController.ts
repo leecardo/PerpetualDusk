@@ -902,12 +902,15 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const clearModal = document.getElementById('clearStashConfirmModal');
     const clearChk = document.querySelector<HTMLInputElement>('#chkClearStashIncludeLocked');
     const clearSummary = document.getElementById('clearStashSummaryBox');
+    const isHighRelicForStashGuard = (it: any) => Boolean(
+      it && (it.locked || it.activeRunewordId || it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || it.isLegendaryFused || getUsedSocketCount(it) > 0)
+    );
     const updateClearStashPreview = () => {
       if (!clearSummary) return;
-      const includeLocked = Boolean(clearChk && clearChk.checked);
+      const includeProtected = Boolean(clearChk && clearChk.checked);
       const totalCnt = Game.stash.length;
-      const lockedCnt = Game.stash.filter(it => Boolean(it.locked)).length;
-      const targetList = includeLocked ? Game.stash : Game.stash.filter(it => !it.locked);
+      const protectedCnt = Game.stash.filter(isHighRelicForStashGuard).length;
+      const targetList = includeProtected ? Game.stash : Game.stash.filter(it => !isHighRelicForStashGuard(it));
       let estGold = 0, estDust = 0, estShard = 0;
       for (const it of targetList) {
         const isHigh = it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
@@ -916,8 +919,8 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         estShard += isHigh ? 4 : 2;
       }
       clearSummary.innerHTML = `
-        <div>· 当前永久公共仓库共有装备：<strong class="text-amber-200">${totalCnt} 件</strong>（其中 🔒已上锁 <strong class="text-yellow-300">${lockedCnt} 件</strong>）</div>
-        <div>· 本次即将清空销毁：<strong class="${targetList.length > 0 ? 'text-red-300' : 'text-stone-400'}">${targetList.length} 件</strong>${!includeLocked && lockedCnt > 0 ? `（自动保留 ${lockedCnt} 件🔒上锁装备）` : ''}</div>
+        <div>· 当前永久公共仓库共有装备：<strong class="text-amber-200">${totalCnt} 件</strong>（含 🔒上锁与符语/暗金/绿装/橙装珍品 <strong class="text-yellow-300">${protectedCnt} 件</strong>）</div>
+        <div>· 本次即将清空销毁：<strong class="${targetList.length > 0 ? 'text-red-300' : 'text-stone-400'}">${targetList.length} 件</strong>${!includeProtected && protectedCnt > 0 ? `（默认安全保留 ${protectedCnt} 件珍品与上锁装备）` : ''}</div>
         <div class="pt-1 border-t border-[#2c221c] text-emerald-300">· 预计回收折算：金币 +${estGold.toLocaleString()} · 奥术粉尘 +${estDust} · 铁匠碎块 +${estShard}</div>
       `;
       const confirmBtn = document.querySelector<HTMLButtonElement>('#btnConfirmClearStash');
@@ -947,11 +950,11 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       });
     }
     document.getElementById('btnConfirmClearStash')?.addEventListener('click', () => {
-      const includeLocked = Boolean(clearChk && clearChk.checked);
+      const includeProtected = Boolean(clearChk && clearChk.checked);
       const kept = [];
       let cleared = 0, estGold = 0, estDust = 0, estShard = 0;
       for (const it of Game.stash) {
-        if (!includeLocked && it.locked) {
+        if (!includeProtected && isHighRelicForStashGuard(it)) {
           kept.push(it);
         } else {
           cleared += 1;
@@ -965,7 +968,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       }
       closeClearStashModal();
       if (cleared <= 0) {
-        showToast('仓库内仅有🔒已上锁圣物，未清空任何物品', 'info');
+        showToast('仓库内均为受保护珍品（🔒上锁/符语/暗金/绿装/橙装），未清空任何物品', 'info');
         return;
       }
       Game.stash = kept;

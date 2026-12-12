@@ -484,6 +484,7 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
       );
       if (matchedRw) {
         host.activeRunewordId = matchedRw.id;
+        host.locked = true;
         const grailFloor = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().rwRollFloorRatio || 0) : 0;
         let varCnt = 0;
         let varRatioSum = 0;

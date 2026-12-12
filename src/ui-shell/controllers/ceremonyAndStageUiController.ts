@@ -2374,9 +2374,9 @@ export const Stage9Runtime: any = {
       } else if (e.key === 'h' || e.key === 'H') {
         closeTopHeaderDrawers();
         if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.openCampfireHall();
-      } else if (e.key === 'e' || e.key === 'E') {
+      } else if ((e.key === 'e' || e.key === 'E') && Game.activeTab === 'battle') {
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.extractAtWaypointOrCamp();
-      } else if (e.key === 't' || e.key === 'T') {
+      } else if ((e.key === 't' || e.key === 'T') && Game.activeTab === 'battle') {
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.triggerEmergencyTownPortal(false);
       }
     });

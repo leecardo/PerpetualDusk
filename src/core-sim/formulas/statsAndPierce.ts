@@ -77,7 +77,7 @@ export function buildDefaultGambitsForMastery(pri = 'storm_sorcery', isHardcore 
   }
   if (presetMode === 'survival') {
     return [
-      { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: true, threshold: isHardcore ? 42 : 35, kind: 'evacuate' },
+      { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: isHardcore, threshold: isHardcore ? 42 : 30, kind: 'evacuate' },
       { id: 'g_ward', label: '遭遇信念/狂热/诅咒高危怪且HP低于阈值 → 开启5秒【奥术护体】', enabled: true, threshold: 86, kind: 'anti_affix_ward', lastTick: -99 },
       { id: 'g_rejuv', label: '主角高血线提前饮用腰带药水防暴毙', enabled: true, threshold: 68, kind: 'self_heal', lastTick: -99 },
       { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 积极【相位牵引(TP救随从)】', enabled: true, threshold: 60, kind: 'merc_leash', lastTick: -99 },
@@ -89,10 +89,10 @@ export function buildDefaultGambitsForMastery(pri = 'storm_sorcery', isHardcore 
       { id: 'g_bolt', label: '默认常驻循环 → 施放【专精主攻单点技】', enabled: true, threshold: 0, kind: 'light_bolt' }
     ];
   }
-  const evacTh = isHardcore ? 34 : (isMelee ? 28 : 25);
+  const evacTh = isHardcore ? 34 : (isMelee ? 25 : 22);
   const healTh = isHardcore ? 54 : (isMelee ? 48 : 42);
   return [
-    { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: true, threshold: evacTh, kind: 'evacuate' },
+    { id: 'g_evac', label: '绝境保命回城 (HP低于阈值且大紫与超红耗尽)', enabled: isHardcore, threshold: evacTh, kind: 'evacuate' },
     { id: 'g_rejuv', label: '主角濒危秒喝腰带药水', enabled: true, threshold: healTh, kind: 'self_heal', lastTick: -99 },
     { id: 'g_mana', label: '先驱法力低于阈值% (防燃蓝断档) → 瞬饮腰带超蓝药水', enabled: true, threshold: 32, kind: 'self_mana', lastTick: -99 },
     { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 优先【相位牵引(TP救随从)】断锁省药水', enabled: true, threshold: 52, kind: 'merc_leash', lastTick: -99 },

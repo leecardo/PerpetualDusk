@@ -301,7 +301,13 @@ export function bindAllEvents() {
     showToast(cnt > 0 ? `迪卡·凯恩已为你鉴定全部 ${cnt} 件未鉴定物品！` : '当前没有需要鉴定的物品', 'gold');
     renderInventoryView();
   });
-  document.getElementById('btnQuickDepositAll').addEventListener('click', () => extractBagToStash(false));
+  document.getElementById('btnQuickDepositAll').addEventListener('click', () => {
+    if (typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.depositBagToSharedStash === 'function') {
+      ChronicleRuntime.depositBagToSharedStash();
+    } else {
+      extractBagToStash(false);
+    }
+  });
   const btnAutoEqLeft = document.getElementById('btnAutoEquipBag');
   if (btnAutoEqLeft) btnAutoEqLeft.addEventListener('click', () => autoEquipHigherIlvlFromBag());
   const btnAutoEqRight = document.getElementById('btnAutoEquipBagRight');
@@ -523,6 +529,15 @@ export function bindAllEvents() {
           showToast('该装备已开启【🔒圣物锁】！如需献祭铸造钢铁石魔，请先解除锁定', 'warn');
           return;
         }
+        const isValuableGolem = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || item.isLegendaryFused);
+        const nowTsGolem = Date.now();
+        if (isValuableGolem && ((Game as any)._armedGolemUid !== item.uid || nowTsGolem - ((Game as any)._armedGolemTs || 0) > 4500)) {
+          (Game as any)._armedGolemUid = item.uid;
+          (Game as any)._armedGolemTs = nowTsGolem;
+          showToast(`⚠【防误献祭保护】4.5 秒内再次点击确认吞噬珍品【${item.displayName}】铸造钢铁石魔`, 'warn');
+          return;
+        }
+        (Game as any)._armedGolemUid = '';
         ChronicleRuntime.sacrificeItemToIronGolem(item, loc, idx);
         renderAll();
       } else if (act === 'to_stash' && loc === 'bag') {
@@ -577,6 +592,15 @@ export function bindAllEvents() {
           showToast('该装备已开启【🔒圣物锁】防误拆保护！请先解锁后再分解', 'warn');
           return;
         }
+        const isHighValSalv = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || item.isLegendaryFused || getUsedSocketCount(item) > 0);
+        const nowTsSalv = Date.now();
+        if (isHighValSalv && ((Game as any)._armedSalvageUid !== item.uid || nowTsSalv - ((Game as any)._armedSalvageTs || 0) > 4500)) {
+          (Game as any)._armedSalvageUid = item.uid;
+          (Game as any)._armedSalvageTs = nowTsSalv;
+          showToast(`⚠【珍品防误拆】4.5 秒内再次点击「拆解」确认销毁【${item.identified ? item.displayName : '未鉴定珍品'}】（建议点🔒上锁保护）`, 'warn');
+          return;
+        }
+        (Game as any)._armedSalvageUid = '';
         if (loc === 'bag') Game.bag.splice(idx, 1);
         else Game.stash.splice(idx, 1);
         const salGold = 480 + (item.ilvl || 20) * 28;

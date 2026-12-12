@@ -841,6 +841,12 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     (Game as any).gambitPreset = sl.gambitPreset;
     if (!Array.isArray(sl.gambits) || sl.gambits.length === 0) {
       sl.gambits = buildDefaultGambitsForMastery(sl.primaryMastery, sl.realm === 'hardcore', sl.gambitPreset);
+    }
+    if (sl.realm !== 'hardcore' && !sl._v78SoftcoreEvacFixed) {
+      sl._v78SoftcoreEvacFixed = true;
+      for (const g of sl.gambits) {
+        if (g && g.kind === 'evacuate') g.enabled = false;
+      }
     } else {
       if (!sl.gambits.some(x => x.kind === 'self_mana')) {
         const hIdx = sl.gambits.findIndex(x => x.kind === 'self_heal');
@@ -2494,12 +2500,61 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     renderAll();
   },
 
-  extractAtWaypointOrCamp() {
+  resolveSameActSafeRetreatNodeId(sl, curr, stepBackFromBoss = true) {
+    if (!sl || sl.battleTrackMode === 'waypoint' || !Array.isArray(sl.dagNodes) || sl.dagNodes.length === 0) {
+      return sl ? (sl.currentNodeId || 'd0_camp') : 'd0_camp';
+    }
+    if (!curr || !curr.depth || curr.depth <= 0) return 'd0_camp';
+    const curAct = curr.act || Math.min(5, Math.max(1, Math.ceil(curr.depth / 3)));
+    const sameActWp = sl.dagNodes.find(n => (n.act || Math.ceil((n.depth || 1) / 3)) === curAct && n.type === 'waypoint');
+    if (stepBackFromBoss && curr.type === 'boss' && sameActWp) {
+      sameActWp.cleared = true;
+      return sameActWp.nodeId;
+    }
+    if (sameActWp && (curr.depth >= sameActWp.depth || sameActWp.cleared)) {
+      sameActWp.cleared = true;
+      return sameActWp.nodeId;
+    }
+    return curr.nodeId;
+  },
+
+  depositBagToSharedStash() {
     const sl = this.getActiveSlot();
-    if (sl.isFallenHardcore) return;
+    if (!sl || sl.isFallenHardcore) return false;
     const curr = this.getCurrentDagNode();
     if (!this.canAccessSharedStashHere()) {
-      showToast(`当前位于 D${curr.depth} 危险裂隙（非各幕古路点 (D2/D5/D8/D11/D14) 且未击杀守关魔神）！请推进至路点完美撤离，或点击【捏回城卷轴】仅保底抢救 4 格保险匣。`, 'warn');
+      showToast(`当前位于 D${curr.depth} 危险裂隙（非各幕古路点 (D2/D5/D8/D11/D14) 且未击败本层魔神）！请推进至古路点后再一键转入永久箱`, 'warn');
+      return false;
+    }
+    const totalMoved = Game.bag.length;
+    if (totalMoved <= 0) {
+      showToast('随身战利品行囊当前已为空（已入库装备可切换至「赫拉迪姆永久箱」查看）', 'info');
+      return false;
+    }
+    while (Game.bag.length > 0) {
+      const it = Game.bag.shift();
+      it._inLockbox = false;
+      it._pinnedLockbox = false;
+      Game.stash.unshift(it);
+    }
+    (Game as any)._lastDepositedToStashCount = totalMoved;
+    if (Game.autoSortOnDeposit !== false) {
+      sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+    }
+    this.syncLedgerScopesAndSave();
+    SoundFx.socketClink();
+    pushLog(`🏛【行囊入库】已将随身行囊内 ${totalMoved} 件装备全部安全转入【赫拉迪姆永久箱】（当前驻留节点保持不变）！`, 'text-emerald-300 font-bold');
+    showToast(`已将 ${totalMoved} 件装备转入「赫拉迪姆永久箱」！点击右侧页签即可查看`, 'gold');
+    renderAll();
+    return true;
+  },
+
+  extractAtWaypointOrCamp() {
+    const sl = this.getActiveSlot();
+    if (!sl || sl.isFallenHardcore) return;
+    const curr = this.getCurrentDagNode();
+    if (!this.canAccessSharedStashHere()) {
+      showToast(`当前位于 D${curr.depth} 危险裂隙（非各幕古路点 (D2/D5/D8/D11/D14) 且未击杀守关魔神）！请推进至路点入库，或点击【捏回城卷轴】退守本幕锚点。`, 'warn');
       return;
     }
     const totalMoved = Game.bag.length;
@@ -2509,23 +2564,23 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       it._pinnedLockbox = false;
       Game.stash.unshift(it);
     }
-    if (totalMoved > 0 && Game.autoSortOnDeposit !== false) {
-      sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+    if (totalMoved > 0) {
+      (Game as any)._lastDepositedToStashCount = totalMoved;
+      if (Game.autoSortOnDeposit !== false) {
+        sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+      }
     }
-    if (sl.battleTrackMode !== 'waypoint') {
-      sl.currentNodeId = 'd0_camp';
-    }
-    sl.expeditionStreak = 0;
+    // v78：在各幕古路点或已通关魔神殿整备入库时保持在当前幕节点，绝不强制跳回第一幕 d0_camp！
     rechargeTeleportItemsAtCamp();
     sl.tpScrolls = 3;
-    sl.activeShrines = [];
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     Game.combat.hero.hp = Game.combat.hero.maxHp;
+    Game.combat.hero.mana = Game.combat.hero.maxMana;
+    if (Game.combat.merc) Game.combat.merc.hp = Game.combat.merc.maxHp;
     this.syncDagToLegacyMapNodes();
-    spawnWaveForCurrentNode();
     this.syncLedgerScopesAndSave();
-    pushLog(`路点完美撤离成功：${totalMoved} 件战利品 100% 安全转入【${sl.realm === 'hardcore' ? '专家级' : '软核'}公共大箱子】！`, 'text-emerald-300 font-bold');
-    showToast(`完美撤离！${totalMoved} 件战利品已存入同域公共大箱子并同步至 IndexedDB`, 'gold');
+    pushLog(`🏛【古路点整备入库】${totalMoved} 件战利品已 100% 安全转入【${sl.realm === 'hardcore' ? '专家级' : '软核'}公共大箱子】，药水与卷轴已补满（继续驻留 ${curr.name}）！`, 'text-emerald-300 font-bold');
+    showToast(totalMoved > 0 ? `路点入库完成！${totalMoved} 件战利品已存入永久箱，药水已补满` : '已在古路点补满全部腰带药水与回城卷轴！', 'gold');
     renderAll();
   },
 
@@ -2536,12 +2591,48 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       showToast('回城卷轴已耗尽 (0/3)！无法开启紧急传送门！', 'error');
       return false;
     }
+    const curr = this.getCurrentDagNode();
+    const prevDepth = curr ? curr.depth : 0;
     sl.tpScrolls -= 1;
     sl.expeditionStreak = 0;
     StageBridge.portalFrames = 42;
     SoundFx.portalWhoosh();
-    const savedItems = Game.bag.filter(x => x._inLockbox);
-    const lostItems = Game.bag.filter(x => !x._inLockbox);
+    const retreatNodeId = this.resolveSameActSafeRetreatNodeId(sl, curr, true);
+
+    if (sl.realm !== 'hardcore') {
+      // v78 软核保护铁律：紧急回城绝不销毁背包内任何装备（含未上锁符文之语），仅退守本幕安全节点重整旗鼓！
+      sl.currentNodeId = retreatNodeId;
+      rechargeTeleportItemsAtCamp();
+      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+      Game.combat.hero.hp = Game.combat.hero.maxHp;
+      Game.combat.hero.mana = Game.combat.hero.maxMana;
+      if (Game.combat.merc) Game.combat.merc.hp = Game.combat.merc.maxHp;
+      MonsterEcologyRuntime.cleanseTarget('hero', 'full');
+      MonsterEcologyRuntime.cleanseTarget('merc', 'full');
+      if (Boolean(AutoCruiseCore)) {
+        AutoCruiseCore.wavesClearedInCurrentNode = 0;
+        AutoCruiseCore.lastTrackedNodeId = retreatNodeId;
+        if (retreatNodeId !== (curr && curr.nodeId)) {
+          AutoCruiseCore.cruiseMode = 'manual';
+          AutoCruiseCore.pauseBannerMsg = `已紧急退守本幕锚点【${this.getCurrentDagNode().name}】重整补给（随身行囊物品 100% 完好保留）`;
+        }
+        AutoCruiseCore.syncCruiseButtonUI();
+      }
+      this.syncDagToLegacyMapNodes();
+      spawnWaveForCurrentNode();
+      this.syncLedgerScopesAndSave();
+      const retreatNode = this.getCurrentDagNode();
+      const prefix = fromGambit ? 'Gambit 濒危回城重整' : '捏碎回城卷轴重整';
+      pushLog(`${prefix}：已在本幕【${retreatNode.name}】恢复满血满药（随身行囊 ${Game.bag.length} 件装备 100% 完好保留）！`, 'text-sky-300 font-bold');
+      showToast(`${prefix}！已退守本幕【${retreatNode.name}】补满状态，行囊物品完好无损`, 'gold');
+      renderAll();
+      return true;
+    }
+
+    // 专家一命模式 (HC)：保底抢救 4 格保险匣及一切已锁定/符文之语装备至公共箱
+    const isProtectedHcItem = (x: any) => Boolean(x && (x._inLockbox || x.locked || x.activeRunewordId));
+    const savedItems = Game.bag.filter(isProtectedHcItem);
+    const lostItems = Game.bag.filter(x => !isProtectedHcItem(x));
     for (const dead of lostItems) delete this.itemsLedger[dead.uid];
     Game.bag = [];
     for (const sv of savedItems) {
@@ -2549,20 +2640,26 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       sv._pinnedLockbox = false;
       Game.stash.unshift(sv);
     }
-    if (savedItems.length > 0 && Game.autoSortOnDeposit !== false) {
-      sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+    if (savedItems.length > 0) {
+      (Game as any)._lastDepositedToStashCount = savedItems.length;
+      if (Game.autoSortOnDeposit !== false) {
+        sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
+      }
     }
-    const prevDepth = this.getCurrentDagNode().depth;
-    sl.currentNodeId = 'd0_camp';
+    sl.currentNodeId = retreatNodeId;
     rechargeTeleportItemsAtCamp();
     sl.activeShrines = [];
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+    Game.combat.hero.hp = Game.combat.hero.maxHp;
+    Game.combat.hero.mana = Game.combat.hero.maxMana;
+    MonsterEcologyRuntime.cleanseTarget('hero', 'full');
     this.syncDagToLegacyMapNodes();
     spawnWaveForCurrentNode();
     this.syncLedgerScopesAndSave();
-    const prefix = fromGambit ? 'Gambit 濒危自动捏碎回城卷轴' : '手动捏碎回城卷轴紧急撤离';
-    pushLog(`${prefix}（自 D${prevDepth} 撤回营地）：成功抢救赫拉迪姆保险匣 ${savedItems.length} 件至公共大箱子，散落遗失随身脏包 ${lostItems.length} 件！`, 'text-sky-300 font-bold');
-    showToast(`${prefix}！抢救保险匣 ${savedItems.length} 件，遗失脏包 ${lostItems.length} 件`, 'gold');
+    const retreatNodeHc = this.getCurrentDagNode();
+    const prefixHc = fromGambit ? 'Gambit 专家濒危自动捏碎回城卷轴' : '专家手动捏碎回城卷轴紧急撤离';
+    pushLog(`${prefixHc}（自 D${prevDepth} 撤回 ${retreatNodeHc.name}）：抢救保险匣与圣物 ${savedItems.length} 件至公共大箱子，散落脏包 ${lostItems.length} 件！`, 'text-sky-300 font-bold');
+    showToast(`${prefixHc}！抢救保险匣 ${savedItems.length} 件至永久箱`, 'gold');
     renderAll();
     return true;
   },
@@ -2572,11 +2669,12 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if (!sl || sl.isFallenHardcore) return;
     sl.expeditionStreak = 0;
     const curr = this.getCurrentDagNode();
-    const lockboxItems = Game.bag.filter(x => x._inLockbox);
-    const dirtyItems = Game.bag.filter(x => !x._inLockbox);
 
     if (sl.realm === 'hardcore') {
-      // 专家级一命陨落：2格保险匣作为传家宝存入专家级公共大箱子，角色永久封存英灵殿
+      // 专家级一命陨落：保险匣与一切上锁/符语珍品作为传家宝存入专家级公共大箱子，角色永久封存英灵殿
+      const isProtectedHcItem = (x: any) => Boolean(x && (x._inLockbox || x.locked || x.activeRunewordId));
+      const lockboxItems = Game.bag.filter(isProtectedHcItem);
+      const dirtyItems = Game.bag.filter(x => !isProtectedHcItem(x));
       for (const d of dirtyItems) delete this.itemsLedger[d.uid];
       Game.bag = [];
       for (const h of lockboxItems) {
@@ -2595,37 +2693,44 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       return;
     }
 
-    // 软核阵亡：脏包全损，保险匣随机损毁 1 格，钢铁石魔永久碎裂
-    let kept = [];
-    let lostLb = [];
-    if (lockboxItems.length >= 2) {
-      const dropIdx = Math.random() < 0.5 ? 0 : 1;
-      lockboxItems.forEach((it, i) => (i === dropIdx ? lostLb.push(it) : kept.push(it)));
-    } else if (lockboxItems.length === 1) {
-      if (Math.random() < 0.5) kept.push(lockboxItems[0]); else lostLb.push(lockboxItems[0]);
+    // v78 软核力竭重整机制：绝不销毁或清空随身行囊内任何装备（杜绝后台刷图暴毙导致包内物品与未锁符文之语消失），也绝不跨幕踢回第一幕营地！
+    const diffSpec = ensureSlotDifficultyFields(sl);
+    const goldNow = Math.max(0, Number(Game.drawer.materials.gold) || 0);
+    const goldLoss = Math.min(25000, Math.floor(goldNow * 0.08));
+    if (goldLoss > 0) Game.drawer.materials.gold = Math.max(0, goldNow - goldLoss);
+    const xpLossRatio = diffSpec.id === 'hell' ? 0.08 : (diffSpec.id === 'nightmare' ? 0.05 : 0);
+    if (xpLossRatio > 0 && (sl.level || 1) < 99) {
+      const reqXp = this.calcXpRequiredForLevel(sl.level || 1);
+      sl.xp = Math.max(0, Math.round((sl.xp || 0) - reqXp * xpLossRatio));
     }
-    for (const d of [...dirtyItems, ...lostLb]) delete this.itemsLedger[d.uid];
-    Game.bag = [];
-    for (const k of kept) {
-      k._inLockbox = false;
-      k._pinnedLockbox = false;
-      Game.stash.unshift(k);
-    }
-    const hadGolem = Boolean(sl.ironGolem);
-    sl.ironGolem = null;
-    sl.currentNodeId = 'd0_camp';
+    const retreatNodeId = this.resolveSameActSafeRetreatNodeId(sl, curr, true);
+    const steppedBackFromBoss = retreatNodeId !== curr.nodeId;
+    sl.currentNodeId = retreatNodeId;
     rechargeTeleportItemsAtCamp();
     sl.tpScrolls = 3;
-    sl.activeShrines = [];
     Game.combat.hero.hp = Game.combat.hero.maxHp;
     Game.combat.hero.mana = Game.combat.hero.maxMana;
     Game.combat.merc.hp = Game.combat.merc.maxHp;
+    Game.combat.merc.reviveTicks = 0;
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+    MonsterEcologyRuntime.cleanseTarget('hero', 'full');
+    MonsterEcologyRuntime.cleanseTarget('merc', 'full');
+    if (Boolean(AutoCruiseCore)) {
+      AutoCruiseCore.wavesClearedInCurrentNode = 0;
+      AutoCruiseCore.lastTrackedNodeId = retreatNodeId;
+      if (steppedBackFromBoss) {
+        AutoCruiseCore.cruiseMode = 'manual';
+        AutoCruiseCore.pauseBannerMsg = `讨伐【${curr.name}】受挫，已退回本幕【${this.getCurrentDagNode().name}】驻留刷怪整备（行囊装备 100% 完好）`;
+      }
+      AutoCruiseCore.syncCruiseButtonUI();
+    }
     this.syncDagToLegacyMapNodes();
     spawnWaveForCurrentNode();
     this.syncLedgerScopesAndSave();
-    pushLog(`软核力竭退回营地：损毁脏包与保险匣共 ${dirtyItems.length + lostLb.length} 件，抢救回 ${kept.length} 件${hadGolem ? '，【钢铁石魔】已随阵亡永久碎裂' : ''}！`, 'text-red-400 font-bold');
-    showToast(`角色阵亡退回营地！遗失 ${dirtyItems.length + lostLb.length} 件未锁定战利品${hadGolem ? '，钢铁石魔已碎裂' : ''}`, 'error');
+    const retreatNode = this.getCurrentDagNode();
+    const lossNote = goldLoss > 0 ? `（损失金币 ${goldLoss.toLocaleString()}，行囊装备 100% 完好保留）` : '（行囊装备 100% 完好保留）';
+    pushLog(`⚠ 先驱在【${curr.name}】遭【${killerName}】重创力竭，已在本幕【${retreatNode.name}】重整复苏${lossNote}！`, 'text-amber-300 font-bold');
+    showToast(`力竭重整于本幕【${retreatNode.name}】！随身行囊所有装备均完好无损`, 'warn');
     renderAll();
   },
 

@@ -431,9 +431,11 @@ export function stepSingleTick() {
     e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.70 : 1.0);
     if (e.elapsed >= e.totalF) {
       e.elapsed = 0;
-      // 远程弓弩/吹箭/魅魔具备绕过前排随从直接狙击后排主角的战术威胁；电鬼/红电吐息则直接贯通随从与主角！
+      // 远程弓弩/吹箭/魅魔具备绕过前排随从直接狙击后排主角的战术威胁；普通难度适度收束绕排与必中咒毒压力以平滑第三幕体验
+      const isNormalDiffCombat = getActiveDifficultySpec().id === 'normal';
       const baseAggro = mercSpec.aggroProb || 0.68;
-      const effMercAggro = e.snipeProb ? Math.max(0.20, baseAggro * (1 - e.snipeProb)) : (e.bypassDef ? baseAggro * 0.72 : baseAggro);
+      const effSnipe = e.snipeProb ? (isNormalDiffCombat ? e.snipeProb * 0.55 : e.snipeProb) : 0;
+      const effMercAggro = effSnipe > 0 ? Math.max(0.24, baseAggro * (1 - effSnipe)) : (e.bypassDef ? baseAggro * (isNormalDiffCombat ? 0.86 : 0.72) : baseAggro);
       const pierceBoth = Boolean(e.pierceAllies && c.merc.hp > 0);
       const hitMerc = !pierceBoth && c.merc.hp > 0 && Math.random() < effMercAggro;
       let raw = Math.max(1, Math.round(randInt(e.atkDmg[0], e.atkDmg[1]) * enemyAtkMult * ((e.decrepifySlowTicks || 0) > 0 ? 0.80 : 1.0)));
@@ -443,7 +445,8 @@ export function stepSingleTick() {
       }
 
       // 死灵咒术巫师 / 遗忘骑士 / 魅魔 / 巴尔：独立吟唱施加四系死灵诅咒
-      if (e.cursePool && e.cursePool.length > 0 && Math.random() < (e.curseChance || 0.45)) {
+      const effCurseChance = (e.curseChance || 0.45) * (isNormalDiffCombat ? 0.68 : 1.0);
+      if (e.cursePool && e.cursePool.length > 0 && Math.random() < effCurseChance) {
         const pickedCurse = e.cursePool[randInt(0, e.cursePool.length - 1)];
         MonsterEcologyRuntime.inflictCurse(e, hitMerc && pickedCurse !== 'blood_mana' ? (Math.random() < 0.45 ? 'merc' : 'hero') : 'hero', pickedCurse);
       }
@@ -492,9 +495,10 @@ export function stepSingleTick() {
           StageBridge.pops.push({ text: '✦谜团折跃!', x: 2.25, lane: 0, color: '#c084fc', ttl: 20 });
           continue;
         }
-        // 物理/弓箭攻击检定护甲闪避 (AR vs Total Defense)；穿透元素法术 (bypassDef) 无视物理护甲直检元素抗性与护盾！
-        const heroCth = e.bypassDef ? 1.0 : calcMonsterHitChance(e.lvl, heroStats.heroLevel || 85, heroStats.total_defense || 400, e.isBoss, e.isElite);
-        if (!e.isUber && !e.bypassDef && Math.random() > heroCth) {
+        // 物理/弓箭攻击检定护甲闪避 (AR vs Total Defense)；普通难度穿透法术保留基础闪避余地，噩梦/地狱无视物理护甲直检元素抗性
+        const rawHeroCth = calcMonsterHitChance(e.lvl, heroStats.heroLevel || 85, heroStats.total_defense || 400, e.isBoss, e.isElite);
+        const heroCth = e.bypassDef ? (isNormalDiffCombat ? Math.min(0.76, rawHeroCth + 0.14) : 1.0) : rawHeroCth;
+        if (!e.isUber && (!e.bypassDef || isNormalDiffCombat) && Math.random() > heroCth) {
           if (Math.random() < 0.5) StageBridge.pops.push({ text: '护甲偏斜!', x: 2.35, lane: 2, color: '#cbd5e1', ttl: 16 });
           continue;
         }
@@ -641,7 +645,8 @@ export function stepSingleTick() {
         c.hero.hp = Math.max(0, c.hero.hp - finalDmg);
         const effAffs = e.affixIds || [];
         const procDotKind = e.dotKind || (effAffs.includes('poison_enchanted') ? 'poison' : (effAffs.includes('fire_enchanted') ? 'burn' : null));
-        if (procDotKind && Math.random() < (e.dotChance || 0.45)) {
+        const effHeroDotChance = (e.dotChance || 0.45) * (isNormalDiffCombat ? 0.68 : 1.0);
+        if (procDotKind && Math.random() < effHeroDotChance) {
           MonsterEcologyRuntime.inflictDot(e, 'hero', procDotKind, raw, heroStats, mercStats);
           if (e.altDotKind && Math.random() < 0.45) {
             MonsterEcologyRuntime.inflictDot(e, 'hero', e.altDotKind, Math.round(raw * 0.7), heroStats, mercStats);
@@ -2127,10 +2132,7 @@ export function onMonsterKilled(enemy, heroStats) {
       earlyPacingFloor = 0.46 / (1 + ppNoDropExp * 0.18);
     }
   }
-  const noDropProb = enemy.isBoss ? 0 : Math.min(0.92, Math.max(rawNoDrop, earlyPacingFloor));
-  if (Math.random() < noDropProb) return;
-
-  // 药水续航掉落闭环：怪物死亡按概率掉落超红/超蓝/大紫自动补入腰带空槽（解决长线自动巡航断药痛点！）
+  // v78 修复药水续航断档：药水补给独立于装备 NoDrop 节流判定之前结算，杜绝长线刷图因装备高空掉率导致腰带断药！
   if (Game.combat && Game.combat.belt) {
     const b = Game.combat.belt;
     const potChance = enemy.isBoss ? 0.95 : (enemy.isElite ? 0.65 : 0.34);
@@ -2155,6 +2157,9 @@ export function onMonsterKilled(enemy, heroStats) {
     }
   }
 
+  const noDropProb = enemy.isBoss ? 0 : Math.min(0.92, Math.max(rawNoDrop, earlyPacingFloor));
+  if (Math.random() < noDropProb) return;
+
   // v49 两阶段部位均衡 TC 抽取（保证盾牌/副手在普通→噩梦→地狱全程拥有稳定 ~16% 掉落权重，不再被海量主手武器淹没！）
   const mLvl = enemy.lvl || 10;
   const allBaseKeys = Object.keys(BASES);
@@ -2169,38 +2174,59 @@ export function onMonsterKilled(enemy, heroStats) {
   });
   const basePool = tierFilteredKeys.length > 0 ? tierFilteredKeys : allBaseKeys;
   const slotBuckets = [
-    { w: 22, keys: basePool.filter(k => BASES[k].slot === 'weapon') },
-    { w: 13, keys: basePool.filter(k => BASES[k].slot === 'shield' && BASES[k].subType === 'shield') },
-    { w: 6,  keys: basePool.filter(k => BASES[k].slot === 'shield' && BASES[k].subType !== 'shield') },
-    { w: 12, keys: basePool.filter(k => BASES[k].slot === 'armor') },
-    { w: 12, keys: basePool.filter(k => BASES[k].slot === 'helm') },
-    { w: 17, keys: basePool.filter(k => ['gloves', 'boots', 'belt_eq'].includes(BASES[k].slot)) },
-    { w: 12, keys: basePool.filter(k => ['amulet', 'ring'].includes(BASES[k].slot)) },
-    { w: 9,  keys: basePool.filter(k => BASES[k].slot.startsWith('merc_')) }
+    { id: 'weapon', w: 21, keys: basePool.filter(k => BASES[k].slot === 'weapon') },
+    { id: 'shield', w: 13, keys: basePool.filter(k => BASES[k].slot === 'shield' && BASES[k].subType === 'shield') },
+    { id: 'offhand_special', w: 4.5, keys: basePool.filter(k => BASES[k].slot === 'shield' && BASES[k].subType !== 'shield') },
+    { id: 'armor', w: 13, keys: basePool.filter(k => BASES[k].slot === 'armor') },
+    { id: 'helm', w: 12, keys: basePool.filter(k => BASES[k].slot === 'helm') },
+    { id: 'acc_armor', w: 17, keys: basePool.filter(k => ['gloves', 'boots', 'belt_eq'].includes(BASES[k].slot)) },
+    { id: 'jewelry', w: 12, keys: basePool.filter(k => ['amulet', 'ring'].includes(BASES[k].slot)) },
+    { id: 'merc', w: 9, keys: basePool.filter(k => BASES[k].slot.startsWith('merc_')) }
   ].filter(b => b.keys.length > 0);
   let pickedBucketKeys = basePool;
+  let pickedBucketId = 'all';
   if (slotBuckets.length > 0) {
     const totBw = slotBuckets.reduce((s, b) => s + b.w, 0);
     let br = Math.random() * totBw;
     for (const bk of slotBuckets) {
-      if (br < bk.w) { pickedBucketKeys = bk.keys; break; }
+      if (br < bk.w) { pickedBucketKeys = bk.keys; pickedBucketId = bk.id; break; }
       br -= bk.w;
     }
   }
-  // v60 智能职业底材加权：本命专精专属底材 1.35×、通用底材 1.0×、他职专属底材 0.35×（既保留跨角色公共箱刷宝乐趣，又不淹没当前角色！）
+  // v78 智能职业与武器子类型密度均衡加权：消除弓弩底材条目多且无职业限制导致的非弓系角色掉弓过高问题
   const activePriForLoot = activeSlForDrop ? (activeSlForDrop.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
+  const activeMercForLoot = activeSlForDrop ? (activeSlForDrop.mercType || Game.mercType || 'act2_desert') : (Game.mercType || 'act2_desert');
   const weightedBaseId = (() => {
     if (pickedBucketKeys.length <= 1) return pickedBucketKeys[0];
+    const subCounts: Record<string, number> = {};
+    if (pickedBucketId === 'weapon') {
+      for (const k of pickedBucketKeys) {
+        const st = BASES[k]?.subType || 'sword';
+        subCounts[st] = (subCounts[st] || 0) + 1;
+      }
+    }
     let wSum = 0;
     const isHighAlvlZone = Boolean(isTzKill && mLvl >= 85);
     const weights = pickedBucketKeys.map(k => {
+      const bDef = BASES[k];
+      const sub = bDef?.subType || '';
       const reqC = BASE_CLASS_RESTRICTIONS[k];
-      const clsW = !reqC ? 1.0 : (reqC.includes(activePriForLoot) ? 1.35 : 0.35);
-      // v68 还原古修会正统 TC 财宝阶梯稀有度金字塔：TC84/TC87 顶级菁英底材显著稀于普通/扩展底材！
-      const bQlvl = BASES[k]?.qlvl || 15;
-      // v71 进一步压低 TC72~TC87 顶级菁英底材泛滥率，令无形4孔巨长斧、君主盾、执政官铠甲等高阶胚子真正稀有保值
+      let clsW = 1.0;
+      if (reqC) {
+        clsW = reqC.includes(activePriForLoot) ? 1.35 : 0.32;
+      } else if (sub === 'bow') {
+        // 弓弩主手仅朔风游侠与第一幕罗格随从高频需求；其余7职业压至与他职专武同级的低跨职掉率
+        clsW = activePriForLoot === 'valkyrie_ranger' ? 1.25 : (activeMercForLoot === 'act1_rogue' ? 0.65 : 0.36);
+      }
+      if (sub === 'quiver' && activePriForLoot !== 'valkyrie_ranger') {
+        clsW = 0.22;
+      }
+      const densityW = (pickedBucketId === 'weapon' && (subCounts[sub] || 1) > 1)
+        ? (1.0 / Math.pow(subCounts[sub], 0.45))
+        : 1.0;
+      const bQlvl = bDef?.qlvl || 15;
       const tcTierW = bQlvl >= 80 ? (isHighAlvlZone ? 0.085 : 0.045) : (bQlvl >= 69 ? 0.15 : (bQlvl >= 43 ? 0.52 : 1.0));
-      const w = clsW * tcTierW;
+      const w = clsW * densityW * tcTierW;
       wSum += w;
       return w;
     });

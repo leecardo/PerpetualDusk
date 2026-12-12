@@ -613,5 +613,132 @@ assert.ok(new Set(spiritPcts).size >= 5 && spiritPerfCnt < 10, `Spirit runeword 
 assert.ok(new Set(stealthPcts).size >= 4 && stealthPerfCnt < 10, `Stealth runeword rolls genuine variable distribution (distinct=${new Set(stealthPcts).size}, perf=${stealthPerfCnt}/30)`);
 console.log('[PASS] v77 96-Icon Bijection, 8-Class Skill Rotation Discipline & Variable Runeword Rolling Suite Green!');
 
+// === v78 Regression Suite: Act 3 Kurast Anti-Camp-Reset, Softcore Bag & Unlocked Runeword Zero-Loss Guarantee & Bow Drop Calibration ===
+// 1) Create a Normal pioneer hero in Act 3 Kurast (D7 & D8), populate 8 items in bag (including an unlocked Runeword!), and verify:
+//    - Newly crafted Runewords auto-lock (locked === true)
+//    - Even if manually unlocked, Softcore settleDefeat & triggerEmergencyTownPortal keep 100% of bag items intact AND stay in Act 3 (never jump to d0_camp!)
+//    - extractAtWaypointOrCamp & depositBagToSharedStash at D8 Kurast Waypoint NEVER jump back to d0_camp!
+CoreSim.ChronicleRuntime.createNewCharacterSlot('库拉斯特防跳回测试', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv1_pioneer');
+const a3Sl = CoreSim.ChronicleRuntime.getActiveSlot();
+a3Sl.difficulty = 'normal';
+a3Sl.level = 22;
+a3Sl.dagNodes = CoreSim.ChronicleRuntime.generate15LayerDag(20261212, 'normal');
+const d7Node = a3Sl.dagNodes.find(n => n.depth === 7);
+const d8WpNode = a3Sl.dagNodes.find(n => n.depth === 8 && n.type === 'waypoint');
+const d9BossNode = a3Sl.dagNodes.find(n => n.depth === 9 && n.type === 'boss');
+assert.ok(d7Node && d8WpNode && d9BossNode, 'Act 3 Kurast D7, D8 waypoint, and D9 boss nodes exist');
+
+// Verify default Softcore Gambit has g_evac disabled across balanced & survival presets
+for (const mode of ['speed', 'balanced', 'survival']) {
+  const gChain = CoreSim.buildDefaultGambitsForMastery('storm_sorcery', false, mode);
+  const evacRule = gChain.find(g => g.kind === 'evacuate');
+  assert.strictEqual(evacRule.enabled, false, `Softcore ${mode} preset disables auto-TP evacuate by default`);
+}
+
+// Craft a Stealth Runeword and confirm it auto-locks upon creation
+CoreSim.Game.drawer.runes.rune_07_tal = 5;
+CoreSim.Game.drawer.runes.rune_05_eth = 5;
+const craftedStealth = CoreSim.createSocketedBase('quilted_armor', 2, 'normal', false, 18);
+CoreSim.socketRuneIntoItem(craftedStealth, 'rune_07_tal', true);
+CoreSim.socketRuneIntoItem(craftedStealth, 'rune_05_eth', true);
+assert.strictEqual(craftedStealth.activeRunewordId, 'rw_stealth', 'Crafted Stealth Runeword');
+assert.strictEqual(craftedStealth.locked, true, 'Newly crafted Runewords automatically set locked = true');
+
+// Manually unlock the Runeword and add 7 more items to bag (total 8 items > 4 lockbox slots)
+craftedStealth.locked = false;
+CoreSim.Game.bag = [craftedStealth];
+for (let k = 0; k < 7; k++) {
+  CoreSim.Game.bag.push(CoreSim.createRareItem('crystal_sword', 20, true, 3));
+}
+CoreSim.ChronicleRuntime.rebalanceDualSatchel();
+CoreSim.ChronicleRuntime.syncLedgerScopesAndSave();
+
+// Test A: At D7 Kurast, simulate 1,200 ticks of continuous farming + explicit settleDefeat & triggerEmergencyTownPortal
+a3Sl.currentNodeId = d7Node.nodeId;
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+CoreSim.spawnWaveForCurrentNode();
+CoreSim.AutoCruiseCore.cruiseMode = 'manual';
+for (let t = 0; t < 1200; t++) {
+  CoreSim.stepSingleTick();
+}
+assert.notStrictEqual(a3Sl.currentNodeId, 'd0_camp', '1,200 ticks of Normal Act 3 Kurast farming never jumps back to Act 1 d0_camp');
+assert.strictEqual(CoreSim.ChronicleRuntime.getCurrentDagNode().act, 3, 'Hero remains in Act 3 Kurast during continuous farming');
+
+CoreSim.ChronicleRuntime.settleDefeat('崔凡克议会高阶祭司');
+assert.strictEqual(a3Sl.currentNodeId, d7Node.nodeId, 'Softcore defeat at D7 Kurast revives in Act 3 D7 instead of Act 1 d0_camp');
+assert.ok(CoreSim.Game.bag.length >= 8 && CoreSim.Game.bag.some(x => x.uid === craftedStealth.uid), 'Softcore defeat preserves 100% of bag items including unlocked Runeword');
+
+a3Sl.tpScrolls = 3;
+CoreSim.ChronicleRuntime.triggerEmergencyTownPortal(false);
+assert.strictEqual(CoreSim.ChronicleRuntime.getCurrentDagNode().act, 3, 'Softcore emergency TP in Act 3 stays in Act 3 instead of Act 1 d0_camp');
+assert.ok(CoreSim.Game.bag.some(x => x.uid === craftedStealth.uid), 'Softcore emergency TP preserves unlocked Runeword in bag');
+
+// Test B: Defeat at D9 Mephisto Boss steps back 1 layer to D8 Kurast Waypoint (still Act 3, never d0_camp!)
+a3Sl.currentNodeId = d9BossNode.nodeId;
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+CoreSim.ChronicleRuntime.settleDefeat('憎恨之王·墨菲斯托');
+assert.strictEqual(a3Sl.currentNodeId, d8WpNode.nodeId, 'Softcore defeat at D9 Act 3 Boss retreats to D8 Kurast Waypoint (Act 3), never Act 1 d0_camp');
+assert.ok(CoreSim.Game.bag.some(x => x.uid === craftedStealth.uid), 'Boss defeat retreat preserves unlocked Runeword in bag');
+
+// Test C: Waypoint deposit (depositBagToSharedStash & extractAtWaypointOrCamp) at D8 Kurast stays at D8 Kurast!
+const preStashLen = CoreSim.Game.stash.length;
+const bagBeforeDep = CoreSim.Game.bag.length;
+CoreSim.ChronicleRuntime.depositBagToSharedStash();
+assert.strictEqual(a3Sl.currentNodeId, d8WpNode.nodeId, 'depositBagToSharedStash stays at D8 Kurast Waypoint');
+assert.strictEqual(CoreSim.Game.bag.length, 0, 'depositBagToSharedStash moved bag items out of bag');
+assert.strictEqual(CoreSim.Game.stash.length, preStashLen + bagBeforeDep, 'All deposited items (including unlocked Runeword) safely stored in Stash');
+assert.ok(CoreSim.Game.stash.some(x => x.uid === craftedStealth.uid), 'Unlocked Runeword safely resides in shared Stash');
+
+CoreSim.ChronicleRuntime.extractAtWaypointOrCamp();
+assert.strictEqual(a3Sl.currentNodeId, d8WpNode.nodeId, 'extractAtWaypointOrCamp at D8 Kurast Waypoint never resets to Act 1 d0_camp');
+
+// 2) Belt potion refill works independently of equipment NoDrop throttling
+CoreSim.Game.combat.belt = { rejuv: 0, heal: 0, mana: 0 };
+let potRefills = 0;
+for (let k = 0; k < 60; k++) {
+  const trashMob = { uid: 'pot_test_' + k, name: '冥河吹箭巫医鬼娃', lvl: 20, isBoss: false, isElite: false, hp: 0, maxHp: 500 };
+  CoreSim.onMonsterKilled(trashMob, CoreSim.getHeroAggregatedStats());
+}
+potRefills = CoreSim.Game.combat.belt.rejuv + CoreSim.Game.combat.belt.heal + CoreSim.Game.combat.belt.mana;
+assert.ok(potRefills >= 6, `Trash mob kills reliably refill belt potions even under 84% equipment NoDrop (refilled=${potRefills}/12 slots)`);
+
+// 3) Bow + Quiver drop share is balanced (<10% for non-bow Sorceress in Act 1 & Act 3, vs higher affinity for Valkyrie Ranger)
+CoreSim.Game.filter.ignoreWhite = false;
+CoreSim.Game.filter.salvageMagic = false;
+CoreSim.Game.filter.salvageLowRare = false;
+a3Sl.primaryMastery = 'storm_sorcery';
+a3Sl.mercType = 'act2_desert';
+CoreSim.Game.mercType = 'act2_desert';
+CoreSim.Game.bag = [];
+let sorcDrops = 0, sorcBowQuiv = 0;
+for (let i = 0; i < 320; i++) {
+  CoreSim.Game.bag = [];
+  const boss5 = { uid: 'drop_a1_' + i, name: '测试首领', lvl: 5, isBoss: true, isElite: false, hp: 0, maxHp: 1000 };
+  CoreSim.onMonsterKilled(boss5, CoreSim.getHeroAggregatedStats());
+  for (const it of CoreSim.Game.bag) {
+    const sub = CoreSim.BASES[it.baseId]?.subType;
+    sorcDrops += 1;
+    if (sub === 'bow' || sub === 'quiver') sorcBowQuiv += 1;
+  }
+}
+const sorcBowRatio = sorcBowQuiv / Math.max(1, sorcDrops);
+assert.ok(sorcDrops >= 200 && sorcBowRatio < 0.11, `Early Act 1 Sorceress bow+quiver drop share (${(sorcBowRatio * 100).toFixed(1)}%) is balanced (<11%, down from 25-100%)`);
+
+a3Sl.primaryMastery = 'valkyrie_ranger';
+let rangerDrops = 0, rangerBowQuiv = 0;
+for (let i = 0; i < 320; i++) {
+  CoreSim.Game.bag = [];
+  const boss20 = { uid: 'drop_r_' + i, name: '测试首领', lvl: 20, isBoss: true, isElite: false, hp: 0, maxHp: 1000 };
+  CoreSim.onMonsterKilled(boss20, CoreSim.getHeroAggregatedStats());
+  for (const it of CoreSim.Game.bag) {
+    const sub = CoreSim.BASES[it.baseId]?.subType;
+    rangerDrops += 1;
+    if (sub === 'bow' || sub === 'quiver') rangerBowQuiv += 1;
+  }
+}
+const rangerBowRatio = rangerBowQuiv / Math.max(1, rangerDrops);
+assert.ok(rangerBowRatio > sorcBowRatio, `Valkyrie Ranger bow+quiver share (${(rangerBowRatio * 100).toFixed(1)}%) exceeds Sorceress (${(sorcBowRatio * 100).toFixed(1)}%)`);
+console.log(`[PASS] v78 Act 3 Kurast Stability, Softcore Zero-Item-Loss Protection & Bow Drop Balance (Sorc=${(sorcBowRatio * 100).toFixed(1)}%, Ranger=${(rangerBowRatio * 100).toFixed(1)}%) Suite Green!`);
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');
