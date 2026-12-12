@@ -1471,7 +1471,7 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
 
 
 export function getActiveMasteryKey() {
-  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+  if (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) {
     const sl = ChronicleRuntime.getActiveSlot();
     if (sl && MASTERY_SKILL_KITS[sl.primaryMastery]) return sl.primaryMastery;
   }
@@ -1596,6 +1596,20 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
   const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
   const hasBloodMagic = Boolean(heroStats && (heroStats.ks_blood_magic || 0) > 0);
   const canPayMana = (cost) => hasBloodMagic || c.hero.mana >= (cost || 0);
+
+  // v68 主动战术瞬发指令队列优先消费（玩家点击技能栏或按 5/6/7/8 / F1~F4 时零延迟插队施放！）
+  if (c && c.queuedManualSkill) {
+    const manualKind = c.queuedManualSkill;
+    c.queuedManualSkill = null;
+    const mSk = kit.skills && kit.skills[manualKind];
+    if (mSk) {
+      if (canPayMana(mSk.mana)) {
+        return { kind: manualKind, name: mSk.name, mana: mSk.mana, isManualCast: true };
+      } else if (typeof StageBridge !== 'undefined') {
+        StageBridge.pops.push({ text: '法力不足!', x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: '#60a5fa', ttl: 18 });
+      }
+    }
+  }
 
   for (const g of Game.gambits) {
     if (!g.enabled) continue;

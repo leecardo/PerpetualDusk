@@ -18,7 +18,7 @@ import {
   ChronicleRuntime, Stage8Runtime, drinkBeltPotion, extractBagToStash,
   getActiveDamageProfile, getBaseUpgradeRecipeSpec, rechargeTeleportItemsAtCamp,
   spawnWaveForCurrentNode, swapHeroWeaponSet, switchMercenaryContract,
-  uid, upgradeItemBaseToElite
+  uid, upgradeItemBaseToElite, queueManualHeroSkill, triggerTacticalManeuver
 } from '../../core-sim';
 import { HoradricDevInspector } from './devInspectorController';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
@@ -444,14 +444,23 @@ export function attachStageAndChronicleUiExtensions(): void {
       ppBtn.textContent = `👥 ${pp}PP`;
     }
     const tormentBtn = document.getElementById('btnCycleHellTorment');
+    const wt3PinBtn = document.getElementById('btnChallengeWt3Pinnacle');
     if (tormentBtn) {
       const inHellNow = (sl.difficulty || 'normal') === 'hell';
       tormentBtn.classList.toggle('hidden', !inHellNow);
+      const oathSpec = this.getActiveHellTormentSpec(sl);
       if (inHellNow) {
-        const oathSpec = this.getActiveHellTormentSpec(sl);
         tormentBtn.textContent = oathSpec.badge;
         tormentBtn.className = `px-2 py-0.5 rounded text-[11px] font-bold mono-num border transition ${oathSpec.pillCls}`;
         tormentBtn.title = `【${oathSpec.short}】${oathSpec.desc}（点击切换下一阶地狱苦痛誓约）`;
+      }
+      if (wt3PinBtn) {
+        const showPin = inHellNow && oathSpec.tier === 3;
+        wt3PinBtn.classList.toggle('hidden', !showPin);
+        if (showPin && typeof Stage7Runtime !== 'undefined') {
+          const sigs = Stage7Runtime.despairSigils || 0;
+          wt3PinBtn.textContent = `💀 巅峰死神(${sigs}印)`;
+        }
       }
     }
     const tzBtn = document.getElementById('btnRotateTerrorZone');
@@ -827,6 +836,10 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (ppCycleBtn) ppCycleBtn.addEventListener('click', () => this.cyclePlayersDifficulty());
     const hellTormentBtn = document.getElementById('btnCycleHellTorment');
     if (hellTormentBtn) hellTormentBtn.addEventListener('click', () => this.cycleHellTormentTier());
+    const wt3PinChallengeBtn = document.getElementById('btnChallengeWt3Pinnacle');
+    if (wt3PinChallengeBtn) wt3PinChallengeBtn.addEventListener('click', () => {
+      if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.openWt3PinnacleBoss();
+    });
     const tzRotBtn = document.getElementById('btnRotateTerrorZone');
     if (tzRotBtn) tzRotBtn.addEventListener('click', () => this.rotateTerrorZoneAct(true));
     const diffSelEl = document.getElementById('dagDifficultySelector');
@@ -1719,19 +1732,54 @@ export function attachStageAndChronicleUiExtensions(): void {
             <div class="h-2.5 rounded bg-black overflow-hidden border border-stone-800">
               <div class="h-full bg-gradient-to-r from-purple-700 to-amber-500" style="width:${this.worldEventPct}%"></div>
             </div>
-            <p class="text-[11px] text-stone-300">击杀远征金怪自动累积乔丹之石裂隙共鸣，满 100% 自动降临；也可直接献祭 <span class="q-corrupt font-bold">2 枚世界之石碎片</span>（当前: ${Game.drawer.materials.worldstone_shard}）立即召唤 Lv.110 地表暗黑，必掉唯一 1×1【毁灭小护身符】！</p>
+            <p class="text-[11px] text-stone-300">地狱 Lv.80+ 金怪/首领缓慢累积乔丹裂隙共鸣（首次满 100% 自动降临，已持有毁灭小符时满 100% 可免碎片随时召唤）；也可献祭 <span class="q-corrupt font-bold">2 枚世界之石碎片</span>（当前: ${Game.drawer.materials.worldstone_shard}）召唤 Lv.110 地表暗黑，必掉唯一 1×1【毁灭小护身符】！</p>
             <button type="button" id="btnSummonDCloneNow" class="w-full py-2 rounded-lg font-bold bg-purple-900/90 hover:bg-purple-800 border border-purple-400/70 text-purple-50 transition">
-              献祭 2 枚世界之石碎片 · 立即敲响“暗黑破坏神出现在地表上了！”
+              ${(this.worldEventPct || 0) >= 100 ? '🔥 裂隙共鸣已满 100%（免碎片）· 立即召唤地表超级暗黑！' : '献祭 2 枚世界之石碎片 · 立即敲响“暗黑破坏神出现在地表上了！”'}
             </button>
           </div>
 
-          <div class="p-3 rounded-lg bg-black/70 border border-stone-800 space-y-2 text-[11px] mono-num">
-            <div class="font-bold text-amber-200">当前 10×4 背包生效唯一护身符检视（新掉落进备用匣后点击即可原位以旧换新）：</div>
+          <div class="p-3 rounded-lg bg-black/70 border border-stone-800 space-y-1.5 text-[11px] mono-num">
+            <div class="font-bold text-amber-200">当前 10×4 背包生效唯一圣物护身符检视（备用匣点击原位以旧换新）：</div>
             <div>· 1×2 地狱火炬：${eqTorch ? `<span class="q-crafted font-bold">${eqTorch.name}</span>` : '<span class="text-stone-500">未放置</span>'}</div>
             <div>· 1×1 毁灭小符：${eqAnni ? `<span class="q-fused font-bold">${eqAnni.name}</span>` : '<span class="text-stone-500">未放置</span>'}</div>
-            ${this.lastDroppedTorch ? `<div class="text-orange-300">★ 最新红门斩获：${this.lastDroppedTorch.name}（在【装备与通货抽屉】备用匣点击一键替换）</div>` : ''}
-            ${this.lastDroppedAnni ? `<div class="text-purple-300">★ 最新地表斩获：${this.lastDroppedAnni.name}（在【装备与通货抽屉】备用匣点击一键替换）</div>` : ''}
+            <div>· 1×1 夺魂圣匣：${(() => { const eqR = Stage6Runtime.placedCharms.find(p => p.charm && p.charm.uniqueGroup === 'reaper')?.charm; return eqR ? `<span class="text-cyan-300 font-bold">${eqR.name}</span>` : '<span class="text-stone-500">未放置 (绝望III巅峰王掉落)</span>'; })()}</div>
+            ${this.lastDroppedTorch ? `<div class="text-orange-300">★ 最新红门斩获：${this.lastDroppedTorch.name}</div>` : ''}
+            ${this.lastDroppedAnni ? `<div class="text-purple-300">★ 最新地表斩获：${this.lastDroppedAnni.name}</div>` : ''}
+            ${this.lastDroppedReaperCharm ? `<div class="text-cyan-300">★ 最新绝望巅峰斩获：${this.lastDroppedReaperCharm.name}</div>` : ''}
           </div>
+        </div>
+
+        <!-- v68 新增：地狱绝望深渊 III (WT3) 专属巅峰首领【堕天死神·马萨伊尔 (Lv.115)】与限定圣物圣殿 -->
+        <div class="lg:col-span-12 p-4 rounded-xl bg-gradient-to-r from-[#091318] via-[#0e151d] to-[#140e1a] border border-cyan-500/70 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/60 pb-2">
+            <div>
+              <span class="gothic-title text-sm font-bold text-cyan-200">💀 地狱【绝望深渊 III (WT3)】专属巅峰圣殿 · 堕天死神马萨伊尔 (Lv.115)</span>
+              <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 border border-cyan-400/70 text-cyan-200 mono-num">绝望III限定 · 保底 2~3 LP</span>
+            </div>
+            <div class="mono-num text-xs flex items-center gap-3">
+              <span class="text-cyan-300 font-bold">绝望死神印记: ${this.despairSigils || 0} 枚</span>
+              <span class="text-amber-300">已斩杀死神: ${this.pinnacleSlain || 0} 次</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-[11px] leading-relaxed">
+            <div class="lg:col-span-7 text-stone-300 space-y-1">
+              <p>· <strong>开启条件</strong>：角色处于 <strong>地狱难度 · 绝望深渊 III (WT3)</strong> 誓约下，消耗 <strong>1 枚【绝望死神印记】</strong>（WT3 击败巴尔 100% 必掉、其他幕首领 42%、四词缀双精英 3.2% 掉落；无印记时可代付 <strong>3 世界之石碎片 + 1 永恒余烬</strong>）。</p>
+              <p>· <strong>巅峰机制压迫</strong>：Lv.115 马萨伊尔携左右双翼【夺魂冥卫】同屏降临，常驻 <strong>-145% 夺魂抗性剥离</strong> 与 <strong>3.2%/s 灵魂虹吸自愈</strong>（需撕裂伤口/剧毒锁死断疗），血量降至 50% 时触发 <strong>【死神二阶段·终焉夺魂黑雾】</strong>！</p>
+            </div>
+            <div class="lg:col-span-5 p-2.5 rounded-lg bg-black/65 border border-cyan-800/60 mono-num space-y-1 text-cyan-100">
+              <div class="font-bold text-cyan-300">★ 每次讨伐 100% 必掉双限定圣物（常规地图与赌博绝不产出）：</div>
+              <div>① 唯一 1×1 巅峰护符：<strong>【马萨伊尔的夺魂圣匣】</strong>(+1~2全技/+14~20全抗/+20~35%ED)</div>
+              <div>② 绝望限定暗金(3选1·优先未收集·保底2~3LP)：<strong>【夺魂冥镰】/【星骸创世冕】/【奈非天原罪破界戒】</strong></div>
+            </div>
+          </div>
+          ${(() => {
+            const pinChk = this.canOpenWt3PinnacleBoss();
+            return `<button type="button" id="btnOpenWt3PinnacleBoss" class="w-full py-2.5 rounded-lg font-bold ${pinChk.ok ? 'bg-gradient-to-r from-cyan-900 via-sky-800 to-indigo-900 hover:from-cyan-800 hover:to-indigo-800 border border-cyan-300 text-cyan-50 shadow-lg' : 'bg-stone-900 border border-stone-800 text-stone-400'} transition">
+              ${pinChk.ok
+                ? (pinChk.useSigil ? '💀 献祭 1 枚【绝望死神印记】· 撕裂混沌要塞迎战 Lv.115【堕天死神·马萨伊尔】！' : '💀 代付 3 世界之石碎片 + 1 永恒余烬 · 立即迎战 Lv.115【堕天死神·马萨伊尔】！')
+                : `🔒 尚未满足绝望巅峰开启条件（${pinChk.reason}）`}
+            </button>`;
+          })()}
         </div>
 
         <!-- 下左：通关巴尔专属牧场【🐄 秘密奶牛关 (Moo Moo Farm)】 -->
@@ -1780,6 +1828,8 @@ export function attachStageAndChronicleUiExtensions(): void {
         this.openUberTristramPortal();
       } else if (e.target.closest('#btnSummonDCloneNow')) {
         this.triggerWorldEventDiabloClone(true);
+      } else if (e.target.closest('#btnOpenWt3PinnacleBoss')) {
+        this.openWt3PinnacleBoss();
       } else if (e.target.closest('#btnOpenSecretCowLevel')) {
         this.openSecretCowLevel();
       } else if (e.target.closest('#btnCubeAbsolutionToken')) {
@@ -2249,6 +2299,16 @@ export const Stage9Runtime: any = {
         drinkBeltPotion('hero', 'mana'); renderBattleDynamic();
       } else if (e.key === '4') {
         drinkBeltPotion('merc', 'rejuv'); renderBattleDynamic();
+      } else if ((e.key === '5' || e.key === 'F1') && Game.activeTab === 'battle') {
+        e.preventDefault(); queueManualHeroSkill('curse_lr'); renderBattleDynamic();
+      } else if ((e.key === '6' || e.key === 'F2') && Game.activeTab === 'battle') {
+        e.preventDefault(); queueManualHeroSkill('static_field'); renderBattleDynamic();
+      } else if ((e.key === '7' || e.key === 'F3') && Game.activeTab === 'battle') {
+        e.preventDefault(); queueManualHeroSkill('chain_light'); renderBattleDynamic();
+      } else if ((e.key === '8' || e.key === 'F4') && Game.activeTab === 'battle') {
+        e.preventDefault(); queueManualHeroSkill('light_bolt'); renderBattleDynamic();
+      } else if ((e.key === 'f' || e.key === 'F' || e.key === 'q' || e.key === 'Q') && Game.activeTab === 'battle') {
+        e.preventDefault(); triggerTacticalManeuver(); renderBattleDynamic();
       } else if (e.key === 'c' || e.key === 'C') {
         switchMainTab('character');
       } else if (e.key === 'w' || e.key === 'W') {

@@ -2431,5 +2431,145 @@
         24
       ]
     ]
+  },
+  {
+    "id": "uniq_wt3_reaper_blade",
+    "name": "【绝望圣物】马萨伊尔的夺魂冥镰",
+    "baseId": "phase_blade",
+    "qlvl": 99,
+    "isWt3PinnacleRelic": true,
+    "pinnacleBossName": "堕天死神·马萨伊尔",
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "flat_grief_damage",
+        365,
+        420
+      ],
+      [
+        "increased_attack_speed",
+        40,
+        40
+      ],
+      [
+        "enemy_light_res_pierce",
+        20,
+        28
+      ],
+      [
+        "crushing_blow_pct",
+        30,
+        30
+      ],
+      [
+        "open_wounds_chance_pct",
+        50,
+        50
+      ],
+      [
+        "life_leech_pct",
+        12,
+        15
+      ],
+      [
+        "indestructible",
+        1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "uniq_wt3_tragoul_crown",
+    "name": "【绝望圣物】塔格奥的星骸创世冕",
+    "baseId": "diadem",
+    "qlvl": 99,
+    "isWt3PinnacleRelic": true,
+    "pinnacleBossName": "堕天死神·马萨伊尔",
+    "mods": [
+      [
+        "all_skills",
+        3,
+        3
+      ],
+      [
+        "faster_cast_rate",
+        25,
+        25
+      ],
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "enemy_light_res_pierce",
+        18,
+        25
+      ],
+      [
+        "spell_vamp_pct",
+        14,
+        18
+      ],
+      [
+        "damage_reduced_pct",
+        15,
+        15
+      ],
+      [
+        "all_resistances",
+        25,
+        35
+      ]
+    ]
+  },
+  {
+    "id": "uniq_wt3_nephalem_ring",
+    "name": "【绝望圣物】奈非天原罪破界戒",
+    "baseId": "obsidian_signet",
+    "qlvl": 99,
+    "isWt3PinnacleRelic": true,
+    "pinnacleBossName": "堕天死神·马萨伊尔",
+    "mods": [
+      [
+        "all_skills",
+        2,
+        2
+      ],
+      [
+        "faster_cast_rate",
+        20,
+        20
+      ],
+      [
+        "increased_attack_speed",
+        20,
+        20
+      ],
+      [
+        "all_resistances",
+        20,
+        28
+      ],
+      [
+        "crushing_blow_pct",
+        18,
+        18
+      ],
+      [
+        "cannot_be_frozen",
+        1,
+        1
+      ],
+      [
+        "magic_find",
+        45,
+        65
+      ]
+    ]
   }
 ]

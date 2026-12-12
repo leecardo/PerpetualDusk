@@ -806,6 +806,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 <button id="btnRefillBelt" type="button" class="px-1.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-amber-300" title="补满腰带药水">补药</button>
 <button id="btnQuickToggleLootFilter" type="button" class="px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/60 text-[11px] text-emerald-200 transition" title="自动分解劣质白板与普通蓝装为金币粉尘（自动保护多孔底材、无形/超强与黄绿暗金）">🧹秒拆:开</button>
 <button id="btnToggleBattleDetailsDrawer" type="button" class="ruin-btn px-2 py-1 text-[11px] text-[#d6be96]" title="展开/收起帧动作面板、怪物抗性词缀明细与战斗掉落日志">详单与日志 ▾</button></div></div>
+<div id="tacticalActiveSkillStrip" class="pt-1.5 border-t border-[#221c16] flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div>
 <div id="compactMercQuickDrawer" class="hidden pt-2 border-t border-[#2b241c] text-xs mono-num"></div></div>
 <div id="battleDetailsDrawer" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3"><div class="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3"><div class="space-y-2.5"><div class="flex items-center justify-between border-b border-stone-800 pb-1.5"><span id="friendlyPanelHeaderTitle" class="gothic-title text-xs font-bold text-amber-200">先驱与随从帧级状态</span>
 <span id="tickCounterBadge" class="text-[11px] mono-num text-stone-400">Tick #0 (0.0s)</span></div>
@@ -823,6 +824,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 <div id="dagDifficultySelector" class="inline-flex items-center gap-1 text-[11px] mono-num"></div>
 <button id="btnCyclePlayersCount" type="button" class="px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition" title="切换 /players 1 / 3 / 5 / 8 多人难度（提高怪物血量与经验金币，压低空掉率）">👥 1PP</button>
 <button id="btnCycleHellTorment" type="button" class="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-stone-900 hover:bg-stone-800 border border-stone-600/70 text-stone-200 transition" title="地狱终局深渊苦痛誓约（标准地狱 / 苦痛I / 苦痛II / 绝望III：提升精锐词缀数、自愈与抗性剥离，换取更高魔神特绿MI率、2~3LP潜能率、世界石与最高Lv.99恐怖地带上限）">🔥 誓约:标准</button>
+<button id="btnChallengeWt3Pinnacle" type="button" class="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400/80 text-cyan-100 transition" title="地狱【绝望深渊 III (WT3)】专属巅峰挑战：消耗 1 枚绝望死神印记（或 3 世界石 + 1 余烬）迎战 Lv.115 堕天死神·马萨伊尔，必掉限定 1×1【夺魂圣匣】与保底 2~3LP 绝望限定圣物！">💀 巅峰死神</button>
 <button id="btnRotateTerrorZone" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition" title="通关当前难度D15巴尔后解锁：恐怖地带怪物等级动态追平 角色Lv+2，经验+45%，破免板与宝珠高爆；点击主动轮换下一幕">⚡ TZ:第1幕</button>
 <span id="dagKeystoneBadge" class="hidden xl:inline-block text-[11px] px-2 py-0.5 mono-num bg-[#1d1915] border border-[#4a3e30] text-[#cbb48c]">双专精</span></div>
 <div class="flex flex-wrap items-center gap-1.5"><span class="text-[11px] text-[#9c9182] mono-num mr-1" title="随身行囊战利品（2格保险匣保底 + 16格风险脏包）">行囊 <strong id="expeditionBagCount" class="text-[#e2c68d]">0</strong><span class="hidden sm:inline">(<span id="lockboxCountHud" class="text-[#cbb474]">0/2</span>·<span id="dirtyBagCountHud" class="text-[#c98a5b]">0/16</span>)</span></span>
@@ -1490,7 +1492,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     StageBridge: () => StageBridge,
     TAL_RASHA_GLOBAL_TIERS: () => TAL_RASHA_GLOBAL_TIERS,
     TWO_HANDED_NO_OFFHAND_BASE_IDS: () => TWO_HANDED_NO_OFFHAND_BASE_IDS,
-    UNIQUES: () => UNIQUES,
+    UNIQUES: () => UNIQUES2,
     WARRIOR_DUAL_WIELD_BASE_IDS: () => WARRIOR_DUAL_WIELD_BASE_IDS,
     WAYPOINT_HUNT_ZONES: () => WAYPOINT_HUNT_ZONES,
     addCustomJewelToVault: () => addCustomJewelToVault,
@@ -1530,7 +1532,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     countAutoEquipUpgradesInBag: () => countAutoEquipUpgradesInBag,
     crc32Hex: () => crc32Hex,
     createItemFromSet: () => createItemFromSet,
-    createItemFromUnique: () => createItemFromUnique,
+    createItemFromUnique: () => createItemFromUnique2,
     createProceduralMagicItem: () => createProceduralMagicItem2,
     createRareItem: () => createRareItem,
     createSocketedBase: () => createSocketedBase,
@@ -1595,6 +1597,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     pickHeroSkillFromGambit: () => pickHeroSkillFromGambit,
     probeNextBp: () => probeNextBp,
     pushLog: () => pushLog,
+    queueManualHeroSkill: () => queueManualHeroSkill,
     randInt: () => randInt,
     rechargeTeleportItemsAtCamp: () => rechargeTeleportItemsAtCamp2,
     reconcileIncompatibleOffhand: () => reconcileIncompatibleOffhand,
@@ -1631,6 +1634,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     switchMercenaryContract: () => switchMercenaryContract,
     syncLiveVitalsToAggregatedCaps: () => syncLiveVitalsToAggregatedCaps,
     syncLootFilterControlsUI: () => syncLootFilterControlsUI,
+    triggerTacticalManeuver: () => triggerTacticalManeuver,
     uid: () => uid,
     unsocketWithHel: () => unsocketWithHel,
     upgradeItemBaseToElite: () => upgradeItemBaseToElite
@@ -1663,6 +1667,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     enemyProjectiles: [],
     hitStopFrames: 0,
     breakFlashFrames: 0,
+    impactShakeFrames: 0,
+    impactShakeAmp: 0,
+    dashGhostFrames: 0,
+    dashDir: 1,
     portalFrames: 0,
     horkBeamFrames: 0,
     liveHeroPos: { x: 2.15, lane: 1 },
@@ -1680,6 +1688,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     playNarrativeScroll(_title, _line) {
     },
     triggerShockwave(_sx, _sy, _w, _h, _str) {
+    },
+    triggerImpactShake(_frames, _amp) {
     },
     resizeCanvas() {
     }
@@ -3819,7 +3829,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_18_ko",
       order: 18,
-      dropWeight: 8.2,
+      dropWeight: 6.2,
       name: "18# \u79D1 (Ko)",
       eff: {
         weapon: [
@@ -3839,7 +3849,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_19_fal",
       order: 19,
-      dropWeight: 6.4,
+      dropWeight: 3.8,
       name: "19# \u6CD5\u5C14 (Fal)",
       eff: {
         weapon: [
@@ -3859,7 +3869,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_20_lem",
       order: 20,
-      dropWeight: 4.9,
+      dropWeight: 2.6,
       name: "20# \u5170\u59C6 (Lem)",
       eff: {
         weapon: [
@@ -3879,7 +3889,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_21_pul",
       order: 21,
-      dropWeight: 3.8,
+      dropWeight: 1.8,
       name: "21# \u666E\u5C14 (Pul)",
       eff: {
         weapon: [
@@ -3899,7 +3909,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_22_um",
       order: 22,
-      dropWeight: 2.3,
+      dropWeight: 0.92,
       name: "22# \u4E4C\u59C6 (Um)",
       eff: {
         weapon: [
@@ -3919,7 +3929,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_23_mal",
       order: 23,
-      dropWeight: 1.5,
+      dropWeight: 0.56,
       name: "23# \u9A6C\u5C14 (Mal)",
       eff: {
         weapon: [
@@ -3939,7 +3949,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_24_ist",
       order: 24,
-      dropWeight: 0.95,
+      dropWeight: 0.34,
       name: "24# \u4F0A\u53F8\u7279 (Ist)",
       eff: {
         weapon: [
@@ -3959,7 +3969,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_25_gul",
       order: 25,
-      dropWeight: 0.62,
+      dropWeight: 0.21,
       name: "25# \u53E4\u5C14 (Gul)",
       eff: {
         weapon: [
@@ -3979,7 +3989,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_26_vex",
       order: 26,
-      dropWeight: 0.4,
+      dropWeight: 0.12,
       name: "26# \u4F10\u514B\u65AF (Vex)",
       eff: {
         weapon: [
@@ -3999,7 +4009,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_27_ohm",
       order: 27,
-      dropWeight: 0.26,
+      dropWeight: 0.075,
       name: "27# \u6B27\u59C6 (Ohm)",
       eff: {
         weapon: [
@@ -4019,7 +4029,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_28_lo",
       order: 28,
-      dropWeight: 0.18,
+      dropWeight: 0.048,
       name: "28# \u7F57 (Lo)",
       eff: {
         weapon: [
@@ -4039,7 +4049,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_29_sur",
       order: 29,
-      dropWeight: 0.26,
+      dropWeight: 0.065,
       name: "29# \u745F (Sur\xB72\u54081\u5347\u8D1D)",
       eff: {
         weapon: [
@@ -4059,7 +4069,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_30_ber",
       order: 30,
-      dropWeight: 0.068,
+      dropWeight: 0.018,
       name: "30# \u8D1D (Ber)",
       eff: {
         weapon: [
@@ -4079,7 +4089,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_31_jah",
       order: 31,
-      dropWeight: 0.052,
+      dropWeight: 0.014,
       name: "31# \u4E54 (Jah)",
       eff: {
         weapon: [
@@ -4099,7 +4109,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_32_cham",
       order: 32,
-      dropWeight: 0.03,
+      dropWeight: 8e-3,
       name: "32# \u67E5\u59C6 (Cham\xB7\u9632\u51B0)",
       eff: {
         weapon: [
@@ -4119,7 +4129,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     {
       id: "rune_33_zod",
       order: 33,
-      dropWeight: 0.016,
+      dropWeight: 4e-3,
       name: "33# \u8428\u5FB7 (Zod\xB7\u4E0D\u706D)",
       eff: {
         weapon: [
@@ -8394,6 +8404,146 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           "enemy_light_res_pierce",
           18,
           24
+        ]
+      ]
+    },
+    {
+      id: "uniq_wt3_reaper_blade",
+      name: "\u3010\u7EDD\u671B\u5723\u7269\u3011\u9A6C\u8428\u4F0A\u5C14\u7684\u593A\u9B42\u51A5\u9570",
+      baseId: "phase_blade",
+      qlvl: 99,
+      isWt3PinnacleRelic: true,
+      pinnacleBossName: "\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14",
+      mods: [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "flat_grief_damage",
+          365,
+          420
+        ],
+        [
+          "increased_attack_speed",
+          40,
+          40
+        ],
+        [
+          "enemy_light_res_pierce",
+          20,
+          28
+        ],
+        [
+          "crushing_blow_pct",
+          30,
+          30
+        ],
+        [
+          "open_wounds_chance_pct",
+          50,
+          50
+        ],
+        [
+          "life_leech_pct",
+          12,
+          15
+        ],
+        [
+          "indestructible",
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      id: "uniq_wt3_tragoul_crown",
+      name: "\u3010\u7EDD\u671B\u5723\u7269\u3011\u5854\u683C\u5965\u7684\u661F\u9AB8\u521B\u4E16\u5195",
+      baseId: "diadem",
+      qlvl: 99,
+      isWt3PinnacleRelic: true,
+      pinnacleBossName: "\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14",
+      mods: [
+        [
+          "all_skills",
+          3,
+          3
+        ],
+        [
+          "faster_cast_rate",
+          25,
+          25
+        ],
+        [
+          "increased_attack_speed",
+          20,
+          20
+        ],
+        [
+          "enemy_light_res_pierce",
+          18,
+          25
+        ],
+        [
+          "spell_vamp_pct",
+          14,
+          18
+        ],
+        [
+          "damage_reduced_pct",
+          15,
+          15
+        ],
+        [
+          "all_resistances",
+          25,
+          35
+        ]
+      ]
+    },
+    {
+      id: "uniq_wt3_nephalem_ring",
+      name: "\u3010\u7EDD\u671B\u5723\u7269\u3011\u5948\u975E\u5929\u539F\u7F6A\u7834\u754C\u6212",
+      baseId: "obsidian_signet",
+      qlvl: 99,
+      isWt3PinnacleRelic: true,
+      pinnacleBossName: "\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14",
+      mods: [
+        [
+          "all_skills",
+          2,
+          2
+        ],
+        [
+          "faster_cast_rate",
+          20,
+          20
+        ],
+        [
+          "increased_attack_speed",
+          20,
+          20
+        ],
+        [
+          "all_resistances",
+          20,
+          28
+        ],
+        [
+          "crushing_blow_pct",
+          18,
+          18
+        ],
+        [
+          "cannot_be_frozen",
+          1,
+          1
+        ],
+        [
+          "magic_find",
+          45,
+          65
         ]
       ]
     }
@@ -17226,7 +17376,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   var RUNES = runes_default;
   var RUNE_MAP = Object.fromEntries(RUNES.map((r) => [r.id, r]));
   var RUNEWORDS = runewords_default;
-  var UNIQUES = uniques_default;
+  var UNIQUES2 = uniques_default;
   var SET_ITEMS = sets_default.SET_ITEMS;
   var TAL_RASHA_GLOBAL_TIERS = sets_default.TAL_RASHA_GLOBAL_TIERS;
   var SET_FAMILIES = sets_default.SET_FAMILIES;
@@ -17961,6 +18111,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     },
     hasPlacedGheedCharm() {
       return this.placedCharms.some((p) => p.charm && p.charm.uniqueGroup === "gheed");
+    },
+    ownsAnyAnnihilus() {
+      return this.placedCharms.some((p) => p.charm && p.charm.uniqueGroup === "anni") || this.reserveCharms.some((c) => c && c.uniqueGroup === "anni");
+    },
+    ownsAnyReaperCharm() {
+      return this.placedCharms.some((p) => p.charm && p.charm.uniqueGroup === "reaper") || this.reserveCharms.some((c) => c && c.uniqueGroup === "reaper");
     },
     grantSunderCharmDrop() {
       const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
@@ -18993,13 +19149,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const baseId = BASES[rawBaseId] ? rawBaseId : "diadem";
         const roll = Math.random();
         let item = null;
-        const uniqCandidates = UNIQUES.filter((u) => u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
+        const uniqCandidates = UNIQUES2.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
         const setCandidates = SET_ITEMS.filter((si) => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
         const luckMult = typeof getGrailBonuses === "function" ? getGrailBonuses().gheedLuckMult || 1 : 1;
         if (roll < 0.048 * luckMult && uniqCandidates.length > 0) {
           const uPick = uniqCandidates[randInt(0, uniqCandidates.length - 1)];
           const lp = gIlvl >= 65 && Math.random() < 0.35 ? randInt(1, 2) : 0;
-          item = createItemFromUnique(uPick.id, true, lp);
+          item = createItemFromUnique2(uPick.id, true, lp);
           Game.grail.uniques.add(uPick.id);
           hitHigh = true;
         } else if (roll < 0.115 * luckMult && setCandidates.length > 0) {
@@ -19271,7 +19427,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       let item = null;
       if (specStr.startsWith("uniq:")) {
         const uidKey = specStr.slice(5);
-        item = createItemFromUnique(uidKey, true, 2);
+        item = createItemFromUnique2(uidKey, true, 2);
         Game.grail.uniques.add(uidKey);
       } else if (specStr.startsWith("set:")) {
         const sidKey = specStr.slice(4);
@@ -19504,6 +19660,11 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         return;
       }
     }
+    if ((c.tacticalDashCdTicks || 0) > 0) c.tacticalDashCdTicks -= 1;
+    if ((c.tacticalBuffTicks || 0) > 0) c.tacticalBuffTicks -= 1;
+    for (const em of aliveEnemies) {
+      if ((em._hitFlashFrames || 0) > 0) em._hitFlashFrames -= 1;
+    }
     if (c.hero.fhrLeft > 0) {
       c.hero.fhrLeft -= 1;
     } else {
@@ -19708,7 +19869,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             }
             continue;
           }
-          if (!e.isUber && (heroStats.dex_dodge_pct || 0) > 0 && Math.random() * 100 < (e.bypassDef ? heroStats.dex_dodge_pct * 0.65 : heroStats.dex_dodge_pct)) {
+          const tacDodgeAdd = (c.tacticalBuffTicks || 0) > 0 && c.tacticalBuffMode === "evade" ? 35 : 0;
+          const effDodgePct = Math.min(82, (heroStats.dex_dodge_pct || 0) + tacDodgeAdd);
+          if ((!e.isUber || tacDodgeAdd > 0) && effDodgePct > 0 && Math.random() * 100 < (e.bypassDef ? effDodgePct * 0.65 : effDodgePct)) {
             if (Math.random() < 0.6 && typeof StageBridge !== "undefined") {
               StageBridge.pops.push({ text: "\u26A1\u8EAB\u6CD5\u95EA\u907F!", x: 2.32, lane: 1, color: "#67e8f9", ttl: 17 });
             }
@@ -20413,8 +20576,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const activeDmgProf = getActiveDamageProfile3();
     const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
     const isElemOrMagicSkill = activeDmgProf.elem !== "phys" || Boolean(activeDmgProf.altElem);
-    const markCritAdd = aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 22 : 0;
-    const critChance = hasElemOverload ? 0 : Math.min(92, (heroStats.crit_deadly_pct || 0) + markCritAdd);
+    const tacCritAdd = Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === "assault" ? 25 : 0;
+    const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 22 : 0) + tacCritAdd;
+    const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
     const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
     const critMult = hasElemOverload ? isElemOrMagicSkill ? 1.38 : 1 : isCritRoll ? heroStats.dex_136_unlocked ? 1.62 : 1.45 : 1;
     const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
@@ -20979,6 +21143,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (typeof Stage7Runtime !== "undefined" && enemy.hp > 0) {
       Stage7Runtime.onEnemyDamaged(enemy, actual, heroStats);
     }
+    if (actual > 0) {
+      const heavyRatio = actual / Math.max(1, enemy.maxHp || 100);
+      enemy._hitFlashFrames = Math.max(enemy._hitFlashFrames || 0, heavyRatio >= 0.14 ? 3 : 2);
+      if (heavyRatio >= 0.22 && (enemy.isElite || enemy.isBoss) && typeof StageBridge !== "undefined" && typeof StageBridge.triggerImpactShake === "function") {
+        StageBridge.triggerImpactShake(3, 1.8);
+      }
+    }
     if (enemy.hp <= 0) {
       onMonsterKilled(enemy, heroStats);
       const mobNow = getMobilityProfile(heroStats);
@@ -21061,13 +21232,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     }
     const jwlMlvl = enemy.lvl || 10;
     if (diffSpec.id === "hell" && (enemy.isElite || enemy.isBoss || enemy.isCow) && jwlMlvl >= 68) {
-      const baseHellJwlProb = enemy.isCowKing ? jwlMlvl >= 82 ? 0.16 : 0.05 : enemy.isBoss ? jwlMlvl >= 84 ? 0.055 : jwlMlvl >= 78 ? 0.036 : 0.015 : enemy.isCow ? jwlMlvl >= 82 ? 85e-4 : 3e-3 : jwlMlvl >= 85 ? 0.026 : jwlMlvl >= 78 ? 0.015 : 55e-4;
-      const jewelProb = Math.min(0.28, baseHellJwlProb * (isTzKill ? 1.45 : 1) * (1 + (pp - 1) * 0.1));
+      const baseHellJwlProb = enemy.isCowKing ? jwlMlvl >= 82 ? 0.065 : 0.025 : enemy.isBoss ? jwlMlvl >= 85 ? 0.026 : jwlMlvl >= 78 ? 0.016 : 75e-4 : enemy.isCow ? jwlMlvl >= 82 ? 32e-4 : 12e-4 : jwlMlvl >= 85 ? 95e-4 : jwlMlvl >= 78 ? 55e-4 : 2e-3;
+      const jewelProb = Math.min(0.1, baseHellJwlProb * (isTzKill ? 1.3 : 1) * (1 + (pp - 1) * 0.06));
       if (Math.random() < jewelProb) {
         const jr = Math.random();
         const allowUniqueFacet = jwlMlvl >= 78;
-        const allowKeystone = jwlMlvl >= 84;
-        if (!allowUniqueFacet || jr < 0.65) {
+        const allowKeystone = jwlMlvl >= 85;
+        if (!allowUniqueFacet || jr < 0.84) {
           const rareJwl = rollProceduralRareJewel();
           const vRes = addCustomJewelToVault(rareJwl);
           if (rareJwl.isPerfect) {
@@ -21081,11 +21252,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         } else {
           const ksPool = HORADRIC_JEWELS.filter((j) => j.tier === "keystone");
           const stdPool = HORADRIC_JEWELS.filter((j) => j.tier !== "keystone");
-          const jPick = allowKeystone && jr >= 0.89 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : stdPool[randInt(0, stdPool.length - 1)];
+          const jPick = allowKeystone && jr >= 0.965 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : stdPool[randInt(0, stdPool.length - 1)];
+          const alreadyHadThisKs = Boolean(
+            jPick && jPick.tier === "keystone" && Array.isArray(Game.drawer.customJewels) && Game.drawer.customJewels.some((x) => x && x.templateId === jPick.id)
+          );
           const rolledVar = rollVariableHoradricJewel(jPick);
           const vRes = addCustomJewelToVault(rolledVar);
           const isKs = rolledVar.tier === "keystone";
-          if (isKs || rolledVar.isPerfect) {
+          if (rolledVar.isPerfect || isKs && !alreadyHadThisKs) {
             SoundFx.t0GrailDrop();
             if (typeof StageBridge !== "undefined") {
               StageBridge.spawnLootBeam({
@@ -21111,12 +21285,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
       }
     }
-    if (diffSpec.allowSunderDrop && (enemy.isElite || enemy.isBoss) && typeof Stage6Runtime !== "undefined") {
+    if (diffSpec.allowSunderDrop && (enemy.isElite || enemy.isBoss) && ((enemy.lvl || 75) >= 75 || isTzKill) && typeof Stage6Runtime !== "undefined") {
       const ownsSunder = Stage6Runtime.ownsAnySunderCharm();
-      const sunderProb = (ownsSunder ? 0.045 : 0.22) * (isTzKill ? 1.8 : 1);
+      const sunderProb = ownsSunder ? enemy.isBoss ? 55e-4 : isTzKill ? 22e-4 : 6e-4 : (enemy.isBoss ? 0.055 : 0.016) * (isTzKill ? 2 : 1);
       if (Math.random() < sunderProb) {
         const droppedSunder = Stage6Runtime.grantSunderCharmDrop();
-        if (droppedSunder && typeof StageBridge !== "undefined") {
+        if (droppedSunder && !ownsSunder && typeof StageBridge !== "undefined") {
           StageBridge.spawnLootBeam({
             tier: "unique",
             label: droppedSunder.name,
@@ -21126,18 +21300,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
       }
     }
-    const baseRuneProb = enemy.isCowKing ? 0.22 : enemy.isCow ? 0.03 : node.type === "rune" ? enemy.isElite ? 0.135 : 0.016 : enemy.isBoss ? 0.065 : enemy.isElite ? 0.024 : 75e-4;
+    const baseRuneProb = enemy.isCowKing ? 0.14 : enemy.isCow ? 0.018 : node.type === "rune" ? enemy.isElite ? 0.118 : 0.01 : enemy.isBoss ? 0.045 : enemy.isElite ? 0.016 : 52e-4;
     const isCountessWp = node && node.nodeId === "wp_a1_countess" && enemy.isElite;
-    const runeChance = Math.min(0.55, baseRuneProb * (isCountessWp ? 2.1 : 1) * (1 + Game.atlasRanks.at_rune_echo * 0.15));
+    const runeChance = Math.min(0.42, baseRuneProb * (isCountessWp ? 2.2 : 1) * (1 + Game.atlasRanks.at_rune_echo * 0.12));
     if (Math.random() < runeChance) {
       const allowedRunes = RUNES.filter((x) => x.order <= diffSpec.maxRuneOrder);
       const picked = rollWeightedRuneFromPool(allowedRunes);
       Game.drawer.runes[picked.id] = (Game.drawer.runes[picked.id] || 0) + 1;
       Game.grail.runes.add(picked.id);
-      const isT0Rune = picked.order >= 24;
+      const isT0Rune = picked.order >= 26;
       if (isT0Rune) SoundFx.t0GrailDrop();
       else SoundFx.runeDrop(picked.order);
-      if (picked.order >= 20 && typeof StageBridge !== "undefined") {
+      if (picked.order >= 22 && typeof StageBridge !== "undefined") {
         StageBridge.spawnLootBeam({
           tier: "rune",
           label: picked.name,
@@ -21235,9 +21409,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const weightedBaseId = (() => {
       if (pickedBucketKeys.length <= 1) return pickedBucketKeys[0];
       let wSum = 0;
+      const isHighAlvlZone = Boolean(isTzKill && mLvl >= 85);
       const weights = pickedBucketKeys.map((k) => {
         const reqC = BASE_CLASS_RESTRICTIONS[k];
-        const w = !reqC ? 1 : reqC.includes(activePriForLoot) ? 1.35 : 0.35;
+        const clsW = !reqC ? 1 : reqC.includes(activePriForLoot) ? 1.35 : 0.35;
+        const bQlvl = BASES[k]?.qlvl || 15;
+        const tcTierW = bQlvl >= 80 ? isHighAlvlZone ? 0.22 : 0.14 : bQlvl >= 69 ? 0.35 : bQlvl >= 43 ? 0.65 : 1;
+        const w = clsW * tcTierW;
         wSum += w;
         return w;
       });
@@ -21255,9 +21433,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const effSetMf = calcEffectiveSetMf(rawMf);
     const effRareMf = calcEffectiveRareMf(rawMf);
     const lvlMaturity = Math.min(1, Math.max(0, (mLvl - 6) / 74));
-    const bossQMult = enemy.isBoss ? 2.1 : enemy.isElite ? 0.95 : 0.28;
-    const uniqueChance = 0.055 * bossQMult * (1 + effUniqueMf / 110);
-    const setChance = 0.045 * bossQMult * (1 + effSetMf / 120);
+    const bossQMult = enemy.isBoss ? 1.8 : enemy.isElite ? 0.68 : 0.14;
+    const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160);
+    const setChance = 0.026 * bossQMult * (1 + effSetMf / 165);
     const rareBase = enemy.isBoss ? 0.15 + 0.06 * lvlMaturity : enemy.isElite ? 0.088 + 0.055 * lvlMaturity : 0.04 + 0.036 * lvlMaturity;
     const rareChance = rareBase * (1 + effRareMf / 260);
     const magicBase = enemy.isBoss ? 0.5 : enemy.isElite ? 0.5 : 0.46;
@@ -21277,7 +21455,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const hellOathLoot = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveHellTormentSpec() : { miBonusMult: 1, lpBonusMult: 1 };
     if (enemy.isBoss && mLvl >= 42) {
       const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, node && node.act || Math.ceil((node && node.depth || 3) / 3)));
-      const bossMiDef = UNIQUES.find((u) => u.isMonsterInfrequent && u.miBossAct === bossActNum);
+      const bossMiDef = UNIQUES2.find((u) => u.isMonsterInfrequent && u.miBossAct === bossActNum);
       const baseMiProb = mLvl >= 66 ? 0.11 : 0.048;
       const ownsThisMi = Boolean(
         bossMiDef && (Game.bag.some((it) => it && it.uniqueId === bossMiDef.id) || Game.stash.some((it) => it && it.uniqueId === bossMiDef.id) || Object.values(Game.equipped || {}).some((it) => it && it.uniqueId === bossMiDef.id))
@@ -21288,7 +21466,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
         const lpBoostMi = hellOathLoot.lpBonusMult || 1;
         const miLp = mLvl >= 48 ? Math.random() < 0.08 * lpBoostMi ? 3 : Math.random() < 0.28 * lpBoostMi ? 2 : 1 : 0;
-        const miItem = createItemFromUnique(bossMiDef.id, true, miLp);
+        const miItem = createItemFromUnique2(bossMiDef.id, true, miLp);
         miItem._isNewLoot = true;
         Game.bag.push(miItem);
         Game.grail.uniques.add(bossMiDef.id);
@@ -21302,13 +21480,34 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     }
     const eligibleSets = SET_ITEMS.filter((si) => si.baseId === baseId && (si.qlvl || 55) <= mLvl + 6);
     if (roll < uniqueChance) {
-      const candidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && u.baseId === baseId && u.qlvl <= mLvl + 4);
-      const matchUniq = candidates.length > 0 ? candidates[randInt(0, candidates.length - 1)] : null;
+      const candidates = UNIQUES2.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && u.qlvl <= mLvl + 4);
+      let matchUniq = null;
+      if (candidates.length === 1) {
+        const onlyU = candidates[0];
+        const tc87Gate = (onlyU.qlvl || 30) >= 83 ? enemy.isBoss ? 0.68 : isTzKill ? 0.55 : 0.38 : 1;
+        if (Math.random() < tc87Gate) matchUniq = onlyU;
+      } else if (candidates.length > 1) {
+        let uwSum = 0;
+        const uws = candidates.map((u) => {
+          const uw = 1 / (1 + Math.max(0, (u.qlvl || 30) - 55) * 0.05);
+          uwSum += uw;
+          return uw;
+        });
+        let uRoll = Math.random() * uwSum;
+        matchUniq = candidates[0];
+        for (let ui = 0; ui < candidates.length; ui++) {
+          if (uRoll < uws[ui]) {
+            matchUniq = candidates[ui];
+            break;
+          }
+          uRoll -= uws[ui];
+        }
+      }
       if (matchUniq) {
         const lpBonus = getGrailBonuses().lpMult * (node.type === "tz" ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1);
         const lpRoll = Math.random();
         const lp = mLvl >= 48 ? lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0 : 0;
-        dropped = createItemFromUnique(matchUniq.id, false, lp);
+        dropped = createItemFromUnique2(matchUniq.id, false, lp);
         Game.grail.uniques.add(matchUniq.id);
         SoundFx.uniqueDrop();
       } else if (Math.random() < (mLvl >= 48 ? 0.28 : 0.15)) {
@@ -21440,6 +21639,66 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.floor(Game.combat.hero.maxMana * 0.55));
     }
     return true;
+  }
+  function queueManualHeroSkill(skillKind) {
+    const c = Game.combat;
+    if (!c || !c.hero) return false;
+    const kit = getActiveMasteryKit();
+    const sk = kit?.skills?.[skillKind];
+    if (!sk) return false;
+    c.queuedManualSkill = skillKind;
+    if (c.hero.state === "casting" && c.hero.fired) {
+      c.hero.state = "idle";
+      c.hero.elapsed = 0;
+    }
+    if (typeof StageBridge !== "undefined") {
+      StageBridge.pops.push({ text: `\u26A1\u77AC\u53D1:${sk.name}`, x: StageBridge.liveHeroPos?.x || 2.2, lane: 0, color: "#fde047", ttl: 16 });
+    }
+    return true;
+  }
+  function triggerTacticalManeuver() {
+    const c = Game.combat;
+    if (!c || !c.hero) return { ok: false, reason: "\u672A\u5728\u6218\u6597\u4E2D" };
+    if ((c.tacticalDashCdTicks || 0) > 0) {
+      const remSec = ((c.tacticalDashCdTicks || 0) / 25).toFixed(1);
+      showToast(`\u6218\u672F\u4F4D\u79FB\u51B7\u5374\u4E2D\uFF08\u5269\u4F59 ${remSec}s\uFF09`, "info");
+      return { ok: false, reason: "cooldown", remTicks: c.tacticalDashCdTicks };
+    }
+    const kit = getActiveMasteryKit();
+    const isMeleeStyle = Boolean(kit.isMartial && !kit.isTrapRanged && !kit.isRangedBow);
+    c.tacticalDashCdTicks = 125;
+    c.tacticalBuffTicks = 55;
+    c.tacticalBuffMode = isMeleeStyle ? "assault" : "evade";
+    c.heroChillTicks = 0;
+    if (c.hero.state === "casting" && c.hero.fired) {
+      c.hero.state = "idle";
+      c.hero.elapsed = 0;
+    }
+    if (Array.isArray(c.enemies) && c.enemies.length > 1) {
+      c.enemies.sort((a, b) => {
+        const sa = (a.hp > 0 ? 100 : 0) + (a.isBoss ? 40 : a.isElite ? 20 : 0);
+        const sb = (b.hp > 0 ? 100 : 0) + (b.isBoss ? 40 : b.isElite ? 20 : 0);
+        return sb - sa;
+      });
+    }
+    if (!isMeleeStyle) {
+      const shieldAdd = Math.max(45, Math.round((c.hero.maxHp || 400) * 0.14));
+      c.hero.absorbShield = Math.min(Math.round((c.hero.maxHp || 400) * 0.65), (c.hero.absorbShield || 0) + shieldAdd);
+    }
+    if (typeof StageBridge !== "undefined") {
+      StageBridge.dashGhostFrames = 12;
+      StageBridge.dashDir = isMeleeStyle ? 1 : -1;
+      if (typeof StageBridge.triggerImpactShake === "function") StageBridge.triggerImpactShake(3, 2);
+      StageBridge.pops.push({
+        text: isMeleeStyle ? "\u26A1\u7834\u9635\u7A81\u88AD(+25%\u66B4\u51FB/\u9501\u5B9A\u9996\u9886)!" : "\u{1F4A8}\u5E7B\u5F71\u6ED1\u6B65(+35%\u95EA\u907F/+14%\u62A4\u76FE)!",
+        x: StageBridge.liveHeroPos?.x || 2.2,
+        lane: 1,
+        color: isMeleeStyle ? "#fb923c" : "#38bdf8",
+        ttl: 24
+      });
+    }
+    SoundFx.portalWhoosh ? SoundFx.portalWhoosh() : SoundFx.socketClink();
+    return { ok: true, mode: c.tacticalBuffMode };
   }
 
   // src/core-sim/combat/monsterEcology.ts
@@ -21900,16 +22159,20 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     absolutionTokens: 0,
     cowsCleared: 0,
     openedMiniPortals: [],
-    worldEventPct: 45,
+    worldEventPct: 15,
     ubersSlain: 0,
     dcloneSlain: 0,
+    despairSigils: 0,
+    pinnacleSlain: 0,
     activeSpecialEncounter: null,
-    // { kind: 'mini_uber' | 'uber_tristram' | 'world_dclone', title, portalId?, organKey? }
+    // { kind: 'mini_uber' | 'uber_tristram' | 'world_dclone' | 'wt3_pinnacle', title, portalId?, organKey? }
     heroAmplifyTicks: 0,
     arcaneWardTicks: 0,
     boltSparkFrames: 0,
     lastDroppedTorch: null,
     lastDroppedAnni: null,
+    lastDroppedReaperCharm: null,
+    lastDroppedReaperRelic: null,
     initStage7() {
       if (!Game.gambits.some((g2) => g2.kind === "anti_affix_ward")) {
         Game.gambits.splice(2, 0, {
@@ -22045,8 +22308,23 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
     },
     onEnemyDamaged(enemy, dealtDmg, heroStats) {
-      if (enemy.regenPerTick > 0) {
+      if (enemy.regenPerTick > 0 && !enemy.isWt3Pinnacle) {
         enemy.openWoundsTicks = 75;
+      }
+      if (enemy.bossId === "wt3_pinnacle_malthael" && !enemy._reaperPhase2Triggered && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.5) {
+        enemy._reaperPhase2Triggered = true;
+        const shroudAdd = Math.round(enemy.maxHp * 0.16);
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + shroudAdd);
+        enemy.totalF = Math.max(9, (enemy.totalF || 13) - 3);
+        enemy.lowerResistTicks = 0;
+        enemy.name = "\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14 [\u2605\u4E8C\u9636\u6BB5\xB7\u7EC8\u7109\u593A\u9B42\u4E4B\u96FE \xB7 -145%\u6297]";
+        if (typeof StageBridge !== "undefined") {
+          StageBridge.breakFlashFrames = 22;
+          if (typeof StageBridge.triggerImpactShake === "function") StageBridge.triggerImpactShake(5, 3.2);
+          StageBridge.pops.push({ text: "\u{1F480}\u6B7B\u795E\u4E8C\u9636\u6BB5\xB7\u593A\u9B42\u7EC8\u7109!", x: enemy.x || 7.6, lane: 1, color: "#67e8f9", ttl: 32 });
+        }
+        SoundFx.corruptSlam(false);
+        pushLog("\u{1F480}\u3010\u7EDD\u671B\u5DC5\u5CF0\u4E8C\u9636\u6BB5\u89C9\u9192\u3011\u9A6C\u8428\u4F0A\u5C14\u5F20\u5F00\u53CC\u7FFC\u91CA\u653E\u7EC8\u7109\u593A\u9B42\u9ED1\u96FE\uFF0C\u51DD\u805A 16% \u7075\u9B42\u969C\u58C1\u5E76\u8FDB\u5165\u6781\u901F\u9570\u65A9\u59FF\u6001\uFF01", "text-cyan-300 font-bold");
       }
       const curPri = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot()?.primaryMastery : null;
       if (curPri !== "shadow_assassin" && (enemy.electricThorns || enemy.affixIds && enemy.affixIds.includes("lightning_enchanted")) && Math.random() < 0.28) {
@@ -22084,11 +22362,17 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if (diffAllowUbers && !enemy.isUber && (enemy.isElite || enemy.isBoss)) {
         const depth = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getCurrentDagNode().depth : 1;
         const isKeyWardenWp = Boolean(node && ["wp_a1_countess", "wp_a2_arcane", "wp_a5_nihlathak"].includes(node.nodeId));
-        const keyDropProb = Math.min(0.38, (enemy.isBoss ? 0.22 : 0.065) * (isKeyWardenWp ? 1.65 : 1));
+        const keyDropProb = Math.min(0.24, (enemy.isBoss ? 0.075 : 0.018) * (isKeyWardenWp ? 2.8 : 1));
         if (Math.random() < keyDropProb) {
           let keyType = "terror";
           let keyLabel = "\u6050\u60E7\u4E4B\u94A5 (\u5973\u4F2F\u7235\u5370\u8BB0)";
-          if (depth >= 11) {
+          if (node && node.nodeId === "wp_a5_nihlathak") {
+            keyType = "destruction";
+            keyLabel = "\u6BC1\u706D\u4E4B\u94A5 (\u5C3C\u62C9\u585E\u514B\u5370\u8BB0)";
+          } else if (node && node.nodeId === "wp_a2_arcane") {
+            keyType = "hate";
+            keyLabel = "\u618E\u6068\u4E4B\u94A5 (\u53EC\u5524\u8005\u5370\u8BB0)";
+          } else if (depth >= 11) {
             keyType = "destruction";
             keyLabel = "\u6BC1\u706D\u4E4B\u94A5 (\u5C3C\u62C9\u585E\u514B\u5370\u8BB0)";
           } else if (depth >= 6) {
@@ -22099,10 +22383,28 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           SoundFx.runeDrop();
           pushLog(`\u7EA2\u95E8\u4FE1\u7269\u6389\u843D\uFF1A\u65A9\u83B7\u3010${keyLabel} \xD71\u3011\uFF08\u96C6\u9F50\u4E09\u94A5\u53EF\u5728\u5DE5\u574A\u7B2C7\u9875\u5F00\u542F\u6B21\u7EA7\u7EA2\u95E8\uFF09\uFF01`, "text-rose-300 font-bold");
         }
-        if (!this.activeSpecialEncounter) {
-          this.worldEventPct = Math.min(100, this.worldEventPct + (enemy.isBoss ? 20 : 8));
-          if (this.worldEventPct >= 100) {
-            this.triggerWorldEventDiabloClone();
+        const activeTormentNow = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveHellTormentSpec() : null;
+        if (activeTormentNow && activeTormentNow.tier === 3 && !this.activeSpecialEncounter) {
+          const isBaalKill = Boolean(enemy.isBoss && (enemy.actBossId === 5 || node && (node.act === 5 && node.type === "boss") || depth >= 15));
+          const sigilProb = isBaalKill ? 1 : enemy.isBoss ? 0.42 : 0.032;
+          if (Math.random() < sigilProb) {
+            this.despairSigils = (this.despairSigils || 0) + 1;
+            SoundFx.runeDrop(24);
+            pushLog(`\u{1F480}\u3010\u7EDD\u671B\u6DF1\u6E0A III \u4FE1\u7269\u3011\u65A9\u83B7\u3010\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0 \xD71\u3011\uFF08\u5F53\u524D\u6301\u6709 ${this.despairSigils} \u679A \xB7 \u53EF\u5F00\u542F\u5DC5\u5CF0\u6B7B\u795E\u9A6C\u8428\u4F0A\u5C14\u6311\u6218\uFF09\uFF01`, "text-cyan-300 font-bold");
+          }
+        }
+        if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 80 && this.worldEventPct < 100) {
+          const ownsAnniAlready = typeof Stage6Runtime !== "undefined" && typeof Stage6Runtime.ownsAnyAnnihilus === "function" ? Stage6Runtime.ownsAnyAnnihilus() : false;
+          const rawGain = (enemy.isBoss ? 2.2 : 0.45) * (ownsAnniAlready ? 0.35 : 1);
+          const prevPct = this.worldEventPct;
+          this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 100) / 100);
+          if (this.worldEventPct >= 100 && prevPct < 100) {
+            if (!ownsAnniAlready) {
+              this.triggerWorldEventDiabloClone(false);
+            } else {
+              pushLog("\u{1F525}\u3010\u4E16\u754C\u4E8B\u4EF6\u5171\u9E23\u6EE1\u6EA2 100%\u3011\u53EF\u968F\u65F6\u524D\u5F80\u3010\u5DE5\u574A \u2192 \u7EC8\u5C40\u7EA2\u95E8\u3011\u514D\u4E16\u754C\u77F3\u788E\u7247\u53EC\u5524\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01", "text-purple-300 font-bold");
+              showToast("\u4E54\u4E39\u88C2\u9699\u5171\u9E23\u5DF2\u8FBE 100%\uFF01\u53EF\u5728\u5DE5\u574A\u7EA2\u95E8\u9875\u514D\u788E\u7247\u53EC\u5524\u5730\u8868\u6697\u9ED1", "gold");
+            }
           }
         }
       }
@@ -22125,6 +22427,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           this.ubersSlain += 1;
           this.activeSpecialEncounter = null;
           this.awardRolledHellfireTorch();
+        }
+      }
+      if (this.activeSpecialEncounter && this.activeSpecialEncounter.kind === "wt3_pinnacle") {
+        const remainingReapers = Game.combat.enemies.filter((x) => x.hp > 0 && x.uid !== enemy.uid);
+        if (remainingReapers.length === 0) {
+          this.pinnacleSlain = (this.pinnacleSlain || 0) + 1;
+          this.activeSpecialEncounter = null;
+          this.awardWt3PinnacleSpoils();
         }
       }
       const curDiff = getActiveDifficultySpec();
@@ -22155,8 +22465,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         cowBase.displayName = `\u725B\u9B54\u738B\u5FA1\u8D50\xB7${cowBase.displayName} [${socRoll}\u5B54]`;
         Game.stash.unshift(cowBase);
         let jwlBonusNote = "";
-        if (curDiff.id === "hell" && Math.random() < 0.35) {
-          const rolledCowJwl = Math.random() < 0.55 ? rollProceduralRareJewel() : rollVariableHoradricJewel(HORADRIC_JEWELS[randInt(0, HORADRIC_JEWELS.length - 1)]);
+        if (curDiff.id === "hell" && Math.random() < 0.12) {
+          const stdFacets = HORADRIC_JEWELS.filter((j) => j.tier !== "keystone");
+          const rolledCowJwl = Math.random() < 0.8 ? rollProceduralRareJewel() : rollVariableHoradricJewel(stdFacets[randInt(0, stdFacets.length - 1)]);
           addCustomJewelToVault(rolledCowJwl);
           jwlBonusNote = ` \u4E0E\u3010${rolledCowJwl.name}\u3011`;
         }
@@ -22427,11 +22738,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     },
     triggerWorldEventDiabloClone(manualCost = false) {
       if (manualCost) {
-        if ((Game.drawer.materials.worldstone_shard || 0) < 2) {
-          showToast("\u9700\u8981\u732E\u796D 2 \u679A\u3010\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u3011\u624D\u80FD\u5F3A\u884C\u6572\u54CD\u5730\u8868\u6697\u9ED1\u4E16\u754C\u4E8B\u4EF6\uFF01", "error");
-          return;
+        if ((this.worldEventPct || 0) >= 100) {
+        } else {
+          if ((Game.drawer.materials.worldstone_shard || 0) < 2) {
+            showToast("\u9700\u8981\u5171\u9E23\u6EE1 100% \u6216\u732E\u796D 2 \u679A\u3010\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u3011\u624D\u80FD\u6572\u54CD\u5730\u8868\u6697\u9ED1\u4E16\u754C\u4E8B\u4EF6\uFF01", "error");
+            return;
+          }
+          Game.drawer.materials.worldstone_shard -= 2;
         }
-        Game.drawer.materials.worldstone_shard -= 2;
       }
       this.worldEventPct = 0;
       this.activeSpecialEncounter = { kind: "world_dclone", title: "\u4E16\u754C\u4E8B\u4EF6 \xB7 \u5730\u8868\u8D85\u7EA7\u6697\u9ED1\u964D\u4E34" };
@@ -22539,6 +22853,195 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       pushLog(`\u3010\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\u8BA8\u4F10\u6210\u529F\u3011\u6389\u843D\u552F\u4E00\u6697\u91D1\u5C0F\u7B26\u3010${anni.name}\u3011\uFF01\u5DF2\u5B58\u5165 10\xD74 \u5907\u7528\u62A4\u8EAB\u7B26\u5323\uFF01`, "q-fused font-bold");
       showToast(`\u51FB\u8D25\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01\u83B7\u5F97\u3010${anni.name}\u3011\uFF01`, "gold");
       if (typeof ChronicleRuntime !== "undefined") ChronicleRuntime.syncLedgerScopesAndSave();
+      renderAll();
+    },
+    canOpenWt3PinnacleBoss() {
+      const hasCr = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0);
+      const sl = hasCr ? ChronicleRuntime.getActiveSlot() : null;
+      if (!sl || sl.isFallenHardcore) return { ok: false, reason: "\u65E0\u6709\u6548\u89D2\u8272" };
+      const diff = getActiveDifficultySpec();
+      if (diff.id !== "hell") return { ok: false, reason: "\u9700\u5148\u8FDB\u5165\u5730\u72F1\u96BE\u5EA6" };
+      const oath = hasCr ? ChronicleRuntime.getActiveHellTormentSpec(sl) : null;
+      if (!oath || oath.tier < 3) return { ok: false, reason: "\u9700\u5207\u6362\u81F3\u5730\u72F1\u3010\u7EDD\u671B\u6DF1\u6E0A III (WT3)\u3011\u8A93\u7EA6" };
+      const hasSigil = (this.despairSigils || 0) >= 1;
+      const hasAltMat = (Game.drawer.materials.worldstone_shard || 0) >= 3 && (Game.drawer.materials.eternal_ember || 0) >= 1;
+      if (!hasSigil && !hasAltMat) {
+        return { ok: false, reason: "\u9700 1 \u679A\u3010\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0\u3011\uFF08\u6216 3 \u4E16\u754C\u4E4B\u77F3\u788E\u7247 + 1 \u6C38\u6052\u4F59\u70EC\uFF09" };
+      }
+      return { ok: true, useSigil: hasSigil };
+    },
+    openWt3PinnacleBoss() {
+      const chk = this.canOpenWt3PinnacleBoss();
+      if (!chk.ok) {
+        showToast(`\u65E0\u6CD5\u5F00\u542F\u7EDD\u671B\u5DC5\u5CF0\u5723\u6BBF\uFF1A${chk.reason}`, "warn");
+        return false;
+      }
+      if (chk.useSigil) {
+        this.despairSigils = Math.max(0, (this.despairSigils || 0) - 1);
+      } else {
+        Game.drawer.materials.worldstone_shard -= 3;
+        Game.drawer.materials.eternal_ember -= 1;
+      }
+      this.activeSpecialEncounter = { kind: "wt3_pinnacle", title: "\u6DF7\u6C8C\u8981\u585E\u738B\u5EA7 \xB7 \u7EDD\u671B\u6DF1\u6E0AIII\u5DC5\u5CF0\u6B7B\u795E" };
+      Game.combat.enemies = [
+        {
+          uid: uid("wt3_malthael"),
+          bossId: "wt3_pinnacle_malthael",
+          name: "\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14 [\u7EDD\u671BIII\u5DC5\u5CF0\u738B \xB7 \u593A\u9B42\u9ED1\u96FE -145%\u6297]",
+          atkElem: "cold",
+          resProfile: { phys: 55, light: 95, fire: 95, cold: 115, magic: 80 },
+          isBoss: true,
+          isElite: true,
+          isUber: true,
+          isWt3Pinnacle: true,
+          lvl: 115,
+          hp: 46e4,
+          maxHp: 46e4,
+          rawLightRes: 95,
+          physRes: 55,
+          convictionStrip: 145,
+          regenPerTick: 0,
+          regenPctPerSec: 3.2,
+          openWoundsTicks: 0,
+          atkDmg: [305, 485],
+          elapsed: 0,
+          totalF: 13,
+          lowerResistTicks: 0,
+          affixIds: ["extra_strong", "spectral_hit", "cursed", "mana_burn"],
+          auraHex: "#22d3ee",
+          comboWarn: "\u7EDD\u671BIII\u5DC5\u5CF0\xB750%\u8840\u4E8C\u9636\u6BB5\xB73.2%/s\u7075\u9B42\u8679\u5438(\u9700\u65AD\u7597)"
+        },
+        {
+          uid: uid("wt3_reaper_guard_1"),
+          bossId: "wt3_reaper_guard",
+          name: "\u593A\u9B42\u51A5\u536B\xB7\u53F3\u7FFC\u6B7B\u795E\u4F8D\u4ECE [\u72C2\u70ED+\u5E7D\u7075\u4E00\u51FB]",
+          atkElem: "magic",
+          resProfile: { phys: 45, light: 85, fire: 85, cold: 95, magic: 85 },
+          isBoss: false,
+          isElite: true,
+          isUber: true,
+          isWt3Pinnacle: true,
+          lvl: 112,
+          hp: 165e3,
+          maxHp: 165e3,
+          rawLightRes: 85,
+          physRes: 45,
+          convictionStrip: 0,
+          regenPerTick: 0,
+          regenPctPerSec: 2.2,
+          openWoundsTicks: 0,
+          atkDmg: [220, 355],
+          elapsed: 0,
+          totalF: 15,
+          lowerResistTicks: 0,
+          affixIds: ["fanaticism_aura", "spectral_hit", "extra_fast", "stone_skin"],
+          auraHex: "#38bdf8"
+        },
+        {
+          uid: uid("wt3_reaper_guard_2"),
+          bossId: "wt3_reaper_guard",
+          name: "\u593A\u9B42\u51A5\u536B\xB7\u5DE6\u7FFC\u6B7B\u795E\u4F8D\u4ECE [\u51B0\u51B7\u5F3A\u5316+\u6CD5\u529B\u71C3\u70E7]",
+          atkElem: "cold",
+          resProfile: { phys: 40, light: 85, fire: 85, cold: 105, magic: 75 },
+          isBoss: false,
+          isElite: true,
+          isUber: true,
+          isWt3Pinnacle: true,
+          lvl: 112,
+          hp: 165e3,
+          maxHp: 165e3,
+          rawLightRes: 85,
+          physRes: 40,
+          convictionStrip: 0,
+          regenPerTick: 0,
+          regenPctPerSec: 2.2,
+          openWoundsTicks: 0,
+          atkDmg: [215, 345],
+          elapsed: 0,
+          totalF: 16,
+          lowerResistTicks: 0,
+          affixIds: ["cold_enchanted", "mana_burn", "teleportation", "cursed"],
+          auraHex: "#818cf8"
+        }
+      ];
+      if (typeof StageBridge !== "undefined") {
+        StageBridge.breakFlashFrames = 24;
+        if (typeof StageBridge.triggerImpactShake === "function") StageBridge.triggerImpactShake(6, 3.4);
+        if (StageBridge.playNarrativeScroll) {
+          StageBridge.playNarrativeScroll("\u7EDD\u671B\u6DF1\u6E0A III \u5DC5\u5CF0\u5723\u6BBF \xB7 \u6DF7\u6C8C\u8981\u585E\u4E4B\u5DC5", "\u201C\u65E0\u4EBA\u80FD\u9003\u8131\u6B7B\u4EA1\u2026\u2026\u201D \u5815\u5929\u667A\u5929\u4F7F\u9A6C\u8428\u4F0A\u5C14\u6325\u52A8\u593A\u9B42\u53CC\u9570\u81EA\u51A5\u96FE\u4E2D\u964D\u4E34\uFF01");
+        }
+      }
+      SoundFx.corruptSlam(false);
+      pushLog("\u{1F480}\u3010\u7EDD\u671B\u6DF1\u6E0A III \u5DC5\u5CF0\u9996\u9886\u964D\u4E34\u3011\u6DF7\u6C8C\u8981\u585E\u5927\u95E8\u5F00\u542F\uFF01\u8FCE\u6218 Lv.115\u3010\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14\u3011\u4E0E\u53CC\u7FFC\u593A\u9B42\u51A5\u536B\uFF08\u51FB\u8D25\u5FC5\u6389\u9650\u5B9A 1\xD71 \u593A\u9B42\u5723\u5323 + 2~3LP \u7EDD\u671B\u5DC5\u5CF0\u5723\u7269\uFF09\uFF01", "text-cyan-300 font-bold");
+      showToast("\u7EDD\u671B\u5DC5\u5CF0\u738B\u3010\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14\u3011\u964D\u4E34\uFF01\u5DF2\u5207\u56DE\u6218\u573A\u8FCE\u654C", "gold");
+      switchMainTab("battle");
+      return true;
+    },
+    awardWt3PinnacleSpoils() {
+      const sk = Math.random() < 0.36 ? 2 : 1;
+      const res = randInt(14, 20);
+      const ed = randInt(20, 35);
+      const life = randInt(32, 50);
+      const mf = randInt(18, 30);
+      const isPerf = sk === 2 && res === 20 && ed >= 34 && life >= 48;
+      const reaperCharm = {
+        uid: uid("reaper_sc"),
+        name: `\u593A\u9B42\u5723\u5323 [+${sk}\u5168\u6280 \xB7 ${res}\u6297/${ed}ED/${life}\u547D${isPerf ? " \u2605\u6EE1\u53D8" : ""}]`,
+        short: `\u6B7B\u795E+${sk}/${res}\u6297`,
+        w: 1,
+        h: 1,
+        color: "bg-cyan-950/95 border-cyan-300 text-cyan-100",
+        uniqueGroup: "reaper",
+        locked: true,
+        stats: { allSkills: sk, allRes: res, ed, life, mf },
+        desc: `1\xD71 \u7EDD\u671BIII\u9650\u5B9A\u5DC5\u5CF0\u5723\u7269\u7B26\uFF1A+${sk} \u6240\u6709\u6280\u80FD\uFF0C+${res}% \u5168\u6297\uFF0C+${ed}% \u589E\u5F3A\u4F24\u5BB3\uFF0C+${life} \u751F\u547D\uFF0C+${mf}% MF`
+      };
+      this.lastDroppedReaperCharm = reaperCharm;
+      Stage6Runtime.reserveCharms.unshift(reaperCharm);
+      const pinnaclePool = UNIQUES.filter((u) => u.isWt3PinnacleRelic);
+      let droppedRelic = null;
+      if (pinnaclePool.length > 0) {
+        const unownedPool = pinnaclePool.filter((u) => !Game.grail.uniques.has(u.id));
+        const pickPool = unownedPool.length > 0 ? unownedPool : pinnaclePool;
+        const chosenDef = pickPool[randInt(0, pickPool.length - 1)];
+        const lp = Math.random() < 0.42 ? 3 : 2;
+        droppedRelic = createItemFromUnique(chosenDef.id, true, lp);
+        if (BASES[chosenDef.baseId]?.maxSoc >= 2) {
+          droppedRelic.sockets = Math.min(2, BASES[chosenDef.baseId].maxSoc);
+        }
+        droppedRelic.locked = true;
+        droppedRelic._isNewLoot = true;
+        Game.grail.uniques.add(chosenDef.id);
+        const maxBagCap = typeof Stage6Runtime !== "undefined" ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+        if (Game.stash.length < 120) {
+          Game.stash.unshift(droppedRelic);
+        } else if (Game.bag.length < maxBagCap) {
+          Game.bag.push(droppedRelic);
+        }
+        this.lastDroppedReaperRelic = droppedRelic;
+      }
+      Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + 3;
+      if (typeof SoundFx.t0GrailDrop === "function") SoundFx.t0GrailDrop();
+      else SoundFx.uniqueDrop();
+      const relicTitle = droppedRelic ? `${droppedRelic.displayName} [\u2605${droppedRelic.legendaryPotential}LP]` : reaperCharm.name;
+      getUiHooks().triggerT0DropCeremony({
+        tier: "unique",
+        title: relicTitle,
+        subTag: `\u{1F480} \u7EDD\u671B\u6DF1\u6E0A III \u5DC5\u5CF0\u8BA8\u4F10\u5927\u6377 \xB7 \u540C\u6B65\u65A9\u83B7\u3010${reaperCharm.name}\u3011`,
+        itemUid: droppedRelic ? droppedRelic.uid : null
+      });
+      if (typeof StageBridge !== "undefined") {
+        StageBridge.spawnLootBeam({
+          tier: "keystone",
+          isT0: true,
+          label: relicTitle,
+          subTag: "\u{1F480}\u7EDD\u671BIII\u9650\u5B9A\u5723\u7269",
+          itemUid: droppedRelic ? droppedRelic.uid : null
+        });
+      }
+      pushLog(`\u{1F480}\u3010\u7EDD\u671B\u6DF1\u6E0A III \u5DC5\u5CF0\u9996\u9886\u4F0F\u8BDB\u3011\u65A9\u6740\u9A6C\u8428\u4F0A\u5C14\uFF01\u65A9\u83B7\u9650\u5B9A\u5DC5\u5CF0\u6697\u91D1\u3010${relicTitle}\u3011\uFF08\u5DF2\u5165\u516C\u5171\u5927\u7BB1\u5B50\uFF09\u3001\u552F\u4E00 1\xD71\u3010${reaperCharm.name}\u3011\uFF08\u5DF2\u5165\u62A4\u8EAB\u7B26\u5907\u7528\u5323\uFF09\u4E0E\u3010\u6C38\u6052\u4F59\u70EC +3\u3011\uFF01`, "text-cyan-300 font-bold");
+      showToast(`\u8BA8\u4F10\u6B7B\u795E\u9A6C\u8428\u4F0A\u5C14\u6210\u529F\uFF01\u83B7\u5F97\u3010${relicTitle}\u3011\u4E0E\u3010\u593A\u9B42\u5723\u5323\u3011\uFF01`, "gold");
+      if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
       renderAll();
     }
   };
@@ -22949,7 +23452,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       ]) {
         realmObj.runes[rk] = Math.max(realmObj.runes[rk] || 0, addCnt);
       }
-      const safeUniq = (uId, ided = true, lp = 1) => typeof UNIQUES !== "undefined" && UNIQUES.some((u) => u.id === uId) ? createItemFromUnique(uId, ided, lp) : null;
+      const safeUniq = (uId, ided = true, lp = 1) => typeof UNIQUES2 !== "undefined" && UNIQUES2.some((u) => u.id === uId) ? createItemFromUnique2(uId, ided, lp) : null;
       const sandboxItems = [
         // 核心暗金军械与饰品（含带 LP 潜能样本与无形底材样本，供直接测试工坊全流程）
         safeUniq("uniq_shako", true, 2),
@@ -23038,7 +23541,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           openedMiniPortals: [],
           worldEventPct: 0,
           ubersSlain: 0,
-          dcloneSlain: 0
+          dcloneSlain: 0,
+          despairSigils: 0,
+          pinnacleSlain: 0
         }
       };
     },
@@ -23267,7 +23772,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           openedMiniPortals: [...Stage7Runtime.openedMiniPortals],
           worldEventPct: Stage7Runtime.worldEventPct,
           ubersSlain: Stage7Runtime.ubersSlain,
-          dcloneSlain: Stage7Runtime.dcloneSlain
+          dcloneSlain: Stage7Runtime.dcloneSlain,
+          despairSigils: Stage7Runtime.despairSigils || 0,
+          pinnacleSlain: Stage7Runtime.pinnacleSlain || 0
         };
       }
       const liveUids = /* @__PURE__ */ new Set();
@@ -23464,9 +23971,11 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           absolutionTokens: 0,
           cowsCleared: 0,
           openedMiniPortals: [],
-          worldEventPct: isPureSlot ? 0 : 45,
+          worldEventPct: isPureSlot ? 0 : 15,
           ubersSlain: 0,
-          dcloneSlain: 0
+          dcloneSlain: 0,
+          despairSigils: isPureSlot ? 0 : 1,
+          pinnacleSlain: 0
         };
         Stage7Runtime.keys = { ...pd.keys };
         Stage7Runtime.organs = { ...pd.organs };
@@ -23474,9 +23983,11 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         Stage7Runtime.absolutionTokens = pd.absolutionTokens || 0;
         Stage7Runtime.cowsCleared = pd.cowsCleared || 0;
         Stage7Runtime.openedMiniPortals = [...pd.openedMiniPortals || []];
-        Stage7Runtime.worldEventPct = pd.worldEventPct ?? (isPureSlot ? 0 : 45);
+        Stage7Runtime.worldEventPct = pd.worldEventPct ?? (isPureSlot ? 0 : 15);
         Stage7Runtime.ubersSlain = pd.ubersSlain || 0;
         Stage7Runtime.dcloneSlain = pd.dcloneSlain || 0;
+        Stage7Runtime.despairSigils = pd.despairSigils ?? (isPureSlot ? 0 : 1);
+        Stage7Runtime.pinnacleSlain = pd.pinnacleSlain || 0;
         Stage7Runtime.activeSpecialEncounter = null;
         Stage7Runtime.heroAmplifyTicks = 0;
       }
@@ -24210,7 +24721,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         );
         if (!hasGloveBootInSc) {
           for (const uidKey of ["uniq_magefist", "uniq_laying_of_hands", "uniq_dracul", "uniq_gorerider", "uniq_wartraveler", "uniq_sandstorm"]) {
-            const it = createItemFromUnique(uidKey, true, 1);
+            const it = createItemFromUnique2(uidKey, true, 1);
             this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
           }
           changed = true;
@@ -24220,7 +24731,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         );
         if (!hasV28CustomInSc) {
           for (const uidKey of ["uniq_kulle_astrolabe", "uniq_penitent_bloodblade", "uniq_rathma_clockwork", "uniq_titans_revenge", "uniq_phoenix_talon", "uniq_ravenlore_pelt", "uniq_inarius_band"]) {
-            const it = createItemFromUnique(uidKey, true, 1);
+            const it = createItemFromUnique2(uidKey, true, 1);
             this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
           }
           changed = true;
@@ -24233,13 +24744,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const scRealm = "softcore:standard";
       if (!this.realms[scRealm]) this.realms[scRealm] = this.buildFreshRealm("softcore");
       if (!this.slots.some((s) => s.primaryMastery === "holy_crusader")) {
-        const palShield = createItemFromUnique("uniq_hoz", true, 2);
+        const palShield = createItemFromUnique2("uniq_hoz", true, 2);
         const palSword = createSocketedBase("crystal_sword", 4, "normal", false);
         palSword.activeRunewordId = "rw_spirit";
         palSword.socketedRunes = ["rune_07_tal", "rune_10_thul", "rune_09_ort", "rune_11_amn"];
         palSword.displayName = "\u7CBE\u795E (Spirit) [\u6C34\u6676\u5251 \xB7 +35%FCR]";
         palSword.modifiers = [{ stat: "all_skills", value: 2, source: "runeword" }, { stat: "faster_cast_rate", value: 35, source: "runeword" }, { stat: "faster_hit_recovery", value: 55, source: "runeword" }, { stat: "max_mana", value: 108, source: "runeword" }];
-        const palArmor = createItemFromUnique("uniq_vipermagi", true, 1);
+        const palArmor = createItemFromUnique2("uniq_vipermagi", true, 1);
         this.registerLedgerItem(palSword, scRealm, "char:slot_sc_pal4:equipped:weapon");
         this.registerLedgerItem(palShield, scRealm, "char:slot_sc_pal4:equipped:shield");
         this.registerLedgerItem(palArmor, scRealm, "char:slot_sc_pal4:equipped:armor");
@@ -24263,9 +24774,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         added = true;
       }
       if (!this.slots.some((s) => s.primaryMastery === "shadow_assassin")) {
-        const sinClaw = createItemFromUnique("uniq_bartuc", true, 2);
-        const sinArmor = createItemFromUnique("uniq_vipermagi", true, 1);
-        const sinHelm = createItemFromUnique("uniq_griffon", true, 1);
+        const sinClaw = createItemFromUnique2("uniq_bartuc", true, 2);
+        const sinArmor = createItemFromUnique2("uniq_vipermagi", true, 1);
+        const sinHelm = createItemFromUnique2("uniq_griffon", true, 1);
         this.registerLedgerItem(sinClaw, scRealm, "char:slot_sc_sin5:equipped:weapon");
         this.registerLedgerItem(sinArmor, scRealm, "char:slot_sc_sin5:equipped:armor");
         this.registerLedgerItem(sinHelm, scRealm, "char:slot_sc_sin5:equipped:helm");
@@ -24294,23 +24805,23 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         for (const [rk, addCnt] of [["rune_18_ko", 2], ["rune_26_vex", 2], ["rune_21_pul", 2], ["rune_27_ohm", 2], ["rune_28_lo", 2], ["rune_14_dol", 2], ["rune_01_el", 2], ["rune_03_tir", 2], ["rune_05_eth", 2], ["rune_13_shael", 2], ["rune_22_um", 2]]) {
           scR.runes[rk] = (scR.runes[rk] || 0) + addCnt;
         }
-        const arach = createItemFromUnique("uniq_arachnid", true, 1);
-        const bk = createItemFromUnique("uniq_bk_ring", true, 1);
-        const magefist = createItemFromUnique("uniq_magefist", true, 1);
-        const wartrav = createItemFromUnique("uniq_wartraveler", true, 1);
+        const arach = createItemFromUnique2("uniq_arachnid", true, 1);
+        const bk = createItemFromUnique2("uniq_bk_ring", true, 1);
+        const magefist = createItemFromUnique2("uniq_magefist", true, 1);
+        const wartrav = createItemFromUnique2("uniq_wartraveler", true, 1);
         this.registerLedgerItem(arach, scRealm, "char:slot_sc_1:equipped:belt_eq");
         this.registerLedgerItem(bk, scRealm, "char:slot_sc_1:equipped:ring");
         this.registerLedgerItem(magefist, scRealm, "char:slot_sc_1:equipped:gloves");
         this.registerLedgerItem(wartrav, scRealm, "char:slot_sc_1:equipped:boots");
         const showcaseItems = [
-          createItemFromUnique("uniq_laying_of_hands", true, 1),
-          createItemFromUnique("uniq_dracul", true, 1),
-          createItemFromUnique("uniq_gorerider", true, 1),
-          createItemFromUnique("uniq_sandstorm", true, 1),
-          createItemFromUnique("uniq_soj", true, 0),
-          createItemFromUnique("uniq_deaths_fathom", true, 2),
-          createItemFromUnique("uniq_coa", true, 2),
-          createItemFromUnique("uniq_guillaume", true, 1),
+          createItemFromUnique2("uniq_laying_of_hands", true, 1),
+          createItemFromUnique2("uniq_dracul", true, 1),
+          createItemFromUnique2("uniq_gorerider", true, 1),
+          createItemFromUnique2("uniq_sandstorm", true, 1),
+          createItemFromUnique2("uniq_soj", true, 0),
+          createItemFromUnique2("uniq_deaths_fathom", true, 2),
+          createItemFromUnique2("uniq_coa", true, 2),
+          createItemFromUnique2("uniq_guillaume", true, 1),
           createSocketedBase("flail", 4, "normal", false),
           createSocketedBase("phase_blade", 5, "superior", false),
           ...SET_ITEMS.map((si) => createItemFromSet(si.id, true))
@@ -24335,16 +24846,16 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         Object.values(this.itemsLedger).filter((it) => it && it.realm === scRealm && it.quality === "unique" && it.uniqueId).map((it) => it.uniqueId)
       );
       for (const uidNew of ["uniq_deaths_web", "uniq_jade_trap_claw", "uniq_ribcracker_fury", "uniq_azurewrath_sanctuary", "uniq_nightwings_veil"]) {
-        if (!existingScUniqIds.has(uidNew) && UNIQUES.some((u) => u.id === uidNew)) {
-          this.registerLedgerItem(createItemFromUnique(uidNew, true, 2), scRealm, `shared:${scRealm}:stash`);
+        if (!existingScUniqIds.has(uidNew) && UNIQUES2.some((u) => u.id === uidNew)) {
+          this.registerLedgerItem(createItemFromUnique2(uidNew, true, 2), scRealm, `shared:${scRealm}:stash`);
           if (Game.grail && Game.grail.uniques) Game.grail.uniques.add(uidNew);
           added = true;
         }
       }
       if (!this.slots.some((s) => s.primaryMastery === "valkyrie_ranger")) {
-        const wfBow = createItemFromUnique("uniq_windforce", true, 2);
+        const wfBow = createItemFromUnique2("uniq_windforce", true, 2);
         wfBow.locked = true;
-        const razorBelt = createItemFromUnique("uniq_razortail", true, 1);
+        const razorBelt = createItemFromUnique2("uniq_razortail", true, 1);
         const zonArmor = createSocketedBase("archon_plate", 4, "superior", false);
         zonArmor.displayName = "\u521A\u6BC5 (Fortitude) [\u6267\u653F\u5B98\u94E0\u7532]";
         zonArmor.activeRunewordId = "rw_fortitude";
@@ -24355,11 +24866,11 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         );
         finalizeItemDefenseAndDamage(zonArmor);
         const gmbBase = createSocketedBase("grand_matron_bow", 4, "superior", false);
-        const riftQuiv = createItemFromUnique("uniq_rift_quiver", true, 2);
+        const riftQuiv = createItemFromUnique2("uniq_rift_quiver", true, 2);
         this.registerLedgerItem(wfBow, scRealm, "char:slot_sc_zon6:equipped:weapon");
         this.registerLedgerItem(riftQuiv, scRealm, "char:slot_sc_zon6:equipped:shield");
-        const zonGloves = createItemFromUnique("uniq_laying_of_hands", true, 1);
-        const zonBoots = createItemFromUnique("uniq_gorerider", true, 1);
+        const zonGloves = createItemFromUnique2("uniq_laying_of_hands", true, 1);
+        const zonBoots = createItemFromUnique2("uniq_gorerider", true, 1);
         this.registerLedgerItem(razorBelt, scRealm, "char:slot_sc_zon6:equipped:belt_eq");
         this.registerLedgerItem(zonGloves, scRealm, "char:slot_sc_zon6:equipped:gloves");
         this.registerLedgerItem(zonBoots, scRealm, "char:slot_sc_zon6:equipped:boots");
@@ -24385,7 +24896,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         added = true;
       }
       if (!this.slots.some((s) => s.primaryMastery === "primal_druid")) {
-        const jalalHelm = createItemFromUnique("uniq_jalal", true, 2);
+        const jalalHelm = createItemFromUnique2("uniq_jalal", true, 2);
         jalalHelm.locked = true;
         const druHoto = createSocketedBase("flail", 4, "normal", false);
         druHoto.displayName = "\u6A61\u6811\u4E4B\u5FC3 (HOTO) [\u8FDE\u67B7]";
@@ -24395,7 +24906,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           { stat: "faster_cast_rate", value: 40, source: "runeword" },
           { stat: "all_resistances", value: 38, source: "runeword" }
         );
-        const druTotem = createItemFromUnique("uniq_worldtree_reliquary", true, 2);
+        const druTotem = createItemFromUnique2("uniq_worldtree_reliquary", true, 2);
         this.registerLedgerItem(jalalHelm, scRealm, "char:slot_sc_dru7:equipped:helm");
         this.registerLedgerItem(druHoto, scRealm, "char:slot_sc_dru7:equipped:weapon");
         this.registerLedgerItem(druTotem, scRealm, "char:slot_sc_dru7:equipped:shield");
@@ -24420,18 +24931,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
       if (!Object.values(this.itemsLedger).some((it) => it.uniqueId === "uniq_chillstrife_blade")) {
         const gdArmoryShowcase = [
-          createItemFromUnique("uniq_chillstrife_blade", true, 2),
-          createItemFromUnique("uniq_venomlash_talon", true, 2),
-          createItemFromUnique("uniq_oathfire_greatsword", true, 2),
-          createItemFromUnique("uniq_ultos_stormmaul", true, 2),
-          createItemFromUnique("uniq_dagallon_purifier", true, 2),
-          createItemFromUnique("uniq_thornwall_bastion", true, 2),
-          createItemFromUnique("uniq_bloodsigil_codex", true, 2),
-          createItemFromUnique("mi_andariel_venomblade", true, 2),
-          createItemFromUnique("mi_duriel_frostcarapace", true, 2),
-          createItemFromUnique("mi_mephisto_stormpelt", true, 2),
-          createItemFromUnique("mi_diablo_hellfire_xbow", true, 2),
-          createItemFromUnique("mi_baal_void_orb", true, 2),
+          createItemFromUnique2("uniq_chillstrife_blade", true, 2),
+          createItemFromUnique2("uniq_venomlash_talon", true, 2),
+          createItemFromUnique2("uniq_oathfire_greatsword", true, 2),
+          createItemFromUnique2("uniq_ultos_stormmaul", true, 2),
+          createItemFromUnique2("uniq_dagallon_purifier", true, 2),
+          createItemFromUnique2("uniq_thornwall_bastion", true, 2),
+          createItemFromUnique2("uniq_bloodsigil_codex", true, 2),
+          createItemFromUnique2("mi_andariel_venomblade", true, 2),
+          createItemFromUnique2("mi_duriel_frostcarapace", true, 2),
+          createItemFromUnique2("mi_mephisto_stormpelt", true, 2),
+          createItemFromUnique2("mi_diablo_hellfire_xbow", true, 2),
+          createItemFromUnique2("mi_baal_void_orb", true, 2),
           createSocketedBase("primal_thunder_halberd", 4, "superior", false),
           createSocketedBase("purifier_twin_repeater", 3, "superior", false)
         ];
@@ -24447,9 +24958,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
       if (!Object.values(this.itemsLedger).some((it) => it.uniqueId === "uniq_twin_dusk_ring")) {
         const armory2Showcase = [
-          createItemFromUnique("uniq_twin_dusk_ring", true, 2),
-          createItemFromUnique("uniq_doom_repeater", true, 2),
-          createItemFromUnique("uniq_cinder_seer", true, 2),
+          createItemFromUnique2("uniq_twin_dusk_ring", true, 2),
+          createItemFromUnique2("uniq_doom_repeater", true, 2),
+          createItemFromUnique2("uniq_cinder_seer", true, 2),
           createSocketedBase("bladed_quiver", 3, "superior", false),
           createSocketedBase("worldtree_fetish", 3, "superior", false),
           createItemFromSet("set_hunt_bow", true),
@@ -24489,12 +25000,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         added = true;
       }
       if (!Object.values(this.itemsLedger).some((it) => (it.ownerScope || "") === "char:slot_sc_1:equipped:ring_2")) {
-        const secondRing = createItemFromUnique("uniq_soj", true, 1);
+        const secondRing = createItemFromUnique2("uniq_soj", true, 1);
         this.registerLedgerItem(secondRing, scRealm, "char:slot_sc_1:equipped:ring_2");
         added = true;
       }
       if (!Object.values(this.itemsLedger).some((it) => it.uniqueId === "uniq_naj_tele_staff")) {
-        const najStaff = createItemFromUnique("uniq_naj_tele_staff", true, 1);
+        const najStaff = createItemFromUnique2("uniq_naj_tele_staff", true, 1);
         najStaff.curTeleCharges = 69;
         this.registerLedgerItem(najStaff, scRealm, `shared:${scRealm}:stash`);
         added = true;
@@ -24640,7 +25151,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         this.corpsesOnStage = Math.max(0, this.corpsesOnStage - 1);
         StageBridge.horkBeamFrames = 24;
         StageBridge.pops.push({ text: "\u6316\u5C38\u53CC\u62BDTC!", x: 8.1, lane: 1, color: "#fbbf24", ttl: 32 });
-        const horkRuneProb = enemy.isElite || enemy.isBoss ? 0.1 : 0.022;
+        const horkRuneProb = enemy.isElite || enemy.isBoss ? 0.045 : 9e-3;
         if (Math.random() < horkRuneProb) {
           const allowedHorkRunes = RUNES.filter((x) => x.order <= (diffSpecHork.maxRuneOrder || 12));
           const pickedRune = rollWeightedRuneFromPool(allowedHorkRunes);
@@ -24679,7 +25190,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           this.corpsesOnStage = Math.max(0, this.corpsesOnStage - 1);
           StageBridge.horkBeamFrames = 18;
           StageBridge.pops.push({ text: "\u2756\u6218\u65D7\xB7\u526F\u4FEE\u5256\u5C38!", x: 7.9, lane: 0, color: "#fbbf24", ttl: 24 });
-          if (Math.random() < 0.08) {
+          if (Math.random() < 0.03) {
             const allowedSecRunes = RUNES.filter((x) => x.order <= (diffSpecHork.maxRuneOrder || 12));
             const pickedSecRune = rollWeightedRuneFromPool(allowedSecRunes);
             if (pickedSecRune) {
@@ -25277,8 +25788,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
       } else {
         const mkUniqOrRare = (uId, fallbackBaseId, lp = 1) => {
-          if (typeof UNIQUES !== "undefined" && UNIQUES.some((u) => u.id === uId)) {
-            return createItemFromUnique(uId, true, lp);
+          if (typeof UNIQUES2 !== "undefined" && UNIQUES2.some((u) => u.id === uId)) {
+            return createItemFromUnique2(uId, true, lp);
           }
           return createRareItem(fallbackBaseId, 85, true, 4);
         };
@@ -26559,7 +27070,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const sCount = Game.grail.sets ? Game.grail.sets.size : 0;
     const rwCount = Game.grail.runewords.size;
     const rCount = Game.grail.runes.size;
-    const totalPool = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
+    const totalPool = UNIQUES2.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
     const unlockedAll = uCount + sCount + rwCount + rCount;
     const completionPct = Math.min(100, Math.round(unlockedAll / Math.max(1, totalPool) * 100));
     const milestoneTitle = completionPct >= 90 ? "\u{1F451} \u6C38\u6052\u5723\u676F\u51A0\u5195\u5B97\u5E08 (\u226590%)" : completionPct >= 65 ? "\u2726 \u5E87\u62A4\u6240\u5927\u8D24\u8005 (\u226565%)" : completionPct >= 35 ? "\u2756 \u8D6B\u62C9\u8FEA\u59C6\u5B66\u8005 (\u226535%)" : "\u8352\u91CE\u5BFB\u5B9D\u5B66\u5F92";
@@ -26700,7 +27211,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     }
     let gearReqLvl = 1;
     if (item.quality === "unique" && item.uniqueId) {
-      const uDef = UNIQUES.find((u) => u.id === item.uniqueId);
+      const uDef = UNIQUES2.find((u) => u.id === item.uniqueId);
       gearReqLvl = Math.min(76, Math.max(8, Math.round((uDef?.qlvl || base.qlvl || 30) * 0.8)));
     } else if (item.quality === "set" && item.setItemId) {
       const sDef = SET_ITEMS.find((s) => s.id === item.setItemId);
@@ -27844,7 +28355,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
   }
   function getActiveMasteryKey2() {
-    if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
+    if (typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)) {
       const sl = ChronicleRuntime.getActiveSlot();
       if (sl && MASTERY_SKILL_KITS[sl.primaryMastery]) return sl.primaryMastery;
     }
@@ -27954,6 +28465,18 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const cr = typeof ChronicleRuntime !== "undefined" ? ChronicleRuntime : null;
     const hasBloodMagic = Boolean(heroStats && (heroStats.ks_blood_magic || 0) > 0);
     const canPayMana = (cost) => hasBloodMagic || c.hero.mana >= (cost || 0);
+    if (c && c.queuedManualSkill) {
+      const manualKind = c.queuedManualSkill;
+      c.queuedManualSkill = null;
+      const mSk = kit.skills && kit.skills[manualKind];
+      if (mSk) {
+        if (canPayMana(mSk.mana)) {
+          return { kind: manualKind, name: mSk.name, mana: mSk.mana, isManualCast: true };
+        } else if (typeof StageBridge !== "undefined") {
+          StageBridge.pops.push({ text: "\u6CD5\u529B\u4E0D\u8DB3!", x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: "#60a5fa", ttl: 18 });
+        }
+      }
+    }
     for (const g2 of Game.gambits) {
       if (!g2.enabled) continue;
       const sk = kit.skills[g2.kind];
@@ -28042,7 +28565,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if ((item.legendaryPotential || 0) >= 2) return true;
     if (item.isPerfectRoll) return true;
     if (item.quality === "unique") {
-      const uDef = UNIQUES.find((u) => u.id === item.uniqueId);
+      const uDef = UNIQUES2.find((u) => u.id === item.uniqueId);
       if (uDef && (uDef.qlvl || 0) >= 81) return true;
     }
     if (item.quality === "set" && b && (b.qlvl || 0) >= 80) return true;
@@ -28137,8 +28660,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const shortBase = base.name.replace(/\s*\(.*?\)/g, "");
     return `${p}${s} \xB7 ${shortBase}`;
   }
-  function createItemFromUnique(uniqId, identified = true, forceLp = null) {
-    const u = UNIQUES.find((x) => x.id === uniqId);
+  function createItemFromUnique2(uniqId, identified = true, forceLp = null) {
+    const u = UNIQUES2.find((x) => x.id === uniqId);
     const base = BASES[u.baseId];
     let varCount = 0;
     let varRatioSum = 0;
@@ -28860,8 +29383,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     showToast(`\u5DF2\u6D88\u8017 15# Hel \u6D17\u7A7A\u3010${host.displayName}\u3011\u63D2\u69FD\uFF08\u88C5\u5907\u539F\u540D\u4E0E\u56FA\u6709\u8BCD\u7F00\u5B8C\u597D\u4FDD\u7559\uFF09\uFF01`, "info");
   }
   function initStarterLoadout() {
-    Game.equipped.weapon = createItemFromUnique("uniq_oculus", true, 1);
-    Game.equipped.armor = createItemFromUnique("uniq_vipermagi", true, 2);
+    Game.equipped.weapon = createItemFromUnique2("uniq_oculus", true, 1);
+    Game.equipped.armor = createItemFromUnique2("uniq_vipermagi", true, 2);
     Game.equipped.helm = createRareItem("diadem", 88, true, 4);
     const spiritShield = createSocketedBase("monarch", 4, "normal", false);
     Game.drawer.runes.rune_07_tal += 1;
@@ -28885,7 +29408,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     );
     finalizeItemDefenseAndDamage(infinityPolearm);
     Game.equipped.merc_weapon = infinityPolearm;
-    const unidShako = createItemFromUnique("uniq_shako", false, 2);
+    const unidShako = createItemFromUnique2("uniq_shako", false, 2);
     const enigmaBase = createSocketedBase("archon_plate", 3, "superior", false);
     const blankMonarch = createSocketedBase("monarch", 4, "normal", false);
     const trapBlueMonarch = createSocketedBase("monarch", 4, "magic", false);
@@ -29524,8 +30047,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         runesFound++;
       }
       if (Math.random() < 0.045 && Game.stash.length < 150) {
-        const u = UNIQUES[randInt(0, UNIQUES.length - 1)];
-        const it = createItemFromUnique(u.id, false, Math.random() < 0.35 ? randInt(1, 3) : 0);
+        const u = UNIQUES2[randInt(0, UNIQUES2.length - 1)];
+        const it = createItemFromUnique2(u.id, false, Math.random() < 0.35 ? randInt(1, 3) : 0);
         Game.stash.unshift(it);
         Game.grail.uniques.add(u.id);
         uniquesFound++;
@@ -29925,12 +30448,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const maxRuneOrder = sLvl < 36 ? 12 : sLvl < 71 ? 21 : 33;
         const runePool = RUNES.filter((r) => r.order <= maxRuneOrder);
         const maxUniqQlvl = sLvl < 36 ? Math.max(26, sLvl + 14) : sLvl < 71 ? Math.max(58, sLvl + 12) : 99;
-        const uniqPool = UNIQUES.filter((u) => (u.qlvl || 50) <= maxUniqQlvl);
+        const uniqPool = UNIQUES2.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && (u.qlvl || 50) <= maxUniqQlvl);
         let sRunes = 0, sHigh = 0, sUniq = 0, sLp = 0, sWs = 0, sKeys = 0;
         const sDust = Math.max(1, Math.round(waves * 0.48 * ev.horkMult));
         const sShards = Math.max(1, Math.round(waves * 0.16 * ev.horkMult));
         for (let b = 0; b < buckets; b++) {
-          const pRune = Math.min(0.85, 1 - Math.pow(1 - 0.022 * ev.route.runeMult * ev.horkMult, scale));
+          const pRune = Math.min(0.65, 1 - Math.pow(1 - 0.011 * ev.route.runeMult * ev.horkMult, scale));
           if (runePool.length > 0 && Math.random() < pRune) {
             const rPick = rollWeightedRuneFromPool(runePool);
             targetRealm.runes[rPick.id] = (targetRealm.runes[rPick.id] || 0) + 1;
@@ -29942,11 +30465,11 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
               rg.highRunes++;
             }
           }
-          const pUniq = Math.min(0.72, 1 - Math.pow(1 - 0.01 * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
+          const pUniq = Math.min(0.45, 1 - Math.pow(1 - 45e-4 * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
           if (sUniq < 6 && uniqPool.length > 0 && Math.random() < pUniq) {
             const uDef = uniqPool[randInt(0, uniqPool.length - 1)];
             const lp = sLvl >= 50 && Math.random() < 0.22 + ev.route.lpBonus ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
-            const item = createItemFromUnique(uDef.id, false, lp);
+            const item = createItemFromUnique2(uDef.id, false, lp);
             ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
             if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
             sUniq++;
@@ -29958,7 +30481,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           }
           if (!targetRealm.jewels) targetRealm.jewels = {};
           const eligibleSetPool = SET_ITEMS.filter((si) => (si.qlvl || 55) <= maxUniqQlvl);
-          const pSet = Math.min(0.65, 1 - Math.pow(1 - 85e-4 * ev.route.uniqMult * effMfMult, scale));
+          const pSet = Math.min(0.42, 1 - Math.pow(1 - 42e-4 * ev.route.uniqMult * effMfMult, scale));
           if ((rg.sets || 0) < 6 && eligibleSetPool.length > 0 && Math.random() < pSet) {
             const sDef = eligibleSetPool[randInt(0, eligibleSetPool.length - 1)];
             const sItem = createItemFromSet(sDef.id, false);
@@ -29968,12 +30491,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           }
           if (sl.difficulty === "hell" && sLvl >= 78) {
             if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
-            const pJwl = Math.min(0.24, 1 - Math.pow(1 - 36e-4 * ev.route.uniqMult, scale));
+            const pJwl = Math.min(0.12, 1 - Math.pow(1 - 16e-4 * ev.route.uniqMult, scale));
             if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
               const jr = Math.random();
               const ksPool = HORADRIC_JEWELS.filter((j) => j.tier === "keystone");
               const uPool = HORADRIC_JEWELS.filter((j) => j.tier !== "keystone");
-              const rolledOffJwl = jr < 0.65 ? rollProceduralRareJewel() : rollVariableHoradricJewel(sLvl >= 84 && jr >= 0.89 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
+              const rolledOffJwl = jr < 0.84 ? rollProceduralRareJewel() : rollVariableHoradricJewel(sLvl >= 85 && jr >= 0.965 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
               targetRealm.customJewels.unshift(rolledOffJwl);
               rg.jewels = (rg.jewels || 0) + 1;
             }
@@ -29986,7 +30509,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             }
           }
           if (sl.difficulty === "hell" && sLvl >= 75) {
-            const pKey = Math.min(0.24, 1 - Math.pow(1 - ev.route.keyRate * 0.065, scale));
+            const pKey = Math.min(0.14, 1 - Math.pow(1 - ev.route.keyRate * 0.022, scale));
             if (Math.random() < pKey) {
               const kType = ev.route.keyPool === "mixed" ? ["terror", "hate", "destruction"][randInt(0, 2)] : ev.route.keyPool;
               targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;
@@ -32202,6 +32725,36 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
   function drawChronicleStageOverlays(ctx, w, h2, mode) {
     return ChronicleStageOverlayRenderer.drawStageOverlays.call(ChronicleRuntime, ctx, w, h2, mode);
   }
+  function installSafeCanvasGeometryGuard() {
+    if (typeof CanvasRenderingContext2D === "undefined") return;
+    const proto = CanvasRenderingContext2D.prototype;
+    if (proto.__pdSafeGeomGuarded) return;
+    proto.__pdSafeGeomGuarded = true;
+    const origArc = proto.arc;
+    if (typeof origArc === "function") {
+      proto.arc = function(x, y, r, sAngle, eAngle, ccw) {
+        const safeR = Number.isFinite(r) ? Math.max(1e-3, r) : 1e-3;
+        return origArc.call(this, x, y, safeR, sAngle, eAngle, ccw);
+      };
+    }
+    const origEllipse = proto.ellipse;
+    if (typeof origEllipse === "function") {
+      proto.ellipse = function(x, y, rx, ry, rot, sAngle, eAngle, ccw) {
+        const sRx = Number.isFinite(rx) ? Math.max(1e-3, rx) : 1e-3;
+        const sRy = Number.isFinite(ry) ? Math.max(1e-3, ry) : 1e-3;
+        return origEllipse.call(this, x, y, sRx, sRy, rot, sAngle, eAngle, ccw);
+      };
+    }
+    const origRadGrad = proto.createRadialGradient;
+    if (typeof origRadGrad === "function") {
+      proto.createRadialGradient = function(x0, y0, r0, x1, y1, r1) {
+        const sr0 = Number.isFinite(r0) ? Math.max(0, r0) : 0;
+        const sr1 = Number.isFinite(r1) ? Math.max(1e-3, r1) : 1e-3;
+        return origRadGrad.call(this, x0, y0, sr0, x1, y1, sr1);
+      };
+    }
+  }
+  installSafeCanvasGeometryGuard();
   var RealStageBridge = {
     tier: "hd2d_diorama",
     lastTickTimeMs: nowMonotonicMs(),
@@ -32210,6 +32763,15 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     lootBeams: [],
     recentRelicDrops: [],
     breakFlashFrames: 0,
+    _breakFlashPeak: 14,
+    impactShakeFrames: 0,
+    impactShakeAmp: 0,
+    dashGhostFrames: 0,
+    dashDir: 1,
+    triggerImpactShake(frames = 3, amp = 2) {
+      this.impactShakeFrames = Math.max(this.impactShakeFrames || 0, Math.min(8, Math.round(frames)));
+      this.impactShakeAmp = Math.max(this.impactShakeAmp || 0, Math.min(4.2, Number(amp) || 2));
+    },
     lastKnownBrokenIds: /* @__PURE__ */ new Set(),
     frameSeq: 0,
     portalFrames: 0,
@@ -32725,7 +33287,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (u.actBossId === 3 || u.bossId === "uber_mephisto") return "boss_act3_mephisto";
         if (u.actBossId === 4 || u.bossId === "uber_diablo_pandemonium" || u.bossId === "uber_diablo_clone") return "boss_act4_diablo";
         if (u.actBossId === 5 || u.bossId === "uber_baal") return "boss_act5_baal";
-        if (u.bossId === "furnace_of_pain") return "boss_uber_izual";
+        if (u.bossId === "wt3_pinnacle_malthael" || u.bossId === "furnace_of_pain") return "boss_uber_izual";
+        if (u.bossId === "wt3_reaper_guard") return "boss_act3_mephisto";
         if (u.combatRole === "ranged_archer") return "mob_ranged_archer";
         if (u.combatRole === "ranged_caster") return "mob_ranged_caster";
         if (u.combatRole === "hexer_curser") return "mob_hexer_curser";
@@ -33468,7 +34031,9 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * 0.14;
         const eEnergy = e.elapsed < 0 ? 0.12 : Math.max(0.14, Math.min(1, (e.elapsed + alpha) / Math.max(1, e.totalF)));
         const roleColor = e.isBoss ? "#ef4444" : e.isElite ? "#eab308" : e.combatRole === "hexer_curser" ? "#e879f9" : e.combatRole === "ranged_caster" ? "#38bdf8" : e.combatRole === "ranged_archer" ? "#fbbf24" : e.combatRole === "dot_inflictor" ? "#84cc16" : "#a8a096";
-        units.push({ id: e.uid, kind: e.isBoss || e.isElite ? "boss" : "mob", combatRole: e.combatRole || "melee_bruiser", actBossId: e.actBossId || null, bossId: e.bossId || null, isCow: Boolean(e.isCow), isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber), isCursed: (e.lowerResistTicks || 0) > 0, dotColor: (e.poisonDotTicks || 0) > 0 ? "#84cc16" : (e.bleedDotTicks || 0) > 0 ? "#ef4444" : null, lvl: e.lvl || 1, team: "enemy", x: baseX2 + sway + (e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0), lane, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1, phase: e.elapsed + 1 >= e.totalF ? "active" : "idle", prog: eEnergy, color: roleColor, glow: e.isBoss ? "#dc2626" : e.isElite ? "#d97706" : e.combatRole === "hexer_curser" ? "#c084fc" : null, scale: e.isBoss ? 1.34 : e.isElite ? 1.16 : 0.98 });
+        const hitJoltX = (e._hitFlashFrames || 0) > 0 ? 0.065 : 0;
+        const isMalthael = e.bossId === "wt3_pinnacle_malthael";
+        units.push({ id: e.uid, kind: e.isBoss || e.isElite ? "boss" : "mob", combatRole: e.combatRole || "melee_bruiser", actBossId: e.actBossId || null, bossId: e.bossId || null, isCow: Boolean(e.isCow), isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber), isWt3Pinnacle: Boolean(e.isWt3Pinnacle), reaperPhase2: Boolean(e._reaperPhase2Triggered), hitFlashFrames: e._hitFlashFrames || 0, isCursed: (e.lowerResistTicks || 0) > 0, dotColor: (e.poisonDotTicks || 0) > 0 ? "#84cc16" : (e.bleedDotTicks || 0) > 0 ? "#ef4444" : null, lvl: e.lvl || 1, team: "enemy", x: baseX2 + sway + hitJoltX + (e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0), lane, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1, phase: e.elapsed + 1 >= e.totalF ? "active" : "idle", prog: eEnergy, color: isMalthael ? "#22d3ee" : roleColor, glow: isMalthael ? "#06b6d4" : e.isBoss ? "#dc2626" : e.isElite ? "#d97706" : e.combatRole === "hexer_curser" ? "#c084fc" : null, scale: isMalthael ? 1.44 : e.isBoss ? 1.34 : e.isElite ? 1.16 : 0.98 });
       });
       return units;
     },
@@ -35591,7 +36156,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
     },
     // 八方旅人风格 3D 透视旋转双层奥术星环 + 上升辉光光丝
-    drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, radius, rgbStr = "240,192,96", intensity = 1) {
+    drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, rawRadius, rgbStr = "240,192,96", intensity = 1) {
+      const radius = Math.max(2, Number(rawRadius) || 2);
       const rot = this.frameSeq * 0.055;
       for (const target of [sCtx, eCtx]) {
         if (!target) continue;
@@ -35625,7 +36191,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
     },
     // 近战重击渐变收尖金属/烈焰新月刀弧丝带 (HDR Tapered Crescent Blade Ribbon)
-    drawHdrCrescentSlash(sCtx, eCtx, cx, cy, radius, rgbGlow = "255,110,64", dir = 1, tilt = -0.25) {
+    drawHdrCrescentSlash(sCtx, eCtx, cx, cy, rawRadius, rgbGlow = "255,110,64", dir = 1, tilt = -0.25) {
+      const radius = Math.max(3, Number(rawRadius) || 3);
       for (const target of [eCtx, sCtx]) {
         if (!target) continue;
         const isHdr = target === eCtx;
@@ -35648,7 +36215,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       }
     },
     // 飞行投射物 HDR 彗星体积拖尾与辉光弹芯
-    drawHdrCometTrail(sCtx, eCtx, x0, y0, curX, curY, radius, rgbGlow = "255,140,56") {
+    drawHdrCometTrail(sCtx, eCtx, x0, y0, curX, curY, rawRadius, rgbGlow = "255,140,56") {
+      const radius = Math.max(1.2, Number(rawRadius) || 1.2);
       const ang = Math.atan2(curY - y0, curX - x0);
       const tailLen = Math.min(86, Math.max(24, Math.hypot(curX - x0, curY - y0) * 0.52));
       const tx = curX - Math.cos(ang) * tailLen;
@@ -35779,8 +36347,20 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           spawnImpactSparks(hitX, hitY, t0Anc.footY, 12, "#7dd3fc");
           return;
         }
+        const heroStVfx = typeof getHeroAggregatedStats === "function" ? getHeroAggregatedStats() : null;
+        const hasPrimal2H = Boolean(heroStVfx && (heroStVfx.proc_primal_strike_pct || 0) > 0 && !(Game.equipped && Game.equipped.shield));
+        const hasRataThorns = Boolean(heroStVfx && (heroStVfx.rata_flat_damage || 0) > 0);
+        if (hasPrimal2H && (sk === "chain_light" || sk === "light_bolt")) {
+          this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, 8, hitX, t0Anc.footY - 2, "56,189,248", "#fef08a", 2, 1.05);
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, hitX, t0Anc.footY, 36 + Math.round(travelT * 18), "56,189,248", 1.15);
+          enemies.slice(1, 4).forEach((en) => {
+            const ea = this.getUnitAnchors(en, projPt, false);
+            this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, ea.sx, ea.chestY, "56,189,248", "#ffffff", 0, 0.85);
+          });
+          if (isNewImpact) this.triggerImpactShake(3, 2.2);
+        }
         if (mKey === "holy_crusader" && doc === "B" && sk === "light_bolt") {
-          const ringR = 14 + travelT * 24;
+          const ringR = Math.max(4, 14 + travelT * 24);
           for (const c of [sCtx, eCtx]) {
             if (!c) continue;
             c.save();
@@ -35789,16 +36369,37 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             c.beginPath();
             c.arc(hitX, hitY, ringR, 0, Math.PI * 2);
             c.stroke();
+            c.beginPath();
+            c.moveTo(hitX - ringR * 0.85, hitY);
+            c.lineTo(hitX + ringR * 0.85, hitY);
+            c.moveTo(hitX, hitY - ringR * 0.95);
+            c.lineTo(hitX, hitY + ringR * 0.95);
+            c.stroke();
             c.restore();
           }
-          spawnImpactSparks(hitX, hitY, t0Anc.footY, 10, "#fde047");
+          if (hasRataThorns) {
+            for (let spk = 0; spk < 6; spk++) {
+              const sa = spk * Math.PI / 3 + travelT * 0.4;
+              this.drawHdrCometTrail(sCtx, eCtx, hitX, hitY, hitX + Math.cos(sa) * (16 + travelT * 26), hitY + Math.sin(sa) * (12 + travelT * 18), 4.2, "251,191,36");
+            }
+            if (isNewImpact) this.triggerImpactShake(3, 2);
+          }
+          spawnImpactSparks(hitX, hitY, t0Anc.footY, 12, "#fde047");
           return;
         }
         if (mKey === "primal_druid" && doc === "B") {
           if (sk === "chain_light") {
+            const hasWolfLight = Boolean(heroStVfx && ((heroStVfx.mi_meph_wolf_lightning || 0) > 0 || hasPrimal2H));
+            const clawRgb = hasWolfLight ? "56,189,248" : "94,234,138";
             for (let cl = -1; cl <= 2; cl++) {
               const oy = cl * 7;
-              this.drawHdrCometTrail(sCtx, eCtx, hitX - 22, hitY - 16 + oy, hitX + 18, hitY + 14 + oy, 4.5, "94,234,138");
+              this.drawHdrCometTrail(sCtx, eCtx, hitX - 22, hitY - 16 + oy, hitX + 18, hitY + 14 + oy, 4.8, clawRgb);
+            }
+            if (hasWolfLight) {
+              enemies.slice(1, 4).forEach((en) => {
+                const ea = this.getUnitAnchors(en, projPt, false);
+                this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, ea.sx, ea.chestY, "56,189,248", "#e0f2fe", 0, 0.8);
+              });
             }
           } else {
             this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(38 * t0Anc.sc), "245,180,76", 1, 1.25);
@@ -35814,8 +36415,13 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         }
         if (mKey === "zealot_penitent" && doc === "A" && sk === "chain_light") {
           const midX = Math.round((hAnc.sx + hitX) * 0.5);
-          this.drawHdrBoostRunicCircle(sCtx, eCtx, midX, t0Anc.footY - 8, Math.round(38 * t0Anc.sc), "251,146,60", 1.05);
-          this.drawHdrBoostRunicCircle(sCtx, eCtx, midX, hitY - 4, Math.round(32 * t0Anc.sc), "253,224,71", 0.92);
+          const wwPrimaryRgb = convRgb ? rgbStr : "251,146,60";
+          const wwCoreRgb = convRgb ? `${Math.min(255, cr + 55)},${Math.min(255, cg + 45)},${Math.min(255, cb + 55)}` : "253,224,71";
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, midX, t0Anc.footY - 8, Math.round(42 * t0Anc.sc), wwPrimaryRgb, 1.12);
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, midX, hitY - 4, Math.round(34 * t0Anc.sc), wwCoreRgb, 0.98);
+          const spinA = this.frameSeq * 0.42;
+          this.drawHdrCrescentSlash(sCtx, eCtx, midX, hitY, Math.round(40 * t0Anc.sc), wwPrimaryRgb, 1, spinA);
+          this.drawHdrCrescentSlash(sCtx, eCtx, midX, hitY - 4, Math.round(34 * t0Anc.sc), wwCoreRgb, -1, -spinA);
         } else if (mKey === "zealot_penitent" && doc === "B") {
           this.drawHdrCometTrail(sCtx, eCtx, hitX, t0Anc.footY + 2, hitX, t0Anc.headTopY - 8, 12, "244,63,94");
         } else if (mKey === "holy_crusader" && doc === "B" && sk === "chain_light") {
@@ -35829,11 +36435,27 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (sk === "chain_light" || sk === "static_field" || mKey === "shadow_assassin" || heroDualNow) {
           this.drawHdrCrescentSlash(sCtx, eCtx, hitX + 4, hitY - 2, Math.round(32 * t0Anc.sc), "255,236,195", 1, -tiltA + 0.35);
         }
-        if (mKey === "shadow_assassin" && (sk === "chain_light" || sk === "static_field")) {
-          enemies.slice(1, 3).forEach((en) => {
-            const ea = this.getUnitAnchors(en, projPt, false);
-            this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, ea.sx, ea.chestY, "96,205,255", "#ffffff", 1);
-          });
+        if (mKey === "shadow_assassin") {
+          const orbs = Math.min(3, Math.max(0, (typeof ChronicleRuntime !== "undefined" ? ChronicleRuntime.martialCharges : 0) || 1));
+          const orbColors = ["251,146,60", "56,189,248", "168,85,247"];
+          for (let oi = 0; oi < orbs; oi++) {
+            const oa = this.frameSeq * 0.22 + oi * Math.PI * 2 / 3;
+            const ox = hAnc.sx + Math.cos(oa) * 20;
+            const oy = hAnc.chestY + Math.sin(oa) * 9;
+            this.drawHdrCometTrail(sCtx, eCtx, ox - 3, oy, ox, oy, 3.8, orbColors[oi]);
+          }
+          if (sk === "static_field") {
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, hitX, t0Anc.footY, 42, "249,115,22", 1.12);
+            this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(42 * t0Anc.sc), "56,189,248", 1, -0.65);
+            this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(42 * t0Anc.sc), "249,115,22", 1, 0.65);
+            if (isNewImpact) this.triggerImpactShake(3, 2.1);
+          }
+          if (sk === "chain_light" || sk === "static_field") {
+            enemies.slice(1, 3).forEach((en) => {
+              const ea = this.getUnitAnchors(en, projPt, false);
+              this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, ea.sx, ea.chestY, "96,205,255", "#ffffff", 1);
+            });
+          }
         }
         spawnImpactSparks(hitX, hitY, t0Anc.footY, 12);
         return;
@@ -35948,13 +36570,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             sCtx.save();
             sCtx.fillStyle = "#07030c";
             sCtx.beginPath();
-            sCtx.arc(cxNova, cyNova, 14 * (1 - travelT * 0.35), 0, Math.PI * 2);
+            sCtx.arc(cxNova, cyNova, Math.max(2, 14 * (1 - travelT * 0.35)), 0, Math.PI * 2);
             sCtx.fill();
             sCtx.strokeStyle = "rgba(251, 146, 60, 0.95)";
             sCtx.lineWidth = 2.2;
             sCtx.stroke();
             sCtx.restore();
             this.addDynamicLight(cxNova, cyNova, 118, 249, 115, 22, 1.35);
+            if (isNewImpact) this.triggerImpactShake(4, 2.5);
             spawnImpactSparks(cxNova, cyNova, t0Anc.footY, 16, "#fb923c");
           } else if (sk === "chain_light") {
             const cxHole = t0Anc.sx + 14;
@@ -35994,10 +36617,12 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 96, 56, 189, 248, 1.18);
             spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, "#7dd3fc");
           } else if (sk === "light_bolt") {
-            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, t0Anc.sx, t0Anc.chestY, 8.8, "56,189,248");
-            this.drawHdrPlasmaBolt(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, t0Anc.sx, t0Anc.chestY, "56,189,248", "#f0f9ff", 0, 0.86);
-            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, 18 + Math.round(travelT * 10), "56,189,248", 0.95);
-            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 84, 56, 189, 248, 1.08);
+            const focusStacks = Math.min(5, Math.max(1, Game.combat && Game.combat.arcanistFocusStacks || 1));
+            const beamW = 8.4 + focusStacks * 1.15;
+            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, t0Anc.sx, t0Anc.chestY, beamW, focusStacks >= 4 ? "125,211,252" : "56,189,248");
+            this.drawHdrPlasmaBolt(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, t0Anc.sx, t0Anc.chestY, "56,189,248", "#f0f9ff", focusStacks >= 4 ? 1 : 0, 0.88);
+            this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.chestY, 16 + focusStacks * 3 + Math.round(travelT * 10), "56,189,248", 0.98);
+            this.addDynamicLight(t0Anc.sx, t0Anc.chestY, 84 + focusStacks * 4, 56, 189, 248, 1.1);
             spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, "#7dd3fc");
           } else {
             const farAnc = this.getUnitAnchors(enemies[Math.min(enemies.length - 1, 2)], projPt, false);
@@ -36106,20 +36731,44 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 10, "#fde047");
           }
         } else if (sk === "chain_light") {
+          const offIdRng = Game.equipped?.shield?.baseId || "";
+          const isDualXbow = offIdRng === "inquisitor_hand_xbow" || offIdRng === "purifier_repeating_xbow";
           let centerAx = t0Anc.sx, centerAy = t0Anc.chestY;
-          for (let f = -2; f <= 2; f++) {
-            const dstX = t0Anc.sx + 54;
-            const dstY = t0Anc.chestY + f * 18;
-            const ax = hAnc.muzzleX + (dstX - hAnc.muzzleX) * travelT;
-            const ay = hAnc.muzzleY + (dstY - hAnc.muzzleY) * travelT;
-            if (f === 0) {
-              centerAx = ax;
-              centerAy = ay;
+          if (isDualXbow) {
+            for (let f = -2; f <= 2; f++) {
+              const dstX = t0Anc.sx + 56;
+              const dstY = t0Anc.chestY + f * 14;
+              const ax = hAnc.muzzleX + (dstX - hAnc.muzzleX) * travelT;
+              const ay = hAnc.muzzleY + (f % 2 === 0 ? -3 : 4) + (dstY - hAnc.muzzleY) * travelT;
+              if (f === 0) {
+                centerAx = ax;
+                centerAy = ay;
+              }
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, ax, ay, 6.2, f % 2 === 0 ? "251,113,36" : "56,189,248");
             }
-            this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, ax, ay, 5.8, "253,210,68");
+            if (travelT >= 0.45) {
+              this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, 28, "251,146,60", 1.02);
+            }
+            this.addDynamicLight(centerAx, centerAy, 88, 251, 146, 60, 1.06);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 12, "#fb923c");
+          } else {
+            if (travelT <= 0.35) {
+              this.drawHdrBoostRunicCircle(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, 15, "253,224,71", 0.72);
+            }
+            for (let f = -2; f <= 2; f++) {
+              const dstX = t0Anc.sx + 54;
+              const dstY = t0Anc.chestY + f * 18;
+              const ax = hAnc.muzzleX + (dstX - hAnc.muzzleX) * travelT;
+              const ay = hAnc.muzzleY + (dstY - hAnc.muzzleY) * travelT;
+              if (f === 0) {
+                centerAx = ax;
+                centerAy = ay;
+              }
+              this.drawHdrCometTrail(sCtx, eCtx, hAnc.muzzleX, hAnc.muzzleY, ax, ay, 5.8, "253,210,68");
+            }
+            this.addDynamicLight(centerAx, centerAy, 82, 251, 191, 36, 0.98);
+            spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 9, "#fde047");
           }
-          this.addDynamicLight(centerAx, centerAy, 82, 251, 191, 36, 0.98);
-          spawnImpactSparks(t0Anc.sx, t0Anc.chestY, t0Anc.footY, 9, "#fde047");
         } else {
           const ax = hAnc.muzzleX + (t0Anc.sx + 16 - hAnc.muzzleX) * travelT;
           const ay = hAnc.muzzleY + (t0Anc.chestY - hAnc.muzzleY) * travelT;
@@ -36331,10 +36980,27 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         sCtx.restore();
       }
       sCtx.save();
-      if (isColossalBoss) {
+      if (u.bossId === "wt3_pinnacle_malthael") {
+        const reaperR = Math.max(42, drawW * 0.58);
+        const wingRgb = u.reaperPhase2 ? "34,211,238" : "129,140,248";
+        this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, reaperR, wingRgb, u.reaperPhase2 ? 1.32 : 1.08);
+        for (const side of [-1, 1]) {
+          for (let wf = 0; wf < 3; wf++) {
+            const wy0 = footY - drawH * (0.62 + wf * 0.08);
+            const wx1 = cx + side * (drawW * (0.52 + wf * 0.16) + Math.sin(this.frameSeq * 0.14 + wf) * 5);
+            const wy1 = wy0 - 18 - wf * 9;
+            this.drawHdrCometTrail(sCtx, eCtx, cx + side * 6, wy0, wx1, wy1, u.reaperPhase2 ? 5.2 : 4, wingRgb);
+          }
+        }
+        this.addDynamicLight(cx, footY - 36, 165, 34, 211, 238, u.reaperPhase2 ? 1.35 : 1.15);
+      } else if (isColossalBoss) {
         const dreadR = Math.max(34, drawW * 0.5);
         this.drawHdrBoostRunicCircle(sCtx, eCtx, cx, footY, dreadR * 0.85, "215,38,48", 0.95);
         this.addDynamicLight(cx, footY - 24, 150, 220, 38, 48, 1.15);
+      }
+      if (u.id === "sorc" && (this.dashGhostFrames || 0) > 0) {
+        const gOff = (this.dashDir || 1) * -22;
+        this.drawHdrCometTrail(sCtx, eCtx, cx + gOff * 1.4, footY - drawH * 0.52, cx, footY - drawH * 0.52, 11, (this.dashDir || 1) > 0 ? "251,146,60" : "56,189,248");
       }
       const aoG = sCtx.createRadialGradient(cx, footY, 1, cx, footY, Math.max(14, drawW * 0.34));
       aoG.addColorStop(0, "rgba(2, 3, 5, 0.82)");
@@ -36399,8 +37065,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         uCtx.restore();
         uCtx.save();
         uCtx.globalCompositeOperation = "source-atop";
-        if (u.phase === "hit_stun") {
-          uCtx.fillStyle = "rgba(255, 244, 222, 0.56)";
+        if (u.phase === "hit_stun" || (u.hitFlashFrames || 0) > 0) {
+          uCtx.fillStyle = (u.hitFlashFrames || 0) > 0 ? "rgba(255, 248, 225, 0.42)" : "rgba(255, 244, 222, 0.56)";
           uCtx.fillRect(dirtyX, dirtyY, dirtyW, dirtyH);
         } else {
           const sideG = uCtx.createLinearGradient(ox - lightDirX * drawW * 0.55, oy - drawH * 0.5, ox + lightDirX * drawW * 0.55, oy - drawH * 0.5);
@@ -36514,15 +37180,36 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       this.drawRuinedCathedralBackdrop(sCtx, w, h2, 0);
       this.seedActEnvironmentLights(w, h2, eCtx, 0);
       const projPt = (x, lane) => this.projectStagePoint(w, h2, x, lane, false);
+      let camShakeX = 0, camShakeY = 0;
+      if ((this.impactShakeFrames || 0) > 0) {
+        const sAmp = (this.impactShakeAmp || 2) * (this.impactShakeFrames / 5);
+        camShakeX = Math.round((this.frameSeq % 2 === 0 ? 1 : -1) * sAmp);
+        camShakeY = Math.round((this.frameSeq % 3 === 0 ? -0.6 : 0.6) * sAmp);
+        this.impactShakeFrames -= 1;
+        if (this.impactShakeFrames <= 0) this.impactShakeAmp = 0;
+      }
+      if ((this.dashGhostFrames || 0) > 0) this.dashGhostFrames -= 1;
+      if (camShakeX !== 0 || camShakeY !== 0) {
+        sCtx.save();
+        sCtx.translate(camShakeX, camShakeY);
+        if (eCtx) {
+          eCtx.save();
+          eCtx.translate(camShakeX, camShakeY);
+        }
+      }
       if (this.breakFlashFrames > 0) {
+        if (!this._breakFlashPeak || this.breakFlashFrames > this._breakFlashPeak) {
+          this._breakFlashPeak = Math.max(14, this.breakFlashFrames);
+        }
         const bp = this.lastBrokenEnemyPos || { x: 7.5, lane: 1 };
         const bPt = projPt(bp.x, bp.lane);
-        const progB = 1 - this.breakFlashFrames / 14;
-        const rB = 16 + progB * 34;
+        const progB = Math.max(0, Math.min(1, 1 - this.breakFlashFrames / Math.max(14, this._breakFlashPeak)));
+        const rB = Math.max(2, 16 + progB * 34);
+        const alphaB = Math.max(0.04, Math.min(0.92, (1 - progB) * 0.85));
         for (const c of [sCtx, eCtx]) {
           if (!c) continue;
           c.save();
-          c.strokeStyle = `rgba(232, 121, 249, ${(1 - progB) * 0.85})`;
+          c.strokeStyle = `rgba(232, 121, 249, ${alphaB})`;
           c.lineWidth = c === eCtx ? 3.2 : 1.8;
           c.beginPath();
           c.arc(bPt.sx, bPt.sy - 42, rB, 0, Math.PI * 2);
@@ -36530,6 +37217,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           c.restore();
         }
         this.breakFlashFrames -= 1;
+        if (this.breakFlashFrames <= 0) this._breakFlashPeak = 14;
       }
       this.lootBeams.forEach((b) => {
         const pb = projPt(b.x, b.lane);
@@ -36585,6 +37273,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       this.drawBurstFxLayer(sCtx, projPt, false, true);
       if (eCtx) this.drawBurstFxLayer(eCtx, projPt, false, false);
       this.updateAndDrawHd2dParticles(sCtx, eCtx, w, h2);
+      if (camShakeX !== 0 || camShakeY !== 0) {
+        sCtx.restore();
+        if (eCtx) eCtx.restore();
+      }
       this.drawCultArchitecturalOverlay(sCtx, w, h2, 0, false);
       if (sCtx !== ctx && eCtx) {
         this.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h2);
@@ -36796,7 +37488,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     renderSetInspectorBlock: () => renderSetInspectorBlock,
     renderWorkshopView: () => renderWorkshopView,
     restartLoopTimer: () => restartLoopTimer,
-    showToast: () => showToast3,
+    showToast: () => showToast2,
     subscribeSimSnapshot: () => subscribeSimSnapshot,
     switchMainTab: () => switchMainTab4,
     syncLootFilterControlsUI: () => syncLootFilterControlsUI2,
@@ -36901,7 +37593,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
 
   // src/ui-shell/components/BattleExpeditionView.tsx
   function BattleExpeditionView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-battle", className: "space-y-3" }, /* @__PURE__ */ h("div", { id: "fallenHcBanner", className: "hidden rounded-xl p-3.5 bg-red-950/80 border-2 border-red-600/80 text-red-100 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "gothic-title text-sm font-bold text-red-200" }, "\u82F1\u7075\u6BBF\u5C01\u5B58\u6863\u6848 \xB7 \u4E13\u5BB6\u7EA7\u5948\u975E\u5929\u5DF2\u5149\u8363\u9668\u843D\uFF08\u53EA\u8BFB\u7EAA\u5FF5\u6001\uFF09"), /* @__PURE__ */ h("p", { id: "fallenHcEpitaphText", className: "text-xs text-red-300 mt-0.5" })), /* @__PURE__ */ h("button", { id: "btnCreateSuccessorHc", type: "button", className: "px-3 py-1.5 rounded text-xs font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50" }, "\u521B\u5EFA\u65B0\u89D2\u8272\u7EE7\u627F\u4E13\u5BB6\u516C\u5171\u7BB1\u9057\u7269")), /* @__PURE__ */ h("div", { id: "visualStageWrapper", className: "d2-card p-3 space-y-2" }, /* @__PURE__ */ h("div", { id: "graphicalStageCanvasBlock", className: "space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 text-xs" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { id: "stageTierBadge", className: "px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num", title: "\u6309\u5FEB\u6377\u952E G \u53EF\u5207\u6362 HD-2D / FC 8-Bit / \u7EAF\u6587\u5B57" }, "HD-2D \u5267\u573A"), /* @__PURE__ */ h("span", { id: "stageMasteryKitBadge", className: "px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num" }, "\u82CD\u7A79\u53F8\u796D"), /* @__PURE__ */ h("span", { id: "narrativeChapterBadge", className: "gothic-title text-[11px] px-2 py-0.5 bg-[#201810] border border-[#5e492f] text-[#dec79e]" }, "\u5E8F\u7AE0 \xB7 \u7F57\u683C\u8425\u5730")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnToggleHd2dSpriteStyle", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]", title: "\u5207\u6362\u300C\u6697\u9ED1\u51B7\u94C1\u5199\u5B9E\u7ACB\u7ED8\u300D\u4E0E\u300C\u516B\u65B9\u9AD8\u7CBE\u50CF\u7D20\u7ACB\u7ED8\u300D" }, "\u2694 \u5199\u5B9E\u7ACB\u7ED8"), /* @__PURE__ */ h("button", { id: "btnToggleCultGrade", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]", title: "\u5207\u6362 ACES \u51B7\u94C1\u6697\u8C03\u4E0E\u4F59\u70EC\u539F\u8272" }, "\u{1F3A8} \u51B7\u94C1\u8272\u8C03"), /* @__PURE__ */ h("button", { id: "btnPreviewLootBeams", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]", title: "\u8BD5\u6F14\u6697\u91D1/\u7EFF\u88C5/\u9AD8\u53F7\u7B26\u6587\u901A\u5929\u5149\u67F1" }, "\u2726 \u5149\u67F1"), /* @__PURE__ */ h("span", { id: "stageTelemetry", className: "hidden sm:inline text-[11px] mono-num text-[#8f7c5e]" }, "60fps"))), /* @__PURE__ */ h("div", { className: "w-full overflow-hidden border border-[#2b241d] bg-[#070605]" }, /* @__PURE__ */ h("canvas", { id: "stageRenderCanvas", className: "w-full h-64 sm:h-72 block" }))), /* @__PURE__ */ h("div", { id: "narrativeStageBanner", className: "hidden px-2.5 py-1 bg-[#14110e] border border-[#3a2e20] text-[11px] text-[#c7b79e] flex items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { id: "narrativeTypewriterText", className: "truncate" }, "\u7BDD\u706B\u4F59\u70EC\u5728\u6B8B\u57A3\u95F4\u6447\u66F3\u3002"), /* @__PURE__ */ h("span", { id: "activeThemePillBadge", className: "text-[10px] mono-num text-[#9e8a6b] shrink-0" }, "HD-2D")), /* @__PURE__ */ h("div", { id: "stageRecentDropsBar", className: "hidden flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] mono-num text-[#8e8373]" }), /* @__PURE__ */ h("div", { id: "compactBattleHudStrip", className: "pt-1.5 border-t border-[#26201a] flex flex-wrap items-center justify-between gap-2 text-xs mono-num" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2.5 min-w-0" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5", title: "\u5148\u9A71\u5F53\u524D\u751F\u547D\u503C" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#c9b79c]" }, "\u8840"), /* @__PURE__ */ h("div", { className: "w-16 sm:w-20 h-2 rounded bg-stone-950 border border-stone-800 overflow-hidden" }, /* @__PURE__ */ h("div", { id: "compactHeroHpBar", className: "h-full bg-red-700 transition-all", style: "width:100%" })), /* @__PURE__ */ h("span", { id: "compactHeroHpText", className: "text-[11px] text-red-200" }, "100%")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5", title: "\u5148\u9A71\u5F53\u524D\u6CD5\u529B\u503C" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#9cb3c9]" }, "\u84DD"), /* @__PURE__ */ h("div", { className: "w-12 sm:w-16 h-2 rounded bg-stone-950 border border-stone-800 overflow-hidden" }, /* @__PURE__ */ h("div", { id: "compactHeroMpBar", className: "h-full bg-sky-700 transition-all", style: "width:100%" })), /* @__PURE__ */ h("span", { id: "compactHeroMpText", className: "text-[11px] text-sky-200" }, "100%")), /* @__PURE__ */ h("button", { id: "compactMercHpPill", type: "button", className: "text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer", title: "\u70B9\u51FB\u5C55\u5F00/\u6536\u8D77\u5951\u7EA6\u4F63\u5175\u5FEB\u6377\u5207\u6362\u3001\u5149\u73AF\u59FF\u6001\u4E0E\u7A7F\u6234\u88C5\u5907\u9762\u677F" }, "\u{1F6E1} \u968F\u4ECE 100% \u25BE"), /* @__PURE__ */ h("span", { id: "dpsReadout", className: "text-[11px] px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300" }, "DPS: 0"), /* @__PURE__ */ h("span", { id: "compactWaveSummary", className: "text-[11px] text-[#b5a793] truncate max-w-[180px] sm:max-w-[240px]" }, "\u5F85\u547D")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1" }, /* @__PURE__ */ h("button", { id: "btnDrinkRejuv", type: "button", className: "px-2 py-1 rounded bg-purple-950/70 hover:bg-purple-900/80 border border-purple-600/50 text-purple-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 1\uFF1A\u996E\u7528\u5927\u7D2B\u77AC\u56DE\u6EE1\u8840\u84DD" }, "\u7D2B\xD7", /* @__PURE__ */ h("span", { id: "potCountRejuv" }, "4")), /* @__PURE__ */ h("button", { id: "btnDrinkHeal", type: "button", className: "px-2 py-1 rounded bg-red-950/70 hover:bg-red-900/80 border border-red-700/50 text-red-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 2\uFF1A\u996E\u7528\u8D85\u7EA2\u6062\u590D\u751F\u547D" }, "\u7EA2\xD7", /* @__PURE__ */ h("span", { id: "potCountHeal" }, "4")), /* @__PURE__ */ h("button", { id: "btnDrinkMana", type: "button", className: "px-2 py-1 rounded bg-blue-950/70 hover:bg-blue-900/80 border border-blue-700/50 text-blue-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 3\uFF1A\u996E\u7528\u8D85\u84DD\u6062\u590D\u6CD5\u529B" }, "\u84DD\xD7", /* @__PURE__ */ h("span", { id: "potCountMana" }, "4")), /* @__PURE__ */ h("button", { id: "btnFeedMerc", type: "button", className: "px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 4\uFF1A\u7ED9\u5951\u7EA6\u968F\u4ECE\u5582\u836F" }, "\u5582\u4F63\u5175"), /* @__PURE__ */ h("button", { id: "btnRefillBelt", type: "button", className: "px-1.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-amber-300", title: "\u8865\u6EE1\u8170\u5E26\u836F\u6C34" }, "\u8865\u836F"), /* @__PURE__ */ h("button", { id: "btnQuickToggleLootFilter", type: "button", className: "px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/60 text-[11px] text-emerald-200 transition", title: "\u81EA\u52A8\u5206\u89E3\u52A3\u8D28\u767D\u677F\u4E0E\u666E\u901A\u84DD\u88C5\u4E3A\u91D1\u5E01\u7C89\u5C18\uFF08\u81EA\u52A8\u4FDD\u62A4\u591A\u5B54\u5E95\u6750\u3001\u65E0\u5F62/\u8D85\u5F3A\u4E0E\u9EC4\u7EFF\u6697\u91D1\uFF09" }, "\u{1F9F9}\u79D2\u62C6:\u5F00"), /* @__PURE__ */ h("button", { id: "btnToggleBattleDetailsDrawer", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-[#d6be96]", title: "\u5C55\u5F00/\u6536\u8D77\u5E27\u52A8\u4F5C\u9762\u677F\u3001\u602A\u7269\u6297\u6027\u8BCD\u7F00\u660E\u7EC6\u4E0E\u6218\u6597\u6389\u843D\u65E5\u5FD7" }, "\u8BE6\u5355\u4E0E\u65E5\u5FD7 \u25BE"))), /* @__PURE__ */ h("div", { id: "compactMercQuickDrawer", className: "hidden pt-2 border-t border-[#2b241c] text-xs mono-num" })), /* @__PURE__ */ h("div", { id: "battleDetailsDrawer", className: "hidden grid grid-cols-1 lg:grid-cols-12 gap-3" }, /* @__PURE__ */ h("div", { className: "lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3" }, /* @__PURE__ */ h("div", { className: "space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-stone-800 pb-1.5" }, /* @__PURE__ */ h("span", { id: "friendlyPanelHeaderTitle", className: "gothic-title text-xs font-bold text-amber-200" }, "\u5148\u9A71\u4E0E\u968F\u4ECE\u5E27\u7EA7\u72B6\u6001"), /* @__PURE__ */ h("span", { id: "tickCounterBadge", className: "text-[11px] mono-num text-stone-400" }, "Tick #0 (0.0s)")), /* @__PURE__ */ h("div", { id: "heroBattleCard", className: "p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2" }), /* @__PURE__ */ h("div", { id: "mercBattleCard", className: "p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2" }))), /* @__PURE__ */ h("div", { className: "lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-1.5 mb-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("h3", { id: "currentZoneTitle", className: "gothic-title text-xs font-bold text-amber-200" }, "\u5F53\u524D\u533A\u57DF"), /* @__PURE__ */ h("p", { id: "currentZoneMod", className: "text-[11px] text-[#a59884]" }))), /* @__PURE__ */ h("div", { id: "enemiesContainer", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 mb-1.5" }, /* @__PURE__ */ h("span", { className: "text-xs font-semibold text-stone-300" }, "\u6218\u6597\u4E0E\u9AD8\u4EF7\u503C\u6389\u843D\u65E5\u5FD7"), /* @__PURE__ */ h("button", { id: "btnClearLog", type: "button", className: "text-[11px] text-stone-400 hover:text-stone-200" }, "\u6E05\u7A7A\u65E5\u5FD7")), /* @__PURE__ */ h("div", { id: "combatLogList", className: "h-40 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num" })))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("div", { id: "battleTrackModeBar", className: "inline-flex rounded overflow-hidden border border-[#5a462c] bg-[#120f0c] text-xs" }, /* @__PURE__ */ h("button", { type: "button", id: "btnTrackModeExpedition", "data-track-mode": "expedition", className: "px-2.5 py-1 font-semibold bg-amber-900/80 text-amber-100 transition", title: "15\u5C42\u968F\u673A\u5206\u652F\u63A8\u8FDB\uFF1A\u6BCF\u6DF1\u51651\u5C42\u4EAB +6% MF \u4E0E +2.5% \u7ECF\u9A8C\u91D1\u5E01\u8FDE\u65A9\u52A0\u6210\uFF0C\u51FB\u8D25\u6BCF\u5E55\u5B88\u5173\u9B54\u795E\u6C38\u4E45\u70B9\u4EAE\u5BF9\u5E94\u5E55\u53E4\u8DEF\u70B9" }, "\u{1F5FA} \u6DF1\u6E0A\u8FDC\u5F81"), /* @__PURE__ */ h("button", { type: "button", id: "btnTrackModeWaypoint", "data-track-mode": "waypoint", className: "px-2.5 py-1 font-semibold text-stone-300 hover:text-amber-200 transition", title: "\u76F4\u63A5\u4F20\u9001\u81F3\u5DF2\u901A\u5173\u7AE0\u8282\u7684\u6807\u5FD7\u6027\u5237\u5B9D\u5730\u6807\uFF08\u5973\u4F2F\u7235/\u5B89\u59D0/\u52B3\u6A21/\u8D85\u5E02/\u5DF4\u5C14\uFF09\uFF0C\u65E0\u9650\u5FAA\u73AF\u5237\u5B9D\u4E14\u4EAB 100% \u5B89\u5168\u968F\u65F6\u5165\u5E93" }, "\u2726 \u53E4\u8DEF\u70B9\u76F4\u4F20 ", /* @__PURE__ */ h("span", { id: "waypointUnlockCountBadge", className: "mono-num text-[10px] text-[#cbb474]" }, "(0/5\u5E55)"))), /* @__PURE__ */ h("span", { id: "dagRealmBadge", className: "text-[11px] px-2 py-0.5 font-semibold mono-num bg-[#1a2018] border border-[#3d5238] text-[#a5c89e]" }, "SC"), /* @__PURE__ */ h("div", { id: "dagDifficultySelector", className: "inline-flex items-center gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("button", { id: "btnCyclePlayersCount", type: "button", className: "px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition", title: "\u5207\u6362 /players 1 / 3 / 5 / 8 \u591A\u4EBA\u96BE\u5EA6\uFF08\u63D0\u9AD8\u602A\u7269\u8840\u91CF\u4E0E\u7ECF\u9A8C\u91D1\u5E01\uFF0C\u538B\u4F4E\u7A7A\u6389\u7387\uFF09" }, "\u{1F465} 1PP"), /* @__PURE__ */ h("button", { id: "btnCycleHellTorment", type: "button", className: "hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-stone-900 hover:bg-stone-800 border border-stone-600/70 text-stone-200 transition", title: "\u5730\u72F1\u7EC8\u5C40\u6DF1\u6E0A\u82E6\u75DB\u8A93\u7EA6\uFF08\u6807\u51C6\u5730\u72F1 / \u82E6\u75DBI / \u82E6\u75DBII / \u7EDD\u671BIII\uFF1A\u63D0\u5347\u7CBE\u9510\u8BCD\u7F00\u6570\u3001\u81EA\u6108\u4E0E\u6297\u6027\u5265\u79BB\uFF0C\u6362\u53D6\u66F4\u9AD8\u9B54\u795E\u7279\u7EFFMI\u7387\u30012~3LP\u6F5C\u80FD\u7387\u3001\u4E16\u754C\u77F3\u4E0E\u6700\u9AD8Lv.99\u6050\u6016\u5730\u5E26\u4E0A\u9650\uFF09" }, "\u{1F525} \u8A93\u7EA6:\u6807\u51C6"), /* @__PURE__ */ h("button", { id: "btnRotateTerrorZone", type: "button", className: "px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition", title: "\u901A\u5173\u5F53\u524D\u96BE\u5EA6D15\u5DF4\u5C14\u540E\u89E3\u9501\uFF1A\u6050\u6016\u5730\u5E26\u602A\u7269\u7B49\u7EA7\u52A8\u6001\u8FFD\u5E73 \u89D2\u8272Lv+2\uFF0C\u7ECF\u9A8C+45%\uFF0C\u7834\u514D\u677F\u4E0E\u5B9D\u73E0\u9AD8\u7206\uFF1B\u70B9\u51FB\u4E3B\u52A8\u8F6E\u6362\u4E0B\u4E00\u5E55" }, "\u26A1 TZ:\u7B2C1\u5E55"), /* @__PURE__ */ h("span", { id: "dagKeystoneBadge", className: "hidden xl:inline-block text-[11px] px-2 py-0.5 mono-num bg-[#1d1915] border border-[#4a3e30] text-[#cbb48c]" }, "\u53CC\u4E13\u7CBE")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#9c9182] mono-num mr-1", title: "\u968F\u8EAB\u884C\u56CA\u6218\u5229\u54C1\uFF082\u683C\u4FDD\u9669\u5323\u4FDD\u5E95 + 16\u683C\u98CE\u9669\u810F\u5305\uFF09" }, "\u884C\u56CA ", /* @__PURE__ */ h("strong", { id: "expeditionBagCount", className: "text-[#e2c68d]" }, "0"), /* @__PURE__ */ h("span", { className: "hidden sm:inline" }, "(", /* @__PURE__ */ h("span", { id: "lockboxCountHud", className: "text-[#cbb474]" }, "0/2"), "\xB7", /* @__PURE__ */ h("span", { id: "dirtyBagCountHud", className: "text-[#c98a5b]" }, "0/16"), ")")), /* @__PURE__ */ h("button", { id: "btnBattleQuickAutoEquip", type: "button", className: "ruin-btn px-2 py-1 text-xs font-semibold text-emerald-300 border-emerald-700/60", title: "\u4E00\u952E\u6362\u88C5\uFF1A\u81EA\u52A8\u8FA8\u8BC6\u5E76\u5C06\u968F\u8EAB\u884C\u56CA\u5185\u7269\u54C1\u7B49\u7EA7(iLvl)\u9AD8\u4E8E\u5F53\u524D\u7A7F\u6234\uFF08\u7A7A\u69FD\u89C6\u4E3A0\uFF09\u4E14\u6EE1\u8DB3\u7B49\u7EA7/\u529B\u654F/\u804C\u4E1A\u9650\u5236\u7684\u88C5\u5907\u66FF\u6362\u4E0A\u8EAB" }, "\u26A1 \u6362\u88C5"), /* @__PURE__ */ h("button", { id: "btnToggleAutoCruise", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold", title: "\u5207\u6362\u81EA\u52A8\u5DE1\u822A\u7B56\u7565\uFF08\u5C94\u8DEF/\u8DEF\u70B9\u9A7B\u505C\u3001\u5168\u81EA\u52A8\u63A8\u8FDB\u3001\u624B\u52A8\u9A7B\u7559\u5237\u602A\uFF09" }, "\u25CF \u5DE1\u822A"), /* @__PURE__ */ h("button", { id: "btnExtractToStash", type: "button", className: "ruin-btn px-2.5 py-1 text-xs font-semibold", title: "\u5FEB\u6377\u952E E\uFF1A\u5728\u8425\u5730/\u53E4\u8DEF\u70B9/\u5DF2\u6740\u738B\u8282\u70B9\u5C06\u968F\u8EAB\u6218\u5229\u54C1 100% \u5B58\u5165\u516C\u5171\u5B9D\u5E93" }, "\u56DE\u57CE\u5165\u5E93"), /* @__PURE__ */ h("button", { id: "btnEmergencyTp", type: "button", className: "ruin-btn px-2 py-1 text-xs mono-num", title: "\u5FEB\u6377\u952E T\uFF1A\u7D27\u6025\u634F\u788E\u56DE\u57CE\u5377\u8F74\uFF0C\u4EC5\u4FDD\u5E95\u62A2\u6551 2 \u683C\u4FDD\u9669\u5323\u9000\u56DE\u8425\u5730" }, "\u56DE\u57CE\u5377(", /* @__PURE__ */ h("span", { id: "tpScrollCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnToggleMoreExpedition", type: "button", className: "ruin-btn px-2 py-1 text-xs text-[#968b7b]", title: "\u5C55\u5F00\u6DF1\u6E0A\u6307\u6807\u3001\u4FDD\u9669\u5323\u9884\u89C8\u4E0E\u538B\u6D4B\u5DE5\u5177" }, "\u25BE"))), /* @__PURE__ */ h("div", { id: "expeditionAutoGuideStrip", className: "px-3 py-2 rounded-lg bg-[#110f0d] border border-[#3a3024] space-y-1.5 text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "waypointDirectPanel", className: "hidden space-y-2 pt-1" }), /* @__PURE__ */ h("div", { id: "cruisePauseBanner", className: "hidden px-3 py-1.5 bg-[#211910] border-l-2 border-[#c28e46] text-xs text-[#e8d5b5] flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { id: "cruisePauseReasonText" }, "\u524D\u65B9\u51FA\u73B0\u5C94\u8DEF\u77F3\u7891\uFF0C\u8BF7\u6289\u62E9\u8DEF\u7EBF\u3002"), /* @__PURE__ */ h("span", { className: "text-[11px] text-[#a39176] mono-num" }, "\u9009\u5B9A\u540E\u81EA\u52A8\u6062\u590D")), /* @__PURE__ */ h("div", { id: "dagDepthStepper", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "roguelikeMapGrid", className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" }), /* @__PURE__ */ h("div", { id: "expeditionExtraDrawer", className: "hidden pt-2 border-t border-[#26201a] space-y-2" }, /* @__PURE__ */ h("p", { id: "deliriumMetricsHud", className: "text-[11px] text-[#a89b89] mono-num" }, "\u6DF1\u6E0A D0"), /* @__PURE__ */ h("div", { id: "dualSatchelPreview", className: "grid grid-cols-1 lg:grid-cols-12 gap-2 text-xs" }), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-end gap-2" }, /* @__PURE__ */ h("button", { id: "btnSpawnPhantom", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u53EC\u5524\u5E7B\u5F71\u4E71\u5165"), /* @__PURE__ */ h("button", { id: "btnSimulateLethal", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#c77b7b]" }, "\u6D4B\u8BD5\u81F4\u6B7B\u7ED3\u7B97"), /* @__PURE__ */ h("button", { id: "btnNewExpedition", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u91CD\u7F6E\u8FDC\u5F81\u8F6E\u6B21"))))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-battle", className: "space-y-3" }, /* @__PURE__ */ h("div", { id: "fallenHcBanner", className: "hidden rounded-xl p-3.5 bg-red-950/80 border-2 border-red-600/80 text-red-100 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "gothic-title text-sm font-bold text-red-200" }, "\u82F1\u7075\u6BBF\u5C01\u5B58\u6863\u6848 \xB7 \u4E13\u5BB6\u7EA7\u5948\u975E\u5929\u5DF2\u5149\u8363\u9668\u843D\uFF08\u53EA\u8BFB\u7EAA\u5FF5\u6001\uFF09"), /* @__PURE__ */ h("p", { id: "fallenHcEpitaphText", className: "text-xs text-red-300 mt-0.5" })), /* @__PURE__ */ h("button", { id: "btnCreateSuccessorHc", type: "button", className: "px-3 py-1.5 rounded text-xs font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50" }, "\u521B\u5EFA\u65B0\u89D2\u8272\u7EE7\u627F\u4E13\u5BB6\u516C\u5171\u7BB1\u9057\u7269")), /* @__PURE__ */ h("div", { id: "visualStageWrapper", className: "d2-card p-3 space-y-2" }, /* @__PURE__ */ h("div", { id: "graphicalStageCanvasBlock", className: "space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 text-xs" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { id: "stageTierBadge", className: "px-2 py-0.5 bg-[#1f1a15] border border-[#5e4b32] text-[#d6be96] font-semibold mono-num", title: "\u6309\u5FEB\u6377\u952E G \u53EF\u5207\u6362 HD-2D / FC 8-Bit / \u7EAF\u6587\u5B57" }, "HD-2D \u5267\u573A"), /* @__PURE__ */ h("span", { id: "stageMasteryKitBadge", className: "px-2 py-0.5 bg-[#171411] border border-[#3a3126] text-[#c7b38e] mono-num" }, "\u82CD\u7A79\u53F8\u796D"), /* @__PURE__ */ h("span", { id: "narrativeChapterBadge", className: "gothic-title text-[11px] px-2 py-0.5 bg-[#201810] border border-[#5e492f] text-[#dec79e]" }, "\u5E8F\u7AE0 \xB7 \u7F57\u683C\u8425\u5730")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnToggleHd2dSpriteStyle", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e6cfa3]", title: "\u5207\u6362\u300C\u6697\u9ED1\u51B7\u94C1\u5199\u5B9E\u7ACB\u7ED8\u300D\u4E0E\u300C\u516B\u65B9\u9AD8\u7CBE\u50CF\u7D20\u7ACB\u7ED8\u300D" }, "\u2694 \u5199\u5B9E\u7ACB\u7ED8"), /* @__PURE__ */ h("button", { id: "btnToggleCultGrade", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#b9c7d4]", title: "\u5207\u6362 ACES \u51B7\u94C1\u6697\u8C03\u4E0E\u4F59\u70EC\u539F\u8272" }, "\u{1F3A8} \u51B7\u94C1\u8272\u8C03"), /* @__PURE__ */ h("button", { id: "btnPreviewLootBeams", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#cbb474]", title: "\u8BD5\u6F14\u6697\u91D1/\u7EFF\u88C5/\u9AD8\u53F7\u7B26\u6587\u901A\u5929\u5149\u67F1" }, "\u2726 \u5149\u67F1"), /* @__PURE__ */ h("span", { id: "stageTelemetry", className: "hidden sm:inline text-[11px] mono-num text-[#8f7c5e]" }, "60fps"))), /* @__PURE__ */ h("div", { className: "w-full overflow-hidden border border-[#2b241d] bg-[#070605]" }, /* @__PURE__ */ h("canvas", { id: "stageRenderCanvas", className: "w-full h-64 sm:h-72 block" }))), /* @__PURE__ */ h("div", { id: "narrativeStageBanner", className: "hidden px-2.5 py-1 bg-[#14110e] border border-[#3a2e20] text-[11px] text-[#c7b79e] flex items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { id: "narrativeTypewriterText", className: "truncate" }, "\u7BDD\u706B\u4F59\u70EC\u5728\u6B8B\u57A3\u95F4\u6447\u66F3\u3002"), /* @__PURE__ */ h("span", { id: "activeThemePillBadge", className: "text-[10px] mono-num text-[#9e8a6b] shrink-0" }, "HD-2D")), /* @__PURE__ */ h("div", { id: "stageRecentDropsBar", className: "hidden flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] mono-num text-[#8e8373]" }), /* @__PURE__ */ h("div", { id: "compactBattleHudStrip", className: "pt-1.5 border-t border-[#26201a] flex flex-wrap items-center justify-between gap-2 text-xs mono-num" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2.5 min-w-0" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5", title: "\u5148\u9A71\u5F53\u524D\u751F\u547D\u503C" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#c9b79c]" }, "\u8840"), /* @__PURE__ */ h("div", { className: "w-16 sm:w-20 h-2 rounded bg-stone-950 border border-stone-800 overflow-hidden" }, /* @__PURE__ */ h("div", { id: "compactHeroHpBar", className: "h-full bg-red-700 transition-all", style: "width:100%" })), /* @__PURE__ */ h("span", { id: "compactHeroHpText", className: "text-[11px] text-red-200" }, "100%")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5", title: "\u5148\u9A71\u5F53\u524D\u6CD5\u529B\u503C" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#9cb3c9]" }, "\u84DD"), /* @__PURE__ */ h("div", { className: "w-12 sm:w-16 h-2 rounded bg-stone-950 border border-stone-800 overflow-hidden" }, /* @__PURE__ */ h("div", { id: "compactHeroMpBar", className: "h-full bg-sky-700 transition-all", style: "width:100%" })), /* @__PURE__ */ h("span", { id: "compactHeroMpText", className: "text-[11px] text-sky-200" }, "100%")), /* @__PURE__ */ h("button", { id: "compactMercHpPill", type: "button", className: "text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer", title: "\u70B9\u51FB\u5C55\u5F00/\u6536\u8D77\u5951\u7EA6\u4F63\u5175\u5FEB\u6377\u5207\u6362\u3001\u5149\u73AF\u59FF\u6001\u4E0E\u7A7F\u6234\u88C5\u5907\u9762\u677F" }, "\u{1F6E1} \u968F\u4ECE 100% \u25BE"), /* @__PURE__ */ h("span", { id: "dpsReadout", className: "text-[11px] px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300" }, "DPS: 0"), /* @__PURE__ */ h("span", { id: "compactWaveSummary", className: "text-[11px] text-[#b5a793] truncate max-w-[180px] sm:max-w-[240px]" }, "\u5F85\u547D")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1" }, /* @__PURE__ */ h("button", { id: "btnDrinkRejuv", type: "button", className: "px-2 py-1 rounded bg-purple-950/70 hover:bg-purple-900/80 border border-purple-600/50 text-purple-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 1\uFF1A\u996E\u7528\u5927\u7D2B\u77AC\u56DE\u6EE1\u8840\u84DD" }, "\u7D2B\xD7", /* @__PURE__ */ h("span", { id: "potCountRejuv" }, "4")), /* @__PURE__ */ h("button", { id: "btnDrinkHeal", type: "button", className: "px-2 py-1 rounded bg-red-950/70 hover:bg-red-900/80 border border-red-700/50 text-red-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 2\uFF1A\u996E\u7528\u8D85\u7EA2\u6062\u590D\u751F\u547D" }, "\u7EA2\xD7", /* @__PURE__ */ h("span", { id: "potCountHeal" }, "4")), /* @__PURE__ */ h("button", { id: "btnDrinkMana", type: "button", className: "px-2 py-1 rounded bg-blue-950/70 hover:bg-blue-900/80 border border-blue-700/50 text-blue-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 3\uFF1A\u996E\u7528\u8D85\u84DD\u6062\u590D\u6CD5\u529B" }, "\u84DD\xD7", /* @__PURE__ */ h("span", { id: "potCountMana" }, "4")), /* @__PURE__ */ h("button", { id: "btnFeedMerc", type: "button", className: "px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition", title: "\u5FEB\u6377\u952E 4\uFF1A\u7ED9\u5951\u7EA6\u968F\u4ECE\u5582\u836F" }, "\u5582\u4F63\u5175"), /* @__PURE__ */ h("button", { id: "btnRefillBelt", type: "button", className: "px-1.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-amber-300", title: "\u8865\u6EE1\u8170\u5E26\u836F\u6C34" }, "\u8865\u836F"), /* @__PURE__ */ h("button", { id: "btnQuickToggleLootFilter", type: "button", className: "px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-600/60 text-[11px] text-emerald-200 transition", title: "\u81EA\u52A8\u5206\u89E3\u52A3\u8D28\u767D\u677F\u4E0E\u666E\u901A\u84DD\u88C5\u4E3A\u91D1\u5E01\u7C89\u5C18\uFF08\u81EA\u52A8\u4FDD\u62A4\u591A\u5B54\u5E95\u6750\u3001\u65E0\u5F62/\u8D85\u5F3A\u4E0E\u9EC4\u7EFF\u6697\u91D1\uFF09" }, "\u{1F9F9}\u79D2\u62C6:\u5F00"), /* @__PURE__ */ h("button", { id: "btnToggleBattleDetailsDrawer", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-[#d6be96]", title: "\u5C55\u5F00/\u6536\u8D77\u5E27\u52A8\u4F5C\u9762\u677F\u3001\u602A\u7269\u6297\u6027\u8BCD\u7F00\u660E\u7EC6\u4E0E\u6218\u6597\u6389\u843D\u65E5\u5FD7" }, "\u8BE6\u5355\u4E0E\u65E5\u5FD7 \u25BE"))), /* @__PURE__ */ h("div", { id: "tacticalActiveSkillStrip", className: "pt-1.5 border-t border-[#221c16] flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "compactMercQuickDrawer", className: "hidden pt-2 border-t border-[#2b241c] text-xs mono-num" })), /* @__PURE__ */ h("div", { id: "battleDetailsDrawer", className: "hidden grid grid-cols-1 lg:grid-cols-12 gap-3" }, /* @__PURE__ */ h("div", { className: "lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3" }, /* @__PURE__ */ h("div", { className: "space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-stone-800 pb-1.5" }, /* @__PURE__ */ h("span", { id: "friendlyPanelHeaderTitle", className: "gothic-title text-xs font-bold text-amber-200" }, "\u5148\u9A71\u4E0E\u968F\u4ECE\u5E27\u7EA7\u72B6\u6001"), /* @__PURE__ */ h("span", { id: "tickCounterBadge", className: "text-[11px] mono-num text-stone-400" }, "Tick #0 (0.0s)")), /* @__PURE__ */ h("div", { id: "heroBattleCard", className: "p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2" }), /* @__PURE__ */ h("div", { id: "mercBattleCard", className: "p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-2" }))), /* @__PURE__ */ h("div", { className: "lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-1.5 mb-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("h3", { id: "currentZoneTitle", className: "gothic-title text-xs font-bold text-amber-200" }, "\u5F53\u524D\u533A\u57DF"), /* @__PURE__ */ h("p", { id: "currentZoneMod", className: "text-[11px] text-[#a59884]" }))), /* @__PURE__ */ h("div", { id: "enemiesContainer", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 mb-1.5" }, /* @__PURE__ */ h("span", { className: "text-xs font-semibold text-stone-300" }, "\u6218\u6597\u4E0E\u9AD8\u4EF7\u503C\u6389\u843D\u65E5\u5FD7"), /* @__PURE__ */ h("button", { id: "btnClearLog", type: "button", className: "text-[11px] text-stone-400 hover:text-stone-200" }, "\u6E05\u7A7A\u65E5\u5FD7")), /* @__PURE__ */ h("div", { id: "combatLogList", className: "h-40 overflow-y-auto rounded-lg bg-black/70 border border-stone-800/90 p-2.5 space-y-1 text-xs mono-num" })))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("div", { id: "battleTrackModeBar", className: "inline-flex rounded overflow-hidden border border-[#5a462c] bg-[#120f0c] text-xs" }, /* @__PURE__ */ h("button", { type: "button", id: "btnTrackModeExpedition", "data-track-mode": "expedition", className: "px-2.5 py-1 font-semibold bg-amber-900/80 text-amber-100 transition", title: "15\u5C42\u968F\u673A\u5206\u652F\u63A8\u8FDB\uFF1A\u6BCF\u6DF1\u51651\u5C42\u4EAB +6% MF \u4E0E +2.5% \u7ECF\u9A8C\u91D1\u5E01\u8FDE\u65A9\u52A0\u6210\uFF0C\u51FB\u8D25\u6BCF\u5E55\u5B88\u5173\u9B54\u795E\u6C38\u4E45\u70B9\u4EAE\u5BF9\u5E94\u5E55\u53E4\u8DEF\u70B9" }, "\u{1F5FA} \u6DF1\u6E0A\u8FDC\u5F81"), /* @__PURE__ */ h("button", { type: "button", id: "btnTrackModeWaypoint", "data-track-mode": "waypoint", className: "px-2.5 py-1 font-semibold text-stone-300 hover:text-amber-200 transition", title: "\u76F4\u63A5\u4F20\u9001\u81F3\u5DF2\u901A\u5173\u7AE0\u8282\u7684\u6807\u5FD7\u6027\u5237\u5B9D\u5730\u6807\uFF08\u5973\u4F2F\u7235/\u5B89\u59D0/\u52B3\u6A21/\u8D85\u5E02/\u5DF4\u5C14\uFF09\uFF0C\u65E0\u9650\u5FAA\u73AF\u5237\u5B9D\u4E14\u4EAB 100% \u5B89\u5168\u968F\u65F6\u5165\u5E93" }, "\u2726 \u53E4\u8DEF\u70B9\u76F4\u4F20 ", /* @__PURE__ */ h("span", { id: "waypointUnlockCountBadge", className: "mono-num text-[10px] text-[#cbb474]" }, "(0/5\u5E55)"))), /* @__PURE__ */ h("span", { id: "dagRealmBadge", className: "text-[11px] px-2 py-0.5 font-semibold mono-num bg-[#1a2018] border border-[#3d5238] text-[#a5c89e]" }, "SC"), /* @__PURE__ */ h("div", { id: "dagDifficultySelector", className: "inline-flex items-center gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("button", { id: "btnCyclePlayersCount", type: "button", className: "px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition", title: "\u5207\u6362 /players 1 / 3 / 5 / 8 \u591A\u4EBA\u96BE\u5EA6\uFF08\u63D0\u9AD8\u602A\u7269\u8840\u91CF\u4E0E\u7ECF\u9A8C\u91D1\u5E01\uFF0C\u538B\u4F4E\u7A7A\u6389\u7387\uFF09" }, "\u{1F465} 1PP"), /* @__PURE__ */ h("button", { id: "btnCycleHellTorment", type: "button", className: "hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-stone-900 hover:bg-stone-800 border border-stone-600/70 text-stone-200 transition", title: "\u5730\u72F1\u7EC8\u5C40\u6DF1\u6E0A\u82E6\u75DB\u8A93\u7EA6\uFF08\u6807\u51C6\u5730\u72F1 / \u82E6\u75DBI / \u82E6\u75DBII / \u7EDD\u671BIII\uFF1A\u63D0\u5347\u7CBE\u9510\u8BCD\u7F00\u6570\u3001\u81EA\u6108\u4E0E\u6297\u6027\u5265\u79BB\uFF0C\u6362\u53D6\u66F4\u9AD8\u9B54\u795E\u7279\u7EFFMI\u7387\u30012~3LP\u6F5C\u80FD\u7387\u3001\u4E16\u754C\u77F3\u4E0E\u6700\u9AD8Lv.99\u6050\u6016\u5730\u5E26\u4E0A\u9650\uFF09" }, "\u{1F525} \u8A93\u7EA6:\u6807\u51C6"), /* @__PURE__ */ h("button", { id: "btnChallengeWt3Pinnacle", type: "button", className: "hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400/80 text-cyan-100 transition", title: "\u5730\u72F1\u3010\u7EDD\u671B\u6DF1\u6E0A III (WT3)\u3011\u4E13\u5C5E\u5DC5\u5CF0\u6311\u6218\uFF1A\u6D88\u8017 1 \u679A\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0\uFF08\u6216 3 \u4E16\u754C\u77F3 + 1 \u4F59\u70EC\uFF09\u8FCE\u6218 Lv.115 \u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14\uFF0C\u5FC5\u6389\u9650\u5B9A 1\xD71\u3010\u593A\u9B42\u5723\u5323\u3011\u4E0E\u4FDD\u5E95 2~3LP \u7EDD\u671B\u9650\u5B9A\u5723\u7269\uFF01" }, "\u{1F480} \u5DC5\u5CF0\u6B7B\u795E"), /* @__PURE__ */ h("button", { id: "btnRotateTerrorZone", type: "button", className: "px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition", title: "\u901A\u5173\u5F53\u524D\u96BE\u5EA6D15\u5DF4\u5C14\u540E\u89E3\u9501\uFF1A\u6050\u6016\u5730\u5E26\u602A\u7269\u7B49\u7EA7\u52A8\u6001\u8FFD\u5E73 \u89D2\u8272Lv+2\uFF0C\u7ECF\u9A8C+45%\uFF0C\u7834\u514D\u677F\u4E0E\u5B9D\u73E0\u9AD8\u7206\uFF1B\u70B9\u51FB\u4E3B\u52A8\u8F6E\u6362\u4E0B\u4E00\u5E55" }, "\u26A1 TZ:\u7B2C1\u5E55"), /* @__PURE__ */ h("span", { id: "dagKeystoneBadge", className: "hidden xl:inline-block text-[11px] px-2 py-0.5 mono-num bg-[#1d1915] border border-[#4a3e30] text-[#cbb48c]" }, "\u53CC\u4E13\u7CBE")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("span", { className: "text-[11px] text-[#9c9182] mono-num mr-1", title: "\u968F\u8EAB\u884C\u56CA\u6218\u5229\u54C1\uFF082\u683C\u4FDD\u9669\u5323\u4FDD\u5E95 + 16\u683C\u98CE\u9669\u810F\u5305\uFF09" }, "\u884C\u56CA ", /* @__PURE__ */ h("strong", { id: "expeditionBagCount", className: "text-[#e2c68d]" }, "0"), /* @__PURE__ */ h("span", { className: "hidden sm:inline" }, "(", /* @__PURE__ */ h("span", { id: "lockboxCountHud", className: "text-[#cbb474]" }, "0/2"), "\xB7", /* @__PURE__ */ h("span", { id: "dirtyBagCountHud", className: "text-[#c98a5b]" }, "0/16"), ")")), /* @__PURE__ */ h("button", { id: "btnBattleQuickAutoEquip", type: "button", className: "ruin-btn px-2 py-1 text-xs font-semibold text-emerald-300 border-emerald-700/60", title: "\u4E00\u952E\u6362\u88C5\uFF1A\u81EA\u52A8\u8FA8\u8BC6\u5E76\u5C06\u968F\u8EAB\u884C\u56CA\u5185\u7269\u54C1\u7B49\u7EA7(iLvl)\u9AD8\u4E8E\u5F53\u524D\u7A7F\u6234\uFF08\u7A7A\u69FD\u89C6\u4E3A0\uFF09\u4E14\u6EE1\u8DB3\u7B49\u7EA7/\u529B\u654F/\u804C\u4E1A\u9650\u5236\u7684\u88C5\u5907\u66FF\u6362\u4E0A\u8EAB" }, "\u26A1 \u6362\u88C5"), /* @__PURE__ */ h("button", { id: "btnToggleAutoCruise", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold", title: "\u5207\u6362\u81EA\u52A8\u5DE1\u822A\u7B56\u7565\uFF08\u5C94\u8DEF/\u8DEF\u70B9\u9A7B\u505C\u3001\u5168\u81EA\u52A8\u63A8\u8FDB\u3001\u624B\u52A8\u9A7B\u7559\u5237\u602A\uFF09" }, "\u25CF \u5DE1\u822A"), /* @__PURE__ */ h("button", { id: "btnExtractToStash", type: "button", className: "ruin-btn px-2.5 py-1 text-xs font-semibold", title: "\u5FEB\u6377\u952E E\uFF1A\u5728\u8425\u5730/\u53E4\u8DEF\u70B9/\u5DF2\u6740\u738B\u8282\u70B9\u5C06\u968F\u8EAB\u6218\u5229\u54C1 100% \u5B58\u5165\u516C\u5171\u5B9D\u5E93" }, "\u56DE\u57CE\u5165\u5E93"), /* @__PURE__ */ h("button", { id: "btnEmergencyTp", type: "button", className: "ruin-btn px-2 py-1 text-xs mono-num", title: "\u5FEB\u6377\u952E T\uFF1A\u7D27\u6025\u634F\u788E\u56DE\u57CE\u5377\u8F74\uFF0C\u4EC5\u4FDD\u5E95\u62A2\u6551 2 \u683C\u4FDD\u9669\u5323\u9000\u56DE\u8425\u5730" }, "\u56DE\u57CE\u5377(", /* @__PURE__ */ h("span", { id: "tpScrollCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnToggleMoreExpedition", type: "button", className: "ruin-btn px-2 py-1 text-xs text-[#968b7b]", title: "\u5C55\u5F00\u6DF1\u6E0A\u6307\u6807\u3001\u4FDD\u9669\u5323\u9884\u89C8\u4E0E\u538B\u6D4B\u5DE5\u5177" }, "\u25BE"))), /* @__PURE__ */ h("div", { id: "expeditionAutoGuideStrip", className: "px-3 py-2 rounded-lg bg-[#110f0d] border border-[#3a3024] space-y-1.5 text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "waypointDirectPanel", className: "hidden space-y-2 pt-1" }), /* @__PURE__ */ h("div", { id: "cruisePauseBanner", className: "hidden px-3 py-1.5 bg-[#211910] border-l-2 border-[#c28e46] text-xs text-[#e8d5b5] flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { id: "cruisePauseReasonText" }, "\u524D\u65B9\u51FA\u73B0\u5C94\u8DEF\u77F3\u7891\uFF0C\u8BF7\u6289\u62E9\u8DEF\u7EBF\u3002"), /* @__PURE__ */ h("span", { className: "text-[11px] text-[#a39176] mono-num" }, "\u9009\u5B9A\u540E\u81EA\u52A8\u6062\u590D")), /* @__PURE__ */ h("div", { id: "dagDepthStepper", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "roguelikeMapGrid", className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" }), /* @__PURE__ */ h("div", { id: "expeditionExtraDrawer", className: "hidden pt-2 border-t border-[#26201a] space-y-2" }, /* @__PURE__ */ h("p", { id: "deliriumMetricsHud", className: "text-[11px] text-[#a89b89] mono-num" }, "\u6DF1\u6E0A D0"), /* @__PURE__ */ h("div", { id: "dualSatchelPreview", className: "grid grid-cols-1 lg:grid-cols-12 gap-2 text-xs" }), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-end gap-2" }, /* @__PURE__ */ h("button", { id: "btnSpawnPhantom", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u53EC\u5524\u5E7B\u5F71\u4E71\u5165"), /* @__PURE__ */ h("button", { id: "btnSimulateLethal", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#c77b7b]" }, "\u6D4B\u8BD5\u81F4\u6B7B\u7ED3\u7B97"), /* @__PURE__ */ h("button", { id: "btnNewExpedition", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u91CD\u7F6E\u8FDC\u5F81\u8F6E\u6B21"))))));
   }
 
   // src/ui-shell/components/InventoryVaultView.tsx
@@ -39454,7 +40146,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     },
     renderCodexGlobalSearchHtml(q, clvl) {
       const rwHtml = this.renderCodexRunewordsHtml(q);
-      const uniqHits = UNIQUES.filter(
+      const uniqHits = UNIQUES2.filter(
         (u) => u.name.toLowerCase().includes(q) || BASES[u.baseId].name.toLowerCase().includes(q) || u.mods.some(([st, , mx]) => formatStatLine(st, mx).toLowerCase().includes(q))
       );
       const setHits = SET_ITEMS.filter((si) => {
@@ -39876,6 +40568,25 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       showToastUi("\u5DF2\u5237\u65B0\u65B0\u4E00\u8F6E\u6050\u6016\u5730\u5E26\u8FDC\u5F81\u8DEF\u7EBF", "info");
       renderAllUi();
     });
+    const tacSkillStripEl = document.getElementById("tacticalActiveSkillStrip");
+    if (tacSkillStripEl) {
+      tacSkillStripEl.addEventListener("click", (e) => {
+        const skBtn = e.target.closest("[data-manual-skill]");
+        if (skBtn) {
+          const skKind = skBtn.getAttribute("data-manual-skill");
+          if (skKind) {
+            queueManualHeroSkill(skKind);
+            renderBattleDynamic3();
+          }
+          return;
+        }
+        const dashBtn = e.target.closest("[data-tactical-dash]");
+        if (dashBtn) {
+          triggerTacticalManeuver();
+          renderBattleDynamic3();
+        }
+      });
+    }
     document.getElementById("btnDrinkRejuv").addEventListener("click", () => {
       drinkBeltPotion("hero", "rejuv");
       renderBattleDynamic3();
@@ -40792,7 +41503,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       const sel = document.getElementById("selDevSpawnItem");
       if (!sel || sel.options.length > 0) return;
       const opts = [];
-      for (const u of UNIQUES) {
+      for (const u of UNIQUES2) {
         opts.push(`<option value="uniq:${u.id}">[\u6697\u91D1] ${u.name} (${BASES[u.baseId]?.name || u.baseId})</option>`);
       }
       for (const si of SET_ITEMS) {
@@ -41043,7 +41754,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
       if ((item.legendaryPotential || 0) >= 2) return true;
       if (item.isPerfectRoll) return true;
       if (item.quality === "unique") {
-        const uDef = UNIQUES.find((u) => u.id === item.uniqueId);
+        const uDef = UNIQUES2.find((u) => u.id === item.uniqueId);
         if (uDef && (uDef.qlvl || 0) >= 81) return true;
       }
       if (item.quality === "set" && base && (base.qlvl || 0) >= 80) return true;
@@ -41268,14 +41979,23 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           ppBtn.textContent = `\u{1F465} ${pp}PP`;
         }
         const tormentBtn = document.getElementById("btnCycleHellTorment");
+        const wt3PinBtn = document.getElementById("btnChallengeWt3Pinnacle");
         if (tormentBtn) {
           const inHellNow = (sl.difficulty || "normal") === "hell";
           tormentBtn.classList.toggle("hidden", !inHellNow);
+          const oathSpec = this.getActiveHellTormentSpec(sl);
           if (inHellNow) {
-            const oathSpec = this.getActiveHellTormentSpec(sl);
             tormentBtn.textContent = oathSpec.badge;
             tormentBtn.className = `px-2 py-0.5 rounded text-[11px] font-bold mono-num border transition ${oathSpec.pillCls}`;
             tormentBtn.title = `\u3010${oathSpec.short}\u3011${oathSpec.desc}\uFF08\u70B9\u51FB\u5207\u6362\u4E0B\u4E00\u9636\u5730\u72F1\u82E6\u75DB\u8A93\u7EA6\uFF09`;
+          }
+          if (wt3PinBtn) {
+            const showPin = inHellNow && oathSpec.tier === 3;
+            wt3PinBtn.classList.toggle("hidden", !showPin);
+            if (showPin && typeof Stage7Runtime !== "undefined") {
+              const sigs = Stage7Runtime.despairSigils || 0;
+              wt3PinBtn.textContent = `\u{1F480} \u5DC5\u5CF0\u6B7B\u795E(${sigs}\u5370)`;
+            }
           }
         }
         const tzBtn = document.getElementById("btnRotateTerrorZone");
@@ -41594,6 +42314,10 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         if (ppCycleBtn) ppCycleBtn.addEventListener("click", () => this.cyclePlayersDifficulty());
         const hellTormentBtn = document.getElementById("btnCycleHellTorment");
         if (hellTormentBtn) hellTormentBtn.addEventListener("click", () => this.cycleHellTormentTier());
+        const wt3PinChallengeBtn = document.getElementById("btnChallengeWt3Pinnacle");
+        if (wt3PinChallengeBtn) wt3PinChallengeBtn.addEventListener("click", () => {
+          if (typeof Stage7Runtime !== "undefined") Stage7Runtime.openWt3PinnacleBoss();
+        });
         const tzRotBtn = document.getElementById("btnRotateTerrorZone");
         if (tzRotBtn) tzRotBtn.addEventListener("click", () => this.rotateTerrorZoneAct(true));
         const diffSelEl = document.getElementById("dagDifficultySelector");
@@ -42442,19 +43166,55 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             <div class="h-2.5 rounded bg-black overflow-hidden border border-stone-800">
               <div class="h-full bg-gradient-to-r from-purple-700 to-amber-500" style="width:${this.worldEventPct}%"></div>
             </div>
-            <p class="text-[11px] text-stone-300">\u51FB\u6740\u8FDC\u5F81\u91D1\u602A\u81EA\u52A8\u7D2F\u79EF\u4E54\u4E39\u4E4B\u77F3\u88C2\u9699\u5171\u9E23\uFF0C\u6EE1 100% \u81EA\u52A8\u964D\u4E34\uFF1B\u4E5F\u53EF\u76F4\u63A5\u732E\u796D <span class="q-corrupt font-bold">2 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247</span>\uFF08\u5F53\u524D: ${Game.drawer.materials.worldstone_shard}\uFF09\u7ACB\u5373\u53EC\u5524 Lv.110 \u5730\u8868\u6697\u9ED1\uFF0C\u5FC5\u6389\u552F\u4E00 1\xD71\u3010\u6BC1\u706D\u5C0F\u62A4\u8EAB\u7B26\u3011\uFF01</p>
+            <p class="text-[11px] text-stone-300">\u5730\u72F1 Lv.80+ \u91D1\u602A/\u9996\u9886\u7F13\u6162\u7D2F\u79EF\u4E54\u4E39\u88C2\u9699\u5171\u9E23\uFF08\u9996\u6B21\u6EE1 100% \u81EA\u52A8\u964D\u4E34\uFF0C\u5DF2\u6301\u6709\u6BC1\u706D\u5C0F\u7B26\u65F6\u6EE1 100% \u53EF\u514D\u788E\u7247\u968F\u65F6\u53EC\u5524\uFF09\uFF1B\u4E5F\u53EF\u732E\u796D <span class="q-corrupt font-bold">2 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247</span>\uFF08\u5F53\u524D: ${Game.drawer.materials.worldstone_shard}\uFF09\u53EC\u5524 Lv.110 \u5730\u8868\u6697\u9ED1\uFF0C\u5FC5\u6389\u552F\u4E00 1\xD71\u3010\u6BC1\u706D\u5C0F\u62A4\u8EAB\u7B26\u3011\uFF01</p>
             <button type="button" id="btnSummonDCloneNow" class="w-full py-2 rounded-lg font-bold bg-purple-900/90 hover:bg-purple-800 border border-purple-400/70 text-purple-50 transition">
-              \u732E\u796D 2 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247 \xB7 \u7ACB\u5373\u6572\u54CD\u201C\u6697\u9ED1\u7834\u574F\u795E\u51FA\u73B0\u5728\u5730\u8868\u4E0A\u4E86\uFF01\u201D
+              ${(this.worldEventPct || 0) >= 100 ? "\u{1F525} \u88C2\u9699\u5171\u9E23\u5DF2\u6EE1 100%\uFF08\u514D\u788E\u7247\uFF09\xB7 \u7ACB\u5373\u53EC\u5524\u5730\u8868\u8D85\u7EA7\u6697\u9ED1\uFF01" : "\u732E\u796D 2 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247 \xB7 \u7ACB\u5373\u6572\u54CD\u201C\u6697\u9ED1\u7834\u574F\u795E\u51FA\u73B0\u5728\u5730\u8868\u4E0A\u4E86\uFF01\u201D"}
             </button>
           </div>
 
-          <div class="p-3 rounded-lg bg-black/70 border border-stone-800 space-y-2 text-[11px] mono-num">
-            <div class="font-bold text-amber-200">\u5F53\u524D 10\xD74 \u80CC\u5305\u751F\u6548\u552F\u4E00\u62A4\u8EAB\u7B26\u68C0\u89C6\uFF08\u65B0\u6389\u843D\u8FDB\u5907\u7528\u5323\u540E\u70B9\u51FB\u5373\u53EF\u539F\u4F4D\u4EE5\u65E7\u6362\u65B0\uFF09\uFF1A</div>
+          <div class="p-3 rounded-lg bg-black/70 border border-stone-800 space-y-1.5 text-[11px] mono-num">
+            <div class="font-bold text-amber-200">\u5F53\u524D 10\xD74 \u80CC\u5305\u751F\u6548\u552F\u4E00\u5723\u7269\u62A4\u8EAB\u7B26\u68C0\u89C6\uFF08\u5907\u7528\u5323\u70B9\u51FB\u539F\u4F4D\u4EE5\u65E7\u6362\u65B0\uFF09\uFF1A</div>
             <div>\xB7 1\xD72 \u5730\u72F1\u706B\u70AC\uFF1A${eqTorch ? `<span class="q-crafted font-bold">${eqTorch.name}</span>` : '<span class="text-stone-500">\u672A\u653E\u7F6E</span>'}</div>
             <div>\xB7 1\xD71 \u6BC1\u706D\u5C0F\u7B26\uFF1A${eqAnni ? `<span class="q-fused font-bold">${eqAnni.name}</span>` : '<span class="text-stone-500">\u672A\u653E\u7F6E</span>'}</div>
-            ${this.lastDroppedTorch ? `<div class="text-orange-300">\u2605 \u6700\u65B0\u7EA2\u95E8\u65A9\u83B7\uFF1A${this.lastDroppedTorch.name}\uFF08\u5728\u3010\u88C5\u5907\u4E0E\u901A\u8D27\u62BD\u5C49\u3011\u5907\u7528\u5323\u70B9\u51FB\u4E00\u952E\u66FF\u6362\uFF09</div>` : ""}
-            ${this.lastDroppedAnni ? `<div class="text-purple-300">\u2605 \u6700\u65B0\u5730\u8868\u65A9\u83B7\uFF1A${this.lastDroppedAnni.name}\uFF08\u5728\u3010\u88C5\u5907\u4E0E\u901A\u8D27\u62BD\u5C49\u3011\u5907\u7528\u5323\u70B9\u51FB\u4E00\u952E\u66FF\u6362\uFF09</div>` : ""}
+            <div>\xB7 1\xD71 \u593A\u9B42\u5723\u5323\uFF1A${(() => {
+          const eqR = Stage6Runtime.placedCharms.find((p) => p.charm && p.charm.uniqueGroup === "reaper")?.charm;
+          return eqR ? `<span class="text-cyan-300 font-bold">${eqR.name}</span>` : '<span class="text-stone-500">\u672A\u653E\u7F6E (\u7EDD\u671BIII\u5DC5\u5CF0\u738B\u6389\u843D)</span>';
+        })()}</div>
+            ${this.lastDroppedTorch ? `<div class="text-orange-300">\u2605 \u6700\u65B0\u7EA2\u95E8\u65A9\u83B7\uFF1A${this.lastDroppedTorch.name}</div>` : ""}
+            ${this.lastDroppedAnni ? `<div class="text-purple-300">\u2605 \u6700\u65B0\u5730\u8868\u65A9\u83B7\uFF1A${this.lastDroppedAnni.name}</div>` : ""}
+            ${this.lastDroppedReaperCharm ? `<div class="text-cyan-300">\u2605 \u6700\u65B0\u7EDD\u671B\u5DC5\u5CF0\u65A9\u83B7\uFF1A${this.lastDroppedReaperCharm.name}</div>` : ""}
           </div>
+        </div>
+
+        <!-- v68 \u65B0\u589E\uFF1A\u5730\u72F1\u7EDD\u671B\u6DF1\u6E0A III (WT3) \u4E13\u5C5E\u5DC5\u5CF0\u9996\u9886\u3010\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14 (Lv.115)\u3011\u4E0E\u9650\u5B9A\u5723\u7269\u5723\u6BBF -->
+        <div class="lg:col-span-12 p-4 rounded-xl bg-gradient-to-r from-[#091318] via-[#0e151d] to-[#140e1a] border border-cyan-500/70 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/60 pb-2">
+            <div>
+              <span class="gothic-title text-sm font-bold text-cyan-200">\u{1F480} \u5730\u72F1\u3010\u7EDD\u671B\u6DF1\u6E0A III (WT3)\u3011\u4E13\u5C5E\u5DC5\u5CF0\u5723\u6BBF \xB7 \u5815\u5929\u6B7B\u795E\u9A6C\u8428\u4F0A\u5C14 (Lv.115)</span>
+              <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 border border-cyan-400/70 text-cyan-200 mono-num">\u7EDD\u671BIII\u9650\u5B9A \xB7 \u4FDD\u5E95 2~3 LP</span>
+            </div>
+            <div class="mono-num text-xs flex items-center gap-3">
+              <span class="text-cyan-300 font-bold">\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0: ${this.despairSigils || 0} \u679A</span>
+              <span class="text-amber-300">\u5DF2\u65A9\u6740\u6B7B\u795E: ${this.pinnacleSlain || 0} \u6B21</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-[11px] leading-relaxed">
+            <div class="lg:col-span-7 text-stone-300 space-y-1">
+              <p>\xB7 <strong>\u5F00\u542F\u6761\u4EF6</strong>\uFF1A\u89D2\u8272\u5904\u4E8E <strong>\u5730\u72F1\u96BE\u5EA6 \xB7 \u7EDD\u671B\u6DF1\u6E0A III (WT3)</strong> \u8A93\u7EA6\u4E0B\uFF0C\u6D88\u8017 <strong>1 \u679A\u3010\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0\u3011</strong>\uFF08WT3 \u51FB\u8D25\u5DF4\u5C14 100% \u5FC5\u6389\u3001\u5176\u4ED6\u5E55\u9996\u9886 42%\u3001\u56DB\u8BCD\u7F00\u53CC\u7CBE\u82F1 3.2% \u6389\u843D\uFF1B\u65E0\u5370\u8BB0\u65F6\u53EF\u4EE3\u4ED8 <strong>3 \u4E16\u754C\u4E4B\u77F3\u788E\u7247 + 1 \u6C38\u6052\u4F59\u70EC</strong>\uFF09\u3002</p>
+              <p>\xB7 <strong>\u5DC5\u5CF0\u673A\u5236\u538B\u8FEB</strong>\uFF1ALv.115 \u9A6C\u8428\u4F0A\u5C14\u643A\u5DE6\u53F3\u53CC\u7FFC\u3010\u593A\u9B42\u51A5\u536B\u3011\u540C\u5C4F\u964D\u4E34\uFF0C\u5E38\u9A7B <strong>-145% \u593A\u9B42\u6297\u6027\u5265\u79BB</strong> \u4E0E <strong>3.2%/s \u7075\u9B42\u8679\u5438\u81EA\u6108</strong>\uFF08\u9700\u6495\u88C2\u4F24\u53E3/\u5267\u6BD2\u9501\u6B7B\u65AD\u7597\uFF09\uFF0C\u8840\u91CF\u964D\u81F3 50% \u65F6\u89E6\u53D1 <strong>\u3010\u6B7B\u795E\u4E8C\u9636\u6BB5\xB7\u7EC8\u7109\u593A\u9B42\u9ED1\u96FE\u3011</strong>\uFF01</p>
+            </div>
+            <div class="lg:col-span-5 p-2.5 rounded-lg bg-black/65 border border-cyan-800/60 mono-num space-y-1 text-cyan-100">
+              <div class="font-bold text-cyan-300">\u2605 \u6BCF\u6B21\u8BA8\u4F10 100% \u5FC5\u6389\u53CC\u9650\u5B9A\u5723\u7269\uFF08\u5E38\u89C4\u5730\u56FE\u4E0E\u8D4C\u535A\u7EDD\u4E0D\u4EA7\u51FA\uFF09\uFF1A</div>
+              <div>\u2460 \u552F\u4E00 1\xD71 \u5DC5\u5CF0\u62A4\u7B26\uFF1A<strong>\u3010\u9A6C\u8428\u4F0A\u5C14\u7684\u593A\u9B42\u5723\u5323\u3011</strong>(+1~2\u5168\u6280/+14~20\u5168\u6297/+20~35%ED)</div>
+              <div>\u2461 \u7EDD\u671B\u9650\u5B9A\u6697\u91D1(3\u90091\xB7\u4F18\u5148\u672A\u6536\u96C6\xB7\u4FDD\u5E952~3LP)\uFF1A<strong>\u3010\u593A\u9B42\u51A5\u9570\u3011/\u3010\u661F\u9AB8\u521B\u4E16\u5195\u3011/\u3010\u5948\u975E\u5929\u539F\u7F6A\u7834\u754C\u6212\u3011</strong></div>
+            </div>
+          </div>
+          ${(() => {
+          const pinChk = this.canOpenWt3PinnacleBoss();
+          return `<button type="button" id="btnOpenWt3PinnacleBoss" class="w-full py-2.5 rounded-lg font-bold ${pinChk.ok ? "bg-gradient-to-r from-cyan-900 via-sky-800 to-indigo-900 hover:from-cyan-800 hover:to-indigo-800 border border-cyan-300 text-cyan-50 shadow-lg" : "bg-stone-900 border border-stone-800 text-stone-400"} transition">
+              ${pinChk.ok ? pinChk.useSigil ? "\u{1F480} \u732E\u796D 1 \u679A\u3010\u7EDD\u671B\u6B7B\u795E\u5370\u8BB0\u3011\xB7 \u6495\u88C2\u6DF7\u6C8C\u8981\u585E\u8FCE\u6218 Lv.115\u3010\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14\u3011\uFF01" : "\u{1F480} \u4EE3\u4ED8 3 \u4E16\u754C\u4E4B\u77F3\u788E\u7247 + 1 \u6C38\u6052\u4F59\u70EC \xB7 \u7ACB\u5373\u8FCE\u6218 Lv.115\u3010\u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14\u3011\uFF01" : `\u{1F512} \u5C1A\u672A\u6EE1\u8DB3\u7EDD\u671B\u5DC5\u5CF0\u5F00\u542F\u6761\u4EF6\uFF08${pinChk.reason}\uFF09`}
+            </button>`;
+        })()}
         </div>
 
         <!-- \u4E0B\u5DE6\uFF1A\u901A\u5173\u5DF4\u5C14\u4E13\u5C5E\u7267\u573A\u3010\u{1F404} \u79D8\u5BC6\u5976\u725B\u5173 (Moo Moo Farm)\u3011 -->
@@ -42502,6 +43262,8 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
             this.openUberTristramPortal();
           } else if (e.target.closest("#btnSummonDCloneNow")) {
             this.triggerWorldEventDiabloClone(true);
+          } else if (e.target.closest("#btnOpenWt3PinnacleBoss")) {
+            this.openWt3PinnacleBoss();
           } else if (e.target.closest("#btnOpenSecretCowLevel")) {
             this.openSecretCowLevel();
           } else if (e.target.closest("#btnCubeAbsolutionToken")) {
@@ -42942,6 +43704,26 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
         } else if (e.key === "4") {
           drinkBeltPotion("merc", "rejuv");
           renderBattleDynamic3();
+        } else if ((e.key === "5" || e.key === "F1") && Game.activeTab === "battle") {
+          e.preventDefault();
+          queueManualHeroSkill("curse_lr");
+          renderBattleDynamic3();
+        } else if ((e.key === "6" || e.key === "F2") && Game.activeTab === "battle") {
+          e.preventDefault();
+          queueManualHeroSkill("static_field");
+          renderBattleDynamic3();
+        } else if ((e.key === "7" || e.key === "F3") && Game.activeTab === "battle") {
+          e.preventDefault();
+          queueManualHeroSkill("chain_light");
+          renderBattleDynamic3();
+        } else if ((e.key === "8" || e.key === "F4") && Game.activeTab === "battle") {
+          e.preventDefault();
+          queueManualHeroSkill("light_bolt");
+          renderBattleDynamic3();
+        } else if ((e.key === "f" || e.key === "F" || e.key === "q" || e.key === "Q") && Game.activeTab === "battle") {
+          e.preventDefault();
+          triggerTacticalManeuver();
+          renderBattleDynamic3();
         } else if (e.key === "c" || e.key === "C") {
           switchMainTabUi("character");
         } else if (e.key === "w" || e.key === "W") {
@@ -42965,7 +43747,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (Game.combat.logs.length > 45) Game.combat.logs.pop();
     renderCombatLogs2();
   }
-  function showToast3(text, tone = "info") {
+  function showToast2(text, tone = "info") {
     const box = document.getElementById("toastContainer");
     const el = document.createElement("div");
     const borderMap = {
@@ -43063,6 +43845,36 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const hHpPct = Math.max(0, Math.min(100, Math.round(c.hero.hp / Math.max(1, c.hero.maxHp) * 100)));
     const hMpPct = Math.max(0, Math.min(100, Math.round(c.hero.mana / Math.max(1, c.hero.maxMana) * 100)));
     const mHpPctCompact = c.merc.hp <= 0 ? 0 : Math.max(0, Math.min(100, Math.round(c.merc.hp / Math.max(1, c.merc.maxHp) * 100)));
+    const tacStrip = document.getElementById("tacticalActiveSkillStrip");
+    if (tacStrip) {
+      const kitNow = getActiveMasteryKit();
+      const isMeleeTac = Boolean(kitNow.isMartial && !kitNow.isTrapRanged && !kitNow.isRangedBow);
+      const skOrder = [
+        ["curse_lr", "5"],
+        ["static_field", "6"],
+        ["chain_light", "7"],
+        ["light_bolt", "8"]
+      ];
+      const btnsHtml = skOrder.map(([k, hk]) => {
+        const skObj = kitNow.skills?.[k];
+        if (!skObj) return "";
+        const isCastingThis = c.hero.state === "casting" && c.hero.skillKind === k;
+        const isQueuedThis = c.queuedManualSkill === k;
+        const activeCls = isCastingThis || isQueuedThis ? "bg-amber-900/90 border-amber-300 text-amber-100 font-bold" : "bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]";
+        return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition ${activeCls}" title="\u5FEB\u6377\u952E ${hk} / F${Number(hk) - 4}\uFF1A\u96F6\u540E\u6447\u77AC\u53D1\u3010${skObj.name}\u3011(\u84DD\u8017 ${skObj.mana || 0})">[${hk}] ${skObj.name}</button>`;
+      }).join("");
+      const cdTicks = c.tacticalDashCdTicks || 0;
+      const buffTicks = c.tacticalBuffTicks || 0;
+      const dashLabel = buffTicks > 0 ? isMeleeTac ? `\u26A1\u7A81\u88AD\u7206\u53D1(${(buffTicks / 25).toFixed(1)}s)` : `\u{1F4A8}\u6ED1\u6B65\u95EA\u907F(${(buffTicks / 25).toFixed(1)}s)` : cdTicks > 0 ? `[F] \u51B7\u5374 ${(cdTicks / 25).toFixed(1)}s` : isMeleeTac ? "[F] \u26A1\u7834\u9635\u7A81\u88AD" : "[F] \u{1F4A8}\u5E7B\u5F71\u6ED1\u6B65";
+      const dashCls = buffTicks > 0 ? "bg-cyan-900/90 border-cyan-300 text-cyan-100 font-bold" : cdTicks > 0 ? "bg-stone-950 border-stone-800 text-stone-500" : "bg-sky-950/85 hover:bg-sky-900 border-sky-500/75 text-sky-100 font-semibold";
+      tacStrip.innerHTML = `
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="text-[10px] text-[#8f7f68] mr-0.5">\u77AC\u53D1\u6280:</span>
+        ${btnsHtml}
+      </div>
+      <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition ${dashCls}" title="\u5FEB\u6377\u952E F / Q\uFF1A\u53D6\u6D88\u653B\u51FB\u540E\u6447\u3001\u6323\u8131\u51B0\u7F13\u5E76\u9501\u5B9A\u9996\u9886\uFF0C\u8FD1\u6218\u83B7 +25% \u81F4\u547D\u66B4\u51FB\u7A81\u88AD\uFF0C\u8FDC\u7A0B\u83B7 +35% \u95EA\u907F\u4E0E 14% \u62A4\u76FE\u6ED1\u6B65">${dashLabel}</button>
+    `;
+    }
     const chpBar = document.getElementById("compactHeroHpBar");
     const chpTxt = document.getElementById("compactHeroHpText");
     const cmpBar = document.getElementById("compactHeroMpBar");
@@ -44288,18 +45100,20 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const navPctEl = document.getElementById("navGrailPctBadge");
     if (navPctEl) navPctEl.textContent = `${b.completionPct}%`;
     if (Game.activeTab !== "grail") return;
-    const regUniques = UNIQUES.filter((u) => !u.isMonsterInfrequent);
-    const miUniques = UNIQUES.filter((u) => u.isMonsterInfrequent);
+    const pinUniques = UNIQUES2.filter((u) => u.isWt3PinnacleRelic);
+    const regUniques = UNIQUES2.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic);
+    const miUniques = UNIQUES2.filter((u) => u.isMonsterInfrequent);
+    const pinGot = pinUniques.filter((u) => Game.grail.uniques.has(u.id)).length;
     const regUniqGot = regUniques.filter((u) => Game.grail.uniques.has(u.id)).length;
     const miGot = miUniques.filter((u) => Game.grail.uniques.has(u.id)).length;
     const setGot = Game.grail.sets ? Game.grail.sets.size : 0;
     const rwGot = Game.grail.runewords.size;
     const runeGot = Game.grail.runes.size;
-    const totalAll = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
-    const gotAll = regUniqGot + miGot + setGot + rwGot + runeGot;
+    const totalAll = UNIQUES2.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
+    const gotAll = regUniqGot + miGot + pinGot + setGot + rwGot + runeGot;
     const badgeEl = document.getElementById("grailProgressBadge");
     if (badgeEl) {
-      badgeEl.textContent = `\u603B\u6536\u96C6 ${gotAll}/${totalAll} (${b.completionPct}%) \xB7 \u6697\u91D1 ${regUniqGot + miGot}/${UNIQUES.length} \xB7 \u7EFF\u88C5 ${setGot}/${SET_ITEMS.length} \xB7 \u7B26\u8BED ${rwGot}/${RUNEWORDS.length} \xB7 \u7B26\u6587 ${runeGot}/${RUNES.length}`;
+      badgeEl.textContent = `\u603B\u6536\u96C6 ${gotAll}/${totalAll} (${b.completionPct}%) \xB7 \u6697\u91D1 ${regUniqGot + miGot + pinGot}/${UNIQUES2.length} \xB7 \u7EFF\u88C5 ${setGot}/${SET_ITEMS.length} \xB7 \u7B26\u8BED ${rwGot}/${RUNEWORDS.length} \xB7 \u7B26\u6587 ${runeGot}/${RUNES.length}`;
     }
     const fillEl = document.getElementById("grailProgressBarFill");
     if (fillEl) fillEl.style.width = `${b.completionPct}%`;
@@ -44351,6 +45165,14 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
           cls: "q-unique"
         };
       }),
+      ...pinUniques.map((u) => ({
+        cat: "pinnacle",
+        name: u.name,
+        sub: `${BASES[u.baseId]?.name || u.baseId} \xB7 \u{1F480}\u7EDD\u671B\u6DF1\u6E0AIII\u5DC5\u5CF0\u9650\u5B9A\u5723\u7269`,
+        sourceHint: `\u5DC5\u5CF0\u9650\u5B9A\uFF1A\u5730\u72F1\u3010\u7EDD\u671B\u6DF1\u6E0A III (WT3)\u3011\u8BA8\u4F10 Lv.115 \u5815\u5929\u6B7B\u795E\xB7\u9A6C\u8428\u4F0A\u5C14 100% \u4E13\u5C5E\u6389\u843D\uFF08\u4FDD\u5E95 2~3 LP\uFF09`,
+        ok: Game.grail.uniques.has(u.id),
+        cls: "text-cyan-300"
+      })),
       ...miUniques.map((u) => {
         const actNo = u.miBossAct || 1;
         return {
@@ -44408,6 +45230,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     if (catTabsEl) {
       const catDefs = [
         ["all", `\u{1F3C6} \u5168\u90E8 (${gotAll}/${totalAll})`],
+        ["pinnacle", `\u{1F480} \u7EDD\u671BIII\u5723\u7269 (${pinGot}/${pinUniques.length})`],
         ["uniques", `\u2694 \u4F20\u4E16\u6697\u91D1 (${regUniqGot}/${regUniques.length})`],
         ["mis", `\u2623 \u9B54\u795E\u7279\u7EFFMI (${miGot}/${miUniques.length})`],
         ["sets", `\u{1F33F} 13\u5957\u7EFF\u88C5 (${setGot}/${SET_ITEMS.length})`],
@@ -44434,6 +45257,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     const breakdownEl = document.getElementById("grailCategoryBreakdownCard");
     if (breakdownEl) {
       const rows = [
+        ["\u7EDD\u671BIII\u5DC5\u5CF0\u9650\u5B9A\u5723\u7269", pinGot, pinUniques.length, "text-cyan-300"],
         ["\u4F20\u4E16\u6697\u91D1\u5723\u7269", regUniqGot, regUniques.length, "q-unique"],
         ["\u4E94\u5E55\u9B54\u795E\u7279\u7EFF (MI)", miGot, miUniques.length, "text-lime-300"],
         ["13\u5957\u804C\u4E1A\u4E0E\u53CC\u804C\u7EFF\u88C5", setGot, SET_ITEMS.length, "q-set"],
@@ -44499,7 +45323,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     }
   }
   var pushLogUi = pushLog2;
-  var showToastUi = showToast3;
+  var showToastUi = showToast2;
   function renderAllUi() {
     renderAll6();
     coreSimStore.notify();
@@ -44513,7 +45337,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     attachStageAndChronicleUiExtensions();
     bindRenderStageToPorts(RealStageBridge, RealSoundFx);
     bindUiShellToPorts({
-      showToast: showToast3,
+      showToast: showToast2,
       pushLog: pushLog2,
       renderAll: renderAll6,
       renderInventoryView: renderInventoryView4,
@@ -44663,7 +45487,7 @@ html[data-ui-theme=hd2d_diorama] .d2-affix-list {
     SanctuaryBuildAndCodex,
     HoradricDevInspector,
     pushLog: pushLog2,
-    showToast: showToast3,
+    showToast: showToast2,
     renderAll: renderAll6,
     renderInventoryView: renderInventoryView4,
     renderBattleDynamic: renderBattleDynamic3,

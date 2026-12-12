@@ -406,7 +406,9 @@ export const ChronicleRuntime: any = {
         openedMiniPortals: [],
         worldEventPct: 0,
         ubersSlain: 0,
-        dcloneSlain: 0
+        dcloneSlain: 0,
+        despairSigils: 0,
+        pinnacleSlain: 0
       }
     };
   },
@@ -656,7 +658,9 @@ export const ChronicleRuntime: any = {
         openedMiniPortals: [...Stage7Runtime.openedMiniPortals],
         worldEventPct: Stage7Runtime.worldEventPct,
         ubersSlain: Stage7Runtime.ubersSlain,
-        dcloneSlain: Stage7Runtime.dcloneSlain
+        dcloneSlain: Stage7Runtime.dcloneSlain,
+        despairSigils: Stage7Runtime.despairSigils || 0,
+        pinnacleSlain: Stage7Runtime.pinnacleSlain || 0
       };
     }
 
@@ -869,7 +873,7 @@ export const ChronicleRuntime: any = {
         essences: isPureSlot ? { twisted: 0, charged: 0, burning: 0, festering: 0 } : { twisted: 1, charged: 1, burning: 1, festering: 1 },
         absolutionTokens: 0,
         cowsCleared: 0,
-        openedMiniPortals: [], worldEventPct: isPureSlot ? 0 : 45, ubersSlain: 0, dcloneSlain: 0
+        openedMiniPortals: [], worldEventPct: isPureSlot ? 0 : 15, ubersSlain: 0, dcloneSlain: 0, despairSigils: isPureSlot ? 0 : 1, pinnacleSlain: 0
       };
       Stage7Runtime.keys = { ...pd.keys };
       Stage7Runtime.organs = { ...pd.organs };
@@ -877,9 +881,11 @@ export const ChronicleRuntime: any = {
       Stage7Runtime.absolutionTokens = pd.absolutionTokens || 0;
       Stage7Runtime.cowsCleared = pd.cowsCleared || 0;
       Stage7Runtime.openedMiniPortals = [...(pd.openedMiniPortals || [])];
-      Stage7Runtime.worldEventPct = pd.worldEventPct ?? (isPureSlot ? 0 : 45);
+      Stage7Runtime.worldEventPct = pd.worldEventPct ?? (isPureSlot ? 0 : 15);
       Stage7Runtime.ubersSlain = pd.ubersSlain || 0;
       Stage7Runtime.dcloneSlain = pd.dcloneSlain || 0;
+      Stage7Runtime.despairSigils = pd.despairSigils ?? (isPureSlot ? 0 : 1);
+      Stage7Runtime.pinnacleSlain = pd.pinnacleSlain || 0;
       Stage7Runtime.activeSpecialEncounter = null;
       Stage7Runtime.heroAmplifyTicks = 0;
     }
@@ -2059,7 +2065,7 @@ export const ChronicleRuntime: any = {
       this.corpsesOnStage = Math.max(0, this.corpsesOnStage - 1);
       StageBridge.horkBeamFrames = 24;
       StageBridge.pops.push({ text: '挖尸双抽TC!', x: 8.1, lane: 1, color: '#fbbf24', ttl: 32 });
-      const horkRuneProb = (enemy.isElite || enemy.isBoss) ? 0.10 : 0.022;
+      const horkRuneProb = (enemy.isElite || enemy.isBoss) ? 0.045 : 0.009;
       if (Math.random() < horkRuneProb) {
         const allowedHorkRunes = RUNES.filter(x => x.order <= (diffSpecHork.maxRuneOrder || 12));
         const pickedRune = rollWeightedRuneFromPool(allowedHorkRunes);
@@ -2099,7 +2105,7 @@ export const ChronicleRuntime: any = {
         this.corpsesOnStage = Math.max(0, this.corpsesOnStage - 1);
         StageBridge.horkBeamFrames = 18;
         StageBridge.pops.push({ text: '❖战旗·副修剖尸!', x: 7.9, lane: 0, color: '#fbbf24', ttl: 24 });
-        if (Math.random() < 0.08) {
+        if (Math.random() < 0.030) {
           const allowedSecRunes = RUNES.filter(x => x.order <= (diffSpecHork.maxRuneOrder || 12));
           const pickedSecRune = rollWeightedRuneFromPool(allowedSecRunes);
           if (pickedSecRune) {

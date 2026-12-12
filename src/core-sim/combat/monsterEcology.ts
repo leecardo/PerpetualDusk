@@ -512,15 +512,19 @@ export const Stage7Runtime: any = {
   absolutionTokens: 0,
   cowsCleared: 0,
   openedMiniPortals: [],
-  worldEventPct: 45,
+  worldEventPct: 15,
   ubersSlain: 0,
   dcloneSlain: 0,
-  activeSpecialEncounter: null, // { kind: 'mini_uber' | 'uber_tristram' | 'world_dclone', title, portalId?, organKey? }
+  despairSigils: 0,
+  pinnacleSlain: 0,
+  activeSpecialEncounter: null, // { kind: 'mini_uber' | 'uber_tristram' | 'world_dclone' | 'wt3_pinnacle', title, portalId?, organKey? }
   heroAmplifyTicks: 0,
   arcaneWardTicks: 0,
   boltSparkFrames: 0,
   lastDroppedTorch: null,
   lastDroppedAnni: null,
+  lastDroppedReaperCharm: null,
+  lastDroppedReaperRelic: null,
 
   initStage7() {
     // 注入高危词缀反制 Gambit 规则（若尚未存在）
@@ -678,8 +682,24 @@ export const Stage7Runtime: any = {
 
   onEnemyDamaged(enemy, dealtDmg, heroStats) {
     // 命中红门魔神刷新【撕裂伤口/高频奥术灼烧】75帧（3秒），抑制魔神每帧自愈！
-    if (enemy.regenPerTick > 0) {
+    if (enemy.regenPerTick > 0 && !enemy.isWt3Pinnacle) {
       enemy.openWoundsTicks = 75;
+    }
+    // v68 绝望深渊III巅峰首领【堕天死神·马萨伊尔】50% 血量二阶段觉醒：夺魂黑雾爆发 + 攻速狂暴（13帧→10帧）+ 一次性夺魂骨盾！
+    if (enemy.bossId === 'wt3_pinnacle_malthael' && !enemy._reaperPhase2Triggered && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.50) {
+      enemy._reaperPhase2Triggered = true;
+      const shroudAdd = Math.round(enemy.maxHp * 0.16);
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + shroudAdd);
+      enemy.totalF = Math.max(9, (enemy.totalF || 13) - 3);
+      enemy.lowerResistTicks = 0;
+      enemy.name = '堕天死神·马萨伊尔 [★二阶段·终焉夺魂之雾 · -145%抗]';
+      if (typeof StageBridge !== 'undefined') {
+        StageBridge.breakFlashFrames = 22;
+        if (typeof StageBridge.triggerImpactShake === 'function') StageBridge.triggerImpactShake(5, 3.2);
+        StageBridge.pops.push({ text: '💀死神二阶段·夺魂终焉!', x: enemy.x || 7.6, lane: 1, color: '#67e8f9', ttl: 32 });
+      }
+      SoundFx.corruptSlam(false);
+      pushLog('💀【绝望巅峰二阶段觉醒】马萨伊尔张开双翼释放终焉夺魂黑雾，凝聚 16% 灵魂障壁并进入极速镰斩姿态！', 'text-cyan-300 font-bold');
     }
     // 闪电强化（LE）受击放射充能弹反伤（夜帷刺客刺客的 5 座哨卫属于独立召唤物，本体零反伤！）
     const curPri = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot()?.primaryMastery : null;
@@ -724,20 +744,47 @@ export const Stage7Runtime: any = {
       const depth = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
         ? ChronicleRuntime.getCurrentDagNode().depth : 1;
       const isKeyWardenWp = Boolean(node && ['wp_a1_countess', 'wp_a2_arcane', 'wp_a5_nihlathak'].includes(node.nodeId));
-      const keyDropProb = Math.min(0.38, (enemy.isBoss ? 0.22 : 0.065) * (isKeyWardenWp ? 1.65 : 1.0));
+      // v68 校准红门钥匙掉率：常规散刷低概率惊喜（精英1.8%/首领7.5%），三大钥匙守卫路点享 ×2.8 定点追猎收益！
+      const keyDropProb = Math.min(0.24, (enemy.isBoss ? 0.075 : 0.018) * (isKeyWardenWp ? 2.8 : 1.0));
       if (Math.random() < keyDropProb) {
         let keyType = 'terror';
         let keyLabel = '恐惧之钥 (女伯爵印记)';
-        if (depth >= 11) { keyType = 'destruction'; keyLabel = '毁灭之钥 (尼拉塞克印记)'; }
+        if (node && node.nodeId === 'wp_a5_nihlathak') { keyType = 'destruction'; keyLabel = '毁灭之钥 (尼拉塞克印记)'; }
+        else if (node && node.nodeId === 'wp_a2_arcane') { keyType = 'hate'; keyLabel = '憎恨之钥 (召唤者印记)'; }
+        else if (depth >= 11) { keyType = 'destruction'; keyLabel = '毁灭之钥 (尼拉塞克印记)'; }
         else if (depth >= 6) { keyType = 'hate'; keyLabel = '憎恨之钥 (召唤者印记)'; }
         this.keys[keyType] += 1;
         SoundFx.runeDrop();
         pushLog(`红门信物掉落：斩获【${keyLabel} ×1】（集齐三钥可在工坊第7页开启次级红门）！`, 'text-rose-300 font-bold');
       }
-      if (!this.activeSpecialEncounter) {
-        this.worldEventPct = Math.min(100, this.worldEventPct + (enemy.isBoss ? 20 : 8));
-        if (this.worldEventPct >= 100) {
-          this.triggerWorldEventDiabloClone();
+      // v68 地狱绝望深渊 III (WT3) 专属信物【绝望死神印记】掉落：WT3 D15巴尔必掉，WT3其他幕首领 42%，WT3四词缀双精英 3.2%
+      const activeTormentNow = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+        ? ChronicleRuntime.getActiveHellTormentSpec()
+        : null;
+      if (activeTormentNow && activeTormentNow.tier === 3 && !this.activeSpecialEncounter) {
+        const isBaalKill = Boolean(enemy.isBoss && ((enemy.actBossId === 5) || (node && (node.act === 5 && node.type === 'boss')) || depth >= 15));
+        const sigilProb = isBaalKill ? 1.0 : (enemy.isBoss ? 0.42 : 0.032);
+        if (Math.random() < sigilProb) {
+          this.despairSigils = (this.despairSigils || 0) + 1;
+          SoundFx.runeDrop(24);
+          pushLog(`💀【绝望深渊 III 信物】斩获【绝望死神印记 ×1】（当前持有 ${this.despairSigils} 枚 · 可开启巅峰死神马萨伊尔挑战）！`, 'text-cyan-300 font-bold');
+        }
+      }
+      // v68 校准世界事件【地表超级暗黑】累积节奏（杜绝每25秒刷屏爆毁灭小符！仅 mLvl>=80 慢速积累，已持有毁灭小符时自动满槽待命不强行打断巡航）
+      if (!this.activeSpecialEncounter && (enemy.lvl || 75) >= 80 && this.worldEventPct < 100) {
+        const ownsAnniAlready = typeof Stage6Runtime !== 'undefined' && typeof Stage6Runtime.ownsAnyAnnihilus === 'function'
+          ? Stage6Runtime.ownsAnyAnnihilus()
+          : false;
+        const rawGain = (enemy.isBoss ? 2.2 : 0.45) * (ownsAnniAlready ? 0.35 : 1.0);
+        const prevPct = this.worldEventPct;
+        this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 100) / 100);
+        if (this.worldEventPct >= 100 && prevPct < 100) {
+          if (!ownsAnniAlready) {
+            this.triggerWorldEventDiabloClone(false);
+          } else {
+            pushLog('🔥【世界事件共鸣满溢 100%】可随时前往【工坊 → 终局红门】免世界石碎片召唤地表超级暗黑！', 'text-purple-300 font-bold');
+            showToast('乔丹裂隙共鸣已达 100%！可在工坊红门页免碎片召唤地表暗黑', 'gold');
+          }
         }
       }
     }
@@ -766,6 +813,16 @@ export const Stage7Runtime: any = {
         this.ubersSlain += 1;
         this.activeSpecialEncounter = null;
         this.awardRolledHellfireTorch();
+      }
+    }
+
+    // 4B. v68 地狱绝望深渊 III (WT3) 专属巅峰首领【堕天死神·马萨伊尔】讨伐胜利：必掉 1×1 限定【夺魂圣匣】+ 1 件 WT3 绝望限定暗金圣物 (保底 2~3 LP)！
+    if (this.activeSpecialEncounter && this.activeSpecialEncounter.kind === 'wt3_pinnacle') {
+      const remainingReapers = Game.combat.enemies.filter(x => x.hp > 0 && x.uid !== enemy.uid);
+      if (remainingReapers.length === 0) {
+        this.pinnacleSlain = (this.pinnacleSlain || 0) + 1;
+        this.activeSpecialEncounter = null;
+        this.awardWt3PinnacleSpoils();
       }
     }
 
@@ -804,10 +861,11 @@ export const Stage7Runtime: any = {
       cowBase.displayName = `牛魔王御赐·${cowBase.displayName} [${socRoll}孔]`;
       Game.stash.unshift(cowBase);
       let jwlBonusNote = '';
-      if (curDiff.id === 'hell' && Math.random() < 0.35) {
-        const rolledCowJwl = Math.random() < 0.55
+      if (curDiff.id === 'hell' && Math.random() < 0.12) {
+        const stdFacets = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
+        const rolledCowJwl = Math.random() < 0.80
           ? rollProceduralRareJewel()
-          : rollVariableHoradricJewel(HORADRIC_JEWELS[randInt(0, HORADRIC_JEWELS.length - 1)]);
+          : rollVariableHoradricJewel(stdFacets[randInt(0, stdFacets.length - 1)]);
         addCustomJewelToVault(rolledCowJwl);
         jwlBonusNote = ` 与【${rolledCowJwl.name}】`;
       }
@@ -1046,11 +1104,15 @@ export const Stage7Runtime: any = {
 
   triggerWorldEventDiabloClone(manualCost = false) {
     if (manualCost) {
-      if ((Game.drawer.materials.worldstone_shard || 0) < 2) {
-        showToast('需要献祭 2 枚【世界之石碎片】才能强行敲响地表暗黑世界事件！', 'error');
-        return;
+      if ((this.worldEventPct || 0) >= 100) {
+        // 共鸣已满 100% 时免费直接召唤
+      } else {
+        if ((Game.drawer.materials.worldstone_shard || 0) < 2) {
+          showToast('需要共鸣满 100% 或献祭 2 枚【世界之石碎片】才能敲响地表暗黑世界事件！', 'error');
+          return;
+        }
+        Game.drawer.materials.worldstone_shard -= 2;
       }
-      Game.drawer.materials.worldstone_shard -= 2;
     }
     this.worldEventPct = 0;
     this.activeSpecialEncounter = { kind: 'world_dclone', title: '世界事件 · 地表超级暗黑降临' };
@@ -1146,6 +1208,163 @@ export const Stage7Runtime: any = {
     pushLog(`【地表超级暗黑讨伐成功】掉落唯一暗金小符【${anni.name}】！已存入 10×4 备用护身符匣！`, 'q-fused font-bold');
     showToast(`击败地表超级暗黑！获得【${anni.name}】！`, 'gold');
     if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
+    renderAll();
+  },
+
+  canOpenWt3PinnacleBoss() {
+    const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
+    const sl = hasCr ? ChronicleRuntime.getActiveSlot() : null;
+    if (!sl || sl.isFallenHardcore) return { ok: false, reason: '无有效角色' };
+    const diff = getActiveDifficultySpec();
+    if (diff.id !== 'hell') return { ok: false, reason: '需先进入地狱难度' };
+    const oath = hasCr ? ChronicleRuntime.getActiveHellTormentSpec(sl) : null;
+    if (!oath || oath.tier < 3) return { ok: false, reason: '需切换至地狱【绝望深渊 III (WT3)】誓约' };
+    const hasSigil = (this.despairSigils || 0) >= 1;
+    const hasAltMat = (Game.drawer.materials.worldstone_shard || 0) >= 3 && (Game.drawer.materials.eternal_ember || 0) >= 1;
+    if (!hasSigil && !hasAltMat) {
+      return { ok: false, reason: '需 1 枚【绝望死神印记】（或 3 世界之石碎片 + 1 永恒余烬）' };
+    }
+    return { ok: true, useSigil: hasSigil };
+  },
+
+  openWt3PinnacleBoss() {
+    const chk = this.canOpenWt3PinnacleBoss();
+    if (!chk.ok) {
+      showToast(`无法开启绝望巅峰圣殿：${chk.reason}`, 'warn');
+      return false;
+    }
+    if (chk.useSigil) {
+      this.despairSigils = Math.max(0, (this.despairSigils || 0) - 1);
+    } else {
+      Game.drawer.materials.worldstone_shard -= 3;
+      Game.drawer.materials.eternal_ember -= 1;
+    }
+
+    this.activeSpecialEncounter = { kind: 'wt3_pinnacle', title: '混沌要塞王座 · 绝望深渊III巅峰死神' };
+    Game.combat.enemies = [
+      {
+        uid: uid('wt3_malthael'),
+        bossId: 'wt3_pinnacle_malthael',
+        name: '堕天死神·马萨伊尔 [绝望III巅峰王 · 夺魂黑雾 -145%抗]',
+        atkElem: 'cold',
+        resProfile: { phys: 55, light: 95, fire: 95, cold: 115, magic: 80 },
+        isBoss: true, isElite: true, isUber: true, isWt3Pinnacle: true, lvl: 115,
+        hp: 460000, maxHp: 460000, rawLightRes: 95, physRes: 55,
+        convictionStrip: 145, regenPerTick: 0, regenPctPerSec: 3.2, openWoundsTicks: 0,
+        atkDmg: [305, 485], elapsed: 0, totalF: 13, lowerResistTicks: 0,
+        affixIds: ['extra_strong', 'spectral_hit', 'cursed', 'mana_burn'],
+        auraHex: '#22d3ee', comboWarn: '绝望III巅峰·50%血二阶段·3.2%/s灵魂虹吸(需断疗)'
+      },
+      {
+        uid: uid('wt3_reaper_guard_1'),
+        bossId: 'wt3_reaper_guard',
+        name: '夺魂冥卫·右翼死神侍从 [狂热+幽灵一击]',
+        atkElem: 'magic',
+        resProfile: { phys: 45, light: 85, fire: 85, cold: 95, magic: 85 },
+        isBoss: false, isElite: true, isUber: true, isWt3Pinnacle: true, lvl: 112,
+        hp: 165000, maxHp: 165000, rawLightRes: 85, physRes: 45,
+        convictionStrip: 0, regenPerTick: 0, regenPctPerSec: 2.2, openWoundsTicks: 0,
+        atkDmg: [220, 355], elapsed: 0, totalF: 15, lowerResistTicks: 0,
+        affixIds: ['fanaticism_aura', 'spectral_hit', 'extra_fast', 'stone_skin'],
+        auraHex: '#38bdf8'
+      },
+      {
+        uid: uid('wt3_reaper_guard_2'),
+        bossId: 'wt3_reaper_guard',
+        name: '夺魂冥卫·左翼死神侍从 [冰冷强化+法力燃烧]',
+        atkElem: 'cold',
+        resProfile: { phys: 40, light: 85, fire: 85, cold: 105, magic: 75 },
+        isBoss: false, isElite: true, isUber: true, isWt3Pinnacle: true, lvl: 112,
+        hp: 165000, maxHp: 165000, rawLightRes: 85, physRes: 40,
+        convictionStrip: 0, regenPerTick: 0, regenPctPerSec: 2.2, openWoundsTicks: 0,
+        atkDmg: [215, 345], elapsed: 0, totalF: 16, lowerResistTicks: 0,
+        affixIds: ['cold_enchanted', 'mana_burn', 'teleportation', 'cursed'],
+        auraHex: '#818cf8'
+      }
+    ];
+    if (typeof StageBridge !== 'undefined') {
+      StageBridge.breakFlashFrames = 24;
+      if (typeof StageBridge.triggerImpactShake === 'function') StageBridge.triggerImpactShake(6, 3.4);
+      if (StageBridge.playNarrativeScroll) {
+        StageBridge.playNarrativeScroll('绝望深渊 III 巅峰圣殿 · 混沌要塞之巅', '“无人能逃脱死亡……” 堕天智天使马萨伊尔挥动夺魂双镰自冥雾中降临！');
+      }
+    }
+    SoundFx.corruptSlam(false);
+    pushLog('💀【绝望深渊 III 巅峰首领降临】混沌要塞大门开启！迎战 Lv.115【堕天死神·马萨伊尔】与双翼夺魂冥卫（击败必掉限定 1×1 夺魂圣匣 + 2~3LP 绝望巅峰圣物）！', 'text-cyan-300 font-bold');
+    showToast('绝望巅峰王【堕天死神·马萨伊尔】降临！已切回战场迎敌', 'gold');
+    switchMainTab('battle');
+    return true;
+  },
+
+  awardWt3PinnacleSpoils() {
+    // 1. 必掉 1×1 唯一巅峰圣物护身符【马萨伊尔的夺魂圣匣】(uniqueGroup: 'reaper')
+    const sk = Math.random() < 0.36 ? 2 : 1;
+    const res = randInt(14, 20);
+    const ed = randInt(20, 35);
+    const life = randInt(32, 50);
+    const mf = randInt(18, 30);
+    const isPerf = (sk === 2 && res === 20 && ed >= 34 && life >= 48);
+    const reaperCharm = {
+      uid: uid('reaper_sc'),
+      name: `夺魂圣匣 [+${sk}全技 · ${res}抗/${ed}ED/${life}命${isPerf ? ' ★满变' : ''}]`,
+      short: `死神+${sk}/${res}抗`,
+      w: 1, h: 1,
+      color: 'bg-cyan-950/95 border-cyan-300 text-cyan-100',
+      uniqueGroup: 'reaper',
+      locked: true,
+      stats: { allSkills: sk, allRes: res, ed, life, mf },
+      desc: `1×1 绝望III限定巅峰圣物符：+${sk} 所有技能，+${res}% 全抗，+${ed}% 增强伤害，+${life} 生命，+${mf}% MF`
+    };
+    this.lastDroppedReaperCharm = reaperCharm;
+    Stage6Runtime.reserveCharms.unshift(reaperCharm);
+
+    // 2. 必掉 1 件绝望深渊 III 专属限定暗金圣物 (优先点亮未收集圣杯，保底 ★2~3 LP！)
+    const pinnaclePool = UNIQUES.filter(u => u.isWt3PinnacleRelic);
+    let droppedRelic = null;
+    if (pinnaclePool.length > 0) {
+      const unownedPool = pinnaclePool.filter(u => !Game.grail.uniques.has(u.id));
+      const pickPool = unownedPool.length > 0 ? unownedPool : pinnaclePool;
+      const chosenDef = pickPool[randInt(0, pickPool.length - 1)];
+      const lp = Math.random() < 0.42 ? 3 : 2;
+      droppedRelic = createItemFromUnique(chosenDef.id, true, lp);
+      if (BASES[chosenDef.baseId]?.maxSoc >= 2) {
+        droppedRelic.sockets = Math.min(2, BASES[chosenDef.baseId].maxSoc);
+      }
+      droppedRelic.locked = true;
+      droppedRelic._isNewLoot = true;
+      Game.grail.uniques.add(chosenDef.id);
+      const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+      if (Game.stash.length < 120) {
+        Game.stash.unshift(droppedRelic);
+      } else if (Game.bag.length < maxBagCap) {
+        Game.bag.push(droppedRelic);
+      }
+      this.lastDroppedReaperRelic = droppedRelic;
+    }
+
+    Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + 3;
+    if (typeof SoundFx.t0GrailDrop === 'function') SoundFx.t0GrailDrop();
+    else SoundFx.uniqueDrop();
+
+    const relicTitle = droppedRelic ? `${droppedRelic.displayName} [★${droppedRelic.legendaryPotential}LP]` : reaperCharm.name;
+    getUiHooks().triggerT0DropCeremony({
+      tier: 'unique',
+      title: relicTitle,
+      subTag: `💀 绝望深渊 III 巅峰讨伐大捷 · 同步斩获【${reaperCharm.name}】`,
+      itemUid: droppedRelic ? droppedRelic.uid : null
+    });
+    if (typeof StageBridge !== 'undefined') {
+      StageBridge.spawnLootBeam({
+        tier: 'keystone',
+        isT0: true,
+        label: relicTitle,
+        subTag: '💀绝望III限定圣物',
+        itemUid: droppedRelic ? droppedRelic.uid : null
+      });
+    }
+    pushLog(`💀【绝望深渊 III 巅峰首领伏诛】斩杀马萨伊尔！斩获限定巅峰暗金【${relicTitle}】（已入公共大箱子）、唯一 1×1【${reaperCharm.name}】（已入护身符备用匣）与【永恒余烬 +3】！`, 'text-cyan-300 font-bold');
+    showToast(`讨伐死神马萨伊尔成功！获得【${relicTitle}】与【夺魂圣匣】！`, 'gold');
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },
 

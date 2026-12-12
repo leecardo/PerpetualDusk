@@ -867,3 +867,19 @@ $$
 $$
 \Phi_c(w, o) = \Big(w \in \mathcal{B}_{\text{2H}}(c) \implies o = \varnothing\Big) \;\land\; \Big(w \in \mathcal{B}_{\text{bow}} \implies o \in \mathcal{B}_{\text{quiv}} \cup \{\varnothing\}\Big) \;\land\; \Big(o \in \mathcal{B}_{\text{quiv}} \implies w \in \mathcal{B}_{\text{bow}} \cup \{\varnothing\}\Big)
 $$
+
+### 16.9 地狱终局稀有度金字塔防泛滥模型、绝望深渊 III 巅峰死神二阶段算子、零延迟后摇取消队列与 Canvas2D 正定几何半径不变量（v68）
+
+* **地狱终局五大高阶掉落流防泛滥重标定算子**：针对地狱难度高价值圣物高频刷屏问题，对五大终局掉落通道实施正统暗黑 2 稀有度金字塔收束：
+  1. **TC 财宝阶梯底材权重与暗金收敛**：在部位桶采样后引入底材等级阶梯权重 $w_{\text{TC}}(q) \in \{1.00\;(q \le 42),\; 0.65\;(43 \le q \le 68),\; 0.35\;(69 \le q \le 79),\; 0.14\;(q \ge 80,\text{ 恐怖地带 }0.22)\}$，并将暗金/套装基础系数收束至 $P_{\text{uniq}} = 0.024 \cdot M_{\text{rank}} \cdot (1 + \text{MF}_{\text{uniq}}/160)$（$M_{\text{rank}} \in \{0.14, 0.68, 1.80\}$）。
+  2. **破免大板首掉保底与重复抑制**：令持有状态指示量为 $I_{\text{sun}} \in \{0, 1\}$，破免触发率由旧版 $22\%/4.5\%$ 重标定为分段抑制函数（重复掉落削减逾 $96\%$）：
+
+$$
+P_{\text{sunder}}(I_{\text{sun}}, \tau, \mathbb{I}_{\text{TZ}}) = \begin{cases} \{1.60\%\text{ (精英)},\; 5.50\%\text{ (首领)}\} \cdot (1 + \mathbb{I}_{\text{TZ}}), & I_{\text{sun}} = 0 \\ \{0.06\%\text{ (常规精英)},\; 0.22\%\text{ (TZ 精英)},\; 0.55\%\text{ (首领)}\}, & I_{\text{sun}} = 1 \end{cases}
+$$
+
+  3. **世界事件地表暗黑慢速共鸣与宝珠/高符金字塔**：乔丹裂隙共鸣仅在 $L_m \ge 80$ 地狱击杀时按 $\Delta W = \{0.45\%\text{ (精英)},\; 2.20\%\text{ (首领)}\} \cdot (1 - 0.65 \cdot I_{\text{anni}})$ 累加（首次满 $100\%$ 自动降临，已持有毁灭小符时满槽静默待命免碎片手动召唤）；地狱后期宝珠总触发率下调至精英 $0.55\%\sim 0.95\%$、首领 $1.6\%\sim 2.6\%$，且内部品质分流收紧为 $84.0\%$ 亮金珠、$12.5\%$ 变量刻面暗金珠与 $3.5\%$ 变量基石神珠（$L_m \ge 85$）；高号符文 $22\#\sim 33\#$ 权重总占比压缩至 $0.202\%$（$26\#\sim 33\#$ 仅占 $0.030\%$）。
+
+* **绝望深渊 III（`WT3`）巅峰首领【堕天死神·马萨伊尔】二阶段状态机与双限定圣物保底**：门控谓词严格要求 $d = \text{hell} \land w = 3$ 且消耗 $1$ 枚【绝望死神印记】（$\text{WT3}$ 巴尔 $100\%$、首领 $42\%$、双精英 $3.2\%$ 产出）。Lv.115 马萨伊尔常驻 $-145\%$ 抗性剥离与 $\rho_{\text{reap}} = 3.2\%/\text{s}$ 灵魂虹吸（仅受撕裂伤口与剧毒断疗抑制），首次生命跌破阈值 $\text{HP} \le 0.50 \cdot \text{HP}_{\max}$ 时触发一次性二阶段跃迁 $\text{HP} \leftarrow \min(\text{HP}_{\max}, \text{HP} + \lfloor 0.16 \cdot \text{HP}_{\max} \rfloor)$ 且攻击周期帧由 $13\text{F} \to 10\text{F}$；讨伐胜利 $100\%$ 保底掉落唯一 `1×1`【夺魂圣匣】（`uniqueGroup = 'reaper'`）与 $1$ 件未收集优先的 $\text{WT3}$ 限定暗金圣物（`isWt3PinnacleRelic = true`，保底 $\text{LP} \in \{2, 3\}$，常规 TC 与基德赌博权重恒为 $0$）。
+
+* **主动战术瞬发后摇取消队列与 Canvas2D 正定几何半径护栏**：设角色动作帧进度为 $e \in [0, F_{\text{tot}})$、出手帧为 $F_{\text{act}} = \max(1, \lfloor 0.46 F_{\text{tot}} \rfloor)$；当玩家输入瞬发技能指令 $k_{\text{man}}$ 或战术机动（$5.0\text{s} = 125\text{ Ticks}$ 冷却）且满足已出手后摇态 $\text{fired} = \text{true} \; (e \ge F_{\text{act}})$ 时，状态机立即执行零延迟后摇截断 $(e \leftarrow 0, \text{state} \leftarrow \text{idle})$ 并在下一 Tick 优先消费 $k_{\text{man}}$。渲染管线对任意峰值帧数 $B_{\max} = \max(14, B_0)$ 的破免/红门脉冲归一化为 $p_B = \text{clamp}(1 - B_t / B_{\max}, 0, 1)$，$r_B = \max(2, 16 + 34 p_B) > 0$，并在 `CanvasRenderingContext2D.prototype` 注入幂等正定投影 $\tilde{r} = \max(10^{-3}, r)$，从代数上彻底根除负半径 `IndexSizeError`。

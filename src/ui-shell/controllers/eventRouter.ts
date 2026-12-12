@@ -20,7 +20,7 @@ import {
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
   Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
   buildDefaultGambitsForMastery, getEligibleEliteUpgradeBaseId,
-  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid
+  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid, queueManualHeroSkill, triggerTacticalManeuver
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -183,6 +183,22 @@ export function bindAllEvents() {
     renderAll();
   });
 
+  const tacSkillStripEl = document.getElementById('tacticalActiveSkillStrip');
+  if (tacSkillStripEl) {
+    tacSkillStripEl.addEventListener('click', (e: any) => {
+      const skBtn = e.target.closest('[data-manual-skill]');
+      if (skBtn) {
+        const skKind = skBtn.getAttribute('data-manual-skill');
+        if (skKind) { queueManualHeroSkill(skKind); renderBattleDynamic(); }
+        return;
+      }
+      const dashBtn = e.target.closest('[data-tactical-dash]');
+      if (dashBtn) {
+        triggerTacticalManeuver();
+        renderBattleDynamic();
+      }
+    });
+  }
   document.getElementById('btnDrinkRejuv').addEventListener('click', () => { drinkBeltPotion('hero', 'rejuv'); renderBattleDynamic(); });
   document.getElementById('btnDrinkHeal').addEventListener('click', () => { drinkBeltPotion('hero', 'heal'); renderBattleDynamic(); });
   document.getElementById('btnDrinkMana').addEventListener('click', () => { drinkBeltPotion('hero', 'mana'); renderBattleDynamic(); });

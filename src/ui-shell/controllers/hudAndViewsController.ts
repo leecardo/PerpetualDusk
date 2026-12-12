@@ -161,6 +161,48 @@ export function renderBattleDynamic() {
   const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100)));
   const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / Math.max(1, c.hero.maxMana)) * 100)));
   const mHpPctCompact = c.merc.hp <= 0 ? 0 : Math.max(0, Math.min(100, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100)));
+  // v68 主动战术瞬发技能与破阵突袭/幻影滑步条实时同步
+  const tacStrip = document.getElementById('tacticalActiveSkillStrip');
+  if (tacStrip) {
+    const kitNow = getActiveMasteryKit();
+    const isMeleeTac = Boolean(kitNow.isMartial && !kitNow.isTrapRanged && !kitNow.isRangedBow);
+    const skOrder: Array<[string, string]> = [
+      ['curse_lr', '5'],
+      ['static_field', '6'],
+      ['chain_light', '7'],
+      ['light_bolt', '8']
+    ];
+    const btnsHtml = skOrder.map(([k, hk]) => {
+      const skObj = kitNow.skills?.[k];
+      if (!skObj) return '';
+      const isCastingThis = c.hero.state === 'casting' && c.hero.skillKind === k;
+      const isQueuedThis = c.queuedManualSkill === k;
+      const activeCls = (isCastingThis || isQueuedThis)
+        ? 'bg-amber-900/90 border-amber-300 text-amber-100 font-bold'
+        : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]';
+      return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition ${activeCls}" title="快捷键 ${hk} / F${Number(hk)-4}：零后摇瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})">[${hk}] ${skObj.name}</button>`;
+    }).join('');
+    const cdTicks = c.tacticalDashCdTicks || 0;
+    const buffTicks = c.tacticalBuffTicks || 0;
+    const dashLabel = buffTicks > 0
+      ? (isMeleeTac ? `⚡突袭爆发(${(buffTicks / 25).toFixed(1)}s)` : `💨滑步闪避(${(buffTicks / 25).toFixed(1)}s)`)
+      : (cdTicks > 0
+        ? `[F] 冷却 ${(cdTicks / 25).toFixed(1)}s`
+        : (isMeleeTac ? '[F] ⚡破阵突袭' : '[F] 💨幻影滑步'));
+    const dashCls = buffTicks > 0
+      ? 'bg-cyan-900/90 border-cyan-300 text-cyan-100 font-bold'
+      : (cdTicks > 0
+        ? 'bg-stone-950 border-stone-800 text-stone-500'
+        : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/75 text-sky-100 font-semibold');
+    tacStrip.innerHTML = `
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="text-[10px] text-[#8f7f68] mr-0.5">瞬发技:</span>
+        ${btnsHtml}
+      </div>
+      <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition ${dashCls}" title="快捷键 F / Q：取消攻击后摇、挣脱冰缓并锁定首领，近战获 +25% 致命暴击突袭，远程获 +35% 闪避与 14% 护盾滑步">${dashLabel}</button>
+    `;
+  }
+
   const chpBar = document.getElementById('compactHeroHpBar');
   const chpTxt = document.getElementById('compactHeroHpText');
   const cmpBar = document.getElementById('compactHeroMpBar');
@@ -1477,19 +1519,21 @@ export function renderGrailView() {
   if (navPctEl) navPctEl.textContent = `${b.completionPct}%`;
   if (Game.activeTab !== 'grail') return;
 
-  const regUniques = UNIQUES.filter(u => !u.isMonsterInfrequent);
+  const pinUniques = UNIQUES.filter(u => u.isWt3PinnacleRelic);
+  const regUniques = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic);
   const miUniques = UNIQUES.filter(u => u.isMonsterInfrequent);
+  const pinGot = pinUniques.filter(u => Game.grail.uniques.has(u.id)).length;
   const regUniqGot = regUniques.filter(u => Game.grail.uniques.has(u.id)).length;
   const miGot = miUniques.filter(u => Game.grail.uniques.has(u.id)).length;
   const setGot = Game.grail.sets ? Game.grail.sets.size : 0;
   const rwGot = Game.grail.runewords.size;
   const runeGot = Game.grail.runes.size;
   const totalAll = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
-  const gotAll = regUniqGot + miGot + setGot + rwGot + runeGot;
+  const gotAll = regUniqGot + miGot + pinGot + setGot + rwGot + runeGot;
 
   const badgeEl = document.getElementById('grailProgressBadge');
   if (badgeEl) {
-    badgeEl.textContent = `总收集 ${gotAll}/${totalAll} (${b.completionPct}%) · 暗金 ${regUniqGot + miGot}/${UNIQUES.length} · 绿装 ${setGot}/${SET_ITEMS.length} · 符语 ${rwGot}/${RUNEWORDS.length} · 符文 ${runeGot}/${RUNES.length}`;
+    badgeEl.textContent = `总收集 ${gotAll}/${totalAll} (${b.completionPct}%) · 暗金 ${regUniqGot + miGot + pinGot}/${UNIQUES.length} · 绿装 ${setGot}/${SET_ITEMS.length} · 符语 ${rwGot}/${RUNEWORDS.length} · 符文 ${runeGot}/${RUNES.length}`;
   }
   const fillEl = document.getElementById('grailProgressBarFill');
   if (fillEl) fillEl.style.width = `${b.completionPct}%`;
@@ -1544,6 +1588,14 @@ export function renderGrailView() {
         cls: 'q-unique'
       };
     }),
+    ...pinUniques.map(u => ({
+      cat: 'pinnacle',
+      name: u.name,
+      sub: `${BASES[u.baseId]?.name || u.baseId} · 💀绝望深渊III巅峰限定圣物`,
+      sourceHint: `巅峰限定：地狱【绝望深渊 III (WT3)】讨伐 Lv.115 堕天死神·马萨伊尔 100% 专属掉落（保底 2~3 LP）`,
+      ok: Game.grail.uniques.has(u.id),
+      cls: 'text-cyan-300'
+    })),
     ...miUniques.map(u => {
       const actNo = u.miBossAct || 1;
       return {
@@ -1605,6 +1657,7 @@ export function renderGrailView() {
   if (catTabsEl) {
     const catDefs = [
       ['all', `🏆 全部 (${gotAll}/${totalAll})`],
+      ['pinnacle', `💀 绝望III圣物 (${pinGot}/${pinUniques.length})`],
       ['uniques', `⚔ 传世暗金 (${regUniqGot}/${regUniques.length})`],
       ['mis', `☣ 魔神特绿MI (${miGot}/${miUniques.length})`],
       ['sets', `🌿 13套绿装 (${setGot}/${SET_ITEMS.length})`],
@@ -1633,6 +1686,7 @@ export function renderGrailView() {
   const breakdownEl = document.getElementById('grailCategoryBreakdownCard');
   if (breakdownEl) {
     const rows = [
+      ['绝望III巅峰限定圣物', pinGot, pinUniques.length, 'text-cyan-300'],
       ['传世暗金圣物', regUniqGot, regUniques.length, 'q-unique'],
       ['五幕魔神特绿 (MI)', miGot, miUniques.length, 'text-lime-300'],
       ['13套职业与双职绿装', setGot, SET_ITEMS.length, 'q-set'],

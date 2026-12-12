@@ -36,6 +36,10 @@ const headlessStageState: any = {
   enemyProjectiles: [] as any[],
   hitStopFrames: 0,
   breakFlashFrames: 0,
+  impactShakeFrames: 0,
+  impactShakeAmp: 0,
+  dashGhostFrames: 0,
+  dashDir: 1,
   portalFrames: 0,
   horkBeamFrames: 0,
   liveHeroPos: { x: 2.15, lane: 1 },
@@ -50,6 +54,7 @@ const headlessStageState: any = {
   notifyTick() {},
   playNarrativeScroll(_title: string, _line: string) {},
   triggerShockwave(_sx: number, _sy: number, _w: number, _h: number, _str?: number) {},
+  triggerImpactShake(_frames?: number, _amp?: number) {},
   resizeCanvas() {},
 };
 

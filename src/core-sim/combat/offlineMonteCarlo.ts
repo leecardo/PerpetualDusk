@@ -511,14 +511,14 @@ export const Stage8Runtime: any = {
       const maxRuneOrder = sLvl < 36 ? 12 : (sLvl < 71 ? 21 : 33);
       const runePool = RUNES.filter(r => r.order <= maxRuneOrder);
       const maxUniqQlvl = sLvl < 36 ? Math.max(26, sLvl + 14) : (sLvl < 71 ? Math.max(58, sLvl + 12) : 99);
-      const uniqPool = UNIQUES.filter(u => (u.qlvl || 50) <= maxUniqQlvl);
+      const uniqPool = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && (u.qlvl || 50) <= maxUniqQlvl);
 
       let sRunes = 0, sHigh = 0, sUniq = 0, sLp = 0, sWs = 0, sKeys = 0;
       const sDust = Math.max(1, Math.round(waves * 0.48 * ev.horkMult));
       const sShards = Math.max(1, Math.round(waves * 0.16 * ev.horkMult));
 
       for (let b = 0; b < buckets; b++) {
-        const pRune = Math.min(0.85, 1 - Math.pow(1 - 0.022 * ev.route.runeMult * ev.horkMult, scale));
+        const pRune = Math.min(0.65, 1 - Math.pow(1 - 0.011 * ev.route.runeMult * ev.horkMult, scale));
         if (runePool.length > 0 && Math.random() < pRune) {
           const rPick = rollWeightedRuneFromPool(runePool);
           targetRealm.runes[rPick.id] = (targetRealm.runes[rPick.id] || 0) + 1;
@@ -527,7 +527,7 @@ export const Stage8Runtime: any = {
           if (rPick.order >= 23) { sHigh++; rg.highRunes++; }
         }
 
-        const pUniq = Math.min(0.72, 1 - Math.pow(1 - 0.01 * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
+        const pUniq = Math.min(0.45, 1 - Math.pow(1 - 0.0045 * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
         if (sUniq < 6 && uniqPool.length > 0 && Math.random() < pUniq) {
           const uDef = uniqPool[randInt(0, uniqPool.length - 1)];
           const lp = sLvl >= 50 && Math.random() < (0.22 + ev.route.lpBonus) ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
@@ -541,7 +541,7 @@ export const Stage8Runtime: any = {
         // P1-4 离线同步产出职业绿色套装 (SET_ITEMS) 与赫拉迪姆终局宝珠 (HORADRIC_JEWELS)！
         if (!targetRealm.jewels) targetRealm.jewels = {};
         const eligibleSetPool = SET_ITEMS.filter(si => (si.qlvl || 55) <= maxUniqQlvl);
-        const pSet = Math.min(0.65, 1 - Math.pow(1 - 0.0085 * ev.route.uniqMult * effMfMult, scale));
+        const pSet = Math.min(0.42, 1 - Math.pow(1 - 0.0042 * ev.route.uniqMult * effMfMult, scale));
         if ((rg.sets || 0) < 6 && eligibleSetPool.length > 0 && Math.random() < pSet) {
           const sDef = eligibleSetPool[randInt(0, eligibleSetPool.length - 1)];
           const sItem = createItemFromSet(sDef.id, false);
@@ -551,14 +551,14 @@ export const Stage8Runtime: any = {
         }
         if (sl.difficulty === 'hell' && sLvl >= 78) {
           if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
-          const pJwl = Math.min(0.24, 1 - Math.pow(1 - 0.0036 * ev.route.uniqMult, scale));
+          const pJwl = Math.min(0.12, 1 - Math.pow(1 - 0.0016 * ev.route.uniqMult, scale));
           if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
             const jr = Math.random();
             const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
             const uPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
-            const rolledOffJwl = jr < 0.65
+            const rolledOffJwl = jr < 0.84
               ? rollProceduralRareJewel()
-              : rollVariableHoradricJewel((sLvl >= 84 && jr >= 0.89 && ksPool.length > 0) ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
+              : rollVariableHoradricJewel((sLvl >= 85 && jr >= 0.965 && ksPool.length > 0) ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
             targetRealm.customJewels.unshift(rolledOffJwl);
             rg.jewels = (rg.jewels || 0) + 1;
           }
@@ -569,7 +569,7 @@ export const Stage8Runtime: any = {
         }
 
         if (sl.difficulty === 'hell' && sLvl >= 75) {
-          const pKey = Math.min(0.24, 1 - Math.pow(1 - ev.route.keyRate * 0.065, scale));
+          const pKey = Math.min(0.14, 1 - Math.pow(1 - ev.route.keyRate * 0.022, scale));
           if (Math.random() < pKey) {
             const kType = ev.route.keyPool === 'mixed' ? ['terror', 'hate', 'destruction'][randInt(0, 2)] : ev.route.keyPool;
             targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;

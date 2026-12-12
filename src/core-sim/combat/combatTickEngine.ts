@@ -209,6 +209,13 @@ export function stepSingleTick() {
     }
   }
 
+  // v68 战术瞬步/破阵突袭冷却与增益计时推进
+  if ((c.tacticalDashCdTicks || 0) > 0) c.tacticalDashCdTicks -= 1;
+  if ((c.tacticalBuffTicks || 0) > 0) c.tacticalBuffTicks -= 1;
+  for (const em of aliveEnemies) {
+    if ((em._hitFlashFrames || 0) > 0) em._hitFlashFrames -= 1;
+  }
+
   // 2. 八专精异构 25fps 施法/武技帧状态推进（含苦修0蓝耗、圣堂裁决官FCR档位、秘术超频减帧、近战IAS折算与敌方血魔诅咒交互）
   if (c.hero.fhrLeft > 0) {
     c.hero.fhrLeft -= 1;
@@ -436,7 +443,9 @@ export function stepSingleTick() {
           }
           continue;
         }
-        if (!e.isUber && (heroStats.dex_dodge_pct || 0) > 0 && Math.random() * 100 < (e.bypassDef ? heroStats.dex_dodge_pct * 0.65 : heroStats.dex_dodge_pct)) {
+        const tacDodgeAdd = ((c.tacticalBuffTicks || 0) > 0 && c.tacticalBuffMode === 'evade') ? 35 : 0;
+    const effDodgePct = Math.min(82, (heroStats.dex_dodge_pct || 0) + tacDodgeAdd);
+    if ((!e.isUber || tacDodgeAdd > 0) && effDodgePct > 0 && Math.random() * 100 < (e.bypassDef ? effDodgePct * 0.65 : effDodgePct)) {
           if (Math.random() < 0.6 && typeof StageBridge !== 'undefined') {
             StageBridge.pops.push({ text: '⚡身法闪避!', x: 2.32, lane: 1, color: '#67e8f9', ttl: 17 });
           }
@@ -1208,8 +1217,9 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const activeDmgProf = getActiveDamageProfile();
   const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
   const isElemOrMagicSkill = (activeDmgProf.elem !== 'phys') || Boolean(activeDmgProf.altElem);
-  const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 22 : 0;
-  const critChance = hasElemOverload ? 0 : Math.min(92, (heroStats.crit_deadly_pct || 0) + markCritAdd);
+  const tacCritAdd = (Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === 'assault') ? 25 : 0;
+  const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 22 : 0) + tacCritAdd;
+  const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
   const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
   const critMult = hasElemOverload ? (isElemOrMagicSkill ? 1.38 : 1.0) : (isCritRoll ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0);
   const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
@@ -1769,6 +1779,13 @@ export function damageEnemy(enemy, dmg, heroStats) {
   if (typeof Stage7Runtime !== 'undefined' && enemy.hp > 0) {
     Stage7Runtime.onEnemyDamaged(enemy, actual, heroStats);
   }
+  if (actual > 0) {
+    const heavyRatio = actual / Math.max(1, enemy.maxHp || 100);
+    enemy._hitFlashFrames = Math.max(enemy._hitFlashFrames || 0, heavyRatio >= 0.14 ? 3 : 2);
+    if (heavyRatio >= 0.22 && (enemy.isElite || enemy.isBoss) && typeof StageBridge !== 'undefined' && typeof StageBridge.triggerImpactShake === 'function') {
+      StageBridge.triggerImpactShake(3, 1.8);
+    }
+  }
   if (enemy.hp <= 0) {
     onMonsterKilled(enemy, heroStats);
     // 赛道 B2：近战先锋破阵顺劈 — 严格限定为近战先锋流派（绝不让穿高跑鞋的远程法师/陷阱刺客触发近战顺劈！）
@@ -1866,22 +1883,22 @@ export function onMonsterKilled(enemy, heroStats) {
     ItemProcRuntime.onEnemySlainProc(enemy, heroStats, getMercAggregatedStats());
   }
 
-  // v67 赫拉迪姆宝珠地狱后期渐进掉落与全量变量收纳体系（普通/噩梦零掉落；地狱前中期仅极低率初见亮金珠；地狱后期 mLvl>=78 逐步解锁变量彩虹刻面与 mLvl>=84 ★基石宝珠！）
+  // v68 深度校准版：赫拉迪姆宝珠地狱后期低频珍稀掉落（压降暗金/基石珠泛滥率约 80%，亮金珠占 84%、变量暗金刻面占 12.5%、★基石珠占 3.5%）
   const jwlMlvl = enemy.lvl || 10;
   if (diffSpec.id === 'hell' && (enemy.isElite || enemy.isBoss || enemy.isCow) && jwlMlvl >= 68) {
     const baseHellJwlProb = enemy.isCowKing
-      ? (jwlMlvl >= 82 ? 0.16 : 0.05)
+      ? (jwlMlvl >= 82 ? 0.065 : 0.025)
       : (enemy.isBoss
-        ? (jwlMlvl >= 84 ? 0.055 : (jwlMlvl >= 78 ? 0.036 : 0.015))
+        ? (jwlMlvl >= 85 ? 0.026 : (jwlMlvl >= 78 ? 0.016 : 0.0075))
         : (enemy.isCow
-          ? (jwlMlvl >= 82 ? 0.0085 : 0.003)
-          : (jwlMlvl >= 85 ? 0.026 : (jwlMlvl >= 78 ? 0.015 : 0.0055))));
-    const jewelProb = Math.min(0.28, baseHellJwlProb * (isTzKill ? 1.45 : 1.0) * (1 + (pp - 1) * 0.10));
+          ? (jwlMlvl >= 82 ? 0.0032 : 0.0012)
+          : (jwlMlvl >= 85 ? 0.0095 : (jwlMlvl >= 78 ? 0.0055 : 0.0020))));
+    const jewelProb = Math.min(0.10, baseHellJwlProb * (isTzKill ? 1.30 : 1.0) * (1 + (pp - 1) * 0.06));
     if (Math.random() < jewelProb) {
       const jr = Math.random();
       const allowUniqueFacet = jwlMlvl >= 78;
-      const allowKeystone = jwlMlvl >= 84;
-      if (!allowUniqueFacet || jr < 0.65) {
+      const allowKeystone = jwlMlvl >= 85;
+      if (!allowUniqueFacet || jr < 0.84) {
         const rareJwl = rollProceduralRareJewel();
         const vRes = addCustomJewelToVault(rareJwl);
         if (rareJwl.isPerfect) {
@@ -1895,13 +1912,17 @@ export function onMonsterKilled(enemy, heroStats) {
       } else {
         const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
         const stdPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
-        const jPick = (allowKeystone && jr >= 0.89 && ksPool.length > 0)
+        const jPick = (allowKeystone && jr >= 0.965 && ksPool.length > 0)
           ? ksPool[randInt(0, ksPool.length - 1)]
           : stdPool[randInt(0, stdPool.length - 1)];
+        const alreadyHadThisKs = Boolean(
+          jPick && jPick.tier === 'keystone' && Array.isArray(Game.drawer.customJewels) &&
+          Game.drawer.customJewels.some(x => x && x.templateId === jPick.id)
+        );
         const rolledVar = rollVariableHoradricJewel(jPick);
         const vRes = addCustomJewelToVault(rolledVar);
         const isKs = rolledVar.tier === 'keystone';
-        if (isKs || rolledVar.isPerfect) {
+        if (rolledVar.isPerfect || (isKs && !alreadyHadThisKs)) {
           SoundFx.t0GrailDrop();
           if (typeof StageBridge !== 'undefined') {
             StageBridge.spawnLootBeam({
@@ -1928,13 +1949,15 @@ export function onMonsterKilled(enemy, heroStats) {
     }
   }
 
-  // 地狱难度精英/魔神真实掉落【破免超大护身符 Sunder Charm】（恐怖地带爆率×1.8！）
-  if (diffSpec.allowSunderDrop && (enemy.isElite || enemy.isBoss) && typeof Stage6Runtime !== 'undefined') {
+  // v68 深度校准【破免超大护身符 Sunder Charm】掉率：首块破免板保持顺畅获取（精英1.6%/首领5.5%，恐怖地带×2.0），已持有后压降 >96% 杜绝满屏重复破免板！
+  if (diffSpec.allowSunderDrop && (enemy.isElite || enemy.isBoss) && ((enemy.lvl || 75) >= 75 || isTzKill) && typeof Stage6Runtime !== 'undefined') {
     const ownsSunder = Stage6Runtime.ownsAnySunderCharm();
-    const sunderProb = (ownsSunder ? 0.045 : 0.22) * (isTzKill ? 1.8 : 1.0);
+    const sunderProb = ownsSunder
+      ? (enemy.isBoss ? 0.0055 : (isTzKill ? 0.0022 : 0.0006))
+      : ((enemy.isBoss ? 0.055 : 0.016) * (isTzKill ? 2.0 : 1.0));
     if (Math.random() < sunderProb) {
       const droppedSunder = Stage6Runtime.grantSunderCharmDrop();
-      if (droppedSunder && typeof StageBridge !== 'undefined') {
+      if (droppedSunder && !ownsSunder && typeof StageBridge !== 'undefined') {
         StageBridge.spawnLootBeam({
           tier: 'unique',
           label: droppedSunder.name,
@@ -1945,25 +1968,25 @@ export function onMonsterKilled(enemy, heroStats) {
     }
   }
 
-  // v49 校准后符文掉落判定（常规地图掉率下调约 72%，消除满屏刷符噪音；女伯爵/崔凡克/熔炉/牛场保留定向寻符价值）
+  // v68 深度校准符文掉落密度与高号符文异象门槛（配合 runes.json 22#~33# 陡峭衰减权重，让 26#+ 高符回归真正的刷宝圣杯！）
   const baseRuneProb = enemy.isCowKing
-    ? 0.22
+    ? 0.14
     : (enemy.isCow
-      ? 0.030
+      ? 0.018
       : (node.type === 'rune'
-        ? (enemy.isElite ? 0.135 : 0.016)
-        : (enemy.isBoss ? 0.065 : (enemy.isElite ? 0.024 : 0.0075))));
+        ? (enemy.isElite ? 0.118 : 0.010)
+        : (enemy.isBoss ? 0.045 : (enemy.isElite ? 0.016 : 0.0052))));
   const isCountessWp = node && node.nodeId === 'wp_a1_countess' && enemy.isElite;
-  const runeChance = Math.min(0.55, baseRuneProb * (isCountessWp ? 2.10 : 1.0) * (1 + Game.atlasRanks.at_rune_echo * 0.15));
+  const runeChance = Math.min(0.42, baseRuneProb * (isCountessWp ? 2.20 : 1.0) * (1 + Game.atlasRanks.at_rune_echo * 0.12));
   if (Math.random() < runeChance) {
     const allowedRunes = RUNES.filter(x => x.order <= diffSpec.maxRuneOrder);
     const picked = rollWeightedRuneFromPool(allowedRunes);
     Game.drawer.runes[picked.id] = (Game.drawer.runes[picked.id] || 0) + 1;
     Game.grail.runes.add(picked.id);
-    const isT0Rune = picked.order >= 24;
+    const isT0Rune = picked.order >= 26;
     if (isT0Rune) SoundFx.t0GrailDrop();
     else SoundFx.runeDrop(picked.order);
-    if (picked.order >= 20 && typeof StageBridge !== 'undefined') {
+    if (picked.order >= 22 && typeof StageBridge !== 'undefined') {
       StageBridge.spawnLootBeam({
         tier: 'rune',
         label: picked.name,
@@ -2068,9 +2091,14 @@ export function onMonsterKilled(enemy, heroStats) {
   const weightedBaseId = (() => {
     if (pickedBucketKeys.length <= 1) return pickedBucketKeys[0];
     let wSum = 0;
+    const isHighAlvlZone = Boolean(isTzKill && mLvl >= 85);
     const weights = pickedBucketKeys.map(k => {
       const reqC = BASE_CLASS_RESTRICTIONS[k];
-      const w = !reqC ? 1.0 : (reqC.includes(activePriForLoot) ? 1.35 : 0.35);
+      const clsW = !reqC ? 1.0 : (reqC.includes(activePriForLoot) ? 1.35 : 0.35);
+      // v68 还原暗黑2正统 TC 财宝阶梯稀有度金字塔：TC84/TC87 顶级菁英底材显著稀于普通/扩展底材！
+      const bQlvl = BASES[k]?.qlvl || 15;
+      const tcTierW = bQlvl >= 80 ? (isHighAlvlZone ? 0.22 : 0.14) : (bQlvl >= 69 ? 0.35 : (bQlvl >= 43 ? 0.65 : 1.0));
+      const w = clsW * tcTierW;
       wSum += w;
       return w;
     });
@@ -2088,9 +2116,9 @@ export function onMonsterKilled(enemy, heroStats) {
   const effSetMf = calcEffectiveSetMf(rawMf);
   const effRareMf = calcEffectiveRareMf(rawMf);
   const lvlMaturity = Math.min(1, Math.max(0, (mLvl - 6) / 74));
-  const bossQMult = enemy.isBoss ? 2.1 : (enemy.isElite ? 0.95 : 0.28);
-  const uniqueChance = 0.055 * bossQMult * (1 + effUniqueMf / 110);
-  const setChance = 0.045 * bossQMult * (1 + effSetMf / 120);
+  const bossQMult = enemy.isBoss ? 1.80 : (enemy.isElite ? 0.68 : 0.14);
+  const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160);
+  const setChance = 0.026 * bossQMult * (1 + effSetMf / 165);
   // v60 校准金色(亮金)与蓝色(魔法)金字塔比例：显著下调早期与常规亮金泛滥率，抬升蓝色魔法装为主力过渡与珠宝匠/技能蓝装来源！
   const rareBase = enemy.isBoss
     ? (0.15 + 0.06 * lvlMaturity)
@@ -2148,8 +2176,26 @@ export function onMonsterKilled(enemy, heroStats) {
 
   const eligibleSets = SET_ITEMS.filter(si => si.baseId === baseId && (si.qlvl || 55) <= mLvl + 6);
   if (roll < uniqueChance) {
-    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && u.baseId === baseId && u.qlvl <= mLvl + 4);
-    const matchUniq = candidates.length > 0 ? candidates[randInt(0, candidates.length - 1)] : null;
+    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && u.qlvl <= mLvl + 4);
+    let matchUniq = null;
+    if (candidates.length === 1) {
+      const onlyU = candidates[0];
+      const tc87Gate = (onlyU.qlvl || 30) >= 83 ? (enemy.isBoss ? 0.68 : (isTzKill ? 0.55 : 0.38)) : 1.0;
+      if (Math.random() < tc87Gate) matchUniq = onlyU;
+    } else if (candidates.length > 1) {
+      let uwSum = 0;
+      const uws = candidates.map(u => {
+        const uw = 1 / (1 + Math.max(0, (u.qlvl || 30) - 55) * 0.05);
+        uwSum += uw;
+        return uw;
+      });
+      let uRoll = Math.random() * uwSum;
+      matchUniq = candidates[0];
+      for (let ui = 0; ui < candidates.length; ui++) {
+        if (uRoll < uws[ui]) { matchUniq = candidates[ui]; break; }
+        uRoll -= uws[ui];
+      }
+    }
     if (matchUniq) {
       const lpBonus = getGrailBonuses().lpMult * (node.type === 'tz' ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1.0);
       const lpRoll = Math.random();
@@ -2300,3 +2346,73 @@ export function drinkBeltPotion(who, type) {
   return true;
 }
 
+
+
+// =========================================================================
+// 9. v68 主动战术瞬发操控与破阵突袭/幻影滑步手感引擎（零延迟后摇取消 + 预输入缓冲）
+// =========================================================================
+export function queueManualHeroSkill(skillKind: 'curse_lr' | 'static_field' | 'chain_light' | 'light_bolt') {
+  const c = Game.combat;
+  if (!c || !c.hero) return false;
+  const kit = getActiveMasteryKit();
+  const sk = kit?.skills?.[skillKind];
+  if (!sk) return false;
+  c.queuedManualSkill = skillKind;
+  // 若当前动作已完成出手点（处于收招后摇阶段），立即取消剩余后摇实现动作游戏级瞬发衔接！
+  if (c.hero.state === 'casting' && c.hero.fired) {
+    c.hero.state = 'idle';
+    c.hero.elapsed = 0;
+  }
+  if (typeof StageBridge !== 'undefined') {
+    StageBridge.pops.push({ text: `⚡瞬发:${sk.name}`, x: StageBridge.liveHeroPos?.x || 2.2, lane: 0, color: '#fde047', ttl: 16 });
+  }
+  return true;
+}
+
+export function triggerTacticalManeuver() {
+  const c = Game.combat;
+  if (!c || !c.hero) return { ok: false, reason: '未在战斗中' };
+  if ((c.tacticalDashCdTicks || 0) > 0) {
+    const remSec = ((c.tacticalDashCdTicks || 0) / 25).toFixed(1);
+    showToast(`战术位移冷却中（剩余 ${remSec}s）`, 'info');
+    return { ok: false, reason: 'cooldown', remTicks: c.tacticalDashCdTicks };
+  }
+  const kit = getActiveMasteryKit();
+  const isMeleeStyle = Boolean(kit.isMartial && !kit.isTrapRanged && !kit.isRangedBow);
+  c.tacticalDashCdTicks = 125; // 5.0s 冷却
+  c.tacticalBuffTicks = 55;    // 2.2s 爆发/闪避窗口
+  c.tacticalBuffMode = isMeleeStyle ? 'assault' : 'evade';
+  c.heroChillTicks = 0;        // 瞬间挣脱冰缓
+
+  // 后摇取消 + 首领/精英斩首集火锁定（将场上首领或最高危精英置顶为第一主目标！）
+  if (c.hero.state === 'casting' && c.hero.fired) {
+    c.hero.state = 'idle';
+    c.hero.elapsed = 0;
+  }
+  if (Array.isArray(c.enemies) && c.enemies.length > 1) {
+    c.enemies.sort((a, b) => {
+      const sa = (a.hp > 0 ? 100 : 0) + (a.isBoss ? 40 : (a.isElite ? 20 : 0));
+      const sb = (b.hp > 0 ? 100 : 0) + (b.isBoss ? 40 : (b.isElite ? 20 : 0));
+      return sb - sa;
+    });
+  }
+
+  if (!isMeleeStyle) {
+    const shieldAdd = Math.max(45, Math.round((c.hero.maxHp || 400) * 0.14));
+    c.hero.absorbShield = Math.min(Math.round((c.hero.maxHp || 400) * 0.65), (c.hero.absorbShield || 0) + shieldAdd);
+  }
+  if (typeof StageBridge !== 'undefined') {
+    StageBridge.dashGhostFrames = 12;
+    StageBridge.dashDir = isMeleeStyle ? 1 : -1;
+    if (typeof StageBridge.triggerImpactShake === 'function') StageBridge.triggerImpactShake(3, 2.0);
+    StageBridge.pops.push({
+      text: isMeleeStyle ? '⚡破阵突袭(+25%暴击/锁定首领)!' : '💨幻影滑步(+35%闪避/+14%护盾)!',
+      x: StageBridge.liveHeroPos?.x || 2.2,
+      lane: 1,
+      color: isMeleeStyle ? '#fb923c' : '#38bdf8',
+      ttl: 24
+    });
+  }
+  SoundFx.portalWhoosh ? SoundFx.portalWhoosh() : SoundFx.socketClink();
+  return { ok: true, mode: c.tacticalBuffMode };
+}

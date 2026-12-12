@@ -440,6 +440,16 @@ export const Stage6Runtime: any = {
     return this.placedCharms.some(p => p.charm && p.charm.uniqueGroup === 'gheed');
   },
 
+  ownsAnyAnnihilus() {
+    return this.placedCharms.some(p => p.charm && p.charm.uniqueGroup === 'anni')
+      || this.reserveCharms.some(c => c && c.uniqueGroup === 'anni');
+  },
+
+  ownsAnyReaperCharm() {
+    return this.placedCharms.some(p => p.charm && p.charm.uniqueGroup === 'reaper')
+      || this.reserveCharms.some(c => c && c.uniqueGroup === 'reaper');
+  },
+
   grantSunderCharmDrop() {
     const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
     const pri = sl ? sl.primaryMastery : 'storm_sorcery';
@@ -1433,7 +1443,7 @@ export const GheedGambleRuntime: any = {
       const roll = Math.random();
       let item = null;
 
-      const uniqCandidates = UNIQUES.filter(u => u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
+      const uniqCandidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
       const setCandidates = SET_ITEMS.filter(si => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
 
       const luckMult = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().gheedLuckMult || 1.0) : 1.0;
