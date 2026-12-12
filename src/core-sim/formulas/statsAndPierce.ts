@@ -88,7 +88,7 @@ export function ensureSlotWaypointFields(sl) {
   }
   const qr = sl.questRewards && Array.isArray(sl.questRewards.completed) ? sl.questRewards.completed : [];
   for (const d of ['normal', 'nightmare', 'hell']) {
-    const setActs = new Set(sl.unlockedActsByDiff[d]);
+    const setActs = new Set<number>(sl.unlockedActsByDiff[d]);
     if (qr.includes(`${d}:d5`)) { setActs.add(1); setActs.add(2); }
     if (qr.includes(`${d}:d10`)) { setActs.add(1); setActs.add(2); setActs.add(3); }
     if (qr.includes(`${d}:d15`)) { [1, 2, 3, 4, 5].forEach(a => setActs.add(a)); }
@@ -721,7 +721,7 @@ export function isRealBlockShieldEquipped() {
 }
 
 export function getHeroAggregatedStats() {
-  const st = {
+  const st: Record<string, any> = {
     all_skills: 0,
     charm_skills: 0,
     sorceress_skills: 0,
@@ -756,7 +756,7 @@ export function getHeroAggregatedStats() {
     }
   }
   // 多套装家族解算（支持塔·拉夏5件套、暮光猎神4件套、荒野万兽4件套独立统计或混搭！）
-  const setCountsByFamily = {};
+  const setCountsByFamily: Record<string, number> = {};
   for (const pid of activeSetPieceIds) {
     const def = SET_ITEMS.find(x => x.id === pid);
     if (def) setCountsByFamily[def.setId] = (setCountsByFamily[def.setId] || 0) + 1;
@@ -1259,7 +1259,7 @@ export function getMercAggregatedStats() {
   const aura = ensureValidMercStance();
   const heroLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot())
     ? (ChronicleRuntime.getActiveSlot().level || 85) : 85;
-  const st = {
+  const st: Record<string, any> = {
     mercType: spec.id,
     mercName: spec.name,
     aura,

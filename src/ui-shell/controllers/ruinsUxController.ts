@@ -623,7 +623,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const guideStrip = document.getElementById('expeditionAutoGuideStrip');
     if (guideStrip) {
       guideStrip.addEventListener('click', e => {
-        const gBtn = e.target.closest('[data-guide-act]');
+        const gBtn = (e.target as HTMLElement).closest('[data-guide-act]');
         if (gBtn) this.handleAutoGuideAction(gBtn.getAttribute('data-guide-act'));
       });
     }
@@ -652,7 +652,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const recentDropsBar = document.getElementById('stageRecentDropsBar');
     if (recentDropsBar) {
       recentDropsBar.addEventListener('click', e => {
-        const btn = e.target.closest('[data-beam-inspect]');
+        const btn = (e.target as HTMLElement).closest('[data-beam-inspect]');
         if (!btn) return;
         const targetUid = btn.getAttribute('data-beam-inspect');
         const found = findItemAnywhere(targetUid);
@@ -683,7 +683,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
     // 切换角色后自动收起名册抽屉，保持视野干净
     document.getElementById('slotSwitcherPills').addEventListener('click', e => {
-      if (e.target.closest('.slot-pill-btn')) rosterDrawer.classList.add('hidden');
+      if ((e.target as HTMLElement).closest('.slot-pill-btn')) rosterDrawer.classList.add('hidden');
     });
 
     // 战场智能巡航开关与次级更多折叠抽屉
@@ -692,12 +692,12 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const extra = document.getElementById('expeditionExtraDrawer');
       const open = extra.classList.contains('hidden');
       extra.classList.toggle('hidden', !open);
-      e.currentTarget.textContent = open ? '收起 ▴' : '更多 ▾';
+      (e.currentTarget as HTMLElement).textContent = open ? '收起 ▴' : '更多 ▾';
     });
 
     // 手动点击分支推进后自动清除驻停提示条
     document.getElementById('roguelikeMapGrid').addEventListener('click', e => {
-      if (e.target.closest('.dag-branch-btn')) {
+      if ((e.target as HTMLElement).closest('.dag-branch-btn')) {
         this.pauseBannerMsg = '';
         this.wavesClearedInCurrentNode = 0;
         this.syncCruiseButtonUI();
@@ -709,14 +709,14 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const chkAutoId = document.getElementById('chkAutoIdentify');
     if (chkAutoId) {
       chkAutoId.addEventListener('change', e => {
-        this.autoIdentifyEnabled = e.target.checked;
+        this.autoIdentifyEnabled = (e.target as HTMLInputElement).checked;
         showToast(this.autoIdentifyEnabled ? '已开启迪卡·凯恩自动免费辨识' : '已切换为手动使用辨识卷轴鉴定', 'info');
       });
     }
     const fltBar = document.getElementById('inventoryFilterBar');
     if (fltBar) {
       fltBar.addEventListener('click', e => {
-        const btn = e.target.closest('[data-inv-filter]');
+        const btn = (e.target as HTMLElement).closest('[data-inv-filter]');
         if (!btn) return;
         this.invFilter = btn.getAttribute('data-inv-filter') || 'all';
         fltBar.querySelectorAll('.inv-flt-btn').forEach(b => {
@@ -739,21 +739,21 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const jwlStripBox = document.getElementById('jewelDrawerStrip');
     if (jwlStripBox) {
       jwlStripBox.addEventListener('click', e => {
-        const fltBtn = e.target.closest('[data-jewel-vault-filter]');
+        const fltBtn = (e.target as HTMLElement).closest('[data-jewel-vault-filter]');
         if (fltBtn) {
           (Game as any).jewelVaultFilter = fltBtn.getAttribute('data-jewel-vault-filter') || 'all';
           renderCurrencyDrawer();
           return;
         }
-        if (e.target.closest('[data-salvage-imperfect-jewels]')) {
+        if ((e.target as HTMLElement).closest('[data-salvage-imperfect-jewels]')) {
           salvageImperfectCustomJewels();
           return;
         }
-        if (e.target.closest('[data-salvage-rare-jewels]')) {
+        if ((e.target as HTMLElement).closest('[data-salvage-rare-jewels]')) {
           salvageUnlockedCustomJewels();
           return;
         }
-        const lockBtn = e.target.closest('[data-lock-rare-jewel]');
+        const lockBtn = (e.target as HTMLElement).closest('[data-lock-rare-jewel]');
         if (lockBtn && Array.isArray(Game.drawer.customJewels)) {
           const targetUid = lockBtn.getAttribute('data-lock-rare-jewel');
           const foundJ = Game.drawer.customJewels.find(x => x && x.uid === targetUid);
@@ -767,10 +767,10 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         }
       });
     }
-    const inpInvSearch = document.getElementById('inpInventorySearch');
+    const inpInvSearch = document.querySelector<HTMLInputElement>('#inpInventorySearch');
     if (inpInvSearch) {
       inpInvSearch.addEventListener('input', e => {
-        Game.invSearchQuery = e.target.value || '';
+        Game.invSearchQuery = (e.target as HTMLInputElement).value || '';
         renderInventoryView();
       });
     }
@@ -854,7 +854,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
     // v54：一键清空公共仓库（带页内二次确认弹窗、🔒上锁圣物保护开关与实时折算材料预览）
     const clearModal = document.getElementById('clearStashConfirmModal');
-    const clearChk = document.getElementById('chkClearStashIncludeLocked');
+    const clearChk = document.querySelector<HTMLInputElement>('#chkClearStashIncludeLocked');
     const clearSummary = document.getElementById('clearStashSummaryBox');
     const updateClearStashPreview = () => {
       if (!clearSummary) return;
@@ -874,7 +874,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         <div>· 本次即将清空销毁：<strong class="${targetList.length > 0 ? 'text-red-300' : 'text-stone-400'}">${targetList.length} 件</strong>${!includeLocked && lockedCnt > 0 ? `（自动保留 ${lockedCnt} 件🔒上锁装备）` : ''}</div>
         <div class="pt-1 border-t border-[#2c221c] text-emerald-300">· 预计回收折算：金币 +${estGold.toLocaleString()} · 奥术粉尘 +${estDust} · 铁匠碎块 +${estShard}</div>
       `;
-      const confirmBtn = document.getElementById('btnConfirmClearStash');
+      const confirmBtn = document.querySelector<HTMLButtonElement>('#btnConfirmClearStash');
       if (confirmBtn) confirmBtn.disabled = targetList.length === 0;
     };
     const closeClearStashModal = () => {
@@ -942,30 +942,30 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const host = found.item;
       Game.wsSelectedHostUid = host.uid;
 
-      const autoRwBtn = e.target.closest('[data-inline-autofill-rw]');
+      const autoRwBtn = (e.target as HTMLElement).closest('[data-inline-autofill-rw]');
       if (autoRwBtn) {
         this.executeAutoFillRuneword(host, autoRwBtn.getAttribute('data-inline-autofill-rw'));
         return;
       }
-      const inlineJewelBtn = e.target.closest('[data-inline-jewel]');
+      const inlineJewelBtn = (e.target as HTMLElement).closest('[data-inline-jewel]');
       if (inlineJewelBtn) {
         socketJewelIntoItem(host, inlineJewelBtn.getAttribute('data-inline-jewel'), false);
         renderAll();
         return;
       }
-      const runeBtn = e.target.closest('[data-inline-rune]');
+      const runeBtn = (e.target as HTMLElement).closest('[data-inline-rune]');
       if (runeBtn) {
         socketRuneIntoItem(host, runeBtn.getAttribute('data-inline-rune'), false);
         renderAll();
         return;
       }
-      const fpBtn = e.target.closest('[data-inline-fp]');
+      const fpBtn = (e.target as HTMLElement).closest('[data-inline-fp]');
       if (fpBtn) {
         runFpCraft(host.uid, fpBtn.getAttribute('data-inline-fp'));
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         return;
       }
-      const forgeAct = e.target.closest('[data-inline-forge]');
+      const forgeAct = (e.target as HTMLElement).closest('[data-inline-forge]');
       if (!forgeAct) return;
       const kind = forgeAct.getAttribute('data-inline-forge');
       if (kind === 'cube_socket') {
@@ -977,7 +977,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         renderAll();
       } else if (kind === 'lp_fuse') {
-        const donorSel = document.getElementById('selInlineLpDonor');
+        const donorSel = document.querySelector<HTMLSelectElement>('#selInlineLpDonor');
         if (donorSel && donorSel.value) {
           runLpFusion(host.uid, donorSel.value);
           if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();

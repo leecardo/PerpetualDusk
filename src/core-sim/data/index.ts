@@ -234,7 +234,7 @@ export const SECONDARY_SUPPORT_SKILLS: Record<string, any> = Object.fromEntries(
 
 export const MONSTER_ECOLOGY_DATA = monstersJson;
 
-export function formatStatLine(stat, val, hostItem) {
+export function formatStatLine(stat, val, hostItem = null) {
   if (stat === 'convert_phys_to_cold') return `★跨系转伤【凛冬夜刃】：物理与武学主攻 ${val}% 转化为【❄️冰冷伤害】(吃破冰/冰增伤/元素超载并附加霜冻)`;
   if (stat === 'convert_to_poison') return `★跨系转伤【蚀骨毒舞】：物理/武学/炎雷主攻 ${val}% 转化为【☣️剧毒酸蚀伤害】(吃破毒/元素超载并禁疗)`;
   if (stat === 'convert_phys_to_fire') return `★跨系转伤【炎誓裁决】：物理旋风/盾击主攻 ${val}% 转化为【🔥神圣烈焰伤害】(吃破火/火增伤/元素超载)`;

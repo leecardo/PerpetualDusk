@@ -167,6 +167,12 @@ assert.strictEqual(CoreSim.Game.combat.tick >= 300, true, 'Advanced >=300 determ
 const audit = CoreSim.InvariantAuditorCore.runInvariantAudit(true);
 assert.strictEqual(audit.ok, true, '7-invariant watchdog passed 100% green in pure headless Node');
 
+// Regression: extracted modules must import their pinnacle-loot dependencies.
+const relicCount = CoreSim.Game.stash.length;
+CoreSim.Stage7Runtime.awardWt3PinnacleSpoils();
+assert.strictEqual(CoreSim.Game.stash.length, relicCount + 1, 'Pinnacle spoils award a relic without missing-module globals');
+assert.ok(CoreSim.Stage7Runtime.lastDroppedReaperRelic.locked, 'Pinnacle relic stays locked');
+assert.strictEqual(CoreSim.queueManualHeroSkill('unknown_skill'), false, 'Unknown manual skill IDs are rejected');
 // Verify Tauri Desktop Atomic FS + Steam Cloud & MiniGame KV adapters
 const mockDisk = new Map();
 let cloudWrites = 0;

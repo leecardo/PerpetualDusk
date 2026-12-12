@@ -7,7 +7,6 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, BASE_CLASS_RESTRICTIONS,
   MASTERY_DEFS, MASTERY_DAMAGE_PROFILES, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel,
-  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool,
   getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool
 } from '../data';
 import { Game } from '../state';
@@ -1576,7 +1575,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled && e === aliveEnemies[0]) {
         InvariantAuditorCore.recordOutgoingTrace({
           skill: kit.skills.chain_light.name, target: e.name, baseRange: [minD, maxD], wepAdd: wepScaleAoe, griefAdd: Math.round(griefBonus * 0.75),
-          skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sundered, cbCut: 0, finalDmg: dmg
+          skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sunderApplied, cbCut: 0, finalDmg: dmg
         });
       }
       if (activeDmgProf.convertedFromPhys) {
@@ -1719,7 +1718,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled) {
         InvariantAuditorCore.recordOutgoingTrace({
           skill: kit.skills.light_bolt.name, target: target.name, baseRange: [minD, maxD], wepAdd: wepScaleSingle, griefAdd: Math.round(griefBonus),
-          skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sundered, cbCut: lastCbCut, finalDmg: dmg
+          skillBonus, edMult, treeMult, keystoneMult, critMult, raw, elem: getActiveDamageProfile().label, effRes: ri.res, sundered: ri.sunderApplied, cbCut: lastCbCut, finalDmg: dmg
         });
       }
       damageEnemy(target, dmg, heroStats);
@@ -1814,6 +1813,9 @@ export function damageEnemy(enemy, dmg, heroStats) {
   }
 }
 
+export namespace damageEnemy {
+  export let _inMomentumCleave = false;
+}
 // =========================================================================
 // 8. 怪物击杀 TC 掉落、现代过滤器现场拆解与圣杯点亮
 // =========================================================================
@@ -2357,7 +2359,7 @@ export function drinkBeltPotion(who, type) {
 // =========================================================================
 // 9. v68 主动战术瞬发操控与破阵突袭/幻影滑步手感引擎（零延迟后摇取消 + 预输入缓冲）
 // =========================================================================
-export function queueManualHeroSkill(skillKind: 'curse_lr' | 'static_field' | 'chain_light' | 'light_bolt') {
+export function queueManualHeroSkill(skillKind: string) {
   const c = Game.combat;
   if (!c || !c.hero) return false;
   const kit = getActiveMasteryKit();

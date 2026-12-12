@@ -37,7 +37,7 @@ export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal,
   const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult));
 
   // 16 个跨界技全量功能成长参数（回血% / 回蓝% / 推条% / 降抗帧 / 流血帧 / 目标数 / 倍率）
-  let spec = { dmgMult: 1.0, slowFrac: 0, heroHealPct: 0, mercHealPct: 0, manaPct: 0, lrTicks: 0, owTicks: 0, targets: 0, summary: '' };
+  let spec = { dmgMult: 1.0, slowFrac: 0, heroHealPct: 0, mercHealPct: 0, manaPct: 0, lrTicks: 0, owTicks: 0, targets: 0, cbProcPct: 0, summary: '' };
   if (secKey === 'storm_sorcery') {
     if (doc === 'B') {
       spec.dmgMult = 1.12 + r * 0.035;

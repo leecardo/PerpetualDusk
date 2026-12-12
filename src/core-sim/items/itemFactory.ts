@@ -1198,7 +1198,7 @@ export function autoEquipHigherIlvlFromBag() {
     if (!changedInPass) break;
   }
 
-  const details = Object.values(replacedBySlot);
+  const details = Object.values<any>(replacedBySlot);
   if (details.length === 0) {
     const hasHigherButLockedReq = Game.bag.some(it => {
       if (!it || it.ethBroken) return false;

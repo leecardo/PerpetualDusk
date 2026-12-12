@@ -33,7 +33,9 @@ import { Stage6Runtime, GheedGambleRuntime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, AutoCruiseCore, spawnWaveForCurrentNode } from './monsterEcology';
 import { ItemProcRuntime, damageEnemy, onMonsterKilled } from './combatTickEngine';
 
-export const ChronicleRuntime: any = {
+import type { ItemEntity } from '../types';
+
+export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: string]: any } = {
   initialized: false,
   backendKind: 'memory_fallback',
   db: null,
@@ -42,7 +44,7 @@ export const ChronicleRuntime: any = {
   activeSlotId: 'slot_sc_1',
   slots: [],
   realms: {},       // 'softcore:standard' | 'hardcore:standard'
-  itemsLedger: {},  // itemUid -> full item with ownerScope & realmKey
+  itemsLedger: {} as Record<string, ItemEntity>,  // itemUid -> full item with ownerScope & realmKey
   corpsesOnStage: 0,
   arcaneHeat: 35,
   penanceFury: 40,
@@ -145,7 +147,7 @@ export const ChronicleRuntime: any = {
     const removedIds = (this.slots || []).filter(s => legacyDemoIds.has(s.slotId)).map(s => s.slotId);
     if (removedIds.length === 0) return true;
     this.slots = (this.slots || []).filter(s => !legacyDemoIds.has(s.slotId));
-    for (const [uidKey, rec] of Object.entries(this.itemsLedger || {})) {
+    for (const [uidKey, rec] of Object.entries<ItemEntity>(this.itemsLedger || {})) {
       if (removedIds.some(did => (rec.ownerScope || '').startsWith(`char:${did}:`))) {
         delete this.itemsLedger[uidKey];
       }
@@ -154,7 +156,7 @@ export const ChronicleRuntime: any = {
     for (const rKey of ['softcore:standard', 'hardcore:standard']) {
       const hasUserSandboxHero = this.slots.some(s => `${s.realm}:${s.seasonId || 'standard'}` === rKey);
       if (!hasUserSandboxHero) {
-        for (const [uidKey, rec] of Object.entries(this.itemsLedger || {})) {
+        for (const [uidKey, rec] of Object.entries<ItemEntity>(this.itemsLedger || {})) {
           if (rec.ownerScope === `shared:${rKey}:stash` || rec.realmKey === rKey) {
             delete this.itemsLedger[uidKey];
           }
@@ -307,7 +309,7 @@ export const ChronicleRuntime: any = {
       ['rune_21_pul', 3], ['rune_22_um', 2], ['rune_23_mal', 2], ['rune_24_ist', 2], ['rune_25_gul', 2],
       ['rune_26_vex', 2], ['rune_27_ohm', 2], ['rune_28_lo', 2], ['rune_29_sur', 1],
       ['rune_30_ber', 2], ['rune_31_jah', 2], ['rune_32_cham', 1], ['rune_33_zod', 1]
-    ]) {
+    ] as [string, number][]) {
       realmObj.runes[rk] = Math.max(realmObj.runes[rk] || 0, addCnt);
     }
 
@@ -553,7 +555,7 @@ export const ChronicleRuntime: any = {
 
     // 1. 将该角色穿戴装备、2格保险匣、以及安全区/高价值随身物品归还同域公共大箱子
     let returnedItemsCnt = 0;
-    for (const [uidKey, rec] of Object.entries(this.itemsLedger)) {
+    for (const [uidKey, rec] of Object.entries<ItemEntity>(this.itemsLedger)) {
       if (rec.ownerScope.startsWith(`char:${targetSlotId}:equipped:`) || rec.ownerScope === `char:${targetSlotId}:lockbox`) {
         rec._inLockbox = false;
         rec.ownerScope = `shared:${rKey}:stash`;
@@ -681,7 +683,7 @@ export const ChronicleRuntime: any = {
       this.registerLedgerItem(it, rKey, `shared:${rKey}:stash`);
       liveUids.add(it.uid);
     }
-    for (const [uidKey, rec] of Object.entries(this.itemsLedger)) {
+    for (const [uidKey, rec] of Object.entries<ItemEntity>(this.itemsLedger)) {
       const belongsToSlot = rec.ownerScope.startsWith(`char:${sl.slotId}:`);
       const belongsToShared = rec.ownerScope === `shared:${rKey}:stash`;
       if ((belongsToSlot || belongsToShared) && !liveUids.has(uidKey)) {
@@ -802,7 +804,7 @@ export const ChronicleRuntime: any = {
         : (sl.primaryMastery === 'zealot_penitent' || sl.primaryMastery === 'shadow_assassin') ? 'act1_rogue'
         : 'act2_desert';
       // 若切换为非长柄随从但默认槽里塞了长柄，自动转存公共箱避免穿戴违和
-      for (const it of Object.values(this.itemsLedger)) {
+      for (const it of Object.values<ItemEntity>(this.itemsLedger)) {
         if (it.ownerScope === `char:${sl.slotId}:equipped:merc_weapon`) {
           const allowed = MERC_ARCHETYPES[sl.mercType].allowedWeaponSubs;
           if (!allowed.includes(BASES[it.baseId]?.subType)) {
@@ -894,7 +896,7 @@ export const ChronicleRuntime: any = {
     Game.bag = [];
     Game.stash = [];
 
-    for (const it of Object.values(this.itemsLedger)) {
+    for (const it of Object.values<ItemEntity>(this.itemsLedger)) {
       if (it.ownerScope.startsWith(`char:${sl.slotId}:equipped:`)) {
         const part = it.ownerScope.split(':').pop();
         Game.equipped[part] = it;
@@ -1623,7 +1625,7 @@ export const ChronicleRuntime: any = {
     let changed = false;
     // v55：向老存档已获取的未腐化职业绿装无损补齐 v54 原生宝珠插槽
     if (this.itemsLedger && typeof SET_ITEMS !== 'undefined') {
-      for (const it of Object.values(this.itemsLedger)) {
+      for (const it of Object.values<ItemEntity>(this.itemsLedger)) {
         if (it && it.quality === 'set' && it.setItemId && !it.corrupted && (!it.sockets || it.sockets <= 0)) {
           const sDef = SET_ITEMS.find(x => x.id === it.setItemId);
           if (sDef && (sDef.fixedSockets || 0) > 0) {
@@ -1650,7 +1652,7 @@ export const ChronicleRuntime: any = {
     // 2. 向已有绿装的老存档软核沙盒域（绝不触碰 pioneer 纯净零遗产域）非破坏性补发手套与战靴名器体验装
     const scRealm = 'softcore:standard';
     if (this.realms[scRealm]) {
-      const hasGloveBootInSc = Object.values(this.itemsLedger).some(it =>
+      const hasGloveBootInSc = Object.values<ItemEntity>(this.itemsLedger).some(it =>
         it.realmKey === scRealm && ['gloves', 'boots'].includes(BASES[it.baseId]?.slot)
       );
       if (!hasGloveBootInSc) {
@@ -1660,7 +1662,7 @@ export const ChronicleRuntime: any = {
         }
         changed = true;
       }
-      const hasV28CustomInSc = Object.values(this.itemsLedger).some(it =>
+      const hasV28CustomInSc = Object.values<ItemEntity>(this.itemsLedger).some(it =>
         it.realmKey === scRealm && ['uniq_kulle_astrolabe', 'uniq_penitent_bloodblade', 'uniq_inarius_band'].includes(it.uniqueId)
       );
       if (!hasV28CustomInSc) {
@@ -1717,7 +1719,7 @@ export const ChronicleRuntime: any = {
       added = true;
     }
     // 装备库扩充非破坏性补给：确保软核公共大箱子拥有塔·拉夏 5 件套、乔丹之石、蜘蛛之网、4孔连枷(橡树之心底材)、5孔幻化之刃(CTA/悔恨底材)及对应符文！
-    const hasTalInLedger = Object.values(this.itemsLedger).some(it => it.quality === 'set');
+    const hasTalInLedger = Object.values<ItemEntity>(this.itemsLedger).some(it => it.quality === 'set');
     if (!hasTalInLedger) {
       const scR = this.realms[scRealm];
       for (const [rk, addCnt] of [['rune_18_ko', 2], ['rune_26_vex', 2], ['rune_21_pul', 2], ['rune_27_ohm', 2], ['rune_28_lo', 2], ['rune_14_dol', 2], ['rune_01_el', 2], ['rune_03_tir', 2], ['rune_05_eth', 2], ['rune_13_shael', 2], ['rune_22_um', 2]]) {
@@ -1755,7 +1757,7 @@ export const ChronicleRuntime: any = {
 
     // v36 非破坏性八大职业专属套装与全流派毕业暗金补给（仅限终局沙盒 standard_softcore 公共大箱子，绝不污染纯净开荒域！）
     const existingScSetIds = new Set(
-      Object.values(this.itemsLedger)
+      Object.values<ItemEntity>(this.itemsLedger)
         .filter(it => it && it.realm === scRealm && it.quality === 'set' && it.setItemId)
         .map(it => it.setItemId)
     );
@@ -1767,7 +1769,7 @@ export const ChronicleRuntime: any = {
       }
     }
     const existingScUniqIds = new Set(
-      Object.values(this.itemsLedger)
+      Object.values<ItemEntity>(this.itemsLedger)
         .filter(it => it && it.realm === scRealm && it.quality === 'unique' && it.uniqueId)
         .map(it => it.uniqueId)
     );
@@ -1839,7 +1841,7 @@ export const ChronicleRuntime: any = {
       added = true;
     }
     // v65《恐怖黎明》五大跨系构建补给：在软核标准沙盒箱补入转伤暗金、原初雷戟、双持净罪手弩、RATA荆棘圣盾、法吸秘典与五幕魔神特绿 MI（绝不影响纯净开荒域！）
-    if (!Object.values(this.itemsLedger).some((it: any) => it.uniqueId === 'uniq_chillstrife_blade')) {
+    if (!Object.values<ItemEntity>(this.itemsLedger).some((it: any) => it.uniqueId === 'uniq_chillstrife_blade')) {
       const gdArmoryShowcase = [
         createItemFromUnique('uniq_chillstrife_blade', true, 2),
         createItemFromUnique('uniq_venomlash_talon', true, 2),
@@ -1867,7 +1869,7 @@ export const ChronicleRuntime: any = {
       added = true;
     }
     // Armory 2.0 非破坏性补给：在软核标准沙盒箱补入原创暗金【灰烬双生圣印】、【末日机括重弩】及新套装与3孔箭袋/魂匣底材（不影响纯净开荒域！）
-    if (!Object.values(this.itemsLedger).some(it => it.uniqueId === 'uniq_twin_dusk_ring')) {
+    if (!Object.values<ItemEntity>(this.itemsLedger).some(it => it.uniqueId === 'uniq_twin_dusk_ring')) {
       const armory2Showcase = [
         createItemFromUnique('uniq_twin_dusk_ring', true, 2),
         createItemFromUnique('uniq_doom_repeater', true, 2),
@@ -1885,7 +1887,7 @@ export const ChronicleRuntime: any = {
       added = true;
     }
     // 为软核 1 号教学沙盒角色副手第 II 套武器栏预配【战争召唤 (CTA) + 精神盾】（开箱即可按 X 键测试主副手切枪与常驻 BO 战吼，不影响纯净开荒域！）
-    if (!Object.values(this.itemsLedger).some(it => (it.ownerScope || '').endsWith(':alt_weapon'))) {
+    if (!Object.values<ItemEntity>(this.itemsLedger).some(it => (it.ownerScope || '').endsWith(':alt_weapon'))) {
       const ctaSword = createSocketedBase('phase_blade', 5, 'superior', false);
       ctaSword.displayName = '战争召唤 (Call to Arms) [副手战吼剑]';
       ctaSword.activeRunewordId = 'rw_cta';
@@ -1911,13 +1913,13 @@ export const ChronicleRuntime: any = {
       this.registerLedgerItem(ctaSpirit, scRealm, 'char:slot_sc_1:equipped:alt_shield');
       added = true;
     }
-    if (!Object.values(this.itemsLedger).some(it => (it.ownerScope || '') === 'char:slot_sc_1:equipped:ring_2')) {
+    if (!Object.values<ItemEntity>(this.itemsLedger).some(it => (it.ownerScope || '') === 'char:slot_sc_1:equipped:ring_2')) {
       const secondRing = createItemFromUnique('uniq_soj', true, 1);
       this.registerLedgerItem(secondRing, scRealm, 'char:slot_sc_1:equipped:ring_2');
       added = true;
     }
     // 在软核标准公共箱放入一把【娜吉的解谜秘杖 (69/69 聚气传送)】，供任意无谜团物理/召唤角色挂副手体验聚气飞图与TP救随从！
-    if (!Object.values(this.itemsLedger).some(it => it.uniqueId === 'uniq_naj_tele_staff')) {
+    if (!Object.values<ItemEntity>(this.itemsLedger).some(it => it.uniqueId === 'uniq_naj_tele_staff')) {
       const najStaff = createItemFromUnique('uniq_naj_tele_staff', true, 1);
       najStaff.curTeleCharges = 69;
       this.registerLedgerItem(najStaff, scRealm, `shared:${scRealm}:stash`);

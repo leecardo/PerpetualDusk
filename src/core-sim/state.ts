@@ -2,7 +2,9 @@
  * Headless Mutable Simulation State Container (`src/core-sim/state.ts`)
  * Pure in-memory state — subscribed to unidirectionally via `coreSimStore.getSnapshot()`.
  */
-export const Game: any = {
+import type { ItemEntity } from './types';
+
+export const Game: { equipped: Record<string, ItemEntity | null>; [key: string]: any } = {
   paused: false,
   speedMult: 1, // 1x(40ms), 2x(20ms), 5x(8ms)
   playersCount: 1, // 1 | 3 | 5 | 8 (/players N 单机多人难度模拟)

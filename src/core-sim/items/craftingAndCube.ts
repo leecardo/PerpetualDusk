@@ -369,7 +369,7 @@ export const Stage6Runtime: any = {
       return [];
     }
     const mName = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[sl.primaryMastery]) ? MASTERY_DEFS[sl.primaryMastery].name : '专精';
-    const list = [
+    const list: any[] = [
       {
         col: 1, row: 0,
         charm: { uid: `ch_sk1_${sl.slotId}`, name: `${mName}技能肉板 #1`, short: '技能GC', w: 1, h: 3, color: 'bg-amber-950/80 border-amber-500/70 text-amber-200', stats: { skills: 1, life: 41 }, desc: `1×3 超大板：+1 ${mName}技能，+41 生命` }
@@ -895,7 +895,7 @@ export const Stage6Runtime: any = {
 
   getCubeSocketDist(maxSoc) {
     const m = Math.max(1, Math.min(6, maxSoc));
-    const map = {};
+    const map: Record<number, number> = {};
     for (let d = 1; d <= 6; d++) {
       const s = Math.min(d, m);
       map[s] = (map[s] || 0) + 1;

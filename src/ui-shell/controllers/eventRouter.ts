@@ -103,7 +103,7 @@ export function restartLoopTimer() {
 export function bindAllEvents() {
   // 主导航切换 + 顶栏右侧独立【📖 圣典】按钮唤醒
   document.getElementById('mainTabNav').addEventListener('click', e => {
-    const btn = e.target.closest('.tab-btn');
+    const btn = (e.target as HTMLElement).closest('.tab-btn');
     if (btn) switchMainTab(btn.getAttribute('data-tab'));
   });
   const btnTopCodex = document.getElementById('btnTopOpenCodex');
@@ -122,13 +122,13 @@ export function bindAllEvents() {
   // 顶部栏控制
   document.getElementById('btnTogglePause').addEventListener('click', e => {
     Game.paused = !Game.paused;
-    e.currentTarget.textContent = Game.paused ? '▶ 继续' : '暂停';
+    (e.currentTarget as HTMLElement).textContent = Game.paused ? '▶ 继续' : '暂停';
     showToast(Game.paused ? '已暂停 25fps 帧引擎' : '已恢复 25fps 帧引擎运行', 'info');
   });
 
   document.getElementById('btnCycleSpeed').addEventListener('click', e => {
     Game.speedMult = Game.speedMult === 1 ? 2 : Game.speedMult === 2 ? 5 : 1;
-    e.currentTarget.textContent = `${Game.speedMult}x (${Game.speedMult * 25}fps)`;
+    (e.currentTarget as HTMLElement).textContent = `${Game.speedMult}x (${Game.speedMult * 25}fps)`;
     restartLoopTimer();
   });
 
@@ -142,7 +142,7 @@ export function bindAllEvents() {
   const offModalEl = document.getElementById('offlineModal');
   if (offModalEl) {
     offModalEl.addEventListener('click', e => {
-      if (e.target === offModalEl) offModalEl.classList.add('hidden');
+      if ((e.target as HTMLElement) === offModalEl) offModalEl.classList.add('hidden');
     });
   }
 
@@ -156,12 +156,12 @@ export function bindAllEvents() {
     } else {
       SoundFx.setAmbientDrone(false);
     }
-    e.currentTarget.textContent = `音效: ${SoundFx.enabled ? '开' : '关'}`;
+    (e.currentTarget as HTMLElement).textContent = `音效: ${SoundFx.enabled ? '开' : '关'}`;
   });
 
   // 战场与肉鸽地图交互
   document.getElementById('roguelikeMapGrid').addEventListener('click', e => {
-    const btn = e.target.closest('.map-node-btn');
+    const btn = (e.target as HTMLElement).closest('.map-node-btn');
     if (!btn) return;
     const idx = Number(btn.getAttribute('data-node-idx'));
     Game.currentNodeIndex = idx;
@@ -186,13 +186,13 @@ export function bindAllEvents() {
   const tacSkillStripEl = document.getElementById('tacticalActiveSkillStrip');
   if (tacSkillStripEl) {
     tacSkillStripEl.addEventListener('click', (e: any) => {
-      const skBtn = e.target.closest('[data-manual-skill]');
+      const skBtn = (e.target as HTMLElement).closest('[data-manual-skill]');
       if (skBtn) {
         const skKind = skBtn.getAttribute('data-manual-skill');
         if (skKind) { queueManualHeroSkill(skKind); renderBattleDynamic(); }
         return;
       }
-      const dashBtn = e.target.closest('[data-tactical-dash]');
+      const dashBtn = (e.target as HTMLElement).closest('[data-tactical-dash]');
       if (dashBtn) {
         triggerTacticalManeuver();
         renderBattleDynamic();
@@ -231,7 +231,7 @@ export function bindAllEvents() {
   // 装备与仓库视图交互
   document.getElementById('btnSwapWeaponSet').addEventListener('click', () => swapHeroWeaponSet());
   document.getElementById('hudCurrencyStrip').addEventListener('click', e => {
-    if (e.target.closest('[data-goto-gamble]')) {
+    if ((e.target as HTMLElement).closest('[data-goto-gamble]')) {
       Game.workshopTab = 'gamble';
       syncWorkshopTabStyles();
       switchMainTab('workshop');
@@ -239,9 +239,9 @@ export function bindAllEvents() {
   });
   document.getElementById('chkSunderCharm').addEventListener('change', e => {
     if (typeof Stage6Runtime !== 'undefined') {
-      if (e.target.checked) {
+      if ((e.target as HTMLInputElement).checked) {
         if (!Stage6Runtime.tryActivateSunderFromOwned()) {
-          e.target.checked = false;
+          (e.target as HTMLInputElement).checked = false;
           Game.sunderEnabled = false;
           showToast('尚未持有【破免超大护身符】！通关噩梦晋升至【地狱难度】讨伐精英或恐怖地带即可真实掉落破免板', 'warn');
           return;
@@ -250,23 +250,23 @@ export function bindAllEvents() {
         Stage6Runtime.deactivatePlacedSunderToReserve();
       }
     }
-    Game.sunderEnabled = e.target.checked;
+    Game.sunderEnabled = (e.target as HTMLInputElement).checked;
     showToast(Game.sunderEnabled ? '已置入【破空裂隙】：怪物免疫锁 95%，自身抗性 -72%' : '已将破免大板移回备用护身符匣', 'info');
     renderAll();
   });
-  document.getElementById('chkFilterWhite').addEventListener('change', e => { Game.filter.ignoreWhite = e.target.checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
-  document.getElementById('chkFilterMagic').addEventListener('change', e => { Game.filter.salvageMagic = e.target.checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
-  document.getElementById('chkFilterRare').addEventListener('change', e => { Game.filter.salvageLowRare = e.target.checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
+  document.getElementById('chkFilterWhite').addEventListener('change', e => { Game.filter.ignoreWhite = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
+  document.getElementById('chkFilterMagic').addEventListener('change', e => { Game.filter.salvageMagic = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
+  document.getElementById('chkFilterRare').addEventListener('change', e => { Game.filter.salvageLowRare = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
 
   document.getElementById('btnShowBagTab').addEventListener('click', e => {
     Game.inventoryTab = 'bag';
-    e.currentTarget.className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
+    (e.currentTarget as HTMLElement).className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
     document.getElementById('btnShowStashTab').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700';
     renderInventoryView();
   });
   document.getElementById('btnShowStashTab').addEventListener('click', e => {
     Game.inventoryTab = 'stash';
-    e.currentTarget.className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
+    (e.currentTarget as HTMLElement).className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
     document.getElementById('btnShowBagTab').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700';
     renderInventoryView();
   });
@@ -290,7 +290,7 @@ export function bindAllEvents() {
   if (btnAutoEqRight) btnAutoEqRight.addEventListener('click', () => autoEquipHigherIlvlFromBag());
 
   document.getElementById('view-inventory').addEventListener('click', e => {
-    const qLockBtn = e.target.closest('[data-quick-lock]');
+    const qLockBtn = (e.target as HTMLElement).closest('[data-quick-lock]');
     if (qLockBtn) {
       e.stopPropagation();
       const qUid = qLockBtn.getAttribute('data-quick-lock');
@@ -303,7 +303,7 @@ export function bindAllEvents() {
       }
       return;
     }
-    const browseBtn = e.target.closest('[data-browse-step]');
+    const browseBtn = (e.target as HTMLElement).closest('[data-browse-step]');
     if (browseBtn && typeof RuinsUxRuntime !== 'undefined') {
       const step = Number(browseBtn.getAttribute('data-browse-step')) || 1;
       const arr = RuinsUxRuntime._lastFilteredVaultUids || [];
@@ -315,13 +315,13 @@ export function bindAllEvents() {
       }
       return;
     }
-    const vaultTabBtn = e.target.closest('[data-vault-page]');
+    const vaultTabBtn = (e.target as HTMLElement).closest('[data-vault-page]');
     if (vaultTabBtn && typeof RuinsUxRuntime !== 'undefined') {
       RuinsUxRuntime.vaultPage = vaultTabBtn.getAttribute('data-vault-page') || 'all';
       renderInventoryView();
       return;
     }
-    const selBtn = e.target.closest('.item-select-btn');
+    const selBtn = (e.target as HTMLElement).closest('.item-select-btn');
     if (selBtn) {
       const id = selBtn.getAttribute('data-select-uid');
       if (id) {
@@ -332,7 +332,7 @@ export function bindAllEvents() {
       }
       return;
     }
-    const upBtn = e.target.closest('.up-rune-btn');
+    const upBtn = (e.target as HTMLElement).closest('.up-rune-btn');
     if (upBtn) {
       const rid = upBtn.getAttribute('data-up-rune');
       const idx = RUNES.findIndex(r => r.id === rid);
@@ -356,7 +356,7 @@ export function bindAllEvents() {
       renderAll();
       return;
     }
-    const actBtn = e.target.closest('.insp-act-btn');
+    const actBtn = (e.target as HTMLElement).closest('.insp-act-btn');
     if (actBtn && Game.selectedItemUid) {
       const act = actBtn.getAttribute('data-act');
       const found = findItemAnywhere(Game.selectedItemUid);
@@ -673,12 +673,12 @@ export function bindAllEvents() {
     });
   }
   const handleMercQuickAction = (e) => {
-    const mtBtn = e.target.closest('[data-merc-type]');
+    const mtBtn = (e.target as HTMLElement).closest('[data-merc-type]');
     if (mtBtn) {
       switchMercenaryContract(mtBtn.getAttribute('data-merc-type'));
       return;
     }
-    const ab = e.target.closest('.merc-aura-btn');
+    const ab = (e.target as HTMLElement).closest('.merc-aura-btn');
     if (ab) {
       Game.mercAura = ab.getAttribute('data-merc-aura');
       const spec = getActiveMercSpec();
@@ -692,7 +692,7 @@ export function bindAllEvents() {
       renderAll();
       return;
     }
-    if (e.target.closest('[data-merc-buyback]')) {
+    if ((e.target as HTMLElement).closest('[data-merc-buyback]')) {
       const mbCard = document.getElementById('mercBattleCard');
       const proxyBtn = new (mbCard.constructor || Object)();
       if (Game.combat.merc.hp <= 0) {
@@ -715,7 +715,7 @@ export function bindAllEvents() {
       }
       return;
     }
-    const eqJump = e.target.closest('[data-merc-goto-equip]');
+    const eqJump = (e.target as HTMLElement).closest('[data-merc-goto-equip]');
     if (eqJump) {
       const uidVal = eqJump.getAttribute('data-merc-goto-equip');
       if (uidVal) Game.selectedItemUid = uidVal;
@@ -748,7 +748,7 @@ export function bindAllEvents() {
   const trackBar = document.getElementById('battleTrackModeBar');
   if (trackBar) {
     trackBar.addEventListener('click', e => {
-      const mBtn = e.target.closest('[data-track-mode]');
+      const mBtn = (e.target as HTMLElement).closest('[data-track-mode]');
       if (!mBtn || typeof ChronicleRuntime === 'undefined') return;
       ChronicleRuntime.setBattleTrackMode(mBtn.getAttribute('data-track-mode'));
     });
@@ -757,16 +757,16 @@ export function bindAllEvents() {
   const wpDirectPanel = document.getElementById('waypointDirectPanel');
   if (wpDirectPanel) {
     wpDirectPanel.addEventListener('click', e => {
-      const wpBtn = e.target.closest('[data-select-waypoint]');
+      const wpBtn = (e.target as HTMLElement).closest('[data-select-waypoint]');
       if (wpBtn && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.selectDirectWaypoint(wpBtn.getAttribute('data-select-waypoint'));
         return;
       }
-      if (e.target.closest('[data-toggle-tz-follow]') && typeof ChronicleRuntime !== 'undefined') {
+      if ((e.target as HTMLElement).closest('[data-toggle-tz-follow]') && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.toggleAutoFollowTzWaypoint();
         return;
       }
-      if (e.target.closest('[data-open-cow-level]') && typeof Stage7Runtime !== 'undefined') {
+      if ((e.target as HTMLElement).closest('[data-open-cow-level]') && typeof Stage7Runtime !== 'undefined') {
         Stage7Runtime.openSecretCowLevel();
       }
     });
@@ -787,7 +787,7 @@ export function bindAllEvents() {
   const gambitPresetGrp = document.getElementById('gambitPresetBtnGroup');
   if (gambitPresetGrp) {
     gambitPresetGrp.addEventListener('click', e => {
-      const pBtn = e.target.closest('[data-gambit-preset]');
+      const pBtn = (e.target as HTMLElement).closest('[data-gambit-preset]');
       if (!pBtn) return;
       const preset = pBtn.getAttribute('data-gambit-preset');
       const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
@@ -833,7 +833,7 @@ export function bindAllEvents() {
   if (btnConfirmRen) {
     btnConfirmRen.addEventListener('click', () => {
       if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.renamingSlotId) return;
-      const inp = document.getElementById('inpRenameHeroValue');
+      const inp = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
       ChronicleRuntime.renameCharacterSlot(ChronicleRuntime.renamingSlotId, inp ? inp.value : '');
     });
   }
@@ -847,10 +847,10 @@ export function bindAllEvents() {
   const renModalEl = document.getElementById('renameHeroModal');
   if (renModalEl) {
     renModalEl.addEventListener('click', e => {
-      if (e.target === renModalEl) closeRenFn();
+      if ((e.target as HTMLElement) === renModalEl) closeRenFn();
     });
   }
-  const inpRenVal = document.getElementById('inpRenameHeroValue');
+  const inpRenVal = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
   if (inpRenVal) {
     inpRenVal.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
@@ -867,9 +867,9 @@ export function bindAllEvents() {
   const renTagBar = document.getElementById('renameQuickTagBar');
   if (renTagBar) {
     renTagBar.addEventListener('click', e => {
-      const tBtn = e.target.closest('[data-rename-tag]');
+      const tBtn = (e.target as HTMLElement).closest('[data-rename-tag]');
       if (!tBtn || typeof ChronicleRuntime === 'undefined') return;
-      const inp = document.getElementById('inpRenameHeroValue');
+      const inp = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
       if (!inp) return;
       const act = tBtn.getAttribute('data-rename-tag');
       const sl = ChronicleRuntime.slots.find(s => s.slotId === ChronicleRuntime.renamingSlotId) || ChronicleRuntime.getActiveSlot();
@@ -890,7 +890,7 @@ export function bindAllEvents() {
     });
   }
   document.addEventListener('click', e => {
-    const sortBtn = e.target.closest('[data-roster-sort]');
+    const sortBtn = (e.target as HTMLElement).closest('[data-roster-sort]');
     if (sortBtn && typeof ChronicleRuntime !== 'undefined') {
       ChronicleRuntime.sortCharacterSlots(sortBtn.getAttribute('data-roster-sort'));
     }
@@ -898,11 +898,11 @@ export function bindAllEvents() {
 
   // 工坊视图交互
   document.getElementById('workshopSubNav').addEventListener('click', e => {
-    if (e.target.closest('[data-goto-top-grail]')) {
+    if ((e.target as HTMLElement).closest('[data-goto-top-grail]')) {
       switchMainTab('grail');
       return;
     }
-    const btn = e.target.closest('.ws-btn');
+    const btn = (e.target as HTMLElement).closest('.ws-btn');
     if (!btn) return;
     Game.workshopTab = btn.getAttribute('data-ws');
     syncWorkshopTabStyles();
@@ -910,42 +910,42 @@ export function bindAllEvents() {
   });
 
   document.getElementById('workshopContentArea').addEventListener('change', e => {
-    const gAuto = e.target.closest('[data-gheed-autosalv]');
+    const gAuto = (e.target as HTMLElement).closest<HTMLInputElement>('[data-gheed-autosalv]');
     if (gAuto) {
       GheedGambleRuntime.autoSalvageTrash = Boolean(gAuto.checked);
       showToast(GheedGambleRuntime.autoSalvageTrash ? '已开启赌博自动清包：仅保留暗金/绿装/+技能亮金入库，普通蓝黄自动折算粉尘与25%回血金币' : '已关闭赌博自动拆解：全部赌出装备均存入大箱子', 'info');
     }
   });
   document.getElementById('workshopContentArea').addEventListener('click', e => {
-    if (e.target.closest('[data-buy-tele-staff]')) {
+    if ((e.target as HTMLElement).closest('[data-buy-tele-staff]')) {
       GheedGambleRuntime.buyDrognanTeleportStaff();
       return;
     }
-    const gBuy = e.target.closest('[data-gheed-buy]');
+    const gBuy = (e.target as HTMLElement).closest('[data-gheed-buy]');
     if (gBuy) {
       GheedGambleRuntime.executeGamble(gBuy.getAttribute('data-gheed-buy'), Number(gBuy.getAttribute('data-gheed-cnt')) || 1);
       return;
     }
-    const gInsp = e.target.closest('[data-gheed-inspect]');
+    const gInsp = (e.target as HTMLElement).closest('[data-gheed-inspect]');
     if (gInsp) {
       Game.selectedItemUid = gInsp.getAttribute('data-gheed-inspect');
       Game.inventoryTab = 'stash';
       switchMainTab('inventory');
       return;
     }
-    const hostBtn = e.target.closest('.ws-host-btn');
+    const hostBtn = (e.target as HTMLElement).closest('.ws-host-btn');
     if (hostBtn) {
       Game.wsSelectedHostUid = hostBtn.getAttribute('data-ws-host');
       renderWorkshopView();
       return;
     }
-    const donorBtn = e.target.closest('.ws-donor-btn');
+    const donorBtn = (e.target as HTMLElement).closest('.ws-donor-btn');
     if (donorBtn) {
       Game.wsSelectedDonorUid = donorBtn.getAttribute('data-ws-donor');
       renderWorkshopView();
       return;
     }
-    const jwlBtn = e.target.closest('.insert-jewel-btn');
+    const jwlBtn = (e.target as HTMLElement).closest('.insert-jewel-btn');
     if (jwlBtn && Game.wsSelectedHostUid) {
       const found = findItemAnywhere(Game.wsSelectedHostUid);
       if (found) {
@@ -954,7 +954,7 @@ export function bindAllEvents() {
       }
       return;
     }
-    const runeBtn = e.target.closest('.insert-rune-btn');
+    const runeBtn = (e.target as HTMLElement).closest('.insert-rune-btn');
     if (runeBtn && Game.wsSelectedHostUid) {
       const found = findItemAnywhere(Game.wsSelectedHostUid);
       if (found) {
@@ -963,40 +963,40 @@ export function bindAllEvents() {
       }
       return;
     }
-    if (e.target.closest('#btnHelUnsocket') && Game.wsSelectedHostUid) {
+    if ((e.target as HTMLElement).closest('#btnHelUnsocket') && Game.wsSelectedHostUid) {
       const found = findItemAnywhere(Game.wsSelectedHostUid);
       if (found) { unsocketWithHel(found.item); renderAll(); }
       return;
     }
-    const fpBtn = e.target.closest('.fp-craft-btn');
+    const fpBtn = (e.target as HTMLElement).closest('.fp-craft-btn');
     if (fpBtn && Game.wsSelectedHostUid) {
       runFpCraft(Game.wsSelectedHostUid, fpBtn.getAttribute('data-fp-mode'));
       return;
     }
-    if (e.target.closest('#btnExecuteLpFuse')) {
+    if ((e.target as HTMLElement).closest('#btnExecuteLpFuse')) {
       runLpFusion(Game.wsSelectedHostUid, Game.wsSelectedDonorUid);
       return;
     }
-    if (e.target.closest('#btnExecuteCorrupt') && Game.wsSelectedHostUid) {
+    if ((e.target as HTMLElement).closest('#btnExecuteCorrupt') && Game.wsSelectedHostUid) {
       runWorldstoneCorrupt(Game.wsSelectedHostUid);
     }
   });
 
   // Gambit 与星盘交互（P0-2：每次变更立即持久化写入角色槽）
   document.getElementById('gambitRulesList').addEventListener('change', e => {
-    if (e.target.classList.contains('gambit-chk')) {
-      const idx = Number(e.target.getAttribute('data-gambit-toggle'));
-      Game.gambits[idx].enabled = e.target.checked;
+    if ((e.target as HTMLElement).classList.contains('gambit-chk')) {
+      const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-toggle'));
+      Game.gambits[idx].enabled = (e.target as HTMLInputElement).checked;
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
       renderGambitAndAtlasView();
-    } else if (e.target.classList.contains('gambit-th-input')) {
-      const idx = Number(e.target.getAttribute('data-gambit-th'));
-      Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number(e.target.value) || 1));
+    } else if ((e.target as HTMLElement).classList.contains('gambit-th-input')) {
+      const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-th'));
+      Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number((e.target as HTMLInputElement).value) || 1));
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     }
   });
   document.getElementById('gambitRulesList').addEventListener('click', e => {
-    const up = e.target.closest('.gambit-up-btn');
+    const up = (e.target as HTMLElement).closest('.gambit-up-btn');
     if (up) {
       const idx = Number(up.getAttribute('data-gambit-up'));
       if (idx > 0) {
@@ -1008,7 +1008,7 @@ export function bindAllEvents() {
       }
       return;
     }
-    const down = e.target.closest('.gambit-down-btn');
+    const down = (e.target as HTMLElement).closest('.gambit-down-btn');
     if (down) {
       const idx = Number(down.getAttribute('data-gambit-down'));
       if (idx >= 0 && idx < Game.gambits.length - 1) {
@@ -1034,7 +1034,7 @@ export function bindAllEvents() {
     });
   }
   document.getElementById('atlasNodesList').addEventListener('click', e => {
-    const btn = e.target.closest('.atlas-alloc-btn');
+    const btn = (e.target as HTMLElement).closest('.atlas-alloc-btn');
     if (!btn) return;
     const id = btn.getAttribute('data-atlas-id');
     const def = ATLAS_NODES.find(n => n.id === id);
@@ -1062,7 +1062,7 @@ export function bindAllEvents() {
   const grailCatTabs = document.getElementById('grailCategoryTabs');
   if (grailCatTabs) {
     grailCatTabs.addEventListener('click', e => {
-      const btn = e.target.closest('[data-grail-cat]');
+      const btn = (e.target as HTMLElement).closest('[data-grail-cat]');
       if (!btn) return;
       (Game as any).grailCategoryFilter = btn.getAttribute('data-grail-cat') || 'all';
       renderGrailView();
@@ -1071,7 +1071,7 @@ export function bindAllEvents() {
   const grailStatusBar = document.getElementById('grailStatusFilterBar');
   if (grailStatusBar) {
     grailStatusBar.addEventListener('click', e => {
-      const btn = e.target.closest('[data-grail-status]');
+      const btn = (e.target as HTMLElement).closest('[data-grail-status]');
       if (!btn) return;
       (Game as any).grailStatusFilter = btn.getAttribute('data-grail-status') || 'all';
       renderGrailView();
@@ -1097,11 +1097,11 @@ export function bindAllEvents() {
   document.getElementById('btnExportBuildCode').addEventListener('click', () => exportCurrentBuildCode());
   document.getElementById('btnLoadPresetBuildCode').addEventListener('click', () => {
     const preset = { v: 1, name: '200FCR极限新星女巫·阿卡拉之怒', lvl: 96, fcr: 200, sk: 22, pierce: 55, hp: 2100 };
-    document.getElementById('txtBuildCode').value = 'D2R-IDLE-' + btoa(encodeURIComponent(JSON.stringify(preset)));
+    document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value = 'D2R-IDLE-' + btoa(encodeURIComponent(JSON.stringify(preset)));
     showToast('已填入满配新星女巫构建码，点击下方按钮即可召唤切磋！', 'info');
   });
   document.getElementById('btnChallengeBuildCode').addEventListener('click', () => {
-    const code = document.getElementById('txtBuildCode').value;
+    const code = document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value;
     summonPhantomFromCode(code);
   });
 }

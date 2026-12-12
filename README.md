@@ -2,6 +2,8 @@
 
 基于 **暗黑破坏神 II（1.10+ / D2R）硬核底材词缀/帧率/破免数学** + **现代 ARPG 终局工艺（FP/LP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。
 
+> 启动、发人试玩、网站部署、Windows 打包命令、HTML 体积说明及各平台当前支持边界，请看 **[部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)**。下文保留早期工程概述；原生端配置不等于已完成可发布的安装包。
+
 ## 一、快速启动与双目标构建指令
 
 ```bash
@@ -14,7 +16,7 @@ npm run dev
 # 3. 正式多端构建：输出分包 JS/CSS + 190 枚原生二进制 .webp 图集至 dist/（零 Base64 膨胀，适用于 Web / PWA / Steam Tauri 2.0 / Capacitor App）
 npm run build
 
-# 4. 单文件离线构建：通过 vite-plugin-singlefile + 虚拟图集内联插件一键编译为单个独立离线 HTML 至 dist-singlefile/
+# 4. 单文件分享构建：JS/CSS/WebP 内联至 dist-singlefile/index.html；Tailwind CDN 和远程字体仍需网络
 npm run build:singlefile
 
 # 5. 纯 Node.js 零 DOM 内核回归校验（window === undefined && document === undefined）

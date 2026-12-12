@@ -763,7 +763,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const modal = document.getElementById('campfireHallModal');
       if (!modal || modal.classList.contains('hidden')) return;
       this.campfireRaf = requestAnimationFrame(tickDraw);
-      const cvs = document.getElementById('campfireHallCanvas');
+      const cvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
       if (!cvs) return;
       const cDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
       const cW = cvs.clientWidth || 920;
@@ -1934,7 +1934,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     // 点击篝火画布上的 6 大先驱剪影立牌直接切换主专精预览
-    const campCvs = document.getElementById('campfireHallCanvas');
+    const campCvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
     campCvs.addEventListener('click', e => {
       const rect = campCvs.getBoundingClientRect();
       const logW = this.campfireLogicalW || rect.width || 1;
@@ -1949,7 +1949,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         if (this.campfireSec === this.campfirePri) {
           this.campfireSec = Object.keys(MASTERY_DEFS).find(k => k !== this.campfirePri) || 'horadric_arcanist';
         }
-        const inpNm = document.getElementById('inpCampfireHeroName');
+        const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
         if (inpNm) {
           const starterNames = new Set(['荒野拓荒者·艾丹', '先驱·艾丹', ...Object.values(MASTERY_DEFS).map(d => d.defaultHero)]);
           if (!inpNm.value.trim() || starterNames.has(inpNm.value.trim())) {
@@ -1962,10 +1962,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     document.getElementById('campfireHallModal').addEventListener('click', e => {
-      const priBtn = e.target.closest('[data-camp-pri]');
+      const priBtn = (e.target as HTMLElement).closest('[data-camp-pri]');
       if (priBtn) {
         this.campfirePri = priBtn.getAttribute('data-camp-pri');
-        const inpNm = document.getElementById('inpCampfireHeroName');
+        const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
         if (inpNm) {
           const starterNames = new Set(['荒野拓荒者·艾丹', '先驱·艾丹', ...Object.values(MASTERY_DEFS).map(d => d.defaultHero)]);
           if (!inpNm.value.trim() || starterNames.has(inpNm.value.trim())) {
@@ -1975,29 +1975,29 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         this.renderCampfireSelectorUI();
         return;
       }
-      const secBtn = e.target.closest('[data-camp-sec]');
+      const secBtn = (e.target as HTMLElement).closest('[data-camp-sec]');
       if (secBtn) {
         this.campfireSec = secBtn.getAttribute('data-camp-sec');
         this.renderCampfireSelectorUI();
         return;
       }
-      const delSlotBtn = e.target.closest('[data-camp-del-slot]');
+      const delSlotBtn = (e.target as HTMLElement).closest('[data-camp-del-slot]');
       if (delSlotBtn && typeof ChronicleRuntime !== 'undefined') {
         const sid = delSlotBtn.getAttribute('data-camp-del-slot');
         ChronicleRuntime.handleSafeDeleteSlotClick(sid, () => this.renderCampfireSelectorUI());
         return;
       }
-      const campRenBtn = e.target.closest('[data-camp-rename-slot]');
+      const campRenBtn = (e.target as HTMLElement).closest('[data-camp-rename-slot]');
       if (campRenBtn && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.openRenameSlotModal(campRenBtn.getAttribute('data-camp-rename-slot'));
         return;
       }
-      const campMoveBtn = e.target.closest('[data-camp-move-slot]');
+      const campMoveBtn = (e.target as HTMLElement).closest('[data-camp-move-slot]');
       if (campMoveBtn && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.moveCharacterSlot(campMoveBtn.getAttribute('data-camp-move-slot'), campMoveBtn.getAttribute('data-move-dir'));
         return;
       }
-      const enterBtn = e.target.closest('[data-camp-enter-slot]');
+      const enterBtn = (e.target as HTMLElement).closest('[data-camp-enter-slot]');
       if (enterBtn && typeof ChronicleRuntime !== 'undefined') {
         const sid = enterBtn.getAttribute('data-camp-enter-slot');
         ChronicleRuntime.loadSlotIntoLiveGame(sid, false);
@@ -2008,8 +2008,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     document.getElementById('btnStartPureZeroLegacyLv1').addEventListener('click', () => {
-      const name = document.getElementById('inpCampfireHeroName').value || '荒野拓荒者';
-      const realm = document.querySelector('input[name="campfireRealm"]:checked')?.value || 'softcore';
+      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName').value || '荒野拓荒者';
+      const realm = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
       if (ChronicleRuntime.createNewCharacterSlot(name, realm, this.campfirePri, this.campfireSec, 'pure_zero_legacy_lv1')) {
         this.closeCampfireHall();
         switchMainTab('battle');
@@ -2018,8 +2018,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     document.getElementById('btnStartEndgameSandbox88').addEventListener('click', () => {
-      const name = document.getElementById('inpCampfireHeroName').value || '终局先驱';
-      const realm = document.querySelector('input[name="campfireRealm"]:checked')?.value || 'softcore';
+      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName').value || '终局先驱';
+      const realm = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
       if (ChronicleRuntime.createNewCharacterSlot(name, realm, this.campfirePri, this.campfireSec, 'lv88_endgame')) {
         this.closeCampfireHall();
         switchMainTab('battle');
@@ -2028,7 +2028,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     // 战场角色卡上的待分配属性/技能提醒一键跳转加点页
     document.getElementById('heroBattleCard').addEventListener('click', e => {
-      if (e.target.closest('[data-goto-charsheet]')) {
+      if ((e.target as HTMLElement).closest('[data-goto-charsheet]')) {
         switchMainTab('character');
       }
     });
@@ -2047,22 +2047,22 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
     });
     document.getElementById('view-character').addEventListener('click', e => {
-      const docBtn = e.target.closest('[data-switch-doctrine]');
+      const docBtn = (e.target as HTMLElement).closest('[data-switch-doctrine]');
       if (docBtn) {
         this.switchDoctrine(docBtn.getAttribute('data-switch-doctrine'));
         return;
       }
-      const secDocBtn = e.target.closest('[data-switch-sec-doctrine]');
+      const secDocBtn = (e.target as HTMLElement).closest('[data-switch-sec-doctrine]');
       if (secDocBtn) {
         this.switchSecDoctrine(secDocBtn.getAttribute('data-switch-sec-doctrine'));
         return;
       }
-      const attrBtn = e.target.closest('[data-alloc-attr]');
+      const attrBtn = (e.target as HTMLElement).closest('[data-alloc-attr]');
       if (attrBtn) {
         this.allocateAttr(attrBtn.getAttribute('data-alloc-attr'), Number(attrBtn.getAttribute('data-alloc-amt')) || 1);
         return;
       }
-      const skBtn = e.target.closest('[data-alloc-skill]');
+      const skBtn = (e.target as HTMLElement).closest('[data-alloc-skill]');
       if (skBtn) {
         this.allocateSkill(
           skBtn.getAttribute('data-alloc-skill'),
@@ -2073,16 +2073,16 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     // 内嵌赫拉迪姆攻略圣典事件委托
-    document.getElementById('inpInGameCodexSearch').addEventListener('input', e => {
-      this.codexQuery = e.target.value || '';
+    document.querySelector<HTMLInputElement>('#inpInGameCodexSearch').addEventListener('input', e => {
+      this.codexQuery = (e.target as HTMLInputElement).value || '';
       this.renderCodexView();
     });
     document.getElementById('view-codex').addEventListener('click', e => {
-      const tabBtn = e.target.closest('[data-codex-tab]');
+      const tabBtn = (e.target as HTMLElement).closest('[data-codex-tab]');
       if (tabBtn) {
         this.codexTab = tabBtn.getAttribute('data-codex-tab');
         this.codexQuery = '';
-        document.getElementById('inpInGameCodexSearch').value = '';
+        document.querySelector<HTMLInputElement>('#inpInGameCodexSearch').value = '';
         document.querySelectorAll('.codex-tab-btn').forEach(b => {
           const on = b.getAttribute('data-codex-tab') === this.codexTab;
           b.className = on ? 'codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold' : 'codex-tab-btn ruin-btn px-3 py-1.5';
@@ -2090,44 +2090,44 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         this.renderCodexView();
         return;
       }
-      const jumpBtn = e.target.closest('[data-codex-jump]');
+      const jumpBtn = (e.target as HTMLElement).closest('[data-codex-jump]');
       if (jumpBtn) {
         const target = jumpBtn.getAttribute('data-codex-jump');
-        const matchBtn = document.querySelector(`[data-codex-tab="${target}"]`);
+        const matchBtn = document.querySelector<HTMLElement>(`[data-codex-tab="${target}"]`);
         if (matchBtn) matchBtn.click();
         return;
       }
-      if (e.target.closest('#btnClearCodexSearch')) {
+      if ((e.target as HTMLElement).closest('#btnClearCodexSearch')) {
         this.codexQuery = '';
-        document.getElementById('inpInGameCodexSearch').value = '';
+        document.querySelector<HTMLInputElement>('#inpInGameCodexSearch').value = '';
         this.renderCodexView();
         return;
       }
-      const cPri = e.target.closest('[data-codex-pri]');
+      const cPri = (e.target as HTMLElement).closest('[data-codex-pri]');
       if (cPri) {
         this.codexSelectedPri = cPri.getAttribute('data-codex-pri');
         this.renderCodexView();
         return;
       }
-      const cDoc = e.target.closest('[data-codex-doc]');
+      const cDoc = (e.target as HTMLElement).closest('[data-codex-doc]');
       if (cDoc) {
         this.codexSelectedDoc = cDoc.getAttribute('data-codex-doc');
         this.renderCodexView();
         return;
       }
-      const cSec = e.target.closest('[data-codex-sec]');
+      const cSec = (e.target as HTMLElement).closest('[data-codex-sec]');
       if (cSec) {
         this.codexSelectedSec = cSec.getAttribute('data-codex-sec');
         this.renderCodexView();
         return;
       }
-      const cSecDoc = e.target.closest('[data-codex-secdoc]');
+      const cSecDoc = (e.target as HTMLElement).closest('[data-codex-secdoc]');
       if (cSecDoc) {
         this.codexSelectedSecDoc = cSecDoc.getAttribute('data-codex-secdoc');
         this.renderCodexView();
         return;
       }
-      const cPair = e.target.closest('[data-codex-pair]');
+      const cPair = (e.target as HTMLElement).closest('[data-codex-pair]');
       if (cPair) {
         const [pKey, sKey] = (cPair.getAttribute('data-codex-pair') || '').split('+');
         if (pKey && sKey && pKey !== sKey) {
@@ -2137,7 +2137,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         }
         return;
       }
-      const autofillBtn = e.target.closest('[data-codex-autofill-item]');
+      const autofillBtn = (e.target as HTMLElement).closest('[data-codex-autofill-item]');
       if (autofillBtn) {
         Game.selectedItemUid = autofillBtn.getAttribute('data-codex-autofill-item');
         switchMainTab('inventory');

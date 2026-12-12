@@ -69,7 +69,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
   },
 
   populateSpawnerOptions() {
-    const sel = document.getElementById('selDevSpawnItem');
+    const sel = document.querySelector<HTMLSelectElement>('#selDevSpawnItem');
     if (!sel || sel.options.length > 0) return;
     const opts = [];
     for (const u of UNIQUES) {
@@ -163,7 +163,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     });
     const chkMirror = document.getElementById('chkDevMirrorCombatLog');
     if (chkMirror) chkMirror.addEventListener('change', e => {
-      this.mirrorToCombatLog = Boolean(e.target.checked);
+      this.mirrorToCombatLog = Boolean((e.target as HTMLInputElement).checked);
     });
     const clrTraces = document.getElementById('btnDevClearTraces');
     if (clrTraces) clrTraces.addEventListener('click', () => {
@@ -174,14 +174,14 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     if (grantBtn) grantBtn.addEventListener('click', () => this.grantAllSandboxMaterials());
     const spawnBtn = document.getElementById('btnDevSpawnSelected');
     if (spawnBtn) spawnBtn.addEventListener('click', () => {
-      const sel = document.getElementById('selDevSpawnItem');
+      const sel = document.querySelector<HTMLSelectElement>('#selDevSpawnItem');
       if (sel) this.spawnSelectedSandboxItem(sel.value);
     });
     const modal = document.getElementById('devInspectorModal');
     if (modal) {
       modal.addEventListener('click', e => {
         if (e.target === modal) { this.closeModal(); return; }
-        const lvlBtn = e.target.closest('.dev-lvl-btn');
+        const lvlBtn = (e.target as HTMLElement).closest('.dev-lvl-btn');
         if (lvlBtn) {
           this.setSandboxHeroLevel(Number(lvlBtn.getAttribute('data-dev-set-lvl')) || 88);
         }

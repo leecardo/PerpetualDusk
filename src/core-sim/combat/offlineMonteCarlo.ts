@@ -6,7 +6,6 @@
 import {
   BASES, RUNES, UNIQUES, SET_ITEMS, MASTERY_DEFS, DIFFICULTY_TIERS,
   WAYPOINT_HUNT_ZONES, HORADRIC_JEWELS, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel, getDualClassTitle,
-  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool,
   getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool
 } from '../data';
 import { Game } from '../state';
@@ -451,7 +450,7 @@ export const Stage8Runtime: any = {
     const maxHrs = getGrailBonuses().maxOfflineHrs || 12;
     const cappedSec = Math.min(durationSec, maxHrs * 3600);
 
-    const realmGains = {};
+    const realmGains: Record<string, any> = {};
     const ensureRealmGainBucket = (rKey, realm, seasonId) => {
       if (!realmGains[rKey]) {
         const isPure = (seasonId || 'standard').startsWith('pioneer');

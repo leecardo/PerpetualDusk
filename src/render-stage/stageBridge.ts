@@ -13,7 +13,7 @@ import {
 import { Game } from '../core-sim/state';
 import { nowMonotonicMs, switchMainTab, renderAll, renderInventoryView, renderBattleDynamic, renderCombatLogs, renderGambitAndAtlasView, showToast, getUiHooks } from '../core-sim/ports';
 import {
-  getActiveMasteryKit, getActiveDoctrineCode, getHeroAggregatedStats,
+  getActiveDamageProfile, getActiveMasteryKit, getActiveDoctrineCode, getHeroAggregatedStats,
   getMercAggregatedStats, getActiveMercSpec, getActiveDifficultySpec,
   findItemAnywhere, calcEnemyEffectiveLightRes, getActiveMasteryKey,
   BuildSynergyCore, Stage6Runtime, uid
@@ -489,7 +489,7 @@ export const RealStageBridge: any = {
     }
     this.assetsPreloaded = true;
     const tasks = [];
-    const loadOne = (uri, assignFn) => new Promise(resolve => {
+    const loadOne = (uri, assignFn) => new Promise<void>(resolve => {
       try {
         const im = new Image();
         im.onload = () => { assignFn(im); resolve(); };
@@ -499,7 +499,7 @@ export const RealStageBridge: any = {
     });
     for (const grp of ['hd2d_units', 'fc8_units', 'hd2d_vfx', 'fc8_vfx']) {
       const srcMap = this.nanoBananaRaw[grp] || {};
-      for (const [k, meta] of Object.entries(srcMap)) {
+      for (const [k, meta] of Object.entries<any>(srcMap)) {
         if (meta && meta.uri) {
           tasks.push(loadOne(meta.uri, im => { this.imgCache[grp][k] = { img: im, w: meta.w, h: meta.h }; }));
         }
@@ -554,7 +554,7 @@ export const RealStageBridge: any = {
   },
 
   // 三段式网格切片骨骼变形渲染（对单张 Nano Banana 写实立绘实时施加头肩/胸武/披风下摆独立相位呼吸、蓄力后倾与挥砍前突剪切！）
-  drawSlicedPuppetSprite(ctx, img, drawW, drawH, opts = {}) {
+  drawSlicedPuppetSprite(ctx, img, drawW, drawH, opts: Record<string, any> = {}) {
     // v45 防撕裂连续骨骼形变：废除将立绘横向硬切成 3 条错位平移的做法，改用脚底 (0,0) 锚定的连续仿射倾斜与弹性呼吸缩放，彻底根除武器/法杖/披风横向断层撕裂！
     const phaseSeed = opts.phaseSeed || 0;
     const tSec = (typeof this.smoothTimeSec === 'number' && Number.isFinite(this.smoothTimeSec))
@@ -1195,7 +1195,7 @@ export const RealStageBridge: any = {
     return this._resolveEmblemTokenUri(token);
   },
 
-  drawVfxSprite(ctx, vfxKey, x, y, opts = {}) {
+  drawVfxSprite(ctx, vfxKey, x, y, opts: Record<string, any> = {}) {
     const is8Bit = Boolean(opts.is8Bit);
     const bank = is8Bit ? this.imgCache.fc8_vfx : this.imgCache.hd2d_vfx;
     const sp = bank ? bank[vfxKey] : null;
@@ -1217,7 +1217,7 @@ export const RealStageBridge: any = {
     return true;
   },
 
-  drawSummonPropSprite(ctx, unitKey, x, y, opts = {}) {
+  drawSummonPropSprite(ctx, unitKey, x, y, opts: Record<string, any> = {}) {
     const is8Bit = Boolean(opts.is8Bit);
     const bank = is8Bit ? this.imgCache.fc8_units : this.imgCache.hd2d_units;
     const sp = bank ? bank[unitKey] : null;
@@ -1235,7 +1235,7 @@ export const RealStageBridge: any = {
     return true;
   },
 
-  pushBurstFx(vfxKey, x, lane, opts = {}) {
+  pushBurstFx(vfxKey, x, lane, opts: Record<string, any> = {}) {
     if (!this.burstFx) this.burstFx = [];
     const snapped = opts.exactCoord ? { x, lane } : this.resolveLiveTargetCoord(x, lane);
     this.burstFx.push({
@@ -1440,7 +1440,7 @@ export const RealStageBridge: any = {
       textEl.textContent = lineText;
       return;
     }
-    const chars = Array.from(lineText || '');
+    const chars = Array.from(String(lineText || ''));
     if (chars.length === 0) {
       textEl.textContent = '';
       return;
@@ -1471,7 +1471,7 @@ export const RealStageBridge: any = {
   lastBrokenEnemyPos: null,
 
   resizeCanvas() {
-    const cvs = document.getElementById('stageRenderCanvas');
+    const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs || cvs.clientWidth === 0) return;
     const dpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
     const cssW = Math.max(320, Math.round(cvs.clientWidth));
@@ -1532,7 +1532,7 @@ export const RealStageBridge: any = {
     this.spawnLootBeam({ tier: 'keystone', label: '★基石宝珠·元素超载', subTag: '试演·基石机制神珠', itemUid: null, isPreview: true, isT0: true });
     this.spawnLootBeam({ tier: 'rune', label: '30# 贝 (Ber)', subTag: '试演·T0终局大符', itemUid: null, isPreview: true, isT0: true });
     SoundFx.t0GrailDrop();
-    if (typeof HoradricCeremonyUI !== 'undefined') {
+    if (getUiHooks().triggerT0DropCeremony) {
       getUiHooks().triggerT0DropCeremony({
         tier: 'unique',
         title: '格里风之眼 [★3LP · ★满变]',
@@ -1734,7 +1734,7 @@ export const RealStageBridge: any = {
     const mercPhase = c.merc.hp <= 0
       ? 'dead'
       : (c.merc.fhrLeft > 0 ? 'hit_stun' : (!hasEnemy ? 'idle' : (c.merc.elapsed >= c.merc.actionF - 1 && c.merc.elapsed <= c.merc.actionF + 1 ? 'active' : 'windup')));
-    const units = [
+    const units: any[] = [
       { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: heroScale },
       { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
     ];
@@ -1892,7 +1892,7 @@ export const RealStageBridge: any = {
       alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));
     }
 
-    const cvs = document.getElementById('stageRenderCanvas');
+    const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs) return;
     const curDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
     if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
@@ -3018,7 +3018,7 @@ export const RealStageBridge: any = {
     ctx.save();
 
     // 受控双通道贴图绘制：为低/中亮度特效（龙卷风、火球、骨矛、剑弧、金箭、黑洞、毒爆）补足 eCtx 辉光穿透暗场，对高亮电弧/天拳抑制过曝
-    const drawSkillSprite = (vfxKey, x, y, opts = {}, hdrEcho = 0.38) => {
+    const drawSkillSprite = (vfxKey, x, y, opts: Record<string, any> = {}, hdrEcho = 0.38) => {
       this.drawVfxSprite(ctx, vfxKey, x, y, opts);
       if (!is8Bit && eCtx && hdrEcho > 0) {
         const baseA = opts.alpha != null ? opts.alpha : 0.92;
@@ -3628,9 +3628,9 @@ export const RealStageBridge: any = {
         const cvs = document.createElement('canvas');
         cvs.width = w;
         cvs.height = h;
-        const gl = (typeof cvs.getContext === 'function')
+        const gl = (typeof cvs.getContext === 'function'
           ? (cvs.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false }) || cvs.getContext('experimental-webgl'))
-          : null;
+          : null) as WebGLRenderingContext | null;
         if (!gl || typeof gl.createShader !== 'function') {
           this._glState = { failed: true };
           return null;
@@ -5119,7 +5119,7 @@ export const RealStageBridge: any = {
   // 将现代彩色立体 Emoji 与冷僻字符统一净化为全古典衬线字库 (Cinzel / Garamond / Noto Serif CJK / SimSun / Fusion Pixel) 100% 原生支持的单色哥特符印
   formatCultBattleText(rawText) {
     let t = String(rawText || '').replace(/[\uFE0E\uFE0F]/g, '');
-    const sigilMap = [
+    const sigilMap: [RegExp, string][] = [
       [/⚡|🧪|✧/g, '◇'],
       [/❄️|❄|🛡|◈|❈/g, '◆'],
       [/🗡|🏹|✝|⚔/g, '†'],

@@ -33,9 +33,9 @@ import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 
 export function syncLootFilterControlsUI() {
-  const wChk = document.getElementById('chkFilterWhite');
-  const mChk = document.getElementById('chkFilterMagic');
-  const rChk = document.getElementById('chkFilterRare');
+  const wChk = document.querySelector<HTMLInputElement>('#chkFilterWhite');
+  const mChk = document.querySelector<HTMLInputElement>('#chkFilterMagic');
+  const rChk = document.querySelector<HTMLInputElement>('#chkFilterRare');
   if (wChk) wChk.checked = Boolean(Game.filter.ignoreWhite);
   if (mChk) mChk.checked = Boolean(Game.filter.salvageMagic);
   if (rChk) rChk.checked = Boolean(Game.filter.salvageLowRare);
@@ -166,11 +166,11 @@ export const ProgressiveUiRuntime: any = {
     const hasHero = ChronicleRuntime.hasActiveCharacter();
     const wpInfo = ensureSlotWaypointFields(sl);
     const isEndgame = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') || (sl.level || 1) >= 70 || (sl.clearedDifficulties && sl.clearedDifficulties.length > 0);
-    const hasRunes = Object.values((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
+    const hasRunes = Object.values<number>((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
     const mats = (Game.drawer && Game.drawer.materials) || {};
     const hasCraftMat = (mats.arcane_dust || 0) > 0 || (mats.blacksmith_shard || 0) > 0 || (mats.worldstone_shard || 0) > 0 || (mats.eternal_ember || 0) > 0;
     const allItems = typeof getAllOwnedItems === 'function' ? getAllOwnedItems() : [];
-    const hasJewels = Object.values((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0) || (Array.isArray(Game.drawer?.customJewels) && Game.drawer.customJewels.length > 0);
+    const hasJewels = Object.values<number>((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0) || (Array.isArray(Game.drawer?.customJewels) && Game.drawer.customJewels.length > 0);
     const hasCraftGear = hasJewels || (mats.gold || 0) >= 5000 || allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
 
     const unlockAltar = this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
@@ -203,7 +203,7 @@ export const ProgressiveUiRuntime: any = {
     if (sunderWrap) sunderWrap.classList.toggle('hidden', !showSunder);
 
     // 祭坛高阶子页渐进折叠：前期仅展示符文镶嵌、打孔升阶、FP洗练、基德赌博、圣杯图鉴
-    const showMidAltar = this.expertShowAll || isEndgame || (sl.level || 1) >= 24 || (Game.atlasPoints || 0) > 0 || Object.values(Game.atlasRanks || {}).some(v => v > 0);
+    const showMidAltar = this.expertShowAll || isEndgame || (sl.level || 1) >= 24 || (Game.atlasPoints || 0) > 0 || Object.values<number>(Game.atlasRanks || {}).some(v => v > 0);
     const hasLpItem = allItems.some(x => x.item && (x.item.legendaryPotential || 0) > 0);
     const hasKeys = typeof Stage7Runtime !== 'undefined' && ((Stage7Runtime.keys?.terror || 0) + (Stage7Runtime.keys?.hate || 0) + (Stage7Runtime.keys?.destruction || 0) > 0);
     const showLateAltar = this.expertShowAll || isEndgame || sl.difficulty !== 'normal' || (sl.level || 1) >= 40 || (mats.worldstone_shard || 0) > 0 || hasLpItem || hasKeys;
@@ -257,7 +257,7 @@ export const HoradricCeremonyUI: any = {
           <div class="text-[11px] opacity-80">${subTag}${itemUid ? ' · 点击直达检视' : ''}</div>
         </div>
       `;
-      const inspectCard = bannerEl.querySelector('[data-t0-inspect]');
+      const inspectCard = bannerEl.querySelector<HTMLElement>('[data-t0-inspect]');
       if (inspectCard) {
         inspectCard.onclick = () => {
           Game.selectedItemUid = itemUid;
@@ -321,7 +321,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     this.renamingSlotId = target.slotId;
     const modal = document.getElementById('renameHeroModal');
     const meta = document.getElementById('renameHeroTargetMeta');
-    const inp = document.getElementById('inpRenameHeroValue');
+    const inp = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
     if (meta) {
       const dualTitle = getDualClassTitle(target.primaryMastery, target.secondaryMastery);
       meta.textContent = `当前档案：Lv.${target.level || 1} ${target.heroName} · 【${dualTitle}】(${target.realm === 'hardcore' ? '专家HC' : '软核SC'})`;
@@ -379,7 +379,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const slotCnt = (this.slots || []).length;
     const itemCnt = Object.keys(this.itemsLedger || {}).length;
     let runeSum = 0, staticJewelSum = 0, rareJewelSum = 0, goldSum = 0, dustSum = 0, shardSum = 0, wsSum = 0, emberSum = 0, charmSum = 0, grailSum = 0;
-    for (const r of Object.values(this.realms || {})) {
+    for (const r of Object.values<any>(this.realms || {})) {
       if (!r) continue;
       for (const v of Object.values(r.runes || {})) runeSum += (Number(v) || 0);
       for (const v of Object.values(r.jewels || {})) staticJewelSum += (Number(v) || 0);
@@ -408,8 +408,8 @@ export function attachStageAndChronicleUiExtensions(): void {
         <div>• <strong>全局收集与首领祭品</strong>：圣杯点亮记录 <span class="text-emerald-300 font-bold">${grailSum}</span> 项 · 红门钥匙/魔神器官/四色洗点精华/星盘点数全部归零</div>
       `;
     }
-    const chk = document.getElementById('chkConfirmWipeAllChronicle');
-    const btn = document.getElementById('btnConfirmWipeAllChronicle');
+    const chk = document.querySelector<HTMLInputElement>('#chkConfirmWipeAllChronicle');
+    const btn = document.querySelector<HTMLButtonElement>('#btnConfirmWipeAllChronicle');
     if (chk) chk.checked = false;
     if (btn) btn.disabled = true;
     const modal = document.getElementById('wipeAllChronicleModal');
@@ -792,8 +792,8 @@ export function attachStageAndChronicleUiExtensions(): void {
   },
 
   renderKeystonePreviewInModal() {
-    const pri = document.getElementById('selPrimaryMastery').value;
-    const sec = document.getElementById('selSecondaryMastery').value;
+    const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery').value;
+    const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery').value;
     const box = document.getElementById('keystonePreviewBox');
     if (!box) return;
     if (pri === sec) {
@@ -818,8 +818,8 @@ export function attachStageAndChronicleUiExtensions(): void {
       tbl.innerHTML = this.slots.map((s, idx) => {
         const isCur = s.slotId === this.activeSlotId;
         const rKey = `${s.realm}:${s.seasonId || 'standard'}`;
-        const eqCnt = Object.values(this.itemsLedger).filter(x => x.ownerScope.startsWith(`char:${s.slotId}:equipped:`)).length;
-        const sharedCnt = Object.values(this.itemsLedger).filter(x => x.ownerScope === `shared:${rKey}:stash`).length;
+        const eqCnt = Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope.startsWith(`char:${s.slotId}:equipped:`)).length;
+        const sharedCnt = Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope === `shared:${rKey}:stash`).length;
         return `
           <div class="p-2.5 rounded-lg bg-stone-900 border ${isCur ? 'border-amber-400' : 'border-stone-800'} flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -853,26 +853,26 @@ export function attachStageAndChronicleUiExtensions(): void {
 
   bindChronicleEvents() {
     document.getElementById('slotSwitcherPills').addEventListener('click', e => {
-      const renBtn = e.target.closest('[data-top-rename-slot]');
+      const renBtn = (e.target as HTMLElement).closest('[data-top-rename-slot]');
       if (renBtn) {
         e.stopPropagation();
         this.openRenameSlotModal(renBtn.getAttribute('data-top-rename-slot'));
         return;
       }
-      const mvBtn = e.target.closest('[data-top-move-slot]');
+      const mvBtn = (e.target as HTMLElement).closest('[data-top-move-slot]');
       if (mvBtn) {
         e.stopPropagation();
         this.moveCharacterSlot(mvBtn.getAttribute('data-top-move-slot'), mvBtn.getAttribute('data-move-dir'));
         return;
       }
-      const delBtn = e.target.closest('.slot-pill-del');
+      const delBtn = (e.target as HTMLElement).closest('.slot-pill-del');
       if (delBtn) {
         e.stopPropagation();
         const delSid = delBtn.getAttribute('data-top-del-slot');
         if (delSid) this.handleSafeDeleteSlotClick(delSid);
         return;
       }
-      const btn = e.target.closest('.slot-pill-btn');
+      const btn = (e.target as HTMLElement).closest('.slot-pill-btn');
       if (!btn) return;
       const sid = btn.getAttribute('data-switch-slot');
       if (sid && sid !== this.activeSlotId) {
@@ -896,35 +896,35 @@ export function attachStageAndChronicleUiExtensions(): void {
     const diffSelEl = document.getElementById('dagDifficultySelector');
     if (diffSelEl) {
       diffSelEl.addEventListener('click', e => {
-        const btn = e.target.closest('[data-switch-diff]');
+        const btn = (e.target as HTMLElement).closest('[data-switch-diff]');
         if (btn) this.switchSlotDifficulty(btn.getAttribute('data-switch-diff'), false);
       });
     }
     document.getElementById('roguelikeMapGrid').addEventListener('click', e => {
-      const promBtn = e.target.closest('[data-promote-diff]');
+      const promBtn = (e.target as HTMLElement).closest('[data-promote-diff]');
       if (promBtn) {
         e.stopPropagation();
         this.switchSlotDifficulty(promBtn.getAttribute('data-promote-diff'), true);
         return;
       }
-      const recBtn = e.target.closest('[data-recycle-diff]');
+      const recBtn = (e.target as HTMLElement).closest('[data-recycle-diff]');
       if (recBtn) {
         e.stopPropagation();
         this.switchSlotDifficulty(this.getActiveSlot().difficulty || 'hell', true);
         return;
       }
-      if (e.target.closest('.dag-cow-btn') && typeof Stage7Runtime !== 'undefined') {
+      if ((e.target as HTMLElement).closest('.dag-cow-btn') && typeof Stage7Runtime !== 'undefined') {
         e.stopPropagation();
         Stage7Runtime.openSecretCowLevel();
         return;
       }
-      const skipBtn = e.target.closest('.dag-skip-btn');
+      const skipBtn = (e.target as HTMLElement).closest('.dag-skip-btn');
       if (skipBtn) {
         e.stopPropagation();
         this.advanceToDagNode(skipBtn.getAttribute('data-dag-skip'), true);
         return;
       }
-      const branchBtn = e.target.closest('.dag-branch-btn');
+      const branchBtn = (e.target as HTMLElement).closest('.dag-branch-btn');
       if (branchBtn) {
         e.stopPropagation();
         this.advanceToDagNode(branchBtn.getAttribute('data-dag-next'), false);
@@ -969,7 +969,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     };
     document.getElementById('btnOpenNewSlotModal').addEventListener('click', openNewModal);
     document.getElementById('btnCreateSuccessorHc').addEventListener('click', () => {
-      const hcRadio = document.querySelector('input[name="newSlotRealm"][value="hardcore"]');
+      const hcRadio = document.querySelector<HTMLInputElement>('input[name="newSlotRealm"][value="hardcore"]');
       if (hcRadio) hcRadio.checked = true;
       openNewModal();
     });
@@ -979,17 +979,17 @@ export function attachStageAndChronicleUiExtensions(): void {
     const newSlotModalEl = document.getElementById('newSlotModal');
     if (newSlotModalEl) {
       newSlotModalEl.addEventListener('click', e => {
-        if (e.target === newSlotModalEl) newSlotModalEl.classList.add('hidden');
+        if ((e.target as HTMLElement) === newSlotModalEl) newSlotModalEl.classList.add('hidden');
       });
     }
-    document.getElementById('selPrimaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
-    document.getElementById('selSecondaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
+    document.querySelector<HTMLSelectElement>('#selPrimaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
+    document.querySelector<HTMLSelectElement>('#selSecondaryMastery').addEventListener('change', () => this.renderKeystonePreviewInModal());
     document.getElementById('btnConfirmCreateSlot').addEventListener('click', () => {
-      const name = document.getElementById('inpNewHeroName').value;
-      const pri = document.getElementById('selPrimaryMastery').value;
-      const sec = document.getElementById('selSecondaryMastery').value;
-      const realm = document.querySelector('input[name="newSlotRealm"]:checked')?.value || 'softcore';
-      const startMode = document.querySelector('input[name="newSlotStartMode"]:checked')?.value || 'lv88_endgame';
+      const name = document.querySelector<HTMLInputElement>('#inpNewHeroName').value;
+      const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery').value;
+      const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery').value;
+      const realm = document.querySelector<HTMLInputElement>('input[name="newSlotRealm"]:checked')?.value || 'softcore';
+      const startMode = document.querySelector<HTMLInputElement>('input[name="newSlotStartMode"]:checked')?.value || 'lv88_endgame';
       if (this.createNewCharacterSlot(name, realm, pri, sec, startMode)) {
         document.getElementById('newSlotModal').classList.add('hidden');
       }
@@ -1000,7 +1000,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       closeTopHeaderDrawers();
       this.captureLiveGameIntoActiveSlot();
       this.renderArchiveModalBody();
-      document.getElementById('txtChronicleCode').value = this.exportArchiveString();
+      document.querySelector<HTMLTextAreaElement>('#txtChronicleCode').value = this.exportArchiveString();
       document.getElementById('archiveManagerModal').classList.remove('hidden');
     });
     document.getElementById('btnCloseArchiveModal').addEventListener('click', () => {
@@ -1009,27 +1009,27 @@ export function attachStageAndChronicleUiExtensions(): void {
     const archModalEl = document.getElementById('archiveManagerModal');
     if (archModalEl) {
       archModalEl.addEventListener('click', e => {
-        if (e.target === archModalEl) archModalEl.classList.add('hidden');
+        if ((e.target as HTMLElement) === archModalEl) archModalEl.classList.add('hidden');
       });
     }
     document.getElementById('archiveSlotsTable').addEventListener('click', e => {
-      const delBtn = e.target.closest('.modal-slot-delete');
+      const delBtn = (e.target as HTMLElement).closest('.modal-slot-delete');
       if (delBtn) {
         const sid = delBtn.getAttribute('data-modal-delete');
         if (sid) this.handleSafeDeleteSlotClick(sid, () => this.renderArchiveModalBody());
         return;
       }
-      const mRen = e.target.closest('[data-modal-rename]');
+      const mRen = (e.target as HTMLElement).closest('[data-modal-rename]');
       if (mRen) {
         this.openRenameSlotModal(mRen.getAttribute('data-modal-rename'));
         return;
       }
-      const mMv = e.target.closest('[data-modal-move]');
+      const mMv = (e.target as HTMLElement).closest('[data-modal-move]');
       if (mMv) {
         this.moveCharacterSlot(mMv.getAttribute('data-modal-move'), mMv.getAttribute('data-move-dir'));
         return;
       }
-      const sw = e.target.closest('.modal-slot-switch');
+      const sw = (e.target as HTMLElement).closest('.modal-slot-switch');
       if (!sw) return;
       const sid = sw.getAttribute('data-modal-switch');
       if (sid) {
@@ -1044,8 +1044,8 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     }
     const wipeModalEl = document.getElementById('wipeAllChronicleModal');
-    const chkWipeEl = document.getElementById('chkConfirmWipeAllChronicle');
-    const btnConfirmWipeEl = document.getElementById('btnConfirmWipeAllChronicle');
+    const chkWipeEl = document.querySelector<HTMLInputElement>('#chkConfirmWipeAllChronicle');
+    const btnConfirmWipeEl = document.querySelector<HTMLButtonElement>('#btnConfirmWipeAllChronicle');
     const closeWipeFn = () => { if (wipeModalEl) wipeModalEl.classList.add('hidden'); };
     if (chkWipeEl && btnConfirmWipeEl) {
       chkWipeEl.addEventListener('change', () => {
@@ -1064,7 +1064,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (btnCancelWipe) btnCancelWipe.addEventListener('click', closeWipeFn);
     if (wipeModalEl) {
       wipeModalEl.addEventListener('click', e => {
-        if (e.target === wipeModalEl) closeWipeFn();
+        if ((e.target as HTMLElement) === wipeModalEl) closeWipeFn();
       });
     }
     document.addEventListener('keydown', e => {
@@ -1093,7 +1093,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         resetPureBtn.className = 'px-2.5 py-1 rounded bg-stone-900 hover:bg-red-950/70 border border-amber-700/60 text-amber-200 text-[11px] font-semibold';
         this.captureLiveGameIntoActiveSlot();
         // 删除所有归属 pioneer_s1 的装备账本与角色槽（若仅剩纯净槽则自动保留或切换到标准槽/新建Lv.1拓荒者）
-        for (const [uidKey, rec] of Object.entries(this.itemsLedger)) {
+        for (const [uidKey, rec] of Object.entries<import('../../core-sim/types').ItemEntity>(this.itemsLedger)) {
           if ((rec.realmKey || '').includes('pioneer')) delete this.itemsLedger[uidKey];
         }
         delete this.realms['softcore:pioneer_s1'];
@@ -1121,12 +1121,12 @@ export function attachStageAndChronicleUiExtensions(): void {
     }
     document.getElementById('btnExportChronicle').addEventListener('click', () => {
       const code = this.exportArchiveString();
-      document.getElementById('txtChronicleCode').value = code;
+      document.querySelector<HTMLTextAreaElement>('#txtChronicleCode').value = code;
       copyTextSafe(code);
       showToast('已生成带 CRC32 校验头的全库存档码并复制到剪贴板！', 'gold');
     });
     document.getElementById('btnImportChronicle').addEventListener('click', () => {
-      const raw = document.getElementById('txtChronicleCode').value;
+      const raw = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode').value;
       this.importArchiveString(raw);
     });
   }
@@ -1421,7 +1421,7 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     // 四大契约随从改签与专属战术姿态切换委托
     document.getElementById('mercBattleCard').addEventListener('click', e => {
-    if (e.target.closest('[data-merc-buyback]')) {
+    if ((e.target as HTMLElement).closest('[data-merc-buyback]')) {
       if (Game.combat.merc.hp > 0) return;
       const heroLvl = getHeroAggregatedStats().heroLevel || 1;
       const cost = Math.min(50000, 350 + heroLvl * 180);
@@ -1442,12 +1442,12 @@ export function attachStageAndChronicleUiExtensions(): void {
       renderAll();
       return;
     }
-      const mtBtn = e.target.closest('[data-merc-type]');
+      const mtBtn = (e.target as HTMLElement).closest('[data-merc-type]');
       if (mtBtn) {
         switchMercenaryContract(mtBtn.getAttribute('data-merc-type'));
         return;
       }
-      const ab = e.target.closest('.merc-aura-btn');
+      const ab = (e.target as HTMLElement).closest('.merc-aura-btn');
       if (!ab) return;
       Game.mercAura = ab.getAttribute('data-merc-aura');
       const spec = getActiveMercSpec();
@@ -1463,11 +1463,11 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     // 10x4 护身符网格点击卸下 / 备用匣放入 / 方块盒开关 / 鉴定新符
     document.getElementById('charmGrid10x4').addEventListener('click', e => {
-      const btn = e.target.closest('.charm-cell-btn');
+      const btn = (e.target as HTMLElement).closest('.charm-cell-btn');
       if (btn) this.unequipCharmToReserve(btn.getAttribute('data-unequip-charm'));
     });
     document.getElementById('charmReserveList').addEventListener('click', e => {
-      const lockBtn = e.target.closest('.lock-charm-btn');
+      const lockBtn = (e.target as HTMLElement).closest('.lock-charm-btn');
       if (lockBtn) {
         const targetUid = lockBtn.getAttribute('data-lock-charm');
         const foundCh = this.reserveCharms.find(x => x && x.uid === targetUid);
@@ -1478,26 +1478,26 @@ export function attachStageAndChronicleUiExtensions(): void {
         }
         return;
       }
-      const rerollBtn = e.target.closest('.reroll-gc-btn');
+      const rerollBtn = (e.target as HTMLElement).closest('.reroll-gc-btn');
       if (rerollBtn) {
         this.rerollGrandCharmInReserve(rerollBtn.getAttribute('data-reroll-gc'));
         return;
       }
-      const salvBtn = e.target.closest('.salvage-charm-btn');
+      const salvBtn = (e.target as HTMLElement).closest('.salvage-charm-btn');
       if (salvBtn) {
         this.salvageReserveCharm(salvBtn.getAttribute('data-salvage-charm'));
         return;
       }
-      const btn = e.target.closest('.reserve-charm-btn');
+      const btn = (e.target as HTMLElement).closest('.reserve-charm-btn');
       if (btn) this.autoPlaceFromReserve(btn.getAttribute('data-equip-charm'));
     });
     document.getElementById('chkCarryCubeInBag').addEventListener('change', e => {
-      if (e.target.checked) {
+      if ((e.target as HTMLInputElement).checked) {
         // 若右上角 2x2 被护身符占了，自动把 col 8..9 的护身符退回备用匣
         const conflict = this.placedCharms.filter(p => p.col >= 8 && p.row < 2);
         for (const c of conflict) this.unequipCharmToReserve(c.charm.uid);
       }
-      this.carriesCubeInBag = e.target.checked;
+      this.carriesCubeInBag = (e.target as HTMLInputElement).checked;
       showToast(this.carriesCubeInBag ? '已在背包携带赫拉迪姆方块盒 (占2×2，折叠扩容+4件战利品上限)' : '已将方块盒移出随身背包', 'info');
       renderInventoryView();
     });
@@ -1509,7 +1509,7 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     // 工坊子视图 5 & 6 点击委托（含精华级底材升阶）
     document.getElementById('workshopContentArea').addEventListener('click', e => {
-      const upgBtn = e.target.closest('[data-ws-upgrade-uid]');
+      const upgBtn = (e.target as HTMLElement).closest('[data-ws-upgrade-uid]');
       if (upgBtn) {
         const uid = upgBtn.getAttribute('data-ws-upgrade-uid');
         if (uid && typeof upgradeItemBaseToElite === 'function' && upgradeItemBaseToElite(uid)) {
@@ -1517,14 +1517,14 @@ export function attachStageAndChronicleUiExtensions(): void {
         }
         return;
       }
-      if (e.target.closest('#btnCubeRollSockets')) {
+      if ((e.target as HTMLElement).closest('#btnCubeRollSockets')) {
         this.executeCubeSocketRoll();
-      } else if (e.target.closest('#btnLarzukSocket')) {
+      } else if ((e.target as HTMLElement).closest('#btnLarzukSocket')) {
         this.executeLarzukQuestSocket();
-      } else if (e.target.closest('[data-craft-recipe]')) {
-        this.executeExtendedCraftRecipe(e.target.closest('[data-craft-recipe]').getAttribute('data-craft-recipe'));
-      } else if (e.target.closest('[data-equip-crafted-uid]')) {
-        const cUid = e.target.closest('[data-equip-crafted-uid]').getAttribute('data-equip-crafted-uid');
+      } else if ((e.target as HTMLElement).closest('[data-craft-recipe]')) {
+        this.executeExtendedCraftRecipe((e.target as HTMLElement).closest('[data-craft-recipe]').getAttribute('data-craft-recipe'));
+      } else if ((e.target as HTMLElement).closest('[data-equip-crafted-uid]')) {
+        const cUid = (e.target as HTMLElement).closest('[data-equip-crafted-uid]').getAttribute('data-equip-crafted-uid');
         const found = cUid ? findItemAnywhere(cUid) : null;
         if (found && found.loc !== 'equipped') {
           const rawSlot = BASES[found.item.baseId]?.slot || 'amulet';
@@ -1545,18 +1545,18 @@ export function attachStageAndChronicleUiExtensions(): void {
           showToast(`已穿戴手工橙装【${found.item.displayName}】！`, 'gold');
           renderAll();
         }
-      } else if (e.target.closest('#btnCraftCasterAmulet')) {
+      } else if ((e.target as HTMLElement).closest('#btnCraftCasterAmulet')) {
         this.executeCraftCasterAmulet();
-      } else if (e.target.closest('#btnCraftBloodGloves')) {
+      } else if ((e.target as HTMLElement).closest('#btnCraftBloodGloves')) {
         this.executeCraftBloodGloves();
-      } else if (e.target.closest('#btnCraftBloodRing')) {
+      } else if ((e.target as HTMLElement).closest('#btnCraftBloodRing')) {
         this.executeCraftBloodRing();
-      } else if (e.target.closest('#btnCraftBloodBelt')) {
+      } else if ((e.target as HTMLElement).closest('#btnCraftBloodBelt')) {
         this.executeCraftBloodBelt();
-      } else if (e.target.closest('#btnConvertSetPiece')) {
-        const sel = document.getElementById('selSetConvertSource');
+      } else if ((e.target as HTMLElement).closest('#btnConvertSetPiece')) {
+        const sel = document.querySelector<HTMLSelectElement>('#selSetConvertSource');
         this.executeConvertDuplicateSetPiece(sel ? sel.value : '');
-      } else if (e.target.closest('#btnEquipLastCraftedBlood') && this.lastCraftedBlood) {
+      } else if ((e.target as HTMLElement).closest('#btnEquipLastCraftedBlood') && this.lastCraftedBlood) {
         const found = findItemAnywhere(this.lastCraftedBlood.uid);
         if (found && found.loc !== 'equipped') {
           const rawBSlot = BASES[this.lastCraftedBlood.baseId]?.slot || 'belt_eq';
@@ -1577,7 +1577,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           showToast(`已穿戴鲜血手工橙装【${this.lastCraftedBlood.displayName}】！`, 'gold');
           renderAll();
         }
-      } else if (e.target.closest('#btnEquipLastCraftedAmu') && this.lastCraftedAmulet) {
+      } else if ((e.target as HTMLElement).closest('#btnEquipLastCraftedAmu') && this.lastCraftedAmulet) {
         const found = findItemAnywhere(this.lastCraftedAmulet.uid);
         if (found && found.loc !== 'equipped') {
           const chk = checkCanEquipToTarget(this.lastCraftedAmulet, 'amulet');
@@ -1875,19 +1875,19 @@ export function attachStageAndChronicleUiExtensions(): void {
   bindStage7Events() {
     this.initStage7();
     document.getElementById('workshopContentArea').addEventListener('click', e => {
-      if (e.target.closest('#btnOpenMiniUber')) {
+      if ((e.target as HTMLElement).closest('#btnOpenMiniUber')) {
         this.openNextMiniUberPortal();
-      } else if (e.target.closest('#btnOpenUberTristram')) {
+      } else if ((e.target as HTMLElement).closest('#btnOpenUberTristram')) {
         this.openUberTristramPortal();
-      } else if (e.target.closest('#btnSummonDCloneNow')) {
+      } else if ((e.target as HTMLElement).closest('#btnSummonDCloneNow')) {
         this.triggerWorldEventDiabloClone(true);
-      } else if (e.target.closest('#btnOpenWt3PinnacleBoss')) {
+      } else if ((e.target as HTMLElement).closest('#btnOpenWt3PinnacleBoss')) {
         this.openWt3PinnacleBoss();
-      } else if (e.target.closest('#btnOpenSecretCowLevel')) {
+      } else if ((e.target as HTMLElement).closest('#btnOpenSecretCowLevel')) {
         this.openSecretCowLevel();
-      } else if (e.target.closest('#btnCubeAbsolutionToken')) {
+      } else if ((e.target as HTMLElement).closest('#btnCubeAbsolutionToken')) {
         this.cubeTokenOfAbsolution();
-      } else if (e.target.closest('#btnForgeKeySet')) {
+      } else if ((e.target as HTMLElement).closest('#btnForgeKeySet')) {
         if ((Game.drawer.materials.arcane_dust || 0) < 15) {
           showToast('奥术粉尘不足 15 点，无法快速凝练红门三钥', 'error');
           return;
@@ -1943,7 +1943,7 @@ export function attachStageAndChronicleUiExtensions(): void {
                 <div class="text-[11px] text-stone-400 mono-num">测算 ${ev.estDps.toLocaleString()} DPS · ${ev.effTtk}s/波${ev.horkMult > 1 ? ` · <span class="text-amber-300">苦修挖尸双抽 ×${ev.horkMult}</span>` : ''}</div>
               </div>
               <select data-slot-route="${sl.slotId}" ${sl.isFallenHardcore ? 'disabled' : ''} class="slot-route-select rounded bg-black border border-stone-700 px-2 py-1 text-[11px] text-amber-100 focus:outline-none focus:border-amber-500">
-                ${Object.values(this.FARM_ROUTES).map(r => `<option value="${r.id}" ${r.id === curRoute ? 'selected' : ''}>${r.name}</option>`).join('')}
+                ${Object.values<{ id: string; name: string }>(this.FARM_ROUTES).map(r => `<option value="${r.id}" ${r.id === curRoute ? 'selected' : ''}>${r.name}</option>`).join('')}
               </select>
             </div>
           `;
@@ -1985,7 +1985,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     });
     const modalBody = document.getElementById('offlineModalBody');
     modalBody.addEventListener('change', e => {
-      const sel = e.target.closest('.slot-route-select');
+      const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('.slot-route-select');
       if (!sel || typeof ChronicleRuntime === 'undefined') return;
       const sid = sel.getAttribute('data-slot-route');
       const slot = ChronicleRuntime.slots.find(s => s.slotId === sid);
@@ -1998,11 +1998,11 @@ export function attachStageAndChronicleUiExtensions(): void {
     });
 
     modalBody.addEventListener('click', e => {
-      if (e.target.closest('#btnRunParallel2h')) {
+      if ((e.target as HTMLElement).closest('#btnRunParallel2h')) {
         this.executeParallelMonteCarlo(2 * 3600, false, false);
-      } else if (e.target.closest('#btnRunParallel8h')) {
+      } else if ((e.target as HTMLElement).closest('#btnRunParallel8h')) {
         this.executeParallelMonteCarlo(8 * 3600, false, false);
-      } else if (e.target.closest('#btnRunHcBailoutTest')) {
+      } else if ((e.target as HTMLElement).closest('#btnRunHcBailoutTest')) {
         this.executeParallelMonteCarlo(12 * 3600, false, true);
       }
     });
@@ -2128,49 +2128,49 @@ export const Stage9Runtime: any = {
 
     // 底部单手战术底栏快捷动作
     document.getElementById('bottomTacticalDock').addEventListener('click', e => {
-      const tb = e.target.closest('.dock-tab-btn');
+      const tb = (e.target as HTMLElement).closest('.dock-tab-btn');
       if (tb) {
         switchMainTab(tb.getAttribute('data-dock-tab'));
         return;
       }
-      if (e.target.closest('#btnDockRejuv')) {
+      if ((e.target as HTMLElement).closest('#btnDockRejuv')) {
         drinkBeltPotion('hero', 'rejuv');
         renderBattleDynamic();
-      } else if (e.target.closest('#btnDockFeedMerc')) {
+      } else if ((e.target as HTMLElement).closest('#btnDockFeedMerc')) {
         drinkBeltPotion('merc', 'rejuv');
         renderBattleDynamic();
-      } else if (e.target.closest('#btnDockExtract')) {
+      } else if ((e.target as HTMLElement).closest('#btnDockExtract')) {
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.extractAtWaypointOrCamp();
-      } else if (e.target.closest('#btnDockTp')) {
+      } else if ((e.target as HTMLElement).closest('#btnDockTp')) {
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.triggerEmergencyTownPortal(false);
       }
     });
 
     // 上滑抽屉内部交互（远征分支推进 + 声学试听 + 音量/Drone）
     document.getElementById('tacticalQuickDrawer').addEventListener('click', e => {
-      const nextBtn = e.target.closest('[data-drawer-next]');
+      const nextBtn = (e.target as HTMLElement).closest('[data-drawer-next]');
       if (nextBtn && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.advanceToDagNode(nextBtn.getAttribute('data-drawer-next'));
         this.renderDrawerBranches();
         return;
       }
-      if (e.target.closest('[data-drawer-extract]') && typeof ChronicleRuntime !== 'undefined') {
+      if ((e.target as HTMLElement).closest('[data-drawer-extract]') && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.extractAtWaypointOrCamp();
         this.renderDrawerBranches();
         return;
       }
-      if (e.target.closest('#btnDrawerRefill')) {
+      if ((e.target as HTMLElement).closest('#btnDrawerRefill')) {
         Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
         SoundFx.potionGulp();
         showToast('腰带药水已补满', 'info');
         renderBattleDynamic();
         return;
       }
-      if (e.target.closest('#btnDrawerQuickFlush') && typeof ChronicleRuntime !== 'undefined') {
+      if ((e.target as HTMLElement).closest('#btnDrawerQuickFlush') && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.flushToIdb(false);
         return;
       }
-      const aud = e.target.closest('.audition-sfx-btn');
+      const aud = (e.target as HTMLElement).closest('.audition-sfx-btn');
       if (aud) {
         this.ensureAudioUnmutedForAudition();
         const kind = aud.getAttribute('data-audition');
@@ -2182,15 +2182,15 @@ export const Stage9Runtime: any = {
     });
 
     document.getElementById('rngMasterVolume').addEventListener('input', e => {
-      const pct = Number(e.target.value) || 0;
+      const pct = Number((e.target as HTMLInputElement).value) || 0;
       document.getElementById('lblMasterVolume').textContent = `${pct}%`;
       SoundFx.setMasterVolume(pct / 100);
     });
 
     document.getElementById('chkAmbientDrone').addEventListener('change', e => {
-      if (e.target.checked) this.ensureAudioUnmutedForAudition();
-      SoundFx.setAmbientDrone(e.target.checked);
-      showToast(e.target.checked ? '已开启红门低频暗黑环境呼吸音 (-28dB)' : '已关闭暗黑环境呼吸音', 'info');
+      if ((e.target as HTMLInputElement).checked) this.ensureAudioUnmutedForAudition();
+      SoundFx.setAmbientDrone((e.target as HTMLInputElement).checked);
+      showToast((e.target as HTMLInputElement).checked ? '已开启红门低频暗黑环境呼吸音 (-28dB)' : '已关闭暗黑环境呼吸音', 'info');
     });
 
     // 桌面端全局无冲突热键路由（v51：统一顶层弹窗 Z 栈 Esc 逐层收起、遮罩防穿透与 0 角色防呆）

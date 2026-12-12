@@ -131,7 +131,7 @@ export function renderHud() {
   `;
 
   const m = Game.drawer.materials;
-  const totalRunes = Object.values(Game.drawer.runes).reduce((a, b) => a + b, 0);
+  const totalRunes = Object.values<number>(Game.drawer.runes).reduce((a, b) => a + b, 0);
   const s7Hud = (typeof Stage7Runtime !== 'undefined') ? Stage7Runtime.renderHudBadgesHtml() : '';
   document.getElementById('hudCurrencyStrip').innerHTML = `
     <button type="button" data-goto-gamble="1" class="px-2 py-0.5 rounded bg-stone-900 hover:bg-amber-950/60 border border-yellow-600/60 text-yellow-300 font-semibold transition" title="点击前往工坊【8. 基德赌博商店】挥霍金币盲赌暗金/绿装与Lv.93蓝链">🪙 金币: ${(m.gold || 0).toLocaleString()} [赌博]</button>
@@ -750,7 +750,7 @@ export function renderInventoryView() {
         </button>
       </div>
     `;
-    affixBarEl.querySelectorAll('[data-affix-hl]').forEach(btn => {
+    affixBarEl.querySelectorAll<HTMLElement>('[data-affix-hl]').forEach(btn => {
       btn.onclick = () => {
         const aid = btn.getAttribute('data-affix-hl');
         if (aid === 'clear') {

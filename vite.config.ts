@@ -42,7 +42,7 @@ function perpetualDuskSpritePlugin(inlineWebp: boolean): Plugin {
   };
 }
 
-export default defineConfig(() => {
+export default defineConfig((): import('vite').UserConfig => {
   const isSingleFile = process.env.BUILD_TARGET === 'singlefile';
 
   return {

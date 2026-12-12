@@ -3,7 +3,7 @@
  * Elite Dual-Immunity Affix Cap, Secret Cow Level, Uber Tristram, Diablo Clone & Auto-Cruise State.
  * 100% Zero-DOM Pure TypeScript.
  */
-import { MONSTER_ECOLOGY_DATA, MASTERY_DEFS, DIFFICULTY_TIERS, BASES, HORADRIC_JEWELS, WAYPOINT_HUNT_ZONES, rollProceduralRareJewel, rollVariableHoradricJewel } from '../data';
+import { UNIQUES, MONSTER_ECOLOGY_DATA, MASTERY_DEFS, DIFFICULTY_TIERS, BASES, HORADRIC_JEWELS, WAYPOINT_HUNT_ZONES, rollProceduralRareJewel, rollVariableHoradricJewel } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, switchMainTab, getUiHooks } from '../ports';
 import { randInt, uid } from '../formulas/animBreakpoints';
@@ -12,7 +12,7 @@ import {
   getMobilityProfile, syncLiveVitalsToAggregatedCaps, getEffectiveHeroSkillBonus,
   ensureSlotDifficultyFields, ensureSlotWaypointFields, getActiveMercSpec
 } from '../formulas/statsAndPierce';
-import { createSocketedBase, isT0DropItem, addCustomJewelToVault } from '../items/itemFactory';
+import { createItemFromUnique, createSocketedBase, isT0DropItem, addCustomJewelToVault } from '../items/itemFactory';
 import { drinkBeltPotion, handleHeroDefeat } from './combatTickEngine';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
 import { Stage6Runtime } from '../items/craftingAndCube';
@@ -61,7 +61,7 @@ export const MonsterEcologyRuntime: any = {
     const curses = who === 'merc' ? c.mercCurses : c.heroCurses;
     const dots = who === 'merc' ? c.mercDots : c.heroDots;
     const ampLegacy = who === 'hero' && typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0;
-    return ampLegacy || Object.values(curses).some(v => v > 0) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
+    return ampLegacy || Object.values<number>(curses).some(v => v > 0) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
   },
 
   cleanseTarget(who = 'hero', mode = 'rejuv') {
