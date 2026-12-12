@@ -44,13 +44,18 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         <div id="charHero8BitShrineCard" className="d2-card p-3.5 space-y-2.5 border border-[#5a462c]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5">
             <span className="gothic-title text-sm font-bold text-[#f3dfb9]">🕹 8-Bit 先驱全身神龛 &amp; 核心神装异象</span>
-            <button id="btnToggle8BitPaperDollAnim" type="button" className="ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200" title="开启或暂停 8-Bit 呼吸待机与核心神装流光帧动画">
-              ✨ 动效: 开
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button id="btnTrigger8BitPosePreview" type="button" className="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="点击演练当前专精 8-Bit 挥击突进与本命技能特效（也可直接点击左侧角色画像触发）">
+                🗡 战姿演武
+              </button>
+              <button id="btnToggle8BitPaperDollAnim" type="button" className="ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200" title="开启或暂停 8-Bit 呼吸待机与核心神装流光帧动画">
+                ✨ 动效: 开
+              </button>
+            </div>
           </div>
           <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-3">
             <div className="shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center">
-              <canvas id="charHero8BitShrineCanvas" width={192} height={240} className="w-[144px] h-[180px] sm:w-[160px] sm:h-[200px] pixel-art-canvas block"></canvas>
+              <canvas id="charHero8BitShrineCanvas" width={192} height={240} className="w-[156px] h-[195px] sm:w-[176px] sm:h-[220px] pixel-art-canvas block cursor-pointer" title="点击先驱全身像演练 8-Bit 本命战姿与技能迸发"></canvas>
             </div>
             <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full">
               <div id="charHero8BitMetaBox" className="space-y-1 text-xs mono-num"></div>

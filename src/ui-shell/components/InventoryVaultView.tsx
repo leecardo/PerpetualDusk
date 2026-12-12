@@ -38,7 +38,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
           {/* v70 布局方案 B：行囊穿戴栏同步嵌入实时 8-Bit 动态全身纸娃娃与神装异象芯片 */}
           <div id="invHero8BitPaperDollWrap" className="flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1">
             <div className="w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5">
-              <canvas id="invHero8BitPaperDollCanvas" width={160} height={200} className="w-[136px] h-[170px] xl:w-[152px] xl:h-[190px] pixel-art-canvas block"></canvas>
+              <canvas id="invHero8BitPaperDollCanvas" width={160} height={200} className="w-[144px] h-[180px] xl:w-[160px] xl:h-[200px] pixel-art-canvas block cursor-pointer" title="点击纸娃娃演练 8-Bit 攻击战姿与本命技能特效 · 左下/右下纹章实时同步主副手装备"></canvas>
               <div id="invHero8BitGripBadge" className="w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1"></div>
               <div id="invHero8BitFxChips" className="w-full flex flex-wrap justify-center gap-1"></div>
             </div>
@@ -53,7 +53,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2">
             <div>
               <h3 className="gothic-title text-sm font-bold text-amber-200" title="置入 10×4 矩阵的护身符实时生效；点击已摆入格子可卸下，塞太满会压缩随身拾取上限">10×4 护身符矩阵</h3>
-              <p id="charmSpaceReadout" className="text-[11px] text-stone-400 mono-num">0/40 格 · 拾取上限 18</p>
+              <p id="charmSpaceReadout" className="text-[11px] text-stone-400 mono-num">0/40 格 · 拾取上限 48</p>
             </div>
             <div className="flex items-center gap-1.5">
               <label className="flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer" title="方块占 2×2=4 格，折叠空间净增 +4 件战利品容量">
@@ -88,10 +88,10 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 <span>无孔白板</span>
               </label>
               <label className="flex items-center gap-1 cursor-pointer" title="自动分解非 4 孔普通蓝装为奥术粉尘">
-                <input id="chkFilterMagic" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
+                <input id="chkFilterMagic" type="checkbox" className="rounded bg-stone-900 border-stone-600" />
                 <span>普通蓝装</span>
               </label>
-              <label className="flex items-center gap-1 cursor-pointer" title="自动分解少于 4 词缀的过渡黄装为铁匠碎块">
+              <label className="flex items-center gap-1 cursor-pointer" title="自动分解普通/噩梦少于 4 词缀、地狱少于 5 词缀（自动保留+全技能极品）的过渡黄装为铁匠碎块">
                 <input id="chkFilterRare" type="checkbox" className="rounded bg-stone-900 border-stone-600" />
                 <span>过渡黄装</span>
               </label>
@@ -104,7 +104,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
             <div className="flex items-center gap-2">
               <button id="btnShowBagTab" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60">
-                随身战利品 (<span id="bagCountLabel">0</span>/16)
+                随身战利品 (<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">48</span>)
               </button>
               <button id="btnShowStashTab" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700">
                 赫拉迪姆永久箱 (<span id="stashCountLabel">0</span>)

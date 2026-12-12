@@ -556,8 +556,9 @@ export const Stage6Runtime: any = {
     let occupied = 0;
     for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) if (grid[r][c]) occupied++;
     const freeCells = 40 - occupied;
-    const cubeBonus = this.carriesCubeInBag ? 8 : 0;
-    const bagCap = Math.min(18, Math.max(2, Math.floor((freeCells + cubeBonus) / 2)));
+    // v71 独立扩容赫拉迪姆次元战利品行囊：基础保底 28 格 + 护身符空余折算 + 方块盒折叠 +6 格（默认带方块盒 0 护符时 = 48 格 [4保险匣+44脏包]，全满40格护符时仍保底 34 格！）
+    const cubeBonus = this.carriesCubeInBag ? 6 : 0;
+    const bagCap = Math.min(52, Math.max(28, 28 + Math.floor(freeCells * 0.40) + cubeBonus));
     const agg: any = {
       allSkills: 0, skills: 0, life: 0, mana: 0, allRes: 0,
       lightRes: 0, fireRes: 0, coldRes: 0, poisonRes: 0,
@@ -1483,10 +1484,10 @@ export const GheedGambleRuntime: any = {
 
       // 优先存入同域公共大箱子（营地安全赌博），若深渊裂隙内则入随身包
       const canStash = typeof ChronicleRuntime === 'undefined' || ChronicleRuntime.canAccessSharedStashHere();
-      if (canStash && Game.stash.length < 120) {
+      if (canStash && Game.stash.length < 160) {
         Game.stash.unshift(item);
       } else {
-        const cap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+        const cap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
         if (Game.bag.length < cap) {
           Game.bag.push(item);
           if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel(item);

@@ -167,9 +167,9 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-[#9c9182] mono-num mr-1" title="随身行囊战利品（2格保险匣保底 + 16格风险脏包）">
+          <span className="text-[11px] text-[#9c9182] mono-num mr-1" title="随身行囊战利品（4格赫拉迪姆保险匣保底 + 44格扩容次元脏包，满护符仍保底≥34格）">
             行囊 <strong id="expeditionBagCount" className="text-[#e2c68d]">0</strong>
-            <span className="hidden sm:inline">(<span id="lockboxCountHud" className="text-[#cbb474]">0/2</span>·<span id="dirtyBagCountHud" className="text-[#c98a5b]">0/16</span>)</span>
+            <span className="hidden sm:inline">(<span id="lockboxCountHud" className="text-[#cbb474]">0/4</span>·<span id="dirtyBagCountHud" className="text-[#c98a5b]">0/44</span>)</span>
           </span>
           <button id="btnBattleQuickAutoEquip" type="button" className="ruin-btn px-2 py-1 text-xs font-semibold text-emerald-300 border-emerald-700/60" title="一键换装：自动辨识并将随身行囊内物品等级(iLvl)高于当前穿戴（空槽视为0）且满足等级/力敏/职业限制的装备替换上身">
             ⚡ 换装
@@ -180,7 +180,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <button id="btnExtractToStash" type="button" className="ruin-btn px-2.5 py-1 text-xs font-semibold" title="快捷键 E：在营地/古路点/已杀王节点将随身战利品 100% 存入公共宝库">
             回城入库
           </button>
-          <button id="btnEmergencyTp" type="button" className="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 T：紧急捏碎回城卷轴，仅保底抢救 2 格保险匣退回营地">
+          <button id="btnEmergencyTp" type="button" className="ruin-btn px-2 py-1 text-xs mono-num" title="快捷键 T：紧急捏碎回城卷轴，保底抢救 4 格赫拉迪姆保险匣高价值战利品退回营地">
             回城卷(<span id="tpScrollCountLabel">3</span>)
           </button>
           <button id="btnToggleMoreExpedition" type="button" className="ruin-btn px-2 py-1 text-xs text-[#968b7b]" title="展开深渊指标、保险匣预览与压测工具">

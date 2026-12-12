@@ -214,8 +214,9 @@ export function createProceduralMagicItem(baseId, ilvl = 50, identified = false)
   let sfxName = '';
   let isMagicKeeper = false;
 
-  // 1) 4孔珠宝匠神盾/重甲 (JMoD / 血甲)
-  if (base.maxSoc >= 4 && ilvl >= 45 && Math.random() < 0.16) {
+  // 1) 4孔珠宝匠神盾/重甲 (JMoD / 血甲 · v71 收紧常规防具刷屏率，保留君主盾核心追猎)
+  const jmodProb = (base.id === 'monarch' || base.subType === 'shield') ? 0.055 : 0.018;
+  if (base.maxSoc >= 4 && ilvl >= 45 && Math.random() < jmodProb) {
     sockets = 4;
     pfxName = '珠宝匠之';
     isMagicKeeper = true;
@@ -227,7 +228,7 @@ export function createProceduralMagicItem(baseId, ilvl = 50, identified = false)
       sfxName = '巨鲸';
       mods.push({ stat: 'max_life', value: randInt(72, 100), source: 'affix' });
     }
-  } else if (['amulet', 'circlet', 'orb', 'totem'].includes(base.subType) && ilvl >= 60 && Math.random() < 0.12) {
+  } else if (['amulet', 'circlet', 'orb', 'totem'].includes(base.subType) && ilvl >= 60 && Math.random() < (base.subType === 'amulet' ? 0.055 : 0.022)) {
     // 2) 蓝装专属突破极限：+3 所有技能 + 高FCR/高生命
     pfxName = '大宗师之';
     mods.push({ stat: 'all_skills', value: 3, source: 'affix' });
@@ -239,7 +240,7 @@ export function createProceduralMagicItem(baseId, ilvl = 50, identified = false)
       sfxName = '永生';
       mods.push({ stat: 'max_life', value: randInt(65, 95), source: 'affix' });
     }
-  } else if (['ring', 'amulet'].includes(base.subType) && ilvl >= 35 && Math.random() < 0.14) {
+  } else if (['ring', 'amulet'].includes(base.subType) && ilvl >= 35 && Math.random() < (base.subType === 'amulet' ? 0.055 : 0.025)) {
     // 3) 蓝装专属双词缀极限寻魔 (+36%~50% MF)
     pfxName = '吉运之';
     sfxName = '圣杯';
@@ -257,14 +258,14 @@ export function createProceduralMagicItem(baseId, ilvl = 50, identified = false)
       pfxName = p.name;
       affixIds.push(p.id);
       for (const [st, mn, mx] of p.mods) mods.push({ stat: st, value: randInt(mn, mx), source: 'affix' });
-      if (p.group === 'sk' && p.mods[0][1] >= 2) isMagicKeeper = true;
+      if (p.group === 'sk' && p.mods[0][1] >= 3) isMagicKeeper = true;
     }
     if (hasS) {
       const s = sPool[randInt(0, sPool.length - 1)];
       sfxName = s.name;
       affixIds.push(s.id);
       for (const [st, mn, mx] of s.mods) mods.push({ stat: st, value: randInt(mn, mx), source: 'affix' });
-      if (s.group === 'cbf') isMagicKeeper = true;
+      if (s.group === 'cbf' && ilvl < 32) isMagicKeeper = true;
     }
     if (base.maxSoc > 0 && Math.random() < 0.14) sockets = randInt(1, Math.min(2, base.maxSoc));
     return finalizeItemDefenseAndDamage({

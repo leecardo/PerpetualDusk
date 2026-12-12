@@ -387,7 +387,7 @@ export function bindAllEvents() {
           if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
           showToast(`已将【${item.displayName}】安全卸下并存入公共大箱子`, 'info');
         } else {
-          const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+          const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
           if (Game.bag.length >= maxBagCap) {
             showToast(`深渊战斗中无法直存大箱子，且随身行囊已满 (${Game.bag.length}/${maxBagCap})！请先到路点撤离或清理空位`, 'warn');
             return;
@@ -523,7 +523,7 @@ export function bindAllEvents() {
           showToast('深渊战斗中无法远程从公共大箱子取物！请返回罗格营地或推进至各幕古路点 (D2/D5/D8/D11/D14) 操作。', 'warn');
           return;
         }
-        const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+        const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
         if (Game.bag.length >= maxBagCap) {
           showToast(`当前角色随身行囊已满 (${Game.bag.length}/${maxBagCap})！请先腾出空位或从 10×4 矩阵卸下护身符扩容。`, 'warn');
           return;
@@ -618,6 +618,17 @@ export function bindAllEvents() {
       StageBridge.renderHero8BitPaperDollCanvases();
     });
   }
+  const triggerPoseAction = () => {
+    if (typeof StageBridge !== 'undefined' && typeof StageBridge.triggerPaperDollPosePreview === 'function') {
+      StageBridge.triggerPaperDollPosePreview();
+    }
+  };
+  const btnPdPose = document.getElementById('btnTrigger8BitPosePreview');
+  if (btnPdPose) btnPdPose.addEventListener('click', triggerPoseAction);
+  const charPdCvs = document.getElementById('charHero8BitShrineCanvas');
+  if (charPdCvs) charPdCvs.addEventListener('click', triggerPoseAction);
+  const invPdCvs = document.getElementById('invHero8BitPaperDollCanvas');
+  if (invPdCvs) invPdCvs.addEventListener('click', triggerPoseAction);
   const bindRelicFxChipPreview = (containerId: string) => {
     const box = document.getElementById(containerId);
     if (!box) return;

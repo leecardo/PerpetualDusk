@@ -62,6 +62,10 @@ export function qualityCssClass(item) {
 }
 
 export function renderHud() {
+  const bagCntGlobal = document.getElementById('bagCountLabel');
+  if (bagCntGlobal) bagCntGlobal.textContent = String(Game.bag.length);
+  const bagMaxGlobal = document.getElementById('bagMaxCapLabel');
+  if (bagMaxGlobal && typeof Stage6Runtime !== 'undefined') bagMaxGlobal.textContent = String(Stage6Runtime.getEffectiveBagCapacity());
   const st = getHeroAggregatedStats();
   const castBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, false));
   const lightBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, true));
@@ -503,6 +507,8 @@ export function renderCombatLogs() {
 export function renderInventoryView() {
   if (Game.activeTab !== 'inventory') return;
   document.getElementById('bagCountLabel').textContent = String(Game.bag.length);
+  const bagMaxEl = document.getElementById('bagMaxCapLabel');
+  if (bagMaxEl && typeof Stage6Runtime !== 'undefined') bagMaxEl.textContent = String(Stage6Runtime.getEffectiveBagCapacity());
   document.getElementById('stashCountLabel').textContent = String(Game.stash.length);
 
   const swapBtn = document.getElementById('btnSwapWeaponSet');
@@ -625,7 +631,7 @@ export function renderInventoryView() {
     const completedSets = Object.values(SET_FAMILIES).filter(fam => SET_ITEMS.filter(si => si.setId === fam.id).every(si => ownedSetIds.has(si.id))).length;
     sumEl.innerHTML = Game.inventoryTab === 'stash'
       ? `🏛 <strong>永久宝库藏品总览</strong>：暗金 <span class="q-unique font-bold">${uCnt}</span> · 绿装 <span class="q-set font-bold">${sCnt}</span> (集齐 <span class="text-emerald-300 font-bold">${completedSets}/8</span> 套) · 符语 <span class="text-amber-300 font-bold">${rwCnt}</span> · ★LP潜能 <span class="q-fused font-bold">${lpCnt}</span>${newCnt > 0 ? ` · <span class="text-yellow-300 font-bold">✨新战利品 ${newCnt}</span>` : ''}`
-      : `🎒 <strong>随身远征行囊</strong>：保底保险匣 <span class="text-yellow-300 font-bold">${Game.bag.filter(x => x._inLockbox).length}/2</span> · 风险脏包 <span class="text-orange-300 font-bold">${Game.bag.filter(x => !x._inLockbox).length}/16</span>${newCnt > 0 ? ` · <span class="text-yellow-300 font-bold">✨新掉落 ${newCnt}</span>` : ''}`;
+      : (() => { const lbC = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.LOCKBOX_CAPACITY) ? ChronicleRuntime.LOCKBOX_CAPACITY : 4; const totC = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48; return `🎒 <strong>随身扩容行囊 (${Game.bag.length}/${totC})</strong>：保底保险匣 <span class="text-yellow-300 font-bold">${Game.bag.filter(x => x._inLockbox).length}/${lbC}</span> · 次元脏包 <span class="text-orange-300 font-bold">${Game.bag.filter(x => !x._inLockbox).length}/${Math.max(16, totC - lbC)}</span>${newCnt > 0 ? ` · <span class="text-yellow-300 font-bold">✨新掉落 ${newCnt}</span>` : ''}`; })();
   }
   const modeBtn = document.getElementById('btnToggleVaultViewMode');
   if (modeBtn) {

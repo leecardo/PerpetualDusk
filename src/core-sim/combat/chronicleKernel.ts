@@ -249,7 +249,7 @@ export const ChronicleRuntime: any = {
         const i1 = Math.floor(nextRand() * affixes.length);
         const a1 = affixes[i1];
         const a2 = affixes[(i1 + 1 + Math.floor(nextRand() * (affixes.length - 1))) % affixes.length];
-        const lvl = Math.min(96, diff.lvlBase + d * diff.lvlStep);
+        const lvl = Math.min(96, Math.round(diff.lvlBase + d * diff.lvlStep));
         const name = type === 'boss' ? `D${d} 魔神殿 · ${info.boss}`
           : type === 'waypoint' ? `D${d} 古路点 · ${info.zones[0]}`
           : type === 'relic' ? `D${d} 赫拉迪姆神殿 · ${info.zones[l % 3]}`
@@ -483,10 +483,10 @@ export const ChronicleRuntime: any = {
     }
     const act = (node && node.act) || 1;
     const depth = (node && node.depth) || 0;
-    const baseLvl = (node && node.lvl) || Math.max(1, diffSpec.lvlBase + Math.max(1, depth) * diffSpec.lvlStep);
+    const baseLvl = (node && node.lvl) || Math.max(1, Math.round(diffSpec.lvlBase + Math.max(1, depth) * diffSpec.lvlStep));
     const tzUnlocked = this.isTerrorZoneUnlockedForSlot(s);
     const isTz = Boolean(tzUnlocked && depth > 0 && (act === this.activeTerrorAct || (node && (node.type === 'tz' || node.type === 'relic'))));
-    const tzCap = diffSpec.id === 'hell' ? (hellOath.tzCap || 96) : (diffSpec.id === 'nightmare' ? 71 : 45);
+    const tzCap = diffSpec.id === 'hell' ? (hellOath.tzCap || 96) : (diffSpec.id === 'nightmare' ? 74 : 45);
     const effMlvl = isTz ? Math.min(tzCap, Math.max(baseLvl, (s.level || 1) + 2)) : baseLvl;
     return { baseLvl, effMlvl, isTz, tzUnlocked, act, depth };
   },
@@ -951,7 +951,14 @@ export const ChronicleRuntime: any = {
     const wpInfo = ensureSlotWaypointFields(sl);
     const diffSpec = ensureSlotDifficultyFields(sl);
     const wp = wpInfo.wp;
-    const lvl = Math.min(diffSpec.id === 'hell' ? 96 : (diffSpec.id === 'nightmare' ? 71 : 45), diffSpec.lvlBase + wp.depth * diffSpec.lvlStep);
+    const hellAlvl85Ids = ['wp_a2_tunnels', 'wp_a4_river', 'wp_a4_diablo', 'wp_a5_nihlathak', 'wp_a5_worldstone', 'wp_a5_baal'];
+    let rawWpLvl = Math.round(diffSpec.lvlBase + wp.depth * diffSpec.lvlStep);
+    if (diffSpec.id === 'hell' && (hellAlvl85Ids.includes(wp.id) || wp.depth >= 12)) {
+      rawWpLvl = Math.max(85, rawWpLvl);
+    }
+    const wpCap = diffSpec.id === 'hell' ? ((this.getActiveHellTormentSpec(sl).tzCap) || 96) : (diffSpec.id === 'nightmare' ? 74 : 45);
+    const tzActiveWp = this.isTerrorZoneUnlockedForSlot(sl) && (wp.act === this.activeTerrorAct);
+    const lvl = Math.min(wpCap, tzActiveWp ? Math.max(rawWpLvl, (sl.level || 1) + 2) : rawWpLvl);
     return {
       idx: 0,
       nodeId: wp.id,
@@ -2119,10 +2126,13 @@ export const ChronicleRuntime: any = {
     }
   },
 
+  LOCKBOX_CAPACITY: 4,
+
   rebalanceDualSatchel() {
+    const lbCap = this.LOCKBOX_CAPACITY || 4;
     Game.bag.sort((a, b) => scoreItemForLockbox(b) - scoreItemForLockbox(a));
     Game.bag.forEach((it, idx) => {
-      it._inLockbox = idx < 2;
+      it._inLockbox = idx < lbCap;
     });
     if (this.initialized && Game.activeTab === 'battle') {
       this.renderExpeditionAndSlotsUI();
@@ -2134,9 +2144,9 @@ export const ChronicleRuntime: any = {
     if (!target) return;
     if (!target._pinnedLockbox) {
       const pinned = Game.bag.filter(x => x._pinnedLockbox);
-      if (pinned.length >= 2) pinned[pinned.length - 1]._pinnedLockbox = false;
+      if (pinned.length >= (this.LOCKBOX_CAPACITY || 4)) pinned[pinned.length - 1]._pinnedLockbox = false;
       target._pinnedLockbox = true;
-      showToast(`已将【${target.identified ? target.displayName : BASES[target.baseId].name}】锁定在 2 格赫拉迪姆保险匣内！`, 'gold');
+      showToast(`已将【${target.identified ? target.displayName : BASES[target.baseId].name}】锁定在 4 格赫拉迪姆保险匣内！`, 'gold');
     } else {
       target._pinnedLockbox = false;
       showToast('已解除保险匣手动锁定（仍按价值优先级自动补位）', 'info');
@@ -2470,7 +2480,7 @@ export const ChronicleRuntime: any = {
     if (sl.isFallenHardcore) return;
     const curr = this.getCurrentDagNode();
     if (!this.canAccessSharedStashHere()) {
-      showToast(`当前位于 D${curr.depth} 危险裂隙（非各幕古路点 (D2/D5/D8/D11/D14) 且未击杀守关魔神）！请推进至路点完美撤离，或点击【捏回城卷轴】仅保底抢救 2 格保险匣。`, 'warn');
+      showToast(`当前位于 D${curr.depth} 危险裂隙（非各幕古路点 (D2/D5/D8/D11/D14) 且未击杀守关魔神）！请推进至路点完美撤离，或点击【捏回城卷轴】仅保底抢救 4 格保险匣。`, 'warn');
       return;
     }
     const totalMoved = Game.bag.length;

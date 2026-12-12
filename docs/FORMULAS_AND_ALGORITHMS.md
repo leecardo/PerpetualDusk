@@ -931,3 +931,22 @@ $$
 
 * **三层 8-Bit 整数网格纸娃娃与神装异象同步光栅算子（`drawHero8BitPaperDollToCanvas`）**：在逻辑像素空间 $\Omega = [0, 64) \times [0, 80) \subset \mathbb{Z}^2$ 上执行最近邻整数块映射 $(x, y, w, h) \mapsto \big(\lfloor x s_x + 0.5\rfloor, \lfloor y s_y + 0.5\rfloor\big)$（关闭双线性插值 `imageSmoothingEnabled = false`），以 $6.25\text{ fps}$（$\Delta t = 160\text{ ms}$）四相呼吸位移 $b_t \in \{0, -1, -1, 0\}$ 同步驱动角色页神龛（$192\times 240$）与行囊穿戴台（$160\times 200$）双画布，按「石座圣坛层 $\to$ 背部光翼与相位残像层 $\to$ 基底 8-Bit 躯干层 $\to$ 12 类主副手握持与胸甲色盘层 $\to$ 前景刀锋元素流光与环绕星环层」五级画家序无冲突合成。
 
+### 16.12 48 格独立下界次元行囊容量算子、中后期全等级 NoDrop 杂物降噪模型与噩梦—地狱平滑等级桥接（v71）
+
+* **与 $10\times 4$ 护身符矩阵解耦的 48 格次元行囊与 4 格赫拉迪姆保险匣模型（Non-Starving Satchel Capacity）**：设 $10\times 4$ 护身符矩阵已占用格数为 $C_{\text{occ}} \in [0, 40]$（空余格数 $C_{\text{free}} = 40 - C_{\text{occ}}$），方块盒折叠增容 $\Delta_{\text{cube}} = 6 \cdot \mathbb{I}_{\text{cube}}$，保底保险匣容量提升至 $B_{\text{lock}} = 4$；随身行囊总拾取上限 $B_{\max}$ 满足严格正下界约束（空护符带方块盒时 $C_{\text{free}} = 36 \Rightarrow B_{\max} = 48$，即便 $40/40$ 满载护身符仍保底 $B_{\max} = 34$）：
+
+$$
+B_{\max}(C_{\text{free}}, \mathbb{I}_{\text{cube}}) = \min\!\Big(52,\; \max\!\big(28,\; 28 + \lfloor 0.40 \cdot C_{\text{free}} \rfloor + 6 \cdot \mathbb{I}_{\text{cube}}\big)\Big), \qquad B_{\text{dirty}} = B_{\max} - B_{\text{lock}}
+$$
+
+* **全等级分段空掉率护栏（All-Tier NoDrop Floor）与黄蓝/高阶底材降噪模型**：修复 `v70` 及更早版本在 $L_m \ge 52$ 后普通白怪空掉率护栏归零导致的杂物爆仓，对非首领普通怪与精英怪施加随多人难度指数 $\gamma_{\text{pp}} = 0.42(N_{\text{pp}} - 1)$ 平滑衰减的全等级空掉率下界 $P_{\text{noDrop}}^{\min}$，并收紧 $Q_{\text{base}} \ge 80$（TC84/87）底材采样权重至 $w_{\text{TC87}} \in \{0.045, 0.085\}$：
+
+$$
+P_{\text{noDrop}}^{\min}(L_m, \text{rank}) = \begin{cases}
+\dfrac{0.84 \cdot \mathbb{I}(L_m < 36) + 0.86 \cdot \mathbb{I}(36 \le L_m < 68) + 0.875 \cdot \mathbb{I}(L_m \ge 68)}{1 + 0.18\,\gamma_{\text{pp}}}, & \text{普通侍从 }(\neg\text{Elite}) \\[10pt]
+\dfrac{0.46}{1 + 0.18\,\gamma_{\text{pp}}}, & \text{精英头目 }(\text{Elite})
+\end{cases}
+$$
+
+* **噩梦 $\to$ 地狱零断层等级桥接与经典 85 级圣地映射**：将地狱远征深度 $d \in [1, 15]$ 的区域等级函数重标定为 $L_{\text{hell}}(d) = \text{round}(67 + 1.25\,d) \in [68, 86]$（衔接噩梦终章 $L_{\text{nm}}(15) = 66$ 与噩梦恐怖地带上限 $L_{\text{nm,TZ}}^{\max} = 74$，确保 $L_c \in [63, 73]$ 晋升地狱第一幕时满足 $|L_c - L_{\text{hell}}(1)| \le 5 \Rightarrow \eta_{\Delta} = 100\%$），同时对经典 TC87 古路点集合 $\mathcal{W}_{85} = \{\text{古代通道},\; \text{火焰之河},\; \text{混沌避难所},\; \text{尼拉塞克},\; \text{世界之石要塞/大殿}\}$ 施加 $L_{\text{wp,hell}}(w) = \max\!\big(85, L_{\text{hell}}(d_w)\big)$。
+

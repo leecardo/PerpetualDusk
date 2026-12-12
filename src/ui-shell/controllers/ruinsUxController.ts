@@ -47,8 +47,9 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     }
 
     if (sl.battleTrackMode === 'waypoint') {
-      const isTzNow = curr.act === ChronicleRuntime.activeTerrorAct;
-      const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+      const isTzNow = ChronicleRuntime.isTerrorZoneUnlockedForSlot(sl) && (curr.act === ChronicleRuntime.activeTerrorAct);
+      const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
+      const autoBankCap = Math.min(18, maxCapWp);
       box.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
@@ -58,7 +59,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
             ${isTzNow ? '<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-400 text-purple-200 font-bold">⚡恐怖地带生效(+45%经验)</span>' : ''}
           </div>
           <div class="flex items-center gap-2 text-[11px] text-stone-400">
-            <span>已连刷 <strong class="text-sky-300">${this.wavesClearedInCurrentNode}</strong> 波 · 满包 (${Game.bag.length}/${maxCapWp}) 自动转存大箱子</span>
+            <span>已连刷 <strong class="text-sky-300">${this.wavesClearedInCurrentNode}</strong> 波 · 满 ${autoBankCap} 件 (${Game.bag.length}/${maxCapWp}) 自动零损入库</span>
             ${Game.bag.length > 0 ? `<button type="button" data-guide-act="extract_now" class="px-2 py-0.5 rounded bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-400/70 text-emerald-100 font-semibold">立即入库(${Game.bag.length})</button>` : ''}
           </div>
         </div>
@@ -92,7 +93,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     // 判定当前自动推图状态机与一键破阻快捷动作
     const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
     const dirtyCount = Game.bag.filter(x => !x._inLockbox).length;
-    const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+    const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
     const specialEnc = (typeof Stage7Runtime !== 'undefined') ? Stage7Runtime.activeSpecialEncounter : null;
 
     let statePill = '';

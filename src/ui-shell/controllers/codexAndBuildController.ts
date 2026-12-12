@@ -225,8 +225,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               <span class="text-emerald-300 font-semibold">${pdProf.gripLabel}</span>
             </div>
             <div class="flex items-center justify-between gap-1">
-              <span class="text-[#c5b397]">披甲外观</span>
+              <span class="text-[#c5b397]">披甲轮廓</span>
               <span class="text-[#e8d6b3]">${pdProf.armorThemeLabel}</span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[#c5b397]">护卫 &amp; 潜能</span>
+              <span class="text-sky-200">${pdProf.mercShortName || '随从'}${pdProf.hasIronGolem ? '+钢铁石魔' : ''} · <span class="text-fuchsia-300">★${pdProf.totalLp || 0}LP</span>${pdProf.corruptedCount > 0 ? ` · <span class="q-corrupt">腐×${pdProf.corruptedCount}</span>` : ''}</span>
             </div>
           </div>
         `;

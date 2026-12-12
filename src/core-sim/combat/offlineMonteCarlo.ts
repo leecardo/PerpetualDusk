@@ -55,7 +55,7 @@ export function simulateOfflineTwoHours() {
       Game.grail.runes.add(r.id);
       runesFound++;
     }
-    if (Math.random() < 0.045 && Game.stash.length < 150) {
+    if (Math.random() < 0.016 && Game.stash.length < 160) {
       const u = UNIQUES[randInt(0, UNIQUES.length - 1)];
       const it = createItemFromUnique(u.id, false, Math.random() < 0.35 ? randInt(1, 3) : 0);
       Game.stash.unshift(it);

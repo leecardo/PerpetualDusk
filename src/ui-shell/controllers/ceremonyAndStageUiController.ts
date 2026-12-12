@@ -521,11 +521,14 @@ export function attachStageAndChronicleUiExtensions(): void {
       kBadge.title = ks.desc;
     }
 
+    const lbCapNow = ChronicleRuntime.LOCKBOX_CAPACITY || 4;
+    const maxBagNow = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
+    const dirtyCapNow = Math.max(16, maxBagNow - lbCapNow);
     const lbItems = Game.bag.filter(x => x._inLockbox);
     const dirtyItems = Game.bag.filter(x => !x._inLockbox);
     document.getElementById('expeditionBagCount').textContent = String(Game.bag.length);
-    document.getElementById('lockboxCountHud').textContent = `${lbItems.length}/2`;
-    document.getElementById('dirtyBagCountHud').textContent = `${dirtyItems.length}/16`;
+    document.getElementById('lockboxCountHud').textContent = `${lbItems.length}/${lbCapNow}`;
+    document.getElementById('dirtyBagCountHud').textContent = `${dirtyItems.length}/${dirtyCapNow}`;
     document.getElementById('tpScrollCountLabel').textContent = String(sl.tpScrolls ?? 3);
     const extraResTag = sl.primaryMastery === 'holy_crusader'
       ? ` · 圣盾75%格挡(2帧) · 螺旋祝锤 ×${this.orbitingHammers}`
@@ -579,6 +582,9 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     if (isWpMode && wpPanel) {
       const diffSpecWp = ensureSlotDifficultyFields(sl);
+      const tzUnlockedWpUi = this.isTerrorZoneUnlockedForSlot(sl);
+      const hellOathWpUi = this.getActiveHellTormentSpec(sl);
+      const hellAlvl85IdsUi = ['wp_a2_tunnels', 'wp_a4_river', 'wp_a4_diablo', 'wp_a5_nihlathak', 'wp_a5_worldstone', 'wp_a5_baal'];
       const actTitles = { 1: 'A1 修道院', 2: 'A2 鲁高因', 3: 'A3 库拉斯特', 4: 'A4 混沌城', 5: 'A5 亚瑞特' };
       const cowReady = typeof Stage7Runtime !== 'undefined' && Stage7Runtime.canOpenSecretCowLevel();
       wpPanel.innerHTML = `
@@ -586,7 +592,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           <div class="flex flex-wrap items-center gap-1.5 text-[11px] mono-num">
             ${[1, 2, 3, 4, 5].map(a => {
               const unl = wpInfoNow.unlockedActs.includes(a);
-              const isTzA = this.activeTerrorAct === a;
+              const isTzA = tzUnlockedWpUi && (this.activeTerrorAct === a);
               return `<span class="px-2 py-0.5 rounded border ${unl ? (isTzA ? 'bg-purple-950/80 border-purple-400 text-purple-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-300') : 'bg-stone-950 border-stone-800 text-stone-600'}">${unl ? '' : '🔒'}${actTitles[a]}${isTzA ? ' ⚡TZ' : ''}</span>`;
             }).join('')}
           </div>
@@ -601,9 +607,12 @@ export function attachStageAndChronicleUiExtensions(): void {
           ${WAYPOINT_HUNT_ZONES.map(w => {
             const unl = wpInfoNow.unlockedActs.includes(w.act);
             const isSel = sl.activeWaypointId === w.id;
-            const isTzW = this.activeTerrorAct === w.act;
-            const baseLvl = Math.min(diffSpecWp.id === 'hell' ? 96 : (diffSpecWp.id === 'nightmare' ? 71 : 45), diffSpecWp.lvlBase + w.depth * diffSpecWp.lvlStep);
-            const effLvl = isTzW ? Math.min(diffSpecWp.id === 'hell' ? 96 : (diffSpecWp.id === 'nightmare' ? 71 : 45), Math.max(baseLvl, (sl.level || 1) + 2)) : baseLvl;
+            const isTzW = tzUnlockedWpUi && (this.activeTerrorAct === w.act);
+            const wpCapUi = diffSpecWp.id === 'hell' ? (hellOathWpUi.tzCap || 96) : (diffSpecWp.id === 'nightmare' ? 74 : 45);
+            let baseLvl = Math.round(diffSpecWp.lvlBase + w.depth * diffSpecWp.lvlStep);
+            if (diffSpecWp.id === 'hell' && (hellAlvl85IdsUi.includes(w.id) || w.depth >= 12)) baseLvl = Math.max(85, baseLvl);
+            baseLvl = Math.min(wpCapUi, baseLvl);
+            const effLvl = isTzW ? Math.min(wpCapUi, Math.max(baseLvl, (sl.level || 1) + 2)) : baseLvl;
             const cls = !unl
               ? 'border-stone-800/70 bg-stone-950/60 opacity-50 cursor-not-allowed'
               : isSel
@@ -657,30 +666,31 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     }
 
-    // 双轨容器快览（2格赫拉迪姆保险匣 vs 16格随身脏包）
+    // 双轨容器快览（v71 扩容：4格赫拉迪姆保险匣 vs 44格随身次元脏包）
     const dualBox = document.getElementById('dualSatchelPreview');
     if (dualBox) {
-      const lbHtml = [0, 1].map(i => {
+      const lbIndices = Array.from({ length: lbCapNow }, (_, idx) => idx);
+      const lbHtml = lbIndices.map(i => {
         const it = lbItems[i];
-        if (!it) return `<div class="p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">保险匣空位 #${i + 1} (高价值掉落自动晋升)</div>`;
+        if (!it) return `<div class="p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">保险匣空位 #${i + 1} (高价值自动晋升)</div>`;
         const title = it.identified ? it.displayName : `未鉴定的 ${BASES[it.baseId].name}`;
-        return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">★ ${title}${it.legendaryPotential ? ` [${it.legendaryPotential}LP]` : ''}</span><span class="text-[10px] text-yellow-300 shrink-0">回城/HC保底</span></div>`;
+        return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">★ ${title}${it.legendaryPotential ? ` [${it.legendaryPotential}LP]` : ''}</span><span class="text-[10px] text-yellow-300 shrink-0">保底</span></div>`;
       }).join('');
       dualBox.innerHTML = `
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-yellow-700/40 space-y-1">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-yellow-300">赫拉迪姆保险匣 (2格 · 捏卷轴逃生与专家陨落 100% 保底继承)</span>
-            <span class="text-stone-400 mono-num">${lbItems.length}/2</span>
+            <span class="font-bold text-yellow-300">赫拉迪姆保险匣 (${lbCapNow}格 · 捏卷轴逃生与专家陨落 100% 保底继承)</span>
+            <span class="text-stone-400 mono-num">${lbItems.length}/${lbCapNow}</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${lbHtml}</div>
         </div>
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-stone-800 flex flex-col justify-between">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-orange-300">随身风险脏包 (${dirtyItems.length}/16格 · 需踩 各幕古路点或杀魔神方可带出)</span>
+            <span class="font-semibold text-orange-300">随身扩容次元脏包 (${dirtyItems.length}/${dirtyCapNow}格 · 踩古路点或杀魔神 100% 带出)</span>
             <span class="text-stone-400">${ks.name}</span>
           </div>
           <div class="text-[11px] text-stone-400 truncate mt-1">
-            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 4).map(x => x.identified ? x.displayName : `未鉴定${BASES[x.baseId].name}`).join(' · ') + (dirtyItems.length > 4 ? ` 等 ${dirtyItems.length} 件` : '') : '暂无风险脏包物品（前 2 件战利品已自动护入左侧保险匣）'}
+            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => x.identified ? x.displayName : `未鉴定${BASES[x.baseId].name}`).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : `暂无风险脏包物品（前 ${lbCapNow} 件战利品已自动护入左侧保险匣）`}
           </div>
         </div>
       `;
@@ -1135,6 +1145,8 @@ export function attachStageAndChronicleUiExtensions(): void {
     const bagBtn = document.getElementById('btnShowBagTab');
     if (bagBtn) {
       document.getElementById('bagCountLabel').textContent = String(Game.bag.length);
+      const maxCapSpan = document.getElementById('bagMaxCapLabel');
+      if (maxCapSpan) maxCapSpan.textContent = String(sum.bagCap);
     }
 
     const cells = [];

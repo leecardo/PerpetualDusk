@@ -2023,13 +2023,16 @@ export function onMonsterKilled(enemy, heroStats) {
   const mLvlForPacing = enemy.lvl || 10;
   let earlyPacingFloor = 0;
   if (!enemy.isBoss && !enemy.isCow) {
-    if (!enemy.isElite && mLvlForPacing < 52) {
-      // 普通小怪：Lv.1~12 空掉率保底 ~81%（约每波 5 怪仅掉 0.8~1 件），随等级推进至 Lv.52 平滑释放至终局刷宝密度
-      const tNorm = Math.max(0, (mLvlForPacing - 10) / 42);
-      earlyPacingFloor = (0.81 - 0.50 * tNorm) / (1 + ppNoDropExp * 0.25);
+    if (!enemy.isElite) {
+      // v71 全等级普通小怪空掉率平滑护栏：前期 ~84% 空掉率，中后期 (mLvl>=52) 进一步收紧至 87.5% 空掉率，根除地狱白怪每波狂爆黄蓝底材占包！
+      const baseTrashNoDrop = mLvlForPacing < 36 ? 0.84 : (mLvlForPacing < 68 ? 0.86 : 0.875);
+      earlyPacingFloor = baseTrashNoDrop / (1 + ppNoDropExp * 0.18);
+    } else {
+      // 精英怪同步设 52% 空掉率下限（由原先 ~20% 空掉率提升），大幅降低清包频率
+      earlyPacingFloor = 0.46 / (1 + ppNoDropExp * 0.18);
     }
   }
-  const noDropProb = enemy.isBoss ? 0 : Math.min(0.90, Math.max(rawNoDrop, earlyPacingFloor));
+  const noDropProb = enemy.isBoss ? 0 : Math.min(0.92, Math.max(rawNoDrop, earlyPacingFloor));
   if (Math.random() < noDropProb) return;
 
   // 药水续航掉落闭环：怪物死亡按概率掉落超红/超蓝/大紫自动补入腰带空槽（解决长线自动巡航断药痛点！）
@@ -2099,7 +2102,8 @@ export function onMonsterKilled(enemy, heroStats) {
       const clsW = !reqC ? 1.0 : (reqC.includes(activePriForLoot) ? 1.35 : 0.35);
       // v68 还原暗黑2正统 TC 财宝阶梯稀有度金字塔：TC84/TC87 顶级菁英底材显著稀于普通/扩展底材！
       const bQlvl = BASES[k]?.qlvl || 15;
-      const tcTierW = bQlvl >= 80 ? (isHighAlvlZone ? 0.22 : 0.14) : (bQlvl >= 69 ? 0.35 : (bQlvl >= 43 ? 0.65 : 1.0));
+      // v71 进一步压低 TC72~TC87 顶级菁英底材泛滥率，令无形4孔巨长斧、君主盾、执政官铠甲等高阶胚子真正稀有保值
+      const tcTierW = bQlvl >= 80 ? (isHighAlvlZone ? 0.085 : 0.045) : (bQlvl >= 69 ? 0.15 : (bQlvl >= 43 ? 0.52 : 1.0));
       const w = clsW * tcTierW;
       wSum += w;
       return w;
@@ -2125,13 +2129,14 @@ export function onMonsterKilled(enemy, heroStats) {
   const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
   const setChance = 0.026 * bossQMult * (1 + effSetMf / 165) * hellGrailSetScale;
   // v60 校准金色(亮金)与蓝色(魔法)金字塔比例：显著下调早期与常规亮金泛滥率，抬升蓝色魔法装为主力过渡与珠宝匠/技能蓝装来源！
+  // v71 全面下调亮金(黄装)与魔法(蓝装)出率，配合全等级 NoDrop 护栏减少 ~75%~85% 杂物占包
   const rareBase = enemy.isBoss
-    ? (0.15 + 0.06 * lvlMaturity)
-    : (enemy.isElite ? (0.088 + 0.055 * lvlMaturity) : (0.040 + 0.036 * lvlMaturity));
-  const rareChance = rareBase * (1 + effRareMf / 260);
-  const magicBase = enemy.isBoss ? 0.50 : (enemy.isElite ? 0.50 : 0.46);
-  const magicChance = magicBase * (1 + Math.min(0.36, rawMf / 480));
-  const magicCeiling = Math.min(enemy.isBoss ? 0.95 : 0.71, uniqueChance + setChance + rareChance + magicChance);
+    ? (0.10 + 0.04 * lvlMaturity)
+    : (enemy.isElite ? (0.048 + 0.028 * lvlMaturity) : (0.022 + 0.016 * lvlMaturity));
+  const rareChance = rareBase * (1 + effRareMf / 300);
+  const magicBase = enemy.isBoss ? 0.38 : (enemy.isElite ? 0.33 : 0.31);
+  const magicChance = magicBase * (1 + Math.min(0.28, rawMf / 540));
+  const magicCeiling = Math.min(enemy.isBoss ? 0.88 : 0.54, uniqueChance + setChance + rareChance + magicChance);
 
   const roll = Math.random();
   let dropped = null;
@@ -2163,7 +2168,7 @@ export function onMonsterKilled(enemy, heroStats) {
     );
     const dupDampen = ownsThisMi ? 0.20 : 1.0;
     const miProb = Math.min(0.025, baseMiProb * (hellOathLoot.miBonusMult || 1.0) * dupDampen);
-    const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+    const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
     if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
       const lpBoostMi = hellOathLoot.lpBonusMult || 1.0;
       const miLp = mLvl >= 48 ? (Math.random() < 0.08 * lpBoostMi ? 3 : (Math.random() < 0.28 * lpBoostMi ? 2 : 1)) : 0;
@@ -2234,14 +2239,14 @@ export function onMonsterKilled(enemy, heroStats) {
     }
     dropped = candMagic;
   } else {
-    // 普通或超强有孔符文底材（盾牌与高阶符语胚子优先滚出 2~maxSoc 实用孔数）
+    // v71 显著下调常规怪物有孔/无形/超强/空白菁英底材入包率（秘密奶牛关仍保留专属高底材农场定位！）
     const isShieldOrArm = base.subType === 'shield' || base.subType === 'body_armor';
-    const socProb = enemy.isCow ? 0.46 : (base.subType === 'shield' ? 0.64 : (isShieldOrArm ? 0.32 : 0.22));
-    const minUsefulSoc = (base.maxSoc >= 2 && Math.random() < (base.subType === 'shield' ? 0.86 : 0.72)) ? 2 : 1;
+    const socProb = enemy.isCow ? 0.40 : (base.subType === 'shield' ? 0.62 : (isShieldOrArm ? 0.16 : 0.11));
+    const minUsefulSoc = (base.maxSoc >= 2 && Math.random() < (base.subType === 'shield' ? 0.82 : 0.65)) ? 2 : 1;
     const soc = base.maxSoc > 0 && Math.random() < socProb ? randInt(minUsefulSoc, base.maxSoc) : 0;
-    const eth = base.canEth && Math.random() < (enemy.isCow ? 0.22 : 0.11);
-    const isSup = Math.random() < (enemy.isCow ? 0.22 : 0.12);
-    const isEliteBlankKeeper = soc === 0 && (base.qlvl || 0) >= 72 && base.maxSoc >= 3 && Math.random() < 0.25;
+    const eth = base.canEth && Math.random() < (enemy.isCow ? 0.16 : 0.055);
+    const isSup = Math.random() < (enemy.isCow ? 0.16 : 0.055);
+    const isEliteBlankKeeper = soc === 0 && (base.qlvl || 0) >= 76 && base.maxSoc >= 4 && Math.random() < 0.04;
     // 智能白板过滤：拆解 0~1 孔普通劣质白板，保留 ≥2 孔符文底材、无形底材、超强底材及精选高阶空白打孔胚！
     if (soc <= 1 && !eth && !isSup && !isEliteBlankKeeper && Game.filter.ignoreWhite) {
       const wGold = 55 + mLvl * 6;
@@ -2254,7 +2259,9 @@ export function onMonsterKilled(enemy, heroStats) {
 
   if (!dropped) return;
 
-  if (dropped.quality === 'rare' && Game.filter.salvageLowRare && dropped.affixIds.length < 4) {
+  const rareMinAffixKeep = mLvl >= 68 ? 5 : 4;
+  const isHighSkillRare = dropped.quality === 'rare' && (dropped.modifiers || []).some((m: any) => m.stat === 'all_skills' || m.stat === 'sorceress_skills');
+  if (dropped.quality === 'rare' && Game.filter.salvageLowRare && !isHighSkillRare && dropped.affixIds.length < rareMinAffixKeep) {
     const rGold = 230 + mLvl * 18;
     Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + rGold;
     Game.drawer.materials.blacksmith_shard += 3;
@@ -2262,12 +2269,12 @@ export function onMonsterKilled(enemy, heroStats) {
     return;
   }
 
-  const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+  const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
   if (Game.bag.length >= maxBagCap) {
     const oGold = 150 + mLvl * 10;
     Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + oGold;
     Game.drawer.materials.arcane_dust += 3;
-    pushLog(`10×4 背包剩余拾取格已满 (${Game.bag.length}/${maxBagCap} 件)！溢出物品自动折算金币 +${oGold} 与粉尘 +3`, 'text-amber-400');
+    pushLog(`随身战利品行囊已满 (${Game.bag.length}/${maxBagCap} 件)！溢出物品自动折算金币 +${oGold} 与粉尘 +3`, 'text-amber-400');
     return;
   }
 

@@ -59,6 +59,8 @@ const headlessStageState: any = {
   paperDoll8BitAnimEnabled: true,
   highlightedRelicFxId: '',
   computeHero8BitPaperDollProfile() { return { gripId: 'unarmed', gripLabel: '赤手开荒', armorThemeLabel: '粗布行装', activeRelicFx: [] }; },
+  paperDollActionFrames: 0,
+  triggerPaperDollPosePreview() {},
   renderHero8BitPaperDollCanvases() {},
   resizeCanvas() {},
 };

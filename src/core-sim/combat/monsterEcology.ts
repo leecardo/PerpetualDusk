@@ -366,7 +366,7 @@ export function spawnWaveForCurrentNode(customPhantom = null) {
   const tzUnlocked = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) && ChronicleRuntime.isTerrorZoneUnlockedForSlot();
   const isTzAct = tzUnlocked && ((node.act || 1) === ChronicleRuntime.activeTerrorAct) && (node.depth || 0) > 0;
   const heroCurLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()) ? (ChronicleRuntime.getActiveSlot().level || 1) : 85;
-  const tzCap = diffSpec.id === 'hell' ? (hellOath.tzCap || 96) : (diffSpec.id === 'nightmare' ? 71 : 45);
+  const tzCap = diffSpec.id === 'hell' ? (hellOath.tzCap || 96) : (diffSpec.id === 'nightmare' ? 74 : 45);
   const effNodeLvl = isTzAct ? Math.min(tzCap, Math.max(node.lvl, heroCurLvl + 2)) : node.lvl;
   const actBossMap = {
     1: '痛苦女王·安达利尔',
@@ -1356,8 +1356,8 @@ export const Stage7Runtime: any = {
       droppedRelic.locked = true;
       droppedRelic._isNewLoot = true;
       Game.grail.uniques.add(chosenDef.id);
-      const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
-      if (Game.stash.length < 120) {
+      const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
+      if (Game.stash.length < 160) {
         Game.stash.unshift(droppedRelic);
       } else if (Game.bag.length < maxBagCap) {
         Game.bag.push(droppedRelic);
@@ -1425,8 +1425,9 @@ export const AutoCruiseCore: any = {
 
     // 方案 B 古路点直传模式：满包自动安全转入大箱子 + 可选自动追随恐怖地带，永不卡波次无限连刷！
     if (sl.battleTrackMode === 'waypoint') {
-      const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
-      if (Game.bag.length >= maxCapWp && Game.stash.length < 160) {
+      const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
+      const wpAutoBankThreshold = Math.min(18, maxCapWp);
+      if (Game.bag.length >= wpAutoBankThreshold && Game.stash.length < 160) {
         let movedCnt = 0;
         while (Game.bag.length > 0 && Game.stash.length < 160) {
           const it = Game.bag.shift();
@@ -1440,7 +1441,7 @@ export const AutoCruiseCore: any = {
           pushLog(`🏛【古路点自动入库】随身包满载，已将 ${movedCnt} 件战利品零损转入公共大箱子，继续无缝速刷！`, 'text-emerald-300 font-semibold');
         }
       }
-      if (sl.autoFollowTzWaypoint) {
+      if (sl.autoFollowTzWaypoint && ChronicleRuntime.isTerrorZoneUnlockedForSlot(sl)) {
         const wpInfo = ensureSlotWaypointFields(sl);
         const tzAct = ChronicleRuntime.activeTerrorAct;
         if (curr.act !== tzAct && wpInfo.unlockedActs.includes(tzAct)) {
@@ -1467,7 +1468,7 @@ export const AutoCruiseCore: any = {
     if (this.wavesClearedInCurrentNode < minWaves) return false;
 
     const dirtyCount = Game.bag.filter(x => !x._inLockbox).length;
-    const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 18;
+    const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
 
     // 1. 满包保护驻停
     if (Game.bag.length >= maxBagCap) {
@@ -1476,7 +1477,7 @@ export const AutoCruiseCore: any = {
       return false;
     }
 
-    // 2. 古路点（D4/D8/D12）携带未锁定脏包战利品时自动驻停问询撤离
+    // 2. 古路点（D2/D5/D8/D11/D14）携带未锁定脏包战利品时自动驻停问询撤离
     if (curr.type === 'waypoint' && dirtyCount > 0) {
       this.pauseBannerMsg = `已抵达【${curr.name}】安全路点，随身携 ${dirtyCount} 件风险脏包战利品 — 可点【路点完美入库】零损撤离，或点击下方分支继续赌命深入！`;
       getUiHooks().syncCruiseButtonUI();
@@ -1492,7 +1493,7 @@ export const AutoCruiseCore: any = {
       return false;
     }
 
-    // 3. 下一层是守关魔神（D5/D10/D15）前自动驻停整备
+    // 3. 下一层是守关魔神（D3/D6/D9/D12/D15）前自动驻停整备
     if (nextNodes.some(n => n.type === 'boss')) {
       this.pauseBannerMsg = `前方抵达【${nextNodes[0].name}】魔神殿大门 — 巡航已在门前驻停，确认药水与配装后点击石碑踏入讨伐！`;
       getUiHooks().syncCruiseButtonUI();
