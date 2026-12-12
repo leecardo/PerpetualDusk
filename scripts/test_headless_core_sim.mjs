@@ -205,6 +205,7 @@ CoreSim.ChronicleRuntime.createNewCharacterSlot('裸装抗性校验号', 'softco
 const nakedSl = CoreSim.ChronicleRuntime.getActiveSlot();
 for (const k of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[k] = null;
 nakedSl.questRewards = { completed: [], bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
+CoreSim.Game.combat.enemies = [];
 nakedSl.difficulty = 'normal';
 let nakedSt = CoreSim.getHeroAggregatedStats();
 assert.strictEqual(nakedSt.faster_cast_rate, 0, 'Naked FCR is 0% (no phantom 20%)');
@@ -270,6 +271,106 @@ assert.strictEqual(xpSnap.remainXp, xpSnap.reqXp - xpSnap.curXp, 'Remaining XP m
 assert.ok(xpSnap.estWavesToLevel >= 1, `Estimated waves to level computed (${xpSnap.estWavesToLevel})`);
 assert.strictEqual(xpSnap.nextMilestone.lvl, 90, 'Lv.88 next milestone targets Lv.90 (+1 All Skills)');
 console.log('[PASS] v72 Smart Sort/Deduper, Authentic Resist/Shield/EIAS Breakpoints & XP Snapshot Suite Green!');
+
+// === v73 Regression Suite: Monotonic Anchored XP Curve, Per-Type Sunder Uniqueness, Unique Charm Salvage & Jewel/LP Guards ===
+// 1. Strictly monotonic XP curve across all levels Lv.1..98 + expected pacing multipliers
+let prevReqXp = 0;
+for (let lv = 1; lv <= 98; lv++) {
+  const req = CoreSim.ChronicleRuntime.calcXpRequiredForLevel(lv);
+  assert.ok(req > prevReqXp, `XP required must strictly increase at Lv.${lv} (${req} > ${prevReqXp})`);
+  prevReqXp = req;
+}
+assert.ok(CoreSim.ChronicleRuntime.calcXpPaceForLevel(10) > CoreSim.ChronicleRuntime.calcXpPaceForLevel(22), 'Act 1 Lv.1-18 pace is brisker than Act 2-3 Lv.19-24');
+assert.ok(CoreSim.ChronicleRuntime.calcXpPaceForLevel(22) > CoreSim.ChronicleRuntime.calcXpPaceForLevel(45), 'Act 2-3 pace is brisker than Nightmare');
+assert.ok(CoreSim.ChronicleRuntime.calcXpPaceForLevel(70) > CoreSim.ChronicleRuntime.calcXpPaceForLevel(85), 'Hell campaign pace transitions into steeper Lv.80+ endgame ladder');
+assert.strictEqual(CoreSim.DIFFICULTY_TIERS.hell.lvlBase, 58.5, 'Hell entry mLvl smoothed to ~60 while preserving D15 mLvl 85');
+
+// 2. Strict per-type Sunder Charm uniqueness, legacy duplicate cleanup & 3-type saturation crystallization
+CoreSim.Stage6Runtime.placedCharms = [];
+CoreSim.Stage6Runtime.reserveCharms = [];
+const s1 = CoreSim.Stage6Runtime.grantSunderCharmDrop();
+const s2 = CoreSim.Stage6Runtime.grantSunderCharmDrop();
+const s3 = CoreSim.Stage6Runtime.grantSunderCharmDrop();
+assert.ok(s1 && s2 && s3, 'First 3 Sunder drops grant all 3 distinct Sunder types');
+const ownedSunderTypes = new Set(
+  [...CoreSim.Stage6Runtime.placedCharms.map(p => p.charm), ...CoreSim.Stage6Runtime.reserveCharms]
+    .map(c => CoreSim.Stage6Runtime.resolveSunderCharmType(c))
+    .filter(Boolean)
+);
+assert.strictEqual(ownedSunderTypes.size, 3, 'Exactly 3 distinct Sunder types (phys, magic, elem) owned without duplicates');
+const dustBefore4th = CoreSim.Game.drawer.materials.arcane_dust;
+const s4 = CoreSim.Stage6Runtime.grantSunderCharmDrop();
+assert.strictEqual(s4, null, '4th Sunder drop when all 3 types owned returns null (no duplicate Sunder clutter)');
+assert.strictEqual(CoreSim.Game.drawer.materials.arcane_dust, dustBefore4th + 12, '4th Sunder drop auto-crystallizes into +12 arcane_dust');
+
+// Legacy save duplicate Sunder sanitizer test
+CoreSim.Stage6Runtime.reserveCharms.push({
+  uid: 'dup_sunder_legacy_test',
+  w: 1,
+  h: 3,
+  name: '破空裂隙·破免板',
+  short: '破免3',
+  uniqueGroup: 'sunder',
+  sunderType: 'elem',
+  locked: true,
+  stats: { sunder_active: 1, lightning_resist: -70 },
+});
+const cleanedDupSunders = CoreSim.Stage6Runtime.sanitizeAndDedupeSunderCharms(true);
+assert.strictEqual(cleanedDupSunders, 1, 'Legacy duplicate same-type Sunder charm automatically cleaned and refunded');
+
+// 3. Spare unique charms can be unlocked, salvaged & 1-click deduped
+const tLow = {
+  uid: 'torch_inferior_test',
+  w: 1,
+  h: 2,
+  name: '地狱火炬 (苍穹司祭)',
+  short: '火炬2',
+  uniqueGroup: 'torch',
+  locked: false,
+  stats: { skills: 3, torchMastery: 'storm_sorcery', allRes: 10, life: 20 },
+};
+const tHigh = {
+  uid: 'torch_superior_test',
+  w: 1,
+  h: 2,
+  name: '地狱火炬 (苍穹司祭)',
+  short: '火炬2',
+  uniqueGroup: 'torch',
+  locked: false,
+  stats: { skills: 3, torchMastery: 'storm_sorcery', allRes: 20, life: 40 },
+};
+CoreSim.Stage6Runtime.reserveCharms.push(tLow, tHigh);
+const dedupedCharms = CoreSim.Stage6Runtime.dedupeInferiorUniqueCharmsInReserve();
+assert.ok(dedupedCharms >= 1, '1-click unique charm deduper salvaged inferior unlocked duplicate Torch');
+assert.ok(!CoreSim.Stage6Runtime.reserveCharms.some(c => c.uid === 'torch_inferior_test'), 'Inferior Torch removed');
+
+// 4. salvageUnlockedCustomJewels protects unlocked Unique Facets & Keystone Jewels
+CoreSim.Game.drawer.customJewels = [
+  { uid: 'j_ks_unlocked', name: '基石测试珠', tier: 'keystone', locked: false, isPerfect: false, mods: [], desc: '' },
+  { uid: 'j_uniq_unlocked', name: '彩虹刻面测试珠', tier: 'unique', locked: false, isPerfect: false, mods: [], desc: '' },
+  { uid: 'j_rare_locked', name: '上锁黄珠', tier: 'rare', locked: true, isPerfect: false, mods: [], desc: '' },
+  { uid: 'j_rare_unlocked', name: '未锁过渡黄珠', tier: 'rare', locked: false, isPerfect: false, mods: [], desc: '' },
+];
+CoreSim.salvageUnlockedCustomJewels();
+const remJewelUids = [...CoreSim.Game.drawer.customJewels.map(j => j.uid)];
+assert.deepStrictEqual(
+  remJewelUids,
+  ['j_ks_unlocked', 'j_uniq_unlocked', 'j_rare_locked'],
+  'salvageUnlockedCustomJewels strictly salvages only unlocked rare jewels, preserving unlocked Unique Facets & Keystones'
+);
+assert.strictEqual(CoreSim.salvageSingleCustomJewel('j_rare_locked'), false, 'Locked jewel blocked from single salvage');
+assert.strictEqual(CoreSim.salvageSingleCustomJewel('j_uniq_unlocked'), true, 'Unlocked jewel can be individually salvaged when explicitly clicked');
+
+// 5. LP Fusion blocks locked donor items
+const lpHostTest = CoreSim.createItemFromUnique('uniq_shako', true, 2);
+const lockedDonorHelm = CoreSim.createRareItem('shako_base', 85, true, 4);
+lockedDonorHelm.locked = true;
+CoreSim.Game.stash.push(lpHostTest, lockedDonorHelm);
+CoreSim.Game.drawer.materials.eternal_ember = (CoreSim.Game.drawer.materials.eternal_ember || 0) + 5;
+CoreSim.runLpFusion(lpHostTest.uid, lockedDonorHelm.uid);
+assert.strictEqual(lpHostTest.isLegendaryFused, false, 'LP Fusion refused locked donor rare helm');
+assert.ok(CoreSim.Game.stash.some(x => x.uid === lockedDonorHelm.uid), 'Locked donor rare helm remained intact in stash');
+console.log('[PASS] v73 Anchored XP Pacing, Sunder Per-Type Uniqueness, Unique Charm Salvage & Jewel/LP Guards Suite Green!');
 
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

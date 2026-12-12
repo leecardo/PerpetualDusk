@@ -569,11 +569,13 @@ export const Stage7Runtime: any = {
   },
 
   decorateSpawnedElite(elite, node) {
+    const diffId = getActiveDifficultySpec().id;
+    const mLvl = Number(node?.lvl || 5);
     const hellOath = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
       ? ChronicleRuntime.getActiveHellTormentSpec()
       : { affixCount: 3, speedBonus: 1.0 };
-    const targetAffixCnt = hellOath.affixCount || 3;
-    const pool = Object.keys(this.AFFIX_DEFS);
+    const targetAffixCnt = diffId === 'normal' ? 1 : (diffId === 'nightmare' ? 2 : (hellOath.affixCount || 3));
+    const pool = Object.keys(this.AFFIX_DEFS).filter(id => !(id === 'conviction_aura' && diffId === 'normal' && mLvl < 28));
     const picked = [];
     let hasAura = false;
     while (picked.length < targetAffixCnt && pool.length > 0) {
@@ -610,7 +612,7 @@ export const Stage7Runtime: any = {
     elite.totalF = Math.max(7, Math.round(elite.totalF / (speedMult * (hellOath.speedBonus || 1.0))));
     elite.atkDmg = [Math.round(elite.atkDmg[0] * physMult), Math.round(elite.atkDmg[1] * physMult)];
     elite.dualCapTriggered = cappedThird;
-    elite.convictionStrip = picked.includes('conviction_aura') ? 80 : 0;
+    elite.convictionStrip = picked.includes('conviction_aura') ? (diffId === 'hell' ? 80 : (diffId === 'nightmare' ? 50 : 25)) : 0;
     elite.auraHex = picked.includes('conviction_aura') ? '#22c55e' : (picked.includes('fanaticism_aura') ? '#f97316' : null);
 
     const set = new Set(picked);
@@ -1334,7 +1336,7 @@ export const Stage7Runtime: any = {
       w: 1, h: 1,
       color: 'bg-cyan-950/95 border-cyan-300 text-cyan-100',
       uniqueGroup: 'reaper',
-      locked: true,
+      locked: !Stage6Runtime.ownsAnyReaperCharm(),
       stats: { allSkills: sk, allRes: res, ed, life, mf },
       desc: `1×1 绝望III限定巅峰圣物符：+${sk} 所有技能，+${res}% 全抗，+${ed}% 增强伤害，+${life} 生命，+${mf}% MF`
     };

@@ -18,7 +18,7 @@ import {
   Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime, extractBagToStash,
   calcRuneReqLevelForHost, carveKeystoneJewelWithShard, carveRandomJewelWithDust,
   corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
-  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels, salvageImperfectCustomJewels,
+  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, salvageSingleCustomJewel,
   INV_SORT_MODES, sortInventoryContainer, dedupeInferiorRelicsInContainer
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
@@ -752,6 +752,12 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         }
         if ((e.target as HTMLElement).closest('[data-salvage-rare-jewels]')) {
           salvageUnlockedCustomJewels();
+          return;
+        }
+        const singleSalvBtn = (e.target as HTMLElement).closest('[data-salvage-single-jewel]');
+        if (singleSalvBtn) {
+          const jUid = singleSalvBtn.getAttribute('data-salvage-single-jewel') || '';
+          if (jUid) salvageSingleCustomJewel(jUid);
           return;
         }
         const lockBtn = (e.target as HTMLElement).closest('[data-lock-rare-jewel]');

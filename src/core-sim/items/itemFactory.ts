@@ -745,7 +745,8 @@ export function salvageUnlockedCustomJewels() {
   let salvaged = 0;
   let dustGain = 0;
   for (const cj of Game.drawer.customJewels) {
-    if (cj && cj.locked) {
+    const isProtectedHighTier = cj && (cj.locked || cj.isPerfect || cj.tier === 'unique' || cj.tier === 'keystone');
+    if (isProtectedHighTier) {
       kept.push(cj);
     } else if (cj) {
       salvaged += 1;
@@ -765,6 +766,28 @@ export function salvageUnlockedCustomJewels() {
   pushLog(`❖ 批量拆解闲置亮金宝珠 ×${salvaged} → 回收奥术粉尘 +${dustGain}（🔒锁定珠与刻面/基石已保留）`, 'text-amber-300');
   showToast(`已拆解 ${salvaged} 颗未锁亮金宝珠 → 奥术粉尘 +${dustGain}`, 'gold');
   renderAll();
+}
+
+export function salvageSingleCustomJewel(jewelUid: string): boolean {
+  if (!Array.isArray(Game.drawer.customJewels)) return false;
+  const idx = Game.drawer.customJewels.findIndex(x => x && x.uid === jewelUid);
+  if (idx < 0) return false;
+  const cj = Game.drawer.customJewels[idx];
+  if (cj.locked) {
+    showToast(`【${cj.name}】处于 🔒锁定保护状态，如需单独拆解请先解锁`, 'warn');
+    return false;
+  }
+  const dust = getJewelSalvageDustValue(cj);
+  Game.drawer.customJewels.splice(idx, 1);
+  Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dust;
+  SoundFx.socketClink();
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    ChronicleRuntime.syncLedgerScopesAndSave();
+  }
+  pushLog(`❖ 已拆解宝珠【${cj.name}】→ 回收奥术粉尘 +${dust}`, 'text-sky-300');
+  showToast(`已拆解【${cj.name}】→ 奥术粉尘 +${dust}`, 'info');
+  renderAll();
+  return true;
 }
 
 export function salvageImperfectCustomJewels() {

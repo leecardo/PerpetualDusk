@@ -34,6 +34,8 @@ import {
 } from './ceremonyAndStageUiController';
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
+import { HoradricHoverTooltip } from './hoverTooltipController';
+import { sortInventoryContainer } from '../../core-sim';
 
 export function closeTopHeaderDrawers() {
   const rDrw = document.getElementById('rosterCollapseDrawer');
@@ -43,6 +45,7 @@ export function closeTopHeaderDrawers() {
 }
 
 export function switchMainTab(tabId) {
+  HoradricHoverTooltip.hide();
   closeTopHeaderDrawers();
   let resolvedTab = tabId;
   if (tabId === 'gambit') {
@@ -509,12 +512,15 @@ export function bindAllEvents() {
         renderAll();
       } else if (act === 'to_stash' && loc === 'bag') {
         if (!ChronicleRuntime.canAccessSharedStashHere()) {
-          showToast('深渊战斗中无法直接远程塞入公共大箱子！请推进至【各幕古路点 (D2/D5/D8/D11/D14)】撤离，或将其锁入 2 格保险匣后捏回城卷轴。', 'warn');
+          showToast('深渊战斗中无法直接远程塞入公共大箱子！请推进至【各幕古路点 (D2/D5/D8/D11/D14)】撤离，或将其锁入 4 格保险匣后捏回城卷轴。', 'warn');
           return;
         }
         item._inLockbox = false;
         Game.bag.splice(idx, 1);
         Game.stash.unshift(item);
+        if ((Game as any).autoSortOnDeposit !== false) {
+          sortInventoryContainer(Game.stash, (Game as any).invSortMode || 'slot_category', false);
+        }
         ChronicleRuntime.syncLedgerScopesAndSave();
         showToast('已在安全区通过原子事务存入同域公共大箱子！', 'info');
         renderAll();

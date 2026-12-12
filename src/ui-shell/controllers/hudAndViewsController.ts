@@ -77,7 +77,7 @@ export function renderHud() {
   const tzUnlockedHud = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.isTerrorZoneUnlockedForSlot() : false;
   const hellOathHud = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveHellTormentSpec() : { tier: 0, short: '标准地狱', tzCap: 96 };
   const diffSpecHud = getActiveDifficultySpec();
-  const tzCapHud = diffSpecHud.id === 'hell' ? (hellOathHud.tzCap || 96) : (diffSpecHud.id === 'nightmare' ? 71 : 45);
+  const tzCapHud = diffSpecHud.id === 'hell' ? (hellOathHud.tzCap || 96) : (diffSpecHud.id === 'nightmare' ? 74 : 45);
   const tzAct = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.activeTerrorAct : 1;
   const inTz = tzUnlockedHud && (node.depth || 0) > 0 && ((node.act || 1) === tzAct || node.type === 'tz');
   const effZoneLvl = (st.heroLevel && inTz) ? Math.min(tzCapHud, Math.max(node.lvl, st.heroLevel + 2)) : node.lvl;
@@ -1215,7 +1215,7 @@ export function renderItemInspector() {
       }
       if (loc === 'bag') {
         const inLb = item._inLockbox;
-        actions.push(`<button type="button" data-act="toggle_lockbox" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold ${inLb ? 'bg-yellow-800 text-yellow-100 border border-yellow-400' : 'bg-stone-800 hover:bg-stone-700 text-yellow-200 border border-yellow-700/50'}">${inLb ? '★ 已在2格保险匣 (点击取消固定)' : '☆ 锁入2格赫拉迪姆保险匣'}</button>`);
+        actions.push(`<button type="button" data-act="toggle_lockbox" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold ${inLb ? 'bg-yellow-800 text-yellow-100 border border-yellow-400' : 'bg-stone-800 hover:bg-stone-700 text-yellow-200 border border-yellow-700/50'}">${inLb ? '★ 已在4格保险匣 (点击取消固定)' : '☆ 锁入4格赫拉迪姆保险匣'}</button>`);
         actions.push(`<button type="button" data-act="to_stash" class="insp-act-btn px-2.5 py-1.5 rounded text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-200">路点存公共箱</button>`);
       }
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.canSacrificeForIronGolem()) {
@@ -1251,7 +1251,7 @@ export function renderItemInspector() {
     <div class="flex flex-col items-center">
       ${inspIconUri ? `<div class="w-14 h-14 mb-1.5 rounded-lg bg-black/80 border ${item.quality === 'unique' || item.activeRunewordId ? 'border-amber-500/80 shadow-[0_0_14px_rgba(217,119,6,0.28)]' : item.quality === 'set' ? 'border-emerald-500/80' : item.quality === 'crafted' ? 'border-orange-500/80' : 'border-stone-700'} flex items-center justify-center"><img src="${inspIconUri}" alt="" class="w-12 h-12 object-contain" style="${inspIsPixel ? 'image-rendering:pixelated;' : ''}" /></div>` : ''}
       <div class="gothic-title text-base font-bold ${qualityCssClass(item)}">${title}</div>
-      <div class="text-xs text-stone-400">${base.name} (${loc === 'equipped' ? '当前角色已穿戴' : loc === 'stash' ? '同域公共大箱子' : (item._inLockbox ? '★赫拉迪姆2格保底保险匣' : '随身风险脏包')})</div>
+      <div class="text-xs text-stone-400">${base.name} (${loc === 'equipped' ? '当前角色已穿戴' : loc === 'stash' ? '同域公共大箱子' : (item._inLockbox ? '★赫拉迪姆4格保底保险匣' : '随身风险脏包')})</div>
     </div>
     ${statsHtml}
     ${(typeof RuinsUxRuntime !== 'undefined') ? RuinsUxRuntime.renderEquipDiffAndInlineForgeHtml(item, loc, found.slot || null) : ''}
@@ -1290,7 +1290,7 @@ export function renderCurrencyDrawer() {
             const cnt = (Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0;
             const isKs = jw.tier === 'keystone';
             return `
-              <div class="px-2 py-1.5 rounded border ${isKs ? 'border-fuchsia-500/70 bg-[#1a0f20]' : 'border-purple-800/50 bg-[#161218]'} flex items-center justify-between gap-1 text-[11px] mono-num" title="${jw.desc}">
+              <div data-hover-jewel="static:${jw.id}" class="px-2 py-1.5 rounded border ${isKs ? 'border-fuchsia-500/70 bg-[#1a0f20]' : 'border-purple-800/50 bg-[#161218]'} hover:border-fuchsia-400/90 cursor-help transition flex items-center justify-between gap-1 text-[11px] mono-num">
                 <span class="${jw.cls} font-bold truncate">${jw.short}</span>
                 <span class="text-stone-200 font-semibold shrink-0">×${cnt}</span>
               </div>
@@ -1329,12 +1329,15 @@ export function renderCurrencyDrawer() {
                 ? 'border-yellow-400/90 bg-[#1d170b]'
                 : (isKs ? 'border-fuchsia-500/70 bg-[#180d1e]' : (isUniq ? 'border-amber-600/55 bg-[#16120c]' : 'border-stone-800 bg-black/60'));
               return `
-                <div class="px-2 py-1.5 rounded border ${cardBorder} flex items-center justify-between gap-1.5 text-[11px] mono-num" title="${cj.name} · ${cj.desc}">
-                  <div class="min-w-0">
+                <div data-hover-jewel="custom:${cj.uid}" class="px-2 py-1.5 rounded border ${cardBorder} hover:border-amber-400/75 transition flex items-center justify-between gap-1.5 text-[11px] mono-num">
+                  <div class="min-w-0 flex-1">
                     <div class="${nameCls} font-bold truncate">${cj.name}</div>
                     <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
                   </div>
-                  <button type="button" data-lock-rare-jewel="${cj.uid}" class="shrink-0 px-1.5 py-0.5 rounded border ${cj.locked ? 'border-amber-500 bg-amber-950/70 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'} text-[10px]" title="锁定防拆解">${cj.locked ? '🔒已锁' : '🔓未锁'}</button>
+                  <div class="shrink-0 flex items-center gap-1">
+                    <button type="button" data-lock-rare-jewel="${cj.uid}" class="px-1.5 py-0.5 rounded border ${cj.locked ? 'border-amber-500 bg-amber-950/70 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'} text-[10px]" title="锁定防拆解">${cj.locked ? '🔒' : '🔓'}</button>
+                    <button type="button" data-salvage-single-jewel="${cj.uid}" class="px-1.5 py-0.5 rounded border border-red-800/60 bg-red-950/70 hover:bg-red-900 text-red-200 text-[10px] ${cj.locked ? 'opacity-35' : ''}" title="${cj.locked ? '请先解锁再拆解' : '拆解单颗宝珠回收奥术粉尘'}">拆</button>
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -1352,7 +1355,7 @@ export function renderCurrencyDrawer() {
     const canUpgrade = cnt >= need && nextRune && r.order < 33;
     const runeIconUri = (r.order >= 20 && typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(null, 'rune') : '';
     return `
-      <div class="p-2 rounded-lg bg-stone-900/90 border ${r.order >= 20 ? 'border-amber-700/60' : 'border-stone-800'} flex flex-col justify-between text-xs mono-num">
+      <div data-hover-rune="${r.id}" class="p-2 rounded-lg bg-stone-900/90 border ${r.order >= 20 ? 'border-amber-700/60' : 'border-stone-800'} hover:border-amber-500/75 cursor-help transition flex flex-col justify-between text-xs mono-num">
         <div class="flex items-center gap-1.5 min-w-0">
           ${runeIconUri ? `<img src="${runeIconUri}" alt="" class="w-4 h-4 object-contain shrink-0" />` : ''}
           <span class="q-rune font-semibold truncate">${r.name}</span>
@@ -1536,7 +1539,7 @@ export function renderWorkshopView() {
     }
     const host = (lpUniques.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
     const hostSlot = host ? BASES[host.baseId].slot : null;
-    const matchingRares = allOwned.filter(x => x.tag !== '已穿戴' && isCraftableRareOrOrange(x.item) && (!hostSlot || BASES[x.item.baseId].slot === hostSlot));
+    const matchingRares = allOwned.filter(x => x.tag !== '已穿戴' && !x.item.locked && isCraftableRareOrOrange(x.item) && (!hostSlot || BASES[x.item.baseId].slot === hostSlot));
     if (!matchingRares.some(x => x.item.uid === Game.wsSelectedDonorUid) && matchingRares.length > 0) {
       Game.wsSelectedDonorUid = matchingRares[0].item.uid;
     }
@@ -1555,7 +1558,7 @@ export function renderWorkshopView() {
               </button>
             `).join('') || '<div class="text-xs text-stone-500 p-2 bg-stone-900 rounded">暂无带 LP 的已鉴定暗金（先去仓库鉴定那顶未鉴定的军帽！）</div>'}
           </div>
-          <div class="text-xs font-semibold q-rare pt-2">2. 选择同部位未穿戴亮金 / 手工橙装祭品（将被吞噬销毁）：</div>
+          <div class="text-xs font-semibold q-rare pt-2">2. 选择同部位未穿戴且未上锁的亮金 / 手工橙装祭品（将被吞噬销毁 · 🔒上锁受保护）：</div>
           <div class="space-y-1.5 max-h-48 overflow-y-auto">
             ${matchingRares.map(({ item, tag }) => `
               <button type="button" data-ws-donor="${item.uid}" class="ws-donor-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedDonorUid ? 'border-yellow-400 bg-yellow-950/20' : 'border-stone-800 bg-stone-900'} text-xs">
@@ -1749,6 +1752,7 @@ export function renderGrailView() {
         : (rTier.tier === 'T1' ? '地狱精英与守关魔神 (流派核心级稀有掉率)' : (ql >= 52 ? '噩梦后期 / 地狱精英与魔神' : '普通后期 / 噩梦各幕首领'));
       return {
         cat: 'uniques',
+        tipKey: `uniq:${u.id}`,
         name: u.name,
         sub: `${BASES[u.baseId]?.name || u.baseId} · ${rTier.badge} (qlvl ${ql})`,
         sourceHint: `掉落出处：怪物等级 mLvl ≥ ${Math.max(1, ql - 4)} · ${tierHint}`,
@@ -1758,6 +1762,7 @@ export function renderGrailView() {
     }),
     ...pinUniques.map(u => ({
       cat: 'pinnacle',
+      tipKey: `uniq:${u.id}`,
       name: u.name,
       sub: `${BASES[u.baseId]?.name || u.baseId} · 💀绝望深渊III巅峰限定圣物`,
       sourceHint: `巅峰限定：地狱【绝望深渊 III (WT3)】讨伐 Lv.115 堕天死神·马萨伊尔 100% 专属掉落（保底 2~3 LP）`,
@@ -1768,6 +1773,7 @@ export function renderGrailView() {
       const actNo = u.miBossAct || 1;
       return {
         cat: 'mis',
+        tipKey: `uniq:${u.id}`,
         name: u.name,
         sub: `${BASES[u.baseId]?.name || u.baseId} · ☣魔神专属特绿(MI)`,
         sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（噩梦 0.12% / 地狱 0.22%~0.41% 长线追猎）`,
@@ -1782,6 +1788,7 @@ export function renderGrailView() {
       const sTier = getSetGrailRarityTier(si);
       return {
         cat: 'sets',
+        tipKey: `set:${si.id}`,
         name: si.name,
         sub: `${famShort} (${fam ? `${fam.fullPieces}件满套` : '套装'}) · ${BASES[si.baseId]?.name || si.baseId} · ${sTier.badge}`,
         sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神${sTier.tier === 'T1' ? ' (核心重器稀有)' : ''}，或祭坛同套转换`,
@@ -1796,6 +1803,7 @@ export function renderGrailView() {
       }).join(' + ');
       return {
         cat: 'runewords',
+        tipKey: `rw:${rw.id}`,
         name: rw.name,
         sub: `${(rw.seq || []).length}孔符文之语 · [${seqStr}]`,
         sourceHint: `唤醒方式：在祭坛/原地铁匠台向 ${(rw.seq || []).length} 孔非魔法底材按序镶入上述符文`,
@@ -1809,6 +1817,7 @@ export function renderGrailView() {
         : (r.order <= 20 ? '噩梦/地狱女伯爵、灵魂熔炉或 3合1 升阶' : '地狱高阶裂隙/牛场/恐怖地带或 2合1 升阶');
       return {
         cat: 'runes',
+        tipKey: `rune:${r.id}`,
         name: r.name,
         sub: `第 ${r.order}# 号赫拉迪姆古符文`,
         sourceHint: `获取途径：${dropWhere}`,
@@ -1895,7 +1904,7 @@ export function renderGrailView() {
   if (gridEl) {
     gridEl.innerHTML = filtered.length > 0
       ? filtered.map(c => `
-        <div class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/25 border-amber-600/60 shadow-sm' : 'bg-stone-950/90 border-stone-800/90 opacity-80'} text-xs space-y-1">
+        <div data-grail-tip="${c.tipKey}" class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/25 border-amber-600/60 shadow-sm' : 'bg-stone-950/90 border-stone-800/90 opacity-80'} hover:border-amber-400/85 hover:opacity-100 cursor-help transition text-xs space-y-1">
           <div class="flex items-center justify-between gap-1">
             <span class="font-bold ${c.cls} truncate">${c.ok ? '★ ' : '🔒 '}${c.name}</span>
             <span class="text-[10px] shrink-0 px-1.5 py-0.2 rounded ${c.ok ? 'bg-amber-900/60 text-amber-200 border border-amber-600/50' : 'bg-stone-900 text-stone-400 border border-stone-800'}">${c.ok ? '已点亮' : '待收集'}</span>

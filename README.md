@@ -1,4 +1,4 @@
-# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v72`)
+# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v73`)
 
 基于 **暗黑破坏神 II（1.10+ / D2R）硬核底材词缀/帧率/破免数学** + **现代 ARPG 终局工艺（FP/LP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。
 

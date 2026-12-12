@@ -11,6 +11,9 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
 {/* 浮动消息提示框（替代 alert） */}
 <div id="toastContainer" className="fixed bottom-16 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
+{/* v73：全局暗黑2悬浮装备/圣杯图鉴/护身符/宝珠/符文详情浮窗（pointer-events-none 视口自适应防遮挡） */}
+<div id="horadricHoverTooltip" aria-hidden="true" className="hidden fixed z-[95] pointer-events-none d2-tooltip-box d2-hover-tooltip p-3 text-center text-xs"></div>
+
 {/* v53：T0 圣杯神物出货全屏边缘流光层（pointer-events-none 绝不阻挡挂机点击，纯文字/8-Bit/HD-2D 全模式可见） */}
 <div id="t0RelicScreenEdgePulse" aria-hidden="true" className="hidden fixed inset-0 z-[55] pointer-events-none"></div>
 

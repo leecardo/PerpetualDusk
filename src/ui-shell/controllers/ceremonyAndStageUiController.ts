@@ -1159,7 +1159,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           cells.push(`<div class="h-8 rounded border border-amber-500/80 bg-amber-950/60 flex items-center justify-center text-[9px] font-bold text-amber-200" title="赫拉迪姆方块盒 (2×2)：内部提供 3×4 折叠拾取空间">方块</div>`);
         } else {
           const ch = cell.charm;
-          cells.push(`<button type="button" data-unequip-charm="${ch.uid}" title="${ch.name}（点击从背包卸下）" class="charm-cell-btn h-8 rounded border ${ch.color} flex items-center justify-center text-[9px] font-bold truncate px-0.5 hover:brightness-125 transition">${cell.isHead ? ch.short : '⋮'}</button>`);
+          cells.push(`<button type="button" data-unequip-charm="${ch.uid}" data-hover-charm="placed:${ch.uid}" class="charm-cell-btn h-8 rounded border ${ch.color} flex items-center justify-center text-[9px] font-bold truncate px-0.5 hover:brightness-125 transition">${cell.isHead ? ch.short : '⋮'}</button>`);
         }
       }
     }
@@ -1194,12 +1194,13 @@ export function attachStageAndChronicleUiExtensions(): void {
       ? '<span class="text-[11px] text-stone-500">备用匣为空（点击上方 10×4 网格可卸下护身符腾出捡装空间）</span>'
       : this.reserveCharms.map(ch => {
           const isRerollableGc = ch.w === 1 && ch.h === 3 && !ch.uniqueGroup;
-          const isSalvageable = !ch.uniqueGroup;
-          return `<span class="inline-flex items-center gap-0.5 rounded border border-stone-800/90 bg-stone-950/80 p-0.5" title="${ch.desc || ch.name}">
+          const rew = typeof this.getCharmSalvageReward === 'function' ? this.getCharmSalvageReward(ch) : { dust: 3, shard: 0, ember: 0 };
+          const salvLbl = `拆+${rew.dust}尘${rew.ember ? '+1烬' : (rew.shard ? `+${rew.shard}块` : '')}`;
+          return `<span data-hover-charm="reserve:${ch.uid}" class="inline-flex items-center gap-0.5 rounded border border-stone-800/90 bg-stone-950/80 p-0.5">
             <button type="button" data-equip-charm="${ch.uid}" class="reserve-charm-btn px-2 py-0.5 rounded text-[11px] border ${ch.color} hover:brightness-125 transition">+ 放入 [${ch.w}×${ch.h}] ${ch.name}</button>
-            ${isSalvageable ? `<button type="button" data-lock-charm="${ch.uid}" class="lock-charm-btn px-1 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}" title="锁定防批量拆解">${ch.locked ? '🔒' : '🔓'}</button>` : ''}
+            <button type="button" data-lock-charm="${ch.uid}" class="lock-charm-btn px-1 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}" title="${ch.locked ? '已上锁保护（点击解锁后可拆解）' : '锁定防拆解'}">${ch.locked ? '🔒' : '🔓'}</button>
             ${isRerollableGc ? `<button type="button" data-reroll-gc="${ch.uid}" class="reroll-gc-btn px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="消耗 4 奥术粉尘重洗 1×3 超大板（11前缀×7后缀随机，追梦 +1技能 +45巨神生命！）">↻4尘洗板</button>` : ''}
-            ${isSalvageable ? `<button type="button" data-salvage-charm="${ch.uid}" class="salvage-charm-btn px-1.5 py-0.5 rounded text-[10px] border border-red-800/60 bg-red-950/70 text-red-200 hover:bg-red-900" title="拆解该备用护身符，回收 +3 奥术粉尘">拆+3尘</button>` : ''}
+            <button type="button" data-salvage-charm="${ch.uid}" class="salvage-charm-btn px-1.5 py-0.5 rounded text-[10px] border border-red-800/60 bg-red-950/70 text-red-200 hover:bg-red-900 ${ch.locked ? 'opacity-35' : ''}" title="${ch.locked ? '请先点击左侧🔒解锁后再拆解' : `拆解该备用护身符 (${salvLbl})`}">${salvLbl}</button>
           </span>`;
         }).join('');
   },
@@ -1505,6 +1506,10 @@ export function attachStageAndChronicleUiExtensions(): void {
     const btnSalvNormChm = document.getElementById('btnSalvageNormalCharms');
     if (btnSalvNormChm) {
       btnSalvNormChm.addEventListener('click', () => this.salvageNormalReserveCharms());
+    }
+    const btnDedupeUniqChm = document.getElementById('btnDedupeUniqueCharms');
+    if (btnDedupeUniqChm) {
+      btnDedupeUniqChm.addEventListener('click', () => this.dedupeInferiorUniqueCharmsInReserve());
     }
 
     // 工坊子视图 5 & 6 点击委托（含精华级底材升阶）

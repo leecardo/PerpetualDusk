@@ -167,6 +167,10 @@ export function runLpFusion(hostUid, donorUid) {
     showToast('该亮金祭品已开启【🔒圣物锁】保护！如需作为 LP 融合祭品吞噬，请先解锁', 'warn');
     return;
   }
+  if (donor.locked) {
+    showToast('该亮金/手工橙装祭品已开启【🔒圣物锁】保护！如需作为融合祭品吞噬，请先解锁', 'warn');
+    return;
+  }
   if (!isCraftableRareOrOrange(donor) || !donor.identified || dFound.loc === 'equipped') {
     showToast('祭品必须是背包/仓库内已鉴定且未穿戴的亮金或手工橙色装备', 'error');
     return;
@@ -384,9 +388,13 @@ export const Stage6Runtime: any = {
       }
     ];
     if (sl.sunderEnabled) {
+      const pri = sl.primaryMastery || 'storm_sorcery';
+      const sType = (pri === 'zealot_penitent' || pri === 'valkyrie_ranger' || pri === 'primal_druid') ? 'phys'
+        : ((pri === 'holy_crusader' || pri === 'necrotic_artifice') ? 'magic' : 'elem');
+      const sTitle = sType === 'phys' ? '碎骨裂隙(破物免大板)' : (sType === 'magic' ? '破魔裂隙(破魔免大板)' : '破空裂隙(破元免大板)');
       list.unshift({
         col: 0, row: 0,
-        charm: { uid: `ch_sunder_${sl.slotId}`, name: '破空裂隙(破免大板)', short: '破免GC', w: 1, h: 3, color: 'bg-red-950/90 border-red-500 text-red-200', uniqueGroup: 'sunder', stats: { sunderLight: true }, desc: '1×3 破免超大板：破除怪物免疫锁95%，自身抗性-72%' }
+        charm: { uid: `ch_sunder_${sl.slotId}`, name: sTitle, short: '破免GC', w: 1, h: 3, color: 'bg-red-950/90 border-red-500 text-red-200', uniqueGroup: 'sunder', sunderType: sType, locked: true, stats: { sunderLight: true }, desc: '1×3 唯一破免超大板：破除怪物免疫锁95%，自身对应抗性-70%（同系唯一）' }
       });
     }
     if (sl.slotId === 'slot_sc_1') {
@@ -426,11 +434,75 @@ export const Stage6Runtime: any = {
     this.carriesCubeInBag = sl.charmState.carriesCubeInBag !== false;
     this.placedCharms = JSON.parse(JSON.stringify(sl.charmState.placedCharms || []));
     this.reserveCharms = JSON.parse(JSON.stringify(realmObj.reserveCharms || []));
+    const cleanedDups = this.sanitizeAndDedupeSunderCharms(true);
+    if (cleanedDups > 0 && realmObj) {
+      realmObj.reserveCharms = JSON.parse(JSON.stringify(this.reserveCharms));
+      if (realmObj.materials) {
+        realmObj.materials.arcane_dust = (realmObj.materials.arcane_dust || 0) + cleanedDups * 12;
+        realmObj.materials.blacksmith_shard = (realmObj.materials.blacksmith_shard || 0) + cleanedDups * 2;
+      }
+    }
     getUiHooks().syncCarryCubeCheckboxUI(this.carriesCubeInBag);
+  },
+
+  resolveSunderCharmType(ch: any): 'phys' | 'magic' | 'elem' | null {
+    if (!ch) return null;
+    const isSunder = ch.uniqueGroup === 'sunder' || (ch.stats && ch.stats.sunderLight);
+    if (!isSunder) return null;
+    if (ch.sunderType === 'phys' || ch.sunderType === 'magic' || ch.sunderType === 'elem') return ch.sunderType;
+    const nm = String(ch.name || '');
+    if (nm.includes('碎骨') || nm.includes('物免')) return 'phys';
+    if (nm.includes('破魔') || nm.includes('魔免')) return 'magic';
+    return 'elem';
+  },
+
+  sanitizeAndDedupeSunderCharms(silent = true): number {
+    const seenSunderTypes = new Set<string>();
+    for (const p of (this.placedCharms || [])) {
+      if (!p || !p.charm) continue;
+      const st = this.resolveSunderCharmType(p.charm);
+      if (st) {
+        p.charm.sunderType = st;
+        seenSunderTypes.add(st);
+      }
+    }
+
+    const keptReserve: any[] = [];
+    let removedDupSunders = 0;
+    for (const ch of (this.reserveCharms || [])) {
+      if (!ch) continue;
+      const st = this.resolveSunderCharmType(ch);
+      if (st) {
+        ch.sunderType = st;
+        if (seenSunderTypes.has(st)) {
+          removedDupSunders += 1;
+          continue;
+        }
+        seenSunderTypes.add(st);
+      }
+      keptReserve.push(ch);
+    }
+    if (removedDupSunders > 0) {
+      this.reserveCharms = keptReserve;
+      if (Game?.drawer?.materials) {
+        Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + removedDupSunders * 12;
+        Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + removedDupSunders * 2;
+      }
+      if (!silent) {
+        showToast(`已自动合并清理 ${removedDupSunders} 块重复同系破免大板 → 返还奥术粉尘 +${removedDupSunders * 12} / 铁匠碎块 +${removedDupSunders * 2}`, 'gold');
+      }
+    }
+    return removedDupSunders;
   },
 
   hasPlacedSunderCharm() {
     return this.placedCharms.some(p => p.charm && (p.charm.uniqueGroup === 'sunder' || (p.charm.stats && p.charm.stats.sunderLight)));
+  },
+
+  ownsSunderCharmOfType(sunderType: 'phys' | 'magic' | 'elem'): boolean {
+    if (this.placedCharms.some(p => this.resolveSunderCharmType(p?.charm) === sunderType)) return true;
+    if (this.reserveCharms.some(c => this.resolveSunderCharmType(c) === sunderType)) return true;
+    return false;
   },
 
   ownsAnySunderCharm() {
@@ -454,9 +526,23 @@ export const Stage6Runtime: any = {
   grantSunderCharmDrop() {
     const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
     const pri = sl ? sl.primaryMastery : 'storm_sorcery';
-    const isPhys = pri === 'zealot_penitent' || pri === 'valkyrie_ranger' || pri === 'primal_druid';
-    const isMagic = pri === 'holy_crusader' || pri === 'necrotic_artifice';
-    const title = isPhys ? '碎骨裂隙(破物免大板)' : (isMagic ? '破魔裂隙(破魔免大板)' : '破空裂隙(破元免大板)');
+    const preferredType: 'phys' | 'magic' | 'elem' = (pri === 'zealot_penitent' || pri === 'valkyrie_ranger' || pri === 'primal_druid') ? 'phys'
+      : ((pri === 'holy_crusader' || pri === 'necrotic_artifice') ? 'magic' : 'elem');
+    const candidateOrder: Array<'phys' | 'magic' | 'elem'> = [
+      preferredType,
+      ...(['elem', 'phys', 'magic'] as Array<'phys' | 'magic' | 'elem'>).filter(t => t !== preferredType)
+    ];
+    const targetType = candidateOrder.find(t => !this.ownsSunderCharmOfType(t)) || null;
+    if (!targetType) {
+      // 同域三系破免大板均已齐全：严格执行同类型破免板唯一，直接结晶转化为粉尘与碎块，绝不塞入重复死板！
+      Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + 12;
+      Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + 2;
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+      pushLog(`🔥【破免裂隙共鸣结晶】同域三系唯一破免大板均已收集完毕，溢出裂隙自动凝练为【奥术粉尘 +12 · 铁匠碎块 +2】！`, 'text-amber-300');
+      return null;
+    }
+    const title = targetType === 'phys' ? '碎骨裂隙(破物免大板)' : (targetType === 'magic' ? '破魔裂隙(破魔免大板)' : '破空裂隙(破元免大板)');
+    const penDesc = targetType === 'phys' ? '自身物免-12%' : (targetType === 'magic' ? '自身对应抗性-50%~70%' : '自身本系抗性-70%');
     const newCharm = {
       uid: uid('ch_sunder'),
       name: title,
@@ -465,13 +551,15 @@ export const Stage6Runtime: any = {
       h: 3,
       color: 'bg-red-950/90 border-red-500 text-red-200',
       uniqueGroup: 'sunder',
+      sunderType: targetType,
+      locked: !this.ownsAnySunderCharm(),
       stats: { sunderLight: true },
-      desc: '1×3 恐怖地带唯一破免超大板：破除怪物免疫锁95%，自身抗性-72%'
+      desc: `1×3 恐怖地带唯一破免超大板（同类型唯一）：破除怪物免疫锁95%，${penDesc}`
     };
     this.reserveCharms.unshift(newCharm);
-    if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     SoundFx.uniqueDrop();
-    pushLog(`🔥【地狱破免圣物降临】讨伐精英掉落了【${title}】！已存入 10×4 备用护身符匣，点击即可置入背包激活破免！`, 'q-corrupt font-bold');
+    pushLog(`🔥【地狱破免圣物降临】讨伐精英掉落了唯一【${title}】！已存入 10×4 备用护身符匣，点击即可置入背包激活破免！`, 'q-corrupt font-bold');
     showToast(`地狱掉落【${title}】！可在行囊护身符矩阵置入激活`, 'gold');
     return newCharm;
   },
@@ -812,21 +900,98 @@ export const Stage6Runtime: any = {
     renderInventoryView();
   },
 
+  getCharmSalvageReward(ch: any): { dust: number; shard: number; ember: number; label: string } {
+    if (!ch || !ch.uniqueGroup) return { dust: 3, shard: 0, ember: 0, label: '奥术粉尘 +3' };
+    if (ch.uniqueGroup === 'torch' || ch.uniqueGroup === 'anni' || ch.uniqueGroup === 'reaper') {
+      return { dust: 18, shard: 0, ember: 1, label: '奥术粉尘 +18 · 永恒余烬 +1' };
+    }
+    return { dust: 12, shard: 3, ember: 0, label: '奥术粉尘 +12 · 铁匠碎块 +3' };
+  },
+
   salvageReserveCharm(charmUid) {
     const idx = this.reserveCharms.findIndex(c => c.uid === charmUid);
     if (idx < 0) return false;
     const ch = this.reserveCharms[idx];
-    if (ch.uniqueGroup) {
-      showToast('唯一暗金圣物护身符（火炬/毁灭/破免板）受神圣保护，不可拆解', 'warn');
+    if (ch.locked) {
+      showToast(`【${ch.name}】已开启 🔒锁定防误拆保护！如需拆解请先点击 🔒 解锁`, 'warn');
       return false;
     }
+    const rw = this.getCharmSalvageReward(ch);
     this.reserveCharms.splice(idx, 1);
-    Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + 3;
+    Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + rw.dust;
+    if (rw.shard > 0) Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + rw.shard;
+    if (rw.ember > 0) Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + rw.ember;
     if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-    pushLog(`已拆解备用护身符【${ch.name}】→ 回收奥术粉尘 +3`, 'text-sky-300');
-    showToast(`已拆解【${ch.name}】，奥术粉尘 +3！`, 'info');
+    SoundFx.socketClink();
+    pushLog(`已拆解备用护身符【${ch.name}】→ 回收 ${rw.label}`, ch.uniqueGroup ? 'text-amber-300 font-semibold' : 'text-sky-300');
+    showToast(`已拆解【${ch.name}】→ ${rw.label}！`, ch.uniqueGroup ? 'gold' : 'info');
     renderAll();
     return true;
+  },
+
+  dedupeInferiorUniqueCharmsInReserve() {
+    if (!Array.isArray(this.reserveCharms) || this.reserveCharms.length === 0) {
+      showToast('备用护身符匣为空', 'info');
+      return 0;
+    }
+    const scoreUniqueCharm = (ch: any): number => {
+      const s = ch?.stats || {};
+      return (s.allSkills || 0) * 500 + (s.skills || 0) * 300 + (s.allRes || 0) * 25 + (s.ed || 0) * 10 + (s.life || 0) * 6 + (s.mf || 0) * 8;
+    };
+    const groupKeyOf = (ch: any): string => {
+      if (!ch || !ch.uniqueGroup) return '';
+      if (ch.uniqueGroup === 'sunder') return `sunder:${this.resolveSunderCharmType(ch) || 'elem'}`;
+      if (ch.uniqueGroup === 'torch') return `torch:${ch.stats?.torchMastery || 'any'}`;
+      return `ug:${ch.uniqueGroup}`;
+    };
+    const bestScoreByKey = new Map<string, { bestUid: string; bestScore: number; count: number }>();
+    for (const p of (this.placedCharms || [])) {
+      const gk = groupKeyOf(p?.charm);
+      if (!gk) continue;
+      const sc = scoreUniqueCharm(p.charm) + 1; // 同分优先保留已装备在 10×4 矩阵中的那块
+      const cur = bestScoreByKey.get(gk);
+      if (!cur || sc > cur.bestScore) bestScoreByKey.set(gk, { bestUid: p.charm.uid, bestScore: sc, count: (cur?.count || 0) + 1 });
+      else cur.count += 1;
+    }
+    for (const ch of this.reserveCharms) {
+      const gk = groupKeyOf(ch);
+      if (!gk) continue;
+      const sc = scoreUniqueCharm(ch);
+      const cur = bestScoreByKey.get(gk);
+      if (!cur || sc > cur.bestScore) bestScoreByKey.set(gk, { bestUid: ch.uid, bestScore: sc, count: (cur?.count || 0) + 1 });
+      else cur.count += 1;
+    }
+    const kept: any[] = [];
+    let salvaged = 0, dustGain = 0, shardGain = 0, emberGain = 0;
+    for (const ch of this.reserveCharms) {
+      const gk = groupKeyOf(ch);
+      const info = gk ? bestScoreByKey.get(gk) : null;
+      if (info && info.count >= 2 && info.bestUid !== ch.uid && !ch.locked) {
+        const rw = this.getCharmSalvageReward(ch);
+        salvaged += 1;
+        dustGain += rw.dust;
+        shardGain += rw.shard;
+        emberGain += rw.ember;
+      } else {
+        if (info && info.bestUid === ch.uid && info.count >= 2) ch.locked = true;
+        kept.push(ch);
+      }
+    }
+    if (salvaged <= 0) {
+      showToast('备用匣内暂无可去重的重复次级唯一圣物护身符（同职业最佳火炬/最高属性毁灭/已锁护符均自动保留）', 'info');
+      return 0;
+    }
+    this.reserveCharms = kept;
+    Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dustGain;
+    Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + shardGain;
+    Game.drawer.materials.eternal_ember = (Game.drawer.materials.eternal_ember || 0) + emberGain;
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+    SoundFx.socketClink();
+    const rewParts = [`粉尘 +${dustGain}`, shardGain ? `碎块 +${shardGain}` : '', emberGain ? `永恒余烬 +${emberGain}` : ''].filter(Boolean).join(' · ');
+    pushLog(`♻【圣物护符去重】清理了 ${salvaged} 枚重复次级唯一护身符（最佳同款已自动🔒保护）→ ${rewParts}`, 'text-amber-300 font-bold');
+    showToast(`♻ 已去重 ${salvaged} 枚次级重复圣物护符 → ${rewParts}`, 'gold');
+    renderAll();
+    return salvaged;
   },
 
   rerollGrandCharmInReserve(charmUid) {

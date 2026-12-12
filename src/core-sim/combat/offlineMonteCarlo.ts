@@ -597,7 +597,7 @@ export const Stage8Runtime: any = {
           const estMlvl = nodeInfo.effMlvl;
           const effPen = ChronicleRuntime.calcLevelXpEfficiency(curL, estMlvl);
           if (effPen <= 0) break;
-          const paceMultOff = ChronicleRuntime.XP_PACE_GLOBAL_MULT || 0.44;
+          const paceMultOff = typeof ChronicleRuntime.calcXpPaceForLevel === 'function' ? ChronicleRuntime.calcXpPaceForLevel(curL) : (ChronicleRuntime.XP_PACE_GLOBAL_MULT || 0.88);
           const waveBaseXp = (18 + Math.pow(Math.max(1, estMlvl), 1.48) * 1.85) * paceMultOff * 4.4;
           const tzMult = nodeInfo.isTz ? 1.35 : 1.0;
           const addXp = Math.round(stepWaves * waveBaseXp * effPen * tzMult * (hellOathOff.xpBonusMult || 1.0));

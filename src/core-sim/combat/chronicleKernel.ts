@@ -721,6 +721,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.mercChillingArmorTicks = 0;
       c.heroActionFramesLeft = 0;
       c.mercActionFramesLeft = 0;
+      c.enemies = [];
       c.heroCurses = {};
       c.heroDots = {};
       c.mercCurses = {};
@@ -2613,7 +2614,17 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     renderAll();
   },
 
-  XP_PACE_GLOBAL_MULT: 0.44,
+  XP_PACE_GLOBAL_MULT: 0.88,
+
+  calcXpPaceForLevel(lvl: number): number {
+    const l = Math.max(1, lvl || 1);
+    if (l < 18) return 1.15; // 普通第一幕 (Lv.1~17)：轻快顺滑，约 19 分钟点亮核心流派与协同
+    if (l < 26) return 0.96; // 普通二三幕 (Lv.18~25)：微幅放缓，约 30 分钟体验初级符语与随从成型
+    if (l < 36) return 0.90; // 普通四五幕 (Lv.26~35)：稳步沉淀，普通全程累计约 ~2.0 小时升至 Lv.35 通关
+    if (l < 60) return 0.88; // 噩梦全程 (Lv.36~59)：顺推约 4~5 小时升至 Lv.55~59 通关
+    if (l < 80) return 0.85; // 地狱开荒 (Lv.60~79)：顺推约 8.5~10 小时升至 Lv.76~80 首通巴尔
+    return 0.62;             // 地狱通关后终局天梯追梦期 (Lv.80~99)：长线圣杯与 Lv.93 橙链冲刺
+  },
 
   getHeroXpProgressSnapshot(slotArg = null) {
     const sl = slotArg || (this.initialized ? this.getActiveSlot() : null);
@@ -2631,7 +2642,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const xpPenaltyState = isMaxLevel ? 'max' : (isCamp ? 'camp' : (xpEffPct <= 0 ? 'zero_cliff' : (xpEffPct < 75 ? 'warn' : 'normal')));
 
     const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.50;
-    const paceMult = this.XP_PACE_GLOBAL_MULT || 0.44;
+    const paceMult = this.calcXpPaceForLevel(level);
     const baseMobXp = (18 + Math.pow(Math.max(1, nodeInfo.effMlvl), 1.48) * 1.85) * paceMult;
     const hellOath = sl ? this.getActiveHellTormentSpec(sl) : { xpBonusMult: 1.0 };
     const hasAnni = typeof Stage6Runtime !== 'undefined' && Array.isArray(Stage6Runtime.placedCharms) && Stage6Runtime.placedCharms.some((c: any) => (c?.charm && c.charm.uniqueGroup === 'anni') || c?.uniqueGroup === 'anni');
@@ -2675,14 +2686,25 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
   calcXpRequiredForLevel(lvl) {
     if (lvl >= 99) return 0;
-    // v70 全面拉长前中后期升级阶梯 (~3.5x~5.2x 升级经验需求 + 0.44x 击杀基础经验 = 约 8x~10x 升级减速)，让每一幕过渡装与低中阶符语充分发挥生命周期
-    if (lvl < 15) return Math.round(780 + Math.pow(lvl, 2.08) * 195);
-    if (lvl < 40) return Math.round(46000 + Math.pow(lvl - 14, 2.05) * 920);
-    if (lvl < 70) return Math.round(640000 + Math.pow(lvl - 39, 2.02) * 4200);
-    if (lvl < 85) return Math.round(4450000 + Math.pow(lvl - 69, 2.08) * 22000);
-    if (lvl < 93) return Math.round(11200000 + Math.pow(lvl - 84, 2.25) * 320000);
-    // Lv.93 (2/20手工橙链解锁线) -> Lv.99 暗黑2天梯长线冲级荣耀曲线
-    return Math.round(46000000 + Math.pow(lvl - 92, 2.45) * 6800000);
+    // v73 连续锚定单调分段经验曲线（零断层跳变）：
+    // · 普通难度 (~2.0h -> Lv.35)：Act1(1~18) ~19m 轻快起步 -> Act2-3(18~25) ~30m 微减速 -> Act4-5(25~35) ~62m
+    // · 噩梦难度 (~4.5h -> Lv.55~59) · 地狱难度 (~9.0h -> Lv.76~80) · 终局天梯 (Lv.80 -> 93 -> 99 长线陡峭化)
+    const l = Math.max(1, Math.floor(lvl || 1));
+    if (l <= 17) return Math.round(280 + Math.pow(l, 1.98) * 92);
+    const r17 = 280 + Math.pow(17, 1.98) * 92;
+    if (l <= 25) return Math.round(r17 + Math.pow(l - 17, 1.55) * 3150);
+    const r25 = r17 + Math.pow(8, 1.55) * 3150;
+    if (l <= 35) return Math.round(r25 + Math.pow(l - 25, 1.55) * 3450);
+    const r35 = r25 + Math.pow(10, 1.55) * 3450;
+    if (l <= 59) return Math.round(r35 + Math.pow(l - 35, 1.62) * 4280);
+    const r59 = r35 + Math.pow(24, 1.62) * 4280;
+    if (l <= 79) return Math.round(r59 + Math.pow(l - 59, 1.58) * 13800);
+    const r79 = r59 + Math.pow(20, 1.58) * 13800;
+    if (l <= 87) return Math.round(r79 + Math.pow(l - 79, 1.85) * 66500);
+    const r87 = r79 + Math.pow(8, 1.85) * 66500;
+    if (l <= 92) return Math.round(r87 + Math.pow(l - 87, 1.95) * 245000);
+    const r92 = r87 + Math.pow(5, 1.95) * 245000;
+    return Math.round(r92 + Math.pow(l - 92, 2.25) * 1950000);
   },
 
   calcLevelXpEfficiency(cLvl, mLvl) {
@@ -2725,7 +2747,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const effPenalty = this.calcLevelXpEfficiency(sl.level, mLvl);
     if (effPenalty <= 0) return;
     const ppXpMult = 1 + (Math.max(1, Game.playersCount || 1) - 1) * 0.50;
-    const paceMult = this.XP_PACE_GLOBAL_MULT || 0.44;
+    const paceMult = this.calcXpPaceForLevel(sl.level);
     const baseXp = (18 + Math.pow(Math.max(1, mLvl), 1.48) * 1.85) * paceMult;
     const rankMult = enemy.isBoss ? 4.5 : (enemy.isElite ? 2.4 : 1.0);
     const hellOath = this.getActiveHellTormentSpec(sl);
@@ -2864,7 +2886,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         sh.displayName = '精神 (Spirit) [统治者大盾]';
         sh.modifiers = [
           { stat: 'all_skills', value: 2, source: 'runeword' },
-          { stat: 'faster_cast_rate', value: 35, source: 'runeword' },
+          { stat: 'faster_cast_rate', value: 28, source: 'runeword' },
           { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
           { stat: 'all_resistances', value: 35, source: 'runeword' }
         ];

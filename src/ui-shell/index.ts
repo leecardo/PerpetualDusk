@@ -23,6 +23,7 @@ import {
 import { RuinsUxRuntime } from './controllers/ruinsUxController';
 import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
+import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
 import {
   bindAllEvents, switchMainTab, closeTopHeaderDrawers,
   restartLoopTimer, syncWorkshopTabStyles
@@ -39,6 +40,7 @@ export {
   RuinsUxRuntime,
   SanctuaryBuildAndCodex,
   HoradricDevInspector,
+  HoradricHoverTooltip,
   pushLog,
   showToast,
   renderAll,
@@ -199,6 +201,7 @@ export async function bootPerpetualDuskBrowserApp(): Promise<void> {
   ChronicleRuntime.bindChronicleEvents();
   SanctuaryBuildAndCodex.bindEvents();
   HoradricDevInspector.bindEvents();
+  HoradricHoverTooltip.bindEvents();
 
   await RealStageBridge.preloadNanoBananaAssets();
   await ChronicleRuntime.init();
