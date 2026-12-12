@@ -1,6 +1,6 @@
 {
   "name": "perpetual-dusk",
-  "version": "2.0.0-v80",
+  "version": "2.0.0-v81",
   "private": true,
   "type": "module",
   "description": "庇护所编年史（PerpetualDusk）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",

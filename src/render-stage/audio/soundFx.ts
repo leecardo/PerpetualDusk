@@ -33,7 +33,17 @@ export const RealSoundFx: any = {
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
+    }
+    if (!this._touchUnlockBound && typeof document !== 'undefined') {
+      this._touchUnlockBound = true;
+      const unlockAudio = () => {
+        if (this.enabled && this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      };
+      document.addEventListener('pointerdown', unlockAudio, { passive: true });
+      document.addEventListener('touchend', unlockAudio, { passive: true });
     }
   },
 

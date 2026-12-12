@@ -16,15 +16,22 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
       <div id="hudCurrencyStrip" className="flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]"></div>
     </div>
 
+    {/* v81 移动端专属行囊分段切换条（PC >=768px 完全隐藏，左右双栏原样同屏并排） */}
+    <div id="mobInvSubTabBar" className="grid grid-cols-3 gap-1.5 md:hidden">
+      <button type="button" data-mob-inv-tab="vault" className="ruin-btn-ember py-2 text-xs font-semibold">🎒 背包与仓库</button>
+      <button type="button" data-mob-inv-tab="equip" className="ruin-btn py-2 text-xs font-semibold">🛡 穿戴与随从</button>
+      <button type="button" data-mob-inv-tab="charms" className="ruin-btn py-2 text-xs font-semibold">🧿 10×4 护符匣</button>
+    </div>
+
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* 左：穿戴栏 + 检视台 + 10×4 护身符矩阵 */}
       <div className="lg:col-span-6 space-y-3">
-        <div className="d2-card rounded-xl p-3.5 space-y-2.5">
+        <div data-mob-inv-pane="equip" className="mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="gothic-title text-sm font-bold text-amber-200">穿戴装备</h2>
               <button id="btnSwapWeaponSet" type="button" className="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="快捷键 [X]：切换主战 I 套与副手战吼 II 套（副手挂战争召唤 CTA 可常驻生效战斗体制）">
-                ⇄ I / II 套 [X]
+                ⇄ I / II 套 <span className="pd-kb-hint">[X]</span>
               </button>
               <button id="btnAutoEquipBag" type="button" className="px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="智能流派一键换装：实时模拟候选装备替换后的专精真实帧率/秒伤、抗性缺口有效生命(EHP)、套装共鸣与关键机制特性（防冰冻/谜团传送/双持&双手权衡），不再死板限制 iLvl 高低，自动拒绝高 iLvl 废词缀与空白符语底材误替">
                 ⚡ 一键换装
@@ -47,9 +54,10 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
           <div id="invMercQuickSwitchBar" className="pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div>
         </div>
 
+        <div id="mobInvSheetBackdrop" className="hidden md:hidden fixed inset-0 z-[79] bg-black/75 backdrop-blur-[2px]"></div>
         <div id="itemInspectorBox" className="d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between"></div>
 
-        <div id="charmMatrixCard" className="d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50">
+        <div id="charmMatrixCard" data-mob-inv-pane="charms" className="mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50">
           <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2">
             <div>
               <h3 className="gothic-title text-sm font-bold text-amber-200" title="置入 10×4 矩阵的护身符实时生效；点击已摆入格子可卸下，塞太满会压缩随身拾取上限">10×4 护身符矩阵</h3>
@@ -69,9 +77,15 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
               <button id="btnDedupeUniqueCharms" type="button" className="px-2 py-1 rounded text-[11px] font-semibold border border-amber-600/70 bg-amber-950/75 hover:bg-amber-900/80 text-amber-200 transition" title="自动保留并上锁每类破免板/各职业火炬/毁灭/死神低语/基德中属性最高的第 1 名，一键拆解未锁定的多余同组唯一圣物护符">
                 ♻ 去重圣物符
               </button>
+              <button id="btnToggleMobCharmInspect" type="button" className="md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-600/60 bg-stone-900 text-sky-200">
+                🔍 点检:关
+              </button>
             </div>
           </div>
-          <div id="charmGrid10x4" className="grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none"></div>
+          <p className="md:hidden text-[11px] text-[#a99b86]">提示：手指左右滑动可精准点选 10×4 矩阵；长按护符（或开启「🔍点检」）可查看完整词缀不误卸。</p>
+          <div id="charmGridScrollViewport" className="overflow-x-auto">
+            <div id="charmGrid10x4" className="grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none"></div>
+          </div>
           <div id="charmAggStatsBar" className="text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800"></div>
           <div>
             <div className="text-[11px] text-stone-400 mb-1" title="放在备用匣中不占格也不生效，点击自动塞入上方 10×4 矩阵">备用护符匣（点击摆入）：</div>
@@ -81,7 +95,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
       </div>
 
       {/* 右：拾取过滤 + 随身包 / 永久共享大箱子 */}
-      <div className="lg:col-span-6 space-y-3">
+      <div data-mob-inv-pane="vault" className="lg:col-span-6 space-y-3">
         <div className="d2-card rounded-xl p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="gothic-title text-xs font-bold text-amber-200" title="掉落现场自动拆解低价值杂物，自动保护≥2孔底材、4孔蓝盾、无形/超强与暗金绿装">拾取自动分解</span>

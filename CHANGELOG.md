@@ -2,6 +2,22 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v81 — 零 PC 干扰的移动端响应式触屏适配（触屏底部详情抽屉、单手拇指双层底栏、分段免滚子视图与移动端省电生命周期）
+
+1. **双端物理隔离架构：PC 键鼠端（`≥ 768px`）100% 零改动（`gothicTheme.css` / `hoverTooltipController.ts` / `stageBridge.ts`）**
+   * 所有移动端布局重构、热区放大与触控交互均严格限定在 `@media (max-width: 767px)` 与 `@media (hover: none) and (pointer: coarse)` / `pointerType === 'touch'` 条件下生效；PC 桌面端的 `46px` 单排顶栏、左右双栏同屏视野、鼠标悬停秒出浮窗、键盘快捷键提示、三档 PC 护眼字号及 `2.5x` 高分屏渲染保持 100% 原样不变。
+
+2. **触屏「底部详情抽屉（Bottom Sheet）」全面接管无悬停交互（`InventoryVaultView.tsx` / `SystemModalsAndBanners.tsx` / `hoverTooltipController.ts` / `hudAndViewsController.ts` / `ceremonyAndStageUiController.ts`）**
+   * **行囊圣物检视与操作抽屉**：手机端（`< 768px`）未点选物品时自动收起检视框不占高度；轻点任意背包、仓库或已穿戴装备立即从屏幕底部升起半屏详情操作抽屉（完整保留新旧对比与大尺寸 `[穿戴/卸下]`、`[转授随从]`、`[🔒锁定]`、`[拆解]`、`[送往祭坛]` 按钮，穿戴完成或点遮罩即刻平滑收起）。
+   * **图鉴/符文/宝珠轻点详单与 `10×4` 护符长按/点检防误卸**：纯触屏下彻底屏蔽鼠标模拟悬停残留，轻点圣杯图鉴、符文、宝珠、掉落光柱胶囊即弹出底部词缀详单抽屉；`10×4` 护身符矩阵支持横向滑动放大（单格 `≥42px` 防串格），并支持 **长按 360ms** 或开启移动端专属 **`🔍 点检:开`** 模式单指检视护符完整词缀而不误卸。
+
+3. **单手拇指双层导航、安全区（Safe Area & `100dvh`）与免滚动分段子页签（`index.html` / `build_targets.mjs` / `MobileTacticalDock.tsx` / `BattleExpeditionView.tsx` / `CharacterMasteryView.tsx` / `eventRouter.ts`）**
+   * **顶底双导航去重与刘海屏安全区**：补齐 `viewport-fit=cover`、`100dvh` 与 `env(safe-area-inset-top/bottom)`；`< 768px` 窄屏下自动收起顶栏重复的六大页签与全部 `[1]`/`[E]`/`[T]`/`[5~8]` 键盘热键角标，底部改造为上排「血量+瞬饮/入库/回城」、下排「6 等分 `38px` 大热区主导航」的单手拇指栏。
+   * **行囊/角色/征战详单分段免滚切换与防自动缩放**：移动端在「行囊」页提供 `🎒背包与仓库 / 🛡穿戴与随从 / 🧿10×4护符匣` 三段切换，在「角色」页提供 `🌳双专精技能 / ◈属性与面板 / 🤖Gambit战术` 三段切换，在「征战详单」提供 `🛡先驱&随从 / 👹敌群抗性 / 📜掉落日志` 三段切换；输入框统一锁死 `16px` 字号彻底消除 iOS Safari 点击输入框强制放大页面的问题。
+
+4. **移动端舞台 DPR 省电限流、息屏跳帧与前后台原子护档（`stageBridge.ts` / `soundFx.ts` / `ceremonyAndStageUiController.ts`）**
+   * 移动端自动将 Canvas 物理渲染 DPR 上限钳制在 `1.75`（PC 维持 `2.5`），修正窄屏/横屏紧凑画布高度比例防纵向压扁，并在切后台/锁屏（`document.hidden` / `pagehide`）时暂停 GPU 渲染循环、立即触发 `flushToIdb` 原子落盘，切回前台或轻触屏幕时自动唤醒挂起的 `Web AudioContext` 并追算离线挂机收益。
+
 ## v80 — 全流程结构性缺陷审查修复与全八职业十六流派全期伤害/生存深度均衡校准
 
 1. **七项核心流程与系统结构性 Bug 修复（`chronicleKernel.ts` / `itemFactory.ts` / `bases.json` / `statsAndPierce.ts` / `buildSynergyEngine.ts` / `offlineMonteCarlo.ts` / `combatTickEngine.ts`）**

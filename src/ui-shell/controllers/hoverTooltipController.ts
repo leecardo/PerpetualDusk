@@ -632,6 +632,59 @@ export const HoradricHoverTooltip = {
   _activeKey: '',
   _lastX: 0,
   _lastY: 0,
+  _lastPointerType: 'mouse' as string,
+  _longPressTimer: null as any,
+  _suppressClickUntil: 0,
+  charmTouchInspectMode: false,
+
+  isTouchEnvironment(): boolean {
+    if (this._lastPointerType === 'touch') return true;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    }
+    return false;
+  },
+
+  openTouchDetailModal(html: string): void {
+    if (typeof document === 'undefined' || !html) return;
+    const modal = document.getElementById('mobileTouchTooltipModal');
+    const body = document.getElementById('mobileTouchTooltipBody');
+    if (!modal || !body) return;
+    body.innerHTML = html;
+    modal.classList.remove('hidden');
+  },
+
+  closeTouchDetailModal(): void {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('mobileTouchTooltipModal');
+    if (modal && !modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+    }
+  },
+
+  shouldInterceptCharmTap(e: Event): boolean {
+    if (Date.now() < this._suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+      return true;
+    }
+    if (!this.charmTouchInspectMode) return false;
+    const target = e.target as HTMLElement | null;
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest('.lock-charm-btn, .reroll-gc-btn, .salvage-charm-btn')) return false;
+    const charmEl = target.closest('[data-hover-charm]') as HTMLElement | null;
+    if (!charmEl) return false;
+    const ref = charmEl.getAttribute('data-hover-charm') || '';
+    if (!ref) return false;
+    const html = buildCharmTooltipHtml(ref);
+    if (html) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.openTouchDetailModal(html);
+      return true;
+    }
+    return false;
+  },
 
   getEl(): HTMLElement | null {
     if (typeof document === 'undefined') return null;
@@ -644,6 +697,7 @@ export const HoradricHoverTooltip = {
     if (el && !el.classList.contains('hidden')) {
       el.classList.add('hidden');
     }
+    this.closeTouchDetailModal();
   },
 
   positionAt(clientX: number, clientY: number): void {
@@ -747,11 +801,74 @@ export const HoradricHoverTooltip = {
     if (this._bound || typeof document === 'undefined') return;
     this._bound = true;
 
+    const clearLongPress = () => {
+      if (this._longPressTimer) {
+        clearTimeout(this._longPressTimer);
+        this._longPressTimer = null;
+      }
+    };
+
+    document.addEventListener('pointerdown', (e: PointerEvent) => {
+      this._lastPointerType = e.pointerType || 'mouse';
+      clearLongPress();
+      if (e.pointerType !== 'touch') return;
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('#mobileTouchTooltipModal')) return;
+      const pressHost = target.closest('[data-hover-charm], [data-ws-host], [data-ws-donor]') as HTMLElement | null;
+      if (pressHost) {
+        const desc = this.resolveTargetDescriptor(pressHost);
+        if (desc) {
+          this._longPressTimer = setTimeout(() => {
+            this._longPressTimer = null;
+            const html = desc.build();
+            if (html) {
+              this._suppressClickUntil = Date.now() + 800;
+              this.openTouchDetailModal(html);
+            }
+          }, 360);
+        }
+      }
+    }, { passive: true });
+
+    document.addEventListener('pointerup', clearLongPress, { passive: true });
+    document.addEventListener('pointercancel', clearLongPress, { passive: true });
+    document.addEventListener('pointermove', (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && this._longPressTimer) {
+        clearLongPress();
+      }
+    }, { passive: true });
+
+    // 移动端触屏点选图鉴/符文/宝珠/光柱时弹出底部详情抽屉（不影响任何升级/锻造子按钮）
+    document.addEventListener('click', (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('#btnCloseMobileTouchTooltip') || target.id === 'mobileTouchTooltipModal') {
+        this.closeTouchDetailModal();
+        return;
+      }
+      if (!this.isTouchEnvironment()) return;
+      if (target.closest('.up-rune-btn, .insp-act-btn, [data-salvage-jewel], [data-lock-jewel], [data-socket-jewel], [data-socket-rune]')) {
+        return;
+      }
+      const tapTipHost = target.closest('[data-grail-tip], [data-hover-rune], [data-hover-jewel], [data-beam-inspect]') as HTMLElement | null;
+      if (tapTipHost) {
+        const desc = this.resolveTargetDescriptor(tapTipHost);
+        if (desc) {
+          const html = desc.build();
+          if (html) this.openTouchDetailModal(html);
+        }
+      }
+    });
+
+    // PC 鼠标悬停原样秒出跟随浮窗；纯触屏事件跳过避免残留卡屏
     document.addEventListener('mouseover', (e: MouseEvent) => {
+      if (this.isTouchEnvironment()) return;
       this.showForEvent(e);
     });
 
     document.addEventListener('mousemove', (e: MouseEvent) => {
+      if (this.isTouchEnvironment()) return;
       if (!this._activeKey) return;
       const desc = this.resolveTargetDescriptor(e.target as HTMLElement | null);
       if (!desc) {
@@ -766,14 +883,16 @@ export const HoradricHoverTooltip = {
     });
 
     document.addEventListener('mousedown', () => {
-      if (this._activeKey) this.hide();
+      if (this._lastPointerType !== 'touch' && this._activeKey) this.hide();
     });
 
     document.addEventListener('scroll', () => {
-      if (this._activeKey) this.hide();
+      clearLongPress();
+      if (this._lastPointerType !== 'touch' && this._activeKey) this.hide();
     }, true);
 
-    document.addEventListener('keydown', () => {
+    document.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Escape') this.closeTouchDetailModal();
       if (this._activeKey) this.hide();
     });
   },

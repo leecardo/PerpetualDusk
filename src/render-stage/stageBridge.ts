@@ -1392,12 +1392,20 @@ export const RealStageBridge: any = {
   liveEnemyPositions: [],
   lastBrokenEnemyPos: null,
 
+  getEffectiveStageDpr(): number {
+    if (typeof window === 'undefined') return 1;
+    const isMobileOrTouch = window.innerWidth < 768 || (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    const maxDpr = isMobileOrTouch ? 1.75 : 2.5;
+    return Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
+  },
+
   resizeCanvas() {
     const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs || cvs.clientWidth === 0) return;
-    const dpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
-    const cssW = Math.max(320, Math.round(cvs.clientWidth));
-    const cssH = Math.max(220, Math.round(cvs.clientHeight || 272));
+    const dpr = this.getEffectiveStageDpr();
+    const cssW = Math.max(300, Math.round(cvs.clientWidth));
+    const minH = (typeof window !== 'undefined' && (window.innerWidth < 768 || window.innerHeight < 580)) ? 148 : 220;
+    const cssH = Math.max(minH, Math.round(cvs.clientHeight || 272));
     const physW = Math.round(cssW * dpr);
     const physH = Math.round(cssH * dpr);
     this.dpr = dpr;
@@ -1826,9 +1834,10 @@ export const RealStageBridge: any = {
       alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));
     }
 
+    if (typeof document !== 'undefined' && document.hidden) return;
     const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs) return;
-    const curDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
+    const curDpr = this.getEffectiveStageDpr();
     if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
       this.resizeCanvas();
     }

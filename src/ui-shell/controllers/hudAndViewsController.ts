@@ -203,7 +203,7 @@ export function renderBattleDynamic() {
       const btnsHtml = skOrder.map(([k, hk]) => {
         const skObj = kitNow.skills?.[k];
         if (!skObj) return '';
-        return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]" title="快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})">[${hk}] ${skObj.name}</button>`;
+        return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]" title="快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})"><span class="pd-kb-hint">[${hk}] </span>${skObj.name}</button>`;
       }).join('');
       tacStrip.innerHTML = `
         <div class="flex flex-wrap items-center gap-1">
@@ -1150,8 +1150,11 @@ export function renderSetInspectorBlock(item) {
 
 export function renderItemInspector() {
   const box = document.getElementById('itemInspectorBox');
+  const backdrop = document.getElementById('mobInvSheetBackdrop');
   const found = Game.selectedItemUid ? findItemAnywhere(Game.selectedItemUid) : null;
   if (!found) {
+    if (box) box.removeAttribute('data-mob-sheet-open');
+    if (backdrop) backdrop.classList.add('hidden');
     box.innerHTML = `<div class="my-auto text-xs text-stone-500">点击任意已穿戴或仓库内的装备，查看圣殿对称词缀检视卡片</div>`;
     return;
   }
@@ -1289,6 +1292,10 @@ export function renderItemInspector() {
     </div>
   ` : '';
   box.innerHTML = `
+    <div class="flex md:hidden items-center justify-between pb-2 mb-2 border-b border-[#3a2f22] sticky top-0 bg-[#0d0c0a]/95 z-10">
+      <span class="gothic-title text-xs font-bold text-amber-200">📜 圣物检视与快捷操作</span>
+      <button type="button" data-close-mob-inspector="1" class="px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 text-xs">✕ 收起</button>
+    </div>
     ${browseNavHtml}
     <div class="flex flex-col items-center">
       ${inspIconUri ? `<div class="w-14 h-14 mb-1.5 rounded-lg bg-black/80 border ${item.quality === 'unique' || item.activeRunewordId ? 'border-amber-500/80 shadow-[0_0_14px_rgba(217,119,6,0.28)]' : item.quality === 'set' ? 'border-emerald-500/80' : item.quality === 'crafted' ? 'border-orange-500/80' : 'border-stone-700'} flex items-center justify-center"><img src="${inspIconUri}" alt="" class="w-12 h-12 object-contain" style="${inspIsPixel ? 'image-rendering:pixelated;' : ''}" /></div>` : ''}

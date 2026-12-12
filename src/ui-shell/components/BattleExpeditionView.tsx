@@ -37,7 +37,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             <span id="stageTelemetry" className="hidden sm:inline text-[11px] mono-num text-[#8f7c5e] ml-0.5">60fps</span>
           </div>
         </div>
-        <canvas id="stageRenderCanvas" className="w-full h-64 sm:h-72 block"></canvas>
+        <canvas id="stageRenderCanvas" className="w-full h-48 sm:h-64 md:h-72 block"></canvas>
       </div>
       {/* 隐藏保留叙事打字机与主题徽标节点（供章节切换与脚本零报错驱动） */}
       <div id="narrativeStageBanner" className="hidden px-2.5 py-1 bg-[#14110e] border border-[#3a2e20] text-[11px] text-[#c7b79e] flex items-center justify-between gap-2">
@@ -106,8 +106,13 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
 
     {/* v52：战术帧动作详单、佣兵面板、怪物抗性词缀与战斗日志（纯文字哥特态自动展开作为主视窗；8-Bit/HD-2D 有动画默认收起） */}
     <div id="battleDetailsDrawer" className="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div id="mobBattleDetailSubTabBar" className="grid grid-cols-3 gap-1.5 md:hidden">
+        <button type="button" data-mob-bdet-tab="allies" className="ruin-btn-ember py-1.5 text-xs font-semibold">🛡 先驱&amp;随从</button>
+        <button type="button" data-mob-bdet-tab="enemies" className="ruin-btn py-1.5 text-xs font-semibold">👹 敌群抗性</button>
+        <button type="button" data-mob-bdet-tab="logs" className="ruin-btn py-1.5 text-xs font-semibold">📜 掉落日志</button>
+      </div>
       {/* 左：友方双核帧动作详单 */}
-      <div className="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+      <div data-mob-bdet-pane="allies" className="lg:col-span-5 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-800 pb-1.5">
             <span id="friendlyPanelHeaderTitle" className="gothic-title text-xs font-bold text-amber-200">先驱与随从帧级状态</span>
@@ -119,8 +124,8 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
       </div>
 
       {/* 右：怪物抗性词缀明细与战斗掉落日志 */}
-      <div className="lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
-        <div>
+      <div data-mob-bdet-right="1" className="lg:col-span-7 d2-card rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+        <div data-mob-bdet-pane="enemies" className="mob-pane-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-1.5 mb-2">
             <div>
               <h3 id="currentZoneTitle" className="gothic-title text-xs font-bold text-amber-200">当前区域</h3>
@@ -130,7 +135,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <div id="enemiesContainer" className="space-y-2"></div>
         </div>
 
-        <div className="pt-2 border-t border-stone-800">
+        <div data-mob-bdet-pane="logs" className="mob-pane-hidden pt-2 border-t border-stone-800">
           <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
             <span className="text-xs font-semibold text-stone-300">战斗与高价值掉落日志</span>
             <button id="btnClearLog" type="button" className="text-[11px] text-stone-400 hover:text-stone-200">清空日志</button>

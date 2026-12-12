@@ -68,8 +68,8 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
 
 {/* 环节 09：响应式移动端/桌面常驻底部单手战术底栏 (Thumb-Zone Quick Dock) */}
 <footer id="bottomTacticalDock" className="fixed bottom-0 inset-x-0 z-30 border-t border-stone-800 bg-stone-950/95 backdrop-blur px-2.5 py-1.5">
-  <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 overflow-x-auto text-xs mono-num">
-    <div className="flex items-center gap-1 shrink-0">
+  <div className="pd-dock-inner max-w-7xl mx-auto flex items-center justify-between gap-2 overflow-x-auto text-xs mono-num">
+    <div className="pd-dock-tabs flex items-center gap-1 shrink-0">
       <button type="button" data-dock-tab="battle" className="dock-tab-btn px-2.5 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold">征战</button>
       <button type="button" data-dock-tab="character" className="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">角色</button>
       <button type="button" data-dock-tab="inventory" className="dock-tab-btn px-2.5 py-1 rounded bg-stone-900 text-stone-300 border border-stone-800">行囊</button>
@@ -78,17 +78,17 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
       <button type="button" data-dock-tab="codex" className="dock-tab-btn px-2 py-1 rounded bg-stone-900 text-[#d6be8a] border border-stone-800" title="赫拉迪姆攻略圣典">📖</button>
     </div>
 
-    <div id="dockLiveVitals" className="flex items-center gap-1.5 text-[11px] text-stone-300 shrink-0">
+    <div id="dockLiveVitals" className="pd-dock-vitals flex items-center gap-1.5 text-[11px] text-stone-300 shrink-0">
       <span id="dockHeroWrap" title="当前出战角色"><span id="dockHeroLabel">先驱</span> <strong id="dockHeroHpPct" className="text-red-300">100%</strong></span>
       <span>·</span>
       <span id="dockMercWrap" title="当前契约随从"><span id="dockMercLabel">随从</span> <strong id="dockMercHpPct" className="text-emerald-300">100%</strong></span>
     </div>
 
-    <div className="flex items-center gap-1.5 shrink-0">
-      <button type="button" id="btnDockRejuv" className="ruin-btn px-2 py-1" title="快捷键 1：瞬饮大紫药水">大紫[1]</button>
-      <button type="button" id="btnDockFeedMerc" className="ruin-btn px-2 py-1" title="快捷键 4：给当前契约随从喂药">随从[4]</button>
-      <button type="button" id="btnDockExtract" className="ruin-btn px-2 py-1 text-[#a5c89e]" title="快捷键 E：路点/营地完美入库">入库[E]</button>
-      <button type="button" id="btnDockTp" className="ruin-btn px-2 py-1 text-[#b8c4d0]" title="快捷键 T：捏碎回城卷轴保底撤离">回城[T]</button>
+    <div className="pd-dock-actions flex items-center gap-1.5 shrink-0">
+      <button type="button" id="btnDockRejuv" className="ruin-btn px-2 py-1" title="快捷键 1：瞬饮大紫药水">大紫<span className="pd-kb-hint">[1]</span></button>
+      <button type="button" id="btnDockFeedMerc" className="ruin-btn px-2 py-1" title="快捷键 4：给当前契约随从喂药">随从<span className="pd-kb-hint">[4]</span></button>
+      <button type="button" id="btnDockExtract" className="ruin-btn px-2 py-1 text-[#a5c89e]" title="快捷键 E：路点/营地完美入库">入库<span className="pd-kb-hint">[E]</span></button>
+      <button type="button" id="btnDockTp" className="ruin-btn px-2 py-1 text-[#b8c4d0]" title="快捷键 T：捏碎回城卷轴保底撤离">回城<span className="pd-kb-hint">[T]</span></button>
       <button type="button" id="btnToggleTacticalDrawer" className="ruin-btn-ember px-2.5 py-1 font-semibold">战术抽屉 ▲</button>
     </div>
   </div>

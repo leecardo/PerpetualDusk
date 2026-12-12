@@ -11,8 +11,19 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
 {/* 浮动消息提示框（替代 alert） */}
 <div id="toastContainer" className="fixed bottom-16 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
-{/* v73：全局暗黑2悬浮装备/圣杯图鉴/护身符/宝珠/符文详情浮窗（pointer-events-none 视口自适应防遮挡） */}
+{/* v73：全局暗黑2悬浮装备/圣杯图鉴/护身符/宝珠/符文详情浮窗（PC 鼠标悬停专用，pointer-events-none 视口自适应防遮挡） */}
 <div id="horadricHoverTooltip" aria-hidden="true" className="hidden fixed z-[95] pointer-events-none d2-tooltip-box d2-hover-tooltip p-3 text-center text-xs"></div>
+
+{/* v81：移动端触屏专属底部详情抽屉（替代无悬停态的鼠标 Tooltip，PC 端不触发，零键鼠干扰） */}
+<div id="mobileTouchTooltipModal" className="hidden fixed inset-0 z-[96] bg-black/75 backdrop-blur-[2px] flex items-end justify-center">
+  <div id="mobileTouchTooltipCard" className="w-full max-w-lg d2-tooltip-box border-t-2 border-[#8c7046] rounded-t-2xl p-3.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] max-h-[80dvh] overflow-y-auto text-xs shadow-2xl">
+    <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-800 sticky top-0 bg-[#0d0c0a]/95 z-10">
+      <span className="gothic-title text-xs font-bold text-amber-200">📜 圣物与词缀详单</span>
+      <button id="btnCloseMobileTouchTooltip" type="button" className="px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 text-xs">✕ 收起</button>
+    </div>
+    <div id="mobileTouchTooltipBody" className="space-y-1.5 text-left"></div>
+  </div>
+</div>
 
 {/* v53：T0 圣杯神物出货全屏边缘流光层（pointer-events-none 绝不阻挡挂机点击，纯文字/8-Bit/HD-2D 全模式可见） */}
 <div id="t0RelicScreenEdgePulse" aria-hidden="true" className="hidden fixed inset-0 z-[55] pointer-events-none"></div>

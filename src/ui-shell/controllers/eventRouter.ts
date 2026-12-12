@@ -149,6 +149,53 @@ export function bindAllEvents() {
     });
   }
 
+  // v81 移动端专属分段子页签路由（仅控制 .mob-pane-hidden，PC >=768px 完全不受影响）
+  const bindMobileSegmentedBar = (
+    barId: string,
+    btnAttr: string,
+    paneAttr: string,
+    onAfterSwitch?: (tabKey: string) => void
+  ) => {
+    const barEl = document.getElementById(barId);
+    if (!barEl) return;
+    barEl.addEventListener('click', ev => {
+      const tBtn = (ev.target as HTMLElement).closest(`[${btnAttr}]`) as HTMLElement | null;
+      if (!tBtn) return;
+      const chosen = tBtn.getAttribute(btnAttr) || '';
+      barEl.querySelectorAll(`[${btnAttr}]`).forEach(b => {
+        const isAct = b.getAttribute(btnAttr) === chosen;
+        b.className = isAct ? 'ruin-btn-ember py-2 text-xs font-semibold' : 'ruin-btn py-2 text-xs font-semibold';
+      });
+      document.querySelectorAll(`[${paneAttr}]`).forEach(p => {
+        p.classList.toggle('mob-pane-hidden', p.getAttribute(paneAttr) !== chosen);
+      });
+      if (onAfterSwitch) onAfterSwitch(chosen);
+    });
+  };
+  bindMobileSegmentedBar('mobInvSubTabBar', 'data-mob-inv-tab', 'data-mob-inv-pane', () => {
+    document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
+    document.getElementById('mobInvSheetBackdrop')?.classList.add('hidden');
+  });
+  bindMobileSegmentedBar('mobCharSubTabBar', 'data-mob-char-tab', 'data-mob-char-pane');
+  bindMobileSegmentedBar('mobBattleDetailSubTabBar', 'data-mob-bdet-tab', 'data-mob-bdet-pane', (chosen) => {
+    const rightCol = document.querySelector('[data-mob-bdet-right]');
+    if (rightCol) rightCol.classList.toggle('mob-bdet-right-hidden', chosen === 'allies');
+  });
+  document.querySelector('[data-mob-bdet-right]')?.classList.add('mob-bdet-right-hidden');
+
+  const btnMobCharmInsp = document.getElementById('btnToggleMobCharmInspect');
+  if (btnMobCharmInsp) {
+    btnMobCharmInsp.addEventListener('click', () => {
+      HoradricHoverTooltip.charmTouchInspectMode = !HoradricHoverTooltip.charmTouchInspectMode;
+      const on = HoradricHoverTooltip.charmTouchInspectMode;
+      btnMobCharmInsp.textContent = on ? '🔍 点检:开' : '🔍 点检:关';
+      btnMobCharmInsp.className = on
+        ? 'md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-400 bg-sky-950 text-sky-100'
+        : 'md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-600/60 bg-stone-900 text-sky-200';
+      showToast(on ? '已开启护符点检模式：轻点任意护身符可查看完整词缀而不触发装卸' : '已返回护符装卸模式：轻点护身符直接摆入或卸下', 'info');
+    });
+  }
+
   document.getElementById('btnCycleRenderTier').addEventListener('click', () => StageBridge.cycleTier());
   window.addEventListener('resize', () => StageBridge.resizeCanvas());
   document.getElementById('btnToggleAudio').addEventListener('click', e => {
@@ -345,6 +392,13 @@ export function bindAllEvents() {
       renderInventoryView();
       return;
     }
+    if ((e.target as HTMLElement).closest('[data-close-mob-inspector]') || (e.target as HTMLElement).id === 'mobInvSheetBackdrop') {
+      const inspBox = document.getElementById('itemInspectorBox');
+      const bd = document.getElementById('mobInvSheetBackdrop');
+      if (inspBox) inspBox.removeAttribute('data-mob-sheet-open');
+      if (bd) bd.classList.add('hidden');
+      return;
+    }
     const selBtn = (e.target as HTMLElement).closest('.item-select-btn');
     if (selBtn) {
       const id = selBtn.getAttribute('data-select-uid');
@@ -352,6 +406,12 @@ export function bindAllEvents() {
         const fObj = findItemAnywhere(id);
         if (fObj && fObj.item._isNewLoot) delete fObj.item._isNewLoot;
         Game.selectedItemUid = id;
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+          const inspBox = document.getElementById('itemInspectorBox');
+          const bd = document.getElementById('mobInvSheetBackdrop');
+          if (inspBox) inspBox.setAttribute('data-mob-sheet-open', '1');
+          if (bd) bd.classList.remove('hidden');
+        }
         renderInventoryView();
       }
       return;
@@ -519,6 +579,10 @@ export function bindAllEvents() {
         if (slot === 'weapon') reconcileIncompatibleOffhand('weapon');
         syncLiveVitalsToAggregatedCaps();
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+          document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
+          document.getElementById('mobInvSheetBackdrop')?.classList.add('hidden');
+        }
         showToast(`已装备【${item.displayName}】至${slot.startsWith('merc_') ? getActiveMercSpec().shortTab : '主角'}槽位，25fps 档位已重算`, 'gold');
         renderAll();
       } else if (act === 'toggle_lockbox' && loc === 'bag') {

@@ -36,9 +36,16 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
       </div>
     </div>
 
+    {/* v81 移动端专属角色页分段切换条（PC >=768px 完全隐藏） */}
+    <div id="mobCharSubTabBar" className="grid grid-cols-3 gap-1.5 md:hidden">
+      <button type="button" data-mob-char-tab="skills" className="ruin-btn-ember py-2 text-xs font-semibold">🌳 双专精技能</button>
+      <button type="button" data-mob-char-tab="stats" className="ruin-btn py-2 text-xs font-semibold">◈ 属性与面板</button>
+      <button type="button" data-mob-char-tab="gambit" className="ruin-btn py-2 text-xs font-semibold">🤖 Gambit 战术</button>
+    </div>
+
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* 左：升级经验进度卡 + 战力档位晋升横幅 + 8-Bit 英雄全身神龛 + 四维属性基石 + 实时断点阶梯仪表盘 */}
-      <div className="lg:col-span-5 space-y-3">
+      <div data-mob-char-pane="stats" className="mob-pane-hidden lg:col-span-5 space-y-3">
         <div id="charSheetXpProgressCard" className="d2-card p-3.5 border border-amber-600/55 bg-gradient-to-r from-[#1a140c] via-[#13100c] to-[#17130d] text-xs mono-num space-y-2"></div>
         <div id="charBreakpointAscensionBanner" className="d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num"></div>
 
@@ -86,7 +93,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
       </div>
 
       {/* 右：主专精树 + 副专精支援树 */}
-      <div className="lg:col-span-7 space-y-3">
+      <div data-mob-char-pane="skills" className="lg:col-span-7 space-y-3">
         <div className="d2-card p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5">
             <span id="priTreeHeaderTitle" className="gothic-title text-sm font-bold text-[#e6d3ad]" title="装备 +所有技能 可突破 Lv.20；仅亲手投入的基础点数触发协同增伤">主专精技能树 (上限 Lv.20)</span>
@@ -112,7 +119,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
     </div>
 
     {/* 角色底部：Gambit 自动战斗 AI 预设条 + 按需展开规则微调抽屉 */}
-    <div className="d2-card p-3.5 space-y-2.5">
+    <div data-mob-char-pane="gambit" className="mob-pane-hidden d2-card p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="gothic-title text-sm font-bold text-amber-200" title="按从上至下优先级每帧(40ms)自动判定喝药、牵引随从、诅咒削血与主攻施放">Gambit 自动战术 AI</span>

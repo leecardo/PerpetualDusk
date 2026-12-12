@@ -1,3 +1,4 @@
+import { HoradricHoverTooltip } from './hoverTooltipController';
 /**
  * UI Shell Extensions for Progressive Milestones, T0 Grail/Forge Ceremonies,
  * Stage 6/7/8/9 Workshop & Offline Modals, and Chronicle Roster UI (`ceremonyAndStageUiController.ts`).
@@ -1462,12 +1463,14 @@ export function attachStageAndChronicleUiExtensions(): void {
       renderAll();
     });
 
-    // 10x4 护身符网格点击卸下 / 备用匣放入 / 方块盒开关 / 鉴定新符
+    // 10x4 护身符网格点击卸下 / 备用匣放入 / 方块盒开关 / 鉴定新符（兼容移动端长按/点检词缀防误卸）
     document.getElementById('charmGrid10x4').addEventListener('click', e => {
+      if (HoradricHoverTooltip.shouldInterceptCharmTap(e)) return;
       const btn = (e.target as HTMLElement).closest('.charm-cell-btn');
       if (btn) this.unequipCharmToReserve(btn.getAttribute('data-unequip-charm'));
     });
     document.getElementById('charmReserveList').addEventListener('click', e => {
+      if (HoradricHoverTooltip.shouldInterceptCharmTap(e)) return;
       const lockBtn = (e.target as HTMLElement).closest('.lock-charm-btn');
       if (lockBtn) {
         const targetUid = lockBtn.getAttribute('data-lock-charm');
@@ -2012,19 +2015,32 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     });
 
-    // 监听浏览器标签页后台隐藏与唤醒时间戳，补充 visibilitychange 精确唤醒追帧
+    // 监听浏览器/移动端 WebView 前后台切换与锁屏：切后台立即原子落盘防杀进程丢档，回前台自动恢复音频并追算离线挂机收益
     let hiddenAtMs = null;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         hiddenAtMs = Date.now();
-      } else if (hiddenAtMs !== null) {
-        const awaySec = Math.round((Date.now() - hiddenAtMs) / 1000);
-        hiddenAtMs = null;
-        this.lastPulseMs = performance.now();
-        if (!Game.paused && awaySec >= 5) {
-          this.catchUpCount += 1;
-          this.executeParallelMonteCarlo(awaySec, true, false);
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.flushToIdb(true);
         }
+      } else {
+        if (typeof SoundFx !== 'undefined' && SoundFx.enabled && SoundFx.ctx && SoundFx.ctx.state === 'suspended') {
+          SoundFx.ctx.resume().catch(() => {});
+        }
+        if (hiddenAtMs !== null) {
+          const awaySec = Math.round((Date.now() - hiddenAtMs) / 1000);
+          hiddenAtMs = null;
+          this.lastPulseMs = performance.now();
+          if (!Game.paused && awaySec >= 5) {
+            this.catchUpCount += 1;
+            this.executeParallelMonteCarlo(awaySec, true, false);
+          }
+        }
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        ChronicleRuntime.flushToIdb(true);
       }
     });
   }
