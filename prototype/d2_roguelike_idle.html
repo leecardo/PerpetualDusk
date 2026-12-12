@@ -22538,6 +22538,9 @@ html[data-ui-font-scale=standard] {
     }
   };
   function spawnWaveForCurrentNode(customPhantom = null) {
+    if (typeof ChronicleRuntime !== "undefined") {
+      ChronicleRuntime.corpsesOnStage = 0;
+    }
     const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
     if (customPhantom) {
       Game.combat.enemies = [customPhantom];
@@ -33591,13 +33594,6 @@ html[data-ui-font-scale=standard] {
       const sl = this.getActiveSlot();
       const is8Bit = mode === "fc_8bit";
       const c = Game.combat;
-      for (let i = 0; i < Math.min(6, this.corpsesOnStage); i++) {
-        const cp = RealStageBridge.projectStagePoint(w, h2, 7.1 + i * 0.58, (i + 1) % 3, is8Bit);
-        if (!RealStageBridge.drawSummonPropSprite(ctx, "sum_corpse_pile", cp.sx, cp.sy + 3, { is8Bit, height: is8Bit ? 26 : 32, alpha: 0.94 })) {
-          ctx.fillStyle = "#d6d3d1";
-          ctx.fillRect(cp.sx - 5, cp.sy - 2, 10, 4);
-        }
-      }
       if (RealStageBridge.horkBeamFrames > 0) {
         const hp = RealStageBridge.projectStagePoint(w, h2, 7.55, 1, is8Bit);
         const alpha = RealStageBridge.horkBeamFrames / 24 * 0.72;
@@ -33656,24 +33652,6 @@ html[data-ui-font-scale=standard] {
           ctx.fill();
           ctx.restore();
         }
-        const eqW = Game.equipped && Game.equipped.weapon;
-        if (eqW && eqW.corrupted && !String(eqW.displayName || "").startsWith("\u5D29\u574F\u4E4B ")) {
-          ctx.save();
-          ctx.fillStyle = "rgba(244, 63, 94, 0.80)";
-          const wx = heroAnchorX + 14 + Math.round(Math.sin(RealStageBridge.frameSeq * 0.22) * 3);
-          const wy = heroAnchorY - (is8Bit ? 24 : 38) + Math.round(Math.cos(RealStageBridge.frameSeq * 0.19) * 3);
-          ctx.fillRect(wx, wy, 3, 3);
-          ctx.restore();
-        }
-        const eqMW = Game.equipped && Game.equipped.merc_weapon;
-        if (mercAliveOv && eqMW && eqMW.corrupted && !String(eqMW.displayName || "").startsWith("\u5D29\u574F\u4E4B ")) {
-          ctx.save();
-          ctx.fillStyle = "rgba(244, 63, 94, 0.78)";
-          const mwx = mercLivePt.sx + 13 + Math.round(Math.cos(RealStageBridge.frameSeq * 0.21) * 3);
-          const mwy = mercLivePt.sy - (is8Bit ? 23 : 36) + Math.round(Math.sin(RealStageBridge.frameSeq * 0.18) * 3);
-          ctx.fillRect(mwx, mwy, 3, 3);
-          ctx.restore();
-        }
       }
       const heroChestOff = is8Bit ? 28 : 44;
       const enemyPackLead = RealStageBridge.liveEnemyPositions && RealStageBridge.liveEnemyPositions.length > 0 ? RealStageBridge.liveEnemyPositions[0] : { x: 7.6, lane: 1 };
@@ -33693,26 +33671,6 @@ html[data-ui-font-scale=standard] {
             is8Bit,
             size: is8Bit ? 48 : 64,
             alpha: 0.46,
-            additive: true
-          });
-        }
-        if ((c.consecrationTicks || 0) > 0) {
-          RealStageBridge.drawVfxSprite(ctx, "vfx_holy_consecration", enemyCenterPt.sx, enemyCenterPt.sy + 2, {
-            is8Bit,
-            size: is8Bit ? 68 : 94,
-            squashY: 0.42,
-            alpha: 0.42 + Math.sin(RealStageBridge.frameSeq * 0.12) * 0.06,
-            additive: true
-          });
-        }
-        if ((c.timeDilationTicks || 0) > 0) {
-          RealStageBridge.drawVfxSprite(ctx, "vfx_arcane_singularity", enemyCenterPt.sx, enemyCenterPt.sy - 2, {
-            is8Bit,
-            size: is8Bit ? 68 : 92,
-            rot: -RealStageBridge.frameSeq * 0.05,
-            squashY: 0.44,
-            filter: is8Bit ? "" : "hue-rotate(-55deg) brightness(1.15)",
-            alpha: 0.42,
             additive: true
           });
         }
@@ -33781,8 +33739,6 @@ html[data-ui-font-scale=standard] {
               const hy = Math.round(heroAnchorY - heroChestOff + Math.sin(ang) * (is8Bit ? 13 : 17));
               RealStageBridge.drawVfxSprite(ctx, "vfx_blessed_hammer", hx, hy, { is8Bit, size: is8Bit ? 20 : 26, rot: ang * 2, alpha: 0.8, additive: true });
             }
-          } else {
-            RealStageBridge.drawVfxSprite(ctx, "vfx_holy_consecration", heroAnchorX, heroAnchorY + 2, { is8Bit, size: is8Bit ? 48 : 66, squashY: 0.38, alpha: 0.48, additive: true });
           }
         } else if (sKey === "shadow_assassin" && sDoc === "A" && RealStageBridge.frameSeq % 18 < 6 && RealStageBridge.liveEnemyPositions?.length > 0) {
           const tgt = RealStageBridge.liveEnemyPositions[0];
@@ -33806,16 +33762,13 @@ html[data-ui-font-scale=standard] {
           const ry = 19 + i * 6;
           const hx = Math.round(cx + Math.cos(ang) * rx);
           const hy = Math.round(cy + Math.sin(ang) * ry);
-          if (!RealStageBridge.drawVfxSprite(ctx, "vfx_blessed_hammer", hx, hy, {
+          RealStageBridge.drawVfxSprite(ctx, "vfx_blessed_hammer", hx, hy, {
             is8Bit,
             size: is8Bit ? 28 : 36,
             rot: ang + RealStageBridge.frameSeq * 0.24,
             alpha: 0.94,
             additive: true
-          })) {
-            ctx.fillStyle = "#fde047";
-            ctx.fillRect(hx - 4, hy - 3, 9, 5);
-          }
+          });
         }
       }
       if (sl?.primaryMastery === "shadow_assassin") {
@@ -34119,15 +34072,6 @@ html[data-ui-font-scale=standard] {
           ctx.stroke();
         }
       }
-      if (u.phase === "hit_stun") {
-        ctx.fillStyle = "rgba(226, 232, 240, 0.82)";
-        for (let s = 0; s < 4; s++) {
-          const ang = this.frameSeq * 0.3 + s * 1.57;
-          const sx = cx + Math.cos(ang) * (12 + s * 4) * sc;
-          const sy = footY - drawH * 0.55 + Math.sin(ang) * (10 + s * 3) * sc;
-          ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
-        }
-      }
       ctx.restore();
     },
     // v39：五幕专属冷峻邪典建筑前景视差与环境微细节层（HD-2D 矢量明暗剪影 + FC 8-Bit 整数像素阶梯块）
@@ -34259,12 +34203,6 @@ html[data-ui-font-scale=standard] {
         ctx.beginPath();
         ctx.arc(cx + swing, 35, 3.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "rgba(218, 202, 170, 0.19)";
-        for (let i = 0; i < 16; i++) {
-          const dx = (i * 79 + t * 0.55) % (w - 24) + 12;
-          const dy = (i * 43 + t * 0.42) % (h2 - 28) + 12;
-          ctx.fillRect(dx, dy, 1.6, 1.6);
-        }
       } else if (actNum === 3) {
         ctx.strokeStyle = "rgba(9, 12, 10, 0.76)";
         ctx.lineWidth = 2;
@@ -34302,12 +34240,6 @@ html[data-ui-font-scale=standard] {
         sg.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = sg;
         ctx.fillRect(w * 0.2, h2 * 0.66, w * 0.6, h2 * 0.34);
-        ctx.fillStyle = "rgba(238, 108, 54, 0.36)";
-        for (let i = 0; i < 14; i++) {
-          const ex = (i * 71 + t * 0.9) % (w - 30) + 15;
-          const ey = h2 - 8 - (i * 39 + t * 1.25) % Math.max(45, h2 - 18);
-          ctx.fillRect(ex, ey, 1.8, 1.8);
-        }
       } else {
         const crys = 0.13 + Math.sin(t * 0.05) * 0.04;
         for (const cx0 of [0, w]) {
@@ -35358,95 +35290,29 @@ html[data-ui-font-scale=standard] {
           }
         }
       }
-      const hasEnemyAlive = Boolean(c && Array.isArray(c.enemies) && c.enemies.some((e) => e && e.hp > 0));
-      if (hasEnemyAlive) {
-        const enemyZonePt = projPt(7.6, 1);
-        if ((c.dualAoeZoneTicks || 0) > 0) {
-          const zk = c.dualAoeZoneKind || "druid_fissure";
-          const zCol = zk === "sorc_pyre" ? "rgba(251, 146, 60, 0.90)" : zk === "necro_miasma" ? "rgba(163, 230, 53, 0.86)" : zk === "arc_collapse" ? "rgba(251, 146, 60, 0.90)" : "rgba(251, 113, 36, 0.94)";
-          paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 3, 52 + Math.sin(fSeq * 0.18) * 4, 14.5, zCol, 2.2, [9, 4], 0.64);
-          paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 3, 31 + Math.cos(fSeq * 0.22) * 3, 8.8, zCol, 1.5, null, 0.52);
-          const fissureCoords = [[7.15, 0], [7.65, 1], [8.15, 2]];
-          if (zk === "druid_fissure") {
-            if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 96, 251, 113, 36, 0.95);
-            fissureCoords.forEach(([fx, fl], idx) => {
-              const fp = projPt(fx, fl);
-              const plumeH = (is8Bit ? 18 : 28) + Math.sin(fSeq * 0.32 + idx * 2.1) * (is8Bit ? 6 : 11);
-              for (const tCtx of [sCtx, eCtx]) {
-                if (!tCtx) continue;
-                const isHdr = tCtx === eCtx;
-                tCtx.save();
-                tCtx.fillStyle = isHdr ? "rgba(251, 146, 60, 0.46)" : "rgba(239, 68, 68, 0.72)";
-                tCtx.beginPath();
-                tCtx.ellipse(fp.sx, fp.sy + 2, is8Bit ? 10 : 14, is8Bit ? 3.5 : 4.8, 0, 0, Math.PI * 2);
-                tCtx.fill();
-                tCtx.strokeStyle = isHdr ? "rgba(254, 215, 170, 0.68)" : "rgba(253, 186, 116, 0.92)";
-                tCtx.lineWidth = isHdr ? 5.2 : 2.8;
-                tCtx.lineCap = "round";
-                tCtx.beginPath();
-                tCtx.moveTo(fp.sx, fp.sy + 1);
-                tCtx.lineTo(fp.sx + Math.sin(fSeq * 0.25 + idx) * 4, fp.sy - plumeH);
-                tCtx.stroke();
-                tCtx.restore();
-              }
-              const fallPhase = (fSeq * 0.09 + idx * 0.37) % 1;
-              const mx = fp.sx - (1 - fallPhase) * 34;
-              const my = fp.sy - 2 - (1 - fallPhase) * (is8Bit ? 52 : 76);
-              for (const tCtx of [sCtx, eCtx]) {
-                if (!tCtx) continue;
-                tCtx.save();
-                tCtx.strokeStyle = tCtx === eCtx ? "rgba(251, 146, 60, 0.58)" : "rgba(254, 240, 138, 0.88)";
-                tCtx.lineWidth = tCtx === eCtx ? 4.4 : 2.2;
-                tCtx.lineCap = "round";
-                tCtx.beginPath();
-                tCtx.moveTo(mx - 10, my - 16);
-                tCtx.lineTo(mx, my);
-                tCtx.stroke();
-                tCtx.restore();
-              }
-            });
-          } else if (zk === "sorc_pyre") {
-            if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 6, 88, 251, 146, 60, 0.88);
-            fissureCoords.forEach(([fx, fl], idx) => {
-              const fp = projPt(fx, fl);
-              const fh = (is8Bit ? 14 : 22) + Math.cos(fSeq * 0.3 + idx * 1.7) * 7;
-              for (const tCtx of [sCtx, eCtx]) {
-                if (!tCtx) continue;
-                tCtx.save();
-                tCtx.strokeStyle = tCtx === eCtx ? "rgba(251, 146, 60, 0.52)" : "rgba(253, 224, 71, 0.86)";
-                tCtx.lineWidth = tCtx === eCtx ? 4.5 : 2.4;
-                tCtx.lineCap = "round";
-                tCtx.beginPath();
-                tCtx.moveTo(fp.sx - 4, fp.sy + 1);
-                tCtx.lineTo(fp.sx + Math.sin(fSeq * 0.28 + idx) * 5, fp.sy - fh);
-                tCtx.stroke();
-                tCtx.restore();
-              }
-            });
-          } else if (zk === "necro_miasma") {
-            fissureCoords.forEach(([fx, fl], idx) => {
-              const fp = projPt(fx, fl);
-              const spikeH = (is8Bit ? 15 : 23) + Math.sin(fSeq * 0.22 + idx) * 4;
-              for (const tCtx of [sCtx, eCtx]) {
-                if (!tCtx) continue;
-                tCtx.save();
-                tCtx.strokeStyle = tCtx === eCtx ? "rgba(163, 230, 53, 0.45)" : "rgba(226, 232, 240, 0.88)";
-                tCtx.lineWidth = tCtx === eCtx ? 3.8 : 2.1;
-                tCtx.beginPath();
-                tCtx.moveTo(fp.sx - 5, fp.sy + 2);
-                tCtx.lineTo(fp.sx - 2, fp.sy - spikeH);
-                tCtx.moveTo(fp.sx + 5, fp.sy + 2);
-                tCtx.lineTo(fp.sx + 3, fp.sy - spikeH * 0.85);
-                tCtx.stroke();
-                tCtx.restore();
-              }
-            });
-          } else if (zk === "arc_collapse") {
-            if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 92, 249, 115, 22, 0.92);
-          }
+      const corpseCnt = Number(ChronicleRuntime.corpsesOnStage || 0);
+      const usesCorpses = Boolean(
+        sl?.primaryMastery === "necrotic_artifice" || sl?.primaryMastery === "zealot_penitent" || sl?.primaryMastery === "shadow_assassin" && liveKit?.doctrine !== "B" || heroSt.sec_manifested && (sl?.secondaryMastery === "necrotic_artifice" && heroSt.sec_doctrine === "B" || sl?.secondaryMastery === "zealot_penitent" && heroSt.sec_doctrine === "A")
+      );
+      if (sCtx && usesCorpses && corpseCnt > 0) {
+        const shownCorpses = Math.min(2, corpseCnt);
+        for (let ci = 0; ci < shownCorpses; ci++) {
+          const cp = projPt(7.45 + ci * 0.85, ci === 0 ? 2 : 0);
+          this.drawSummonPropSprite(sCtx, "sum_corpse_pile", cp.sx, cp.sy + 2, {
+            is8Bit,
+            height: is8Bit ? 18 : 22,
+            alpha: 0.54
+          });
         }
-        if ((c.arrowRainTicks || 0) > 0 && sl?.primaryMastery === "valkyrie_ranger" && liveKit?.doctrine === "B") {
-          paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 2, 44 + fSeq % 6, 12.5, "rgba(125, 211, 252, 0.82)", 1.8, [5, 4], 0.6);
+      }
+      const hasEnemyAlive = Boolean(c && Array.isArray(c.enemies) && c.enemies.some((e) => e && e.hp > 0));
+      if (hasEnemyAlive && !is8Bit && (c.dualAoeZoneTicks || 0) > 0) {
+        const enemyZonePt = projPt(7.6, 1);
+        const zk = c.dualAoeZoneKind || "druid_fissure";
+        if (zk === "necro_miasma") {
+          this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 6, 82, 132, 204, 52, 0.65);
+        } else {
+          this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 6, 86, 249, 115, 22, 0.72);
         }
       }
     },
@@ -35514,17 +35380,6 @@ html[data-ui-font-scale=standard] {
           if (u.team !== "ally") ctx.scale(-1, 1);
           const halfW8 = Math.round(drawW / 2);
           ctx.drawImage(sp.img, -halfW8 + wholeStepX, -drawH + wholeStepY, drawW, drawH);
-          if (u.phase === "active" && !u.isTurret) {
-            if (isMeleeU) {
-              ctx.fillStyle = u.team === "ally" ? "#e2e8f0" : "#f87171";
-              ctx.fillRect(halfW8 - 2, -Math.round(drawH * 0.72), 4, 3);
-              ctx.fillRect(halfW8 + 2, -Math.round(drawH * 0.6), 4, 4);
-              ctx.fillRect(halfW8, -Math.round(drawH * 0.44), 3, 3);
-            } else {
-              ctx.fillStyle = u.team === "ally" ? "#fde68a" : "#d8b4fe";
-              ctx.fillRect(halfW8 + 1, -Math.round(drawH * 0.65), 3, 3);
-            }
-          }
           ctx.restore();
           if (!u.hideOverheadBars) this.drawOverheadStatusPlate(ctx, u, cx, footY - drawH + 2, 1, true);
         } else {
@@ -36205,14 +36060,6 @@ html[data-ui-font-scale=standard] {
           ctx.stroke();
         }
       }
-      if (u.dotColor) {
-        ctx.fillStyle = u.dotColor;
-        for (let p = 0; p < 3; p++) {
-          const px = Math.round(cx - 10 + p * 10 + Math.sin(this.frameSeq * 0.2 + p) * 3);
-          const py = Math.round(unitTopY + 14 + (this.frameSeq + p * 7) % 14);
-          ctx.fillRect(px, py, is8Bit ? 3 : 2.5, is8Bit ? 3 : 2.5);
-        }
-      }
       ctx.restore();
     },
     enemyProjectiles: [],
@@ -36345,28 +36192,19 @@ html[data-ui-font-scale=standard] {
             additive: true
           }, 0.24);
         } else if (mKey === "zealot_penitent") {
-          drawSkillSprite("vfx_holy_consecration", hAnc.sx, hAnc.footY, {
+          drawSkillSprite("vfx_whirlwind_warcry", hAnc.sx, hAnc.chestY, {
             is8Bit,
-            size: Math.round((is8Bit ? 52 : 72) * (0.78 + travelT * 0.42)),
-            squashY: 0.48,
-            alpha: 0.92,
+            size: Math.round((is8Bit ? 46 : 62) * (0.82 + travelT * 0.28)),
+            alpha: 0.84,
             additive: true
-          }, 0.36);
+          }, 0.28);
         } else if (mKey === "holy_crusader") {
           drawSkillSprite("vfx_holy_consecration", hAnc.sx, hAnc.chestY, {
             is8Bit,
-            size: is8Bit ? 46 : 60,
-            alpha: 0.88,
+            size: is8Bit ? 44 : 58,
+            alpha: 0.84,
             additive: true
-          }, 0.28);
-          drawSkillSprite("vfx_holy_consecration", t0Anc.sx, t0Anc.footY, {
-            is8Bit,
-            size: is8Bit ? 52 : 70,
-            squashY: 0.42,
-            filter: is8Bit ? "" : "hue-rotate(78deg)",
-            alpha: 0.78,
-            additive: true
-          }, 0.26);
+          }, 0.24);
         } else if (mKey === "shadow_assassin") {
           if (doc === "B") {
             drawSkillSprite("vfx_static_storm_shield", hAnc.sx, hAnc.chestY, {
@@ -36809,13 +36647,12 @@ html[data-ui-font-scale=standard] {
         }
       } else if (mKey === "holy_crusader") {
         if (sk === "static_field") {
-          drawSkillSprite("vfx_holy_consecration", t0Anc.sx, t0Anc.footY, {
+          drawSkillSprite("vfx_fist_of_heavens", t0Anc.sx, t0Anc.chestY, {
             is8Bit,
-            size: is8Bit ? 60 : 82,
-            squashY: 0.45,
-            alpha: 0.92,
+            size: is8Bit ? 48 : 64,
+            alpha: 0.78,
             additive: true
-          }, 0.34);
+          }, 0.14);
         } else if (sk === "light_bolt") {
           const skyY = Math.round(t0Anc.headTopY - (1 - travelT) * 28 + travelT * (t0Anc.chestY - t0Anc.headTopY));
           drawSkillSprite("vfx_fist_of_heavens", t0Anc.sx, skyY, {
@@ -37006,21 +36843,6 @@ html[data-ui-font-scale=standard] {
         const p = projPt(b.x, b.lane);
         const colW = Math.round((is8Bit ? b.isT0 ? 20 : 12 : b.isT0 ? 32 : 18) * p.sc);
         ctx.globalAlpha = fade;
-        ctx.strokeStyle = b.main;
-        ctx.lineWidth = b.isT0 ? 2.4 : 1.8;
-        ctx.beginPath();
-        ctx.ellipse(p.sx, p.sy + 2, ((b.isT0 ? 24 : 16) + Math.sin(this.frameSeq * 0.15 + idx) * 3) * p.sc, (b.isT0 ? 8.2 : 5.5) * p.sc, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        if (b.isT0) {
-          ctx.save();
-          ctx.strokeStyle = b.core;
-          ctx.lineWidth = 1.2;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.ellipse(p.sx, p.sy + 2, (32 + Math.cos(this.frameSeq * 0.12 + idx) * 3.5) * p.sc, 10.5 * p.sc, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
         const grad = ctx.createLinearGradient(0, p.sy, 0, 4);
         grad.addColorStop(0, b.glow);
         grad.addColorStop(0.6, b.isT0 ? b.glow : "rgba(212,175,55,0.12)");
@@ -37028,18 +36850,9 @@ html[data-ui-font-scale=standard] {
         ctx.fillStyle = grad;
         ctx.fillRect(p.sx - Math.floor(colW / 2), 4, colW, p.sy - 2);
         ctx.fillStyle = b.core;
-        ctx.globalAlpha = fade * (b.isT0 ? 0.95 : 0.85);
-        const coreW = b.isT0 ? 4 : 2;
+        ctx.globalAlpha = fade * (b.isT0 ? 0.92 : 0.82);
+        const coreW = b.isT0 ? 3 : 2;
         ctx.fillRect(p.sx - Math.floor(coreW / 2), 6, coreW, p.sy - 4);
-        if (b.isT0) {
-          for (let sp = 0; sp < 5; sp++) {
-            const prog = (this.frameSeq * 0.018 + sp * 0.2 + idx * 0.13) % 1;
-            const sySp = p.sy - prog * (p.sy - 16);
-            const sxSp = p.sx + Math.sin(prog * Math.PI * 4 + this.frameSeq * 0.08 + sp) * (colW * 0.42);
-            ctx.globalAlpha = fade * (1 - prog) * 0.9;
-            ctx.fillRect(Math.round(sxSp) - 1, Math.round(sySp) - 1, 3, 3);
-          }
-        }
         if (!is8Bit) {
           ctx.globalAlpha = fade * 0.9;
           ctx.textAlign = "left";
@@ -37339,16 +37152,8 @@ html[data-ui-font-scale=standard] {
         }
       }
     },
-    // v75 取消人物脚下与技能落点的彩色几何法阵圆圈，仅保留柔和垂直受光雾气
-    drawHdrBoostRunicCircle(_sCtx, eCtx, cx, footY, rawRadius, rgbStr = "240,192,96", intensity = 1) {
-      const radius = Math.max(2, Number(rawRadius) || 2);
-      if (eCtx) {
-        const g2 = eCtx.createLinearGradient(cx, footY, cx, footY - radius * 1.25);
-        g2.addColorStop(0, `rgba(${rgbStr}, ${Math.min(0.32, 0.24 * intensity)})`);
-        g2.addColorStop(1, "rgba(0,0,0,0)");
-        eCtx.fillStyle = g2;
-        eCtx.fillRect(cx - radius * 0.55, footY - radius * 1.25, radius * 1.1, radius * 1.25);
-      }
+    // v76 彻底禁用地面/空中法阵矩形辉光块与几何圆圈，保持画面纯净
+    drawHdrBoostRunicCircle() {
     },
     // 近战重击渐变收尖金属/烈焰新月刀弧丝带 (HDR Tapered Crescent Blade Ribbon)
     drawHdrCrescentSlash(sCtx, eCtx, cx, cy, rawRadius, rgbGlow = "255,110,64", dir = 1, tilt = -0.25) {
@@ -37990,21 +37795,6 @@ html[data-ui-font-scale=standard] {
       }
     },
     updateAndDrawHd2dParticles(sCtx, eCtx, w, h2) {
-      if (this.frameSeq % 4 === 0 && this.vfxParticles.length < 120) {
-        const actNum = Number(this.getActiveSceneActNum()) || 1;
-        const col = actNum === 4 ? "#ff6b35" : actNum === 5 ? "#dbeafe" : actNum === 3 ? "#86efac" : "#e2c792";
-        this.spawnHd2dParticle({
-          x: Math.random() * w,
-          y: actNum === 4 ? h2 - 8 : h2 * 0.25 + Math.random() * h2 * 0.65,
-          vx: actNum === 5 ? -1.4 : (Math.random() - 0.5) * 0.6,
-          vy: actNum === 4 ? -0.7 - Math.random() * 0.9 : actNum === 5 ? 0.7 : -0.25,
-          grav: 0,
-          floorY: h2 + 20,
-          size: 1.3 + Math.random() * 1.4,
-          color: col,
-          maxLife: 55
-        });
-      }
       for (let i = this.vfxParticles.length - 1; i >= 0; i--) {
         const pt = this.vfxParticles[i];
         pt.life += 1;

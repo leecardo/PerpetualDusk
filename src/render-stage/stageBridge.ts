@@ -31,14 +31,7 @@ export const ChronicleStageOverlayRenderer: any = {
     const is8Bit = (mode === 'fc_8bit');
     const c = Game.combat;
 
-    // 1. 地面骸骨尸骸堆（严格锚定在地面三战道 y=0.65h..0.90h 之上！）
-    for (let i = 0; i < Math.min(6, this.corpsesOnStage); i++) {
-      const cp = RealStageBridge.projectStagePoint(w, h, 7.1 + i * 0.58, (i + 1) % 3, is8Bit);
-      if (!RealStageBridge.drawSummonPropSprite(ctx, 'sum_corpse_pile', cp.sx, cp.sy + 3, { is8Bit, height: is8Bit ? 26 : 32, alpha: 0.94 })) {
-        ctx.fillStyle = '#d6d3d1';
-        ctx.fillRect(cp.sx - 5, cp.sy - 2, 10, 4);
-      }
-    }
+    // v76 移除顶层无光照的 5~6 个静态骷髅贴纸堆（亡骸残迹改由底层受光层仅在用尸流派下克制渲染 ≤2 处）
 
     // 2. 苦修剖尸圣礼局部金色圣柱
     if (RealStageBridge.horkBeamFrames > 0) {
@@ -95,24 +88,7 @@ export const ChronicleStageOverlayRenderer: any = {
         ctx.restore();
       }
       // v75 移除人物与随从周身彩色圆圈描边（保留纯净立绘与光影）
-      const eqW = Game.equipped && Game.equipped.weapon;
-      if (eqW && eqW.corrupted && !String(eqW.displayName || '').startsWith('崩坏之 ')) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.80)';
-        const wx = heroAnchorX + 14 + Math.round(Math.sin(RealStageBridge.frameSeq * 0.22) * 3);
-        const wy = heroAnchorY - (is8Bit ? 24 : 38) + Math.round(Math.cos(RealStageBridge.frameSeq * 0.19) * 3);
-        ctx.fillRect(wx, wy, 3, 3);
-        ctx.restore();
-      }
-      const eqMW = Game.equipped && Game.equipped.merc_weapon;
-      if (mercAliveOv && eqMW && eqMW.corrupted && !String(eqMW.displayName || '').startsWith('崩坏之 ')) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.78)';
-        const mwx = mercLivePt.sx + 13 + Math.round(Math.cos(RealStageBridge.frameSeq * 0.21) * 3);
-        const mwy = mercLivePt.sy - (is8Bit ? 23 : 36) + Math.round(Math.sin(RealStageBridge.frameSeq * 0.18) * 3);
-        ctx.fillRect(mwx, mwy, 3, 3);
-        ctx.restore();
-      }
+      // v76 移除半空悬浮的 3x3 小方块粒子
     }
 
     // 5. 八专精常驻地面领域 / 护体雷盾 / 极地飓风甲 / 狼熊野性嗜血环 / 影散迷雾 / 时空缓速阵 / 高空霜火箭雨实时渲染
@@ -132,17 +108,7 @@ export const ChronicleStageOverlayRenderer: any = {
           is8Bit, size: is8Bit ? 48 : 64, alpha: 0.46, additive: true
         });
       }
-      if ((c.consecrationTicks || 0) > 0) {
-        RealStageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', enemyCenterPt.sx, enemyCenterPt.sy + 2, {
-          is8Bit, size: is8Bit ? 68 : 94, squashY: 0.42, alpha: 0.42 + Math.sin(RealStageBridge.frameSeq * 0.12) * 0.06, additive: true
-        });
-      }
-      if ((c.timeDilationTicks || 0) > 0) {
-        RealStageBridge.drawVfxSprite(ctx, 'vfx_arcane_singularity', enemyCenterPt.sx, enemyCenterPt.sy - 2, {
-          is8Bit, size: is8Bit ? 68 : 92, rot: -RealStageBridge.frameSeq * 0.05, squashY: 0.44,
-          filter: is8Bit ? '' : 'hue-rotate(-55deg) brightness(1.15)', alpha: 0.42, additive: true
-        });
-      }
+      // v76 移除敌方脚底常驻压扁六芒星/奇点圆盘贴图，保持地面整洁
       if ((c.arrowRainTicks || 0) > 0 && RealStageBridge.liveEnemyPositions && RealStageBridge.liveEnemyPositions.length > 0) {
         const liveEns = RealStageBridge.liveEnemyPositions;
         const isJavStorm = sl?.primaryMastery === 'valkyrie_ranger' && docLive === 'B';
@@ -203,8 +169,6 @@ export const ChronicleStageOverlayRenderer: any = {
             const hy = Math.round((heroAnchorY - heroChestOff) + Math.sin(ang) * (is8Bit ? 13 : 17));
             RealStageBridge.drawVfxSprite(ctx, 'vfx_blessed_hammer', hx, hy, { is8Bit, size: is8Bit ? 20 : 26, rot: ang * 2, alpha: 0.80, additive: true });
           }
-        } else {
-          RealStageBridge.drawVfxSprite(ctx, 'vfx_holy_consecration', heroAnchorX, heroAnchorY + 2, { is8Bit, size: is8Bit ? 48 : 66, squashY: 0.38, alpha: 0.48, additive: true });
         }
       } else if (sKey === 'shadow_assassin' && sDoc === 'A' && (RealStageBridge.frameSeq % 18 < 6) && RealStageBridge.liveEnemyPositions?.length > 0) {
         const tgt = RealStageBridge.liveEnemyPositions[0];
@@ -230,12 +194,9 @@ export const ChronicleStageOverlayRenderer: any = {
         const ry = 19 + i * 6;
         const hx = Math.round(cx + Math.cos(ang) * rx);
         const hy = Math.round(cy + Math.sin(ang) * ry);
-        if (!RealStageBridge.drawVfxSprite(ctx, 'vfx_blessed_hammer', hx, hy, {
+        RealStageBridge.drawVfxSprite(ctx, 'vfx_blessed_hammer', hx, hy, {
           is8Bit, size: is8Bit ? 28 : 36, rot: ang + RealStageBridge.frameSeq * 0.24, alpha: 0.94, additive: true
-        })) {
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(hx - 4, hy - 3, 9, 5);
-        }
+        });
       }
     }
 
@@ -554,16 +515,7 @@ export const RealStageBridge: any = {
       }
     }
 
-    // 4. 受击硬直瞬间迸射《八方旅人》Break 破防冷白碎晶
-    if (u.phase === 'hit_stun') {
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
-      for (let s = 0; s < 4; s++) {
-        const ang = (this.frameSeq * 0.3 + s * 1.57);
-        const sx = cx + Math.cos(ang) * (12 + s * 4) * sc;
-        const sy = footY - drawH * 0.55 + Math.sin(ang) * (10 + s * 3) * sc;
-        ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
-      }
-    }
+    // v76 移除受击硬直时半空漂浮的 3x3 像素小方块
     ctx.restore();
   },
 
@@ -699,12 +651,7 @@ export const RealStageBridge: any = {
       ctx.beginPath();
       ctx.arc(cx + swing, 35, 3.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(218, 202, 170, 0.19)';
-      for (let i = 0; i < 16; i++) {
-        const dx = ((i * 79 + t * 0.55) % (w - 24)) + 12;
-        const dy = ((i * 43 + t * 0.42) % (h - 28)) + 12;
-        ctx.fillRect(dx, dy, 1.6, 1.6);
-      }
+      // v76 移除半空漂浮黄褐色小方块
     } else if (actNum === 3) {
       // 第三幕（腐化血祭大圣堂）：上缘枯藤骸骨挂饰剪影与贴地缓慢流淌的腐沼冷雾
       ctx.strokeStyle = 'rgba(9, 12, 10, 0.76)';
@@ -736,12 +683,7 @@ export const RealStageBridge: any = {
       sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = sg;
       ctx.fillRect(w * 0.2, h * 0.66, w * 0.6, h * 0.34);
-      ctx.fillStyle = 'rgba(238, 108, 54, 0.36)';
-      for (let i = 0; i < 14; i++) {
-        const ex = ((i * 71 + t * 0.9) % (w - 30)) + 15;
-        const ey = h - 8 - ((i * 39 + t * 1.25) % Math.max(45, h - 18));
-        ctx.fillRect(ex, ey, 1.8, 1.8);
-      }
+      // v76 移除半空漂浮橙黄色余烬小方块
     } else {
       // 第五幕（亚瑞特日蚀冻土与世界之石）：斜向暴雪灰烬粒子 + 两侧世界之石暗红晶簇冷光脉动
       const crys = 0.13 + Math.sin(t * 0.05) * 0.04;
@@ -1893,102 +1835,38 @@ export const RealStageBridge: any = {
       }
     }
 
-    // 6) v62：敌阵地面持续战术领域立体视觉（毁天灭地·火山裂熔岩喷泉与天火余烬 / 九天陨石焦土火海 / 秽血骨牢尖刺阵 / 星辰坍缩奇点阵）
-    const hasEnemyAlive = Boolean(c && Array.isArray(c.enemies) && c.enemies.some(e => e && e.hp > 0));
-    if (hasEnemyAlive) {
-      const enemyZonePt = projPt(7.6, 1);
-      if ((c.dualAoeZoneTicks || 0) > 0) {
-        const zk = c.dualAoeZoneKind || 'druid_fissure';
-        const zCol = zk === 'sorc_pyre' ? 'rgba(251, 146, 60, 0.90)'
-          : zk === 'necro_miasma' ? 'rgba(163, 230, 53, 0.86)'
-          : zk === 'arc_collapse' ? 'rgba(251, 146, 60, 0.90)'
-          : 'rgba(251, 113, 36, 0.94)';
-        paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 3, 52 + Math.sin(fSeq * 0.18) * 4, 14.5, zCol, 2.2, [9, 4], 0.64);
-        paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 3, 31 + Math.cos(fSeq * 0.22) * 3, 8.8, zCol, 1.5, null, 0.52);
-
-        const fissureCoords = [[7.15, 0], [7.65, 1], [8.15, 2]];
-        if (zk === 'druid_fissure') {
-          // 毁天灭地·火山裂持续3.8s：三战道活跃火山口喷涌赤金岩浆火舌 + 周期性天降熔岩火流星
-          if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 96, 251, 113, 36, 0.95);
-          fissureCoords.forEach(([fx, fl], idx) => {
-            const fp = projPt(fx, fl);
-            const plumeH = (is8Bit ? 18 : 28) + Math.sin(fSeq * 0.32 + idx * 2.1) * (is8Bit ? 6 : 11);
-            for (const tCtx of [sCtx, eCtx]) {
-              if (!tCtx) continue;
-              const isHdr = tCtx === eCtx;
-              tCtx.save();
-              tCtx.fillStyle = isHdr ? 'rgba(251, 146, 60, 0.46)' : 'rgba(239, 68, 68, 0.72)';
-              tCtx.beginPath();
-              tCtx.ellipse(fp.sx, fp.sy + 2, is8Bit ? 10 : 14, is8Bit ? 3.5 : 4.8, 0, 0, Math.PI * 2);
-              tCtx.fill();
-              tCtx.strokeStyle = isHdr ? 'rgba(254, 215, 170, 0.68)' : 'rgba(253, 186, 116, 0.92)';
-              tCtx.lineWidth = isHdr ? 5.2 : 2.8;
-              tCtx.lineCap = 'round';
-              tCtx.beginPath();
-              tCtx.moveTo(fp.sx, fp.sy + 1);
-              tCtx.lineTo(fp.sx + Math.sin(fSeq * 0.25 + idx) * 4, fp.sy - plumeH);
-              tCtx.stroke();
-              tCtx.restore();
-            }
-            // 毁天灭地：交替从高空坠落赤金火雨陨石
-            const fallPhase = ((fSeq * 0.09 + idx * 0.37) % 1);
-            const mx = fp.sx - (1 - fallPhase) * 34;
-            const my = (fp.sy - 2) - (1 - fallPhase) * (is8Bit ? 52 : 76);
-            for (const tCtx of [sCtx, eCtx]) {
-              if (!tCtx) continue;
-              tCtx.save();
-              tCtx.strokeStyle = tCtx === eCtx ? 'rgba(251, 146, 60, 0.58)' : 'rgba(254, 240, 138, 0.88)';
-              tCtx.lineWidth = tCtx === eCtx ? 4.4 : 2.2;
-              tCtx.lineCap = 'round';
-              tCtx.beginPath();
-              tCtx.moveTo(mx - 10, my - 16);
-              tCtx.lineTo(mx, my);
-              tCtx.stroke();
-              tCtx.restore();
-            }
-          });
-        } else if (zk === 'sorc_pyre') {
-          if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 6, 88, 251, 146, 60, 0.88);
-          fissureCoords.forEach(([fx, fl], idx) => {
-            const fp = projPt(fx, fl);
-            const fh = (is8Bit ? 14 : 22) + Math.cos(fSeq * 0.30 + idx * 1.7) * 7;
-            for (const tCtx of [sCtx, eCtx]) {
-              if (!tCtx) continue;
-              tCtx.save();
-              tCtx.strokeStyle = tCtx === eCtx ? 'rgba(251, 146, 60, 0.52)' : 'rgba(253, 224, 71, 0.86)';
-              tCtx.lineWidth = tCtx === eCtx ? 4.5 : 2.4;
-              tCtx.lineCap = 'round';
-              tCtx.beginPath();
-              tCtx.moveTo(fp.sx - 4, fp.sy + 1);
-              tCtx.lineTo(fp.sx + Math.sin(fSeq * 0.28 + idx) * 5, fp.sy - fh);
-              tCtx.stroke();
-              tCtx.restore();
-            }
-          });
-        } else if (zk === 'necro_miasma') {
-          fissureCoords.forEach(([fx, fl], idx) => {
-            const fp = projPt(fx, fl);
-            const spikeH = (is8Bit ? 15 : 23) + Math.sin(fSeq * 0.22 + idx) * 4;
-            for (const tCtx of [sCtx, eCtx]) {
-              if (!tCtx) continue;
-              tCtx.save();
-              tCtx.strokeStyle = tCtx === eCtx ? 'rgba(163, 230, 53, 0.45)' : 'rgba(226, 232, 240, 0.88)';
-              tCtx.lineWidth = tCtx === eCtx ? 3.8 : 2.1;
-              tCtx.beginPath();
-              tCtx.moveTo(fp.sx - 5, fp.sy + 2);
-              tCtx.lineTo(fp.sx - 2, fp.sy - spikeH);
-              tCtx.moveTo(fp.sx + 5, fp.sy + 2);
-              tCtx.lineTo(fp.sx + 3, fp.sy - spikeH * 0.85);
-              tCtx.stroke();
-              tCtx.restore();
-            }
-          });
-        } else if (zk === 'arc_collapse') {
-          if (!is8Bit) this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 8, 92, 249, 115, 22, 0.92);
-        }
+    // 6) v76：仅在当前角色主/副专精真正具备“消耗尸体”机制（死灵尸爆 / 陷阱刺客亡者守卫 / 苦修者挖尸）时，在受光石板层克制绘制最多 2 处低透明亡骸残迹；非用尸流派彻底不渲染骷髅堆！
+    const corpseCnt = Number(ChronicleRuntime.corpsesOnStage || 0);
+    const usesCorpses = Boolean(
+      sl?.primaryMastery === 'necrotic_artifice'
+      || sl?.primaryMastery === 'zealot_penitent'
+      || (sl?.primaryMastery === 'shadow_assassin' && liveKit?.doctrine !== 'B')
+      || (heroSt.sec_manifested && (
+        (sl?.secondaryMastery === 'necrotic_artifice' && heroSt.sec_doctrine === 'B')
+        || (sl?.secondaryMastery === 'zealot_penitent' && heroSt.sec_doctrine === 'A')
+      ))
+    );
+    if (sCtx && usesCorpses && corpseCnt > 0) {
+      const shownCorpses = Math.min(2, corpseCnt);
+      for (let ci = 0; ci < shownCorpses; ci++) {
+        const cp = projPt(7.45 + ci * 0.85, ci === 0 ? 2 : 0);
+        this.drawSummonPropSprite(sCtx, 'sum_corpse_pile', cp.sx, cp.sy + 2, {
+          is8Bit,
+          height: is8Bit ? 18 : 22,
+          alpha: 0.54
+        });
       }
-      if ((c.arrowRainTicks || 0) > 0 && sl?.primaryMastery === 'valkyrie_ranger' && (liveKit?.doctrine === 'B')) {
-        paintEllipseRing(enemyZonePt.sx, enemyZonePt.sy + 2, 44 + (fSeq % 6), 12.5, 'rgba(125, 211, 252, 0.82)', 1.8, [5, 4], 0.60);
+    }
+
+    // 7) v76：彻底移除敌方地面左右摆动的黄色/橙色线条光条（sorc_pyre / druid_fissure / necro_miasma 仅保留柔和点光源受光）
+    const hasEnemyAlive = Boolean(c && Array.isArray(c.enemies) && c.enemies.some(e => e && e.hp > 0));
+    if (hasEnemyAlive && !is8Bit && (c.dualAoeZoneTicks || 0) > 0) {
+      const enemyZonePt = projPt(7.6, 1);
+      const zk = c.dualAoeZoneKind || 'druid_fissure';
+      if (zk === 'necro_miasma') {
+        this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 6, 82, 132, 204, 52, 0.65);
+      } else {
+        this.addDynamicLight(enemyZonePt.sx, enemyZonePt.sy - 6, 86, 249, 115, 22, 0.72);
       }
     }
   },
@@ -2053,18 +1931,7 @@ export const RealStageBridge: any = {
         const halfW8 = Math.round(drawW / 2);
         // 8-Bit 整图整数像素步进（废除腰部切开平移，彻底消除像素角色腰部断裂，同时零 ctx.filter 软件滤镜阻塞！）
         ctx.drawImage(sp.img, -halfW8 + wholeStepX, -drawH + wholeStepY, drawW, drawH);
-        // 8-Bit 出招配饰：仅真实近战单位绘制像素刀芒，远程施法/弓标单位在武器尖点亮像素法印星火
-        if (u.phase === 'active' && !u.isTurret) {
-          if (isMeleeU) {
-            ctx.fillStyle = u.team === 'ally' ? '#e2e8f0' : '#f87171';
-            ctx.fillRect(halfW8 - 2, -Math.round(drawH * 0.72), 4, 3);
-            ctx.fillRect(halfW8 + 2, -Math.round(drawH * 0.60), 4, 4);
-            ctx.fillRect(halfW8, -Math.round(drawH * 0.44), 3, 3);
-          } else {
-            ctx.fillStyle = u.team === 'ally' ? '#fde68a' : '#d8b4fe';
-            ctx.fillRect(halfW8 + 1, -Math.round(drawH * 0.65), 3, 3);
-          }
-        }
+        // v76 移除 8-Bit 单位身旁悬空的黄色/灰白小方块配饰（攻击动作由武器特效精灵完整呈现）
         ctx.restore();
         if (!u.hideOverheadBars) this.drawOverheadStatusPlate(ctx, u, cx, footY - drawH + 2, 1.0, true);
       } else {
@@ -2789,14 +2656,7 @@ export const RealStageBridge: any = {
         ctx.stroke();
       }
     }
-    if (u.dotColor) {
-      ctx.fillStyle = u.dotColor;
-      for (let p = 0; p < 3; p++) {
-        const px = Math.round(cx - 10 + p * 10 + Math.sin(this.frameSeq * 0.2 + p) * 3);
-        const py = Math.round(unitTopY + 14 + ((this.frameSeq + p * 7) % 14));
-        ctx.fillRect(px, py, is8Bit ? 3 : 2.5, is8Bit ? 3 : 2.5);
-      }
-    }
+    // v76 移除怪物/单位身上半空漂浮的 DoT 彩色小方块
     ctx.restore();
   },
 
@@ -2914,16 +2774,13 @@ export const RealStageBridge: any = {
           is8Bit, size: is8Bit ? 50 : 66, rot: this.frameSeq * 0.14, alpha: 0.88, additive: true
         }, 0.24);
       } else if (mKey === 'zealot_penitent') {
-        drawSkillSprite('vfx_holy_consecration', hAnc.sx, hAnc.footY, {
-          is8Bit, size: Math.round((is8Bit ? 52 : 72) * (0.78 + travelT * 0.42)), squashY: 0.48, alpha: 0.92, additive: true
-        }, 0.36);
+        drawSkillSprite('vfx_whirlwind_warcry', hAnc.sx, hAnc.chestY, {
+          is8Bit, size: Math.round((is8Bit ? 46 : 62) * (0.82 + travelT * 0.28)), alpha: 0.84, additive: true
+        }, 0.28);
       } else if (mKey === 'holy_crusader') {
         drawSkillSprite('vfx_holy_consecration', hAnc.sx, hAnc.chestY, {
-          is8Bit, size: is8Bit ? 46 : 60, alpha: 0.88, additive: true
-        }, 0.28);
-        drawSkillSprite('vfx_holy_consecration', t0Anc.sx, t0Anc.footY, {
-          is8Bit, size: is8Bit ? 52 : 70, squashY: 0.42, filter: is8Bit ? '' : 'hue-rotate(78deg)', alpha: 0.78, additive: true
-        }, 0.26);
+          is8Bit, size: is8Bit ? 44 : 58, alpha: 0.84, additive: true
+        }, 0.24);
       } else if (mKey === 'shadow_assassin') {
         if (doc === 'B') {
           drawSkillSprite('vfx_static_storm_shield', hAnc.sx, hAnc.chestY, {
@@ -3223,9 +3080,9 @@ export const RealStageBridge: any = {
       }
     } else if (mKey === 'holy_crusader') {
       if (sk === 'static_field') {
-        drawSkillSprite('vfx_holy_consecration', t0Anc.sx, t0Anc.footY, {
-          is8Bit, size: is8Bit ? 60 : 82, squashY: 0.45, alpha: 0.92, additive: true
-        }, 0.34);
+        drawSkillSprite('vfx_fist_of_heavens', t0Anc.sx, t0Anc.chestY, {
+          is8Bit, size: is8Bit ? 48 : 64, alpha: 0.78, additive: true
+        }, 0.14);
       } else if (sk === 'light_bolt') {
         // 天堂之拳：抑制高亮度贴图过曝（alpha 0.78 + 低 HDR 回声），保留神圣天罚质感
         const skyY = Math.round(t0Anc.headTopY - (1 - travelT) * 28 + travelT * (t0Anc.chestY - t0Anc.headTopY));
@@ -3373,24 +3230,7 @@ export const RealStageBridge: any = {
       const colW = Math.round((is8Bit ? (b.isT0 ? 20 : 12) : (b.isT0 ? 32 : 18)) * p.sc);
 
       ctx.globalAlpha = fade;
-      // 1. 地面圣物符文法阵（T0 圣杯异象追加外层反向旋转六芒星轨阵！）
-      ctx.strokeStyle = b.main;
-      ctx.lineWidth = b.isT0 ? 2.4 : 1.8;
-      ctx.beginPath();
-      ctx.ellipse(p.sx, p.sy + 2, ((b.isT0 ? 24 : 16) + Math.sin(this.frameSeq * 0.15 + idx) * 3) * p.sc, (b.isT0 ? 8.2 : 5.5) * p.sc, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      if (b.isT0) {
-        ctx.save();
-        ctx.strokeStyle = b.core;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.ellipse(p.sx, p.sy + 2, (32 + Math.cos(this.frameSeq * 0.12 + idx) * 3.5) * p.sc, 10.5 * p.sc, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 2. 通天渐变光柱 + 高亮内芯 + T0 螺旋上升符文星屑粒子
+      // v76 移除光柱底部彩色椭圆圈与半空 3x3 黄色小方块，仅保留纯粹垂直渐变光柱与黑曜铭牌
       const grad = ctx.createLinearGradient(0, p.sy, 0, 4);
       grad.addColorStop(0, b.glow);
       grad.addColorStop(0.6, b.isT0 ? b.glow : 'rgba(212,175,55,0.12)');
@@ -3399,18 +3239,9 @@ export const RealStageBridge: any = {
       ctx.fillRect(p.sx - Math.floor(colW / 2), 4, colW, p.sy - 2);
 
       ctx.fillStyle = b.core;
-      ctx.globalAlpha = fade * (b.isT0 ? 0.95 : 0.85);
-      const coreW = b.isT0 ? 4 : 2;
+      ctx.globalAlpha = fade * (b.isT0 ? 0.92 : 0.82);
+      const coreW = b.isT0 ? 3 : 2;
       ctx.fillRect(p.sx - Math.floor(coreW / 2), 6, coreW, p.sy - 4);
-      if (b.isT0) {
-        for (let sp = 0; sp < 5; sp++) {
-          const prog = ((this.frameSeq * 0.018 + sp * 0.2 + idx * 0.13) % 1);
-          const sySp = p.sy - prog * (p.sy - 16);
-          const sxSp = p.sx + Math.sin(prog * Math.PI * 4 + this.frameSeq * 0.08 + sp) * (colW * 0.42);
-          ctx.globalAlpha = fade * (1 - prog) * 0.9;
-          ctx.fillRect(Math.round(sxSp) - 1, Math.round(sySp) - 1, 3, 3);
-        }
-      }
 
       // 3. 悬浮切角黑曜石碑刻铭牌（古典衬线 + 风化低饱和金属色，错落排布避免重叠）
       if (!is8Bit) {
@@ -3735,17 +3566,8 @@ export const RealStageBridge: any = {
     }
   },
 
-  // v75 取消人物脚下与技能落点的彩色几何法阵圆圈，仅保留柔和垂直受光雾气
-  drawHdrBoostRunicCircle(_sCtx: any, eCtx: any, cx: number, footY: number, rawRadius: number, rgbStr = '240,192,96', intensity = 1.0) {
-    const radius = Math.max(2, Number(rawRadius) || 2);
-    if (eCtx) {
-      const g = eCtx.createLinearGradient(cx, footY, cx, footY - radius * 1.25);
-      g.addColorStop(0, `rgba(${rgbStr}, ${Math.min(0.32, 0.24 * intensity)})`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      eCtx.fillStyle = g;
-      eCtx.fillRect(cx - radius * 0.55, footY - radius * 1.25, radius * 1.10, radius * 1.25);
-    }
-  },
+  // v76 彻底禁用地面/空中法阵矩形辉光块与几何圆圈，保持画面纯净
+  drawHdrBoostRunicCircle() {},
 
   // 近战重击渐变收尖金属/烈焰新月刀弧丝带 (HDR Tapered Crescent Blade Ribbon)
   drawHdrCrescentSlash(sCtx, eCtx, cx, cy, rawRadius, rgbGlow = '255,110,64', dir = 1, tilt = -0.25) {
@@ -4433,22 +4255,7 @@ export const RealStageBridge: any = {
   },
 
   updateAndDrawHd2dParticles(sCtx, eCtx, w, h) {
-    // 补充场景纵深漂浮灰烬/火星微粒
-    if (this.frameSeq % 4 === 0 && this.vfxParticles.length < 120) {
-      const actNum = Number(this.getActiveSceneActNum()) || 1;
-      const col = actNum === 4 ? '#ff6b35' : (actNum === 5 ? '#dbeafe' : (actNum === 3 ? '#86efac' : '#e2c792'));
-      this.spawnHd2dParticle({
-        x: Math.random() * w,
-        y: actNum === 4 ? h - 8 : (h * 0.25 + Math.random() * h * 0.65),
-        vx: actNum === 5 ? -1.4 : (Math.random() - 0.5) * 0.6,
-        vy: actNum === 4 ? (-0.7 - Math.random() * 0.9) : (actNum === 5 ? 0.7 : -0.25),
-        grav: 0,
-        floorY: h + 20,
-        size: 1.3 + Math.random() * 1.4,
-        color: col,
-        maxLife: 55
-      });
-    }
+    // v76 移除半空常驻生成的黄色 #e2c792 漂浮粒子（杜绝经过远景散景与 HDR 泛光放大后在空中形成黄色光斑/小方块）
     for (let i = this.vfxParticles.length - 1; i >= 0; i--) {
       const pt = this.vfxParticles[i];
       pt.life += 1;

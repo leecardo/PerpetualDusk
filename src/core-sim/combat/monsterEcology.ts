@@ -346,6 +346,9 @@ export const MonsterEcologyRuntime: any = {
 };
 
 export function spawnWaveForCurrentNode(customPhantom = null) {
+  if (typeof ChronicleRuntime !== 'undefined') {
+    ChronicleRuntime.corpsesOnStage = 0;
+  }
   const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
   if (customPhantom) {
     Game.combat.enemies = [customPhantom];
