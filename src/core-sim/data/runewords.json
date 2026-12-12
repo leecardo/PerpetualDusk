@@ -2,7 +2,7 @@
   {
     "id": "rw_stealth",
     "name": "隐秘 (Stealth · 开荒神甲)",
-    "desc": "2孔胸甲：7# Tal + 5# Eth (Lv.1开荒首选 · +25%FCR/+25%FHR)",
+    "desc": "2孔胸甲：7# Tal + 5# Eth (Lv.1开荒首选 · +25%FCR/+15~25%回蓝/+22~30%毒抗)",
     "allowedSubTypes": [
       "body_armor"
     ],
@@ -28,12 +28,12 @@
       ],
       [
         "mana_regen_pct",
-        20,
-        20
+        15,
+        25
       ],
       [
         "poison_resist",
-        30,
+        22,
         30
       ]
     ]
@@ -41,7 +41,7 @@
   {
     "id": "rw_lore",
     "name": "知识 (Lore · 开荒法冠)",
-    "desc": "2孔头盔/头环：9# Ort + 12# Sol (+1全技能/+30%电抗)",
+    "desc": "2孔头盔/头环：9# Ort + 12# Sol (+1全技能/+24~30%电抗/+25~40法力)",
     "allowedSubTypes": [
       "helm",
       "circlet"
@@ -58,25 +58,25 @@
       ],
       [
         "lightning_resist",
-        30,
+        24,
         30
       ],
       [
         "damage_reduced_pct",
         5,
-        5
+        7
       ],
       [
         "max_mana",
-        35,
-        35
+        25,
+        40
       ]
     ]
   },
   {
     "id": "rw_rhyme",
     "name": "韵律 (Rhyme · 开荒防冰圣盾)",
-    "desc": "2孔盾牌：13# Shael + 5# Eth (+25%全抗/无法冰冻/+25%MF/+20%FHR)",
+    "desc": "2孔盾牌：13# Shael + 5# Eth (+22~28%全抗/无法冰冻/+18~28%MF/+20%FHR)",
     "allowedSubTypes": [
       "shield"
     ],
@@ -87,8 +87,8 @@
     "mods": [
       [
         "all_resistances",
-        25,
-        25
+        22,
+        28
       ],
       [
         "cannot_be_frozen",
@@ -102,13 +102,13 @@
       ],
       [
         "magic_find",
-        25,
-        25
+        18,
+        28
       ],
       [
         "mana_regen_pct",
-        15,
-        15
+        12,
+        18
       ],
       [
         "shield_block_bonus_pct",
@@ -305,7 +305,7 @@
   {
     "id": "rw_treachery",
     "name": "背信 (Treachery · 影散极速甲)",
-    "desc": "3孔胸甲/米山重甲：13# Shael + 10# Thul + 18# Ko (+45%IAS/+1暗影突袭/影散+30%全抗+15%物免)",
+    "desc": "3孔胸甲/随从重甲：13# Shael + 10# Thul + 18# Ko (+45%IAS/+1暗影突袭/+24~32%全抗/+12~15%物免)",
     "allowedSubTypes": [
       "body_armor",
       "merc_armor"
@@ -333,12 +333,12 @@
       ],
       [
         "all_resistances",
-        30,
-        30
+        24,
+        32
       ],
       [
         "damage_reduced_pct",
-        15,
+        12,
         15
       ]
     ]
@@ -579,7 +579,7 @@
   {
     "id": "rw_faith",
     "name": "信心 (Faith · 游侠与召唤终极神弓)",
-    "desc": "4孔大院长之弓/九头蛇弓：27# Ohm + 31# Jah + 18# Ko + 14# Dol (全队狂热灵气)",
+    "desc": "4孔大院长之弓/九头蛇弓：27# Ohm + 31# Jah + 18# Ko + 14# Dol (Lv.12~15狂热灵气/+1~2全技)",
     "allowedSubTypes": [
       "bow"
     ],
@@ -592,18 +592,18 @@
     "mods": [
       [
         "fanaticism_aura_lvl",
-        15,
+        12,
         15
       ],
       [
         "all_skills",
-        2,
+        1,
         2
       ],
       [
         "enhanced_damage_pct",
-        330,
-        330
+        310,
+        345
       ],
       [
         "increased_attack_speed",
@@ -612,15 +612,15 @@
       ],
       [
         "all_resistances",
-        15,
-        15
+        12,
+        18
       ]
     ]
   },
   {
     "id": "rw_astral_quiver",
     "name": "群星箭匣 (Astral Quiver · 原创副手箭筒)",
-    "desc": "3孔副手箭袋：13# Shael + 18# Ko + 22# Um (+35%穿刺/+35%攻速/+20%暴击)",
+    "desc": "3孔副手箭袋：13# Shael + 18# Ko + 22# Um (+28~36%穿刺/+28~35%攻速/+18~22%全抗)",
     "allowedSubTypes": [
       "quiver"
     ],
@@ -632,23 +632,23 @@
     "mods": [
       [
         "increased_attack_speed",
-        35,
+        28,
         35
       ],
       [
         "pierce_arrow_pct",
-        35,
-        35
+        28,
+        36
       ],
       [
         "crit_deadly_pct",
-        20,
-        20
+        18,
+        22
       ],
       [
         "all_resistances",
-        22,
-        22
+        18,
+        24
       ]
     ]
   },
@@ -1609,7 +1609,7 @@
   {
     "id": "rw_wealth",
     "name": "财富 (Wealth · 赫拉迪姆打宝金甲)",
-    "desc": "3孔胸甲：20# Lem + 18# Ko + 3# Tir (+100%寻魔率MF/+10敏捷/+25%法力再生)",
+    "desc": "3孔胸甲：20# Lem + 18# Ko + 3# Tir (+85~115%寻魔率MF/+10敏捷/+20~30%法力再生)",
     "allowedSubTypes": [
       "body_armor",
       "merc_armor"
@@ -1622,8 +1622,8 @@
     "mods": [
       [
         "magic_find",
-        100,
-        100
+        85,
+        115
       ],
       [
         "dexterity",
@@ -1632,8 +1632,8 @@
       ],
       [
         "mana_regen_pct",
-        25,
-        25
+        20,
+        30
       ]
     ]
   },

@@ -868,68 +868,155 @@ export const RealStageBridge: any = {
     return null;
   },
 
-  resolveRelicIconKey(item = null, slotHint = '') {
-    if (slotHint === 'charm' || slotHint === 'torch') return 'eq_charm_torch';
-    if (slotHint === 'rune') return 'eq_high_rune';
-    if (slotHint === 'jewel') return 'eq_jewel_facet';
-    if (item && item.baseId && typeof BASES !== 'undefined' && BASES[item.baseId]) {
-      const b = BASES[item.baseId];
-      const bid = b.id || '';
-      // 1) 主手兵刃与远程武器细分（彻底消除连枷显剑、标枪/重弩显弓、骨杖/兽神槌显法球、战枪显镰刀错配！）
-      if (bid === 'wrist_blade' || bid === 'greater_talons' || bid === 'runic_talons' || bid === 'katar_phoenix_talon') return 'eq_katar_claw';
-      if (bid === 'titan_matriarch_jav') return 'eq_javelin_spear';
-      if (bid === 'repeater_xbow' || bid === 'inquisitor_hand_xbow' || bid === 'purifier_twin_repeater') return 'eq_crossbow';
-      if (bid === 'primal_thunder_halberd') return 'eq_polearm_axe';
-      if (b.subType === 'bow') return 'eq_bow_jav';
-      if (bid === 'oaken_wand') return 'eq_necro_wand';
-      if (bid === 'elder_feral_staff') return 'eq_feral_maul_staff';
-      if (b.subType === 'orb') return 'eq_orb_staff';
-      if (b.subType === 'mace' || bid === 'flail' || bid === 'knout') return 'eq_flail_mace';
-      if (bid === 'colossus_blade' || bid === 'penitent_chainblade') return 'eq_greatsword_chain';
-      if (b.subType === 'spear' || bid === 'lance_merc' || bid === 'war_pike' || bid === 'stygian_pike_merc') return 'eq_war_pike';
-      if (b.subType === 'polearm' || b.slot === 'merc_weapon') return 'eq_polearm_axe';
-      if (b.subType === 'sword') return 'eq_sword_blade';
+  BASE_EXACT_ICON_MAP: {
+      hunter_bow: 'eq_hunter_bow',
+      razor_bow: 'eq_razor_bow',
+      grand_matron_bow: 'eq_bow_jav',
+      hydra_bow: 'eq_hydra_bow',
+      inquisitor_hand_xbow: 'eq_hand_xbow',
+      purifier_twin_repeater: 'eq_twin_repeater',
+      repeater_xbow: 'eq_crossbow',
+      titan_matriarch_jav: 'eq_javelin_spear',
+      flail: 'eq_flail_mace',
+      knout: 'eq_knout',
+      primal_thunder_halberd: 'eq_thunder_halberd',
+      elder_feral_staff: 'eq_feral_maul_staff',
+      jared_stone: 'eq_jared_stone',
+      oculus_base: 'eq_orb_staff',
+      oaken_wand: 'eq_necro_wand',
+      dimensional_shard: 'eq_dimensional_shard',
+      wrist_blade: 'eq_wrist_blade',
+      greater_talons: 'eq_greater_talons',
+      runic_talons: 'eq_katar_claw',
+      katar_phoenix_talon: 'eq_phoenix_talon',
+      crystal_sword: 'eq_crystal_sword',
+      dimensional_blade: 'eq_dimensional_blade',
+      phase_blade: 'eq_sword_blade',
+      penitent_chainblade: 'eq_chainblade',
+      colossus_blade: 'eq_greatsword_chain',
+      voulge_merc: 'eq_voulge_pole',
+      bec_de_corbin_merc: 'eq_bec_halberd',
+      giant_thresher: 'eq_polearm_axe',
+      stygian_pike_merc: 'eq_stygian_pike',
+      lance_merc: 'eq_lance_spear',
+      war_pike: 'eq_war_pike',
+      hunting_quiver: 'eq_hunting_quiver',
+      razor_quiver: 'eq_quiver_arrows',
+      bladed_quiver: 'eq_bladed_quiver',
+      kite_shield: 'eq_kite_shield',
+      bone_shield: 'eq_bone_shield',
+      heraldic_shield: 'eq_shield_totem',
+      round_shield: 'eq_round_shield',
+      grim_shield: 'eq_bone_grim_shield',
+      royal_shield: 'eq_royal_shield',
+      monarch: 'eq_monarch_shield',
+      zakarum_shield: 'eq_zakarum_shield',
+      shrunken_head: 'eq_shrunken_totem',
+      cantor_trophy: 'eq_cantor_trophy',
+      worldtree_fetish: 'eq_worldtree_fetish',
+      horadric_astrolabe: 'eq_astrolabe_core',
+      construct_core_shield: 'eq_construct_furnace',
+      skull_cap: 'eq_skull_cap',
+      shako_base: 'eq_helm_shako',
+      corona: 'eq_royal_crown',
+      circlet_base: 'eq_circlet_simple',
+      tiara_base: 'eq_tiara_crown',
+      diadem: 'eq_circlet_diadem',
+      wolf_head: 'eq_wolf_head',
+      alpha_helm: 'eq_alpha_helm',
+      sky_spirit: 'eq_druid_pelt',
+      totemic_antler_pelt: 'eq_antler_crown',
+      full_helm_merc: 'eq_full_helm',
+      death_mask_merc: 'eq_death_mask',
+      demonhead_merc: 'eq_skull_demon_helm',
+      quilted_armor: 'eq_quilted_armor',
+      breast_plate: 'eq_breast_plate',
+      serpentskin: 'eq_light_robe',
+      mage_plate: 'eq_mage_plate',
+      lacquered_plate: 'eq_lacquered_plate',
+      archon_plate: 'eq_body_armor',
+      sacred_armor: 'eq_sacred_armor',
+      chain_mail_merc: 'eq_chain_mail',
+      templar_coat_merc: 'eq_templar_coat',
+      merc_archon: 'eq_merc_archon',
+      light_gauntlets: 'eq_light_gauntlets',
+      sharkskin_gloves: 'eq_sharkskin_gloves',
+      vampirebone_gloves: 'eq_gloves',
+      heavy_boots: 'eq_heavy_boots',
+      battle_boots: 'eq_boots',
+      myrmidon_greaves: 'eq_myrmidon_greaves',
+      plated_belt: 'eq_plated_belt',
+      spiderweb_sash: 'eq_spiderweb_sash',
+      runic_belt: 'eq_belt',
+      ring_base: 'eq_ring',
+      obsidian_signet: 'eq_obsidian_ring',
+      amulet_base: 'eq_amulet'
+  } as Record<string, string>,
 
-      // 2) 副手五类细分（游侠箭袋 vs 死灵祭祀骨颅 vs 秘术星盘/构装炉 vs 骸骨统盾 vs 圣堂十字盾！）
-      if (b.subType === 'quiver') return 'eq_quiver_arrows';
-      if (bid === 'horadric_astrolabe' || bid === 'construct_core_shield') return 'eq_astrolabe_core';
-      if (b.subType === 'totem' || bid === 'shrunken_head' || bid === 'cantor_trophy' || bid === 'worldtree_fetish') return 'eq_shrunken_totem';
-      if (bid === 'bone_shield' || bid === 'grim_shield' || bid === 'round_shield' || bid === 'monarch') return 'eq_bone_grim_shield';
-      if (b.slot === 'shield') return 'eq_shield_totem';
-
-      // 3) 头盔五类细分（德鲁伊鹿角狼头 vs 皇冠 vs 头环权冠 vs 铁面恶魔头 vs 军帽！）
-      if (bid === 'wolf_head' || bid === 'alpha_helm' || bid === 'sky_spirit' || bid === 'totemic_antler_pelt') return 'eq_druid_pelt';
-      if (bid === 'corona') return 'eq_royal_crown';
-      if (b.subType === 'circlet') return 'eq_circlet_diadem';
-      if (bid === 'shako_base') return 'eq_helm_shako';
-      if (b.slot === 'helm' || b.slot === 'merc_helm') return 'eq_skull_demon_helm';
-
-      // 4) 护甲轻重细分（海蛇皮/绗缝轻袍/法师甲 vs 重型板甲）与饰品手靴腰
-      if (bid === 'quilted_armor' || bid === 'serpentskin' || bid === 'mage_plate') return 'eq_light_robe';
-      if (b.slot === 'armor' || b.slot === 'merc_armor') return 'eq_body_armor';
-      if (b.slot === 'gloves') return 'eq_gloves';
-      if (b.slot === 'boots') return 'eq_boots';
-      if (b.slot === 'belt_eq') return 'eq_belt';
-      if (b.slot === 'amulet') return 'eq_amulet';
-      if (b.slot === 'ring') return 'eq_ring';
+  resolveRelicIconKey(item: any = null, slotHint = '') {
+    // 1) 护身符 6 类独立造型（1x1小符 / 1x2大符 / 1x3超大板 / 破免裂隙板 / 地狱火炬 / 毁灭灵魂石）
+    if (slotHint === 'torch') return 'eq_charm_torch';
+    if (slotHint === 'charm') {
+      if (item) {
+        const ug = String(item.uniqueGroup || '');
+        if (ug === 'torch') return 'eq_charm_torch';
+        if (ug === 'anni') return 'eq_anni_soulstone';
+        if (ug.startsWith('sunder') || item.sunderType || item.stats?.sunderLight) return 'eq_sunder_charm';
+        const chH = Number(item.h || 1);
+        if (chH >= 3) return 'eq_grand_charm';
+        if (chH === 2) return 'eq_large_charm';
+        return 'eq_small_charm';
+      }
+      return 'eq_grand_charm';
     }
-    const slotDefault = {
-      weapon: 'eq_sword_blade', alt_weapon: 'eq_sword_blade',
-      shield: 'eq_shield_totem', alt_shield: 'eq_shield_totem',
-      helm: 'eq_skull_demon_helm', merc_helm: 'eq_skull_demon_helm',
-      armor: 'eq_body_armor', merc_armor: 'eq_body_armor',
+    // 2) 33号太古符文 3 阶材质造型（1~11# 灰岩低符 / 12~21# 寒青玄武中符 / 22~33# 赤焰高符）
+    if (slotHint === 'rune') {
+      const ord = Number(item?.order || item?.runeOrder || 24);
+      if (ord < 12) return 'eq_low_rune';
+      if (ord <= 21) return 'eq_mid_rune';
+      return 'eq_high_rune';
+    }
+    // 3) 宝珠 3 类专属造型（基石机制星核宝珠 / 暗金彩虹刻面宝珠 / 魔法亮金镶爪宝珠）
+    if (slotHint === 'jewel') {
+      if (item) {
+        const jTier = String(item.tier || '');
+        const jId = String(item.id || '');
+        if (jTier === 'keystone' || item.isKeystone || jId.startsWith('jw_ks_')) return 'eq_keystone_jewel';
+        if (jTier === 'unique' || jId.startsWith('jw_facet_')) return 'eq_jewel_facet';
+        return 'eq_rare_jewel';
+      }
+      return 'eq_jewel_facet';
+    }
+    // 4) 82 种装备基底 100% 一对一专属独立图标 + 高阶暗金/套装/手工首饰专属变体
+    if (item && item.baseId) {
+      const bid = String(item.baseId);
+      if (bid === 'amulet_base' && (item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted')) {
+        return 'eq_pentagram_amulet';
+      }
+      if (bid === 'ring_base' && (item.quality === 'unique' || item.quality === 'set')) {
+        return 'eq_unique_band';
+      }
+      const exactIcon = this.BASE_EXACT_ICON_MAP[bid];
+      if (exactIcon) return exactIcon;
+    }
+    const slotDefault: Record<string, string> = {
+      weapon: 'eq_sword_blade', alt_weapon: 'eq_crystal_sword',
+      shield: 'eq_shield_totem', alt_shield: 'eq_kite_shield',
+      helm: 'eq_full_helm', merc_helm: 'eq_skull_demon_helm',
+      armor: 'eq_body_armor', merc_armor: 'eq_merc_archon',
       amulet: 'eq_amulet', belt_eq: 'eq_belt',
       gloves: 'eq_gloves', boots: 'eq_boots',
-      ring: 'eq_ring', ring_2: 'eq_ring',
+      ring: 'eq_ring', ring_2: 'eq_obsidian_ring',
       merc_weapon: 'eq_polearm_axe'
     };
     return slotDefault[slotHint] || 'eq_sword_blade';
   },
 
-  getRelicIconUri(item = null, slotHint = '') {
+  getRelicIconUri(item: any = null, slotHint = '') {
     const key = this.resolveRelicIconKey(item, slotHint);
     const bank = this.tier === 'fc_8bit' ? (this.nanoBananaRaw.fc8_icons || {}) : (this.nanoBananaRaw.hd2d_icons || {});
-    return bank[key] || '';
+    const raw = bank[key];
+    return typeof raw === 'string' ? raw : (raw && raw.uri ? raw.uri : '');
   },
 
   SKILL_EMBLEM_MAP: {

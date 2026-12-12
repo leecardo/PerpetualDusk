@@ -487,17 +487,20 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
         const grailFloor = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().rwRollFloorRatio || 0) : 0;
         let varCnt = 0;
         let varRatioSum = 0;
+        let allVarsMaxed = true;
         for (const [st, mn, mx] of matchedRw.mods) {
-          const effMin = mn + Math.floor((mx - mn) * grailFloor);
-          const rolledVal = randInt(effMin, mx);
-          if (mx > mn) {
+          const span = Math.max(0, mx - mn);
+          const effMin = span > 0 ? Math.min(mx - 1, mn + Math.floor(span * Math.min(0.25, grailFloor))) : mn;
+          const rolledVal = span > 0 ? randInt(effMin, mx) : mn;
+          if (span > 0) {
             varCnt += 1;
-            varRatioSum += (rolledVal - mn) / (mx - mn);
+            varRatioSum += (rolledVal - mn) / span;
+            if (rolledVal < mx) allVarsMaxed = false;
           }
           host.modifiers.push({ stat: st, value: rolledVal, source: 'runeword' });
         }
-        const rollPct = varCnt > 0 ? Math.round((varRatioSum / varCnt) * 100) : 100;
-        const isPerfRw = rollPct >= 96;
+        const rollPct = varCnt > 0 ? Math.round((varRatioSum / varCnt) * 100) : 0;
+        const isPerfRw = varCnt > 0 && allVarsMaxed;
         host.rwRollQualityPct = rollPct;
         host.isPerfectRoll = isPerfRw;
         host.displayName = `${matchedRw.name} [${base.name}]${isPerfRw ? ' [★满变]' : ''}`;
@@ -505,18 +508,18 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
         Game.grail.runewords.add(matchedRw.id);
         SoundFx.forgeAwakenChord();
         if (!silent) {
-          const blessNote = isPerfRw ? `（★变量品级 ${rollPct}% · 传世满变！）` : `（变量品级 ${rollPct}%）`;
+          const blessNote = isPerfRw
+            ? '（★变量品级 100% · 全部变量传世满变！）'
+            : (rollPct >= 88 ? `（变量品级 ${rollPct}% · 高变精品）` : `（变量品级 ${rollPct}%）`);
           pushLog(`★【赫拉迪姆符语铭刻】成功唤醒【${host.displayName}】${blessNote}！`, 'q-unique font-bold');
           showToast(`符文之语觉醒：${matchedRw.name} ${blessNote}`, 'gold');
-          if (true) {
-            getUiHooks().triggerForgeCeremony({
-              kind: 'runeword',
-              title: host.displayName,
-              subtitle: `符文序列共鸣完成 · 变量品级 ${rollPct}%${isPerfRw ? ' ★神品满变' : ''}`,
-              runes: matchedRw.seq.map(rid => RUNE_MAP[rid]?.name || rid),
-              itemUid: host.uid
-            });
-          }
+          getUiHooks().triggerForgeCeremony({
+            kind: 'runeword',
+            title: host.displayName,
+            subtitle: `符文序列共鸣完成 · 变量品级 ${rollPct}%${isPerfRw ? ' ★神品满变' : (rollPct >= 88 ? ' · 高变精品' : '')}`,
+            runes: matchedRw.seq.map(rid => RUNE_MAP[rid]?.name || rid),
+            itemUid: host.uid
+          });
         }
       } else if (!silent) {
         showToast('插槽已满，但符文顺序或底材类型未匹配任何符文之语（可用 15# Hel 洗孔重镶）', 'warn');

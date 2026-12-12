@@ -706,6 +706,13 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.hurricaneArmorTicks = 0;
       c.consecrationTicks = 0;
       c.dualAoeTacticalCd = 0;
+      c.staticFieldCd = 0;
+      c.necroMiasmaCd = 0;
+      c.arcanistVentCd = 0;
+      c.consecrationCd = 0;
+      c.sentryDeployCd = 0;
+      c.arrowRainCd = 0;
+      c.lastCurseLrTick = -99;
       c.dualAoeZoneTicks = 0;
       c.dualAoeZoneDmg = 0;
       c.timeDilationTicks = 0;
@@ -1158,6 +1165,12 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
     if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
     if ((c.dualAoeTacticalCd || 0) > 0) c.dualAoeTacticalCd -= 1;
+    if ((c.staticFieldCd || 0) > 0) c.staticFieldCd -= 1;
+    if ((c.necroMiasmaCd || 0) > 0) c.necroMiasmaCd -= 1;
+    if ((c.arcanistVentCd || 0) > 0) c.arcanistVentCd -= 1;
+    if ((c.consecrationCd || 0) > 0) c.consecrationCd -= 1;
+    if ((c.sentryDeployCd || 0) > 0) c.sentryDeployCd -= 1;
+    if ((c.arrowRainCd || 0) > 0) c.arrowRainCd -= 1;
     if ((c.dualAoeZoneTicks || 0) > 0) {
       c.dualAoeZoneTicks -= 1;
       if (c.tick % 10 === 0 && aliveEnemies.length > 0) {

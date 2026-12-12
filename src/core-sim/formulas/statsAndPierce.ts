@@ -133,7 +133,7 @@ export function getGrailBonuses() {
   const milestoneTitle = completionPct >= 90 ? '👑 永恒圣杯冠冕宗师 (≥90%)'
     : (completionPct >= 65 ? '✦ 庇护所大贤者 (≥65%)'
     : (completionPct >= 35 ? '❖ 赫拉迪姆学者 (≥35%)' : '荒野寻宝学徒'));
-  const rwRollFloorRatio = completionPct >= 90 ? 1.0 : (completionPct >= 65 ? 0.70 : (completionPct >= 35 ? 0.40 : 0));
+  const rwRollFloorRatio = completionPct >= 90 ? 0.20 : (completionPct >= 65 ? 0.12 : (completionPct >= 35 ? 0.06 : 0));
   const gheedLuckMult = completionPct >= 90 ? 1.60 : (completionPct >= 65 ? 1.35 : (completionPct >= 35 ? 1.18 : 1.0));
   const grailSynergyPct = completionPct >= 90 ? 15 : (completionPct >= 65 ? 8 : 0);
   return {
@@ -1714,65 +1714,97 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     const sk = kit.skills[g.kind];
     if (!sk || !canPayMana(sk.mana)) continue;
 
+    const isBossOrUber = Boolean(primary.isBoss || primary.isUber);
+    const isToughWave = Boolean(isBossOrUber || primary.isElite);
+    const sinceLastSetup = (c.tick || 0) - (c.lastCurseLrTick || -99);
+
     if (g.kind === 'curse_lr') {
       // 速刷模式(speed)对普通非免疫杂兵跳过防御护盾/降抗起手，直接倾泻主攻；保命模式(survival)提前 60 帧无缝续杯护盾！
-      const skipMinorBuffInSpeed = presetMode === 'speed' && !primary.isBoss && !resInfo.immune && !(mKey === 'shadow_assassin' && kit.doctrine !== 'B' && (cr?.activeSentries || 0) < 2);
+      const skipMinorBuffInSpeed = presetMode === 'speed' && !isBossOrUber && !resInfo.immune && !(mKey === 'shadow_assassin' && kit.doctrine !== 'B' && (cr?.activeSentries || 0) < 2);
       if (skipMinorBuffInSpeed) continue;
 
       let shouldTrigger0 = false;
       if (mKey === 'storm_sorcery') {
         shouldTrigger0 = (c.stormShieldTicks || 0) <= refreshPad;
       } else if (mKey === 'necrotic_artifice') {
-        shouldTrigger0 = primary.lowerResistTicks <= refreshPad && (presetMode === 'survival' || primary.isElite || resInfo.immune || resInfo.res >= 35);
+        // 死灵：普通低抗小怪直接骨矛/毒星秒杀，仅对高抗/精英/首领或保命模式补双咒
+        shouldTrigger0 = primary.lowerResistTicks <= refreshPad && (presetMode === 'survival' || isToughWave || resInfo.immune || resInfo.res >= 40);
       } else if (mKey === 'horadric_arcanist') {
         shouldTrigger0 = (kit.doctrine === 'B')
-          ? ((c.gravityWardTicks || 0) <= refreshPad || ((c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 65 : 20) && (c.gravityWardTicks || 0) <= 95))
+          ? ((c.gravityWardTicks || 0) <= refreshPad || (presetMode === 'survival' && (c.hero.absorbShield || 0) <= 50 && (c.gravityWardTicks || 0) <= 90))
           : ((c.timeDilationTicks || 0) <= refreshPad);
       } else if (mKey === 'zealot_penitent') {
         shouldTrigger0 = (c.battleCryBuffTicks || 0) <= refreshPad;
       } else if (mKey === 'holy_crusader') {
         shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= refreshPad;
       } else if (mKey === 'shadow_assassin') {
-        shouldTrigger0 = (kit.doctrine === 'B')
-          ? ((c.shadowFadeTicks || 0) <= refreshPad)
-          : (cr ? (cr.activeSentries || 0) < 5 : false);
+        if (kit.doctrine === 'B') {
+          shouldTrigger0 = (c.shadowFadeTicks || 0) <= refreshPad;
+        } else {
+          // 陷阱刺客路线A：杜绝开局连读 3 次放塔零输出！<2 塔时立即起 2 塔，已有 ≥2 塔后仅对精英/多怪在穿插主攻间隔 (sentryDeployCd) 补满 5 塔
+          const curSentries = cr ? (cr.activeSentries || 0) : 0;
+          shouldTrigger0 = curSentries < 2 || (curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3));
+        }
       } else if (mKey === 'valkyrie_ranger') {
-        shouldTrigger0 = (primary.huntersMarkTicks || 0) <= refreshPad && (presetMode === 'survival' || primary.isElite || aliveEnemies.length >= 2);
+        // 游侠：普通小怪直接多重箭/闪电之怒清场，绝不在杂兵波空抬手挂内视印记
+        shouldTrigger0 = (primary.huntersMarkTicks || 0) <= refreshPad && (presetMode === 'survival' || isToughWave || resInfo.immune || resInfo.res >= 45);
       } else if (mKey === 'primal_druid') {
         shouldTrigger0 = (kit.doctrine === 'B')
-          ? ((c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 75 : 25) && (c.feralRageTicks || 0) <= refreshPad)
-          : ((c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 75 : 20) && (c.hurricaneArmorTicks || 0) <= refreshPad);
+          ? ((c.feralRageTicks || 0) <= refreshPad)
+          : ((c.hurricaneArmorTicks || 0) <= refreshPad);
       }
       if (shouldTrigger0) return { kind: 'curse_lr', name: sk.name, mana: sk.mana };
     } else if (g.kind === 'static_field') {
       let shouldTrigger1 = false;
       if (mKey === 'storm_sorcery') {
-        const minStaticHp = presetMode === 'speed' ? 35 : Math.max(45, g.threshold);
-        shouldTrigger1 = (primary.isElite || (presetMode === 'speed' && aliveEnemies.length >= 2)) && !resInfo.immune && (primary.hp / primary.maxHp) * 100 > minStaticHp;
+        // v77 彻底根治苍穹司祭（尤其B路线冰火双范围）一波怪连续放多次静电立场的问题：
+        // 1) 严格高于当前难度静电削血底线 + 14%，且受 staticFieldCd 间隔与单怪施放次数硬封顶约束；
+        // 2) B路线（凛冬陨火）普通怪与常规精英 0 次静电（直接九天陨石+冰封球满伤灌死），仅对关底魔神/红门Boss起手削 1 次！
+        // 3) A路线（折线电弧）普通怪 0 次，常规精英最多起手 1 次(HP≥78%)，魔神Boss最多 2 次！
+        const utilRanksNow = getPrimaryUtilitySkillRanks(heroStats);
+        const effStaticFloor = primary.isUber ? Math.max(0.65, utilRanksNow.staticFloorRatio) : utilRanksNow.staticFloorRatio;
+        const hpRatio = primary.hp / Math.max(1, primary.maxHp);
+        const usedStatic = primary._staticCastCount || 0;
+        const lightCheck = calcEnemyEffectiveLightRes(primary, heroStats, mercStats, 'light');
+        if (!lightCheck.immune && (c.staticFieldCd || 0) <= 0 && hpRatio > effStaticFloor + 0.14 && hpRatio * 100 > Math.max(50, g.threshold)) {
+          if (kit.doctrine === 'B') {
+            shouldTrigger1 = isBossOrUber && usedStatic < 1 && hpRatio >= 0.78;
+          } else {
+            shouldTrigger1 = (isBossOrUber && usedStatic < 2) || (primary.isElite && usedStatic < 1 && hpRatio >= 0.78);
+          }
+        }
       } else if (mKey === 'necrotic_artifice') {
-        shouldTrigger1 = (primary.poisonDotTicks || 0) <= (presetMode === 'survival' ? 50 : 25) || (c.hero.absorbShield || 0) <= (presetMode === 'survival' ? 45 : 0);
+        // v77 修复死灵骨甲归零时 (0<=0) 无限连读剧毒瘴气的漏洞：受 necroMiasmaCd 约束，且单只残血小怪不浪费抬手补8秒DoT
+        const needPoison = (primary.poisonDotTicks || 0) <= (presetMode === 'survival' ? 40 : 12) && (isToughWave || aliveEnemies.length >= 2);
+        const needBoneArmor = presetMode === 'survival' && (c.hero.absorbShield || 0) <= 35 && (c.necroMiasmaCd || 0) <= 0;
+        shouldTrigger1 = (needPoison && (c.necroMiasmaCd || 0) <= 0) || needBoneArmor;
       } else if (mKey === 'horadric_arcanist') {
-        const heatGate = presetMode === 'speed' ? 72 : 80;
-        shouldTrigger1 = cr
-          ? (kit.doctrine === 'B' ? (cr.arcaneHeat || 0) >= heatGate : (cr.arcaneHeat || 0) >= heatGate + 2)
-          : false;
+        const heatGate = presetMode === 'speed' ? 74 : 80;
+        shouldTrigger1 = Boolean(cr && (c.arcanistVentCd || 0) <= 0 && (kit.doctrine === 'B' ? (cr.arcaneHeat || 0) >= heatGate : (cr.arcaneHeat || 0) >= heatGate + 2));
       } else if (mKey === 'zealot_penitent') {
+        // 苦修者：面对 ≥3 只非精英普通怪群时优先旋风斩/震地裂斩清群，不频繁停下旋风打单体断头（除非满怒 ≥88 或遇到物免/精英/剩 ≤2 怪）
         const rage = c.penitentRage || 0;
-        const rageGate = presetMode === 'speed' ? 40 : 55;
-        shouldTrigger1 = rage >= rageGate || (resInfo.immune && rage >= 28);
+        const rageGate = presetMode === 'speed' ? 44 : 55;
+        const crowdHoldAoe = aliveEnemies.length >= 3 && !isToughWave && !resInfo.immune && rage < 88;
+        shouldTrigger1 = !crowdHoldAoe && (rage >= rageGate || (resInfo.immune && rage >= 28));
       } else if (mKey === 'holy_crusader') {
-        const healLine = presetMode === 'survival' ? 0.92 : 0.80;
+        // 圣堂裁决官：禁止神圣之盾后立刻无缝连读奉献导致开局2回合零输出；满血打1~2只普通怪不铺奉献，群疗受 consecrationCd 保护
+        const healLine = presetMode === 'survival' ? 0.88 : 0.76;
         const allyHurt = c.hero.hp < c.hero.maxHp * healLine || (c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * healLine);
-        shouldTrigger1 = (c.consecrationTicks || 0) <= refreshPad || (allyHurt && (c.consecrationTicks || 0) <= 145);
+        if ((c.consecrationCd || 0) <= 0 && sinceLastSetup >= 12) {
+          shouldTrigger1 = allyHurt || ((c.consecrationTicks || 0) <= refreshPad && (isToughWave || aliveEnemies.length >= 3));
+        }
       } else if (mKey === 'shadow_assassin') {
         const reqChg = presetMode === 'speed' ? 2 : 3;
         shouldTrigger1 = cr
-          ? (kit.doctrine === 'B' ? (cr.martialCharges || 0) >= reqChg : ((cr.trapOverloadCharges || 0) >= reqChg && (cr.activeSentries || 0) >= 1))
+          ? (kit.doctrine === 'B' ? (cr.martialCharges || 0) >= reqChg : ((cr.trapOverloadCharges || 0) >= reqChg && (cr.activeSentries || 0) >= 2))
           : false;
       } else if (mKey === 'valkyrie_ranger') {
-        shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (presetMode === 'speed' || aliveEnemies.length >= 2 || primary.isElite);
+        // 游侠：禁止印记后紧接着连读箭雨导致开局2回合不出多重箭/闪电之怒；仅对精英/首领或 ≥3 怪群铺设箭雨电网
+        shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (c.arrowRainCd || 0) <= 0 && sinceLastSetup >= 12 && (isToughWave || aliveEnemies.length >= 3);
       } else if (mKey === 'primal_druid') {
-        shouldTrigger1 = (c.packStampedeCd || 0) <= 0;
+        // 德鲁伊：仅对精英/首领或 ≥3 怪群吹响万兽统帅令，且不与飓风甲/狼熊战躯背靠背空转
+        shouldTrigger1 = (c.packStampedeCd || 0) <= 0 && sinceLastSetup >= 12 && (isToughWave || aliveEnemies.length >= 3);
       }
       if (shouldTrigger1) return { kind: 'static_field', name: sk.name, mana: sk.mana };
     } else if (g.kind === 'chain_light') {

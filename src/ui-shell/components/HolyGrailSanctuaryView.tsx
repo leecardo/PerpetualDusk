@@ -18,7 +18,7 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
                 🏆 赫拉迪姆永恒圣杯殿堂 (Holy Grail Compendium)
               </h2>
               <p className="text-[11px] text-stone-400 mt-0.5">
-                首次掉落暗金、五幕魔神特绿(MI)、13套绿装、唤醒符文之语或拾取古符文即永久点亮同域圣杯，跨角色共享全局寻宝与满变保底神恩
+                首次掉落暗金、五幕魔神特绿(MI)、13套绿装、唤醒符文之语或拾取古符文即永久点亮同域圣杯，跨角色共享全局寻宝与变量防垫底神恩
               </p>
             </div>
             <span

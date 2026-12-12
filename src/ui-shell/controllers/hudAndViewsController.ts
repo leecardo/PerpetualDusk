@@ -1345,8 +1345,10 @@ export function renderCurrencyDrawer() {
               const cardBorder = cj.isPerfect
                 ? 'border-yellow-400/90 bg-[#1d170b]'
                 : (isKs ? 'border-fuchsia-500/70 bg-[#180d1e]' : (isUniq ? 'border-amber-600/55 bg-[#16120c]' : 'border-stone-800 bg-black/60'));
+              const jwIconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(cj, 'jewel') : '';
               return `
                 <div data-hover-jewel="custom:${cj.uid}" class="px-2 py-1.5 rounded border ${cardBorder} hover:border-amber-400/75 transition flex items-center justify-between gap-1.5 text-[11px] mono-num">
+                  ${jwIconUri ? `<img src="${jwIconUri}" alt="" class="w-6 h-6 object-contain shrink-0 rounded bg-black/50 p-0.5 border border-stone-800" />` : ''}
                   <div class="min-w-0 flex-1">
                     <div class="${nameCls} font-bold truncate">${cj.name}</div>
                     <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
@@ -1370,7 +1372,7 @@ export function renderCurrencyDrawer() {
     const nextRune = RUNES[idx + 1];
     const need = r.order >= 21 ? 2 : 3;
     const canUpgrade = cnt >= need && nextRune && r.order < 33;
-    const runeIconUri = (r.order >= 20 && typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(null, 'rune') : '';
+    const runeIconUri = (typeof StageBridge !== 'undefined') ? StageBridge.getRelicIconUri(r, 'rune') : '';
     return `
       <div data-hover-rune="${r.id}" class="p-2 rounded-lg bg-stone-900/90 border ${r.order >= 20 ? 'border-amber-700/60' : 'border-stone-800'} hover:border-amber-500/75 cursor-help transition flex flex-col justify-between text-xs mono-num">
         <div class="flex items-center gap-1.5 min-w-0">
@@ -1739,9 +1741,9 @@ export function renderGrailView() {
   const stepsEl = document.getElementById('grailMilestoneSteps');
   if (stepsEl) {
     const milestones = [
-      [35, '35% 赫拉迪姆学者', '符语保底≥40% · 赌博×1.18'],
-      [65, '65% 庇护所大贤者', '符语保底≥70% · 基石谐振+8%'],
-      [90, '90% 圣杯冠冕宗师', '★符语100%必满变 · 谐振+15%'],
+      [35, '35% 赫拉迪姆学者', '符语下限+6% · 赌博×1.18'],
+      [65, '65% 庇护所大贤者', '符语下限+12% · 基石谐振+8%'],
+      [90, '90% 圣杯冠冕宗师', '符语下限+20% · 基石谐振+15%'],
       [100, '100% 永恒圣杯大圆满', '全图鉴点亮 · 不朽刷宝冠冕']
     ] as const;
     stepsEl.innerHTML = milestones.map(([th, title, desc]) => {
@@ -1759,7 +1761,7 @@ export function renderGrailView() {
   if (sumEl) {
     sumEl.innerHTML = `
       <div>· 圣杯冠冕：<span class="font-bold q-unique">${b.milestoneTitle}</span></div>
-      <div>· 符语变量神恩：<span class="font-bold text-amber-200">${b.rwRollFloorRatio >= 1 ? '★100%必出满变' : (b.rwRollFloorRatio > 0 ? `下限保底 ≥${Math.round(b.rwRollFloorRatio * 100)}%` : '集满35%解锁')}</span></div>
+      <div>· 符语变量神恩：<span class="font-bold text-amber-200">${b.rwRollFloorRatio > 0 ? `防极低垫底 +${Math.round(b.rwRollFloorRatio * 100)}%` : '集满35%解锁'}</span></div>
       <div>· 基德赌博欧气：<span class="font-bold text-emerald-300">暗金/绿装 ×${b.gheedLuckMult}</span></div>
       <div>· 锻造/LP倍率：<span class="font-bold q-fused">+${b.bonusFp} FP / LP×${b.lpMult}</span></div>
       <div>· 全局寻宝/离线：<span class="font-bold text-yellow-300">+${b.bonusMf}% MF · ${b.maxOfflineHrs}h</span></div>
@@ -1783,6 +1785,7 @@ export function renderGrailView() {
       return {
         cat: 'uniques',
         tipKey: `uniq:${u.id}`,
+        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
         name: u.name,
         sub: `${BASES[u.baseId]?.name || u.baseId} · ${rTier.badge} (qlvl ${ql})`,
         sourceHint: `掉落出处：怪物等级 mLvl ≥ ${Math.max(1, ql - 4)} · ${tierHint}`,
@@ -1793,6 +1796,7 @@ export function renderGrailView() {
     ...pinUniques.map(u => ({
       cat: 'pinnacle',
       tipKey: `uniq:${u.id}`,
+      iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
       name: u.name,
       sub: `${BASES[u.baseId]?.name || u.baseId} · 💀绝望深渊III巅峰限定圣物`,
       sourceHint: `巅峰限定：地狱【绝望深渊 III (WT3)】讨伐 Lv.115 堕天死神·马萨伊尔 100% 专属掉落（保底 2~3 LP）`,
@@ -1804,6 +1808,7 @@ export function renderGrailView() {
       return {
         cat: 'mis',
         tipKey: `uniq:${u.id}`,
+        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
         name: u.name,
         sub: `${BASES[u.baseId]?.name || u.baseId} · ☣魔神专属特绿(MI)`,
         sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（噩梦 0.12% / 地狱 0.22%~0.41% 长线追猎）`,
@@ -1819,6 +1824,7 @@ export function renderGrailView() {
       return {
         cat: 'sets',
         tipKey: `set:${si.id}`,
+        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'set', setItemId: si.id, baseId: si.baseId }, BASES[si.baseId]?.slot || '') : '',
         name: si.name,
         sub: `${famShort} (${fam ? `${fam.fullPieces}件满套` : '套装'}) · ${BASES[si.baseId]?.name || si.baseId} · ${sTier.badge}`,
         sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神${sTier.tier === 'T1' ? ' (核心重器稀有)' : ''}，或祭坛同套转换`,
@@ -1831,9 +1837,12 @@ export function renderGrailView() {
         const rObj = RUNE_MAP[rid];
         return rObj ? `${rObj.order}#${rObj.name.split(' ')[1] || ''}` : rid;
       }).join(' + ');
+      const rwBase = Object.values(BASES).find((bObj: any) => bObj && (rw.allowedSubTypes || []).includes(bObj.subType) && (bObj.maxSoc || 0) >= (rw.seq || []).length)
+        || Object.values(BASES).find((bObj: any) => bObj && (rw.allowedSubTypes || []).includes(bObj.subType));
       return {
         cat: 'runewords',
         tipKey: `rw:${rw.id}`,
+        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(rwBase ? { baseId: (rwBase as any).id } : null, (rwBase as any)?.slot || 'weapon') : '',
         name: rw.name,
         sub: `${(rw.seq || []).length}孔符文之语 · [${seqStr}]`,
         sourceHint: `唤醒方式：在祭坛/原地铁匠台向 ${(rw.seq || []).length} 孔非魔法底材按序镶入上述符文`,
@@ -1848,6 +1857,7 @@ export function renderGrailView() {
       return {
         cat: 'runes',
         tipKey: `rune:${r.id}`,
+        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(r, 'rune') : '',
         name: r.name,
         sub: `第 ${r.order}# 号赫拉迪姆古符文`,
         sourceHint: `获取途径：${dropWhere}`,
@@ -1935,8 +1945,11 @@ export function renderGrailView() {
     gridEl.innerHTML = filtered.length > 0
       ? filtered.map(c => `
         <div data-grail-tip="${c.tipKey}" class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/25 border-amber-600/60 shadow-sm' : 'bg-stone-950/90 border-stone-800/90 opacity-80'} hover:border-amber-400/85 hover:opacity-100 cursor-help transition text-xs space-y-1">
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-bold ${c.cls} truncate">${c.ok ? '★ ' : '🔒 '}${c.name}</span>
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${(c as any).iconUri ? `<img src="${(c as any).iconUri}" alt="" class="w-5 h-5 object-contain shrink-0 rounded bg-black/50 p-0.5 border border-stone-800/90" />` : ''}
+              <span class="font-bold ${c.cls} truncate">${c.ok ? '★ ' : '🔒 '}${c.name}</span>
+            </div>
             <span class="text-[10px] shrink-0 px-1.5 py-0.2 rounded ${c.ok ? 'bg-amber-900/60 text-amber-200 border border-amber-600/50' : 'bg-stone-900 text-stone-400 border border-stone-800'}">${c.ok ? '已点亮' : '待收集'}</span>
           </div>
           <div class="text-[10px] text-stone-300 truncate">${c.sub}</div>

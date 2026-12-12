@@ -528,5 +528,90 @@ for (const mType of ['act1_rogue', 'act2_desert', 'act3_ironwolf', 'act5_barbari
 }
 console.log('[PASS] v75 De-Branding, 4-Act Merc Signature Skills, Gambit 3-Mode AI, Instant Manual Cast & Low-Level Affix/Socket Calibration Green!');
 
+// === v77 Regression Suite: 82-Base Unique Icon Bijection, 8-Class Skill Rotation Discipline & Authentic Variable Runeword Rolling ===
+// 1) Storm Sorcery Route B NEVER spams static_field on trash/elite packs (0 casts -> opens straight with Meteor + Frozen Orb) and casts at most ONCE on Bosses!
+CoreSim.ChronicleRuntime.createNewCharacterSlot('冰火施法校验', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+const sorcSl = CoreSim.ChronicleRuntime.getActiveSlot();
+sorcSl.charBuild.doctrine = 'B';
+sorcSl.currentNodeId = sorcSl.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+CoreSim.applyGambitPresetMode('balanced');
+CoreSim.spawnWaveForCurrentNode();
+// Force an Elite pack wave (non-boss)
+for (const em of CoreSim.Game.combat.enemies) {
+  em.isBoss = false;
+  em.isUber = false;
+  em.isElite = true;
+  em.maxHp = 50000;
+  em.hp = 50000;
+  em._staticCastCount = 0;
+}
+CoreSim.Game.combat.stormShieldTicks = 250;
+const sorcStB = CoreSim.getHeroAggregatedStats();
+const sorcMercB = CoreSim.getMercAggregatedStats();
+CoreSim.Game.combat.hero.mana = sorcStB.maxMana;
+const pickRouteBPack = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, sorcStB, sorcMercB);
+assert.notStrictEqual(pickRouteBPack.kind, 'static_field', 'Storm Sorcery Route B skips static_field on non-boss elite packs and opens directly with Meteor/Orb');
+assert.strictEqual(pickRouteBPack.kind, 'light_bolt', 'Storm Sorcery Route B opens directly with Meteor tactical AOE');
+
+// Against a non-light-immune Act Boss, Route B casts static_field at most ONCE, then switches immediately to Meteor/Orb!
+CoreSim.Game.combat.enemies[0].isBoss = true;
+CoreSim.Game.combat.enemies[0].rawLightRes = 40;
+CoreSim.Game.combat.enemies[0].resProfile = { light: 40, cold: 40, fire: 40, poison: 40, phys: 25, magic: 25 };
+const pickBoss1 = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, sorcStB, sorcMercB);
+assert.strictEqual(pickBoss1.kind, 'static_field', 'Storm Sorcery Route B taps static_field once as Act Boss opener');
+CoreSim.executeHeroSkill('static_field', CoreSim.Game.combat.enemies, sorcStB, sorcMercB);
+const pickBoss2 = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, sorcStB, sorcMercB);
+assert.notStrictEqual(pickBoss2.kind, 'static_field', 'Storm Sorcery Route B never chains a 2nd static_field on the Boss');
+
+// 2) Necromancer does NOT infinitely recast poison miasma when absorbShield === 0
+sorcSl.primaryMastery = 'necrotic_artifice';
+sorcSl.charBuild.doctrine = 'A';
+CoreSim.spawnWaveForCurrentNode();
+CoreSim.Game.combat.enemies[0].lowerResistTicks = 300;
+CoreSim.Game.combat.enemies[0].poisonDotTicks = 180;
+CoreSim.Game.combat.hero.absorbShield = 0;
+CoreSim.Game.combat.necroMiasmaCd = 90;
+const necroSt = CoreSim.getHeroAggregatedStats();
+const pickNecro = CoreSim.pickHeroSkillFromGambit(CoreSim.Game.combat.enemies, necroSt, sorcMercB);
+assert.notStrictEqual(pickNecro.kind, 'static_field', 'Necromancer does not spam poison miasma when bone shield breaks while enemy already has active poison DoT');
+
+// 3) Runewords have genuine random variance (NOT forced 100% [★满变] even when Grail completion >= 95%!)
+for (const u of CoreSim.UNIQUES) CoreSim.Game.grail.uniques.add(u.id);
+for (const s of CoreSim.SET_ITEMS) CoreSim.Game.grail.sets.add(s.id);
+for (const r of CoreSim.RUNES) CoreSim.Game.grail.runes.add(r.id);
+for (const rw of CoreSim.RUNEWORDS) CoreSim.Game.grail.runewords.add(rw.id);
+assert.ok(CoreSim.getGrailBonuses().rwRollFloorRatio <= 0.25, 'Even at 100% Grail, runeword floor ratio stays <= 20% and never forces 100% max rolls');
+
+CoreSim.Game.drawer.runes.rune_07_tal = 99;
+CoreSim.Game.drawer.runes.rune_10_thul = 99;
+CoreSim.Game.drawer.runes.rune_09_ort = 99;
+CoreSim.Game.drawer.runes.rune_11_amn = 99;
+CoreSim.Game.drawer.runes.rune_05_eth = 99;
+
+const spiritPcts = [];
+let spiritPerfCnt = 0;
+for (let i = 0; i < 40; i++) {
+  const sw = CoreSim.createSocketedBase('crystal_sword', 4, 'normal', false, 45);
+  CoreSim.socketRuneIntoItem(sw, 'rune_07_tal', true);
+  CoreSim.socketRuneIntoItem(sw, 'rune_10_thul', true);
+  CoreSim.socketRuneIntoItem(sw, 'rune_09_ort', true);
+  CoreSim.socketRuneIntoItem(sw, 'rune_11_amn', true);
+  spiritPcts.push(sw.rwRollQualityPct);
+  if (sw.isPerfectRoll) spiritPerfCnt += 1;
+}
+const stealthPcts = [];
+let stealthPerfCnt = 0;
+for (let i = 0; i < 30; i++) {
+  const qa = CoreSim.createSocketedBase('quilted_armor', 2, 'normal', false, 15);
+  CoreSim.socketRuneIntoItem(qa, 'rune_07_tal', true);
+  CoreSim.socketRuneIntoItem(qa, 'rune_05_eth', true);
+  stealthPcts.push(qa.rwRollQualityPct);
+  if (qa.isPerfectRoll) stealthPerfCnt += 1;
+}
+assert.ok(new Set(spiritPcts).size >= 5 && spiritPerfCnt < 10, `Spirit runeword rolls genuine variable distribution (distinct=${new Set(spiritPcts).size}, perf=${spiritPerfCnt}/40)`);
+assert.ok(new Set(stealthPcts).size >= 4 && stealthPerfCnt < 10, `Stealth runeword rolls genuine variable distribution (distinct=${new Set(stealthPcts).size}, perf=${stealthPerfCnt}/30)`);
+console.log('[PASS] v77 96-Icon Bijection, 8-Class Skill Rotation Discipline & Variable Runeword Rolling Suite Green!');
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

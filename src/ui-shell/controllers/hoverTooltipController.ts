@@ -138,7 +138,7 @@ function buildRuneTooltipHtml(runeId: string): string {
   const nextRune = idx >= 0 ? RUNES[idx + 1] : null;
   const need = r.order >= 21 ? 2 : 3;
   const reqLvl = Math.min(85, Math.max(11, 9 + r.order * 2));
-  const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(null, 'rune') : '';
+  const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(r, 'rune') : '';
   const compatRws = RUNEWORDS.filter(rw => Array.isArray(rw.seq) && rw.seq.includes(r.id));
   const dropWhere = r.order <= 12
     ? '普通/噩梦/地狱全境 & 遗忘高塔女伯爵'
@@ -284,14 +284,11 @@ function buildGrailTooltipHtml(tipKey: string): string {
     const collected = Boolean(Game.grail && Game.grail.runewords && Game.grail.runewords.has(rw.id));
     const seq: string[] = Array.isArray(rw.seq) ? rw.seq : [];
     const allowedSubTypes: string[] = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
-    const firstAllowedSlot = allowedSubTypes.includes('shield') || allowedSubTypes.includes('totem') || allowedSubTypes.includes('quiver') || allowedSubTypes.includes('astrolabe')
-      ? 'shield'
-      : allowedSubTypes.includes('body_armor') || allowedSubTypes.includes('armor')
-        ? 'armor'
-        : allowedSubTypes.includes('helm') || allowedSubTypes.includes('circlet')
-          ? 'helm'
-          : 'weapon';
-    const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(null, firstAllowedSlot) : '';
+    const sampleBase = Object.values(BASES).find((b: any) => b && allowedSubTypes.includes(b.subType) && (b.maxSoc || 0) >= seq.length)
+      || Object.values(BASES).find((b: any) => b && allowedSubTypes.includes(b.subType));
+    const iconUri = typeof StageBridge !== 'undefined'
+      ? StageBridge.getRelicIconUri(sampleBase ? { baseId: (sampleBase as any).id } : null, (sampleBase as any)?.slot || 'weapon')
+      : '';
     const allowedText = allowedSubTypes.map(st => SUBTYPE_LABELS[st] || st).join(' / ') || '对应孔数非魔法底材';
     const maxRuneOrder = seq.reduce((mx, rid) => Math.max(mx, RUNE_MAP[rid]?.order || 1), 1);
     const estReqLvl = Math.min(85, Math.max(13, 9 + maxRuneOrder * 2));
@@ -346,7 +343,7 @@ function buildCharmTooltipHtml(rawRef: string): string {
   }
   if (!ch) return '';
 
-  const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(null, ch.uniqueGroup ? 'torch' : 'charm') : '';
+  const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(ch, 'charm') : '';
   const sunderType = typeof Stage6Runtime.resolveSunderCharmType === 'function' ? Stage6Runtime.resolveSunderCharmType(ch) : null;
   const sunderMap: Record<string, string> = {
     phys: '物理破免 (怪物物理免疫破除至 95%) · 同类型全局唯一',
@@ -432,11 +429,11 @@ function buildJewelTooltipHtml(rawRef: string): string {
   if (sep <= 0) return '';
   const kind = rawRef.slice(0, sep);
   const id = rawRef.slice(sep + 1);
-  const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(null, 'jewel') : '';
 
   if (kind === 'static') {
     const jw: any = JEWEL_MAP[id] || HORADRIC_JEWELS.find(x => x.id === id);
     if (!jw) return '';
+    const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(jw, 'jewel') : '';
     const cnt = (Game.drawer && Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0;
     const isKs = jw.tier === 'keystone';
     const modLines = Array.isArray(jw.mods)
@@ -460,6 +457,7 @@ function buildJewelTooltipHtml(rawRef: string): string {
   const list = Array.isArray(Game.drawer?.customJewels) ? Game.drawer.customJewels : [];
   const cj: any = list.find((x: any) => x && x.uid === id);
   if (!cj) return '';
+  const iconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(cj, 'jewel') : '';
   const isKs = cj.tier === 'keystone';
   const isUniq = cj.tier === 'unique';
   const titleCls = isKs ? 'q-keystone' : (isUniq ? 'q-unique' : 'q-rare');

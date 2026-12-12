@@ -1327,6 +1327,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
 
   // ==================== 槽位 0：八专精非对称护体/双咒/时空阵/战吼/光环/哨卫塔/印记/飓风盾 ====================
   if (kind === 'curse_lr') {
+    c.lastCurseLrTick = c.tick || 0;
     if (mKey === 'storm_sorcery') {
       c.stormShieldTicks = Math.round((14 + rk0 * 0.4) * 25);
       c.stormShieldRatio = Math.min(0.48, (24 + rk0) / 100);
@@ -1393,6 +1394,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.activeSentries = Math.min(5, (cr.activeSentries || 0) + 2);
           cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
         }
+        c.sentryDeployCd = 42;
         StageBridge.pops.push({ text: `⚙哨卫塔 ${cr ? cr.activeSentries : 2}/5!`, x: 4.3, lane: 0, color: '#2dd4bf', ttl: 24 });
         pushLog(`${kit.skills.curse_lr.log} (当前在场 ${cr ? cr.activeSentries : 2}/5 座)`, 'text-teal-300');
       }
@@ -1426,9 +1428,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   // ==================== 槽位 1：八专精完全异构的核心机制（唯一静电 / 剧毒DoT / 泄热核爆 / 耗怒纯魔断头 / 奉献群疗 / 三球五连踢 / 箭雨区 / 万兽齐扑） ====================
   if (kind === 'static_field') {
     if (mKey === 'storm_sorcery') {
-      // 唯一保留百分比削血的女巫专属【静电立场】
+      // 唯一保留百分比削血的女巫专属【静电立场】（固定按闪电抗性结算，并记录每怪施放计数与冷却，彻底杜绝空放连读！）
+      c.staticFieldCd = 65;
       for (const e of aliveEnemies) {
-        const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+        e._staticCastCount = (e._staticCastCount || 0) + 1;
+        const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'light');
         if (ri.immune) continue;
         const effFloor = e.isUber ? Math.max(0.65, utilRanks.staticFloorRatio) : utilRanks.staticFloorRatio;
         const floorHp = Math.ceil(e.maxHp * effFloor);
@@ -1442,6 +1446,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       StageBridge.pops.push({ text: '⚡静电立场!', x: 7.4, lane: 1, color: '#7dd3fc', ttl: 20 });
     } else if (mKey === 'necrotic_artifice') {
       // 死灵：挂载持续 8 秒剧毒蚀骨 DoT（每5帧跳字）+ 白骨吸收护甲！
+      c.necroMiasmaCd = 125;
       const tickPoison = Math.max(12, Math.round((115 + rk1 * 14) * lvlScale * skillMult * customClassMult * utilCoreSynMult));
       for (const e of aliveEnemies) {
         e.poisonDotTicks = 200;
@@ -1481,9 +1486,13 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           StageBridge.pops.push({ text: `💥超新星奇点熔毁(${heatUsed}°)!`, x: 7.5, lane: 0, color: '#fb923c', ttl: 30 });
         }
       } else {
-        // 路线A【星轨稳态折射炮】：仅微泄 20 点炉温（精准维持在 [58..88] 恒温减2帧带！），射穿全排必暴星霜棱镜激光并回蓝 24%！
+        // 路线A【星轨稳态折射炮】：微泄炉温精准维持在 [58..88] 恒温减2帧带，并设 arcanistVentCd 确保破界射线平稳叠层！
+        c.arcanistVentCd = 45;
         if (cr && !preservedVent) cr.arcaneHeat = Math.max(60, Math.min(72, (cr.arcaneHeat || 84) - 20));
-        else if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相稳态恒温!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
+        else if (cr && preservedVent) {
+          cr.arcaneHeat = 74;
+          if (typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相稳态恒温74°!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
+        }
         c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.24));
         const ventBase = Math.round((545 + rk1 * 28) * lvlScale * skillMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52);
         for (const e of aliveEnemies) {
@@ -1514,6 +1523,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       }
     } else if (mKey === 'holy_crusader') {
       // 圣骑：铺设 10 秒【奉献圣地】持续地面圣火 + 立即治疗主角与随从！
+      c.consecrationCd = 130;
       c.consecrationTicks = 250;
       c.consecrationDmg = Math.max(14, Math.round((135 + rk1 * 15) * lvlScale * skillMult * utilCoreSynMult));
       const healRatio = Math.min(0.30, (14 + rk1 * 0.6) / 100);
@@ -1572,10 +1582,17 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         StageBridge.pops.push({ text: `💣火焰爆震·${sents}塔超载!`, x: 7.4, lane: 0, color: '#2dd4bf', ttl: 28 });
       }
     } else if (mKey === 'valkyrie_ranger') {
-      // 游侠：路线A铺设9秒【高空霜火箭雨】，路线B投射9秒【雷云风暴标·天罚电网】！
+      // 游侠：路线A铺设9秒【高空霜火箭雨】，路线B投射9秒【雷云风暴标·天罚电网】，且出手瞬间立即落地造成首波弹幕直伤！
+      c.arrowRainCd = 180;
       c.arrowRainTicks = 225;
       c.arrowRainDmg = Math.max(14, Math.round((130 + wepScaleAoe * 0.65 + rk1 * 14) * lvlScale * skillMult * utilCoreSynMult));
-      for (const e of aliveEnemies) e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
+      for (const e of aliveEnemies) {
+        e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
+        const riAr = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
+        if (!riAr.immune) {
+          damageEnemy(e, Math.max(1, Math.floor(c.arrowRainDmg * 1.45 * (1 - riAr.res / 100))), heroStats);
+        }
+      }
       StageBridge.pops.push(docCode === 'B'
         ? { text: '⚡雷云天罚电网!', x: 7.6, lane: 0, color: '#7dd3fc', ttl: 24 }
         : { text: '🏹霜火箭雨覆盖!', x: 7.6, lane: 0, color: '#fbbf24', ttl: 24 });
@@ -1605,7 +1622,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     c.penitentRage = Math.min(100, (c.penitentRage || 0) + (kind === 'chain_light' ? 22 : 28));
   } else if (mKey === 'shadow_assassin' && cr) {
     if (docCode === 'B') {
-      cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + 1);
+      cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + (kind === 'chain_light' ? 2 : 1));
     } else {
       cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
     }
