@@ -711,6 +711,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   },
 
   scrubTransientCombatAndStageState(nextNodeId = 'd0_camp') {
+    this.arcaneHeat = 0;
     const c = Game.combat;
     if (c) {
       c.stormShieldTicks = 0;
@@ -1217,7 +1218,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const hellOathNow = this.getActiveHellTormentSpec(sl);
     if (hellOathNow.regenPctPerSec > 0 && Game.combat && Game.combat.tick % 25 === 0 && aliveEnemies && aliveEnemies.length > 0) {
       for (const em of aliveEnemies) {
-        const antiHealActive = (em.openWoundsTicks || 0) > 0 || (em.poisonTicks || 0) > 0;
+        const antiHealActive = (em.openWoundsTicks || 0) > 0
+          || em._owActiveTick === Game.combat.tick
+          || (em.poisonDotTicks || 0) > 0
+          || (em.poisonTicks || 0) > 0;
         if (em.hp > 0 && em.hp < em.maxHp && !antiHealActive) {
           em.hp = Math.min(em.maxHp, em.hp + Math.max(15, Math.round(em.maxHp * (hellOathNow.regenPctPerSec / 100))));
         }
@@ -3423,7 +3427,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     this.flushToIdb(true);
   },
 
-  async flushToIdb(silent = true) {
+  async flushToIdb(silent = true): Promise<boolean> {
     this.captureLiveGameIntoActiveSlot();
     const payloadObj = {
       slots: this.slots,
@@ -3432,7 +3436,6 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       activeSlotId: this.activeSlotId,
     };
     const checksumCrc32 = crc32Hex(JSON.stringify(payloadObj));
-    this.lastCrc32 = checksumCrc32;
     const tag = this.activeBufferTag as 'A' | 'B';
     const bundle = {
       ...payloadObj,
@@ -3444,14 +3447,26 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       schemaVersion: 2
     };
     const adapter = this.getStorageAdapter();
-    await adapter.saveRollingBuffer(tag, bundle, {
-      slots: this.slots,
-      realms: Object.values(this.realms),
-      items: Object.values(this.itemsLedger),
-    });
+    let saved = false;
+    try {
+      saved = Boolean(await adapter.saveRollingBuffer(tag, bundle, {
+        slots: this.slots,
+        realms: Object.values(this.realms),
+        items: Object.values(this.itemsLedger),
+      }));
+    } catch {
+      saved = false;
+    }
+    if (!saved) {
+      getUiHooks().updateIdbBadgeUI(`${adapter.displayLabel} · 落盘失败`);
+      showToast(`存档落盘失败（${adapter.displayLabel} 写入失败或不可用），进度未持久化`, 'error');
+      return false;
+    }
+    this.lastCrc32 = checksumCrc32;
     this.activeBufferTag = tag === 'A' ? 'B' : 'A';
     this.updateIdbBadge(tag);
     if (!silent) showToast(`已通过原子事务落盘至 ${adapter.displayLabel} [缓冲槽 ${tag} · CRC32 ${checksumCrc32}]`, 'gold');
+    return true;
   },
 
   unclaimedOfflineSeconds: 0,
@@ -3550,25 +3565,74 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     return 'PD-CHRONICLE-V2-' + encodeBase64Utf8(JSON.stringify(payload));
   },
 
-  async importArchiveString(rawStr: string) {
+  async importArchiveString(rawStr: string): Promise<boolean> {
+    const isPlainObj = (v: any): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
     try {
       const clean = (rawStr || '').trim();
       if (!clean.startsWith('PD-CHRONICLE-V2-') && !clean.startsWith('D2CHRONICLE-V2-')) {
         showToast('无效的编年史存档码前缀（需以 PD-CHRONICLE-V2- 开头）', 'error');
-        return;
+        return false;
       }
       const obj = JSON.parse(decodeBase64Utf8(clean.replace(/^(PD-CHRONICLE-V2-|D2CHRONICLE-V2-)/, '')));
-      if (!Array.isArray(obj.slots) || !obj.realms || !obj.itemsLedger) throw new Error('bad structure');
-      this.slots = obj.slots;
-      this.realms = obj.realms;
-      this.itemsLedger = obj.itemsLedger;
-      this.activeSlotId = obj.activeSlotId || this.slots[0]?.slotId || '';
-      this.loadSlotIntoLiveGame(this.activeSlotId, true);
+      if (!isPlainObj(obj) || !Array.isArray(obj.slots) || !isPlainObj(obj.realms) || !isPlainObj(obj.itemsLedger)) {
+        throw new Error('bad structure');
+      }
+      for (let i = 0; i < obj.slots.length; i++) {
+        const s = obj.slots[i];
+        if (!isPlainObj(s) || typeof s.slotId !== 'string' || !s.slotId.trim() || typeof s.realm !== 'string' || !s.realm.trim()) {
+          throw new Error(`invalid slot at index ${i}`);
+        }
+      }
+      for (const [rk, rv] of Object.entries(obj.realms)) {
+        if (!rk || !isPlainObj(rv)) {
+          throw new Error(`invalid realm entry: ${rk}`);
+        }
+      }
+      for (const [ik, iv] of Object.entries(obj.itemsLedger)) {
+        if (!isPlainObj(iv) || typeof iv.ownerScope !== 'string' || !iv.ownerScope.trim() || typeof iv.uid !== 'string' || !iv.uid.trim()) {
+          throw new Error(`invalid item ledger entry: ${ik}`);
+        }
+      }
+      if (obj.activeSlotId != null && typeof obj.activeSlotId !== 'string') {
+        throw new Error('invalid activeSlotId');
+      }
+
+      const candidateActiveSlotId = (obj.activeSlotId && obj.slots.some((s: any) => s.slotId === obj.activeSlotId))
+        ? obj.activeSlotId
+        : (obj.slots[0]?.slotId || '');
+
+      if (this.hasActiveCharacter()) {
+        this.captureLiveGameIntoActiveSlot();
+      }
+      const rollbackSnapshot = {
+        slots: JSON.parse(JSON.stringify(this.slots)),
+        realms: JSON.parse(JSON.stringify(this.realms)),
+        itemsLedger: JSON.parse(JSON.stringify(this.itemsLedger)),
+        activeSlotId: this.activeSlotId,
+      };
+
+      try {
+        this.slots = obj.slots;
+        this.realms = obj.realms;
+        this.itemsLedger = obj.itemsLedger;
+        this.activeSlotId = candidateActiveSlotId;
+        this.loadSlotIntoLiveGame(this.activeSlotId, true);
+      } catch (loadErr) {
+        this.slots = rollbackSnapshot.slots;
+        this.realms = rollbackSnapshot.realms;
+        this.itemsLedger = rollbackSnapshot.itemsLedger;
+        this.activeSlotId = rollbackSnapshot.activeSlotId;
+        this.loadSlotIntoLiveGame(this.activeSlotId, true);
+        throw loadErr;
+      }
+
       await this.flushToIdb(false);
       this.renderExpeditionAndSlotsUI();
       getUiHooks().renderArchiveModalIfOpen();
+      return true;
     } catch (e: any) {
-      showToast('存档码解析异常：' + e.message, 'error');
+      showToast('存档码解析异常：' + (e?.message || String(e)), 'error');
+      return false;
     }
   },
 };

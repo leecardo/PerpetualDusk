@@ -3415,3 +3415,320 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, 100-BP Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
 }
+
+// =========================================================================
+// 10-Bug Regression Suite (Save/Import, Offline, Heat, Def, Merc Proc, OW, Poison, Ward+IceArmor, 95% Cap Audit)
+// =========================================================================
+{
+  const toasts = [];
+  const origUiHooks = { ...CoreSim.getUiHooks() };
+  CoreSim.bindUiShellToPorts({
+    showToast(text, tone = 'info') {
+      toasts.push({ text, tone });
+    },
+  });
+
+  try {
+    // Prepare a clean memory adapter & two heroes
+    const regAdapter = new Storage.MemoryStorageAdapter();
+    CoreSim.ChronicleRuntime.setStorageAdapter(regAdapter);
+    CoreSim.ChronicleRuntime.slots = [];
+    CoreSim.ChronicleRuntime.realms = {};
+    CoreSim.ChronicleRuntime.itemsLedger = {};
+    CoreSim.ChronicleRuntime.activeSlotId = '';
+    CoreSim.ChronicleRuntime.initialized = true;
+
+    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归法师A', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame', 'A'), true);
+    const heroA = CoreSim.ChronicleRuntime.getActiveSlot();
+    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归秘术B', 'softcore', 'horadric_arcanist', 'storm_sorcery', 'lv88_endgame', 'A'), true);
+    const heroB = CoreSim.ChronicleRuntime.getActiveSlot();
+    assert.ok(heroA && heroB && heroA.slotId !== heroB.slotId, '[Reg] Created two distinct heroes for regression suite');
+
+    // --- Bug #1: Bad save import must NOT corrupt in-memory state ---
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
+    const snapSlotIdsBefore = CoreSim.ChronicleRuntime.slots.map(s => s.slotId);
+    const snapActiveBefore = CoreSim.ChronicleRuntime.activeSlotId;
+    const snapLedgerCountBefore = Object.keys(CoreSim.ChronicleRuntime.itemsLedger).length;
+
+    const badArchivePayload = {
+      v: 26,
+      slots: [{ slotId: 'slot_corrupt_1', realm: 'softcore', heroName: '坏档角色', primaryMastery: 'storm_sorcery', secondaryMastery: 'horadric_arcanist', level: 88 }],
+      realms: { 'softcore:standard': { materials: { gold: 1 }, runes: {}, jewels: {}, customJewels: [] } },
+      itemsLedger: {
+        bad_item_1: { uid: 'bad_item_1', baseId: 'shako' }, // missing ownerScope!
+      },
+      activeSlotId: 'slot_corrupt_1',
+    };
+    const badCode = 'PD-CHRONICLE-V2-' + CoreSim.encodeBase64Utf8(JSON.stringify(badArchivePayload));
+    const importOk = await CoreSim.ChronicleRuntime.importArchiveString(badCode);
+    assert.strictEqual(importOk, false, '[Bug #1] Bad archive import returns false');
+    assert.deepStrictEqual(
+      CoreSim.ChronicleRuntime.slots.map(s => s.slotId),
+      snapSlotIdsBefore,
+      '[Bug #1] Original slots preserved after failed import'
+    );
+    assert.strictEqual(CoreSim.ChronicleRuntime.activeSlotId, snapActiveBefore, '[Bug #1] Original activeSlotId preserved after failed import');
+    assert.strictEqual(Object.keys(CoreSim.ChronicleRuntime.itemsLedger).length, snapLedgerCountBefore, '[Bug #1] Original itemsLedger preserved after failed import');
+
+    // --- Bug #2: Save failure must NOT report success or flip buffer tag ---
+    const tagBeforeFail = CoreSim.ChronicleRuntime.activeBufferTag;
+    const crcBeforeFail = CoreSim.ChronicleRuntime.lastCrc32;
+    const failingAdapter = {
+      ...regAdapter,
+      displayLabel: 'FailingMockIDB',
+      async saveRollingBuffer() { return false; },
+    };
+    CoreSim.ChronicleRuntime.setStorageAdapter(failingAdapter);
+    toasts.length = 0;
+    const flushFailRes = await CoreSim.ChronicleRuntime.flushToIdb(false);
+    assert.strictEqual(flushFailRes, false, '[Bug #2] flushToIdb returns false when saveRollingBuffer returns false');
+    assert.strictEqual(CoreSim.ChronicleRuntime.activeBufferTag, tagBeforeFail, '[Bug #2] activeBufferTag must NOT flip on failed save');
+    assert.strictEqual(CoreSim.ChronicleRuntime.lastCrc32, crcBeforeFail, '[Bug #2] lastCrc32 must NOT update on failed save');
+    assert.ok(toasts.some(t => t.tone === 'error' && t.text.includes('失败')), '[Bug #2] Failed save shows error toast');
+    assert.ok(!toasts.some(t => t.text.includes('原子事务落盘')), '[Bug #2] Failed save must NOT show success toast');
+    CoreSim.ChronicleRuntime.setStorageAdapter(regAdapter);
+    const flushOkRes = await CoreSim.ChronicleRuntime.flushToIdb(true);
+    assert.strictEqual(flushOkRes, true, '[Bug #2] flushToIdb returns true on healthy storage');
+    assert.notStrictEqual(CoreSim.ChronicleRuntime.activeBufferTag, tagBeforeFail, '[Bug #2] activeBufferTag flips after successful save');
+
+    // --- Bug #3: Background character offline settlement uses real gear & build ---
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
+    const bgEvalBefore = CoreSim.Stage8Runtime.evaluateSlotForRoute(heroB, false);
+    const superBgRing = {
+      uid: 'reg_bg_ring_1',
+      baseId: 'ring_base',
+      quality: 'unique',
+      identified: true,
+      ethBroken: false,
+      displayName: '回归测试戒',
+      ownerScope: `char:${heroB.slotId}:equipped:ring_2`,
+      realmKey: 'softcore:standard',
+      modifiers: [
+        { stat: 'all_skills', value: 6 },
+        { stat: 'enemy_light_res_pierce', value: 45 },
+        { stat: 'magic_find', value: 220 },
+      ],
+    };
+    CoreSim.ChronicleRuntime.itemsLedger[superBgRing.uid] = superBgRing;
+    const bgBuild = CoreSim.BuildSynergyCore.ensureBuild(heroB);
+    bgBuild.ene = (bgBuild.ene || 0) + 120;
+
+    const bgEvalAfter = CoreSim.Stage8Runtime.evaluateSlotForRoute(heroB, false);
+    assert.ok(bgEvalAfter.estDps > bgEvalBefore.estDps, `[Bug #3] Background DPS increased with gear/build (${bgEvalBefore.estDps} -> ${bgEvalAfter.estDps})`);
+    assert.strictEqual(bgEvalAfter.mfPct, bgEvalBefore.mfPct + 220, `[Bug #3] Background MF reflected real ring (+220: ${bgEvalBefore.mfPct} -> ${bgEvalAfter.mfPct})`);
+    // Switch heroB to active and verify parity!
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroB.slotId, false);
+    const activeEvalHeroB = CoreSim.Stage8Runtime.evaluateSlotForRoute(heroB, false);
+    assert.strictEqual(bgEvalAfter.estDps, activeEvalHeroB.estDps, `[Bug #3] Background DPS (${bgEvalAfter.estDps}) matches Active DPS (${activeEvalHeroB.estDps})`);
+    assert.strictEqual(bgEvalAfter.mfPct, activeEvalHeroB.mfPct, `[Bug #3] Background MF (${bgEvalAfter.mfPct}) matches Active MF (${activeEvalHeroB.mfPct})`);
+
+    // --- Bug #4: Horadric Arcanist arcaneHeat does NOT leak across characters ---
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroB.slotId, true);
+    CoreSim.ChronicleRuntime.arcaneHeat = 85;
+    const fcrHot = CoreSim.getHeroAggregatedStats().faster_cast_rate;
+    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归新秘术C', 'softcore', 'horadric_arcanist', 'storm_sorcery', 'lv88_endgame', 'A'), true);
+    const heroC = CoreSim.ChronicleRuntime.getActiveSlot();
+    assert.strictEqual(CoreSim.ChronicleRuntime.arcaneHeat, 0, '[Bug #4] New Horadric Arcanist starts with ChronicleRuntime.arcaneHeat = 0 (no 85 heat leak)');
+    const fcrFresh = CoreSim.getHeroAggregatedStats().faster_cast_rate;
+    // Set heat to 85 on heroC to verify +35 FCR only applies when heroC actually has heat
+    CoreSim.ChronicleRuntime.arcaneHeat = 85;
+    const fcrFreshHot = CoreSim.getHeroAggregatedStats().faster_cast_rate;
+    assert.strictEqual(fcrFreshHot - fcrFresh, 35, '[Bug #4] Fresh arcanist did not inherit +35 FCR from previous character heat');
+    assert.ok(fcrHot > 0 && heroC, '[Bug #4] Sanity check passed');
+    // Switching back to heroB also scrubs transient heat
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroB.slotId, true);
+    assert.strictEqual(CoreSim.ChronicleRuntime.arcaneHeat, 0, '[Bug #4] Switching character scrubs ChronicleRuntime.arcaneHeat to 0');
+
+    // --- Bug #5: Armor flat_defense is NOT double-counted (including El rune) ---
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
+    // Strip all equipped items & charms to isolate pure armor defense math
+    for (const k of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[k] = null;
+    CoreSim.Stage6Runtime.placedCharms = [];
+    CoreSim.Game.mercType = 'act2_desert';
+    CoreSim.Game.mercAura = 'might';
+    const testArmor = CoreSim.finalizeItemDefenseAndDamage({
+      uid: 'reg_armor_flat',
+      baseId: 'archon_plate',
+      quality: 'rare',
+      identified: true,
+      ethBroken: false,
+      rawDefRoll: 500,
+      sockets: 2,
+      socketedRunes: [],
+      socketedJewels: [],
+      modifiers: [],
+    });
+    CoreSim.Game.equipped.armor = testArmor;
+    const defBeforeFlat = CoreSim.getHeroAggregatedStats().total_defense;
+    const armorDefBefore = testArmor.defense;
+    testArmor.modifiers.push({ stat: 'flat_defense', value: 100 });
+    CoreSim.finalizeItemDefenseAndDamage(testArmor);
+    const defAfterFlat = CoreSim.getHeroAggregatedStats().total_defense;
+    assert.strictEqual(testArmor.defense - armorDefBefore, 100, '[Bug #5] Armor defense increased by +100');
+    assert.strictEqual(defAfterFlat - defBeforeFlat, 100, `[Bug #5] Hero total_defense increased by +100, NOT +200 (delta=${defAfterFlat - defBeforeFlat})`);
+
+    // Also test real El rune (+15 flat_defense on armor)
+    CoreSim.Game.drawer.runes.rune_01_el = (CoreSim.Game.drawer.runes.rune_01_el || 0) + 1;
+    const defBeforeEl = CoreSim.getHeroAggregatedStats().total_defense;
+    const armorDefBeforeEl = testArmor.defense;
+    const elOk = CoreSim.socketRuneIntoItem(testArmor, 'rune_01_el', true);
+    assert.ok(elOk, '[Bug #5] Socketed El rune into armor');
+    const defAfterEl = CoreSim.getHeroAggregatedStats().total_defense;
+    assert.strictEqual(testArmor.defense - armorDefBeforeEl, 15, '[Bug #5] El rune adds +15 to armor.defense');
+    assert.strictEqual(defAfterEl - defBeforeEl, 15, `[Bug #5] El rune adds +15 to hero total_defense, NOT +30 (delta=${defAfterEl - defBeforeEl})`);
+
+    // Non-armor flat_defense (ring) must STILL count once
+    const flatDefRing = {
+      uid: 'reg_ring_flat_def',
+      baseId: 'ring_base',
+      quality: 'rare',
+      identified: true,
+      ethBroken: false,
+      modifiers: [{ stat: 'flat_defense', value: 50 }],
+    };
+    CoreSim.Game.equipped.ring = flatDefRing;
+    const defAfterRing = CoreSim.getHeroAggregatedStats().total_defense;
+    assert.strictEqual(defAfterRing - defAfterEl, 50, `[Bug #5] Non-armor ring +50 flat_defense still applies once (delta=${defAfterRing - defAfterEl})`);
+
+    // --- Bug #6: Merc proc spells must NOT inherit hero personal pierce ---
+    const dummyTarget = {
+      id: 'reg_merc_proc_dummy',
+      hp: 100000,
+      maxHp: 100000,
+      rawLightRes: 80,
+      resProfile: { light: 80, fire: 80, cold: 80, poison: 80, phys: 25, magic: 25 },
+    };
+    const baseHeroSt = { heroLevel: 88, all_skills: 0, charm_skills: 0, sorceress_skills: 0, keystone_synergy_pct: 0, enemy_light_res_pierce: 0 };
+    const highPierceHeroSt = { ...baseHeroSt, enemy_light_res_pierce: 80 };
+    const baseMercSt = { enemy_light_res_pierce: 0, proc_chain_lightning_on_hit: 100, conviction_aura_lvl: 0, aura: 'might' };
+    CoreSim.Game.sunderEnabled = false;
+    CoreSim.Game.combat.merc.hp = 1000;
+    const dmgHero0 = CoreSim.ItemProcRuntime.calcProcSpellDamage(350, baseHeroSt, baseMercSt, dummyTarget, 'light', 'merc');
+    const dmgHero80 = CoreSim.ItemProcRuntime.calcProcSpellDamage(350, highPierceHeroSt, baseMercSt, dummyTarget, 'light', 'merc');
+    assert.strictEqual(dmgHero80, dmgHero0, `[Bug #6] Merc proc spell damage must not inherit hero personal pierce (${dmgHero0} vs ${dmgHero80})`);
+    // Shared Conviction aura MUST still benefit merc proc spell
+    const convMercSt = { ...baseMercSt, conviction_aura_lvl: 12 };
+    const dmgWithConv = CoreSim.ItemProcRuntime.calcProcSpellDamage(350, baseHeroSt, convMercSt, dummyTarget, 'light', 'merc');
+    assert.ok(dmgWithConv > dmgHero0, `[Bug #6] Shared Conviction aura still increases merc proc damage (${dmgHero0} -> ${dmgWithConv})`);
+    // Also verify through onMercActionHit end-to-end
+    const origRand = Math.random;
+    Math.random = () => 0.0;
+    try {
+      CoreSim.ItemProcRuntime.lastTickByProc = {};
+      const e1 = { ...dummyTarget, hp: 50000 };
+      CoreSim.ItemProcRuntime.onMercActionHit(e1, [e1], baseHeroSt, baseMercSt);
+      const dealt0 = 50000 - e1.hp;
+      CoreSim.ItemProcRuntime.lastTickByProc = {};
+      const e2 = { ...dummyTarget, hp: 50000 };
+      CoreSim.ItemProcRuntime.onMercActionHit(e2, [e2], highPierceHeroSt, baseMercSt);
+      const dealt80 = 50000 - e2.hp;
+      assert.ok(dealt0 > 0 && dealt0 === dealt80, `[Bug #6] onMercActionHit proc damage invariant to hero personal pierce (${dealt0} vs ${dealt80})`);
+    } finally {
+      Math.random = origRand;
+    }
+
+    // --- Bug #7: openWoundsTicks expires on monsters without regenPerTick ---
+    const owDummy = { id: 'reg_ow_dummy', hp: 5000, maxHp: 5000, regenPerTick: 0, openWoundsTicks: 2 };
+    CoreSim.Game.combat.enemies = [owDummy];
+    const hStTmp = CoreSim.getHeroAggregatedStats();
+    const mStTmp = CoreSim.getMercAggregatedStats();
+    for (let t = 0; t < 10; t++) {
+      CoreSim.Game.combat.tick += 1;
+      CoreSim.Stage7Runtime.stepTickHooks(CoreSim.Game.combat, hStTmp, mStTmp);
+    }
+    assert.strictEqual(owDummy.openWoundsTicks, 0, '[Bug #7] openWoundsTicks decrements to 0 even when regenPerTick === 0');
+
+    // --- Bug #8: Poison (poisonDotTicks) blocks Hell Oath of Torment regen, including on its last tick ---
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
+    const slHell = CoreSim.ChronicleRuntime.getActiveSlot();
+    slHell.difficulty = 'hell';
+    slHell.hellTormentTier = 2; // WT2: 2.0%/s regen on tick % 25 === 0
+    const poisDummy = {
+      id: 'reg_pois_dummy',
+      hp: 50000,
+      maxHp: 100000,
+      regenPerTick: 0,
+      openWoundsTicks: 0,
+      poisonDotTicks: 1, // last tick!
+      poisonDotDmg: 100,
+      rawLightRes: 0,
+      resProfile: { poison: 0, light: 0, fire: 0, cold: 0, phys: 0, magic: 0 },
+    };
+    CoreSim.Game.combat.enemies = [poisDummy];
+    CoreSim.Game.combat.tick = 25;
+    CoreSim.Game.combat.stormShieldTicks = 0;
+    CoreSim.Game.combat.arrowRainTicks = 0;
+    CoreSim.Game.combat.consecrationTicks = 0;
+    CoreSim.Game.combat.dualAoeZoneTicks = 0;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([poisDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.ok(poisDummy.hp <= 50000, `[Bug #8] Poisoned monster must NOT regen via Hell Torment Oath on last tick (hp=${poisDummy.hp})`);
+    assert.strictEqual(poisDummy.poisonDotTicks, 0, '[Bug #8] Last tick of poisonDotTicks expires to 0 after DoT settlement');
+    const hpAfterLastPoisonTick = poisDummy.hp;
+    // Now with poisonDotTicks === 0, next regen tick DOES heal
+    CoreSim.Game.combat.tick = 50;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([poisDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.ok(poisDummy.hp > hpAfterLastPoisonTick, `[Bug #8] After poison expires, Hell Torment Oath regen resumes (${hpAfterLastPoisonTick} -> ${poisDummy.hp})`);
+
+    // --- Bug #9: A3 glacial_ward does NOT overwrite Purifying Ward (arcaneWardTicks) resist bonus ---
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
+    const slWard = CoreSim.ChronicleRuntime.getActiveSlot();
+    slWard.difficulty = 'normal';
+    slWard.hellTormentTier = 0;
+    slWard.mercType = 'act3_ironwolf';
+    slWard.mercAura = 'glacial_ward';
+    CoreSim.Game.mercType = 'act3_ironwolf';
+    CoreSim.Game.mercAura = 'glacial_ward';
+    CoreSim.Game.combat.merc.hp = 1000;
+    for (const k of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[k] = null;
+    CoreSim.Stage6Runtime.placedCharms = [];
+    CoreSim.Stage7Runtime.arcaneWardTicks = 0;
+    const stNoWard = CoreSim.getHeroAggregatedStats();
+    CoreSim.Stage7Runtime.arcaneWardTicks = 125;
+    const stWithWard = CoreSim.getHeroAggregatedStats();
+    CoreSim.Stage7Runtime.arcaneWardTicks = 0;
+    assert.strictEqual(
+      stWithWard.lightning_resist,
+      Math.min(stWithWard.max_resist_cap, stNoWard.lightning_resist + 35),
+      `[Bug #9] A3 glacial_ward preserves +35 resist from Purifying Ward (${stNoWard.lightning_resist} -> ${stWithWard.lightning_resist}, cap=${stWithWard.max_resist_cap})`
+    );
+    assert.strictEqual(stWithWard.damage_reduced_pct - stNoWard.damage_reduced_pct, 25, '[Bug #9] Purifying Ward DR +25% also applies cleanly');
+
+    // --- Bug #10: Invariant auditor allows legal 95% resist & splits skill quota vs resist checks ---
+    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归圣堂95抗', 'softcore', 'holy_crusader', 'horadric_arcanist', 'lv88_endgame', 'A'), true);
+    const heroPal = CoreSim.ChronicleRuntime.getActiveSlot();
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroPal.slotId, true);
+    heroPal.difficulty = 'normal';
+    heroPal.hellTormentTier = 0;
+    heroPal.mercType = 'act3_ironwolf';
+    heroPal.mercAura = 'glacial_ward';
+    CoreSim.Game.mercType = 'act3_ironwolf';
+    CoreSim.Game.mercAura = 'glacial_ward';
+    CoreSim.Game.combat.merc.hp = 1000;
+    CoreSim.Game.equipped.ring = {
+      uid: 'reg_95_cap_ring',
+      baseId: 'ring_base',
+      quality: 'unique',
+      identified: true,
+      ethBroken: false,
+      sockets: 0,
+      socketedRunes: [],
+      socketedJewels: [],
+      modifiers: [
+        { stat: 'max_light_res_cap_bonus', value: 5 },
+        { stat: 'all_resistances', value: 120 },
+      ],
+    };
+    await CoreSim.ChronicleRuntime.flushToIdb(true);
+    const st95 = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(st95.max_resist_cap, 95, `[Bug #10] Legal Holy Crusader +5 cap + A3 glacial_ward reaches 95% cap (got ${st95.max_resist_cap})`);
+    assert.strictEqual(st95.lightning_resist, 95, `[Bug #10] Hero legally reaches 95% lightning resist (got ${st95.lightning_resist})`);
+    const audit95 = CoreSim.InvariantAuditorCore.runInvariantAudit(true);
+    assert.strictEqual(audit95.ok, true, `[Bug #10] Watchdog passes legal 95% resist (failed=${audit95.checks.filter(c => !c.ok).map(c => c.name).join(', ')})`);
+    assert.ok(audit95.checks.some(c => c.name.includes('65/35')), '[Bug #10] Skill quota check exists separately');
+    assert.ok(audit95.checks.some(c => c.name.includes('四抗上限')), '[Bug #10] Resist/cap bounds check exists separately from skill quota');
+
+    console.log('[PASS] 10-Bug Regression Suite (Save/Import, Flush, Offline Snapshot, Heat, FlatDef, Merc Proc, OW, Poison Anti-Heal, Ward+IceArmor, 95% Cap Audit) Green!');
+  } finally {
+    CoreSim.bindUiShellToPorts(origUiHooks);
+  }
+}

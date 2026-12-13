@@ -4,7 +4,7 @@
  * 100% Zero-DOM Pure TypeScript.
  */
 import {
-  BASES, RUNES, UNIQUES, SET_ITEMS, MASTERY_DEFS, DIFFICULTY_TIERS,
+  BASES, RUNES, UNIQUES, SET_ITEMS, MASTERY_DEFS, MERC_ARCHETYPES, DIFFICULTY_TIERS,
   WAYPOINT_HUNT_ZONES, HORADRIC_JEWELS, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel, getDualClassTitle,
   getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool
 } from '../data';
@@ -300,37 +300,165 @@ export const Stage8Runtime: any = {
     return slot.assignedRouteId;
   },
 
+  withSlotSnapshot<T>(slot: any, fn: () => T): T {
+    const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
+    const isCurrent = Boolean(cr && slot && slot.slotId === cr.activeSlotId);
+    if (isCurrent || !cr || !slot) {
+      return fn();
+    }
+
+    const prevActiveSlotId = cr.activeSlotId;
+    const prevArcaneHeat = cr.arcaneHeat;
+    const prevEquipped = Game.equipped;
+    const prevActiveWeaponSet = Game.activeWeaponSet;
+    const prevMercType = Game.mercType;
+    const prevMercAura = Game.mercAura;
+    const prevSunderEnabled = Game.sunderEnabled;
+    const prevAtlasRanks = Game.atlasRanks;
+    const prevGrail = Game.grail;
+    const prevCombat = Game.combat;
+    const hasStage6 = typeof Stage6Runtime !== 'undefined';
+    const prevPlacedCharms = hasStage6 ? Stage6Runtime.placedCharms : null;
+    const prevCarriesCube = hasStage6 ? Stage6Runtime.carriesCubeInBag : true;
+    const hasStage7 = typeof Stage7Runtime !== 'undefined';
+    const prevSpecialEnc = hasStage7 ? Stage7Runtime.activeSpecialEncounter : null;
+    const prevArcaneWardTicks = hasStage7 ? Stage7Runtime.arcaneWardTicks : 0;
+    const prevHeroAmplifyTicks = hasStage7 ? Stage7Runtime.heroAmplifyTicks : 0;
+
+    const alreadyInSlots = Array.isArray(cr.slots) && cr.slots.some((s: any) => s && s.slotId === slot.slotId);
+    const prevInitialized = cr.initialized;
+
+    try {
+      if (!alreadyInSlots && Array.isArray(cr.slots)) {
+        cr.slots.push(slot);
+      }
+      cr.initialized = true;
+      cr.activeSlotId = slot.slotId;
+      cr.arcaneHeat = 0;
+
+      const snapshotEq: Record<string, any> = {
+        weapon: null, helm: null, armor: null, shield: null,
+        alt_weapon: null, alt_shield: null, amulet: null, belt_eq: null,
+        gloves: null, boots: null, ring: null, ring_2: null,
+        merc_weapon: null, merc_helm: null, merc_armor: null,
+      };
+      const eqPrefix = `char:${slot.slotId}:equipped:`;
+      for (const it of Object.values<any>(cr.itemsLedger || {})) {
+        if (it && typeof it.ownerScope === 'string' && it.ownerScope.startsWith(eqPrefix)) {
+          const part = it.ownerScope.slice(eqPrefix.length);
+          if (part in snapshotEq) snapshotEq[part] = it;
+        }
+      }
+      Game.equipped = snapshotEq;
+      Game.activeWeaponSet = slot.activeWeaponSet || 1;
+      const resolvedMercType = slot.mercType || (
+        (slot.primaryMastery === 'necrotic_artifice' || slot.primaryMastery === 'primal_druid') ? 'act3_ironwolf'
+          : (slot.primaryMastery === 'valkyrie_ranger') ? 'act5_barbarian'
+          : (slot.primaryMastery === 'zealot_penitent' || slot.primaryMastery === 'shadow_assassin') ? 'act1_rogue'
+          : 'act2_desert'
+      );
+      Game.mercType = resolvedMercType;
+      Game.mercAura = slot.mercAura || MERC_ARCHETYPES[resolvedMercType]?.stances?.[0]?.[0] || 'might';
+
+      const rKey = `${slot.realm || 'softcore'}:${slot.seasonId || 'standard'}`;
+      const realmObj = cr.realms ? cr.realms[rKey] : null;
+      if (realmObj) {
+        if (realmObj.atlasRanks) Game.atlasRanks = { ...realmObj.atlasRanks };
+        Game.grail = {
+          uniques: new Set(realmObj.grailUniques || []),
+          sets: new Set(realmObj.grailSets || []),
+          runewords: new Set(realmObj.grailRunewords || []),
+          runes: new Set(realmObj.grailRunes || []),
+        };
+      } else if (prevGrail) {
+        Game.grail = {
+          uniques: new Set(prevGrail.uniques || []),
+          sets: new Set(prevGrail.sets || []),
+          runewords: new Set(prevGrail.runewords || []),
+          runes: new Set(prevGrail.runes || []),
+        };
+      }
+
+      if (hasStage6) {
+        Stage6Runtime.carriesCubeInBag = slot.charmState ? (slot.charmState.carriesCubeInBag !== false) : true;
+        Stage6Runtime.placedCharms = (slot.charmState && Array.isArray(slot.charmState.placedCharms))
+          ? slot.charmState.placedCharms
+          : Stage6Runtime.buildDefaultPlacedCharmsForSlot(slot);
+        Game.sunderEnabled = Stage6Runtime.hasPlacedSunderCharm();
+      } else {
+        Game.sunderEnabled = Boolean(slot.sunderEnabled);
+      }
+
+      Game.combat = {
+        ...(prevCombat || {}),
+        chillingArmorTicks: 0,
+        gravityWardTicks: 0,
+        shadowFadeTicks: 0,
+        feralRageTicks: 0,
+        battleCryBuffTicks: 0,
+        holyShieldBuffTicks: 0,
+        inquisitorSealTicks: 0,
+        heroChillTicks: 0,
+        consecrationTicks: 0,
+        heroCurses: { amplify: 0, decrepify: 0, lower_resist: 0, blood_mana: 0 },
+        enemies: [],
+        merc: { ...(prevCombat?.merc || {}), hp: 1, maxHp: 1 },
+      };
+      if (hasStage7) {
+        Stage7Runtime.activeSpecialEncounter = null;
+        Stage7Runtime.arcaneWardTicks = 0;
+        Stage7Runtime.heroAmplifyTicks = 0;
+      }
+
+      return fn();
+    } finally {
+      if (!alreadyInSlots && Array.isArray(cr.slots)) {
+        const idx = cr.slots.indexOf(slot);
+        if (idx >= 0) cr.slots.splice(idx, 1);
+      }
+      cr.initialized = prevInitialized;
+      cr.activeSlotId = prevActiveSlotId;
+      cr.arcaneHeat = prevArcaneHeat;
+      Game.equipped = prevEquipped;
+      Game.activeWeaponSet = prevActiveWeaponSet;
+      Game.mercType = prevMercType;
+      Game.mercAura = prevMercAura;
+      Game.sunderEnabled = prevSunderEnabled;
+      Game.atlasRanks = prevAtlasRanks;
+      Game.grail = prevGrail;
+      Game.combat = prevCombat;
+      if (hasStage6) {
+        Stage6Runtime.placedCharms = prevPlacedCharms;
+        Stage6Runtime.carriesCubeInBag = prevCarriesCube;
+      }
+      if (hasStage7) {
+        Stage7Runtime.activeSpecialEncounter = prevSpecialEnc;
+        Stage7Runtime.arcaneWardTicks = prevArcaneWardTicks;
+        Stage7Runtime.heroAmplifyTicks = prevHeroAmplifyTicks;
+      }
+    }
+  },
+
   evaluateSlotForRoute(slot, forceHighRiskHcTest = false) {
     const routeId = forceHighRiskHcTest && slot.realm === 'hardcore'
       ? 'nihlathak_halls'
       : this.ensureSlotDefaultRoute(slot);
     const route = this.FARM_ROUTES[routeId];
-    const isCurrent = (typeof ChronicleRuntime !== 'undefined') && slot.slotId === ChronicleRuntime.activeSlotId;
 
-    let castF = 9;
-    let skTotal = 12;
-    let ehp = 1650;
-    let uncappedRes = 125;
-    let drPct = 20;
-    let mfPct = 180;
-    let pierce = 35;
-
-    let martialPowerMult = 1.0;
-    let extraSurvBonus = 0;
-    if (isCurrent) {
+    const snap = this.withSlotSnapshot(slot, () => {
       const st = getHeroAggregatedStats();
-      castF = calcMasteryActionFrames('chain_light', st);
-      skTotal = getEffectiveHeroSkillBonus(st);
-      ehp = st.maxHp;
+      const castF = calcMasteryActionFrames('chain_light', st, true);
+      const skTotal = getEffectiveHeroSkillBonus(st, slot);
+      const ehp = st.maxHp;
       const rL = st.uncapped_lightning_resist ?? st.lightning_resist ?? 65;
       const rF = st.uncapped_fire_resist ?? st.fire_resist ?? 65;
       const rC = st.uncapped_cold_resist ?? st.cold_resist ?? 65;
       const rP = st.uncapped_poison_resist ?? st.poison_resist ?? 65;
       const minTri = Math.min(rL, rF, rC);
-      uncappedRes = Math.round(minTri * 0.65 + ((rL + rF + rC + rP) / 4) * 0.35);
-      drPct = st.damage_reduced_pct || 0;
-      mfPct = st.magic_find || 120;
-      pierce = (st.enemy_light_res_pierce || 0) + Math.round((st.pierce_arrow_pct || 0) * 0.45) || 35;
+      const uncappedRes = Math.round(minTri * 0.65 + ((rL + rF + rC + rP) / 4) * 0.35);
+      const drPct = st.damage_reduced_pct || 0;
+      const mfPct = st.magic_find || 120;
+      const pierce = (st.enemy_light_res_pierce || 0) + Math.round((st.pierce_arrow_pct || 0) * 0.45) || 35;
       const curKit = getActiveMasteryKit();
       const eqW = Game.equipped.weapon;
       const avgWep = (eqW && eqW.identified && !eqW.ethBroken && Array.isArray(eqW.weaponDamage))
@@ -341,20 +469,27 @@ export const Stage8Runtime: any = {
         ? (1 + (avgWep + griefFlat) / 260) * (1 + (st.enhanced_damage_pct || 0) / 420)
         : (1 + griefFlat / 400);
       const critCbBoost = (1 + (st.crit_deadly_pct || 0) * 0.0065) * (1 + (st.crushing_blow_pct || 0) * 0.0038) * (1 + (st.keystone_synergy_pct || 0) * 0.005);
-      martialPowerMult = Math.min(4.5, wepBoost * critCbBoost);
-      extraSurvBonus = ((st.est_evade_pct || 18) * 0.0025) + ((st.cannot_be_frozen || 0) > 0 ? 0.06 : 0);
-    } else {
-      // 后台非激活槽根据角色真实等级、8专精特性与4章异构随从契约推算战力基准
-      const sLvl = slot.level || 85;
-      castF = (slot.primaryMastery === 'horadric_arcanist' || slot.primaryMastery === 'valkyrie_ranger') ? 8 : 9;
-      skTotal = sLvl < 70 ? Math.max(1, Math.floor(sLvl / 6)) : Math.max(8, sLvl - 76);
-      const mercHpMult = slot.mercType === 'act5_barbarian' ? 1.25 : (slot.primaryMastery === 'primal_druid' ? 1.35 : 1.0);
-      ehp = Math.round((sLvl < 70 ? (260 + sLvl * 22) : (1480 + (sLvl - 85) * 75 + (slot.ironGolem ? 280 : 0))) * mercHpMult);
-      uncappedRes = sLvl < 70 ? (75 + Math.floor(sLvl * 0.6)) : (slot.sunderEnabled ? 82 : 132);
-      drPct = (slot.realm === 'hardcore' ? 22 : 16) + (slot.mercType === 'act3_ironwolf' ? 10 : 0);
-      mfPct = sLvl < 70 ? (35 + sLvl * 2) : 165;
-      pierce = slot.primaryMastery === 'valkyrie_ranger' ? 45 : 35;
-    }
+      const martialPowerMult = Math.min(4.5, wepBoost * critCbBoost);
+      const extraSurvBonus = ((st.est_evade_pct || 18) * 0.0025) + ((st.cannot_be_frozen || 0) > 0 ? 0.06 : 0);
+      const mp = getMobilityProfile(st);
+      const mobSpeedDiv = mp.hasTeleport
+        ? (1 + Math.max(0.14, (16 - mp.transitFrames) * 0.03))
+        : (mp.frw >= 15 || mp.hasShadowAmbush ? 1.14 : 1.0);
+      const effSunder = Boolean(Game.sunderEnabled);
+      const resolvedMercType = Game.mercType || slot.mercType;
+      return { castF, skTotal, ehp, uncappedRes, drPct, mfPct, pierce, martialPowerMult, extraSurvBonus, mobSpeedDiv, effSunder, resolvedMercType };
+    });
+
+    const castF = snap.castF;
+    const skTotal = snap.skTotal;
+    let ehp = snap.ehp;
+    let uncappedRes = snap.uncappedRes;
+    let drPct = snap.drPct;
+    const mfPct = snap.mfPct;
+    const pierce = snap.pierce;
+    const martialPowerMult = snap.martialPowerMult;
+    const extraSurvBonus = snap.extraSurvBonus;
+    const mobSpeedDiv = snap.mobSpeedDiv;
 
     if (forceHighRiskHcTest && slot.realm === 'hardcore') {
       // 12h 高压测试模拟越级低抗强闯尼拉塞克尸爆神殿，检验 HC 零冤死紧急回城熔断！
@@ -371,8 +506,8 @@ export const Stage8Runtime: any = {
     const castsPerSec = 25 / Math.max(7, castF);
     const effSk = (sLvl < 70 ? Math.max(2, Math.floor(sLvl * 0.22)) : 12) + skTotal;
     const skillMult = 1 + Math.min(16, effSk) * 0.085 + Math.max(0, effSk - 16) * 0.04;
-    const mercDpsBonus = slot.mercType === 'act1_rogue' ? 1.18 : (slot.mercType === 'act3_ironwolf' ? 1.16 : 1.10);
-    const pierceMult = (slot.sunderEnabled ? 1.20 : 0.95) * (1 + pierce * 0.005) * mercDpsBonus;
+    const mercDpsBonus = snap.resolvedMercType === 'act1_rogue' ? 1.18 : (snap.resolvedMercType === 'act3_ironwolf' ? 1.16 : 1.10);
+    const pierceMult = (snap.effSunder ? 1.20 : 0.95) * (1 + pierce * 0.005) * mercDpsBonus;
     const isPureCasterSlot = !['zealot_penitent', 'valkyrie_ranger'].includes(slot.primaryMastery)
       && !(slot.primaryMastery === 'shadow_assassin' && slot?.charBuild?.doctrine === 'B')
       && !(slot.primaryMastery === 'holy_crusader' && slot?.charBuild?.doctrine === 'B')
@@ -390,21 +525,13 @@ export const Stage8Runtime: any = {
       : (slot.primaryMastery === 'valkyrie_ranger' ? 0.22
       : (slot.primaryMastery === 'shadow_assassin' ? 0.21
       : ((slot.ironGolem || slot.primaryMastery === 'necrotic_artifice') ? 0.16 : 0.08))));
-    const mercSurv = slot.mercType === 'act5_barbarian' ? 0.16 : (slot.mercType === 'act3_ironwolf' ? 0.12 : 0.06);
+    const mercSurv = snap.resolvedMercType === 'act5_barbarian' ? 0.16 : (snap.resolvedMercType === 'act3_ironwolf' ? 0.12 : 0.06);
     const survivalScore = Number(Math.max(0.22, Math.min(1.45, ((ehpScore + resBonus + masterySurv + mercSurv + extraSurvBonus) * 100) / effRecPower)).toFixed(2));
 
     const horkMult = slot.primaryMastery === 'zealot_penitent'
       ? (routeId === 'travincal_council' ? 1.55 : 1.38)
       : 1.0;
 
-    // P1-4 将 v21 三系机动飞图效率真实折算入离线清波周期（谜团/传送压缩过波帧提速 24%，高跑/暗影突袭提速 14%）
-    let mobSpeedDiv = 1.0;
-    if (isCurrent) {
-      const mp = getMobilityProfile(getHeroAggregatedStats());
-      mobSpeedDiv = mp.hasTeleport ? (1 + Math.max(0.14, (16 - mp.transitFrames) * 0.03)) : (mp.frw >= 15 || mp.hasShadowAmbush ? 1.14 : 1.0);
-    } else {
-      mobSpeedDiv = (slot.primaryMastery === 'storm_sorcery' || slot.primaryMastery === 'horadric_arcanist') ? 1.22 : (slot.primaryMastery === 'shadow_assassin' || slot.primaryMastery === 'valkyrie_ranger' ? 1.14 : 1.08);
-    }
     const underGeared = survivalScore < 0.78;
     const scPenalty = (slot.realm === 'softcore' && underGeared) ? (1 + (0.82 - survivalScore) * 0.9) : 1.0;
     const effTtk = Number(((rawTtk / mobSpeedDiv) * scPenalty).toFixed(2));

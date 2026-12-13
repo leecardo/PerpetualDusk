@@ -1004,7 +1004,10 @@ export function getHeroAggregatedStats() {
       activeSetPieceIds.add(it.setItemId);
       if (Game.grail && Game.grail.sets) Game.grail.sets.add(it.setItemId);
     }
+    const bakedItemFlatDef = Boolean(it.defense && BASES[it.baseId]?.baseDef);
     for (const m of it.modifiers) {
+      // 防具本地 flat_defense 已在 finalizeItemDefenseAndDamage 计入 it.defense，避免角色汇总再次叠加
+      if (m.stat === 'flat_defense' && bakedItemFlatDef) continue;
       st[m.stat] = (st[m.stat] || 0) + m.value;
     }
   }
@@ -1415,6 +1418,13 @@ export function getHeroAggregatedStats() {
   }
   st.effective_skill_bonus = getEffectiveHeroSkillBonus(st, activeSlotObj);
 
+  const mercAlive = !Game.combat || Game.combat.merc.hp > 0;
+  const curMercStance = mercAlive ? ensureValidMercStance() : '';
+  const hasGlacialWard = Boolean(mercAlive && Game.mercType === 'act3_ironwolf' && curMercStance === 'glacial_ward');
+
+  // 先汇总所有抗性加成（含净咒护体等临时状态），再统一计算未封顶抗性、敌方剥离与最终上限
+  if (typeof Stage7Runtime !== "undefined") Stage7Runtime.applyHeroStatusModifiers(st);
+
   st.uncapped_lightning_resist = st.lightning_resist;
   st.uncapped_fire_resist = st.fire_resist;
   st.uncapped_cold_resist = st.cold_resist;
@@ -1425,12 +1435,16 @@ export function getHeroAggregatedStats() {
   st.enemy_conviction_strip = enemyConvStrip;
   st.enemy_lr_curse_strip = enemyLrCurseStrip;
   // 原版信念审判剥离火/冰/电三系抗性；敌方【降低抵抗】死灵诅咒同时剥离火/冰/电/毒四系抗性！
-  const dynMaxResCap = Math.min(90, (activeMastery === 'holy_crusader' ? 85 : 75) + Math.min(10, st.max_light_res_cap_bonus || 0));
+  let dynMaxResCap = Math.min(90, (activeMastery === 'holy_crusader' ? 85 : 75) + Math.min(10, st.max_light_res_cap_bonus || 0));
+  if (hasGlacialWard) {
+    st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + 5;
+    dynMaxResCap = Math.min(95, dynMaxResCap + 5);
+  }
   st.max_resist_cap = dynMaxResCap;
-  st.lightning_resist = Math.max(-100, Math.min(dynMaxResCap, st.lightning_resist - enemyConvStrip - enemyLrCurseStrip));
-  st.fire_resist      = Math.max(-100, Math.min(dynMaxResCap, st.fire_resist - enemyConvStrip - enemyLrCurseStrip));
-  st.cold_resist      = Math.max(-100, Math.min(dynMaxResCap, st.cold_resist - enemyConvStrip - enemyLrCurseStrip));
-  st.poison_resist    = Math.max(-100, Math.min(dynMaxResCap, st.poison_resist - enemyLrCurseStrip));
+  st.lightning_resist = Math.max(-100, Math.min(dynMaxResCap, st.uncapped_lightning_resist - enemyConvStrip - enemyLrCurseStrip));
+  st.fire_resist      = Math.max(-100, Math.min(dynMaxResCap, st.uncapped_fire_resist - enemyConvStrip - enemyLrCurseStrip));
+  st.cold_resist      = Math.max(-100, Math.min(dynMaxResCap, st.uncapped_cold_resist - enemyConvStrip - enemyLrCurseStrip));
+  st.poison_resist    = Math.max(-100, Math.min(dynMaxResCap, st.uncapped_poison_resist - enemyLrCurseStrip));
 
   if (activeMastery === 'shadow_assassin') {
     const avgUncapped = Math.floor((st.uncapped_lightning_resist + st.uncapped_fire_resist + st.uncapped_cold_resist) / 3);
@@ -1438,14 +1452,11 @@ export function getHeroAggregatedStats() {
     st.fade_bonus_dr = fadeDr;
     st.damage_reduced_pct = Math.min(60, (st.damage_reduced_pct || 0) + fadeDr);
   }
-  if (typeof Stage7Runtime !== "undefined") Stage7Runtime.applyHeroStatusModifiers(st);
 
   // 计算主角真实总防御力 (Total Defense) 与暗黑2同级精英闪避预期率！
   const hasEqShield = isRealBlockShieldEquipped();
   const holyShieldDefPct = (activeMastery === 'holy_crusader' && hasEqShield) ? 55 : 0;
-  const mercAlive = !Game.combat || Game.combat.merc.hp > 0;
-  const curMercStance = mercAlive ? ensureValidMercStance() : '';
-  const glacialDefPct = (mercAlive && Game.mercType === 'act3_ironwolf' && curMercStance === 'glacial_ward') ? 35 : 0;
+  const glacialDefPct = hasGlacialWard ? 35 : 0;
   const globalDefBonusPct = Math.round((st.enhanced_defense_pct || 0) * 0.25) + holyShieldDefPct + glacialDefPct;
   st.total_defense = Math.max(120, Math.round((110 + heroLvl * 9 + rawEquippedDef + (st.flat_defense || 0)) * (1 + globalDefBonusPct / 100)));
   st.est_evade_pct = Math.round((1 - calcMonsterHitChance(heroLvl, heroLvl, st.total_defense, false, true)) * 100);
@@ -1466,7 +1477,7 @@ export function getHeroAggregatedStats() {
   }
   let mercBoLifePct = 0;
   if (mercAlive) {
-    const mStance = ensureValidMercStance();
+    const mStance = curMercStance;
     if (Game.mercType === 'act1_rogue' && mStance === 'inner_sight') {
       st.crit_deadly_pct = (st.crit_deadly_pct || 0) + 18;
     } else if (Game.mercType === 'act2_desert' && mStance === 'might') {
@@ -1477,12 +1488,6 @@ export function getHeroAggregatedStats() {
         st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + 45;
         st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + 16;
       } else if (mStance === 'glacial_ward') {
-        st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + 5;
-        st.max_resist_cap = Math.min(95, (st.max_resist_cap || 75) + 5);
-        st.lightning_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_lightning_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
-        st.fire_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_fire_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
-        st.cold_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_cold_resist - (st.enemy_conviction_strip || 0) - (st.enemy_lr_curse_strip || 0)));
-        st.poison_resist = Math.max(-100, Math.min(st.max_resist_cap, st.uncapped_poison_resist - (st.enemy_lr_curse_strip || 0)));
         st.damage_reduced_pct = Math.min(activeMastery === 'shadow_assassin' ? 60 : 50, (st.damage_reduced_pct || 0) + 10);
         st.mana_regen_pct = (st.mana_regen_pct || 0) + 35;
       }
@@ -1584,6 +1589,7 @@ export function getMercAggregatedStats() {
       if (it.weaponDamage) rawWepDmg = [it.weaponDamage[0], it.weaponDamage[1]];
     }
     if (it.defense) st.defense += it.defense;
+    const mercBakedFlatDef = Boolean(it.defense && base?.baseDef);
     for (const m of (it.modifiers || [])) {
       if (m.stat === 'enhanced_damage_pct') totalEdPct += m.value;
       else if (m.stat === 'all_resistances') {
@@ -1605,7 +1611,7 @@ export function getMercAggregatedStats() {
       }
       else if (m.stat === 'max_life_pct' || m.stat === 'battle_orders_pct') mercHpPctBonus += m.value;
       else if (m.stat === 'enhanced_defense_pct') mercBonusDefPct += m.value;
-      else if (m.stat === 'flat_defense') st.defense += m.value;
+      else if (m.stat === 'flat_defense') { if (!mercBakedFlatDef) st.defense += m.value; }
       else st[m.stat] = (st[m.stat] || 0) + m.value;
     }
   }
