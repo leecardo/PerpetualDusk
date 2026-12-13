@@ -2121,5 +2121,86 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
   }
 }
 
+
+// === v89 Regression Suite: Consecration Post-Ward Chill/Decrepify Frame Immunity & DoT Final-Tick Snapshot Settlement Order ===
+{
+  const origRng89 = Math.random;
+  try {
+    // [v89 #1] Holy Crusader Consecration (250f) retains 100% Chill & Decrepify action-frame immunity even AFTER initial 100f Cleanse Ward expires
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('圣地免缓校验号', 'softcore', 'holy_crusader', 'zealot_penitent', 'lv88_endgame');
+    const palSl89 = CoreSim.ChronicleRuntime.getActiveSlot();
+    palSl89.charBuild.doctrine = 'A';
+    // Strip cannot_be_frozen from equipped gear so only Consecration can protect against Chill!
+    for (const slotKey of Object.keys(CoreSim.Game.equipped || {})) {
+      const eqIt = CoreSim.Game.equipped[slotKey];
+      if (eqIt && Array.isArray(eqIt.modifiers)) {
+        eqIt.modifiers = eqIt.modifiers.filter(m => m.stat !== 'cannot_be_frozen');
+      }
+    }
+    CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+    const palSt89 = { ...CoreSim.getHeroAggregatedStats(), cannot_be_frozen: 0, faster_cast_rate: 130 }; // 130% FCR = 9F baseline on Crusader
+    const palMercSt89 = CoreSim.getMercAggregatedStats();
+    const coldHexEnemy = {
+      uid: 'ch_89',
+      name: '极寒咒术骑士',
+      hp: 200000,
+      maxHp: 200000,
+      lvl: 85,
+      atkDmg: [40, 45],
+      atkElem: 'cold',
+      affixIds: ['cold_enchanted'],
+      totalF: 10,
+      elapsed: 9,
+      resProfile: { magic: 25, fire: 25, cold: 25, light: 25, phys: 25 }
+    };
+    CoreSim.Game.combat.enemies = [coldHexEnemy];
+    CoreSim.executeHeroSkill('static_field', [coldHexEnemy], palSt89, palMercSt89); // Cast Consecration (250f, Cleanse Ward 100f)
+    assert.strictEqual(CoreSim.Game.combat.consecrationTicks, 250, '[v89 #1] Consecration active for 250 frames');
+    assert.ok(CoreSim.Game.combat.heroCleanseWardTicks >= 100, '[v89 #1] Initial 100f Cleanse Ward active');
+
+    // Fast-forward past initial 100f Cleanse Ward while Consecration still has 139 frames remaining
+    CoreSim.Game.combat.heroCleanseWardTicks = 0;
+    CoreSim.Game.combat.consecrationTicks = 139;
+    CoreSim.Game.combat._lastHeroCurseApplyTick = -999;
+    const basePalFrames = CoreSim.calcMasteryActionFrames('chain_light', palSt89);
+    assert.strictEqual(basePalFrames, 9, `[v89 #1] Baseline Crusader 130% FCR cast frames is 9F (got ${basePalFrames})`);
+
+    // Force Math.random = 0.90 so incoming Decrepify passes Consecration's 75% curse deflection roll (0.90 >= 0.75)
+    Math.random = () => 0.90;
+    const decApplied = CoreSim.MonsterEcologyRuntime.inflictCurse(coldHexEnemy, 'hero', 'decrepify', palSt89, palMercSt89);
+    assert.strictEqual(decApplied, true, '[v89 #1] Decrepify allowed through 25% non-deflected roll after Cleanse Ward expired');
+    assert.ok(CoreSim.Game.combat.heroCurses.decrepify > 0, '[v89 #1] Decrepify curse ticks present on hero');
+    const framesUnderConsecrationDecrep = CoreSim.calcMasteryActionFrames('chain_light', palSt89);
+    assert.strictEqual(framesUnderConsecrationDecrep, 9, `[v89 #1] Active Consecration grants 100% immunity to Decrepify frame slow (expected 9F, got ${framesUnderConsecrationDecrep}F)`);
+
+    // Now test incoming Cold hit while consecrationTicks = 139 and heroCleanseWardTicks = 0 (merc dead so hero takes the hit; Math.random = 0.90 bypasses block/dodge)
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 99;
+    CoreSim.Game.combat.hero.hp = CoreSim.Game.combat.hero.maxHp;
+    for (const slotKey of ['shield', 'alt_shield']) CoreSim.Game.equipped[slotKey] = null;
+    coldHexEnemy.elapsed = coldHexEnemy.totalF - 1;
+    CoreSim.stepSingleTick();
+    assert.strictEqual(CoreSim.Game.combat.heroChillTicks, 0, `[v89 #1] Active Consecration (139f left, 0f ward) completely blocked incoming Cold-hit Chill (got ${CoreSim.Game.combat.heroChillTicks})`);
+
+    // [v89 #2] DoT natural expiry on tick % 5 === 0 deals full final-tick snapshot damage (120, NOT 3) and then clears snapshot to 0
+    CoreSim.Game.combat.tick = 5;
+    CoreSim.Game.combat.hero.maxHp = 2000;
+    CoreSim.Game.combat.hero.hp = 1000;
+    CoreSim.Game.combat.hero.absorbShield = 0;
+    CoreSim.Game.combat.consecrationTicks = 0;
+    CoreSim.Game.combat.shadowFadeTicks = 0;
+    CoreSim.Game.combat.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 1, burnDmg: 120 };
+    CoreSim.MonsterEcologyRuntime.stepAlliedCursesAndDots(CoreSim.Game.combat, palSt89, palMercSt89, false);
+    const actualFinalTickLoss = 1000 - CoreSim.Game.combat.hero.hp;
+    assert.strictEqual(actualFinalTickLoss, 120, `[v89 #2] Final expiry tick (tick=5, burnTicks=1, burnDmg=120) dealt exact 120 damage instead of fallback 3 (got ${actualFinalTickLoss})`);
+    assert.strictEqual(CoreSim.Game.combat.heroDots.burnTicks, 0, '[v89 #2] burnTicks decremented to 0 after final tick');
+    assert.strictEqual(CoreSim.Game.combat.heroDots.burnDmg, 0, '[v89 #2] burnDmg snapshot cleared to 0 after final tick settled');
+
+    console.log('[PASS] v89 Consecration Post-Ward Chill/Decrepify Immunity & DoT Final-Tick Snapshot Settlement Order Verified!');
+  } finally {
+    Math.random = origRng89;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

@@ -236,13 +236,15 @@ export function stepSingleTick() {
     }
   }
 
-  // 1.8 冰冻迟缓 (Chill)、刺客【影散·速度爆发】与《瘟疫/治愈》净化灵气帧衰减及 v53 装备脉冲光环步进
+  // 1.8 冰冻迟缓 (Chill)、刺客【影散】/圣堂【奉献圣地】与《瘟疫/治愈》净化灵气帧衰减及 v53 装备脉冲光环步进
   const hasShadowFadeCleanse = (c.shadowFadeTicks || 0) > 0;
-  const hasPlagueCleansing = hasShadowFadeCleanse || (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || (c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0));
+  const hasConsecrationCleanse = (c.consecrationTicks || 0) > 0;
+  const hasFieldSlowImmunity = hasShadowFadeCleanse || hasConsecrationCleanse;
+  const hasPlagueCleansing = hasFieldSlowImmunity || (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || (c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0));
   if (typeof ItemProcRuntime !== 'undefined') {
     ItemProcRuntime.stepItemAuras(c, aliveEnemies, heroStats, mercStats);
   }
-  if ((heroStats.cannot_be_frozen || 0) > 0 || hasShadowFadeCleanse) {
+  if ((heroStats.cannot_be_frozen || 0) > 0 || hasFieldSlowImmunity) {
     c.heroChillTicks = 0;
   } else if ((c.heroChillTicks || 0) > 0) {
     c.heroChillTicks = Math.max(0, c.heroChillTicks - (hasPlagueCleansing ? 3 : 1));
@@ -658,14 +660,15 @@ export function stepSingleTick() {
           : (affList.includes('cold_enchanted') || affList.includes('holy_freeze') ? 'cold'
           : (e.atkElem || 'phys')));
         if (hitElem === 'cold') {
-          const chillImmuneNow = (heroStats.cannot_be_frozen || 0) > 0 || (c.shadowFadeTicks || 0) > 0 || (c.heroCleanseWardTicks || 0) > 0;
+          const chillImmuneNow = (heroStats.cannot_be_frozen || 0) > 0 || (c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || (c.heroCleanseWardTicks || 0) > 0;
           if (!chillImmuneNow) {
             c.heroChillTicks = Math.max(c.heroChillTicks || 0, hasPlagueCleansing ? 45 : 100);
             if (Math.random() < 0.45 && typeof StageBridge !== 'undefined') {
               StageBridge.pops.push({ text: '❄️冰冻迟缓!', x: 2.3, lane: 0, color: '#38bdf8', ttl: 20 });
             }
           } else if (Math.random() < 0.35 && typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: (c.shadowFadeTicks || 0) > 0 ? '🗡影散免冻!' : '🛡无法冰冻!', x: 2.3, lane: 0, color: '#67e8f9', ttl: 18 });
+            const freezeBlockLabel = (c.shadowFadeTicks || 0) > 0 ? '🗡影散免冻!' : ((c.consecrationTicks || 0) > 0 ? '✝圣地免冻!' : '🛡无法冰冻!');
+            StageBridge.pops.push({ text: freezeBlockLabel, x: 2.3, lane: 0, color: '#67e8f9', ttl: 18 });
           }
         }
         let finalDmg = 1;

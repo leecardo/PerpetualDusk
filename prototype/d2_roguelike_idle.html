@@ -20398,11 +20398,13 @@ html[data-ui-font-scale=standard] {
       }
     }
     const hasShadowFadeCleanse = (c.shadowFadeTicks || 0) > 0;
-    const hasPlagueCleansing = hasShadowFadeCleanse || (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0);
+    const hasConsecrationCleanse = (c.consecrationTicks || 0) > 0;
+    const hasFieldSlowImmunity = hasShadowFadeCleanse || hasConsecrationCleanse;
+    const hasPlagueCleansing = hasFieldSlowImmunity || (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0);
     if (typeof ItemProcRuntime !== "undefined") {
       ItemProcRuntime.stepItemAuras(c, aliveEnemies, heroStats, mercStats);
     }
-    if ((heroStats.cannot_be_frozen || 0) > 0 || hasShadowFadeCleanse) {
+    if ((heroStats.cannot_be_frozen || 0) > 0 || hasFieldSlowImmunity) {
       c.heroChillTicks = 0;
     } else if ((c.heroChillTicks || 0) > 0) {
       c.heroChillTicks = Math.max(0, c.heroChillTicks - (hasPlagueCleansing ? 3 : 1));
@@ -20775,14 +20777,15 @@ html[data-ui-font-scale=standard] {
           const affList = e.affixIds || [];
           const hitElem = affList.includes("fire_enchanted") ? "fire" : affList.includes("lightning_enchanted") ? "light" : affList.includes("cold_enchanted") || affList.includes("holy_freeze") ? "cold" : e.atkElem || "phys";
           if (hitElem === "cold") {
-            const chillImmuneNow = (heroStats.cannot_be_frozen || 0) > 0 || (c.shadowFadeTicks || 0) > 0 || (c.heroCleanseWardTicks || 0) > 0;
+            const chillImmuneNow = (heroStats.cannot_be_frozen || 0) > 0 || (c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || (c.heroCleanseWardTicks || 0) > 0;
             if (!chillImmuneNow) {
               c.heroChillTicks = Math.max(c.heroChillTicks || 0, hasPlagueCleansing ? 45 : 100);
               if (Math.random() < 0.45 && typeof StageBridge !== "undefined") {
                 StageBridge.pops.push({ text: "\u2744\uFE0F\u51B0\u51BB\u8FDF\u7F13!", x: 2.3, lane: 0, color: "#38bdf8", ttl: 20 });
               }
             } else if (Math.random() < 0.35 && typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: (c.shadowFadeTicks || 0) > 0 ? "\u{1F5E1}\u5F71\u6563\u514D\u51BB!" : "\u{1F6E1}\u65E0\u6CD5\u51B0\u51BB!", x: 2.3, lane: 0, color: "#67e8f9", ttl: 18 });
+              const freezeBlockLabel = (c.shadowFadeTicks || 0) > 0 ? "\u{1F5E1}\u5F71\u6563\u514D\u51BB!" : (c.consecrationTicks || 0) > 0 ? "\u271D\u5723\u5730\u514D\u51BB!" : "\u{1F6E1}\u65E0\u6CD5\u51B0\u51BB!";
+              StageBridge.pops.push({ text: freezeBlockLabel, x: 2.3, lane: 0, color: "#67e8f9", ttl: 18 });
             }
           }
           let finalDmg = 1;
@@ -23171,7 +23174,7 @@ html[data-ui-font-scale=standard] {
     },
     getDurationResistanceScale(targetWho = "hero", heroStats = null, mercStats = null) {
       const c = typeof Game !== "undefined" ? Game.combat : null;
-      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
       let scale = targetWho === "merc" ? 0.85 : 1;
       if (targetWho === "hero" && sl) {
         if (sl.primaryMastery === "shadow_assassin") scale *= 0.38;
@@ -23268,10 +23271,9 @@ html[data-ui-font-scale=standard] {
         let leadMeta = null;
         for (const [kind, tKey, dKey] of [["poison", "poisonTicks", "poisonDmg"], ["bleed", "bleedTicks", "bleedDmg"], ["burn", "burnTicks", "burnDmg"]]) {
           if (dots[tKey] > 0) {
-            dots[tKey] = Math.max(0, dots[tKey] - decay);
-            if (dots[tKey] <= 0) dots[dKey] = 0;
-            if (c.tick % 5 === 0) {
-              let d = Math.max(1, dots[dKey] || 3);
+            const snapDmg = dots[dKey] || 0;
+            if (c.tick % 5 === 0 && snapDmg > 0) {
+              let d = Math.max(1, snapDmg);
               if (kind === "bleed" && isHero && unit.state === "casting") d = Math.round(d * 1.2);
               if (isHero && (unit.absorbShield || 0) > 0) {
                 const ab = Math.min(unit.absorbShield, d);
@@ -23290,6 +23292,8 @@ html[data-ui-font-scale=standard] {
                 if (!leadMeta) leadMeta = this.DOT_META[kind];
               }
             }
+            dots[tKey] = Math.max(0, dots[tKey] - decay);
+            if (dots[tKey] <= 0) dots[dKey] = 0;
           }
         }
         if (totalTickLoss > 0 && c.tick % 15 === 0 && leadMeta && typeof StageBridge !== "undefined") {
@@ -23937,7 +23941,7 @@ html[data-ui-font-scale=standard] {
       }
     },
     canOpenSecretCowLevel() {
-      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
       if (!sl || sl.isFallenHardcore) return false;
       const diff = ensureSlotDifficultyFields(sl);
       const isPure = (sl.seasonId || "standard").startsWith("pioneer") || sl.startMode === "lv1_pioneer";
@@ -25999,12 +26003,14 @@ html[data-ui-font-scale=standard] {
         if ((em.decrepifySlowTicks || 0) > 0) em.decrepifySlowTicks -= 1;
         if ((em.huntersMarkTicks || 0) > 0) em.huntersMarkTicks -= 1;
         if ((em.poisonDotTicks || 0) > 0) {
-          em.poisonDotTicks -= 1;
           if (c.tick % 5 === 0) dealKernelMitigated(em, em.poisonDotDmg || Math.max(10, Math.round(110 * pScale)), "poison");
+          em.poisonDotTicks -= 1;
+          if (em.poisonDotTicks <= 0) em.poisonDotDmg = 0;
         }
         if ((em.bleedDotTicks || 0) > 0) {
-          em.bleedDotTicks -= 1;
           if (c.tick % 5 === 0) dealKernelMitigated(em, em.bleedDotDmg || Math.max(12, Math.round(120 * pScale)), "phys");
+          em.bleedDotTicks -= 1;
+          if (em.bleedDotTicks <= 0) em.bleedDotDmg = 0;
         }
       }
       if (sl.primaryMastery === "horadric_arcanist") {
@@ -31271,11 +31277,11 @@ html[data-ui-font-scale=standard] {
       }
     }
     if (!ignoreTempCombatDebuffs) {
-      const hasShadowSpeedBurst = Boolean(Game.combat && (Game.combat.shadowFadeTicks || 0) > 0);
-      if (!hasShadowSpeedBurst && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
+      const hasFieldSlowImmunity = Boolean(Game.combat && ((Game.combat.shadowFadeTicks || 0) > 0 || (Game.combat.consecrationTicks || 0) > 0));
+      if (!hasFieldSlowImmunity && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
         frames = Math.ceil(frames * 1.35);
       }
-      if (!hasShadowSpeedBurst && Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+      if (!hasFieldSlowImmunity && Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
         frames = Math.ceil(frames * 1.26);
       }
     }

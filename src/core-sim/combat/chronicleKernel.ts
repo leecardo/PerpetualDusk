@@ -1324,12 +1324,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       if ((em.decrepifySlowTicks || 0) > 0) em.decrepifySlowTicks -= 1;
       if ((em.huntersMarkTicks || 0) > 0) em.huntersMarkTicks -= 1;
       if ((em.poisonDotTicks || 0) > 0) {
-        em.poisonDotTicks -= 1;
         if (c.tick % 5 === 0) dealKernelMitigated(em, em.poisonDotDmg || Math.max(10, Math.round(110 * pScale)), 'poison');
+        em.poisonDotTicks -= 1;
+        if (em.poisonDotTicks <= 0) em.poisonDotDmg = 0;
       }
       if ((em.bleedDotTicks || 0) > 0) {
-        em.bleedDotTicks -= 1;
         if (c.tick % 5 === 0) dealKernelMitigated(em, em.bleedDotDmg || Math.max(12, Math.round(120 * pScale)), 'phys');
+        em.bleedDotTicks -= 1;
+        if (em.bleedDotTicks <= 0) em.bleedDotDmg = 0;
       }
     }
     // 司辰秘术师 A/B 差异化炉温状态机：路线A恒温稳态锁驻 [58..88] vs 路线B蓄热冲顶 96° 自动超新星熔毁！

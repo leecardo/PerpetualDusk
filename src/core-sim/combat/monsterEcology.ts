@@ -182,7 +182,7 @@ export const MonsterEcologyRuntime: any = {
 
   getDurationResistanceScale(targetWho = 'hero', heroStats = null, mercStats = null) {
     const c = (typeof Game !== 'undefined') ? Game.combat : null;
-    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
     let scale = targetWho === 'merc' ? 0.85 : 1.0;
     if (targetWho === 'hero' && sl) {
       if (sl.primaryMastery === 'shadow_assassin') scale *= 0.38;
@@ -288,10 +288,9 @@ export const MonsterEcologyRuntime: any = {
       let leadMeta = null;
       for (const [kind, tKey, dKey] of [['poison', 'poisonTicks', 'poisonDmg'], ['bleed', 'bleedTicks', 'bleedDmg'], ['burn', 'burnTicks', 'burnDmg']]) {
         if (dots[tKey] > 0) {
-          dots[tKey] = Math.max(0, dots[tKey] - decay);
-          if (dots[tKey] <= 0) dots[dKey] = 0;
-          if (c.tick % 5 === 0) {
-            let d = Math.max(1, dots[dKey] || 3);
+          const snapDmg = dots[dKey] || 0;
+          if (c.tick % 5 === 0 && snapDmg > 0) {
+            let d = Math.max(1, snapDmg);
             // 撕裂流血在角色高速冲刺/施法中额外加剧 20%
             if (kind === 'bleed' && isHero && unit.state === 'casting') d = Math.round(d * 1.20);
             // 承袭经典剧毒铁律：毒素持续伤害最低将生命扣至 1 点，而流血与烈焰灼烧可直接致死（先过吸收护盾）
@@ -312,6 +311,8 @@ export const MonsterEcologyRuntime: any = {
               if (!leadMeta) leadMeta = this.DOT_META[kind];
             }
           }
+          dots[tKey] = Math.max(0, dots[tKey] - decay);
+          if (dots[tKey] <= 0) dots[dKey] = 0;
         }
       }
       if (totalTickLoss > 0 && c.tick % 15 === 0 && leadMeta && typeof StageBridge !== 'undefined') {
@@ -1041,7 +1042,7 @@ export const Stage7Runtime: any = {
   },
 
   canOpenSecretCowLevel() {
-    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
     if (!sl || sl.isFallenHardcore) return false;
     const diff = ensureSlotDifficultyFields(sl);
     const isPure = (sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer';

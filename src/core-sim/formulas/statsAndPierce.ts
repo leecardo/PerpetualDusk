@@ -1878,13 +1878,13 @@ export function calcMasteryActionFrames(skillKind, heroStats, ignoreTempCombatDe
     }
   }
   if (!ignoreTempCombatDebuffs) {
-    const hasShadowSpeedBurst = Boolean(Game.combat && (Game.combat.shadowFadeTicks || 0) > 0);
-    // 古修会正统冰冻迟缓：未穿戴无法冰冻且未开启刺客【影散·速度爆发】时，动作总帧数恶化 +35%
-    if (!hasShadowSpeedBurst && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
+    const hasFieldSlowImmunity = Boolean(Game.combat && ((Game.combat.shadowFadeTicks || 0) > 0 || (Game.combat.consecrationTicks || 0) > 0));
+    // 古修会正统冰冻迟缓：未穿戴无法冰冻且未处于刺客【影散】/圣堂【奉献圣地】存续期间时，动作总帧数恶化 +35%
+    if (!hasFieldSlowImmunity && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
       frames = Math.ceil(frames * 1.35);
     }
-    // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（刺客【影散·速度爆发】存续期间完全免疫衰老攻速迟缓！）
-    if (!hasShadowSpeedBurst && Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+    // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（刺客【影散】与圣堂【奉献圣地】存续期间均完全免疫衰老攻速迟缓！）
+    if (!hasFieldSlowImmunity && Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
       frames = Math.ceil(frames * 1.26);
     }
   }
