@@ -1,6 +1,6 @@
 /**
  * Core-Sim v2 Declarative 8-Mastery Plugins (`src/core-sim/v2/plugins/eightMasteriesV2.ts`)
- * Contains all 8 core masteries (16 Primary Routes + 16 Secondary Doctrines) audited to 100 BP:
+ * Contains 8 core masteries (16 Primary Routes + 16 Secondary Doctrines), pending calibration:
  *  - 0 points = strictly 0 BP (zero free summons, dodges, Oak life, or pairwise hacks)
  *  - 4+4+4+4 uniform InfusionArchetypeTag distribution
  *  - 4 Phys / 3 Light / 3 Magic / 2 Cold / 2 Fire / 2 Poison secondary conversion coverage
@@ -799,6 +799,7 @@ const ZEALOT_PENITENT_V2: MasteryPluginV2 = {
         basePowerAtLv1: 230,
         powerPerEffRank: 32,
         slowFraction: 0.22,
+        weaken: { pct: 15, durationTicks: 50, bossEffectiveness: 0.5 },
         heroHealMaxHpPct: 8,
         mercHealMaxHpPct: 12,
         baselineBpAt3Pts: 12,
@@ -815,9 +816,8 @@ const ZEALOT_PENITENT_V2: MasteryPluginV2 = {
         passiveBonusesAt18: [
           { stat: 'life_more_aura_pct', value: 12 },
           { stat: 'phys_dr_pct', value: 6 },
-          { stat: 'enemy_dmg_weaken_pct', value: 10 },
         ],
-        summary: '插立先祖战旗：+12%最大生命乘区、+6%物免并挫志削弱周围敌人10%伤害',
+        summary: '插立先祖战旗：+12%最大生命乘区、+6%物理减伤；挫志由铁壁吼施加',
         budgetBp: 25,
       },
       nicheSummary: '100%纯战力无盾重装铁壁与战吼碎甲（已彻底移除MF置换）',

@@ -1,19 +1,17 @@
 /**
  * Core-Sim v2 5th-Slot Oskill Engine & Gambit Scheduler (`src/core-sim/v2/oskillEngine.ts`)
  * Implements:
- *  - All 7 approved initial OskillSpecV2 definitions grounded in existing PerpetualDusk items
- *  - Authentic D2 +3 same-class soft cap vs full cross-class level + all_skills
- *  - Offhand Weapon-Swap Firewall (only `allowWeaponSwapCast: true` buffs/charges can swap-cast at 4-frame cost;
- *    persistent summons, seals, and active attacks strictly require active main equipment slots!)
- *  - Adaptive 5th-Slot Gambit trigger evaluator
+ *  - Explicit mounts, configured opening casts and declared equipment rescues
+ *  - Cooldowns and native ranks keyed by canonical skill, charges by item
  */
 
 import {
   EquippedOskillSourceV2,
-  MasteryPluginId,
+  AggregatedStatsV2,
   OskillSpecV2,
   ResolvedOskillMountV2,
 } from './types';
+import { calcEffectiveActionFramesV2 } from './damageEngine';
 
 const oskillRegistry = new Map<string, OskillSpecV2>();
 
@@ -36,7 +34,10 @@ export function listRegisteredOskillsV2(): OskillSpecV2[] {
     name: '亚瑞特战斗体制 (CTA)',
     gambitCategory: 'buff_ward',
     defaultPriority: 90,
-    nativeMasteries: ['zealot_penitent'],
+    skillId: 'pen_battle_orders_cry',
+    castFrames: 12,
+    allowPreparation: true,
+    persistence: 'snapshot',
     allowWeaponSwapCast: true,
     swapCastCostFrames: 4,
     durationTicks: 120 * 25,
@@ -44,40 +45,45 @@ export function listRegisteredOskillsV2(): OskillSpecV2[] {
       life_more_aura_pct: Math.min(72, 26 + effLv * 3),
       flat_shield_ward: 80 + effLv * 18,
     }),
-    defaultGambitRuleDesc: '战斗体制 Buff 剩余帧归零时，花费 4 帧瞬切副手施放并自动切回主手',
+    defaultGambitRuleDesc: '配置开场准备或挂载后施放；副手切换另占4帧，增益持续120秒',
   },
   {
     id: 'oskill_teleport',
     name: '相位秘法传送 (Enigma)',
     gambitCategory: 'blink_mobility',
     defaultPriority: 70,
-    nativeMasteries: ['storm_sorcery', 'horadric_arcanist'],
+    skillId: 'teleport',
+    castFrames: 9,
+    manaCost: 15,
+    cooldownTicks: 0,
+    persistence: 'instant',
     allowWeaponSwapCast: false,
     swapCastCostFrames: 0,
-    activeBuffEffects: () => ({
-      frw_pct: 25,
-      dodge_pct: 6,
-    }),
-    defaultGambitRuleDesc: '随从濒危牵引、主角遭围堵瞬闪脱困，并压缩跨波次寻敌推进帧',
+    defaultGambitRuleDesc: '消耗15法力，牵引濒危随从或解除围堵',
   },
   {
     id: 'oskill_teleport_charge',
     name: '聚气解谜传送 (Naj)',
     gambitCategory: 'blink_mobility',
     defaultPriority: 60,
-    nativeMasteries: [],
+    skillId: 'teleport',
+    castFrames: 9,
+    cooldownTicks: 0,
+    persistence: 'instant',
     allowWeaponSwapCast: true,
     swapCastCostFrames: 4,
     isChargeBased: true,
     defaultMaxCharges: 69,
-    defaultGambitRuleDesc: '仅在随从濒危或高危读条时花费 4 帧切副手消耗 1 发聚气闪现，耗尽休眠、回营自动补满',
+    defaultGambitRuleDesc: '濒危时消耗1发聚气闪现；副手切换另占4帧',
   },
   {
     id: 'oskill_inquisitor_seal',
     name: '审判官净罪圣印',
     gambitCategory: 'tactical_zone',
     defaultPriority: 85,
-    nativeMasteries: [],
+    skillId: 'inquisitor_seal',
+    castFrames: 12,
+    persistence: 'equipped',
     allowWeaponSwapCast: false,
     swapCastCostFrames: 0,
     durationTicks: 10 * 25,
@@ -93,7 +99,8 @@ export function listRegisteredOskillsV2(): OskillSpecV2[] {
     name: '混沌魔影旋风 (Chaos)',
     gambitCategory: 'active_combat',
     defaultPriority: 95,
-    nativeMasteries: ['zealot_penitent'],
+    skillId: 'pen_whirlwind',
+    persistence: 'instant',
     allowWeaponSwapCast: false,
     swapCastCostFrames: 0,
     requiredMainWeaponTag: 'claw',
@@ -116,14 +123,16 @@ export function listRegisteredOskillsV2(): OskillSpecV2[] {
       flatDamageCurve: { baseAtLv1: 45, perLvl1To20: 14, perLvl21To28: 10, perLvl29Plus: 6 },
       summary: '跨职双爪旋风持续顺劈并附带混沌冰魔混伤',
     },
-    defaultGambitRuleDesc: '主手佩戴拳爪且存活敌人数达阈值时穿插混沌旋风顺劈',
+    defaultGambitRuleDesc: '主手佩戴拳爪且挂载后，有存活敌人时优先使用混沌旋风顺劈',
   },
   {
     id: 'oskill_ancient_grizzly',
     name: '古树巨熊统御令',
     gambitCategory: 'cross_summon',
     defaultPriority: 82,
-    nativeMasteries: ['primal_druid'],
+    skillId: 'ancient_grizzly',
+    castFrames: 14,
+    persistence: 'equipped',
     allowWeaponSwapCast: false,
     swapCastCostFrames: 0,
     activeBuffEffects: (effLv: number) => ({
@@ -137,7 +146,8 @@ export function listRegisteredOskillsV2(): OskillSpecV2[] {
     name: '冥河陨火天降 (塔格奥化身)',
     gambitCategory: 'active_combat',
     defaultPriority: 88,
-    nativeMasteries: ['storm_sorcery'],
+    skillId: 'sorc_meteor_pyre',
+    persistence: 'snapshot',
     allowWeaponSwapCast: false,
     swapCastCostFrames: 0,
     combatSkill: {
@@ -159,33 +169,34 @@ export function listRegisteredOskillsV2(): OskillSpecV2[] {
       flatDamageCurve: { baseAtLv1: 165, perLvl1To20: 32, perLvl21To28: 24, perLvl29Plus: 14 },
       summary: '跨职召唤冥河陨石轰击并留下焦土火海，天然补足高毒抗/免疫精英打击',
     },
-    defaultGambitRuleDesc: '遭遇高血量精英/首领或主系高抗目标时按冷却自动砸落冥河陨石',
+    defaultGambitRuleDesc: '挂载后遭遇精英、首领或至少3个目标时按冷却砸落冥河陨石',
   },
 ].forEach((s) => registerOskillSpecV2(s as OskillSpecV2));
 
 /**
- * Resolves all equipped oskill sources against D2 +3 same-class soft cap,
+ * Resolves equipment grants against the active doctrine's actual learned skill IDs,
  * weapon requirement rules, charge counts, and the offhand weapon-swap firewall.
  */
 export function resolveAvailableOskillMountsV2(params: {
-  primaryMastery: MasteryPluginId;
+  nativeRanks?: Record<string, number>;
   allSkillsBonus: number;
   sources: EquippedOskillSourceV2[];
   activeMainWeaponTag?: string | null;
 }): ResolvedOskillMountV2[] {
-  const { primaryMastery, allSkillsBonus, sources, activeMainWeaponTag = null } = params;
+  const { nativeRanks = {}, allSkillsBonus, sources, activeMainWeaponTag = null } = params;
   const resolved: ResolvedOskillMountV2[] = [];
 
   for (const src of sources) {
     const spec = oskillRegistry.get(src.oskillId);
-    if (!spec) continue;
+    if (!spec || src.rawGrantedLevel < 1 || !Number.isInteger(src.rawGrantedLevel)) continue;
+    if (src.passiveRescue && (spec.gambitCategory !== 'blink_mobility' || src.slotGroup !== 'main_active' ||
+        !Number.isInteger(src.passiveRescue.actionFrames) || src.passiveRescue.actionFrames < 0)) continue;
 
-    // 1. Authentic D2 +3 same-class soft cap
-    const isSameClassNative = spec.nativeMasteries.includes(primaryMastery);
-    const sameClassCappedBaseLevel = isSameClassNative
-      ? Math.min(3, Math.max(1, src.rawGrantedLevel))
-      : Math.max(1, src.rawGrantedLevel);
-    const effectiveSkillLevel = sameClassCappedBaseLevel + Math.max(0, allSkillsBonus);
+    const native = Math.max(0, nativeRanks[spec.skillId] || 0);
+    const granted = src.rawGrantedLevel;
+    const sameClassCappedBaseLevel = native && !spec.isChargeBased ? Math.min(3, granted) : granted;
+    const effectiveSkillLevel = spec.isChargeBased ? granted
+      : native + sameClassCappedBaseLevel + Math.max(0, allSkillsBonus);
 
     // 2. Offhand Weapon-Swap Firewall
     const isSwapSlot = src.slotGroup === 'weapon_swap';
@@ -208,9 +219,8 @@ export function resolveAvailableOskillMountsV2(params: {
     }
 
     // 4. Charge exhaustion gate
-    const curCharges = spec.isChargeBased
-      ? Math.max(0, src.curCharges ?? spec.defaultMaxCharges ?? 0)
-      : null;
+    const charges = src.curCharges ?? src.maxCharges ?? spec.defaultMaxCharges ?? 0;
+    const curCharges = spec.isChargeBased ? (Number.isInteger(charges) ? Math.max(0, charges) : 0) : null;
     if (eligibleToActivate && spec.isChargeBased && (curCharges ?? 0) <= 0) {
       eligibleToActivate = false;
       ineligibleReason = '聚气次数已耗尽（回营地或通关首领后自动充能）';
@@ -223,6 +233,7 @@ export function resolveAvailableOskillMountsV2(params: {
       sourceItemName: src.itemName,
       slotGroup: src.slotGroup,
       rawGrantedLevel: src.rawGrantedLevel,
+      passiveRescue: src.passiveRescue,
       sameClassCappedBaseLevel,
       effectiveSkillLevel,
       requiresWeaponSwapCast: isSwapSlot && spec.allowWeaponSwapCast,
@@ -251,134 +262,78 @@ export function selectMountedFifthSlotOskillV2(
   mounts: ResolvedOskillMountV2[],
   preferredOskillId: string | null = null
 ): ResolvedOskillMountV2 | null {
-  if (preferredOskillId) {
-    const manual = mounts.find((m) => m.oskillId === preferredOskillId && m.eligibleToActivate);
-    if (manual) return manual;
-  }
-  return mounts.find((m) => m.eligibleToActivate) || null;
+  return mounts.find(m => !m.passiveRescue && m.oskillId === preferredOskillId && m.eligibleToActivate) ?? null;
 }
 
 export interface FifthSlotGambitRuntimeStateV2 {
   currentTick: number;
-  lastOskillCastTick: number;
-  activeBuffRemainingTicks: number;
-  activeZoneRemainingTicks: number;
-  crossSummonAlive: boolean;
+  readyAt: Record<string, number>;
+  charges: Record<string, number>;
+  effects: Array<{ mount: ResolvedOskillMountV2; expiresAt: number }>;
+  mana: number;
   mercHpRatio: number;
+  mercRecalled: boolean;
   heroUnderDanger: boolean;
   aliveEnemyCount: number;
   hasEliteOrBoss: boolean;
 }
 
-export interface FifthSlotGambitDecisionV2 {
-  shouldTrigger: boolean;
-  swapFramesCost: number;
-  consumeOneCharge: boolean;
-  nextChargesRemaining: number | null;
-  reason: string;
+export function createCombatStateV2(mana = 0): FifthSlotGambitRuntimeStateV2 {
+  return { currentTick: 0, readyAt: {}, charges: {}, effects: [], mana,
+    mercHpRatio: 1, mercRecalled: false, heroUnderDanger: false, aliveEnemyCount: 1, hasEliteOrBoss: false };
+}
+
+export function activeOskillEffectsV2(state: FifthSlotGambitRuntimeStateV2, mounts: ResolvedOskillMountV2[]) {
+  return state.effects.filter(({ mount, expiresAt }) => expiresAt > state.currentTick &&
+    (mount.spec.persistence === 'snapshot' || mounts.some(m => m.eligibleToActivate &&
+      m.sourceItemId === mount.sourceItemId && m.oskillId === mount.oskillId)));
 }
 
 export function evaluateFifthSlotGambitTickV2(
   mount: ResolvedOskillMountV2 | null,
-  state: FifthSlotGambitRuntimeStateV2
-): FifthSlotGambitDecisionV2 {
-  if (!mount || !mount.eligibleToActivate) {
-    return {
-      shouldTrigger: false,
-      swapFramesCost: 0,
-      consumeOneCharge: false,
-      nextChargesRemaining: mount?.curCharges ?? null,
-      reason: mount?.ineligibleReason || '未挂载可用第5槽 oskill',
-    };
+  state: FifthSlotGambitRuntimeStateV2,
+  stats?: AggregatedStatsV2
+) {
+  const remaining = mount ? state.charges[mount.sourceItemId] ?? mount.curCharges : null;
+  function skip(reason: string) {
+    return { shouldTrigger: false, reason, actionFrames: 0, swapFramesCost: 0,
+      consumeOneCharge: false, nextChargesRemaining: remaining };
   }
-
+  if (!mount?.eligibleToActivate) return skip(mount?.ineligibleReason ?? '未配置技能');
   const { spec } = mount;
-  if (spec.isChargeBased && (mount.curCharges ?? 0) <= 0) {
-    return {
-      shouldTrigger: false,
-      swapFramesCost: 0,
-      consumeOneCharge: false,
-      nextChargesRemaining: 0,
-      reason: '聚气已耗尽',
-    };
+  if (spec.isChargeBased && !remaining) return skip('聚气已耗尽');
+  if (state.mana < (spec.manaCost ?? 0)) return skip('法力不足');
+  if (state.currentTick < (state.readyAt[spec.skillId] ?? 0)) return skip('技能冷却中');
+  if (state.effects.some(e => e.mount.spec.skillId === spec.skillId && e.expiresAt > state.currentTick)) {
+    return skip('效果仍生效');
   }
-
-  const cdTicks = spec.combatSkill?.cooldownTicks || 25;
-  if (state.currentTick - state.lastOskillCastTick < cdTicks) {
-    return {
-      shouldTrigger: false,
-      swapFramesCost: 0,
-      consumeOneCharge: false,
-      nextChargesRemaining: mount.curCharges,
-      reason: '第5槽技能冷却中',
-    };
-  }
-
   let trigger = false;
-  let reason = '';
-
   switch (spec.gambitCategory) {
     case 'buff_ward':
-      if (state.activeBuffRemainingTicks <= 0) {
-        trigger = true;
-        reason = '增益结界断档自动续杯';
-      }
+    case 'cross_summon':
+      trigger = true;
       break;
     case 'tactical_zone':
-      if (
-        state.activeZoneRemainingTicks <= 0 &&
-        (state.hasEliteOrBoss || state.aliveEnemyCount >= 2)
-      ) {
-        trigger = true;
-        reason = '迎战精英/多目标铺设战术圣印';
-      }
-      break;
-    case 'cross_summon':
-      if (!state.crossSummonAlive) {
-        trigger = true;
-        reason = '跨职统御召唤物缺员自动补招';
-      }
+      trigger = state.hasEliteOrBoss || state.aliveEnemyCount >= 2;
       break;
     case 'blink_mobility':
-      if (state.mercHpRatio <= 0.32 || state.heroUnderDanger) {
-        trigger = true;
-        reason = '濒危相位牵引/闪现脱困';
-      }
+      trigger = (state.mercHpRatio <= 0.32 && !state.mercRecalled) || state.heroUnderDanger;
       break;
     case 'active_combat':
-      if (
-        (spec.id === 'oskill_chaos_whirlwind' && state.aliveEnemyCount >= 1) ||
-        (spec.id === 'oskill_vampire_meteor' && (state.hasEliteOrBoss || state.aliveEnemyCount >= 3))
-      ) {
-        trigger = true;
-        reason = '跨职主攻满足战术条件切入输出循环';
-      }
+      trigger = state.aliveEnemyCount > 0 && (spec.id !== 'oskill_vampire_meteor' || state.hasEliteOrBoss || state.aliveEnemyCount >= 3);
       break;
   }
-
-  if (!trigger) {
-    return {
-      shouldTrigger: false,
-      swapFramesCost: 0,
-      consumeOneCharge: false,
-      nextChargesRemaining: mount.curCharges,
-      reason: '等待战术触发阈值',
-    };
-  }
-
-  const consumeOneCharge = Boolean(spec.isChargeBased);
-  const nextChargesRemaining =
-    consumeOneCharge && mount.curCharges !== null ? Math.max(0, mount.curCharges - 1) : mount.curCharges;
-
+  if (!trigger) return skip('等待战术触发阈值');
+  const castFrames = spec.combatSkill && stats ? calcEffectiveActionFramesV2(spec.combatSkill, stats)
+    : spec.combatSkill?.baseFrames ?? spec.castFrames ?? 1;
   return {
-    shouldTrigger: true,
+    shouldTrigger: true, reason: spec.defaultGambitRuleDesc,
+    actionFrames: mount.passiveRescue?.actionFrames ?? (castFrames + mount.swapFramePenalty),
     swapFramesCost: mount.swapFramePenalty,
-    consumeOneCharge,
-    nextChargesRemaining,
-    reason,
+    consumeOneCharge: Boolean(spec.isChargeBased),
+    nextChargesRemaining: spec.isChargeBased && remaining !== null ? remaining - 1 : null,
   };
 }
-
 /**
  * Adapter extracting `EquippedOskillSourceV2[]` from v96/v97 equipped item dictionaries
  * (inspecting both active gear slots and `alt_weapon` / `alt_shield` swap slots).
