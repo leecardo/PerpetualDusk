@@ -23925,6 +23925,7 @@ html[data-ui-font-scale=standard] {
     c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + medBonus);
     for (const e of c.enemies) {
       if (e.hp > 0 && e.lowerResistTicks > 0) e.lowerResistTicks -= 1;
+      if (e.hp > 0 && (e.weakenTicks || 0) > 0) e.weakenTicks -= 1;
     }
     if (typeof Stage7Runtime !== "undefined") Stage7Runtime.stepTickHooks(c, heroStats, mercStats);
     const mobProf = getMobilityProfile(heroStats);
@@ -24301,7 +24302,7 @@ html[data-ui-font-scale=standard] {
     const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1;
     const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1;
     const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1) * timeSlowMult * durielFreezeMult;
-    const enemyAtkMult = (mercStats.enemyDmgReductionFactor || 1) * (1 - Math.min(35, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0)) / 100);
+    const baselineWeakenPct = Math.min(25, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0));
     for (const e of aliveEnemies) {
       if (e.hp <= 0) continue;
       e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.7 : 1);
@@ -24313,6 +24314,9 @@ html[data-ui-font-scale=standard] {
         const effMercAggro = effSnipe > 0 ? Math.max(0.24, baseAggro * (1 - effSnipe)) : e.bypassDef ? baseAggro * (isNormalDiffCombat ? 0.86 : 0.72) : baseAggro;
         const pierceBoth = Boolean(e.pierceAllies && c.merc.hp > 0);
         const hitMerc = !pierceBoth && c.merc.hp > 0 && Math.random() < effMercAggro;
+        const cryWeakenPct = (e.weakenTicks || 0) > 0 ? (e.weakenPct || 0) * (e.isBoss || e.isUber ? e.weakenBossEff ?? 0.5 : 1) : 0;
+        const mergedWeakenPct = Math.min(25, Math.max(baselineWeakenPct, cryWeakenPct));
+        const enemyAtkMult = (mercStats.enemyDmgReductionFactor || 1) * (1 - mergedWeakenPct / 100);
         let raw = Math.max(1, Math.round(randInt(e.atkDmg[0], e.atkDmg[1]) * enemyAtkMult * ((e.decrepifySlowTicks || 0) > 0 ? 0.8 : 1)));
         if (e.projStyle && typeof StageBridge !== "undefined") {
           StageBridge.pushEnemyProjectileFx(e, hitMerc ? "merc" : "hero", e.projStyle, e.projColor);
@@ -29190,6 +29194,8 @@ html[data-ui-font-scale=standard] {
         c.inquisitorSealTicks = 0;
         c.oskillStateV2 = null;
         c.oskillBoBuffTicks = 0;
+        c.oskillBoSnapshotLvl = 0;
+        c.oskillBlinkDangerLockUntil = 0;
         c.oskillGrizzlyAlive = false;
         c.oskillActionReadyAt = 0;
         c.manualOskillRequested = false;
@@ -29989,37 +29995,69 @@ html[data-ui-font-scale=standard] {
           c.oskillGrizzlyAlive = false;
         }
         const oskillState = c.oskillStateV2 ??= createCombatStateV2();
-        oskillState.currentTick = c.tick || 0;
+        const curTickNow = c.tick || 0;
+        oskillState.currentTick = curTickNow;
         oskillState.mana = c.hero.mana || 0;
         oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
-        oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
-        oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
+        for (const avMount of heroStats.available_oskills_v2 || []) {
+          if (avMount?.spec?.isChargeBased && typeof avMount.curCharges === "number") {
+            oskillState.charges[avMount.sourceItemId] = avMount.curCharges;
+          }
+        }
+        const liveHeroHpRatio = c.hero.hp > 0 ? c.hero.hp / Math.max(1, c.hero.maxHp) : 1;
+        const liveMercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
+        if (liveHeroHpRatio > 0.5 && liveMercHpRatio > 0.45) {
+          c.oskillBlinkDangerLockUntil = 0;
+          oskillState.mercRecalled = false;
+        }
+        const blinkAutoLocked = curTickNow < (c.oskillBlinkDangerLockUntil || 0);
+        oskillState.mercHpRatio = liveMercHpRatio;
+        oskillState.mercRecalled = blinkAutoLocked;
+        oskillState.heroUnderDanger = !blinkAutoLocked && c.hero.hp > 0 && liveHeroHpRatio <= 0.35;
         oskillState.aliveEnemyCount = aliveEnemies.length;
         oskillState.hasEliteOrBoss = aliveEnemies.some((e) => e.isElite || e.isBoss);
-        const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, void 0, Boolean(c.manualOskillRequested));
+        const liveSpeedStatsV2 = createEmptyAggregatedStatsV2();
+        liveSpeedStatsV2.fcr_pct = heroStats.faster_cast_rate || 0;
+        liveSpeedStatsV2.ias_pct = heroStats.increased_attack_speed || 0;
+        const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, liveSpeedStatsV2, Boolean(c.manualOskillRequested));
         c.manualOskillRequested = false;
-        if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
+        if (oskillDec.shouldTrigger && curTickNow >= (c.oskillActionReadyAt || 0)) {
           const spec = mountedOskillLive.spec;
-          c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
-          oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
+          c.oskillActionReadyAt = curTickNow + oskillDec.actionFrames;
+          oskillState.readyAt[spec.skillId] = curTickNow + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
           c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
           if (spec.activeBuffEffects) {
             oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
           }
           c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
           if (oskillDec.consumeOneCharge) {
-            oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
+            const nextChg = oskillDec.nextChargesRemaining ?? 0;
+            oskillState.charges[mountedOskillLive.sourceItemId] = nextChg;
             for (const eqKey of ["weapon", "shield", "alt_weapon", "alt_shield"]) {
               const eqIt = Game.equipped?.[eqKey];
-              if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {
-                eqIt.curTeleCharges = oskillDec.nextChargesRemaining ?? 0;
+              if (!eqIt) continue;
+              const eqSrcId = String(eqIt.uid || eqIt.uniqueId || eqIt.activeRunewordId || eqKey);
+              if (eqSrcId === mountedOskillLive.sourceItemId) {
+                eqIt.curTeleCharges = nextChg;
                 break;
               }
             }
           }
           const oid = mountedOskillLive.oskillId;
           if (oid === "oskill_battle_orders") {
+            const prevMaxHp = Math.max(1, c.hero.maxHp || heroStats.maxHp || 1);
+            const prevMaxMana = Math.max(1, c.hero.maxMana || heroStats.maxMana || 1);
+            c.oskillBoSnapshotLvl = mountedOskillLive.effectiveSkillLevel;
             c.oskillBoBuffTicks = 120 * 25;
+            const postBoSt = getHeroAggregatedStats();
+            c.hero.maxHp = postBoSt.maxHp;
+            c.hero.maxMana = postBoSt.maxMana;
+            if (postBoSt.maxHp > prevMaxHp && c.hero.hp > 0) {
+              c.hero.hp = Math.min(postBoSt.maxHp, Math.round(c.hero.hp * (postBoSt.maxHp / prevMaxHp)));
+            }
+            if (postBoSt.maxMana > prevMaxMana) {
+              c.hero.mana = Math.min(postBoSt.maxMana, Math.round(c.hero.mana * (postBoSt.maxMana / prevMaxMana)));
+            }
             const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
             c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
             if (typeof StageBridge !== "undefined") {
@@ -30033,6 +30071,12 @@ html[data-ui-font-scale=standard] {
               StageBridge.pops.push({ text: `\u{1F43B}\u53E4\u6811\u5DE8\u718A\u964D\u4E34(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: 5.6, lane: 2, color: "#4ade80", ttl: 24 });
             }
           } else if (oid === "oskill_teleport" || oid === "oskill_teleport_charge") {
+            c.oskillBlinkDangerLockUntil = curTickNow + 125;
+            oskillState.heroUnderDanger = false;
+            oskillState.mercRecalled = true;
+            for (const em of aliveEnemies) {
+              em.elapsed = Math.max(0, (em.elapsed || 0) - Math.round((em.totalF || 25) * 0.35));
+            }
             if (c.merc && c.merc.hp > 0 && c.merc.hp / Math.max(1, c.merc.maxHp) <= 0.35) {
               c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
             }
@@ -30040,17 +30084,33 @@ html[data-ui-font-scale=standard] {
               StageBridge.pops.push({ text: "\u2726\u7B2C5\u69FD\u76F8\u4F4D\u95EA\u73B0!", x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: "#38bdf8", ttl: 20 });
             }
           } else if (oid === "oskill_vampire_meteor") {
-            const metRaw = Math.round((165 + mountedOskillLive.effectiveSkillLevel * 28) * pScale);
+            const metCurve = spec.combatSkill ? evalSkillLevelCurveV2(spec.combatSkill.flatDamageCurve, mountedOskillLive.effectiveSkillLevel) : 165 + mountedOskillLive.effectiveSkillLevel * 28;
+            const casterIncMult = 1 + ((heroStats.v2_caster_ene_inc_pct || 0) + (heroStats.inc_dmg_all_v2 || 0)) / 240;
+            const metTotalRaw = Math.max(20, Math.round(metCurve * pScale * casterIncMult));
+            const metFire = Math.max(1, Math.round(metTotalRaw * 0.75));
+            const metMagic = Math.max(1, Math.round(metTotalRaw * 0.25));
             for (const em of aliveEnemies.slice(0, 5)) {
-              dealKernelMitigated(em, metRaw, ["fire", "magic"]);
+              dealKernelMitigated(em, metFire, "fire");
+              dealKernelMitigated(em, metMagic, "magic");
             }
             if (typeof StageBridge !== "undefined") {
               StageBridge.pops.push({ text: "\u2604\uFE0F\u51A5\u6CB3\u9668\u706B\u5929\u964D!", x: 7.5, lane: 1, color: "#f97316", ttl: 24 });
             }
           } else if (oid === "oskill_chaos_whirlwind") {
-            const wwRaw = Math.round((95 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
+            const effLvWw = mountedOskillLive.effectiveSkillLevel;
+            const wwCurve = spec.combatSkill ? evalSkillLevelCurveV2(spec.combatSkill.flatDamageCurve, effLvWw) : 45 + effLvWw * 14;
+            const wepEq = Game.equipped?.weapon;
+            const avgWepWw = wepEq && wepEq.identified && !wepEq.ethBroken && Array.isArray(wepEq.weaponDamage) ? (wepEq.weaponDamage[0] + wepEq.weaponDamage[1]) / 2 : 65;
+            const wepScaleWw = spec.combatSkill ? spec.combatSkill.weaponScaleAtLv1 + Math.max(0, effLvWw - 1) * spec.combatSkill.weaponScalePerLvl : 1.15;
+            const edMultWw = 1 + Math.max(0, heroStats.enhanced_damage_pct || 0) / 280;
+            const wwTotalRaw = Math.max(24, Math.round((wwCurve * pScale + avgWepWw * wepScaleWw) * edMultWw));
+            const wwPhys = Math.max(1, Math.round(wwTotalRaw * 0.55));
+            const wwMagic = Math.max(1, Math.round(wwTotalRaw * 0.25));
+            const wwCold = Math.max(1, Math.round(wwTotalRaw * 0.2));
             for (const em of aliveEnemies.slice(0, 4)) {
-              dealKernelMitigated(em, wwRaw, ["phys", "magic"]);
+              dealKernelMitigated(em, wwPhys, "phys");
+              dealKernelMitigated(em, wwMagic, "magic");
+              dealKernelMitigated(em, wwCold, "cold");
             }
           }
         }
@@ -30071,6 +30131,14 @@ html[data-ui-font-scale=standard] {
           const secKey = sl.secondaryMastery;
           const lead = aliveEnemies[0];
           const hitDmg = Math.max(20, Math.round(baseCross * spec.dmgMult));
+          const v2CrossSpec = getSecondaryDoctrineV2(secKey, secDocLive)?.crossSkill;
+          if (v2CrossSpec?.weaken) {
+            for (const em of aliveEnemies) {
+              em.weakenTicks = Math.max(em.weakenTicks || 0, v2CrossSpec.weaken.durationTicks);
+              em.weakenPct = v2CrossSpec.weaken.pct;
+              em.weakenBossEff = v2CrossSpec.weaken.bossEffectiveness;
+            }
+          }
           if (secKey === "storm_sorcery") {
             const sElem = secDocLive === "B" ? ["cold", "fire"] : "light";
             for (const em of aliveEnemies) {
@@ -32931,10 +32999,19 @@ html[data-ui-font-scale=standard] {
       const doc = b.doctrine || "A";
       const secDoc = b.secDoctrine || "A";
       const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
-      const pTbl = this.PRI_DOCTRINE_SYNERGY[pri] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery;
-      const pRow = pTbl[doc] || pTbl.A;
+      const pTbl = this.PRI_DOCTRINE_SYNERGY[pri];
+      const v2PriDoc = getPrimaryDoctrineV2(pri, doc);
+      const pRow = pTbl && pTbl[doc] ? pTbl[doc] : [
+        v2PriDoc.synergy.mainSelfPerHardPt,
+        v2PriDoc.synergy.siblingMainPerHardPt,
+        v2PriDoc.synergy.mainSelfPerHardPt,
+        v2PriDoc.synergy.siblingMainPerHardPt,
+        0.01,
+        v2PriDoc.name
+      ];
       const sSpec = getSecondaryDoctrineSpec(sec, secDoc === "B" ? "B" : "A");
-      const sRow = sSpec.syn || this.SEC_PASSIVE_SYNERGY[sec] || this.SEC_PASSIVE_SYNERGY.horadric_arcanist;
+      const v2SecDoc = getSecondaryDoctrineV2(sec, secDoc);
+      const sRow = sSpec?.syn || this.SEC_PASSIVE_SYNERGY[sec] || [0.01, 0.01, v2SecDoc.title];
       const resProf = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, secTotal);
       return {
         pri,
@@ -32946,8 +33023,8 @@ html[data-ui-font-scale=standard] {
         sinPerLvl: pRow[2],
         aoeToSin: pRow[3],
         crossPerLvl: pRow[4],
-        util0ToMain: 8e-3,
-        util1ToMain: 0.011,
+        util0ToMain: v2PriDoc?.synergy?.wardPerHardPt ?? 8e-3,
+        util1ToMain: v2PriDoc?.synergy?.corePerHardPt ?? 0.011,
         mainToUtil1: 0.012,
         biasTag: pRow[5],
         secAoePerPt: sRow[0],
@@ -32960,8 +33037,16 @@ html[data-ui-font-scale=standard] {
     calcUtilityCoreSynergyMultiplier(sl) {
       const b = this.ensureBuild(sl);
       const [r0, , r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
-      const isDocB = b.doctrine === "B";
-      const mainHardPts = isDocB ? (r4 || 0) + (r5 || 0) : (r2 || 0) + (r3 || 0);
+      let mainHardPts = 0;
+      if (b.doctrine === "A") {
+        mainHardPts = (r2 || 0) + (r3 || 0);
+      } else if (b.doctrine === "B") {
+        mainHardPts = (r4 || 0) + (r5 || 0);
+      } else {
+        syncSlotCharBuildV2(sl);
+        const v2Doc = getPrimaryDoctrineV2(sl?.primaryMastery || "storm_sorcery", b.doctrine || "A");
+        mainHardPts = Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.aoe.id]) || 0) + Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.single.id]) || 0);
+      }
       return 1 + (r0 || 0) * 8e-3 + mainHardPts * 0.012;
     },
     // Core-Sim v2 Bucket 3 Slot 1: Pure Primary Hard-Point Tree Synergy (eliminates double-dipped secondary multipliers!)
@@ -32970,9 +33055,20 @@ html[data-ui-font-scale=standard] {
       const prof = this.getSynergyProfileForSlot(sl);
       const [r0, r1, r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
       const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
-      const isDocB = prof.doc === "B";
-      const activeAoeRk = isDocB ? r4 : r2;
-      const activeSinRk = isDocB ? r5 : r3;
+      let activeAoeRk = 0;
+      let activeSinRk = 0;
+      if (prof.doc === "A") {
+        activeAoeRk = r2 || 0;
+        activeSinRk = r3 || 0;
+      } else if (prof.doc === "B") {
+        activeAoeRk = r4 || 0;
+        activeSinRk = r5 || 0;
+      } else {
+        syncSlotCharBuildV2(sl);
+        const v2Doc = getPrimaryDoctrineV2(prof.pri, prof.doc);
+        activeAoeRk = Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.aoe.id]) || 0);
+        activeSinRk = Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.single.id]) || 0);
+      }
       const utilHardSyn = (r0 || 0) * prof.util0ToMain + (r1 || 0) * prof.util1ToMain;
       const subMoreForDisplay = includeKeystoneDisplay ? calcSubMasteryMoreMultiplier(secTotal) : 1;
       if (skillKind === "chain_light") {
@@ -33516,6 +33612,8 @@ html[data-ui-font-scale=standard] {
       if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
       if (mounted) {
         showToast(`\u2605 \u7B2C 5 \u4E3B\u52A8\u69FD\u5DF2\u5207\u6362\u6302\u8F7D\uFF1A\u3010${mounted.spec.name}\u3011(\u5B9E\u6218 Lv.${mounted.effectiveSkillLevel})`, "gold");
+      } else if (!oskillId) {
+        showToast("\u5DF2\u5378\u4E0B\u7B2C 5 \u4E3B\u52A8\u69FD\u6302\u8F7D\u6280\u80FD\uFF08\u6062\u590D\u7A7A\u69FD\uFF0C\u4E0D\u62A2\u5360\u672C\u547D\u4E3B\u653B\u5E27\u6570\uFF09", "info");
       }
       renderAll();
       return true;
@@ -34072,7 +34170,7 @@ html[data-ui-font-scale=standard] {
     }
     SoundFx.socketClink();
     const curWName = Game.equipped.weapon ? Game.equipped.weapon.displayName : "\u7A7A\u624B";
-    const boTag = heroSt.battle_orders_pct > 0 ? ` \xB7 \u6218\u4E89\u53EC\u5524BO\u5E38\u9A7B\u751F\u6548 (+${heroSt.battle_orders_pct}%\u8840\u84DD/+1\u5168\u6280)` : "";
+    const boTag = heroSt.battle_orders_pct > 0 ? ` \xB7 \u6218\u4E89\u53EC\u5524BO\u5FEB\u7167\u751F\u6548\u4E2D (+${heroSt.battle_orders_pct}%\u8840\u84DD)` : "";
     pushLog(`\u6B66\u5668\u680F\u5207\u67AA [X]\uFF1A\u5DF2\u5207\u81F3\u3010\u7B2C ${Game.activeWeaponSet === 1 ? "I \u4E3B\u6218" : "II \u526F\u624B"}\u5957\u88C5\u3011(${curWName})${boTag}\uFF01`, "text-amber-200 font-semibold");
     showToast(`\u5DF2\u5207\u6362\u81F3\u7B2C ${Game.activeWeaponSet === 1 ? "I" : "II"} \u5957\u4E3B\u526F\u624B (${curWName})${boTag}`, "gold");
     renderAll();
@@ -34101,11 +34199,16 @@ html[data-ui-font-scale=standard] {
       if (typeof ChronicleRuntime !== "undefined") ChronicleRuntime.rebalanceDualSatchel();
     }
   }
+  function resolveOskillItemSourceKey(it, slotKey) {
+    return String(it?.uid || it?.uniqueId || it?.activeRunewordId || slotKey);
+  }
   function findEquippedTeleportChargeItem() {
     for (const slName of ["weapon", "shield", "alt_weapon", "alt_shield"]) {
-      const it = Game.equipped[slName];
+      const it = Game.equipped?.[slName];
       if (!it || !it.identified) continue;
-      const cMod = (it.modifiers || []).find((m) => m.stat === "teleport_charges" && m.value > 0);
+      const cMod = (it.modifiers || []).find(
+        (m) => (m.stat === "teleport_charges" || m.stat === "teleport_charges_max") && m.value > 0
+      );
       if (cMod) {
         if (typeof it.curTeleCharges !== "number") it.curTeleCharges = cMod.value;
         return { item: it, slot: slName, maxCharges: cMod.value };
@@ -34114,13 +34217,33 @@ html[data-ui-font-scale=standard] {
     return null;
   }
   function rechargeTeleportItemsAtCamp2() {
-    const found = findEquippedTeleportChargeItem();
-    if (found && found.item.curTeleCharges < found.maxCharges) {
-      const missing = found.maxCharges - found.item.curTeleCharges;
-      const cost = Math.min(Game.drawer.materials.gold || 0, missing * 160);
-      Game.drawer.materials.gold = Math.max(0, (Game.drawer.materials.gold || 0) - cost);
-      found.item.curTeleCharges = found.maxCharges;
-      pushLog(`\u2726 \u8425\u5730\u79D8\u6CD5\u5145\u80FD\uFF1A\u5DF2\u81EA\u52A8\u8865\u6EE1\u3010${found.item.displayName}\u3011\u4F20\u9001\u805A\u6C14 (${found.maxCharges}/${found.maxCharges})${cost > 0 ? `\uFF0C\u82B1\u8D39 ${cost.toLocaleString()} \u91D1\u5E01` : ""}\u3002`, "text-violet-300");
+    for (const slName of ["weapon", "shield", "alt_weapon", "alt_shield"]) {
+      const it = Game.equipped?.[slName];
+      if (!it || !it.identified) continue;
+      const cMod = (it.modifiers || []).find(
+        (m) => (m.stat === "teleport_charges" || m.stat === "teleport_charges_max") && m.value > 0
+      );
+      if (!cMod) continue;
+      const maxCharges = cMod.value;
+      if (typeof it.curTeleCharges !== "number") it.curTeleCharges = maxCharges;
+      if (it.curTeleCharges < maxCharges) {
+        const missing = maxCharges - it.curTeleCharges;
+        const cost = Math.min(Game.drawer.materials.gold || 0, missing * 160);
+        Game.drawer.materials.gold = Math.max(0, (Game.drawer.materials.gold || 0) - cost);
+        it.curTeleCharges = maxCharges;
+        pushLog(`\u2726 \u8425\u5730\u79D8\u6CD5\u5145\u80FD\uFF1A\u5DF2\u81EA\u52A8\u8865\u6EE1\u3010${it.displayName}\u3011\u4F20\u9001\u805A\u6C14 (${maxCharges}/${maxCharges})${cost > 0 ? `\uFF0C\u82B1\u8D39 ${cost.toLocaleString()} \u91D1\u5E01` : ""}\u3002`, "text-violet-300");
+      }
+      const srcKey = resolveOskillItemSourceKey(it, slName);
+      if (Game.combat?.oskillStateV2?.charges) {
+        Game.combat.oskillStateV2.charges[srcKey] = maxCharges;
+      }
+    }
+    if (Game.combat) {
+      Game.combat.oskillBlinkDangerLockUntil = 0;
+      if (Game.combat.oskillStateV2) {
+        Game.combat.oskillStateV2.mercRecalled = false;
+        Game.combat.oskillStateV2.heroUnderDanger = false;
+      }
     }
   }
   function getMobilityProfile(heroStats) {
@@ -34195,6 +34318,10 @@ html[data-ui-font-scale=standard] {
     if (!prof || prof.hasPermanentTeleport) return true;
     if (prof.chargeObj && prof.chargeObj.item.curTeleCharges > 0) {
       prof.chargeObj.item.curTeleCharges -= 1;
+      const srcKey = resolveOskillItemSourceKey(prof.chargeObj.item, prof.chargeObj.slot);
+      if (Game.combat?.oskillStateV2?.charges) {
+        Game.combat.oskillStateV2.charges[srcKey] = prof.chargeObj.item.curTeleCharges;
+      }
       return true;
     }
     return false;
@@ -34276,8 +34403,11 @@ html[data-ui-font-scale=standard] {
   }
   function getActiveDoctrineCode2(slOpt = null) {
     const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null);
-    if (sl && sl.charBuild && sl.charBuild.doctrine === "B") return "B";
-    return "A";
+    const rawDoc = sl?.charBuild?.doctrine || sl?.charBuildV2?.priDoctrine || "A";
+    const pri = sl?.primaryMastery || "storm_sorcery";
+    const plug = getMasteryPluginV2(pri);
+    if (plug?.doctrines?.[rawDoc]) return rawDoc;
+    return rawDoc === "B" ? "B" : "A";
   }
   function getEquippedConversionElem() {
     if (!Game || !Game.equipped) return null;
@@ -34341,6 +34471,32 @@ html[data-ui-font-scale=standard] {
       if (pri === "shadow_assassin") return { elem: "fire", altElem: "light", label: "\u708E\u96F7", shortRes: "\u708E\u96F7", fullRes: "\u51E4\u51F0\u4E09\u7CFB(\u706B\u96F7\u53CC\u7A7F\u805A\u6C14)", sunderTag: "\u7834\u7535\u706B\u677F", selfResKey: "lightning_resist" };
       if (pri === "valkyrie_ranger") return { elem: "light", altElem: null, label: "\u96F7\u6807", shortRes: "\u7535", fullRes: "\u6CF0\u5766\u96F7\u6807(\u88C2\u53D8\u95EA\u7535\u7A7F\u523A)", sunderTag: "\u7834\u7535\u514D\u677F", selfResKey: "lightning_resist" };
       if (pri === "primal_druid") return { elem: "phys", altElem: "cold", label: "\u72FC\u718A", shortRes: "\u7269\u5BD2", fullRes: "\u72FC\u718A\u53D8\u5F62(\u72C2\u6012\u7269\u7406\u6495\u88C2)", sunderTag: "\u7834\u7269\u514D\u677F", selfResKey: "phys" };
+    }
+    if (!MASTERY_DAMAGE_PROFILES[pri] || doc !== "A" && doc !== "B") {
+      const v2Doc = getPrimaryDoctrineV2(pri, doc);
+      if (v2Doc) {
+        const sortedEls = Object.entries(v2Doc.slots.single.baseDamageWeights).filter(([, w]) => (w || 0) > 0).sort((a, b) => (b[1] || 0) - (a[1] || 0));
+        const mainEl = sortedEls[0]?.[0] || "magic";
+        const altEl = sortedEls[1]?.[0] || null;
+        const cnMap = {
+          phys: ["\u7269", "\u7834\u7269\u514D\u677F", "phys"],
+          fire: ["\u706B", "\u7834\u706B\u514D\u677F", "fire_resist"],
+          cold: ["\u51B0", "\u7834\u51B0\u514D\u677F", "cold_resist"],
+          light: ["\u7535", "\u7834\u7535\u514D\u677F", "lightning_resist"],
+          magic: ["\u9B54", "\u7834\u9B54\u6BD2\u677F", "poison_resist"],
+          poison: ["\u6BD2", "\u7834\u9B54\u6BD2\u677F", "poison_resist"]
+        };
+        const [shortCn, sunderTag, selfResKey] = cnMap[mainEl] || cnMap.magic;
+        return {
+          elem: mainEl,
+          altElem: altEl,
+          label: shortCn,
+          shortRes: shortCn,
+          fullRes: `${v2Doc.name}(${shortCn}\u7CFB\u4E3B\u653B)`,
+          sunderTag,
+          selfResKey
+        };
+      }
     }
     const base = MASTERY_DAMAGE_PROFILES[pri] || MASTERY_DAMAGE_PROFILES.storm_sorcery;
     return Object.assign({ label: base.shortRes, altElem: base.altElem || null }, base);
@@ -34840,13 +34996,12 @@ html[data-ui-font-scale=standard] {
     st.quest_base_life = questLifeBonus;
     const baseLifeFromLvl = 240 + heroLvl * 8 + allocVitLife + questLifeBonus;
     const baseManaFromLvl = 150 + heroLvl * 5.5 + allocEneMana;
-    const rawBoGrant = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
-    const boBase = rawBoGrant > 0 ? activeMastery === "zealot_penitent" ? Math.min(3, rawBoGrant) : rawBoGrant : 0;
-    const boSkillTotal = boBase > 0 ? boBase + (st.all_skills || 0) + (swapBoOskill > 0 ? Math.min(2, swapShieldSkills) : 0) : 0;
-    const ctaPct = boBase > 0 ? Math.min(95, 32 + boSkillTotal * 3) : 0;
+    const boBuffActive = Boolean(Game.combat && (Game.combat.oskillBoBuffTicks || 0) > 0);
+    const snapBoLv = boBuffActive ? Math.max(1, Math.floor(Game.combat.oskillBoSnapshotLvl || 1)) : 0;
+    const ctaPct = boBuffActive ? Math.min(72, 26 + snapBoLv * 3) : 0;
     const effBoPct = Math.max(ctaPct, mercBoLifePct) + (ctaPct > 0 && mercBoLifePct > 0 ? 10 : 0);
     const boMult = (1 + effBoPct / 100) * (1 + oakPct / 100);
-    st.battle_orders_pct = hasAnyCta ? Math.round((boMult / (1 + oakPct / 100) - 1) * 100) : 0;
+    st.battle_orders_pct = boBuffActive ? ctaPct : 0;
     st.maxHp = Math.round((baseLifeFromLvl + st.max_life * 2) * boMult);
     st.maxMana = Math.round((baseManaFromLvl + st.max_mana * 2) * (boMult / (1 + oakPct / 100)));
     return st;
@@ -35207,6 +35362,28 @@ html[data-ui-font-scale=standard] {
           light_bolt: ov.single
         }
       };
+    }
+    if (!MASTERY_SKILL_KITS[mKey] || doc !== "A" && doc !== "B") {
+      const plug = getMasteryPluginV2(mKey);
+      const v2Doc = plug?.doctrines?.[doc] || getPrimaryDoctrineV2(mKey, doc);
+      if (v2Doc) {
+        const isMart = v2Doc.slots.single.speedDriver === "ias";
+        const isBow = Boolean(v2Doc.weaponRule?.allowedWeaponTags?.includes("bow"));
+        return {
+          ...baseKit,
+          kitTitle: v2Doc.name,
+          isMartial: isMart,
+          isRangedBow: isBow,
+          isDualAoeRoute: false,
+          doctrine: v2Doc.code,
+          skills: {
+            curse_lr: { ...baseKit.skills.curse_lr, name: v2Doc.slots.ward.name, gambit: `${v2Doc.slots.ward.name}\uFF08${v2Doc.slots.ward.summary}\uFF09` },
+            static_field: { ...baseKit.skills.static_field, name: v2Doc.slots.core.name, gambit: `${v2Doc.slots.core.name}\uFF08${v2Doc.slots.core.summary}\uFF09` },
+            chain_light: { ...baseKit.skills.chain_light, name: v2Doc.slots.aoe.name, gambit: `\u654C\u7FA4\u22652 \u91CA\u653E\u3010${v2Doc.slots.aoe.name}\u3011` },
+            light_bolt: { ...baseKit.skills.light_bolt, name: v2Doc.slots.single.name, gambit: `\u5355\u4F53\u805A\u7126\u3010${v2Doc.slots.single.name}\u3011` }
+          }
+        };
+      }
     }
     return Object.assign({ doctrine: "A", isDualAoeRoute: Boolean(baseKit.isDualAoeRoute) }, baseKit);
   }
@@ -37916,7 +38093,19 @@ html[data-ui-font-scale=standard] {
         const rP = st.uncapped_poison_resist ?? st.poison_resist ?? 65;
         const minTri = Math.min(rL, rF, rC);
         const uncappedRes2 = Math.round(minTri * 0.65 + (rL + rF + rC + rP) / 4 * 0.35);
-        const drPct2 = st.damage_reduced_pct || 0;
+        const baseWeakenOff = Math.min(25, Math.max(0, st.enemy_dmg_weaken_pct || 0));
+        let avgWeakenOff = baseWeakenOff;
+        if (slot && slot.secondaryMastery && ((st.sec_cross_skill_rank || 0) > 0 || (st.sec_allocated_total || 0) >= 6)) {
+          const csOff = getSecondaryDoctrineV2(slot.secondaryMastery, st.sec_doctrine || "A")?.crossSkill;
+          if (csOff?.weaken) {
+            const cdrOff = Math.min(0.55, (st.cross_skill_cdr_pct || 0) / 100);
+            const periodOff = Math.max(28, Math.round(csOff.baseCooldownTicks * (1 - cdrOff)));
+            const upOff = Math.min(1, csOff.weaken.durationTicks / periodOff);
+            const actW = Math.min(25, Math.max(baseWeakenOff, csOff.weaken.pct));
+            avgWeakenOff = baseWeakenOff + (actW - baseWeakenOff) * upOff;
+          }
+        }
+        const drPct2 = Math.min(60, (st.damage_reduced_pct || 0) + Math.round(avgWeakenOff * 0.75));
         const mfPct2 = st.magic_find || 120;
         const pierce2 = (st.enemy_light_res_pierce || 0) + Math.round((st.pierce_arrow_pct || 0) * 0.45) || 35;
         const curKit = getActiveMasteryKit();
@@ -49020,7 +49209,7 @@ html[data-ui-font-scale=standard] {
             return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">\u{1F517} \u534F\u540C\u8F93\u51FA(\u4EC5\u57FA\u7840\u70B9)\uFF1A\u6BCF\u7EA7\u4E3A\u5F53\u524D\u8DEF\u7EBF\u53CC\u4E3B\u653B\u4E0E\u3010${utilSk1.name}\u3011+0.8% \u534F\u540C\uFF08\u5F53\u524D\u5DF2\u63D0\u4F9B <strong>+${(rk0 * 0.8).toFixed(1)}%</strong>\uFF09</div>`;
           }
           if (p.idx === 1) {
-            const mainPts = curDoc === "B" ? rk4 + rk5 : rk2 + rk3;
+            const mainPts = curDoc === "A" ? rk2 + rk3 : curDoc === "B" ? rk4 + rk5 : Math.max(0, Number(sl.charBuildV2?.priRanks?.[curPriDocV2.slots.aoe.id]) || 0) + Math.max(0, Number(sl.charBuildV2?.priRanks?.[curPriDocV2.slots.single.id]) || 0);
             const recvPct = rk0 * 0.8 + mainPts * 1.2;
             return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">\u{1F517} \u53CC\u5411\u534F\u540C\uFF1A\u53D7\u3010${utilSk0.name}+\u5F53\u524D\u53CC\u4E3B\u653B\u3011\u57FA\u7840\u70B9\u52A0\u6210 <strong>+${recvPct.toFixed(1)}%</strong> \uFF5C \u5DF2\u4E3A\u53CC\u4E3B\u653B\u63D0\u4F9B <strong>+${(rk1 * 1.1).toFixed(1)}%</strong> (+1.1%/\u7EA7)</div>`;
           }
@@ -50980,7 +51169,7 @@ html[data-ui-font-scale=standard] {
               <div class="font-bold text-orange-300 text-xs">3. \u300C100% \u8DE8\u7CFB\u8F6C\u4F24 + \u2605\u5143\u7D20\u8D85\u8F7D\u300D\u8C10\u632F \u2014\u2014 \u8FD1\u6218\u600E\u4E48\u5403\u6CD5\u7CFB\u7834\u6297\uFF1F</div>
               <p class="text-[#cfc3da]">\u5728\u88C5\u5907\u5B54\u91CC\u9576\u5D4C\u57FA\u77F3\u795E\u73E0<strong>\u3010\u2605\u51DB\u51AC\u591C\u5203(\u7269\u8F6C\u51B0)\u3011\u3010\u2605\u8680\u9AA8\u6BD2\u821E(\u8F6C\u6BD2)\u3011\u3010\u2605\u708E\u8A93\u88C1\u51B3(\u7269\u8F6C\u706B)\u3011</strong>\uFF08\u6216\u7A7F\u8F6C\u4F24\u6697\u91D1/\u7279\u7EFFMI\uFF09\uFF0C\u4F60\u7684\u65CB\u98CE\u65A9\u3001\u76FE\u51FB\u3001\u53CC\u6301\u780D\u51FB\u4F1A <strong>100% \u4ECE\u7269\u7406\u4F24\u5BB3\u53D8\u6210\u5BF9\u5E94\u7684\u51B0/\u6BD2/\u706B\u5143\u7D20\u4F24\u5BB3</strong>\uFF01</p>
               <div class="p-2 bg-[#1a120e] border border-orange-800/50 text-[#f2dccb] mono-num">
-                <strong>\u7B97\u8D26\u4E3E\u4F8B</strong>\uFF1A\u539F\u672C\u82E6\u4FEE\u86EE\u65CB\u98CE\u65A9\u780D\u300C\u7269\u7406\u514D\u75AB\u602A\u300D\u6253 <strong>0 \u4F24\u5BB3</strong>\uFF1B\u9576\u4E00\u9897\u3010\u2605\u51DB\u51AC\u591C\u5203\u3011\u53D8\u6210 100% \u51B0\u65CB\u98CE\u540E\uFF0C\u4E0D\u4EC5\u76F4\u63A5\u5403\u3010\u51B0\u7834\u514D\u5927\u677F\u3011\u548C\u968F\u4ECE\u300A\u65E0\u9650\u300B<strong>-85% \u51CF\u6297</strong>\uFF0C\u5982\u679C\u526F\u4FEE\u9009\u4E86\u51B0\u7CFB\u53E4\u796D\u53F8\u8FD8\u4F1A\u81EA\u52A8\u5207\u6362\u6210<strong>\u3010\u540C\u7CFB\u51B0\u5171\u9E23 -12%\u51B0\u6297+18%\u603B\u4F24\u3011</strong>\uFF0C\u518D\u9576\u4E00\u9897<strong>\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011</strong>\uFF08\u5C01\u5370\u66B4\u51FB\u6362\u5168\u5143\u7D20\u76F4\u4F24\u4E0E\u5730\u9762\u6301\u7EED\u4F24\u72EC\u7ACB <strong>\xD71.38</strong>\uFF09\uFF0C\u4F24\u5BB3\u76F4\u63A5\u7FFB\u6570\u500D\uFF01
+                <strong>\u7B97\u8D26\u4E3E\u4F8B</strong>\uFF1A\u539F\u672C\u82E6\u4FEE\u86EE\u65CB\u98CE\u65A9\u780D\u300C\u7269\u7406\u514D\u75AB\u602A\u300D\u6253 <strong>0 \u4F24\u5BB3</strong>\uFF1B\u9576\u4E00\u9897\u3010\u2605\u51DB\u51AC\u591C\u5203\u3011\u53D8\u6210 100% \u51B0\u65CB\u98CE\u540E\uFF0C\u4E0D\u4EC5\u76F4\u63A5\u5403\u3010\u51B0\u7834\u514D\u5927\u677F\u3011\u548C\u968F\u4ECE\u300A\u65E0\u9650\u300B<strong>-85% \u51CF\u6297</strong>\uFF0C\u5982\u679C\u526F\u4FEE\u9009\u4E86\u51B0\u7CFB\u53E4\u796D\u53F8\u8FD8\u4F1A\u81EA\u52A8\u4FDD\u6301 <strong>100% \u540C\u7CFB\u7EAF\u5EA6\u5403\u6EE1\u51B0\u7CFB\u72EC\u7ACB\u7A7F\u6297\u4E0E\u589E\u4F24</strong>\uFF0C\u518D\u9576\u4E00\u9897<strong>\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011</strong>\uFF08\u5C01\u5370\u66B4\u51FB\u6362\u975E\u7269\u7406\u76F4\u4F24\u72EC\u7ACB <strong>\xD71.32</strong> \u7A33\u5B9A\u4E58\u533A\uFF09\uFF0C\u8F93\u51FA\u7A33\u5B9A\u6027\u4E0E\u7834\u58C1\u6548\u7387\u8D28\u53D8\uFF01
               </div>
             </div>
 
@@ -51137,16 +51326,16 @@ html[data-ui-font-scale=standard] {
       const craftAndEndgameGuides = [
         { title: "\u5171\u9E23\u4F53\u7CFB\u603B\u89C8\uFF1A\u53CC\u804C\u540C\u7CFB\u6781\u5316\u5171\u9E23 / \u5F02\u7CFB\u7834\u58C1\u5171\u9E23 / \u661F\u76D8\u7B26\u6587\u5171\u9E23(+35%/\u7EA7) / \u5723\u676F\u51A0\u5195\u5171\u9E23", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u4E3B\u526F\u540C\u4F24\u5BB3\u5143\u7D20\u89E6\u53D1\u3010\u540C\u7CFB\u6781\u5316\u5171\u9E23\u3011(\u6700\u9AD8-12%\u7A7F\u6297+28%\u72EC\u7ACB\u589E\u4F24\uFF0C\u652F\u6301100%\u8DE8\u7CFB\u8F6C\u4F24\u52A8\u6001\u5339\u914D)\uFF1B\u4E0D\u540C\u7CFB\u89E6\u53D1\u3010\u5F02\u7CFB\u7834\u58C1\u5171\u9E23\u3011(+\u6025\u901F/+10%\u51CF\u4F24+\u4E3B\u7CFB\u514D\u75AB\u65F6\u81EA\u52A8\u5F02\u7CFB\u7834\u514D\u8FFD\u51FB)\uFF1B\u661F\u76D8\u9AD8\u5854\u7B26\u6587\u5171\u9E23\u6BCF\u7EA7+35%\u7B26\u6587\u6389\u7387\uFF1B\u5723\u676F\u6536\u96C6\u8FBE35%/65%/90%\u89E3\u9501+8%~15%\u603B\u589E\u4F24\u3001\u7B26\u8BED\u4FDD\u5E95\u4E0E12h+\u79BB\u7EBF\u65F6\u957F\uFF01" },
         { title: "\u89E3\u9501\u4E0E\u4E13\u6B66\u89C4\u5219\uFF1A\u526F\u4FEE6\u70B9\u57FA\u77F3\u89C9\u9192 / 18\u70B9\u4E8C\u9636\u663E\u5316 / \u6D41\u6D3E\u672C\u547D\u4E13\u6B66\u9650\u5236\u4E0E\u9ED8\u8BA4\u914D\u6B66 / \u5DE5\u574A\u96BE\u5EA6\u95E8\u7981", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u526F\u4FEE\u6EE16\u70B9\u89E3\u9501\u53CC\u804C\u57FA\u77F3(1.12\xD7\u72EC\u7ACB\u4E58\u533A)\uFF0C\u6EE118\u70B9\u89E3\u9501\u8DE8\u754C\u5B9E\u4F53\u4E8C\u9636\u6218\u573A\u663E\u5316\uFF1B\u6E38\u4FA0A\u5FC5\u6301\u5F13\u5F29\u3001\u6E38\u4FA0B\u5FC5\u6301\u6807\u67AA\u3001\u523A\u5BA2B\u5FC5\u6301\u62F3\u722A\u3001\u82E6\u4FEE/\u5723\u5802B/\u53E4\u796D\u53F8B\u5FC5\u6301\u8FD1\u6218\u6216\u53D8\u5F62\u5175\u5203(\u672A\u88C5\u5907\u65F6\u7981\u653E\u5BF9\u5E94\u6B66\u6280\uFF0C\u5207\u6362\u8DEF\u7EBF\u81EA\u52A8\u914D\u53D1\u9ED8\u8BA4\u521D\u59CB\u6B66\u5668)\uFF1B\u5669\u68A6Lv.36+\u89E3\u950115\u7C89\u5C18\u523B\u9762\u6C60\uFF0CLv.60+\u89E3\u9501\u4E16\u754C\u77F3\u51DD\u7EC3\u57FA\u77F3\u73E0\uFF0C\u5730\u72F1\u89E3\u9501\u7834\u514D\u677F\u4E0E\u82E6\u75DB\u8A93\u7EA6WT0~WT3\uFF01" },
-        { title: "\u8C10\u632F\u4F53\u7CFB\u603B\u89C8\uFF1A\u6280\u80FD\u786C\u70B9\u4E92\u534F\u8C10\u632F / \u53F8\u8FB0\u6052\u6E29\u51CF\u5E27 & \u9A6C\u8D5B\u514B\u4FDD\u7403\u8C10\u632F / 2+3+\u534E\u6212\u53CC\u6EE1\u5957 / \u57FA\u77F3\u8F6C\u4F24\u8D85\u8F7D", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u786C\u70B9(1~20)\u89E6\u53D1\u540C\u8DEF\u7EBF\u53CC\u4E3B\u653B(+20%~36%)\u4E0E\u673A\u5236\u69FD(+38%)\u4E92\u534F\u8C10\u632F\uFF1B\u53F8\u8FB0A\u9501[58..88]\u6052\u6E29\u76F4\u51CF2\u5E27\uFF0C\u9A6C\u8D5B\u514B/\u65E0\u76F8\u805A\u6C1485%\u4E0D\u8017\u7403\u8FDE\u8E22\uFF1B\u7687\u5BB6\u534E\u6212\u4F7F\u5957\u88C5\u9700\u6C42-1\u5B9E\u73B02\u4EF6\u53CC\u804C\u5957+(N-1)\u4EF6\u4E3B\u5957\u53CC\u6EE1\u5957\u540C\u5C4F\u8C10\u632F\uFF1B\u2605\u5143\u7D20\u8D85\u8F7D\u8D4B\u4E88\u5143\u7D20\u4E0E\u5730\u9762\u6301\u7EED\u4F24\xD71.38\u72EC\u7ACB\u4E58\u533A\uFF01" },
+        { title: "\u8C10\u632F\u4F53\u7CFB\u603B\u89C8\uFF1A\u6280\u80FD\u786C\u70B9\u4E92\u534F\u8C10\u632F / \u53F8\u8FB0\u6052\u6E29\u51CF\u5E27 & \u9A6C\u8D5B\u514B\u4FDD\u7403\u8C10\u632F / 2+3+\u534E\u6212\u53CC\u6EE1\u5957 / \u57FA\u77F3\u8F6C\u4F24\u8D85\u8F7D", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u786C\u70B9(1~20)\u89E6\u53D1\u540C\u8DEF\u7EBF\u53CC\u4E3B\u653B(+20%~36%)\u4E0E\u673A\u5236\u69FD(+38%)\u4E92\u534F\u8C10\u632F\uFF1B\u53F8\u8FB0A\u9501[58..88]\u6052\u6E29\u76F4\u51CF2\u5E27\uFF0C\u9A6C\u8D5B\u514B/\u65E0\u76F8\u805A\u6C1485%\u4E0D\u8017\u7403\u8FDE\u8E22\uFF1B\u7687\u5BB6\u534E\u6212\u4F7F\u5957\u88C5\u9700\u6C42-1\u5B9E\u73B02\u4EF6\u53CC\u804C\u5957+(N-1)\u4EF6\u4E3B\u5957\u53CC\u6EE1\u5957\u540C\u5C4F\u8C10\u632F\uFF1B\u2605\u5143\u7D20\u8D85\u8F7D\u5173\u95ED\u66B4\u51FB\u6362\u975E\u7269\u7406\u76F4\u4F24\xD71.32\u7A33\u5B9A\u72EC\u7ACB\u4E58\u533A\uFF01" },
         { title: "\u5347\u534E\u4F53\u7CFB\u603B\u89C8\uFF1A\u56DB\u7EF4\u89C9\u9192(156\u529B/136\u654F/120\u7CBE)\u4E0E25fps\u6863\u4F4D\u7A81\u7834\u5347\u534E + \u5723\u7269\u56DB\u91CD\u953B\u9020\u5347\u534E\u94FE", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u8DE8\u8D8A156\u529B/136\u654F(1.62\xD7\u66B4\u4F24)/120\u7CBE\u6216\u66F4\u4F4EFCR/IAS/FHR\u52A8\u4F5C\u5E27\u5373\u89E6\u53D1\u9636\u4F4D\u5347\u534E\u5723\u73AF\uFF1B\u88C5\u5907\u53EF\u901A\u8FC7\u2460\u5E95\u6750\u4E8C\u6BB5\u5347\u9636(\u666E\u901A\u2192\u6269\u5C55\u2192\u7CBE\u534E) \u2192 \u2461FP\u6F5C\u80FD\u7CBE\u94F8 \u2192 \u2462\u26051~3 LP\u6697\u91D1\u541E\u566C\u9EC4\u6A59\u88C5\u878D\u5408\u7D2B\u8272\u4F20\u5947 \u2192 \u2463\u4E16\u754C\u4E4B\u77F3\u74E6\u5C14\u8150\u5316(28%\u795E\u7EA7+1\u6280\u80FD/-8%\u654C\u6297\u57FA\u5E95)\u5B8C\u6210\u56DB\u91CD\u7EC8\u5C40\u5347\u534E\uFF01" },
-        { title: "56\u53CC\u804C\u7EC4\u5408\u56DB\u7EF4\u5C5E\u6027\u4E0E65/35\u6280\u80FD\u52A0\u70B9\u603B\u7EB2 (156\u529B/136\u654F/120\u7CBE)", tag: "\u5723\u5178\u7B2C3\u9875 \xB7 \u4E00\u952E\u914D\u70B9", body: "156\u529B\u6FC0\u6D3B\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011(+4%\u7269\u514D/+8%\u5168\u6297/+5%CB)\uFF1B136\u654F\u6FC0\u6D3B\u3010\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.62\xD7\u66B4\u4F24\uFF0C\u4E3B\u4FEE\u6E38\u4FA0\u989D\u5916\u4EAB+1.6%\u8FDC\u7A0BED\u4E0E183\u654F100%\u6EE1\u7A7F\u523A)\uFF1B120\u7CBE\u6FC0\u6D3B\u3010\u51A5\u601D\u62A4\u76FE\u3011(22%~32%\u6CD5\u529B\u62B5\u4F24+6%FCR\uFF0C\u7EAF\u6CD5\u7CFB\u4EAB\u6700\u9AD81.85\xD7\u72EC\u7ACB\u6CD5\u4F24\u4E58\u533A\uFF0C\u9576\u2605\u5143\u7D20\u8D85\u8F7D\u65F60\u654F\u6377)\uFF1B\u4F53\u529B\u4EABCTA\u4E0E\u53E4\u796D\u53F8\u6A61\u6728(+15%~35%)/\u82E6\u4FEE\u6218\u65D7(+12%)\u53CC\u5C42\u4E58\u7B97\u3002\u5207\u81F3\u7B2C3\u9875\u53EF\u67E5\u770B\u5168\u90E856\u79CD\u7EC4\u5408\u7CBE\u786E\u914D\u6BD4\u5E76\u4E00\u952E\u5957\u7528\uFF01" },
+        { title: "56\u53CC\u804C\u7EC4\u5408\u56DB\u7EF4\u5C5E\u6027\u4E0E65/35\u6280\u80FD\u52A0\u70B9\u603B\u7EB2 (156\u529B/136\u654F/120\u7CBE)", tag: "\u5723\u5178\u7B2C3\u9875 \xB7 \u4E00\u952E\u914D\u70B9", body: "156\u529B\u6FC0\u6D3B\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011(+4%\u7269\u514D/+8%\u5168\u6297/+5%CB)\uFF1B136\u654F\u6FC0\u6D3B\u3010\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.62\xD7\u66B4\u4F24\uFF0C\u4E3B\u4FEE\u6E38\u4FA0\u989D\u5916\u4EAB\u8FDC\u7A0BED\u4E0E183\u654F100%\u6EE1\u7A7F\u523A)\uFF1B120\u7CBE\u6FC0\u6D3B\u3010\u51A5\u601D\u62A4\u76FE\u3011(22%~32%\u6CD5\u529B\u62B5\u4F24+6%FCR\uFF0C\u6BCF\u70B9\u7CBE\u529B+1.0%\u6C47\u5165\u68762\u6CD5\u7CFB\u52A0\u6CD5\u6C60\u4E0E\u6B66\u5B66/\u8FDC\u7A0B\u5E73\u6743\uFF0C\u9576\u2605\u5143\u7D20\u8D85\u8F7D\u65F60\u654F\u6377)\uFF1B\u4F53\u529B\u4EABCTA\u65BD\u653E120s\u5FEB\u7167\u4E0E\u53E4\u796D\u53F8\u6A61\u6728/\u82E6\u4FEE\u6218\u65D7(+12%)\u4E58\u7B97\u3002\u5207\u81F3\u7B2C3\u9875\u53EF\u67E5\u770B\u5168\u90E856\u79CD\u7EC4\u5408\u7CBE\u786E\u914D\u6BD4\u5E76\u4E00\u952E\u5957\u7528\uFF01" },
         { title: "\u65BD\u6CD5\u8005\u624B\u5DE5\u6A59\u94FE (2/20 \u795E\u94FE\u914D\u65B9)", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 \u6A59\u88C5", body: "8# \u62C9\u5C14 (Ral) + 12 \u5965\u672F\u7C89\u5C18 \xB7 \u89D2\u8272\u8FBE Lv.93 \u914D\u5408\u57FA\u5FB7\u84DD\u94FE\u4F7F craftedIlvl \u2265 90 \u89E3\u9501 +2 \u5168\u6280\u80FD\u4E0E\u6700\u9AD8 +20% FCR\uFF0C\u73B0\u652F\u6301 FP \u6D17\u7EC3\u4E0E LP \u732E\u796D\uFF01" },
         { title: "\u9C9C\u8840\u538B\u788E\u624B\u5957 (20IAS/10CB \u5C60\u9B54\u6A59\u624B)", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 \u9C9C\u8840\u7CFB", body: "9# \u6B27\u7279 (Ort) + 10 \u5965\u672F\u7C89\u5C18 \xB7 \u56FA\u5B9A\u9644\u5E26 6%~10% \u538B\u788E\u6253\u51FB (CB) + \u5438\u8840 + \u751F\u547D\uFF0C\u53EF\u968F\u51FA +20% IAS \u51B2\u51FB\u7269\u7406/\u5F13\u9A6C\u6BD5\u4E1A\u62A4\u624B\uFF01" },
         { title: "\u9C9C\u8840\u7CFB\u5438\u8840\u6A59\u6212 & \u65AD\u7597\u91CD\u6263\u5E26", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 \u9C9C\u8840\u7CFB", body: "\u9C9C\u8840\u6212 (12# Sol + 10\u7C89\u5C18\uFF1A\u5438\u8840+\u529B\u91CF+\u751F\u547D) \xB7 \u9C9C\u8840\u91CD\u8170\u5E26 (7# Tal + 10\u7C89\u5C18\uFF1A15~35% \u6495\u88C2\u6D41\u8840\u9501\u6B7B\u7EA2\u95E8\u4E09\u9B54\u795E\u56DE\u8840 + 24%FHR)\uFF01" },
         { title: "\u5730\u72F1\u56DB\u8272\u9996\u9886\u7CBE\u534E & \u8D66\u514D\u5FBD\u7AE0 (\u65E0\u9650\u6D17\u70B9)", tag: "\u5DE5\u574A\u7B2C7\u9875 \xB7 \u7EC8\u5C40\u5723\u7269", body: "\u5730\u72F1\u96BE\u5EA6\u51FB\u8D25 D5 \u5B89\u8FBE\u5229\u5C14/\u7763\u745E\u5C14(\u626D\u66F2\u7CBE\u534E)\u3001D10 \u58A8\u83F2\u65AF\u6258(\u5145\u80FD\u7CBE\u534E)\u3001\u6DF7\u6C8C\u6050\u60E7\u9B54\u541B(\u71C3\u70E7\u7CBE\u534E)\u3001D15 \u5DF4\u5C14(\u8150\u8D25\u7CBE\u534E)\uFF0C\u56DB\u8272\u54041\u679A\u5728\u5DE5\u574A\u7B2C7\u9875\u7194\u94F8\u3010\u8D66\u514D\u5FBD\u7AE0\u3011(+1 \u6D17\u70B9\u6B21\u6570)\uFF01" },
         { title: "\u{1F404} \u79D8\u5BC6\u5976\u725B\u5173 (\u54DE\u54DE\u7267\u573A\u5E95\u6750\u5723\u5730)", tag: "\u5DE5\u574A\u7B2C7\u9875 \xB7 \u7EC8\u5C40\u7267\u573A", body: "\u5F53\u524D\u96BE\u5EA6\u901A\u5173 D15 \u5DF4\u5C14\u540E\u5728\u5DE5\u574A\u7B2C7\u9875\u5F00\u542F\uFF085\u6CE2\u9AD8\u5BC6\u72C2\u725B+\u725B\u9B54\u738B\uFF09\uFF0C82% \u9AD8\u591A\u5B54\u7387\u4E13\u4EA7 3~4 \u5B54\u6267\u653F\u5B98/\u541B\u4E3B\u76FE/6\u5B54\u65E0\u5F62\u5DE8\u795E\u4E4B\u5203\u4E0E\u5F69\u8679\u523B\u9762\u5B9D\u73E0\uFF01" },
         { title: "\u8D6B\u62C9\u8FEA\u59C6\u540C\u5957\u7EFF\u88C5\u5B9A\u5411\u8F6C\u6362\u796D\u575B", tag: "\u5DE5\u574A\u7B2C6\u9875 \xB7 12\u5957\u7EFF\u88C5\u8F6C\u6362", body: "\u6D88\u8017\u4EFB\u610F\u672A\u4E0A\u9501\u95F2\u7F6E\u7EFF\u8272\u5957\u88C5\u90E8\u4EF6 + 10 \u5965\u672F\u7C89\u5C18 + 2 \u94C1\u5320\u788E\u5757\uFF0C\u5FC5\u5B9A\u91CD\u94F8\u4E3A\u540C\u5957\u88C5\u5BB6\u65CF\uFF088\u5927\u804C\u4E1A\u4E3B\u5957 + 4\u5957\u8DE8\u4E13\u7CBE\u53CC\u804C2\u4EF6\u5951\u7EA6\u5957\uFF09\u7684\u5176\u4ED6\u7F3A\u5931\u90E8\u4F4D\uFF01" },
-        { title: "\u2605100% \u8DE8\u7CFB\u4F24\u5BB3\u8F6C\u5316 & \u53CC\u804C 2 \u4EF6\u5951\u7EA6\u5957", tag: "v65 \xB7 \u8DE8\u7CFB\u6784\u5EFA", body: "\u9576\u5D4C\u3010\u2605\u51DB\u51AC\u591C\u5203 / \u2605\u8680\u9AA8\u6BD2\u821E / \u2605\u708E\u8A93\u88C1\u51B3\u3011\u57FA\u77F3\u5B9D\u73E0\u6216\u7A7F\u6234\u8F6C\u4F24\u6697\u91D1/2\u4EF6\u53CC\u804C\u5957\uFF0C\u53EF\u5C06\u53CC\u6301/\u65CB\u98CE/\u76FE\u51FB 100% \u8F6C\u5316\u4E3A\u51B0\u51B7/\u5267\u6BD2/\u70C8\u7130\u4F24\u5BB3\uFF0C\u52A8\u6001\u6FC0\u6D3B\u5143\u7D20\u7834\u514D\u677F\u3001\u540C\u7CFB\u5143\u7D20\u5171\u9E23\u4E0E \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38)\uFF01" },
+        { title: "\u2605100% \u8DE8\u7CFB\u4F24\u5BB3\u8F6C\u5316 & \u53CC\u804C 2 \u4EF6\u5951\u7EA6\u5957", tag: "v65 \xB7 \u8DE8\u7CFB\u6784\u5EFA", body: "\u9576\u5D4C\u3010\u2605\u51DB\u51AC\u591C\u5203 / \u2605\u8680\u9AA8\u6BD2\u821E / \u2605\u708E\u8A93\u88C1\u51B3\u3011\u57FA\u77F3\u5B9D\u73E0\u6216\u7A7F\u6234\u8F6C\u4F24\u6697\u91D1/2\u4EF6\u53CC\u804C\u5957\uFF0C\u53EF\u5C06\u53CC\u6301/\u65CB\u98CE/\u76FE\u51FB 100% \u8F6C\u5316\u4E3A\u51B0\u51B7/\u5267\u6BD2/\u70C8\u7130\u4F24\u5BB3\uFF0C\u52A8\u6001\u6FC0\u6D3B\u5143\u7D20\u7834\u514D\u677F\u3001\u540C\u7CFB\u7EAF\u5EA6\u7A7F\u6297\u4E0E \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32)\uFF01" },
         { title: "\u26A1\u53CC\u624B\u539F\u521D\u96F7\u9706 \xB7 \u{1F52F}\u53CC\u5F29\u5BA1\u5224\u5C01\u5370 \xB7 \u{1F6E1}RATA\u53CD\u4F24 \xB7 \u{1FA78}\u6CD5\u5438\u4E0E\u4E94\u5E55\u9B54\u795E\u7279\u7EFF(MI)", tag: "v65 \xB7 \u4E94\u5927\u6D41\u6D3E", body: "\u53CC\u624B\u91CD\u6B66\u300A\u539F\u521D\u96F7\u6012\u300B100%\u5F15\u7206\u96F7\u9706\u94FE\uFF1B\u6E38\u4FA0\u53CC\u6301\u300A\u51C0\u7F6A\u8FDE\u53D1\u624B\u5F29\u300B\u94FA\u8BBE\u811A\u4E0B\u5BA1\u5224\u5C01\u5370\u9635\u5E76\u53D1\u5C04WPS\u7206\u88C2\u706B\u96F7\u5F39\uFF1B\u300A\u8346\u68D8\u58C1\u5792\u300B\u5C06\u603B\u62A4\u7532\u4E0E\u683C\u6321\u6298\u7B97\u5165\u4E3B\u653B(RATA)\uFF1B\u300A\u9C9C\u8840\u76DB\u5BB4\u300B\u8D4B\u4E88\u6CD5\u672F\u5438\u8840\uFF1B\u51FB\u8D25\u7B2C1~5\u5E55\u9B54\u795E\u66F4\u53EF\u5B9A\u70B9\u5237\u51FA\u4E13\u5C5E\u6280\u80FD\u5F02\u53D8\u3010\u7279\u7EFFMI\u3011\uFF01" }
       ].filter((g2) => (g2.title + g2.tag + g2.body).toLowerCase().includes(q));
       const ksHits = Object.entries(KEYSTONE_MAP).filter(([k, v]) => v.name.toLowerCase().includes(q) || v.desc.toLowerCase().includes(q));
@@ -52554,10 +52743,19 @@ html[data-ui-font-scale=standard] {
     const fifthSlotCardDom = document.getElementById("gambitFifthSlotCard");
     if (fifthSlotCardDom) {
       fifthSlotCardDom.addEventListener("click", (e) => {
-        const mBtn = e.target?.closest("[data-mount-oskill]");
+        const targetEl = e.target;
+        if (!targetEl) return;
+        const unmBtn = targetEl.closest("[data-unmount-oskill]");
+        if (unmBtn) {
+          SanctuaryBuildAndCodex.setMountedFifthSlotOskill(null);
+          renderGambitAndAtlasView2();
+          return;
+        }
+        const mBtn = targetEl.closest("[data-mount-oskill]");
         if (!mBtn || mBtn.disabled) return;
         const oid = mBtn.getAttribute("data-mount-oskill") || null;
-        SanctuaryBuildAndCodex.setMountedFifthSlotOskill(oid);
+        const curMountedId = getHeroAggregatedStats()?.mounted_oskill_v2?.oskillId || null;
+        SanctuaryBuildAndCodex.setMountedFifthSlotOskill(oid && oid === curMountedId ? null : oid);
         renderGambitAndAtlasView2();
       });
     }
@@ -55379,7 +55577,8 @@ html[data-ui-font-scale=standard] {
       const leadBoss = aliveE.find((e) => e.isBoss || e.isUber) || aliveE[0];
       cwSum.textContent = leadBoss ? `${leadBoss.name.replace(/\s*\(.*?\)/, "")} ${aliveE.length > 1 ? `\xD7${aliveE.length}` : `${Math.max(0, Math.round(leadBoss.hp / Math.max(1, leadBoss.maxHp) * 100))}%`}` : "\u6E05\u573A\u5F85\u5237\u65B0";
     }
-    const hFramePct = c.hero.totalF > 0 ? Math.min(100, Math.round(c.hero.elapsed / c.hero.totalF * 100)) : 0;
+    const clampedHeroElapsed = Math.max(0, c.hero.elapsed || 0);
+    const hFramePct = c.hero.totalF > 0 ? Math.max(0, Math.min(100, Math.round(clampedHeroElapsed / c.hero.totalF * 100))) : 0;
     document.getElementById("heroBattleCard").innerHTML = `
     <div class="flex items-center justify-between text-xs">
       <span class="font-bold text-amber-200">${(() => {
@@ -55388,11 +55587,14 @@ html[data-ui-font-scale=standard] {
       const priKey = slNow.primaryMastery;
       const docCodeNow = getActiveDoctrineCode2();
       const docObj = MASTERY_DOCTRINES[priKey]?.[docCodeNow];
-      const shortDoc = docObj?.shortTitle || (docObj?.title ? docObj.title.replace(/^路线[AB]\s*·\s*/, "") : MASTERY_DEFS[priKey].name);
-      return `${slNow.heroName} [${MASTERY_DEFS[priKey].short}\xB7${shortDoc}]`;
+      const v2Plug = getMasteryPluginV2(priKey);
+      const v2Doc = getPrimaryDoctrineV2(priKey, docCodeNow);
+      const shortCls = MASTERY_DEFS[priKey]?.short || v2Plug?.shortName || priKey;
+      const shortDoc = docObj?.shortTitle || (docObj?.title ? docObj.title.replace(/^路线[A-Z]\s*·\s*/, "") : v2Doc?.name || v2Plug?.name || priKey);
+      return `${slNow.heroName} [${shortCls}\xB7${shortDoc}]`;
     })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || "\u7834\u514D\u5927\u677F"}</span>` : ""}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">\u2605${heroStats.activeSetSummary}\u6EE1\u5957\u91D1\u5149</span>` : heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : ""}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA\u8840\u84DD+${heroStats.battle_orders_pct}%</span>` : ""}${getMobilityProfile(heroStats).badgeHtml}${typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot().ironGolem ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">\u94C1\u9B54\u5728\u573A</span>` : ""}</span>
       <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? "text-red-400 font-bold" : "text-sky-300"}">
-        ${c.hero.fhrLeft > 0 ? `\u53D7\u51FB\u786C\u76F4\u4E2D (${c.hero.fhrLeft}\u5E27)` : `${c.hero.skillName} [${c.hero.elapsed}/${c.hero.totalF}\u5E27]`}
+        ${c.hero.fhrLeft > 0 ? `\u53D7\u51FB\u786C\u76F4\u4E2D (${c.hero.fhrLeft}\u5E27)` : `${c.hero.skillName} [${clampedHeroElapsed}/${c.hero.totalF}\u5E27]`}
       </span>
     </div>
     ${(() => {
@@ -56656,18 +56858,22 @@ html[data-ui-font-scale=standard] {
       <div class="text-[11px] text-[#9e907d]">\u7A7F\u6234\u300A\u6218\u4E89\u53EC\u5524\u300B(\u526F\u624B\u5207\u624B4\u5E27\u6218\u543C)\u3001\u300A\u8C1C\u56E2\u300B(\u76F8\u4F4D\u4F20\u9001)\u3001\u300A\u767E\u517D\u76DF\u7EA6/\u53E4\u6811\u9B42\u5323\u300B(\u53E4\u6811\u5DE8\u718A)\u3001\u300A\u5A1C\u5409\u79D8\u6756\u300B(69\u53D1\u805A\u6C14\u4F20\u9001)\u3001\u300A\u6DF7\u6C8C\u300B(\u9B54\u5F71\u65CB\u98CE) \u6216\u300A\u5854\u683C\u59654\u4EF6\u300B(\u51A5\u6CB3\u9668\u77F3) \u540E\u624B\u52A8\u9009\u62E9\u6302\u8F7D\uFF0C\u63A5\u5165 25fps Gambit \u8C03\u5EA6\u3002</div>
     `;
     }
+    const savedOskId = sl?.charBuildV2?.mountedOskillId || sl?.charBuild?.mountedOskillId || null;
+    const staleMount = Boolean(savedOskId && !mounted);
     const pillsHtml = avail.map((m) => {
       const isSelected = mounted && mounted.oskillId === m.oskillId && mounted.sourceItemId === m.sourceItemId;
       const softCapped = m.sameClassCappedBaseLevel < m.rawGrantedLevel;
       const swapTag = m.slotGroup === "weapon_swap" ? m.eligibleToActivate ? `\u526F\u624B\u5207\u624B(${m.swapFramePenalty}F)` : "\u{1F512}\u526F\u624B\u9632\u706B\u5899\u62E6\u622A" : "\u4E3B\u624B\u6FC0\u6D3B\u680F";
       const chargeTag = m.spec.isChargeBased ? ` \xB7 \u805A\u6C14 ${m.curCharges ?? 0}\u53D1` : "";
-      const cls = !m.eligibleToActivate ? "bg-red-950/40 border-red-800/70 text-red-300 opacity-85 cursor-not-allowed" : isSelected ? "bg-amber-950/90 border-amber-400 text-amber-100 font-bold shadow-sm" : "bg-[#16130f] hover:bg-[#221c14] border-[#453827] text-[#d6c4a5] cursor-pointer";
-      return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? "disabled" : ""} title="${m.eligibleToActivate ? `\u70B9\u51FB\u6302\u8F7D\u3010${m.spec.name}\u3011\u81F3\u7B2C 5 \u4E3B\u52A8\u69FD\uFF08\u6765\u6E90\uFF1A${m.sourceItemName}\uFF09` : `\u4E0D\u53EF\u6FC0\u6D3B\uFF1A${m.ineligibleReason}`}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
+      const cls = !m.eligibleToActivate ? "bg-red-950/40 border-red-800/70 text-red-300 opacity-85 cursor-not-allowed" : isSelected ? "bg-amber-950/90 border-amber-400 text-amber-100 font-bold shadow-sm cursor-pointer" : "bg-[#16130f] hover:bg-[#221c14] border-[#453827] text-[#d6c4a5] cursor-pointer";
+      const btnTitle = !m.eligibleToActivate ? `\u4E0D\u53EF\u6FC0\u6D3B\uFF1A${m.ineligibleReason}` : isSelected ? `\u5F53\u524D\u5DF2\u6302\u8F7D\u3010${m.spec.name}\u3011\uFF08\u518D\u6B21\u70B9\u51FB\u6216\u70B9\u53F3\u4FA7\u6309\u94AE\u53EF\u5378\u4E0B\u7F6E\u7A7A\uFF09` : `\u70B9\u51FB\u6302\u8F7D\u3010${m.spec.name}\u3011\u81F3\u7B2C 5 \u4E3B\u52A8\u69FD\uFF08\u6765\u6E90\uFF1A${m.sourceItemName}\uFF09`;
+      return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? "disabled" : ""} title="${btnTitle}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
       <span>${isSelected ? "\u2605\u5DF2\u6302\u8F7D " : m.eligibleToActivate ? "\u25C7\u53EF\u5207\u6362 " : "\u{1F512} "}${m.spec.name}</span>
       <span class="text-[10px] opacity-90 ml-1">Lv.${m.effectiveSkillLevel}${softCapped ? "(\u672C\u804C+3\u9876)" : ""} \xB7 ${swapTag}${chargeTag}</span>
     </button>`;
     }).join("");
-    let liveStatus = avail.some((m) => m.eligibleToActivate) ? "\u5C1A\u672A\u6302\u8F7D oskill\uFF1A\u8BF7\u70B9\u51FB\u4E0A\u65B9\u6280\u80FD\u624B\u52A8\u9009\u62E9" : "\u6240\u6709\u68C0\u51FA oskill \u5747\u5904\u4E8E\u672A\u6EE1\u8DB3\u6FC0\u6D3B\u6761\u4EF6\u72B6\u6001\uFF08\u8BE6\u89C1\u4E0A\u65B9\u62E6\u622A\u539F\u56E0\uFF09";
+    const unmountBtnHtml = mounted || staleMount ? `<button type="button" data-unmount-oskill="1" title="\u5378\u4E0B\u7B2C 5 \u4E3B\u52A8\u69FD\u6302\u8F7D\u6280\u80FD\u5E76\u6062\u590D\u7A7A\u69FD\uFF08\u4E0D\u5360\u7528\u672C\u547D\u6280\u80FD\u52A8\u4F5C\u5E27\uFF09" class="px-2 py-1 rounded border border-stone-700 bg-stone-900/90 hover:bg-stone-800 text-[11px] mono-num text-stone-300 cursor-pointer transition">\u2715 ${mounted ? "\u5378\u4E0B\u7F6E\u7A7A" : "\u6E05\u9664\u5931\u6548\u6307\u5B9A"}</button>` : "";
+    let liveStatus = avail.some((m) => m.eligibleToActivate) ? staleMount ? "\u539F\u6307\u5B9A\u6302\u8F7D\u7684 oskill \u5F53\u524D\u672A\u7A7F\u6234\u6216\u53D7\u9650\uFF08\u5F53\u524D\u6309\u7A7A\u69FD\u8FD0\u884C\uFF09\uFF1A\u8BF7\u70B9\u51FB\u4E0A\u65B9\u53EF\u7528\u6280\u80FD\u5207\u6362\u6216\u70B9\u51FB\u53F3\u4FA7\u6E05\u9664" : "\u5C1A\u672A\u6302\u8F7D oskill\uFF1A\u8BF7\u70B9\u51FB\u4E0A\u65B9\u6280\u80FD\u624B\u52A8\u9009\u62E9" : "\u6240\u6709\u68C0\u51FA oskill \u5747\u5904\u4E8E\u672A\u6EE1\u8DB3\u6FC0\u6D3B\u6761\u4EF6\u72B6\u6001\uFF08\u8BE6\u89C1\u4E0A\u65B9\u62E6\u622A\u539F\u56E0\uFF09";
     if (mounted) {
       const activeNotes = [];
       if (mounted.oskillId === "oskill_battle_orders" && c && (c.oskillBoBuffTicks || 0) > 0) {
@@ -56681,12 +56887,13 @@ html[data-ui-font-scale=standard] {
       }
       liveStatus = `\u5F53\u524D Gambit \u81EA\u52A8\u89C4\u5219 (${mounted.sourceItemName})\uFF1A${mounted.spec.defaultGambitRuleDesc}${activeNotes.length > 0 ? ` \uFF5C \u2605 ${activeNotes.join(" \xB7 ")}` : ""}`;
     }
+    const mountBadgeLabel = mounted ? "\u624B\u52A8\u6307\u5B9A\u6302\u8F7D" : staleMount ? "\u539F\u6307\u5B9A\u88C5\u5907\u672A\u6FC0\u6D3B(\u7A7A\u69FD)" : "\u5C1A\u672A\u6307\u5B9A\u6302\u8F7D";
     return `
     <div class="flex flex-wrap items-center justify-between gap-1.5">
       <span class="font-bold text-amber-200">\u2605 \u7B2C 5 \u4E3B\u52A8\u6280\u80FD\u69FD (oskill \u8DE8\u804C\u88C5\u5907\u6280\u80FD \xB7 \u5FEB\u6377\u952E [9] / \u81EA\u52A8 Gambit)</span>
-      <span class="text-[10px] mono-num text-teal-300">${sl?.charBuildV2?.mountedOskillId ? "\u624B\u52A8\u6307\u5B9A\u6302\u8F7D" : "\u5C1A\u672A\u6307\u5B9A\u6302\u8F7D"} \xB7 \u68C0\u51FA ${avail.length} \u9879</span>
+      <span class="text-[10px] mono-num ${staleMount ? "text-amber-300" : "text-teal-300"}">${mountBadgeLabel} \xB7 \u68C0\u51FA ${avail.length} \u9879</span>
     </div>
-    <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}</div>
+    <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}${unmountBtnHtml}</div>
     <div class="text-[11px] text-[#c7b79d] mono-num">${liveStatus}</div>
   `;
   }

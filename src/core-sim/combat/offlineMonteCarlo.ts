@@ -29,6 +29,7 @@ import { Stage6Runtime } from '../items/craftingAndCube';
 import { spawnWaveForCurrentNode, Stage7Runtime } from './monsterEcology';
 import { stepSingleTick } from './combatTickEngine';
 import { ChronicleRuntime } from './chronicleKernel';
+import { getSecondaryDoctrineV2 } from '../v2';
 
 export function simulateOfflineTwoHours() {
   // v86 修复 #1：顶栏离线按钮仅打开离线派遣与领取中心（不自动白发 2 小时收益）；无 UI 钩子时执行纯只读沙盒推演（0 存档写入）
@@ -456,7 +457,19 @@ export const Stage8Runtime: any = {
       const rP = st.uncapped_poison_resist ?? st.poison_resist ?? 65;
       const minTri = Math.min(rL, rF, rC);
       const uncappedRes = Math.round(minTri * 0.65 + ((rL + rF + rC + rP) / 4) * 0.35);
-      const drPct = st.damage_reduced_pct || 0;
+      const baseWeakenOff = Math.min(25, Math.max(0, st.enemy_dmg_weaken_pct || 0));
+      let avgWeakenOff = baseWeakenOff;
+      if (slot && slot.secondaryMastery && ((st.sec_cross_skill_rank || 0) > 0 || (st.sec_allocated_total || 0) >= 6)) {
+        const csOff = getSecondaryDoctrineV2(slot.secondaryMastery, st.sec_doctrine || 'A')?.crossSkill;
+        if (csOff?.weaken) {
+          const cdrOff = Math.min(0.55, (st.cross_skill_cdr_pct || 0) / 100);
+          const periodOff = Math.max(28, Math.round(csOff.baseCooldownTicks * (1 - cdrOff)));
+          const upOff = Math.min(1, csOff.weaken.durationTicks / periodOff);
+          const actW = Math.min(25, Math.max(baseWeakenOff, csOff.weaken.pct));
+          avgWeakenOff = baseWeakenOff + (actW - baseWeakenOff) * upOff;
+        }
+      }
+      const drPct = Math.min(60, (st.damage_reduced_pct || 0) + Math.round(avgWeakenOff * 0.75));
       const mfPct = st.magic_find || 120;
       const pierce = (st.enemy_light_res_pierce || 0) + Math.round((st.pierce_arrow_pct || 0) * 0.45) || 35;
       const curKit = getActiveMasteryKit();

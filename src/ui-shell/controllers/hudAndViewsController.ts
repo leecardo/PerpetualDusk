@@ -25,7 +25,8 @@ import {
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
   getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
-  getMercBuybackCost, getGambitThresholdMeta, resolveRunewordModifierRange
+  getMercBuybackCost, getGambitThresholdMeta, resolveRunewordModifierRange,
+  getMasteryPluginV2, getPrimaryDoctrineV2
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -413,7 +414,8 @@ export function renderBattleDynamic() {
       ? `${leadBoss.name.replace(/\s*\(.*?\)/, '')} ${aliveE.length > 1 ? `×${aliveE.length}` : `${Math.max(0, Math.round((leadBoss.hp / Math.max(1, leadBoss.maxHp)) * 100))}%`}`
       : '清场待刷新';
   }
-  const hFramePct = c.hero.totalF > 0 ? Math.min(100, Math.round((c.hero.elapsed / c.hero.totalF) * 100)) : 0;
+  const clampedHeroElapsed = Math.max(0, c.hero.elapsed || 0);
+  const hFramePct = c.hero.totalF > 0 ? Math.max(0, Math.min(100, Math.round((clampedHeroElapsed / c.hero.totalF) * 100))) : 0;
   document.getElementById('heroBattleCard').innerHTML = `
     <div class="flex items-center justify-between text-xs">
       <span class="font-bold text-amber-200">${(() => {
@@ -422,11 +424,14 @@ export function renderBattleDynamic() {
         const priKey = slNow.primaryMastery;
         const docCodeNow = getActiveDoctrineCode();
         const docObj = MASTERY_DOCTRINES[priKey]?.[docCodeNow];
-        const shortDoc = docObj?.shortTitle || (docObj?.title ? docObj.title.replace(/^路线[AB]\s*·\s*/, '') : MASTERY_DEFS[priKey].name);
-        return `${slNow.heroName} [${MASTERY_DEFS[priKey].short}·${shortDoc}]`;
+        const v2Plug = getMasteryPluginV2(priKey);
+        const v2Doc = getPrimaryDoctrineV2(priKey, docCodeNow);
+        const shortCls = MASTERY_DEFS[priKey]?.short || v2Plug?.shortName || priKey;
+        const shortDoc = docObj?.shortTitle || (docObj?.title ? docObj.title.replace(/^路线[A-Z]\s*·\s*/, '') : (v2Doc?.name || v2Plug?.name || priKey));
+        return `${slNow.heroName} [${shortCls}·${shortDoc}]`;
       })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${getMobilityProfile(heroStats).badgeHtml}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot().ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
       <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? 'text-red-400 font-bold' : 'text-sky-300'}">
-        ${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${c.hero.skillName} [${c.hero.elapsed}/${c.hero.totalF}帧]`}
+        ${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${c.hero.skillName} [${clampedHeroElapsed}/${c.hero.totalF}帧]`}
       </span>
     </div>
     ${(() => {
@@ -1787,6 +1792,8 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
       <div class="text-[11px] text-[#9e907d]">穿戴《战争召唤》(副手切手4帧战吼)、《谜团》(相位传送)、《百兽盟约/古树魂匣》(古树巨熊)、《娜吉秘杖》(69发聚气传送)、《混沌》(魔影旋风) 或《塔格奥4件》(冥河陨石) 后手动选择挂载，接入 25fps Gambit 调度。</div>
     `;
   }
+  const savedOskId = sl?.charBuildV2?.mountedOskillId || sl?.charBuild?.mountedOskillId || null;
+  const staleMount = Boolean(savedOskId && !mounted);
   const pillsHtml = avail.map(m => {
     const isSelected = mounted && mounted.oskillId === m.oskillId && mounted.sourceItemId === m.sourceItemId;
     const softCapped = m.sameClassCappedBaseLevel < m.rawGrantedLevel;
@@ -1797,16 +1804,27 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
     const cls = !m.eligibleToActivate
       ? 'bg-red-950/40 border-red-800/70 text-red-300 opacity-85 cursor-not-allowed'
       : (isSelected
-        ? 'bg-amber-950/90 border-amber-400 text-amber-100 font-bold shadow-sm'
+        ? 'bg-amber-950/90 border-amber-400 text-amber-100 font-bold shadow-sm cursor-pointer'
         : 'bg-[#16130f] hover:bg-[#221c14] border-[#453827] text-[#d6c4a5] cursor-pointer');
-    return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? 'disabled' : ''} title="${m.eligibleToActivate ? `点击挂载【${m.spec.name}】至第 5 主动槽（来源：${m.sourceItemName}）` : `不可激活：${m.ineligibleReason}`}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
+    const btnTitle = !m.eligibleToActivate
+      ? `不可激活：${m.ineligibleReason}`
+      : (isSelected
+        ? `当前已挂载【${m.spec.name}】（再次点击或点右侧按钮可卸下置空）`
+        : `点击挂载【${m.spec.name}】至第 5 主动槽（来源：${m.sourceItemName}）`);
+    return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? 'disabled' : ''} title="${btnTitle}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
       <span>${isSelected ? '★已挂载 ' : (m.eligibleToActivate ? '◇可切换 ' : '🔒 ')}${m.spec.name}</span>
       <span class="text-[10px] opacity-90 ml-1">Lv.${m.effectiveSkillLevel}${softCapped ? '(本职+3顶)' : ''} · ${swapTag}${chargeTag}</span>
     </button>`;
   }).join('');
 
+  const unmountBtnHtml = (mounted || staleMount)
+    ? `<button type="button" data-unmount-oskill="1" title="卸下第 5 主动槽挂载技能并恢复空槽（不占用本命技能动作帧）" class="px-2 py-1 rounded border border-stone-700 bg-stone-900/90 hover:bg-stone-800 text-[11px] mono-num text-stone-300 cursor-pointer transition">✕ ${mounted ? '卸下置空' : '清除失效指定'}</button>`
+    : '';
+
   let liveStatus = avail.some(m => m.eligibleToActivate)
-    ? '尚未挂载 oskill：请点击上方技能手动选择'
+    ? (staleMount
+      ? '原指定挂载的 oskill 当前未穿戴或受限（当前按空槽运行）：请点击上方可用技能切换或点击右侧清除'
+      : '尚未挂载 oskill：请点击上方技能手动选择')
     : '所有检出 oskill 均处于未满足激活条件状态（详见上方拦截原因）';
   if (mounted) {
     const activeNotes: string[] = [];
@@ -1822,12 +1840,14 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
     liveStatus = `当前 Gambit 自动规则 (${mounted.sourceItemName})：${mounted.spec.defaultGambitRuleDesc}${activeNotes.length > 0 ? ` ｜ ★ ${activeNotes.join(' · ')}` : ''}`;
   }
 
+  const mountBadgeLabel = mounted ? '手动指定挂载' : (staleMount ? '原指定装备未激活(空槽)' : '尚未指定挂载');
+
   return `
     <div class="flex flex-wrap items-center justify-between gap-1.5">
       <span class="font-bold text-amber-200">★ 第 5 主动技能槽 (oskill 跨职装备技能 · 快捷键 [9] / 自动 Gambit)</span>
-      <span class="text-[10px] mono-num text-teal-300">${sl?.charBuildV2?.mountedOskillId ? '手动指定挂载' : '尚未指定挂载'} · 检出 ${avail.length} 项</span>
+      <span class="text-[10px] mono-num ${staleMount ? 'text-amber-300' : 'text-teal-300'}">${mountBadgeLabel} · 检出 ${avail.length} 项</span>
     </div>
-    <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}</div>
+    <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}${unmountBtnHtml}</div>
     <div class="text-[11px] text-[#c7b79d] mono-num">${liveStatus}</div>
   `;
 }

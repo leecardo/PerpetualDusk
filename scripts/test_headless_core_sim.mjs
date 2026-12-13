@@ -4330,3 +4330,232 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   console.log('[PASS] v99 Phase 3 UI Shell Upgrade (Dynamic A/B/C+ Doctrines & 9th-Class Campfire, 6-Element Pierce & 4-Bucket Panel, 5th-Slot Oskill HUD/[9]/Gambit Switcher & Codex 4x4 Keystone Matrix) Verified!');
 }
+
+// === v100 Regression Suite: 7 Cross-Layer Core-Sim v2 Runtime & UI Closure Fixes ===
+{
+  const uiBundle100 = await esbuild.build({
+    stdin: {
+      contents: `
+        import { SanctuaryBuildAndCodex } from './src/ui-shell/controllers/codexAndBuildController';
+        import { renderFifthSlotOskillGambitHtml } from './src/ui-shell/controllers/hudAndViewsController';
+        export { SanctuaryBuildAndCodex, renderFifthSlotOskillGambitHtml };
+      `,
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    plugins: [{
+      name: 'stub-sprites-v100',
+      setup(b) {
+        b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+        b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+      }
+    }]
+  });
+  const dom100 = new Map();
+  const getEl100 = (id) => {
+    if (!dom100.has(id)) {
+      dom100.set(id, {
+        id, innerHTML: '', textContent: '', className: '', style: {},
+        setAttribute(){}, getAttribute: () => null,
+        querySelector: () => getEl100('_q'), querySelectorAll: () => [],
+        classList: { add(){}, remove(){}, toggle(){}, contains: () => false }
+      });
+    }
+    return dom100.get(id);
+  };
+  const mod100 = { exports: {} };
+  vm.runInContext(uiBundle100.outputFiles[0].text, vm.createContext({
+    module: mod100, exports: mod100.exports, console,
+    Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: { getElementById: getEl100, querySelector: () => null, querySelectorAll: () => [], createElement: () => getEl100('_'), addEventListener(){}, body: { appendChild(){} } },
+    window: { devicePixelRatio: 1, addEventListener(){} },
+    localStorage: { getItem: () => null, setItem(){}, removeItem(){} },
+  }));
+  const { SanctuaryBuildAndCodex: UiCodex100, renderFifthSlotOskillGambitHtml: renderOskHtml100 } = mod100.exports;
+
+  const necPlug100 = CoreSim.getMasteryPluginV2('necrotic_artifice');
+  try {
+    // 1. [P0] Enigma `oskill_teleport` Low-HP Anti-Stunlock: blinks once per danger incident and lets main skill fire normally!
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v100谜团防死锁号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+    const enigma100 = CoreSim.createRareItem('archon_plate', 85, true, 1);
+    enigma100.displayName = '谜团铠甲';
+    enigma100.modifiers = [{ stat: 'teleport_oskill', value: 1, source: 'runeword' }];
+    CoreSim.Game.equipped.armor = enigma100;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_teleport');
+    CoreSim.spawnWaveForCurrentNode();
+    const c100 = CoreSim.Game.combat;
+    c100.oskillStateV2 = null;
+    c100.oskillActionReadyAt = 0;
+    c100.oskillBlinkDangerLockUntil = 0;
+    c100.belt = { rejuv: 0, heal: 0, mana: 0 };
+    c100.merc.hp = 0;
+    for (const e of c100.enemies) { e.hp = 1e8; e.maxHp = 1e8; e.atkDmg = [0, 0]; }
+    c100.hero.hp = Math.floor(c100.hero.maxHp * 0.25);
+    c100.hero.maxMana = 500;
+    c100.hero.mana = 500;
+    c100.hero.elapsed = 0;
+    let teleTriggers100 = 0;
+    let mainCasts100 = 0;
+    for (let t = 0; t < 120; t++) {
+      const prevReady = c100.oskillActionReadyAt || 0;
+      const prevFired = c100.hero.fired;
+      CoreSim.stepSingleTick();
+      if ((c100.oskillActionReadyAt || 0) > prevReady) teleTriggers100++;
+      if (!prevFired && c100.hero.fired) mainCasts100++;
+    }
+    assert.strictEqual(teleTriggers100, 1, `[v100 #1] Low-HP Enigma auto-blinks once per 5s danger latch instead of stunlocking (got ${teleTriggers100})`);
+    assert.ok(mainCasts100 >= 7, `[v100 #1] Hero executes main skills uninterrupted after blink disengage (got ${mainCasts100} casts)`);
+
+    // 2. [P0] Naj's Teleport Charges Camp Recharge Sync (`oskillStateV2.charges` vs `curTeleCharges`)
+    CoreSim.Game.equipped.armor = null;
+    const naj100 = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    naj100.uid = 'naj_v100_uid';
+    naj100.displayName = '娜吉的解谜杖';
+    naj100.modifiers = [{ stat: 'teleport_charges', value: 69, source: 'unique' }];
+    naj100.curTeleCharges = 1;
+    CoreSim.Game.equipped.alt_weapon = naj100;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_teleport_charge');
+    c100.oskillStateV2 = null;
+    c100.oskillActionReadyAt = 0;
+    c100.oskillBlinkDangerLockUntil = 0;
+    c100.hero.hp = c100.hero.maxHp;
+    c100.merc.maxHp = 1000;
+    c100.merc.hp = 200;
+    const dummy100 = { uid: 'd100', name: '测试木桩', hp: 1e7, maxHp: 1e7, elapsed: 20, totalF: 40, resist: 0, type: 'melee', lane: 1, resProfile: { phys: 0, magic: 0, cold: 0, fire: 0 } };
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummy100], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.strictEqual(naj100.curTeleCharges, 0, '[v100 #2] Last teleport charge consumed down to 0');
+    CoreSim.Game.drawer.materials.gold = 100000;
+    CoreSim.rechargeTeleportItemsAtCamp();
+    assert.strictEqual(naj100.curTeleCharges, 69, '[v100 #2] Camp recharged curTeleCharges to 69');
+    c100.tick += 50;
+    c100.merc.hp = 200;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummy100], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.strictEqual(naj100.curTeleCharges, 68, '[v100 #2] Recharged Naj staff immediately casts again (69 -> 68) without stale 0-charge lock');
+    CoreSim.Game.equipped.alt_weapon = null;
+
+    // 3. [P1] Penitent Secondary A Ironwall Cry (`weaken`: 15% for 50 ticks, 0.5x on Boss, max-merged up to 25%) in Live 25fps Combat
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v100铁壁挫志号', 'softcore', 'storm_sorcery', 'zealot_penitent', 'pure_zero_legacy_lv1');
+    const penSl100 = CoreSim.ChronicleRuntime.getActiveSlot();
+    penSl100.level = 85;
+    penSl100.charBuild.secDoctrine = 'A';
+    penSl100.charBuild.secSkills = [0, 12, 12, 0];
+    const penSt100 = CoreSim.getHeroAggregatedStats();
+    const penCross100 = CoreSim.calcSecondaryCrossSkillProfile('zealot_penitent', 'A', 0, 24, penSt100, 85);
+    const mobNorm100 = { uid: 'm_norm_100', name: '普通魔兵', hp: 1e6, maxHp: 1e6, lvl: 85, atkDmg: [200, 200], bypassDef: true, affixIds: ['fire_enchanted'], totalF: 10, elapsed: 0, resProfile: { phys: 0 } };
+    const mobBoss100 = { uid: 'm_boss_100', name: '首领魔神', isBoss: true, hp: 1e6, maxHp: 1e6, lvl: 85, atkDmg: [200, 200], bypassDef: true, affixIds: ['fire_enchanted'], totalF: 10, elapsed: 0, resProfile: { phys: 0 } };
+    CoreSim.Game.combat.tick = penCross100.periodTicks;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([mobNorm100, mobBoss100], penSt100, CoreSim.getMercAggregatedStats());
+    assert.strictEqual(mobNorm100.weakenTicks, 50, '[v100 #3] Ironwall Cry applies 50-tick weaken debuff in live combat');
+    assert.strictEqual(mobNorm100.weakenPct, 15, '[v100 #3] Ironwall Cry sets 15% weaken magnitude');
+    assert.strictEqual(mobBoss100.weakenBossEff, 0.5, '[v100 #3] Ironwall Cry preserves 0.5x Boss/Uber effectiveness');
+
+    // 4. [P1] CTA Battle Orders Strictly Snapshot-Driven (`0%` uncast passive HP -> active 120s snapshot persists even after unequip!)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v100_CTA快照号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const ctaSl100 = CoreSim.ChronicleRuntime.getActiveSlot();
+    ctaSl100.level = 85;
+    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.oskillBoSnapshotLvl = 0;
+    const baseNoCtaHp = CoreSim.getHeroAggregatedStats().maxHp;
+    const cta100 = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    cta100.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
+    CoreSim.Game.equipped.alt_weapon = cta100;
+    const uncastCtaSt = CoreSim.getHeroAggregatedStats();
+    // +1 all_skills from Battle Command gives 0 Vit, so uncast BO must grant 0% battle_orders_pct and identical maxHp!
+    assert.strictEqual(uncastCtaSt.battle_orders_pct, 0, '[v100 #4] Unmounted/uncast CTA grants 0% Battle Orders HP/Mana multiplier');
+    assert.strictEqual(uncastCtaSt.maxHp, baseNoCtaHp, '[v100 #4] Uncast CTA does not inflate maxHp passively');
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_battle_orders');
+    CoreSim.Game.combat.tick = 200;
+    CoreSim.Game.combat.oskillStateV2 = null;
+    CoreSim.Game.combat.oskillActionReadyAt = 0;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummy100], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    const buffedCtaSt = CoreSim.getHeroAggregatedStats();
+    assert.ok(buffedCtaSt.battle_orders_pct >= 50 && buffedCtaSt.maxHp > Math.round(baseNoCtaHp * 1.45), `[v100 #4] Cast CTA grants live BO snapshot maxHp (${baseNoCtaHp} -> ${buffedCtaSt.maxHp})`);
+    // Unequip CTA and unmount 5th slot: 120s snapshot MUST persist until oskillBoBuffTicks expires!
+    CoreSim.Game.equipped.alt_weapon = null;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill(null);
+    const snapshotPersistedSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(snapshotPersistedSt.battle_orders_pct, buffedCtaSt.battle_orders_pct, '[v100 #4] CTA 120s snapshot persists after unequipping/unmounting per CORE_SIM_V2.md');
+    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    assert.strictEqual(CoreSim.getHeroAggregatedStats().maxHp, baseNoCtaHp, '[v100 #4] Expiring CTA snapshot cleanly restores baseline maxHp');
+
+    // 5. [P1] 5th-Slot Combat Oskills Respect FCR/IAS Breakpoints & Chaos Whirlwind Cold Damage Weight
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v100混沌旋风号', 'softcore', 'shadow_assassin', 'zealot_penitent', 'lv88_endgame');
+    const chaosClaw = CoreSim.createRareItem('greater_talons', 85, true, 1);
+    chaosClaw.activeRunewordId = 'rw_chaos';
+    chaosClaw.weaponDamage = [120, 180];
+    chaosClaw.modifiers = [{ stat: 'increased_attack_speed', value: 120, source: 'test' }];
+    CoreSim.Game.equipped.weapon = chaosClaw;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_chaos_whirlwind');
+    CoreSim.Game.combat.tick = 300;
+    CoreSim.Game.combat.oskillStateV2 = null;
+    CoreSim.Game.combat.oskillActionReadyAt = 0;
+    // Target immune to phys & magic, 0% cold res -> only cold share of Chaos Whirlwind can deal damage!
+    const coldOnlyDummy = { uid: 'd_cold_100', name: '物魔双免木桩', hp: 500000, maxHp: 500000, lvl: 85, totalF: 100, elapsed: 0, physImmune: true, magicImmune: true, physRes: 110, resProfile: { phys: 110, magic: 110, cold: 0 } };
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([coldOnlyDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    const framesUsedWw = CoreSim.Game.combat.oskillActionReadyAt - 300;
+    assert.ok(framesUsedWw < 8, `[v100 #5] +120% IAS accelerates Chaos Whirlwind below 8 base frames (got ${framesUsedWw}F)`);
+    assert.ok(coldOnlyDummy.hp < 500000, '[v100 #5] Chaos Whirlwind deals its 20% Cold damage share against Phys+Magic immune target');
+    CoreSim.Game.equipped.weapon = null;
+
+    // 6. [P2] Gambit 5th-Slot Unmount Action & Stale-Mount UI Disambiguation
+    const enigmaUi100 = CoreSim.createRareItem('archon_plate', 85, true, 1);
+    enigmaUi100.displayName = '谜团铠甲';
+    enigmaUi100.modifiers = [{ stat: 'teleport_oskill', value: 1, source: 'runeword' }];
+    const ctaUi100 = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    ctaUi100.displayName = '战争召唤';
+    ctaUi100.modifiers = [{ stat: 'battle_orders_oskill', value: 5, source: 'runeword' }];
+    CoreSim.Game.equipped.armor = enigmaUi100;
+    CoreSim.Game.equipped.alt_weapon = ctaUi100;
+    const uiSl100 = CoreSim.ChronicleRuntime.getActiveSlot();
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_teleport');
+    const mountedHtml100 = renderOskHtml100(CoreSim.getHeroAggregatedStats(), uiSl100);
+    assert.ok(mountedHtml100.includes('data-unmount-oskill="1"') && mountedHtml100.includes('卸下置空'), '[v100 #6] Active mount renders explicit unmount button');
+    // Unequip Enigma while CTA remains -> must NOT say 手动指定挂载!
+    CoreSim.Game.equipped.armor = null;
+    const staleHtml100 = renderOskHtml100(CoreSim.getHeroAggregatedStats(), uiSl100);
+    assert.ok(!staleHtml100.includes('手动指定挂载') && staleHtml100.includes('原指定装备未激活(空槽)'), '[v100 #6] Unequipping mounted item eliminates contradictory 手动指定挂载 badge');
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill(null);
+    assert.strictEqual(uiSl100.charBuildV2.mountedOskillId, null, '[v100 #6] Unmount resets mountedOskillId to null');
+    CoreSim.Game.equipped.alt_weapon = null;
+
+    // 7. [P2] Dynamic Route C+ `calcPrimarySkillMultiplier`, `getActiveMasteryKit` & Codex Tab 8 v2 Alignment
+    necPlug100.doctrines.C = {
+      code: 'C',
+      name: '冥河血傀统御流',
+      primaryAttribute: 'ene',
+      weaponRule: { enforced: false, allowedWeaponTags: [], labelCn: '通用法器' },
+      synergy: { mainSelfPerHardPt: 0.04, siblingMainPerHardPt: 0.018, wardPerHardPt: 0.008, corePerHardPt: 0.011, steadyClassMechMore: 1.26, classMechSummary: '血魂共鸣' },
+      slots: {
+        ward: necPlug100.doctrines.A.slots.ward,
+        core: necPlug100.doctrines.A.slots.core,
+        aoe: { ...necPlug100.doctrines.A.slots.aoe, id: 'nec_c_blood_nova', name: '冥河鲜血新星' },
+        single: { ...necPlug100.doctrines.A.slots.single, id: 'nec_c_blood_lance', name: '鲜血穿刺长枪' },
+      },
+    };
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v100路线C协同号', 'softcore', 'necrotic_artifice', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const cRouteSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    cRouteSl.level = 88;
+    CoreSim.BuildSynergyCore.switchDoctrine('C');
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('nec_c_blood_nova', 'C', 20);
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('nec_c_blood_lance', 'C', 20);
+    const cAoeMult = CoreSim.BuildSynergyCore.calcPrimarySkillMultiplier(cRouteSl, 'chain_light', false);
+    const cSinMult = CoreSim.BuildSynergyCore.calcPrimarySkillMultiplier(cRouteSl, 'light_bolt', false);
+    const cLiveKit = CoreSim.getActiveMasteryKit();
+    assert.ok(cAoeMult > 2.4 && cSinMult > 2.4, `[v100 #7] Dynamic Route C 20+20 priRanks apply full hard-point synergy (${cAoeMult.toFixed(3)}x)`);
+    assert.strictEqual(cLiveKit.doctrine, 'C', '[v100 #7] getActiveMasteryKit resolves dynamic Route C code');
+    assert.strictEqual(cLiveKit.skills.chain_light.name, '冥河鲜血新星', '[v100 #7] getActiveMasteryKit exposes dynamic Route C skill names to HUD & Gambit');
+    const codexTab8V100 = UiCodex100.renderCodexProprietarySystemsHtml(cRouteSl, 88);
+    assert.ok(!codexTab8V100.includes('×1.38') && codexTab8V100.includes('×1.32'), '[v100 #7] Codex Tab 8 aligned to Core-Sim v2 ×1.32 Elemental Overload');
+  } finally {
+    delete necPlug100.doctrines.C;
+    CoreSim.Game.equipped.armor = null;
+    CoreSim.Game.equipped.weapon = null;
+    CoreSim.Game.equipped.alt_weapon = null;
+  }
+  console.log('[PASS] v100 All 7 Cross-Layer Runtime & UI Regression Fixes (Blink Anti-Stunlock, Naj Recharge Sync, Ironwall Cry Weaken, CTA Snapshot, Oskill Speed/Cold, Unmount UI & Route C Synergy) Verified!');
+}

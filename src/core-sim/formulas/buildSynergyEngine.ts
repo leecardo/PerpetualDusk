@@ -996,15 +996,28 @@ export const BuildSynergyCore: any = {
     const doc = b.doctrine || 'A';
     const secDoc = b.secDoctrine || 'A';
     const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
-    const pTbl = this.PRI_DOCTRINE_SYNERGY[pri] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery;
-    const pRow = pTbl[doc] || pTbl.A;
+    const pTbl = this.PRI_DOCTRINE_SYNERGY[pri];
+    const v2PriDoc = getPrimaryDoctrineV2(pri, doc);
+    const pRow = (pTbl && pTbl[doc])
+      ? pTbl[doc]
+      : [
+          v2PriDoc.synergy.mainSelfPerHardPt,
+          v2PriDoc.synergy.siblingMainPerHardPt,
+          v2PriDoc.synergy.mainSelfPerHardPt,
+          v2PriDoc.synergy.siblingMainPerHardPt,
+          0.01,
+          v2PriDoc.name,
+        ];
     const sSpec = getSecondaryDoctrineSpec(sec, secDoc === 'B' ? 'B' : 'A');
-    const sRow = sSpec.syn || this.SEC_PASSIVE_SYNERGY[sec] || this.SEC_PASSIVE_SYNERGY.horadric_arcanist;
+    const v2SecDoc = getSecondaryDoctrineV2(sec, secDoc);
+    const sRow = sSpec?.syn || this.SEC_PASSIVE_SYNERGY[sec] || [0.01, 0.01, v2SecDoc.title];
     const resProf = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, secTotal);
     return {
       pri, sec, doc, secDoc,
       aoePerLvl: pRow[0], sinToAoe: pRow[1], sinPerLvl: pRow[2], aoeToSin: pRow[3], crossPerLvl: pRow[4],
-      util0ToMain: 0.008, util1ToMain: 0.011, mainToUtil1: 0.012,
+      util0ToMain: v2PriDoc?.synergy?.wardPerHardPt ?? 0.008,
+      util1ToMain: v2PriDoc?.synergy?.corePerHardPt ?? 0.011,
+      mainToUtil1: 0.012,
       biasTag: pRow[5], secAoePerPt: sRow[0], secSinPerPt: sRow[1], secBiasTag: sRow[2],
       resonance: resProf
     };
@@ -1014,8 +1027,18 @@ export const BuildSynergyCore: any = {
   calcUtilityCoreSynergyMultiplier(sl) {
     const b = this.ensureBuild(sl);
     const [r0, , r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
-    const isDocB = b.doctrine === 'B';
-    const mainHardPts = isDocB ? ((r4 || 0) + (r5 || 0)) : ((r2 || 0) + (r3 || 0));
+    let mainHardPts = 0;
+    if (b.doctrine === 'A') {
+      mainHardPts = (r2 || 0) + (r3 || 0);
+    } else if (b.doctrine === 'B') {
+      mainHardPts = (r4 || 0) + (r5 || 0);
+    } else {
+      syncSlotCharBuildV2(sl);
+      const v2Doc = getPrimaryDoctrineV2(sl?.primaryMastery || 'storm_sorcery', b.doctrine || 'A');
+      mainHardPts =
+        Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.aoe.id]) || 0) +
+        Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.single.id]) || 0);
+    }
     return 1 + (r0 || 0) * 0.008 + mainHardPts * 0.012;
   },
 
@@ -1025,9 +1048,20 @@ export const BuildSynergyCore: any = {
     const prof = this.getSynergyProfileForSlot(sl);
     const [r0, r1, r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
     const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
-    const isDocB = prof.doc === 'B';
-    const activeAoeRk = isDocB ? r4 : r2;
-    const activeSinRk = isDocB ? r5 : r3;
+    let activeAoeRk = 0;
+    let activeSinRk = 0;
+    if (prof.doc === 'A') {
+      activeAoeRk = r2 || 0;
+      activeSinRk = r3 || 0;
+    } else if (prof.doc === 'B') {
+      activeAoeRk = r4 || 0;
+      activeSinRk = r5 || 0;
+    } else {
+      syncSlotCharBuildV2(sl);
+      const v2Doc = getPrimaryDoctrineV2(prof.pri, prof.doc);
+      activeAoeRk = Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.aoe.id]) || 0);
+      activeSinRk = Math.max(0, Number(sl?.charBuildV2?.priRanks?.[v2Doc.slots.single.id]) || 0);
+    }
     const utilHardSyn = (r0 || 0) * prof.util0ToMain + (r1 || 0) * prof.util1ToMain;
     const subMoreForDisplay = includeKeystoneDisplay ? calcSubMasteryMoreMultiplier(secTotal) : 1.0;
     if (skillKind === 'chain_light') {
@@ -1574,6 +1608,8 @@ export const BuildSynergyCore: any = {
     if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     if (mounted) {
       showToast(`★ 第 5 主动槽已切换挂载：【${mounted.spec.name}】(实战 Lv.${mounted.effectiveSkillLevel})`, 'gold');
+    } else if (!oskillId) {
+      showToast('已卸下第 5 主动槽挂载技能（恢复空槽，不抢占本命主攻帧数）', 'info');
     }
     renderAll();
     return true;

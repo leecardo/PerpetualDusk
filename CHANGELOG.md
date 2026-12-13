@@ -2,6 +2,29 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v100 — Core-Sim v2 跨层一致性回归修复：第5槽闪现防自晕死锁、聚气充能状态同步、铁壁吼实战挫志、CTA 120s 施放快照、C+ 路线协同闭环与一键置空交互 (2026-12-13)
+
+### 1. `[P0·实战状态机]` 根除《谜团》低血无限自晕死锁与《娜吉秘杖》营地充能后聚气失效
+- **第 5 槽机动闪现（`blink_mobility`）危机事件锁存与解围退条**（`src/core-sim/combat/chronicleKernel.ts`）：
+  - 修复 `oskill_teleport`（0 冷却、9 帧施法）在主角生命 `≤35%` 时每 9 帧重复抢占 `c.hero.elapsed` 导致本命主攻永久无法出手的死锁漏洞：自动闪现触发后消费当前危机锁存（开启 5.0s 防连跳保护窗，生命回升后自动解除；手动 `[9] / [F5]` 瞬发不受影响），同时推迟场上敌群攻击读条实现“解除围堵 / 召回濒危随从且不直接加 DPS”的 `CORE_SIM_V2.md` 契约。
+- **传送聚气双层状态单一事实源同步**（`src/core-sim/formulas/statsAndPierce.ts` / `chronicleKernel.ts`）：
+  - 修复 `rechargeTeleportItemsAtCamp()` 与飞图扣减只更新装备 `curTeleCharges` 而未同步 `Game.combat.oskillStateV2.charges[itemId]` 导致充能后仍被判定为 `0` 发的故障；全槽位聚气充能与实时帧评估现严格对齐装备实时剩余发数。
+
+### 2. `[P1·机制对齐]` 苦修副修 A【铁壁吼】实战挫志接入、CTA 战斗体制 120s 施放快照与第 5 槽攻施速/三系混伤对齐
+- **声明式接入 `SecondaryCrossSkillSpecV2.weaken` 实战与离线减伤**（`src/core-sim/combat/chronicleKernel.ts` / `combatTickEngine.ts` / `offlineMonteCarlo.ts`）：
+  - 副修跨界技释放时自动读取 `crossSkill.weaken` 对在场敌人施加持续 `50` 帧的 `15%` 挫志削弱（首领/超级首领 `0.5×` 折算，与常驻 `enemy_dmg_weaken_pct` 同类取最大并严格封顶 `25%`），离线蒙特卡洛生存分同步计入覆盖率权重。
+- **《战争召唤 CTA》血蓝乘区严格改为施放后 120s 快照生效**（`src/core-sim/formulas/statsAndPierce.ts` / `chronicleKernel.ts`）：
+  - 移除未挂载、未施放时仅把 CTA 放进副手就常驻白嫖血蓝乘区的旧逻辑（保留战斗指挥 `+1` 全技能）；施放完成后按当次实战等级（仅已学 `pen_battle_orders_cry` 硬点受 `+3` 软顶约束）快照保留 120s 生命/法力上限加成，卸下装备或切空第 5 槽后快照仍在持续期内保留，到期自动回落。
+- **第 5 槽主动输出技接入 FCR/IAS 帧率加速与《混沌》三系权重**（`src/core-sim/combat/chronicleKernel.ts`）：
+  - 向 `evaluateFifthSlotGambitTickV2` 传入实时 FCR/IAS 聚合属性，使《塔格奥陨石》与《混沌魔影旋风》享受真实档位提速，并补齐《混沌》旋风 `55% 物理 + 25% 纯魔 + 20% 冰冷` 三系分立结算与主手武器底伤缩放。
+
+### 3. `[P2·UI 交互 & 开放拓扑]` Gambit 第 5 槽一键卸下置空、失效挂载消歧、动态 `C+` 路线协同接入与圣典数值校准
+- **新增第 5 槽 `[✕ 卸下置空]` 与脱装状态消歧**（`src/ui-shell/controllers/hudAndViewsController.ts` / `eventRouter.ts`）：
+  - 支持再次点击 `★已挂载` 胶囊或点击右侧 `✕ 卸下置空` 按钮将 `mountedOskillId` 重置为 `null`（回归纯本命循环）；当原挂载装备被卸下时明确展示 `原指定装备未激活(空槽)`，消除“右上显示手动指定挂载、下方提示尚未挂载”的自相矛盾文案，并对战斗卡负动作帧进度做 `≥0` 安全夹取。
+- **动态 `C+` 路线与第 9+ 专精实战主攻协同闭环 + 圣典第 8 页对齐**（`src/core-sim/formulas/buildSynergyEngine.ts` / `statsAndPierce.ts` / `codexAndBuildController.ts`）：
+  - `calcPrimarySkillMultiplier`、`calcUtilityCoreSynergyMultiplier` 与 `getActiveMasteryKit` 全面支持读取 `charBuildV2.priRanks` 与动态专精插件技能组；圣典第 8 页及全局检索文案全面对齐 Core-Sim v2 元素超载 `×1.32` 与桶 2 精力加法平权。
+- **新增 `[v100]` 7 项跨层闭环无头回归测试套件**（`scripts/test_headless_core_sim.mjs`）。
+
 ## v99 — 阶段三 UI 视图层全面升级：动态多路线（A/B/C...）与第9+职业即插即用渲染、战斗HUD第5主动槽 oskill 与 Gambit 切换舱、六系独立穿抗仪表盘与圣典 4×4 基石全景矩阵 (2026-12-13)
 
 ### 1. `[UI 架构·动态拓扑]` 主/副多流派路线（`A / B / C ...`）与第 9+ 专精插件全自动渲染与加点支持
@@ -29,7 +52,7 @@
   - 删除 `statsAndPierce.ts` 中 130+ 行手写副职 `if/else` 数值分支及 `chronicleKernel.ts` 中未在面板公示的影子副职加成表，统一由 `accumulateSecondaryNodeStatsV2` 实时聚合 48 个副修节点与 16 个 18 点显化词缀；`formatSecondaryPassiveLiveLine` 与圣盾 75% 满格挡敏捷反推求解器同步切流至同一份 `NodeStatModifierV2` 数据源。
   - **四维属性桶 2 加法平权**：移除旧版精力 `1.85x` 独立法伤总乘区后门（`energy_spell_mult` 归一为 `1.0`），将法系精力（`+1.0%/点` `v2_caster_ene_inc_pct`）与武学力量、远程敏捷统一纳入桶 2 加法增伤池。
   - **六系独立穿抗向量与 `[-75%, 95%]` 抗性硬边界**：新增 `classifyEquippedElemPierceAndIncV2` 将全身装备单系穿抗/增伤与稀有三元素 `pierce_all_elem` 严格拆分为 `pierce_by_elem` / `inc_dmg_by_elem` 六维向量，彻底根除「单系电穿穿透异系转伤」的串系漏洞，并将有效敌抗下限收敛至 `-75%`（最高 `1.75x` 负抗放大）。
-  - **苦修副修 A 纯战力闭环**：配点蓝图与运行时属性彻底移除副修 `MF` 经济分流与 18 点战旗副修剖尸（`0%` 经济沉没），全额兑现物理穿抗、压碎打击与 `-10%` 挫志减伤（`enemy_dmg_weaken_pct`）。
+  - **苦修副修 A 纯战力闭环**：配点蓝图与运行时属性彻底移除副修 `MF` 经济分流与 18 点战旗副修剖尸（`0%` 经济沉没），全额兑现物理穿抗、压碎打击与跨界技【亚瑞特铁壁吼】`15%` 挫志削敌（50帧持续、首领减半、同类取最大上限 `25%`）。
 
 ### 2. `[运行时切流·25fps 战斗循环]` 四桶防火墙、6 点 `25%→30%` 原生转系、零白嫖防线与主×副硬编码彻底解耦
 - **清零全部 0 点副职免费攻防与主×副职业名私货**（`src/core-sim/combat/chronicleKernel.ts` / `src/core-sim/combat/monsterEcology.ts`）：
