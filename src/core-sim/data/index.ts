@@ -266,7 +266,34 @@ export const ELITE_BASE_UPGRADE_MAP: Record<string, string> = Object.fromEntries
 export const RUNES: any[] = runesJson;
 export const RUNE_MAP: Record<string, any> = Object.fromEntries(RUNES.map((r: any) => [r.id, r]));
 
-export const RUNEWORDS: any[] = runewordsJson;
+export function formatRunewordSeqFormula(rwOrSeq: any): string {
+  const seq: string[] = Array.isArray(rwOrSeq) ? rwOrSeq : (Array.isArray(rwOrSeq?.seq) ? rwOrSeq.seq : []);
+  return seq.map((rid: string) => {
+    const r = RUNE_MAP[rid];
+    const rawEn = String(rid || '').split('_')[2] || '';
+    const en = rawEn ? (rawEn.charAt(0).toUpperCase() + rawEn.slice(1)) : rid;
+    return r ? `${r.order}# ${en}` : rid;
+  }).join(' + ');
+}
+
+export function syncRunewordDescWithSeq(rw: any): string {
+  if (!rw) return '';
+  const raw = String(rw.desc || '');
+  const seqFormula = formatRunewordSeqFormula(rw);
+  if (!seqFormula) return raw;
+  const colonIdx = raw.indexOf('：');
+  if (colonIdx < 0) return raw;
+  const prefix = raw.slice(0, colonIdx);
+  const afterColon = raw.slice(colonIdx + 1).trim();
+  const effParenIdx = afterColon.indexOf('(');
+  const effectSuffix = effParenIdx >= 0 ? ` ${afterColon.slice(effParenIdx).trim()}` : '';
+  return `${prefix}：${seqFormula}${effectSuffix}`;
+}
+
+export const RUNEWORDS: any[] = (runewordsJson as any[]).map((rw: any) => ({
+  ...rw,
+  desc: syncRunewordDescWithSeq(rw),
+}));
 export const UNIQUES: any[] = uniquesJson;
 
 export const SET_ITEMS: any[] = setsJson.SET_ITEMS;
@@ -648,10 +675,46 @@ export const RUNEWORD_SUBTYPE_LABELS: Record<string, string> = {
   totem: '魂匣/图腾',
 };
 
+export function formatRunewordBaseIdGroupLabel(baseIds: string[], strictOnly = false): string {
+  const validIds = Array.isArray(baseIds) ? Array.from(new Set(baseIds.filter(Boolean))) : [];
+  if (validIds.length === 0) return '';
+  const baseNames = validIds.map(id => {
+    const b = BASES[id];
+    if (!b || !b.name) return id;
+    return String(b.name).split(/\s*[（(]/)[0].trim() || String(b.name);
+  });
+  const allClaws = validIds.every(id => CLAW_BASE_IDS.includes(id));
+  const isFullClawSet = allClaws && CLAW_BASE_IDS.every(cid => validIds.includes(cid));
+  const core = allClaws
+    ? `${isFullClawSet ? '刺客拳爪' : '指定刺客拳爪'}（${baseNames.join('/')}）`
+    : baseNames.join(' / ');
+  return strictOnly ? `仅限${core}` : core;
+}
+
 export function formatRunewordAllowedBasesLabel(rw: any): string {
   if (!rw) return '对应孔数非魔法底材';
+  const baseIds: string[] = Array.isArray(rw.allowedBaseIds) ? rw.allowedBaseIds.filter(Boolean) : [];
+  if (baseIds.length > 0 && rw.strictBaseIdsOnly) {
+    return formatRunewordBaseIdGroupLabel(baseIds, true);
+  }
   const subs: string[] = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
-  const labels = subs.map(st => RUNEWORD_SUBTYPE_LABELS[st] || st);
+  const labels: string[] = [];
+  for (const st of subs) {
+    const lbl = RUNEWORD_SUBTYPE_LABELS[st] || st;
+    if (lbl && !labels.includes(lbl)) labels.push(lbl);
+  }
+  if (baseIds.length > 0) {
+    const extraIds = baseIds.filter(id => {
+      const b = BASES[id];
+      if (!b) return true;
+      // 刺客爪在 bases.json 中复用 subType='sword'，但作为专属允许底材需显式合并展示
+      if (CLAW_BASE_IDS.includes(id)) return !subs.includes('claw');
+      const subLbl = RUNEWORD_SUBTYPE_LABELS[b.subType] || b.subType;
+      return !subs.includes(b.subType) && !labels.includes(subLbl);
+    });
+    const extraLbl = formatRunewordBaseIdGroupLabel(extraIds, false);
+    if (extraLbl && !labels.includes(extraLbl)) labels.push(extraLbl);
+  }
   return labels.length > 0 ? labels.join(' / ') : '对应孔数非魔法底材';
 }
 

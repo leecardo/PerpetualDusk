@@ -2578,3 +2578,233 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   console.log('[PASS] v92 Codex Tab 8 Live Render (0-Pt & Invested), Unarmed Zero-Smite Leak & Druid B Feral Weapon Enforcement Verified!');
 }
+
+// === v93 Regression Suite: Runeword Recipe/Base Single-Source Alignment, Allowed-Base IDs Label Parity, Starter-Exempt Usable Filter & Single Roll-Quality Line ===
+{
+  // [v93 #1] Verify ALL 44 runewords in raw runewords.json & hydrated CoreSim.RUNEWORDS have desc matching seq & allowed bases,
+  //          and following 《双生破界》 text recipe verbatim awakens rw_duality!
+  const rawRunewords = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/core-sim/data/runewords.json'), 'utf8'));
+  assert.strictEqual(rawRunewords.length, 44, '[v93 #1] raw runewords.json contains 44 runewords');
+
+  for (const rawRw of rawRunewords) {
+    const hydrated = CoreSim.RUNEWORDS.find(r => r.id === rawRw.id);
+    assert.ok(hydrated, `[v93 #1] Hydrated runeword found for ${rawRw.id}`);
+    const expectedFormula = CoreSim.formatRunewordSeqFormula(rawRw);
+    assert.ok(rawRw.desc.includes(expectedFormula), `[v93 #1] raw runewords.json ${rawRw.id} desc ("${rawRw.desc}") must contain exact seq formula "${expectedFormula}"`);
+    assert.ok(hydrated.desc.includes(expectedFormula), `[v93 #1] hydrated ${rawRw.id} desc ("${hydrated.desc}") must contain exact seq formula "${expectedFormula}"`);
+
+    const basePrefix = rawRw.desc.split('：')[0] || '';
+    const subSet = new Set(rawRw.allowedSubTypes || []);
+    const idSet = new Set(rawRw.allowedBaseIds || []);
+    const allowsClaw = [...idSet].some(id => CoreSim.CLAW_BASE_IDS.includes(id));
+    if (basePrefix.includes('盾牌') || basePrefix.includes('圣盾')) {
+      assert.ok(subSet.has('shield'), `[v93 #1] ${rawRw.id} base prefix "${basePrefix}" mentions shield only when shield is allowed`);
+    }
+    if (basePrefix.includes('头环')) {
+      assert.ok(subSet.has('circlet'), `[v93 #1] ${rawRw.id} base prefix "${basePrefix}" mentions circlet only when circlet is allowed`);
+    }
+    if (basePrefix.includes('胸甲')) {
+      assert.ok(subSet.has('body_armor'), `[v93 #1] ${rawRw.id} base prefix "${basePrefix}" mentions body_armor only when body_armor is allowed`);
+    }
+    if (basePrefix.includes('拳爪') || basePrefix.includes('刺客爪')) {
+      assert.ok(allowsClaw || subSet.has('claw'), `[v93 #1] ${rawRw.id} base prefix "${basePrefix}" mentions claw only when claw is allowed`);
+    }
+    assert.ok(!basePrefix.includes('匕首'), `[v93 #1] ${rawRw.id} base prefix "${basePrefix}" must not mention nonexistent dagger subtype`);
+  }
+
+  // Verify dynamic seq regeneration guard (syncRunewordDescWithSeq) overrides stale text formulas automatically
+  const syncedStale = CoreSim.syncRunewordDescWithSeq({
+    seq: ['rune_13_shael', 'rune_21_pul', 'rune_26_vex'],
+    desc: '3孔头盔/头环：18# Ko + 21# Pul + 26# Vex (+2全技)'
+  });
+  assert.strictEqual(syncedStale, '3孔头盔/头环：13# Shael + 21# Pul + 26# Vex (+2全技)', '[v93 #1] syncRunewordDescWithSeq always derives rune formula from seq');
+
+  // Parse rune orders directly from rw_duality.desc and execute actual socketing on 3-socket diadem!
+  const rwDuality = CoreSim.RUNEWORDS.find(r => r.id === 'rw_duality');
+  assert.ok(rwDuality.desc.startsWith('3孔头盔/头环：13# Shael + 21# Pul + 26# Vex'), `[v93 #1] rw_duality desc fixed: ${rwDuality.desc}`);
+  const rwArtificer = CoreSim.RUNEWORDS.find(r => r.id === 'rw_artificer');
+  assert.ok(!rwArtificer.desc.split('：')[0].includes('盾牌'), `[v93 #1] rw_artificer desc removes unsupported shield: ${rwArtificer.desc}`);
+  const rwOverclock = CoreSim.RUNEWORDS.find(r => r.id === 'rw_astral_overclock');
+  assert.ok(!rwOverclock.desc.split('：')[0].includes('头环') && rwOverclock.desc.split('：')[0].includes('盾牌'), `[v93 #1] rw_astral_overclock desc matches orb/shield/totem: ${rwOverclock.desc}`);
+
+  const parsedOrders = [...rwDuality.desc.split('：')[1].split('(')[0].matchAll(/(\d+)#/g)].map(m => Number(m[1]));
+  assert.deepStrictEqual(parsedOrders, [13, 21, 26], '[v93 #1] Parsed rune orders from rw_duality.desc equal [13, 21, 26]');
+  for (const r of CoreSim.RUNES) CoreSim.Game.drawer.runes[r.id] = 50;
+  const dualityHelm = CoreSim.createSocketedBase('diadem', 3, 'normal', false, 85);
+  for (const ord of parsedOrders) {
+    const runeObj = CoreSim.RUNES.find(r => r.order === ord);
+    assert.strictEqual(CoreSim.socketRuneIntoItem(dualityHelm, runeObj.id, true), true, `[v93 #1] Socketed ${ord}# into diadem`);
+  }
+  assert.strictEqual(dualityHelm.activeRunewordId, 'rw_duality', '[v93 #1] Socketing runes parsed from rw_duality.desc awakens rw_duality!');
+
+  // [v93 #2] Verify formatRunewordAllowedBasesLabel handles strictBaseIdsOnly & non-strict allowedBaseIds in parity with matchesRunewordBase
+  const mosaicLbl = CoreSim.formatRunewordAllowedBasesLabel(CoreSim.RUNEWORDS.find(r => r.id === 'rw_mosaic'));
+  const chaosLbl = CoreSim.formatRunewordAllowedBasesLabel(CoreSim.RUNEWORDS.find(r => r.id === 'rw_chaos'));
+  const plagueLbl = CoreSim.formatRunewordAllowedBasesLabel(CoreSim.RUNEWORDS.find(r => r.id === 'rw_plague'));
+  assert.ok(mosaicLbl.includes('仅限') && mosaicLbl.includes('刺客拳爪') && mosaicLbl.includes('符文爪') && !mosaicLbl.includes('对应孔数非魔法底材'), `[v93 #2] Mosaic strict base label explicit: ${mosaicLbl}`);
+  assert.strictEqual(chaosLbl, mosaicLbl, `[v93 #2] Chaos strict base label matches Mosaic: ${chaosLbl}`);
+  assert.ok(plagueLbl.includes('刀剑') && plagueLbl.includes('法球/魔杖') && plagueLbl.includes('刺客拳爪') && plagueLbl.includes('符文爪'), `[v93 #2] Plague merged label includes subtypes + allowed claw bases: ${plagueLbl}`);
+  const subsetClawLbl = CoreSim.formatRunewordAllowedBasesLabel({ allowedBaseIds: ['greater_talons', 'runic_talons'], strictBaseIdsOnly: true });
+  assert.strictEqual(subsetClawLbl, '仅限指定刺客拳爪（巨鹰爪/符文爪）', '[v93 #2] Subset strict claw IDs label accurate');
+  const mixedExtraLbl = CoreSim.formatRunewordAllowedBasesLabel({ allowedSubTypes: ['shield'], allowedBaseIds: ['phase_blade'] });
+  assert.strictEqual(mixedExtraLbl, '盾牌 / 幻化之刃', '[v93 #2] Non-strict mixed subtype + extra base ID label accurate');
+
+  // [v93 #3 & #4] Compile UI controllers (Codex + HoverTooltip + HudAndViews) and verify live HTML rendering!
+  const uiBundle = await esbuild.build({
+    stdin: {
+      contents: [
+        "import * as Sim from './src/core-sim/index.ts';",
+        "import { SanctuaryBuildAndCodex } from './src/ui-shell/controllers/codexAndBuildController.ts';",
+        "import { HoradricHoverTooltip } from './src/ui-shell/controllers/hoverTooltipController.ts';",
+        "import { renderItemInspector } from './src/ui-shell/controllers/hudAndViewsController.ts';",
+        "export { Sim, SanctuaryBuildAndCodex, HoradricHoverTooltip, renderItemInspector };"
+      ].join('\n'),
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    plugins: [{
+      name: 'stub-sprites-v93',
+      setup(b) {
+        b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+        b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+      }
+    }]
+  });
+
+  const domElements = new Map();
+  const getOrMakeEl = (id) => {
+    if (!domElements.has(id)) {
+      const attrs = new Map();
+      domElements.set(id, {
+        id,
+        innerHTML: '',
+        textContent: '',
+        style: {},
+        classList: { add(){}, remove(){}, toggle(){}, contains: () => false },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => attrs.has(k) ? attrs.get(k) : null,
+        removeAttribute: (k) => attrs.delete(k),
+        getBoundingClientRect: () => ({ width: 320, height: 240, left: 0, top: 0 }),
+      });
+    }
+    return domElements.get(id);
+  };
+
+  const uiModV93 = { exports: {} };
+  const uiCtxV93 = vm.createContext({
+    module: uiModV93,
+    exports: uiModV93.exports,
+    console,
+    Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {
+      getElementById: (id) => getOrMakeEl(id),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ getContext: () => null, style: {}, classList: { add(){}, remove(){}, toggle(){}, contains: () => false } }),
+      body: { appendChild(){} }
+    },
+    window: { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800, addEventListener(){} },
+    localStorage: { getItem: () => null, setItem(){}, removeItem(){} },
+  });
+  vm.runInContext(uiBundle.outputFiles[0].text, uiCtxV93);
+  const {
+    Sim: UiSim,
+    SanctuaryBuildAndCodex: UiCodexV93,
+    HoradricHoverTooltip: UiTooltipV93,
+    renderItemInspector: uiRenderInspector,
+  } = uiModV93.exports;
+
+  // Reproduce Issue 3 verbatim: Lv.1 character, ilvl=1 quilted_armor crafting 《隐秘》 (Stealth)
+  UiSim.ChronicleRuntime.createNewCharacterSlot('一级的隐秘新兵', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+  const lv1Slot = UiSim.ChronicleRuntime.getActiveSlot();
+  assert.strictEqual(lv1Slot.level, 1, '[v93 #3] Active pioneer hero is Lv.1');
+
+  // 3a) Before crafting: Lv.1 pioneer already wears ilvl=1 2-socket quilted_armor -> usable_now already includes 《隐秘》!
+  UiCodexV93.codexRwFilter = 'usable_now';
+  const htmlBeforeCraftUsable = UiCodexV93.renderCodexRunewordsHtml('');
+  assert.ok(htmlBeforeCraftUsable.includes('隐秘 (Stealth') && htmlBeforeCraftUsable.includes('当前底材需 Lv.1'), '[v93 #3] Lv.1 hero with ilvl=1 2-socket armor includes Stealth in usable_now before crafting');
+
+  // 3b) Craft 《隐秘》 (7# Tal + 5# Eth) onto an ilvl=1 quilted_armor and equip/hold it:
+  UiSim.Game.drawer.runes.rune_07_tal = 5;
+  UiSim.Game.drawer.runes.rune_05_eth = 5;
+  const starterArmor = UiSim.Game.equipped.armor;
+  assert.strictEqual(starterArmor.baseId, 'quilted_armor', '[v93 #3] Pioneer wears ilvl=1 2-socket quilted_armor');
+  assert.strictEqual(UiSim.socketRuneIntoItem(starterArmor, 'rune_07_tal', true), true);
+  assert.strictEqual(UiSim.socketRuneIntoItem(starterArmor, 'rune_05_eth', true), true);
+  assert.strictEqual(starterArmor.activeRunewordId, 'rw_stealth', '[v93 #3] Crafted rw_stealth on ilvl=1 quilted_armor');
+  assert.strictEqual(UiSim.getItemEquipRequirements(starterArmor).reqLvl, 1, '[v93 #3] Actual equip requirement of ilvl=1 Stealth is Lv.1');
+
+  UiCodexV93.codexRwFilter = 'usable_now';
+  const htmlAfterCraftUsable = UiCodexV93.renderCodexRunewordsHtml('');
+  assert.ok(htmlAfterCraftUsable.includes('隐秘 (Stealth') && htmlAfterCraftUsable.includes('当前成装需 Lv.1 (新手免门槛·常规Lv.17)'), '[v93 #3] usable_now filter includes crafted ilvl=1 Stealth and displays Lv.1 starter-exempt badge');
+  assert.ok(!htmlAfterCraftUsable.includes('border-rose-600/70'), '[v93 #3] usable_now Stealth badge is green, never rose-red locked');
+
+  // 3c) View 'all' runewords at Lv.1: runewords WITHOUT a concrete base (e.g. Lore Lv.27, Enigma Lv.61) show neutral "常规需求 Lv.XX", NOT red "🔒 差XX级"!
+  UiCodexV93.codexRwFilter = 'all';
+  const htmlAllAtLv1 = UiCodexV93.renderCodexRunewordsHtml('');
+  assert.ok(htmlAllAtLv1.includes('常规需求 Lv.27 (ilvl≤5新手底材Lv.1)'), '[v93 #3] Lore without concrete helm base displays neutral generic requirement + starter note');
+  assert.ok(htmlAllAtLv1.includes('常规需求 Lv.61'), '[v93 #3] Enigma without concrete 3-soc armor displays neutral generic requirement');
+  // Note: Lv.1 Sorceress holds 2-socket jared_stone orb, which is a concrete base for rw_white (14#+18# -> actual Lv.48), so ONLY rw_white shows 🔒; stripping that orb leaves ZERO 🔒 across all 44 cards!
+  assert.strictEqual((htmlAllAtLv1.match(/🔒/g) || []).length, 1, '[v93 #3] Only rw_white (matching equipped 2-soc orb with 18# Ko) shows concrete Lv.48 lock');
+  assert.ok(htmlAllAtLv1.includes('🔒 当前底材需 Lv.48 (差47级)'), '[v93 #3] rw_white accurately reflects concrete 2-soc orb base requiring Lv.48');
+  const savedWep = UiSim.Game.equipped.weapon;
+  UiSim.Game.equipped.weapon = null;
+  const htmlAllNoUnwearableConcrete = UiCodexV93.renderCodexRunewordsHtml('');
+  assert.ok(!htmlAllNoUnwearableConcrete.includes('🔒'), '[v93 #3] Zero runewords without concrete unwearable base assert locked status at Lv.1');
+  UiSim.Game.equipped.weapon = savedWep;
+  assert.ok(htmlAllAtLv1.includes('仅限刺客拳爪（腕刃/巨鹰爪/符文爪/凤凰裂空战爪）'), '[v93 #2] Codex HTML renders strict claw bases for Mosaic/Chaos');
+  assert.ok(htmlAllAtLv1.includes('刀剑 / 法球/魔杖 / 刺客拳爪（腕刃/巨鹰爪/符文爪/凤凰裂空战爪）'), '[v93 #2] Codex HTML renders merged subtypes + claws for Plague');
+
+  // 3d) Replace ilvl=1 Stealth with an ilvl=20 empty 2-socket quilted_armor (non-starter base -> actual reqLvl = 17):
+  //     now a concrete base EXISTS and genuinely requires Lv.17 > Lv.1, so usable_now excludes it and badge shows 🔒 当前底材需 Lv.17 (差16级)!
+  UiSim.Game.equipped.armor = null;
+  UiSim.Game.bag = [UiSim.createSocketedBase('quilted_armor', 2, 'normal', false, 20)];
+  UiSim.Game.stash = [];
+  UiCodexV93.codexRwFilter = 'usable_now';
+  const htmlIlvl20Usable = UiCodexV93.renderCodexRunewordsHtml('');
+  assert.ok(!htmlIlvl20Usable.includes('隐秘 (Stealth'), '[v93 #3] ilvl=20 non-starter base Stealth (reqLvl 17) is excluded from Lv.1 usable_now');
+  UiCodexV93.codexRwFilter = 'all';
+  const htmlIlvl20All = UiCodexV93.renderCodexRunewordsHtml('');
+  assert.ok(htmlIlvl20All.includes('🔒 当前底材需 Lv.17 (差16级)'), '[v93 #3] ilvl=20 concrete base displays actual Lv.17 lock badge at Lv.1');
+
+  // Restore crafted ilvl=1 Stealth and verify [v93 #4] zero duplicate roll quality lines in Hover Tooltip & Item Inspector!
+  UiSim.Game.bag = [];
+  UiSim.Game.equipped.armor = starterArmor;
+  UiSim.Game.selectedItemUid = starterArmor.uid;
+
+  const mockItemTarget = {
+    closest: (sel) => sel.includes('[data-select-uid]') ? {
+      getAttribute: (attr) => attr === 'data-select-uid' ? starterArmor.uid : null
+    } : null
+  };
+  const descItemTip = UiTooltipV93.resolveTargetDescriptor(mockItemTarget);
+  assert.ok(descItemTip, '[v93 #4] HoverTooltip resolved owned runeword item descriptor');
+  const itemTipHtml = descItemTip.build();
+  const hoverQualMatches = itemTipHtml.match(/符语随机变量品级:/g) || [];
+  assert.strictEqual(hoverQualMatches.length, 1, `[v93 #4] Hover tooltip renders runeword roll quality line exactly once (got ${hoverQualMatches.length})`);
+
+  // Also check runeword Grail/Codex hover tooltip (data-grail-tip="rw:rw_mosaic" & "rw:rw_stealth")
+  const mockMosaicTipTarget = {
+    closest: (sel) => sel === '[data-grail-tip]' ? { getAttribute: () => 'rw:rw_mosaic' } : null
+  };
+  const mosaicTipHtml = UiTooltipV93.resolveTargetDescriptor(mockMosaicTipTarget).build();
+  assert.ok(mosaicTipHtml.includes('仅限刺客拳爪') && mosaicTipHtml.includes('常规需求等级 Lv.53'), '[v93 #2/#3] Grail hover tooltip for Mosaic renders strict claw label & generic requirement');
+
+  const mockStealthTipTarget = {
+    closest: (sel) => sel === '[data-grail-tip]' ? { getAttribute: () => 'rw:rw_stealth' } : null
+  };
+  const stealthTipHtml = UiTooltipV93.resolveTargetDescriptor(mockStealthTipTarget).build();
+  assert.ok(stealthTipHtml.includes('实际需求 Lv.1 (新手免门槛·常规Lv.17) (当前Lv.1可穿)'), '[v93 #3] Grail hover tooltip for owned ilvl=1 Stealth shows Lv.1 wearable');
+
+  uiRenderInspector();
+  const inspectorHtml = getOrMakeEl('itemInspectorBox').innerHTML;
+  const inspectorQualMatches = inspectorHtml.match(/符文之语随机变量品级:/g) || [];
+  assert.strictEqual(inspectorQualMatches.length, 1, `[v93 #4] Item inspector renders runeword roll quality line exactly once (got ${inspectorQualMatches.length})`);
+
+  console.log('[PASS] v93 All 4 Audit Fixes (Runeword Recipe/Base Sync, Allowed-Base IDs Label, Starter-Exempt Usable Filter & Single Roll-Quality Line) Verified!');
+}

@@ -6,7 +6,8 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, ATLAS_NODES, MERC_ARCHETYPES,
   MASTERY_DEFS, MASTERY_DOCTRINES, DIFFICULTY_TIERS, formatStatLine,
-  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword
+  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword,
+  matchesRunewordBase
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import { coreSimStore } from '../../core-sim/store';
@@ -1257,7 +1258,6 @@ export function renderItemInspector() {
         ${item.ethereal ? `<div class="${item.ethBroken ? 'text-red-400 font-bold' : 'q-eth'} text-[11px]">无形的 (防/伤×1.5 · ${isItemIndestructible(item) ? '★永不磨损' : item.ethBroken ? `⚠耐久 0/${item.ethMaxDur || 36} 已破损失效，镶 33#Zod 可重铸不灭` : `耐久 ${item.ethDur ?? 36}/${item.ethMaxDur || 36} · 随从穿戴零损耗`})</div>` : ''}
         ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成吞噬融合)' : '(可在工坊吞噬同部位亮金)'}</div>` : ''}
         ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符文之语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★神品满变' : ''}</span></div>` : ''}
-        ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符文之语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★神品满变' : ''}</span></div>` : ''}
         ${item.forgingPotential !== undefined ? `<div class="text-amber-300 text-[11px]">赫拉迪姆锻造潜能: ${item.forgingPotential} FP</div>` : ''}
       </div>
       ${runeCircles}
@@ -1501,7 +1501,7 @@ export function renderWorkshopView() {
             <div class="font-bold text-amber-300">经典符文之语顺序速查：</div>
             ${RUNEWORDS.map(rw => {
               const li = calcRunewordEquipLevelInfo(rw);
-              return `<div>· <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[需Lv.${li.reqLvl}]</span>：${rw.desc}</div>`;
+              return `<div>· <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[常规Lv.${li.reqLvl}${li.starterBaseLv1Eligible ? '/新手底材Lv.1' : ''}]</span>：${rw.desc}</div>`;
             }).join('')}
           </div>
         </div>
@@ -1914,14 +1914,15 @@ export function renderGrailView() {
         const rObj = RUNE_MAP[rid];
         return rObj ? `${rObj.order}#${rObj.name.split(' ')[1] || ''}` : rid;
       }).join(' + ');
-      const rwBase = Object.values(BASES).find((bObj: any) => bObj && (rw.allowedSubTypes || []).includes(bObj.subType) && (bObj.maxSoc || 0) >= (rw.seq || []).length)
-        || Object.values(BASES).find((bObj: any) => bObj && (rw.allowedSubTypes || []).includes(bObj.subType));
+      const rwBase = Object.values(BASES).find((bObj: any) => bObj && matchesRunewordBase(rw, bObj) && (bObj.maxSoc || 0) >= (rw.seq || []).length)
+        || Object.values(BASES).find((bObj: any) => bObj && matchesRunewordBase(rw, bObj));
+      const rwLi = calcRunewordEquipLevelInfo(rw);
       return {
         cat: 'runewords',
         tipKey: `rw:${rw.id}`,
         iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(rwBase ? { baseId: (rwBase as any).id } : null, (rwBase as any)?.slot || 'weapon') : '',
         name: rw.name,
-        sub: `${(rw.seq || []).length}孔${isOriginalRuneword(rw) ? '★原创' : '经典'}符语 · 需Lv.${calcRunewordEquipLevelInfo(rw).reqLvl} · [${seqStr}]`,
+        sub: `${(rw.seq || []).length}孔${isOriginalRuneword(rw) ? '★原创' : '经典'}符语 · 常规Lv.${rwLi.reqLvl}${rwLi.starterBaseLv1Eligible ? '(新手底材Lv.1)' : ''} · [${seqStr}]`,
         sourceHint: `唤醒方式：在祭坛/原地铁匠台向 ${(rw.seq || []).length} 孔非魔法底材按序镶入上述符文`,
         ok: Game.grail.runewords.has(rw.id),
         cls: 'q-crafted'

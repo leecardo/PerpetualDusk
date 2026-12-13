@@ -1873,6 +1873,8 @@ html[data-ui-font-scale=standard] {
     findItemAnywhere: () => findItemAnywhere,
     formatAllowedClassesLabel: () => formatAllowedClassesLabel,
     formatRunewordAllowedBasesLabel: () => formatRunewordAllowedBasesLabel,
+    formatRunewordBaseIdGroupLabel: () => formatRunewordBaseIdGroupLabel,
+    formatRunewordSeqFormula: () => formatRunewordSeqFormula,
     formatSecondaryPassiveLiveLine: () => formatSecondaryPassiveLiveLine,
     formatStatLine: () => formatStatLine,
     formatStatRangeLine: () => formatStatRangeLine,
@@ -1947,6 +1949,7 @@ html[data-ui-font-scale=standard] {
     renderGambitAndAtlasView: () => renderGambitAndAtlasView,
     renderHud: () => renderHud,
     renderInventoryView: () => renderInventoryView,
+    resolveRunewordEquipStatus: () => resolveRunewordEquipStatus,
     resolveRunewordModifierRange: () => resolveRunewordModifierRange,
     resolveSocketedJewelLabel: () => resolveSocketedJewelLabel,
     returnReplacedGearToSafeContainer: () => returnReplacedGearToSafeContainer,
@@ -1982,6 +1985,7 @@ html[data-ui-font-scale=standard] {
     switchMercenaryContract: () => switchMercenaryContract,
     syncLiveVitalsToAggregatedCaps: () => syncLiveVitalsToAggregatedCaps,
     syncLootFilterControlsUI: () => syncLootFilterControlsUI,
+    syncRunewordDescWithSeq: () => syncRunewordDescWithSeq,
     triggerTacticalManeuver: () => triggerTacticalManeuver,
     uid: () => uid,
     unsocketWithHel: () => unsocketWithHel,
@@ -4997,7 +5001,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_fortitude",
       name: "\u521A\u6BC5 (Fortitude \xB7 300%ED\u5BD2\u51B0\u88C5\u7532\u795E\u7532)",
-      desc: "4\u5B54\u80F8\u7532/\u7C73\u5C71\u91CD\u7532/\u957F\u67C4\uFF1A1# El + 12# Sol + 14# Dol + 28# Lo",
+      desc: "4\u5B54\u80F8\u7532/\u7C73\u5C71\u91CD\u7532/\u957F\u67C4/\u5200\u5251\uFF1A1# El + 12# Sol + 14# Dol + 28# Lo",
       allowedSubTypes: [
         "body_armor",
         "merc_armor",
@@ -5163,7 +5167,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_pack_pact",
       name: "\u767E\u517D\u76DF\u7EA6 (Pact of the Pack \xB7 \u539F\u521B\u53EC\u5524\u5723\u5178)",
-      desc: "3\u5B54\u526F\u624B\u56FE\u817E/\u76FE\u724C\uFF1A13# Shael + 22# Um + 24# Ist (+2\u5168\u6280/+85~110%\u517D\u7FA4\u7EDF\u5FA1/+24~32%\u5168\u6297/+35~50%MF)",
+      desc: "3\u5B54\u9B42\u5323\u56FE\u817E/\u6CD5\u7403\u9B54\u6756\uFF1A21# Pul + 22# Um + 24# Ist (+2\u5168\u6280/+85~110%\u517D\u7FA4\u7EDF\u5FA1/+24~32%\u5168\u6297/+35~50%MF)",
       allowedSubTypes: [
         "totem",
         "orb"
@@ -5199,7 +5203,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_perpetual_dusk",
       name: "\u66AE\u5149\u88C1\u51B3 (Perpetual Dusk \xB7 \u7F16\u5E74\u53F2\u539F\u521B\u795E\u5175)",
-      desc: "4\u5B54\u5200\u5251/\u957F\u67C4/\u5F13\u5F29\uFF1A21# Pul + 23# Mal + 28# Lo + 11# Amn (+2\u5168\u6280/+270~315%ED/+28~36%\u53CC\u804C\u57FA\u77F3\u8C10\u632F/+20~26%\u81F4\u547D)",
+      desc: "4\u5B54\u5200\u5251/\u5F13\u5F29/\u957F\u67C4/\u80F8\u7532\uFF1A26# Vex + 28# Lo + 23# Mal + 12# Sol (+2\u5168\u6280/+270~315%ED/+28~36%\u53CC\u804C\u57FA\u77F3\u8C10\u632F/+20~26%\u81F4\u547D)",
       allowedSubTypes: [
         "sword",
         "bow",
@@ -5293,7 +5297,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_plague",
       name: "\u761F\u75AB (Plague \xB7 \u51C0\u5316\u964D\u6297\u79D8\u5203)",
-      desc: "3\u5B54\u5200\u5251/\u62F3\u722A/\u5315\u9996\uFF1A32# Cham + 13# Shael + 22# Um (+1~2\u5168\u6280/-20~25%\u654C\u6297/+20~28%\u6495\u88C2/\u51C0\u5316\u964D\u6297\u7075\u6C14)",
+      desc: "3\u5B54\u5200\u5251/\u6CD5\u7403\u9B54\u6756/\u523A\u5BA2\u62F3\u722A\uFF1A32# Cham + 13# Shael + 22# Um (+1~2\u5168\u6280/-20~25%\u654C\u6297/+20~28%\u6495\u88C2/\u51C0\u5316\u964D\u6297\u7075\u6C14)",
       allowedBaseIds: [
         "wrist_blade",
         "greater_talons",
@@ -5340,7 +5344,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_astral_overclock",
       name: "\u661F\u754C\u8D85\u9891 (Astral Overclock \xB7 \u79D8\u672F\u661F\u76D8\u539F\u521B\u7B26\u8BED)",
-      desc: "3\u5B54\u6CD5\u7403/\u5934\u73AF/\u526F\u624B\u661F\u76D8\uFF1A18# Ko + 22# Um + 24# Ist (+2\u5168\u6280/+25~34%FCR/+28~36%\u5965\u672F\u8D85\u9891/+20~28%\u5168\u6297/+30~45%MF)",
+      desc: "3\u5B54\u6CD5\u7403\u9B54\u6756/\u76FE\u724C/\u9B42\u5323\u661F\u76D8\uFF1A18# Ko + 22# Um + 24# Ist (+2\u5168\u6280/+25~34%FCR/+28~36%\u5965\u672F\u8D85\u9891/+20~28%\u5168\u6297/+30~45%MF)",
       allowedSubTypes: [
         "totem",
         "shield",
@@ -5382,7 +5386,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_blood_oath",
       name: "\u8840\u8A93\u72C2\u6B4C (Blood Oath \xB7 \u82E6\u4FEE/\u53D8\u5F62\u539F\u521B\u7B26\u8BED)",
-      desc: "4\u5B54\u8FD1\u6218\u6B66\u5668/\u62F3\u722A\uFF1A13# Shael + 11# Amn + 23# Mal + 28# Lo (+34~42%IAS/+270~315%ED/+35~45%\u6CB8\u8840\u72C2\u6012/+8~12%\u5438\u8840)",
+      desc: "4\u5B54\u5200\u5251/\u9489\u9524\u8FDE\u67B7\uFF1A13# Shael + 23# Mal + 28# Lo + 11# Amn (+34~42%IAS/+270~315%ED/+35~45%\u6CB8\u8840\u72C2\u6012/+8~12%\u5438\u8840)",
       allowedSubTypes: [
         "sword",
         "mace"
@@ -5429,7 +5433,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_artificer",
       name: "\u6784\u88C5\u795E\u673A (Artificer \xB7 \u6784\u88C5/\u54E8\u536B/\u517D\u7FA4\u539F\u521B\u7B26\u8BED)",
-      desc: "3\u5B54\u80F8\u7532/\u76FE\u724C/\u56FE\u817E\uFF1A21# Pul + 22# Um + 27# Ohm (+2\u5168\u6280/+55~72%\u6784\u88C5\u517D\u7FA4/+30~38%\u54E8\u536B\u5171\u9E23/+20~28%\u5168\u6297/+11~15%\u7269\u514D)",
+      desc: "3\u5B54\u80F8\u7532/\u9B42\u5323\u56FE\u817E\uFF1A21# Pul + 22# Um + 27# Ohm (+2\u5168\u6280/+55~72%\u6784\u88C5\u517D\u7FA4/+30~38%\u54E8\u536B\u5171\u9E23/+20~28%\u5168\u6297/+11~15%\u7269\u514D)",
       allowedSubTypes: [
         "totem",
         "body_armor"
@@ -5470,7 +5474,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_duality",
       name: "\u53CC\u751F\u7834\u754C (Duality \xB7 65/35\u53CC\u4E13\u7CBE\u539F\u521B\u7B26\u8BED)",
-      desc: "3\u5B54\u5934\u73AF/\u80F8\u7532/\u526F\u624B\uFF1A18# Ko + 21# Pul + 26# Vex (+2\u5168\u6280/+30~38%\u53CC\u804C\u57FA\u77F3\u8C10\u632F/+28~36%\u8DE8\u754C\u51B7\u5374/+18~24%\u5168\u6297)",
+      desc: "3\u5B54\u5934\u76D4/\u5934\u73AF\uFF1A13# Shael + 21# Pul + 26# Vex (+2\u5168\u6280/+30~38%\u53CC\u804C\u57FA\u77F3\u8C10\u632F/+28~36%\u8DE8\u754C\u51B7\u5374/+18~24%\u5168\u6297)",
       allowedSubTypes: [
         "helm",
         "circlet"
@@ -6029,7 +6033,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_radiance",
       name: "\u5149\u8F89 (Radiance \xB7 \u51A5\u601D\u80FD\u91CF\u6CD5\u51A0)",
-      desc: "3\u5B54\u5934\u76D4\uFF1A4# Nef + 12# Sol + 6# Ith (+35\u7CBE\u529B/+15\u4F53\u529B/+45\u6CD5\u529B/+10%\u7269\u7406\u51CF\u4F24)",
+      desc: "3\u5B54\u5934\u76D4/\u5934\u73AF/\u968F\u4ECE\u5934\uFF1A4# Nef + 12# Sol + 6# Ith (+35\u7CBE\u529B/+15\u4F53\u529B/+45\u6CD5\u529B/+10%\u7269\u7406\u51CF\u4F24)",
       allowedSubTypes: [
         "helm",
         "circlet",
@@ -6071,7 +6075,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_lionheart",
       name: "\u72EE\u5FC3 (Lionheart \xB7 \u5669\u68A6\u4E09\u7EF4\u795E\u7532)",
-      desc: "3\u5B54\u80F8\u7532\uFF1A15# Hel + 17# Lum + 19# Fal (+75~90%ED/+25\u529B\u91CF/+15\u654F\u6377/+20\u4F53\u529B/+24~32%\u5168\u6297/+45~60\u751F\u547D)",
+      desc: "3\u5B54\u80F8\u7532/\u968F\u4ECE\u91CD\u7532\uFF1A15# Hel + 17# Lum + 19# Fal (+75~90%ED/+25\u529B\u91CF/+15\u654F\u6377/+20\u4F53\u529B/+24~32%\u5168\u6297/+45~60\u751F\u547D)",
       allowedSubTypes: [
         "body_armor",
         "merc_armor"
@@ -6117,7 +6121,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_wealth",
       name: "\u8D22\u5BCC (Wealth \xB7 \u8D6B\u62C9\u8FEA\u59C6\u6253\u5B9D\u91D1\u7532)",
-      desc: "3\u5B54\u80F8\u7532\uFF1A20# Lem + 18# Ko + 3# Tir (+85~115%\u5BFB\u9B54\u7387MF/+10\u654F\u6377/+20~30%\u6CD5\u529B\u518D\u751F)",
+      desc: "3\u5B54\u80F8\u7532/\u968F\u4ECE\u91CD\u7532\uFF1A20# Lem + 18# Ko + 3# Tir (+85~115%\u5BFB\u9B54\u7387MF/+10\u654F\u6377/+20~30%\u6CD5\u529B\u518D\u751F)",
       allowedSubTypes: [
         "body_armor",
         "merc_armor"
@@ -6148,7 +6152,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_kingslayer",
       name: "\u5F11\u541B\u8005 (Kingslayer \xB7 \u7EA2\u95E8\u538B\u788E\u6495\u88C2\u4E13\u6B66)",
-      desc: "4\u5B54\u5200\u5251/\u9524\u6756\uFF1A23# Mal + 22# Um + 25# Gul + 19# Fal (+30%\u653B\u901F/+230~270%ED/+33%\u538B\u788ECB/+40~52%\u6495\u88C2OW)",
+      desc: "4\u5B54\u5200\u5251/\u9524\u6756/\u957F\u67C4\uFF1A23# Mal + 22# Um + 25# Gul + 19# Fal (+30%\u653B\u901F/+230~270%ED/+33%\u538B\u788ECB/+40~52%\u6495\u88C2OW)",
       allowedSubTypes: [
         "sword",
         "mace",
@@ -6191,7 +6195,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_primal_tempest",
       name: "\u539F\u521D\u96F7\u6012 (Primal Tempest \xB7 \u53CC\u624B\u539F\u521D\u6253\u51FB\u795E\u5175)",
-      desc: "4\u5B54\u53CC\u624B\u91CD\u6B66/\u9524\u6756/\u5200\u5251\uFF1A13# Shael + 22# Um + 28# Lo + 9# Ort (\u53CC\u624B100%\u5F15\u7206\u539F\u521D\u96F7\u9706\u94FE/+30~38%\u653B\u901F/+280~335%ED/-16~22%\u654C\u7535\u6297/+145~190\u751F\u547D)",
+      desc: "4\u5B54\u53CC\u624B\u91CD\u6B66/\u9524\u6756/\u5200\u5251/\u957F\u67C4\uFF1A13# Shael + 22# Um + 28# Lo + 9# Ort (\u53CC\u624B100%\u5F15\u7206\u539F\u521D\u96F7\u9706\u94FE/+30~38%\u653B\u901F/+280~335%ED/-16~22%\u654C\u7535\u6297/+145~190\u751F\u547D)",
       allowedSubTypes: [
         "mace",
         "sword",
@@ -17968,7 +17972,32 @@ html[data-ui-font-scale=standard] {
   );
   var RUNES = runes_default;
   var RUNE_MAP = Object.fromEntries(RUNES.map((r) => [r.id, r]));
-  var RUNEWORDS = runewords_default;
+  function formatRunewordSeqFormula(rwOrSeq) {
+    const seq = Array.isArray(rwOrSeq) ? rwOrSeq : Array.isArray(rwOrSeq?.seq) ? rwOrSeq.seq : [];
+    return seq.map((rid) => {
+      const r = RUNE_MAP[rid];
+      const rawEn = String(rid || "").split("_")[2] || "";
+      const en = rawEn ? rawEn.charAt(0).toUpperCase() + rawEn.slice(1) : rid;
+      return r ? `${r.order}# ${en}` : rid;
+    }).join(" + ");
+  }
+  function syncRunewordDescWithSeq(rw) {
+    if (!rw) return "";
+    const raw = String(rw.desc || "");
+    const seqFormula = formatRunewordSeqFormula(rw);
+    if (!seqFormula) return raw;
+    const colonIdx = raw.indexOf("\uFF1A");
+    if (colonIdx < 0) return raw;
+    const prefix = raw.slice(0, colonIdx);
+    const afterColon = raw.slice(colonIdx + 1).trim();
+    const effParenIdx = afterColon.indexOf("(");
+    const effectSuffix = effParenIdx >= 0 ? ` ${afterColon.slice(effParenIdx).trim()}` : "";
+    return `${prefix}\uFF1A${seqFormula}${effectSuffix}`;
+  }
+  var RUNEWORDS = runewords_default.map((rw) => ({
+    ...rw,
+    desc: syncRunewordDescWithSeq(rw)
+  }));
   var UNIQUES = uniques_default;
   var SET_ITEMS = sets_default.SET_ITEMS;
   var TAL_RASHA_GLOBAL_TIERS = sets_default.TAL_RASHA_GLOBAL_TIERS;
@@ -18326,10 +18355,42 @@ html[data-ui-font-scale=standard] {
     quiver: "\u526F\u624B\u7BAD\u888B",
     totem: "\u9B42\u5323/\u56FE\u817E"
   };
+  function formatRunewordBaseIdGroupLabel(baseIds, strictOnly = false) {
+    const validIds = Array.isArray(baseIds) ? Array.from(new Set(baseIds.filter(Boolean))) : [];
+    if (validIds.length === 0) return "";
+    const baseNames = validIds.map((id) => {
+      const b = BASES[id];
+      if (!b || !b.name) return id;
+      return String(b.name).split(/\s*[（(]/)[0].trim() || String(b.name);
+    });
+    const allClaws = validIds.every((id) => CLAW_BASE_IDS.includes(id));
+    const isFullClawSet = allClaws && CLAW_BASE_IDS.every((cid) => validIds.includes(cid));
+    const core = allClaws ? `${isFullClawSet ? "\u523A\u5BA2\u62F3\u722A" : "\u6307\u5B9A\u523A\u5BA2\u62F3\u722A"}\uFF08${baseNames.join("/")}\uFF09` : baseNames.join(" / ");
+    return strictOnly ? `\u4EC5\u9650${core}` : core;
+  }
   function formatRunewordAllowedBasesLabel(rw) {
     if (!rw) return "\u5BF9\u5E94\u5B54\u6570\u975E\u9B54\u6CD5\u5E95\u6750";
+    const baseIds = Array.isArray(rw.allowedBaseIds) ? rw.allowedBaseIds.filter(Boolean) : [];
+    if (baseIds.length > 0 && rw.strictBaseIdsOnly) {
+      return formatRunewordBaseIdGroupLabel(baseIds, true);
+    }
     const subs = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
-    const labels = subs.map((st) => RUNEWORD_SUBTYPE_LABELS[st] || st);
+    const labels = [];
+    for (const st of subs) {
+      const lbl = RUNEWORD_SUBTYPE_LABELS[st] || st;
+      if (lbl && !labels.includes(lbl)) labels.push(lbl);
+    }
+    if (baseIds.length > 0) {
+      const extraIds = baseIds.filter((id) => {
+        const b = BASES[id];
+        if (!b) return true;
+        if (CLAW_BASE_IDS.includes(id)) return !subs.includes("claw");
+        const subLbl = RUNEWORD_SUBTYPE_LABELS[b.subType] || b.subType;
+        return !subs.includes(b.subType) && !labels.includes(subLbl);
+      });
+      const extraLbl = formatRunewordBaseIdGroupLabel(extraIds, false);
+      if (extraLbl && !labels.includes(extraLbl)) labels.push(extraLbl);
+    }
     return labels.length > 0 ? labels.join(" / ") : "\u5BF9\u5E94\u5B54\u6570\u975E\u9B54\u6CD5\u5E95\u6750";
   }
   function calcRuneEquipLevelByOrder(order) {
@@ -30268,6 +30329,73 @@ html[data-ui-font-scale=standard] {
     const reqStr = rawStr > 0 ? Math.max(0, Math.round((rawStr - ethDiscount) * reqMult)) : 0;
     const reqDex = rawDex > 0 ? Math.max(0, Math.round((rawDex - ethDiscount) * reqMult)) : 0;
     return { reqLvl, reqStr, reqDex };
+  }
+  function resolveRunewordEquipStatus(rwOrId, clvlRaw = 85, ownedItemsArg) {
+    const rw = typeof rwOrId === "string" ? RUNEWORDS.find((r) => r.id === rwOrId) : rwOrId;
+    const clvl = Math.max(1, Math.floor(Number(clvlRaw) || 1));
+    const lvlInfo = calcRunewordEquipLevelInfo(rw);
+    const seq = Array.isArray(rw?.seq) ? rw.seq : [];
+    const ownedItems = Array.isArray(ownedItemsArg) ? ownedItemsArg : [
+      ...Array.isArray(Game.bag) ? Game.bag : [],
+      ...Array.isArray(Game.stash) ? Game.stash : [],
+      ...Object.values(Game.equipped || {}).filter(Boolean)
+    ];
+    let bestConcrete = null;
+    let bestEmptyBase = null;
+    for (const it of ownedItems) {
+      if (!it) continue;
+      if (rw && it.activeRunewordId === rw.id) {
+        const actualLvl = getItemEquipRequirements(it).reqLvl;
+        if (!bestConcrete || actualLvl < bestConcrete.reqLvl || actualLvl === bestConcrete.reqLvl && bestConcrete.kind !== "crafted") {
+          bestConcrete = { item: it, reqLvl: actualLvl, kind: "crafted" };
+        }
+        continue;
+      }
+      if (!rw || it.activeRunewordId) continue;
+      if (it.quality !== "normal" && it.quality !== "superior") continue;
+      if (it.sockets !== seq.length || seq.length === 0) continue;
+      if (!matchesRunewordBase(rw, BASES[it.baseId])) continue;
+      const jCnt = Array.isArray(it.socketedJewels) ? it.socketedJewels.length : 0;
+      if (jCnt > 0) continue;
+      const sr = Array.isArray(it.socketedRunes) ? it.socketedRunes : [];
+      if (sr.length >= seq.length) continue;
+      if (!sr.every((rid, idx) => rid === seq[idx])) continue;
+      const projectedLvl = getItemEquipRequirements({ ...it, socketedRunes: [...seq] }).reqLvl;
+      if (!bestConcrete || projectedLvl < bestConcrete.reqLvl) {
+        bestConcrete = { item: it, reqLvl: projectedLvl, kind: "base" };
+      }
+      if (sr.length === 0) {
+        if (!bestEmptyBase || projectedLvl < bestEmptyBase.reqLvl) {
+          bestEmptyBase = { item: it, reqLvl: projectedLvl };
+        }
+      }
+    }
+    if (bestConcrete) {
+      return {
+        genericReqLvl: lvlInfo.reqLvl,
+        effectiveReqLvl: bestConcrete.reqLvl,
+        hasConcreteItem: true,
+        concreteKind: bestConcrete.kind,
+        bestConcreteItem: bestConcrete.item,
+        bestEmptyReadyBase: bestEmptyBase ? bestEmptyBase.item : null,
+        bestEmptyReadyReqLvl: bestEmptyBase ? bestEmptyBase.reqLvl : bestConcrete.reqLvl,
+        starterExemptApplied: bestConcrete.reqLvl < lvlInfo.reqLvl,
+        starterBaseLv1Eligible: lvlInfo.starterBaseLv1Eligible,
+        usableNow: clvl >= bestConcrete.reqLvl
+      };
+    }
+    return {
+      genericReqLvl: lvlInfo.reqLvl,
+      effectiveReqLvl: lvlInfo.reqLvl,
+      hasConcreteItem: false,
+      concreteKind: "none",
+      bestConcreteItem: null,
+      bestEmptyReadyBase: null,
+      bestEmptyReadyReqLvl: lvlInfo.reqLvl,
+      starterExemptApplied: false,
+      starterBaseLv1Eligible: lvlInfo.starterBaseLv1Eligible,
+      usableNow: clvl >= lvlInfo.reqLvl
+    };
   }
   function getItemAllowedClasses2(item) {
     if (!item) return null;
@@ -43073,31 +43201,6 @@ html[data-ui-font-scale=standard] {
   }
 
   // src/ui-shell/controllers/hoverTooltipController.ts
-  var SUBTYPE_LABELS = {
-    body_armor: "\u80F8\u7532",
-    armor: "\u80F8\u7532",
-    shield: "\u76FE\u724C/\u526F\u624B\u62A4\u76FE",
-    helm: "\u5934\u76D4",
-    circlet: "\u5934\u73AF/\u6743\u51A0",
-    polearm: "\u957F\u67C4\u6218\u621F",
-    spear: "\u957F\u77DB/\u6218\u67AA",
-    sword: "\u5200\u5251",
-    mace: "\u9489\u9524/\u8FDE\u67B7",
-    orb: "\u6CD5\u5E08\u6CD5\u7403/\u6CD5\u6756",
-    staff: "\u53CC\u624B\u6CD5\u6756",
-    wand: "\u6B7B\u7075\u9AA8\u6756",
-    bow: "\u5F13\u7BAD",
-    crossbow: "\u91CD\u5F29/\u624B\u5F29",
-    xbow: "\u91CD\u5F29/\u624B\u5F29",
-    claw: "\u523A\u5BA2\u8155\u722A",
-    javelin: "\u4E9A\u9A6C\u900A\u6807\u67AA",
-    quiver: "\u730E\u9E70\u7BAD\u888B",
-    totem: "\u796D\u7940\u9AA8\u9885/\u56FE\u817E",
-    astrolabe: "\u79D8\u672F\u661F\u76D8/\u6784\u88C5\u6838",
-    weapon: "\u4EFB\u610F\u8FD1\u6218/\u8FDC\u7A0B\u6B66\u5668",
-    melee_weapon: "\u8FD1\u6218\u6B66\u5668",
-    missile_weapon: "\u8FDC\u7A0B\u5F13\u5F29"
-  };
   var SLOT_LABELS = {
     weapon: "\u4E3B\u624B\u5175\u5203",
     shield: "\u526F\u624B\u62A4\u5177",
@@ -43297,14 +43400,15 @@ html[data-ui-font-scale=standard] {
       if (!rw) return "";
       const collected = Boolean(Game.grail && Game.grail.runewords && Game.grail.runewords.has(rw.id));
       const seq = Array.isArray(rw.seq) ? rw.seq : [];
-      const allowedSubTypes = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
-      const sampleBase = Object.values(BASES).find((b) => b && allowedSubTypes.includes(b.subType) && (b.maxSoc || 0) >= seq.length) || Object.values(BASES).find((b) => b && allowedSubTypes.includes(b.subType));
+      const sampleBase = Object.values(BASES).find((b) => b && matchesRunewordBase(rw, b) && (b.maxSoc || 0) >= seq.length) || Object.values(BASES).find((b) => b && matchesRunewordBase(rw, b));
       const iconUri = typeof RealStageBridge !== "undefined" ? RealStageBridge.getRelicIconUri(sampleBase ? { baseId: sampleBase.id } : null, sampleBase?.slot || "weapon") : "";
-      const allowedText = allowedSubTypes.map((st) => SUBTYPE_LABELS[st] || st).join(" / ") || "\u5BF9\u5E94\u5B54\u6570\u975E\u9B54\u6CD5\u5E95\u6750";
+      const allowedText = formatRunewordAllowedBasesLabel(rw);
       const rwLvlInfo = calcRunewordEquipLevelInfo(rw);
       const isOrigRw = isOriginalRuneword(rw);
-      const slHeroLvl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot()?.level || 1 : 85;
-      const lvlOkNow = slHeroLvl >= rwLvlInfo.reqLvl;
+      const slHeroLvl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot()?.level || 1 : 85;
+      const rwEqStatus = resolveRunewordEquipStatus(rw, slHeroLvl);
+      const rwLvlLineCls = rwEqStatus.hasConcreteItem ? rwEqStatus.usableNow ? "text-emerald-300" : "text-rose-300 font-semibold" : slHeroLvl >= rwLvlInfo.reqLvl ? "text-emerald-300" : "text-amber-200/90";
+      const rwLvlLineText = rwEqStatus.hasConcreteItem ? `\u5B9E\u9645\u9700\u6C42 Lv.${rwEqStatus.effectiveReqLvl}${rwEqStatus.starterExemptApplied ? ` (\u65B0\u624B\u514D\u95E8\u69DB\xB7\u5E38\u89C4Lv.${rwLvlInfo.reqLvl})` : ""} ${rwEqStatus.usableNow ? `(\u5F53\u524DLv.${slHeroLvl}\u53EF\u7A7F)` : `(\u5F53\u524DLv.${slHeroLvl}\u5DEE${rwEqStatus.effectiveReqLvl - slHeroLvl}\u7EA7)`}` : `\u5E38\u89C4\u9700\u6C42\u7B49\u7EA7 Lv.${rwLvlInfo.reqLvl}${rwLvlInfo.starterBaseLv1Eligible && slHeroLvl < rwLvlInfo.reqLvl ? " (ilvl\u22645\u65B0\u624B\u5E95\u6750Lv.1)" : ""}`;
       const runeChips = seq.map((rid) => {
         const rObj = RUNE_MAP[rid];
         const have = Game.drawer && Game.drawer.runes && Game.drawer.runes[rid] || 0;
@@ -43317,7 +43421,7 @@ html[data-ui-font-scale=standard] {
         ${renderIconBadge(iconUri, "border-orange-500/80 shadow-[0_0_12px_rgba(249,115,22,0.25)]")}
         <div class="min-w-0 flex-1">
           <div class="gothic-title text-sm font-bold q-crafted">${escapeHtml2(rw.name)} <span class="text-[10px] font-sans px-1 py-0.2 border ${isOrigRw ? "border-cyan-500/70 bg-cyan-950/70 text-cyan-200" : "border-amber-600/60 bg-amber-950/70 text-amber-200"}">${isOrigRw ? "\u2605\u5E87\u62A4\u6240\u539F\u521B" : "\u7ECF\u5178\u7B26\u8BED"}</span></div>
-          <div class="text-[10px] mono-num ${lvlOkNow ? "text-emerald-300" : "text-rose-300 font-semibold"}">${seq.length} \u5B54\u7B26\u6587\u4E4B\u8BED \xB7 \u9700\u6C42\u7B49\u7EA7 Lv.${rwLvlInfo.reqLvl} ${lvlOkNow ? `(\u5F53\u524DLv.${slHeroLvl}\u53EF\u7A7F)` : `(\u5F53\u524DLv.${slHeroLvl}\u672A\u8FBE\u6807)`}${rwLvlInfo.hasHelAttrDiscount ? " \xB7 \u542B15#\u529B\u654F\u9700\u6C42-20%" : ""}</div>
+          <div class="text-[10px] mono-num ${rwLvlLineCls}">${seq.length} \u5B54\u7B26\u6587\u4E4B\u8BED \xB7 ${rwLvlLineText}${rwLvlInfo.hasHelAttrDiscount ? " \xB7 \u542B15#\u529B\u654F\u9700\u6C42-20%" : ""}</div>
           <div class="text-[10px] ${collected ? "text-emerald-300" : "text-stone-500"}">${collected ? "\u2605 \u5723\u676F\u56FE\u9274\u5DF2\u5524\u9192" : "\u{1F512} \u5723\u676F\u56FE\u9274\u5F85\u5524\u9192"} \xB7 ${rwLvlInfo.variableModCount}\u9879\u968F\u673A\u53D8\u91CF</div>
         </div>
       </div>
@@ -43577,7 +43681,6 @@ html[data-ui-font-scale=standard] {
       <div class="text-[11px] font-semibold ${statOk ? "text-stone-300" : "text-red-400"}">${statOk ? "" : "\u26A0 \u672A\u8FBE\u95E8\u69DB \xB7 "}${escapeHtml2(reqParts.join(" \xB7 "))}</div>
       ${item.ethereal ? `<div class="${item.ethBroken ? "text-red-400 font-bold" : "q-eth"} text-[11px]">\u65E0\u5F62\u7684 (\u767D\u5B57\xD71.5 \xB7 ${isItemIndestructible(item) ? "\u2605\u6C38\u4E0D\u78E8\u635F" : `\u8010\u4E45 ${item.ethDur ?? 36}/${item.ethMaxDur || 36}`})</div>` : ""}
       ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">\u2605 \u4F20\u5947\u6F5C\u80FD: ${item.legendaryPotential} LP ${item.isLegendaryFused ? "(\u5DF2\u5B8C\u6210\u541E\u566C\u878D\u5408)" : "(\u53EF\u541E\u566C\u540C\u90E8\u4F4D\u9EC4/\u6A59\u88C5)"}</div>` : ""}
-      ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u5168\u90E8\u6EE1\u53D8" : ""}</span></div>` : ""}
       ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u5168\u90E8\u6EE1\u53D8" : ""}</span></div>` : ""}
       ${item.forgingPotential !== void 0 ? `<div class="text-amber-300 text-[11px]">\u953B\u9020\u6F5C\u80FD: ${item.forgingPotential} FP</div>` : ""}
     </div>
@@ -46504,14 +46607,18 @@ html[data-ui-font-scale=standard] {
       const grail = typeof getGrailBonuses === "function" ? getGrailBonuses() : { rwRollFloorRatio: 0 };
       const rwFlt = filterStr ? "all" : this.codexRwFilter || "all";
       const allOwnedBases = [...Game.bag, ...Game.stash, ...Object.values(Game.equipped).filter(Boolean)];
+      const eqStatusByRwId = new Map(
+        RUNEWORDS.map((r) => [r.id, resolveRunewordEquipStatus(r, clvl, allOwnedBases)])
+      );
       const rows = RUNEWORDS.filter((rw) => {
         const lvlInfo = calcRunewordEquipLevelInfo(rw);
+        const eqStatus = eqStatusByRwId.get(rw.id) || resolveRunewordEquipStatus(rw, clvl, allOwnedBases);
         const isOrig = isOriginalRuneword(rw);
         if (filterStr) {
-          const hay = `${rw.name} ${rw.desc} lv.${lvlInfo.reqLvl} ${lvlInfo.reqLvl}\u7EA7 ${isOrig ? "\u539F\u521B" : "\u7ECF\u5178\u539F\u7248"} ${formatRunewordAllowedBasesLabel(rw)}`.toLowerCase();
+          const hay = `${rw.name} ${rw.desc} lv.${lvlInfo.reqLvl} ${lvlInfo.reqLvl}\u7EA7 lv.${eqStatus.effectiveReqLvl} ${eqStatus.effectiveReqLvl}\u7EA7 ${isOrig ? "\u539F\u521B" : "\u7ECF\u5178\u539F\u7248"} ${formatRunewordAllowedBasesLabel(rw)}`.toLowerCase();
           return hay.includes(filterStr);
         }
-        if (rwFlt === "usable_now") return clvl >= lvlInfo.reqLvl;
+        if (rwFlt === "usable_now") return eqStatus.usableNow;
         if (rwFlt === "classic") return !isOrig;
         if (rwFlt === "original") return isOrig;
         if (rwFlt === "craftable") {
@@ -46523,7 +46630,7 @@ html[data-ui-font-scale=standard] {
       });
       const classicCnt = RUNEWORDS.filter((r) => !isOriginalRuneword(r)).length;
       const origCnt = RUNEWORDS.filter((r) => isOriginalRuneword(r)).length;
-      const usableCnt = RUNEWORDS.filter((r) => clvl >= calcRunewordEquipLevelInfo(r).reqLvl).length;
+      const usableCnt = RUNEWORDS.filter((r) => (eqStatusByRwId.get(r.id) || resolveRunewordEquipStatus(r, clvl, allOwnedBases)).usableNow).length;
       const floorPct = Math.round(Math.min(0.25, grail.rwRollFloorRatio || 0) * 100);
       const filterBarHtml = filterStr ? "" : `
       <div class="flex flex-wrap items-center justify-between gap-2 p-2 bg-[#13100d] border border-[#352b20]">
@@ -46555,15 +46662,23 @@ html[data-ui-font-scale=standard] {
         const needMap = {};
         for (const rid of rw.seq) needMap[rid] = (needMap[rid] || 0) + 1;
         const allRunesOk = Object.entries(needMap).every(([rid, n]) => (Game.drawer.runes[rid] || 0) >= n);
-        const readyBase = allOwnedBases.find(
-          (it) => (it.quality === "normal" || it.quality === "superior") && it.sockets === rw.seq.length && getUsedSocketCount2(it) === 0 && matchesRunewordBase(rw, BASES[it.baseId])
-        );
         const lvlInfo = calcRunewordEquipLevelInfo(rw);
+        const eqStatus = eqStatusByRwId.get(rw.id) || resolveRunewordEquipStatus(rw, clvl, allOwnedBases);
+        const readyBase = eqStatus.bestEmptyReadyBase;
+        const effReadyLvl = eqStatus.bestEmptyReadyReqLvl;
         const isOrig = isOriginalRuneword(rw);
-        const readyBaseReq = readyBase ? getItemEquipRequirements(readyBase).reqLvl : 1;
-        const effReadyLvl = readyBase && (readyBase.ilvl || 1) <= 5 && lvlInfo.starterBaseLv1Eligible ? 1 : Math.max(lvlInfo.reqLvl, readyBaseReq);
-        const canWearLvl = clvl >= lvlInfo.reqLvl;
-        const lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${canWearLvl ? "bg-[#102317] border-emerald-600/70 text-emerald-300" : "bg-[#281316] border-rose-600/70 text-rose-300"}" title="\u7531\u6700\u9AD8\u53F7\u7B26\u6587\u3010${lvlInfo.maxRuneName}\u3011\u51B3\u5B9A\u7684\u6700\u4F4E\u7A7F\u6234\u7B49\u7EA7\uFF08\u82E5\u9009\u7528\u7CBE\u534E\u7EA7\u9AD8\u9636\u5E95\u6750\uFF0C\u5E95\u6750\u81EA\u8EAB\u7B49\u7EA7\u66F4\u9AD8\u65F6\u53D6\u8F83\u9AD8\u8005\uFF09">${canWearLvl ? `\u2713 \u9700 Lv.${lvlInfo.reqLvl}` : `\u{1F512} \u9700 Lv.${lvlInfo.reqLvl} (\u5DEE${lvlInfo.reqLvl - clvl}\u7EA7)`}</span>`;
+        let lvlBadge = "";
+        if (eqStatus.hasConcreteItem) {
+          const srcTag = eqStatus.concreteKind === "crafted" ? "\u5F53\u524D\u6210\u88C5" : "\u5F53\u524D\u5E95\u6750";
+          const badgeTxt = eqStatus.usableNow ? eqStatus.starterExemptApplied ? `\u2713 ${srcTag}\u9700 Lv.${eqStatus.effectiveReqLvl} (\u65B0\u624B\u514D\u95E8\u69DB\xB7\u5E38\u89C4Lv.${lvlInfo.reqLvl})` : eqStatus.effectiveReqLvl > lvlInfo.reqLvl ? `\u2713 ${srcTag}\u9700 Lv.${eqStatus.effectiveReqLvl} (\u5E38\u89C4Lv.${lvlInfo.reqLvl})` : `\u2713 \u9700 Lv.${eqStatus.effectiveReqLvl}` : `\u{1F512} ${srcTag}\u9700 Lv.${eqStatus.effectiveReqLvl} (\u5DEE${eqStatus.effectiveReqLvl - clvl}\u7EA7)`;
+          const badgeTitle = eqStatus.starterExemptApplied ? `\u5DF2\u68C0\u6D4B\u5230\u65B0\u624B\u514D\u95E8\u69DB${eqStatus.concreteKind === "crafted" ? "\u6210\u88C5" : "\u5E95\u6750"}\u3010${eqStatus.bestConcreteItem?.displayName || ""}\u3011\uFF08ilvl\u22645 \u9576 1~13# \u5B9E\u9645\u9700 Lv.${eqStatus.effectiveReqLvl}\uFF1B\u5E38\u89C4\u7B26\u6587\u9700\u6C42\u4E3A Lv.${lvlInfo.reqLvl}\uFF09` : `\u6309\u5F53\u524D\u5DF2\u6301\u6709${eqStatus.concreteKind === "crafted" ? "\u6210\u88C5" : "\u5E95\u6750"}\u3010${eqStatus.bestConcreteItem?.displayName || ""}\u3011\u8BA1\u7B97\u7684\u5B9E\u9645\u7A7F\u6234\u7B49\u7EA7\uFF08\u6700\u9AD8\u53F7\u7B26\u6587\u3010${lvlInfo.maxRuneName}\u3011\u5E38\u89C4\u9700\u6C42 Lv.${lvlInfo.reqLvl}\uFF09`;
+          lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${eqStatus.usableNow ? "bg-[#102317] border-emerald-600/70 text-emerald-300" : "bg-[#281316] border-rose-600/70 text-rose-300"}" title="${badgeTitle}">${badgeTxt}</span>`;
+        } else {
+          const genericNote = lvlInfo.starterBaseLv1Eligible && clvl < lvlInfo.reqLvl ? " (ilvl\u22645\u65B0\u624B\u5E95\u6750Lv.1)" : "";
+          const genericCls = clvl >= lvlInfo.reqLvl ? "bg-[#102317] border-emerald-600/70 text-emerald-300" : "bg-[#1f1a12] border-[#6b5531] text-[#e2c893]";
+          const genericTitle = `\u5F53\u524D\u672A\u6301\u6709\u5BF9\u5E94\u5B54\u6570\u5E95\u6750\u6216\u6210\u88C5\uFF0C\u6B64\u5904\u663E\u793A\u6700\u9AD8\u53F7\u7B26\u6587\u3010${lvlInfo.maxRuneName}\u3011\u7684\u5E38\u89C4\u9700\u6C42\u7B49\u7EA7 Lv.${lvlInfo.reqLvl}${lvlInfo.starterBaseLv1Eligible ? "\uFF08\u82E5\u9009\u7528 ilvl\u22645 \u65B0\u624B\u5E95\u6750\u5236\u4F5C\u5219\u5B9E\u9645\u4EC5\u9700 Lv.1\uFF09" : "\uFF08\u5B9E\u9645\u7A7F\u6234\u7B49\u7EA7\u53D6\u51B3\u4E8E\u6700\u7EC8\u9009\u7528\u5E95\u6750\uFF09"}`;
+          lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${genericCls}" title="${genericTitle}">\u5E38\u89C4\u9700\u6C42 Lv.${lvlInfo.reqLvl}${genericNote}</span>`;
+        }
         const originBadge = `<span class="px-1.5 py-0.5 border text-[10px] ${isOrig ? "bg-cyan-950/75 border-cyan-500/60 text-cyan-200 font-semibold" : "bg-[#1d1812] border-[#4b3c28] text-[#d6be93]"}">${isOrig ? "\u2605\u539F\u521B" : "\u7ECF\u5178"}</span>`;
         const statusBadge = allRunesOk && readyBase ? `<button type="button" data-codex-autofill-item="${readyBase.uid}" class="px-2 py-0.5 bg-[#142919] border border-[#3ca35c] text-[#7bf0a0] font-bold mono-num text-[10px]" title="\u68C0\u6D4B\u5230\u53EF\u7528\u5E95\u6750\u3010${readyBase.displayName}\u3011\uFF08\u6210\u88C5\u9884\u8BA1\u9700 Lv.${effReadyLvl}\uFF09">\u2605 \u9F50\u5907 \xB7 \u53BB\u9576\u5D4C${effReadyLvl > clvl ? `(\u6210\u88C5Lv.${effReadyLvl})` : ""}</button>` : allRunesOk ? `<span class="px-2 py-0.5 bg-[#241d10] border border-[#7a5d29] text-[#e3c678] mono-num text-[10px]">\u7B26\u6587\u5DF2\u9F50 \xB7 \u5F85\u5BFB${rw.seq.length}\u5B54\u5E95\u6750</span>` : `<span class="px-2 py-0.5 bg-[#171412] border border-[#332b22] text-[#8e8270] mono-num text-[10px]">\u6536\u96C6\u7B26\u6587\u4E2D</span>`;
         const seqChips = rw.seq.map((rid, idx) => {
@@ -52118,7 +52233,6 @@ html[data-ui-font-scale=standard] {
         ${item.ethereal ? `<div class="${item.ethBroken ? "text-red-400 font-bold" : "q-eth"} text-[11px]">\u65E0\u5F62\u7684 (\u9632/\u4F24\xD71.5 \xB7 ${isItemIndestructible(item) ? "\u2605\u6C38\u4E0D\u78E8\u635F" : item.ethBroken ? `\u26A0\u8010\u4E45 0/${item.ethMaxDur || 36} \u5DF2\u7834\u635F\u5931\u6548\uFF0C\u9576 33#Zod \u53EF\u91CD\u94F8\u4E0D\u706D` : `\u8010\u4E45 ${item.ethDur ?? 36}/${item.ethMaxDur || 36} \xB7 \u968F\u4ECE\u7A7F\u6234\u96F6\u635F\u8017`})</div>` : ""}
         ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">\u2605 \u4F20\u5947\u6F5C\u80FD: ${item.legendaryPotential} LP ${item.isLegendaryFused ? "(\u5DF2\u5B8C\u6210\u541E\u566C\u878D\u5408)" : "(\u53EF\u5728\u5DE5\u574A\u541E\u566C\u540C\u90E8\u4F4D\u4EAE\u91D1)"}</div>` : ""}
         ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u6587\u4E4B\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u795E\u54C1\u6EE1\u53D8" : ""}</span></div>` : ""}
-        ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u6587\u4E4B\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u795E\u54C1\u6EE1\u53D8" : ""}</span></div>` : ""}
         ${item.forgingPotential !== void 0 ? `<div class="text-amber-300 text-[11px]">\u8D6B\u62C9\u8FEA\u59C6\u953B\u9020\u6F5C\u80FD: ${item.forgingPotential} FP</div>` : ""}
       </div>
       ${runeCircles}
@@ -52350,7 +52464,7 @@ html[data-ui-font-scale=standard] {
             <div class="font-bold text-amber-300">\u7ECF\u5178\u7B26\u6587\u4E4B\u8BED\u987A\u5E8F\u901F\u67E5\uFF1A</div>
             ${RUNEWORDS.map((rw) => {
         const li = calcRunewordEquipLevelInfo(rw);
-        return `<div>\xB7 <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[\u9700Lv.${li.reqLvl}]</span>\uFF1A${rw.desc}</div>`;
+        return `<div>\xB7 <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[\u5E38\u89C4Lv.${li.reqLvl}${li.starterBaseLv1Eligible ? "/\u65B0\u624B\u5E95\u6750Lv.1" : ""}]</span>\uFF1A${rw.desc}</div>`;
       }).join("")}
           </div>
         </div>
@@ -52749,13 +52863,14 @@ html[data-ui-font-scale=standard] {
           const rObj = RUNE_MAP[rid];
           return rObj ? `${rObj.order}#${rObj.name.split(" ")[1] || ""}` : rid;
         }).join(" + ");
-        const rwBase = Object.values(BASES).find((bObj) => bObj && (rw.allowedSubTypes || []).includes(bObj.subType) && (bObj.maxSoc || 0) >= (rw.seq || []).length) || Object.values(BASES).find((bObj) => bObj && (rw.allowedSubTypes || []).includes(bObj.subType));
+        const rwBase = Object.values(BASES).find((bObj) => bObj && matchesRunewordBase(rw, bObj) && (bObj.maxSoc || 0) >= (rw.seq || []).length) || Object.values(BASES).find((bObj) => bObj && matchesRunewordBase(rw, bObj));
+        const rwLi = calcRunewordEquipLevelInfo(rw);
         return {
           cat: "runewords",
           tipKey: `rw:${rw.id}`,
           iconUri: typeof RealStageBridge !== "undefined" ? RealStageBridge.getRelicIconUri(rwBase ? { baseId: rwBase.id } : null, rwBase?.slot || "weapon") : "",
           name: rw.name,
-          sub: `${(rw.seq || []).length}\u5B54${isOriginalRuneword(rw) ? "\u2605\u539F\u521B" : "\u7ECF\u5178"}\u7B26\u8BED \xB7 \u9700Lv.${calcRunewordEquipLevelInfo(rw).reqLvl} \xB7 [${seqStr}]`,
+          sub: `${(rw.seq || []).length}\u5B54${isOriginalRuneword(rw) ? "\u2605\u539F\u521B" : "\u7ECF\u5178"}\u7B26\u8BED \xB7 \u5E38\u89C4Lv.${rwLi.reqLvl}${rwLi.starterBaseLv1Eligible ? "(\u65B0\u624B\u5E95\u6750Lv.1)" : ""} \xB7 [${seqStr}]`,
           sourceHint: `\u5524\u9192\u65B9\u5F0F\uFF1A\u5728\u796D\u575B/\u539F\u5730\u94C1\u5320\u53F0\u5411 ${(rw.seq || []).length} \u5B54\u975E\u9B54\u6CD5\u5E95\u6750\u6309\u5E8F\u9576\u5165\u4E0A\u8FF0\u7B26\u6587`,
           ok: Game.grail.runewords.has(rw.id),
           cls: "q-crafted"

@@ -2,6 +2,25 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v93 — 符文之语文字配方与底材说明同源生成、专属限定底材展示补齐、新手免门槛符语可穿戴筛选与常规需求徽章修正及品级重复显示清理 (2026-12-13)
+
+### 1. `[P2]` 《双生破界》等符文之语文字配方从 `seq` 同源生成并与底材规则严格对齐
+- **消除文字配方与实际 `seq` / `allowedSubTypes` 的双源偏差**（`src/core-sim/data/runewords.json` / `src/core-sim/data/index.ts`）：
+  - 修正《双生破界》说明为 `3孔头盔/头环：13# Shael + 21# Pul + 26# Vex`（对齐真实序列 `13# + 21# + 26#` 与 `helm / circlet`），移除《构装神机》说明中未支持的盾牌及《星界超频》说明中未支持的头环，并横向校准《百兽盟约》《暮光裁决》《血誓狂歌》《瘟疫》等全部 44 款符文之语的孔数、底材与符文顺序文本。
+  - 新增 `formatRunewordSeqFormula` 与 `syncRunewordDescWithSeq`，在加载 `RUNEWORDS` 时统一从 `rw.seq` 动态生成说明中的符文顺序文本，彻底杜绝两份配方不一致。
+
+### 2. `[P2]` 「限定底材」显示补齐 `allowedBaseIds` 与 `strictBaseIdsOnly` 专属底材规则
+- **与 `matchesRunewordBase()` 判定逻辑 100% 同源**（`src/core-sim/data/index.ts` / `src/ui-shell/controllers/hoverTooltipController.ts` / `src/ui-shell/controllers/hudAndViewsController.ts`）：
+  - 升级 `formatRunewordAllowedBasesLabel()`（及 `formatRunewordBaseIdGroupLabel()`）：当 `strictBaseIdsOnly === true` 时（如《马赛克》《混沌》）明确显示 `仅限刺客拳爪（腕刃/巨鹰爪/符文爪/凤凰裂空战爪）`（子集限定时显示对应指定底材）；非严格限定时（如《瘟疫》）合并 `allowedSubTypes` 与额外允许的专属底材为 `刀剑 / 法球/魔杖 / 刺客拳爪（腕刃/巨鹰爪/符文爪/凤凰裂空战爪）`，并同步接入圣典卡片与圣杯悬停浮窗。
+
+### 3. `[P2]` 「当前等级可穿戴」筛选与等级徽章接入新手免门槛底材/成装判定
+- **有实体按真实需求判定、无实体标注「常规需求等级」**（`src/core-sim/formulas/statsAndPierce.ts` / `src/ui-shell/controllers/codexAndBuildController.ts` / `src/ui-shell/controllers/hoverTooltipController.ts`）：
+  - 新增 `resolveRunewordEquipStatus(rw, clvl, ownedItems)`：当角色持有已制成的该符文之语成装或匹配的对应孔数非魔法底材时，直接调用 `getItemEquipRequirements()` 计算真实穿戴门槛（`Lv.1` 角色持 `ilvl≤5` 2 孔布甲或已制作《隐秘》时实际需求 `Lv.1`，「当前 Lv.1 可穿戴」筛选正常收录并显示绿色 `✓ 当前成装需 Lv.1 (新手免门槛·常规Lv.17)`）。
+  - 当角色尚未持有对应孔数具体底材或成装时，徽章与浮窗统一显示中性 `常规需求 Lv.XX`（`1~13#` 符语附注 `(ilvl≤5新手底材Lv.1)`），不再以红色锁头断言当前角色不可穿戴。
+
+### 4. `[P3]` 清理悬停浮窗与行囊检视面板中重复渲染的符语随机变量品级行
+- **删除两处重复模板行**（`src/ui-shell/controllers/hoverTooltipController.ts` / `src/ui-shell/controllers/hudAndViewsController.ts`）：移除连续重复的 `rwRollQualityPct` 品级显示模板各 1 行，浮窗与检视面板均恢复单行清晰展示。
+
 ## v92 — 圣典百科实时零投入渲染回归、徒手回退阻断后台盾击/终结技泄漏、德鲁伊B近战变形专武严格校验与 TypeScript 类型收窄修复 (2026-12-13)
 
 ### 1. `[P1]` 特有构建百科 `getDualMasteryResonanceProfile` 对接与零投入实时状态校准

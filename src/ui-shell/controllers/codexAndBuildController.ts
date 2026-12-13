@@ -20,7 +20,7 @@ import {
   isRealBlockShieldEquipped, getGrailBonuses, Stage6Runtime, Stage7Runtime, ChronicleRuntime,
   ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
   computeHeroBreakpointLadder, getHeroXpProgressSnapshot, calcBowSpeedScore, calcMartialSpeedScore,
-  getItemEquipRequirements
+  getItemEquipRequirements, resolveRunewordEquipStatus
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -1809,15 +1809,19 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const grail = typeof getGrailBonuses === 'function' ? getGrailBonuses() : { rwRollFloorRatio: 0 };
     const rwFlt = filterStr ? 'all' : (this.codexRwFilter || 'all');
     const allOwnedBases = [...Game.bag, ...Game.stash, ...Object.values(Game.equipped).filter(Boolean)];
+    const eqStatusByRwId = new Map<string, ReturnType<typeof resolveRunewordEquipStatus>>(
+      RUNEWORDS.map(r => [r.id, resolveRunewordEquipStatus(r, clvl, allOwnedBases)])
+    );
 
     const rows = RUNEWORDS.filter(rw => {
       const lvlInfo = calcRunewordEquipLevelInfo(rw);
+      const eqStatus = eqStatusByRwId.get(rw.id) || resolveRunewordEquipStatus(rw, clvl, allOwnedBases);
       const isOrig = isOriginalRuneword(rw);
       if (filterStr) {
-        const hay = `${rw.name} ${rw.desc} lv.${lvlInfo.reqLvl} ${lvlInfo.reqLvl}级 ${isOrig ? '原创' : '经典原版'} ${formatRunewordAllowedBasesLabel(rw)}`.toLowerCase();
+        const hay = `${rw.name} ${rw.desc} lv.${lvlInfo.reqLvl} ${lvlInfo.reqLvl}级 lv.${eqStatus.effectiveReqLvl} ${eqStatus.effectiveReqLvl}级 ${isOrig ? '原创' : '经典原版'} ${formatRunewordAllowedBasesLabel(rw)}`.toLowerCase();
         return hay.includes(filterStr);
       }
-      if (rwFlt === 'usable_now') return clvl >= lvlInfo.reqLvl;
+      if (rwFlt === 'usable_now') return eqStatus.usableNow;
       if (rwFlt === 'classic') return !isOrig;
       if (rwFlt === 'original') return isOrig;
       if (rwFlt === 'craftable') {
@@ -1830,7 +1834,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     const classicCnt = RUNEWORDS.filter(r => !isOriginalRuneword(r)).length;
     const origCnt = RUNEWORDS.filter(r => isOriginalRuneword(r)).length;
-    const usableCnt = RUNEWORDS.filter(r => clvl >= calcRunewordEquipLevelInfo(r).reqLvl).length;
+    const usableCnt = RUNEWORDS.filter(r => (eqStatusByRwId.get(r.id) || resolveRunewordEquipStatus(r, clvl, allOwnedBases)).usableNow).length;
     const floorPct = Math.round(Math.min(0.25, grail.rwRollFloorRatio || 0) * 100);
 
     const filterBarHtml = filterStr ? '' : `
@@ -1864,21 +1868,34 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             const needMap: Record<string, number> = {};
             for (const rid of rw.seq) needMap[rid] = (needMap[rid] || 0) + 1;
             const allRunesOk = Object.entries(needMap).every(([rid, n]) => (Game.drawer.runes[rid] || 0) >= n);
-            const readyBase = allOwnedBases.find(it =>
-              (it.quality === 'normal' || it.quality === 'superior') &&
-              it.sockets === rw.seq.length &&
-              getUsedSocketCount(it) === 0 &&
-              matchesRunewordBase(rw, BASES[it.baseId])
-            );
             const lvlInfo = calcRunewordEquipLevelInfo(rw);
+            const eqStatus = eqStatusByRwId.get(rw.id) || resolveRunewordEquipStatus(rw, clvl, allOwnedBases);
+            const readyBase = eqStatus.bestEmptyReadyBase;
+            const effReadyLvl = eqStatus.bestEmptyReadyReqLvl;
             const isOrig = isOriginalRuneword(rw);
-            const readyBaseReq = readyBase ? getItemEquipRequirements(readyBase).reqLvl : 1;
-            const effReadyLvl = readyBase && (readyBase.ilvl || 1) <= 5 && lvlInfo.starterBaseLv1Eligible
-              ? 1
-              : Math.max(lvlInfo.reqLvl, readyBaseReq);
-            const canWearLvl = clvl >= lvlInfo.reqLvl;
 
-            const lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${canWearLvl ? 'bg-[#102317] border-emerald-600/70 text-emerald-300' : 'bg-[#281316] border-rose-600/70 text-rose-300'}" title="由最高号符文【${lvlInfo.maxRuneName}】决定的最低穿戴等级（若选用精华级高阶底材，底材自身等级更高时取较高者）">${canWearLvl ? `✓ 需 Lv.${lvlInfo.reqLvl}` : `🔒 需 Lv.${lvlInfo.reqLvl} (差${lvlInfo.reqLvl - clvl}级)`}</span>`;
+            let lvlBadge = '';
+            if (eqStatus.hasConcreteItem) {
+              const srcTag = eqStatus.concreteKind === 'crafted' ? '当前成装' : '当前底材';
+              const badgeTxt = eqStatus.usableNow
+                ? (eqStatus.starterExemptApplied
+                    ? `✓ ${srcTag}需 Lv.${eqStatus.effectiveReqLvl} (新手免门槛·常规Lv.${lvlInfo.reqLvl})`
+                    : (eqStatus.effectiveReqLvl > lvlInfo.reqLvl
+                        ? `✓ ${srcTag}需 Lv.${eqStatus.effectiveReqLvl} (常规Lv.${lvlInfo.reqLvl})`
+                        : `✓ 需 Lv.${eqStatus.effectiveReqLvl}`))
+                : `🔒 ${srcTag}需 Lv.${eqStatus.effectiveReqLvl} (差${eqStatus.effectiveReqLvl - clvl}级)`;
+              const badgeTitle = eqStatus.starterExemptApplied
+                ? `已检测到新手免门槛${eqStatus.concreteKind === 'crafted' ? '成装' : '底材'}【${eqStatus.bestConcreteItem?.displayName || ''}】（ilvl≤5 镶 1~13# 实际需 Lv.${eqStatus.effectiveReqLvl}；常规符文需求为 Lv.${lvlInfo.reqLvl}）`
+                : `按当前已持有${eqStatus.concreteKind === 'crafted' ? '成装' : '底材'}【${eqStatus.bestConcreteItem?.displayName || ''}】计算的实际穿戴等级（最高号符文【${lvlInfo.maxRuneName}】常规需求 Lv.${lvlInfo.reqLvl}）`;
+              lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${eqStatus.usableNow ? 'bg-[#102317] border-emerald-600/70 text-emerald-300' : 'bg-[#281316] border-rose-600/70 text-rose-300'}" title="${badgeTitle}">${badgeTxt}</span>`;
+            } else {
+              const genericNote = lvlInfo.starterBaseLv1Eligible && clvl < lvlInfo.reqLvl ? ' (ilvl≤5新手底材Lv.1)' : '';
+              const genericCls = clvl >= lvlInfo.reqLvl
+                ? 'bg-[#102317] border-emerald-600/70 text-emerald-300'
+                : 'bg-[#1f1a12] border-[#6b5531] text-[#e2c893]';
+              const genericTitle = `当前未持有对应孔数底材或成装，此处显示最高号符文【${lvlInfo.maxRuneName}】的常规需求等级 Lv.${lvlInfo.reqLvl}${lvlInfo.starterBaseLv1Eligible ? '（若选用 ilvl≤5 新手底材制作则实际仅需 Lv.1）' : '（实际穿戴等级取决于最终选用底材）'}`;
+              lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${genericCls}" title="${genericTitle}">常规需求 Lv.${lvlInfo.reqLvl}${genericNote}</span>`;
+            }
             const originBadge = `<span class="px-1.5 py-0.5 border text-[10px] ${isOrig ? 'bg-cyan-950/75 border-cyan-500/60 text-cyan-200 font-semibold' : 'bg-[#1d1812] border-[#4b3c28] text-[#d6be93]'}">${isOrig ? '★原创' : '经典'}</span>`;
 
             const statusBadge = (allRunesOk && readyBase)

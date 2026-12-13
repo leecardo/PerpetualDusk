@@ -10,7 +10,8 @@ import {
   BOW_QUIVER_ONLY_BASE_IDS, QUIVER_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec,
-  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement, calcRuneEquipLevelByOrder
+  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement, calcRuneEquipLevelByOrder,
+  calcRunewordEquipLevelInfo, matchesRunewordBase
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
@@ -393,6 +394,92 @@ export function getItemEquipRequirements(item) {
   const reqStr = rawStr > 0 ? Math.max(0, Math.round((rawStr - ethDiscount) * reqMult)) : 0;
   const reqDex = rawDex > 0 ? Math.max(0, Math.round((rawDex - ethDiscount) * reqMult)) : 0;
   return { reqLvl, reqStr, reqDex };
+}
+
+export function resolveRunewordEquipStatus(rwOrId: any, clvlRaw = 85, ownedItemsArg?: any[]): {
+  genericReqLvl: number;
+  effectiveReqLvl: number;
+  hasConcreteItem: boolean;
+  concreteKind: 'crafted' | 'base' | 'none';
+  bestConcreteItem: any | null;
+  bestEmptyReadyBase: any | null;
+  bestEmptyReadyReqLvl: number;
+  starterExemptApplied: boolean;
+  starterBaseLv1Eligible: boolean;
+  usableNow: boolean;
+} {
+  const rw = typeof rwOrId === 'string' ? RUNEWORDS.find((r: any) => r.id === rwOrId) : rwOrId;
+  const clvl = Math.max(1, Math.floor(Number(clvlRaw) || 1));
+  const lvlInfo = calcRunewordEquipLevelInfo(rw);
+  const seq: string[] = Array.isArray(rw?.seq) ? rw.seq : [];
+  const ownedItems = Array.isArray(ownedItemsArg)
+    ? ownedItemsArg
+    : [
+        ...(Array.isArray(Game.bag) ? Game.bag : []),
+        ...(Array.isArray(Game.stash) ? Game.stash : []),
+        ...Object.values(Game.equipped || {}).filter(Boolean),
+      ];
+
+  let bestConcrete: { item: any; reqLvl: number; kind: 'crafted' | 'base' } | null = null;
+  let bestEmptyBase: { item: any; reqLvl: number } | null = null;
+
+  for (const it of ownedItems) {
+    if (!it) continue;
+    if (rw && it.activeRunewordId === rw.id) {
+      const actualLvl = getItemEquipRequirements(it).reqLvl;
+      if (!bestConcrete || actualLvl < bestConcrete.reqLvl || (actualLvl === bestConcrete.reqLvl && bestConcrete.kind !== 'crafted')) {
+        bestConcrete = { item: it, reqLvl: actualLvl, kind: 'crafted' };
+      }
+      continue;
+    }
+    if (!rw || it.activeRunewordId) continue;
+    if (it.quality !== 'normal' && it.quality !== 'superior') continue;
+    if (it.sockets !== seq.length || seq.length === 0) continue;
+    if (!matchesRunewordBase(rw, BASES[it.baseId])) continue;
+    const jCnt = Array.isArray(it.socketedJewels) ? it.socketedJewels.length : 0;
+    if (jCnt > 0) continue;
+    const sr: string[] = Array.isArray(it.socketedRunes) ? it.socketedRunes : [];
+    if (sr.length >= seq.length) continue;
+    if (!sr.every((rid, idx) => rid === seq[idx])) continue;
+
+    const projectedLvl = getItemEquipRequirements({ ...it, socketedRunes: [...seq] }).reqLvl;
+    if (!bestConcrete || projectedLvl < bestConcrete.reqLvl) {
+      bestConcrete = { item: it, reqLvl: projectedLvl, kind: 'base' };
+    }
+    if (sr.length === 0) {
+      if (!bestEmptyBase || projectedLvl < bestEmptyBase.reqLvl) {
+        bestEmptyBase = { item: it, reqLvl: projectedLvl };
+      }
+    }
+  }
+
+  if (bestConcrete) {
+    return {
+      genericReqLvl: lvlInfo.reqLvl,
+      effectiveReqLvl: bestConcrete.reqLvl,
+      hasConcreteItem: true,
+      concreteKind: bestConcrete.kind,
+      bestConcreteItem: bestConcrete.item,
+      bestEmptyReadyBase: bestEmptyBase ? bestEmptyBase.item : null,
+      bestEmptyReadyReqLvl: bestEmptyBase ? bestEmptyBase.reqLvl : bestConcrete.reqLvl,
+      starterExemptApplied: bestConcrete.reqLvl < lvlInfo.reqLvl,
+      starterBaseLv1Eligible: lvlInfo.starterBaseLv1Eligible,
+      usableNow: clvl >= bestConcrete.reqLvl,
+    };
+  }
+
+  return {
+    genericReqLvl: lvlInfo.reqLvl,
+    effectiveReqLvl: lvlInfo.reqLvl,
+    hasConcreteItem: false,
+    concreteKind: 'none',
+    bestConcreteItem: null,
+    bestEmptyReadyBase: null,
+    bestEmptyReadyReqLvl: lvlInfo.reqLvl,
+    starterExemptApplied: false,
+    starterBaseLv1Eligible: lvlInfo.starterBaseLv1Eligible,
+    usableNow: clvl >= lvlInfo.reqLvl,
+  };
 }
 
 

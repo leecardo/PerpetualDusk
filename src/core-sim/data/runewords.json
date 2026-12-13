@@ -489,7 +489,7 @@
   {
     "id": "rw_fortitude",
     "name": "刚毅 (Fortitude · 300%ED寒冰装甲神甲)",
-    "desc": "4孔胸甲/米山重甲/长柄：1# El + 12# Sol + 14# Dol + 28# Lo",
+    "desc": "4孔胸甲/米山重甲/长柄/刀剑：1# El + 12# Sol + 14# Dol + 28# Lo",
     "allowedSubTypes": [
       "body_armor",
       "merc_armor",
@@ -655,7 +655,7 @@
   {
     "id": "rw_pack_pact",
     "name": "百兽盟约 (Pact of the Pack · 原创召唤圣典)",
-    "desc": "3孔副手图腾/盾牌：13# Shael + 22# Um + 24# Ist (+2全技/+85~110%兽群统御/+24~32%全抗/+35~50%MF)",
+    "desc": "3孔魂匣图腾/法球魔杖：21# Pul + 22# Um + 24# Ist (+2全技/+85~110%兽群统御/+24~32%全抗/+35~50%MF)",
     "allowedSubTypes": [
       "totem",
       "orb"
@@ -691,7 +691,7 @@
   {
     "id": "rw_perpetual_dusk",
     "name": "暮光裁决 (Perpetual Dusk · 编年史原创神兵)",
-    "desc": "4孔刀剑/长柄/弓弩：21# Pul + 23# Mal + 28# Lo + 11# Amn (+2全技/+270~315%ED/+28~36%双职基石谐振/+20~26%致命)",
+    "desc": "4孔刀剑/弓弩/长柄/胸甲：26# Vex + 28# Lo + 23# Mal + 12# Sol (+2全技/+270~315%ED/+28~36%双职基石谐振/+20~26%致命)",
     "allowedSubTypes": [
       "sword",
       "bow",
@@ -785,7 +785,7 @@
   {
     "id": "rw_plague",
     "name": "瘟疫 (Plague · 净化降抗秘刃)",
-    "desc": "3孔刀剑/拳爪/匕首：32# Cham + 13# Shael + 22# Um (+1~2全技/-20~25%敌抗/+20~28%撕裂/净化降抗灵气)",
+    "desc": "3孔刀剑/法球魔杖/刺客拳爪：32# Cham + 13# Shael + 22# Um (+1~2全技/-20~25%敌抗/+20~28%撕裂/净化降抗灵气)",
     "allowedBaseIds": [
       "wrist_blade",
       "greater_talons",
@@ -832,7 +832,7 @@
   {
     "id": "rw_astral_overclock",
     "name": "星界超频 (Astral Overclock · 秘术星盘原创符语)",
-    "desc": "3孔法球/头环/副手星盘：18# Ko + 22# Um + 24# Ist (+2全技/+25~34%FCR/+28~36%奥术超频/+20~28%全抗/+30~45%MF)",
+    "desc": "3孔法球魔杖/盾牌/魂匣星盘：18# Ko + 22# Um + 24# Ist (+2全技/+25~34%FCR/+28~36%奥术超频/+20~28%全抗/+30~45%MF)",
     "allowedSubTypes": [
       "totem",
       "shield",
@@ -874,7 +874,7 @@
   {
     "id": "rw_blood_oath",
     "name": "血誓狂歌 (Blood Oath · 苦修/变形原创符语)",
-    "desc": "4孔近战武器/拳爪：13# Shael + 11# Amn + 23# Mal + 28# Lo (+34~42%IAS/+270~315%ED/+35~45%沸血狂怒/+8~12%吸血)",
+    "desc": "4孔刀剑/钉锤连枷：13# Shael + 23# Mal + 28# Lo + 11# Amn (+34~42%IAS/+270~315%ED/+35~45%沸血狂怒/+8~12%吸血)",
     "allowedSubTypes": [
       "sword",
       "mace"
@@ -921,7 +921,7 @@
   {
     "id": "rw_artificer",
     "name": "构装神机 (Artificer · 构装/哨卫/兽群原创符语)",
-    "desc": "3孔胸甲/盾牌/图腾：21# Pul + 22# Um + 27# Ohm (+2全技/+55~72%构装兽群/+30~38%哨卫共鸣/+20~28%全抗/+11~15%物免)",
+    "desc": "3孔胸甲/魂匣图腾：21# Pul + 22# Um + 27# Ohm (+2全技/+55~72%构装兽群/+30~38%哨卫共鸣/+20~28%全抗/+11~15%物免)",
     "allowedSubTypes": [
       "totem",
       "body_armor"
@@ -962,7 +962,7 @@
   {
     "id": "rw_duality",
     "name": "双生破界 (Duality · 65/35双专精原创符语)",
-    "desc": "3孔头环/胸甲/副手：18# Ko + 21# Pul + 26# Vex (+2全技/+30~38%双职基石谐振/+28~36%跨界冷却/+18~24%全抗)",
+    "desc": "3孔头盔/头环：13# Shael + 21# Pul + 26# Vex (+2全技/+30~38%双职基石谐振/+28~36%跨界冷却/+18~24%全抗)",
     "allowedSubTypes": [
       "helm",
       "circlet"
@@ -1521,7 +1521,7 @@
   {
     "id": "rw_radiance",
     "name": "光辉 (Radiance · 冥思能量法冠)",
-    "desc": "3孔头盔：4# Nef + 12# Sol + 6# Ith (+35精力/+15体力/+45法力/+10%物理减伤)",
+    "desc": "3孔头盔/头环/随从头：4# Nef + 12# Sol + 6# Ith (+35精力/+15体力/+45法力/+10%物理减伤)",
     "allowedSubTypes": [
       "helm",
       "circlet",
@@ -1563,7 +1563,7 @@
   {
     "id": "rw_lionheart",
     "name": "狮心 (Lionheart · 噩梦三维神甲)",
-    "desc": "3孔胸甲：15# Hel + 17# Lum + 19# Fal (+75~90%ED/+25力量/+15敏捷/+20体力/+24~32%全抗/+45~60生命)",
+    "desc": "3孔胸甲/随从重甲：15# Hel + 17# Lum + 19# Fal (+75~90%ED/+25力量/+15敏捷/+20体力/+24~32%全抗/+45~60生命)",
     "allowedSubTypes": [
       "body_armor",
       "merc_armor"
@@ -1609,7 +1609,7 @@
   {
     "id": "rw_wealth",
     "name": "财富 (Wealth · 赫拉迪姆打宝金甲)",
-    "desc": "3孔胸甲：20# Lem + 18# Ko + 3# Tir (+85~115%寻魔率MF/+10敏捷/+20~30%法力再生)",
+    "desc": "3孔胸甲/随从重甲：20# Lem + 18# Ko + 3# Tir (+85~115%寻魔率MF/+10敏捷/+20~30%法力再生)",
     "allowedSubTypes": [
       "body_armor",
       "merc_armor"
@@ -1640,7 +1640,7 @@
   {
     "id": "rw_kingslayer",
     "name": "弑君者 (Kingslayer · 红门压碎撕裂专武)",
-    "desc": "4孔刀剑/锤杖：23# Mal + 22# Um + 25# Gul + 19# Fal (+30%攻速/+230~270%ED/+33%压碎CB/+40~52%撕裂OW)",
+    "desc": "4孔刀剑/锤杖/长柄：23# Mal + 22# Um + 25# Gul + 19# Fal (+30%攻速/+230~270%ED/+33%压碎CB/+40~52%撕裂OW)",
     "allowedSubTypes": [
       "sword",
       "mace",
@@ -1683,7 +1683,7 @@
   {
     "id": "rw_primal_tempest",
     "name": "原初雷怒 (Primal Tempest · 双手原初打击神兵)",
-    "desc": "4孔双手重武/锤杖/刀剑：13# Shael + 22# Um + 28# Lo + 9# Ort (双手100%引爆原初雷霆链/+30~38%攻速/+280~335%ED/-16~22%敌电抗/+145~190生命)",
+    "desc": "4孔双手重武/锤杖/刀剑/长柄：13# Shael + 22# Um + 28# Lo + 9# Ort (双手100%引爆原初雷霆链/+30~38%攻速/+280~335%ED/-16~22%敌电抗/+145~190生命)",
     "allowedSubTypes": [
       "mace",
       "sword",

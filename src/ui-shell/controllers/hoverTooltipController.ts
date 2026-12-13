@@ -8,14 +8,15 @@
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, MASTERY_DEFS, formatStatLine, formatStatRangeLine,
-  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword
+  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword,
+  matchesRunewordBase, formatRunewordAllowedBasesLabel
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
   checkCanEquipToTarget, isItemIndestructible, getUsedSocketCount,
   formatAllowedClassesLabel, getItemAllowedClasses, findItemAnywhere,
   getAllOwnedItems, getActiveDoctrineCode, Stage6Runtime, ChronicleRuntime,
-  resolveRunewordModifierRange
+  resolveRunewordModifierRange, resolveRunewordEquipStatus
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { qualityCssClass, renderSetInspectorBlock } from './hudAndViewsController';
@@ -284,19 +285,24 @@ function buildGrailTooltipHtml(tipKey: string): string {
     if (!rw) return '';
     const collected = Boolean(Game.grail && Game.grail.runewords && Game.grail.runewords.has(rw.id));
     const seq: string[] = Array.isArray(rw.seq) ? rw.seq : [];
-    const allowedSubTypes: string[] = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
-    const sampleBase = Object.values(BASES).find((b: any) => b && allowedSubTypes.includes(b.subType) && (b.maxSoc || 0) >= seq.length)
-      || Object.values(BASES).find((b: any) => b && allowedSubTypes.includes(b.subType));
+    const sampleBase = Object.values(BASES).find((b: any) => b && matchesRunewordBase(rw, b) && (b.maxSoc || 0) >= seq.length)
+      || Object.values(BASES).find((b: any) => b && matchesRunewordBase(rw, b));
     const iconUri = typeof StageBridge !== 'undefined'
       ? StageBridge.getRelicIconUri(sampleBase ? { baseId: (sampleBase as any).id } : null, (sampleBase as any)?.slot || 'weapon')
       : '';
-    const allowedText = allowedSubTypes.map(st => SUBTYPE_LABELS[st] || st).join(' / ') || '对应孔数非魔法底材';
+    const allowedText = formatRunewordAllowedBasesLabel(rw);
     const rwLvlInfo = calcRunewordEquipLevelInfo(rw);
     const isOrigRw = isOriginalRuneword(rw);
-    const slHeroLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+    const slHeroLvl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)))
       ? (ChronicleRuntime.getActiveSlot()?.level || 1)
       : 85;
-    const lvlOkNow = slHeroLvl >= rwLvlInfo.reqLvl;
+    const rwEqStatus = resolveRunewordEquipStatus(rw, slHeroLvl);
+    const rwLvlLineCls = rwEqStatus.hasConcreteItem
+      ? (rwEqStatus.usableNow ? 'text-emerald-300' : 'text-rose-300 font-semibold')
+      : (slHeroLvl >= rwLvlInfo.reqLvl ? 'text-emerald-300' : 'text-amber-200/90');
+    const rwLvlLineText = rwEqStatus.hasConcreteItem
+      ? `实际需求 Lv.${rwEqStatus.effectiveReqLvl}${rwEqStatus.starterExemptApplied ? ` (新手免门槛·常规Lv.${rwLvlInfo.reqLvl})` : ''} ${rwEqStatus.usableNow ? `(当前Lv.${slHeroLvl}可穿)` : `(当前Lv.${slHeroLvl}差${rwEqStatus.effectiveReqLvl - slHeroLvl}级)`}`
+      : `常规需求等级 Lv.${rwLvlInfo.reqLvl}${rwLvlInfo.starterBaseLv1Eligible && slHeroLvl < rwLvlInfo.reqLvl ? ' (ilvl≤5新手底材Lv.1)' : ''}`;
     const runeChips = seq.map(rid => {
       const rObj = RUNE_MAP[rid];
       const have = (Game.drawer && Game.drawer.runes && Game.drawer.runes[rid]) || 0;
@@ -310,7 +316,7 @@ function buildGrailTooltipHtml(tipKey: string): string {
         ${renderIconBadge(iconUri, 'border-orange-500/80 shadow-[0_0_12px_rgba(249,115,22,0.25)]')}
         <div class="min-w-0 flex-1">
           <div class="gothic-title text-sm font-bold q-crafted">${escapeHtml(rw.name)} <span class="text-[10px] font-sans px-1 py-0.2 border ${isOrigRw ? 'border-cyan-500/70 bg-cyan-950/70 text-cyan-200' : 'border-amber-600/60 bg-amber-950/70 text-amber-200'}">${isOrigRw ? '★庇护所原创' : '经典符语'}</span></div>
-          <div class="text-[10px] mono-num ${lvlOkNow ? 'text-emerald-300' : 'text-rose-300 font-semibold'}">${seq.length} 孔符文之语 · 需求等级 Lv.${rwLvlInfo.reqLvl} ${lvlOkNow ? `(当前Lv.${slHeroLvl}可穿)` : `(当前Lv.${slHeroLvl}未达标)`}${rwLvlInfo.hasHelAttrDiscount ? ' · 含15#力敏需求-20%' : ''}</div>
+          <div class="text-[10px] mono-num ${rwLvlLineCls}">${seq.length} 孔符文之语 · ${rwLvlLineText}${rwLvlInfo.hasHelAttrDiscount ? ' · 含15#力敏需求-20%' : ''}</div>
           <div class="text-[10px] ${collected ? 'text-emerald-300' : 'text-stone-500'}">${collected ? '★ 圣杯图鉴已唤醒' : '🔒 圣杯图鉴待唤醒'} · ${rwLvlInfo.variableModCount}项随机变量</div>
         </div>
       </div>
@@ -624,7 +630,6 @@ function buildOwnedItemTooltipHtml(itemUid: string): string {
       <div class="text-[11px] font-semibold ${statOk ? 'text-stone-300' : 'text-red-400'}">${statOk ? '' : '⚠ 未达门槛 · '}${escapeHtml(reqParts.join(' · '))}</div>
       ${item.ethereal ? `<div class="${item.ethBroken ? 'text-red-400 font-bold' : 'q-eth'} text-[11px]">无形的 (白字×1.5 · ${isItemIndestructible(item) ? '★永不磨损' : `耐久 ${item.ethDur ?? 36}/${item.ethMaxDur || 36}`})</div>` : ''}
       ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成吞噬融合)' : '(可吞噬同部位黄/橙装)'}</div>` : ''}
-      ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★全部满变' : ''}</span></div>` : ''}
       ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★全部满变' : ''}</span></div>` : ''}
       ${item.forgingPotential !== undefined ? `<div class="text-amber-300 text-[11px]">锻造潜能: ${item.forgingPotential} FP</div>` : ''}
     </div>
