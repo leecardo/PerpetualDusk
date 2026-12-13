@@ -260,7 +260,9 @@ export function auditSecondaryDoctrineBudgetV2(
   });
 
   // Check 18-pt manifestation for forbidden economic MF stats as well
+  let bonusBp = 0;
   for (const bonus of spec.manifestation.passiveBonusesAt18) {
+    bonusBp += bonus.value * V2_STAT_MINT_TABLE[bonus.stat].bpPerUnit;
     if (V2_STAT_MINT_TABLE[bonus.stat]?.isEconomicStat) {
       economicBpTotal += bonus.value * V2_STAT_MINT_TABLE[bonus.stat].bpPerUnit;
     }
@@ -277,11 +279,16 @@ export function auditSecondaryDoctrineBudgetV2(
   const costs = spec.passiveNodes.map(node =>
     Array.from({ length: 13 }, (_, rank) => calcSecondaryNodeBpAtRank(node, rank).combatBp)
   );
+  // Neutral equipment, equal weight for boss and pack. Keystone allowance remains manual.
+  const mf = spec.manifestation, cs = spec.crossSkill;
+  const pulseDps = mf.basePulsePower * 25 / Math.max(10, mf.tickPeriod) * (1 + mf.targetCap) / 2;
+  const manifestationBp = bonusBp + pulseDps * 0.04;
+  if (!(manifestationBp >= 10 && manifestationBp <= 40)) violations.push(`Manifestation BP ${manifestationBp} outside [10,40]`);
   function estimate(ranks: SecondaryRanksV2): AllocationEstimate {
     const [a, b, c, cross] = ranks;
-    // Experimental linear extrapolation from the only priced cross-skill rank.
-    const bp = costs[0][a] + costs[1][b] + costs[2][c] + cross * spec.crossSkill.baselineBpAt3Pts / 3
-      + 20 + spec.manifestation.budgetBp;
+    // At 24 points the cross skill is active even at rank zero (+1 awakened, +2 manifested).
+    const crossDps = (cs.basePowerAtLv1 + (cross + 3) * cs.powerPerEffRank) * 25 / Math.max(28, cs.baseCooldownTicks);
+    const bp = costs[0][a] + costs[1][b] + costs[2][c] + crossDps * 0.08 + 20 + manifestationBp;
     return { ranks, estimatedBp: Number(bp.toFixed(2)) };
   }
   const standard24 = estimate([...STANDARD_SECONDARY_RANKS]);
@@ -298,7 +305,9 @@ export function auditSecondaryDoctrineBudgetV2(
       }
     }
   }
-  if (!Number.isFinite(standard24.estimatedBp)) violations.push('Invalid BP data');
+  if (!(standard24.estimatedBp >= 85 && standard24.estimatedBp <= 115 && min24.estimatedBp >= 70 && max24.estimatedBp <= 125)) {
+    violations.push('Expected standard BP in [85,115] and every allocation in [70,125]');
+  }
   return {
     masteryId,
     doctrineCode: spec.code,

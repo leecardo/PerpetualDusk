@@ -22,6 +22,7 @@ import {
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
 import {
   ALL_ELEMENTS_V2,
+  isLowLifeV2,
   calcKeystoneSynergyAuxMultiplier,
   calcSubMasteryMoreMultiplier,
   composeConvertedElementWeights,
@@ -68,6 +69,22 @@ export function stepSingleTick() {
 
   const heroStats = getHeroAggregatedStats();
   const mercStats = getMercAggregatedStats();
+  const bo = c.oskillBoSnapshot;
+  if (bo && c.tick === bo.startsAt) {
+    if (c.hero.hp > 0 && heroStats.maxHp > c.hero.maxHp) {
+      c.hero.hp = Math.round(c.hero.hp * heroStats.maxHp / Math.max(1, c.hero.maxHp));
+    }
+    if (heroStats.maxMana > c.hero.maxMana) {
+      c.hero.mana = Math.round(c.hero.mana * heroStats.maxMana / Math.max(1, c.hero.maxMana));
+    }
+    c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, bo.ward);
+    StageBridge.pops.push({ text: `📣CTA战吼(Lv.${bo.level})!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#fbbf24', ttl: 24 });
+  }
+  if (bo && (c.tick === bo.startsAt || c.tick >= bo.expiresAt)) {
+    c.merc.maxHp = mercStats.maxHp;
+    c.merc.hp = Math.min(c.merc.hp, c.merc.maxHp);
+    if (c.tick >= bo.expiresAt) c.oskillBoSnapshot = null;
+  }
   c.hero.maxHp = heroStats.maxHp;
   c.hero.maxMana = heroStats.maxMana;
   if (c.hero.hp > c.hero.maxHp) c.hero.hp = c.hero.maxHp;
@@ -1514,7 +1531,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const critChance = hasElemOverload ? 0 : Math.min(85, (heroStats.crit_deadly_pct || 0) + markCritAdd);
   const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
   const critRollMult = (!hasElemOverload && isCritRoll) ? (heroStats.dex_136_unlocked ? 1.65 : 1.50) : 1.0;
-  const critMult = elemOverloadMult * critRollMult;
+  const critMult = critRollMult;
   const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
   const mult = Number.isFinite(rawTotalMult) ? Math.max(0.1, Math.min(480, rawTotalMult)) : 1.0;
 
@@ -1533,6 +1550,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const secDocSpecV2 = getSecondaryDoctrineV2(secKeyLiveV2, secDocCodeV2);
   const priDocSpecV2 = getPrimaryDoctrineV2(mKey, docCode);
   const v2SlotSkillSpec = kind === 'chain_light' ? priDocSpecV2.slots.aoe : priDocSpecV2.slots.single;
+  const lowLifeInc = v2SlotSkillSpec.tags.includes('Melee') && isLowLifeV2(c.hero.hp / Math.max(1, c.hero.maxHp))
+    ? Math.max(0, heroStats.inc_melee_lowlife_pct || 0) : 0;
   const activeKeystoneV2 = resolveKeystoneForTagsV2(
     mKey,
     secKeyLiveV2,
@@ -1568,8 +1587,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (!(w > 0)) continue;
       const riEl = el === baseElemKey ? primaryRi : calcEnemyEffectiveLightRes(enemyObj, heroStats, mercStats, el);
       if (riEl.immune) continue;
-      const elemIncMult = incByEl ? (1 + Math.max(0, incByEl[el] || 0) / 360) : 1.0;
-      const partRaw = preResRaw * w * elemIncMult;
+      const elemIncMult = 1 + (Math.max(0, incByEl?.[el] || 0) + lowLifeInc) / 360;
+      const partRaw = preResRaw * w * elemIncMult * getElemOverloadMultFor(el !== 'phys');
       const partDmg = Math.max(1, Math.floor(partRaw * (1 - riEl.res / 100)));
       totalDmg += partDmg;
       anyHit = true;

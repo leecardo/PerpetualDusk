@@ -251,8 +251,8 @@ export function renderBattleDynamic() {
         const shortN = mountedOskTac.spec.name.split(' ')[0];
         let stateSuffix = mountedOskTac.requiresWeaponSwapCast ? '·切4F' : '';
         let activeGlow = false;
-        if (oid === 'oskill_battle_orders' && (c.oskillBoBuffTicks || 0) > 0) {
-          stateSuffix = `·${Math.ceil(c.oskillBoBuffTicks / 25)}s`;
+        if (oid === 'oskill_battle_orders' && heroStats.battle_orders_pct > 0) {
+          stateSuffix = `·${Math.ceil((c.oskillBoSnapshot.expiresAt - c.tick) / 25)}s`;
           activeGlow = true;
         } else if (oid === 'oskill_inquisitor_seal' && (c.inquisitorSealTicks || 0) > 0) {
           stateSuffix = `·阵${Math.ceil(c.inquisitorSealTicks / 25)}s`;
@@ -1783,7 +1783,9 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
   const avail: Array<any> = Array.isArray(heroStats?.available_oskills_v2) ? heroStats.available_oskills_v2 : [];
   const mounted = heroStats?.mounted_oskill_v2 || null;
   const c = Game.combat;
-  if (avail.length === 0) {
+  const savedOskId = sl?.charBuildV2?.mountedOskillId || sl?.charBuild?.mountedOskillId || null;
+  const staleMount = Boolean(savedOskId && !mounted);
+  if (avail.length === 0 && !staleMount) {
     return `
       <div class="flex flex-wrap items-center justify-between gap-1.5">
         <span class="font-bold text-amber-200/90">★ 第 5 主动技能槽 (装备赋予 oskill 跨职槽 · 快捷键 [9])</span>
@@ -1792,8 +1794,6 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
       <div class="text-[11px] text-[#9e907d]">穿戴《战争召唤》(副手切手4帧战吼)、《谜团》(相位传送)、《百兽盟约/古树魂匣》(古树巨熊)、《娜吉秘杖》(69发聚气传送)、《混沌》(魔影旋风) 或《塔格奥4件》(冥河陨石) 后手动选择挂载，接入 25fps Gambit 调度。</div>
     `;
   }
-  const savedOskId = sl?.charBuildV2?.mountedOskillId || sl?.charBuild?.mountedOskillId || null;
-  const staleMount = Boolean(savedOskId && !mounted);
   const pillsHtml = avail.map(m => {
     const isSelected = mounted && mounted.oskillId === m.oskillId && mounted.sourceItemId === m.sourceItemId;
     const softCapped = m.sameClassCappedBaseLevel < m.rawGrantedLevel;
@@ -1828,8 +1828,8 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
     : '所有检出 oskill 均处于未满足激活条件状态（详见上方拦截原因）';
   if (mounted) {
     const activeNotes: string[] = [];
-    if (mounted.oskillId === 'oskill_battle_orders' && c && (c.oskillBoBuffTicks || 0) > 0) {
-      activeNotes.push(`战斗体制生效中 (${Math.ceil(c.oskillBoBuffTicks / 25)}s)`);
+    if (mounted.oskillId === 'oskill_battle_orders' && heroStats.battle_orders_pct > 0) {
+      activeNotes.push(`战斗体制生效中 (${Math.ceil((c.oskillBoSnapshot.expiresAt - c.tick) / 25)}s)`);
     }
     if (mounted.oskillId === 'oskill_ancient_grizzly' && c && c.oskillGrizzlyAlive) {
       activeNotes.push('古树巨熊驻场协战中');

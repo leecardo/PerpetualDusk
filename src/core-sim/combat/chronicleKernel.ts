@@ -746,8 +746,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.gravityWardTicks = 0;
       c.inquisitorSealTicks = 0;
       c.oskillStateV2 = null;
-      c.oskillBoBuffTicks = 0;
-      c.oskillBoSnapshotLvl = 0;
+      c.oskillBoSnapshot = null;
       c.oskillBlinkDangerLockUntil = 0;
       c.oskillGrizzlyAlive = false;
       c.oskillActionReadyAt = 0;
@@ -1273,26 +1272,22 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             }
           }
         }
+        const dealMixedHit = (enemy, parts: Record<string, number>) => {
+          let total = 0;
+          for (const [elem, raw] of Object.entries(parts)) {
+            const hit = calcSkillMitigatedDamage(enemy, raw, heroStats, mercStats, elem);
+            if (!hit.immune) total += hit.dmg;
+          }
+          if (total > 0) damageEnemy(enemy, total, heroStats);
+        };
         const oid = mountedOskillLive.oskillId;
         if (oid === 'oskill_battle_orders') {
-          const prevMaxHp = Math.max(1, c.hero.maxHp || heroStats.maxHp || 1);
-          const prevMaxMana = Math.max(1, c.hero.maxMana || heroStats.maxMana || 1);
-          c.oskillBoSnapshotLvl = mountedOskillLive.effectiveSkillLevel;
-          c.oskillBoBuffTicks = 120 * 25;
-          const postBoSt = getHeroAggregatedStats();
-          c.hero.maxHp = postBoSt.maxHp;
-          c.hero.maxMana = postBoSt.maxMana;
-          if (postBoSt.maxHp > prevMaxHp && c.hero.hp > 0) {
-            c.hero.hp = Math.min(postBoSt.maxHp, Math.round(c.hero.hp * (postBoSt.maxHp / prevMaxHp)));
-          }
-          if (postBoSt.maxMana > prevMaxMana) {
-            c.hero.mana = Math.min(postBoSt.maxMana, Math.round(c.hero.mana * (postBoSt.maxMana / prevMaxMana)));
-          }
-          const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
-          c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
-          if (typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: `📣副手CTA战吼(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#fbbf24', ttl: 24 });
-          }
+          c.oskillBoSnapshot = {
+            level: mountedOskillLive.effectiveSkillLevel,
+            startsAt: c.oskillActionReadyAt,
+            expiresAt: c.oskillActionReadyAt + spec.durationTicks,
+            ward: Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale),
+          };
         } else if (oid === 'oskill_inquisitor_seal') {
           c.inquisitorSealTicks = 10 * 25;
         } else if (oid === 'oskill_ancient_grizzly') {
@@ -1323,8 +1318,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           const metFire = Math.max(1, Math.round(metTotalRaw * 0.75));
           const metMagic = Math.max(1, Math.round(metTotalRaw * 0.25));
           for (const em of aliveEnemies.slice(0, 5)) {
-            dealKernelMitigated(em, metFire, 'fire');
-            dealKernelMitigated(em, metMagic, 'magic');
+            dealMixedHit(em, { fire: metFire, magic: metMagic });
           }
           if (typeof StageBridge !== 'undefined') {
             StageBridge.pops.push({ text: '☄️冥河陨火天降!', x: 7.5, lane: 1, color: '#f97316', ttl: 24 });
@@ -1347,9 +1341,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           const wwMagic = Math.max(1, Math.round(wwTotalRaw * 0.25));
           const wwCold = Math.max(1, Math.round(wwTotalRaw * 0.20));
           for (const em of aliveEnemies.slice(0, 4)) {
-            dealKernelMitigated(em, wwPhys, 'phys');
-            dealKernelMitigated(em, wwMagic, 'magic');
-            dealKernelMitigated(em, wwCold, 'cold');
+            dealMixedHit(em, { phys: wwPhys, magic: wwMagic, cold: wwCold });
           }
         }
       }
@@ -1555,7 +1547,6 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
     if ((Game.combat.shadowFadeTicks || 0) > 0) Game.combat.shadowFadeTicks -= 1;
     if ((Game.combat.feralRageTicks || 0) > 0) Game.combat.feralRageTicks -= 1;
-    if ((Game.combat.oskillBoBuffTicks || 0) > 0) Game.combat.oskillBoBuffTicks -= 1;
     const activeDocNow = getActiveDoctrineCode();
     const curHeroActSkill = Game.combat.hero.skillKind || 'light_bolt';
     const isHeroUnarmedNow = curHeroActSkill === 'unarmed_strike';

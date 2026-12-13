@@ -219,7 +219,12 @@ const CB_TIER_DIVISOR: Record<EnemyTierV2, number> = {
   uber: 36,
 };
 
+export function isLowLifeV2(hpRatio = 1): boolean {
+  return hpRatio > 0 && hpRatio <= 0.35;
+}
+
 export interface FourBucketEvalInputV2 {
+  heroHpRatio?: number;
   skill: SkillSpecV2;
   effectiveSlvl: number;
   primaryAttribute: 'str' | 'dex' | 'ene';
@@ -347,7 +352,7 @@ export function resolveFourBucketSkillHitV2(input: FourBucketEvalInputV2): FourB
   if (skill.tags.includes('Minion') || skill.tags.includes('Construct')) {
     tagIncPct += Math.max(0, stats.inc_minion_construct_pct || 0);
   }
-  if (skill.tags.includes('Melee')) {
+  if (skill.tags.includes('Melee') && isLowLifeV2(input.heroHpRatio)) {
     tagIncPct += Math.max(0, stats.inc_melee_lowlife_pct || 0);
   }
   if (skill.tags.includes('Corpse')) {

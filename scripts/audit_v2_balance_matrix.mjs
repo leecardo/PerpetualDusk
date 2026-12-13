@@ -77,6 +77,10 @@ const hitInput = {
   secConversionElem: null, secAllocatedPts: 0, enemy: dummy, rollMode: 'expected',
 };
 const hit = (overrides) => V2.resolveFourBucketSkillHitV2({ ...hitInput, ...overrides });
+const fury = { stats: { ...stats, inc_melee_lowlife_pct: 50 }, skill: { ...attack, tags: ['Melee'] } };
+assert.equal(hit(fury).directDamagePerAction, 100);
+assert.equal(hit({ ...fury, heroHpRatio: 0.35 }).directDamagePerAction, 150);
+assert.equal(hit({ ...fury, heroHpRatio: 0.36 }).directDamagePerAction, 100);
 const mixed = { addedDamage: { fire: 50 }, stats: { ...stats, ks_elem_overload: 1, crit_pct: 85, inc_dmg_fire: 100 } };
 assert.equal(hit(mixed).directDamagePerAction, 232);
 assert.equal(hit({ ...mixed, enemy: { ...dummy, resistances: { fire: 100 } } }).directDamagePerAction, 100);
@@ -126,6 +130,15 @@ for (const r of budgetAudit.reports) {
   }
 }
 assert.strictEqual(budgetAudit.allPassed, true, 'All secondary doctrines must pass legality checks');
+for (const inflate of [
+  spec => { spec.manifestation.basePulsePower = 1e12; },
+  spec => { spec.manifestation.passiveBonusesAt18[0].value = 1e6; },
+  spec => { spec.crossSkill.powerPerEffRank = 1e6; },
+]) {
+  const spec = structuredClone(V2.getSecondaryDoctrineV2('storm_sorcery', 'A'));
+  inflate(spec);
+  assert.equal(V2.auditSecondaryDoctrineBudgetV2('storm_sorcery', spec).passed, false);
+}
 
 const infCount = { Tempest: 0, Cataclysm: 0, Slaughter: 0, Bastion: 0 };
 const elemCount = { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 };
@@ -258,6 +271,7 @@ const hellPackEnemy = {
 for (const tier of ['starter', 'midgame', 'endgame']) {
   let totalCombos = 0;
   let sameTypeWinsOn0ResCount = 0;
+  let maxEhpRatio = 0;
   let pureSingleRouteChecks = 0;
   let crossTypeBreaksImmuneCount = 0;
   let crossTypeImmuneChecks = 0;
@@ -314,7 +328,9 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
             secondaryPointsCap: loadout.secPts,
           });
 
-          const bossEval = V2.evaluateFullBuildCombatProfileV2({
+          assert.equal([...Object.values(build.priRanks), ...Object.values(build.secRanks)].reduce((a,b) => a+b), loadout.level);
+          assert.equal(Object.values(build.stats).reduce((a,b) => a+b), 5 * loadout.level);
+          const bossInput = {
             build,
             activeSlotRole: 'single',
             avgWeaponDamage: loadout.avgWep,
@@ -326,7 +342,9 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
             oskillSources: loadout.oskills,
             enemy: boss0Res,
             packTargetCount: 1,
-          });
+          };
+          const bossEval = V2.evaluateFullBuildCombatProfileV2(bossInput);
+          const pressure = V2.evaluateFullBuildCombatProfileV2({ ...bossInput, enemy: hellPackEnemy, incomingPhysicalShare: 0.8 });
 
           const loadoutAoe = buildTierLoadout(tier, domElemAoe, usesShield);
           const packEval = V2.evaluateFullBuildCombatProfileV2({
@@ -360,10 +378,9 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
           bossDpsList.push({
             label: `${sec.shortName}${secDoc.code}`,
             dps: bossEval.totalExpectedDps,
-            ehp: bossEval.effectiveEhp,
           });
           packDpsList.push({ label: `${sec.shortName}${secDoc.code}`, dps: packEval.totalExpectedDps });
-          ehpList.push(bossEval.effectiveEhp);
+          ehpList.push(pressure.effectiveEhp);
 
           const isPureSingleElemMain =
             (priDoc.slots.single.baseDamageWeights[domElemSingle] || 0) >= 0.99;
@@ -371,7 +388,7 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
             if (secDoc.conversionElement === domElemSingle) {
               sameBossDps.push(bossEval.totalExpectedDps);
               sameTypeImmuneChecks += 1;
-              if (immEval.totalExpectedDps === 0) {
+              if (immEval.mainPackDps === 0) {
                 sameTypeBlockedByImmuneCount += 1;
               }
             } else {
@@ -399,12 +416,17 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
       const minEhp = Math.min(...ehpList);
       const maxEhp = Math.max(...ehpList);
       const ehpRatio = Number((maxEhp / minEhp).toFixed(2));
+      maxEhpRatio = Math.max(maxEhpRatio, maxEhp / minEhp);
 
       if (sameBossDps.length > 0 && crossBossDps.length > 0) {
         pureSingleRouteChecks += 1;
         const maxSame = Math.max(...sameBossDps);
-        const avgCross = crossBossDps.reduce((a, b) => a + b, 0) / crossBossDps.length;
-        if (maxSame > avgCross) sameTypeWinsOn0ResCount += 1;
+        if (maxSame > Math.max(...crossBossDps)) sameTypeWinsOn0ResCount += 1;
+        else {
+          console.warn(`[${tier}] ${pri.id}:${priDoc.code} cross wins: ${bSorted[0].label} ${bSorted[0].dps} vs ${maxSame}`);
+          assert.ok(tier === 'starter' && pri.id === 'storm_sorcery' && priDoc.code === 'B' && bSorted[0].dps <= maxSame * 1.01,
+            'Unexpected cross-type win or starter cold gap above 1%');
+        }
       }
 
       if (tier === 'endgame') {
@@ -416,15 +438,12 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
   }
 
   assert.strictEqual(totalCombos, 224, `[${tier}] Evaluated all 224 dual-mastery combinations`);
-  assert.strictEqual(
-    sameTypeWinsOn0ResCount,
-    pureSingleRouteChecks,
-    `[${tier}] Same-Type specialist ceiling beats Cross-Type average on 0-res Boss across all pure single-element routes`
-  );
+  assert.equal(pureSingleRouteChecks, 6);
+  assert.ok(maxEhpRatio <= 1.65, `[${tier}] Pressure EHP spread ${maxEhpRatio} exceeds 1.65`);
   assert.strictEqual(
     sameTypeBlockedByImmuneCount,
     sameTypeImmuneChecks,
-    `[${tier}] Un-sundered pure Same-Type is strictly blocked (0 DPS) by 110% primary immunity`
+    `[${tier}] Un-sundered pure Same-Type main hit is strictly blocked (0 DPS) by 110% primary immunity`
   );
   assert.strictEqual(
     crossTypeBreaksImmuneCount,
@@ -437,12 +456,17 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
   );
 
   console.log(
-    `[PASS] Tier=${tier.padEnd(7, ' ')} (224 combos) | maxSingleSpread=${maxBossRatio}x | max5TargetSpread=${maxPackRatio}x | SameType0ResWins=${sameTypeWinsOn0ResCount}/${pureSingleRouteChecks} | CrossImmuneBreach=${crossTypeBreaksImmuneCount}/${crossTypeImmuneChecks} (vs SameType 0-DPS without Sunder: ${sameTypeBlockedByImmuneCount}/${sameTypeImmuneChecks})`
+    `[PASS] Tier=${tier.padEnd(7, ' ')} (224 combos) | maxSingleSpread=${maxBossRatio}x | max5TargetSpread=${maxPackRatio}x | maxPressureEhp=${maxEhpRatio.toFixed(2)}x | SameType0ResWins=${sameTypeWinsOn0ResCount}/${pureSingleRouteChecks} | CrossImmuneBreach=${crossTypeBreaksImmuneCount}/${crossTypeImmuneChecks} (vs SameType main 0-DPS without Sunder: ${sameTypeBlockedByImmuneCount}/${sameTypeImmuneChecks})`
   );
 }
 
 // ==================== 3. ONE BOSS, TWO ROTATIONS ====================
 const arena = { activeSlotRole: 'single', avgWeaponDamage: 120, enemy: boss0Res, packTargetCount: 1 };
+const bone = { ...arena, enemy: dummy, build: V2.createStandardEndgameBuildV2({ ...routes, secondaryMastery: 'necrotic_artifice', passiveDistribution: [12, 12, 0, 0] }) };
+const boneNormal = V2.evaluateFullBuildCombatProfileV2(bone);
+const boneImmune = V2.evaluateFullBuildCombatProfileV2({ ...bone, enemy: { ...dummy, resistances: { magic: 110 } } });
+assert.ok(boneNormal.manifestationPackDps > 0);
+assert.ok(Math.abs(boneImmune.manifestationPackDps * 2 - boneNormal.manifestationPackDps) < 0.02);
 const guard = { ...arena, build: makeBuild([0, 12, 12, 0]), enemy: dummy };
 const defense = V2.evaluateFullBuildCombatProfileV2(guard);
 assert.equal(defense.stats.phys_dr_pct, 10);

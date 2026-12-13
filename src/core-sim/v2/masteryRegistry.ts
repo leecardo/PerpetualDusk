@@ -6,6 +6,7 @@
 
 import {
   AggregatedStatsV2,
+  ALL_ELEMENTS_V2,
   AuraAndCurseStripV2,
   CharBuildV2,
   DoctrineIdV2,
@@ -346,9 +347,7 @@ export function classifyEquippedElemPierceAndIncV2(
 }
 
 /**
- * Generates a deterministic maxed Lv.88+ `CharBuildV2` allocation (`80` primary hard points,
- * `24` secondary points = `[8, 6, 7]` passives + `3` cross-skill, plus balanced Str/Dex/Vit/Ene)
- * for any arbitrary `priMastery x secMastery x priDoc x secDoc` (including dynamically added classes & Route C!).
+ * Quest-free benchmark: one shared skill point and five attribute points per level.
  */
 export function createStandardEndgameBuildV2(params: {
   primaryMastery: MasteryPluginId;
@@ -363,14 +362,8 @@ export function createStandardEndgameBuildV2(params: {
   const priDoc = getPrimaryDoctrineV2(params.primaryMastery, params.priDoctrine);
   const secDoc = getSecondaryDoctrineV2(params.secondaryMastery, params.secDoctrine);
 
-  const priRanks: Record<string, number> = {
-    [priDoc.slots.ward.id]: 20,
-    [priDoc.slots.core.id]: 20,
-    [priDoc.slots.aoe.id]: 20,
-    [priDoc.slots.single.id]: 20,
-  };
-
-  const cap = params.secondaryPointsCap ?? 24;
+  if (!Number.isInteger(level) || level < 1 || level > 99) throw new RangeError('Invalid build level');
+  const cap = params.secondaryPointsCap ?? Math.min(24, level - 1);
   let dist: [number, number, number, number] = params.passiveDistribution ?? [...STANDARD_SECONDARY_RANKS];
   if (!params.passiveDistribution && cap < 24) {
     if (cap === 0) dist = [0, 0, 0, 0];
@@ -385,7 +378,13 @@ export function createStandardEndgameBuildV2(params: {
     }
   }
 
-  validateSecondaryRanksV2(dist, cap);
+  const spent = validateSecondaryRanksV2(dist, cap);
+  if (spent > level) throw new RangeError('Secondary ranks exceed shared skill budget');
+  const priRanks: Record<string, number> = {};
+  const roles = ['single', 'aoe', 'core', 'ward'] as const;
+  for (const [i, role] of roles.entries()) {
+    priRanks[priDoc.slots[role].id] = Math.min(20, Math.floor((level - spent + 3 - i) / 4));
+  }
   const secRanks: Record<string, number> = {
     [secDoc.passiveNodes[0].id]: dist[0],
     [secDoc.passiveNodes[1].id]: dist[1],
@@ -393,7 +392,7 @@ export function createStandardEndgameBuildV2(params: {
     [secDoc.crossSkill.id]: dist[3],
   };
 
-  const totalAttrBudget = Math.max(0, (level - 1) * 5 + 15);
+  const totalAttrBudget = level * 5;
   const pa = priDoc.primaryAttribute;
   const primaryInvest = Math.round(totalAttrBudget * 0.42);
   const vitInvest = totalAttrBudget - primaryInvest;
@@ -522,6 +521,8 @@ export function aggregateBuildStatsV2(ctx: AggregateBuildContextV2) {
  */
 export interface CombatProfileInputV2 extends AggregateBuildContextV2 {
   activeSlotRole: 'aoe' | 'single';
+  heroHpRatio?: number;
+  incomingPhysicalShare?: number;
   avgWeaponDamage: number;
   weaponDamage?: FourBucketEvalInputV2['weaponDamage'];
   addedDamage?: FourBucketEvalInputV2['addedDamage'];
@@ -574,6 +575,7 @@ export function evaluateFullBuildCombatProfileV2(params: CombatProfileInputV2) {
 
   const mainHitInput: FourBucketEvalInputV2 = {
     weaponDamage: params.weaponDamage,
+    heroHpRatio: params.heroHpRatio,
     addedDamage: params.addedDamage,
     skill: mainSkill,
     effectiveSlvl,
@@ -615,6 +617,14 @@ export function evaluateFullBuildCombatProfileV2(params: CombatProfileInputV2) {
   const ksAuxMult = calcKeystoneSynergyAuxMultiplier(agg.stats.keystone_synergy_pct || 0);
   const lvlScale = 1 + Math.max(0, build.level - 1) * 0.085;
 
+  function weightedMitigation(weights: Partial<ElementVector6>) {
+    let factor = 0;
+    for (const el of ALL_ELEMENTS_V2) {
+      const weight = weights[el] ?? 0;
+      if (weight > 0) factor += weight * resolveEnemyEffectiveResV2(enemy, el, agg.stats, auraCurse).mitigationMult;
+    }
+    return factor;
+  }
   let weakenUptime = 0;
   let warcryWeaken = 0;
   if (crossActive) {
@@ -628,8 +638,7 @@ export function evaluateFullBuildCombatProfileV2(params: CombatProfileInputV2) {
       warcryWeaken = cs.weaken.pct * (boss ? cs.weaken.bossEffectiveness : 1);
     }
     const rawCross = (cs.basePowerAtLv1 + effCrossRank * cs.powerPerEffRank) * lvlScale * ksAuxMult;
-    const crossRes = resolveEnemyEffectiveResV2(enemy, agg.secDoc.conversionElement, agg.stats, auraCurse);
-    const crossSingleDps = rawCross * crossRes.mitigationMult * (25 / periodTicks);
+    const crossSingleDps = rawCross * weightedMitigation(cs.elementWeights) * (25 / periodTicks);
     crossSkillPackDps = crossSingleDps * Math.min(Math.max(1, packTargetCount), 3);
   }
 
@@ -639,8 +648,7 @@ export function evaluateFullBuildCombatProfileV2(params: CombatProfileInputV2) {
     const mf = agg.secDoc.manifestation;
     const summonScale = 1 + Math.max(0, agg.stats.inc_minion_construct_pct || 0) / 160;
     const rawMf = mf.basePulsePower * lvlScale * ksAuxMult * summonScale;
-    const mfRes = resolveEnemyEffectiveResV2(enemy, agg.secDoc.conversionElement, agg.stats, auraCurse);
-    const mfSingleDps = rawMf * mfRes.mitigationMult * (25 / Math.max(10, mf.tickPeriod));
+    const mfSingleDps = rawMf * weightedMitigation(mf.elementWeights) * (25 / Math.max(10, mf.tickPeriod));
     manifestationPackDps = mfSingleDps * Math.min(Math.max(1, packTargetCount), mf.targetCap);
   }
 
@@ -670,7 +678,9 @@ export function evaluateFullBuildCombatProfileV2(params: CombatProfileInputV2) {
   const enemyOutput = 1 - (baselineWeaken + (activeWeaken - baselineWeaken) * weakenUptime) / 100;
   const physicalTaken = (1 - agg.stats.phys_dr_pct / 100) * enemyOutput;
   const elementalTaken = (1 - avgElemRes / 100) * enemyOutput;
-  const blendedMitFactor = 1 / (0.55 * physicalTaken + 0.45 * elementalTaken);
+  const physShare = params.incomingPhysicalShare ?? 0.55;
+  if (!(physShare >= 0 && physShare <= 1)) throw new RangeError('Invalid incoming physical share');
+  const blendedMitFactor = 1 / (physShare * physicalTaken + (1 - physShare) * elementalTaken);
 
   const shieldBlk = hasEquippedShield
     ? Math.min(75, Math.max(0, baseShieldBlockPct + (agg.stats.shield_block_post_pct || 0)))

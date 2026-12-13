@@ -1145,7 +1145,9 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     ];
     CoreSim.Game.equipped.merc_armor = testMercArmor;
     const gearedMerc52 = CoreSim.getMercAggregatedStats();
-    assert.ok(gearedMerc52.maxHp > nakedMerc52.maxHp + 450, `[v84 Merc] Merc maxHp scales with gear Vitality + Hero CTA Battle Orders (${nakedMerc52.maxHp} -> ${gearedMerc52.maxHp})`);
+    assert.ok(gearedMerc52.maxHp > nakedMerc52.maxHp, 'Merc gains life from vitality');
+    CoreSim.Game.equipped.alt_weapon = null;
+    assert.equal(CoreSim.getMercAggregatedStats().maxHp, gearedMerc52.maxHp, 'Uncast CTA gives no merc life');
     assert.ok(gearedMerc52.defense >= (nakedMerc52.defense + 450) * 1.9, `[v84 Merc] Merc defense scales with gear %EDef (${gearedMerc52.defense})`);
     assert.strictEqual(gearedMerc52.lightning_resist, 75, '[v84 Merc] Lightning resist caps cleanly at 75%');
     assert.ok(gearedMerc52.fire_resist < nakedMerc52.fire_resist - 20, `[v84 Merc] Negative fire resist modifier (-30%) applies independently to fire_resist (${gearedMerc52.fire_resist}%) without corrupting lightning_resist`);
@@ -1466,6 +1468,7 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     CoreSim.Game.equipped.ring = null;
     const convHeroSt = { ...CoreSim.getHeroAggregatedStats(), conviction_aura_lvl: 12, enemy_light_res_pierce: 0 };
     const poisonMob = { uid: 'pm_85', name: '毒抗测试怪', hp: 10000, maxHp: 10000, lvl: 80, lowerResistTicks: 0, huntersMarkTicks: 0, resProfile: { poison: 75, light: 75 } };
+    assert.equal(CoreSim.calcEnemyEffectiveLightRes({ resProfile: { fire: 99 } }, {}, {}, 'fire').res, 99);
     const pResWithConv = CoreSim.calcEnemyEffectiveLightRes(poisonMob, convHeroSt, { conviction_aura_lvl: 0 }, 'poison');
     const lResWithConv = CoreSim.calcEnemyEffectiveLightRes(poisonMob, convHeroSt, { conviction_aura_lvl: 0 }, 'light');
     assert.strictEqual(pResWithConv.res, 75, '[v85 #6] Lv.12 Conviction does NOT reduce Poison Resistance (stays 75%)');
@@ -3630,13 +3633,13 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.combat.tick = 100;
     CoreSim.Game.combat.oskillStateV2 = null;
     CoreSim.Game.combat.oskillActionReadyAt = 0;
-    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.oskillBoSnapshot = null;
     CoreSim.Game.combat.hero.absorbShield = 0;
     CoreSim.Game.combat.hero.elapsed = 5;
     const oskillDummy = { uid: 'd_osk', name: '第5槽木桩', hp: 500000, maxHp: 500000, lvl: 85, atkDmg: [1, 1], totalF: 999, elapsed: 0, resProfile: { phys: 0, light: 0, fire: 0 } };
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
-    assert.ok(CoreSim.Game.combat.oskillBoBuffTicks >= 2990, '[v98 #3] Live 25fps combat auto-casts offhand CTA Battle Orders buff');
-    assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v98 #3] CTA Battle Orders grants live Battle Ward shield');
+    assert.ok(CoreSim.Game.combat.oskillBoSnapshot.startsAt > CoreSim.Game.combat.tick);
+    assert.equal(CoreSim.Game.combat.hero.absorbShield, 0, 'No ward before cast completion');
     assert.strictEqual(CoreSim.Game.combat.hero.elapsed, -11, '[v98 #3] CTA cast and swap consume 16 action frames (5 -> -11)');
     const firstBoExpiry = CoreSim.Game.combat.oskillStateV2.effects[0].expiresAt;
     CoreSim.Game.combat.tick++;
@@ -4292,18 +4295,19 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.combat.oskillActionReadyAt = 0;
     CoreSim.Game.combat.oskillStateV2 = CoreSim.createCombatStateV2();
     CoreSim.Game.combat.hero.mana = 1000;
-    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.oskillBoSnapshot = null;
     CoreSim.Game.combat.hero.hp = 1000;
     CoreSim.Game.combat.hero.maxHp = 1000;
     CoreSim.Game.combat.hero.absorbShield = 0;
     const trigOk = CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual();
     assert.strictEqual(trigOk, true, '[v99 #3] Manual [9] 5th-slot oskill trigger succeeded');
-    assert.strictEqual(CoreSim.Game.combat.oskillBoBuffTicks, 0, '[v99 #3] Manual cast is queued, not applied outside the scheduler');
+    assert.strictEqual(CoreSim.Game.combat.oskillBoSnapshot, null, '[v99 #3] Manual cast is queued, not applied outside the scheduler');
     const manualDummy = { hp: 1e9, maxHp: 1e9, elapsed: 0, totalF: 100, resist: 0, type: 'melee', lane: 1 };
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([manualDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
     assert.strictEqual(CoreSim.Game.combat.manualOskillRequested, false, '[v99 #3] Scheduler consumes the manual request');
-    assert.strictEqual(CoreSim.Game.combat.oskillBoBuffTicks, 3000, '[v99 #3] Manual [9] CTA Battle Orders granted 120s buff');
-    assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v99 #3] Manual [9] CTA Battle Orders granted absorb shield');
+    const bo99 = CoreSim.Game.combat.oskillBoSnapshot;
+    assert.equal(bo99.expiresAt - bo99.startsAt, 3000);
+    assert.equal(CoreSim.Game.combat.hero.absorbShield, 0);
     const manualManaAfter = CoreSim.Game.combat.hero.mana;
     assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), false, '[v99 #3] Manual cast respects the scheduler action lock');
     CoreSim.Game.combat.tick += 100;
@@ -4430,14 +4434,14 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_battle_orders');
     CoreSim.Game.combat.enemies = [];
     CoreSim.Game.combat.waveTransitLeft = 8;
-    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.oskillBoSnapshot = null;
     CoreSim.Game.combat.oskillActionReadyAt = 0;
     CoreSim.Game.combat.oskillStateV2 = CoreSim.createCombatStateV2();
     CoreSim.Game.paused = false;
     assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), true, '[v99-1 #4] Manual [9] CTA queues cleanly with no enemies');
     CoreSim.stepSingleTick();
-    assert.ok(CoreSim.Game.combat.oskillBoBuffTicks >= 2990, '[v99-1 #4] Manual [9] CTA executes during wave transit / camp with 0 enemies');
-    assert.ok(CoreSim.getHeroAggregatedStats().battle_orders_pct > 0, '[v99-1 #4] Manual CTA with no enemies activates the v100 snapshot');
+    assert.ok(CoreSim.Game.combat.oskillBoSnapshot, 'No-target CTA starts during transit');
+    assert.equal(CoreSim.getHeroAggregatedStats().battle_orders_pct, 0);
 
     const enigma991 = CoreSim.createRareItem('archon_plate', 85, true, 1);
     enigma991.modifiers = [{ stat: 'teleport_oskill', value: 1, source: 'runeword' }];
@@ -4586,8 +4590,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.ChronicleRuntime.createNewCharacterSlot('v100_CTA快照号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
     const ctaSl100 = CoreSim.ChronicleRuntime.getActiveSlot();
     ctaSl100.level = 85;
-    CoreSim.Game.combat.oskillBoBuffTicks = 0;
-    CoreSim.Game.combat.oskillBoSnapshotLvl = 0;
+    CoreSim.Game.combat.oskillBoSnapshot = null;
+    const baseMercHp = CoreSim.getMercAggregatedStats().maxHp;
     const baseNoCtaHp = CoreSim.getHeroAggregatedStats().maxHp;
     const cta100 = CoreSim.createRareItem('crystal_sword', 85, true, 1);
     cta100.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
@@ -4601,14 +4605,30 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.combat.oskillStateV2 = null;
     CoreSim.Game.combat.oskillActionReadyAt = 0;
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummy100], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    const combat100 = CoreSim.Game.combat;
+    combat100.enemies = [];
+    combat100.waveTransitLeft = combat100.waveTransitTotal = 3050;
+    combat100.hero.absorbShield = 0;
+    CoreSim.Game.paused = false;
+    for (let i = 0; i < 15; i++) CoreSim.stepSingleTick();
+    assert.equal(CoreSim.getMercAggregatedStats().maxHp, baseMercHp);
+    assert.equal(CoreSim.getHeroAggregatedStats().battle_orders_pct, 0);
+    assert.equal(combat100.hero.absorbShield, 0);
+    CoreSim.stepSingleTick();
+    assert.ok(combat100.hero.absorbShield > 0);
+    assert.ok(combat100.merc.maxHp > baseMercHp);
     const buffedCtaSt = CoreSim.getHeroAggregatedStats();
     assert.ok(buffedCtaSt.battle_orders_pct >= 50 && buffedCtaSt.maxHp > Math.round(baseNoCtaHp * 1.45), `[v100 #4] Cast CTA grants live BO snapshot maxHp (${baseNoCtaHp} -> ${buffedCtaSt.maxHp})`);
-    // Unequip CTA and unmount 5th slot: 120s snapshot MUST persist until oskillBoBuffTicks expires!
+    // Unequip and unmount: both recipients retain the same snapshot.
     CoreSim.Game.equipped.alt_weapon = null;
     CoreSim.BuildSynergyCore.setMountedFifthSlotOskill(null);
     const snapshotPersistedSt = CoreSim.getHeroAggregatedStats();
     assert.strictEqual(snapshotPersistedSt.battle_orders_pct, buffedCtaSt.battle_orders_pct, '[v100 #4] CTA 120s snapshot persists after unequipping/unmounting per CORE_SIM_V2.md');
-    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    for (let i = 0; i < 2999; i++) CoreSim.stepSingleTick();
+    assert.ok(CoreSim.getMercAggregatedStats().maxHp > baseMercHp);
+    assert.equal(CoreSim.getHeroAggregatedStats().battle_orders_pct, buffedCtaSt.battle_orders_pct);
+    CoreSim.stepSingleTick();
+    assert.equal(combat100.merc.maxHp, baseMercHp);
     assert.strictEqual(CoreSim.getHeroAggregatedStats().maxHp, baseNoCtaHp, '[v100 #4] Expiring CTA snapshot cleanly restores baseline maxHp');
 
     // 5. [P1] 5th-Slot Combat Oskills Respect FCR/IAS Breakpoints & Chaos Whirlwind Cold Damage Weight
@@ -4628,6 +4648,11 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     const framesUsedWw = CoreSim.Game.combat.oskillActionReadyAt - 300;
     assert.ok(framesUsedWw < 8, `[v100 #5] +120% IAS accelerates Chaos Whirlwind below 8 base frames (got ${framesUsedWw}F)`);
     assert.ok(coldOnlyDummy.hp < 500000, '[v100 #5] Chaos Whirlwind deals its 20% Cold damage share against Phys+Magic immune target');
+    CoreSim.Game.combat.tick += 100;
+    const mixedTarget = { ...coldOnlyDummy, physRes: 0, physImmune: false, magicImmune: false, resProfile: { phys: 0, magic: 0, cold: 0 } };
+    const beforeHits = CoreSim.Game.combat.recentDmgWindow.length;
+    CoreSim.ChronicleRuntime.stepFifthSlotOskill([mixedTarget], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.equal(CoreSim.Game.combat.recentDmgWindow.length - beforeHits, 1, 'Three components, one hit');
     CoreSim.Game.equipped.weapon = null;
 
     // 6. [P2] Gambit 5th-Slot Unmount Action & Stale-Mount UI Disambiguation
@@ -4647,6 +4672,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.equipped.armor = null;
     const staleHtml100 = renderOskHtml100(CoreSim.getHeroAggregatedStats(), uiSl100);
     assert.ok(!staleHtml100.includes('手动指定挂载') && staleHtml100.includes('原指定装备未激活(空槽)'), '[v100 #6] Unequipping mounted item eliminates contradictory 手动指定挂载 badge');
+    assert.ok(renderOskHtml100({ available_oskills_v2: [] }, uiSl100).includes('data-unmount-oskill'));
     CoreSim.BuildSynergyCore.setMountedFifthSlotOskill(null);
     assert.strictEqual(uiSl100.charBuildV2.mountedOskillId, null, '[v100 #6] Unmount resets mountedOskillId to null');
     CoreSim.Game.equipped.alt_weapon = null;

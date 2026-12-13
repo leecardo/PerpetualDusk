@@ -1048,6 +1048,11 @@ export function isRealBlockShieldEquipped() {
   return Boolean(sh && sh.identified && !sh.ethBroken && BASES[sh.baseId] && BASES[sh.baseId].subType === 'shield');
 }
 
+function activeBattleOrdersLevel(): number {
+  const c = Game.combat;
+  const bo = c?.oskillBoSnapshot;
+  return bo && c.tick >= bo.startsAt && c.tick < bo.expiresAt ? bo.level : 0;
+}
 export function getHeroAggregatedStats() {
   const st: Record<string, any> = {
     all_skills: 0,
@@ -1196,16 +1201,13 @@ export function getHeroAggregatedStats() {
 
   // v83 修复 #6：先完成副手第 II 套武器栏【战争召唤 CTA】战斗指挥(+1全技能)与等级里程碑(Lv.30/60/90各+1全技能)汇总，再结算依赖 all_skills 的四维属性转换与 effective_skill_bonus！
   let swapBoOskill = 0;
-  let swapShieldSkills = 0;
   for (const altSlot of ['alt_weapon', 'alt_shield']) {
     const altIt = Game.equipped ? Game.equipped[altSlot] : null;
     if (!altIt || !altIt.identified || altIt.ethBroken) continue;
     for (const m of (altIt.modifiers || [])) {
       if (m.stat === 'battle_orders_oskill') swapBoOskill += m.value;
-      if (m.stat === 'all_skills') swapShieldSkills += m.value;
     }
   }
-  const hasAnyCta = (st.battle_orders_oskill || 0) > 0 || swapBoOskill > 0;
   if (swapBoOskill > 0 && (st.battle_orders_oskill || 0) === 0) {
     st.all_skills = (st.all_skills || 0) + 1;
     st.cta_from_swap = true;
@@ -1364,7 +1366,7 @@ export function getHeroAggregatedStats() {
     st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + v2SecStats.open_wounds_pct;
     st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + v2SecStats.projectile_pierce_pct;
     st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + v2SecStats.inc_minion_construct_pct;
-    st.blood_fury_mult_pct = (st.blood_fury_mult_pct || 0) + v2SecStats.inc_melee_lowlife_pct;
+    st.inc_melee_lowlife_pct = v2SecStats.inc_melee_lowlife_pct;
     st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + v2SecStats.phys_dr_pct);
     st.lightning_resist += v2SecStats.all_res_pct + v2SecStats.light_res_pct;
     st.fire_resist      += v2SecStats.all_res_pct + v2SecStats.fire_res_pct;
@@ -1580,8 +1582,8 @@ export function getHeroAggregatedStats() {
   // Core-Sim v2 CTA Battle Orders Snapshot Rule (`docs/CORE_SIM_V2.md`):
   // Empty 5th slot never auto-casts; BO life/mana multiplier applies ONLY during the 120s snapshot after cast completion,
   // using the cast-time effective level (learned `pen_battle_orders_cry` caps grant at +3; unlearned uses full grant).
-  const boBuffActive = Boolean(Game.combat && (Game.combat.oskillBoBuffTicks || 0) > 0);
-  const snapBoLv = boBuffActive ? Math.max(1, Math.floor(Game.combat.oskillBoSnapshotLvl || 1)) : 0;
+  const snapBoLv = activeBattleOrdersLevel();
+  const boBuffActive = snapBoLv > 0;
   const ctaPct = boBuffActive ? Math.min(72, 26 + snapBoLv * 3) : 0;
   const effBoPct = Math.max(ctaPct, mercBoLifePct) + (ctaPct > 0 && mercBoLifePct > 0 ? 10 : 0);
   const boMult = (1 + effBoPct / 100) * (1 + oakPct / 100);
@@ -1673,15 +1675,7 @@ export function getMercAggregatedStats() {
   st.defense += Math.round(mercBonusStr * 1.5);
 
   // 全队生命/防御增益同步辐射契约随从：主角主副手 CTA 战斗体制、太古德鲁伊橡木智者灵气与苦修者亚瑞特战吼
-  let heroBoLvl = 0;
-  for (const wKey of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
-    const hWep = Game.equipped && Game.equipped[wKey];
-    if (hWep && hWep.identified && !hWep.ethBroken && Array.isArray(hWep.modifiers)) {
-      for (const hm of hWep.modifiers) {
-        if (hm.stat === 'battle_orders_oskill') heroBoLvl = Math.max(heroBoLvl, hm.value);
-      }
-    }
-  }
+  const heroBoLvl = activeBattleOrdersLevel();
   if (heroBoLvl > 0) {
     mercHpPctBonus += Math.round((20 + heroBoLvl * 2.5) * 0.65);
   }
@@ -1912,8 +1906,8 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
       gearPierce = elem === 'phys' ? Math.round(fallbackRaw * 0.65) : fallbackRaw;
     }
   }
-  // Core-Sim v2 Resistance Floor: clamp to [-75%, 95%] (1.75x negative-res amplification cap)
-  working = Math.max(-75, Math.min(95, working - gearPierce));
+  // Only sunder sets resistance to 95; ordinary 96–99 resistance is preserved.
+  working = Math.max(-75, working - gearPierce);
   const ovLblOk = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
   return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
 }
