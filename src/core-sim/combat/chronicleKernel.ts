@@ -10,7 +10,7 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
   WAYPOINT_HUNT_ZONES, MASTERY_DOCTRINES, getDualClassTitle, getKeystoneInfo, rollProceduralRareJewel, rollWeightedRuneFromPool,
-  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement, checkWeaponOffhandPairCompat
+  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement, isMasteryRouteWeaponSatisfied, checkWeaponOffhandPairCompat
 } from '../data';
 import { Game } from '../state';
 import {
@@ -1403,12 +1403,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const activeDocNow = getActiveDoctrineCode();
     const curHeroActSkill = Game.combat.hero.skillKind || 'light_bolt';
     const isHeroUnarmedNow = curHeroActSkill === 'unarmed_strike';
-    const isHeroWeaponEligibleForAct = !isHeroUnarmedNow && checkMasteryWeaponRequirement(
+    const isHeroWeaponEligibleForAct = !isHeroUnarmedNow && isMasteryRouteWeaponSatisfied(
       sl.primaryMastery,
       activeDocNow,
-      curHeroActSkill,
       Game.equipped?.weapon || null
-    ).ok;
+    );
 
     // 第5专精【圣堂裁决官】：路线A生成中场公转【祝福之锤螺旋力场】；路线B前排每第3击触发必中【神圣盾击CB】（严格排除徒手回退与非法武器！）
     if (sl.primaryMastery === 'holy_crusader') {

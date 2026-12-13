@@ -2,6 +2,15 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v94 — 后台武技直检当前流派路线本命武器、彻底阻断空手/错武施放辅助技能时绕过触发神圣盾击与双龙爪 (2026-12-13)
+
+### 1. `[P2]` 后台专武触发校验改为直接核验当前路线武器（`isMasteryRouteWeaponSatisfied`），消除辅助技能放行绕过
+- **解耦「辅助技能允许空手释放」与「后台依赖武器的武技触发」**（`src/core-sim/data/index.ts` / `src/core-sim/combat/chronicleKernel.ts`）：
+  - 新增 `isMasteryRouteWeaponSatisfied(primaryMastery, doctrineCode, mainWeaponItem)` 直接校验主手武器是否满足当前流派路线的本命专武要求（`rule.enforced ? Boolean(rule.matches(mainWeaponItem)) : true`），并在 `stepHeterogeneousResources` 中替换原先借用 `checkMasteryWeaponRequirement(..., curHeroActSkill, ...)` 的间接判断。
+  - 空手或持非本命武器时，`curse_lr`（圣堂【神圣之盾】、刺客【影散】等）与圣堂 `static_field`（【奉献圣地】）等辅助技能仍照常释放并完整生效护盾、光环、净化、群疗与积球效果，但**不再在辅助技能动作帧推进 `smiteCounter` 触发【神圣盾击 CB】或触发 3 球后台【双龙爪】**。
+- **补齐保留辅助 Gambit 的 900 帧真实 `stepSingleTick()` 回归测试**（`scripts/test_headless_core_sim.mjs`）：
+  - 覆盖空手圣堂 B 开启 `curse_lr` 连续推进 900 帧（跨过第 820 帧第 3 次施法）、空手圣堂 B 预置 `smiteCounter = 2` 同时开启 `curse_lr + static_field`，以及空手/持剑刺客 B 仅开启影散 `curse_lr`（关闭显式终结技）连续推进 900 帧自积满 3 球（跨过第 772 帧第 3 次影散）三大真实绕过路径，严格验证「辅助效果全部正常生效、后台盾击与双龙爪零触发」。
+
 ## v93 — 符文之语文字配方与底材说明同源生成、专属限定底材展示补齐、新手免门槛符语可穿戴筛选与常规需求徽章修正及品级重复显示清理 (2026-12-13)
 
 ### 1. `[P2]` 《双生破界》等符文之语文字配方从 `seq` 同源生成并与底材规则严格对齐

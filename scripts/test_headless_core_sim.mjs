@@ -2808,3 +2808,159 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   console.log('[PASS] v93 All 4 Audit Fixes (Runeword Recipe/Base Sync, Allowed-Base IDs Label, Starter-Exempt Usable Filter & Single Roll-Quality Line) Verified!');
 }
+
+// === v94 Regression Suite: Direct Route-Weapon Verification for Background Martial Procs When Casting Unrestricted Auxiliary Skills (curse_lr / static_field) ===
+{
+  // Unit contract on `isMasteryRouteWeaponSatisfied`
+  assert.strictEqual(CoreSim.isMasteryRouteWeaponSatisfied('holy_crusader', 'B', null), false, '[v94] Crusader B unarmed does NOT satisfy route weapon');
+  assert.strictEqual(CoreSim.isMasteryRouteWeaponSatisfied('holy_crusader', 'B', CoreSim.createSocketedBase('oaken_wand', 2, 'normal', false, 1)), false, '[v94] Crusader B caster orb does NOT satisfy route weapon');
+  assert.strictEqual(CoreSim.isMasteryRouteWeaponSatisfied('holy_crusader', 'B', CoreSim.createSocketedBase('flail', 2, 'normal', false, 1)), true, '[v94] Crusader B melee flail satisfies route weapon');
+  assert.strictEqual(CoreSim.isMasteryRouteWeaponSatisfied('shadow_assassin', 'B', null), false, '[v94] Assassin B unarmed does NOT satisfy route weapon');
+  assert.strictEqual(CoreSim.isMasteryRouteWeaponSatisfied('shadow_assassin', 'B', CoreSim.createSocketedBase('crystal_sword', 2, 'normal', false, 1)), false, '[v94] Assassin B sword does NOT satisfy route weapon');
+  assert.strictEqual(CoreSim.isMasteryRouteWeaponSatisfied('shadow_assassin', 'B', CoreSim.createSocketedBase('wrist_blade', 2, 'normal', false, 1)), true, '[v94] Assassin B claw satisfies route weapon');
+
+  // [v94 #1A] Crusader B unarmed, retaining auxiliary `curse_lr` Gambit across 900 real `stepSingleTick()` ticks (covering tick ~820 3rd cast!):
+  //           Holy Shield aura (`holyShieldBuffTicks`) & enemy `lowerResistTicks` MUST work normally, while `smiteCounter` stays 0 and 0 Smite damage leaks!
+  CoreSim.ChronicleRuntime.createNewCharacterSlot('圣堂B空手辅助测', 'softcore', 'holy_crusader', 'zealot_penitent', 'pure_zero_legacy_lv1');
+  CoreSim.BuildSynergyCore.switchDoctrine('B');
+  for (const sk of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[sk] = null;
+  for (const g of CoreSim.Game.gambits) {
+    g.enabled = (g.kind === 'curse_lr');
+  }
+  CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+  CoreSim.ChronicleRuntime.smiteCounter = 0;
+
+  const palAuxDummy = {
+    uid: 'pal_aux_dummy_v94',
+    name: '圣堂辅助木桩',
+    hp: 200000,
+    maxHp: 200000,
+    lvl: 1,
+    atkDmg: [1, 1],
+    totalF: 99999,
+    elapsed: 0,
+    resProfile: { phys: 0, magic: 0, fire: 0, cold: 0, light: 0, poison: 0 }
+  };
+  CoreSim.Game.combat.enemies = [palAuxDummy];
+  CoreSim.Game.combat.merc.hp = 0;
+  CoreSim.Game.combat.merc.reviveTicks = 99999;
+  CoreSim.Game.combat.tacticalDashCdTicks = 99999;
+
+  let palCurseCastActions = 0;
+  let maxPalSingleTickLoss = 0;
+  for (let t = 0; t < 900; t++) {
+    const hpBefore = palAuxDummy.hp;
+    CoreSim.Game.combat.hero.mana = CoreSim.Game.combat.hero.maxMana;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 99999;
+    CoreSim.Game.combat.tacticalDashCdTicks = 99999;
+    CoreSim.stepSingleTick();
+    const loss = hpBefore - palAuxDummy.hp;
+    maxPalSingleTickLoss = Math.max(maxPalSingleTickLoss, loss);
+    if (CoreSim.Game.combat.hero.state === 'casting' && CoreSim.Game.combat.hero.skillKind === 'curse_lr' && CoreSim.Game.combat.hero.elapsed === CoreSim.Game.combat.hero.actionF) {
+      palCurseCastActions += 1;
+      assert.strictEqual(loss, 0, `[v94 #1A] Unarmed Crusader B curse_lr cast #${palCurseCastActions} dealt 0 Smite damage (got ${loss})`);
+    }
+    assert.strictEqual(CoreSim.ChronicleRuntime.smiteCounter, 0, `[v94 #1A] smiteCounter remained 0 at tick ${t}`);
+    assert.ok(loss <= 10, `[v94 #1A] Tick ${t} dealt <= 10 pierce-amplified fist damage (got ${loss}; 76/114-dmg Smite leak blocked!)`);
+  }
+  assert.ok(palCurseCastActions >= 3, `[v94 #1A] Unarmed Crusader B executed >= 3 real curse_lr casts across 900 ticks (got ${palCurseCastActions})`);
+  assert.ok((CoreSim.Game.combat.holyShieldBuffTicks || 0) > 0 && (palAuxDummy.lowerResistTicks || 0) > 0, '[v94 #1A] Unarmed Crusader B Holy Shield & Conviction pierce aura took effect normally');
+
+  // [v94 #1B] Crusader B unarmed with pre-primed `smiteCounter = 2`, retaining BOTH `curse_lr` AND `static_field` (Consecration) Gambits:
+  //           both auxiliary skills take effect (aura + consecration ground fire + hero heal), while smiteCounter does NOT advance/proc 76+ Smite!
+  CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+  for (const sk of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[sk] = null;
+  for (const g of CoreSim.Game.gambits) {
+    if (g.kind === 'curse_lr') g.enabled = true;
+    else if (g.kind === 'static_field') { g.enabled = true; g.threshold = 95; }
+    else g.enabled = false;
+  }
+  CoreSim.ChronicleRuntime.smiteCounter = 2;
+  CoreSim.Game.combat.enemies = [palAuxDummy];
+  CoreSim.Game.combat.hero.hp = Math.floor(CoreSim.Game.combat.hero.maxHp * 0.65);
+  const hpBeforeHealCheck = CoreSim.Game.combat.hero.hp;
+  let sawCurseAction = false;
+  let sawConsecAction = false;
+  for (let t = 0; t < 60; t++) {
+    const dummyBefore = palAuxDummy.hp;
+    CoreSim.Game.combat.hero.mana = CoreSim.Game.combat.hero.maxMana;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 99999;
+    CoreSim.Game.combat.tacticalDashCdTicks = 99999;
+    CoreSim.stepSingleTick();
+    const dummyLoss = dummyBefore - palAuxDummy.hp;
+    const hNow = CoreSim.Game.combat.hero;
+    if (hNow.state === 'casting' && hNow.elapsed === hNow.actionF) {
+      if (hNow.skillKind === 'curse_lr') sawCurseAction = true;
+      if (hNow.skillKind === 'static_field') sawConsecAction = true;
+    }
+    assert.strictEqual(CoreSim.ChronicleRuntime.smiteCounter, 2, `[v94 #1B] Pre-primed smiteCounter=2 never incremented or fired on unarmed auxiliary skills at tick ${t}`);
+    assert.ok(dummyLoss < 35, `[v94 #1B] No 76+ Smite burst leaked on unarmed curse_lr/static_field (max tick loss=${dummyLoss}, only periodic Consecration ground fire)`);
+  }
+  assert.ok(sawCurseAction && sawConsecAction, '[v94 #1B] Both curse_lr and static_field executed while unarmed');
+  assert.ok((CoreSim.Game.combat.consecrationTicks || 0) > 0 && CoreSim.Game.combat.hero.hp > hpBeforeHealCheck, '[v94 #1B] Consecration ground effect and hero group-heal worked normally while unarmed');
+
+  // [v94 #1C] Assassin B unarmed (and non-claw sword), retaining ONLY `curse_lr` (Shadow Fade) Gambit with explicit finisher (`static_field`) OFF:
+  //           across 900 real `stepSingleTick()` ticks (covering tick ~772 3rd Shadow Fade cast where martialCharges reaches 3),
+  //           Shadow Fade shield/buff & charge gain work normally, while 216-dmg background 双龙爪 NEVER triggers!
+  CoreSim.ChronicleRuntime.createNewCharacterSlot('刺客B空手影散测', 'softcore', 'shadow_assassin', 'zealot_penitent', 'pure_zero_legacy_lv1');
+  CoreSim.BuildSynergyCore.switchDoctrine('B');
+  for (const sk of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[sk] = null;
+  for (const g of CoreSim.Game.gambits) {
+    g.enabled = (g.kind === 'curse_lr'); // Only Shadow Fade enabled; explicit static_field finisher disabled!
+  }
+  CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+  CoreSim.ChronicleRuntime.martialCharges = 0;
+
+  const sinAuxDummy = {
+    uid: 'sin_aux_dummy_v94',
+    name: '刺客辅助木桩',
+    hp: 200000,
+    maxHp: 200000,
+    lvl: 1,
+    atkDmg: [1, 1],
+    totalF: 99999,
+    elapsed: 0,
+    resProfile: { phys: 0, magic: 0, fire: 0, cold: 0, light: 0, poison: 0 }
+  };
+  CoreSim.Game.combat.enemies = [sinAuxDummy];
+  CoreSim.Game.combat.merc.hp = 0;
+  CoreSim.Game.combat.merc.reviveTicks = 99999;
+  CoreSim.Game.combat.tacticalDashCdTicks = 99999;
+
+  let sinFadeCastActions = 0;
+  for (let t = 0; t < 900; t++) {
+    const hpBefore = sinAuxDummy.hp;
+    CoreSim.Game.combat.hero.mana = CoreSim.Game.combat.hero.maxMana;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 99999;
+    CoreSim.Game.combat.tacticalDashCdTicks = 99999;
+    CoreSim.stepSingleTick();
+    const loss = hpBefore - sinAuxDummy.hp;
+    if (CoreSim.Game.combat.hero.state === 'casting' && CoreSim.Game.combat.hero.skillKind === 'curse_lr' && CoreSim.Game.combat.hero.elapsed === CoreSim.Game.combat.hero.actionF) {
+      sinFadeCastActions += 1;
+      assert.strictEqual(loss, 0, `[v94 #1C] Unarmed Assassin B Shadow Fade cast #${sinFadeCastActions} dealt 0 Twin Dragon Claw damage (got ${loss})`);
+    }
+    assert.ok(loss <= 10, `[v94 #1C] Tick ${t} dealt <= 10 fist damage (got ${loss}; 216-dmg Twin Dragon Claw leak at 3 charges blocked!)`);
+  }
+  assert.ok(sinFadeCastActions >= 3, `[v94 #1C] Unarmed Assassin B executed >= 3 real Shadow Fade casts across 900 ticks (got ${sinFadeCastActions})`);
+  assert.strictEqual(CoreSim.ChronicleRuntime.martialCharges, 3, '[v94 #1C] Shadow Fade accumulated 3 martialCharges normally without triggering unarmed finisher');
+  assert.ok((CoreSim.Game.combat.shadowFadeTicks || 0) > 0 && (CoreSim.Game.combat.hero.absorbShield || 0) > 0, '[v94 #1C] Shadow Fade buff and absorb shield applied normally while unarmed');
+
+  // Also verify holding an illegal non-claw sword (`crystal_sword`) with 3 charges & casting `curse_lr` STILL blocks background Twin Dragon Claw!
+  CoreSim.Game.equipped.weapon = CoreSim.createSocketedBase('crystal_sword', 2, 'normal', false, 1);
+  CoreSim.Game.combat.shadowFadeTicks = 0;
+  for (let t = 0; t < 30; t++) {
+    const hpBefore = sinAuxDummy.hp;
+    CoreSim.Game.combat.hero.mana = CoreSim.Game.combat.hero.maxMana;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 99999;
+    CoreSim.Game.combat.tacticalDashCdTicks = 99999;
+    CoreSim.stepSingleTick();
+    assert.ok((hpBefore - sinAuxDummy.hp) <= 10, '[v94 #1C] Non-claw sword Assassin B also blocked from background Twin Dragon Claw on curse_lr');
+  }
+  assert.strictEqual(CoreSim.ChronicleRuntime.martialCharges, 3, '[v94 #1C] 3 charges preserved while holding non-claw sword');
+
+  console.log('[PASS] v94 Auxiliary-Skill Unarmed/Mismatched-Weapon Background Martial Proc Isolation (Crusader B Smite & Assassin B Dragon Claw) Verified!');
+}

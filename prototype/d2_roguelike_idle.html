@@ -1926,6 +1926,7 @@ html[data-ui-font-scale=standard] {
     isItemQuiverOffhand: () => isItemQuiverOffhand,
     isItemRangedBowOrXbow: () => isItemRangedBowOrXbow,
     isItemTwoHandedNoOffhand: () => isItemTwoHandedNoOffhand,
+    isMasteryRouteWeaponSatisfied: () => isMasteryRouteWeaponSatisfied,
     isOffhandDualWieldEligible: () => isOffhandDualWieldEligible,
     isOriginalRuneword: () => isOriginalRuneword,
     isRealBlockShieldEquipped: () => isRealBlockShieldEquipped2,
@@ -17963,6 +17964,11 @@ html[data-ui-font-scale=standard] {
       reqLabel: rule.reqLabel
     };
   }
+  function isMasteryRouteWeaponSatisfied(primaryMastery, doctrineCode, mainWeaponItem) {
+    const rule = getMasteryRouteWeaponRule(primaryMastery, doctrineCode);
+    if (!rule.enforced) return true;
+    return Boolean(rule.matches(mainWeaponItem));
+  }
   var PELT_OR_HELM_SUBTYPES = bases_default.PELT_OR_HELM_SUBTYPES;
   var BASE_CLASS_RESTRICTIONS = bases_default.BASE_CLASS_RESTRICTIONS;
   var ITEM_CLASS_RESTRICTION_OVERRIDES = bases_default.ITEM_CLASS_RESTRICTION_OVERRIDES;
@@ -26410,12 +26416,11 @@ html[data-ui-font-scale=standard] {
       const activeDocNow = getActiveDoctrineCode2();
       const curHeroActSkill = Game.combat.hero.skillKind || "light_bolt";
       const isHeroUnarmedNow = curHeroActSkill === "unarmed_strike";
-      const isHeroWeaponEligibleForAct = !isHeroUnarmedNow && checkMasteryWeaponRequirement(
+      const isHeroWeaponEligibleForAct = !isHeroUnarmedNow && isMasteryRouteWeaponSatisfied(
         sl.primaryMastery,
         activeDocNow,
-        curHeroActSkill,
         Game.equipped?.weapon || null
-      ).ok;
+      );
       if (sl.primaryMastery === "holy_crusader") {
         if (activeDocNow === "B") {
           this.orbitingHammers = 0;

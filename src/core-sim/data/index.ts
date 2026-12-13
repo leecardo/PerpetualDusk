@@ -255,6 +255,16 @@ export function checkMasteryWeaponRequirement(
     reqLabel: rule.reqLabel
   };
 }
+
+export function isMasteryRouteWeaponSatisfied(
+  primaryMastery: string,
+  doctrineCode: string,
+  mainWeaponItem: any
+): boolean {
+  const rule = getMasteryRouteWeaponRule(primaryMastery, doctrineCode);
+  if (!rule.enforced) return true;
+  return Boolean(rule.matches(mainWeaponItem));
+}
 export const PELT_OR_HELM_SUBTYPES: string[] = basesJson.PELT_OR_HELM_SUBTYPES;
 export const BASE_CLASS_RESTRICTIONS: Record<string, string[]> = basesJson.BASE_CLASS_RESTRICTIONS;
 export const ITEM_CLASS_RESTRICTION_OVERRIDES: Record<string, string[] | null> = basesJson.ITEM_CLASS_RESTRICTION_OVERRIDES;
