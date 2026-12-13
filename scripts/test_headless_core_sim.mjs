@@ -1106,5 +1106,177 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
   }
 }
 
+
+// === v84 Regression Suite: Loot Entropy & Anti-Monopoly Calibration, Mercenary Gold Buyback API, and Mercenary Elemental Resistance & Team Stat Scaling ===
+{
+  const origRng84 = Math.random;
+  try {
+    // 1) Mercenary 4-Element Resistance Independence, Gear Str/Vit/%EDef, Team CTA/Oak HP Sharing & Incoming Elemental Hit Mitigation
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('噩梦米山承伤校验号', 'softcore', 'primal_druid', 'storm_sorcery', 'pure_zero_legacy_lv1');
+    const mSl84 = CoreSim.ChronicleRuntime.getActiveSlot();
+    mSl84.level = 52;
+    mSl84.difficulty = 'nightmare';
+    mSl84.currentNodeId = mSl84.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+    CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+    CoreSim.Game.mercType = 'act2_desert';
+    CoreSim.Game.mercAura = 'holy_freeze';
+    CoreSim.Game.equipped.merc_weapon = null;
+    CoreSim.Game.equipped.merc_helm = null;
+    CoreSim.Game.equipped.merc_armor = null;
+    CoreSim.Game.equipped.alt_weapon = null;
+
+    const nakedMerc52 = CoreSim.getMercAggregatedStats();
+    assert.ok(nakedMerc52.defense >= 1100, `[v84 Merc] Lv.52 naked A2 merc base defense scales with level (${nakedMerc52.defense})`);
+    assert.strictEqual(nakedMerc52.fire_resist, nakedMerc52.lightning_resist, '[v84 Merc] Naked 4-element resistances initialize symmetrically');
+    assert.ok(nakedMerc52.life_leech_pct >= 3.5 && nakedMerc52.damage_reduced_pct >= 12, '[v84 Merc] Frontline A2 merc has innate veteran leech & 12% base DR');
+
+    // Equip CTA on Hero off-hand + high-%EDef / -30% fire res / +30% light res gear on Merc
+    const ctaSwap84 = CoreSim.createSocketedBase('crystal_sword', 5, 'normal', false, 55);
+    ctaSwap84.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
+    CoreSim.Game.equipped.alt_weapon = ctaSwap84;
+
+    const testMercArmor = CoreSim.createSocketedBase('archon_plate', 0, 'normal', false, 55);
+    testMercArmor.defense = 450;
+    testMercArmor.modifiers = [
+      { stat: 'enhanced_defense_pct', value: 100, source: 'test' },
+      { stat: 'vitality', value: 30, source: 'test' },
+      { stat: 'lightning_resist', value: 30, source: 'test' },
+      { stat: 'fire_resist', value: -30, source: 'test' }
+    ];
+    CoreSim.Game.equipped.merc_armor = testMercArmor;
+    const gearedMerc52 = CoreSim.getMercAggregatedStats();
+    assert.ok(gearedMerc52.maxHp > nakedMerc52.maxHp + 450, `[v84 Merc] Merc maxHp scales with gear Vitality + Hero CTA Battle Orders (${nakedMerc52.maxHp} -> ${gearedMerc52.maxHp})`);
+    assert.ok(gearedMerc52.defense >= (nakedMerc52.defense + 450) * 1.9, `[v84 Merc] Merc defense scales with gear %EDef (${gearedMerc52.defense})`);
+    assert.strictEqual(gearedMerc52.lightning_resist, 75, '[v84 Merc] Lightning resist caps cleanly at 75%');
+    assert.ok(gearedMerc52.fire_resist < nakedMerc52.fire_resist - 20, `[v84 Merc] Negative fire resist modifier (-30%) applies independently to fire_resist (${gearedMerc52.fire_resist}%) without corrupting lightning_resist`);
+
+    // Deterministically test Nightmare elemental caster + Amplify Damage curse against Low-Res vs 75%-Res A2 Mercenary
+    Math.random = () => 0.01; // force enemy to target frontline merc
+    const casterEnemy = {
+      uid: 'nm_gloam_84', name: '噩梦电鬼巫师', hp: 50000, maxHp: 50000, lvl: 52,
+      atkDmg: [300, 300], atkElem: 'light', bypassDef: true, affixIds: [],
+      totalF: 10, elapsed: 9.8, physRes: 0, resProfile: { phys: 0, light: 50 }
+    };
+    CoreSim.Game.paused = false;
+    CoreSim.Game.combat.hero.hp = 5000;
+    CoreSim.Game.combat.hero.maxHp = 5000;
+
+    // Case A: 75% lightning resist merc under Amplify Damage curse
+    CoreSim.MonsterEcologyRuntime.ensureCombatStatusContainers(CoreSim.Game.combat);
+    CoreSim.Game.combat.mercCurses.amplify = 120;
+    CoreSim.Game.combat.merc.maxHp = gearedMerc52.maxHp;
+    CoreSim.Game.combat.merc.hp = gearedMerc52.maxHp;
+    CoreSim.Game.combat.enemies = [{ ...casterEnemy }];
+    const hpBefore75 = CoreSim.Game.combat.merc.hp;
+    CoreSim.stepSingleTick();
+    // Account for possible natural regen if tick % 10 === 0 by avoiding tick % 10 === 0
+    CoreSim.Game.combat.tick = 3;
+    CoreSim.Game.combat.merc.hp = gearedMerc52.maxHp;
+    CoreSim.Game.combat.enemies = [{ ...casterEnemy }];
+    CoreSim.stepSingleTick();
+    const dmgTakenAt75Res = gearedMerc52.maxHp - CoreSim.Game.combat.merc.hp;
+
+    // Case B: -20% lightning resist merc under same Amplify Damage curse
+    testMercArmor.modifiers = [{ stat: 'lightning_resist', value: -72, source: 'test' }];
+    const lowResMerc = CoreSim.getMercAggregatedStats();
+    CoreSim.Game.combat.tick = 3;
+    CoreSim.Game.combat.merc.maxHp = lowResMerc.maxHp;
+    CoreSim.Game.combat.merc.hp = lowResMerc.maxHp;
+    CoreSim.Game.combat.enemies = [{ ...casterEnemy }];
+    CoreSim.stepSingleTick();
+    const dmgTakenAtNeg20Res = lowResMerc.maxHp - CoreSim.Game.combat.merc.hp;
+
+    assert.ok(dmgTakenAt75Res < 200, `[v84 Merc] 75% Lightning Resist + Amplify Curse mitigates 300 raw spell hit to ${dmgTakenAt75Res} (previously 405 unmitigated!)`);
+    assert.ok(dmgTakenAt75Res < dmgTakenAtNeg20Res * 0.52, `[v84 Merc] 75% Lightning Resist cuts elemental damage by >48% vs -20% res (${dmgTakenAt75Res} vs ${dmgTakenAtNeg20Res})`);
+
+    // 2) Mercenary Gold Buyback API & Dead-Merc Potion Guard
+    Math.random = origRng84;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 200;
+    CoreSim.Game.combat.belt.rejuv = 4;
+    assert.strictEqual(CoreSim.drinkBeltPotion('merc', 'rejuv'), false, '[v84 Buyback] Feeding potion to dead merc returns false without wasting rejuv potion');
+    assert.strictEqual(CoreSim.Game.combat.belt.rejuv, 4, '[v84 Buyback] Belt rejuv count unchanged when merc is dead');
+
+    const expectedCost = CoreSim.getMercBuybackCost();
+    CoreSim.Game.drawer.materials.gold = expectedCost - 1;
+    const failBuy = CoreSim.reviveMercenaryWithGold();
+    assert.strictEqual(failBuy.ok, false, '[v84 Buyback] Buyback rejects when gold is insufficient');
+    assert.strictEqual(CoreSim.Game.combat.merc.hp, 0, '[v84 Buyback] Merc stays at 0 HP on insufficient gold');
+
+    CoreSim.Game.drawer.materials.gold = expectedCost + 500;
+    CoreSim.Game.combat.mercCurses.amplify = 90;
+    const okBuy = CoreSim.reviveMercenaryWithGold();
+    assert.strictEqual(okBuy.ok, true, '[v84 Buyback] Buyback succeeds with sufficient gold');
+    assert.strictEqual(CoreSim.Game.drawer.materials.gold, 500, '[v84 Buyback] Exact gold cost deducted');
+    assert.strictEqual(CoreSim.Game.combat.merc.hp, CoreSim.Game.combat.merc.maxHp, '[v84 Buyback] Merc instantly revived to 100% maxHp');
+    assert.strictEqual(CoreSim.Game.combat.merc.reviveTicks, 0, '[v84 Buyback] Revive timer cleared to 0');
+    assert.strictEqual(CoreSim.Game.combat.mercCurses.amplify, 0, '[v84 Buyback] Revived merc curses cleansed');
+
+    // 3) Unique Tier Rebalance & LootEntropyRuntime Anti-Clustering Verification
+    let seed84 = 20261212;
+    Math.random = () => {
+      seed84 = (seed84 * 1664525 + 1013904223) >>> 0;
+      return seed84 / 4294967296;
+    };
+    assert.strictEqual(CoreSim.getUniqueGrailRarityTier({ id: 'uniq_naj_tele_staff', qlvl: 43 }).tier, 'T2', '[v84 Loot] Naj Teleport Staff promoted from T3 to T2');
+    const peltaTier = CoreSim.getUniqueGrailRarityTier({ id: 'uniq_pelta_lunata', qlvl: 10 });
+    assert.ok(peltaTier.weight <= 0.5 && peltaTier.gate <= 0.6, '[v84 Loot] T3 starter uniques no longer have 1.0 weight / 1.0 gate');
+
+    // Simulate 12,000 Nightmare (mLvl 54) + 35,000 Hell (mLvl 85) Boss kills to verify rich unique entropy & anti-monopoly
+    const runLootSample = (diffId, lvl, kills) => {
+      CoreSim.LootEntropyRuntime.reset();
+      mSl84.level = lvl;
+      mSl84.difficulty = diffId;
+      CoreSim.Game.bag = [];
+      CoreSim.Game.stash = [];
+      const uCnt = {};
+      const bCnt = {};
+      let lastU = '';
+      let curS = 0;
+      let maxS = 0;
+      let totU = 0;
+      const mfSt = { ...CoreSim.getHeroAggregatedStats(), magic_find: 380 };
+      for (let i = 0; i < kills; i++) {
+        CoreSim.Game.bag = [];
+        const dummyBoss = { uid: 'b_' + diffId + '_' + i, name: '测试首领', isBoss: true, isElite: true, lvl, hp: 0, maxHp: 10000 };
+        CoreSim.onMonsterKilled(dummyBoss, mfSt);
+        for (const it of CoreSim.Game.bag) {
+          if (!it) continue;
+          bCnt[it.baseId] = (bCnt[it.baseId] || 0) + 1;
+          if (it.quality === 'unique' && !CoreSim.UNIQUES.find(u => u.id === it.uniqueId)?.isMonsterInfrequent) {
+            totU += 1;
+            uCnt[it.uniqueId] = (uCnt[it.uniqueId] || 0) + 1;
+            if (it.uniqueId === lastU) {
+              curS += 1;
+              if (curS > maxS) maxS = curS;
+            } else {
+              lastU = it.uniqueId;
+              curS = 1;
+            }
+          }
+        }
+      }
+      return { uCnt, bCnt, maxS, totU, distinctB: Object.keys(bCnt).length, distinctU: Object.keys(uCnt).length };
+    };
+
+    const nmSample = runLootSample('nightmare', 54, 22000);
+    const hellSample = runLootSample('hell', 85, 45000);
+    const overdropIds = ['uniq_naj_tele_staff', 'uniq_mosers', 'uniq_pelta_lunata', 'uniq_magefist'];
+    assert.ok(nmSample.totU >= 15 && hellSample.totU >= 12, `[v84 Loot] Statistically meaningful unique samples (NM=${nmSample.totU}, Hell=${hellSample.totU})`);
+    for (const oid of overdropIds) {
+      const hellShare = (hellSample.uCnt[oid] || 0) / hellSample.totU;
+      const nmShare = (nmSample.uCnt[oid] || 0) / nmSample.totU;
+      assert.ok(hellShare <= 0.12, `[v84 Loot] ${oid} share in Hell unique drops is bounded (${(hellShare * 100).toFixed(1)}% <= 12%)`);
+      assert.ok(nmShare <= 0.18, `[v84 Loot] ${oid} share in Nightmare unique drops is bounded (${(nmShare * 100).toFixed(1)}% <= 18%)`);
+    }
+    assert.ok(hellSample.distinctB >= 40, `[v84 Loot] High base drop diversity across ${hellSample.distinctB} distinct bases`);
+    assert.ok(hellSample.distinctU >= 10, `[v84 Loot] High Hell unique variety (${hellSample.distinctU} distinct across ${hellSample.totU} drops)`);
+    assert.ok(nmSample.maxS <= 2 && hellSample.maxS <= 2, `[v84 Loot] Anti-streak buffer prevented 3+ back-to-back identical unique drops (nmMax=${nmSample.maxS}, hellMax=${hellSample.maxS})`);
+    console.log(`[PASS] v84 Loot Entropy (NM: ${nmSample.distinctU}/${nmSample.totU} uniqs maxStreak=${nmSample.maxS}; Hell: ${hellSample.distinctB} bases, ${hellSample.distinctU}/${hellSample.totU} uniqs maxStreak=${hellSample.maxS}), Merc Gold Buyback & Elemental Resistance Suite Green!`);
+  } finally {
+    Math.random = origRng84;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

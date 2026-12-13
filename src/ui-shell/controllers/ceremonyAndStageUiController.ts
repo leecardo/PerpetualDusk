@@ -16,7 +16,7 @@ import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer, syncLiveVitalsToAggregatedCaps,
   countAutoEquipUpgradesInBag, getAllOwnedItems, findItemAnywhere, isT0DropItem,
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
-  ChronicleRuntime, Stage8Runtime, drinkBeltPotion, extractBagToStash,
+  ChronicleRuntime, Stage8Runtime, drinkBeltPotion, extractBagToStash, getMercBuybackCost, reviveMercenaryWithGold,
   getActiveDamageProfile, getBaseUpgradeRecipeSpec, rechargeTeleportItemsAtCamp,
   spawnWaveForCurrentNode, swapHeroWeaponSet, switchMercenaryContract,
   uid, upgradeItemBaseToElite, queueManualHeroSkill, triggerTacticalManeuver
@@ -1424,24 +1424,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     // 四大契约随从改签与专属战术姿态切换委托
     document.getElementById('mercBattleCard').addEventListener('click', e => {
     if ((e.target as HTMLElement).closest('[data-merc-buyback]')) {
-      if (Game.combat.merc.hp > 0) return;
-      const heroLvl = getHeroAggregatedStats().heroLevel || 1;
-      const cost = Math.min(50000, 350 + heroLvl * 180);
-      if ((Game.drawer.materials.gold || 0) < cost) {
-        showToast(`金币不足 ${cost.toLocaleString()}！等待重整倒计时结束即可免费归队`, 'warn');
-        return;
-      }
-      Game.drawer.materials.gold -= cost;
-      const mSt = getMercAggregatedStats();
-      Game.combat.merc.maxHp = mSt.maxHp;
-      Game.combat.merc.hp = mSt.maxHp;
-      Game.combat.merc.reviveTicks = 0;
-      Game.combat.merc.elapsed = 0;
-      SoundFx.potionGulp();
-      pushLog(`卡夏/泰瑞尔紧急募兵：花费 ${cost.toLocaleString()} 金币立即买活【${getActiveMercSpec().name}】满血重返前线！`, 'text-emerald-300 font-bold');
-      showToast(`已花费 ${cost.toLocaleString()} 金币立即复活随从！`, 'gold');
-      if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-      renderAll();
+      reviveMercenaryWithGold();
       return;
     }
       const mtBtn = (e.target as HTMLElement).closest('[data-merc-type]');
@@ -2107,13 +2090,28 @@ export const Stage9Runtime: any = {
     if (hWrap && sl) hWrap.title = `${sl.heroName} [${mDef ? mDef.name : sl.primaryMastery}] Lv.${sl.level || 1}`;
     if (mLbl) mLbl.textContent = mSpec.shortTab;
     if (mWrap) mWrap.title = `${mSpec.name} (${mSpec.roleTag})`;
+    const buyCostDock = getMercBuybackCost(sl?.level || 1);
     if (dockFeedBtn) {
-      dockFeedBtn.textContent = `${mSpec.shortTab}[4]`;
-      dockFeedBtn.title = `快捷键 4：给【${mSpec.name}】喂药`;
+      if (c.merc.hp <= 0) {
+        dockFeedBtn.textContent = '🪙买活';
+        dockFeedBtn.className = 'px-2 py-1 rounded bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 font-bold';
+        dockFeedBtn.title = `快捷键 4：花费 ${buyCostDock.toLocaleString()} 金币立即买活【${mSpec.name}】`;
+      } else {
+        dockFeedBtn.textContent = `${mSpec.shortTab}[4]`;
+        dockFeedBtn.className = 'ruin-btn px-2 py-1';
+        dockFeedBtn.title = `快捷键 4：给【${mSpec.name}】喂药`;
+      }
     }
     if (beltFeedBtn) {
-      beltFeedBtn.textContent = `喂${mSpec.shortTab}`;
-      beltFeedBtn.title = `快捷键 4：给【${mSpec.name}】喂药`;
+      if (c.merc.hp <= 0) {
+        beltFeedBtn.textContent = '🪙 买活[4]';
+        beltFeedBtn.className = 'px-2 py-1 rounded bg-amber-800/90 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold transition';
+        beltFeedBtn.title = `快捷键 4：花费 ${buyCostDock.toLocaleString()} 金币立即买活【${mSpec.name}】`;
+      } else {
+        beltFeedBtn.textContent = `喂${mSpec.shortTab}`;
+        beltFeedBtn.className = 'px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition';
+        beltFeedBtn.title = `快捷键 4：给【${mSpec.name}】喂药`;
+      }
     }
     const fpTitle = document.getElementById('friendlyPanelHeaderTitle');
     if (fpTitle) {
@@ -2158,8 +2156,12 @@ export const Stage9Runtime: any = {
         drinkBeltPotion('hero', 'rejuv');
         renderBattleDynamic();
       } else if ((e.target as HTMLElement).closest('#btnDockFeedMerc')) {
-        drinkBeltPotion('merc', 'rejuv');
-        renderBattleDynamic();
+        if (Game.combat?.merc && Game.combat.merc.hp <= 0) {
+          reviveMercenaryWithGold();
+        } else {
+          drinkBeltPotion('merc', 'rejuv');
+          renderBattleDynamic();
+        }
       } else if ((e.target as HTMLElement).closest('#btnDockExtract')) {
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.extractAtWaypointOrCamp();
       } else if ((e.target as HTMLElement).closest('#btnDockTp')) {
@@ -2372,7 +2374,8 @@ export const Stage9Runtime: any = {
       } else if (e.key === '3') {
         drinkBeltPotion('hero', 'mana'); renderBattleDynamic();
       } else if (e.key === '4') {
-        drinkBeltPotion('merc', 'rejuv'); renderBattleDynamic();
+        if (Game.combat?.merc && Game.combat.merc.hp <= 0) reviveMercenaryWithGold();
+        else { drinkBeltPotion('merc', 'rejuv'); renderBattleDynamic(); }
       } else if ((e.key === '5' || e.key === 'F1') && Game.activeTab === 'battle') {
         e.preventDefault(); queueManualHeroSkill('curse_lr'); renderBattleDynamic();
       } else if ((e.key === '6' || e.key === 'F2') && Game.activeTab === 'battle') {

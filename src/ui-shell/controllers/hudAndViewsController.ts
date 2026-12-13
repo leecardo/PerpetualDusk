@@ -23,7 +23,8 @@ import {
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
-  getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId
+  getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
+  getMercBuybackCost
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -296,6 +297,29 @@ export function renderBattleDynamic() {
       ? 'text-[11px] px-2 py-0.5 rounded bg-red-950/85 hover:bg-red-900/80 border border-red-600/70 text-red-200 transition cursor-pointer'
       : 'text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer';
   }
+  const quickBuyBtn = document.getElementById('btnQuickBuybackMerc');
+  const buyCostHud = getMercBuybackCost(heroStats.heroLevel || 1);
+  if (quickBuyBtn) {
+    if (c.merc.hp <= 0) {
+      quickBuyBtn.classList.remove('hidden');
+      quickBuyBtn.textContent = `🪙 买活(${buyCostHud.toLocaleString()}金)`;
+    } else {
+      quickBuyBtn.classList.add('hidden');
+    }
+  }
+  const beltFeedBtnHud = document.getElementById('btnFeedMerc');
+  if (beltFeedBtnHud) {
+    const mShort = getActiveMercSpec().shortTab;
+    if (c.merc.hp <= 0) {
+      beltFeedBtnHud.textContent = `🪙 买活[4]`;
+      beltFeedBtnHud.className = 'px-2 py-1 rounded bg-amber-800/90 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold transition';
+      beltFeedBtnHud.title = `快捷键 4：花费 ${buyCostHud.toLocaleString()} 金币立即满血买活随从并恢复光环`;
+    } else {
+      beltFeedBtnHud.textContent = `喂${mShort}`;
+      beltFeedBtnHud.className = 'px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition';
+      beltFeedBtnHud.title = `快捷键 4：给【${getActiveMercSpec().name}】喂药`;
+    }
+  }
   const mercQDrawer = document.getElementById('compactMercQuickDrawer');
   if (mercQDrawer && !mercQDrawer.classList.contains('hidden')) {
     const mSpecQ = getActiveMercSpec();
@@ -493,6 +517,10 @@ export function renderBattleDynamic() {
       <span class="text-[11px] text-emerald-300 mono-num">${gearAuraTag}</span>
     </div>
     <div class="text-[11px] text-stone-400 truncate">装备：<span class="q-unique">${wepName}</span> · <span class="text-amber-200">${hlmName}</span> · <span class="text-emerald-200">${armName}</span></div>
+    <div class="text-[10px] mono-num text-stone-400 flex flex-wrap items-center justify-between gap-1">
+      <span>防御 <strong class="text-stone-200">${mercStats.defense || 920}</strong> · 物免 <strong class="text-amber-200">${mercStats.damage_reduced_pct || 0}%</strong> · 吸血 <strong class="text-rose-300">${mercStats.life_leech_pct || 0}%</strong></span>
+      <span>火<span class="text-orange-300">${mercStats.fire_resist ?? 45}%</span>·电<span class="text-sky-300">${mercStats.lightning_resist ?? 45}%</span>·冰<span class="text-cyan-300">${mercStats.cold_resist ?? 45}%</span>·毒<span class="text-lime-300">${mercStats.poison_resist ?? 45}%</span></span>
+    </div>
     ${(() => {
       if (typeof ItemProcRuntime === 'undefined') return '';
       const mBadges = ItemProcRuntime.getActiveRelicBadges(heroStats, mercStats, true);
@@ -615,8 +643,15 @@ export function renderInventoryView() {
   if (invMercBar) {
     const curMSpec = getActiveMercSpec();
     const wepHint = { act1_rogue: '弓', act2_desert: '长柄', act3_ironwolf: '剑/球', act5_barbarian: '剑/斧/锤' };
+    const invBuyCost = getMercBuybackCost();
+    const mercDeadInv = Boolean(Game.combat?.merc && Game.combat.merc.hp <= 0);
     invMercBar.innerHTML = `
-      <span class="text-stone-400" title="切换佣兵时，头盔与胸甲直接保留，不兼容武器自动退回公共大箱子">契约随从 (${curMSpec.shortTab}·用${wepHint[curMSpec.id]}):</span>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-stone-400" title="切换佣兵时，头盔与胸甲直接保留，不兼容武器自动退回公共大箱子">契约随从 (${curMSpec.shortTab}·用${wepHint[curMSpec.id]}):</span>
+        ${mercDeadInv
+          ? `<button type="button" data-merc-buyback="1" class="px-2 py-0.5 rounded bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold cursor-pointer">🪙 立即买活 (${invBuyCost.toLocaleString()}金)</button>`
+          : `<span class="text-[10px] text-emerald-300">在场 HP ${Math.round(Game.combat?.merc?.hp || 0)}/${Game.combat?.merc?.maxHp || 0}</span>`}
+      </div>
       <div class="flex flex-wrap items-center gap-1">
         ${Object.values(MERC_ARCHETYPES).map(ma => `<button type="button" data-merc-type="${ma.id}" class="px-2 py-0.5 rounded border transition ${Game.mercType === ma.id ? 'ruin-btn-ember font-bold' : 'ruin-btn text-[10px]'}" title="${ma.name} · ${ma.roleTag}">${ma.shortTab}</button>`).join('')}
       </div>

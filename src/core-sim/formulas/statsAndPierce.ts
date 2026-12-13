@@ -1372,15 +1372,18 @@ export function getHeroAggregatedStats() {
 export function getMercAggregatedStats() {
   const spec = getActiveMercSpec();
   const aura = ensureValidMercStance();
-  const heroLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot())
-    ? (ChronicleRuntime.getActiveSlot().level || 85) : 85;
+  const activeSlForMerc = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const heroLvl = activeSlForMerc ? (activeSlForMerc.level || 85) : 85;
+  const baseElemRes = Math.min(66, (spec.id === 'act3_ironwolf' ? 48 : 34) + Math.floor(heroLvl * 0.36));
+  const innateLeech = spec.id === 'act5_barbarian' ? 6 : (spec.id === 'act2_desert' ? 3.5 : (spec.id === 'act1_rogue' ? 2.5 : 0));
   const st: Record<string, any> = {
     mercType: spec.id,
     mercName: spec.name,
+    heroLevel: heroLvl,
     aura,
     faster_cast_rate: 0,
     increased_attack_speed: (spec.id === 'act5_barbarian' && aura === 'frenzy_slayer') ? 35 : 0,
-    life_leech_pct: spec.id === 'act5_barbarian' ? 6 : 0,
+    life_leech_pct: innateLeech,
     conviction_aura_lvl: 0,
     meditation_aura_lvl: 0,
     fanaticism_aura_lvl: 0,
@@ -1388,18 +1391,25 @@ export function getMercAggregatedStats() {
     crushing_blow_pct: (spec.id === 'act5_barbarian' && aura === 'frenzy_slayer') ? 25 : 0,
     open_wounds_chance_pct: (spec.id === 'act1_rogue' && aura === 'flame_pierce') ? 40 : ((spec.id === 'act5_barbarian' && aura === 'frenzy_slayer') ? 55 : 0),
     damage_reduced_pct: spec.baseDr || 8,
-    all_resistances: spec.id === 'act3_ironwolf' ? 60 : 45,
-    fire_resist: spec.id === 'act3_ironwolf' ? 60 : 45,
-    defense: 920,
+    all_resistances: baseElemRes,
+    fire_resist: baseElemRes,
+    lightning_resist: baseElemRes,
+    cold_resist: baseElemRes,
+    poison_resist: baseElemRes,
+    max_resist_cap: 75,
+    defense: Math.round(420 + heroLvl * 14),
     wsm: -10,
     flat_grief_damage: 0,
     dmg: [160, 340],
-    maxHp: Math.round((850 + heroLvl * 22) * (spec.hpMult || 1.0)),
+    maxHp: Math.round((920 + heroLvl * 27) * (spec.hpMult || 1.0)),
     enemySlowFactor: (spec.id === 'act2_desert' && aura === 'holy_freeze') ? 0.76 : ((spec.id === 'act1_rogue' && aura === 'freezing_volley') ? 0.78 : 1.0),
     enemyDmgReductionFactor: (spec.id === 'act5_barbarian' && aura === 'battle_cry') ? 0.78 : 1.0,
     enemyPhysResStrip: (spec.id === 'act5_barbarian' && aura === 'battle_cry') ? 25 : ((spec.id === 'act1_rogue' && aura === 'inner_sight') ? 15 : 0)
   };
-  let totalEdPct = (spec.id === 'act2_desert' && aura === 'might') ? 95 : 0;
+  let totalEdPct = (spec.id === 'act2_desert' && aura === 'might') ? 115 : 0;
+  let mercBonusDefPct = 0;
+  let mercBonusStr = 0;
+  let mercHpPctBonus = 0;
   const mercBaseMin = Math.round(14 + heroLvl * (spec.isCaster ? 1.05 : 0.85));
   const mercBaseMax = Math.round(28 + heroLvl * (spec.isCaster ? 2.10 : 1.75));
   let rawWepDmg = [mercBaseMin, mercBaseMax];
@@ -1408,19 +1418,62 @@ export function getMercAggregatedStats() {
     if (!it || !it.identified || it.ethBroken) continue;
     const base = BASES[it.baseId];
     if (slot === 'merc_weapon') {
-      st.wsm = base.wsm || 0;
+      st.wsm = base ? (base.wsm || 0) : 0;
       if (it.weaponDamage) rawWepDmg = [it.weaponDamage[0], it.weaponDamage[1]];
     }
     if (it.defense) st.defense += it.defense;
-    for (const m of it.modifiers) {
+    for (const m of (it.modifiers || [])) {
       if (m.stat === 'enhanced_damage_pct') totalEdPct += m.value;
-      else if (m.stat === 'all_resistances') { st.all_resistances += m.value; st.fire_resist += m.value; }
-      else if (m.stat === 'fire_resist' || m.stat === 'lightning_resist') { st.fire_resist += Math.round(m.value * 0.6); }
-      else if (m.stat === 'max_life') { st.maxHp += m.value * 2; }
+      else if (m.stat === 'all_resistances') {
+        st.fire_resist += m.value;
+        st.lightning_resist += m.value;
+        st.cold_resist += m.value;
+        st.poison_resist += m.value;
+      } else if (m.stat === 'fire_resist') st.fire_resist += m.value;
+      else if (m.stat === 'lightning_resist') st.lightning_resist += m.value;
+      else if (m.stat === 'cold_resist') st.cold_resist += m.value;
+      else if (m.stat === 'poison_resist') st.poison_resist += m.value;
+      else if (m.stat === 'max_life') st.maxHp += Math.round(m.value * 2.2);
+      else if (m.stat === 'vitality') st.maxHp += Math.round(m.value * 3.5);
+      else if (m.stat === 'strength') { mercBonusStr += m.value; totalEdPct += Math.round(m.value * 0.6); }
+      else if (m.stat === 'all_attributes') {
+        st.maxHp += Math.round(m.value * 3.5);
+        mercBonusStr += m.value;
+        totalEdPct += Math.round(m.value * 0.6);
+      }
+      else if (m.stat === 'max_life_pct' || m.stat === 'battle_orders_pct') mercHpPctBonus += m.value;
+      else if (m.stat === 'enhanced_defense_pct') mercBonusDefPct += m.value;
+      else if (m.stat === 'flat_defense') st.defense += m.value;
       else st[m.stat] = (st[m.stat] || 0) + m.value;
     }
   }
-  const activeSlForMerc = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  st.defense += Math.round(mercBonusStr * 1.5);
+
+  // 全队生命/防御增益同步辐射契约随从：主角主副手 CTA 战斗体制、太古德鲁伊橡木智者灵气与苦修者亚瑞特战吼
+  let heroBoLvl = 0;
+  for (const wKey of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
+    const hWep = Game.equipped && Game.equipped[wKey];
+    if (hWep && hWep.identified && !hWep.ethBroken && Array.isArray(hWep.modifiers)) {
+      for (const hm of hWep.modifiers) {
+        if (hm.stat === 'battle_orders_oskill') heroBoLvl = Math.max(heroBoLvl, hm.value);
+      }
+    }
+  }
+  if (heroBoLvl > 0) {
+    mercHpPctBonus += Math.round((20 + heroBoLvl * 2.5) * 0.65);
+  }
+  if (activeSlForMerc && (activeSlForMerc.primaryMastery === 'primal_druid' || activeSlForMerc.secondaryMastery === 'primal_druid')) {
+    mercHpPctBonus += activeSlForMerc.primaryMastery === 'primal_druid' ? 18 : 10;
+  }
+  if (Game.combat && (Game.combat.battleCryBuffTicks || 0) > 0) {
+    mercHpPctBonus += 14;
+    mercBonusDefPct += 25;
+    st.damage_reduced_pct += 8;
+  }
+  if (Game.combat && (Game.combat.holyShieldBuffTicks || 0) > 0) {
+    mercBonusDefPct += 18;
+  }
+
   const golemFanatForMerc = Boolean(activeSlForMerc && activeSlForMerc.ironGolem && (activeSlForMerc.ironGolem.fanaticismLvl || 0) > 0);
   if (st.fanaticism_aura_lvl > 0 || golemFanatForMerc) {
     st.increased_attack_speed += 35;
@@ -1439,19 +1492,32 @@ export function getMercAggregatedStats() {
   if (anyBondActive) {
     st.increased_attack_speed += 25;
     st.damage_reduced_pct += 12;
+    mercHpPctBonus += 15;
     st.ks_merc_bond_active = true;
+  }
+  if (mercBonusDefPct > 0) {
+    st.defense = Math.round(st.defense * (1 + mercBonusDefPct / 100));
   }
   if ((Game.combat && (Game.combat.mercChillingArmorTicks || 0) > 0)) {
     st.defense = Math.round(st.defense * 1.18);
   }
+  if (mercHpPctBonus > 0) {
+    st.maxHp = Math.round(st.maxHp * (1 + mercHpPctBonus / 100));
+  }
+  st.team_hp_bonus_pct = mercHpPctBonus;
   const bondMult = anyBondActive ? 1.65 : 1.0;
   const mult = (spec.isCaster
     ? (1 + (45 + (st.all_skills || 0) * 18 + st.faster_cast_rate * 0.75) / 100)
     : (1 + (55 + totalEdPct * 0.52) / 100)) * bondMult;
   const griefFlat = Math.round((st.flat_grief_damage || 0) * 0.55);
   st.dmg = [Math.floor((rawWepDmg[0] + griefFlat) * mult), Math.floor((rawWepDmg[1] + griefFlat) * mult)];
-  st.all_resistances = Math.min(75, st.all_resistances);
-  st.fire_resist = Math.min(75, st.fire_resist);
+  const mercResCap = Math.min(85, 75 + (st.max_all_resist || 0));
+  st.max_resist_cap = mercResCap;
+  st.fire_resist = Math.max(-60, Math.min(mercResCap, Math.round(st.fire_resist)));
+  st.lightning_resist = Math.max(-60, Math.min(mercResCap, Math.round(st.lightning_resist)));
+  st.cold_resist = Math.max(-60, Math.min(mercResCap, Math.round(st.cold_resist)));
+  st.poison_resist = Math.max(-60, Math.min(mercResCap, Math.round(st.poison_resist)));
+  st.all_resistances = Math.round((st.fire_resist + st.lightning_resist + st.cold_resist + st.poison_resist) / 4);
   st.damage_reduced_pct = Math.min(50, st.damage_reduced_pct);
   return st;
 }

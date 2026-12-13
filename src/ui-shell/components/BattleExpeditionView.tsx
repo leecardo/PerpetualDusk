@@ -72,6 +72,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             <span id="compactHeroXpText" className="text-[11px] text-amber-200">经验 0%</span>
           </button>
           <button id="compactMercHpPill" type="button" className="text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer" title="点击展开/收起契约佣兵快捷切换、光环姿态与穿戴装备面板">🛡 随从 100% ▾</button>
+          <button id="btnQuickBuybackMerc" type="button" data-merc-buyback="1" className="hidden text-[11px] px-2 py-0.5 rounded bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 font-bold transition cursor-pointer shadow-sm" title="花费金币立即满血买活契约随从并恢复光环（随从阵亡时按快捷键 [4] 亦可直接买活）">🪙 买活</button>
           <span id="dpsReadout" className="text-[11px] px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">DPS: 0</span>
           <span id="compactWaveSummary" className="text-[11px] text-[#b5a793] truncate max-w-[180px] sm:max-w-[240px]">待命</span>
         </div>

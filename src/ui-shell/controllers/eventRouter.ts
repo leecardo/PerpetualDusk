@@ -15,7 +15,7 @@ import {
   isItemCompatibleWithActiveMercWeapon, getMercTargetSlotForHeroGear,
   switchMercenaryContract, getHeroAggregatedStats, getMercAggregatedStats,
   buildExpeditionMap, spawnWaveForCurrentNode, stepSingleTick,
-  extractBagToStash, drinkBeltPotion, findItemAnywhere, runFpCraft,
+  extractBagToStash, drinkBeltPotion, reviveMercenaryWithGold, findItemAnywhere, runFpCraft,
   runLpFusion, corruptWithWorldstone, simulateOfflineTwoHours,
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
   Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
@@ -267,7 +267,14 @@ export function bindAllEvents() {
   document.getElementById('btnDrinkRejuv').addEventListener('click', () => { drinkBeltPotion('hero', 'rejuv'); renderBattleDynamic(); });
   document.getElementById('btnDrinkHeal').addEventListener('click', () => { drinkBeltPotion('hero', 'heal'); renderBattleDynamic(); });
   document.getElementById('btnDrinkMana').addEventListener('click', () => { drinkBeltPotion('hero', 'mana'); renderBattleDynamic(); });
-  document.getElementById('btnFeedMerc').addEventListener('click', () => { drinkBeltPotion('merc', 'rejuv'); renderBattleDynamic(); });
+  document.getElementById('btnFeedMerc').addEventListener('click', () => {
+    if (Game.combat?.merc && Game.combat.merc.hp <= 0) reviveMercenaryWithGold();
+    else { drinkBeltPotion('merc', 'rejuv'); renderBattleDynamic(); }
+  });
+  const btnQuickBuyMercEl = document.getElementById('btnQuickBuybackMerc');
+  if (btnQuickBuyMercEl) {
+    btnQuickBuyMercEl.addEventListener('click', () => { reviveMercenaryWithGold(); });
+  }
   document.getElementById('btnRefillBelt').addEventListener('click', () => {
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     showToast('腰带药水已补满', 'info');
@@ -802,26 +809,7 @@ export function bindAllEvents() {
       return;
     }
     if ((e.target as HTMLElement).closest('[data-merc-buyback]')) {
-      const mbCard = document.getElementById('mercBattleCard');
-      const proxyBtn = new (mbCard.constructor || Object)();
-      if (Game.combat.merc.hp <= 0) {
-        const heroLvl = getHeroAggregatedStats().heroLevel || 1;
-        const cost = Math.min(50000, 350 + heroLvl * 180);
-        if ((Game.drawer.materials.gold || 0) < cost) {
-          showToast(`金币不足 ${cost.toLocaleString()}！等待重整倒计时结束即可免费归队`, 'warn');
-          return;
-        }
-        Game.drawer.materials.gold -= cost;
-        const mSt = getMercAggregatedStats();
-        Game.combat.merc.maxHp = mSt.maxHp;
-        Game.combat.merc.hp = mSt.maxHp;
-        Game.combat.merc.reviveTicks = 0;
-        Game.combat.merc.elapsed = 0;
-        SoundFx.potionGulp();
-        showToast(`已花费 ${cost.toLocaleString()} 金币立即复活【${getActiveMercSpec().shortTab}】！`, 'gold');
-        if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-        renderAll();
-      }
+      reviveMercenaryWithGold();
       return;
     }
     const eqJump = (e.target as HTMLElement).closest('[data-merc-goto-equip]');

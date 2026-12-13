@@ -31,9 +31,12 @@ export const MonsterEcologyRuntime: any = {
     if (!c.mercDots) c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
   },
 
-  getCurseLowerResistStrip() {
+  getCurseLowerResistStrip(who = 'hero') {
     const c = (typeof Game !== 'undefined') ? Game.combat : null;
-    if (!c || !c.heroCurses || (c.heroCurses.lower_resist || 0) <= 0) return 0;
+    if (!c) return 0;
+    this.ensureCombatStatusContainers(c);
+    const bag = who === 'merc' ? c.mercCurses : c.heroCurses;
+    if (!bag || (bag.lower_resist || 0) <= 0) return 0;
     const diffId = getActiveDifficultySpec().id;
     return diffId === 'hell' ? 38 : (diffId === 'nightmare' ? 26 : 16);
   },
@@ -124,7 +127,7 @@ export const MonsterEcologyRuntime: any = {
     const dur = Math.max(50, Math.round(135 * scale));
     let basePer5f = Math.max(3, Math.round(rawHitDmg * 0.14));
     if (dotKind === 'poison') {
-      const pRes = targetWho === 'hero' ? (heroStats.poison_resist ?? 0) : (mercStats.all_resistances ?? 45);
+      const pRes = targetWho === 'hero' ? (heroStats.poison_resist ?? 0) : (mercStats.poison_resist ?? mercStats.all_resistances ?? 45);
       const mult = pRes >= 75 ? Math.max(0.25, 0.72 - (pRes - 75) * 0.02) : (0.72 + ((75 - pRes) / 100) * 0.55);
       basePer5f = Math.max(2, Math.round(basePer5f * mult));
       bag.poisonTicks = Math.max(bag.poisonTicks, dur);
@@ -194,7 +197,8 @@ export const MonsterEcologyRuntime: any = {
     }
     applyUnitDots(c.merc, c.mercDots, false, getActiveMercSpec().stageX);
     if (c.merc.hp === 0 && (c.merc.reviveTicks || 0) <= 0) {
-      c.merc.reviveTicks = 150;
+      const dIdDot = getActiveDifficultySpec().id;
+      c.merc.reviveTicks = dIdDot === 'hell' ? 250 : (dIdDot === 'nightmare' ? 200 : 150);
       this.cleanseTarget('merc', 'full');
     }
     return false;

@@ -534,33 +534,48 @@ export const T1_CORE_SET_ITEM_IDS = new Set<string>([
   'set_warlord_shield'
 ]);
 
+export const T2_TACTICAL_UTILITY_UNIQUE_IDS = new Set<string>([
+  'uniq_naj_tele_staff',
+  'uniq_vipermagi',
+  'uniq_guillaume',
+  'uniq_dracul',
+  'uniq_stormshield',
+  'uniq_reapers',
+  'uniq_gorerider',
+  'uniq_wartraveler',
+  'uniq_raven_frost',
+  'uniq_bk_ring',
+  'uniq_oculus'
+]);
+
 export function getUniqueGrailRarityTier(u: any): { tier: 'T0' | 'T1' | 'T2' | 'T3'; weight: number; gate: number; badge: string } {
-  if (!u) return { tier: 'T3', weight: 1.0, gate: 1.0, badge: 'T3常规' };
+  if (!u) return { tier: 'T3', weight: 0.44, gate: 0.52, badge: 'T3常规' };
   if (T0_MYTHIC_GRAIL_UNIQUE_IDS.has(u.id)) {
     return { tier: 'T0', weight: 0.065, gate: 0.15, badge: '★T0太古圣杯神物' };
   }
   if (T1_CORE_BUILD_UNIQUE_IDS.has(u.id)) {
     return { tier: 'T1', weight: 0.14, gate: 0.30, badge: '◆T1流派核心引擎' };
   }
-  if ((u.qlvl || 30) >= 68) {
-    return { tier: 'T2', weight: 0.45, gate: 0.72, badge: '◇T2高阶菁英暗金' };
+  if (T2_TACTICAL_UTILITY_UNIQUE_IDS.has(u.id) || (u.qlvl || 30) >= 68) {
+    return { tier: 'T2', weight: 0.38, gate: 0.62, badge: '◇T2高阶菁英暗金' };
   }
-  return { tier: 'T3', weight: 1.0, gate: 1.0, badge: 'T3传世暗金' };
+  return { tier: 'T3', weight: 0.44, gate: 0.52, badge: 'T3传世暗金' };
 }
 
 export function getSetGrailRarityTier(si: any): { tier: 'T1' | 'T2'; weight: number; gate: number; badge: string } {
   if (si && T1_CORE_SET_ITEM_IDS.has(si.id)) {
     return { tier: 'T1', weight: 0.18, gate: 0.32, badge: '◆T1套装核心重器' };
   }
-  return { tier: 'T2', weight: 1.0, gate: 1.0, badge: 'T2套装部件' };
+  return { tier: 'T2', weight: 0.68, gate: 0.78, badge: 'T2套装部件' };
 }
 
-export function rollWeightedUniqueFromPool(pool: any[]) {
+export function rollWeightedUniqueFromPool(pool: any[], weightMultFn?: (u: any) => number) {
   if (!Array.isArray(pool) || pool.length === 0) return null;
   if (pool.length === 1) return pool[0];
   let sum = 0;
   const ws = pool.map(u => {
-    const w = getUniqueGrailRarityTier(u).weight;
+    const extMult = typeof weightMultFn === 'function' ? Math.max(0.01, weightMultFn(u)) : 1.0;
+    const w = getUniqueGrailRarityTier(u).weight * extMult;
     sum += w;
     return w;
   });
@@ -572,12 +587,13 @@ export function rollWeightedUniqueFromPool(pool: any[]) {
   return pool[0];
 }
 
-export function rollWeightedSetFromPool(pool: any[]) {
+export function rollWeightedSetFromPool(pool: any[], weightMultFn?: (s: any) => number) {
   if (!Array.isArray(pool) || pool.length === 0) return null;
   if (pool.length === 1) return pool[0];
   let sum = 0;
   const ws = pool.map(s => {
-    const w = getSetGrailRarityTier(s).weight;
+    const extMult = typeof weightMultFn === 'function' ? Math.max(0.01, weightMultFn(s)) : 1.0;
+    const w = getSetGrailRarityTier(s).weight * extMult;
     sum += w;
     return w;
   });

@@ -284,12 +284,15 @@ export function stepSingleTick() {
       pushLog(`契约随从【${mercSpec.name}】已在营地祭司看护下重整旗鼓重返战线！`, 'text-emerald-300');
     }
   } else {
-    // A2祈祷光环全队回血 & A5亚瑞特蛮族自愈
-    if (Game.mercType === 'act2_desert' && mercStats.aura === 'prayer' && c.tick % 10 === 0) {
-      c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + 26);
-      c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + 34);
-    } else if (Game.mercType === 'act5_barbarian' && c.tick % 10 === 0) {
-      c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + 48);
+    // 四幕契约随从常驻战地体魄自愈 + A2祈祷光环全队百分比续航 + A5亚瑞特蛮族重装自愈
+    if (c.tick % 10 === 0) {
+      const baseRegenRatio = Game.mercType === 'act5_barbarian' ? 0.015 : (Game.mercType === 'act2_desert' ? 0.009 : 0.007);
+      const naturalMercRegen = Math.max(10, Math.round(c.merc.maxHp * baseRegenRatio));
+      c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + naturalMercRegen);
+      if (Game.mercType === 'act2_desert' && mercStats.aura === 'prayer') {
+        c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(22 + c.hero.maxHp * 0.012));
+        c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(24 + c.merc.maxHp * 0.012));
+      }
     }
 
     if (c.merc.fhrLeft > 0) {
@@ -356,6 +359,10 @@ export function stepSingleTick() {
                 const effR = Math.max(-20, riPhysR.res - (em._rogueSightStrip || 0));
                 const physPart = Math.max(1, Math.floor(rawRogue * (1 - effR / 100)));
                 damageEnemy(em, physPart, heroStats);
+                const rogueLeechPct = (mercStats.life_leech_pct || 0) + ((em.lifetapTicks || 0) > 0 ? 12 : 0);
+                if (rogueLeechPct > 0 && c.merc.hp > 0) {
+                  c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(physPart * (rogueLeechPct / 200))));
+                }
               }
               if (mercStats.aura === 'flame_pierce' && em.hp > 0) {
                 const riFireR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'fire');
@@ -390,8 +397,9 @@ export function stepSingleTick() {
                 totalDealt += dealtB;
               }
             }
-            if ((mercStats.life_leech_pct || 0) > 0 && c.merc.hp > 0 && totalDealt > 0) {
-              c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(totalDealt * (mercStats.life_leech_pct / 260))));
+            const barbEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifetapTicks || 0) > 0 ? 14 : 0);
+            if (barbEffLeech > 0 && c.merc.hp > 0 && totalDealt > 0) {
+              c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(totalDealt * (barbEffLeech / 195))));
             }
             if (isMercSigSkill && typeof StageBridge !== 'undefined') {
               StageBridge.pushBurstFx('vfx_crimson_cleave', 7.25, 1, { size: 62, maxAge: 12 });
@@ -421,8 +429,9 @@ export function stepSingleTick() {
                 dealtMerc += pierceSplash;
               }
             }
-            if (dealtMerc > 0 && (mercStats.life_leech_pct || 0) > 0 && c.merc.hp > 0) {
-              const leeched = Math.max(1, Math.floor(dealtMerc * (mercStats.life_leech_pct / 270)));
+            const spearEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifetapTicks || 0) > 0 ? 14 : 0);
+            if (dealtMerc > 0 && spearEffLeech > 0 && c.merc.hp > 0) {
+              const leeched = Math.max(1, Math.floor(dealtMerc * (spearEffLeech / 195)));
               c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + leeched);
             }
             if (isMercSigSkill && typeof StageBridge !== 'undefined') {
@@ -474,14 +483,46 @@ export function stepSingleTick() {
         MonsterEcologyRuntime.inflictCurse(e, hitMerc && pickedCurse !== 'blood_mana' ? (Math.random() < 0.45 ? 'merc' : 'hero') : 'hero', pickedCurse);
       }
 
-      // 贯通攻击（电鬼幽冥电束 / 恐惧魔君红电）顺带灼击前排随从
+      const calcMercMitigatedIncomingHit = (rawIncoming: number, isPierceBeam: boolean) => {
+        const affMerc = e.affixIds || [];
+        const mercHitElem = affMerc.includes('fire_enchanted') ? 'fire'
+          : (affMerc.includes('lightning_enchanted') ? 'light'
+          : (affMerc.includes('cold_enchanted') || affMerc.includes('holy_freeze') ? 'cold'
+          : (e.atkElem || 'phys')));
+        const mercPhysDr = Math.max(-35, Math.min(50, (mercStats.damage_reduced_pct || 0) - MonsterEcologyRuntime.getCursePhysDrStrip('merc')));
+        if (mercHitElem === 'phys') {
+          return Math.max(1, Math.floor(rawIncoming * (1 - mercPhysDr / 100)));
+        }
+        const mercResMap: Record<string, number> = {
+          light: mercStats.lightning_resist ?? mercStats.all_resistances ?? 45,
+          fire: mercStats.fire_resist ?? mercStats.all_resistances ?? 45,
+          cold: mercStats.cold_resist ?? mercStats.all_resistances ?? 45,
+          poison: mercStats.poison_resist ?? mercStats.all_resistances ?? 45
+        };
+        const lrStripMerc = typeof MonsterEcologyRuntime.getCurseLowerResistStrip === 'function'
+          ? MonsterEcologyRuntime.getCurseLowerResistStrip('merc')
+          : 0;
+        const convStripMerc = affMerc.includes('conviction') ? 28 : 0;
+        const effMercRes = Math.max(-60, Math.min(mercStats.max_resist_cap || 75, (mercResMap[mercHitElem] ?? 45) - lrStripMerc - convStripMerc));
+        // 75%满抗 -> 0.42x 元素伤，50%抗 -> 0.62x，0%抗 -> 1.02x，负抗按比例放大；物理诅咒(伤害加深/衰老)绝不错误放大纯元素部分
+        const mercElemMult = Math.max(0.22, 1.02 - effMercRes * 0.008);
+        const isPureSpellOrBeam = Boolean(e.bypassDef || isPierceBeam);
+        const physRatio = isPureSpellOrBeam ? 0.20 : 0.50;
+        const elemRatio = 1 - physRatio;
+        const physMitMult = 1 - (isPureSpellOrBeam ? Math.max(-12, mercPhysDr) : mercPhysDr) / 100;
+        return Math.max(1, Math.floor(rawIncoming * (physRatio * physMitMult + elemRatio * mercElemMult)));
+      };
+      const curDiffIdForMerc = getActiveDifficultySpec().id;
+      const mercReviveFrames = curDiffIdForMerc === 'hell' ? 250 : (curDiffIdForMerc === 'nightmare' ? 200 : 150);
+
+      // 贯通攻击（电鬼幽冥电束 / 恐惧魔君红电）顺带灼击前排随从（现真实结算随从电/火抗性与物免）
       if (pierceBoth && c.merc.hp > 0) {
-        const splashMerc = Math.max(1, Math.floor(raw * 0.58 * (1 - (mercStats.damage_reduced_pct || 0) / 100)));
+        const splashMerc = calcMercMitigatedIncomingHit(Math.round(raw * 0.58), true);
         c.merc.hp = Math.max(0, c.merc.hp - splashMerc);
         if (c.merc.hp === 0) {
-          c.merc.reviveTicks = 150;
+          c.merc.reviveTicks = mercReviveFrames;
           MonsterEcologyRuntime.cleanseTarget('merc', 'full');
-          pushLog(`契约随从【${mercSpec.name}】在贯通雷焰下力战负伤退场（150帧后重整归队）！`, 'text-red-400');
+          pushLog(`契约随从【${mercSpec.name}】在贯通雷焰下力战负伤退场（${(mercReviveFrames / 25).toFixed(0)}s后重整归队，也可点击顶栏「🪙买活」立即复活）！`, 'text-red-400');
         }
       }
 
@@ -502,16 +543,15 @@ export function stepSingleTick() {
         if (typeof ItemProcRuntime !== 'undefined') {
           ItemProcRuntime.onUnitStruck('merc', e, aliveEnemies.filter(x => x.hp > 0), heroStats, mercStats);
         }
-        const mercDr = Math.max(-35, (mercStats.damage_reduced_pct || 0) - MonsterEcologyRuntime.getCursePhysDrStrip('merc'));
-        const mercFinal = Math.max(1, Math.floor(raw * (1 - mercDr / 100)));
+        const mercFinal = calcMercMitigatedIncomingHit(raw, false);
         c.merc.hp = Math.max(0, c.merc.hp - mercFinal);
         if (e.dotKind && Math.random() < (e.dotChance || 0.45)) {
           MonsterEcologyRuntime.inflictDot(e, 'merc', e.dotKind, raw, heroStats, mercStats);
         }
         if (c.merc.hp === 0) {
-          c.merc.reviveTicks = 150;
+          c.merc.reviveTicks = mercReviveFrames;
           MonsterEcologyRuntime.cleanseTarget('merc', 'full');
-          pushLog(`契约随从【${mercSpec.name}】力战负伤退场（光环暂断，150帧后重整归队，也可花金币立即买活）！`, 'text-red-400');
+          pushLog(`契约随从【${mercSpec.name}】力战负伤退场（光环暂断，${(mercReviveFrames / 25).toFixed(0)}s后免费归队，或点「🪙买活」/按[4]立即复活）！`, 'text-red-400');
         }
       } else {
         if ((heroStats.teleport_oskill || 0) > 0 && Math.random() < 0.24) {
@@ -2296,16 +2336,35 @@ export function onMonsterKilled(enemy, heroStats) {
   let pickedBucketKeys = basePool;
   let pickedBucketId = 'all';
   if (slotBuckets.length > 0) {
-    const totBw = slotBuckets.reduce((s, b) => s + b.w, 0);
+    const effBuckets = slotBuckets.map(b => ({
+      ...b,
+      effW: b.w * LootEntropyRuntime.getBucketAntiStreakMult(b.id)
+    }));
+    const totBw = effBuckets.reduce((s, b) => s + b.effW, 0);
     let br = Math.random() * totBw;
-    for (const bk of slotBuckets) {
-      if (br < bk.w) { pickedBucketKeys = bk.keys; pickedBucketId = bk.id; break; }
-      br -= bk.w;
+    for (const bk of effBuckets) {
+      if (br < bk.effW) { pickedBucketKeys = bk.keys; pickedBucketId = bk.id; break; }
+      br -= bk.effW;
     }
   }
-  // v78 智能职业与武器子类型密度均衡加权：消除弓弩底材条目多且无职业限制导致的非弓系角色掉弓过高问题
+  // v78+v84 智能职业、等级钟形曲线与防连发熵增底材抽取：消除低级普通底材在噩梦/地狱长期霸榜及单一物品集中连掉问题
   const activePriForLoot = activeSlForDrop ? (activeSlForDrop.primaryMastery || 'storm_sorcery') : 'storm_sorcery';
   const activeMercForLoot = activeSlForDrop ? (activeSlForDrop.mercType || Game.mercType || 'act2_desert') : (Game.mercType || 'act2_desert');
+  const getBaseClassAffinity = (bKey: string) => {
+    const bDef = BASES[bKey];
+    const sub = bDef?.subType || '';
+    const reqC = BASE_CLASS_RESTRICTIONS[bKey];
+    let clsW = 1.0;
+    if (reqC) {
+      clsW = reqC.includes(activePriForLoot) ? 1.35 : 0.34;
+    } else if (sub === 'bow') {
+      clsW = activePriForLoot === 'valkyrie_ranger' ? 1.25 : (activeMercForLoot === 'act1_rogue' ? 0.65 : 0.36);
+    }
+    if (sub === 'quiver' && activePriForLoot !== 'valkyrie_ranger') {
+      clsW = 0.22;
+    }
+    return clsW;
+  };
   const weightedBaseId = (() => {
     if (pickedBucketKeys.length <= 1) return pickedBucketKeys[0];
     const subCounts: Record<string, number> = {};
@@ -2320,23 +2379,20 @@ export function onMonsterKilled(enemy, heroStats) {
     const weights = pickedBucketKeys.map(k => {
       const bDef = BASES[k];
       const sub = bDef?.subType || '';
-      const reqC = BASE_CLASS_RESTRICTIONS[k];
-      let clsW = 1.0;
-      if (reqC) {
-        clsW = reqC.includes(activePriForLoot) ? 1.35 : 0.32;
-      } else if (sub === 'bow') {
-        // 弓弩主手仅朔风游侠与第一幕罗格随从高频需求；其余7职业压至与他职专武同级的低跨职掉率
-        clsW = activePriForLoot === 'valkyrie_ranger' ? 1.25 : (activeMercForLoot === 'act1_rogue' ? 0.65 : 0.36);
-      }
-      if (sub === 'quiver' && activePriForLoot !== 'valkyrie_ranger') {
-        clsW = 0.22;
-      }
+      const clsW = getBaseClassAffinity(k);
       const densityW = (pickedBucketId === 'weapon' && (subCounts[sub] || 1) > 1)
         ? (1.0 / Math.pow(subCounts[sub], 0.45))
         : 1.0;
       const bQlvl = bDef?.qlvl || 15;
-      const tcTierW = bQlvl >= 80 ? (isHighAlvlZone ? 0.085 : 0.045) : (bQlvl >= 69 ? 0.15 : (bQlvl >= 43 ? 0.52 : 1.0));
-      const w = clsW * densityW * tcTierW;
+      const isJewelryBase = bDef?.slot === 'ring' || bDef?.slot === 'amulet';
+      const rawTierW = bQlvl >= 80
+        ? (isHighAlvlZone ? 0.15 : 0.085)
+        : (bQlvl >= 70 ? 0.28 : (bQlvl >= 43 ? 0.66 : 1.0));
+      // 随怪物等级推进平滑衰减早已过时的普通/早期底材权重（如 Lv.50+ 噩梦/地狱不再高频刷出 bQlvl 4 鸢盾与 bQlvl 6 轻铁手）
+      const outgrownGap = isJewelryBase ? 0 : Math.max(0, mLvl - bQlvl - 18);
+      const outgrownDecay = Math.max(0.18, 1.0 / (1 + outgrownGap * 0.055));
+      const antiStreakW = LootEntropyRuntime.getBaseAntiStreakMult(k);
+      const w = clsW * densityW * rawTierW * outgrownDecay * antiStreakW;
       wSum += w;
       return w;
     });
@@ -2354,10 +2410,10 @@ export function onMonsterKilled(enemy, heroStats) {
   const effSetMf = calcEffectiveSetMf(rawMf);
   const effRareMf = calcEffectiveRareMf(rawMf);
   const lvlMaturity = Math.min(1, Math.max(0, (mLvl - 6) / 74));
-  // v69 600小时（60天×10h/天）圣杯长线爆率模型：地狱难度暗金/绿装基础出率下调至 v68 的 0.85%（不足1%！），配合 T1核心(0.22)/T0神物(0.10) 分级闸门！
+  // v69+v84 圣杯长线爆率与普通/噩梦收束校准：杜绝普通/噩梦因候选池窄而高频爆出新月小盾、摩西盾、法拳、娜吉杖
   const bossQMult = enemy.isBoss ? 1.80 : (enemy.isElite ? 0.68 : 0.14);
-  const hellGrailUniqScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.055 : 0.16);
-  const hellGrailSetScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.060 : 0.18);
+  const hellGrailUniqScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.035 : 0.082);
+  const hellGrailSetScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.042 : 0.105);
   const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
   const setChance = 0.026 * bossQMult * (1 + effSetMf / 165) * hellGrailSetScale;
   // v60 校准金色(亮金)与蓝色(魔法)金字塔比例：显著下调早期与常规亮金泛滥率，抬升蓝色魔法装为主力过渡与珠宝匠/技能蓝装来源！
@@ -2417,16 +2473,41 @@ export function onMonsterKilled(enemy, heroStats) {
     }
   }
 
-  const eligibleSets = SET_ITEMS.filter(si => si.baseId === baseId && (si.qlvl || 55) <= mLvl + 6);
+  const matchesPickedBucket = (bKey: string) => {
+    const bObj = BASES[bKey];
+    if (!bObj) return false;
+    if (pickedBucketId === 'weapon') return bObj.slot === 'weapon';
+    if (pickedBucketId === 'shield') return bObj.slot === 'shield' && bObj.subType === 'shield';
+    if (pickedBucketId === 'offhand_special') return bObj.slot === 'shield' && bObj.subType !== 'shield';
+    if (pickedBucketId === 'armor') return bObj.slot === 'armor';
+    if (pickedBucketId === 'helm') return bObj.slot === 'helm';
+    if (pickedBucketId === 'acc_armor') return ['gloves', 'boots', 'belt_eq'].includes(bObj.slot);
+    if (pickedBucketId === 'jewelry') return ['amulet', 'ring'].includes(bObj.slot);
+    if (pickedBucketId === 'merc') return String(bObj.slot || '').startsWith('merc_');
+    return true;
+  };
+  const maxUniqQlvl = mLvl + (enemy.isBoss ? 5 : 3);
+  const eligibleSets = SET_ITEMS.filter(si => matchesPickedBucket(si.baseId) && (si.qlvl || 55) <= mLvl + 6);
   if (roll < uniqueChance) {
-    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && u.qlvl <= mLvl + 4);
+    // v84 同部位桶级暗金池 + 等级契合度 + 环形防连发熵增缓冲 + 已持有重复软衰减：彻底终结单一低阶底材垄断暗金及同款连续集中掉落
+    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
     let matchUniq = null;
     if (candidates.length > 0) {
-      const candU = rollWeightedUniqueFromPool(candidates);
+      const smallPoolDamp = Math.min(1.0, 0.36 + candidates.length * 0.08);
+      const candU = rollWeightedUniqueFromPool(candidates, (u: any) => {
+        const baseAffinity = u.baseId === baseId ? 1.42 : 1.0;
+        const clsAff = getBaseClassAffinity(u.baseId);
+        const uGap = Math.max(0, mLvl - (u.qlvl || 20) - 18);
+        const lvlFit = Math.max(0.26, 1.0 / (1 + uGap * 0.048));
+        const streakMult = LootEntropyRuntime.getUniqueAntiStreakMult(u.id);
+        const ownedCnt = LootEntropyRuntime.countOwnedUnique(u.id);
+        const ownedDamp = ownedCnt >= 2 ? 0.18 : (ownedCnt === 1 ? 0.42 : 1.0);
+        return baseAffinity * clsAff * lvlFit * streakMult * ownedDamp;
+      });
       if (candU) {
         const tierInfo = getUniqueGrailRarityTier(candU);
-        const bossGateBoost = enemy.isBoss ? 1.25 : (isTzKill ? 1.12 : 1.0);
-        if (Math.random() < Math.min(1.0, tierInfo.gate * bossGateBoost)) {
+        const bossGateBoost = enemy.isBoss ? 1.22 : (isTzKill ? 1.10 : 1.0);
+        if (Math.random() < Math.min(0.95, tierInfo.gate * bossGateBoost * smallPoolDamp)) {
           matchUniq = candU;
         }
       }
@@ -2436,6 +2517,7 @@ export function onMonsterKilled(enemy, heroStats) {
       const lpRoll = Math.random();
       const lp = mLvl >= 48 ? (lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0) : 0;
       dropped = createItemFromUnique(matchUniq.id, false, lp);
+      LootEntropyRuntime.recordUniqueDrop(matchUniq.id);
       Game.grail.uniques.add(matchUniq.id);
       SoundFx.uniqueDrop();
     } else if (Math.random() < (mLvl >= 48 ? 0.28 : 0.15)) {
@@ -2446,10 +2528,23 @@ export function onMonsterKilled(enemy, heroStats) {
       if (!dropped) return;
     }
   } else if (roll < uniqueChance + setChance) {
-    const candSet = eligibleSets.length > 0 ? rollWeightedSetFromPool(eligibleSets) : null;
-    const setGatePass = candSet ? (Math.random() < Math.min(1.0, getSetGrailRarityTier(candSet).gate * (enemy.isBoss ? 1.25 : 1.0))) : false;
+    const smallSetPoolDamp = Math.min(1.0, 0.42 + eligibleSets.length * 0.08);
+    const candSet = eligibleSets.length > 0
+      ? rollWeightedSetFromPool(eligibleSets, (si: any) => {
+          const baseAffinity = si.baseId === baseId ? 1.40 : 1.0;
+          const clsAff = getBaseClassAffinity(si.baseId);
+          const streakMult = LootEntropyRuntime.getSetAntiStreakMult(si.id);
+          const ownedCnt = LootEntropyRuntime.countOwnedSet(si.id);
+          const ownedDamp = ownedCnt >= 2 ? 0.24 : (ownedCnt === 1 ? 0.52 : 1.0);
+          return baseAffinity * clsAff * streakMult * ownedDamp;
+        })
+      : null;
+    const setGatePass = candSet
+      ? (Math.random() < Math.min(0.95, getSetGrailRarityTier(candSet).gate * (enemy.isBoss ? 1.22 : 1.0) * smallSetPoolDamp))
+      : false;
     if (candSet && setGatePass) {
       dropped = createItemFromSet(candSet.id, false);
+      LootEntropyRuntime.recordSetDrop(candSet.id);
       Game.grail.sets = Game.grail.sets || new Set();
       Game.grail.sets.add(candSet.id);
       SoundFx.uniqueDrop();
@@ -2490,6 +2585,7 @@ export function onMonsterKilled(enemy, heroStats) {
   }
 
   if (!dropped) return;
+  LootEntropyRuntime.recordBaseDrop(pickedBucketId, dropped.baseId || baseId);
 
   const rareMinAffixKeep = mLvl >= 68 ? 5 : 4;
   const isHighSkillRare = dropped.quality === 'rare' && (dropped.modifiers || []).some((m: any) => m.stat === 'all_skills' || m.stat === 'sorceress_skills');
@@ -2560,7 +2656,138 @@ export function extractBagToStash(isEmergency = false) {
   }
 }
 
+// =========================================================================
+// v84 战利品防连发熵增引擎 (LootEntropyRuntime) & 契约随从统一金币买活内核 API
+// =========================================================================
+export const LootEntropyRuntime = {
+  recentBuckets: [] as string[],
+  recentBases: [] as string[],
+  recentUniques: [] as string[],
+  recentSets: [] as string[],
+
+  reset() {
+    this.recentBuckets = [];
+    this.recentBases = [];
+    this.recentUniques = [];
+    this.recentSets = [];
+  },
+
+  recordBaseDrop(bucketId: string, bId: string) {
+    if (bucketId) {
+      this.recentBuckets.push(bucketId);
+      if (this.recentBuckets.length > 4) this.recentBuckets.shift();
+    }
+    if (bId) {
+      this.recentBases.push(bId);
+      if (this.recentBases.length > 10) this.recentBases.shift();
+    }
+  },
+
+  recordUniqueDrop(uId: string) {
+    if (!uId) return;
+    this.recentUniques.push(uId);
+    if (this.recentUniques.length > 12) this.recentUniques.shift();
+  },
+
+  recordSetDrop(sId: string) {
+    if (!sId) return;
+    this.recentSets.push(sId);
+    if (this.recentSets.length > 10) this.recentSets.shift();
+  },
+
+  getBucketAntiStreakMult(bucketId: string): number {
+    if (!bucketId || this.recentBuckets.length === 0) return 1.0;
+    const last1 = this.recentBuckets[this.recentBuckets.length - 1] === bucketId;
+    const last2 = this.recentBuckets.length >= 2 && this.recentBuckets[this.recentBuckets.length - 2] === bucketId;
+    if (last1 && last2) return 0.36;
+    if (last1) return 0.72;
+    return 1.0;
+  },
+
+  getBaseAntiStreakMult(bId: string): number {
+    if (!bId || this.recentBases.length === 0) return 1.0;
+    const tail4 = this.recentBases.slice(-4);
+    if (tail4.includes(bId)) return 0.25;
+    if (this.recentBases.includes(bId)) return 0.52;
+    return 1.0;
+  },
+
+  getUniqueAntiStreakMult(uId: string): number {
+    if (!uId || this.recentUniques.length === 0) return 1.0;
+    const tail4 = this.recentUniques.slice(-4);
+    if (tail4.includes(uId)) return 0.08;
+    if (this.recentUniques.includes(uId)) return 0.18;
+    return 1.0;
+  },
+
+  getSetAntiStreakMult(sId: string): number {
+    if (!sId || this.recentSets.length === 0) return 1.0;
+    if (this.recentSets.slice(-4).includes(sId)) return 0.14;
+    if (this.recentSets.includes(sId)) return 0.32;
+    return 1.0;
+  },
+
+  countOwnedUnique(uId: string): number {
+    if (!uId) return 0;
+    let cnt = 0;
+    for (const it of (Game.bag || [])) { if (it && it.uniqueId === uId) cnt += 1; }
+    for (const it of (Game.stash || [])) { if (it && it.uniqueId === uId) cnt += 1; }
+    for (const it of Object.values(Game.equipped || {}) as any[]) { if (it && it.uniqueId === uId) cnt += 1; }
+    return cnt;
+  },
+
+  countOwnedSet(sId: string): number {
+    if (!sId) return 0;
+    let cnt = 0;
+    for (const it of (Game.bag || [])) { if (it && it.setItemId === sId) cnt += 1; }
+    for (const it of (Game.stash || [])) { if (it && it.setItemId === sId) cnt += 1; }
+    for (const it of Object.values(Game.equipped || {}) as any[]) { if (it && it.setItemId === sId) cnt += 1; }
+    return cnt;
+  }
+};
+
+export function getMercBuybackCost(heroLvlOverride?: number): number {
+  const lvl = typeof heroLvlOverride === 'number' && heroLvlOverride > 0
+    ? heroLvlOverride
+    : (getHeroAggregatedStats().heroLevel || 1);
+  return Math.min(50000, 350 + Math.max(1, lvl) * 180);
+}
+
+export function reviveMercenaryWithGold(): { ok: boolean; cost: number; mercName: string; reason?: string } {
+  const spec = getActiveMercSpec();
+  const cost = getMercBuybackCost();
+  if (!Game.combat || !Game.combat.merc || Game.combat.merc.hp > 0) {
+    return { ok: false, cost, mercName: spec.name, reason: 'already_alive' };
+  }
+  const curGold = Game.drawer?.materials?.gold || 0;
+  if (curGold < cost) {
+    showToast(`金币不足 ${cost.toLocaleString()}（当前 ${curGold.toLocaleString()}）！等待重整倒计时结束亦可免费归队`, 'warn');
+    return { ok: false, cost, mercName: spec.name, reason: 'insufficient_gold' };
+  }
+  Game.drawer.materials.gold = curGold - cost;
+  const mSt = getMercAggregatedStats();
+  Game.combat.merc.maxHp = mSt.maxHp || 2700;
+  Game.combat.merc.hp = Game.combat.merc.maxHp;
+  Game.combat.merc.reviveTicks = 0;
+  Game.combat.merc.elapsed = 0;
+  Game.combat.merc.fhrLeft = 0;
+  if (typeof MonsterEcologyRuntime !== 'undefined') {
+    MonsterEcologyRuntime.cleanseTarget('merc', 'full');
+  }
+  SoundFx.potionGulp();
+  pushLog(`🪙 营地募兵买活：花费 ${cost.toLocaleString()} 金币立即复活【${spec.name}】满血重返战线（光环即刻恢复）！`, 'text-emerald-300 font-bold');
+  showToast(`已花费 ${cost.toLocaleString()} 金币立即买活【${spec.shortTab}】！`, 'gold');
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    ChronicleRuntime.syncLedgerScopesAndSave();
+  }
+  renderAll();
+  return { ok: true, cost, mercName: spec.name };
+}
+
 export function drinkBeltPotion(who, type) {
+  if (who === 'merc' && Game.combat?.merc && Game.combat.merc.hp <= 0) {
+    return false;
+  }
   const b = Game.combat.belt;
   let use = type;
   if (b[use] <= 0) {
