@@ -2,6 +2,33 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v85 — 审计续查六项伤害/抗性/格挡一致性修复、Gambit 跨会话喂药锁死修复及夜帷刺客「影散·速度爆发」驱咒/硬直/档位误报修复
+
+1. **修复近战高跑顺劈仅判断后排免疫而漏算后排抗性减伤（`combatTickEngine.ts`）**
+   * 顺劈（Momentum Cleave）触发时，先将前排溢出伤害还原为未减伤基准值，再严格按后排目标自身的有效抗性 `(1 - riClv.res / 100)` 与免疫状态独立结算（如前排 `0%` 物抗、后排 `75%` 物抗时后排受到 `25%` 顺劈伤害，`150%` 物免时为 `0`）。
+
+2. **修复物理与元素佣兵攻击错误继承主角个人装备穿抗（`statsAndPierce.ts` / `combatTickEngine.ts`）**
+   * 在 `calcEnemyEffectiveLightRes` 与 `calcSkillMitigatedDamage` 新增 `attackerWho: 'hero' | 'merc'` 攻击者身份隔离：共享光环/目标诅咒（信念、衰老、降低抵抗、内视/战嚎）继续全队共享，但主角个人戒指/宝珠/副职上的 `enemy_light_res_pierce` 与主角个人破免板不再泄漏给契约随从攻击；随从攻击仅结算随从自身穿戴装备穿抗（如新月剑），且第三幕铁狼法师按其当前姿态对应元素独立结算。
+
+3. **解耦「元素超载（×1.38）」与随机暴击，补齐槽位 1 机制及持续/跨界元素纯魔乘区（`combatTickEngine.ts` / `chronicleKernel.ts` / `buildSynergyEngine.ts`）**
+   * 将 `ks_elem_overload` 的固定 `×1.38` 独立增伤由 `critMult` 中拆出为 `getElemOverloadMultFor`，在不赋予持续伤害随机暴击的前提下，补齐圣骸 `剧毒瘴气`、圣堂 `奉献圣地`、司辰 `星轨折射炮 / 超新星熔毁`、苦修 `先祖断头纯魔斩`、影武 `火焰爆震（同步补齐 edMult/keystoneMult）` 与转伤龙爪、游侠元素 `箭雨/电网`、德鲁伊/司辰持续元素脉冲及非物理副职跨界技的元素超载乘区。
+
+4. **补齐双范围法系流派地面持续伤害的精力独立法伤乘区（`combatTickEngine.ts`）**
+   * 修复 `dualAoeZoneDmg`（`九天陨石焦土火海 / 秽血骨牢瘴气 / 星辰坍缩重力阵 / 毁天灭地火山裂`）计算 `avgTacBase` 时漏乘 `edMult`（承载纯法系最高 `1.85×` 精力法伤倍率）与元素超载 `×1.38` 的问题，使落地直伤与后续地面跳伤对精力成长保持严格一致。
+
+5. **修复「神圣满格挡」智能配点写死 136 敏捷导致持君主盾未达 75% 满格挡（`animBreakpoints.ts` / `buildSynergyEngine.ts`）**
+   * 新增 `calcRequiredDexForTargetBlock` 反解器，并在 `smartAllocateCurrentCombo` 中调整为 **先分配主/副专精技能点（使副修圣堂格挡被动与 18 点显化先行生效）、再按当前真实佩戴盾牌基底、角色等级与格挡词缀动态反算 75% 满格挡所需敏捷**（例如 `Lv.88` 苍穹司祭+副修圣堂 A 持普通君主盾一键配点自动配至 `271` 敏捷达成真实 **75% 满格挡**，持暴风盾仅需 `176` 敏捷，未佩戴格挡盾时则回退至 `136/25` 敏基石绝不虚报满挡或浪费点数）。
+
+6. **修正信念（审判）光环错误降低怪物毒系抗性（`statsAndPierce.ts`）**
+   * 在 `calcEnemyEffectiveLightRes` 中将 `'poison'` 从火/冰/电分支独立出来：毒抗仅受【降低抵抗】诅咒与死穴弱点削减，不再吃信念光环减抗，与经典暗黑抗性规则严格一致。
+
+7. **修复 Gambit「残血自动喂随从药水」跨会话锁死与多怪同帧集火漏喂（`chronicleKernel.ts` / `combatTickEngine.ts` / `eventRouter.ts`）**
+   * 根治 `sl.gambits` 存档序列化带入上一会话高帧号 `g.lastTick`（重进游戏 `c.tick` 从 `0` 计起导致 `c.tick - g.lastTick < 0` 长时间无法触发任何自动喝药/喂随从规则）的缺陷：存读档统一重置 `lastTick: -99` 并在运行时自愈任何 `lastTick > c.tick` 异常；同时在怪物攻击循环内随从掉血后即时补检 `tryRunGambitMercHeal()`，并为 Gambit 阈值输入框补齐 `input` 实时生效监听与空药水提示。
+
+8. **修复夜帷刺客「影散·速度爆发」未真正驱散诅咒/冰缓、伤害加深连环硬直打断致 DPS 跌至 1/4 及档位突破误报（`monsterEcology.ts` / `combatTickEngine.ts` / `statsAndPierce.ts`）**
+   * 在 `MonsterEcologyRuntime.cleanseTarget` 补齐缺失的 `'shadow_fade'` 分支：释放【影散·速度爆发】（及路线 A 暗影斗篷）立即清空 `Stage7Runtime.heroAmplifyTicks`（特别诅咒伤害加深）、全部死灵四咒、持续 DoT、冰冻迟缓 `heroChillTicks` 与当前硬直 `fhrLeft`，且在影散持续期内免疫冰冻迟缓并 `3×` 加速诅咒消退。
+   * 为主角受击 FHR 硬直增加 `25` 帧（`1.0s`）防连环锁死保护窗与影散高霸体阈值，杜绝中伤害加深后被多怪连续打断出招前摇导致实战 DPS 暴跌不恢复；同时为 `computeHeroBreakpointLadder` 传入 `ignoreTempCombatDebuffs = true`，消除冰缓/衰老消退（如 `14F → 10F`）时误报「IAS 攻击极速档晋升」日志的问题。
+
 ## v84 — 暗金与底材掉落熵增反垄断校准、佣兵阵亡全场景一键金币买活及噩梦第二幕枪兵元素抗性/团队属性承伤修复
 
 1. **终结特定过渡暗金（娜吉杖/摩西盾/新月小盾/法师之拳等）爆率畸高与物品集中连掉（`data/index.ts` / `combatTickEngine.ts`）**

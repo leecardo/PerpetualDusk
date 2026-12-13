@@ -1822,6 +1822,7 @@ html[data-ui-font-scale=standard] {
     calcMasteryActionFrames: () => calcMasteryActionFrames,
     calcMercJabFrames: () => calcMercJabFrames,
     calcMonsterHitChance: () => calcMonsterHitChance,
+    calcRequiredDexForTargetBlock: () => calcRequiredDexForTargetBlock,
     calcRuneReqLevelForHost: () => calcRuneReqLevelForHost,
     calcSecondaryCrossSkillProfile: () => calcSecondaryCrossSkillProfile3,
     calcSkillMitigatedDamage: () => calcSkillMitigatedDamage,
@@ -17599,6 +17600,15 @@ html[data-ui-font-scale=standard] {
     const raw = Math.floor(effShield * dexFactor / lvlDenom);
     return Math.max(5, Math.min(75, raw));
   }
+  function calcRequiredDexForTargetBlock(targetBlockPct, baseShieldBlock, bonusBlockPct, postBlockAddPct, heroLvl) {
+    const goal = Math.max(5, Math.min(75, Math.round(targetBlockPct || 75)));
+    const postAdd = Math.max(0, Math.round(postBlockAddPct || 0));
+    for (let dex = 15; dex <= 520; dex++) {
+      const blk = Math.min(75, calcD2ShieldBlockPct(baseShieldBlock, bonusBlockPct, dex, heroLvl) + postAdd);
+      if (blk >= goal) return dex;
+    }
+    return 520;
+  }
   function calcSorcFhrFrames(fhr) {
     const efhr = Math.floor(Math.max(0, fhr) * 120 / (Math.max(0, fhr) + 120));
     const step = Math.floor(256 * (50 + efhr) / 100);
@@ -18172,6 +18182,9 @@ html[data-ui-font-scale=standard] {
     }
     if (T1_CORE_BUILD_UNIQUE_IDS.has(u.id)) {
       return { tier: "T1", weight: 0.14, gate: 0.3, badge: "\u25C6T1\u6D41\u6D3E\u6838\u5FC3\u5F15\u64CE" };
+    }
+    if (u.id === "uniq_naj_tele_staff") {
+      return { tier: "T2", weight: 0.22, gate: 0.46, badge: "\u25C7T2\u6218\u7565\u4F20\u9001\u79D8\u6756" };
     }
     if (T2_TACTICAL_UTILITY_UNIQUE_IDS.has(u.id) || (u.qlvl || 30) >= 68) {
       return { tier: "T2", weight: 0.38, gate: 0.62, badge: "\u25C7T2\u9AD8\u9636\u83C1\u82F1\u6697\u91D1" };
@@ -20244,6 +20257,35 @@ html[data-ui-font-scale=standard] {
       spawnWaveForCurrentNode();
       return;
     }
+    c.merc.maxHp = mercStats.maxHp || c.merc.maxHp || 2700;
+    if (c.merc.hp > c.merc.maxHp) c.merc.hp = c.merc.maxHp;
+    const isGambitIcdReady = (gRule, icdFrames) => {
+      if (typeof gRule.lastTick !== "number") return true;
+      if (gRule.lastTick > c.tick) {
+        gRule.lastTick = -99;
+        return true;
+      }
+      return c.tick - gRule.lastTick >= icdFrames;
+    };
+    const tryRunGambitMercHeal = () => {
+      if (!c.merc || c.merc.hp <= 0) return false;
+      for (const g2 of Game.gambits || []) {
+        if (!g2 || !g2.enabled || g2.kind !== "merc_heal") continue;
+        if (!isGambitIcdReady(g2, 18)) continue;
+        const mercHpPct = c.merc.hp / Math.max(1, c.merc.maxHp) * 100;
+        if (mercHpPct <= g2.threshold) {
+          if (drinkBeltPotion("merc", "rejuv")) {
+            g2.lastTick = c.tick;
+            pushLog(`Gambit\u3010${getDynamicGambitLabel(g2)}\u3011\u89E6\u53D1\uFF1A\u7ED9\u968F\u4ECE\u5582\u4E0B\u6551\u547D\u836F\u6C34\uFF01`, "text-amber-300");
+            return true;
+          } else if (c.tick - (c._lastMercNoPotWarnTick || -999) >= 125) {
+            c._lastMercNoPotWarnTick = c.tick;
+            pushLog(`\u26A0\uFE0F \u968F\u4ECE\u751F\u547D\u5DF2\u4F4E\u4E8E ${g2.threshold}% \u9608\u503C\uFF0C\u4F46\u8170\u5E26\u5927\u7D2B\u4E0E\u8D85\u7EA2\u836F\u6C34\u5747\u5DF2\u8017\u5C3D\uFF0C\u65E0\u6CD5\u81EA\u52A8\u5582\u836F\uFF01`, "text-orange-300");
+          }
+        }
+      }
+      return false;
+    };
     for (const g2 of Game.gambits) {
       if (!g2.enabled) continue;
       if (g2.kind === "evacuate") {
@@ -20257,27 +20299,27 @@ html[data-ui-font-scale=standard] {
             return;
           }
         }
-      } else if (g2.kind === "self_heal" && c.tick - (g2.lastTick || -99) >= 18) {
-        if (c.hero.hp / c.hero.maxHp * 100 < g2.threshold) {
+      } else if (g2.kind === "self_heal" && isGambitIcdReady(g2, 18)) {
+        if (c.hero.hp / c.hero.maxHp * 100 <= g2.threshold) {
           if (drinkBeltPotion("hero", "rejuv")) {
             g2.lastTick = c.tick;
             pushLog(`Gambit\u3010${getDynamicGambitLabel(g2)}\u3011\u89E6\u53D1\uFF1A\u77AC\u95F4\u6062\u590D\u5148\u9A71\u751F\u547D\u4E0E\u6CD5\u529B\uFF01`, "text-purple-300");
           }
         }
-      } else if (g2.kind === "self_mana" && c.tick - (g2.lastTick || -99) >= 16) {
-        if (c.hero.maxMana > 0 && c.hero.mana / c.hero.maxMana * 100 < g2.threshold && c.belt.mana > 0) {
+      } else if (g2.kind === "self_mana" && isGambitIcdReady(g2, 16)) {
+        if (c.hero.maxMana > 0 && c.hero.mana / c.hero.maxMana * 100 <= g2.threshold && c.belt.mana > 0) {
           if (drinkBeltPotion("hero", "mana")) {
             g2.lastTick = c.tick;
             pushLog(`Gambit\u3010${getDynamicGambitLabel(g2)}\u3011\u89E6\u53D1\uFF1A\u77AC\u996E\u8170\u5E26\u8D85\u84DD\u836F\u6C34\u56DE\u5145\u6CD5\u529B\u6C60\uFF01`, "text-sky-300");
           }
         }
-      } else if (g2.kind === "anti_affix_ward" && c.tick - (g2.lastTick || -99) >= 25) {
-        if (typeof Stage7Runtime !== "undefined" && Stage7Runtime.hasHighThreatAffixOnField() && c.hero.hp / c.hero.maxHp * 100 < g2.threshold) {
+      } else if (g2.kind === "anti_affix_ward" && isGambitIcdReady(g2, 25)) {
+        if (typeof Stage7Runtime !== "undefined" && Stage7Runtime.hasHighThreatAffixOnField() && c.hero.hp / c.hero.maxHp * 100 <= g2.threshold) {
           Stage7Runtime.activateArcaneWard(c);
           g2.lastTick = c.tick;
         }
-      } else if (g2.kind === "merc_leash" && c.merc.hp > 0 && c.tick - (g2.lastTick || -99) >= 48) {
-        if (mobProf.hasTeleport && c.merc.hp / c.merc.maxHp * 100 < g2.threshold) {
+      } else if (g2.kind === "merc_leash" && c.merc.hp > 0 && isGambitIcdReady(g2, 48)) {
+        if (mobProf.hasTeleport && c.merc.hp / c.merc.maxHp * 100 <= g2.threshold) {
           const windingMobs = aliveEnemies.filter((e) => e.elapsed >= 2);
           if (windingMobs.length > 0 && consumeTeleportChargeIfNeeded(mobProf)) {
             g2.lastTick = c.tick;
@@ -20291,20 +20333,16 @@ html[data-ui-font-scale=standard] {
             pushLog(`\u2726 Gambit\u3010\u76F8\u4F4D\u7275\u5F15\u3011\u5FAE\u64CD\u751F\u6548\uFF1A\u7D2B\u5149\u4E00\u95EA\u5C06\u6B8B\u8840\u3010${getActiveMercSpec().shortTab}\u3011\u62FD\u79BB\u5305\u56F4\u5708\uFF0C\u5F3A\u5236\u6253\u65AD ${windingMobs.length} \u540D\u602A\u7269\u653B\u51FB\u8BFB\u6761\uFF01`, "text-fuchsia-300 font-bold");
           }
         }
-      } else if (g2.kind === "merc_heal" && c.merc.hp > 0 && c.tick - (g2.lastTick || -99) >= 20) {
-        if (c.merc.hp / c.merc.maxHp * 100 < g2.threshold) {
-          if (drinkBeltPotion("merc", "rejuv")) {
-            g2.lastTick = c.tick;
-            pushLog(`Gambit\u3010${g2.label}\u3011\u89E6\u53D1\uFF1A\u7ED9\u968F\u4ECE\u5582\u4E0B\u6551\u547D\u836F\u6C34\uFF01`, "text-amber-300");
-          }
-        }
+      } else if (g2.kind === "merc_heal") {
+        tryRunGambitMercHeal();
       }
     }
-    const hasPlagueCleansing = (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0);
+    const hasShadowFadeCleanse = (c.shadowFadeTicks || 0) > 0;
+    const hasPlagueCleansing = hasShadowFadeCleanse || (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0);
     if (typeof ItemProcRuntime !== "undefined") {
       ItemProcRuntime.stepItemAuras(c, aliveEnemies, heroStats, mercStats);
     }
-    if ((heroStats.cannot_be_frozen || 0) > 0) {
+    if ((heroStats.cannot_be_frozen || 0) > 0 || hasShadowFadeCleanse) {
       c.heroChillTicks = 0;
     } else if ((c.heroChillTicks || 0) > 0) {
       c.heroChillTicks = Math.max(0, c.heroChillTicks - (hasPlagueCleansing ? 3 : 1));
@@ -20416,11 +20454,12 @@ html[data-ui-font-scale=standard] {
               }
               const targets = isMercSigSkill ? aliveEnemies : mercStats.aura === "glacial_ward" ? [target] : aliveEnemies.slice(0, 2);
               const sigMult = isMercSigSkill ? 1.48 : 1;
+              const a3Elem = mercStats.aura === "glacial_ward" ? "cold" : mercStats.aura === "enchant_pack" ? "fire" : "light";
               for (const em of targets) {
                 if (mercStats.aura === "glacial_ward" && isMercSigSkill && !em.isBoss) {
                   em.elapsed = Math.max(-6, em.elapsed - Math.round(em.totalF * 0.35));
                 }
-                const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
+                const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats, a3Elem, "merc");
                 if (!ri.immune) {
                   const mRaw = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * sigMult);
                   damageEnemy(em, Math.max(1, Math.floor(mRaw * (1 - ri.res / 100))), heroStats);
@@ -20440,7 +20479,7 @@ html[data-ui-font-scale=standard] {
               for (const em of targets) {
                 if (isMercSigSkill) em._rogueSightStrip = 10;
                 const rawRogue = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * sigMult);
-                const riPhysR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "phys");
+                const riPhysR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "phys", "merc");
                 if (!riPhysR.immune) {
                   const effR = Math.max(-20, riPhysR.res - (em._rogueSightStrip || 0));
                   const physPart = Math.max(1, Math.floor(rawRogue * (1 - effR / 100)));
@@ -20451,7 +20490,7 @@ html[data-ui-font-scale=standard] {
                   }
                 }
                 if (mercStats.aura === "flame_pierce" && em.hp > 0) {
-                  const riFireR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "fire");
+                  const riFireR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "fire", "merc");
                   if (!riFireR.immune) {
                     damageEnemy(em, Math.max(1, Math.floor(rawRogue * 0.32 * (1 - riFireR.res / 100))), heroStats);
                   }
@@ -20474,7 +20513,7 @@ html[data-ui-font-scale=standard] {
                   const cbDiv = em.isUber ? 28 : em.isBoss ? 18 : 9;
                   dmg += Math.min(Math.floor(em.maxHp * 0.055), Math.floor(em.hp / cbDiv));
                 }
-                const riBarb = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "phys");
+                const riBarb = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "phys", "merc");
                 if (!riBarb.immune) {
                   const effPhys = Math.max(-35, riBarb.res - ((em._mercBattleCryTicks || 0) > 0 ? 10 : 0));
                   const dealtB = Math.max(1, Math.floor(dmg * (1 - effPhys / 100) * ((heroStats.teleport_oskill || 0) > 0 ? 1.28 : 1)));
@@ -20500,13 +20539,13 @@ html[data-ui-font-scale=standard] {
               const tpAmpMerc = (heroStats.teleport_oskill || 0) > 0 ? 1.28 : 1;
               const rawMercHit = Math.round(dmg * tpAmpMerc);
               let dealtMerc = 0;
-              const riMerc0 = calcEnemyEffectiveLightRes(target, heroStats, mercStats, "phys");
+              const riMerc0 = calcEnemyEffectiveLightRes(target, heroStats, mercStats, "phys", "merc");
               if (!riMerc0.immune) {
                 dealtMerc = Math.max(1, Math.floor(rawMercHit * (1 - Math.max(-30, riMerc0.res) / 100)));
                 damageEnemy(target, dealtMerc, heroStats);
               }
               if (isMercSigSkill && aliveEnemies[1] && aliveEnemies[1].hp > 0) {
-                const riMerc1 = calcEnemyEffectiveLightRes(aliveEnemies[1], heroStats, mercStats, "phys");
+                const riMerc1 = calcEnemyEffectiveLightRes(aliveEnemies[1], heroStats, mercStats, "phys", "merc");
                 if (!riMerc1.immune) {
                   const pierceSplash = Math.max(1, Math.floor(rawMercHit * 0.65 * (1 - Math.max(-30, riMerc1.res) / 100)));
                   damageEnemy(aliveEnemies[1], pierceSplash, heroStats);
@@ -20586,6 +20625,7 @@ html[data-ui-font-scale=standard] {
         if (pierceBoth && c.merc.hp > 0) {
           const splashMerc = calcMercMitigatedIncomingHit(Math.round(raw * 0.58), true);
           c.merc.hp = Math.max(0, c.merc.hp - splashMerc);
+          if (c.merc.hp > 0) tryRunGambitMercHeal();
           if (c.merc.hp === 0) {
             c.merc.reviveTicks = mercReviveFrames;
             MonsterEcologyRuntime.cleanseTarget("merc", "full");
@@ -20614,6 +20654,7 @@ html[data-ui-font-scale=standard] {
           if (e.dotKind && Math.random() < (e.dotChance || 0.45)) {
             MonsterEcologyRuntime.inflictDot(e, "merc", e.dotKind, raw, heroStats, mercStats);
           }
+          if (c.merc.hp > 0) tryRunGambitMercHeal();
           if (c.merc.hp === 0) {
             c.merc.reviveTicks = mercReviveFrames;
             MonsterEcologyRuntime.cleanseTarget("merc", "full");
@@ -20777,7 +20818,11 @@ html[data-ui-font-scale=standard] {
             handleHeroDefeat(e.name);
             return;
           }
-          if (!struckProcRes.skipFhr && finalDmg >= c.hero.maxHp / 12 && Math.random() < 0.45) {
+          const fhrIcdReady = typeof c._lastHeroFhrTick !== "number" || c._lastHeroFhrTick > c.tick || c.tick - c._lastHeroFhrTick >= 25;
+          const fhrDmgGate = (c.shadowFadeTicks || 0) > 0 ? c.hero.maxHp / 6 : c.hero.maxHp / 12;
+          const fhrTriggerProb = (c.shadowFadeTicks || 0) > 0 ? 0.2 : 0.42;
+          if (!struckProcRes.skipFhr && fhrIcdReady && finalDmg >= fhrDmgGate && Math.random() < fhrTriggerProb) {
+            c._lastHeroFhrTick = c.tick;
             const fhrF = calcSorcFhrFrames(heroStats.faster_hit_recovery);
             const interrupted = c.hero.state === "casting" && !c.hero.fired;
             c.hero.fhrLeft = fhrF;
@@ -20805,7 +20850,7 @@ html[data-ui-font-scale=standard] {
     canFire(procKey, icdTicks = 10) {
       if (!Game.combat) return false;
       const now = Game.combat.tick || 0;
-      if (this.lastTickByProc[procKey] && now - this.lastTickByProc[procKey] < icdTicks) return false;
+      if (this.lastTickByProc[procKey] && this.lastTickByProc[procKey] <= now && now - this.lastTickByProc[procKey] < icdTicks) return false;
       this.lastTickByProc[procKey] = now;
       return true;
     },
@@ -21371,11 +21416,14 @@ html[data-ui-font-scale=standard] {
     const activeDmgProf = getActiveDamageProfile2();
     const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
     const isElemOrMagicSkill = activeDmgProf.elem !== "phys" || Boolean(activeDmgProf.altElem);
+    const getElemOverloadMultFor = (isElemOrMagic) => hasElemOverload && isElemOrMagic ? 1.38 : 1;
+    const elemOverloadMult = getElemOverloadMultFor(isElemOrMagicSkill);
     const tacCritAdd = Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === "assault" ? 25 : 0;
     const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 18 : 0) + tacCritAdd;
     const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
     const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
-    const critMult = hasElemOverload ? isElemOrMagicSkill ? 1.38 : 1 : isCritRoll ? heroStats.dex_136_unlocked ? 1.62 : 1.45 : 1;
+    const critRollMult = !hasElemOverload && isCritRoll ? heroStats.dex_136_unlocked ? 1.62 : 1.45 : 1;
+    const critMult = elemOverloadMult * critRollMult;
     const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
     const mult = Number.isFinite(rawTotalMult) ? Math.max(0.1, Math.min(480, rawTotalMult)) : 1;
     const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
@@ -21466,8 +21514,10 @@ html[data-ui-font-scale=standard] {
             cr.activeSentries = 0;
             cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + 1);
           }
+          c.heroChillTicks = 0;
+          c.hero.fhrLeft = 0;
           if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "shadow_fade");
-          StageBridge.pops.push({ text: `\u{1F5E1}\u5F71\u6563\u62A4\u4F53+${fadeShield}!`, x: StageBridge.liveHeroPos?.x || 5.8, lane: 1, color: "#5eead4", ttl: 24 });
+          StageBridge.pops.push({ text: `\u{1F5E1}\u5F71\u6563\u51C0\u5492+${fadeShield}!`, x: StageBridge.liveHeroPos?.x || 5.8, lane: 1, color: "#5eead4", ttl: 24 });
           pushLog(`${kit.skills.curse_lr.log} (\u6697\u5F71\u62A4\u76FE +${fadeShield})`, "text-teal-300");
         } else {
           if (cr) {
@@ -21476,6 +21526,8 @@ html[data-ui-font-scale=standard] {
             cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
           }
           c.shadowFadeTicks = Math.max(c.shadowFadeTicks || 0, Math.round((12 + rk0 * 0.4) * 25));
+          c.heroChillTicks = 0;
+          if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "shadow_fade");
           const cloakShield = Math.round((155 + rk0 * 20) * lvlScale);
           c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + cloakShield);
           for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
@@ -21529,7 +21581,7 @@ html[data-ui-font-scale=standard] {
         StageBridge.pops.push({ text: "\u26A1\u9759\u7535\u7ACB\u573A!", x: 7.4, lane: 1, color: "#7dd3fc", ttl: 20 });
       } else if (mKey === "necrotic_artifice") {
         c.necroMiasmaCd = 125;
-        const tickPoison = Math.max(12, Math.round((95 + rk1 * 12) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult));
+        const tickPoison = Math.max(12, Math.round((95 + rk1 * 12) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * getElemOverloadMultFor(true)));
         for (const e of aliveEnemies) {
           e.poisonDotTicks = 200;
           e.poisonDotDmg = tickPoison;
@@ -21546,7 +21598,7 @@ html[data-ui-font-scale=standard] {
           if (cr) cr.arcaneHeat = preservedVent ? 56 : 18;
           if (preservedVent && typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u4FDD\u4F59\u70EC56\xB0!", x: 5.8, lane: 0, color: "#fbbf24", ttl: 20 });
           const heatSurgeMult = 1.38 + Math.min(0.45, Math.max(0, heatUsed - 80) * 0.022);
-          const novaBase = Math.round((560 + rk1 * 30) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult);
+          const novaBase = Math.round((560 + rk1 * 30) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult * getElemOverloadMultFor(true));
           const moltenShield = Math.round(c.hero.maxHp * 0.18);
           c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), (c.hero.absorbShield || 0) + moltenShield);
           c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.18));
@@ -21578,7 +21630,7 @@ html[data-ui-font-scale=standard] {
             if (typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u7A33\u6001\u6052\u6E2974\xB0!", x: 5.8, lane: 0, color: "#5eead4", ttl: 20 });
           }
           c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.24));
-          const ventBase = Math.round((480 + rk1 * 24) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52);
+          const ventBase = Math.round((480 + rk1 * 24) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52 * getElemOverloadMultFor(true));
           for (const e of aliveEnemies) {
             const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
             e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
@@ -21597,7 +21649,7 @@ html[data-ui-font-scale=standard] {
         applyHeroEtherealWear("weapon");
         const target = aliveEnemies[0];
         if (target) {
-          const guilRaw = Math.round((360 + (wepScaleSingle + griefBonus) * 0.72) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.04));
+          const guilRaw = Math.round((360 + (wepScaleSingle + griefBonus) * 0.72) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.04) * getElemOverloadMultFor(true));
           const riGuil = calcEnemyEffectiveLightRes(target, heroStats, mercStats, "magic");
           target.bleedDotTicks = 150;
           target.bleedDotDmg = Math.max(18, Math.round(guilRaw * 0.16));
@@ -21620,7 +21672,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "holy_crusader") {
         c.consecrationCd = 130;
         c.consecrationTicks = 250;
-        c.consecrationDmg = Math.max(14, Math.round((115 + rk1 * 13) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult));
+        c.consecrationDmg = Math.max(14, Math.round((115 + rk1 * 13) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * getElemOverloadMultFor(true)));
         const healRatio = Math.min(0.3, (14 + rk1 * 0.6) / 100);
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(c.hero.maxHp * healRatio));
         if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * (healRatio + 0.05)));
@@ -21638,7 +21690,7 @@ html[data-ui-font-scale=standard] {
           applyHeroEtherealWear("weapon");
           const target = aliveEnemies[0];
           if (target) {
-            const perKick = Math.max(18, Math.round((115 + (wepScaleSingle + griefBonus * 0.5) * 0.36) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.05)));
+            const perKick = Math.max(18, Math.round((115 + (wepScaleSingle + griefBonus * 0.5) * 0.36) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.05) * elemOverloadMult));
             let sumKick = 0;
             for (let k = 0; k < 5; k++) {
               let kd = perKick;
@@ -21677,7 +21729,7 @@ html[data-ui-font-scale=standard] {
             cr.sentryLaserFrames = 5;
           }
           const trapBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 120;
-          const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * treeMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05)));
+          const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05) * getElemOverloadMultFor(true)));
           for (const em of aliveEnemies) {
             const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
             if (!ri.immune) {
@@ -21691,7 +21743,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "valkyrie_ranger") {
         c.arrowRainCd = 180;
         c.arrowRainTicks = 225;
-        c.arrowRainDmg = Math.max(14, Math.round((76 + (wepScaleAoe + griefBonus * 0.45) * 0.38 + rk1 * 9) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult));
+        c.arrowRainDmg = Math.max(14, Math.round((76 + (wepScaleAoe + griefBonus * 0.45) * 0.38 + rk1 * 9) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * elemOverloadMult));
         for (const e of aliveEnemies) {
           e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
           const riAr = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
@@ -21815,7 +21867,7 @@ html[data-ui-font-scale=standard] {
       const rawTac = tacSk.singleRange || [195, 435];
       const [minT, maxT] = [Math.max(14, Math.round(rawTac[0] * lvlScale)), Math.max(28, Math.round(rawTac[1] * lvlScale))];
       const loneCenterMult = aliveEnemies.length === 1 ? mKey === "storm_sorcery" ? 1.98 : mKey === "primal_druid" ? 1.75 : 1.45 : 1;
-      const avgTacBase = Math.round((minT + maxT) * 0.5 * skillMult * treeMult * keystoneMult * customClassMult);
+      const avgTacBase = Math.round((minT + maxT) * 0.5 * skillMult * edMult * treeMult * keystoneMult * customClassMult * getElemOverloadMultFor(true));
       c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.24));
       c.dualAoeZoneElem = c.dualAoeZoneKind === "necro_miasma" ? "poison" : tacSk.procElem === "fire_phys_low" ? "fire" : tacSk.procElem || "fire";
       if (c.dualAoeZoneKind === "necro_miasma" && cr) {
@@ -22038,23 +22090,28 @@ html[data-ui-font-scale=standard] {
       const frw = mobNow.frw || 0;
       if (mobNow.hasMeleeCleave && overkillRaw >= 25 && frw >= 15 && !damageEnemy._inMomentumCleave) {
         const cleaveRatio = Math.min(0.85, 0.3 + frw * 8e-3);
-        const cleaveDmg = Math.round(overkillRaw * cleaveRatio);
+        const mercNowClv = getMercAggregatedStats();
+        const riKilled = calcEnemyEffectiveLightRes(enemy, heroStats, mercNowClv);
+        const killedMitFactor = !riKilled.immune && riKilled.res < 95 ? Math.max(0.12, 1 - riKilled.res / 100) : 1;
+        const unmitigatedOverkill = Math.round(overkillRaw / killedMitFactor);
+        const rawCleaveBase = Math.round(unmitigatedOverkill * cleaveRatio);
         const nextAlive = Game.combat.enemies.find((x) => x.uid !== enemy.uid && x.hp > 0);
-        if (nextAlive && cleaveDmg >= 15) {
-          const riClv = calcEnemyEffectiveLightRes(nextAlive, heroStats, getMercAggregatedStats());
+        if (nextAlive && rawCleaveBase >= 15) {
+          const riClv = calcEnemyEffectiveLightRes(nextAlive, heroStats, mercNowClv);
           if (!riClv.immune) {
+            const finalCleaveDmg = Math.max(1, Math.floor(rawCleaveBase * (1 - riClv.res / 100)));
             damageEnemy._inMomentumCleave = true;
             try {
               if (typeof StageBridge !== "undefined") {
-                StageBridge.pops.push({ text: `\u26A1\u987A\u5288+${cleaveDmg}`, x: 8.1, lane: 2, color: "#34d399", ttl: 20 });
+                StageBridge.pops.push({ text: `\u26A1\u987A\u5288+${finalCleaveDmg}`, x: 8.1, lane: 2, color: "#34d399", ttl: 20 });
               }
-              damageEnemy(nextAlive, cleaveDmg, heroStats);
+              damageEnemy(nextAlive, finalCleaveDmg, heroStats);
             } finally {
               damageEnemy._inMomentumCleave = false;
             }
           }
-        } else if (!nextAlive && cleaveDmg >= 20) {
-          Game.combat.bankedMomentumDmg = Math.min(22e3, cleaveDmg);
+        } else if (!nextAlive && rawCleaveBase >= 20) {
+          Game.combat.bankedMomentumDmg = Math.min(22e3, rawCleaveBase);
         }
       }
     }
@@ -22424,7 +22481,7 @@ html[data-ui-font-scale=standard] {
       const candidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
       let matchUniq = null;
       if (candidates.length > 0) {
-        const smallPoolDamp = Math.min(1, 0.36 + candidates.length * 0.08);
+        const smallPoolDamp = Math.min(1, 0.22 + candidates.length * 0.13);
         const candU = rollWeightedUniqueFromPool(candidates, (u) => {
           const baseAffinity = u.baseId === baseId ? 1.42 : 1;
           const clsAff = getBaseClassAffinity(u.baseId);
@@ -22849,19 +22906,28 @@ html[data-ui-font-scale=standard] {
         dots.burnTicks = 0;
         const mult = mode === "full" ? 0 : 0.3;
         for (const k of Object.keys(curses)) curses[k] = Math.floor((curses[k] || 0) * mult);
-        if (who === "hero" && typeof Stage7Runtime !== "undefined") {
-          Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
+        if (who === "hero") {
+          if (typeof Stage7Runtime !== "undefined") {
+            Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
+          }
+          if ((c.heroChillTicks || 0) > 0) {
+            c.heroChillTicks = mode === "full" ? 0 : Math.floor(c.heroChillTicks * 0.3);
+          }
         }
       } else if (mode === "heal") {
         dots.poisonTicks = Math.floor(dots.poisonTicks * 0.45);
         dots.bleedTicks = Math.floor(dots.bleedTicks * 0.45);
         dots.burnTicks = Math.floor(dots.burnTicks * 0.55);
-      } else if (mode === "consecration") {
+      } else if (mode === "consecration" || mode === "shadow_fade") {
         dots.poisonTicks = 0;
         dots.bleedTicks = 0;
         dots.burnTicks = 0;
         for (const k of Object.keys(curses)) curses[k] = 0;
-        if (who === "hero" && typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
+        if (who === "hero") {
+          if (typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
+          c.heroChillTicks = 0;
+          if (c.hero) c.hero.fhrLeft = 0;
+        }
       }
     },
     getDurationResistanceScale() {
@@ -24991,7 +25057,7 @@ html[data-ui-font-scale=standard] {
       realmObj.lootFilter = { ...Game.filter };
       realmObj.jewels = { ...Game.drawer.jewels || {} };
       realmObj.customJewels = JSON.parse(JSON.stringify(Game.drawer.customJewels || []));
-      sl.gambits = JSON.parse(JSON.stringify(Game.gambits || []));
+      sl.gambits = (Game.gambits || []).map((g2) => ({ ...g2, lastTick: -99 }));
       if (typeof Stage6Runtime !== "undefined") {
         sl.charmState = {
           carriesCubeInBag: Boolean(Stage6Runtime.carriesCubeInBag),
@@ -25205,7 +25271,7 @@ html[data-ui-font-scale=standard] {
           sl.gambits.splice(mIdx >= 0 ? mIdx : 3, 0, leashRule);
         }
       }
-      Game.gambits = JSON.parse(JSON.stringify(sl.gambits));
+      Game.gambits = (sl.gambits || []).map((g2) => ({ ...g2, lastTick: -99 }));
       if (typeof Stage6Runtime !== "undefined") {
         Stage6Runtime.restoreCharmStateForSlot(sl, realmObj);
         const hasPlacedSunder = Stage6Runtime.hasPlacedSunderCharm();
@@ -25553,7 +25619,8 @@ html[data-ui-font-scale=standard] {
       if ((c.hurricaneArmorTicks || 0) > 0) {
         c.hurricaneArmorTicks -= 1;
         if (c.tick % 10 === 0) {
-          const hurTick = Math.max(10, Math.round(120 * entityPowerScale));
+          const hurOverload = (heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1;
+          const hurTick = Math.max(10, Math.round(120 * entityPowerScale * hurOverload));
           for (const em of aliveEnemies) {
             em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 140);
             const riHur = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "cold");
@@ -25600,7 +25667,7 @@ html[data-ui-font-scale=standard] {
           this.arcaneHeat = Math.min(100, this.arcaneHeat + heatAdd);
           if (arcDocLive !== "B" && this.arcaneHeat >= 94) {
             this.arcaneHeat = 64;
-            const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
+            const ocMult = (1 + (heroStats.arcane_overclock_pct || 0) / 100) * ((heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1);
             const prismPulse = Math.max(28, Math.round(780 * pScale * ocMult));
             for (const e of aliveEnemies) dealKernelMitigated(e, prismPulse, ["magic", "cold"]);
             if (typeof StageBridge !== "undefined") {
@@ -25610,7 +25677,7 @@ html[data-ui-font-scale=standard] {
             const preserveHeatPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
             const keepOverclock = preserveHeatPct > 0 && Math.random() * 100 < preserveHeatPct;
             this.arcaneHeat = keepOverclock ? 64 : 22;
-            const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
+            const ocMult = (1 + (heroStats.arcane_overclock_pct || 0) / 100) * ((heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1);
             const starDmg = Math.max(48, Math.round(1920 * pScale * ocMult));
             for (const e of aliveEnemies) {
               e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.3);
@@ -27628,7 +27695,9 @@ html[data-ui-font-scale=standard] {
     const pScale = typeof calcHeroLevelDamageScale === "function" ? calcHeroLevelDamageScale(heroLvl) : 1;
     const ksStat = heroStats ? heroStats.keystone_synergy_pct || 0 : ksBonusFromS3;
     const ksMult = (1 + (ksStat + r * 4.5) / 100) * (tot >= 18 ? 1.12 : 1);
-    const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult));
+    const isPhysCrossOnly = secKey === "zealot_penitent" || secKey === "valkyrie_ranger" && doc === "A" || secKey === "primal_druid" && doc === "B";
+    const crossOverloadMult = !isPhysCrossOnly && heroStats && (heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1;
+    const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult * crossOverloadMult));
     let spec = { dmgMult: 1, slowFrac: 0, heroHealPct: 0, mercHealPct: 0, manaPct: 0, lrTicks: 0, owTicks: 0, targets: 0, cbProcPct: 0, summary: "" };
     if (secKey === "storm_sorcery") {
       if (doc === "B") {
@@ -27856,17 +27925,47 @@ html[data-ui-font-scale=standard] {
       const isShieldBlockTank = pri === "holy_crusader" && dA === "A" || sec === "holy_crusader" && dS === "A";
       const isHighCritSec = sec === "shadow_assassin" && dS === "B" || sec === "valkyrie_ranger" || sec === "holy_crusader" && dS === "B" || sec === "storm_sorcery" && dS === "B" || sec === "horadric_arcanist" && dS === "B";
       if (isShieldBlockTank) {
-        archetypeTitle = "\u795E\u5723\u6EE1\u683C\u6321 \xB7 136\u654F\u5723\u76FE+120\u7CBE\u51A5\u601D\u53CC\u9632\u6CD5\u5766\u6D41";
+        const defaultCrusASecS2 = 5;
+        const liveSecSkills = isMatchingLive && liveSlot?.charBuild?.secSkills ? liveSlot.charBuild.secSkills : [4, 12, defaultCrusASecS2, 3];
+        const liveSecSum = (liveSecSkills || []).reduce((s, v) => s + (v || 0), 0);
+        const effSecS2 = liveSecSum > 0 ? Math.min(12, liveSecSkills[2] || 0) : defaultCrusASecS2;
+        const effSecManifest = liveSecSum > 0 ? liveSecSum >= 18 : true;
+        const secBlockPostAdd = sec === "holy_crusader" && dS === "A" ? Math.round(effSecS2 * 1.6) + (effSecManifest ? 6 : 0) : 0;
+        const hasLiveBlockShield = Boolean(isMatchingLive && isRealBlockShieldEquipped2());
+        const offShieldIt = hasLiveBlockShield ? Game.equipped?.shield : null;
+        const shieldBaseBlk = hasLiveBlockShield ? SHIELD_BASE_BLOCK_MAP[offShieldIt?.baseId || "monarch"] || 42 : 42;
+        const holyShieldBaseAdd = pri === "holy_crusader" ? 32 : 0;
+        let shieldEquipBonus = 0;
+        if (hasLiveBlockShield && liveSt) {
+          shieldEquipBonus = Math.max(0, (liveSt.raw_shield_base_block || shieldBaseBlk + holyShieldBaseAdd) - shieldBaseBlk - holyShieldBaseAdd);
+        }
+        const heroLvlForBlk = isMatchingLive && liveSlot?.level ? liveSlot.level : 88;
+        const solvedMaxBlkDex = calcRequiredDexForTargetBlock(75, shieldBaseBlk + holyShieldBaseAdd, shieldEquipBonus, secBlockPostAdd, heroLvlForBlk);
         strTarget = 156;
-        dexTarget = 136;
-        eneTarget = 130;
+        if (isMatchingLive && !hasLiveBlockShield) {
+          archetypeTitle = "\u5723\u76FE\u53CC\u9632\u6CD5\u5766 \xB7 \u5F85\u4F69\u76FE\u724C\u6FC0\u6D3B\u6EE1\u683C\u6321";
+          dexTarget = hasElemOverloadLive ? 25 : 136;
+          eneTarget = 130;
+          dexTargetLabel = hasElemOverloadLive ? "\u672A\u6301\u76FE\xB70\u6295\u5165(\u4F69\u76FE\u540E\u53CD\u7B97\u6EE1\u6321)" : "\u672A\u6301\u76FE\xB7136\u654F\u57FA\u77F3(\u4F69\u76FE\u540E\u53CD\u7B9775%\u6EE1\u6321)";
+          dexReason = "\u5F53\u524D\u526F\u624B\u672A\u4F69\u6234\u53EF\u683C\u6321\u76FE\u724C\uFF0C\u6682\u4E0D\u900F\u652F\u654F\u6377\uFF1B\u6362\u4E0A\u76FE\u724C\u540E\u6D17\u70B9\u91CD\u914D\u5C06\u6309\u76FE\u57FA\u5E95\u4E0E\u7B49\u7EA7\u7CBE\u51C6\u53CD\u7B97 75% \u6EE1\u683C\u6321";
+        } else if (isMatchingLive && hasLiveBlockShield) {
+          archetypeTitle = "\u795E\u5723\u6EE1\u683C\u6321 \xB7 75%\u771F\u6EE1\u6321\u5723\u76FE+\u51A5\u601D\u53CC\u9632\u6CD5\u5766\u6D41";
+          dexTarget = Math.max(136, solvedMaxBlkDex);
+          eneTarget = dexTarget > 185 ? 120 : 130;
+          dexTargetLabel = `\u9762\u677F ${dexTarget} (\u5F53\u524D\u76FE\u7CBE\u51C675%\u6EE1\u6321)`;
+          dexReason = `\u6309\u5F53\u524D\u76FE\u724C\u57FA\u5E95(${shieldBaseBlk}%${holyShieldBaseAdd ? "+\u5723\u76FE32%" : ""}${shieldEquipBonus ? `+\u8BCD\u7F00${shieldEquipBonus}%` : ""})\u3001Lv.${heroLvlForBlk} \u4E0E\u526F\u4FEE\u5723\u5802(+${secBlockPostAdd}%\u683C\u6321)\u52A8\u6001\u53CD\u7B97\u8FBE 75% \u6EE1\u683C\u6321`;
+        } else {
+          archetypeTitle = "\u795E\u5723\u6EE1\u683C\u6321 \xB7 \u52A8\u6001\u6EE1\u6321\u5723\u76FE+120\u7CBE\u51A5\u601D\u53CC\u9632\u6CD5\u5766\u6D41";
+          dexTarget = pri === "holy_crusader" ? 148 : 271;
+          eneTarget = 120;
+          dexTargetLabel = pri === "holy_crusader" ? "\u9762\u677F 136~152 (\u5723\u76FE75%\u6EE1\u6321)" : "\u9762\u677F 176~271 (\u6309\u76FE\u57FA\u5E95\u53CD\u7B9775%\u6EE1\u6321)";
+          dexReason = "\u6309\u516C\u5F0F floor(\u76FE\u57FA\u5E95\xD7(\u654F-15)/(2\xD7\u7B49\u7EA7))+\u526F\u4FEE\u5723\u5802\u683C\u6321\u52A8\u6001\u53CD\u7B97\uFF08Lv.88 \u526F\u4FEE\u5723\u5802\u6301\u66B4\u98CE\u76FE\u7EA6176\u654F\u6EE1\u6321\uFF0C\u666E\u901A\u541B\u4E3B\u76FE\u7EA6271\u654F\u6EE1\u6321\uFF09";
+        }
         strTargetLabel = "\u9762\u677F 156";
-        dexTargetLabel = "\u9762\u677F 136 (\u5723\u76FE\u683C\u6321)";
-        vitTargetLabel = isHardcore ? "\u4E13\u5BB6\u5168\u704C (270+)" : "\u4E3B\u529B\u704C\u4F53 (75%\u4F59\u70B9)";
-        eneTargetLabel = isHardcore ? "\u9762\u677F 130" : "130 \u2192 220+ (25%\u4F59\u70B9)";
+        vitTargetLabel = isHardcore ? "\u4E13\u5BB6\u5168\u704C\u4F59\u70B9" : "\u4E3B\u529B\u704C\u4F53 (75%\u4F59\u70B9)";
+        eneTargetLabel = isHardcore ? `\u9762\u677F ${eneTarget}` : `${eneTarget} \u2192 220+ (25%\u4F59\u70B9)`;
         strReason = "\u7A7F\u541B\u4E3B\u76FE/\u91CD\u7532\u5E76\u6FC0\u6D3B 156\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011+4%\u7269\u514D/+8%\u5168\u6297\uFF08\u7EAF\u6CD5\u7CFB\u529B\u91CF\u4E0D\u52A0\u4F24\u5BB3\uFF0C\u591F 156 \u5373\u505C\uFF09";
-        dexReason = "\u8054\u52A8\u4E3B/\u526F\u4FEE\u5723\u6559\u795E\u5723\u683C\u6321\u52A0\u6210\u51B2\u523A 75% \u6EE1\u76FE\u724C\u683C\u6321\uFF0C\u672A\u5E26\u5143\u7D20\u8D85\u8F7D\u65F6\u517C\u4EAB 1.62\xD7 \u6CD5\u672F\u66B4\u4F24";
-        vitReason = "\u6EE1\u683C\u6321+\u51A5\u601D\u62A4\u76FE\u53CC\u91CD\u51CF\u4F24\u4E4B\u4E0A\u6491\u9AD8\u57FA\u7840\u751F\u547D\u6C60\uFF0C\u5403\u526F\u624B CTA \u4E58\u7B97";
+        vitReason = "75%\u771F\u6EE1\u683C\u6321+\u51A5\u601D\u62A4\u76FE\u53CC\u91CD\u51CF\u4F24\u4E4B\u4E0A\u6491\u9AD8\u57FA\u7840\u751F\u547D\u6C60\uFF0C\u5403\u526F\u624B CTA \u4E58\u7B97";
         eneReason = "\u6FC0\u6D3B 120\u3010\u51A5\u601D\u62A4\u76FE\u301122%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR\uFF0C\u4E14\u6BCF\u70B9\u989D\u5916\u7CBE\u63D0\u4F9B +0.32% \u72EC\u7ACB\u6CD5\u4F24\u603B\u4E58\u533A(291\u7CBE\u6EE11.85\xD7)";
         excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.75, ene: 0.25 };
       } else if (!hasElemOverloadLive && isHighCritSec) {
@@ -28807,6 +28906,64 @@ html[data-ui-font-scale=standard] {
         );
         return { addedStat: 0, addedSkill: 0 };
       }
+      const preSkPlan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || "A", b.secDoctrine || "A", sl);
+      let addedPri = 0, addedSec = 0;
+      const secSumBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+      if (availSkill > 0) {
+        let remSk = availSkill;
+        const aoeIdx = preSkPlan.aoeIdx;
+        const sinIdx = preSkPlan.sinIdx;
+        const [tS0, tS1, tS2, tS3] = preSkPlan.secTargets;
+        const secPassiveOrder = [0, 1, 2].sort((i, j) => (preSkPlan.secTargets[j] || 0) - (preSkPlan.secTargets[i] || 0));
+        const tryBump = (isSecTree, idx, targetRk) => {
+          if (remSk <= 0) return;
+          const arr = isSecTree ? b.secSkills : b.priSkills;
+          const cur = arr[idx] || 0;
+          const cap = isSecTree ? Math.min(12, targetRk) : Math.min(20, targetRk);
+          if (cur >= cap) return;
+          let allow = Math.min(remSk, cap - cur);
+          if (isSecTree) {
+            const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+            allow = Math.min(allow, Math.max(0, 24 - curSecTot));
+          }
+          if (allow <= 0) return;
+          arr[idx] = cur + allow;
+          remSk -= allow;
+          if (isSecTree) addedSec += allow;
+          else addedPri += allow;
+        };
+        tryBump(false, aoeIdx, 1);
+        tryBump(false, 0, 1);
+        tryBump(false, 1, 1);
+        tryBump(false, sinIdx, 1);
+        if (tS3 > 0) tryBump(true, 3, 1);
+        for (const pIdx of secPassiveOrder) {
+          const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+          if (curSecTot >= 6 || remSk <= 0) break;
+          const roomTo6 = 6 - curSecTot;
+          const curRk = b.secSkills[pIdx] || 0;
+          tryBump(true, pIdx, Math.min(preSkPlan.secTargets[pIdx], curRk + roomTo6));
+        }
+        tryBump(false, aoeIdx, 10);
+        tryBump(false, sinIdx, 8);
+        tryBump(false, 0, 3);
+        tryBump(false, 1, 3);
+        tryBump(false, aoeIdx, 20);
+        tryBump(false, sinIdx, 20);
+        for (const pIdx of secPassiveOrder) {
+          const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+          if (curSecTot >= 18 || remSk <= 0) break;
+          const need18 = 18 - curSecTot;
+          tryBump(true, pIdx, Math.min(preSkPlan.secTargets[pIdx], (b.secSkills[pIdx] || 0) + need18));
+        }
+        tryBump(true, 3, Math.min(tS3, 2));
+        for (const pIdx of secPassiveOrder) tryBump(true, pIdx, preSkPlan.secTargets[pIdx]);
+        tryBump(true, 3, tS3);
+        tryBump(false, 1, 12);
+        tryBump(false, 0, 12);
+        tryBump(false, 1, 20);
+        tryBump(false, 0, 20);
+      }
       const plan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || "A", b.secDoctrine || "A", sl);
       let addedStr = 0, addedDex = 0, addedVit = 0, addedEne = 0;
       if (availStat > 0) {
@@ -28870,63 +29027,6 @@ html[data-ui-font-scale=standard] {
             rem = 0;
           }
         }
-      }
-      let addedPri = 0, addedSec = 0;
-      const secSumBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-      if (availSkill > 0) {
-        let remSk = availSkill;
-        const aoeIdx = plan.aoeIdx;
-        const sinIdx = plan.sinIdx;
-        const [tS0, tS1, tS2, tS3] = plan.secTargets;
-        const secPassiveOrder = [0, 1, 2].sort((i, j) => (plan.secTargets[j] || 0) - (plan.secTargets[i] || 0));
-        const tryBump = (isSecTree, idx, targetRk) => {
-          if (remSk <= 0) return;
-          const arr = isSecTree ? b.secSkills : b.priSkills;
-          const cur = arr[idx] || 0;
-          const cap = isSecTree ? Math.min(12, targetRk) : Math.min(20, targetRk);
-          if (cur >= cap) return;
-          let allow = Math.min(remSk, cap - cur);
-          if (isSecTree) {
-            const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-            allow = Math.min(allow, Math.max(0, 24 - curSecTot));
-          }
-          if (allow <= 0) return;
-          arr[idx] = cur + allow;
-          remSk -= allow;
-          if (isSecTree) addedSec += allow;
-          else addedPri += allow;
-        };
-        tryBump(false, aoeIdx, 1);
-        tryBump(false, 0, 1);
-        tryBump(false, 1, 1);
-        tryBump(false, sinIdx, 1);
-        if (tS3 > 0) tryBump(true, 3, 1);
-        for (const pIdx of secPassiveOrder) {
-          const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-          if (curSecTot >= 6 || remSk <= 0) break;
-          const roomTo6 = 6 - curSecTot;
-          const curRk = b.secSkills[pIdx] || 0;
-          tryBump(true, pIdx, Math.min(plan.secTargets[pIdx], curRk + roomTo6));
-        }
-        tryBump(false, aoeIdx, 10);
-        tryBump(false, sinIdx, 8);
-        tryBump(false, 0, 3);
-        tryBump(false, 1, 3);
-        tryBump(false, aoeIdx, 20);
-        tryBump(false, sinIdx, 20);
-        for (const pIdx of secPassiveOrder) {
-          const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-          if (curSecTot >= 18 || remSk <= 0) break;
-          const need18 = 18 - curSecTot;
-          tryBump(true, pIdx, Math.min(plan.secTargets[pIdx], (b.secSkills[pIdx] || 0) + need18));
-        }
-        tryBump(true, 3, Math.min(tS3, 2));
-        for (const pIdx of secPassiveOrder) tryBump(true, pIdx, plan.secTargets[pIdx]);
-        tryBump(true, 3, tS3);
-        tryBump(false, 1, 12);
-        tryBump(false, 0, 12);
-        tryBump(false, 1, 20);
-        tryBump(false, 0, 20);
       }
       const secSumAfter = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
       const stAfter = getHeroAggregatedStats();
@@ -30490,7 +30590,7 @@ html[data-ui-font-scale=standard] {
       })()
     };
   }
-  function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null) {
+  function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null, attackerWho = "hero") {
     const prof = getActiveDamageProfile2();
     const rp = enemy.resProfile || {};
     const readRawElem = (el) => el === "phys" ? rp.phys ?? enemy.physRes ?? 25 : el === "magic" ? rp.magic ?? 25 : rp[el] ?? enemy.rawLightRes ?? 50;
@@ -30537,7 +30637,7 @@ html[data-ui-font-scale=standard] {
     };
     const coveredElems = sunderCoverMap[prof.sunderTag] || [prof.elem, prof.altElem].filter(Boolean);
     const sunderMatchesElem = !elemOverride || coveredElems.includes(elem) || elem === prof.elem || elem === prof.altElem;
-    if (Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
+    if (attackerWho !== "merc" && Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
       baseRes = 95;
       sunderApplied = true;
     }
@@ -30560,6 +30660,8 @@ html[data-ui-font-scale=standard] {
       auraCurseSum = mercPhysStrip + cursePhysStrip + sanctBypass;
     } else if (elem === "magic") {
       auraCurseSum = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0, markWeakpointStrip);
+    } else if (elem === "poison") {
+      auraCurseSum = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0, markWeakpointStrip);
     } else {
       const convPierce = effConvLvl > 0 ? Math.min(150, 25 + effConvLvl * 5) : 0;
       const lrPierce = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0, markWeakpointStrip);
@@ -30579,26 +30681,32 @@ html[data-ui-font-scale=standard] {
     } else {
       working = baseRes - auraCurseSum;
     }
-    const mercArcanePierce = Game.combat.merc.hp > 0 && Game.mercType === "act3_ironwolf" && mercStats ? Math.round((mercStats.enemy_light_res_pierce || 0) * 0.65) : 0;
-    const rawGearPierce = (heroStats && heroStats.enemy_light_res_pierce || 0) + mercArcanePierce;
-    const gearPierce = elem === "phys" ? Math.round(rawGearPierce * 0.65) : rawGearPierce;
+    const a3StanceTeamPierce = Game.combat.merc.hp > 0 && Game.mercType === "act3_ironwolf" && mercStats && mercStats.aura === "static_breach" ? 12 : 0;
+    let rawAttackerPierce = 0;
+    if (attackerWho === "merc") {
+      const mercOwnGearPierce = Math.max(0, (mercStats && mercStats.enemy_light_res_pierce || 0) - (Game.mercType === "act3_ironwolf" && mercStats?.aura === "static_breach" ? 18 : 0));
+      rawAttackerPierce = mercOwnGearPierce + (Game.mercType === "act3_ironwolf" && mercStats?.aura === "static_breach" ? 18 : 0);
+    } else {
+      rawAttackerPierce = (heroStats && heroStats.enemy_light_res_pierce || 0) + a3StanceTeamPierce;
+    }
+    const gearPierce = elem === "phys" ? Math.round(rawAttackerPierce * 0.65) : rawAttackerPierce;
     working = Math.max(-100, Math.min(99, working - gearPierce));
     const ovLblOk = elemOverride ? { phys: "\u7269\u6297", magic: "\u9B54\u6297", fire: "\u706B\u6297", cold: "\u51B0\u6297", light: "\u7535\u6297", poison: "\u6BD2\u6297" }[elem] || prof.shortRes : prof.shortRes;
     return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
   }
-  function calcSkillMitigatedDamage(enemy, rawDmg, heroStats, mercStats, elemSpec = null) {
+  function calcSkillMitigatedDamage(enemy, rawDmg, heroStats, mercStats, elemSpec = null, attackerWho = "hero") {
     if (!enemy || enemy.hp <= 0 || !(rawDmg > 0)) {
       return { dmg: 0, immune: true, res: 100, elem: "phys", sunderApplied: false };
     }
     let ri = null;
     if (Array.isArray(elemSpec) && elemSpec.length > 0) {
       for (const el of elemSpec) {
-        const cand = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, el);
+        const cand = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, el, attackerWho);
         if (!ri) ri = cand;
         else if (!cand.immune && (ri.immune || cand.res < ri.res)) ri = cand;
       }
     } else {
-      ri = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemSpec || null);
+      ri = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemSpec || null, attackerWho);
     }
     if (!ri || ri.immune) {
       return { dmg: 0, immune: true, res: ri ? ri.res : 100, elem: ri ? ri.elem : "phys", sunderApplied: false };
@@ -30653,7 +30761,7 @@ html[data-ui-font-scale=standard] {
     }
     return g2.label;
   }
-  function calcMasteryActionFrames(skillKind, heroStats) {
+  function calcMasteryActionFrames(skillKind, heroStats, ignoreTempCombatDebuffs = false) {
     const mKey = getActiveMasteryKey2();
     const activeKit = getActiveMasteryKit();
     const fcr = heroStats.faster_cast_rate || 0;
@@ -30705,11 +30813,14 @@ html[data-ui-font-scale=standard] {
         frames = Math.max(7, frames - 2);
       }
     }
-    if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
-      frames = Math.ceil(frames * 1.35);
-    }
-    if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
-      frames = Math.ceil(frames * 1.26);
+    if (!ignoreTempCombatDebuffs) {
+      const hasShadowSpeedBurst = Boolean(Game.combat && (Game.combat.shadowFadeTicks || 0) > 0);
+      if (!hasShadowSpeedBurst && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
+        frames = Math.ceil(frames * 1.35);
+      }
+      if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+        frames = Math.ceil(frames * (hasShadowSpeedBurst ? 1.08 : 1.26));
+      }
     }
     return frames;
   }
@@ -30862,7 +30973,7 @@ html[data-ui-font-scale=standard] {
       const mock = { ...st };
       if (isIasPrimary) mock.increased_attack_speed = val;
       else mock.faster_cast_rate = val;
-      return calcMasteryActionFrames("chain_light", mock);
+      return calcMasteryActionFrames("chain_light", mock, true);
     };
     const primaryVal = isIasPrimary ? curIas : curFcr;
     const actionBp = probeNextBp(primaryVal, evalActionAtPrimaryAxis);
@@ -46923,8 +47034,19 @@ html[data-ui-font-scale=standard] {
         renderGambitAndAtlasView2();
       } else if (e.target.classList.contains("gambit-th-input")) {
         const idx = Number(e.target.getAttribute("data-gambit-th"));
-        Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number(e.target.value) || 1));
-        if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        if (Game.gambits[idx]) {
+          Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number(e.target.value) || 1));
+          if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        }
+      }
+    });
+    document.getElementById("gambitRulesList").addEventListener("input", (e) => {
+      if (e.target.classList.contains("gambit-th-input")) {
+        const idx = Number(e.target.getAttribute("data-gambit-th"));
+        const rawVal = Number(e.target.value);
+        if (Game.gambits[idx] && Number.isFinite(rawVal) && rawVal >= 1) {
+          Game.gambits[idx].threshold = Math.max(1, Math.min(95, rawVal));
+        }
       }
     });
     document.getElementById("gambitRulesList").addEventListener("click", (e) => {

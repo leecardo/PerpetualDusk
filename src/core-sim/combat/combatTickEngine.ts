@@ -136,6 +136,37 @@ export function stepSingleTick() {
     return;
   }
 
+  // v85 修复 #7：防止存档持久化带入未来帧号 (g.lastTick > c.tick) 导致新会话中 Gambit 自动喝药/喂随从永久锁死！
+  c.merc.maxHp = mercStats.maxHp || c.merc.maxHp || 2700;
+  if (c.merc.hp > c.merc.maxHp) c.merc.hp = c.merc.maxHp;
+  const isGambitIcdReady = (gRule: any, icdFrames: number) => {
+    if (typeof gRule.lastTick !== 'number') return true;
+    if (gRule.lastTick > c.tick) {
+      gRule.lastTick = -99;
+      return true;
+    }
+    return (c.tick - gRule.lastTick) >= icdFrames;
+  };
+  const tryRunGambitMercHeal = () => {
+    if (!c.merc || c.merc.hp <= 0) return false;
+    for (const g of (Game.gambits || [])) {
+      if (!g || !g.enabled || g.kind !== 'merc_heal') continue;
+      if (!isGambitIcdReady(g, 18)) continue;
+      const mercHpPct = (c.merc.hp / Math.max(1, c.merc.maxHp)) * 100;
+      if (mercHpPct <= g.threshold) {
+        if (drinkBeltPotion('merc', 'rejuv')) {
+          g.lastTick = c.tick;
+          pushLog(`Gambit【${getDynamicGambitLabel(g)}】触发：给随从喂下救命药水！`, 'text-amber-300');
+          return true;
+        } else if ((c.tick - (c._lastMercNoPotWarnTick || -999)) >= 125) {
+          c._lastMercNoPotWarnTick = c.tick;
+          pushLog(`⚠️ 随从生命已低于 ${g.threshold}% 阈值，但腰带大紫与超红药水均已耗尽，无法自动喂药！`, 'text-orange-300');
+        }
+      }
+    }
+    return false;
+  };
+
   // 1. 瞬发保命与空间牵引 Gambit 评估
   for (const g of Game.gambits) {
     if (!g.enabled) continue;
@@ -150,28 +181,28 @@ export function stepSingleTick() {
           return;
         }
       }
-    } else if (g.kind === 'self_heal' && c.tick - (g.lastTick || -99) >= 18) {
-      if ((c.hero.hp / c.hero.maxHp) * 100 < g.threshold) {
+    } else if (g.kind === 'self_heal' && isGambitIcdReady(g, 18)) {
+      if ((c.hero.hp / c.hero.maxHp) * 100 <= g.threshold) {
         if (drinkBeltPotion('hero', 'rejuv')) {
           g.lastTick = c.tick;
           pushLog(`Gambit【${getDynamicGambitLabel(g)}】触发：瞬间恢复先驱生命与法力！`, 'text-purple-300');
         }
       }
-    } else if (g.kind === 'self_mana' && c.tick - (g.lastTick || -99) >= 16) {
-      if (c.hero.maxMana > 0 && (c.hero.mana / c.hero.maxMana) * 100 < g.threshold && c.belt.mana > 0) {
+    } else if (g.kind === 'self_mana' && isGambitIcdReady(g, 16)) {
+      if (c.hero.maxMana > 0 && (c.hero.mana / c.hero.maxMana) * 100 <= g.threshold && c.belt.mana > 0) {
         if (drinkBeltPotion('hero', 'mana')) {
           g.lastTick = c.tick;
           pushLog(`Gambit【${getDynamicGambitLabel(g)}】触发：瞬饮腰带超蓝药水回充法力池！`, 'text-sky-300');
         }
       }
-    } else if (g.kind === 'anti_affix_ward' && c.tick - (g.lastTick || -99) >= 25) {
-      if (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.hasHighThreatAffixOnField() && (c.hero.hp / c.hero.maxHp) * 100 < g.threshold) {
+    } else if (g.kind === 'anti_affix_ward' && isGambitIcdReady(g, 25)) {
+      if (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.hasHighThreatAffixOnField() && (c.hero.hp / c.hero.maxHp) * 100 <= g.threshold) {
         Stage7Runtime.activateArcaneWard(c);
         g.lastTick = c.tick;
       }
-    } else if (g.kind === 'merc_leash' && c.merc.hp > 0 && c.tick - (g.lastTick || -99) >= 48) {
+    } else if (g.kind === 'merc_leash' && c.merc.hp > 0 && isGambitIcdReady(g, 48)) {
       // 承袭经典微操精髓：一脚 TP 把残血佣兵从狂热怪堆里拽回安全位，强制清空全场怪物攻击读条！
-      if (mobProf.hasTeleport && (c.merc.hp / c.merc.maxHp) * 100 < g.threshold) {
+      if (mobProf.hasTeleport && (c.merc.hp / c.merc.maxHp) * 100 <= g.threshold) {
         const windingMobs = aliveEnemies.filter(e => e.elapsed >= 2);
         if (windingMobs.length > 0 && consumeTeleportChargeIfNeeded(mobProf)) {
           g.lastTick = c.tick;
@@ -185,22 +216,18 @@ export function stepSingleTick() {
           pushLog(`✦ Gambit【相位牵引】微操生效：紫光一闪将残血【${getActiveMercSpec().shortTab}】拽离包围圈，强制打断 ${windingMobs.length} 名怪物攻击读条！`, 'text-fuchsia-300 font-bold');
         }
       }
-    } else if (g.kind === 'merc_heal' && c.merc.hp > 0 && c.tick - (g.lastTick || -99) >= 20) {
-      if ((c.merc.hp / c.merc.maxHp) * 100 < g.threshold) {
-        if (drinkBeltPotion('merc', 'rejuv')) {
-          g.lastTick = c.tick;
-          pushLog(`Gambit【${g.label}】触发：给随从喂下救命药水！`, 'text-amber-300');
-        }
-      }
+    } else if (g.kind === 'merc_heal') {
+      tryRunGambitMercHeal();
     }
   }
 
-  // 1.8 冰冻迟缓 (Chill)、《瘟疫/治愈》净化灵气帧衰减与 v53 装备脉冲光环步进
-  const hasPlagueCleansing = (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || (c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0));
+  // 1.8 冰冻迟缓 (Chill)、刺客【影散·速度爆发】与《瘟疫/治愈》净化灵气帧衰减及 v53 装备脉冲光环步进
+  const hasShadowFadeCleanse = (c.shadowFadeTicks || 0) > 0;
+  const hasPlagueCleansing = hasShadowFadeCleanse || (heroStats.cleansing_lr_proc || 0) > 0 || (heroStats.prayer_cleanse_aura || 0) > 0 || (c.merc.hp > 0 && ((mercStats.cleansing_lr_proc || 0) > 0 || (mercStats.prayer_cleanse_aura || 0) > 0));
   if (typeof ItemProcRuntime !== 'undefined') {
     ItemProcRuntime.stepItemAuras(c, aliveEnemies, heroStats, mercStats);
   }
-  if ((heroStats.cannot_be_frozen || 0) > 0) {
+  if ((heroStats.cannot_be_frozen || 0) > 0 || hasShadowFadeCleanse) {
     c.heroChillTicks = 0;
   } else if ((c.heroChillTicks || 0) > 0) {
     c.heroChillTicks = Math.max(0, c.heroChillTicks - (hasPlagueCleansing ? 3 : 1));
@@ -327,11 +354,12 @@ export function stepSingleTick() {
             }
             const targets = isMercSigSkill ? aliveEnemies : (mercStats.aura === 'glacial_ward' ? [target] : aliveEnemies.slice(0, 2));
             const sigMult = isMercSigSkill ? 1.48 : 1.0;
+            const a3Elem = mercStats.aura === 'glacial_ward' ? 'cold' : (mercStats.aura === 'enchant_pack' ? 'fire' : 'light');
             for (const em of targets) {
               if (mercStats.aura === 'glacial_ward' && isMercSigSkill && !em.isBoss) {
                 em.elapsed = Math.max(-6, em.elapsed - Math.round(em.totalF * 0.35));
               }
-              const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
+              const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats, a3Elem, 'merc');
               if (!ri.immune) {
                 const mRaw = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * sigMult);
                 damageEnemy(em, Math.max(1, Math.floor(mRaw * (1 - ri.res / 100))), heroStats);
@@ -354,7 +382,7 @@ export function stepSingleTick() {
             for (const em of targets) {
               if (isMercSigSkill) em._rogueSightStrip = 10;
               const rawRogue = Math.round(randInt(mercStats.dmg[0], mercStats.dmg[1]) * sigMult);
-              const riPhysR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'phys');
+              const riPhysR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'phys', 'merc');
               if (!riPhysR.immune) {
                 const effR = Math.max(-20, riPhysR.res - (em._rogueSightStrip || 0));
                 const physPart = Math.max(1, Math.floor(rawRogue * (1 - effR / 100)));
@@ -365,7 +393,7 @@ export function stepSingleTick() {
                 }
               }
               if (mercStats.aura === 'flame_pierce' && em.hp > 0) {
-                const riFireR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'fire');
+                const riFireR = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'fire', 'merc');
                 if (!riFireR.immune) {
                   damageEnemy(em, Math.max(1, Math.floor(rawRogue * 0.32 * (1 - riFireR.res / 100))), heroStats);
                 }
@@ -389,7 +417,7 @@ export function stepSingleTick() {
                 const cbDiv = em.isUber ? 28 : (em.isBoss ? 18 : 9);
                 dmg += Math.min(Math.floor(em.maxHp * 0.055), Math.floor(em.hp / cbDiv));
               }
-              const riBarb = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'phys');
+              const riBarb = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'phys', 'merc');
               if (!riBarb.immune) {
                 const effPhys = Math.max(-35, riBarb.res - ((em._mercBattleCryTicks || 0) > 0 ? 10 : 0));
                 const dealtB = Math.max(1, Math.floor(dmg * (1 - effPhys / 100) * ((heroStats.teleport_oskill || 0) > 0 ? 1.28 : 1.0)));
@@ -416,13 +444,13 @@ export function stepSingleTick() {
             const tpAmpMerc = (heroStats.teleport_oskill || 0) > 0 ? 1.28 : 1.0;
             const rawMercHit = Math.round(dmg * tpAmpMerc);
             let dealtMerc = 0;
-            const riMerc0 = calcEnemyEffectiveLightRes(target, heroStats, mercStats, 'phys');
+            const riMerc0 = calcEnemyEffectiveLightRes(target, heroStats, mercStats, 'phys', 'merc');
             if (!riMerc0.immune) {
               dealtMerc = Math.max(1, Math.floor(rawMercHit * (1 - Math.max(-30, riMerc0.res) / 100)));
               damageEnemy(target, dealtMerc, heroStats);
             }
             if (isMercSigSkill && aliveEnemies[1] && aliveEnemies[1].hp > 0) {
-              const riMerc1 = calcEnemyEffectiveLightRes(aliveEnemies[1], heroStats, mercStats, 'phys');
+              const riMerc1 = calcEnemyEffectiveLightRes(aliveEnemies[1], heroStats, mercStats, 'phys', 'merc');
               if (!riMerc1.immune) {
                 const pierceSplash = Math.max(1, Math.floor(rawMercHit * 0.65 * (1 - Math.max(-30, riMerc1.res) / 100)));
                 damageEnemy(aliveEnemies[1], pierceSplash, heroStats);
@@ -519,6 +547,7 @@ export function stepSingleTick() {
       if (pierceBoth && c.merc.hp > 0) {
         const splashMerc = calcMercMitigatedIncomingHit(Math.round(raw * 0.58), true);
         c.merc.hp = Math.max(0, c.merc.hp - splashMerc);
+        if (c.merc.hp > 0) tryRunGambitMercHeal();
         if (c.merc.hp === 0) {
           c.merc.reviveTicks = mercReviveFrames;
           MonsterEcologyRuntime.cleanseTarget('merc', 'full');
@@ -548,6 +577,7 @@ export function stepSingleTick() {
         if (e.dotKind && Math.random() < (e.dotChance || 0.45)) {
           MonsterEcologyRuntime.inflictDot(e, 'merc', e.dotKind, raw, heroStats, mercStats);
         }
+        if (c.merc.hp > 0) tryRunGambitMercHeal();
         if (c.merc.hp === 0) {
           c.merc.reviveTicks = mercReviveFrames;
           MonsterEcologyRuntime.cleanseTarget('merc', 'full');
@@ -720,8 +750,12 @@ export function stepSingleTick() {
           handleHeroDefeat(e.name);
           return;
         }
-        // 原版受击超过 1/12 最大生命触发 FHR 硬直并打断未出手施法前摇
-        if (!struckProcRes.skipFhr && finalDmg >= c.hero.maxHp / 12 && Math.random() < 0.45) {
+        // 受击超过阈值触发 FHR 硬直（内置 25 帧 1.0s 硬直保护窗 + 影散霸体减免，杜绝伤害加深期间被群怪连环打断前摇导致 DPS 断崖归零）
+        const fhrIcdReady = typeof c._lastHeroFhrTick !== 'number' || c._lastHeroFhrTick > c.tick || (c.tick - c._lastHeroFhrTick) >= 25;
+        const fhrDmgGate = (c.shadowFadeTicks || 0) > 0 ? (c.hero.maxHp / 6) : (c.hero.maxHp / 12);
+        const fhrTriggerProb = (c.shadowFadeTicks || 0) > 0 ? 0.20 : 0.42;
+        if (!struckProcRes.skipFhr && fhrIcdReady && finalDmg >= fhrDmgGate && Math.random() < fhrTriggerProb) {
+          c._lastHeroFhrTick = c.tick;
           const fhrF = calcSorcFhrFrames(heroStats.faster_hit_recovery);
           const interrupted = c.hero.state === 'casting' && !c.hero.fired;
           c.hero.fhrLeft = fhrF;
@@ -755,7 +789,7 @@ export const ItemProcRuntime: any = {
   canFire(procKey, icdTicks = 10) {
     if (!Game.combat) return false;
     const now = Game.combat.tick || 0;
-    if (this.lastTickByProc[procKey] && now - this.lastTickByProc[procKey] < icdTicks) return false;
+    if (this.lastTickByProc[procKey] && this.lastTickByProc[procKey] <= now && now - this.lastTickByProc[procKey] < icdTicks) return false;
     this.lastTickByProc[procKey] = now;
     return true;
   },
@@ -1373,13 +1407,17 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const ksSecScale = heroStats.keystone_awakened ? (1 + (heroStats.sec_allocated_total || 0) * 0.008) : 1.0;
   const keystoneMult = (heroStats.keystone_awakened ? 1.12 : 1.0) * ksSecScale * (1 + Math.min(1.8, (heroStats.keystone_synergy_pct || 0) / 140));
   const activeDmgProf = getActiveDamageProfile();
+  // v85 修复 #3：将【元素超载固定 ×1.38 独立乘区】与【随机暴击倍率】彻底解耦，确保槽位 1 机制与持续地面伤害完整享受超载而不混入随机暴击
   const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
   const isElemOrMagicSkill = (activeDmgProf.elem !== 'phys') || Boolean(activeDmgProf.altElem);
+  const getElemOverloadMultFor = (isElemOrMagic: boolean) => (hasElemOverload && isElemOrMagic) ? 1.38 : 1.0;
+  const elemOverloadMult = getElemOverloadMultFor(isElemOrMagicSkill);
   const tacCritAdd = (Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === 'assault') ? 25 : 0;
   const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 18 : 0) + tacCritAdd;
   const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
   const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
-  const critMult = hasElemOverload ? (isElemOrMagicSkill ? 1.38 : 1.0) : (isCritRoll ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0);
+  const critRollMult = (!hasElemOverload && isCritRoll) ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0;
+  const critMult = elemOverloadMult * critRollMult;
   const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
   const mult = Number.isFinite(rawTotalMult) ? Math.max(0.1, Math.min(480, rawTotalMult)) : 1.0;
 
@@ -1475,8 +1513,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.activeSentries = 0;
           cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + 1);
         }
+        c.heroChillTicks = 0;
+        c.hero.fhrLeft = 0;
         if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'shadow_fade');
-        StageBridge.pops.push({ text: `🗡影散护体+${fadeShield}!`, x: StageBridge.liveHeroPos?.x || 5.8, lane: 1, color: '#5eead4', ttl: 24 });
+        StageBridge.pops.push({ text: `🗡影散净咒+${fadeShield}!`, x: StageBridge.liveHeroPos?.x || 5.8, lane: 1, color: '#5eead4', ttl: 24 });
         pushLog(`${kit.skills.curse_lr.log} (暗影护盾 +${fadeShield})`, 'text-teal-300');
       } else {
         if (cr) {
@@ -1485,6 +1525,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.trapOverloadCharges = Math.min(3, (cr.trapOverloadCharges || 0) + 1);
         }
         c.shadowFadeTicks = Math.max(c.shadowFadeTicks || 0, Math.round((12 + rk0 * 0.4) * 25));
+        c.heroChillTicks = 0;
+        if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'shadow_fade');
         const cloakShield = Math.round((155 + rk0 * 20) * lvlScale);
         c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + cloakShield);
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
@@ -1542,7 +1584,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     } else if (mKey === 'necrotic_artifice') {
       // 死灵：挂载持续 8 秒剧毒蚀骨 DoT（每5帧按毒抗结算跳字）+ 白骨吸收护甲！
       c.necroMiasmaCd = 125;
-      const tickPoison = Math.max(12, Math.round((95 + rk1 * 12) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult));
+      const tickPoison = Math.max(12, Math.round((95 + rk1 * 12) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * getElemOverloadMultFor(true)));
       for (const e of aliveEnemies) {
         e.poisonDotTicks = 200;
         e.poisonDotDmg = tickPoison;
@@ -1560,7 +1602,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         if (cr) cr.arcaneHeat = preservedVent ? 56 : 18;
         if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相保余烬56°!', x: 5.8, lane: 0, color: '#fbbf24', ttl: 20 });
         const heatSurgeMult = 1.38 + Math.min(0.45, Math.max(0, heatUsed - 80) * 0.022);
-        const novaBase = Math.round((560 + rk1 * 30) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult);
+        const novaBase = Math.round((560 + rk1 * 30) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult * getElemOverloadMultFor(true));
         const moltenShield = Math.round(c.hero.maxHp * 0.18);
         c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), (c.hero.absorbShield || 0) + moltenShield);
         c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.18));
@@ -1593,7 +1635,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           if (typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相稳态恒温74°!', x: 5.8, lane: 0, color: '#5eead4', ttl: 20 });
         }
         c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.24));
-        const ventBase = Math.round((480 + rk1 * 24) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52);
+        const ventBase = Math.round((480 + rk1 * 24) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * 1.52 * getElemOverloadMultFor(true));
         for (const e of aliveEnemies) {
           const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
           e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.14);
@@ -1613,7 +1655,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       applyHeroEtherealWear('weapon');
       const target = aliveEnemies[0];
       if (target) {
-        const guilRaw = Math.round((360 + (wepScaleSingle + griefBonus) * 0.72) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.04));
+        const guilRaw = Math.round((360 + (wepScaleSingle + griefBonus) * 0.72) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.04) * getElemOverloadMultFor(true));
         const riGuil = calcEnemyEffectiveLightRes(target, heroStats, mercStats, 'magic');
         target.bleedDotTicks = 150;
         target.bleedDotDmg = Math.max(18, Math.round(guilRaw * 0.16));
@@ -1637,7 +1679,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       // 圣骑：铺设 10 秒【奉献圣地】持续地面圣火 + 立即治疗主角与随从！
       c.consecrationCd = 130;
       c.consecrationTicks = 250;
-      c.consecrationDmg = Math.max(14, Math.round((115 + rk1 * 13) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult));
+      c.consecrationDmg = Math.max(14, Math.round((115 + rk1 * 13) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * getElemOverloadMultFor(true)));
       const healRatio = Math.min(0.30, (14 + rk1 * 0.6) / 100);
       c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.round(c.hero.maxHp * healRatio));
       if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * (healRatio + 0.05)));
@@ -1656,7 +1698,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         applyHeroEtherealWear('weapon');
         const target = aliveEnemies[0];
         if (target) {
-          const perKick = Math.max(18, Math.round((115 + (wepScaleSingle + griefBonus * 0.5) * 0.36) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.05)));
+          const perKick = Math.max(18, Math.round((115 + (wepScaleSingle + griefBonus * 0.5) * 0.36) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.05) * elemOverloadMult));
           let sumKick = 0;
           for (let k = 0; k < 5; k++) {
             let kd = perKick;
@@ -1696,7 +1738,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.sentryLaserFrames = 5;
         }
         const trapBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 120;
-        const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * treeMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05)));
+        const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05) * getElemOverloadMultFor(true)));
         for (const em of aliveEnemies) {
           const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
           if (!ri.immune) {
@@ -1711,7 +1753,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       // 游侠：路线A铺设9秒【高空霜火箭雨】，路线B投射9秒【雷云风暴标·天罚电网】，且出手瞬间立即落地造成首波弹幕直伤！
       c.arrowRainCd = 180;
       c.arrowRainTicks = 225;
-      c.arrowRainDmg = Math.max(14, Math.round((76 + (wepScaleAoe + griefBonus * 0.45) * 0.38 + rk1 * 9) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult));
+      c.arrowRainDmg = Math.max(14, Math.round((76 + (wepScaleAoe + griefBonus * 0.45) * 0.38 + rk1 * 9) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * elemOverloadMult));
       for (const e of aliveEnemies) {
         e.elapsed = Math.max(-8, e.elapsed - e.totalF * 0.22);
         const riAr = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
@@ -1829,7 +1871,8 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     const rawTac = tacSk.singleRange || [195, 435];
     const [minT, maxT] = [Math.max(14, Math.round(rawTac[0] * lvlScale)), Math.max(28, Math.round(rawTac[1] * lvlScale))];
     const loneCenterMult = aliveEnemies.length === 1 ? (mKey === 'storm_sorcery' ? 1.98 : (mKey === 'primal_druid' ? 1.75 : 1.45)) : 1.0;
-    const avgTacBase = Math.round(((minT + maxT) * 0.5) * skillMult * treeMult * keystoneMult * customClassMult);
+    // v85 修复 #4：双范围流派地面持续伤害（陨石火海 / 秽血骨牢瘴气 / 坍缩阵 / 火山裂）完整接入精力法伤乘区 (edMult) 与元素超载 (×1.38)
+    const avgTacBase = Math.round(((minT + maxT) * 0.5) * skillMult * edMult * treeMult * keystoneMult * customClassMult * getElemOverloadMultFor(true));
     c.dualAoeZoneDmg = Math.max(12, Math.round(avgTacBase * 0.24));
     c.dualAoeZoneElem = c.dualAoeZoneKind === 'necro_miasma' ? 'poison' : (tacSk.procElem === 'fire_phys_low' ? 'fire' : (tacSk.procElem || 'fire'));
 
@@ -2039,23 +2082,29 @@ export function damageEnemy(enemy, dmg, heroStats, skipAmbush = false) {
     const frw = mobNow.frw || 0;
     if (mobNow.hasMeleeCleave && overkillRaw >= 25 && frw >= 15 && !damageEnemy._inMomentumCleave) {
       const cleaveRatio = Math.min(0.85, 0.30 + frw * 0.008);
-      const cleaveDmg = Math.round(overkillRaw * cleaveRatio);
+      const mercNowClv = getMercAggregatedStats();
+      // v85 修复 #1：先将前排溢出伤害还原为未减伤基准值，再严格按后排目标自身的有效抗性 (riClv.res) 与免疫状态独立结算顺劈减伤
+      const riKilled = calcEnemyEffectiveLightRes(enemy, heroStats, mercNowClv);
+      const killedMitFactor = (!riKilled.immune && riKilled.res < 95) ? Math.max(0.12, 1 - riKilled.res / 100) : 1.0;
+      const unmitigatedOverkill = Math.round(overkillRaw / killedMitFactor);
+      const rawCleaveBase = Math.round(unmitigatedOverkill * cleaveRatio);
       const nextAlive = Game.combat.enemies.find(x => x.uid !== enemy.uid && x.hp > 0);
-      if (nextAlive && cleaveDmg >= 15) {
-        const riClv = calcEnemyEffectiveLightRes(nextAlive, heroStats, getMercAggregatedStats());
+      if (nextAlive && rawCleaveBase >= 15) {
+        const riClv = calcEnemyEffectiveLightRes(nextAlive, heroStats, mercNowClv);
         if (!riClv.immune) {
+          const finalCleaveDmg = Math.max(1, Math.floor(rawCleaveBase * (1 - riClv.res / 100)));
           damageEnemy._inMomentumCleave = true;
           try {
             if (typeof StageBridge !== 'undefined') {
-              StageBridge.pops.push({ text: `⚡顺劈+${cleaveDmg}`, x: 8.1, lane: 2, color: '#34d399', ttl: 20 });
+              StageBridge.pops.push({ text: `⚡顺劈+${finalCleaveDmg}`, x: 8.1, lane: 2, color: '#34d399', ttl: 20 });
             }
-            damageEnemy(nextAlive, cleaveDmg, heroStats);
+            damageEnemy(nextAlive, finalCleaveDmg, heroStats);
           } finally {
             damageEnemy._inMomentumCleave = false;
           }
         }
-      } else if (!nextAlive && cleaveDmg >= 20) {
-        Game.combat.bankedMomentumDmg = Math.min(22000, cleaveDmg);
+      } else if (!nextAlive && rawCleaveBase >= 20) {
+        Game.combat.bankedMomentumDmg = Math.min(22000, rawCleaveBase);
       }
     }
   }
@@ -2493,7 +2542,7 @@ export function onMonsterKilled(enemy, heroStats) {
     const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
     let matchUniq = null;
     if (candidates.length > 0) {
-      const smallPoolDamp = Math.min(1.0, 0.36 + candidates.length * 0.08);
+      const smallPoolDamp = Math.min(1.0, 0.22 + candidates.length * 0.13);
       const candU = rollWeightedUniqueFromPool(candidates, (u: any) => {
         const baseAffinity = u.baseId === baseId ? 1.42 : 1.0;
         const clsAff = getBaseClassAffinity(u.baseId);

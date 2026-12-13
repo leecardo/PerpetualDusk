@@ -1278,5 +1278,232 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
   }
 }
 
+
+// === v85 Regression Suite: All 8 Reported Issues (Cleave Res, Merc Pierce Isolation, Elem Overload Slot-1, Dual-AoE Energy Mult, True 75% Max-Block Solver, Poison vs Conviction, Gambit Merc Heal Stale lastTick, Assassin Fade Cleanse & FHR/BP Guard) ===
+{
+  const origRng85 = Math.random;
+  try {
+    // [v85 #1] Melee Momentum Cleave independently mitigates against back-row target's resistance (0% > 75% > 150%=0)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('顺劈抗性校验号', 'softcore', 'zealot_penitent', 'holy_crusader', 'lv88_endgame');
+    const clvSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    clvSl.currentNodeId = clvSl.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+    CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+    CoreSim.Game.sunderEnabled = false;
+    CoreSim.Game.mercType = 'act2_desert';
+    CoreSim.Game.mercAura = 'holy_freeze';
+    CoreSim.Game.combat.merc.hp = 0; // disable merc auras
+    const fastBoots = CoreSim.createSocketedBase('myrmidon_greaves', 0, 'normal', false, 85);
+    fastBoots.modifiers = [{ stat: 'faster_run_walk', value: 45, source: 'test' }];
+    CoreSim.Game.equipped.boots = fastBoots;
+    // Strip any enemy_light_res_pierce on hero gear so 0% and 75% are exact
+    for (const k of Object.keys(CoreSim.Game.equipped)) {
+      const it = CoreSim.Game.equipped[k];
+      if (it && Array.isArray(it.modifiers)) {
+        it.modifiers = it.modifiers.filter(m => m.stat !== 'enemy_light_res_pierce' && m.stat !== 'conviction_aura_lvl' && m.stat !== 'sanctuary_aura_lvl');
+      }
+    }
+    clvSl.charBuild.secSkills = [0, 0, 0, 0];
+    const clvHeroSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(clvHeroSt.enemy_light_res_pierce || 0, 0, '[v85 #1] Zero personal pierce baseline');
+
+    const runCleaveCase = (backPhysRes) => {
+      const front = { uid: 'clv_f', name: '前排木桩', hp: 200, maxHp: 1000, lvl: 80, physRes: 0, resProfile: { phys: 0 } };
+      const back = { uid: 'clv_b', name: '后排木桩', hp: 5000, maxHp: 5000, lvl: 80, physRes: backPhysRes, resProfile: { phys: backPhysRes } };
+      CoreSim.Game.combat.enemies = [front, back];
+      CoreSim.Game.combat.shadowAmbushReady = false;
+      CoreSim.damageEnemy(front, 1000, clvHeroSt); // overkillRaw = 800
+      return 5000 - back.hp;
+    };
+    const clvAt0 = runCleaveCase(0);
+    const clvAt75 = runCleaveCase(75);
+    const clvAt150 = runCleaveCase(150);
+    assert.ok(clvAt0 > 300, `[v85 #1] Cleave deals full damage to 0% physRes back-row (${clvAt0})`);
+    assert.strictEqual(clvAt75, Math.floor(clvAt0 * 0.25), `[v85 #1] 75% physRes back-row mitigates cleave by 75% (${clvAt0} -> ${clvAt75})`);
+    assert.strictEqual(clvAt150, 0, '[v85 #1] 150% immune back-row takes 0 cleave damage');
+
+    // [v85 #2] Physical Mercenary does NOT inherit Hero's personal ring enemy_light_res_pierce
+    Math.random = () => 0.5;
+    CoreSim.Game.combat.merc.maxHp = 3000;
+    CoreSim.Game.combat.merc.hp = 3000;
+    CoreSim.Game.equipped.merc_weapon = null;
+    CoreSim.Game.equipped.ring = null;
+    const runMercSingleHit = () => {
+      const mTarget = { uid: 'm_t', name: '高物抗木桩', hp: 20000, maxHp: 20000, lvl: 75, physRes: 70, resProfile: { phys: 70 }, totalF: 999, elapsed: 0 };
+      CoreSim.Game.combat.enemies = [mTarget];
+      CoreSim.Game.combat.hero.fhrLeft = 99; // pause hero action so only merc strikes
+      CoreSim.Game.combat.merc.fhrLeft = 0;
+      CoreSim.Game.combat.merc.comboStep = 0; // next step becomes 1 (normal poke, no sig splash)
+      const mStNow = CoreSim.getMercAggregatedStats();
+      const rawF = CoreSim.calcMercJabFrames(mStNow.increased_attack_speed, mStNow.wsm);
+      const totF = (CoreSim.getHeroAggregatedStats().teleport_oskill || 0) > 0 ? Math.max(6, rawF - 1) : rawF;
+      const actF = Math.max(1, Math.floor(totF * 0.45));
+      CoreSim.Game.combat.merc.elapsed = actF - 1;
+      CoreSim.Game.paused = false;
+      CoreSim.stepSingleTick();
+      return 20000 - mTarget.hp;
+    };
+    const mercHitHeroPierce0 = runMercSingleHit();
+    const pierce95Ring = CoreSim.createRareItem('ring_base', 85, true, 1);
+    pierce95Ring.modifiers = [{ stat: 'enemy_light_res_pierce', value: 95, source: 'test' }];
+    CoreSim.Game.equipped.ring = pierce95Ring;
+    const mercHitHeroPierce95 = runMercSingleHit();
+    assert.ok(mercHitHeroPierce0 > 0, `[v85 #2] Mercenary landed physical hit (${mercHitHeroPierce0})`);
+    assert.strictEqual(mercHitHeroPierce95, mercHitHeroPierce0, `[v85 #2] Hero +95 personal pierce ring does NOT inflate Mercenary physical hit (${mercHitHeroPierce0} vs ${mercHitHeroPierce95})`);
+
+    // [v85 #3] Elemental Overload (x1.38) applies consistently to Slot-1 Poison Miasma, Consecration & Arrow Rain
+    Math.random = () => 0.99; // disable random crit rolls
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('元素超载校验号', 'softcore', 'necrotic_artifice', 'storm_sorcery', 'lv88_endgame');
+    const ovSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    ovSl.charBuild.doctrine = 'B';
+    for (const k of Object.keys(CoreSim.Game.equipped)) {
+      const it = CoreSim.Game.equipped[k];
+      if (it && Array.isArray(it.modifiers)) {
+        it.modifiers = it.modifiers.filter(m => m.stat !== 'ks_elem_overload');
+      }
+    }
+    CoreSim.Game.equipped.ring = null;
+    const necroStNoOv = CoreSim.getHeroAggregatedStats();
+    const necroMercSt = CoreSim.getMercAggregatedStats();
+    const pTarget0 = { uid: 'p_0', name: '毒伤木桩0', hp: 200000, maxHp: 200000, lvl: 80, resProfile: { poison: 0, magic: 0 } };
+    CoreSim.Game.combat.enemies = [pTarget0];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.ChronicleRuntime.corpsesOnStage = 0;
+    CoreSim.executeHeroSkill('chain_light', [pTarget0], necroStNoOv, necroMercSt);
+    const novaNoOv = 200000 - pTarget0.hp;
+    CoreSim.executeHeroSkill('static_field', [pTarget0], necroStNoOv, necroMercSt);
+    const miasmaNoOv = pTarget0.poisonDotDmg;
+
+    const ovRing = CoreSim.createRareItem('ring_base', 85, true, 1);
+    ovRing.modifiers = [{ stat: 'ks_elem_overload', value: 1, source: 'test' }];
+    CoreSim.Game.equipped.ring = ovRing;
+    const necroStWithOv = CoreSim.getHeroAggregatedStats();
+    const pTarget1 = { uid: 'p_1', name: '毒伤木桩1', hp: 200000, maxHp: 200000, lvl: 80, resProfile: { poison: 0, magic: 0 } };
+    CoreSim.Game.combat.enemies = [pTarget1];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.ChronicleRuntime.corpsesOnStage = 0;
+    CoreSim.executeHeroSkill('chain_light', [pTarget1], necroStWithOv, necroMercSt);
+    const novaWithOv = 200000 - pTarget1.hp;
+    CoreSim.executeHeroSkill('static_field', [pTarget1], necroStWithOv, necroMercSt);
+    const miasmaWithOv = pTarget1.poisonDotDmg;
+
+    assert.ok(Math.abs(novaWithOv / novaNoOv - 1.38) < 0.03, `[v85 #3] Poison Nova scales by 1.38x with Elemental Overload (${novaNoOv} -> ${novaWithOv})`);
+    assert.ok(Math.abs(miasmaWithOv / miasmaNoOv - 1.38) < 0.03, `[v85 #3] Slot-1 Poison Miasma tick base ALSO scales by 1.38x (${miasmaNoOv} -> ${miasmaWithOv})`);
+
+    // [v85 #4] Dual-AoE Ground DoTs (Meteor Fire Pool, etc.) scale with Energy spell multiplier (1.00x -> 1.85x)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('双范围精力乘区号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const sorcSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    sorcSl.level = 85;
+    sorcSl.charBuild.doctrine = 'B'; // Meteor + Frozen Orb Dual-AoE route
+    sorcSl.charBuild.ene = 0;
+    const sorcStEne0 = CoreSim.getHeroAggregatedStats();
+    const mTargetEne0 = { uid: 'mt_0', name: '陨石木桩0', hp: 300000, maxHp: 300000, lvl: 80, resProfile: { fire: 0, cold: 0 } };
+    CoreSim.Game.combat.enemies = [mTargetEne0];
+    CoreSim.Game.combat.hero.isBasicFallback = false;
+    CoreSim.executeHeroSkill('light_bolt', [mTargetEne0], sorcStEne0, necroMercSt);
+    const zoneDmgEne0 = CoreSim.Game.combat.dualAoeZoneDmg;
+
+    sorcSl.charBuild.ene = 270; // caps energy_spell_mult at 1.85x
+    const sorcStEneMax = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(sorcStEneMax.energy_spell_mult, 1.85, '[v85 #4] Pure caster reached 1.85x Energy spell multiplier');
+    const mTargetEne1 = { uid: 'mt_1', name: '陨石木桩1', hp: 300000, maxHp: 300000, lvl: 80, resProfile: { fire: 0, cold: 0 } };
+    CoreSim.Game.combat.enemies = [mTargetEne1];
+    CoreSim.executeHeroSkill('light_bolt', [mTargetEne1], sorcStEneMax, necroMercSt);
+    const zoneDmgEneMax = CoreSim.Game.combat.dualAoeZoneDmg;
+    assert.ok(Math.abs(zoneDmgEneMax / zoneDmgEne0 - 1.85) < 0.04, `[v85 #4] Meteor burning ground DoT scales by 1.85x with Energy (${zoneDmgEne0} -> ${zoneDmgEneMax})`);
+
+    // [v85 #5] Smart Combo Allocation achieves TRUE 75% Max Block for Lv.88 Sorceress + Secondary Crusader A with an ordinary Monarch
+    Math.random = origRng85;
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('圣盾满格挡校验号', 'softcore', 'storm_sorcery', 'holy_crusader', 'pure_zero_legacy_lv1');
+    const blkSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    blkSl.level = 88;
+    blkSl.charBuild.doctrine = 'A';
+    blkSl.charBuild.secDoctrine = 'A';
+    blkSl.charBuild.str = 0; blkSl.charBuild.dex = 0; blkSl.charBuild.vit = 0; blkSl.charBuild.ene = 0;
+    blkSl.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
+    blkSl.charBuild.secSkills = [0, 0, 0, 0];
+    const plainMonarch = CoreSim.createSocketedBase('monarch', 4, 'normal', false, 85);
+    CoreSim.Game.equipped.shield = plainMonarch;
+    CoreSim.BuildSynergyCore.smartAllocateCurrentCombo(true);
+    const blkStAfter = CoreSim.getHeroAggregatedStats();
+    assert.deepStrictEqual(blkSl.charBuild.secSkills, [4, 12, 5, 3], '[v85 #5] Secondary Crusader A allocated [4, 12, 5, 3]');
+    assert.strictEqual(CoreSim.BuildSynergyCore.getPointPools(blkSl).unspentStat, 0, '[v85 #5] Zero unspent stat points remaining');
+    assert.strictEqual(blkStAfter.shield_block_pct, 75, `[v85 #5] Lv.88 Sorceress + Crusader A with plain Monarch achieves exact 75% Max Block (dex=${blkStAfter.total_dexterity})`);
+
+    // [v85 #6] Poison Resistance is NOT reduced by Conviction Aura, only by Lower Resist Curse
+    CoreSim.Game.sunderEnabled = false;
+    CoreSim.Game.equipped.ring = null;
+    const convHeroSt = { ...CoreSim.getHeroAggregatedStats(), conviction_aura_lvl: 12, enemy_light_res_pierce: 0 };
+    const poisonMob = { uid: 'pm_85', name: '毒抗测试怪', hp: 10000, maxHp: 10000, lvl: 80, lowerResistTicks: 0, huntersMarkTicks: 0, resProfile: { poison: 75, light: 75 } };
+    const pResWithConv = CoreSim.calcEnemyEffectiveLightRes(poisonMob, convHeroSt, { conviction_aura_lvl: 0 }, 'poison');
+    const lResWithConv = CoreSim.calcEnemyEffectiveLightRes(poisonMob, convHeroSt, { conviction_aura_lvl: 0 }, 'light');
+    assert.strictEqual(pResWithConv.res, 75, '[v85 #6] Lv.12 Conviction does NOT reduce Poison Resistance (stays 75%)');
+    assert.strictEqual(lResWithConv.res, -10, '[v85 #6] Lv.12 Conviction reduces Lightning Resistance by -85% (75% -> -10%)');
+    poisonMob.lowerResistTicks = 120;
+    const pResWithLr = CoreSim.calcEnemyEffectiveLightRes(poisonMob, convHeroSt, { conviction_aura_lvl: 0 }, 'poison');
+    assert.ok(pResWithLr.res < 35, `[v85 #6] Lower Resist curse properly reduces Poison Resistance (75% -> ${pResWithLr.res}%)`);
+
+    // [v85 #7] Gambit merc_heal works even when loaded with stale persisted future g.lastTick > c.tick
+    blkSl.currentNodeId = blkSl.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+    CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+    CoreSim.Game.paused = false;
+    CoreSim.Game.combat.tick = 150;
+    CoreSim.Game.combat.merc.maxHp = 1796;
+    CoreSim.Game.combat.merc.hp = 197; // exact 197/1796 from user report!
+    CoreSim.Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+    CoreSim.Game.combat.enemies = [{ uid: 'g_e', name: '木桩怪', hp: 50000, maxHp: 50000, lvl: 50, atkDmg: [10, 10], totalF: 999, elapsed: 0, resProfile: { light: 0 } }];
+    const mercHealRule = CoreSim.Game.gambits.find(g => g.kind === 'merc_heal');
+    assert.ok(mercHealRule, '[v85 #7] Found merc_heal Gambit rule');
+    mercHealRule.enabled = true;
+    mercHealRule.threshold = 45;
+    mercHealRule.lastTick = 98765; // simulate stale future lastTick persisted from previous long session
+    CoreSim.stepSingleTick();
+    assert.strictEqual(CoreSim.Game.combat.belt.rejuv, 3, '[v85 #7] Stale future lastTick auto-healed and merc drank rejuv potion');
+    assert.ok(CoreSim.Game.combat.merc.hp >= 1796, `[v85 #7] Mercenary HP restored from 197/1796 to full (${CoreSim.Game.combat.merc.hp})`);
+
+    // [v85 #8] Shadow Assassin '影散·速度爆发' cleanses Stage7Runtime.heroAmplifyTicks, curses, chill & fhrLeft, and breakpoint ladder ignores temp chill/decrepify
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('刺客影散净咒号', 'softcore', 'shadow_assassin', 'zealot_penitent', 'lv88_endgame');
+    const asnSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    asnSl.charBuild.doctrine = 'B';
+    CoreSim.Game.equipped.ring = null;
+    CoreSim.Game.equipped.ring_2 = null;
+    for (const k of Object.keys(CoreSim.Game.equipped)) {
+      const it = CoreSim.Game.equipped[k];
+      if (it && Array.isArray(it.modifiers)) {
+        it.modifiers = it.modifiers.filter(m => m.stat !== 'cannot_be_frozen');
+      }
+    }
+    const asnSt = CoreSim.getHeroAggregatedStats();
+    CoreSim.Game.combat.shadowFadeTicks = 0;
+    CoreSim.Game.combat.heroChillTicks = 0;
+    CoreSim.MonsterEcologyRuntime.ensureCombatStatusContainers(CoreSim.Game.combat);
+    CoreSim.Game.combat.heroCurses = { amplify: 0, decrepify: 0, lower_resist: 0, blood_mana: 0 };
+    const cleanFrames = CoreSim.calcMasteryActionFrames('chain_light', asnSt);
+    const cleanBpFrames = CoreSim.computeHeroBreakpointLadder(asnSt, asnSl).actionFrames;
+
+    // Inflict Special Amplify (-100% DR), Decrepify, Chill & 11F FHR stun
+    CoreSim.Stage7Runtime.heroAmplifyTicks = 100;
+    CoreSim.Game.combat.heroCurses.amplify = 100;
+    CoreSim.Game.combat.heroCurses.decrepify = 100;
+    CoreSim.Game.combat.heroChillTicks = 100;
+    CoreSim.Game.combat.hero.fhrLeft = 11;
+    const slowedLiveFrames = CoreSim.calcMasteryActionFrames('chain_light', asnSt);
+    const debuffedBpFrames = CoreSim.computeHeroBreakpointLadder(asnSt, asnSl).actionFrames;
+    assert.ok(slowedLiveFrames > cleanFrames, `[v85 #8] Chill + Decrepify slowed live frames (${cleanFrames}F -> ${slowedLiveFrames}F)`);
+    assert.strictEqual(debuffedBpFrames, cleanBpFrames, '[v85 #8] Breakpoint ladder ignores temporary chill/decrepify (prevents bogus 14F->10F promotion logs)');
+
+    // Cast '影散·速度爆发' (curse_lr on Assassin Route B)
+    CoreSim.executeHeroSkill('curse_lr', CoreSim.Game.combat.enemies, asnSt, CoreSim.getMercAggregatedStats());
+    assert.strictEqual(CoreSim.Stage7Runtime.heroAmplifyTicks, 0, '[v85 #8] Shadow Fade cleansed Stage7Runtime.heroAmplifyTicks');
+    assert.strictEqual(CoreSim.Game.combat.heroCurses.amplify, 0, '[v85 #8] Shadow Fade cleansed heroCurses.amplify');
+    assert.strictEqual(CoreSim.Game.combat.heroCurses.decrepify, 0, '[v85 #8] Shadow Fade cleansed heroCurses.decrepify');
+    assert.strictEqual(CoreSim.Game.combat.heroChillTicks, 0, '[v85 #8] Shadow Fade cleansed heroChillTicks');
+    assert.strictEqual(CoreSim.Game.combat.hero.fhrLeft, 0, '[v85 #8] Shadow Fade cleared active FHR stun');
+    assert.strictEqual(CoreSim.calcMasteryActionFrames('chain_light', asnSt), cleanFrames, '[v85 #8] Action frames & DPS cadence immediately restored to full speed');
+    console.log('[PASS] v85 All 8 Combat, Resistance, Max-Block Solver, Gambit Merc-Heal & Assassin Shadow-Fade Cleanse Assertions Green!');
+  } finally {
+    Math.random = origRng85;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

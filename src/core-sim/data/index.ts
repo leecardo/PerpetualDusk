@@ -556,6 +556,9 @@ export function getUniqueGrailRarityTier(u: any): { tier: 'T0' | 'T1' | 'T2' | '
   if (T1_CORE_BUILD_UNIQUE_IDS.has(u.id)) {
     return { tier: 'T1', weight: 0.14, gate: 0.30, badge: '◆T1流派核心引擎' };
   }
+  if (u.id === 'uniq_naj_tele_staff') {
+    return { tier: 'T2', weight: 0.22, gate: 0.46, badge: '◇T2战略传送秘杖' };
+  }
   if (T2_TACTICAL_UTILITY_UNIQUE_IDS.has(u.id) || (u.qlvl || 30) >= 68) {
     return { tier: 'T2', weight: 0.38, gate: 0.62, badge: '◇T2高阶菁英暗金' };
   }

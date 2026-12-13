@@ -61,6 +61,22 @@ export function calcD2ShieldBlockPct(baseShieldBlock: number, bonusBlockPct: num
   return Math.max(5, Math.min(75, raw));
 }
 
+export function calcRequiredDexForTargetBlock(
+  targetBlockPct: number,
+  baseShieldBlock: number,
+  bonusBlockPct: number,
+  postBlockAddPct: number,
+  heroLvl: number
+): number {
+  const goal = Math.max(5, Math.min(75, Math.round(targetBlockPct || 75)));
+  const postAdd = Math.max(0, Math.round(postBlockAddPct || 0));
+  for (let dex = 15; dex <= 520; dex++) {
+    const blk = Math.min(75, calcD2ShieldBlockPct(baseShieldBlock, bonusBlockPct, dex, heroLvl) + postAdd);
+    if (blk >= goal) return dex;
+  }
+  return 520;
+}
+
 // 女巫与米山 FHR（AnimData GetHit 50 基准速率：base=8 -> 5/9/14/20/30/42/60/86/142/280）
 export function calcSorcFhrFrames(fhr) {
   const efhr = Math.floor((Math.max(0, fhr) * 120) / (Math.max(0, fhr) + 120));

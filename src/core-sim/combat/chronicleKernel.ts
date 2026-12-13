@@ -637,7 +637,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     realmObj.lootFilter = { ...Game.filter };
     realmObj.jewels = { ...(Game.drawer.jewels || {}) };
     realmObj.customJewels = JSON.parse(JSON.stringify(Game.drawer.customJewels || []));
-    sl.gambits = JSON.parse(JSON.stringify(Game.gambits || []));
+    sl.gambits = (Game.gambits || []).map((g: any) => ({ ...g, lastTick: -99 }));
     if (typeof Stage6Runtime !== 'undefined') {
       sl.charmState = {
         carriesCubeInBag: Boolean(Stage6Runtime.carriesCubeInBag),
@@ -862,7 +862,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         sl.gambits.splice(mIdx >= 0 ? mIdx : 3, 0, leashRule);
       }
     }
-    Game.gambits = JSON.parse(JSON.stringify(sl.gambits));
+    Game.gambits = (sl.gambits || []).map((g: any) => ({ ...g, lastTick: -99 }));
 
     if (typeof Stage6Runtime !== 'undefined') {
       Stage6Runtime.restoreCharmStateForSlot(sl, realmObj);
@@ -1217,7 +1217,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if ((c.hurricaneArmorTicks || 0) > 0) {
       c.hurricaneArmorTicks -= 1;
       if (c.tick % 10 === 0) {
-        const hurTick = Math.max(10, Math.round(120 * entityPowerScale));
+        const hurOverload = (heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1.0;
+        const hurTick = Math.max(10, Math.round(120 * entityPowerScale * hurOverload));
         for (const em of aliveEnemies) {
           em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 140);
           const riHur = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'cold');
@@ -1268,7 +1269,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         if (arcDocLive !== 'B' && this.arcaneHeat >= 94) {
           // 路线A恒温调速阀：即使关闭泄压Gambit，触顶亦稳态微调回 64° 恒温带，确保减2帧激光永不断档！
           this.arcaneHeat = 64;
-          const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
+          const ocMult = (1 + (heroStats.arcane_overclock_pct || 0) / 100) * ((heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1.0);
           const prismPulse = Math.max(28, Math.round(780 * pScale * ocMult));
           for (const e of aliveEnemies) dealKernelMitigated(e, prismPulse, ['magic', 'cold']);
           if (typeof StageBridge !== 'undefined') {
@@ -1278,7 +1279,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           const preserveHeatPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
           const keepOverclock = preserveHeatPct > 0 && Math.random() * 100 < preserveHeatPct;
           this.arcaneHeat = keepOverclock ? 64 : 22;
-          const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
+          const ocMult = (1 + (heroStats.arcane_overclock_pct || 0) / 100) * ((heroStats.ks_elem_overload || 0) > 0 ? 1.38 : 1.0);
           const starDmg = Math.max(48, Math.round(1920 * pScale * ocMult));
           for (const e of aliveEnemies) {
             e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.30);

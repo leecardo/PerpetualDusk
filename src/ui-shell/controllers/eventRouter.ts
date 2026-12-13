@@ -1069,8 +1069,19 @@ export function bindAllEvents() {
       renderGambitAndAtlasView();
     } else if ((e.target as HTMLElement).classList.contains('gambit-th-input')) {
       const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-th'));
-      Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number((e.target as HTMLInputElement).value) || 1));
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+      if (Game.gambits[idx]) {
+        Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number((e.target as HTMLInputElement).value) || 1));
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+      }
+    }
+  });
+  document.getElementById('gambitRulesList').addEventListener('input', e => {
+    if ((e.target as HTMLElement).classList.contains('gambit-th-input')) {
+      const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-th'));
+      const rawVal = Number((e.target as HTMLInputElement).value);
+      if (Game.gambits[idx] && Number.isFinite(rawVal) && rawVal >= 1) {
+        Game.gambits[idx].threshold = Math.max(1, Math.min(95, rawVal));
+      }
     }
   });
   document.getElementById('gambitRulesList').addEventListener('click', e => {

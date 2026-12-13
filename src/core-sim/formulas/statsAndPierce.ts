@@ -1561,7 +1561,7 @@ export function getPrimaryUtilitySkillRanks(heroStats) {
   };
 }
 
-export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null) {
+export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null, attackerWho: 'hero' | 'merc' = 'hero') {
   const prof = getActiveDamageProfile();
   const rp = enemy.resProfile || {};
   const readRawElem = (el) => el === 'phys'
@@ -1608,7 +1608,7 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   };
   const coveredElems = sunderCoverMap[prof.sunderTag] || [prof.elem, prof.altElem].filter(Boolean);
   const sunderMatchesElem = !elemOverride || coveredElems.includes(elem) || elem === prof.elem || elem === prof.altElem;
-  if (Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
+  if (attackerWho !== 'merc' && Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
     baseRes = 95;
     sunderApplied = true;
   }
@@ -1634,8 +1634,11 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
     auraCurseSum = mercPhysStrip + cursePhysStrip + sanctBypass;
   } else if (elem === 'magic') {
     auraCurseSum = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseMagicPierce : 0, markWeakpointStrip);
+  } else if (elem === 'poison') {
+    // 遵循正统暗黑抗性法则：毒系抗性仅吃【降低抵抗 Lower Resist】诅咒与弱点标记，不吃信念（审判）光环
+    auraCurseSum = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0, markWeakpointStrip);
   } else {
-    // 火/冰/电吃信念光环（含无限钢铁石魔！）+ 降低抵抗诅咒（或游侠内视感电印记，取高不叠乘同源破抗）
+    // 火/冰/电三系元素吃信念光环（含无限钢铁石魔！）+ 降低抵抗诅咒（或游侠内视感电印记，取高不叠乘同源破抗）
     const convPierce = effConvLvl > 0 ? Math.min(150, 25 + effConvLvl * 5) : 0;
     const lrPierce = Math.max(enemy.lowerResistTicks > 0 ? utilRanks.curseElemPierce : 0, markWeakpointStrip);
     auraCurseSum = convPierce + lrPierce;
@@ -1656,29 +1659,36 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
     working = baseRes - auraCurseSum;
   }
 
-  const mercArcanePierce = (Game.combat.merc.hp > 0 && Game.mercType === 'act3_ironwolf' && mercStats)
-    ? Math.round((mercStats.enemy_light_res_pierce || 0) * 0.65)
+  // v85 修复 #2：严格区分【攻击者个人装备穿抗】与【全场共享光环/姿态破抗】——随从攻击绝不继承主角个人戒指/宝珠/副职穿抗！
+  const a3StanceTeamPierce = (Game.combat.merc.hp > 0 && Game.mercType === 'act3_ironwolf' && mercStats && mercStats.aura === 'static_breach')
+    ? 12
     : 0;
-  const rawGearPierce = ((heroStats && heroStats.enemy_light_res_pierce) || 0) + mercArcanePierce;
-  const gearPierce = elem === 'phys' ? Math.round(rawGearPierce * 0.65) : rawGearPierce;
+  let rawAttackerPierce = 0;
+  if (attackerWho === 'merc') {
+    const mercOwnGearPierce = Math.max(0, ((mercStats && mercStats.enemy_light_res_pierce) || 0) - ((Game.mercType === 'act3_ironwolf' && mercStats?.aura === 'static_breach') ? 18 : 0));
+    rawAttackerPierce = mercOwnGearPierce + (Game.mercType === 'act3_ironwolf' && mercStats?.aura === 'static_breach' ? 18 : 0);
+  } else {
+    rawAttackerPierce = ((heroStats && heroStats.enemy_light_res_pierce) || 0) + a3StanceTeamPierce;
+  }
+  const gearPierce = elem === 'phys' ? Math.round(rawAttackerPierce * 0.65) : rawAttackerPierce;
   working = Math.max(-100, Math.min(99, working - gearPierce));
   const ovLblOk = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
   return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
 }
 
-export function calcSkillMitigatedDamage(enemy, rawDmg, heroStats, mercStats, elemSpec: any = null) {
+export function calcSkillMitigatedDamage(enemy, rawDmg, heroStats, mercStats, elemSpec: any = null, attackerWho: 'hero' | 'merc' = 'hero') {
   if (!enemy || enemy.hp <= 0 || !(rawDmg > 0)) {
     return { dmg: 0, immune: true, res: 100, elem: 'phys', sunderApplied: false };
   }
   let ri = null;
   if (Array.isArray(elemSpec) && elemSpec.length > 0) {
     for (const el of elemSpec) {
-      const cand = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, el);
+      const cand = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, el, attackerWho);
       if (!ri) ri = cand;
       else if (!cand.immune && (ri.immune || cand.res < ri.res)) ri = cand;
     }
   } else {
-    ri = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemSpec || null);
+    ri = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemSpec || null, attackerWho);
   }
   if (!ri || ri.immune) {
     return { dmg: 0, immune: true, res: ri ? ri.res : 100, elem: ri ? ri.elem : 'phys', sunderApplied: false };
@@ -1739,7 +1749,7 @@ export function getDynamicGambitLabel(g) {
   return g.label;
 }
 
-export function calcMasteryActionFrames(skillKind, heroStats) {
+export function calcMasteryActionFrames(skillKind, heroStats, ignoreTempCombatDebuffs = false) {
   const mKey = getActiveMasteryKey();
   const activeKit = getActiveMasteryKit();
   const fcr = heroStats.faster_cast_rate || 0;
@@ -1799,13 +1809,16 @@ export function calcMasteryActionFrames(skillKind, heroStats) {
       frames = Math.max(7, frames - 2);
     }
   }
-  // 古修会正统冰冻迟缓：未穿戴【乌鸦之霜 / 韵律盾 / 32# 查姆】受到冰冷打击时，动作总帧数恶化 +35%！
-  if ((heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
-    frames = Math.ceil(frames * 1.35);
-  }
-  // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（不受无法冰冻豁免，需靠净化/大紫瓶/圣光驱散！）
-  if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
-    frames = Math.ceil(frames * 1.26);
+  if (!ignoreTempCombatDebuffs) {
+    const hasShadowSpeedBurst = Boolean(Game.combat && (Game.combat.shadowFadeTicks || 0) > 0);
+    // 古修会正统冰冻迟缓：未穿戴无法冰冻且未开启刺客【影散·速度爆发】时，动作总帧数恶化 +35%
+    if (!hasShadowSpeedBurst && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
+      frames = Math.ceil(frames * 1.35);
+    }
+    // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（影散·速度爆发可主动净化并在持续期内大幅减缓侵蚀）
+    if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+      frames = Math.ceil(frames * (hasShadowSpeedBurst ? 1.08 : 1.26));
+    }
   }
   return frames;
 }
@@ -1995,7 +2008,7 @@ export function computeHeroBreakpointLadder(heroStatsArg = null, slotArg = null)
     const mock = { ...st };
     if (isIasPrimary) mock.increased_attack_speed = val;
     else mock.faster_cast_rate = val;
-    return calcMasteryActionFrames('chain_light', mock);
+    return calcMasteryActionFrames('chain_light', mock, true);
   };
 
   const primaryVal = isIasPrimary ? curIas : curFcr;

@@ -13,7 +13,8 @@ import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
 import { Stage7Runtime } from '../combat/monsterEcology';
-import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards } from './statsAndPierce';
+import { SHIELD_BASE_BLOCK_MAP, calcRequiredDexForTargetBlock } from './animBreakpoints';
+import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards, isRealBlockShieldEquipped } from './statsAndPierce';
 
 export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
@@ -34,7 +35,9 @@ export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal,
   const pScale = typeof calcHeroLevelDamageScale === 'function' ? calcHeroLevelDamageScale(heroLvl) : 1.0;
   const ksStat = heroStats ? (heroStats.keystone_synergy_pct || 0) : ksBonusFromS3;
   const ksMult = (1 + (ksStat + r * 4.5) / 100) * (tot >= 18 ? 1.12 : 1.0);
-  const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult));
+  const isPhysCrossOnly = secKey === 'zealot_penitent' || (secKey === 'valkyrie_ranger' && doc === 'A') || (secKey === 'primal_druid' && doc === 'B');
+  const crossOverloadMult = (!isPhysCrossOnly && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.38 : 1.0;
+  const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult * crossOverloadMult));
 
   // 16 个跨界技全量功能成长参数（回血% / 回蓝% / 推条% / 降抗帧 / 流血帧 / 目标数 / 倍率）
   let spec = { dmgMult: 1.0, slowFrac: 0, heroHealPct: 0, mercHealPct: 0, manaPct: 0, lrTicks: 0, owTicks: 0, targets: 0, cbProcPct: 0, summary: '' };
@@ -282,17 +285,49 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     const isShieldBlockTank = (pri === 'holy_crusader' && dA === 'A') || (sec === 'holy_crusader' && dS === 'A');
     const isHighCritSec = (sec === 'shadow_assassin' && dS === 'B') || sec === 'valkyrie_ranger' || (sec === 'holy_crusader' && dS === 'B') || (sec === 'storm_sorcery' && dS === 'B') || (sec === 'horadric_arcanist' && dS === 'B');
     if (isShieldBlockTank) {
-      archetypeTitle = '神圣满格挡 · 136敏圣盾+120精冥思双防法坦流';
+      // v85 修复 #5：按当前真实持盾基底、等级、神圣之盾及副修圣堂格挡节点动态反算达成 75% 满格挡所需敏捷（未持格挡盾时绝不虚报满挡）
+      const defaultCrusASecS2 = 5;
+      const liveSecSkills = (isMatchingLive && liveSlot?.charBuild?.secSkills) ? liveSlot.charBuild.secSkills : [4, 12, defaultCrusASecS2, 3];
+      const liveSecSum = (liveSecSkills || []).reduce((s: number, v: number) => s + (v || 0), 0);
+      const effSecS2 = liveSecSum > 0 ? Math.min(12, liveSecSkills[2] || 0) : defaultCrusASecS2;
+      const effSecManifest = liveSecSum > 0 ? (liveSecSum >= 18) : true;
+      const secBlockPostAdd = (sec === 'holy_crusader' && dS === 'A') ? (Math.round(effSecS2 * 1.6) + (effSecManifest ? 6 : 0)) : 0;
+      const hasLiveBlockShield = Boolean(isMatchingLive && isRealBlockShieldEquipped());
+      const offShieldIt = hasLiveBlockShield ? Game.equipped?.shield : null;
+      const shieldBaseBlk = hasLiveBlockShield ? (SHIELD_BASE_BLOCK_MAP[offShieldIt?.baseId || 'monarch'] || 42) : 42;
+      const holyShieldBaseAdd = pri === 'holy_crusader' ? 32 : 0;
+      let shieldEquipBonus = 0;
+      if (hasLiveBlockShield && liveSt) {
+        shieldEquipBonus = Math.max(0, (liveSt.raw_shield_base_block || (shieldBaseBlk + holyShieldBaseAdd)) - shieldBaseBlk - holyShieldBaseAdd);
+      }
+      const heroLvlForBlk = (isMatchingLive && liveSlot?.level) ? liveSlot.level : 88;
+      const solvedMaxBlkDex = calcRequiredDexForTargetBlock(75, shieldBaseBlk + holyShieldBaseAdd, shieldEquipBonus, secBlockPostAdd, heroLvlForBlk);
+
       strTarget = 156;
-      dexTarget = 136;
-      eneTarget = 130;
+      if (isMatchingLive && !hasLiveBlockShield) {
+        archetypeTitle = '圣盾双防法坦 · 待佩盾牌激活满格挡';
+        dexTarget = hasElemOverloadLive ? 25 : 136;
+        eneTarget = 130;
+        dexTargetLabel = hasElemOverloadLive ? '未持盾·0投入(佩盾后反算满挡)' : '未持盾·136敏基石(佩盾后反算75%满挡)';
+        dexReason = '当前副手未佩戴可格挡盾牌，暂不透支敏捷；换上盾牌后洗点重配将按盾基底与等级精准反算 75% 满格挡';
+      } else if (isMatchingLive && hasLiveBlockShield) {
+        archetypeTitle = '神圣满格挡 · 75%真满挡圣盾+冥思双防法坦流';
+        dexTarget = Math.max(136, solvedMaxBlkDex);
+        eneTarget = dexTarget > 185 ? 120 : 130;
+        dexTargetLabel = `面板 ${dexTarget} (当前盾精准75%满挡)`;
+        dexReason = `按当前盾牌基底(${shieldBaseBlk}%${holyShieldBaseAdd ? '+圣盾32%' : ''}${shieldEquipBonus ? `+词缀${shieldEquipBonus}%` : ''})、Lv.${heroLvlForBlk} 与副修圣堂(+${secBlockPostAdd}%格挡)动态反算达 75% 满格挡`;
+      } else {
+        archetypeTitle = '神圣满格挡 · 动态满挡圣盾+120精冥思双防法坦流';
+        dexTarget = pri === 'holy_crusader' ? 148 : 271;
+        eneTarget = 120;
+        dexTargetLabel = pri === 'holy_crusader' ? '面板 136~152 (圣盾75%满挡)' : '面板 176~271 (按盾基底反算75%满挡)';
+        dexReason = '按公式 floor(盾基底×(敏-15)/(2×等级))+副修圣堂格挡动态反算（Lv.88 副修圣堂持暴风盾约176敏满挡，普通君主盾约271敏满挡）';
+      }
       strTargetLabel = '面板 156';
-      dexTargetLabel = '面板 136 (圣盾格挡)';
-      vitTargetLabel = isHardcore ? '专家全灌 (270+)' : '主力灌体 (75%余点)';
-      eneTargetLabel = isHardcore ? '面板 130' : '130 → 220+ (25%余点)';
+      vitTargetLabel = isHardcore ? '专家全灌余点' : '主力灌体 (75%余点)';
+      eneTargetLabel = isHardcore ? `面板 ${eneTarget}` : `${eneTarget} → 220+ (25%余点)`;
       strReason = '穿君主盾/重甲并激活 156【君主统御】+4%物免/+8%全抗（纯法系力量不加伤害，够 156 即停）';
-      dexReason = '联动主/副修圣教神圣格挡加成冲刺 75% 满盾牌格挡，未带元素超载时兼享 1.62× 法术暴伤';
-      vitReason = '满格挡+冥思护盾双重减伤之上撑高基础生命池，吃副手 CTA 乘算';
+      vitReason = '75%真满格挡+冥思护盾双重减伤之上撑高基础生命池，吃副手 CTA 乘算';
       eneReason = '激活 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，且每点额外精提供 +0.32% 独立法伤总乘区(291精满1.85×)';
       excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.75, ene: 0.25 };
     } else if (!hasElemOverloadLive && isHighCritSec) {
@@ -1160,65 +1195,16 @@ export const BuildSynergyCore: any = {
       return { addedStat: 0, addedSkill: 0 };
     }
 
-    const plan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
-    let addedStr = 0, addedDex = 0, addedVit = 0, addedEne = 0;
-    if (availStat > 0) {
-      const stNow = getHeroAggregatedStats();
-      let curStr = stNow.total_strength || (25 + (b.str || 0));
-      let curDex = stNow.total_dexterity || (25 + (b.dex || 0));
-      let curVit = stNow.total_vitality || (30 + (b.vit || 0));
-      let curEne = stNow.total_energy || (25 + (b.ene || 0));
-      let rem = availStat;
-
-      // 1) 开荒安全血线兜底（Lv.<72 时优先保证基础体力随等级平稳增长，杜绝低等级全点力量脆皮）
-      const minSafeVit = (sl.level || 1) < 72 ? (30 + Math.floor((sl.level || 1) * 1.15)) : 30;
-      if (curVit < minSafeVit && rem > 0) {
-        const put = Math.min(rem, minSafeVit - curVit);
-        b.vit += put; addedVit += put; curVit += put; rem -= put;
-      }
-      // 2) 依次补齐推荐基石线：力量 -> 敏捷 -> 精力
-      if (plan.strTarget > curStr && rem > 0) {
-        const put = Math.min(rem, plan.strTarget - curStr);
-        b.str += put; addedStr += put; curStr += put; rem -= put;
-      }
-      if (plan.dexTarget > curDex && rem > 0) {
-        const put = Math.min(rem, plan.dexTarget - curDex);
-        b.dex += put; addedDex += put; curDex += put; rem -= put;
-      }
-      if (plan.eneTarget > curEne && rem > 0) {
-        const put = Math.min(rem, plan.eneTarget - curEne);
-        b.ene += put; addedEne += put; curEne += put; rem -= put;
-      }
-      // 3) 剩余溢出点按流派成长比例分配（纯法系精力封顶面板 291 防溢出 1.85x 上限）
-      if (rem > 0) {
-        const sp = plan.excessSplit || { str: 0, dex: 0, vit: 1, ene: 0 };
-        let wantDex = Math.floor(rem * (sp.dex || 0));
-        let wantEne = Math.floor(rem * (sp.ene || 0));
-        if (wantEne > 0) {
-          const maxUsefulEne = Math.max(0, 291 - curEne);
-          wantEne = Math.min(wantEne, maxUsefulEne);
-        }
-        if (wantDex > 0) {
-          b.dex += wantDex; addedDex += wantDex; rem -= wantDex;
-        }
-        if (wantEne > 0 && rem > 0) {
-          const putE = Math.min(rem, wantEne);
-          b.ene += putE; addedEne += putE; rem -= putE;
-        }
-        if (rem > 0) {
-          b.vit += rem; addedVit += rem; rem = 0;
-        }
-      }
-    }
-
+    // v85 修复 #5：先分配技能点（使副修圣堂第 3 槽格挡节点与 18 点显化立即入账），再按最新真实持盾反算 75% 满格挡敏捷与四维属性
+    const preSkPlan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
     let addedPri = 0, addedSec = 0;
     const secSumBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
     if (availSkill > 0) {
       let remSk = availSkill;
-      const aoeIdx = plan.aoeIdx;
-      const sinIdx = plan.sinIdx;
-      const [tS0, tS1, tS2, tS3] = plan.secTargets;
-      const secPassiveOrder = [0, 1, 2].sort((i, j) => (plan.secTargets[j] || 0) - (plan.secTargets[i] || 0));
+      const aoeIdx = preSkPlan.aoeIdx;
+      const sinIdx = preSkPlan.sinIdx;
+      const [tS0, tS1, tS2, tS3] = preSkPlan.secTargets;
+      const secPassiveOrder = [0, 1, 2].sort((i, j) => (preSkPlan.secTargets[j] || 0) - (preSkPlan.secTargets[i] || 0));
 
       const tryBump = (isSecTree: boolean, idx: number, targetRk: number) => {
         if (remSk <= 0) return;
@@ -1251,7 +1237,7 @@ export const BuildSynergyCore: any = {
         if (curSecTot >= 6 || remSk <= 0) break;
         const roomTo6 = 6 - curSecTot;
         const curRk = b.secSkills[pIdx] || 0;
-        tryBump(true, pIdx, Math.min(plan.secTargets[pIdx], curRk + roomTo6));
+        tryBump(true, pIdx, Math.min(preSkPlan.secTargets[pIdx], curRk + roomTo6));
       }
 
       // 阶段 3：主修双主攻推进至中期成型并冲满 20+20
@@ -1267,10 +1253,10 @@ export const BuildSynergyCore: any = {
         const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
         if (curSecTot >= 18 || remSk <= 0) break;
         const need18 = 18 - curSecTot;
-        tryBump(true, pIdx, Math.min(plan.secTargets[pIdx], (b.secSkills[pIdx] || 0) + need18));
+        tryBump(true, pIdx, Math.min(preSkPlan.secTargets[pIdx], (b.secSkills[pIdx] || 0) + need18));
       }
       tryBump(true, 3, Math.min(tS3, 2));
-      for (const pIdx of secPassiveOrder) tryBump(true, pIdx, plan.secTargets[pIdx]);
+      for (const pIdx of secPassiveOrder) tryBump(true, pIdx, preSkPlan.secTargets[pIdx]);
       tryBump(true, 3, tS3);
 
       // 阶段 5：主修双机制槽补满 20+20 吃满 +38% 硬点互协与满级减抗/护盾
@@ -1278,6 +1264,57 @@ export const BuildSynergyCore: any = {
       tryBump(false, 0, 12);
       tryBump(false, 1, 20);
       tryBump(false, 0, 20);
+    }
+
+    const plan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
+    let addedStr = 0, addedDex = 0, addedVit = 0, addedEne = 0;
+    if (availStat > 0) {
+      const stNow = getHeroAggregatedStats();
+      let curStr = stNow.total_strength || (25 + (b.str || 0));
+      let curDex = stNow.total_dexterity || (25 + (b.dex || 0));
+      let curVit = stNow.total_vitality || (30 + (b.vit || 0));
+      let curEne = stNow.total_energy || (25 + (b.ene || 0));
+      let rem = availStat;
+
+      // 1) 开荒安全血线兜底（Lv.<72 时优先保证基础体力随等级平稳增长，杜绝低等级全点力量脆皮）
+      const minSafeVit = (sl.level || 1) < 72 ? (30 + Math.floor((sl.level || 1) * 1.15)) : 30;
+      if (curVit < minSafeVit && rem > 0) {
+        const put = Math.min(rem, minSafeVit - curVit);
+        b.vit += put; addedVit += put; curVit += put; rem -= put;
+      }
+      // 2) 依次补齐推荐基石/75%满挡线：力量 -> 敏捷 -> 精力
+      if (plan.strTarget > curStr && rem > 0) {
+        const put = Math.min(rem, plan.strTarget - curStr);
+        b.str += put; addedStr += put; curStr += put; rem -= put;
+      }
+      if (plan.dexTarget > curDex && rem > 0) {
+        const put = Math.min(rem, plan.dexTarget - curDex);
+        b.dex += put; addedDex += put; curDex += put; rem -= put;
+      }
+      if (plan.eneTarget > curEne && rem > 0) {
+        const put = Math.min(rem, plan.eneTarget - curEne);
+        b.ene += put; addedEne += put; curEne += put; rem -= put;
+      }
+      // 3) 剩余溢出点按流派成长比例分配（纯法系精力封顶面板 291 防溢出 1.85x 上限）
+      if (rem > 0) {
+        const sp = plan.excessSplit || { str: 0, dex: 0, vit: 1, ene: 0 };
+        let wantDex = Math.floor(rem * (sp.dex || 0));
+        let wantEne = Math.floor(rem * (sp.ene || 0));
+        if (wantEne > 0) {
+          const maxUsefulEne = Math.max(0, 291 - curEne);
+          wantEne = Math.min(wantEne, maxUsefulEne);
+        }
+        if (wantDex > 0) {
+          b.dex += wantDex; addedDex += wantDex; rem -= wantDex;
+        }
+        if (wantEne > 0 && rem > 0) {
+          const putE = Math.min(rem, wantEne);
+          b.ene += putE; addedEne += putE; rem -= putE;
+        }
+        if (rem > 0) {
+          b.vit += rem; addedVit += rem; rem = 0;
+        }
+      }
     }
 
     const secSumAfter = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);

@@ -77,17 +77,26 @@ export const MonsterEcologyRuntime: any = {
       dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
       const mult = mode === 'full' ? 0 : 0.30;
       for (const k of Object.keys(curses)) curses[k] = Math.floor((curses[k] || 0) * mult);
-      if (who === 'hero' && typeof Stage7Runtime !== 'undefined') {
-        Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
+      if (who === 'hero') {
+        if (typeof Stage7Runtime !== 'undefined') {
+          Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
+        }
+        if ((c.heroChillTicks || 0) > 0) {
+          c.heroChillTicks = mode === 'full' ? 0 : Math.floor(c.heroChillTicks * 0.30);
+        }
       }
     } else if (mode === 'heal') {
       dots.poisonTicks = Math.floor(dots.poisonTicks * 0.45);
       dots.bleedTicks = Math.floor(dots.bleedTicks * 0.45);
       dots.burnTicks = Math.floor(dots.burnTicks * 0.55);
-    } else if (mode === 'consecration') {
+    } else if (mode === 'consecration' || mode === 'shadow_fade') {
       dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
       for (const k of Object.keys(curses)) curses[k] = 0;
-      if (who === 'hero' && typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
+      if (who === 'hero') {
+        if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
+        c.heroChillTicks = 0;
+        if (c.hero) c.hero.fhrLeft = 0;
+      }
     }
   },
 
