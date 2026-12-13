@@ -733,6 +733,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.holyShieldBuffTicks = 0;
       c.feralRageTicks = 0;
       c.heroChillTicks = 0;
+      c.heroCleanseWardTicks = 0;
+      c.mercCleanseWardTicks = 0;
+      c._lastHeroCurseApplyTick = -999;
+      c._lastMercCurseApplyTick = -999;
       c._lastHeroFhrTick = -99;
       c._lastBlockNovaTick = -99;
       c.innerSightTicks = 0;

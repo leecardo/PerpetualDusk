@@ -29,6 +29,10 @@ export const MonsterEcologyRuntime: any = {
     if (!c.mercCurses) c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
     if (!c.heroDots) c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
     if (!c.mercDots) c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+    if (typeof c.heroCleanseWardTicks !== 'number') c.heroCleanseWardTicks = 0;
+    if (typeof c.mercCleanseWardTicks !== 'number') c.mercCleanseWardTicks = 0;
+    if (typeof c._lastHeroCurseApplyTick !== 'number') c._lastHeroCurseApplyTick = -999;
+    if (typeof c._lastMercCurseApplyTick !== 'number') c._lastMercCurseApplyTick = -999;
   },
 
   getCurseLowerResistStrip(who = 'hero') {
@@ -57,14 +61,28 @@ export const MonsterEcologyRuntime: any = {
     return strip;
   },
 
-  hasAnyCurseOrDot(who = 'hero') {
+  hasAnyCurse(who = 'hero') {
     const c = (typeof Game !== 'undefined') ? Game.combat : null;
     if (!c) return false;
     this.ensureCombatStatusContainers(c);
     const curses = who === 'merc' ? c.mercCurses : c.heroCurses;
-    const dots = who === 'merc' ? c.mercDots : c.heroDots;
     const ampLegacy = who === 'hero' && typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0;
-    return ampLegacy || Object.values<number>(curses).some(v => v > 0) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
+    return ampLegacy || Object.values<number>(curses).some(v => v > 0);
+  },
+
+  hasAnyCurseOrDot(who = 'hero') {
+    const c = (typeof Game !== 'undefined') ? Game.combat : null;
+    if (!c) return false;
+    this.ensureCombatStatusContainers(c);
+    const dots = who === 'merc' ? c.mercDots : c.heroDots;
+    return this.hasAnyCurse(who) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
+  },
+
+  resetZeroedDotDamages(dots) {
+    if (!dots) return;
+    if ((dots.poisonTicks || 0) <= 0) { dots.poisonTicks = 0; dots.poisonDmg = 0; }
+    if ((dots.bleedTicks || 0) <= 0) { dots.bleedTicks = 0; dots.bleedDmg = 0; }
+    if ((dots.burnTicks || 0) <= 0) { dots.burnTicks = 0; dots.burnDmg = 0; }
   },
 
   cleanseTarget(who = 'hero', mode = 'rejuv') {
@@ -73,90 +91,190 @@ export const MonsterEcologyRuntime: any = {
     this.ensureCombatStatusContainers(c);
     const curses = who === 'merc' ? c.mercCurses : c.heroCurses;
     const dots = who === 'merc' ? c.mercDots : c.heroDots;
-    if (mode === 'rejuv' || mode === 'full') {
+    const grantWard = (ticks: number) => {
+      if (who === 'merc') c.mercCleanseWardTicks = Math.max(c.mercCleanseWardTicks || 0, ticks);
+      else c.heroCleanseWardTicks = Math.max(c.heroCleanseWardTicks || 0, ticks);
+    };
+    if (mode === 'full') {
       dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
-      const mult = mode === 'full' ? 0 : 0.30;
-      for (const k of Object.keys(curses)) curses[k] = Math.floor((curses[k] || 0) * mult);
-      if (who === 'hero') {
-        if (typeof Stage7Runtime !== 'undefined') {
-          Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
-        }
-        if ((c.heroChillTicks || 0) > 0) {
-          c.heroChillTicks = mode === 'full' ? 0 : Math.floor(c.heroChillTicks * 0.30);
-        }
+      this.resetZeroedDotDamages(dots);
+      for (const k of Object.keys(curses)) curses[k] = 0;
+      if (who === 'merc') {
+        c.mercCleanseWardTicks = 0;
+        if (c.merc) c.merc.fhrLeft = 0;
+      } else {
+        c.heroCleanseWardTicks = 0;
+        if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
+        c.heroChillTicks = 0;
+        if (c.hero) c.hero.fhrLeft = 0;
       }
-    } else if (mode === 'heal') {
-      dots.poisonTicks = Math.floor(dots.poisonTicks * 0.45);
-      dots.bleedTicks = Math.floor(dots.bleedTicks * 0.45);
-      dots.burnTicks = Math.floor(dots.burnTicks * 0.55);
-    } else if (mode === 'consecration' || mode === 'shadow_fade') {
+    } else if (mode === 'rejuv') {
+      // v87 修复：大紫药水 [1] 兑现 HUD「饮大紫[1]可净化」承诺，100% 彻底清空全部诅咒/DoT/冰缓并赋予 2.6s (65帧) 净咒免疫护体！
       dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
+      this.resetZeroedDotDamages(dots);
       for (const k of Object.keys(curses)) curses[k] = 0;
       if (who === 'hero') {
         if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
         c.heroChillTicks = 0;
         if (c.hero) c.hero.fhrLeft = 0;
+      } else if (c.merc) {
+        c.merc.fhrLeft = 0;
       }
+      grantWard(65);
+    } else if (mode === 'heal') {
+      dots.poisonTicks = 0;
+      dots.bleedTicks = 0;
+      dots.burnTicks = Math.floor((dots.burnTicks || 0) * 0.50);
+      this.resetZeroedDotDamages(dots);
+      grantWard(25);
+    } else if (mode === 'tactical_dash') {
+      dots.bleedTicks = 0;
+      this.resetZeroedDotDamages(dots);
+      if ('decrepify' in curses) curses.decrepify = 0;
+      if (who === 'hero') {
+        c.heroChillTicks = 0;
+        if (c.hero) c.hero.fhrLeft = 0;
+      }
+      grantWard(35);
+    } else if (mode === 'consecration' || mode === 'shadow_fade' || mode === 'arcane_ward') {
+      // v87 修复 #2/#3：影散/奉献圣地/奥术护体驱散全部诅咒与流血毒火，并开启 4.0s (100帧) 净咒护体窗口，彻底杜绝刚驱散 0.3s 又被重复秒挂！
+      dots.poisonTicks = 0; dots.bleedTicks = 0; dots.burnTicks = 0;
+      this.resetZeroedDotDamages(dots);
+      for (const k of Object.keys(curses)) curses[k] = 0;
+      if (who === 'hero') {
+        if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
+        c.heroChillTicks = 0;
+        if (c.hero) c.hero.fhrLeft = 0;
+      } else if (c.merc) {
+        c.merc.fhrLeft = 0;
+      }
+      grantWard(100);
     }
   },
 
-  getDurationResistanceScale() {
-    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-    if (!sl) return 1.0;
-    if (sl.primaryMastery === 'shadow_assassin') return 0.38; // 影散高额缩短诅咒与剧毒时间
-    if (sl.secondaryMastery === 'shadow_assassin') return 0.65;
-    return 1.0;
+  isDebuffBlockedByCleanseOrFade(targetWho = 'hero', isCurse = true) {
+    const c = (typeof Game !== 'undefined') ? Game.combat : null;
+    if (!c) return false;
+    this.ensureCombatStatusContainers(c);
+    const ward = targetWho === 'merc' ? (c.mercCleanseWardTicks || 0) : (c.heroCleanseWardTicks || 0);
+    if (ward > 0) {
+      if (isCurse && typeof StageBridge !== 'undefined' && (!c._lastWardDeflectPopTick || c._lastWardDeflectPopTick > c.tick || (c.tick - c._lastWardDeflectPopTick) >= 18)) {
+        c._lastWardDeflectPopTick = c.tick;
+        const tx = targetWho === 'merc' ? getActiveMercSpec().stageX : 2.35;
+        StageBridge.pops.push({ text: '✦净咒免疫!', x: tx, lane: targetWho === 'merc' ? 2 : 0, color: '#5eead4', ttl: 18 });
+      }
+      return true;
+    }
+    // 影散疾风护体 / 奉献圣地 / 奥术护体存续期间：75% 概率直接偏斜敌方新施加诅咒与流血毒火
+    const hasActiveFieldGuard = targetWho === 'hero'
+      ? ((c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || (typeof Stage7Runtime !== 'undefined' && (Stage7Runtime.arcaneWardTicks || 0) > 0))
+      : ((c.consecrationTicks || 0) > 0);
+    if (hasActiveFieldGuard && Math.random() < 0.75) {
+      if (isCurse && typeof StageBridge !== 'undefined' && (!c._lastWardDeflectPopTick || c._lastWardDeflectPopTick > c.tick || (c.tick - c._lastWardDeflectPopTick) >= 22)) {
+        c._lastWardDeflectPopTick = c.tick;
+        const tx = targetWho === 'merc' ? getActiveMercSpec().stageX : 2.35;
+        StageBridge.pops.push({ text: (c.shadowFadeTicks || 0) > 0 ? '🗡影散避咒!' : '✝圣地拒咒!', x: tx, lane: targetWho === 'merc' ? 2 : 0, color: '#5eead4', ttl: 18 });
+      }
+      return true;
+    }
+    return false;
   },
 
-  inflictCurse(enemy, targetWho, curseKey) {
+  getDurationResistanceScale(targetWho = 'hero', heroStats = null, mercStats = null) {
+    const c = (typeof Game !== 'undefined') ? Game.combat : null;
+    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    let scale = targetWho === 'merc' ? 0.85 : 1.0;
+    if (targetWho === 'hero' && sl) {
+      if (sl.primaryMastery === 'shadow_assassin') scale *= 0.38;
+      else if (sl.secondaryMastery === 'shadow_assassin') scale *= 0.65;
+    }
+    if (c) {
+      if (targetWho === 'hero' && ((c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || (typeof Stage7Runtime !== 'undefined' && (Stage7Runtime.arcaneWardTicks || 0) > 0))) {
+        scale *= 0.45;
+      } else if (targetWho === 'merc' && (c.consecrationTicks || 0) > 0) {
+        scale *= 0.50;
+      }
+    }
+    const hSt = heroStats || null;
+    const mSt = mercStats || null;
+    const hasAuraCleanse = Boolean(
+      (hSt && ((hSt.cleansing_lr_proc || 0) > 0 || (hSt.prayer_cleanse_aura || 0) > 0)) ||
+      (c && c.merc && c.merc.hp > 0 && mSt && ((mSt.cleansing_lr_proc || 0) > 0 || (mSt.prayer_cleanse_aura || 0) > 0))
+    );
+    if (hasAuraCleanse) scale *= 0.42;
+    return Math.max(0.18, scale);
+  },
+
+  inflictCurse(enemy, targetWho, curseKey, heroStats = null, mercStats = null) {
     const c = Game.combat;
     this.ensureCombatStatusContainers(c);
     const bag = targetWho === 'merc' ? c.mercCurses : c.heroCurses;
-    if (!(curseKey in bag)) return;
-    const scale = targetWho === 'hero' ? this.getDurationResistanceScale() : 0.85;
-    const dur = Math.max(45, Math.round(150 * scale));
-    const wasZero = (bag[curseKey] || 0) <= 0;
-    bag[curseKey] = Math.max(bag[curseKey] || 0, dur);
+    if (!(curseKey in bag)) return false;
+    if (this.isDebuffBlockedByCleanseOrFade(targetWho, true)) return false;
+
+    // 防群怪连环无缝续咒锁死：目标身上已有激活诅咒时，3.2秒 (80帧) 内不重复刷新覆盖
+    const lastKey = targetWho === 'merc' ? '_lastMercCurseApplyTick' : '_lastHeroCurseApplyTick';
+    const hasExisting = this.hasAnyCurse(targetWho);
+    const sinceLast = (c.tick || 0) - (typeof c[lastKey] === 'number' && c[lastKey] <= (c.tick || 0) ? c[lastKey] : -999);
+    if (hasExisting && sinceLast < 80) return false;
+
+    const scale = this.getDurationResistanceScale(targetWho, heroStats, mercStats);
+    const dur = Math.max(28, Math.round(140 * scale));
+    const wasThisZero = (bag[curseKey] || 0) <= 0;
+    // 遵循经典暗黑单诅咒互斥铁律：新诅咒覆盖旧诅咒，绝不四咒同屏叠加（杜绝伤害加深+衰老+降抗+血魔同时锁死角色）！
+    for (const k of Object.keys(bag)) bag[k] = 0;
+    if (targetWho === 'hero' && typeof Stage7Runtime !== 'undefined') {
+      Stage7Runtime.heroAmplifyTicks = 0;
+    }
+    bag[curseKey] = dur;
+    c[lastKey] = c.tick || 0;
+
     const meta = this.CURSE_META[curseKey] || this.CURSE_META.amplify;
     if (typeof StageBridge !== 'undefined') {
       const tx = targetWho === 'merc' ? getActiveMercSpec().stageX : 2.5;
       StageBridge.pops.push({ text: `${meta.icon}${meta.name}!`, x: tx, lane: targetWho === 'merc' ? 2 : 0, color: meta.color, ttl: 24 });
-      StageBridge.pushEnemyProjectileFx(enemy, targetWho, 'curse', meta.color);
+      if (enemy) StageBridge.pushEnemyProjectileFx(enemy, targetWho, 'curse', meta.color);
     }
-    if (wasZero && targetWho === 'hero') {
-      pushLog(`🔮 敌方咒术：【${enemy.name}】对先驱降下【${meta.name}】诅咒（持续 ${(dur / 25).toFixed(1)}s，饮大紫[1]或圣光可驱散）！`, 'text-fuchsia-300');
+    if (wasThisZero && targetWho === 'hero' && enemy) {
+      pushLog(`🔮 敌方咒术：【${enemy.name}】对先驱施加【${meta.name}】诅咒（持续 ${(dur / 25).toFixed(1)}s，影散/奉献/饮大紫[1]可净化并获净咒护体）！`, 'text-fuchsia-300');
     }
+    return true;
   },
 
   inflictDot(enemy, targetWho, dotKind, rawHitDmg, heroStats, mercStats) {
     const c = Game.combat;
     this.ensureCombatStatusContainers(c);
+    if (this.isDebuffBlockedByCleanseOrFade(targetWho, false)) return false;
     const bag = targetWho === 'merc' ? c.mercDots : c.heroDots;
-    const scale = targetWho === 'hero' ? this.getDurationResistanceScale() : 0.85;
-    const dur = Math.max(50, Math.round(135 * scale));
-    let basePer5f = Math.max(3, Math.round(rawHitDmg * 0.14));
+    this.resetZeroedDotDamages(bag);
+    const scale = this.getDurationResistanceScale(targetWho, heroStats, mercStats);
+    const dur = Math.max(25, Math.round(125 * scale));
+    let basePer5f = Math.max(2, Math.round(rawHitDmg * 0.13));
     if (dotKind === 'poison') {
       const pRes = targetWho === 'hero' ? (heroStats.poison_resist ?? 0) : (mercStats.poison_resist ?? mercStats.all_resistances ?? 45);
       const mult = pRes >= 75 ? Math.max(0.25, 0.72 - (pRes - 75) * 0.02) : (0.72 + ((75 - pRes) / 100) * 0.55);
       basePer5f = Math.max(2, Math.round(basePer5f * mult));
-      bag.poisonTicks = Math.max(bag.poisonTicks, dur);
-      bag.poisonDmg = Math.max(bag.poisonDmg || 0, basePer5f);
+      bag.poisonDmg = (bag.poisonTicks || 0) > 0 ? Math.max(bag.poisonDmg || 0, basePer5f) : basePer5f;
+      bag.poisonTicks = Math.max(bag.poisonTicks || 0, dur);
     } else if (dotKind === 'bleed') {
       const dr = targetWho === 'hero' ? Math.max(-40, (heroStats.damage_reduced_pct || 0) - this.getCursePhysDrStrip('hero')) : (mercStats.damage_reduced_pct || 8);
       basePer5f = Math.max(2, Math.round(basePer5f * Math.max(0.35, 1 - dr / 100)));
-      bag.bleedTicks = Math.max(bag.bleedTicks, dur);
-      bag.bleedDmg = Math.max(bag.bleedDmg || 0, basePer5f);
+      bag.bleedDmg = (bag.bleedTicks || 0) > 0 ? Math.max(bag.bleedDmg || 0, basePer5f) : basePer5f;
+      bag.bleedTicks = Math.max(bag.bleedTicks || 0, dur);
     } else if (dotKind === 'burn') {
       const fRes = targetWho === 'hero' ? (heroStats.fire_resist ?? 0) : (mercStats.fire_resist ?? 45);
       const mult = fRes >= 75 ? Math.max(0.25, 0.72 - (fRes - 75) * 0.02) : (0.72 + ((75 - fRes) / 100) * 0.55);
       basePer5f = Math.max(2, Math.round(basePer5f * mult));
-      bag.burnTicks = Math.max(bag.burnTicks, dur);
-      bag.burnDmg = Math.max(bag.burnDmg || 0, basePer5f);
+      bag.burnDmg = (bag.burnTicks || 0) > 0 ? Math.max(bag.burnDmg || 0, basePer5f) : basePer5f;
+      bag.burnTicks = Math.max(bag.burnTicks || 0, dur);
     }
+    return true;
   },
 
   stepAlliedCursesAndDots(c, heroStats, mercStats, hasPlagueCleansing) {
     this.ensureCombatStatusContainers(c);
+    if ((c.heroCleanseWardTicks || 0) > 0) c.heroCleanseWardTicks -= 1;
+    if ((c.mercCleanseWardTicks || 0) > 0) c.mercCleanseWardTicks -= 1;
     const decay = hasPlagueCleansing ? 3 : 1;
     for (const k of Object.keys(c.heroCurses)) {
       if (c.heroCurses[k] > 0) c.heroCurses[k] = Math.max(0, c.heroCurses[k] - decay);
@@ -171,6 +289,7 @@ export const MonsterEcologyRuntime: any = {
       for (const [kind, tKey, dKey] of [['poison', 'poisonTicks', 'poisonDmg'], ['bleed', 'bleedTicks', 'bleedDmg'], ['burn', 'burnTicks', 'burnDmg']]) {
         if (dots[tKey] > 0) {
           dots[tKey] = Math.max(0, dots[tKey] - decay);
+          if (dots[tKey] <= 0) dots[dKey] = 0;
           if (c.tick % 5 === 0) {
             let d = Math.max(1, dots[dKey] || 3);
             // 撕裂流血在角色高速冲刺/施法中额外加剧 20%
@@ -254,11 +373,14 @@ export const MonsterEcologyRuntime: any = {
         resProfile.cold = 115;
         if (resProfile.light >= 100) resProfile.light = 75;
       }
+      // v87 修复：严格区分普通(0免疫,<=75%)、噩梦(至多单系免疫,次系<=85%)与地狱(至多双系免疫,三系<=95%)，杜绝噩梦无破免板阶段刷出炎雷双免怪锁死角色输出！
+      const maxAllowedImm = diffSpec.id === 'normal' ? 0 : (diffSpec.id === 'nightmare' ? 1 : 2);
+      const nonImmCap = diffSpec.id === 'normal' ? 75 : (diffSpec.id === 'nightmare' ? 85 : 92);
       let immSeen = 0;
       for (const rk of ['phys', 'light', 'fire', 'cold']) {
         if (resProfile[rk] >= 100) {
           immSeen += 1;
-          if (immSeen > 2) resProfile[rk] = 92;
+          if (immSeen > maxAllowedImm) resProfile[rk] = nonImmCap;
         }
       }
       const mob = {
@@ -561,19 +683,27 @@ export const Stage7Runtime: any = {
     }
   },
 
-  // 严格执行经典硬核法则【最多双免疫硬上限法则】
-  applyDualImmunityCap(resProfile, addMap) {
-    let cappedThird = false;
+  // 严格执行难度分级免疫上限法则：普通 0 免疫 (<=75%) · 噩梦至多单免疫 (第2系封顶85%) · 地狱至多双免疫 (第3系封顶95%)
+  applyDualImmunityCap(resProfile, addMap, diffIdOpt = null) {
+    const dId = diffIdOpt || getActiveDifficultySpec().id;
+    const maxImm = dId === 'normal' ? 0 : (dId === 'nightmare' ? 1 : 2);
+    const capVal = dId === 'normal' ? 75 : (dId === 'nightmare' ? 85 : 95);
+    let cappedExtra = false;
     for (const k of ['phys', 'light', 'fire', 'cold']) {
       const add = addMap[k] || 0;
       if (add <= 0) continue;
       const immCnt = ['phys', 'light', 'fire', 'cold'].filter(x => resProfile[x] >= 100).length;
       if (resProfile[k] >= 100) {
-        resProfile[k] += add;
+        if (immCnt > maxImm) {
+          resProfile[k] = capVal;
+          cappedExtra = true;
+        } else {
+          resProfile[k] += add;
+        }
       } else if (resProfile[k] + add >= 100) {
-        if (immCnt >= 2) {
-          resProfile[k] = Math.min(95, Math.max(resProfile[k], 95));
-          cappedThird = true;
+        if (immCnt >= maxImm) {
+          resProfile[k] = Math.min(capVal, Math.max(resProfile[k], capVal));
+          cappedExtra = true;
         } else {
           resProfile[k] += add;
         }
@@ -581,7 +711,7 @@ export const Stage7Runtime: any = {
         resProfile[k] += add;
       }
     }
-    return cappedThird;
+    return cappedExtra;
   },
 
   decorateSpawnedElite(elite, node) {
@@ -604,8 +734,8 @@ export const Stage7Runtime: any = {
     }
 
     const resProfile = {
-      phys: elite.physRes || 35,
-      light: elite.rawLightRes || 105,
+      phys: elite.resProfile?.phys ?? elite.physRes ?? 35,
+      light: elite.resProfile?.light ?? elite.rawLightRes ?? (diffId === 'hell' ? 105 : 75),
       fire: elite.resProfile?.fire ?? (node.lvl >= 88 ? 105 : 65),
       cold: elite.resProfile?.cold ?? 60,
       magic: elite.resProfile?.magic ?? 30
@@ -616,7 +746,7 @@ export const Stage7Runtime: any = {
 
     for (const id of picked) {
       const d = this.AFFIX_DEFS[id];
-      if (this.applyDualImmunityCap(resProfile, d.res)) cappedThird = true;
+      if (this.applyDualImmunityCap(resProfile, d.res, diffId)) cappedThird = true;
       speedMult *= d.speed;
       physMult *= d.physMult;
     }
@@ -663,8 +793,8 @@ export const Stage7Runtime: any = {
     drinkBeltPotion('hero', 'rejuv') || drinkBeltPotion('hero', 'heal');
     this.arcaneWardTicks = 25 * 5; // 持续5秒
     this.heroAmplifyTicks = 0;
-    if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'full');
-    pushLog('Gambit【高危词缀与诅咒反制】触发：净化全部敌方诅咒/持续DoT并开启 5 秒奥术护体 (+25%物免 / +35%抗性补偿)！', 'text-emerald-300 font-bold');
+    if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'arcane_ward');
+    pushLog('Gambit【高危词缀与诅咒反制】触发：净化全部敌方诅咒/持续DoT并开启 5 秒奥术净咒护体 (+25%物免 / +35%抗性补偿)！', 'text-emerald-300 font-bold');
   },
 
   applyHeroStatusModifiers(st) {
@@ -739,16 +869,13 @@ export const Stage7Runtime: any = {
     }
   },
 
-  modifyEnemyOutgoingHit(enemy, rawDmg, targetKind) {
+  modifyEnemyOutgoingHit(enemy, rawDmg, targetKind, heroStats = null, mercStats = null) {
     const aff = enemy.affixIds || [];
-    // 特别诅咒：命中挂伤害加深 (-100% 物免)
-    if (targetKind === 'hero' && aff.includes('cursed') && Math.random() < 0.48) {
-      if (this.heroAmplifyTicks <= 0) {
-        pushLog(`警告：【${enemy.name}】施放【伤害加深】诅咒，角色物理减伤骤降 -100%！`, 'text-fuchsia-300 font-bold');
+    // v87 修复：特别诅咒统一走 MonsterEcologyRuntime.inflictCurse 单诅咒互斥与净咒护体/影散偏斜管线，不再绕过驱散独立叠层！
+    if ((targetKind === 'hero' || targetKind === 'merc') && aff.includes('cursed') && Math.random() < 0.42) {
+      if (typeof MonsterEcologyRuntime !== 'undefined') {
+        MonsterEcologyRuntime.inflictCurse(enemy, targetKind, 'amplify', heroStats, mercStats);
       }
-      const curSlot = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-      const curseScale = (curSlot?.primaryMastery === 'shadow_assassin') ? 0.25 : (curSlot?.secondaryMastery === 'shadow_assassin' ? 0.5 : 1.0);
-      this.heroAmplifyTicks = Math.round(125 * curseScale);
     }
     // 法力燃烧（荆棘苦修者 0 蓝怒气流免疫燃蓝！）
     const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot() : null;

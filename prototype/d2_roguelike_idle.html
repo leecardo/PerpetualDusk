@@ -993,7 +993,7 @@ html[data-ui-font-scale=standard] {
 <select id="selDevSpawnItem" class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded bg-stone-900 border border-stone-700 text-amber-100 mono-num text-xs"></select>
 <button id="btnDevSpawnSelected" type="button" class="px-3 py-1.5 rounded font-bold bg-amber-800 hover:bg-amber-700 text-amber-50">✨ 发放至大箱子/行囊</button></div></div></div></div><div id="campfireHallModal" class="fixed inset-0 z-50 bg-[#070605]/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5"><div class="max-w-6xl mx-auto d2-card p-4 sm:p-5 space-y-4 border border-[#5e4b32]"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241d] pb-3"><div><div class="flex items-center gap-2"><span class="px-2 py-0.5 text-[11px] mono-num bg-[#241a10] border border-[#7a5a32] text-[#e3c678]">SANCTUARY CAMPFIRE</span>
 <h1 class="gothic-title text-base sm:text-lg font-bold text-[#eadbc2]">荒野残垣篝火 · 先驱选人与零基础开荒大厅</h1></div>
-<p class="text-xs text-[#9c9080] mt-0.5">围坐邪典残垣篝火遴选八大异端修会阶位（固定 4男 / 4女 宿命阵容 · 56 种主副异构组合晋升专属双职阶位）—— 支持开启「Lv.1 纯净零遗产开荒纪元」</p></div>
+<p class="text-xs text-[#b8aa96] mt-0.5">围坐邪典残垣篝火遴选八大异端修会阶位（56 种主副异构组合晋升专属双职阶位）—— 支持开启「Lv.1 纯净零遗产开荒纪元」</p></div>
 <div class="flex items-center gap-2"><button id="btnCampfireOpenWiki" type="button" class="ruin-btn px-3 py-1.5 text-xs text-[#d6be8a]">📖 先看开荒攻略圣典</button>
 <button id="btnResumeCurrentHero" type="button" class="ruin-btn-ember px-3.5 py-1.5 text-xs font-bold">▶ 继续当前先驱征途 [Esc]</button></div></div>
 <div class="w-full overflow-hidden border border-[#2f261e] bg-[#080706] relative"><canvas id="campfireHallCanvas" class="w-full h-44 sm:h-48 block cursor-pointer" title="点击篝火旁任意一位先驱立牌可直接切换主专精预览"></canvas></div>
@@ -20641,10 +20641,15 @@ html[data-ui-font-scale=standard] {
           StageBridge.pushEnemyProjectileFx(e, hitMerc ? "merc" : "hero", e.projStyle, e.projColor);
         }
         const effCurseChance = (e.curseChance || 0.45) * (isNormalDiffCombat ? 0.68 : 1);
-        if (e.cursePool && e.cursePool.length > 0 && Math.random() < effCurseChance) {
-          const pickedCurse = e.cursePool[randInt(0, e.cursePool.length - 1)];
-          MonsterEcologyRuntime.inflictCurse(e, hitMerc && pickedCurse !== "blood_mana" ? Math.random() < 0.45 ? "merc" : "hero" : "hero", pickedCurse);
-        }
+        const tryInflictHitCurseOn = (whoTarget) => {
+          if (e.cursePool && e.cursePool.length > 0 && Math.random() < effCurseChance) {
+            const poolForWho = whoTarget === "merc" ? e.cursePool.filter((ck) => ck !== "blood_mana") : e.cursePool;
+            if (poolForWho.length > 0) {
+              const pickedCurse = poolForWho[randInt(0, poolForWho.length - 1)];
+              MonsterEcologyRuntime.inflictCurse(e, whoTarget, pickedCurse, heroStats, mercStats);
+            }
+          }
+        };
         const calcMercMitigatedIncomingHit = (rawIncoming, isPierceBeam) => {
           const affMerc = e.affixIds || [];
           const mercHitElem = affMerc.includes("fire_enchanted") ? "fire" : affMerc.includes("lightning_enchanted") ? "light" : affMerc.includes("cold_enchanted") || affMerc.includes("holy_freeze") ? "cold" : e.atkElem || "phys";
@@ -20697,6 +20702,8 @@ html[data-ui-font-scale=standard] {
           if (typeof ItemProcRuntime !== "undefined") {
             ItemProcRuntime.onUnitStruck("merc", e, aliveEnemies.filter((x) => x.hp > 0), heroStats, mercStats);
           }
+          if (typeof Stage7Runtime !== "undefined") raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, "merc", heroStats, mercStats);
+          tryInflictHitCurseOn("merc");
           const mercFinal = calcMercMitigatedIncomingHit(raw, false);
           c.merc.hp = Math.max(0, c.merc.hp - mercFinal);
           if (e.dotKind && Math.random() < (e.dotChance || 0.45)) {
@@ -20740,7 +20747,8 @@ html[data-ui-font-scale=standard] {
             }
             continue;
           }
-          if (typeof Stage7Runtime !== "undefined") raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, "hero");
+          if (typeof Stage7Runtime !== "undefined") raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, "hero", heroStats, mercStats);
+          tryInflictHitCurseOn("hero");
           if ((e.manaBurnPct || 0) > 0 && getActiveMasteryKey2() !== "zealot_penitent") {
             c.hero.mana = Math.max(0, c.hero.mana - Math.round(c.hero.maxMana * e.manaBurnPct));
           }
@@ -20755,13 +20763,14 @@ html[data-ui-font-scale=standard] {
           const affList = e.affixIds || [];
           const hitElem = affList.includes("fire_enchanted") ? "fire" : affList.includes("lightning_enchanted") ? "light" : affList.includes("cold_enchanted") || affList.includes("holy_freeze") ? "cold" : e.atkElem || "phys";
           if (hitElem === "cold") {
-            if ((heroStats.cannot_be_frozen || 0) <= 0) {
+            const chillImmuneNow = (heroStats.cannot_be_frozen || 0) > 0 || (c.shadowFadeTicks || 0) > 0 || (c.heroCleanseWardTicks || 0) > 0;
+            if (!chillImmuneNow) {
               c.heroChillTicks = Math.max(c.heroChillTicks || 0, hasPlagueCleansing ? 45 : 100);
               if (Math.random() < 0.45 && typeof StageBridge !== "undefined") {
                 StageBridge.pops.push({ text: "\u2744\uFE0F\u51B0\u51BB\u8FDF\u7F13!", x: 2.3, lane: 0, color: "#38bdf8", ttl: 20 });
               }
             } else if (Math.random() < 0.35 && typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: "\u{1F6E1}\u65E0\u6CD5\u51B0\u51BB!", x: 2.3, lane: 0, color: "#67e8f9", ttl: 18 });
+              StageBridge.pops.push({ text: (c.shadowFadeTicks || 0) > 0 ? "\u{1F5E1}\u5F71\u6563\u514D\u51BB!" : "\u{1F6E1}\u65E0\u6CD5\u51B0\u51BB!", x: 2.3, lane: 0, color: "#67e8f9", ttl: 18 });
             }
           }
           let finalDmg = 1;
@@ -21332,7 +21341,18 @@ html[data-ui-font-scale=standard] {
       if (hasCure && c.tick % 10 === 0) {
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.max(22, Math.round(c.hero.maxHp * 0.022)));
         if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(30, Math.round(c.merc.maxHp * 0.025)));
-        if ((c.heroChillTicks || 0) > 0) c.heroChillTicks = Math.max(0, c.heroChillTicks - 6);
+        if ((c.heroChillTicks || 0) > 0) c.heroChillTicks = Math.max(0, c.heroChillTicks - 12);
+        if (typeof MonsterEcologyRuntime !== "undefined") {
+          MonsterEcologyRuntime.ensureCombatStatusContainers(c);
+          for (const ck of Object.keys(c.heroCurses)) if (c.heroCurses[ck] > 0) c.heroCurses[ck] = Math.max(0, c.heroCurses[ck] - 12);
+          for (const ck of Object.keys(c.mercCurses)) if (c.mercCurses[ck] > 0) c.mercCurses[ck] = Math.max(0, c.mercCurses[ck] - 12);
+          for (const dk of ["poisonTicks", "bleedTicks", "burnTicks"]) {
+            if (c.heroDots[dk] > 0) c.heroDots[dk] = Math.max(0, c.heroDots[dk] - 12);
+            if (c.mercDots[dk] > 0) c.mercDots[dk] = Math.max(0, c.mercDots[dk] - 12);
+          }
+          MonsterEcologyRuntime.resetZeroedDotDamages(c.heroDots);
+          MonsterEcologyRuntime.resetZeroedDotDamages(c.mercDots);
+        }
       }
       if (!aliveEnemies || aliveEnemies.length === 0) return;
       this._inProc = true;
@@ -21549,6 +21569,7 @@ html[data-ui-font-scale=standard] {
         const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 8e-3));
         c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + boShield);
         c.penitentRage = Math.min(100, (c.penitentRage || 0) + 20);
+        if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "tactical_dash");
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 300);
         pushLog(`${kit.skills.curse_lr.log} (\u8840\u6C14\u62A4\u76FE +${boShield})`, "text-orange-300");
       } else if (mKey === "holy_crusader") {
@@ -21597,6 +21618,7 @@ html[data-ui-font-scale=standard] {
           c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + hideAmt));
           c.feralRageTicks = Math.round((15 + rk0 * 0.45) * 25);
           c.hurricaneArmorTicks = 0;
+          if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "tactical_dash");
           for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 260);
           StageBridge.pops.push({ text: `\u{1F43E}\u72FC\u718A\u6218\u8EAF+${hideAmt}!`, x: StageBridge.liveHeroPos?.x || 5.8, lane: 1, color: "#4ade80", ttl: 24 });
           pushLog(`${kit.skills.curse_lr.log} (\u517D\u738B\u539A\u76AE\u76FE ${hideAmt})`, "text-emerald-300");
@@ -21753,7 +21775,12 @@ html[data-ui-font-scale=standard] {
             const riKick0 = calcEnemyEffectiveLightRes(target, heroStats, mercStats);
             let dealtKick0 = 0;
             if (riKick0.immune) {
-              applyCrossMasteryDiscordStrike(target, sumKick, true);
+              const riKickPhys = calcEnemyEffectiveLightRes(target, heroStats, mercStats, "phys");
+              if (!riKickPhys.immune) {
+                dealtKick0 = Math.max(1, Math.floor(sumKick * 0.82 * (1 - riKickPhys.res / 100)));
+                damageEnemy(target, dealtKick0, heroStats);
+              }
+              applyCrossMasteryDiscordStrike(target, sumKick, riKickPhys.immune);
             } else {
               dealtKick0 = Math.max(1, Math.floor(sumKick * (1 - riKick0.res / 100)));
               damageEnemy(target, dealtKick0, heroStats);
@@ -22030,7 +22057,23 @@ html[data-ui-font-scale=standard] {
         }
       }
       if (ri.immune) {
-        applyCrossMasteryDiscordStrike(target, raw, true);
+        if (mKey === "shadow_assassin" && docCode === "B") {
+          const riClawPhys = calcEnemyEffectiveLightRes(target, heroStats, mercStats, "phys");
+          if (!riClawPhys.immune) {
+            const physClawDmg = Math.max(1, Math.floor(raw * 0.82 * (1 - riClawPhys.res / 100)));
+            damageEnemy(target, physClawDmg, heroStats);
+            const drainEffClaw = heroStats.leech_effectiveness_mult ?? 1;
+            const totLeechClaw = heroStats.life_leech_pct || 0;
+            if (totLeechClaw > 0 && Game.combat.hero.hp > 0) {
+              Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.max(1, Math.floor(physClawDmg * drainEffClaw * (totLeechClaw / 340))));
+            }
+            applyCrossMasteryDiscordStrike(target, raw, false);
+          } else {
+            applyCrossMasteryDiscordStrike(target, raw, true);
+          }
+        } else {
+          applyCrossMasteryDiscordStrike(target, raw, true);
+        }
       } else {
         if (mKey === "storm_sorcery" && docCode !== "B") {
           target._stormIonizeStacks = Math.min(5, (target._stormIonizeStacks || 0) + 1);
@@ -22900,6 +22943,9 @@ html[data-ui-font-scale=standard] {
     c.tacticalBuffTicks = 55;
     c.tacticalBuffMode = isMeleeStyle ? "assault" : "evade";
     c.heroChillTicks = 0;
+    if (typeof MonsterEcologyRuntime !== "undefined") {
+      MonsterEcologyRuntime.cleanseTarget("hero", "tactical_dash");
+    }
     if (c.hero.state === "casting" && c.hero.fired) {
       c.hero.state = "idle";
       c.hero.elapsed = 0;
@@ -22943,6 +22989,10 @@ html[data-ui-font-scale=standard] {
       if (!c.mercCurses) c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
       if (!c.heroDots) c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
       if (!c.mercDots) c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+      if (typeof c.heroCleanseWardTicks !== "number") c.heroCleanseWardTicks = 0;
+      if (typeof c.mercCleanseWardTicks !== "number") c.mercCleanseWardTicks = 0;
+      if (typeof c._lastHeroCurseApplyTick !== "number") c._lastHeroCurseApplyTick = -999;
+      if (typeof c._lastMercCurseApplyTick !== "number") c._lastMercCurseApplyTick = -999;
     },
     getCurseLowerResistStrip(who = "hero") {
       const c = typeof Game !== "undefined" ? Game.combat : null;
@@ -22968,14 +23018,35 @@ html[data-ui-font-scale=standard] {
       }
       return strip;
     },
-    hasAnyCurseOrDot(who = "hero") {
+    hasAnyCurse(who = "hero") {
       const c = typeof Game !== "undefined" ? Game.combat : null;
       if (!c) return false;
       this.ensureCombatStatusContainers(c);
       const curses = who === "merc" ? c.mercCurses : c.heroCurses;
-      const dots = who === "merc" ? c.mercDots : c.heroDots;
       const ampLegacy = who === "hero" && typeof Stage7Runtime !== "undefined" && Stage7Runtime.heroAmplifyTicks > 0;
-      return ampLegacy || Object.values(curses).some((v) => v > 0) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
+      return ampLegacy || Object.values(curses).some((v) => v > 0);
+    },
+    hasAnyCurseOrDot(who = "hero") {
+      const c = typeof Game !== "undefined" ? Game.combat : null;
+      if (!c) return false;
+      this.ensureCombatStatusContainers(c);
+      const dots = who === "merc" ? c.mercDots : c.heroDots;
+      return this.hasAnyCurse(who) || dots.poisonTicks > 0 || dots.bleedTicks > 0 || dots.burnTicks > 0;
+    },
+    resetZeroedDotDamages(dots) {
+      if (!dots) return;
+      if ((dots.poisonTicks || 0) <= 0) {
+        dots.poisonTicks = 0;
+        dots.poisonDmg = 0;
+      }
+      if ((dots.bleedTicks || 0) <= 0) {
+        dots.bleedTicks = 0;
+        dots.bleedDmg = 0;
+      }
+      if ((dots.burnTicks || 0) <= 0) {
+        dots.burnTicks = 0;
+        dots.burnDmg = 0;
+      }
     },
     cleanseTarget(who = "hero", mode = "rejuv") {
       const c = typeof Game !== "undefined" ? Game.combat : null;
@@ -22983,90 +23054,180 @@ html[data-ui-font-scale=standard] {
       this.ensureCombatStatusContainers(c);
       const curses = who === "merc" ? c.mercCurses : c.heroCurses;
       const dots = who === "merc" ? c.mercDots : c.heroDots;
-      if (mode === "rejuv" || mode === "full") {
+      const grantWard = (ticks) => {
+        if (who === "merc") c.mercCleanseWardTicks = Math.max(c.mercCleanseWardTicks || 0, ticks);
+        else c.heroCleanseWardTicks = Math.max(c.heroCleanseWardTicks || 0, ticks);
+      };
+      if (mode === "full") {
         dots.poisonTicks = 0;
         dots.bleedTicks = 0;
         dots.burnTicks = 0;
-        const mult = mode === "full" ? 0 : 0.3;
-        for (const k of Object.keys(curses)) curses[k] = Math.floor((curses[k] || 0) * mult);
-        if (who === "hero") {
-          if (typeof Stage7Runtime !== "undefined") {
-            Stage7Runtime.heroAmplifyTicks = Math.floor((Stage7Runtime.heroAmplifyTicks || 0) * mult);
-          }
-          if ((c.heroChillTicks || 0) > 0) {
-            c.heroChillTicks = mode === "full" ? 0 : Math.floor(c.heroChillTicks * 0.3);
-          }
+        this.resetZeroedDotDamages(dots);
+        for (const k of Object.keys(curses)) curses[k] = 0;
+        if (who === "merc") {
+          c.mercCleanseWardTicks = 0;
+          if (c.merc) c.merc.fhrLeft = 0;
+        } else {
+          c.heroCleanseWardTicks = 0;
+          if (typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
+          c.heroChillTicks = 0;
+          if (c.hero) c.hero.fhrLeft = 0;
         }
-      } else if (mode === "heal") {
-        dots.poisonTicks = Math.floor(dots.poisonTicks * 0.45);
-        dots.bleedTicks = Math.floor(dots.bleedTicks * 0.45);
-        dots.burnTicks = Math.floor(dots.burnTicks * 0.55);
-      } else if (mode === "consecration" || mode === "shadow_fade") {
+      } else if (mode === "rejuv") {
         dots.poisonTicks = 0;
         dots.bleedTicks = 0;
         dots.burnTicks = 0;
+        this.resetZeroedDotDamages(dots);
         for (const k of Object.keys(curses)) curses[k] = 0;
         if (who === "hero") {
           if (typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
           c.heroChillTicks = 0;
           if (c.hero) c.hero.fhrLeft = 0;
+        } else if (c.merc) {
+          c.merc.fhrLeft = 0;
         }
+        grantWard(65);
+      } else if (mode === "heal") {
+        dots.poisonTicks = 0;
+        dots.bleedTicks = 0;
+        dots.burnTicks = Math.floor((dots.burnTicks || 0) * 0.5);
+        this.resetZeroedDotDamages(dots);
+        grantWard(25);
+      } else if (mode === "tactical_dash") {
+        dots.bleedTicks = 0;
+        this.resetZeroedDotDamages(dots);
+        if ("decrepify" in curses) curses.decrepify = 0;
+        if (who === "hero") {
+          c.heroChillTicks = 0;
+          if (c.hero) c.hero.fhrLeft = 0;
+        }
+        grantWard(35);
+      } else if (mode === "consecration" || mode === "shadow_fade" || mode === "arcane_ward") {
+        dots.poisonTicks = 0;
+        dots.bleedTicks = 0;
+        dots.burnTicks = 0;
+        this.resetZeroedDotDamages(dots);
+        for (const k of Object.keys(curses)) curses[k] = 0;
+        if (who === "hero") {
+          if (typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
+          c.heroChillTicks = 0;
+          if (c.hero) c.hero.fhrLeft = 0;
+        } else if (c.merc) {
+          c.merc.fhrLeft = 0;
+        }
+        grantWard(100);
       }
     },
-    getDurationResistanceScale() {
-      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
-      if (!sl) return 1;
-      if (sl.primaryMastery === "shadow_assassin") return 0.38;
-      if (sl.secondaryMastery === "shadow_assassin") return 0.65;
-      return 1;
+    isDebuffBlockedByCleanseOrFade(targetWho = "hero", isCurse = true) {
+      const c = typeof Game !== "undefined" ? Game.combat : null;
+      if (!c) return false;
+      this.ensureCombatStatusContainers(c);
+      const ward = targetWho === "merc" ? c.mercCleanseWardTicks || 0 : c.heroCleanseWardTicks || 0;
+      if (ward > 0) {
+        if (isCurse && typeof StageBridge !== "undefined" && (!c._lastWardDeflectPopTick || c._lastWardDeflectPopTick > c.tick || c.tick - c._lastWardDeflectPopTick >= 18)) {
+          c._lastWardDeflectPopTick = c.tick;
+          const tx = targetWho === "merc" ? getActiveMercSpec().stageX : 2.35;
+          StageBridge.pops.push({ text: "\u2726\u51C0\u5492\u514D\u75AB!", x: tx, lane: targetWho === "merc" ? 2 : 0, color: "#5eead4", ttl: 18 });
+        }
+        return true;
+      }
+      const hasActiveFieldGuard = targetWho === "hero" ? (c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || typeof Stage7Runtime !== "undefined" && (Stage7Runtime.arcaneWardTicks || 0) > 0 : (c.consecrationTicks || 0) > 0;
+      if (hasActiveFieldGuard && Math.random() < 0.75) {
+        if (isCurse && typeof StageBridge !== "undefined" && (!c._lastWardDeflectPopTick || c._lastWardDeflectPopTick > c.tick || c.tick - c._lastWardDeflectPopTick >= 22)) {
+          c._lastWardDeflectPopTick = c.tick;
+          const tx = targetWho === "merc" ? getActiveMercSpec().stageX : 2.35;
+          StageBridge.pops.push({ text: (c.shadowFadeTicks || 0) > 0 ? "\u{1F5E1}\u5F71\u6563\u907F\u5492!" : "\u271D\u5723\u5730\u62D2\u5492!", x: tx, lane: targetWho === "merc" ? 2 : 0, color: "#5eead4", ttl: 18 });
+        }
+        return true;
+      }
+      return false;
     },
-    inflictCurse(enemy, targetWho, curseKey) {
+    getDurationResistanceScale(targetWho = "hero", heroStats = null, mercStats = null) {
+      const c = typeof Game !== "undefined" ? Game.combat : null;
+      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      let scale = targetWho === "merc" ? 0.85 : 1;
+      if (targetWho === "hero" && sl) {
+        if (sl.primaryMastery === "shadow_assassin") scale *= 0.38;
+        else if (sl.secondaryMastery === "shadow_assassin") scale *= 0.65;
+      }
+      if (c) {
+        if (targetWho === "hero" && ((c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || typeof Stage7Runtime !== "undefined" && (Stage7Runtime.arcaneWardTicks || 0) > 0)) {
+          scale *= 0.45;
+        } else if (targetWho === "merc" && (c.consecrationTicks || 0) > 0) {
+          scale *= 0.5;
+        }
+      }
+      const hSt = heroStats || null;
+      const mSt = mercStats || null;
+      const hasAuraCleanse = Boolean(
+        hSt && ((hSt.cleansing_lr_proc || 0) > 0 || (hSt.prayer_cleanse_aura || 0) > 0) || c && c.merc && c.merc.hp > 0 && mSt && ((mSt.cleansing_lr_proc || 0) > 0 || (mSt.prayer_cleanse_aura || 0) > 0)
+      );
+      if (hasAuraCleanse) scale *= 0.42;
+      return Math.max(0.18, scale);
+    },
+    inflictCurse(enemy, targetWho, curseKey, heroStats = null, mercStats = null) {
       const c = Game.combat;
       this.ensureCombatStatusContainers(c);
       const bag = targetWho === "merc" ? c.mercCurses : c.heroCurses;
-      if (!(curseKey in bag)) return;
-      const scale = targetWho === "hero" ? this.getDurationResistanceScale() : 0.85;
-      const dur = Math.max(45, Math.round(150 * scale));
-      const wasZero = (bag[curseKey] || 0) <= 0;
-      bag[curseKey] = Math.max(bag[curseKey] || 0, dur);
+      if (!(curseKey in bag)) return false;
+      if (this.isDebuffBlockedByCleanseOrFade(targetWho, true)) return false;
+      const lastKey = targetWho === "merc" ? "_lastMercCurseApplyTick" : "_lastHeroCurseApplyTick";
+      const hasExisting = this.hasAnyCurse(targetWho);
+      const sinceLast = (c.tick || 0) - (typeof c[lastKey] === "number" && c[lastKey] <= (c.tick || 0) ? c[lastKey] : -999);
+      if (hasExisting && sinceLast < 80) return false;
+      const scale = this.getDurationResistanceScale(targetWho, heroStats, mercStats);
+      const dur = Math.max(28, Math.round(140 * scale));
+      const wasThisZero = (bag[curseKey] || 0) <= 0;
+      for (const k of Object.keys(bag)) bag[k] = 0;
+      if (targetWho === "hero" && typeof Stage7Runtime !== "undefined") {
+        Stage7Runtime.heroAmplifyTicks = 0;
+      }
+      bag[curseKey] = dur;
+      c[lastKey] = c.tick || 0;
       const meta = this.CURSE_META[curseKey] || this.CURSE_META.amplify;
       if (typeof StageBridge !== "undefined") {
         const tx = targetWho === "merc" ? getActiveMercSpec().stageX : 2.5;
         StageBridge.pops.push({ text: `${meta.icon}${meta.name}!`, x: tx, lane: targetWho === "merc" ? 2 : 0, color: meta.color, ttl: 24 });
-        StageBridge.pushEnemyProjectileFx(enemy, targetWho, "curse", meta.color);
+        if (enemy) StageBridge.pushEnemyProjectileFx(enemy, targetWho, "curse", meta.color);
       }
-      if (wasZero && targetWho === "hero") {
-        pushLog(`\u{1F52E} \u654C\u65B9\u5492\u672F\uFF1A\u3010${enemy.name}\u3011\u5BF9\u5148\u9A71\u964D\u4E0B\u3010${meta.name}\u3011\u8BC5\u5492\uFF08\u6301\u7EED ${(dur / 25).toFixed(1)}s\uFF0C\u996E\u5927\u7D2B[1]\u6216\u5723\u5149\u53EF\u9A71\u6563\uFF09\uFF01`, "text-fuchsia-300");
+      if (wasThisZero && targetWho === "hero" && enemy) {
+        pushLog(`\u{1F52E} \u654C\u65B9\u5492\u672F\uFF1A\u3010${enemy.name}\u3011\u5BF9\u5148\u9A71\u65BD\u52A0\u3010${meta.name}\u3011\u8BC5\u5492\uFF08\u6301\u7EED ${(dur / 25).toFixed(1)}s\uFF0C\u5F71\u6563/\u5949\u732E/\u996E\u5927\u7D2B[1]\u53EF\u51C0\u5316\u5E76\u83B7\u51C0\u5492\u62A4\u4F53\uFF09\uFF01`, "text-fuchsia-300");
       }
+      return true;
     },
     inflictDot(enemy, targetWho, dotKind, rawHitDmg, heroStats, mercStats) {
       const c = Game.combat;
       this.ensureCombatStatusContainers(c);
+      if (this.isDebuffBlockedByCleanseOrFade(targetWho, false)) return false;
       const bag = targetWho === "merc" ? c.mercDots : c.heroDots;
-      const scale = targetWho === "hero" ? this.getDurationResistanceScale() : 0.85;
-      const dur = Math.max(50, Math.round(135 * scale));
-      let basePer5f = Math.max(3, Math.round(rawHitDmg * 0.14));
+      this.resetZeroedDotDamages(bag);
+      const scale = this.getDurationResistanceScale(targetWho, heroStats, mercStats);
+      const dur = Math.max(25, Math.round(125 * scale));
+      let basePer5f = Math.max(2, Math.round(rawHitDmg * 0.13));
       if (dotKind === "poison") {
         const pRes = targetWho === "hero" ? heroStats.poison_resist ?? 0 : mercStats.poison_resist ?? mercStats.all_resistances ?? 45;
         const mult = pRes >= 75 ? Math.max(0.25, 0.72 - (pRes - 75) * 0.02) : 0.72 + (75 - pRes) / 100 * 0.55;
         basePer5f = Math.max(2, Math.round(basePer5f * mult));
-        bag.poisonTicks = Math.max(bag.poisonTicks, dur);
-        bag.poisonDmg = Math.max(bag.poisonDmg || 0, basePer5f);
+        bag.poisonDmg = (bag.poisonTicks || 0) > 0 ? Math.max(bag.poisonDmg || 0, basePer5f) : basePer5f;
+        bag.poisonTicks = Math.max(bag.poisonTicks || 0, dur);
       } else if (dotKind === "bleed") {
         const dr = targetWho === "hero" ? Math.max(-40, (heroStats.damage_reduced_pct || 0) - this.getCursePhysDrStrip("hero")) : mercStats.damage_reduced_pct || 8;
         basePer5f = Math.max(2, Math.round(basePer5f * Math.max(0.35, 1 - dr / 100)));
-        bag.bleedTicks = Math.max(bag.bleedTicks, dur);
-        bag.bleedDmg = Math.max(bag.bleedDmg || 0, basePer5f);
+        bag.bleedDmg = (bag.bleedTicks || 0) > 0 ? Math.max(bag.bleedDmg || 0, basePer5f) : basePer5f;
+        bag.bleedTicks = Math.max(bag.bleedTicks || 0, dur);
       } else if (dotKind === "burn") {
         const fRes = targetWho === "hero" ? heroStats.fire_resist ?? 0 : mercStats.fire_resist ?? 45;
         const mult = fRes >= 75 ? Math.max(0.25, 0.72 - (fRes - 75) * 0.02) : 0.72 + (75 - fRes) / 100 * 0.55;
         basePer5f = Math.max(2, Math.round(basePer5f * mult));
-        bag.burnTicks = Math.max(bag.burnTicks, dur);
-        bag.burnDmg = Math.max(bag.burnDmg || 0, basePer5f);
+        bag.burnDmg = (bag.burnTicks || 0) > 0 ? Math.max(bag.burnDmg || 0, basePer5f) : basePer5f;
+        bag.burnTicks = Math.max(bag.burnTicks || 0, dur);
       }
+      return true;
     },
     stepAlliedCursesAndDots(c, heroStats, mercStats, hasPlagueCleansing) {
       this.ensureCombatStatusContainers(c);
+      if ((c.heroCleanseWardTicks || 0) > 0) c.heroCleanseWardTicks -= 1;
+      if ((c.mercCleanseWardTicks || 0) > 0) c.mercCleanseWardTicks -= 1;
       const decay = hasPlagueCleansing ? 3 : 1;
       for (const k of Object.keys(c.heroCurses)) {
         if (c.heroCurses[k] > 0) c.heroCurses[k] = Math.max(0, c.heroCurses[k] - decay);
@@ -23081,6 +23242,7 @@ html[data-ui-font-scale=standard] {
         for (const [kind, tKey, dKey] of [["poison", "poisonTicks", "poisonDmg"], ["bleed", "bleedTicks", "bleedDmg"], ["burn", "burnTicks", "burnDmg"]]) {
           if (dots[tKey] > 0) {
             dots[tKey] = Math.max(0, dots[tKey] - decay);
+            if (dots[tKey] <= 0) dots[dKey] = 0;
             if (c.tick % 5 === 0) {
               let d = Math.max(1, dots[dKey] || 3);
               if (kind === "bleed" && isHero && unit.state === "casting") d = Math.round(d * 1.2);
@@ -23151,11 +23313,13 @@ html[data-ui-font-scale=standard] {
           resProfile.cold = 115;
           if (resProfile.light >= 100) resProfile.light = 75;
         }
+        const maxAllowedImm = diffSpec.id === "normal" ? 0 : diffSpec.id === "nightmare" ? 1 : 2;
+        const nonImmCap = diffSpec.id === "normal" ? 75 : diffSpec.id === "nightmare" ? 85 : 92;
         let immSeen = 0;
         for (const rk of ["phys", "light", "fire", "cold"]) {
           if (resProfile[rk] >= 100) {
             immSeen += 1;
-            if (immSeen > 2) resProfile[rk] = 92;
+            if (immSeen > maxAllowedImm) resProfile[rk] = nonImmCap;
           }
         }
         const mob = {
@@ -23436,19 +23600,27 @@ html[data-ui-font-scale=standard] {
         });
       }
     },
-    // 严格执行经典硬核法则【最多双免疫硬上限法则】
-    applyDualImmunityCap(resProfile, addMap) {
-      let cappedThird = false;
+    // 严格执行难度分级免疫上限法则：普通 0 免疫 (<=75%) · 噩梦至多单免疫 (第2系封顶85%) · 地狱至多双免疫 (第3系封顶95%)
+    applyDualImmunityCap(resProfile, addMap, diffIdOpt = null) {
+      const dId = diffIdOpt || getActiveDifficultySpec().id;
+      const maxImm = dId === "normal" ? 0 : dId === "nightmare" ? 1 : 2;
+      const capVal = dId === "normal" ? 75 : dId === "nightmare" ? 85 : 95;
+      let cappedExtra = false;
       for (const k of ["phys", "light", "fire", "cold"]) {
         const add = addMap[k] || 0;
         if (add <= 0) continue;
         const immCnt = ["phys", "light", "fire", "cold"].filter((x) => resProfile[x] >= 100).length;
         if (resProfile[k] >= 100) {
-          resProfile[k] += add;
+          if (immCnt > maxImm) {
+            resProfile[k] = capVal;
+            cappedExtra = true;
+          } else {
+            resProfile[k] += add;
+          }
         } else if (resProfile[k] + add >= 100) {
-          if (immCnt >= 2) {
-            resProfile[k] = Math.min(95, Math.max(resProfile[k], 95));
-            cappedThird = true;
+          if (immCnt >= maxImm) {
+            resProfile[k] = Math.min(capVal, Math.max(resProfile[k], capVal));
+            cappedExtra = true;
           } else {
             resProfile[k] += add;
           }
@@ -23456,7 +23628,7 @@ html[data-ui-font-scale=standard] {
           resProfile[k] += add;
         }
       }
-      return cappedThird;
+      return cappedExtra;
     },
     decorateSpawnedElite(elite, node) {
       const diffId = getActiveDifficultySpec().id;
@@ -23475,8 +23647,8 @@ html[data-ui-font-scale=standard] {
         picked.push(id);
       }
       const resProfile = {
-        phys: elite.physRes || 35,
-        light: elite.rawLightRes || 105,
+        phys: elite.resProfile?.phys ?? elite.physRes ?? 35,
+        light: elite.resProfile?.light ?? elite.rawLightRes ?? (diffId === "hell" ? 105 : 75),
         fire: elite.resProfile?.fire ?? (node.lvl >= 88 ? 105 : 65),
         cold: elite.resProfile?.cold ?? 60,
         magic: elite.resProfile?.magic ?? 30
@@ -23486,7 +23658,7 @@ html[data-ui-font-scale=standard] {
       let physMult = 1;
       for (const id of picked) {
         const d = this.AFFIX_DEFS[id];
-        if (this.applyDualImmunityCap(resProfile, d.res)) cappedThird = true;
+        if (this.applyDualImmunityCap(resProfile, d.res, diffId)) cappedThird = true;
         speedMult *= d.speed;
         physMult *= d.physMult;
       }
@@ -23526,8 +23698,8 @@ html[data-ui-font-scale=standard] {
       drinkBeltPotion("hero", "rejuv") || drinkBeltPotion("hero", "heal");
       this.arcaneWardTicks = 25 * 5;
       this.heroAmplifyTicks = 0;
-      if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "full");
-      pushLog("Gambit\u3010\u9AD8\u5371\u8BCD\u7F00\u4E0E\u8BC5\u5492\u53CD\u5236\u3011\u89E6\u53D1\uFF1A\u51C0\u5316\u5168\u90E8\u654C\u65B9\u8BC5\u5492/\u6301\u7EEDDoT\u5E76\u5F00\u542F 5 \u79D2\u5965\u672F\u62A4\u4F53 (+25%\u7269\u514D / +35%\u6297\u6027\u8865\u507F)\uFF01", "text-emerald-300 font-bold");
+      if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "arcane_ward");
+      pushLog("Gambit\u3010\u9AD8\u5371\u8BCD\u7F00\u4E0E\u8BC5\u5492\u53CD\u5236\u3011\u89E6\u53D1\uFF1A\u51C0\u5316\u5168\u90E8\u654C\u65B9\u8BC5\u5492/\u6301\u7EEDDoT\u5E76\u5F00\u542F 5 \u79D2\u5965\u672F\u51C0\u5492\u62A4\u4F53 (+25%\u7269\u514D / +35%\u6297\u6027\u8865\u507F)\uFF01", "text-emerald-300 font-bold");
     },
     applyHeroStatusModifiers(st) {
       if (this.arcaneWardTicks > 0) {
@@ -23592,15 +23764,12 @@ html[data-ui-font-scale=standard] {
         }
       }
     },
-    modifyEnemyOutgoingHit(enemy, rawDmg, targetKind) {
+    modifyEnemyOutgoingHit(enemy, rawDmg, targetKind, heroStats = null, mercStats = null) {
       const aff = enemy.affixIds || [];
-      if (targetKind === "hero" && aff.includes("cursed") && Math.random() < 0.48) {
-        if (this.heroAmplifyTicks <= 0) {
-          pushLog(`\u8B66\u544A\uFF1A\u3010${enemy.name}\u3011\u65BD\u653E\u3010\u4F24\u5BB3\u52A0\u6DF1\u3011\u8BC5\u5492\uFF0C\u89D2\u8272\u7269\u7406\u51CF\u4F24\u9AA4\u964D -100%\uFF01`, "text-fuchsia-300 font-bold");
+      if ((targetKind === "hero" || targetKind === "merc") && aff.includes("cursed") && Math.random() < 0.42) {
+        if (typeof MonsterEcologyRuntime !== "undefined") {
+          MonsterEcologyRuntime.inflictCurse(enemy, targetKind, "amplify", heroStats, mercStats);
         }
-        const curSlot = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
-        const curseScale = curSlot?.primaryMastery === "shadow_assassin" ? 0.25 : curSlot?.secondaryMastery === "shadow_assassin" ? 0.5 : 1;
-        this.heroAmplifyTicks = Math.round(125 * curseScale);
       }
       const sl = typeof ChronicleRuntime !== "undefined" ? ChronicleRuntime.getActiveSlot() : null;
       if (targetKind === "hero" && (aff.includes("mana_burn") || enemy.bossId === "uber_baal")) {
@@ -25233,6 +25402,10 @@ html[data-ui-font-scale=standard] {
         c.holyShieldBuffTicks = 0;
         c.feralRageTicks = 0;
         c.heroChillTicks = 0;
+        c.heroCleanseWardTicks = 0;
+        c.mercCleanseWardTicks = 0;
+        c._lastHeroCurseApplyTick = -999;
+        c._lastMercCurseApplyTick = -999;
         c._lastHeroFhrTick = -99;
         c._lastBlockNovaTick = -99;
         c.innerSightTicks = 0;
@@ -30974,8 +31147,8 @@ html[data-ui-font-scale=standard] {
       if (!hasShadowSpeedBurst && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
         frames = Math.ceil(frames * 1.35);
       }
-      if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
-        frames = Math.ceil(frames * (hasShadowSpeedBurst ? 1.08 : 1.26));
+      if (!hasShadowSpeedBurst && Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+        frames = Math.ceil(frames * 1.26);
       }
     }
     return frames;
@@ -31010,8 +31183,12 @@ html[data-ui-font-scale=standard] {
       const isBossOrUber = Boolean(primary.isBoss || primary.isUber);
       const isToughWave = Boolean(isBossOrUber || primary.isElite);
       const sinceLastSetup = (c.tick || 0) - (c.lastCurseLrTick || -99);
+      const heroCursedNow = Boolean(
+        c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0) || typeof Stage7Runtime !== "undefined" && (Stage7Runtime.heroAmplifyTicks || 0) > 0
+      );
       if (g2.kind === "curse_lr") {
-        const skipMinorBuffInSpeed = presetMode === "speed" && !isBossOrUber && !resInfo.immune && !(mKey === "shadow_assassin" && kit.doctrine !== "B" && (cr?.activeSentries || 0) < 2);
+        const urgentAssassinCleanse = mKey === "shadow_assassin" && heroCursedNow && sinceLastSetup >= 75;
+        const skipMinorBuffInSpeed = !urgentAssassinCleanse && presetMode === "speed" && !isBossOrUber && !resInfo.immune && !(mKey === "shadow_assassin" && kit.doctrine !== "B" && (cr?.activeSentries || 0) < 2);
         if (skipMinorBuffInSpeed) continue;
         let shouldTrigger0 = false;
         if (mKey === "storm_sorcery") {
@@ -31026,10 +31203,10 @@ html[data-ui-font-scale=standard] {
           shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= refreshPad;
         } else if (mKey === "shadow_assassin") {
           if (kit.doctrine === "B") {
-            shouldTrigger0 = (c.shadowFadeTicks || 0) <= refreshPad;
+            shouldTrigger0 = (c.shadowFadeTicks || 0) <= refreshPad || heroCursedNow && sinceLastSetup >= 75;
           } else {
             const curSentries = cr ? cr.activeSentries || 0 : 0;
-            shouldTrigger0 = curSentries < 2 || curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3);
+            shouldTrigger0 = curSentries < 2 || heroCursedNow && sinceLastSetup >= 75 || curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3);
           }
         } else if (mKey === "valkyrie_ranger") {
           shouldTrigger0 = (primary.huntersMarkTicks || 0) <= refreshPad && (presetMode === "survival" || isToughWave || resInfo.immune || resInfo.res >= 45);
@@ -31067,8 +31244,8 @@ html[data-ui-font-scale=standard] {
         } else if (mKey === "holy_crusader") {
           const healLine = presetMode === "survival" ? 0.88 : 0.76;
           const allyHurt = c.hero.hp < c.hero.maxHp * healLine || c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * healLine;
-          if ((c.consecrationCd || 0) <= 0 && sinceLastSetup >= 12) {
-            shouldTrigger1 = allyHurt || (c.consecrationTicks || 0) <= refreshPad && (isToughWave || aliveEnemies.length >= 3);
+          if ((c.consecrationCd || 0) <= 0 && (heroCursedNow || sinceLastSetup >= 12)) {
+            shouldTrigger1 = heroCursedNow || allyHurt || (c.consecrationTicks || 0) <= refreshPad && (isToughWave || aliveEnemies.length >= 3);
           }
         } else if (mKey === "shadow_assassin") {
           const reqChg = presetMode === "speed" ? 2 : 3;
@@ -42140,7 +42317,7 @@ html[data-ui-font-scale=standard] {
 
   // src/ui-shell/components/CampfireLobbyModal.tsx
   function CampfireLobbyModal(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { id: "campfireHallModal", className: "fixed inset-0 z-50 bg-[#070605]/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5" }, /* @__PURE__ */ h("div", { className: "max-w-6xl mx-auto d2-card p-4 sm:p-5 space-y-4 border border-[#5e4b32]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241d] pb-3" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("span", { className: "px-2 py-0.5 text-[11px] mono-num bg-[#241a10] border border-[#7a5a32] text-[#e3c678]" }, "SANCTUARY CAMPFIRE"), /* @__PURE__ */ h("h1", { className: "gothic-title text-base sm:text-lg font-bold text-[#eadbc2]" }, "\u8352\u91CE\u6B8B\u57A3\u7BDD\u706B \xB7 \u5148\u9A71\u9009\u4EBA\u4E0E\u96F6\u57FA\u7840\u5F00\u8352\u5927\u5385")), /* @__PURE__ */ h("p", { className: "text-xs text-[#9c9080] mt-0.5" }, "\u56F4\u5750\u90AA\u5178\u6B8B\u57A3\u7BDD\u706B\u9074\u9009\u516B\u5927\u5F02\u7AEF\u4FEE\u4F1A\u9636\u4F4D\uFF08\u56FA\u5B9A 4\u7537 / 4\u5973 \u5BBF\u547D\u9635\u5BB9 \xB7 56 \u79CD\u4E3B\u526F\u5F02\u6784\u7EC4\u5408\u664B\u5347\u4E13\u5C5E\u53CC\u804C\u9636\u4F4D\uFF09\u2014\u2014 \u652F\u6301\u5F00\u542F\u300CLv.1 \u7EAF\u51C0\u96F6\u9057\u4EA7\u5F00\u8352\u7EAA\u5143\u300D")), /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("button", { id: "btnCampfireOpenWiki", type: "button", className: "ruin-btn px-3 py-1.5 text-xs text-[#d6be8a]" }, "\u{1F4D6} \u5148\u770B\u5F00\u8352\u653B\u7565\u5723\u5178"), /* @__PURE__ */ h("button", { id: "btnResumeCurrentHero", type: "button", className: "ruin-btn-ember px-3.5 py-1.5 text-xs font-bold" }, "\u25B6 \u7EE7\u7EED\u5F53\u524D\u5148\u9A71\u5F81\u9014 [Esc]"))), /* @__PURE__ */ h("div", { className: "w-full overflow-hidden border border-[#2f261e] bg-[#080706] relative" }, /* @__PURE__ */ h("canvas", { id: "campfireHallCanvas", className: "w-full h-44 sm:h-48 block cursor-pointer", title: "\u70B9\u51FB\u7BDD\u706B\u65C1\u4EFB\u610F\u4E00\u4F4D\u5148\u9A71\u7ACB\u724C\u53EF\u76F4\u63A5\u5207\u6362\u4E3B\u4E13\u7CBE\u9884\u89C8" })), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs" }, /* @__PURE__ */ h("div", { className: "lg:col-span-7 p-3.5 bg-[#12100e] border border-[#2f271f] space-y-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#262019] pb-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#e2cfa9]" }, "\u70B9\u71C3\u65B0\u7075\u9B42\u4E4B\u706B \xB7 \u5B9A\u5236 65/35 \u53CC\u4E13\u7CBE\u5148\u9A71"), /* @__PURE__ */ h("span", { className: "text-[11px] mono-num text-[#9e917f]" }, "65/35 \u53CC\u6838 \xB7 \u4E3B\u4FEE\u5355\u69FD Lv.20 \xB7 \u526F\u4FEE\u603B\u6C60 24 \u70B9\u5C01\u9876 (6\u70B9\u89C9\u9192/18\u70B9\u663E\u5316)")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 sm:grid-cols-12 gap-2.5" }, /* @__PURE__ */ h("div", { className: "sm:col-span-6" }, /* @__PURE__ */ h("label", { htmlFor: "inpCampfireHeroName", className: "block text-[11px] text-[#a99c8a] mb-1" }, "\u65B0\u5148\u9A71\u540D\u53F7"), /* @__PURE__ */ h("input", { id: "inpCampfireHeroName", type: "text", maxLength: "18", value: "\u5965\u5C14\u5FB7\u6797", className: "w-full bg-[#090807] border border-[#3a3127] px-2.5 py-1.5 text-[#ebd9bc] focus:outline-none focus:border-[#b89252]" })), /* @__PURE__ */ h("div", { className: "sm:col-span-6" }, /* @__PURE__ */ h("span", { className: "block text-[11px] text-[#a99c8a] mb-1" }, "\u751F\u6B7B\u89C4\u5219\u57DF\uFF08\u8F6F\u786C\u6838\u7269\u7406\u9694\u79BB\uFF09"), /* @__PURE__ */ h("div", { className: "grid grid-cols-2 gap-1.5" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1.5 px-2.5 py-1.5 border border-[#364a32] bg-[#141a13] cursor-pointer" }, /* @__PURE__ */ h("input", { type: "radio", name: "campfireRealm", value: "softcore", defaultChecked: true }), /* @__PURE__ */ h("span", { className: "text-[#a8cfa0] font-semibold" }, "\u666E\u901A\u8F6F\u6838 SC")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1.5 px-2.5 py-1.5 border border-[#5c2926] bg-[#1d1110] cursor-pointer" }, /* @__PURE__ */ h("input", { type: "radio", name: "campfireRealm", value: "hardcore" }), /* @__PURE__ */ h("span", { className: "text-[#e0948e] font-semibold" }, "\u4E13\u5BB6\u4E00\u547D HC"))))), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#c7b38e] font-semibold mb-1.5" }, "\u2460 \u9009\u62E9\u4E3B\u4E13\u7CBE (65% \u6743\u91CD \xB7 \u51B3\u5B9A\u6838\u5FC3\u6280\u80FD\u6811\u3001\u7AD9\u4F4D\u5E27\u7387\u3001\u7ACB\u724C\u5F62\u8C61\u4E0E\u7834\u683C\u7279\u6743)\uFF1A"), /* @__PURE__ */ h("div", { id: "campfirePrimaryCards", className: "grid grid-cols-2 sm:grid-cols-4 gap-1.5" })), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#a89b88] font-semibold mb-1.5" }, "\u2461 \u9009\u62E9\u526F\u4E13\u7CBE (35% \u6743\u91CD \xB7 \u603B\u6C60 24 \u70B9\u5C01\u9876 \xB7 \u53EF\u5207 A/B \u652F\u63F4\u503E\u5411\u5E76\u5728 18 \u70B9\u89E3\u9501\u6218\u573A\u4E8C\u9636\u663E\u5316)\uFF1A"), /* @__PURE__ */ h("div", { id: "campfireSecondaryPills", className: "flex flex-wrap gap-1.5" })), /* @__PURE__ */ h("div", { id: "campfireKeystonePreview", className: "p-2.5 bg-[#171310] border-l-2 border-[#c2954e] text-[#dfd0b8] space-y-0.5" }), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1" }, /* @__PURE__ */ h("button", { id: "btnStartPureZeroLegacyLv1", type: "button", className: "ruin-btn-ember py-2.5 px-3 font-bold text-xs text-center", title: "\u8FDB\u5165\u5B8C\u5168\u72EC\u7ACB\u7684\u7EAF\u51C0\u5F00\u8352\u5206\u533A\uFF1ALv.1 \u8D77\u6B65\u3001\u7A7A\u516C\u5171\u5927\u7BB1\u5B50\u30010\u521D\u59CB\u9AD8\u7B26\uFF0C\u9001 5 \u5C5E\u6027\u70B9 + 1 \u6280\u80FD\u70B9\u4E0E 2 \u5B54\u767D\u677F\u5F00\u8352\u88C5\uFF0C\u539F\u6C41\u539F\u5473\u4ECE\u5237\u5973\u4F2F\u7235\u51D1\u3010\u9690\u79D8\u3011\u7532\u5F00\u59CB\uFF01" }, "\u{1F525} \u5F00\u542F Lv.1 \u7EAF\u51C0\u96F6\u9057\u4EA7\u5F00\u8352 (\u72EC\u7ACB\u7A7A\u7BB1)"), /* @__PURE__ */ h("button", { id: "btnStartEndgameSandbox88", type: "button", className: "ruin-btn py-2.5 px-3 font-semibold text-xs text-center text-[#cfc4b2]", title: "\u76F4\u63A5\u4EE5 Lv.88 \u6EE1\u914D\u672C\u547D\u6B66\u5668/\u526F\u624B/\u9632\u5177\u8E0F\u5165\u6807\u51C6\u6C99\u76D2\u57DF\uFF0C\u6C99\u76D2\u516C\u5171\u5927\u7BB1\u5B50\u9884\u7F6E\u5168\u5957 40 \u4EF6 N+1 \u5F39\u6027\u804C\u4E1A\u7EFF\u88C5\u4E0E\u6838\u5FC3\u6697\u91D1\u5E95\u6750\uFF0C\u5FEB\u901F\u4F53\u9A8C\u6DF1\u6E0A\u3001\u7B26\u6587\u4E4B\u8BED\u4E0E\u7EA2\u95E8\u4E09\u9B54\u795E" }, "\u26A1 \u521B\u5EFA Lv.88 \u7EC8\u5C40\u6C99\u76D2\u901F\u6D4B\u53F7"))), /* @__PURE__ */ h("div", { className: "lg:col-span-5 p-3.5 bg-[#12100e] border border-[#2f271f] flex flex-col justify-between space-y-3" }, /* @__PURE__ */ h("div", { className: "space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 border-b border-[#262019] pb-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#d8c39e]" }, "\u7BDD\u706B\u65C1\u5F85\u547D\u7684\u5148\u9A71\u6863\u6848"), /* @__PURE__ */ h("span", { id: "campfireSlotCountBadge", className: "text-[11px] mono-num text-[#968977]" }, "0 \u4F4D\u5148\u9A71")), /* @__PURE__ */ h("div", { id: "campfireRosterSortBar", className: "inline-flex flex-wrap items-center gap-1 text-[11px]" }, /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "level_desc", className: "ruin-btn px-1.5 py-0.5 text-[10px]", title: "\u6309\u7B49\u7EA7\u4ECE\u9AD8\u5230\u4F4E\u6392\u5E8F" }, "\u7B49\u7EA7\u2193"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "realm_group", className: "ruin-btn px-1.5 py-0.5 text-[10px]", title: "\u6309\u5F00\u8352\u57DF/\u6C99\u76D2\u57DF\u4E0E\u8F6F\u786C\u6838\u5206\u7EC4" }, "\u6309\u57DF"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "mastery", className: "ruin-btn px-1.5 py-0.5 text-[10px]", title: "\u6309\u516B\u5927\u4E3B\u4FEE\u4F1A\u6392\u5E8F" }, "\u4FEE\u4F1A"), /* @__PURE__ */ h("button", { id: "btnOpenWipeAllFromCampfire", type: "button", className: "px-1.5 py-0.5 rounded bg-red-950/70 hover:bg-red-900 border border-red-800/70 text-red-200 text-[10px] font-semibold", title: "\u5F7B\u5E95\u62B9\u9664\u5168\u90E8\u89D2\u8272\u3001\u516C\u5171\u4ED3\u5E93\u3001\u7B26\u6587\u3001\u5B9D\u73E0\u3001\u7C89\u5C18\u4E0E\u56FE\u9274\u5B58\u6863" }, "\u2620\u6E05\u7A7A\u5B58\u6863"))), /* @__PURE__ */ h("div", { id: "campfireRosterCards", className: "space-y-2 max-h-[340px] overflow-y-auto pr-1" })), /* @__PURE__ */ h("div", { className: "p-2.5 bg-[#171411] border border-[#2b241d] text-[11px] text-[#9c8f7d] space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[#cbb489] font-semibold" }, "\u2726 \u96F6\u57FA\u7840\u5F00\u8352\u4E09\u6B65\u4E0A\u624B\u63D0\u793A\uFF1A"), /* @__PURE__ */ h("div", null, "1. \u70B9\u51FB\u5DE6\u4E0B\u65B9\u300C\u5F00\u542F Lv.1 \u7EAF\u51C0\u96F6\u9057\u4EA7\u5F00\u8352\u300D\u8E0F\u5165\u7F57\u683C\u8425\u5730\uFF0C\u5148\u6309 ", /* @__PURE__ */ h("kbd", { className: "px-1 bg-black border border-[#3a3126] text-[#e3c678]" }, "C"), " \u5206\u914D\u521D\u59CB 5 \u5C5E\u6027\u70B9\u4E0E 1 \u6280\u80FD\u70B9\u3002"), /* @__PURE__ */ h("div", null, "2. \u63A8\u8FDB D1\u300C\u9057\u5FD8\u9AD8\u5854\u7B2C\u4E94\u5C42\u300D\u5237\u9F50 ", /* @__PURE__ */ h("span", { className: "q-rune" }, "7#\u5854\u5C14 + 5#\u7231\u65AF"), "\uFF0C\u5728\u968F\u8EAB 2 \u5B54\u5E03\u7532\u4E0A\u539F\u5730\u4E00\u952E\u9576\u5D4C\u5F00\u8352\u795E\u7532\u3010\u9690\u79D8 (+25%FCR)\u3011\u3002"), /* @__PURE__ */ h("div", null, "3. \u968F\u65F6\u70B9\u51FB\u9876\u680F\u300C\u653B\u7565\u5723\u5178[W]\u300D\uFF0C\u7CFB\u7EDF\u4F1A\u5B9E\u65F6\u626B\u63CF\u4F60\u7684\u7BB1\u5B50\u63D0\u793A\u5F53\u524D\u53EF\u5408\u6210\u7684\u7B26\u6587\u4E4B\u8BED\u4E0E\u4E0B\u4E00\u5E27\u7387\u65AD\u70B9\uFF01")))))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { id: "campfireHallModal", className: "fixed inset-0 z-50 bg-[#070605]/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5" }, /* @__PURE__ */ h("div", { className: "max-w-6xl mx-auto d2-card p-4 sm:p-5 space-y-4 border border-[#5e4b32]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241d] pb-3" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("span", { className: "px-2 py-0.5 text-[11px] mono-num bg-[#241a10] border border-[#7a5a32] text-[#e3c678]" }, "SANCTUARY CAMPFIRE"), /* @__PURE__ */ h("h1", { className: "gothic-title text-base sm:text-lg font-bold text-[#eadbc2]" }, "\u8352\u91CE\u6B8B\u57A3\u7BDD\u706B \xB7 \u5148\u9A71\u9009\u4EBA\u4E0E\u96F6\u57FA\u7840\u5F00\u8352\u5927\u5385")), /* @__PURE__ */ h("p", { className: "text-xs text-[#b8aa96] mt-0.5" }, "\u56F4\u5750\u90AA\u5178\u6B8B\u57A3\u7BDD\u706B\u9074\u9009\u516B\u5927\u5F02\u7AEF\u4FEE\u4F1A\u9636\u4F4D\uFF0856 \u79CD\u4E3B\u526F\u5F02\u6784\u7EC4\u5408\u664B\u5347\u4E13\u5C5E\u53CC\u804C\u9636\u4F4D\uFF09\u2014\u2014 \u652F\u6301\u5F00\u542F\u300CLv.1 \u7EAF\u51C0\u96F6\u9057\u4EA7\u5F00\u8352\u7EAA\u5143\u300D")), /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("button", { id: "btnCampfireOpenWiki", type: "button", className: "ruin-btn px-3 py-1.5 text-xs text-[#d6be8a]" }, "\u{1F4D6} \u5148\u770B\u5F00\u8352\u653B\u7565\u5723\u5178"), /* @__PURE__ */ h("button", { id: "btnResumeCurrentHero", type: "button", className: "ruin-btn-ember px-3.5 py-1.5 text-xs font-bold" }, "\u25B6 \u7EE7\u7EED\u5F53\u524D\u5148\u9A71\u5F81\u9014 [Esc]"))), /* @__PURE__ */ h("div", { className: "w-full overflow-hidden border border-[#2f261e] bg-[#080706] relative" }, /* @__PURE__ */ h("canvas", { id: "campfireHallCanvas", className: "w-full h-44 sm:h-48 block cursor-pointer", title: "\u70B9\u51FB\u7BDD\u706B\u65C1\u4EFB\u610F\u4E00\u4F4D\u5148\u9A71\u7ACB\u724C\u53EF\u76F4\u63A5\u5207\u6362\u4E3B\u4E13\u7CBE\u9884\u89C8" })), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs" }, /* @__PURE__ */ h("div", { className: "lg:col-span-7 p-3.5 bg-[#12100e] border border-[#2f271f] space-y-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#262019] pb-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#e2cfa9]" }, "\u70B9\u71C3\u65B0\u7075\u9B42\u4E4B\u706B \xB7 \u5B9A\u5236 65/35 \u53CC\u4E13\u7CBE\u5148\u9A71"), /* @__PURE__ */ h("span", { className: "text-[11px] mono-num text-[#9e917f]" }, "65/35 \u53CC\u6838 \xB7 \u4E3B\u4FEE\u5355\u69FD Lv.20 \xB7 \u526F\u4FEE\u603B\u6C60 24 \u70B9\u5C01\u9876 (6\u70B9\u89C9\u9192/18\u70B9\u663E\u5316)")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 sm:grid-cols-12 gap-2.5" }, /* @__PURE__ */ h("div", { className: "sm:col-span-6" }, /* @__PURE__ */ h("label", { htmlFor: "inpCampfireHeroName", className: "block text-[11px] text-[#a99c8a] mb-1" }, "\u65B0\u5148\u9A71\u540D\u53F7"), /* @__PURE__ */ h("input", { id: "inpCampfireHeroName", type: "text", maxLength: "18", value: "\u5965\u5C14\u5FB7\u6797", className: "w-full bg-[#090807] border border-[#3a3127] px-2.5 py-1.5 text-[#ebd9bc] focus:outline-none focus:border-[#b89252]" })), /* @__PURE__ */ h("div", { className: "sm:col-span-6" }, /* @__PURE__ */ h("span", { className: "block text-[11px] text-[#a99c8a] mb-1" }, "\u751F\u6B7B\u89C4\u5219\u57DF\uFF08\u8F6F\u786C\u6838\u7269\u7406\u9694\u79BB\uFF09"), /* @__PURE__ */ h("div", { className: "grid grid-cols-2 gap-1.5" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1.5 px-2.5 py-1.5 border border-[#364a32] bg-[#141a13] cursor-pointer" }, /* @__PURE__ */ h("input", { type: "radio", name: "campfireRealm", value: "softcore", defaultChecked: true }), /* @__PURE__ */ h("span", { className: "text-[#a8cfa0] font-semibold" }, "\u666E\u901A\u8F6F\u6838 SC")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1.5 px-2.5 py-1.5 border border-[#5c2926] bg-[#1d1110] cursor-pointer" }, /* @__PURE__ */ h("input", { type: "radio", name: "campfireRealm", value: "hardcore" }), /* @__PURE__ */ h("span", { className: "text-[#e0948e] font-semibold" }, "\u4E13\u5BB6\u4E00\u547D HC"))))), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#c7b38e] font-semibold mb-1.5" }, "\u2460 \u9009\u62E9\u4E3B\u4E13\u7CBE (65% \u6743\u91CD \xB7 \u51B3\u5B9A\u6838\u5FC3\u6280\u80FD\u6811\u3001\u7AD9\u4F4D\u5E27\u7387\u3001\u7ACB\u724C\u5F62\u8C61\u4E0E\u7834\u683C\u7279\u6743)\uFF1A"), /* @__PURE__ */ h("div", { id: "campfirePrimaryCards", className: "grid grid-cols-2 sm:grid-cols-4 gap-1.5" })), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#a89b88] font-semibold mb-1.5" }, "\u2461 \u9009\u62E9\u526F\u4E13\u7CBE (35% \u6743\u91CD \xB7 \u603B\u6C60 24 \u70B9\u5C01\u9876 \xB7 \u53EF\u5207 A/B \u652F\u63F4\u503E\u5411\u5E76\u5728 18 \u70B9\u89E3\u9501\u6218\u573A\u4E8C\u9636\u663E\u5316)\uFF1A"), /* @__PURE__ */ h("div", { id: "campfireSecondaryPills", className: "flex flex-wrap gap-1.5" })), /* @__PURE__ */ h("div", { id: "campfireKeystonePreview", className: "p-2.5 bg-[#171310] border-l-2 border-[#c2954e] text-[#dfd0b8] space-y-0.5" }), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1" }, /* @__PURE__ */ h("button", { id: "btnStartPureZeroLegacyLv1", type: "button", className: "ruin-btn-ember py-2.5 px-3 font-bold text-xs text-center", title: "\u8FDB\u5165\u5B8C\u5168\u72EC\u7ACB\u7684\u7EAF\u51C0\u5F00\u8352\u5206\u533A\uFF1ALv.1 \u8D77\u6B65\u3001\u7A7A\u516C\u5171\u5927\u7BB1\u5B50\u30010\u521D\u59CB\u9AD8\u7B26\uFF0C\u9001 5 \u5C5E\u6027\u70B9 + 1 \u6280\u80FD\u70B9\u4E0E 2 \u5B54\u767D\u677F\u5F00\u8352\u88C5\uFF0C\u539F\u6C41\u539F\u5473\u4ECE\u5237\u5973\u4F2F\u7235\u51D1\u3010\u9690\u79D8\u3011\u7532\u5F00\u59CB\uFF01" }, "\u{1F525} \u5F00\u542F Lv.1 \u7EAF\u51C0\u96F6\u9057\u4EA7\u5F00\u8352 (\u72EC\u7ACB\u7A7A\u7BB1)"), /* @__PURE__ */ h("button", { id: "btnStartEndgameSandbox88", type: "button", className: "ruin-btn py-2.5 px-3 font-semibold text-xs text-center text-[#cfc4b2]", title: "\u76F4\u63A5\u4EE5 Lv.88 \u6EE1\u914D\u672C\u547D\u6B66\u5668/\u526F\u624B/\u9632\u5177\u8E0F\u5165\u6807\u51C6\u6C99\u76D2\u57DF\uFF0C\u6C99\u76D2\u516C\u5171\u5927\u7BB1\u5B50\u9884\u7F6E\u5168\u5957 40 \u4EF6 N+1 \u5F39\u6027\u804C\u4E1A\u7EFF\u88C5\u4E0E\u6838\u5FC3\u6697\u91D1\u5E95\u6750\uFF0C\u5FEB\u901F\u4F53\u9A8C\u6DF1\u6E0A\u3001\u7B26\u6587\u4E4B\u8BED\u4E0E\u7EA2\u95E8\u4E09\u9B54\u795E" }, "\u26A1 \u521B\u5EFA Lv.88 \u7EC8\u5C40\u6C99\u76D2\u901F\u6D4B\u53F7"))), /* @__PURE__ */ h("div", { className: "lg:col-span-5 p-3.5 bg-[#12100e] border border-[#2f271f] flex flex-col justify-between space-y-3" }, /* @__PURE__ */ h("div", { className: "space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 border-b border-[#262019] pb-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#d8c39e]" }, "\u7BDD\u706B\u65C1\u5F85\u547D\u7684\u5148\u9A71\u6863\u6848"), /* @__PURE__ */ h("span", { id: "campfireSlotCountBadge", className: "text-[11px] mono-num text-[#968977]" }, "0 \u4F4D\u5148\u9A71")), /* @__PURE__ */ h("div", { id: "campfireRosterSortBar", className: "inline-flex flex-wrap items-center gap-1 text-[11px]" }, /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "level_desc", className: "ruin-btn px-1.5 py-0.5 text-[10px]", title: "\u6309\u7B49\u7EA7\u4ECE\u9AD8\u5230\u4F4E\u6392\u5E8F" }, "\u7B49\u7EA7\u2193"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "realm_group", className: "ruin-btn px-1.5 py-0.5 text-[10px]", title: "\u6309\u5F00\u8352\u57DF/\u6C99\u76D2\u57DF\u4E0E\u8F6F\u786C\u6838\u5206\u7EC4" }, "\u6309\u57DF"), /* @__PURE__ */ h("button", { type: "button", "data-roster-sort": "mastery", className: "ruin-btn px-1.5 py-0.5 text-[10px]", title: "\u6309\u516B\u5927\u4E3B\u4FEE\u4F1A\u6392\u5E8F" }, "\u4FEE\u4F1A"), /* @__PURE__ */ h("button", { id: "btnOpenWipeAllFromCampfire", type: "button", className: "px-1.5 py-0.5 rounded bg-red-950/70 hover:bg-red-900 border border-red-800/70 text-red-200 text-[10px] font-semibold", title: "\u5F7B\u5E95\u62B9\u9664\u5168\u90E8\u89D2\u8272\u3001\u516C\u5171\u4ED3\u5E93\u3001\u7B26\u6587\u3001\u5B9D\u73E0\u3001\u7C89\u5C18\u4E0E\u56FE\u9274\u5B58\u6863" }, "\u2620\u6E05\u7A7A\u5B58\u6863"))), /* @__PURE__ */ h("div", { id: "campfireRosterCards", className: "space-y-2 max-h-[340px] overflow-y-auto pr-1" })), /* @__PURE__ */ h("div", { className: "p-2.5 bg-[#171411] border border-[#2b241d] text-[11px] text-[#9c8f7d] space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[#cbb489] font-semibold" }, "\u2726 \u96F6\u57FA\u7840\u5F00\u8352\u4E09\u6B65\u4E0A\u624B\u63D0\u793A\uFF1A"), /* @__PURE__ */ h("div", null, "1. \u70B9\u51FB\u5DE6\u4E0B\u65B9\u300C\u5F00\u542F Lv.1 \u7EAF\u51C0\u96F6\u9057\u4EA7\u5F00\u8352\u300D\u8E0F\u5165\u7F57\u683C\u8425\u5730\uFF0C\u5148\u6309 ", /* @__PURE__ */ h("kbd", { className: "px-1 bg-black border border-[#3a3126] text-[#e3c678]" }, "C"), " \u5206\u914D\u521D\u59CB 5 \u5C5E\u6027\u70B9\u4E0E 1 \u6280\u80FD\u70B9\u3002"), /* @__PURE__ */ h("div", null, "2. \u63A8\u8FDB D1\u300C\u9057\u5FD8\u9AD8\u5854\u7B2C\u4E94\u5C42\u300D\u5237\u9F50 ", /* @__PURE__ */ h("span", { className: "q-rune" }, "7#\u5854\u5C14 + 5#\u7231\u65AF"), "\uFF0C\u5728\u968F\u8EAB 2 \u5B54\u5E03\u7532\u4E0A\u539F\u5730\u4E00\u952E\u9576\u5D4C\u5F00\u8352\u795E\u7532\u3010\u9690\u79D8 (+25%FCR)\u3011\u3002"), /* @__PURE__ */ h("div", null, "3. \u968F\u65F6\u70B9\u51FB\u9876\u680F\u300C\u653B\u7565\u5723\u5178[W]\u300D\uFF0C\u7CFB\u7EDF\u4F1A\u5B9E\u65F6\u626B\u63CF\u4F60\u7684\u7BB1\u5B50\u63D0\u793A\u5F53\u524D\u53EF\u5408\u6210\u7684\u7B26\u6587\u4E4B\u8BED\u4E0E\u4E0B\u4E00\u5E27\u7387\u65AD\u70B9\uFF01")))))));
   }
 
   // src/ui-shell/components/BattleExpeditionView.tsx
@@ -44664,14 +44841,12 @@ html[data-ui-font-scale=standard] {
       };
       priBox.innerHTML = Object.entries(MASTERY_DEFS).map(([k, d]) => {
         const on = k === this.campfirePri;
-        const gBadge = d.gender === "\u5973" ? `<span class="px-1 py-0.1 text-[9px] rounded bg-[#2a1521] border border-[#733a58] text-[#efb8d2] mono-num">\u2640\u5973</span>` : `<span class="px-1 py-0.1 text-[9px] rounded bg-[#142029] border border-[#35556e] text-[#a9d1ed] mono-num">\u2642\u7537</span>`;
         return `
-        <button type="button" data-camp-pri="${k}" class="text-left p-2 border transition ${on ? "bg-[#261d12] border-[#c89d54] text-[#f2dfc0]" : "bg-[#15120f] border-[#2c251d] text-[#b5a793] hover:border-[#4d4032]"}">
+        <button type="button" data-camp-pri="${k}" class="text-left p-2 border transition ${on ? "bg-[#2b2013] border-[#e2b25b] text-[#ffe69c] shadow-[0_0_12px_rgba(226,178,91,0.18)]" : "bg-[#161310] border-[#3a3025] text-[#f0e5d2] hover:border-[#786146] hover:bg-[#1d1813]"}">
           <div class="flex items-center justify-between gap-1">
             <span class="font-bold text-xs truncate">${on ? "\u{1F525} " : ""}${d.name}</span>
-            ${gBadge}
           </div>
-          <div class="text-[10px] text-[#948775] mt-0.5 truncate">${roleTags[k] || d.short}</div>
+          <div class="text-[10px] ${on ? "text-[#d9c5a0]" : "text-[#b0a28e]"} mt-0.5 truncate">${roleTags[k] || d.short}</div>
         </button>
       `;
       }).join("");
@@ -44691,7 +44866,7 @@ html[data-ui-font-scale=standard] {
       const ks = KEYSTONE_MAP[`${this.campfirePri}+${this.campfireSec}`] || { name: "\u53CC\u4E13\u7CBE\u79D8\u5951", desc: "" };
       document.getElementById("campfireKeystonePreview").innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-1">
-        <div class="font-bold text-xs text-[#f3d999]">\u664B\u5347\u53CC\u804C\u9636\u4F4D\uFF1A\u3010${dualOrderTitle}\u3011 <span class="text-[11px] font-normal text-[#c2b299]">\uFF08${priD.name} ${priD.genderSign}${priD.gender} \xB7 \u8F85\u4FEE${secD.name}\uFF09</span></div>
+        <div class="font-bold text-xs text-[#f3d999]">\u664B\u5347\u53CC\u804C\u9636\u4F4D\uFF1A\u3010${dualOrderTitle}\u3011 <span class="text-[11px] font-normal text-[#d8cab2]">\uFF08\u4E3B\u4FEE ${priD.name} \xB7 \u8F85\u4FEE ${secD.name}\uFF09</span></div>
         <span class="text-[10px] mono-num px-1.5 py-0.2 rounded bg-[#231b11] border border-[#6b522c] text-[#e6c67c]">\u5723\u5951 ${ks.name}</span>
       </div>
       <div class="text-[11px] text-[#b3a592] mt-0.5">${ks.desc}</div>
@@ -44732,7 +44907,7 @@ html[data-ui-font-scale=standard] {
                 <span class="px-1.5 py-0.2 text-[10px] mono-num border ${isPure ? "bg-[#261d10] border-[#7a5a2b] text-[#e3c678]" : "bg-[#181512] border-[#362e25] text-[#9b8e7c]"}">${isPure ? "\u{1F525}\u7EAF\u51C0\u5F00\u8352\u57DF" : "\u7EC8\u5C40\u6C99\u76D2\u57DF"}</span>
               </div>
               <div class="text-[11px] text-[#998c7a] mono-num mt-0.5">
-                <span class="text-[#e4c887] font-semibold">\u3010${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}\u3011</span> \xB7 ${MASTERY_DEFS[s.primaryMastery].name}(${MASTERY_DEFS[s.primaryMastery].genderSign}${MASTERY_DEFS[s.primaryMastery].gender}) / ${MASTERY_DEFS[s.secondaryMastery].short}
+                <span class="text-[#e4c887] font-semibold">\u3010${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}\u3011</span> \xB7 ${MASTERY_DEFS[s.primaryMastery].name} / ${MASTERY_DEFS[s.secondaryMastery].short}
                 ${unspent > 0 ? ` \xB7 <span class="text-[#e3c678]">+${unspent}\u70B9\u5F85\u52A0</span>` : ""}
               </div>
             </div>
@@ -44817,14 +44992,22 @@ html[data-ui-font-scale=standard] {
               hideOverheadBars: true
             }, { sx, sy, sc: 1 });
           }
-          ctx.font = '400 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "Songti SC", serif';
-          const lbl = `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}`;
+          ctx.font = `${selected ? "700" : "600"} 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "Songti SC", serif`;
+          const lbl = `${MASTERY_DEFS[mKey].name}`;
           const tw = ctx.measureText(lbl).width;
+          const padX = 6;
+          const pillW = Math.round(tw + padX * 2);
+          const pillX = Math.round(sx - pillW / 2);
+          const pillY = sy + 5;
+          ctx.fillStyle = selected ? "rgba(28, 20, 10, 0.90)" : "rgba(9, 8, 7, 0.84)";
+          ctx.fillRect(pillX, pillY, pillW, 17);
+          ctx.strokeStyle = selected ? "rgba(246, 198, 104, 0.92)" : "rgba(176, 154, 122, 0.48)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, 16);
           const lx = Math.round(sx - tw / 2);
-          ctx.fillStyle = "#080706";
+          ctx.fillStyle = "#040302";
           ctx.fillText(lbl, lx + 1, sy + 18);
-          ctx.fillText(lbl, lx - 1, sy + 17);
-          ctx.fillStyle = selected ? "#c4aa76" : "#8c8070";
+          ctx.fillStyle = selected ? "#ffe699" : "#f4ebd9";
           ctx.fillText(lbl, lx, sy + 17);
         });
         const fireAsset2 = typeof RealStageBridge !== "undefined" ? RealStageBridge.imgCache.fc8_units.campfire_prop : null;
@@ -44906,7 +45089,7 @@ html[data-ui-font-scale=standard] {
           scale: selected ? 1.18 : 0.96,
           hideOverheadBars: true
         }, { sx, sy, sc: 1 });
-        labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}` });
+        labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}` });
       });
       const fireAsset = RealStageBridge.imgCache.hd2d_units.campfire_prop;
       if (fireAsset && fireAsset.img && fireAsset.img.complete && fireAsset.img.naturalWidth > 0) {
@@ -44957,14 +45140,33 @@ html[data-ui-font-scale=standard] {
         RealStageBridge.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h2);
       }
       for (const item of labelsToDraw) {
-        ctx.font = `${item.selected ? "700" : "600"} 11.5px "Cinzel", "EB Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif`;
+        ctx.font = `${item.selected ? "700" : "600"} 12px "Cinzel", "EB Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif`;
         const tw = ctx.measureText(item.lbl).width;
+        const padX = 7;
+        const pillW = Math.round(tw + padX * 2);
+        const pillH = 18;
+        const pillX = Math.round(item.sx - pillW / 2);
+        const pillY = item.sy + 4;
+        ctx.save();
+        ctx.fillStyle = item.selected ? "rgba(32, 22, 11, 0.90)" : "rgba(10, 8, 7, 0.84)";
+        ctx.strokeStyle = item.selected ? "rgba(248, 200, 104, 0.95)" : "rgba(182, 160, 128, 0.50)";
+        ctx.lineWidth = 1.1;
+        if (typeof ctx.roundRect === "function") {
+          ctx.beginPath();
+          ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillRect(pillX, pillY, pillW, pillH);
+          ctx.strokeRect(pillX, pillY, pillW, pillH);
+        }
+        ctx.restore();
         const lx = Math.round(item.sx - tw / 2);
         ctx.lineJoin = "round";
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = "rgba(9, 7, 5, 0.88)";
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = "rgba(4, 3, 2, 0.95)";
         ctx.strokeText(item.lbl, lx, item.sy + 17);
-        ctx.fillStyle = item.selected ? "#c4a974" : "#9c8f7e";
+        ctx.fillStyle = item.selected ? "#ffe699" : "#f4ebd9";
         ctx.fillText(item.lbl, lx, item.sy + 17);
       }
     },

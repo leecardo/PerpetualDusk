@@ -1761,5 +1761,86 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
   }
 }
 
+// === v87 Regression Suite: Single-Curse Exclusivity, Post-Cleanse Ward Immunity, Full Rejuv Cleanse, DoT Snapshot Reset, Nightmare Single-Immunity Cap & Assassin Dual-Claw Physical Fallback ===
+{
+  const origRng87 = Math.random;
+  try {
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('影散净咒防叠号', 'softcore', 'shadow_assassin', 'storm_sorcery', 'lv88_endgame');
+    const s87 = CoreSim.ChronicleRuntime.getActiveSlot();
+    s87.charBuild.doctrine = 'B';
+    s87.difficulty = 'nightmare';
+    s87.level = 39;
+    CoreSim.Game.sunderEnabled = false;
+    CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+    const st87 = CoreSim.getHeroAggregatedStats();
+    const mSt87 = CoreSim.getMercAggregatedStats();
+
+    // 1) Single-Curse Exclusivity & Unified Stage7 'cursed' Pipeline
+    const hexMob = { uid: 'hex_87', name: '修道院暗影巫师', hp: 5000, maxHp: 5000, lvl: 35, affixIds: ['cursed'] };
+    CoreSim.MonsterEcologyRuntime.inflictCurse(hexMob, 'hero', 'amplify', st87, mSt87);
+    assert.ok(CoreSim.Game.combat.heroCurses.amplify > 0, '[v87] Amplify curse applied');
+    // Force bypass 80-tick anti-chain ICD to verify single-curse exclusivity when a new curse lands later
+    CoreSim.Game.combat._lastHeroCurseApplyTick = -999;
+    CoreSim.MonsterEcologyRuntime.inflictCurse(hexMob, 'hero', 'decrepify', st87, mSt87);
+    assert.strictEqual(CoreSim.Game.combat.heroCurses.amplify, 0, '[v87] Applying Decrepify overwrites Amplify (no multi-curse stacking)');
+    assert.ok(CoreSim.Game.combat.heroCurses.decrepify > 0, '[v87] Decrepify is now the sole active curse');
+
+    // 2) Shadow Fade Cleanses All Curses/DoTs, Resets DoT Damage Snapshot, Grants 100-Frame Cleanse Ward & Full Decrepify Frame Immunity
+    CoreSim.Game.combat.heroDots.bleedTicks = 80;
+    CoreSim.Game.combat.heroDots.bleedDmg = 99; // high historical bleed snapshot
+    CoreSim.Game.combat.enemies = [hexMob];
+    CoreSim.executeHeroSkill('curse_lr', [hexMob], st87, mSt87); // Cast Shadow Fade · Speed Burst
+    const st87Burst = CoreSim.getHeroAggregatedStats();
+    const baseClawFrames = CoreSim.calcMasteryActionFrames('chain_light', st87Burst);
+    assert.strictEqual(CoreSim.Game.combat.heroCurses.decrepify, 0, '[v87] Shadow Fade cleared Decrepify');
+    assert.strictEqual(CoreSim.Game.combat.heroDots.bleedTicks, 0, '[v87] Shadow Fade cleared Bleed ticks');
+    assert.strictEqual(CoreSim.Game.combat.heroDots.bleedDmg, 0, '[v87] Shadow Fade reset Bleed damage snapshot to 0 (no monotonic ratchet)');
+    assert.ok(CoreSim.Game.combat.heroCleanseWardTicks >= 100, `[v87] Shadow Fade granted >=100f Cleanse Ward (${CoreSim.Game.combat.heroCleanseWardTicks})`);
+
+    // Attempt to re-curse & re-bleed immediately (0.2s after Shadow Fade): MUST be 100% blocked by Cleanse Ward!
+    Math.random = () => 0.01;
+    CoreSim.Game.combat._lastHeroCurseApplyTick = -999;
+    const reCurseApplied = CoreSim.MonsterEcologyRuntime.inflictCurse(hexMob, 'hero', 'amplify', st87, mSt87);
+    const reBleedApplied = CoreSim.MonsterEcologyRuntime.inflictDot(hexMob, 'hero', 'bleed', 200, st87, mSt87);
+    CoreSim.Stage7Runtime.modifyEnemyOutgoingHit(hexMob, 200, 'hero', st87, mSt87);
+    assert.strictEqual(reCurseApplied, false, '[v87] Cleanse Ward deflected immediate re-application of Amplify');
+    assert.strictEqual(reBleedApplied, false, '[v87] Cleanse Ward deflected immediate re-application of Bleed');
+    assert.strictEqual(CoreSim.Game.combat.heroCurses.amplify, 0, '[v87] Hero Amplify remains 0 under Cleanse Ward');
+    assert.strictEqual(CoreSim.Stage7Runtime.heroAmplifyTicks, 0, '[v87] Stage7 cursed affix ALSO blocked by Cleanse Ward');
+
+    // Even if Decrepify is manually forced while Shadow Fade is active, action frames suffer ZERO slow (no Math.ceil(8*1.08)=9F!)
+    CoreSim.Game.combat.heroCurses.decrepify = 60;
+    assert.strictEqual(CoreSim.calcMasteryActionFrames('chain_light', st87Burst), baseClawFrames, '[v87] Active Shadow Fade grants 100% immunity to Decrepify action-frame slow');
+
+    // 3) Full Rejuvenation Potion [1] Cleanses 100% of Curses (0 residual ticks!) & Grants Cleanse Ward
+    CoreSim.Game.combat.heroCleanseWardTicks = 0;
+    CoreSim.Game.combat.heroCurses.amplify = 90;
+    CoreSim.Game.combat.belt.rejuv = 2;
+    CoreSim.drinkBeltPotion('hero', 'rejuv');
+    assert.strictEqual(CoreSim.Game.combat.heroCurses.amplify, 0, '[v87] Full Rejuv Potion [1] 100% cleanses Amplify curse (was leaving 30% residual)');
+    assert.ok(CoreSim.Game.combat.heroCleanseWardTicks >= 60, '[v87] Full Rejuv Potion [1] grants Cleanse Ward');
+
+    // 4) Nightmare Elites Cap at <= 1 Immunity (Never Dual Fire+Lightning Immune in Lv.33 Nightmare!)
+    const nmEliteRes = { phys: 26, light: 78, fire: 73, cold: 55, magic: 10 };
+    CoreSim.Stage7Runtime.applyDualImmunityCap(nmEliteRes, { light: 75 }, 'nightmare'); // LE -> light 153 (1st immunity)
+    CoreSim.Stage7Runtime.applyDualImmunityCap(nmEliteRes, { light: 40, fire: 40, cold: 40 }, 'nightmare'); // MR -> fire would be 113, MUST cap at 85!
+    const nmImmCount = ['phys', 'light', 'fire', 'cold'].filter(k => nmEliteRes[k] >= 100).length;
+    assert.strictEqual(nmImmCount, 1, `[v87] Nightmare LE+MR elite capped at strictly 1 immunity (res=${JSON.stringify(nmEliteRes)})`);
+    assert.ok(nmEliteRes.fire <= 85, `[v87] Nightmare 2nd high element capped at <=85% (${nmEliteRes.fire}%) instead of 113% Dual-Immune`);
+
+    // 5) Assassin Route B Dual-Claw Physical Fallback Deals Solid Physical Claw Damage Even Against Hell Fire+Light Dual-Immune Monster
+    Math.random = () => 0.5;
+    const hellDualImm = { uid: 'h_dual', name: '炎雷双免木桩', hp: 100000, maxHp: 100000, lvl: 82, physRes: 25, resProfile: { phys: 25, fire: 140, light: 160, cold: 50, magic: 30 } };
+    CoreSim.Game.combat.enemies = [hellDualImm];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.executeHeroSkill('light_bolt', [hellDualImm], st87, mSt87); // 双龙爪·虎击双吸爪
+    const clawPhysDealt = 100000 - hellDualImm.hp;
+    assert.ok(clawPhysDealt > 150, `[v87] Assassin Route B Dragon Claw dealt ${clawPhysDealt} physical claw damage against Fire+Light dual-immune target (no 0-DPS softlock)`);
+    console.log('[PASS] v87 Campfire Clean Labels, Single-Curse Exclusivity, 4.0s Cleanse Ward, Full Rejuv Cleanse, DoT Snapshot Reset & Nightmare Single-Immunity Cap Verified!');
+  } finally {
+    Math.random = origRng87;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

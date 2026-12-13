@@ -1815,9 +1815,9 @@ export function calcMasteryActionFrames(skillKind, heroStats, ignoreTempCombatDe
     if (!hasShadowSpeedBurst && (heroStats.cannot_be_frozen || 0) <= 0 && Game.combat && (Game.combat.heroChillTicks || 0) > 0) {
       frames = Math.ceil(frames * 1.35);
     }
-    // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（影散·速度爆发可主动净化并在持续期内大幅减缓侵蚀）
-    if (Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
-      frames = Math.ceil(frames * (hasShadowSpeedBurst ? 1.08 : 1.26));
+    // 敌方【衰老 Decrepify】死灵诅咒：动作帧率恶化 +26%（刺客【影散·速度爆发】存续期间完全免疫衰老攻速迟缓！）
+    if (!hasShadowSpeedBurst && Game.combat && Game.combat.heroCurses && (Game.combat.heroCurses.decrepify || 0) > 0) {
+      frames = Math.ceil(frames * 1.26);
     }
   }
   return frames;
@@ -1859,9 +1859,15 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     const isToughWave = Boolean(isBossOrUber || primary.isElite);
     const sinceLastSetup = (c.tick || 0) - (c.lastCurseLrTick || -99);
 
+    const heroCursedNow = Boolean(
+      (c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0)) ||
+      (typeof Stage7Runtime !== 'undefined' && (Stage7Runtime.heroAmplifyTicks || 0) > 0)
+    );
+
     if (g.kind === 'curse_lr') {
-      // 速刷模式(speed)对普通非免疫杂兵跳过防御护盾/降抗起手，直接倾泻主攻；保命模式(survival)提前 60 帧无缝续杯护盾！
-      const skipMinorBuffInSpeed = presetMode === 'speed' && !isBossOrUber && !resInfo.immune && !(mKey === 'shadow_assassin' && kit.doctrine !== 'B' && (cr?.activeSentries || 0) < 2);
+      const urgentAssassinCleanse = mKey === 'shadow_assassin' && heroCursedNow && sinceLastSetup >= 75;
+      // 速刷模式(speed)对普通非免疫杂兵跳过防御护盾/降抗起手，但刺客中诅咒且净咒冷却就绪时允许立即影散解咒！
+      const skipMinorBuffInSpeed = !urgentAssassinCleanse && presetMode === 'speed' && !isBossOrUber && !resInfo.immune && !(mKey === 'shadow_assassin' && kit.doctrine !== 'B' && (cr?.activeSentries || 0) < 2);
       if (skipMinorBuffInSpeed) continue;
 
       let shouldTrigger0 = false;
@@ -1880,11 +1886,11 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
         shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= refreshPad;
       } else if (mKey === 'shadow_assassin') {
         if (kit.doctrine === 'B') {
-          shouldTrigger0 = (c.shadowFadeTicks || 0) <= refreshPad;
+          shouldTrigger0 = ((c.shadowFadeTicks || 0) <= refreshPad) || (heroCursedNow && sinceLastSetup >= 75);
         } else {
-          // 陷阱刺客路线A：杜绝开局连读 3 次放塔零输出！<2 塔时立即起 2 塔，已有 ≥2 塔后仅对精英/多怪在穿插主攻间隔 (sentryDeployCd) 补满 5 塔
+          // 陷阱刺客路线A：杜绝开局连读 3 次放塔零输出！<2 塔时立即起 2 塔，已有 ≥2 塔后仅对精英/多怪在穿插主攻间隔 (sentryDeployCd) 补满 5 塔，或中诅咒时开斗篷解咒
           const curSentries = cr ? (cr.activeSentries || 0) : 0;
-          shouldTrigger0 = curSentries < 2 || (curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3));
+          shouldTrigger0 = curSentries < 2 || (heroCursedNow && sinceLastSetup >= 75) || (curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3));
         }
       } else if (mKey === 'valkyrie_ranger') {
         // 游侠：普通小怪直接多重箭/闪电之怒清场，绝不在杂兵波空抬手挂内视印记
@@ -1932,8 +1938,8 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
         // 圣堂裁决官：禁止神圣之盾后立刻无缝连读奉献导致开局2回合零输出；满血打1~2只普通怪不铺奉献，群疗受 consecrationCd 保护
         const healLine = presetMode === 'survival' ? 0.88 : 0.76;
         const allyHurt = c.hero.hp < c.hero.maxHp * healLine || (c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * healLine);
-        if ((c.consecrationCd || 0) <= 0 && sinceLastSetup >= 12) {
-          shouldTrigger1 = allyHurt || ((c.consecrationTicks || 0) <= refreshPad && (isToughWave || aliveEnemies.length >= 3));
+        if ((c.consecrationCd || 0) <= 0 && (heroCursedNow || sinceLastSetup >= 12)) {
+          shouldTrigger1 = heroCursedNow || allyHurt || ((c.consecrationTicks || 0) <= refreshPad && (isToughWave || aliveEnemies.length >= 3));
         }
       } else if (mKey === 'shadow_assassin') {
         const reqChg = presetMode === 'speed' ? 2 : 3;

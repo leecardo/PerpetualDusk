@@ -697,16 +697,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     };
     priBox.innerHTML = Object.entries(MASTERY_DEFS).map(([k, d]) => {
       const on = k === this.campfirePri;
-      const gBadge = d.gender === '女'
-        ? `<span class="px-1 py-0.1 text-[9px] rounded bg-[#2a1521] border border-[#733a58] text-[#efb8d2] mono-num">♀女</span>`
-        : `<span class="px-1 py-0.1 text-[9px] rounded bg-[#142029] border border-[#35556e] text-[#a9d1ed] mono-num">♂男</span>`;
       return `
-        <button type="button" data-camp-pri="${k}" class="text-left p-2 border transition ${on ? 'bg-[#261d12] border-[#c89d54] text-[#f2dfc0]' : 'bg-[#15120f] border-[#2c251d] text-[#b5a793] hover:border-[#4d4032]'}">
+        <button type="button" data-camp-pri="${k}" class="text-left p-2 border transition ${on ? 'bg-[#2b2013] border-[#e2b25b] text-[#ffe69c] shadow-[0_0_12px_rgba(226,178,91,0.18)]' : 'bg-[#161310] border-[#3a3025] text-[#f0e5d2] hover:border-[#786146] hover:bg-[#1d1813]'}">
           <div class="flex items-center justify-between gap-1">
             <span class="font-bold text-xs truncate">${on ? '🔥 ' : ''}${d.name}</span>
-            ${gBadge}
           </div>
-          <div class="text-[10px] text-[#948775] mt-0.5 truncate">${roleTags[k] || d.short}</div>
+          <div class="text-[10px] ${on ? 'text-[#d9c5a0]' : 'text-[#b0a28e]'} mt-0.5 truncate">${roleTags[k] || d.short}</div>
         </button>
       `;
     }).join('');
@@ -728,7 +724,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const ks = KEYSTONE_MAP[`${this.campfirePri}+${this.campfireSec}`] || { name: '双专精秘契', desc: '' };
     document.getElementById('campfireKeystonePreview').innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-1">
-        <div class="font-bold text-xs text-[#f3d999]">晋升双职阶位：【${dualOrderTitle}】 <span class="text-[11px] font-normal text-[#c2b299]">（${priD.name} ${priD.genderSign}${priD.gender} · 辅修${secD.name}）</span></div>
+        <div class="font-bold text-xs text-[#f3d999]">晋升双职阶位：【${dualOrderTitle}】 <span class="text-[11px] font-normal text-[#d8cab2]">（主修 ${priD.name} · 辅修 ${secD.name}）</span></div>
         <span class="text-[10px] mono-num px-1.5 py-0.2 rounded bg-[#231b11] border border-[#6b522c] text-[#e6c67c]">圣契 ${ks.name}</span>
       </div>
       <div class="text-[11px] text-[#b3a592] mt-0.5">${ks.desc}</div>
@@ -773,7 +769,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 <span class="px-1.5 py-0.2 text-[10px] mono-num border ${isPure ? 'bg-[#261d10] border-[#7a5a2b] text-[#e3c678]' : 'bg-[#181512] border-[#362e25] text-[#9b8e7c]'}">${isPure ? '🔥纯净开荒域' : '终局沙盒域'}</span>
               </div>
               <div class="text-[11px] text-[#998c7a] mono-num mt-0.5">
-                <span class="text-[#e4c887] font-semibold">【${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}】</span> · ${MASTERY_DEFS[s.primaryMastery].name}(${MASTERY_DEFS[s.primaryMastery].genderSign}${MASTERY_DEFS[s.primaryMastery].gender}) / ${MASTERY_DEFS[s.secondaryMastery].short}
+                <span class="text-[#e4c887] font-semibold">【${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}】</span> · ${MASTERY_DEFS[s.primaryMastery].name} / ${MASTERY_DEFS[s.secondaryMastery].short}
                 ${unspent > 0 ? ` · <span class="text-[#e3c678]">+${unspent}点待加</span>` : ''}
               </div>
             </div>
@@ -852,14 +848,22 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             color: kit.fxColor, scale: selected ? 1.22 : 1.0, hideOverheadBars: true
           }, { sx, sy, sc: 1.0 });
         }
-        ctx.font = '400 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "Songti SC", serif';
-        const lbl = `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}`;
+        ctx.font = `${selected ? '700' : '600'} 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "Songti SC", serif`;
+        const lbl = `${MASTERY_DEFS[mKey].name}`;
         const tw = ctx.measureText(lbl).width;
+        const padX = 6;
+        const pillW = Math.round(tw + padX * 2);
+        const pillX = Math.round(sx - pillW / 2);
+        const pillY = sy + 5;
+        ctx.fillStyle = selected ? 'rgba(28, 20, 10, 0.90)' : 'rgba(9, 8, 7, 0.84)';
+        ctx.fillRect(pillX, pillY, pillW, 17);
+        ctx.strokeStyle = selected ? 'rgba(246, 198, 104, 0.92)' : 'rgba(176, 154, 122, 0.48)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, 16);
         const lx = Math.round(sx - tw / 2);
-        ctx.fillStyle = '#080706';
+        ctx.fillStyle = '#040302';
         ctx.fillText(lbl, lx + 1, sy + 18);
-        ctx.fillText(lbl, lx - 1, sy + 17);
-        ctx.fillStyle = selected ? '#c4aa76' : '#8c8070';
+        ctx.fillStyle = selected ? '#ffe699' : '#f4ebd9';
         ctx.fillText(lbl, lx, sy + 17);
       });
       const fireAsset = (typeof StageBridge !== 'undefined') ? StageBridge.imgCache.fc8_units.campfire_prop : null;
@@ -945,7 +949,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         color: kit.fxColor, scale: selected ? 1.18 : 0.96, hideOverheadBars: true
       }, { sx, sy, sc: 1.0 });
 
-      labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}${MASTERY_DEFS[mKey].genderSign}` });
+      labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}` });
     });
 
     // 中央石圈焦木篝火：底座完全静止不抖动，火光呈若隐若现的静谧明灭，伴随零星缓慢飘散的微弱火花
@@ -997,16 +1001,35 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       StageBridge.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
     }
 
-    // 在 WebGL 光学散景之后绘制古典碑刻衬线修会阶位铭牌（低饱和旧古铜金/风化骨灰）
+    // 在 WebGL 光学散景之后绘制高对比度暗底描边修会铭牌（去除性别符号，清晰区分石砖地面与文字）
     for (const item of labelsToDraw) {
-      ctx.font = `${item.selected ? '700' : '600'} 11.5px "Cinzel", "EB Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif`;
+      ctx.font = `${item.selected ? '700' : '600'} 12px "Cinzel", "EB Garamond", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif`;
       const tw = ctx.measureText(item.lbl).width;
+      const padX = 7;
+      const pillW = Math.round(tw + padX * 2);
+      const pillH = 18;
+      const pillX = Math.round(item.sx - pillW / 2);
+      const pillY = item.sy + 4;
+      ctx.save();
+      ctx.fillStyle = item.selected ? 'rgba(32, 22, 11, 0.90)' : 'rgba(10, 8, 7, 0.84)';
+      ctx.strokeStyle = item.selected ? 'rgba(248, 200, 104, 0.95)' : 'rgba(182, 160, 128, 0.50)';
+      ctx.lineWidth = 1.1;
+      if (typeof ctx.roundRect === 'function') {
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillRect(pillX, pillY, pillW, pillH);
+        ctx.strokeRect(pillX, pillY, pillW, pillH);
+      }
+      ctx.restore();
       const lx = Math.round(item.sx - tw / 2);
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = 'rgba(9, 7, 5, 0.88)';
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(4, 3, 2, 0.95)';
       ctx.strokeText(item.lbl, lx, item.sy + 17);
-      ctx.fillStyle = item.selected ? '#c4a974' : '#9c8f7e';
+      ctx.fillStyle = item.selected ? '#ffe699' : '#f4ebd9';
       ctx.fillText(item.lbl, lx, item.sy + 17);
     }
   },

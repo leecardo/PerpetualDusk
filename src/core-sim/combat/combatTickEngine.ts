@@ -504,12 +504,17 @@ export function stepSingleTick() {
         StageBridge.pushEnemyProjectileFx(e, hitMerc ? 'merc' : 'hero', e.projStyle, e.projColor);
       }
 
-      // 死灵咒术巫师 / 遗忘骑士 / 魅魔 / 巴尔：独立吟唱施加四系死灵诅咒
+      // v87 修复：敌方咒术必须随攻击真正命中对应目标后结算（闪避/格挡/偏斜不再被强挂诅咒；打在前排随从身上的攻击仅检定随从，不再跨排偷挂后排主角！）
       const effCurseChance = (e.curseChance || 0.45) * (isNormalDiffCombat ? 0.68 : 1.0);
-      if (e.cursePool && e.cursePool.length > 0 && Math.random() < effCurseChance) {
-        const pickedCurse = e.cursePool[randInt(0, e.cursePool.length - 1)];
-        MonsterEcologyRuntime.inflictCurse(e, hitMerc && pickedCurse !== 'blood_mana' ? (Math.random() < 0.45 ? 'merc' : 'hero') : 'hero', pickedCurse);
-      }
+      const tryInflictHitCurseOn = (whoTarget: 'hero' | 'merc') => {
+        if (e.cursePool && e.cursePool.length > 0 && Math.random() < effCurseChance) {
+          const poolForWho = whoTarget === 'merc' ? e.cursePool.filter((ck: string) => ck !== 'blood_mana') : e.cursePool;
+          if (poolForWho.length > 0) {
+            const pickedCurse = poolForWho[randInt(0, poolForWho.length - 1)];
+            MonsterEcologyRuntime.inflictCurse(e, whoTarget, pickedCurse, heroStats, mercStats);
+          }
+        }
+      };
 
       const calcMercMitigatedIncomingHit = (rawIncoming: number, isPierceBeam: boolean) => {
         const affMerc = e.affixIds || [];
@@ -572,6 +577,8 @@ export function stepSingleTick() {
         if (typeof ItemProcRuntime !== 'undefined') {
           ItemProcRuntime.onUnitStruck('merc', e, aliveEnemies.filter(x => x.hp > 0), heroStats, mercStats);
         }
+        if (typeof Stage7Runtime !== 'undefined') raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, 'merc', heroStats, mercStats);
+        tryInflictHitCurseOn('merc');
         const mercFinal = calcMercMitigatedIncomingHit(raw, false);
         c.merc.hp = Math.max(0, c.merc.hp - mercFinal);
         if (e.dotKind && Math.random() < (e.dotChance || 0.45)) {
@@ -616,7 +623,8 @@ export function stepSingleTick() {
           }
           continue;
         }
-        if (typeof Stage7Runtime !== 'undefined') raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, 'hero');
+        if (typeof Stage7Runtime !== 'undefined') raw = Stage7Runtime.modifyEnemyOutgoingHit(e, raw, 'hero', heroStats, mercStats);
+        tryInflictHitCurseOn('hero');
         if ((e.manaBurnPct || 0) > 0 && getActiveMasteryKey() !== 'zealot_penitent') {
           c.hero.mana = Math.max(0, c.hero.mana - Math.round(c.hero.maxMana * e.manaBurnPct));
         }
@@ -635,13 +643,14 @@ export function stepSingleTick() {
           : (affList.includes('cold_enchanted') || affList.includes('holy_freeze') ? 'cold'
           : (e.atkElem || 'phys')));
         if (hitElem === 'cold') {
-          if ((heroStats.cannot_be_frozen || 0) <= 0) {
+          const chillImmuneNow = (heroStats.cannot_be_frozen || 0) > 0 || (c.shadowFadeTicks || 0) > 0 || (c.heroCleanseWardTicks || 0) > 0;
+          if (!chillImmuneNow) {
             c.heroChillTicks = Math.max(c.heroChillTicks || 0, hasPlagueCleansing ? 45 : 100);
             if (Math.random() < 0.45 && typeof StageBridge !== 'undefined') {
               StageBridge.pops.push({ text: '❄️冰冻迟缓!', x: 2.3, lane: 0, color: '#38bdf8', ttl: 20 });
             }
           } else if (Math.random() < 0.35 && typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: '🛡无法冰冻!', x: 2.3, lane: 0, color: '#67e8f9', ttl: 18 });
+            StageBridge.pops.push({ text: (c.shadowFadeTicks || 0) > 0 ? '🗡影散免冻!' : '🛡无法冰冻!', x: 2.3, lane: 0, color: '#67e8f9', ttl: 18 });
           }
         }
         let finalDmg = 1;
@@ -1268,7 +1277,18 @@ export const ItemProcRuntime: any = {
     if (hasCure && c.tick % 10 === 0) {
       c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + Math.max(22, Math.round(c.hero.maxHp * 0.022)));
       if (c.merc.hp > 0) c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(30, Math.round(c.merc.maxHp * 0.025)));
-      if ((c.heroChillTicks || 0) > 0) c.heroChillTicks = Math.max(0, c.heroChillTicks - 6);
+      if ((c.heroChillTicks || 0) > 0) c.heroChillTicks = Math.max(0, c.heroChillTicks - 12);
+      if (typeof MonsterEcologyRuntime !== 'undefined') {
+        MonsterEcologyRuntime.ensureCombatStatusContainers(c);
+        for (const ck of Object.keys(c.heroCurses)) if (c.heroCurses[ck] > 0) c.heroCurses[ck] = Math.max(0, c.heroCurses[ck] - 12);
+        for (const ck of Object.keys(c.mercCurses)) if (c.mercCurses[ck] > 0) c.mercCurses[ck] = Math.max(0, c.mercCurses[ck] - 12);
+        for (const dk of ['poisonTicks', 'bleedTicks', 'burnTicks']) {
+          if (c.heroDots[dk] > 0) c.heroDots[dk] = Math.max(0, c.heroDots[dk] - 12);
+          if (c.mercDots[dk] > 0) c.mercDots[dk] = Math.max(0, c.mercDots[dk] - 12);
+        }
+        MonsterEcologyRuntime.resetZeroedDotDamages(c.heroDots);
+        MonsterEcologyRuntime.resetZeroedDotDamages(c.mercDots);
+      }
     }
 
     if (!aliveEnemies || aliveEnemies.length === 0) return;
@@ -1500,6 +1520,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 0.008));
       c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + boShield);
       c.penitentRage = Math.min(100, (c.penitentRage || 0) + 20);
+      if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'tactical_dash');
       for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 300);
       pushLog(`${kit.skills.curse_lr.log} (血气护盾 +${boShield})`, 'text-orange-300');
     } else if (mKey === 'holy_crusader') {
@@ -1548,6 +1569,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + hideAmt));
         c.feralRageTicks = Math.round((15 + rk0 * 0.45) * 25);
         c.hurricaneArmorTicks = 0;
+        if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'tactical_dash');
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 260);
         StageBridge.pops.push({ text: `🐾狼熊战躯+${hideAmt}!`, x: StageBridge.liveHeroPos?.x || 5.8, lane: 1, color: '#4ade80', ttl: 24 });
         pushLog(`${kit.skills.curse_lr.log} (兽王厚皮盾 ${hideAmt})`, 'text-emerald-300');
@@ -1713,7 +1735,13 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           const riKick0 = calcEnemyEffectiveLightRes(target, heroStats, mercStats);
           let dealtKick0 = 0;
           if (riKick0.immune) {
-            applyCrossMasteryDiscordStrike(target, sumKick, true);
+            // 双龙爪终结含实体双爪物理踢击：遭遇炎雷双免怪时自动按物理利爪结算 82% 破甲伤害，杜绝武学双爪被双元素免疫锁死在 0 输出！
+            const riKickPhys = calcEnemyEffectiveLightRes(target, heroStats, mercStats, 'phys');
+            if (!riKickPhys.immune) {
+              dealtKick0 = Math.max(1, Math.floor(sumKick * 0.82 * (1 - riKickPhys.res / 100)));
+              damageEnemy(target, dealtKick0, heroStats);
+            }
+            applyCrossMasteryDiscordStrike(target, sumKick, riKickPhys.immune);
           } else {
             dealtKick0 = Math.max(1, Math.floor(sumKick * (1 - riKick0.res / 100)));
             damageEnemy(target, dealtKick0, heroStats);
@@ -1980,7 +2008,24 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       }
     }
     if (ri.immune) {
-      applyCrossMasteryDiscordStrike(target, raw, true);
+      // 夜帷刺客路线B【双龙爪·虎击双吸爪】自带实体双爪物理撕裂底伤：面对炎雷双免怪时按物理抗性结算双爪挥砍并正常吸血！
+      if (mKey === 'shadow_assassin' && docCode === 'B') {
+        const riClawPhys = calcEnemyEffectiveLightRes(target, heroStats, mercStats, 'phys');
+        if (!riClawPhys.immune) {
+          const physClawDmg = Math.max(1, Math.floor(raw * 0.82 * (1 - riClawPhys.res / 100)));
+          damageEnemy(target, physClawDmg, heroStats);
+          const drainEffClaw = heroStats.leech_effectiveness_mult ?? 1.0;
+          const totLeechClaw = heroStats.life_leech_pct || 0;
+          if (totLeechClaw > 0 && Game.combat.hero.hp > 0) {
+            Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.max(1, Math.floor(physClawDmg * drainEffClaw * (totLeechClaw / 340))));
+          }
+          applyCrossMasteryDiscordStrike(target, raw, false);
+        } else {
+          applyCrossMasteryDiscordStrike(target, raw, true);
+        }
+      } else {
+        applyCrossMasteryDiscordStrike(target, raw, true);
+      }
     } else {
       // 苍穹司祭路线A【高压闪电束·电离击穿】：连续轰击同一首领逐层电离感电，每层 +11% 融王伤害（最高5层 +55%！）
       if (mKey === 'storm_sorcery' && docCode !== 'B') {
@@ -2950,7 +2995,10 @@ export function triggerTacticalManeuver() {
   c.tacticalDashCdTicks = 125; // 5.0s 冷却
   c.tacticalBuffTicks = 55;    // 2.2s 爆发/闪避窗口
   c.tacticalBuffMode = isMeleeStyle ? 'assault' : 'evade';
-  c.heroChillTicks = 0;        // 瞬间挣脱冰缓
+  c.heroChillTicks = 0;        // 瞬间挣脱冰缓、流血与衰老迟缓
+  if (typeof MonsterEcologyRuntime !== 'undefined') {
+    MonsterEcologyRuntime.cleanseTarget('hero', 'tactical_dash');
+  }
 
   // 后摇取消 + 首领/精英斩首集火锁定（将场上首领或最高危精英置顶为第一主目标！）
   if (c.hero.state === 'casting' && c.hero.fired) {

@@ -17,7 +17,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
           <span className="px-2 py-0.5 text-[11px] mono-num bg-[#241a10] border border-[#7a5a32] text-[#e3c678]">SANCTUARY CAMPFIRE</span>
           <h1 className="gothic-title text-base sm:text-lg font-bold text-[#eadbc2]">荒野残垣篝火 · 先驱选人与零基础开荒大厅</h1>
         </div>
-        <p className="text-xs text-[#9c9080] mt-0.5">围坐邪典残垣篝火遴选八大异端修会阶位（固定 4男 / 4女 宿命阵容 · 56 种主副异构组合晋升专属双职阶位）—— 支持开启「Lv.1 纯净零遗产开荒纪元」</p>
+        <p className="text-xs text-[#b8aa96] mt-0.5">围坐邪典残垣篝火遴选八大异端修会阶位（56 种主副异构组合晋升专属双职阶位）—— 支持开启「Lv.1 纯净零遗产开荒纪元」</p>
       </div>
       <div className="flex items-center gap-2">
         <button id="btnCampfireOpenWiki" type="button" className="ruin-btn px-3 py-1.5 text-xs text-[#d6be8a]">
