@@ -871,14 +871,14 @@ export const ItemProcRuntime: any = {
     return badges.slice(0, 6);
   },
 
-  calcProcSpellDamage(baseVal, heroStats, mercStats, target, procElem = 'magic') {
+  calcProcSpellDamage(baseVal, heroStats, mercStats, target, procElem = 'magic', attackerWho: 'hero' | 'merc' = 'hero') {
     const heroLvl = (heroStats && heroStats.heroLevel) || 85;
     const lvlSc = calcHeroLevelDamageScale(heroLvl);
     const sk = getEffectiveHeroSkillBonus(heroStats || {});
     const skMult = 1 + sk * 0.065;
     const ksMult = 1 + Math.min(1.5, ((heroStats && heroStats.keystone_synergy_pct) || 0) / 160);
-    const overloadMult = (procElem !== 'phys' && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.32 : 1.0;
-    const ri = target ? calcEnemyEffectiveLightRes(target, heroStats, mercStats, procElem) : { res: 25, immune: false };
+    const overloadMult = (attackerWho === 'hero' && procElem !== 'phys' && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.32 : 1.0;
+    const ri = target ? calcEnemyEffectiveLightRes(target, heroStats, mercStats, procElem, attackerWho) : { res: 25, immune: false };
     if (ri.immune) return 0;
     const raw = baseVal * lvlSc * skMult * ksMult * overloadMult;
     return Math.max(12, Math.round(raw * (1 - Math.min(90, ri.res) / 100)));
@@ -1120,7 +1120,7 @@ export const ItemProcRuntime: any = {
       const orbProb = (mercStats.proc_frozen_orb_on_hit || 0) + (mercStats.proc_frozen_orb_on_cast || 0);
       if (orbProb > 0 && Math.random() * 100 < orbProb && this.canFire('merc_forb', 12)) {
         for (const em of aliveEnemies) {
-          const d = this.calcProcSpellDamage(340, heroStats, mercStats, em, 'cold');
+          const d = this.calcProcSpellDamage(340, heroStats, mercStats, em, 'cold', 'merc');
           if (d > 0) {
             em.elapsed = Math.max(-10, em.elapsed - em.totalF * 0.22);
             damageEnemy(em, d, heroStats);
@@ -1135,7 +1135,7 @@ export const ItemProcRuntime: any = {
       const fireProb = (mercStats.proc_firestorm_on_hit || 0) + (mercStats.proc_meteor_on_cast || 0);
       if (fireProb > 0 && Math.random() * 100 < fireProb && this.canFire('merc_fire', 13)) {
         for (const em of aliveEnemies) {
-          const d = this.calcProcSpellDamage(370, heroStats, mercStats, em, 'fire');
+          const d = this.calcProcSpellDamage(370, heroStats, mercStats, em, 'fire', 'merc');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
@@ -1147,7 +1147,7 @@ export const ItemProcRuntime: any = {
       const clProb = mercStats.proc_chain_lightning_on_hit || 0;
       if (clProb > 0 && Math.random() * 100 < clProb && this.canFire('merc_cl', 12)) {
         for (const em of aliveEnemies.slice(0, 4)) {
-          const d = this.calcProcSpellDamage(350, heroStats, mercStats, em, 'light');
+          const d = this.calcProcSpellDamage(350, heroStats, mercStats, em, 'light', 'merc');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
@@ -1186,7 +1186,7 @@ export const ItemProcRuntime: any = {
       // 雷神之力：天堂之拳反击
       if ((st.proc_foh_when_struck || 0) > 0 && Math.random() * 100 < st.proc_foh_when_struck && this.canFire('struck_foh', 14)) {
         for (const em of aliveEnemies.slice(0, 3)) {
-          const d = this.calcProcSpellDamage(420, heroStats, mercStats, em, 'light');
+          const d = this.calcProcSpellDamage(420, heroStats, mercStats, em, 'light', who === 'merc' ? 'merc' : 'hero');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
@@ -1198,7 +1198,7 @@ export const ItemProcRuntime: any = {
       // 野兽荆棘：受击剧毒新星
       if ((st.proc_poison_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_poison_nova_when_struck && this.canFire('struck_pnova', 14)) {
         for (const em of aliveEnemies) {
-          const d = this.calcProcSpellDamage(385, heroStats, mercStats, em, 'poison');
+          const d = this.calcProcSpellDamage(385, heroStats, mercStats, em, 'poison', who === 'merc' ? 'merc' : 'hero');
           if (d > 0) {
             em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, 150);
             damageEnemy(em, d, heroStats);
@@ -1229,7 +1229,7 @@ export const ItemProcRuntime: any = {
       if ((st.proc_holy_nova_when_struck || 0) > 0 && Math.random() * 100 < st.proc_holy_nova_when_struck && this.canFire('struck_holynova', novaIcd)) {
         const rataNovaAdd = hasRata ? Math.round((st.rata_flat_damage || 0) * 1.15) : 0;
         for (const em of aliveEnemies) {
-          const d = this.calcProcSpellDamage(355 + rataNovaAdd, heroStats, mercStats, em, 'magic');
+          const d = this.calcProcSpellDamage(355 + rataNovaAdd, heroStats, mercStats, em, 'magic', who === 'merc' ? 'merc' : 'hero');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
@@ -1263,7 +1263,7 @@ export const ItemProcRuntime: any = {
       const pNovaProb = (heroStats?.proc_poison_nova_on_kill || 0) + (c.merc.hp > 0 ? (mercStats?.proc_poison_nova_on_kill || 0) : 0);
       if (pNovaProb > 0 && Math.random() * 100 < pNovaProb && this.canFire('kill_pnova', 10)) {
         for (const sv of survivors) {
-          const d = this.calcProcSpellDamage(450, heroStats, mercStats, sv, 'poison');
+          const d = this.calcProcSpellDamage(450, heroStats, mercStats, sv, 'poison', (heroStats?.proc_poison_nova_on_kill || 0) > 0 ? 'hero' : 'merc');
           if (d > 0) {
             sv.openWoundsTicks = Math.max(sv.openWoundsTicks || 0, 150);
             damageEnemy(sv, d, heroStats);
@@ -1278,7 +1278,7 @@ export const ItemProcRuntime: any = {
       const clKillProb = (heroStats?.proc_chain_lightning_on_kill || 0) + (c.merc.hp > 0 ? (mercStats?.proc_chain_lightning_on_kill || 0) : 0);
       if (clKillProb > 0 && Math.random() * 100 < clKillProb && this.canFire('kill_cl', 10)) {
         for (const sv of survivors) {
-          const d = this.calcProcSpellDamage(415, heroStats, mercStats, sv, 'light');
+          const d = this.calcProcSpellDamage(415, heroStats, mercStats, sv, 'light', (heroStats?.proc_chain_lightning_on_kill || 0) > 0 ? 'hero' : 'merc');
           if (d > 0) damageEnemy(sv, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
@@ -1327,7 +1327,7 @@ export const ItemProcRuntime: any = {
       if (hsLvl > 0 && c.tick % 18 === 0) {
         const pulseBase = 115 + hsLvl * 18;
         for (const em of aliveEnemies) {
-          const d = this.calcProcSpellDamage(pulseBase, heroStats, mercStats, em, 'light');
+          const d = this.calcProcSpellDamage(pulseBase, heroStats, mercStats, em, 'light', (heroStats?.holy_shock_aura_lvl || 0) > 0 ? 'hero' : 'merc');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined') {
@@ -1343,7 +1343,7 @@ export const ItemProcRuntime: any = {
       if (sanctLvl > 0 && c.tick % 22 === 0) {
         for (const em of aliveEnemies) {
           em.elapsed = Math.max(-8, em.elapsed - em.totalF * 0.16);
-          const d = this.calcProcSpellDamage(140 + sanctLvl * 12, heroStats, mercStats, em, 'magic');
+          const d = this.calcProcSpellDamage(140 + sanctLvl * 12, heroStats, mercStats, em, 'magic', (heroStats?.sanctuary_aura_lvl || 0) > 0 ? 'hero' : 'merc');
           if (d > 0) damageEnemy(em, d, heroStats);
         }
         if (typeof StageBridge !== 'undefined' && c.tick % 44 === 0) {
