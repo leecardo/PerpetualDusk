@@ -242,8 +242,9 @@ export function bindAllEvents() {
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== 'function') return;
       const skBtn = target.closest('[data-manual-skill]');
+      const oskBtn = target.closest('[data-manual-oskill]');
       const dashBtn = target.closest('[data-tactical-dash]');
-      if (!skBtn && !dashBtn) return;
+      if (!skBtn && !oskBtn && !dashBtn) return;
       const now = Date.now();
       if (!isPointerDown && now - lastTacPointerTs < 320) return;
       if (isPointerDown) {
@@ -256,6 +257,11 @@ export function bindAllEvents() {
           queueManualHeroSkill(skKind);
           renderBattleDynamic();
         }
+        return;
+      }
+      if (oskBtn) {
+        SanctuaryBuildAndCodex.triggerFifthSlotOskillManual();
+        renderBattleDynamic();
         return;
       }
       if (dashBtn) {
@@ -1131,6 +1137,16 @@ export function bindAllEvents() {
       }
     }
   });
+  const fifthSlotCardDom = document.getElementById('gambitFifthSlotCard');
+  if (fifthSlotCardDom) {
+    fifthSlotCardDom.addEventListener('click', e => {
+      const mBtn = (e.target as HTMLElement)?.closest('[data-mount-oskill]');
+      if (!mBtn || (mBtn as HTMLButtonElement).disabled) return;
+      const oid = mBtn.getAttribute('data-mount-oskill') || null;
+      SanctuaryBuildAndCodex.setMountedFifthSlotOskill(oid);
+      renderGambitAndAtlasView();
+    });
+  }
   const btnResetGambits = document.getElementById('btnResetGambitsDefault');
   if (btnResetGambits) {
     btnResetGambits.addEventListener('click', () => {

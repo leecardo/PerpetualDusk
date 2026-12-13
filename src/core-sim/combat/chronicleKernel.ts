@@ -747,6 +747,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.oskillBoBuffTicks = 0;
       c.oskillGrizzlyAlive = false;
       c.oskillActionReadyAt = 0;
+      c.manualOskillRequested = false;
       c.arrowRainTicks = 0;
       c.shadowFadeTicks = 0;
       c.battleCryBuffTicks = 0;
@@ -1601,7 +1602,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
       oskillState.aliveEnemyCount = aliveEnemies.length;
       oskillState.hasEliteOrBoss = aliveEnemies.some((e: any) => e.isElite || e.isBoss);
-      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState);
+      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, undefined, Boolean(c.manualOskillRequested));
+      c.manualOskillRequested = false;
       if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
         const spec = mountedOskillLive.spec;
         c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
@@ -1665,6 +1667,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     } else if (c) {
       c.oskillGrizzlyAlive = false;
     }
+    c.manualOskillRequested = false;
 
     // v50：35% 副专精第4节点【跨界主动支援技 (16流派全功能随等级单调成长 · 零等级倒挂)】
     const secRank = heroStats.sec_cross_skill_rank || 0;

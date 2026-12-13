@@ -292,7 +292,8 @@ export function activeOskillEffectsV2(state: FifthSlotGambitRuntimeStateV2, moun
 export function evaluateFifthSlotGambitTickV2(
   mount: ResolvedOskillMountV2 | null,
   state: FifthSlotGambitRuntimeStateV2,
-  stats?: AggregatedStatsV2
+  stats?: AggregatedStatsV2,
+  manual = false
 ) {
   const remaining = mount ? state.charges[mount.sourceItemId] ?? mount.curCharges : null;
   function skip(reason: string) {
@@ -323,7 +324,7 @@ export function evaluateFifthSlotGambitTickV2(
       trigger = state.aliveEnemyCount > 0 && (spec.id !== 'oskill_vampire_meteor' || state.hasEliteOrBoss || state.aliveEnemyCount >= 3);
       break;
   }
-  if (!trigger) return skip('等待战术触发阈值');
+  if (!trigger && !manual) return skip('等待战术触发阈值');
   const castFrames = spec.combatSkill && stats ? calcEffectiveActionFramesV2(spec.combatSkill, stats)
     : spec.combatSkill?.baseFrames ?? spec.castFrames ?? 1;
   return {

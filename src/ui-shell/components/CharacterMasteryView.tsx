@@ -27,7 +27,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         <button id="btnSmartAlloc136DexVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.62× 及盾格挡或身法闪避），其余全灌体力">
           🗡 够136敏余灌体
         </button>
-        <button id="btnSmartAlloc120EneVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及法伤独立乘区），其余全灌体力">
+        <button id="btnSmartAlloc120EneVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及桶2法伤加法池 +1%/点），其余全灌体力">
           🔮 够120精余灌体
         </button>
         <button id="btnAkaraRespec" type="button" className="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">
@@ -140,6 +140,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         </div>
       </div>
       <p id="gambitActivePostureReadout" className="text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5">当前战术姿态：维持专精增益/减益起手，≥2 怪使用群攻清场、单怪自动切高倍率单点主攻</p>
+      <div id="gambitFifthSlotCard" className="p-2.5 rounded-lg bg-[#14110d] border border-[#4a3b26] text-xs space-y-1.5"></div>
       <div id="charGambitRulesDrawer" className="hidden pt-2 border-t border-stone-800">
         <div id="gambitRulesList" className="space-y-1.5"></div>
       </div>

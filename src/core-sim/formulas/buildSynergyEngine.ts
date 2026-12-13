@@ -664,7 +664,16 @@ export const BuildSynergyCore: any = {
 
     const qr = ensureSlotQuestRewards(sl);
     const totalSkillEarned = (lvl - 1) + 1 + (qr.bonusSkillPts || 0); // 含邪恶洞穴初始 +1 + 各难度 D5 拉达曼特首通技能古卷
-    const spentSkill = (b.priSkills || []).reduce((a, x) => a + x, 0) + (b.secSkills || []).reduce((a, x) => a + x, 0);
+    // Count extra skill ranks allocated on dynamic C+ routes in `charBuildV2.priRanks`
+    let extraRouteSpent = 0;
+    const priPlugHere = getMasteryPluginV2(sl?.primaryMastery || 'storm_sorcery');
+    const rkMapV2 = sl?.charBuildV2?.priRanks || {};
+    for (const [dCode, dSpec] of Object.entries(priPlugHere.doctrines)) {
+      if (dCode === 'A' || dCode === 'B') continue;
+      extraRouteSpent += Math.max(0, Number(rkMapV2[dSpec.slots.aoe.id]) || 0);
+      extraRouteSpent += Math.max(0, Number(rkMapV2[dSpec.slots.single.id]) || 0);
+    }
+    const spentSkill = (b.priSkills || []).reduce((a, x) => a + x, 0) + (b.secSkills || []).reduce((a, x) => a + x, 0) + extraRouteSpent;
     const unspentSkill = Math.max(0, totalSkillEarned - spentSkill);
     return { totalStatEarned, spentStat, unspentStat, totalSkillEarned, spentSkill, unspentSkill };
   },
@@ -1037,17 +1046,20 @@ export const BuildSynergyCore: any = {
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
-    const next = secDocCode === 'B' ? 'B' : 'A';
+    const secPlugV2 = getMasteryPluginV2(sl.secondaryMastery || 'horadric_arcanist');
+    const next = (secDocCode && secPlugV2.secDoctrines[secDocCode]) ? secDocCode : 'A';
     if (b.secDoctrine === next) return;
     const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
     if (secSpentNow > 0) {
-      const curSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine || 'A');
+      const curV2 = getSecondaryDoctrineV2(sl.secondaryMastery, b.secDoctrine || 'A');
       SoundFx.socketClink();
-      showToast(`🔒 副专精已投入 ${secSpentNow} 点技能，支援倾向已定契锁定为【${curSpec.title}】！请先点击右上角【✦ 洗点】退回技能点后再改选倾向`, 'warn');
+      showToast(`🔒 副专精已投入 ${secSpentNow} 点技能，支援倾向已定契锁定为【${curV2.title}】！请先点击右上角【✦ 洗点】退回技能点后再改选倾向`, 'warn');
       return;
     }
     b.secDoctrine = next;
-    const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, next);
+    syncSlotCharBuildV2(sl);
+    const sSpecV2 = getSecondaryDoctrineV2(sl.secondaryMastery, next);
+    const sSpec = { title: sSpecV2.title, manifestTitle: sSpecV2.manifestation.title };
     const st = getHeroAggregatedStats();
     if (Game.combat && Game.combat.hero) {
       Game.combat.hero.maxHp = st.maxHp;
@@ -1070,7 +1082,8 @@ export const BuildSynergyCore: any = {
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
-    const next = docCode === 'B' ? 'B' : 'A';
+    const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || 'storm_sorcery');
+    const next = (docCode && priPlugV2.doctrines[docCode]) ? docCode : 'A';
     if (b.doctrine === next) {
       if (typeof ChronicleRuntime.ensureRouteDefaultWeaponEquipped === 'function') {
         const rearmed = ChronicleRuntime.ensureRouteDefaultWeaponEquipped(next, false);
@@ -1078,14 +1091,17 @@ export const BuildSynergyCore: any = {
       }
       return;
     }
-    const priSpentNow = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
+    const poolsNow = this.getPointPools(sl);
+    const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
+    const priSpentNow = Math.max(0, poolsNow.spentSkill - secSpentNow);
     if (priSpentNow > 0) {
-      const curPriSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[b.doctrine || 'A'];
+      const curPriSpecV2 = getPrimaryDoctrineV2(sl.primaryMastery, b.doctrine || 'A');
       SoundFx.socketClink();
-      showToast(`🔒 主专精已投入 ${priSpentNow} 点技能，流派路线已定契锁定为【${curPriSpec ? curPriSpec.title : b.doctrine}】！请先点击右上角【✦ 洗点】退回技能点后再改选路线`, 'warn');
+      showToast(`🔒 主专精已投入 ${priSpentNow} 点技能，流派路线已定契锁定为【${curPriSpecV2.name}】！请先点击右上角【✦ 洗点】退回技能点后再改选路线`, 'warn');
       return;
     }
     b.doctrine = next;
+    syncSlotCharBuildV2(sl);
     if (typeof StageBridge !== 'undefined') StageBridge.smoothHeroX = null;
     if (!(sl.primaryMastery === 'holy_crusader' && next === 'A')) ChronicleRuntime.orbitingHammers = 0;
     if (!(sl.primaryMastery === 'shadow_assassin' && next === 'A')) { ChronicleRuntime.activeSentries = 0; ChronicleRuntime.trapOverloadCharges = 0; }
@@ -1102,7 +1118,8 @@ export const BuildSynergyCore: any = {
       Game.combat.hero.totalF = calcMasteryActionFrames(Game.combat.hero.skillKind || 'chain_light', getHeroAggregatedStats());
       Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
     }
-    const docSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[next];
+    const v2DocSpec = getPrimaryDoctrineV2(sl.primaryMastery, next);
+    const docSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[next] || { title: v2DocSpec.name, tag: `路线${next}` };
     SoundFx.cubeTransmute();
     if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     pushLog(`⚔ 流派路线切换：【${sl.heroName}】已切换至【${docSpec ? docSpec.title : next}】(${docSpec ? docSpec.tag : ''}${wepNote})！`, 'text-amber-300 font-bold');
@@ -1481,6 +1498,8 @@ export const BuildSynergyCore: any = {
     b.str = 0; b.dex = 0; b.vit = 0; b.ene = 0;
     b.priSkills = [0, 0, 0, 0, 0, 0];
     b.secSkills = [0, 0, 0, 0];
+    if (sl.charBuildV2) sl.charBuildV2.priRanks = {};
+    syncSlotCharBuildV2(sl);
     ChronicleRuntime.activeSentries = 0;
     ChronicleRuntime.trapOverloadCharges = 0;
     ChronicleRuntime.martialCharges = 0;
@@ -1502,7 +1521,77 @@ export const BuildSynergyCore: any = {
     Game.combat.hero.mana = Math.min(Game.combat.hero.mana, st.maxMana);
     SoundFx.cubeTransmute();
     ChronicleRuntime.syncLedgerScopesAndSave();
-    showToast(`洗点重塑完成（${usedSource}）！全部属性/技能点已退回，主/副专精 A/B 路线锁已同步解除`, 'gold');
+    showToast(`洗点重塑完成（${usedSource}）！全部属性/技能点已退回，主/副专精流派路线锁已同步解除`, 'gold');
     renderAll();
+  },
+
+  // Core-Sim v2: Dynamic C+ Route Skill Allocation by Skill ID
+  allocateSkillV2ById(skillId: string, routeCode: string, amount = 1) {
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (!sl || sl.isFallenHardcore || !skillId) return;
+    const b = this.ensureBuild(sl);
+    const curDocHere = b.doctrine || 'A';
+    const doctrine = getMasteryPluginV2(sl.primaryMastery).doctrines[curDocHere];
+    if (curDocHere === 'A' || curDocHere === 'B' || !doctrine ||
+        ![doctrine.slots.aoe.id, doctrine.slots.single.id].includes(skillId) || !Number.isFinite(amount)) return;
+    if (routeCode && routeCode !== 'ALL' && routeCode !== curDocHere) {
+      const curPriV2 = getPrimaryDoctrineV2(sl.primaryMastery, curDocHere);
+      showToast(`🔒 当前路线为【${curPriV2.name}】，请先切换至【路线${routeCode}】后再投入点数`, 'warn');
+      return;
+    }
+    const pools = this.getPointPools(sl);
+    if (pools.unspentSkill <= 0) {
+      showToast('当前没有可用技能点，每升 1 级获得 +1 点专精技能点', 'info');
+      return;
+    }
+    syncSlotCharBuildV2(sl);
+    const cur = Math.max(0, Number(sl.charBuildV2.priRanks[skillId]) || 0);
+    if (cur >= 20) {
+      showToast('主专精基础技能等级已达上限 Lv.20', 'warn');
+      return;
+    }
+    const add = Math.min(Math.max(1, Math.floor(amount || 1)), pools.unspentSkill, 20 - cur);
+    if (add <= 0) return;
+    sl.charBuildV2.priRanks[skillId] = cur + add;
+    SoundFx.socketClink();
+    ChronicleRuntime.syncLedgerScopesAndSave();
+    renderAll();
+  },
+
+  // Core-Sim v2: Switch mounted 5th-slot `oskill` when multiple equipment oskills are worn
+  setMountedFifthSlotOskill(oskillId: string | null) {
+    const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
+    if (!hasCr) return false;
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (!sl || sl.isFallenHardcore) return false;
+    this.ensureBuild(sl);
+    syncSlotCharBuildV2(sl);
+    sl.charBuild.mountedOskillId = oskillId || null;
+    sl.charBuildV2.mountedOskillId = oskillId || null;
+    const stAfter = getHeroAggregatedStats();
+    const mounted = stAfter.mounted_oskill_v2;
+    if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+    if (mounted) {
+      showToast(`★ 第 5 主动槽已切换挂载：【${mounted.spec.name}】(实战 Lv.${mounted.effectiveSkillLevel})`, 'gold');
+    }
+    renderAll();
+    return true;
+  },
+
+  // Manual casts share the live scheduler's cooldowns, charges and action budget.
+  triggerFifthSlotOskillManual() {
+    const sl = ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const c = Game.combat;
+    if (!sl || sl.isFallenHardcore || !c?.hero || c.hero.hp <= 0) return false;
+    const st = getHeroAggregatedStats();
+    if (!st.mounted_oskill_v2) {
+      showToast('第 5 主动槽为空：请先选择并挂载装备赋予的技能', 'info');
+      return false;
+    }
+    if ((c.tick || 0) < (c.oskillActionReadyAt || 0)) return false;
+    c.manualOskillRequested = true;
+    renderAll();
+    return true;
   },
 };

@@ -4034,3 +4034,299 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.bindUiShellToPorts(origUiHooks);
   }
 }
+// ============================================================================
+// [v99] Phase 3 UI Shell Upgrade Regression Suite:
+//       Dynamic Multi-Doctrines (A/B/C...), 9th-Class Campfire Auto-Render,
+//       6-Element Pierce & 4-Bucket Character Card, 5th-Slot Oskill Switcher/[9] Trigger,
+//       and Horadric Codex Tab 8 4x4 Keystone Matrix & 7-Oskill Compendium
+// ============================================================================
+{
+  // Bundle both UI controllers (`codexAndBuildController.ts` & `hudAndViewsController.ts`) in Node VM
+  const buildUiBundle = async (entryRel) => {
+    const res = await esbuild.build({
+      entryPoints: [path.join(ROOT, entryRel)],
+      bundle: true,
+      write: false,
+      format: 'cjs',
+      platform: 'node',
+      plugins: [{
+        name: 'stub-sprites-v99',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+          b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+        }
+      }]
+    });
+    const domStore = new Map();
+    const getElem = (id) => {
+      if (!domStore.has(id)) {
+        domStore.set(id, {
+          id,
+          innerHTML: '',
+          textContent: '',
+          className: '',
+          style: {},
+          attributes: {},
+          setAttribute(k, v) { this.attributes[k] = String(v); },
+          getAttribute(k) { return this.attributes[k] ?? null; },
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          classList: { add(){}, remove(){}, toggle(){}, contains: () => false }
+        });
+      }
+      return domStore.get(id);
+    };
+    const mod = { exports: {} };
+    const ctx = vm.createContext({
+      module: mod,
+      exports: mod.exports,
+      console,
+      Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+      setTimeout, clearTimeout, setInterval, clearInterval,
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+      document: {
+        getElementById: getElem,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => getElem('__tmp__'),
+        addEventListener() {},
+        body: { appendChild() {} }
+      },
+      window: { devicePixelRatio: 1, addEventListener() {} },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    });
+    vm.runInContext(res.outputFiles[0].text, ctx);
+    return { exports: mod.exports, domStore, getElem };
+  };
+
+  const codexVm = await buildUiBundle('src/ui-shell/controllers/codexAndBuildController.ts');
+  const hudVm = await buildUiBundle('src/ui-shell/controllers/hudAndViewsController.ts');
+  const { SanctuaryBuildAndCodex: UiCodex99 } = codexVm.exports;
+  const { renderFifthSlotOskillGambitHtml: renderOskillGambitHtml99 } = hudVm.exports;
+
+  // 1. Dynamic Route C + 9th Mastery Plugin Auto-Rendering & Live Skill Allocation/Respec
+  const necPlugCore = CoreSim.getMasteryPluginV2('necrotic_artifice');
+  const routeCSpec = {
+    code: 'C',
+    name: '冥河血傀统御流',
+    primaryAttribute: 'ene',
+    weaponRule: { enforced: false, allowedWeaponTags: ['wand', 'dagger'], labelCn: '法杖或骨匕' },
+    synergy: { mainSelfPerHardPt: 0.038, siblingMainPerHardPt: 0.019, wardPerHardPt: 0.008, corePerHardPt: 0.011, steadyClassMechMore: 1.24, classMechSummary: '血傀献祭链接' },
+    slots: {
+      ...necPlugCore.doctrines.A.slots,
+      aoe: { ...necPlugCore.doctrines.A.slots.aoe, id: 'nec_c_blood_nova', name: '冥河沸血新星', archetypeTag: 'Field', baseDamageWeights: { magic: 0.6, phys: 0.4 } },
+      single: { ...necPlugCore.doctrines.A.slots.single, id: 'nec_c_crimson_lance', name: '鲜血君王穿刺枪', archetypeTag: 'Command', baseDamageWeights: { magic: 0.7, phys: 0.3 } },
+    },
+  };
+  const ninthClassSpec = {
+    id: 'skovos_alchemist',
+    name: '斯科沃斯炼金师',
+    shortName: '炼金',
+    loreSummary: '王水爆瓶与哲人溶剂催化大师',
+    doctrines: { A: { ...necPlugCore.doctrines.B, code: 'A', name: '王水爆瓶投掷流' } },
+    secDoctrines: { A: { ...necPlugCore.secDoctrines.B, code: 'A', title: '催化溶剂辅' } },
+  };
+
+  // Register in BOTH CoreSim and UiCodex99's bundled registry to verify full UI + Core parity
+  necPlugCore.doctrines.C = routeCSpec;
+  CoreSim.registerMasteryPluginV2(ninthClassSpec);
+  // Also register inside UiCodex99 VM bundle via temporary eval helper on exported module if separate instance
+  try {
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v99三路线测号', 'softcore', 'necrotic_artifice', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const sl99 = CoreSim.ChronicleRuntime.getActiveSlot();
+    sl99.level = 30;
+    sl99.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
+    sl99.charBuild.secSkills = [0, 0, 0, 0];
+
+    // Switch to dynamic Route C in CoreSim!
+    CoreSim.BuildSynergyCore.switchDoctrine('C');
+    assert.strictEqual(sl99.charBuild.doctrine, 'C', '[v99 #1] switchDoctrine accepts dynamic Route C without coercing back to A/B');
+    assert.strictEqual(sl99.charBuildV2.priDoctrine, 'C', '[v99 #1] charBuildV2 synced priDoctrine === C');
+
+    const poolsBeforeC = CoreSim.BuildSynergyCore.getPointPools(sl99);
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('nec_c_blood_nova', 'C', 5);
+    assert.strictEqual(sl99.charBuildV2.priRanks['nec_c_blood_nova'], 5, '[v99 #1] Allocated 5 ranks into Route C skill');
+    const poolsAfterC = CoreSim.BuildSynergyCore.getPointPools(sl99);
+    assert.strictEqual(poolsAfterC.spentSkill, poolsBeforeC.spentSkill + 5, '[v99 #1] getPointPools tracks dynamic Route C spent skill points');
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('unknown_skill', 'C', 5);
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('nec_c_blood_nova', 'C', NaN);
+    assert.strictEqual(sl99.charBuildV2.priRanks.unknown_skill, undefined, '[v99 #1] Unknown skill IDs cannot bypass point accounting');
+    assert.strictEqual(sl99.charBuildV2.priRanks.nec_c_blood_nova, 5, '[v99 #1] Non-finite allocations cannot corrupt saved ranks');
+
+    // Locked against switching back to A while Route C has 5 invested points
+    CoreSim.BuildSynergyCore.switchDoctrine('A');
+    assert.strictEqual(sl99.charBuild.doctrine, 'C', '[v99 #1] Route lock prevents switching away from Route C while points are invested');
+
+    // Akara Respec refunds Route C points and unlocks route switching
+    CoreSim.BuildSynergyCore.executeAkaraRespec();
+    assert.strictEqual(CoreSim.BuildSynergyCore.getPointPools(sl99).spentSkill, 0, '[v99 #1] Akara Respec clears dynamic Route C skillRanks');
+
+    // Also test UI bundle's dynamic route & 9th class rendering by injecting Route C & 9th class into codexVm bundle
+    const uiBundleWithExt = await esbuild.build({
+      stdin: {
+        contents: `
+          import * as Core from './src/core-sim';
+          import { SanctuaryBuildAndCodex } from './src/ui-shell/controllers/codexAndBuildController';
+          export { Core, SanctuaryBuildAndCodex };
+        `,
+        resolveDir: ROOT,
+        loader: 'ts',
+      },
+      bundle: true,
+      write: false,
+      format: 'cjs',
+      platform: 'node',
+      plugins: [{
+        name: 'stub-sprites-v99b',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+          b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+        }
+      }]
+    });
+    const extDom = new Map();
+    const getExtEl = (id) => {
+      if (!extDom.has(id)) {
+        extDom.set(id, {
+          id, innerHTML: '', textContent: '', className: '', style: {},
+          setAttribute(){}, getAttribute: () => null,
+          classList: { add(){}, remove(){}, toggle(){}, contains: () => false }
+        });
+      }
+      return extDom.get(id);
+    };
+    const extMod = { exports: {} };
+    vm.runInContext(uiBundleWithExt.outputFiles[0].text, vm.createContext({
+      module: extMod, exports: extMod.exports, console,
+      Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+      setTimeout, clearTimeout, setInterval, clearInterval,
+      document: { getElementById: getExtEl, querySelector: () => null, querySelectorAll: () => [], createElement: () => getExtEl('_'), addEventListener(){}, body: { appendChild(){} } },
+      window: { devicePixelRatio: 1, addEventListener(){} },
+      localStorage: { getItem: () => null, setItem(){}, removeItem(){} },
+    }));
+    const { Core: ExtCore, SanctuaryBuildAndCodex: ExtUi } = extMod.exports;
+    ExtCore.getMasteryPluginV2('necrotic_artifice').doctrines.C = routeCSpec;
+    ExtCore.registerMasteryPluginV2(ninthClassSpec);
+
+    const routeBtnsHtml = ExtUi.renderPrimaryDoctrineButtonsHtml(
+      { primaryMastery: 'necrotic_artifice', secondaryMastery: 'horadric_arcanist', charBuild: { doctrine: 'C' } },
+      'C',
+      0
+    );
+    assert.ok(routeBtnsHtml.includes('data-switch-doctrine="A"') && routeBtnsHtml.includes('data-switch-doctrine="B"') && routeBtnsHtml.includes('data-switch-doctrine="C"'), '[v99 #1] UI automatically renders A, B, and C doctrine switch buttons');
+    assert.ok(routeBtnsHtml.includes('冥河血傀统御流'), '[v99 #1] UI renders Route C title cleanly');
+
+    ExtUi.campfirePri = 'skovos_alchemist';
+    ExtUi.campfireSec = 'storm_sorcery';
+    ExtUi.renderCampfireSelectorUI();
+    const campPriHtml = getExtEl('campfirePrimaryCards').innerHTML;
+    assert.ok(campPriHtml.includes('data-camp-pri="skovos_alchemist"') && campPriHtml.includes('斯科沃斯炼金师'), '[v99 #1] Campfire Hall automatically renders dynamically registered 9th Mastery Plugin');
+
+    // 2. Character Derived Panel: 6-Element Independent Pierce & 4-Bucket Firewall Card
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v99面板穿抗号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const pSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    pSl.level = 88;
+    pSl.charBuild.doctrine = 'A';
+    pSl.charBuild.secDoctrine = 'B'; // Fire conversion
+    pSl.charBuild.secSkills = [6, 6, 0, 0]; // 12 pts -> 26.7% conversion
+    const testLightRing = CoreSim.createRareItem('ring_base', 85, true, 1);
+    testLightRing.modifiers = [{ stat: 'pierce_light', value: 25, source: 'test' }];
+    const testTriAmu = CoreSim.createRareItem('ring_base', 85, true, 1);
+    testTriAmu.modifiers = [{ stat: 'pierce_all_elem', value: 15, source: 'test' }];
+    CoreSim.Game.equipped.ring = testLightRing;
+    CoreSim.Game.equipped.ring_2 = testTriAmu;
+    const pSt = CoreSim.getHeroAggregatedStats();
+    const derivedHtml = UiCodex99.renderCharacterDerivedV2SummaryHtml(pSt, pSl);
+    assert.ok(
+      derivedHtml.includes('六系独立个人穿抗') &&
+      derivedHtml.includes('⚡电穿') && derivedHtml.includes(`-${pSt.pierce_by_elem.light + pSt.pierce_all_elem}%`) &&
+      derivedHtml.includes('🔥火穿') && derivedHtml.includes(`-${pSt.pierce_by_elem.fire + pSt.pierce_all_elem}%`) &&
+      derivedHtml.includes('✦魔穿') && derivedHtml.includes(`-${pSt.pierce_by_elem.magic}%`) &&
+      derivedHtml.includes('桶2加法池') && derivedHtml.includes('桶3副修乘区') &&
+      derivedHtml.includes('原生转系'),
+      '[v99 #2] Character Derived Panel renders live independent pierces & 4-Bucket summary'
+    );
+    CoreSim.Game.equipped.ring = null;
+    CoreSim.Game.equipped.ring_2 = null;
+
+    // 3. 5th Active Oskill Slot Gambit Switcher, Offhand Firewall Pill & Manual [9] Trigger
+    const enigmaArmor = CoreSim.createRareItem('archon_plate', 85, true, 1);
+    enigmaArmor.displayName = '谜团执政官铠甲';
+    enigmaArmor.modifiers = [{ stat: 'teleport_oskill', value: 1, source: 'runeword' }];
+    const ctaOffhand = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    ctaOffhand.displayName = '战争召唤水晶剑';
+    ctaOffhand.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
+    const blockedOffhandBear = CoreSim.createRareItem('monarch', 85, true, 1);
+    blockedOffhandBear.displayName = '副手百兽盾';
+    blockedOffhandBear.modifiers = [{ stat: 'oskill_ancient_grizzly', value: 5, source: 'runeword' }];
+
+    CoreSim.Game.equipped.armor = enigmaArmor;
+    CoreSim.Game.equipped.alt_weapon = ctaOffhand;
+    CoreSim.Game.equipped.alt_shield = blockedOffhandBear;
+
+    const oskStDefault = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(oskStDefault.mounted_oskill_v2, null, '[v99 #3] Equipment does not auto-mount without an explicit selection');
+    assert.ok(renderOskillGambitHtml99(oskStDefault, pSl).includes('尚未指定挂载'), '[v99 #3] UI explains the empty mount instead of claiming automatic selection');
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_battle_orders');
+    const oskGambitHtml1 = renderOskillGambitHtml99(CoreSim.getHeroAggregatedStats(), pSl);
+    assert.ok(
+      oskGambitHtml1.includes('★已挂载 亚瑞特战斗体制') &&
+      oskGambitHtml1.includes('◇可切换 相位秘法传送') &&
+      oskGambitHtml1.includes('🔒副手防火墙拦截'),
+      '[v99 #3] Gambit 5th-slot card renders active mount, switchable alternative, and swap-firewall blocked summon'
+    );
+
+    // Manually switch mounted 5th-slot oskill to `oskill_teleport`
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_teleport');
+    assert.strictEqual(pSl.charBuildV2.mountedOskillId, 'oskill_teleport', '[v99 #3] Persisted user-selected mountedOskillId');
+    const oskStSwitched = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(oskStSwitched.mounted_oskill_v2?.oskillId, 'oskill_teleport', '[v99 #3] Active mounted oskill switched to Teleport');
+    const oskGambitHtml2 = renderOskillGambitHtml99(oskStSwitched, pSl);
+    assert.ok(oskGambitHtml2.includes('★已挂载 相位秘法传送') && oskGambitHtml2.includes('手动指定挂载'), '[v99 #3] Gambit 5th-slot card reflects manual Teleport selection');
+
+    // Switch back to CTA and invoke manual `[9]` trigger
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_battle_orders');
+    CoreSim.Game.combat.tick = 500;
+    CoreSim.Game.combat.oskillActionReadyAt = 0;
+    CoreSim.Game.combat.oskillStateV2 = CoreSim.createCombatStateV2();
+    CoreSim.Game.combat.hero.mana = 1000;
+    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.hero.hp = 1000;
+    CoreSim.Game.combat.hero.maxHp = 1000;
+    CoreSim.Game.combat.hero.absorbShield = 0;
+    const trigOk = CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual();
+    assert.strictEqual(trigOk, true, '[v99 #3] Manual [9] 5th-slot oskill trigger succeeded');
+    assert.strictEqual(CoreSim.Game.combat.oskillBoBuffTicks, 0, '[v99 #3] Manual cast is queued, not applied outside the scheduler');
+    const manualDummy = { hp: 1e9, maxHp: 1e9, elapsed: 0, totalF: 100, resist: 0, type: 'melee', lane: 1 };
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([manualDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.strictEqual(CoreSim.Game.combat.manualOskillRequested, false, '[v99 #3] Scheduler consumes the manual request');
+    assert.strictEqual(CoreSim.Game.combat.oskillBoBuffTicks, 3000, '[v99 #3] Manual [9] CTA Battle Orders granted 120s buff');
+    assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v99 #3] Manual [9] CTA Battle Orders granted absorb shield');
+    const manualManaAfter = CoreSim.Game.combat.hero.mana;
+    assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), false, '[v99 #3] Manual cast respects the scheduler action lock');
+    CoreSim.Game.combat.tick += 100;
+    assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), true, '[v99 #3] Can queue again after the action lock');
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([manualDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.strictEqual(CoreSim.Game.combat.hero.mana, manualManaAfter, '[v99 #3] Manual repeat cannot bypass cooldown or active-effect checks');
+
+    // 4. Horadric Codex Tab 8: 4x4 = 16 Cross-Tag Keystone Matrix & 7-Oskill Compendium
+    const codexHtml99 = UiCodex99.renderCodexProprietarySystemsHtml(pSl, 88);
+    for (const tag of ['Strike', 'Barrage', 'Field', 'Command', 'Tempest', 'Cataclysm', 'Slaughter', 'Bastion']) {
+      assert.ok(codexHtml99.includes(tag), `[v99 #4] Codex Tab 8 4x4 Keystone Matrix renders archetype tag ${tag}`);
+    }
+    const regOskills99 = CoreSim.listRegisteredOskillsV2();
+    assert.strictEqual(regOskills99.length, 7, '[v99 #4] 7 registered oskills in Core-Sim v2');
+    for (const oskSpec of regOskills99) {
+      assert.ok(codexHtml99.includes(oskSpec.name), `[v99 #4] Codex Tab 8 Oskill Compendium renders ${oskSpec.name}`);
+    }
+  } finally {
+    delete necPlugCore.doctrines.C;
+    CoreSim.unregisterMasteryPluginV2('skovos_alchemist');
+    CoreSim.Game.equipped.armor = null;
+    CoreSim.Game.equipped.alt_weapon = null;
+    CoreSim.Game.equipped.alt_shield = null;
+  }
+
+  console.log('[PASS] v99 Phase 3 UI Shell Upgrade (Dynamic A/B/C+ Doctrines & 9th-Class Campfire, 6-Element Pierce & 4-Bucket Panel, 5th-Slot Oskill HUD/[9]/Gambit Switcher & Codex 4x4 Keystone Matrix) Verified!');
+}

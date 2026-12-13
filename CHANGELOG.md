@@ -2,6 +2,26 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v99 — 阶段三 UI 视图层全面升级：动态多路线（A/B/C...）与第9+职业即插即用渲染、战斗HUD第5主动槽 oskill 与 Gambit 切换舱、六系独立穿抗仪表盘与圣典 4×4 基石全景矩阵 (2026-12-13)
+
+### 1. `[UI 架构·动态拓扑]` 主/副多流派路线（`A / B / C ...`）与第 9+ 专精插件全自动渲染与加点支持
+- **解除前端写死 `['A', 'B']` 与固定 8 职业枚举限制**（`src/ui-shell/controllers/codexAndBuildController.ts` / `src/core-sim/formulas/buildSynergyEngine.ts`）：
+  - 角色页主专精路线栏（`#priDoctrineSwitchBar`）与副专精倾向栏（`#secDoctrineSwitchBar`）全面改由 `getMasteryPluginV2(id).doctrines / secDoctrines` 动态生成；当专精拥有 3 条及以上路线（如扩充 `C` 路线）时自动切换为三列自适应栅格，并在 `#primarySkillTreeGrid` 自动渲染 `C+` 路线专属群体/单体技能卡、四桶协同拆解与 `+1/+5` 加点（`allocateSkillV2ById`）、路线定契锁与阿卡拉洗点退点闭环。
+  - 荒野篝火创角大厅（`renderCampfireSelectorUI`）与角色名册全面改由 `listMasteryPluginsV2()` 驱动：未来注册任何第 9+ 新专精插件，无需改动一行 UI 控制器代码即可自动出现在主/副职业选择卡、路线预览与 6 点基石剧透中。
+
+### 2. `[战斗 HUD & Gambit]` 第 5 主动技能槽（`oskill` 装备赋予跨职技能）实时操控条与 Gambit 挂载切换舱
+- **主战场瞬发条新增 `[9] / [F5]` 第 5 主动槽**（`src/ui-shell/controllers/hudAndViewsController.ts` / `eventRouter.ts` / `ceremonyAndStageUiController.ts`）：
+  - 在 `[5]~[8]` 本命四槽旁新增第 5 主动槽按钮（`[data-manual-oskill]`），采用零 DOM 抖动原位刷新机制实时显示当前挂载 `oskill` 名称、有效实战等级、战斗体制/净罪圣印倒计时、`🐻驻场` 状态、聚气剩余发数、`切4F` 副手标识或 `🔒(受限)` 切手防火墙拦截提示；支持鼠标点击或按快捷键 `9 / F5` 提交手动施放请求，由实时调度器统一执行蓝耗、冷却、聚气与动作预算检查（`triggerFifthSlotOskillManual`）。
+- **Gambit 面板新增第 5 槽装备检测与一键换挂舱**（`CharacterMasteryView.tsx` `#gambitFifthSlotCard` / `renderFifthSlotOskillGambitHtml`）：
+  - 自动列出主副手及全身防具检出的全部 `oskill`，清晰标注 `主手激活栏`、`副手切手(4F)`、`本职+3顶` 与 `🔒副手防火墙拦截`，支持多 `oskill` 并存时一键指定优先挂载技能并持久化至 `charBuildV2.mountedOskillId`。
+
+### 3. `[角色面板 & 攻略圣典]` 六系独立个人穿抗矩阵、四桶乘区仪表盘与圣典 `4×4` 跨标签基石全景图鉴
+- **角色页新增 Core-Sim v2 六系独立穿抗与四桶防火墙总览卡**（`renderCharacterDerivedV2SummaryHtml`）：
+  - 独立分列展示 `⚔物穿 / 🔥火穿 / ❄冰穿 / ⚡电穿 / ✦魔穿 / ☣毒穿`（自动合算稀有三元素穿抗并标注 `-75% / 1.75×` 负抗硬下限），直观呈现桶 2 加法增伤池（武学 ED% vs 法系精力+全伤%）、桶 3 唯一副修乘区（`≤1.300×`，与基石谐振%严格隔离）、元素超载（`×1.32` 锁 0% 暴击）、6 点 `25%→30%` 原生转系比例以及副修 24 点可达配点估值区间。
+- **赫拉迪姆圣典第 8 页（专有机制）同步 v2 法则并新增第五章全景矩阵**（`renderCodexProprietarySystemsHtml`）：
+  - 全面对齐 Core-Sim v2 同系纯度共鸣 vs 异系 6 点原生转系、136 敏暴伤 `1.62×` 与精力桶 2 加法平权说明；新增 **`4×4 = 16` 跨标签形态蜕变基石全景矩阵表**（自动高亮当前角色命中的 `[投射标签] × [赋能标签]` 单元格与专属风味名）及 **首批 7 大第 5 槽 `oskill` 技能与切手防火墙图鉴**。
+- **新增 `[v99]` UI 视图层无头回归测试套件**（`scripts/test_headless_core_sim.mjs`）：在 Node VM 中直接打包实测动态 `C` 路线渲染/加点/洗点、第 9 专精篝火渲染、六系独立穿抗卡片、多 `oskill` 切换与 `[9]` 手动触发及圣典 `4×4` 矩阵渲染。
+
 ## v98 — 阶段二实时运行时全面切流：25fps 战斗循环、六系独立穿抗、0点零白嫖、第5槽 oskill 调度与 Schema v2 存档迁移 (2026-12-13)
 
 ### 1. `[运行时切流·属性与协同]` 角色属性聚合（`statsAndPierce.ts`）与流派协同引擎（`buildSynergyEngine.ts`）全面接入 Core-Sim v2
