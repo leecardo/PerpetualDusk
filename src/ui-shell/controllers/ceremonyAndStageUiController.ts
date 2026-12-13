@@ -19,7 +19,7 @@ import {
   ChronicleRuntime, Stage8Runtime, drinkBeltPotion, extractBagToStash, getMercBuybackCost, reviveMercenaryWithGold,
   getActiveDamageProfile, getBaseUpgradeRecipeSpec, rechargeTeleportItemsAtCamp,
   spawnWaveForCurrentNode, swapHeroWeaponSet, switchMercenaryContract,
-  uid, upgradeItemBaseToElite, queueManualHeroSkill, triggerTacticalManeuver
+  uid, upgradeItemBaseToElite, queueManualHeroSkill, triggerTacticalManeuver, getGrailBonuses
 } from '../../core-sim';
 import { HoradricDevInspector } from './devInspectorController';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';

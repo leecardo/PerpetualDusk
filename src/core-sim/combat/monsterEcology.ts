@@ -678,7 +678,7 @@ export const Stage7Runtime: any = {
         kind: 'anti_affix_ward',
         enabled: true,
         threshold: 72,
-        label: '遭遇【信念/狂热/红门魔神】且生命 < 阈值% → 瞬饮药水并激活奥术减伤护体 (+25%物免/+35%抗)'
+        label: '遭遇【信念/狂热/红门魔神】且生命 < 阈值% → 净化诅咒并激活5秒奥术减伤护体 (+25%物免/+35%抗)'
       });
     }
   },
@@ -789,9 +789,8 @@ export const Stage7Runtime: any = {
     )) || this.heroAmplifyTicks > 0;
   },
 
-  activateArcaneWard(c) {
-    drinkBeltPotion('hero', 'rejuv') || drinkBeltPotion('hero', 'heal');
-    this.arcaneWardTicks = 25 * 5; // 持续5秒
+  activateArcaneWard(_c) {
+    this.arcaneWardTicks = 25 * 5; // 持续5秒（药水恢复统一由 self_heal 濒危饮药规则独立按血线管控，杜绝护体期间重复吞药）
     this.heroAmplifyTicks = 0;
     if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'arcane_ward');
     pushLog('Gambit【高危词缀与诅咒反制】触发：净化全部敌方诅咒/持续DoT并开启 5 秒奥术净咒护体 (+25%物免 / +35%抗性补偿)！', 'text-emerald-300 font-bold');

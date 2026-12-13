@@ -221,6 +221,9 @@ export const Stage8Runtime: any = {
 
     const stepMs = 40 / Game.speedMult;
     if (deltaMs <= this.spiralCutoffMs) {
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now();
+      }
       this.recentJitters.push(Math.abs(deltaMs - stepMs));
       if (this.recentJitters.length > 30) this.recentJitters.shift();
     }
@@ -485,7 +488,7 @@ export const Stage8Runtime: any = {
         activeSec = Math.max(Math.min(cappedSec, 60), Math.round(cappedSec * safeFrac));
         if (activeSec < cappedSec) {
           const curDag = Array.isArray(sl.dagNodes) ? (sl.dagNodes.find(n => n.nodeId === sl.currentNodeId) || null) : null;
-          const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true);
+          const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true, !isDryRun);
           const safeNodeObj = Array.isArray(sl.dagNodes) ? sl.dagNodes.find(n => n.nodeId === safeNodeId) : null;
           const safeName = safeNodeObj ? safeNodeObj.name : '同幕安全营地';
           hcBailoutMsg = `第 ${Math.max(1, Math.round(activeSec / 60))} 分钟遭遇【信念+尸爆】高危精英尖刺（生存分 ${ev.survivalScore} < 0.78），Gambit ${isDryRun ? '预计将' : '自动'}捏碎回城卷轴退回【${safeName}】安全待命（0阵亡）！`;

@@ -27,7 +27,7 @@ import {
   getEffectiveHeroSkillBonus, isRealBlockShieldEquipped, getPrimaryUtilitySkillRanks,
   calcEnemyEffectiveLightRes, calcSkillMitigatedDamage, getMobilityProfile, consumeTeleportChargeIfNeeded,
   rechargeTeleportItemsAtCamp, getDynamicGambitLabel, pickHeroSkillFromGambit,
-  GAMBIT_PRESET_SPECS, getActiveGambitPresetId
+  GAMBIT_PRESET_SPECS, getActiveGambitPresetId, getGambitThresholdMeta, validateHeroSkillCastEligibility
 } from '../formulas/statsAndPierce';
 import {
   applyHeroEtherealWear, createItemFromUnique, createItemFromSet,
@@ -38,8 +38,18 @@ import { MonsterEcologyRuntime, Stage7Runtime, AutoCruiseCore, spawnWaveForCurre
 import { ChronicleRuntime } from './chronicleKernel';
 import { InvariantAuditorCore } from './invariantAuditor';
 
+function grantCappedAbsorbShield(heroObj: any, addAmt: number, capRatio: number) {
+  if (!heroObj) return;
+  const cur = heroObj.absorbShield || 0;
+  const cap = Math.round((heroObj.maxHp || 400) * capRatio);
+  heroObj.absorbShield = Math.max(cur, Math.min(cap, cur + Math.max(0, addAmt)));
+}
+
 export function stepSingleTick() {
   if (Game.paused) return;
+  if (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) {
+    ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now();
+  }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) return;
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.isCurrentSlotFallen()) return;
   const c = Game.combat;
@@ -53,7 +63,7 @@ export function stepSingleTick() {
   if (c.hero.hp > c.hero.maxHp) c.hero.hp = c.hero.maxHp;
 
   // 自然回蓝 + 冥思灵气（支持随从持《眼光》或死灵《眼光钢铁石魔》双通道！）+ 装备/精力 mana_regen_pct 百分比放大！
-  const activeSlTick = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const activeSlTick = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
   const heroMedLvl = (heroStats && heroStats.meditation_aura_lvl > 0) ? heroStats.meditation_aura_lvl : 0;
   const mercMedLvl = (c.merc.hp > 0 && mercStats.meditation_aura_lvl > 0) ? mercStats.meditation_aura_lvl : 0;
   const golemMedLvl = (activeSlTick && activeSlTick.ironGolem && (activeSlTick.ironGolem.meditationLvl || 0) > 0) ? activeSlTick.ironGolem.meditationLvl : 0;
@@ -110,7 +120,7 @@ export function stepSingleTick() {
     if (Boolean(AutoCruiseCore) && AutoCruiseCore.onWaveClearedTryAutoCruise()) {
       return;
     }
-    const curDagHere = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+    const curDagHere = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)))
       ? ChronicleRuntime.getCurrentDagNode()
       : null;
     const isClearedExpBossGate = Boolean(
@@ -195,8 +205,13 @@ export function stepSingleTick() {
           pushLog(`Gambit【${getDynamicGambitLabel(g)}】触发：瞬饮腰带超蓝药水回充法力池！`, 'text-sky-300');
         }
       }
-    } else if (g.kind === 'anti_affix_ward' && isGambitIcdReady(g, 25)) {
-      if (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.hasHighThreatAffixOnField() && (c.hero.hp / c.hero.maxHp) * 100 <= g.threshold) {
+    } else if (g.kind === 'anti_affix_ward' && isGambitIcdReady(g, 50)) {
+      const wardNeedsRefreshOrCleanse = typeof Stage7Runtime !== 'undefined' && (
+        (Stage7Runtime.arcaneWardTicks || 0) <= 20 ||
+        (Stage7Runtime.heroAmplifyTicks || 0) > 0 ||
+        (typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.hasAnyCurseOrDot('hero'))
+      );
+      if (wardNeedsRefreshOrCleanse && Stage7Runtime.hasHighThreatAffixOnField() && (c.hero.hp / c.hero.maxHp) * 100 <= g.threshold) {
         Stage7Runtime.activateArcaneWard(c);
         g.lastTick = c.tick;
       }
@@ -1473,7 +1488,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       c.stormShieldTicks = Math.round((14 + rk0 * 0.4) * 25);
       c.stormShieldRatio = Math.min(0.48, (24 + rk0) / 100);
       const stormWard = Math.round((150 + rk0 * 20) * lvlScale);
-      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.40), (c.hero.absorbShield || 0) + stormWard);
+      grantCappedAbsorbShield(c.hero, stormWard, 0.40);
       c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round((c.hero.maxMana || 120) * 0.24));
       for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
       pushLog(`${kit.skills.curse_lr.log}`, 'text-sky-300');
@@ -1487,7 +1502,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (docCode === 'B') {
         c.gravityWardTicks = Math.round((13 + rk0 * 0.4) * 25);
         const gravShield = Math.round((220 + rk0 * 28) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), (c.hero.absorbShield || 0) + gravShield);
+        grantCappedAbsorbShield(c.hero, gravShield, 0.50);
         if (cr) cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 30) + 22);
         for (const e of aliveEnemies) {
           e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.28);
@@ -1500,7 +1515,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       } else {
         c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
         const prismShield = Math.round((175 + rk0 * 22) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + prismShield);
+        grantCappedAbsorbShield(c.hero, prismShield, 0.45);
         if (cr && (cr.arcaneHeat < 58 || cr.arcaneHeat > 88)) {
           cr.arcaneHeat = 68;
         } else if (cr) {
@@ -1518,7 +1533,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     } else if (mKey === 'zealot_penitent') {
       c.battleCryBuffTicks = Math.round((16 + rk0 * 0.5) * 25);
       const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 0.008));
-      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + boShield);
+      grantCappedAbsorbShield(c.hero, boShield, 0.45);
       c.penitentRage = Math.min(100, (c.penitentRage || 0) + 20);
       if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'tactical_dash');
       for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 300);
@@ -1531,7 +1546,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       if (docCode === 'B') {
         c.shadowFadeTicks = Math.round((15 + rk0 * 0.5) * 25);
         const fadeShield = Math.round((185 + rk0 * 24) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), (c.hero.absorbShield || 0) + fadeShield);
+        grantCappedAbsorbShield(c.hero, fadeShield, 0.50);
         if (cr) {
           cr.activeSentries = 0;
           cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + 1);
@@ -1551,7 +1566,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         c.heroChillTicks = 0;
         if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'shadow_fade');
         const cloakShield = Math.round((155 + rk0 * 20) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + cloakShield);
+        grantCappedAbsorbShield(c.hero, cloakShield, 0.45);
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
         c.sentryDeployCd = 42;
         StageBridge.pops.push({ text: `⚙哨卫塔 ${cr ? cr.activeSentries : 2}/5!`, x: 4.3, lane: 0, color: '#2dd4bf', ttl: 24 });
@@ -1566,7 +1581,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     } else if (mKey === 'primal_druid') {
       if (docCode === 'B') {
         const hideAmt = Math.round((260 + rk0 * 32) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + hideAmt));
+        grantCappedAbsorbShield(c.hero, hideAmt, 0.65);
         c.feralRageTicks = Math.round((15 + rk0 * 0.45) * 25);
         c.hurricaneArmorTicks = 0;
         if (typeof MonsterEcologyRuntime !== 'undefined') MonsterEcologyRuntime.cleanseTarget('hero', 'tactical_dash');
@@ -1575,7 +1590,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         pushLog(`${kit.skills.curse_lr.log} (兽王厚皮盾 ${hideAmt})`, 'text-emerald-300');
       } else {
         const shieldAmt = Math.round((220 + rk0 * 28) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.60), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + shieldAmt));
+        grantCappedAbsorbShield(c.hero, shieldAmt, 0.60);
         c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
         c.feralRageTicks = 0;
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
@@ -1615,20 +1630,20 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 200);
       }
       const boneShield = Math.round((160 + rk1 * 22) * lvlScale);
-      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + boneShield));
+      grantCappedAbsorbShield(c.hero, boneShield, 0.50);
       StageBridge.pops.push({ text: `☠蚀骨毒瘴+${boneShield}骨甲!`, x: 7.3, lane: 1, color: '#a3e635', ttl: 24 });
     } else if (mKey === 'horadric_arcanist') {
       const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
       const preservedVent = preserveVentPct > 0 && Math.random() * 100 < preserveVentPct;
       if (docCode === 'B') {
         // 路线B【超新星奇点熔毁】：一次性倾泻全部沸腾炉温(≥80)，轰出烈焰+引力物理核爆、附带最大6.5%压碎重创与18%熔火护盾！
-        const heatUsed = cr ? Math.max(80, cr.arcaneHeat || 85) : 85;
+        const heatUsed = cr ? Math.max(50, cr.arcaneHeat || 50) : 80;
         if (cr) cr.arcaneHeat = preservedVent ? 56 : 18;
         if (preservedVent && typeof StageBridge !== 'undefined') StageBridge.pops.push({ text: '★无相保余烬56°!', x: 5.8, lane: 0, color: '#fbbf24', ttl: 20 });
         const heatSurgeMult = 1.38 + Math.min(0.45, Math.max(0, heatUsed - 80) * 0.022);
         const novaBase = Math.round((560 + rk1 * 30) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult * getElemOverloadMultFor(true));
         const moltenShield = Math.round(c.hero.maxHp * 0.18);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), (c.hero.absorbShield || 0) + moltenShield);
+        grantCappedAbsorbShield(c.hero, moltenShield, 0.50);
         c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.18));
         for (const e of aliveEnemies) {
           const riFire = calcEnemyEffectiveLightRes(e, heroStats, mercStats, 'fire');
@@ -1674,8 +1689,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         StageBridge.pops.push({ text: '✦星轨稳态折射(-2帧不断档)!', x: 7.5, lane: 0, color: '#38bdf8', ttl: 26 });
       }
     } else if (mKey === 'zealot_penitent') {
-      // 苦修：消耗 55 怒气施展【先祖断头处决】—— 纯魔狂暴无视物理免疫 + 必出压碎CB + 持续大流血 DoT！
-      c.penitentRage = Math.max(0, (c.penitentRage || 55) - 55);
+      // 苦修：按阈值配置（28~55 怒气）施展【先祖断头处决】—— 纯魔狂暴无视物理免疫 + 必出压碎CB + 持续大流血 DoT！
+      const gStaticZeal = Array.isArray(Game.gambits) ? Game.gambits.find((x: any) => x && x.kind === 'static_field') : null;
+      const cfgZealRage = getGambitThresholdMeta(gStaticZeal || { kind: 'static_field' }, mKey, docCode, getActiveGambitPresetId()).effectiveVal;
+      const rageCostNow = Math.min(55, Math.max(28, cfgZealRage || 55));
+      c.penitentRage = Math.max(0, (c.penitentRage || 0) - rageCostNow);
       applyHeroEtherealWear('weapon');
       const target = aliveEnemies[0];
       if (target) {
@@ -2958,20 +2976,33 @@ export function queueManualHeroSkill(skillKind: string) {
   const sk = kit?.skills?.[skillKind];
   if (!sk) return false;
   const aliveEnemies = Array.isArray(c.enemies) ? c.enemies.filter((e: any) => e && e.hp > 0) : [];
-  c.queuedManualSkill = skillKind;
 
   if (aliveEnemies.length === 0) {
-    showToast(`已预装瞬发【${sk.name}】：当前位于安全营地，进入战斗节点后立即施放`, 'info');
+    c.queuedManualSkill = skillKind;
+    showToast(`已预装瞬发【${sk.name}】：当前位于安全营地，进入战斗节点后按规则校验施放`, 'info');
     return true;
   }
   if (Game.paused) {
-    showToast(`战斗已暂停：已预装【${sk.name}】，恢复战斗后第一帧瞬发`, 'info');
+    c.queuedManualSkill = skillKind;
+    showToast(`战斗已暂停：已预装【${sk.name}】，恢复战斗后校验施放`, 'info');
     return true;
   }
 
-  // v75 真正瞬发：无论当前处于前摇蓄力还是收招后摇，均允许立即抢断并切入瞬发（内置 8 帧 0.32s 防连点宏过载间隔）
-  const sinceLastManual = (c.tick || 0) - (c.lastManualInterruptTick || -99);
-  if (c.hero.state === 'casting' && (c.hero.fired || sinceLastManual >= 8)) {
+  // v88 修复 B3：严格执行 8 帧（0.32s）瞬发公共防宏间隔（移除 c.hero.fired 绕过漏洞）+ 完整校验技能独立冷却与怒气/聚气/炉温资源！
+  const sinceLastManual = (c.tick || 0) - (c.lastManualCastTick ?? -99);
+  if (sinceLastManual < 8) {
+    return false;
+  }
+  const elig = validateHeroSkillCastEligibility(skillKind, aliveEnemies);
+  if (!elig.ok) {
+    if (typeof StageBridge !== 'undefined') {
+      StageBridge.pops.push({ text: elig.shortPop || '冷却/资源不足!', x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: '#60a5fa', ttl: 18 });
+    }
+    return false;
+  }
+
+  c.queuedManualSkill = skillKind;
+  if (c.hero.state === 'casting') {
     c.hero.state = 'idle';
     c.hero.elapsed = 0;
     c.lastManualInterruptTick = c.tick || 0;
@@ -3015,7 +3046,7 @@ export function triggerTacticalManeuver() {
 
   if (!isMeleeStyle) {
     const shieldAdd = Math.max(45, Math.round((c.hero.maxHp || 400) * 0.14));
-    c.hero.absorbShield = Math.min(Math.round((c.hero.maxHp || 400) * 0.65), (c.hero.absorbShield || 0) + shieldAdd);
+    grantCappedAbsorbShield(c.hero, shieldAdd, 0.65);
   }
   if (typeof StageBridge !== 'undefined') {
     StageBridge.dashGhostFrames = 12;

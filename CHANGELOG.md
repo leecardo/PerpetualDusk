@@ -2,6 +2,43 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v88 — 离线账本/沙盒纯度/工坊门禁/护盾上限五项收口修复与八专精战术序列（Gambit）/手动瞬发八项深度审计修复
+
+1. **真实离线累计与派遣弹窗漏导入修复 + 全工程静态导入一致性收口（`chronicleKernel.ts` / `ceremonyAndStageUiController.ts` / `itemFactory.ts` / `eventRouter.ts`）**
+   * 补齐 `chronicleKernel.ts` 与 `ceremonyAndStageUiController.ts` 对 `getGrailBonuses` 的显式导入，彻底消除后台挂起超过 5 秒累计离线时长或打开离线派遣弹窗时的 `ReferenceError: getGrailBonuses is not defined`；同步清理 `itemFactory.ts` 重复同名自导入与 `eventRouter.ts` 对 `getUsedSocketCount` 的漏导入。
+   * 新增推进假时钟 `+60s` 调用 `accrueOfflineSecondsFromClockGap` 的端到端累计测试。
+
+2. **统一前台心跳时间更新入口，杜绝在线待命时间被误记为离线时间（`combatTickEngine.ts` / `offlineMonteCarlo.ts`）**
+   * 将 `ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now()` 移至 `stepSingleTick()` 统一帧入口与 `Stage8Runtime._advanceFixedAccumulator` 正常脉冲入口，不再依赖「当帧存在存活敌人并进入 `stepHeterogeneousResources()`」；角色停留在已通关 D15 首领待择路、波次飞图过渡、自动寻路或安全营地前台运行时，在线待命时长严格记为 `0` 秒离线时间。
+
+3. **隔离 HC 专家模式 12h 沙盒压测对正式地图古路点的副作用写入（`chronicleKernel.ts` / `offlineMonteCarlo.ts`）**
+   * 为 `resolveSameActSafeRetreatNodeId(sl, curr, stepBackFromBoss, mutateUnlock)` 增加 `mutateUnlock` 纯查询开关，沙盒压测（`isDryRun === true`）传入 `!isDryRun`（`false`），不再在只读压测中将未解锁的同幕古路点标记为 `cleared = true`。
+
+4. **封堵噩梦低等级角色绕过 `Lv.60` 世界石基石凝练门槛（`itemFactory.ts`）**
+   * 将 `carveKeystoneJewelWithShard()` 的拦截条件由 `(level < 60 && difficulty === 'normal')` 修正为 `(level < 60 || difficulty === 'normal')`，确保噩梦难度下未满 `Lv.60`（如 `Lv.36`）同样严格受阻，与按钮提示完全一致。
+
+5. **修正全职业吸收护盾叠加公式，杜绝高额护盾被低上限护盾技能反向截断（`combatTickEngine.ts`）**
+   * 新增 `grantCappedAbsorbShield(hero, addAmt, capRatio)` 并统一替换全文件 11 处 `absorbShield` 赋值，采用 `Math.max(existing, Math.min(cap, existing + added))`：当角色已持有 `65%` 上限护盾（如 `13,000`）时，再施放 `60%` 上限的【极地飓风甲】（上限 `12,000`）严格保持 `13,000` 不缩水。
+
+6. **重构「激进速刷（Speed）」战术序列顺序与孤立首领单点融王让位（`statsAndPierce.ts` / `chronicleKernel.ts`）**
+   * 将速刷预设及旧存档速刷序列中的 `curse_lr`（槽位 0 起手破抗/护盾/布塔）移至 `static_field` 与 `chain_light`（`敌数≥1`）之前，并在迎战精英/首领、免疫怪、受诅咒需解咒或陷阱刺客起塔/续影散时正常触发，仅在普通低危小怪波跳过冗余起手。
+   * 速刷模式下（`chain_light.threshold <= 1`）非双范围流派面对孤立单首领/红门魔神（`aliveEnemies.length === 1`）且已启用 `light_bolt` 时自动让位给高倍率单点融王主攻技（电离闪电束、破界射线、骨矛、天堂之拳/盾击、引导箭/充能一击等）。
+
+7. **修复凤凰武学刺客后台自动踢击抢空 3 球导致 Gambit「三球终结·五连龙爪」0 释放（`chronicleKernel.ts`）**
+   * 当战术序列中启用了 `static_field`（【三球终结·五连龙爪】）时，`stepHeterogeneousResources` 不再在满 3 球的同一帧后台偷清 `martialCharges`（仅在玩家禁用 `static_field` 规则时作为兜底泄球），使武学刺客在常规循环中稳定打出高爆发五连龙爪终结技。
+
+8. **收口手动瞬发施法（`[5]~[8]` / 点击技能栏）对技能独立冷却、异构资源与 8 帧防连点间隔的绕过漏洞（`statsAndPierce.ts` / `combatTickEngine.ts`）**
+   * 新增共享校验函数 `validateHeroSkillCastEligibility`，统一核验法力/血魔法、双范围战术冷却 `dualAoeTacticalCd`、静电/毒瘴/泄压/奉献/箭雨/万兽/布塔冷却，以及苦修怒气 `penitentRage`、刺客武学聚气球 `martialCharges` / 哨卫超载层数 `trapOverloadCharges`、司辰奥术炉温 `arcaneHeat`。
+   * 移除 `queueManualHeroSkill` 中 `c.hero.fired || sinceLastManual >= 8` 的同帧击发绕过条件，严格以 `lastManualCastTick` 执行 `>= 8` 帧（`0.32s`）瞬发公共防宏间隔，彻底封堵 25 帧连砸 25 发九天陨石或 0 球/0 怒无消耗刷终结技。
+
+9. **补齐护盾耗尽与陷阱刺客满 5 塔后影散到期的自动续杯（`statsAndPierce.ts`）**
+   * 陷阱刺客路线 A 在满 5 塔后若 `shadowFadeTicks` 到期归零，自动重新触发槽位 0 续上暗影斗篷/影散减伤；德鲁伊、司祭、司辰、苦修、刺客在 `absorbShield` 被提前打穿归零且距上次起手满 `4.0s（100帧）` 时自动补盾（内置 100 帧防连读保护）。
+
+10. **修复双范围流派禁用 `chain_light` 后冷却期仍越权施放、奥术护体重复吞药及各职业 `static_field` 阈值名实合一（`statsAndPierce.ts` / `combatTickEngine.ts` / `monsterEcology.ts` / `hudAndViewsController.ts` / `eventRouter.ts`）**
+    * 双范围流派在 `light_bolt` 冷却期间回退至 `chain_light` 前严格检查 `chain_light` 规则是否处于启用状态，禁用时干净回退至基础普攻。
+    * 解耦 `Stage7Runtime.activateArcaneWard` 的强制喝药副作用（药水统一归 `self_heal` 血线规则独立管理），且在 `arcaneWardTicks > 20` 且角色未中诅咒/DoT 期间不再重复刷新奥术护体。
+    * 新增 `getGambitThresholdMeta`：对无数值阈值的死灵/游侠/德鲁伊隐藏冗余输入框，对司祭（`敌HP≥%` `35..95`）、司辰（`炉温≥` `50..96`）、苦修（`怒气≥` `28..100`）、圣堂（`群疗HP≤%` `30..95`）、刺客（`聚气≥球 / 超载≥层` `1..3`）显示精准单位与合法范围，并在实战决策与怒气扣除中 100% 接入生效。
+
 ## v87 — 篝火选人页去性别符号与高对比度铭牌重塑、敌方诅咒互斥与净咒护体机制重构、全职业驱散/异常状态排查及噩梦双免锁死修复
 
 1. **篝火选人页去除职业性别符号并大幅提升职业文字对比度（`CampfireLobbyModal.tsx` / `codexAndBuildController.ts`）**

@@ -1880,7 +1880,8 @@ html[data-ui-font-scale=standard] {
     getEffectiveHeroSkillBonus: () => getEffectiveHeroSkillBonus,
     getEligibleEliteUpgradeBaseId: () => getEligibleEliteUpgradeBaseId,
     getEquippedConversionElem: () => getEquippedConversionElem,
-    getGrailBonuses: () => getGrailBonuses2,
+    getGambitThresholdMeta: () => getGambitThresholdMeta,
+    getGrailBonuses: () => getGrailBonuses,
     getHeroAggregatedStats: () => getHeroAggregatedStats,
     getHeroXpProgressSnapshot: () => getHeroXpProgressSnapshot,
     getItemAllowedClasses: () => getItemAllowedClasses2,
@@ -1897,7 +1898,7 @@ html[data-ui-font-scale=standard] {
     getSetGrailRarityTier: () => getSetGrailRarityTier,
     getUiHooks: () => getUiHooks,
     getUniqueGrailRarityTier: () => getUniqueGrailRarityTier,
-    getUsedSocketCount: () => getUsedSocketCount3,
+    getUsedSocketCount: () => getUsedSocketCount2,
     handleHeroDefeat: () => handleHeroDefeat,
     initStarterLoadout: () => initStarterLoadout,
     isBlankUninscribedBase: () => isBlankUninscribedBase,
@@ -1965,7 +1966,8 @@ html[data-ui-font-scale=standard] {
     triggerTacticalManeuver: () => triggerTacticalManeuver,
     uid: () => uid,
     unsocketWithHel: () => unsocketWithHel,
-    upgradeItemBaseToElite: () => upgradeItemBaseToElite
+    upgradeItemBaseToElite: () => upgradeItemBaseToElite,
+    validateHeroSkillCastEligibility: () => validateHeroSkillCastEligibility
   });
 
   // src/core-sim/ports.ts
@@ -19866,7 +19868,7 @@ html[data-ui-font-scale=standard] {
         let item = null;
         const uniqCandidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
         const setCandidates = SET_ITEMS.filter((si) => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
-        const luckMult = typeof getGrailBonuses2 === "function" ? getGrailBonuses2().gheedLuckMult || 1 : 1;
+        const luckMult = typeof getGrailBonuses === "function" ? getGrailBonuses().gheedLuckMult || 1 : 1;
         const uPickCand = roll < 45e-5 * luckMult && uniqCandidates.length > 0 ? rollWeightedUniqueFromPool(uniqCandidates) : null;
         const sPickCand = !uPickCand && roll < 14e-4 * luckMult && setCandidates.length > 0 ? rollWeightedSetFromPool(setCandidates) : null;
         if (uPickCand && Math.random() < getUniqueGrailRarityTier(uPickCand).gate) {
@@ -20032,7 +20034,7 @@ html[data-ui-font-scale=standard] {
           if (uidSet.has(it.uid)) dupUid++;
           uidSet.add(it.uid);
           if (!BASES[it.baseId]) badBase++;
-          if (getUsedSocketCount3(it) > (it.sockets || 0)) badSoc++;
+          if (getUsedSocketCount2(it) > (it.sockets || 0)) badSoc++;
         }
         addCheck(
           "\u6D3B\u8DC3\u519B\u68B0 UID/\u5E95\u6750/\u63D2\u69FD\u4E00\u81F4\u6027",
@@ -20229,8 +20231,17 @@ html[data-ui-font-scale=standard] {
   };
 
   // src/core-sim/combat/combatTickEngine.ts
+  function grantCappedAbsorbShield(heroObj, addAmt, capRatio) {
+    if (!heroObj) return;
+    const cur = heroObj.absorbShield || 0;
+    const cap = Math.round((heroObj.maxHp || 400) * capRatio);
+    heroObj.absorbShield = Math.max(cur, Math.min(cap, cur + Math.max(0, addAmt)));
+  }
   function stepSingleTick() {
     if (Game.paused) return;
+    if (typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)) {
+      ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now();
+    }
     if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) return;
     if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.isCurrentSlotFallen()) return;
     const c = Game.combat;
@@ -20241,7 +20252,7 @@ html[data-ui-font-scale=standard] {
     c.hero.maxHp = heroStats.maxHp;
     c.hero.maxMana = heroStats.maxMana;
     if (c.hero.hp > c.hero.maxHp) c.hero.hp = c.hero.maxHp;
-    const activeSlTick = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const activeSlTick = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const heroMedLvl = heroStats && heroStats.meditation_aura_lvl > 0 ? heroStats.meditation_aura_lvl : 0;
     const mercMedLvl = c.merc.hp > 0 && mercStats.meditation_aura_lvl > 0 ? mercStats.meditation_aura_lvl : 0;
     const golemMedLvl = activeSlTick && activeSlTick.ironGolem && (activeSlTick.ironGolem.meditationLvl || 0) > 0 ? activeSlTick.ironGolem.meditationLvl : 0;
@@ -20289,7 +20300,7 @@ html[data-ui-font-scale=standard] {
       if (Boolean(AutoCruiseCore) && AutoCruiseCore.onWaveClearedTryAutoCruise()) {
         return;
       }
-      const curDagHere = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getCurrentDagNode() : null;
+      const curDagHere = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getCurrentDagNode() : null;
       const isClearedExpBossGate = Boolean(
         activeSlTick && activeSlTick.battleTrackMode !== "waypoint" && curDagHere && curDagHere.type === "boss" && curDagHere.cleared && !(typeof Stage7Runtime !== "undefined" && Stage7Runtime.activeSpecialEncounter) && Boolean(AutoCruiseCore) && AutoCruiseCore.cruiseMode !== "manual"
       );
@@ -20361,8 +20372,9 @@ html[data-ui-font-scale=standard] {
             pushLog(`Gambit\u3010${getDynamicGambitLabel(g2)}\u3011\u89E6\u53D1\uFF1A\u77AC\u996E\u8170\u5E26\u8D85\u84DD\u836F\u6C34\u56DE\u5145\u6CD5\u529B\u6C60\uFF01`, "text-sky-300");
           }
         }
-      } else if (g2.kind === "anti_affix_ward" && isGambitIcdReady(g2, 25)) {
-        if (typeof Stage7Runtime !== "undefined" && Stage7Runtime.hasHighThreatAffixOnField() && c.hero.hp / c.hero.maxHp * 100 <= g2.threshold) {
+      } else if (g2.kind === "anti_affix_ward" && isGambitIcdReady(g2, 50)) {
+        const wardNeedsRefreshOrCleanse = typeof Stage7Runtime !== "undefined" && ((Stage7Runtime.arcaneWardTicks || 0) <= 20 || (Stage7Runtime.heroAmplifyTicks || 0) > 0 || typeof MonsterEcologyRuntime !== "undefined" && MonsterEcologyRuntime.hasAnyCurseOrDot("hero"));
+        if (wardNeedsRefreshOrCleanse && Stage7Runtime.hasHighThreatAffixOnField() && c.hero.hp / c.hero.maxHp * 100 <= g2.threshold) {
           Stage7Runtime.activateArcaneWard(c);
           g2.lastTick = c.tick;
         }
@@ -21522,7 +21534,7 @@ html[data-ui-font-scale=standard] {
         c.stormShieldTicks = Math.round((14 + rk0 * 0.4) * 25);
         c.stormShieldRatio = Math.min(0.48, (24 + rk0) / 100);
         const stormWard = Math.round((150 + rk0 * 20) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.4), (c.hero.absorbShield || 0) + stormWard);
+        grantCappedAbsorbShield(c.hero, stormWard, 0.4);
         c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round((c.hero.maxMana || 120) * 0.24));
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
         pushLog(`${kit.skills.curse_lr.log}`, "text-sky-300");
@@ -21536,7 +21548,7 @@ html[data-ui-font-scale=standard] {
         if (docCode === "B") {
           c.gravityWardTicks = Math.round((13 + rk0 * 0.4) * 25);
           const gravShield = Math.round((220 + rk0 * 28) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), (c.hero.absorbShield || 0) + gravShield);
+          grantCappedAbsorbShield(c.hero, gravShield, 0.5);
           if (cr) cr.arcaneHeat = Math.min(100, (cr.arcaneHeat || 30) + 22);
           for (const e of aliveEnemies) {
             e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.28);
@@ -21549,7 +21561,7 @@ html[data-ui-font-scale=standard] {
         } else {
           c.timeDilationTicks = Math.round((12 + rk0 * 0.4) * 25);
           const prismShield = Math.round((175 + rk0 * 22) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + prismShield);
+          grantCappedAbsorbShield(c.hero, prismShield, 0.45);
           if (cr && (cr.arcaneHeat < 58 || cr.arcaneHeat > 88)) {
             cr.arcaneHeat = 68;
           } else if (cr) {
@@ -21567,7 +21579,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "zealot_penitent") {
         c.battleCryBuffTicks = Math.round((16 + rk0 * 0.5) * 25);
         const boShield = Math.round(c.hero.maxHp * (0.16 + rk0 * 8e-3));
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + boShield);
+        grantCappedAbsorbShield(c.hero, boShield, 0.45);
         c.penitentRage = Math.min(100, (c.penitentRage || 0) + 20);
         if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "tactical_dash");
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 300);
@@ -21580,7 +21592,7 @@ html[data-ui-font-scale=standard] {
         if (docCode === "B") {
           c.shadowFadeTicks = Math.round((15 + rk0 * 0.5) * 25);
           const fadeShield = Math.round((185 + rk0 * 24) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), (c.hero.absorbShield || 0) + fadeShield);
+          grantCappedAbsorbShield(c.hero, fadeShield, 0.5);
           if (cr) {
             cr.activeSentries = 0;
             cr.martialCharges = Math.min(3, (cr.martialCharges || 0) + 1);
@@ -21600,7 +21612,7 @@ html[data-ui-font-scale=standard] {
           c.heroChillTicks = 0;
           if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "shadow_fade");
           const cloakShield = Math.round((155 + rk0 * 20) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + cloakShield);
+          grantCappedAbsorbShield(c.hero, cloakShield, 0.45);
           for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
           c.sentryDeployCd = 42;
           StageBridge.pops.push({ text: `\u2699\u54E8\u536B\u5854 ${cr ? cr.activeSentries : 2}/5!`, x: 4.3, lane: 0, color: "#2dd4bf", ttl: 24 });
@@ -21615,7 +21627,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "primal_druid") {
         if (docCode === "B") {
           const hideAmt = Math.round((260 + rk0 * 32) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + hideAmt));
+          grantCappedAbsorbShield(c.hero, hideAmt, 0.65);
           c.feralRageTicks = Math.round((15 + rk0 * 0.45) * 25);
           c.hurricaneArmorTicks = 0;
           if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "tactical_dash");
@@ -21624,7 +21636,7 @@ html[data-ui-font-scale=standard] {
           pushLog(`${kit.skills.curse_lr.log} (\u517D\u738B\u539A\u76AE\u76FE ${hideAmt})`, "text-emerald-300");
         } else {
           const shieldAmt = Math.round((220 + rk0 * 28) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.6), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + shieldAmt));
+          grantCappedAbsorbShield(c.hero, shieldAmt, 0.6);
           c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
           c.feralRageTicks = 0;
           for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
@@ -21660,19 +21672,19 @@ html[data-ui-font-scale=standard] {
           e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 200);
         }
         const boneShield = Math.round((160 + rk1 * 22) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + boneShield));
+        grantCappedAbsorbShield(c.hero, boneShield, 0.5);
         StageBridge.pops.push({ text: `\u2620\u8680\u9AA8\u6BD2\u7634+${boneShield}\u9AA8\u7532!`, x: 7.3, lane: 1, color: "#a3e635", ttl: 24 });
       } else if (mKey === "horadric_arcanist") {
         const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
         const preservedVent = preserveVentPct > 0 && Math.random() * 100 < preserveVentPct;
         if (docCode === "B") {
-          const heatUsed = cr ? Math.max(80, cr.arcaneHeat || 85) : 85;
+          const heatUsed = cr ? Math.max(50, cr.arcaneHeat || 50) : 80;
           if (cr) cr.arcaneHeat = preservedVent ? 56 : 18;
           if (preservedVent && typeof StageBridge !== "undefined") StageBridge.pops.push({ text: "\u2605\u65E0\u76F8\u4FDD\u4F59\u70EC56\xB0!", x: 5.8, lane: 0, color: "#fbbf24", ttl: 20 });
           const heatSurgeMult = 1.38 + Math.min(0.45, Math.max(0, heatUsed - 80) * 0.022);
           const novaBase = Math.round((560 + rk1 * 30) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * utilCoreSynMult * heatSurgeMult * getElemOverloadMultFor(true));
           const moltenShield = Math.round(c.hero.maxHp * 0.18);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), (c.hero.absorbShield || 0) + moltenShield);
+          grantCappedAbsorbShield(c.hero, moltenShield, 0.5);
           c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.round(c.hero.maxMana * 0.18));
           for (const e of aliveEnemies) {
             const riFire = calcEnemyEffectiveLightRes(e, heroStats, mercStats, "fire");
@@ -21717,7 +21729,10 @@ html[data-ui-font-scale=standard] {
           StageBridge.pops.push({ text: "\u2726\u661F\u8F68\u7A33\u6001\u6298\u5C04(-2\u5E27\u4E0D\u65AD\u6863)!", x: 7.5, lane: 0, color: "#38bdf8", ttl: 26 });
         }
       } else if (mKey === "zealot_penitent") {
-        c.penitentRage = Math.max(0, (c.penitentRage || 55) - 55);
+        const gStaticZeal = Array.isArray(Game.gambits) ? Game.gambits.find((x) => x && x.kind === "static_field") : null;
+        const cfgZealRage = getGambitThresholdMeta(gStaticZeal || { kind: "static_field" }, mKey, docCode, getActiveGambitPresetId()).effectiveVal;
+        const rageCostNow = Math.min(55, Math.max(28, cfgZealRage || 55));
+        c.penitentRage = Math.max(0, (c.penitentRage || 0) - rageCostNow);
         applyHeroEtherealWear("weapon");
         const target = aliveEnemies[0];
         if (target) {
@@ -22609,7 +22624,7 @@ html[data-ui-font-scale=standard] {
         }
       }
       if (matchUniq) {
-        const lpBonus = getGrailBonuses2().lpMult * (node.type === "tz" ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1);
+        const lpBonus = getGrailBonuses().lpMult * (node.type === "tz" ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1);
         const lpRoll = Math.random();
         const lp = mLvl >= 48 ? lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0 : 0;
         dropped = createItemFromUnique(matchUniq.id, false, lp);
@@ -22695,7 +22710,7 @@ html[data-ui-font-scale=standard] {
       pushLog(`\u968F\u8EAB\u6218\u5229\u54C1\u884C\u56CA\u5DF2\u6EE1 (${Game.bag.length}/${maxBagCap} \u4EF6)\uFF01\u6EA2\u51FA\u7269\u54C1\u81EA\u52A8\u6298\u7B97\u91D1\u5E01 +${oGold} \u4E0E\u7C89\u5C18 +3`, "text-amber-400");
       return;
     }
-    if (Boolean(AutoCruiseCore) && AutoCruiseCore.autoIdentifyEnabled && getGrailBonuses2().freeId) {
+    if (Boolean(AutoCruiseCore) && AutoCruiseCore.autoIdentifyEnabled && getGrailBonuses().freeId) {
       dropped.identified = true;
     }
     dropped._isNewLoot = true;
@@ -22909,17 +22924,29 @@ html[data-ui-font-scale=standard] {
     const sk = kit?.skills?.[skillKind];
     if (!sk) return false;
     const aliveEnemies = Array.isArray(c.enemies) ? c.enemies.filter((e) => e && e.hp > 0) : [];
-    c.queuedManualSkill = skillKind;
     if (aliveEnemies.length === 0) {
-      showToast(`\u5DF2\u9884\u88C5\u77AC\u53D1\u3010${sk.name}\u3011\uFF1A\u5F53\u524D\u4F4D\u4E8E\u5B89\u5168\u8425\u5730\uFF0C\u8FDB\u5165\u6218\u6597\u8282\u70B9\u540E\u7ACB\u5373\u65BD\u653E`, "info");
+      c.queuedManualSkill = skillKind;
+      showToast(`\u5DF2\u9884\u88C5\u77AC\u53D1\u3010${sk.name}\u3011\uFF1A\u5F53\u524D\u4F4D\u4E8E\u5B89\u5168\u8425\u5730\uFF0C\u8FDB\u5165\u6218\u6597\u8282\u70B9\u540E\u6309\u89C4\u5219\u6821\u9A8C\u65BD\u653E`, "info");
       return true;
     }
     if (Game.paused) {
-      showToast(`\u6218\u6597\u5DF2\u6682\u505C\uFF1A\u5DF2\u9884\u88C5\u3010${sk.name}\u3011\uFF0C\u6062\u590D\u6218\u6597\u540E\u7B2C\u4E00\u5E27\u77AC\u53D1`, "info");
+      c.queuedManualSkill = skillKind;
+      showToast(`\u6218\u6597\u5DF2\u6682\u505C\uFF1A\u5DF2\u9884\u88C5\u3010${sk.name}\u3011\uFF0C\u6062\u590D\u6218\u6597\u540E\u6821\u9A8C\u65BD\u653E`, "info");
       return true;
     }
-    const sinceLastManual = (c.tick || 0) - (c.lastManualInterruptTick || -99);
-    if (c.hero.state === "casting" && (c.hero.fired || sinceLastManual >= 8)) {
+    const sinceLastManual = (c.tick || 0) - (c.lastManualCastTick ?? -99);
+    if (sinceLastManual < 8) {
+      return false;
+    }
+    const elig = validateHeroSkillCastEligibility(skillKind, aliveEnemies);
+    if (!elig.ok) {
+      if (typeof StageBridge !== "undefined") {
+        StageBridge.pops.push({ text: elig.shortPop || "\u51B7\u5374/\u8D44\u6E90\u4E0D\u8DB3!", x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: "#60a5fa", ttl: 18 });
+      }
+      return false;
+    }
+    c.queuedManualSkill = skillKind;
+    if (c.hero.state === "casting") {
       c.hero.state = "idle";
       c.hero.elapsed = 0;
       c.lastManualInterruptTick = c.tick || 0;
@@ -22959,7 +22986,7 @@ html[data-ui-font-scale=standard] {
     }
     if (!isMeleeStyle) {
       const shieldAdd = Math.max(45, Math.round((c.hero.maxHp || 400) * 0.14));
-      c.hero.absorbShield = Math.min(Math.round((c.hero.maxHp || 400) * 0.65), (c.hero.absorbShield || 0) + shieldAdd);
+      grantCappedAbsorbShield(c.hero, shieldAdd, 0.65);
     }
     if (typeof StageBridge !== "undefined") {
       StageBridge.dashGhostFrames = 12;
@@ -23596,7 +23623,7 @@ html[data-ui-font-scale=standard] {
           kind: "anti_affix_ward",
           enabled: true,
           threshold: 72,
-          label: "\u906D\u9047\u3010\u4FE1\u5FF5/\u72C2\u70ED/\u7EA2\u95E8\u9B54\u795E\u3011\u4E14\u751F\u547D < \u9608\u503C% \u2192 \u77AC\u996E\u836F\u6C34\u5E76\u6FC0\u6D3B\u5965\u672F\u51CF\u4F24\u62A4\u4F53 (+25%\u7269\u514D/+35%\u6297)"
+          label: "\u906D\u9047\u3010\u4FE1\u5FF5/\u72C2\u70ED/\u7EA2\u95E8\u9B54\u795E\u3011\u4E14\u751F\u547D < \u9608\u503C% \u2192 \u51C0\u5316\u8BC5\u5492\u5E76\u6FC0\u6D3B5\u79D2\u5965\u672F\u51CF\u4F24\u62A4\u4F53 (+25%\u7269\u514D/+35%\u6297)"
         });
       }
     },
@@ -23694,8 +23721,7 @@ html[data-ui-font-scale=standard] {
       const hasCurseOrDot = typeof MonsterEcologyRuntime !== "undefined" && MonsterEcologyRuntime.hasAnyCurseOrDot("hero");
       return hasCurseOrDot || Game.combat.enemies.some((e) => e.hp > 0 && (e.isUber || e.convictionStrip > 0 || e.affixIds && (e.affixIds.includes("fanaticism_aura") || e.affixIds.includes("cursed")))) || this.heroAmplifyTicks > 0;
     },
-    activateArcaneWard(c) {
-      drinkBeltPotion("hero", "rejuv") || drinkBeltPotion("hero", "heal");
+    activateArcaneWard(_c) {
       this.arcaneWardTicks = 25 * 5;
       this.heroAmplifyTicks = 0;
       if (typeof MonsterEcologyRuntime !== "undefined") MonsterEcologyRuntime.cleanseTarget("hero", "arcane_ward");
@@ -25408,6 +25434,19 @@ html[data-ui-font-scale=standard] {
         c._lastMercCurseApplyTick = -999;
         c._lastHeroFhrTick = -99;
         c._lastBlockNovaTick = -99;
+        c.lastManualCastTick = -999;
+        c.lastManualInterruptTick = -999;
+        c.lastCurseLrTick = -999;
+        c.queuedManualSkill = null;
+        c.dualAoeTacticalCd = 0;
+        c.dualAoeZoneTicks = 0;
+        c.staticFieldCd = 0;
+        c.necroMiasmaCd = 0;
+        c.arcanistVentCd = 0;
+        c.consecrationCd = 0;
+        c.arrowRainCd = 0;
+        c.packStampedeCd = 0;
+        c.sentryDeployCd = 0;
         c.innerSightTicks = 0;
         c.fadeBuffTicks = 0;
         c.battleCryTicks = 0;
@@ -25422,8 +25461,15 @@ html[data-ui-font-scale=standard] {
         c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
         c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
         c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
-        if (typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
+        if (typeof Stage7Runtime !== "undefined") {
+          Stage7Runtime.heroAmplifyTicks = 0;
+          Stage7Runtime.arcaneWardTicks = 0;
+        }
         if (c.hero) {
+          c.hero.state = "idle";
+          c.hero.fired = false;
+          c.hero.elapsed = 0;
+          c.hero.isBasicFallback = false;
           c.hero.absorbShield = 0;
           c.hero.boneArmor = 0;
           c.hero.fhrLeft = 0;
@@ -25543,6 +25589,25 @@ html[data-ui-font-scale=standard] {
           const mIdx = sl.gambits.findIndex((x) => x.kind === "merc_heal");
           const leashRule = { id: "g_tele_leash", label: "\u968F\u4ECE\u9047\u9669\u906D\u96C6\u706B\u8BFB\u6761\u65F6 \u2192 \u4F18\u5148\u3010\u76F8\u4F4D\u7275\u5F15(TP\u6551\u968F\u4ECE)\u3011\u65AD\u9501\u7701\u836F\u6C34", enabled: true, threshold: 52, kind: "merc_leash", lastTick: -99 };
           sl.gambits.splice(mIdx >= 0 ? mIdx : 3, 0, leashRule);
+        }
+        if (sl.gambitPreset === "speed") {
+          const lrIdx = sl.gambits.findIndex((x) => x && x.kind === "curse_lr");
+          const clIdx = sl.gambits.findIndex((x) => x && x.kind === "chain_light");
+          if (lrIdx > clIdx && clIdx >= 0 && (sl.gambits[clIdx].threshold || 1) <= 1) {
+            const [lrRule] = sl.gambits.splice(lrIdx, 1);
+            const sfIdxNow = sl.gambits.findIndex((x) => x && x.kind === "static_field");
+            const clIdxNow = sl.gambits.findIndex((x) => x && x.kind === "chain_light");
+            const insertAt = sfIdxNow >= 0 && clIdxNow >= 0 ? Math.min(sfIdxNow, clIdxNow) : Math.max(0, clIdxNow);
+            sl.gambits.splice(Math.max(0, insertAt), 0, lrRule);
+          }
+        }
+        const slotDocForGambit = getActiveDoctrineCode2(sl);
+        const slotPresetForGambit = sl.gambitPreset === "speed" || sl.gambitPreset === "survival" ? sl.gambitPreset : "balanced";
+        for (const gr of sl.gambits) {
+          if (gr && gr.kind === "static_field") {
+            const thMeta = getGambitThresholdMeta(gr, sl.primaryMastery, slotDocForGambit, slotPresetForGambit);
+            gr.threshold = thMeta.editable ? thMeta.effectiveVal : 0;
+          }
         }
       }
       Game.gambits = (sl.gambits || []).map((g2) => ({ ...g2, lastTick: -99 }));
@@ -26043,7 +26108,8 @@ html[data-ui-font-scale=standard] {
         if (activeDocNow === "B") {
           this.activeSentries = 0;
           this.trapOverloadCharges = 0;
-          if (Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+          const gambitFinisherOn = Array.isArray(Game.gambits) && Game.gambits.some((g2) => g2 && g2.kind === "static_field" && g2.enabled);
+          if (!gambitFinisherOn && Game.combat.hero.skillKind !== "static_field" && Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
             if (this.martialCharges >= 3) {
               const preserveAutoPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
               const preservedAuto = preserveAutoPct > 0 && Math.random() * 100 < preserveAutoPct;
@@ -27237,7 +27303,7 @@ html[data-ui-font-scale=standard] {
       this.syncLedgerScopesAndSave();
       renderAll();
     },
-    resolveSameActSafeRetreatNodeId(sl, curr, stepBackFromBoss = true) {
+    resolveSameActSafeRetreatNodeId(sl, curr, stepBackFromBoss = true, mutateUnlock = true) {
       if (!sl || sl.battleTrackMode === "waypoint" || !Array.isArray(sl.dagNodes) || sl.dagNodes.length === 0) {
         return sl ? sl.currentNodeId || "d0_camp" : "d0_camp";
       }
@@ -27245,11 +27311,11 @@ html[data-ui-font-scale=standard] {
       const curAct = curr.act || Math.min(5, Math.max(1, Math.ceil(curr.depth / 3)));
       const sameActWp = sl.dagNodes.find((n) => (n.act || Math.ceil((n.depth || 1) / 3)) === curAct && n.type === "waypoint");
       if (stepBackFromBoss && curr.type === "boss" && sameActWp) {
-        sameActWp.cleared = true;
+        if (mutateUnlock) sameActWp.cleared = true;
         return sameActWp.nodeId;
       }
       if (sameActWp && (curr.depth >= sameActWp.depth || sameActWp.cleared)) {
-        sameActWp.cleared = true;
+        if (mutateUnlock) sameActWp.cleared = true;
         return sameActWp.nodeId;
       }
       return curr.nodeId;
@@ -27646,7 +27712,8 @@ html[data-ui-font-scale=standard] {
         return false;
       }
       this.captureLiveGameIntoActiveSlot();
-      const uniqSuffix = `${Date.now().toString(36)}_${Math.floor(Math.random() * 1296).toString(36)}`;
+      this._slotSeq = (this._slotSeq || 0) + 1;
+      const uniqSuffix = `${Date.now().toString(36)}_${this._slotSeq.toString(36)}_${Math.floor(Math.random() * 1296).toString(36)}`;
       const slotId = `slot_${realm === "hardcore" ? "hc" : "sc"}_${uniqSuffix}`;
       const normalizedMode = startMode === "lv88_endgame" ? "lv88_endgame" : "pure_zero_legacy_lv1";
       const isPioneer = normalizedMode === "pure_zero_legacy_lv1";
@@ -29538,12 +29605,73 @@ html[data-ui-font-scale=standard] {
     }
   };
   function getActiveGambitPresetId(slOpt = null) {
-    const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null);
+    const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null);
     const raw = sl?.gambitPreset || Game?.gambitPreset || "balanced";
     return raw === "speed" || raw === "survival" || raw === "balanced" ? raw : "balanced";
   }
+  function getGambitThresholdMeta(g2, mKeyArg, docCodeArg, presetArg) {
+    const kind = g2?.kind || "";
+    const mKey = mKeyArg || getActiveMasteryKey2();
+    const docCode = docCodeArg || getActiveDoctrineCode2();
+    const preset = presetArg || getActiveGambitPresetId();
+    if (kind === "curse_lr" || kind === "light_bolt") {
+      return { editable: false, label: "", min: 0, max: 0, defaultVal: 0, effectiveVal: 0 };
+    }
+    if (kind === "chain_light") {
+      const defCl = preset === "speed" ? 1 : 2;
+      const rawCl = Number(g2?.threshold);
+      const effCl = Number.isFinite(rawCl) && rawCl >= 1 ? Math.max(1, Math.min(8, Math.round(rawCl))) : defCl;
+      return { editable: true, label: "\u654C\u6570\u2265", min: 1, max: 8, defaultVal: defCl, effectiveVal: effCl };
+    }
+    if (kind === "self_mana") {
+      const defMp = preset === "speed" ? 45 : preset === "survival" ? 38 : 32;
+      const rawMp = Number(g2?.threshold);
+      const effMp = Number.isFinite(rawMp) && rawMp >= 1 ? Math.max(5, Math.min(95, Math.round(rawMp))) : defMp;
+      return { editable: true, label: "MP\u2264%", min: 5, max: 95, defaultVal: defMp, effectiveVal: effMp };
+    }
+    if (kind === "static_field") {
+      if (mKey === "storm_sorcery") {
+        const defVal = preset === "speed" ? 65 : 75;
+        const raw = Number(g2?.threshold);
+        const eff = Number.isFinite(raw) && raw > 0 ? Math.max(35, Math.min(95, Math.round(raw))) : defVal;
+        return { editable: true, label: "\u654CHP\u2265%", min: 35, max: 95, defaultVal: defVal, effectiveVal: eff };
+      }
+      if (mKey === "horadric_arcanist") {
+        const defVal = preset === "speed" ? 74 : docCode === "B" ? 80 : 82;
+        const raw = Number(g2?.threshold);
+        const eff = Number.isFinite(raw) && raw >= 50 ? Math.max(50, Math.min(96, Math.round(raw))) : defVal;
+        return { editable: true, label: "\u7089\u6E29\u2265", min: 50, max: 96, defaultVal: defVal, effectiveVal: eff };
+      }
+      if (mKey === "zealot_penitent") {
+        const defVal = preset === "speed" ? 44 : 55;
+        const raw = Number(g2?.threshold);
+        const eff = Number.isFinite(raw) && raw > 0 ? Math.max(28, Math.min(100, Math.round(raw))) : defVal;
+        return { editable: true, label: "\u6012\u6C14\u2265", min: 28, max: 100, defaultVal: defVal, effectiveVal: eff };
+      }
+      if (mKey === "holy_crusader") {
+        const defVal = preset === "survival" ? 88 : preset === "speed" ? 65 : 76;
+        const raw = Number(g2?.threshold);
+        const eff = Number.isFinite(raw) && raw > 0 ? Math.max(30, Math.min(95, Math.round(raw))) : defVal;
+        return { editable: true, label: "\u7FA4\u7597HP\u2264%", min: 30, max: 95, defaultVal: defVal, effectiveVal: eff };
+      }
+      if (mKey === "shadow_assassin") {
+        const defVal = preset === "speed" ? 2 : 3;
+        const raw = Number(g2?.threshold);
+        const eff = Number.isFinite(raw) && raw >= 1 && raw <= 3 ? Math.round(raw) : defVal;
+        return { editable: true, label: docCode === "B" ? "\u805A\u6C14\u2265\u7403" : "\u8D85\u8F7D\u2265\u5C42", min: 1, max: 3, defaultVal: defVal, effectiveVal: eff };
+      }
+      return { editable: false, label: "", min: 0, max: 0, defaultVal: 0, effectiveVal: 0 };
+    }
+    const defHp = Number(g2?.threshold) || 50;
+    const rawHp = Number(g2?.threshold);
+    const effHp = Number.isFinite(rawHp) && rawHp >= 1 ? Math.max(5, Math.min(95, Math.round(rawHp))) : defHp;
+    return { editable: true, label: "HP\u2264%", min: 5, max: 95, defaultVal: defHp, effectiveVal: effHp };
+  }
   function buildDefaultGambitsForMastery(pri = "storm_sorcery", isHardcore = false, presetMode = "balanced") {
     const isMelee = pri === "zealot_penitent" || pri === "holy_crusader" || pri === "shadow_assassin";
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
+    const docCode = sl && sl.primaryMastery === pri ? getActiveDoctrineCode2(sl) : "A";
+    const staticDefTh = getGambitThresholdMeta({ kind: "static_field" }, pri, docCode, presetMode).defaultVal;
     if (presetMode === "speed") {
       return [
         { id: "g_evac", label: "\u7EDD\u5883\u4FDD\u547D\u56DE\u57CE (HP\u4F4E\u4E8E\u9608\u503C\u4E14\u5927\u7D2B\u4E0E\u8D85\u7EA2\u8017\u5C3D)", enabled: isHardcore, threshold: isHardcore ? 25 : 15, kind: "evacuate" },
@@ -29551,22 +29679,22 @@ html[data-ui-font-scale=standard] {
         { id: "g_mana", label: "\u5148\u9A71\u6CD5\u529B\u4F4E\u4E8E\u9608\u503C% (\u6FC0\u8FDB\u901F\u5237\u9632\u65AD\u84DD) \u2192 \u77AC\u996E\u8170\u5E26\u8D85\u84DD\u836F\u6C34", enabled: true, threshold: 45, kind: "self_mana", lastTick: -99 },
         { id: "g_tele_leash", label: "\u968F\u4ECE\u9047\u9669\u906D\u96C6\u706B\u8BFB\u6761\u65F6 \u2192 \u3010\u76F8\u4F4D\u7275\u5F15(TP\u6551\u968F\u4ECE)\u3011", enabled: true, threshold: 30, kind: "merc_leash", lastTick: -99 },
         { id: "g_merc", label: "\u5951\u7EA6\u968F\u4ECE\u6B8B\u8840\u81EA\u52A8\u5582\u836F (Shift+\u836F\u6C34)", enabled: true, threshold: 28, kind: "merc_heal", lastTick: -99 },
-        { id: "g_static", label: "\u7CBE\u82F1\u8840\u91CF\u9AD8\u4E8E\u9608\u503C\u65F6 \u2192 \u6FC0\u8FDB\u62A2\u653E\u3010\u4E13\u7CBE\u7206\u53D1/\u7EC8\u7ED3\u6280\u3011", enabled: true, threshold: 35, kind: "static_field" },
-        { id: "g_cl", label: "\u5168\u7A0B\u7FA4\u653B\u503E\u6CFB (\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 1) \u2192 \u65BD\u653E\u3010\u4E13\u7CBEAOE\u6E05\u573A\u6280\u3011", enabled: true, threshold: 1, kind: "chain_light" },
-        { id: "g_lr", label: "\u4EC5\u8FCE\u6218\u9996\u9886\u6216\u514D\u75AB\u602A\u65F6 \u2192 \u8865\u653E\u3010\u4E13\u7CBE\u7834\u6297/\u8D77\u624B\u6280\u3011", enabled: true, threshold: 0, kind: "curse_lr", lastTick: -99 },
-        { id: "g_bolt", label: "\u9ED8\u8BA4\u5E38\u9A7B\u5FAA\u73AF \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u4E3B\u653B\u5355\u70B9\u6280\u3011", enabled: true, threshold: 0, kind: "light_bolt" }
+        { id: "g_lr", label: "\u8FCE\u6218\u7CBE\u82F1/\u9996\u9886\u3001\u9AD8\u6297\u514D\u75AB\u6216\u53D7\u8BC5\u5492\u65F6 \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u7834\u6297/\u8D77\u624B\u6280\u3011", enabled: true, threshold: 0, kind: "curse_lr", lastTick: -99 },
+        { id: "g_static", label: "\u6EE1\u8DB3\u8D44\u6E90/\u524A\u8840\u6761\u4EF6\u65F6 \u2192 \u6FC0\u8FDB\u62A2\u653E\u3010\u4E13\u7CBE\u7206\u53D1/\u7EC8\u7ED3\u6280\u3011", enabled: true, threshold: staticDefTh, kind: "static_field" },
+        { id: "g_cl", label: "\u5C0F\u602A\u7FA4\u653B\u503E\u6CFB (\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 1\uFF0C\u5355\u9996\u9886\u81EA\u52A8\u8BA9\u4F4D\u878D\u738B\u6280) \u2192 \u65BD\u653E\u3010\u4E13\u7CBEAOE\u6E05\u573A\u6280\u3011", enabled: true, threshold: 1, kind: "chain_light" },
+        { id: "g_bolt", label: "\u9ED8\u8BA4\u5E38\u9A7B\u5FAA\u73AF / \u5355\u4F53\u9996\u9886\u805A\u7126 \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u4E3B\u653B\u5355\u70B9\u6280\u3011", enabled: true, threshold: 0, kind: "light_bolt" }
       ];
     }
     if (presetMode === "survival") {
       return [
         { id: "g_evac", label: "\u7EDD\u5883\u4FDD\u547D\u56DE\u57CE (HP\u4F4E\u4E8E\u9608\u503C\u4E14\u5927\u7D2B\u4E0E\u8D85\u7EA2\u8017\u5C3D)", enabled: isHardcore, threshold: isHardcore ? 42 : 30, kind: "evacuate" },
-        { id: "g_ward", label: "\u906D\u9047\u4FE1\u5FF5/\u72C2\u70ED/\u8BC5\u5492\u9AD8\u5371\u602A\u4E14HP\u4F4E\u4E8E\u9608\u503C \u2192 \u5F00\u542F5\u79D2\u3010\u5965\u672F\u62A4\u4F53\u3011", enabled: true, threshold: 86, kind: "anti_affix_ward", lastTick: -99 },
+        { id: "g_ward", label: "\u906D\u9047\u4FE1\u5FF5/\u72C2\u70ED/\u8BC5\u5492\u9AD8\u5371\u602A\u4E14HP\u4F4E\u4E8E\u9608\u503C \u2192 \u51C0\u5316\u8BC5\u5492\u5E76\u5F00\u542F5\u79D2\u3010\u5965\u672F\u62A4\u4F53\u3011", enabled: true, threshold: 86, kind: "anti_affix_ward", lastTick: -99 },
         { id: "g_rejuv", label: "\u4E3B\u89D2\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7528\u8170\u5E26\u836F\u6C34\u9632\u66B4\u6BD9", enabled: true, threshold: 68, kind: "self_heal", lastTick: -99 },
         { id: "g_tele_leash", label: "\u968F\u4ECE\u9047\u9669\u906D\u96C6\u706B\u8BFB\u6761\u65F6 \u2192 \u79EF\u6781\u3010\u76F8\u4F4D\u7275\u5F15(TP\u6551\u968F\u4ECE)\u3011", enabled: true, threshold: 60, kind: "merc_leash", lastTick: -99 },
         { id: "g_merc", label: "\u5951\u7EA6\u968F\u4ECE\u9AD8\u8840\u7EBF\u81EA\u52A8\u5582\u836F\u62A4\u822A", enabled: true, threshold: 55, kind: "merc_heal", lastTick: -99 },
         { id: "g_mana", label: "\u5148\u9A71\u6CD5\u529B\u4F4E\u4E8E\u9608\u503C% \u2192 \u77AC\u996E\u8170\u5E26\u8D85\u84DD\u836F\u6C34", enabled: true, threshold: 38, kind: "self_mana", lastTick: -99 },
         { id: "g_lr", label: "\u65E0\u7F1D\u7EED\u676F\u62A4\u76FE/\u51CF\u4F24/\u8BC5\u5492 \u2192 \u4F18\u5148\u7EF4\u6301\u3010\u4E13\u7CBE\u6218\u672F\u8D77\u624B\u6280\u3011", enabled: true, threshold: 0, kind: "curse_lr", lastTick: -99 },
-        { id: "g_static", label: "\u5B89\u5168\u7A97\u53E3\u65BD\u653E\u3010\u4E13\u7CBE\u524A\u8840/\u7FA4\u7597\u9886\u57DF\u6280\u3011", enabled: true, threshold: 50, kind: "static_field" },
+        { id: "g_static", label: "\u5B89\u5168\u7A97\u53E3\u65BD\u653E\u3010\u4E13\u7CBE\u524A\u8840/\u7FA4\u7597\u9886\u57DF\u6280\u3011", enabled: true, threshold: staticDefTh, kind: "static_field" },
         { id: "g_cl", label: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 2 \u65F6 \u2192 \u65BD\u653E\u3010\u4E13\u7CBEAOE\u6E05\u573A\u6280\u3011", enabled: true, threshold: 2, kind: "chain_light" },
         { id: "g_bolt", label: "\u9ED8\u8BA4\u5E38\u9A7B\u5FAA\u73AF \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u4E3B\u653B\u5355\u70B9\u6280\u3011", enabled: true, threshold: 0, kind: "light_bolt" }
       ];
@@ -29580,14 +29708,14 @@ html[data-ui-font-scale=standard] {
       { id: "g_tele_leash", label: "\u968F\u4ECE\u9047\u9669\u906D\u96C6\u706B\u8BFB\u6761\u65F6 \u2192 \u4F18\u5148\u3010\u76F8\u4F4D\u7275\u5F15(TP\u6551\u968F\u4ECE)\u3011\u65AD\u9501\u7701\u836F\u6C34", enabled: true, threshold: 52, kind: "merc_leash", lastTick: -99 },
       { id: "g_merc", label: "\u5951\u7EA6\u968F\u4ECE\u6B8B\u8840\u81EA\u52A8\u5582\u836F (Shift+\u836F\u6C34)", enabled: true, threshold: 40, kind: "merc_heal", lastTick: -99 },
       { id: "g_lr", label: "\u76EE\u6807\u9AD8\u6297\u6216\u672A\u6302\u51CF\u76CA\u65F6 \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u6218\u672F\u8D77\u624B\u6280\u3011", enabled: true, threshold: 0, kind: "curse_lr", lastTick: -99 },
-      { id: "g_static", label: "\u7CBE\u82F1\u8840\u91CF\u9AD8\u4E8E\u9608\u503C\u65F6 \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u524A\u8840/\u7206\u53D1\u6280\u3011", enabled: true, threshold: 55, kind: "static_field" },
+      { id: "g_static", label: "\u7CBE\u82F1\u8840\u91CF\u9AD8\u4E8E\u9608\u503C\u65F6 \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u524A\u8840/\u7206\u53D1\u6280\u3011", enabled: true, threshold: staticDefTh, kind: "static_field" },
       { id: "g_cl", label: "\u5B58\u6D3B\u654C\u4EBA\u6570 \u2265 2 \u65F6 \u2192 \u65BD\u653E\u3010\u4E13\u7CBEAOE\u6E05\u573A\u6280\u3011", enabled: true, threshold: 2, kind: "chain_light" },
       { id: "g_bolt", label: "\u9ED8\u8BA4\u5E38\u9A7B\u5FAA\u73AF \u2192 \u65BD\u653E\u3010\u4E13\u7CBE\u4E3B\u653B\u5355\u70B9\u6280\u3011", enabled: true, threshold: 0, kind: "light_bolt" }
     ];
   }
   function applyGambitPresetMode(preset) {
     const mode = preset === "speed" || preset === "survival" ? preset : "balanced";
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const pri = sl ? sl.primaryMastery : "storm_sorcery";
     const isHc = Boolean(sl && sl.realm === "hardcore");
     const nextChain = buildDefaultGambitsForMastery(pri, isHc, mode);
@@ -29602,7 +29730,7 @@ html[data-ui-font-scale=standard] {
     }
     return GAMBIT_PRESET_SPECS[mode];
   }
-  function getGrailBonuses2() {
+  function getGrailBonuses() {
     const uCount = Game.grail.uniques.size;
     const sCount = Game.grail.sets ? Game.grail.sets.size : 0;
     const rwCount = Game.grail.runewords.size;
@@ -29820,7 +29948,7 @@ html[data-ui-font-scale=standard] {
   }
   function checkCanEquipToTarget(item, targetSlot) {
     const req = getItemEquipRequirements(item);
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const heroLvl = sl ? sl.level || 85 : 85;
     const activePri = sl ? sl.primaryMastery || "storm_sorcery" : "storm_sorcery";
     const activePriName = typeof MASTERY_DEFS !== "undefined" && MASTERY_DEFS[activePri] ? MASTERY_DEFS[activePri].name : activePri;
@@ -29962,7 +30090,7 @@ html[data-ui-font-scale=standard] {
   }
   function getMobilityProfile(heroStats) {
     const st = heroStats || getHeroAggregatedStats();
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const pri = sl ? sl.primaryMastery : "storm_sorcery";
     const innateTele = pri === "storm_sorcery" || pri === "horadric_arcanist";
     const enigmaTele = (st.teleport_oskill || 0) > 0;
@@ -30112,7 +30240,7 @@ html[data-ui-font-scale=standard] {
     renderAll();
   }
   function getActiveDoctrineCode2(slOpt = null) {
-    const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null);
+    const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null);
     if (sl && sl.charBuild && sl.charBuild.doctrine === "B") return "B";
     return "A";
   }
@@ -30159,7 +30287,7 @@ html[data-ui-font-scale=standard] {
     return null;
   }
   function getActiveDamageProfile2() {
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const pri = sl ? sl.primaryMastery : "storm_sorcery";
     const doc = getActiveDoctrineCode2(sl);
     const convElem = getEquippedConversionElem();
@@ -30192,7 +30320,7 @@ html[data-ui-font-scale=standard] {
   }
   function getEffectiveHeroSkillBonus(heroStats, slOpt = null) {
     if (!heroStats) return 0;
-    const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null);
+    const sl = slOpt || (typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null);
     const pri = sl ? sl.primaryMastery : "storm_sorcery";
     const sec = sl ? sl.secondaryMastery : "horadric_arcanist";
     const rawSorcSk = heroStats.sorceress_skills || 0;
@@ -30218,8 +30346,8 @@ html[data-ui-font-scale=standard] {
       all_resistances: 0,
       enhanced_defense_pct: 0,
       flat_defense: 0,
-      magic_find: 50 + getGrailBonuses2().bonusMf,
-      keystone_synergy_pct: getGrailBonuses2().grailSynergyPct || 0,
+      magic_find: 50 + getGrailBonuses().bonusMf,
+      keystone_synergy_pct: getGrailBonuses().grailSynergyPct || 0,
       damage_reduced_pct: 0,
       enemy_light_res_pierce: 0,
       max_life: 0,
@@ -30895,7 +31023,7 @@ html[data-ui-font-scale=standard] {
     spawnWaveForCurrentNode();
   }
   function getPrimaryUtilitySkillRanks(heroStats) {
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const b = Boolean(BuildSynergyCore) && sl ? BuildSynergyCore.ensureBuild(sl) : null;
     const rawR0 = b ? b.priSkills?.[0] || 0 : 0;
     const rawR1 = b ? b.priSkills?.[1] || 0 : 0;
@@ -30970,7 +31098,7 @@ html[data-ui-font-scale=standard] {
       baseRes = 95;
       sunderApplied = true;
     }
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     const heroConvLvl = heroStats && heroStats.conviction_aura_lvl > 0 ? heroStats.conviction_aura_lvl : 0;
     const mercConvLvl = mercStats && mercStats.conviction_aura_lvl > 0 && Game.combat.merc.hp > 0 ? mercStats.conviction_aura_lvl : 0;
     const golemConvLvl = sl && sl.ironGolem && (sl.ironGolem.convictionLvl || 0) > 0 ? sl.ironGolem.convictionLvl : 0;
@@ -31081,7 +31209,7 @@ html[data-ui-font-scale=standard] {
   }
   function getDynamicGambitLabel(g2) {
     if (!g2) return "";
-    const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
     if (g2.kind === "self_heal") return `${sl ? sl.heroName : "\u5148\u9A71"}\u6FD2\u5371\u79D2\u559D\u8170\u5E26\u5927\u7D2B/\u8D85\u7EA2\u836F\u6C34`;
     if (g2.kind === "merc_heal") return `${getActiveMercSpec().shortTab}\u6B8B\u8840\u81EA\u52A8\u5582\u836F (Shift+\u836F\u6C34)`;
     const kit = getActiveMasteryKit();
@@ -31153,6 +31281,68 @@ html[data-ui-font-scale=standard] {
     }
     return frames;
   }
+  function validateHeroSkillCastEligibility(skillKind, aliveEnemiesArg, heroStatsArg, mercStatsArg) {
+    const c = Game.combat;
+    if (!c || !c.hero) return { ok: false, reason: "\u672A\u5728\u6218\u6597\u4E2D", shortPop: "\u672A\u5728\u6218\u6597!" };
+    const mKey = getActiveMasteryKey2();
+    const kit = getActiveMasteryKit();
+    const sk = kit?.skills?.[skillKind];
+    if (!sk) return { ok: false, reason: "\u65E0\u6548\u6280\u80FD", shortPop: "\u65E0\u6548\u6280\u80FD!" };
+    const heroStats = heroStatsArg || getHeroAggregatedStats();
+    const mercStats = mercStatsArg || getMercAggregatedStats();
+    const cr = typeof ChronicleRuntime !== "undefined" ? ChronicleRuntime : null;
+    const hasBloodMagic = Boolean(heroStats && (heroStats.ks_blood_magic || 0) > 0);
+    if (!hasBloodMagic && (c.hero.mana || 0) < (sk.mana || 0)) {
+      return { ok: false, reason: "\u6CD5\u529B\u4E0D\u8DB3", shortPop: "\u6CD5\u529B\u4E0D\u8DB3!" };
+    }
+    const alive = Array.isArray(aliveEnemiesArg) ? aliveEnemiesArg : Array.isArray(c.enemies) ? c.enemies.filter((e) => e && e.hp > 0) : [];
+    const primary = alive[0] || null;
+    const presetMode = getActiveGambitPresetId();
+    const gStaticRule = Array.isArray(Game.gambits) ? Game.gambits.find((x) => x && x.kind === "static_field") : null;
+    const effStaticTh = getGambitThresholdMeta(gStaticRule || { kind: "static_field" }, mKey, kit.doctrine, presetMode).effectiveVal;
+    if (skillKind === "curse_lr") {
+      const heroCursedNow = Boolean(
+        c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0) || typeof Stage7Runtime !== "undefined" && (Stage7Runtime.heroAmplifyTicks || 0) > 0
+      );
+      if (mKey === "shadow_assassin" && kit.doctrine !== "B" && (c.sentryDeployCd || 0) > 0 && !heroCursedNow && (c.shadowFadeTicks || 0) > 30) {
+        return { ok: false, reason: "\u54E8\u536B\u5E03\u8BBE\u51B7\u5374\u4E2D", shortPop: "\u5E03\u5854\u51B7\u5374\u4E2D!" };
+      }
+    } else if (skillKind === "static_field") {
+      if (mKey === "storm_sorcery") {
+        if ((c.staticFieldCd || 0) > 0) return { ok: false, reason: "\u9759\u7535\u7ACB\u573A\u51B7\u5374\u4E2D", shortPop: "\u9759\u7535\u51B7\u5374\u4E2D!" };
+      } else if (mKey === "necrotic_artifice") {
+        if ((c.necroMiasmaCd || 0) > 0) return { ok: false, reason: "\u5267\u6BD2\u7634\u6C14\u51B7\u5374\u4E2D", shortPop: "\u7634\u6C14\u51B7\u5374\u4E2D!" };
+      } else if (mKey === "horadric_arcanist") {
+        if ((c.arcanistVentCd || 0) > 0) return { ok: false, reason: "\u79D8\u672F\u6CC4\u538B\u51B7\u5374\u4E2D", shortPop: "\u6CC4\u538B\u51B7\u5374\u4E2D!" };
+        const minManualHeat = kit.doctrine === "B" ? Math.min(65, effStaticTh || 65) : Math.min(58, effStaticTh || 58);
+        if ((cr?.arcaneHeat || 0) < minManualHeat) return { ok: false, reason: "\u5965\u672F\u7089\u6E29\u4E0D\u8DB3", shortPop: "\u7089\u6E29\u4E0D\u8DB3!" };
+      } else if (mKey === "zealot_penitent") {
+        const resInfo = primary ? calcEnemyEffectiveLightRes(primary, heroStats, mercStats) : { immune: false };
+        const minRage = resInfo.immune ? 28 : Math.min(55, Math.max(28, effStaticTh || 55));
+        if ((c.penitentRage || 0) < minRage) return { ok: false, reason: "\u72C2\u6012\u503C\u4E0D\u8DB3", shortPop: "\u6012\u6C14\u4E0D\u8DB3!" };
+      } else if (mKey === "holy_crusader") {
+        if ((c.consecrationCd || 0) > 0) return { ok: false, reason: "\u5949\u732E\u5723\u5730\u51B7\u5374\u4E2D", shortPop: "\u5949\u732E\u51B7\u5374\u4E2D!" };
+      } else if (mKey === "shadow_assassin") {
+        const reqChg = Math.max(1, Math.min(3, effStaticTh || (presetMode === "speed" ? 2 : 3)));
+        if (kit.doctrine === "B") {
+          if ((cr?.martialCharges || 0) < reqChg) return { ok: false, reason: "\u6B66\u5B66\u805A\u6C14\u7403\u4E0D\u8DB3", shortPop: "\u805A\u6C14\u7403\u4E0D\u8DB3!" };
+        } else {
+          if ((cr?.activeSentries || 0) < 1 || (cr?.trapOverloadCharges || 0) < reqChg) {
+            return { ok: false, reason: "\u54E8\u536B\u6216\u8D85\u8F7D\u5C42\u6570\u4E0D\u8DB3", shortPop: "\u8D85\u8F7D\u5C42\u4E0D\u8DB3!" };
+          }
+        }
+      } else if (mKey === "valkyrie_ranger") {
+        if ((c.arrowRainCd || 0) > 0) return { ok: false, reason: "\u7BAD\u96E8\u7535\u7F51\u51B7\u5374\u4E2D", shortPop: "\u7BAD\u96E8\u51B7\u5374\u4E2D!" };
+      } else if (mKey === "primal_druid") {
+        if ((c.packStampedeCd || 0) > 0) return { ok: false, reason: "\u4E07\u517D\u7EDF\u5E05\u51B7\u5374\u4E2D", shortPop: "\u7EDF\u5E05\u51B7\u5374\u4E2D!" };
+      }
+    } else if (skillKind === "light_bolt") {
+      if (kit.isDualAoeRoute && sk.isTacticalAoe && (c.dualAoeTacticalCd || 0) > 0) {
+        return { ok: false, reason: "\u6218\u672F\u8303\u56F4\u6280\u51B7\u5374\u4E2D", shortPop: "\u6280\u80FD\u51B7\u5374\u4E2D!" };
+      }
+    }
+    return { ok: true, sk };
+  }
   function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     const primary = aliveEnemies[0];
     const resInfo = calcEnemyEffectiveLightRes(primary, heroStats, mercStats);
@@ -31165,12 +31355,14 @@ html[data-ui-font-scale=standard] {
     if (c && c.queuedManualSkill) {
       const manualKind = c.queuedManualSkill;
       c.queuedManualSkill = null;
-      const mSk = kit.skills && kit.skills[manualKind];
-      if (mSk) {
-        if (canPayMana(mSk.mana)) {
-          return { kind: manualKind, name: mSk.name, mana: mSk.mana, isManualCast: true };
+      const sinceLastManualCast = (c.tick || 0) - (c.lastManualCastTick ?? -99);
+      if (sinceLastManualCast >= 8) {
+        const elig = validateHeroSkillCastEligibility(manualKind, aliveEnemies, heroStats, mercStats);
+        if (elig.ok && elig.sk) {
+          c.lastManualCastTick = c.tick || 0;
+          return { kind: manualKind, name: elig.sk.name, mana: elig.sk.mana, isManualCast: true };
         } else if (typeof StageBridge !== "undefined") {
-          StageBridge.pops.push({ text: "\u6CD5\u529B\u4E0D\u8DB3!", x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: "#60a5fa", ttl: 18 });
+          StageBridge.pops.push({ text: elig.shortPop || "\u672A\u6EE1\u8DB3\u6761\u4EF6!", x: StageBridge.liveHeroPos?.x || 2.2, lane: 1, color: "#60a5fa", ttl: 18 });
         }
       }
     }
@@ -31187,46 +31379,52 @@ html[data-ui-font-scale=standard] {
         c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0) || typeof Stage7Runtime !== "undefined" && (Stage7Runtime.heroAmplifyTicks || 0) > 0
       );
       if (g2.kind === "curse_lr") {
-        const urgentAssassinCleanse = mKey === "shadow_assassin" && heroCursedNow && sinceLastSetup >= 75;
-        const skipMinorBuffInSpeed = !urgentAssassinCleanse && presetMode === "speed" && !isBossOrUber && !resInfo.immune && !(mKey === "shadow_assassin" && kit.doctrine !== "B" && (cr?.activeSentries || 0) < 2);
+        const urgentCleanse = heroCursedNow && sinceLastSetup >= 75 && (mKey === "shadow_assassin" || mKey === "zealot_penitent" || mKey === "primal_druid" && kit.doctrine === "B");
+        const brokenShieldFloor = presetMode === "survival" ? Math.round((c.hero.maxHp || 400) * 0.08) : 0;
+        const hadPriorSetupCast = typeof c.lastCurseLrTick === "number" && c.lastCurseLrTick >= 0 && (c.tick || 0) >= c.lastCurseLrTick && (c.tick || 0) - c.lastCurseLrTick >= 100;
+        const shieldDepletedRefresh = hadPriorSetupCast && (c.hero.absorbShield || 0) <= brokenShieldFloor && (mKey === "primal_druid" || mKey === "storm_sorcery" || mKey === "horadric_arcanist" || mKey === "zealot_penitent" || mKey === "shadow_assassin");
+        const needTrapSentryOrFadeInSpeed = mKey === "shadow_assassin" && kit.doctrine !== "B" && ((cr?.activeSentries || 0) < 2 || (c.shadowFadeTicks || 0) <= 0 && (c.sentryDeployCd || 0) <= 0 || (cr?.activeSentries || 0) < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3));
+        const skipMinorBuffInSpeed = !urgentCleanse && !needTrapSentryOrFadeInSpeed && presetMode === "speed" && !isToughWave && !resInfo.immune;
         if (skipMinorBuffInSpeed) continue;
         let shouldTrigger0 = false;
         if (mKey === "storm_sorcery") {
-          shouldTrigger0 = (c.stormShieldTicks || 0) <= refreshPad;
+          shouldTrigger0 = (c.stormShieldTicks || 0) <= refreshPad || shieldDepletedRefresh;
         } else if (mKey === "necrotic_artifice") {
           shouldTrigger0 = primary.lowerResistTicks <= refreshPad && (presetMode === "survival" || isToughWave || resInfo.immune || resInfo.res >= 40);
         } else if (mKey === "horadric_arcanist") {
-          shouldTrigger0 = kit.doctrine === "B" ? (c.gravityWardTicks || 0) <= refreshPad || presetMode === "survival" && (c.hero.absorbShield || 0) <= 50 && (c.gravityWardTicks || 0) <= 90 : (c.timeDilationTicks || 0) <= refreshPad;
+          shouldTrigger0 = kit.doctrine === "B" ? (c.gravityWardTicks || 0) <= refreshPad || shieldDepletedRefresh : (c.timeDilationTicks || 0) <= refreshPad || shieldDepletedRefresh;
         } else if (mKey === "zealot_penitent") {
-          shouldTrigger0 = (c.battleCryBuffTicks || 0) <= refreshPad;
+          shouldTrigger0 = (c.battleCryBuffTicks || 0) <= refreshPad || urgentCleanse || shieldDepletedRefresh;
         } else if (mKey === "holy_crusader") {
           shouldTrigger0 = (c.holyShieldBuffTicks || 0) <= refreshPad;
         } else if (mKey === "shadow_assassin") {
           if (kit.doctrine === "B") {
-            shouldTrigger0 = (c.shadowFadeTicks || 0) <= refreshPad || heroCursedNow && sinceLastSetup >= 75;
+            shouldTrigger0 = (c.shadowFadeTicks || 0) <= refreshPad || urgentCleanse || shieldDepletedRefresh;
           } else {
             const curSentries = cr ? cr.activeSentries || 0 : 0;
-            shouldTrigger0 = curSentries < 2 || heroCursedNow && sinceLastSetup >= 75 || curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3);
+            const fadeExpired = (c.shadowFadeTicks || 0) <= refreshPad && (c.sentryDeployCd || 0) <= 0;
+            shouldTrigger0 = curSentries < 2 || urgentCleanse || fadeExpired || shieldDepletedRefresh && (c.sentryDeployCd || 0) <= 0 || curSentries < 5 && (c.sentryDeployCd || 0) <= 0 && (isToughWave || aliveEnemies.length >= 3);
           }
         } else if (mKey === "valkyrie_ranger") {
           shouldTrigger0 = (primary.huntersMarkTicks || 0) <= refreshPad && (presetMode === "survival" || isToughWave || resInfo.immune || resInfo.res >= 45);
         } else if (mKey === "primal_druid") {
-          shouldTrigger0 = kit.doctrine === "B" ? (c.feralRageTicks || 0) <= refreshPad : (c.hurricaneArmorTicks || 0) <= refreshPad;
+          shouldTrigger0 = kit.doctrine === "B" ? (c.feralRageTicks || 0) <= refreshPad || urgentCleanse || shieldDepletedRefresh : (c.hurricaneArmorTicks || 0) <= refreshPad || shieldDepletedRefresh;
         }
         if (shouldTrigger0) return { kind: "curse_lr", name: sk.name, mana: sk.mana };
       } else if (g2.kind === "static_field") {
         let shouldTrigger1 = false;
+        const effStaticTh = getGambitThresholdMeta(g2, mKey, kit.doctrine, presetMode).effectiveVal;
         if (mKey === "storm_sorcery") {
           const utilRanksNow = getPrimaryUtilitySkillRanks(heroStats);
           const effStaticFloor = primary.isUber ? Math.max(0.65, utilRanksNow.staticFloorRatio) : utilRanksNow.staticFloorRatio;
           const hpRatio = primary.hp / Math.max(1, primary.maxHp);
           const usedStatic = primary._staticCastCount || 0;
           const lightCheck = calcEnemyEffectiveLightRes(primary, heroStats, mercStats, "light");
-          if (!lightCheck.immune && (c.staticFieldCd || 0) <= 0 && hpRatio > effStaticFloor + 0.14 && hpRatio * 100 > Math.max(50, g2.threshold)) {
+          if (!lightCheck.immune && (c.staticFieldCd || 0) <= 0 && hpRatio > effStaticFloor + 0.08 && hpRatio * 100 >= effStaticTh) {
             if (kit.doctrine === "B") {
-              shouldTrigger1 = isBossOrUber && usedStatic < 1 && hpRatio >= 0.78;
+              shouldTrigger1 = isBossOrUber && usedStatic < 1;
             } else {
-              shouldTrigger1 = isBossOrUber && usedStatic < 2 || primary.isElite && usedStatic < 1 && hpRatio >= 0.78;
+              shouldTrigger1 = isBossOrUber && usedStatic < 2 || primary.isElite && usedStatic < 1;
             }
           }
         } else if (mKey === "necrotic_artifice") {
@@ -31234,22 +31432,29 @@ html[data-ui-font-scale=standard] {
           const needBoneArmor = presetMode === "survival" && (c.hero.absorbShield || 0) <= 35 && (c.necroMiasmaCd || 0) <= 0;
           shouldTrigger1 = needPoison && (c.necroMiasmaCd || 0) <= 0 || needBoneArmor;
         } else if (mKey === "horadric_arcanist") {
-          const heatGate = presetMode === "speed" ? 74 : 80;
-          shouldTrigger1 = Boolean(cr && (c.arcanistVentCd || 0) <= 0 && (kit.doctrine === "B" ? (cr.arcaneHeat || 0) >= heatGate : (cr.arcaneHeat || 0) >= heatGate + 2));
+          shouldTrigger1 = Boolean(cr && (c.arcanistVentCd || 0) <= 0 && (cr.arcaneHeat || 0) >= effStaticTh);
         } else if (mKey === "zealot_penitent") {
           const rage = c.penitentRage || 0;
-          const rageGate = presetMode === "speed" ? 44 : 55;
-          const crowdHoldAoe = aliveEnemies.length >= 3 && !isToughWave && !resInfo.immune && rage < 88;
-          shouldTrigger1 = !crowdHoldAoe && (rage >= rageGate || resInfo.immune && rage >= 28);
+          const crowdHoldAoe = aliveEnemies.length >= 3 && !isToughWave && !resInfo.immune && rage < Math.max(88, effStaticTh);
+          shouldTrigger1 = !crowdHoldAoe && (rage >= effStaticTh || resInfo.immune && rage >= 28);
         } else if (mKey === "holy_crusader") {
-          const healLine = presetMode === "survival" ? 0.88 : 0.76;
-          const allyHurt = c.hero.hp < c.hero.maxHp * healLine || c.merc.hp > 0 && c.merc.hp < c.merc.maxHp * healLine;
+          const healLine = effStaticTh / 100;
+          const allyHurt = c.hero.hp <= c.hero.maxHp * healLine || c.merc.hp > 0 && c.merc.hp <= c.merc.maxHp * healLine;
           if ((c.consecrationCd || 0) <= 0 && (heroCursedNow || sinceLastSetup >= 12)) {
             shouldTrigger1 = heroCursedNow || allyHurt || (c.consecrationTicks || 0) <= refreshPad && (isToughWave || aliveEnemies.length >= 3);
           }
         } else if (mKey === "shadow_assassin") {
-          const reqChg = presetMode === "speed" ? 2 : 3;
-          shouldTrigger1 = cr ? kit.doctrine === "B" ? (cr.martialCharges || 0) >= reqChg : (cr.trapOverloadCharges || 0) >= reqChg && (cr.activeSentries || 0) >= 2 : false;
+          const reqChg = effStaticTh;
+          if (cr) {
+            if (kit.doctrine === "B") {
+              shouldTrigger1 = (cr.martialCharges || 0) >= reqChg;
+            } else if ((cr.trapOverloadCharges || 0) >= reqChg && (cr.activeSentries || 0) >= 2) {
+              const hasVulnerableBlastTarget = aliveEnemies.some(
+                (em) => !calcEnemyEffectiveLightRes(em, heroStats, mercStats, "fire").immune || !calcEnemyEffectiveLightRes(em, heroStats, mercStats).immune
+              );
+              shouldTrigger1 = hasVulnerableBlastTarget || Boolean(cr.getActiveSlot?.()?.secondaryMastery);
+            }
+          }
         } else if (mKey === "valkyrie_ranger") {
           shouldTrigger1 = (c.arrowRainTicks || 0) <= 0 && (c.arrowRainCd || 0) <= 0 && sinceLastSetup >= 12 && (isToughWave || aliveEnemies.length >= 3);
         } else if (mKey === "primal_druid") {
@@ -31267,6 +31472,10 @@ html[data-ui-font-scale=standard] {
             return { kind: "chain_light", name: sk.name, mana: sk.mana, isBasicFallback: false };
           }
         } else {
+          const loneBossPreferSingle = aliveEnemies.length === 1 && isBossOrUber && (g2.threshold || 1) <= 1 && Game.gambits.some((x) => x.kind === "light_bolt" && x.enabled) && Boolean(kit.skills.light_bolt && canPayMana(kit.skills.light_bolt.mana));
+          if (loneBossPreferSingle) {
+            continue;
+          }
           const necroHasCorpse = mKey === "necrotic_artifice" && cr && (cr.corpsesOnStage || 0) >= 1;
           if ((aliveEnemies.length >= g2.threshold || necroHasCorpse) && canPayMana(sk.mana)) {
             return { kind: "chain_light", name: sk.name, mana: sk.mana, isBasicFallback: false };
@@ -31274,8 +31483,9 @@ html[data-ui-font-scale=standard] {
         }
       } else if (g2.kind === "light_bolt") {
         if (kit.isDualAoeRoute && sk.isTacticalAoe && (c.dualAoeTacticalCd || 0) > 0) {
+          const mainAoeGambitOn = Game.gambits.some((x) => x.kind === "chain_light" && x.enabled);
           const mainAoe = kit.skills.chain_light;
-          if (mainAoe && canPayMana(mainAoe.mana)) {
+          if (mainAoeGambitOn && mainAoe && canPayMana(mainAoe.mana)) {
             return { kind: "chain_light", name: mainAoe.name, mana: mainAoe.mana, isBasicFallback: false };
           }
           continue;
@@ -31573,7 +31783,7 @@ html[data-ui-font-scale=standard] {
       sockets: rareSoc,
       socketedRunes: [],
       affixIds: chosenAffixes.map((a) => a.id),
-      forgingPotential: randInt(26, 42) + getGrailBonuses2().bonusFp,
+      forgingPotential: randInt(26, 42) + getGrailBonuses().bonusFp,
       corrupted: false,
       corruptionTag: "",
       modifiers: mods
@@ -31776,7 +31986,7 @@ html[data-ui-font-scale=standard] {
     }
     return item;
   }
-  function getUsedSocketCount3(item) {
+  function getUsedSocketCount2(item) {
     if (!item) return 0;
     return (item.socketedRunes ? item.socketedRunes.length : 0) + (item.socketedJewels ? item.socketedJewels.length : 0);
   }
@@ -31791,7 +32001,7 @@ html[data-ui-font-scale=standard] {
       return false;
     }
     if (!Array.isArray(host.socketedJewels)) host.socketedJewels = [];
-    const usedSoc = getUsedSocketCount3(host);
+    const usedSoc = getUsedSocketCount2(host);
     if (host.sockets <= 0 || usedSoc >= host.sockets) {
       if (!silent) showToast("\u8BE5\u88C5\u5907\u5DF2\u65E0\u7A7A\u95F2\u63D2\u69FD\uFF08\u53EF\u7528 15# Hel \u6D17\u5B54\uFF09", "error");
       return false;
@@ -31830,7 +32040,7 @@ html[data-ui-font-scale=standard] {
         if (matchedRw) {
           host.activeRunewordId = matchedRw.id;
           host.locked = true;
-          const grailFloor = typeof getGrailBonuses2 === "function" ? getGrailBonuses2().rwRollFloorRatio || 0 : 0;
+          const grailFloor = typeof getGrailBonuses === "function" ? getGrailBonuses().rwRollFloorRatio || 0 : 0;
           let varCnt = 0;
           let varRatioSum = 0;
           let allVarsMaxed = true;
@@ -31891,7 +32101,7 @@ html[data-ui-font-scale=standard] {
       return false;
     }
     if (!Array.isArray(host.socketedJewels)) host.socketedJewels = [];
-    if (host.sockets <= 0 || getUsedSocketCount3(host) >= host.sockets) {
+    if (host.sockets <= 0 || getUsedSocketCount2(host) >= host.sockets) {
       if (!silent) showToast("\u8BE5\u88C5\u5907\u5DF2\u65E0\u7A7A\u95F2\u63D2\u69FD\uFF08\u53EF\u7528 15# Hel \u6D17\u5B54\uFF09", "error");
       return false;
     }
@@ -32062,8 +32272,8 @@ html[data-ui-font-scale=standard] {
     renderAll();
   }
   function carveKeystoneJewelWithShard() {
-    const activeSlKs = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
-    if (activeSlKs && (activeSlKs.level || 1) < 60 && activeSlKs.difficulty === "normal") {
+    const activeSlKs = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
+    if (activeSlKs && ((activeSlKs.level || 1) < 60 || activeSlKs.difficulty === "normal")) {
       showToast("\u4E16\u754C\u77F3\u57FA\u77F3\u51DD\u7EC3\u9700\u89D2\u8272\u8FBE\u5230\u5669\u68A6\u540E\u671F/\u5730\u72F1\uFF08Lv.60+\uFF09\u65B9\u53EF\u9A7E\u9A6D\uFF01", "warn");
       return;
     }
@@ -32230,7 +32440,7 @@ html[data-ui-font-scale=standard] {
       return;
     }
     if (!Array.isArray(host.socketedJewels)) host.socketedJewels = [];
-    if (getUsedSocketCount3(host) === 0) {
+    if (getUsedSocketCount2(host) === 0) {
       showToast("\u8BE5\u88C5\u5907\u5B54\u5185\u6CA1\u6709\u9576\u5D4C\u7269", "warn");
       return;
     }
@@ -32988,7 +33198,7 @@ html[data-ui-font-scale=standard] {
       groups.set(famKey, arr);
     }
     const scoreCopy = (it) => {
-      const usedSoc = getUsedSocketCount3(it);
+      const usedSoc = getUsedSocketCount2(it);
       const modSum = (it.modifiers || []).reduce((s, m) => s + (Number(m?.value) || 0), 0);
       return (it.isLegendaryFused ? 5e5 : 0) + (it.corrupted ? 4e4 : 0) + (it.legendaryPotential || 0) * 15e3 + (it.isPerfectRoll ? 6e3 : 0) + (it.sockets || 0) * 900 + usedSoc * 1500 + (it.ethereal && !it.ethBroken ? 800 : 0) + (it.upgradeTierCount || 0) * 1200 + modSum * 12 + (it.ilvl || 1);
     };
@@ -32997,7 +33207,7 @@ html[data-ui-font-scale=standard] {
       if (arr.length < 2) continue;
       const ranked = [...arr].sort((a, b) => scoreCopy(b) - scoreCopy(a));
       ranked.forEach((it, idx) => {
-        const hasSocketedValuables = getUsedSocketCount3(it) > 0;
+        const hasSocketedValuables = getUsedSocketCount2(it) > 0;
         const canSalv = idx > 0 && !it.locked && !it._inLockbox && !it.isLegendaryFused && !hasSocketedValuables;
         out.set(it.uid, {
           familyKey: famKey,
@@ -33140,7 +33350,7 @@ html[data-ui-font-scale=standard] {
       ilvl: it.ilvl || 1,
       primaryMetric,
       etherealState: !it.ethereal ? "none" : it.ethBroken ? "broken" : "intact",
-      socketText: it.sockets > 0 ? `[${getUsedSocketCount3(it)}/${it.sockets}\u5B54]` : "",
+      socketText: it.sockets > 0 ? `[${getUsedSocketCount2(it)}/${it.sockets}\u5B54]` : "",
       topModLines: mods.slice(0, 5).map((m) => formatStatLine(m.stat, m.value, it)),
       extraModCount: Math.max(0, mods.length - 5)
     };
@@ -33462,6 +33672,9 @@ html[data-ui-font-scale=standard] {
       }
       const stepMs = 40 / Game.speedMult;
       if (deltaMs <= this.spiralCutoffMs) {
+        if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
+          ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now();
+        }
         this.recentJitters.push(Math.abs(deltaMs - stepMs));
         if (this.recentJitters.length > 30) this.recentJitters.shift();
       }
@@ -33624,7 +33837,7 @@ html[data-ui-font-scale=standard] {
       if (typeof ChronicleRuntime === "undefined" || !ChronicleRuntime.initialized) return null;
       ChronicleRuntime.captureLiveGameIntoActiveSlot();
       const isDryRun = Boolean(!isAutoBackgroundCatchup || forceHcStressTest);
-      const maxHrs = getGrailBonuses2().maxOfflineHrs || 12;
+      const maxHrs = getGrailBonuses().maxOfflineHrs || 12;
       let authorizedSec = Math.min(Math.max(0, Number(durationSec) || 0), maxHrs * 3600);
       if (!isDryRun) {
         authorizedSec = ChronicleRuntime.consumeUnclaimedOfflineSeconds(authorizedSec);
@@ -33675,7 +33888,7 @@ html[data-ui-font-scale=standard] {
           activeSec = Math.max(Math.min(cappedSec, 60), Math.round(cappedSec * safeFrac));
           if (activeSec < cappedSec) {
             const curDag = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n) => n.nodeId === sl.currentNodeId) || null : null;
-            const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true);
+            const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true, !isDryRun);
             const safeNodeObj = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n) => n.nodeId === safeNodeId) : null;
             const safeName = safeNodeObj ? safeNodeObj.name : "\u540C\u5E55\u5B89\u5168\u8425\u5730";
             hcBailoutMsg = `\u7B2C ${Math.max(1, Math.round(activeSec / 60))} \u5206\u949F\u906D\u9047\u3010\u4FE1\u5FF5+\u5C38\u7206\u3011\u9AD8\u5371\u7CBE\u82F1\u5C16\u523A\uFF08\u751F\u5B58\u5206 ${ev.survivalScore} < 0.78\uFF09\uFF0CGambit ${isDryRun ? "\u9884\u8BA1\u5C06" : "\u81EA\u52A8"}\u634F\u788E\u56DE\u57CE\u5377\u8F74\u9000\u56DE\u3010${safeName}\u3011\u5B89\u5168\u5F85\u547D\uFF080\u9635\u4EA1\uFF09\uFF01`;
@@ -42974,7 +43187,7 @@ html[data-ui-font-scale=standard] {
       <div class="min-w-0 flex-1">
         <div class="gothic-title text-sm font-bold ${qualityCssClass(item)}">${item.locked ? "\u{1F512} " : ""}${escapeHtml2(title)}</div>
         <div class="text-[11px] text-stone-400">${escapeHtml2(base.name)} \xB7 ${escapeHtml2(locText)}</div>
-        <div class="text-[10px] text-stone-500 mono-num">ilvl ${item.ilvl} \xB7 alvl ${item.alvl}${item.sockets > 0 ? ` \xB7 \u5B54\u4F4D ${getUsedSocketCount3(item)}/${item.sockets}` : ""}</div>
+        <div class="text-[10px] text-stone-500 mono-num">ilvl ${item.ilvl} \xB7 alvl ${item.alvl}${item.sockets > 0 ? ` \xB7 \u5B54\u4F4D ${getUsedSocketCount2(item)}/${item.sockets}` : ""}</div>
       </div>
     </div>
     <div class="space-y-0.5 text-[11px] mono-num my-1.5">
@@ -43561,7 +43774,7 @@ html[data-ui-font-scale=standard] {
       return `<div class="mt-2 p-2.5 bg-[#13110e] border border-[#3a3024] text-[11px] mono-num space-y-1.5 text-left">
       <div class="flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-stone-800/90">
         <span class="text-stone-400">\u21C4 ${titlePrefix}\uFF1A<strong class="${qualityCssClass(cur)}">${cur.displayName}</strong> <span class="text-[10px] text-stone-500">(iLvl ${cur.ilvl || 1})</span></span>
-        <span class="text-stone-400">${curMetric}${cur.sockets > 0 ? ` \xB7 [${getUsedSocketCount3(cur)}/${cur.sockets}\u5B54]` : ""}</span>
+        <span class="text-stone-400">${curMetric}${cur.sockets > 0 ? ` \xB7 [${getUsedSocketCount2(cur)}/${cur.sockets}\u5B54]` : ""}</span>
       </div>
       ${curTopMods ? `<div class="text-[10px] text-[#8ca6bf] leading-snug">\u5728\u7A7F\u8BCD\u7F00\uFF1A${curTopMods}</div>` : ""}
       <div class="pt-0.5">${this.buildSingleSlotDiffBlock(item, cur, slot, "\u6362\u88C5\u51C0\u53D8\u5316")}</div>
@@ -43642,9 +43855,9 @@ html[data-ui-font-scale=standard] {
       `);
       }
       if (item.sockets > 0 && !item.corrupted) {
-        const openSlots = item.sockets - getUsedSocketCount3(item);
+        const openSlots = item.sockets - getUsedSocketCount2(item);
         let rwQuickBtns = "";
-        if ((item.quality === "normal" || item.quality === "superior") && getUsedSocketCount3(item) === 0) {
+        if ((item.quality === "normal" || item.quality === "superior") && getUsedSocketCount2(item) === 0) {
           const matchingRws = RUNEWORDS.filter((rw) => rw.seq.length === item.sockets && matchesRunewordBase(rw, base));
           if (matchingRws.length > 0) {
             rwQuickBtns = matchingRws.map((rw) => {
@@ -43673,8 +43886,8 @@ html[data-ui-font-scale=standard] {
         forgeSections.push(`
         <div class="p-2 bg-[#161310] border border-[#332b22] space-y-1.5 text-left">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="text-[#c7b38e] font-semibold">\u539F\u5730\u7B26\u6587\u4E0E\u5B9D\u73E0\u9576\u5D4C\u53F0 (${getUsedSocketCount3(item)}/${item.sockets} \u5B54)</span>
-            ${getUsedSocketCount3(item) > 0 ? `<button type="button" data-inline-forge="hel_unsocket" class="ruin-btn px-2 py-0.5 text-[11px] text-[#d69e66]">15# Hel \u6D17\u7A7A\u63D2\u69FD</button>` : ""}
+            <span class="text-[#c7b38e] font-semibold">\u539F\u5730\u7B26\u6587\u4E0E\u5B9D\u73E0\u9576\u5D4C\u53F0 (${getUsedSocketCount2(item)}/${item.sockets} \u5B54)</span>
+            ${getUsedSocketCount2(item) > 0 ? `<button type="button" data-inline-forge="hel_unsocket" class="ruin-btn px-2 py-0.5 text-[11px] text-[#d69e66]">15# Hel \u6D17\u7A7A\u63D2\u69FD</button>` : ""}
           </div>
           ${rwQuickBtns ? `<div class="flex flex-wrap gap-1.5">${rwQuickBtns}</div>` : ""}
           ${manualRuneChips ? `<div class="flex flex-wrap gap-1 pt-0.5">${manualRuneChips}</div>` : ""}
@@ -43733,7 +43946,7 @@ html[data-ui-font-scale=standard] {
         return false;
       }
       const base = BASES[hostItem.baseId];
-      if (!base || hostItem.quality !== "normal" && hostItem.quality !== "superior" || hostItem.sockets !== rw.seq.length || getUsedSocketCount3(hostItem) !== 0 || !matchesRunewordBase(rw, base)) {
+      if (!base || hostItem.quality !== "normal" && hostItem.quality !== "superior" || hostItem.sockets !== rw.seq.length || getUsedSocketCount2(hostItem) !== 0 || !matchesRunewordBase(rw, base)) {
         showToastUi("\u5E95\u6750\u4E0D\u7B26\u5408\u7B26\u6587\u4E4B\u8BED\u56DB\u91CD\u94C1\u5F8B\uFF08\u9700\u672A\u9576\u5D4C\u7684\u767D/\u7070/\u8D85\u5F3A\u5E95\u6750\u4E14\u603B\u5B54\u6570\u7CBE\u786E\u5339\u914D\uFF09", "error");
         return false;
       }
@@ -44065,7 +44278,7 @@ html[data-ui-font-scale=standard] {
       const clearChk = document.querySelector("#chkClearStashIncludeLocked");
       const clearSummary = document.getElementById("clearStashSummaryBox");
       const isHighRelicForStashGuard = (it) => Boolean(
-        it && (it.locked || it.activeRunewordId || it.quality === "unique" || it.quality === "set" || it.quality === "crafted" || it.isLegendaryFused || getUsedSocketCount3(it) > 0)
+        it && (it.locked || it.activeRunewordId || it.quality === "unique" || it.quality === "set" || it.quality === "crafted" || it.isLegendaryFused || getUsedSocketCount2(it) > 0)
       );
       const updateClearStashPreview = () => {
         if (!clearSummary) return;
@@ -45893,7 +46106,7 @@ html[data-ui-font-scale=standard] {
         for (const rid of rw.seq) needMap[rid] = (needMap[rid] || 0) + 1;
         const allRunesOk = Object.entries(needMap).every(([rid, n]) => (Game.drawer.runes[rid] || 0) >= n);
         const readyBase = allOwnedBases.find(
-          (it) => (it.quality === "normal" || it.quality === "superior") && it.sockets === rw.seq.length && getUsedSocketCount3(it) === 0 && matchesRunewordBase(rw, BASES[it.baseId])
+          (it) => (it.quality === "normal" || it.quality === "superior") && it.sockets === rw.seq.length && getUsedSocketCount2(it) === 0 && matchesRunewordBase(rw, BASES[it.baseId])
         );
         const statusBadge = allRunesOk && readyBase ? `<button type="button" data-codex-autofill-item="${readyBase.uid}" class="px-2 py-0.5 bg-[#142919] border border-[#3ca35c] text-[#7bf0a0] font-bold mono-num text-[10px]">\u2605 \u7B26\u6587\u4E0E\u5E95\u6750\u9F50\u5907 \xB7 \u53BB\u9576\u5D4C</button>` : allRunesOk ? `<span class="px-2 py-0.5 bg-[#241d10] border border-[#7a5d29] text-[#e3c678] mono-num text-[10px]">\u7B26\u6587\u5DF2\u9F50 \xB7 \u5F85\u5BFB${rw.seq.length}\u5B54\u5E95\u6750</span>` : `<span class="px-2 py-0.5 bg-[#171412] border border-[#332b22] text-[#8e8270] mono-num text-[10px]">\u6536\u96C6\u7B26\u6587\u4E2D</span>`;
         const seqChips = rw.seq.map((rid, idx) => {
@@ -47046,7 +47259,7 @@ html[data-ui-font-scale=standard] {
             showToastUi("\u8BE5\u88C5\u5907\u5DF2\u5F00\u542F\u3010\u{1F512}\u5723\u7269\u9501\u3011\u9632\u8BEF\u62C6\u4FDD\u62A4\uFF01\u8BF7\u5148\u89E3\u9501\u540E\u518D\u5206\u89E3", "warn");
             return;
           }
-          const isHighValSalv = Boolean(item.activeRunewordId || item.quality === "unique" || item.quality === "set" || item.quality === "crafted" || item.isLegendaryFused || getUsedSocketCount(item) > 0);
+          const isHighValSalv = Boolean(item.activeRunewordId || item.quality === "unique" || item.quality === "set" || item.quality === "crafted" || item.isLegendaryFused || getUsedSocketCount2(item) > 0);
           const nowTsSalv = Date.now();
           if (isHighValSalv && (Game._armedSalvageUid !== item.uid || nowTsSalv - (Game._armedSalvageTs || 0) > 4500)) {
             Game._armedSalvageUid = item.uid;
@@ -47434,8 +47647,13 @@ html[data-ui-font-scale=standard] {
       } else if (e.target.classList.contains("gambit-th-input")) {
         const idx = Number(e.target.getAttribute("data-gambit-th"));
         if (Game.gambits[idx]) {
-          Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number(e.target.value) || 1));
-          if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          const thMeta = getGambitThresholdMeta(Game.gambits[idx]);
+          if (thMeta.editable) {
+            const parsed = Number(e.target.value);
+            Game.gambits[idx].threshold = Number.isFinite(parsed) ? Math.max(thMeta.min, Math.min(thMeta.max, Math.round(parsed))) : thMeta.defaultVal;
+            e.target.value = String(Game.gambits[idx].threshold);
+            if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          }
         }
       }
     });
@@ -47443,8 +47661,11 @@ html[data-ui-font-scale=standard] {
       if (e.target.classList.contains("gambit-th-input")) {
         const idx = Number(e.target.getAttribute("data-gambit-th"));
         const rawVal = Number(e.target.value);
-        if (Game.gambits[idx] && Number.isFinite(rawVal) && rawVal >= 1) {
-          Game.gambits[idx].threshold = Math.max(1, Math.min(95, rawVal));
+        if (Game.gambits[idx] && Number.isFinite(rawVal)) {
+          const thMeta = getGambitThresholdMeta(Game.gambits[idx]);
+          if (thMeta.editable && rawVal >= thMeta.min) {
+            Game.gambits[idx].threshold = Math.max(thMeta.min, Math.min(thMeta.max, Math.round(rawVal)));
+          }
         }
       }
     });
@@ -50537,7 +50758,7 @@ html[data-ui-font-scale=standard] {
         <div class="min-w-0 flex-1">
           <div class="text-[10px] text-stone-500 truncate">${label}</div>
           <div class="text-xs font-semibold truncate ${qualityCssClass(it)}">${it ? `${it.locked ? '<span class="text-[#e5c46b]" title="\u5DF2\u5F00\u542F\u5723\u7269\u9632\u8BEF\u64CD\u4F5C\u9501">\u{1F512} </span>' : ""}${it.displayName}` : emptySlotHint}</div>
-          ${it ? `<div class="text-[10px] text-stone-400 mono-num mt-0.5 truncate">${it.sockets > 0 ? `[${getUsedSocketCount3(it)}/${it.sockets}\u5B54] ` : ""}${it.legendaryPotential ? `\u2605${it.legendaryPotential}LP ` : ""}${it.corrupted ? '<span class="q-corrupt">[\u5DF2\u8150\u5316]</span>' : ""}</div>` : ""}
+          ${it ? `<div class="text-[10px] text-stone-400 mono-num mt-0.5 truncate">${it.sockets > 0 ? `[${getUsedSocketCount2(it)}/${it.sockets}\u5B54] ` : ""}${it.legendaryPotential ? `\u2605${it.legendaryPotential}LP ` : ""}${it.corrupted ? '<span class="q-corrupt">[\u5DF2\u8150\u5316]</span>' : ""}</div>` : ""}
         </div>
       </button>
     `;
@@ -50852,7 +51073,7 @@ html[data-ui-font-scale=standard] {
       if (viewMode === "gallery") {
         const title2 = it.identified ? it.displayName : `\u672A\u9274\u5B9A ${base.name}`;
         const chips = hl?.matched && hl.badges.length ? hl.badges.slice(0, 2) : summarizeTopAffixes(it, 2);
-        const usedS = getUsedSocketCount3(it);
+        const usedS = getUsedSocketCount2(it);
         const socDots = it.sockets > 0 ? Array.from({ length: Math.min(6, it.sockets) }).map((_, i) => i < usedS ? "\u25CF" : "\u25CB").join("") : "";
         return `
         <div data-select-uid="${it.uid}" class="item-select-btn cursor-pointer relative p-2 rounded-lg border transition flex flex-col items-center text-center justify-between gap-1 ${auraBorderForQuality(it, sel)}">
@@ -50909,7 +51130,7 @@ html[data-ui-font-scale=standard] {
       })()}
             ${it._inLockbox && Game.inventoryTab === "bag" ? '<span class="text-yellow-300 font-semibold">[\u2605\u4FDD\u9669\u5323]</span>' : ""}
             ${it.ethereal ? it.ethBroken ? '<span class="text-red-400 font-bold">[\u65E0\u5F62\u7834\u635F]</span>' : `<span class="q-eth">[\u65E0\u5F62${isItemIndestructible(it) ? "\xB7\u4E0D\u706D" : ` ${it.ethDur ?? 36}/${it.ethMaxDur ?? 36}`}]</span>` : ""}
-            ${it.sockets > 0 ? `<span class="text-stone-300">[${getUsedSocketCount3(it)}/${it.sockets}\u5B54]</span>` : ""}
+            ${it.sockets > 0 ? `<span class="text-stone-300">[${getUsedSocketCount2(it)}/${it.sockets}\u5B54]</span>` : ""}
             ${it.legendaryPotential ? `<span class="q-fused font-bold">\u2605${it.legendaryPotential}LP</span>` : ""}
             ${it.forgingPotential !== void 0 && !it.corrupted ? `<span class="text-amber-300">FP ${it.forgingPotential}</span>` : ""}
             ${it.corrupted ? '<span class="q-corrupt font-bold">[\u5DF2\u8150\u5316]</span>' : ""}
@@ -51068,7 +51289,7 @@ html[data-ui-font-scale=standard] {
     const actions = [];
     actions.push(`<button type="button" data-act="toggle_item_lock" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold border ${item.locked ? "bg-[#2b2212] border-[#cbb474] text-[#f3dc99]" : "bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300"}" title="\u5F00\u542F\u540E\u514D\u75AB\u5355\u4EF6\u5206\u89E3\u3001\u6279\u91CF\u5206\u89E3\u3001\u74E6\u5C14\u8150\u5316\u7816\u5316\u3001LP\u796D\u54C1\u541E\u566C\u4E0E\u94C1\u9B54\u732E\u796D">${item.locked ? "\u{1F512} \u5DF2\u9501\u4FDD\u62A4 (\u70B9\u51FB\u89E3\u9501)" : "\u{1F513} \u9501\u5B9A\u4FDD\u62A4"}</button>`);
     if (!item.identified) {
-      const free = getGrailBonuses2().freeId;
+      const free = getGrailBonuses().freeId;
       actions.push(`<button type="button" data-act="identify" class="insp-act-btn px-3 py-1.5 rounded text-xs font-bold bg-indigo-900 hover:bg-indigo-800 text-indigo-100">${free ? "\u8FA8\u8BC6\u9274\u5B9A (\u5723\u676F\u7279\u6743\u514D\u8D39)" : "\u6D88\u8017\u8FA8\u8BC6\u5377\u8F74\u9274\u5B9A"}</button>`);
     } else {
       if (loc !== "equipped") {
@@ -51296,7 +51517,7 @@ html[data-ui-font-scale=standard] {
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div class="text-sm font-bold ${qualityCssClass(host)}">${host.displayName}</div>
-                  <div class="text-xs text-stone-400">\u6210\u8272: ${host.quality} \xB7 \u63D2\u69FD\u8FDB\u5EA6: ${getUsedSocketCount3(host)} / ${host.sockets}</div>
+                  <div class="text-xs text-stone-400">\u6210\u8272: ${host.quality} \xB7 \u63D2\u69FD\u8FDB\u5EA6: ${getUsedSocketCount2(host)} / ${host.sockets}</div>
                 </div>
                 <button type="button" id="btnHelUnsocket" class="px-3 py-1.5 rounded text-xs bg-red-950 hover:bg-red-900 border border-red-700/60 text-red-200">
                   \u6D88\u8017 15# Hel \u6D17\u7A7A\u63D2\u69FD (\u4F59 ${Game.drawer.runes.rune_15_hel || 0})
@@ -51530,6 +51751,7 @@ html[data-ui-font-scale=standard] {
     document.getElementById("gambitRulesList").innerHTML = Game.gambits.map((g2, idx) => {
       const gEmbIdx = g2.kind === "curse_lr" ? 0 : g2.kind === "static_field" ? 1 : g2.kind === "chain_light" ? gDocB ? 4 : 2 : g2.kind === "light_bolt" ? gDocB ? 5 : 3 : -1;
       const gEmbUri = gEmbIdx >= 0 && typeof RealStageBridge !== "undefined" ? RealStageBridge.getSkillEmblemUri(gMKey, gEmbIdx) : "";
+      const thMeta = getGambitThresholdMeta(g2, gMKey, gDocB ? "B" : "A", activePreset);
       return `
     <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2">
@@ -51539,10 +51761,10 @@ html[data-ui-font-scale=standard] {
         <span class="${g2.enabled ? "text-stone-200" : "text-stone-500 line-through"}">${getDynamicGambitLabel(g2)}</span>
       </div>
       <div class="flex items-center gap-2">
-        ${g2.threshold > 0 ? `
+        ${thMeta.editable ? `
           <label class="flex items-center gap-1 text-[11px] text-stone-400 mono-num">
-            <span>\u9608\u503C:</span>
-            <input type="number" data-gambit-th="${idx}" value="${g2.threshold}" min="1" max="95" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
+            <span>${thMeta.label}:</span>
+            <input type="number" data-gambit-th="${idx}" value="${thMeta.effectiveVal}" min="${thMeta.min}" max="${thMeta.max}" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
           </label>
         ` : ""}
         <button type="button" data-gambit-up="${idx}" ${idx === 0 ? "disabled" : ""} class="gambit-up-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">\u4E0A\u79FB</button>
@@ -51567,7 +51789,7 @@ html[data-ui-font-scale=standard] {
     }).join("");
   }
   function renderGrailView() {
-    const b = getGrailBonuses2();
+    const b = getGrailBonuses();
     const navPctEl = document.getElementById("navGrailPctBadge");
     if (navPctEl) navPctEl.textContent = `${b.completionPct}%`;
     if (Game.activeTab !== "grail") return;

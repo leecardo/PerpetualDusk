@@ -18,7 +18,7 @@ import { randInt, uid, calcAlvl, calcSorcFhrFrames, shuffleArrayUniform } from '
 import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer,
   syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getActiveMasteryKit, getActiveDamageProfile, getItemAllowedClasses, getGrailBonuses,
-  getHeroAggregatedStats, getEffectiveHeroSkillBonus, calcMasteryActionFrames, isItemIndestructible
+  getHeroAggregatedStats, getEffectiveHeroSkillBonus, calcMasteryActionFrames
 } from '../formulas/statsAndPierce';
 import { findItemAnywhere } from './craftingAndCube';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
@@ -736,8 +736,8 @@ export function carveRandomJewelWithDust() {
 }
 
 export function carveKeystoneJewelWithShard() {
-  const activeSlKs = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-  if (activeSlKs && (activeSlKs.level || 1) < 60 && activeSlKs.difficulty === 'normal') {
+  const activeSlKs = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
+  if (activeSlKs && ((activeSlKs.level || 1) < 60 || activeSlKs.difficulty === 'normal')) {
     showToast('世界石基石凝练需角色达到噩梦后期/地狱（Lv.60+）方可驾驭！', 'warn');
     return;
   }

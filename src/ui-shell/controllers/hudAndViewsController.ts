@@ -24,7 +24,7 @@ import {
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
   getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
-  getMercBuybackCost
+  getMercBuybackCost, getGambitThresholdMeta
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -1742,6 +1742,7 @@ export function renderGambitAndAtlasView() {
   document.getElementById('gambitRulesList').innerHTML = Game.gambits.map((g, idx) => {
     const gEmbIdx = g.kind === 'curse_lr' ? 0 : g.kind === 'static_field' ? 1 : g.kind === 'chain_light' ? (gDocB ? 4 : 2) : g.kind === 'light_bolt' ? (gDocB ? 5 : 3) : -1;
     const gEmbUri = (gEmbIdx >= 0 && typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(gMKey, gEmbIdx) : '';
+    const thMeta = getGambitThresholdMeta(g, gMKey, gDocB ? 'B' : 'A', activePreset);
     return `
     <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2">
@@ -1751,10 +1752,10 @@ export function renderGambitAndAtlasView() {
         <span class="${g.enabled ? 'text-stone-200' : 'text-stone-500 line-through'}">${getDynamicGambitLabel(g)}</span>
       </div>
       <div class="flex items-center gap-2">
-        ${g.threshold > 0 ? `
+        ${thMeta.editable ? `
           <label class="flex items-center gap-1 text-[11px] text-stone-400 mono-num">
-            <span>阈值:</span>
-            <input type="number" data-gambit-th="${idx}" value="${g.threshold}" min="1" max="95" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
+            <span>${thMeta.label}:</span>
+            <input type="number" data-gambit-th="${idx}" value="${thMeta.effectiveVal}" min="${thMeta.min}" max="${thMeta.max}" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
           </label>
         ` : ''}
         <button type="button" data-gambit-up="${idx}" ${idx === 0 ? 'disabled' : ''} class="gambit-up-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">上移</button>

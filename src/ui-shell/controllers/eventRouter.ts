@@ -20,7 +20,7 @@ import {
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
   Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
   buildDefaultGambitsForMastery, getEligibleEliteUpgradeBaseId,
-  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid, queueManualHeroSkill, triggerTacticalManeuver, applyGambitPresetMode
+  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid, queueManualHeroSkill, triggerTacticalManeuver, applyGambitPresetMode, getUsedSocketCount, getGambitThresholdMeta
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -1070,8 +1070,15 @@ export function bindAllEvents() {
     } else if ((e.target as HTMLElement).classList.contains('gambit-th-input')) {
       const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-th'));
       if (Game.gambits[idx]) {
-        Game.gambits[idx].threshold = Math.max(1, Math.min(95, Number((e.target as HTMLInputElement).value) || 1));
-        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        const thMeta = getGambitThresholdMeta(Game.gambits[idx]);
+        if (thMeta.editable) {
+          const parsed = Number((e.target as HTMLInputElement).value);
+          Game.gambits[idx].threshold = Number.isFinite(parsed)
+            ? Math.max(thMeta.min, Math.min(thMeta.max, Math.round(parsed)))
+            : thMeta.defaultVal;
+          (e.target as HTMLInputElement).value = String(Game.gambits[idx].threshold);
+          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        }
       }
     }
   });
@@ -1079,8 +1086,11 @@ export function bindAllEvents() {
     if ((e.target as HTMLElement).classList.contains('gambit-th-input')) {
       const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-th'));
       const rawVal = Number((e.target as HTMLInputElement).value);
-      if (Game.gambits[idx] && Number.isFinite(rawVal) && rawVal >= 1) {
-        Game.gambits[idx].threshold = Math.max(1, Math.min(95, rawVal));
+      if (Game.gambits[idx] && Number.isFinite(rawVal)) {
+        const thMeta = getGambitThresholdMeta(Game.gambits[idx]);
+        if (thMeta.editable && rawVal >= thMeta.min) {
+          Game.gambits[idx].threshold = Math.max(thMeta.min, Math.min(thMeta.max, Math.round(rawVal)));
+        }
       }
     }
   });

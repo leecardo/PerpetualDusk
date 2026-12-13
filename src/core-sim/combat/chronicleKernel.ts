@@ -23,7 +23,7 @@ import {
   getActiveDifficultySpec, ensureSlotQuestRewards, getHeroAggregatedStats,
   getMercAggregatedStats, getActiveMasteryKit, getMobilityProfile,
   consumeTeleportChargeIfNeeded, rechargeTeleportItemsAtCamp, calcEnemyEffectiveLightRes, calcSkillMitigatedDamage,
-  calcHeroLevelDamageScale, ensureValidMercStance, getActiveDoctrineCode, getEffectiveHeroSkillBonus
+  calcHeroLevelDamageScale, ensureValidMercStance, getActiveDoctrineCode, getEffectiveHeroSkillBonus, getGrailBonuses, getGambitThresholdMeta
 } from '../formulas/statsAndPierce';
 import {
   createItemFromUnique, createItemFromSet, createRareItem,
@@ -739,6 +739,19 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c._lastMercCurseApplyTick = -999;
       c._lastHeroFhrTick = -99;
       c._lastBlockNovaTick = -99;
+      c.lastManualCastTick = -999;
+      c.lastManualInterruptTick = -999;
+      c.lastCurseLrTick = -999;
+      c.queuedManualSkill = null;
+      c.dualAoeTacticalCd = 0;
+      c.dualAoeZoneTicks = 0;
+      c.staticFieldCd = 0;
+      c.necroMiasmaCd = 0;
+      c.arcanistVentCd = 0;
+      c.consecrationCd = 0;
+      c.arrowRainCd = 0;
+      c.packStampedeCd = 0;
+      c.sentryDeployCd = 0;
       c.innerSightTicks = 0;
       c.fadeBuffTicks = 0;
       c.battleCryTicks = 0;
@@ -753,8 +766,15 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
       c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
       c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
-      if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
+      if (typeof Stage7Runtime !== 'undefined') {
+        Stage7Runtime.heroAmplifyTicks = 0;
+        Stage7Runtime.arcaneWardTicks = 0;
+      }
       if (c.hero) {
+        c.hero.state = 'idle';
+        c.hero.fired = false;
+        c.hero.elapsed = 0;
+        c.hero.isBasicFallback = false;
         c.hero.absorbShield = 0;
         c.hero.boneArmor = 0;
         c.hero.fhrLeft = 0;
@@ -882,6 +902,25 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         const mIdx = sl.gambits.findIndex(x => x.kind === 'merc_heal');
         const leashRule = { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 优先【相位牵引(TP救随从)】断锁省药水', enabled: true, threshold: 52, kind: 'merc_leash', lastTick: -99 };
         sl.gambits.splice(mIdx >= 0 ? mIdx : 3, 0, leashRule);
+      }
+      if (sl.gambitPreset === 'speed') {
+        const lrIdx = sl.gambits.findIndex((x: any) => x && x.kind === 'curse_lr');
+        const clIdx = sl.gambits.findIndex((x: any) => x && x.kind === 'chain_light');
+        if (lrIdx > clIdx && clIdx >= 0 && (sl.gambits[clIdx].threshold || 1) <= 1) {
+          const [lrRule] = sl.gambits.splice(lrIdx, 1);
+          const sfIdxNow = sl.gambits.findIndex((x: any) => x && x.kind === 'static_field');
+          const clIdxNow = sl.gambits.findIndex((x: any) => x && x.kind === 'chain_light');
+          const insertAt = sfIdxNow >= 0 && clIdxNow >= 0 ? Math.min(sfIdxNow, clIdxNow) : Math.max(0, clIdxNow);
+          sl.gambits.splice(Math.max(0, insertAt), 0, lrRule);
+        }
+      }
+      const slotDocForGambit = getActiveDoctrineCode(sl);
+      const slotPresetForGambit = (sl.gambitPreset === 'speed' || sl.gambitPreset === 'survival') ? sl.gambitPreset : 'balanced';
+      for (const gr of sl.gambits) {
+        if (gr && gr.kind === 'static_field') {
+          const thMeta = getGambitThresholdMeta(gr, sl.primaryMastery, slotDocForGambit, slotPresetForGambit);
+          gr.threshold = thMeta.editable ? thMeta.effectiveVal : 0;
+        }
       }
     }
     Game.gambits = (sl.gambits || []).map((g: any) => ({ ...g, lastTick: -99 }));
@@ -1407,7 +1446,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       if (activeDocNow === 'B') {
         this.activeSentries = 0;
         this.trapOverloadCharges = 0;
-        if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+        const gambitFinisherOn = Array.isArray(Game.gambits) && Game.gambits.some((g: any) => g && g.kind === 'static_field' && g.enabled);
+        if (!gambitFinisherOn && Game.combat.hero.skillKind !== 'static_field' && Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
           if (this.martialCharges >= 3) {
             const preserveAutoPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
             const preservedAuto = preserveAutoPct > 0 && Math.random() * 100 < preserveAutoPct;
@@ -2632,7 +2672,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     renderAll();
   },
 
-  resolveSameActSafeRetreatNodeId(sl, curr, stepBackFromBoss = true) {
+  resolveSameActSafeRetreatNodeId(sl, curr, stepBackFromBoss = true, mutateUnlock = true) {
     if (!sl || sl.battleTrackMode === 'waypoint' || !Array.isArray(sl.dagNodes) || sl.dagNodes.length === 0) {
       return sl ? (sl.currentNodeId || 'd0_camp') : 'd0_camp';
     }
@@ -2640,11 +2680,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const curAct = curr.act || Math.min(5, Math.max(1, Math.ceil(curr.depth / 3)));
     const sameActWp = sl.dagNodes.find(n => (n.act || Math.ceil((n.depth || 1) / 3)) === curAct && n.type === 'waypoint');
     if (stepBackFromBoss && curr.type === 'boss' && sameActWp) {
-      sameActWp.cleared = true;
+      if (mutateUnlock) sameActWp.cleared = true;
       return sameActWp.nodeId;
     }
     if (sameActWp && (curr.depth >= sameActWp.depth || sameActWp.cleared)) {
-      sameActWp.cleared = true;
+      if (mutateUnlock) sameActWp.cleared = true;
       return sameActWp.nodeId;
     }
     return curr.nodeId;
@@ -3091,7 +3131,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       return false;
     }
     this.captureLiveGameIntoActiveSlot();
-    const uniqSuffix = `${Date.now().toString(36)}_${Math.floor(Math.random() * 1296).toString(36)}`;
+    this._slotSeq = (this._slotSeq || 0) + 1;
+    const uniqSuffix = `${Date.now().toString(36)}_${this._slotSeq.toString(36)}_${Math.floor(Math.random() * 1296).toString(36)}`;
     const slotId = `slot_${realm === 'hardcore' ? 'hc' : 'sc'}_${uniqSuffix}`;
     // v44 严格收束为两条建号路径：所有 Lv.1 开荒统一归入独立空箱 pioneer_s1，所有 Lv.88 终局速测归入 standard 沙盒域
     const normalizedMode = (startMode === 'lv88_endgame') ? 'lv88_endgame' : 'pure_zero_legacy_lv1';

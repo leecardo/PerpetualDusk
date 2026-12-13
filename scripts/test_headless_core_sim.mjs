@@ -1842,5 +1842,284 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
   }
 }
 
+
+// === v88 Regression Suite: Part A (A1..A5 Offline Accrual/Standby/HC DryRun/Keystone Gate/Non-Shrinking Shield) & Part B (B1..B8 Gambit/Martial/ManualCast/Ward/Thresholds) ===
+{
+  const origRng88 = Math.random;
+  const origDateNow88 = Date.now;
+  try {
+    // [A1] Fake clock +60,000ms background gap accrues 60s via getGrailBonuses() without ReferenceError
+    let fakeNowMs = 1800000000000;
+    Date.now = () => fakeNowMs;
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('离线账本校验号', 'softcore', 'storm_sorcery', 'holy_crusader', 'lv88_endgame');
+    CoreSim.Game.paused = false;
+    CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 0;
+    CoreSim.ChronicleRuntime.lastLiveHeartbeatAtMs = fakeNowMs;
+    fakeNowMs += 60000;
+    const accrued60 = CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(fakeNowMs);
+    assert.strictEqual(accrued60, 60, `[v88 A1] Advancing fake clock +60s accrued exactly 60s (${accrued60})`);
+    CoreSim.ChronicleRuntime.consumeUnclaimedOfflineSeconds();
+    assert.strictEqual(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0, '[v88 A1] Consuming unclaimed offline seconds resets ledger to 0');
+
+    // [A2] Online standby on cleared D15 Boss node for 250 ticks (10s at 40ms/tick) accrues ZERO offline seconds
+    const slA2 = CoreSim.ChronicleRuntime.getActiveSlot();
+    slA2.battleTrackMode = 'expedition';
+    const d15Boss = slA2.dagNodes.find(n => n.depth === 15) || slA2.dagNodes[slA2.dagNodes.length - 1];
+    d15Boss.type = 'boss';
+    d15Boss.cleared = true;
+    slA2.currentNodeId = d15Boss.nodeId;
+    CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+    CoreSim.AutoCruiseCore.cruiseMode = 'pause_on_choice';
+    CoreSim.AutoCruiseCore.autoPathfindEnabled = false;
+    CoreSim.Game.combat.enemies = [];
+    CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 0;
+    CoreSim.ChronicleRuntime.lastLiveHeartbeatAtMs = fakeNowMs;
+    for (let t = 0; t < 250; t++) {
+      fakeNowMs += 40;
+      CoreSim.stepSingleTick();
+    }
+    const standbyAccrued = CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(fakeNowMs);
+    assert.strictEqual(standbyAccrued, 0, `[v88 A2] 250 foreground standby ticks (10s) on cleared D15 boss accrued 0 offline seconds (got ${standbyAccrued})`);
+    CoreSim.AutoCruiseCore.autoPathfindEnabled = true;
+
+    // [A3] HC 12h sandbox dryRun stress test does NOT unlock/mutate live dagNodes waypoint cleared flag
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('专家沙盒纯度号', 'hardcore', 'storm_sorcery', 'necrotic_artifice', 'lv1_pioneer');
+    const hcSl88 = CoreSim.ChronicleRuntime.getActiveSlot();
+    const act1Boss = hcSl88.dagNodes.find(n => (n.act === 1 || n.depth === 3) && n.type === 'boss') || hcSl88.dagNodes.find(n => n.type === 'boss');
+    const act1Wp = hcSl88.dagNodes.find(n => (n.act || Math.ceil((n.depth || 1) / 3)) === (act1Boss.act || 1) && n.type === 'waypoint');
+    if (act1Boss && act1Wp) {
+      act1Wp.cleared = false;
+      hcSl88.currentNodeId = act1Boss.nodeId;
+      const origNodeBeforeDry = hcSl88.currentNodeId;
+      CoreSim.Stage8Runtime.executeParallelMonteCarlo(12 * 3600, true, true); // forceHcStressTest=true, dryRun=true
+      assert.strictEqual(act1Wp.cleared, false, '[v88 A3] HC dryRun stress test did NOT mutate sameActWp.cleared to true');
+      assert.strictEqual(hcSl88.currentNodeId, origNodeBeforeDry, '[v88 A3] HC dryRun stress test did NOT mutate sl.currentNodeId');
+    }
+
+    // [A4] Worldstone Keystone carving blocks Lv.36 Nightmare hero (< Lv.60) and allows Lv.60 Nightmare hero
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('噩梦雕琢门禁号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv1_pioneer');
+    const nmSl88 = CoreSim.ChronicleRuntime.getActiveSlot();
+    nmSl88.difficulty = 'nightmare';
+    nmSl88.level = 36;
+    CoreSim.Game.drawer.materials.arcane_dust = 100;
+    CoreSim.Game.drawer.materials.worldstone_shard = 3;
+    const jwlBefore36 = CoreSim.Game.drawer.customJewels.length;
+    CoreSim.carveKeystoneJewelWithShard();
+    assert.strictEqual(CoreSim.Game.drawer.materials.worldstone_shard, 3, '[v88 A4] Lv.36 Nightmare hero blocked from carving Worldstone Keystone jewel');
+    assert.strictEqual(CoreSim.Game.drawer.customJewels.length, jwlBefore36, '[v88 A4] Zero keystone jewels carved at Lv.36 Nightmare');
+    nmSl88.level = 60;
+    CoreSim.carveKeystoneJewelWithShard();
+    assert.strictEqual(CoreSim.Game.drawer.materials.worldstone_shard, 2, '[v88 A4] Lv.60 Nightmare hero permitted to carve Worldstone Keystone jewel');
+
+    // [A5] absorbShield never clamps a larger existing 65% shield (13,000) down to a 60% cap (12,000)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('护盾不缩水号', 'softcore', 'primal_druid', 'holy_crusader', 'lv88_endgame');
+    const druSl88 = CoreSim.ChronicleRuntime.getActiveSlot();
+    druSl88.charBuild.doctrine = 'A';
+    const druSt88 = CoreSim.getHeroAggregatedStats();
+    CoreSim.Game.combat.hero.maxHp = 20000;
+    CoreSim.Game.combat.hero.absorbShield = 13000; // 65% shield already active
+    const dummy88 = { uid: 'd_88', name: '木桩88', hp: 200000, maxHp: 200000, lvl: 85, isBoss: true, lowerResistTicks: 0, resProfile: { phys: 20, fire: 20, light: 20, cold: 20, magic: 20 } };
+    CoreSim.Game.combat.enemies = [dummy88];
+    CoreSim.executeHeroSkill('curse_lr', [dummy88], druSt88, { conviction_aura_lvl: 0 }); // Hurricane Armor (60% cap = 12,000)
+    assert.strictEqual(CoreSim.Game.combat.hero.absorbShield, 13000, `[v88 A5] Casting 60%-cap Hurricane Armor preserved existing 13,000 shield (got ${CoreSim.Game.combat.hero.absorbShield})`);
+
+    // [B1] Speed preset orders curse_lr ahead of g_cl across all 8 masteries, casts setup vs Boss, and uses single-target light_bolt on lone Boss for non-Dual-AoE routes
+    const all8Masteries = ['storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'zealot_penitent', 'holy_crusader', 'shadow_assassin', 'valkyrie_ranger', 'primal_druid'];
+    for (const mk of all8Masteries) {
+      CoreSim.ChronicleRuntime.createNewCharacterSlot(`速刷序列_${mk}`, 'softcore', mk, mk === 'storm_sorcery' ? 'holy_crusader' : 'storm_sorcery', 'lv88_endgame');
+      const slSpd = CoreSim.ChronicleRuntime.getActiveSlot();
+      slSpd.charBuild.doctrine = 'A';
+      CoreSim.applyGambitPresetMode('speed');
+      CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+      CoreSim.ChronicleRuntime.activeSentries = 0;
+      const stSpd = CoreSim.getHeroAggregatedStats();
+      const mStSpd = CoreSim.getMercAggregatedStats();
+      CoreSim.Game.combat.hero.mana = CoreSim.Game.combat.hero.maxMana;
+      const bossSpd = { uid: `b_${mk}`, name: '魔神木桩', hp: 500000, maxHp: 500000, lvl: 85, isBoss: true, lowerResistTicks: 0, huntersMarkTicks: 0, resProfile: { phys: 50, light: 50, fire: 50, cold: 50, magic: 50 } };
+      CoreSim.Game.combat.enemies = [bossSpd];
+      const firstPick = CoreSim.pickHeroSkillFromGambit([bossSpd], stSpd, mStSpd);
+      assert.strictEqual(firstPick.kind, 'curse_lr', `[v88 B1] Mastery ${mk} in speed preset opened with curse_lr setup against Boss (got ${firstPick.kind})`);
+      // Now simulate setup active and static_field on cooldown/unmet -> lone Boss should pick light_bolt for non-Dual-AoE routes!
+      CoreSim.executeHeroSkill('curse_lr', [bossSpd], stSpd, mStSpd);
+      if (mk === 'shadow_assassin') {
+        CoreSim.ChronicleRuntime.activeSentries = 5;
+        CoreSim.ChronicleRuntime.trapOverloadCharges = 0;
+      }
+      CoreSim.Game.combat.staticFieldCd = 60;
+      CoreSim.Game.combat.necroMiasmaCd = 60;
+      CoreSim.Game.combat.arcanistVentCd = 60;
+      CoreSim.Game.combat.consecrationCd = 60;
+      CoreSim.Game.combat.arrowRainCd = 60;
+      CoreSim.Game.combat.packStampedeCd = 60;
+      CoreSim.Game.combat.penitentRage = 0;
+      bossSpd._staticCastCount = 5;
+      const kitSpd = CoreSim.getActiveMasteryKit();
+      if (!kitSpd.isDualAoeRoute) {
+        const loneBossPick = CoreSim.pickHeroSkillFromGambit([bossSpd], stSpd, mStSpd);
+        assert.strictEqual(loneBossPick.kind, 'light_bolt', `[v88 B1] Non-Dual-AoE ${mk} in speed preset focused lone Boss with single-target light_bolt (got ${loneBossPick.kind})`);
+      }
+    }
+
+    // [B2] Martial Assassin Route B casts Gambit static_field (三球终结·五连龙爪) repeatedly over 40s (1000 ticks) instead of 0 times
+    Math.random = () => 0.5;
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('武学五连终结号', 'softcore', 'shadow_assassin', 'zealot_penitent', 'lv88_endgame');
+    const sinB88 = CoreSim.ChronicleRuntime.getActiveSlot();
+    sinB88.charBuild.doctrine = 'B';
+    CoreSim.applyGambitPresetMode('balanced');
+    CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+    const megaBag = { uid: 'sin_bag', name: '千万血沙袋', hp: 50000000, maxHp: 50000000, lvl: 85, isBoss: true, atkDmg: [10, 12], totalF: 50, elapsed: 0, lowerResistTicks: 0, resProfile: { phys: 25, fire: 25, light: 25, cold: 25, magic: 25 } };
+    CoreSim.Game.combat.enemies = [megaBag];
+    let staticFinisherCasts = 0;
+    for (let t = 0; t < 1000; t++) {
+      const prevKind = CoreSim.Game.combat.hero.skillKind;
+      const wasFired = CoreSim.Game.combat.hero.fired;
+      CoreSim.stepSingleTick();
+      if (CoreSim.Game.combat.hero.skillKind === 'static_field' && CoreSim.Game.combat.hero.fired && (!wasFired || prevKind !== 'static_field')) {
+        staticFinisherCasts += 1;
+      }
+      CoreSim.Game.combat.hero.hp = CoreSim.Game.combat.hero.maxHp;
+      CoreSim.Game.combat.hero.mana = CoreSim.Game.combat.hero.maxMana;
+    }
+    assert.ok(staticFinisherCasts >= 10, `[v88 B2] Martial Assassin Route B fired Gambit static_field finisher ${staticFinisherCasts} times in 40s (expected >= 10, was 0)`);
+
+    // [B3] Manual cast enforces cooldowns, class resources (charges/rage/heat) & strict 8-frame anti-spam
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('手动防宏校验号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+    const sorcB88 = CoreSim.ChronicleRuntime.getActiveSlot();
+    sorcB88.charBuild.doctrine = 'B'; // Meteor (light_bolt) has dualAoeTacticalCd
+    CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+    const meteorTarget = { uid: 'mt_88', name: '陨石木桩', hp: 20000000, maxHp: 20000000, lvl: 85, isBoss: true, atkDmg: [5, 5], totalF: 99, elapsed: 0, resProfile: { fire: 0, cold: 0, light: 0 } };
+    CoreSim.Game.combat.enemies = [meteorTarget];
+    CoreSim.Game.combat.hero.mana = 9999;
+    // Disable auto-Gambits so ONLY manual casts can launch Meteor/Frozen Orb during the 25-frame spam test
+    for (const g of CoreSim.Game.gambits) g.enabled = false;
+    let manualMeteorAccepts = 0;
+    let manualTotalAccepts = 0;
+    let meteorZoneRefreshCount = 0;
+    for (let f = 0; f < 25; f++) {
+      CoreSim.Game.combat.hero.mana = 9999;
+      const prevZoneTicks = CoreSim.Game.combat.dualAoeZoneTicks || 0;
+      // Attempt to spam Meteor every single frame, and also spam Frozen Orb every single frame
+      if (CoreSim.queueManualHeroSkill('light_bolt')) {
+        manualMeteorAccepts += 1;
+        manualTotalAccepts += 1;
+      } else if (CoreSim.queueManualHeroSkill('chain_light')) {
+        manualTotalAccepts += 1;
+      }
+      CoreSim.stepSingleTick();
+      if ((CoreSim.Game.combat.dualAoeZoneTicks || 0) > prevZoneTicks) {
+        meteorZoneRefreshCount += 1;
+      }
+    }
+    assert.strictEqual(manualMeteorAccepts, 1, `[v88 B3] Spamming manual Meteor for 25 frames accepted strictly 1 Meteor due to dualAoeTacticalCd (got ${manualMeteorAccepts})`);
+    assert.strictEqual(meteorZoneRefreshCount, 1, `[v88 B3] Meteor pyre zone refreshed strictly 1 time across 25 frames (got ${meteorZoneRefreshCount})`);
+    assert.ok(manualTotalAccepts <= 4, `[v88 B3] Strict 8-frame manual GCD capped total manual casts across 25 frames to <= 4 (got ${manualTotalAccepts})`);
+
+    // Also verify 0-charge Martial Finisher & 0-rage Zealot Guillotine manual rejection
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(sinB88.slotId);
+    CoreSim.Game.combat.enemies = [meteorTarget];
+    CoreSim.Game.combat.lastManualCastTick = -999;
+    CoreSim.ChronicleRuntime.martialCharges = 0;
+    assert.strictEqual(CoreSim.queueManualHeroSkill('static_field'), false, '[v88 B3] Manual 5-Dragon-Claw rejected at 0 martialCharges');
+
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('零怒断头拦截号', 'softcore', 'zealot_penitent', 'holy_crusader', 'lv88_endgame');
+    CoreSim.Game.combat.enemies = [meteorTarget];
+    CoreSim.Game.combat.lastManualCastTick = -999;
+    CoreSim.Game.combat.penitentRage = 0;
+    assert.strictEqual(CoreSim.queueManualHeroSkill('static_field'), false, '[v88 B3] Manual Ancestral Guillotine rejected at 0 penitentRage');
+
+    // [B4] Trap Assassin Route A Fire Blast deals full fire damage vs 0% fire res / 200% light res target (sunderEnabled = false)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('陷阱火爆破电免号', 'softcore', 'shadow_assassin', 'zealot_penitent', 'lv88_endgame');
+    const trapA88 = CoreSim.ChronicleRuntime.getActiveSlot();
+    trapA88.charBuild.doctrine = 'A';
+    trapA88.charBuild.secSkills = [0, 0, 0, 0];
+    CoreSim.Game.sunderEnabled = false;
+    CoreSim.ChronicleRuntime.activeSentries = 5;
+    CoreSim.ChronicleRuntime.trapOverloadCharges = 3;
+    const lightImmFireZero = { uid: 'li_f0', name: '电免零火抗桩', hp: 200000, maxHp: 200000, lvl: 85, resProfile: { fire: 0, light: 200, phys: 50, cold: 50, magic: 50 } };
+    CoreSim.Game.combat.enemies = [lightImmFireZero];
+    const trapPick88 = CoreSim.pickHeroSkillFromGambit([lightImmFireZero], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.strictEqual(trapPick88.kind === 'curse_lr' ? 'setup' : trapPick88.kind, trapPick88.kind === 'curse_lr' ? 'setup' : 'static_field', '[v88 B4] Trap Assassin valid skill pick');
+    CoreSim.executeHeroSkill('static_field', [lightImmFireZero], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.ok(200000 - lightImmFireZero.hp > 500, `[v88 B4] Fire Blast dealt ${200000 - lightImmFireZero.hp} fire damage to 200%-light-res / 0%-fire-res target without sunder`);
+
+    // [B5] Trap Assassin at 5 sentries refreshes expired shadowFadeTicks, and Druid refreshes depleted absorbShield after 100-tick guard
+    CoreSim.Game.combat.shadowFadeTicks = 0;
+    CoreSim.Game.combat.sentryDeployCd = 0;
+    CoreSim.ChronicleRuntime.activeSentries = 5;
+    CoreSim.applyGambitPresetMode('balanced');
+    const fadeRefreshPick = CoreSim.pickHeroSkillFromGambit([lightImmFireZero], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.strictEqual(fadeRefreshPick.kind, 'curse_lr', '[v88 B5] 5-Sentry Trap Assassin refreshed expired Shadow Fade via curse_lr');
+
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(druSl88.slotId);
+    CoreSim.applyGambitPresetMode('balanced');
+    CoreSim.Game.combat.enemies = [dummy88];
+    CoreSim.Game.combat.hurricaneArmorTicks = 260;
+    CoreSim.Game.combat.hero.absorbShield = 0; // shield broken early!
+    CoreSim.Game.combat.tick = 500;
+    CoreSim.Game.combat.lastCurseLrTick = 380; // >= 100 frames since last setup
+    const druShieldPick = CoreSim.pickHeroSkillFromGambit([dummy88], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.strictEqual(druShieldPick.kind, 'curse_lr', '[v88 B5] Primal Druid refreshed broken Hurricane Armor absorbShield once 100f recast guard elapsed');
+
+    // [B6] Disabling chain_light on Dual-AoE Sorceress B prevents casting Frozen Orb during Meteor cooldown
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(sorcB88.slotId);
+    CoreSim.applyGambitPresetMode('balanced');
+    for (const g of CoreSim.Game.gambits) {
+      if (g.kind === 'chain_light' || g.kind === 'curse_lr' || g.kind === 'static_field') g.enabled = false;
+      if (g.kind === 'light_bolt') g.enabled = true;
+    }
+    CoreSim.Game.combat.dualAoeTacticalCd = 65; // Meteor on cooldown
+    CoreSim.Game.combat.hero.mana = 9999;
+    const disabledClPick = CoreSim.pickHeroSkillFromGambit([meteorTarget], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.notStrictEqual(disabledClPick.kind, 'chain_light', '[v88 B6] Disabled chain_light is NEVER cast during Meteor cooldown');
+    assert.strictEqual(disabledClPick.isBasicFallback, true, '[v88 B6] Falls back cleanly to basic attack when chain_light is disabled and Meteor is on cooldown');
+
+    // [B7] anti_affix_ward does NOT drain belt potions or re-trigger while Arcane Ward is active and hero is uncursed
+    CoreSim.applyGambitPresetMode('survival');
+    CoreSim.Stage7Runtime.arcaneWardTicks = 0;
+    CoreSim.Stage7Runtime.heroAmplifyTicks = 0;
+    CoreSim.MonsterEcologyRuntime.cleanseTarget('hero', 'rejuv');
+    CoreSim.Game.combat.heroCleanseWardTicks = 0;
+    CoreSim.Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+    const realMaxHp88 = CoreSim.getHeroAggregatedStats().maxHp;
+    const hp80Pct = Math.round(realMaxHp88 * 0.80); // 80% HP: <= 86% anti_affix_ward, > 68% self_heal
+    CoreSim.Game.combat.hero.maxHp = realMaxHp88;
+    CoreSim.Game.combat.hero.hp = hp80Pct;
+    CoreSim.Game.combat.merc.hp = CoreSim.getMercAggregatedStats().maxHp;
+    const fanatElite = { uid: 'fe_88', name: '狂热精英', hp: 50000, maxHp: 50000, lvl: 85, isElite: true, affixIds: ['fanaticism_aura'], atkDmg: [1, 2], totalF: 999, elapsed: 0, resProfile: { fire: 30, cold: 30, light: 30 } };
+    CoreSim.Game.combat.enemies = [fanatElite];
+    for (let t = 0; t < 60; t++) {
+      CoreSim.Game.combat.hero.hp = Math.round(CoreSim.getHeroAggregatedStats().maxHp * 0.80);
+      CoreSim.stepSingleTick();
+    }
+    assert.ok(CoreSim.Stage7Runtime.arcaneWardTicks > 0, '[v88 B7] Arcane Ward activated against Fanaticism elite');
+    assert.strictEqual(CoreSim.Game.combat.belt.rejuv, 4, `[v88 B7] anti_affix_ward drained ZERO Rejuv potions at 80% HP (belt.rejuv=${CoreSim.Game.combat.belt.rejuv})`);
+    assert.strictEqual(CoreSim.Game.combat.belt.heal, 4, `[v88 B7] anti_affix_ward drained ZERO Heal potions at 80% HP (belt.heal=${CoreSim.Game.combat.belt.heal})`);
+
+    // [B8] static_field threshold metadata hides non-threshold classes & genuinely controls Zealot rage trigger
+    assert.strictEqual(CoreSim.getGambitThresholdMeta({ kind: 'static_field' }, 'necrotic_artifice', 'A', 'balanced').editable, false, '[v88 B8] Necromancer static_field threshold input hidden');
+    assert.strictEqual(CoreSim.getGambitThresholdMeta({ kind: 'static_field' }, 'valkyrie_ranger', 'A', 'balanced').editable, false, '[v88 B8] Ranger static_field threshold input hidden');
+    assert.strictEqual(CoreSim.getGambitThresholdMeta({ kind: 'static_field' }, 'primal_druid', 'A', 'balanced').editable, false, '[v88 B8] Druid static_field threshold input hidden');
+    assert.strictEqual(CoreSim.getGambitThresholdMeta({ kind: 'static_field', threshold: 2 }, 'shadow_assassin', 'B', 'balanced').max, 3, '[v88 B8] Assassin static_field threshold range is 1..3 charges');
+
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('怒气阈值实测号', 'softcore', 'zealot_penitent', 'holy_crusader', 'lv88_endgame');
+    CoreSim.applyGambitPresetMode('balanced');
+    CoreSim.Game.combat.battleCryBuffTicks = 300;
+    CoreSim.Game.combat.hero.absorbShield = 5000;
+    CoreSim.Game.combat.penitentRage = 60;
+    const gStaticZ = CoreSim.Game.gambits.find(x => x.kind === 'static_field');
+    gStaticZ.threshold = 90; // Require >= 90 rage
+    const pickAt60Vs90 = CoreSim.pickHeroSkillFromGambit([dummy88], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.notStrictEqual(pickAt60Vs90.kind, 'static_field', '[v88 B8] Zealot with 60 rage respects g_static.threshold=90 and holds Guillotine');
+    gStaticZ.threshold = 55; // Lower threshold to 55
+    const pickAt60Vs55 = CoreSim.pickHeroSkillFromGambit([dummy88], CoreSim.getHeroAggregatedStats(), { conviction_aura_lvl: 0 });
+    assert.strictEqual(pickAt60Vs55.kind, 'static_field', '[v88 B8] Zealot with 60 rage fires Guillotine once g_static.threshold lowered to 55');
+
+    console.log('[PASS] v88 All 5 Part-A Closure Fixes + All 8 Part-B Gambit/Martial/ManualCast/Shield/Ward/Threshold Fixes Verified!');
+  } finally {
+    Math.random = origRng88;
+    Date.now = origDateNow88;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');
