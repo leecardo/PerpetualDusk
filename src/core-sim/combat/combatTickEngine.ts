@@ -85,6 +85,7 @@ export function stepSingleTick() {
   // 递减怪物诅咒持续帧 + 环节07红门魔神自愈/撕裂伤口与伤害加深帧步进
   for (const e of c.enemies) {
     if (e.hp > 0 && e.lowerResistTicks > 0) e.lowerResistTicks -= 1;
+    if (e.hp > 0 && (e.weakenTicks || 0) > 0) e.weakenTicks -= 1;
   }
   if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.stepTickHooks(c, heroStats, mercStats);
 
@@ -109,6 +110,9 @@ export function stepSingleTick() {
   // 存活敌人检查与【波次寻敌/飞图过渡帧】(双武器栏高 FCR / 高跑 FRW 实时压缩跑图真空期！)
   const aliveEnemies = c.enemies.filter(e => e.hp > 0);
   if (aliveEnemies.length === 0) {
+    if (c.manualOskillRequested && typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.stepFifthSlotOskill === 'function') {
+      ChronicleRuntime.stepFifthSlotOskill([], heroStats, mercStats);
+    }
     c.hero.state = 'idle';
     c.hero.fired = false;
     c.hero.isBasicFallback = false;
@@ -512,7 +516,8 @@ export function stepSingleTick() {
   const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1.0;
   const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1.0;
   const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0) * timeSlowMult * durielFreezeMult;
-  const enemyAtkMult = (mercStats.enemyDmgReductionFactor || 1.0) * (1 - Math.min(35, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0)) / 100);
+  const baseEnemyWeakenPct = Math.min(25, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0));
+  const mercEnemyDmgFactor = mercStats.enemyDmgReductionFactor || 1.0;
   for (const e of aliveEnemies) {
     if (e.hp <= 0) continue;
     e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.70 : 1.0);
@@ -525,6 +530,11 @@ export function stepSingleTick() {
       const effMercAggro = effSnipe > 0 ? Math.max(0.24, baseAggro * (1 - effSnipe)) : (e.bypassDef ? baseAggro * (isNormalDiffCombat ? 0.86 : 0.72) : baseAggro);
       const pierceBoth = Boolean(e.pierceAllies && c.merc.hp > 0);
       const hitMerc = !pierceBoth && c.merc.hp > 0 && Math.random() < effMercAggro;
+      const activeWeakenPct = (e.weakenTicks || 0) > 0
+        ? (e.weakenPct || 15) * ((e.isBoss || e.isUber) ? (e.weakenBossEff ?? 0.5) : 1)
+        : 0;
+      const effWeakenPct = Math.min(25, Math.max(baseEnemyWeakenPct, activeWeakenPct));
+      const enemyAtkMult = mercEnemyDmgFactor * (1 - effWeakenPct / 100);
       let raw = Math.max(1, Math.round(randInt(e.atkDmg[0], e.atkDmg[1]) * enemyAtkMult * ((e.decrepifySlowTicks || 0) > 0 ? 0.80 : 1.0)));
 
       if (e.projStyle && typeof StageBridge !== 'undefined') {

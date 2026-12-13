@@ -7,6 +7,7 @@ import { Game } from '../state';
 import { SoundFx, showToast, pushLog, renderAll, nowMonotonicMs, getUiHooks } from '../ports';
 import { syncLiveVitalsToAggregatedCaps, getHeroAggregatedStats, getMercAggregatedStats } from '../formulas/statsAndPierce';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
+import { getMasteryPluginV2 } from '../v2';
 import { createItemFromUnique, createItemFromSet, createSocketedBase, getUsedSocketCount, isItemIndestructible } from '../items/itemFactory';
 import { getAllOwnedItems, Stage6Runtime } from '../items/craftingAndCube';
 import { Stage7Runtime } from './monsterEcology';
@@ -146,7 +147,9 @@ export const InvariantAuditorCore: any = {
         const priValid = bNow.priSkills.length === 6 && bNow.priSkills.every(v => Number.isInteger(v) && v >= 0 && v <= 20);
         const secValid = bNow.secSkills.length === 4 && bNow.secSkills.every(v => Number.isInteger(v) && v >= 0 && v <= 12);
         const secSumNow = bNow.secSkills.reduce((a, x) => a + x, 0);
-        const docValid = (bNow.doctrine === 'A' || bNow.doctrine === 'B') && (bNow.secDoctrine === 'A' || bNow.secDoctrine === 'B');
+        const priPlugAudit = getMasteryPluginV2(slNow.primaryMastery || 'storm_sorcery');
+        const secPlugAudit = getMasteryPluginV2(slNow.secondaryMastery || 'horadric_arcanist');
+        const docValid = Boolean(priPlugAudit.doctrines[bNow.doctrine]) && Boolean(secPlugAudit.secDoctrines[bNow.secDoctrine]);
         const multAoe = BuildSynergyCore.calcPrimarySkillMultiplier(slNow, 'chain_light', true);
         const multSin = BuildSynergyCore.calcPrimarySkillMultiplier(slNow, 'light_bolt', true);
         const multOk = Number.isFinite(multAoe) && multAoe >= 1 && multAoe <= 18 && Number.isFinite(multSin) && multSin >= 1 && multSin <= 18;

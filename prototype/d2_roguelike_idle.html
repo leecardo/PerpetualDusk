@@ -1219,7 +1219,7 @@ html[data-ui-font-scale=standard] {
 <div class="flex flex-wrap items-center gap-2 text-xs mono-num"><span id="charUnspentSummaryBadge" class="px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold">未分配: 0 属性 / 0 技能</span>
 <button id="btnSmartAllocComboAll" type="button" class="ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]" title="按当前主副双专精组合与A/B路线，一键智能分配全部未分配的四维属性点与65/35主副技能点">★ 双职推荐配点</button>
 <button id="btnSmartAlloc156Vit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]" title="重装壁垒流：力量补足至 156（激活君主统御 +4%物免/+8%全抗/+5%压碎），其余全灌体力">⚡ 够156力余灌体</button>
-<button id="btnSmartAlloc136DexVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.62× 及盾格挡或身法闪避），其余全灌体力">🗡 够136敏余灌体</button>
+<button id="btnSmartAlloc136DexVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.65× 及盾格挡或身法闪避），其余全灌体力">🗡 够136敏余灌体</button>
 <button id="btnSmartAlloc120EneVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及桶2法伤加法池 +1%/点），其余全灌体力">🔮 够120精余灌体</button>
 <button id="btnAkaraRespec" type="button" class="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">✦ 洗点 (<span id="respecCountLabel">3</span>)</button>
 <button id="btnDeleteActiveHero" type="button" class="ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]" title="两步防误删确认，已穿戴装备与护身符自动退回同域公共大箱子">🗑 归隐角色</button></div></div>
@@ -18317,7 +18317,7 @@ html[data-ui-font-scale=standard] {
     if (stat === "proc_meteor_on_cast") return `\u65BD\u6CD5${val}%\u9668\u77F3\u96E8`;
     if (stat === "proc_poison_nova_on_kill") return `\u51FB\u6740${val}%\u5267\u6BD2\u65B0\u661F`;
     if (stat === "proc_holy_nova_when_struck") return `\u53D7\u51FB${val}%\u795E\u5723\u65B0\u661F`;
-    if (stat === "ks_elem_overload") return "\u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38\u603B\u4F24)";
+    if (stat === "ks_elem_overload") return "\u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32\u603B\u4F24)";
     if (stat === "ks_blood_magic") return "\u2605\u8840\u8089\u796D\u793C(\u96F6\u84DD\u71C3\u8840)";
     if (stat === "ks_merc_bond") return "\u2605\u6388\u5370\u540C\u5FC3(\u968F\u4ECE\xD71.65)";
     if (stat === "convert_phys_to_cold") return "\u2605100%\u8F6C\u51B0\u51B7";
@@ -23754,7 +23754,9 @@ html[data-ui-font-scale=standard] {
           const priValid = bNow.priSkills.length === 6 && bNow.priSkills.every((v) => Number.isInteger(v) && v >= 0 && v <= 20);
           const secValid = bNow.secSkills.length === 4 && bNow.secSkills.every((v) => Number.isInteger(v) && v >= 0 && v <= 12);
           const secSumNow = bNow.secSkills.reduce((a, x) => a + x, 0);
-          const docValid = (bNow.doctrine === "A" || bNow.doctrine === "B") && (bNow.secDoctrine === "A" || bNow.secDoctrine === "B");
+          const priPlugAudit = getMasteryPluginV2(slNow.primaryMastery || "storm_sorcery");
+          const secPlugAudit = getMasteryPluginV2(slNow.secondaryMastery || "horadric_arcanist");
+          const docValid = Boolean(priPlugAudit.doctrines[bNow.doctrine]) && Boolean(secPlugAudit.secDoctrines[bNow.secDoctrine]);
           const multAoe = BuildSynergyCore.calcPrimarySkillMultiplier(slNow, "chain_light", true);
           const multSin = BuildSynergyCore.calcPrimarySkillMultiplier(slNow, "light_bolt", true);
           const multOk = Number.isFinite(multAoe) && multAoe >= 1 && multAoe <= 18 && Number.isFinite(multSin) && multSin >= 1 && multSin <= 18;
@@ -23925,6 +23927,7 @@ html[data-ui-font-scale=standard] {
     c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + medBonus);
     for (const e of c.enemies) {
       if (e.hp > 0 && e.lowerResistTicks > 0) e.lowerResistTicks -= 1;
+      if (e.hp > 0 && (e.weakenTicks || 0) > 0) e.weakenTicks -= 1;
     }
     if (typeof Stage7Runtime !== "undefined") Stage7Runtime.stepTickHooks(c, heroStats, mercStats);
     const mobProf = getMobilityProfile(heroStats);
@@ -23944,6 +23947,9 @@ html[data-ui-font-scale=standard] {
     }
     const aliveEnemies = c.enemies.filter((e) => e.hp > 0);
     if (aliveEnemies.length === 0) {
+      if (c.manualOskillRequested && typeof ChronicleRuntime !== "undefined" && typeof ChronicleRuntime.stepFifthSlotOskill === "function") {
+        ChronicleRuntime.stepFifthSlotOskill([], heroStats, mercStats);
+      }
       c.hero.state = "idle";
       c.hero.fired = false;
       c.hero.isBasicFallback = false;
@@ -24301,7 +24307,8 @@ html[data-ui-font-scale=standard] {
     const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1;
     const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1;
     const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1) * timeSlowMult * durielFreezeMult;
-    const enemyAtkMult = (mercStats.enemyDmgReductionFactor || 1) * (1 - Math.min(35, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0)) / 100);
+    const baseEnemyWeakenPct = Math.min(25, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0));
+    const mercEnemyDmgFactor = mercStats.enemyDmgReductionFactor || 1;
     for (const e of aliveEnemies) {
       if (e.hp <= 0) continue;
       e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.7 : 1);
@@ -24313,6 +24320,9 @@ html[data-ui-font-scale=standard] {
         const effMercAggro = effSnipe > 0 ? Math.max(0.24, baseAggro * (1 - effSnipe)) : e.bypassDef ? baseAggro * (isNormalDiffCombat ? 0.86 : 0.72) : baseAggro;
         const pierceBoth = Boolean(e.pierceAllies && c.merc.hp > 0);
         const hitMerc = !pierceBoth && c.merc.hp > 0 && Math.random() < effMercAggro;
+        const activeWeakenPct = (e.weakenTicks || 0) > 0 ? (e.weakenPct || 15) * (e.isBoss || e.isUber ? e.weakenBossEff ?? 0.5 : 1) : 0;
+        const effWeakenPct = Math.min(25, Math.max(baseEnemyWeakenPct, activeWeakenPct));
+        const enemyAtkMult = mercEnemyDmgFactor * (1 - effWeakenPct / 100);
         let raw = Math.max(1, Math.round(randInt(e.atkDmg[0], e.atkDmg[1]) * enemyAtkMult * ((e.decrepifySlowTicks || 0) > 0 ? 0.8 : 1)));
         if (e.projStyle && typeof StageBridge !== "undefined") {
           StageBridge.pushEnemyProjectileFx(e, hitMerc ? "merc" : "hero", e.projStyle, e.projColor);
@@ -29626,6 +29636,100 @@ html[data-ui-font-scale=standard] {
         st.enemy_light_res_pierce += 20;
       }
     },
+    stepFifthSlotOskill(aliveEnemies, heroStats, mercStats, dealMitigated) {
+      const c = Game.combat;
+      if (!c) return;
+      const sl = this.getActiveSlot();
+      const pScale = calcHeroLevelDamageScale(sl?.level || heroStats?.heroLevel || 85);
+      const deal = dealMitigated || ((e, raw, elem) => {
+        const r = calcSkillMitigatedDamage(e, raw, heroStats, mercStats, elem);
+        if (!r.immune && r.dmg > 0) damageEnemy(e, r.dmg, heroStats);
+      });
+      const mountedOskillLive = heroStats?.mounted_oskill_v2 || null;
+      const manualRequested = Boolean(c.manualOskillRequested);
+      const allowNoEnemy = manualRequested && Boolean(
+        mountedOskillLive && (mountedOskillLive.spec.gambitCategory === "buff_ward" || mountedOskillLive.spec.gambitCategory === "cross_summon" || mountedOskillLive.spec.gambitCategory === "blink_mobility")
+      );
+      if (mountedOskillLive && (aliveEnemies.length > 0 || allowNoEnemy)) {
+        const hasGrizzlyOnMain = mountedOskillLive.oskillId === "oskill_ancient_grizzly" && mountedOskillLive.eligibleToActivate;
+        if (!hasGrizzlyOnMain) {
+          c.oskillGrizzlyAlive = false;
+        }
+        const oskillState = c.oskillStateV2 ??= createCombatStateV2();
+        oskillState.currentTick = c.tick || 0;
+        oskillState.mana = c.hero.mana || 0;
+        oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
+        oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
+        oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
+        oskillState.aliveEnemyCount = aliveEnemies.length;
+        oskillState.hasEliteOrBoss = aliveEnemies.some((e) => e.isElite || e.isBoss);
+        const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, void 0, manualRequested);
+        c.manualOskillRequested = false;
+        if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
+          const spec = mountedOskillLive.spec;
+          c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
+          oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
+          c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
+          if (spec.activeBuffEffects) {
+            oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
+          }
+          c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
+          if (oskillDec.consumeOneCharge) {
+            oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
+            for (const eqKey of ["weapon", "shield", "alt_weapon", "alt_shield"]) {
+              const eqIt = Game.equipped?.[eqKey];
+              if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {
+                eqIt.curTeleCharges = oskillDec.nextChargesRemaining ?? 0;
+                break;
+              }
+            }
+          }
+          const oid = mountedOskillLive.oskillId;
+          if (oid === "oskill_battle_orders") {
+            c.oskillBoBuffTicks = 120 * 25;
+            const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
+            c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pops.push({ text: `\u{1F4E3}\u526F\u624BCTA\u6218\u543C(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: "#fbbf24", ttl: 24 });
+            }
+          } else if (oid === "oskill_inquisitor_seal") {
+            c.inquisitorSealTicks = 10 * 25;
+          } else if (oid === "oskill_ancient_grizzly") {
+            c.oskillGrizzlyAlive = true;
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pops.push({ text: `\u{1F43B}\u53E4\u6811\u5DE8\u718A\u964D\u4E34(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: 5.6, lane: 2, color: "#4ade80", ttl: 24 });
+            }
+          } else if (oid === "oskill_teleport" || oid === "oskill_teleport_charge") {
+            if (c.merc && c.merc.hp > 0 && c.merc.hp / Math.max(1, c.merc.maxHp) <= 0.35) {
+              c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
+            }
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pops.push({ text: "\u2726\u7B2C5\u69FD\u76F8\u4F4D\u95EA\u73B0!", x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: "#38bdf8", ttl: 20 });
+            }
+          } else if (oid === "oskill_vampire_meteor") {
+            const metRaw = Math.round((165 + mountedOskillLive.effectiveSkillLevel * 28) * pScale);
+            for (const em of aliveEnemies.slice(0, 5)) {
+              deal(em, metRaw, ["fire", "magic"]);
+            }
+            if (typeof StageBridge !== "undefined") {
+              StageBridge.pops.push({ text: "\u2604\uFE0F\u51A5\u6CB3\u9668\u706B\u5929\u964D!", x: 7.5, lane: 1, color: "#f97316", ttl: 24 });
+            }
+          } else if (oid === "oskill_chaos_whirlwind") {
+            const wwRaw = Math.round((95 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
+            for (const em of aliveEnemies.slice(0, 4)) {
+              deal(em, wwRaw, ["phys", "magic"]);
+            }
+          }
+        }
+        if (c.oskillGrizzlyAlive && hasGrizzlyOnMain && Game.combat.tick % 18 === 0 && aliveEnemies[0]) {
+          const bearRaw = Math.round((210 + mountedOskillLive.effectiveSkillLevel * 22) * pScale * (1 + (heroStats.summon_pack_power_pct || 0) / 140));
+          deal(aliveEnemies[0], bearRaw, "phys");
+        }
+      } else if (!mountedOskillLive || mountedOskillLive.oskillId !== "oskill_ancient_grizzly" || !mountedOskillLive.eligibleToActivate) {
+        c.oskillGrizzlyAlive = false;
+      }
+      c.manualOskillRequested = false;
+    },
     stepHeterogeneousResources(aliveEnemies, heroStats, mercStats) {
       const sl = this.getActiveSlot();
       if (!sl) return;
@@ -29982,86 +30086,7 @@ html[data-ui-font-scale=standard] {
           }
         }
       }
-      const mountedOskillLive = heroStats.mounted_oskill_v2 || null;
-      if (mountedOskillLive && aliveEnemies.length > 0) {
-        const hasGrizzlyOnMain = mountedOskillLive.oskillId === "oskill_ancient_grizzly" && mountedOskillLive.eligibleToActivate;
-        if (!hasGrizzlyOnMain) {
-          c.oskillGrizzlyAlive = false;
-        }
-        const oskillState = c.oskillStateV2 ??= createCombatStateV2();
-        oskillState.currentTick = c.tick || 0;
-        oskillState.mana = c.hero.mana || 0;
-        oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
-        oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
-        oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
-        oskillState.aliveEnemyCount = aliveEnemies.length;
-        oskillState.hasEliteOrBoss = aliveEnemies.some((e) => e.isElite || e.isBoss);
-        const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, void 0, Boolean(c.manualOskillRequested));
-        c.manualOskillRequested = false;
-        if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
-          const spec = mountedOskillLive.spec;
-          c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
-          oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
-          c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
-          if (spec.activeBuffEffects) {
-            oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
-          }
-          c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
-          if (oskillDec.consumeOneCharge) {
-            oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
-            for (const eqKey of ["weapon", "shield", "alt_weapon", "alt_shield"]) {
-              const eqIt = Game.equipped?.[eqKey];
-              if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {
-                eqIt.curTeleCharges = oskillDec.nextChargesRemaining ?? 0;
-                break;
-              }
-            }
-          }
-          const oid = mountedOskillLive.oskillId;
-          if (oid === "oskill_battle_orders") {
-            c.oskillBoBuffTicks = 120 * 25;
-            const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
-            c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
-            if (typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: `\u{1F4E3}\u526F\u624BCTA\u6218\u543C(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: "#fbbf24", ttl: 24 });
-            }
-          } else if (oid === "oskill_inquisitor_seal") {
-            c.inquisitorSealTicks = 10 * 25;
-          } else if (oid === "oskill_ancient_grizzly") {
-            c.oskillGrizzlyAlive = true;
-            if (typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: `\u{1F43B}\u53E4\u6811\u5DE8\u718A\u964D\u4E34(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: 5.6, lane: 2, color: "#4ade80", ttl: 24 });
-            }
-          } else if (oid === "oskill_teleport" || oid === "oskill_teleport_charge") {
-            if (c.merc && c.merc.hp > 0 && c.merc.hp / Math.max(1, c.merc.maxHp) <= 0.35) {
-              c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
-            }
-            if (typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: "\u2726\u7B2C5\u69FD\u76F8\u4F4D\u95EA\u73B0!", x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: "#38bdf8", ttl: 20 });
-            }
-          } else if (oid === "oskill_vampire_meteor") {
-            const metRaw = Math.round((165 + mountedOskillLive.effectiveSkillLevel * 28) * pScale);
-            for (const em of aliveEnemies.slice(0, 5)) {
-              dealKernelMitigated(em, metRaw, ["fire", "magic"]);
-            }
-            if (typeof StageBridge !== "undefined") {
-              StageBridge.pops.push({ text: "\u2604\uFE0F\u51A5\u6CB3\u9668\u706B\u5929\u964D!", x: 7.5, lane: 1, color: "#f97316", ttl: 24 });
-            }
-          } else if (oid === "oskill_chaos_whirlwind") {
-            const wwRaw = Math.round((95 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
-            for (const em of aliveEnemies.slice(0, 4)) {
-              dealKernelMitigated(em, wwRaw, ["phys", "magic"]);
-            }
-          }
-        }
-        if (c.oskillGrizzlyAlive && hasGrizzlyOnMain && Game.combat.tick % 18 === 0 && aliveEnemies[0]) {
-          const bearRaw = Math.round((210 + mountedOskillLive.effectiveSkillLevel * 22) * pScale * (1 + (heroStats.summon_pack_power_pct || 0) / 140));
-          dealKernelMitigated(aliveEnemies[0], bearRaw, "phys");
-        }
-      } else if (c) {
-        c.oskillGrizzlyAlive = false;
-      }
-      c.manualOskillRequested = false;
+      this.stepFifthSlotOskill(aliveEnemies, heroStats, mercStats, dealKernelMitigated);
       const secRank = heroStats.sec_cross_skill_rank || 0;
       const secSumActive = Math.min(24, sl.charBuild && Array.isArray(sl.charBuild.secSkills) ? sl.charBuild.secSkills.reduce((a, b) => a + (b || 0), 0) : 0);
       const crossProf = calcSecondaryCrossSkillProfile3(sl.secondaryMastery, secDocLive, secRank, secSumActive, heroStats, sl.level || 85);
@@ -30114,8 +30139,14 @@ html[data-ui-font-scale=standard] {
             }
           } else if (secKey === "zealot_penitent") {
             if (secDocLive === "A") {
+              const weakenSpec = getSecondaryDoctrineV2("zealot_penitent", "A").crossSkill.weaken;
               for (const em of aliveEnemies) {
                 em.elapsed = Math.max(-8, em.elapsed - em.totalF * spec.slowFrac);
+                if (weakenSpec) {
+                  em.weakenTicks = Math.max(em.weakenTicks || 0, weakenSpec.durationTicks);
+                  em.weakenPct = Math.max(em.weakenPct || 0, weakenSpec.pct);
+                  em.weakenBossEff = weakenSpec.bossEffectiveness;
+                }
                 dealKernelMitigated(em, hitDmg, "phys");
               }
               Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
@@ -32110,7 +32141,7 @@ html[data-ui-font-scale=standard] {
       vitTargetLabel = "\u5176\u4F59\u5168\u704C (280+)";
       eneTargetLabel = needEne ? "\u9762\u677F 120" : "\u4E0D\u52A0 (\u5E9525)";
       strReason = "\u6FC0\u6D3B 156\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011+4%\u7269\u514D/+8%\u5168\u6297/+5%CB\uFF0C\u63D0\u4F9B\u8FD1\u6218ED\u5E76\u63D0\u9AD8 RATA \u62A4\u7532\u6298\u7B97\u70B9\u4F24";
-      dexReason = "\u8D8A\u8FC7 136\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.62\xD7\u66B4\u4F24)\uFF0C\u914D\u5408\u672C\u547D\u795E\u5723\u4E4B\u76FE\u9501\u6B7B 75% \u6EE1\u76FE\u683C\u6321\u4E0E RATA \u70B9\u4F24";
+      dexReason = "\u8D8A\u8FC7 136\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.65\xD7\u66B4\u4F24)\uFF0C\u914D\u5408\u672C\u547D\u795E\u5723\u4E4B\u76FE\u9501\u6B7B 75% \u6EE1\u76FE\u683C\u6321\u4E0E RATA \u70B9\u4F24";
       vitReason = "\u5168\u90E8\u5269\u4F59\u70B9\u704C\u5165\u4F53\u529B\uFF0C\u914D\u5408 75% \u6EE1\u683C\u6321\u4E0E 85% \u9AD8\u6297\u4E0A\u9650\u6784\u7B51\u7EA2\u95E8\u6B63\u9762\u786C\u521A\u8840\u6C60";
       eneReason = needEne ? "\u8F85\u4FEE\u5965\u6CD5\u7CFB\u8865\u81F3 120 \u7CBE\u5F00\u542F 22% \u6CD5\u529B\u62B5\u4F24\u62A4\u76FE\u4E0E +15.2% \u5965\u672F\u9644\u6B66\u4E58\u533A" : "\u70ED\u8BDA\u4E0E\u76FE\u51FB\u84DD\u8017\u6781\u4F4E\uFF0C\u65E0\u9700\u6295\u5165\u7CBE\u529B";
       excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
@@ -32125,7 +32156,7 @@ html[data-ui-font-scale=standard] {
       vitTargetLabel = "\u5176\u4F59\u5168\u704C (270+)";
       eneTargetLabel = "\u4E0D\u52A0 (\u5E9525)";
       strReason = "\u7A7F\u5DE8\u795E\u4E4B\u5203/\u91CD\u7532\u5E76\u6FC0\u6D3B 156\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011+4%\u7269\u514D/+8%\u5168\u6297/+5%CB\uFF0C\u6BCF\u70B9\u63D0\u4F9B +0.9% \u8FD1\u6218ED";
-      dexReason = hasElemOverloadLive ? `\u591F\u7A7F\u5E7B\u5316\u4E4B\u5203/\u795E\u722A\u5E76\u6FC0\u6D3B 136\u3010\u5251\u5723\u6781\u610F\u3011+10%IAS/+6%CB\uFF08\u5F53\u524D\u5DF2\u9576\u5143\u7D20\u8D85\u8F7D\u95010\u66B4\u51FB\uFF0C\u65E0\u9700\u518D\u5806\u989D\u5916\u66B4\u51FB\u654F\uFF09` : `\u7A7F\u5E7B\u5316\u4E4B\u5203/\u7CBE\u82F1\u722A\uFF0C\u6FC0\u6D3B 136\u3010\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.62\xD7\u66B4\u4F24)\uFF0C\u540C\u6B65\u53E0\u52A0${isAsnB ? "\u53CC\u722A\u683C\u6321(56%\u4E0A\u9650)" : "\u53CC\u5203\u62DB\u67B6(38%\u4E0A\u9650)"}\u4E0E22%\u8EAB\u6CD5\u95EA\u907F`;
+      dexReason = hasElemOverloadLive ? `\u591F\u7A7F\u5E7B\u5316\u4E4B\u5203/\u795E\u722A\u5E76\u6FC0\u6D3B 136\u3010\u5251\u5723\u6781\u610F\u3011+10%IAS/+6%CB\uFF08\u5F53\u524D\u5DF2\u9576\u5143\u7D20\u8D85\u8F7D\u95010\u66B4\u51FB\uFF0C\u65E0\u9700\u518D\u5806\u989D\u5916\u66B4\u51FB\u654F\uFF09` : `\u7A7F\u5E7B\u5316\u4E4B\u5203/\u7CBE\u82F1\u722A\uFF0C\u6FC0\u6D3B 136\u3010\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.65\xD7\u66B4\u4F24)\uFF0C\u540C\u6B65\u53E0\u52A0${isAsnB ? "\u53CC\u722A\u683C\u6321(56%\u4E0A\u9650)" : "\u53CC\u5203\u62DB\u67B6(38%\u4E0A\u9650)"}\u4E0E22%\u8EAB\u6CD5\u95EA\u907F`;
       vitReason = "\u8FD1\u6218\u8D34\u8138\u6838\u5FC3\u5BB9\u9519\uFF0C\u5269\u4F59\u70B9\u6570 100% \u704C\u5165\u4F53\u529B\u5E76\u7531 CTA / \u6A61\u6728 / \u6218\u65D7\u4E58\u7B97\u653E\u5927";
       eneReason = "\u53CC\u6301\u9AD8\u9891\u51FB\u4E2D\u914D\u5408\u5438\u84DD\u8BCD\u7F00\u6216\u53CC\u9A6C\u8D5B\u514B\u5373\u53EF\u6C38\u52A8\uFF0C0 \u7CBE\u529B\u6295\u5165";
       excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
@@ -32140,7 +32171,7 @@ html[data-ui-font-scale=standard] {
       vitTargetLabel = "\u5176\u4F59\u5168\u704C (300~420+)";
       eneTargetLabel = "\u4E0D\u52A0 (\u5E9525)";
       strReason = "\u7A33\u62FF\u4E00\u5207\u53CC\u624B\u91CD\u69CC/\u539F\u521D\u96F7\u9706\u957F\u621F\uFF0C\u6FC0\u6D3B 156\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011\u51CF\u4F24\u5168\u6297CB\u5E76\u8F6C\u5316 +0.9%/\u70B9\u8FD1\u6218ED";
-      dexReason = hasElemOverloadLive ? "\u5DF2\u9576\u5143\u7D20\u8D85\u8F7D\u9501 0 \u66B4\u51FB\uFF0C\u4EC5\u9700\u6EE1\u8DB3\u6B66\u5668\u654F\u6377\u95E8\u69DB\u5E76\u8E6D\u53D6\u65E0\u76FE\u8EAB\u6CD5\u95EA\u907F" : "\u5FC5\u5F00 136\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.62\xD7\u66B4\u4F24)\uFF0C\u65E0\u76FE\u5F62\u6001\u4E0B\u540C\u65F6\u8F6C\u5316 ~11% \u8EAB\u6CD5\u95EA\u907F";
+      dexReason = hasElemOverloadLive ? "\u5DF2\u9576\u5143\u7D20\u8D85\u8F7D\u9501 0 \u66B4\u51FB\uFF0C\u4EC5\u9700\u6EE1\u8DB3\u6B66\u5668\u654F\u6377\u95E8\u69DB\u5E76\u8E6D\u53D6\u65E0\u76FE\u8EAB\u6CD5\u95EA\u907F" : "\u5FC5\u5F00 136\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011(+10%IAS/+6%CB/1.65\xD7\u66B4\u4F24)\uFF0C\u65E0\u76FE\u5F62\u6001\u4E0B\u540C\u65F6\u8F6C\u5316 ~11% \u8EAB\u6CD5\u95EA\u907F";
       vitReason = isDruB ? "\u4E3B\u4FEE\u81EA\u5E26 +35% \u6A61\u6728\u667A\u8005\u6700\u5927\u751F\u547D\u4E58\u533A\uFF0C1 \u70B9\u4F53\u529B\u914D CTA \u6298\u7B97 ~11 \u70B9\u771F\u8840\uFF0C\u5168\u704C\u4F53\u529B\u7834 4500+ \u8840" : "\u8DEF\u7EBF B \u6CB8\u8840\u71C3\u8840\u673A\u5236\u4F9D\u8D56\u539A\u5B9E\u8840\u6C60\u652F\u6491\uFF0C\u5269\u4F59\u70B9\u6570\u5168\u90E8\u704C\u5165\u4F53\u529B";
       eneReason = "\u53CC\u624B\u91CD\u51FB\u4F4E\u9891\u9AD8\u4F24\uFF0C\u9760\u5438\u84DD\u6216\u51FB\u6740\u56DE\u84DD\u5373\u53EF\uFF0C0 \u7CBE\u529B\u6295\u5165";
       excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
@@ -32204,7 +32235,7 @@ html[data-ui-font-scale=standard] {
         eneTargetLabel = isHardcore ? `\u9762\u677F ${eneTarget}` : `${eneTarget} \u2192 220+ (25%\u4F59\u70B9)`;
         strReason = "\u7A7F\u541B\u4E3B\u76FE/\u91CD\u7532\u5E76\u6FC0\u6D3B 156\u3010\u541B\u4E3B\u7EDF\u5FA1\u3011+4%\u7269\u514D/+8%\u5168\u6297\uFF08\u7EAF\u6CD5\u7CFB\u529B\u91CF\u4E0D\u52A0\u4F24\u5BB3\uFF0C\u591F 156 \u5373\u505C\uFF09";
         vitReason = "75%\u771F\u6EE1\u683C\u6321+\u51A5\u601D\u62A4\u76FE\u53CC\u91CD\u51CF\u4F24\u4E4B\u4E0A\u6491\u9AD8\u57FA\u7840\u751F\u547D\u6C60\uFF0C\u5403\u526F\u624B CTA \u4E58\u7B97";
-        eneReason = "\u6FC0\u6D3B 120\u3010\u51A5\u601D\u62A4\u76FE\u301122%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR\uFF0C\u4E14\u6BCF\u70B9\u989D\u5916\u7CBE\u63D0\u4F9B +0.32% \u72EC\u7ACB\u6CD5\u4F24\u603B\u4E58\u533A(291\u7CBE\u6EE11.85\xD7)";
+        eneReason = "\u6FC0\u6D3B 120\u3010\u51A5\u601D\u62A4\u76FE\u301122%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR\uFF0C\u4E14\u6BCF\u70B9\u7CBE\u529B\u6309 +1.0% \u6C47\u5165\u68762\u6CD5\u7CFB\u52A0\u6CD5\u589E\u4F24\u6C60";
         excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.75, ene: 0.25 };
       } else if (!hasElemOverloadLive && isHighCritSec) {
         archetypeTitle = "\u6CD5\u672F\u66B4\u51FB\u534F\u540C \xB7 136\u654F\u6781\u610F+\u51A5\u601D\u589E\u4F24\u6D41";
@@ -32216,9 +32247,9 @@ html[data-ui-font-scale=standard] {
         vitTargetLabel = isHardcore ? "\u4E13\u5BB6\u5168\u704C (260+)" : "\u4E3B\u529B\u704C\u4F53 (70%\u4F59\u70B9)";
         eneTargetLabel = isHardcore ? "\u9762\u677F 140" : "140 \u2192 240+ (30%\u4F59\u70B9)";
         strReason = "\u591F\u7A7F 4 \u5B54\u3010\u7CBE\u795E\u3011\u541B\u4E3B\u76FE(+2\u5168\u6280/+35%FCR/+55%FHR)\u5E76\u62FF 156 \u51CF\u4F24\u5168\u6297\u57FA\u77F3\uFF1B\u7EAF\u6CD5\u7CFB\u591A\u70B9\u529B\u91CF\u65E0\u589E\u4F24";
-        dexReason = "\u914D\u5408\u526F\u4FEE\u66B4\u51FB\u52A0\u6210\u70B9\u51FA 136\u3010\u5251\u5723\u6781\u610F\u3011\u4EAB 1.62\xD7 \u6CD5\u672F\u66B4\u4F24\u4E0E ~12% \u66B4\u51FB\uFF08\u203B\u82E5\u540E\u671F\u9576\u5D4C\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011\u95010\u66B4\u51FB\uFF0C\u6D17\u70B9\u5C06\u654F\u6377\u5F52\u96F6\u6539\u704C\u7CBE\u4F53\uFF09";
+        dexReason = "\u914D\u5408\u526F\u4FEE\u66B4\u51FB\u52A0\u6210\u70B9\u51FA 136\u3010\u5251\u5723\u6781\u610F\u3011\u4EAB 1.65\xD7 \u6CD5\u672F\u66B4\u4F24\u4E0E ~12% \u66B4\u51FB\uFF08\u203B\u82E5\u540E\u671F\u9576\u5D4C\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011\u95010\u66B4\u51FB\uFF0C\u6D17\u70B9\u5C06\u654F\u6377\u5F52\u96F6\u6539\u704C\u7CBE\u4F53\uFF09";
         vitReason = "\u6491\u9AD8\u6CD5\u5766\u6709\u6548\u8840\u91CF\u5E76\u63D0\u5347\u6253\u51FB\u6062\u590D(FHR)\uFF0C\u9632\u9AD8\u8A93\u7EA6\u7CBE\u82F1\u7A81\u8138\u6253\u65AD\u65BD\u6CD5";
-        eneReason = "\u5F00\u542F 120\u3010\u51A5\u601D\u62A4\u76FE\u301122%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR\uFF0C\u5E76\u5403 +0.32%/\u70B9\u72EC\u7ACB\u6CD5\u4F24\u4E58\u533A(\u9762\u677F 291 \u7CBE\u5C01\u9876 1.85\xD7)";
+        eneReason = "\u5F00\u542F 120\u3010\u51A5\u601D\u62A4\u76FE\u301122%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR\uFF0C\u6BCF\u70B9\u7CBE\u529B\u6309 +1.0% \u6C47\u5165\u68762\u6CD5\u7CFB\u52A0\u6CD5\u589E\u4F24\u6C60";
         excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.7, ene: 0.3 };
       } else {
         archetypeTitle = hasElemOverloadLive ? "\u2605\u5143\u7D20\u8D85\u8F7D(0\u654F) \xB7 \u51A5\u601D\u9AD8\u7CBE\u6CD5\u7687\u6D41" : "\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D \xB7 0\u654F\u7CBE\u4F53\u53CC\u4FEE\u6CD5\u7687\u6D41";
@@ -32230,9 +32261,9 @@ html[data-ui-font-scale=standard] {
         vitTargetLabel = isHardcore ? "\u4E13\u5BB6\u5168\u704C (280+)" : "\u4E3B\u529B\u704C\u4F53 (65%\u4F59\u70B9)";
         eneTargetLabel = isHardcore ? "\u9762\u677F 135" : "175 \u2192 291\u5C01\u9876 (35%\u4F59\u70B9)";
         strReason = "\u51D1\u9762\u677F 156 \u7A7F\u3010\u7CBE\u795E\u3011\u541B\u4E3B\u76FE\u5E76\u6FC0\u6D3B +4%\u7269\u514D/+8%\u5168\u6297\u57FA\u77F3\uFF08\u82E5\u7A7F\u53CC\u804C\u9AA8\u6756\u5957\u4E0D\u62FF\u541B\u4E3B\u76FE\uFF0C\u4EC5\u591F\u7A7F\u80F8\u7532\u5373\u53EF\uFF09";
-        dexReason = hasElemOverloadLive ? "\u5DF2\u9576\u5D4C\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011\u9501\u6B7B 0% \u66B4\u51FB\u6362 1.38\xD7 \u72EC\u7ACB\u5E38\u9A7B\u4E58\u533A\uFF0C\u654F\u6377\u66B4\u51FB\u5B8C\u5168\u4F5C\u5E9F\uFF0C\u4E25\u683C 0 \u6295\u5165\uFF01" : "\u4E3B\u6D41\u914D\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011\u4EAB 1.38\xD7 \u5E38\u9A7B\u5143\u7D20/\u7EAF\u9B54\u589E\u4F24(\u95010\u66B4\u51FB)\uFF0C\u7701\u4E0B\u767E\u4F59\u70B9\u654F\u6377\u5168\u704C\u7CBE\u529B\u4E0E\u4F53\u529B\u6536\u76CA\u66F4\u9AD8";
+        dexReason = hasElemOverloadLive ? "\u5DF2\u9576\u5D4C\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011\u9501\u6B7B 0% \u66B4\u51FB\u6362 1.32\xD7 \u72EC\u7ACB\u5E38\u9A7B\u4E58\u533A\uFF0C\u654F\u6377\u66B4\u51FB\u5B8C\u5168\u4F5C\u5E9F\uFF0C\u4E25\u683C 0 \u6295\u5165\uFF01" : "\u4E3B\u6D41\u914D\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011\u4EAB 1.32\xD7 \u5E38\u9A7B\u5143\u7D20/\u7EAF\u9B54\u589E\u4F24(\u95010\u66B4\u51FB)\uFF0C\u7701\u4E0B\u767E\u4F59\u70B9\u654F\u6377\u5168\u704C\u7CBE\u529B\u4E0E\u4F53\u529B\u6536\u76CA\u66F4\u9AD8";
         vitReason = "\u9AD8\u8840\u91CF\u914D\u5408\u51A5\u601D\u6CD5\u529B\u62B5\u4F24\u5F62\u6210\u8840\u84DD\u53CC\u6C60\u627F\u4F24\uFF0C\u7ECF CTA / \u6A61\u6728\u4E58\u7B97\u540E\u786C\u5403\u6DF1\u6E0A\u9F50\u5C04";
-        eneReason = "\u7EAF\u6CD5\u7CFB\u9690\u85CF\u5927\u4E58\u533A\uFF01120 \u7CBE\u5F00 22%~32% \u6CD5\u529B\u62B5\u4F24+6%FCR\uFF0C\u6BCF\u70B9\u989D\u5916\u7CBE\u529B\u72EC\u7ACB\u589E\u5E45 +0.32% \u6CD5\u4F24(\u9762\u677F 291 \u7CBE\u6EE1 1.85\xD7)";
+        eneReason = "\u6CD5\u7CFB\u6838\u5FC3\u5C5E\u6027\uFF1A120 \u7CBE\u5F00 22%~32% \u6CD5\u529B\u62B5\u4F24+6%FCR\uFF0C\u6BCF\u70B9\u989D\u5916\u7CBE\u529B\u6309 +1.0% \u6C47\u5165\u68762\u52A0\u6CD5\u589E\u4F24\u6C60";
         excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.65, ene: 0.35 };
       }
     }
@@ -32251,7 +32282,7 @@ html[data-ui-font-scale=standard] {
       comboSynergyNotes.push("\u{1F6E1} \u5723\u76FE\u6EE1\u683C\u6321&\u6297\u6027\u4E0A\u9650\uFF1A\u795E\u5723\u683C\u6321\u5927\u5E45\u964D\u4F4E 75% \u6EE1\u683C\u6321\u6240\u9700\u654F\u6377\uFF1B\u526F\u4FEE\u5723\u6559 A \u503E\u5411\u7B2C 2 \u69FD\u70B9\u6EE1 12 \u7EA7\u6574\u9664\u89E3\u9501 +3% \u56DB\u7CFB\u6700\u5927\u6297\u6027\u4E0A\u9650\u3002");
     }
     if (!isMartial) {
-      comboSynergyNotes.push("\u{1F52E} \u7EAF\u6CD5\u7CFB\u56DB\u7EF4\u94C1\u5F8B\uFF1A\u529B\u91CF\u4EC5\u4F5C\u7A7F\u88C5\u4E0E 156 \u51CF\u4F24\u57FA\u77F3\uFF080 \u6CD5\u4F24\u52A0\u6210\uFF09\uFF1B\u7CBE\u529B\u6BCF\u70B9\u63D0\u4F9B +0.32% \u72EC\u7ACB\u6CD5\u4F24\u603B\u4E58\u533A\uFF08\u9762\u677F 291 \u7CBE\u5C01\u9876 1.85\xD7\uFF09\u5E76\u652F\u6491\u51A5\u601D\u62A4\u76FE\u3002");
+      comboSynergyNotes.push("\u{1F52E} \u7EAF\u6CD5\u7CFB\u56DB\u7EF4\u94C1\u5F8B\uFF1A\u529B\u91CF\u4EC5\u4F5C\u7A7F\u88C5\u4E0E 156 \u51CF\u4F24\u57FA\u77F3\uFF080 \u6CD5\u4F24\u52A0\u6210\uFF09\uFF1B\u7CBE\u529B\u6BCF\u70B9\u63D0\u4F9B +1.0% \u68762\u6CD5\u7CFB\u52A0\u6CD5\u589E\u4F24\u5E76\u652F\u6491 120 \u7CBE\u51A5\u601D\u62A4\u76FE\u3002");
     } else {
       comboSynergyNotes.push("\u2694 \u6B66\u5B66\u6B66\u5668\u56DB\u7EF4\u94C1\u5F8B\uFF1A\u529B\u91CF\u6BCF\u70B9 +0.9% \u6B66\u5668ED\uFF0C\u654F\u6377\u63D0\u4F9B\u66B4\u51FB/\u683C\u6321\u6216\u6700\u9AD8 22% \u65E0\u76FE\u8EAB\u6CD5\u95EA\u907F\uFF08\u5BF9\u7A7F\u900F\u6CD5\u672F\u4EA6\u6309 65% \u751F\u6548\uFF09\u3002");
     }
@@ -32572,14 +32603,14 @@ html[data-ui-font-scale=standard] {
           cls: "border-sky-500/70 bg-sky-950/85 text-sky-200",
           pattern: "\u8303\u56F4 + \u5355\u4F53\u7A7F\u523A",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(117/194%) \xB7 -%\u654C\u7535\u6297/\u4FE1\u5FF5/\u964D\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C \u4E0D\u5403\u6B66\u5668\u767D\u5B57/ED"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(117/194%) \xB7 -%\u654C\u7535\u6297/\u4FE1\u5FF5/\u964D\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32) \uFF5C \u4E0D\u5403\u6B66\u5668\u767D\u5B57/ED"
         },
         B: {
           dmgTag: "\u2744\uFE0F\u{1F525} \u51B0+\u706B\u53CC\u7CFB\u5143\u7D20",
           cls: "border-cyan-400/75 bg-indigo-950/85 text-cyan-200",
           pattern: "\u2605\u53CC\u8303\u56F4\u6CD5\u672F\u8F6E\u8F6C",
           isDualAoe: true,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(63/105%) \xB7 -%\u654C\u51B0/\u706B\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C \u51B0\u5C01\u7403\u63A7\u573A+3.4s\u4E5D\u5929\u9668\u77F3\u706B\u6D77\u4E92\u8865\u7834\u5355\u7CFB\u514D\u75AB"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(63/105%) \xB7 -%\u654C\u51B0/\u706B\u6297 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32) \uFF5C \u51B0\u5C01\u7403\u63A7\u573A+3.4s\u4E5D\u5929\u9668\u77F3\u706B\u6D77\u4E92\u8865\u7834\u5355\u7CFB\u514D\u75AB"
         }
       },
       necrotic_artifice: {
@@ -32588,7 +32619,7 @@ html[data-ui-font-scale=standard] {
           cls: "border-slate-400/75 bg-slate-900/90 text-slate-100",
           pattern: "\u8303\u56F4\u8D2F\u5C04 + \u5355\u4F53\u8FFD\u730E",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863 \xB7 \u6784\u88C5\u5171\u9E23/\u7EDF\u5FA1 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C \u767D\u9AA8\u7EAF\u9B54\u6781\u5C11\u5929\u654C\u514D\u75AB\uFF0C\u989D\u5916\u9644\u5C38\u7206\u6DF7\u4F24"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863 \xB7 \u6784\u88C5\u5171\u9E23/\u7EDF\u5FA1 \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32) \uFF5C \u767D\u9AA8\u7EAF\u9B54\u6781\u5C11\u5929\u654C\u514D\u75AB\uFF0C\u989D\u5916\u9644\u5C38\u7206\u6DF7\u4F24"
         },
         B: {
           dmgTag: "\u2623\u{1F525} \u5267\u6BD2 + \u5C38\u7206\u7269\u706B\u6DF7\u4F24",
@@ -32636,7 +32667,7 @@ html[data-ui-font-scale=standard] {
           cls: "border-yellow-400/75 bg-amber-950/85 text-yellow-100",
           pattern: "\u8303\u56F4\u795D\u9524 + \u8FDC\u7A0B\u5929\u96F7\u6E85\u5C04",
           isDualAoe: false,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 75/125%FCR\u65BD\u6CD5\u6863 \xB7 -%\u654C\u6297(\u81EA\u5E26\u4FE1\u5FF5\u5149\u73AF) \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C \u4E2D\u573A\u7EAF\u9B54\u529B\u573A\u4E0D\u5403\u6B66\u5668\u767D\u5B57"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 75/125%FCR\u65BD\u6CD5\u6863 \xB7 -%\u654C\u6297(\u81EA\u5E26\u4FE1\u5FF5\u5149\u73AF) \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32) \uFF5C \u4E2D\u573A\u7EAF\u9B54\u529B\u573A\u4E0D\u5403\u6B66\u5668\u767D\u5B57"
         },
         B: {
           dmgTag: "\u2694\u2726 \u7269\u7406 + \u5723\u5149\u7EAF\u9B54\u6DF7\u4F24",
@@ -32684,7 +32715,7 @@ html[data-ui-font-scale=standard] {
           cls: "border-emerald-400/75 bg-emerald-950/85 text-emerald-100",
           pattern: "\u2605\u53CC\u8303\u56F4\u98CE\u706B\u8F6E\u8F6C",
           isDualAoe: true,
-          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(68/99%) \xB7 -%\u654C\u51B0/\u706B/\u7269\u6297 \xB7 \u53EC\u5524\u517D\u7FA4\u7EDF\u5FA1% \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.38) \uFF5C 3.6s\u706B\u5C71\u5730\u88C2+\u9AD8\u9891\u9F99\u5377\u98CE\u7FA4"
+          scaling: "\u5403\uFF1A+\u6280\u80FD\u7B49\u7EA7 \xB7 FCR\u65BD\u6CD5\u6863(68/99%) \xB7 -%\u654C\u51B0/\u706B/\u7269\u6297 \xB7 \u53EC\u5524\u517D\u7FA4\u7EDF\u5FA1% \xB7 \u2605\u5143\u7D20\u8D85\u8F7D(\xD71.32) \uFF5C 3.6s\u706B\u5C71\u5730\u88C2+\u9AD8\u9891\u9F99\u5377\u98CE\u7FA4"
         },
         B: {
           dmgTag: "\u2694\u2744\uFE0F \u91CE\u6027\u7269\u7406 + \u6781\u5BD2\u6495\u88C2\u6DF7\u4F24",
@@ -32970,17 +33001,23 @@ html[data-ui-font-scale=standard] {
       const prof = this.getSynergyProfileForSlot(sl);
       const [r0, r1, r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
       const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
+      const isDynamicRoute = prof.doc !== "A" && prof.doc !== "B";
+      const dynDoc = isDynamicRoute ? getPrimaryDoctrineV2(prof.pri, prof.doc) : null;
       const isDocB = prof.doc === "B";
-      const activeAoeRk = isDocB ? r4 : r2;
-      const activeSinRk = isDocB ? r5 : r3;
-      const utilHardSyn = (r0 || 0) * prof.util0ToMain + (r1 || 0) * prof.util1ToMain;
+      const activeAoeRk = dynDoc ? Math.max(0, Number(sl?.charBuildV2?.priRanks?.[dynDoc.slots.aoe.id]) || 0) : isDocB ? r4 : r2;
+      const activeSinRk = dynDoc ? Math.max(0, Number(sl?.charBuildV2?.priRanks?.[dynDoc.slots.single.id]) || 0) : isDocB ? r5 : r3;
+      const aoePerLvl = dynDoc ? dynDoc.synergy.mainSelfPerHardPt : prof.aoePerLvl;
+      const sinToAoe = dynDoc ? dynDoc.synergy.siblingMainPerHardPt : prof.sinToAoe;
+      const sinPerLvl = dynDoc ? dynDoc.synergy.mainSelfPerHardPt : prof.sinPerLvl;
+      const aoeToSin = dynDoc ? dynDoc.synergy.siblingMainPerHardPt : prof.aoeToSin;
+      const utilHardSyn = (r0 || 0) * (dynDoc ? dynDoc.synergy.wardPerHardPt : prof.util0ToMain) + (r1 || 0) * (dynDoc ? dynDoc.synergy.corePerHardPt : prof.util1ToMain);
       const subMoreForDisplay = includeKeystoneDisplay ? calcSubMasteryMoreMultiplier(secTotal) : 1;
       if (skillKind === "chain_light") {
-        const rawM = (1 + activeAoeRk * prof.aoePerLvl) * (1 + activeSinRk * prof.sinToAoe + utilHardSyn) * subMoreForDisplay;
+        const rawM = (1 + activeAoeRk * aoePerLvl) * (1 + activeSinRk * sinToAoe + utilHardSyn) * subMoreForDisplay;
         return Number.isFinite(rawM) ? Math.min(18, Math.max(1, rawM)) : 1;
       }
       if (skillKind === "light_bolt") {
-        const rawM = (1 + activeSinRk * prof.sinPerLvl) * (1 + activeAoeRk * prof.aoeToSin + utilHardSyn) * subMoreForDisplay;
+        const rawM = (1 + activeSinRk * sinPerLvl) * (1 + activeAoeRk * aoeToSin + utilHardSyn) * subMoreForDisplay;
         return Number.isFinite(rawM) ? Math.min(18, Math.max(1, rawM)) : 1;
       }
       return 1;
@@ -33526,11 +33563,43 @@ html[data-ui-font-scale=standard] {
       const c = Game.combat;
       if (!sl || sl.isFallenHardcore || !c?.hero || c.hero.hp <= 0) return false;
       const st = getHeroAggregatedStats();
-      if (!st.mounted_oskill_v2) {
-        showToast("\u7B2C 5 \u4E3B\u52A8\u69FD\u4E3A\u7A7A\uFF1A\u8BF7\u5148\u9009\u62E9\u5E76\u6302\u8F7D\u88C5\u5907\u8D4B\u4E88\u7684\u6280\u80FD", "info");
+      const avail = Array.isArray(st.available_oskills_v2) ? st.available_oskills_v2 : [];
+      const mounted = st.mounted_oskill_v2 || null;
+      if (!mounted) {
+        const blocked = avail.find((x) => !x.eligibleToActivate);
+        if (blocked) {
+          showToast(`\u{1F512} \u7B2C 5 \u69FD\u3010${blocked.spec.name}\u3011\u53D7\u5207\u624B\u9632\u706B\u5899\u62E6\u622A\uFF1A${blocked.ineligibleReason}`, "warn");
+        } else {
+          showToast("\u7B2C 5 \u4E3B\u52A8\u69FD\u4E3A\u7A7A\uFF1A\u8BF7\u5148\u5728\u89D2\u8272\u9875\u9009\u62E9\u5E76\u6302\u8F7D\u88C5\u5907\u8D4B\u4E88\u7684\u6280\u80FD", "info");
+        }
         return false;
       }
-      if ((c.tick || 0) < (c.oskillActionReadyAt || 0)) return false;
+      if ((c.tick || 0) < (c.oskillActionReadyAt || 0)) {
+        const remSec = (((c.oskillActionReadyAt || 0) - (c.tick || 0)) / 25).toFixed(1);
+        showToast(`\u23F3 \u7B2C 5 \u69FD\u3010${mounted.spec.name}\u3011\u65BD\u653E\u52A8\u4F5C\u4E2D (${remSec}s)`, "info");
+        return false;
+      }
+      const aliveEnemies = (c.enemies || []).filter((e) => e && e.hp > 0);
+      if (aliveEnemies.length === 0 && (mounted.spec.gambitCategory === "active_combat" || mounted.spec.gambitCategory === "tactical_zone")) {
+        showToast(`\u7B2C 5 \u69FD\u3010${mounted.spec.name}\u3011\u9700\u8981\u573A\u4E0A\u5B58\u5728\u76EE\u6807\u624D\u53EF\u65BD\u653E`, "info");
+        return false;
+      }
+      const baseState = c.oskillStateV2 ?? createCombatStateV2();
+      const previewState = {
+        ...baseState,
+        currentTick: c.tick || 0,
+        mana: c.hero.mana || 0,
+        effects: activeOskillEffectsV2({ ...baseState, currentTick: c.tick || 0 }, avail),
+        mercHpRatio: c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1,
+        heroUnderDanger: c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35,
+        aliveEnemyCount: aliveEnemies.length,
+        hasEliteOrBoss: aliveEnemies.some((e) => e.isElite || e.isBoss)
+      };
+      const previewDec = evaluateFifthSlotGambitTickV2(mounted, previewState, void 0, true);
+      if (!previewDec.shouldTrigger) {
+        showToast(`\u7B2C 5 \u69FD\u3010${mounted.spec.name}\u3011\u6682\u4E0D\u53EF\u65BD\u653E\uFF1A${previewDec.reason}`, "info");
+        return false;
+      }
       c.manualOskillRequested = true;
       renderAll();
       return true;
@@ -34533,6 +34602,7 @@ html[data-ui-font-scale=standard] {
     const lvlSkillBonus = (heroLvl >= 30 ? 1 : 0) + (heroLvl >= 60 ? 1 : 0) + (heroLvl >= 90 ? 1 : 0);
     st.all_skills = (st.all_skills || 0) + lvlSkillBonus;
     let allocVitLife = 0, allocEneMana = 0;
+    let hasNativeBattleOrders = false;
     if (Boolean(BuildSynergyCore) && activeSlotObj) {
       const b = BuildSynergyCore.ensureBuild(activeSlotObj);
       const qrStats = ensureSlotQuestRewards(activeSlotObj).akaraAllStats || 0;
@@ -34702,7 +34772,7 @@ html[data-ui-font-scale=standard] {
         magic: gearElemVectors.gearPierceByElem.magic + v2SecStats.pierce_magic,
         poison: gearElemVectors.gearPierceByElem.poison + v2SecStats.pierce_poison
       };
-      st.pierce_all_elem = (st.pierce_all_elem || 0) + gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
+      st.pierce_all_elem = gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
       st.inc_dmg_by_elem = {
         phys: gearElemVectors.gearIncByElem.phys + v2SecStats.inc_dmg_phys,
         fire: gearElemVectors.gearIncByElem.fire + v2SecStats.inc_dmg_fire,
@@ -34718,6 +34788,7 @@ html[data-ui-font-scale=standard] {
       const oskillSources = extractOskillSourcesFromEquippedMapV2(Game.equipped || {});
       const nativeDoctrine = getPrimaryDoctrineV2(activeMastery, activeSlotObj.charBuildV2?.priDoctrine || "A");
       const nativeRanks = Object.fromEntries(Object.values(nativeDoctrine.slots).map((skill) => [skill.id, activeSlotObj.charBuildV2?.priRanks[skill.id] || 0]));
+      hasNativeBattleOrders = (nativeRanks["pen_battle_orders_cry"] || 0) > 0;
       const availOskills = resolveAvailableOskillMountsV2({
         nativeRanks,
         allSkillsBonus: st.all_skills || 0,
@@ -34731,7 +34802,7 @@ html[data-ui-font-scale=standard] {
       st.available_oskills_v2 = availOskills;
       st.mounted_oskill_v2 = mountedOskill;
       if (mountedOskill && mountedOskill.eligibleToActivate && mountedOskill.spec.activeBuffEffects) {
-        const oskillAlwaysOrActive = mountedOskill.spec.gambitCategory === "cross_summon" || mountedOskill.spec.gambitCategory === "blink_mobility" || mountedOskill.oskillId === "oskill_inquisitor_seal" && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0;
+        const oskillAlwaysOrActive = mountedOskill.oskillId === "oskill_ancient_grizzly" && Boolean(Game.combat?.oskillGrizzlyAlive) || mountedOskill.spec.gambitCategory === "blink_mobility" || mountedOskill.oskillId === "oskill_inquisitor_seal" && Boolean(Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0);
         if (oskillAlwaysOrActive) {
           const oMods = mountedOskill.spec.activeBuffEffects(mountedOskill.effectiveSkillLevel);
           if (oMods.phys_dr_pct) st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + oMods.phys_dr_pct);
@@ -34841,7 +34912,7 @@ html[data-ui-font-scale=standard] {
     const baseLifeFromLvl = 240 + heroLvl * 8 + allocVitLife + questLifeBonus;
     const baseManaFromLvl = 150 + heroLvl * 5.5 + allocEneMana;
     const rawBoGrant = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
-    const boBase = rawBoGrant > 0 ? activeMastery === "zealot_penitent" ? Math.min(3, rawBoGrant) : rawBoGrant : 0;
+    const boBase = rawBoGrant > 0 ? hasNativeBattleOrders ? Math.min(3, rawBoGrant) : rawBoGrant : 0;
     const boSkillTotal = boBase > 0 ? boBase + (st.all_skills || 0) + (swapBoOskill > 0 ? Math.min(2, swapShieldSkills) : 0) : 0;
     const ctaPct = boBase > 0 ? Math.min(95, 32 + boSkillTotal * 3) : 0;
     const effBoPct = Math.max(ctaPct, mercBoLifePct) + (ctaPct > 0 && mercBoLifePct > 0 ? 10 : 0);
@@ -46703,7 +46774,7 @@ html[data-ui-font-scale=standard] {
 
   // src/ui-shell/components/CharacterMasteryView.tsx
   function CharacterMasteryView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u57FA\u7840\u6280\u80FD\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAllocComboAll", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]", title: "\u6309\u5F53\u524D\u4E3B\u526F\u53CC\u4E13\u7CBE\u7EC4\u5408\u4E0EA/B\u8DEF\u7EBF\uFF0C\u4E00\u952E\u667A\u80FD\u5206\u914D\u5168\u90E8\u672A\u5206\u914D\u7684\u56DB\u7EF4\u5C5E\u6027\u70B9\u4E0E65/35\u4E3B\u526F\u6280\u80FD\u70B9" }, "\u2605 \u53CC\u804C\u63A8\u8350\u914D\u70B9"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +4%\u7269\u514D/+8%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +10%\u653B\u901F/+6%\u538B\u788E/\u66B4\u4F241.62\xD7 \u53CA\u76FE\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR \u53CA\u68762\u6CD5\u4F24\u52A0\u6CD5\u6C60 +1%/\u70B9\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { id: "mobCharSubTabBar", className: "grid grid-cols-3 gap-1.5 md:hidden" }, /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "skills", className: "ruin-btn-ember py-2 text-xs font-semibold" }, "\u{1F333} \u53CC\u4E13\u7CBE\u6280\u80FD"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "stats", className: "ruin-btn py-2 text-xs font-semibold" }, "\u25C8 \u5C5E\u6027\u4E0E\u9762\u677F"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "gambit", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F916} Gambit \u6218\u672F")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { "data-mob-char-pane": "stats", className: "mob-pane-hidden lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charSheetXpProgressCard", className: "d2-card p-3.5 border border-amber-600/55 bg-gradient-to-r from-[#1a140c] via-[#13100c] to-[#17130d] text-xs mono-num space-y-2" }), /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "charHero8BitShrineCard", className: "d2-card p-3.5 space-y-2.5 border border-[#5a462c]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u{1F579} 8-Bit \u5148\u9A71\u5168\u8EAB\u795E\u9F9B & \u6838\u5FC3\u795E\u88C5\u5F02\u8C61"), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnTrigger8BitPosePreview", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u70B9\u51FB\u6F14\u7EC3\u5F53\u524D\u4E13\u7CBE 8-Bit \u6325\u51FB\u7A81\u8FDB\u4E0E\u672C\u547D\u6280\u80FD\u7279\u6548\uFF08\u4E5F\u53EF\u76F4\u63A5\u70B9\u51FB\u5DE6\u4FA7\u89D2\u8272\u753B\u50CF\u89E6\u53D1\uFF09" }, "\u{1F5E1} \u6218\u59FF\u6F14\u6B66"), /* @__PURE__ */ h("button", { id: "btnToggle8BitPaperDollAnim", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200", title: "\u5F00\u542F\u6216\u6682\u505C 8-Bit \u547C\u5438\u5F85\u673A\u4E0E\u6838\u5FC3\u795E\u88C5\u6D41\u5149\u5E27\u52A8\u753B" }, "\u2728 \u52A8\u6548: \u5F00"))), /* @__PURE__ */ h("div", { className: "flex flex-col sm:flex-row items-center sm:items-stretch gap-3" }, /* @__PURE__ */ h("div", { className: "shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center" }, /* @__PURE__ */ h("canvas", { id: "charHero8BitShrineCanvas", width: 192, height: 240, className: "w-[156px] h-[195px] sm:w-[176px] sm:h-[220px] pixel-art-canvas block cursor-pointer", title: "\u70B9\u51FB\u5148\u9A71\u5168\u8EAB\u50CF\u6F14\u7EC3 8-Bit \u672C\u547D\u6218\u59FF\u4E0E\u6280\u80FD\u8FF8\u53D1" })), /* @__PURE__ */ h("div", { className: "flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full" }, /* @__PURE__ */ h("div", { id: "charHero8BitMetaBox", className: "space-y-1 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#b8a78e] font-semibold" }, "\u5DF2\u6FC0\u6D3B\u795E\u88C5\u50CF\u7D20\u5F02\u8C61\uFF08\u60AC\u505C\u82AF\u7247\u53EF\u5355\u72EC\u805A\u5149\u9884\u89C8\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charHero8BitFxChips", className: "flex flex-wrap gap-1.5" }))))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "skills", className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "gambit", className: "mob-pane-hidden d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("p", { id: "gambitActivePostureReadout", className: "text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5" }, "\u5F53\u524D\u6218\u672F\u59FF\u6001\uFF1A\u7EF4\u6301\u4E13\u7CBE\u589E\u76CA/\u51CF\u76CA\u8D77\u624B\uFF0C\u22652 \u602A\u4F7F\u7528\u7FA4\u653B\u6E05\u573A\u3001\u5355\u602A\u81EA\u52A8\u5207\u9AD8\u500D\u7387\u5355\u70B9\u4E3B\u653B"), /* @__PURE__ */ h("div", { id: "gambitFifthSlotCard", className: "p-2.5 rounded-lg bg-[#14110d] border border-[#4a3b26] text-xs space-y-1.5" }), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u57FA\u7840\u6280\u80FD\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAllocComboAll", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]", title: "\u6309\u5F53\u524D\u4E3B\u526F\u53CC\u4E13\u7CBE\u7EC4\u5408\u4E0EA/B\u8DEF\u7EBF\uFF0C\u4E00\u952E\u667A\u80FD\u5206\u914D\u5168\u90E8\u672A\u5206\u914D\u7684\u56DB\u7EF4\u5C5E\u6027\u70B9\u4E0E65/35\u4E3B\u526F\u6280\u80FD\u70B9" }, "\u2605 \u53CC\u804C\u63A8\u8350\u914D\u70B9"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +4%\u7269\u514D/+8%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +10%\u653B\u901F/+6%\u538B\u788E/\u66B4\u4F241.65\xD7 \u53CA\u76FE\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR \u53CA\u68762\u6CD5\u4F24\u52A0\u6CD5\u6C60 +1%/\u70B9\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { id: "mobCharSubTabBar", className: "grid grid-cols-3 gap-1.5 md:hidden" }, /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "skills", className: "ruin-btn-ember py-2 text-xs font-semibold" }, "\u{1F333} \u53CC\u4E13\u7CBE\u6280\u80FD"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "stats", className: "ruin-btn py-2 text-xs font-semibold" }, "\u25C8 \u5C5E\u6027\u4E0E\u9762\u677F"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "gambit", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F916} Gambit \u6218\u672F")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { "data-mob-char-pane": "stats", className: "mob-pane-hidden lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charSheetXpProgressCard", className: "d2-card p-3.5 border border-amber-600/55 bg-gradient-to-r from-[#1a140c] via-[#13100c] to-[#17130d] text-xs mono-num space-y-2" }), /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "charHero8BitShrineCard", className: "d2-card p-3.5 space-y-2.5 border border-[#5a462c]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u{1F579} 8-Bit \u5148\u9A71\u5168\u8EAB\u795E\u9F9B & \u6838\u5FC3\u795E\u88C5\u5F02\u8C61"), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnTrigger8BitPosePreview", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u70B9\u51FB\u6F14\u7EC3\u5F53\u524D\u4E13\u7CBE 8-Bit \u6325\u51FB\u7A81\u8FDB\u4E0E\u672C\u547D\u6280\u80FD\u7279\u6548\uFF08\u4E5F\u53EF\u76F4\u63A5\u70B9\u51FB\u5DE6\u4FA7\u89D2\u8272\u753B\u50CF\u89E6\u53D1\uFF09" }, "\u{1F5E1} \u6218\u59FF\u6F14\u6B66"), /* @__PURE__ */ h("button", { id: "btnToggle8BitPaperDollAnim", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200", title: "\u5F00\u542F\u6216\u6682\u505C 8-Bit \u547C\u5438\u5F85\u673A\u4E0E\u6838\u5FC3\u795E\u88C5\u6D41\u5149\u5E27\u52A8\u753B" }, "\u2728 \u52A8\u6548: \u5F00"))), /* @__PURE__ */ h("div", { className: "flex flex-col sm:flex-row items-center sm:items-stretch gap-3" }, /* @__PURE__ */ h("div", { className: "shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center" }, /* @__PURE__ */ h("canvas", { id: "charHero8BitShrineCanvas", width: 192, height: 240, className: "w-[156px] h-[195px] sm:w-[176px] sm:h-[220px] pixel-art-canvas block cursor-pointer", title: "\u70B9\u51FB\u5148\u9A71\u5168\u8EAB\u50CF\u6F14\u7EC3 8-Bit \u672C\u547D\u6218\u59FF\u4E0E\u6280\u80FD\u8FF8\u53D1" })), /* @__PURE__ */ h("div", { className: "flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full" }, /* @__PURE__ */ h("div", { id: "charHero8BitMetaBox", className: "space-y-1 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#b8a78e] font-semibold" }, "\u5DF2\u6FC0\u6D3B\u795E\u88C5\u50CF\u7D20\u5F02\u8C61\uFF08\u60AC\u505C\u82AF\u7247\u53EF\u5355\u72EC\u805A\u5149\u9884\u89C8\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charHero8BitFxChips", className: "flex flex-wrap gap-1.5" }))))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "skills", className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "gambit", className: "mob-pane-hidden d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("p", { id: "gambitActivePostureReadout", className: "text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5" }, "\u5F53\u524D\u6218\u672F\u59FF\u6001\uFF1A\u7EF4\u6301\u4E13\u7CBE\u589E\u76CA/\u51CF\u76CA\u8D77\u624B\uFF0C\u22652 \u602A\u4F7F\u7528\u7FA4\u653B\u6E05\u573A\u3001\u5355\u602A\u81EA\u52A8\u5207\u9AD8\u500D\u7387\u5355\u70B9\u4E3B\u653B"), /* @__PURE__ */ h("div", { id: "gambitFifthSlotCard", className: "p-2.5 rounded-lg bg-[#14110d] border border-[#4a3b26] text-xs space-y-1.5" }), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
   }
 
   // src/ui-shell/components/HolyGrailSanctuaryView.tsx
@@ -51026,7 +51097,7 @@ html[data-ui-font-scale=standard] {
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-cyan-300">\u{1F5E1} \u603B\u654F\u6377 \u2265 136</td>
                       <td class="p-1.5 border border-[#2e1e18]">\u5E7B\u5316\u5251\u8FD1\u6218 / \u5F13\u6807\u6E38\u4FA0 / \u5723\u76FE\u683C\u6321\u6D41</td>
-                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011</strong>\uFF1A<strong>+10% \u653B\u901F(IAS) + 6% \u538B\u788E(CB) + \u66B4\u51FB\u4F24\u5BB3\u500D\u7387\u4ECE 1.45\xD7 \u63D0\u5347\u81F3 1.62\xD7</strong>\uFF01\uFF08\u6E38\u4FA0\u5806\u5230 <strong>183 \u654F\u6377</strong>\u518D\u5347\u534E <strong>100% \u6EE1\u7A7F\u523A\u7BAD</strong>\uFF1B\u6301\u771F\u76FE\u804C\u4E1A\u6309\u654F\u6377\u52A8\u6001\u8FFD\u6EE1 <strong>75% \u683C\u6321\u4E0A\u9650</strong>\uFF09</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011</strong>\uFF1A<strong>+10% \u653B\u901F(IAS) + 6% \u538B\u788E(CB) + \u66B4\u51FB\u4F24\u5BB3\u500D\u7387\u4ECE 1.50\xD7 \u63D0\u5347\u81F3 1.65\xD7</strong>\uFF01\uFF08\u6E38\u4FA0\u5806\u5230 <strong>183 \u654F\u6377</strong>\u518D\u5347\u534E <strong>100% \u6EE1\u7A7F\u523A\u7BAD</strong>\uFF1B\u6301\u771F\u76FE\u804C\u4E1A\u6309\u654F\u6377\u52A8\u6001\u8FFD\u6EE1 <strong>75% \u683C\u6321\u4E0A\u9650</strong>\uFF09</td>
                     </tr>
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-purple-300">\u{1F52E} \u603B\u7CBE\u529B \u2265 120</td>

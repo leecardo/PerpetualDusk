@@ -4237,15 +4237,16 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.equipped.ring = testLightRing;
     CoreSim.Game.equipped.ring_2 = testTriAmu;
     const pSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(pSt.pierce_all_elem, 15, '[v99 #2] Equipped pierce_all_elem is counted once (15, not 30)');
     const derivedHtml = UiCodex99.renderCharacterDerivedV2SummaryHtml(pSt, pSl);
     assert.ok(
       derivedHtml.includes('六系独立个人穿抗') &&
-      derivedHtml.includes('⚡电穿') && derivedHtml.includes(`-${pSt.pierce_by_elem.light + pSt.pierce_all_elem}%`) &&
-      derivedHtml.includes('🔥火穿') && derivedHtml.includes(`-${pSt.pierce_by_elem.fire + pSt.pierce_all_elem}%`) &&
-      derivedHtml.includes('✦魔穿') && derivedHtml.includes(`-${pSt.pierce_by_elem.magic}%`) &&
+      derivedHtml.includes('⚡电穿') && derivedHtml.includes('-40%') &&
+      derivedHtml.includes('🔥火穿') && derivedHtml.includes('-15%') &&
+      derivedHtml.includes('✦魔穿') && derivedHtml.includes('-0%') &&
       derivedHtml.includes('桶2加法池') && derivedHtml.includes('桶3副修乘区') &&
       derivedHtml.includes('原生转系'),
-      '[v99 #2] Character Derived Panel renders live independent pierces & 4-Bucket summary'
+      '[v99 #2] Character Derived Panel accurately renders 6-element independent pierces (-40% Light, -15% Fire/Cold, -0% Magic) & 4-Bucket summary'
     );
     CoreSim.Game.equipped.ring = null;
     CoreSim.Game.equipped.ring_2 = null;
@@ -4306,9 +4307,9 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     const manualManaAfter = CoreSim.Game.combat.hero.mana;
     assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), false, '[v99 #3] Manual cast respects the scheduler action lock');
     CoreSim.Game.combat.tick += 100;
-    assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), true, '[v99 #3] Can queue again after the action lock');
+    assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), false, '[v99 #3] Manual repeat rejects while buff effect is still active');
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([manualDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
-    assert.strictEqual(CoreSim.Game.combat.hero.mana, manualManaAfter, '[v99 #3] Manual repeat cannot bypass cooldown or active-effect checks');
+    assert.strictEqual(CoreSim.Game.combat.hero.mana, manualManaAfter, '[v99 #3] Active-effect manual rejection consumes zero mana');
 
     // 4. Horadric Codex Tab 8: 4x4 = 16 Cross-Tag Keystone Matrix & 7-Oskill Compendium
     const codexHtml99 = UiCodex99.renderCodexProprietarySystemsHtml(pSl, 88);
@@ -4329,4 +4330,127 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   }
 
   console.log('[PASS] v99 Phase 3 UI Shell Upgrade (Dynamic A/B/C+ Doctrines & 9th-Class Campfire, 6-Element Pierce & 4-Bucket Panel, 5th-Slot Oskill HUD/[9]/Gambit Switcher & Codex 4x4 Keystone Matrix) Verified!');
+}
+
+// ============================================================================
+// [v99-1] Post-Merge Regression Fixes Suite
+// ============================================================================
+{
+  const toasts991 = [];
+  const origUiHooks991 = { ...CoreSim.getUiHooks() };
+  CoreSim.bindUiShellToPorts({
+    showToast(text, tone = 'info') {
+      toasts991.push({ text, tone });
+    },
+  });
+  const necPlug991 = CoreSim.getMasteryPluginV2('necrotic_artifice');
+  try {
+    // 1. Dynamic Route C passes InvariantAuditor and scales live calcPrimarySkillMultiplier
+    necPlug991.doctrines.C = {
+      ...necPlug991.doctrines.A,
+      code: 'C',
+      name: '冥河血傀统御流',
+      slots: {
+        ...necPlug991.doctrines.A.slots,
+        aoe: { ...necPlug991.doctrines.A.slots.aoe, id: 'nec_c_blood_nova_991' },
+        single: { ...necPlug991.doctrines.A.slots.single, id: 'nec_c_crimson_lance_991' },
+      },
+    };
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v991动态C号', 'softcore', 'necrotic_artifice', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const slC991 = CoreSim.ChronicleRuntime.getActiveSlot();
+    slC991.level = 30;
+    slC991.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
+    slC991.charBuild.secSkills = [0, 0, 0, 0];
+    CoreSim.BuildSynergyCore.switchDoctrine('C');
+    const multC0 = CoreSim.BuildSynergyCore.calcPrimarySkillMultiplier(slC991, 'chain_light', true);
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('nec_c_blood_nova_991', 'C', 10);
+    const multC10 = CoreSim.BuildSynergyCore.calcPrimarySkillMultiplier(slC991, 'chain_light', true);
+    assert.ok(multC10 > multC0, `[v99-1 #1] Dynamic Route C hard ranks scale live multiplier (${multC0} -> ${multC10})`);
+    await CoreSim.ChronicleRuntime.flushToIdb(true);
+    const auditC991 = CoreSim.InvariantAuditorCore.runInvariantAudit(true);
+    assert.strictEqual(auditC991.ok, true, `[v99-1 #1] InvariantAuditor accepts dynamic Route C (failed=${auditC991.checks.filter(c => !c.ok).map(c => c.name).join(', ')})`);
+
+    // 2. Penitent Sec A Ironwall Cry applies live weakenTicks (15% trash / 7.5% boss) and decays in stepSingleTick
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v991铁壁挫志号', 'softcore', 'storm_sorcery', 'zealot_penitent', 'pure_zero_legacy_lv1');
+    const slWk = CoreSim.ChronicleRuntime.getActiveSlot();
+    slWk.level = 85;
+    slWk.charBuild.secDoctrine = 'A';
+    slWk.charBuild.secSkills = [6, 6, 9, 3];
+    CoreSim.syncSlotCharBuildV2(slWk);
+    const stWk = CoreSim.getHeroAggregatedStats();
+    const wkMob = { uid: 'wk_m', name: '挫志木桩', hp: 500000, maxHp: 500000, lvl: 85, atkDmg: [100, 100], totalF: 100, elapsed: 0, resProfile: { phys: 0, light: 0, fire: 0 } };
+    for (let t = 1; t <= 120; t++) {
+      CoreSim.Game.combat.tick = t;
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([wkMob], stWk, CoreSim.getMercAggregatedStats());
+      if ((wkMob.weakenTicks || 0) > 0) break;
+    }
+    assert.strictEqual(wkMob.weakenTicks, 50, '[v99-1 #2] Penitent Sec A Ironwall Cry inflicts 50-tick weaken debuff');
+    assert.strictEqual(wkMob.weakenPct, 15, '[v99-1 #2] Ironwall Cry weaken magnitude is 15%');
+    assert.strictEqual(wkMob.weakenBossEff, 0.5, '[v99-1 #2] Ironwall Cry weaken scales to 0.5x on bosses');
+    CoreSim.Game.combat.enemies = [wkMob];
+    CoreSim.Game.paused = false;
+    CoreSim.stepSingleTick();
+    assert.strictEqual(wkMob.weakenTicks, 49, '[v99-1 #2] stepSingleTick decrements enemy weakenTicks');
+
+    // 3. Penitent Route B (no native Battle Orders learned) retains full +6 CTA panel battle_orders_pct
+    const cta991 = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    cta991.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v991苦修B', 'softcore', 'zealot_penitent', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const slPenB991 = CoreSim.ChronicleRuntime.getActiveSlot();
+    slPenB991.level = 10;
+    slPenB991.charBuild.doctrine = 'B';
+    slPenB991.charBuild.priSkills = [5, 1, 0, 0, 1, 1];
+    CoreSim.syncSlotCharBuildV2(slPenB991);
+    CoreSim.Game.equipped.alt_weapon = cta991;
+    const stPenB991 = CoreSim.getHeroAggregatedStats();
+
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v991法师CTA', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const slSorc991 = CoreSim.ChronicleRuntime.getActiveSlot();
+    slSorc991.level = 10;
+    CoreSim.Game.equipped.alt_weapon = cta991;
+    const stSorc991 = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stPenB991.battle_orders_pct, stSorc991.battle_orders_pct, `[v99-1 #3] Penitent Route B without native BO matches Sorc CTA bonus (${stPenB991.battle_orders_pct}% === ${stSorc991.battle_orders_pct}%)`);
+
+    // 4. Grizzly oskill does not inject panel buffs before summon; manual [9] CTA works with 0 enemies & 0-mana teleport fails with toast
+    const bear991 = CoreSim.createRareItem('flail', 85, true, 1);
+    bear991.modifiers = [{ stat: 'oskill_ancient_grizzly', value: 5, source: 'runeword' }];
+    CoreSim.Game.equipped.alt_weapon = null;
+    CoreSim.Game.equipped.weapon = bear991;
+    CoreSim.Game.combat.oskillGrizzlyAlive = false;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_ancient_grizzly');
+    assert.strictEqual(CoreSim.getHeroAggregatedStats().pack_intercept_pct, 0, '[v99-1 #4] Unsummoned Ancient Grizzly does not grant panel pack_intercept_pct');
+    CoreSim.Game.combat.oskillGrizzlyAlive = true;
+    assert.ok(CoreSim.getHeroAggregatedStats().pack_intercept_pct > 0, '[v99-1 #4] Summoned Ancient Grizzly grants panel pack_intercept_pct');
+
+    CoreSim.Game.equipped.weapon = null;
+    CoreSim.Game.equipped.alt_weapon = cta991;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_battle_orders');
+    CoreSim.Game.combat.enemies = [];
+    CoreSim.Game.combat.waveTransitLeft = 8;
+    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.oskillActionReadyAt = 0;
+    CoreSim.Game.combat.oskillStateV2 = CoreSim.createCombatStateV2();
+    CoreSim.Game.paused = false;
+    assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), true, '[v99-1 #4] Manual [9] CTA queues cleanly with no enemies');
+    CoreSim.stepSingleTick();
+    assert.ok(CoreSim.Game.combat.oskillBoBuffTicks >= 2990, '[v99-1 #4] Manual [9] CTA executes during wave transit / camp with 0 enemies');
+
+    const enigma991 = CoreSim.createRareItem('archon_plate', 85, true, 1);
+    enigma991.modifiers = [{ stat: 'teleport_oskill', value: 1, source: 'runeword' }];
+    CoreSim.Game.equipped.armor = enigma991;
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_teleport');
+    CoreSim.Game.combat.oskillActionReadyAt = 0;
+    CoreSim.Game.combat.oskillStateV2 = CoreSim.createCombatStateV2();
+    CoreSim.Game.combat.hero.mana = 0;
+    toasts991.length = 0;
+    assert.strictEqual(CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual(), false, '[v99-1 #4] Manual [9] teleport with 0 mana rejects immediately');
+    assert.ok(toasts991.some(t => t.text.includes('法力不足')), '[v99-1 #4] Manual [9] rejection surfaces clear toast feedback');
+  } finally {
+    delete necPlug991.doctrines.C;
+    CoreSim.Game.equipped.armor = null;
+    CoreSim.Game.equipped.weapon = null;
+    CoreSim.Game.equipped.alt_weapon = null;
+    CoreSim.bindUiShellToPorts(origUiHooks991);
+  }
+  console.log('[PASS] v99-1 Post-Merge Regression Fixes (No Double Pierce, Route-C Audit/Mult, Live Ironwall Weaken, Penitent-B CTA Cap, Summon-Gated Grizzly & Manual [9] Camp/Toast) Verified!');
 }

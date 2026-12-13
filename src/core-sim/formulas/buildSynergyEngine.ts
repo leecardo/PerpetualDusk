@@ -16,6 +16,9 @@ import { Stage7Runtime } from '../combat/monsterEcology';
 import { SHIELD_BASE_BLOCK_MAP, calcRequiredDexForTargetBlock } from './animBreakpoints';
 import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards, isRealBlockShieldEquipped } from './statsAndPierce';
 import {
+  activeOskillEffectsV2,
+  createCombatStateV2,
+  evaluateFifthSlotGambitTickV2,
   calcSubMasteryConversionAlpha,
   calcSubMasteryMoreMultiplier,
   evalNodeModifierAtRank,
@@ -222,7 +225,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     vitTargetLabel = '其余全灌 (280+)';
     eneTargetLabel = needEne ? '面板 120' : '不加 (底25)';
     strReason = '激活 156【君主统御】+4%物免/+8%全抗/+5%CB，提供近战ED并提高 RATA 护甲折算点伤';
-    dexReason = '越过 136【幻化剑圣极意】(+10%IAS/+6%CB/1.62×暴伤)，配合本命神圣之盾锁死 75% 满盾格挡与 RATA 点伤';
+    dexReason = '越过 136【幻化剑圣极意】(+10%IAS/+6%CB/1.65×暴伤)，配合本命神圣之盾锁死 75% 满盾格挡与 RATA 点伤';
     vitReason = '全部剩余点灌入体力，配合 75% 满格挡与 85% 高抗上限构筑红门正面硬刚血池';
     eneReason = needEne ? '辅修奥法系补至 120 精开启 22% 法力抵伤护盾与 +15.2% 奥术附武乘区' : '热诚与盾击蓝耗极低，无需投入精力';
     excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
@@ -239,7 +242,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     strReason = '穿巨神之刃/重甲并激活 156【君主统御】+4%物免/+8%全抗/+5%CB，每点提供 +0.9% 近战ED';
     dexReason = hasElemOverloadLive
       ? `够穿幻化之刃/神爪并激活 136【剑圣极意】+10%IAS/+6%CB（当前已镶元素超载锁0暴击，无需再堆额外暴击敏）`
-      : `穿幻化之刃/精英爪，激活 136【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤)，同步叠加${isAsnB ? '双爪格挡(56%上限)' : '双刃招架(38%上限)'}与22%身法闪避`;
+      : `穿幻化之刃/精英爪，激活 136【剑圣极意】(+10%IAS/+6%CB/1.65×暴伤)，同步叠加${isAsnB ? '双爪格挡(56%上限)' : '双刃招架(38%上限)'}与22%身法闪避`;
     vitReason = '近战贴脸核心容错，剩余点数 100% 灌入体力并由 CTA / 橡木 / 战旗乘算放大';
     eneReason = '双持高频击中配合吸蓝词缀或双马赛克即可永动，0 精力投入';
     excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
@@ -256,7 +259,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     strReason = '稳拿一切双手重槌/原初雷霆长戟，激活 156【君主统御】减伤全抗CB并转化 +0.9%/点近战ED';
     dexReason = hasElemOverloadLive
       ? '已镶元素超载锁 0 暴击，仅需满足武器敏捷门槛并蹭取无盾身法闪避'
-      : '必开 136【幻化剑圣极意】(+10%IAS/+6%CB/1.62×暴伤)，无盾形态下同时转化 ~11% 身法闪避';
+      : '必开 136【幻化剑圣极意】(+10%IAS/+6%CB/1.65×暴伤)，无盾形态下同时转化 ~11% 身法闪避';
     vitReason = isDruB
       ? '主修自带 +35% 橡木智者最大生命乘区，1 点体力配 CTA 折算 ~11 点真血，全灌体力破 4500+ 血'
       : '路线 B 沸血燃血机制依赖厚实血池支撑，剩余点数全部灌入体力';
@@ -325,7 +328,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
       eneTargetLabel = isHardcore ? `面板 ${eneTarget}` : `${eneTarget} → 220+ (25%余点)`;
       strReason = '穿君主盾/重甲并激活 156【君主统御】+4%物免/+8%全抗（纯法系力量不加伤害，够 156 即停）';
       vitReason = '75%真满格挡+冥思护盾双重减伤之上撑高基础生命池，吃副手 CTA 乘算';
-      eneReason = '激活 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，且每点额外精提供 +0.32% 独立法伤总乘区(291精满1.85×)';
+      eneReason = '激活 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，且每点精力按 +1.0% 汇入桶2法系加法增伤池';
       excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.75, ene: 0.25 };
     } else if (!hasElemOverloadLive && isHighCritSec) {
       archetypeTitle = '法术暴击协同 · 136敏极意+冥思增伤流';
@@ -337,9 +340,9 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
       vitTargetLabel = isHardcore ? '专家全灌 (260+)' : '主力灌体 (70%余点)';
       eneTargetLabel = isHardcore ? '面板 140' : '140 → 240+ (30%余点)';
       strReason = '够穿 4 孔【精神】君主盾(+2全技/+35%FCR/+55%FHR)并拿 156 减伤全抗基石；纯法系多点力量无增伤';
-      dexReason = '配合副修暴击加成点出 136【剑圣极意】享 1.62× 法术暴伤与 ~12% 暴击（※若后期镶嵌【★元素超载】锁0暴击，洗点将敏捷归零改灌精体）';
+      dexReason = '配合副修暴击加成点出 136【剑圣极意】享 1.65× 法术暴伤与 ~12% 暴击（※若后期镶嵌【★元素超载】锁0暴击，洗点将敏捷归零改灌精体）';
       vitReason = '撑高法坦有效血量并提升打击恢复(FHR)，防高誓约精英突脸打断施法';
-      eneReason = '开启 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，并吃 +0.32%/点独立法伤乘区(面板 291 精封顶 1.85×)';
+      eneReason = '开启 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，每点精力按 +1.0% 汇入桶2法系加法增伤池';
       excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.70, ene: 0.30 };
     } else {
       archetypeTitle = hasElemOverloadLive ? '★元素超载(0敏) · 冥思高精法皇流' : '赫拉迪姆冥思 · 0敏精体双修法皇流';
@@ -352,10 +355,10 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
       eneTargetLabel = isHardcore ? '面板 135' : '175 → 291封顶 (35%余点)';
       strReason = '凑面板 156 穿【精神】君主盾并激活 +4%物免/+8%全抗基石（若穿双职骨杖套不拿君主盾，仅够穿胸甲即可）';
       dexReason = hasElemOverloadLive
-        ? '已镶嵌【★元素超载】锁死 0% 暴击换 1.38× 独立常驻乘区，敏捷暴击完全作废，严格 0 投入！'
-        : '主流配【★元素超载】享 1.38× 常驻元素/纯魔增伤(锁0暴击)，省下百余点敏捷全灌精力与体力收益更高';
+        ? '已镶嵌【★元素超载】锁死 0% 暴击换 1.32× 独立常驻乘区，敏捷暴击完全作废，严格 0 投入！'
+        : '主流配【★元素超载】享 1.32× 常驻元素/纯魔增伤(锁0暴击)，省下百余点敏捷全灌精力与体力收益更高';
       vitReason = '高血量配合冥思法力抵伤形成血蓝双池承伤，经 CTA / 橡木乘算后硬吃深渊齐射';
-      eneReason = '纯法系隐藏大乘区！120 精开 22%~32% 法力抵伤+6%FCR，每点额外精力独立增幅 +0.32% 法伤(面板 291 精满 1.85×)';
+      eneReason = '法系核心属性：120 精开 22%~32% 法力抵伤+6%FCR，每点额外精力按 +1.0% 汇入桶2加法增伤池';
       excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.65, ene: 0.35 };
     }
   }
@@ -376,7 +379,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     comboSynergyNotes.push('🛡 圣盾满格挡&抗性上限：神圣格挡大幅降低 75% 满格挡所需敏捷；副修圣教 A 倾向第 2 槽点满 12 级整除解锁 +3% 四系最大抗性上限。');
   }
   if (!isMartial) {
-    comboSynergyNotes.push('🔮 纯法系四维铁律：力量仅作穿装与 156 减伤基石（0 法伤加成）；精力每点提供 +0.32% 独立法伤总乘区（面板 291 精封顶 1.85×）并支撑冥思护盾。');
+    comboSynergyNotes.push('🔮 纯法系四维铁律：力量仅作穿装与 156 减伤基石（0 法伤加成）；精力每点提供 +1.0% 桶2法系加法增伤并支撑 120 精冥思护盾。');
   } else {
     comboSynergyNotes.push('⚔ 武学武器四维铁律：力量每点 +0.9% 武器ED，敏捷提供暴击/格挡或最高 22% 无盾身法闪避（对穿透法术亦按 65% 生效）。');
   }
@@ -683,13 +686,13 @@ export const BuildSynergyCore: any = {
   ROUTE_DAMAGE_GUIDE: {
     storm_sorcery: {
       A: { dmgTag: '⚡ 纯闪电魔法', cls: 'border-sky-500/70 bg-sky-950/85 text-sky-200', pattern: '范围 + 单体穿刺', isDualAoe: false,
-           scaling: '吃：+技能等级 · FCR施法档(117/194%) · -%敌电抗/信念/降抗 · ★元素超载(×1.38) ｜ 不吃武器白字/ED' },
+           scaling: '吃：+技能等级 · FCR施法档(117/194%) · -%敌电抗/信念/降抗 · ★元素超载(×1.32) ｜ 不吃武器白字/ED' },
       B: { dmgTag: '❄️🔥 冰+火双系元素', cls: 'border-cyan-400/75 bg-indigo-950/85 text-cyan-200', pattern: '★双范围法术轮转', isDualAoe: true,
-           scaling: '吃：+技能等级 · FCR施法档(63/105%) · -%敌冰/火抗 · ★元素超载(×1.38) ｜ 冰封球控场+3.4s九天陨石火海互补破单系免疫' }
+           scaling: '吃：+技能等级 · FCR施法档(63/105%) · -%敌冰/火抗 · ★元素超载(×1.32) ｜ 冰封球控场+3.4s九天陨石火海互补破单系免疫' }
     },
     necrotic_artifice: {
       A: { dmgTag: '✦ 纯魔法 + ⚔铁魔物理', cls: 'border-slate-400/75 bg-slate-900/90 text-slate-100', pattern: '范围贯射 + 单体追猎', isDualAoe: false,
-           scaling: '吃：+技能等级 · FCR施法档 · 构装共鸣/统御 · ★元素超载(×1.38) ｜ 白骨纯魔极少天敌免疫，额外附尸爆混伤' },
+           scaling: '吃：+技能等级 · FCR施法档 · 构装共鸣/统御 · ★元素超载(×1.32) ｜ 白骨纯魔极少天敌免疫，额外附尸爆混伤' },
       B: { dmgTag: '☣🔥 剧毒 + 尸爆物火混伤', cls: 'border-lime-500/75 bg-lime-950/85 text-lime-200', pattern: '★双范围瘟疫轮转', isDualAoe: true,
            scaling: '吃：+技能等级 · FCR施法档 · -%敌毒/全抗(降低抵抗) · 构装共鸣 · ★元素超载 ｜ 3.8s秽血骨牢阵自动产尸供剧毒新星连爆' }
     },
@@ -707,7 +710,7 @@ export const BuildSynergyCore: any = {
     },
     holy_crusader: {
       A: { dmgTag: '✦⚡ 神圣纯魔法 + 天雷', cls: 'border-yellow-400/75 bg-amber-950/85 text-yellow-100', pattern: '范围祝锤 + 远程天雷溅射', isDualAoe: false,
-           scaling: '吃：+技能等级 · 75/125%FCR施法档 · -%敌抗(自带信念光环) · ★元素超载(×1.38) ｜ 中场纯魔力场不吃武器白字' },
+           scaling: '吃：+技能等级 · 75/125%FCR施法档 · -%敌抗(自带信念光环) · ★元素超载(×1.32) ｜ 中场纯魔力场不吃武器白字' },
       B: { dmgTag: '⚔✦ 物理 + 圣光纯魔混伤', cls: 'border-orange-400/80 bg-amber-950/90 text-orange-200', pattern: '范围热诚 + 必中盾击处决', isDualAoe: false,
            scaling: '吃：武器白字/悔恨平伤 · +%ED · IAS攻速 · 压碎(CB，盾击额外+20%) · 偷取生命 ｜ 100%必中无视怪物防御闪避' }
     },
@@ -725,7 +728,7 @@ export const BuildSynergyCore: any = {
     },
     primal_druid: {
       A: { dmgTag: '❄️🔥⚔ 极地寒风 + 熔岩火物混伤', cls: 'border-emerald-400/75 bg-emerald-950/85 text-emerald-100', pattern: '★双范围风火轮转', isDualAoe: true,
-           scaling: '吃：+技能等级 · FCR施法档(68/99%) · -%敌冰/火/物抗 · 召唤兽群统御% · ★元素超载(×1.38) ｜ 3.6s火山地裂+高频龙卷风群' },
+           scaling: '吃：+技能等级 · FCR施法档(68/99%) · -%敌冰/火/物抗 · 召唤兽群统御% · ★元素超载(×1.32) ｜ 3.6s火山地裂+高频龙卷风群' },
       B: { dmgTag: '⚔❄️ 野性物理 + 极寒撕裂混伤', cls: 'border-amber-500/80 bg-emerald-950/90 text-amber-200', pattern: '范围狂狼顺劈 + 熊神碎颅重击', isDualAoe: false,
            scaling: '吃：双手重槌/长柄高白字 · +%ED · IAS攻速 · 压碎(CB)/沸血狂怒 · 高额吸血 · 召唤兽群统御%' }
     }
@@ -1025,17 +1028,23 @@ export const BuildSynergyCore: any = {
     const prof = this.getSynergyProfileForSlot(sl);
     const [r0, r1, r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
     const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
+    const isDynamicRoute = prof.doc !== 'A' && prof.doc !== 'B';
+    const dynDoc = isDynamicRoute ? getPrimaryDoctrineV2(prof.pri, prof.doc) : null;
     const isDocB = prof.doc === 'B';
-    const activeAoeRk = isDocB ? r4 : r2;
-    const activeSinRk = isDocB ? r5 : r3;
-    const utilHardSyn = (r0 || 0) * prof.util0ToMain + (r1 || 0) * prof.util1ToMain;
+    const activeAoeRk = dynDoc ? Math.max(0, Number(sl?.charBuildV2?.priRanks?.[dynDoc.slots.aoe.id]) || 0) : (isDocB ? r4 : r2);
+    const activeSinRk = dynDoc ? Math.max(0, Number(sl?.charBuildV2?.priRanks?.[dynDoc.slots.single.id]) || 0) : (isDocB ? r5 : r3);
+    const aoePerLvl = dynDoc ? dynDoc.synergy.mainSelfPerHardPt : prof.aoePerLvl;
+    const sinToAoe = dynDoc ? dynDoc.synergy.siblingMainPerHardPt : prof.sinToAoe;
+    const sinPerLvl = dynDoc ? dynDoc.synergy.mainSelfPerHardPt : prof.sinPerLvl;
+    const aoeToSin = dynDoc ? dynDoc.synergy.siblingMainPerHardPt : prof.aoeToSin;
+    const utilHardSyn = (r0 || 0) * (dynDoc ? dynDoc.synergy.wardPerHardPt : prof.util0ToMain) + (r1 || 0) * (dynDoc ? dynDoc.synergy.corePerHardPt : prof.util1ToMain);
     const subMoreForDisplay = includeKeystoneDisplay ? calcSubMasteryMoreMultiplier(secTotal) : 1.0;
     if (skillKind === 'chain_light') {
-      const rawM = (1 + activeAoeRk * prof.aoePerLvl) * (1 + activeSinRk * prof.sinToAoe + utilHardSyn) * subMoreForDisplay;
+      const rawM = (1 + activeAoeRk * aoePerLvl) * (1 + activeSinRk * sinToAoe + utilHardSyn) * subMoreForDisplay;
       return Number.isFinite(rawM) ? Math.min(18.0, Math.max(1.0, rawM)) : 1.0;
     }
     if (skillKind === 'light_bolt') {
-      const rawM = (1 + activeSinRk * prof.sinPerLvl) * (1 + activeAoeRk * prof.aoeToSin + utilHardSyn) * subMoreForDisplay;
+      const rawM = (1 + activeSinRk * sinPerLvl) * (1 + activeAoeRk * aoeToSin + utilHardSyn) * subMoreForDisplay;
       return Number.isFinite(rawM) ? Math.min(18.0, Math.max(1.0, rawM)) : 1.0;
     }
     return 1.0;
@@ -1585,11 +1594,43 @@ export const BuildSynergyCore: any = {
     const c = Game.combat;
     if (!sl || sl.isFallenHardcore || !c?.hero || c.hero.hp <= 0) return false;
     const st = getHeroAggregatedStats();
-    if (!st.mounted_oskill_v2) {
-      showToast('第 5 主动槽为空：请先选择并挂载装备赋予的技能', 'info');
+    const avail = Array.isArray(st.available_oskills_v2) ? st.available_oskills_v2 : [];
+    const mounted = st.mounted_oskill_v2 || null;
+    if (!mounted) {
+      const blocked = avail.find((x: any) => !x.eligibleToActivate);
+      if (blocked) {
+        showToast(`🔒 第 5 槽【${blocked.spec.name}】受切手防火墙拦截：${blocked.ineligibleReason}`, 'warn');
+      } else {
+        showToast('第 5 主动槽为空：请先在角色页选择并挂载装备赋予的技能', 'info');
+      }
       return false;
     }
-    if ((c.tick || 0) < (c.oskillActionReadyAt || 0)) return false;
+    if ((c.tick || 0) < (c.oskillActionReadyAt || 0)) {
+      const remSec = (((c.oskillActionReadyAt || 0) - (c.tick || 0)) / 25).toFixed(1);
+      showToast(`⏳ 第 5 槽【${mounted.spec.name}】施放动作中 (${remSec}s)`, 'info');
+      return false;
+    }
+    const aliveEnemies = (c.enemies || []).filter((e: any) => e && e.hp > 0);
+    if (aliveEnemies.length === 0 && (mounted.spec.gambitCategory === 'active_combat' || mounted.spec.gambitCategory === 'tactical_zone')) {
+      showToast(`第 5 槽【${mounted.spec.name}】需要场上存在目标才可施放`, 'info');
+      return false;
+    }
+    const baseState = c.oskillStateV2 ?? createCombatStateV2();
+    const previewState = {
+      ...baseState,
+      currentTick: c.tick || 0,
+      mana: c.hero.mana || 0,
+      effects: activeOskillEffectsV2({ ...baseState, currentTick: c.tick || 0 }, avail),
+      mercHpRatio: c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1,
+      heroUnderDanger: c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35,
+      aliveEnemyCount: aliveEnemies.length,
+      hasEliteOrBoss: aliveEnemies.some((e: any) => e.isElite || e.isBoss),
+    };
+    const previewDec = evaluateFifthSlotGambitTickV2(mounted, previewState, undefined, true);
+    if (!previewDec.shouldTrigger) {
+      showToast(`第 5 槽【${mounted.spec.name}】暂不可施放：${previewDec.reason}`, 'info');
+      return false;
+    }
     c.manualOskillRequested = true;
     renderAll();
     return true;
