@@ -2,6 +2,14 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v95 — 符语等级与可制作状态解析排除已腐化未完成底材、保留已完成腐化符语真实穿戴等级判定 (2026-12-13)
+
+### 1. `[P2]` 修复 `resolveRunewordEquipStatus()` 将已腐化未完成底材误判为可镶嵌/可穿戴宿主的问题
+- **未完成底材分支跳过 `it.corrupted`、已完成成装分支正常保留**（`src/core-sim/formulas/statsAndPierce.ts`）：
+  - 在 `resolveRunewordEquipStatus()` 扫描未完成底材分支新增 `if (!rw || it.activeRunewordId || it.corrupted) continue;`，与实际镶嵌入口 `socketRuneIntoItem()` 禁止修改已腐化装备（`if (host.corrupted) return false;`）严格对齐；已完成的腐化符文之语（`it.activeRunewordId === rw.id`）仍走成装分支正常计算真实穿戴等级。
+  - 彻底消除腐化 `ilvl=1` 两孔普通布甲在圣典中被误标为「`★ 齐备 · 去镶嵌`」及误收录进「当前 Lv.1 可穿戴」筛选、以及同时持有「腐化新手底材 + 正常 Lv.17 底材」时误选腐化底材宣称 `Lv.1` 可用的问题。
+- **新增真实世界之石腐化链路回归测试**（`scripts/test_headless_core_sim.mjs`）：覆盖单持腐化新手两孔布甲、「腐化新手底材 + 正常 `ilvl=20`（需 `Lv.17`）两孔布甲」并存择优，以及先制成《隐秘》再腐化的成装等级保留三组场景。
+
 ## v94 — 后台武技直检当前流派路线本命武器、彻底阻断空手/错武施放辅助技能时绕过触发神圣盾击与双龙爪 (2026-12-13)
 
 ### 1. `[P2]` 后台专武触发校验改为直接核验当前路线武器（`isMasteryRouteWeaponSatisfied`），消除辅助技能放行绕过

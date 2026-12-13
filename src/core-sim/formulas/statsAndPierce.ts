@@ -432,7 +432,7 @@ export function resolveRunewordEquipStatus(rwOrId: any, clvlRaw = 85, ownedItems
       }
       continue;
     }
-    if (!rw || it.activeRunewordId) continue;
+    if (!rw || it.activeRunewordId || it.corrupted) continue;
     if (it.quality !== 'normal' && it.quality !== 'superior') continue;
     if (it.sockets !== seq.length || seq.length === 0) continue;
     if (!matchesRunewordBase(rw, BASES[it.baseId])) continue;
