@@ -18,13 +18,16 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs mono-num">
         <span id="charUnspentSummaryBadge" className="px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold">未分配: 0 属性 / 0 技能</span>
-        <button id="btnSmartAlloc156Vit" type="button" className="ruin-btn-ember px-2.5 py-1.5 font-semibold" title="重装壁垒流：力量补足至 156（激活君主统御 +5%物免/+12%全抗/+5%压碎），其余全灌体力">
+        <button id="btnSmartAllocComboAll" type="button" className="ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]" title="按当前主副双专精组合与A/B路线，一键智能分配全部未分配的四维属性点与65/35主副技能点">
+          ★ 双职推荐配点
+        </button>
+        <button id="btnSmartAlloc156Vit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]" title="重装壁垒流：力量补足至 156（激活君主统御 +4%物免/+8%全抗/+5%压碎），其余全灌体力">
           ⚡ 够156力余灌体
         </button>
-        <button id="btnSmartAlloc136DexVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +15%攻速/+8%压碎/暴伤1.62× 及高格挡或身法闪避），其余全灌体力">
+        <button id="btnSmartAlloc136DexVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.62× 及盾格挡或身法闪避），其余全灌体力">
           🗡 够136敏余灌体
         </button>
-        <button id="btnSmartAlloc120EneVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 10%FCR），其余全灌体力">
+        <button id="btnSmartAlloc120EneVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及法伤独立乘区），其余全灌体力">
           🔮 够120精余灌体
         </button>
         <button id="btnAkaraRespec" type="button" className="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">

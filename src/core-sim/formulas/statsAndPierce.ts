@@ -772,7 +772,7 @@ export function getActiveDamageProfile() {
   }
   if (doc === 'B') {
     if (pri === 'storm_sorcery')     return { elem: 'cold',  altElem: 'fire',  label: '冰火', shortRes: '冰火', fullRes: '凛冬陨火(双元素取低抗)', sunderTag: '破冰火板', selfResKey: 'cold_resist' };
-    if (pri === 'necrotic_artifice') return { elem: 'magic', altElem: 'fire',  label: '毒爆', shortRes: '毒魔', fullRes: '瘟疫尸爆(毒魔火混伤)', sunderTag: '破魔毒板', selfResKey: 'poison_resist' };
+    if (pri === 'necrotic_artifice') return { elem: 'poison', altElem: null,   label: '剧毒', shortRes: '毒',   fullRes: '剧毒新星(瘟疫蚀骨+尸爆混伤)', sunderTag: '破魔毒板', selfResKey: 'poison_resist' };
     if (pri === 'horadric_arcanist') return { elem: 'fire',  altElem: 'phys',  label: '熔炉', shortRes: '火物', fullRes: '奇点熔炉(烈焰+引力物理取低抗)', sunderTag: '破火物板', selfResKey: 'fire_resist' };
     if (pri === 'zealot_penitent')   return { elem: 'phys',  altElem: 'magic', label: '血狂', shortRes: '物魔', fullRes: '沸血舍身(物理+纯魔破免)', sunderTag: '破物免板', selfResKey: 'phys' };
     if (pri === 'holy_crusader')     return { elem: 'phys',  altElem: 'magic', label: '圣武', shortRes: '物圣', fullRes: '热诚盾击(必中物理圣光)', sunderTag: '破物免板', selfResKey: 'phys' };
@@ -954,7 +954,26 @@ export function getHeroAggregatedStats() {
   const heroLvl = activeSlotObj ? (activeSlotObj.level || 85) : 85;
   st.heroLevel = heroLvl;
 
-  // 注入手动分配的四维属性 (力/敏/体/精) 与 30% 副专精被动技能树加成
+  // v83 修复 #6：先完成副手第 II 套武器栏【战争召唤 CTA】战斗指挥(+1全技能)与等级里程碑(Lv.30/60/90各+1全技能)汇总，再结算依赖 all_skills 的四维属性转换与 effective_skill_bonus！
+  let swapBoOskill = 0;
+  let swapShieldSkills = 0;
+  for (const altSlot of ['alt_weapon', 'alt_shield']) {
+    const altIt = Game.equipped ? Game.equipped[altSlot] : null;
+    if (!altIt || !altIt.identified || altIt.ethBroken) continue;
+    for (const m of (altIt.modifiers || [])) {
+      if (m.stat === 'battle_orders_oskill') swapBoOskill += m.value;
+      if (m.stat === 'all_skills') swapShieldSkills += m.value;
+    }
+  }
+  const hasAnyCta = (st.battle_orders_oskill || 0) > 0 || swapBoOskill > 0;
+  if (swapBoOskill > 0 && (st.battle_orders_oskill || 0) === 0) {
+    st.all_skills = (st.all_skills || 0) + 1;
+    st.cta_from_swap = true;
+  }
+  const lvlSkillBonus = (heroLvl >= 30 ? 1 : 0) + (heroLvl >= 60 ? 1 : 0) + (heroLvl >= 90 ? 1 : 0);
+  st.all_skills = (st.all_skills || 0) + lvlSkillBonus;
+
+  // 注入手动分配的四维属性 (力/敏/体/精) 与 35% 副专精被动技能树加成
   let allocVitLife = 0, allocEneMana = 0;
   if (Boolean(BuildSynergyCore) && activeSlotObj) {
     const b = BuildSynergyCore.ensureBuild(activeSlotObj);
@@ -1333,27 +1352,8 @@ export function getHeroAggregatedStats() {
   st.pierce_arrow_pct = Math.max(0, Math.min(100, Math.round(st.pierce_arrow_pct || 0)));
   st.enemy_light_res_pierce = Math.max(0, Math.min(95, Math.round(st.enemy_light_res_pierce || 0)));
 
-  // 检查第 II 套副手武器栏 (alt_weapon / alt_shield) 是否挂载【战争召唤 CTA】（承袭经典切副手喊战斗指挥+战斗体制BO驻留机制！）
-  let swapBoOskill = 0;
-  let swapShieldSkills = 0;
-  for (const altSlot of ['alt_weapon', 'alt_shield']) {
-    const altIt = Game.equipped[altSlot];
-    if (!altIt || !altIt.identified) continue;
-    for (const m of (altIt.modifiers || [])) {
-      if (m.stat === 'battle_orders_oskill') swapBoOskill += m.value;
-      if (m.stat === 'all_skills') swapShieldSkills += m.value;
-    }
-  }
-  const hasAnyCta = (st.battle_orders_oskill || 0) > 0 || swapBoOskill > 0;
-  if (swapBoOskill > 0 && (st.battle_orders_oskill || 0) === 0) {
-    // 副手 CTA 【战斗指挥 Battle Command】驻留生效：额外 +1 所有技能！
-    st.all_skills = (st.all_skills || 0) + 1;
-    st.cta_from_swap = true;
-  }
-
-  // 等级里程碑：Lv.30 / Lv.60 / Lv.90 各领悟 +1 全技能感悟
-  const lvlSkillBonus = (heroLvl >= 30 ? 1 : 0) + (heroLvl >= 60 ? 1 : 0) + (heroLvl >= 90 ? 1 : 0);
-  st.all_skills = (st.all_skills || 0) + lvlSkillBonus;
+  // 确保最终全技能缓存字段与已汇总的 st.all_skills 严格一致
+  st.effective_skill_bonus = getEffectiveHeroSkillBonus(st, activeSlotObj);
   const questLifeBonus = activeSlotObj ? (ensureSlotQuestRewards(activeSlotObj).bonusBaseLife || 0) : 0;
   st.quest_base_life = questLifeBonus;
   const baseLifeFromLvl = 240 + heroLvl * 8 + allocVitLife + questLifeBonus;
@@ -1527,7 +1527,21 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
 
   let baseRes = rawBase;
   let sunderApplied = false;
-  const sunderMatchesElem = !elemOverride || elem === prof.elem || elem === prof.altElem;
+  const sunderCoverMap: Record<string, string[]> = {
+    '破电免板': ['light'],
+    '破冰免板': ['cold'],
+    '破火免板': ['fire'],
+    '破物免板': ['phys'],
+    '破魔免板': ['magic'],
+    '破冰风板': ['cold', 'fire', 'phys'],
+    '破魔毒板': ['magic', 'poison'],
+    '破魔冰板': ['magic', 'cold'],
+    '破冰火板': ['cold', 'fire'],
+    '破电火板': ['light', 'fire'],
+    '破火物板': ['fire', 'phys'],
+  };
+  const coveredElems = sunderCoverMap[prof.sunderTag] || [prof.elem, prof.altElem].filter(Boolean);
+  const sunderMatchesElem = !elemOverride || coveredElems.includes(elem) || elem === prof.elem || elem === prof.altElem;
   if (Game.sunderEnabled && sunderMatchesElem && baseRes >= 100) {
     baseRes = 95;
     sunderApplied = true;
@@ -1584,6 +1598,27 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   working = Math.max(-100, Math.min(99, working - gearPierce));
   const ovLblOk = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
   return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
+}
+
+export function calcSkillMitigatedDamage(enemy, rawDmg, heroStats, mercStats, elemSpec: any = null) {
+  if (!enemy || enemy.hp <= 0 || !(rawDmg > 0)) {
+    return { dmg: 0, immune: true, res: 100, elem: 'phys', sunderApplied: false };
+  }
+  let ri = null;
+  if (Array.isArray(elemSpec) && elemSpec.length > 0) {
+    for (const el of elemSpec) {
+      const cand = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, el);
+      if (!ri) ri = cand;
+      else if (!cand.immune && (ri.immune || cand.res < ri.res)) ri = cand;
+    }
+  } else {
+    ri = calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemSpec || null);
+  }
+  if (!ri || ri.immune) {
+    return { dmg: 0, immune: true, res: ri ? ri.res : 100, elem: ri ? ri.elem : 'phys', sunderApplied: false };
+  }
+  const finalDmg = Math.max(1, Math.floor(rawDmg * (1 - ri.res / 100)));
+  return { dmg: finalDmg, immune: false, res: ri.res, elem: ri.elem, sunderApplied: Boolean(ri.sunderApplied) };
 }
 
 

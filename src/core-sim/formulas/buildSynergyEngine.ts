@@ -170,6 +170,277 @@ export function formatSecondaryPassiveLiveLine(secKey, secDoc, idx, rk) {
 }
 
 
+export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', secDoc = 'A', liveSlot = null) {
+  const pri = MASTERY_DEFS[priInput] ? priInput : 'storm_sorcery';
+  const sec = (MASTERY_DEFS[secInput] && secInput !== pri)
+    ? secInput
+    : (Object.keys(MASTERY_DEFS).find(k => k !== pri) || 'horadric_arcanist');
+  const dA = doc === 'B' ? 'B' : 'A';
+  const dS = secDoc === 'B' ? 'B' : 'A';
+
+  const baseKit = MASTERY_SKILL_KITS[pri] || MASTERY_SKILL_KITS.storm_sorcery;
+  const docInfo = (MASTERY_DOCTRINES[pri] && MASTERY_DOCTRINES[pri][dA]) || MASTERY_DOCTRINES.storm_sorcery.A;
+  const ov = (dA === 'B' && docInfo.overrideKit) ? docInfo.overrideKit : null;
+  const isMartial = ov ? Boolean(ov.isMartial) : Boolean(baseKit.isMartial);
+  const isTrapRanged = ov ? Boolean(ov.isTrapRanged) : Boolean(baseKit.isTrapRanged);
+  const isDualAoe = ov ? Boolean(ov.isDualAoeRoute) : Boolean(baseKit.isDualAoeRoute);
+
+  const util0Sk = (ov && ov.util0) ? ov.util0 : baseKit.skills.curse_lr;
+  const util1Sk = (ov && ov.util1) ? ov.util1 : baseKit.skills.static_field;
+  const aoeSk = ov ? ov.aoe : baseKit.skills.chain_light;
+  const sinSk = ov ? ov.single : baseKit.skills.light_bolt;
+  const secDocSpec = getSecondaryDoctrineSpec(sec, dS);
+  const secSkills = secDocSpec.skills;
+
+  const isMatchingLive = Boolean(liveSlot && liveSlot.primaryMastery === pri && liveSlot.secondaryMastery === sec);
+  const liveSt = isMatchingLive ? getHeroAggregatedStats() : null;
+  const hasElemOverloadLive = Boolean(liveSt && (liveSt.ks_elem_overload || 0) > 0);
+  const isHardcore = Boolean(liveSlot && liveSlot.realm === 'hardcore');
+
+  let archetypeTitle = '';
+  let strTarget = 156;
+  let dexTarget = 25;
+  let eneTarget = 25;
+  let strTargetLabel = '面板 156';
+  let dexTargetLabel = '不加 (底25)';
+  let vitTargetLabel = '其余全灌 (260+)';
+  let eneTargetLabel = '不加 (底25)';
+  let strReason = '';
+  let dexReason = '';
+  let vitReason = '';
+  let eneReason = '';
+  let excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
+
+  if (pri === 'valkyrie_ranger') {
+    const needEne = dA === 'B' || sec === 'storm_sorcery' || sec === 'horadric_arcanist';
+    archetypeTitle = dA === 'B' ? '雷霆裂变标枪 · 高敏满穿+冥思续航流' : '满穿物理排箭 · 高敏远程增伤流';
+    strTarget = 156;
+    dexTarget = 185;
+    eneTarget = needEne ? 120 : 25;
+    strTargetLabel = '面板 156';
+    dexTargetLabel = isHardcore ? '面板 185 (满穿线)' : '主力 185 → 240+';
+    vitTargetLabel = isHardcore ? '专家全灌 (260+)' : '面板 220+ (45%余点)';
+    eneTargetLabel = needEne ? '面板 120' : '不加 (底25)';
+    strReason = '穿风之力/精神盾/重甲，激活 156【君主统御】+4%物免/+8%全抗/+5%压碎，顺享 +0.9%/点武器ED';
+    dexReason = '游侠专属核心：183 敏裸装满 100% 穿刺，每点额外转化 +1.6% 远程ED、暴击及双弩格挡/22%身法闪避';
+    vitReason = isHardcore ? '专家模式达 185 敏满穿后全部灌体防暴毙' : '保底 220+ 体力吃副手 CTA 乘算，防远程齐射与电鬼秒杀';
+    eneReason = needEne ? '激活 120【冥思护盾】22%法力抵伤 + 6%FCR，防高频裂变雷标断蓝并享 +15.2% 附武增伤' : '物理排箭靠装备吸蓝词缀即可满蓝循环，省下点数灌敏体';
+    excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0.55, vit: 0.45, ene: 0 };
+  } else if (pri === 'holy_crusader' && dA === 'B') {
+    const needEne = sec === 'storm_sorcery' || sec === 'horadric_arcanist';
+    archetypeTitle = '撒卡兰姆剑盾 / RATA铁壁满格挡流';
+    strTarget = 156;
+    dexTarget = 148;
+    eneTarget = needEne ? 120 : 25;
+    strTargetLabel = '面板 156';
+    dexTargetLabel = '面板 148 (75%满挡)';
+    vitTargetLabel = '其余全灌 (280+)';
+    eneTargetLabel = needEne ? '面板 120' : '不加 (底25)';
+    strReason = '激活 156【君主统御】+4%物免/+8%全抗/+5%CB，提供近战ED并提高 RATA 护甲折算点伤';
+    dexReason = '越过 136【幻化剑圣极意】(+10%IAS/+6%CB/1.62×暴伤)，配合本命神圣之盾锁死 75% 满盾格挡与 RATA 点伤';
+    vitReason = '全部剩余点灌入体力，配合 75% 满格挡与 85% 高抗上限构筑红门正面硬刚血池';
+    eneReason = needEne ? '辅修奥法系补至 120 精开启 22% 法力抵伤护盾与 +15.2% 奥术附武乘区' : '热诚与盾击蓝耗极低，无需投入精力';
+    excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
+  } else if ((pri === 'zealot_penitent' && dA === 'A') || (pri === 'shadow_assassin' && dA === 'B')) {
+    const isAsnB = pri === 'shadow_assassin';
+    archetypeTitle = isAsnB ? '十字双爪凤凰 · 敏力双规避武学流' : '亚瑞特双持旋风 · 力敏重装破甲流';
+    strTarget = 156;
+    dexTarget = hasElemOverloadLive ? 136 : (isAsnB ? 152 : 140);
+    eneTarget = 25;
+    strTargetLabel = '面板 156';
+    dexTargetLabel = `面板 ${dexTarget}`;
+    vitTargetLabel = '其余全灌 (270+)';
+    eneTargetLabel = '不加 (底25)';
+    strReason = '穿巨神之刃/重甲并激活 156【君主统御】+4%物免/+8%全抗/+5%CB，每点提供 +0.9% 近战ED';
+    dexReason = hasElemOverloadLive
+      ? `够穿幻化之刃/神爪并激活 136【剑圣极意】+10%IAS/+6%CB（当前已镶元素超载锁0暴击，无需再堆额外暴击敏）`
+      : `穿幻化之刃/精英爪，激活 136【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤)，同步叠加${isAsnB ? '双爪格挡(56%上限)' : '双刃招架(38%上限)'}与22%身法闪避`;
+    vitReason = '近战贴脸核心容错，剩余点数 100% 灌入体力并由 CTA / 橡木 / 战旗乘算放大';
+    eneReason = '双持高频击中配合吸蓝词缀或双马赛克即可永动，0 精力投入';
+    excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
+  } else if ((pri === 'zealot_penitent' && dA === 'B') || (pri === 'primal_druid' && dA === 'B')) {
+    const isDruB = pri === 'primal_druid';
+    archetypeTitle = isDruB ? '太古狼熊巨兽 · 橡木高体压碎流' : '沸血双手重武 · 高体狂暴裂斩流';
+    strTarget = 165;
+    dexTarget = hasElemOverloadLive ? 105 : 136;
+    eneTarget = 25;
+    strTargetLabel = '面板 165';
+    dexTargetLabel = `面板 ${dexTarget}`;
+    vitTargetLabel = '其余全灌 (300~420+)';
+    eneTargetLabel = '不加 (底25)';
+    strReason = '稳拿一切双手重槌/原初雷霆长戟，激活 156【君主统御】减伤全抗CB并转化 +0.9%/点近战ED';
+    dexReason = hasElemOverloadLive
+      ? '已镶元素超载锁 0 暴击，仅需满足武器敏捷门槛并蹭取无盾身法闪避'
+      : '必开 136【幻化剑圣极意】(+10%IAS/+6%CB/1.62×暴伤)，无盾形态下同时转化 ~11% 身法闪避';
+    vitReason = isDruB
+      ? '主修自带 +35% 橡木智者最大生命乘区，1 点体力配 CTA 折算 ~11 点真血，全灌体力破 4500+ 血'
+      : '路线 B 沸血燃血机制依赖厚实血池支撑，剩余点数全部灌入体力';
+    eneReason = '双手重击低频高伤，靠吸蓝或击杀回蓝即可，0 精力投入';
+    excessSplit = { str: 0, dex: 0, vit: 1, ene: 0 };
+  } else {
+    // 纯法系 & 机关哨卫主修 (!isMartial)
+    const isShieldBlockTank = (pri === 'holy_crusader' && dA === 'A') || (sec === 'holy_crusader' && dS === 'A');
+    const isHighCritSec = (sec === 'shadow_assassin' && dS === 'B') || sec === 'valkyrie_ranger' || (sec === 'holy_crusader' && dS === 'B') || (sec === 'storm_sorcery' && dS === 'B') || (sec === 'horadric_arcanist' && dS === 'B');
+    if (isShieldBlockTank) {
+      archetypeTitle = '神圣满格挡 · 136敏圣盾+120精冥思双防法坦流';
+      strTarget = 156;
+      dexTarget = 136;
+      eneTarget = 130;
+      strTargetLabel = '面板 156';
+      dexTargetLabel = '面板 136 (圣盾格挡)';
+      vitTargetLabel = isHardcore ? '专家全灌 (270+)' : '主力灌体 (75%余点)';
+      eneTargetLabel = isHardcore ? '面板 130' : '130 → 220+ (25%余点)';
+      strReason = '穿君主盾/重甲并激活 156【君主统御】+4%物免/+8%全抗（纯法系力量不加伤害，够 156 即停）';
+      dexReason = '联动主/副修圣教神圣格挡加成冲刺 75% 满盾牌格挡，未带元素超载时兼享 1.62× 法术暴伤';
+      vitReason = '满格挡+冥思护盾双重减伤之上撑高基础生命池，吃副手 CTA 乘算';
+      eneReason = '激活 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，且每点额外精提供 +0.32% 独立法伤总乘区(291精满1.85×)';
+      excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.75, ene: 0.25 };
+    } else if (!hasElemOverloadLive && isHighCritSec) {
+      archetypeTitle = '法术暴击协同 · 136敏极意+冥思增伤流';
+      strTarget = 156;
+      dexTarget = 136;
+      eneTarget = 140;
+      strTargetLabel = '面板 156';
+      dexTargetLabel = '面板 136 (若镶超载改0)';
+      vitTargetLabel = isHardcore ? '专家全灌 (260+)' : '主力灌体 (70%余点)';
+      eneTargetLabel = isHardcore ? '面板 140' : '140 → 240+ (30%余点)';
+      strReason = '够穿 4 孔【精神】君主盾(+2全技/+35%FCR/+55%FHR)并拿 156 减伤全抗基石；纯法系多点力量无增伤';
+      dexReason = '配合副修暴击加成点出 136【剑圣极意】享 1.62× 法术暴伤与 ~12% 暴击（※若后期镶嵌【★元素超载】锁0暴击，洗点将敏捷归零改灌精体）';
+      vitReason = '撑高法坦有效血量并提升打击恢复(FHR)，防高誓约精英突脸打断施法';
+      eneReason = '开启 120【冥思护盾】22%~32%法力抵伤 + 6%FCR，并吃 +0.32%/点独立法伤乘区(面板 291 精封顶 1.85×)';
+      excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.70, ene: 0.30 };
+    } else {
+      archetypeTitle = hasElemOverloadLive ? '★元素超载(0敏) · 冥思高精法皇流' : '赫拉迪姆冥思 · 0敏精体双修法皇流';
+      strTarget = 156;
+      dexTarget = 25;
+      eneTarget = isHardcore ? 135 : 175;
+      strTargetLabel = '面板 156';
+      dexTargetLabel = '不加 (0投入)';
+      vitTargetLabel = isHardcore ? '专家全灌 (280+)' : '主力灌体 (65%余点)';
+      eneTargetLabel = isHardcore ? '面板 135' : '175 → 291封顶 (35%余点)';
+      strReason = '凑面板 156 穿【精神】君主盾并激活 +4%物免/+8%全抗基石（若穿双职骨杖套不拿君主盾，仅够穿胸甲即可）';
+      dexReason = hasElemOverloadLive
+        ? '已镶嵌【★元素超载】锁死 0% 暴击换 1.38× 独立常驻乘区，敏捷暴击完全作废，严格 0 投入！'
+        : '主流配【★元素超载】享 1.38× 常驻元素/纯魔增伤(锁0暴击)，省下百余点敏捷全灌精力与体力收益更高';
+      vitReason = '高血量配合冥思法力抵伤形成血蓝双池承伤，经 CTA / 橡木乘算后硬吃深渊齐射';
+      eneReason = '纯法系隐藏大乘区！120 精开 22%~32% 法力抵伤+6%FCR，每点额外精力独立增幅 +0.32% 法伤(面板 291 精满 1.85×)';
+      excessSplit = isHardcore ? { str: 0, dex: 0, vit: 1, ene: 0 } : { str: 0, dex: 0, vit: 0.65, ene: 0.35 };
+    }
+  }
+
+  // 组合专属化学反应要点（主修+副修对四维属性的特殊放大）
+  const comboSynergyNotes = [];
+  if (pri === 'valkyrie_ranger') {
+    comboSynergyNotes.push('🏹 主修游侠敏捷特权：每点额外敏额外转化 +1.6% 远程ED 与 +0.35% 穿刺率（面板 183 敏达成裸装 100% 满穿刺）。');
+  } else if (sec === 'valkyrie_ranger') {
+    comboSynergyNotes.push('🏹 副修游侠支援：常驻赠送 +25% 投射穿刺与 18% 无硬直侧闪，配合敏捷暴击进一步放大清场效率。');
+  }
+  if (pri === 'primal_druid' || sec === 'primal_druid' || (sec === 'zealot_penitent' && dS === 'A')) {
+    const oakVal = pri === 'primal_druid' ? 35 : (sec === 'primal_druid' ? (dS === 'A' ? 20 : 15) : 0);
+    const banVal = (sec === 'zealot_penitent' && dS === 'A') ? 12 : 0;
+    comboSynergyNotes.push(`❤ 生命乘区联动：当前主副组合提供 +${oakVal + banVal}% 最大生命光环/战旗，与副手《战争召唤 CTA》双层独立乘算放大每 1 点体力！`);
+  }
+  if (pri === 'holy_crusader' || (sec === 'holy_crusader' && dS === 'A')) {
+    comboSynergyNotes.push('🛡 圣盾满格挡&抗性上限：神圣格挡大幅降低 75% 满格挡所需敏捷；副修圣教 A 倾向第 2 槽点满 12 级整除解锁 +3% 四系最大抗性上限。');
+  }
+  if (!isMartial) {
+    comboSynergyNotes.push('🔮 纯法系四维铁律：力量仅作穿装与 156 减伤基石（0 法伤加成）；精力每点提供 +0.32% 独立法伤总乘区（面板 291 精封顶 1.85×）并支撑冥思护盾。');
+  } else {
+    comboSynergyNotes.push('⚔ 武学武器四维铁律：力量每点 +0.9% 武器ED，敏捷提供暴击/格挡或最高 22% 无盾身法闪避（对穿透法术亦按 65% 生效）。');
+  }
+
+  // 副专精 24 点精确槽位目标 (每个槽 <= 12，总和严格 === 24)
+  let secTargets = [8, 4, 9, 3];
+  let secRationale = '';
+  if (sec === 'storm_sorcery') {
+    if (dS === 'A') { secTargets = [9, 0, 12, 3]; secRationale = '拉满第3槽(-15%敌抗穿透) + 9级第1槽(+18%FCR/+32%回蓝) + 3级感电雷环(含显化共Lv.6)'; }
+    else { secTargets = [4, 5, 12, 3]; secRationale = '拉满第3槽(-14%穿抗/+16%暴击) + 5级冰火抗物免(18点再+6%物免) + 4级双速 + 3级霜火环'; }
+  } else if (sec === 'necrotic_artifice') {
+    if (dS === 'A') {
+      const summonBias = isTrapRanged || pri === 'primal_druid' || pri === 'necrotic_artifice';
+      secTargets = summonBias ? [12, 5, 4, 3] : [4, 7, 10, 3];
+      secRationale = summonBias
+        ? '拉满第1槽(+54%统御，18点显化再+22%) + 5级白骨物免 + 4级穿抗撕裂 + 3级纯魔骨刺回血'
+        : '10级第3槽(-11%穿抗/+20%撕裂) + 7级白骨物免(+6%物免/+15%毒抗) + 4级统御 + 3级骨刺回血';
+    } else {
+      secTargets = [6, 3, 12, 3];
+      secRationale = '拉满第3槽(-16%穿抗/+29%撕裂断疗) + 6级跨界急速统御 + 3级毒抗生命 + 3级疫爆降抗';
+    }
+  } else if (sec === 'horadric_arcanist') {
+    if (dS === 'A') { secTargets = [8, 4, 9, 3]; secRationale = '9级奥术超频(+18%) + 8级攻施双速(+13%FCR/IAS) + 4级全抗谐振 + 3级星阵缓速回蓝'; }
+    else { secTargets = [7, 3, 11, 3]; secRationale = '11级超频穿抗(+24%超频/-10%穿抗，18点再-5%) + 7级施法暴击 + 3级全抗 + 3级奇点破抗'; }
+  } else if (sec === 'zealot_penitent') {
+    if (dS === 'A') { secTargets = [7, 10, 4, 3]; secRationale = '10级不朽体魄(+130底血/+50%防，18点战旗再+12%总生命乘区) + 7级攻速吸血 + 4级CB寻宝 + 3级震退双疗'; }
+    else { secTargets = [8, 3, 10, 3]; secRationale = '10级碎颅重创(+14%CB/+20%撕裂) + 8级狂战攻速吸血(+17%IAS/+4%吸血) + 3级沸血 + 3级裂甲禁疗'; }
+  } else if (sec === 'holy_crusader') {
+    if (dS === 'A') { secTargets = [4, 12, 5, 3]; secRationale = '第2槽点满12级(+24%全抗 + 12÷4整除满档+3%最大抗上限) + 5级圣盾格挡(18点再+6%格挡/+5%物免) + 4级FCR/ED + 3级圣光双疗'; }
+    else {
+      secTargets = isMartial ? [11, 3, 7, 3] : [4, 5, 12, 3];
+      secRationale = isMartial
+        ? '11级狂热征伐(+83%ED/+18%IAS，18点再+45%ED/+14%IAS) + 7级穿抗暴击 + 3级全抗CB + 3级审判天雷'
+        : '拉满第3槽(-14%穿抗/+12%暴击) + 5级全抗CB + 4级征伐提速 + 3级审判天雷降抗';
+    }
+  } else if (sec === 'shadow_assassin') {
+    if (dS === 'A') { secTargets = [5, 6, 10, 3]; secRationale = '10级机关共鸣(+20%共鸣/-9%穿抗，18点双雷塔再+18%) + 6级影散(+6%物免) + 5级双速高跑 + 3级诡雷连爆'; }
+    else { secTargets = [6, 4, 11, 3]; secRationale = '11级致命弱点(+16%暴击/+24%撕裂，18点影分身再+8%暴击) + 6级极速高跑 + 4级影散物免 + 3级龙爪碎骨'; }
+  } else if (sec === 'valkyrie_ranger') {
+    if (dS === 'A') { secTargets = [8, 2, 11, 3]; secRationale = '11级致命狙杀(+15%暴击/+55%ED) + 8级极速穿刺(+14%IAS/+18%穿刺) + 2级侧闪高跑 + 3级穿云齐射'; }
+    else { secTargets = [8, 2, 11, 3]; secRationale = '11级感电弱点(-13%穿抗/+12%暴击，18点再-6%穿抗) + 8级双速穿刺 + 2级侧闪电抗 + 3级裂变雷链'; }
+  } else if (sec === 'primal_druid') {
+    if (dS === 'A') { secTargets = [6, 8, 7, 3]; secRationale = '8级橡木生机(+104底血，18点橡木飓风环升至+20%最大生命乘区) + 7级冰火抗物免 + 6级施法统御 + 3级冰暴回血'; }
+    else { secTargets = [8, 5, 8, 3]; secRationale = '8级荒野狼群(+36%统御/+10%IAS，18点双狂狼再+24%统御) + 8级野性撕裂(+10%CB/+16%撕裂) + 5级护主厚血 + 3级狂狼扑杀'; }
+  }
+
+  const aoeIdx = dA === 'B' ? 4 : 2;
+  const sinIdx = dA === 'B' ? 5 : 3;
+  const priTargets = [20, 20, 0, 0, 0, 0];
+  priTargets[aoeIdx] = 20;
+  priTargets[sinIdx] = 20;
+
+  return {
+    pri,
+    sec,
+    doc: dA,
+    secDoc: dS,
+    isMartial,
+    isTrapRanged,
+    isDualAoe,
+    hasElemOverloadLive,
+    archetypeTitle,
+    strTarget,
+    dexTarget,
+    eneTarget,
+    strTargetLabel,
+    dexTargetLabel,
+    vitTargetLabel,
+    eneTargetLabel,
+    strReason,
+    dexReason,
+    vitReason,
+    eneReason,
+    excessSplit,
+    comboSynergyNotes,
+    aoeIdx,
+    sinIdx,
+    priTargets,
+    secTargets,
+    secRationale,
+    priNodeLabels: [
+      { idx: 0, role: '主·机制I', name: util0Sk.name, target: 20 },
+      { idx: 1, role: '主·机制II', name: util1Sk.name, target: 20 },
+      { idx: aoeIdx, role: `主·${dA}${isDualAoe ? '高频范围' : '群攻'}`, name: aoeSk.name, target: 20 },
+      { idx: sinIdx, role: `主·${dA}${isDualAoe ? '范围阵' : '攻坚'}`, name: sinSk.name, target: 20 }
+    ],
+    secNodeLabels: secSkills.map((sk, idx) => ({
+      idx,
+      isCross: Boolean(sk.isActiveCross),
+      name: sk.name.replace('★跨界技：', '★'),
+      target: secTargets[idx] || 0
+    })),
+    shortSummary: `力${strTargetLabel.replace('面板 ', '')} · 敏${dexTargetLabel.replace('面板 ', '')} · 精${eneTargetLabel.replace('面板 ', '')} · 余灌体`
+  };
+}
+
 export function buildDynamicDualMasteryGuide(pri, sec, doc = 'A', secDoc = 'A') {
   const docInfo = (MASTERY_DOCTRINES[pri] && MASTERY_DOCTRINES[pri][doc]) || MASTERY_DOCTRINES.storm_sorcery.A;
   const secDocSpec = getSecondaryDoctrineSpec(sec, secDoc);
@@ -240,7 +511,8 @@ export function buildDynamicDualMasteryGuide(pri, sec, doc = 'A', secDoc = 'A') 
     secDocSpec,
     combinedPriv: `【主·${docInfo.title}】${docInfo.desc} ＋ 【${secDocSpec.title}】${secDocSpec.manifestTitle}：${secDocSpec.manifestDesc}`,
     dynamicBis: `${coreBisByPriDoc[`${pri}:${doc}`] || coreBisByPriDoc[`${pri}:A`]} · ${secGearAddon[sec] || secGearAddon.horadric_arcanist}`,
-    dynamicGambit: gambitChain
+    dynamicGambit: gambitChain,
+    allocPlan: buildDualMasteryAllocationPlan(pri, sec, doc, secDoc)
   };
 }
 
@@ -846,6 +1118,208 @@ export const BuildSynergyCore: any = {
   smartAllocate156StrThenVit() {
     return this.smartAllocateArchetype('str156');
   },
+
+  smartAllocateCurrentCombo(opts: any = {}) {
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return { addedStat: 0, addedSkill: 0 };
+    const sl = ChronicleRuntime.getActiveSlot();
+    if (!sl || sl.isFallenHardcore) return { addedStat: 0, addedSkill: 0 };
+    const b = this.ensureBuild(sl);
+    const applyStats = opts.applyStats !== false;
+    const applySkills = opts.applySkills !== false;
+
+    // 若主/副修当前尚未投点（0点未定契状态），允许从圣典第3页一键带入正在检视的 A/B 路线
+    const priSpentBefore = (b.priSkills || []).reduce((s, v) => s + (v || 0), 0);
+    const secSpentBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+    let routeLockWarn = '';
+    if (opts.targetDoc && (opts.targetDoc === 'A' || opts.targetDoc === 'B') && b.doctrine !== opts.targetDoc) {
+      if (priSpentBefore === 0) {
+        b.doctrine = opts.targetDoc;
+        if (Game.combat) { Game.combat.dualAoeTacticalCd = 0; Game.combat.dualAoeZoneTicks = 0; Game.combat.dualAoeZoneDmg = 0; }
+      } else {
+        routeLockWarn = `（主修已定契路线${b.doctrine}，已按当前锁定路线配点；如需切路线请先洗点）`;
+      }
+    }
+    if (opts.targetSecDoc && (opts.targetSecDoc === 'A' || opts.targetSecDoc === 'B') && b.secDoctrine !== opts.targetSecDoc) {
+      if (secSpentBefore === 0) {
+        b.secDoctrine = opts.targetSecDoc;
+      } else if (!routeLockWarn) {
+        routeLockWarn = `（副修已定契倾向${b.secDoctrine}，已按当前锁定倾向配点）`;
+      }
+    }
+
+    const pools = this.getPointPools(sl);
+    const availStat = applyStats ? pools.unspentStat : 0;
+    const availSkill = applySkills ? pools.unspentSkill : 0;
+    if (availStat <= 0 && availSkill <= 0) {
+      showToast(
+        applySkills
+          ? '当前没有未分配的属性点或技能点（如需重配请先点击【✦ 洗点】退回点数后再一键套用）'
+          : '当前没有未分配的属性点（如需重配四维请先点击【✦ 洗点】）',
+        'info'
+      );
+      return { addedStat: 0, addedSkill: 0 };
+    }
+
+    const plan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
+    let addedStr = 0, addedDex = 0, addedVit = 0, addedEne = 0;
+    if (availStat > 0) {
+      const stNow = getHeroAggregatedStats();
+      let curStr = stNow.total_strength || (25 + (b.str || 0));
+      let curDex = stNow.total_dexterity || (25 + (b.dex || 0));
+      let curVit = stNow.total_vitality || (30 + (b.vit || 0));
+      let curEne = stNow.total_energy || (25 + (b.ene || 0));
+      let rem = availStat;
+
+      // 1) 开荒安全血线兜底（Lv.<72 时优先保证基础体力随等级平稳增长，杜绝低等级全点力量脆皮）
+      const minSafeVit = (sl.level || 1) < 72 ? (30 + Math.floor((sl.level || 1) * 1.15)) : 30;
+      if (curVit < minSafeVit && rem > 0) {
+        const put = Math.min(rem, minSafeVit - curVit);
+        b.vit += put; addedVit += put; curVit += put; rem -= put;
+      }
+      // 2) 依次补齐推荐基石线：力量 -> 敏捷 -> 精力
+      if (plan.strTarget > curStr && rem > 0) {
+        const put = Math.min(rem, plan.strTarget - curStr);
+        b.str += put; addedStr += put; curStr += put; rem -= put;
+      }
+      if (plan.dexTarget > curDex && rem > 0) {
+        const put = Math.min(rem, plan.dexTarget - curDex);
+        b.dex += put; addedDex += put; curDex += put; rem -= put;
+      }
+      if (plan.eneTarget > curEne && rem > 0) {
+        const put = Math.min(rem, plan.eneTarget - curEne);
+        b.ene += put; addedEne += put; curEne += put; rem -= put;
+      }
+      // 3) 剩余溢出点按流派成长比例分配（纯法系精力封顶面板 291 防溢出 1.85x 上限）
+      if (rem > 0) {
+        const sp = plan.excessSplit || { str: 0, dex: 0, vit: 1, ene: 0 };
+        let wantDex = Math.floor(rem * (sp.dex || 0));
+        let wantEne = Math.floor(rem * (sp.ene || 0));
+        if (wantEne > 0) {
+          const maxUsefulEne = Math.max(0, 291 - curEne);
+          wantEne = Math.min(wantEne, maxUsefulEne);
+        }
+        if (wantDex > 0) {
+          b.dex += wantDex; addedDex += wantDex; rem -= wantDex;
+        }
+        if (wantEne > 0 && rem > 0) {
+          const putE = Math.min(rem, wantEne);
+          b.ene += putE; addedEne += putE; rem -= putE;
+        }
+        if (rem > 0) {
+          b.vit += rem; addedVit += rem; rem = 0;
+        }
+      }
+    }
+
+    let addedPri = 0, addedSec = 0;
+    const secSumBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+    if (availSkill > 0) {
+      let remSk = availSkill;
+      const aoeIdx = plan.aoeIdx;
+      const sinIdx = plan.sinIdx;
+      const [tS0, tS1, tS2, tS3] = plan.secTargets;
+      const secPassiveOrder = [0, 1, 2].sort((i, j) => (plan.secTargets[j] || 0) - (plan.secTargets[i] || 0));
+
+      const tryBump = (isSecTree: boolean, idx: number, targetRk: number) => {
+        if (remSk <= 0) return;
+        const arr = isSecTree ? b.secSkills : b.priSkills;
+        const cur = arr[idx] || 0;
+        const cap = isSecTree ? Math.min(12, targetRk) : Math.min(20, targetRk);
+        if (cur >= cap) return;
+        let allow = Math.min(remSk, cap - cur);
+        if (isSecTree) {
+          const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+          allow = Math.min(allow, Math.max(0, 24 - curSecTot));
+        }
+        if (allow <= 0) return;
+        arr[idx] = cur + allow;
+        remSk -= allow;
+        if (isSecTree) addedSec += allow;
+        else addedPri += allow;
+      };
+
+      // 阶段 1：主修 4 个参战技能各开 1 级
+      tryBump(false, aoeIdx, 1);
+      tryBump(false, 0, 1);
+      tryBump(false, 1, 1);
+      tryBump(false, sinIdx, 1);
+
+      // 阶段 2：副修优先凑满 6 点激活【一阶双职交汇基石 (1.12x)】
+      if (tS3 > 0) tryBump(true, 3, 1);
+      for (const pIdx of secPassiveOrder) {
+        const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+        if (curSecTot >= 6 || remSk <= 0) break;
+        const roomTo6 = 6 - curSecTot;
+        const curRk = b.secSkills[pIdx] || 0;
+        tryBump(true, pIdx, Math.min(plan.secTargets[pIdx], curRk + roomTo6));
+      }
+
+      // 阶段 3：主修双主攻推进至中期成型并冲满 20+20
+      tryBump(false, aoeIdx, 10);
+      tryBump(false, sinIdx, 8);
+      tryBump(false, 0, 3);
+      tryBump(false, 1, 3);
+      tryBump(false, aoeIdx, 20);
+      tryBump(false, sinIdx, 20);
+
+      // 阶段 4：副修冲刺 18 点【二阶战场显化】并补满 24 点黄金配比
+      for (const pIdx of secPassiveOrder) {
+        const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+        if (curSecTot >= 18 || remSk <= 0) break;
+        const need18 = 18 - curSecTot;
+        tryBump(true, pIdx, Math.min(plan.secTargets[pIdx], (b.secSkills[pIdx] || 0) + need18));
+      }
+      tryBump(true, 3, Math.min(tS3, 2));
+      for (const pIdx of secPassiveOrder) tryBump(true, pIdx, plan.secTargets[pIdx]);
+      tryBump(true, 3, tS3);
+
+      // 阶段 5：主修双机制槽补满 20+20 吃满 +38% 硬点互协与满级减抗/护盾
+      tryBump(false, 1, 12);
+      tryBump(false, 0, 12);
+      tryBump(false, 1, 20);
+      tryBump(false, 0, 20);
+    }
+
+    const secSumAfter = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+    const stAfter = getHeroAggregatedStats();
+    if (Game.combat && Game.combat.hero) {
+      Game.combat.hero.maxHp = stAfter.maxHp;
+      Game.combat.hero.maxMana = stAfter.maxMana;
+      if (addedStr + addedDex + addedVit + addedEne > 0) {
+        Game.combat.hero.hp = stAfter.maxHp;
+        Game.combat.hero.mana = stAfter.maxMana;
+      } else {
+        Game.combat.hero.hp = Math.min(Game.combat.hero.hp, stAfter.maxHp);
+        Game.combat.hero.mana = Math.min(Game.combat.hero.mana, stAfter.maxMana);
+      }
+      Game.combat.hero.totalF = calcMasteryActionFrames(Game.combat.hero.skillKind || 'chain_light', stAfter);
+      Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
+    }
+    if (secSumBefore < 18 && secSumAfter >= 18) {
+      const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine);
+      SoundFx.levelUpChime();
+      pushLog(`★ 副专精满 18 点【二阶战场显化】已降临：${sSpec.manifestTitle} — ${sSpec.manifestDesc}！`, 'q-unique font-bold');
+    } else {
+      SoundFx.cubeTransmute();
+    }
+    ChronicleRuntime.syncLedgerScopesAndSave();
+    const statParts = [];
+    if (addedStr > 0) statParts.push(`力+${addedStr}`);
+    if (addedDex > 0) statParts.push(`敏+${addedDex}`);
+    if (addedVit > 0) statParts.push(`体+${addedVit}`);
+    if (addedEne > 0) statParts.push(`精+${addedEne}`);
+    const skParts = [];
+    if (addedPri > 0) skParts.push(`主修+${addedPri}`);
+    if (addedSec > 0) skParts.push(`副修+${addedSec}`);
+    const msgSummary = [statParts.join('/'), skParts.join('/')].filter(Boolean).join(' · ');
+    showToast(`★【${plan.archetypeTitle}】智能配点完成：${msgSummary}${routeLockWarn}`, 'gold');
+    renderAll();
+    if (typeof this.evaluateAndCelebrateBreakpoints === 'function') {
+      this.evaluateAndCelebrateBreakpoints(false);
+    }
+    return { addedStat: addedStr + addedDex + addedVit + addedEne, addedSkill: addedPri + addedSec, plan };
+  },
+
 
   allocateSkill(treeKind, idx, amount = 1) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;

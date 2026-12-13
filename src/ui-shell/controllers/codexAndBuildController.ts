@@ -12,7 +12,7 @@ import {
 import { Game } from '../../core-sim/state';
 import {
   BuildSynergyCore, calcSecondaryCrossSkillProfile, formatSecondaryPassiveLiveLine,
-  buildDynamicDualMasteryGuide, calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames,
+  buildDynamicDualMasteryGuide, buildDualMasteryAllocationPlan, calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames,
   probeNextBp, getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
   getActiveMasteryKit, getActiveDoctrineCode, getActiveDamageProfile,
   calcMasteryActionFrames, getMobilityProfile, getEffectiveHeroSkillBonus,
@@ -87,13 +87,13 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       });
     }
     if (cur.str156 && !prev.str156) {
-      upgrades.push({ key: 'str_156', title: '156 力量【重装君主统御】觉醒!', detail: '解锁 +5%物免 / +12%全抗 / +5%压碎打击' });
+      upgrades.push({ key: 'str_156', title: '156 力量【重装君主统御】觉醒!', detail: '解锁 +4%物免 / +8%全抗 / +5%压碎打击' });
     }
     if (cur.dex136 && !prev.dex136) {
-      upgrades.push({ key: 'dex_136', title: '136 敏捷【幻化剑圣极意】觉醒!', detail: '解锁 +15%攻速 / +8%压碎 / 1.62×暴伤' });
+      upgrades.push({ key: 'dex_136', title: '136 敏捷【幻化剑圣极意】觉醒!', detail: '解锁 +10%攻速 / +6%压碎 / 1.62×暴伤' });
     }
     if (cur.ene120 && !prev.ene120) {
-      upgrades.push({ key: 'ene_120', title: '120 精力【赫拉迪姆冥思护盾】觉醒!', detail: '解锁 +10%FCR 与法力抵伤结界' });
+      upgrades.push({ key: 'ene_120', title: '120 精力【赫拉迪姆冥思护盾】觉醒!', detail: '解锁 +6%FCR 与 22%~32% 法力抵伤结界' });
     }
     if (cur.mfTierIdx > prev.mfTierIdx) {
       const hitMf = [100, 200, 300, 400][cur.mfTierIdx - 1] || cur.curMf;
@@ -184,6 +184,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     }
     document.getElementById('statPtsRemainBadge').textContent = `可用属性点: ${pools.unspentStat}`;
     document.getElementById('skillPtsRemainBadge').textContent = `可用技能点: ${pools.unspentSkill}`;
+    const comboSmartBtn = document.getElementById('btnSmartAllocComboAll');
+    if (comboSmartBtn) {
+      const livePlan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
+      comboSmartBtn.setAttribute('title', `【${livePlan.archetypeTitle}】一键配点（${livePlan.shortSummary} · 技能按6点觉醒→双主攻20→18点显化/24满池→双机制20顺序分配）`);
+    }
 
     const bp = computeHeroBreakpointLadder(st, sl);
     const recAsc = this._recentAscensionsBySlot[sl.slotId] || { list: [], lastBanner: '' };
@@ -289,7 +294,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const eneTot = st.total_energy || (25 + b.ene);
     const attrRows = [
       { key: 'str', ascKey: 'str_156', icon: '⚔', accent: 'text-amber-300', barCls: 'bg-amber-500', name: '力量 STR', base: 25, add: b.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: '156力·君主重装统御 (+4%物免/+8%全抗/+5%CB)', sub: `+${(Math.max(0, strTot - 25) * 0.9).toFixed(0)}% 近战ED · +${Math.round(Math.max(0, strTot - 25) * 2.5)} 护甲` },
-      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+10%IAS/+6%CB/D2等级格挡)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% (随cLvl动态折算) · +${Math.min(28, Math.floor(Math.max(0, dexTot - 25) * 0.11))}% 暴击` },
+      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+10%IAS/+6%CB/1.62×暴伤)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% (随等级动态折算) · +${Math.min(28, Math.floor(Math.max(0, dexTot - 25) * 0.11))}% 暴击` },
       { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: 30, add: b.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(Math.max(0, vitTot - 30) / 14)}% 打击恢复` },
       { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: 25, add: b.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+6%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同急速与法伤` }
     ];
@@ -1169,6 +1174,101 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
           </div>
 
+          ${(() => {
+            const isMyCombo = Boolean(sl && sl.primaryMastery === pri && sl.secondaryMastery === sec);
+            const ap = buildDualMasteryAllocationPlan(pri, sec, doc, secDoc, isMyCombo ? sl : null);
+            const myPools = (sl && typeof this.getPointPools === 'function') ? this.getPointPools(sl) : { unspentStat: 0, unspentSkill: 0 };
+            const myDualName = sl ? getDualClassTitle(sl.primaryMastery, sl.secondaryMastery) : '';
+            return `
+              <div class="p-3.5 bg-[#13100c] border border-[#614c2d] space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2418] pb-2">
+                  <div class="space-y-0.5">
+                    <div class="text-sm font-bold text-[#ffe39c]">📐 【${getDualClassTitle(pri, sec)}】（主${MASTERY_DEFS[pri].short}${doc} × 辅${MASTERY_DEFS[sec].short}${secDoc}）专属四维属性 &amp; 65/35 技能加点蓝图</div>
+                    <div class="text-[11px] text-[#cbb692]">推荐构筑定式：<strong class="text-amber-300">${ap.archetypeTitle}</strong> <span class="mono-num text-[#a89880]">(${ap.shortSummary})</span></div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mono-num text-[11px]">
+                    ${isMyCombo ? `
+                      <span class="px-2 py-1 bg-[#22190e] border border-[#6e5227] text-[#f3d893]">当前角色可用: <strong>+${myPools.unspentStat}</strong>属性 / <strong>+${myPools.unspentSkill}</strong>技能</span>
+                      <button type="button" data-codex-apply-plan="all" data-plan-doc="${doc}" data-plan-secdoc="${secDoc}" class="ruin-btn-ember px-2.5 py-1 font-bold text-[#fef08a]" title="将当前可用属性点与技能点按此双职蓝图自动分配（若主/副修尚未投点则自动切至当前检视的${doc}/${secDoc}路线）">★ 一键套用加点 (属性+技能)</button>
+                      <button type="button" data-codex-apply-plan="stat" data-plan-doc="${doc}" data-plan-secdoc="${secDoc}" class="ruin-btn px-2 py-1 text-[#fcd34d]" title="仅按此双职方案分配剩余四维属性点">仅配四维</button>
+                      <button type="button" data-codex-goto-char="1" class="ruin-btn px-2 py-1 text-[#d4a373]">角色页/洗点 [C] →</button>
+                    ` : `
+                      <span class="px-2 py-1 bg-[#181410] border border-[#3a2f22] text-[#a89880]">当前出战为【${myDualName}】</span>
+                      <button type="button" data-codex-sync-my-hero="1" class="ruin-btn-ember px-2.5 py-1 font-semibold">定位回我当前角色【${myDualName}】并一键配点 →</button>
+                    `}
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                  <div class="lg:col-span-6 space-y-2">
+                    <div class="text-xs font-bold text-[#ebd5a7]">◈ 四维属性目标阈值与专精收益拆解 <span class="text-[10px] font-normal text-[#9c8e7a]">(底值 力25/敏25/体30/精25 · 含装备与任务加成达标即可)</span></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div class="p-2.5 bg-[#0e0c0a] border border-[#33281c] space-y-1">
+                        <div class="flex items-center justify-between"><span class="font-bold text-amber-300">⚔ 力量 STR</span><span class="px-1.5 py-0.2 mono-num text-[11px] bg-amber-950/80 border border-amber-600/60 text-amber-200 font-bold">${ap.strTargetLabel}</span></div>
+                        <p class="text-[11px] text-[#b5a690] leading-snug">${ap.strReason}</p>
+                      </div>
+                      <div class="p-2.5 bg-[#0e0c0a] border border-[#33281c] space-y-1">
+                        <div class="flex items-center justify-between"><span class="font-bold text-cyan-300">🗡 敏捷 DEX</span><span class="px-1.5 py-0.2 mono-num text-[11px] bg-cyan-950/80 border border-cyan-600/60 text-cyan-200 font-bold">${ap.dexTargetLabel}</span></div>
+                        <p class="text-[11px] text-[#b5a690] leading-snug">${ap.dexReason}</p>
+                      </div>
+                      <div class="p-2.5 bg-[#0e0c0a] border border-[#33281c] space-y-1">
+                        <div class="flex items-center justify-between"><span class="font-bold text-rose-300">❤ 体力 VIT</span><span class="px-1.5 py-0.2 mono-num text-[11px] bg-rose-950/80 border border-rose-600/60 text-rose-200 font-bold">${ap.vitTargetLabel}</span></div>
+                        <p class="text-[11px] text-[#b5a690] leading-snug">${ap.vitReason}</p>
+                      </div>
+                      <div class="p-2.5 bg-[#0e0c0a] border border-[#33281c] space-y-1">
+                        <div class="flex items-center justify-between"><span class="font-bold text-purple-300">🔮 精力 ENE</span><span class="px-1.5 py-0.2 mono-num text-[11px] bg-purple-950/80 border border-purple-600/60 text-purple-200 font-bold">${ap.eneTargetLabel}</span></div>
+                        <p class="text-[11px] text-[#b5a690] leading-snug">${ap.eneReason}</p>
+                      </div>
+                    </div>
+                    <div class="p-2.5 bg-[#0d120f] border border-[#284232] text-[11px] text-[#bfe3ca] space-y-1">
+                      ${ap.comboSynergyNotes.map(n => `<div>${n}</div>`).join('')}
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-6 flex flex-col justify-between space-y-2">
+                    <div class="space-y-2">
+                      <div class="text-xs font-bold text-[#ebd5a7]">🌳 65% 主修 (80点) + 35% 副修 (24点) 满级技能硬点配比 <span class="text-[10px] font-normal text-[#9c8e7a]">(亲手投入硬点触发协同增伤)</span></div>
+                      <div class="p-2.5 bg-[#0e0c0a] border border-[#33281c] space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-bold text-[#e8cf9c]">主专精【${docMap[doc].title}】4 参战槽目标</span>
+                          <span class="mono-num text-[10px] text-amber-300">非当前路线2槽保持 0 点</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mono-num text-[11px]">
+                          ${ap.priNodeLabels.map(pn => `
+                            <div class="px-2 py-1 bg-[#16130f] border border-[#2c241b] flex items-center justify-between gap-1">
+                              <span class="truncate text-[#dfd1b8]">[${pn.role}] ${pn.name}</span>
+                              <span class="text-amber-300 font-bold shrink-0">${pn.target}/20</span>
+                            </div>
+                          `).join('')}
+                        </div>
+                      </div>
+
+                      <div class="p-2.5 bg-[#0e0c0a] border border-[#3f3220] space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-bold text-[#e8cf9c]">副专精【${dyn.secDocSpec.title}】24 点封顶黄金拆解</span>
+                          <span class="mono-num text-[10px] text-emerald-300">6点觉醒圣契 · 18点降临显化</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mono-num text-[11px]">
+                          ${ap.secNodeLabels.map(sn => `
+                            <div class="px-2 py-1 bg-[#16130f] border ${sn.isCross ? 'border-amber-600/60' : 'border-[#2c241b]'} flex items-center justify-between gap-1">
+                              <span class="truncate ${sn.isCross ? 'text-[#f5d88e] font-semibold' : 'text-[#cfc0a8]'}">${sn.name}</span>
+                              <span class="${sn.target > 0 ? 'text-emerald-300 font-bold' : 'text-stone-500'} shrink-0">${sn.target}/12${sn.isCross ? ` (实战Lv.${sn.target + 3})` : ''}</span>
+                            </div>
+                          `).join('')}
+                        </div>
+                        <div class="text-[11px] text-[#b8a78e] leading-snug">· <strong>配比依据</strong>：${ap.secRationale}。</div>
+                      </div>
+                    </div>
+
+                    <div class="p-2.5 bg-[#16120d] border border-[#4a3a24] text-[11px] text-[#d6c5a9] leading-relaxed">
+                      <strong class="text-[#ffe39c]">📈 升级投点先后顺序（Lv.1 → Lv.99）</strong>：① <strong>开荒起手(Lv.1~15)</strong> 主修4参战技各点1级，随即优先将<strong>副修凑满 6 点</strong>(跨界技1+核心被动5)第一时间激活 1.12× 双职基石 → ② <strong>中期成型(Lv.16~56)</strong> 集中点满主修<strong>双主攻 20+20</strong> → ③ <strong>显化质变(Lv.57~75)</strong> 副修补至 <strong>18 点召唤二阶显化</strong>并灌满 24 点 → ④ <strong>终局大成(Lv.76~99)</strong> 补满主修前 2 个机制槽(享 +38% 硬点互协与满额破抗/护盾)。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })()}
+
           <!-- v58 对齐修正：8×8 主副非对称（A+B ≠ B+A）56 双职阶位全景速查矩阵（横行=65%主修 · 纵列=35%辅修 · 等宽列网格严格对齐） -->
           <div class="p-3.5 bg-[#110f0c] border border-[#352b20] space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1809,7 +1909,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
             <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
               <div class="font-bold text-emerald-300 mb-1">第2步：选辅修(35%)激活共鸣</div>
-              <p class="text-[#b5a793]">辅修投满 6 点觉醒<strong>双职基石</strong>，投满 16 点化境。主辅同伤害系触发<strong>【同系极化：额外穿抗+增伤】</strong>；不同系触发<strong>【异系破壁：急速+减伤+破免追击】</strong>，绝不废点！</p>
+              <p class="text-[#b5a793]">辅修投满 6 点觉醒<strong>双职基石</strong>，投满 18 点召唤<strong>二阶战场显化</strong>（总池 24 点封顶）。主辅同伤害系触发<strong>【同系极化：额外穿抗+增伤】</strong>；不同系触发<strong>【异系破壁：急速+减伤+破免追击】</strong>，绝不废点！</p>
             </div>
             <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
               <div class="font-bold text-sky-300 mb-1">第3步：三阶段平滑换装</div>
@@ -1895,6 +1995,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       jw.name.toLowerCase().includes(q) || jw.short.toLowerCase().includes(q) || jw.desc.toLowerCase().includes(q)
     );
     const craftAndEndgameGuides = [
+      { title: '56双职组合四维属性与65/35技能加点总纲 (156力/136敏/120精)', tag: '圣典第3页 · 一键配点', body: '156力激活【君主统御】(+4%物免/+8%全抗/+5%CB)；136敏激活【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤，主修游侠额外享+1.6%远程ED与183敏100%满穿刺)；120精激活【冥思护盾】(22%~32%法力抵伤+6%FCR，纯法系享最高1.85×独立法伤乘区，镶★元素超载时0敏捷)；体力享CTA与古祭司橡木(+15%~35%)/苦修战旗(+12%)双层乘算。切至第3页可查看全部56种组合精确配比并一键套用！' },
       { title: '施法者手工橙链 (2/20 神链配方)', tag: '工坊第6页 · 橙装', body: '8# 拉尔 (Ral) + 12 奥术粉尘 · 角色达 Lv.93 配合基德蓝链使 craftedIlvl ≥ 90 解锁 +2 全技能与最高 +20% FCR，现支持 FP 洗练与 LP 献祭！' },
       { title: '鲜血压碎手套 (20IAS/10CB 屠魔橙手)', tag: '工坊第6页 · 鲜血系', body: '9# 欧特 (Ort) + 10 奥术粉尘 · 固定附带 6%~10% 压碎打击 (CB) + 吸血 + 生命，可随出 +20% IAS 冲击物理/弓马毕业护手！' },
       { title: '鲜血系吸血橙戒 & 断疗重扣带', tag: '工坊第6页 · 鲜血系', body: '鲜血戒 (12# Sol + 10粉尘：吸血+力量+生命) · 鲜血重腰带 (7# Tal + 10粉尘：15~35% 撕裂流血锁死红门三魔神回血 + 24%FHR)！' },
@@ -2069,11 +2170,13 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     // 角色加点面板事件委托
-    document.getElementById('btnSmartAlloc156Vit').addEventListener('click', () => this.smartAllocateArchetype('str156'));
+    const btnComboAll = document.getElementById('btnSmartAllocComboAll');
+    if (btnComboAll) btnComboAll.addEventListener('click', () => this.smartAllocateCurrentCombo({ applyStats: true, applySkills: true }));
+    document.getElementById('btnSmartAlloc156Vit').addEventListener('click', () => { this.smartAllocateArchetype('str156'); this.evaluateAndCelebrateBreakpoints(false); });
     const btnDex136 = document.getElementById('btnSmartAlloc136DexVit');
-    if (btnDex136) btnDex136.addEventListener('click', () => this.smartAllocateArchetype('dex136'));
+    if (btnDex136) btnDex136.addEventListener('click', () => { this.smartAllocateArchetype('dex136'); this.evaluateAndCelebrateBreakpoints(false); });
     const btnEne120 = document.getElementById('btnSmartAlloc120EneVit');
-    if (btnEne120) btnEne120.addEventListener('click', () => this.smartAllocateArchetype('ene120'));
+    if (btnEne120) btnEne120.addEventListener('click', () => { this.smartAllocateArchetype('ene120'); this.evaluateAndCelebrateBreakpoints(false); });
     document.getElementById('btnAkaraRespec').addEventListener('click', () => this.executeAkaraRespec());
     document.getElementById('btnDeleteActiveHero').addEventListener('click', () => {
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
@@ -2170,6 +2273,35 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           this.codexSelectedSec = sKey;
           this.renderCodexView();
         }
+        return;
+      }
+      const applyPlanBtn = (e.target as HTMLElement).closest('[data-codex-apply-plan]');
+      if (applyPlanBtn) {
+        const mode = applyPlanBtn.getAttribute('data-codex-apply-plan') || 'all';
+        const tDoc = applyPlanBtn.getAttribute('data-plan-doc') || '';
+        const tSecDoc = applyPlanBtn.getAttribute('data-plan-secdoc') || '';
+        this.smartAllocateCurrentCombo({
+          applyStats: true,
+          applySkills: mode === 'all',
+          targetDoc: tDoc,
+          targetSecDoc: tSecDoc
+        });
+        this.renderCodexView();
+        return;
+      }
+      if ((e.target as HTMLElement).closest('[data-codex-sync-my-hero]')) {
+        const curSl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+        if (curSl) {
+          this.codexSelectedPri = curSl.primaryMastery;
+          this.codexSelectedSec = curSl.secondaryMastery;
+          this.codexSelectedDoc = curSl.charBuild?.doctrine || 'A';
+          this.codexSelectedSecDoc = curSl.charBuild?.secDoctrine || 'A';
+          this.renderCodexView();
+        }
+        return;
+      }
+      if ((e.target as HTMLElement).closest('[data-codex-goto-char]')) {
+        switchMainTab('character');
         return;
       }
       const autofillBtn = (e.target as HTMLElement).closest('[data-codex-autofill-item]');

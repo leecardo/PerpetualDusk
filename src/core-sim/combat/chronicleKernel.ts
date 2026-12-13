@@ -22,7 +22,7 @@ import {
   buildDefaultGambitsForMastery, ensureSlotWaypointFields, ensureSlotDifficultyFields,
   getActiveDifficultySpec, ensureSlotQuestRewards, getHeroAggregatedStats,
   getMercAggregatedStats, getActiveMasteryKit, getMobilityProfile,
-  consumeTeleportChargeIfNeeded, rechargeTeleportItemsAtCamp, calcEnemyEffectiveLightRes,
+  consumeTeleportChargeIfNeeded, rechargeTeleportItemsAtCamp, calcEnemyEffectiveLightRes, calcSkillMitigatedDamage,
   calcHeroLevelDamageScale, ensureValidMercStance, getActiveDoctrineCode, getEffectiveHeroSkillBonus
 } from '../formulas/statsAndPierce';
 import {
@@ -1196,17 +1196,21 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if ((c.consecrationCd || 0) > 0) c.consecrationCd -= 1;
     if ((c.sentryDeployCd || 0) > 0) c.sentryDeployCd -= 1;
     if ((c.arrowRainCd || 0) > 0) c.arrowRainCd -= 1;
+    const dealKernelMitigated = (targetEm, rawVal, elemSpec: any = null) => {
+      const mr = calcSkillMitigatedDamage(targetEm, rawVal, heroStats, mercStats, elemSpec);
+      if (!mr.immune && mr.dmg > 0) {
+        damageEnemy(targetEm, mr.dmg, heroStats);
+        return mr.dmg;
+      }
+      return 0;
+    };
     if ((c.dualAoeZoneTicks || 0) > 0) {
       c.dualAoeZoneTicks -= 1;
       if (c.tick % 10 === 0 && aliveEnemies.length > 0) {
         const zBase = c.dualAoeZoneDmg || Math.max(12, Math.round(110 * pScale));
         const zElem = c.dualAoeZoneElem || 'fire';
         for (const em of aliveEnemies) {
-          const riZ = calcEnemyEffectiveLightRes(em, heroStats, mercStats, zElem);
-          if (!riZ.immune) {
-            const zFinal = Math.max(1, Math.floor(zBase * (1 - Math.min(90, riZ.res) / 100)));
-            damageEnemy(em, zFinal, heroStats);
-          }
+          dealKernelMitigated(em, zBase, zElem);
         }
       }
     }
@@ -1227,7 +1231,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.consecrationTicks -= 1;
       if (c.tick % 8 === 0) {
         const hTick = c.consecrationDmg || Math.max(12, Math.round(125 * pScale));
-        for (const em of aliveEnemies) damageEnemy(em, hTick, heroStats);
+        const consecElem = (heroStats.primaryDamageElem === 'fire') ? 'fire' : 'magic';
+        for (const em of aliveEnemies) dealKernelMitigated(em, hTick, consecElem);
       }
     }
     if ((c.arrowRainTicks || 0) > 0) {
@@ -1235,10 +1240,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       if (c.tick % 6 === 0) {
         const aTick = c.arrowRainDmg || Math.max(12, Math.round(120 * pScale));
         for (const em of aliveEnemies) {
-          const riAr = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
-          if (!riAr.immune) {
-            damageEnemy(em, Math.max(1, Math.floor(aTick * (1 - riAr.res / 100))), heroStats);
-          }
+          dealKernelMitigated(em, aTick, null);
         }
       }
     }
@@ -1247,11 +1249,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       if ((em.huntersMarkTicks || 0) > 0) em.huntersMarkTicks -= 1;
       if ((em.poisonDotTicks || 0) > 0) {
         em.poisonDotTicks -= 1;
-        if (c.tick % 5 === 0) damageEnemy(em, em.poisonDotDmg || Math.max(10, Math.round(110 * pScale)), heroStats);
+        if (c.tick % 5 === 0) dealKernelMitigated(em, em.poisonDotDmg || Math.max(10, Math.round(110 * pScale)), 'poison');
       }
       if ((em.bleedDotTicks || 0) > 0) {
         em.bleedDotTicks -= 1;
-        if (c.tick % 5 === 0) damageEnemy(em, em.bleedDotDmg || Math.max(12, Math.round(120 * pScale)), heroStats);
+        if (c.tick % 5 === 0) dealKernelMitigated(em, em.bleedDotDmg || Math.max(12, Math.round(120 * pScale)), 'phys');
       }
     }
     // 司辰秘术师 A/B 差异化炉温状态机：路线A恒温稳态锁驻 [58..88] vs 路线B蓄热冲顶 96° 自动超新星熔毁！
@@ -1268,7 +1270,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           this.arcaneHeat = 64;
           const ocMult = 1 + (heroStats.arcane_overclock_pct || 0) / 100;
           const prismPulse = Math.max(28, Math.round(780 * pScale * ocMult));
-          for (const e of aliveEnemies) damageEnemy(e, prismPulse, heroStats);
+          for (const e of aliveEnemies) dealKernelMitigated(e, prismPulse, ['magic', 'cold']);
           if (typeof StageBridge !== 'undefined') {
             StageBridge.pops.push({ text: '❄️星轨恒温泄流(稳守64°)!', x: 7.2, lane: 0, color: '#38bdf8', ttl: 22 });
           }
@@ -1280,7 +1282,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           const starDmg = Math.max(48, Math.round(1920 * pScale * ocMult));
           for (const e of aliveEnemies) {
             e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.30);
-            damageEnemy(e, starDmg, heroStats);
+            dealKernelMitigated(e, starDmg, ['fire', 'phys']);
           }
           if (typeof StageBridge !== 'undefined') {
             StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 96, maxAge: 22, rotSpeed: -0.25 });
@@ -1307,8 +1309,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 10);
         gDmg += Math.min(Math.floor(target.maxHp * 0.05), Math.floor(target.hp / cbDiv));
       }
-      if (sl.secondaryMastery === 'storm_sorcery') gDmg += Math.round(220 * entityPowerScale);
-      damageEnemy(target, gDmg, heroStats);
+      dealKernelMitigated(target, gDmg, 'phys');
+      if (sl.secondaryMastery === 'storm_sorcery' && target.hp > 0) {
+        dealKernelMitigated(target, Math.round(220 * entityPowerScale), 'light');
+      }
     }
 
     if ((Game.combat.shadowFadeTicks || 0) > 0) Game.combat.shadowFadeTicks -= 1;
@@ -1338,7 +1342,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
               StageBridge.pushBurstFx('vfx_holy_consecration', 7.3, 1, { size: 74, maxAge: 16 });
               StageBridge.pops.push({ text: '神圣盾击CB!', x: 7.3, lane: 1, color: '#fde047', ttl: 28 });
             }
-            damageEnemy(bossTarget, smiteDmg, heroStats);
+            dealKernelMitigated(bossTarget, smiteDmg, null);
           }
         }
       } else {
@@ -1387,9 +1391,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
                 }
                 totalKick += kd;
               }
-              damageEnemy(target, totalKick, heroStats);
-              if (Game.combat.hero.hp > 0) {
-                const clawSiphon = Math.max(12, Math.round(Game.combat.hero.maxHp * 0.08) + Math.floor(totalKick * ((heroStats.life_leech_pct || 6) / 320)));
+              const dealtKick = dealKernelMitigated(target, totalKick, null);
+              if (dealtKick > 0 && Game.combat.hero.hp > 0) {
+                const clawSiphon = Math.max(12, Math.round(Game.combat.hero.maxHp * 0.08) + Math.floor(dealtKick * ((heroStats.life_leech_pct || 6) / 320)));
                 Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + clawSiphon);
               }
               StageBridge.pushBurstFx('vfx_phoenix_dragon_claw', 7.2, 1, { size: 78, maxAge: 18, rotSpeed: 0.08 });
@@ -1427,7 +1431,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             StageBridge.pops.push({ text: '亡者尸爆!', x: 8.0, lane: 0, color: '#f97316', ttl: 30 });
             for (const e of aliveEnemies) {
               const ceDmg = Math.min(Math.round(8500 * pScale), Math.max(Math.round(85 * pScale), Math.floor(e.maxHp * pct * 0.45)));
-              damageEnemy(e, ceDmg, heroStats);
+              dealKernelMitigated(e, ceDmg, ['phys', 'fire']);
             }
           }
         }
@@ -1448,7 +1452,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         vDmg += Math.min(Math.round(6500 * pScale), Math.min(Math.floor(vTarget.maxHp * 0.05), Math.floor(vTarget.hp / cbDiv)));
         StageBridge.pops.push({ text: ascSecValk ? '†金翼女武神CB!' : '†女武神穿刺!', x: 5.2, lane: 0, color: '#fde047', ttl: 22 });
       }
-      damageEnemy(vTarget, vDmg, heroStats);
+      dealKernelMitigated(vTarget, vDmg, 'phys');
     }
 
     // 第8专精【荒野古祭司】（或副修德鲁伊）：活体兽群独立扑咬（18点二阶显化倾向B升级为双狂狼双目标碎骨扑杀！）
@@ -1469,11 +1473,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         StageBridge.pops.push({ text: isPri ? '❖灰熊重拍CB!' : '❖双狼碎骨CB!', x: 6.1, lane: 2, color: '#4ade80', ttl: 24 });
       }
       for (const e of ((isPri || twinSecWolves) ? aliveEnemies.slice(0, 2) : [pTarget])) {
-        damageEnemy(e, packDmg, heroStats);
+        dealKernelMitigated(e, packDmg, 'phys');
       }
       if ((heroStats.mi_storm_wolf_chain || 0) > 0) {
         const wolfBolt = Math.max(22, Math.round(packDmg * 0.68));
-        for (const em of aliveEnemies.slice(0, 4)) damageEnemy(em, wolfBolt, heroStats);
+        for (const em of aliveEnemies.slice(0, 4)) dealKernelMitigated(em, wolfBolt, 'light');
         if (typeof StageBridge !== 'undefined') {
           StageBridge.pushBurstFx('vfx_lightning_arc', 7.3, 1, { size: 76, maxAge: 14 });
           StageBridge.pops.push({ text: '⚡雷狼憎恨链!', x: 6.4, lane: 2, color: '#7dd3fc', ttl: 20 });
@@ -1491,26 +1495,26 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         if (secDocLive === 'B') {
           for (const em of aliveEnemies.slice(0, 3)) {
             em.elapsed = Math.max(-8, em.elapsed - em.totalF * 0.16);
-            damageEnemy(em, dM, heroStats);
+            dealKernelMitigated(em, dM, ['cold', 'fire']);
           }
         } else {
           for (const em of aliveEnemies.slice(0, 2)) {
             em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 90);
-            damageEnemy(em, Math.round(dM * 1.15), heroStats);
+            dealKernelMitigated(em, Math.round(dM * 1.15), 'light');
           }
         }
       } else if (sKeyM === 'necrotic_artifice' && secDocLive === 'A' && Game.combat.tick % 16 === 0) {
         const skDmg = Math.max(18, Math.round(225 * mScale));
-        for (const em of aliveEnemies.slice(0, 2)) damageEnemy(em, skDmg, heroStats);
+        for (const em of aliveEnemies.slice(0, 2)) dealKernelMitigated(em, skDmg, 'phys');
       } else if (sKeyM === 'horadric_arcanist' && Game.combat.tick % 24 === 0) {
         const arcD = Math.max(20, Math.round(215 * mScale * (1 + (heroStats.arcane_overclock_pct || 0) / 140)));
         if (secDocLive === 'B') {
           for (const em of aliveEnemies) {
             em.elapsed = Math.max(-8, em.elapsed - em.totalF * 0.14);
-            damageEnemy(em, arcD, heroStats);
+            dealKernelMitigated(em, arcD, ['magic', 'fire']);
           }
         } else {
-          damageEnemy(leadM, Math.round(arcD * 1.35), heroStats);
+          dealKernelMitigated(leadM, Math.round(arcD * 1.35), 'magic');
           Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.round(Game.combat.hero.maxMana * 0.04));
         }
       } else if (sKeyM === 'zealot_penitent' && secDocLive === 'B' && Game.combat.tick % 18 === 0) {
@@ -1520,27 +1524,28 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           ancDmg += Math.min(Math.round(6200 * pScale), Math.floor(leadM.hp / cbDiv));
           StageBridge.pops.push({ text: '❖先祖战灵CB!', x: 6.4, lane: 2, color: '#fb923c', ttl: 20 });
         }
-        damageEnemy(leadM, ancDmg, heroStats);
+        dealKernelMitigated(leadM, ancDmg, 'phys');
       } else if (sKeyM === 'holy_crusader' && Game.combat.tick % 19 === 0) {
         const palD = Math.max(20, Math.round(220 * mScale));
-        for (const em of aliveEnemies.slice(0, 2)) damageEnemy(em, palD, heroStats);
+        const palElem = secDocLive === 'B' ? 'light' : 'magic';
+        for (const em of aliveEnemies.slice(0, 2)) dealKernelMitigated(em, palD, palElem);
       } else if (sKeyM === 'shadow_assassin' && Game.combat.tick % 18 === 0) {
         if (secDocLive === 'A') {
           const senD = Math.max(20, Math.round(210 * mScale * (1 + (heroStats.martial_sentry_sync_pct || 0) / 130)));
-          for (const em of aliveEnemies.slice(0, 3)) damageEnemy(em, senD, heroStats);
+          for (const em of aliveEnemies.slice(0, 3)) dealKernelMitigated(em, senD, ['light', 'fire']);
         } else {
           const smD = Math.max(24, Math.round(275 * mScale));
           leadM.openWoundsTicks = Math.max(leadM.openWoundsTicks || 0, 120);
-          damageEnemy(leadM, smD, heroStats);
+          dealKernelMitigated(leadM, smD, 'phys');
         }
       } else if (sKeyM === 'valkyrie_ranger' && secDocLive === 'B' && Game.combat.tick % 20 === 0) {
         const jvD = Math.max(20, Math.round(215 * mScale));
-        for (const em of aliveEnemies.slice(0, 3)) damageEnemy(em, jvD, heroStats);
+        for (const em of aliveEnemies.slice(0, 3)) dealKernelMitigated(em, jvD, 'light');
       } else if (sKeyM === 'primal_druid' && secDocLive === 'A' && Game.combat.tick % 22 === 0) {
         const hurD = Math.max(18, Math.round(190 * mScale));
         for (const em of aliveEnemies.slice(0, 3)) {
           em.elapsed = Math.max(-8, em.elapsed - em.totalF * 0.14);
-          damageEnemy(em, hurD, heroStats);
+          dealKernelMitigated(em, hurD, 'cold');
         }
       }
     }
@@ -1556,22 +1561,23 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         const lead = aliveEnemies[0];
         const hitDmg = Math.max(20, Math.round(baseCross * spec.dmgMult));
         if (secKey === 'storm_sorcery') {
+          const sElem = secDocLive === 'B' ? ['cold', 'fire'] : 'light';
           for (const em of aliveEnemies) {
             em.elapsed = Math.max(-10, em.elapsed - em.totalF * spec.slowFrac);
-            damageEnemy(em, hitDmg, heroStats);
+            dealKernelMitigated(em, hitDmg, sElem);
           }
           StageBridge.pushBurstFx(secDocLive === 'B' ? 'vfx_frozen_orb' : 'vfx_static_storm_shield', 7.4, 1, { size: 80, maxAge: 18, rotSpeed: 0.18, squashY: 0.65 });
           StageBridge.pops.push({ text: secDocLive === 'B' ? `◆极寒新星 Lv.${effRank}!` : `◇感电雷环 Lv.${effRank}!`, x: 6.8, lane: 1, color: '#7dd3fc', ttl: 22 });
         } else if (secKey === 'necrotic_artifice') {
           if (secDocLive === 'A') {
-            for (const em of aliveEnemies) damageEnemy(em, hitDmg, heroStats);
+            for (const em of aliveEnemies) dealKernelMitigated(em, hitDmg, 'magic');
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
             StageBridge.pushBurstFx('vfx_bone_spear', 7.4, 1, { size: 78, maxAge: 16 });
             StageBridge.pops.push({ text: `‡白骨魂刺 Lv.${effRank}!`, x: 7.2, lane: 1, color: '#cbd5e1', ttl: 22 });
           } else {
             for (const em of aliveEnemies) {
               em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'poison');
             }
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
             StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.5, 1, { size: 78, maxAge: 18 });
@@ -1582,14 +1588,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-10, em.elapsed - em.totalF * spec.slowFrac);
               em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, ['magic', 'fire']);
             }
             StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 84, maxAge: 20, rotSpeed: -0.22 });
             StageBridge.pops.push({ text: `❖引力黑洞 Lv.${effRank}!`, x: 7.1, lane: 1, color: '#e879f9', ttl: 22 });
           } else {
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-11, em.elapsed - em.totalF * spec.slowFrac);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'magic');
             }
             Game.combat.hero.mana = Math.min(Game.combat.hero.maxMana, Game.combat.hero.mana + Math.round(Game.combat.hero.maxMana * (spec.manaPct / 100)));
             StageBridge.pushBurstFx('vfx_arcane_singularity', 7.6, 1, { size: 82, maxAge: 20, rotSpeed: -0.18 });
@@ -1599,7 +1605,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           if (secDocLive === 'A') {
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-8, em.elapsed - em.totalF * spec.slowFrac);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'phys');
             }
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
             if (Game.combat.merc.hp > 0) Game.combat.merc.hp = Math.min(Game.combat.merc.maxHp, Game.combat.merc.hp + Math.round(Game.combat.merc.maxHp * (spec.mercHealPct / 100)));
@@ -1608,7 +1614,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           } else {
             for (const em of aliveEnemies) {
               em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, spec.owTicks);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'phys');
             }
             StageBridge.pushBurstFx('vfx_crimson_cleave', 7.2, 1, { size: 80, maxAge: 18 });
             StageBridge.pops.push({ text: `❖破胆裂甲 Lv.${effRank}!`, x: 6.6, lane: 1, color: '#fb923c', ttl: 22 });
@@ -1616,11 +1622,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         } else if (secKey === 'holy_crusader') {
           if (secDocLive === 'B') {
             lead.lowerResistTicks = Math.max(lead.lowerResistTicks || 0, spec.lrTicks);
-            damageEnemy(lead, hitDmg, heroStats);
+            dealKernelMitigated(lead, hitDmg, 'light');
             StageBridge.pushBurstFx('vfx_fist_of_heavens', 7.4, 1, { size: 78, maxAge: 18 });
             StageBridge.pops.push({ text: `†审判雷枪 Lv.${effRank}!`, x: 7.2, lane: 1, color: '#fde047', ttl: 22 });
           } else {
-            damageEnemy(lead, hitDmg, heroStats);
+            dealKernelMitigated(lead, hitDmg, 'magic');
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
             if (Game.combat.merc.hp > 0) Game.combat.merc.hp = Math.min(Game.combat.merc.maxHp, Game.combat.merc.hp + Math.round(Game.combat.merc.maxHp * (spec.mercHealPct / 100)));
             StageBridge.pushBurstFx('vfx_holy_consecration', 7.4, 1, { size: 78, maxAge: 18 });
@@ -1633,13 +1639,13 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             if (Math.random() * 100 < (spec.cbProcPct || 15)) {
               burst += Math.min(Math.round(baseCross * 1.4), Math.round(lead.hp * (lead.isBoss ? 0.045 : 0.12)));
             }
-            damageEnemy(lead, burst, heroStats);
+            dealKernelMitigated(lead, burst, 'phys');
             StageBridge.pushBurstFx('vfx_phoenix_dragon_claw', 7.4, 1, { size: 76, maxAge: 18 });
             StageBridge.pops.push({ text: `†影龙爪破 Lv.${effRank}!`, x: 7.3, lane: 1, color: '#2dd4bf', ttl: 22 });
           } else {
             for (const em of aliveEnemies.slice(0, spec.targets || 2)) {
               em.openWoundsTicks = Math.max(em.openWoundsTicks || 0, spec.owTicks);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, ['fire', 'light']);
             }
             StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.6, 1, { size: 74, maxAge: 18 });
             StageBridge.pops.push({ text: `❖暗影诡雷 Lv.${effRank}!`, x: 7.5, lane: 2, color: '#2dd4bf', ttl: 22 });
@@ -1648,14 +1654,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           if (secDocLive === 'B') {
             for (const em of aliveEnemies) {
               em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, spec.lrTicks);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'light');
             }
             StageBridge.pushBurstFx('vfx_lightning_javelin', 7.5, 1, { size: 80, maxAge: 16, rot: 0.35 });
             StageBridge.pushBurstFx('vfx_lightning_arc', 7.6, 1, { size: 74, maxAge: 14 });
             StageBridge.pops.push({ text: `◇裂变雷标 Lv.${effRank}!`, x: 7.1, lane: 1, color: '#7dd3fc', ttl: 22 });
           } else {
             for (const em of aliveEnemies) {
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'phys');
             }
             StageBridge.pushBurstFx('vfx_golden_arrow_volley', 7.3, 0, { size: 74, maxAge: 16 });
             StageBridge.pops.push({ text: `†穿云齐射 Lv.${effRank}!`, x: 6.9, lane: 0, color: '#fbbf24', ttl: 22 });
@@ -1664,14 +1670,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           if (secDocLive === 'A') {
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-10, em.elapsed - em.totalF * spec.slowFrac);
-              damageEnemy(em, hitDmg, heroStats);
+              dealKernelMitigated(em, hitDmg, 'cold');
             }
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
             StageBridge.pushBurstFx('vfx_primal_tornado', 7.3, 1, { size: 78, maxAge: 18 });
             StageBridge.pops.push({ text: `◆极地冰暴 Lv.${effRank}!`, x: 6.9, lane: 1, color: '#4ade80', ttl: 22 });
           } else {
             lead.openWoundsTicks = Math.max(lead.openWoundsTicks || 0, spec.owTicks);
-            damageEnemy(lead, hitDmg, heroStats);
+            dealKernelMitigated(lead, hitDmg, 'phys');
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
             StageBridge.pushBurstFx('vfx_crimson_cleave', 7.3, 2, { size: 72, maxAge: 16 });
             StageBridge.pops.push({ text: `❖狂狼扑袭 Lv.${effRank}!`, x: 6.7, lane: 2, color: '#4ade80', ttl: 22 });
@@ -1988,40 +1994,45 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     return added;
   },
 
-  tryMasteryBlockOrParry(enemy) {
+  tryMasteryBlockOrParry(enemy, heroStatsOpt = null) {
     this._lastDefenseWasBlock = false;
     if (!this.initialized) return false;
     const sl = this.getActiveSlot();
     if (!sl) return false;
-    let blockPct = 0;
-    if (sl.primaryMastery === 'holy_crusader') blockPct = 75;
-    else if (sl.primaryMastery === 'shadow_assassin' && sl.secondaryMastery === 'holy_crusader') blockPct = 55;
-    else if (sl.secondaryMastery === 'holy_crusader') blockPct = 35;
-
+    const liveHeroSt = heroStatsOpt || getHeroAggregatedStats();
     const popHeroX = StageBridge.liveHeroPos?.x || 2.3;
-    if (blockPct > 0 && Math.random() * 100 < blockPct) {
-      this._lastDefenseWasBlock = true;
-      if (sl.primaryMastery === 'holy_crusader') {
-        if (getActiveDoctrineCode() !== 'B') {
-          const maxHam = sl.secondaryMastery === 'horadric_arcanist' ? 7 : 5;
-          this.orbitingHammers = Math.min(maxHam, (this.orbitingHammers || 0) + 1);
+
+    // v83 修复 #1：统一读取已按真实持盾状态、盾牌基底、敏捷、角色等级与副修圣堂被动聚合的面板盾牌格挡率（无盾或0面板格挡时严格为 0%，彻底移除写死的 75%/55%/35%）
+    const panelShieldBlk = Math.max(0, Math.min(75, liveHeroSt.shield_block_pct || 0));
+    if (panelShieldBlk > 0) {
+      const hasSacredSpellBlock = sl.primaryMastery === 'holy_crusader' ||
+        (sl.secondaryMastery === 'holy_crusader' && (liveHeroSt.sec_allocated_total || 0) >= 6);
+      const effShieldBlk = (enemy && enemy.bypassDef)
+        ? (hasSacredSpellBlock ? panelShieldBlk * 0.55 : 0)
+        : panelShieldBlk;
+      if (effShieldBlk > 0 && Math.random() * 100 < effShieldBlk) {
+        this._lastDefenseWasBlock = true;
+        if (sl.primaryMastery === 'holy_crusader') {
+          if (getActiveDoctrineCode() !== 'B') {
+            const maxHam = sl.secondaryMastery === 'horadric_arcanist' ? 7 : 5;
+            this.orbitingHammers = Math.min(maxHam, (this.orbitingHammers || 0) + 1);
+          }
+          if (sl.secondaryMastery === 'necrotic_artifice' && this.corpsesOnStage > 0) {
+            this.corpsesOnStage -= 1;
+            Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.floor(Game.combat.hero.maxHp * 0.1));
+          }
+          if (sl.secondaryMastery === 'shadow_assassin' && enemy && enemy.regenPerTick > 0) {
+            enemy.openWoundsTicks = 100;
+          }
+          StageBridge.pops.push({ text: '圣盾2帧格挡!', x: popHeroX, lane: 1, color: '#fde047', ttl: 20 });
+        } else {
+          StageBridge.pops.push({ text: '盾牌格挡!', x: popHeroX, lane: 1, color: '#e3c678', ttl: 18 });
         }
-        if (sl.secondaryMastery === 'necrotic_artifice' && this.corpsesOnStage > 0) {
-          this.corpsesOnStage -= 1;
-          Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.floor(Game.combat.hero.maxHp * 0.1));
-        }
-        if (sl.secondaryMastery === 'shadow_assassin' && enemy.regenPerTick > 0) {
-          enemy.openWoundsTicks = 100;
-        }
-        StageBridge.pops.push({ text: '圣盾2帧格挡!', x: popHeroX, lane: 1, color: '#fde047', ttl: 20 });
-      } else {
-        StageBridge.pops.push({ text: '格挡!', x: popHeroX, lane: 1, color: '#cbd5e1', ttl: 18 });
+        SoundFx.socketClink();
+        return true;
       }
-      SoundFx.socketClink();
-      return true;
     }
     // 夜帷刺客【十字双爪武器格挡 (Weapon Block)】与荆棘苦修者【亚瑞特双刃招架】：真实读取双持状态！
-    const liveHeroSt = getHeroAggregatedStats();
     const wepBlkPct = liveHeroSt.weapon_block_pct || 0;
     if (wepBlkPct > 0 && !enemy.isUber) {
       const canParryThis = liveHeroSt.dual_wield_mode === 'dual_claw' || !enemy.bypassDef;
@@ -2186,9 +2197,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             const pSc = 1 + ((Game.playersCount || 1) - 1) * 0.35;
             StageBridge.pushBurstFx('vfx_poison_corpse_blast', 7.8, 1, { size: 74, maxAge: 16 });
             StageBridge.pops.push({ text: '‡显化·秽血自动引尸!', x: 7.7, lane: 1, color: '#bef264', ttl: 22 });
+            const mStKill = getMercAggregatedStats();
             for (const sv of survivors) {
               const ceD = Math.min(Math.round(5200 * pSc), Math.max(24, Math.floor((enemy.maxHp || 120) * 0.14)));
-              damageEnemy(sv, ceD, heroStats);
+              const mrCe = calcSkillMitigatedDamage(sv, ceD, heroStats, mStKill, ['phys', 'fire']);
+              if (!mrCe.immune && mrCe.dmg > 0) damageEnemy(sv, mrCe.dmg, heroStats);
             }
           } finally {
             this._inSecManifestKillProc = false;

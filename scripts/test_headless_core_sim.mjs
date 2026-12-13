@@ -878,5 +878,233 @@ const staticDealt = 16000000 - bigBoss.hp;
 assert.ok(staticDealt > 0 && staticDealt <= 1150000, `Static Field routed cleanly with Boss single-cast cap (${staticDealt} <= 1,150,000)`);
 console.log('[PASS] v80 5-Act Skip/Quest Alignment, Base-Upgrade Safety, Defensive Buff Wiring & Static Cap Suite Green!');
 
+// 6) v82: All 56 Dual-Class x 4 (Pri A/B x Sec A/B) = 224 Allocation Blueprints & One-Click Smart Combo Allocator
+const v82MasteryKeys = Object.keys(CoreSim.MASTERY_DEFS);
+assert.strictEqual(v82MasteryKeys.length, 8, '8 Masteries present');
+let comboBlueprintCount = 0;
+for (const pKey of v82MasteryKeys) {
+  for (const sKey of v82MasteryKeys) {
+    if (pKey === sKey) continue;
+    for (const dA of ['A', 'B']) {
+      for (const dS of ['A', 'B']) {
+        const bpPlan = CoreSim.buildDualMasteryAllocationPlan(pKey, sKey, dA, dS);
+        assert.strictEqual(bpPlan.pri, pKey);
+        assert.strictEqual(bpPlan.sec, sKey);
+        assert.ok(bpPlan.archetypeTitle && bpPlan.archetypeTitle.length >= 6, 'Blueprint has non-empty archetypeTitle');
+        assert.strictEqual(bpPlan.priTargets.reduce((a, x) => a + x, 0), 80, `Primary target sum === 80 for ${pKey}+${sKey}`);
+        assert.strictEqual(bpPlan.secTargets.reduce((a, x) => a + x, 0), 24, `Secondary target sum === 24 for ${pKey}+${sKey}:${dA}/${dS}`);
+        for (const rk of bpPlan.secTargets) {
+          assert.ok(rk >= 0 && rk <= 12, `Secondary node target within [0,12] for ${pKey}+${sKey}`);
+        }
+        if (dA === 'A') {
+          assert.strictEqual(bpPlan.priTargets[4], 0);
+          assert.strictEqual(bpPlan.priTargets[5], 0);
+        } else {
+          assert.strictEqual(bpPlan.priTargets[2], 0);
+          assert.strictEqual(bpPlan.priTargets[3], 0);
+        }
+        comboBlueprintCount += 1;
+      }
+    }
+  }
+}
+assert.strictEqual(comboBlueprintCount, 224, 'Verified all 56 x 4 = 224 dual-mastery allocation blueprints');
+
+CoreSim.ChronicleRuntime.createNewCharacterSlot('双职智能配点测试号', 'softcore', 'valkyrie_ranger', 'holy_crusader', 'pure_zero_legacy_lv1');
+const allocSl = CoreSim.ChronicleRuntime.getActiveSlot();
+allocSl.level = 88;
+allocSl.charBuild = { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 };
+const resAlloc = CoreSim.BuildSynergyCore.smartAllocateCurrentCombo({ applyStats: true, applySkills: true, targetDoc: 'B', targetSecDoc: 'B' });
+assert.strictEqual(allocSl.charBuild.doctrine, 'B', 'smartAllocateCurrentCombo auto-adopts targetDoc=B when priSkills was 0');
+assert.strictEqual(allocSl.charBuild.secDoctrine, 'B', 'smartAllocateCurrentCombo auto-adopts targetSecDoc=B when secSkills was 0');
+const poolsAfterAlloc = CoreSim.BuildSynergyCore.getPointPools(allocSl);
+assert.strictEqual(poolsAfterAlloc.unspentStat, 0, 'All unspent stat points cleanly allocated');
+assert.strictEqual(poolsAfterAlloc.unspentSkill, 0, 'All unspent skill points cleanly allocated at Lv.88');
+assert.strictEqual(allocSl.charBuild.priSkills[2] + allocSl.charBuild.priSkills[3], 0, 'Route B allocation left Route A slots strictly at 0');
+assert.strictEqual(allocSl.charBuild.priSkills[4], 20, 'Route B main AOE maxed to 20');
+assert.strictEqual(allocSl.charBuild.priSkills[5], 20, 'Route B main single maxed to 20');
+assert.strictEqual(allocSl.charBuild.secSkills.reduce((a, x) => a + x, 0), 24, 'Secondary skill pool filled cleanly to 24 cap');
+const stAfterSmart = CoreSim.getHeroAggregatedStats();
+assert.ok(stAfterSmart.total_strength >= 156, `Ranger Route B hit 156 Str milestone (${stAfterSmart.total_strength})`);
+assert.ok(stAfterSmart.total_dexterity >= 185, `Ranger Route B hit >=185 Dex full-pierce milestone (${stAfterSmart.total_dexterity})`);
+assert.ok(stAfterSmart.total_energy >= 120, `Ranger Route B hit 120 Ene Meditation Shield milestone (${stAfterSmart.total_energy})`);
+console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo Auto-Allocator Verified!');
+
+
+// 7) v83 Third-Party Audit 6-Point Deterministic Regression Suite
+{
+  const origRandom = Math.random;
+  try {
+    // [Audit #1] Holy Crusader actual block strictly follows aggregated shield_block_pct (0% without shield or 0-pt secondary without shield)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('圣堂格挡核验号', 'softcore', 'holy_crusader', 'storm_sorcery', 'pure_zero_legacy_lv1');
+    CoreSim.Game.equipped.shield = null;
+    const palNoShieldSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(palNoShieldSt.shield_block_pct, 0, '[Audit #1] Primary Crusader without shield has 0% panel shield_block_pct');
+    Math.random = () => 0.50;
+    assert.strictEqual(CoreSim.ChronicleRuntime.tryMasteryBlockOrParry({ lvl: 85, bypassDef: false }, palNoShieldSt), false, '[Audit #1] Primary Crusader without shield does NOT block at roll=0.50');
+
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('副圣堂零盾核验号', 'softcore', 'storm_sorcery', 'holy_crusader', 'pure_zero_legacy_lv1');
+    CoreSim.Game.equipped.shield = null;
+    const secPalNoShieldSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(secPalNoShieldSt.shield_block_pct, 0, '[Audit #1] Secondary Crusader without shield has 0% panel block');
+    Math.random = () => 0.30;
+    assert.strictEqual(CoreSim.ChronicleRuntime.tryMasteryBlockOrParry({ lvl: 85, bypassDef: false }, secPalNoShieldSt), false, '[Audit #1] 0-pt Secondary Crusader without shield does NOT block at roll=0.30');
+
+    // Equip real shield + high Dex on Primary Crusader -> panel block reaches 75% -> roll=0.50 now blocks!
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('持盾圣堂核验号', 'softcore', 'holy_crusader', 'zealot_penitent', 'pure_zero_legacy_lv1');
+    const palWithShieldSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    palWithShieldSl.level = 85;
+    palWithShieldSl.charBuild.str = 140;
+    palWithShieldSl.charBuild.dex = 135;
+    CoreSim.Game.equipped.shield = CoreSim.createItemFromUnique('uniq_hoz', true, 1);
+    const palShieldSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(palShieldSt.shield_block_pct, 75, '[Audit #1] Shielded Crusader with HoZ + Dex reaches 75% panel block');
+    Math.random = () => 0.50;
+    assert.strictEqual(CoreSim.ChronicleRuntime.tryMasteryBlockOrParry({ lvl: 85, bypassDef: false }, palShieldSt), true, '[Audit #1] Shielded Crusader blocks cleanly at roll=0.50 < 0.75');
+
+    // [Audit #2] Secondary Cross-Skills & Necrotic Poison Miasma DoT respect target resistance (0% vs 75%) and immunity (150% with sunder off)
+    Math.random = origRandom;
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('跨界与瘴气抗性号', 'softcore', 'storm_sorcery', 'holy_crusader', 'pure_zero_legacy_lv1');
+    const cSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    cSl.level = 60;
+    cSl.sunderEnabled = false;
+    CoreSim.Game.sunderEnabled = false;
+    cSl.charBuild.secDoctrine = 'A';
+    cSl.charBuild.secSkills = [6, 0, 0, 2]; // Awakened >= 6 pts, active cross skill
+    const cHeroSt = CoreSim.getHeroAggregatedStats();
+    const cMercSt = CoreSim.getMercAggregatedStats();
+    const crossProfPalA = CoreSim.calcSecondaryCrossSkillProfile('holy_crusader', 'A', 2, 8, cHeroSt, 60);
+    const runSecCrossHit = (magicResVal) => {
+      const dummy = { uid: 'm_' + magicResVal, name: '木桩', hp: 50000, maxHp: 50000, lvl: 60, resProfile: { magic: magicResVal, light: 0, fire: 0, cold: 0, poison: 0, phys: 0 }, totalF: 40, elapsed: 0 };
+      CoreSim.Game.combat.enemies = [dummy];
+      CoreSim.Game.combat.tick = crossProfPalA.periodTicks;
+      CoreSim.Game.combat.shadowAmbushReady = false;
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummy], cHeroSt, cMercSt);
+      return 50000 - dummy.hp;
+    };
+    const crossDmg0 = runSecCrossHit(0);
+    const crossDmg75 = runSecCrossHit(75);
+    const crossDmg150 = runSecCrossHit(150);
+    assert.ok(crossDmg0 > 0 && crossDmg75 < crossDmg0 && Math.abs(crossDmg75 - Math.floor(crossDmg0 * 0.25)) <= 2, `[Audit #2] Sec Crusader A cross-skill scales by magic res (${crossDmg0} @0% -> ${crossDmg75} @75%)`);
+    assert.strictEqual(crossDmg150, 0, '[Audit #2] Sec Crusader A cross-skill deals 0 damage to 150% magic-immune target when sunder is off');
+
+    // Necrotic Miasma DoT tick: 0% vs 75% vs 150% poison res
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('瘴气抗性号', 'softcore', 'necrotic_artifice', 'zealot_penitent', 'pure_zero_legacy_lv1');
+    const miasmaSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    miasmaSl.level = 60;
+    miasmaSl.sunderEnabled = false;
+    CoreSim.Game.sunderEnabled = false;
+    const mHeroSt = CoreSim.getHeroAggregatedStats();
+    const mMercSt = CoreSim.getMercAggregatedStats();
+    const runPoisonDotTick = (poisResVal) => {
+      const dummy = { uid: 'p_' + poisResVal, name: '毒测木桩', hp: 50000, maxHp: 50000, lvl: 60, poisonDotTicks: 20, poisonDotDmg: 200, resProfile: { poison: poisResVal, magic: 0, light: 0, fire: 0, cold: 0, phys: 0 }, totalF: 40, elapsed: 0 };
+      CoreSim.Game.combat.enemies = [dummy];
+      CoreSim.Game.combat.tick = 5;
+      CoreSim.Game.combat.shadowAmbushReady = false;
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummy], mHeroSt, mMercSt);
+      return 50000 - dummy.hp;
+    };
+    const pDot0 = runPoisonDotTick(0);
+    const pDot75 = runPoisonDotTick(75);
+    const pDot150 = runPoisonDotTick(150);
+    assert.strictEqual(pDot0, 200, '[Audit #2] Poison Miasma DoT deals 200 at 0% poison res');
+    assert.strictEqual(pDot75, 50, '[Audit #2] Poison Miasma DoT deals 50 at 75% poison res');
+    assert.strictEqual(pDot150, 0, '[Audit #2] Poison Miasma DoT deals 0 to 150% poison-immune target');
+
+    // [Audit #3] Necrotic Artifice Route B "Poison Nova" reads poison resistance (NOT magic/fire!)
+    miasmaSl.charBuild.doctrine = 'B';
+    miasmaSl.charBuild.secSkills = [0, 0, 0, 0]; // Disable cross-type strike
+    CoreSim.ChronicleRuntime.corpsesOnStage = 0;
+    CoreSim.Game.sunderEnabled = false;
+    const nbSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(CoreSim.getActiveDamageProfile().elem, 'poison', '[Audit #3] Necrotic Route B active damage profile is poison');
+    const pois0MagicFire150 = { uid: 'nb_1', name: '魔火双免0毒抗怪', hp: 50000, maxHp: 50000, lvl: 60, resProfile: { poison: 0, magic: 150, fire: 150, light: 50, cold: 50, phys: 50 }, totalF: 40, elapsed: 0 };
+    CoreSim.Game.combat.enemies = [pois0MagicFire150];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.executeHeroSkill('chain_light', [pois0MagicFire150], nbSt, mMercSt);
+    const dealtNovaOn0Pois = 50000 - pois0MagicFire150.hp;
+    assert.ok(dealtNovaOn0Pois > 0, `[Audit #3] Poison Nova deals full poison damage (${dealtNovaOn0Pois}) when poison=0% even if magic=150% & fire=150%`);
+    const pois150Target = { uid: 'nb_2', name: '毒免怪', hp: 50000, maxHp: 50000, lvl: 60, resProfile: { poison: 150, magic: 0, fire: 0, light: 0, cold: 0, phys: 0 }, totalF: 40, elapsed: 0 };
+    CoreSim.Game.combat.enemies = [pois150Target];
+    CoreSim.executeHeroSkill('chain_light', [pois150Target], nbSt, mMercSt);
+    assert.strictEqual(50000 - pois150Target.hp, 0, '[Audit #3] Poison Nova deals 0 damage to 150% poison-immune target when sunder & cross-strike are off');
+
+    // [Audit #4] Ranger piercing shot evaluates back-row resistance & immunity independently (plus Crusader FoH splash)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('穿刺独立抗性号', 'softcore', 'valkyrie_ranger', 'zealot_penitent', 'pure_zero_legacy_lv1');
+    const pSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    pSl.level = 70;
+    pSl.charBuild.dex = 165; // 100% pierce_arrow_pct
+    pSl.charBuild.secSkills = [0, 0, 0, 0]; // 0 cross-strike
+    CoreSim.Game.sunderEnabled = false;
+    const rngHeroSt = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(rngHeroSt.pierce_arrow_pct, 100, '[Audit #4] Ranger test setup has 100% pierce');
+    const rngMercSt = Object.assign(CoreSim.getMercAggregatedStats(), { enemyPhysResStrip: 0 });
+    CoreSim.Game.combat.merc.hp = 0; // isolate from merc strip
+    const front0 = { uid: 'fr_0', name: '前排0物抗', hp: 50000, maxHp: 50000, lvl: 70, physRes: 0, resProfile: { phys: 0 }, totalF: 40, elapsed: 0 };
+    const back150 = { uid: 'bk_150', name: '后排150物免', hp: 50000, maxHp: 50000, lvl: 70, physRes: 150, resProfile: { phys: 150 }, totalF: 40, elapsed: 0 };
+    CoreSim.Game.combat.enemies = [front0, back150];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.executeHeroSkill('light_bolt', [front0, back150], rngHeroSt, rngMercSt);
+    assert.ok(50000 - front0.hp > 0, '[Audit #4] Front-row 0% physRes took damage');
+    assert.strictEqual(50000 - back150.hp, 0, '[Audit #4] Back-row 150% phys-immune took 0 pierce damage');
+
+    // [Audit #5] Ranger Arrow Rain scales with equipment enhanced_damage_pct (edMult), keystoneMult & customClassMult
+    Math.random = () => 0.99; // suppress random crits for exact deterministic comparison
+    CoreSim.Game.equipped.armor = null;
+    pSl.charBuild.dex = 0;
+    pSl.charBuild.str = 0;
+    const rngSt0Ed = CoreSim.getHeroAggregatedStats();
+    const arTarget0 = { uid: 'ar_0', name: '箭雨0ED木桩', hp: 90000, maxHp: 90000, lvl: 70, physRes: 0, resProfile: { phys: 0 }, totalF: 40, elapsed: 0 };
+    CoreSim.Game.combat.enemies = [arTarget0];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.executeHeroSkill('static_field', [arTarget0], rngSt0Ed, rngMercSt);
+    const arInit0 = 90000 - arTarget0.hp;
+    const arTick0 = CoreSim.Game.combat.arrowRainDmg;
+
+    const ed500Armor = CoreSim.createSocketedBase('archon_plate', 0, 'normal', false, 85);
+    ed500Armor.modifiers = [{ stat: 'enhanced_damage_pct', value: 500, source: 'test' }];
+    CoreSim.Game.equipped.armor = ed500Armor;
+    const rngSt500Ed = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(rngSt500Ed.enhanced_damage_pct - rngSt0Ed.enhanced_damage_pct, 500, '[Audit #5] Panel aggregated +500% ED delta');
+    const arTarget500 = { uid: 'ar_500', name: '箭雨500ED木桩', hp: 90000, maxHp: 90000, lvl: 70, physRes: 0, resProfile: { phys: 0 }, totalF: 40, elapsed: 0 };
+    CoreSim.Game.combat.enemies = [arTarget500];
+    CoreSim.Game.combat.shadowAmbushReady = false;
+    CoreSim.executeHeroSkill('static_field', [arTarget500], rngSt500Ed, rngMercSt);
+    const arInit500 = 90000 - arTarget500.hp;
+    const arTick500 = CoreSim.Game.combat.arrowRainDmg;
+    assert.ok(arInit500 > Math.round(arInit0 * 1.95) && arTick500 > Math.round(arTick0 * 1.95), `[Audit #5] +500% ED armor scales Arrow Rain >2x (init ${arInit0}->${arInit500}, tick ${arTick0}->${arTick500})`);
+
+    // [Audit #6] Off-hand CTA Battle Command (+1 all_skills) & Level Milestones convert identically into Str/Dex/Ene and effective_skill_bonus
+    Math.random = origRandom;
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('全技能属性转换号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const ctaSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    ctaSl.level = 1; // 0 level milestone bonus so +1 comes purely from CTA vs Ring
+    CoreSim.Game.equipped.alt_weapon = null;
+    CoreSim.Game.equipped.ring = null;
+    const ringPlus1 = CoreSim.createRareItem('ring_base', 10, true, 1);
+    ringPlus1.modifiers = [{ stat: 'all_skills', value: 1, source: 'test' }];
+    CoreSim.Game.equipped.ring = ringPlus1;
+    const stFromRing = CoreSim.getHeroAggregatedStats();
+
+    CoreSim.Game.equipped.ring = null;
+    const swapCtaOnly = CoreSim.createSocketedBase('crystal_sword', 5, 'normal', false, 50);
+    swapCtaOnly.modifiers = [{ stat: 'battle_orders_oskill', value: 3, source: 'runeword' }];
+    CoreSim.Game.equipped.alt_weapon = swapCtaOnly;
+    const stFromCta = CoreSim.getHeroAggregatedStats();
+
+    assert.strictEqual(stFromCta.all_skills, stFromRing.all_skills, '[Audit #6] Final all_skills matches between Ring +1 and Off-hand CTA Battle Command +1');
+    assert.strictEqual(stFromCta.total_strength, 26, '[Audit #6] Off-hand CTA +1 all_skills converts to 26 Str');
+    assert.strictEqual(stFromCta.total_dexterity, 27, '[Audit #6] Off-hand CTA +1 all_skills converts to 27 Dex');
+    assert.strictEqual(stFromCta.total_energy, 26, '[Audit #6] Off-hand CTA +1 all_skills converts to 26 Ene');
+    assert.strictEqual(stFromCta.total_strength, stFromRing.total_strength, '[Audit #6] Equal all_skills yields identical Str regardless of source');
+    assert.strictEqual(stFromCta.total_dexterity, stFromRing.total_dexterity, '[Audit #6] Equal all_skills yields identical Dex regardless of source');
+    assert.strictEqual(stFromCta.total_energy, stFromRing.total_energy, '[Audit #6] Equal all_skills yields identical Ene regardless of source');
+    assert.strictEqual(stFromCta.effective_skill_bonus, stFromRing.effective_skill_bonus, '[Audit #6] Cached effective_skill_bonus reflects final all_skills');
+    console.log('[PASS] v83 All 6 Third-Party Audit Bugs Deterministically Reproduced & Verified Fixed!');
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');
