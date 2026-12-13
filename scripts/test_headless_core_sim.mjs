@@ -1160,6 +1160,7 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     CoreSim.Game.paused = false;
     CoreSim.Game.combat.hero.hp = 5000;
     CoreSim.Game.combat.hero.maxHp = 5000;
+    CoreSim.Game.combat.belt = { rejuv: 0, heal: 0, mana: 0 }; // isolate raw incoming hit mitigation from v85 mid-tick Gambit potion heal
 
     // Case A: 75% lightning resist merc under Amplify Damage curse
     CoreSim.MonsterEcologyRuntime.ensureCombatStatusContainers(CoreSim.Game.combat);
@@ -1212,67 +1213,96 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     assert.strictEqual(CoreSim.Game.combat.merc.reviveTicks, 0, '[v84 Buyback] Revive timer cleared to 0');
     assert.strictEqual(CoreSim.Game.combat.mercCurses.amplify, 0, '[v84 Buyback] Revived merc curses cleansed');
 
-    // 3) Unique Tier Rebalance & LootEntropyRuntime Anti-Clustering Verification
-    let seed84 = 20261212;
-    Math.random = () => {
-      seed84 = (seed84 * 1664525 + 1013904223) >>> 0;
-      return seed84 / 4294967296;
-    };
+    // 3) Deterministic State-Isolated Multi-Seed Unique Tier, Base-Gate & Anti-Clustering Verification (Upgraded in v86 #5/#6)
     assert.strictEqual(CoreSim.getUniqueGrailRarityTier({ id: 'uniq_naj_tele_staff', qlvl: 43 }).tier, 'T2', '[v84 Loot] Naj Teleport Staff promoted from T3 to T2');
     const peltaTier = CoreSim.getUniqueGrailRarityTier({ id: 'uniq_pelta_lunata', qlvl: 10 });
     assert.ok(peltaTier.weight <= 0.5 && peltaTier.gate <= 0.6, '[v84 Loot] T3 starter uniques no longer have 1.0 weight / 1.0 gate');
 
-    // Simulate 12,000 Nightmare (mLvl 54) + 35,000 Hell (mLvl 85) Boss kills to verify rich unique entropy & anti-monopoly
-    const runLootSample = (diffId, lvl, kills) => {
-      CoreSim.LootEntropyRuntime.reset();
-      mSl84.level = lvl;
-      mSl84.difficulty = diffId;
-      CoreSim.Game.bag = [];
-      CoreSim.Game.stash = [];
+    // Create a clean seeded benchmark slot so DAG node, equipped gear & grail state are 100% bit-identical across runs
+    let benchSlotSeed = 42424242;
+    Math.random = () => {
+      benchSlotSeed = (benchSlotSeed * 1664525 + 1013904223) >>> 0;
+      return benchSlotSeed / 4294967296;
+    };
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('确定性掉率基准号', 'softcore', 'storm_sorcery', 'holy_crusader', 'pure_zero_legacy_lv1');
+    const lootBenchSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    lootBenchSl.currentNodeId = 'd1_0';
+    CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+    CoreSim.Game.equipped = {};
+    CoreSim.Game.grail.uniques = new Set();
+    CoreSim.Game.grail.sets = new Set();
+    const runMultiSeedLootSample = (diffId, lvl, killsPerSeed, seeds) => {
       const uCnt = {};
       const bCnt = {};
-      let lastU = '';
-      let curS = 0;
       let maxS = 0;
       let totU = 0;
-      const mfSt = { ...CoreSim.getHeroAggregatedStats(), magic_find: 380 };
-      for (let i = 0; i < kills; i++) {
+      let overBaseQlvlCount = 0;
+      const maxAllowedBaseQlvl = Math.min(99, lvl + 6);
+      for (const initSeed of seeds) {
+        let sState = initSeed >>> 0;
+        Math.random = () => {
+          sState = (sState * 1664525 + 1013904223) >>> 0;
+          return sState / 4294967296;
+        };
+        CoreSim.LootEntropyRuntime.reset();
+        lootBenchSl.level = lvl;
+        lootBenchSl.difficulty = diffId;
         CoreSim.Game.bag = [];
-        const dummyBoss = { uid: 'b_' + diffId + '_' + i, name: '测试首领', isBoss: true, isElite: true, lvl, hp: 0, maxHp: 10000 };
-        CoreSim.onMonsterKilled(dummyBoss, mfSt);
-        for (const it of CoreSim.Game.bag) {
-          if (!it) continue;
-          bCnt[it.baseId] = (bCnt[it.baseId] || 0) + 1;
-          if (it.quality === 'unique' && !CoreSim.UNIQUES.find(u => u.id === it.uniqueId)?.isMonsterInfrequent) {
-            totU += 1;
-            uCnt[it.uniqueId] = (uCnt[it.uniqueId] || 0) + 1;
-            if (it.uniqueId === lastU) {
-              curS += 1;
-              if (curS > maxS) maxS = curS;
-            } else {
-              lastU = it.uniqueId;
-              curS = 1;
+        CoreSim.Game.stash = [];
+        CoreSim.Game.grail.uniques = new Set();
+        CoreSim.Game.grail.sets = new Set();
+        let lastU = '';
+        let curS = 0;
+        const mfSt = { ...CoreSim.getHeroAggregatedStats(), magic_find: 380 };
+        for (let i = 0; i < killsPerSeed; i++) {
+          CoreSim.Game.bag = [];
+          const dummyBoss = { uid: 'b_' + diffId + '_' + i, name: '测试首领', isBoss: true, isElite: true, lvl, hp: 0, maxHp: 10000 };
+          CoreSim.onMonsterKilled(dummyBoss, mfSt);
+          for (const it of CoreSim.Game.bag) {
+            if (!it) continue;
+            bCnt[it.baseId] = (bCnt[it.baseId] || 0) + 1;
+            const isMi = Boolean(it.quality === 'unique' && CoreSim.UNIQUES.find(u => u.id === it.uniqueId)?.isMonsterInfrequent);
+            const bObj = CoreSim.BASES[it.baseId];
+            if (!isMi && bObj && bObj.slot !== 'amulet' && bObj.slot !== 'ring' && (bObj.qlvl || 10) > maxAllowedBaseQlvl) {
+              overBaseQlvlCount += 1;
+            }
+            if (it.quality === 'unique' && !isMi) {
+              totU += 1;
+              uCnt[it.uniqueId] = (uCnt[it.uniqueId] || 0) + 1;
+              if (it.uniqueId === lastU) {
+                curS += 1;
+                if (curS > maxS) maxS = curS;
+              } else {
+                lastU = it.uniqueId;
+                curS = 1;
+              }
             }
           }
         }
       }
-      return { uCnt, bCnt, maxS, totU, distinctB: Object.keys(bCnt).length, distinctU: Object.keys(uCnt).length };
+      return { uCnt, bCnt, maxS, totU, overBaseQlvlCount, distinctB: Object.keys(bCnt).length, distinctU: Object.keys(uCnt).length };
     };
 
-    const nmSample = runLootSample('nightmare', 54, 22000);
-    const hellSample = runLootSample('hell', 85, 45000);
+    const seeds84 = [20261212, 314159265, 271828183, 161803399];
+    const nmSample = runMultiSeedLootSample('nightmare', 54, 30000, seeds84);
+    const hellSample = runMultiSeedLootSample('hell', 85, 45000, seeds84);
+    assert.strictEqual(nmSample.overBaseQlvlCount, 0, '[v86 #5] Lv.54 Boss dropped ZERO items whose base qlvl exceeds maxQlvlHere=60');
+    assert.strictEqual(nmSample.uCnt['uniq_naj_tele_staff'] || 0, 0, '[v86 #5] Lv.54 Boss dropped 0 Naj Staff (oaken_wand bQlvl 70 > 60)');
+    assert.strictEqual(nmSample.uCnt['uniq_guillaume_merc'] || 0, 0, '[v86 #5] Lv.54 Boss dropped 0 Guillaume Face (demonhead_merc bQlvl 78 > 60)');
+    assert.strictEqual(nmSample.uCnt['uniq_gore_rider'] || 0, 0, '[v86 #5] Lv.54 Boss dropped 0 Gore Rider (myrmidon_greaves bQlvl 78 > 60)');
+
     const overdropIds = ['uniq_naj_tele_staff', 'uniq_mosers', 'uniq_pelta_lunata', 'uniq_magefist'];
-    assert.ok(nmSample.totU >= 15 && hellSample.totU >= 12, `[v84 Loot] Statistically meaningful unique samples (NM=${nmSample.totU}, Hell=${hellSample.totU})`);
+    assert.ok(nmSample.totU >= 60 && hellSample.totU >= 50, `[v84/v86 #6] Large multi-seed unique samples (NM=${nmSample.totU}, Hell=${hellSample.totU})`);
     for (const oid of overdropIds) {
       const hellShare = (hellSample.uCnt[oid] || 0) / hellSample.totU;
       const nmShare = (nmSample.uCnt[oid] || 0) / nmSample.totU;
       assert.ok(hellShare <= 0.12, `[v84 Loot] ${oid} share in Hell unique drops is bounded (${(hellShare * 100).toFixed(1)}% <= 12%)`);
       assert.ok(nmShare <= 0.18, `[v84 Loot] ${oid} share in Nightmare unique drops is bounded (${(nmShare * 100).toFixed(1)}% <= 18%)`);
     }
-    assert.ok(hellSample.distinctB >= 40, `[v84 Loot] High base drop diversity across ${hellSample.distinctB} distinct bases`);
-    assert.ok(hellSample.distinctU >= 10, `[v84 Loot] High Hell unique variety (${hellSample.distinctU} distinct across ${hellSample.totU} drops)`);
+    assert.ok(hellSample.distinctB >= 45, `[v84 Loot] High base drop diversity across ${hellSample.distinctB} distinct bases`);
+    assert.ok(hellSample.distinctU >= 16, `[v84 Loot] High Hell unique variety (${hellSample.distinctU} distinct across ${hellSample.totU} drops)`);
     assert.ok(nmSample.maxS <= 2 && hellSample.maxS <= 2, `[v84 Loot] Anti-streak buffer prevented 3+ back-to-back identical unique drops (nmMax=${nmSample.maxS}, hellMax=${hellSample.maxS})`);
-    console.log(`[PASS] v84 Loot Entropy (NM: ${nmSample.distinctU}/${nmSample.totU} uniqs maxStreak=${nmSample.maxS}; Hell: ${hellSample.distinctB} bases, ${hellSample.distinctU}/${hellSample.totU} uniqs maxStreak=${hellSample.maxS}), Merc Gold Buyback & Elemental Resistance Suite Green!`);
+    console.log(`[PASS] v84/v86 Multi-Seed Loot Entropy (NM: ${nmSample.distinctU}/${nmSample.totU} uniqs overQlvl=0 maxStreak=${nmSample.maxS}; Hell: ${hellSample.distinctB} bases, ${hellSample.distinctU}/${hellSample.totU} uniqs maxStreak=${hellSample.maxS}), Merc Buyback & Resistance Suite Green!`);
   } finally {
     Math.random = origRng84;
   }
@@ -1502,6 +1532,232 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     console.log('[PASS] v85 All 8 Combat, Resistance, Max-Block Solver, Gambit Merc-Heal & Assassin Shadow-Fade Cleanse Assertions Green!');
   } finally {
     Math.random = origRng85;
+  }
+}
+
+// === v86 Regression Suite: All 7 Offline/Loot/Jewel Audit Fixes + Full 8-Class Cross-Mastery Audit Fixes (#8) ===
+{
+  const origRng86 = Math.random;
+  try {
+    // [v86 #1] Offline Simulation Buttons are Pure Dry-Run (Zero Save Writes); Real Claims Consume unclaimedOfflineSeconds Once
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('离线防刷校验号', 'softcore', 'storm_sorcery', 'holy_crusader', 'lv88_endgame');
+    const offSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    const rKeyOff = `${offSl.realm}:${offSl.seasonId || 'standard'}`;
+    CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 0;
+    const countRealmRunes = (rk) => Object.values(CoreSim.ChronicleRuntime.realms[rk]?.runes || {}).reduce((a, b) => a + Number(b || 0), 0);
+    const countRealmStash = (rk) => Object.values(CoreSim.ChronicleRuntime.itemsLedger || {}).filter(it => it && it.ownerScope === `shared:${rk}:stash`).length;
+    const snapBefore = {
+      gold: CoreSim.ChronicleRuntime.realms[rKeyOff].materials.gold || 0,
+      dust: CoreSim.ChronicleRuntime.realms[rKeyOff].materials.arcane_dust || 0,
+      ws: CoreSim.ChronicleRuntime.realms[rKeyOff].materials.worldstone_shard || 0,
+      xp: offSl.xp || 0,
+      lvl: offSl.level,
+      runes: countRealmRunes(rKeyOff),
+      stash: countRealmStash(rKeyOff)
+    };
+    const dry8h = CoreSim.Stage8Runtime.executeParallelMonteCarlo(8 * 3600, false, false);
+    const dry12hHc = CoreSim.Stage8Runtime.executeParallelMonteCarlo(12 * 3600, false, true);
+    assert.strictEqual(dry8h.dryRun, true, '[v86 #1] Manual 8h simulation runs in dryRun mode');
+    assert.strictEqual(dry12hHc.dryRun, true, '[v86 #1] Manual 12h HC stress test runs in dryRun mode');
+    assert.strictEqual(CoreSim.ChronicleRuntime.realms[rKeyOff].materials.gold || 0, snapBefore.gold, '[v86 #1] Dry-run wrote 0 gold');
+    assert.strictEqual(CoreSim.ChronicleRuntime.realms[rKeyOff].materials.arcane_dust || 0, snapBefore.dust, '[v86 #1] Dry-run wrote 0 arcane dust');
+    assert.strictEqual(CoreSim.ChronicleRuntime.realms[rKeyOff].materials.worldstone_shard || 0, snapBefore.ws, '[v86 #1] Dry-run wrote 0 worldstone shards');
+    assert.strictEqual(countRealmRunes(rKeyOff), snapBefore.runes, '[v86 #1] Dry-run wrote 0 runes');
+    assert.strictEqual(countRealmStash(rKeyOff), snapBefore.stash, '[v86 #1] Dry-run wrote 0 stash items');
+    assert.strictEqual(offSl.xp || 0, snapBefore.xp, '[v86 #1] Dry-run wrote 0 XP');
+
+    // Grant 1 hour of real unclaimed offline time: first claim succeeds, immediate second claim is rejected!
+    CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 3600;
+    const realClaim1 = CoreSim.Stage8Runtime.claimRealOfflineRewards();
+    assert.strictEqual(realClaim1.claimed, true, '[v86 #1] First real offline claim succeeded');
+    assert.strictEqual(realClaim1.claimedSec, 3600, '[v86 #1] Consumed exact 3600s unclaimed offline time');
+    assert.strictEqual(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0, '[v86 #1] Unclaimed offline ledger zeroed after claim');
+    const goldAfterClaim1 = CoreSim.ChronicleRuntime.realms[rKeyOff].materials.gold;
+    const dustAfterClaim1 = CoreSim.ChronicleRuntime.realms[rKeyOff].materials.arcane_dust;
+    assert.ok(goldAfterClaim1 > snapBefore.gold && dustAfterClaim1 > snapBefore.dust, '[v86 #1] Real offline claim credited currencies');
+
+    const realClaim2 = CoreSim.Stage8Runtime.claimRealOfflineRewards();
+    assert.strictEqual(realClaim2.claimed, false, '[v86 #1] Immediate repeat claim rejected');
+    assert.strictEqual(CoreSim.ChronicleRuntime.realms[rKeyOff].materials.gold, goldAfterClaim1, '[v86 #1] Repeat claim credited 0 extra gold');
+
+    // [v86 #2] Partition Invariance of Offline Binomial Sampling: 1x12h vs 12x1h vs 144x5m
+    CoreSim.ChronicleRuntime.slots = [offSl]; // isolate single slot for clean speed & exact comparison
+    offSl.difficulty = 'hell';
+    offSl.level = 88;
+    const measurePartitionYield = (chunks, secPerChunk, nSeeds = 48) => {
+      let totRunes = 0;
+      let totDust = 0;
+      for (let s = 0; s < nSeeds; s++) {
+        let st = (700001 + s * 104729) >>> 0;
+        Math.random = () => {
+          st = (st * 1664525 + 1013904223) >>> 0;
+          return st / 4294967296;
+        };
+        for (let c = 0; c < chunks; c++) {
+          const r = CoreSim.Stage8Runtime.executeParallelMonteCarlo(secPerChunk, false, false);
+          totRunes += r.slotCards[0].runes;
+          totDust += r.slotCards[0].dust;
+        }
+      }
+      return { avgRunes: totRunes / nSeeds, avgDust: totDust / nSeeds };
+    };
+    const p1x12h = measurePartitionYield(1, 12 * 3600, 48);
+    const p12x1h = measurePartitionYield(12, 3600, 48);
+    const p144x5m = measurePartitionYield(144, 300, 48);
+    const relDiff12 = Math.abs(p12x1h.avgRunes - p1x12h.avgRunes) / Math.max(1, p1x12h.avgRunes);
+    const relDiff144 = Math.abs(p144x5m.avgRunes - p1x12h.avgRunes) / Math.max(1, p1x12h.avgRunes);
+    const dustDiff144 = Math.abs(p144x5m.avgDust - p1x12h.avgDust) / Math.max(1, p1x12h.avgDust);
+    assert.ok(relDiff12 < 0.08 && relDiff144 < 0.08, `[v86 #2] Offline rune yield is partition-invariant (1x12h=${p1x12h.avgRunes.toFixed(2)}, 12x1h=${p12x1h.avgRunes.toFixed(2)}, 144x5m=${p144x5m.avgRunes.toFixed(2)})`);
+    assert.ok(dustDiff144 < 0.02, `[v86 #2] Offline dust yield is partition-invariant (1x12h=${p1x12h.avgDust.toFixed(1)}, 144x5m=${p144x5m.avgDust.toFixed(1)})`);
+
+    // [v86 #3] Lv.85 Character in Normal Difficulty Strictly Obeys Normal Caps (<=12# Rune, 0 High Runes, 0 WS, 0 Keys)
+    offSl.level = 85;
+    offSl.difficulty = 'normal';
+    offSl.currentNodeId = offSl.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+    CoreSim.Game.drawer.runes = {};
+    CoreSim.ChronicleRuntime.realms[rKeyOff].runes = {};
+    CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 12 * 3600;
+    const normClaim = CoreSim.Stage8Runtime.claimRealOfflineRewards();
+    assert.strictEqual(normClaim.slotCards[0].maxRuneOrder, 12, '[v86 #3] Lv.85 in Normal offline maxRuneOrder capped at 12#');
+    assert.strictEqual(normClaim.slotCards[0].highRunes, 0, '[v86 #3] Lv.85 in Normal offline produced 0 high runes (>=23#)');
+    assert.strictEqual(normClaim.slotCards[0].ws, 0, '[v86 #3] Lv.85 in Normal offline produced 0 Worldstone Shards');
+    assert.strictEqual(normClaim.slotCards[0].keysSum, 0, '[v86 #3] Lv.85 in Normal offline produced 0 Uber Keys');
+    const leakedRunesAbove12 = Object.keys(CoreSim.ChronicleRuntime.realms[rKeyOff].runes)
+      .filter(rid => (CoreSim.ChronicleRuntime.realms[rKeyOff].runes[rid] || 0) > 0 && (CoreSim.RUNE_MAP[rid]?.order || 0) > 12);
+    assert.deepStrictEqual(leakedRunesAbove12, [], `[v86 #3] Zero runes above 12# dropped in Normal difficulty (${leakedRunesAbove12.join(',')})`);
+
+    // [v86 #4] Fisher-Yates shuffleArrayUniform Eliminates .sort(() => Math.random() - 0.5) Positional Bias
+    let seedFy = 987654321;
+    Math.random = () => {
+      seedFy = (seedFy * 1664525 + 1013904223) >>> 0;
+      return seedFy / 4294967296;
+    };
+    const affixHits = {};
+    const jwlTrials = 28000;
+    for (let i = 0; i < jwlTrials; i++) {
+      const jw = CoreSim.rollProceduralRareJewel(4);
+      for (const [stKey] of jw.mods) {
+        affixHits[stKey] = (affixHits[stKey] || 0) + 1;
+      }
+    }
+    const affixKeys = Object.keys(affixHits);
+    assert.strictEqual(affixKeys.length, 14, '[v86 #4] All 14 rare jewel affixes sampled');
+    for (const ak of affixKeys) {
+      const rate = affixHits[ak] / jwlTrials; // expected 4/14 = 0.28571
+      assert.ok(rate >= 0.268 && rate <= 0.303, `[v86 #4] Jewel affix ${ak} has uniform ~28.57% hit rate (${(rate * 100).toFixed(2)}%)`);
+    }
+
+    // [v86 #6] Bad-Luck Unique Drought Pity Multiplier & Atlas at_rune_echo Alignment
+    CoreSim.LootEntropyRuntime.reset();
+    assert.strictEqual(CoreSim.LootEntropyRuntime.getUniqueDroughtPityMult(), 0.94, '[v86 #6] Fresh drought mult starts at mean-preserving 0.94x');
+    CoreSim.LootEntropyRuntime.advanceUniqueDrought(3.6);
+    assert.ok(CoreSim.LootEntropyRuntime.getUniqueDroughtPityMult() >= 2.5, `[v86 #6] Extended dry spell boosts unique pity mult (${CoreSim.LootEntropyRuntime.getUniqueDroughtPityMult().toFixed(2)}x)`);
+    CoreSim.LootEntropyRuntime.recordUniqueDrop('uniq_shako');
+    assert.strictEqual(CoreSim.LootEntropyRuntime.uniqueDroughtProgress, 0, '[v86 #6] Unique drop resets drought progress to 0');
+
+    // [v86 #7] Workshop 15-Dust Jewel Carving Obeys Difficulty & Level Gate (0 Keystones / 0 Facets at Lv.1 Normal)
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('工坊门禁新人号', 'softcore', 'zealot_penitent', 'holy_crusader', 'pure_zero_legacy_lv1');
+    const lv1Sl = CoreSim.ChronicleRuntime.getActiveSlot();
+    assert.strictEqual(lv1Sl.level, 1, '[v86 #7] Created Lv.1 Normal pioneer slot');
+    CoreSim.Game.drawer.customJewels = [];
+    CoreSim.Game.drawer.materials.arcane_dust = 3000;
+    CoreSim.Game.drawer.materials.worldstone_shard = 5;
+    for (let i = 0; i < 150; i++) {
+      CoreSim.carveRandomJewelWithDust();
+    }
+    const carvedTiersLv1 = new Set((CoreSim.Game.drawer.customJewels || []).map(j => j.tier));
+    assert.strictEqual(carvedTiersLv1.has('keystone'), false, '[v86 #7] Lv.1 Normal 15-dust carving produced 0 Keystone jewels');
+    assert.strictEqual(carvedTiersLv1.has('unique'), false, '[v86 #7] Lv.1 Normal 15-dust carving produced 0 Unique Facet jewels');
+    const dustBeforeShardTry = CoreSim.Game.drawer.materials.arcane_dust;
+    CoreSim.carveKeystoneJewelWithShard();
+    assert.strictEqual(CoreSim.Game.drawer.materials.arcane_dust, dustBeforeShardTry, '[v86 #7] Lv.1 Normal blocked from shard keystone carving without spending materials');
+
+    // [v86 #8] Full 8-Class Cross-Mastery Sibling Audit Regression Checks
+    Math.random = origRng86;
+    // #8.1 scrubTransientCombatAndStageState cleans live shadowFadeTicks, battleCryBuffTicks, holyShieldBuffTicks, feralRageTicks & Stage7Runtime.heroAmplifyTicks
+    CoreSim.Game.combat.shadowFadeTicks = 250;
+    CoreSim.Game.combat.battleCryBuffTicks = 250;
+    CoreSim.Game.combat.holyShieldBuffTicks = 250;
+    CoreSim.Game.combat.feralRageTicks = 250;
+    CoreSim.Game.combat.heroChillTicks = 120;
+    CoreSim.Stage7Runtime.heroAmplifyTicks = 180;
+    CoreSim.Game.combat.hero.fhrLeft = 10;
+    CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+    assert.strictEqual(CoreSim.Game.combat.shadowFadeTicks, 0, '[v86 #8.1] Scrub cleared shadowFadeTicks');
+    assert.strictEqual(CoreSim.Game.combat.battleCryBuffTicks, 0, '[v86 #8.1] Scrub cleared battleCryBuffTicks');
+    assert.strictEqual(CoreSim.Game.combat.holyShieldBuffTicks, 0, '[v86 #8.1] Scrub cleared holyShieldBuffTicks');
+    assert.strictEqual(CoreSim.Game.combat.feralRageTicks, 0, '[v86 #8.1] Scrub cleared feralRageTicks');
+    assert.strictEqual(CoreSim.Stage7Runtime.heroAmplifyTicks, 0, '[v86 #8.1] Scrub cleared Stage7Runtime.heroAmplifyTicks');
+    assert.strictEqual(CoreSim.Game.combat.hero.fhrLeft, 0, '[v86 #8.1] Scrub cleared hero.fhrLeft');
+
+    // #8.2 & #8.3 Holy Crusader: sustained Holy Shield shreds Wave #2 enemies & shield block triggers Holy Nova counter-damage
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('圣堂跨波反震号', 'softcore', 'holy_crusader', 'zealot_penitent', 'lv88_endgame');
+    const palSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    palSl.currentNodeId = palSl.dagNodes.find(n => n.depth > 0)?.nodeId || 'd1_0';
+    CoreSim.ChronicleRuntime.syncDagToLegacyMapNodes();
+    CoreSim.Game.combat.holyShieldBuffTicks = 300;
+    CoreSim.Game.combat.tick = 19; // next tick becomes 20 (20 % 10 === 0)
+    const wave2Enemy = { uid: 'w2_e', name: '第二波新刷怪', hp: 50000, maxHp: 50000, lvl: 80, lowerResistTicks: 0, atkDmg: [20, 20], totalF: 999, elapsed: 0, resProfile: { magic: 0 } };
+    CoreSim.Game.combat.enemies = [wave2Enemy];
+    CoreSim.Game.paused = false;
+    CoreSim.stepSingleTick();
+    assert.ok((wave2Enemy.lowerResistTicks || 0) >= 70, `[v86 #8.2] Active Holy Shield radiated Conviction shred onto newly spawned Wave #2 enemy (ticks=${wave2Enemy.lowerResistTicks})`);
+
+    const palSt = { ...CoreSim.getHeroAggregatedStats(), shield_block_pct: 75 };
+    Math.random = () => 0.10; // guaranteed block (< 0.75)
+    CoreSim.Game.combat._lastBlockNovaTick = -99;
+    const hpBeforeBlock = wave2Enemy.hp;
+    const didBlock = CoreSim.ChronicleRuntime.tryMasteryBlockOrParry(wave2Enemy, palSt);
+    assert.strictEqual(didBlock, true, '[v86 #8.3] Holy Crusader shield block succeeded');
+    assert.ok(wave2Enemy.hp < hpBeforeBlock, `[v86 #8.3] Holy Crusader shield block dealt Holy Nova counter-damage (${hpBeforeBlock - wave2Enemy.hp})`);
+
+    // #8.4 Shadow Assassin Route A Slot-1 Fire Blast + Synchronized Sentry Volley
+    Math.random = () => 0.99; // no random crit
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('刺客齐射校验号', 'softcore', 'shadow_assassin', 'storm_sorcery', 'lv88_endgame');
+    const trapSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    trapSl.charBuild.doctrine = 'A';
+    const trapSt = CoreSim.getHeroAggregatedStats();
+    const trapMercSt = CoreSim.getMercAggregatedStats();
+    const sentryMob1 = { uid: 'sm_1', name: '哨卫木桩1', hp: 300000, maxHp: 300000, lvl: 80, resProfile: { fire: 0, light: 0 } };
+    CoreSim.Game.combat.enemies = [sentryMob1];
+    CoreSim.ChronicleRuntime.activeSentries = 1;
+    CoreSim.executeHeroSkill('static_field', [sentryMob1], trapSt, trapMercSt);
+    const dmg1Sentry = 300000 - sentryMob1.hp;
+
+    const sentryMob5 = { uid: 'sm_5', name: '哨卫木桩5', hp: 300000, maxHp: 300000, lvl: 80, resProfile: { fire: 0, light: 0 } };
+    CoreSim.Game.combat.enemies = [sentryMob5];
+    CoreSim.ChronicleRuntime.activeSentries = 5;
+    CoreSim.executeHeroSkill('static_field', [sentryMob5], trapSt, trapMercSt);
+    const dmg5Sentries = 300000 - sentryMob5.hp;
+    assert.ok(dmg5Sentries > dmg1Sentry * 1.45, `[v86 #8.4] 5-Sentry synchronized volley significantly boosts Slot-1 Fire Blast damage (${dmg1Sentry} -> ${dmg5Sentries})`);
+
+    // #8.5 Valkyrie Ranger Hunters Mark scales -(28 + rk0)% resistance strip
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('游侠印记校验号', 'softcore', 'valkyrie_ranger', 'zealot_penitent', 'lv88_endgame');
+    const zonSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    zonSl.charBuild.priSkills[0] = 15;
+    for (const k of Object.keys(CoreSim.Game.equipped)) {
+      const it = CoreSim.Game.equipped[k];
+      if (it && Array.isArray(it.modifiers)) {
+        it.modifiers = it.modifiers.filter(m => m.stat !== 'enemy_light_res_pierce' && m.stat !== 'conviction_aura_lvl');
+      }
+    }
+    zonSl.charBuild.secSkills = [0, 0, 0, 0];
+    const zonSt = { ...CoreSim.getHeroAggregatedStats(), enemy_light_res_pierce: 0, conviction_aura_lvl: 0 };
+    const markMob = { uid: 'zm_1', name: '印记抗性木桩', hp: 10000, maxHp: 10000, lvl: 80, huntersMarkTicks: 150, lowerResistTicks: 0, resProfile: { light: 75 } };
+    const zonRes = CoreSim.calcEnemyEffectiveLightRes(markMob, zonSt, { conviction_aura_lvl: 0 }, 'light');
+    assert.ok(zonRes.res <= 75 - (28 + 15), `[v86 #8.5] Ranger Hunters Mark strips >=(28+rk0)% resistance (75% -> ${zonRes.res}%)`);
+
+    // #8.6 Primal Druid absorbShield never overwrites a larger existing shield downward
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('德鲁伊护盾校验号', 'softcore', 'primal_druid', 'holy_crusader', 'lv88_endgame');
+    const druSt = CoreSim.getHeroAggregatedStats();
+    CoreSim.Game.combat.hero.maxHp = 20000;
+    CoreSim.Game.combat.hero.absorbShield = 9500;
+    CoreSim.executeHeroSkill('curse_lr', [markMob], druSt, { conviction_aura_lvl: 0 });
+    assert.ok(CoreSim.Game.combat.hero.absorbShield >= 9500, `[v86 #8.6] Casting Hurricane/Feral Armor never shrinks existing absorbShield (${CoreSim.Game.combat.hero.absorbShield})`);
+
+    console.log('[PASS] v86 All 7 Offline/Loot/Shuffle/Jewel Audit Fixes + Full 8-Class Cross-Mastery Sibling Audit Suite Green!');
+  } finally {
+    Math.random = origRng86;
   }
 }
 

@@ -387,7 +387,7 @@ export function stepSingleTick() {
                 const effR = Math.max(-20, riPhysR.res - (em._rogueSightStrip || 0));
                 const physPart = Math.max(1, Math.floor(rawRogue * (1 - effR / 100)));
                 damageEnemy(em, physPart, heroStats);
-                const rogueLeechPct = (mercStats.life_leech_pct || 0) + ((em.lifetapTicks || 0) > 0 ? 12 : 0);
+                const rogueLeechPct = (mercStats.life_leech_pct || 0) + ((em.lifeTapTicks || 0) > 0 ? 12 : 0);
                 if (rogueLeechPct > 0 && c.merc.hp > 0) {
                   c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(physPart * (rogueLeechPct / 200))));
                 }
@@ -425,7 +425,7 @@ export function stepSingleTick() {
                 totalDealt += dealtB;
               }
             }
-            const barbEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifetapTicks || 0) > 0 ? 14 : 0);
+            const barbEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifeTapTicks || 0) > 0 ? 14 : 0);
             if (barbEffLeech > 0 && c.merc.hp > 0 && totalDealt > 0) {
               c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(totalDealt * (barbEffLeech / 195))));
             }
@@ -457,7 +457,7 @@ export function stepSingleTick() {
                 dealtMerc += pierceSplash;
               }
             }
-            const spearEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifetapTicks || 0) > 0 ? 14 : 0);
+            const spearEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifeTapTicks || 0) > 0 ? 14 : 0);
             if (dealtMerc > 0 && spearEffLeech > 0 && c.merc.hp > 0) {
               const leeched = Math.max(1, Math.floor(dealtMerc * (spearEffLeech / 195)));
               c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + leeched);
@@ -1412,8 +1412,10 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const isElemOrMagicSkill = (activeDmgProf.elem !== 'phys') || Boolean(activeDmgProf.altElem);
   const getElemOverloadMultFor = (isElemOrMagic: boolean) => (hasElemOverload && isElemOrMagic) ? 1.38 : 1.0;
   const elemOverloadMult = getElemOverloadMultFor(isElemOrMagicSkill);
+  const utilRanksForCrit = getPrimaryUtilitySkillRanks(heroStats);
   const tacCritAdd = (Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === 'assault') ? 25 : 0;
-  const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? 18 : 0) + tacCritAdd;
+  const markCritBonus = Math.min(52, 20 + (utilRanksForCrit.r0 || 0));
+  const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? markCritBonus : 0) + tacCritAdd;
   const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
   const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
   const critRollMult = (!hasElemOverload && isCritRoll) ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0;
@@ -1543,7 +1545,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     } else if (mKey === 'primal_druid') {
       if (docCode === 'B') {
         const hideAmt = Math.round((260 + rk0 * 32) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), hideAmt);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + hideAmt));
         c.feralRageTicks = Math.round((15 + rk0 * 0.45) * 25);
         c.hurricaneArmorTicks = 0;
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 260);
@@ -1551,7 +1553,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         pushLog(`${kit.skills.curse_lr.log} (兽王厚皮盾 ${hideAmt})`, 'text-emerald-300');
       } else {
         const shieldAmt = Math.round((220 + rk0 * 28) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.60), shieldAmt);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.60), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + shieldAmt));
         c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
         c.feralRageTicks = 0;
         for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
@@ -1591,7 +1593,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 200);
       }
       const boneShield = Math.round((160 + rk1 * 22) * lvlScale);
-      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), boneShield);
+      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.50), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + boneShield));
       StageBridge.pops.push({ text: `☠蚀骨毒瘴+${boneShield}骨甲!`, x: 7.3, lane: 1, color: '#a3e635', ttl: 24 });
     } else if (mKey === 'horadric_arcanist') {
       const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
@@ -1738,12 +1740,22 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           cr.sentryLaserFrames = 5;
         }
         const trapBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 120;
-        const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05) * getElemOverloadMultFor(true)));
+        const bombBase = Math.max(26, Math.round((265 + rk1 * 14) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * getElemOverloadMultFor(true)));
+        const sentryVolleyBase = Math.max(18, Math.round((78 * sents) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.04) * getElemOverloadMultFor(true)));
         for (const em of aliveEnemies) {
-          const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
-          if (!ri.immune) {
-            const bDmg = Math.max(1, Math.floor(bombBase * (1 - ri.res / 100)));
-            damageEnemy(em, bDmg, heroStats);
+          // 1) 远程火焰爆震簇弹（火系结算）
+          const riFireBomb = calcEnemyEffectiveLightRes(em, heroStats, mercStats, 'fire');
+          if (!riFireBomb.immune) {
+            damageEnemy(em, Math.max(1, Math.floor(bombBase * (1 - riFireBomb.res / 100))), heroStats);
+          } else {
+            applyCrossMasteryDiscordStrike(em, bombBase, true);
+          }
+          // 2) 号令场上全部哨卫塔立即同步超载雷射齐射（电系/转伤主系结算，兑现技能文案承诺！）
+          if (em.hp > 0) {
+            const riSentry = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
+            if (!riSentry.immune) {
+              damageEnemy(em, Math.max(1, Math.floor(sentryVolleyBase * (1 - riSentry.res / 100))), heroStats);
+            }
           }
         }
         StageBridge.pushBurstFx('vfx_fire_blast_trap', 7.5, 1, { size: 84, maxAge: 20, rotSpeed: 0.08 });
@@ -2278,7 +2290,8 @@ export function onMonsterKilled(enemy, heroStats) {
         ? (enemy.isElite ? 0.118 : 0.010)
         : (enemy.isBoss ? 0.045 : (enemy.isElite ? 0.016 : 0.0052))));
   const isCountessWp = node && node.nodeId === 'wp_a1_countess' && enemy.isElite;
-  const runeChance = Math.min(0.42, baseRuneProb * (isCountessWp ? 2.20 : 1.0) * (1 + Game.atlasRanks.at_rune_echo * 0.12));
+  // v86 对齐星盘【高塔符文共鸣】文案：每级符文掉落率 +35%（怪物攻速惩罚维持 +12%/级）
+  const runeChance = Math.min(0.45, baseRuneProb * (isCountessWp ? 2.20 : 1.0) * (1 + (Game.atlasRanks.at_rune_echo || 0) * 0.35));
   if (Math.random() < runeChance) {
     const allowedRunes = RUNES.filter(x => x.order <= diffSpec.maxRuneOrder);
     const picked = rollWeightedRuneFromPool(allowedRunes);
@@ -2372,6 +2385,7 @@ export function onMonsterKilled(enemy, heroStats) {
     return (bObj.qlvl || 10) <= maxQlvlHere;
   });
   const basePool = tierFilteredKeys.length > 0 ? tierFilteredKeys : allBaseKeys;
+  const allowedBaseSet = new Set<string>(basePool);
   const slotBuckets = [
     { id: 'weapon', w: 21, keys: basePool.filter(k => BASES[k].slot === 'weapon') },
     { id: 'shield', w: 13, keys: basePool.filter(k => BASES[k].slot === 'shield' && BASES[k].subType === 'shield') },
@@ -2463,7 +2477,9 @@ export function onMonsterKilled(enemy, heroStats) {
   const bossQMult = enemy.isBoss ? 1.80 : (enemy.isElite ? 0.68 : 0.14);
   const hellGrailUniqScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.035 : 0.082);
   const hellGrailSetScale = diffSpec.id === 'hell' ? 0.010 : (diffSpec.id === 'nightmare' ? 0.042 : 0.105);
-  const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
+  const rawUniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
+  const droughtMult = LootEntropyRuntime.getUniqueDroughtPityMult();
+  const uniqueChance = rawUniqueChance * droughtMult;
   const setChance = 0.026 * bossQMult * (1 + effSetMf / 165) * hellGrailSetScale;
   // v60 校准金色(亮金)与蓝色(魔法)金字塔比例：显著下调早期与常规亮金泛滥率，抬升蓝色魔法装为主力过渡与珠宝匠/技能蓝装来源！
   // v71 全面下调亮金(黄装)与魔法(蓝装)出率，配合全等级 NoDrop 护栏减少 ~75%~85% 杂物占包
@@ -2536,10 +2552,10 @@ export function onMonsterKilled(enemy, heroStats) {
     return true;
   };
   const maxUniqQlvl = mLvl + (enemy.isBoss ? 5 : 3);
-  const eligibleSets = SET_ITEMS.filter(si => matchesPickedBucket(si.baseId) && (si.qlvl || 55) <= mLvl + 6);
+  // v86 修复 #5：同部位桶暗金/套装候选必须同时满足 allowedBaseSet.has(baseId)，严格遵守当前怪物等级允许的底材阶梯上限！
+  const eligibleSets = SET_ITEMS.filter(si => allowedBaseSet.has(si.baseId) && matchesPickedBucket(si.baseId) && (si.qlvl || 55) <= mLvl + 6);
   if (roll < uniqueChance) {
-    // v84 同部位桶级暗金池 + 等级契合度 + 环形防连发熵增缓冲 + 已持有重复软衰减：彻底终结单一低阶底材垄断暗金及同款连续集中掉落
-    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
+    const candidates = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && allowedBaseSet.has(u.baseId) && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
     let matchUniq = null;
     if (candidates.length > 0) {
       const smallPoolDamp = Math.min(1.0, 0.22 + candidates.length * 0.13);
@@ -2556,7 +2572,11 @@ export function onMonsterKilled(enemy, heroStats) {
       if (candU) {
         const tierInfo = getUniqueGrailRarityTier(candU);
         const bossGateBoost = enemy.isBoss ? 1.22 : (isTzKill ? 1.10 : 1.0);
-        if (Math.random() < Math.min(0.95, tierInfo.gate * bossGateBoost * smallPoolDamp)) {
+        const recU = LootEntropyRuntime.recentUniques;
+        const nRecU = recU.length;
+        const isThirdIdenticalInRow = nRecU >= 2 && recU[nRecU - 1] === candU.id && recU[nRecU - 2] === candU.id;
+        const streakGateDamp = isThirdIdenticalInRow ? 0 : (nRecU >= 1 && recU[nRecU - 1] === candU.id ? 0.16 : 1.0);
+        if (streakGateDamp > 0 && Math.random() < Math.min(0.95, tierInfo.gate * bossGateBoost * smallPoolDamp * streakGateDamp)) {
           matchUniq = candU;
         }
       }
@@ -2633,7 +2653,13 @@ export function onMonsterKilled(enemy, heroStats) {
     dropped = createSocketedBase(baseId, soc, isSup ? 'superior' : 'normal', eth, mLvl);
   }
 
-  if (!dropped) return;
+  if (dropped && dropped.quality !== 'unique') {
+    LootEntropyRuntime.advanceUniqueDrought(rawUniqueChance * 0.45);
+  }
+  if (!dropped) {
+    LootEntropyRuntime.advanceUniqueDrought(rawUniqueChance * 0.45);
+    return;
+  }
   LootEntropyRuntime.recordBaseDrop(pickedBucketId, dropped.baseId || baseId);
 
   const rareMinAffixKeep = mLvl >= 68 ? 5 : 4;
@@ -2713,12 +2739,26 @@ export const LootEntropyRuntime = {
   recentBases: [] as string[],
   recentUniques: [] as string[],
   recentSets: [] as string[],
+  uniqueDroughtProgress: 0,
 
   reset() {
     this.recentBuckets = [];
     this.recentBases = [];
     this.recentUniques = [];
     this.recentSets = [];
+    this.uniqueDroughtProgress = 0;
+  },
+
+  advanceUniqueDrought(expectedUnitStep: number) {
+    if (expectedUnitStep > 0 && Number.isFinite(expectedUnitStep)) {
+      this.uniqueDroughtProgress = Math.min(8.0, this.uniqueDroughtProgress + expectedUnitStep);
+    }
+  },
+
+  getUniqueDroughtPityMult(): number {
+    // 低于 1.6 倍期望击杀数时轻微收束 0.94x 保持长线总均值不变；超过 1.6 倍期望仍未出货时平滑抬升概率，斩断极端万次空窗黑脸长尾
+    if (this.uniqueDroughtProgress <= 1.6) return 0.94;
+    return Math.min(4.5, 1.0 + (this.uniqueDroughtProgress - 1.6) * 0.85);
   },
 
   recordBaseDrop(bucketId: string, bId: string) {
@@ -2733,6 +2773,7 @@ export const LootEntropyRuntime = {
   },
 
   recordUniqueDrop(uId: string) {
+    this.uniqueDroughtProgress = 0;
     if (!uId) return;
     this.recentUniques.push(uId);
     if (this.recentUniques.length > 12) this.recentUniques.shift();

@@ -1620,7 +1620,7 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   const effConvLvl = Math.max(heroConvLvl, mercConvLvl, golemConvLvl);
 
   const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
-  const markWeakpointStrip = (enemy.huntersMarkTicks || 0) > 0 ? Math.min(30, 16 + Math.round((utilRanks.r0 || 0) * 0.45)) : 0;
+  const markWeakpointStrip = (enemy.huntersMarkTicks || 0) > 0 ? Math.min(58, 28 + Math.round((utilRanks.r0 || 0) * 1.0)) : 0;
   let auraCurseSum = 0;
   if (elem === 'phys') {
     // 物理系吃随从战嚎/内视破甲 + 衰老(-50%物抗)/伤害加深诅咒/狩猎印记弱点破甲 + 青色忿怒庇护所破恶魔不死正物抗！

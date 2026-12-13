@@ -1175,8 +1175,8 @@ html[data-ui-font-scale=standard] {
 <div id="inventoryItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1"></div></div>
 <div class="d2-card rounded-xl p-3.5"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><h3 class="gothic-title text-sm font-bold text-amber-200">无限堆叠符文抽屉 &amp; 60槽变量宝珠收纳匣（地狱后期掉落 · 零背包占用）</h3>
 <div class="flex flex-wrap items-center gap-1.5"><button id="btnBulkCombineRunes" type="button" class="ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold" title="自动为 1#~28# 每种符文保留 2 枚常用符文之语底材余量（防 7#/8#/10#/15# 断粮），将超出余量的低中号符文一键向上批量合成高阶符文！">⚡ 保留2枚一键合阶</button>
-<button id="btnCarveRandomJewel" type="button" class="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="消耗 15 奥术粉尘雕琢 1 颗宝珠（60%出 3~4词缀随机亮金宝珠，26%出四系彩虹刻面/40-15暗金珠，14%出★基石机制神珠！）">❖ 15粉尘雕琢宝珠</button>
-<button id="btnCarveKeystoneJewel" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition" title="消耗 45 奥术粉尘 + 1 世界之石碎片定向凝练：100% 必出【★基石机制神珠】或【四系 5/5 彩虹刻面特效珠】！">★ 45尘+1世界石凝练基石珠</button></div></div>
+<button id="btnCarveRandomJewel" type="button" class="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="消耗 15 奥术粉尘雕琢 1 颗宝珠（随角色难度与等级解锁阶梯：普通出 2~3词缀过渡黄珠；噩梦 Lv.36+ 解锁 12% 彩虹刻面/40-15暗金珠；地狱 Lv.75+ 额外开放 1.2% 惊喜★基石珠）">❖ 15粉尘雕琢宝珠</button>
+<button id="btnCarveKeystoneJewel" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition" title="Lv.60+ 终局定向凝练（消耗 45 奥术粉尘 + 1 世界之石碎片）：100% 必出【★基石机制神珠】或【四系 5/5 彩虹刻面特效珠】！">★ 45尘+1世界石凝练基石珠</button></div></div>
 <div id="jewelDrawerStrip" class="space-y-2 mb-2.5"></div>
 <div id="currencyDrawerGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2"></div></div></div></div></section>
 <section id="view-workshop" class="hidden space-y-3"><div class="d2-card rounded-xl p-3.5 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5"><div class="flex flex-wrap items-center gap-1.5" id="workshopSubNav"><button type="button" data-ws="runeword" class="ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60" title="符文镶嵌与 15# 海尔洗孔">符文镶嵌</button>
@@ -1880,7 +1880,7 @@ html[data-ui-font-scale=standard] {
     getEffectiveHeroSkillBonus: () => getEffectiveHeroSkillBonus,
     getEligibleEliteUpgradeBaseId: () => getEligibleEliteUpgradeBaseId,
     getEquippedConversionElem: () => getEquippedConversionElem,
-    getGrailBonuses: () => getGrailBonuses,
+    getGrailBonuses: () => getGrailBonuses2,
     getHeroAggregatedStats: () => getHeroAggregatedStats,
     getHeroXpProgressSnapshot: () => getHeroXpProgressSnapshot,
     getItemAllowedClasses: () => getItemAllowedClasses2,
@@ -1944,15 +1944,18 @@ html[data-ui-font-scale=standard] {
     salvageImperfectCustomJewels: () => salvageImperfectCustomJewels,
     salvageSingleCustomJewel: () => salvageSingleCustomJewel,
     salvageUnlockedCustomJewels: () => salvageUnlockedCustomJewels,
+    sampleBinomialCount: () => sampleBinomialCount,
     scoreItemForActiveBuildFit: () => scoreItemForActiveBuildFit,
     scoreItemForLockbox: () => scoreItemForLockbox,
     showToast: () => showToast,
+    shuffleArrayUniform: () => shuffleArrayUniform,
     simulateOfflineTwoHours: () => simulateOfflineTwoHours,
     socketJewelIntoItem: () => socketJewelIntoItem,
     socketRuneIntoItem: () => socketRuneIntoItem2,
     sortInventoryContainer: () => sortInventoryContainer,
     spawnWaveForCurrentNode: () => spawnWaveForCurrentNode,
     stepSingleTick: () => stepSingleTick,
+    stochasticRound: () => stochasticRound,
     summonPhantomFromCode: () => summonPhantomFromCode,
     swapHeroWeaponSet: () => swapHeroWeaponSet,
     switchMainTab: () => switchMainTab,
@@ -17556,6 +17559,51 @@ html[data-ui-font-scale=standard] {
   function randInt(min, max) {
     return min + Math.floor(Math.random() * (max - min + 1));
   }
+  function shuffleArrayUniform(arr) {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+  function stochasticRound(val) {
+    if (!(val > 0)) return 0;
+    const whole = Math.floor(val);
+    return whole + (Math.random() < val - whole ? 1 : 0);
+  }
+  function sampleBinomialCount(trials, p) {
+    const n = Math.floor(trials);
+    if (n <= 0 || !(p > 0)) return 0;
+    if (p >= 1) return n;
+    if (n <= 64) {
+      let hits = 0;
+      for (let i = 0; i < n; i++) {
+        if (Math.random() < p) hits += 1;
+      }
+      return hits;
+    }
+    const mean = n * p;
+    if (mean <= 450 && p < 0.5) {
+      const logOneMinusP = Math.log(1 - p);
+      let idx = 0;
+      let hits = 0;
+      while (idx < n) {
+        const u = Math.max(1e-15, Math.random());
+        const skip = Math.floor(Math.log(u) / logOneMinusP);
+        idx += skip + 1;
+        if (idx <= n) hits += 1;
+      }
+      return hits;
+    }
+    const std = Math.sqrt(n * p * (1 - p));
+    const u1 = Math.max(1e-12, Math.random());
+    const u2 = Math.random();
+    const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return Math.max(0, Math.min(n, Math.round(mean + std * z)));
+  }
   var _horadricUidSeq = 0;
   function uid(prefix = "i") {
     _horadricUidSeq = _horadricUidSeq + 1 >>> 0;
@@ -17963,7 +18011,7 @@ html[data-ui-font-scale=standard] {
   }
   function rollProceduralRareJewel(affixCount = null) {
     const cnt = affixCount || (Math.random() < 0.48 ? 4 : 3);
-    const shuffled = [...RARE_JEWEL_AFFIX_POOL].sort(() => Math.random() - 0.5).slice(0, cnt);
+    const shuffled = shuffleArrayUniform(RARE_JEWEL_AFFIX_POOL).slice(0, cnt);
     let ratioSum = 0;
     const mods = [];
     const shortTags = [];
@@ -18258,8 +18306,8 @@ html[data-ui-font-scale=standard] {
     return Boolean(item && (item.quality === "rare" || item.quality === "crafted"));
   }
   function rollRealAffixesForCrafted(subType, alvl = 90, pfxCount = 2, sfxCount = 2) {
-    const pPool = [...AFFIX_POOL.filter((a) => a.slot === "prefix" && a.alvl <= alvl && a.sub.includes(subType))].sort(() => Math.random() - 0.5);
-    const sPool = [...AFFIX_POOL.filter((a) => a.slot === "suffix" && a.alvl <= alvl && a.sub.includes(subType))].sort(() => Math.random() - 0.5);
+    const pPool = shuffleArrayUniform(AFFIX_POOL.filter((a) => a.slot === "prefix" && a.alvl <= alvl && a.sub.includes(subType)));
+    const sPool = shuffleArrayUniform(AFFIX_POOL.filter((a) => a.slot === "suffix" && a.alvl <= alvl && a.sub.includes(subType)));
     const picked = [];
     const usedGroups = /* @__PURE__ */ new Set();
     for (const a of pPool) {
@@ -18340,7 +18388,7 @@ html[data-ui-font-scale=standard] {
         }
       }
       const pool = AFFIX_POOL.filter((a) => a.slot === rollSlot && a.alvl <= (item.alvl || 85) && a.sub.includes(base.subType) && !keptGroups.has(a.group));
-      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 2);
+      const shuffled = shuffleArrayUniform(pool).slice(0, 2);
       const newMods = [];
       for (const afx of shuffled) {
         for (const [st, mn, mx] of afx.mods) newMods.push({ stat: st, value: randInt(mn, mx), source: "affix" });
@@ -19818,7 +19866,7 @@ html[data-ui-font-scale=standard] {
         let item = null;
         const uniqCandidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && u.baseId === baseId && (u.qlvl || 1) <= gIlvl + 8);
         const setCandidates = SET_ITEMS.filter((si) => si.baseId === baseId && (si.qlvl || 1) <= gIlvl + 8);
-        const luckMult = typeof getGrailBonuses === "function" ? getGrailBonuses().gheedLuckMult || 1 : 1;
+        const luckMult = typeof getGrailBonuses2 === "function" ? getGrailBonuses2().gheedLuckMult || 1 : 1;
         const uPickCand = roll < 45e-5 * luckMult && uniqCandidates.length > 0 ? rollWeightedUniqueFromPool(uniqCandidates) : null;
         const sPickCand = !uPickCand && roll < 14e-4 * luckMult && setCandidates.length > 0 ? rollWeightedSetFromPool(setCandidates) : null;
         if (uPickCand && Math.random() < getUniqueGrailRarityTier(uPickCand).gate) {
@@ -20484,7 +20532,7 @@ html[data-ui-font-scale=standard] {
                   const effR = Math.max(-20, riPhysR.res - (em._rogueSightStrip || 0));
                   const physPart = Math.max(1, Math.floor(rawRogue * (1 - effR / 100)));
                   damageEnemy(em, physPart, heroStats);
-                  const rogueLeechPct = (mercStats.life_leech_pct || 0) + ((em.lifetapTicks || 0) > 0 ? 12 : 0);
+                  const rogueLeechPct = (mercStats.life_leech_pct || 0) + ((em.lifeTapTicks || 0) > 0 ? 12 : 0);
                   if (rogueLeechPct > 0 && c.merc.hp > 0) {
                     c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(physPart * (rogueLeechPct / 200))));
                   }
@@ -20521,7 +20569,7 @@ html[data-ui-font-scale=standard] {
                   totalDealt += dealtB;
                 }
               }
-              const barbEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifetapTicks || 0) > 0 ? 14 : 0);
+              const barbEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifeTapTicks || 0) > 0 ? 14 : 0);
               if (barbEffLeech > 0 && c.merc.hp > 0 && totalDealt > 0) {
                 c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.max(1, Math.floor(totalDealt * (barbEffLeech / 195))));
               }
@@ -20552,7 +20600,7 @@ html[data-ui-font-scale=standard] {
                   dealtMerc += pierceSplash;
                 }
               }
-              const spearEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifetapTicks || 0) > 0 ? 14 : 0);
+              const spearEffLeech = (mercStats.life_leech_pct || 0) + ((target.lifeTapTicks || 0) > 0 ? 14 : 0);
               if (dealtMerc > 0 && spearEffLeech > 0 && c.merc.hp > 0) {
                 const leeched = Math.max(1, Math.floor(dealtMerc * (spearEffLeech / 195)));
                 c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + leeched);
@@ -21418,8 +21466,10 @@ html[data-ui-font-scale=standard] {
     const isElemOrMagicSkill = activeDmgProf.elem !== "phys" || Boolean(activeDmgProf.altElem);
     const getElemOverloadMultFor = (isElemOrMagic) => hasElemOverload && isElemOrMagic ? 1.38 : 1;
     const elemOverloadMult = getElemOverloadMultFor(isElemOrMagicSkill);
+    const utilRanksForCrit = getPrimaryUtilitySkillRanks(heroStats);
     const tacCritAdd = Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === "assault" ? 25 : 0;
-    const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? 18 : 0) + tacCritAdd;
+    const markCritBonus = Math.min(52, 20 + (utilRanksForCrit.r0 || 0));
+    const markCritAdd = (aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0 ? markCritBonus : 0) + tacCritAdd;
     const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
     const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
     const critRollMult = !hasElemOverload && isCritRoll ? heroStats.dex_136_unlocked ? 1.62 : 1.45 : 1;
@@ -21544,7 +21594,7 @@ html[data-ui-font-scale=standard] {
       } else if (mKey === "primal_druid") {
         if (docCode === "B") {
           const hideAmt = Math.round((260 + rk0 * 32) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), hideAmt);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.65), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + hideAmt));
           c.feralRageTicks = Math.round((15 + rk0 * 0.45) * 25);
           c.hurricaneArmorTicks = 0;
           for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 260);
@@ -21552,7 +21602,7 @@ html[data-ui-font-scale=standard] {
           pushLog(`${kit.skills.curse_lr.log} (\u517D\u738B\u539A\u76AE\u76FE ${hideAmt})`, "text-emerald-300");
         } else {
           const shieldAmt = Math.round((220 + rk0 * 28) * lvlScale);
-          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.6), shieldAmt);
+          c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.6), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + shieldAmt));
           c.hurricaneArmorTicks = Math.round((14 + rk0 * 0.4) * 25);
           c.feralRageTicks = 0;
           for (const e of aliveEnemies) e.lowerResistTicks = Math.max(e.lowerResistTicks || 0, 240);
@@ -21588,7 +21638,7 @@ html[data-ui-font-scale=standard] {
           e.openWoundsTicks = Math.max(e.openWoundsTicks || 0, 200);
         }
         const boneShield = Math.round((160 + rk1 * 22) * lvlScale);
-        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), boneShield);
+        c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.5), Math.max(c.hero.absorbShield || 0, (c.hero.absorbShield || 0) + boneShield));
         StageBridge.pops.push({ text: `\u2620\u8680\u9AA8\u6BD2\u7634+${boneShield}\u9AA8\u7532!`, x: 7.3, lane: 1, color: "#a3e635", ttl: 24 });
       } else if (mKey === "horadric_arcanist") {
         const preserveVentPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
@@ -21729,12 +21779,20 @@ html[data-ui-font-scale=standard] {
             cr.sentryLaserFrames = 5;
           }
           const trapBoost = 1 + (heroStats.summon_pack_power_pct || 0) / 120;
-          const bombBase = Math.max(26, Math.round((325 + sents * 72) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.05) * getElemOverloadMultFor(true)));
+          const bombBase = Math.max(26, Math.round((265 + rk1 * 14) * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * getElemOverloadMultFor(true)));
+          const sentryVolleyBase = Math.max(18, Math.round(78 * sents * lvlScale * skillMult * edMult * treeMult * keystoneMult * customClassMult * trapBoost * utilCoreSynMult * (1 + rk1 * 0.04) * getElemOverloadMultFor(true)));
           for (const em of aliveEnemies) {
-            const ri = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
-            if (!ri.immune) {
-              const bDmg = Math.max(1, Math.floor(bombBase * (1 - ri.res / 100)));
-              damageEnemy(em, bDmg, heroStats);
+            const riFireBomb = calcEnemyEffectiveLightRes(em, heroStats, mercStats, "fire");
+            if (!riFireBomb.immune) {
+              damageEnemy(em, Math.max(1, Math.floor(bombBase * (1 - riFireBomb.res / 100))), heroStats);
+            } else {
+              applyCrossMasteryDiscordStrike(em, bombBase, true);
+            }
+            if (em.hp > 0) {
+              const riSentry = calcEnemyEffectiveLightRes(em, heroStats, mercStats);
+              if (!riSentry.immune) {
+                damageEnemy(em, Math.max(1, Math.floor(sentryVolleyBase * (1 - riSentry.res / 100))), heroStats);
+              }
             }
           }
           StageBridge.pushBurstFx("vfx_fire_blast_trap", 7.5, 1, { size: 84, maxAge: 20, rotSpeed: 0.08 });
@@ -22247,7 +22305,7 @@ html[data-ui-font-scale=standard] {
     }
     const baseRuneProb = enemy.isCowKing ? 0.14 : enemy.isCow ? 0.018 : node.type === "rune" ? enemy.isElite ? 0.118 : 0.01 : enemy.isBoss ? 0.045 : enemy.isElite ? 0.016 : 52e-4;
     const isCountessWp = node && node.nodeId === "wp_a1_countess" && enemy.isElite;
-    const runeChance = Math.min(0.42, baseRuneProb * (isCountessWp ? 2.2 : 1) * (1 + Game.atlasRanks.at_rune_echo * 0.12));
+    const runeChance = Math.min(0.45, baseRuneProb * (isCountessWp ? 2.2 : 1) * (1 + (Game.atlasRanks.at_rune_echo || 0) * 0.35));
     if (Math.random() < runeChance) {
       const allowedRunes = RUNES.filter((x) => x.order <= diffSpec.maxRuneOrder);
       const picked = rollWeightedRuneFromPool(allowedRunes);
@@ -22330,6 +22388,7 @@ html[data-ui-font-scale=standard] {
       return (bObj.qlvl || 10) <= maxQlvlHere;
     });
     const basePool = tierFilteredKeys.length > 0 ? tierFilteredKeys : allBaseKeys;
+    const allowedBaseSet = new Set(basePool);
     const slotBuckets = [
       { id: "weapon", w: 21, keys: basePool.filter((k) => BASES[k].slot === "weapon") },
       { id: "shield", w: 13, keys: basePool.filter((k) => BASES[k].slot === "shield" && BASES[k].subType === "shield") },
@@ -22418,7 +22477,9 @@ html[data-ui-font-scale=standard] {
     const bossQMult = enemy.isBoss ? 1.8 : enemy.isElite ? 0.68 : 0.14;
     const hellGrailUniqScale = diffSpec.id === "hell" ? 0.01 : diffSpec.id === "nightmare" ? 0.035 : 0.082;
     const hellGrailSetScale = diffSpec.id === "hell" ? 0.01 : diffSpec.id === "nightmare" ? 0.042 : 0.105;
-    const uniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
+    const rawUniqueChance = 0.024 * bossQMult * (1 + effUniqueMf / 160) * hellGrailUniqScale;
+    const droughtMult = LootEntropyRuntime.getUniqueDroughtPityMult();
+    const uniqueChance = rawUniqueChance * droughtMult;
     const setChance = 0.026 * bossQMult * (1 + effSetMf / 165) * hellGrailSetScale;
     const rareBase = enemy.isBoss ? 0.1 + 0.04 * lvlMaturity : enemy.isElite ? 0.048 + 0.028 * lvlMaturity : 0.022 + 0.016 * lvlMaturity;
     const rareChance = rareBase * (1 + effRareMf / 300);
@@ -22476,9 +22537,9 @@ html[data-ui-font-scale=standard] {
       return true;
     };
     const maxUniqQlvl = mLvl + (enemy.isBoss ? 5 : 3);
-    const eligibleSets = SET_ITEMS.filter((si) => matchesPickedBucket(si.baseId) && (si.qlvl || 55) <= mLvl + 6);
+    const eligibleSets = SET_ITEMS.filter((si) => allowedBaseSet.has(si.baseId) && matchesPickedBucket(si.baseId) && (si.qlvl || 55) <= mLvl + 6);
     if (roll < uniqueChance) {
-      const candidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
+      const candidates = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && allowedBaseSet.has(u.baseId) && matchesPickedBucket(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
       let matchUniq = null;
       if (candidates.length > 0) {
         const smallPoolDamp = Math.min(1, 0.22 + candidates.length * 0.13);
@@ -22495,13 +22556,17 @@ html[data-ui-font-scale=standard] {
         if (candU) {
           const tierInfo = getUniqueGrailRarityTier(candU);
           const bossGateBoost = enemy.isBoss ? 1.22 : isTzKill ? 1.1 : 1;
-          if (Math.random() < Math.min(0.95, tierInfo.gate * bossGateBoost * smallPoolDamp)) {
+          const recU = LootEntropyRuntime.recentUniques;
+          const nRecU = recU.length;
+          const isThirdIdenticalInRow = nRecU >= 2 && recU[nRecU - 1] === candU.id && recU[nRecU - 2] === candU.id;
+          const streakGateDamp = isThirdIdenticalInRow ? 0 : nRecU >= 1 && recU[nRecU - 1] === candU.id ? 0.16 : 1;
+          if (streakGateDamp > 0 && Math.random() < Math.min(0.95, tierInfo.gate * bossGateBoost * smallPoolDamp * streakGateDamp)) {
             matchUniq = candU;
           }
         }
       }
       if (matchUniq) {
-        const lpBonus = getGrailBonuses().lpMult * (node.type === "tz" ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1);
+        const lpBonus = getGrailBonuses2().lpMult * (node.type === "tz" ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1);
         const lpRoll = Math.random();
         const lp = mLvl >= 48 ? lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0 : 0;
         dropped = createItemFromUnique(matchUniq.id, false, lp);
@@ -22562,7 +22627,13 @@ html[data-ui-font-scale=standard] {
       }
       dropped = createSocketedBase(baseId, soc, isSup ? "superior" : "normal", eth, mLvl);
     }
-    if (!dropped) return;
+    if (dropped && dropped.quality !== "unique") {
+      LootEntropyRuntime.advanceUniqueDrought(rawUniqueChance * 0.45);
+    }
+    if (!dropped) {
+      LootEntropyRuntime.advanceUniqueDrought(rawUniqueChance * 0.45);
+      return;
+    }
     LootEntropyRuntime.recordBaseDrop(pickedBucketId, dropped.baseId || baseId);
     const rareMinAffixKeep = mLvl >= 68 ? 5 : 4;
     const isHighSkillRare = dropped.quality === "rare" && (dropped.modifiers || []).some((m) => m.stat === "all_skills" || m.stat === "sorceress_skills");
@@ -22581,7 +22652,7 @@ html[data-ui-font-scale=standard] {
       pushLog(`\u968F\u8EAB\u6218\u5229\u54C1\u884C\u56CA\u5DF2\u6EE1 (${Game.bag.length}/${maxBagCap} \u4EF6)\uFF01\u6EA2\u51FA\u7269\u54C1\u81EA\u52A8\u6298\u7B97\u91D1\u5E01 +${oGold} \u4E0E\u7C89\u5C18 +3`, "text-amber-400");
       return;
     }
-    if (Boolean(AutoCruiseCore) && AutoCruiseCore.autoIdentifyEnabled && getGrailBonuses().freeId) {
+    if (Boolean(AutoCruiseCore) && AutoCruiseCore.autoIdentifyEnabled && getGrailBonuses2().freeId) {
       dropped.identified = true;
     }
     dropped._isNewLoot = true;
@@ -22633,11 +22704,22 @@ html[data-ui-font-scale=standard] {
     recentBases: [],
     recentUniques: [],
     recentSets: [],
+    uniqueDroughtProgress: 0,
     reset() {
       this.recentBuckets = [];
       this.recentBases = [];
       this.recentUniques = [];
       this.recentSets = [];
+      this.uniqueDroughtProgress = 0;
+    },
+    advanceUniqueDrought(expectedUnitStep) {
+      if (expectedUnitStep > 0 && Number.isFinite(expectedUnitStep)) {
+        this.uniqueDroughtProgress = Math.min(8, this.uniqueDroughtProgress + expectedUnitStep);
+      }
+    },
+    getUniqueDroughtPityMult() {
+      if (this.uniqueDroughtProgress <= 1.6) return 0.94;
+      return Math.min(4.5, 1 + (this.uniqueDroughtProgress - 1.6) * 0.85);
     },
     recordBaseDrop(bucketId, bId) {
       if (bucketId) {
@@ -22650,6 +22732,7 @@ html[data-ui-font-scale=standard] {
       }
     },
     recordUniqueDrop(uId) {
+      this.uniqueDroughtProgress = 0;
       if (!uId) return;
       this.recentUniques.push(uId);
       if (this.recentUniques.length > 12) this.recentUniques.shift();
@@ -24609,6 +24692,12 @@ html[data-ui-font-scale=standard] {
       this.v44CleanRosterMigrated = Boolean(chosen.v44CleanRosterMigrated);
       this.lastCrc32 = chosen.checksumCrc32;
       this.activeBufferTag = chosen.bufferTag === "A" ? "B" : "A";
+      const nowLoadMs = Date.now();
+      const savedAtMs = typeof chosen.savedAt === "number" && chosen.savedAt > 0 ? chosen.savedAt : nowLoadMs;
+      const coldOfflineSec = this.slots.length > 0 && nowLoadMs > savedAtMs ? Math.floor((nowLoadMs - savedAtMs) / 1e3) : 0;
+      const prevUnclaimed = typeof chosen.unclaimedOfflineSeconds === "number" ? Math.max(0, chosen.unclaimedOfflineSeconds) : 0;
+      this.unclaimedOfflineSeconds = Math.min(12 * 3600, prevUnclaimed + (coldOfflineSec >= 5 ? coldOfflineSec : 0));
+      this.lastLiveHeartbeatAtMs = nowLoadMs;
       return true;
     },
     buildFreshRealm(realm) {
@@ -25139,6 +25228,13 @@ html[data-ui-font-scale=standard] {
         c.gravityWardTicks = 0;
         c.inquisitorSealTicks = 0;
         c.arrowRainTicks = 0;
+        c.shadowFadeTicks = 0;
+        c.battleCryBuffTicks = 0;
+        c.holyShieldBuffTicks = 0;
+        c.feralRageTicks = 0;
+        c.heroChillTicks = 0;
+        c._lastHeroFhrTick = -99;
+        c._lastBlockNovaTick = -99;
         c.innerSightTicks = 0;
         c.fadeBuffTicks = 0;
         c.battleCryTicks = 0;
@@ -25149,13 +25245,18 @@ html[data-ui-font-scale=standard] {
         c.heroActionFramesLeft = 0;
         c.mercActionFramesLeft = 0;
         c.enemies = [];
-        c.heroCurses = {};
-        c.heroDots = {};
-        c.mercCurses = {};
-        c.mercDots = {};
+        c.heroCurses = { amplify: 0, decrepify: 0, lower_resist: 0, blood_mana: 0 };
+        c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+        c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
+        c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+        if (typeof Stage7Runtime !== "undefined") Stage7Runtime.heroAmplifyTicks = 0;
         if (c.hero) {
           c.hero.absorbShield = 0;
           c.hero.boneArmor = 0;
+          c.hero.fhrLeft = 0;
+        }
+        if (c.merc) {
+          c.merc.fhrLeft = 0;
         }
       }
       Game.wsSelectedHostUid = null;
@@ -25585,11 +25686,20 @@ html[data-ui-font-scale=standard] {
           }
         }
       }
+      this.lastLiveHeartbeatAtMs = Date.now();
       if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
       if ((c.gravityWardTicks || 0) > 0) c.gravityWardTicks -= 1;
       if ((c.inquisitorSealTicks || 0) > 0) c.inquisitorSealTicks -= 1;
       if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
       if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
+      if (c.tick % 10 === 0 && aliveEnemies.length > 0) {
+        const hasSustainedFieldShred = sl.primaryMastery === "holy_crusader" && (c.holyShieldBuffTicks || 0) > 0 || sl.primaryMastery === "zealot_penitent" && (c.battleCryBuffTicks || 0) > 0 || sl.primaryMastery === "horadric_arcanist" && ((c.timeDilationTicks || 0) > 0 || (c.gravityWardTicks || 0) > 0) || sl.primaryMastery === "primal_druid" && (c.feralRageTicks || 0) > 0;
+        if (hasSustainedFieldShred) {
+          for (const em of aliveEnemies) {
+            em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 75);
+          }
+        }
+      }
       if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
       if ((c.dualAoeTacticalCd || 0) > 0) c.dualAoeTacticalCd -= 1;
       if ((c.staticFieldCd || 0) > 0) c.staticFieldCd -= 1;
@@ -26408,6 +26518,18 @@ html[data-ui-font-scale=standard] {
               const maxHam = sl.secondaryMastery === "horadric_arcanist" ? 7 : 5;
               this.orbitingHammers = Math.min(maxHam, (this.orbitingHammers || 0) + 1);
             }
+            const cBlk = Game.combat;
+            if (cBlk && (typeof cBlk._lastBlockNovaTick !== "number" || cBlk._lastBlockNovaTick > cBlk.tick || cBlk.tick - cBlk._lastBlockNovaTick >= 8)) {
+              cBlk._lastBlockNovaTick = cBlk.tick;
+              const pScaleBlk = calcHeroLevelDamageScale(sl.level || liveHeroSt.heroLevel || 85);
+              const overloadBlk = (liveHeroSt.ks_elem_overload || 0) > 0 ? 1.38 : 1;
+              const novaRaw = Math.max(24, Math.round((210 + (liveHeroSt.rata_flat_damage || 0) * 0.85) * pScaleBlk * overloadBlk));
+              const mStBlk = getMercAggregatedStats();
+              for (const em of (cBlk.enemies || []).filter((x) => x && x.hp > 0).slice(0, 3)) {
+                const mrBlk = calcSkillMitigatedDamage(em, novaRaw, liveHeroSt, mStBlk, "magic");
+                if (!mrBlk.immune && mrBlk.dmg > 0) damageEnemy(em, mrBlk.dmg, liveHeroSt, true);
+              }
+            }
             if (sl.secondaryMastery === "necrotic_artifice" && this.corpsesOnStage > 0) {
               this.corpsesOnStage -= 1;
               Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.floor(Game.combat.hero.maxHp * 0.1));
@@ -26415,7 +26537,7 @@ html[data-ui-font-scale=standard] {
             if (sl.secondaryMastery === "shadow_assassin" && enemy && enemy.regenPerTick > 0) {
               enemy.openWoundsTicks = 100;
             }
-            StageBridge.pops.push({ text: "\u5723\u76FE2\u5E27\u683C\u6321!", x: popHeroX, lane: 1, color: "#fde047", ttl: 20 });
+            StageBridge.pops.push({ text: "\u5723\u76FE\u683C\u6321\xB7\u5723\u5149\u53CD\u9707!", x: popHeroX, lane: 1, color: "#fde047", ttl: 20 });
           } else {
             StageBridge.pops.push({ text: "\u76FE\u724C\u683C\u6321!", x: popHeroX, lane: 1, color: "#e3c678", ttl: 18 });
           }
@@ -27577,7 +27699,15 @@ html[data-ui-font-scale=standard] {
       const checksumCrc32 = crc32Hex(JSON.stringify(payloadObj));
       this.lastCrc32 = checksumCrc32;
       const tag = this.activeBufferTag;
-      const bundle = { ...payloadObj, v44CleanRosterMigrated: true, bufferTag: tag, checksumCrc32, savedAt: Date.now(), schemaVersion: 2 };
+      const bundle = {
+        ...payloadObj,
+        v44CleanRosterMigrated: true,
+        bufferTag: tag,
+        checksumCrc32,
+        savedAt: Date.now(),
+        unclaimedOfflineSeconds: Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0)),
+        schemaVersion: 2
+      };
       const adapter = this.getStorageAdapter();
       await adapter.saveRollingBuffer(tag, bundle, {
         slots: this.slots,
@@ -27587,6 +27717,30 @@ html[data-ui-font-scale=standard] {
       this.activeBufferTag = tag === "A" ? "B" : "A";
       this.updateIdbBadge(tag);
       if (!silent) showToast(`\u5DF2\u901A\u8FC7\u539F\u5B50\u4E8B\u52A1\u843D\u76D8\u81F3 ${adapter.displayLabel} [\u7F13\u51B2\u69FD ${tag} \xB7 CRC32 ${checksumCrc32}]`, "gold");
+    },
+    unclaimedOfflineSeconds: 0,
+    lastLiveHeartbeatAtMs: Date.now(),
+    accrueOfflineSecondsFromClockGap(nowMs = Date.now()) {
+      const prev = typeof this.lastLiveHeartbeatAtMs === "number" && this.lastLiveHeartbeatAtMs > 0 ? this.lastLiveHeartbeatAtMs : nowMs;
+      this.lastLiveHeartbeatAtMs = nowMs;
+      if (Game.paused || !Array.isArray(this.slots) || this.slots.length === 0) return this.unclaimedOfflineSeconds || 0;
+      const gapSec = Math.floor(Math.max(0, nowMs - prev) / 1e3);
+      if (gapSec >= 5) {
+        const maxSec = (getGrailBonuses().maxOfflineHrs || 12) * 3600;
+        this.unclaimedOfflineSeconds = Math.min(maxSec, (this.unclaimedOfflineSeconds || 0) + gapSec);
+      }
+      return this.unclaimedOfflineSeconds || 0;
+    },
+    getUnclaimedOfflineSeconds() {
+      return Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0));
+    },
+    consumeUnclaimedOfflineSeconds(maxRequestedSec) {
+      const avail = Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0));
+      if (avail <= 0) return 0;
+      const take = typeof maxRequestedSec === "number" && maxRequestedSec > 0 ? Math.min(avail, Math.floor(maxRequestedSec)) : avail;
+      this.unclaimedOfflineSeconds = Math.max(0, avail - take);
+      this.lastLiveHeartbeatAtMs = Date.now();
+      return take;
     },
     updateIdbBadge(writtenTag) {
       const adapter = this.getStorageAdapter();
@@ -27600,6 +27754,8 @@ html[data-ui-font-scale=standard] {
         clearTimeout(this.armedDeleteTimer);
         this.armedDeleteTimer = null;
       }
+      this.unclaimedOfflineSeconds = 0;
+      this.lastLiveHeartbeatAtMs = Date.now();
       this.slots = [];
       this.realms = {};
       this.itemsLedger = {};
@@ -29273,7 +29429,7 @@ html[data-ui-font-scale=standard] {
     }
     return GAMBIT_PRESET_SPECS[mode];
   }
-  function getGrailBonuses() {
+  function getGrailBonuses2() {
     const uCount = Game.grail.uniques.size;
     const sCount = Game.grail.sets ? Game.grail.sets.size : 0;
     const rwCount = Game.grail.runewords.size;
@@ -29889,8 +30045,8 @@ html[data-ui-font-scale=standard] {
       all_resistances: 0,
       enhanced_defense_pct: 0,
       flat_defense: 0,
-      magic_find: 50 + getGrailBonuses().bonusMf,
-      keystone_synergy_pct: getGrailBonuses().grailSynergyPct || 0,
+      magic_find: 50 + getGrailBonuses2().bonusMf,
+      keystone_synergy_pct: getGrailBonuses2().grailSynergyPct || 0,
       damage_reduced_pct: 0,
       enemy_light_res_pierce: 0,
       max_life: 0,
@@ -30647,7 +30803,7 @@ html[data-ui-font-scale=standard] {
     const golemConvLvl = sl && sl.ironGolem && (sl.ironGolem.convictionLvl || 0) > 0 ? sl.ironGolem.convictionLvl : 0;
     const effConvLvl = Math.max(heroConvLvl, mercConvLvl, golemConvLvl);
     const utilRanks = getPrimaryUtilitySkillRanks(heroStats);
-    const markWeakpointStrip = (enemy.huntersMarkTicks || 0) > 0 ? Math.min(30, 16 + Math.round((utilRanks.r0 || 0) * 0.45)) : 0;
+    const markWeakpointStrip = (enemy.huntersMarkTicks || 0) > 0 ? Math.min(58, 28 + Math.round((utilRanks.r0 || 0) * 1)) : 0;
     let auraCurseSum = 0;
     if (elem === "phys") {
       const mercPhysStrip = Game.combat.merc.hp > 0 && mercStats ? mercStats.enemyPhysResStrip || 0 : 0;
@@ -31210,7 +31366,7 @@ html[data-ui-font-scale=standard] {
     const chosenAffixes = [];
     let pCount = 0, sCount = 0;
     const eligible = AFFIX_POOL.filter((a) => a.alvl <= alvl && a.sub.includes(base.subType));
-    const shuffled = [...eligible].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleArrayUniform(eligible);
     for (const afx of shuffled) {
       if (chosenAffixes.length >= count) break;
       if (usedGroups.has(afx.group)) continue;
@@ -31240,7 +31396,7 @@ html[data-ui-font-scale=standard] {
       sockets: rareSoc,
       socketedRunes: [],
       affixIds: chosenAffixes.map((a) => a.id),
-      forgingPotential: randInt(26, 42) + getGrailBonuses().bonusFp,
+      forgingPotential: randInt(26, 42) + getGrailBonuses2().bonusFp,
       corrupted: false,
       corruptionTag: "",
       modifiers: mods
@@ -31497,7 +31653,7 @@ html[data-ui-font-scale=standard] {
         if (matchedRw) {
           host.activeRunewordId = matchedRw.id;
           host.locked = true;
-          const grailFloor = typeof getGrailBonuses === "function" ? getGrailBonuses().rwRollFloorRatio || 0 : 0;
+          const grailFloor = typeof getGrailBonuses2 === "function" ? getGrailBonuses2().rwRollFloorRatio || 0 : 0;
           let varCnt = 0;
           let varRatioSum = 0;
           let allVarsMaxed = true;
@@ -31674,10 +31830,21 @@ html[data-ui-font-scale=standard] {
       showToast("\u96D5\u7422\u5B9D\u73E0\u9700\u8981 15 \u5965\u672F\u7C89\u5C18\uFF08\u5206\u89E3\u672A\u9501\u9EC4\u84DD\u88C5\u6216\u5237\u602A\u53EF\u5FEB\u901F\u83B7\u53D6\uFF09", "warn");
       return;
     }
+    const activeSlJwl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const heroLvlJwl = activeSlJwl ? activeSlJwl.level || 1 : 85;
+    const diffIdJwl = activeSlJwl ? activeSlJwl.difficulty || "normal" : "hell";
+    const unlockedHellJwl = Boolean(
+      diffIdJwl === "hell" || activeSlJwl && Array.isArray(activeSlJwl.unlockedDifficulties) && activeSlJwl.unlockedDifficulties.includes("hell")
+    );
+    const canRollUniqueFacet = (diffIdJwl !== "normal" || unlockedHellJwl) && heroLvlJwl >= 36;
+    const canRollKeystoneJewel = unlockedHellJwl && heroLvlJwl >= 75;
     Game.drawer.materials.arcane_dust -= 15;
     const r = Math.random();
-    if (r < 0.64) {
-      const rareJwl = rollProceduralRareJewel();
+    const uniqThreshold = canRollUniqueFacet ? 0.88 : 1;
+    const ksThreshold = canRollKeystoneJewel ? 0.988 : 1.01;
+    if (r < uniqThreshold) {
+      const rareAffixCnt = heroLvlJwl < 36 ? Math.random() < 0.4 ? 3 : 2 : null;
+      const rareJwl = rollProceduralRareJewel(rareAffixCnt);
       const res = addCustomJewelToVault(rareJwl);
       if (rareJwl.isPerfect) {
         SoundFx.t0GrailDrop();
@@ -31695,7 +31862,7 @@ html[data-ui-font-scale=standard] {
     } else {
       const ksPool = HORADRIC_JEWELS.filter((j) => j.tier === "keystone");
       const uniqPool = HORADRIC_JEWELS.filter((j) => j.tier !== "keystone");
-      const picked = r >= 0.91 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : uniqPool[randInt(0, uniqPool.length - 1)];
+      const picked = r >= ksThreshold && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : uniqPool[randInt(0, uniqPool.length - 1)];
       const rolledVar = rollVariableHoradricJewel(picked);
       const res = addCustomJewelToVault(rolledVar);
       if (rolledVar.tier === "keystone" || rolledVar.isPerfect) {
@@ -31718,8 +31885,13 @@ html[data-ui-font-scale=standard] {
     renderAll();
   }
   function carveKeystoneJewelWithShard() {
+    const activeSlKs = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    if (activeSlKs && (activeSlKs.level || 1) < 60 && activeSlKs.difficulty === "normal") {
+      showToast("\u4E16\u754C\u77F3\u57FA\u77F3\u51DD\u7EC3\u9700\u89D2\u8272\u8FBE\u5230\u5669\u68A6\u540E\u671F/\u5730\u72F1\uFF08Lv.60+\uFF09\u65B9\u53EF\u9A7E\u9A6D\uFF01", "warn");
+      return;
+    }
     if ((Game.drawer.materials.arcane_dust || 0) < 45 || (Game.drawer.materials.worldstone_shard || 0) < 1) {
-      showToast("\u5B9A\u5411\u51DD\u7EC3\u9700\u8981 45 \u5965\u672F\u7C89\u5C18 + 1 \u4E16\u754C\u4E4B\u77F3\u788E\u7247\uFF08\u5237\u6050\u6016\u5730\u5E26\u7CBE\u82F1\u6389\u843D\uFF09", "warn");
+      showToast("\u5B9A\u5411\u51DD\u7EC3\u9700\u8981 45 \u5965\u672F\u7C89\u5C18 + 1 \u4E16\u754C\u4E4B\u77F3\u788E\u7247\uFF08\u5237\u5669\u68A6\u540E\u671F/\u5730\u72F1\u6050\u6016\u5730\u5E26\u7CBE\u82F1\u6389\u843D\uFF09", "warn");
       return;
     }
     Game.drawer.materials.arcane_dust -= 45;
@@ -32935,54 +33107,10 @@ html[data-ui-font-scale=standard] {
   // src/core-sim/combat/offlineMonteCarlo.ts
   function simulateOfflineTwoHours() {
     const openModal = getUiHooks().openStage8DispatchModal;
-    if (typeof openModal === "function" && openModal(2)) {
+    if (typeof openModal === "function" && openModal(0)) {
       return null;
     }
-    const heroStats = getHeroAggregatedStats();
-    const castF = calcSorcCastFrames(heroStats.faster_cast_rate, true);
-    const skillLv = 20 + getEffectiveHeroSkillBonus(heroStats);
-    const estDps = Math.round(1900 * (1 + skillLv * 0.22) / (castF / 25) * (Game.sunderEnabled ? 1.35 : 0.72));
-    const avgClearSec = Number(Math.max(2.4, 38e3 / Math.max(800, estDps)).toFixed(2));
-    const clearWaves = Math.floor(2 * 3600 / avgClearSec);
-    let runesFound = 0;
-    let uniquesFound = 0;
-    let dustGained = 0;
-    let shardsGained = 0;
-    let wsGained = 0;
-    for (let i = 0; i < Math.min(280, Math.floor(clearWaves / 4)); i++) {
-      if (Math.random() < 0.24) {
-        const r = RUNES[randInt(0, RUNES.length - 1)];
-        Game.drawer.runes[r.id] = (Game.drawer.runes[r.id] || 0) + 1;
-        Game.grail.runes.add(r.id);
-        runesFound++;
-      }
-      if (Math.random() < 0.016 && Game.stash.length < 160) {
-        const heroLvNow = ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot()?.level || 1 : heroStats.heroLevel || 1;
-        const eligU = UNIQUES.filter((x) => !x.isMonsterInfrequent && !x.isWt3PinnacleRelic && (x.qlvl || 30) <= Math.max(12, heroLvNow + 4));
-        const uPool = eligU.length > 0 ? eligU : UNIQUES.filter((x) => !x.isMonsterInfrequent && !x.isWt3PinnacleRelic && (x.qlvl || 30) <= 36);
-        const u = uPool[randInt(0, uPool.length - 1)];
-        const it = createItemFromUnique(u.id, false, heroLvNow >= 48 && Math.random() < 0.35 ? randInt(1, 3) : 0);
-        Game.stash.unshift(it);
-        Game.grail.uniques.add(u.id);
-        uniquesFound++;
-      }
-      if (Math.random() < 0.022) {
-        Game.drawer.materials.worldstone_shard += 1;
-        wsGained++;
-      }
-      dustGained += 2;
-      if (i % 3 === 0) shardsGained += 1;
-    }
-    Game.drawer.materials.arcane_dust += dustGained;
-    Game.drawer.materials.blacksmith_shard += shardsGained;
-    if (ChronicleRuntime.initialized) {
-      ChronicleRuntime.syncLedgerScopesAndSave();
-    }
-    SoundFx.uniqueDrop();
-    const report = { castF, avgClearSec, clearWaves, uniquesFound, runesFound, wsGained, dustGained, shardsGained };
-    getUiHooks().showOfflineReportModal(report);
-    renderAll();
-    return report;
+    return Stage8Runtime.executeParallelMonteCarlo(2 * 3600, false, false);
   }
   function exportCurrentBuildCode() {
     const st = getHeroAggregatedStats();
@@ -33163,9 +33291,11 @@ html[data-ui-font-scale=standard] {
       if (deltaMs > this.spiralCutoffMs) {
         this.catchUpCount += 1;
         this.accumulatorMs = 0;
-        const awaySec = Math.round(deltaMs / 1e3);
-        if (awaySec >= 5 && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
-          this.executeParallelMonteCarlo(awaySec, true);
+        if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
+          ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+          if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
+            this.claimRealOfflineRewards();
+          }
         }
         this.updateClockBadge();
         this.syncBattleDomThrottled(nowMs, true);
@@ -33301,11 +33431,31 @@ html[data-ui-font-scale=standard] {
       const effTtk = Number((rawTtk / mobSpeedDiv * scPenalty).toFixed(2));
       return { route, routeId, castF, estDps, survivalScore, horkMult, effTtk, mfPct, underGeared };
     },
+    claimRealOfflineRewards() {
+      if (typeof ChronicleRuntime === "undefined" || !ChronicleRuntime.initialized) {
+        return { claimed: false, claimedSec: 0 };
+      }
+      ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+      const availSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
+      if (availSec < 5) {
+        showToast("\u5F53\u524D\u6682\u65E0\u5F85\u9886\u53D6\u7684\u771F\u5B9E\u79BB\u7EBF\u6302\u673A\u65F6\u957F\uFF08\u5207\u540E\u53F0\u6216\u5173\u95ED\u6E38\u620F\u91CD\u8FDB\u540E\u5C06\u81EA\u52A8\u7D2F\u8BA1\u53EF\u9886\u65F6\u957F\uFF09", "info");
+        return { claimed: false, claimedSec: 0 };
+      }
+      return this.executeParallelMonteCarlo(availSec, true, false);
+    },
     executeParallelMonteCarlo(durationSec, isAutoBackgroundCatchup = false, forceHcStressTest = false) {
-      if (typeof ChronicleRuntime === "undefined" || !ChronicleRuntime.initialized) return;
+      if (typeof ChronicleRuntime === "undefined" || !ChronicleRuntime.initialized) return null;
       ChronicleRuntime.captureLiveGameIntoActiveSlot();
-      const maxHrs = getGrailBonuses().maxOfflineHrs || 12;
-      const cappedSec = Math.min(durationSec, maxHrs * 3600);
+      const isDryRun = Boolean(!isAutoBackgroundCatchup || forceHcStressTest);
+      const maxHrs = getGrailBonuses2().maxOfflineHrs || 12;
+      let authorizedSec = Math.min(Math.max(0, Number(durationSec) || 0), maxHrs * 3600);
+      if (!isDryRun) {
+        authorizedSec = ChronicleRuntime.consumeUnclaimedOfflineSeconds(authorizedSec);
+        if (authorizedSec <= 0) {
+          return { dryRun: true, claimed: false, claimedSec: 0, slotCards: [], realmGains: {} };
+        }
+      }
+      const cappedSec = authorizedSec;
       const realmGains = {};
       const ensureRealmGainBucket = (rKey, realm, seasonId) => {
         if (!realmGains[rKey]) {
@@ -33319,11 +33469,11 @@ html[data-ui-font-scale=standard] {
       for (const sl of ChronicleRuntime.slots) {
         const sId = sl.seasonId || "standard";
         const rKey = `${sl.realm}:${sId}`;
-        if (!ChronicleRuntime.realms[rKey]) {
+        if (!isDryRun && !ChronicleRuntime.realms[rKey]) {
           ChronicleRuntime.realms[rKey] = sId.startsWith("pioneer") ? ChronicleRuntime.buildPureZeroLegacyRealm(sl.realm, sId) : ChronicleRuntime.buildFreshRealm(sl.realm);
         }
-        const targetRealm = ChronicleRuntime.realms[rKey];
-        if (!targetRealm.pandemonium) {
+        const targetRealm = ChronicleRuntime.realms[rKey] || null;
+        if (!isDryRun && targetRealm && !targetRealm.pandemonium) {
           const isPure = sId.startsWith("pioneer");
           targetRealm.pandemonium = {
             keys: isPure ? { terror: 0, hate: 0, destruction: 0 } : { terror: 1, hate: 1, destruction: 1 },
@@ -33334,7 +33484,7 @@ html[data-ui-font-scale=standard] {
             dcloneSlain: 0
           };
         }
-        if (!Array.isArray(targetRealm.grailSets)) targetRealm.grailSets = [];
+        if (!isDryRun && targetRealm && !Array.isArray(targetRealm.grailSets)) targetRealm.grailSets = [];
         const rg = ensureRealmGainBucket(rKey, sl.realm, sId);
         const ev = this.evaluateSlotForRoute(sl, forceHcStressTest);
         if (sl.isFallenHardcore) {
@@ -33345,117 +33495,158 @@ html[data-ui-font-scale=standard] {
         let hcBailoutMsg = "";
         if (sl.realm === "hardcore" && ev.underGeared) {
           const safeFrac = Math.max(0.22, Math.min(0.68, ev.survivalScore * 0.85));
-          activeSec = Math.max(60, Math.round(cappedSec * safeFrac));
+          activeSec = Math.max(Math.min(cappedSec, 60), Math.round(cappedSec * safeFrac));
           if (activeSec < cappedSec) {
             const curDag = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n) => n.nodeId === sl.currentNodeId) || null : null;
             const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true);
             const safeNodeObj = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n) => n.nodeId === safeNodeId) : null;
             const safeName = safeNodeObj ? safeNodeObj.name : "\u540C\u5E55\u5B89\u5168\u8425\u5730";
-            hcBailoutMsg = `\u7B2C ${Math.max(1, Math.round(activeSec / 60))} \u5206\u949F\u906D\u9047\u3010\u4FE1\u5FF5+\u5C38\u7206\u3011\u9AD8\u5371\u7CBE\u82F1\u5C16\u523A\uFF08\u751F\u5B58\u5206 ${ev.survivalScore} < 0.78\uFF09\uFF0CGambit \u81EA\u52A8\u634F\u788E\u56DE\u57CE\u5377\u8F74\u9000\u56DE\u3010${safeName}\u3011\u5B89\u5168\u5F85\u547D\uFF080\u9635\u4EA1 \xB7 \u5DF2\u83B7\u6218\u5229\u54C1\u5168\u989D\u5165\u5E93\uFF09\uFF01`;
-            sl.currentNodeId = safeNodeId;
-            rechargeTeleportItemsAtCamp2();
+            hcBailoutMsg = `\u7B2C ${Math.max(1, Math.round(activeSec / 60))} \u5206\u949F\u906D\u9047\u3010\u4FE1\u5FF5+\u5C38\u7206\u3011\u9AD8\u5371\u7CBE\u82F1\u5C16\u523A\uFF08\u751F\u5B58\u5206 ${ev.survivalScore} < 0.78\uFF09\uFF0CGambit ${isDryRun ? "\u9884\u8BA1\u5C06" : "\u81EA\u52A8"}\u634F\u788E\u56DE\u57CE\u5377\u8F74\u9000\u56DE\u3010${safeName}\u3011\u5B89\u5168\u5F85\u547D\uFF080\u9635\u4EA1\uFF09\uFF01`;
+            if (!isDryRun) {
+              sl.currentNodeId = safeNodeId;
+              rechargeTeleportItemsAtCamp2();
+            }
           }
         }
         const slotPp = Math.max(1, sl.playersCount || 1);
         const ppClearSlowdown = 1 + (slotPp - 1) * 0.22;
         const ppDropBoost = 1 + (slotPp - 1) * 0.34;
-        const waves = Math.max(1, Math.floor(activeSec / (ev.effTtk * ppClearSlowdown) * ppDropBoost));
-        const buckets = Math.min(300, waves);
-        const scale = waves / buckets;
+        const exactWaves = Math.max(0, activeSec / (ev.effTtk * ppClearSlowdown) * ppDropBoost);
+        const waves = stochasticRound(exactWaves);
         const effMfMult = 1 + Math.floor(ev.mfPct * 250 / (ev.mfPct + 250)) / 100;
-        const sLvl = sl.level || 85;
-        const maxRuneOrder = sLvl < 36 ? 12 : sLvl < 71 ? 21 : 33;
+        const slotDiffSpec = ensureSlotDifficultyFields(sl);
+        const diffIdOff = slotDiffSpec.id || "normal";
+        const nodeInfoOff = ChronicleRuntime.resolveSlotEffectiveNodeLevel(sl);
+        const diffZoneCap = diffIdOff === "normal" ? 43 : diffIdOff === "nightmare" ? 66 : 99;
+        const effZoneMlvl = Math.max(2, Math.min(diffZoneCap, nodeInfoOff.effMlvl || (diffIdOff === "normal" ? 24 : diffIdOff === "nightmare" ? 52 : 85)));
+        const zoneRuneCap = effZoneMlvl < 36 ? 12 : effZoneMlvl < 68 ? 21 : 33;
+        const maxRuneOrder = Math.min(slotDiffSpec.maxRuneOrder || 12, zoneRuneCap);
         const runePool = RUNES.filter((r) => r.order <= maxRuneOrder);
-        const maxUniqQlvl = sLvl < 36 ? Math.max(26, sLvl + 14) : sLvl < 71 ? Math.max(58, sLvl + 12) : 99;
-        const uniqPool = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && (u.qlvl || 50) <= maxUniqQlvl);
+        const maxBaseQlvlOff = Math.min(99, effZoneMlvl + 6);
+        const isBaseAllowedOff = (bKey) => {
+          const bObj = BASES[bKey];
+          if (!bObj) return false;
+          if (bObj.slot === "amulet") return bObj.id === "amulet_base";
+          if (bObj.slot === "ring") return effZoneMlvl >= 68 ? true : bObj.id === "ring_base";
+          if (String(bObj.slot || "").startsWith("merc_") && effZoneMlvl < 10) return false;
+          return (bObj.qlvl || 10) <= maxBaseQlvlOff;
+        };
+        const maxUniqQlvl = effZoneMlvl + 5;
+        const uniqPool = UNIQUES.filter((u) => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && isBaseAllowedOff(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
+        const eligibleSetPool = SET_ITEMS.filter((si) => isBaseAllowedOff(si.baseId) && (si.qlvl || 55) <= effZoneMlvl + 6);
         let sRunes = 0, sHigh = 0, sUniq = 0, sLp = 0, sWs = 0, sKeys = 0;
-        const sDust = Math.max(1, Math.round(waves * 0.48 * ev.horkMult));
-        const sShards = Math.max(1, Math.round(waves * 0.16 * ev.horkMult));
-        for (let b = 0; b < buckets; b++) {
-          const pRune = Math.min(0.45, 1 - Math.pow(1 - 42e-4 * ev.route.runeMult * ev.horkMult, scale));
-          if (runePool.length > 0 && Math.random() < pRune) {
-            const rPick = rollWeightedRuneFromPool(runePool);
+        let sDust = stochasticRound(waves * 0.48 * ev.horkMult);
+        const sShards = stochasticRound(waves * 0.16 * ev.horkMult);
+        let sGold = stochasticRound(waves * (32 + effZoneMlvl * 15) * ev.horkMult);
+        const atlasRuneMultOff = 1 + (targetRealm?.atlasRanks?.at_rune_echo ?? Game.atlasRanks?.at_rune_echo ?? 0) * 0.35;
+        const pRunePerWave = Math.min(0.45, 42e-4 * ev.route.runeMult * ev.horkMult * atlasRuneMultOff);
+        const runeHits = runePool.length > 0 ? sampleBinomialCount(waves, pRunePerWave) : 0;
+        for (let ri = 0; ri < runeHits; ri++) {
+          const rPick = rollWeightedRuneFromPool(runePool);
+          if (!isDryRun && targetRealm) {
             targetRealm.runes[rPick.id] = (targetRealm.runes[rPick.id] || 0) + 1;
             if (!targetRealm.grailRunes.includes(rPick.id)) targetRealm.grailRunes.push(rPick.id);
-            sRunes++;
-            rg.runes++;
-            if (rPick.order >= 23) {
-              sHigh++;
-              rg.highRunes++;
-            }
           }
-          const offHellScale = sl.difficulty === "hell" ? 85e-4 : sl.difficulty === "nightmare" ? 0.055 : 0.16;
-          const pUniq = Math.min(0.15, 1 - Math.pow(1 - 45e-4 * offHellScale * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
-          if (sUniq < 6 && uniqPool.length > 0 && Math.random() < pUniq) {
-            const uDef = rollWeightedUniqueFromPool(uniqPool);
-            if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
-              const lp = sLvl >= 50 && Math.random() < 0.22 + ev.route.lpBonus ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
-              const item = createItemFromUnique(uDef.id, false, lp);
-              ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
-              if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
-              sUniq++;
-              rg.uniques++;
-              if (lp > 0) {
-                sLp++;
-                rg.lpUniques++;
+          sRunes++;
+          rg.runes++;
+          if (rPick.order >= 23) {
+            sHigh++;
+            rg.highRunes++;
+          }
+        }
+        const offHellScale = diffIdOff === "hell" ? 85e-4 : diffIdOff === "nightmare" ? 0.035 : 0.082;
+        const pUniqPerWave = Math.min(0.25, 45e-4 * offHellScale * ev.route.uniqMult * effMfMult * ev.horkMult);
+        const uniqTriggers = uniqPool.length > 0 ? sampleBinomialCount(waves, pUniqPerWave) : 0;
+        let curSharedStashCnt = !isDryRun ? Object.values(ChronicleRuntime.itemsLedger || {}).filter((it) => it && it.ownerScope === `shared:${rKey}:stash`).length : 0;
+        for (let ui = 0; ui < uniqTriggers; ui++) {
+          const uDef = rollWeightedUniqueFromPool(uniqPool);
+          if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
+            const lp = effZoneMlvl >= 48 && Math.random() < 0.22 + ev.route.lpBonus ? randInt(1, effZoneMlvl >= 75 ? 3 : 2) : 0;
+            if (!isDryRun && targetRealm) {
+              if (curSharedStashCnt < 160) {
+                const item = createItemFromUnique(uDef.id, false, lp);
+                ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
+                curSharedStashCnt += 1;
+              } else {
+                sDust += 12;
+                sGold += 1800;
               }
+              if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
             }
-          }
-          if (!targetRealm.jewels) targetRealm.jewels = {};
-          const eligibleSetPool = SET_ITEMS.filter((si) => (si.qlvl || 55) <= maxUniqQlvl);
-          const pSet = Math.min(0.15, 1 - Math.pow(1 - 42e-4 * offHellScale * ev.route.uniqMult * effMfMult, scale));
-          if ((rg.sets || 0) < 6 && eligibleSetPool.length > 0 && Math.random() < pSet) {
-            const sDef = rollWeightedSetFromPool(eligibleSetPool);
-            if (sDef && Math.random() < getSetGrailRarityTier(sDef).gate) {
-              const sItem = createItemFromSet(sDef.id, false);
-              ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
-              if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
-              rg.sets = (rg.sets || 0) + 1;
-            }
-          }
-          if (sl.difficulty === "hell" && sLvl >= 78) {
-            if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
-            const pJwl = Math.min(0.05, 1 - Math.pow(1 - 32e-5 * ev.route.uniqMult, scale));
-            if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
-              const jr = Math.random();
-              const ksPool = HORADRIC_JEWELS.filter((j) => j.tier === "keystone");
-              const uPool = HORADRIC_JEWELS.filter((j) => j.tier !== "keystone");
-              const rolledOffJwl = jr < 0.84 ? rollProceduralRareJewel() : rollVariableHoradricJewel(sLvl >= 85 && jr >= 0.965 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
-              targetRealm.customJewels.unshift(rolledOffJwl);
-              rg.jewels = (rg.jewels || 0) + 1;
-            }
-          }
-          if (sLvl >= 55) {
-            const pWs = Math.min(0.38, 1 - Math.pow(1 - 42e-4 * ev.route.wsMult, scale));
-            if (Math.random() < pWs) {
-              sWs++;
-              rg.ws++;
-            }
-          }
-          if (sl.difficulty === "hell" && sLvl >= 75) {
-            const pKey = Math.min(0.14, 1 - Math.pow(1 - ev.route.keyRate * 0.022, scale));
-            if (Math.random() < pKey) {
-              const kType = ev.route.keyPool === "mixed" ? ["terror", "hate", "destruction"][randInt(0, 2)] : ev.route.keyPool;
-              targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;
-              rg.keys[kType] += 1;
-              sKeys += 1;
+            sUniq++;
+            rg.uniques++;
+            if (lp > 0) {
+              sLp++;
+              rg.lpUniques++;
             }
           }
         }
-        if ((sl.level || 85) < 99) {
+        const pSetPerWave = Math.min(0.25, 42e-4 * offHellScale * ev.route.uniqMult * effMfMult);
+        const setTriggers = eligibleSetPool.length > 0 ? sampleBinomialCount(waves, pSetPerWave) : 0;
+        for (let si = 0; si < setTriggers; si++) {
+          const sDef = rollWeightedSetFromPool(eligibleSetPool);
+          if (sDef && Math.random() < getSetGrailRarityTier(sDef).gate) {
+            if (!isDryRun && targetRealm) {
+              if (curSharedStashCnt < 160) {
+                const sItem = createItemFromSet(sDef.id, false);
+                ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
+                curSharedStashCnt += 1;
+              } else {
+                sDust += 10;
+                sGold += 1500;
+              }
+              if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
+            }
+            rg.sets = (rg.sets || 0) + 1;
+          }
+        }
+        if (diffIdOff === "hell" && effZoneMlvl >= 78) {
+          if (!isDryRun && targetRealm && !Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
+          const pJwlPerWave = Math.min(0.05, 32e-5 * ev.route.uniqMult);
+          const jwlHits = sampleBinomialCount(waves, pJwlPerWave);
+          for (let ji = 0; ji < jwlHits; ji++) {
+            const jr = Math.random();
+            const ksPool = HORADRIC_JEWELS.filter((j) => j.tier === "keystone");
+            const uPool = HORADRIC_JEWELS.filter((j) => j.tier !== "keystone");
+            const rolledOffJwl = jr < 0.84 ? rollProceduralRareJewel() : rollVariableHoradricJewel(effZoneMlvl >= 85 && jr >= 0.965 && ksPool.length > 0 ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
+            if (!isDryRun && targetRealm) {
+              if (targetRealm.customJewels.length < 60) targetRealm.customJewels.unshift(rolledOffJwl);
+              else sDust += 8;
+            }
+            rg.jewels = (rg.jewels || 0) + 1;
+          }
+        }
+        if (diffIdOff !== "normal" && effZoneMlvl >= 50) {
+          const pWsPerWave = Math.min(0.38, 42e-4 * ev.route.wsMult);
+          const wsHits = sampleBinomialCount(waves, pWsPerWave);
+          sWs += wsHits;
+          rg.ws += wsHits;
+        }
+        if (slotDiffSpec.allowUberKeys && diffIdOff === "hell" && effZoneMlvl >= 75) {
+          const pKeyPerWave = Math.min(0.14, ev.route.keyRate * 0.022);
+          const keyHits = sampleBinomialCount(waves, pKeyPerWave);
+          for (let ki = 0; ki < keyHits; ki++) {
+            const kType = ev.route.keyPool === "mixed" ? ["terror", "hate", "destruction"][randInt(0, 2)] : ev.route.keyPool;
+            if (!isDryRun && targetRealm) {
+              targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;
+            }
+            rg.keys[kType] += 1;
+            sKeys += 1;
+          }
+        }
+        if (!isDryRun && (sl.level || 85) < 99 && waves > 0) {
           const hellOathOff = ChronicleRuntime.getActiveHellTormentSpec(sl);
           let remWaves = waves;
           while (remWaves > 0 && sl.level < 99) {
             const stepWaves = Math.min(remWaves, 25);
             remWaves -= stepWaves;
             const curL = sl.level || 1;
-            const nodeInfo = ChronicleRuntime.resolveSlotEffectiveNodeLevel(sl);
-            const estMlvl = nodeInfo.effMlvl;
+            const estMlvl = nodeInfoOff.effMlvl;
             const effPen = ChronicleRuntime.calcLevelXpEfficiency(curL, estMlvl);
             if (effPen <= 0) break;
             const paceMultOff = typeof ChronicleRuntime.calcXpPaceForLevel === "function" ? ChronicleRuntime.calcXpPaceForLevel(curL) : ChronicleRuntime.XP_PACE_GLOBAL_MULT || 0.88;
             const waveBaseXp = (18 + Math.pow(Math.max(1, estMlvl), 1.48) * 1.85) * paceMultOff * 4.4;
-            const tzMult = nodeInfo.isTz ? 1.35 : 1;
+            const tzMult = nodeInfoOff.isTz ? 1.35 : 1;
             const addXp = Math.round(stepWaves * waveBaseXp * effPen * tzMult * (hellOathOff.xpBonusMult || 1));
             if (addXp <= 0) break;
             sl.xp = (sl.xp || 0) + addXp;
@@ -33467,24 +33658,30 @@ html[data-ui-font-scale=standard] {
             }
           }
         }
-        const sGold = Math.max(250, Math.round(waves * (32 + sLvl * 15) * ev.horkMult));
-        targetRealm.materials.gold = (targetRealm.materials.gold || 0) + sGold;
-        targetRealm.materials.arcane_dust = (targetRealm.materials.arcane_dust || 0) + sDust;
-        targetRealm.materials.blacksmith_shard = (targetRealm.materials.blacksmith_shard || 0) + sShards;
-        targetRealm.materials.worldstone_shard = (targetRealm.materials.worldstone_shard || 0) + sWs;
+        if (!isDryRun && targetRealm) {
+          targetRealm.materials.gold = (targetRealm.materials.gold || 0) + sGold;
+          targetRealm.materials.arcane_dust = (targetRealm.materials.arcane_dust || 0) + sDust;
+          targetRealm.materials.blacksmith_shard = (targetRealm.materials.blacksmith_shard || 0) + sShards;
+          targetRealm.materials.worldstone_shard = (targetRealm.materials.worldstone_shard || 0) + sWs;
+        }
         rg.dust += sDust;
         rg.shards += sShards;
-        slotCards.push({ sl, ev, skipped: false, waves, activeSec, hcBailoutMsg, runes: sRunes, highRunes: sHigh, uniques: sUniq, lpUniques: sLp, dust: sDust, ws: sWs, keysSum: sKeys });
+        slotCards.push({ sl, ev, skipped: false, waves, activeSec, hcBailoutMsg, runes: sRunes, highRunes: sHigh, uniques: sUniq, lpUniques: sLp, dust: sDust, ws: sWs, keysSum: sKeys, maxRuneOrder, effZoneMlvl });
       }
-      ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
-      ChronicleRuntime.flushToIdb(true);
-      SoundFx.uniqueDrop();
+      if (!isDryRun) {
+        ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
+        ChronicleRuntime.flushToIdb(true);
+        SoundFx.uniqueDrop();
+      } else {
+        SoundFx.socketClink();
+      }
       const hrsLabel = cappedSec >= 3600 ? `${(cappedSec / 3600).toFixed(1)} \u5C0F\u65F6` : `${cappedSec} \u79D2`;
+      const modeBannerCls = isDryRun ? "bg-indigo-950/40 border-indigo-500/50" : "bg-emerald-950/35 border-emerald-600/50";
+      const modeTitleHtml = isDryRun ? `<span>\u{1F9EA} \u6C99\u76D2\u65E0\u635F\u63A8\u6F14\u9884\u4F30\uFF08\u6A21\u62DF\u65F6\u957F\uFF1A${hrsLabel}${forceHcStressTest ? " \xB7 \u9AD8\u538B\u8D8A\u7EA7HC\u7194\u65AD\u538B\u6D4B" : ""}\uFF09</span><span class="text-[11px] mono-num text-sky-300">\u7EAF\u53EA\u8BFB\u6D4B\u7B97 \xB7 \u672A\u5199\u5165\u6B63\u5F0F\u5B58\u6863</span>` : `<span>\u2605 \u771F\u5B9E\u79BB\u7EBF\u6302\u673A\u6536\u76CA\u7ED3\u7B97\u5B8C\u6210\uFF08\u5DF2\u6838\u9500\u79BB\u7EBF\u65F6\u957F\uFF1A${hrsLabel}\uFF09</span><span class="text-[11px] mono-num text-amber-300">\u5DF2\u6309\u8F6F\u6838/\u4E13\u5BB6\u7EA7\u7269\u7406\u5206\u533A\u843D\u76D8</span>`;
       this.lastReportHtml = `
-      <div class="p-3 rounded-lg bg-emerald-950/35 border border-emerald-600/50 space-y-2">
+      <div class="p-3 rounded-lg ${modeBannerCls} border space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-1 font-bold text-emerald-200">
-          <span>\u2605 \u591A\u89D2\u8272\u5E76\u884C\u8499\u7279\u5361\u6D1B\u63A8\u6F14\u5B8C\u6210\uFF08\u6A21\u62DF\u65F6\u957F\uFF1A${hrsLabel}${forceHcStressTest ? " \xB7 \u9AD8\u538B\u8D8A\u7EA7HC\u7194\u65AD\u538B\u6D4B" : ""}\uFF09</span>
-          <span class="text-[11px] mono-num text-amber-300">\u5DF2\u6309\u8F6F\u6838/\u4E13\u5BB6\u7EA7\u7269\u7406\u5206\u533A\u5206\u522B\u843D\u76D8</span>
+          ${modeTitleHtml}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mono-num">
           ${Object.entries(realmGains).map(([rk, g2]) => `
@@ -33513,14 +33710,14 @@ html[data-ui-font-scale=standard] {
         </div>
       </div>
     `;
-      if (isAutoBackgroundCatchup) {
-        pushLog(`Web Worker \u540E\u53F0\u5524\u9192\u8FFD\u5E27\uFF1A\u81EA\u52A8\u5B8C\u6210\u79BB\u7EBF ${hrsLabel} \u591A\u89D2\u8272\u5E76\u884C\u7ED3\u7B97\uFF01`, "text-sky-300 font-bold");
-        showToast(`\u540E\u53F0\u5207\u56DE\u81EA\u52A8\u8865\u507F ${hrsLabel} \u591A\u89D2\u8272\u5E76\u884C\u6302\u673A\u6536\u76CA\uFF01`, "gold");
-        renderAll();
+      if (!isAutoBackgroundCatchup) {
+        if (typeof this.renderOfflineModalContent === "function") this.renderOfflineModalContent();
       } else {
-        this.renderOfflineModalContent();
-        renderAll();
+        pushLog(`\u26A1 \u79BB\u7EBF\u6302\u673A\u8FFD\u5E27\u7ED3\u7B97\uFF1A\u5DF2\u6838\u9500 ${cappedSec} \u79D2\u771F\u5B9E\u79BB\u7EBF\u65F6\u957F\u5E76\u53D1\u653E\u6536\u76CA\uFF01`, "text-sky-300 font-bold");
+        if (typeof this.renderOfflineModalContent === "function") this.renderOfflineModalContent();
       }
+      renderAll();
+      return { dryRun: isDryRun, claimed: !isDryRun, claimedSec: isDryRun ? 0 : cappedSec, simulatedSec: cappedSec, slotCards, realmGains };
     }
   };
 
@@ -41953,7 +42150,7 @@ html[data-ui-font-scale=standard] {
 
   // src/ui-shell/components/InventoryVaultView.tsx
   function InventoryVaultView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-inventory", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-[#c9b28a]" }, "\u901A\u8D27\u4E0E\u4FE1\u7269"), /* @__PURE__ */ h("div", { id: "hudCurrencyStrip", className: "flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]" })), /* @__PURE__ */ h("div", { id: "mobInvSubTabBar", className: "grid grid-cols-3 gap-1.5 md:hidden" }, /* @__PURE__ */ h("button", { type: "button", "data-mob-inv-tab": "vault", className: "ruin-btn-ember py-2 text-xs font-semibold" }, "\u{1F392} \u80CC\u5305\u4E0E\u4ED3\u5E93"), /* @__PURE__ */ h("button", { type: "button", "data-mob-inv-tab": "equip", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F6E1} \u7A7F\u6234\u4E0E\u968F\u4ECE"), /* @__PURE__ */ h("button", { type: "button", "data-mob-inv-tab": "charms", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F9FF} 10\xD74 \u62A4\u7B26\u5323")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { "data-mob-inv-pane": "equip", className: "mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u7A7F\u6234\u88C5\u5907"), /* @__PURE__ */ h("button", { id: "btnSwapWeaponSet", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5FEB\u6377\u952E [X]\uFF1A\u5207\u6362\u4E3B\u6218 I \u5957\u4E0E\u526F\u624B\u6218\u543C II \u5957\uFF08\u526F\u624B\u6302\u6218\u4E89\u53EC\u5524 CTA \u53EF\u5E38\u9A7B\u751F\u6548\u6218\u6597\u4F53\u5236\uFF09" }, "\u21C4 I / II \u5957 ", /* @__PURE__ */ h("span", { className: "pd-kb-hint" }, "[X]")), /* @__PURE__ */ h("button", { id: "btnAutoEquipBag", type: "button", className: "px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u667A\u80FD\u6D41\u6D3E\u4E00\u952E\u6362\u88C5\uFF1A\u5B9E\u65F6\u6A21\u62DF\u5019\u9009\u88C5\u5907\u66FF\u6362\u540E\u7684\u4E13\u7CBE\u771F\u5B9E\u5E27\u7387/\u79D2\u4F24\u3001\u6297\u6027\u7F3A\u53E3\u6709\u6548\u751F\u547D(EHP)\u3001\u5957\u88C5\u5171\u9E23\u4E0E\u5173\u952E\u673A\u5236\u7279\u6027\uFF08\u9632\u51B0\u51BB/\u8C1C\u56E2\u4F20\u9001/\u53CC\u6301&\u53CC\u624B\u6743\u8861\uFF09\uFF0C\u4E0D\u518D\u6B7B\u677F\u9650\u5236 iLvl \u9AD8\u4F4E\uFF0C\u81EA\u52A8\u62D2\u7EDD\u9AD8 iLvl \u5E9F\u8BCD\u7F00\u4E0E\u7A7A\u767D\u7B26\u8BED\u5E95\u6750\u8BEF\u66FF" }, "\u26A1 \u4E00\u952E\u6362\u88C5")), /* @__PURE__ */ h("label", { id: "sunderCheckboxLabelWrap", className: "flex items-center gap-1.5 text-xs text-red-300 cursor-pointer", title: "\u9700\u62E5\u6709\u7834\u514D\u8D85\u5927\u62A4\u8EAB\u7B26\u5E76\u7F6E\u5165 10\xD74 \u77E9\u9635\u65B9\u53EF\u6FC0\u6D3B\uFF08\u5730\u72F1\u7CBE\u82F1/\u6050\u6016\u5730\u5E26\u6389\u843D\uFF09" }, /* @__PURE__ */ h("input", { id: "chkSunderCharm", type: "checkbox", className: "rounded border-stone-600 bg-stone-900 text-red-600", defaultChecked: true }), /* @__PURE__ */ h("span", null, "\u7834\u514D\u677F\u6FC0\u6D3B"))), /* @__PURE__ */ h("div", { id: "invHero8BitPaperDollWrap", className: "flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1" }, /* @__PURE__ */ h("div", { className: "w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5" }, /* @__PURE__ */ h("canvas", { id: "invHero8BitPaperDollCanvas", width: 160, height: 200, className: "w-[144px] h-[180px] xl:w-[160px] xl:h-[200px] pixel-art-canvas block cursor-pointer", title: "\u70B9\u51FB\u7EB8\u5A03\u5A03\u6F14\u7EC3 8-Bit \u653B\u51FB\u6218\u59FF\u4E0E\u672C\u547D\u6280\u80FD\u7279\u6548 \xB7 \u5DE6\u4E0B/\u53F3\u4E0B\u7EB9\u7AE0\u5B9E\u65F6\u540C\u6B65\u4E3B\u526F\u624B\u88C5\u5907" }), /* @__PURE__ */ h("div", { id: "invHero8BitGripBadge", className: "w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1" }), /* @__PURE__ */ h("div", { id: "invHero8BitFxChips", className: "w-full flex flex-wrap justify-center gap-1" })), /* @__PURE__ */ h("div", { id: "equippedSlotsGrid", className: "flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2" })), /* @__PURE__ */ h("div", { id: "invMercQuickSwitchBar", className: "pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { id: "mobInvSheetBackdrop", className: "hidden md:hidden fixed inset-0 z-[79] bg-black/75 backdrop-blur-[2px]" }), /* @__PURE__ */ h("div", { id: "itemInspectorBox", className: "d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between" }), /* @__PURE__ */ h("div", { id: "charmMatrixCard", "data-mob-inv-pane": "charms", className: "mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u7F6E\u5165 10\xD74 \u77E9\u9635\u7684\u62A4\u8EAB\u7B26\u5B9E\u65F6\u751F\u6548\uFF1B\u70B9\u51FB\u5DF2\u6446\u5165\u683C\u5B50\u53EF\u5378\u4E0B\uFF0C\u585E\u592A\u6EE1\u4F1A\u538B\u7F29\u968F\u8EAB\u62FE\u53D6\u4E0A\u9650" }, "10\xD74 \u62A4\u8EAB\u7B26\u77E9\u9635"), /* @__PURE__ */ h("p", { id: "charmSpaceReadout", className: "text-[11px] text-stone-400 mono-num" }, "0/40 \u683C \xB7 \u62FE\u53D6\u4E0A\u9650 48")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer", title: "\u65B9\u5757\u5360 2\xD72=4 \u683C\uFF0C\u6298\u53E0\u7A7A\u95F4\u51C0\u589E +4 \u4EF6\u6218\u5229\u54C1\u5BB9\u91CF" }, /* @__PURE__ */ h("input", { id: "chkCarryCubeInBag", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65B9\u5757\u76D2(2\xD72)")), /* @__PURE__ */ h("button", { id: "btnRollNewCharm", type: "button", className: "px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200", title: "\u6D88\u8017 6 \u70B9\u5965\u672F\u7C89\u5C18\u704C\u6CE8\u9274\u5B9A\u4E00\u679A\u968F\u673A 1\xD71 / 1\xD72 / 1\xD73 \u9B54\u6CD5\u62A4\u8EAB\u7B26\uFF0811\u7C7B\u524D\u7F00 \xD7 7\u7C7B\u540E\u7F00\u72EC\u7ACB\u53D8\u91CF\u62BD\u53D6\uFF0C\u6781\u54C1/\u6280\u80FD\u677F\u81EA\u52A8\u52A0\u9501\uFF01\uFF09" }, "+ \u704C\u6CE8\u62A4\u7B26(6\u5C18)"), /* @__PURE__ */ h("button", { id: "btnSalvageNormalCharms", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-amber-200", title: "\u4E00\u952E\u62C6\u89E3\u5907\u7528\u5323\u5185\u672A\u9501\u5B9A\u7684\u666E\u901A\u8FC7\u6E21\u62A4\u8EAB\u7B26\uFF08\u81EA\u52A8\u4FDD\u62A4\u552F\u4E00\u706B\u70AC/\u6BC1\u706D/\u7834\u514D\u677F\u3001+1\u6280\u80FD\u5927\u677F\u4E0E\u2605\u6781\u54C1\u9501\u5B9A\u7B26\uFF09" }, "\u{1F9F9} \u62C6\u666E\u901A\u7B26(+3\u5C18)"), /* @__PURE__ */ h("button", { id: "btnDedupeUniqueCharms", type: "button", className: "px-2 py-1 rounded text-[11px] font-semibold border border-amber-600/70 bg-amber-950/75 hover:bg-amber-900/80 text-amber-200 transition", title: "\u81EA\u52A8\u4FDD\u7559\u5E76\u4E0A\u9501\u6BCF\u7C7B\u7834\u514D\u677F/\u5404\u804C\u4E1A\u706B\u70AC/\u6BC1\u706D/\u6B7B\u795E\u4F4E\u8BED/\u57FA\u5FB7\u4E2D\u5C5E\u6027\u6700\u9AD8\u7684\u7B2C 1 \u540D\uFF0C\u4E00\u952E\u62C6\u89E3\u672A\u9501\u5B9A\u7684\u591A\u4F59\u540C\u7EC4\u552F\u4E00\u5723\u7269\u62A4\u7B26" }, "\u267B \u53BB\u91CD\u5723\u7269\u7B26"), /* @__PURE__ */ h("button", { id: "btnToggleMobCharmInspect", type: "button", className: "md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-600/60 bg-stone-900 text-sky-200" }, "\u{1F50D} \u70B9\u68C0:\u5173"))), /* @__PURE__ */ h("p", { className: "md:hidden text-[11px] text-[#a99b86]" }, "\u63D0\u793A\uFF1A\u624B\u6307\u5DE6\u53F3\u6ED1\u52A8\u53EF\u7CBE\u51C6\u70B9\u9009 10\xD74 \u77E9\u9635\uFF1B\u957F\u6309\u62A4\u7B26\uFF08\u6216\u5F00\u542F\u300C\u{1F50D}\u70B9\u68C0\u300D\uFF09\u53EF\u67E5\u770B\u5B8C\u6574\u8BCD\u7F00\u4E0D\u8BEF\u5378\u3002"), /* @__PURE__ */ h("div", { id: "charmGridScrollViewport", className: "overflow-x-auto" }, /* @__PURE__ */ h("div", { id: "charmGrid10x4", className: "grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none" })), /* @__PURE__ */ h("div", { id: "charmAggStatsBar", className: "text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800" }), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-stone-400 mb-1", title: "\u653E\u5728\u5907\u7528\u5323\u4E2D\u4E0D\u5360\u683C\u4E5F\u4E0D\u751F\u6548\uFF0C\u70B9\u51FB\u81EA\u52A8\u585E\u5165\u4E0A\u65B9 10\xD74 \u77E9\u9635" }, "\u5907\u7528\u62A4\u7B26\u5323\uFF08\u70B9\u51FB\u6446\u5165\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charmReserveList", className: "flex flex-wrap gap-1.5" })))), /* @__PURE__ */ h("div", { "data-mob-inv-pane": "vault", className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-amber-200", title: "\u6389\u843D\u73B0\u573A\u81EA\u52A8\u62C6\u89E3\u4F4E\u4EF7\u503C\u6742\u7269\uFF0C\u81EA\u52A8\u4FDD\u62A4\u22652\u5B54\u5E95\u6750\u30014\u5B54\u84DD\u76FE\u3001\u65E0\u5F62/\u8D85\u5F3A\u4E0E\u6697\u91D1\u7EFF\u88C5" }, "\u62FE\u53D6\u81EA\u52A8\u5206\u89E3"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-3 text-xs text-stone-300" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u65E0\u5B54\u6216\u52A3\u8D28\u666E\u901A\u767D\u677F" }, /* @__PURE__ */ h("input", { id: "chkFilterWhite", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65E0\u5B54\u767D\u677F")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u975E 4 \u5B54\u666E\u901A\u84DD\u88C5\u4E3A\u5965\u672F\u7C89\u5C18" }, /* @__PURE__ */ h("input", { id: "chkFilterMagic", type: "checkbox", className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u666E\u901A\u84DD\u88C5")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u666E\u901A/\u5669\u68A6\u5C11\u4E8E 4 \u8BCD\u7F00\u3001\u5730\u72F1\u5C11\u4E8E 5 \u8BCD\u7F00\uFF08\u81EA\u52A8\u4FDD\u7559+\u5168\u6280\u80FD\u6781\u54C1\uFF09\u7684\u8FC7\u6E21\u9EC4\u88C5\u4E3A\u94C1\u5320\u788E\u5757" }, /* @__PURE__ */ h("input", { id: "chkFilterRare", type: "checkbox", className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u8FC7\u6E21\u9EC4\u88C5"))))), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5 space-y-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("button", { id: "btnShowBagTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60" }, "\u968F\u8EAB\u6218\u5229\u54C1 (", /* @__PURE__ */ h("span", { id: "bagCountLabel" }, "0"), "/", /* @__PURE__ */ h("span", { id: "bagMaxCapLabel" }, "48"), ")"), /* @__PURE__ */ h("button", { id: "btnShowStashTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700" }, "\u8D6B\u62C9\u8FEA\u59C6\u6C38\u4E45\u7BB1 (", /* @__PURE__ */ h("span", { id: "stashCountLabel" }, "0"), ")"), /* @__PURE__ */ h("span", { id: "stashRealmTag", className: "text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300" }, "[\u8F6F\u6838SC\u540C\u57DF\u5171\u4EAB]")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-xs text-[#c7b48e] cursor-pointer", title: "\u5F00\u542F\u540E\u65B0\u6389\u843D\u4E0E\u56DE\u8425\u88C5\u5907\u7531\u8FEA\u5361\xB7\u51EF\u6069\u81EA\u52A8\u514D\u8D39\u8FA8\u8BC6\uFF0C\u514D\u53BB\u624B\u52A8\u9010\u4EF6\u9274\u5B9A" }, /* @__PURE__ */ h("input", { id: "chkAutoIdentify", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u51EF\u6069\u81EA\u52A8\u8FA8\u8BC6")), /* @__PURE__ */ h("button", { id: "btnAutoEquipBagRight", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u667A\u80FD\u6D41\u6D3E\u4E00\u952E\u6362\u88C5\uFF1A\u81EA\u52A8\u8FA8\u8BC6\u5E76\u6309\u5F53\u524D\u4E13\u7CBE\u6D41\u6D3E\u771F\u5B9E\u653B\u9632\u5E27\u7387\u3001\u6297\u6027\u7F3A\u53E3\u3001\u5957\u88C5\u4E0E\u6838\u5FC3\u8BCD\u7F00\u5951\u5408\u5EA6\u62E9\u4F18\u6362\u88C5\uFF08\u4E0D\u9650 iLvl \u9AD8\u4F4E\uFF0C\u81EA\u52A8\u4FDD\u62A4\u7A7A\u767D\u7B26\u8BED\u5E95\u6750\uFF09" }, "\u26A1 \u4E00\u952E\u6362\u88C5"), /* @__PURE__ */ h("button", { id: "btnIdentifyAll", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u51EF\u6069\u4E00\u952E\u5168\u9274\u5B9A"), /* @__PURE__ */ h("button", { id: "btnQuickDepositAll", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold" }, "\u5168\u90E8\u8F6C\u5165\u6C38\u4E45\u7BB1"))), /* @__PURE__ */ h("div", { id: "stashVaultHeaderPanel", className: "p-2.5 rounded-lg bg-[#110f0d] border border-[#32291f] space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5" }, /* @__PURE__ */ h("div", { id: "vaultTrophySummaryStrip", className: "text-[11px] mono-num text-[#cbb894]" }, "\u5B9D\u5E93\u6E05\u70B9\u4E2D\u2026"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnAutoLockValuables", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e8cf8c]", title: "\u4E00\u952E\u4E3A\u5305\u5185\u4E0E\u5927\u7BB1\u5B50\u4E2D\u6240\u6709\u6697\u91D1\u3001\u804C\u4E1A\u7EFF\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u53CA\u624B\u5DE5\u6A59\u88C5\u5F00\u542F\u{1F512}\u5723\u7269\u4FDD\u62A4\u9501" }, "\u{1F512} \u4E00\u952E\u9501\u6697\u91D1/\u7EFF/\u7B26\u8BED"), /* @__PURE__ */ h("button", { id: "btnToggleVaultViewMode", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5728\u300C\u8BCD\u7F00\u8BE6\u5217\u5361\uFF08\u76F4\u63A5\u9884\u89C8\u6838\u5FC3\u8BCD\u7F00\uFF09\u300D\u4E0E\u300C\u6218\u5229\u54C1\u535A\u7269\u67B6\uFF08\u5927\u56FE\u6807\u7F51\u683C\u9274\u8D4F\uFF09\u300D\u4E4B\u95F4\u5207\u6362" }, "\u25A6 \u5207\u4E3A\u535A\u7269\u67B6\u5927\u56FE\u6807"))), /* @__PURE__ */ h("div", { id: "stashVaultTabsBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 pb-1" }, /* @__PURE__ */ h("div", { id: "inventoryFilterBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" }, /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "all", className: "inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold" }, "\u5168\u90E8"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "weapon_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u4E3B\u624B\u6B66\u5668\uFF08\u5251/\u9524/\u5F13\u5F29/\u6CD5\u7403/\u56FE\u817E\u6756/\u5203\u722A\uFF09" }, "\u4E3B\u624B\u6B66\u5668"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "offhand_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u526F\u624B\u88C5\u5907\uFF08\u76FE\u724C/\u730E\u9E70\u7BAD\u888B/\u9AB8\u9AA8\u9B42\u5323/\u661F\u76D8\u4EEA\uFF09" }, "\u526F\u624B(\u76FE/\u7BAD\u888B/\u9B42\u5323)"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "armor_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u5934\u76D4/\u5934\u73AF/\u80F8\u7532/\u8170\u5E26/\u624B\u5957/\u6218\u9774" }, "\u9632\u5177"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "jewelry_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u9879\u94FE\u4E0E\u5DE6\u53F3\u6212\u6307" }, "\u9996\u9970"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "merc_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u968F\u4ECE\u4E13\u7528\u4E0E\u5F53\u524D\u5951\u7EA6\u968F\u4ECE\u53EF\u7A7F\u6234\u7684\u6B66\u5668/\u5934\u76D4/\u80F8\u7532" }, "\u968F\u4ECE\u88C5"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "socket_base", className: "inv-flt-btn ruin-btn px-2 py-0.5" }, "\u6709\u5B54\u5E95\u6750"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "high_tier", className: "inv-flt-btn ruin-btn px-2 py-0.5 text-[#d6be8a]" }, "\u6697\u91D1/\u7EFF/\u7B26\u8BED"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "duplicates", className: "inv-flt-btn ruin-btn px-2 py-0.5 text-amber-200", title: "\u4EC5\u663E\u793A\u5F53\u524D\u5BB9\u5668\u5185\u62E5\u6709 \u22652 \u4EF6\u540C\u6B3E\u7684\u6697\u91D1\u6216\u5957\u88C5\u88C5\u5907\uFF0C\u81EA\u52A8\u6807\u6CE8 \u2605\u540C\u6B3E\u6700\u4F73 \u4E0E \u540C\u6B3E\u6B21\u7EA7" }, "\u267B \u91CD\u590D\u6536\u85CF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnDedupeInferiorRelics", type: "button", className: "px-2 py-0.5 rounded border border-amber-700/70 bg-amber-950/75 hover:bg-amber-900/80 text-[11px] text-amber-200 font-semibold transition", title: "\u81EA\u52A8\u4E3A\u6BCF\u7EC4\u91CD\u590D\u6697\u91D1/\u7EFF\u88C5\u4E2D\u8BC4\u5206\u6700\u9AD8\u7684\u7B2C 1 \u540D\u5F00\u542F \u{1F512}\u5723\u7269\u9501\uFF0C\u5E76\u4E00\u952E\u62C6\u89E3\u5176\u4F59\u672A\u4E0A\u9501\u3001\u672A\u9576\u5D4C\u3001\u672A\u878D\u5408\u7684\u540C\u6B3E\u6B21\u7EA7\u91CD\u590D\u4EF6\uFF08\u22652LP\u91CD\u590D\u6697\u91D1\u989D\u5916\u8FD4\u8FD8\u6C38\u6052\u4F59\u70EC\uFF09" }, "\u267B \u4E00\u952E\u53BB\u91CD\u6B21\u7EA7"), /* @__PURE__ */ h("button", { id: "btnBulkSalvageUnlocked", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]", title: "\u4E00\u952E\u5206\u89E3\u5F53\u524D\u5217\u8868\u5185\u672A\u4E0A\u9501(\u{1F512})\u7684\u666E\u901A\u4EAE\u91D1/\u84DD\u88C5/\u65E0\u5B54\u767D\u677F\uFF08\u81EA\u52A8\u8DF3\u8FC7\u{1F512}\u5DF2\u9501\u3001\u6697\u91D1\u3001\u7EFF\u88C5\u3001\u624B\u5DE5\u6A59\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u3001\u4FDD\u9669\u5323\u4E0E\u22652\u5B54\u4F18\u8D28\u5E95\u6750\uFF09" }, "\u4E00\u952E\u5206\u89E3\u672A\u9501\u9EC4\u84DD\u767D"), /* @__PURE__ */ h("button", { id: "btnOpenClearStashModal", type: "button", className: "px-2 py-0.5 rounded border border-red-800/70 bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-200 transition", title: "\u6253\u5F00\u4E8C\u6B21\u786E\u8BA4\u5F39\u7A97\uFF0C\u4E00\u952E\u6E05\u7A7A\u6C38\u4E45\u516C\u5171\u4ED3\u5E93\u4E2D\u7684\u5168\u90E8\u95F2\u7F6E\u88C5\u5907\uFF08\u9ED8\u8BA4\u4FDD\u7559\u{1F512}\u4E0A\u9501\u88C5\u5907\u5E76\u81EA\u52A8\u6298\u7B97\u91D1\u5E01/\u7C89\u5C18/\u788E\u5757\uFF09" }, "\u{1F5D1} \u4E00\u952E\u6E05\u7A7A\u4ED3\u5E93"))), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 pb-1" }, /* @__PURE__ */ h("input", { id: "inpInventorySearch", type: "text", placeholder: "\u{1F50D} \u641C\u88C5\u5907\u540D / \u8BCD\u7F00(FCR/IAS/\u5168\u6297/\u7A7F\u523A) / 4\u5B54 / \u65E0\u5F62 / LP...", className: "flex-1 min-w-[165px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" }), /* @__PURE__ */ h("button", { id: "btnClearInvSearch", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-stone-400", title: "\u6E05\u7A7A\u641C\u7D22\u8BCD\u4E0E\u8BCD\u7F00\u9AD8\u4EAE" }, "\u6E05\u7A7A"), /* @__PURE__ */ h("select", { id: "selInventorySortMode", className: "px-2 py-1 rounded bg-[#14110e] border border-[#4a3c2a] text-[11px] text-[#ead7b7] focus:outline-none focus:border-[#c99e52]", title: "\u9009\u62E9\u80CC\u5305\u4E0E\u516C\u5171\u5927\u7BB1\u5B50\u7684\u667A\u80FD\u6574\u7406\u89C4\u5219" }, /* @__PURE__ */ h("option", { value: "slot_category" }, "\u90E8\u4F4D\u5206\u7C7B\u805A\u5408 (\u6B66\u2192\u76FE\u2192\u9632\u2192\u9970)"), /* @__PURE__ */ h("option", { value: "tier_lp" }, "\u54C1\u8D28\u4E0E\u2605LP\u6F5C\u80FD\u4F18\u5148"), /* @__PURE__ */ h("option", { value: "build_fit" }, "\u5F53\u524D\u6D41\u6D3E\u5951\u5408\u5EA6\u4F18\u5148"), /* @__PURE__ */ h("option", { value: "base_sockets" }, "\u7B26\u8BED\u5E95\u6750 & \u5B54\u6570\u4F18\u5148"), /* @__PURE__ */ h("option", { value: "ilvl_desc" }, "\u7269\u54C1\u7B49\u7EA7 (iLvl) \u964D\u5E8F")), /* @__PURE__ */ h("button", { id: "btnSortInventory", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6309\u5F53\u524D\u9009\u5B9A\u7684\u667A\u80FD\u6392\u5E8F\u6A21\u5F0F\u7ACB\u5373\u6574\u7406\u5F53\u524D\u5BB9\u5668\u5E76\u6301\u4E45\u5316\u987A\u5E8F" }, "\u21C5 \u7ACB\u5373\u6574\u7406"), /* @__PURE__ */ h("button", { id: "btnToggleInvGroupHeaders", type: "button", className: "ruin-btn px-2 py-1 text-[11px] mono-num text-amber-200", title: "\u5728\u5217\u8868/\u535A\u7269\u67B6\u4E2D\u663E\u793A\u6216\u9690\u85CF\u300C\u4E3B\u624B\u5175\u5203 / \u526F\u624B\u62A4\u5177 / \u9632\u5177 / \u9996\u9970\u300D\u5206\u533A\u6807\u9898\u680F" }, "\u25A4 \u5206\u533A:\u5F00"), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-[11px] text-[#cbb894] cursor-pointer px-1.5 py-0.5 rounded bg-[#14110d] border border-[#30271d]", title: "\u5F00\u542F\u540E\u6BCF\u6B21\u56DE\u57CE\u64A4\u79BB\u6216\u4E00\u952E\u8F6C\u5165\u6C38\u4E45\u5927\u7BB1\u5B50\u65F6\uFF0C\u81EA\u52A8\u6309\u6240\u9009\u6574\u7406\u6A21\u5F0F\u5F52\u7C7B\u6392\u5E8F\u5927\u7BB1\u5B50" }, /* @__PURE__ */ h("input", { id: "chkAutoSortOnDeposit", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u5165\u5E93\u81EA\u52A8\u7406"))), /* @__PURE__ */ h("div", { id: "vaultAffixHighlightBar", className: "p-1.5 mb-1.5 rounded bg-[#110e0c] border border-[#2d241c] flex flex-wrap items-center justify-between gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "inventoryItemsGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1" })), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" }, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u65E0\u9650\u5806\u53E0\u7B26\u6587\u62BD\u5C49 & 60\u69FD\u53D8\u91CF\u5B9D\u73E0\u6536\u7EB3\u5323\uFF08\u5730\u72F1\u540E\u671F\u6389\u843D \xB7 \u96F6\u80CC\u5305\u5360\u7528\uFF09"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnBulkCombineRunes", type: "button", className: "ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold", title: "\u81EA\u52A8\u4E3A 1#~28# \u6BCF\u79CD\u7B26\u6587\u4FDD\u7559 2 \u679A\u5E38\u7528\u7B26\u6587\u4E4B\u8BED\u5E95\u6750\u4F59\u91CF\uFF08\u9632 7#/8#/10#/15# \u65AD\u7CAE\uFF09\uFF0C\u5C06\u8D85\u51FA\u4F59\u91CF\u7684\u4F4E\u4E2D\u53F7\u7B26\u6587\u4E00\u952E\u5411\u4E0A\u6279\u91CF\u5408\u6210\u9AD8\u9636\u7B26\u6587\uFF01" }, "\u26A1 \u4FDD\u75592\u679A\u4E00\u952E\u5408\u9636"), /* @__PURE__ */ h("button", { id: "btnCarveRandomJewel", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6D88\u8017 15 \u5965\u672F\u7C89\u5C18\u96D5\u7422 1 \u9897\u5B9D\u73E0\uFF0860%\u51FA 3~4\u8BCD\u7F00\u968F\u673A\u4EAE\u91D1\u5B9D\u73E0\uFF0C26%\u51FA\u56DB\u7CFB\u5F69\u8679\u523B\u9762/40-15\u6697\u91D1\u73E0\uFF0C14%\u51FA\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\uFF01\uFF09" }, "\u2756 15\u7C89\u5C18\u96D5\u7422\u5B9D\u73E0"), /* @__PURE__ */ h("button", { id: "btnCarveKeystoneJewel", type: "button", className: "px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition", title: "\u6D88\u8017 45 \u5965\u672F\u7C89\u5C18 + 1 \u4E16\u754C\u4E4B\u77F3\u788E\u7247\u5B9A\u5411\u51DD\u7EC3\uFF1A100% \u5FC5\u51FA\u3010\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\u3011\u6216\u3010\u56DB\u7CFB 5/5 \u5F69\u8679\u523B\u9762\u7279\u6548\u73E0\u3011\uFF01" }, "\u2605 45\u5C18+1\u4E16\u754C\u77F3\u51DD\u7EC3\u57FA\u77F3\u73E0"))), /* @__PURE__ */ h("div", { id: "jewelDrawerStrip", className: "space-y-2 mb-2.5" }), /* @__PURE__ */ h("div", { id: "currencyDrawerGrid", className: "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2" }))))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-inventory", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-[#c9b28a]" }, "\u901A\u8D27\u4E0E\u4FE1\u7269"), /* @__PURE__ */ h("div", { id: "hudCurrencyStrip", className: "flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]" })), /* @__PURE__ */ h("div", { id: "mobInvSubTabBar", className: "grid grid-cols-3 gap-1.5 md:hidden" }, /* @__PURE__ */ h("button", { type: "button", "data-mob-inv-tab": "vault", className: "ruin-btn-ember py-2 text-xs font-semibold" }, "\u{1F392} \u80CC\u5305\u4E0E\u4ED3\u5E93"), /* @__PURE__ */ h("button", { type: "button", "data-mob-inv-tab": "equip", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F6E1} \u7A7F\u6234\u4E0E\u968F\u4ECE"), /* @__PURE__ */ h("button", { type: "button", "data-mob-inv-tab": "charms", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F9FF} 10\xD74 \u62A4\u7B26\u5323")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { "data-mob-inv-pane": "equip", className: "mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u7A7F\u6234\u88C5\u5907"), /* @__PURE__ */ h("button", { id: "btnSwapWeaponSet", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5FEB\u6377\u952E [X]\uFF1A\u5207\u6362\u4E3B\u6218 I \u5957\u4E0E\u526F\u624B\u6218\u543C II \u5957\uFF08\u526F\u624B\u6302\u6218\u4E89\u53EC\u5524 CTA \u53EF\u5E38\u9A7B\u751F\u6548\u6218\u6597\u4F53\u5236\uFF09" }, "\u21C4 I / II \u5957 ", /* @__PURE__ */ h("span", { className: "pd-kb-hint" }, "[X]")), /* @__PURE__ */ h("button", { id: "btnAutoEquipBag", type: "button", className: "px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u667A\u80FD\u6D41\u6D3E\u4E00\u952E\u6362\u88C5\uFF1A\u5B9E\u65F6\u6A21\u62DF\u5019\u9009\u88C5\u5907\u66FF\u6362\u540E\u7684\u4E13\u7CBE\u771F\u5B9E\u5E27\u7387/\u79D2\u4F24\u3001\u6297\u6027\u7F3A\u53E3\u6709\u6548\u751F\u547D(EHP)\u3001\u5957\u88C5\u5171\u9E23\u4E0E\u5173\u952E\u673A\u5236\u7279\u6027\uFF08\u9632\u51B0\u51BB/\u8C1C\u56E2\u4F20\u9001/\u53CC\u6301&\u53CC\u624B\u6743\u8861\uFF09\uFF0C\u4E0D\u518D\u6B7B\u677F\u9650\u5236 iLvl \u9AD8\u4F4E\uFF0C\u81EA\u52A8\u62D2\u7EDD\u9AD8 iLvl \u5E9F\u8BCD\u7F00\u4E0E\u7A7A\u767D\u7B26\u8BED\u5E95\u6750\u8BEF\u66FF" }, "\u26A1 \u4E00\u952E\u6362\u88C5")), /* @__PURE__ */ h("label", { id: "sunderCheckboxLabelWrap", className: "flex items-center gap-1.5 text-xs text-red-300 cursor-pointer", title: "\u9700\u62E5\u6709\u7834\u514D\u8D85\u5927\u62A4\u8EAB\u7B26\u5E76\u7F6E\u5165 10\xD74 \u77E9\u9635\u65B9\u53EF\u6FC0\u6D3B\uFF08\u5730\u72F1\u7CBE\u82F1/\u6050\u6016\u5730\u5E26\u6389\u843D\uFF09" }, /* @__PURE__ */ h("input", { id: "chkSunderCharm", type: "checkbox", className: "rounded border-stone-600 bg-stone-900 text-red-600", defaultChecked: true }), /* @__PURE__ */ h("span", null, "\u7834\u514D\u677F\u6FC0\u6D3B"))), /* @__PURE__ */ h("div", { id: "invHero8BitPaperDollWrap", className: "flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1" }, /* @__PURE__ */ h("div", { className: "w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5" }, /* @__PURE__ */ h("canvas", { id: "invHero8BitPaperDollCanvas", width: 160, height: 200, className: "w-[144px] h-[180px] xl:w-[160px] xl:h-[200px] pixel-art-canvas block cursor-pointer", title: "\u70B9\u51FB\u7EB8\u5A03\u5A03\u6F14\u7EC3 8-Bit \u653B\u51FB\u6218\u59FF\u4E0E\u672C\u547D\u6280\u80FD\u7279\u6548 \xB7 \u5DE6\u4E0B/\u53F3\u4E0B\u7EB9\u7AE0\u5B9E\u65F6\u540C\u6B65\u4E3B\u526F\u624B\u88C5\u5907" }), /* @__PURE__ */ h("div", { id: "invHero8BitGripBadge", className: "w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1" }), /* @__PURE__ */ h("div", { id: "invHero8BitFxChips", className: "w-full flex flex-wrap justify-center gap-1" })), /* @__PURE__ */ h("div", { id: "equippedSlotsGrid", className: "flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2" })), /* @__PURE__ */ h("div", { id: "invMercQuickSwitchBar", className: "pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { id: "mobInvSheetBackdrop", className: "hidden md:hidden fixed inset-0 z-[79] bg-black/75 backdrop-blur-[2px]" }), /* @__PURE__ */ h("div", { id: "itemInspectorBox", className: "d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between" }), /* @__PURE__ */ h("div", { id: "charmMatrixCard", "data-mob-inv-pane": "charms", className: "mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u7F6E\u5165 10\xD74 \u77E9\u9635\u7684\u62A4\u8EAB\u7B26\u5B9E\u65F6\u751F\u6548\uFF1B\u70B9\u51FB\u5DF2\u6446\u5165\u683C\u5B50\u53EF\u5378\u4E0B\uFF0C\u585E\u592A\u6EE1\u4F1A\u538B\u7F29\u968F\u8EAB\u62FE\u53D6\u4E0A\u9650" }, "10\xD74 \u62A4\u8EAB\u7B26\u77E9\u9635"), /* @__PURE__ */ h("p", { id: "charmSpaceReadout", className: "text-[11px] text-stone-400 mono-num" }, "0/40 \u683C \xB7 \u62FE\u53D6\u4E0A\u9650 48")), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer", title: "\u65B9\u5757\u5360 2\xD72=4 \u683C\uFF0C\u6298\u53E0\u7A7A\u95F4\u51C0\u589E +4 \u4EF6\u6218\u5229\u54C1\u5BB9\u91CF" }, /* @__PURE__ */ h("input", { id: "chkCarryCubeInBag", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65B9\u5757\u76D2(2\xD72)")), /* @__PURE__ */ h("button", { id: "btnRollNewCharm", type: "button", className: "px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200", title: "\u6D88\u8017 6 \u70B9\u5965\u672F\u7C89\u5C18\u704C\u6CE8\u9274\u5B9A\u4E00\u679A\u968F\u673A 1\xD71 / 1\xD72 / 1\xD73 \u9B54\u6CD5\u62A4\u8EAB\u7B26\uFF0811\u7C7B\u524D\u7F00 \xD7 7\u7C7B\u540E\u7F00\u72EC\u7ACB\u53D8\u91CF\u62BD\u53D6\uFF0C\u6781\u54C1/\u6280\u80FD\u677F\u81EA\u52A8\u52A0\u9501\uFF01\uFF09" }, "+ \u704C\u6CE8\u62A4\u7B26(6\u5C18)"), /* @__PURE__ */ h("button", { id: "btnSalvageNormalCharms", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-amber-200", title: "\u4E00\u952E\u62C6\u89E3\u5907\u7528\u5323\u5185\u672A\u9501\u5B9A\u7684\u666E\u901A\u8FC7\u6E21\u62A4\u8EAB\u7B26\uFF08\u81EA\u52A8\u4FDD\u62A4\u552F\u4E00\u706B\u70AC/\u6BC1\u706D/\u7834\u514D\u677F\u3001+1\u6280\u80FD\u5927\u677F\u4E0E\u2605\u6781\u54C1\u9501\u5B9A\u7B26\uFF09" }, "\u{1F9F9} \u62C6\u666E\u901A\u7B26(+3\u5C18)"), /* @__PURE__ */ h("button", { id: "btnDedupeUniqueCharms", type: "button", className: "px-2 py-1 rounded text-[11px] font-semibold border border-amber-600/70 bg-amber-950/75 hover:bg-amber-900/80 text-amber-200 transition", title: "\u81EA\u52A8\u4FDD\u7559\u5E76\u4E0A\u9501\u6BCF\u7C7B\u7834\u514D\u677F/\u5404\u804C\u4E1A\u706B\u70AC/\u6BC1\u706D/\u6B7B\u795E\u4F4E\u8BED/\u57FA\u5FB7\u4E2D\u5C5E\u6027\u6700\u9AD8\u7684\u7B2C 1 \u540D\uFF0C\u4E00\u952E\u62C6\u89E3\u672A\u9501\u5B9A\u7684\u591A\u4F59\u540C\u7EC4\u552F\u4E00\u5723\u7269\u62A4\u7B26" }, "\u267B \u53BB\u91CD\u5723\u7269\u7B26"), /* @__PURE__ */ h("button", { id: "btnToggleMobCharmInspect", type: "button", className: "md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-600/60 bg-stone-900 text-sky-200" }, "\u{1F50D} \u70B9\u68C0:\u5173"))), /* @__PURE__ */ h("p", { className: "md:hidden text-[11px] text-[#a99b86]" }, "\u63D0\u793A\uFF1A\u624B\u6307\u5DE6\u53F3\u6ED1\u52A8\u53EF\u7CBE\u51C6\u70B9\u9009 10\xD74 \u77E9\u9635\uFF1B\u957F\u6309\u62A4\u7B26\uFF08\u6216\u5F00\u542F\u300C\u{1F50D}\u70B9\u68C0\u300D\uFF09\u53EF\u67E5\u770B\u5B8C\u6574\u8BCD\u7F00\u4E0D\u8BEF\u5378\u3002"), /* @__PURE__ */ h("div", { id: "charmGridScrollViewport", className: "overflow-x-auto" }, /* @__PURE__ */ h("div", { id: "charmGrid10x4", className: "grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none" })), /* @__PURE__ */ h("div", { id: "charmAggStatsBar", className: "text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800" }), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("div", { className: "text-[11px] text-stone-400 mb-1", title: "\u653E\u5728\u5907\u7528\u5323\u4E2D\u4E0D\u5360\u683C\u4E5F\u4E0D\u751F\u6548\uFF0C\u70B9\u51FB\u81EA\u52A8\u585E\u5165\u4E0A\u65B9 10\xD74 \u77E9\u9635" }, "\u5907\u7528\u62A4\u7B26\u5323\uFF08\u70B9\u51FB\u6446\u5165\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charmReserveList", className: "flex flex-wrap gap-1.5" })))), /* @__PURE__ */ h("div", { "data-mob-inv-pane": "vault", className: "lg:col-span-6 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-xs font-bold text-amber-200", title: "\u6389\u843D\u73B0\u573A\u81EA\u52A8\u62C6\u89E3\u4F4E\u4EF7\u503C\u6742\u7269\uFF0C\u81EA\u52A8\u4FDD\u62A4\u22652\u5B54\u5E95\u6750\u30014\u5B54\u84DD\u76FE\u3001\u65E0\u5F62/\u8D85\u5F3A\u4E0E\u6697\u91D1\u7EFF\u88C5" }, "\u62FE\u53D6\u81EA\u52A8\u5206\u89E3"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-3 text-xs text-stone-300" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u65E0\u5B54\u6216\u52A3\u8D28\u666E\u901A\u767D\u677F" }, /* @__PURE__ */ h("input", { id: "chkFilterWhite", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u65E0\u5B54\u767D\u677F")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u975E 4 \u5B54\u666E\u901A\u84DD\u88C5\u4E3A\u5965\u672F\u7C89\u5C18" }, /* @__PURE__ */ h("input", { id: "chkFilterMagic", type: "checkbox", className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u666E\u901A\u84DD\u88C5")), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 cursor-pointer", title: "\u81EA\u52A8\u5206\u89E3\u666E\u901A/\u5669\u68A6\u5C11\u4E8E 4 \u8BCD\u7F00\u3001\u5730\u72F1\u5C11\u4E8E 5 \u8BCD\u7F00\uFF08\u81EA\u52A8\u4FDD\u7559+\u5168\u6280\u80FD\u6781\u54C1\uFF09\u7684\u8FC7\u6E21\u9EC4\u88C5\u4E3A\u94C1\u5320\u788E\u5757" }, /* @__PURE__ */ h("input", { id: "chkFilterRare", type: "checkbox", className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u8FC7\u6E21\u9EC4\u88C5"))))), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5 space-y-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ h("button", { id: "btnShowBagTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60" }, "\u968F\u8EAB\u6218\u5229\u54C1 (", /* @__PURE__ */ h("span", { id: "bagCountLabel" }, "0"), "/", /* @__PURE__ */ h("span", { id: "bagMaxCapLabel" }, "48"), ")"), /* @__PURE__ */ h("button", { id: "btnShowStashTab", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700" }, "\u8D6B\u62C9\u8FEA\u59C6\u6C38\u4E45\u7BB1 (", /* @__PURE__ */ h("span", { id: "stashCountLabel" }, "0"), ")"), /* @__PURE__ */ h("span", { id: "stashRealmTag", className: "text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300" }, "[\u8F6F\u6838SC\u540C\u57DF\u5171\u4EAB]")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-xs text-[#c7b48e] cursor-pointer", title: "\u5F00\u542F\u540E\u65B0\u6389\u843D\u4E0E\u56DE\u8425\u88C5\u5907\u7531\u8FEA\u5361\xB7\u51EF\u6069\u81EA\u52A8\u514D\u8D39\u8FA8\u8BC6\uFF0C\u514D\u53BB\u624B\u52A8\u9010\u4EF6\u9274\u5B9A" }, /* @__PURE__ */ h("input", { id: "chkAutoIdentify", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u51EF\u6069\u81EA\u52A8\u8FA8\u8BC6")), /* @__PURE__ */ h("button", { id: "btnAutoEquipBagRight", type: "button", className: "px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition", title: "\u667A\u80FD\u6D41\u6D3E\u4E00\u952E\u6362\u88C5\uFF1A\u81EA\u52A8\u8FA8\u8BC6\u5E76\u6309\u5F53\u524D\u4E13\u7CBE\u6D41\u6D3E\u771F\u5B9E\u653B\u9632\u5E27\u7387\u3001\u6297\u6027\u7F3A\u53E3\u3001\u5957\u88C5\u4E0E\u6838\u5FC3\u8BCD\u7F00\u5951\u5408\u5EA6\u62E9\u4F18\u6362\u88C5\uFF08\u4E0D\u9650 iLvl \u9AD8\u4F4E\uFF0C\u81EA\u52A8\u4FDD\u62A4\u7A7A\u767D\u7B26\u8BED\u5E95\u6750\uFF09" }, "\u26A1 \u4E00\u952E\u6362\u88C5"), /* @__PURE__ */ h("button", { id: "btnIdentifyAll", type: "button", className: "ruin-btn px-2.5 py-1 text-xs" }, "\u51EF\u6069\u4E00\u952E\u5168\u9274\u5B9A"), /* @__PURE__ */ h("button", { id: "btnQuickDepositAll", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-xs font-semibold" }, "\u5168\u90E8\u8F6C\u5165\u6C38\u4E45\u7BB1"))), /* @__PURE__ */ h("div", { id: "stashVaultHeaderPanel", className: "p-2.5 rounded-lg bg-[#110f0d] border border-[#32291f] space-y-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5" }, /* @__PURE__ */ h("div", { id: "vaultTrophySummaryStrip", className: "text-[11px] mono-num text-[#cbb894]" }, "\u5B9D\u5E93\u6E05\u70B9\u4E2D\u2026"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnAutoLockValuables", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e8cf8c]", title: "\u4E00\u952E\u4E3A\u5305\u5185\u4E0E\u5927\u7BB1\u5B50\u4E2D\u6240\u6709\u6697\u91D1\u3001\u804C\u4E1A\u7EFF\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u53CA\u624B\u5DE5\u6A59\u88C5\u5F00\u542F\u{1F512}\u5723\u7269\u4FDD\u62A4\u9501" }, "\u{1F512} \u4E00\u952E\u9501\u6697\u91D1/\u7EFF/\u7B26\u8BED"), /* @__PURE__ */ h("button", { id: "btnToggleVaultViewMode", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u5728\u300C\u8BCD\u7F00\u8BE6\u5217\u5361\uFF08\u76F4\u63A5\u9884\u89C8\u6838\u5FC3\u8BCD\u7F00\uFF09\u300D\u4E0E\u300C\u6218\u5229\u54C1\u535A\u7269\u67B6\uFF08\u5927\u56FE\u6807\u7F51\u683C\u9274\u8D4F\uFF09\u300D\u4E4B\u95F4\u5207\u6362" }, "\u25A6 \u5207\u4E3A\u535A\u7269\u67B6\u5927\u56FE\u6807"))), /* @__PURE__ */ h("div", { id: "stashVaultTabsBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" })), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-1.5 pb-1" }, /* @__PURE__ */ h("div", { id: "inventoryFilterBar", className: "flex flex-wrap items-center gap-1 text-[11px] mono-num" }, /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "all", className: "inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold" }, "\u5168\u90E8"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "weapon_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u4E3B\u624B\u6B66\u5668\uFF08\u5251/\u9524/\u5F13\u5F29/\u6CD5\u7403/\u56FE\u817E\u6756/\u5203\u722A\uFF09" }, "\u4E3B\u624B\u6B66\u5668"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "offhand_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u4EC5\u663E\u793A\u526F\u624B\u88C5\u5907\uFF08\u76FE\u724C/\u730E\u9E70\u7BAD\u888B/\u9AB8\u9AA8\u9B42\u5323/\u661F\u76D8\u4EEA\uFF09" }, "\u526F\u624B(\u76FE/\u7BAD\u888B/\u9B42\u5323)"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "armor_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u5934\u76D4/\u5934\u73AF/\u80F8\u7532/\u8170\u5E26/\u624B\u5957/\u6218\u9774" }, "\u9632\u5177"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "jewelry_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u9879\u94FE\u4E0E\u5DE6\u53F3\u6212\u6307" }, "\u9996\u9970"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "merc_grp", className: "inv-flt-btn ruin-btn px-2 py-0.5", title: "\u968F\u4ECE\u4E13\u7528\u4E0E\u5F53\u524D\u5951\u7EA6\u968F\u4ECE\u53EF\u7A7F\u6234\u7684\u6B66\u5668/\u5934\u76D4/\u80F8\u7532" }, "\u968F\u4ECE\u88C5"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "socket_base", className: "inv-flt-btn ruin-btn px-2 py-0.5" }, "\u6709\u5B54\u5E95\u6750"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "high_tier", className: "inv-flt-btn ruin-btn px-2 py-0.5 text-[#d6be8a]" }, "\u6697\u91D1/\u7EFF/\u7B26\u8BED"), /* @__PURE__ */ h("button", { type: "button", "data-inv-filter": "duplicates", className: "inv-flt-btn ruin-btn px-2 py-0.5 text-amber-200", title: "\u4EC5\u663E\u793A\u5F53\u524D\u5BB9\u5668\u5185\u62E5\u6709 \u22652 \u4EF6\u540C\u6B3E\u7684\u6697\u91D1\u6216\u5957\u88C5\u88C5\u5907\uFF0C\u81EA\u52A8\u6807\u6CE8 \u2605\u540C\u6B3E\u6700\u4F73 \u4E0E \u540C\u6B3E\u6B21\u7EA7" }, "\u267B \u91CD\u590D\u6536\u85CF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnDedupeInferiorRelics", type: "button", className: "px-2 py-0.5 rounded border border-amber-700/70 bg-amber-950/75 hover:bg-amber-900/80 text-[11px] text-amber-200 font-semibold transition", title: "\u81EA\u52A8\u4E3A\u6BCF\u7EC4\u91CD\u590D\u6697\u91D1/\u7EFF\u88C5\u4E2D\u8BC4\u5206\u6700\u9AD8\u7684\u7B2C 1 \u540D\u5F00\u542F \u{1F512}\u5723\u7269\u9501\uFF0C\u5E76\u4E00\u952E\u62C6\u89E3\u5176\u4F59\u672A\u4E0A\u9501\u3001\u672A\u9576\u5D4C\u3001\u672A\u878D\u5408\u7684\u540C\u6B3E\u6B21\u7EA7\u91CD\u590D\u4EF6\uFF08\u22652LP\u91CD\u590D\u6697\u91D1\u989D\u5916\u8FD4\u8FD8\u6C38\u6052\u4F59\u70EC\uFF09" }, "\u267B \u4E00\u952E\u53BB\u91CD\u6B21\u7EA7"), /* @__PURE__ */ h("button", { id: "btnBulkSalvageUnlocked", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]", title: "\u4E00\u952E\u5206\u89E3\u5F53\u524D\u5217\u8868\u5185\u672A\u4E0A\u9501(\u{1F512})\u7684\u666E\u901A\u4EAE\u91D1/\u84DD\u88C5/\u65E0\u5B54\u767D\u677F\uFF08\u81EA\u52A8\u8DF3\u8FC7\u{1F512}\u5DF2\u9501\u3001\u6697\u91D1\u3001\u7EFF\u88C5\u3001\u624B\u5DE5\u6A59\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u3001\u4FDD\u9669\u5323\u4E0E\u22652\u5B54\u4F18\u8D28\u5E95\u6750\uFF09" }, "\u4E00\u952E\u5206\u89E3\u672A\u9501\u9EC4\u84DD\u767D"), /* @__PURE__ */ h("button", { id: "btnOpenClearStashModal", type: "button", className: "px-2 py-0.5 rounded border border-red-800/70 bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-200 transition", title: "\u6253\u5F00\u4E8C\u6B21\u786E\u8BA4\u5F39\u7A97\uFF0C\u4E00\u952E\u6E05\u7A7A\u6C38\u4E45\u516C\u5171\u4ED3\u5E93\u4E2D\u7684\u5168\u90E8\u95F2\u7F6E\u88C5\u5907\uFF08\u9ED8\u8BA4\u4FDD\u7559\u{1F512}\u4E0A\u9501\u88C5\u5907\u5E76\u81EA\u52A8\u6298\u7B97\u91D1\u5E01/\u7C89\u5C18/\u788E\u5757\uFF09" }, "\u{1F5D1} \u4E00\u952E\u6E05\u7A7A\u4ED3\u5E93"))), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5 pb-1" }, /* @__PURE__ */ h("input", { id: "inpInventorySearch", type: "text", placeholder: "\u{1F50D} \u641C\u88C5\u5907\u540D / \u8BCD\u7F00(FCR/IAS/\u5168\u6297/\u7A7F\u523A) / 4\u5B54 / \u65E0\u5F62 / LP...", className: "flex-1 min-w-[165px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" }), /* @__PURE__ */ h("button", { id: "btnClearInvSearch", type: "button", className: "ruin-btn px-2 py-1 text-[11px] text-stone-400", title: "\u6E05\u7A7A\u641C\u7D22\u8BCD\u4E0E\u8BCD\u7F00\u9AD8\u4EAE" }, "\u6E05\u7A7A"), /* @__PURE__ */ h("select", { id: "selInventorySortMode", className: "px-2 py-1 rounded bg-[#14110e] border border-[#4a3c2a] text-[11px] text-[#ead7b7] focus:outline-none focus:border-[#c99e52]", title: "\u9009\u62E9\u80CC\u5305\u4E0E\u516C\u5171\u5927\u7BB1\u5B50\u7684\u667A\u80FD\u6574\u7406\u89C4\u5219" }, /* @__PURE__ */ h("option", { value: "slot_category" }, "\u90E8\u4F4D\u5206\u7C7B\u805A\u5408 (\u6B66\u2192\u76FE\u2192\u9632\u2192\u9970)"), /* @__PURE__ */ h("option", { value: "tier_lp" }, "\u54C1\u8D28\u4E0E\u2605LP\u6F5C\u80FD\u4F18\u5148"), /* @__PURE__ */ h("option", { value: "build_fit" }, "\u5F53\u524D\u6D41\u6D3E\u5951\u5408\u5EA6\u4F18\u5148"), /* @__PURE__ */ h("option", { value: "base_sockets" }, "\u7B26\u8BED\u5E95\u6750 & \u5B54\u6570\u4F18\u5148"), /* @__PURE__ */ h("option", { value: "ilvl_desc" }, "\u7269\u54C1\u7B49\u7EA7 (iLvl) \u964D\u5E8F")), /* @__PURE__ */ h("button", { id: "btnSortInventory", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6309\u5F53\u524D\u9009\u5B9A\u7684\u667A\u80FD\u6392\u5E8F\u6A21\u5F0F\u7ACB\u5373\u6574\u7406\u5F53\u524D\u5BB9\u5668\u5E76\u6301\u4E45\u5316\u987A\u5E8F" }, "\u21C5 \u7ACB\u5373\u6574\u7406"), /* @__PURE__ */ h("button", { id: "btnToggleInvGroupHeaders", type: "button", className: "ruin-btn px-2 py-1 text-[11px] mono-num text-amber-200", title: "\u5728\u5217\u8868/\u535A\u7269\u67B6\u4E2D\u663E\u793A\u6216\u9690\u85CF\u300C\u4E3B\u624B\u5175\u5203 / \u526F\u624B\u62A4\u5177 / \u9632\u5177 / \u9996\u9970\u300D\u5206\u533A\u6807\u9898\u680F" }, "\u25A4 \u5206\u533A:\u5F00"), /* @__PURE__ */ h("label", { className: "flex items-center gap-1 text-[11px] text-[#cbb894] cursor-pointer px-1.5 py-0.5 rounded bg-[#14110d] border border-[#30271d]", title: "\u5F00\u542F\u540E\u6BCF\u6B21\u56DE\u57CE\u64A4\u79BB\u6216\u4E00\u952E\u8F6C\u5165\u6C38\u4E45\u5927\u7BB1\u5B50\u65F6\uFF0C\u81EA\u52A8\u6309\u6240\u9009\u6574\u7406\u6A21\u5F0F\u5F52\u7C7B\u6392\u5E8F\u5927\u7BB1\u5B50" }, /* @__PURE__ */ h("input", { id: "chkAutoSortOnDeposit", type: "checkbox", defaultChecked: true, className: "rounded bg-stone-900 border-stone-600" }), /* @__PURE__ */ h("span", null, "\u5165\u5E93\u81EA\u52A8\u7406"))), /* @__PURE__ */ h("div", { id: "vaultAffixHighlightBar", className: "p-1.5 mb-1.5 rounded bg-[#110e0c] border border-[#2d241c] flex flex-wrap items-center justify-between gap-1 text-[11px] mono-num" }), /* @__PURE__ */ h("div", { id: "inventoryItemsGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1" })), /* @__PURE__ */ h("div", { className: "d2-card rounded-xl p-3.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" }, /* @__PURE__ */ h("h3", { className: "gothic-title text-sm font-bold text-amber-200" }, "\u65E0\u9650\u5806\u53E0\u7B26\u6587\u62BD\u5C49 & 60\u69FD\u53D8\u91CF\u5B9D\u73E0\u6536\u7EB3\u5323\uFF08\u5730\u72F1\u540E\u671F\u6389\u843D \xB7 \u96F6\u80CC\u5305\u5360\u7528\uFF09"), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnBulkCombineRunes", type: "button", className: "ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold", title: "\u81EA\u52A8\u4E3A 1#~28# \u6BCF\u79CD\u7B26\u6587\u4FDD\u7559 2 \u679A\u5E38\u7528\u7B26\u6587\u4E4B\u8BED\u5E95\u6750\u4F59\u91CF\uFF08\u9632 7#/8#/10#/15# \u65AD\u7CAE\uFF09\uFF0C\u5C06\u8D85\u51FA\u4F59\u91CF\u7684\u4F4E\u4E2D\u53F7\u7B26\u6587\u4E00\u952E\u5411\u4E0A\u6279\u91CF\u5408\u6210\u9AD8\u9636\u7B26\u6587\uFF01" }, "\u26A1 \u4FDD\u75592\u679A\u4E00\u952E\u5408\u9636"), /* @__PURE__ */ h("button", { id: "btnCarveRandomJewel", type: "button", className: "ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold", title: "\u6D88\u8017 15 \u5965\u672F\u7C89\u5C18\u96D5\u7422 1 \u9897\u5B9D\u73E0\uFF08\u968F\u89D2\u8272\u96BE\u5EA6\u4E0E\u7B49\u7EA7\u89E3\u9501\u9636\u68AF\uFF1A\u666E\u901A\u51FA 2~3\u8BCD\u7F00\u8FC7\u6E21\u9EC4\u73E0\uFF1B\u5669\u68A6 Lv.36+ \u89E3\u9501 12% \u5F69\u8679\u523B\u9762/40-15\u6697\u91D1\u73E0\uFF1B\u5730\u72F1 Lv.75+ \u989D\u5916\u5F00\u653E 1.2% \u60CA\u559C\u2605\u57FA\u77F3\u73E0\uFF09" }, "\u2756 15\u7C89\u5C18\u96D5\u7422\u5B9D\u73E0"), /* @__PURE__ */ h("button", { id: "btnCarveKeystoneJewel", type: "button", className: "px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition", title: "Lv.60+ \u7EC8\u5C40\u5B9A\u5411\u51DD\u7EC3\uFF08\u6D88\u8017 45 \u5965\u672F\u7C89\u5C18 + 1 \u4E16\u754C\u4E4B\u77F3\u788E\u7247\uFF09\uFF1A100% \u5FC5\u51FA\u3010\u2605\u57FA\u77F3\u673A\u5236\u795E\u73E0\u3011\u6216\u3010\u56DB\u7CFB 5/5 \u5F69\u8679\u523B\u9762\u7279\u6548\u73E0\u3011\uFF01" }, "\u2605 45\u5C18+1\u4E16\u754C\u77F3\u51DD\u7EC3\u57FA\u77F3\u73E0"))), /* @__PURE__ */ h("div", { id: "jewelDrawerStrip", className: "space-y-2 mb-2.5" }), /* @__PURE__ */ h("div", { id: "currencyDrawerGrid", className: "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2" }))))));
   }
 
   // src/ui-shell/components/WorkshopCubeView.tsx
@@ -49089,24 +49286,48 @@ html[data-ui-font-scale=standard] {
         }).join("")}
       </div>
 
-      <!-- 3. \u4E00\u952E\u591A\u6863\u4F4D\u8499\u7279\u5361\u6D1B\u5E76\u884C\u63A8\u6F14\u89E6\u53D1\u5668 -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <button type="button" id="btnRunParallel2h" class="py-2 px-3 rounded-lg font-bold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-400/70 text-indigo-50 transition">
-          \u5E76\u884C\u63A8\u6F14 2 \u5C0F\u65F6
-        </button>
-        <button type="button" id="btnRunParallel8h" class="py-2 px-3 rounded-lg font-bold bg-amber-900/90 hover:bg-amber-800 border border-amber-400/70 text-amber-50 transition">
-          \u7761\u7720\u63A8\u6F14 8 \u5C0F\u65F6
-        </button>
-        <button type="button" id="btnRunHcBailoutTest" class="py-2 px-3 rounded-lg font-bold bg-rose-950 hover:bg-rose-900 border border-rose-500/70 text-rose-100 transition" title="\u6A21\u62DF\u4E13\u5BB6\u7EA7\u89D2\u8272\u8D8A\u7EA7\u9A7B\u5B88\u5C3C\u62C9\u585E\u514B\u5C38\u7206\u795E\u6BBF\uFF0C\u9A8C\u8BC1 HC \u79BB\u7EBF\u96F6\u51A4\u6B7B\u81EA\u52A8\u634F\u56DE\u57CE\u5377\u8F74\u4FDD\u62A4">
-          12h \u8D8A\u7EA7\u538B\u6D4B (\u9A8C\u8BC1HC\u7194\u65AD)
-        </button>
+      <!-- 2.5 \u771F\u5B9E\u79BB\u7EBF\u6302\u673A\u53EF\u9886\u53D6\u65F6\u957F\u8D26\u672C\uFF08\u4E25\u683C\u6309\u771F\u5B9E\u79BB\u7EBF\u6D41\u901D\u65F6\u95F4\u6838\u9500\uFF0C\u675C\u7EDD\u91CD\u590D\u5237\u5956\uFF09 -->
+      ${(() => {
+          const unclaimedSec = typeof ChronicleRuntime.getUnclaimedOfflineSeconds === "function" ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
+          const fmtUnclaimed = unclaimedSec >= 3600 ? `${Math.floor(unclaimedSec / 3600)}\u5C0F\u65F6${Math.floor(unclaimedSec % 3600 / 60)}\u5206${unclaimedSec % 60}\u79D2` : unclaimedSec >= 60 ? `${Math.floor(unclaimedSec / 60)}\u5206${unclaimedSec % 60}\u79D2` : `${unclaimedSec}\u79D2`;
+          return `
+          <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
+            <div>
+              <span class="font-bold text-emerald-200">\u23F3 \u5F85\u7ED3\u7B97\u771F\u5B9E\u79BB\u7EBF\u6302\u673A\u65F6\u957F\uFF1A</span>
+              <strong class="text-amber-300">${fmtUnclaimed}</strong>
+              <span class="text-[11px] text-stone-400 ml-1.5">\uFF08\u5173\u95ED\u9875\u9762\u6216\u5207\u540E\u53F0\u81EA\u52A8\u7D2F\u8BA1\uFF0C\u5355\u6B21\u6700\u9AD8\u7D2F\u8BA1 ${getGrailBonuses().maxOfflineHrs || 12}h\uFF09</span>
+            </div>
+            <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 ? "disabled" : ""} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
+              \u{1F381} \u9886\u53D6\u771F\u5B9E\u79BB\u7EBF\u6536\u76CA
+            </button>
+          </div>
+        `;
+        })()}
+
+      <!-- 3. \u7EAF\u6C99\u76D2\u65E0\u635F\u6536\u76CA\u9884\u6F14\u4E0E\u4E13\u5BB6\u7194\u65AD\u538B\u6D4B\uFF08\u53EA\u8BFB\u6D4B\u7B97 \xB7 \u4E0D\u5199\u5165\u6B63\u5F0F\u5B58\u6863\uFF09 -->
+      <div class="space-y-1.5">
+        <div class="text-[11px] text-stone-400">\u{1F9EA} \u6C99\u76D2\u65E0\u635F\u63A8\u6F14\uFF08\u4EC5\u9884\u4F30\u5F53\u524D\u914D\u88C5\u6548\u7387\u3001\u6536\u76CA\u671F\u671B\u4E0E\u4E13\u5BB6 HC \u7194\u65AD\u56DE\u57CE\u9608\u503C\uFF0C\u4E0D\u5199\u5165\u6B63\u5F0F\u5B58\u6863\uFF09\uFF1A</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" id="btnRunParallel2h" class="py-2 px-3 rounded-lg font-bold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-400/70 text-indigo-50 transition">
+            \u{1F9EA} \u6C99\u76D2\u9884\u6F14 2 \u5C0F\u65F6
+          </button>
+          <button type="button" id="btnRunParallel8h" class="py-2 px-3 rounded-lg font-bold bg-amber-900/90 hover:bg-amber-800 border border-amber-400/70 text-amber-50 transition">
+            \u{1F9EA} \u6C99\u76D2\u9884\u6F14 8 \u5C0F\u65F6
+          </button>
+          <button type="button" id="btnRunHcBailoutTest" class="py-2 px-3 rounded-lg font-bold bg-rose-950 hover:bg-rose-900 border border-rose-500/70 text-rose-100 transition" title="\u7EAF\u6C99\u76D2\u6A21\u62DF\u4E13\u5BB6\u7EA7\u89D2\u8272\u8D8A\u7EA7\u9A7B\u5B88\u5C3C\u62C9\u585E\u514B\u5C38\u7206\u795E\u6BBF\uFF0C\u9A8C\u8BC1 HC \u79BB\u7EBF\u81EA\u52A8\u634F\u56DE\u57CE\u5377\u8F74\u4FDD\u62A4\uFF08\u4E0D\u6C61\u67D3\u6B63\u5F0F\u5B58\u6863\uFF09">
+            \u{1F9EA} 12h \u8D8A\u7EA7\u538B\u6D4B (\u6C99\u76D2)
+          </button>
+        </div>
       </div>
 
-      <!-- 4. \u6700\u65B0\u4E00\u6B21\u7ED3\u7B97\u56DE\u6267 -->
-      ${this.lastReportHtml || '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">\u4E0A\u65B9\u53EF\u8C03\u6574\u5404\u89D2\u8272\u9A7B\u5B88\u5730\u56FE\uFF0C\u70B9\u51FB\u4EFB\u610F\u6309\u94AE\u7ACB\u5373\u6267\u884C\u591A\u5B58\u6863\u69FD\u5E76\u884C\u8499\u7279\u5361\u6D1B\u7ED3\u7B97</div>'}
+      <!-- 4. \u6700\u65B0\u4E00\u6B21\u7ED3\u7B97/\u9884\u6F14\u56DE\u6267 -->
+      ${this.lastReportHtml || '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">\u771F\u5B9E\u79BB\u7EBF\u6536\u76CA\u8BF7\u70B9\u51FB\u4E0A\u65B9\u300C\u{1F381} \u9886\u53D6\u771F\u5B9E\u79BB\u7EBF\u6536\u76CA\u300D\uFF1B\u4E0B\u65B9\u4E09\u679A\u6C99\u76D2\u6309\u94AE\u53EF\u968F\u65F6\u65E0\u635F\u6D4B\u7B97\u6784\u7B51\u6302\u673A\u671F\u671B</div>'}
     `;
       },
-      openOfflineDispatchModal(initialHours = 2) {
+      openOfflineDispatchModal(initialHours = 0) {
+        if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized && typeof ChronicleRuntime.accrueOfflineSecondsFromClockGap === "function") {
+          ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+        }
         if (initialHours > 0) {
           this.executeParallelMonteCarlo(initialHours * 3600, false, false);
         } else {
@@ -49134,7 +49355,10 @@ html[data-ui-font-scale=standard] {
           }
         });
         modalBody.addEventListener("click", (e) => {
-          if (e.target.closest("#btnRunParallel2h")) {
+          if (e.target.closest("#btnClaimRealOffline")) {
+            this.claimRealOfflineRewards();
+            this.renderOfflineModalContent();
+          } else if (e.target.closest("#btnRunParallel2h")) {
             this.executeParallelMonteCarlo(2 * 3600, false, false);
           } else if (e.target.closest("#btnRunParallel8h")) {
             this.executeParallelMonteCarlo(8 * 3600, false, false);
@@ -49142,11 +49366,10 @@ html[data-ui-font-scale=standard] {
             this.executeParallelMonteCarlo(12 * 3600, false, true);
           }
         });
-        let hiddenAtMs = null;
         document.addEventListener("visibilitychange", () => {
           if (document.hidden) {
-            hiddenAtMs = Date.now();
             if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
+              ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
               ChronicleRuntime.flushToIdb(true);
             }
           } else {
@@ -49154,13 +49377,12 @@ html[data-ui-font-scale=standard] {
               RealSoundFx.ctx.resume().catch(() => {
               });
             }
-            if (hiddenAtMs !== null) {
-              const awaySec = Math.round((Date.now() - hiddenAtMs) / 1e3);
-              hiddenAtMs = null;
-              this.lastPulseMs = performance.now();
-              if (!Game.paused && awaySec >= 5) {
+            this.lastPulseMs = performance.now();
+            if (!Game.paused && typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
+              ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+              if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
                 this.catchUpCount += 1;
-                this.executeParallelMonteCarlo(awaySec, true, false);
+                this.claimRealOfflineRewards();
               }
             }
           }
@@ -50644,7 +50866,7 @@ html[data-ui-font-scale=standard] {
     const actions = [];
     actions.push(`<button type="button" data-act="toggle_item_lock" class="insp-act-btn px-2.5 py-1.5 rounded text-xs font-semibold border ${item.locked ? "bg-[#2b2212] border-[#cbb474] text-[#f3dc99]" : "bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300"}" title="\u5F00\u542F\u540E\u514D\u75AB\u5355\u4EF6\u5206\u89E3\u3001\u6279\u91CF\u5206\u89E3\u3001\u74E6\u5C14\u8150\u5316\u7816\u5316\u3001LP\u796D\u54C1\u541E\u566C\u4E0E\u94C1\u9B54\u732E\u796D">${item.locked ? "\u{1F512} \u5DF2\u9501\u4FDD\u62A4 (\u70B9\u51FB\u89E3\u9501)" : "\u{1F513} \u9501\u5B9A\u4FDD\u62A4"}</button>`);
     if (!item.identified) {
-      const free = getGrailBonuses().freeId;
+      const free = getGrailBonuses2().freeId;
       actions.push(`<button type="button" data-act="identify" class="insp-act-btn px-3 py-1.5 rounded text-xs font-bold bg-indigo-900 hover:bg-indigo-800 text-indigo-100">${free ? "\u8FA8\u8BC6\u9274\u5B9A (\u5723\u676F\u7279\u6743\u514D\u8D39)" : "\u6D88\u8017\u8FA8\u8BC6\u5377\u8F74\u9274\u5B9A"}</button>`);
     } else {
       if (loc !== "equipped") {
@@ -51143,7 +51365,7 @@ html[data-ui-font-scale=standard] {
     }).join("");
   }
   function renderGrailView() {
-    const b = getGrailBonuses();
+    const b = getGrailBonuses2();
     const navPctEl = document.getElementById("navGrailPctBadge");
     if (navPctEl) navPctEl.textContent = `${b.completionPct}%`;
     if (Game.activeTab !== "grail") return;

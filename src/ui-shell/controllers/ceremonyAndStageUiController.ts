@@ -1941,25 +1941,51 @@ export function attachStageAndChronicleUiExtensions(): void {
         }).join('')}
       </div>
 
-      <!-- 3. 一键多档位蒙特卡洛并行推演触发器 -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <button type="button" id="btnRunParallel2h" class="py-2 px-3 rounded-lg font-bold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-400/70 text-indigo-50 transition">
-          并行推演 2 小时
-        </button>
-        <button type="button" id="btnRunParallel8h" class="py-2 px-3 rounded-lg font-bold bg-amber-900/90 hover:bg-amber-800 border border-amber-400/70 text-amber-50 transition">
-          睡眠推演 8 小时
-        </button>
-        <button type="button" id="btnRunHcBailoutTest" class="py-2 px-3 rounded-lg font-bold bg-rose-950 hover:bg-rose-900 border border-rose-500/70 text-rose-100 transition" title="模拟专家级角色越级驻守尼拉塞克尸爆神殿，验证 HC 离线零冤死自动捏回城卷轴保护">
-          12h 越级压测 (验证HC熔断)
-        </button>
+      <!-- 2.5 真实离线挂机可领取时长账本（严格按真实离线流逝时间核销，杜绝重复刷奖） -->
+      ${(() => {
+        const unclaimedSec = typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
+        const fmtUnclaimed = unclaimedSec >= 3600
+          ? `${Math.floor(unclaimedSec / 3600)}小时${Math.floor((unclaimedSec % 3600) / 60)}分${unclaimedSec % 60}秒`
+          : (unclaimedSec >= 60 ? `${Math.floor(unclaimedSec / 60)}分${unclaimedSec % 60}秒` : `${unclaimedSec}秒`);
+        return `
+          <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
+            <div>
+              <span class="font-bold text-emerald-200">⏳ 待结算真实离线挂机时长：</span>
+              <strong class="text-amber-300">${fmtUnclaimed}</strong>
+              <span class="text-[11px] text-stone-400 ml-1.5">（关闭页面或切后台自动累计，单次最高累计 ${getGrailBonuses().maxOfflineHrs || 12}h）</span>
+            </div>
+            <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
+              🎁 领取真实离线收益
+            </button>
+          </div>
+        `;
+      })()}
+
+      <!-- 3. 纯沙盒无损收益预演与专家熔断压测（只读测算 · 不写入正式存档） -->
+      <div class="space-y-1.5">
+        <div class="text-[11px] text-stone-400">🧪 沙盒无损推演（仅预估当前配装效率、收益期望与专家 HC 熔断回城阈值，不写入正式存档）：</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" id="btnRunParallel2h" class="py-2 px-3 rounded-lg font-bold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-400/70 text-indigo-50 transition">
+            🧪 沙盒预演 2 小时
+          </button>
+          <button type="button" id="btnRunParallel8h" class="py-2 px-3 rounded-lg font-bold bg-amber-900/90 hover:bg-amber-800 border border-amber-400/70 text-amber-50 transition">
+            🧪 沙盒预演 8 小时
+          </button>
+          <button type="button" id="btnRunHcBailoutTest" class="py-2 px-3 rounded-lg font-bold bg-rose-950 hover:bg-rose-900 border border-rose-500/70 text-rose-100 transition" title="纯沙盒模拟专家级角色越级驻守尼拉塞克尸爆神殿，验证 HC 离线自动捏回城卷轴保护（不污染正式存档）">
+            🧪 12h 越级压测 (沙盒)
+          </button>
+        </div>
       </div>
 
-      <!-- 4. 最新一次结算回执 -->
-      ${this.lastReportHtml || '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">上方可调整各角色驻守地图，点击任意按钮立即执行多存档槽并行蒙特卡洛结算</div>'}
+      <!-- 4. 最新一次结算/预演回执 -->
+      ${this.lastReportHtml || '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">真实离线收益请点击上方「🎁 领取真实离线收益」；下方三枚沙盒按钮可随时无损测算构筑挂机期望</div>'}
     `;
   },
 
-  openOfflineDispatchModal(initialHours = 2) {
+  openOfflineDispatchModal(initialHours = 0) {
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && typeof ChronicleRuntime.accrueOfflineSecondsFromClockGap === 'function') {
+      ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+    }
     if (initialHours > 0) {
       this.executeParallelMonteCarlo(initialHours * 3600, false, false);
     } else {
@@ -1989,7 +2015,10 @@ export function attachStageAndChronicleUiExtensions(): void {
     });
 
     modalBody.addEventListener('click', e => {
-      if ((e.target as HTMLElement).closest('#btnRunParallel2h')) {
+      if ((e.target as HTMLElement).closest('#btnClaimRealOffline')) {
+        this.claimRealOfflineRewards();
+        this.renderOfflineModalContent();
+      } else if ((e.target as HTMLElement).closest('#btnRunParallel2h')) {
         this.executeParallelMonteCarlo(2 * 3600, false, false);
       } else if ((e.target as HTMLElement).closest('#btnRunParallel8h')) {
         this.executeParallelMonteCarlo(8 * 3600, false, false);
@@ -1998,25 +2027,23 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     });
 
-    // 监听浏览器/移动端 WebView 前后台切换与锁屏：切后台立即原子落盘防杀进程丢档，回前台自动恢复音频并追算离线挂机收益
-    let hiddenAtMs = null;
+    // 监听浏览器/移动端 WebView 前后台切换与锁屏：切后台立即原子落盘防杀进程丢档，回前台通过统一离线账本单次核销离线收益
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        hiddenAtMs = Date.now();
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
           ChronicleRuntime.flushToIdb(true);
         }
       } else {
         if (typeof SoundFx !== 'undefined' && SoundFx.enabled && SoundFx.ctx && SoundFx.ctx.state === 'suspended') {
           SoundFx.ctx.resume().catch(() => {});
         }
-        if (hiddenAtMs !== null) {
-          const awaySec = Math.round((Date.now() - hiddenAtMs) / 1000);
-          hiddenAtMs = null;
-          this.lastPulseMs = performance.now();
-          if (!Game.paused && awaySec >= 5) {
+        this.lastPulseMs = performance.now();
+        if (!Game.paused && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+          if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
             this.catchUpCount += 1;
-            this.executeParallelMonteCarlo(awaySec, true, false);
+            this.claimRealOfflineRewards();
           }
         }
       }

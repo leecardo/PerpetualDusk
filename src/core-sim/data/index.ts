@@ -13,7 +13,7 @@ import affixesJson from './affixes.json';
 import masteriesJson from './masteries.json';
 import mercenariesJson from './mercenaries.json';
 import monstersJson from './monsters.json';
-import { randInt, uid } from '../formulas/animBreakpoints';
+import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
 
 export const BASES: Record<string, any> = basesJson.BASES;
 export const CLAW_BASE_IDS: string[] = basesJson.CLAW_BASE_IDS;
@@ -319,7 +319,7 @@ export function rollWeightedRuneFromPool(pool) {
 
 export function rollProceduralRareJewel(affixCount = null) {
   const cnt = affixCount || (Math.random() < 0.48 ? 4 : 3);
-  const shuffled = [...RARE_JEWEL_AFFIX_POOL].sort(() => Math.random() - 0.5).slice(0, cnt);
+  const shuffled = shuffleArrayUniform(RARE_JEWEL_AFFIX_POOL).slice(0, cnt);
   let ratioSum = 0;
   const mods = [];
   const shortTags = [];

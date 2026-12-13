@@ -2,6 +2,40 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v86 — 离线结算与掉落随机性七项三方审计修复、防黑脸平滑与星盘对齐及八职业全技能深度审计修复
+
+1. **彻底隔离「离线沙盒推演/压测」与「真实离线收益核销」，封堵无限刷奖与压测污染存档漏洞（`offlineMonteCarlo.ts` / `chronicleKernel.ts` / `ceremonyAndStageUiController.ts`）**
+   * 在 `ChronicleRuntime` 引入单调累积的 `unclaimedOfflineSeconds` 真实离线时长账本（基于读档 `savedAt` 间隔与切后台/锁屏心跳间隙单调累计，单次封顶 `12h`，且存放于外层 `bundle` 保持双缓冲 CRC32 100% 前向/后向兼容）。
+   * 「🧪 沙盒预演 2 小时 / 8 小时 / 12h 越级压测」及顶栏入口统一运行在纯只读 `dryRun` 沙盒模式（**零金币/粉尘/符文/装备/经验/HC 回城节点写入**）；仅新增的「🎁 领取真实离线收益」与真实后台切回追帧通过 `consumeUnclaimedOfflineSeconds` **单次原子核销**未结算时长，杜绝反复点击刷宝与 `visibilitychange` + 螺旋熔断双重发奖。
+
+2. **重构离线掉落聚合为分段不变的精确二项分布采样 `sampleBinomialCount`，终结 300 桶截断失真（`animBreakpoints.ts` / `offlineMonteCarlo.ts`）**
+   * 移除将波次压缩进 `<= 300` 桶后把「至少发生一次的概率 `1 - (1 - p)^scale`」当成「只掉 1 件」的失真公式，同时移除单次领取硬锁 `6` 件暗金/绿装的人为截断与波次向下取整偏差，改为 `stochasticRound(exactWaves)` 无偏随机取整 + 严格分段不变的精确二项分布采样 `sampleBinomialCount(waves, p)`，使 **一次领取 12 小时** 与 **分 12 次 × 1 小时 / 144 次 × 5 分钟** 的期望收益分布完全一致。
+
+3. **补齐离线符文池、暗金/绿装池、世界石与红门钥匙的当前难度硬上限与驻留地图等级约束（`offlineMonteCarlo.ts`）**
+   * 离线结算不再仅看角色等级 `sl.level`，而是同时遵守当前难度硬上限（普通最高 `12#`、噩梦最高 `21#`、地狱最高 `33#`，普通难度禁出世界石碎片、终局宝珠与红门三钥）与角色实际驻留地图怪物等级 `effZoneMlvl` + 允许底材 `qlvl <= effZoneMlvl + 6`，彻底杜绝 `Lv.85` 角色挂普通难度离线产出 `30# 贝` 或越级精英底材暗金。
+
+4. **全工程替换有偏 `.sort(() => Math.random() - 0.5)` 为无偏 Fisher–Yates 均匀洗牌 `shuffleArrayUniform`（`animBreakpoints.ts` / `data/index.ts` / `itemFactory.ts` / `craftingAndCube.ts`）**
+   * 将亮金宝珠词缀抽取、亮金装备词缀抽取、橙装前缀/后缀池与 FP 工艺重铸共 **5** 处有偏排序洗牌全部替换为标准 Fisher–Yates `shuffleArrayUniform`，使 14 选 4 亮金宝珠各词缀命中率回归严格均匀的 `~28.57%`（消除原先首尾词缀 `41.2%` vs `22.4%` 的位置偏置）。
+
+5. **收口同部位桶暗金/套装越级绕过底材等级池的漏洞（`combatTickEngine.ts`）**
+   * 在线掉落按部位桶筛选暗金与套装候选时强制校验 `allowedBaseSet.has(u.baseId)` / `allowedBaseSet.has(si.baseId)`，杜绝 `Lv.54` 首领（`maxQlvlHere = 60`）跨阶越级产出 `oaken_wand(70)` 娜吉的解谜秘杖、`demonhead_merc(78)` 吉永之脸或 `myrmidon_greaves(78)` 蚀肉骑士。
+
+6. **升级确定性多随机种子掉落回归基准、补齐均值守恒防黑脸平滑并对齐星盘「高塔符文共鸣」倍率（`combatTickEngine.ts` / `test_headless_core_sim.mjs`）**
+   * 修复回归测试在设种子前混入未设种圣杯状态且仅用 ~18 件小样本断言分布比例导致的偶发抖动：现隔离前置圣杯状态并采用多独立确定性种子聚合大样本统计检验 + 确定性防连发/底材门禁断言。
+   * 在 `LootEntropyRuntime` 增加均值守恒的暗金空窗平滑保护 `uniqueDroughtProgress`（低于 `1.6×` 期望间隔轻微收束 `0.94×` 保全长线均值，超过 `1.6×` 期望间隔平滑抬升概率斩断万杀不出货极端长尾），并将星盘 `at_rune_echo` 在线/离线符文加成由 `* 0.12` 修正为与词缀文案一致的 `* 0.35`（`+35%/级`）。
+
+7. **补齐工坊「15 粉尘雕琢宝珠」与「世界石凝练」难度/等级进度门禁（`itemFactory.ts` / `InventoryVaultView.tsx`）**
+   * 封堵 `Lv.1` 普通难度仅凭 15 粉尘即可按 `9%` 概率无门槛刷出终局基石神珠的捷径：普通难度/`< Lv.36` 仅雕琢 `2~3` 词缀过渡黄珠；噩梦且 `Lv.36+` 解锁 `12%` 暗金彩虹刻面/40-15 宝珠池；仅解锁地狱且 `Lv.75+` 开放 `1.2%` 惊喜基石神珠（`Lv.60+` 定向获取统一走 `45 粉尘 + 1 世界之石碎片` 凝练），并同步更新工坊按钮提示。
+
+8. **八大主修专精（16 流派）全代码深度横向审计与七项跨职业同类隐患修复（`chronicleKernel.ts` / `combatTickEngine.ts` / `statsAndPierce.ts`）**
+   * **切换角色/切图跨职业残留清理**：修复 `scrubTransientCombatAndStageState` 清理旧字段名而漏清 `shadowFadeTicks`、`battleCryBuffTicks`、`holyShieldBuffTicks`、`feralRageTicks`、`heroChillTicks`、`Stage7Runtime.heroAmplifyTicks` 与主随从 `fhrLeft` 导致的跨角色减伤/抗性/诅咒串档漏洞。
+   * **四职业槽位 0 持续力场跨波次断档修复**：圣堂 `神圣信念盾`、苦修 `亚瑞特战吼`、司辰 `时空棱镜/引力护盾` 与德鲁伊路线 B `野性狼熊战躯` 在 Buff 存续期间每 `10` 帧持续向新刷新波次辐射破抗/破甲标记，解决杀完首波后后续十余秒新怪吃不到槽位 0 减抗的断档问题。
+   * **圣堂骑士格挡反震圣光新星兑现**：补齐 `tryMasteryBlockOrParry` 中主修圣堂成功盾牌格挡时的 `8` 帧内置冷却纯魔【圣光新星】反震伤害结算。
+   * **夜帷刺客路线 A「火焰爆震·全塔超载」名实对齐**：簇弹改按 `'fire'` 火抗结算，并同步触发场上全部存活哨卫塔立即发射一轮超载雷射齐射伤害。
+   * **女武神游侠「内视狩猎/雷霆印记」成长修复**：将写死 `+18%` 暴击与偏低减抗修正为与技能文案一致的受暴击率 `+(20 + rk)%`、目标抗性 `-(28 + rk)%`。
+   * **荒古德鲁伊与圣骸死灵护盾向下覆盖修复**：`飓风甲 / 狼熊战躯 / 骨甲` 释放时改为在现有 `absorbShield` 基础上叠加至上限，不再把已有的更高护盾反向改小。
+   * **物理随从偷取生命诅咒字段大小写修复**：将 A1/A2/A5 随从攻击吸血读取的 `lifetapTicks` 统一修正为真实写入字段 `lifeTapTicks`。
+
 ## v85 — 审计续查六项伤害/抗性/格挡一致性修复、Gambit 跨会话喂药锁死修复及夜帷刺客「影散·速度爆发」驱咒/硬直/档位误报修复
 
 1. **修复近战高跑顺劈仅判断后排免疫而漏算后排抗性减伤（`combatTickEngine.ts`）**

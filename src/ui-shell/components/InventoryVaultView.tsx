@@ -216,10 +216,10 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
               <button id="btnBulkCombineRunes" type="button" className="ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold" title="自动为 1#~28# 每种符文保留 2 枚常用符文之语底材余量（防 7#/8#/10#/15# 断粮），将超出余量的低中号符文一键向上批量合成高阶符文！">
                 ⚡ 保留2枚一键合阶
               </button>
-              <button id="btnCarveRandomJewel" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="消耗 15 奥术粉尘雕琢 1 颗宝珠（60%出 3~4词缀随机亮金宝珠，26%出四系彩虹刻面/40-15暗金珠，14%出★基石机制神珠！）">
+              <button id="btnCarveRandomJewel" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="消耗 15 奥术粉尘雕琢 1 颗宝珠（随角色难度与等级解锁阶梯：普通出 2~3词缀过渡黄珠；噩梦 Lv.36+ 解锁 12% 彩虹刻面/40-15暗金珠；地狱 Lv.75+ 额外开放 1.2% 惊喜★基石珠）">
                 ❖ 15粉尘雕琢宝珠
               </button>
-              <button id="btnCarveKeystoneJewel" type="button" className="px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition" title="消耗 45 奥术粉尘 + 1 世界之石碎片定向凝练：100% 必出【★基石机制神珠】或【四系 5/5 彩虹刻面特效珠】！">
+              <button id="btnCarveKeystoneJewel" type="button" className="px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition" title="Lv.60+ 终局定向凝练（消耗 45 奥术粉尘 + 1 世界之石碎片）：100% 必出【★基石机制神珠】或【四系 5/5 彩虹刻面特效珠】！">
                 ★ 45尘+1世界石凝练基石珠
               </button>
             </div>

@@ -190,6 +190,12 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     this.v44CleanRosterMigrated = Boolean(chosen.v44CleanRosterMigrated);
     this.lastCrc32 = chosen.checksumCrc32;
     this.activeBufferTag = chosen.bufferTag === 'A' ? 'B' : 'A';
+    const nowLoadMs = Date.now();
+    const savedAtMs = typeof chosen.savedAt === 'number' && chosen.savedAt > 0 ? chosen.savedAt : nowLoadMs;
+    const coldOfflineSec = (this.slots.length > 0 && nowLoadMs > savedAtMs) ? Math.floor((nowLoadMs - savedAtMs) / 1000) : 0;
+    const prevUnclaimed = typeof chosen.unclaimedOfflineSeconds === 'number' ? Math.max(0, chosen.unclaimedOfflineSeconds) : 0;
+    this.unclaimedOfflineSeconds = Math.min(12 * 3600, prevUnclaimed + (coldOfflineSec >= 5 ? coldOfflineSec : 0));
+    this.lastLiveHeartbeatAtMs = nowLoadMs;
     return true;
   },
 
@@ -722,6 +728,13 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.gravityWardTicks = 0;
       c.inquisitorSealTicks = 0;
       c.arrowRainTicks = 0;
+      c.shadowFadeTicks = 0;
+      c.battleCryBuffTicks = 0;
+      c.holyShieldBuffTicks = 0;
+      c.feralRageTicks = 0;
+      c.heroChillTicks = 0;
+      c._lastHeroFhrTick = -99;
+      c._lastBlockNovaTick = -99;
       c.innerSightTicks = 0;
       c.fadeBuffTicks = 0;
       c.battleCryTicks = 0;
@@ -732,13 +745,18 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.heroActionFramesLeft = 0;
       c.mercActionFramesLeft = 0;
       c.enemies = [];
-      c.heroCurses = {};
-      c.heroDots = {};
-      c.mercCurses = {};
-      c.mercDots = {};
+      c.heroCurses = { amplify: 0, decrepify: 0, lower_resist: 0, blood_mana: 0 };
+      c.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+      c.mercCurses = { amplify: 0, decrepify: 0, lower_resist: 0 };
+      c.mercDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+      if (typeof Stage7Runtime !== 'undefined') Stage7Runtime.heroAmplifyTicks = 0;
       if (c.hero) {
         c.hero.absorbShield = 0;
         c.hero.boneArmor = 0;
+        c.hero.fhrLeft = 0;
+      }
+      if (c.merc) {
+        c.merc.fhrLeft = 0;
       }
     }
     Game.wsSelectedHostUid = null;
@@ -1183,11 +1201,25 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         }
       }
     }
+    this.lastLiveHeartbeatAtMs = Date.now();
     if ((c.timeDilationTicks || 0) > 0) c.timeDilationTicks -= 1;
     if ((c.gravityWardTicks || 0) > 0) c.gravityWardTicks -= 1;
     if ((c.inquisitorSealTicks || 0) > 0) c.inquisitorSealTicks -= 1;
     if ((c.battleCryBuffTicks || 0) > 0) c.battleCryBuffTicks -= 1;
     if ((c.holyShieldBuffTicks || 0) > 0) c.holyShieldBuffTicks -= 1;
+    // v86 修复 #8 跨职业审计：圣堂神圣信念盾、苦修战吼、司辰时空/引力场与狼熊战躯存续期间，每 10 帧持续向新刷新波次辐射破抗/破甲力场（修复杀完首波后后续波次在 Buff 剩余十余秒内无减抗的断档漏洞）
+    if (c.tick % 10 === 0 && aliveEnemies.length > 0) {
+      const hasSustainedFieldShred =
+        (sl.primaryMastery === 'holy_crusader' && (c.holyShieldBuffTicks || 0) > 0) ||
+        (sl.primaryMastery === 'zealot_penitent' && (c.battleCryBuffTicks || 0) > 0) ||
+        (sl.primaryMastery === 'horadric_arcanist' && ((c.timeDilationTicks || 0) > 0 || (c.gravityWardTicks || 0) > 0)) ||
+        (sl.primaryMastery === 'primal_druid' && (c.feralRageTicks || 0) > 0);
+      if (hasSustainedFieldShred) {
+        for (const em of aliveEnemies) {
+          em.lowerResistTicks = Math.max(em.lowerResistTicks || 0, 75);
+        }
+      }
+    }
     if ((c.packStampedeCd || 0) > 0) c.packStampedeCd -= 1;
     if ((c.dualAoeTacticalCd || 0) > 0) c.dualAoeTacticalCd -= 1;
     if ((c.staticFieldCd || 0) > 0) c.staticFieldCd -= 1;
@@ -2018,6 +2050,19 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             const maxHam = sl.secondaryMastery === 'horadric_arcanist' ? 7 : 5;
             this.orbitingHammers = Math.min(maxHam, (this.orbitingHammers || 0) + 1);
           }
+          // 兑现【神圣之盾：格挡自动反震圣光新星】机制（8帧内置防高频刷屏冷却，纯魔抗性结算）
+          const cBlk = Game.combat;
+          if (cBlk && (typeof cBlk._lastBlockNovaTick !== 'number' || cBlk._lastBlockNovaTick > cBlk.tick || (cBlk.tick - cBlk._lastBlockNovaTick) >= 8)) {
+            cBlk._lastBlockNovaTick = cBlk.tick;
+            const pScaleBlk = calcHeroLevelDamageScale(sl.level || liveHeroSt.heroLevel || 85);
+            const overloadBlk = (liveHeroSt.ks_elem_overload || 0) > 0 ? 1.38 : 1.0;
+            const novaRaw = Math.max(24, Math.round((210 + (liveHeroSt.rata_flat_damage || 0) * 0.85) * pScaleBlk * overloadBlk));
+            const mStBlk = getMercAggregatedStats();
+            for (const em of (cBlk.enemies || []).filter((x: any) => x && x.hp > 0).slice(0, 3)) {
+              const mrBlk = calcSkillMitigatedDamage(em, novaRaw, liveHeroSt, mStBlk, 'magic');
+              if (!mrBlk.immune && mrBlk.dmg > 0) damageEnemy(em, mrBlk.dmg, liveHeroSt, true);
+            }
+          }
           if (sl.secondaryMastery === 'necrotic_artifice' && this.corpsesOnStage > 0) {
             this.corpsesOnStage -= 1;
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.floor(Game.combat.hero.maxHp * 0.1));
@@ -2025,7 +2070,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           if (sl.secondaryMastery === 'shadow_assassin' && enemy && enemy.regenPerTick > 0) {
             enemy.openWoundsTicks = 100;
           }
-          StageBridge.pops.push({ text: '圣盾2帧格挡!', x: popHeroX, lane: 1, color: '#fde047', ttl: 20 });
+          StageBridge.pops.push({ text: '圣盾格挡·圣光反震!', x: popHeroX, lane: 1, color: '#fde047', ttl: 20 });
         } else {
           StageBridge.pops.push({ text: '盾牌格挡!', x: popHeroX, lane: 1, color: '#e3c678', ttl: 18 });
         }
@@ -3285,7 +3330,15 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     const checksumCrc32 = crc32Hex(JSON.stringify(payloadObj));
     this.lastCrc32 = checksumCrc32;
     const tag = this.activeBufferTag as 'A' | 'B';
-    const bundle = { ...payloadObj, v44CleanRosterMigrated: true, bufferTag: tag, checksumCrc32, savedAt: Date.now(), schemaVersion: 2 };
+    const bundle = {
+      ...payloadObj,
+      v44CleanRosterMigrated: true,
+      bufferTag: tag,
+      checksumCrc32,
+      savedAt: Date.now(),
+      unclaimedOfflineSeconds: Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0)),
+      schemaVersion: 2
+    };
     const adapter = this.getStorageAdapter();
     await adapter.saveRollingBuffer(tag, bundle, {
       slots: this.slots,
@@ -3295,6 +3348,34 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     this.activeBufferTag = tag === 'A' ? 'B' : 'A';
     this.updateIdbBadge(tag);
     if (!silent) showToast(`已通过原子事务落盘至 ${adapter.displayLabel} [缓冲槽 ${tag} · CRC32 ${checksumCrc32}]`, 'gold');
+  },
+
+  unclaimedOfflineSeconds: 0,
+  lastLiveHeartbeatAtMs: Date.now(),
+
+  accrueOfflineSecondsFromClockGap(nowMs = Date.now()): number {
+    const prev = typeof this.lastLiveHeartbeatAtMs === 'number' && this.lastLiveHeartbeatAtMs > 0 ? this.lastLiveHeartbeatAtMs : nowMs;
+    this.lastLiveHeartbeatAtMs = nowMs;
+    if (Game.paused || !Array.isArray(this.slots) || this.slots.length === 0) return this.unclaimedOfflineSeconds || 0;
+    const gapSec = Math.floor(Math.max(0, nowMs - prev) / 1000);
+    if (gapSec >= 5) {
+      const maxSec = (getGrailBonuses().maxOfflineHrs || 12) * 3600;
+      this.unclaimedOfflineSeconds = Math.min(maxSec, (this.unclaimedOfflineSeconds || 0) + gapSec);
+    }
+    return this.unclaimedOfflineSeconds || 0;
+  },
+
+  getUnclaimedOfflineSeconds(): number {
+    return Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0));
+  },
+
+  consumeUnclaimedOfflineSeconds(maxRequestedSec?: number): number {
+    const avail = Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0));
+    if (avail <= 0) return 0;
+    const take = typeof maxRequestedSec === 'number' && maxRequestedSec > 0 ? Math.min(avail, Math.floor(maxRequestedSec)) : avail;
+    this.unclaimedOfflineSeconds = Math.max(0, avail - take);
+    this.lastLiveHeartbeatAtMs = Date.now();
+    return take;
   },
 
   updateIdbBadge(writtenTag?: string) {
@@ -3307,6 +3388,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     this.armedDeleteSlotId = null;
     this.armedPureReset = false;
     if (this.armedDeleteTimer) { clearTimeout(this.armedDeleteTimer); this.armedDeleteTimer = null; }
+    this.unclaimedOfflineSeconds = 0;
+    this.lastLiveHeartbeatAtMs = Date.now();
     this.slots = [];
     this.realms = {};
     this.itemsLedger = {};

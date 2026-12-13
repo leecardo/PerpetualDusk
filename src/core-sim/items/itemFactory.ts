@@ -14,7 +14,7 @@ import {
   SoundFx, StageBridge, showToast, pushLog, renderAll,
   refreshAutoEquipButtonsUI, getUiHooks
 } from '../ports';
-import { randInt, uid, calcAlvl, calcSorcFhrFrames } from '../formulas/animBreakpoints';
+import { randInt, uid, calcAlvl, calcSorcFhrFrames, shuffleArrayUniform } from '../formulas/animBreakpoints';
 import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer,
   syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getActiveMasteryKit, getActiveDamageProfile, getItemAllowedClasses, getGrailBonuses,
@@ -170,7 +170,7 @@ export function createRareItem(baseId, ilvl = 87, identified = true, minAffixes 
   let pCount = 0, sCount = 0;
 
   const eligible = AFFIX_POOL.filter(a => a.alvl <= alvl && a.sub.includes(base.subType));
-  const shuffled = [...eligible].sort(() => Math.random() - 0.5);
+  const shuffled = shuffleArrayUniform(eligible);
   for (const afx of shuffled) {
     if (chosenAffixes.length >= count) break;
     if (usedGroups.has(afx.group)) continue;
@@ -674,10 +674,25 @@ export function carveRandomJewelWithDust() {
     showToast('雕琢宝珠需要 15 奥术粉尘（分解未锁黄蓝装或刷怪可快速获取）', 'warn');
     return;
   }
+  const activeSlJwl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  const heroLvlJwl = activeSlJwl ? (activeSlJwl.level || 1) : 85;
+  const diffIdJwl = activeSlJwl ? (activeSlJwl.difficulty || 'normal') : 'hell';
+  const unlockedHellJwl = Boolean(
+    diffIdJwl === 'hell' ||
+    (activeSlJwl && Array.isArray(activeSlJwl.unlockedDifficulties) && activeSlJwl.unlockedDifficulties.includes('hell'))
+  );
+  const canRollUniqueFacet = (diffIdJwl !== 'normal' || unlockedHellJwl) && heroLvlJwl >= 36;
+  const canRollKeystoneJewel = unlockedHellJwl && heroLvlJwl >= 75;
+
   Game.drawer.materials.arcane_dust -= 15;
   const r = Math.random();
-  if (r < 0.64) {
-    const rareJwl = rollProceduralRareJewel();
+  // v86 修复 #7：严格对齐工坊粉尘雕琢与自然掉落进度门槛
+  // 普通难度/<Lv.36 仅出 2~3 词缀过渡亮金宝珠；噩梦/Lv.36+ 解锁 12% 赫拉迪姆暗金刻面珠池；仅进入地狱且 Lv.75+ 开放 1.2% 惊喜基石珠（定向获取走 45尘+1世界石凝练）
+  const uniqThreshold = canRollUniqueFacet ? 0.88 : 1.0;
+  const ksThreshold = canRollKeystoneJewel ? 0.988 : 1.01;
+  if (r < uniqThreshold) {
+    const rareAffixCnt = heroLvlJwl < 36 ? (Math.random() < 0.40 ? 3 : 2) : null;
+    const rareJwl = rollProceduralRareJewel(rareAffixCnt);
     const res = addCustomJewelToVault(rareJwl);
     if (rareJwl.isPerfect) {
       SoundFx.t0GrailDrop();
@@ -695,7 +710,7 @@ export function carveRandomJewelWithDust() {
   } else {
     const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
     const uniqPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
-    const picked = (r >= 0.91 && ksPool.length > 0)
+    const picked = (r >= ksThreshold && ksPool.length > 0)
       ? ksPool[randInt(0, ksPool.length - 1)]
       : uniqPool[randInt(0, uniqPool.length - 1)];
     const rolledVar = rollVariableHoradricJewel(picked);
@@ -721,8 +736,13 @@ export function carveRandomJewelWithDust() {
 }
 
 export function carveKeystoneJewelWithShard() {
+  const activeSlKs = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+  if (activeSlKs && (activeSlKs.level || 1) < 60 && activeSlKs.difficulty === 'normal') {
+    showToast('世界石基石凝练需角色达到噩梦后期/地狱（Lv.60+）方可驾驭！', 'warn');
+    return;
+  }
   if ((Game.drawer.materials.arcane_dust || 0) < 45 || (Game.drawer.materials.worldstone_shard || 0) < 1) {
-    showToast('定向凝练需要 45 奥术粉尘 + 1 世界之石碎片（刷恐怖地带精英掉落）', 'warn');
+    showToast('定向凝练需要 45 奥术粉尘 + 1 世界之石碎片（刷噩梦后期/地狱恐怖地带精英掉落）', 'warn');
     return;
   }
   Game.drawer.materials.arcane_dust -= 45;

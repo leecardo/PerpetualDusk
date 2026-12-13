@@ -7,6 +7,64 @@ export function randInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
+/**
+ * Unbiased Fisher-Yates uniform shuffle (replaces biased `.sort(() => Math.random() - 0.5)`).
+ */
+export function shuffleArrayUniform<T>(arr: readonly T[]): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+/**
+ * Unbiased stochastic integer rounding: E[stochasticRound(x)] === x for all x >= 0.
+ */
+export function stochasticRound(val: number): number {
+  if (!(val > 0)) return 0;
+  const whole = Math.floor(val);
+  return whole + (Math.random() < (val - whole) ? 1 : 0);
+}
+
+/**
+ * Partition-invariant exact Binomial(trials, p) sampler:
+ * Sum of k independent splits Binomial(n_i, p) has the exact same distribution as Binomial(sum n_i, p).
+ */
+export function sampleBinomialCount(trials: number, p: number): number {
+  const n = Math.floor(trials);
+  if (n <= 0 || !(p > 0)) return 0;
+  if (p >= 1) return n;
+  if (n <= 64) {
+    let hits = 0;
+    for (let i = 0; i < n; i++) {
+      if (Math.random() < p) hits += 1;
+    }
+    return hits;
+  }
+  const mean = n * p;
+  if (mean <= 450 && p < 0.5) {
+    const logOneMinusP = Math.log(1 - p);
+    let idx = 0;
+    let hits = 0;
+    while (idx < n) {
+      const u = Math.max(1e-15, Math.random());
+      const skip = Math.floor(Math.log(u) / logOneMinusP);
+      idx += skip + 1;
+      if (idx <= n) hits += 1;
+    }
+    return hits;
+  }
+  const std = Math.sqrt(n * p * (1 - p));
+  const u1 = Math.max(1e-12, Math.random());
+  const u2 = Math.random();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  return Math.max(0, Math.min(n, Math.round(mean + std * z)));
+}
+
 let _horadricUidSeq = 0;
 export function uid(prefix = 'i') {
   _horadricUidSeq = (_horadricUidSeq + 1) >>> 0;

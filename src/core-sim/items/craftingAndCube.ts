@@ -10,7 +10,7 @@ import {
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
-import { randInt, uid, calcAlvl } from '../formulas/animBreakpoints';
+import { randInt, uid, calcAlvl, shuffleArrayUniform } from '../formulas/animBreakpoints';
 import {
   syncLiveVitalsToAggregatedCaps, getActiveMasteryKey, getActiveDamageProfile,
   getGrailBonuses, ensureSlotQuestRewards, getItemAllowedClasses
@@ -50,8 +50,8 @@ export function isCraftableRareOrOrange(item) {
 
 // 为手工橙装挑选真实 AFFIX_POOL 随机词缀（确保 FP 半定向洗练与神圣重随 100% 互通！）
 export function rollRealAffixesForCrafted(subType, alvl = 90, pfxCount = 2, sfxCount = 2) {
-  const pPool = [...AFFIX_POOL.filter(a => a.slot === 'prefix' && a.alvl <= alvl && a.sub.includes(subType))].sort(() => Math.random() - 0.5);
-  const sPool = [...AFFIX_POOL.filter(a => a.slot === 'suffix' && a.alvl <= alvl && a.sub.includes(subType))].sort(() => Math.random() - 0.5);
+  const pPool = shuffleArrayUniform(AFFIX_POOL.filter(a => a.slot === 'prefix' && a.alvl <= alvl && a.sub.includes(subType)));
+  const sPool = shuffleArrayUniform(AFFIX_POOL.filter(a => a.slot === 'suffix' && a.alvl <= alvl && a.sub.includes(subType)));
   const picked = [];
   const usedGroups = new Set();
   for (const a of pPool) {
@@ -133,7 +133,7 @@ export function runFpCraft(itemUid, mode) {
     }
 
     const pool = AFFIX_POOL.filter(a => a.slot === rollSlot && a.alvl <= (item.alvl || 85) && a.sub.includes(base.subType) && !keptGroups.has(a.group));
-    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 2);
+    const shuffled = shuffleArrayUniform(pool).slice(0, 2);
     const newMods = [];
     for (const afx of shuffled) {
       for (const [st, mn, mx] of afx.mods) newMods.push({ stat: st, value: randInt(mn, mx), source: 'affix' });

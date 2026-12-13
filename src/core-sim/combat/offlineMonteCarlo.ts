@@ -15,7 +15,8 @@ import {
 } from '../ports';
 import {
   randInt, uid, calcSorcCastFrames, calcEffectiveUniqueMf,
-  calcEffectiveSetMf, calcDeliriumMetrics, scoreItemForLockbox
+  calcEffectiveSetMf, calcDeliriumMetrics, scoreItemForLockbox,
+  sampleBinomialCount, stochasticRound
 } from '../formulas/animBreakpoints';
 import {
   getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
@@ -30,57 +31,12 @@ import { stepSingleTick } from './combatTickEngine';
 import { ChronicleRuntime } from './chronicleKernel';
 
 export function simulateOfflineTwoHours() {
+  // v86 修复 #1：顶栏离线按钮仅打开离线派遣与领取中心（不自动白发 2 小时收益）；无 UI 钩子时执行纯只读沙盒推演（0 存档写入）
   const openModal = getUiHooks().openStage8DispatchModal;
-  if (typeof openModal === 'function' && openModal(2)) {
+  if (typeof openModal === 'function' && openModal(0)) {
     return null;
   }
-  const heroStats = getHeroAggregatedStats();
-  const castF = calcSorcCastFrames(heroStats.faster_cast_rate, true);
-  const skillLv = 20 + getEffectiveHeroSkillBonus(heroStats);
-  const estDps = Math.round(((1900 * (1 + skillLv * 0.22)) / (castF / 25)) * (Game.sunderEnabled ? 1.35 : 0.72));
-  const avgClearSec = Number(Math.max(2.4, 38000 / Math.max(800, estDps)).toFixed(2));
-  const clearWaves = Math.floor((2 * 3600) / avgClearSec);
-
-  let runesFound = 0;
-  let uniquesFound = 0;
-  let dustGained = 0;
-  let shardsGained = 0;
-  let wsGained = 0;
-
-  for (let i = 0; i < Math.min(280, Math.floor(clearWaves / 4)); i++) {
-    if (Math.random() < 0.24) {
-      const r = RUNES[randInt(0, RUNES.length - 1)];
-      Game.drawer.runes[r.id] = (Game.drawer.runes[r.id] || 0) + 1;
-      Game.grail.runes.add(r.id);
-      runesFound++;
-    }
-    if (Math.random() < 0.016 && Game.stash.length < 160) {
-      const heroLvNow = ChronicleRuntime.initialized ? (ChronicleRuntime.getActiveSlot()?.level || 1) : (heroStats.heroLevel || 1);
-      const eligU = UNIQUES.filter(x => !x.isMonsterInfrequent && !x.isWt3PinnacleRelic && (x.qlvl || 30) <= Math.max(12, heroLvNow + 4));
-      const uPool = eligU.length > 0 ? eligU : UNIQUES.filter(x => !x.isMonsterInfrequent && !x.isWt3PinnacleRelic && (x.qlvl || 30) <= 36);
-      const u = uPool[randInt(0, uPool.length - 1)];
-      const it = createItemFromUnique(u.id, false, heroLvNow >= 48 && Math.random() < 0.35 ? randInt(1, 3) : 0);
-      Game.stash.unshift(it);
-      Game.grail.uniques.add(u.id);
-      uniquesFound++;
-    }
-    if (Math.random() < 0.022) {
-      Game.drawer.materials.worldstone_shard += 1;
-      wsGained++;
-    }
-    dustGained += 2;
-    if (i % 3 === 0) shardsGained += 1;
-  }
-  Game.drawer.materials.arcane_dust += dustGained;
-  Game.drawer.materials.blacksmith_shard += shardsGained;
-  if (ChronicleRuntime.initialized) {
-    ChronicleRuntime.syncLedgerScopesAndSave();
-  }
-  SoundFx.uniqueDrop();
-  const report = { castF, avgClearSec, clearWaves, uniquesFound, runesFound, wsGained, dustGained, shardsGained };
-  getUiHooks().showOfflineReportModal(report);
-  renderAll();
-  return report;
+  return Stage8Runtime.executeParallelMonteCarlo(2 * 3600, false, false);
 }
 
 export function exportCurrentBuildCode(): string {
@@ -269,13 +225,15 @@ export const Stage8Runtime: any = {
       if (this.recentJitters.length > 30) this.recentJitters.shift();
     }
 
-    // 螺旋死亡熔断保护（Spiral-of-Death Guard）：后台挂起 > 3秒切回时自动转入蒙特卡洛快进推演
+    // 螺旋死亡熔断保护（Spiral-of-Death Guard）：后台挂起 > 3秒切回时通过单调离线账本核定真实未结算时长，杜绝与 visibilitychange 双重发奖
     if (deltaMs > this.spiralCutoffMs) {
       this.catchUpCount += 1;
       this.accumulatorMs = 0;
-      const awaySec = Math.round(deltaMs / 1000);
-      if (awaySec >= 5 && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-        this.executeParallelMonteCarlo(awaySec, true);
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+        if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
+          this.claimRealOfflineRewards();
+        }
       }
       this.updateClockBadge();
       this.syncBattleDomThrottled(nowMs, true);
@@ -451,12 +409,36 @@ export const Stage8Runtime: any = {
     return { route, routeId, castF, estDps, survivalScore, horkMult, effTtk, mfPct, underGeared };
   },
 
+  claimRealOfflineRewards() {
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) {
+      return { claimed: false, claimedSec: 0 };
+    }
+    ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+    const availSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
+    if (availSec < 5) {
+      showToast('当前暂无待领取的真实离线挂机时长（切后台或关闭游戏重进后将自动累计可领时长）', 'info');
+      return { claimed: false, claimedSec: 0 };
+    }
+    return this.executeParallelMonteCarlo(availSec, true, false);
+  },
+
   executeParallelMonteCarlo(durationSec, isAutoBackgroundCatchup = false, forceHcStressTest = false) {
-    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return null;
     ChronicleRuntime.captureLiveGameIntoActiveSlot();
 
+    // v86 修复 #1：严格隔离【真实离线收益领取】与【沙盒无损推演/12h压测】
+    // - 任何手动推演/12h压测 (isAutoBackgroundCatchup === false || forceHcStressTest === true) 强制运行在 dryRun 纯沙盒预演模式，100% 零存档写入！
+    // - 真实离线结算 (isAutoBackgroundCatchup === true && !forceHcStressTest) 必须且只能原子扣减 ChronicleRuntime.unclaimedOfflineSeconds，绝不允许重复领取！
+    const isDryRun = Boolean(!isAutoBackgroundCatchup || forceHcStressTest);
     const maxHrs = getGrailBonuses().maxOfflineHrs || 12;
-    const cappedSec = Math.min(durationSec, maxHrs * 3600);
+    let authorizedSec = Math.min(Math.max(0, Number(durationSec) || 0), maxHrs * 3600);
+    if (!isDryRun) {
+      authorizedSec = ChronicleRuntime.consumeUnclaimedOfflineSeconds(authorizedSec);
+      if (authorizedSec <= 0) {
+        return { dryRun: true, claimed: false, claimedSec: 0, slotCards: [], realmGains: {} };
+      }
+    }
+    const cappedSec = authorizedSec;
 
     const realmGains: Record<string, any> = {};
     const ensureRealmGainBucket = (rKey, realm, seasonId) => {
@@ -474,20 +456,20 @@ export const Stage8Runtime: any = {
     for (const sl of ChronicleRuntime.slots) {
       const sId = sl.seasonId || 'standard';
       const rKey = `${sl.realm}:${sId}`;
-      if (!ChronicleRuntime.realms[rKey]) {
+      if (!isDryRun && !ChronicleRuntime.realms[rKey]) {
         ChronicleRuntime.realms[rKey] = sId.startsWith('pioneer')
           ? ChronicleRuntime.buildPureZeroLegacyRealm(sl.realm, sId)
           : ChronicleRuntime.buildFreshRealm(sl.realm);
       }
-      const targetRealm = ChronicleRuntime.realms[rKey];
-      if (!targetRealm.pandemonium) {
+      const targetRealm = ChronicleRuntime.realms[rKey] || null;
+      if (!isDryRun && targetRealm && !targetRealm.pandemonium) {
         const isPure = sId.startsWith('pioneer');
         targetRealm.pandemonium = {
           keys: isPure ? { terror: 0, hate: 0, destruction: 0 } : { terror: 1, hate: 1, destruction: 1 },
           organs: { horn: 0, eye: 0, brain: 0 }, openedMiniPortals: [], worldEventPct: 0, ubersSlain: 0, dcloneSlain: 0
         };
       }
-      if (!Array.isArray(targetRealm.grailSets)) targetRealm.grailSets = [];
+      if (!isDryRun && targetRealm && !Array.isArray(targetRealm.grailSets)) targetRealm.grailSets = [];
       const rg = ensureRealmGainBucket(rKey, sl.realm, sId);
       const ev = this.evaluateSlotForRoute(sl, forceHcStressTest);
 
@@ -500,118 +482,168 @@ export const Stage8Runtime: any = {
       let hcBailoutMsg = '';
       if (sl.realm === 'hardcore' && ev.underGeared) {
         const safeFrac = Math.max(0.22, Math.min(0.68, ev.survivalScore * 0.85));
-        activeSec = Math.max(60, Math.round(cappedSec * safeFrac));
+        activeSec = Math.max(Math.min(cappedSec, 60), Math.round(cappedSec * safeFrac));
         if (activeSec < cappedSec) {
           const curDag = Array.isArray(sl.dagNodes) ? (sl.dagNodes.find(n => n.nodeId === sl.currentNodeId) || null) : null;
           const safeNodeId = ChronicleRuntime.resolveSameActSafeRetreatNodeId(sl, curDag, true);
           const safeNodeObj = Array.isArray(sl.dagNodes) ? sl.dagNodes.find(n => n.nodeId === safeNodeId) : null;
           const safeName = safeNodeObj ? safeNodeObj.name : '同幕安全营地';
-          hcBailoutMsg = `第 ${Math.max(1, Math.round(activeSec / 60))} 分钟遭遇【信念+尸爆】高危精英尖刺（生存分 ${ev.survivalScore} < 0.78），Gambit 自动捏碎回城卷轴退回【${safeName}】安全待命（0阵亡 · 已获战利品全额入库）！`;
-          sl.currentNodeId = safeNodeId;
-          rechargeTeleportItemsAtCamp();
+          hcBailoutMsg = `第 ${Math.max(1, Math.round(activeSec / 60))} 分钟遭遇【信念+尸爆】高危精英尖刺（生存分 ${ev.survivalScore} < 0.78），Gambit ${isDryRun ? '预计将' : '自动'}捏碎回城卷轴退回【${safeName}】安全待命（0阵亡）！`;
+          if (!isDryRun) {
+            sl.currentNodeId = safeNodeId;
+            rechargeTeleportItemsAtCamp();
+          }
         }
       }
 
+      // v86 修复 #2：采用无偏随机取整波次 + 严格分段不变的精确二项分布采样 sampleBinomialCount(waves, p)，彻底消除 300 桶截断导致的“12次×1h 远多于 1次×12h”失真！
       const slotPp = Math.max(1, sl.playersCount || 1);
       const ppClearSlowdown = 1 + (slotPp - 1) * 0.22;
       const ppDropBoost = 1 + (slotPp - 1) * 0.34;
-      const waves = Math.max(1, Math.floor((activeSec / (ev.effTtk * ppClearSlowdown)) * ppDropBoost));
-      const buckets = Math.min(300, waves);
-      const scale = waves / buckets;
+      const exactWaves = Math.max(0, (activeSec / (ev.effTtk * ppClearSlowdown)) * ppDropBoost);
+      const waves = stochasticRound(exactWaves);
       const effMfMult = 1 + Math.floor((ev.mfPct * 250) / (ev.mfPct + 250)) / 100;
-      const sLvl = sl.level || 85;
-      // 按角色等级与开荒阶段严格限制离线掉落阶梯（杜绝 Lv.1 纯净开荒号离线直接掉高号符文与 TC87 暗金）
-      const maxRuneOrder = sLvl < 36 ? 12 : (sLvl < 71 ? 21 : 33);
+
+      // v86 修复 #3：离线符文池、暗金池、套装池、宝珠与钥匙同时受【当前难度硬上限】与【角色实际驻留地图怪物等级 + 底材阶梯】双重约束！
+      const slotDiffSpec = ensureSlotDifficultyFields(sl);
+      const diffIdOff = slotDiffSpec.id || 'normal';
+      const nodeInfoOff = ChronicleRuntime.resolveSlotEffectiveNodeLevel(sl);
+      const diffZoneCap = diffIdOff === 'normal' ? 43 : (diffIdOff === 'nightmare' ? 66 : 99);
+      const effZoneMlvl = Math.max(2, Math.min(diffZoneCap, nodeInfoOff.effMlvl || (diffIdOff === 'normal' ? 24 : (diffIdOff === 'nightmare' ? 52 : 85))));
+      const zoneRuneCap = effZoneMlvl < 36 ? 12 : (effZoneMlvl < 68 ? 21 : 33);
+      const maxRuneOrder = Math.min(slotDiffSpec.maxRuneOrder || 12, zoneRuneCap);
       const runePool = RUNES.filter(r => r.order <= maxRuneOrder);
-      const maxUniqQlvl = sLvl < 36 ? Math.max(26, sLvl + 14) : (sLvl < 71 ? Math.max(58, sLvl + 12) : 99);
-      const uniqPool = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && (u.qlvl || 50) <= maxUniqQlvl);
+
+      const maxBaseQlvlOff = Math.min(99, effZoneMlvl + 6);
+      const isBaseAllowedOff = (bKey: string) => {
+        const bObj = BASES[bKey];
+        if (!bObj) return false;
+        if (bObj.slot === 'amulet') return bObj.id === 'amulet_base';
+        if (bObj.slot === 'ring') return effZoneMlvl >= 68 ? true : (bObj.id === 'ring_base');
+        if (String(bObj.slot || '').startsWith('merc_') && effZoneMlvl < 10) return false;
+        return (bObj.qlvl || 10) <= maxBaseQlvlOff;
+      };
+      const maxUniqQlvl = effZoneMlvl + 5;
+      const uniqPool = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && isBaseAllowedOff(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
+      const eligibleSetPool = SET_ITEMS.filter(si => isBaseAllowedOff(si.baseId) && (si.qlvl || 55) <= effZoneMlvl + 6);
 
       let sRunes = 0, sHigh = 0, sUniq = 0, sLp = 0, sWs = 0, sKeys = 0;
-      const sDust = Math.max(1, Math.round(waves * 0.48 * ev.horkMult));
-      const sShards = Math.max(1, Math.round(waves * 0.16 * ev.horkMult));
+      let sDust = stochasticRound(waves * 0.48 * ev.horkMult);
+      const sShards = stochasticRound(waves * 0.16 * ev.horkMult);
+      let sGold = stochasticRound(waves * (32 + effZoneMlvl * 15) * ev.horkMult);
 
-      for (let b = 0; b < buckets; b++) {
-        const pRune = Math.min(0.45, 1 - Math.pow(1 - 0.0042 * ev.route.runeMult * ev.horkMult, scale));
-        if (runePool.length > 0 && Math.random() < pRune) {
-          const rPick = rollWeightedRuneFromPool(runePool);
+      const atlasRuneMultOff = 1 + ((targetRealm?.atlasRanks?.at_rune_echo ?? Game.atlasRanks?.at_rune_echo ?? 0) * 0.35);
+      const pRunePerWave = Math.min(0.45, 0.0042 * ev.route.runeMult * ev.horkMult * atlasRuneMultOff);
+      const runeHits = runePool.length > 0 ? sampleBinomialCount(waves, pRunePerWave) : 0;
+      for (let ri = 0; ri < runeHits; ri++) {
+        const rPick = rollWeightedRuneFromPool(runePool);
+        if (!isDryRun && targetRealm) {
           targetRealm.runes[rPick.id] = (targetRealm.runes[rPick.id] || 0) + 1;
           if (!targetRealm.grailRunes.includes(rPick.id)) targetRealm.grailRunes.push(rPick.id);
-          sRunes++; rg.runes++;
-          if (rPick.order >= 23) { sHigh++; rg.highRunes++; }
         }
+        sRunes++; rg.runes++;
+        if (rPick.order >= 23) { sHigh++; rg.highRunes++; }
+      }
 
-        const offHellScale = sl.difficulty === 'hell' ? 0.0085 : (sl.difficulty === 'nightmare' ? 0.055 : 0.16);
-        const pUniq = Math.min(0.15, 1 - Math.pow(1 - 0.0045 * offHellScale * ev.route.uniqMult * effMfMult * ev.horkMult, scale));
-        if (sUniq < 6 && uniqPool.length > 0 && Math.random() < pUniq) {
-          const uDef = rollWeightedUniqueFromPool(uniqPool);
-          if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
-            const lp = sLvl >= 50 && Math.random() < (0.22 + ev.route.lpBonus) ? randInt(1, sLvl >= 75 ? 3 : 2) : 0;
-            const item = createItemFromUnique(uDef.id, false, lp);
-            ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
+      const offHellScale = diffIdOff === 'hell' ? 0.0085 : (diffIdOff === 'nightmare' ? 0.035 : 0.082);
+      const pUniqPerWave = Math.min(0.25, 0.0045 * offHellScale * ev.route.uniqMult * effMfMult * ev.horkMult);
+      const uniqTriggers = uniqPool.length > 0 ? sampleBinomialCount(waves, pUniqPerWave) : 0;
+      let curSharedStashCnt = !isDryRun
+        ? Object.values(ChronicleRuntime.itemsLedger || {}).filter((it: any) => it && it.ownerScope === `shared:${rKey}:stash`).length
+        : 0;
+      for (let ui = 0; ui < uniqTriggers; ui++) {
+        const uDef = rollWeightedUniqueFromPool(uniqPool);
+        if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
+          const lp = effZoneMlvl >= 48 && Math.random() < (0.22 + ev.route.lpBonus) ? randInt(1, effZoneMlvl >= 75 ? 3 : 2) : 0;
+          if (!isDryRun && targetRealm) {
+            if (curSharedStashCnt < 160) {
+              const item = createItemFromUnique(uDef.id, false, lp);
+              ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
+              curSharedStashCnt += 1;
+            } else {
+              sDust += 12;
+              sGold += 1800;
+            }
             if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
-            sUniq++; rg.uniques++;
-            if (lp > 0) { sLp++; rg.lpUniques++; }
           }
-        }
-
-        // P1-4 离线同步产出职业绿色套装 (SET_ITEMS) 与赫拉迪姆终局宝珠 (HORADRIC_JEWELS) —— 严格同步 600h 圣杯长线曲线！
-        if (!targetRealm.jewels) targetRealm.jewels = {};
-        const eligibleSetPool = SET_ITEMS.filter(si => (si.qlvl || 55) <= maxUniqQlvl);
-        const pSet = Math.min(0.15, 1 - Math.pow(1 - 0.0042 * offHellScale * ev.route.uniqMult * effMfMult, scale));
-        if ((rg.sets || 0) < 6 && eligibleSetPool.length > 0 && Math.random() < pSet) {
-          const sDef = rollWeightedSetFromPool(eligibleSetPool);
-          if (sDef && Math.random() < getSetGrailRarityTier(sDef).gate) {
-            const sItem = createItemFromSet(sDef.id, false);
-            ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
-            if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
-            rg.sets = (rg.sets || 0) + 1;
-          }
-        }
-        if (sl.difficulty === 'hell' && sLvl >= 78) {
-          if (!Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
-          const pJwl = Math.min(0.05, 1 - Math.pow(1 - 0.00032 * ev.route.uniqMult, scale));
-          if (Math.random() < pJwl && targetRealm.customJewels.length < 60) {
-            const jr = Math.random();
-            const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
-            const uPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
-            const rolledOffJwl = jr < 0.84
-              ? rollProceduralRareJewel()
-              : rollVariableHoradricJewel((sLvl >= 85 && jr >= 0.965 && ksPool.length > 0) ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
-            targetRealm.customJewels.unshift(rolledOffJwl);
-            rg.jewels = (rg.jewels || 0) + 1;
-          }
-        }
-        if (sLvl >= 55) {
-          const pWs = Math.min(0.38, 1 - Math.pow(1 - 0.0042 * ev.route.wsMult, scale));
-          if (Math.random() < pWs) { sWs++; rg.ws++; }
-        }
-
-        if (sl.difficulty === 'hell' && sLvl >= 75) {
-          const pKey = Math.min(0.14, 1 - Math.pow(1 - ev.route.keyRate * 0.022, scale));
-          if (Math.random() < pKey) {
-            const kType = ev.route.keyPool === 'mixed' ? ['terror', 'hate', 'destruction'][randInt(0, 2)] : ev.route.keyPool;
-            targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;
-            rg.keys[kType] += 1;
-            sKeys += 1;
-          }
+          sUniq++; rg.uniques++;
+          if (lp > 0) { sLp++; rg.lpUniques++; }
         }
       }
 
-      // 离线刷怪经验同步推进（v66 严格读取角色当前驻留地图节点真实等级与巴尔通关TZ门禁，高等级停在低级图挂机享 0 经验压制！）
-      if ((sl.level || 85) < 99) {
+      const pSetPerWave = Math.min(0.25, 0.0042 * offHellScale * ev.route.uniqMult * effMfMult);
+      const setTriggers = eligibleSetPool.length > 0 ? sampleBinomialCount(waves, pSetPerWave) : 0;
+      for (let si = 0; si < setTriggers; si++) {
+        const sDef = rollWeightedSetFromPool(eligibleSetPool);
+        if (sDef && Math.random() < getSetGrailRarityTier(sDef).gate) {
+          if (!isDryRun && targetRealm) {
+            if (curSharedStashCnt < 160) {
+              const sItem = createItemFromSet(sDef.id, false);
+              ChronicleRuntime.registerLedgerItem(sItem, rKey, `shared:${rKey}:stash`);
+              curSharedStashCnt += 1;
+            } else {
+              sDust += 10;
+              sGold += 1500;
+            }
+            if (!targetRealm.grailSets.includes(sDef.id)) targetRealm.grailSets.push(sDef.id);
+          }
+          rg.sets = (rg.sets || 0) + 1;
+        }
+      }
+
+      if (diffIdOff === 'hell' && effZoneMlvl >= 78) {
+        if (!isDryRun && targetRealm && !Array.isArray(targetRealm.customJewels)) targetRealm.customJewels = [];
+        const pJwlPerWave = Math.min(0.05, 0.00032 * ev.route.uniqMult);
+        const jwlHits = sampleBinomialCount(waves, pJwlPerWave);
+        for (let ji = 0; ji < jwlHits; ji++) {
+          const jr = Math.random();
+          const ksPool = HORADRIC_JEWELS.filter(j => j.tier === 'keystone');
+          const uPool = HORADRIC_JEWELS.filter(j => j.tier !== 'keystone');
+          const rolledOffJwl = jr < 0.84
+            ? rollProceduralRareJewel()
+            : rollVariableHoradricJewel((effZoneMlvl >= 85 && jr >= 0.965 && ksPool.length > 0) ? ksPool[randInt(0, ksPool.length - 1)] : uPool[randInt(0, uPool.length - 1)]);
+          if (!isDryRun && targetRealm) {
+            if (targetRealm.customJewels.length < 60) targetRealm.customJewels.unshift(rolledOffJwl);
+            else sDust += 8;
+          }
+          rg.jewels = (rg.jewels || 0) + 1;
+        }
+      }
+
+      if (diffIdOff !== 'normal' && effZoneMlvl >= 50) {
+        const pWsPerWave = Math.min(0.38, 0.0042 * ev.route.wsMult);
+        const wsHits = sampleBinomialCount(waves, pWsPerWave);
+        sWs += wsHits;
+        rg.ws += wsHits;
+      }
+
+      if (slotDiffSpec.allowUberKeys && diffIdOff === 'hell' && effZoneMlvl >= 75) {
+        const pKeyPerWave = Math.min(0.14, ev.route.keyRate * 0.022);
+        const keyHits = sampleBinomialCount(waves, pKeyPerWave);
+        for (let ki = 0; ki < keyHits; ki++) {
+          const kType = ev.route.keyPool === 'mixed' ? ['terror', 'hate', 'destruction'][randInt(0, 2)] : ev.route.keyPool;
+          if (!isDryRun && targetRealm) {
+            targetRealm.pandemonium.keys[kType] = (targetRealm.pandemonium.keys[kType] || 0) + 1;
+          }
+          rg.keys[kType] += 1;
+          sKeys += 1;
+        }
+      }
+
+      // 离线刷怪经验推进（dryRun 模式下绝不改写正式存档等级经验）
+      if (!isDryRun && (sl.level || 85) < 99 && waves > 0) {
         const hellOathOff = ChronicleRuntime.getActiveHellTormentSpec(sl);
         let remWaves = waves;
         while (remWaves > 0 && sl.level < 99) {
           const stepWaves = Math.min(remWaves, 25);
           remWaves -= stepWaves;
           const curL = sl.level || 1;
-          const nodeInfo = ChronicleRuntime.resolveSlotEffectiveNodeLevel(sl);
-          const estMlvl = nodeInfo.effMlvl;
+          const estMlvl = nodeInfoOff.effMlvl;
           const effPen = ChronicleRuntime.calcLevelXpEfficiency(curL, estMlvl);
           if (effPen <= 0) break;
           const paceMultOff = typeof ChronicleRuntime.calcXpPaceForLevel === 'function' ? ChronicleRuntime.calcXpPaceForLevel(curL) : (ChronicleRuntime.XP_PACE_GLOBAL_MULT || 0.88);
           const waveBaseXp = (18 + Math.pow(Math.max(1, estMlvl), 1.48) * 1.85) * paceMultOff * 4.4;
-          const tzMult = nodeInfo.isTz ? 1.35 : 1.0;
+          const tzMult = nodeInfoOff.isTz ? 1.35 : 1.0;
           const addXp = Math.round(stepWaves * waveBaseXp * effPen * tzMult * (hellOathOff.xpBonusMult || 1.0));
           if (addXp <= 0) break;
           sl.xp = (sl.xp || 0) + addXp;
@@ -624,28 +656,35 @@ export const Stage8Runtime: any = {
         }
       }
 
-      const sGold = Math.max(250, Math.round(waves * (32 + sLvl * 15) * ev.horkMult));
-      targetRealm.materials.gold = (targetRealm.materials.gold || 0) + sGold;
-      targetRealm.materials.arcane_dust = (targetRealm.materials.arcane_dust || 0) + sDust;
-      targetRealm.materials.blacksmith_shard = (targetRealm.materials.blacksmith_shard || 0) + sShards;
-      targetRealm.materials.worldstone_shard = (targetRealm.materials.worldstone_shard || 0) + sWs;
+      if (!isDryRun && targetRealm) {
+        targetRealm.materials.gold = (targetRealm.materials.gold || 0) + sGold;
+        targetRealm.materials.arcane_dust = (targetRealm.materials.arcane_dust || 0) + sDust;
+        targetRealm.materials.blacksmith_shard = (targetRealm.materials.blacksmith_shard || 0) + sShards;
+        targetRealm.materials.worldstone_shard = (targetRealm.materials.worldstone_shard || 0) + sWs;
+      }
       rg.dust += sDust;
       rg.shards += sShards;
 
-      slotCards.push({ sl, ev, skipped: false, waves, activeSec, hcBailoutMsg, runes: sRunes, highRunes: sHigh, uniques: sUniq, lpUniques: sLp, dust: sDust, ws: sWs, keysSum: sKeys });
+      slotCards.push({ sl, ev, skipped: false, waves, activeSec, hcBailoutMsg, runes: sRunes, highRunes: sHigh, uniques: sUniq, lpUniques: sLp, dust: sDust, ws: sWs, keysSum: sKeys, maxRuneOrder, effZoneMlvl });
     }
 
-    // 将更新后的分区账本重新投射回当前激活角色内存并原子写入 IndexedDB
-    ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
-    ChronicleRuntime.flushToIdb(true);
-    SoundFx.uniqueDrop();
+    if (!isDryRun) {
+      ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
+      ChronicleRuntime.flushToIdb(true);
+      SoundFx.uniqueDrop();
+    } else {
+      SoundFx.socketClink();
+    }
 
     const hrsLabel = cappedSec >= 3600 ? `${(cappedSec / 3600).toFixed(1)} 小时` : `${cappedSec} 秒`;
+    const modeBannerCls = isDryRun ? 'bg-indigo-950/40 border-indigo-500/50' : 'bg-emerald-950/35 border-emerald-600/50';
+    const modeTitleHtml = isDryRun
+      ? `<span>🧪 沙盒无损推演预估（模拟时长：${hrsLabel}${forceHcStressTest ? ' · 高压越级HC熔断压测' : ''}）</span><span class="text-[11px] mono-num text-sky-300">纯只读测算 · 未写入正式存档</span>`
+      : `<span>★ 真实离线挂机收益结算完成（已核销离线时长：${hrsLabel}）</span><span class="text-[11px] mono-num text-amber-300">已按软核/专家级物理分区落盘</span>`;
     this.lastReportHtml = `
-      <div class="p-3 rounded-lg bg-emerald-950/35 border border-emerald-600/50 space-y-2">
+      <div class="p-3 rounded-lg ${modeBannerCls} border space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-1 font-bold text-emerald-200">
-          <span>★ 多角色并行蒙特卡洛推演完成（模拟时长：${hrsLabel}${forceHcStressTest ? ' · 高压越级HC熔断压测' : ''}）</span>
-          <span class="text-[11px] mono-num text-amber-300">已按软核/专家级物理分区分别落盘</span>
+          ${modeTitleHtml}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] mono-num">
           ${Object.entries(realmGains).map(([rk, g]) => `
@@ -675,14 +714,14 @@ export const Stage8Runtime: any = {
       </div>
     `;
 
-    if (isAutoBackgroundCatchup) {
-      pushLog(`Web Worker 后台唤醒追帧：自动完成离线 ${hrsLabel} 多角色并行结算！`, 'text-sky-300 font-bold');
-      showToast(`后台切回自动补偿 ${hrsLabel} 多角色并行挂机收益！`, 'gold');
-      renderAll();
+    if (!isAutoBackgroundCatchup) {
+      if (typeof this.renderOfflineModalContent === 'function') this.renderOfflineModalContent();
     } else {
-      this.renderOfflineModalContent();
-      renderAll();
+      pushLog(`⚡ 离线挂机追帧结算：已核销 ${cappedSec} 秒真实离线时长并发放收益！`, 'text-sky-300 font-bold');
+      if (typeof this.renderOfflineModalContent === 'function') this.renderOfflineModalContent();
     }
+    renderAll();
+    return { dryRun: isDryRun, claimed: !isDryRun, claimedSec: isDryRun ? 0 : cappedSec, simulatedSec: cappedSec, slotCards, realmGains };
   },
 
 };
