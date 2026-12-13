@@ -15,6 +15,17 @@ import { ChronicleRuntime } from '../combat/chronicleKernel';
 import { Stage7Runtime } from '../combat/monsterEcology';
 import { SHIELD_BASE_BLOCK_MAP, calcRequiredDexForTargetBlock } from './animBreakpoints';
 import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards, isRealBlockShieldEquipped } from './statsAndPierce';
+import {
+  calcSubMasteryConversionAlpha,
+  calcSubMasteryMoreMultiplier,
+  evalNodeModifierAtRank,
+  formatSecondaryNodeLiveTextV2,
+  getMasteryPluginV2,
+  getPrimaryDoctrineV2,
+  getSecondaryDoctrineV2,
+  resolveKeystoneForTagsV2,
+  syncSlotCharBuildV2,
+} from '../v2';
 
 export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
@@ -36,7 +47,7 @@ export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal,
   const ksStat = heroStats ? (heroStats.keystone_synergy_pct || 0) : ksBonusFromS3;
   const ksMult = (1 + (ksStat + r * 4.5) / 100) * (tot >= 18 ? 1.12 : 1.0);
   const isPhysCrossOnly = secKey === 'zealot_penitent' || (secKey === 'valkyrie_ranger' && doc === 'A') || (secKey === 'primal_druid' && doc === 'B');
-  const crossOverloadMult = (!isPhysCrossOnly && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.38 : 1.0;
+  const crossOverloadMult = (!isPhysCrossOnly && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.32 : 1.0;
   const baseCross = Math.max(24, Math.round((250 + r * 36) * pScale * ksMult * crossOverloadMult));
 
   // 16 个跨界技全量功能成长参数（回血% / 回蓝% / 推条% / 降抗帧 / 流血帧 / 目标数 / 倍率）
@@ -138,38 +149,9 @@ export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal,
 }
 
 export function formatSecondaryPassiveLiveLine(secKey, secDoc, idx, rk) {
-  if (rk <= 0) return '当前未投入（点击 +1 立即生效常驻被动）';
-  const d = secDoc === 'B' ? 'B' : 'A';
-  if (secKey === 'storm_sorcery') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 2.0)}% FCR · +${Math.round(rk * 3.5)}% 回蓝` : idx === 1 ? `当前生效: +${rk * 10} 基础法力 · +${Math.round(rk * 2.2)}% 电抗` : `当前生效: -${Math.round(rk * 1.25)}% 敌元素抗穿透`;
-    return idx === 0 ? `当前生效: +${Math.round(rk * 1.5)}% FCR · +${Math.round(rk * 1.5)}% IAS` : idx === 1 ? `当前生效: +${Math.round(rk * 2.0)}% 冰/火抗 · +${Math.round(rk * 0.75)}% 物免` : `当前生效: -${Math.round(rk * 1.15)}% 敌抗穿透 · +${Math.round(rk * 1.3)}% 暴击`;
-  }
-  if (secKey === 'necrotic_artifice') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 4.5)}% 召唤构装统御` : idx === 1 ? `当前生效: +${Math.round(rk * 0.9)}% 物免 · +${Math.round(rk * 2.2)}% 毒抗` : `当前生效: -${Math.round(rk * 1.1)}% 敌抗穿透 · +${rk * 2}% 撕裂`;
-    return idx === 0 ? `当前生效: +${rk * 3}% 构装统御 · +${Math.round(rk * 1.5)}% 跨界急速` : idx === 1 ? `当前生效: +${Math.round(rk * 2.5)}% 毒抗 · +${rk * 8} 基础生命` : `当前生效: -${Math.round(rk * 1.35)}% 敌抗穿透 · +${Math.round(rk * 2.4)}% 撕裂`;
-  }
-  if (secKey === 'horadric_arcanist') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% FCR · +${Math.round(rk * 1.6)}% IAS` : idx === 1 ? `当前生效: +${Math.round(rk * 1.6)}% 全抗 · +${rk}% 基石谐振` : `当前生效: +${rk * 2}% 奥术超频`;
-    return idx === 0 ? `当前生效: +${Math.round(rk * 1.8)}% FCR · +${rk}% 暴击` : idx === 1 ? `当前生效: +${Math.round(rk * 1.5)}% 全抗 · +${Math.round(rk * 1.1)}% 基石谐振` : `当前生效: +${Math.round(rk * 2.2)}% 超频 · -${Math.round(rk * 0.9)}% 敌抗穿透`;
-  }
-  if (secKey === 'zealot_penitent') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% IAS · +${Math.floor(rk * 0.5)}% 吸血` : idx === 1 ? `当前生效: +${rk * 13} 基础生命 · +${rk * 5}% 防御` : `当前生效: +${rk}% 压碎(CB) · +${rk * 6}% MF`;
-    return idx === 0 ? `当前生效: +${Math.round(rk * 2.1)}% IAS · +${Math.floor(rk * 0.55)}% 吸血` : idx === 1 ? `当前生效: +${rk * 9} 基础生命 · +${rk * 2}% 沸血狂怒` : `当前生效: +${Math.round(rk * 1.35)}% 压碎(CB) · +${rk * 2}% 撕裂`;
-  }
-  if (secKey === 'holy_crusader') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${rk * 5}% ED · +${Math.round(rk * 1.5)}% FCR` : idx === 1 ? `当前生效: +${rk * 2}% 全抗 · +${Math.floor(rk / 4)}% 最大抗上限` : `当前生效: 持盾额外 +${Math.round(rk * 1.6)}% 格挡率`;
-    return idx === 0 ? `当前生效: +${Math.round(rk * 7.5)}% ED · +${Math.round(rk * 1.6)}% IAS` : idx === 1 ? `当前生效: +${Math.round(rk * 1.5)}% 全抗 · +${rk}% 压碎(CB)` : `当前生效: -${Math.round(rk * 1.15)}% 敌抗穿透 · +${rk}% 暴击`;
-  }
-  if (secKey === 'shadow_assassin') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.4)}% FCR/IAS · +${Math.round(rk * 1.5)}% 高跑` : idx === 1 ? `当前生效: +${rk}% 物理减伤(物免)` : `当前生效: +${rk * 2}% 构装共鸣 · -${Math.round(rk * 0.9)}% 敌抗穿透`;
-    return idx === 0 ? `当前生效: +${rk * 2}% IAS · +${rk * 2}% 高跑` : idx === 1 ? `当前生效: +${rk}% 物理减伤(物免)` : `当前生效: +${Math.round(rk * 1.45)}% 暴击 · +${Math.round(rk * 2.2)}% 撕裂`;
-  }
-  if (secKey === 'valkyrie_ranger') {
-    if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.8)}% IAS · +${Math.round(rk * 2.2)}% 穿刺` : idx === 1 ? `当前生效: 18%无硬直侧闪 · +${Math.round(rk * 1.2)}% 高跑` : `当前生效: +${Math.round(rk * 1.4)}% 暴击 · +${rk * 5}% ED`;
-    return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% IAS · +${Math.round(rk * 1.2)}% FCR · +${Math.round(rk * 1.8)}% 穿刺` : idx === 1 ? `当前生效: 18%无硬直侧闪 · +${rk * 2}% 电抗` : `当前生效: -${Math.round(rk * 1.15)}% 敌抗穿透 · +${Math.round(rk * 1.1)}% 暴击`;
-  }
-  if (d === 'A') return idx === 0 ? `当前生效: +${Math.round(rk * 1.6)}% FCR · +${Math.round(rk * 3.5)}% 召唤统御` : idx === 1 ? `当前生效: 橡木生命光环 · +${rk * 13} 基础生命` : `当前生效: +${Math.round(rk * 2.2)}% 冰/火抗 · +${Math.round(rk * 0.8)}% 物免`;
-  return idx === 0 ? `当前生效: +${Math.round(rk * 4.5)}% 召唤统御 · +${Math.round(rk * 1.2)}% IAS` : idx === 1 ? `当前生效: 灵狼护主分摊 · +${rk * 11} 基础生命` : `当前生效: +${Math.round(rk * 1.2)}% 压碎(CB) · +${rk * 2}% 撕裂`;
+  const secSpecV2 = getSecondaryDoctrineV2(secKey || 'horadric_arcanist', secDoc || 'A');
+  const node = secSpecV2.passiveNodes[Math.max(0, Math.min(2, idx || 0))];
+  return formatSecondaryNodeLiveTextV2(node, rk);
 }
 
 
@@ -291,7 +273,22 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
       const liveSecSum = (liveSecSkills || []).reduce((s: number, v: number) => s + (v || 0), 0);
       const effSecS2 = liveSecSum > 0 ? Math.min(12, liveSecSkills[2] || 0) : defaultCrusASecS2;
       const effSecManifest = liveSecSum > 0 ? (liveSecSum >= 18) : true;
-      const secBlockPostAdd = (sec === 'holy_crusader' && dS === 'A') ? (Math.round(effSecS2 * 1.6) + (effSecManifest ? 6 : 0)) : 0;
+      const secBlockPostAdd = (() => {
+        const sDocV2 = getSecondaryDoctrineV2(sec, dS);
+        let blkSum = 0;
+        for (const nd of sDocV2.passiveNodes) {
+          const rHere = nd.slotIndex === 2 ? effSecS2 : (liveSecSum > 0 ? Math.min(12, liveSecSkills[nd.slotIndex] || 0) : 0);
+          for (const md of nd.modifiers) {
+            if (md.stat === 'shield_block_post_pct') blkSum += evalNodeModifierAtRank(md, rHere);
+          }
+        }
+        if (effSecManifest) {
+          for (const b18 of sDocV2.manifestation.passiveBonusesAt18) {
+            if (b18.stat === 'shield_block_post_pct') blkSum += b18.value;
+          }
+        }
+        return blkSum;
+      })();
       const hasLiveBlockShield = Boolean(isMatchingLive && isRealBlockShieldEquipped());
       const offShieldIt = hasLiveBlockShield ? Game.equipped?.shield : null;
       const shieldBaseBlk = hasLiveBlockShield ? (SHIELD_BASE_BLOCK_MAP[offShieldIt?.baseId || 'monarch'] || 42) : 42;
@@ -405,7 +402,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     if (dS === 'A') { secTargets = [8, 4, 9, 3]; secRationale = '9级奥术超频(+18%) + 8级攻施双速(+13%FCR/IAS) + 4级全抗谐振 + 3级星阵缓速回蓝'; }
     else { secTargets = [7, 3, 11, 3]; secRationale = '11级超频穿抗(+24%超频/-10%穿抗，18点再-5%) + 7级施法暴击 + 3级全抗 + 3级奇点破抗'; }
   } else if (sec === 'zealot_penitent') {
-    if (dS === 'A') { secTargets = [7, 10, 4, 3]; secRationale = '10级不朽体魄(+130底血/+50%防，18点战旗再+12%总生命乘区) + 7级攻速吸血 + 4级CB寻宝 + 3级震退双疗'; }
+    if (dS === 'A') { secTargets = [7, 9, 5, 3]; secRationale = '9级战吼体魄(+底血/防御/物免，18点战旗再+12%总生命/+6%物免/-10%挫志) + 7级攻速吸血 + 5级碎颅物穿 + 3级铁壁双疗'; }
     else { secTargets = [8, 3, 10, 3]; secRationale = '10级碎颅重创(+14%CB/+20%撕裂) + 8级狂战攻速吸血(+17%IAS/+4%吸血) + 3级沸血 + 3级裂甲禁疗'; }
   } else if (sec === 'holy_crusader') {
     if (dS === 'A') { secTargets = [4, 12, 5, 3]; secRationale = '第2槽点满12级(+24%全抗 + 12÷4整除满档+3%最大抗上限) + 5级圣盾格挡(18点再+6%格挡/+5%物免) + 4级FCR/ED + 3级圣光双疗'; }
@@ -608,8 +605,10 @@ export const BuildSynergyCore: any = {
       }
     }
     // 热迁移旧存档至 v43 (6+4 结构 + secDoctrine + 单槽Lv.12/总池24点无损退点守恒)
-    if (sl.charBuild.doctrine !== 'B') sl.charBuild.doctrine = 'A';
-    if (sl.charBuild.secDoctrine !== 'B') sl.charBuild.secDoctrine = 'A';
+    const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || 'storm_sorcery');
+    const secPlugV2 = getMasteryPluginV2(sl.secondaryMastery || 'horadric_arcanist');
+    if (!priPlugV2.doctrines[sl.charBuild.doctrine]) sl.charBuild.doctrine = 'A';
+    if (!secPlugV2.secDoctrines[sl.charBuild.secDoctrine]) sl.charBuild.secDoctrine = 'A';
     if (!Array.isArray(sl.charBuild.priSkills)) sl.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
     if (!Array.isArray(sl.charBuild.secSkills)) sl.charBuild.secSkills = [0, 0, 0, 0];
     while (sl.charBuild.priSkills.length < 6) sl.charBuild.priSkills.push(0);
@@ -622,7 +621,7 @@ export const BuildSynergyCore: any = {
     if (sl.charBuild.doctrine === 'B') {
       sl.charBuild.priSkills[2] = 0;
       sl.charBuild.priSkills[3] = 0;
-    } else {
+    } else if (sl.charBuild.doctrine === 'A') {
       sl.charBuild.priSkills[4] = 0;
       sl.charBuild.priSkills[5] = 0;
     }
@@ -652,6 +651,7 @@ export const BuildSynergyCore: any = {
         over -= cut;
       }
     }
+    syncSlotCharBuildV2(sl);
     return sl.charBuild;
   },
 
@@ -871,27 +871,47 @@ export const BuildSynergyCore: any = {
   },
 
   getDualMasteryResonanceProfile(pri, sec, doc = 'A', secDoc = 'A', secTotal = 0) {
-    const dA = doc === 'B' ? 'B' : 'A';
-    const dS = secDoc === 'B' ? 'B' : 'A';
     const pts = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
-    const basePriElems = ((this.PRI_ROUTE_ELEMENTS[pri] || this.PRI_ROUTE_ELEMENTS.storm_sorcery)[dA]) || ['light'];
+    const priDocV2 = getPrimaryDoctrineV2(pri || 'storm_sorcery', doc || 'A');
+    const secDocV2 = getSecondaryDoctrineV2(sec || 'horadric_arcanist', secDoc || 'A');
+
+    // Dominant primary element (respecting live conversion keystone jewel if inspecting active slot)
     const activeSlHere = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
     const isInspectingLiveSlot = Boolean(activeSlHere && activeSlHere.primaryMastery === pri);
     const liveConv = isInspectingLiveSlot && typeof getEquippedConversionElem === 'function' ? getEquippedConversionElem() : null;
-    const isConvertiblePri = pri === 'zealot_penitent' || pri === 'shadow_assassin' || pri === 'holy_crusader' || pri === 'valkyrie_ranger' || (pri === 'primal_druid' && dA === 'B');
-    const priElems = (liveConv && isConvertiblePri) ? [liveConv] : basePriElems;
-    const secElems = ((this.SEC_ROUTE_ELEMENTS[sec] || this.SEC_ROUTE_ELEMENTS.horadric_arcanist)[dS]) || ['magic'];
-    const sharedElems = priElems.filter(e => secElems.includes(e));
-    const isSameType = sharedElems.length > 0;
-    const primarySecElem = secElems[0] || 'magic';
+    const isConvertiblePri = pri === 'zealot_penitent' || pri === 'shadow_assassin' || pri === 'holy_crusader' || pri === 'valkyrie_ranger' || (pri === 'primal_druid' && doc === 'B');
+
+    let domPriElem = 'light';
+    let bestW = -1;
+    for (const [el, w] of Object.entries(priDocV2.slots.single.baseDamageWeights)) {
+      if ((w || 0) > bestW) {
+        bestW = w || 0;
+        domPriElem = el;
+      }
+    }
+    if (liveConv && isConvertiblePri) domPriElem = liveConv;
+
+    const priElems = [domPriElem];
+    const primarySecElem = secDocV2.conversionElement;
+    const secElems = [primarySecElem];
+    const isSameType = domPriElem === primarySecElem;
+    const sharedElems = isSameType ? [domPriElem] : [];
     const elemToLabel = (arr) => arr.map(e => this.ELEMENT_NAMES_CN[e] || e).join('/');
 
+    // Core-Sim v2 Four-Bucket Firewall: single capped Sub-Mastery More slot (1.00x -> 1.30x) & 6-pt 25%->30% Native Conversion
+    // Zero artificial FCR/IAS, DR, Keystone Synergy, or extra 34.4% hit subsidies!
+    const skillMult = calcSubMasteryMoreMultiplier(pts);
+    const conversionAlpha = calcSubMasteryConversionAlpha(pts);
+    const conversionPct = Number((conversionAlpha * 100).toFixed(1));
+    const keystoneInfo = resolveKeystoneForTagsV2(
+      pri || 'storm_sorcery',
+      sec || 'horadric_arcanist',
+      priDocV2.slots.single.archetypeTag,
+      secDocV2.infusionTag,
+      pts
+    );
+
     if (isSameType) {
-      const isPurePhysMatch = sharedElems.length === 1 && sharedElems[0] === 'phys';
-      const skillMult = 1 + pts * 0.0075; // 满24点 +18.0% 独立本系技能倍率
-      const pierceBonus = isPurePhysMatch ? 0 : Math.round(pts * 0.5); // 满24点 -12% 本系敌抗穿透
-      const cbBonus = isPurePhysMatch ? Math.round(pts * 0.5) : 0;     // 物理同系满24点 +12% 压碎CB
-      const edBonus = isPurePhysMatch ? pts * 3 : 0;                   // 物理同系满24点 +72% ED
       return {
         mode: 'same_type',
         isSameType: true,
@@ -899,34 +919,32 @@ export const BuildSynergyCore: any = {
         secElems,
         sharedElems,
         primarySecElem,
+        conversionElem: primarySecElem,
+        conversionAlpha,
+        conversionPct,
+        keystoneTitle: keystoneInfo.displayTitle,
+        keystoneMatrixKey: keystoneInfo.matrixKey,
         sharedLabel: elemToLabel(sharedElems),
         priLabel: elemToLabel(priElems),
         secLabel: elemToLabel(secElems),
         pts,
         skillMult,
         skillBonusPct: Number(((skillMult - 1) * 100).toFixed(1)),
-        pierceBonus,
-        cbBonus,
-        edBonus,
+        pierceBonus: 0,
+        cbBonus: 0,
+        edBonus: 0,
         fcrIasBonus: 0,
         drBonus: 0,
         ksSynBonus: 0,
         crossStrikeRatio: 0,
-        title: `★ 同系专精共鸣 (${elemToLabel(sharedElems)})`,
+        crossStrikePct: 0,
+        title: `★ 同系纯度共鸣 (${elemToLabel(sharedElems)})`,
         badgeCls: 'border-amber-400/80 bg-amber-950/85 text-amber-200',
-        summary: isPurePhysMatch
-          ? `纵向物理尖刀：同系技能倍率 +${((skillMult - 1) * 100).toFixed(1)}% (满24点+18%) · 压碎打击 +${cbBonus}% · 增强伤害 +${edBonus}%`
-          : `纵向同系凿穿：同系技能倍率 +${((skillMult - 1) * 100).toFixed(1)}% (满24点+18%) · 敌方抗性穿透 -${pierceBonus}% (满24点-12%)`,
-        balanceRule: '同系专精强化单系穿透上限与秒王爆发，配合破免大板/信念/衰老追求极致单系峰值'
+        summary: `纵向单系纯度 100%：副修深度独立乘区 +${((skillMult - 1) * 100).toFixed(1)}% (满24点封顶+30%) · 主副单系增伤与单系穿抗 100% 同频聚焦 · 6点基石${keystoneInfo.displayTitle}`,
+        balanceRule: 'Core-Sim v2 四桶法则：同系保持 100% 单系纯度吃满全身单系穿抗与增伤，在 0 抗或已破免首领攻坚中拥有最高理论上限'
       };
     }
 
-    // 异系破壁互补 (Cross-Type / Heterogeneous Discord Resonance)：横向破单系免疫 + 双速与减伤补偿，总收益期望与同系严格对等！
-    const skillMult = 1 + pts * 0.0055; // 满24点 +13.2% 跨系技能倍率
-    const crossStrikeRatio = pts > 0 ? Number((0.14 + pts * 0.0085).toFixed(4)) : 0; // 1~24点附带 14.9%~34.4% 副修异系破壁伤害（遇主系免疫怪自动 ×1.45 破壁！）
-    const fcrIasBonus = Math.round(pts * 0.8); // 满24点 +19% FCR & IAS 攻施双速提档
-    const drBonus = Math.round(pts * 0.35);    // 满24点 +8% 物理伤害减少
-    const ksSynBonus = Math.round(pts * 0.6);  // 满24点 +14% 基石谐振
     return {
       mode: 'cross_type',
       isSameType: false,
@@ -934,7 +952,12 @@ export const BuildSynergyCore: any = {
       secElems,
       sharedElems: [],
       primarySecElem,
-      sharedLabel: `${elemToLabel(priElems)} × ${elemToLabel(secElems)}`,
+      conversionElem: primarySecElem,
+      conversionAlpha,
+      conversionPct,
+      keystoneTitle: keystoneInfo.displayTitle,
+      keystoneMatrixKey: keystoneInfo.matrixKey,
+      sharedLabel: `${elemToLabel(priElems)} → ${elemToLabel(secElems)}`,
       priLabel: elemToLabel(priElems),
       secLabel: elemToLabel(secElems),
       pts,
@@ -943,17 +966,17 @@ export const BuildSynergyCore: any = {
       pierceBonus: 0,
       cbBonus: 0,
       edBonus: 0,
-      fcrIasBonus,
-      drBonus,
-      ksSynBonus,
-      crossStrikeRatio,
-      crossStrikePct: Number((crossStrikeRatio * 100).toFixed(1)),
-      title: `❖ 异系破壁互补 (${elemToLabel(priElems)} × ${elemToLabel(secElems)})`,
+      fcrIasBonus: 0,
+      drBonus: 0,
+      ksSynBonus: 0,
+      crossStrikeRatio: 0,
+      crossStrikePct: 0,
+      title: `❖ 异系原生转伤 (${elemToLabel(priElems)} → ${elemToLabel(secElems)})`,
       badgeCls: 'border-teal-400/80 bg-teal-950/85 text-teal-200',
-      summary: pts > 0
-        ? `横向全能破免：跨系倍率 +${((skillMult - 1) * 100).toFixed(1)}% · 主攻附带 ${ (crossStrikeRatio * 100).toFixed(1) }% ${this.ELEMENT_NAMES_CN[primarySecElem] || '异系'}破壁伤(遇主系免疫怪×1.45破免) · 双速 +${fcrIasBonus}% · 减伤 +${drBonus}%`
-        : `横向全能破免（投入副修点后激活）：满24点享 +13.2% 跨系倍率 + 34.4% ${this.ELEMENT_NAMES_CN[primarySecElem] || '异系'}破免附伤 + 19% 攻施双速 + 8% 减伤`,
-      balanceRule: '异系搭配不拼单系极限穿透，而是以【异系混伤自动绕过单系免疫 + 双速卡高档位 + 物理减伤】实现全词缀通刷，综合 DPS×EHP 期望与同系误差 <4%'
+      summary: pts >= 6
+        ? `6点基石已开启原生转系：主攻 ${conversionPct}% 基础伤害转化为 ${this.ELEMENT_NAMES_CN[primarySecElem] || primarySecElem}（按各自单系穿抗独立结算，零双吃） · 副修深度乘区 +${((skillMult - 1) * 100).toFixed(1)}% · 基石${keystoneInfo.displayTitle}`
+        : `未满6点暂未开启转系（当前 ${pts}/6 点）：满 6 点解锁 25%→30% 主攻伤害转 ${this.ELEMENT_NAMES_CN[primarySecElem] || primarySecElem} + ${keystoneInfo.displayTitle}`,
+      balanceRule: 'Core-Sim v2 四桶法则：取消人工异系双速/减伤/谐振补贴，由 6 点基石 25%～30% 原生转系 + 分系独立穿抗自然破除地狱单系百抗免疫'
     };
   },
 
@@ -961,11 +984,12 @@ export const BuildSynergyCore: any = {
     const pri = sl?.primaryMastery || 'storm_sorcery';
     const sec = sl?.secondaryMastery || 'horadric_arcanist';
     const b = this.ensureBuild(sl);
-    const doc = b.doctrine === 'B' ? 'B' : 'A';
-    const secDoc = b.secDoctrine === 'B' ? 'B' : 'A';
+    const doc = b.doctrine || 'A';
+    const secDoc = b.secDoctrine || 'A';
     const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
-    const pRow = (this.PRI_DOCTRINE_SYNERGY[pri] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery)[doc];
-    const sSpec = getSecondaryDoctrineSpec(sec, secDoc);
+    const pTbl = this.PRI_DOCTRINE_SYNERGY[pri] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery;
+    const pRow = pTbl[doc] || pTbl.A;
+    const sSpec = getSecondaryDoctrineSpec(sec, secDoc === 'B' ? 'B' : 'A');
     const sRow = sSpec.syn || this.SEC_PASSIVE_SYNERGY[sec] || this.SEC_PASSIVE_SYNERGY.horadric_arcanist;
     const resProf = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, secTotal);
     return {
@@ -986,6 +1010,7 @@ export const BuildSynergyCore: any = {
     return 1 + (r0 || 0) * 0.008 + mainHardPts * 0.012;
   },
 
+  // Core-Sim v2 Bucket 3 Slot 1: Pure Primary Hard-Point Tree Synergy (eliminates double-dipped secondary multipliers!)
   calcPrimarySkillMultiplier(sl, skillKind, includeKeystoneDisplay = false) {
     const b = this.ensureBuild(sl);
     const prof = this.getSynergyProfileForSlot(sl);
@@ -995,18 +1020,13 @@ export const BuildSynergyCore: any = {
     const activeAoeRk = isDocB ? r4 : r2;
     const activeSinRk = isDocB ? r5 : r3;
     const utilHardSyn = (r0 || 0) * prof.util0ToMain + (r1 || 0) * prof.util1ToMain;
-    const tier1Mult = secTotal >= 6 ? (1.12 * (1 + secTotal * 0.0075)) : 1.0;
-    const tier2Mult = secTotal >= 18 ? 1.08 : 1.0;
-    const ksMult = includeKeystoneDisplay ? (tier1Mult * tier2Mult) : tier2Mult;
-    const dualResMult = prof.resonance ? prof.resonance.skillMult : 1.0;
+    const subMoreForDisplay = includeKeystoneDisplay ? calcSubMasteryMoreMultiplier(secTotal) : 1.0;
     if (skillKind === 'chain_light') {
-      const secMod = (1 + secTotal * prof.secAoePerPt) * dualResMult;
-      const rawM = (1 + activeAoeRk * prof.aoePerLvl) * (1 + activeSinRk * prof.sinToAoe + utilHardSyn) * secMod * ksMult;
+      const rawM = (1 + activeAoeRk * prof.aoePerLvl) * (1 + activeSinRk * prof.sinToAoe + utilHardSyn) * subMoreForDisplay;
       return Number.isFinite(rawM) ? Math.min(18.0, Math.max(1.0, rawM)) : 1.0;
     }
     if (skillKind === 'light_bolt') {
-      const secMod = (1 + secTotal * prof.secSinPerPt) * dualResMult;
-      const rawM = (1 + activeSinRk * prof.sinPerLvl) * (1 + activeAoeRk * prof.aoeToSin + utilHardSyn) * secMod * ksMult;
+      const rawM = (1 + activeSinRk * prof.sinPerLvl) * (1 + activeAoeRk * prof.aoeToSin + utilHardSyn) * subMoreForDisplay;
       return Number.isFinite(rawM) ? Math.min(18.0, Math.max(1.0, rawM)) : 1.0;
     }
     return 1.0;

@@ -2,6 +2,30 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v98 — 阶段二实时运行时全面切流：25fps 战斗循环、六系独立穿抗、0点零白嫖、第5槽 oskill 调度与 Schema v2 存档迁移 (2026-12-13)
+
+### 1. `[运行时切流·属性与协同]` 角色属性聚合（`statsAndPierce.ts`）与流派协同引擎（`buildSynergyEngine.ts`）全面接入 Core-Sim v2
+- **废除手写副职双层分支与隐藏圣契私货，切换为 `MasteryPluginV2` 单一事实源**（`src/core-sim/formulas/statsAndPierce.ts` / `src/core-sim/formulas/buildSynergyEngine.ts` / `src/core-sim/v2/masteryRegistry.ts`）：
+  - 删除 `statsAndPierce.ts` 中 130+ 行手写副职 `if/else` 数值分支及 `chronicleKernel.ts` 中未在面板公示的影子副职加成表，统一由 `accumulateSecondaryNodeStatsV2` 实时聚合 48 个副修节点与 16 个 18 点显化词缀；`formatSecondaryPassiveLiveLine` 与圣盾 75% 满格挡敏捷反推求解器同步切流至同一份 `NodeStatModifierV2` 数据源。
+  - **四维属性桶 2 加法平权**：移除旧版精力 `1.85x` 独立法伤总乘区后门（`energy_spell_mult` 归一为 `1.0`），将法系精力（`+1.0%/点` `v2_caster_ene_inc_pct`）与武学力量、远程敏捷统一纳入桶 2 加法增伤池。
+  - **六系独立穿抗向量与 `[-75%, 95%]` 抗性硬边界**：新增 `classifyEquippedElemPierceAndIncV2` 将全身装备单系穿抗/增伤与稀有三元素 `pierce_all_elem` 严格拆分为 `pierce_by_elem` / `inc_dmg_by_elem` 六维向量，彻底根除「单系电穿穿透异系转伤」的串系漏洞，并将有效敌抗下限收敛至 `-75%`（最高 `1.75x` 负抗放大）。
+  - **苦修副修 A 纯战力闭环**：配点蓝图与运行时属性彻底移除副修 `MF` 经济分流与 18 点战旗副修剖尸（`0%` 经济沉没），全额兑现物理穿抗、压碎打击与 `-10%` 挫志减伤（`enemy_dmg_weaken_pct`）。
+
+### 2. `[运行时切流·25fps 战斗循环]` 四桶防火墙、6 点 `25%→30%` 原生转系、零白嫖防线与主×副硬编码彻底解耦
+- **清零全部 0 点副职免费攻防与主×副职业名私货**（`src/core-sim/combat/chronicleKernel.ts` / `src/core-sim/combat/monsterEcology.ts`）：
+  - 副修游侠 `0~17` 点不再免费召唤女武神、不再白送 `18%` 侧闪与 `25%` 穿刺；副修德鲁伊 `0~17` 点不再免费召唤狼群、不再白送 `18%` 护主拦截与 `15%` 橡木生命；副修刺客移除未公示的 `0.65x` 负面状态时长隐形折减；所有副职后台协战统一归口至 18 点 `SecondaryDoctrineSpecV2.manifestation` 声明式管线。
+  - 圣堂祝锤环绕上限/碰撞周期、刺客双龙爪踢击次数/哨卫齐射周期与亡者尸爆倍率全面解除对副职 ID 的硬编码判断，改为消费标准化机制词缀（`orbit_capacity_bonus`、`construct_tick_haste_pct`、`finisher_extra_strikes`、`corpse_blast_amp_pct`）。
+- **`executeHeroSkill` 落地四桶防火墙与原生转系结算**（`src/core-sim/combat/combatTickEngine.ts`）：
+  - 取消旧版 `cross_elem_strike_ratio`（1 点白送 `14.85%`、满点额外附伤 `34.4%` + 双速/物免/谐振补贴），改为满 6 点基石开启主攻 `25.0% → 30.0%` 原生副修元素转系（`computeV2ConvertedMitigatedDamage` 分系独立结算增伤与抗性，零双吃）并按 `procCoeff` 实时触发 `4×4` 跨标签基石（`triggerV2KeystoneOnHit`）。
+  - 主技能桶 3 唯一副修乘区严格锁定在 `subMasteryMore ≤ 1.30x`，`keystone_synergy_pct` 与主攻直伤 100% 物理隔离；元素超载统一收敛至 `1.32x`；压碎打击（CB）实装 `procCoeff` 折算与单次 `6.0x` 直伤上限双锁。
+
+### 3. `[第5主动槽 & 存档迁移]` 25fps 第 5 槽 `oskill` 自动调度、副手切手防火墙与 `schemaVersion: 2` 全链路无损迁移
+- **第 5 槽 `oskill` 实时参战**（`src/core-sim/combat/chronicleKernel.ts` / `src/core-sim/v2/oskillEngine.ts`）：
+  - 25fps 帧循环实时驱动第 5 槽 Gambit 评估器（`evaluateFifthSlotGambitTickV2`）：支持副手《战争召唤》花费 `4帧` 切手自动续杯战斗体制与护盾（严格执行本职 `+3` 软顶）、主手驻场召唤《古树巨熊》（切至副手瞬间自动消散，严防副手白嫖常驻召唤）、副手《娜吉秘杖》濒危救援随从并精准扣减聚气次数。
+- **全生命周期 `CharBuildV2`（`schemaVersion: 2`）双向无损同步**：
+  - 在建号、切槽、IndexedDB 滚动双缓冲读写（`tryRestoreFromIdb` / `flushToIdb`）与 Base64 存档码导入全入口挂载 `syncSlotCharBuildV2`，老存档读入自动无损升级为 `schemaVersion: 2`，同时保持现有 UI 视图层 100% 零报错兼容。
+- **新增 `[v98]` 25fps 实时运行时回归测试套件**（`scripts/test_headless_core_sim.mjs`）：全量覆盖 0 点零白嫖、主副解耦、1 点防跳变、6 点原生转系破百抗免疫、六系穿抗隔离、`keystone_synergy_pct` 防火墙、第 5 槽切手战吼/驻场熊消散/聚气扣减与老存档自动升级。
+
 ## v97 — Core-Sim v2 插件化专精底座、100BP 静态预算造币审计器、四桶六系转系防火墙、4×4 标签基石矩阵与第 5 主动槽 oskill 引擎 (2026-12-13)
 
 ### 1. `[架构重构·阶段一]` 零历史包袱 Core-Sim v2 领域模型与动态可扩展专精插件注册中心

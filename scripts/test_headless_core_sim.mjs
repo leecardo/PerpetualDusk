@@ -1416,10 +1416,10 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     CoreSim.executeHeroSkill('static_field', [pTarget1], necroStWithOv, necroMercSt);
     const miasmaWithOv = pTarget1.poisonDotDmg;
 
-    assert.ok(Math.abs(novaWithOv / novaNoOv - 1.38) < 0.03, `[v85 #3] Poison Nova scales by 1.38x with Elemental Overload (${novaNoOv} -> ${novaWithOv})`);
-    assert.ok(Math.abs(miasmaWithOv / miasmaNoOv - 1.38) < 0.03, `[v85 #3] Slot-1 Poison Miasma tick base ALSO scales by 1.38x (${miasmaNoOv} -> ${miasmaWithOv})`);
+    assert.ok(Math.abs(novaWithOv / novaNoOv - 1.32) < 0.03, `[v85 #3 / v98] Poison Nova scales by Core-Sim v2 1.32x with Elemental Overload (${novaNoOv} -> ${novaWithOv})`);
+    assert.ok(Math.abs(miasmaWithOv / miasmaNoOv - 1.32) < 0.03, `[v85 #3 / v98] Slot-1 Poison Miasma tick base ALSO scales by Core-Sim v2 1.32x (${miasmaNoOv} -> ${miasmaWithOv})`);
 
-    // [v85 #4] Dual-AoE Ground DoTs (Meteor Fire Pool, etc.) scale with Energy spell multiplier (1.00x -> 1.85x)
+    // [v85 #4 / v98] Dual-AoE Ground DoTs (Meteor Fire Pool, etc.) scale cleanly via Core-Sim v2 Bucket 2 Additive Energy Pool (zero 1.85x extra More loophole!)
     CoreSim.ChronicleRuntime.createNewCharacterSlot('双范围精力乘区号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
     const sorcSl = CoreSim.ChronicleRuntime.getActiveSlot();
     sorcSl.level = 85;
@@ -1432,14 +1432,16 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     CoreSim.executeHeroSkill('light_bolt', [mTargetEne0], sorcStEne0, necroMercSt);
     const zoneDmgEne0 = CoreSim.Game.combat.dualAoeZoneDmg;
 
-    sorcSl.charBuild.ene = 270; // caps energy_spell_mult at 1.85x
+    sorcSl.charBuild.ene = 270; // +270% Bucket 2 caster additive pool -> edMult = 1 + (270 + base) / 360
     const sorcStEneMax = CoreSim.getHeroAggregatedStats();
-    assert.strictEqual(sorcStEneMax.energy_spell_mult, 1.85, '[v85 #4] Pure caster reached 1.85x Energy spell multiplier');
+    assert.strictEqual(sorcStEneMax.energy_spell_mult, 1.0, '[v85 #4 / v98] Legacy independent energy_spell_mult loophole neutralized to 1.0');
+    assert.ok(sorcStEneMax.v2_caster_ene_inc_pct >= 270, `[v85 #4 / v98] Caster Energy mapped into Bucket 2 additive pool (${sorcStEneMax.v2_caster_ene_inc_pct}%)`);
     const mTargetEne1 = { uid: 'mt_1', name: '陨石木桩1', hp: 300000, maxHp: 300000, lvl: 80, resProfile: { fire: 0, cold: 0 } };
     CoreSim.Game.combat.enemies = [mTargetEne1];
     CoreSim.executeHeroSkill('light_bolt', [mTargetEne1], sorcStEneMax, necroMercSt);
     const zoneDmgEneMax = CoreSim.Game.combat.dualAoeZoneDmg;
-    assert.ok(Math.abs(zoneDmgEneMax / zoneDmgEne0 - 1.85) < 0.04, `[v85 #4] Meteor burning ground DoT scales by 1.85x with Energy (${zoneDmgEne0} -> ${zoneDmgEneMax})`);
+    const expectedEneBucket2Ratio = (1 + sorcStEneMax.v2_caster_ene_inc_pct / 360) / (1 + (sorcStEne0.v2_caster_ene_inc_pct || 0) / 360);
+    assert.ok(Math.abs(zoneDmgEneMax / zoneDmgEne0 - expectedEneBucket2Ratio) < 0.04, `[v85 #4 / v98] Meteor burning ground DoT scales via Bucket 2 additive Energy (${zoneDmgEne0} -> ${zoneDmgEneMax}, expected ~${expectedEneBucket2Ratio.toFixed(3)}x)`);
 
     // [v85 #5] Smart Combo Allocation achieves TRUE 75% Max Block for Lv.88 Sorceress + Secondary Crusader A with an ordinary Monarch
     Math.random = origRng85;
@@ -3414,4 +3416,292 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   }
 
   console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, 100-BP Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
+}
+
+// ============================================================================
+// [v98] Phase 2 Live 25fps Combat Loop, Zero-Freebie, Native Conversion,
+//       6-Element Pierce, 5th-Slot Oskill Firewall & Schema v2 Save Cutover Suite
+// ============================================================================
+{
+  const origRng98 = Math.random;
+  try {
+    // 1. Live 25fps Zero-Point Secondary Audit: 0-pt Ranger / Druid / Arcanist / Penitent grant ZERO free summons, dodge, intercept, Oak, hammers, or MF!
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v98零白嫖校验号', 'softcore', 'storm_sorcery', 'valkyrie_ranger', 'pure_zero_legacy_lv1');
+    const sl98 = CoreSim.ChronicleRuntime.getActiveSlot();
+    sl98.level = 85;
+    sl98.charBuild.doctrine = 'A';
+    sl98.charBuild.secDoctrine = 'A';
+    sl98.charBuild.secSkills = [0, 0, 0, 0];
+    CoreSim.syncSlotCharBuildV2(sl98);
+
+    const stRanger0 = CoreSim.getHeroAggregatedStats();
+    const mercSt98 = CoreSim.getMercAggregatedStats();
+    assert.strictEqual(stRanger0.dodge_pct, 0, '[v98 #1] 0-pt Secondary Ranger grants 0% dodge');
+    assert.strictEqual(stRanger0.pierce_arrow_pct, 0, '[v98 #1] 0-pt Secondary Ranger grants 0% projectile pierce');
+    assert.strictEqual(stRanger0.cross_elem_strike_ratio, 0, '[v98 #1] Legacy cross_elem_strike_ratio subsidy permanently zeroed');
+
+    Math.random = () => 0.01;
+    assert.strictEqual(
+      CoreSim.ChronicleRuntime.tryMasteryBlockOrParry({ lvl: 85, bypassDef: false }, stRanger0),
+      false,
+      '[v98 #1] 0-pt Secondary Ranger never dodges in tryMasteryBlockOrParry even on 1% roll'
+    );
+
+    const dummyValk0 = { uid: 'd_valk0', name: '零点女武神木桩', hp: 100000, maxHp: 100000, lvl: 85, resProfile: { phys: 0, light: 0 } };
+    CoreSim.Game.combat.enemies = [dummyValk0];
+    for (const tk of [16, 32, 48]) {
+      CoreSim.Game.combat.tick = tk;
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummyValk0], stRanger0, mercSt98);
+    }
+    assert.strictEqual(dummyValk0.hp, 100000, '[v98 #1] 0-pt Secondary Ranger summons ZERO Valkyrie strikes across ticks 16/32/48');
+
+    // Invest 18 pts into Secondary Ranger A -> unlocks dodge + 18-pt Golden Valkyrie Manifestation on tick 16!
+    sl98.charBuild.secSkills = [6, 6, 6, 0];
+    CoreSim.syncSlotCharBuildV2(sl98);
+    const stRanger18 = CoreSim.getHeroAggregatedStats();
+    assert.ok(stRanger18.dodge_pct > 0, `[v98 #1] 18-pt Secondary Ranger unlocks earned dodge (${stRanger18.dodge_pct}%)`);
+    assert.strictEqual(stRanger18.sec_manifested, true);
+    CoreSim.Game.combat.tick = 16;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummyValk0], stRanger18, mercSt98);
+    assert.ok(dummyValk0.hp < 100000, '[v98 #1] 18-pt Secondary Ranger Manifestation deals physical pulse on tick 16');
+
+    // Switch secondary to 0-pt Primal Druid B -> 0% Oak Sage, 0% Pack Intercept, 0 Wolf strikes on ticks 14/28!
+    sl98.secondaryMastery = 'primal_druid';
+    sl98.charBuild.secDoctrine = 'B';
+    sl98.charBuild.secSkills = [0, 0, 0, 0];
+    CoreSim.syncSlotCharBuildV2(sl98);
+    const stDruid0 = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stDruid0.oak_sage_pct, 0, '[v98 #1] 0-pt Secondary Druid grants 0% Oak Sage life');
+    assert.strictEqual(stDruid0.pack_intercept_pct, 0, '[v98 #1] 0-pt Secondary Druid grants 0% wolf pack intercept');
+    assert.strictEqual(
+      CoreSim.ChronicleRuntime.tryMasteryBlockOrParry({ lvl: 85, bypassDef: false }, stDruid0),
+      false,
+      '[v98 #1] 0-pt Secondary Druid never intercepts in tryMasteryBlockOrParry'
+    );
+    const dummyWolf0 = { uid: 'd_wolf0', name: '零点狼群木桩', hp: 100000, maxHp: 100000, lvl: 85, resProfile: { phys: 0 } };
+    CoreSim.Game.combat.enemies = [dummyWolf0];
+    for (const tk of [14, 28]) {
+      CoreSim.Game.combat.tick = tk;
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummyWolf0], stDruid0, mercSt98);
+    }
+    assert.strictEqual(dummyWolf0.hp, 100000, '[v98 #1] 0-pt Secondary Druid summons ZERO Wolf Pack strikes across ticks 14/28');
+
+    // Decoupled Crusader A + Arcanist A: 0-pt Arcanist keeps 5 hammers & 10-tick period; 10-pt Arcanist s2 unlocks +2 orbit capacity (7 hammers) & 8-tick period!
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v98圣锤解耦号', 'softcore', 'holy_crusader', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const palSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    palSl.level = 85;
+    palSl.charBuild.doctrine = 'A';
+    palSl.charBuild.secDoctrine = 'A';
+    palSl.charBuild.secSkills = [0, 0, 0, 0];
+    CoreSim.Game.equipped.weapon = CoreSim.createSocketedBase('flail', 4, 'normal', false, 85);
+    CoreSim.syncSlotCharBuildV2(palSl);
+    const palSt0 = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(palSt0.orbit_capacity_bonus, 0, '[v98 #1] 0-pt Secondary Arcanist grants 0 extra hammer capacity');
+    CoreSim.ChronicleRuntime.orbitingHammers = 0;
+    CoreSim.Game.combat.hero.skillKind = 'chain_light';
+    CoreSim.Game.combat.hero.state = 'casting';
+    CoreSim.Game.combat.hero.actionF = 6;
+    CoreSim.Game.combat.hero.elapsed = 6;
+    const dummyHam = { uid: 'd_ham', name: '圣锤木桩', hp: 500000, maxHp: 500000, lvl: 85, resProfile: { magic: 0 } };
+    for (let i = 0; i < 8; i++) {
+      CoreSim.Game.combat.tick = 1 + i * 2; // odd ticks so no hammer collision fires yet
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummyHam], palSt0, mercSt98);
+    }
+    assert.strictEqual(CoreSim.ChronicleRuntime.orbitingHammers, 5, '[v98 #1] Crusader A + 0-pt Arcanist caps strictly at 5 orbiting hammers (not 7)');
+
+    palSl.charBuild.secSkills = [0, 0, 10, 0]; // sec_arc_a_s2 = 10 -> +2 orbit_capacity_bonus & +20% construct_tick_haste_pct
+    CoreSim.syncSlotCharBuildV2(palSl);
+    const palSt10 = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(palSt10.orbit_capacity_bonus, 2, '[v98 #1] 10-rank sec_arc_a_s2 unlocks +2 orbit_capacity_bonus');
+    for (let i = 0; i < 3; i++) {
+      CoreSim.Game.combat.tick = 21 + i * 2;
+      CoreSim.ChronicleRuntime.stepHeterogeneousResources([dummyHam], palSt10, mercSt98);
+    }
+    assert.strictEqual(CoreSim.ChronicleRuntime.orbitingHammers, 7, '[v98 #1] Crusader A + 10-rank sec_arc_a_s2 reaches 7 orbiting hammers cleanly');
+
+    // Pure-Combat Penitent Sec A: 24-pt allocation grants 0 MF and 10% enemy_dmg_weaken_pct at 18-pt Banner
+    palSl.secondaryMastery = 'zealot_penitent';
+    palSl.charBuild.secDoctrine = 'A';
+    palSl.charBuild.secSkills = [0, 0, 0, 0];
+    CoreSim.syncSlotCharBuildV2(palSl);
+    const mfBase0 = CoreSim.getHeroAggregatedStats().magic_find;
+    palSl.charBuild.secSkills = [6, 6, 9, 3];
+    CoreSim.syncSlotCharBuildV2(palSl);
+    const stPenA24 = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stPenA24.magic_find, mfBase0, '[v98 #1] 24-pt Zealot Penitent Sec A adds strictly 0% MF (100% pure combat budget)');
+    assert.strictEqual(stPenA24.enemy_dmg_weaken_pct, 10, '[v98 #1] 18-pt Ancestral Banner grants +10% enemy damage weaken');
+
+    // 2. Live `executeHeroSkill` Native 25%->30% Conversion, 1-pt Anti-Cliff, 6-Element Independent Pierce & Keystone Synergy Firewall
+    Math.random = () => 0.99; // deterministic direct hit without random crit/keystone proc
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v98原生转系号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const convSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    convSl.level = 85;
+    convSl.charBuild.doctrine = 'A';    // Primary: Lightning
+    convSl.charBuild.secDoctrine = 'B'; // Secondary: Horadric Arcanist B -> Fire conversion!
+    convSl.charBuild.priSkills = [1, 1, 12, 18, 0, 0];
+    CoreSim.Game.equipped.weapon = CoreSim.createSocketedBase('crystal_sword', 4, 'normal', false, 85);
+    CoreSim.Game.sunderEnabled = false;
+
+    const runHitVsLightImmune = (secArr) => {
+      convSl.charBuild.secSkills = secArr;
+      CoreSim.syncSlotCharBuildV2(convSl);
+      const stHere = CoreSim.getHeroAggregatedStats();
+      const immDummy = { uid: 'imm_l', name: '百抗电免木桩', hp: 500000, maxHp: 500000, lvl: 85, resProfile: { light: 150, fire: 0, magic: 0 } };
+      CoreSim.Game.combat.enemies = [immDummy];
+      CoreSim.executeHeroSkill('light_bolt', [immDummy], stHere, mercSt98);
+      return 500000 - immDummy.hp;
+    };
+
+    assert.strictEqual(runHitVsLightImmune([0, 0, 0, 0]), 0, '[v98 #2] 0-pt secondary deals 0 damage to 150% Lightning-immune target');
+    assert.strictEqual(runHitVsLightImmune([1, 0, 0, 0]), 0, '[v98 #2] 1-pt secondary deals 0 damage (eliminated legacy 1-pt 14.85% free cross-hit cliff!)');
+    assert.strictEqual(runHitVsLightImmune([5, 0, 0, 0]), 0, '[v98 #2] 5-pt secondary (<6 Keystone threshold) deals 0 converted damage');
+    const dmgConv6 = runHitVsLightImmune([6, 0, 0, 0]);
+    const dmgConv24 = runHitVsLightImmune([8, 8, 5, 3]);
+    assert.ok(dmgConv6 > 0, `[v98 #2] 6-pt Keystone unlocks 25% native Lightning->Fire conversion breaching 150% immune (${dmgConv6})`);
+    assert.ok(dmgConv24 > dmgConv6 * 1.15, `[v98 #2] 24-pt secondary scales converted Fire damage via 30% share + 1.30x subMasteryMore (${dmgConv6} -> ${dmgConv24})`);
+
+    // 6-Element Independent Pierce & [-75%, 95%] Floor Check
+    const lightFacetRing = CoreSim.createRareItem('ring_base', 85, true, 1);
+    lightFacetRing.modifiers = [{ stat: 'enemy_light_res_pierce', value: 25, label: '-25% 敌人闪电抗性', source: 'test' }];
+    CoreSim.Game.equipped.ring = lightFacetRing;
+    convSl.charBuild.secSkills = [6, 0, 0, 0]; // s0 on Arcanist B has 0 fire pierce
+    CoreSim.syncSlotCharBuildV2(convSl);
+    const stPierceIso = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stPierceIso.pierce_by_elem.light, 25, '[v98 #2] Lightning facet classified into pierce_by_elem.light');
+    assert.strictEqual(stPierceIso.pierce_by_elem.fire, 0, '[v98 #2] Lightning facet grants 0 fire pierce');
+    const dual50Dummy = { uid: 'd_50', name: '双50抗木桩', hp: 100000, maxHp: 100000, lvl: 85, resProfile: { light: 50, fire: 50 } };
+    const effLight = CoreSim.calcEnemyEffectiveLightRes(dual50Dummy, stPierceIso, mercSt98, 'light');
+    const effFire = CoreSim.calcEnemyEffectiveLightRes(dual50Dummy, stPierceIso, mercSt98, 'fire');
+    assert.strictEqual(effLight.res, 25, '[v98 #2] Lightning pierce reduces enemy Light Res 50% -> 25%');
+    assert.strictEqual(effFire.res, 50, '[v98 #2] Lightning pierce does NOT leak into enemy Fire Res (stays 50%)');
+
+    const negDummy = { uid: 'd_neg', name: '负抗下界木桩', hp: 100000, maxHp: 100000, lvl: 85, resProfile: { light: -65 } };
+    const effFloor = CoreSim.calcEnemyEffectiveLightRes(negDummy, stPierceIso, mercSt98, 'light');
+    assert.strictEqual(effFloor.res, -75, '[v98 #2] Effective enemy resistance strictly clamped at -75% floor (1.75x amplification cap)');
+    CoreSim.Game.equipped.ring = null;
+
+    // Keystone Synergy Firewall: +120% keystone_synergy_pct must NOT inflate main-skill direct hit!
+    const measureDeterministicMainHit = (extraKsSyn) => {
+      const ksRing = CoreSim.createRareItem('ring_base', 85, true, 1);
+      ksRing.modifiers = extraKsSyn > 0 ? [{ stat: 'keystone_synergy_pct', value: extraKsSyn, source: 'test' }] : [];
+      CoreSim.Game.equipped.ring = ksRing;
+      const stK = CoreSim.getHeroAggregatedStats();
+      const dK = { uid: 'd_ks', name: '防火墙木桩', hp: 500000, maxHp: 500000, lvl: 85, resProfile: { light: 0, fire: 0 } };
+      // Fix minD == maxD via temporary singleRange snapshot for exact deterministic comparison
+      const kitHere = CoreSim.getActiveMasteryKit();
+      const origRange = kitHere.skills.light_bolt.singleRange;
+      kitHere.skills.light_bolt.singleRange = [200, 200];
+      try {
+        CoreSim.executeHeroSkill('light_bolt', [dK], stK, mercSt98);
+      } finally {
+        kitHere.skills.light_bolt.singleRange = origRange;
+      }
+      return 500000 - dK.hp;
+    };
+    const hitKs0 = measureDeterministicMainHit(0);
+    const hitKs120 = measureDeterministicMainHit(120);
+    assert.strictEqual(hitKs120, hitKs0, `[v98 #2] +120% keystone_synergy_pct is 100% isolated from main-skill direct hit (${hitKs0} === ${hitKs120})`);
+    CoreSim.Game.equipped.ring = null;
+
+    // 3. Live 25fps 5th-Slot Oskill Gambit Scheduling & Offhand Weapon-Swap Firewall
+    // (a) Offhand CTA Battle Orders auto-casts with 4-frame swap penalty & D2 +3 soft cap check
+    const ctaSwap = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    ctaSwap.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
+    CoreSim.Game.equipped.alt_weapon = ctaSwap;
+    const stSorcCta = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stSorcCta.mounted_oskill_v2?.oskillId, 'oskill_battle_orders', '[v98 #3] Offhand CTA auto-mounts to 5th oskill slot');
+    assert.strictEqual(stSorcCta.mounted_oskill_v2?.requiresWeaponSwapCast, true, '[v98 #3] Offhand CTA flagged as weapon-swap cast');
+    assert.ok(stSorcCta.mounted_oskill_v2.effectiveSkillLevel >= 6, '[v98 #3] Cross-class Sorceress receives full +6 CTA Battle Orders level');
+
+    // Verify Zealot Penitent native owner gets soft-capped to +3 on CTA
+    convSl.primaryMastery = 'zealot_penitent';
+    const stBarbCta = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stBarbCta.mounted_oskill_v2?.sameClassCappedBaseLevel, 3, '[v98 #3] Native Zealot Penitent CTA Battle Orders soft-capped at +3');
+    convSl.primaryMastery = 'storm_sorcery';
+
+    CoreSim.Game.combat.tick = 100;
+    CoreSim.Game.combat._lastOskillCastTick = -999;
+    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.hero.absorbShield = 0;
+    CoreSim.Game.combat.hero.elapsed = 5;
+    const oskillDummy = { uid: 'd_osk', name: '第5槽木桩', hp: 500000, maxHp: 500000, lvl: 85, atkDmg: [1, 1], totalF: 999, elapsed: 0, resProfile: { phys: 0, light: 0, fire: 0 } };
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
+    assert.ok(CoreSim.Game.combat.oskillBoBuffTicks >= 2990, '[v98 #3] Live 25fps combat auto-casts offhand CTA Battle Orders buff');
+    assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v98 #3] CTA Battle Orders grants live Battle Ward shield');
+    assert.strictEqual(CoreSim.Game.combat.hero.elapsed, 1, '[v98 #3] Offhand swap-cast deducted exact 4 frames from hero action progress (5 -> 1)');
+
+    // (b) Persistent summon (`oskill_ancient_grizzly`): summons & attacks on main hand, despawns immediately when moved to offhand swap!
+    CoreSim.Game.equipped.alt_weapon = null;
+    const beastMain = CoreSim.createRareItem('flail', 85, true, 1);
+    beastMain.modifiers = [{ stat: 'oskill_ancient_grizzly', value: 5, source: 'runeword' }];
+    CoreSim.Game.equipped.weapon = beastMain;
+    CoreSim.Game.combat.tick = 180; // divisible by 18 so grizzly strikes on summon tick!
+    CoreSim.Game.combat._lastOskillCastTick = -999;
+    CoreSim.Game.combat.oskillGrizzlyAlive = false;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
+    assert.strictEqual(CoreSim.Game.combat.oskillGrizzlyAlive, true, '[v98 #3] Main-hand Ancient Grizzly oskill summons bear in live combat');
+    assert.ok(oskillDummy.hp < 500000, '[v98 #3] Summoned 5th-slot Ancient Grizzly deals physical strike on tick 180');
+
+    // Move Beast to offhand `alt_weapon` -> Offhand Swap Firewall must block persistent summon and despawn Grizzly immediately!
+    CoreSim.Game.equipped.weapon = CoreSim.createSocketedBase('crystal_sword', 4, 'normal', false, 85);
+    CoreSim.Game.equipped.alt_weapon = beastMain;
+    const stSwapBear = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(stSwapBear.mounted_oskill_v2, null, '[v98 #3] Offhand Swap Firewall unmounts persistent summon oskill on alt_weapon');
+    assert.strictEqual(stSwapBear.available_oskills_v2[0]?.eligibleToActivate, false, '[v98 #3] Offhand Swap Firewall flags alt_weapon summon as ineligible');
+    CoreSim.Game.combat.tick = 198;
+    const hpBeforeSwapTick = oskillDummy.hp;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], stSwapBear, mercSt98);
+    assert.strictEqual(CoreSim.Game.combat.oskillGrizzlyAlive, false, '[v98 #3] Moving summon weapon to offhand immediately despawns Grizzly');
+    assert.strictEqual(oskillDummy.hp, hpBeforeSwapTick, '[v98 #3] Despawned offhand Grizzly deals 0 damage');
+
+    // (c) Offhand Naj's Teleport Charges (`teleport_charges_max`) rescues endangered Mercenary and consumes 1 charge!
+    const najStaff = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    najStaff.modifiers = [{ stat: 'teleport_charges_max', value: 69, source: 'set' }];
+    najStaff.curTeleCharges = 10;
+    CoreSim.Game.equipped.alt_weapon = najStaff;
+    CoreSim.Game.combat.tick = 400;
+    CoreSim.Game.combat._lastOskillCastTick = -999;
+    CoreSim.Game.combat.merc.maxHp = 2000;
+    CoreSim.Game.combat.merc.hp = 400; // 20% <= 35% rescue threshold
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
+    assert.strictEqual(najStaff.curTeleCharges, 9, '[v98 #3] Offhand Teleport charge oskill consumed 1 charge (10 -> 9)');
+    assert.ok(CoreSim.Game.combat.merc.hp > 400, '[v98 #3] 5th-slot Teleport rescue restored endangered Mercenary HP');
+    CoreSim.Game.equipped.alt_weapon = null;
+
+    // 4. SchemaVersion: 2 (`charBuildV2`) Persistence & Legacy Save Round-Trip Migration
+    delete convSl.charBuildV2;
+    assert.strictEqual(convSl.charBuildV2, undefined);
+    await CoreSim.ChronicleRuntime.flushToIdb(true);
+    assert.strictEqual(convSl.charBuildV2?.schemaVersion, 2, '[v98 #4] flushToIdb stamps charBuildV2 (schemaVersion: 2) on active slots');
+
+    // Simulate loading a legacy v1 save payload lacking `charBuildV2` from storage adapter
+    const adapter98 = CoreSim.ChronicleRuntime.getStorageAdapter();
+    const rawBufA = await adapter98.loadRollingBuffer('A');
+    const rawBufB = await adapter98.loadRollingBuffer('B');
+    const latestBuf = (!rawBufB || (rawBufA && rawBufA.savedAt >= rawBufB.savedAt)) ? rawBufA : rawBufB;
+    assert.ok(latestBuf && Array.isArray(latestBuf.slots), '[v98 #4] Rolling persistence buffer readable');
+    for (const s of latestBuf.slots) {
+      delete s.charBuildV2;
+    }
+    const v1SimChecksum = CoreSim.crc32Hex(JSON.stringify({
+      slots: latestBuf.slots,
+      realms: latestBuf.realms,
+      itemsLedger: latestBuf.itemsLedger,
+      activeSlotId: latestBuf.activeSlotId,
+    }));
+    await adapter98.saveRollingBuffer('A', { ...latestBuf, bufferTag: 'A', checksumCrc32: v1SimChecksum, savedAt: Date.now() + 5000 }, {
+      slots: latestBuf.slots,
+      realms: Object.values(latestBuf.realms),
+      items: Object.values(latestBuf.itemsLedger),
+    });
+    const restoredOk = await CoreSim.ChronicleRuntime.tryRestoreFromIdb();
+    assert.strictEqual(restoredOk, true, '[v98 #4] tryRestoreFromIdb succeeded on legacy v1 buffer');
+    const migratedSl = CoreSim.ChronicleRuntime.slots.find(s => s.slotId === convSl.slotId);
+    assert.strictEqual(migratedSl.charBuildV2?.schemaVersion, 2, '[v98 #4] tryRestoreFromIdb automatically migrated legacy v1 slot to charBuildV2 (schemaVersion: 2)');
+    assert.strictEqual(migratedSl.charBuildV2?.priDoctrine, 'A');
+    assert.strictEqual(migratedSl.charBuildV2?.secDoctrine, 'B');
+  } finally {
+    Math.random = origRng98;
+  }
+  console.log('[PASS] v98 Phase 2 Live 25fps Combat Loop, Zero-Freebie Enforcement, Native 25%->30% Conversion, 6-Element Pierce, 5th-Slot Oskill Firewall & Schema v2 Migration Suite Verified!');
 }

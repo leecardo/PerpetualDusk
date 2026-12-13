@@ -9,12 +9,13 @@ import {
   AuraAndCurseStripV2,
   CharBuildV2,
   DoctrineIdV2,
+  ElementId,
+  ElementVector6,
   EnemyTargetV2,
   EquippedOskillSourceV2,
   MasteryPluginId,
   MasteryPluginV2,
   PrimaryDoctrineSpecV2,
-  PrimaryRoleSlot,
   SecondaryDoctrineSpecV2,
 } from './types';
 import {
@@ -23,6 +24,7 @@ import {
 } from './budgetAuditor';
 import {
   calcKeystoneSynergyAuxMultiplier,
+  createZeroElementVector6,
   resolveEnemyEffectiveResV2,
   resolveFourBucketSkillHitV2,
 } from './damageEngine';
@@ -107,7 +109,9 @@ export function migrateLegacySlotToCharBuildV2(legacySlot: any): CharBuildV2 {
   const secId: MasteryPluginId =
     legacySlot?.secondaryMastery && legacySlot.secondaryMastery !== priId
       ? legacySlot.secondaryMastery
-      : 'horadric_arcanist';
+      : priId === 'storm_sorcery'
+      ? 'horadric_arcanist'
+      : 'storm_sorcery';
   const level = Math.max(1, Math.min(99, Math.floor(legacySlot?.level || 1)));
   const lb = legacySlot?.charBuild || {};
   const priDocCode: DoctrineIdV2 = lb.doctrine || 'A';
@@ -123,8 +127,14 @@ export function migrateLegacySlotToCharBuildV2(legacySlot: any): CharBuildV2 {
   const priRanks: Record<string, number> = {
     [priDoc.slots.ward.id]: Math.max(0, Math.min(20, Math.floor(priArr[0] || 0))),
     [priDoc.slots.core.id]: Math.max(0, Math.min(20, Math.floor(priArr[1] || 0))),
-    [priDoc.slots.aoe.id]: Math.max(0, Math.min(20, Math.floor((isLegacyB ? priArr[4] : priArr[2]) || 0))),
-    [priDoc.slots.single.id]: Math.max(0, Math.min(20, Math.floor((isLegacyB ? priArr[5] : priArr[3]) || 0))),
+    [priDoc.slots.aoe.id]: Math.max(
+      0,
+      Math.min(20, Math.floor((isLegacyB ? priArr[4] : priArr[2]) || 0))
+    ),
+    [priDoc.slots.single.id]: Math.max(
+      0,
+      Math.min(20, Math.floor((isLegacyB ? priArr[5] : priArr[3]) || 0))
+    ),
   };
 
   const secRanks: Record<string, number> = {
@@ -149,15 +159,194 @@ export function migrateLegacySlotToCharBuildV2(legacySlot: any): CharBuildV2 {
     secDoctrine: secDoc.code,
     priRanks,
     secRanks,
-    mountedOskillId: null,
-    // Grant +2 free beta migration respec tokens so players can freely re-allocate under v2 rules
-    respecTokens: Math.max(3, Math.floor(lb.respecTokens || 0) + 2),
+    mountedOskillId: legacySlot?.charBuildV2?.mountedOskillId ?? lb.mountedOskillId ?? null,
+    respecTokens: Math.max(3, Math.floor(lb.respecTokens || 0)),
   };
 }
 
 /**
+ * Live transactional synchronization between `slot.charBuild` (consumed by existing UI views)
+ * and `slot.charBuildV2` (authoritative Core-Sim v2 keyed schema).
+ * Preserves extensible v2 doctrines (e.g. 'C') and `mountedOskillId` while reflecting live rank changes.
+ */
+export function syncSlotCharBuildV2(slot: any): CharBuildV2 {
+  if (!slot || typeof slot !== 'object') {
+    return migrateLegacySlotToCharBuildV2({});
+  }
+  const priId: MasteryPluginId = slot.primaryMastery || 'storm_sorcery';
+  const secId: MasteryPluginId =
+    slot.secondaryMastery && slot.secondaryMastery !== priId
+      ? slot.secondaryMastery
+      : priId === 'storm_sorcery'
+      ? 'horadric_arcanist'
+      : 'storm_sorcery';
+
+  const lb = slot.charBuild || {};
+  const existingV2: CharBuildV2 | null =
+    slot.charBuildV2 && slot.charBuildV2.schemaVersion === 2 ? slot.charBuildV2 : null;
+
+  // Allow v2 doctrines beyond A/B (e.g. 'C') when set on charBuild.doctrine or charBuildV2.priDoctrine
+  const priDocCode: DoctrineIdV2 =
+    lb.doctrine || existingV2?.priDoctrine || 'A';
+  const secDocCode: DoctrineIdV2 =
+    lb.secDoctrine || existingV2?.secDoctrine || 'A';
+
+  const priDoc = getPrimaryDoctrineV2(priId, priDocCode);
+  const secDoc = getSecondaryDoctrineV2(secId, secDocCode);
+
+  const priArr: number[] = Array.isArray(lb.priSkills) ? lb.priSkills : [0, 0, 0, 0, 0, 0];
+  let secArr: number[] = Array.isArray(lb.secSkills) ? lb.secSkills : [0, 0, 0, 0];
+
+  // Enforce 24-point secondary cap
+  let s0 = Math.max(0, Math.min(12, Math.floor(secArr[0] || 0)));
+  let s1 = Math.max(0, Math.min(12, Math.floor(secArr[1] || 0)));
+  let s2 = Math.max(0, Math.min(12, Math.floor(secArr[2] || 0)));
+  let s3 = Math.max(0, Math.min(12, Math.floor(secArr[3] || 0)));
+  if (s0 + s1 + s2 + s3 > 24) {
+    let rem = 24;
+    s0 = Math.min(s0, rem); rem -= s0;
+    s1 = Math.min(s1, rem); rem -= s1;
+    s2 = Math.min(s2, rem); rem -= s2;
+    s3 = Math.min(s3, rem);
+  }
+  secArr = [s0, s1, s2, s3];
+
+  const priRanks: Record<string, number> = {
+    ...(existingV2 && existingV2.primaryMastery === priId ? existingV2.priRanks : {}),
+  };
+  if (priDocCode === 'A' || priDocCode === 'B') {
+    const isB = priDocCode === 'B';
+    priRanks[priDoc.slots.ward.id] = Math.max(0, Math.min(20, Math.floor(priArr[0] || 0)));
+    priRanks[priDoc.slots.core.id] = Math.max(0, Math.min(20, Math.floor(priArr[1] || 0)));
+    priRanks[priDoc.slots.aoe.id] = Math.max(
+      0,
+      Math.min(20, Math.floor((isB ? priArr[4] : priArr[2]) || 0))
+    );
+    priRanks[priDoc.slots.single.id] = Math.max(
+      0,
+      Math.min(20, Math.floor((isB ? priArr[5] : priArr[3]) || 0))
+    );
+  } else {
+    for (const role of ['ward', 'core', 'aoe', 'single'] as const) {
+      const skId = priDoc.slots[role].id;
+      if (typeof priRanks[skId] !== 'number') {
+        priRanks[skId] = Math.max(0, Math.min(20, Math.floor(priArr[role === 'ward' ? 0 : role === 'core' ? 1 : role === 'aoe' ? 2 : 3] || 0)));
+      }
+    }
+  }
+
+  const secRanks: Record<string, number> = {
+    [secDoc.passiveNodes[0].id]: s0,
+    [secDoc.passiveNodes[1].id]: s1,
+    [secDoc.passiveNodes[2].id]: s2,
+    [secDoc.crossSkill.id]: s3,
+  };
+
+  const synced: CharBuildV2 = {
+    schemaVersion: 2,
+    primaryMastery: priId,
+    secondaryMastery: secId,
+    level: Math.max(1, Math.min(99, Math.floor(slot.level || 1))),
+    stats: {
+      str: Math.max(0, Math.floor(lb.str || 0)),
+      dex: Math.max(0, Math.floor(lb.dex || 0)),
+      vit: Math.max(0, Math.floor(lb.vit || 0)),
+      ene: Math.max(0, Math.floor(lb.ene || 0)),
+    },
+    priDoctrine: priDoc.code,
+    secDoctrine: secDoc.code,
+    priRanks,
+    secRanks,
+    mountedOskillId: lb.mountedOskillId ?? existingV2?.mountedOskillId ?? null,
+    respecTokens: typeof lb.respecTokens === 'number' ? lb.respecTokens : 3,
+  };
+
+  slot.schemaVersion = 2;
+  slot.charBuildV2 = synced;
+  return synced;
+}
+
+/**
+ * Classifies per-item resistance pierce & elemental damage modifiers into strict 6-element v2 vectors.
+ * Eliminates the legacy single-bucket omni-pierce exploit where lightning gear pierced off-element magic/cold/fire!
+ */
+export function classifyEquippedElemPierceAndIncV2(
+  equipped: Record<string, any>,
+  heroPrimaryElem: ElementId
+): {
+  gearPierceByElem: ElementVector6;
+  gearPierceAllElem: number;
+  gearIncByElem: ElementVector6;
+} {
+  const gearPierceByElem = createZeroElementVector6();
+  const gearIncByElem = createZeroElementVector6();
+  let gearPierceAllElem = 0;
+
+  if (!equipped || typeof equipped !== 'object') {
+    return { gearPierceByElem, gearPierceAllElem, gearIncByElem };
+  }
+
+  const inferItemElement = (it: any): ElementId | 'all_elem' => {
+    const idStr = `${it.uniqueId || ''} ${it.activeRunewordId || ''} ${it.setItemId || ''} ${it.baseId || ''} ${it.displayName || ''}`.toLowerCase();
+    if (/griffon|thunder|storm|lightning|light|格里风|雷霆|闪电|电/.test(idStr)) return 'light';
+    if (/fathom|nightwing|frost|glacial|rift|cold|ice|死亡深度|夜翼|冰|霜|寒/.test(idStr)) return 'cold';
+    if (/phoenix|flicker|hellfire|eschuta|meteor|fire|flame|凤凰|摇曳|狱火|脾气|火|焰/.test(idStr)) return 'fire';
+    if (/dweb|bramble|venom|trang|plague|poison|破隐|荆棘|塔格奥|瘟疫|毒/.test(idStr)) return 'poison';
+    if (/white|obsession|ossuary|astral|kulle|magic|arcane|白色|执念|骨|星轨|库勒|奥术|纯魔/.test(idStr)) return 'magic';
+    if (/reaper|grief|executioner|guillotine|warlord|phys|丧钟|悔恨|断头|战领|物理/.test(idStr)) return 'phys';
+    if (/infinity|sunder_all|prism|无限|全元素|棱镜/.test(idStr)) return 'all_elem';
+    return heroPrimaryElem || 'light';
+  };
+
+  const activeSlots = [
+    'weapon',
+    'helm',
+    'armor',
+    'shield',
+    'amulet',
+    'belt_eq',
+    'gloves',
+    'boots',
+    'ring',
+    'ring_2',
+  ];
+
+  for (const slot of activeSlots) {
+    const it = equipped[slot];
+    if (!it || !it.identified || it.ethBroken || !Array.isArray(it.modifiers)) continue;
+    const inferredElem = inferItemElement(it);
+
+    for (const m of it.modifiers) {
+      if (!m || !(m.value > 0)) continue;
+      const st = m.stat;
+      if (st === 'pierce_phys') gearPierceByElem.phys += m.value;
+      else if (st === 'pierce_fire') gearPierceByElem.fire += m.value;
+      else if (st === 'pierce_cold') gearPierceByElem.cold += m.value;
+      else if (st === 'pierce_light') gearPierceByElem.light += m.value;
+      else if (st === 'pierce_magic') gearPierceByElem.magic += m.value;
+      else if (st === 'pierce_poison') gearPierceByElem.poison += m.value;
+      else if (st === 'pierce_all_elem') gearPierceAllElem += m.value;
+      else if (st === 'enemy_light_res_pierce') {
+        if (inferredElem === 'all_elem') {
+          gearPierceAllElem += Math.max(1, Math.round(m.value * 0.45));
+        } else {
+          gearPierceByElem[inferredElem] += m.value;
+        }
+      } else if (st === 'inc_dmg_phys') gearIncByElem.phys += m.value;
+      else if (st === 'inc_dmg_fire') gearIncByElem.fire += m.value;
+      else if (st === 'inc_dmg_cold') gearIncByElem.cold += m.value;
+      else if (st === 'inc_dmg_light') gearIncByElem.light += m.value;
+      else if (st === 'inc_dmg_magic') gearIncByElem.magic += m.value;
+      else if (st === 'inc_dmg_poison') gearIncByElem.poison += m.value;
+    }
+  }
+
+  return { gearPierceByElem, gearPierceAllElem, gearIncByElem };
+}
+
+/**
  * Generates a deterministic maxed Lv.88+ `CharBuildV2` allocation (`80` primary hard points,
- * `24` secondary points = `[9, 6, 6]` passives + `3` cross-skill, plus balanced Str/Dex/Vit/Ene)
+ * `24` secondary points = `[8, 6, 7]` passives + `3` cross-skill, plus balanced Str/Dex/Vit/Ene)
  * for any arbitrary `priMastery x secMastery x priDoc x secDoc` (including dynamically added classes & Route C!).
  */
 export function createStandardEndgameBuildV2(params: {
@@ -447,7 +636,6 @@ export function evaluateFullBuildCombatProfileV2(params: {
     (mainPackDps + keystonePackDps + crossSkillPackDps + manifestationPackDps).toFixed(2)
   );
 
-  // Effective Health Pool (EHP) integrating MaxLife, LifeMoreAura, PhysDR, Elemental Resists, Block, Dodge, Intercept & Mana/Ward Shields
   const baseLife = 260 + build.level * 8 + attributeValues.vit * 3.5 + (agg.stats.flat_life || 0) * 1.8;
   const maxHp = Math.round(
     (baseLife + (agg.stats.flat_shield_ward || 0)) * (1 + (agg.stats.life_more_aura_pct || 0) / 100)

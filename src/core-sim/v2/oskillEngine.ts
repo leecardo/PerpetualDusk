@@ -451,7 +451,7 @@ export function extractOskillSourcesFromEquippedMapV2(
           oskillId: 'oskill_teleport',
           rawGrantedLevel: m.value,
         });
-      } else if (m.stat === 'teleport_charges') {
+      } else if (m.stat === 'teleport_charges' || m.stat === 'teleport_charges_max') {
         sources.push({
           itemId,
           itemName,
@@ -476,6 +476,14 @@ export function extractOskillSourcesFromEquippedMapV2(
           itemName,
           slotGroup,
           oskillId,
+          rawGrantedLevel: m.value,
+        });
+      } else if (typeof m.stat === 'string' && oskillRegistry.has(m.stat)) {
+        sources.push({
+          itemId,
+          itemName,
+          slotGroup,
+          oskillId: m.stat,
           rawGrantedLevel: m.value,
         });
       }

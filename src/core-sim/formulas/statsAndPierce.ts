@@ -17,6 +17,18 @@ import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
 import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf, calcHyperbolicEias, calcBowSpeedScore, calcMartialSpeedScore, SHIELD_BASE_BLOCK_MAP, calcD2ShieldBlockPct } from './animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
+import {
+  accumulateSecondaryNodeStatsV2,
+  calcSubMasteryConversionAlpha,
+  calcSubMasteryMoreMultiplier,
+  classifyEquippedElemPierceAndIncV2,
+  createEmptyAggregatedStatsV2,
+  extractOskillSourcesFromEquippedMapV2,
+  getSecondaryDoctrineV2,
+  resolveAvailableOskillMountsV2,
+  selectMountedFifthSlotOskillV2,
+  syncSlotCharBuildV2,
+} from '../v2';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode } from '../combat/monsterEcology';
@@ -1224,13 +1236,14 @@ export function getHeroAggregatedStats() {
     allocVitLife = bonusVit * 4.5;
     st.faster_hit_recovery = (st.faster_hit_recovery || 0) + Math.floor(bonusVit / 14);
 
-    // ④ 精力 (Ene)：法力池 + 适度急速协同 + 法系独立乘区/武学秘法附魔增伤 + 120 赫拉迪姆冥思护盾
+    // ④ 精力 (Ene) — Core-Sim v2 桶2加法平权：废除旧版 1.85x 独立法伤总乘区后门，与武学力量(+0.9%/点)、远程敏捷(+1.0%/点)统一归入桶 2 加法池 (+1.0%/点)！
     allocEneMana = bonusEne * 4.0;
     st.mana_regen_pct = (st.mana_regen_pct || 0) + Math.round(bonusEne * 1.2);
     st.faster_cast_rate = (st.faster_cast_rate || 0) + Math.min(12, Math.floor(bonusEne * 0.05));
     st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.min(8, Math.floor(bonusEne * 0.04));
-    st.energy_spell_mult = 1 + Math.min(0.85, bonusEne * 0.0032);
-    st.energy_martial_enchant_mult = 1 + Math.min(0.38, bonusEne * 0.0016);
+    st.v2_caster_ene_inc_pct = Math.round(bonusEne * 1.0);
+    st.energy_spell_mult = 1.0;
+    st.energy_martial_enchant_mult = 1.0;
     if (totalEne >= 120) {
       st.faster_cast_rate = (st.faster_cast_rate || 0) + 6;
       st.meditation_es_ratio = Math.min(0.32, 0.22 + Math.floor((totalEne - 120) / 35) * 0.02);
@@ -1256,157 +1269,134 @@ export function getHeroAggregatedStats() {
     const isManifest = secTotal >= 18;
     const drCapHere = activeMastery === 'shadow_assassin' ? 60 : 50;
     const secKey = activeSlotObj.secondaryMastery || 'horadric_arcanist';
-
-    if (secKey === 'storm_sorcery') {
-      if (secDoc === 'B') {
-        st.faster_cast_rate += Math.round(s0 * 1.5);
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.5);
-        st.cold_resist += Math.round(s1 * 2.0);
-        st.fire_resist += Math.round(s1 * 2.0);
-        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 0.75) + (isManifest ? 6 : 0));
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.15);
-        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.3);
-      } else {
-        st.faster_cast_rate += Math.round(s0 * 2.0);
-        st.mana_regen_pct = (st.mana_regen_pct || 0) + Math.round(s0 * 3.5);
-        st.lightning_resist += Math.round(s1 * 2.2);
-        st.max_mana = (st.max_mana || 0) + s1 * 10;
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.25) + (isManifest ? 6 : 0);
-      }
-    } else if (secKey === 'necrotic_artifice') {
-      if (secDoc === 'B') {
-        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + s0 * 3;
-        st.cross_skill_cdr_pct = (st.cross_skill_cdr_pct || 0) + Math.round(s0 * 1.5);
-        st.poison_resist += Math.round(s1 * 2.5);
-        st.max_life = (st.max_life || 0) + s1 * 8;
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.35);
-        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + Math.round(s2 * 2.4);
-      } else {
-        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(s0 * 4.5) + (isManifest ? 22 : 0);
-        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 0.9));
-        st.poison_resist += Math.round(s1 * 2.2);
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.1);
-        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + s2 * 2;
-      }
-    } else if (secKey === 'horadric_arcanist') {
-      if (secDoc === 'B') {
-        st.faster_cast_rate += Math.round(s0 * 1.8);
-        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s0 * 1.0);
-        const arcResB = Math.round(s1 * 1.5);
-        st.lightning_resist += arcResB; st.fire_resist += arcResB; st.cold_resist += arcResB; st.poison_resist += arcResB;
-        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s1 * 1.1);
-        st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + Math.round(s2 * 2.2);
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 0.9) + (isManifest ? 5 : 0);
-      } else {
-        st.faster_cast_rate += Math.round(s0 * 1.6);
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6);
-        const arcRes = Math.round(s1 * 1.6);
-        st.lightning_resist += arcRes; st.fire_resist += arcRes; st.cold_resist += arcRes; st.poison_resist += arcRes;
-        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s1 * 1.0);
-        st.arcane_overclock_pct = (st.arcane_overclock_pct || 0) + Math.round(s2 * 2.0);
-        if (isManifest) st.cross_skill_cdr_pct = (st.cross_skill_cdr_pct || 0) + 12;
-      }
-    } else if (secKey === 'zealot_penitent') {
-      if (secDoc === 'B') {
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 2.1);
-        st.life_leech_pct = (st.life_leech_pct || 0) + Math.floor(s0 * 0.55);
-        st.max_life = (st.max_life || 0) + s1 * 9;
-        st.blood_fury_mult_pct = (st.blood_fury_mult_pct || 0) + Math.round(s1 * 2.0) + (isManifest ? 10 : 0);
-        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s2 * 1.35);
-        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + s2 * 2;
-      } else {
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6);
-        st.life_leech_pct = (st.life_leech_pct || 0) + Math.floor(s0 * 0.5);
-        st.max_life = (st.max_life || 0) + s1 * 13;
-        st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + s1 * 5;
-        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s2 * 1.0);
-        st.magic_find += s2 * 6 + (isManifest ? 25 : 0);
-        if (isManifest) st.sec_banner_life_pct = 12;
-      }
-    } else if (secKey === 'holy_crusader') {
-      if (secDoc === 'B') {
-        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(s0 * 7.5) + (isManifest ? 45 : 0);
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6) + (isManifest ? 14 : 0);
-        const palResB = Math.round(s1 * 1.5);
-        st.lightning_resist += palResB; st.fire_resist += palResB; st.cold_resist += palResB; st.poison_resist += palResB;
-        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s1 * 1.0);
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.15);
-        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.0);
-      } else {
-        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + s0 * 5;
-        st.faster_cast_rate += Math.round(s0 * 1.5);
-        const palRes = Math.round(s1 * 2.0);
-        st.lightning_resist += palRes; st.fire_resist += palRes; st.cold_resist += palRes; st.poison_resist += palRes;
-        st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + Math.floor(s1 / 4);
-        if (hasRealShield) st.shield_block_pct = Math.min(75, (st.shield_block_pct || 0) + Math.round(s2 * 1.6) + (isManifest ? 6 : 0));
-        if (isManifest) st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + 5);
-      }
-    } else if (secKey === 'shadow_assassin') {
-      if (secDoc === 'B') {
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 2.0);
-        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(s0 * 2.0);
-        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 1.0));
-        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.45) + (isManifest ? 8 : 0);
-        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + Math.round(s2 * 2.2);
-      } else {
-        st.faster_cast_rate += Math.round(s0 * 1.4);
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.4);
-        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(s0 * 1.5);
-        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s1 * 1.0));
-        st.martial_sentry_sync_pct = (st.martial_sentry_sync_pct || 0) + Math.round(s2 * 2.0) + (isManifest ? 18 : 0);
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 0.9);
-      }
-    } else if (secKey === 'valkyrie_ranger') {
-      if (secDoc === 'B') {
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.6);
-        st.faster_cast_rate += Math.round(s0 * 1.2);
-        st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + Math.round(s0 * 1.8);
-        st.lightning_resist += s1 * 2;
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + Math.round(s2 * 1.15) + (isManifest ? 6 : 0);
-        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.1);
-      } else {
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.8);
-        st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + Math.round(s0 * 2.2);
-        st.faster_run_walk = (st.faster_run_walk || 0) + Math.round(s1 * 1.2);
-        st.crit_deadly_pct = (st.crit_deadly_pct || 0) + Math.round(s2 * 1.4);
-        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + s2 * 5;
-      }
-    } else if (secKey === 'primal_druid') {
-      if (secDoc === 'B') {
-        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(s0 * 4.5) + (isManifest ? 24 : 0);
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + Math.round(s0 * 1.2);
-        st.max_life = (st.max_life || 0) + s1 * 11;
-        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + Math.round(s2 * 1.2);
-        st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + s2 * 2;
-      } else {
-        st.faster_cast_rate += Math.round(s0 * 1.6);
-        st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + Math.round(s0 * 3.5);
-        st.max_life = (st.max_life || 0) + s1 * 13;
-        st.cold_resist += Math.round(s2 * 2.2);
-        st.fire_resist += Math.round(s2 * 2.2);
-        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + Math.round(s2 * 0.8));
+    syncSlotCharBuildV2(activeSlotObj);
+    const secDocV2 = getSecondaryDoctrineV2(secKey, b.secDoctrine || secDoc);
+    const v2SecStats = createEmptyAggregatedStatsV2();
+    const secNodeRanks = [s0, s1, s2];
+    for (let ni = 0; ni < 3; ni++) {
+      accumulateSecondaryNodeStatsV2(secDocV2.passiveNodes[ni], secNodeRanks[ni], v2SecStats, hasRealShield);
+    }
+    if (isManifest) {
+      for (const b18 of secDocV2.manifestation.passiveBonusesAt18) {
+        if (b18.stat === 'shield_block_post_pct' && !hasRealShield) continue;
+        v2SecStats[b18.stat] = (v2SecStats[b18.stat] || 0) + b18.value;
       }
     }
-    st.cross_skill_cdr_pct = Math.min(55, Math.max(0, (st.cross_skill_cdr_pct || 0) + Math.round(s3 * 2.5)));
-    st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + Math.round(s3 * 1.2);
-    // v60：主专精路线 (65%) × 副专精倾向 (35%) 同系共鸣 vs 异系破壁互补实时属性注入
-    const dualResProf = BuildSynergyCore.getDualMasteryResonanceProfile(activeMastery, secKey, b.doctrine || 'A', secDoc, secTotal);
+
+    // Inject declarative Core-Sim v2 100-BP secondary stats (0 points -> strictly 0 across every single stat!)
+    st.faster_cast_rate += v2SecStats.fcr_pct;
+    st.increased_attack_speed = (st.increased_attack_speed || 0) + v2SecStats.ias_pct;
+    st.faster_run_walk = (st.faster_run_walk || 0) + v2SecStats.frw_pct;
+    st.faster_hit_recovery = (st.faster_hit_recovery || 0) + v2SecStats.fhr_pct;
+    st.mana_regen_pct = (st.mana_regen_pct || 0) + v2SecStats.mana_regen_pct;
+    st.max_mana = (st.max_mana || 0) + v2SecStats.flat_mana;
+    st.max_life = (st.max_life || 0) + v2SecStats.flat_life;
+    st.life_leech_pct = (st.life_leech_pct || 0) + v2SecStats.life_leech_pct;
+    st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + v2SecStats.enhanced_defense_pct;
+    st.crit_deadly_pct = (st.crit_deadly_pct || 0) + v2SecStats.crit_pct;
+    st.crushing_blow_pct = (st.crushing_blow_pct || 0) + v2SecStats.cb_pct;
+    st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + v2SecStats.open_wounds_pct;
+    st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + v2SecStats.projectile_pierce_pct;
+    st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + v2SecStats.inc_minion_construct_pct;
+    st.blood_fury_mult_pct = (st.blood_fury_mult_pct || 0) + v2SecStats.inc_melee_lowlife_pct;
+    st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + v2SecStats.phys_dr_pct);
+    st.lightning_resist += v2SecStats.all_res_pct + v2SecStats.light_res_pct;
+    st.fire_resist      += v2SecStats.all_res_pct + v2SecStats.fire_res_pct;
+    st.cold_resist      += v2SecStats.all_res_pct + v2SecStats.cold_res_pct;
+    st.poison_resist    += v2SecStats.all_res_pct + v2SecStats.poison_res_pct;
+    st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + v2SecStats.max_all_res_pct;
+    if (hasRealShield && v2SecStats.shield_block_post_pct > 0) {
+      st.shield_block_pct = Math.min(75, (st.shield_block_pct || 0) + v2SecStats.shield_block_post_pct);
+    }
+
+    // Universal capability expansion stats (0-pt strictly 0; replaces hardcoded pairwise checks in combat kernel!)
+    st.v2_sec_life_more_pct = v2SecStats.life_more_aura_pct;
+    st.v2_sec_dodge_pct = v2SecStats.dodge_pct;
+    st.v2_sec_intercept_pct = v2SecStats.pack_intercept_pct;
+    st.orbit_capacity_bonus = (st.orbit_capacity_bonus || 0) + v2SecStats.orbit_capacity_bonus;
+    st.construct_tick_haste_pct = (st.construct_tick_haste_pct || 0) + v2SecStats.construct_tick_haste_pct;
+    st.finisher_extra_strikes = (st.finisher_extra_strikes || 0) + v2SecStats.finisher_extra_strikes;
+    st.corpse_blast_amp_pct = (st.corpse_blast_amp_pct || 0) + v2SecStats.corpse_blast_amp_pct;
+    st.enemy_dmg_weaken_pct = (st.enemy_dmg_weaken_pct || 0) + v2SecStats.enemy_dmg_weaken_pct;
+    st.flat_shield_ward = (st.flat_shield_ward || 0) + v2SecStats.flat_shield_ward;
+    if (v2SecStats.mana_shield_absorb_pct > 0) {
+      st.meditation_es_ratio = Math.min(0.40, (st.meditation_es_ratio || 0) + v2SecStats.mana_shield_absorb_pct / 100);
+    }
+
+    st.cross_skill_cdr_pct = Math.min(55, Math.max(0, (st.cross_skill_cdr_pct || 0) + v2SecStats.cross_skill_cdr_pct + Math.round(s3 * 2.2)));
+    st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + v2SecStats.keystone_synergy_pct + Math.round(s3 * 1.2);
+
+    // Core-Sim v2 Resonance & 4-Bucket Conversion State (ZERO artificial cross-type FCR/IAS/DR/ksSyn/34.4% freebies!)
+    const dualResProf = BuildSynergyCore.getDualMasteryResonanceProfile(activeMastery, secKey, b.doctrine || 'A', b.secDoctrine || secDoc, secTotal);
     st.dual_resonance_mode = dualResProf.mode;
     st.dual_resonance_profile = dualResProf;
-    if (secTotal > 0) {
-      if (dualResProf.isSameType) {
-        st.enemy_light_res_pierce = (st.enemy_light_res_pierce || 0) + dualResProf.pierceBonus;
-        st.crushing_blow_pct = (st.crushing_blow_pct || 0) + dualResProf.cbBonus;
-        st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + dualResProf.edBonus;
-      } else {
-        st.faster_cast_rate += dualResProf.fcrIasBonus;
-        st.increased_attack_speed = (st.increased_attack_speed || 0) + dualResProf.fcrIasBonus;
-        st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + dualResProf.drBonus);
-        st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + dualResProf.ksSynBonus;
-        st.cross_elem_strike_ratio = dualResProf.crossStrikeRatio;
-        st.cross_elem_key = dualResProf.primarySecElem;
+    st.sub_mastery_more_mult = calcSubMasteryMoreMultiplier(secTotal);
+    st.sub_conversion_alpha = calcSubMasteryConversionAlpha(secTotal);
+    st.sub_conversion_elem = secDocV2.conversionElement;
+    st.cross_elem_strike_ratio = 0;
+    st.cross_elem_key = secDocV2.conversionElement;
+
+    // Build strict 6-element independent pierce & additive inc% vectors
+    const gearElemVectors = classifyEquippedElemPierceAndIncV2(Game.equipped || {}, (dmgProf.elem as any) || 'light');
+    st.pierce_by_elem = {
+      phys: gearElemVectors.gearPierceByElem.phys + v2SecStats.pierce_phys,
+      fire: gearElemVectors.gearPierceByElem.fire + v2SecStats.pierce_fire,
+      cold: gearElemVectors.gearPierceByElem.cold + v2SecStats.pierce_cold,
+      light: gearElemVectors.gearPierceByElem.light + v2SecStats.pierce_light,
+      magic: gearElemVectors.gearPierceByElem.magic + v2SecStats.pierce_magic,
+      poison: gearElemVectors.gearPierceByElem.poison + v2SecStats.pierce_poison,
+    };
+    st.pierce_all_elem = (st.pierce_all_elem || 0) + gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
+    st.inc_dmg_by_elem = {
+      phys: gearElemVectors.gearIncByElem.phys + v2SecStats.inc_dmg_phys,
+      fire: gearElemVectors.gearIncByElem.fire + v2SecStats.inc_dmg_fire,
+      cold: gearElemVectors.gearIncByElem.cold + v2SecStats.inc_dmg_cold,
+      light: gearElemVectors.gearIncByElem.light + v2SecStats.inc_dmg_light,
+      magic: gearElemVectors.gearIncByElem.magic + v2SecStats.inc_dmg_magic,
+      poison: gearElemVectors.gearIncByElem.poison + v2SecStats.inc_dmg_poison,
+    };
+    st.inc_dmg_all_v2 = (st.inc_dmg_all || 0) + v2SecStats.inc_dmg_all;
+    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + v2SecStats.inc_dmg_phys + v2SecStats.inc_dmg_all;
+
+    // 5th-Slot Oskill live resolution from main & weapon-swap gear
+    const mainWepBaseId = mainEq?.baseId || '';
+    const mainWepTag = CLAW_BASE_IDS.includes(mainWepBaseId) ? 'claw' : (BASES[mainWepBaseId]?.subType || null);
+    const oskillSources = extractOskillSourcesFromEquippedMapV2(Game.equipped || {});
+    const availOskills = resolveAvailableOskillMountsV2({
+      primaryMastery: activeMastery,
+      allSkillsBonus: st.all_skills || 0,
+      sources: oskillSources,
+      activeMainWeaponTag: mainWepTag,
+    });
+    const mountedOskill = selectMountedFifthSlotOskillV2(
+      availOskills,
+      activeSlotObj.charBuildV2?.mountedOskillId || null
+    );
+    st.available_oskills_v2 = availOskills;
+    st.mounted_oskill_v2 = mountedOskill;
+    if (mountedOskill && mountedOskill.eligibleToActivate && mountedOskill.spec.activeBuffEffects) {
+      const oskillAlwaysOrActive =
+        mountedOskill.spec.gambitCategory === 'cross_summon' ||
+        mountedOskill.spec.gambitCategory === 'blink_mobility' ||
+        (mountedOskill.oskillId === 'oskill_inquisitor_seal' && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0);
+      if (oskillAlwaysOrActive) {
+        const oMods = mountedOskill.spec.activeBuffEffects(mountedOskill.effectiveSkillLevel);
+        if (oMods.phys_dr_pct) st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + oMods.phys_dr_pct);
+        if (oMods.inc_dmg_all) st.inc_dmg_all_v2 = (st.inc_dmg_all_v2 || 0) + oMods.inc_dmg_all;
+        if (oMods.pierce_all_elem) st.pierce_all_elem = (st.pierce_all_elem || 0) + oMods.pierce_all_elem;
+        if (oMods.frw_pct) st.faster_run_walk = (st.faster_run_walk || 0) + oMods.frw_pct;
+        if (oMods.dodge_pct) st.v2_sec_dodge_pct = (st.v2_sec_dodge_pct || 0) + oMods.dodge_pct;
+        if (oMods.pack_intercept_pct) st.v2_sec_intercept_pct = (st.v2_sec_intercept_pct || 0) + oMods.pack_intercept_pct;
+        if (oMods.inc_minion_construct_pct) st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + oMods.inc_minion_construct_pct;
+        if (oMods.flat_shield_ward) st.flat_shield_ward = (st.flat_shield_ward || 0) + oMods.flat_shield_ward;
       }
     }
+
+    // Keep legacy panel field `enemy_light_res_pierce` reflecting only the hero's primary element pierce (never omni-pierce!)
+    const priElemHere = (dmgProf.elem as keyof typeof st.pierce_by_elem) || 'light';
+    const priTriAll = (priElemHere === 'fire' || priElemHere === 'cold' || priElemHere === 'light') ? (st.pierce_all_elem || 0) : 0;
+    st.enemy_light_res_pierce = (st.pierce_by_elem[priElemHere] || 0) + priTriAll;
+    st._syncedMainPierce = st.enemy_light_res_pierce;
     st.sec_cross_skill_rank = s3;
     st.sec_doctrine = secDoc;
     st.sec_allocated_total = secTotal;
@@ -1491,20 +1481,16 @@ export function getHeroAggregatedStats() {
       st.faster_hit_recovery = (st.faster_hit_recovery || 0) + 30;
     }
   }
-  // 朔风游侠特权：敏捷 (Dexterity) 按暗黑2弓马机制额外 1:1.6 转化为远程增强伤害与穿刺率
+  // 朔风游侠主修特权（副修游侠不再 0 点白送 25% 穿刺与 18% 闪避，统一由 v2 节点按投入点线性提供！）
   if (activeMastery === 'valkyrie_ranger') {
     const bonusDex = Math.max(0, (st.total_dexterity || 25) - 25);
-    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(bonusDex * 1.6);
+    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + Math.round(bonusDex * 1.0);
     st.pierce_arrow_pct = Math.min(100, 45 + (st.pierce_arrow_pct || 0) + Math.floor(bonusDex * 0.35));
-  } else if (activeSlotObj?.secondaryMastery === 'valkyrie_ranger') {
-    st.pierce_arrow_pct = Math.min(100, 25 + (st.pierce_arrow_pct || 0));
   }
-  // 荒野古祭司特权：【橡木智者灵体图腾 (Oak Sage)】百分比放大全队最大生命上限（主修 +35%，副修 +15%）！
-  const secMasteryKey = activeSlotObj?.secondaryMastery || '';
-  const baseOakPct = activeMastery === 'primal_druid'
-    ? 35
-    : (secMasteryKey === 'primal_druid' ? ((st.sec_manifested && st.sec_doctrine === 'A') ? 20 : 15) : 0);
-  const oakPct = baseOakPct + (st.sec_banner_life_pct || 0);
+  st.dodge_pct = Math.min(45, (activeMastery === 'valkyrie_ranger' ? 38 : 0) + (st.v2_sec_dodge_pct || 0));
+  st.pack_intercept_pct = Math.min(45, (activeMastery === 'primal_druid' ? 36 : 0) + (st.v2_sec_intercept_pct || 0));
+  // 荒野古祭司主修特权 +35% 橡木智者；副修橡木与先祖战旗严格读取 v2 已投入节点/18点显化（0点严格为 0%！）
+  const oakPct = (activeMastery === 'primal_druid' ? 35 : 0) + (st.v2_sec_life_more_pct || 0);
   st.oak_sage_pct = oakPct;
   // v43 统一百分比防溢出硬护栏（防止高配装+24点副修叠加越过暗黑2机制上限）
   st.damage_reduced_pct = Math.max(-100, Math.min(activeMastery === 'shadow_assassin' ? 60 : 50, Math.round(st.damage_reduced_pct || 0)));
@@ -1520,7 +1506,11 @@ export function getHeroAggregatedStats() {
   st.quest_base_life = questLifeBonus;
   const baseLifeFromLvl = 240 + heroLvl * 8 + allocVitLife + questLifeBonus;
   const baseManaFromLvl = 150 + heroLvl * 5.5 + allocEneMana;
-  const boBase = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
+  const rawBoGrant = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
+  // Core-Sim v2 D2 正统 +3 同职软顶：苦修本职穿戴 CTA 赋予基础等级封顶 +3，跨职穿戴享受全额等级！
+  const boBase = rawBoGrant > 0
+    ? (activeMastery === 'zealot_penitent' ? Math.min(3, rawBoGrant) : rawBoGrant)
+    : 0;
   const boSkillTotal = boBase > 0 ? (boBase + (st.all_skills || 0) + (swapBoOskill > 0 ? Math.min(2, swapShieldSkills) : 0)) : 0;
   const ctaPct = boBase > 0 ? Math.min(95, 32 + boSkillTotal * 3) : 0;
   const effBoPct = Math.max(ctaPct, mercBoLifePct) + (ctaPct > 0 && mercBoLifePct > 0 ? 10 : 0);
@@ -1624,8 +1614,11 @@ export function getMercAggregatedStats() {
   if (heroBoLvl > 0) {
     mercHpPctBonus += Math.round((20 + heroBoLvl * 2.5) * 0.65);
   }
-  if (activeSlForMerc && (activeSlForMerc.primaryMastery === 'primal_druid' || activeSlForMerc.secondaryMastery === 'primal_druid')) {
-    mercHpPctBonus += activeSlForMerc.primaryMastery === 'primal_druid' ? 18 : 10;
+  if (activeSlForMerc && activeSlForMerc.primaryMastery === 'primal_druid') {
+    mercHpPctBonus += 18;
+  } else if (activeSlForMerc && activeSlForMerc.secondaryMastery === 'primal_druid') {
+    const heroStForMerc = getHeroAggregatedStats();
+    mercHpPctBonus += Math.round((heroStForMerc.v2_sec_life_more_pct || 0) * 0.6);
   }
   if (Game.combat && (Game.combat.battleCryBuffTicks || 0) > 0) {
     mercHpPctBonus += 14;
@@ -1825,15 +1818,31 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   const a3StanceTeamPierce = (Game.combat.merc.hp > 0 && Game.mercType === 'act3_ironwolf' && mercStats && mercStats.aura === 'static_breach')
     ? 12
     : 0;
-  let rawAttackerPierce = 0;
+  let gearPierce = 0;
   if (attackerWho === 'merc') {
     const mercOwnGearPierce = Math.max(0, ((mercStats && mercStats.enemy_light_res_pierce) || 0) - ((Game.mercType === 'act3_ironwolf' && mercStats?.aura === 'static_breach') ? 18 : 0));
-    rawAttackerPierce = mercOwnGearPierce + (Game.mercType === 'act3_ironwolf' && mercStats?.aura === 'static_breach' ? 18 : 0);
+    const rawMercPierce = mercOwnGearPierce + (Game.mercType === 'act3_ironwolf' && mercStats?.aura === 'static_breach' ? 18 : 0);
+    gearPierce = elem === 'phys' ? Math.round(rawMercPierce * 0.65) : rawMercPierce;
   } else {
-    rawAttackerPierce = ((heroStats && heroStats.enemy_light_res_pierce) || 0) + a3StanceTeamPierce;
+    // Core-Sim v2 Six-Element Independent Personal Pierce (honors explicit caller overrides on `enemy_light_res_pierce`)
+    const hasExplicitCallerOverride =
+      heroStats &&
+      typeof heroStats.enemy_light_res_pierce === 'number' &&
+      typeof heroStats._syncedMainPierce === 'number' &&
+      heroStats.enemy_light_res_pierce !== heroStats._syncedMainPierce;
+
+    if (heroStats && heroStats.pierce_by_elem && !hasExplicitCallerOverride) {
+      const elemSpecific = Math.max(0, heroStats.pierce_by_elem[elem] || 0);
+      const isTri = elem === 'fire' || elem === 'cold' || elem === 'light';
+      const triBonus = isTri ? Math.max(0, (heroStats.pierce_all_elem || 0) + a3StanceTeamPierce) : 0;
+      gearPierce = elemSpecific + triBonus;
+    } else {
+      const fallbackRaw = ((heroStats && heroStats.enemy_light_res_pierce) || 0) + a3StanceTeamPierce;
+      gearPierce = elem === 'phys' ? Math.round(fallbackRaw * 0.65) : fallbackRaw;
+    }
   }
-  const gearPierce = elem === 'phys' ? Math.round(rawAttackerPierce * 0.65) : rawAttackerPierce;
-  working = Math.max(-100, Math.min(99, working - gearPierce));
+  // Core-Sim v2 Resistance Floor: clamp to [-75%, 95%] (1.75x negative-res amplification cap)
+  working = Math.max(-75, Math.min(95, working - gearPierce));
   const ovLblOk = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
   return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
 }

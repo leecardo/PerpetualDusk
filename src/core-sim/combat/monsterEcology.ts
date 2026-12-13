@@ -186,7 +186,7 @@ export const MonsterEcologyRuntime: any = {
     let scale = targetWho === 'merc' ? 0.85 : 1.0;
     if (targetWho === 'hero' && sl) {
       if (sl.primaryMastery === 'shadow_assassin') scale *= 0.38;
-      else if (sl.secondaryMastery === 'shadow_assassin') scale *= 0.65;
+      // Core-Sim v2: removed unlisted 0-pt secondary Assassin 0.65x off-sheet duration reduction
     }
     if (c) {
       if (targetWho === 'hero' && ((c.shadowFadeTicks || 0) > 0 || (c.consecrationTicks || 0) > 0 || (typeof Stage7Runtime !== 'undefined' && (Stage7Runtime.arcaneWardTicks || 0) > 0))) {

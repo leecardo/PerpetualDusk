@@ -21,6 +21,15 @@ import {
 } from '../formulas/animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
 import {
+  ALL_ELEMENTS_V2,
+  calcKeystoneSynergyAuxMultiplier,
+  calcSubMasteryMoreMultiplier,
+  composeConvertedElementWeights,
+  getPrimaryDoctrineV2,
+  getSecondaryDoctrineV2,
+  resolveKeystoneForTagsV2,
+} from '../v2';
+import {
   getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
   getActiveMasteryKey, getActiveMasteryKit, getActiveDoctrineCode,
   getActiveDamageProfile, getActiveDifficultySpec, getGrailBonuses,
@@ -503,7 +512,7 @@ export function stepSingleTick() {
   const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1.0;
   const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1.0;
   const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0) * timeSlowMult * durielFreezeMult;
-  const enemyAtkMult = mercStats.enemyDmgReductionFactor || 1.0;
+  const enemyAtkMult = (mercStats.enemyDmgReductionFactor || 1.0) * (1 - Math.min(35, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0)) / 100);
   for (const e of aliveEnemies) {
     if (e.hp <= 0) continue;
     e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.70 : 1.0);
@@ -700,8 +709,8 @@ export function stepSingleTick() {
           });
         }
         // 0.8) v66 校准【审判官封印阵 (Inquisitor Seal)】定额伤害吸收：单次最多吸收该击 45% 伤害且遵循等级曲线，克制高频弹幕同时杜绝 1 滴血无敌站桩！
-        if ((c.inquisitorSealTicks || 0) > 0 && finalDmg > 1) {
-          const sealFlat = Math.round(20 + (heroStats.heroLevel || 60) * 1.45);
+        if (((c.inquisitorSealTicks || 0) > 0 || (heroStats.flat_shield_ward || 0) > 0) && finalDmg > 1) {
+          const sealFlat = ((c.inquisitorSealTicks || 0) > 0 ? Math.round(20 + (heroStats.heroLevel || 60) * 1.45) : 0) + Math.max(0, Math.round(heroStats.flat_shield_ward || 0));
           const sealHitCap = Math.floor(finalDmg * 0.45);
           const absorbedSeal = Math.min(finalDmg - 1, sealHitCap, sealFlat);
           if (absorbedSeal > 0) {
@@ -868,7 +877,7 @@ export const ItemProcRuntime: any = {
     const sk = getEffectiveHeroSkillBonus(heroStats || {});
     const skMult = 1 + sk * 0.065;
     const ksMult = 1 + Math.min(1.5, ((heroStats && heroStats.keystone_synergy_pct) || 0) / 160);
-    const overloadMult = (procElem !== 'phys' && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.38 : 1.0;
+    const overloadMult = (procElem !== 'phys' && heroStats && (heroStats.ks_elem_overload || 0) > 0) ? 1.32 : 1.0;
     const ri = target ? calcEnemyEffectiveLightRes(target, heroStats, mercStats, procElem) : { res: 25, immune: false };
     if (ri.immune) return 0;
     const raw = baseVal * lvlSc * skMult * ksMult * overloadMult;
@@ -1416,12 +1425,14 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     }
   }
   const rawEd = heroStats.enhanced_damage_pct || 0;
+  // Core-Sim v2 Bucket 2 Additive Pool: unifies Martial Str/ED and Caster Ene/Spell% on equal additive footing!
+  const casterAddPct = (heroStats.v2_caster_ene_inc_pct || 0) + (heroStats.inc_dmg_all_v2 || 0);
   const edMult = kit.isMartial
-    ? (1 + Math.min(1200, rawEd) / 480 + Math.max(0, rawEd - 1200) / 1200) * (heroStats.energy_martial_enchant_mult || 1)
-    : (heroStats.energy_spell_mult || 1);
+    ? (1 + Math.min(1200, rawEd) / 380 + Math.max(0, rawEd - 1200) / 1100)
+    : (1 + Math.min(1200, casterAddPct) / 360 + Math.max(0, casterAddPct - 1200) / 1100);
   let treeMult = 1.0;
   if (Boolean(BuildSynergyCore) && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-    treeMult = BuildSynergyCore.calcPrimarySkillMultiplier(ChronicleRuntime.getActiveSlot(), kind);
+    treeMult = BuildSynergyCore.calcPrimarySkillMultiplier(ChronicleRuntime.getActiveSlot(), kind, false);
   }
   const docCode = kit.doctrine || 'A';
   // 原创专精词缀与路线A/B专属机制乘区结算（补齐机关哨卫/圣骸炼金师/极地德鲁伊对统御词缀的主攻收益，并平滑防膨胀！）
@@ -1476,21 +1487,24 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   }
   const gambitOutMult = GAMBIT_PRESET_SPECS[getActiveGambitPresetId()]?.dmgDealtMult ?? 1.0;
   const skillMult = (1 + Math.min(12, skillBonus) * 0.075 + Math.max(0, skillBonus - 12) * 0.038) * gambitOutMult;
-  const ksSecScale = heroStats.keystone_awakened ? (1 + (heroStats.sec_allocated_total || 0) * 0.008) : 1.0;
-  const keystoneMult = (heroStats.keystone_awakened ? 1.12 : 1.0) * ksSecScale * (1 + Math.min(1.8, (heroStats.keystone_synergy_pct || 0) / 140));
+  // Core-Sim v2 Bucket 3 Sub-Mastery More Firewall: strictly capped at 1.300x, 100% isolated from `keystone_synergy_pct`!
+  const secPtsLive = Math.max(0, Math.min(24, Math.floor(heroStats.sec_allocated_total || 0)));
+  const keystoneMult = typeof heroStats.sub_mastery_more_mult === 'number'
+    ? heroStats.sub_mastery_more_mult
+    : calcSubMasteryMoreMultiplier(secPtsLive);
   const activeDmgProf = getActiveDamageProfile();
-  // v85 修复 #3：将【元素超载固定 ×1.38 独立乘区】与【随机暴击倍率】彻底解耦，确保槽位 1 机制与持续地面伤害完整享受超载而不混入随机暴击
+  // Core-Sim v2 Elemental Overload: locks Crit strictly to 0%, grants 1.32x constant multiplier on non-physical skills
   const hasElemOverload = (heroStats.ks_elem_overload || 0) > 0;
   const isElemOrMagicSkill = (activeDmgProf.elem !== 'phys') || Boolean(activeDmgProf.altElem);
-  const getElemOverloadMultFor = (isElemOrMagic: boolean) => (hasElemOverload && isElemOrMagic) ? 1.38 : 1.0;
+  const getElemOverloadMultFor = (isElemOrMagic: boolean) => (hasElemOverload && isElemOrMagic) ? 1.32 : 1.0;
   const elemOverloadMult = getElemOverloadMultFor(isElemOrMagicSkill);
   const utilRanksForCrit = getPrimaryUtilitySkillRanks(heroStats);
   const tacCritAdd = (Game.combat && (Game.combat.tacticalBuffTicks || 0) > 0 && Game.combat.tacticalBuffMode === 'assault') ? 25 : 0;
   const markCritBonus = Math.min(52, 20 + (utilRanksForCrit.r0 || 0));
   const markCritAdd = ((aliveEnemies[0] && (aliveEnemies[0].huntersMarkTicks || 0) > 0) ? markCritBonus : 0) + tacCritAdd;
-  const critChance = hasElemOverload ? 0 : Math.min(95, (heroStats.crit_deadly_pct || 0) + markCritAdd);
+  const critChance = hasElemOverload ? 0 : Math.min(85, (heroStats.crit_deadly_pct || 0) + markCritAdd);
   const isCritRoll = critChance > 0 && Math.random() * 100 < critChance;
-  const critRollMult = (!hasElemOverload && isCritRoll) ? (heroStats.dex_136_unlocked ? 1.62 : 1.45) : 1.0;
+  const critRollMult = (!hasElemOverload && isCritRoll) ? (heroStats.dex_136_unlocked ? 1.65 : 1.50) : 1.0;
   const critMult = elemOverloadMult * critRollMult;
   const rawTotalMult = skillMult * edMult * treeMult * keystoneMult * customClassMult * critMult;
   const mult = Number.isFinite(rawTotalMult) ? Math.max(0.1, Math.min(480, rawTotalMult)) : 1.0;
@@ -1503,18 +1517,91 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const utilCoreSynMult = (Boolean(BuildSynergyCore) && cr && cr.initialized)
     ? BuildSynergyCore.calcUtilityCoreSynergyMultiplier(cr.getActiveSlot())
     : 1.0;
-  const applyCrossMasteryDiscordStrike = (enemyObj, preResRaw, primaryWasImmune = false) => {
-    if (!enemyObj || enemyObj.hp <= 0 || !heroStats || !(heroStats.cross_elem_strike_ratio > 0) || !heroStats.cross_elem_key) return;
-    const secRi = calcEnemyEffectiveLightRes(enemyObj, heroStats, mercStats, heroStats.cross_elem_key);
-    if (secRi.immune) return;
-    const breachAmp = primaryWasImmune ? 1.45 : 1.0;
-    const crossRaw = Math.max(8, Math.floor(preResRaw * heroStats.cross_elem_strike_ratio * breachAmp));
-    const crossDmg = Math.max(1, Math.floor(crossRaw * (1 - secRi.res / 100)));
-    damageEnemy(enemyObj, crossDmg, heroStats);
-    if (primaryWasImmune && typeof StageBridge !== 'undefined' && (!c._lastCrossBreachPopTick || c.tick - c._lastCrossBreachPopTick >= 16)) {
-      c._lastCrossBreachPopTick = c.tick;
-      const elTag = (Boolean(BuildSynergyCore) && BuildSynergyCore.ELEMENT_NAMES_CN[heroStats.cross_elem_key]) || '异系';
-      StageBridge.pops.push({ text: `❖${elTag}破免-${crossDmg}!`, x: 7.45, lane: 1, color: '#5eead4', ttl: 20 });
+
+  const liveSlForV2 = cr && cr.initialized ? cr.getActiveSlot() : null;
+  const secKeyLiveV2 = liveSlForV2?.secondaryMastery || 'horadric_arcanist';
+  const secDocCodeV2 = heroStats.sec_doctrine || liveSlForV2?.charBuild?.secDoctrine || 'A';
+  const secDocSpecV2 = getSecondaryDoctrineV2(secKeyLiveV2, secDocCodeV2);
+  const priDocSpecV2 = getPrimaryDoctrineV2(mKey, docCode);
+  const v2SlotSkillSpec = kind === 'chain_light' ? priDocSpecV2.slots.aoe : priDocSpecV2.slots.single;
+  const activeKeystoneV2 = resolveKeystoneForTagsV2(
+    mKey,
+    secKeyLiveV2,
+    v2SlotSkillSpec.archetypeTag,
+    secDocSpecV2.infusionTag,
+    secPtsLive
+  );
+
+  /**
+   * Core-Sim v2 Native 25%->30% Conversion & Per-Element Weighted Mitigation:
+   * - Below 6 secondary pts: 0% conversion.
+   * - At 6..24 secondary pts: converts 25%..30% of raw skill damage into `secDocSpecV2.conversionElement`,
+   *   applying each element's own `inc_dmg_by_elem[el]` (zero double-dipping!) and independent `calcEnemyEffectiveLightRes`.
+   * - Also fires the 6-pt 4x4 Cross-Tag Keystone Transmuter normalized by `procCoeff` and scaled by `keystone_synergy_pct`!
+   */
+  const computeV2ConvertedMitigatedDamage = (
+    enemyObj: any,
+    preResRaw: number,
+    explicitBaseElem: string | null = null
+  ): { totalDmg: number; anyHit: boolean; primaryRi: any } => {
+    const primaryRi = calcEnemyEffectiveLightRes(enemyObj, heroStats, mercStats, explicitBaseElem);
+    const baseElemKey = (explicitBaseElem && explicitBaseElem !== 'fire_phys_low')
+      ? explicitBaseElem
+      : (primaryRi.elem || activeDmgProf.elem || 'light');
+    const convElem = heroStats.sub_conversion_elem || secDocSpecV2.conversionElement || null;
+    const weights = composeConvertedElementWeights({ [baseElemKey]: 1.0 }, convElem, secPtsLive);
+    const incByEl = heroStats.inc_dmg_by_elem || null;
+
+    let totalDmg = 0;
+    let anyHit = false;
+    for (const el of ALL_ELEMENTS_V2) {
+      const w = weights[el];
+      if (!(w > 0)) continue;
+      const riEl = el === baseElemKey ? primaryRi : calcEnemyEffectiveLightRes(enemyObj, heroStats, mercStats, el);
+      if (riEl.immune) continue;
+      const elemIncMult = incByEl ? (1 + Math.max(0, incByEl[el] || 0) / 360) : 1.0;
+      const partRaw = preResRaw * w * elemIncMult;
+      const partDmg = Math.max(1, Math.floor(partRaw * (1 - riEl.res / 100)));
+      totalDmg += partDmg;
+      anyHit = true;
+      if (primaryRi.immune && el !== baseElemKey && typeof StageBridge !== 'undefined' && (!c._lastCrossBreachPopTick || c.tick - c._lastCrossBreachPopTick >= 16)) {
+        c._lastCrossBreachPopTick = c.tick;
+        const elTag = (Boolean(BuildSynergyCore) && BuildSynergyCore.ELEMENT_NAMES_CN[el]) || el;
+        StageBridge.pops.push({ text: `❖${elTag}转伤破免-${partDmg}!`, x: 7.45, lane: 1, color: '#5eead4', ttl: 20 });
+      }
+    }
+    return { totalDmg, anyHit, primaryRi };
+  };
+
+  const triggerV2KeystoneOnHit = (enemyObj: any) => {
+    if (!activeKeystoneV2.awakened || !enemyObj || enemyObj.hp <= 0) return;
+    if (c._lastKeystoneProcTick === c.tick && c._lastKeystoneProcUid === enemyObj.uid) return;
+    const procProb = Math.min(0.75, v2SlotSkillSpec.procCoeff * 0.65);
+    if (Math.random() >= procProb) return;
+    c._lastKeystoneProcTick = c.tick;
+    c._lastKeystoneProcUid = enemyObj.uid;
+    const ksAux = calcKeystoneSynergyAuxMultiplier(heroStats.keystone_synergy_pct || 0);
+    const convEl = heroStats.sub_conversion_elem || secDocSpecV2.conversionElement || 'magic';
+    const riKs = calcEnemyEffectiveLightRes(enemyObj, heroStats, mercStats, convEl);
+    if (!riKs.immune) {
+      const ksOvMult = getElemOverloadMultFor(convEl !== 'phys');
+      const rawKs = activeKeystoneV2.spec.normalizedProcBasePower * lvlScale * ksAux * ksOvMult;
+      const ksDmg = Math.max(4, Math.floor(rawKs * (1 - riKs.res / 100)));
+      damageEnemy(enemyObj, ksDmg, heroStats);
+    }
+    if (activeKeystoneV2.spec.normalizedDefenseWardPct >= 10 && c.hero && c.hero.hp > 0) {
+      const wardAdd = Math.round(c.hero.maxHp * 0.035 * Math.min(1.6, ksAux));
+      c.hero.absorbShield = Math.min(Math.round(c.hero.maxHp * 0.45), (c.hero.absorbShield || 0) + wardAdd);
+    }
+  };
+
+  // Legacy call-site shim when primary hit was blocked by immunity: triggers converted off-element share cleanly
+  const applyCrossMasteryDiscordStrike = (enemyObj: any, preResRaw: number, primaryWasImmune = false) => {
+    if (!primaryWasImmune || !enemyObj || enemyObj.hp <= 0 || secPtsLive < 6) return;
+    const convRes = computeV2ConvertedMitigatedDamage(enemyObj, preResRaw, null);
+    if (convRes.anyHit && convRes.totalDmg > 0) {
+      damageEnemy(enemyObj, convRes.totalDmg, heroStats);
+      triggerV2KeystoneOnHit(enemyObj);
     }
   };
 
@@ -1779,11 +1866,13 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         if (target) {
           const perKick = Math.max(18, Math.round((115 + (wepScaleSingle + griefBonus * 0.5) * 0.36) * lvlScale * skillMult * edMult * keystoneMult * customClassMult * utilCoreSynMult * (1 + rk1 * 0.05) * elemOverloadMult));
           let sumKick = 0;
-          for (let k = 0; k < 5; k++) {
+          const totKicks = 4 + Math.max(0, Math.min(2, Math.floor(heroStats.finisher_extra_strikes || 0)));
+          const kickCbProb = Math.min(0.85, Math.max(0, (heroStats.crushing_blow_pct || 25) / 100)) * 0.24;
+          for (let k = 0; k < totKicks; k++) {
             let kd = perKick;
-            if (Math.random() < 0.34) {
-              const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 10);
-              kd += Math.min(Math.floor(target.maxHp * 0.04), Math.floor(target.hp / cbDiv));
+            if (Math.random() < kickCbProb) {
+              const cbDiv = target.isUber ? 36 : (target.isBoss ? 24 : 10);
+              kd += Math.min(Math.round(perKick * 6.0), Math.floor(target.hp / cbDiv));
             }
             sumKick += kd;
           }
@@ -1910,11 +1999,6 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
     for (const e of aliveEnemies) {
       let raw = Math.floor((randInt(minD, maxD) + wepScaleAoe + griefBonus * 0.75) * mult * dualAoeAmp);
       const aoeElemOverride = (mKey === 'necrotic_artifice' && docCode === 'B') ? 'poison' : null;
-      const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats, aoeElemOverride);
-      if (ri.immune) {
-        applyCrossMasteryDiscordStrike(e, raw, true);
-        continue;
-      }
       // 朔风游侠特权：路线A多重穿刺折返 vs 路线B泰坦闪电之怒按怪群密度裂变电弧！
       if (mKey === 'valkyrie_ranger') {
         if (docCode === 'B') {
@@ -1925,6 +2009,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
           e.elapsed = Math.max(-12, e.elapsed - e.totalF * 0.22);
         }
       }
+      const convAoe = computeV2ConvertedMitigatedDamage(e, raw, aoeElemOverride);
+      const ri = convAoe.primaryRi;
+      if (!convAoe.anyHit) {
+        continue;
+      }
       if (mKey === 'storm_sorcery' && docCode === 'B') {
         e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.20); // 凛冬冰封球霜冻迟缓
       } else if (mKey === 'primal_druid' && docCode !== 'B') {
@@ -1932,7 +2021,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
       } else if (mKey === 'horadric_arcanist' && docCode !== 'B') {
         e.elapsed = Math.max(-9, e.elapsed - e.totalF * 0.10); // 星轨棱镜星霜微寒减速
       }
-      const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
+      const dmg = convAoe.totalDmg;
       if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled && e === aliveEnemies[0]) {
         InvariantAuditorCore.recordOutgoingTrace({
           skill: kit.skills.chain_light.name, target: e.name, baseRange: [minD, maxD], wepAdd: wepScaleAoe, griefAdd: Math.round(griefBonus * 0.75),
@@ -1955,7 +2044,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         const svHeal = Math.max(1, Math.floor(dmg * drainEffAoe * (heroStats.spell_vamp_pct / (aliveEnemies.length > 1 ? 460 : 280))));
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svHeal);
       }
-      applyCrossMasteryDiscordStrike(e, raw, false);
+      triggerV2KeystoneOnHit(e);
     }
   } else if (kit.isDualAoeRoute && kit.skills.light_bolt && kit.skills.light_bolt.isTacticalAoe && !(c && c.hero && c.hero.isBasicFallback)) {
     // v57：双范围法术流派的第 2 周期范围领域技能（火山裂 / 九天陨石 / 秽血骨牢阵 / 星辰坍缩阵）——严格受 3.4s~3.8s 冷却与非叠加地火预算约束，杜绝数值膨胀！
@@ -1994,11 +2083,11 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         e.elapsed = Math.max(-10, e.elapsed - e.totalF * 0.22);
       }
       const raw = Math.floor(randInt(minT, maxT) * mult * loneCenterMult);
-      if (riTac.immune) {
-        applyCrossMasteryDiscordStrike(e, raw, true);
+      const convTac = computeV2ConvertedMitigatedDamage(e, raw, riTac.elem || null);
+      if (!convTac.anyHit) {
         continue;
       }
-      const dmg = Math.max(1, Math.floor(raw * (1 - riTac.res / 100)));
+      const dmg = convTac.totalDmg;
       if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled && e === aliveEnemies[0]) {
         InvariantAuditorCore.recordOutgoingTrace({
           skill: tacSk.name, target: e.name, baseRange: [minT, maxT], wepAdd: 0, griefAdd: 0,
@@ -2011,7 +2100,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         const svTac = Math.max(1, Math.floor(dmg * drainEffTac * (heroStats.spell_vamp_pct / 420)));
         c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + svTac);
       }
-      applyCrossMasteryDiscordStrike(e, raw, false);
+      triggerV2KeystoneOnHit(e);
     }
     if (typeof StageBridge !== 'undefined') {
       if (c.dualAoeZoneKind === 'druid_fissure') {
@@ -2104,14 +2193,18 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         raw = Math.floor(raw * 1.22); // 电能守卫聚能电阱对孤立首领高压锁死加成
       }
       const durielCbAdd = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 25 : 0;
-      const heroCb = (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0) + durielCbAdd;
+      // Core-Sim v2 Dual-Locked Crushing Blow: scaled by `v2SlotSkillSpec.procCoeff` AND capped at `6.0x` direct hit!
+      const rawCbPct = Math.min(85, (heroStats.crushing_blow_pct || 0) + (mKey === 'holy_crusader' && docCode === 'B' ? 20 : 0) + durielCbAdd);
+      const effCbChancePct = rawCbPct * (v2SlotSkillSpec.procCoeff || 0.75);
+      const baseDirectRaw = raw;
       let lastCbCut = 0;
-      if ((kit.isMartial || mKey === 'holy_crusader' || mKey === 'primal_druid' || durielCbAdd > 0) && heroCb > 0 && Math.random() * 100 < heroCb) {
-        const cbDiv = target.isUber ? 28 : (target.isBoss ? 18 : 9);
-        lastCbCut = Math.min(Math.floor(target.maxHp * 0.06), Math.floor(target.hp / cbDiv));
+      if ((kit.isMartial || mKey === 'holy_crusader' || mKey === 'primal_druid' || durielCbAdd > 0) && effCbChancePct > 0 && Math.random() * 100 < effCbChancePct) {
+        const cbDiv = target.isUber ? 36 : (target.isBoss ? 24 : (target.isElite ? 16 : 10));
+        lastCbCut = Math.min(Math.round(baseDirectRaw * 6.0), Math.floor(target.hp / cbDiv));
         raw += lastCbCut;
       }
-      const dmg = Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
+      const convSingle = computeV2ConvertedMitigatedDamage(target, raw, null);
+      const dmg = convSingle.anyHit ? convSingle.totalDmg : Math.max(1, Math.floor(raw * (1 - ri.res / 100)));
       if (Boolean(InvariantAuditorCore) && InvariantAuditorCore.traceFormulaEnabled) {
         InvariantAuditorCore.recordOutgoingTrace({
           skill: kit.skills.light_bolt.name, target: target.name, baseRange: [minD, maxD], wepAdd: wepScaleSingle, griefAdd: Math.round(griefBonus),
@@ -2119,7 +2212,7 @@ export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
         });
       }
       damageEnemy(target, dmg, heroStats);
-      applyCrossMasteryDiscordStrike(target, raw, false);
+      triggerV2KeystoneOnHit(target);
       // 圣骑路线A【天堂之拳·圣光裁决】：神圣天雷命中主目标后向周围恶魔溅射纯魔圣光弹（按各溅射目标自身魔抗与免疫独立结算）！
       if (mKey === 'holy_crusader' && docCode !== 'B') {
         StageBridge.pushBurstFx('vfx_fist_of_heavens', 7.4, 1, { size: 78, maxAge: 16 });
