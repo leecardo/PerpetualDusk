@@ -2,6 +2,20 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v92 — 圣典百科实时零投入渲染回归、徒手回退阻断后台盾击/终结技泄漏、德鲁伊B近战变形专武严格校验与 TypeScript 类型收窄修复 (2026-12-13)
+
+### 1. `[P1]` 特有构建百科 `getDualMasteryResonanceProfile` 对接与零投入实时状态校准
+- **方法签名与实时零点状态修复**（`src/ui-shell/controllers/codexAndBuildController.ts`）：复用 `this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, secSpent)` 传入角色真实已投副修点数 `secSpent`（移除 `Math.max(6, secSpent || 24)` 虚高兜底，0 投入角色实时准确显示「双职共鸣待激活 · 副修 0/24 点」），并在 `scripts/test_headless_core_sim.mjs` 新增 UI 控制器编译渲染测试，覆盖 0 点与 18 点双场景 HTML 正常产出。
+
+### 2. `[P2]` 徒手搏击回退（`unarmed_strike`）严格阻断圣堂 B 后台盾击与武学后台终结技伤害泄漏
+- **后台动作帧触发器接入专武与徒手校验**（`src/core-sim/combat/chronicleKernel.ts`）：在 `stepHeterogeneousResources` 内保持所有冷却与既有 Buff 正常步进的同时，对主角出手帧绑定的后台进攻触发（圣堂裁决官 B 路线每 3 击【神圣盾击 CB】、A 路线祝福之锤生成、夜帷刺客 B 路线自动【双龙爪】终结及司辰蓄热）统一校验 `skillKind !== 'unarmed_strike'` 与 `checkMasteryWeaponRequirement(...).ok`。卸空武器的 Lv.1 圣堂 B 现仅造成 `≤5` 点微弱拳击，不再泄漏 `76` 点后台盾击伤害。
+
+### 3. `[P2]` 荒野古祭司 B 路线（狼熊变形）严格排除法系图腾杖/法球（`orb`）
+- **明确近战与变形兵刃底材判定**（`src/core-sim/data/index.ts`）：新增 `isItemDruidFeralMeleeWeapon`（仅放行 `isItemMeleeWeapon` 的剑/锤/长柄/长矛类含 `elder_feral_staff` 及 `staff` 双手杖，严格拦截 `oaken_wand` 等 `subType === 'orb'` 法器）。Lv.1 德鲁伊从默认 A 路线切换至 B 路线时，现自动卸下 `焦木图腾杖` 并换装 `荒野学徒的铁木兽杖`（`elder_feral_staff`），强制持法球时狼熊武技严格禁放并回退徒手。
+
+### 4. `[P2]` 修复 `ensureRouteDefaultWeaponEquipped` 两处 `TS2367` 类型收窄错误
+- **纯返回值重构消除闭包字面量收窄报错**（`src/core-sim/combat/chronicleKernel.ts`）：将 `tryPickFromPool` 改为直接返回 `{ item, index, source: 'bag' | 'stash' } | null` 对象，不再在闭包内改写外层初始化为 `'starter'` 的联合字面量变量，彻底消除 `npm run typecheck` 中的两处 `error TS2367`（无需类型断言压制）。
+
 ## v91 — 圣典符文之语穿戴等级限制与全44款符语随机变量重构、特有构建百科零门槛重写与切页修复及圣地冰缓回归测试加固 (2026-12-13)
 
 ### 1. 圣典/浮窗符文之语等级限制精准显示 & 全 44 款（33经典 + 11原创）符文之语随机变量体系重构

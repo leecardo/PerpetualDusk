@@ -10,7 +10,7 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
   WAYPOINT_HUNT_ZONES, MASTERY_DOCTRINES, getDualClassTitle, getKeystoneInfo, rollProceduralRareJewel, rollWeightedRuneFromPool,
-  checkMasteryRouteWeaponEquipAllowed, checkWeaponOffhandPairCompat
+  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement, checkWeaponOffhandPairCompat
 } from '../data';
 import { Game } from '../state';
 import {
@@ -1342,7 +1342,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     // 司辰秘术师 A/B 差异化炉温状态机：路线A恒温稳态锁驻 [58..88] vs 路线B蓄热冲顶 96° 自动超新星熔毁！
     if (sl.primaryMastery === 'horadric_arcanist') {
       const arcDocLive = getActiveDoctrineCode(sl);
-      if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+      if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF && Game.combat.hero.skillKind !== 'unarmed_strike') {
         const curSkKind = Game.combat.hero.skillKind || 'light_bolt';
         const heatAdd = arcDocLive === 'B'
           ? (curSkKind === 'static_field' ? 0 : 7)
@@ -1401,12 +1401,20 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if ((Game.combat.shadowFadeTicks || 0) > 0) Game.combat.shadowFadeTicks -= 1;
     if ((Game.combat.feralRageTicks || 0) > 0) Game.combat.feralRageTicks -= 1;
     const activeDocNow = getActiveDoctrineCode();
+    const curHeroActSkill = Game.combat.hero.skillKind || 'light_bolt';
+    const isHeroUnarmedNow = curHeroActSkill === 'unarmed_strike';
+    const isHeroWeaponEligibleForAct = !isHeroUnarmedNow && checkMasteryWeaponRequirement(
+      sl.primaryMastery,
+      activeDocNow,
+      curHeroActSkill,
+      Game.equipped?.weapon || null
+    ).ok;
 
-    // 第5专精【圣堂裁决官】：路线A生成中场公转【祝福之锤螺旋力场】；路线B前排每第3击触发必中【神圣盾击CB】（互不串味！）
+    // 第5专精【圣堂裁决官】：路线A生成中场公转【祝福之锤螺旋力场】；路线B前排每第3击触发必中【神圣盾击CB】（严格排除徒手回退与非法武器！）
     if (sl.primaryMastery === 'holy_crusader') {
       if (activeDocNow === 'B') {
         this.orbitingHammers = 0;
-        if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+        if (isHeroWeaponEligibleForAct && Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
           this.smiteCounter = (this.smiteCounter || 0) + 1;
           if (this.smiteCounter >= 3 && aliveEnemies[0]) {
             this.smiteCounter = 0;
@@ -1431,7 +1439,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       } else {
         this.smiteCounter = 0;
         const maxHam = sl.secondaryMastery === 'horadric_arcanist' ? 7 : 5;
-        if (Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+        if (isHeroWeaponEligibleForAct && Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
           this.orbitingHammers = Math.min(maxHam, (this.orbitingHammers || 0) + 1);
         }
         const hitPeriod = sl.secondaryMastery === 'horadric_arcanist' ? 8 : 10;
@@ -1454,7 +1462,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         this.activeSentries = 0;
         this.trapOverloadCharges = 0;
         const gambitFinisherOn = Array.isArray(Game.gambits) && Game.gambits.some((g: any) => g && g.kind === 'static_field' && g.enabled);
-        if (!gambitFinisherOn && Game.combat.hero.skillKind !== 'static_field' && Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+        if (isHeroWeaponEligibleForAct && !gambitFinisherOn && Game.combat.hero.skillKind !== 'static_field' && Game.combat.hero.state === 'casting' && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
           if (this.martialCharges >= 3) {
             const preserveAutoPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
             const preservedAuto = preserveAutoPct > 0 && Math.random() * 100 < preserveAutoPct;
@@ -3160,15 +3168,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       return { changed: false, weaponName: curWep.displayName || '' };
     }
 
-    // 1. 优先从随身行囊（及可访问公共仓库）检索已拥有的契合该路线且当前属性可穿戴的最高品质武器（避免反复切路线重复刷出初始白板）
+    // 1. 优先从随身行囊（及可访问公共仓库）检索已拥有的契合该路线且当前属性可穿戴的最高品质武器（纯返回值结构，消除 TS2367 闭包收窄报错）
     const canStashHere = !this.initialized || this.canAccessSharedStashHere();
-    let pickedFrom: 'bag' | 'stash' | 'starter' = 'starter';
-    let chosenWep: any = null;
-    let chosenIdx = -1;
+    type PoolPickResult = { item: any; index: number; source: 'bag' | 'stash' };
 
-    const tryPickFromPool = (pool: any[], poolTag: 'bag' | 'stash') => {
-      if (!Array.isArray(pool)) return;
+    const tryPickFromPool = (pool: any[], poolTag: 'bag' | 'stash'): PoolPickResult | null => {
+      if (!Array.isArray(pool)) return null;
       let bestScore = -1;
+      let bestHit: PoolPickResult | null = null;
       for (let i = 0; i < pool.length; i++) {
         const it = pool[i];
         if (!it || it.ethBroken || BASES[it.baseId]?.slot !== 'weapon') continue;
@@ -3188,27 +3195,26 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         const sc = (it._routeStarterTag === `${pri}:${doc}` ? 500 : 0) + (it.ilvl || 1) * 20 + (it.quality === 'unique' ? 8000 : it.activeRunewordId ? 9000 : it.quality === 'set' ? 6000 : it.quality === 'rare' ? 3000 : 100);
         if (sc > bestScore) {
           bestScore = sc;
-          chosenWep = it;
-          chosenIdx = i;
-          pickedFrom = poolTag;
+          bestHit = { item: it, index: i, source: poolTag };
         }
       }
+      return bestHit;
     };
 
-    tryPickFromPool(Game.bag, 'bag');
-    if (!chosenWep && canStashHere) {
-      tryPickFromPool(Game.stash, 'stash');
-    }
-
+    const poolPick = tryPickFromPool(Game.bag, 'bag') || (canStashHere ? tryPickFromPool(Game.stash, 'stash') : null);
+    let chosenWep: any = null;
     let companionOff: any = null;
-    if (chosenWep && chosenIdx >= 0) {
-      if (pickedFrom === 'bag') Game.bag.splice(chosenIdx, 1);
-      else if (pickedFrom === 'stash') Game.stash.splice(chosenIdx, 1);
-      chosenWep.identified = true;
+    let usedStarterFallback = false;
+    if (poolPick) {
+      if (poolPick.source === 'bag') Game.bag.splice(poolPick.index, 1);
+      else Game.stash.splice(poolPick.index, 1);
+      poolPick.item.identified = true;
+      chosenWep = poolPick.item;
     } else {
       const minted = this.createRouteStarterWeapon(pri, doc);
       chosenWep = minted.weapon;
       companionOff = minted.companionOffhand;
+      usedStarterFallback = true;
     }
 
     const oldWep = Game.equipped.weapon;
@@ -3244,7 +3250,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
     if (!silent) {
       const docSpec = MASTERY_DOCTRINES[pri]?.[doc];
-      const srcNote = pickedFrom === 'starter' ? '已自动配发流派默认初始化武器' : '已自动换装库存契合兵刃';
+      const srcNote = usedStarterFallback ? '已自动配发流派默认初始化武器' : '已自动换装库存契合兵刃';
       pushLog(`⚔ 流派本命兵刃就位（${docSpec ? docSpec.title : doc}）：${srcNote}【${chosenWep.displayName}】！`, 'text-amber-200 font-semibold');
       showToast(`${srcNote}：【${chosenWep.displayName}】`, 'gold');
     }
@@ -3350,8 +3356,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       } else {
         eqWep = mkUniqOrRare('uniq_oculus', 'dimensional_shard', 1);
         eqShield = mkSpiritMonarch();
-        eqHelm = createRareItem('diadem', 85, true, 4);
-        eqHelm.displayName = `${heroName || '先驱'}的传承权冠`;
+        eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
       }
 
       eqArmor = mkUniqOrRare('uniq_vipermagi', 'serpentskin', 1);

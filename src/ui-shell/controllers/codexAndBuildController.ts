@@ -2159,7 +2159,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <div class="p-2.5 bg-[#0b0f13] border border-amber-600/50 space-y-1">
               <div class="font-bold text-amber-300 text-xs">① 共鸣 =「后台白送的常驻光环」</div>
               <p class="text-[#d6c9b4]"><strong>不用按任何技能！</strong>只要你选了主副两个职业、点了异界星盘、或者收集了图鉴装备，系统就在后台<strong>全自动给你加穿透、加伤害或加掉率</strong>。</p>
-              <div class="text-[10px] mono-num text-amber-200/90 pt-1 border-t border-stone-800">你当前：${resLive.isSameType ? `同系共鸣(${resLive.sharedLabel})` : `异系互补(${resLive.sharedLabel})`} · 星盘符文+${runeEchoLv * 35}%</div>
+              <div class="text-[10px] mono-num text-amber-200/90 pt-1 border-t border-stone-800">你当前：${secSpent > 0 ? `${resLive.isSameType ? '同系共鸣' : '异系互补'}(${resLive.sharedLabel} · 倍率+${resLive.skillBonusPct}%)` : `双职共鸣待激活(副修0/24点 · 投点即开${resLive.isSameType ? '同系' : '异系'})`} · 星盘符文+${runeEchoLv * 35}%</div>
             </div>
             <div class="p-2.5 bg-[#0b0f13] border border-emerald-600/50 space-y-1">
               <div class="font-bold text-emerald-300 text-xs">② 解锁 =「功能门槛与武器规矩」</div>

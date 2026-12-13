@@ -2434,3 +2434,147 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   }
   console.log('[PASS] v91 Runeword Level Requirements, 44-Runeword Random Variable Rolling & 56-Pair Resonance Profile Contract Verified!');
 }
+
+
+// === v92 Regression Suite: Codex Tab 8 Render Contract (0-Spent & Invested), Crusader B Unarmed Zero-Smite Leak, Druid A->B Feral Weapon Swap & Orb Rejection ===
+{
+  // [v92 #1] Bundle & execute `SanctuaryBuildAndCodex.renderCodexProprietarySystemsHtml` directly in Node:
+  //          verify 0-spent hero is NOT inflated to 6/24 points, and 18-spent hero reflects live resonance!
+  const uiCodexBuild = await esbuild.build({
+    entryPoints: [path.join(ROOT, 'src/ui-shell/controllers/codexAndBuildController.ts')],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    plugins: [{
+      name: 'stub-sprites-v92',
+      setup(b) {
+        b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+        b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+      }
+    }]
+  });
+  const uiMod = { exports: {} };
+  const uiCtx = vm.createContext({
+    module: uiMod,
+    exports: uiMod.exports,
+    console,
+    Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {
+      getElementById: () => ({ innerHTML: '', classList: { add(){}, remove(){}, toggle(){} } }),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ getContext: () => null, style: {}, classList: { add(){}, remove(){}, toggle(){} } }),
+      body: { appendChild(){} }
+    },
+    window: { devicePixelRatio: 1, addEventListener(){} },
+    localStorage: { getItem: () => null, setItem(){}, removeItem(){} },
+  });
+  vm.runInContext(uiCodexBuild.outputFiles[0].text, uiCtx);
+  const { SanctuaryBuildAndCodex: UiCodex } = uiMod.exports;
+
+  const zeroSpentSlot = {
+    heroName: '零点新兵',
+    level: 1,
+    primaryMastery: 'storm_sorcery',
+    secondaryMastery: 'horadric_arcanist',
+    difficulty: 'normal',
+    charBuild: { doctrine: 'A', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0] }
+  };
+  const htmlZero = UiCodex.renderCodexProprietarySystemsHtml(zeroSpentSlot, 1);
+  assert.ok(typeof htmlZero === 'string' && htmlZero.includes('双职共鸣待激活(副修0/24点') && htmlZero.includes('副修 0/24点'), '[v92 #1] 0-spent hero renders valid Tab 8 HTML with true 0/24 live state (not inflated to 6 or 24)');
+
+  const investedSlot = {
+    heroName: '满修先驱',
+    level: 88,
+    primaryMastery: 'storm_sorcery',
+    secondaryMastery: 'valkyrie_ranger',
+    difficulty: 'hell',
+    charBuild: { doctrine: 'A', secDoctrine: 'B', priSkills: [20, 20, 20, 20, 0, 0], secSkills: [6, 6, 0, 6] }
+  };
+  const htmlInvested = UiCodex.renderCodexProprietarySystemsHtml(investedSlot, 88);
+  assert.ok(typeof htmlInvested === 'string' && htmlInvested.includes('同系共鸣') && htmlInvested.includes('副修 18/24点'), '[v92 #1] 18-spent hero renders valid Tab 8 HTML with live Same-Type Resonance');
+
+  // [v92 #2] Lv.1 Crusader B with all gear stripped, Gambits/merc/dash off -> unarmed_strike ONLY deals <= 5 fist damage, NEVER 76+ background Smite!
+  CoreSim.ChronicleRuntime.createNewCharacterSlot('圣堂B徒手零盾击测', 'softcore', 'holy_crusader', 'zealot_penitent', 'pure_zero_legacy_lv1');
+  const palBSl = CoreSim.ChronicleRuntime.getActiveSlot();
+  CoreSim.BuildSynergyCore.switchDoctrine('B');
+  for (const sk of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[sk] = null;
+  for (const g of CoreSim.Game.gambits) g.enabled = false;
+  CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+  CoreSim.ChronicleRuntime.smiteCounter = 0;
+  const smiteDummy = {
+    uid: 'smite_dummy_v92',
+    name: '木桩守卫',
+    hp: 50000,
+    maxHp: 50000,
+    lvl: 1,
+    atkDmg: [1, 1],
+    totalF: 9999,
+    elapsed: 0,
+    resProfile: { phys: 0, magic: 0, fire: 0, cold: 0, light: 0, poison: 0 }
+  };
+  CoreSim.Game.combat.enemies = [smiteDummy];
+  CoreSim.Game.combat.merc.hp = 0;
+  CoreSim.Game.combat.merc.reviveTicks = 9999;
+  CoreSim.Game.combat.tacticalDashCdTicks = 9999;
+
+  let unarmedSwings = 0;
+  for (let t = 0; t < 120; t++) {
+    const hpBeforeTick = smiteDummy.hp;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 9999;
+    CoreSim.Game.combat.tacticalDashCdTicks = 9999;
+    CoreSim.stepSingleTick();
+    const tickLoss = hpBeforeTick - smiteDummy.hp;
+    if (tickLoss > 0) {
+      unarmedSwings += 1;
+      assert.strictEqual(CoreSim.Game.combat.hero.skillKind, 'unarmed_strike', '[v92 #2] Stripped Crusader B selects unarmed_strike');
+      assert.ok(tickLoss <= 5, `[v92 #2] Unarmed Crusader B dealt only fist damage <= 5 (got ${tickLoss}; background 76-dmg Smite leak blocked!)`);
+    }
+  }
+  assert.ok(unarmedSwings >= 6, `[v92 #2] Executed >= 6 unarmed swings across 120 ticks (got ${unarmedSwings}) with 0 Smite triggers`);
+  assert.strictEqual(CoreSim.ChronicleRuntime.smiteCounter, 0, '[v92 #2] smiteCounter remained 0 during unarmed fallback');
+
+  // Re-equip Crusader B's melee starter flail and confirm Smite resumes every 3rd hit!
+  CoreSim.ChronicleRuntime.ensureRouteDefaultWeaponEquipped('B', true);
+  assert.strictEqual(CoreSim.BASES[CoreSim.Game.equipped.weapon.baseId]?.subType, 'mace', '[v92 #2] Crusader B equipped melee flail');
+  let maxArmedTickLoss = 0;
+  for (let t = 0; t < 90; t++) {
+    const hpB = smiteDummy.hp;
+    CoreSim.Game.combat.merc.hp = 0;
+    CoreSim.Game.combat.merc.reviveTicks = 9999;
+    CoreSim.Game.combat.tacticalDashCdTicks = 9999;
+    CoreSim.stepSingleTick();
+    maxArmedTickLoss = Math.max(maxArmedTickLoss, hpB - smiteDummy.hp);
+  }
+  assert.ok(maxArmedTickLoss > 40, `[v92 #2] Armed Crusader B triggers melee + Smite damage normally (maxTickLoss=${maxArmedTickLoss})`);
+
+  // [v92 #3] Lv.1 Druid A (`oaken_wand`, subType `orb`) -> switch to Route B:
+  //          must reject `oaken_wand`, auto-equip `elder_feral_staff`, and block `orb` from feral melee skills!
+  CoreSim.ChronicleRuntime.createNewCharacterSlot('德鲁伊切B专武测', 'softcore', 'primal_druid', 'zealot_penitent', 'pure_zero_legacy_lv1');
+  const druWepA = CoreSim.Game.equipped.weapon;
+  assert.strictEqual(druWepA.baseId, 'oaken_wand', '[v92 #3] Lv.1 Druid A starts with oaken_wand (orb)');
+  assert.strictEqual(CoreSim.checkMasteryRouteWeaponEquipAllowed('primal_druid', 'B', druWepA).ok, false, '[v92 #3] Druid B rejects caster orb oaken_wand');
+  assert.strictEqual(CoreSim.checkMasteryWeaponRequirement('primal_druid', 'B', 'chain_light', druWepA).ok, false, '[v92 #3] Druid B feral skill rejects oaken_wand');
+
+  CoreSim.BuildSynergyCore.switchDoctrine('B');
+  const druWepB = CoreSim.Game.equipped.weapon;
+  assert.strictEqual(druWepB.baseId, 'elder_feral_staff', `[v92 #3] Switching Druid A -> B swapped oaken_wand for elder_feral_staff (got ${druWepB?.baseId})`);
+  assert.strictEqual(CoreSim.checkMasteryWeaponRequirement('primal_druid', 'B', 'chain_light', druWepB).ok, true, '[v92 #3] Druid B feral skill accepts elder_feral_staff');
+
+  // Force caster orb onto Druid B (with utility Gambits off so combat evaluates offensive feral skills) and verify fallback to unarmed_strike & all 3 feral skills blocked!
+  CoreSim.Game.equipped.weapon = druWepA;
+  for (const g of CoreSim.Game.gambits) g.enabled = false;
+  CoreSim.Game.combat.enemies = [smiteDummy];
+  const druFallbackPick = CoreSim.pickHeroSkillFromGambit([smiteDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+  assert.strictEqual(druFallbackPick.kind, 'unarmed_strike', `[v92 #3] Druid B holding oaken_wand falls back to unarmed_strike (got ${druFallbackPick?.kind})`);
+  const hpBeforeBlockedFeral = smiteDummy.hp;
+  for (const feralSk of ['static_field', 'chain_light', 'light_bolt']) {
+    CoreSim.executeHeroSkill(feralSk, [smiteDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+  }
+  assert.strictEqual(smiteDummy.hp, hpBeforeBlockedFeral, '[v92 #3] executeHeroSkill blocks all Druid B feral skills when holding caster orb');
+
+  console.log('[PASS] v92 Codex Tab 8 Live Render (0-Pt & Invested), Unarmed Zero-Smite Leak & Druid B Feral Weapon Enforcement Verified!');
+}

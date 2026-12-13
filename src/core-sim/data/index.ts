@@ -128,6 +128,13 @@ export function isItemMeleeWeapon(item: any): boolean {
   return b.subType === 'sword' || b.subType === 'mace' || b.subType === 'polearm' || b.subType === 'spear';
 }
 
+export function isItemDruidFeralMeleeWeapon(item: any): boolean {
+  if (!item || !item.baseId || item.ethBroken) return false;
+  if (isItemMeleeWeapon(item)) return true;
+  const b = BASES[item.baseId];
+  return Boolean(b && b.slot === 'weapon' && b.subType === 'staff');
+}
+
 export function getMasteryRouteWeaponRule(
   primaryMastery: string,
   doctrineCode = 'A'
@@ -196,11 +203,8 @@ export function getMasteryRouteWeaponRule(
       reqLabel: '近战或铁木变形兵刃',
       shortPop: '需近战兵刃!',
       routeTitle: '路线B·太古狼熊变形王',
-      restrictedSkills: ['chain_light', 'light_bolt'],
-      matches: (it: any) => Boolean(
-        it && !it.ethBroken && BASES[it.baseId]?.slot === 'weapon' &&
-        !isItemRangedBowOrXbow(it) && !JAVELIN_OR_SPEAR_BASE_IDS.includes(it.baseId)
-      )
+      restrictedSkills: ['static_field', 'chain_light', 'light_bolt'],
+      matches: (it: any) => isItemDruidFeralMeleeWeapon(it)
     };
   }
   return {

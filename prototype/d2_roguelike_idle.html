@@ -1917,6 +1917,7 @@ html[data-ui-font-scale=standard] {
     isCraftableRareOrOrange: () => isCraftableRareOrOrange,
     isItemBowQuiverOnly: () => isItemBowQuiverOnly,
     isItemCompatibleWithActiveMercWeapon: () => isItemCompatibleWithActiveMercWeapon,
+    isItemDruidFeralMeleeWeapon: () => isItemDruidFeralMeleeWeapon,
     isItemIndestructible: () => isItemIndestructible,
     isItemJavelinOrSpear: () => isItemJavelinOrSpear,
     isItemMeleeWeapon: () => isItemMeleeWeapon,
@@ -17855,6 +17856,12 @@ html[data-ui-font-scale=standard] {
     if (!b || b.slot !== "weapon") return false;
     return b.subType === "sword" || b.subType === "mace" || b.subType === "polearm" || b.subType === "spear";
   }
+  function isItemDruidFeralMeleeWeapon(item) {
+    if (!item || !item.baseId || item.ethBroken) return false;
+    if (isItemMeleeWeapon(item)) return true;
+    const b = BASES[item.baseId];
+    return Boolean(b && b.slot === "weapon" && b.subType === "staff");
+  }
   function getMasteryRouteWeaponRule(primaryMastery, doctrineCode = "A") {
     const doc = doctrineCode === "B" ? "B" : "A";
     if (primaryMastery === "valkyrie_ranger") {
@@ -17913,10 +17920,8 @@ html[data-ui-font-scale=standard] {
         reqLabel: "\u8FD1\u6218\u6216\u94C1\u6728\u53D8\u5F62\u5175\u5203",
         shortPop: "\u9700\u8FD1\u6218\u5175\u5203!",
         routeTitle: "\u8DEF\u7EBFB\xB7\u592A\u53E4\u72FC\u718A\u53D8\u5F62\u738B",
-        restrictedSkills: ["chain_light", "light_bolt"],
-        matches: (it) => Boolean(
-          it && !it.ethBroken && BASES[it.baseId]?.slot === "weapon" && !isItemRangedBowOrXbow(it) && !JAVELIN_OR_SPEAR_BASE_IDS.includes(it.baseId)
-        )
+        restrictedSkills: ["static_field", "chain_light", "light_bolt"],
+        matches: (it) => isItemDruidFeralMeleeWeapon(it)
       };
     }
     return {
@@ -26289,7 +26294,7 @@ html[data-ui-font-scale=standard] {
       }
       if (sl.primaryMastery === "horadric_arcanist") {
         const arcDocLive = getActiveDoctrineCode2(sl);
-        if (Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+        if (Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF && Game.combat.hero.skillKind !== "unarmed_strike") {
           const curSkKind = Game.combat.hero.skillKind || "light_bolt";
           const heatAdd = arcDocLive === "B" ? curSkKind === "static_field" ? 0 : 7 : curSkKind === "static_field" || curSkKind === "curse_lr" ? 0 : curSkKind === "chain_light" ? 7 : 6;
           this.arcaneHeat = Math.min(100, this.arcaneHeat + heatAdd);
@@ -26342,10 +26347,18 @@ html[data-ui-font-scale=standard] {
       if ((Game.combat.shadowFadeTicks || 0) > 0) Game.combat.shadowFadeTicks -= 1;
       if ((Game.combat.feralRageTicks || 0) > 0) Game.combat.feralRageTicks -= 1;
       const activeDocNow = getActiveDoctrineCode2();
+      const curHeroActSkill = Game.combat.hero.skillKind || "light_bolt";
+      const isHeroUnarmedNow = curHeroActSkill === "unarmed_strike";
+      const isHeroWeaponEligibleForAct = !isHeroUnarmedNow && checkMasteryWeaponRequirement(
+        sl.primaryMastery,
+        activeDocNow,
+        curHeroActSkill,
+        Game.equipped?.weapon || null
+      ).ok;
       if (sl.primaryMastery === "holy_crusader") {
         if (activeDocNow === "B") {
           this.orbitingHammers = 0;
-          if (Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+          if (isHeroWeaponEligibleForAct && Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
             this.smiteCounter = (this.smiteCounter || 0) + 1;
             if (this.smiteCounter >= 3 && aliveEnemies[0]) {
               this.smiteCounter = 0;
@@ -26368,7 +26381,7 @@ html[data-ui-font-scale=standard] {
         } else {
           this.smiteCounter = 0;
           const maxHam = sl.secondaryMastery === "horadric_arcanist" ? 7 : 5;
-          if (Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+          if (isHeroWeaponEligibleForAct && Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
             this.orbitingHammers = Math.min(maxHam, (this.orbitingHammers || 0) + 1);
           }
           const hitPeriod = sl.secondaryMastery === "horadric_arcanist" ? 8 : 10;
@@ -26389,7 +26402,7 @@ html[data-ui-font-scale=standard] {
           this.activeSentries = 0;
           this.trapOverloadCharges = 0;
           const gambitFinisherOn = Array.isArray(Game.gambits) && Game.gambits.some((g2) => g2 && g2.kind === "static_field" && g2.enabled);
-          if (!gambitFinisherOn && Game.combat.hero.skillKind !== "static_field" && Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
+          if (isHeroWeaponEligibleForAct && !gambitFinisherOn && Game.combat.hero.skillKind !== "static_field" && Game.combat.hero.state === "casting" && Game.combat.hero.elapsed === Game.combat.hero.actionF) {
             if (this.martialCharges >= 3) {
               const preserveAutoPct = Math.min(85, heroStats.ks_charge_preserve_pct || 0);
               const preservedAuto = preserveAutoPct > 0 && Math.random() * 100 < preserveAutoPct;
@@ -28006,12 +28019,10 @@ html[data-ui-font-scale=standard] {
         return { changed: false, weaponName: curWep.displayName || "" };
       }
       const canStashHere = !this.initialized || this.canAccessSharedStashHere();
-      let pickedFrom = "starter";
-      let chosenWep = null;
-      let chosenIdx = -1;
       const tryPickFromPool = (pool, poolTag) => {
-        if (!Array.isArray(pool)) return;
+        if (!Array.isArray(pool)) return null;
         let bestScore = -1;
+        let bestHit = null;
         for (let i = 0; i < pool.length; i++) {
           const it = pool[i];
           if (!it || it.ethBroken || BASES[it.baseId]?.slot !== "weapon") continue;
@@ -28030,25 +28041,25 @@ html[data-ui-font-scale=standard] {
           const sc = (it._routeStarterTag === `${pri}:${doc}` ? 500 : 0) + (it.ilvl || 1) * 20 + (it.quality === "unique" ? 8e3 : it.activeRunewordId ? 9e3 : it.quality === "set" ? 6e3 : it.quality === "rare" ? 3e3 : 100);
           if (sc > bestScore) {
             bestScore = sc;
-            chosenWep = it;
-            chosenIdx = i;
-            pickedFrom = poolTag;
+            bestHit = { item: it, index: i, source: poolTag };
           }
         }
+        return bestHit;
       };
-      tryPickFromPool(Game.bag, "bag");
-      if (!chosenWep && canStashHere) {
-        tryPickFromPool(Game.stash, "stash");
-      }
+      const poolPick = tryPickFromPool(Game.bag, "bag") || (canStashHere ? tryPickFromPool(Game.stash, "stash") : null);
+      let chosenWep = null;
       let companionOff = null;
-      if (chosenWep && chosenIdx >= 0) {
-        if (pickedFrom === "bag") Game.bag.splice(chosenIdx, 1);
-        else if (pickedFrom === "stash") Game.stash.splice(chosenIdx, 1);
-        chosenWep.identified = true;
+      let usedStarterFallback = false;
+      if (poolPick) {
+        if (poolPick.source === "bag") Game.bag.splice(poolPick.index, 1);
+        else Game.stash.splice(poolPick.index, 1);
+        poolPick.item.identified = true;
+        chosenWep = poolPick.item;
       } else {
         const minted = this.createRouteStarterWeapon(pri, doc);
         chosenWep = minted.weapon;
         companionOff = minted.companionOffhand;
+        usedStarterFallback = true;
       }
       const oldWep = Game.equipped.weapon;
       Game.equipped.weapon = chosenWep;
@@ -28077,7 +28088,7 @@ html[data-ui-font-scale=standard] {
       if (this.initialized) this.syncLedgerScopesAndSave();
       if (!silent) {
         const docSpec = MASTERY_DOCTRINES[pri]?.[doc];
-        const srcNote = pickedFrom === "starter" ? "\u5DF2\u81EA\u52A8\u914D\u53D1\u6D41\u6D3E\u9ED8\u8BA4\u521D\u59CB\u5316\u6B66\u5668" : "\u5DF2\u81EA\u52A8\u6362\u88C5\u5E93\u5B58\u5951\u5408\u5175\u5203";
+        const srcNote = usedStarterFallback ? "\u5DF2\u81EA\u52A8\u914D\u53D1\u6D41\u6D3E\u9ED8\u8BA4\u521D\u59CB\u5316\u6B66\u5668" : "\u5DF2\u81EA\u52A8\u6362\u88C5\u5E93\u5B58\u5951\u5408\u5175\u5203";
         pushLog(`\u2694 \u6D41\u6D3E\u672C\u547D\u5175\u5203\u5C31\u4F4D\uFF08${docSpec ? docSpec.title : doc}\uFF09\uFF1A${srcNote}\u3010${chosenWep.displayName}\u3011\uFF01`, "text-amber-200 font-semibold");
         showToast(`${srcNote}\uFF1A\u3010${chosenWep.displayName}\u3011`, "gold");
       }
@@ -28178,8 +28189,7 @@ html[data-ui-font-scale=standard] {
         } else {
           eqWep = mkUniqOrRare("uniq_oculus", "dimensional_shard", 1);
           eqShield = mkSpiritMonarch();
-          eqHelm = createRareItem("diadem", 85, true, 4);
-          eqHelm.displayName = `${heroName || "\u5148\u9A71"}\u7684\u4F20\u627F\u6743\u51A0`;
+          eqHelm = mkUniqOrRare("uniq_shako", "diadem", 1);
         }
         eqArmor = mkUniqOrRare("uniq_vipermagi", "serpentskin", 1);
         eqGloves = isMartial ? mkUniqOrRare("uniq_laying_of_hands", "vampirebone_gloves", 1) : mkUniqOrRare("uniq_magefist", "light_gauntlets", 1);
@@ -46808,7 +46818,7 @@ html[data-ui-font-scale=standard] {
             <div class="p-2.5 bg-[#0b0f13] border border-amber-600/50 space-y-1">
               <div class="font-bold text-amber-300 text-xs">\u2460 \u5171\u9E23 =\u300C\u540E\u53F0\u767D\u9001\u7684\u5E38\u9A7B\u5149\u73AF\u300D</div>
               <p class="text-[#d6c9b4]"><strong>\u4E0D\u7528\u6309\u4EFB\u4F55\u6280\u80FD\uFF01</strong>\u53EA\u8981\u4F60\u9009\u4E86\u4E3B\u526F\u4E24\u4E2A\u804C\u4E1A\u3001\u70B9\u4E86\u5F02\u754C\u661F\u76D8\u3001\u6216\u8005\u6536\u96C6\u4E86\u56FE\u9274\u88C5\u5907\uFF0C\u7CFB\u7EDF\u5C31\u5728\u540E\u53F0<strong>\u5168\u81EA\u52A8\u7ED9\u4F60\u52A0\u7A7F\u900F\u3001\u52A0\u4F24\u5BB3\u6216\u52A0\u6389\u7387</strong>\u3002</p>
-              <div class="text-[10px] mono-num text-amber-200/90 pt-1 border-t border-stone-800">\u4F60\u5F53\u524D\uFF1A${resLive.isSameType ? `\u540C\u7CFB\u5171\u9E23(${resLive.sharedLabel})` : `\u5F02\u7CFB\u4E92\u8865(${resLive.sharedLabel})`} \xB7 \u661F\u76D8\u7B26\u6587+${runeEchoLv * 35}%</div>
+              <div class="text-[10px] mono-num text-amber-200/90 pt-1 border-t border-stone-800">\u4F60\u5F53\u524D\uFF1A${secSpent > 0 ? `${resLive.isSameType ? "\u540C\u7CFB\u5171\u9E23" : "\u5F02\u7CFB\u4E92\u8865"}(${resLive.sharedLabel} \xB7 \u500D\u7387+${resLive.skillBonusPct}%)` : `\u53CC\u804C\u5171\u9E23\u5F85\u6FC0\u6D3B(\u526F\u4FEE0/24\u70B9 \xB7 \u6295\u70B9\u5373\u5F00${resLive.isSameType ? "\u540C\u7CFB" : "\u5F02\u7CFB"})`} \xB7 \u661F\u76D8\u7B26\u6587+${runeEchoLv * 35}%</div>
             </div>
             <div class="p-2.5 bg-[#0b0f13] border border-emerald-600/50 space-y-1">
               <div class="font-bold text-emerald-300 text-xs">\u2461 \u89E3\u9501 =\u300C\u529F\u80FD\u95E8\u69DB\u4E0E\u6B66\u5668\u89C4\u77E9\u300D</div>
