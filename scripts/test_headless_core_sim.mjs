@@ -3173,3 +3173,245 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   console.log('[PASS] v95 Corrupted Unfinished Base Exclusion & Completed Corrupted Runeword Retention Verified!');
 }
+
+// ============================================================================
+// [v97] Core-Sim v2 Phase-1 Clean-Slate Foundation, 100-BP Mint Auditor,
+//       4-Bucket 6-Element Damage Firewall, 4x4 Tag Keystones & 5th-Slot Oskills
+// ============================================================================
+{
+  const pluginsV2 = CoreSim.listMasteryPluginsV2();
+  assert.strictEqual(pluginsV2.length, 8, '[v97 #1] Core 8 MasteryPluginV2 modules auto-registered');
+
+  // 1) 100-BP Static Mint Audit + Zero-0Pt-Freebie + Zero-MF Pure Combat Invariant
+  const auditResV2 = CoreSim.auditAllMasteryBudgetsV2(pluginsV2);
+  assert.strictEqual(auditResV2.reports.length, 16, '[v97 #1] Audited all 16 secondary doctrines');
+  for (const rep of auditResV2.reports) {
+    assert.strictEqual(rep.passed, true, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} passed 100-BP audit (${rep.violations.join('; ')})`);
+    assert.strictEqual(rep.zeroPointBp, 0, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} 0-pt BP strictly 0`);
+    assert.strictEqual(rep.economicBpTotal, 0, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} 0 MF economic sink`);
+    assert.ok(rep.total24PtBudgetBp >= 97 && rep.total24PtBudgetBp <= 103, `[v97 #1] 24-pt total within 100±3 BP (${rep.total24PtBudgetBp})`);
+  }
+
+  // Verify 0-point Ranger/Druid secondary grants ZERO dodge, ZERO intercept, ZERO Oak life, ZERO manifestation DPS
+  for (const secTest of ['valkyrie_ranger', 'primal_druid']) {
+    for (const dS of ['A', 'B']) {
+      const zeroBuild = CoreSim.createStandardEndgameBuildV2({
+        primaryMastery: 'storm_sorcery',
+        secondaryMastery: secTest,
+        priDoctrine: 'A',
+        secDoctrine: dS,
+        level: 88,
+        secondaryPointsCap: 0,
+      });
+      const zeroEval = CoreSim.evaluateFullBuildCombatProfileV2({
+        build: zeroBuild,
+        activeSlotRole: 'single',
+        avgWeaponDamage: 120,
+        enemy: { id: 'dummy', name: '木桩', tier: 'boss', curHp: 200000, maxHp: 200000, resistances: { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 } },
+        packTargetCount: 1,
+      });
+      assert.strictEqual(zeroEval.secAllocatedTotal, 0);
+      assert.strictEqual(zeroEval.stats.dodge_pct, 0, `[v97 #1] 0-pt ${secTest}:${dS} grants 0% dodge`);
+      assert.strictEqual(zeroEval.stats.pack_intercept_pct, 0, `[v97 #1] 0-pt ${secTest}:${dS} grants 0% pack intercept`);
+      assert.strictEqual(zeroEval.stats.life_more_aura_pct, 0, `[v97 #1] 0-pt ${secTest}:${dS} grants 0% Oak life aura`);
+      assert.strictEqual(zeroEval.keystonePackDps, 0, `[v97 #1] 0-pt ${secTest}:${dS} grants 0 keystone proc DPS`);
+      assert.strictEqual(zeroEval.crossSkillPackDps, 0, `[v97 #1] 0-pt ${secTest}:${dS} grants 0 cross-skill DPS`);
+      assert.strictEqual(zeroEval.manifestationPackDps, 0, `[v97 #1] 0-pt ${secTest}:${dS} grants 0 manifestation entity DPS`);
+    }
+  }
+
+  // Verify Single-Source-of-Truth live UI node text parity
+  const penSecA = CoreSim.getSecondaryDoctrineV2('zealot_penitent', 'A');
+  assert.ok(CoreSim.formatSecondaryNodeLiveTextV2(penSecA.passiveNodes[2], 0).includes('0点严格零加成'));
+  const penS2Text12 = CoreSim.formatSecondaryNodeLiveTextV2(penSecA.passiveNodes[2], 12);
+  assert.ok(penS2Text12.includes('+12% 压碎打击(CB)') && penS2Text12.includes('-7% 物理抗性穿透') && !penS2Text12.includes('MF'), '[v97 #1] Penitent Sec A s2 is pure combat (CB + Phys Pierce, zero MF)');
+
+  // 2) 4-Bucket Firewall, 25%->30% Conversion, Anti-Double-Dipping & Keystone Synergy Isolation
+  assert.strictEqual(CoreSim.calcSubMasteryConversionAlpha(0), 0);
+  assert.strictEqual(CoreSim.calcSubMasteryConversionAlpha(5), 0);
+  assert.strictEqual(CoreSim.calcSubMasteryConversionAlpha(6), 0.25);
+  assert.strictEqual(CoreSim.calcSubMasteryConversionAlpha(24), 0.30);
+
+  assert.strictEqual(CoreSim.calcSubMasteryMoreMultiplier(0), 1.0);
+  assert.strictEqual(CoreSim.calcSubMasteryMoreMultiplier(1), 1.0075);
+  assert.strictEqual(CoreSim.calcSubMasteryMoreMultiplier(6), 1.105);
+  assert.strictEqual(CoreSim.calcSubMasteryMoreMultiplier(18), 1.255);
+  assert.strictEqual(CoreSim.calcSubMasteryMoreMultiplier(24), 1.3);
+
+  // Verify `keystone_synergy_pct` NEVER leaks into Main Skill Bucket 3 More, while scaling Keystone/Cross/Manifestation 2.0x at +100%
+  const sorcArcBuild = CoreSim.createStandardEndgameBuildV2({
+    primaryMastery: 'storm_sorcery',
+    secondaryMastery: 'horadric_arcanist',
+    priDoctrine: 'A',
+    secDoctrine: 'B',
+    level: 88,
+    secondaryPointsCap: 24,
+  });
+  const zeroResDummy = { id: 'b0', name: '0抗木桩', tier: 'boss', curHp: 300000, maxHp: 300000, resistances: { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 } };
+  const evalKs0 = CoreSim.evaluateFullBuildCombatProfileV2({
+    build: sorcArcBuild,
+    activeSlotRole: 'single',
+    avgWeaponDamage: 150,
+    gearStats: { keystone_synergy_pct: 0 },
+    enemy: zeroResDummy,
+    packTargetCount: 1,
+  });
+  const evalKs100 = CoreSim.evaluateFullBuildCombatProfileV2({
+    build: sorcArcBuild,
+    activeSlotRole: 'single',
+    avgWeaponDamage: 150,
+    gearStats: { keystone_synergy_pct: 100 },
+    enemy: zeroResDummy,
+    packTargetCount: 1,
+  });
+  // Main skill DPS must remain 100% identical despite +100% keystone_synergy_pct!
+  assert.strictEqual(evalKs100.mainPackDps, evalKs0.mainPackDps, '[v97 #2] keystone_synergy_pct strictly isolated from Main Skill 4-Bucket DPS');
+  assert.ok(evalKs100.keystonePackDps > evalKs0.keystonePackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 6-pt Keystone Proc DPS');
+  assert.ok(evalKs100.crossSkillPackDps > evalKs0.crossSkillPackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 4th-slot Cross-Skill DPS');
+  assert.ok(evalKs100.manifestationPackDps > evalKs0.manifestationPackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 18-pt Manifestation DPS');
+
+  // Verify per-element pierce isolation & [-75%, 95%] clamp
+  const resNegClamp = CoreSim.resolveEnemyEffectiveResV2(
+    zeroResDummy,
+    'light',
+    { ...CoreSim.createEmptyAggregatedStatsV2(), pierce_light: 95, pierce_all_elem: 20 }
+  );
+  assert.strictEqual(resNegClamp.effectiveRes, -75, '[v97 #2] Negative resistance strictly clamped at -75% (1.75x cap)');
+  assert.strictEqual(resNegClamp.mitigationMult, 1.75);
+
+  const resFireUntouchedByLight = CoreSim.resolveEnemyEffectiveResV2(
+    zeroResDummy,
+    'fire',
+    { ...CoreSim.createEmptyAggregatedStatsV2(), pierce_light: 60 }
+  );
+  assert.strictEqual(resFireUntouchedByLight.effectiveRes, 0, '[v97 #2] pierce_light has 0 effect on fire resistance');
+
+  // 3) 5th-Slot Oskill Engine: +3 Same-Class Soft Cap, Offhand 4-Frame Swap Firewall & Charges
+  const oskillSourcesTest = [
+    { itemId: 'cta_1', itemName: '战争召唤', slotGroup: 'weapon_swap', oskillId: 'oskill_battle_orders', rawGrantedLevel: 6 },
+    { itemId: 'seal_swap_illegal', itemName: '副手净罪双弩', slotGroup: 'weapon_swap', oskillId: 'oskill_inquisitor_seal', rawGrantedLevel: 4 },
+    { itemId: 'bear_swap_illegal', itemName: '副手百兽盟约', slotGroup: 'weapon_swap', oskillId: 'oskill_ancient_grizzly', rawGrantedLevel: 4 },
+    { itemId: 'naj_swap', itemName: '娜吉秘杖', slotGroup: 'weapon_swap', oskillId: 'oskill_teleport_charge', rawGrantedLevel: 1, curCharges: 1, maxCharges: 69 },
+  ];
+  const sorcMounts = CoreSim.resolveAvailableOskillMountsV2({
+    primaryMastery: 'storm_sorcery',
+    allSkillsBonus: 10,
+    sources: oskillSourcesTest,
+  });
+  const sorcCta = sorcMounts.find((m) => m.oskillId === 'oskill_battle_orders');
+  assert.strictEqual(sorcCta.eligibleToActivate, true, '[v97 #3] Offhand CTA BO allowed to weapon-swap cast');
+  assert.strictEqual(sorcCta.swapFramePenalty, 4, '[v97 #3] Offhand CTA BO incurs 4-frame weapon-swap cost');
+  assert.strictEqual(sorcCta.effectiveSkillLevel, 16, '[v97 #3] Cross-class Sorceress gets full Lv.6 + 10 = Lv.16 CTA BO');
+
+  const barbMounts = CoreSim.resolveAvailableOskillMountsV2({
+    primaryMastery: 'zealot_penitent',
+    allSkillsBonus: 10,
+    sources: oskillSourcesTest,
+  });
+  const barbCta = barbMounts.find((m) => m.oskillId === 'oskill_battle_orders');
+  assert.strictEqual(barbCta.sameClassCappedBaseLevel, 3, '[v97 #3] Same-class Penitent CTA BO capped at +3 base level');
+  assert.strictEqual(barbCta.effectiveSkillLevel, 13, '[v97 #3] Same-class Penitent gets Lv.3 + 10 = Lv.13 CTA BO');
+
+  assert.strictEqual(
+    sorcMounts.find((m) => m.oskillId === 'oskill_inquisitor_seal').eligibleToActivate,
+    false,
+    '[v97 #3] Offhand Inquisitor Seal blocked by weapon-swap firewall'
+  );
+  assert.strictEqual(
+    sorcMounts.find((m) => m.oskillId === 'oskill_ancient_grizzly').eligibleToActivate,
+    false,
+    '[v97 #3] Offhand Ancient Grizzly summon blocked by weapon-swap firewall'
+  );
+
+  const najMount = sorcMounts.find((m) => m.oskillId === 'oskill_teleport_charge');
+  const gDec1 = CoreSim.evaluateFifthSlotGambitTickV2(najMount, {
+    currentTick: 100,
+    lastOskillCastTick: 0,
+    activeBuffRemainingTicks: 200,
+    activeZoneRemainingTicks: 200,
+    crossSummonAlive: true,
+    mercHpRatio: 0.20,
+    heroUnderDanger: false,
+    aliveEnemyCount: 3,
+    hasEliteOrBoss: true,
+  });
+  assert.strictEqual(gDec1.shouldTrigger, true, '[v97 #3] Naj Teleport charge triggers on merc danger');
+  assert.strictEqual(gDec1.swapFramesCost, 4);
+  assert.strictEqual(gDec1.consumeOneCharge, true);
+  assert.strictEqual(gDec1.nextChargesRemaining, 0);
+
+  // 4) Open-Closed Extensibility Proof: Dynamically add Route 'C' + 9th Class 'skovos_alchemist' at runtime with ZERO engine edits!
+  const necPlugin = CoreSim.getMasteryPluginV2('necrotic_artifice');
+  necPlugin.doctrines.C = {
+    code: 'C',
+    name: '亡灵天灾纯召流',
+    primaryAttribute: 'ene',
+    weaponRule: { enforced: false, allowedWeaponTags: ['wand', 'staff'], labelCn: '统御骨杖' },
+    synergy: { mainSelfPerHardPt: 0.036, siblingMainPerHardPt: 0.018, wardPerHardPt: 0.008, corePerHardPt: 0.01, steadyClassMechMore: 1.25, classMechSummary: '骷髅军团齐射' },
+    slots: {
+      ...necPlugin.doctrines.A.slots,
+      aoe: { ...necPlugin.doctrines.A.slots.aoe, id: 'nec_skeleton_mage_volley', name: '骷髅法师齐射', archetypeTag: 'Command', tags: ['Minion', 'Spell', 'Area'] },
+      single: { ...necPlugin.doctrines.A.slots.single, id: 'nec_revive_overlord_crush', name: '死神复苏重击', archetypeTag: 'Command', tags: ['Minion', 'Attack'] },
+    },
+  };
+
+  const alchemistPlugin = {
+    id: 'skovos_alchemist',
+    name: '斯科沃斯炼金师',
+    shortName: '炼金',
+    loreSummary: '投掷催化药剂与腐蚀毒火雾的第九专精验证插件',
+    doctrines: {
+      A: {
+        code: 'A',
+        name: '王水爆瓶投掷流',
+        primaryAttribute: 'dex',
+        weaponRule: { enforced: false, allowedWeaponTags: ['dagger', 'javelin'], labelCn: '试剂投掷' },
+        synergy: { mainSelfPerHardPt: 0.036, siblingMainPerHardPt: 0.018, wardPerHardPt: 0.008, corePerHardPt: 0.01, steadyClassMechMore: 1.25, classMechSummary: '腰带药剂催化' },
+        slots: {
+          ...necPlugin.doctrines.B.slots,
+          aoe: { ...necPlugin.doctrines.B.slots.aoe, id: 'alc_acid_flask_barrage', name: '王水裂变爆瓶', archetypeTag: 'Barrage', baseDamageWeights: { poison: 0.5, fire: 0.5 } },
+          single: { ...necPlugin.doctrines.B.slots.single, id: 'alc_alkahest_lance', name: '哲人熔金溶剂', archetypeTag: 'Barrage', baseDamageWeights: { fire: 0.6, poison: 0.4 } },
+        },
+      },
+    },
+    secDoctrines: {
+      A: {
+        ...necPlugin.secDoctrines.B,
+        code: 'A',
+        title: '催化药剂辅',
+      },
+    },
+  };
+
+  try {
+    CoreSim.registerMasteryPluginV2(alchemistPlugin);
+    assert.strictEqual(CoreSim.listMasteryPluginsV2().length, 9, '[v97 #4] 9th mastery registered dynamically');
+    const alchAudit = CoreSim.auditSecondaryDoctrineBudgetV2('skovos_alchemist', alchemistPlugin.secDoctrines.A);
+    assert.strictEqual(alchAudit.passed, true, '[v97 #4] 9th mastery passes 100-BP mint audit automatically');
+
+    // Evaluate Necromancer Route C + 9th Class Alchemist secondary -> auto-resolves Command x Cataclysm Keystone!
+    const necCWithAlchBuild = CoreSim.createStandardEndgameBuildV2({
+      primaryMastery: 'necrotic_artifice',
+      secondaryMastery: 'skovos_alchemist',
+      priDoctrine: 'C',
+      secDoctrine: 'A',
+      level: 88,
+      secondaryPointsCap: 24,
+    });
+    const necCEval = CoreSim.evaluateFullBuildCombatProfileV2({
+      build: necCWithAlchBuild,
+      activeSlotRole: 'aoe',
+      avgWeaponDamage: 180,
+      enemy: zeroResDummy,
+      packTargetCount: 5,
+    });
+    assert.strictEqual(necCEval.keystone.matrixKey, 'Command×Cataclysm', '[v97 #4] Route C + 9th Class auto-matched Command×Cataclysm Keystone');
+    assert.ok(necCEval.totalExpectedDps > 1000, '[v97 #4] Route C + 9th Class evaluated full 4-Bucket DPS cleanly');
+  } finally {
+    delete necPlugin.doctrines.C;
+    CoreSim.unregisterMasteryPluginV2('skovos_alchemist');
+    assert.strictEqual(CoreSim.listMasteryPluginsV2().length, 8);
+  }
+
+  console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, 100-BP Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
+}

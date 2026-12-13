@@ -1724,6 +1724,7 @@ html[data-ui-font-scale=standard] {
   var core_sim_exports = {};
   __export(core_sim_exports, {
     AFFIX_POOL: () => AFFIX_POOL,
+    ALL_ELEMENTS_V2: () => ALL_ELEMENTS_V2,
     ATLAS_NODES: () => ATLAS_NODES,
     AutoCruiseCore: () => AutoCruiseCore,
     BASES: () => BASES,
@@ -1732,6 +1733,7 @@ html[data-ui-font-scale=standard] {
     BOW_QUIVER_ONLY_BASE_IDS: () => BOW_QUIVER_ONLY_BASE_IDS,
     BuildSynergyCore: () => BuildSynergyCore,
     CLAW_BASE_IDS: () => CLAW_BASE_IDS,
+    CORE_EIGHT_MASTERY_PLUGINS_V2: () => CORE_EIGHT_MASTERY_PLUGINS_V2,
     ChronicleRuntime: () => ChronicleRuntime,
     DIFFICULTY_TIERS: () => DIFFICULTY_TIERS,
     DUAL_CLASS_TITLES: () => DUAL_CLASS_TITLES,
@@ -1751,6 +1753,7 @@ html[data-ui-font-scale=standard] {
     JEWEL_MAP: () => JEWEL_MAP,
     JEWEL_VAULT_MAX_CAP: () => JEWEL_VAULT_MAX_CAP,
     KEYSTONE_MAP: () => KEYSTONE_MAP,
+    KEYSTONE_MATRIX_16_V2: () => KEYSTONE_MATRIX_16_V2,
     LootEntropyRuntime: () => LootEntropyRuntime,
     MASTERY_DAMAGE_PROFILES: () => MASTERY_DAMAGE_PROFILES,
     MASTERY_DEFS: () => MASTERY_DEFS,
@@ -1795,13 +1798,18 @@ html[data-ui-font-scale=standard] {
     TAL_RASHA_GLOBAL_TIERS: () => TAL_RASHA_GLOBAL_TIERS,
     TWO_HANDED_NO_OFFHAND_BASE_IDS: () => TWO_HANDED_NO_OFFHAND_BASE_IDS,
     UNIQUES: () => UNIQUES,
+    V2_STAT_MINT_TABLE: () => V2_STAT_MINT_TABLE,
     WARRIOR_DUAL_WIELD_BASE_IDS: () => WARRIOR_DUAL_WIELD_BASE_IDS,
     WAYPOINT_HUNT_ZONES: () => WAYPOINT_HUNT_ZONES,
+    accumulateSecondaryNodeStatsV2: () => accumulateSecondaryNodeStatsV2,
     addCustomJewelToVault: () => addCustomJewelToVault,
+    aggregateBuildStatsV2: () => aggregateBuildStatsV2,
     analyzeDuplicateRelics: () => analyzeDuplicateRelics,
     applyGambitPresetMode: () => applyGambitPresetMode,
     applyHeroEtherealWear: () => applyHeroEtherealWear,
     applyRandomRunewordToHost: () => applyRandomRunewordToHost,
+    auditAllMasteryBudgetsV2: () => auditAllMasteryBudgetsV2,
+    auditSecondaryDoctrineBudgetV2: () => auditSecondaryDoctrineBudgetV2,
     autoEquipBestGearFromBag: () => autoEquipBestGearFromBag,
     autoEquipHigherIlvlFromBag: () => autoEquipHigherIlvlFromBag,
     bindRenderStageToPorts: () => bindRenderStageToPorts,
@@ -1816,6 +1824,7 @@ html[data-ui-font-scale=standard] {
     calcBowSpeedScore: () => calcBowSpeedScore,
     calcD2ShieldBlockPct: () => calcD2ShieldBlockPct,
     calcDeliriumMetrics: () => calcDeliriumMetrics,
+    calcEffectiveActionFramesV2: () => calcEffectiveActionFramesV2,
     calcEffectiveRareMf: () => calcEffectiveRareMf,
     calcEffectiveSetMf: () => calcEffectiveSetMf,
     calcEffectiveUniqueMf: () => calcEffectiveUniqueMf,
@@ -1823,18 +1832,23 @@ html[data-ui-font-scale=standard] {
     calcHeroLevelDamageScale: () => calcHeroLevelDamageScale,
     calcHyperbolicEias: () => calcHyperbolicEias,
     calcItemIntrinsicQualityScore: () => calcItemIntrinsicQualityScore,
+    calcKeystoneSynergyAuxMultiplier: () => calcKeystoneSynergyAuxMultiplier,
     calcMartialSpeedScore: () => calcMartialSpeedScore,
     calcMasteryActionFrames: () => calcMasteryActionFrames,
     calcMercJabFrames: () => calcMercJabFrames,
     calcMonsterHitChance: () => calcMonsterHitChance,
+    calcPrimaryTreeMoreMultiplier: () => calcPrimaryTreeMoreMultiplier,
     calcRequiredDexForTargetBlock: () => calcRequiredDexForTargetBlock,
     calcRuneEquipLevelByOrder: () => calcRuneEquipLevelByOrder,
     calcRuneReqLevelForHost: () => calcRuneReqLevelForHost,
     calcRunewordEquipLevelInfo: () => calcRunewordEquipLevelInfo,
     calcSecondaryCrossSkillProfile: () => calcSecondaryCrossSkillProfile3,
+    calcSecondaryNodeBpAtRank: () => calcSecondaryNodeBpAtRank,
     calcSkillMitigatedDamage: () => calcSkillMitigatedDamage,
     calcSorcCastFrames: () => calcSorcCastFrames,
     calcSorcFhrFrames: () => calcSorcFhrFrames,
+    calcSubMasteryConversionAlpha: () => calcSubMasteryConversionAlpha,
+    calcSubMasteryMoreMultiplier: () => calcSubMasteryMoreMultiplier,
     carveKeystoneJewelWithShard: () => carveKeystoneJewelWithShard,
     carveRandomJewelWithDust: () => carveRandomJewelWithDust,
     checkCanEquipToTarget: () => checkCanEquipToTarget,
@@ -1843,6 +1857,7 @@ html[data-ui-font-scale=standard] {
     checkWeaponOffhandPairCompat: () => checkWeaponOffhandPairCompat,
     closeTopHeaderDrawers: () => closeTopHeaderDrawers,
     compareAutoEquipCandidatesDesc: () => compareAutoEquipCandidatesDesc,
+    composeConvertedElementWeights: () => composeConvertedElementWeights,
     computeHeroBreakpointLadder: () => computeHeroBreakpointLadder,
     computeMercEquipComparison: () => computeMercEquipComparison,
     consumeTeleportChargeIfNeeded: () => consumeTeleportChargeIfNeeded,
@@ -1850,11 +1865,14 @@ html[data-ui-font-scale=standard] {
     corruptWithWorldstone: () => corruptWithWorldstone,
     countAutoEquipUpgradesInBag: () => countAutoEquipUpgradesInBag,
     crc32Hex: () => crc32Hex,
+    createEmptyAggregatedStatsV2: () => createEmptyAggregatedStatsV2,
     createItemFromSet: () => createItemFromSet,
     createItemFromUnique: () => createItemFromUnique,
     createProceduralMagicItem: () => createProceduralMagicItem2,
     createRareItem: () => createRareItem,
     createSocketedBase: () => createSocketedBase,
+    createStandardEndgameBuildV2: () => createStandardEndgameBuildV2,
+    createZeroElementVector6: () => createZeroElementVector6,
     damageEnemy: () => damageEnemy,
     decodeBase64Utf8: () => decodeBase64Utf8,
     dedupeInferiorRelicsInContainer: () => dedupeInferiorRelicsInContainer,
@@ -1864,10 +1882,16 @@ html[data-ui-font-scale=standard] {
     ensureSlotQuestRewards: () => ensureSlotQuestRewards,
     ensureSlotWaypointFields: () => ensureSlotWaypointFields,
     ensureValidMercStance: () => ensureValidMercStance,
+    evalKeystoneAuxContributionV2: () => evalKeystoneAuxContributionV2,
+    evalNodeModifierAtRank: () => evalNodeModifierAtRank,
+    evalSkillLevelCurveV2: () => evalSkillLevelCurveV2,
+    evaluateFifthSlotGambitTickV2: () => evaluateFifthSlotGambitTickV2,
+    evaluateFullBuildCombatProfileV2: () => evaluateFullBuildCombatProfileV2,
     evaluateHeroLoadoutCombatPower: () => evaluateHeroLoadoutCombatPower,
     executeHeroSkill: () => executeHeroSkill,
     exportCurrentBuildCode: () => exportCurrentBuildCode,
     extractBagToStash: () => extractBagToStash,
+    extractOskillSourcesFromEquippedMapV2: () => extractOskillSourcesFromEquippedMapV2,
     finalizeItemDefenseAndDamage: () => finalizeItemDefenseAndDamage,
     findEquippedTeleportChargeItem: () => findEquippedTeleportChargeItem,
     findItemAnywhere: () => findItemAnywhere,
@@ -1875,6 +1899,7 @@ html[data-ui-font-scale=standard] {
     formatRunewordAllowedBasesLabel: () => formatRunewordAllowedBasesLabel,
     formatRunewordBaseIdGroupLabel: () => formatRunewordBaseIdGroupLabel,
     formatRunewordSeqFormula: () => formatRunewordSeqFormula,
+    formatSecondaryNodeLiveTextV2: () => formatSecondaryNodeLiveTextV2,
     formatSecondaryPassiveLiveLine: () => formatSecondaryPassiveLiveLine,
     formatStatLine: () => formatStatLine,
     formatStatRangeLine: () => formatStatRangeLine,
@@ -1902,18 +1927,24 @@ html[data-ui-font-scale=standard] {
     getItemSlotCategoryMeta: () => getItemSlotCategoryMeta,
     getJewelSalvageDustValue: () => getJewelSalvageDustValue,
     getKeystoneInfo: () => getKeystoneInfo,
+    getMasteryPluginV2: () => getMasteryPluginV2,
     getMasteryRouteWeaponRule: () => getMasteryRouteWeaponRule,
     getMercAggregatedStats: () => getMercAggregatedStats,
     getMercBuybackCost: () => getMercBuybackCost,
     getMercTargetSlotForHeroGear: () => getMercTargetSlotForHeroGear,
     getMobilityProfile: () => getMobilityProfile,
+    getOskillSpecV2: () => getOskillSpecV2,
+    getPrimaryDoctrineV2: () => getPrimaryDoctrineV2,
     getPrimaryUtilitySkillRanks: () => getPrimaryUtilitySkillRanks,
     getSecondaryDoctrineSpec: () => getSecondaryDoctrineSpec,
+    getSecondaryDoctrineV2: () => getSecondaryDoctrineV2,
     getSetGrailRarityTier: () => getSetGrailRarityTier,
+    getTotalSecondaryAllocatedPointsV2: () => getTotalSecondaryAllocatedPointsV2,
     getUiHooks: () => getUiHooks,
     getUniqueGrailRarityTier: () => getUniqueGrailRarityTier,
     getUsedSocketCount: () => getUsedSocketCount2,
     handleHeroDefeat: () => handleHeroDefeat,
+    hasMasteryPluginV2: () => hasMasteryPluginV2,
     initStarterLoadout: () => initStarterLoadout,
     isBlankUninscribedBase: () => isBlankUninscribedBase,
     isCraftableRareOrOrange: () => isCraftableRareOrOrange,
@@ -1931,7 +1962,10 @@ html[data-ui-font-scale=standard] {
     isOriginalRuneword: () => isOriginalRuneword,
     isRealBlockShieldEquipped: () => isRealBlockShieldEquipped2,
     isT0DropItem: () => isT0DropItem,
+    listMasteryPluginsV2: () => listMasteryPluginsV2,
+    listRegisteredOskillsV2: () => listRegisteredOskillsV2,
     matchesRunewordBase: () => matchesRunewordBase,
+    migrateLegacySlotToCharBuildV2: () => migrateLegacySlotToCharBuildV2,
     mintRandomRunewordItem: () => mintRandomRunewordItem,
     nowMonotonicMs: () => nowMonotonicMs,
     onMonsterKilled: () => onMonsterKilled,
@@ -1943,6 +1977,10 @@ html[data-ui-font-scale=standard] {
     rechargeTeleportItemsAtCamp: () => rechargeTeleportItemsAtCamp2,
     reconcileIncompatibleOffhand: () => reconcileIncompatibleOffhand,
     refreshAutoEquipButtonsUI: () => refreshAutoEquipButtonsUI,
+    registerCoreEightMasteriesV2: () => registerCoreEightMasteriesV2,
+    registerKeystoneFlavorOverrideV2: () => registerKeystoneFlavorOverrideV2,
+    registerMasteryPluginV2: () => registerMasteryPluginV2,
+    registerOskillSpecV2: () => registerOskillSpecV2,
     registerSnapshotNotifier: () => registerSnapshotNotifier,
     renderAll: () => renderAll,
     renderBattleDynamic: () => renderBattleDynamic,
@@ -1950,6 +1988,10 @@ html[data-ui-font-scale=standard] {
     renderGambitAndAtlasView: () => renderGambitAndAtlasView,
     renderHud: () => renderHud,
     renderInventoryView: () => renderInventoryView,
+    resolveAvailableOskillMountsV2: () => resolveAvailableOskillMountsV2,
+    resolveEnemyEffectiveResV2: () => resolveEnemyEffectiveResV2,
+    resolveFourBucketSkillHitV2: () => resolveFourBucketSkillHitV2,
+    resolveKeystoneForTagsV2: () => resolveKeystoneForTagsV2,
     resolveRunewordEquipStatus: () => resolveRunewordEquipStatus,
     resolveRunewordModifierRange: () => resolveRunewordModifierRange,
     resolveSocketedJewelLabel: () => resolveSocketedJewelLabel,
@@ -1971,6 +2013,7 @@ html[data-ui-font-scale=standard] {
     sampleBinomialCount: () => sampleBinomialCount,
     scoreItemForActiveBuildFit: () => scoreItemForActiveBuildFit,
     scoreItemForLockbox: () => scoreItemForLockbox,
+    selectMountedFifthSlotOskillV2: () => selectMountedFifthSlotOskillV2,
     showToast: () => showToast,
     shuffleArrayUniform: () => shuffleArrayUniform,
     simulateOfflineTwoHours: () => simulateOfflineTwoHours,
@@ -1989,6 +2032,7 @@ html[data-ui-font-scale=standard] {
     syncRunewordDescWithSeq: () => syncRunewordDescWithSeq,
     triggerTacticalManeuver: () => triggerTacticalManeuver,
     uid: () => uid,
+    unregisterMasteryPluginV2: () => unregisterMasteryPluginV2,
     unsocketWithHel: () => unsocketWithHel,
     upgradeItemBaseToElite: () => upgradeItemBaseToElite,
     validateHeroSkillCastEligibility: () => validateHeroSkillCastEligibility
@@ -34619,6 +34663,3065 @@ html[data-ui-font-scale=standard] {
       return { dryRun: isDryRun, claimed: !isDryRun, claimedSec: isDryRun ? 0 : cappedSec, simulatedSec: cappedSec, slotCards, realmGains };
     }
   };
+
+  // src/core-sim/v2/types.ts
+  var ALL_ELEMENTS_V2 = [
+    "phys",
+    "fire",
+    "cold",
+    "light",
+    "magic",
+    "poison"
+  ];
+
+  // src/core-sim/v2/budgetAuditor.ts
+  var V2_STAT_MINT_TABLE = {
+    pierce_phys: { bpPerUnit: 1.45, labelCn: "\u7269\u7406\u6297\u6027\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    pierce_fire: { bpPerUnit: 1.15, labelCn: "\u654C\u65B9\u706B\u6297\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    pierce_cold: { bpPerUnit: 1.15, labelCn: "\u654C\u65B9\u51B0\u6297\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    pierce_light: { bpPerUnit: 1.15, labelCn: "\u654C\u65B9\u7535\u6297\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    pierce_magic: { bpPerUnit: 1.45, labelCn: "\u7EAF\u9B54\u6297\u6027\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    pierce_poison: { bpPerUnit: 1.15, labelCn: "\u654C\u65B9\u6BD2\u6297\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    pierce_all_elem: { bpPerUnit: 2.55, labelCn: "\u5168\u5143\u7D20\u6297\u6027\u7A7F\u900F", unitSuffix: "%", signPrefix: "-" },
+    inc_dmg_all: { bpPerUnit: 0.32, labelCn: "\u5168\u57DF\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_dmg_phys: { bpPerUnit: 0.25, labelCn: "\u7269\u7406\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_dmg_fire: { bpPerUnit: 0.25, labelCn: "\u706B\u7130\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_dmg_cold: { bpPerUnit: 0.25, labelCn: "\u51B0\u51B7\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_dmg_light: { bpPerUnit: 0.25, labelCn: "\u95EA\u7535\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_dmg_magic: { bpPerUnit: 0.25, labelCn: "\u7EAF\u9B54\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_dmg_poison: { bpPerUnit: 0.25, labelCn: "\u5267\u6BD2\u4F24\u5BB3", unitSuffix: "%", signPrefix: "+" },
+    inc_minion_construct_pct: { bpPerUnit: 0.285, labelCn: "\u53EC\u5524\u4E0E\u6784\u88C5\u7EDF\u5FA1", unitSuffix: "%", signPrefix: "+" },
+    inc_melee_lowlife_pct: { bpPerUnit: 0.27, labelCn: "\u6CB8\u8840\u8FD1\u6218\u589E\u4F24", unitSuffix: "%", signPrefix: "+" },
+    fcr_pct: { bpPerUnit: 0.75, labelCn: "\u65BD\u6CD5\u901F\u5EA6(FCR)", unitSuffix: "%", signPrefix: "+" },
+    ias_pct: { bpPerUnit: 0.75, labelCn: "\u653B\u51FB\u901F\u5EA6(IAS)", unitSuffix: "%", signPrefix: "+" },
+    frw_pct: { bpPerUnit: 0.36, labelCn: "\u9AD8\u8DD1\u673A\u52A8(FRW)", unitSuffix: "%", signPrefix: "+" },
+    fhr_pct: { bpPerUnit: 0.3, labelCn: "\u6253\u51FB\u6062\u590D(FHR)", unitSuffix: "%", signPrefix: "+" },
+    crit_pct: { bpPerUnit: 1.05, labelCn: "\u81F4\u547D\u66B4\u51FB\u7387", unitSuffix: "%", signPrefix: "+" },
+    crit_mult_bonus_pct: { bpPerUnit: 0.45, labelCn: "\u66B4\u51FB\u4F24\u5BB3\u52A0\u6210", unitSuffix: "%", signPrefix: "+" },
+    cb_pct: { bpPerUnit: 1.15, labelCn: "\u538B\u788E\u6253\u51FB(CB)", unitSuffix: "%", signPrefix: "+" },
+    open_wounds_pct: { bpPerUnit: 0.4, labelCn: "\u6495\u88C2\u7981\u7597", unitSuffix: "%", signPrefix: "+" },
+    projectile_pierce_pct: { bpPerUnit: 0.52, labelCn: "\u6295\u5C04\u8D2F\u7A7F\u7387", unitSuffix: "%", signPrefix: "+" },
+    phys_dr_pct: { bpPerUnit: 1.6, labelCn: "\u7269\u7406\u4F24\u5BB3\u51CF\u514D", unitSuffix: "%", signPrefix: "+" },
+    dodge_pct: { bpPerUnit: 1.2, labelCn: "\u65E0\u786C\u76F4\u4FA7\u95EA", unitSuffix: "%", signPrefix: "+" },
+    pack_intercept_pct: { bpPerUnit: 1.2, labelCn: "\u517D\u7FA4\u62A4\u4E3B\u5206\u644A", unitSuffix: "%", signPrefix: "+" },
+    life_more_aura_pct: { bpPerUnit: 1.35, labelCn: "\u6700\u5927\u751F\u547D\u5149\u73AF\u4E58\u533A", unitSuffix: "%", signPrefix: "+" },
+    flat_life: { bpPerUnit: 0.083, labelCn: "\u57FA\u7840\u751F\u547D", unitSuffix: "", signPrefix: "+" },
+    flat_mana: { bpPerUnit: 0.045, labelCn: "\u57FA\u7840\u6CD5\u529B", unitSuffix: "", signPrefix: "+" },
+    flat_shield_ward: { bpPerUnit: 0.085, labelCn: "\u62A4\u76FE\u5438\u6536\u5BB9\u91CF", unitSuffix: "", signPrefix: "+" },
+    mana_regen_pct: { bpPerUnit: 0.26, labelCn: "\u6CD5\u529B\u518D\u751F", unitSuffix: "%", signPrefix: "+" },
+    mana_shield_absorb_pct: { bpPerUnit: 0.95, labelCn: "\u6CD5\u529B\u62B5\u4F24\u7387", unitSuffix: "%", signPrefix: "+" },
+    life_leech_pct: { bpPerUnit: 1, labelCn: "\u751F\u547D\u5077\u53D6", unitSuffix: "%", signPrefix: "+" },
+    enhanced_defense_pct: { bpPerUnit: 0.11, labelCn: "\u5168\u5C40\u9632\u5FA1\u52A0\u6210", unitSuffix: "%", signPrefix: "+" },
+    shield_block_post_pct: { bpPerUnit: 0.85, labelCn: "\u6301\u76FE\u989D\u5916\u683C\u6321\u7387", unitSuffix: "%", signPrefix: "+" },
+    all_res_pct: { bpPerUnit: 0.67, labelCn: "\u5168\u5143\u7D20\u6297\u6027", unitSuffix: "%", signPrefix: "+" },
+    fire_res_pct: { bpPerUnit: 0.28, labelCn: "\u706B\u7130\u6297\u6027", unitSuffix: "%", signPrefix: "+" },
+    cold_res_pct: { bpPerUnit: 0.28, labelCn: "\u51B0\u51B7\u6297\u6027", unitSuffix: "%", signPrefix: "+" },
+    light_res_pct: { bpPerUnit: 0.28, labelCn: "\u95EA\u7535\u6297\u6027", unitSuffix: "%", signPrefix: "+" },
+    poison_res_pct: { bpPerUnit: 0.26, labelCn: "\u6BD2\u7D20\u6297\u6027", unitSuffix: "%", signPrefix: "+" },
+    max_all_res_pct: { bpPerUnit: 2.85, labelCn: "\u56DB\u7CFB\u6700\u5927\u6297\u4E0A\u9650", unitSuffix: "%", signPrefix: "+" },
+    enemy_dmg_weaken_pct: { bpPerUnit: 0.9, labelCn: "\u632B\u5FD7\u524A\u654C\u4F24\u5BB3", unitSuffix: "%", signPrefix: "-" },
+    orbit_capacity_bonus: { bpPerUnit: 6.5, labelCn: "\u73AF\u7ED5\u6784\u88C5\u6570\u91CF\u4E0A\u9650", unitSuffix: "", signPrefix: "+" },
+    construct_tick_haste_pct: { bpPerUnit: 0.65, labelCn: "\u6784\u88C5\u4E0E\u529B\u573A\u8DF3\u4F24\u6025\u901F", unitSuffix: "%", signPrefix: "+" },
+    finisher_extra_strikes: { bpPerUnit: 11, labelCn: "\u7EC8\u7ED3\u6280\u989D\u5916\u6253\u51FB\u6BB5\u6570", unitSuffix: "", signPrefix: "+" },
+    corpse_blast_amp_pct: { bpPerUnit: 0.42, labelCn: "\u8017\u5C38\u7206\u7834\u589E\u5E45", unitSuffix: "%", signPrefix: "+" },
+    cross_skill_cdr_pct: { bpPerUnit: 0.48, labelCn: "\u8DE8\u754C\u652F\u63F4\u6280\u51B7\u5374\u7F29\u51CF", unitSuffix: "%", signPrefix: "+" },
+    keystone_synergy_pct: { bpPerUnit: 0.4, labelCn: "\u53CC\u4E13\u7CBE\u57FA\u77F3\u8C10\u632F", unitSuffix: "%", signPrefix: "+" },
+    ks_elem_overload: { bpPerUnit: 0, labelCn: "\u5143\u7D20\u8D85\u8F7D\u57FA\u77F3", unitSuffix: "", signPrefix: "+" },
+    all_skills: { bpPerUnit: 12, labelCn: "\u6240\u6709\u6280\u80FD\u7B49\u7EA7", unitSuffix: "", signPrefix: "+" },
+    flat_added_damage: { bpPerUnit: 0.15, labelCn: "\u9644\u52A0\u57FA\u7840\u70B9\u4F24", unitSuffix: "", signPrefix: "+" },
+    magic_find_pct: { bpPerUnit: 0.167, labelCn: "\u5BFB\u5B9D\u7387(MF)", unitSuffix: "%", signPrefix: "+", isEconomicStat: true }
+  };
+  function createEmptyAggregatedStatsV2() {
+    const out = {};
+    for (const key of Object.keys(V2_STAT_MINT_TABLE)) {
+      out[key] = 0;
+    }
+    return out;
+  }
+  function evalNodeModifierAtRank(mod, rank) {
+    const r = Math.max(0, Math.min(12, Math.floor(rank || 0)));
+    if (r <= 0) return 0;
+    if (mod.mode === "milestone") {
+      const req = Math.max(1, mod.unlockAtRank || 12);
+      return r >= req ? mod.value : 0;
+    }
+    if (mod.mode === "step_every") {
+      const step = Math.max(1, mod.stepRanks || 4);
+      return Math.floor(r / step) * mod.value;
+    }
+    const raw = r * mod.value;
+    if (mod.rounding === "floor") return Math.floor(raw);
+    if (mod.rounding === "exact") return Number(raw.toFixed(2));
+    return Math.round(raw);
+  }
+  function accumulateSecondaryNodeStatsV2(node, rank, target, hasEquippedShield = true) {
+    const r = Math.max(0, Math.min(node.maxRank, Math.floor(rank || 0)));
+    if (r <= 0) return;
+    for (const mod of node.modifiers) {
+      if (mod.conditionTag === "requires_shield" && !hasEquippedShield) continue;
+      const val = evalNodeModifierAtRank(mod, r);
+      if (val !== 0) {
+        target[mod.stat] = (target[mod.stat] || 0) + val;
+      }
+    }
+  }
+  function formatSecondaryNodeLiveTextV2(node, rank) {
+    const r = Math.max(0, Math.min(node.maxRank, Math.floor(rank || 0)));
+    if (r <= 0) {
+      return "\u5F53\u524D\u672A\u6295\u5165\uFF080\u70B9\u4E25\u683C\u96F6\u52A0\u6210\uFF0C\u6295\u5165\u6280\u80FD\u70B9\u540E\u6309\u7EA7\u751F\u6548\uFF09";
+    }
+    const grouped = /* @__PURE__ */ new Map();
+    for (const mod of node.modifiers) {
+      const val = evalNodeModifierAtRank(mod, r);
+      const condPrefix = mod.conditionTag === "requires_shield" ? "\u6301\u76FE" : "";
+      const prev = grouped.get(mod.stat) || { sumVal: 0, condPrefix, nextHint: null };
+      prev.sumVal += val;
+      if (val <= 0 && mod.mode === "milestone" && mod.unlockAtRank && !prev.nextHint) {
+        prev.nextHint = `\u6EE1${mod.unlockAtRank}\u7EA7\u89E3\u9501`;
+      } else if (val <= 0 && mod.mode === "step_every" && mod.stepRanks && !prev.nextHint) {
+        prev.nextHint = `\u6BCF${mod.stepRanks}\u7EA7\u9012\u589E`;
+      }
+      grouped.set(mod.stat, prev);
+    }
+    const parts = [];
+    for (const [stat, info] of grouped.entries()) {
+      const meta = V2_STAT_MINT_TABLE[stat];
+      if (info.sumVal > 0) {
+        parts.push(`${info.condPrefix}${meta.signPrefix}${info.sumVal}${meta.unitSuffix} ${meta.labelCn}`);
+      } else if (info.nextHint) {
+        parts.push(`(${info.nextHint} ${meta.labelCn})`);
+      }
+    }
+    return `\u5F53\u524D\u751F\u6548: ${parts.join(" \xB7 ")}`;
+  }
+  function calcSecondaryNodeBpAtRank(node, rank) {
+    let combatBp = 0;
+    let economicBp = 0;
+    for (const mod of node.modifiers) {
+      const val = evalNodeModifierAtRank(mod, rank);
+      if (val <= 0) continue;
+      const meta = V2_STAT_MINT_TABLE[mod.stat];
+      const bp = val * meta.bpPerUnit;
+      if (meta.isEconomicStat) economicBp += bp;
+      else combatBp += bp;
+    }
+    return {
+      combatBp: Number(combatBp.toFixed(2)),
+      economicBp: Number(economicBp.toFixed(2)),
+      totalBp: Number((combatBp + economicBp).toFixed(2))
+    };
+  }
+  function auditSecondaryDoctrineBudgetV2(masteryId, spec) {
+    const violations = [];
+    const zeroBps = spec.passiveNodes.map((n) => calcSecondaryNodeBpAtRank(n, 0).totalBp);
+    const zeroPointBp = zeroBps.reduce((a, b) => a + b, 0);
+    if (zeroPointBp !== 0) {
+      violations.push(`0-point passive BP must be 0, got ${zeroPointBp}`);
+    }
+    const firstPtBps = spec.passiveNodes.map((n) => calcSecondaryNodeBpAtRank(n, 1).totalBp);
+    const maxFirstPointBp = Math.max(...firstPtBps);
+    if (maxFirstPointBp > 2.85) {
+      violations.push(`1-point cliff detected: max first-point BP ${maxFirstPointBp} > 2.85`);
+    }
+    const nodeReports = spec.passiveNodes.map((n) => calcSecondaryNodeBpAtRank(n, 12));
+    const nodeMax12Bps = [
+      nodeReports[0].totalBp,
+      nodeReports[1].totalBp,
+      nodeReports[2].totalBp
+    ];
+    let economicBpTotal = 0;
+    nodeReports.forEach((rep, idx) => {
+      economicBpTotal += rep.economicBp;
+      if (rep.totalBp < 22.8 || rep.totalBp > 26.2) {
+        violations.push(
+          `Node s${idx} (${spec.passiveNodes[idx].name}) 12-pt BP=${rep.totalBp} outside [22.8, 26.2]`
+        );
+      }
+    });
+    for (const bonus of spec.manifestation.passiveBonusesAt18) {
+      if (V2_STAT_MINT_TABLE[bonus.stat]?.isEconomicStat) {
+        economicBpTotal += bonus.value * V2_STAT_MINT_TABLE[bonus.stat].bpPerUnit;
+      }
+    }
+    if (economicBpTotal > 0) {
+      violations.push(`Forbidden MF/economic budget sink detected (${economicBpTotal.toFixed(2)} BP)`);
+    }
+    const patterns = [
+      [10, 6, 5],
+      [7, 7, 7],
+      [5, 6, 10]
+    ];
+    let sum21 = 0;
+    for (const pat of patterns) {
+      sum21 += calcSecondaryNodeBpAtRank(spec.passiveNodes[0], pat[0]).combatBp + calcSecondaryNodeBpAtRank(spec.passiveNodes[1], pat[1]).combatBp + calcSecondaryNodeBpAtRank(spec.passiveNodes[2], pat[2]).combatBp;
+    }
+    const passive21PtRepresentativeBp = Number((sum21 / patterns.length).toFixed(2));
+    const crossSkill3PtBp = spec.crossSkill.baselineBpAt3Pts;
+    const keystone6PtBp = 20;
+    const manifest18PtBp = spec.manifestation.budgetBp;
+    const total24PtBudgetBp = Number(
+      (passive21PtRepresentativeBp + crossSkill3PtBp + keystone6PtBp + manifest18PtBp).toFixed(2)
+    );
+    if (total24PtBudgetBp < 97 || total24PtBudgetBp > 103) {
+      violations.push(`Total 24-pt budget ${total24PtBudgetBp} BP outside [97.0, 103.0] corridor`);
+    }
+    return {
+      masteryId,
+      doctrineCode: spec.code,
+      title: spec.title,
+      zeroPointBp,
+      maxFirstPointBp,
+      nodeMax12Bps,
+      economicBpTotal: Number(economicBpTotal.toFixed(2)),
+      passive21PtRepresentativeBp,
+      crossSkill3PtBp,
+      keystone6PtBp,
+      manifest18PtBp,
+      total24PtBudgetBp,
+      passed: violations.length === 0,
+      violations
+    };
+  }
+  function auditAllMasteryBudgetsV2(plugins) {
+    const reports = [];
+    for (const plugin of plugins) {
+      for (const secCode of Object.keys(plugin.secDoctrines)) {
+        reports.push(auditSecondaryDoctrineBudgetV2(plugin.id, plugin.secDoctrines[secCode]));
+      }
+    }
+    return {
+      allPassed: reports.every((r) => r.passed),
+      reports
+    };
+  }
+
+  // src/core-sim/v2/damageEngine.ts
+  function createZeroElementVector6() {
+    return { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 };
+  }
+  function calcSubMasteryConversionAlpha(secAllocatedPts) {
+    const p = Math.max(0, Math.min(24, Math.floor(secAllocatedPts || 0)));
+    if (p < 6) return 0;
+    return Number((0.25 + (p - 6) / 18 * 0.05).toFixed(6));
+  }
+  function calcSubMasteryMoreMultiplier(secAllocatedPts) {
+    const p = Math.max(0, Math.min(24, Math.floor(secAllocatedPts || 0)));
+    const linear = 75e-4 * p;
+    const awaken = p >= 6 ? 0.06 : 0;
+    const manifest = p >= 18 ? 0.06 : 0;
+    return Number((1 + linear + awaken + manifest).toFixed(4));
+  }
+  function calcKeystoneSynergyAuxMultiplier(keystoneSynergyPct) {
+    const ks = Math.max(0, keystoneSynergyPct || 0);
+    return Number((1 + ks / 100).toFixed(4));
+  }
+  function composeConvertedElementWeights(baseWeights, secConversionElem, secAllocatedPts) {
+    const normBase = createZeroElementVector6();
+    let rawSum = 0;
+    for (const el of ALL_ELEMENTS_V2) {
+      const v = Math.max(0, baseWeights[el] || 0);
+      normBase[el] = v;
+      rawSum += v;
+    }
+    if (rawSum <= 0) {
+      normBase.phys = 1;
+      rawSum = 1;
+    }
+    for (const el of ALL_ELEMENTS_V2) {
+      normBase[el] = normBase[el] / rawSum;
+    }
+    const alpha = secConversionElem ? calcSubMasteryConversionAlpha(secAllocatedPts) : 0;
+    if (alpha <= 0 || !secConversionElem) return normBase;
+    const finalWeights = createZeroElementVector6();
+    for (const el of ALL_ELEMENTS_V2) {
+      finalWeights[el] = (1 - alpha) * normBase[el] + (el === secConversionElem ? alpha : 0);
+    }
+    return finalWeights;
+  }
+  function evalSkillLevelCurveV2(curve, effectiveSlvl) {
+    const lv = Math.max(1, Math.floor(effectiveSlvl || 1));
+    if (lv <= 1) return curve.baseAtLv1;
+    const seg1 = Math.min(19, lv - 1) * curve.perLvl1To20;
+    const seg2 = Math.max(0, Math.min(8, lv - 20)) * curve.perLvl21To28;
+    const seg3 = Math.max(0, lv - 28) * curve.perLvl29Plus;
+    return curve.baseAtLv1 + seg1 + seg2 + seg3;
+  }
+  function calcPrimaryTreeMoreMultiplier(synergy, hardRanks) {
+    const selfR = Math.max(0, Math.min(25, Math.floor(hardRanks.mainSelf || 0)));
+    const sibR = Math.max(0, Math.min(25, Math.floor(hardRanks.siblingMain || 0)));
+    const wardR = Math.max(0, Math.min(25, Math.floor(hardRanks.ward || 0)));
+    const coreR = Math.max(0, Math.min(25, Math.floor(hardRanks.core || 0)));
+    const bonus = selfR * synergy.mainSelfPerHardPt + sibR * synergy.siblingMainPerHardPt + wardR * synergy.wardPerHardPt + coreR * synergy.corePerHardPt;
+    return Number((1 + bonus).toFixed(4));
+  }
+  function calcEffectiveActionFramesV2(skill, stats) {
+    const rawSpeed = skill.speedDriver === "fcr" ? stats.fcr_pct || 0 : stats.ias_pct || 0;
+    const effSpeedRatio = rawSpeed > 0 ? rawSpeed * 110 / (rawSpeed + 110) / 100 : 0;
+    const frames = Math.round(skill.baseFrames / (1 + effSpeedRatio * 0.85));
+    return Math.max(skill.minFramesFloor, frames);
+  }
+  var PIERCE_STAT_BY_ELEM = {
+    phys: "pierce_phys",
+    fire: "pierce_fire",
+    cold: "pierce_cold",
+    light: "pierce_light",
+    magic: "pierce_magic",
+    poison: "pierce_poison"
+  };
+  var INC_STAT_BY_ELEM = {
+    phys: "inc_dmg_phys",
+    fire: "inc_dmg_fire",
+    cold: "inc_dmg_cold",
+    light: "inc_dmg_light",
+    magic: "inc_dmg_magic",
+    poison: "inc_dmg_poison"
+  };
+  function resolveEnemyEffectiveResV2(enemy, elem, stats, auraCurse) {
+    const rawRes = enemy.resistances[elem] ?? 0;
+    let working = rawRes;
+    let sunderApplied = false;
+    let brokenByAuraCurse = false;
+    const sunderCovers = Boolean(auraCurse?.sunderElements?.includes(elem));
+    const strip = Math.max(0, auraCurse?.stripByElem?.[elem] || 0);
+    if (rawRes >= 100) {
+      if (sunderCovers) {
+        working = 95;
+        sunderApplied = true;
+      }
+      working -= Math.floor(strip / 5);
+      if (working >= 100) {
+        return {
+          element: elem,
+          rawRes,
+          immune: true,
+          sunderApplied: false,
+          brokenByAuraCurse: false,
+          personalPierceApplied: 0,
+          effectiveRes: working,
+          mitigationMult: 0
+        };
+      }
+      brokenByAuraCurse = !sunderApplied;
+    } else {
+      working -= strip;
+    }
+    const isTriElem = elem === "fire" || elem === "cold" || elem === "light";
+    const personalPierce = Math.max(0, stats[PIERCE_STAT_BY_ELEM[elem]] || 0) + (isTriElem ? Math.max(0, stats.pierce_all_elem || 0) : 0);
+    working -= personalPierce;
+    const effectiveRes = Math.max(-75, Math.min(95, Math.round(working)));
+    const mitigationMult = Number((1 - effectiveRes / 100).toFixed(4));
+    return {
+      element: elem,
+      rawRes,
+      immune: false,
+      sunderApplied,
+      brokenByAuraCurse,
+      personalPierceApplied: personalPierce,
+      effectiveRes,
+      mitigationMult
+    };
+  }
+  var CB_TIER_DIVISOR = {
+    normal: 10,
+    elite: 16,
+    boss: 24,
+    uber: 36
+  };
+  function resolveFourBucketSkillHitV2(input) {
+    const {
+      skill,
+      effectiveSlvl,
+      primaryAttribute,
+      attributeValues,
+      avgWeaponDamage,
+      stats,
+      synergy,
+      hardRanks,
+      secConversionElem,
+      secAllocatedPts,
+      enemy,
+      auraCurse,
+      keystoneThroughputBonusPct = 0,
+      rollMode = "expected",
+      rng = Math.random
+    } = input;
+    const skillCurveFlat = evalSkillLevelCurveV2(skill.flatDamageCurve, effectiveSlvl);
+    let bucket1BaseRawPerStrike = 0;
+    if (skill.weaponScaleAtLv1 > 0) {
+      const wepScale = skill.weaponScaleAtLv1 + Math.max(0, effectiveSlvl - 1) * skill.weaponScalePerLvl;
+      const baseWepPool = Math.max(0, avgWeaponDamage) + Math.max(0, stats.flat_added_damage || 0);
+      bucket1BaseRawPerStrike = baseWepPool * wepScale + skillCurveFlat;
+    } else {
+      const frameBudgetNorm = skill.baseFrames / 16;
+      bucket1BaseRawPerStrike = skillCurveFlat * frameBudgetNorm;
+    }
+    const extraStrikes = skill.acceptsExtraFinisherStrikes ? Math.max(0, Math.floor(stats.finisher_extra_strikes || 0)) : 0;
+    const effectiveStrikesPerAction = Math.max(1, skill.strikesPerAction + extraStrikes);
+    let throughputFactor = 1 + Math.max(0, keystoneThroughputBonusPct) / 100;
+    if (skill.isOrbitOrConstructThroughput) {
+      const bonusOrbits = Math.max(0, Math.min(4, Math.floor(stats.orbit_capacity_bonus || 0)));
+      const capRatio = 1 + bonusOrbits * 0.09;
+      const hasteRatio = 1 + Math.min(0.28, Math.max(0, stats.construct_tick_haste_pct || 0) * 6e-3);
+      throughputFactor *= capRatio * hasteRatio;
+    }
+    const bonusStr = Math.max(0, (attributeValues.str || 25) - 25);
+    const bonusDex = Math.max(0, (attributeValues.dex || 25) - 25);
+    const bonusEne = Math.max(0, (attributeValues.ene || 25) - 25);
+    const attrIncPct = primaryAttribute === "str" ? bonusStr * 0.9 : primaryAttribute === "dex" ? bonusDex * 1 : bonusEne * 1;
+    let tagIncPct = 0;
+    if (skill.tags.includes("Minion") || skill.tags.includes("Construct")) {
+      tagIncPct += Math.max(0, stats.inc_minion_construct_pct || 0);
+    }
+    if (skill.tags.includes("Melee")) {
+      tagIncPct += Math.max(0, stats.inc_melee_lowlife_pct || 0);
+    }
+    if (skill.tags.includes("Corpse")) {
+      tagIncPct += Math.max(0, stats.corpse_blast_amp_pct || 0);
+    }
+    const bucket2GenericIncPct = Math.max(0, (stats.inc_dmg_all || 0) + attrIncPct + tagIncPct);
+    const bucket3PriTreeMore = calcPrimaryTreeMoreMultiplier(synergy, hardRanks);
+    const bucket3PriMechMore = Math.max(1, synergy.steadyClassMechMore || 1);
+    const bucket3SubMasteryMore = calcSubMasteryMoreMultiplier(secAllocatedPts);
+    const bucket3TotalMore = Number(
+      (bucket3PriTreeMore * bucket3PriMechMore * bucket3SubMasteryMore).toFixed(4)
+    );
+    const elementWeights = composeConvertedElementWeights(
+      skill.baseDamageWeights,
+      secConversionElem,
+      secAllocatedPts
+    );
+    const nonPhysShare = Math.max(0, 1 - elementWeights.phys);
+    const hasOverload = (stats.ks_elem_overload || 0) > 0;
+    let critOrOverloadMult = 1;
+    if (hasOverload) {
+      critOrOverloadMult = 1 + nonPhysShare * 0.32;
+    } else {
+      const critChance = Math.min(0.85, Math.max(0, (stats.crit_pct || 0) / 100));
+      const critMult = Math.min(1.75, 1.5 + Math.max(0, (stats.crit_mult_bonus_pct || 0) / 100));
+      if (rollMode === "stochastic") {
+        critOrOverloadMult = rng() < critChance ? critMult : 1;
+      } else {
+        critOrOverloadMult = 1 + critChance * (critMult - 1);
+      }
+    }
+    const perElementDetails = [];
+    let weightedIncAndMitigationFactor = 0;
+    for (const el of ALL_ELEMENTS_V2) {
+      const w = elementWeights[el];
+      if (w <= 0) continue;
+      const elemIncPct = Math.max(0, stats[INC_STAT_BY_ELEM[el]] || 0);
+      const additiveIncMult = 1 + (bucket2GenericIncPct + elemIncPct) / 100;
+      const resInfo = resolveEnemyEffectiveResV2(enemy, el, stats, auraCurse);
+      const weightedContributionMult = w * additiveIncMult * resInfo.mitigationMult;
+      weightedIncAndMitigationFactor += weightedContributionMult;
+      perElementDetails.push({
+        element: el,
+        weight: Number(w.toFixed(4)),
+        additiveIncMult: Number(additiveIncMult.toFixed(4)),
+        resInfo,
+        weightedContributionMult: Number(weightedContributionMult.toFixed(4))
+      });
+    }
+    const nonCritStrikeDmg = bucket1BaseRawPerStrike * bucket3TotalMore * weightedIncAndMitigationFactor * throughputFactor;
+    const directPerStrike = nonCritStrikeDmg * critOrOverloadMult;
+    const directDamagePerAction = Math.max(0, directPerStrike * effectiveStrikesPerAction);
+    const physResInfo = resolveEnemyEffectiveResV2(enemy, "phys", stats, auraCurse);
+    const rawCbRate = Math.min(0.85, Math.max(0, (stats.cb_pct || 0) / 100));
+    const cbEffProcChancePerStrike = physResInfo.immune || nonCritStrikeDmg <= 0 ? 0 : Number((rawCbRate * skill.procCoeff).toFixed(4));
+    const tierDiv = CB_TIER_DIVISOR[enemy.tier] || 10;
+    const rawCbChunk = Math.max(0, enemy.curHp / tierDiv) * Math.min(1, physResInfo.mitigationMult);
+    const singleCbDmg = Math.min(rawCbChunk, 6 * nonCritStrikeDmg);
+    let cbDamagePerAction = 0;
+    if (cbEffProcChancePerStrike > 0 && singleCbDmg > 0) {
+      if (rollMode === "stochastic") {
+        for (let i = 0; i < effectiveStrikesPerAction; i++) {
+          if (rng() < cbEffProcChancePerStrike) cbDamagePerAction += singleCbDmg;
+        }
+      } else {
+        cbDamagePerAction = effectiveStrikesPerAction * cbEffProcChancePerStrike * singleCbDmg;
+      }
+    }
+    const totalDamagePerAction = directDamagePerAction + cbDamagePerAction;
+    const actionFrames = calcEffectiveActionFramesV2(skill, stats);
+    const effectiveCycleTicks = Math.max(actionFrames, skill.cooldownTicks || 0);
+    const actionsPerSecond = Number((25 / effectiveCycleTicks).toFixed(4));
+    const expectedSingleTargetDps = Number((totalDamagePerAction * actionsPerSecond).toFixed(2));
+    return {
+      bucket1BaseRawPerStrike: Number(bucket1BaseRawPerStrike.toFixed(2)),
+      effectiveStrikesPerAction,
+      throughputFactor: Number(throughputFactor.toFixed(4)),
+      bucket2GenericIncPct: Number(bucket2GenericIncPct.toFixed(2)),
+      bucket3PriTreeMore,
+      bucket3PriMechMore,
+      bucket3SubMasteryMore,
+      bucket3TotalMore,
+      critOrOverloadMult: Number(critOrOverloadMult.toFixed(4)),
+      elementWeights,
+      perElementDetails,
+      weightedIncAndMitigationFactor: Number(weightedIncAndMitigationFactor.toFixed(4)),
+      directDamagePerAction: Number(directDamagePerAction.toFixed(2)),
+      cbEffProcChancePerStrike,
+      cbDamagePerAction: Number(cbDamagePerAction.toFixed(2)),
+      totalDamagePerAction: Number(totalDamagePerAction.toFixed(2)),
+      actionFrames,
+      actionsPerSecond,
+      expectedSingleTargetDps
+    };
+  }
+
+  // src/core-sim/v2/keystoneMatrix.ts
+  var KEYSTONE_MATRIX_16_V2 = {
+    "Strike\xD7Tempest": {
+      id: "ks_strike_tempest",
+      deliveryTag: "Strike",
+      infusionTag: "Tempest",
+      defaultTitle: "\u3010\u8FC5\u96F7\u6B8B\u5F71\xB7\u8D85\u9891\u5251\u5951\u3011",
+      mechanicSummary: "\u8FD1\u6218\u547D\u4E2D\u6309\u89E6\u53D1\u7CFB\u6570\u79EF\u6512\u9759\u7535\u8377\uFF0C\u91CA\u653E\u65E0\u524D\u6447\u526F\u7CFB\u8FDE\u9501\u7535\u5F27\u5E76\u7F29\u51CF\u8FDE\u51FB\u540E\u6447",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 6,
+      normalizedProcBasePower: 145,
+      normalizedDefenseWardPct: 3
+    },
+    "Strike\xD7Cataclysm": {
+      id: "ks_strike_cataclysm",
+      deliveryTag: "Strike",
+      infusionTag: "Cataclysm",
+      defaultTitle: "\u3010\u5D29\u661F\u788E\u7532\xB7\u707E\u53D8\u91CD\u5951\u3011",
+      mechanicSummary: "\u8FD1\u6218\u91CD\u51FB\u5F15\u7206\u811A\u4E0B\u526F\u7CFB\u574D\u7F29\u9707\u6CE2\uFF0C\u5265\u79BB\u5468\u56F4\u76EE\u6807\u6297\u6027\u5E76\u63A8\u8FDF\u654C\u65B9\u52A8\u4F5C\u8BFB\u6761",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 5,
+      normalizedProcBasePower: 165,
+      normalizedDefenseWardPct: 4
+    },
+    "Strike\xD7Slaughter": {
+      id: "ks_strike_slaughter",
+      deliveryTag: "Strike",
+      infusionTag: "Slaughter",
+      defaultTitle: "\u3010\u55DC\u8840\u5904\u51B3\xB7\u65AD\u5934\u8840\u5951\u3011",
+      mechanicSummary: "\u8FD1\u6218\u547D\u4E2D\u6D41\u8840\u6216\u534A\u8840\u76EE\u6807\u653E\u5927\u5904\u51B3\u5A01\u529B\uFF0C\u538B\u788E\u6216\u51FB\u6740\u89E6\u53D1\u9C9C\u8840\u987A\u5288\u4E0E\u77AC\u56DE",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 7,
+      normalizedProcBasePower: 155,
+      normalizedDefenseWardPct: 4
+    },
+    "Strike\xD7Bastion": {
+      id: "ks_strike_bastion",
+      deliveryTag: "Strike",
+      infusionTag: "Bastion",
+      defaultTitle: "\u3010\u5723\u94E0\u53CD\u51FB\xB7\u4E0D\u5C48\u58C1\u5951\u3011",
+      mechanicSummary: "\u8FD1\u6218\u6325\u51FB\u53E0\u52A0\u786C\u5316\u5438\u6536\u76FE\uFF0C\u683C\u6321/\u95EA\u907F/\u53D7\u51FB\u65F6\u81EA\u52A8\u53CD\u9707\u526F\u7CFB\u5B88\u62A4\u65B0\u661F",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 3,
+      normalizedProcBasePower: 115,
+      normalizedDefenseWardPct: 11
+    },
+    "Barrage\xD7Tempest": {
+      id: "ks_barrage_tempest",
+      deliveryTag: "Barrage",
+      infusionTag: "Tempest",
+      defaultTitle: "\u3010\u8D85\u5BFC\u6298\u5C04\xB7\u75BE\u7535\u5F39\u5951\u3011",
+      mechanicSummary: "\u6295\u5C04\u4E0E\u8FDE\u9501\u5F39\u5E55\u83B7\u5F97\u989D\u5916\u6298\u5C04\u8109\u51B2\uFF0C\u6BCF\u6B21\u8D2F\u7A7F\u6216\u5F39\u8DF3\u8FF8\u53D1\u526F\u7CFB\u611F\u7535\u706B\u82B1",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 7,
+      normalizedProcBasePower: 148,
+      normalizedDefenseWardPct: 3
+    },
+    "Barrage\xD7Cataclysm": {
+      id: "ks_barrage_cataclysm",
+      deliveryTag: "Barrage",
+      infusionTag: "Cataclysm",
+      defaultTitle: "\u3010\u6E6E\u706D\u5F39\u5934\xB7\u5947\u70B9\u7206\u5951\u3011",
+      mechanicSummary: "\u5F39\u5E55\u8FDE\u7EED\u547D\u4E2D\u540C\u4E00\u76EE\u6807\u5F15\u7206\u526F\u7CFB\u5FAE\u578B\u5947\u70B9\u6E85\u5C04\uFF0C\u8865\u9F50\u5355\u70B9\u5F39\u5E55\u7FA4\u6E05\u77ED\u677F",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 6,
+      normalizedProcBasePower: 162,
+      normalizedDefenseWardPct: 3
+    },
+    "Barrage\xD7Slaughter": {
+      id: "ks_barrage_slaughter",
+      deliveryTag: "Barrage",
+      infusionTag: "Slaughter",
+      defaultTitle: "\u3010\u7A7F\u5FC3\u6B7B\u7A74\xB7\u730E\u6740\u7BAD\u5951\u3011",
+      mechanicSummary: "\u5F39\u5E55\u8D2F\u7A7F\u4E0E\u66B4\u51FB\u8054\u52A8\u8F6C\u5316\u6495\u88C2\u6D41\u8840\uFF0C\u5BF9\u9996\u9886\u53E0\u6EE1\u6B7B\u7A74\u5370\u8BB0\u89E6\u53D1\u788E\u9AA8\u8FFD\u51FB",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 7,
+      normalizedProcBasePower: 156,
+      normalizedDefenseWardPct: 3
+    },
+    "Barrage\xD7Bastion": {
+      id: "ks_barrage_bastion",
+      deliveryTag: "Barrage",
+      infusionTag: "Bastion",
+      defaultTitle: "\u3010\u5E7B\u5F71\u9F50\u5C04\xB7\u5723\u536B\u5F13\u5951\u3011",
+      mechanicSummary: "\u540E\u6392\u51DD\u805A\u526F\u7CFB\u5B88\u62A4\u5E7B\u5F71\u534F\u540C\u70B9\u5C04\uFF0C\u4E14\u6295\u5C04\u547D\u4E2D\u6301\u7EED\u4E3A\u81EA\u8EAB\u62A4\u76FE\u4E0E\u968F\u4ECE\u5145\u80FD",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 4,
+      normalizedProcBasePower: 120,
+      normalizedDefenseWardPct: 10
+    },
+    "Field\xD7Tempest": {
+      id: "ks_field_tempest",
+      deliveryTag: "Field",
+      infusionTag: "Tempest",
+      defaultTitle: "\u3010\u8C10\u632F\u8D85\u9891\xB7\u661F\u8F68\u57DF\u5951\u3011",
+      mechanicSummary: "\u6301\u7EED\u529B\u573A/\u73AF\u7ED5\u9524/\u5C04\u7EBF\u8DF3\u4F24\u9891\u7387\u52A0\u5FEB\uFF0C\u6BCF\u7B2C4\u8DF3\u8FF8\u53D1\u526F\u7CFB\u7535\u6D46\u8D85\u9891\u8109\u51B2",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 8,
+      normalizedProcBasePower: 138,
+      normalizedDefenseWardPct: 3
+    },
+    "Field\xD7Cataclysm": {
+      id: "ks_field_cataclysm",
+      deliveryTag: "Field",
+      infusionTag: "Cataclysm",
+      defaultTitle: "\u3010\u89C6\u754C\u7194\u6BC1\xB7\u7126\u571F\u707E\u5951\u3011",
+      mechanicSummary: "\u9886\u57DF\u4E2D\u5FC3\u751F\u6210\u805A\u602A\u51CF\u901F\u5F15\u529B\u573A\uFF0C\u9A7B\u7559\u9886\u57DF\u5185\u7684\u654C\u4EBA\u9012\u589E\u627F\u53D7\u526F\u7CFB\u7834\u6297\u707C\u70E7",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 6,
+      normalizedProcBasePower: 160,
+      normalizedDefenseWardPct: 4
+    },
+    "Field\xD7Slaughter": {
+      id: "ks_field_slaughter",
+      deliveryTag: "Field",
+      infusionTag: "Slaughter",
+      defaultTitle: "\u3010\u950B\u5203\u98CE\u66B4\xB7\u5272\u88C2\u57DF\u5951\u3011",
+      mechanicSummary: "\u6CD5\u672F\u9886\u57DF\u5939\u6742\u9AD8\u9891\u526F\u7CFB\u5272\u88C2\u6B8B\u7247\uFF0C\u6309\u6298\u7B97\u7CFB\u6570\u65BD\u52A0\u6495\u88C2\u7981\u7597\u5E76\u53CD\u54FA\u751F\u547D\u56DE\u590D",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 6,
+      normalizedProcBasePower: 150,
+      normalizedDefenseWardPct: 5
+    },
+    "Field\xD7Bastion": {
+      id: "ks_field_bastion",
+      deliveryTag: "Field",
+      infusionTag: "Bastion",
+      defaultTitle: "\u3010\u5723\u57DF\u58C1\u5792\xB7\u68F1\u955C\u754C\u5951\u3011",
+      mechanicSummary: "\u8EAB\u5904\u5DF1\u65B9\u529B\u573A\u6216\u73AF\u7ED5\u9635\u4E2D\u83B7\u5F97\u5E38\u9A7B\u5438\u6536\u62A4\u76FE\u4E0E\u9632\u6253\u65AD\uFF0C\u7834\u76FE\u65F6\u9707\u9000\u8FD1\u8EAB\u654C\u7FA4",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 3,
+      normalizedProcBasePower: 112,
+      normalizedDefenseWardPct: 12
+    },
+    "Command\xD7Tempest": {
+      id: "ks_command_tempest",
+      deliveryTag: "Command",
+      infusionTag: "Tempest",
+      defaultTitle: "\u3010\u9B42\u7535\u5BFC\u6D41\xB7\u8D85\u8F7D\u7EDF\u5951\u3011",
+      mechanicSummary: "\u7EDF\u5FA1\u53EC\u5524\u7269\u4E0E\u54E8\u536B\u653B\u901F\u63D0\u5347\uFF0C\u4E3B\u89D2\u65BD\u6CD5\u65F6\u526F\u7CFB\u7535\u5F27\u5728\u5DF1\u65B9\u6784\u88C5\u4F53\u95F4\u5F39\u8DF3\u9F50\u5C04",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 7,
+      normalizedProcBasePower: 146,
+      normalizedDefenseWardPct: 4
+    },
+    "Command\xD7Cataclysm": {
+      id: "ks_command_cataclysm",
+      deliveryTag: "Command",
+      infusionTag: "Cataclysm",
+      defaultTitle: "\u3010\u732E\u796D\u7206\u7834\xB7\u761F\u75AB\u7EDF\u5951\u3011",
+      mechanicSummary: "\u6784\u88C5\u8D85\u8F7D\u6216\u8017\u5C38\u653B\u51FB\u65F6\u5F15\u7206\u5927\u8303\u56F4\u526F\u7CFB\u7834\u6297\u75AB\u7206\uFF0C\u5FEB\u901F\u74E6\u89E3\u5BC6\u96C6\u7CBE\u82F1\u602A\u7FA4",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 6,
+      normalizedProcBasePower: 164,
+      normalizedDefenseWardPct: 4
+    },
+    "Command\xD7Slaughter": {
+      id: "ks_command_slaughter",
+      deliveryTag: "Command",
+      infusionTag: "Slaughter",
+      defaultTitle: "\u3010\u72FC\u7FA4\u72E9\u730E\xB7\u788E\u9AA8\u7EDF\u5951\u3011",
+      mechanicSummary: "\u7EDF\u5FA1\u5B9E\u4F53\u7EE7\u627F\u4E3B\u89D2\u90E8\u5206\u66B4\u51FB\u4E0E\u6495\u88C2\u7387\uFF0C\u96C6\u706B\u540C\u4E00\u9996\u9886\u65F6\u53E0\u52A0\u56F4\u730E\u7834\u7532\u5370\u8BB0",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 7,
+      normalizedProcBasePower: 154,
+      normalizedDefenseWardPct: 4
+    },
+    "Command\xD7Bastion": {
+      id: "ks_command_bastion",
+      deliveryTag: "Command",
+      infusionTag: "Bastion",
+      defaultTitle: "\u3010\u4E0D\u673D\u519B\u9635\xB7\u62A4\u4E3B\u7EDF\u5951\u3011",
+      mechanicSummary: "\u7EDF\u5FA1\u519B\u56E2\u9A7B\u573A\u97E7\u6027\u63D0\u5347\uFF0C\u4E3B\u52A8\u4E3A\u672C\u4F53\u5206\u644A\u81F4\u547D\u76F4\u4F24\u5E76\u6301\u7EED\u6D8C\u52A8\u5723\u5149\u56DE\u8840\u6CE2",
+      budgetBp: 20,
+      normalizedThroughputBonusPct: 4,
+      normalizedProcBasePower: 114,
+      normalizedDefenseWardPct: 12
+    }
+  };
+  var flavorOverrideRegistry = /* @__PURE__ */ new Map();
+  function registerKeystoneFlavorOverrideV2(override) {
+    flavorOverrideRegistry.set(`${override.priMastery}+${override.secMastery}`, override);
+  }
+  [
+    {
+      priMastery: "storm_sorcery",
+      secMastery: "necrotic_artifice",
+      customTitle: "\u3010\u5723\u9AB8\u5F15\u96F7\u4EEA\u3011",
+      vfxKey: "vfx_bone_lightning",
+      loreLine: "\u82CD\u767D\u5F15\u96F7\u4F7F\u62DB\u724C\u57FA\u77F3\uFF1A\u9AB8\u9AA8\u4E0E\u96F7\u66B4\u5171\u9E23\u6298\u5C04\u6B21\u7EA7\u5929\u7F5A\u7535\u5F27"
+    },
+    {
+      priMastery: "holy_crusader",
+      secMastery: "horadric_arcanist",
+      customTitle: "\u3010\u6492\u5361\u5170\u59C6\u661F\u8F68\u9524\u4EEA\u3011",
+      vfxKey: "vfx_astral_hammer_orbit",
+      loreLine: "\u661F\u8F68\u5723\u5802\u62DB\u724C\u57FA\u77F3\uFF1A\u795E\u5723\u795D\u9524\u5FAA\u8D6B\u62C9\u8FEA\u59C6\u661F\u76D8\u8D85\u9891\u516C\u8F6C"
+    },
+    {
+      priMastery: "shadow_assassin",
+      secMastery: "zealot_penitent",
+      customTitle: "\u3010\u4E9A\u745E\u7279\u5F71\u8840\u65AD\u5934\u5951\u3011",
+      vfxKey: "vfx_crimson_dragon_claw",
+      loreLine: "\u8840\u5F71\u884C\u5211\u5B98\u62DB\u724C\u57FA\u77F3\uFF1A\u6B66\u5B66\u7EC8\u7ED3\u8E22\u51FB\u88F9\u631F\u6CB8\u8840\u987A\u5288\u9707\u6CE2"
+    },
+    {
+      priMastery: "valkyrie_ranger",
+      secMastery: "primal_druid",
+      customTitle: "\u3010\u6714\u98CE\u971C\u6708\u72FC\u730E\u5951\u3011",
+      vfxKey: "vfx_frost_wolf_volley",
+      loreLine: "\u971C\u6708\u730E\u795E\u62DB\u724C\u57FA\u77F3\uFF1A\u7A7F\u4E91\u7BAD\u96E8\u4E0E\u8352\u91CE\u730E\u7FA4\u540C\u6B65\u6495\u88C2\u6B7B\u7A74"
+    }
+  ].forEach(registerKeystoneFlavorOverrideV2);
+  function resolveKeystoneForTagsV2(priMastery, secMastery, deliveryTag, infusionTag, secAllocatedPts) {
+    const matrixKey = `${deliveryTag}\xD7${infusionTag}`;
+    const spec = KEYSTONE_MATRIX_16_V2[matrixKey];
+    if (!spec) {
+      throw new Error(`Invalid 4x4 Keystone tag intersection: ${matrixKey}`);
+    }
+    const ov = flavorOverrideRegistry.get(`${priMastery}+${secMastery}`);
+    return {
+      awakened: Math.floor(secAllocatedPts || 0) >= 6,
+      matrixKey,
+      spec,
+      displayTitle: ov ? ov.customTitle : spec.defaultTitle,
+      vfxKey: ov ? ov.vfxKey : `vfx_${spec.id}`,
+      hasFlavorOverride: Boolean(ov)
+    };
+  }
+  function evalKeystoneAuxContributionV2(params) {
+    const {
+      keystone,
+      mainSkill,
+      actionsPerSecond,
+      heroLevel,
+      secConversionElem,
+      stats,
+      enemy,
+      auraCurse
+    } = params;
+    if (!keystone.awakened) {
+      return { throughputBonusPct: 0, keystoneProcDps: 0, defenseWardMoreMult: 1 };
+    }
+    const ksAuxMult = calcKeystoneSynergyAuxMultiplier(stats.keystone_synergy_pct || 0);
+    const lvlScale = 1 + Math.max(0, heroLevel - 1) * 0.085;
+    const resInfo = resolveEnemyEffectiveResV2(enemy, secConversionElem, stats, auraCurse);
+    const normalizedTriggerRate = Math.min(
+      2.6,
+      actionsPerSecond * mainSkill.procCoeff * Math.max(1, mainSkill.strikesPerAction * 0.55)
+    );
+    const rawProcHit = keystone.spec.normalizedProcBasePower * lvlScale * ksAuxMult;
+    const mitigatedProcHit = rawProcHit * resInfo.mitigationMult;
+    const keystoneProcDps = Number((mitigatedProcHit * normalizedTriggerRate).toFixed(2));
+    const wardBonus = keystone.spec.normalizedDefenseWardPct / 100 * Math.min(1.6, ksAuxMult);
+    const defenseWardMoreMult = Number((1 + wardBonus).toFixed(4));
+    return {
+      throughputBonusPct: keystone.spec.normalizedThroughputBonusPct,
+      keystoneProcDps,
+      defenseWardMoreMult
+    };
+  }
+
+  // src/core-sim/v2/oskillEngine.ts
+  var oskillRegistry = /* @__PURE__ */ new Map();
+  function registerOskillSpecV2(spec) {
+    oskillRegistry.set(spec.id, spec);
+  }
+  function getOskillSpecV2(oskillId) {
+    return oskillRegistry.get(oskillId);
+  }
+  function listRegisteredOskillsV2() {
+    return Array.from(oskillRegistry.values());
+  }
+  [
+    {
+      id: "oskill_battle_orders",
+      name: "\u4E9A\u745E\u7279\u6218\u6597\u4F53\u5236 (CTA)",
+      gambitCategory: "buff_ward",
+      defaultPriority: 90,
+      nativeMasteries: ["zealot_penitent"],
+      allowWeaponSwapCast: true,
+      swapCastCostFrames: 4,
+      durationTicks: 120 * 25,
+      activeBuffEffects: (effLv) => ({
+        life_more_aura_pct: Math.min(72, 26 + effLv * 3),
+        flat_shield_ward: 80 + effLv * 18
+      }),
+      defaultGambitRuleDesc: "\u6218\u6597\u4F53\u5236 Buff \u5269\u4F59\u5E27\u5F52\u96F6\u65F6\uFF0C\u82B1\u8D39 4 \u5E27\u77AC\u5207\u526F\u624B\u65BD\u653E\u5E76\u81EA\u52A8\u5207\u56DE\u4E3B\u624B"
+    },
+    {
+      id: "oskill_teleport",
+      name: "\u76F8\u4F4D\u79D8\u6CD5\u4F20\u9001 (Enigma)",
+      gambitCategory: "blink_mobility",
+      defaultPriority: 70,
+      nativeMasteries: ["storm_sorcery", "horadric_arcanist"],
+      allowWeaponSwapCast: false,
+      swapCastCostFrames: 0,
+      activeBuffEffects: () => ({
+        frw_pct: 25,
+        dodge_pct: 6
+      }),
+      defaultGambitRuleDesc: "\u968F\u4ECE\u6FD2\u5371\u7275\u5F15\u3001\u4E3B\u89D2\u906D\u56F4\u5835\u77AC\u95EA\u8131\u56F0\uFF0C\u5E76\u538B\u7F29\u8DE8\u6CE2\u6B21\u5BFB\u654C\u63A8\u8FDB\u5E27"
+    },
+    {
+      id: "oskill_teleport_charge",
+      name: "\u805A\u6C14\u89E3\u8C1C\u4F20\u9001 (Naj)",
+      gambitCategory: "blink_mobility",
+      defaultPriority: 60,
+      nativeMasteries: [],
+      allowWeaponSwapCast: true,
+      swapCastCostFrames: 4,
+      isChargeBased: true,
+      defaultMaxCharges: 69,
+      defaultGambitRuleDesc: "\u4EC5\u5728\u968F\u4ECE\u6FD2\u5371\u6216\u9AD8\u5371\u8BFB\u6761\u65F6\u82B1\u8D39 4 \u5E27\u5207\u526F\u624B\u6D88\u8017 1 \u53D1\u805A\u6C14\u95EA\u73B0\uFF0C\u8017\u5C3D\u4F11\u7720\u3001\u56DE\u8425\u81EA\u52A8\u8865\u6EE1"
+    },
+    {
+      id: "oskill_inquisitor_seal",
+      name: "\u5BA1\u5224\u5B98\u51C0\u7F6A\u5723\u5370",
+      gambitCategory: "tactical_zone",
+      defaultPriority: 85,
+      nativeMasteries: [],
+      allowWeaponSwapCast: false,
+      swapCastCostFrames: 0,
+      durationTicks: 10 * 25,
+      activeBuffEffects: (effLv) => ({
+        phys_dr_pct: Math.min(12, 4 + effLv),
+        inc_dmg_all: 18 + effLv * 4,
+        pierce_all_elem: Math.min(8, 3 + Math.floor(effLv * 0.6))
+      }),
+      defaultGambitRuleDesc: "\u5F00\u6218\u6216\u811A\u4E0B\u51C0\u7F6A\u6CD5\u9635\u6D88\u5931\u4E14\u573A\u4E0A\u6709\u7CBE\u82F1/\u591A\u76EE\u6807\u65F6\u62A2\u5E27\u94FA\u8BBE 10s \u51CF\u4F24\u7834\u6297\u5723\u5370"
+    },
+    {
+      id: "oskill_chaos_whirlwind",
+      name: "\u6DF7\u6C8C\u9B54\u5F71\u65CB\u98CE (Chaos)",
+      gambitCategory: "active_combat",
+      defaultPriority: 95,
+      nativeMasteries: ["zealot_penitent"],
+      allowWeaponSwapCast: false,
+      swapCastCostFrames: 0,
+      requiredMainWeaponTag: "claw",
+      combatSkill: {
+        id: "oskill_chaos_whirlwind",
+        name: "\u6DF7\u6C8C\u9B54\u5F71\u65CB\u98CE",
+        role: "oskill",
+        archetypeTag: "Strike",
+        tags: ["Attack", "Melee", "Area"],
+        speedDriver: "ias",
+        baseFrames: 8,
+        minFramesFloor: 4,
+        cooldownTicks: 0,
+        procCoeff: 0.22,
+        aoeTargetCap: 4,
+        strikesPerAction: 1,
+        baseDamageWeights: { phys: 0.55, magic: 0.25, cold: 0.2 },
+        weaponScaleAtLv1: 1.15,
+        weaponScalePerLvl: 0.045,
+        flatDamageCurve: { baseAtLv1: 45, perLvl1To20: 14, perLvl21To28: 10, perLvl29Plus: 6 },
+        summary: "\u8DE8\u804C\u53CC\u722A\u65CB\u98CE\u6301\u7EED\u987A\u5288\u5E76\u9644\u5E26\u6DF7\u6C8C\u51B0\u9B54\u6DF7\u4F24"
+      },
+      defaultGambitRuleDesc: "\u4E3B\u624B\u4F69\u6234\u62F3\u722A\u4E14\u5B58\u6D3B\u654C\u4EBA\u6570\u8FBE\u9608\u503C\u65F6\u7A7F\u63D2\u6DF7\u6C8C\u65CB\u98CE\u987A\u5288"
+    },
+    {
+      id: "oskill_ancient_grizzly",
+      name: "\u53E4\u6811\u5DE8\u718A\u7EDF\u5FA1\u4EE4",
+      gambitCategory: "cross_summon",
+      defaultPriority: 82,
+      nativeMasteries: ["primal_druid"],
+      allowWeaponSwapCast: false,
+      swapCastCostFrames: 0,
+      activeBuffEffects: (effLv) => ({
+        pack_intercept_pct: Math.min(16, 7 + effLv),
+        inc_minion_construct_pct: 15 + effLv * 3
+      }),
+      defaultGambitRuleDesc: "\u4E3B\u6FC0\u6D3B\u680F\u7A7F\u6234\u65F6\u53EC\u5524 1 \u5934\u524D\u6392\u91CD\u88C5\u53E4\u6811\u7070\u718A\u9A7B\u573A\u5632\u8BBD\u62CD\u51FB\uFF08\u5207\u8D70\u88C5\u5907\u7ACB\u5373\u6D88\u6563\uFF09"
+    },
+    {
+      id: "oskill_vampire_meteor",
+      name: "\u51A5\u6CB3\u9668\u706B\u5929\u964D (\u5854\u683C\u5965\u5316\u8EAB)",
+      gambitCategory: "active_combat",
+      defaultPriority: 88,
+      nativeMasteries: ["storm_sorcery"],
+      allowWeaponSwapCast: false,
+      swapCastCostFrames: 0,
+      combatSkill: {
+        id: "oskill_vampire_meteor",
+        name: "\u51A5\u6CB3\u9668\u706B\u5929\u964D",
+        role: "oskill",
+        archetypeTag: "Field",
+        tags: ["Spell", "Area"],
+        speedDriver: "fcr",
+        baseFrames: 15,
+        minFramesFloor: 9,
+        cooldownTicks: 50,
+        procCoeff: 0.85,
+        aoeTargetCap: 5,
+        strikesPerAction: 1,
+        baseDamageWeights: { fire: 0.75, magic: 0.25 },
+        weaponScaleAtLv1: 0,
+        weaponScalePerLvl: 0,
+        flatDamageCurve: { baseAtLv1: 165, perLvl1To20: 32, perLvl21To28: 24, perLvl29Plus: 14 },
+        summary: "\u8DE8\u804C\u53EC\u5524\u51A5\u6CB3\u9668\u77F3\u8F70\u51FB\u5E76\u7559\u4E0B\u7126\u571F\u706B\u6D77\uFF0C\u5929\u7136\u8865\u8DB3\u9AD8\u6BD2\u6297/\u514D\u75AB\u7CBE\u82F1\u6253\u51FB"
+      },
+      defaultGambitRuleDesc: "\u906D\u9047\u9AD8\u8840\u91CF\u7CBE\u82F1/\u9996\u9886\u6216\u4E3B\u7CFB\u9AD8\u6297\u76EE\u6807\u65F6\u6309\u51B7\u5374\u81EA\u52A8\u7838\u843D\u51A5\u6CB3\u9668\u77F3"
+    }
+  ].forEach((s) => registerOskillSpecV2(s));
+  function resolveAvailableOskillMountsV2(params) {
+    const { primaryMastery, allSkillsBonus, sources, activeMainWeaponTag = null } = params;
+    const resolved = [];
+    for (const src of sources) {
+      const spec = oskillRegistry.get(src.oskillId);
+      if (!spec) continue;
+      const isSameClassNative = spec.nativeMasteries.includes(primaryMastery);
+      const sameClassCappedBaseLevel = isSameClassNative ? Math.min(3, Math.max(1, src.rawGrantedLevel)) : Math.max(1, src.rawGrantedLevel);
+      const effectiveSkillLevel = sameClassCappedBaseLevel + Math.max(0, allSkillsBonus);
+      const isSwapSlot = src.slotGroup === "weapon_swap";
+      let eligibleToActivate = true;
+      let ineligibleReason;
+      if (isSwapSlot && !spec.allowWeaponSwapCast) {
+        eligibleToActivate = false;
+        ineligibleReason = "\u9A7B\u573A\u53EC\u5524/\u5730\u9762\u5723\u5370/\u4E3B\u52A8\u6218\u6597\u7C7B oskill \u5FC5\u987B\u7A7F\u6234\u5728\u5F53\u524D\u4E3B\u6FC0\u6D3B\u88C5\u5907\u680F\u4F4D";
+      }
+      if (eligibleToActivate && spec.requiredMainWeaponTag && activeMainWeaponTag !== spec.requiredMainWeaponTag) {
+        eligibleToActivate = false;
+        ineligibleReason = `\u9700\u8981\u4E3B\u624B\u88C5\u5907\u5339\u914D [${spec.requiredMainWeaponTag}] \u6B66\u5668\u7C7B\u578B`;
+      }
+      const curCharges = spec.isChargeBased ? Math.max(0, src.curCharges ?? spec.defaultMaxCharges ?? 0) : null;
+      if (eligibleToActivate && spec.isChargeBased && (curCharges ?? 0) <= 0) {
+        eligibleToActivate = false;
+        ineligibleReason = "\u805A\u6C14\u6B21\u6570\u5DF2\u8017\u5C3D\uFF08\u56DE\u8425\u5730\u6216\u901A\u5173\u9996\u9886\u540E\u81EA\u52A8\u5145\u80FD\uFF09";
+      }
+      resolved.push({
+        oskillId: spec.id,
+        spec,
+        sourceItemId: src.itemId,
+        sourceItemName: src.itemName,
+        slotGroup: src.slotGroup,
+        rawGrantedLevel: src.rawGrantedLevel,
+        sameClassCappedBaseLevel,
+        effectiveSkillLevel,
+        requiresWeaponSwapCast: isSwapSlot && spec.allowWeaponSwapCast,
+        swapFramePenalty: isSwapSlot && spec.allowWeaponSwapCast ? spec.swapCastCostFrames : 0,
+        eligibleToActivate,
+        ineligibleReason,
+        curCharges
+      });
+    }
+    resolved.sort((a, b) => {
+      if (a.eligibleToActivate !== b.eligibleToActivate) {
+        return a.eligibleToActivate ? -1 : 1;
+      }
+      if (b.spec.defaultPriority !== a.spec.defaultPriority) {
+        return b.spec.defaultPriority - a.spec.defaultPriority;
+      }
+      return b.effectiveSkillLevel - a.effectiveSkillLevel;
+    });
+    return resolved;
+  }
+  function selectMountedFifthSlotOskillV2(mounts, preferredOskillId = null) {
+    if (preferredOskillId) {
+      const manual = mounts.find((m) => m.oskillId === preferredOskillId && m.eligibleToActivate);
+      if (manual) return manual;
+    }
+    return mounts.find((m) => m.eligibleToActivate) || null;
+  }
+  function evaluateFifthSlotGambitTickV2(mount, state) {
+    if (!mount || !mount.eligibleToActivate) {
+      return {
+        shouldTrigger: false,
+        swapFramesCost: 0,
+        consumeOneCharge: false,
+        nextChargesRemaining: mount?.curCharges ?? null,
+        reason: mount?.ineligibleReason || "\u672A\u6302\u8F7D\u53EF\u7528\u7B2C5\u69FD oskill"
+      };
+    }
+    const { spec } = mount;
+    if (spec.isChargeBased && (mount.curCharges ?? 0) <= 0) {
+      return {
+        shouldTrigger: false,
+        swapFramesCost: 0,
+        consumeOneCharge: false,
+        nextChargesRemaining: 0,
+        reason: "\u805A\u6C14\u5DF2\u8017\u5C3D"
+      };
+    }
+    const cdTicks = spec.combatSkill?.cooldownTicks || 25;
+    if (state.currentTick - state.lastOskillCastTick < cdTicks) {
+      return {
+        shouldTrigger: false,
+        swapFramesCost: 0,
+        consumeOneCharge: false,
+        nextChargesRemaining: mount.curCharges,
+        reason: "\u7B2C5\u69FD\u6280\u80FD\u51B7\u5374\u4E2D"
+      };
+    }
+    let trigger = false;
+    let reason = "";
+    switch (spec.gambitCategory) {
+      case "buff_ward":
+        if (state.activeBuffRemainingTicks <= 0) {
+          trigger = true;
+          reason = "\u589E\u76CA\u7ED3\u754C\u65AD\u6863\u81EA\u52A8\u7EED\u676F";
+        }
+        break;
+      case "tactical_zone":
+        if (state.activeZoneRemainingTicks <= 0 && (state.hasEliteOrBoss || state.aliveEnemyCount >= 2)) {
+          trigger = true;
+          reason = "\u8FCE\u6218\u7CBE\u82F1/\u591A\u76EE\u6807\u94FA\u8BBE\u6218\u672F\u5723\u5370";
+        }
+        break;
+      case "cross_summon":
+        if (!state.crossSummonAlive) {
+          trigger = true;
+          reason = "\u8DE8\u804C\u7EDF\u5FA1\u53EC\u5524\u7269\u7F3A\u5458\u81EA\u52A8\u8865\u62DB";
+        }
+        break;
+      case "blink_mobility":
+        if (state.mercHpRatio <= 0.32 || state.heroUnderDanger) {
+          trigger = true;
+          reason = "\u6FD2\u5371\u76F8\u4F4D\u7275\u5F15/\u95EA\u73B0\u8131\u56F0";
+        }
+        break;
+      case "active_combat":
+        if (spec.id === "oskill_chaos_whirlwind" && state.aliveEnemyCount >= 1 || spec.id === "oskill_vampire_meteor" && (state.hasEliteOrBoss || state.aliveEnemyCount >= 3)) {
+          trigger = true;
+          reason = "\u8DE8\u804C\u4E3B\u653B\u6EE1\u8DB3\u6218\u672F\u6761\u4EF6\u5207\u5165\u8F93\u51FA\u5FAA\u73AF";
+        }
+        break;
+    }
+    if (!trigger) {
+      return {
+        shouldTrigger: false,
+        swapFramesCost: 0,
+        consumeOneCharge: false,
+        nextChargesRemaining: mount.curCharges,
+        reason: "\u7B49\u5F85\u6218\u672F\u89E6\u53D1\u9608\u503C"
+      };
+    }
+    const consumeOneCharge = Boolean(spec.isChargeBased);
+    const nextChargesRemaining = consumeOneCharge && mount.curCharges !== null ? Math.max(0, mount.curCharges - 1) : mount.curCharges;
+    return {
+      shouldTrigger: true,
+      swapFramesCost: mount.swapFramePenalty,
+      consumeOneCharge,
+      nextChargesRemaining,
+      reason
+    };
+  }
+  function extractOskillSourcesFromEquippedMapV2(equipped) {
+    if (!equipped || typeof equipped !== "object") return [];
+    const sources = [];
+    const slotEntries = Object.entries(equipped);
+    let trangPieces = 0;
+    for (const [slotKey, item] of slotEntries) {
+      if (!item || slotKey.startsWith("merc_")) continue;
+      const isSwap = slotKey === "alt_weapon" || slotKey === "alt_shield";
+      const slotGroup = isSwap ? "weapon_swap" : "main_active";
+      if (!isSwap && typeof item.setItemId === "string" && item.setItemId.startsWith("set_trang_")) {
+        trangPieces += 1;
+      }
+      const itemId = String(item.uid || item.uniqueId || item.activeRunewordId || slotKey);
+      const itemName = String(item.displayName || item.name || slotKey);
+      if (item.activeRunewordId === "rw_chaos") {
+        sources.push({
+          itemId,
+          itemName,
+          slotGroup,
+          oskillId: "oskill_chaos_whirlwind",
+          rawGrantedLevel: 3
+        });
+      }
+      if (item.activeRunewordId === "rw_pack_pact" || item.uniqueId === "uniq_worldtree_reliquary") {
+        sources.push({
+          itemId,
+          itemName,
+          slotGroup,
+          oskillId: "oskill_ancient_grizzly",
+          rawGrantedLevel: 4
+        });
+      }
+      const mods = Array.isArray(item.modifiers) ? item.modifiers : [];
+      for (const m of mods) {
+        if (!m || !(m.value > 0)) continue;
+        if (m.stat === "battle_orders_oskill") {
+          sources.push({
+            itemId,
+            itemName,
+            slotGroup,
+            oskillId: "oskill_battle_orders",
+            rawGrantedLevel: m.value
+          });
+        } else if (m.stat === "teleport_oskill") {
+          sources.push({
+            itemId,
+            itemName,
+            slotGroup,
+            oskillId: "oskill_teleport",
+            rawGrantedLevel: m.value
+          });
+        } else if (m.stat === "teleport_charges") {
+          sources.push({
+            itemId,
+            itemName,
+            slotGroup,
+            oskillId: "oskill_teleport_charge",
+            rawGrantedLevel: 1,
+            curCharges: typeof item.curTeleCharges === "number" ? item.curTeleCharges : m.value,
+            maxCharges: m.value
+          });
+        } else if (m.stat === "inquisitor_seal_lvl") {
+          sources.push({
+            itemId,
+            itemName,
+            slotGroup,
+            oskillId: "oskill_inquisitor_seal",
+            rawGrantedLevel: m.value
+          });
+        } else if (typeof m.stat === "string" && m.stat.startsWith("grant_oskill:")) {
+          const oskillId = m.stat.slice("grant_oskill:".length);
+          sources.push({
+            itemId,
+            itemName,
+            slotGroup,
+            oskillId,
+            rawGrantedLevel: m.value
+          });
+        }
+      }
+    }
+    if (trangPieces >= 4) {
+      sources.push({
+        itemId: "set_trang_avatar_full",
+        itemName: "\u5854\u683C\u5965\u7684\u5316\u8EAB\u5957\u88C5",
+        slotGroup: "main_active",
+        oskillId: "oskill_vampire_meteor",
+        rawGrantedLevel: 10
+      });
+    }
+    return sources;
+  }
+
+  // src/core-sim/v2/masteryRegistry.ts
+  var masteryRegistry = /* @__PURE__ */ new Map();
+  function registerMasteryPluginV2(plugin) {
+    if (!plugin || !plugin.id) {
+      throw new Error("MasteryPluginV2 must have a non-empty id");
+    }
+    masteryRegistry.set(plugin.id, plugin);
+  }
+  function unregisterMasteryPluginV2(masteryId) {
+    return masteryRegistry.delete(masteryId);
+  }
+  function getMasteryPluginV2(masteryId) {
+    const found = masteryRegistry.get(masteryId);
+    if (!found) {
+      const first = masteryRegistry.values().next().value;
+      if (!first) throw new Error(`MasteryPluginV2 '${masteryId}' not found and registry is empty`);
+      return first;
+    }
+    return found;
+  }
+  function hasMasteryPluginV2(masteryId) {
+    return masteryRegistry.has(masteryId);
+  }
+  function listMasteryPluginsV2() {
+    return Array.from(masteryRegistry.values());
+  }
+  function getPrimaryDoctrineV2(masteryId, doctrineCode) {
+    const plugin = getMasteryPluginV2(masteryId);
+    if (plugin.doctrines[doctrineCode]) return plugin.doctrines[doctrineCode];
+    const firstKey = Object.keys(plugin.doctrines)[0];
+    return plugin.doctrines[firstKey];
+  }
+  function getSecondaryDoctrineV2(masteryId, secDoctrineCode) {
+    const plugin = getMasteryPluginV2(masteryId);
+    if (plugin.secDoctrines[secDoctrineCode]) return plugin.secDoctrines[secDoctrineCode];
+    const firstKey = Object.keys(plugin.secDoctrines)[0];
+    return plugin.secDoctrines[firstKey];
+  }
+  function getTotalSecondaryAllocatedPointsV2(build, secDoc) {
+    let sum = 0;
+    for (const node of secDoc.passiveNodes) {
+      sum += Math.max(0, Math.min(12, Math.floor(build.secRanks[node.id] || 0)));
+    }
+    sum += Math.max(0, Math.min(12, Math.floor(build.secRanks[secDoc.crossSkill.id] || 0)));
+    return Math.min(24, sum);
+  }
+  function migrateLegacySlotToCharBuildV2(legacySlot) {
+    const priId = legacySlot?.primaryMastery || "storm_sorcery";
+    const secId = legacySlot?.secondaryMastery && legacySlot.secondaryMastery !== priId ? legacySlot.secondaryMastery : "horadric_arcanist";
+    const level = Math.max(1, Math.min(99, Math.floor(legacySlot?.level || 1)));
+    const lb = legacySlot?.charBuild || {};
+    const priDocCode = lb.doctrine || "A";
+    const secDocCode = lb.secDoctrine || "A";
+    const priDoc = getPrimaryDoctrineV2(priId, priDocCode);
+    const secDoc = getSecondaryDoctrineV2(secId, secDocCode);
+    const priArr = Array.isArray(lb.priSkills) ? lb.priSkills : [0, 0, 0, 0, 0, 0];
+    const secArr = Array.isArray(lb.secSkills) ? lb.secSkills : [0, 0, 0, 0];
+    const isLegacyB = priDocCode === "B";
+    const priRanks = {
+      [priDoc.slots.ward.id]: Math.max(0, Math.min(20, Math.floor(priArr[0] || 0))),
+      [priDoc.slots.core.id]: Math.max(0, Math.min(20, Math.floor(priArr[1] || 0))),
+      [priDoc.slots.aoe.id]: Math.max(0, Math.min(20, Math.floor((isLegacyB ? priArr[4] : priArr[2]) || 0))),
+      [priDoc.slots.single.id]: Math.max(0, Math.min(20, Math.floor((isLegacyB ? priArr[5] : priArr[3]) || 0)))
+    };
+    const secRanks = {
+      [secDoc.passiveNodes[0].id]: Math.max(0, Math.min(12, Math.floor(secArr[0] || 0))),
+      [secDoc.passiveNodes[1].id]: Math.max(0, Math.min(12, Math.floor(secArr[1] || 0))),
+      [secDoc.passiveNodes[2].id]: Math.max(0, Math.min(12, Math.floor(secArr[2] || 0))),
+      [secDoc.crossSkill.id]: Math.max(0, Math.min(12, Math.floor(secArr[3] || 0)))
+    };
+    return {
+      schemaVersion: 2,
+      primaryMastery: priId,
+      secondaryMastery: secId,
+      level,
+      stats: {
+        str: Math.max(0, Math.floor(lb.str || 0)),
+        dex: Math.max(0, Math.floor(lb.dex || 0)),
+        vit: Math.max(0, Math.floor(lb.vit || 0)),
+        ene: Math.max(0, Math.floor(lb.ene || 0))
+      },
+      priDoctrine: priDoc.code,
+      secDoctrine: secDoc.code,
+      priRanks,
+      secRanks,
+      mountedOskillId: null,
+      // Grant +2 free beta migration respec tokens so players can freely re-allocate under v2 rules
+      respecTokens: Math.max(3, Math.floor(lb.respecTokens || 0) + 2)
+    };
+  }
+  function createStandardEndgameBuildV2(params) {
+    const level = params.level ?? 88;
+    const priDoc = getPrimaryDoctrineV2(params.primaryMastery, params.priDoctrine);
+    const secDoc = getSecondaryDoctrineV2(params.secondaryMastery, params.secDoctrine);
+    const priRanks = {
+      [priDoc.slots.ward.id]: 20,
+      [priDoc.slots.core.id]: 20,
+      [priDoc.slots.aoe.id]: 20,
+      [priDoc.slots.single.id]: 20
+    };
+    const cap = Math.max(0, Math.min(24, params.secondaryPointsCap ?? 24));
+    let dist = params.passiveDistribution || [8, 6, 7, 3];
+    if (!params.passiveDistribution && cap < 24) {
+      if (cap === 0) dist = [0, 0, 0, 0];
+      else if (cap === 1) dist = [1, 0, 0, 0];
+      else {
+        const s3 = cap >= 6 ? 1 : 0;
+        const rem = cap - s3;
+        const a = Math.ceil(rem / 3);
+        const b = Math.ceil((rem - a) / 2);
+        const c = Math.max(0, rem - a - b);
+        dist = [a, b, c, s3];
+      }
+    }
+    const secRanks = {
+      [secDoc.passiveNodes[0].id]: dist[0],
+      [secDoc.passiveNodes[1].id]: dist[1],
+      [secDoc.passiveNodes[2].id]: dist[2],
+      [secDoc.crossSkill.id]: dist[3]
+    };
+    const totalAttrBudget = Math.max(0, (level - 1) * 5 + 15);
+    const pa = priDoc.primaryAttribute;
+    const primaryInvest = Math.round(totalAttrBudget * 0.42);
+    const vitInvest = totalAttrBudget - primaryInvest;
+    return {
+      schemaVersion: 2,
+      primaryMastery: params.primaryMastery,
+      secondaryMastery: params.secondaryMastery,
+      level,
+      stats: {
+        str: pa === "str" ? primaryInvest : 0,
+        dex: pa === "dex" ? primaryInvest : 0,
+        vit: vitInvest,
+        ene: pa === "ene" ? primaryInvest : 0
+      },
+      priDoctrine: priDoc.code,
+      secDoctrine: secDoc.code,
+      priRanks,
+      secRanks,
+      mountedOskillId: null,
+      respecTokens: 3
+    };
+  }
+  function aggregateBuildStatsV2(ctx) {
+    const {
+      build,
+      gearStats = {},
+      hasEquippedShield = false,
+      activeMainWeaponTag = null,
+      oskillSources = []
+    } = ctx;
+    const stats = createEmptyAggregatedStatsV2();
+    for (const [k, v] of Object.entries(gearStats)) {
+      if (typeof v === "number" && k in stats) {
+        stats[k] += v;
+      }
+    }
+    const secDoc = getSecondaryDoctrineV2(build.secondaryMastery, build.secDoctrine);
+    for (const node of secDoc.passiveNodes) {
+      const rk = Math.max(0, Math.min(12, Math.floor(build.secRanks[node.id] || 0)));
+      accumulateSecondaryNodeStatsV2(node, rk, stats, hasEquippedShield);
+    }
+    const secAllocatedTotal = getTotalSecondaryAllocatedPointsV2(build, secDoc);
+    const crossRank = Math.max(0, Math.min(12, Math.floor(build.secRanks[secDoc.crossSkill.id] || 0)));
+    if (crossRank > 0) {
+      stats.cross_skill_cdr_pct = Math.min(55, (stats.cross_skill_cdr_pct || 0) + Math.round(crossRank * 2.2));
+      stats.keystone_synergy_pct = (stats.keystone_synergy_pct || 0) + Math.round(crossRank * 1.2);
+    }
+    const isManifested = secAllocatedTotal >= 18;
+    if (isManifested) {
+      for (const bonus of secDoc.manifestation.passiveBonusesAt18) {
+        if (bonus.stat === "shield_block_post_pct" && !hasEquippedShield) continue;
+        stats[bonus.stat] = (stats[bonus.stat] || 0) + bonus.value;
+      }
+    }
+    const availableOskills = resolveAvailableOskillMountsV2({
+      primaryMastery: build.primaryMastery,
+      allSkillsBonus: stats.all_skills || 0,
+      sources: oskillSources,
+      activeMainWeaponTag
+    });
+    const mountedOskill = selectMountedFifthSlotOskillV2(availableOskills, build.mountedOskillId);
+    if (mountedOskill && mountedOskill.eligibleToActivate && mountedOskill.spec.activeBuffEffects) {
+      const buffMods = mountedOskill.spec.activeBuffEffects(mountedOskill.effectiveSkillLevel);
+      for (const [bk, bv] of Object.entries(buffMods)) {
+        if (typeof bv === "number" && bk in stats) {
+          stats[bk] += bv;
+        }
+      }
+    }
+    const drCap = build.primaryMastery === "shadow_assassin" ? 55 : 50;
+    stats.phys_dr_pct = Math.max(0, Math.min(drCap, stats.phys_dr_pct));
+    stats.dodge_pct = Math.max(0, Math.min(45, stats.dodge_pct));
+    stats.pack_intercept_pct = Math.max(0, Math.min(45, stats.pack_intercept_pct));
+    stats.crit_pct = Math.max(0, Math.min(85, stats.crit_pct));
+    stats.cb_pct = Math.max(0, Math.min(85, stats.cb_pct));
+    stats.cross_skill_cdr_pct = Math.max(0, Math.min(55, stats.cross_skill_cdr_pct));
+    return {
+      stats,
+      secDoc,
+      secAllocatedTotal,
+      isAwakened: secAllocatedTotal >= 6,
+      isManifested,
+      crossRank,
+      availableOskills,
+      mountedOskill
+    };
+  }
+  function evaluateFullBuildCombatProfileV2(params) {
+    const {
+      build,
+      activeSlotRole,
+      avgWeaponDamage,
+      gearStats,
+      hasEquippedShield = false,
+      baseShieldBlockPct = 0,
+      activeMainWeaponTag = null,
+      oskillSources = [],
+      enemy,
+      packTargetCount,
+      auraCurse
+    } = params;
+    const priDoc = getPrimaryDoctrineV2(build.primaryMastery, build.priDoctrine);
+    const agg = aggregateBuildStatsV2({
+      build,
+      gearStats,
+      hasEquippedShield,
+      activeMainWeaponTag,
+      oskillSources
+    });
+    const mainSkill = priDoc.slots[activeSlotRole];
+    const sibSkill = priDoc.slots[activeSlotRole === "aoe" ? "single" : "aoe"];
+    const keystone = resolveKeystoneForTagsV2(
+      build.primaryMastery,
+      build.secondaryMastery,
+      mainSkill.archetypeTag,
+      agg.secDoc.infusionTag,
+      agg.secAllocatedTotal
+    );
+    const hardRanks = {
+      mainSelf: build.priRanks[mainSkill.id] || 0,
+      siblingMain: build.priRanks[sibSkill.id] || 0,
+      ward: build.priRanks[priDoc.slots.ward.id] || 0,
+      core: build.priRanks[priDoc.slots.core.id] || 0
+    };
+    const effectiveSlvl = Math.max(1, hardRanks.mainSelf + (agg.stats.all_skills || 0));
+    const attributeValues = {
+      str: 25 + build.stats.str,
+      dex: 25 + build.stats.dex,
+      vit: 25 + build.stats.vit,
+      ene: 25 + build.stats.ene
+    };
+    const hitRes = resolveFourBucketSkillHitV2({
+      skill: mainSkill,
+      effectiveSlvl,
+      primaryAttribute: priDoc.primaryAttribute,
+      attributeValues,
+      avgWeaponDamage,
+      stats: agg.stats,
+      synergy: priDoc.synergy,
+      hardRanks,
+      secConversionElem: agg.secDoc.conversionElement,
+      secAllocatedPts: agg.secAllocatedTotal,
+      enemy,
+      auraCurse,
+      keystoneThroughputBonusPct: keystone.awakened ? keystone.spec.normalizedThroughputBonusPct : 0,
+      rollMode: "expected"
+    });
+    const targetsHitByMain = Math.min(Math.max(1, packTargetCount), mainSkill.aoeTargetCap);
+    const mainPackDps = hitRes.expectedSingleTargetDps * targetsHitByMain;
+    const ksContrib = evalKeystoneAuxContributionV2({
+      keystone,
+      mainSkill,
+      actionsPerSecond: hitRes.actionsPerSecond,
+      heroLevel: build.level,
+      secConversionElem: agg.secDoc.conversionElement,
+      stats: agg.stats,
+      enemy,
+      auraCurse
+    });
+    const keystonePackDps = ksContrib.keystoneProcDps * Math.min(Math.max(1, packTargetCount), 2);
+    let crossSkillPackDps = 0;
+    const crossActive = agg.crossRank > 0 || agg.secAllocatedTotal >= 6;
+    const ksAuxMult = calcKeystoneSynergyAuxMultiplier(agg.stats.keystone_synergy_pct || 0);
+    const lvlScale = 1 + Math.max(0, build.level - 1) * 0.085;
+    if (crossActive) {
+      const cs = agg.secDoc.crossSkill;
+      const effCrossRank = agg.crossRank + (agg.isAwakened ? 1 : 0) + (agg.isManifested ? 2 : 0);
+      const cdrRatio = Math.min(0.55, (agg.stats.cross_skill_cdr_pct || 0) / 100);
+      const periodTicks = Math.max(28, Math.round(cs.baseCooldownTicks * (1 - cdrRatio)));
+      const rawCross = (cs.basePowerAtLv1 + effCrossRank * cs.powerPerEffRank) * lvlScale * ksAuxMult;
+      const crossRes = resolveEnemyEffectiveResV2(enemy, agg.secDoc.conversionElement, agg.stats, auraCurse);
+      const crossSingleDps = rawCross * crossRes.mitigationMult * (25 / periodTicks);
+      crossSkillPackDps = crossSingleDps * Math.min(Math.max(1, packTargetCount), 3);
+    }
+    let manifestationPackDps = 0;
+    if (agg.isManifested) {
+      const mf = agg.secDoc.manifestation;
+      const summonScale = 1 + Math.max(0, agg.stats.inc_minion_construct_pct || 0) / 160;
+      const rawMf = mf.basePulsePower * lvlScale * ksAuxMult * summonScale;
+      const mfRes = resolveEnemyEffectiveResV2(enemy, agg.secDoc.conversionElement, agg.stats, auraCurse);
+      const mfSingleDps = rawMf * mfRes.mitigationMult * (25 / Math.max(10, mf.tickPeriod));
+      manifestationPackDps = mfSingleDps * Math.min(Math.max(1, packTargetCount), mf.targetCap);
+    }
+    const totalExpectedDps = Number(
+      (mainPackDps + keystonePackDps + crossSkillPackDps + manifestationPackDps).toFixed(2)
+    );
+    const baseLife = 260 + build.level * 8 + attributeValues.vit * 3.5 + (agg.stats.flat_life || 0) * 1.8;
+    const maxHp = Math.round(
+      (baseLife + (agg.stats.flat_shield_ward || 0)) * (1 + (agg.stats.life_more_aura_pct || 0) / 100)
+    );
+    const resCap = Math.min(90, 75 + (agg.stats.max_all_res_pct || 0));
+    const avgElemRes = Math.min(
+      resCap,
+      Math.max(
+        -50,
+        (agg.stats.all_res_pct || 0) + ((agg.stats.fire_res_pct || 0) + (agg.stats.cold_res_pct || 0) + (agg.stats.light_res_pct || 0) + (agg.stats.poison_res_pct || 0)) / 4
+      )
+    );
+    const physMitFactor = 1 / Math.max(0.45, 1 - (agg.stats.phys_dr_pct || 0) / 100);
+    const elemMitFactor = 1 / Math.max(0.1, 1 - avgElemRes / 100);
+    const blendedMitFactor = 0.55 * physMitFactor + 0.45 * elemMitFactor;
+    const shieldBlk = hasEquippedShield ? Math.min(75, Math.max(0, baseShieldBlockPct + (agg.stats.shield_block_post_pct || 0))) : 0;
+    const avoidChance = 1 - (1 - shieldBlk / 100) * (1 - (agg.stats.dodge_pct || 0) / 100) * (1 - (agg.stats.pack_intercept_pct || 0) / 100);
+    const avoidMult = 1 / Math.max(0.22, 1 - Math.min(0.78, avoidChance));
+    const manaWardMult = 1 + Math.min(0.35, (agg.stats.mana_shield_absorb_pct || 0) / 100);
+    const weakenMult = 1 / Math.max(0.75, 1 - (agg.stats.enemy_dmg_weaken_pct || 0) / 100);
+    const effectiveEhp = Math.round(
+      maxHp * blendedMitFactor * avoidMult * manaWardMult * weakenMult * ksContrib.defenseWardMoreMult
+    );
+    return {
+      priDoc,
+      secDoc: agg.secDoc,
+      stats: agg.stats,
+      secAllocatedTotal: agg.secAllocatedTotal,
+      keystone,
+      mountedOskill: agg.mountedOskill,
+      hitResolution: hitRes,
+      mainPackDps: Number(mainPackDps.toFixed(2)),
+      keystonePackDps: Number(keystonePackDps.toFixed(2)),
+      crossSkillPackDps: Number(crossSkillPackDps.toFixed(2)),
+      manifestationPackDps: Number(manifestationPackDps.toFixed(2)),
+      totalExpectedDps,
+      maxHp,
+      effectiveEhp
+    };
+  }
+
+  // src/core-sim/v2/plugins/eightMasteriesV2.ts
+  function lin(stat, max12Val, conditionTag) {
+    return {
+      stat,
+      mode: "per_rank",
+      value: Number((max12Val / 12).toFixed(6)),
+      rounding: "round",
+      conditionTag
+    };
+  }
+  function stepMod(stat, stepRanks, perStep) {
+    return {
+      stat,
+      mode: "step_every",
+      stepRanks,
+      value: perStep
+    };
+  }
+  function mileMod(stat, unlockAtRank, val) {
+    return {
+      stat,
+      mode: "milestone",
+      unlockAtRank,
+      value: val
+    };
+  }
+  function mkWardSkill(id, name, speedDriver = "fcr") {
+    return {
+      id,
+      name,
+      role: "ward",
+      archetypeTag: "Field",
+      tags: speedDriver === "fcr" ? ["Spell", "Aura"] : ["Warcry", "Aura"],
+      speedDriver,
+      baseFrames: 14,
+      minFramesFloor: 8,
+      cooldownTicks: 200,
+      procCoeff: 0.25,
+      aoeTargetCap: 5,
+      strikesPerAction: 1,
+      baseDamageWeights: { magic: 1 },
+      weaponScaleAtLv1: 0,
+      weaponScalePerLvl: 0,
+      flatDamageCurve: { baseAtLv1: 40, perLvl1To20: 10, perLvl21To28: 7, perLvl29Plus: 4 },
+      summary: name
+    };
+  }
+  function mkCoreSkill(id, name, archetypeTag, elem, speedDriver = "fcr") {
+    return {
+      id,
+      name,
+      role: "core",
+      archetypeTag,
+      tags: speedDriver === "fcr" ? ["Spell", "Area"] : ["Attack", "Area"],
+      speedDriver,
+      baseFrames: 15,
+      minFramesFloor: 8,
+      cooldownTicks: 75,
+      procCoeff: 0.65,
+      aoeTargetCap: 5,
+      strikesPerAction: 1,
+      baseDamageWeights: elem,
+      weaponScaleAtLv1: 0,
+      weaponScalePerLvl: 0,
+      flatDamageCurve: { baseAtLv1: 120, perLvl1To20: 26, perLvl21To28: 18, perLvl29Plus: 10 },
+      summary: name
+    };
+  }
+  var STD_CASTER_SYNERGY = {
+    mainSelfPerHardPt: 0.036,
+    siblingMainPerHardPt: 0.018,
+    wardPerHardPt: 8e-3,
+    corePerHardPt: 0.01,
+    steadyClassMechMore: 1.24,
+    classMechSummary: "\u4E13\u7CBE\u6838\u5FC3\u8D44\u6E90\u7A33\u6001\u589E\u5E45"
+  };
+  var STD_MARTIAL_SYNERGY = {
+    mainSelfPerHardPt: 0.037,
+    siblingMainPerHardPt: 0.018,
+    wardPerHardPt: 8e-3,
+    corePerHardPt: 0.01,
+    steadyClassMechMore: 1.25,
+    classMechSummary: "\u6B66\u5B66\u6218\u610F/\u67B6\u52BF\u7A33\u6001\u589E\u5E45"
+  };
+  var STORM_SORCERY_V2 = {
+    id: "storm_sorcery",
+    name: "\u82CD\u7A79\u53F8\u796D",
+    shortName: "\u53F8\u796D",
+    loreSummary: "\u64CD\u63A7\u9AD8\u9891\u8FDE\u9501\u96F7\u66B4\u4E0E\u51DB\u51AC\u9668\u706B\u7684\u6B63\u7EDF\u5143\u7D20\u6CD5\u7687",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u82CD\u7A79\u7EAF\u7535\u8FDE\u9501\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["orb", "staff", "wand"], labelCn: "\u6CD5\u5668\u901A\u7528" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.25, classMechSummary: "\u9759\u7535\u8FC7\u8F7D\u611F\u7535\u573A" },
+        slots: {
+          ward: mkWardSkill("sorc_storm_shield", "\u96F7\u4E91\u80FD\u91CF\u62A4\u76FE"),
+          core: mkCoreSkill("sorc_static_field", "\u9759\u7535\u7ACB\u573A", "Field", { light: 1 }),
+          aoe: {
+            id: "sorc_chain_lightning",
+            name: "\u8FDE\u9501\u95EA\u7535",
+            role: "aoe",
+            archetypeTag: "Barrage",
+            tags: ["Spell", "Projectile", "Chaining"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.28,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { light: 1 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 112, perLvl1To20: 25, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u591A\u76EE\u6807\u9AD8\u9891\u5F39\u8DF3\u7EAF\u7535\u4E3B\u653B"
+          },
+          single: {
+            id: "sorc_lightning_spear",
+            name: "\u95EA\u7535\u675F",
+            role: "single",
+            archetypeTag: "Barrage",
+            tags: ["Spell", "Projectile"],
+            speedDriver: "fcr",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.85,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            baseDamageWeights: { light: 1 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 186, perLvl1To20: 41, perLvl21To28: 29, perLvl29Plus: 16 },
+            summary: "\u5355\u70B9\u9AD8\u7A7F\u95EA\u7535\u8D2F\u901A\u4E3B\u653B"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u51DB\u51AC\u7126\u571F\u53CC\u4FEE\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["orb", "staff"], labelCn: "\u6CD5\u5668\u901A\u7528" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.24, classMechSummary: "\u51B0\u706B\u6E29\u5DEE\u70ED\u51B2\u51FB" },
+        slots: {
+          ward: mkWardSkill("sorc_frost_ward", "\u51DB\u51AC\u80FD\u91CF\u62A4\u76FE"),
+          core: mkCoreSkill("sorc_elemental_conflux", "\u5143\u7D20\u4EA4\u6C47\u8109\u51B2", "Field", { cold: 0.5, fire: 0.5 }),
+          aoe: {
+            id: "sorc_frozen_orb",
+            name: "\u51B0\u5C01\u7403\xB7\u51DB\u51AC\u5F39\u5E55",
+            role: "aoe",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Projectile"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.25,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { cold: 1 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 114, perLvl1To20: 25, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u65CB\u8F6C\u51B0\u9488\u5168\u5C4F\u8986\u76D6\u6E05\u573A"
+          },
+          single: {
+            id: "sorc_meteor_pyre",
+            name: "\u4E5D\u5929\u9668\u77F3\xB7\u7126\u571F\u706B\u6D77",
+            role: "single",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area"],
+            speedDriver: "fcr",
+            baseFrames: 16,
+            minFramesFloor: 9,
+            cooldownTicks: 0,
+            procCoeff: 1,
+            aoeTargetCap: 2,
+            strikesPerAction: 1,
+            baseDamageWeights: { fire: 1 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 190, perLvl1To20: 42, perLvl21To28: 30, perLvl29Plus: 17 },
+            summary: "\u9AD8\u500D\u7387\u91CD\u578B\u706B\u9668\u878D\u738B"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u96F7\u4E91\u611F\u7535\u8F85",
+        infusionTag: "Tempest",
+        conversionElement: "light",
+        passiveNodes: [
+          { id: "sec_sorc_a_s0", slotIndex: 0, name: "\u6696\u6D41\u6781\u901F\u548F\u5531", maxRank: 12, modifiers: [lin("fcr_pct", 20), lin("mana_regen_pct", 36)] },
+          { id: "sec_sorc_a_s1", slotIndex: 1, name: "\u80FD\u91CF\u62A4\u76FE\u5BFC\u6D41", maxRank: 12, modifiers: [lin("flat_mana", 144), lin("light_res_pct", 36), lin("mana_shield_absorb_pct", 8)] },
+          { id: "sec_sorc_a_s2", slotIndex: 2, name: "\u9759\u7535\u96F7\u4E91\u6E17\u900F", maxRank: 12, modifiers: [lin("pierce_light", 15), lin("inc_dmg_light", 29)] }
+        ],
+        crossSkill: {
+          id: "sec_sorc_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u611F\u7535\u51B0\u96F7\u73AF",
+          maxRank: 12,
+          elementWeights: { light: 1 },
+          baseCooldownTicks: 72,
+          basePowerAtLv1: 245,
+          powerPerEffRank: 34,
+          slowFraction: 0.22,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_sorc_a",
+          title: "\u3010\u60AC\u6D6E\u82CD\u7A79\u611F\u7535\u96F7\u7403\u3011",
+          kind: "companion_entity",
+          elementWeights: { light: 1 },
+          tickPeriod: 22,
+          basePulsePower: 195,
+          targetCap: 2,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [{ stat: "pierce_light", value: 5 }],
+          summary: "\u540E\u53F0\u60AC\u6D6E\u96F7\u7403\u9AD8\u9891\u70B9\u7535\u5E76\u524A\u51CF\u76EE\u6807\u7535\u6297",
+          budgetBp: 25
+        },
+        nicheSummary: "\u6CD5\u7CFB\u6781\u901F\u7EAF\u7535\u5C16\u5200\uFF0C\u7A7F\u6297\u4E25\u683C\u9650\u5B9A\u7535\u7CFB"
+      },
+      B: {
+        code: "B",
+        title: "\u51DB\u51AC\u971C\u7532\u8F85",
+        infusionTag: "Cataclysm",
+        conversionElement: "cold",
+        passiveNodes: [
+          { id: "sec_sorc_b_s0", slotIndex: 0, name: "\u971C\u706B\u53CC\u8F68\u5F8B\u52A8", maxRank: 12, modifiers: [lin("fcr_pct", 10), lin("ias_pct", 10), lin("inc_dmg_cold", 38)] },
+          { id: "sec_sorc_b_s1", slotIndex: 1, name: "\u788E\u51B0\u5BD2\u971C\u65CB\u7532", maxRank: 12, modifiers: [lin("cold_res_pct", 20), lin("fire_res_pct", 16), lin("phys_dr_pct", 9)] },
+          { id: "sec_sorc_b_s2", slotIndex: 2, name: "\u51DB\u51AC\u9668\u706B\u6E17\u900F", maxRank: 12, modifiers: [lin("pierce_cold", 15), lin("crit_pct", 7)] }
+        ],
+        crossSkill: {
+          id: "sec_sorc_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u6781\u5BD2\u51B0\u5C01\u65B0\u661F",
+          maxRank: 12,
+          elementWeights: { cold: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 250,
+          powerPerEffRank: 35,
+          slowFraction: 0.32,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_sorc_b",
+          title: "\u3010\u6781\u5BD2\u971C\u661F\u62A4\u4F53\u68F1\u955C\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { cold: 1 },
+          tickPeriod: 22,
+          basePulsePower: 180,
+          targetCap: 3,
+          procCoeff: 0.2,
+          passiveBonusesAt18: [{ stat: "phys_dr_pct", value: 5 }],
+          summary: "\u8FD1\u8EAB\u51BB\u4F24\u7F13\u901F\u5149\u73AF\u5E76\u63D0\u4F9B\u989D\u59165%\u7269\u7406\u51CF\u4F24",
+          budgetBp: 25
+        },
+        nicheSummary: "\u653B\u5B88\u517C\u5907\u63A7\u573A\u7834\u51B0\uFF0C\u51B0\u7A7F\u4E0E\u7269\u514D\u5747\u8861"
+      }
+    }
+  };
+  var NECROTIC_ARTIFICE_V2 = {
+    id: "necrotic_artifice",
+    name: "\u5723\u9AB8\u70BC\u91D1\u5E08",
+    shortName: "\u5723\u9AB8",
+    loreSummary: "\u9A7E\u9A6D\u7EAF\u9B54\u767D\u9AA8\u77DB\u3001\u94A2\u94C1\u9B54\u50CF\u4E0E\u761F\u75AB\u5C38\u7206\u7684\u751F\u6B7B\u6784\u88C5\u5B97\u5E08",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u767D\u9AA8\u566C\u9B42\u94C1\u9B54\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["wand", "dagger", "staff"], labelCn: "\u9AA8\u6756\u901A\u7528" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.25, classMechSummary: "\u94A2\u94C1\u77F3\u9B54\u534F\u540C\u730E\u6740" },
+        slots: {
+          ward: mkWardSkill("nec_dual_curse", "\u8870\u8001\u4E0E\u964D\u6297\u53CC\u5492"),
+          core: mkCoreSkill("nec_bone_golem_cmd", "\u53F7\u4EE4\u94C1\u9B54\xB7\u9AA8\u523A\u9707", "Command", { magic: 0.6, phys: 0.4 }),
+          aoe: {
+            id: "nec_bone_spear",
+            name: "\u767D\u9AA8\u4E4B\u77DB\xB7\u5F15\u5C38",
+            role: "aoe",
+            archetypeTag: "Barrage",
+            tags: ["Spell", "Projectile", "Corpse"],
+            speedDriver: "fcr",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.45,
+            aoeTargetCap: 4,
+            strikesPerAction: 1,
+            baseDamageWeights: { magic: 0.8, phys: 0.2 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 118, perLvl1To20: 26, perLvl21To28: 19, perLvl29Plus: 11 },
+            summary: "\u76F4\u7EBF\u8D2F\u7A7F\u767D\u9AA8\u7EAF\u9B54\u5F39\u5E55"
+          },
+          single: {
+            id: "nec_bone_spirit",
+            name: "\u566C\u9B42\u8FFD\u730E\xB7\u767D\u9AA8\u9B42",
+            role: "single",
+            archetypeTag: "Barrage",
+            tags: ["Spell", "Projectile", "Minion"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.9,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            baseDamageWeights: { magic: 0.85, phys: 0.15 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 188, perLvl1To20: 42, perLvl21To28: 30, perLvl29Plus: 16 },
+            summary: "\u8FFD\u8E2A\u7EAF\u9B54\u6CD5\u91CD\u51FB\u5E76\u53F7\u4EE4\u77F3\u9B54\u96C6\u706B"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u5267\u6BD2\u65B0\u661F\u5C38\u7206\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["wand", "dagger"], labelCn: "\u9AA8\u6756/\u6BD2\u5315" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.24, classMechSummary: "\u79FD\u8840\u4EA7\u5C38\u8FDE\u73AF\u5F15\u7206" },
+        slots: {
+          ward: mkWardSkill("nec_lower_resist_curse", "\u8680\u9AA8\u964D\u6297\u6DF1\u5492"),
+          core: mkCoreSkill("nec_corpse_explosion", "\u4E3B\u52A8\u79FD\u8840\u5C38\u7206", "Field", { fire: 0.5, phys: 0.5 }),
+          aoe: {
+            id: "nec_poison_nova",
+            name: "\u5267\u6BD2\u65B0\u661F\xB7\u6F2B\u5EF6",
+            role: "aoe",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Corpse"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.3,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { poison: 1 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 115, perLvl1To20: 25, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u5168\u5C4F\u73AF\u72B6\u5267\u6BD2\u6269\u6563\u4E0E\u5C38\u7206\u6E05\u573A"
+          },
+          single: {
+            id: "nec_plague_prison",
+            name: "\u79FD\u8840\u9AA8\u7262\xB7\u761F\u75AB\u9635",
+            role: "single",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Corpse"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.65,
+            aoeTargetCap: 2,
+            strikesPerAction: 1,
+            baseDamageWeights: { poison: 0.7, magic: 0.3 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 182, perLvl1To20: 40, perLvl21To28: 28, perLvl29Plus: 16 },
+            summary: "\u6D53\u7F29\u75AB\u6BD2\u7981\u7597\u5355\u70B9\u4FB5\u8680"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u767D\u9AA8\u6784\u88C5\u8F85",
+        infusionTag: "Bastion",
+        conversionElement: "magic",
+        passiveNodes: [
+          { id: "sec_nec_a_s0", slotIndex: 0, name: "\u4EA1\u9B42\u6784\u88C5\u7EDF\u5FA1", maxRank: 12, modifiers: [lin("inc_minion_construct_pct", 54), lin("construct_tick_haste_pct", 14)] },
+          { id: "sec_nec_a_s1", slotIndex: 1, name: "\u767D\u9AA8\u88C5\u7532\u9540\u5C42", maxRank: 12, modifiers: [lin("phys_dr_pct", 9), lin("poison_res_pct", 28), lin("flat_shield_ward", 34)] },
+          { id: "sec_nec_a_s2", slotIndex: 2, name: "\u7A7F\u9AA8\u7834\u9B54\u5492\u5370", maxRank: 12, modifiers: [lin("pierce_magic", 12), lin("inc_dmg_magic", 28)] }
+        ],
+        crossSkill: {
+          id: "sec_nec_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u767D\u9AA8\u9F50\u5C04\u9B42\u523A",
+          maxRank: 12,
+          elementWeights: { magic: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 248,
+          powerPerEffRank: 35,
+          heroHealMaxHpPct: 8,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_nec_a",
+          title: "\u3010\u53CC\u751F\u91CD\u88C5\u5723\u9AB8\u9AA8\u536B\u3011",
+          kind: "companion_entity",
+          elementWeights: { phys: 0.5, magic: 0.5 },
+          tickPeriod: 16,
+          basePulsePower: 205,
+          targetCap: 2,
+          procCoeff: 0.3,
+          passiveBonusesAt18: [{ stat: "inc_minion_construct_pct", value: 20 }],
+          summary: "\u89E3\u9501\u524D\u6392\u53CC\u751F\u91CD\u88C5\u9AA8\u536B\u534F\u6218\u987A\u5288\u5E76\u5F3A\u5316\u7EDF\u5FA120%",
+          budgetBp: 25
+        },
+        nicheSummary: "\u53EC\u5524\u6784\u88C5\u4E0E\u7EAF\u9B54\u653B\u9632\u4E00\u4F53\uFF0C0\u70B9\u65E0\u514D\u8D39\u4EA7\u5C38"
+      },
+      B: {
+        code: "B",
+        title: "\u761F\u75AB\u5C38\u7206\u8F85",
+        infusionTag: "Cataclysm",
+        conversionElement: "poison",
+        passiveNodes: [
+          { id: "sec_nec_b_s0", slotIndex: 0, name: "\u5267\u6BD2\u79FD\u8840\u589E\u5E45", maxRank: 12, modifiers: [lin("inc_dmg_poison", 48), lin("corpse_blast_amp_pct", 30)] },
+          { id: "sec_nec_b_s1", slotIndex: 1, name: "\u8150\u8840\u6C72\u53D6\u9540\u5C42", maxRank: 12, modifiers: [lin("flat_life", 114), lin("poison_res_pct", 30), lin("cross_skill_cdr_pct", 15)] },
+          { id: "sec_nec_b_s2", slotIndex: 2, name: "\u8870\u8001\u964D\u6297\u6DF1\u5492", maxRank: 12, modifiers: [lin("pierce_poison", 15), lin("open_wounds_pct", 18)] }
+        ],
+        crossSkill: {
+          id: "sec_nec_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u8680\u9AA8\u761F\u75AB\u9B42\u7206",
+          maxRank: 12,
+          elementWeights: { poison: 1 },
+          baseCooldownTicks: 76,
+          basePowerAtLv1: 250,
+          powerPerEffRank: 34,
+          lowerResTicks: 110,
+          heroHealMaxHpPct: 7,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_nec_b",
+          title: "\u3010\u79FD\u8840\u81EA\u52A8\u5F15\u5C38\u9B42\u706F\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { poison: 0.6, fire: 0.4 },
+          tickPeriod: 20,
+          basePulsePower: 195,
+          targetCap: 3,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [{ stat: "corpse_blast_amp_pct", value: 15 }],
+          summary: "\u5B9A\u671F\u51DD\u805A\u865A\u7075\u9AB8\u9AA8\u81EA\u52A8\u5F15\u53D1\u75AB\u6BD2\u5C38\u7206\u6CE2",
+          budgetBp: 25
+        },
+        nicheSummary: "\u6301\u7EED\u6BD2\u8680\u7981\u7597\u4E0E\u901A\u7528\u8017\u5C38\u7206\u7834\u589E\u5E45"
+      }
+    }
+  };
+  var HORADRIC_ARCANIST_V2 = {
+    id: "horadric_arcanist",
+    name: "\u53F8\u8FB0\u79D8\u672F\u5E08",
+    shortName: "\u53F8\u8FB0",
+    loreSummary: "\u638C\u63A7\u661F\u8F68\u6052\u6E29\u6FC0\u5149\u4E0E\u89C6\u754C\u5947\u70B9\u8D85\u65B0\u661F\u7684\u8D6B\u62C9\u8FEA\u59C6\u5B66\u8005",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u661F\u8F68\u6052\u6E29\u5C04\u7EBF\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["orb", "staff", "scepter"], labelCn: "\u661F\u76D8\u6CD5\u6756" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.26, classMechSummary: "68\xB0\u9EC4\u91D1\u6052\u6E29\u5E26\u8D85\u9891" },
+        slots: {
+          ward: mkWardSkill("arc_time_dilation", "\u65F6\u95F4\u81A8\u80C0\u68F1\u955C\u754C"),
+          core: mkCoreSkill("arc_steady_prism_cannon", "\u661F\u8F68\u7A33\u6001\u6298\u5C04\u70AE", "Field", { magic: 0.7, cold: 0.3 }),
+          aoe: {
+            id: "arc_astral_torrent",
+            name: "\u79D8\u6CD5\u661F\u8F68\u5954\u6D41",
+            role: "aoe",
+            archetypeTag: "Field",
+            tags: ["Spell", "Channel", "Area"],
+            speedDriver: "fcr",
+            baseFrames: 13,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.3,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { magic: 0.7, cold: 0.3 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 110, perLvl1To20: 25, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u6052\u6E29\u53CC\u87BA\u65CB\u9AD8\u9891\u7EAF\u9B54\u51B0\u971C\u5954\u6D41"
+          },
+          single: {
+            id: "arc_disintegrate_ray",
+            name: "\u8D6B\u62C9\u8FEA\u59C6\u7834\u754C\u5C04\u7EBF",
+            role: "single",
+            archetypeTag: "Field",
+            tags: ["Spell", "Channel"],
+            speedDriver: "fcr",
+            baseFrames: 13,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.35,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            baseDamageWeights: { magic: 0.75, cold: 0.25 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 184, perLvl1To20: 40, perLvl21To28: 29, perLvl29Plus: 16 },
+            summary: "\u805A\u7126\u8D2F\u901A\u7EAF\u9B54\u6FC0\u5149\u6301\u7EED\u878D\u738B"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u5947\u70B9\u65E5\u5195\u6838\u7206\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["orb", "staff"], labelCn: "\u661F\u76D8\u6CD5\u6756" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.27, classMechSummary: "96\xB0\u5947\u70B9\u51B2\u9876\u65E5\u5195\u7194\u6BC1" },
+        slots: {
+          ward: mkWardSkill("arc_event_horizon_ward", "\u5F15\u529B\u6298\u8DC3\u574D\u7F29\u76FE"),
+          core: mkCoreSkill("arc_supernova_meltdown", "\u8D85\u65B0\u661F\u5947\u70B9\u7194\u6BC1", "Field", { fire: 0.7, phys: 0.3 }),
+          aoe: {
+            id: "arc_gravity_singularity",
+            name: "\u89C6\u754C\u5F15\u529B\u9ED1\u6D1E",
+            role: "aoe",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Orbit"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.5,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { fire: 0.65, phys: 0.35 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 116, perLvl1To20: 26, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u5F15\u529B\u805A\u602A\u84C4\u70ED\u706B\u7269\u7FA4\u7206"
+          },
+          single: {
+            id: "arc_corona_collapse",
+            name: "\u661F\u8FB0\u574D\u7F29\u88C2\u53D8\u9635",
+            role: "single",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area"],
+            speedDriver: "fcr",
+            baseFrames: 16,
+            minFramesFloor: 9,
+            cooldownTicks: 0,
+            procCoeff: 1,
+            aoeTargetCap: 2,
+            strikesPerAction: 1,
+            baseDamageWeights: { fire: 0.65, phys: 0.35 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 192, perLvl1To20: 42, perLvl21To28: 30, perLvl29Plus: 17 },
+            summary: "\u65E5\u5195\u9AD8\u70ED\u574D\u7F29\u91CD\u51FB\u9996\u9886"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u661F\u8F68\u6052\u6E29\u8F85",
+        infusionTag: "Tempest",
+        conversionElement: "magic",
+        passiveNodes: [
+          { id: "sec_arc_a_s0", slotIndex: 0, name: "\u65F6\u7A7A\u53CC\u8F68\u5F8B\u52A8", maxRank: 12, modifiers: [lin("fcr_pct", 11), lin("ias_pct", 11), lin("inc_dmg_magic", 32)] },
+          { id: "sec_arc_a_s1", slotIndex: 1, name: "\u79D8\u94F6\u57FA\u77F3\u68F1\u955C", maxRank: 12, modifiers: [lin("all_res_pct", 18), lin("cross_skill_cdr_pct", 14), lin("keystone_synergy_pct", 14)] },
+          { id: "sec_arc_a_s2", slotIndex: 2, name: "\u8D85\u9891\u4EE5\u592A\u7089\u5FC3", maxRank: 12, modifiers: [mileMod("orbit_capacity_bonus", 5, 1), mileMod("orbit_capacity_bonus", 10, 1), lin("inc_dmg_magic", 46)] }
+        ],
+        crossSkill: {
+          id: "sec_arc_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u65F6\u7A7A\u7F13\u901F\u661F\u9635",
+          maxRank: 12,
+          elementWeights: { magic: 1 },
+          baseCooldownTicks: 72,
+          basePowerAtLv1: 235,
+          powerPerEffRank: 32,
+          slowFraction: 0.28,
+          manaRestorePct: 12,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_arc_a",
+          title: "\u3010\u8D6B\u62C9\u8FEA\u59C6\u526F\u661F\u76D8\u4EEA\u3011",
+          kind: "companion_entity",
+          elementWeights: { magic: 1 },
+          tickPeriod: 22,
+          basePulsePower: 205,
+          targetCap: 2,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [{ stat: "construct_tick_haste_pct", value: 15 }],
+          summary: "\u516C\u8F6C\u661F\u76D8\u53D1\u5C04\u7EAF\u9B54\u8109\u51B2\u5E76\u4F7F\u73AF\u7ED5\u4E0E\u6784\u88C5\u8DF3\u4F24\u52A0\u901F15%",
+          budgetBp: 25
+        },
+        nicheSummary: "\u53CC\u901F\u4E0E\u73AF\u7ED5\u6784\u88C5\u4E0A\u9650\u4E13\u7CBE\uFF08\u6536\u7F16\u539F7\u9524\u52A0\u901F\u673A\u5236\uFF09"
+      },
+      B: {
+        code: "B",
+        title: "\u5947\u70B9\u574D\u7F29\u8F85",
+        infusionTag: "Cataclysm",
+        conversionElement: "fire",
+        passiveNodes: [
+          { id: "sec_arc_b_s0", slotIndex: 0, name: "\u574D\u7F29\u805A\u7126\u5F8B\u52A8", maxRank: 12, modifiers: [lin("fcr_pct", 16), lin("crit_pct", 12)] },
+          { id: "sec_arc_b_s1", slotIndex: 1, name: "\u865A\u7A7A\u68F1\u955C\u62A4\u76FE", maxRank: 12, modifiers: [lin("all_res_pct", 18), lin("flat_shield_ward", 146)] },
+          { id: "sec_arc_b_s2", slotIndex: 2, name: "\u89C6\u754C\u7834\u754C\u7089\u5FC3", maxRank: 12, modifiers: [lin("pierce_fire", 15), lin("inc_dmg_fire", 29)] }
+        ],
+        crossSkill: {
+          id: "sec_arc_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u5FAE\u578B\u5F15\u529B\u9ED1\u6D1E",
+          maxRank: 12,
+          elementWeights: { fire: 0.7, magic: 0.3 },
+          baseCooldownTicks: 76,
+          basePowerAtLv1: 255,
+          powerPerEffRank: 36,
+          slowFraction: 0.24,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_arc_b",
+          title: "\u3010\u654C\u9635\u89C6\u754C\u5947\u70B9\u7403\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { fire: 1 },
+          tickPeriod: 24,
+          basePulsePower: 210,
+          targetCap: 3,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [{ stat: "pierce_fire", value: 5 }],
+          summary: "\u654C\u9635\u4E2D\u5FC3\u9A7B\u7559\u5947\u70B9\u7403\u6301\u7EED\u707C\u70E7\u5E76\u989D\u5916\u5265\u79BB5%\u706B\u6297",
+          budgetBp: 25
+        },
+        nicheSummary: "\u6CD5\u672F\u66B4\u51FB\u4E0E\u7EAF\u706B\u7A7F\u7206\u53D1\uFF08\u53D6\u6D88\u539F\u5168\u7CFB\u901A\u7A7F\u7EA2\u5229\uFF09"
+      }
+    }
+  };
+  var ZEALOT_PENITENT_V2 = {
+    id: "zealot_penitent",
+    name: "\u8346\u68D8\u82E6\u4FEE\u8005",
+    shortName: "\u82E6\u4FEE",
+    loreSummary: "\u4EE5\u4E9A\u745E\u7279\u94C1\u5F8B\u6218\u543C\u4E0E\u6CB8\u8840\u53CC\u5203\u91CD\u5288\u7C89\u788E\u654C\u9635\u7684\u72C2\u6218\u82E6\u4FEE\u6B66\u8005",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u4E9A\u745E\u7279\u53CC\u5203\u65CB\u98CE\u6D41",
+        primaryAttribute: "str",
+        weaponRule: { enforced: true, allowedWeaponTags: ["sword", "axe", "mace", "polearm"], labelCn: "\u8FD1\u6218\u5200\u5251\u65A7\u9524" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.24, classMechSummary: "\u6218\u543C\u8840\u94E0\u4E0E\u6012\u6C14\u52A0\u901F" },
+        slots: {
+          ward: mkWardSkill("pen_battle_orders_cry", "\u4E9A\u745E\u7279\u6218\u6597\u4F53\u5236\u543C", "ias"),
+          core: mkCoreSkill("pen_ancestral_execute", "\u5148\u7956\u65AD\u5934\u5904\u51B3", "Strike", { phys: 0.7, magic: 0.3 }, "ias"),
+          aoe: {
+            id: "pen_whirlwind",
+            name: "\u4E9A\u745E\u7279\u65CB\u98CE\u65A9",
+            role: "aoe",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Area", "Warcry"],
+            speedDriver: "ias",
+            baseFrames: 10,
+            minFramesFloor: 5,
+            cooldownTicks: 0,
+            procCoeff: 0.22,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { phys: 1 },
+            weaponScaleAtLv1: 1.05,
+            weaponScalePerLvl: 0.038,
+            flatDamageCurve: { baseAtLv1: 42, perLvl1To20: 12, perLvl21To28: 9, perLvl29Plus: 5 },
+            summary: "\u9AD8\u9891\u7A7F\u68AD\u591A\u76EE\u6807\u7269\u7406\u65CB\u98CE\u987A\u5288"
+          },
+          single: {
+            id: "pen_frenzy_twin_slash",
+            name: "\u72C2\u4E71\u53CC\u5203\u8FDE\u65A9",
+            role: "single",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee"],
+            speedDriver: "ias",
+            baseFrames: 11,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.5,
+            aoeTargetCap: 1,
+            strikesPerAction: 2,
+            baseDamageWeights: { phys: 1 },
+            weaponScaleAtLv1: 0.92,
+            weaponScalePerLvl: 0.034,
+            flatDamageCurve: { baseAtLv1: 48, perLvl1To20: 13, perLvl21To28: 9, perLvl29Plus: 5 },
+            summary: "\u53CC\u5203\u6781\u901F\u8FDE\u65A9\u5355\u70B9\u538B\u5236"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u6CB8\u8840\u820D\u8EAB\u91CD\u5288\u6D41",
+        primaryAttribute: "str",
+        weaponRule: { enforced: true, allowedWeaponTags: ["sword", "axe", "mace", "polearm"], labelCn: "\u8FD1\u6218\u91CD\u6B66" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.28, classMechSummary: "\u6CB8\u8840\u71C3\u547D\u91CD\u51FB\u500D\u589E" },
+        slots: {
+          ward: mkWardSkill("pen_blood_oath_roar", "\u8840\u8A93\u7834\u7532\u6218\u543C", "ias"),
+          core: mkCoreSkill("pen_guillotine_cull", "\u65AD\u5934\u53F0\u8840\u796D\u5904\u51B3", "Strike", { magic: 0.6, phys: 0.4 }, "ias"),
+          aoe: {
+            id: "pen_seismic_blood_cleave",
+            name: "\u8840\u8A93\u9707\u5730\u88C2\u65A9",
+            role: "aoe",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Area", "Finisher"],
+            speedDriver: "ias",
+            baseFrames: 14,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.55,
+            aoeTargetCap: 4,
+            strikesPerAction: 1,
+            baseDamageWeights: { phys: 0.7, magic: 0.3 },
+            weaponScaleAtLv1: 1.35,
+            weaponScalePerLvl: 0.048,
+            flatDamageCurve: { baseAtLv1: 58, perLvl1To20: 16, perLvl21To28: 11, perLvl29Plus: 6 },
+            summary: "\u91CD\u6B66\u5668\u9707\u6CE2\u7269\u7406\u7EAF\u9B54\u6DF7\u4F24\u987A\u5288"
+          },
+          single: {
+            id: "pen_berserk_sunder_slam",
+            name: "\u820D\u8EAB\u65AD\u5934\u91CD\u5288",
+            role: "single",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Finisher"],
+            speedDriver: "ias",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 1,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            acceptsExtraFinisherStrikes: false,
+            baseDamageWeights: { phys: 0.65, magic: 0.35 },
+            weaponScaleAtLv1: 1.95,
+            weaponScalePerLvl: 0.068,
+            flatDamageCurve: { baseAtLv1: 88, perLvl1To20: 24, perLvl21To28: 17, perLvl29Plus: 9 },
+            summary: "\u6EE1\u89E6\u53D1\u7CFB\u6570\u91CD\u578B\u7834\u7269\u514D\u5355\u70B9\u5904\u51B3"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u94C1\u5F8B\u6218\u543C\u8F85",
+        infusionTag: "Bastion",
+        conversionElement: "phys",
+        passiveNodes: [
+          { id: "sec_pen_a_s0", slotIndex: 0, name: "\u94C1\u5F8B\u55DC\u6218\u653B\u901F", maxRank: 12, modifiers: [lin("ias_pct", 16), lin("life_leech_pct", 5), lin("inc_dmg_phys", 30)] },
+          { id: "sec_pen_a_s1", slotIndex: 1, name: "\u4E9A\u745E\u7279\u6218\u543C\u4F53\u9B44", maxRank: 12, modifiers: [lin("flat_life", 138), lin("enhanced_defense_pct", 60), lin("phys_dr_pct", 4)] },
+          { id: "sec_pen_a_s2", slotIndex: 2, name: "\u788E\u9885\u7834\u7532\u91CD\u9524", maxRank: 12, modifiers: [lin("cb_pct", 12), lin("pierce_phys", 7), lin("inc_dmg_phys", 2)] }
+        ],
+        crossSkill: {
+          id: "sec_pen_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u4E9A\u745E\u7279\u94C1\u58C1\u543C",
+          maxRank: 12,
+          elementWeights: { phys: 1 },
+          baseCooldownTicks: 76,
+          basePowerAtLv1: 230,
+          powerPerEffRank: 32,
+          slowFraction: 0.22,
+          heroHealMaxHpPct: 8,
+          mercHealMaxHpPct: 12,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_pen_a",
+          title: "\u3010\u4E9A\u745E\u7279\u5148\u7956\u6218\u65D7\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { phys: 1 },
+          tickPeriod: 25,
+          basePulsePower: 165,
+          targetCap: 3,
+          procCoeff: 0.2,
+          passiveBonusesAt18: [
+            { stat: "life_more_aura_pct", value: 12 },
+            { stat: "phys_dr_pct", value: 6 },
+            { stat: "enemy_dmg_weaken_pct", value: 10 }
+          ],
+          summary: "\u63D2\u7ACB\u5148\u7956\u6218\u65D7\uFF1A+12%\u6700\u5927\u751F\u547D\u4E58\u533A\u3001+6%\u7269\u514D\u5E76\u632B\u5FD7\u524A\u5F31\u5468\u56F4\u654C\u4EBA10%\u4F24\u5BB3",
+          budgetBp: 25
+        },
+        nicheSummary: "100%\u7EAF\u6218\u529B\u65E0\u76FE\u91CD\u88C5\u94C1\u58C1\u4E0E\u6218\u543C\u788E\u7532\uFF08\u5DF2\u5F7B\u5E95\u79FB\u9664MF\u7F6E\u6362\uFF09"
+      },
+      B: {
+        code: "B",
+        title: "\u6CB8\u8840\u5904\u51B3\u8F85",
+        infusionTag: "Slaughter",
+        conversionElement: "phys",
+        passiveNodes: [
+          { id: "sec_pen_b_s0", slotIndex: 0, name: "\u72C2\u8840\u53CC\u5203\u6781\u901F", maxRank: 12, modifiers: [lin("ias_pct", 20), lin("life_leech_pct", 5), lin("inc_dmg_phys", 18)] },
+          { id: "sec_pen_b_s1", slotIndex: 1, name: "\u6CB8\u8840\u4E0D\u5C48\u6218\u4F53", maxRank: 12, modifiers: [lin("flat_life", 108), lin("inc_melee_lowlife_pct", 57)] },
+          { id: "sec_pen_b_s2", slotIndex: 2, name: "\u65AD\u5934\u538B\u788E\u91CD\u521B", maxRank: 12, modifiers: [lin("cb_pct", 12), mileMod("finisher_extra_strikes", 10, 1)] }
+        ],
+        crossSkill: {
+          id: "sec_pen_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u7834\u80C6\u88C2\u7532\u6218\u543C",
+          maxRank: 12,
+          elementWeights: { phys: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 258,
+          powerPerEffRank: 36,
+          openWoundsTicks: 130,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_pen_b",
+          title: "\u3010\u4E9A\u745E\u7279\u72C2\u6218\u5148\u7956\u7075\u3011",
+          kind: "companion_entity",
+          elementWeights: { phys: 1 },
+          tickPeriod: 18,
+          basePulsePower: 225,
+          targetCap: 1,
+          procCoeff: 0.35,
+          passiveBonusesAt18: [{ stat: "cb_pct", value: 6 }],
+          summary: "\u53EC\u5524\u5148\u7956\u6218\u7075\u72EC\u7ACB\u91CD\u5288\u9996\u9886\u5E76\u989D\u5916\u63D0\u4F9B6%\u538B\u788E\u6253\u51FB",
+          budgetBp: 25
+        },
+        nicheSummary: "\u8FD1\u6218\u538B\u788E\u4E0E\u7EC8\u7ED3\u989D\u5916\u6BB5\u6570\u653B\u575A\u4E13\u7CBE\uFF08\u6536\u7F16\u539F\u989D\u5916\u8E22\u51FB\u79C1\u8D27\uFF09"
+      }
+    }
+  };
+  var HOLY_CRUSADER_V2 = {
+    id: "holy_crusader",
+    name: "\u5723\u5802\u88C1\u51B3\u5B98",
+    shortName: "\u5723\u5802",
+    loreSummary: "\u517C\u5177\u795D\u798F\u4E4B\u9524\u87BA\u65CB\u5723\u57DF\u4E0E\u795E\u5723\u4E4B\u76FE\u70ED\u8BDA\u76FE\u51FB\u7684\u6492\u5361\u5170\u59C6\u9A91\u58EB",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u87BA\u65CB\u795D\u9524\u5929\u7F5A\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["scepter", "sword", "mace", "flail"], labelCn: "\u6743\u6756/\u8FDE\u67B7\u901A\u7528" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.24, classMechSummary: "\u5949\u732E\u5723\u5730\u4E0E\u5723\u76FE\u53CD\u9707" },
+        slots: {
+          ward: mkWardSkill("pal_holy_shield_aura", "\u795E\u5723\u4E4B\u76FE\xB7\u4FE1\u5FF5\u5149\u73AF"),
+          core: mkCoreSkill("pal_consecration_ground", "\u5949\u732E\u5723\u5730\xB7\u5723\u5149\u6D8C\u6D41", "Field", { magic: 1 }),
+          aoe: {
+            id: "pal_blessed_hammer",
+            name: "\u795D\u798F\u4E4B\u9524\u87BA\u65CB\u9635",
+            role: "aoe",
+            archetypeTag: "Field",
+            tags: ["Spell", "Orbit", "Area", "Shield", "Aura"],
+            speedDriver: "fcr",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.45,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            isOrbitOrConstructThroughput: true,
+            baseOrbitCount: 5,
+            baseDamageWeights: { magic: 1 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 114, perLvl1To20: 25, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u4E2D\u573A\u516C\u8F6C\u795E\u5723\u7EAF\u9B54\u87BA\u65CB\u795D\u9524\u7FA4\uFF08\u53D7\u76CA\u4E8E\u901A\u7528\u73AF\u7ED5\u4E0A\u9650\u4E0E\u6784\u88C5\u6025\u901F\uFF09"
+          },
+          single: {
+            id: "pal_fist_of_heavens",
+            name: "\u5929\u5802\u4E4B\u62F3\xB7\u5723\u5149\u88C1\u51B3",
+            role: "single",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Aura"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.85,
+            aoeTargetCap: 2,
+            strikesPerAction: 1,
+            baseDamageWeights: { light: 0.5, magic: 0.5 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 185, perLvl1To20: 41, perLvl21To28: 29, perLvl29Plus: 16 },
+            summary: "\u795E\u5723\u5929\u96F7\u4E0E\u7EAF\u9B54\u5723\u5149\u5F39\u70B9\u6740"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u70ED\u8BDA\u795E\u5723\u76FE\u51FB\u6D41",
+        primaryAttribute: "str",
+        weaponRule: { enforced: true, allowedWeaponTags: ["scepter", "sword", "mace", "flail"], labelCn: "\u5355\u624B\u8FD1\u6218\u914D\u76FE" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.25, classMechSummary: "\u795E\u5723\u76FE\u51FB\u4E0ERATA\u8346\u68D8\u6298\u7B97" },
+        slots: {
+          ward: mkWardSkill("pal_sacred_bastion", "\u795E\u5723\u58C1\u5792\xB7\u72C2\u70ED\u7075\u6C14", "ias"),
+          core: mkCoreSkill("pal_sanctified_ground", "\u5723\u5149\u5BA1\u5224\u5949\u732E", "Field", { magic: 0.6, light: 0.4 }, "ias"),
+          aoe: {
+            id: "pal_zeal_slash",
+            name: "\u70ED\u8BDA\u5723\u7130\u4E94\u8FDE\u65A9",
+            role: "aoe",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Shield", "Aura"],
+            speedDriver: "ias",
+            baseFrames: 11,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.3,
+            aoeTargetCap: 4,
+            strikesPerAction: 2,
+            baseDamageWeights: { phys: 0.75, magic: 0.25 },
+            weaponScaleAtLv1: 0.85,
+            weaponScalePerLvl: 0.032,
+            flatDamageCurve: { baseAtLv1: 44, perLvl1To20: 12, perLvl21To28: 8, perLvl29Plus: 5 },
+            summary: "\u524D\u6392\u6781\u901F\u6247\u9762\u5723\u5149\u7269\u7406\u8FDE\u65A9"
+          },
+          single: {
+            id: "pal_holy_smite",
+            name: "\u795E\u5723\u76FE\u51FB\xB7\u5904\u51B3",
+            role: "single",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Shield", "Finisher", "Aura"],
+            speedDriver: "ias",
+            baseFrames: 13,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.95,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            acceptsExtraFinisherStrikes: false,
+            baseDamageWeights: { phys: 0.75, magic: 0.25 },
+            weaponScaleAtLv1: 1.75,
+            weaponScalePerLvl: 0.062,
+            flatDamageCurve: { baseAtLv1: 82, perLvl1To20: 22, perLvl21To28: 16, perLvl29Plus: 9 },
+            summary: "\u5FC5\u4E2D\u91CD\u76FE\u731B\u51FB\u9996\u9886\u5904\u51B3"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u5723\u76FE\u5E87\u62A4\u8F85",
+        infusionTag: "Bastion",
+        conversionElement: "magic",
+        passiveNodes: [
+          { id: "sec_pal_a_s0", slotIndex: 0, name: "\u6492\u5361\u5170\u59C6\u5723\u548F", maxRank: 12, modifiers: [lin("fcr_pct", 14), lin("inc_dmg_magic", 28), lin("inc_dmg_phys", 28)] },
+          { id: "sec_pal_a_s1", slotIndex: 1, name: "\u5723\u5802\u5927\u6297\u6027\u7075\u6C14", maxRank: 12, modifiers: [lin("all_res_pct", 24), stepMod("max_all_res_pct", 4, 1)] },
+          { id: "sec_pal_a_s2", slotIndex: 2, name: "\u795E\u5723\u58C1\u5792\u683C\u6321", maxRank: 12, modifiers: [lin("shield_block_post_pct", 19, "requires_shield"), lin("enhanced_defense_pct", 76)] }
+        ],
+        crossSkill: {
+          id: "sec_pal_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u795E\u5723\u5929\u7F5A\u5723\u5149",
+          maxRank: 12,
+          elementWeights: { magic: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 240,
+          powerPerEffRank: 33,
+          heroHealMaxHpPct: 9,
+          mercHealMaxHpPct: 14,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_pal_a",
+          title: "\u3010\u6492\u5361\u5170\u59C6\u5B88\u62A4\u795D\u9524\u73AF\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { magic: 1 },
+          tickPeriod: 20,
+          basePulsePower: 185,
+          targetCap: 2,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [
+            { stat: "shield_block_post_pct", value: 6 },
+            { stat: "phys_dr_pct", value: 5 }
+          ],
+          summary: "\u62A4\u8EAB\u5723\u9524\u73AF\u7ED5\u5E76\u8D4B\u4E88\u6301\u76FE+6%\u683C\u6321\u7387\u4E0E+5%\u7269\u7406\u51CF\u4F24",
+          budgetBp: 25
+        },
+        nicheSummary: "\u6301\u76FE\u6EE1\u683C\u6321\u4E0E85%+\u6700\u5927\u6297\u6027\u94C1\u58C1\u6CD5\u5766/\u8FD1\u6218\u5766"
+      },
+      B: {
+        code: "B",
+        title: "\u72C2\u70ED\u5BA1\u5224\u8F85",
+        infusionTag: "Cataclysm",
+        conversionElement: "light",
+        passiveNodes: [
+          { id: "sec_pal_b_s0", slotIndex: 0, name: "\u72C2\u70ED\u5723\u5251\u5F8B\u4EE4", maxRank: 12, modifiers: [lin("inc_dmg_phys", 30), lin("inc_dmg_light", 32), lin("ias_pct", 12)] },
+          { id: "sec_pal_b_s1", slotIndex: 1, name: "\u521A\u6BC5\u5723\u94E0\u5E87\u62A4", maxRank: 12, modifiers: [lin("all_res_pct", 18), lin("cb_pct", 8), lin("flat_life", 39)] },
+          { id: "sec_pal_b_s2", slotIndex: 2, name: "\u5BA1\u5224\u7834\u754C\u7075\u6C14", maxRank: 12, modifiers: [lin("pierce_light", 15), lin("crit_pct", 7)] }
+        ],
+        crossSkill: {
+          id: "sec_pal_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u795E\u5723\u5BA1\u5224\u96F7\u67AA",
+          maxRank: 12,
+          elementWeights: { light: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 262,
+          powerPerEffRank: 37,
+          lowerResTicks: 100,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_pal_b",
+          title: "\u3010\u6492\u5361\u5170\u59C6\u72C2\u70ED\u6218\u7EB9\u9635\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { light: 1 },
+          tickPeriod: 19,
+          basePulsePower: 205,
+          targetCap: 2,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [
+            { stat: "ias_pct", value: 10 },
+            { stat: "inc_dmg_all", value: 24 }
+          ],
+          summary: "\u5C55\u5F00\u5C0F\u578B\u72C2\u70ED\u6218\u7EB9\uFF1A\u5168\u961F+10%\u653B\u901F\u4E0E+24%\u5168\u57DF\u4F24\u5BB3",
+          budgetBp: 25
+        },
+        nicheSummary: "\u96F7\u7535/\u7269\u7406\u6DF7\u5408\u8FDB\u653B\u5149\u73AF\u8F85"
+      }
+    }
+  };
+  var SHADOW_ASSASSIN_V2 = {
+    id: "shadow_assassin",
+    name: "\u591C\u5E37\u523A\u5BA2",
+    shortName: "\u591C\u5E37",
+    loreSummary: "\u7CBE\u901A\u4E94\u5854\u96F7\u5149\u4EA1\u8005\u673A\u5173\u9635\u4E0E\u53CC\u722A\u4E09\u7403\u6B66\u5B66\u7EC8\u7ED3\u7684\u6697\u5F71\u5B97\u5E08",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u4E94\u5854\u96F7\u5149\u4EA1\u8005\u673A\u5173\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["claw", "dagger", "xbow"], labelCn: "\u62F3\u722A/\u624B\u5F29\u901A\u7528" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.24, classMechSummary: "\u4E94\u5EA7\u54E8\u536B\u9635\u5217\u9F50\u5C04\u4E0E\u4EA1\u8005\u5F15\u7206" },
+        slots: {
+          ward: mkWardSkill("asn_deploy_sentries", "\u5E03\u8BBE\u96F7\u5149\u4EA1\u8005\u54E8\u536B"),
+          core: mkCoreSkill("asn_fire_blast_overload", "\u706B\u7130\u7206\u9707\xB7\u5168\u5854\u8D85\u8F7D", "Command", { fire: 0.65, light: 0.35 }),
+          aoe: {
+            id: "asn_blade_fury_sentries",
+            name: "\u9B54\u5F71\u98DE\u9556\xB7\u4E94\u5854\u9F50\u5C04",
+            role: "aoe",
+            archetypeTag: "Command",
+            tags: ["Construct", "Projectile", "Area", "Corpse"],
+            speedDriver: "ias",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.25,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            isOrbitOrConstructThroughput: true,
+            baseOrbitCount: 5,
+            baseDamageWeights: { light: 0.65, fire: 0.35 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 108, perLvl1To20: 24, perLvl21To28: 17, perLvl29Plus: 10 },
+            summary: "\u4E94\u5854\u72EC\u7ACB\u96F7\u706B\u9F50\u5C04\u4E0E\u4EA1\u8005\u5C38\u7206\u9635\u5730\u706B\u529B"
+          },
+          single: {
+            id: "asn_charged_bolt_sentry",
+            name: "\u7535\u80FD\u5B88\u536B\xB7\u805A\u80FD\u7535\u9631",
+            role: "single",
+            archetypeTag: "Command",
+            tags: ["Construct", "Projectile"],
+            speedDriver: "ias",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.4,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            isOrbitOrConstructThroughput: true,
+            baseOrbitCount: 5,
+            baseDamageWeights: { light: 0.8, fire: 0.2 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 176, perLvl1To20: 39, perLvl21To28: 28, perLvl29Plus: 15 },
+            summary: "\u4E94\u5854\u805A\u7126\u9AD8\u538B\u7535\u5F27\u878D\u5316\u9996\u9886"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u51E4\u51F0\u53CC\u722A\u6B66\u5B66\u7EC8\u7ED3\u6D41",
+        primaryAttribute: "dex",
+        weaponRule: { enforced: true, allowedWeaponTags: ["claw"], labelCn: "\u4E13\u6B66\u523A\u5BA2\u62F3\u722A" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.26, classMechSummary: "\u4E09\u7403\u6B66\u5B66\u805A\u6C14\u4E0E\u9A6C\u8D5B\u514B\u4FDD\u7403" },
+        slots: {
+          ward: mkWardSkill("asn_shadow_fade_burst", "\u5F71\u6563\xB7\u901F\u5EA6\u7206\u53D1", "ias"),
+          core: mkCoreSkill("asn_mosaic_charge_detonate", "\u4E09\u7403\u805A\u6C14\xB7\u6DF7\u6C8C\u51E4\u9E23", "Strike", { fire: 0.5, light: 0.5 }, "ias"),
+          aoe: {
+            id: "asn_phoenix_strike_claws",
+            name: "\u51E4\u51F0\u708E\u96F7\u98CE\u66B4\u722A",
+            role: "aoe",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Area", "Finisher"],
+            speedDriver: "ias",
+            baseFrames: 12,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.35,
+            aoeTargetCap: 4,
+            strikesPerAction: 1,
+            baseDamageWeights: { phys: 0.4, fire: 0.3, light: 0.3 },
+            weaponScaleAtLv1: 1.22,
+            weaponScalePerLvl: 0.044,
+            flatDamageCurve: { baseAtLv1: 54, perLvl1To20: 15, perLvl21To28: 11, perLvl29Plus: 6 },
+            summary: "\u53CC\u722A\u708E\u96F7\u65B0\u661F\u6B66\u5B66\u987A\u5288"
+          },
+          single: {
+            id: "asn_dragon_talon_finisher",
+            name: "\u53CC\u9F99\u722A\xB7\u591A\u6BB5\u7EC8\u7ED3\u8E22",
+            role: "single",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Finisher"],
+            speedDriver: "ias",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.24,
+            aoeTargetCap: 1,
+            strikesPerAction: 4,
+            acceptsExtraFinisherStrikes: true,
+            baseDamageWeights: { phys: 0.55, fire: 0.25, light: 0.2 },
+            weaponScaleAtLv1: 0.46,
+            weaponScalePerLvl: 0.017,
+            flatDamageCurve: { baseAtLv1: 24, perLvl1To20: 7, perLvl21To28: 5, perLvl29Plus: 3 },
+            summary: "\u56DB\u8FDE\u6781\u901F\u7EC8\u7ED3\u8E22\uFF08\u53EF\u5403\u901A\u7528\u7EC8\u7ED3\u989D\u5916\u6BB5\u6570\uFF0C\u538B\u788E\u4E25\u683C\u63090.24/\u8E22\u5F52\u4E00\uFF09"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u673A\u62EC\u54E8\u536B\u8F85",
+        infusionTag: "Tempest",
+        conversionElement: "fire",
+        passiveNodes: [
+          { id: "sec_asn_a_s0", slotIndex: 0, name: "\u673A\u62EC\u8FC5\u6377\u6B8B\u5F71", maxRank: 12, modifiers: [lin("fcr_pct", 12), lin("ias_pct", 12), lin("frw_pct", 18)] },
+          { id: "sec_asn_a_s1", slotIndex: 1, name: "\u5F71\u6563\u6697\u5F71\u5E37\u5E55", maxRank: 12, modifiers: [lin("phys_dr_pct", 10), lin("fire_res_pct", 30)] },
+          { id: "sec_asn_a_s2", slotIndex: 2, name: "\u54E8\u536B\u7206\u9707\u5171\u9E23", maxRank: 12, modifiers: [lin("inc_minion_construct_pct", 46), lin("pierce_fire", 10)] }
+        ],
+        crossSkill: {
+          id: "sec_asn_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u6697\u5F71\u8BE1\u96F7\u8FDE\u7206",
+          maxRank: 12,
+          elementWeights: { fire: 0.7, light: 0.3 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 252,
+          powerPerEffRank: 35,
+          openWoundsTicks: 110,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_asn_a",
+          title: "\u3010\u53CC\u751F\u534F\u6218\u96F7\u5149\u54E8\u536B\u5854\u3011",
+          kind: "companion_entity",
+          elementWeights: { fire: 0.5, light: 0.5 },
+          tickPeriod: 18,
+          basePulsePower: 200,
+          targetCap: 3,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [{ stat: "inc_minion_construct_pct", value: 18 }],
+          summary: "\u540E\u53F0\u67B6\u8BBE\u53CC\u751F\u673A\u62EC\u54E8\u536B\u81EA\u52A8\u9F50\u5C04\u5E76\u63D0\u5347\u6784\u88C5\u7EDF\u5FA118%",
+          budgetBp: 25
+        },
+        nicheSummary: "\u673A\u5173\u7EDF\u5FA1\u4E0E\u9762\u677F\u660E\u724C\u5F71\u6563\u7269\u514D\uFF08\u5DF2\u79FB\u9664\u751F\u60010.65x\u9690\u5F62\u51CF\u4F24\uFF09"
+      },
+      B: {
+        code: "B",
+        title: "\u6B66\u5B66\u6BD2\u5203\u8F85",
+        infusionTag: "Slaughter",
+        conversionElement: "poison",
+        passiveNodes: [
+          { id: "sec_asn_b_s0", slotIndex: 0, name: "\u901F\u5EA6\u7206\u53D1\u75BE\u88AD", maxRank: 12, modifiers: [lin("ias_pct", 20), lin("frw_pct", 20), lin("inc_dmg_poison", 9)] },
+          { id: "sec_asn_b_s1", slotIndex: 1, name: "\u5F71\u6563\u865A\u5316\u62A4\u4F53", maxRank: 12, modifiers: [lin("phys_dr_pct", 10), lin("poison_res_pct", 32)] },
+          { id: "sec_asn_b_s2", slotIndex: 2, name: "\u81F4\u547D\u6BD2\u7259\u80CC\u523A", maxRank: 12, modifiers: [lin("crit_pct", 12), lin("pierce_poison", 7), lin("open_wounds_pct", 10)] }
+        ],
+        crossSkill: {
+          id: "sec_asn_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u5F71\u5206\u8EAB\u6BD2\u9F99\u7834",
+          maxRank: 12,
+          elementWeights: { poison: 0.65, phys: 0.35 },
+          baseCooldownTicks: 72,
+          basePowerAtLv1: 260,
+          powerPerEffRank: 36,
+          openWoundsTicks: 130,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_asn_b",
+          title: "\u3010\u591C\u5E37\u6697\u5F71\u5927\u5E08\u5E7B\u8C61\u3011",
+          kind: "companion_entity",
+          elementWeights: { poison: 0.6, phys: 0.4 },
+          tickPeriod: 18,
+          basePulsePower: 225,
+          targetCap: 1,
+          procCoeff: 0.3,
+          passiveBonusesAt18: [{ stat: "crit_pct", value: 8 }],
+          summary: "\u53EC\u5524\u6697\u5F71\u5927\u5E08\u6BD2\u5203\u534F\u6218\u5E76\u8D4B\u4E88\u672C\u4F53+8%\u81F4\u547D\u66B4\u51FB\u7387",
+          budgetBp: 25
+        },
+        nicheSummary: "\u7ECF\u5178\u6BD2\u7259(Venom)\u6B66\u5B66\u523A\u6740\u8F85\uFF0C\u8865\u9F50\u8FD1\u6218\u8F6C\u5267\u6BD2\u62FC\u56FE"
+      }
+    }
+  };
+  var VALKYRIE_RANGER_V2 = {
+    id: "valkyrie_ranger",
+    name: "\u6714\u98CE\u6E38\u4FA0",
+    shortName: "\u6714\u98CE",
+    loreSummary: "\u96C6\u6EE1\u7A7F\u7269\u7406\u6392\u7BAD\u3001\u88C2\u53D8\u6CF0\u5766\u96F7\u6807\u4E0E\u91D1\u7FFC\u5973\u6B66\u795E\u4E8E\u4E00\u8EAB\u7684\u8FDC\u7A0B\u730E\u795E",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u6EE1\u7A7F\u7269\u7406\u6392\u7BAD\u6D41",
+        primaryAttribute: "dex",
+        weaponRule: { enforced: true, allowedWeaponTags: ["bow", "xbow"], labelCn: "\u4E13\u6B66\u5F13\u5F29" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.25, classMechSummary: "100%\u6EE1\u7A7F\u6392\u7BAD\u4E0E\u72E9\u730E\u6B7B\u7A74\u5370\u8BB0" },
+        slots: {
+          ward: mkWardSkill("rng_inner_sight_decoy", "\u5185\u89C6\u72E9\u730E\u5370\u8BB0\xB7\u8BF1\u9975", "ias"),
+          core: mkCoreSkill("rng_frostfire_arrow_rain", "\u9AD8\u7A7A\u971C\u706B\u7BAD\u96E8\u5F39\u5E55", "Barrage", { cold: 0.5, fire: 0.5 }, "ias"),
+          aoe: {
+            id: "rng_multishot_volley",
+            name: "\u591A\u91CD\u7BAD\u6247\u9762\u9F50\u5C04",
+            role: "aoe",
+            archetypeTag: "Barrage",
+            tags: ["Attack", "Projectile", "Area", "Mobility"],
+            speedDriver: "ias",
+            baseFrames: 11,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.25,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { phys: 1 },
+            weaponScaleAtLv1: 1.08,
+            weaponScalePerLvl: 0.039,
+            flatDamageCurve: { baseAtLv1: 46, perLvl1To20: 13, perLvl21To28: 9, perLvl29Plus: 5 },
+            summary: "\u6247\u9762\u6EE1\u7A7F\u7269\u7406\u6392\u7BAD\u9AD8\u901F\u6E05\u5C4F"
+          },
+          single: {
+            id: "rng_guided_strafe_arrow",
+            name: "\u5BFC\u5F15\u7A7F\u5FC3\u7BAD\xB7\u70AE\u8F70",
+            role: "single",
+            archetypeTag: "Barrage",
+            tags: ["Attack", "Projectile", "Mobility"],
+            speedDriver: "ias",
+            baseFrames: 11,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.75,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            baseDamageWeights: { phys: 1 },
+            weaponScaleAtLv1: 1.72,
+            weaponScalePerLvl: 0.06,
+            flatDamageCurve: { baseAtLv1: 78, perLvl1To20: 21, perLvl21To28: 15, perLvl29Plus: 8 },
+            summary: "\u5FC5\u4E2D\u6298\u8FD4\u7A7F\u5FC3\u91CD\u7BAD\u72D9\u6740\u9996\u9886"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u6CF0\u5766\u88C2\u53D8\u96F7\u6807\u6D41",
+        primaryAttribute: "dex",
+        weaponRule: { enforced: true, allowedWeaponTags: ["javelin", "spear", "bow"], labelCn: "\u6807\u67AA/\u957F\u77DB/\u730E\u5F13" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.26, classMechSummary: "\u611F\u7535\u88C2\u53D8\u7535\u7F51\u4E0E\u56DB\u91CD\u96F7\u77DB" },
+        slots: {
+          ward: mkWardSkill("rng_thunder_mark_decoy", "\u5185\u89C6\u96F7\u9706\u5370\u8BB0\xB7\u8BF1\u9975", "ias"),
+          core: mkCoreSkill("rng_storm_grid_strike", "\u96F7\u4E91\u5929\u7F5A\u7535\u7F51", "Barrage", { light: 1 }, "ias"),
+          aoe: {
+            id: "rng_lightning_fury",
+            name: "\u95EA\u7535\u4E4B\u6012\xB7\u88C2\u53D8\u96F7\u6807",
+            role: "aoe",
+            archetypeTag: "Barrage",
+            tags: ["Attack", "Spell", "Projectile", "Chaining"],
+            speedDriver: "ias",
+            baseFrames: 12,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.24,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { light: 0.75, phys: 0.25 },
+            weaponScaleAtLv1: 0.55,
+            weaponScalePerLvl: 0.02,
+            flatDamageCurve: { baseAtLv1: 86, perLvl1To20: 20, perLvl21To28: 14, perLvl29Plus: 8 },
+            summary: "\u547D\u4E2D\u51E0\u4F55\u88C2\u53D8\u95EA\u7535\u94FE\u6807\u67AA\u6E05\u7FA4"
+          },
+          single: {
+            id: "rng_charged_strike_bolts",
+            name: "\u5145\u80FD\u4E00\u51FB\xB7\u56DB\u91CD\u96F7\u77DB",
+            role: "single",
+            archetypeTag: "Barrage",
+            tags: ["Attack", "Spell", "Projectile"],
+            speedDriver: "ias",
+            baseFrames: 13,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.32,
+            aoeTargetCap: 1,
+            strikesPerAction: 4,
+            baseDamageWeights: { light: 1 },
+            weaponScaleAtLv1: 0.22,
+            weaponScalePerLvl: 8e-3,
+            flatDamageCurve: { baseAtLv1: 38, perLvl1To20: 9, perLvl21To28: 6.5, perLvl29Plus: 3.8 },
+            summary: "\u8FD1\u8EAB\u8D34\u8138\u56DB\u9053\u5145\u80FD\u96F7\u7535\u79D2\u6740\u5927\u578B\u9996\u9886"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u7A7F\u4E91\u5973\u6B66\u795E\u8F85",
+        infusionTag: "Slaughter",
+        conversionElement: "phys",
+        passiveNodes: [
+          { id: "sec_rng_a_s0", slotIndex: 0, name: "\u75BE\u98CE\u7A7F\u4E91\u7BAD\u672F", maxRank: 12, modifiers: [lin("ias_pct", 16), lin("projectile_pierce_pct", 24)] },
+          { id: "sec_rng_a_s1", slotIndex: 1, name: "\u65E0\u786C\u76F4\u4FA7\u95EA\u6B8B\u5F71", maxRank: 12, modifiers: [lin("dodge_pct", 15), lin("frw_pct", 18)] },
+          { id: "sec_rng_a_s2", slotIndex: 2, name: "\u81F4\u547D\u9E70\u773C\u9501\u5B9A", maxRank: 12, modifiers: [lin("crit_pct", 12), lin("pierce_phys", 8)] }
+        ],
+        crossSkill: {
+          id: "sec_rng_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u5973\u6B66\u795E\u7A7F\u4E91\u9F50\u5C04",
+          maxRank: 12,
+          elementWeights: { phys: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 252,
+          powerPerEffRank: 35,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_rng_a",
+          title: "\u3010\u5347\u534E\u91D1\u7FFC\u5973\u6B66\u795E\u5148\u950B\u3011",
+          kind: "companion_entity",
+          elementWeights: { phys: 1 },
+          tickPeriod: 16,
+          basePulsePower: 225,
+          targetCap: 1,
+          procCoeff: 0.3,
+          passiveBonusesAt18: [{ stat: "dodge_pct", value: 4 }],
+          summary: "18\u70B9\u6B63\u5F0F\u89E3\u9501\u91D1\u7532\u5973\u6B66\u795E\u9A7B\u573A\u7A7F\u523A\u5E76\u8865\u8DB34%\u4FA7\u95EA\uFF080\u70B9\u7EDD\u4E0D\u767D\u9001\uFF09",
+          budgetBp: 25
+        },
+        nicheSummary: "\u8FDC\u7A0B\u7A7F\u523A\u4E0E\u6309\u70B9\u7EBF\u6027\u89E3\u9501\u4FA7\u95EA\uFF08\u6839\u96640\u70B9\u5973\u6B66\u795E/18%\u95EA\u907F\u767D\u5AD6\uFF09"
+      },
+      B: {
+        code: "B",
+        title: "\u6CF0\u5766\u96F7\u6807\u8F85",
+        infusionTag: "Tempest",
+        conversionElement: "light",
+        passiveNodes: [
+          { id: "sec_rng_b_s0", slotIndex: 0, name: "\u96F7\u9706\u6295\u63B7\u5F8B\u52A8", maxRank: 12, modifiers: [lin("ias_pct", 12), lin("fcr_pct", 8), lin("projectile_pierce_pct", 18)] },
+          { id: "sec_rng_b_s1", slotIndex: 1, name: "\u75BE\u7535\u4FA7\u95EA\u6B8B\u5F71", maxRank: 12, modifiers: [lin("dodge_pct", 15), lin("light_res_pct", 23)] },
+          { id: "sec_rng_b_s2", slotIndex: 2, name: "\u5185\u89C6\u7834\u6297\u96F7\u773C", maxRank: 12, modifiers: [lin("pierce_light", 15), lin("crit_pct", 7)] }
+        ],
+        crossSkill: {
+          id: "sec_rng_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u88C2\u53D8\u96F7\u9706\u6807\u67AA",
+          maxRank: 12,
+          elementWeights: { light: 1 },
+          baseCooldownTicks: 72,
+          basePowerAtLv1: 248,
+          powerPerEffRank: 34,
+          lowerResTicks: 90,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_rng_b",
+          title: "\u3010\u98CE\u66B4\u5185\u89C6\u730E\u9E70\u9635\u3011",
+          kind: "companion_entity",
+          elementWeights: { light: 1 },
+          tickPeriod: 20,
+          basePulsePower: 205,
+          targetCap: 3,
+          procCoeff: 0.25,
+          passiveBonusesAt18: [{ stat: "pierce_light", value: 5 }],
+          summary: "\u98CE\u66B4\u96F7\u9E70\u76D8\u65CB\u9F50\u5C04\u5E76\u6807\u8BB0\u6B7B\u7A74\u989D\u5916\u5265\u79BB5%\u7535\u6297",
+          budgetBp: 25
+        },
+        nicheSummary: "\u6295\u5C04/\u6CD5\u7CFB\u53CC\u901F\u96F7\u7535\u7834\u6297\u4E13\u7CBE"
+      }
+    }
+  };
+  var PRIMAL_DRUID_V2 = {
+    id: "primal_druid",
+    name: "\u8352\u91CE\u53E4\u796D\u53F8",
+    shortName: "\u8352\u91CE",
+    loreSummary: "\u7EDF\u5FA1\u6A61\u6728\u6781\u5730\u98CE\u706B\u4E0E\u592A\u53E4\u72FC\u718A\u517D\u7FA4\u6495\u88C2\u7684\u5FB7\u9C81\u4F0A\u53E4\u796D\u53F8",
+    doctrines: {
+      A: {
+        code: "A",
+        name: "\u6781\u5730\u98CE\u706B\u56FE\u817E\u6D41",
+        primaryAttribute: "ene",
+        weaponRule: { enforced: false, allowedWeaponTags: ["staff", "club", "mace", "wand"], labelCn: "\u81EA\u7136\u6CD5\u6756/\u6728\u69CC" },
+        synergy: { ...STD_CASTER_SYNERGY, steadyClassMechMore: 1.24, classMechSummary: "\u98D3\u98CE\u62A4\u7532\u4E0E\u6A61\u6728\u751F\u673A\u5171\u632F" },
+        slots: {
+          ward: mkWardSkill("dru_cyclone_oak_armor", "\u6781\u5730\u98D3\u98CE\u7532\xB7\u6A61\u6728\u76FE"),
+          core: mkCoreSkill("dru_stampede_pack_call", "\u4E07\u517D\u5954\u88AD\u7EDF\u5E05\u4EE4", "Command", { phys: 1 }),
+          aoe: {
+            id: "dru_arctic_tornado_swarm",
+            name: "\u6781\u5730\u9F99\u5377\u98CE\u7FA4",
+            role: "aoe",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Minion"],
+            speedDriver: "fcr",
+            baseFrames: 14,
+            minFramesFloor: 7,
+            cooldownTicks: 0,
+            procCoeff: 0.35,
+            aoeTargetCap: 5,
+            strikesPerAction: 1,
+            baseDamageWeights: { cold: 0.7, phys: 0.3 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 113, perLvl1To20: 25, perLvl21To28: 18, perLvl29Plus: 10 },
+            summary: "\u6781\u5730\u5BD2\u98CE\u4E0E\u7269\u7406\u98CE\u538B\u6301\u7EED\u5E2D\u5377\u654C\u7FA4"
+          },
+          single: {
+            id: "dru_volcano_armageddon",
+            name: "\u6BC1\u5929\u706D\u5730\xB7\u706B\u5C71\u88C2",
+            role: "single",
+            archetypeTag: "Field",
+            tags: ["Spell", "Area", "Minion"],
+            speedDriver: "fcr",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 0.7,
+            aoeTargetCap: 2,
+            strikesPerAction: 1,
+            baseDamageWeights: { fire: 0.6, phys: 0.4 },
+            weaponScaleAtLv1: 0,
+            weaponScalePerLvl: 0,
+            flatDamageCurve: { baseAtLv1: 186, perLvl1To20: 41, perLvl21To28: 29, perLvl29Plus: 16 },
+            summary: "\u8DB3\u5E95\u55B7\u53D1\u7194\u5CA9\u706B\u67F1\u91CD\u521B\u5927\u578B\u9B54\u795E"
+          }
+        }
+      },
+      B: {
+        code: "B",
+        name: "\u592A\u53E4\u72FC\u718A\u72C2\u6012\u6D41",
+        primaryAttribute: "str",
+        weaponRule: { enforced: true, allowedWeaponTags: ["polearm", "mace", "axe", "staff"], labelCn: "\u91CE\u6027\u53CC\u624B/\u91CD\u5175" },
+        synergy: { ...STD_MARTIAL_SYNERGY, steadyClassMechMore: 1.26, classMechSummary: "\u91CE\u6027\u55DC\u8840\u72C2\u6012\u4E0E\u72FC\u718A\u5408\u51FB" },
+        slots: {
+          ward: mkWardSkill("dru_feral_werebear_hide", "\u91CE\u6027\u72C2\u66B4\xB7\u72FC\u718A\u6218\u8EAF", "ias"),
+          core: mkCoreSkill("dru_alpha_pack_pounce", "\u517D\u7FA4\u9F50\u6251\u5927\u6D41\u8840", "Command", { phys: 1 }, "ias"),
+          aoe: {
+            id: "dru_fury_werewolf_cleave",
+            name: "\u72C2\u6012\u72FC\u795E\xB7\u8FDE\u73AF\u6495\u88C2",
+            role: "aoe",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Area", "Minion", "Finisher"],
+            speedDriver: "ias",
+            baseFrames: 12,
+            minFramesFloor: 6,
+            cooldownTicks: 0,
+            procCoeff: 0.32,
+            aoeTargetCap: 4,
+            strikesPerAction: 2,
+            baseDamageWeights: { phys: 0.8, cold: 0.2 },
+            weaponScaleAtLv1: 0.86,
+            weaponScalePerLvl: 0.032,
+            flatDamageCurve: { baseAtLv1: 44, perLvl1To20: 12, perLvl21To28: 9, perLvl29Plus: 5 },
+            summary: "\u5BD2\u971C\u5229\u722A\u6781\u901F\u987A\u5288\u654C\u7FA4"
+          },
+          single: {
+            id: "dru_maul_werebear_slam",
+            name: "\u592A\u53E4\u718A\u795E\xB7\u9707\u6CE2\u788E\u9885",
+            role: "single",
+            archetypeTag: "Strike",
+            tags: ["Attack", "Melee", "Minion", "Finisher"],
+            speedDriver: "ias",
+            baseFrames: 15,
+            minFramesFloor: 8,
+            cooldownTicks: 0,
+            procCoeff: 1,
+            aoeTargetCap: 1,
+            strikesPerAction: 1,
+            baseDamageWeights: { phys: 1 },
+            weaponScaleAtLv1: 1.92,
+            weaponScalePerLvl: 0.066,
+            flatDamageCurve: { baseAtLv1: 86, perLvl1To20: 23, perLvl21To28: 16, perLvl29Plus: 9 },
+            summary: "\u5DE8\u718A\u62CD\u51FB\u6EE1\u89E6\u53D1\u538B\u788E\u91CD\u521B\u9996\u9886"
+          }
+        }
+      }
+    },
+    secDoctrines: {
+      A: {
+        code: "A",
+        title: "\u6A61\u6728\u98D3\u98CE\u8F85",
+        infusionTag: "Bastion",
+        conversionElement: "cold",
+        passiveNodes: [
+          { id: "sec_dru_a_s0", slotIndex: 0, name: "\u81EA\u7136\u98CE\u706B\u8C10\u632F", maxRank: 12, modifiers: [lin("fcr_pct", 14), lin("inc_minion_construct_pct", 28), lin("inc_dmg_cold", 24)] },
+          { id: "sec_dru_a_s1", slotIndex: 1, name: "\u6A61\u6728\u667A\u8005\u7075\u4F53", maxRank: 12, modifiers: [lin("life_more_aura_pct", 12), lin("flat_life", 100)] },
+          { id: "sec_dru_a_s2", slotIndex: 2, name: "\u6781\u5730\u5BD2\u98CE\u62A4\u7532", maxRank: 12, modifiers: [lin("cold_res_pct", 21), lin("fire_res_pct", 21), lin("phys_dr_pct", 8)] }
+        ],
+        crossSkill: {
+          id: "sec_dru_a_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u6781\u5730\u51B0\u98CE\u66B4",
+          maxRank: 12,
+          elementWeights: { cold: 1 },
+          baseCooldownTicks: 74,
+          basePowerAtLv1: 242,
+          powerPerEffRank: 33,
+          slowFraction: 0.25,
+          heroHealMaxHpPct: 8,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_dru_a",
+          title: "\u3010\u5F3A\u5316\u6A61\u6728 + \u6781\u5730\u98D3\u98CE\u73AF\u3011",
+          kind: "battlefield_aura",
+          elementWeights: { cold: 1 },
+          tickPeriod: 22,
+          basePulsePower: 180,
+          targetCap: 3,
+          procCoeff: 0.2,
+          passiveBonusesAt18: [{ stat: "life_more_aura_pct", value: 6 }],
+          summary: "\u6A61\u6728\u667A\u8005\u603B\u8840\u91CF\u5149\u73AF\u518D+6%(\u6EE1\u8FBE18%)\u5E76\u5C55\u5F00\u8FD1\u8EAB\u5BD2\u98CE\u73AF",
+          budgetBp: 25
+        },
+        nicheSummary: "\u9AD8\u8840\u6C60\u5143\u7D20\u51CF\u4F24\u6CD5\u5766\u8F85\uFF08\u539F0\u70B915%\u6A61\u6728\u5F7B\u5E95\u6309\u70B9\u8BA1\u4EF7\uFF09"
+      },
+      B: {
+        code: "B",
+        title: "\u8352\u91CE\u72FC\u7FA4\u8F85",
+        infusionTag: "Slaughter",
+        conversionElement: "phys",
+        passiveNodes: [
+          { id: "sec_dru_b_s0", slotIndex: 0, name: "\u72FC\u737E\u4E07\u517D\u7EDF\u5FA1", maxRank: 12, modifiers: [lin("inc_minion_construct_pct", 54), lin("ias_pct", 12)] },
+          { id: "sec_dru_b_s1", slotIndex: 1, name: "\u7075\u72FC\u62A4\u4E3B\u8840\u5951", maxRank: 12, modifiers: [lin("pack_intercept_pct", 15), lin("flat_life", 78)] },
+          { id: "sec_dru_b_s2", slotIndex: 2, name: "\u72C2\u91CE\u788E\u9AA8\u5229\u722A", maxRank: 12, modifiers: [lin("cb_pct", 11), lin("pierce_phys", 8)] }
+        ],
+        crossSkill: {
+          id: "sec_dru_b_s3",
+          name: "\u2605\u8DE8\u754C\u6280\uFF1A\u8352\u91CE\u72C2\u72FC\u6251\u88AD",
+          maxRank: 12,
+          elementWeights: { phys: 1 },
+          baseCooldownTicks: 72,
+          basePowerAtLv1: 256,
+          powerPerEffRank: 35,
+          openWoundsTicks: 120,
+          heroHealMaxHpPct: 7,
+          baselineBpAt3Pts: 12
+        },
+        manifestation: {
+          id: "man_dru_b",
+          title: "\u3010\u53CC\u751F\u8352\u91CE\u72C2\u72FC\u730E\u7FA4\u3011",
+          kind: "companion_entity",
+          elementWeights: { phys: 1 },
+          tickPeriod: 15,
+          basePulsePower: 220,
+          targetCap: 2,
+          procCoeff: 0.3,
+          passiveBonusesAt18: [{ stat: "pack_intercept_pct", value: 5 }],
+          summary: "18\u70B9\u6B63\u5F0F\u89E3\u9501\u53CC\u751F\u72C2\u72FC\u9A7B\u573A\u6251\u6740\u5E76\u5C06\u7075\u72FC\u62A4\u4E3B\u5206\u644A\u63D0\u53475%\uFF080\u70B9\u7EDD\u4E0D\u767D\u9001\uFF09",
+          budgetBp: 25
+        },
+        nicheSummary: "\u53EC\u5524/\u8FD1\u6218\u62A4\u4E3B\u8840\u5766\u653B\u575A\uFF08\u6839\u96640\u70B9\u517D\u7FA4\u4E0E18%\u62A4\u4E3B\u767D\u5AD6\uFF09"
+      }
+    }
+  };
+  var CORE_EIGHT_MASTERY_PLUGINS_V2 = [
+    STORM_SORCERY_V2,
+    NECROTIC_ARTIFICE_V2,
+    HORADRIC_ARCANIST_V2,
+    ZEALOT_PENITENT_V2,
+    HOLY_CRUSADER_V2,
+    SHADOW_ASSASSIN_V2,
+    VALKYRIE_RANGER_V2,
+    PRIMAL_DRUID_V2
+  ];
+  function registerCoreEightMasteriesV2() {
+    for (const plugin of CORE_EIGHT_MASTERY_PLUGINS_V2) {
+      registerMasteryPluginV2(plugin);
+    }
+  }
+  registerCoreEightMasteriesV2();
 
   // src/render-stage/assets/spriteAtlasMeta.json
   var spriteAtlasMeta_default = {

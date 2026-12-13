@@ -2,6 +2,29 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v97 — Core-Sim v2 插件化专精底座、100BP 静态预算造币审计器、四桶六系转系防火墙、4×4 标签基石矩阵与第 5 主动槽 oskill 引擎 (2026-12-13)
+
+### 1. `[架构重构·阶段一]` 零历史包袱 Core-Sim v2 领域模型与动态可扩展专精插件注册中心
+- **多路线开放拓扑 + 键值化存档契约 + 单一数据事实源**（`src/core-sim/v2/types.ts` / `src/core-sim/v2/masteryRegistry.ts` / `src/core-sim/v2/plugins/eightMasteriesV2.ts`）：
+  - 彻底摆脱早期单职业原型遗留的固定 4 伪槽别名（`curse_lr / static_field / chain_light / light_bolt`）、位置数组 `priSkills[6] / secSkills[4]` 与单桶 `enemy_light_res_pierce` 命名债务；建立支持任意数量流派路线（`doctrines: Record<DoctrineIdV2, PrimaryDoctrineSpecV2>`，原生支持未来零侵入扩充 `C` 路线及第 9+ 新专精插件）的 `MasteryPluginV2` 注册表与 `CharBuildV2` 存档迁移器（`migrateLegacySlotToCharBuildV2`）。
+  - 首批 8 专精（16 主路线 + 16 副修倾向）全量插件化落地：将原先硬编码在战斗循环中的主×副成对特权统一收编为标准化能力词缀（`orbit_capacity_bonus`、`construct_tick_haste_pct`、`finisher_extra_strikes`、`corpse_blast_amp_pct`），由同一份 `NodeStatModifierV2` 同时驱动面板属性聚合、UI 实时文案渲染（`formatSecondaryNodeLiveTextV2`）与静态预算审计。
+
+### 2. `[平衡基础设施]` 100 BP 统一属性汇率造币厂与 0/6/18 零白嫖静态预算审计器
+- **严格锁定 0 点零战力、消除 1 点陡峭跳变、取消苦修 A 寻宝置换**（`src/core-sim/v2/budgetAuditor.ts`）：
+  - 建立 `V2_STAT_MINT_TABLE` 统一属性单价表与 `auditAllMasteryBudgetsV2()`：强制校验全部 16 个副修倾向在 `0` 点投入时严格为 `0.0 BP`（零免费女武神/兽群、零免费 18% 侧闪/护主、零免费 15% 橡木血量），第 1 点最大收益 `≤ 2.85 BP`，全部 48 个常驻被动节点满 12 级均对齐 `24.5 ± 0.35 BP`，满 24 点总预算（21 点被动 `~43 BP` + 3 点跨界技 `12 BP` + 6 点基石 `20 BP` + 18 点显化 `25 BP`）严格落在 `100 ± 3 BP`。
+  - 取消荆棘苦修者副修 A（铁律战吼）的 `MF` 经济预算分流（全 16 副修 `economicBpTotal === 0`），全额回归物理穿抗（`-7%`）、压碎（`+12%`）、硬减伤与先祖战旗挫志减伤。
+
+### 3. `[核心数学]` 四桶乘区防火墙、6 点解锁 `25%→30%` 原生转系与六系独立穿抗矩阵
+- **根除异系无代价超模与副修多层叠乘爆炸**（`src/core-sim/v2/damageEngine.ts` / `src/core-sim/v2/keystoneMatrix.ts`）：
+  - 取消人工异系双速/减伤/谐振补贴，改为 6 点基石觉醒开启主攻 `25.0% → 30.0%` 原生副系元素转系（6 系转系分布 `4物 / 3电 / 3魔 / 2冰 / 2火 / 2毒`），配合 6 系独立个人穿抗（`pierce_phys/fire/cold/light/magic/poison` + 稀有三元素 `pierce_all_elem`，负抗下限收敛至 `-75%` 即 `1.75x`）与按最终元素权重加权结算（100% 杜绝转系双吃）。
+  - 锁死唯一副修深度乘区槽 $M_{\text{subMastery}}(p) \in [1.00\text{x}, 1.30\text{x}]$，将 `keystone_synergy_pct` 隔离为专供「6 点 `4×4 = 16` 跨标签基石触发 + 第 4 槽跨界技 + 18 点显化实体」的协同乘区；压碎打击（CB）引入 `skill.procCoeff` 与单次 `6.0x` 非暴直伤上限双重保护。
+
+### 4. `[玩法扩展与巡检]` 第 5 主动槽（`oskill`）跨职技能引擎与三档配装×四靶场 224 组合平衡巡检矩阵
+- **首批 7 大 `oskill` 一等公民化与副手切手防火墙**（`src/core-sim/v2/oskillEngine.ts`）：
+  - 基于现有装备库落地《战争召唤》战斗体制、《谜团》相位传送、《娜吉秘杖》聚气传送、《净罪圣印》地面法阵、《混沌》魔影旋风、《百兽盟约/古树魂匣》古树巨熊与《塔格奥化身》冥河陨石；严格执行暗黑正统同职 `+3` 软顶与副手 `4帧` 切手白嫖防火墙（驻场召唤/圣印/主动输出类禁止挂副手生效）。
+- **新增无头平衡矩阵巡检器与全套确定性回归测试**（`scripts/audit_v2_balance_matrix.mjs` / `scripts/test_headless_core_sim.mjs`）：
+  - 在开荒（Lv.32）、中期（Lv.72）、毕业（Lv.90）三档标准配装 × 四大靶场下自动巡检全部 224 组合：毕业单体极比从旧版 `2.07x` 收敛至 `1.41x`、五目标极比从 `3.08x` 收敛至 `1.63x`，纯单系主攻路线在 0 抗首领上 `6/6` 由同系夺冠，异系对 `110%` 百抗单免精英 `70/70` 无破免板稳定破壁；同时实测动态注入第 9 专精（斯科沃斯炼金师）与死灵 `C` 路线零改内核即插即用。
+
 ## v96 — 圣堂/刺客空手辅助回归测试拆解奉献圣地与徒手攻击伤害源、消除同帧叠加假红波动 (2026-12-13)
 
 ### 1. `[P2]` 移除整帧总伤害固定阈值断言，改为按奉献圣地跳伤与徒手拳击逐源精确核验

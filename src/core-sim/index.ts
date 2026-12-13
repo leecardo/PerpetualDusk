@@ -17,3 +17,4 @@ export * from './combat/combatTickEngine';
 export * from './combat/chronicleKernel';
 export * from './combat/offlineMonteCarlo';
 export * from './combat/invariantAuditor';
+export * from './v2';
