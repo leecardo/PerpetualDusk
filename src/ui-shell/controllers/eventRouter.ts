@@ -1060,12 +1060,22 @@ export function bindAllEvents() {
     }
   });
 
-  // Gambit 与星盘交互（P0-2：每次变更立即持久化写入角色槽）
+  const persistActiveSlotGambits = () => {
+    if (typeof ChronicleRuntime !== 'undefined') {
+      const slNow = ChronicleRuntime.getActiveSlot?.();
+      if (slNow && !slNow.isStandbyPreview) {
+        slNow._v90GambitMigrated = true;
+        slNow.gambits = (Game.gambits || []).map((g: any) => ({ ...g, lastTick: -99 }));
+      }
+      if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+    }
+  };
+  // Gambit 与星盘交互（P0-2：每次变更立即持久化写入角色槽并打上已迁移标记）
   document.getElementById('gambitRulesList').addEventListener('change', e => {
     if ((e.target as HTMLElement).classList.contains('gambit-chk')) {
       const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-toggle'));
       Game.gambits[idx].enabled = (e.target as HTMLInputElement).checked;
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+      persistActiveSlotGambits();
       renderGambitAndAtlasView();
     } else if ((e.target as HTMLElement).classList.contains('gambit-th-input')) {
       const idx = Number((e.target as HTMLElement).getAttribute('data-gambit-th'));
@@ -1077,7 +1087,7 @@ export function bindAllEvents() {
             ? Math.max(thMeta.min, Math.min(thMeta.max, Math.round(parsed)))
             : thMeta.defaultVal;
           (e.target as HTMLInputElement).value = String(Game.gambits[idx].threshold);
-          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          persistActiveSlotGambits();
         }
       }
     }
@@ -1102,7 +1112,7 @@ export function bindAllEvents() {
         const tmp = Game.gambits[idx - 1];
         Game.gambits[idx - 1] = Game.gambits[idx];
         Game.gambits[idx] = tmp;
-        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        persistActiveSlotGambits();
         renderGambitAndAtlasView();
       }
       return;
@@ -1114,7 +1124,7 @@ export function bindAllEvents() {
         const tmp = Game.gambits[idx + 1];
         Game.gambits[idx + 1] = Game.gambits[idx];
         Game.gambits[idx] = tmp;
-        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+        persistActiveSlotGambits();
         renderGambitAndAtlasView();
       }
     }

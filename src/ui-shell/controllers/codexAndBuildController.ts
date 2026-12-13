@@ -7,7 +7,7 @@ import {
   HORADRIC_JEWELS, AFFIX_POOL, MERC_ARCHETYPES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, DUAL_CLASS_TITLES, KEYSTONE_MAP,
   WAYPOINT_HUNT_ZONES, DIFFICULTY_TIERS, formatStatLine, getDualClassTitle,
-  getKeystoneInfo, getSecondaryDoctrineSpec, matchesRunewordBase
+  getKeystoneInfo, getSecondaryDoctrineSpec, matchesRunewordBase, getMasteryRouteWeaponRule
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
@@ -16,7 +16,7 @@ import {
   probeNextBp, getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
   getActiveMasteryKit, getActiveDoctrineCode, getActiveDamageProfile,
   calcMasteryActionFrames, getMobilityProfile, getEffectiveHeroSkillBonus,
-  isRealBlockShieldEquipped, Stage6Runtime, Stage7Runtime, ChronicleRuntime,
+  isRealBlockShieldEquipped, getGrailBonuses, Stage6Runtime, Stage7Runtime, ChronicleRuntime,
   ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
   computeHeroBreakpointLadder, getHeroXpProgressSnapshot, calcBowSpeedScore, calcMartialSpeedScore
 } from '../../core-sim';
@@ -1080,7 +1080,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         <div class="space-y-2.5 text-xs">
           <div class="p-3 bg-[#17130f] border border-[#4f3f29] text-[#e3cfa8] flex flex-wrap items-center justify-between gap-2">
             <span>当前出战先驱：<strong>Lv.${clvl} ${sl.heroName}</strong>（系统已为你自动高亮当前等级所处攻略阶段）</span>
-            <button type="button" data-codex-jump="runewords" class="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold">查看我当前能做的符文之语 →</button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-codex-jump="proprietary_systems" class="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-cyan-200 border-cyan-600/60">📖 阅读特有构建百科 (共鸣/解锁/谐振/升华) →</button>
+              <button type="button" data-codex-jump="runewords" class="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold">查看我当前能做的符文之语 →</button>
+            </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             ${stages.map(s => {
@@ -1395,6 +1398,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       `;
     } else if (this.codexTab === 'build_master_guide') {
       box.innerHTML = this.renderCodexBuildMasterGuideHtml(sl, clvl);
+    } else if (this.codexTab === 'proprietary_systems') {
+      box.innerHTML = this.renderCodexProprietarySystemsHtml(sl, clvl);
     } else if (this.codexTab === 'breakpoints') {
       const st = getHeroAggregatedStats();
       const mercSt = getMercAggregatedStats();
@@ -2000,6 +2005,141 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     `;
   },
 
+  renderCodexProprietarySystemsHtml(sl, clvl) {
+    const pri = sl?.primaryMastery || 'storm_sorcery';
+    const sec = (!sl?.secondaryMastery || sl.secondaryMastery === pri) ? 'horadric_arcanist' : sl.secondaryMastery;
+    const doc = sl?.charBuild?.doctrine === 'B' ? 'B' : 'A';
+    const secDoc = sl?.charBuild?.secDoctrine === 'B' ? 'B' : 'A';
+    const st = getHeroAggregatedStats();
+    const bp = computeHeroBreakpointLadder(st, sl);
+    const grail = getGrailBonuses();
+    const secSpent = Array.isArray(sl?.charBuild?.secSkills)
+      ? sl.charBuild.secSkills.reduce((a: number, b: number) => a + Math.max(0, Number(b) || 0), 0)
+      : 0;
+    const resInfo = this.calcDualMasteryResonance(pri, doc, sec, secDoc, Math.max(6, secSpent || 24), st);
+    const wepRule = getMasteryRouteWeaponRule(pri, doc);
+    const curWep = Game.equipped?.weapon || null;
+    const wepOkNow = !wepRule.enforced || wepRule.matches(curWep);
+    const ksInfo = getKeystoneInfo(pri, sec);
+
+    return `
+      <div class="space-y-4 text-xs">
+        <!-- 顶部实时构建状态总览横幅 -->
+        <div class="p-3.5 bg-[#11171b] border border-cyan-600/60 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/60 pb-2">
+            <div class="text-sm font-bold text-cyan-200">📖 庇护所特有构建体系全书：共鸣 · 解锁 · 谐振 · 升华 · 流派专武规则</div>
+            <span class="px-2 py-0.5 mono-num text-[11px] bg-cyan-950/80 border border-cyan-500/60 text-cyan-100">实时绑定当前角色：Lv.${clvl} 【${getDualClassTitle(pri, sec)}】</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] mono-num">
+            <div class="p-2 bg-[#0c1013] border border-stone-800">
+              <div class="text-stone-400">当前双职共鸣态</div>
+              <div class="font-bold ${resInfo.isSameType ? 'text-amber-300' : 'text-teal-300'} mt-0.5">${resInfo.title}</div>
+              <div class="text-[10px] text-stone-400">星盘符文共鸣 +${(Game.atlasRanks?.at_rune_echo || 0) * 35}% · 圣杯完成 ${grail.completionPct}%</div>
+            </div>
+            <div class="p-2 bg-[#0c1013] border border-stone-800">
+              <div class="text-stone-400">圣契解锁 &amp; 本命专武</div>
+              <div class="font-bold ${secSpent >= 18 ? 'text-emerald-300' : secSpent >= 6 ? 'text-amber-300' : 'text-stone-300'} mt-0.5">副修 ${secSpent}/24点 (${secSpent >= 18 ? '★二阶显化已降临' : secSpent >= 6 ? '✓6点基石已觉醒' : '待投6点觉醒'})</div>
+              <div class="text-[10px] ${wepOkNow ? 'text-emerald-300' : 'text-rose-300 font-bold'}">${wepRule.enforced ? `专武要求: ${wepRule.reqLabel} (${wepOkNow ? '✓已就位' : '⚠未装备'})` : '专武要求: 自由法器/兵刃'}</div>
+            </div>
+            <div class="p-2 bg-[#0c1013] border border-stone-800">
+              <div class="text-stone-400">当前核心谐振链路</div>
+              <div class="font-bold text-purple-300 mt-0.5">${(st.ks_elem_overload || 0) > 0 ? '★元素超载 (×1.38)' : ksInfo.name}</div>
+              <div class="text-[10px] text-stone-400">主攻动作 ${bp.actionFrames}F (${bp.attacksPerSec}/s) · 硬直 ${bp.fhrFrames}F</div>
+            </div>
+            <div class="p-2 bg-[#0c1013] border border-stone-800">
+              <div class="text-stone-400">四维与圣物升华进度</div>
+              <div class="font-bold text-amber-200 mt-0.5">${[bp.str156 ? '156力✓' : '', bp.dex136 ? '136敏✓' : '', bp.ene120 ? '120精✓' : ''].filter(Boolean).join(' · ') || '四维突破积蓄中'}</div>
+              <div class="text-[10px] text-stone-400">难度: ${(sl?.difficulty || 'normal').toUpperCase()} · 苦痛誓约 WT${sl?.hellTormentTier || 0}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 一、共鸣体系 (Resonance) -->
+        <div class="p-3.5 bg-[#14110d] border border-amber-700/60 space-y-2.5">
+          <div class="text-sm font-bold text-amber-300 border-b border-[#2e2418] pb-1.5">一、【共鸣体系 Resonance】：双职同系极化 / 异系破壁、星盘共鸣与圣杯冠冕共鸣</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed">
+            <div class="p-2.5 bg-[#0e0c0a] border border-[#2d2318] space-y-1">
+              <div class="font-bold text-amber-200">1. 双职【同系极化共鸣】vs【异系破壁共鸣】</div>
+              <p class="text-[#b5a793]">系统实时比对<strong>主修当前流派主元素（含 100% 跨系转伤改写后的元素！）</strong>与<strong>副修支援倾向元素</strong>，随副修投入点数（最高 24 点）线性放大：</p>
+              <p class="text-amber-200/90">· <strong>同系极化共鸣</strong>：主副同属一系（如主苍穹雷 + 辅游侠雷标，或主苦修镶【★凛冬夜刃】物转冰 + 辅古祭司极地冰），获得最高 <strong>-12% 同系抗性穿透 + 28% 同系专精独立总增伤</strong>。</p>
+              <p class="text-teal-200/90">· <strong>异系破壁共鸣</strong>：主副跨系互补（如物理 + 火焰/纯魔），获得 <strong>全动作急速补偿 (+FCR%/+IAS%) + 最高 10% 全局减伤 +【异系破免追击】</strong>（遇到主系免疫怪时每次出手自动追加按副系抗性独立结算的破壁伤害，主系免疫也能打穿！）。</p>
+            </div>
+            <div class="p-2.5 bg-[#0e0c0a] border border-[#2d2318] space-y-1">
+              <div class="font-bold text-purple-300">2. 赫拉迪姆【星盘共鸣】(Atlas Resonance)</div>
+              <p class="text-[#b5a793]">击败各难度关底首领获取星盘点，在工坊点亮四大全局共鸣星座（同域共享）：</p>
+              <p class="text-[#cfc1ab]">· <strong>高塔符文共鸣</strong>：每级使在线与离线符文掉落率真实提升 <strong>+35%/级</strong>；<br/>· <strong>恐怖裂隙涌动</strong>：每级提升暗金带 ★1~3 LP 传奇潜能倍率 <strong>+0.25/级</strong>；<br/>· <strong>世界石碎片共鸣</strong>：提升高阶区域世界之石碎片产出权重；<br/>· <strong>深渊怪群扩张</strong>：每波刷怪基础密度 <strong>+1 只/级</strong>，放大群攻刷宝与经验效率。</p>
+            </div>
+            <div class="p-2.5 bg-[#0e0c0a] border border-[#2d2318] space-y-1">
+              <div class="font-bold text-yellow-200">3. 永恒【圣杯图鉴共鸣】(Grail Resonance)</div>
+              <p class="text-[#b5a793]">收集并解锁不同种类的暗金、绿装、符文之语与符文，自动激活全账号同域常驻增益：</p>
+              <p class="text-[#cfc1ab]">· 每解锁 1 件暗金/符语/套装永久增加全局 <strong>+MF 寻宝率</strong> 与 <strong>工坊初始 FP 锻造潜能奖励</strong>；<br/>· 总收集度跨越 <strong>35%（学者）/ 65%（大贤者）/ 90%（冠冕宗师）</strong> 三大里程碑时，解锁 <strong>+8%~+15% 圣杯协同总增伤</strong>、<strong>符文之语铭刻变量底线抬升 (6%/12%/20%)</strong>、<strong>基德赌博幸运倍率 (1.18×~1.60×)</strong>，并将真实离线累计上限从 <strong>8 小时扩充至 12 小时以上</strong>。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 二、解锁体系 (Unlocks, Awakening & Weapon Rules) -->
+        <div class="p-3.5 bg-[#101513] border border-emerald-700/60 space-y-2.5">
+          <div class="text-sm font-bold text-emerald-300 border-b border-[#1f3329] pb-1.5">二、【解锁体系 Unlocks】：65/35 觉醒显化、流派专武限制与默认配武、工坊/难度/终局进度门禁</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed">
+            <div class="p-2.5 bg-[#0b0f0d] border border-[#1f3027] space-y-1">
+              <div class="font-bold text-emerald-200">1. 65/35 主副双修定契：6 点觉醒 → 18 点显化</div>
+              <p class="text-[#b5cab9]">· <strong>主专精 (65% · 单槽 Lv.20)</strong>：投入第 1 点主修技能即定契锁定 <strong>路线A 或 路线B</strong>（未投点前可自由切换，锁定后点击【✦ 洗点】即可随时重选）。</p>
+              <p class="text-[#b5cab9]">· <strong>副专精 6 点【基石觉醒】</strong>：副修总池 24 点硬封顶（单槽上限 12 级）。累计投入 <strong>≥ 6 点</strong> 正式唤醒 56 种双职专属基石（独立 <strong>1.12×</strong> 起步乘区）并按 <code class="text-amber-200 mono-num">投入点/18</code> 比例激活副修常驻被动（0~5 点时不白送属性）。</p>
+              <p class="text-[#b5cab9]">· <strong>副专精 18 点【二阶战场显化】</strong>：副修累计投入 <strong>≥ 18 点</strong> 时，跨界协战实体（元素法阵/钢铁构装/圣光审判/灵狼图腾/暗影诡雷）正式常驻降临战场周期自动协同轰击！</p>
+            </div>
+            <div class="p-2.5 bg-[#0b0f0d] border border-[#1f3027] space-y-1">
+              <div class="font-bold text-amber-200">2. 流派本命专武限制 &amp; 切路线自动配发默认武器</div>
+              <p class="text-[#b5cab9]">专有武器流派严格绑定主手武器类型，未穿戴对应武器时<strong>无法施放该专精武技（仅能徒手搏击）</strong>，且主手槽禁止混穿冲突武器：</p>
+              <p class="text-[#d7e8da]">· <strong>朔风游侠</strong>：路线 A（弓马）必持<strong>【弓或弩】</strong>（副手仅限箭袋或双持手弩）；路线 B（标枪马）必持<strong>【标枪/战矛】</strong>。<br/>· <strong>夜帷刺客</strong>：路线 B（凤凰武学）必持<strong>【刺客拳爪】</strong>（路线 A 机关哨卫兼容拳爪与法系剑锤）。<br/>· <strong>荆棘苦修(A/B) / 圣堂裁决(B) / 荒野古祭司(B)</strong>：必持对应<strong>【近战兵刃 / 铁木变形杖】</strong>，不可空手或持弓弩施展近战战技。<br/>· <strong>贴心保底</strong>：建号或切换路线 A/B 时，若身上无兼容武器，系统<strong>自动装备库存契合兵刃或免费配发该路线默认初始化武器</strong>（已定契时若误拆武器，再次点击当前路线卡片即可一键补领默认武器）。</p>
+            </div>
+            <div class="p-2.5 bg-[#0b0f0d] border border-[#1f3027] space-y-1">
+              <div class="font-bold text-sky-200">3. 难度、工坊雕琢与终局玩法解锁阶梯</div>
+              <p class="text-[#b5cab9]">· <strong>普通 (Lv.1~35)</strong>：怪 0 免疫(≤75%)，最高 12# 符文，15 粉尘雕琢过渡亮金宝珠；五幕首杀永久赐福技能点/生命/全抗/打孔券。<br/>· <strong>噩梦 (通关普通D15 · 推荐Lv.36+)</strong>：怪至多单免疫(次系≤85%)，最高 21# 符文，15 粉尘解锁 <strong>12% 暗金彩虹刻面池</strong>；达 <strong>Lv.60+</strong> 解锁 <code class="text-amber-200 mono-num">45粉尘+1世界石</code> <strong>定向凝练基石神珠</strong>。<br/>· <strong>地狱 (通关噩梦D15 · 推荐Lv.71+)</strong>：怪至多双免疫(三系≤95%)，解锁 <strong>33# 全符文、六系破免大板、红门三钥、四色洗点精华与四阶苦痛誓约 (WT0~WT3)</strong>；通关当前难度 D15 巴尔解锁 <strong>⚡恐怖地带追级</strong> 与 <strong>🐄秘密奶牛关</strong>；<strong>Lv.75+</strong> 开放 15 粉尘惊喜基石珠；<strong>Lv.93</strong> 赌博蓝链解锁 <code class="text-amber-200 mono-num">+2全技/20%FCR</code> 毕业手工橙链。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 三、谐振体系 (Harmonic Synergy) -->
+        <div class="p-3.5 bg-[#141018] border border-purple-700/60 space-y-2.5">
+          <div class="text-sm font-bold text-purple-200 border-b border-[#2e2138] pb-1.5">三、【谐振体系 Harmonic Synergy】：硬点技能互协、异构资源恒温/保球谐振、2+3+华戒双满套与基石转伤谐振</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px] leading-relaxed">
+            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
+              <div class="font-bold text-purple-300">1. 基础技能硬点协同谐振</div>
+              <p class="text-[#bfb3c9]">只有亲手投入的<strong>基础技能硬点 (1~20级)</strong> 会按百分比放大同流派伙伴技能（装备 <code class="text-amber-200 mono-num">+全技能</code> 提升基础倍率但不计入硬点互协）：同路线双主攻满 20 硬点互赠 <strong>+20%~+36%</strong> 独立协同，双机制槽满硬点提供最高 <strong>+38%</strong> 核心谐振。</p>
+            </div>
+            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
+              <div class="font-bold text-sky-300">2. 职业异构资源闭环谐振</div>
+              <p class="text-[#bfb3c9]">· <strong>司辰炉温谐振</strong>：路线 A 维持 <strong>[58°..88°]</strong> 黄金恒温带常驻直减 <strong>2 帧</strong>施法并获 <code class="text-amber-200 mono-num">+35%FCR/+14%暴击/-10%穿抗</code>；路线 B 蓄热 <code class="text-amber-200 mono-num">≥75°</code> 提速 1 帧并倾泻超新星核爆。<br/>· <strong>武学/无相保球谐振</strong>：《马赛克》与【★无相聚气】最高 <strong>85% 概率终结技不耗聚气球/余烬</strong>，实现满 3 球五连龙爪无缝连发！</p>
+            </div>
+            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
+              <div class="font-bold text-emerald-300">3. 2+3+皇家华戒双满套谐振</div>
+              <p class="text-[#bfb3c9]">佩戴暗金<strong>【赫拉迪姆皇家华戒】</strong>（已穿 <code class="text-amber-200 mono-num">≥2</code> 件的套装需求件数 <code class="text-amber-200 mono-num">-1</code>）：实穿 <strong>2 件双职契约绿装 (2/2满套) + (N-1) 件本职主套</strong>，即可同时激活<strong>双满套金光圣环</strong>，还能空出武器/盾牌/胸甲位穿戴《谜团》《悔恨》或五幕魔神特绿 (MI)！</p>
+            </div>
+            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
+              <div class="font-bold text-orange-300">4. 基石神珠与100%跨系转伤谐振</div>
+              <p class="text-[#bfb3c9]">· <strong>100% 跨系转伤</strong>：【★凛冬夜刃(物转冰)】【★蚀骨毒舞(物/炎雷转毒)】【★炎誓裁决(物转火)】将物理武技彻底改写为对应元素，无缝吃元素破免板、彩虹刻面穿抗与双职同系共鸣！<br/>· <strong>机制改写基石</strong>：【★元素超载】(封印暴击换全元素直伤与持续地面伤害 <strong>×1.38</strong> 独立乘区)、【★铁壁反震 RATA】(总护甲与格挡折算主攻点伤)、【★鲜血魔法】。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 四、升华体系 (Ascension) -->
+        <div class="p-3.5 bg-[#16110e] border border-rose-700/60 space-y-2.5">
+          <div class="text-sm font-bold text-rose-200 border-b border-[#36221c] pb-1.5">四、【升华体系 Ascension】：角色四维觉醒与 25fps 档位突破升华 + 圣物四重终局锻造升华链</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] leading-relaxed">
+            <div class="p-2.5 bg-[#0f0c0a] border border-[#30201a] space-y-1.5">
+              <div class="font-bold text-amber-200">1. 角色面板四维觉醒与 25fps 帧率阶位升华（跨越即触发金翠晋升圣环）</div>
+              <p class="text-[#cbb9ad]">· <strong>156 力量【重装君主统御】</strong>：总力量达 156 解锁 <strong>+4% 物理减免 / +8% 全抗 / +5% 压碎打击 (CB)</strong>，并穿戴 4 孔统治者大盾。<br/>· <strong>136 敏捷【幻化剑圣极意】</strong>：总敏捷达 136 解锁 <strong>+10% IAS / +6% CB / 暴击伤害由 1.45× 升华至 1.62×</strong>（持真盾职业按经典等级敏捷公式动态追满 <strong>75% 圣盾格挡</strong>；主修游侠达 <strong>183 敏捷</strong>升华 <strong>100% 满穿刺箭</strong>）。<br/>· <strong>120 精力【赫拉迪姆冥思护盾】</strong>：总精力达 120 解锁 <strong>+6% FCR 与 22%~32% 法力抵伤结界</strong>，纯法系享最高 <strong>1.85×</strong> 独立精力法伤乘区。<br/>· <strong>速度/硬直/抗性封顶升华</strong>：跨越任一 FCR/EIAS 动作帧断点（最高 <strong>6F~7F 神域档</strong>）、FHR 硬直帧断点、四抗封顶或 50% 物免上限（刺客影散特权 60%）均直接带来独立总乘区质变。</p>
+            </div>
+            <div class="p-2.5 bg-[#0f0c0a] border border-[#30201a] space-y-1.5">
+              <div class="font-bold text-fuchsia-200">2. 装备圣物四重终局升华流水线（底材升阶 → FP 精铸 → LP 吞噬 → 瓦尔腐化）</div>
+              <p class="text-[#cbb9ad]">· <strong>第一重 · 底材二段升阶</strong>：工坊消耗 <code class="text-amber-200 mono-num">8#+10#+3碎块</code> 将普通级暗金/绿装/黄橙装升为<strong>扩展级</strong>，再耗 <code class="text-amber-200 mono-num">18#+21#+5碎块</code> 升为<strong>精华级</strong>（基础防御与武器白字底伤飞跃；无形水晶剑升至幻化之刃保留 <strong>1.5× 无形底伤且天生永不磨损</strong>）。<br/>· <strong>第二重 · FP 锻造潜能精铸</strong>：消耗物品自带 FP（受圣杯等级加成）定向升阶或重铸亮金与 Lv.93 手工橙装词缀。<br/>· <strong>第三重 · ★1~3 LP 传奇潜能吞噬升华</strong>：带 LP 潜能的暗金吞噬同部位 4 词缀亮金/手工装，永久继承其 1~3 条核心词缀升华为<strong>紫色传奇融合神装</strong>。<br/>· <strong>第四重 · 世界之石瓦尔腐化升华</strong>：消耗世界之石碎片一锤定音——<strong>28%</strong> 觉醒 <code class="text-amber-200 mono-num">+1全技/+10%FCR/-8%敌抗</code> 神级腐化基底，<strong>24%</strong> 满孔/<code class="text-amber-200 mono-num">+15%全抗</code>，<strong>24%</strong> 全词缀数值超载 <code class="text-amber-200 mono-num">+25%</code>，<strong>24%</strong> 砖化退化风险（核心孤品切记先点亮 <span class="text-amber-300">🔒 锁定</span> 保护！）。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
   renderCodexGlobalSearchHtml(q, clvl) {
     const rwHtml = this.renderCodexRunewordsHtml(q);
     const uniqHits = UNIQUES.filter(u =>
@@ -2018,6 +2158,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       jw.name.toLowerCase().includes(q) || jw.short.toLowerCase().includes(q) || jw.desc.toLowerCase().includes(q)
     );
     const craftAndEndgameGuides = [
+      { title: '共鸣体系总览：双职同系极化共鸣 / 异系破壁共鸣 / 星盘符文共鸣(+35%/级) / 圣杯冠冕共鸣', tag: '圣典第8页 · 特有构建百科', body: '主副同伤害元素触发【同系极化共鸣】(最高-12%穿抗+28%独立增伤，支持100%跨系转伤动态匹配)；不同系触发【异系破壁共鸣】(+急速/+10%减伤+主系免疫时自动异系破免追击)；星盘高塔符文共鸣每级+35%符文掉率；圣杯收集达35%/65%/90%解锁+8%~15%总增伤、符语保底与12h+离线时长！' },
+      { title: '解锁与专武规则：副修6点基石觉醒 / 18点二阶显化 / 流派本命专武限制与默认配武 / 工坊难度门禁', tag: '圣典第8页 · 特有构建百科', body: '副修满6点解锁双职基石(1.12×独立乘区)，满18点解锁跨界实体二阶战场显化；游侠A必持弓弩、游侠B必持标枪、刺客B必持拳爪、苦修/圣堂B/古祭司B必持近战或变形兵刃(未装备时禁放对应武技，切换路线自动配发默认初始武器)；噩梦Lv.36+解锁15粉尘刻面池，Lv.60+解锁世界石凝练基石珠，地狱解锁破免板与苦痛誓约WT0~WT3！' },
+      { title: '谐振体系总览：技能硬点互协谐振 / 司辰恒温减帧 & 马赛克保球谐振 / 2+3+华戒双满套 / 基石转伤超载', tag: '圣典第8页 · 特有构建百科', body: '亲手投入的基础技能硬点(1~20)触发同路线双主攻(+20%~36%)与机制槽(+38%)互协谐振；司辰A锁[58..88]恒温直减2帧，马赛克/无相聚气85%不耗球连踢；皇家华戒使套装需求-1实现2件双职套+(N-1)件主套双满套同屏谐振；★元素超载赋予元素与地面持续伤×1.38独立乘区！' },
+      { title: '升华体系总览：四维觉醒(156力/136敏/120精)与25fps档位突破升华 + 圣物四重锻造升华链', tag: '圣典第8页 · 特有构建百科', body: '跨越156力/136敏(1.62×暴伤)/120精或更低FCR/IAS/FHR动作帧即触发阶位升华圣环；装备可通过①底材二段升阶(普通→扩展→精华) → ②FP潜能精铸 → ③★1~3 LP暗金吞噬黄橙装融合紫色传奇 → ④世界之石瓦尔腐化(28%神级+1技能/-8%敌抗基底)完成四重终局升华！' },
       { title: '56双职组合四维属性与65/35技能加点总纲 (156力/136敏/120精)', tag: '圣典第3页 · 一键配点', body: '156力激活【君主统御】(+4%物免/+8%全抗/+5%CB)；136敏激活【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤，主修游侠额外享+1.6%远程ED与183敏100%满穿刺)；120精激活【冥思护盾】(22%~32%法力抵伤+6%FCR，纯法系享最高1.85×独立法伤乘区，镶★元素超载时0敏捷)；体力享CTA与古祭司橡木(+15%~35%)/苦修战旗(+12%)双层乘算。切至第3页可查看全部56种组合精确配比并一键套用！' },
       { title: '施法者手工橙链 (2/20 神链配方)', tag: '工坊第6页 · 橙装', body: '8# 拉尔 (Ral) + 12 奥术粉尘 · 角色达 Lv.93 配合基德蓝链使 craftedIlvl ≥ 90 解锁 +2 全技能与最高 +20% FCR，现支持 FP 洗练与 LP 献祭！' },
       { title: '鲜血压碎手套 (20IAS/10CB 屠魔橙手)', tag: '工坊第6页 · 鲜血系', body: '9# 欧特 (Ort) + 10 奥术粉尘 · 固定附带 6%~10% 压碎打击 (CB) + 吸血 + 生命，可随出 +20% IAS 冲击物理/弓马毕业护手！' },

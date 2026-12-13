@@ -9,7 +9,8 @@ import { getActiveStorageAdapter, setActiveStorageAdapter } from '../../storage-
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
-  WAYPOINT_HUNT_ZONES, getDualClassTitle, getKeystoneInfo, rollProceduralRareJewel, rollWeightedRuneFromPool
+  WAYPOINT_HUNT_ZONES, MASTERY_DOCTRINES, getDualClassTitle, getKeystoneInfo, rollProceduralRareJewel, rollWeightedRuneFromPool,
+  checkMasteryRouteWeaponEquipAllowed, checkWeaponOffhandPairCompat
 } from '../data';
 import { Game } from '../state';
 import {
@@ -23,7 +24,8 @@ import {
   getActiveDifficultySpec, ensureSlotQuestRewards, getHeroAggregatedStats,
   getMercAggregatedStats, getActiveMasteryKit, getMobilityProfile,
   consumeTeleportChargeIfNeeded, rechargeTeleportItemsAtCamp, calcEnemyEffectiveLightRes, calcSkillMitigatedDamage,
-  calcHeroLevelDamageScale, ensureValidMercStance, getActiveDoctrineCode, getEffectiveHeroSkillBonus, getGrailBonuses, getGambitThresholdMeta
+  calcHeroLevelDamageScale, ensureValidMercStance, getActiveDoctrineCode, getEffectiveHeroSkillBonus, getGrailBonuses, getGambitThresholdMeta,
+  checkCanEquipToTarget, returnReplacedGearToSafeContainer, syncLiveVitalsToAggregatedCaps
 } from '../formulas/statsAndPierce';
 import {
   createItemFromUnique, createItemFromSet, createRareItem,
@@ -625,7 +627,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   },
 
   captureLiveGameIntoActiveSlot() {
-    if (!this.initialized || !this.hasActiveCharacter()) return;
+    if (!(this.initialized || (Array.isArray(this.slots) && this.slots.length > 0)) || !this.hasActiveCharacter()) return;
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview) return;
     const rKey = `${sl.realm}:${sl.seasonId || 'standard'}`;
@@ -887,22 +889,25 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if (!Array.isArray(sl.gambits) || sl.gambits.length === 0) {
       sl.gambits = buildDefaultGambitsForMastery(sl.primaryMastery, sl.realm === 'hardcore', sl.gambitPreset);
     }
+    // Audit #2 & #3: 独立执行各代存档升级迁移（移出旧版 else 分支，并通过 _v90GambitMigrated 保证一次性迁移，绝不覆盖玩家后续手动排序！）
     if (sl.realm !== 'hardcore' && !sl._v78SoftcoreEvacFixed) {
       sl._v78SoftcoreEvacFixed = true;
       for (const g of sl.gambits) {
         if (g && g.kind === 'evacuate') g.enabled = false;
       }
-    } else {
-      if (!sl.gambits.some(x => x.kind === 'self_mana')) {
-        const hIdx = sl.gambits.findIndex(x => x.kind === 'self_heal');
-        const manaRule = { id: 'g_mana', label: '先驱法力低于阈值% (防燃蓝断档) → 瞬饮腰带超蓝药水', enabled: true, threshold: 32, kind: 'self_mana', lastTick: -99 };
-        sl.gambits.splice(hIdx >= 0 ? hIdx + 1 : 2, 0, manaRule);
-      }
-      if (!sl.gambits.some(x => x.kind === 'merc_leash')) {
-        const mIdx = sl.gambits.findIndex(x => x.kind === 'merc_heal');
-        const leashRule = { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 优先【相位牵引(TP救随从)】断锁省药水', enabled: true, threshold: 52, kind: 'merc_leash', lastTick: -99 };
-        sl.gambits.splice(mIdx >= 0 ? mIdx : 3, 0, leashRule);
-      }
+    }
+    if (!sl.gambits.some((x: any) => x && x.kind === 'self_mana')) {
+      const hIdx = sl.gambits.findIndex((x: any) => x && x.kind === 'self_heal');
+      const manaRule = { id: 'g_mana', label: '先驱法力低于阈值% (防燃蓝断档) → 瞬饮腰带超蓝药水', enabled: true, threshold: 32, kind: 'self_mana', lastTick: -99 };
+      sl.gambits.splice(hIdx >= 0 ? hIdx + 1 : 2, 0, manaRule);
+    }
+    if (!sl.gambits.some((x: any) => x && x.kind === 'merc_leash')) {
+      const mIdx = sl.gambits.findIndex((x: any) => x && x.kind === 'merc_heal');
+      const leashRule = { id: 'g_tele_leash', label: '随从遇险遭集火读条时 → 优先【相位牵引(TP救随从)】断锁省药水', enabled: true, threshold: 52, kind: 'merc_leash', lastTick: -99 };
+      sl.gambits.splice(mIdx >= 0 ? mIdx : 3, 0, leashRule);
+    }
+    if (!sl._v90GambitMigrated) {
+      sl._v90GambitMigrated = true;
       if (sl.gambitPreset === 'speed') {
         const lrIdx = sl.gambits.findIndex((x: any) => x && x.kind === 'curse_lr');
         const clIdx = sl.gambits.findIndex((x: any) => x && x.kind === 'chain_light');
@@ -3127,7 +3132,164 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
   },
 
-  createNewCharacterSlot(heroName, realm, pri, sec, startMode = 'pure_zero_legacy_lv1') {
+  createRouteStarterWeapon(pri: string, docCode = 'A'): { weapon: any; companionOffhand: any | null } {
+    const doc = docCode === 'B' ? 'B' : 'A';
+    let spec: { baseId: string; soc: number; name: string; dmgOverride?: [number, number] };
+    let companionOffhand: any | null = null;
+
+    if (pri === 'valkyrie_ranger') {
+      if (doc === 'B') {
+        spec = { baseId: 'titan_matriarch_jav', soc: 0, name: '见习游侠的粗铁猎标', dmgOverride: [6, 15] };
+      } else {
+        spec = { baseId: 'hunter_bow', soc: 2, name: '见习游侠的粗制猎弓' };
+        const rusticQuiver = createSocketedBase('hunting_quiver', 0, 'normal', false);
+        rusticQuiver.ilvl = 1;
+        rusticQuiver.alvl = 1;
+        rusticQuiver.reqLvlOverride = 1;
+        rusticQuiver.reqStrOverride = 0;
+        rusticQuiver.reqDexOverride = 0;
+        rusticQuiver.displayName = '见习游侠的粗皮箭袋';
+        rusticQuiver.modifiers = [{ stat: 'pierce_arrow_pct', value: 8, source: 'implicit' }];
+        rusticQuiver._routeStarterTag = 'valkyrie_ranger:A:offhand';
+        finalizeItemDefenseAndDamage(rusticQuiver);
+        companionOffhand = rusticQuiver;
+      }
+    } else if (pri === 'shadow_assassin') {
+      spec = { baseId: 'wrist_blade', soc: 2, name: doc === 'B' ? '夜帷学徒的武学腕刃' : '夜帷学徒的粗铁腕刃' };
+    } else if (pri === 'zealot_penitent') {
+      spec = { baseId: 'crystal_sword', soc: 2, name: '修道院学徒的粗铁长剑' };
+    } else if (pri === 'holy_crusader') {
+      spec = doc === 'B'
+        ? { baseId: 'flail', soc: 2, name: '圣堂学徒的粗铁连枷' }
+        : { baseId: 'crystal_sword', soc: 2, name: '圣堂学徒的仪式长剑' };
+    } else if (pri === 'primal_druid') {
+      spec = doc === 'B'
+        ? { baseId: 'elder_feral_staff', soc: 2, name: '荒野学徒的铁木兽杖', dmgOverride: [8, 17] }
+        : { baseId: 'oaken_wand', soc: 2, name: '荒野学徒的焦木图腾杖', dmgOverride: [4, 9] };
+    } else if (pri === 'necrotic_artifice') {
+      spec = { baseId: 'oaken_wand', soc: 2, name: '拉斯玛学徒的枯木骨杖', dmgOverride: [4, 9] };
+    } else {
+      spec = { baseId: 'jared_stone', soc: 2, name: '司辰学徒的微光法球' };
+    }
+
+    const wep = createSocketedBase(spec.baseId, spec.soc, 'normal', false);
+    wep.ilvl = 1;
+    wep.alvl = 1;
+    wep.reqLvlOverride = 1;
+    wep.reqStrOverride = 0;
+    wep.reqDexOverride = 0;
+    if (spec.dmgOverride) wep.baseDamageOverride = spec.dmgOverride;
+    wep.displayName = spec.name;
+    wep._routeStarterTag = `${pri}:${doc}`;
+    finalizeItemDefenseAndDamage(wep);
+    return { weapon: wep, companionOffhand };
+  },
+
+  ensureRouteDefaultWeaponEquipped(docCode?: string, silent = false): { changed: boolean; weaponName: string } {
+    const hasSlots = this.initialized || (Array.isArray(this.slots) && this.slots.length > 0);
+    if (!hasSlots || !this.hasActiveCharacter()) return { changed: false, weaponName: '' };
+    const sl = this.getActiveSlot();
+    if (!sl || sl.isFallenHardcore) return { changed: false, weaponName: '' };
+    const pri = sl.primaryMastery || 'storm_sorcery';
+    const doc = (docCode === 'A' || docCode === 'B') ? docCode : (sl.charBuild?.doctrine === 'B' ? 'B' : 'A');
+    const curWep = Game.equipped?.weapon || null;
+
+    if (curWep && !curWep.ethBroken && checkMasteryRouteWeaponEquipAllowed(pri, doc, curWep).ok) {
+      return { changed: false, weaponName: curWep.displayName || '' };
+    }
+
+    // 1. 优先从随身行囊（及可访问公共仓库）检索已拥有的契合该路线且当前属性可穿戴的最高品质武器（避免反复切路线重复刷出初始白板）
+    const canStashHere = !this.initialized || this.canAccessSharedStashHere();
+    let pickedFrom: 'bag' | 'stash' | 'starter' = 'starter';
+    let chosenWep: any = null;
+    let chosenIdx = -1;
+
+    const tryPickFromPool = (pool: any[], poolTag: 'bag' | 'stash') => {
+      if (!Array.isArray(pool)) return;
+      let bestScore = -1;
+      for (let i = 0; i < pool.length; i++) {
+        const it = pool[i];
+        if (!it || it.ethBroken || BASES[it.baseId]?.slot !== 'weapon') continue;
+        if (!checkMasteryRouteWeaponEquipAllowed(pri, doc, it).ok) continue;
+        // 临时探测穿戴可行性
+        const prevW = Game.equipped.weapon;
+        const prevS = Game.equipped.shield;
+        const wasUnid = !it.identified;
+        if (wasUnid) it.identified = true;
+        Game.equipped.weapon = it;
+        if (prevS && !checkWeaponOffhandPairCompat(it, prevS, pri).ok) Game.equipped.shield = null;
+        const canEq = checkCanEquipToTarget(it, 'weapon').ok;
+        Game.equipped.weapon = prevW;
+        Game.equipped.shield = prevS;
+        if (wasUnid) it.identified = false;
+        if (!canEq) continue;
+        const sc = (it._routeStarterTag === `${pri}:${doc}` ? 500 : 0) + (it.ilvl || 1) * 20 + (it.quality === 'unique' ? 8000 : it.activeRunewordId ? 9000 : it.quality === 'set' ? 6000 : it.quality === 'rare' ? 3000 : 100);
+        if (sc > bestScore) {
+          bestScore = sc;
+          chosenWep = it;
+          chosenIdx = i;
+          pickedFrom = poolTag;
+        }
+      }
+    };
+
+    tryPickFromPool(Game.bag, 'bag');
+    if (!chosenWep && canStashHere) {
+      tryPickFromPool(Game.stash, 'stash');
+    }
+
+    let companionOff: any = null;
+    if (chosenWep && chosenIdx >= 0) {
+      if (pickedFrom === 'bag') Game.bag.splice(chosenIdx, 1);
+      else if (pickedFrom === 'stash') Game.stash.splice(chosenIdx, 1);
+      chosenWep.identified = true;
+    } else {
+      const minted = this.createRouteStarterWeapon(pri, doc);
+      chosenWep = minted.weapon;
+      companionOff = minted.companionOffhand;
+    }
+
+    const oldWep = Game.equipped.weapon;
+    Game.equipped.weapon = chosenWep;
+
+    // 若原副手与新主手冲突（如弓切标枪残留箭袋，或单手切双手铁木兽杖残留盾牌），安全退回行囊/公共箱
+    if (Game.equipped.shield && !checkWeaponOffhandPairCompat(chosenWep, Game.equipped.shield, pri).ok) {
+      const oldShield = Game.equipped.shield;
+      Game.equipped.shield = null;
+      returnReplacedGearToSafeContainer(oldShield);
+    }
+    if (oldWep) {
+      returnReplacedGearToSafeContainer(oldWep);
+    }
+
+    // 若切回游侠路线 A 且副手为空，优先找回已有箭袋，否则配发默认粗皮箭袋
+    if (pri === 'valkyrie_ranger' && doc === 'A' && !Game.equipped.shield) {
+      let qIdx = Game.bag.findIndex((x: any) => x && BASES[x.baseId]?.subType === 'quiver' && checkCanEquipToTarget(x, 'shield').ok);
+      if (qIdx >= 0) {
+        Game.equipped.shield = Game.bag.splice(qIdx, 1)[0];
+      } else if (canStashHere) {
+        const sIdx = Game.stash.findIndex((x: any) => x && BASES[x.baseId]?.subType === 'quiver' && checkCanEquipToTarget(x, 'shield').ok);
+        if (sIdx >= 0) Game.equipped.shield = Game.stash.splice(sIdx, 1)[0];
+      }
+      if (!Game.equipped.shield) {
+        Game.equipped.shield = companionOff || this.createRouteStarterWeapon('valkyrie_ranger', 'A').companionOffhand;
+      }
+    }
+
+    syncLiveVitalsToAggregatedCaps();
+    this.captureLiveGameIntoActiveSlot();
+    if (this.initialized) this.syncLedgerScopesAndSave();
+
+    if (!silent) {
+      const docSpec = MASTERY_DOCTRINES[pri]?.[doc];
+      const srcNote = pickedFrom === 'starter' ? '已自动配发流派默认初始化武器' : '已自动换装库存契合兵刃';
+      pushLog(`⚔ 流派本命兵刃就位（${docSpec ? docSpec.title : doc}）：${srcNote}【${chosenWep.displayName}】！`, 'text-amber-200 font-semibold');
+      showToast(`${srcNote}：【${chosenWep.displayName}】`, 'gold');
+    }
+    return { changed: true, weaponName: chosenWep.displayName || '' };
+  },
+
+  createNewCharacterSlot(heroName, realm, pri, sec, startMode = 'pure_zero_legacy_lv1', initialDoc = 'A') {
     if (pri === sec) {
       showToast('主专精 (65%) 与副专精 (35%) 不能选择同一修会！', 'error');
       return false;
@@ -3148,46 +3310,22 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       this.ensureSandboxArmorySeeded(realm);
     }
 
+    const initDoc = initialDoc === 'B' ? 'B' : 'A';
     if (isPioneer) {
-      // 路径一：Lv.1 纯净零遗产开荒 —— 配发零门槛本命粗制主手兵刃 + 2孔绗缝皮甲（刷齐 7#Tal+5#Eth 可原地直做《隐秘》！）
-      const rusticWepSpec = pri === 'valkyrie_ranger'
-        ? { baseId: 'hunter_bow', soc: 2, name: '见习游侠的粗制猎弓' }
-        : pri === 'shadow_assassin'
-          ? { baseId: 'wrist_blade', soc: 2, name: '夜帷学徒的粗铁腕刃' }
-          : (pri === 'zealot_penitent' || pri === 'holy_crusader')
-            ? { baseId: 'crystal_sword', soc: 2, name: '修道院学徒的粗铁长剑' }
-            : (pri === 'necrotic_artifice' || pri === 'primal_druid')
-              ? { baseId: 'jared_stone', soc: 2, name: '荒野学徒的焦木灵石' }
-              : { baseId: 'jared_stone', soc: 2, name: '司辰学徒的微光法球' };
-      const rusticWep = createSocketedBase(rusticWepSpec.baseId, rusticWepSpec.soc, 'normal', false);
-      rusticWep.ilvl = 1;
-      rusticWep.alvl = 1;
-      rusticWep.reqLvlOverride = 1;
-      rusticWep.reqStrOverride = 0;
-      rusticWep.reqDexOverride = 0;
-      rusticWep.displayName = rusticWepSpec.name;
-
+      // 路径一：Lv.1 纯净零遗产开荒 —— 按主专精与初始流派路线配发零门槛本命粗制主手兵刃 + 2孔绗缝皮甲
+      const starterBundle = this.createRouteStarterWeapon(pri, initDoc);
+      const rusticWep = starterBundle.weapon;
       const rusticArm = createSocketedBase('quilted_armor', 2, 'normal', false);
       rusticArm.ilvl = 1;
       rusticArm.alvl = 1;
       rusticArm.reqLvlOverride = 1;
       rusticArm.reqStrOverride = 0;
       rusticArm.displayName = '风化荒野行者皮甲 [2孔隐秘底材]';
-      finalizeItemDefenseAndDamage(rusticWep);
       finalizeItemDefenseAndDamage(rusticArm);
       this.registerLedgerItem(rusticWep, rKey, `char:${slotId}:equipped:weapon`);
       this.registerLedgerItem(rusticArm, rKey, `char:${slotId}:equipped:armor`);
-      if (pri === 'valkyrie_ranger') {
-        const rusticQuiver = createSocketedBase('hunting_quiver', 0, 'normal', false);
-        rusticQuiver.ilvl = 1;
-        rusticQuiver.alvl = 1;
-        rusticQuiver.reqLvlOverride = 1;
-        rusticQuiver.reqStrOverride = 0;
-        rusticQuiver.reqDexOverride = 0;
-        rusticQuiver.displayName = '见习游侠的粗皮箭袋';
-        rusticQuiver.modifiers = [{ stat: 'pierce_arrow_pct', value: 8, source: 'implicit' }];
-        finalizeItemDefenseAndDamage(rusticQuiver);
-        this.registerLedgerItem(rusticQuiver, rKey, `char:${slotId}:equipped:shield`);
+      if (starterBundle.companionOffhand) {
+        this.registerLedgerItem(starterBundle.companionOffhand, rKey, `char:${slotId}:equipped:shield`);
       }
     } else {
       // 路径二：Lv.88 终局沙盒速测号 —— 按八大修会精准配发满套本命武器 + 副手/圣盾 + 头冠 + 胸甲 + 手靴腰带，杜绝空手入地狱！
@@ -3330,9 +3468,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       realm,
       seasonId,
       hellTormentTier: 0,
+      _v78SoftcoreEvacFixed: true,
+      _v90GambitMigrated: true,
       charBuild: isPioneer
-        ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 }
-        : null,
+        ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: initDoc, secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 }
+        : (initDoc === 'B' ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'B', secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 } : null),
       primaryMastery: pri,
       secondaryMastery: sec,
       isFallenHardcore: false,

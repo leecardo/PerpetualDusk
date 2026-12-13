@@ -2202,5 +2202,120 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
   }
 }
 
+
+// === v90 Regression Suite: Oculus Shield Non-Shrink, One-Time Gambit Migration (Custom Order Preservation + Pre-v78 First-Load Upgrade), Route Weapon Restrictions & Auto Default Starter Weapon ===
+{
+  const origRng90 = Math.random;
+  try {
+    // [v90 Audit #1] Oculus hit-triggered Phase Blink (55% cap = 11,000) NEVER shrinks an existing 13,000 (65%) Tactical Dash shield
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('眼球护盾不缩水号', 'softcore', 'storm_sorcery', 'holy_crusader', 'lv88_endgame');
+    CoreSim.ChronicleRuntime.scrubTransientCombatAndStageState();
+    const ocuTarget = { uid: 'ocu_mob', name: '眼球测试怪', hp: 100000, maxHp: 100000, lvl: 85, atkDmg: [50, 50], totalF: 20, elapsed: 0, resProfile: { light: 20, fire: 20, cold: 20, phys: 20 } };
+    CoreSim.Game.combat.enemies = [ocuTarget];
+    CoreSim.Game.combat.hero.maxHp = 20000;
+    CoreSim.Game.combat.hero.hp = 20000;
+    CoreSim.Game.combat.hero.absorbShield = 13000; // 65% shield from Tactical Dash
+    CoreSim.ItemProcRuntime.lastFireTick = {};
+    Math.random = () => 0.05; // < 25% proc_phase_blink_when_struck -> guaranteed trigger
+    const ocuHeroSt = { ...CoreSim.getHeroAggregatedStats(), maxHp: 20000, proc_phase_blink_when_struck: 25 };
+    const struckRes = CoreSim.ItemProcRuntime.onUnitStruck('hero', ocuTarget, [ocuTarget], ocuHeroSt, CoreSim.getMercAggregatedStats());
+    assert.strictEqual(struckRes.skipFhr, true, '[v90 Audit #1] Oculus 25% hit proc genuinely triggered Phase Blink');
+    assert.strictEqual(CoreSim.Game.combat.hero.absorbShield, 13000, `[v90 Audit #1] Oculus Phase Blink preserved 13,000 shield instead of clamping to 11,000 (got ${CoreSim.Game.combat.hero.absorbShield})`);
+
+    // [v90 Audit #2] User custom rule order in 'speed' preset (static_field -> chain_light -> curse_lr -> light_bolt) is preserved across reload!
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('速刷自定义顺序号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame');
+    const customSpdSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    CoreSim.applyGambitPresetMode('speed');
+    // Manually move curse_lr AFTER chain_light (simulating player clicking Down button twice)
+    const lrIdxCustom = CoreSim.Game.gambits.findIndex(g => g.kind === 'curse_lr');
+    const clIdxCustom = CoreSim.Game.gambits.findIndex(g => g.kind === 'chain_light');
+    assert.ok(lrIdxCustom < clIdxCustom, '[v90 Audit #2] Default speed preset starts with curse_lr before chain_light');
+    const [movedLr] = CoreSim.Game.gambits.splice(lrIdxCustom, 1);
+    const newClIdx = CoreSim.Game.gambits.findIndex(g => g.kind === 'chain_light');
+    CoreSim.Game.gambits.splice(newClIdx + 1, 0, movedLr); // static_field -> chain_light -> curse_lr -> light_bolt
+    CoreSim.ChronicleRuntime.captureLiveGameIntoActiveSlot();
+    // Reload this slot into live game
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(customSpdSl.slotId, true);
+    const skillOrderAfterReload = CoreSim.Game.gambits
+      .filter(g => ['static_field', 'chain_light', 'curse_lr', 'light_bolt'].includes(g.kind))
+      .map(g => g.kind);
+    assert.strictEqual(
+      skillOrderAfterReload.join(','),
+      'static_field,chain_light,curse_lr,light_bolt',
+      `[v90 Audit #2] Reloading slot preserved player custom speed order (${skillOrderAfterReload.join(' -> ')})`
+    );
+
+    // [v90 Audit #3] Pre-v78 legacy softcore save (_v78SoftcoreEvacFixed = false, _v90GambitMigrated = false) upgrades EVERYTHING on FIRST load!
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('远古软核升级号', 'softcore', 'shadow_assassin', 'zealot_penitent', 'lv88_endgame');
+    const legacyScSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    legacyScSl._v78SoftcoreEvacFixed = false;
+    legacyScSl._v90GambitMigrated = false;
+    legacyScSl.gambitPreset = 'speed';
+    legacyScSl.gambits = [
+      { id: 'g_evac', label: '旧版回城', enabled: true, threshold: 15, kind: 'evacuate' },
+      { id: 'g_rejuv', label: '喝药', enabled: true, threshold: 32, kind: 'self_heal', lastTick: -99 },
+      { id: 'g_merc', label: '喂随从', enabled: true, threshold: 28, kind: 'merc_heal', lastTick: -99 },
+      { id: 'g_static', label: '旧版爆发', enabled: true, threshold: 35, kind: 'static_field' },
+      { id: 'g_cl', label: '旧版群攻', enabled: true, threshold: 1, kind: 'chain_light' },
+      { id: 'g_lr', label: '旧版起手', enabled: true, threshold: 0, kind: 'curse_lr', lastTick: -99 },
+      { id: 'g_bolt', label: '旧版单点', enabled: true, threshold: 0, kind: 'light_bolt' }
+    ];
+    // Load ONCE (skipCapture = true to simulate fresh restore from IndexedDB!)
+    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(legacyScSl.slotId, true);
+    const evacAfter1stLoad = CoreSim.Game.gambits.find(g => g.kind === 'evacuate');
+    const lrIdx1stLoad = CoreSim.Game.gambits.findIndex(g => g.kind === 'curse_lr');
+    const clIdx1stLoad = CoreSim.Game.gambits.findIndex(g => g.kind === 'chain_light');
+    const sfAfter1stLoad = CoreSim.Game.gambits.find(g => g.kind === 'static_field');
+    assert.strictEqual(evacAfter1stLoad.enabled, false, '[v90 Audit #3] First load disabled softcore evacuate');
+    assert.ok(lrIdx1stLoad >= 0 && lrIdx1stLoad < clIdx1stLoad, `[v90 Audit #3] First load ALSO migrated curse_lr (${lrIdx1stLoad}) ahead of chain_light (${clIdx1stLoad})`);
+    assert.strictEqual(sfAfter1stLoad.threshold, 2, `[v90 Audit #3] First load ALSO normalized Assassin speed static_field threshold from 35 -> 2 charges (got ${sfAfter1stLoad.threshold})`);
+    assert.strictEqual(legacyScSl._v90GambitMigrated, true, '[v90 Audit #3] Stamped _v90GambitMigrated = true after first migration');
+
+    // [v90 Feature #2] Ranger Route A cannot output bow skills without a bow, blocks equipping swords/javelins on Route A, and switching to Route B auto-equips default starter javelin!
+    Math.random = () => 0.5;
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('游侠专武校验号', 'softcore', 'valkyrie_ranger', 'holy_crusader', 'pure_zero_legacy_lv1');
+    const rngSl90 = CoreSim.ChronicleRuntime.getActiveSlot();
+    assert.strictEqual(CoreSim.Game.equipped.weapon.baseId, 'hunter_bow', '[v90 Weapon] Lv.1 Ranger Route A starts with hunter_bow');
+    const rangerDummy = { uid: 'rng_d', name: '游侠靶子', hp: 50000, maxHp: 50000, lvl: 10, atkDmg: [5, 5], totalF: 50, elapsed: 0, resProfile: { phys: 0, light: 0, fire: 0, cold: 0, magic: 0 } };
+    CoreSim.Game.combat.enemies = [rangerDummy];
+
+    // 1) Unequip bow on Route A -> cannot manually cast Multi-Shot, Gambit picks unarmed_strike, direct executeHeroSkill('chain_light') deals 0 damage!
+    const savedStarterBow = CoreSim.Game.equipped.weapon;
+    CoreSim.Game.equipped.weapon = null;
+    CoreSim.Game.equipped.shield = null;
+    CoreSim.Game.combat.lastManualCastTick = -999;
+    assert.strictEqual(CoreSim.queueManualHeroSkill('chain_light'), false, '[v90 Weapon] Unarmed Ranger Route A rejected manual Multi-Shot');
+    const unarmedPick = CoreSim.pickHeroSkillFromGambit([rangerDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.strictEqual(unarmedPick.kind, 'unarmed_strike', `[v90 Weapon] Unarmed Ranger Route A fell back to unarmed_strike (got ${unarmedPick.kind})`);
+    const hpBeforeBlockedBow = rangerDummy.hp;
+    CoreSim.executeHeroSkill('chain_light', [rangerDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.strictEqual(rangerDummy.hp, hpBeforeBlockedBow, '[v90 Weapon] Unarmed Ranger Route A dealt 0 bow skill damage');
+
+    // 2) Trying to equip a sword or javelin into mainhand while on Route A is blocked by checkCanEquipToTarget
+    const testSword = CoreSim.createSocketedBase('crystal_sword', 2, 'normal', false);
+    testSword.reqLvlOverride = 1; testSword.reqStrOverride = 0; testSword.reqDexOverride = 0;
+    assert.strictEqual(CoreSim.checkCanEquipToTarget(testSword, 'weapon').ok, false, '[v90 Weapon] Ranger Route A blocked from equipping crystal_sword in mainhand');
+
+    // 3) Put bow back, then switch to Route B (Javelin) via BuildSynergyCore.switchDoctrine('B') -> automatically issues & equips default starter Javelin and stashes the bow!
+    CoreSim.Game.equipped.weapon = savedStarterBow;
+    CoreSim.BuildSynergyCore.switchDoctrine('B');
+    assert.strictEqual(rngSl90.charBuild.doctrine, 'B', '[v90 Weapon] Ranger switched to Route B');
+    assert.ok(CoreSim.Game.equipped.weapon && CoreSim.Game.equipped.weapon.baseId === 'titan_matriarch_jav', `[v90 Weapon] Switching to Route B auto-equipped starter Javelin (got ${CoreSim.Game.equipped.weapon?.baseId})`);
+    const hpBeforeJav = rangerDummy.hp;
+    CoreSim.executeHeroSkill('chain_light', [rangerDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
+    assert.ok(rangerDummy.hp < hpBeforeJav, `[v90 Weapon] Ranger Route B with starter Javelin dealt Lightning Fury damage (${hpBeforeJav - rangerDummy.hp})`);
+
+    // 4) Switch back to Route A -> automatically re-equips the existing starter bow from stash/bag without creating duplicates!
+    const stashAndBagCntBefore = CoreSim.Game.bag.length + CoreSim.Game.stash.length;
+    CoreSim.BuildSynergyCore.switchDoctrine('A');
+    assert.strictEqual(CoreSim.Game.equipped.weapon.baseId, 'hunter_bow', '[v90 Weapon] Switching back to Route A re-equipped hunter_bow');
+    assert.ok(CoreSim.Game.bag.length + CoreSim.Game.stash.length <= stashAndBagCntBefore + 1, '[v90 Weapon] Reused existing starter gear without duplicate spam');
+
+    console.log('[PASS] v90 Oculus Shield Non-Shrink, One-Time Gambit Migration, Route Weapon Restrictions & Auto Default Starter Weapon Verified!');
+  } finally {
+    Math.random = origRng90;
+  }
+}
+
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');

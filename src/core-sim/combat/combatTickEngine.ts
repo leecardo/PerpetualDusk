@@ -7,7 +7,8 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, BASE_CLASS_RESTRICTIONS,
   MASTERY_DEFS, MASTERY_DAMAGE_PROFILES, rollWeightedRuneFromPool, rollProceduralRareJewel, rollVariableHoradricJewel,
-  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool
+  getUniqueGrailRarityTier, getSetGrailRarityTier, rollWeightedUniqueFromPool, rollWeightedSetFromPool,
+  checkMasteryWeaponRequirement
 } from '../data';
 import { Game } from '../state';
 import {
@@ -1162,11 +1163,11 @@ export const ItemProcRuntime: any = {
         else Game.combat.chillingArmorTicks = 300;
         if (attacker) attacker.elapsed = Math.max(-6, attacker.elapsed - attacker.totalF * 0.16);
       }
-      // 眼球：奥术相位闪现（免除硬直 + 凝结 15% 法力护盾）
+      // 眼球：奥术相位闪现（免除硬直 + 凝结 15% 法力护盾，遵循护盾不缩水铁律）
       if (who === 'hero' && (st.proc_phase_blink_when_struck || 0) > 0 && Math.random() * 100 < st.proc_phase_blink_when_struck && this.canFire('struck_blink', 18)) {
         skipFhr = true;
         const blinkShield = Math.max(35, Math.round(Game.combat.hero.maxHp * 0.15));
-        Game.combat.hero.absorbShield = Math.min(Math.round(Game.combat.hero.maxHp * 0.55), (Game.combat.hero.absorbShield || 0) + blinkShield);
+        grantCappedAbsorbShield(Game.combat.hero, blinkShield, 0.55);
         if (typeof StageBridge !== 'undefined') {
           StageBridge.portalFrames = Math.max(StageBridge.portalFrames || 0, 10);
           StageBridge.pops.push({ text: `✦眼球闪现+${blinkShield}盾!`, x: 2.35, lane: 0, color: '#e879f9', ttl: 22 });
@@ -1349,10 +1350,43 @@ export const ItemProcRuntime: any = {
 export function executeHeroSkill(kind, aliveEnemies, heroStats, mercStats) {
   const mKey = getActiveMasteryKey();
   const kit = getActiveMasteryKit();
+  const docCodeEarly = kit.doctrine || 'A';
+  const eqWep = Game.equipped ? Game.equipped.weapon : null;
+  if (kind === 'unarmed_strike') {
+    const target0 = aliveEnemies && aliveEnemies[0];
+    if (target0 && target0.hp > 0) {
+      const riFist = calcEnemyEffectiveLightRes(target0, heroStats, mercStats, 'phys');
+      if (!riFist.immune) {
+        const fistDmg = Math.max(1, Math.floor(randInt(2, 5) * (1 - riFist.res / 100)));
+        damageEnemy(target0, fistDmg, heroStats);
+      }
+    }
+    const cNow = Game.combat;
+    if (cNow && (cNow.tick - (cNow._lastUnarmedWarnTick || -999)) >= 125) {
+      cNow._lastUnarmedWarnTick = cNow.tick;
+      const wRule = checkMasteryWeaponRequirement(mKey, docCodeEarly, 'light_bolt', eqWep);
+      pushLog(`⚠️ ${wRule.reason || '当前流派缺少本命武器，专精技能已停用（仅能徒手搏击）'}！请装备对应武器或在【角色加点】页点击当前流派卡片补领默认初始武器。`, 'text-amber-300 font-semibold');
+      if (typeof StageBridge !== 'undefined') {
+        StageBridge.pops.push({ text: wRule.shortPop || '缺少本命武器!', x: StageBridge.liveHeroPos?.x || 2.2, lane: 0, color: '#fbbf24', ttl: 24 });
+      }
+    }
+    return;
+  }
+  const wepSkillChk = checkMasteryWeaponRequirement(mKey, docCodeEarly, kind, eqWep);
+  if (!wepSkillChk.ok) {
+    const cNow = Game.combat;
+    if (cNow && (cNow.tick - (cNow._lastUnarmedWarnTick || -999)) >= 50) {
+      cNow._lastUnarmedWarnTick = cNow.tick;
+      pushLog(`⚠️ 技能释放受阻：${wepSkillChk.reason}！`, 'text-amber-300');
+      if (typeof StageBridge !== 'undefined') {
+        StageBridge.pops.push({ text: wepSkillChk.shortPop || '武器不符!', x: StageBridge.liveHeroPos?.x || 2.2, lane: 0, color: '#fbbf24', ttl: 20 });
+      }
+    }
+    return;
+  }
   const heroLvl = heroStats.heroLevel || 85;
   const lvlScale = calcHeroLevelDamageScale(heroLvl);
   const skillBonus = getEffectiveHeroSkillBonus(heroStats);
-  const eqWep = Game.equipped ? Game.equipped.weapon : null;
   const eqOff = Game.equipped ? Game.equipped.shield : null;
   const wepValid = eqWep && eqWep.identified && !eqWep.ethBroken && Array.isArray(eqWep.weaponDamage);
   const offWepValid = Boolean(heroStats.dual_wield_active && eqOff && eqOff.identified && !eqOff.ethBroken && Array.isArray(eqOff.weaponDamage));

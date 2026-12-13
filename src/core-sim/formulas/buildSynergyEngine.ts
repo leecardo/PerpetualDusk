@@ -1045,12 +1045,19 @@ export const BuildSynergyCore: any = {
   },
 
   switchDoctrine(docCode) {
-    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
+    const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
+    if (!hasCr) return;
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
     const next = docCode === 'B' ? 'B' : 'A';
-    if (b.doctrine === next) return;
+    if (b.doctrine === next) {
+      if (typeof ChronicleRuntime.ensureRouteDefaultWeaponEquipped === 'function') {
+        const rearmed = ChronicleRuntime.ensureRouteDefaultWeaponEquipped(next, false);
+        if (rearmed.changed) renderAll();
+      }
+      return;
+    }
     const priSpentNow = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
     if (priSpentNow > 0) {
       const curPriSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[b.doctrine || 'A'];
@@ -1066,15 +1073,20 @@ export const BuildSynergyCore: any = {
     if (!(sl.primaryMastery === 'primal_druid' && next === 'A') && Game.combat) Game.combat.hurricaneArmorTicks = 0;
     if (!(sl.primaryMastery === 'primal_druid' && next === 'B') && Game.combat) Game.combat.feralRageTicks = 0;
     if (Game.combat) { Game.combat.dualAoeTacticalCd = 0; Game.combat.dualAoeZoneTicks = 0; Game.combat.dualAoeZoneDmg = 0; }
+    let wepNote = '';
+    if (typeof ChronicleRuntime.ensureRouteDefaultWeaponEquipped === 'function') {
+      const eqRes = ChronicleRuntime.ensureRouteDefaultWeaponEquipped(next, true);
+      if (eqRes.changed && eqRes.weaponName) wepNote = ` · 已配装【${eqRes.weaponName}】`;
+    }
     if (Game.combat && Game.combat.hero) {
       Game.combat.hero.totalF = calcMasteryActionFrames(Game.combat.hero.skillKind || 'chain_light', getHeroAggregatedStats());
       Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
     }
     const docSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[next];
     SoundFx.cubeTransmute();
-    ChronicleRuntime.syncLedgerScopesAndSave();
-    pushLog(`⚔ 流派路线切换：【${sl.heroName}】已切换至【${docSpec ? docSpec.title : next}】(${docSpec ? docSpec.tag : ''})！`, 'text-amber-300 font-bold');
-    showToast(`已切换主专精流派为【${docSpec ? docSpec.title : next}】`, 'gold');
+    if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+    pushLog(`⚔ 流派路线切换：【${sl.heroName}】已切换至【${docSpec ? docSpec.title : next}】(${docSpec ? docSpec.tag : ''}${wepNote})！`, 'text-amber-300 font-bold');
+    showToast(`已切换主专精流派为【${docSpec ? docSpec.title : next}】${wepNote}`, 'gold');
     renderAll();
   },
 
@@ -1170,6 +1182,9 @@ export const BuildSynergyCore: any = {
       if (priSpentBefore === 0) {
         b.doctrine = opts.targetDoc;
         if (Game.combat) { Game.combat.dualAoeTacticalCd = 0; Game.combat.dualAoeZoneTicks = 0; Game.combat.dualAoeZoneDmg = 0; }
+        if (typeof ChronicleRuntime.ensureRouteDefaultWeaponEquipped === 'function') {
+          ChronicleRuntime.ensureRouteDefaultWeaponEquipped(b.doctrine, true);
+        }
       } else {
         routeLockWarn = `（主修已定契路线${b.doctrine}，已按当前锁定路线配点；如需切路线请先洗点）`;
       }

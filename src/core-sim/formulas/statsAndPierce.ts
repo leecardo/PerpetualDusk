@@ -9,7 +9,8 @@ import {
   BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS,
   BOW_QUIVER_ONLY_BASE_IDS, QUIVER_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
-  MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec
+  MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec,
+  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
@@ -182,6 +183,7 @@ export function applyGambitPresetMode(preset: 'speed' | 'balanced' | 'survival')
   Game.gambits = nextChain;
   if (sl) {
     sl.gambitPreset = mode;
+    sl._v90GambitMigrated = true;
     sl.gambits = JSON.parse(JSON.stringify(nextChain));
   }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
@@ -468,7 +470,14 @@ export function checkCanEquipToTarget(item, targetSlot) {
   const finalOkClass = okClass && okOffhandDualWield;
   let okHandCompat = true;
   let handCompatReason = '';
-  if (targetSlot === 'shield' || targetSlot === 'alt_shield') {
+  if (targetSlot === 'weapon') {
+    const activeDocNow = getActiveDoctrineCode(sl);
+    const routeWepChk = checkMasteryRouteWeaponEquipAllowed(activePri, activeDocNow, item);
+    if (!routeWepChk.ok) {
+      okHandCompat = false;
+      handCompatReason = routeWepChk.reason;
+    }
+  } else if (targetSlot === 'shield' || targetSlot === 'alt_shield') {
     const pairedMainSlot = targetSlot === 'alt_shield' ? 'alt_weapon' : 'weapon';
     const pairedMain = Game.equipped ? Game.equipped[pairedMainSlot] : null;
     const pairChk = checkWeaponOffhandPairCompat(pairedMain, item, activePri);
@@ -1903,6 +1912,10 @@ export function validateHeroSkillCastEligibility(
   const kit = getActiveMasteryKit();
   const sk = kit?.skills?.[skillKind];
   if (!sk) return { ok: false, reason: '无效技能', shortPop: '无效技能!' };
+  const wepReqChk = checkMasteryWeaponRequirement(mKey, kit.doctrine || 'A', skillKind, Game.equipped?.weapon || null);
+  if (!wepReqChk.ok) {
+    return { ok: false, reason: wepReqChk.reason, shortPop: wepReqChk.shortPop || '武器不符!' };
+  }
   const heroStats = heroStatsArg || getHeroAggregatedStats();
   const mercStats = mercStatsArg || getMercAggregatedStats();
   const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
@@ -1996,6 +2009,7 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     if (!g.enabled) continue;
     const sk = kit.skills[g.kind];
     if (!sk || !canPayMana(sk.mana)) continue;
+    if (!checkMasteryWeaponRequirement(mKey, kit.doctrine || 'A', g.kind, Game.equipped?.weapon || null).ok) continue;
 
     const isBossOrUber = Boolean(primary.isBoss || primary.isUber);
     const isToughWave = Boolean(isBossOrUber || primary.isElite);
@@ -2139,6 +2153,10 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
       }
       return { kind: 'light_bolt', name: sk.name, mana: sk.mana, isBasicFallback: false };
     }
+  }
+  const fbWepChk = checkMasteryWeaponRequirement(mKey, kit.doctrine || 'A', 'light_bolt', Game.equipped?.weapon || null);
+  if (!fbWepChk.ok) {
+    return { kind: 'unarmed_strike', name: `徒手搏击 (需${fbWepChk.reqLabel})`, mana: 0, isBasicFallback: true };
   }
   const fb = kit.skills.light_bolt;
   return { kind: 'light_bolt', name: fb.fallback || fb.name, mana: 0, isBasicFallback: true };

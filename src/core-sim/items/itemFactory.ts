@@ -7,7 +7,7 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, AFFIX_POOL,
   HORADRIC_JEWELS, JEWEL_MAP, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, PELT_OR_HELM_SUBTYPES,
   BASE_CLASS_RESTRICTIONS, BASE_TIER_UPGRADE_CHAIN, ELITE_BASE_UPGRADE_MAP,
-  rollProceduralRareJewel, rollVariableHoradricJewel, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, matchesRunewordBase
+  rollProceduralRareJewel, rollVariableHoradricJewel, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, checkMasteryRouteWeaponEquipAllowed, matchesRunewordBase
 } from '../data';
 import { Game } from '../state';
 import {
@@ -413,7 +413,7 @@ export function finalizeItemDefenseAndDamage(item) {
   }
   if (base.baseDamage) {
     const ed = item.modifiers.filter(m => m.stat === 'enhanced_damage_pct').reduce((s, m) => s + m.value, 0);
-    let [mn, mx] = base.baseDamage;
+    let [mn, mx] = Array.isArray(item.baseDamageOverride) ? item.baseDamageOverride : base.baseDamage;
     if (item.ethereal) { mn = Math.floor(mn * 1.5); mx = Math.floor(mx * 1.5); }
     item.weaponDamage = [Math.floor((mn * (100 + ed)) / 100), Math.floor((mx * (100 + ed)) / 100)];
   }
@@ -1183,6 +1183,9 @@ function isCandidateSlotCompatible(
 
   if (slot === 'ring' || slot === 'ring_2') {
     return base.slot === 'ring';
+  }
+  if (slot === 'weapon' && !checkMasteryRouteWeaponEquipAllowed(activePri, activeDoc, it).ok) {
+    return false;
   }
   if (slot === 'shield' && !checkWeaponOffhandPairCompat(mainWep, it, activePri).ok) {
     return false;

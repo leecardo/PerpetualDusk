@@ -103,6 +103,154 @@ export function isOffhandDualWieldEligible(baseId: string, primaryMastery: strin
   if (primaryMastery === 'valkyrie_ranger' && HAND_XBOW_BASE_IDS.includes(baseId)) return true;
   return false;
 }
+
+export const JAVELIN_OR_SPEAR_BASE_IDS: string[] = [
+  'titan_matriarch_jav'
+];
+
+export function isItemRangedBowOrXbow(item: any): boolean {
+  if (!item || !item.baseId) return false;
+  return BOW_QUIVER_ONLY_BASE_IDS.includes(item.baseId) || HAND_XBOW_BASE_IDS.includes(item.baseId);
+}
+
+export function isItemJavelinOrSpear(item: any): boolean {
+  if (!item || !item.baseId) return false;
+  if (JAVELIN_OR_SPEAR_BASE_IDS.includes(item.baseId)) return true;
+  const sub = BASES[item.baseId]?.subType;
+  return sub === 'spear' || sub === 'polearm';
+}
+
+export function isItemMeleeWeapon(item: any): boolean {
+  if (!item || !item.baseId) return false;
+  if (isItemRangedBowOrXbow(item) || JAVELIN_OR_SPEAR_BASE_IDS.includes(item.baseId)) return false;
+  const b = BASES[item.baseId];
+  if (!b || b.slot !== 'weapon') return false;
+  return b.subType === 'sword' || b.subType === 'mace' || b.subType === 'polearm' || b.subType === 'spear';
+}
+
+export function getMasteryRouteWeaponRule(
+  primaryMastery: string,
+  doctrineCode = 'A'
+): {
+  enforced: boolean;
+  reqLabel: string;
+  shortPop: string;
+  routeTitle: string;
+  restrictedSkills: string[];
+  matches: (item: any) => boolean;
+} {
+  const doc = doctrineCode === 'B' ? 'B' : 'A';
+  if (primaryMastery === 'valkyrie_ranger') {
+    if (doc === 'A') {
+      return {
+        enforced: true,
+        reqLabel: '弓或弩',
+        shortPop: '需装备弓弩!',
+        routeTitle: '路线A·物理风之力弓马',
+        restrictedSkills: ['static_field', 'chain_light', 'light_bolt'],
+        matches: (it: any) => Boolean(it && !it.ethBroken && isItemRangedBowOrXbow(it))
+      };
+    }
+    return {
+      enforced: true,
+      reqLabel: '标枪或战矛',
+      shortPop: '需装备标枪!',
+      routeTitle: '路线B·泰坦雷霆标枪马',
+      restrictedSkills: ['static_field', 'chain_light', 'light_bolt'],
+      matches: (it: any) => Boolean(it && !it.ethBroken && isItemJavelinOrSpear(it))
+    };
+  }
+  if (primaryMastery === 'shadow_assassin' && doc === 'B') {
+    return {
+      enforced: true,
+      reqLabel: '刺客武学拳爪',
+      shortPop: '需装备拳爪!',
+      routeTitle: '路线B·凤凰武学影刃',
+      restrictedSkills: ['static_field', 'chain_light', 'light_bolt'],
+      matches: (it: any) => Boolean(it && !it.ethBroken && CLAW_BASE_IDS.includes(it.baseId))
+    };
+  }
+  if (primaryMastery === 'zealot_penitent') {
+    return {
+      enforced: true,
+      reqLabel: '近战兵刃',
+      shortPop: '需近战武器!',
+      routeTitle: doc === 'B' ? '路线B·沸血舍身重击' : '路线A·亚瑞特双刃旋风',
+      restrictedSkills: ['static_field', 'chain_light', 'light_bolt'],
+      matches: (it: any) => Boolean(it && !it.ethBroken && isItemMeleeWeapon(it))
+    };
+  }
+  if (primaryMastery === 'holy_crusader' && doc === 'B') {
+    return {
+      enforced: true,
+      reqLabel: '近战剑锤兵刃',
+      shortPop: '需近战武器!',
+      routeTitle: '路线B·狂热圣剑盾击',
+      restrictedSkills: ['chain_light', 'light_bolt'],
+      matches: (it: any) => Boolean(it && !it.ethBroken && isItemMeleeWeapon(it))
+    };
+  }
+  if (primaryMastery === 'primal_druid' && doc === 'B') {
+    return {
+      enforced: true,
+      reqLabel: '近战或铁木变形兵刃',
+      shortPop: '需近战兵刃!',
+      routeTitle: '路线B·太古狼熊变形王',
+      restrictedSkills: ['chain_light', 'light_bolt'],
+      matches: (it: any) => Boolean(
+        it && !it.ethBroken && BASES[it.baseId]?.slot === 'weapon' &&
+        !isItemRangedBowOrXbow(it) && !JAVELIN_OR_SPEAR_BASE_IDS.includes(it.baseId)
+      )
+    };
+  }
+  return {
+    enforced: false,
+    reqLabel: '任意本职法器或兵刃',
+    shortPop: '',
+    routeTitle: '',
+    restrictedSkills: [],
+    matches: () => true
+  };
+}
+
+export function checkMasteryRouteWeaponEquipAllowed(
+  primaryMastery: string,
+  doctrineCode: string,
+  item: any
+): { ok: boolean; reason: string } {
+  if (!item || BASES[item.baseId]?.slot !== 'weapon') return { ok: true, reason: '' };
+  const rule = getMasteryRouteWeaponRule(primaryMastery, doctrineCode);
+  if (!rule.enforced) return { ok: true, reason: '' };
+  if (rule.matches(item)) return { ok: true, reason: '' };
+  const switchHint = primaryMastery === 'valkyrie_ranger'
+    ? `（如需使用该武器，请先在【角色加点】页切换至${doctrineCode === 'B' ? '路线A·物理风之力弓马' : '路线B·泰坦雷霆标枪马'}）`
+    : '';
+  return {
+    ok: false,
+    reason: `流派专武限制：当前【${rule.routeTitle}】主手仅限装备【${rule.reqLabel}】${switchHint}`
+  };
+}
+
+export function checkMasteryWeaponRequirement(
+  primaryMastery: string,
+  doctrineCode: string,
+  skillKind: string,
+  mainWeaponItem: any
+): { ok: boolean; reason: string; shortPop: string; reqLabel: string } {
+  const rule = getMasteryRouteWeaponRule(primaryMastery, doctrineCode);
+  if (!rule.enforced || !rule.restrictedSkills.includes(skillKind)) {
+    return { ok: true, reason: '', shortPop: '', reqLabel: rule.reqLabel };
+  }
+  if (rule.matches(mainWeaponItem)) {
+    return { ok: true, reason: '', shortPop: '', reqLabel: rule.reqLabel };
+  }
+  return {
+    ok: false,
+    reason: `【${rule.routeTitle}】需主手装备【${rule.reqLabel}】方可施放该专精技能`,
+    shortPop: rule.shortPop,
+    reqLabel: rule.reqLabel
+  };
+}
 export const PELT_OR_HELM_SUBTYPES: string[] = basesJson.PELT_OR_HELM_SUBTYPES;
 export const BASE_CLASS_RESTRICTIONS: Record<string, string[]> = basesJson.BASE_CLASS_RESTRICTIONS;
 export const ITEM_CLASS_RESTRICTION_OVERRIDES: Record<string, string[] | null> = basesJson.ITEM_CLASS_RESTRICTION_OVERRIDES;
