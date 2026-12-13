@@ -1140,10 +1140,19 @@ export function bindAllEvents() {
   const fifthSlotCardDom = document.getElementById('gambitFifthSlotCard');
   if (fifthSlotCardDom) {
     fifthSlotCardDom.addEventListener('click', e => {
-      const mBtn = (e.target as HTMLElement)?.closest('[data-mount-oskill]');
+      const targetEl = e.target as HTMLElement | null;
+      if (!targetEl) return;
+      const unmBtn = targetEl.closest('[data-unmount-oskill]');
+      if (unmBtn) {
+        SanctuaryBuildAndCodex.setMountedFifthSlotOskill(null);
+        renderGambitAndAtlasView();
+        return;
+      }
+      const mBtn = targetEl.closest('[data-mount-oskill]');
       if (!mBtn || (mBtn as HTMLButtonElement).disabled) return;
       const oid = mBtn.getAttribute('data-mount-oskill') || null;
-      SanctuaryBuildAndCodex.setMountedFifthSlotOskill(oid);
+      const curMountedId = getHeroAggregatedStats()?.mounted_oskill_v2?.oskillId || null;
+      SanctuaryBuildAndCodex.setMountedFifthSlotOskill(oid && oid === curMountedId ? null : oid);
       renderGambitAndAtlasView();
     });
   }

@@ -24,6 +24,7 @@ import {
   classifyEquippedElemPierceAndIncV2,
   createEmptyAggregatedStatsV2,
   extractOskillSourcesFromEquippedMapV2,
+  getMasteryPluginV2,
   getPrimaryDoctrineV2,
   getSecondaryDoctrineV2,
   resolveAvailableOskillMountsV2,
@@ -633,7 +634,7 @@ export function swapHeroWeaponSet() {
   }
   SoundFx.socketClink();
   const curWName = Game.equipped.weapon ? Game.equipped.weapon.displayName : '空手';
-  const boTag = heroSt.battle_orders_pct > 0 ? ` · 战争召唤BO常驻生效 (+${heroSt.battle_orders_pct}%血蓝/+1全技)` : '';
+  const boTag = heroSt.battle_orders_pct > 0 ? ` · 战争召唤BO快照生效中 (+${heroSt.battle_orders_pct}%血蓝)` : '';
   pushLog(`武器栏切枪 [X]：已切至【第 ${Game.activeWeaponSet === 1 ? 'I 主战' : 'II 副手'}套装】(${curWName})${boTag}！`, 'text-amber-200 font-semibold');
   showToast(`已切换至第 ${Game.activeWeaponSet === 1 ? 'I' : 'II'} 套主副手 (${curWName})${boTag}`, 'gold');
   renderAll();
@@ -668,11 +669,17 @@ export function returnReplacedGearToSafeContainer(prevItem) {
 }
 
 
+function resolveOskillItemSourceKey(it: any, slotKey: string): string {
+  return String(it?.uid || it?.uniqueId || it?.activeRunewordId || slotKey);
+}
+
 export function findEquippedTeleportChargeItem() {
   for (const slName of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
-    const it = Game.equipped[slName];
+    const it = Game.equipped?.[slName];
     if (!it || !it.identified) continue;
-    const cMod = (it.modifiers || []).find(m => m.stat === 'teleport_charges' && m.value > 0);
+    const cMod = (it.modifiers || []).find(
+      m => (m.stat === 'teleport_charges' || m.stat === 'teleport_charges_max') && m.value > 0
+    );
     if (cMod) {
       if (typeof it.curTeleCharges !== 'number') it.curTeleCharges = cMod.value;
       return { item: it, slot: slName, maxCharges: cMod.value };
@@ -682,13 +689,33 @@ export function findEquippedTeleportChargeItem() {
 }
 
 export function rechargeTeleportItemsAtCamp() {
-  const found = findEquippedTeleportChargeItem();
-  if (found && found.item.curTeleCharges < found.maxCharges) {
-    const missing = found.maxCharges - found.item.curTeleCharges;
-    const cost = Math.min(Game.drawer.materials.gold || 0, missing * 160);
-    Game.drawer.materials.gold = Math.max(0, (Game.drawer.materials.gold || 0) - cost);
-    found.item.curTeleCharges = found.maxCharges;
-    pushLog(`✦ 营地秘法充能：已自动补满【${found.item.displayName}】传送聚气 (${found.maxCharges}/${found.maxCharges})${cost > 0 ? `，花费 ${cost.toLocaleString()} 金币` : ''}。`, 'text-violet-300');
+  for (const slName of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
+    const it = Game.equipped?.[slName];
+    if (!it || !it.identified) continue;
+    const cMod = (it.modifiers || []).find(
+      m => (m.stat === 'teleport_charges' || m.stat === 'teleport_charges_max') && m.value > 0
+    );
+    if (!cMod) continue;
+    const maxCharges = cMod.value;
+    if (typeof it.curTeleCharges !== 'number') it.curTeleCharges = maxCharges;
+    if (it.curTeleCharges < maxCharges) {
+      const missing = maxCharges - it.curTeleCharges;
+      const cost = Math.min(Game.drawer.materials.gold || 0, missing * 160);
+      Game.drawer.materials.gold = Math.max(0, (Game.drawer.materials.gold || 0) - cost);
+      it.curTeleCharges = maxCharges;
+      pushLog(`✦ 营地秘法充能：已自动补满【${it.displayName}】传送聚气 (${maxCharges}/${maxCharges})${cost > 0 ? `，花费 ${cost.toLocaleString()} 金币` : ''}。`, 'text-violet-300');
+    }
+    const srcKey = resolveOskillItemSourceKey(it, slName);
+    if (Game.combat?.oskillStateV2?.charges) {
+      Game.combat.oskillStateV2.charges[srcKey] = maxCharges;
+    }
+  }
+  if (Game.combat) {
+    Game.combat.oskillBlinkDangerLockUntil = 0;
+    if (Game.combat.oskillStateV2) {
+      Game.combat.oskillStateV2.mercRecalled = false;
+      Game.combat.oskillStateV2.heroUnderDanger = false;
+    }
   }
 }
 
@@ -790,6 +817,10 @@ export function consumeTeleportChargeIfNeeded(prof) {
   if (!prof || prof.hasPermanentTeleport) return true;
   if (prof.chargeObj && prof.chargeObj.item.curTeleCharges > 0) {
     prof.chargeObj.item.curTeleCharges -= 1;
+    const srcKey = resolveOskillItemSourceKey(prof.chargeObj.item, prof.chargeObj.slot);
+    if (Game.combat?.oskillStateV2?.charges) {
+      Game.combat.oskillStateV2.charges[srcKey] = prof.chargeObj.item.curTeleCharges;
+    }
     return true;
   }
   return false;
@@ -886,8 +917,11 @@ export function switchMercenaryContract(newType) {
 
 export function getActiveDoctrineCode(slOpt = null) {
   const sl = slOpt || ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null);
-  if (sl && sl.charBuild && sl.charBuild.doctrine === 'B') return 'B';
-  return 'A';
+  const rawDoc = sl?.charBuild?.doctrine || sl?.charBuildV2?.priDoctrine || 'A';
+  const pri = sl?.primaryMastery || 'storm_sorcery';
+  const plug = getMasteryPluginV2(pri);
+  if (plug?.doctrines?.[rawDoc]) return rawDoc;
+  return rawDoc === 'B' ? 'B' : 'A';
 }
 
 // v65 借鉴《恐怖黎明》100% 跨系伤害类型转化探测器（无递归扫描在穿装备与2件双职套，驱动破免板、同系共鸣与元素超载自适应切换！）
@@ -954,6 +988,34 @@ export function getActiveDamageProfile() {
     if (pri === 'shadow_assassin')   return { elem: 'fire',  altElem: 'light', label: '炎雷', shortRes: '炎雷', fullRes: '凤凰三系(火雷双穿聚气)', sunderTag: '破电火板', selfResKey: 'lightning_resist' };
     if (pri === 'valkyrie_ranger')   return { elem: 'light', altElem: null,    label: '雷标', shortRes: '电',   fullRes: '泰坦雷标(裂变闪电穿刺)', sunderTag: '破电免板', selfResKey: 'lightning_resist' };
     if (pri === 'primal_druid')      return { elem: 'phys',  altElem: 'cold',  label: '狼熊', shortRes: '物寒', fullRes: '狼熊变形(狂怒物理撕裂)', sunderTag: '破物免板', selfResKey: 'phys' };
+  }
+  if (!MASTERY_DAMAGE_PROFILES[pri] || (doc !== 'A' && doc !== 'B')) {
+    const v2Doc = getPrimaryDoctrineV2(pri, doc);
+    if (v2Doc) {
+      const sortedEls = Object.entries(v2Doc.slots.single.baseDamageWeights)
+        .filter(([, w]) => (w || 0) > 0)
+        .sort((a, b) => (b[1] || 0) - (a[1] || 0));
+      const mainEl = (sortedEls[0]?.[0] || 'magic') as string;
+      const altEl = (sortedEls[1]?.[0] || null) as string | null;
+      const cnMap: Record<string, [string, string, string]> = {
+        phys: ['物', '破物免板', 'phys'],
+        fire: ['火', '破火免板', 'fire_resist'],
+        cold: ['冰', '破冰免板', 'cold_resist'],
+        light: ['电', '破电免板', 'lightning_resist'],
+        magic: ['魔', '破魔毒板', 'poison_resist'],
+        poison: ['毒', '破魔毒板', 'poison_resist'],
+      };
+      const [shortCn, sunderTag, selfResKey] = cnMap[mainEl] || cnMap.magic;
+      return {
+        elem: mainEl,
+        altElem: altEl,
+        label: shortCn,
+        shortRes: shortCn,
+        fullRes: `${v2Doc.name}(${shortCn}系主攻)`,
+        sunderTag,
+        selfResKey,
+      };
+    }
   }
   const base = MASTERY_DAMAGE_PROFILES[pri] || MASTERY_DAMAGE_PROFILES.storm_sorcery;
   return Object.assign({ label: base.shortRes, altElem: base.altElem || null }, base);
@@ -1153,7 +1215,6 @@ export function getHeroAggregatedStats() {
 
   // 注入手动分配的四维属性 (力/敏/体/精) 与 35% 副专精被动技能树加成
   let allocVitLife = 0, allocEneMana = 0;
-  let hasNativeBattleOrders = false;
   if (Boolean(BuildSynergyCore) && activeSlotObj) {
     const b = BuildSynergyCore.ensureBuild(activeSlotObj);
     const qrStats = ensureSlotQuestRewards(activeSlotObj).akaraAllStats || 0;
@@ -1370,7 +1431,6 @@ export function getHeroAggregatedStats() {
     const nativeDoctrine = getPrimaryDoctrineV2(activeMastery, activeSlotObj.charBuildV2?.priDoctrine || 'A');
     const nativeRanks = Object.fromEntries(Object.values(nativeDoctrine.slots).map(skill =>
       [skill.id, activeSlotObj.charBuildV2?.priRanks[skill.id] || 0]));
-    hasNativeBattleOrders = (nativeRanks['pen_battle_orders_cry'] || 0) > 0;
     const availOskills = resolveAvailableOskillMountsV2({
       nativeRanks,
       allSkillsBonus: st.all_skills || 0,
@@ -1517,16 +1577,15 @@ export function getHeroAggregatedStats() {
   st.quest_base_life = questLifeBonus;
   const baseLifeFromLvl = 240 + heroLvl * 8 + allocVitLife + questLifeBonus;
   const baseManaFromLvl = 150 + heroLvl * 5.5 + allocEneMana;
-  const rawBoGrant = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
-  // Core-Sim v2 D2 正统 +3 同职软顶：苦修本职穿戴 CTA 赋予基础等级封顶 +3，跨职穿戴享受全额等级！
-  const boBase = rawBoGrant > 0
-    ? (hasNativeBattleOrders ? Math.min(3, rawBoGrant) : rawBoGrant)
-    : 0;
-  const boSkillTotal = boBase > 0 ? (boBase + (st.all_skills || 0) + (swapBoOskill > 0 ? Math.min(2, swapShieldSkills) : 0)) : 0;
-  const ctaPct = boBase > 0 ? Math.min(95, 32 + boSkillTotal * 3) : 0;
+  // Core-Sim v2 CTA Battle Orders Snapshot Rule (`docs/CORE_SIM_V2.md`):
+  // Empty 5th slot never auto-casts; BO life/mana multiplier applies ONLY during the 120s snapshot after cast completion,
+  // using the cast-time effective level (learned `pen_battle_orders_cry` caps grant at +3; unlearned uses full grant).
+  const boBuffActive = Boolean(Game.combat && (Game.combat.oskillBoBuffTicks || 0) > 0);
+  const snapBoLv = boBuffActive ? Math.max(1, Math.floor(Game.combat.oskillBoSnapshotLvl || 1)) : 0;
+  const ctaPct = boBuffActive ? Math.min(72, 26 + snapBoLv * 3) : 0;
   const effBoPct = Math.max(ctaPct, mercBoLifePct) + (ctaPct > 0 && mercBoLifePct > 0 ? 10 : 0);
   const boMult = (1 + effBoPct / 100) * (1 + oakPct / 100);
-  st.battle_orders_pct = hasAnyCta ? Math.round(((boMult / (1 + oakPct / 100)) - 1) * 100) : 0;
+  st.battle_orders_pct = boBuffActive ? ctaPct : 0;
   st.maxHp = Math.round((baseLifeFromLvl + st.max_life * 2) * boMult);
   st.maxMana = Math.round((baseManaFromLvl + st.max_mana * 2) * (boMult / (1 + oakPct / 100)));
   return st;
@@ -1916,6 +1975,28 @@ export function getActiveMasteryKit() {
         light_bolt: ov.single
       }
     };
+  }
+  if (!MASTERY_SKILL_KITS[mKey] || (doc !== 'A' && doc !== 'B')) {
+    const plug = getMasteryPluginV2(mKey);
+    const v2Doc = plug?.doctrines?.[doc] || getPrimaryDoctrineV2(mKey, doc);
+    if (v2Doc) {
+      const isMart = v2Doc.slots.single.speedDriver === 'ias';
+      const isBow = Boolean(v2Doc.weaponRule?.allowedWeaponTags?.includes('bow'));
+      return {
+        ...baseKit,
+        kitTitle: v2Doc.name,
+        isMartial: isMart,
+        isRangedBow: isBow,
+        isDualAoeRoute: false,
+        doctrine: v2Doc.code,
+        skills: {
+          curse_lr: { ...baseKit.skills.curse_lr, name: v2Doc.slots.ward.name, gambit: `${v2Doc.slots.ward.name}（${v2Doc.slots.ward.summary}）` },
+          static_field: { ...baseKit.skills.static_field, name: v2Doc.slots.core.name, gambit: `${v2Doc.slots.core.name}（${v2Doc.slots.core.summary}）` },
+          chain_light: { ...baseKit.skills.chain_light, name: v2Doc.slots.aoe.name, gambit: `敌群≥2 释放【${v2Doc.slots.aoe.name}】` },
+          light_bolt: { ...baseKit.skills.light_bolt, name: v2Doc.slots.single.name, gambit: `单体聚焦【${v2Doc.slots.single.name}】` },
+        },
+      };
+    }
   }
   return Object.assign({ doctrine: 'A', isDualAoeRoute: Boolean(baseKit.isDualAoeRoute) }, baseKit);
 }

@@ -516,8 +516,7 @@ export function stepSingleTick() {
   const timeSlowMult = (c.timeDilationTicks || 0) > 0 ? 0.68 : 1.0;
   const durielFreezeMult = (heroStats.mi_duriel_holy_freeze || 0) > 0 ? 0.72 : 1.0;
   const speedFactor = (1 + Game.atlasRanks.at_rune_echo * 0.12) * (mercStats.enemySlowFactor || 1.0) * timeSlowMult * durielFreezeMult;
-  const baseEnemyWeakenPct = Math.min(25, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0));
-  const mercEnemyDmgFactor = mercStats.enemyDmgReductionFactor || 1.0;
+  const baselineWeakenPct = Math.min(25, Math.max(0, heroStats.enemy_dmg_weaken_pct || 0));
   for (const e of aliveEnemies) {
     if (e.hp <= 0) continue;
     e.elapsed += speedFactor * ((e.decrepifySlowTicks || 0) > 0 ? 0.70 : 1.0);
@@ -530,11 +529,11 @@ export function stepSingleTick() {
       const effMercAggro = effSnipe > 0 ? Math.max(0.24, baseAggro * (1 - effSnipe)) : (e.bypassDef ? baseAggro * (isNormalDiffCombat ? 0.86 : 0.72) : baseAggro);
       const pierceBoth = Boolean(e.pierceAllies && c.merc.hp > 0);
       const hitMerc = !pierceBoth && c.merc.hp > 0 && Math.random() < effMercAggro;
-      const activeWeakenPct = (e.weakenTicks || 0) > 0
-        ? (e.weakenPct || 15) * ((e.isBoss || e.isUber) ? (e.weakenBossEff ?? 0.5) : 1)
+      const cryWeakenPct = (e.weakenTicks || 0) > 0
+        ? (e.weakenPct || 0) * ((e.isBoss || e.isUber) ? (e.weakenBossEff ?? 0.5) : 1.0)
         : 0;
-      const effWeakenPct = Math.min(25, Math.max(baseEnemyWeakenPct, activeWeakenPct));
-      const enemyAtkMult = mercEnemyDmgFactor * (1 - effWeakenPct / 100);
+      const mergedWeakenPct = Math.min(25, Math.max(baselineWeakenPct, cryWeakenPct));
+      const enemyAtkMult = (mercStats.enemyDmgReductionFactor || 1.0) * (1 - mergedWeakenPct / 100);
       let raw = Math.max(1, Math.round(randInt(e.atkDmg[0], e.atkDmg[1]) * enemyAtkMult * ((e.decrepifySlowTicks || 0) > 0 ? 0.80 : 1.0)));
 
       if (e.projStyle && typeof StageBridge !== 'undefined') {

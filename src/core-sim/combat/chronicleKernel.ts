@@ -22,7 +22,9 @@ import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/bu
 import {
   calcKeystoneSynergyAuxMultiplier,
   createCombatStateV2,
+  createEmptyAggregatedStatsV2,
   activeOskillEffectsV2,
+  evalSkillLevelCurveV2,
   evaluateFifthSlotGambitTickV2,
   getSecondaryDoctrineV2,
   syncSlotCharBuildV2,
@@ -745,6 +747,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.inquisitorSealTicks = 0;
       c.oskillStateV2 = null;
       c.oskillBoBuffTicks = 0;
+      c.oskillBoSnapshotLvl = 0;
+      c.oskillBlinkDangerLockUntil = 0;
       c.oskillGrizzlyAlive = false;
       c.oskillActionReadyAt = 0;
       c.manualOskillRequested = false;
@@ -1201,7 +1205,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if (!c) return;
     const sl = this.getActiveSlot();
     const pScale = calcHeroLevelDamageScale(sl?.level || heroStats?.heroLevel || 85);
-    const deal = dealMitigated || ((e: any, raw: number, elem: any) => {
+    const dealKernelMitigated = dealMitigated || ((e: any, raw: number, elem: any) => {
       const r = calcSkillMitigatedDamage(e, raw, heroStats, mercStats, elem);
       if (!r.immune && r.dmg > 0) damageEnemy(e, r.dmg, heroStats);
     });
@@ -1220,37 +1224,70 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         c.oskillGrizzlyAlive = false;
       }
       const oskillState = c.oskillStateV2 ??= createCombatStateV2();
-      oskillState.currentTick = c.tick || 0;
+      const curTickNow = c.tick || 0;
+      oskillState.currentTick = curTickNow;
       oskillState.mana = c.hero.mana || 0;
       oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
-      oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
-      oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
+      // Keep charge map strictly synced with live item `curTeleCharges` (including camp/waypoint recharges!)
+      for (const avMount of (heroStats.available_oskills_v2 || [])) {
+        if (avMount?.spec?.isChargeBased && typeof avMount.curCharges === 'number') {
+          oskillState.charges[avMount.sourceItemId] = avMount.curCharges;
+        }
+      }
+      const liveHeroHpRatio = c.hero.hp > 0 ? c.hero.hp / Math.max(1, c.hero.maxHp) : 1;
+      const liveMercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
+      if (liveHeroHpRatio > 0.50 && liveMercHpRatio > 0.45) {
+        c.oskillBlinkDangerLockUntil = 0;
+        oskillState.mercRecalled = false;
+      }
+      const blinkAutoLocked = curTickNow < (c.oskillBlinkDangerLockUntil || 0);
+      oskillState.mercHpRatio = liveMercHpRatio;
+      oskillState.mercRecalled = blinkAutoLocked;
+      oskillState.heroUnderDanger = !blinkAutoLocked && c.hero.hp > 0 && liveHeroHpRatio <= 0.35;
       oskillState.aliveEnemyCount = aliveEnemies.length;
       oskillState.hasEliteOrBoss = aliveEnemies.some((e: any) => e.isElite || e.isBoss);
-      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, undefined, manualRequested);
+      const liveSpeedStatsV2 = createEmptyAggregatedStatsV2();
+      liveSpeedStatsV2.fcr_pct = heroStats.faster_cast_rate || 0;
+      liveSpeedStatsV2.ias_pct = heroStats.increased_attack_speed || 0;
+      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, liveSpeedStatsV2, manualRequested);
       c.manualOskillRequested = false;
-      if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
+      if (oskillDec.shouldTrigger && curTickNow >= (c.oskillActionReadyAt || 0)) {
         const spec = mountedOskillLive.spec;
-        c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
-        oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
+        c.oskillActionReadyAt = curTickNow + oskillDec.actionFrames;
+        oskillState.readyAt[spec.skillId] = curTickNow + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
         c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
         if (spec.activeBuffEffects) {
           oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
         }
         c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
         if (oskillDec.consumeOneCharge) {
-          oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
+          const nextChg = oskillDec.nextChargesRemaining ?? 0;
+          oskillState.charges[mountedOskillLive.sourceItemId] = nextChg;
           for (const eqKey of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
             const eqIt = Game.equipped?.[eqKey];
-            if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {
-              eqIt.curTeleCharges = oskillDec.nextChargesRemaining ?? 0;
+            if (!eqIt) continue;
+            const eqSrcId = String(eqIt.uid || eqIt.uniqueId || eqIt.activeRunewordId || eqKey);
+            if (eqSrcId === mountedOskillLive.sourceItemId) {
+              eqIt.curTeleCharges = nextChg;
               break;
             }
           }
         }
         const oid = mountedOskillLive.oskillId;
         if (oid === 'oskill_battle_orders') {
+          const prevMaxHp = Math.max(1, c.hero.maxHp || heroStats.maxHp || 1);
+          const prevMaxMana = Math.max(1, c.hero.maxMana || heroStats.maxMana || 1);
+          c.oskillBoSnapshotLvl = mountedOskillLive.effectiveSkillLevel;
           c.oskillBoBuffTicks = 120 * 25;
+          const postBoSt = getHeroAggregatedStats();
+          c.hero.maxHp = postBoSt.maxHp;
+          c.hero.maxMana = postBoSt.maxMana;
+          if (postBoSt.maxHp > prevMaxHp && c.hero.hp > 0) {
+            c.hero.hp = Math.min(postBoSt.maxHp, Math.round(c.hero.hp * (postBoSt.maxHp / prevMaxHp)));
+          }
+          if (postBoSt.maxMana > prevMaxMana) {
+            c.hero.mana = Math.min(postBoSt.maxMana, Math.round(c.hero.mana * (postBoSt.maxMana / prevMaxMana)));
+          }
           const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
           c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
           if (typeof StageBridge !== 'undefined') {
@@ -1264,6 +1301,13 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             StageBridge.pops.push({ text: `🐻古树巨熊降临(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: 5.6, lane: 2, color: '#4ade80', ttl: 24 });
           }
         } else if (oid === 'oskill_teleport' || oid === 'oskill_teleport_charge') {
+          // Consume danger incident latch (`heroUnderDanger = false`, `mercRecalled = true`) so 0-CD Teleport never self-stunlocks!
+          c.oskillBlinkDangerLockUntil = curTickNow + 125;
+          oskillState.heroUnderDanger = false;
+          oskillState.mercRecalled = true;
+          for (const em of aliveEnemies) {
+            em.elapsed = Math.max(0, (em.elapsed || 0) - Math.round((em.totalF || 25) * 0.35));
+          }
           if (c.merc && c.merc.hp > 0 && c.merc.hp / Math.max(1, c.merc.maxHp) <= 0.35) {
             c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
           }
@@ -1271,23 +1315,47 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
             StageBridge.pops.push({ text: '✦第5槽相位闪现!', x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#38bdf8', ttl: 20 });
           }
         } else if (oid === 'oskill_vampire_meteor') {
-          const metRaw = Math.round((165 + mountedOskillLive.effectiveSkillLevel * 28) * pScale);
+          const metCurve = spec.combatSkill
+            ? evalSkillLevelCurveV2(spec.combatSkill.flatDamageCurve, mountedOskillLive.effectiveSkillLevel)
+            : (165 + mountedOskillLive.effectiveSkillLevel * 28);
+          const casterIncMult = 1 + ((heroStats.v2_caster_ene_inc_pct || 0) + (heroStats.inc_dmg_all_v2 || 0)) / 240;
+          const metTotalRaw = Math.max(20, Math.round(metCurve * pScale * casterIncMult));
+          const metFire = Math.max(1, Math.round(metTotalRaw * 0.75));
+          const metMagic = Math.max(1, Math.round(metTotalRaw * 0.25));
           for (const em of aliveEnemies.slice(0, 5)) {
-            deal(em, metRaw, ['fire', 'magic']);
+            dealKernelMitigated(em, metFire, 'fire');
+            dealKernelMitigated(em, metMagic, 'magic');
           }
           if (typeof StageBridge !== 'undefined') {
             StageBridge.pops.push({ text: '☄️冥河陨火天降!', x: 7.5, lane: 1, color: '#f97316', ttl: 24 });
           }
         } else if (oid === 'oskill_chaos_whirlwind') {
-          const wwRaw = Math.round((95 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
+          const effLvWw = mountedOskillLive.effectiveSkillLevel;
+          const wwCurve = spec.combatSkill
+            ? evalSkillLevelCurveV2(spec.combatSkill.flatDamageCurve, effLvWw)
+            : (45 + effLvWw * 14);
+          const wepEq = Game.equipped?.weapon;
+          const avgWepWw = (wepEq && wepEq.identified && !wepEq.ethBroken && Array.isArray(wepEq.weaponDamage))
+            ? (wepEq.weaponDamage[0] + wepEq.weaponDamage[1]) / 2
+            : 65;
+          const wepScaleWw = spec.combatSkill
+            ? (spec.combatSkill.weaponScaleAtLv1 + Math.max(0, effLvWw - 1) * spec.combatSkill.weaponScalePerLvl)
+            : 1.15;
+          const edMultWw = 1 + Math.max(0, heroStats.enhanced_damage_pct || 0) / 280;
+          const wwTotalRaw = Math.max(24, Math.round((wwCurve * pScale + avgWepWw * wepScaleWw) * edMultWw));
+          const wwPhys = Math.max(1, Math.round(wwTotalRaw * 0.55));
+          const wwMagic = Math.max(1, Math.round(wwTotalRaw * 0.25));
+          const wwCold = Math.max(1, Math.round(wwTotalRaw * 0.20));
           for (const em of aliveEnemies.slice(0, 4)) {
-            deal(em, wwRaw, ['phys', 'magic']);
+            dealKernelMitigated(em, wwPhys, 'phys');
+            dealKernelMitigated(em, wwMagic, 'magic');
+            dealKernelMitigated(em, wwCold, 'cold');
           }
         }
       }
       if (c.oskillGrizzlyAlive && hasGrizzlyOnMain && Game.combat.tick % 18 === 0 && aliveEnemies[0]) {
         const bearRaw = Math.round((210 + mountedOskillLive.effectiveSkillLevel * 22) * pScale * (1 + (heroStats.summon_pack_power_pct || 0) / 140));
-        deal(aliveEnemies[0], bearRaw, 'phys');
+        dealKernelMitigated(aliveEnemies[0], bearRaw, 'phys');
       }
     } else if (!mountedOskillLive || mountedOskillLive.oskillId !== 'oskill_ancient_grizzly' || !mountedOskillLive.eligibleToActivate) {
       c.oskillGrizzlyAlive = false;
@@ -1699,6 +1767,15 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         const secKey = sl.secondaryMastery;
         const lead = aliveEnemies[0];
         const hitDmg = Math.max(20, Math.round(baseCross * spec.dmgMult));
+        // Declarative Core-Sim v2 `crossSkill.weaken` (e.g., Penitent Sec A Ironwall Cry: 15% for 50 ticks, 0.5x on Boss/Uber, max-merged up to 25%)
+        const v2CrossSpec = getSecondaryDoctrineV2(secKey, secDocLive)?.crossSkill;
+        if (v2CrossSpec?.weaken) {
+          for (const em of aliveEnemies) {
+            em.weakenTicks = Math.max(em.weakenTicks || 0, v2CrossSpec.weaken.durationTicks);
+            em.weakenPct = v2CrossSpec.weaken.pct;
+            em.weakenBossEff = v2CrossSpec.weaken.bossEffectiveness;
+          }
+        }
         if (secKey === 'storm_sorcery') {
           const sElem = secDocLive === 'B' ? ['cold', 'fire'] : 'light';
           for (const em of aliveEnemies) {
@@ -1742,14 +1819,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           }
         } else if (secKey === 'zealot_penitent') {
           if (secDocLive === 'A') {
-            const weakenSpec = getSecondaryDoctrineV2('zealot_penitent', 'A').crossSkill.weaken;
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-8, em.elapsed - em.totalF * spec.slowFrac);
-              if (weakenSpec) {
-                em.weakenTicks = Math.max(em.weakenTicks || 0, weakenSpec.durationTicks);
-                em.weakenPct = Math.max(em.weakenPct || 0, weakenSpec.pct);
-                em.weakenBossEff = weakenSpec.bossEffectiveness;
-              }
               dealKernelMitigated(em, hitDmg, 'phys');
             }
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));
