@@ -192,6 +192,10 @@ export function renderBattleDynamic() {
   const tacStrip = document.getElementById('tacticalActiveSkillStrip');
   if (tacStrip) {
     const kitNow = getActiveMasteryKit();
+    const heroStTac = getHeroAggregatedStats();
+    const mountedOskTac = heroStTac.mounted_oskill_v2 || null;
+    const availOskTac = Array.isArray(heroStTac.available_oskills_v2) ? heroStTac.available_oskills_v2 : [];
+    const blockedOskTac = !mountedOskTac ? availOskTac.find((x: any) => !x.eligibleToActivate) : null;
     const isMeleeTac = Boolean(kitNow.isMartial && !kitNow.isTrapRanged && !kitNow.isRangedBow);
     const skOrder: Array<[string, string]> = [
       ['curse_lr', '5'],
@@ -199,18 +203,27 @@ export function renderBattleDynamic() {
       ['chain_light', '7'],
       ['light_bolt', '8']
     ];
-    const kitSig = `${getActiveMasteryKey()}:${kitNow.doctrine || 'A'}`;
-    if (tacStrip.getAttribute('data-kit-sig') !== kitSig || !tacStrip.querySelector('[data-tactical-dash]')) {
+    const oskSig = mountedOskTac
+      ? `osk:${mountedOskTac.oskillId}:${mountedOskTac.effectiveSkillLevel}`
+      : (blockedOskTac ? `blk:${blockedOskTac.oskillId}` : 'osk:none');
+    const kitSig = `${getActiveMasteryKey()}:${kitNow.doctrine || 'A'}:${oskSig}`;
+    if (tacStrip.getAttribute('data-kit-sig') !== kitSig || !tacStrip.querySelector('[data-tactical-dash]') || !tacStrip.querySelector('[data-manual-oskill]')) {
       tacStrip.setAttribute('data-kit-sig', kitSig);
       const btnsHtml = skOrder.map(([k, hk]) => {
         const skObj = kitNow.skills?.[k];
         if (!skObj) return '';
         return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]" title="快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})"><span class="pd-kb-hint">[${hk}] </span>${skObj.name}</button>`;
       }).join('');
+      const oskTitle = mountedOskTac
+        ? `快捷键 9 / F5：第 5 主动槽【${mountedOskTac.spec.name}】实战 Lv.${mountedOskTac.effectiveSkillLevel}（来源：${mountedOskTac.sourceItemName}${mountedOskTac.requiresWeaponSwapCast ? ` · 副手切手 ${mountedOskTac.swapFramePenalty} 帧` : ''} · 自动规则：${mountedOskTac.spec.defaultGambitRuleDesc}）`
+        : (blockedOskTac
+          ? `🔒 第 5 槽切手防火墙拦截【${blockedOskTac.spec.name}】：${blockedOskTac.ineligibleReason}`
+          : '第 5 主动槽 (oskill)：穿戴《战争召唤》《谜团》《百兽盟约》《娜吉秘杖》《混沌》等赋予跨职技能的装备后自动激活');
       tacStrip.innerHTML = `
         <div class="flex flex-wrap items-center gap-1">
           <span class="text-[10px] text-[#8f7f68] mr-0.5">瞬发技:</span>
           ${btnsHtml}
+          <button type="button" data-manual-oskill="1" class="px-2 py-0.5 rounded border transition cursor-pointer select-none" title="${oskTitle}"></button>
         </div>
         <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition cursor-pointer select-none" title="快捷键 F / Q：取消攻击前后摇、挣脱冰缓并锁定首领，近战获 +25% 致命暴击突袭，远程获 +35% 闪避与 14% 护盾滑步"></button>
       `;
@@ -227,6 +240,39 @@ export function renderBattleDynamic() {
       if (btnEl.className !== nextCls) btnEl.className = nextCls;
       const nextLbl = `[${hk}] ${skObj.name}`;
       if (btnEl.textContent !== nextLbl) btnEl.textContent = nextLbl;
+    }
+    const oskBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-manual-oskill="1"]');
+    if (oskBtnEl) {
+      let oskLbl = '[9] 第5槽:空';
+      let oskCls = 'px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#100e0c] border-dashed border-[#332a20] text-[#786d5d]';
+      if (mountedOskTac) {
+        const oid = mountedOskTac.oskillId;
+        const shortN = mountedOskTac.spec.name.split(' ')[0];
+        let stateSuffix = mountedOskTac.requiresWeaponSwapCast ? '·切4F' : '';
+        let activeGlow = false;
+        if (oid === 'oskill_battle_orders' && (c.oskillBoBuffTicks || 0) > 0) {
+          stateSuffix = `·${Math.ceil(c.oskillBoBuffTicks / 25)}s`;
+          activeGlow = true;
+        } else if (oid === 'oskill_inquisitor_seal' && (c.inquisitorSealTicks || 0) > 0) {
+          stateSuffix = `·阵${Math.ceil(c.inquisitorSealTicks / 25)}s`;
+          activeGlow = true;
+        } else if (oid === 'oskill_ancient_grizzly' && c.oskillGrizzlyAlive) {
+          stateSuffix = '·🐻驻场';
+          activeGlow = true;
+        } else if (mountedOskTac.spec.isChargeBased) {
+          stateSuffix = `·${mountedOskTac.curCharges ?? 0}发`;
+        }
+        oskLbl = `[9] ★${shortN} Lv.${mountedOskTac.effectiveSkillLevel}${stateSuffix}`;
+        oskCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${activeGlow
+          ? 'bg-teal-950/90 border-teal-400 text-teal-100 font-bold'
+          : 'bg-[#1b160e] hover:bg-[#282012] border-amber-500/75 text-amber-200 font-semibold'}`;
+      } else if (blockedOskTac) {
+        const shortBlk = blockedOskTac.spec.name.split(' ')[0];
+        oskLbl = `[9] 🔒${shortBlk}(受限)`;
+        oskCls = 'px-2 py-0.5 rounded border transition cursor-pointer select-none bg-red-950/45 border-red-800/65 text-red-300/90';
+      }
+      if (oskBtnEl.textContent !== oskLbl) oskBtnEl.textContent = oskLbl;
+      if (oskBtnEl.className !== oskCls) oskBtnEl.className = oskCls;
     }
     const dashBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-tactical-dash="1"]');
     if (dashBtnEl) {
@@ -1728,6 +1774,62 @@ export function renderWorkshopView() {
   }
 }
 
+export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null): string {
+  const avail: Array<any> = Array.isArray(heroStats?.available_oskills_v2) ? heroStats.available_oskills_v2 : [];
+  const mounted = heroStats?.mounted_oskill_v2 || null;
+  const c = Game.combat;
+  if (avail.length === 0) {
+    return `
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="font-bold text-amber-200/90">★ 第 5 主动技能槽 (装备赋予 oskill 跨职槽 · 快捷键 [9])</span>
+        <span class="text-[10px] mono-num px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400">当前未检出 oskill 装备</span>
+      </div>
+      <div class="text-[11px] text-[#9e907d]">穿戴《战争召唤》(副手切手4帧战吼)、《谜团》(相位传送)、《百兽盟约/古树魂匣》(古树巨熊)、《娜吉秘杖》(69发聚气传送)、《混沌》(魔影旋风) 或《塔格奥4件》(冥河陨石) 后自动点亮并接入 25fps Gambit 调度。</div>
+    `;
+  }
+  const pillsHtml = avail.map(m => {
+    const isSelected = mounted && mounted.oskillId === m.oskillId && mounted.sourceItemId === m.sourceItemId;
+    const softCapped = m.sameClassCappedBaseLevel < m.rawGrantedLevel;
+    const swapTag = m.slotGroup === 'weapon_swap'
+      ? (m.eligibleToActivate ? `副手切手(${m.swapFramePenalty}F)` : '🔒副手防火墙拦截')
+      : '主手激活栏';
+    const chargeTag = m.spec.isChargeBased ? ` · 聚气 ${m.curCharges ?? 0}发` : '';
+    const cls = !m.eligibleToActivate
+      ? 'bg-red-950/40 border-red-800/70 text-red-300 opacity-85 cursor-not-allowed'
+      : (isSelected
+        ? 'bg-amber-950/90 border-amber-400 text-amber-100 font-bold shadow-sm'
+        : 'bg-[#16130f] hover:bg-[#221c14] border-[#453827] text-[#d6c4a5] cursor-pointer');
+    return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? 'disabled' : ''} title="${m.eligibleToActivate ? `点击挂载【${m.spec.name}】至第 5 主动槽（来源：${m.sourceItemName}）` : `不可激活：${m.ineligibleReason}`}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
+      <span>${isSelected ? '★已挂载 ' : (m.eligibleToActivate ? '◇可切换 ' : '🔒 ')}${m.spec.name}</span>
+      <span class="text-[10px] opacity-90 ml-1">Lv.${m.effectiveSkillLevel}${softCapped ? '(本职+3顶)' : ''} · ${swapTag}${chargeTag}</span>
+    </button>`;
+  }).join('');
+
+  let liveStatus = '所有检出 oskill 均处于未满足激活条件状态（详见上方拦截原因）';
+  if (mounted) {
+    const activeNotes: string[] = [];
+    if (mounted.oskillId === 'oskill_battle_orders' && c && (c.oskillBoBuffTicks || 0) > 0) {
+      activeNotes.push(`战斗体制生效中 (${Math.ceil(c.oskillBoBuffTicks / 25)}s)`);
+    }
+    if (mounted.oskillId === 'oskill_ancient_grizzly' && c && c.oskillGrizzlyAlive) {
+      activeNotes.push('古树巨熊驻场协战中');
+    }
+    if (mounted.oskillId === 'oskill_inquisitor_seal' && c && (c.inquisitorSealTicks || 0) > 0) {
+      activeNotes.push(`净罪圣印生效中 (${Math.ceil(c.inquisitorSealTicks / 25)}s)`);
+    }
+    liveStatus = `当前 Gambit 自动规则 (${mounted.sourceItemName})：${mounted.spec.defaultGambitRuleDesc}${activeNotes.length > 0 ? ` ｜ ★ ${activeNotes.join(' · ')}` : ''}`;
+  }
+
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <span class="font-bold text-amber-200">★ 第 5 主动技能槽 (oskill 跨职装备技能 · 快捷键 [9] / 自动 Gambit)</span>
+      <span class="text-[10px] mono-num text-teal-300">${sl?.charBuildV2?.mountedOskillId ? '手动指定挂载' : '按优先级自动择优挂载'} · 检出 ${avail.length} 项</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}</div>
+    <div class="text-[11px] text-[#c7b79d] mono-num">${liveStatus}</div>
+  `;
+}
+
 export function renderGambitAndAtlasView() {
   const showGambitInChar = Game.activeTab === 'character';
   const showAtlasInAltar = (Game.activeTab === 'workshop' && Game.workshopTab === 'atlas_embed') || Game.activeTab === 'gambit';
@@ -1744,6 +1846,12 @@ export function renderGambitAndAtlasView() {
   const postureReadoutEl = document.getElementById('gambitActivePostureReadout');
   if (postureReadoutEl) {
     postureReadoutEl.textContent = `当前战术姿态：${pSpec.desc}`;
+  }
+  const fifthSlotCardEl = document.getElementById('gambitFifthSlotCard');
+  if (fifthSlotCardEl) {
+    const heroStGam = getHeroAggregatedStats();
+    const slGam = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
+    fifthSlotCardEl.innerHTML = renderFifthSlotOskillGambitHtml(heroStGam, slGam);
   }
   const gMKey = getActiveMasteryKey();
   const gDocB = getActiveDoctrineCode() === 'B';

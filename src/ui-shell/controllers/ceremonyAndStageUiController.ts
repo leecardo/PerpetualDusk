@@ -2411,6 +2411,8 @@ export const Stage9Runtime: any = {
         e.preventDefault(); queueManualHeroSkill('chain_light'); renderBattleDynamic();
       } else if ((e.key === '8' || e.key === 'F4') && Game.activeTab === 'battle') {
         e.preventDefault(); queueManualHeroSkill('light_bolt'); renderBattleDynamic();
+      } else if ((e.key === '9' || e.key === 'F5') && Game.activeTab === 'battle') {
+        e.preventDefault(); if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.triggerFifthSlotOskillManual(); renderBattleDynamic();
       } else if ((e.key === 'f' || e.key === 'F' || e.key === 'q' || e.key === 'Q') && Game.activeTab === 'battle') {
         e.preventDefault(); triggerTacticalManeuver(); renderBattleDynamic();
       } else if (e.key === 'c' || e.key === 'C') {

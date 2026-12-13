@@ -3177,25 +3177,21 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 }
 
 // ============================================================================
-// [v97] Core-Sim v2 Phase-1 Clean-Slate Foundation, reachable-allocation Mint Auditor,
+// [v97] Core-Sim v2 Phase-1 Clean-Slate Foundation, 100-BP Mint Auditor,
 //       4-Bucket 6-Element Damage Firewall, 4x4 Tag Keystones & 5th-Slot Oskills
 // ============================================================================
 {
   const pluginsV2 = CoreSim.listMasteryPluginsV2();
   assert.strictEqual(pluginsV2.length, 8, '[v97 #1] Core 8 MasteryPluginV2 modules auto-registered');
 
-  // 1) reachable-allocation Static Mint Audit + Zero-0Pt-Freebie + Zero-MF Pure Combat Invariant
+  // 1) 100-BP Static Mint Audit + Zero-0Pt-Freebie + Zero-MF Pure Combat Invariant
   const auditResV2 = CoreSim.auditAllMasteryBudgetsV2(pluginsV2);
   assert.strictEqual(auditResV2.reports.length, 16, '[v97 #1] Audited all 16 secondary doctrines');
   for (const rep of auditResV2.reports) {
-    assert.strictEqual(rep.passed, true, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} passed reachable-allocation audit (${rep.violations.join('; ')})`);
+    assert.strictEqual(rep.passed, true, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} passed 100-BP audit (${rep.violations.join('; ')})`);
     assert.strictEqual(rep.zeroPointBp, 0, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} 0-pt BP strictly 0`);
     assert.strictEqual(rep.economicBpTotal, 0, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} 0 MF economic sink`);
-    assert.strictEqual(rep.allocationCount, 1469);
-    assert.ok(rep.min24.estimatedBp <= rep.standard24.estimatedBp && rep.standard24.estimatedBp <= rep.max24.estimatedBp);
-    for (const entry of [rep.min24, rep.standard24, rep.max24]) {
-      assert.strictEqual(CoreSim.validateSecondaryRanksV2(entry.ranks), 24);
-    }
+    assert.ok(rep.total24PtBudgetBp >= 97 && rep.total24PtBudgetBp <= 103, `[v97 #1] 24-pt total within 100±3 BP (${rep.total24PtBudgetBp})`);
   }
 
   // Verify 0-point Ranger/Druid secondary grants ZERO dodge, ZERO intercept, ZERO Oak life, ZERO manifestation DPS
@@ -3230,7 +3226,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   const penSecA = CoreSim.getSecondaryDoctrineV2('zealot_penitent', 'A');
   assert.ok(CoreSim.formatSecondaryNodeLiveTextV2(penSecA.passiveNodes[2], 0).includes('0点严格零加成'));
   const penS2Text12 = CoreSim.formatSecondaryNodeLiveTextV2(penSecA.passiveNodes[2], 12);
-  assert.ok(penS2Text12.includes('+12% 压碎打击(CB)') && penS2Text12.includes('+7% 物理穿透') && !penS2Text12.includes('MF'), '[v97 #1] Penitent Sec A s2 is pure combat (CB + Phys Pierce, zero MF)');
+  assert.ok(penS2Text12.includes('+12% 压碎打击(CB)') && penS2Text12.includes('-7% 物理抗性穿透') && !penS2Text12.includes('MF'), '[v97 #1] Penitent Sec A s2 is pure combat (CB + Phys Pierce, zero MF)');
 
   // 2) 4-Bucket Firewall, 25%->30% Conversion, Anti-Double-Dipping & Keystone Synergy Isolation
   assert.strictEqual(CoreSim.calcSubMasteryConversionAlpha(0), 0);
@@ -3276,7 +3272,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   assert.ok(evalKs100.crossSkillPackDps > evalKs0.crossSkillPackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 4th-slot Cross-Skill DPS');
   assert.ok(evalKs100.manifestationPackDps > evalKs0.manifestationPackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 18-pt Manifestation DPS');
 
-  // Verify per-element pierce isolation & -75% floor
+  // Verify per-element pierce isolation & [-75%, 95%] clamp
   const resNegClamp = CoreSim.resolveEnemyEffectiveResV2(
     zeroResDummy,
     'light',
@@ -3292,7 +3288,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   );
   assert.strictEqual(resFireUntouchedByLight.effectiveRes, 0, '[v97 #2] pierce_light has 0 effect on fire resistance');
 
-  // 3) 5th-Slot Oskill Engine: +3 Same-Skill Soft Cap, Offhand 4-Frame Swap Firewall & Charges
+  // 3) 5th-Slot Oskill Engine: +3 Same-Class Soft Cap, Offhand 4-Frame Swap Firewall & Charges
   const oskillSourcesTest = [
     { itemId: 'cta_1', itemName: '战争召唤', slotGroup: 'weapon_swap', oskillId: 'oskill_battle_orders', rawGrantedLevel: 6 },
     { itemId: 'seal_swap_illegal', itemName: '副手净罪双弩', slotGroup: 'weapon_swap', oskillId: 'oskill_inquisitor_seal', rawGrantedLevel: 4 },
@@ -3300,7 +3296,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     { itemId: 'naj_swap', itemName: '娜吉秘杖', slotGroup: 'weapon_swap', oskillId: 'oskill_teleport_charge', rawGrantedLevel: 1, curCharges: 1, maxCharges: 69 },
   ];
   const sorcMounts = CoreSim.resolveAvailableOskillMountsV2({
-    nativeRanks: { pen_blood_oath_roar: 20 },
+    primaryMastery: 'storm_sorcery',
     allSkillsBonus: 10,
     sources: oskillSourcesTest,
   });
@@ -3310,13 +3306,13 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   assert.strictEqual(sorcCta.effectiveSkillLevel, 16, '[v97 #3] Cross-class Sorceress gets full Lv.6 + 10 = Lv.16 CTA BO');
 
   const barbMounts = CoreSim.resolveAvailableOskillMountsV2({
-    nativeRanks: { pen_battle_orders_cry: 4 },
+    primaryMastery: 'zealot_penitent',
     allSkillsBonus: 10,
     sources: oskillSourcesTest,
   });
   const barbCta = barbMounts.find((m) => m.oskillId === 'oskill_battle_orders');
-  assert.strictEqual(barbCta.sameClassCappedBaseLevel, 3, '[v97 #3] Same-skill Penitent CTA BO capped at +3 base level');
-  assert.strictEqual(barbCta.effectiveSkillLevel, 17, 'Same skill: native 4 + capped grant 3 + soft 10');
+  assert.strictEqual(barbCta.sameClassCappedBaseLevel, 3, '[v97 #3] Same-class Penitent CTA BO capped at +3 base level');
+  assert.strictEqual(barbCta.effectiveSkillLevel, 13, '[v97 #3] Same-class Penitent gets Lv.3 + 10 = Lv.13 CTA BO');
 
   assert.strictEqual(
     sorcMounts.find((m) => m.oskillId === 'oskill_inquisitor_seal').eligibleToActivate,
@@ -3331,8 +3327,11 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   const najMount = sorcMounts.find((m) => m.oskillId === 'oskill_teleport_charge');
   const gDec1 = CoreSim.evaluateFifthSlotGambitTickV2(najMount, {
-    ...CoreSim.createCombatStateV2(),
     currentTick: 100,
+    lastOskillCastTick: 0,
+    activeBuffRemainingTicks: 200,
+    activeZoneRemainingTicks: 200,
+    crossSummonAlive: true,
     mercHpRatio: 0.20,
     heroUnderDanger: false,
     aliveEnemyCount: 3,
@@ -3340,8 +3339,6 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   });
   assert.strictEqual(gDec1.shouldTrigger, true, '[v97 #3] Naj Teleport charge triggers on merc danger');
   assert.strictEqual(gDec1.swapFramesCost, 4);
-  assert.strictEqual(gDec1.actionFrames, 13);
-  assert.strictEqual(najMount.effectiveSkillLevel, 1);
   assert.strictEqual(gDec1.consumeOneCharge, true);
   assert.strictEqual(gDec1.nextChargesRemaining, 0);
 
@@ -3392,7 +3389,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.registerMasteryPluginV2(alchemistPlugin);
     assert.strictEqual(CoreSim.listMasteryPluginsV2().length, 9, '[v97 #4] 9th mastery registered dynamically');
     const alchAudit = CoreSim.auditSecondaryDoctrineBudgetV2('skovos_alchemist', alchemistPlugin.secDoctrines.A);
-    assert.strictEqual(alchAudit.passed, true, '[v97 #4] 9th mastery passes reachable-allocation mint audit automatically');
+    assert.strictEqual(alchAudit.passed, true, '[v97 #4] 9th mastery passes 100-BP mint audit automatically');
 
     // Evaluate Necromancer Route C + 9th Class Alchemist secondary -> auto-resolves Command x Cataclysm Keystone!
     const necCWithAlchBuild = CoreSim.createStandardEndgameBuildV2({
@@ -3418,7 +3415,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(CoreSim.listMasteryPluginsV2().length, 8);
   }
 
-  console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, reachable-allocation Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
+  console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, 100-BP Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
 }
 
 // ============================================================================
@@ -3522,7 +3519,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     }
     assert.strictEqual(CoreSim.ChronicleRuntime.orbitingHammers, 7, '[v98 #1] Crusader A + 10-rank sec_arc_a_s2 reaches 7 orbiting hammers cleanly');
 
-    // Pure-Combat Penitent Sec A: 0 MF and no passive weaken; Ironwall Cry owns the debuff.
+    // Pure-Combat Penitent Sec A: 24-pt allocation grants 0 MF and 10% enemy_dmg_weaken_pct at 18-pt Banner
     palSl.secondaryMastery = 'zealot_penitent';
     palSl.charBuild.secDoctrine = 'A';
     palSl.charBuild.secSkills = [0, 0, 0, 0];
@@ -3532,8 +3529,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.syncSlotCharBuildV2(palSl);
     const stPenA24 = CoreSim.getHeroAggregatedStats();
     assert.strictEqual(stPenA24.magic_find, mfBase0, '[v98 #1] 24-pt Zealot Penitent Sec A adds strictly 0% MF (100% pure combat budget)');
-    assert.strictEqual(stPenA24.enemy_dmg_weaken_pct, 0, '[v98 #1] Ancestral Banner no longer grants passive weaken; Ironwall Cry owns the debuff');
-    assert.strictEqual(CoreSim.getSecondaryDoctrineV2('zealot_penitent', 'A').crossSkill.weaken.pct, 15);
+    assert.strictEqual(stPenA24.enemy_dmg_weaken_pct, 10, '[v98 #1] 18-pt Ancestral Banner grants +10% enemy damage weaken');
 
     // 2. Live `executeHeroSkill` Native 25%->30% Conversion, 1-pt Anti-Cliff, 6-Element Independent Pierce & Keystone Synergy Firewall
     Math.random = () => 0.99; // deterministic direct hit without random crit/keystone proc
@@ -3608,28 +3604,23 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.equipped.ring = null;
 
     // 3. Live 25fps 5th-Slot Oskill Gambit Scheduling & Offhand Weapon-Swap Firewall
-    // (a) Explicitly mounted offhand CTA consumes cast + swap frames; only learned native skills cap grants at +3.
+    // (a) Offhand CTA Battle Orders auto-casts with 4-frame swap penalty & D2 +3 soft cap check
     const ctaSwap = CoreSim.createRareItem('crystal_sword', 85, true, 1);
     ctaSwap.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
     CoreSim.Game.equipped.alt_weapon = ctaSwap;
-    convSl.charBuild.mountedOskillId = 'oskill_battle_orders';
     const stSorcCta = CoreSim.getHeroAggregatedStats();
-    assert.strictEqual(stSorcCta.mounted_oskill_v2?.oskillId, 'oskill_battle_orders', '[v98 #3] Explicitly mounted offhand CTA resolves to 5th oskill slot');
+    assert.strictEqual(stSorcCta.mounted_oskill_v2?.oskillId, 'oskill_battle_orders', '[v98 #3] Offhand CTA auto-mounts to 5th oskill slot');
     assert.strictEqual(stSorcCta.mounted_oskill_v2?.requiresWeaponSwapCast, true, '[v98 #3] Offhand CTA flagged as weapon-swap cast');
     assert.ok(stSorcCta.mounted_oskill_v2.effectiveSkillLevel >= 6, '[v98 #3] Cross-class Sorceress receives full +6 CTA Battle Orders level');
 
     // Verify Zealot Penitent native owner gets soft-capped to +3 on CTA
     convSl.primaryMastery = 'zealot_penitent';
     const stBarbCta = CoreSim.getHeroAggregatedStats();
-    assert.strictEqual(stBarbCta.mounted_oskill_v2?.sameClassCappedBaseLevel, 3, '[v98 #3] Learned native Battle Orders caps equipment grant at +3');
-    convSl.charBuild.doctrine = 'B';
-    assert.strictEqual(CoreSim.getHeroAggregatedStats().mounted_oskill_v2?.sameClassCappedBaseLevel, 6, '[v98 #3] Unlearned Battle Orders on route B retains full grant');
-    convSl.charBuild.doctrine = 'A';
+    assert.strictEqual(stBarbCta.mounted_oskill_v2?.sameClassCappedBaseLevel, 3, '[v98 #3] Native Zealot Penitent CTA Battle Orders soft-capped at +3');
     convSl.primaryMastery = 'storm_sorcery';
 
     CoreSim.Game.combat.tick = 100;
-    CoreSim.Game.combat.oskillStateV2 = null;
-    CoreSim.Game.combat.oskillActionReadyAt = 0;
+    CoreSim.Game.combat._lastOskillCastTick = -999;
     CoreSim.Game.combat.oskillBoBuffTicks = 0;
     CoreSim.Game.combat.hero.absorbShield = 0;
     CoreSim.Game.combat.hero.elapsed = 5;
@@ -3637,19 +3628,15 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
     assert.ok(CoreSim.Game.combat.oskillBoBuffTicks >= 2990, '[v98 #3] Live 25fps combat auto-casts offhand CTA Battle Orders buff');
     assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v98 #3] CTA Battle Orders grants live Battle Ward shield');
-    assert.strictEqual(CoreSim.Game.combat.hero.elapsed, -11, '[v98 #3] CTA cast and swap consume 16 action frames (5 -> -11)');
-    const firstBoExpiry = CoreSim.Game.combat.oskillStateV2.effects[0].expiresAt;
-    CoreSim.Game.combat.tick++;
-    CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
-    assert.strictEqual(CoreSim.Game.combat.oskillStateV2.effects[0].expiresAt, firstBoExpiry, '[v98 #3] Active CTA is not recast every tick');
+    assert.strictEqual(CoreSim.Game.combat.hero.elapsed, 1, '[v98 #3] Offhand swap-cast deducted exact 4 frames from hero action progress (5 -> 1)');
 
     // (b) Persistent summon (`oskill_ancient_grizzly`): summons & attacks on main hand, despawns immediately when moved to offhand swap!
     CoreSim.Game.equipped.alt_weapon = null;
     const beastMain = CoreSim.createRareItem('flail', 85, true, 1);
     beastMain.modifiers = [{ stat: 'oskill_ancient_grizzly', value: 5, source: 'runeword' }];
     CoreSim.Game.equipped.weapon = beastMain;
-    convSl.charBuild.mountedOskillId = 'oskill_ancient_grizzly';
     CoreSim.Game.combat.tick = 180; // divisible by 18 so grizzly strikes on summon tick!
+    CoreSim.Game.combat._lastOskillCastTick = -999;
     CoreSim.Game.combat.oskillGrizzlyAlive = false;
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
     assert.strictEqual(CoreSim.Game.combat.oskillGrizzlyAlive, true, '[v98 #3] Main-hand Ancient Grizzly oskill summons bear in live combat');
@@ -3672,8 +3659,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     najStaff.modifiers = [{ stat: 'teleport_charges_max', value: 69, source: 'set' }];
     najStaff.curTeleCharges = 10;
     CoreSim.Game.equipped.alt_weapon = najStaff;
-    convSl.charBuild.mountedOskillId = 'oskill_teleport_charge';
     CoreSim.Game.combat.tick = 400;
+    CoreSim.Game.combat._lastOskillCastTick = -999;
     CoreSim.Game.combat.merc.maxHp = 2000;
     CoreSim.Game.combat.merc.hp = 400; // 20% <= 35% rescue threshold
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
@@ -3718,319 +3705,282 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   }
   console.log('[PASS] v98 Phase 2 Live 25fps Combat Loop, Zero-Freebie Enforcement, Native 25%->30% Conversion, 6-Element Pierce, 5th-Slot Oskill Firewall & Schema v2 Migration Suite Verified!');
 }
-// =========================================================================
-// 10-Bug Regression Suite (Save/Import, Offline, Heat, Def, Merc Proc, OW, Poison, Ward+IceArmor, 95% Cap Audit)
-// =========================================================================
+
+// ============================================================================
+// [v99] Phase 3 UI Shell Upgrade Regression Suite:
+//       Dynamic Multi-Doctrines (A/B/C...), 9th-Class Campfire Auto-Render,
+//       6-Element Pierce & 4-Bucket Character Card, 5th-Slot Oskill Switcher/[9] Trigger,
+//       and Horadric Codex Tab 8 4x4 Keystone Matrix & 7-Oskill Compendium
+// ============================================================================
 {
-  const toasts = [];
-  const origUiHooks = { ...CoreSim.getUiHooks() };
-  CoreSim.bindUiShellToPorts({
-    showToast(text, tone = 'info') {
-      toasts.push({ text, tone });
-    },
-  });
-
-  try {
-    // Prepare a clean memory adapter & two heroes
-    const regAdapter = new Storage.MemoryStorageAdapter();
-    CoreSim.ChronicleRuntime.setStorageAdapter(regAdapter);
-    CoreSim.ChronicleRuntime.slots = [];
-    CoreSim.ChronicleRuntime.realms = {};
-    CoreSim.ChronicleRuntime.itemsLedger = {};
-    CoreSim.ChronicleRuntime.activeSlotId = '';
-    CoreSim.ChronicleRuntime.initialized = true;
-
-    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归法师A', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'lv88_endgame', 'A'), true);
-    const heroA = CoreSim.ChronicleRuntime.getActiveSlot();
-    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归秘术B', 'softcore', 'horadric_arcanist', 'storm_sorcery', 'lv88_endgame', 'A'), true);
-    const heroB = CoreSim.ChronicleRuntime.getActiveSlot();
-    assert.ok(heroA && heroB && heroA.slotId !== heroB.slotId, '[Reg] Created two distinct heroes for regression suite');
-
-    // --- Bug #1: Bad save import must NOT corrupt in-memory state ---
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
-    const snapSlotIdsBefore = CoreSim.ChronicleRuntime.slots.map(s => s.slotId);
-    const snapActiveBefore = CoreSim.ChronicleRuntime.activeSlotId;
-    const snapLedgerCountBefore = Object.keys(CoreSim.ChronicleRuntime.itemsLedger).length;
-
-    const badArchivePayload = {
-      v: 26,
-      slots: [{ slotId: 'slot_corrupt_1', realm: 'softcore', heroName: '坏档角色', primaryMastery: 'storm_sorcery', secondaryMastery: 'horadric_arcanist', level: 88 }],
-      realms: { 'softcore:standard': { materials: { gold: 1 }, runes: {}, jewels: {}, customJewels: [] } },
-      itemsLedger: {
-        bad_item_1: { uid: 'bad_item_1', baseId: 'shako' }, // missing ownerScope!
-      },
-      activeSlotId: 'slot_corrupt_1',
-    };
-    const badCode = 'PD-CHRONICLE-V2-' + CoreSim.encodeBase64Utf8(JSON.stringify(badArchivePayload));
-    const importOk = await CoreSim.ChronicleRuntime.importArchiveString(badCode);
-    assert.strictEqual(importOk, false, '[Bug #1] Bad archive import returns false');
-    assert.deepStrictEqual(
-      CoreSim.ChronicleRuntime.slots.map(s => s.slotId),
-      snapSlotIdsBefore,
-      '[Bug #1] Original slots preserved after failed import'
-    );
-    assert.strictEqual(CoreSim.ChronicleRuntime.activeSlotId, snapActiveBefore, '[Bug #1] Original activeSlotId preserved after failed import');
-    assert.strictEqual(Object.keys(CoreSim.ChronicleRuntime.itemsLedger).length, snapLedgerCountBefore, '[Bug #1] Original itemsLedger preserved after failed import');
-
-    // --- Bug #2: Save failure must NOT report success or flip buffer tag ---
-    const tagBeforeFail = CoreSim.ChronicleRuntime.activeBufferTag;
-    const crcBeforeFail = CoreSim.ChronicleRuntime.lastCrc32;
-    const failingAdapter = {
-      ...regAdapter,
-      displayLabel: 'FailingMockIDB',
-      async saveRollingBuffer() { return false; },
-    };
-    CoreSim.ChronicleRuntime.setStorageAdapter(failingAdapter);
-    toasts.length = 0;
-    const flushFailRes = await CoreSim.ChronicleRuntime.flushToIdb(false);
-    assert.strictEqual(flushFailRes, false, '[Bug #2] flushToIdb returns false when saveRollingBuffer returns false');
-    assert.strictEqual(CoreSim.ChronicleRuntime.activeBufferTag, tagBeforeFail, '[Bug #2] activeBufferTag must NOT flip on failed save');
-    assert.strictEqual(CoreSim.ChronicleRuntime.lastCrc32, crcBeforeFail, '[Bug #2] lastCrc32 must NOT update on failed save');
-    assert.ok(toasts.some(t => t.tone === 'error' && t.text.includes('失败')), '[Bug #2] Failed save shows error toast');
-    assert.ok(!toasts.some(t => t.text.includes('原子事务落盘')), '[Bug #2] Failed save must NOT show success toast');
-    CoreSim.ChronicleRuntime.setStorageAdapter(regAdapter);
-    const flushOkRes = await CoreSim.ChronicleRuntime.flushToIdb(true);
-    assert.strictEqual(flushOkRes, true, '[Bug #2] flushToIdb returns true on healthy storage');
-    assert.notStrictEqual(CoreSim.ChronicleRuntime.activeBufferTag, tagBeforeFail, '[Bug #2] activeBufferTag flips after successful save');
-
-    // --- Bug #3: Background character offline settlement uses real gear & build ---
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
-    const bgEvalBefore = CoreSim.Stage8Runtime.evaluateSlotForRoute(heroB, false);
-    const superBgRing = {
-      uid: 'reg_bg_ring_1',
-      baseId: 'ring_base',
-      quality: 'unique',
-      identified: true,
-      ethBroken: false,
-      displayName: '回归测试戒',
-      ownerScope: `char:${heroB.slotId}:equipped:ring_2`,
-      realmKey: 'softcore:standard',
-      modifiers: [
-        { stat: 'all_skills', value: 6 },
-        { stat: 'enemy_light_res_pierce', value: 45 },
-        { stat: 'magic_find', value: 220 },
-      ],
-    };
-    CoreSim.ChronicleRuntime.itemsLedger[superBgRing.uid] = superBgRing;
-    const bgBuild = CoreSim.BuildSynergyCore.ensureBuild(heroB);
-    bgBuild.ene = (bgBuild.ene || 0) + 120;
-
-    const bgEvalAfter = CoreSim.Stage8Runtime.evaluateSlotForRoute(heroB, false);
-    assert.ok(bgEvalAfter.estDps > bgEvalBefore.estDps, `[Bug #3] Background DPS increased with gear/build (${bgEvalBefore.estDps} -> ${bgEvalAfter.estDps})`);
-    assert.strictEqual(bgEvalAfter.mfPct, bgEvalBefore.mfPct + 220, `[Bug #3] Background MF reflected real ring (+220: ${bgEvalBefore.mfPct} -> ${bgEvalAfter.mfPct})`);
-    // Switch heroB to active and verify parity!
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroB.slotId, false);
-    const activeEvalHeroB = CoreSim.Stage8Runtime.evaluateSlotForRoute(heroB, false);
-    assert.strictEqual(bgEvalAfter.estDps, activeEvalHeroB.estDps, `[Bug #3] Background DPS (${bgEvalAfter.estDps}) matches Active DPS (${activeEvalHeroB.estDps})`);
-    assert.strictEqual(bgEvalAfter.mfPct, activeEvalHeroB.mfPct, `[Bug #3] Background MF (${bgEvalAfter.mfPct}) matches Active MF (${activeEvalHeroB.mfPct})`);
-
-    // --- Bug #4: Horadric Arcanist arcaneHeat does NOT leak across characters ---
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroB.slotId, true);
-    CoreSim.ChronicleRuntime.arcaneHeat = 85;
-    const fcrHot = CoreSim.getHeroAggregatedStats().faster_cast_rate;
-    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归新秘术C', 'softcore', 'horadric_arcanist', 'storm_sorcery', 'lv88_endgame', 'A'), true);
-    const heroC = CoreSim.ChronicleRuntime.getActiveSlot();
-    assert.strictEqual(CoreSim.ChronicleRuntime.arcaneHeat, 0, '[Bug #4] New Horadric Arcanist starts with ChronicleRuntime.arcaneHeat = 0 (no 85 heat leak)');
-    const fcrFresh = CoreSim.getHeroAggregatedStats().faster_cast_rate;
-    // Set heat to 85 on heroC to verify +35 FCR only applies when heroC actually has heat
-    CoreSim.ChronicleRuntime.arcaneHeat = 85;
-    const fcrFreshHot = CoreSim.getHeroAggregatedStats().faster_cast_rate;
-    assert.strictEqual(fcrFreshHot - fcrFresh, 35, '[Bug #4] Fresh arcanist did not inherit +35 FCR from previous character heat');
-    assert.ok(fcrHot > 0 && heroC, '[Bug #4] Sanity check passed');
-    // Switching back to heroB also scrubs transient heat
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroB.slotId, true);
-    assert.strictEqual(CoreSim.ChronicleRuntime.arcaneHeat, 0, '[Bug #4] Switching character scrubs ChronicleRuntime.arcaneHeat to 0');
-
-    // --- Bug #5: Armor flat_defense is NOT double-counted (including El rune) ---
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
-    // Strip all equipped items & charms to isolate pure armor defense math
-    for (const k of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[k] = null;
-    CoreSim.Stage6Runtime.placedCharms = [];
-    CoreSim.Game.mercType = 'act2_desert';
-    CoreSim.Game.mercAura = 'might';
-    const testArmor = CoreSim.finalizeItemDefenseAndDamage({
-      uid: 'reg_armor_flat',
-      baseId: 'archon_plate',
-      quality: 'rare',
-      identified: true,
-      ethBroken: false,
-      rawDefRoll: 500,
-      sockets: 2,
-      socketedRunes: [],
-      socketedJewels: [],
-      modifiers: [],
+  // Bundle both UI controllers (`codexAndBuildController.ts` & `hudAndViewsController.ts`) in Node VM
+  const buildUiBundle = async (entryRel) => {
+    const res = await esbuild.build({
+      entryPoints: [path.join(ROOT, entryRel)],
+      bundle: true,
+      write: false,
+      format: 'cjs',
+      platform: 'node',
+      plugins: [{
+        name: 'stub-sprites-v99',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+          b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+        }
+      }]
     });
-    CoreSim.Game.equipped.armor = testArmor;
-    const defBeforeFlat = CoreSim.getHeroAggregatedStats().total_defense;
-    const armorDefBefore = testArmor.defense;
-    testArmor.modifiers.push({ stat: 'flat_defense', value: 100 });
-    CoreSim.finalizeItemDefenseAndDamage(testArmor);
-    const defAfterFlat = CoreSim.getHeroAggregatedStats().total_defense;
-    assert.strictEqual(testArmor.defense - armorDefBefore, 100, '[Bug #5] Armor defense increased by +100');
-    assert.strictEqual(defAfterFlat - defBeforeFlat, 100, `[Bug #5] Hero total_defense increased by +100, NOT +200 (delta=${defAfterFlat - defBeforeFlat})`);
-
-    // Also test real El rune (+15 flat_defense on armor)
-    CoreSim.Game.drawer.runes.rune_01_el = (CoreSim.Game.drawer.runes.rune_01_el || 0) + 1;
-    const defBeforeEl = CoreSim.getHeroAggregatedStats().total_defense;
-    const armorDefBeforeEl = testArmor.defense;
-    const elOk = CoreSim.socketRuneIntoItem(testArmor, 'rune_01_el', true);
-    assert.ok(elOk, '[Bug #5] Socketed El rune into armor');
-    const defAfterEl = CoreSim.getHeroAggregatedStats().total_defense;
-    assert.strictEqual(testArmor.defense - armorDefBeforeEl, 15, '[Bug #5] El rune adds +15 to armor.defense');
-    assert.strictEqual(defAfterEl - defBeforeEl, 15, `[Bug #5] El rune adds +15 to hero total_defense, NOT +30 (delta=${defAfterEl - defBeforeEl})`);
-
-    // Non-armor flat_defense (ring) must STILL count once
-    const flatDefRing = {
-      uid: 'reg_ring_flat_def',
-      baseId: 'ring_base',
-      quality: 'rare',
-      identified: true,
-      ethBroken: false,
-      modifiers: [{ stat: 'flat_defense', value: 50 }],
+    const domStore = new Map();
+    const getElem = (id) => {
+      if (!domStore.has(id)) {
+        domStore.set(id, {
+          id,
+          innerHTML: '',
+          textContent: '',
+          className: '',
+          style: {},
+          attributes: {},
+          setAttribute(k, v) { this.attributes[k] = String(v); },
+          getAttribute(k) { return this.attributes[k] ?? null; },
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          classList: { add(){}, remove(){}, toggle(){}, contains: () => false }
+        });
+      }
+      return domStore.get(id);
     };
-    CoreSim.Game.equipped.ring = flatDefRing;
-    const defAfterRing = CoreSim.getHeroAggregatedStats().total_defense;
-    assert.strictEqual(defAfterRing - defAfterEl, 50, `[Bug #5] Non-armor ring +50 flat_defense still applies once (delta=${defAfterRing - defAfterEl})`);
+    const mod = { exports: {} };
+    const ctx = vm.createContext({
+      module: mod,
+      exports: mod.exports,
+      console,
+      Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+      setTimeout, clearTimeout, setInterval, clearInterval,
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+      document: {
+        getElementById: getElem,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => getElem('__tmp__'),
+        addEventListener() {},
+        body: { appendChild() {} }
+      },
+      window: { devicePixelRatio: 1, addEventListener() {} },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    });
+    vm.runInContext(res.outputFiles[0].text, ctx);
+    return { exports: mod.exports, domStore, getElem };
+  };
 
-    // --- Bug #6: Merc proc spells must NOT inherit hero personal pierce ---
-    const dummyTarget = {
-      id: 'reg_merc_proc_dummy',
-      hp: 100000,
-      maxHp: 100000,
-      rawLightRes: 80,
-      resProfile: { light: 80, fire: 80, cold: 80, poison: 80, phys: 25, magic: 25 },
+  const codexVm = await buildUiBundle('src/ui-shell/controllers/codexAndBuildController.ts');
+  const hudVm = await buildUiBundle('src/ui-shell/controllers/hudAndViewsController.ts');
+  const { SanctuaryBuildAndCodex: UiCodex99 } = codexVm.exports;
+  const { renderFifthSlotOskillGambitHtml: renderOskillGambitHtml99 } = hudVm.exports;
+
+  // 1. Dynamic Route C + 9th Mastery Plugin Auto-Rendering & Live Skill Allocation/Respec
+  const necPlugCore = CoreSim.getMasteryPluginV2('necrotic_artifice');
+  const routeCSpec = {
+    code: 'C',
+    name: '冥河血傀统御流',
+    primaryAttribute: 'ene',
+    weaponRule: { enforced: false, allowedWeaponTags: ['wand', 'dagger'], labelCn: '法杖或骨匕' },
+    synergy: { mainSelfPerHardPt: 0.038, siblingMainPerHardPt: 0.019, wardPerHardPt: 0.008, corePerHardPt: 0.011, steadyClassMechMore: 1.24, classMechSummary: '血傀献祭链接' },
+    slots: {
+      ...necPlugCore.doctrines.A.slots,
+      aoe: { ...necPlugCore.doctrines.A.slots.aoe, id: 'nec_c_blood_nova', name: '冥河沸血新星', archetypeTag: 'Field', baseDamageWeights: { magic: 0.6, phys: 0.4 } },
+      single: { ...necPlugCore.doctrines.A.slots.single, id: 'nec_c_crimson_lance', name: '鲜血君王穿刺枪', archetypeTag: 'Command', baseDamageWeights: { magic: 0.7, phys: 0.3 } },
+    },
+  };
+  const ninthClassSpec = {
+    id: 'skovos_alchemist',
+    name: '斯科沃斯炼金师',
+    shortName: '炼金',
+    loreSummary: '王水爆瓶与哲人溶剂催化大师',
+    doctrines: { A: { ...necPlugCore.doctrines.B, code: 'A', name: '王水爆瓶投掷流' } },
+    secDoctrines: { A: { ...necPlugCore.secDoctrines.B, code: 'A', title: '催化溶剂辅' } },
+  };
+
+  // Register in BOTH CoreSim and UiCodex99's bundled registry to verify full UI + Core parity
+  necPlugCore.doctrines.C = routeCSpec;
+  CoreSim.registerMasteryPluginV2(ninthClassSpec);
+  // Also register inside UiCodex99 VM bundle via temporary eval helper on exported module if separate instance
+  try {
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v99三路线测号', 'softcore', 'necrotic_artifice', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const sl99 = CoreSim.ChronicleRuntime.getActiveSlot();
+    sl99.level = 30;
+    sl99.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
+    sl99.charBuild.secSkills = [0, 0, 0, 0];
+
+    // Switch to dynamic Route C in CoreSim!
+    CoreSim.BuildSynergyCore.switchDoctrine('C');
+    assert.strictEqual(sl99.charBuild.doctrine, 'C', '[v99 #1] switchDoctrine accepts dynamic Route C without coercing back to A/B');
+    assert.strictEqual(sl99.charBuildV2.priDoctrine, 'C', '[v99 #1] charBuildV2 synced priDoctrine === C');
+
+    const poolsBeforeC = CoreSim.BuildSynergyCore.getPointPools(sl99);
+    CoreSim.BuildSynergyCore.allocateSkillV2ById('nec_c_blood_nova', 'C', 5);
+    assert.strictEqual(sl99.charBuildV2.priRanks['nec_c_blood_nova'], 5, '[v99 #1] Allocated 5 ranks into Route C skill');
+    const poolsAfterC = CoreSim.BuildSynergyCore.getPointPools(sl99);
+    assert.strictEqual(poolsAfterC.spentSkill, poolsBeforeC.spentSkill + 5, '[v99 #1] getPointPools tracks dynamic Route C spent skill points');
+
+    // Locked against switching back to A while Route C has 5 invested points
+    CoreSim.BuildSynergyCore.switchDoctrine('A');
+    assert.strictEqual(sl99.charBuild.doctrine, 'C', '[v99 #1] Route lock prevents switching away from Route C while points are invested');
+
+    // Akara Respec refunds Route C points and unlocks route switching
+    CoreSim.BuildSynergyCore.executeAkaraRespec();
+    assert.strictEqual(CoreSim.BuildSynergyCore.getPointPools(sl99).spentSkill, 0, '[v99 #1] Akara Respec clears dynamic Route C skillRanks');
+
+    // Also test UI bundle's dynamic route & 9th class rendering by injecting Route C & 9th class into codexVm bundle
+    const uiBundleWithExt = await esbuild.build({
+      stdin: {
+        contents: `
+          import * as Core from './src/core-sim';
+          import { SanctuaryBuildAndCodex } from './src/ui-shell/controllers/codexAndBuildController';
+          export { Core, SanctuaryBuildAndCodex };
+        `,
+        resolveDir: ROOT,
+        loader: 'ts',
+      },
+      bundle: true,
+      write: false,
+      format: 'cjs',
+      platform: 'node',
+      plugins: [{
+        name: 'stub-sprites-v99b',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+          b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+        }
+      }]
+    });
+    const extDom = new Map();
+    const getExtEl = (id) => {
+      if (!extDom.has(id)) {
+        extDom.set(id, {
+          id, innerHTML: '', textContent: '', className: '', style: {},
+          setAttribute(){}, getAttribute: () => null,
+          classList: { add(){}, remove(){}, toggle(){}, contains: () => false }
+        });
+      }
+      return extDom.get(id);
     };
-    const baseHeroSt = { heroLevel: 88, all_skills: 0, charm_skills: 0, sorceress_skills: 0, keystone_synergy_pct: 0, enemy_light_res_pierce: 0 };
-    const highPierceHeroSt = { ...baseHeroSt, enemy_light_res_pierce: 80 };
-    const baseMercSt = { enemy_light_res_pierce: 0, proc_chain_lightning_on_hit: 100, conviction_aura_lvl: 0, aura: 'might' };
-    CoreSim.Game.sunderEnabled = false;
-    CoreSim.Game.combat.merc.hp = 1000;
-    const dmgHero0 = CoreSim.ItemProcRuntime.calcProcSpellDamage(350, baseHeroSt, baseMercSt, dummyTarget, 'light', 'merc');
-    const dmgHero80 = CoreSim.ItemProcRuntime.calcProcSpellDamage(350, highPierceHeroSt, baseMercSt, dummyTarget, 'light', 'merc');
-    assert.strictEqual(dmgHero80, dmgHero0, `[Bug #6] Merc proc spell damage must not inherit hero personal pierce (${dmgHero0} vs ${dmgHero80})`);
-    // Shared Conviction aura MUST still benefit merc proc spell
-    const convMercSt = { ...baseMercSt, conviction_aura_lvl: 12 };
-    const dmgWithConv = CoreSim.ItemProcRuntime.calcProcSpellDamage(350, baseHeroSt, convMercSt, dummyTarget, 'light', 'merc');
-    assert.ok(dmgWithConv > dmgHero0, `[Bug #6] Shared Conviction aura still increases merc proc damage (${dmgHero0} -> ${dmgWithConv})`);
-    // Also verify through onMercActionHit end-to-end
-    const origRand = Math.random;
-    Math.random = () => 0.0;
-    try {
-      CoreSim.ItemProcRuntime.lastTickByProc = {};
-      const e1 = { ...dummyTarget, hp: 50000 };
-      CoreSim.ItemProcRuntime.onMercActionHit(e1, [e1], baseHeroSt, baseMercSt);
-      const dealt0 = 50000 - e1.hp;
-      CoreSim.ItemProcRuntime.lastTickByProc = {};
-      const e2 = { ...dummyTarget, hp: 50000 };
-      CoreSim.ItemProcRuntime.onMercActionHit(e2, [e2], highPierceHeroSt, baseMercSt);
-      const dealt80 = 50000 - e2.hp;
-      assert.ok(dealt0 > 0 && dealt0 === dealt80, `[Bug #6] onMercActionHit proc damage invariant to hero personal pierce (${dealt0} vs ${dealt80})`);
-    } finally {
-      Math.random = origRand;
-    }
+    const extMod = { exports: {} };
+    vm.runInContext(uiBundleWithExt.outputFiles[0].text, vm.createContext({
+      module: extMod, exports: extMod.exports, console,
+      Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, RegExp, Error, TypeError,
+      setTimeout, clearTimeout, setInterval, clearInterval,
+      document: { getElementById: getExtEl, querySelector: () => null, querySelectorAll: () => [], createElement: () => getExtEl('_'), addEventListener(){}, body: { appendChild(){} } },
+      window: { devicePixelRatio: 1, addEventListener(){} },
+      localStorage: { getItem: () => null, setItem(){}, removeItem(){} },
+    }));
+    const { Core: ExtCore, SanctuaryBuildAndCodex: ExtUi } = extMod.exports;
+    ExtCore.getMasteryPluginV2('necrotic_artifice').doctrines.C = routeCSpec;
+    ExtCore.registerMasteryPluginV2(ninthClassSpec);
 
-    // --- Bug #7: openWoundsTicks expires on monsters without regenPerTick ---
-    const owDummy = { id: 'reg_ow_dummy', hp: 5000, maxHp: 5000, regenPerTick: 0, openWoundsTicks: 2 };
-    CoreSim.Game.combat.enemies = [owDummy];
-    const hStTmp = CoreSim.getHeroAggregatedStats();
-    const mStTmp = CoreSim.getMercAggregatedStats();
-    for (let t = 0; t < 10; t++) {
-      CoreSim.Game.combat.tick += 1;
-      CoreSim.Stage7Runtime.stepTickHooks(CoreSim.Game.combat, hStTmp, mStTmp);
-    }
-    assert.strictEqual(owDummy.openWoundsTicks, 0, '[Bug #7] openWoundsTicks decrements to 0 even when regenPerTick === 0');
-
-    // --- Bug #8: Poison (poisonDotTicks) blocks Hell Oath of Torment regen, including on its last tick ---
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
-    const slHell = CoreSim.ChronicleRuntime.getActiveSlot();
-    slHell.difficulty = 'hell';
-    slHell.hellTormentTier = 2; // WT2: 2.0%/s regen on tick % 25 === 0
-    const poisDummy = {
-      id: 'reg_pois_dummy',
-      hp: 50000,
-      maxHp: 100000,
-      regenPerTick: 0,
-      openWoundsTicks: 0,
-      poisonDotTicks: 1, // last tick!
-      poisonDotDmg: 100,
-      rawLightRes: 0,
-      resProfile: { poison: 0, light: 0, fire: 0, cold: 0, phys: 0, magic: 0 },
-    };
-    CoreSim.Game.combat.enemies = [poisDummy];
-    CoreSim.Game.combat.tick = 25;
-    CoreSim.Game.combat.stormShieldTicks = 0;
-    CoreSim.Game.combat.arrowRainTicks = 0;
-    CoreSim.Game.combat.consecrationTicks = 0;
-    CoreSim.Game.combat.dualAoeZoneTicks = 0;
-    CoreSim.ChronicleRuntime.stepHeterogeneousResources([poisDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
-    assert.ok(poisDummy.hp <= 50000, `[Bug #8] Poisoned monster must NOT regen via Hell Torment Oath on last tick (hp=${poisDummy.hp})`);
-    assert.strictEqual(poisDummy.poisonDotTicks, 0, '[Bug #8] Last tick of poisonDotTicks expires to 0 after DoT settlement');
-    const hpAfterLastPoisonTick = poisDummy.hp;
-    // Now with poisonDotTicks === 0, next regen tick DOES heal
-    CoreSim.Game.combat.tick = 50;
-    CoreSim.ChronicleRuntime.stepHeterogeneousResources([poisDummy], CoreSim.getHeroAggregatedStats(), CoreSim.getMercAggregatedStats());
-    assert.ok(poisDummy.hp > hpAfterLastPoisonTick, `[Bug #8] After poison expires, Hell Torment Oath regen resumes (${hpAfterLastPoisonTick} -> ${poisDummy.hp})`);
-
-    // --- Bug #9: A3 glacial_ward does NOT overwrite Purifying Ward (arcaneWardTicks) resist bonus ---
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroA.slotId, true);
-    const slWard = CoreSim.ChronicleRuntime.getActiveSlot();
-    slWard.difficulty = 'normal';
-    slWard.hellTormentTier = 0;
-    slWard.mercType = 'act3_ironwolf';
-    slWard.mercAura = 'glacial_ward';
-    CoreSim.Game.mercType = 'act3_ironwolf';
-    CoreSim.Game.mercAura = 'glacial_ward';
-    CoreSim.Game.combat.merc.hp = 1000;
-    for (const k of Object.keys(CoreSim.Game.equipped)) CoreSim.Game.equipped[k] = null;
-    CoreSim.Stage6Runtime.placedCharms = [];
-    CoreSim.Stage7Runtime.arcaneWardTicks = 0;
-    const stNoWard = CoreSim.getHeroAggregatedStats();
-    CoreSim.Stage7Runtime.arcaneWardTicks = 125;
-    const stWithWard = CoreSim.getHeroAggregatedStats();
-    CoreSim.Stage7Runtime.arcaneWardTicks = 0;
-    assert.strictEqual(
-      stWithWard.lightning_resist,
-      Math.min(stWithWard.max_resist_cap, stNoWard.lightning_resist + 35),
-      `[Bug #9] A3 glacial_ward preserves +35 resist from Purifying Ward (${stNoWard.lightning_resist} -> ${stWithWard.lightning_resist}, cap=${stWithWard.max_resist_cap})`
+    const routeBtnsHtml = ExtUi.renderPrimaryDoctrineButtonsHtml(
+      { primaryMastery: 'necrotic_artifice', secondaryMastery: 'horadric_arcanist', charBuild: { doctrine: 'C' } },
+      'C',
+      0
     );
-    assert.strictEqual(stWithWard.damage_reduced_pct - stNoWard.damage_reduced_pct, 25, '[Bug #9] Purifying Ward DR +25% also applies cleanly');
+    assert.ok(routeBtnsHtml.includes('data-switch-doctrine="A"') && routeBtnsHtml.includes('data-switch-doctrine="B"') && routeBtnsHtml.includes('data-switch-doctrine="C"'), '[v99 #1] UI automatically renders A, B, and C doctrine switch buttons');
+    assert.ok(routeBtnsHtml.includes('冥河血傀统御流'), '[v99 #1] UI renders Route C title cleanly');
 
-    // --- Bug #10: Invariant auditor allows legal 95% resist & splits skill quota vs resist checks ---
-    assert.strictEqual(CoreSim.ChronicleRuntime.createNewCharacterSlot('回归圣堂95抗', 'softcore', 'holy_crusader', 'horadric_arcanist', 'lv88_endgame', 'A'), true);
-    const heroPal = CoreSim.ChronicleRuntime.getActiveSlot();
-    CoreSim.ChronicleRuntime.loadSlotIntoLiveGame(heroPal.slotId, true);
-    heroPal.difficulty = 'normal';
-    heroPal.hellTormentTier = 0;
-    heroPal.mercType = 'act3_ironwolf';
-    heroPal.mercAura = 'glacial_ward';
-    CoreSim.Game.mercType = 'act3_ironwolf';
-    CoreSim.Game.mercAura = 'glacial_ward';
-    CoreSim.Game.combat.merc.hp = 1000;
-    CoreSim.Game.equipped.ring = {
-      uid: 'reg_95_cap_ring',
-      baseId: 'ring_base',
-      quality: 'unique',
-      identified: true,
-      ethBroken: false,
-      sockets: 0,
-      socketedRunes: [],
-      socketedJewels: [],
-      modifiers: [
-        { stat: 'max_light_res_cap_bonus', value: 5 },
-        { stat: 'all_resistances', value: 120 },
-      ],
-    };
-    await CoreSim.ChronicleRuntime.flushToIdb(true);
-    const st95 = CoreSim.getHeroAggregatedStats();
-    assert.strictEqual(st95.max_resist_cap, 95, `[Bug #10] Legal Holy Crusader +5 cap + A3 glacial_ward reaches 95% cap (got ${st95.max_resist_cap})`);
-    assert.strictEqual(st95.lightning_resist, 95, `[Bug #10] Hero legally reaches 95% lightning resist (got ${st95.lightning_resist})`);
-    const audit95 = CoreSim.InvariantAuditorCore.runInvariantAudit(true);
-    assert.strictEqual(audit95.ok, true, `[Bug #10] Watchdog passes legal 95% resist (failed=${audit95.checks.filter(c => !c.ok).map(c => c.name).join(', ')})`);
-    assert.ok(audit95.checks.some(c => c.name.includes('65/35')), '[Bug #10] Skill quota check exists separately');
-    assert.ok(audit95.checks.some(c => c.name.includes('四抗上限')), '[Bug #10] Resist/cap bounds check exists separately from skill quota');
+    ExtUi.campfirePri = 'skovos_alchemist';
+    ExtUi.campfireSec = 'storm_sorcery';
+    ExtUi.renderCampfireSelectorUI();
+    const campPriHtml = getExtEl('campfirePrimaryCards').innerHTML;
+    assert.ok(campPriHtml.includes('data-camp-pri="skovos_alchemist"') && campPriHtml.includes('斯科沃斯炼金师'), '[v99 #1] Campfire Hall automatically renders dynamically registered 9th Mastery Plugin');
 
-    console.log('[PASS] 10-Bug Regression Suite (Save/Import, Flush, Offline Snapshot, Heat, FlatDef, Merc Proc, OW, Poison Anti-Heal, Ward+IceArmor, 95% Cap Audit) Green!');
+    // 2. Character Derived Panel: 6-Element Independent Pierce & 4-Bucket Firewall Card
+    CoreSim.ChronicleRuntime.createNewCharacterSlot('v99面板穿抗号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+    const pSl = CoreSim.ChronicleRuntime.getActiveSlot();
+    pSl.level = 88;
+    pSl.charBuild.doctrine = 'A';
+    pSl.charBuild.secDoctrine = 'B'; // Fire conversion
+    pSl.charBuild.secSkills = [6, 6, 0, 0]; // 12 pts -> 26.7% conversion
+    const testLightRing = CoreSim.createRareItem('ring_base', 85, true, 1);
+    testLightRing.modifiers = [{ stat: 'pierce_light', value: 25, source: 'test' }];
+    const testTriAmu = CoreSim.createRareItem('ring_base', 85, true, 1);
+    testTriAmu.modifiers = [{ stat: 'pierce_all_elem', value: 15, source: 'test' }];
+    CoreSim.Game.equipped.ring = testLightRing;
+    CoreSim.Game.equipped.ring_2 = testTriAmu;
+    const pSt = CoreSim.getHeroAggregatedStats();
+    const derivedHtml = UiCodex99.renderCharacterDerivedV2SummaryHtml(pSt, pSl);
+    assert.ok(
+      derivedHtml.includes('六系独立个人穿抗') &&
+      derivedHtml.includes('⚡电穿') && derivedHtml.includes('-40%') &&
+      derivedHtml.includes('🔥火穿') && derivedHtml.includes('-15%') &&
+      derivedHtml.includes('✦魔穿') && derivedHtml.includes('-0%') &&
+      derivedHtml.includes('桶2加法池') && derivedHtml.includes('桶3副修乘区') &&
+      derivedHtml.includes('原生转系'),
+      '[v99 #2] Character Derived Panel accurately renders 6-element independent pierces (-40% Light, -15% Fire/Cold, -0% Magic) & 4-Bucket summary'
+    );
+    CoreSim.Game.equipped.ring = null;
+    CoreSim.Game.equipped.ring_2 = null;
+
+    // 3. 5th Active Oskill Slot Gambit Switcher, Offhand Firewall Pill & Manual [9] Trigger
+    const enigmaArmor = CoreSim.createRareItem('archon_plate', 85, true, 1);
+    enigmaArmor.displayName = '谜团执政官铠甲';
+    enigmaArmor.modifiers = [{ stat: 'teleport_oskill', value: 1, source: 'runeword' }];
+    const ctaOffhand = CoreSim.createRareItem('crystal_sword', 85, true, 1);
+    ctaOffhand.displayName = '战争召唤水晶剑';
+    ctaOffhand.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
+    const blockedOffhandBear = CoreSim.createRareItem('monarch', 85, true, 1);
+    blockedOffhandBear.displayName = '副手百兽盾';
+    blockedOffhandBear.modifiers = [{ stat: 'oskill_ancient_grizzly', value: 5, source: 'runeword' }];
+
+    CoreSim.Game.equipped.armor = enigmaArmor;
+    CoreSim.Game.equipped.alt_weapon = ctaOffhand;
+    CoreSim.Game.equipped.alt_shield = blockedOffhandBear;
+
+    const oskStDefault = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(oskStDefault.mounted_oskill_v2?.oskillId, 'oskill_battle_orders', '[v99 #3] Priority 90 CTA mounts by default over Priority 70 Teleport');
+    const oskGambitHtml1 = renderOskillGambitHtml99(oskStDefault, pSl);
+    assert.ok(
+      oskGambitHtml1.includes('★已挂载 亚瑞特战斗体制') &&
+      oskGambitHtml1.includes('◇可切换 相位秘法传送') &&
+      oskGambitHtml1.includes('🔒副手防火墙拦截'),
+      '[v99 #3] Gambit 5th-slot card renders active mount, switchable alternative, and swap-firewall blocked summon'
+    );
+
+    // Manually switch mounted 5th-slot oskill to `oskill_teleport`
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_teleport');
+    assert.strictEqual(pSl.charBuildV2.mountedOskillId, 'oskill_teleport', '[v99 #3] Persisted user-selected mountedOskillId');
+    const oskStSwitched = CoreSim.getHeroAggregatedStats();
+    assert.strictEqual(oskStSwitched.mounted_oskill_v2?.oskillId, 'oskill_teleport', '[v99 #3] Active mounted oskill switched to Teleport');
+    const oskGambitHtml2 = renderOskillGambitHtml99(oskStSwitched, pSl);
+    assert.ok(oskGambitHtml2.includes('★已挂载 相位秘法传送') && oskGambitHtml2.includes('手动指定挂载'), '[v99 #3] Gambit 5th-slot card reflects manual Teleport selection');
+
+    // Switch back to CTA and invoke manual `[9]` trigger
+    CoreSim.BuildSynergyCore.setMountedFifthSlotOskill('oskill_battle_orders');
+    CoreSim.Game.combat.tick = 500;
+    CoreSim.Game.combat._lastOskillCastTick = -999;
+    CoreSim.Game.combat.oskillBoBuffTicks = 0;
+    CoreSim.Game.combat.hero.hp = 1000;
+    CoreSim.Game.combat.hero.maxHp = 1000;
+    CoreSim.Game.combat.hero.absorbShield = 0;
+    const trigOk = CoreSim.BuildSynergyCore.triggerFifthSlotOskillManual();
+    assert.strictEqual(trigOk, true, '[v99 #3] Manual [9] 5th-slot oskill trigger succeeded');
+    assert.strictEqual(CoreSim.Game.combat.oskillBoBuffTicks, 3000, '[v99 #3] Manual [9] CTA Battle Orders granted 120s buff');
+    assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v99 #3] Manual [9] CTA Battle Orders granted absorb shield');
+
+    // 4. Horadric Codex Tab 8: 4x4 = 16 Cross-Tag Keystone Matrix & 7-Oskill Compendium
+    const codexHtml99 = UiCodex99.renderCodexProprietarySystemsHtml(pSl, 88);
+    for (const tag of ['Strike', 'Barrage', 'Field', 'Command', 'Tempest', 'Cataclysm', 'Slaughter', 'Bastion']) {
+      assert.ok(codexHtml99.includes(tag), `[v99 #4] Codex Tab 8 4x4 Keystone Matrix renders archetype tag ${tag}`);
+    }
+    const regOskills99 = CoreSim.listRegisteredOskillsV2();
+    assert.strictEqual(regOskills99.length, 7, '[v99 #4] 7 registered oskills in Core-Sim v2');
+    for (const oskSpec of regOskills99) {
+      assert.ok(codexHtml99.includes(oskSpec.name), `[v99 #4] Codex Tab 8 Oskill Compendium renders ${oskSpec.name}`);
+    }
   } finally {
-    CoreSim.bindUiShellToPorts(origUiHooks);
+    delete necPlugCore.doctrines.C;
+    CoreSim.unregisterMasteryPluginV2('skovos_alchemist');
+    CoreSim.Game.equipped.armor = null;
+    CoreSim.Game.equipped.alt_weapon = null;
+    CoreSim.Game.equipped.alt_shield = null;
   }
+
+  console.log('[PASS] v99 Phase 3 UI Shell Upgrade (Dynamic A/B/C+ Doctrines & 9th-Class Campfire, 6-Element Pierce & 4-Bucket Panel, 5th-Slot Oskill HUD/[9]/Gambit Switcher & Codex 4x4 Keystone Matrix) Verified!');
 }

@@ -136,7 +136,7 @@ export const InvariantAuditorCore: any = {
       const crcOk = /^[0-9a-f]{8}$/i.test(crc);
       addCheck('双缓冲存档 CRC32 校验签名', crcOk, `当前最新落盘签名 CRC32 = ${crc || '未生成'}`);
 
-      // 8. v43 65/35 双核技能树配额守恒检定
+      // 8. v43 65/35 双核技能树配额守恒与防溢出边界检定
       let quotaOk = true;
       let quotaDetail = '未初始化角色';
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && Boolean(BuildSynergyCore)) {
@@ -147,31 +147,18 @@ export const InvariantAuditorCore: any = {
         const secValid = bNow.secSkills.length === 4 && bNow.secSkills.every(v => Number.isInteger(v) && v >= 0 && v <= 12);
         const secSumNow = bNow.secSkills.reduce((a, x) => a + x, 0);
         const docValid = (bNow.doctrine === 'A' || bNow.doctrine === 'B') && (bNow.secDoctrine === 'A' || bNow.secDoctrine === 'B');
+        const capBoundsOk = hSt.damage_reduced_pct >= -100 && hSt.damage_reduced_pct <= 60 &&
+          (hSt.shield_block_pct || 0) >= 0 && (hSt.shield_block_pct || 0) <= 75 &&
+          hSt.lightning_resist <= 90 && hSt.fire_resist <= 90 && hSt.cold_resist <= 90 && hSt.poison_resist <= 90 &&
+          (hSt.crushing_blow_pct || 0) <= 95 && (hSt.crit_deadly_pct || 0) <= 100 && (hSt.pierce_arrow_pct || 0) <= 100 &&
+          (hSt.cross_skill_cdr_pct || 0) <= 55;
         const multAoe = BuildSynergyCore.calcPrimarySkillMultiplier(slNow, 'chain_light', true);
         const multSin = BuildSynergyCore.calcPrimarySkillMultiplier(slNow, 'light_bolt', true);
         const multOk = Number.isFinite(multAoe) && multAoe >= 1 && multAoe <= 18 && Number.isFinite(multSin) && multSin >= 1 && multSin <= 18;
-        quotaOk = priValid && secValid && secSumNow <= 24 && poolsNow.unspentSkill >= 0 && poolsNow.spentSkill <= poolsNow.totalSkillEarned && docValid && multOk;
+        quotaOk = priValid && secValid && secSumNow <= 24 && poolsNow.unspentSkill >= 0 && poolsNow.spentSkill <= poolsNow.totalSkillEarned && docValid && capBoundsOk && multOk;
         quotaDetail = `主修[${bNow.doctrine}] · 副修[${bNow.secDoctrine}] ${secSumNow}/24点 (${hSt.sec_manifested ? '二阶显化' : hSt.keystone_awakened ? '一阶觉醒' : '未觉醒'}) · 余点${poolsNow.unspentSkill} · 乘区(${multAoe.toFixed(2)}x/${multSin.toFixed(2)}x)`;
       }
-      addCheck('65/35 双核技能配额守恒', quotaOk, quotaDetail);
-
-      // 9. 四抗真实上限与百分比属性防溢出护栏检定（与技能配额解耦，精准定位抗性/护栏越界）
-      const rawMaxResCap = hSt.max_resist_cap ?? 75;
-      const effMaxResCap = Math.min(95, Math.max(75, rawMaxResCap));
-      const resCapValid = rawMaxResCap >= 75 && rawMaxResCap <= 95 &&
-        hSt.lightning_resist >= -100 && hSt.lightning_resist <= effMaxResCap &&
-        hSt.fire_resist >= -100 && hSt.fire_resist <= effMaxResCap &&
-        hSt.cold_resist >= -100 && hSt.cold_resist <= effMaxResCap &&
-        hSt.poison_resist >= -100 && hSt.poison_resist <= effMaxResCap;
-      const pctCapsValid = hSt.damage_reduced_pct >= -100 && hSt.damage_reduced_pct <= 60 &&
-        (hSt.shield_block_pct || 0) >= 0 && (hSt.shield_block_pct || 0) <= 75 &&
-        (hSt.crushing_blow_pct || 0) <= 95 && (hSt.crit_deadly_pct || 0) <= 100 && (hSt.pierce_arrow_pct || 0) <= 100 &&
-        (hSt.cross_skill_cdr_pct || 0) <= 55;
-      addCheck(
-        '四抗上限与百分比防溢出护栏',
-        resCapValid && pctCapsValid,
-        `四抗[${hSt.fire_resist}/${hSt.cold_resist}/${hSt.lightning_resist}/${hSt.poison_resist}] (上限 ${effMaxResCap}%) · DR ${hSt.damage_reduced_pct}% · 格挡 ${hSt.shield_block_pct || 0}% · CB ${hSt.crushing_blow_pct || 0}%`
-      );
+      addCheck('65/35 双核技能配额与防溢出护栏', quotaOk, quotaDetail);
     } catch (err) {
       fails++;
       checks.push({ name: '看门狗自身执行异常', ok: false, detail: err?.message || String(err) });

@@ -4,7 +4,7 @@
  *  - Bucket 1: Normalized skill level 3-segment curve + weapon damage scaling
  *  - Bucket 2: Purely additive Inc% pool (equalized Str/Dex/Ene + weighted final-element Inc% with zero conversion double-dip)
  *  - Bucket 3: Strictly 3 independent More slots (priTree * priMech * subMastery[capped 1.30x]) * Crit/Overload[1.32x mutex]
- *  - Bucket 4: 6-pt 25%->30% conversion vector + 6 independent pierces (floor -75%) + procCoeff & 6x-capped Crushing Blow
+ *  - Bucket 4: 6-pt 25%->30% conversion vector + 6 independent pierces [-75%, 95%] + procCoeff & 6x-capped Crushing Blow
  */
 
 import {
@@ -80,15 +80,14 @@ export function composeConvertedElementWeights(
     normBase[el] = normBase[el] / rawSum;
   }
 
-  convertBaseDamage(normBase, 1, secConversionElem, secAllocatedPts);
-  return normBase;
-}
+  const alpha = secConversionElem ? calcSubMasteryConversionAlpha(secAllocatedPts) : 0;
+  if (alpha <= 0 || !secConversionElem) return normBase;
 
-function convertBaseDamage(base: ElementVector6, total: number, element: ElementId | null, points: number) {
-  const alpha = calcSubMasteryConversionAlpha(points);
-  if (!element || !alpha) return;
-  for (const el of ALL_ELEMENTS_V2) base[el] *= 1 - alpha;
-  base[element] += total * alpha;
+  const finalWeights = createZeroElementVector6();
+  for (const el of ALL_ELEMENTS_V2) {
+    finalWeights[el] = (1 - alpha) * normBase[el] + (el === secConversionElem ? alpha : 0);
+  }
+  return finalWeights;
 }
 
 export function evalSkillLevelCurveV2(curve: SkillLevelCurveV2, effectiveSlvl: number): number {
@@ -197,8 +196,9 @@ export function resolveEnemyEffectiveResV2(
     (isTriElem ? Math.max(0, stats.pierce_all_elem || 0) : 0);
 
   working -= personalPierce;
-  const effectiveRes = Math.max(-75, working);
-  const mitigationMult = (100 - effectiveRes) / 100;
+  // Hard clamp to [-75%, 95%] -> caps max negative-resistance amplification at 1.75x
+  const effectiveRes = Math.max(-75, Math.min(95, Math.round(working)));
+  const mitigationMult = Number((1 - effectiveRes / 100).toFixed(4));
 
   return {
     element: elem,
@@ -225,10 +225,6 @@ export interface FourBucketEvalInputV2 {
   primaryAttribute: 'str' | 'dex' | 'ene';
   attributeValues: { str: number; dex: number; vit: number; ene: number };
   avgWeaponDamage: number;
-  /** Weapon panel already includes local ED. Scalar fallback is physical. */
-  weaponDamage?: Partial<ElementVector6>;
-  addedDamage?: Partial<ElementVector6>;
-  source?: 'direct' | 'trigger' | 'minion' | 'dot';
   stats: AggregatedStatsV2;
   synergy: PrimarySynergyProfileV2;
   hardRanks: { mainSelf: number; siblingMain: number; ward: number; core: number };
@@ -246,15 +242,12 @@ export interface PerElementHitDetailV2 {
   element: ElementId;
   weight: number;
   additiveIncMult: number;
-  critOrOverloadMult: number;
   resInfo: ElementResistanceResolutionV2;
   weightedContributionMult: number;
 }
 
 export interface FourBucketResolutionV2 {
   bucket1BaseRawPerStrike: number;
-  baseByElement: ElementVector6;
-  criticalStrikes: number | null;
   effectiveStrikesPerAction: number;
   throughputFactor: number;
   bucket2GenericIncPct: number;
@@ -267,7 +260,7 @@ export interface FourBucketResolutionV2 {
   perElementDetails: PerElementHitDetailV2[];
   weightedIncAndMitigationFactor: number;
   directDamagePerAction: number;
-  cbChancePerAction: number;
+  cbEffProcChancePerStrike: number;
   cbDamagePerAction: number;
   totalDamagePerAction: number;
   actionFrames: number;
@@ -296,24 +289,16 @@ export function resolveFourBucketSkillHitV2(input: FourBucketEvalInputV2): FourB
 
   // ==================== BUCKET 1: BASE RAW DAMAGE ====================
   const skillCurveFlat = evalSkillLevelCurveV2(skill.flatDamageCurve, effectiveSlvl);
-  const weaponScale = skill.weaponScaleAtLv1 + Math.max(0, effectiveSlvl - 1) * skill.weaponScalePerLvl;
-  const weapon = input.weaponDamage ?? { phys: avgWeaponDamage };
-  const addedScale = Math.max(0, skill.addedDamageScale ?? 1);
-  const referenceHits = Math.max(1, skill.referenceHits ?? skill.strikesPerAction);
-  const referenceTargets = Math.max(1, skill.referenceTargets ?? 1);
-  const skillBase = weaponScale > 0 ? skillCurveFlat
-    : skillCurveFlat * skill.baseFrames / (16 * referenceHits * referenceTargets);
-  const skillWeights = composeConvertedElementWeights(skill.baseDamageWeights, null, 0);
-  const baseByElement = createZeroElementVector6();
   let bucket1BaseRawPerStrike = 0;
-  for (const el of ALL_ELEMENTS_V2) {
-    const added = (input.addedDamage?.[el] ?? 0) + (el === 'phys' ? stats.flat_added_damage || 0 : 0);
-    baseByElement[el] = skillBase * skillWeights[el] + Math.max(0, weapon[el] ?? 0) * weaponScale
-      + Math.max(0, added) * addedScale;
-    bucket1BaseRawPerStrike += baseByElement[el];
+  if (skill.weaponScaleAtLv1 > 0) {
+    const wepScale = skill.weaponScaleAtLv1 + Math.max(0, effectiveSlvl - 1) * skill.weaponScalePerLvl;
+    const baseWepPool = Math.max(0, avgWeaponDamage) + Math.max(0, stats.flat_added_damage || 0);
+    bucket1BaseRawPerStrike = baseWepPool * wepScale + skillCurveFlat;
+  } else {
+    // Pure spell normalized by base frame pacing
+    const frameBudgetNorm = skill.baseFrames / 16;
+    bucket1BaseRawPerStrike = skillCurveFlat * frameBudgetNorm;
   }
-  convertBaseDamage(baseByElement, bucket1BaseRawPerStrike, secConversionElem, secAllocatedPts);
-  const elementWeights = composeConvertedElementWeights(baseByElement, null, 0);
 
   const extraStrikes = skill.acceptsExtraFinisherStrikes
     ? Math.max(0, Math.floor(stats.finisher_extra_strikes || 0))
@@ -364,23 +349,29 @@ export function resolveFourBucketSkillHitV2(input: FourBucketEvalInputV2): FourB
     (bucket3PriTreeMore * bucket3PriMechMore * bucket3SubMasteryMore).toFixed(4)
   );
 
-  const direct = (input.source ?? 'direct') === 'direct' && !skill.tags.includes('Minion');
+  const elementWeights = composeConvertedElementWeights(
+    skill.baseDamageWeights,
+    secConversionElem,
+    secAllocatedPts
+  );
+
+  const nonPhysShare = Math.max(0, 1 - elementWeights.phys);
   const hasOverload = (stats.ks_elem_overload || 0) > 0;
-  const critChance = direct && !hasOverload ? Math.min(0.85, Math.max(0, (stats.crit_pct || 0) / 100)) : 0;
-  const critMult = Math.min(1.75, 1.50 + Math.max(0, (stats.crit_mult_bonus_pct || 0) / 100));
-  let criticalStrikes: number | null = null;
-  if (rollMode === 'stochastic') {
-    criticalStrikes = 0;
-    for (let i = 0; critChance > 0 && i < effectiveStrikesPerAction; i++) {
-      if (rng() < critChance) criticalStrikes++;
+  let critOrOverloadMult = 1.0;
+  if (hasOverload) {
+    // Locks crit strictly to 0%; grants 1.32x strictly on non-physical share
+    critOrOverloadMult = 1 + nonPhysShare * 0.32;
+  } else {
+    const critChance = Math.min(0.85, Math.max(0, (stats.crit_pct || 0) / 100));
+    const critMult = Math.min(1.75, 1.50 + Math.max(0, (stats.crit_mult_bonus_pct || 0) / 100));
+    if (rollMode === 'stochastic') {
+      critOrOverloadMult = rng() < critChance ? critMult : 1.0;
+    } else {
+      critOrOverloadMult = 1 + critChance * (critMult - 1);
     }
   }
-  const critRate = criticalStrikes === null ? critChance : criticalStrikes / effectiveStrikesPerAction;
-  const critFactor = 1 + critRate * (critMult - 1);
 
-  // Apply overload inside the elemental sum, after conversion.
-  let directFactor = 0;
-  let preResistanceFactor = 0;
+  // ==================== BUCKET 4: WEIGHTED PER-ELEMENT INC & PIERCE + DUAL-LOCKED CB ====================
   const perElementDetails: PerElementHitDetailV2[] = [];
   let weightedIncAndMitigationFactor = 0;
 
@@ -392,46 +383,51 @@ export function resolveFourBucketSkillHitV2(input: FourBucketEvalInputV2): FourB
     const resInfo = resolveEnemyEffectiveResV2(enemy, el, stats, auraCurse);
     const weightedContributionMult = w * additiveIncMult * resInfo.mitigationMult;
     weightedIncAndMitigationFactor += weightedContributionMult;
-    const elementCrit = direct && hasOverload && el !== 'phys' ? 1.32 : critFactor;
-    directFactor += weightedContributionMult * elementCrit;
-    preResistanceFactor += w * additiveIncMult;
     perElementDetails.push({
       element: el,
       weight: Number(w.toFixed(4)),
       additiveIncMult: Number(additiveIncMult.toFixed(4)),
-      critOrOverloadMult: elementCrit,
       resInfo,
       weightedContributionMult: Number(weightedContributionMult.toFixed(4)),
     });
   }
 
-  const strikeBase = bucket1BaseRawPerStrike * bucket3TotalMore * throughputFactor;
-  const directDamagePerAction = strikeBase * directFactor * effectiveStrikesPerAction;
-  const critOrOverloadMult = weightedIncAndMitigationFactor > 0 ? directFactor / weightedIncAndMitigationFactor : 1;
+  const nonCritStrikeDmg =
+    bucket1BaseRawPerStrike * bucket3TotalMore * weightedIncAndMitigationFactor * throughputFactor;
+  const directPerStrike = nonCritStrikeDmg * critOrOverloadMult;
+  const directDamagePerAction = Math.max(0, directPerStrike * effectiveStrikesPerAction);
 
-  // One secondary event on the primary target per action; snapshot HP before the hit.
-  const phys = resolveEnemyEffectiveResV2(enemy, 'phys', stats, auraCurse);
-  const coeff = Math.max(0, Math.min(1, skill.procCoeff || 0));
-  const cbChancePerAction = direct && !phys.immune && directDamagePerAction > 0
-    ? Math.min(0.85, Math.max(0, (stats.cb_pct || 0) / 100)) * coeff : 0;
-  const cbBase = Math.min(Math.max(0, enemy.curHp) / CB_TIER_DIVISOR[enemy.tier], 6 * strikeBase * preResistanceFactor);
-  const cbWeight = rollMode === 'expected' ? cbChancePerAction : Number(cbChancePerAction > 0 && rng() < cbChancePerAction);
-  const cbDamagePerAction = cbBase * phys.mitigationMult * cbWeight;
+  // Dual-locked Crushing Blow: scaled by skill.procCoeff AND capped at 6.0x non-crit strike damage
+  const physResInfo = resolveEnemyEffectiveResV2(enemy, 'phys', stats, auraCurse);
+  const rawCbRate = Math.min(0.85, Math.max(0, (stats.cb_pct || 0) / 100));
+  const cbEffProcChancePerStrike =
+    physResInfo.immune || nonCritStrikeDmg <= 0
+      ? 0
+      : Number((rawCbRate * skill.procCoeff).toFixed(4));
+
+  const tierDiv = CB_TIER_DIVISOR[enemy.tier] || 10;
+  const rawCbChunk = Math.max(0, enemy.curHp / tierDiv) * Math.min(1.0, physResInfo.mitigationMult);
+  const singleCbDmg = Math.min(rawCbChunk, 6.0 * nonCritStrikeDmg);
+
+  let cbDamagePerAction = 0;
+  if (cbEffProcChancePerStrike > 0 && singleCbDmg > 0) {
+    if (rollMode === 'stochastic') {
+      for (let i = 0; i < effectiveStrikesPerAction; i++) {
+        if (rng() < cbEffProcChancePerStrike) cbDamagePerAction += singleCbDmg;
+      }
+    } else {
+      cbDamagePerAction = effectiveStrikesPerAction * cbEffProcChancePerStrike * singleCbDmg;
+    }
+  }
 
   const totalDamagePerAction = directDamagePerAction + cbDamagePerAction;
   const actionFrames = calcEffectiveActionFramesV2(skill, stats);
   const effectiveCycleTicks = Math.max(actionFrames, skill.cooldownTicks || 0);
   const actionsPerSecond = Number((25 / effectiveCycleTicks).toFixed(4));
-  const expectedDirect = critChance > 0
-    ? strikeBase * weightedIncAndMitigationFactor * effectiveStrikesPerAction * (1 + critChance * (critMult - 1))
-    : directDamagePerAction;
-  const expectedCb = cbBase * phys.mitigationMult * cbChancePerAction;
-  const expectedSingleTargetDps = Number(((expectedDirect + expectedCb) * actionsPerSecond).toFixed(2));
+  const expectedSingleTargetDps = Number((totalDamagePerAction * actionsPerSecond).toFixed(2));
 
   return {
     bucket1BaseRawPerStrike: Number(bucket1BaseRawPerStrike.toFixed(2)),
-    baseByElement,
-    criticalStrikes,
     effectiveStrikesPerAction,
     throughputFactor: Number(throughputFactor.toFixed(4)),
     bucket2GenericIncPct: Number(bucket2GenericIncPct.toFixed(2)),
@@ -444,7 +440,7 @@ export function resolveFourBucketSkillHitV2(input: FourBucketEvalInputV2): FourB
     perElementDetails,
     weightedIncAndMitigationFactor: Number(weightedIncAndMitigationFactor.toFixed(4)),
     directDamagePerAction: Number(directDamagePerAction.toFixed(2)),
-    cbChancePerAction,
+    cbEffProcChancePerStrike,
     cbDamagePerAction: Number(cbDamagePerAction.toFixed(2)),
     totalDamagePerAction: Number(totalDamagePerAction.toFixed(2)),
     actionFrames,

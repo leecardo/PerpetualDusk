@@ -1219,8 +1219,8 @@ html[data-ui-font-scale=standard] {
 <div class="flex flex-wrap items-center gap-2 text-xs mono-num"><span id="charUnspentSummaryBadge" class="px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold">未分配: 0 属性 / 0 技能</span>
 <button id="btnSmartAllocComboAll" type="button" class="ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]" title="按当前主副双专精组合与A/B路线，一键智能分配全部未分配的四维属性点与65/35主副技能点">★ 双职推荐配点</button>
 <button id="btnSmartAlloc156Vit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]" title="重装壁垒流：力量补足至 156（激活君主统御 +4%物免/+8%全抗/+5%压碎），其余全灌体力">⚡ 够156力余灌体</button>
-<button id="btnSmartAlloc136DexVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.62× 及盾格挡或身法闪避），其余全灌体力">🗡 够136敏余灌体</button>
-<button id="btnSmartAlloc120EneVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及法伤独立乘区），其余全灌体力">🔮 够120精余灌体</button>
+<button id="btnSmartAlloc136DexVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.65× 及盾格挡或身法闪避），其余全灌体力">🗡 够136敏余灌体</button>
+<button id="btnSmartAlloc120EneVit" type="button" class="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及桶2法伤加法池 +1%/点），其余全灌体力">🔮 够120精余灌体</button>
 <button id="btnAkaraRespec" type="button" class="ruin-btn px-2.5 py-1.5 text-[#d4a373]" title="退回全部已分配属性点与主副专精技能点">✦ 洗点 (<span id="respecCountLabel">3</span>)</button>
 <button id="btnDeleteActiveHero" type="button" class="ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]" title="两步防误删确认，已穿戴装备与护身符自动退回同域公共大箱子">🗑 归隐角色</button></div></div>
 <div id="mobCharSubTabBar" class="grid grid-cols-3 gap-1.5 md:hidden"><button type="button" data-mob-char-tab="skills" class="ruin-btn-ember py-2 text-xs font-semibold">🌳 双专精技能</button>
@@ -1258,6 +1258,7 @@ html[data-ui-font-scale=standard] {
 <div class="flex items-center gap-1.5"><button id="btnResetGambitsDefault" type="button" class="text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition">↺ 专精默认</button>
 <button id="btnToggleCharGambitDrawer" type="button" class="ruin-btn px-2.5 py-1 text-xs text-[#d6be96]">自定义规则链 ▾</button></div></div>
 <p id="gambitActivePostureReadout" class="text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5">当前战术姿态：维持专精增益/减益起手，≥2 怪使用群攻清场、单怪自动切高倍率单点主攻</p>
+<div id="gambitFifthSlotCard" class="p-2.5 rounded-lg bg-[#14110d] border border-[#4a3b26] text-xs space-y-1.5"></div>
 <div id="charGambitRulesDrawer" class="hidden pt-2 border-t border-stone-800"><div id="gambitRulesList" class="space-y-1.5"></div></div></div></section>
 <section id="view-codex" class="hidden space-y-3.5"><div class="d2-card p-3.5 space-y-3"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241c] pb-2.5"><div class="flex items-center gap-2.5"><button id="btnCodexBackToBattle" type="button" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">← 返回征战</button>
 <h2 class="gothic-title text-base font-bold text-[#ead9bc]">赫拉迪姆攻略圣典</h2></div>
@@ -32394,7 +32395,15 @@ html[data-ui-font-scale=standard] {
       const unspentStat = Math.max(0, totalStatEarned - spentStat);
       const qr = ensureSlotQuestRewards(sl);
       const totalSkillEarned = lvl - 1 + 1 + (qr.bonusSkillPts || 0);
-      const spentSkill = (b.priSkills || []).reduce((a, x) => a + x, 0) + (b.secSkills || []).reduce((a, x) => a + x, 0);
+      let extraRouteSpent = 0;
+      const priPlugHere = getMasteryPluginV2(sl?.primaryMastery || "storm_sorcery");
+      const rkMapV2 = sl?.charBuildV2?.priRanks || {};
+      for (const [dCode, dSpec] of Object.entries(priPlugHere.doctrines)) {
+        if (dCode === "A" || dCode === "B") continue;
+        extraRouteSpent += Math.max(0, Number(rkMapV2[dSpec.slots.aoe.id]) || 0);
+        extraRouteSpent += Math.max(0, Number(rkMapV2[dSpec.slots.single.id]) || 0);
+      }
+      const spentSkill = (b.priSkills || []).reduce((a, x) => a + x, 0) + (b.secSkills || []).reduce((a, x) => a + x, 0) + extraRouteSpent;
       const unspentSkill = Math.max(0, totalSkillEarned - spentSkill);
       return { totalStatEarned, spentStat, unspentStat, totalSkillEarned, spentSkill, unspentSkill };
     },
@@ -32824,17 +32833,20 @@ html[data-ui-font-scale=standard] {
       const sl = ChronicleRuntime.getActiveSlot();
       if (!sl || sl.isFallenHardcore) return;
       const b = this.ensureBuild(sl);
-      const next = secDocCode === "B" ? "B" : "A";
+      const secPlugV2 = getMasteryPluginV2(sl.secondaryMastery || "horadric_arcanist");
+      const next = secDocCode && secPlugV2.secDoctrines[secDocCode] ? secDocCode : "A";
       if (b.secDoctrine === next) return;
       const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
       if (secSpentNow > 0) {
-        const curSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine || "A");
+        const curV2 = getSecondaryDoctrineV2(sl.secondaryMastery, b.secDoctrine || "A");
         SoundFx.socketClink();
-        showToast(`\u{1F512} \u526F\u4E13\u7CBE\u5DF2\u6295\u5165 ${secSpentNow} \u70B9\u6280\u80FD\uFF0C\u652F\u63F4\u503E\u5411\u5DF2\u5B9A\u5951\u9501\u5B9A\u4E3A\u3010${curSpec.title}\u3011\uFF01\u8BF7\u5148\u70B9\u51FB\u53F3\u4E0A\u89D2\u3010\u2726 \u6D17\u70B9\u3011\u9000\u56DE\u6280\u80FD\u70B9\u540E\u518D\u6539\u9009\u503E\u5411`, "warn");
+        showToast(`\u{1F512} \u526F\u4E13\u7CBE\u5DF2\u6295\u5165 ${secSpentNow} \u70B9\u6280\u80FD\uFF0C\u652F\u63F4\u503E\u5411\u5DF2\u5B9A\u5951\u9501\u5B9A\u4E3A\u3010${curV2.title}\u3011\uFF01\u8BF7\u5148\u70B9\u51FB\u53F3\u4E0A\u89D2\u3010\u2726 \u6D17\u70B9\u3011\u9000\u56DE\u6280\u80FD\u70B9\u540E\u518D\u6539\u9009\u503E\u5411`, "warn");
         return;
       }
       b.secDoctrine = next;
-      const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, next);
+      syncSlotCharBuildV2(sl);
+      const sSpecV2 = getSecondaryDoctrineV2(sl.secondaryMastery, next);
+      const sSpec = { title: sSpecV2.title, manifestTitle: sSpecV2.manifestation.name };
       const st = getHeroAggregatedStats();
       if (Game.combat && Game.combat.hero) {
         Game.combat.hero.maxHp = st.maxHp;
@@ -32856,7 +32868,8 @@ html[data-ui-font-scale=standard] {
       const sl = ChronicleRuntime.getActiveSlot();
       if (!sl || sl.isFallenHardcore) return;
       const b = this.ensureBuild(sl);
-      const next = docCode === "B" ? "B" : "A";
+      const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || "storm_sorcery");
+      const next = docCode && priPlugV2.doctrines[docCode] ? docCode : "A";
       if (b.doctrine === next) {
         if (typeof ChronicleRuntime.ensureRouteDefaultWeaponEquipped === "function") {
           const rearmed = ChronicleRuntime.ensureRouteDefaultWeaponEquipped(next, false);
@@ -32864,14 +32877,17 @@ html[data-ui-font-scale=standard] {
         }
         return;
       }
-      const priSpentNow = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
+      const poolsNow = this.getPointPools(sl);
+      const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
+      const priSpentNow = Math.max(0, poolsNow.spentSkill - secSpentNow);
       if (priSpentNow > 0) {
-        const curPriSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[b.doctrine || "A"];
+        const curPriSpecV2 = getPrimaryDoctrineV2(sl.primaryMastery, b.doctrine || "A");
         SoundFx.socketClink();
-        showToast(`\u{1F512} \u4E3B\u4E13\u7CBE\u5DF2\u6295\u5165 ${priSpentNow} \u70B9\u6280\u80FD\uFF0C\u6D41\u6D3E\u8DEF\u7EBF\u5DF2\u5B9A\u5951\u9501\u5B9A\u4E3A\u3010${curPriSpec ? curPriSpec.title : b.doctrine}\u3011\uFF01\u8BF7\u5148\u70B9\u51FB\u53F3\u4E0A\u89D2\u3010\u2726 \u6D17\u70B9\u3011\u9000\u56DE\u6280\u80FD\u70B9\u540E\u518D\u6539\u9009\u8DEF\u7EBF`, "warn");
+        showToast(`\u{1F512} \u4E3B\u4E13\u7CBE\u5DF2\u6295\u5165 ${priSpentNow} \u70B9\u6280\u80FD\uFF0C\u6D41\u6D3E\u8DEF\u7EBF\u5DF2\u5B9A\u5951\u9501\u5B9A\u4E3A\u3010${curPriSpecV2.name}\u3011\uFF01\u8BF7\u5148\u70B9\u51FB\u53F3\u4E0A\u89D2\u3010\u2726 \u6D17\u70B9\u3011\u9000\u56DE\u6280\u80FD\u70B9\u540E\u518D\u6539\u9009\u8DEF\u7EBF`, "warn");
         return;
       }
       b.doctrine = next;
+      syncSlotCharBuildV2(sl);
       if (typeof StageBridge !== "undefined") StageBridge.smoothHeroX = null;
       if (!(sl.primaryMastery === "holy_crusader" && next === "A")) ChronicleRuntime.orbitingHammers = 0;
       if (!(sl.primaryMastery === "shadow_assassin" && next === "A")) {
@@ -32898,7 +32914,8 @@ html[data-ui-font-scale=standard] {
         Game.combat.hero.totalF = calcMasteryActionFrames(Game.combat.hero.skillKind || "chain_light", getHeroAggregatedStats());
         Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
       }
-      const docSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[next];
+      const v2DocSpec = getPrimaryDoctrineV2(sl.primaryMastery, next);
+      const docSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[next] || { title: v2DocSpec.name, tag: `\u8DEF\u7EBF${next}` };
       SoundFx.cubeTransmute();
       if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
       pushLog(`\u2694 \u6D41\u6D3E\u8DEF\u7EBF\u5207\u6362\uFF1A\u3010${sl.heroName}\u3011\u5DF2\u5207\u6362\u81F3\u3010${docSpec ? docSpec.title : next}\u3011(${docSpec ? docSpec.tag : ""}${wepNote})\uFF01`, "text-amber-300 font-bold");
@@ -33269,6 +33286,8 @@ html[data-ui-font-scale=standard] {
       b.ene = 0;
       b.priSkills = [0, 0, 0, 0, 0, 0];
       b.secSkills = [0, 0, 0, 0];
+      if (sl.charBuildV2) sl.charBuildV2.priRanks = {};
+      syncSlotCharBuildV2(sl);
       ChronicleRuntime.activeSentries = 0;
       ChronicleRuntime.trapOverloadCharges = 0;
       ChronicleRuntime.martialCharges = 0;
@@ -33290,8 +33309,132 @@ html[data-ui-font-scale=standard] {
       Game.combat.hero.mana = Math.min(Game.combat.hero.mana, st.maxMana);
       SoundFx.cubeTransmute();
       ChronicleRuntime.syncLedgerScopesAndSave();
-      showToast(`\u6D17\u70B9\u91CD\u5851\u5B8C\u6210\uFF08${usedSource}\uFF09\uFF01\u5168\u90E8\u5C5E\u6027/\u6280\u80FD\u70B9\u5DF2\u9000\u56DE\uFF0C\u4E3B/\u526F\u4E13\u7CBE A/B \u8DEF\u7EBF\u9501\u5DF2\u540C\u6B65\u89E3\u9664`, "gold");
+      showToast(`\u6D17\u70B9\u91CD\u5851\u5B8C\u6210\uFF08${usedSource}\uFF09\uFF01\u5168\u90E8\u5C5E\u6027/\u6280\u80FD\u70B9\u5DF2\u9000\u56DE\uFF0C\u4E3B/\u526F\u4E13\u7CBE\u6D41\u6D3E\u8DEF\u7EBF\u9501\u5DF2\u540C\u6B65\u89E3\u9664`, "gold");
       renderAll();
+    },
+    // Core-Sim v2: Dynamic C+ Route Skill Allocation by Skill ID
+    allocateSkillV2ById(skillId, routeCode, amount = 1) {
+      if (typeof ChronicleRuntime === "undefined" || !ChronicleRuntime.initialized) return;
+      const sl = ChronicleRuntime.getActiveSlot();
+      if (!sl || sl.isFallenHardcore || !skillId) return;
+      const b = this.ensureBuild(sl);
+      const curDocHere = b.doctrine || "A";
+      if (routeCode && routeCode !== "ALL" && routeCode !== curDocHere) {
+        const curPriV2 = getPrimaryDoctrineV2(sl.primaryMastery, curDocHere);
+        showToast(`\u{1F512} \u5F53\u524D\u8DEF\u7EBF\u4E3A\u3010${curPriV2.name}\u3011\uFF0C\u8BF7\u5148\u5207\u6362\u81F3\u3010\u8DEF\u7EBF${routeCode}\u3011\u540E\u518D\u6295\u5165\u70B9\u6570`, "warn");
+        return;
+      }
+      const pools = this.getPointPools(sl);
+      if (pools.unspentSkill <= 0) {
+        showToast("\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6280\u80FD\u70B9\uFF0C\u6BCF\u5347 1 \u7EA7\u83B7\u5F97 +1 \u70B9\u4E13\u7CBE\u6280\u80FD\u70B9", "info");
+        return;
+      }
+      syncSlotCharBuildV2(sl);
+      const cur = Math.max(0, Number(sl.charBuildV2.priRanks[skillId]) || 0);
+      if (cur >= 20) {
+        showToast("\u4E3B\u4E13\u7CBE\u57FA\u7840\u6280\u80FD\u7B49\u7EA7\u5DF2\u8FBE\u4E0A\u9650 Lv.20", "warn");
+        return;
+      }
+      const add = Math.min(Math.max(1, Math.floor(amount || 1)), pools.unspentSkill, 20 - cur);
+      if (add <= 0) return;
+      sl.charBuildV2.priRanks[skillId] = cur + add;
+      SoundFx.socketClink();
+      ChronicleRuntime.syncLedgerScopesAndSave();
+      renderAll();
+    },
+    // Core-Sim v2: Switch mounted 5th-slot `oskill` when multiple equipment oskills are worn
+    setMountedFifthSlotOskill(oskillId) {
+      const hasCr = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0);
+      if (!hasCr) return false;
+      const sl = ChronicleRuntime.getActiveSlot();
+      if (!sl || sl.isFallenHardcore) return false;
+      this.ensureBuild(sl);
+      syncSlotCharBuildV2(sl);
+      sl.charBuildV2.mountedOskillId = oskillId || null;
+      const stAfter = getHeroAggregatedStats();
+      const mounted = stAfter.mounted_oskill_v2;
+      if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+      if (mounted) {
+        showToast(`\u2605 \u7B2C 5 \u4E3B\u52A8\u69FD\u5DF2\u5207\u6362\u6302\u8F7D\uFF1A\u3010${mounted.spec.name}\u3011(\u5B9E\u6218 Lv.${mounted.effectiveSkillLevel})`, "gold");
+      }
+      renderAll();
+      return true;
+    },
+    // Core-Sim v2: Manual `[9]` / Button Instant Trigger for the 5th Active `oskill` Slot
+    triggerFifthSlotOskillManual() {
+      const st = getHeroAggregatedStats();
+      const avail = Array.isArray(st.available_oskills_v2) ? st.available_oskills_v2 : [];
+      const mounted = st.mounted_oskill_v2 || null;
+      if (!mounted) {
+        const blocked = avail.find((x) => !x.eligibleToActivate);
+        if (blocked) {
+          showToast(`\u{1F512} \u7B2C 5 \u69FD\u3010${blocked.spec.name}\u3011\u53D7\u5207\u624B\u9632\u706B\u5899\u62E6\u622A\uFF1A${blocked.ineligibleReason}`, "warn");
+        } else {
+          showToast("\u7B2C 5 \u4E3B\u52A8\u69FD\u5F53\u524D\u4E3A\u7A7A\uFF1A\u7A7F\u6234\u300A\u6218\u4E89\u53EC\u5524\u300B\u300A\u8C1C\u56E2\u300B\u300A\u767E\u517D\u76DF\u7EA6\u300B\u300A\u5A1C\u5409\u79D8\u6756\u300B\u7B49\u8D4B\u4E88 oskill \u88C5\u5907\u540E\u81EA\u52A8\u70B9\u4EAE", "info");
+        }
+        return false;
+      }
+      const c = Game.combat;
+      if (!c || !c.hero || c.hero.hp <= 0) return false;
+      const cdTicks = mounted.spec.combatSkill?.cooldownTicks || 25;
+      const lastCast = typeof c._lastOskillCastTick === "number" ? c._lastOskillCastTick : -999;
+      if (c.tick - lastCast < cdTicks) {
+        const remSec = ((cdTicks - (c.tick - lastCast)) / 25).toFixed(1);
+        showToast(`\u23F3 \u7B2C 5 \u69FD\u3010${mounted.spec.name}\u3011\u51B7\u5374\u4E2D (${remSec}s)`, "info");
+        return false;
+      }
+      if (mounted.spec.isChargeBased && (mounted.curCharges ?? 0) <= 0) {
+        showToast(`\u26A0 \u3010${mounted.spec.name}\u3011\u805A\u6C14\u5DF2\u8017\u5C3D\uFF0C\u56DE\u8425\u5730\u6216\u51FB\u8D25\u9996\u9886\u81EA\u52A8\u8865\u6EE1`, "warn");
+        return false;
+      }
+      c._lastOskillCastTick = c.tick || 0;
+      if (mounted.swapFramePenalty > 0) {
+        c.hero.elapsed = Math.max(-8, (c.hero.elapsed || 0) - mounted.swapFramePenalty);
+      }
+      if (mounted.spec.isChargeBased) {
+        const nextCh = Math.max(0, (mounted.curCharges ?? 1) - 1);
+        for (const eqKey of ["weapon", "shield", "alt_weapon", "alt_shield"]) {
+          const eqIt = Game.equipped?.[eqKey];
+          if (eqIt && (eqIt.uid === mounted.sourceItemId || eqIt.uniqueId === mounted.sourceItemId)) {
+            eqIt.curTeleCharges = nextCh;
+            break;
+          }
+        }
+      }
+      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      const pScale = calcHeroLevelDamageScale(sl?.level || st.heroLevel || 85);
+      const aliveEnemies = (c.enemies || []).filter((e) => e && e.hp > 0);
+      const mercSt = getMercAggregatedStats();
+      const oid = mounted.oskillId;
+      if (oid === "oskill_battle_orders") {
+        c.oskillBoBuffTicks = 120 * 25;
+        const boWard = Math.round((80 + mounted.effectiveSkillLevel * 18) * pScale);
+        c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
+      } else if (oid === "oskill_inquisitor_seal") {
+        c.inquisitorSealTicks = 10 * 25;
+      } else if (oid === "oskill_ancient_grizzly") {
+        c.oskillGrizzlyAlive = true;
+      } else if (oid === "oskill_teleport" || oid === "oskill_teleport_charge") {
+        if (c.merc && c.merc.hp > 0) {
+          c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
+        }
+      } else if (oid === "oskill_vampire_meteor" && aliveEnemies.length > 0) {
+        const metRaw = Math.round((165 + mounted.effectiveSkillLevel * 28) * pScale);
+        for (const em of aliveEnemies.slice(0, 5)) {
+          const mr = calcSkillMitigatedDamage(em, metRaw, st, mercSt, ["fire", "magic"]);
+          if (!mr.immune && mr.dmg > 0) damageEnemy(em, mr.dmg, st);
+        }
+      } else if (oid === "oskill_chaos_whirlwind" && aliveEnemies.length > 0) {
+        const wwRaw = Math.round((95 + mounted.effectiveSkillLevel * 18) * pScale);
+        for (const em of aliveEnemies.slice(0, 4)) {
+          const mr = calcSkillMitigatedDamage(em, wwRaw, st, mercSt, ["phys", "magic"]);
+          if (!mr.immune && mr.dmg > 0) damageEnemy(em, mr.dmg, st);
+        }
+      }
+      SoundFx.cubeTransmute();
+      pushLog(`\u2605 \u624B\u52A8\u77AC\u53D1\u7B2C 5 \u69FD\u3010${mounted.spec.name}\u3011(Lv.${mounted.effectiveSkillLevel}${mounted.swapFramePenalty > 0 ? ` \xB7 \u5207\u624B${mounted.swapFramePenalty}\u5E27` : ""})\uFF01`, "text-amber-300 font-bold");
+      renderAll();
+      return true;
     }
   };
 
@@ -34458,7 +34601,7 @@ html[data-ui-font-scale=standard] {
         magic: gearElemVectors.gearPierceByElem.magic + v2SecStats.pierce_magic,
         poison: gearElemVectors.gearPierceByElem.poison + v2SecStats.pierce_poison
       };
-      st.pierce_all_elem = (st.pierce_all_elem || 0) + gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
+      st.pierce_all_elem = gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
       st.inc_dmg_by_elem = {
         phys: gearElemVectors.gearIncByElem.phys + v2SecStats.inc_dmg_phys,
         fire: gearElemVectors.gearIncByElem.fire + v2SecStats.inc_dmg_fire,
@@ -46334,7 +46477,7 @@ html[data-ui-font-scale=standard] {
 
   // src/ui-shell/components/CharacterMasteryView.tsx
   function CharacterMasteryView(_props) {
-    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u57FA\u7840\u6280\u80FD\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAllocComboAll", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]", title: "\u6309\u5F53\u524D\u4E3B\u526F\u53CC\u4E13\u7CBE\u7EC4\u5408\u4E0EA/B\u8DEF\u7EBF\uFF0C\u4E00\u952E\u667A\u80FD\u5206\u914D\u5168\u90E8\u672A\u5206\u914D\u7684\u56DB\u7EF4\u5C5E\u6027\u70B9\u4E0E65/35\u4E3B\u526F\u6280\u80FD\u70B9" }, "\u2605 \u53CC\u804C\u63A8\u8350\u914D\u70B9"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +4%\u7269\u514D/+8%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +10%\u653B\u901F/+6%\u538B\u788E/\u66B4\u4F241.62\xD7 \u53CA\u76FE\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR \u53CA\u6CD5\u4F24\u72EC\u7ACB\u4E58\u533A\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { id: "mobCharSubTabBar", className: "grid grid-cols-3 gap-1.5 md:hidden" }, /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "skills", className: "ruin-btn-ember py-2 text-xs font-semibold" }, "\u{1F333} \u53CC\u4E13\u7CBE\u6280\u80FD"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "stats", className: "ruin-btn py-2 text-xs font-semibold" }, "\u25C8 \u5C5E\u6027\u4E0E\u9762\u677F"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "gambit", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F916} Gambit \u6218\u672F")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { "data-mob-char-pane": "stats", className: "mob-pane-hidden lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charSheetXpProgressCard", className: "d2-card p-3.5 border border-amber-600/55 bg-gradient-to-r from-[#1a140c] via-[#13100c] to-[#17130d] text-xs mono-num space-y-2" }), /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "charHero8BitShrineCard", className: "d2-card p-3.5 space-y-2.5 border border-[#5a462c]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u{1F579} 8-Bit \u5148\u9A71\u5168\u8EAB\u795E\u9F9B & \u6838\u5FC3\u795E\u88C5\u5F02\u8C61"), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnTrigger8BitPosePreview", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u70B9\u51FB\u6F14\u7EC3\u5F53\u524D\u4E13\u7CBE 8-Bit \u6325\u51FB\u7A81\u8FDB\u4E0E\u672C\u547D\u6280\u80FD\u7279\u6548\uFF08\u4E5F\u53EF\u76F4\u63A5\u70B9\u51FB\u5DE6\u4FA7\u89D2\u8272\u753B\u50CF\u89E6\u53D1\uFF09" }, "\u{1F5E1} \u6218\u59FF\u6F14\u6B66"), /* @__PURE__ */ h("button", { id: "btnToggle8BitPaperDollAnim", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200", title: "\u5F00\u542F\u6216\u6682\u505C 8-Bit \u547C\u5438\u5F85\u673A\u4E0E\u6838\u5FC3\u795E\u88C5\u6D41\u5149\u5E27\u52A8\u753B" }, "\u2728 \u52A8\u6548: \u5F00"))), /* @__PURE__ */ h("div", { className: "flex flex-col sm:flex-row items-center sm:items-stretch gap-3" }, /* @__PURE__ */ h("div", { className: "shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center" }, /* @__PURE__ */ h("canvas", { id: "charHero8BitShrineCanvas", width: 192, height: 240, className: "w-[156px] h-[195px] sm:w-[176px] sm:h-[220px] pixel-art-canvas block cursor-pointer", title: "\u70B9\u51FB\u5148\u9A71\u5168\u8EAB\u50CF\u6F14\u7EC3 8-Bit \u672C\u547D\u6218\u59FF\u4E0E\u6280\u80FD\u8FF8\u53D1" })), /* @__PURE__ */ h("div", { className: "flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full" }, /* @__PURE__ */ h("div", { id: "charHero8BitMetaBox", className: "space-y-1 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#b8a78e] font-semibold" }, "\u5DF2\u6FC0\u6D3B\u795E\u88C5\u50CF\u7D20\u5F02\u8C61\uFF08\u60AC\u505C\u82AF\u7247\u53EF\u5355\u72EC\u805A\u5149\u9884\u89C8\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charHero8BitFxChips", className: "flex flex-wrap gap-1.5" }))))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "skills", className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "gambit", className: "mob-pane-hidden d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("p", { id: "gambitActivePostureReadout", className: "text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5" }, "\u5F53\u524D\u6218\u672F\u59FF\u6001\uFF1A\u7EF4\u6301\u4E13\u7CBE\u589E\u76CA/\u51CF\u76CA\u8D77\u624B\uFF0C\u22652 \u602A\u4F7F\u7528\u7FA4\u653B\u6E05\u573A\u3001\u5355\u602A\u81EA\u52A8\u5207\u9AD8\u500D\u7387\u5355\u70B9\u4E3B\u653B"), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
+    return /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("section", { id: "view-character", className: "hidden space-y-3.5" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("h2", { id: "charSheetTitle", className: "gothic-title text-base font-bold text-[#eadac0]", title: "\u6BCF\u5347 1 \u7EA7\u83B7 +5 \u5C5E\u6027\u70B9\u4E0E +1 \u6280\u80FD\u70B9\uFF1B\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u70B9\u89E6\u53D1\u57FA\u7840\u6280\u80FD\u534F\u540C\u4E58\u533A\u589E\u4F24" }, "\u89D2\u8272\u5C5E\u6027\u4E0E\u53CC\u4E13\u7CBE"), /* @__PURE__ */ h("button", { id: "btnRenameActiveHero", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] text-[#e3c678]", title: "\u91CD\u547D\u540D\u5F53\u524D\u5148\u9A71\u89D2\u8272" }, "\u270E \u6539\u540D"), /* @__PURE__ */ h("span", { id: "charSheetSeasonTag", className: "px-2 py-0.5 text-[11px] mono-num bg-[#1e1913] border border-[#57452d] text-[#d8be8c]" }, "\u6807\u51C6\u57DF")), /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2 text-xs mono-num" }, /* @__PURE__ */ h("span", { id: "charUnspentSummaryBadge", className: "px-2.5 py-1 bg-[#241a0f] border border-[#7c5b2b] text-[#f0d58c] font-semibold" }, "\u672A\u5206\u914D: 0 \u5C5E\u6027 / 0 \u6280\u80FD"), /* @__PURE__ */ h("button", { id: "btnSmartAllocComboAll", type: "button", className: "ruin-btn-ember px-2.5 py-1.5 font-bold text-[#fef08a]", title: "\u6309\u5F53\u524D\u4E3B\u526F\u53CC\u4E13\u7CBE\u7EC4\u5408\u4E0EA/B\u8DEF\u7EBF\uFF0C\u4E00\u952E\u667A\u80FD\u5206\u914D\u5168\u90E8\u672A\u5206\u914D\u7684\u56DB\u7EF4\u5C5E\u6027\u70B9\u4E0E65/35\u4E3B\u526F\u6280\u80FD\u70B9" }, "\u2605 \u53CC\u804C\u63A8\u8350\u914D\u70B9"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc156Vit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]", title: "\u91CD\u88C5\u58C1\u5792\u6D41\uFF1A\u529B\u91CF\u8865\u8DB3\u81F3 156\uFF08\u6FC0\u6D3B\u541B\u4E3B\u7EDF\u5FA1 +4%\u7269\u514D/+8%\u5168\u6297/+5%\u538B\u788E\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u26A1 \u591F156\u529B\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc136DexVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]", title: "\u5E7B\u5316\u5251\u5723\u6D41\uFF1A\u654F\u6377\u8865\u8DB3\u81F3 136\uFF08\u6FC0\u6D3B +10%\u653B\u901F/+6%\u538B\u788E/\u66B4\u4F241.65\xD7 \u53CA\u76FE\u683C\u6321\u6216\u8EAB\u6CD5\u95EA\u907F\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F5E1} \u591F136\u654F\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnSmartAlloc120EneVit", type: "button", className: "ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]", title: "\u79D8\u6CD5\u62A4\u76FE\u6D41\uFF1A\u7CBE\u529B\u8865\u8DB3\u81F3 120\uFF08\u6FC0\u6D3B\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE 22%~32%\u6CD5\u529B\u62B5\u4F24 + 6%FCR \u53CA\u68762\u6CD5\u4F24\u52A0\u6CD5\u6C60 +1%/\u70B9\uFF09\uFF0C\u5176\u4F59\u5168\u704C\u4F53\u529B" }, "\u{1F52E} \u591F120\u7CBE\u4F59\u704C\u4F53"), /* @__PURE__ */ h("button", { id: "btnAkaraRespec", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#d4a373]", title: "\u9000\u56DE\u5168\u90E8\u5DF2\u5206\u914D\u5C5E\u6027\u70B9\u4E0E\u4E3B\u526F\u4E13\u7CBE\u6280\u80FD\u70B9" }, "\u2726 \u6D17\u70B9 (", /* @__PURE__ */ h("span", { id: "respecCountLabel" }, "3"), ")"), /* @__PURE__ */ h("button", { id: "btnDeleteActiveHero", type: "button", className: "ruin-btn px-2.5 py-1.5 text-[#e5989b] border-[#6b2d2c]", title: "\u4E24\u6B65\u9632\u8BEF\u5220\u786E\u8BA4\uFF0C\u5DF2\u7A7F\u6234\u88C5\u5907\u4E0E\u62A4\u8EAB\u7B26\u81EA\u52A8\u9000\u56DE\u540C\u57DF\u516C\u5171\u5927\u7BB1\u5B50" }, "\u{1F5D1} \u5F52\u9690\u89D2\u8272"))), /* @__PURE__ */ h("div", { id: "mobCharSubTabBar", className: "grid grid-cols-3 gap-1.5 md:hidden" }, /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "skills", className: "ruin-btn-ember py-2 text-xs font-semibold" }, "\u{1F333} \u53CC\u4E13\u7CBE\u6280\u80FD"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "stats", className: "ruin-btn py-2 text-xs font-semibold" }, "\u25C8 \u5C5E\u6027\u4E0E\u9762\u677F"), /* @__PURE__ */ h("button", { type: "button", "data-mob-char-tab": "gambit", className: "ruin-btn py-2 text-xs font-semibold" }, "\u{1F916} Gambit \u6218\u672F")), /* @__PURE__ */ h("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-4" }, /* @__PURE__ */ h("div", { "data-mob-char-pane": "stats", className: "mob-pane-hidden lg:col-span-5 space-y-3" }, /* @__PURE__ */ h("div", { id: "charSheetXpProgressCard", className: "d2-card p-3.5 border border-amber-600/55 bg-gradient-to-r from-[#1a140c] via-[#13100c] to-[#17130d] text-xs mono-num space-y-2" }), /* @__PURE__ */ h("div", { id: "charBreakpointAscensionBanner", className: "d2-card p-3 border border-amber-500/50 bg-gradient-to-r from-[#1c150c] via-[#15120e] to-[#101815] text-xs mono-num" }), /* @__PURE__ */ h("div", { id: "charHero8BitShrineCard", className: "d2-card p-3.5 space-y-2.5 border border-[#5a462c]" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u{1F579} 8-Bit \u5148\u9A71\u5168\u8EAB\u795E\u9F9B & \u6838\u5FC3\u795E\u88C5\u5F02\u8C61"), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnTrigger8BitPosePreview", type: "button", className: "ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold", title: "\u70B9\u51FB\u6F14\u7EC3\u5F53\u524D\u4E13\u7CBE 8-Bit \u6325\u51FB\u7A81\u8FDB\u4E0E\u672C\u547D\u6280\u80FD\u7279\u6548\uFF08\u4E5F\u53EF\u76F4\u63A5\u70B9\u51FB\u5DE6\u4FA7\u89D2\u8272\u753B\u50CF\u89E6\u53D1\uFF09" }, "\u{1F5E1} \u6218\u59FF\u6F14\u6B66"), /* @__PURE__ */ h("button", { id: "btnToggle8BitPaperDollAnim", type: "button", className: "ruin-btn px-2 py-0.5 text-[11px] mono-num text-amber-200", title: "\u5F00\u542F\u6216\u6682\u505C 8-Bit \u547C\u5438\u5F85\u673A\u4E0E\u6838\u5FC3\u795E\u88C5\u6D41\u5149\u5E27\u52A8\u753B" }, "\u2728 \u52A8\u6548: \u5F00"))), /* @__PURE__ */ h("div", { className: "flex flex-col sm:flex-row items-center sm:items-stretch gap-3" }, /* @__PURE__ */ h("div", { className: "shrink-0 p-1.5 rounded bg-[#070605] border border-[#4a3b28] shadow-inner flex flex-col items-center justify-center" }, /* @__PURE__ */ h("canvas", { id: "charHero8BitShrineCanvas", width: 192, height: 240, className: "w-[156px] h-[195px] sm:w-[176px] sm:h-[220px] pixel-art-canvas block cursor-pointer", title: "\u70B9\u51FB\u5148\u9A71\u5168\u8EAB\u50CF\u6F14\u7EC3 8-Bit \u672C\u547D\u6218\u59FF\u4E0E\u6280\u80FD\u8FF8\u53D1" })), /* @__PURE__ */ h("div", { className: "flex-1 min-w-0 flex flex-col justify-between space-y-2 w-full" }, /* @__PURE__ */ h("div", { id: "charHero8BitMetaBox", className: "space-y-1 text-xs mono-num" }), /* @__PURE__ */ h("div", { className: "space-y-1" }, /* @__PURE__ */ h("div", { className: "text-[11px] text-[#b8a78e] font-semibold" }, "\u5DF2\u6FC0\u6D3B\u795E\u88C5\u50CF\u7D20\u5F02\u8C61\uFF08\u60AC\u505C\u82AF\u7247\u53EF\u5355\u72EC\u805A\u5149\u9884\u89C8\uFF09\uFF1A"), /* @__PURE__ */ h("div", { id: "charHero8BitFxChips", className: "flex flex-wrap gap-1.5" }))))), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u25C8 \u56DB\u7EF4\u6838\u5FC3\u5C5E\u6027\u4E0E\u57FA\u77F3\u9608\u503C"), /* @__PURE__ */ h("span", { id: "statPtsRemainBadge", className: "text-xs mono-num px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/60 text-[#fde68a] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "charAttributesList", className: "space-y-2" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-[#f3dfb9]" }, "\u26A1 \u5B9E\u65F6\u653B\u9632\u9762\u677F \xB7 \u56DB\u6297\u6EA2\u51FA & \u5173\u952E\u6863\u4F4D\u9636\u68AF"), /* @__PURE__ */ h("span", { className: "text-[10px] mono-num text-[#9e8e74]" }, "\u7A81\u7834\u4EFB\u610F\u6863\u4F4D\u89E6\u53D1\u664B\u5347\u5723\u73AF")), /* @__PURE__ */ h("div", { id: "charDerivedMetricsGrid", className: "grid grid-cols-2 gap-2 text-xs mono-num" }))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "skills", className: "lg:col-span-7 space-y-3" }, /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("span", { id: "priTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#e6d3ad]", title: "\u88C5\u5907 +\u6240\u6709\u6280\u80FD \u53EF\u7A81\u7834 Lv.20\uFF1B\u4EC5\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u70B9\u6570\u89E6\u53D1\u534F\u540C\u589E\u4F24" }, "\u4E3B\u4E13\u7CBE\u6280\u80FD\u6811 (\u4E0A\u9650 Lv.20)"), /* @__PURE__ */ h("span", { id: "skillPtsRemainBadge", className: "text-xs mono-num text-[#e3c678] font-bold" }, "\u53EF\u7528: 0")), /* @__PURE__ */ h("div", { id: "priDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "primarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })), /* @__PURE__ */ h("div", { className: "d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#29221b] pb-1.5" }, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { id: "secTreeHeaderTitle", className: "gothic-title text-sm font-bold text-[#c7b597]", title: "\u603B\u6C60 24 \u70B9\u5C01\u9876\uFF0C\u5355\u6280\u80FD Lv.12\uFF1B\u22656 \u70B9\u6FC0\u6D3B\u4E00\u9636\u89C9\u9192\uFF0C\u226518 \u70B9\u6FC0\u6D3B\u4E8C\u9636\u6218\u573A\u663E\u5316" }, "\u526F\u4E13\u7CBE\u652F\u63F4\u6811 (24\u70B9\u5C01\u9876)"), /* @__PURE__ */ h("p", { id: "secKeystoneAwakenHint", className: "hidden text-[11px] text-[#968a79]" }, "\u22656\u70B9\u4E00\u9636\u89C9\u9192 \xB7 \u226518\u70B9\u4E8C\u9636\u663E\u5316")), /* @__PURE__ */ h("span", { id: "secInvestedCountBadge", className: "text-xs mono-num text-[#b8a586]" }, "0 / 24 \u70B9")), /* @__PURE__ */ h("div", { id: "secDoctrineSwitchBar", className: "grid grid-cols-1 sm:grid-cols-2 gap-2" }), /* @__PURE__ */ h("div", { id: "secManifestStatusCard", className: "p-2 bg-[#110f0c] border border-[#33291e] text-[11px] text-[#b8a892]" }), /* @__PURE__ */ h("div", { id: "secondarySkillTreeGrid", className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" })))), /* @__PURE__ */ h("div", { "data-mob-char-pane": "gambit", className: "mob-pane-hidden d2-card p-3.5 space-y-2.5" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center justify-between gap-2" }, /* @__PURE__ */ h("div", { className: "flex flex-wrap items-center gap-2" }, /* @__PURE__ */ h("span", { className: "gothic-title text-sm font-bold text-amber-200", title: "\u6309\u4ECE\u4E0A\u81F3\u4E0B\u4F18\u5148\u7EA7\u6BCF\u5E27(40ms)\u81EA\u52A8\u5224\u5B9A\u559D\u836F\u3001\u7275\u5F15\u968F\u4ECE\u3001\u8BC5\u5492\u524A\u8840\u4E0E\u4E3B\u653B\u65BD\u653E" }, "Gambit \u81EA\u52A8\u6218\u672F AI"), /* @__PURE__ */ h("div", { id: "gambitPresetBtnGroup", className: "inline-flex flex-wrap items-center gap-1 text-xs" }, /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "speed", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u6FC0\u8FDB\u901F\u5237\uFF1A\u538B\u4F4E\u559D\u836F\u4E0E\u4FDD\u547D\u9608\u503C\uFF0C\u6700\u5927\u5316\u7FA4\u653B\u6E05\u573A\u9891\u7387" }, "\u26A1 \u901F\u5237\u6E05\u573A"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "balanced", className: "ruin-btn-ember px-2 py-0.5 text-[11px]", title: "\u5747\u8861\u63A8\u8FDB\uFF1A\u517C\u987E\u836F\u6C34\u7EED\u822A\u3001\u964D\u6297\u7834\u514D\u4E0E\u4E3B\u529B\u8F93\u51FA" }, "\u2696 \u5747\u8861\u63A8\u8FDB"), /* @__PURE__ */ h("button", { type: "button", "data-gambit-preset": "survival", className: "ruin-btn px-2 py-0.5 text-[11px]", title: "\u4E13\u5BB6\u4FDD\u547D\uFF1A\u9AD8\u8840\u7EBF\u63D0\u524D\u996E\u7D2B\u836F\u3001\u79EF\u6781TP\u7275\u5F15\u968F\u4ECE\u4E0E\u7D27\u6025\u56DE\u57CE" }, "\u{1F6E1} \u7A33\u5065\u4FDD\u547D"))), /* @__PURE__ */ h("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ h("button", { id: "btnResetGambitsDefault", type: "button", className: "text-[11px] px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 transition" }, "\u21BA \u4E13\u7CBE\u9ED8\u8BA4"), /* @__PURE__ */ h("button", { id: "btnToggleCharGambitDrawer", type: "button", className: "ruin-btn px-2.5 py-1 text-xs text-[#d6be96]" }, "\u81EA\u5B9A\u4E49\u89C4\u5219\u94FE \u25BE"))), /* @__PURE__ */ h("p", { id: "gambitActivePostureReadout", className: "text-[11px] text-[#c7b79c] mono-num bg-[#120f0c] border border-[#2d241c] rounded px-2.5 py-1.5" }, "\u5F53\u524D\u6218\u672F\u59FF\u6001\uFF1A\u7EF4\u6301\u4E13\u7CBE\u589E\u76CA/\u51CF\u76CA\u8D77\u624B\uFF0C\u22652 \u602A\u4F7F\u7528\u7FA4\u653B\u6E05\u573A\u3001\u5355\u602A\u81EA\u52A8\u5207\u9AD8\u500D\u7387\u5355\u70B9\u4E3B\u653B"), /* @__PURE__ */ h("div", { id: "gambitFifthSlotCard", className: "p-2.5 rounded-lg bg-[#14110d] border border-[#4a3b26] text-xs space-y-1.5" }), /* @__PURE__ */ h("div", { id: "charGambitRulesDrawer", className: "hidden pt-2 border-t border-stone-800" }, /* @__PURE__ */ h("div", { id: "gambitRulesList", className: "space-y-1.5" })))));
   }
 
   // src/ui-shell/components/HolyGrailSanctuaryView.tsx
@@ -48305,8 +48448,10 @@ html[data-ui-font-scale=standard] {
       const b = this.ensureBuild(sl);
       const pools = this.getPointPools(sl);
       const st = getHeroAggregatedStats();
-      const priDef = MASTERY_DEFS[sl.primaryMastery];
-      const secDef = MASTERY_DEFS[sl.secondaryMastery];
+      const priPlugTop = getMasteryPluginV2(sl.primaryMastery || "storm_sorcery");
+      const secPlugTop = getMasteryPluginV2(sl.secondaryMastery || "horadric_arcanist");
+      const priDef = MASTERY_DEFS[sl.primaryMastery] || { name: priPlugTop.name, short: priPlugTop.shortName, genderSign: "\u2726", gender: "\u5148\u9A71" };
+      const secDef = MASTERY_DEFS[sl.secondaryMastery] || { name: secPlugTop.name, short: secPlugTop.shortName, genderSign: "\u2756", gender: "\u8F85\u4FEE" };
       const kit = MASTERY_SKILL_KITS[sl.primaryMastery] || MASTERY_SKILL_KITS.storm_sorcery;
       const isPure = (sl.seasonId || "standard").startsWith("pioneer");
       document.getElementById("charSheetTitle").textContent = `Lv.${sl.level} ${sl.heroName} \xB7 \u3010${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}\u3011\uFF08${priDef.name} ${priDef.genderSign}${priDef.gender} / \u8F85\u4FEE${secDef.name}\uFF09`;
@@ -48541,62 +48686,25 @@ html[data-ui-font-scale=standard] {
       </div>
 
       ${st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl ? `<div class="p-2 rounded-lg bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">\u2605\u8DE8\u7CFB\u6784\u5EFA\u7279\u6548:</span> ${[st.rata_flat_damage ? `\u{1F6E1}RATA\u8346\u68D8\u62A4\u7532\u8F6C\u653B +${st.rata_flat_damage} \u70B9\u4F24` : "", st.spell_vamp_pct ? `\u{1FA78}\u6CD5\u672F\u4F24\u5BB3\u5438\u8840 ${st.spell_vamp_pct}%` : "", st.inquisitor_seal_lvl ? `\u{1F52F}\u5BA1\u5224\u5B98\u5C01\u5370\u9635 Lv.${st.inquisitor_seal_lvl}(\u5B9A\u989D\u51CF\u4F24\u226445%+14%\u589E\u4F24)` : ""].filter(Boolean).join(" \xB7 ")}</div>` : ""}
-      ${(() => {
-        const curDocNow = b.doctrine === "B" ? "B" : "A";
-        const rGuide = (this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery)[curDocNow];
-        const secGuide = (this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist)[b.secDoctrine === "B" ? "B" : "A"];
-        const resP = synProf.resonance;
-        return `
-          <div class="p-2 rounded bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\u534F\u540C:" : "\u7FA4\u4F53\u4E3B\u653B\u534F\u540C:"}</span> <strong class="text-emerald-300">\xD7${dispAoeMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
-          <div class="p-2 rounded bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u5468\u671F\u9886\u57DF\u8303\u56F4\u534F\u540C:" : "\u5355\u4F53\u70B9\u6740\u534F\u540C:"}</span> <strong class="text-sky-300">\xD7${dispSinMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
-          <div class="p-2.5 rounded-lg bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[#b8a586] font-semibold">\u6D41\u6D3E\u4F24\u5BB3\u6784\u6210:</span>
-              <span class="px-1.5 py-0.2 rounded border text-[11px] font-bold ${rGuide.cls}">${rGuide.dmgTag}</span>
-              <span class="px-1.5 py-0.2 rounded border border-[#4a3a25] bg-[#211a11] text-[#e6cc8c] text-[10px] mono-num">${rGuide.pattern}</span>
-              <span class="px-1.5 py-0.2 rounded border bg-black/50 text-[10px] ${secGuide[1]}">\u8F85\u4FEE: ${secGuide[0]}</span>
-            </div>
-            <div class="text-[11px] text-[#c7b69b] leading-snug">${rGuide.scaling}</div>
-          </div>
-          <div class="p-2.5 rounded-lg bg-[#111412] border ${resP.isSameType ? "border-amber-600/60" : "border-teal-600/60"} col-span-2 space-y-1">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${resP.badgeCls}">${resP.title}</span>
-              <span class="text-[10px] mono-num text-[#a89b87]">\u526F\u4FEE\u5DF2\u6295 ${resP.pts}/24 \u70B9 \xB7 \u5723\u6BBF\u94C1\u5F8B\uFF1A\u6280\u80FD\u4E92\u534F\u4EC5\u8BA1\u57FA\u7840\u6295\u5165\u70B9</span>
-            </div>
-            <div class="text-[11px] text-[#ded0b6] leading-snug">${resP.summary}</div>
-            <div class="text-[10px] text-[#9b907e] leading-snug">\u2696 \u5E73\u8861\u6CD5\u5219\uFF1A${resP.balanceRule}</div>
-          </div>
-        `;
-      })()}
+      ${this.renderCharacterDerivedV2SummaryHtml(st, sl, synProf, dispAoeMult, dispSinMult)}
     `;
+      const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || "storm_sorcery");
+      const secPlugV2 = getMasteryPluginV2(sl.secondaryMastery || "horadric_arcanist");
+      const allPriDocCodes = Object.keys(priPlugV2.doctrines);
+      const curDoc = priPlugV2.doctrines[b.doctrine] ? b.doctrine : allPriDocCodes[0] || "A";
       const baseKitA = MASTERY_SKILL_KITS[sl.primaryMastery] || MASTERY_SKILL_KITS.storm_sorcery;
       const docMap = MASTERY_DOCTRINES[sl.primaryMastery] || MASTERY_DOCTRINES.storm_sorcery;
-      const curDoc = b.doctrine === "B" ? "B" : "A";
       const ovB = docMap.B.overrideKit;
-      const priSum = (b.priSkills || []).reduce((a, x) => a + (x || 0), 0);
+      const secSum = Math.min(24, (b.secSkills || []).reduce((a, x) => a + (x || 0), 0));
+      const priSum = Math.max(0, pools.spentSkill - secSum);
       const priDocLocked = priSum > 0;
-      const priGuideMap = this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery;
-      document.getElementById("priTreeHeaderTitle").textContent = `\u4E3B\u4E13\u7CBE\uFF1A${priDef.name} (65% \xB7 \u5355\u69FD\u4E0A\u9650 Lv.20 \xB7 ${priDocLocked ? "\u{1F512}\u5DF2\u5B9A\u5951" : "\u672A\u52A0\u70B9\u53EF\u81EA\u7531\u9884\u9009"}\u3010${docMap[curDoc].title}\u3011)`;
+      const curPriDocV2 = getPrimaryDoctrineV2(sl.primaryMastery, curDoc);
+      const curPriTitle = docMap[curDoc]?.title || curPriDocV2.name;
+      document.getElementById("priTreeHeaderTitle").textContent = `\u4E3B\u4E13\u7CBE\uFF1A${priDef.name} (65% \xB7 \u5355\u69FD\u4E0A\u9650 Lv.20 \xB7 ${priDocLocked ? "\u{1F512}\u5DF2\u5B9A\u5951" : "\u672A\u52A0\u70B9\u53EF\u81EA\u7531\u9884\u9009"}\u3010${curPriTitle}\u3011)`;
       const docBar = document.getElementById("priDoctrineSwitchBar");
       if (docBar) {
-        docBar.innerHTML = ["A", "B"].map((code) => {
-          const d = docMap[code];
-          const rg = priGuideMap[code];
-          const on = curDoc === code;
-          const lockedOther = !on && priDocLocked;
-          return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `\u4E3B\u4E13\u7CBE\u5DF2\u6295 ${priSum} \u70B9\uFF0C\u8DEF\u7EBF\u5DF2\u9501\u5B9A\uFF1B\u70B9\u51FB\u53F3\u4E0A\u3010\u2726 \u6D17\u70B9\u3011\u540E\u53EF\u6539\u9009` : "0\u70B9\u72B6\u6001\u4E0B\u53EF\u81EA\u7531\u5207\u6362\u9884\u9009\u4E3B\u4E13\u7CBE\u6D41\u6D3E"}" class="text-left p-2.5 border transition ${on ? "bg-[#261d11] border-[#d4af37] text-[#f7e2b0]" : lockedOther ? "bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed" : "bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]"}">
-          <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold">${on ? priDocLocked ? "\u2605\u{1F512} " : "\u2605 " : lockedOther ? "\u{1F512} " : ""}${d.title}</span>
-            <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? "bg-[#382914] border-[#b89248] text-[#fde68a]" : "bg-[#181512] border-[#332a20] text-[#8e8270]"}">${lockedOther ? "\u6D17\u70B9\u540E\u53EF\u6539\u9009" : d.tag}</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1 mt-1">
-            <span class="text-[10px] px-1.5 py-0.2 rounded border font-semibold ${rg.cls}">${rg.dmgTag}</span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded border border-[#3e3223] bg-[#17130e] text-[#cbb692] mono-num">${rg.pattern}</span>
-          </div>
-          <p class="text-[11px] mt-1 leading-snug ${on ? "text-[#d8c7a8]" : "text-[#847866]"}">${d.desc}</p>
-          <div class="text-[10px] mt-1 text-[#a89880] leading-snug">${rg.scaling}</div>
-        </button>`;
-        }).join("");
+        docBar.className = allPriDocCodes.length >= 3 ? "grid grid-cols-1 sm:grid-cols-3 gap-2" : "grid grid-cols-1 sm:grid-cols-2 gap-2";
+        docBar.innerHTML = this.renderPrimaryDoctrineButtonsHtml(sl, curDoc, priSum);
       }
       const curActiveKit = getActiveMasteryKit();
       const utilSk0 = curActiveKit.skills.curse_lr;
@@ -48614,25 +48722,55 @@ html[data-ui-font-scale=standard] {
         { idx: 3, branch: "A", sk: baseKitA.skills.light_bolt, role: isDualA ? `\u8DEF\u7EBFA\xB7\u5468\u671F\u8303\u56F4(${((baseKitA.skills.light_bolt.cdTicks || 90) / 25).toFixed(1)}s)` : "\u8DEF\u7EBFA\xB7\u5355\u4F53\u7EC8\u7ED3", effectFn: (rk) => {
           const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A;
           return isDualA ? `\u5468\u671F\u8303\u56F4\u7206\u53D1&\u707C\u70E7\u533A +${(rk * pA[2] * 100).toFixed(1)}% \xB7 \u534F\u540C\u9AD8\u9891\u98CE\u6DA1 +${(rk * pA[1] * 100).toFixed(1)}% \xB7 \u94FA\u8BBE4.0s\u5730\u88C2\u707C\u70E7\u5E26` : `\u8DEF\u7EBFA\u5355\u4F53\u4F24\u5BB3 +${(rk * pA[2] * 100).toFixed(1)}% \xB7 \u534F\u540C\u8DEF\u7EBFA\u7FA4\u653B +${(rk * pA[1] * 100).toFixed(1)}% (+${(pA[1] * 100).toFixed(1)}%/\u7EA7)`;
-        } },
-        { idx: 4, branch: "B", sk: ovB.aoe, role: isDualB ? "\u8DEF\u7EBFB\xB7\u9AD8\u9891\u8303\u56F4\u4E3B\u653B" : "\u8DEF\u7EBFB\xB7\u5F02\u53D8\u7FA4\u653B", effectFn: (rk) => {
-          const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B;
-          return isDualB ? `\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\u4F24\u5BB3 +${(rk * pB[0] * 100).toFixed(1)}% \xB7 \u534F\u540C\u5468\u671F\u9886\u57DF +${(rk * pB[3] * 100).toFixed(1)}% \xB7 \u9886\u57DF\u5185\u76EE\u6807+12%\u6613\u4F24` : `\u8DEF\u7EBFB\u7FA4\u4F53\u4F24\u5BB3 +${(rk * pB[0] * 100).toFixed(1)}% \xB7 \u534F\u540C\u8DEF\u7EBFB\u5355\u4F53 +${(rk * pB[3] * 100).toFixed(1)}% (+${(pB[3] * 100).toFixed(1)}%/\u7EA7)`;
-        } },
-        { idx: 5, branch: "B", sk: ovB.single, role: isDualB ? `\u8DEF\u7EBFB\xB7\u5468\u671F\u8303\u56F4(${((ovB.single.cdTicks || 85) / 25).toFixed(1)}s)` : "\u8DEF\u7EBFB\xB7\u5F02\u53D8\u7EC8\u7ED3", effectFn: (rk) => {
-          const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B;
-          return isDualB ? `\u5468\u671F\u8303\u56F4\u9886\u57DF&\u76F4\u4F24 +${(rk * pB[2] * 100).toFixed(1)}% \xB7 \u534F\u540C\u9AD8\u9891\u8303\u56F4 +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/\u7EA7)` : `\u8DEF\u7EBFB\u5355\u4F53\u4F24\u5BB3 +${(rk * pB[2] * 100).toFixed(1)}% \xB7 \u534F\u540C\u8DEF\u7EBFB\u7FA4\u653B +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/\u7EA7)`;
         } }
       ];
+      if (priPlugV2.doctrines.B) {
+        priEntries.push(
+          { idx: 4, branch: "B", sk: ovB.aoe, role: isDualB ? "\u8DEF\u7EBFB\xB7\u9AD8\u9891\u8303\u56F4\u4E3B\u653B" : "\u8DEF\u7EBFB\xB7\u5F02\u53D8\u7FA4\u653B", effectFn: (rk) => {
+            const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B;
+            return isDualB ? `\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\u4F24\u5BB3 +${(rk * pB[0] * 100).toFixed(1)}% \xB7 \u534F\u540C\u5468\u671F\u9886\u57DF +${(rk * pB[3] * 100).toFixed(1)}% \xB7 \u9886\u57DF\u5185\u76EE\u6807+12%\u6613\u4F24` : `\u8DEF\u7EBFB\u7FA4\u4F53\u4F24\u5BB3 +${(rk * pB[0] * 100).toFixed(1)}% \xB7 \u534F\u540C\u8DEF\u7EBFB\u5355\u4F53 +${(rk * pB[3] * 100).toFixed(1)}% (+${(pB[3] * 100).toFixed(1)}%/\u7EA7)`;
+          } },
+          { idx: 5, branch: "B", sk: ovB.single, role: isDualB ? `\u8DEF\u7EBFB\xB7\u5468\u671F\u8303\u56F4(${((ovB.single.cdTicks || 85) / 25).toFixed(1)}s)` : "\u8DEF\u7EBFB\xB7\u5F02\u53D8\u7EC8\u7ED3", effectFn: (rk) => {
+            const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B;
+            return isDualB ? `\u5468\u671F\u8303\u56F4\u9886\u57DF&\u76F4\u4F24 +${(rk * pB[2] * 100).toFixed(1)}% \xB7 \u534F\u540C\u9AD8\u9891\u8303\u56F4 +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/\u7EA7)` : `\u8DEF\u7EBFB\u5355\u4F53\u4F24\u5BB3 +${(rk * pB[2] * 100).toFixed(1)}% \xB7 \u534F\u540C\u8DEF\u7EBFB\u7FA4\u653B +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/\u7EA7)`;
+          } }
+        );
+      }
+      for (const extraCode of allPriDocCodes) {
+        if (extraCode === "A" || extraCode === "B") continue;
+        const dExtra = priPlugV2.doctrines[extraCode];
+        priEntries.push(
+          {
+            idx: -1,
+            v2SkillId: dExtra.slots.aoe.id,
+            branch: extraCode,
+            sk: { name: dExtra.slots.aoe.name, mana: dExtra.slots.aoe.manaCost },
+            v2Spec: dExtra.slots.aoe,
+            role: `\u8DEF\u7EBF${extraCode}\xB7\u7FA4\u4F53\u4E3B\u653B [${dExtra.slots.aoe.archetypeTag}]`,
+            effectFn: (rk) => `\u8DEF\u7EBF${extraCode}\u7FA4\u4F53\u4E3B\u653B +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}% \xB7 \u4E92\u534F\u5355\u4F53 +${(rk * dExtra.synergy.siblingMainPerHardPt * 100).toFixed(1)}% (\u89E6\u53D1\u7CFB\u6570 ${dExtra.slots.aoe.procCoeff})`
+          },
+          {
+            idx: -1,
+            v2SkillId: dExtra.slots.single.id,
+            branch: extraCode,
+            sk: { name: dExtra.slots.single.name, mana: dExtra.slots.single.manaCost },
+            v2Spec: dExtra.slots.single,
+            role: `\u8DEF\u7EBF${extraCode}\xB7\u5355\u4F53\u653B\u575A [${dExtra.slots.single.archetypeTag}]`,
+            effectFn: (rk) => `\u8DEF\u7EBF${extraCode}\u5355\u4F53\u4E3B\u653B +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}% \xB7 \u4E92\u534F\u7FA4\u653B +${(rk * dExtra.synergy.siblingMainPerHardPt * 100).toFixed(1)}% (\u89E6\u53D1\u7CFB\u6570 ${dExtra.slots.single.procCoeff})`
+          }
+        );
+      }
+      syncSlotCharBuildV2(sl);
       document.getElementById("primarySkillTreeGrid").innerHTML = priEntries.map((p) => {
         const branchActive = p.branch === "ALL" || p.branch === curDoc;
-        const baseRk = branchActive ? b.priSkills[p.idx] || 0 : 0;
+        const baseRk = branchActive ? p.v2SkillId ? Math.max(0, Number(sl.charBuildV2?.priRanks?.[p.v2SkillId]) || 0) : b.priSkills[p.idx] || 0 : 0;
         const effRk = branchActive ? baseRk > 0 ? baseRk + gearBonus : gearBonus : 0;
-        const embDoc = p.branch === "ALL" ? curDoc : p.branch;
-        const skEmblem = typeof RealStageBridge !== "undefined" ? RealStageBridge.getSkillEmblemUri(sl.primaryMastery, p.idx, embDoc) : "";
+        const embDoc = (p.branch === "ALL" ? curDoc : p.branch) === "B" ? "B" : "A";
+        const skEmblem = typeof RealStageBridge !== "undefined" ? RealStageBridge.getSkillEmblemUri(sl.primaryMastery, Math.max(0, p.idx), embDoc) : "";
         const isPixEmb = typeof RealStageBridge !== "undefined" && RealStageBridge.tier === "fc_8bit";
-        const [dmgLbl, dmgCls] = this.getPrimarySkillDamageBadge(sl.primaryMastery, p.idx, curDoc);
+        const [dmgLbl, dmgCls] = p.v2Spec ? [Object.keys(p.v2Spec.baseDamageWeights).map((e) => this.ELEMENT_NAMES_CN[e] || e).join("+") + ` \xB7 ${p.v2Spec.archetypeTag}`, "text-amber-200 border-amber-500/70 bg-amber-950/80"] : this.getPrimarySkillDamageBadge(sl.primaryMastery, p.idx, curDoc);
         const disablePriBtn = !branchActive || pools.unspentSkill < 1 || baseRk >= 20;
+        const allocAttrs = p.v2SkillId ? `data-alloc-v2-skill="${p.v2SkillId}" data-alloc-v2-route="${p.branch}"` : `data-alloc-skill="pri" data-skill-idx="${p.idx}"`;
         return `
         <div class="p-3 bg-[#13100d] border ${branchActive ? baseRk >= 20 ? "border-[#b88938]" : "border-[#4a3c29]" : "border-[#201a14] opacity-60"} flex flex-col justify-between space-y-2">
           <div class="space-y-1">
@@ -48650,8 +48788,8 @@ html[data-ui-font-scale=standard] {
             <p class="text-[11px] text-[#9b8f7e]">${p.effectFn(baseRk)}</p>
             ${(() => {
           const [rk0, rk1, rk2, rk3, rk4, rk5] = b.priSkills || [0, 0, 0, 0, 0, 0];
-          const secPts = Math.min(24, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0));
-          const pRowHere = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery)[p.branch === "B" ? "B" : p.branch === "A" ? "A" : curDoc];
+          const pTbl = this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery;
+          const pRowHere = pTbl[p.branch === "B" ? "B" : "A"] || pTbl.A;
           if (p.idx === 0) {
             return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">\u{1F517} \u534F\u540C\u8F93\u51FA(\u4EC5\u57FA\u7840\u70B9)\uFF1A\u6BCF\u7EA7\u4E3A\u5F53\u524D\u8DEF\u7EBF\u53CC\u4E3B\u653B\u4E0E\u3010${utilSk1.name}\u3011+0.8% \u534F\u540C\uFF08\u5F53\u524D\u5DF2\u63D0\u4F9B <strong>+${(rk0 * 0.8).toFixed(1)}%</strong>\uFF09</div>`;
           }
@@ -48659,6 +48797,17 @@ html[data-ui-font-scale=standard] {
             const mainPts = curDoc === "B" ? rk4 + rk5 : rk2 + rk3;
             const recvPct = rk0 * 0.8 + mainPts * 1.2;
             return `<div class="mt-1 px-2 py-1 rounded bg-[#0d110e] border border-[#2a382c] text-[10px] mono-num text-emerald-300/95">\u{1F517} \u53CC\u5411\u534F\u540C\uFF1A\u53D7\u3010${utilSk0.name}+\u5F53\u524D\u53CC\u4E3B\u653B\u3011\u57FA\u7840\u70B9\u52A0\u6210 <strong>+${recvPct.toFixed(1)}%</strong> \uFF5C \u5DF2\u4E3A\u53CC\u4E3B\u653B\u63D0\u4F9B <strong>+${(rk1 * 1.1).toFixed(1)}%</strong> (+1.1%/\u7EA7)</div>`;
+          }
+          const subMorePct = (((st.sub_mastery_more_mult || 1) - 1) * 100).toFixed(1);
+          const convPctHere = Math.round((st.sub_conversion_alpha || 0) * 100);
+          const convElLbl = this.ELEMENT_NAMES_CN[st.sub_conversion_elem] || st.sub_conversion_elem || "";
+          if (p.v2SkillId) {
+            const dEx = priPlugV2.doctrines[p.branch];
+            const sibId = p.v2SkillId === dEx.slots.aoe.id ? dEx.slots.single.id : dEx.slots.aoe.id;
+            const sibName = p.v2SkillId === dEx.slots.aoe.id ? dEx.slots.single.name : dEx.slots.aoe.name;
+            const sibRk = Math.max(0, Number(sl.charBuildV2?.priRanks?.[sibId]) || 0);
+            const sibBonus = (sibRk * dEx.synergy.siblingMainPerHardPt * 100).toFixed(1);
+            return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">\u{1F517} \u56DB\u6876\u534F\u540C\uFF1A\u3010${sibName}\u3011+${sibBonus}% \xB7 \u673A\u5236\u53CC\u6280 +${(rk0 * 0.8 + rk1 * 1.1).toFixed(1)}% \xB7 \u526F\u4FEE\u68763 +${subMorePct}%${convPctHere > 0 ? ` \xB7 \u8F6C${convElLbl}${convPctHere}%` : ""}</div>`;
           }
           const isBNode = p.branch === "B";
           const isAoeNode = p.idx === 2 || p.idx === 4;
@@ -48671,53 +48820,66 @@ html[data-ui-font-scale=standard] {
           const mateSlope = isAoeNode ? pRowHere[1] : pRowHere[3];
           const mateBonus = mateRk * mateSlope * 100;
           const utilBonus = rk0 * 0.8 + rk1 * 1.1;
-          const secBonus = secPts * ((isAoeNode ? synProf.secAoePerPt : synProf.secSinPerPt) + (synProf.resonance.isSameType ? 75e-4 : 55e-4)) * 100;
-          return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">\u{1F517} \u83B7\u534F\u62C6\u89E3\uFF1A\u3010${mateName.split("\xB7")[0]}\u3011+${mateBonus.toFixed(1)}% \xB7 \u673A\u5236\u53CC\u6280 +${utilBonus.toFixed(1)}% \xB7 \u526F\u4FEE${synProf.resonance.isSameType ? "\u540C\u7CFB" : "\u5F02\u7CFB"} +${secBonus.toFixed(1)}%</div>`;
+          return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">\u{1F517} \u56DB\u6876\u62C6\u89E3\uFF1A\u3010${mateName.split("\xB7")[0]}\u3011+${mateBonus.toFixed(1)}% \xB7 \u673A\u5236\u53CC\u6280 +${utilBonus.toFixed(1)}% \xB7 \u526F\u4FEE\u68763\u4E58\u533A +${subMorePct}%${convPctHere > 0 ? ` (${convPctHere}%\u8F6C${convElLbl})` : ""}</div>`;
         })()}
           </div>
           <div class="flex items-center justify-between pt-1.5 border-t border-[#241e18] mono-num">
             <span class="text-[10px] ${branchActive ? "text-[#857968]" : "text-stone-500"}">${!branchActive ? `\u{1F512} \u8DEF\u7EBF${p.branch}\u4E13\u5C5E (${priDocLocked ? "\u9700\u6D17\u70B9\u540E\u6539\u9009" : `\u5148\u5728\u4E0A\u65B9\u5207\u81F3\u8DEF\u7EBF${p.branch}`})` : baseRk >= 20 ? "\u2605 \u5DF2\u8FBE\u57FA\u7840\u6EE1\u7EA7" : "\u53EF\u6295\u5165\u6280\u80FD\u70B9"}</span>
             <div class="flex items-center gap-1">
-              <button type="button" data-alloc-skill="pri" data-skill-idx="${p.idx}" data-alloc-amt="1" ${disablePriBtn ? "disabled" : ""} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed">+1</button>
-              <button type="button" data-alloc-skill="pri" data-skill-idx="${p.idx}" data-alloc-amt="5" ${disablePriBtn ? "disabled" : ""} class="ruin-btn px-2 py-0.5 text-xs disabled:opacity-25 disabled:cursor-not-allowed">+5</button>
+              <button type="button" ${allocAttrs} data-alloc-amt="1" ${disablePriBtn ? "disabled" : ""} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed">+1</button>
+              <button type="button" ${allocAttrs} data-alloc-amt="5" ${disablePriBtn ? "disabled" : ""} class="ruin-btn px-2 py-0.5 text-xs disabled:opacity-25 disabled:cursor-not-allowed">+5</button>
             </div>
           </div>
         </div>
       `;
       }).join("");
-      const curSecDoc = b.secDoctrine === "B" ? "B" : "A";
+      const allSecDocCodes = Object.keys(secPlugV2.secDoctrines);
+      const curSecDoc = secPlugV2.secDoctrines[b.secDoctrine] ? b.secDoctrine : allSecDocCodes[0] || "A";
+      const secDocV2Now = getSecondaryDoctrineV2(sl.secondaryMastery, curSecDoc);
       const secDocMap = SECONDARY_DOCTRINES[sl.secondaryMastery] || SECONDARY_DOCTRINES.horadric_arcanist;
-      const activeSecSpec = secDocMap[curSecDoc] || secDocMap.A;
+      const activeSecSpec = secDocMap[curSecDoc] || {
+        title: secDocV2Now.title,
+        tag: `${secDocV2Now.infusionTag} \xB7 \u8F6C${this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || secDocV2Now.conversionElement}`,
+        desc: secDocV2Now.manifestation.summary,
+        manifestTitle: secDocV2Now.manifestation.name,
+        manifestDesc: secDocV2Now.manifestation.summary,
+        skills: [
+          ...secDocV2Now.passiveNodes.map((nd) => ({ name: nd.name, desc: nd.summary, isActiveCross: false })),
+          { name: secDocV2Now.crossSkill.name, desc: secDocV2Now.crossSkill.summary, isActiveCross: true }
+        ]
+      };
       const secList = activeSecSpec.skills;
-      const secSum = Math.min(24, (b.secSkills || []).reduce((a, x) => a + (x || 0), 0));
-      const ksObj = KEYSTONE_MAP[`${sl.primaryMastery}+${sl.secondaryMastery}`] || { name: "\u53CC\u4E13\u7CBE\u57FA\u77F3", desc: "" };
+      const ksTagLive = resolveKeystoneForTagsV2(
+        sl.primaryMastery,
+        sl.secondaryMastery,
+        curPriDocV2.slots.single.archetypeTag,
+        secDocV2Now.infusionTag,
+        secSum
+      );
+      const secAuditLive = auditSecondaryDoctrineBudgetV2(sl.secondaryMastery, secDocV2Now);
       const secDocLocked = secSum > 0;
-      document.getElementById("secTreeHeaderTitle").textContent = `\u526F\u4E13\u7CBE\uFF1A${secDef.name} (35% \xB7 \u603B\u6C60 24 \u70B9\u5C01\u9876 \xB7 ${secDocLocked ? "\u{1F512}\u5DF2\u5B9A\u5951" : "\u672A\u52A0\u70B9\u53EF\u81EA\u7531\u9884\u9009"}\u3010${activeSecSpec.title}\u3011)`;
-      document.getElementById("secInvestedCountBadge").textContent = `\u5DF2\u6295 ${secSum} / 24 \u70B9 ${secSum >= 18 ? "\u2605\u4E8C\u9636\u663E\u5316\u5DF2\u964D\u4E34" : secSum >= 6 ? `\u2605\u4E00\u9636\u5DF2\u89C9\u9192 (\u5DEE ${18 - secSum} \u70B9\u663E\u5316)` : `(\u5DEE ${6 - secSum} \u70B9\u89C9\u9192\u5723\u5951)`}`;
-      document.getElementById("secKeystoneAwakenHint").textContent = `${ksObj.name}\uFF1A${secSum >= 6 ? "\u25C6 [\u22656\u70B9] \u4E00\u9636\u5723\u5951\u8C10\u632F\u5DF2\u6FC0\u6D3B" : "\u25C7 [\u22656\u70B9] \u5F85\u6FC0\u6D3B\u4E00\u9636\u5723\u5951\u8C10\u632F"} \xB7 ${secSum >= 18 ? `\u2756 [\u226518\u70B9] \u4E8C\u9636\u6218\u573A\u663E\u5316${activeSecSpec.manifestTitle}\u5DF2\u53C2\u6218` : `\u25C7 [\u226518\u70B9] \u89E3\u9501\u4E8C\u9636\u6218\u573A\u663E\u5316${activeSecSpec.manifestTitle}`}`;
+      document.getElementById("secTreeHeaderTitle").textContent = `\u526F\u4E13\u7CBE\uFF1A${secDef.name} (35% \xB7 \u603B\u6C60 24 \u70B9\u5C01\u9876 \xB7 ${secDocLocked ? "\u{1F512}\u5DF2\u5B9A\u5951" : "\u672A\u52A0\u70B9\u53EF\u81EA\u7531\u9884\u9009"}\u3010${secDocV2Now.title}\u3011)`;
+      document.getElementById("secInvestedCountBadge").textContent = `\u5DF2\u6295 ${secSum} / 24 \u70B9 \xB7 100BP\u5BA1\u8BA1 ${secAuditLive.full24BpTotal.toFixed(1)}BP ${secSum >= 18 ? "\u2605\u4E8C\u9636\u663E\u5316\u5DF2\u964D\u4E34" : secSum >= 6 ? `\u26056\u70B9\u57FA\u77F3&\u8F6C\u7CFB\u5DF2\u6FC0\u6D3B (\u5DEE ${18 - secSum} \u70B9\u663E\u5316)` : `(\u5DEE ${6 - secSum} \u70B9\u5F00\u542F\u8F6C\u7CFB\u4E0E\u57FA\u77F3)`}`;
+      document.getElementById("secKeystoneAwakenHint").textContent = `${ksTagLive.displayTitle} [${ksTagLive.matrixKey}]\uFF1A${secSum >= 6 ? `\u25C6 [\u22656\u70B9] \u5DF2\u5F00\u542F ${Math.round((st.sub_conversion_alpha || 0.25) * 100)}% \u539F\u751F\u8F6C${this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || ""}` : "\u25C7 [\u22656\u70B9] \u89E3\u9501 25%\u219230% \u539F\u751F\u8F6C\u7CFB\u4E0E\u8DE8\u6807\u7B7E\u57FA\u77F3"} \xB7 ${secSum >= 18 ? `\u2756 [\u226518\u70B9] ${secDocV2Now.manifestation.name}\u5DF2\u53C2\u6218` : `\u25C7 [\u226518\u70B9] \u89E3\u9501${secDocV2Now.manifestation.name}`}`;
       const secGuidePair = this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist;
       const secDocBar = document.getElementById("secDoctrineSwitchBar");
       if (secDocBar) {
-        secDocBar.innerHTML = ["A", "B"].map((code) => {
-          const sd = secDocMap[code];
-          const sg = secGuidePair[code];
-          const on = curSecDoc === code;
-          const lockedOther = !on && secDocLocked;
-          return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `\u526F\u4E13\u7CBE\u5DF2\u6295 ${secSum} \u70B9\uFF0C\u503E\u5411\u5DF2\u9501\u5B9A\uFF1B\u70B9\u51FB\u53F3\u4E0A\u3010\u2726 \u6D17\u70B9\u3011\u540E\u53EF\u6539\u9009` : "\u526F\u4E13\u7CBE0\u70B9\u72B6\u6001\u4E0B\u53EF\u81EA\u7531\u5207\u6362\u503E\u5411\u5E76\u9884\u89C84\u9879\u6280\u80FD\u4E0E\u56FE\u6807"}" class="text-left p-2.5 border transition ${on ? "bg-[#221b11] border-[#c4a052] text-[#f0dcb0]" : lockedOther ? "bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed" : "bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]"}">
-          <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold">${on ? secDocLocked ? "\u2756\u{1F512} " : "\u2756 " : lockedOther ? "\u{1F512} " : ""}${sd.title}</span>
-            <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? "bg-[#332512] border-[#a88442] text-[#e6cc8c]" : "bg-[#181512] border-[#332a20] text-[#8e8270]"}">${lockedOther ? "\u6D17\u70B9\u540E\u53EF\u6539\u9009" : sd.tag}</span>
-          </div>
-          <div class="mt-1"><span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/55 font-semibold ${sg[1]}">${sg[0]}</span></div>
-          <p class="text-[11px] mt-1 leading-snug ${on ? "text-[#d4c3a4]" : "text-[#847866]"}">${sd.desc}</p>
-        </button>`;
-        }).join("");
+        secDocBar.className = allSecDocCodes.length >= 3 ? "grid grid-cols-1 sm:grid-cols-3 gap-2" : "grid grid-cols-1 sm:grid-cols-2 gap-2";
+        secDocBar.innerHTML = this.renderSecondaryDoctrineButtonsHtml(sl, curSecDoc, secSum);
       }
       const secManCard = document.getElementById("secManifestStatusCard");
       if (secManCard) {
-        secManCard.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
-        <div><strong class="${secSum >= 18 ? "text-[#e5c883]" : "text-[#a89a85]"}">${secSum >= 18 ? "\u2756 \u4E8C\u9636\u6218\u573A\u663E\u5316\u5DF2\u5177\u8C61\u5316\uFF1A" : "\u25C7 18\u70B9\u4E8C\u9636\u6218\u573A\u663E\u5316\u9884\u89C8\uFF1A"}${activeSecSpec.manifestTitle}</strong> \u2014 <span>${activeSecSpec.manifestDesc}</span></div>
-        <span class="mono-num px-2 py-0.5 border ${secSum >= 18 ? "bg-[#162418] border-[#3e6e46] text-[#9ed9a8]" : "bg-[#1a1612] border-[#3a3024] text-[#9c8e7b]"}">${secSum >= 18 ? "\u6218\u573A\u5E38\u9A7B\u751F\u6548\u4E2D (+8%\u4E8C\u9636\u8C10\u632F)" : `\u8FDB\u5EA6 ${secSum}/18 \u70B9`}</span>
+        const convElCn = this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || secDocV2Now.conversionElement;
+        secManCard.innerHTML = `<div class="space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><strong class="${secSum >= 6 ? "text-teal-300" : "text-[#a89a85]"}">${secSum >= 6 ? "\u25C6 6\u70B9\u8DE8\u6807\u7B7E\u57FA\u77F3&\u539F\u751F\u8F6C\u7CFB\u5DF2\u6FC0\u6D3B\uFF1A" : "\u25C7 6\u70B9\u8DE8\u6807\u7B7E\u57FA\u77F3&\u539F\u751F\u8F6C\u7CFB\u9884\u89C8\uFF1A"}${ksTagLive.displayTitle}</strong> <span class="px-1.5 py-0.2 rounded bg-black/60 border border-teal-700/60 text-[10px] mono-num text-teal-200">${ksTagLive.matrixKey} \xB7 \u8F6C${convElCn} ${secSum >= 6 ? `${Math.round((st.sub_conversion_alpha || 0.25) * 100)}%` : "25%\u219230%"}</span></div>
+          <span class="mono-num text-[10px] px-2 py-0.5 border border-emerald-700/60 bg-emerald-950/60 text-emerald-200">\u2696 100BP\u9020\u5E01: ${secAuditLive.full24BpTotal.toFixed(1)}BP (0\u70B9=0BP)</span>
+        </div>
+        <div class="text-[11px] text-[#c7b89e]">${ksTagLive.spec.mechanicSummary}</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#261f17]">
+          <div><strong class="${secSum >= 18 ? "text-[#e5c883]" : "text-[#a89a85]"}">${secSum >= 18 ? "\u2756 18\u70B9\u6218\u573A\u663E\u5316\u5DF2\u5177\u8C61\u5316\uFF1A" : "\u25C7 18\u70B9\u6218\u573A\u663E\u5316\u9884\u89C8\uFF1A"}${secDocV2Now.manifestation.name}</strong> \u2014 <span>${secDocV2Now.manifestation.summary}</span></div>
+          <span class="mono-num px-2 py-0.5 border ${secSum >= 18 ? "bg-[#162418] border-[#3e6e46] text-[#9ed9a8]" : "bg-[#1a1612] border-[#3a3024] text-[#9c8e7b]"}">${secSum >= 18 ? "\u6218\u573A\u5E38\u9A7B\u751F\u6548\u4E2D (25BP)" : `\u8FDB\u5EA6 ${secSum}/18 \u70B9`}</span>
+        </div>
       </div>`;
       }
       const secPoolFull = secSum >= 24;
@@ -48735,7 +48897,7 @@ html[data-ui-font-scale=standard] {
                 ${secEmblem ? `<span class="w-7 h-7 rounded bg-black/80 border ${isCross ? "border-amber-500/70" : "border-stone-800"} flex items-center justify-center shrink-0"><img src="${secEmblem}" alt="" class="w-6 h-6 object-contain" style="${isPixSec ? "image-rendering:pixelated;" : ""}" /></span>` : ""}
                 <span class="text-xs font-bold truncate ${isCross ? "text-[#e8cc88]" : "text-[#d8c7ab]"}">${sk.name}</span>
               </div>
-              ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/60 font-semibold shrink-0 ${secGuidePair[curSecDoc][1]}">${secGuidePair[curSecDoc][0].split(" + ")[0]}</span>` : `<span class="text-[10px] px-1.5 py-0.2 rounded bg-[#181410] border border-[#342b21] text-[#9e917e] mono-num shrink-0">\u5E38\u9A7B\u88AB\u52A8</span>`}
+              ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/60 font-semibold shrink-0 ${(secGuidePair[curSecDoc] || secGuidePair.A)[1]}">${(secGuidePair[curSecDoc] || secGuidePair.A)[0].split(" + ")[0]}</span>` : `<span class="text-[10px] px-1.5 py-0.2 rounded bg-[#181410] border border-[#342b21] text-[#9e917e] mono-num shrink-0">\u5E38\u9A7B\u88AB\u52A8 \xB7 24.5BP</span>`}
             </div>
             <div class="text-[11px] mono-num text-[#cbb489] mt-0.5">${(() => {
           if (!isCross) return `\u6295\u5165\u7B49\u7EA7 ${rk} / 12 ${secPoolFull && rk < 12 ? "(\u603B\u6C6024\u70B9\u5DF2\u6EE1)" : ""}`;
@@ -48752,13 +48914,11 @@ html[data-ui-font-scale=standard] {
           const cpNow = calcSecondaryCrossSkillProfile3(sl.secondaryMastery, curSecDoc, rk, secSum, st, sl.level || 85);
           const curLine = cpNow.active ? `\u5F53\u524D\u751F\u6548: ${cpNow.spec.summary}` : `Lv.1 \u9884\u89C8: ${calcSecondaryCrossSkillProfile3(sl.secondaryMastery, curSecDoc, 1, Math.max(1, secSum + 1), st, sl.level || 85).spec.summary}`;
           if (rk >= 12 || secPoolFull) return `<div>${curLine}</div>`;
-          const dCdr = Math.round((rk + 1) * 2.5) - Math.round(rk * 2.5);
+          const dCdr = Math.round((rk + 1) * 2.2) - Math.round(rk * 2.2);
           const dKs = Math.round((rk + 1) * 1.2) - Math.round(rk * 1.2);
-          const nextSecSum = Math.min(24, secSum + 1);
-          const dResKs = !synProf.resonance.isSameType ? Math.round(nextSecSum * 0.6) - Math.round(secSum * 0.6) : 0;
           const nextStats = Object.assign({}, st, {
             cross_skill_cdr_pct: Math.min(55, (st.cross_skill_cdr_pct || 0) + dCdr),
-            keystone_synergy_pct: (st.keystone_synergy_pct || 0) + dKs + dResKs
+            keystone_synergy_pct: (st.keystone_synergy_pct || 0) + dKs
           });
           const cpNext = calcSecondaryCrossSkillProfile3(sl.secondaryMastery, curSecDoc, rk + 1, Math.min(24, secSum + 1), nextStats, sl.level || 85);
           return `<div>${curLine}</div><div class="text-emerald-300/90">\u4E0B\u4E00\u7EA7(+1) \u2192 Lv.${cpNext.effRank} (${cpNext.cooldownSec}s) \xB7 ${cpNext.spec.summary} \xB7 \u8C10\u632F+1.2%</div>`;
@@ -48771,6 +48931,147 @@ html[data-ui-font-scale=standard] {
         </div>
       `;
       }).join("");
+    },
+    renderPrimaryDoctrineButtonsHtml(sl, curDoc, priSum) {
+      const priPlugV2 = getMasteryPluginV2(sl?.primaryMastery || "storm_sorcery");
+      const docMap = MASTERY_DOCTRINES[sl?.primaryMastery] || {};
+      const priGuideMap = this.ROUTE_DAMAGE_GUIDE[sl?.primaryMastery] || {};
+      const priDocLocked = priSum > 0;
+      return Object.keys(priPlugV2.doctrines).map((code) => {
+        const v2d = priPlugV2.doctrines[code];
+        const legacyD = docMap[code];
+        const rg = priGuideMap[code] || {
+          dmgTag: Object.keys(v2d.slots.single.baseDamageWeights).map((e) => this.ELEMENT_NAMES_CN[e] || e).join(" + "),
+          cls: "border-amber-500/70 bg-amber-950/80 text-amber-200",
+          pattern: `${v2d.slots.aoe.archetypeTag} + ${v2d.slots.single.archetypeTag}`,
+          scaling: `\u4E3B\u5C5E\u6027(${v2d.primaryAttribute.toUpperCase()})\u68762\u52A0\u6CD5\u6C60 \xB7 ${v2d.synergy.classMechSummary} (\xD7${v2d.synergy.steadyClassMechMore.toFixed(2)})`
+        };
+        const title = legacyD?.title || `\u8DEF\u7EBF ${code} \xB7 ${v2d.name}`;
+        const tag = legacyD?.tag || `${v2d.slots.single.archetypeTag}\u4E13\u7CBE`;
+        const desc = legacyD?.desc || `\u7FA4\u4F53\u3010${v2d.slots.aoe.name}\u3011+ \u5355\u4F53\u3010${v2d.slots.single.name}\u3011\uFF08${v2d.weaponRule.labelCn}\uFF09`;
+        const on = curDoc === code;
+        const lockedOther = !on && priDocLocked;
+        return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `\u4E3B\u4E13\u7CBE\u5DF2\u6295 ${priSum} \u70B9\uFF0C\u8DEF\u7EBF\u5DF2\u9501\u5B9A\uFF1B\u70B9\u51FB\u53F3\u4E0A\u3010\u2726 \u6D17\u70B9\u3011\u540E\u53EF\u6539\u9009` : "0\u70B9\u72B6\u6001\u4E0B\u53EF\u81EA\u7531\u5207\u6362\u9884\u9009\u4E3B\u4E13\u7CBE\u6D41\u6D3E"}" class="text-left p-2.5 border transition ${on ? "bg-[#261d11] border-[#d4af37] text-[#f7e2b0]" : lockedOther ? "bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed" : "bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]"}">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-xs font-bold">${on ? priDocLocked ? "\u2605\u{1F512} " : "\u2605 " : lockedOther ? "\u{1F512} " : ""}${title}</span>
+          <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? "bg-[#382914] border-[#b89248] text-[#fde68a]" : "bg-[#181512] border-[#332a20] text-[#8e8270]"}">${lockedOther ? "\u6D17\u70B9\u540E\u53EF\u6539\u9009" : tag}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1 mt-1">
+          <span class="text-[10px] px-1.5 py-0.2 rounded border font-semibold ${rg.cls}">${rg.dmgTag}</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded border border-[#3e3223] bg-[#17130e] text-[#cbb692] mono-num">${rg.pattern}</span>
+        </div>
+        <p class="text-[11px] mt-1 leading-snug ${on ? "text-[#d8c7a8]" : "text-[#847866]"}">${desc}</p>
+        <div class="text-[10px] mt-1 text-[#a89880] leading-snug">${rg.scaling}</div>
+      </button>`;
+      }).join("");
+    },
+    renderSecondaryDoctrineButtonsHtml(sl, curSecDoc, secSum) {
+      const secPlugV2 = getMasteryPluginV2(sl?.secondaryMastery || "horadric_arcanist");
+      const secDocMap = SECONDARY_DOCTRINES[sl?.secondaryMastery] || {};
+      const secGuidePair = this.SEC_ROUTE_DAMAGE_GUIDE[sl?.secondaryMastery] || {};
+      const secDocLocked = secSum > 0;
+      return Object.keys(secPlugV2.secDoctrines).map((code) => {
+        const v2s = secPlugV2.secDoctrines[code];
+        const legacyS = secDocMap[code];
+        const convCn = this.ELEMENT_NAMES_CN[v2s.conversionElement] || v2s.conversionElement;
+        const sg = secGuidePair[code] || [
+          `${convCn}\u8F6C\u7CFB \xB7 [${v2s.infusionTag}]`,
+          "border-teal-500/70 text-teal-200"
+        ];
+        const title = legacyS?.title || `\u503E\u5411 ${code} \xB7 ${v2s.title}`;
+        const tag = `\u8F6C${convCn} \xB7 ${v2s.infusionTag}`;
+        const desc = legacyS?.desc || `18\u70B9\u663E\u5316\u3010${v2s.manifestation.name}\u3011\uFF1A${v2s.manifestation.summary}`;
+        const on = curSecDoc === code;
+        const lockedOther = !on && secDocLocked;
+        return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `\u526F\u4E13\u7CBE\u5DF2\u6295 ${secSum} \u70B9\uFF0C\u503E\u5411\u5DF2\u9501\u5B9A\uFF1B\u70B9\u51FB\u53F3\u4E0A\u3010\u2726 \u6D17\u70B9\u3011\u540E\u53EF\u6539\u9009` : "\u526F\u4E13\u7CBE0\u70B9\u72B6\u6001\u4E0B\u53EF\u81EA\u7531\u5207\u6362\u503E\u5411\u5E76\u9884\u89C84\u9879\u6280\u80FD\u4E0E\u56FE\u6807"}" class="text-left p-2.5 border transition ${on ? "bg-[#221b11] border-[#c4a052] text-[#f0dcb0]" : lockedOther ? "bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed" : "bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]"}">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-xs font-bold">${on ? secDocLocked ? "\u2756\u{1F512} " : "\u2756 " : lockedOther ? "\u{1F512} " : ""}${title}</span>
+          <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? "bg-[#332512] border-[#a88442] text-[#e6cc8c]" : "bg-[#181512] border-[#332a20] text-[#8e8270]"}">${lockedOther ? "\u6D17\u70B9\u540E\u53EF\u6539\u9009" : tag}</span>
+        </div>
+        <div class="mt-1"><span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/55 font-semibold ${sg[1]}">${sg[0]}</span></div>
+        <p class="text-[11px] mt-1 leading-snug ${on ? "text-[#d4c3a4]" : "text-[#847866]"}">${desc}</p>
+      </button>`;
+      }).join("");
+    },
+    renderCharacterDerivedV2SummaryHtml(st, sl, synProfArg = null, dispAoeArg = null, dispSinArg = null) {
+      const b = this.ensureBuild(sl);
+      const synProf = synProfArg || this.getSynergyProfileForSlot(sl);
+      const dispAoeMult = dispAoeArg || this.calcPrimarySkillMultiplier(sl, "chain_light", true).toFixed(2);
+      const dispSinMult = dispSinArg || this.calcPrimarySkillMultiplier(sl, "light_bolt", true).toFixed(2);
+      const curDocNow = b.doctrine || "A";
+      const curSecNow = b.secDoctrine || "A";
+      const priDocV2 = getPrimaryDoctrineV2(sl.primaryMastery, curDocNow);
+      const secDocV2 = getSecondaryDoctrineV2(sl.secondaryMastery, curSecNow);
+      const rGuide = (this.ROUTE_DAMAGE_GUIDE[sl.primaryMastery] || {})[curDocNow] || {
+        dmgTag: Object.keys(priDocV2.slots.single.baseDamageWeights).map((e) => this.ELEMENT_NAMES_CN[e] || e).join("+"),
+        cls: "border-amber-500/70 bg-amber-950/85 text-amber-200",
+        pattern: `${priDocV2.slots.aoe.archetypeTag} + ${priDocV2.slots.single.archetypeTag}`,
+        isDualAoe: false,
+        scaling: `${priDocV2.synergy.classMechSummary} \xB7 \u4E3B\u5C5E\u6027 ${priDocV2.primaryAttribute.toUpperCase()}`
+      };
+      const secGuide = (this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || {})[curSecNow] || [
+        `${this.ELEMENT_NAMES_CN[secDocV2.conversionElement] || secDocV2.conversionElement} \xB7 ${secDocV2.infusionTag}`,
+        "border-teal-500/70 text-teal-200"
+      ];
+      const resP = synProf.resonance;
+      const pByEl = st.pierce_by_elem || { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 };
+      const triAll = st.pierce_all_elem || 0;
+      const pierceCells = [
+        ["\u2694\u7269\u7A7F", pByEl.phys || 0, "text-amber-200"],
+        ["\u{1F525}\u706B\u7A7F", (pByEl.fire || 0) + triAll, "text-rose-300"],
+        ["\u2744\u51B0\u7A7F", (pByEl.cold || 0) + triAll, "text-cyan-300"],
+        ["\u26A1\u7535\u7A7F", (pByEl.light || 0) + triAll, "text-yellow-300"],
+        ["\u2726\u9B54\u7A7F", pByEl.magic || 0, "text-purple-300"],
+        ["\u2623\u6BD2\u7A7F", pByEl.poison || 0, "text-lime-300"]
+      ];
+      const subMore = (st.sub_mastery_more_mult || 1).toFixed(3);
+      const convPct = Math.round((st.sub_conversion_alpha || 0) * 100);
+      const convElCn = this.ELEMENT_NAMES_CN[st.sub_conversion_elem || secDocV2.conversionElement] || "";
+      const casterPool = (st.v2_caster_ene_inc_pct || 0) + (st.inc_dmg_all_v2 || 0);
+      const overloadOn = (st.ks_elem_overload || 0) > 0;
+      const mountedOsk = st.mounted_oskill_v2 || null;
+      return `
+      <!-- Zone 4: Core-Sim v2 \u516D\u7CFB\u72EC\u7ACB\u4E2A\u4EBA\u7A7F\u6297\u77E9\u9635 & \u56DB\u6876\u9632\u706B\u5899\u4EEA\u8868\u76D8 -->
+      <div class="col-span-2 p-2.5 rounded-lg bg-[#101417] border border-cyan-800/60 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+          <span class="font-bold text-cyan-200">\u{1F9ED} Core-Sim v2 \u516D\u7CFB\u72EC\u7ACB\u4E2A\u4EBA\u7A7F\u6297 (\u8D1F\u6297\u4E0B\u754C -75% / 1.75\xD7 \u5C01\u9876)</span>
+          <span class="text-[10px] mono-num text-cyan-300/90">${triAll > 0 ? `\u542B\u5168\u5143\u7D20\u4E09\u7CFB\u7A7F\u6297 -${triAll}%` : "\u5355\u7CFB\u4E25\u683C\u7269\u7406\u9694\u79BB \xB7 \u96F6\u4E32\u7CFB\u7A7F\u900F"}</span>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px] mono-num">
+          ${pierceCells.map(([lbl, val, cls]) => `
+            <div class="px-1.5 py-1 rounded bg-black/65 border border-stone-800 flex items-center justify-between">
+              <span class="text-[#a89b87] text-[10px]">${lbl}</span>
+              <strong class="${Number(val) > 0 ? cls : "text-stone-500"}">-${val}%</strong>
+            </div>
+          `).join("")}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-stone-800/90 text-[10px] mono-num text-[#cbbba2]">
+          <span>\u68762\u52A0\u6CD5\u6C60: \u6B66\u5B66ED <strong class="text-amber-200">+${st.enhanced_damage_pct || 0}%</strong> / \u6CD5\u7CFB\u7CBE+\u5168 <strong class="text-purple-200">+${casterPool}%</strong></span>
+          <span>\u68763\u526F\u4FEE\u4E58\u533A: <strong class="text-emerald-300">\xD7${subMore}</strong> (\u5C01\u98761.300\xD7 \xB7 \u8C10\u632F+${st.keystone_synergy_pct || 0}%\u4EC5\u4F5C\u7528\u4E8E\u57FA\u77F3/\u663E\u5316)</span>
+          <span>${overloadOn ? '<strong class="text-fuchsia-300">\u2605\u8D85\u8F7D\xD71.32(\u95010%\u66B4)</strong>' : convPct > 0 ? `\u539F\u751F\u8F6C\u7CFB: <strong class="text-teal-300">${convPct}%\u2192${convElCn}</strong>` : "\u539F\u751F\u8F6C\u7CFB: \u6EE16\u70B9\u5F00\u542F(25%\u219230%)"}</span>
+        </div>
+        ${mountedOsk ? `<div class="pt-1 border-t border-stone-800/80 text-[10px] mono-num text-amber-200 flex flex-wrap items-center justify-between gap-1"><span>\u2605 \u7B2C5\u4E3B\u52A8\u69FD\u5DF2\u6302\u8F7D\uFF1A\u3010${mountedOsk.spec.name}\u3011\u5B9E\u6218 Lv.${mountedOsk.effectiveSkillLevel}${mountedOsk.sameClassCappedBaseLevel < mountedOsk.rawGrantedLevel ? " (\u540C\u804C+3\u8F6F\u9876)" : ""}${mountedOsk.requiresWeaponSwapCast ? ` \xB7 \u526F\u624B\u5207\u624B(${mountedOsk.swapFramePenalty}F)` : ""}</span><span class="text-[#9e907b]">${mountedOsk.spec.defaultGambitRuleDesc}</span></div>` : ""}
+      </div>
+      <div class="p-2 rounded bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u9AD8\u9891\u8303\u56F4\u4E3B\u653B\u534F\u540C:" : "\u7FA4\u4F53\u4E3B\u653B\u534F\u540C:"}</span> <strong class="text-emerald-300">\xD7${dispAoeMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>
+      <div class="p-2 rounded bg-[#12100e] border border-[#253646]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? "\u5468\u671F\u9886\u57DF\u8303\u56F4\u534F\u540C:" : "\u5355\u4F53\u70B9\u6740\u534F\u540C:"}</span> <strong class="text-sky-300">\xD7${dispSinMult} \u500D</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.secBiasTag})</span></div>
+      <div class="p-2.5 rounded-lg bg-[#15110d] border border-[#524028] col-span-2 space-y-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[#b8a586] font-semibold">\u6D41\u6D3E\u4F24\u5BB3\u6784\u6210:</span>
+          <span class="px-1.5 py-0.2 rounded border text-[11px] font-bold ${rGuide.cls}">${rGuide.dmgTag}</span>
+          <span class="px-1.5 py-0.2 rounded border border-[#4a3a25] bg-[#211a11] text-[#e6cc8c] text-[10px] mono-num">${rGuide.pattern}</span>
+          <span class="px-1.5 py-0.2 rounded border bg-black/50 text-[10px] ${secGuide[1]}">\u8F85\u4FEE: ${secGuide[0]}</span>
+        </div>
+        <div class="text-[11px] text-[#c7b69b] leading-snug">${rGuide.scaling}</div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-[#111412] border ${resP.isSameType ? "border-amber-600/60" : "border-teal-600/60"} col-span-2 space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${resP.badgeCls}">${resP.title}</span>
+          <span class="text-[10px] mono-num text-[#a89b87]">\u526F\u4FEE\u5DF2\u6295 ${resP.pts}/24 \u70B9 \xB7 \u5723\u6BBF\u94C1\u5F8B\uFF1A\u6280\u80FD\u4E92\u534F\u4EC5\u8BA1\u57FA\u7840\u6295\u5165\u70B9</span>
+        </div>
+        <div class="text-[11px] text-[#ded0b6] leading-snug">${resP.summary}</div>
+        <div class="text-[10px] text-[#9b907e] leading-snug">\u2696 \u5E73\u8861\u6CD5\u5219\uFF1A${resP.balanceRule}</div>
+      </div>
+    `;
     },
     // ==================== 荒野篝火选人与纯净开荒大厅 ====================
     openCampfireHall() {
@@ -48803,60 +49104,81 @@ html[data-ui-font-scale=standard] {
       return this.renderCampfireSelectorUI();
     },
     renderCampfireSelectorUI() {
-      if (this.campfireSec === this.campfirePri) {
-        this.campfireSec = Object.keys(MASTERY_DEFS).find((k) => k !== this.campfirePri) || "horadric_arcanist";
+      const allPluginsV2 = listMasteryPluginsV2();
+      if (!allPluginsV2.some((p) => p.id === this.campfirePri)) {
+        this.campfirePri = allPluginsV2[0]?.id || "storm_sorcery";
+      }
+      if (this.campfireSec === this.campfirePri || !allPluginsV2.some((p) => p.id === this.campfireSec)) {
+        this.campfireSec = allPluginsV2.find((p) => p.id !== this.campfirePri)?.id || "horadric_arcanist";
       }
       const priBox = document.getElementById("campfirePrimaryCards");
       const roleTags = {
         storm_sorcery: "\u8FDC\u7A0B\u9AD8\u9891\u7535\u5F27 \xB7 \u6781\u901F\u8DF3\u5E27",
         necrotic_artifice: "\u767D\u9AA8\u8D2F\u7A7F \xB7 \u94A2\u94C1\u77F3\u9B54\u6784\u88C5",
         horadric_arcanist: "A\u6052\u6E29\u5C04\u7EBF \xB7 B\u5947\u70B9\u7194\u7089\u6838\u7206",
-        zealot_penitent: "0\u84DD\u8017\u53CC\u65A7 \xB7 \u6316\u5C38\u53CC\u500D\u6389\u843D",
+        zealot_penitent: "0\u84DD\u8017\u53CC\u65A7 \xB7 \u94C1\u5F8B\u538B\u788E\u6218\u543C",
         holy_crusader: "75%\u6EE1\u683C\u6321 \xB7 \u87BA\u65CB\u795D\u9524+\u76FE\u51FB",
         shadow_assassin: "\u4E09\u7403\u6B66\u5B66\u53CC\u722A \xB7 5\u5EA7\u5C38\u7206\u54E8\u536B",
         valkyrie_ranger: "100%\u7A7F\u523A\u795E\u5F13 \xB7 \u95EA\u907F+\u5973\u6B66\u795E",
         primal_druid: "\u6A61\u6728+35%\u8840 \xB7 \u72FC\u718A\u517D\u7FA4+\u98D3\u98CE"
       };
-      priBox.innerHTML = Object.entries(MASTERY_DEFS).map(([k, d]) => {
+      priBox.innerHTML = allPluginsV2.map((plug) => {
+        const k = plug.id;
         const on = k === this.campfirePri;
         return `
         <button type="button" data-camp-pri="${k}" class="text-left p-2 border transition ${on ? "bg-[#2b2013] border-[#e2b25b] text-[#ffe69c] shadow-[0_0_12px_rgba(226,178,91,0.18)]" : "bg-[#161310] border-[#3a3025] text-[#f0e5d2] hover:border-[#786146] hover:bg-[#1d1813]"}">
           <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-xs truncate">${on ? "\u{1F525} " : ""}${d.name}</span>
+            <span class="font-bold text-xs truncate">${on ? "\u{1F525} " : ""}${plug.name}</span>
           </div>
-          <div class="text-[10px] ${on ? "text-[#d9c5a0]" : "text-[#b0a28e]"} mt-0.5 truncate">${roleTags[k] || d.short}</div>
+          <div class="text-[10px] ${on ? "text-[#d9c5a0]" : "text-[#b0a28e]"} mt-0.5 truncate">${roleTags[k] || plug.loreSummary || plug.shortName}</div>
         </button>
       `;
       }).join("");
       const secBox = document.getElementById("campfireSecondaryPills");
-      secBox.innerHTML = Object.entries(MASTERY_DEFS).map(([k, d]) => {
+      secBox.innerHTML = allPluginsV2.map((plug) => {
+        const k = plug.id;
         const disabled = k === this.campfirePri;
         const on = k === this.campfireSec;
         return `
         <button type="button" data-camp-sec="${k}" ${disabled ? "disabled" : ""} class="px-2.5 py-1 text-xs border transition ${disabled ? "opacity-25 cursor-not-allowed bg-[#110f0d] border-[#241e18]" : on ? "ruin-btn-ember font-bold" : "ruin-btn"}">
-          \u8F85\u4FEE: ${d.name}
+          \u8F85\u4FEE: ${plug.name}
         </button>
       `;
       }).join("");
-      const priD = MASTERY_DEFS[this.campfirePri];
-      const secD = MASTERY_DEFS[this.campfireSec];
+      const priPlugCamp = getMasteryPluginV2(this.campfirePri);
+      const secPlugCamp = getMasteryPluginV2(this.campfireSec);
       const dualOrderTitle = getDualClassTitle(this.campfirePri, this.campfireSec);
-      const ks = KEYSTONE_MAP[`${this.campfirePri}+${this.campfireSec}`] || { name: "\u53CC\u4E13\u7CBE\u79D8\u5951", desc: "" };
+      const firstPriDoc = Object.values(priPlugCamp.doctrines)[0];
+      const firstSecDoc = Object.values(secPlugCamp.secDoctrines)[0];
+      const campKsV2 = resolveKeystoneForTagsV2(
+        this.campfirePri,
+        this.campfireSec,
+        firstPriDoc.slots.single.archetypeTag,
+        firstSecDoc.infusionTag,
+        6
+      );
       document.getElementById("campfireKeystonePreview").innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-1">
-        <div class="font-bold text-xs text-[#f3d999]">\u664B\u5347\u53CC\u804C\u9636\u4F4D\uFF1A\u3010${dualOrderTitle}\u3011 <span class="text-[11px] font-normal text-[#d8cab2]">\uFF08\u4E3B\u4FEE ${priD.name} \xB7 \u8F85\u4FEE ${secD.name}\uFF09</span></div>
-        <span class="text-[10px] mono-num px-1.5 py-0.2 rounded bg-[#231b11] border border-[#6b522c] text-[#e6c67c]">\u5723\u5951 ${ks.name}</span>
+        <div class="font-bold text-xs text-[#f3d999]">\u664B\u5347\u53CC\u804C\u9636\u4F4D\uFF1A\u3010${dualOrderTitle}\u3011 <span class="text-[11px] font-normal text-[#d8cab2]">\uFF08\u4E3B\u4FEE ${priPlugCamp.name} \xB7 \u8F85\u4FEE ${secPlugCamp.name}\uFF09</span></div>
+        <span class="text-[10px] mono-num px-1.5 py-0.2 rounded bg-[#231b11] border border-[#6b522c] text-[#e6c67c]">6\u70B9\u57FA\u77F3 ${campKsV2.displayTitle} [${campKsV2.matrixKey}]</span>
       </div>
-      <div class="text-[11px] text-[#b3a592] mt-0.5">${ks.desc}</div>
+      <div class="text-[11px] text-[#b3a592] mt-0.5">${campKsV2.spec.mechanicSummary}</div>
       ${(() => {
-        const pg = this.ROUTE_DAMAGE_GUIDE[this.campfirePri] || this.ROUTE_DAMAGE_GUIDE.storm_sorcery;
-        const sg = this.SEC_ROUTE_DAMAGE_GUIDE[this.campfireSec] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist;
+        const pg = this.ROUTE_DAMAGE_GUIDE[this.campfirePri] || {};
+        const priPills = Object.entries(priPlugCamp.doctrines).map(([code, dSpec]) => {
+          const rg = pg[code];
+          if (rg) return `<span class="px-1.5 py-0.2 rounded border ${rg.cls}">${code}: ${rg.dmgTag} (${rg.pattern})</span>`;
+          const elLbl = Object.keys(dSpec.slots.single.baseDamageWeights).map((e) => this.ELEMENT_NAMES_CN[e] || e).join("+");
+          return `<span class="px-1.5 py-0.2 rounded border border-amber-500/70 bg-amber-950/80 text-amber-200">${code}: ${elLbl} (${dSpec.name})</span>`;
+        }).join("");
+        const secPills = Object.entries(secPlugCamp.secDoctrines).map(([code, sSpec]) => {
+          const convCn = this.ELEMENT_NAMES_CN[sSpec.conversionElement] || sSpec.conversionElement;
+          return `<span class="px-1.5 py-0.2 rounded border border-teal-600/70 bg-black/60 text-teal-200">\u8F85${code}: \u8F6C${convCn}\xB7${sSpec.infusionTag}</span>`;
+        }).join("");
         return `<div class="flex flex-wrap items-center gap-1.5 pt-1 mt-1 border-t border-[#2d2419] text-[10px]">
-          <span class="text-[#9e907d]">\u4E3B\u4FEE\u53EF\u9009\u7CFB\u522B:</span>
-          <span class="px-1.5 py-0.2 rounded border ${pg.A.cls}">A: ${pg.A.dmgTag} (${pg.A.pattern})</span>
-          <span class="px-1.5 py-0.2 rounded border ${pg.B.cls}">B: ${pg.B.dmgTag} (${pg.B.pattern})</span>
-          <span class="px-1.5 py-0.2 rounded border bg-black/50 ${sg.A[1]}">\u8F85A: ${sg.A[0].split(" \xB7 ")[0]}</span>
-          <span class="px-1.5 py-0.2 rounded border bg-black/50 ${sg.B[1]}">\u8F85B: ${sg.B[0].split(" \xB7 ")[0]}</span>
+          <span class="text-[#9e907d]">\u4E3B/\u526F\u8DEF\u7EBF\u52A8\u6001\u62D3\u6251:</span>
+          ${priPills}
+          ${secPills}
         </div>`;
       })()}
     `;
@@ -48885,7 +49207,7 @@ html[data-ui-font-scale=standard] {
                 <span class="px-1.5 py-0.2 text-[10px] mono-num border ${isPure ? "bg-[#261d10] border-[#7a5a2b] text-[#e3c678]" : "bg-[#181512] border-[#362e25] text-[#9b8e7c]"}">${isPure ? "\u{1F525}\u7EAF\u51C0\u5F00\u8352\u57DF" : "\u7EC8\u5C40\u6C99\u76D2\u57DF"}</span>
               </div>
               <div class="text-[11px] text-[#998c7a] mono-num mt-0.5">
-                <span class="text-[#e4c887] font-semibold">\u3010${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}\u3011</span> \xB7 ${MASTERY_DEFS[s.primaryMastery].name} / ${MASTERY_DEFS[s.secondaryMastery].short}
+                <span class="text-[#e4c887] font-semibold">\u3010${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}\u3011</span> \xB7 ${getMasteryPluginV2(s.primaryMastery).name} / ${getMasteryPluginV2(s.secondaryMastery).shortName}
                 ${unspent > 0 ? ` \xB7 <span class="text-[#e3c678]">+${unspent}\u70B9\u5F85\u52A0</span>` : ""}
               </div>
             </div>
@@ -50176,12 +50498,19 @@ html[data-ui-font-scale=standard] {
     renderCodexProprietarySystemsHtml(sl, clvl) {
       const pri = sl?.primaryMastery || "storm_sorcery";
       const sec = !sl?.secondaryMastery || sl.secondaryMastery === pri ? Object.keys(MASTERY_DEFS).find((k) => k !== pri) || "horadric_arcanist" : sl.secondaryMastery;
-      const doc = sl?.charBuild?.doctrine === "B" ? "B" : "A";
-      const secDoc = sl?.charBuild?.secDoctrine === "B" ? "B" : "A";
+      const priPlugCodex = getMasteryPluginV2(pri);
+      const secPlugCodex = getMasteryPluginV2(sec);
+      const rawDoc = sl?.charBuild?.doctrine || "A";
+      const rawSecDoc = sl?.charBuild?.secDoctrine || "A";
+      const doc = priPlugCodex.doctrines[rawDoc] ? rawDoc : "A";
+      const secDoc = secPlugCodex.secDoctrines[rawSecDoc] ? rawSecDoc : "A";
       const st = getHeroAggregatedStats();
       const bp = computeHeroBreakpointLadder(st, sl);
       const grail = getGrailBonuses();
       const secSpent = Array.isArray(sl?.charBuild?.secSkills) ? sl.charBuild.secSkills.reduce((a, b) => a + Math.max(0, Number(b) || 0), 0) : 0;
+      const priDocSpecCodex = getPrimaryDoctrineV2(pri, doc);
+      const secDocSpecCodex = getSecondaryDoctrineV2(sec, secDoc);
+      const liveTagKs = resolveKeystoneForTagsV2(pri, sec, priDocSpecCodex.slots.single.archetypeTag, secDocSpecCodex.infusionTag, secSpent);
       const resLive = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, secSpent);
       const resFull24 = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, 24);
       const wepRule = getMasteryRouteWeaponRule(pri, doc);
@@ -50190,9 +50519,9 @@ html[data-ui-font-scale=standard] {
       const ksInfo = getKeystoneInfo(pri, sec);
       const activeSec = this.codexPropSection || "all";
       const showSec = (key) => activeSec === "all" || activeSec === key;
-      const priName = MASTERY_DEFS[pri]?.name || pri;
-      const secName = MASTERY_DEFS[sec]?.name || sec;
-      const docTitle = MASTERY_DOCTRINES[pri]?.[doc]?.title || `\u8DEF\u7EBF${doc}`;
+      const priName = MASTERY_DEFS[pri]?.name || priPlugCodex.name;
+      const secName = MASTERY_DEFS[sec]?.name || secPlugCodex.name;
+      const docTitle = MASTERY_DOCTRINES[pri]?.[doc]?.title || priDocSpecCodex.name;
       const dualTitle = getDualClassTitle(pri, sec);
       const runeEchoLv = Game.atlasRanks?.at_rune_echo || 0;
       const hasGrandeurNow = ["ring", "ring_2", "amulet"].some((sk) => Game.equipped?.[sk]?.identified && (Game.equipped[sk]?.modifiers || []).some((m) => m.stat === "set_req_reduce" && m.value > 0));
@@ -50261,8 +50590,8 @@ html[data-ui-font-scale=standard] {
               <div class="font-bold text-amber-200 text-xs">1. \u4E3B\u526F\u53CC\u804C\u4E1A\u5171\u9E23\uFF08\u540C\u7CFB vs \u5F02\u7CFB\uFF0C\u600E\u4E48\u9009\u90FD\u4E0D\u4E8F\uFF01\uFF09</div>
               <p class="text-[#c8baa5]"><strong>\u5927\u767D\u8BDD\u539F\u7406</strong>\uFF1A\u5EFA\u53F7\u65F6\u4F60\u9009\u4E86\u300C65%\u4E3B\u804C\u4E1A\u300D\u548C\u300C35%\u526F\u804C\u4E1A\u300D\u3002\u7CFB\u7EDF\u81EA\u52A8\u770B\u8FD9\u4E24\u4E2A\u804C\u4E1A\u4E3B\u6253\u7684\u4F24\u5BB3\u5C5E\u6027\u662F\u4E0D\u662F\u540C\u4E00\u79CD\uFF08\u4F60\u5F80\u526F\u804C\u4E1A\u6BCF\u6295 1 \u70B9\u6280\u80FD\u5C31\u5F3A\u4E00\u5206\uFF0C24 \u70B9\u62C9\u6EE1\uFF09\uFF1A</p>
               <div class="p-2 bg-[#16120d] border border-amber-800/50 space-y-1 text-[#ebd9b9]">
-                <div>\xB7 <strong>\u60C5\u51B5 A\u3010\u540C\u7CFB\u4E13\u7CBE\u5171\u9E23\u3011</strong>\uFF08\u4E3B\u526F\u5C5E\u6027\u76F8\u540C\uFF0C\u6BD4\u5982<strong>\u4E3B\u7535\u6CD5 + \u8F85\u7535\u6807\u6E38\u4FA0</strong>\uFF09\uFF1A\u4E3B\u6253\u300C\u6781\u81F4\u7A7F\u900F\u79D2Boss\u300D\uFF01\u526F\u4FEE\u6EE1 24 \u70B9\u81EA\u52A8\u767D\u9001 <strong>+18% \u72EC\u7ACB\u6280\u80FD\u603B\u4F24\u5BB3 + \u65E0\u89C6\u602A\u7269 12% \u540C\u7CFB\u6297\u6027</strong>\uFF08\u7EAF\u7269\u7406\u540C\u7CFB\u5219\u9001 <strong>+18% \u72EC\u7ACB\u6280\u80FD\u4F24 + 12% \u538B\u788E\u6253\u51FBCB + 72% \u589E\u4F24</strong>\uFF09\u3002</div>
-                <div>\xB7 <strong>\u60C5\u51B5 B\u3010\u5F02\u7CFB\u7834\u58C1\u4E92\u8865\u3011</strong>\uFF08\u4E3B\u526F\u5C5E\u6027\u4E0D\u540C\uFF0C\u6BD4\u5982<strong>\u4E3B\u7269\u7406\u72C2\u6218 + \u8F85\u706B\u6CD5</strong>\uFF09\uFF1A\u4E3B\u6253\u300C\u4E0D\u6015\u514D\u75AB\u602A\u3001\u5168\u5730\u56FE\u901A\u5237\u300D\uFF01\u526F\u4FEE\u6EE1 24 \u70B9\u767D\u9001 <strong>+13.2% \u6280\u80FD\u603B\u4F24 + 19% \u653B\u901F\u4E0E\u65BD\u6CD5\u53CC\u901F + 8% \u7269\u7406\u51CF\u4F24</strong>\uFF0C\u800C\u4E14\u6BCF\u6B21\u51FA\u624B<strong>\u81EA\u52A8\u9644\u5E26 34.4% \u526F\u804C\u4E1A\u5143\u7D20\u4F24\u5BB3\uFF08\u6253\u4E3B\u5C5E\u6027\u514D\u75AB\u602A\u65F6\u8FD9\u7B14\u9644\u4F24\u8FD8\u4F1A\u653E\u5927 1.45 \u500D = 49.9% \u7834\u58C1\u4F24\uFF09</strong>\uFF0C\u6CA1\u7834\u514D\u677F\u4E5F\u80FD\u786C\u6740\u514D\u75AB\u602A\uFF01</div>
+                <div>\xB7 <strong>\u60C5\u51B5 A\u3010\u540C\u7CFB\u7EAF\u5EA6\u5171\u9E23\u3011</strong>\uFF08\u4E3B\u526F\u5143\u7D20\u4E00\u81F4\uFF0C\u5982<strong>\u4E3B\u7535\u6CD5 + \u8F85\u7535\u6807\u6E38\u4FA0</strong>\uFF09\uFF1A\u4FDD\u6301 <strong>100% \u5355\u7CFB\u4F24\u5BB3\u7EAF\u5EA6</strong>\uFF0C\u5403\u6EE1\u5168\u8EAB\u5355\u7CFB\u589E\u4F24\u4E0E\u5355\u7CFB\u7A7F\u6297\uFF08\u8D1F\u6297\u4E0B\u9650 <strong>-75% / 1.75\xD7</strong>\uFF09\uFF0C\u5728 0 \u6297\u6216\u5DF2\u7834\u514D\u9996\u9886\u653B\u575A\u4E2D\u62E5\u6709\u6700\u9AD8\u7406\u8BBA\u4E0A\u9650\uFF0C\u6EE1 24 \u70B9\u4EAB\u552F\u4E00\u526F\u4FEE\u6876 3 \u4E58\u533A <strong>\xD71.300</strong>\uFF01</div>
+                <div>\xB7 <strong>\u60C5\u51B5 B\u3010\u5F02\u7CFB\u539F\u751F\u8F6C\u7CFB\u3011</strong>\uFF08\u4E3B\u526F\u5143\u7D20\u4E0D\u540C\uFF0C\u5982<strong>\u4E3B\u7535\u6CD5 + \u8F85\u706B\u7CFB\u53F8\u8FB0</strong>\uFF09\uFF1A<strong>\u53D6\u6D88\u4E00\u5207\u4EBA\u5DE5\u53CC\u901F/\u51CF\u4F24\u8865\u8D34</strong>\uFF0C\u6EE1 <strong>6 \u70B9\u57FA\u77F3</strong>\u5F00\u542F\u4E3B\u653B <strong>25.0% \u2192 30.0% \u539F\u751F\u526F\u7CFB\u5143\u7D20\u8F6C\u7CFB</strong>\uFF08\u6309\u516D\u7CFB\u72EC\u7ACB\u7A7F\u6297\u5404\u81EA\u7ED3\u7B97\u3001\u96F6\u53CC\u5403\uFF09\uFF0C\u65E0\u9700\u7834\u514D\u5927\u677F\u5373\u53EF\u81EA\u7136\u7834\u9664\u5730\u72F1\u5355\u7CFB\u767E\u6297\u514D\u75AB\uFF01</div>
               </div>
               <div class="text-[10px] mono-num text-emerald-300">\u2605 \u4F60\u5F53\u524D\u7EC4\u5408\u3010${dualTitle}\u3011\u6EE124\u70B9\u6548\u679C\uFF1A${resFull24.summary}</div>
             </div>
@@ -50471,12 +50800,12 @@ html[data-ui-font-scale=standard] {
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-cyan-300">\u{1F5E1} \u603B\u654F\u6377 \u2265 136</td>
                       <td class="p-1.5 border border-[#2e1e18]">\u5E7B\u5316\u5251\u8FD1\u6218 / \u5F13\u6807\u6E38\u4FA0 / \u5723\u76FE\u683C\u6321\u6D41</td>
-                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011</strong>\uFF1A<strong>+10% \u653B\u901F(IAS) + 6% \u538B\u788E(CB) + \u66B4\u51FB\u4F24\u5BB3\u500D\u7387\u4ECE 1.45\xD7 \u66B4\u6DA8\u81F3 1.62\xD7</strong>\uFF01\uFF08\u6E38\u4FA0\u5806\u5230 <strong>183 \u654F\u6377</strong>\u518D\u5347\u534E <strong>100% \u6EE1\u7A7F\u523A\u7BAD</strong>\uFF1B\u6301\u771F\u76FE\u804C\u4E1A\u6309\u654F\u6377\u52A8\u6001\u8FFD\u6EE1 <strong>75% \u683C\u6321\u4E0A\u9650</strong>\uFF09</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011</strong>\uFF1A<strong>+10% \u653B\u901F(IAS) + 6% \u538B\u788E(CB) + \u66B4\u51FB\u4F24\u5BB3\u500D\u7387\u4ECE 1.50\xD7 \u63D0\u5347\u81F3 1.65\xD7</strong>\uFF01\uFF08\u6E38\u4FA0\u5806\u5230 <strong>183 \u654F\u6377</strong>\u518D\u5347\u534E <strong>100% \u6EE1\u7A7F\u523A\u7BAD</strong>\uFF1B\u6301\u771F\u76FE\u804C\u4E1A\u6309\u654F\u6377\u52A8\u6001\u8FFD\u6EE1 <strong>75% \u683C\u6321\u4E0A\u9650</strong>\uFF09</td>
                     </tr>
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-purple-300">\u{1F52E} \u603B\u7CBE\u529B \u2265 120</td>
                       <td class="p-1.5 border border-[#2e1e18]">\u82CD\u7A79 / \u5723\u9AB8 / \u53F8\u8FB0\u7B49\u6CD5\u7CFB\u6D41\u6D3E</td>
-                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE\u3011</strong>\uFF1A<strong>+6% \u5FEB\u901F\u65BD\u6CD5(FCR) + 22%~32% \u6328\u6253\u7531\u6CD5\u529B\u6761\u4EE3\u6263\u751F\u547D</strong>\uFF0C\u7EAF\u6CD5\u7CFB\u66F4\u4EAB\u6700\u9AD8 <strong>1.85\xD7</strong> \u7CBE\u529B\u6CD5\u4F24\u4E58\u533A\uFF01</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE\u3011</strong>\uFF1A<strong>+6% \u5FEB\u901F\u65BD\u6CD5(FCR) + 22%~32% \u6328\u6253\u7531\u6CD5\u529B\u6761\u4EE3\u6263\u751F\u547D</strong>\uFF0C\u4E14\u6BCF\u70B9\u7CBE\u529B\u6309 <strong>+1.0%</strong> \u6C47\u5165\u6876 2 \u6CD5\u7CFB\u52A0\u6CD5\u589E\u4F24\u6C60\uFF08\u4E0E\u529B\u91CF/\u654F\u6377\u4E25\u683C\u5E73\u6743\uFF09\uFF01</td>
                     </tr>
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-emerald-300">\u23F1 \u901F\u5EA6\u8DE8\u5E27\u65AD\u70B9</td>
@@ -50509,6 +50838,61 @@ html[data-ui-font-scale=standard] {
           </div>
         </div>
         ` : ""}
+
+        <!-- \u7B2C\u4E94\u7AE0\uFF1ACore-Sim v2 4\xD74 \u8DE8\u6807\u7B7E\u5F62\u6001\u8715\u53D8\u57FA\u77F3\u77E9\u9635 & \u7B2C 5 \u4E3B\u52A8\u69FD oskill \u56FE\u9274 -->
+        <div class="p-3.5 bg-[#0f1318] border border-teal-700/60 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-900/60 pb-2">
+            <div class="text-sm font-bold text-teal-200">\u7B2C\u4E94\u7AE0 \xB7 Core-Sim v2 \u30104\xD74 \u8DE8\u6807\u7B7E\u8715\u53D8\u57FA\u77F3\u5168\u666F\u77E9\u9635\u3011\u4E0E\u3010\u7B2C 5 \u4E3B\u52A8\u69FD oskill \u56FE\u9274\u3011</div>
+            <span class="text-[11px] mono-num text-teal-300">\u5F53\u524D\u547D\u4E2D\uFF1A${liveTagKs.matrixKey} \u2192 ${liveTagKs.displayTitle} (${secSpent >= 6 ? "\u2605\u5DF2\u6FC0\u6D3B" : `\u5DEE${6 - secSpent}\u70B9\u6FC0\u6D3B`} \xB7 \u7EDF\u4E00\u9884\u7B97 20BP)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-[11px]">
+              <thead>
+                <tr class="bg-[#131d24] text-teal-200 mono-num">
+                  <th class="p-1.5 text-left border border-[#243642]">\u4E3B\u653B\u6295\u5C04  \u526F\u4FEE\u8D4B\u80FD</th>
+                  <th class="p-1.5 text-left border border-[#243642]">\u26A1 Tempest (\u75BE\u98CE\u8D85\u9891)</th>
+                  <th class="p-1.5 text-left border border-[#243642]">\u2604 Cataclysm (\u707E\u53D8\u574D\u7F29)</th>
+                  <th class="p-1.5 text-left border border-[#243642]">\u{1FA78} Slaughter (\u6740\u622E\u5904\u51B3)</th>
+                  <th class="p-1.5 text-left border border-[#243642]">\u{1F6E1} Bastion (\u58C1\u5792\u7EDF\u5FA1)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${["Strike", "Barrage", "Field", "Command"].map((dTag) => {
+        const rowLabels = {
+          Strike: "\u2694 Strike (\u8FD1\u6218\u6253\u51FB)",
+          Barrage: "\u{1F3F9} Barrage (\u5F39\u5E55\u9F50\u5C04)",
+          Field: "\u{1F52F} Field (\u9886\u57DF\u529B\u573A)",
+          Command: "\u{1F43A} Command (\u7EDF\u5FA1\u6784\u88C5)"
+        };
+        const cols = ["Tempest", "Cataclysm", "Slaughter", "Bastion"].map((iTag) => {
+          const mKey = `${dTag}\xD7${iTag}`;
+          const cellSpec = KEYSTONE_MATRIX_16_V2[mKey];
+          const isHit = liveTagKs.matrixKey === mKey;
+          return `<td class="p-1.5 border ${isHit ? "border-amber-400 bg-amber-950/65 text-amber-100" : "border-[#1f2e38] bg-[#0b0f13] text-[#c8d5de]"} align-top">
+                      <div class="font-bold ${isHit ? "text-amber-300" : "text-teal-200"}">${isHit ? `\u2605 ${liveTagKs.displayTitle}` : cellSpec.defaultTitle}</div>
+                      <div class="text-[10px] opacity-90 mt-0.5">${cellSpec.mechanicSummary}</div>
+                    </td>`;
+        }).join("");
+        return `<tr><td class="p-1.5 border border-[#243642] bg-[#10171d] font-bold text-amber-200 mono-num">${rowLabels[dTag]}</td>${cols}</tr>`;
+      }).join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="pt-1 space-y-1.5">
+            <div class="text-xs font-bold text-amber-200">\u2605 \u7B2C 5 \u4E3B\u52A8\u6280\u80FD\u69FD\uFF08\u88C5\u5907\u8D4B\u4E88 <code class="mono-num text-amber-300">oskill</code>\uFF09\u9996\u6279 7 \u5927\u8DE8\u804C\u6280\u80FD\u4E0E\u5207\u624B\u9632\u706B\u5899\uFF08\u540C\u804C\u5C01\u9876 +3 \xB7 \u4EC5\u589E\u76CA/\u805A\u6C14\u5141\u8BB8 4 \u5E27\u526F\u624B\u5207\u624B\u65BD\u653E\uFF09\uFF1A</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+              ${listRegisteredOskillsV2().map((osk) => `
+                <div class="p-2 rounded bg-[#0b0e12] border border-[#27323d] space-y-0.5">
+                  <div class="flex items-center justify-between gap-1">
+                    <strong class="text-amber-200">${osk.name}</strong>
+                    <span class="text-[10px] mono-num px-1.5 py-0.2 rounded border ${osk.allowWeaponSwapCast ? "border-cyan-600/70 bg-cyan-950/70 text-cyan-200" : "border-amber-700/70 bg-amber-950/70 text-amber-200"}">${osk.allowWeaponSwapCast ? `\u5141\u8BB8\u526F\u624B(${osk.swapCastCostFrames}F)` : "\u9650\u4E3B\u624B\u6FC0\u6D3B\u680F"}</span>
+                  </div>
+                  <div class="text-[10px] text-[#9fb1bf]">${osk.defaultGambitRuleDesc}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
       </div>
     `;
     },
@@ -50733,6 +51117,15 @@ html[data-ui-font-scale=standard] {
         const attrBtn = e.target.closest("[data-alloc-attr]");
         if (attrBtn) {
           this.allocateAttr(attrBtn.getAttribute("data-alloc-attr"), Number(attrBtn.getAttribute("data-alloc-amt")) || 1);
+          return;
+        }
+        const v2SkBtn = e.target.closest("[data-alloc-v2-skill]");
+        if (v2SkBtn) {
+          this.allocateSkillV2ById(
+            v2SkBtn.getAttribute("data-alloc-v2-skill") || "",
+            v2SkBtn.getAttribute("data-alloc-v2-route") || "A",
+            Number(v2SkBtn.getAttribute("data-alloc-amt")) || 1
+          );
           return;
         }
         const skBtn = e.target.closest("[data-alloc-skill]");
@@ -51043,8 +51436,9 @@ html[data-ui-font-scale=standard] {
         const target = e.target;
         if (!target || typeof target.closest !== "function") return;
         const skBtn = target.closest("[data-manual-skill]");
+        const oskBtn = target.closest("[data-manual-oskill]");
         const dashBtn = target.closest("[data-tactical-dash]");
-        if (!skBtn && !dashBtn) return;
+        if (!skBtn && !oskBtn && !dashBtn) return;
         const now = Date.now();
         if (!isPointerDown && now - lastTacPointerTs < 320) return;
         if (isPointerDown) {
@@ -51057,6 +51451,11 @@ html[data-ui-font-scale=standard] {
             queueManualHeroSkill(skKind);
             renderBattleDynamic3();
           }
+          return;
+        }
+        if (oskBtn) {
+          SanctuaryBuildAndCodex.triggerFifthSlotOskillManual();
+          renderBattleDynamic3();
           return;
         }
         if (dashBtn) {
@@ -51926,6 +52325,16 @@ html[data-ui-font-scale=standard] {
         }
       }
     });
+    const fifthSlotCardDom = document.getElementById("gambitFifthSlotCard");
+    if (fifthSlotCardDom) {
+      fifthSlotCardDom.addEventListener("click", (e) => {
+        const mBtn = e.target?.closest("[data-mount-oskill]");
+        if (!mBtn || mBtn.disabled) return;
+        const oid = mBtn.getAttribute("data-mount-oskill") || null;
+        SanctuaryBuildAndCodex.setMountedFifthSlotOskill(oid);
+        renderGambitAndAtlasView2();
+      });
+    }
     const btnResetGambits = document.getElementById("btnResetGambitsDefault");
     if (btnResetGambits) {
       btnResetGambits.addEventListener("click", () => {
@@ -54397,6 +54806,10 @@ html[data-ui-font-scale=standard] {
           e.preventDefault();
           queueManualHeroSkill("light_bolt");
           renderBattleDynamic3();
+        } else if ((e.key === "9" || e.key === "F5") && Game.activeTab === "battle") {
+          e.preventDefault();
+          if (typeof SanctuaryBuildAndCodex !== "undefined") SanctuaryBuildAndCodex.triggerFifthSlotOskillManual();
+          renderBattleDynamic3();
         } else if ((e.key === "f" || e.key === "F" || e.key === "q" || e.key === "Q") && Game.activeTab === "battle") {
           e.preventDefault();
           triggerTacticalManeuver();
@@ -54548,6 +54961,10 @@ html[data-ui-font-scale=standard] {
     const tacStrip = document.getElementById("tacticalActiveSkillStrip");
     if (tacStrip) {
       const kitNow = getActiveMasteryKit();
+      const heroStTac = getHeroAggregatedStats();
+      const mountedOskTac = heroStTac.mounted_oskill_v2 || null;
+      const availOskTac = Array.isArray(heroStTac.available_oskills_v2) ? heroStTac.available_oskills_v2 : [];
+      const blockedOskTac = !mountedOskTac ? availOskTac.find((x) => !x.eligibleToActivate) : null;
       const isMeleeTac = Boolean(kitNow.isMartial && !kitNow.isTrapRanged && !kitNow.isRangedBow);
       const skOrder = [
         ["curse_lr", "5"],
@@ -54555,18 +54972,21 @@ html[data-ui-font-scale=standard] {
         ["chain_light", "7"],
         ["light_bolt", "8"]
       ];
-      const kitSig = `${getActiveMasteryKey2()}:${kitNow.doctrine || "A"}`;
-      if (tacStrip.getAttribute("data-kit-sig") !== kitSig || !tacStrip.querySelector("[data-tactical-dash]")) {
+      const oskSig = mountedOskTac ? `osk:${mountedOskTac.oskillId}:${mountedOskTac.effectiveSkillLevel}` : blockedOskTac ? `blk:${blockedOskTac.oskillId}` : "osk:none";
+      const kitSig = `${getActiveMasteryKey2()}:${kitNow.doctrine || "A"}:${oskSig}`;
+      if (tacStrip.getAttribute("data-kit-sig") !== kitSig || !tacStrip.querySelector("[data-tactical-dash]") || !tacStrip.querySelector("[data-manual-oskill]")) {
         tacStrip.setAttribute("data-kit-sig", kitSig);
         const btnsHtml = skOrder.map(([k, hk]) => {
           const skObj = kitNow.skills?.[k];
           if (!skObj) return "";
           return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]" title="\u5FEB\u6377\u952E ${hk} / F${Number(hk) - 4}\uFF1A\u7ACB\u5373\u62A2\u65AD\u77AC\u53D1\u3010${skObj.name}\u3011(\u84DD\u8017 ${skObj.mana || 0})"><span class="pd-kb-hint">[${hk}] </span>${skObj.name}</button>`;
         }).join("");
+        const oskTitle = mountedOskTac ? `\u5FEB\u6377\u952E 9 / F5\uFF1A\u7B2C 5 \u4E3B\u52A8\u69FD\u3010${mountedOskTac.spec.name}\u3011\u5B9E\u6218 Lv.${mountedOskTac.effectiveSkillLevel}\uFF08\u6765\u6E90\uFF1A${mountedOskTac.sourceItemName}${mountedOskTac.requiresWeaponSwapCast ? ` \xB7 \u526F\u624B\u5207\u624B ${mountedOskTac.swapFramePenalty} \u5E27` : ""} \xB7 \u81EA\u52A8\u89C4\u5219\uFF1A${mountedOskTac.spec.defaultGambitRuleDesc}\uFF09` : blockedOskTac ? `\u{1F512} \u7B2C 5 \u69FD\u5207\u624B\u9632\u706B\u5899\u62E6\u622A\u3010${blockedOskTac.spec.name}\u3011\uFF1A${blockedOskTac.ineligibleReason}` : "\u7B2C 5 \u4E3B\u52A8\u69FD (oskill)\uFF1A\u7A7F\u6234\u300A\u6218\u4E89\u53EC\u5524\u300B\u300A\u8C1C\u56E2\u300B\u300A\u767E\u517D\u76DF\u7EA6\u300B\u300A\u5A1C\u5409\u79D8\u6756\u300B\u300A\u6DF7\u6C8C\u300B\u7B49\u8D4B\u4E88\u8DE8\u804C\u6280\u80FD\u7684\u88C5\u5907\u540E\u81EA\u52A8\u6FC0\u6D3B";
         tacStrip.innerHTML = `
         <div class="flex flex-wrap items-center gap-1">
           <span class="text-[10px] text-[#8f7f68] mr-0.5">\u77AC\u53D1\u6280:</span>
           ${btnsHtml}
+          <button type="button" data-manual-oskill="1" class="px-2 py-0.5 rounded border transition cursor-pointer select-none" title="${oskTitle}"></button>
         </div>
         <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition cursor-pointer select-none" title="\u5FEB\u6377\u952E F / Q\uFF1A\u53D6\u6D88\u653B\u51FB\u524D\u540E\u6447\u3001\u6323\u8131\u51B0\u7F13\u5E76\u9501\u5B9A\u9996\u9886\uFF0C\u8FD1\u6218\u83B7 +25% \u81F4\u547D\u66B4\u51FB\u7A81\u88AD\uFF0C\u8FDC\u7A0B\u83B7 +35% \u95EA\u907F\u4E0E 14% \u62A4\u76FE\u6ED1\u6B65"></button>
       `;
@@ -54581,6 +55001,37 @@ html[data-ui-font-scale=standard] {
         if (btnEl.className !== nextCls) btnEl.className = nextCls;
         const nextLbl = `[${hk}] ${skObj.name}`;
         if (btnEl.textContent !== nextLbl) btnEl.textContent = nextLbl;
+      }
+      const oskBtnEl = tacStrip.querySelector('[data-manual-oskill="1"]');
+      if (oskBtnEl) {
+        let oskLbl = "[9] \u7B2C5\u69FD:\u7A7A";
+        let oskCls = "px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#100e0c] border-dashed border-[#332a20] text-[#786d5d]";
+        if (mountedOskTac) {
+          const oid = mountedOskTac.oskillId;
+          const shortN = mountedOskTac.spec.name.split(" ")[0];
+          let stateSuffix = mountedOskTac.requiresWeaponSwapCast ? "\xB7\u52074F" : "";
+          let activeGlow = false;
+          if (oid === "oskill_battle_orders" && (c.oskillBoBuffTicks || 0) > 0) {
+            stateSuffix = `\xB7${Math.ceil(c.oskillBoBuffTicks / 25)}s`;
+            activeGlow = true;
+          } else if (oid === "oskill_inquisitor_seal" && (c.inquisitorSealTicks || 0) > 0) {
+            stateSuffix = `\xB7\u9635${Math.ceil(c.inquisitorSealTicks / 25)}s`;
+            activeGlow = true;
+          } else if (oid === "oskill_ancient_grizzly" && c.oskillGrizzlyAlive) {
+            stateSuffix = "\xB7\u{1F43B}\u9A7B\u573A";
+            activeGlow = true;
+          } else if (mountedOskTac.spec.isChargeBased) {
+            stateSuffix = `\xB7${mountedOskTac.curCharges ?? 0}\u53D1`;
+          }
+          oskLbl = `[9] \u2605${shortN} Lv.${mountedOskTac.effectiveSkillLevel}${stateSuffix}`;
+          oskCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${activeGlow ? "bg-teal-950/90 border-teal-400 text-teal-100 font-bold" : "bg-[#1b160e] hover:bg-[#282012] border-amber-500/75 text-amber-200 font-semibold"}`;
+        } else if (blockedOskTac) {
+          const shortBlk = blockedOskTac.spec.name.split(" ")[0];
+          oskLbl = `[9] \u{1F512}${shortBlk}(\u53D7\u9650)`;
+          oskCls = "px-2 py-0.5 rounded border transition cursor-pointer select-none bg-red-950/45 border-red-800/65 text-red-300/90";
+        }
+        if (oskBtnEl.textContent !== oskLbl) oskBtnEl.textContent = oskLbl;
+        if (oskBtnEl.className !== oskCls) oskBtnEl.className = oskCls;
       }
       const dashBtnEl = tacStrip.querySelector('[data-tactical-dash="1"]');
       if (dashBtnEl) {
@@ -55966,6 +56417,53 @@ html[data-ui-font-scale=standard] {
     `;
     }
   }
+  function renderFifthSlotOskillGambitHtml(heroStats, sl = null) {
+    const avail = Array.isArray(heroStats?.available_oskills_v2) ? heroStats.available_oskills_v2 : [];
+    const mounted = heroStats?.mounted_oskill_v2 || null;
+    const c = Game.combat;
+    if (avail.length === 0) {
+      return `
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="font-bold text-amber-200/90">\u2605 \u7B2C 5 \u4E3B\u52A8\u6280\u80FD\u69FD (\u88C5\u5907\u8D4B\u4E88 oskill \u8DE8\u804C\u69FD \xB7 \u5FEB\u6377\u952E [9])</span>
+        <span class="text-[10px] mono-num px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400">\u5F53\u524D\u672A\u68C0\u51FA oskill \u88C5\u5907</span>
+      </div>
+      <div class="text-[11px] text-[#9e907d]">\u7A7F\u6234\u300A\u6218\u4E89\u53EC\u5524\u300B(\u526F\u624B\u5207\u624B4\u5E27\u6218\u543C)\u3001\u300A\u8C1C\u56E2\u300B(\u76F8\u4F4D\u4F20\u9001)\u3001\u300A\u767E\u517D\u76DF\u7EA6/\u53E4\u6811\u9B42\u5323\u300B(\u53E4\u6811\u5DE8\u718A)\u3001\u300A\u5A1C\u5409\u79D8\u6756\u300B(69\u53D1\u805A\u6C14\u4F20\u9001)\u3001\u300A\u6DF7\u6C8C\u300B(\u9B54\u5F71\u65CB\u98CE) \u6216\u300A\u5854\u683C\u59654\u4EF6\u300B(\u51A5\u6CB3\u9668\u77F3) \u540E\u81EA\u52A8\u70B9\u4EAE\u5E76\u63A5\u5165 25fps Gambit \u8C03\u5EA6\u3002</div>
+    `;
+    }
+    const pillsHtml = avail.map((m) => {
+      const isSelected = mounted && mounted.oskillId === m.oskillId && mounted.sourceItemId === m.sourceItemId;
+      const softCapped = m.sameClassCappedBaseLevel < m.rawGrantedLevel;
+      const swapTag = m.slotGroup === "weapon_swap" ? m.eligibleToActivate ? `\u526F\u624B\u5207\u624B(${m.swapFramePenalty}F)` : "\u{1F512}\u526F\u624B\u9632\u706B\u5899\u62E6\u622A" : "\u4E3B\u624B\u6FC0\u6D3B\u680F";
+      const chargeTag = m.spec.isChargeBased ? ` \xB7 \u805A\u6C14 ${m.curCharges ?? 0}\u53D1` : "";
+      const cls = !m.eligibleToActivate ? "bg-red-950/40 border-red-800/70 text-red-300 opacity-85 cursor-not-allowed" : isSelected ? "bg-amber-950/90 border-amber-400 text-amber-100 font-bold shadow-sm" : "bg-[#16130f] hover:bg-[#221c14] border-[#453827] text-[#d6c4a5] cursor-pointer";
+      return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? "disabled" : ""} title="${m.eligibleToActivate ? `\u70B9\u51FB\u6302\u8F7D\u3010${m.spec.name}\u3011\u81F3\u7B2C 5 \u4E3B\u52A8\u69FD\uFF08\u6765\u6E90\uFF1A${m.sourceItemName}\uFF09` : `\u4E0D\u53EF\u6FC0\u6D3B\uFF1A${m.ineligibleReason}`}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
+      <span>${isSelected ? "\u2605\u5DF2\u6302\u8F7D " : m.eligibleToActivate ? "\u25C7\u53EF\u5207\u6362 " : "\u{1F512} "}${m.spec.name}</span>
+      <span class="text-[10px] opacity-90 ml-1">Lv.${m.effectiveSkillLevel}${softCapped ? "(\u672C\u804C+3\u9876)" : ""} \xB7 ${swapTag}${chargeTag}</span>
+    </button>`;
+    }).join("");
+    let liveStatus = "\u6240\u6709\u68C0\u51FA oskill \u5747\u5904\u4E8E\u672A\u6EE1\u8DB3\u6FC0\u6D3B\u6761\u4EF6\u72B6\u6001\uFF08\u8BE6\u89C1\u4E0A\u65B9\u62E6\u622A\u539F\u56E0\uFF09";
+    if (mounted) {
+      const activeNotes = [];
+      if (mounted.oskillId === "oskill_battle_orders" && c && (c.oskillBoBuffTicks || 0) > 0) {
+        activeNotes.push(`\u6218\u6597\u4F53\u5236\u751F\u6548\u4E2D (${Math.ceil(c.oskillBoBuffTicks / 25)}s)`);
+      }
+      if (mounted.oskillId === "oskill_ancient_grizzly" && c && c.oskillGrizzlyAlive) {
+        activeNotes.push("\u53E4\u6811\u5DE8\u718A\u9A7B\u573A\u534F\u6218\u4E2D");
+      }
+      if (mounted.oskillId === "oskill_inquisitor_seal" && c && (c.inquisitorSealTicks || 0) > 0) {
+        activeNotes.push(`\u51C0\u7F6A\u5723\u5370\u751F\u6548\u4E2D (${Math.ceil(c.inquisitorSealTicks / 25)}s)`);
+      }
+      liveStatus = `\u5F53\u524D Gambit \u81EA\u52A8\u89C4\u5219 (${mounted.sourceItemName})\uFF1A${mounted.spec.defaultGambitRuleDesc}${activeNotes.length > 0 ? ` \uFF5C \u2605 ${activeNotes.join(" \xB7 ")}` : ""}`;
+    }
+    return `
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <span class="font-bold text-amber-200">\u2605 \u7B2C 5 \u4E3B\u52A8\u6280\u80FD\u69FD (oskill \u8DE8\u804C\u88C5\u5907\u6280\u80FD \xB7 \u5FEB\u6377\u952E [9] / \u81EA\u52A8 Gambit)</span>
+      <span class="text-[10px] mono-num text-teal-300">${sl?.charBuildV2?.mountedOskillId ? "\u624B\u52A8\u6307\u5B9A\u6302\u8F7D" : "\u6309\u4F18\u5148\u7EA7\u81EA\u52A8\u62E9\u4F18\u6302\u8F7D"} \xB7 \u68C0\u51FA ${avail.length} \u9879</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}</div>
+    <div class="text-[11px] text-[#c7b79d] mono-num">${liveStatus}</div>
+  `;
+  }
   function renderGambitAndAtlasView2() {
     const showGambitInChar = Game.activeTab === "character";
     const showAtlasInAltar = Game.activeTab === "workshop" && Game.workshopTab === "atlas_embed" || Game.activeTab === "gambit";
@@ -55982,6 +56480,12 @@ html[data-ui-font-scale=standard] {
     const postureReadoutEl = document.getElementById("gambitActivePostureReadout");
     if (postureReadoutEl) {
       postureReadoutEl.textContent = `\u5F53\u524D\u6218\u672F\u59FF\u6001\uFF1A${pSpec.desc}`;
+    }
+    const fifthSlotCardEl = document.getElementById("gambitFifthSlotCard");
+    if (fifthSlotCardEl) {
+      const heroStGam = getHeroAggregatedStats();
+      const slGam = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+      fifthSlotCardEl.innerHTML = renderFifthSlotOskillGambitHtml(heroStGam, slGam);
     }
     const gMKey = getActiveMasteryKey2();
     const gDocB = getActiveDoctrineCode2() === "B";

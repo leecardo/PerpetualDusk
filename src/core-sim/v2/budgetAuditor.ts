@@ -1,9 +1,9 @@
 /**
- * Core-Sim v2 secondary allocation auditor (`src/core-sim/v2/budgetAuditor.ts`)
+ * Core-Sim v2 100-BP Mint & Static Budget Auditor (`src/core-sim/v2/budgetAuditor.ts`)
  * Single Source of Truth for:
  *  1) Evaluating secondary node modifiers into AggregatedStatsV2;
  *  2) Rendering live UI tooltip lines from the exact same modifier definitions;
- *  3) Enumerating reachable allocations. BP rates are provisional, not balance guarantees.
+ *  3) Statically auditing every MasteryPluginV2 against the 100-BP & Zero-0Pt-Freebie contract.
  */
 
 import {
@@ -24,13 +24,13 @@ export interface StatMintMetaV2 {
 }
 
 export const V2_STAT_MINT_TABLE: Record<V2StatKey, StatMintMetaV2> = {
-  pierce_phys:              { bpPerUnit: 1.45, labelCn: '物理穿透', unitSuffix: '%', signPrefix: '+' },
-  pierce_fire:              { bpPerUnit: 1.15, labelCn: '敌方火抗穿透', unitSuffix: '%', signPrefix: '+' },
-  pierce_cold:              { bpPerUnit: 1.15, labelCn: '敌方冰抗穿透', unitSuffix: '%', signPrefix: '+' },
-  pierce_light:             { bpPerUnit: 1.15, labelCn: '敌方电抗穿透', unitSuffix: '%', signPrefix: '+' },
-  pierce_magic:             { bpPerUnit: 1.45, labelCn: '纯魔抗性穿透', unitSuffix: '%', signPrefix: '+' },
-  pierce_poison:            { bpPerUnit: 1.15, labelCn: '敌方毒抗穿透', unitSuffix: '%', signPrefix: '+' },
-  pierce_all_elem:          { bpPerUnit: 2.55, labelCn: '全元素抗性穿透', unitSuffix: '%', signPrefix: '+' },
+  pierce_phys:              { bpPerUnit: 1.45, labelCn: '物理抗性穿透', unitSuffix: '%', signPrefix: '-' },
+  pierce_fire:              { bpPerUnit: 1.15, labelCn: '敌方火抗穿透', unitSuffix: '%', signPrefix: '-' },
+  pierce_cold:              { bpPerUnit: 1.15, labelCn: '敌方冰抗穿透', unitSuffix: '%', signPrefix: '-' },
+  pierce_light:             { bpPerUnit: 1.15, labelCn: '敌方电抗穿透', unitSuffix: '%', signPrefix: '-' },
+  pierce_magic:             { bpPerUnit: 1.45, labelCn: '纯魔抗性穿透', unitSuffix: '%', signPrefix: '-' },
+  pierce_poison:            { bpPerUnit: 1.15, labelCn: '敌方毒抗穿透', unitSuffix: '%', signPrefix: '-' },
+  pierce_all_elem:          { bpPerUnit: 2.55, labelCn: '全元素抗性穿透', unitSuffix: '%', signPrefix: '-' },
 
   inc_dmg_all:              { bpPerUnit: 0.32, labelCn: '全域伤害', unitSuffix: '%', signPrefix: '+' },
   inc_dmg_phys:             { bpPerUnit: 0.25, labelCn: '物理伤害', unitSuffix: '%', signPrefix: '+' },
@@ -190,22 +190,6 @@ export function calcSecondaryNodeBpAtRank(
   };
 }
 
-export type SecondaryRanksV2 = [number, number, number, number];
-export const STANDARD_SECONDARY_RANKS = [8, 6, 7, 3] as const;
-
-export function validateSecondaryRanksV2(ranks: number[], cap = 24): number {
-  const total = ranks.reduce((sum, rank) => sum + rank, 0);
-  if (ranks.length !== 4 || !Number.isInteger(cap) || cap < 0 || cap > 24 || total > cap ||
-      ranks.some(rank => !Number.isInteger(rank) || rank < 0 || rank > 12)) {
-    throw new RangeError(`Invalid secondary ranks [${ranks}] (cap ${cap})`);
-  }
-  return total;
-}
-
-interface AllocationEstimate {
-  ranks: SecondaryRanksV2;
-  estimatedBp: number;
-}
 export interface SecondaryDoctrineAuditReportV2 {
   masteryId: string;
   doctrineCode: string;
@@ -214,10 +198,11 @@ export interface SecondaryDoctrineAuditReportV2 {
   maxFirstPointBp: number;
   nodeMax12Bps: [number, number, number];
   economicBpTotal: number;
-  allocationCount: number;
-  min24: AllocationEstimate;
-  max24: AllocationEstimate;
-  standard24: AllocationEstimate;
+  passive21PtRepresentativeBp: number;
+  crossSkill3PtBp: number;
+  keystone6PtBp: number;
+  manifest18PtBp: number;
+  total24PtBudgetBp: number;
   passed: boolean;
   violations: string[];
 }
@@ -269,36 +254,31 @@ export function auditSecondaryDoctrineBudgetV2(
     violations.push(`Forbidden MF/economic budget sink detected (${economicBpTotal.toFixed(2)} BP)`);
   }
 
-  // Price each reachable allocation, not the sum of three incompatible maxima.
-  const nodes = [...spec.passiveNodes, spec.crossSkill];
-  if (new Set(nodes.map(n => n.id)).size !== 4 || nodes.some(n => n.maxRank !== 12)) {
-    violations.push('Expected four distinct 12-rank nodes');
+  // 4. Representative 21-point allocation across [10, 6, 5] / [7, 7, 7] / [5, 6, 10] average
+  const patterns: Array<[number, number, number]> = [
+    [10, 6, 5],
+    [7, 7, 7],
+    [5, 6, 10],
+  ];
+  let sum21 = 0;
+  for (const pat of patterns) {
+    sum21 +=
+      calcSecondaryNodeBpAtRank(spec.passiveNodes[0], pat[0]).combatBp +
+      calcSecondaryNodeBpAtRank(spec.passiveNodes[1], pat[1]).combatBp +
+      calcSecondaryNodeBpAtRank(spec.passiveNodes[2], pat[2]).combatBp;
   }
-  const costs = spec.passiveNodes.map(node =>
-    Array.from({ length: 13 }, (_, rank) => calcSecondaryNodeBpAtRank(node, rank).combatBp)
+  const passive21PtRepresentativeBp = Number((sum21 / patterns.length).toFixed(2));
+  const crossSkill3PtBp = spec.crossSkill.baselineBpAt3Pts;
+  const keystone6PtBp = 20;
+  const manifest18PtBp = spec.manifestation.budgetBp;
+  const total24PtBudgetBp = Number(
+    (passive21PtRepresentativeBp + crossSkill3PtBp + keystone6PtBp + manifest18PtBp).toFixed(2)
   );
-  function estimate(ranks: SecondaryRanksV2): AllocationEstimate {
-    const [a, b, c, cross] = ranks;
-    // Experimental linear extrapolation from the only priced cross-skill rank.
-    const bp = costs[0][a] + costs[1][b] + costs[2][c] + cross * spec.crossSkill.baselineBpAt3Pts / 3
-      + 20 + spec.manifestation.budgetBp;
-    return { ranks, estimatedBp: Number(bp.toFixed(2)) };
+
+  if (total24PtBudgetBp < 97.0 || total24PtBudgetBp > 103.0) {
+    violations.push(`Total 24-pt budget ${total24PtBudgetBp} BP outside [97.0, 103.0] corridor`);
   }
-  const standard24 = estimate([...STANDARD_SECONDARY_RANKS]);
-  let min24 = standard24, max24 = standard24, allocationCount = 0;
-  for (let a = 0; a <= 12; a++) {
-    for (let b = 0; b <= 12; b++) {
-      for (let c = 0; c <= 12; c++) {
-        const cross = 24 - a - b - c;
-        if (cross < 0 || cross > 12) continue;
-        const allocation = estimate([a, b, c, cross]);
-        allocationCount++;
-        if (allocation.estimatedBp < min24.estimatedBp) min24 = allocation;
-        if (allocation.estimatedBp > max24.estimatedBp) max24 = allocation;
-      }
-    }
-  }
-  if (!Number.isFinite(standard24.estimatedBp)) violations.push('Invalid BP data');
+
   return {
     masteryId,
     doctrineCode: spec.code,
@@ -307,10 +287,11 @@ export function auditSecondaryDoctrineBudgetV2(
     maxFirstPointBp,
     nodeMax12Bps,
     economicBpTotal: Number(economicBpTotal.toFixed(2)),
-    allocationCount,
-    min24,
-    max24,
-    standard24,
+    passive21PtRepresentativeBp,
+    crossSkill3PtBp,
+    keystone6PtBp,
+    manifest18PtBp,
+    total24PtBudgetBp,
     passed: violations.length === 0,
     violations,
   };

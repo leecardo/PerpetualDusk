@@ -799,11 +799,12 @@ export const Stage7Runtime: any = {
 
   applyHeroStatusModifiers(st) {
     if (this.arcaneWardTicks > 0) {
-      st.damage_reduced_pct = (st.damage_reduced_pct || 0) + 25;
-      st.lightning_resist = (st.lightning_resist || 0) + 35;
-      st.fire_resist = (st.fire_resist || 0) + 35;
-      st.cold_resist = (st.cold_resist || 0) + 35;
-      st.poison_resist = (st.poison_resist || 0) + 35;
+      const cap = st.max_resist_cap || 75;
+      st.damage_reduced_pct = Math.min(50, (st.damage_reduced_pct || 0) + 25);
+      st.lightning_resist = Math.min(cap, st.lightning_resist + 35);
+      st.fire_resist = Math.min(cap, st.fire_resist + 35);
+      st.cold_resist = Math.min(cap, st.cold_resist + 35);
+      st.poison_resist = Math.min(cap, st.poison_resist + 35);
     }
   },
 
@@ -814,15 +815,13 @@ export const Stage7Runtime: any = {
     for (const e of c.enemies) {
       if (e.hp <= 0) continue;
       // 红门魔神高频自然回血 vs 撕裂伤口（Open Wounds）断回血机制
-      const hasOpenWounds = (e.openWoundsTicks || 0) > 0;
-      if (hasOpenWounds) {
-        e.openWoundsTicks -= 1;
-        e._owActiveTick = c.tick;
-        if (e.regenPerTick > 0) {
+      if (e.regenPerTick > 0) {
+        if ((e.openWoundsTicks || 0) > 0) {
+          e.openWoundsTicks -= 1;
           e.hp = Math.max(1, e.hp - 26);
+        } else {
+          e.hp = Math.min(e.maxHp, e.hp + e.regenPerTick);
         }
-      } else if (e.regenPerTick > 0) {
-        e.hp = Math.min(e.maxHp, e.hp + e.regenPerTick);
       }
       // 传送闪烁词缀：残血 < 45% 且未受米山神圣冰冻压制时偶发回血闪烁
       if (e.affixIds && e.affixIds.includes('teleportation') && (e.hp / e.maxHp) < 0.45 && c.tick % 75 === 0) {

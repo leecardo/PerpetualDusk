@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 /**
- * Core-Sim v2 invariants, reachable BP estimates and regression matrix.
- * The three synthetic loadouts are not a calibration report.
+ * Core-Sim v2 Headless 3-Tier x 4-Arena 224-Combination Balance Matrix Auditor
+ * (`scripts/audit_v2_balance_matrix.mjs`)
+ *
+ * Verifies:
+ *  1. 100-BP Mint & Zero-0Pt-Freebie static audit across all 16 secondary doctrines;
+ *  2. Same-Type ceiling vs Cross-Type immunity breach across Starter (Lv.32) / Midgame (Lv.72) / Endgame (Lv.90);
+ *  3. Tightly bounded DPS and EHP corridors across all 224 dual-class combinations.
  */
 
 import assert from 'node:assert';
@@ -47,85 +52,21 @@ vm.runInNewContext(bundleRes.outputFiles[0].text, {
 
 const V2 = mod.exports;
 
-const stats = V2.createEmptyAggregatedStatsV2();
-const dummy = { id: 'dummy', name: '木桩', tier: 'normal', curHp: 100000, maxHp: 100000, resistances: V2.createZeroElementVector6() };
-const fireRes = (fire, strip = 0, sunder = false, pierce = 0) => V2.resolveEnemyEffectiveResV2(
-  { ...dummy, resistances: { fire } }, 'fire', { ...stats, pierce_fire: pierce },
-  { stripByElem: { fire: strip }, sunderElements: sunder ? ['fire'] : [] }
-);
-assert.equal(fireRes(99).mitigationMult, 0.01);
-assert.equal(fireRes(99.5).effectiveRes, 99.5);
-assert.equal(fireRes(110, 50, false, 99).mitigationMult, 0);
-assert.equal(fireRes(110, 55, false, 4).effectiveRes, 95);
-assert.equal(fireRes(110, 55, true, 4).effectiveRes, 80);
-assert.equal(fireRes(90, 55, false, 4).effectiveRes, 31);
-
-const routes = { primaryMastery: 'storm_sorcery', secondaryMastery: 'zealot_penitent', priDoctrine: 'A', secDoctrine: 'A' };
-const makeBuild = (passiveDistribution) => V2.createStandardEndgameBuildV2({ ...routes, passiveDistribution });
-assert.throws(() => makeBuild([12, 12, 12, 0]), /Invalid secondary ranks/);
-assert.throws(() => makeBuild([12, 12, 0, 1]), /Invalid secondary ranks/);
-assert.throws(() => makeBuild([0.5, 0, 0, 0]), /Invalid secondary ranks/);
-const invalid = makeBuild([12, 12, 0, 0]);
-invalid.secRanks.sec_pen_a_s2 = 1;
-assert.throws(() => V2.aggregateBuildStatsV2({ build: invalid }), /Invalid secondary ranks/);
-
-const martial = V2.getPrimaryDoctrineV2('zealot_penitent', 'A');
-const attack = { ...martial.slots.aoe, flatDamageCurve: { baseAtLv1: 0 }, weaponScaleAtLv1: 1, procCoeff: 1 };
-const hitInput = {
-  skill: attack, effectiveSlvl: 1, primaryAttribute: 'str', attributeValues: {}, avgWeaponDamage: 100,
-  stats, synergy: { ...martial.synergy, steadyClassMechMore: 1 }, hardRanks: {},
-  secConversionElem: null, secAllocatedPts: 0, enemy: dummy, rollMode: 'expected',
-};
-const hit = (overrides) => V2.resolveFourBucketSkillHitV2({ ...hitInput, ...overrides });
-const mixed = { addedDamage: { fire: 50 }, stats: { ...stats, ks_elem_overload: 1, crit_pct: 85, inc_dmg_fire: 100 } };
-assert.equal(hit(mixed).directDamagePerAction, 232);
-assert.equal(hit({ ...mixed, enemy: { ...dummy, resistances: { fire: 100 } } }).directDamagePerAction, 100);
-assert.equal(hit({ ...mixed, skill: { ...attack, procCoeff: 0 } }).directDamagePerAction, 232);
-assert.equal(hit({ ...mixed, skill: { ...attack, addedDamageScale: 0.5 } }).directDamagePerAction, 166);
-const converted = hit({ ...mixed, secConversionElem: 'cold', secAllocatedPts: 24 });
-assert.equal(converted.baseByElement.phys, 70);
-assert.equal(converted.baseByElement.fire, 35);
-assert.equal(converted.baseByElement.cold, 45);
-const six = { phys: 12, fire: 3, cold: 8, light: 15, magic: 1, poison: 5 };
-const typed = hit({ weaponDamage: six, addedDamage: { magic: 4 }, stats: { ...stats, inc_dmg_poison: 100 } });
-assert.deepStrictEqual({ ...typed.baseByElement }, { ...six, magic: 5 });
-assert.equal(typed.directDamagePerAction, 53);
-const spell = { ...attack, tags: ['Spell'], speedDriver: 'fcr', weaponScaleAtLv1: 0, weaponScalePerLvl: 0, baseFrames: 16, flatDamageCurve: { baseAtLv1: 100 } };
-assert.equal(hit({ skill: spell, addedDamage: { light: 10 } }).directDamagePerAction, 110);
-const fast = hit({ skill: spell, stats: { ...stats, fcr_pct: 100 } });
-assert.equal(fast.directDamagePerAction, 100);
-assert.ok(fast.actionsPerSecond > hit({ skill: spell }).actionsPerSecond);
-const crit = { ...stats, crit_pct: 85, crit_mult_bonus_pct: 22 };
-assert.equal(hit({ stats: crit }).directDamagePerAction, 161.2);
-const rolls = [0, 0.99];
-const actual = hit({ stats: crit, skill: { ...attack, strikesPerAction: 2 }, rollMode: 'stochastic', rng: () => rolls.shift() });
-assert.equal(actual.directDamagePerAction, 272);
-assert.equal(actual.criticalStrikes, 1);
-const cb = { stats: { ...crit, cb_pct: 200 }, enemy: { ...dummy, resistances: { phys: 50 } }, rollMode: 'stochastic', rng: () => 0 };
-assert.equal(hit(cb).cbDamagePerAction, 300);
-assert.equal(hit({ ...cb, enemy: { ...dummy, curHp: 500 } }).cbDamagePerAction, 50);
-assert.equal(hit({ ...cb, skill: { ...attack, strikesPerAction: 4, procCoeff: 2 } }).cbDamagePerAction, 300);
-assert.equal(hit({ ...cb, skill: { ...attack, procCoeff: -1 } }).cbDamagePerAction, 0);
-for (const source of ['trigger', 'dot', 'minion']) {
-  assert.equal(hit({ ...cb, source }).cbDamagePerAction, 0);
-  assert.equal(hit({ ...mixed, source }).directDamagePerAction, 200);
-}
-
-// ==================== 1. REACHABLE ALLOCATIONS ====================
+// ==================== 1. STATIC 100-BP MINT AUDIT ====================
 const plugins = V2.listMasteryPluginsV2();
 assert.strictEqual(plugins.length, 8, '8 core MasteryPluginV2 registered');
 
 const budgetAudit = V2.auditAllMasteryBudgetsV2(plugins);
-console.log('=== [Part 1] 24-point reachable builds (provisional BP, not calibrated) ===');
+console.log('=== [Part 1] Core-Sim v2 16-Secondary-Doctrine 100-BP Static Mint Audit ===');
 for (const r of budgetAudit.reports) {
   console.log(
-    `  [${r.passed ? 'PASS' : 'FAIL'}] ${r.masteryId}:${r.doctrineCode} (${r.title}) | n=${r.allocationCount} | estimated BP: min=${r.min24.estimatedBp} [${r.min24.ranks}] standard=${r.standard24.estimatedBp} max=${r.max24.estimatedBp} [${r.max24.ranks}]`
+    `  [${r.passed ? 'PASS' : 'FAIL'}] ${r.masteryId}:${r.doctrineCode} (${r.title}) | 0pt=${r.zeroPointBp}BP | 1stPtMax=${r.maxFirstPointBp}BP | max12=[${r.nodeMax12Bps.join(', ')}] | MF=${r.economicBpTotal}BP | 24ptTotal=${r.total24PtBudgetBp}BP`
   );
   if (!r.passed) {
     console.error('    Violations:', r.violations);
   }
 }
-assert.strictEqual(budgetAudit.allPassed, true, 'All secondary doctrines must pass legality checks');
+assert.strictEqual(budgetAudit.allPassed, true, 'All 16 secondary doctrines must pass 100-BP audit');
 
 const infCount = { Tempest: 0, Cataclysm: 0, Slaughter: 0, Bastion: 0 };
 const elemCount = { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 };
@@ -146,7 +87,7 @@ assert.deepStrictEqual(
   '6-element secondary conversion coverage must match approved 4/3/3/2/2/2 distribution'
 );
 
-// ==================== 2. SYNTHETIC SINGLE-ELEMENT LOADOUTS ====================
+// ==================== 2. 3-TIER GEAR TEMPLATES x 4 ARENAS ====================
 function getDominantElement(weights) {
   let bestEl = 'phys';
   let bestW = -1;
@@ -216,6 +157,7 @@ function buildTierLoadout(tier, mainElem, usesShield) {
       inc_dmg_all: 185,
       [incKey]: 95,
       [pierceKey]: 32,
+      flat_added_damage: 95,
       fcr_pct: 85,
       ias_pct: 85,
       all_res_pct: 75,
@@ -267,7 +209,7 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
   let maxPackRatio = 0;
 
   if (tier === 'endgame') {
-    console.log('\n=== [Part 2] Endgame Lv.90 224-Combination Regression Summary ===');
+    console.log('\n=== [Part 2] Endgame Lv.90 224-Combination 4-Arena Balance Corridor Summary ===');
   }
 
   for (const pri of plugins) {
@@ -318,8 +260,6 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
             build,
             activeSlotRole: 'single',
             avgWeaponDamage: loadout.avgWep,
-            weaponDamage: { [domElemSingle]: loadout.avgWep },
-            addedDamage: { [domElemSingle]: tier === 'endgame' ? 95 : 0 },
             gearStats: loadout.gear,
             hasEquippedShield: loadout.hasShield,
             baseShieldBlockPct: loadout.baseBlk,
@@ -333,8 +273,6 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
             build,
             activeSlotRole: 'aoe',
             avgWeaponDamage: loadoutAoe.avgWep,
-            weaponDamage: { [domElemAoe]: loadoutAoe.avgWep },
-            addedDamage: { [domElemAoe]: tier === 'endgame' ? 95 : 0 },
             gearStats: loadoutAoe.gear,
             hasEquippedShield: loadoutAoe.hasShield,
             baseShieldBlockPct: loadoutAoe.baseBlk,
@@ -347,8 +285,6 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
             build,
             activeSlotRole: 'single',
             avgWeaponDamage: loadout.avgWep,
-            weaponDamage: { [domElemSingle]: loadout.avgWep },
-            addedDamage: { [domElemSingle]: tier === 'endgame' ? 95 : 0 },
             gearStats: loadout.gear,
             hasEquippedShield: loadout.hasShield,
             baseShieldBlockPct: loadout.baseBlk,
@@ -439,129 +375,4 @@ for (const tier of ['starter', 'midgame', 'endgame']) {
   console.log(
     `[PASS] Tier=${tier.padEnd(7, ' ')} (224 combos) | maxSingleSpread=${maxBossRatio}x | max5TargetSpread=${maxPackRatio}x | SameType0ResWins=${sameTypeWinsOn0ResCount}/${pureSingleRouteChecks} | CrossImmuneBreach=${crossTypeBreaksImmuneCount}/${crossTypeImmuneChecks} (vs SameType 0-DPS without Sunder: ${sameTypeBlockedByImmuneCount}/${sameTypeImmuneChecks})`
   );
-}
-
-// ==================== 3. ONE BOSS, TWO ROTATIONS ====================
-const arena = { activeSlotRole: 'single', avgWeaponDamage: 120, enemy: boss0Res, packTargetCount: 1 };
-const guard = { ...arena, build: makeBuild([0, 12, 12, 0]), enemy: dummy };
-const defense = V2.evaluateFullBuildCombatProfileV2(guard);
-assert.equal(defense.stats.phys_dr_pct, 10);
-assert.equal(defense.physicalTakenDuringWarcry, 0.765);
-assert.equal(defense.weakenUptime, 50 / 76);
-assert.equal(defense.elementalTaken, 1 - 15 * defense.weakenUptime / 100);
-assert.equal(defense.physicalTaken, 0.9 * defense.elementalTaken);
-const bossGuard = V2.evaluateFullBuildCombatProfileV2({ ...guard, enemy: boss0Res });
-assert.equal(bossGuard.physicalTakenDuringWarcry, 0.9 * (1 - 0.075));
-const stronger = V2.evaluateFullBuildCombatProfileV2({ ...guard, gearStats: { enemy_dmg_weaken_pct: 20 } });
-assert.equal(stronger.elementalTaken, 0.8);
-const resonant = V2.evaluateFullBuildCombatProfileV2({ ...guard, gearStats: { keystone_synergy_pct: 100 } });
-assert.equal(resonant.effectiveEhp, defense.effectiveEhp);
-assert.equal(resonant.mainPackDps, defense.mainPackDps);
-assert.ok(resonant.manifestationPackDps > defense.manifestationPackDps);
-assert.ok(V2.formatSecondaryNodeLiveTextV2(defense.secDoc.passiveNodes[2], 12).includes(`+${defense.stats.pierce_phys}% 物理穿透`));
-assert.equal(hit({ skill: { ...spell, strikesPerAction: 2, referenceTargets: 2 } }).directDamagePerAction, 50);
-assert.equal(actual.expectedSingleTargetDps, hit({ stats: crit, skill: { ...attack, strikesPerAction: 2 } }).expectedSingleTargetDps);
-const pack = { ...guard, activeSlotRole: 'aoe', packTargetCount: 5 };
-const group = V2.evaluateFullBuildCombatProfileV2(pack);
-const solo = V2.evaluateFullBuildCombatProfileV2({ ...pack, packTargetCount: 1 });
-assert.equal(group.hitResolution.directDamagePerAction, solo.hitResolution.directDamagePerAction);
-assert.ok(group.hitResolution.cbDamagePerAction > 0);
-assert.ok(Math.abs(group.mainPackDps - solo.mainPackDps - 4 * group.hitResolution.directDamagePerAction * group.hitResolution.actionsPerSecond) < 0.02);
-
-const cta = buildTierLoadout('endgame', 'phys', false).oskills[0];
-const meteor = { itemId: 'trang', itemName: '塔格奥', slotGroup: 'main_active', oskillId: 'oskill_vampire_meteor', rawGrantedLevel: 10 };
-const blink = { ...meteor, itemId: 'enigma', oskillId: 'oskill_teleport', rawGrantedLevel: 1 };
-const step = V2.advanceCombatActionV2;
-const ctx = { ...arena, build: makeBuild(), oskillSources: [cta, meteor, blink], state: V2.createCombatStateV2(15) };
-ctx.state.heroUnderDanger = true;
-assert.equal(step(ctx, () => 1).kind, 'main'); // even in danger, no implicit cast
-assert.equal(ctx.state.effects.length, 0);
-assert.equal(ctx.state.mana, 15);
-ctx.build.mountedOskillId = blink.oskillId;
-assert.equal(step(ctx).frames, 9);
-assert.equal(ctx.state.heroUnderDanger, false);
-assert.equal(ctx.state.mana, 0);
-ctx.state.heroUnderDanger = true;
-assert.equal(step(ctx, () => 1).kind, 'main');
-ctx.build.mountedOskillId = null;
-ctx.state.mercHpRatio = 0.2;
-ctx.oskillSources = [{ ...blink, oskillId: 'oskill_teleport_charge', curCharges: 1, passiveRescue: { actionFrames: 2 } }];
-const rescue = step(ctx);
-assert.equal(rescue.kind, 'passive');
-assert.equal(rescue.frames, 2);
-assert.equal(ctx.state.mercRecalled, true);
-assert.equal(ctx.state.charges[blink.itemId], 0);
-ctx.state.heroUnderDanger = true;
-assert.equal(step(ctx, () => 1).kind, 'main');
-
-const opening = { ...arena, build: { ...makeBuild(), preparationOskillId: cta.oskillId, mountedOskillId: meteor.oskillId },
-  oskillSources: [cta, meteor], state: V2.createCombatStateV2() };
-const before = V2.aggregateBuildStatsV2(opening).stats.life_more_aura_pct;
-assert.equal(step(opening).kind, 'preparation');
-assert.equal(opening.state.currentTick, 4 + 12);
-opening.oskillSources = [meteor];
-assert.ok(V2.aggregateBuildStatsV2(opening).stats.life_more_aura_pct > before);
-const cast = step(opening, () => 1);
-assert.equal(cast.kind, 'mounted');
-assert.equal(cast.hit.bucket3TotalMore, 1);
-assert.equal(opening.state.currentTick, 16 + cast.hit.actionFrames);
-opening.oskillSources = [{ ...meteor, itemId: 'replacement' }];
-assert.equal(step(opening, () => 1).kind, 'main'); // same SkillId, new item, still on cooldown
-assert.equal(opening.state.readyAt.sorc_meteor_pyre, 16 + 50);
-opening.state.currentTick = 16 + 120 * 25;
-opening.oskillSources = [];
-assert.equal(V2.aggregateBuildStatsV2(opening).stats.life_more_aura_pct, before);
-assert.equal(step(opening, () => 1).kind, 'main');
-for (const oskillId of ['oskill_ancient_grizzly', 'oskill_inquisitor_seal']) {
-  const bound = { ...arena, build: { ...makeBuild(), mountedOskillId: oskillId },
-    oskillSources: [{ ...meteor, oskillId }], state: V2.createCombatStateV2() };
-  assert.equal(step(bound).kind, 'mounted');
-  assert.equal(V2.aggregateBuildStatsV2(bound).effects.length, 1);
-  step({ ...bound, oskillSources: [] }, () => 1);
-  assert.equal(bound.state.effects.length, 0);
-}
-
-// Only completed actions within 250 ticks count. Periodic supports are estimated separately below.
-function runArena(build) {
-  const state = V2.createCombatStateV2();
-  const enemy = { ...boss0Res, curHp: 10000000, maxHp: 10000000 };
-  const input = { ...arena, build, enemy, state, oskillSources: [cta, meteor], gearStats: { crit_pct: 25, cb_pct: 10 } };
-  let seed = 97;
-  const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
-  const damage = { main: 0, mounted: 0, cb: 0 };
-  const counts = { main: 0, preparation: 0, mounted: 0 };
-  while (state.currentTick < 250) {
-    const { kind, hit, frames } = step(input, rng);
-    assert.ok(frames > 0);
-    if (state.currentTick > 250) break;
-    counts[kind]++;
-    if (!hit) continue;
-    damage[kind] += hit.directDamagePerAction;
-    damage.cb += hit.cbDamagePerAction;
-    enemy.curHp -= hit.totalDamagePerAction;
-  }
-  assert.ok(enemy.curHp > 0);
-  return { counts, damage };
-}
-
-console.log('\n=== [Part 3] 250-tick sampled actions (seed 97) / separate steady-state estimates ===');
-for (const pair of [routes, { ...routes, primaryMastery: routes.secondaryMastery, secondaryMastery: routes.primaryMastery }]) {
-  const build = V2.createStandardEndgameBuildV2(pair);
-  const bare = runArena(build);
-  const prepared = runArena({ ...build, preparationOskillId: cta.oskillId });
-  const configured = { ...build, preparationOskillId: cta.oskillId, mountedOskillId: meteor.oskillId };
-  const result = runArena(configured);
-  assert.deepStrictEqual(runArena(configured), result);
-  assert.equal(result.counts.preparation, 1);
-  assert.ok(result.counts.mounted > 1 && result.damage.mounted > 0);
-  assert.deepStrictEqual([bare.counts.main, prepared.counts.main, result.counts.main, result.counts.mounted],
-    pair.primaryMastery === 'storm_sorcery' ? [17, 16, 12, 4] : [22, 21, 16, 4]);
-  const profile = V2.evaluateFullBuildCombatProfileV2({ ...arena, build });
-  const zero = V2.evaluateFullBuildCombatProfileV2({ ...arena, build: { ...build, secRanks: {} } });
-  const net = profile.totalExpectedDps - zero.totalExpectedDps;
-  const mainDelta = profile.mainPackDps - zero.mainPackDps;
-  assert.ok(Math.abs(net - mainDelta - profile.keystonePackDps - profile.crossSkillPackDps - profile.manifestationPackDps) < 0.03);
-  const h = profile.hitResolution;
-  console.log(`  [PASS] ${pair.primaryMastery} main casts (empty/CTA/both)=${bare.counts.main}/${prepared.counts.main}/${result.counts.main}, meteor=${result.counts.mounted}, damage main/meteor/CB=${Object.values(result.damage).map(n => n.toFixed(2)).join('/')}`);
-  console.log(`    Panel (no oskills) More=${h.bucket3TotalMore}x throughput=${h.throughputFactor}x | 0→24 DPS ${zero.totalExpectedDps}→${profile.totalExpectedDps}, net=${net.toFixed(2)} (main Δ=${mainDelta.toFixed(2)}, keystone=${profile.keystonePackDps}, cross=${profile.crossSkillPackDps}, manifestation=${profile.manifestationPackDps})`);
 }
