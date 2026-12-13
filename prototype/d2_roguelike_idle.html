@@ -1759,6 +1759,7 @@ html[data-ui-font-scale=standard] {
     MERC_ARCHETYPES: () => MERC_ARCHETYPES,
     MONSTER_ECOLOGY_DATA: () => MONSTER_ECOLOGY_DATA,
     MonsterEcologyRuntime: () => MonsterEcologyRuntime,
+    ORIGINAL_RUNEWORD_IDS: () => ORIGINAL_RUNEWORD_IDS,
     PELT_OR_HELM_SUBTYPES: () => PELT_OR_HELM_SUBTYPES,
     PRI_DOCTRINE_SYNERGY: () => PRI_DOCTRINE_SYNERGY,
     PRI_ROUTE_ELEMENTS: () => PRI_ROUTE_ELEMENTS,
@@ -1771,6 +1772,7 @@ html[data-ui-font-scale=standard] {
     ROUTE_DAMAGE_GUIDE: () => ROUTE_DAMAGE_GUIDE,
     RUNES: () => RUNES,
     RUNEWORDS: () => RUNEWORDS,
+    RUNEWORD_SUBTYPE_LABELS: () => RUNEWORD_SUBTYPE_LABELS,
     RUNE_MAP: () => RUNE_MAP,
     SECONDARY_DOCTRINES: () => SECONDARY_DOCTRINES,
     SECONDARY_SUPPORT_SKILLS: () => SECONDARY_SUPPORT_SKILLS,
@@ -1799,6 +1801,7 @@ html[data-ui-font-scale=standard] {
     analyzeDuplicateRelics: () => analyzeDuplicateRelics,
     applyGambitPresetMode: () => applyGambitPresetMode,
     applyHeroEtherealWear: () => applyHeroEtherealWear,
+    applyRandomRunewordToHost: () => applyRandomRunewordToHost,
     autoEquipBestGearFromBag: () => autoEquipBestGearFromBag,
     autoEquipHigherIlvlFromBag: () => autoEquipHigherIlvlFromBag,
     bindRenderStageToPorts: () => bindRenderStageToPorts,
@@ -1825,7 +1828,9 @@ html[data-ui-font-scale=standard] {
     calcMercJabFrames: () => calcMercJabFrames,
     calcMonsterHitChance: () => calcMonsterHitChance,
     calcRequiredDexForTargetBlock: () => calcRequiredDexForTargetBlock,
+    calcRuneEquipLevelByOrder: () => calcRuneEquipLevelByOrder,
     calcRuneReqLevelForHost: () => calcRuneReqLevelForHost,
+    calcRunewordEquipLevelInfo: () => calcRunewordEquipLevelInfo,
     calcSecondaryCrossSkillProfile: () => calcSecondaryCrossSkillProfile3,
     calcSkillMitigatedDamage: () => calcSkillMitigatedDamage,
     calcSorcCastFrames: () => calcSorcCastFrames,
@@ -1867,8 +1872,10 @@ html[data-ui-font-scale=standard] {
     findEquippedTeleportChargeItem: () => findEquippedTeleportChargeItem,
     findItemAnywhere: () => findItemAnywhere,
     formatAllowedClassesLabel: () => formatAllowedClassesLabel,
+    formatRunewordAllowedBasesLabel: () => formatRunewordAllowedBasesLabel,
     formatSecondaryPassiveLiveLine: () => formatSecondaryPassiveLiveLine,
     formatStatLine: () => formatStatLine,
+    formatStatRangeLine: () => formatStatRangeLine,
     getActiveDamageProfile: () => getActiveDamageProfile2,
     getActiveDifficultySpec: () => getActiveDifficultySpec,
     getActiveDoctrineCode: () => getActiveDoctrineCode2,
@@ -1917,9 +1924,11 @@ html[data-ui-font-scale=standard] {
     isItemRangedBowOrXbow: () => isItemRangedBowOrXbow,
     isItemTwoHandedNoOffhand: () => isItemTwoHandedNoOffhand,
     isOffhandDualWieldEligible: () => isOffhandDualWieldEligible,
+    isOriginalRuneword: () => isOriginalRuneword,
     isRealBlockShieldEquipped: () => isRealBlockShieldEquipped2,
     isT0DropItem: () => isT0DropItem,
     matchesRunewordBase: () => matchesRunewordBase,
+    mintRandomRunewordItem: () => mintRandomRunewordItem,
     nowMonotonicMs: () => nowMonotonicMs,
     onMonsterKilled: () => onMonsterKilled,
     pickHeroSkillFromGambit: () => pickHeroSkillFromGambit,
@@ -1937,6 +1946,7 @@ html[data-ui-font-scale=standard] {
     renderGambitAndAtlasView: () => renderGambitAndAtlasView,
     renderHud: () => renderHud,
     renderInventoryView: () => renderInventoryView,
+    resolveRunewordModifierRange: () => resolveRunewordModifierRange,
     resolveSocketedJewelLabel: () => resolveSocketedJewelLabel,
     returnReplacedGearToSafeContainer: () => returnReplacedGearToSafeContainer,
     reviveMercenaryWithGold: () => reviveMercenaryWithGold,
@@ -4617,7 +4627,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_ancients_pledge",
       name: "\u53E4\u4EE3\u4EBA\u7684\u5951\u7EA6 (Ancient's Pledge \xB7 \u4E09\u5B54\u6297\u6027\u76FE)",
-      desc: "3\u5B54\u76FE\u724C\uFF1A8# Ral + 9# Ort + 7# Tal (+43~48%\u5168\u6297/+50%\u9632\u5FA1/+15%\u683C\u6321)",
+      desc: "3\u5B54\u76FE\u724C\uFF1A8# Ral + 9# Ort + 7# Tal (+43~48%\u5168\u6297/+45~55%\u9632\u5FA1/+15%\u683C\u6321)",
       allowedSubTypes: [
         "shield"
       ],
@@ -4634,8 +4644,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "enhanced_defense_pct",
-          50,
-          50
+          45,
+          55
         ],
         [
           "shield_block_bonus_pct",
@@ -4644,8 +4654,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "mana_regen_pct",
-          12,
-          12
+          10,
+          15
         ]
       ]
     },
@@ -4843,7 +4853,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_crescent_moon",
       name: "\u65B0\u6708 (Crescent Moon)",
-      desc: "3\u5B54\u5251/\u957F\u67C4\uFF1A13# Shael + 22# Um + 3# Tir (-35%\u654C\u7535\u6297\u795E\u5668)",
+      desc: "3\u5B54\u5251/\u957F\u67C4\uFF1A13# Shael + 22# Um + 3# Tir (-28~35%\u654C\u7535\u6297/+180~220%ED/+20%\u653B\u901F)",
       allowedSubTypes: [
         "sword",
         "polearm"
@@ -4856,7 +4866,7 @@ html[data-ui-font-scale=standard] {
       mods: [
         [
           "enemy_light_res_pierce",
-          35,
+          28,
           35
         ],
         [
@@ -4874,7 +4884,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_hoto",
       name: "\u6A61\u6811\u4E4B\u5FC3 (Heart of the Oak)",
-      desc: "4\u5B54\u8FDE\u67B7(\u5251\u7C7B\u4E0D\u53EF\uFF01)\uFF1A18# Ko + 26# Vex + 21# Pul + 10# Thul",
+      desc: "4\u5B54\u8FDE\u67B7(\u5251\u7C7B\u4E0D\u53EF\uFF01)\uFF1A18# Ko + 26# Vex + 21# Pul + 10# Thul (+3\u5168\u6280/+40%FCR/+30~40%\u5168\u6297/+60~85\u6CD5\u529B)",
       allowedSubTypes: [
         "mace"
       ],
@@ -4902,8 +4912,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "max_mana",
-          75,
-          75
+          60,
+          85
         ]
       ]
     },
@@ -5040,7 +5050,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_exile",
       name: "\u6D41\u4EA1 (Exile)",
-      desc: "4\u5B54\u5723\u76FE\uFF1A26# Vex + 27# Ohm + 24# Ist + 14# Dol (\u53CD\u6297\u7075\u6C14+\u5077\u53D6\u751F\u547D)",
+      desc: "4\u5B54\u5723\u76FE/\u76FE\u724C\uFF1A26# Vex + 27# Ohm + 24# Ist + 14# Dol (+2\u5168\u6280/+220~260%\u9632\u5FA1/+12~16%\u5438\u8840/+5%\u6297\u6027\u4E0A\u9650)",
       allowedSubTypes: [
         "shield"
       ],
@@ -5068,8 +5078,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "life_leech_pct",
-          15,
-          15
+          12,
+          16
         ]
       ]
     },
@@ -5152,7 +5162,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_pack_pact",
       name: "\u767E\u517D\u76DF\u7EA6 (Pact of the Pack \xB7 \u539F\u521B\u53EC\u5524\u5723\u5178)",
-      desc: "3\u5B54\u526F\u624B\u9B42\u5323/\u6CD5\u6756\uFF1A21# Pul + 22# Um + 24# Ist (+2\u5168\u6280/+95%\u53EC\u5524\u7EDF\u5FA1)",
+      desc: "3\u5B54\u526F\u624B\u56FE\u817E/\u76FE\u724C\uFF1A13# Shael + 22# Um + 24# Ist (+2\u5168\u6280/+85~110%\u517D\u7FA4\u7EDF\u5FA1/+24~32%\u5168\u6297/+35~50%MF)",
       allowedSubTypes: [
         "totem",
         "orb"
@@ -5171,24 +5181,24 @@ html[data-ui-font-scale=standard] {
         [
           "summon_pack_power_pct",
           85,
-          105
+          110
         ],
         [
           "all_resistances",
-          30,
-          30
+          24,
+          32
         ],
         [
           "magic_find",
-          45,
-          45
+          35,
+          50
         ]
       ]
     },
     {
       id: "rw_perpetual_dusk",
       name: "\u66AE\u5149\u88C1\u51B3 (Perpetual Dusk \xB7 \u7F16\u5E74\u53F2\u539F\u521B\u795E\u5175)",
-      desc: "4\u5B54\u5251/\u5F13/\u957F\u67C4/\u80F8\u7532\uFF1A26# Vex + 28# Lo + 23# Mal + 12# Sol (+32%\u53CC\u4E13\u7CBE\u8C10\u632F)",
+      desc: "4\u5B54\u5200\u5251/\u957F\u67C4/\u5F13\u5F29\uFF1A21# Pul + 23# Mal + 28# Lo + 11# Amn (+2\u5168\u6280/+270~315%ED/+28~36%\u53CC\u804C\u57FA\u77F3\u8C10\u632F/+20~26%\u81F4\u547D)",
       allowedSubTypes: [
         "sword",
         "bow",
@@ -5210,17 +5220,17 @@ html[data-ui-font-scale=standard] {
         [
           "enhanced_damage_pct",
           270,
-          310
+          315
         ],
         [
           "keystone_synergy_pct",
           28,
-          35
+          36
         ],
         [
           "crit_deadly_pct",
-          24,
-          24
+          20,
+          26
         ],
         [
           "open_wounds_chance_pct",
@@ -5282,7 +5292,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_plague",
       name: "\u761F\u75AB (Plague \xB7 \u51C0\u5316\u964D\u6297\u79D8\u5203)",
-      desc: "3\u5B54\u523A\u5BA2\u722A/\u5251/\u6CD5\u6756\uFF1A32# Cham + 13# Shael + 22# Um (\u51C0\u5316\u7075\u6C14+\u53D7\u51FB\u89E6\u53D1\u964D\u4F4E\u62B5\u6297-23%\u654C\u6297)",
+      desc: "3\u5B54\u5200\u5251/\u62F3\u722A/\u5315\u9996\uFF1A32# Cham + 13# Shael + 22# Um (+1~2\u5168\u6280/-20~25%\u654C\u6297/+20~28%\u6495\u88C2/\u51C0\u5316\u964D\u6297\u7075\u6C14)",
       allowedBaseIds: [
         "wrist_blade",
         "greater_talons",
@@ -5311,13 +5321,13 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "enemy_light_res_pierce",
-          23,
-          23
+          20,
+          25
         ],
         [
           "open_wounds_chance_pct",
-          25,
-          25
+          20,
+          28
         ],
         [
           "cleansing_lr_proc",
@@ -5329,7 +5339,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_astral_overclock",
       name: "\u661F\u754C\u8D85\u9891 (Astral Overclock \xB7 \u79D8\u672F\u661F\u76D8\u539F\u521B\u7B26\u8BED)",
-      desc: "3\u5B54\u661F\u76D8\u4EEA/\u9B42\u5323/\u76FE\u724C/\u6CD5\u6756\uFF1A18# Ko + 22# Um + 24# Ist (+2\u5168\u6280/+30%FCR/+32%\u5965\u672F\u8D85\u9891)",
+      desc: "3\u5B54\u6CD5\u7403/\u5934\u73AF/\u526F\u624B\u661F\u76D8\uFF1A18# Ko + 22# Um + 24# Ist (+2\u5168\u6280/+25~34%FCR/+28~36%\u5965\u672F\u8D85\u9891/+20~28%\u5168\u6297/+30~45%MF)",
       allowedSubTypes: [
         "totem",
         "shield",
@@ -5348,8 +5358,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "faster_cast_rate",
-          30,
-          30
+          25,
+          34
         ],
         [
           "arcane_overclock_pct",
@@ -5358,20 +5368,20 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "all_resistances",
-          25,
-          25
+          20,
+          28
         ],
         [
           "magic_find",
-          35,
-          35
+          30,
+          45
         ]
       ]
     },
     {
       id: "rw_blood_oath",
       name: "\u8840\u8A93\u72C2\u6B4C (Blood Oath \xB7 \u82E6\u4FEE/\u53D8\u5F62\u539F\u521B\u7B26\u8BED)",
-      desc: "4\u5B54\u94FE\u5203/\u5251/\u6218\u9524\uFF1A13# Shael + 23# Mal + 28# Lo + 11# Amn (+300%ED/+40%IAS/+42%\u6CB8\u8840\u72C2\u6012)",
+      desc: "4\u5B54\u8FD1\u6218\u6B66\u5668/\u62F3\u722A\uFF1A13# Shael + 11# Amn + 23# Mal + 28# Lo (+34~42%IAS/+270~315%ED/+35~45%\u6CB8\u8840\u72C2\u6012/+8~12%\u5438\u8840)",
       allowedSubTypes: [
         "sword",
         "mace"
@@ -5384,14 +5394,14 @@ html[data-ui-font-scale=standard] {
       ],
       mods: [
         [
-          "enhanced_damage_pct",
-          270,
-          310
+          "increased_attack_speed",
+          34,
+          42
         ],
         [
-          "increased_attack_speed",
-          40,
-          40
+          "enhanced_damage_pct",
+          270,
+          315
         ],
         [
           "blood_fury_mult_pct",
@@ -5410,15 +5420,15 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "life_leech_pct",
-          10,
-          10
+          8,
+          12
         ]
       ]
     },
     {
       id: "rw_artificer",
       name: "\u6784\u88C5\u795E\u673A (Artificer \xB7 \u6784\u88C5/\u54E8\u536B/\u517D\u7FA4\u539F\u521B\u7B26\u8BED)",
-      desc: "3\u5B54\u6784\u88C5\u9B42\u7089/\u80F8\u7532\uFF1A21# Pul + 22# Um + 27# Ohm (+2\u5168\u6280/+65%\u6784\u88C5\u7EDF\u5FA1/+35%\u6B66\u5B66\u6784\u88C5\u5171\u9E23)",
+      desc: "3\u5B54\u80F8\u7532/\u76FE\u724C/\u56FE\u817E\uFF1A21# Pul + 22# Um + 27# Ohm (+2\u5168\u6280/+55~72%\u6784\u88C5\u517D\u7FA4/+30~38%\u54E8\u536B\u5171\u9E23/+20~28%\u5168\u6297/+11~15%\u7269\u514D)",
       allowedSubTypes: [
         "totem",
         "body_armor"
@@ -5437,7 +5447,7 @@ html[data-ui-font-scale=standard] {
         [
           "summon_pack_power_pct",
           55,
-          70
+          72
         ],
         [
           "martial_sentry_sync_pct",
@@ -5446,20 +5456,20 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "all_resistances",
-          25,
-          25
+          20,
+          28
         ],
         [
           "damage_reduced_pct",
-          14,
-          14
+          11,
+          15
         ]
       ]
     },
     {
       id: "rw_duality",
       name: "\u53CC\u751F\u7834\u754C (Duality \xB7 65/35\u53CC\u4E13\u7CBE\u539F\u521B\u7B26\u8BED)",
-      desc: "3\u5B54\u5934\u76D4/\u5934\u73AF/\u517D\u7075\u51A0\uFF1A13# Shael + 21# Pul + 26# Vex (+2\u5168\u6280/+35%\u57FA\u77F3\u8C10\u632F/+30%\u526F\u7CFB\u8DE8\u754C\u6025\u901F)",
+      desc: "3\u5B54\u5934\u73AF/\u80F8\u7532/\u526F\u624B\uFF1A18# Ko + 21# Pul + 26# Vex (+2\u5168\u6280/+30~38%\u53CC\u804C\u57FA\u77F3\u8C10\u632F/+28~36%\u8DE8\u754C\u51B7\u5374/+18~24%\u5168\u6297)",
       allowedSubTypes: [
         "helm",
         "circlet"
@@ -5493,12 +5503,12 @@ html[data-ui-font-scale=standard] {
         [
           "cross_skill_cdr_pct",
           28,
-          35
+          36
         ],
         [
           "all_resistances",
-          20,
-          20
+          18,
+          24
         ]
       ]
     },
@@ -5846,7 +5856,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_metamorphosis",
       name: "\u53D8\u5F62 (Metamorphosis \xB7 \u72FC\u718A\u517D\u738B\u795E\u51A0)",
-      desc: "3\u5B54\u517D\u7075\u5934/\u5934\u76D4\uFF1A18# Ko + 32# Cham + 18# Ko (+2\u5168\u6280/+25%IAS/+25%\u538B\u788E/+38%\u6CB8\u8840/\u65E0\u6CD5\u51B0\u51BB)",
+      desc: "3\u5B54\u517D\u7075\u5934/\u5934\u76D4\uFF1A18# Ko + 32# Cham + 18# Ko (+2\u5168\u6280/+25%IAS/+20~26%\u538B\u788E/+32~40%\u6CB8\u8840/+8~12%\u7269\u514D/\u65E0\u6CD5\u51B0\u51BB)",
       allowedSubTypes: [
         "helm"
       ],
@@ -5868,8 +5878,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "crushing_blow_pct",
-          25,
-          25
+          20,
+          26
         ],
         [
           "blood_fury_mult_pct",
@@ -5878,8 +5888,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "damage_reduced_pct",
-          10,
-          10
+          8,
+          12
         ],
         [
           "cannot_be_frozen",
@@ -5891,7 +5901,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_thunder_pact",
       name: "\u96F7\u9706\u5723\u7EA6 (Thunder Pact \xB7 \u88C2\u53D8\u7535\u6807/\u795E\u5F13\u7B26\u8BED)",
-      desc: "3\u5B54\u96F7\u9706\u6807\u67AA/\u5F13\u5F29\uFF1A13# Shael + 22# Um + 28# Lo (+2\u5168\u6280/+40%IAS/-24%\u654C\u6297/\u51FB\u4E2D30%\u8FDE\u9501\u95EA\u7535)",
+      desc: "3\u5B54\u96F7\u9706\u6807\u67AA/\u5F13\u5F29\uFF1A13# Shael + 22# Um + 28# Lo (+2\u5168\u6280/+34~42%IAS/-18~25%\u654C\u6297/+25~34%\u7A7F\u523A/\u51FB\u4E2D24~32%\u8FDE\u9501\u95EA\u7535)",
       allowedSubTypes: [
         "bow"
       ],
@@ -5908,30 +5918,30 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "increased_attack_speed",
-          40,
-          40
+          34,
+          42
         ],
         [
           "enemy_light_res_pierce",
-          20,
+          18,
           25
         ],
         [
           "pierce_arrow_pct",
-          30,
-          30
+          25,
+          34
         ],
         [
           "proc_chain_lightning_on_hit",
-          30,
-          30
+          24,
+          32
         ]
       ]
     },
     {
       id: "rw_obsession",
       name: "\u6267\u5FF5 (Obsession \xB7 \u51A5\u601D\u6CD5\u76FE\u4E0D\u706D\u79D8\u6756)",
-      desc: "3\u5B54\u6B21\u5143\u6CD5\u7403/\u9B42\u5323\uFF1A33# Zod + 24# Ist + 26# Vex (+3\u5168\u6280/+45%FCR/24%\u5FC3\u7075\u6607\u534E\u6CD5\u76FE/\u53D7\u51FB\u8870\u8001)",
+      desc: "3\u5B54\u6B21\u5143\u6CD5\u7403/\u9B42\u5323\uFF1A33# Zod + 24# Ist + 26# Vex (+3\u5168\u6280/+40~48%FCR/+32~42%\u5168\u6297/20~26%\u5FC3\u7075\u6CD5\u76FE/\u53D7\u51FB\u8870\u8001)",
       allowedSubTypes: [
         "orb",
         "totem"
@@ -5949,18 +5959,18 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "faster_cast_rate",
-          45,
-          45
+          40,
+          48
         ],
         [
           "all_resistances",
-          35,
+          32,
           42
         ],
         [
           "ks_mind_over_matter",
-          24,
-          24
+          20,
+          26
         ],
         [
           "proc_decrepify_when_struck",
@@ -6060,7 +6070,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_lionheart",
       name: "\u72EE\u5FC3 (Lionheart \xB7 \u5669\u68A6\u4E09\u7EF4\u795E\u7532)",
-      desc: "3\u5B54\u80F8\u7532\uFF1A15# Hel + 17# Lum + 19# Fal (+25\u529B\u91CF/+15\u654F\u6377/+20\u4F53\u529B/+30%\u5168\u6297/+80%\u589E\u5F3A\u4F24\u5BB3)",
+      desc: "3\u5B54\u80F8\u7532\uFF1A15# Hel + 17# Lum + 19# Fal (+75~90%ED/+25\u529B\u91CF/+15\u654F\u6377/+20\u4F53\u529B/+24~32%\u5168\u6297/+45~60\u751F\u547D)",
       allowedSubTypes: [
         "body_armor",
         "merc_armor"
@@ -6074,7 +6084,7 @@ html[data-ui-font-scale=standard] {
         [
           "enhanced_damage_pct",
           75,
-          85
+          90
         ],
         [
           "strength",
@@ -6093,13 +6103,13 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "all_resistances",
-          30,
-          30
+          24,
+          32
         ],
         [
           "max_life",
-          50,
-          50
+          45,
+          60
         ]
       ]
     },
@@ -6137,7 +6147,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_kingslayer",
       name: "\u5F11\u541B\u8005 (Kingslayer \xB7 \u7EA2\u95E8\u538B\u788E\u6495\u88C2\u4E13\u6B66)",
-      desc: "4\u5B54\u5200\u5251/\u9524\u6756\uFF1A23# Mal + 22# Um + 25# Gul + 19# Fal (+30%\u653B\u901F/+250%ED/+33%\u538B\u788ECB/+50%\u6495\u88C2OW)",
+      desc: "4\u5B54\u5200\u5251/\u9524\u6756\uFF1A23# Mal + 22# Um + 25# Gul + 19# Fal (+30%\u653B\u901F/+230~270%ED/+33%\u538B\u788ECB/+40~52%\u6495\u88C2OW)",
       allowedSubTypes: [
         "sword",
         "mace",
@@ -6167,8 +6177,8 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "open_wounds_chance_pct",
-          50,
-          50
+          40,
+          52
         ],
         [
           "strength",
@@ -6180,7 +6190,7 @@ html[data-ui-font-scale=standard] {
     {
       id: "rw_primal_tempest",
       name: "\u539F\u521D\u96F7\u6012 (Primal Tempest \xB7 \u53CC\u624B\u539F\u521D\u6253\u51FB\u795E\u5175)",
-      desc: "4\u5B54\u53CC\u624B\u91CD\u6B66/\u9524\u6756/\u5200\u5251\uFF1A13# Shael + 22# Um + 28# Lo + 9# Ort (\u53CC\u624B\u653B\u51FB100%\u5F15\u7206\u539F\u521D\u96F7\u9706\u94FE / +35%\u653B\u901F / -20%\u654C\u7535\u6297 / +25%CB)",
+      desc: "4\u5B54\u53CC\u624B\u91CD\u6B66/\u9524\u6756/\u5200\u5251\uFF1A13# Shael + 22# Um + 28# Lo + 9# Ort (\u53CC\u624B100%\u5F15\u7206\u539F\u521D\u96F7\u9706\u94FE/+30~38%\u653B\u901F/+280~335%ED/-16~22%\u654C\u7535\u6297/+145~190\u751F\u547D)",
       allowedSubTypes: [
         "mace",
         "sword",
@@ -6200,18 +6210,18 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "increased_attack_speed",
-          35,
-          35
+          30,
+          38
         ],
         [
           "enhanced_damage_pct",
           280,
-          330
+          335
         ],
         [
           "enemy_light_res_pierce",
-          20,
-          20
+          16,
+          22
         ],
         [
           "crushing_blow_pct",
@@ -6220,15 +6230,15 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "max_life",
-          180,
-          180
+          145,
+          190
         ]
       ]
     },
     {
       id: "rw_inquisitor_seal",
       name: "\u51C0\u7F6A\u5723\u5370 (Purifier's Seal \xB7 \u53CC\u5F29\u5BA1\u5224\u5C01\u5370\u7B26\u8BED)",
-      desc: "3\u5B54\u624B\u5F29/\u5F13\u5F29\uFF1A13# Shael + 21# Pul + 11# Amn (\u811A\u4E0B\u5C55\u5F00\u5BA1\u5224\u5B98\u5C01\u5370\u51CF\u4F24\u9635 / 32% WPS\u7206\u88C2\u706B\u96F7\u5F39 / +28%\u653B\u901F / +20%\u5168\u6297)",
+      desc: "3\u5B54\u624B\u5F29/\u5F13\u5F29\uFF1A13# Shael + 21# Pul + 11# Amn (\u811A\u4E0B\u5BA1\u5224\u5B98\u5C01\u5370\u51CF\u4F24\u9635/26~34% WPS\u7206\u88C2\u706B\u96F7\u5F39/+24~30%\u653B\u901F/+210~255%ED/+16~24%\u5168\u6297)",
       allowedSubTypes: [
         "bow"
       ],
@@ -6245,18 +6255,18 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "wps_explosive_rounds_pct",
-          32,
-          32
+          26,
+          34
         ],
         [
           "increased_attack_speed",
-          28,
-          28
+          24,
+          30
         ],
         [
           "enhanced_damage_pct",
           210,
-          250
+          255
         ],
         [
           "life_leech_pct",
@@ -6265,15 +6275,15 @@ html[data-ui-font-scale=standard] {
         ],
         [
           "all_resistances",
-          20,
-          20
+          16,
+          24
         ]
       ]
     },
     {
       id: "rw_retaliation_bastion",
       name: "\u8346\u68D8\u58C1\u5792 (Bastion of Thorns \xB7 \u53CD\u4F24\u8F6C\u653BRATA\u7B26\u8BED)",
-      desc: "3\u5B54\u76FE\u724C/\u80F8\u7532\uFF1A12# Sol + 22# Um + 18# Ko (\u260524%\u8346\u68D8\u62A4\u7532\u8F6C\u4E3B\u653BRATA / \u53D7\u51FB\u683C\u632150%\u795E\u5723\u65B0\u661F / +210%\u9632\u5FA1 / +12%\u7269\u514D / +28%\u5168\u6297)",
+      desc: "3\u5B54\u76FE\u724C/\u80F8\u7532\uFF1A12# Sol + 22# Um + 18# Ko (\u260520~26%\u8346\u68D8\u62A4\u7532\u8F6C\u4E3B\u653BRATA/\u53D7\u51FB50%\u795E\u5723\u65B0\u661F/+190~235%\u9632\u5FA1/+10~14%\u7269\u514D/+22~30%\u5168\u6297)",
       allowedSubTypes: [
         "shield",
         "body_armor"
@@ -6286,8 +6296,8 @@ html[data-ui-font-scale=standard] {
       mods: [
         [
           "rata_thorns_pct",
-          24,
-          24
+          20,
+          26
         ],
         [
           "proc_holy_nova_when_struck",
@@ -6297,17 +6307,17 @@ html[data-ui-font-scale=standard] {
         [
           "enhanced_defense_pct",
           190,
-          230
+          235
         ],
         [
           "damage_reduced_pct",
-          12,
-          12
+          10,
+          14
         ],
         [
           "all_resistances",
-          28,
-          28
+          22,
+          30
         ],
         [
           "dexterity",
@@ -18276,6 +18286,108 @@ html[data-ui-font-scale=standard] {
       locked: Boolean(isPerfect || tpl.tier === "keystone")
     };
   }
+  var ORIGINAL_RUNEWORD_IDS = /* @__PURE__ */ new Set([
+    "rw_astral_quiver",
+    "rw_pack_pact",
+    "rw_perpetual_dusk",
+    "rw_astral_overclock",
+    "rw_blood_oath",
+    "rw_artificer",
+    "rw_duality",
+    "rw_thunder_pact",
+    "rw_primal_tempest",
+    "rw_inquisitor_seal",
+    "rw_retaliation_bastion"
+  ]);
+  function isOriginalRuneword(rwOrId) {
+    const id = typeof rwOrId === "string" ? rwOrId : rwOrId?.id;
+    return Boolean(id && ORIGINAL_RUNEWORD_IDS.has(id));
+  }
+  var RUNEWORD_SUBTYPE_LABELS = {
+    body_armor: "\u80F8\u7532",
+    merc_armor: "\u968F\u4ECE\u91CD\u7532",
+    shield: "\u76FE\u724C",
+    helm: "\u5934\u76D4",
+    circlet: "\u5934\u73AF/\u6743\u51A0",
+    merc_helm: "\u968F\u4ECE\u5934\u76D4",
+    polearm: "\u957F\u67C4\u6218\u621F",
+    spear: "\u957F\u77DB/\u6807\u67AA",
+    sword: "\u5200\u5251",
+    mace: "\u9489\u9524/\u8FDE\u67B7",
+    orb: "\u6CD5\u7403/\u9B54\u6756",
+    staff: "\u53CC\u624B\u6CD5\u6756",
+    bow: "\u5F13\u5F29",
+    claw: "\u523A\u5BA2\u62F3\u722A",
+    quiver: "\u526F\u624B\u7BAD\u888B",
+    totem: "\u9B42\u5323/\u56FE\u817E"
+  };
+  function formatRunewordAllowedBasesLabel(rw) {
+    if (!rw) return "\u5BF9\u5E94\u5B54\u6570\u975E\u9B54\u6CD5\u5E95\u6750";
+    const subs = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
+    const labels = subs.map((st) => RUNEWORD_SUBTYPE_LABELS[st] || st);
+    return labels.length > 0 ? labels.join(" / ") : "\u5BF9\u5E94\u5B54\u6570\u975E\u9B54\u6CD5\u5E95\u6750";
+  }
+  function calcRuneEquipLevelByOrder(order) {
+    const ord = Math.max(1, Math.floor(Number(order) || 1));
+    if (ord <= 7) return 15 + Math.max(0, ord - 5);
+    if (ord <= 15) return 15 + ord;
+    return Math.min(69, 30 + ord);
+  }
+  function calcRunewordEquipLevelInfo(rwOrId) {
+    const rw = typeof rwOrId === "string" ? RUNEWORDS.find((r) => r.id === rwOrId) : rwOrId;
+    const seq = Array.isArray(rw?.seq) ? rw.seq : [];
+    let reqLvl = 1;
+    let maxRuneOrder = 1;
+    let maxRuneId = "";
+    let maxRuneName = "";
+    let hasHelAttrDiscount = false;
+    for (const rid of seq) {
+      if (rid === "rune_15_hel") hasHelAttrDiscount = true;
+      const rObj = RUNE_MAP[rid];
+      if (!rObj) continue;
+      const rl = calcRuneEquipLevelByOrder(rObj.order);
+      if (rObj.order >= maxRuneOrder) {
+        maxRuneOrder = rObj.order;
+        maxRuneId = rid;
+        maxRuneName = rObj.name || rid;
+      }
+      if (rl > reqLvl) reqLvl = rl;
+    }
+    const variableModCount = Array.isArray(rw?.mods) ? rw.mods.filter((m) => Array.isArray(m) && Number(m[1]) < Number(m[2])).length : 0;
+    return {
+      reqLvl,
+      maxRuneOrder,
+      maxRuneId,
+      maxRuneName,
+      hasHelAttrDiscount,
+      starterBaseLv1Eligible: maxRuneOrder <= 13,
+      variableModCount
+    };
+  }
+  function formatStatRangeLine(stat, mnRaw, mxRaw, itemArg) {
+    const lo = Math.min(Number(mnRaw ?? 0), Number(mxRaw ?? mnRaw ?? 0));
+    const hi = Math.max(Number(mnRaw ?? 0), Number(mxRaw ?? mnRaw ?? 0));
+    if (lo === hi) return formatStatLine(stat, lo, itemArg);
+    const loStr = formatStatLine(stat, lo, itemArg);
+    const hiStr = formatStatLine(stat, hi, itemArg);
+    let p = 0;
+    while (p < loStr.length && p < hiStr.length && loStr[p] === hiStr[p]) p++;
+    while (p > 0 && /[0-9.]/.test(loStr[p - 1])) p--;
+    let sLo = loStr.length;
+    let sHi = hiStr.length;
+    while (sLo > p && sHi > p && loStr[sLo - 1] === hiStr[sHi - 1]) {
+      sLo--;
+      sHi--;
+    }
+    while (sLo < loStr.length && /[0-9.]/.test(loStr[sLo])) sLo++;
+    while (sHi < hiStr.length && /[0-9.]/.test(hiStr[sHi])) sHi++;
+    const segLo = loStr.slice(p, sLo);
+    const segHi = hiStr.slice(p, sHi);
+    if (segLo && segHi && /^[0-9.]+$/.test(segLo) && /^[0-9.]+$/.test(segHi)) {
+      return `${loStr.slice(0, p)}${segLo}~${segHi}${loStr.slice(sLo)}`;
+    }
+    return `${hiStr} [${lo}~${hi}]`;
+  }
   function matchesRunewordBase(rw, base) {
     if (!rw || !base) return false;
     if (Array.isArray(rw.allowedBaseIds) && rw.allowedBaseIds.length > 0) {
@@ -26640,11 +26752,7 @@ html[data-ui-font-scale=standard] {
       if (!this.realms[scRealm]) this.realms[scRealm] = this.buildFreshRealm("softcore");
       if (!this.slots.some((s) => s.primaryMastery === "holy_crusader")) {
         const palShield = createItemFromUnique("uniq_hoz", true, 2);
-        const palSword = createSocketedBase("crystal_sword", 4, "normal", false);
-        palSword.activeRunewordId = "rw_spirit";
-        palSword.socketedRunes = ["rune_07_tal", "rune_10_thul", "rune_09_ort", "rune_11_amn"];
-        palSword.displayName = "\u7CBE\u795E (Spirit) [\u6C34\u6676\u5251 \xB7 +35%FCR]";
-        palSword.modifiers = [{ stat: "all_skills", value: 2, source: "runeword" }, { stat: "faster_cast_rate", value: 35, source: "runeword" }, { stat: "faster_hit_recovery", value: 55, source: "runeword" }, { stat: "max_mana", value: 108, source: "runeword" }];
+        const palSword = mintRandomRunewordItem("crystal_sword", 4, "rw_spirit", { ilvl: 45 });
         const palArmor = createItemFromUnique("uniq_vipermagi", true, 1);
         this.registerLedgerItem(palSword, scRealm, "char:slot_sc_pal4:equipped:weapon");
         this.registerLedgerItem(palShield, scRealm, "char:slot_sc_pal4:equipped:shield");
@@ -26751,15 +26859,7 @@ html[data-ui-font-scale=standard] {
         const wfBow = createItemFromUnique("uniq_windforce", true, 2);
         wfBow.locked = true;
         const razorBelt = createItemFromUnique("uniq_razortail", true, 1);
-        const zonArmor = createSocketedBase("archon_plate", 4, "superior", false);
-        zonArmor.displayName = "\u521A\u6BC5 (Fortitude) [\u6267\u653F\u5B98\u94E0\u7532]";
-        zonArmor.activeRunewordId = "rw_fortitude";
-        zonArmor.modifiers.push(
-          { stat: "enhanced_damage_pct", value: 300, source: "runeword" },
-          { stat: "all_resistances", value: 30, source: "runeword" },
-          { stat: "max_life", value: 130, source: "runeword" }
-        );
-        finalizeItemDefenseAndDamage(zonArmor);
+        const zonArmor = mintRandomRunewordItem("archon_plate", 4, "rw_fortitude", { quality: "superior", ilvl: 85 });
         const gmbBase = createSocketedBase("grand_matron_bow", 4, "superior", false);
         const riftQuiv = createItemFromUnique("uniq_rift_quiver", true, 2);
         this.registerLedgerItem(wfBow, scRealm, "char:slot_sc_zon6:equipped:weapon");
@@ -26793,14 +26893,7 @@ html[data-ui-font-scale=standard] {
       if (!this.slots.some((s) => s.primaryMastery === "primal_druid")) {
         const jalalHelm = createItemFromUnique("uniq_jalal", true, 2);
         jalalHelm.locked = true;
-        const druHoto = createSocketedBase("flail", 4, "normal", false);
-        druHoto.displayName = "\u6A61\u6811\u4E4B\u5FC3 (HOTO) [\u8FDE\u67B7]";
-        druHoto.activeRunewordId = "rw_hoto";
-        druHoto.modifiers.push(
-          { stat: "all_skills", value: 3, source: "runeword" },
-          { stat: "faster_cast_rate", value: 40, source: "runeword" },
-          { stat: "all_resistances", value: 38, source: "runeword" }
-        );
+        const druHoto = mintRandomRunewordItem("flail", 4, "rw_hoto", { ilvl: 85 });
         const druTotem = createItemFromUnique("uniq_worldtree_reliquary", true, 2);
         this.registerLedgerItem(jalalHelm, scRealm, "char:slot_sc_dru7:equipped:helm");
         this.registerLedgerItem(druHoto, scRealm, "char:slot_sc_dru7:equipped:weapon");
@@ -26869,27 +26962,8 @@ html[data-ui-font-scale=standard] {
         added = true;
       }
       if (!Object.values(this.itemsLedger).some((it) => (it.ownerScope || "").endsWith(":alt_weapon"))) {
-        const ctaSword = createSocketedBase("phase_blade", 5, "superior", false);
-        ctaSword.displayName = "\u6218\u4E89\u53EC\u5524 (Call to Arms) [\u526F\u624B\u6218\u543C\u5251]";
-        ctaSword.activeRunewordId = "rw_cta";
-        ctaSword.socketedRunes = ["rune_11_amn", "rune_08_ral", "rune_23_mal", "rune_24_ist", "rune_27_ohm"];
-        ctaSword.modifiers = [
-          { stat: "all_skills", value: 1, source: "runeword" },
-          { stat: "increased_attack_speed", value: 40, source: "runeword" },
-          { stat: "enhanced_damage_pct", value: 285, source: "runeword" },
-          { stat: "battle_orders_oskill", value: 6, source: "runeword" }
-        ];
-        finalizeItemDefenseAndDamage(ctaSword);
-        const ctaSpirit = createSocketedBase("monarch", 4, "normal", false);
-        ctaSpirit.displayName = "\u7CBE\u795E (Spirit) [\u526F\u624B\u6218\u543C\u7EDF\u76FE]";
-        ctaSpirit.activeRunewordId = "rw_spirit";
-        ctaSpirit.socketedRunes = ["rune_07_tal", "rune_10_thul", "rune_09_ort", "rune_11_amn"];
-        ctaSpirit.modifiers = [
-          { stat: "all_skills", value: 2, source: "runeword" },
-          { stat: "faster_cast_rate", value: 35, source: "runeword" },
-          { stat: "faster_hit_recovery", value: 55, source: "runeword" },
-          { stat: "max_mana", value: 106, source: "runeword" }
-        ];
+        const ctaSword = mintRandomRunewordItem("phase_blade", 5, "rw_cta", { quality: "superior", ilvl: 85, customSuffix: "\u526F\u624B\u6218\u543C\u5251" });
+        const ctaSpirit = mintRandomRunewordItem("monarch", 4, "rw_spirit", { ilvl: 85, customSuffix: "\u526F\u624B\u6218\u543C\u7EDF\u76FE" });
         this.registerLedgerItem(ctaSword, scRealm, "char:slot_sc_1:equipped:alt_weapon");
         this.registerLedgerItem(ctaSpirit, scRealm, "char:slot_sc_1:equipped:alt_shield");
         added = true;
@@ -28051,59 +28125,10 @@ html[data-ui-font-scale=standard] {
           }
           return createRareItem(fallbackBaseId, 85, true, 4);
         };
-        const mkSpiritSword = () => {
-          const sw = createSocketedBase("crystal_sword", 4, "normal", false);
-          sw.activeRunewordId = "rw_spirit";
-          sw.socketedRunes = ["rune_07_tal", "rune_10_thul", "rune_09_ort", "rune_11_amn"];
-          sw.displayName = "\u7CBE\u795E (Spirit) [\u6C34\u6676\u5251]";
-          sw.modifiers = [
-            { stat: "all_skills", value: 2, source: "runeword" },
-            { stat: "faster_cast_rate", value: 35, source: "runeword" },
-            { stat: "faster_hit_recovery", value: 55, source: "runeword" },
-            { stat: "max_mana", value: 108, source: "runeword" }
-          ];
-          return finalizeItemDefenseAndDamage(sw);
-        };
-        const mkSpiritMonarch = () => {
-          const sh = createSocketedBase("monarch", 4, "normal", false);
-          sh.reqStrOverride = 60;
-          sh.activeRunewordId = "rw_spirit";
-          sh.socketedRunes = ["rune_07_tal", "rune_10_thul", "rune_09_ort", "rune_11_amn"];
-          sh.displayName = "\u7CBE\u795E (Spirit) [\u7EDF\u6CBB\u8005\u5927\u76FE]";
-          sh.modifiers = [
-            { stat: "all_skills", value: 2, source: "runeword" },
-            { stat: "faster_cast_rate", value: 28, source: "runeword" },
-            { stat: "faster_hit_recovery", value: 55, source: "runeword" },
-            { stat: "all_resistances", value: 35, source: "runeword" }
-          ];
-          return finalizeItemDefenseAndDamage(sh);
-        };
-        const mkHotoFlail = () => {
-          const fl = createSocketedBase("flail", 4, "normal", false);
-          fl.activeRunewordId = "rw_hoto";
-          fl.socketedRunes = ["rune_18_ko", "rune_26_vex", "rune_21_pul", "rune_10_thul"];
-          fl.displayName = "\u6A61\u6811\u4E4B\u5FC3 (HOTO) [\u8FDE\u67B7]";
-          fl.modifiers = [
-            { stat: "all_skills", value: 3, source: "runeword" },
-            { stat: "faster_cast_rate", value: 40, source: "runeword" },
-            { stat: "all_resistances", value: 38, source: "runeword" }
-          ];
-          return finalizeItemDefenseAndDamage(fl);
-        };
-        const mkGriefPhaseBlade = () => {
-          const pb = createSocketedBase("phase_blade", 5, "superior", false);
-          pb.reqDexOverride = 60;
-          pb.activeRunewordId = "rw_grief";
-          pb.socketedRunes = ["rune_05_eth", "rune_03_tir", "rune_28_lo", "rune_23_mal", "rune_08_ral"];
-          pb.displayName = "\u6094\u6068 (Grief) [\u5E7B\u5316\u4E4B\u5203]";
-          pb.modifiers = [
-            { stat: "increased_attack_speed", value: 38, source: "runeword" },
-            { stat: "enhanced_damage_pct", value: 340, source: "runeword" },
-            { stat: "crushing_blow_pct", value: 25, source: "runeword" },
-            { stat: "crit_deadly_pct", value: 20, source: "runeword" }
-          ];
-          return finalizeItemDefenseAndDamage(pb);
-        };
+        const mkSpiritSword = () => mintRandomRunewordItem("crystal_sword", 4, "rw_spirit", { ilvl: 45 });
+        const mkSpiritMonarch = () => mintRandomRunewordItem("monarch", 4, "rw_spirit", { ilvl: 85, reqStrOverride: 60 });
+        const mkHotoFlail = () => mintRandomRunewordItem("flail", 4, "rw_hoto", { ilvl: 85 });
+        const mkGriefPhaseBlade = () => mintRandomRunewordItem("phase_blade", 5, "rw_grief", { quality: "superior", ilvl: 85, reqDexOverride: 60 });
         const isMartial = pri === "zealot_penitent" || pri === "shadow_assassin" || pri === "valkyrie_ranger";
         let eqWep = null, eqShield = null, eqHelm = null, eqArmor = null, eqGloves = null, eqBoots = null, eqBelt = null;
         if (pri === "valkyrie_ranger") {
@@ -30189,7 +30214,7 @@ html[data-ui-font-scale=standard] {
       for (const rid of item.socketedRunes) {
         const rObj = RUNE_MAP[rid];
         if (rObj) {
-          const rl = rObj.order <= 7 ? 15 + Math.max(0, rObj.order - 5) : rObj.order <= 15 ? 15 + rObj.order : Math.min(69, 30 + rObj.order);
+          const rl = calcRuneEquipLevelByOrder(rObj.order);
           if (rl > runeReqLvl) runeReqLvl = rl;
         }
       }
@@ -32314,8 +32339,71 @@ html[data-ui-font-scale=standard] {
   }
   function calcRuneReqLevelForHost(host, rune) {
     if (!rune || rune.order === 15) return 1;
-    if (host && (host.ilvl || 1) <= 5 && rune.order <= 12) return 1;
-    return rune.order <= 7 ? 15 + Math.max(0, rune.order - 5) : rune.order <= 15 ? 15 + rune.order : Math.min(69, 30 + rune.order);
+    if (host && (host.ilvl || 1) <= 5 && rune.order <= 13) return 1;
+    return calcRuneEquipLevelByOrder(rune.order);
+  }
+  function applyRandomRunewordToHost(host, matchedRw) {
+    if (!host || !matchedRw) return { rollPct: 0, isPerfRw: false };
+    const base = BASES[host.baseId] || { name: host.baseId };
+    host.activeRunewordId = matchedRw.id;
+    host.locked = true;
+    const grailFloor = typeof getGrailBonuses === "function" ? getGrailBonuses().rwRollFloorRatio || 0 : 0;
+    let varCnt = 0;
+    let varRatioSum = 0;
+    let allVarsMaxed = true;
+    for (const [st, mn, mx] of matchedRw.mods) {
+      const span = Math.max(0, mx - mn);
+      const effMin = span > 0 ? Math.min(mx - 1, mn + Math.floor(span * Math.min(0.25, grailFloor))) : mn;
+      const rolledVal = span > 0 ? randInt(effMin, mx) : mn;
+      const modEntry = { stat: st, value: rolledVal, source: "runeword" };
+      if (span > 0) {
+        modEntry.rollRange = [mn, mx];
+        varCnt += 1;
+        varRatioSum += (rolledVal - mn) / span;
+        if (rolledVal < mx) allVarsMaxed = false;
+      }
+      host.modifiers.push(modEntry);
+    }
+    const rollPct = varCnt > 0 ? Math.round(varRatioSum / varCnt * 100) : 0;
+    const isPerfRw = varCnt > 0 && allVarsMaxed;
+    host.rwRollQualityPct = rollPct;
+    host.isPerfectRoll = isPerfRw;
+    host.displayName = `${matchedRw.name} [${base.name}]${isPerfRw ? " [\u2605\u6EE1\u53D8]" : ""}`;
+    finalizeItemDefenseAndDamage(host);
+    return { rollPct, isPerfRw };
+  }
+  function mintRandomRunewordItem(baseId, sockets, rwId, opts = {}) {
+    const rw = RUNEWORDS.find((r) => r.id === rwId);
+    const host = createSocketedBase(baseId, sockets, opts.quality || "normal", Boolean(opts.ethereal), opts.ilvl || 85);
+    if (typeof opts.reqStrOverride === "number") host.reqStrOverride = opts.reqStrOverride;
+    if (typeof opts.reqDexOverride === "number") host.reqDexOverride = opts.reqDexOverride;
+    if (!rw) return finalizeItemDefenseAndDamage(host);
+    const base = BASES[baseId] || { slot: "weapon", name: baseId };
+    const slotType = base.slot === "shield" ? "shield" : base.baseDamage ? "weapon" : "armor";
+    host.socketedRunes = [...rw.seq];
+    for (const rid of rw.seq) {
+      const rune = RUNE_MAP[rid];
+      if (rune && rune.eff && rune.eff[slotType]) {
+        const [rStat, rVal] = rune.eff[slotType];
+        host.modifiers.push({ stat: rStat, value: rVal, source: "socketable" });
+      }
+    }
+    applyRandomRunewordToHost(host, rw);
+    if (opts.customSuffix) {
+      host.displayName = `${rw.name} [${opts.customSuffix}]${host.isPerfectRoll ? " [\u2605\u6EE1\u53D8]" : ""}`;
+    }
+    return host;
+  }
+  function resolveRunewordModifierRange(item, mod) {
+    if (!item || !item.activeRunewordId || !mod) return null;
+    if (Array.isArray(mod.rollRange) && mod.rollRange.length === 2 && mod.rollRange[0] < mod.rollRange[1]) {
+      return [Number(mod.rollRange[0]), Number(mod.rollRange[1])];
+    }
+    if (mod.source !== "runeword") return null;
+    const rw = RUNEWORDS.find((r) => r.id === item.activeRunewordId);
+    if (!rw || !Array.isArray(rw.mods)) return null;
+    const tuple = rw.mods.find((t) => Array.isArray(t) && t[0] === mod.stat && Number(t[1]) < Number(t[2]));
+    return tuple ? [Number(tuple[1]), Number(tuple[2])] : null;
   }
   function socketRuneIntoItem2(host, runeId, silent = false) {
     if (host.corrupted) {
@@ -32336,7 +32424,7 @@ html[data-ui-font-scale=standard] {
     if (!rune) return false;
     if (typeof findItemAnywhere === "function") {
       const locInfo = findItemAnywhere(host.uid);
-      if (locInfo && locInfo.loc === "equipped" && !((host.ilvl || 1) <= 5 && rune.order <= 12)) {
+      if (locInfo && locInfo.loc === "equipped" && !((host.ilvl || 1) <= 5 && rune.order <= 13)) {
         const rReqLvl = calcRuneReqLevelForHost(host, rune);
         const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
         const heroLvl = sl ? sl.level || 85 : 85;
@@ -32360,29 +32448,7 @@ html[data-ui-font-scale=standard] {
           (rw) => rw.seq.length === host.sockets && matchesRunewordBase(rw, base) && rw.seq.every((rid, idx) => rid === host.socketedRunes[idx])
         );
         if (matchedRw) {
-          host.activeRunewordId = matchedRw.id;
-          host.locked = true;
-          const grailFloor = typeof getGrailBonuses === "function" ? getGrailBonuses().rwRollFloorRatio || 0 : 0;
-          let varCnt = 0;
-          let varRatioSum = 0;
-          let allVarsMaxed = true;
-          for (const [st, mn, mx] of matchedRw.mods) {
-            const span = Math.max(0, mx - mn);
-            const effMin = span > 0 ? Math.min(mx - 1, mn + Math.floor(span * Math.min(0.25, grailFloor))) : mn;
-            const rolledVal = span > 0 ? randInt(effMin, mx) : mn;
-            if (span > 0) {
-              varCnt += 1;
-              varRatioSum += (rolledVal - mn) / span;
-              if (rolledVal < mx) allVarsMaxed = false;
-            }
-            host.modifiers.push({ stat: st, value: rolledVal, source: "runeword" });
-          }
-          const rollPct = varCnt > 0 ? Math.round(varRatioSum / varCnt * 100) : 0;
-          const isPerfRw = varCnt > 0 && allVarsMaxed;
-          host.rwRollQualityPct = rollPct;
-          host.isPerfectRoll = isPerfRw;
-          host.displayName = `${matchedRw.name} [${base.name}]${isPerfRw ? " [\u2605\u6EE1\u53D8]" : ""}`;
-          finalizeItemDefenseAndDamage(host);
+          const { rollPct, isPerfRw } = applyRandomRunewordToHost(host, matchedRw);
           Game.grail.runewords.add(matchedRw.id);
           SoundFx.forgeAwakenChord();
           if (!silent) {
@@ -32803,17 +32869,7 @@ html[data-ui-font-scale=standard] {
     socketRuneIntoItem2(spiritShield, "rune_09_ort", true);
     socketRuneIntoItem2(spiritShield, "rune_11_amn", true);
     Game.equipped.shield = spiritShield;
-    const infinityPolearm = createSocketedBase("giant_thresher", 4, "superior", true);
-    infinityPolearm.activeRunewordId = "rw_infinity";
-    infinityPolearm.socketedRunes = ["rune_30_ber", "rune_23_mal", "rune_30_ber", "rune_24_ist"];
-    infinityPolearm.displayName = "\u65E0\u9650 (Infinity) [\u65E0\u5F62\u5DE8\u957F\u65A7]";
-    infinityPolearm.modifiers.push(
-      { stat: "conviction_aura_lvl", value: 12, source: "runeword" },
-      { stat: "enhanced_damage_pct", value: 305, source: "runeword" },
-      { stat: "enemy_light_res_pierce", value: 51, source: "runeword" },
-      { stat: "crushing_blow_pct", value: 40, source: "runeword" }
-    );
-    finalizeItemDefenseAndDamage(infinityPolearm);
+    const infinityPolearm = mintRandomRunewordItem("giant_thresher", 4, "rw_infinity", { quality: "superior", ethereal: true, ilvl: 88, customSuffix: "\u65E0\u5F62\u5DE8\u957F\u65A7" });
     Game.equipped.merc_weapon = infinityPolearm;
     const unidShako = createItemFromUnique("uniq_shako", false, 2);
     const enigmaBase = createSocketedBase("archon_plate", 3, "superior", false);
@@ -32837,22 +32893,7 @@ html[data-ui-font-scale=standard] {
       corrupted: false,
       modifiers: [{ stat: "all_skills", value: 2, source: "unique_set" }, { stat: "increased_attack_speed", value: 20, source: "unique_set" }, { stat: "life_leech_pct", value: 10, source: "unique_set" }, { stat: "fire_resist", value: -30, source: "unique_set" }]
     });
-    const treacheryArmor = finalizeItemDefenseAndDamage({
-      uid: uid("marm"),
-      baseId: "merc_archon",
-      displayName: "\u80CC\u4FE1 (Treachery) [\u65E0\u5F62\u7C73\u5C71\u7532\xB715\u7EA7\u5F71\u6563]",
-      quality: "superior",
-      activeRunewordId: "rw_treachery",
-      ilvl: 88,
-      alvl: 88,
-      identified: true,
-      ethereal: true,
-      sockets: 3,
-      socketedRunes: ["rune_10_thul", "rune_15_hel", "rune_08_ral"],
-      affixIds: [],
-      corrupted: false,
-      modifiers: [{ stat: "increased_attack_speed", value: 45, source: "runeword" }, { stat: "all_resistances", value: 60, source: "runeword" }, { stat: "damage_reduced_pct", value: 15, source: "runeword" }, { stat: "shadow_ambush", value: 1, source: "runeword" }]
-    });
+    const treacheryArmor = mintRandomRunewordItem("merc_archon", 3, "rw_treachery", { quality: "superior", ethereal: true, ilvl: 88, customSuffix: "\u65E0\u5F62\u7C73\u5C71\u7532" });
     Game.equipped.merc_helm = andyHelm;
     Game.equipped.merc_armor = treacheryArmor;
     const unsocEthThresher = createSocketedBase("giant_thresher", 0, "normal", true);
@@ -43074,11 +43115,11 @@ html[data-ui-font-scale=standard] {
     const v2 = Number(tuple.length >= 3 ? tuple[2] : tuple[1]);
     const lo = Math.min(v1, v2);
     const hi = Math.max(v1, v2);
-    const line = formatStatLine(stat, hi, mockItem);
     if (lo === hi) {
-      return `<div class="q-magic">${escapeHtml2(line)}</div>`;
+      return `<div class="q-magic">${escapeHtml2(formatStatLine(stat, lo, mockItem))}</div>`;
     }
-    return `<div class="q-magic">${escapeHtml2(line)} <span class="text-amber-300/90 text-[10px]">[\u53D8\u91CF ${lo}~${hi}]</span></div>`;
+    const rangeLine = formatStatRangeLine(stat, lo, hi, mockItem);
+    return `<div class="q-magic">${escapeHtml2(rangeLine)} <span class="text-amber-300/90 text-[10px]">[\u968F\u673A\u53D8\u91CF]</span></div>`;
   }
   function formatRuneEffPairs(rawEff) {
     if (!rawEff || !Array.isArray(rawEff) || rawEff.length === 0) return "\u65E0\u5C5E\u6027";
@@ -43250,8 +43291,10 @@ html[data-ui-font-scale=standard] {
       const sampleBase = Object.values(BASES).find((b) => b && allowedSubTypes.includes(b.subType) && (b.maxSoc || 0) >= seq.length) || Object.values(BASES).find((b) => b && allowedSubTypes.includes(b.subType));
       const iconUri = typeof RealStageBridge !== "undefined" ? RealStageBridge.getRelicIconUri(sampleBase ? { baseId: sampleBase.id } : null, sampleBase?.slot || "weapon") : "";
       const allowedText = allowedSubTypes.map((st) => SUBTYPE_LABELS[st] || st).join(" / ") || "\u5BF9\u5E94\u5B54\u6570\u975E\u9B54\u6CD5\u5E95\u6750";
-      const maxRuneOrder = seq.reduce((mx, rid) => Math.max(mx, RUNE_MAP[rid]?.order || 1), 1);
-      const estReqLvl = Math.min(85, Math.max(13, 9 + maxRuneOrder * 2));
+      const rwLvlInfo = calcRunewordEquipLevelInfo(rw);
+      const isOrigRw = isOriginalRuneword(rw);
+      const slHeroLvl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot()?.level || 1 : 85;
+      const lvlOkNow = slHeroLvl >= rwLvlInfo.reqLvl;
       const runeChips = seq.map((rid) => {
         const rObj = RUNE_MAP[rid];
         const have = Game.drawer && Game.drawer.runes && Game.drawer.runes[rid] || 0;
@@ -43263,9 +43306,9 @@ html[data-ui-font-scale=standard] {
       <div class="flex items-center gap-2.5 text-left border-b border-stone-800 pb-2">
         ${renderIconBadge(iconUri, "border-orange-500/80 shadow-[0_0_12px_rgba(249,115,22,0.25)]")}
         <div class="min-w-0 flex-1">
-          <div class="gothic-title text-sm font-bold q-crafted">${escapeHtml2(rw.name)}</div>
-          <div class="text-[10px] text-amber-200/90">${seq.length} \u5B54\u8D6B\u62C9\u8FEA\u59C6\u7B26\u6587\u4E4B\u8BED \xB7 \u9700 Lv.${estReqLvl}</div>
-          <div class="text-[10px] ${collected ? "text-emerald-300" : "text-stone-500"}">${collected ? "\u2605 \u5723\u676F\u56FE\u9274\u5DF2\u5524\u9192" : "\u{1F512} \u5723\u676F\u56FE\u9274\u5F85\u5524\u9192"}</div>
+          <div class="gothic-title text-sm font-bold q-crafted">${escapeHtml2(rw.name)} <span class="text-[10px] font-sans px-1 py-0.2 border ${isOrigRw ? "border-cyan-500/70 bg-cyan-950/70 text-cyan-200" : "border-amber-600/60 bg-amber-950/70 text-amber-200"}">${isOrigRw ? "\u2605\u5E87\u62A4\u6240\u539F\u521B" : "\u7ECF\u5178\u7B26\u8BED"}</span></div>
+          <div class="text-[10px] mono-num ${lvlOkNow ? "text-emerald-300" : "text-rose-300 font-semibold"}">${seq.length} \u5B54\u7B26\u6587\u4E4B\u8BED \xB7 \u9700\u6C42\u7B49\u7EA7 Lv.${rwLvlInfo.reqLvl} ${lvlOkNow ? `(\u5F53\u524DLv.${slHeroLvl}\u53EF\u7A7F)` : `(\u5F53\u524DLv.${slHeroLvl}\u672A\u8FBE\u6807)`}${rwLvlInfo.hasHelAttrDiscount ? " \xB7 \u542B15#\u529B\u654F\u9700\u6C42-20%" : ""}</div>
+          <div class="text-[10px] ${collected ? "text-emerald-300" : "text-stone-500"}">${collected ? "\u2605 \u5723\u676F\u56FE\u9274\u5DF2\u5524\u9192" : "\u{1F512} \u5723\u676F\u56FE\u9274\u5F85\u5524\u9192"} \xB7 ${rwLvlInfo.variableModCount}\u9879\u968F\u673A\u53D8\u91CF</div>
         </div>
       </div>
       <div class="text-left space-y-1.5 my-2 text-[11px] mono-num">
@@ -43504,7 +43547,9 @@ html[data-ui-font-scale=standard] {
     const modLines = (item.modifiers || []).map((m) => {
       const cls = m.source === "legendary_fused" ? "q-fused font-semibold" : m.source === "worldstone_corrupt" ? "q-corrupt font-semibold" : "q-magic";
       const prefix = m.source === "legendary_fused" ? "\u25C6 " : m.source === "worldstone_corrupt" ? "\u2756 " : "";
-      return `<div class="${cls}">${prefix}${escapeHtml2(formatStatLine(m.stat, m.value, item))}</div>`;
+      const rwRng = resolveRunewordModifierRange(item, m);
+      const rngBadge = rwRng ? ` <span class="text-[10px] ${m.value >= rwRng[1] ? "text-amber-300 font-bold" : "text-stone-400"}">[${rwRng[0]}~${rwRng[1]}${m.value >= rwRng[1] ? " \u2605\u6EE1" : ""}]</span>` : "";
+      return `<div class="${cls}">${prefix}${escapeHtml2(formatStatLine(m.stat, m.value, item))}${rngBadge}</div>`;
     }).join("");
     return `
     <div class="flex items-center gap-2.5 text-left border-b border-stone-800 pb-2">
@@ -43522,6 +43567,8 @@ html[data-ui-font-scale=standard] {
       <div class="text-[11px] font-semibold ${statOk ? "text-stone-300" : "text-red-400"}">${statOk ? "" : "\u26A0 \u672A\u8FBE\u95E8\u69DB \xB7 "}${escapeHtml2(reqParts.join(" \xB7 "))}</div>
       ${item.ethereal ? `<div class="${item.ethBroken ? "text-red-400 font-bold" : "q-eth"} text-[11px]">\u65E0\u5F62\u7684 (\u767D\u5B57\xD71.5 \xB7 ${isItemIndestructible(item) ? "\u2605\u6C38\u4E0D\u78E8\u635F" : `\u8010\u4E45 ${item.ethDur ?? 36}/${item.ethMaxDur || 36}`})</div>` : ""}
       ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">\u2605 \u4F20\u5947\u6F5C\u80FD: ${item.legendaryPotential} LP ${item.isLegendaryFused ? "(\u5DF2\u5B8C\u6210\u541E\u566C\u878D\u5408)" : "(\u53EF\u541E\u566C\u540C\u90E8\u4F4D\u9EC4/\u6A59\u88C5)"}</div>` : ""}
+      ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u5168\u90E8\u6EE1\u53D8" : ""}</span></div>` : ""}
+      ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u5168\u90E8\u6EE1\u53D8" : ""}</span></div>` : ""}
       ${item.forgingPotential !== void 0 ? `<div class="text-amber-300 text-[11px]">\u953B\u9020\u6F5C\u80FD: ${item.forgingPotential} FP</div>` : ""}
     </div>
     ${socketsHtml}
@@ -45709,11 +45756,36 @@ html[data-ui-font-scale=standard] {
       }
     },
     // ==================== 内嵌实时联动《赫拉迪姆攻略圣典》 ====================
+    codexPropSection: "all",
+    codexRwFilter: "all",
+    syncCodexTabButtonsUI() {
+      if (typeof document === "undefined") return;
+      const activeTab = this.codexTab || "walkthrough";
+      document.querySelectorAll(".codex-tab-btn").forEach((b) => {
+        const t = b.getAttribute("data-codex-tab") || "";
+        const on = t === activeTab;
+        if (on) {
+          b.className = "codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold";
+        } else if (t === "build_master_guide") {
+          b.className = "codex-tab-btn ruin-btn px-3 py-1.5 text-amber-200 border-amber-600/60";
+        } else if (t === "proprietary_systems") {
+          b.className = "codex-tab-btn ruin-btn px-3 py-1.5 text-cyan-200 border-cyan-600/60 font-semibold";
+        } else {
+          b.className = "codex-tab-btn ruin-btn px-3 py-1.5";
+        }
+      });
+    },
     renderCodexView() {
       if (Game.activeTab !== "codex") return;
       const box = document.getElementById("codexContentContainer");
       if (!box) return;
-      const sl = typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : { level: 85, primaryMastery: "storm_sorcery", secondaryMastery: "horadric_arcanist" };
+      const validTabs = ["walkthrough", "runewords", "masteries", "breakpoints", "mechanics", "class_sets", "build_master_guide", "proprietary_systems"];
+      if (!validTabs.includes(this.codexTab)) {
+        this.codexTab = "walkthrough";
+      }
+      this.syncCodexTabButtonsUI();
+      const rawSl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
+      const sl = rawSl || { heroName: "\u8352\u91CE\u5148\u9A71", level: 85, primaryMastery: "storm_sorcery", secondaryMastery: "horadric_arcanist", difficulty: "normal", hellTormentTier: 0 };
       const clvl = sl?.level || 85;
       const q = (this.codexQuery || "").trim().toLowerCase();
       if (q.length > 0) {
@@ -46417,19 +46489,57 @@ html[data-ui-font-scale=standard] {
       }
     },
     renderCodexRunewordsHtml(filterStr = "") {
+      const activeSl = typeof ChronicleRuntime !== "undefined" && (ChronicleRuntime.initialized || Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0) ? ChronicleRuntime.getActiveSlot() : null;
+      const clvl = activeSl?.level || 85;
+      const grail = typeof getGrailBonuses === "function" ? getGrailBonuses() : { rwRollFloorRatio: 0 };
+      const rwFlt = filterStr ? "all" : this.codexRwFilter || "all";
       const allOwnedBases = [...Game.bag, ...Game.stash, ...Object.values(Game.equipped).filter(Boolean)];
       const rows = RUNEWORDS.filter((rw) => {
-        if (!filterStr) return true;
-        return rw.name.toLowerCase().includes(filterStr) || rw.desc.toLowerCase().includes(filterStr);
+        const lvlInfo = calcRunewordEquipLevelInfo(rw);
+        const isOrig = isOriginalRuneword(rw);
+        if (filterStr) {
+          const hay = `${rw.name} ${rw.desc} lv.${lvlInfo.reqLvl} ${lvlInfo.reqLvl}\u7EA7 ${isOrig ? "\u539F\u521B" : "\u7ECF\u5178\u539F\u7248"} ${formatRunewordAllowedBasesLabel(rw)}`.toLowerCase();
+          return hay.includes(filterStr);
+        }
+        if (rwFlt === "usable_now") return clvl >= lvlInfo.reqLvl;
+        if (rwFlt === "classic") return !isOrig;
+        if (rwFlt === "original") return isOrig;
+        if (rwFlt === "craftable") {
+          const needMap = {};
+          for (const rid of rw.seq) needMap[rid] = (needMap[rid] || 0) + 1;
+          return Object.entries(needMap).every(([rid, n]) => (Game.drawer.runes[rid] || 0) >= n);
+        }
+        return true;
       });
+      const classicCnt = RUNEWORDS.filter((r) => !isOriginalRuneword(r)).length;
+      const origCnt = RUNEWORDS.filter((r) => isOriginalRuneword(r)).length;
+      const usableCnt = RUNEWORDS.filter((r) => clvl >= calcRunewordEquipLevelInfo(r).reqLvl).length;
+      const floorPct = Math.round(Math.min(0.25, grail.rwRollFloorRatio || 0) * 100);
+      const filterBarHtml = filterStr ? "" : `
+      <div class="flex flex-wrap items-center justify-between gap-2 p-2 bg-[#13100d] border border-[#352b20]">
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="text-[#b8a586] font-semibold">\u5FEB\u901F\u7B5B\u9009\uFF1A</span>
+          ${[
+        ["all", `\u5168\u90E8\u7B26\u8BED (${RUNEWORDS.length})`],
+        ["usable_now", `\u2713 \u5F53\u524DLv.${clvl}\u53EF\u7A7F\u6234 (${usableCnt})`],
+        ["craftable", "\u2605 \u7B26\u6587\u5DF2\u51D1\u9F50"],
+        ["classic", `\u7ECF\u5178\u539F\u7248 (${classicCnt})`],
+        ["original", `\u2605 \u5E87\u62A4\u6240\u539F\u521B (${origCnt})`]
+      ].map(([k, lbl]) => `<button type="button" data-codex-rw-filter="${k}" class="${rwFlt === k ? "ruin-btn-ember font-bold" : "ruin-btn"} px-2 py-0.5">${lbl}</button>`).join("")}
+        </div>
+        <span class="mono-num text-[11px] text-amber-200/90">\u5F53\u524D\u89D2\u8272 Lv.${clvl}${floorPct > 0 ? ` \xB7 \u5723\u676F\u53D8\u91CF\u4FDD\u5E95\u62AC\u5347 +${floorPct}%` : " \xB7 \u7EAF\u968F\u673A\u533A\u95F4\u63B7\u9AB0"}</span>
+      </div>
+    `;
       if (rows.length === 0) {
-        return `<div class="py-6 text-center text-xs text-[#8e8270]">\u672A\u68C0\u7D22\u5230\u5339\u914D\u7684\u7B26\u6587\u4E4B\u8BED</div>`;
+        return `${filterBarHtml}<div class="py-6 text-center text-xs text-[#8e8270]">\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u4E0B\u672A\u68C0\u7D22\u5230\u5339\u914D\u7684\u7B26\u6587\u4E4B\u8BED</div>`;
       }
       return `
       <div class="space-y-2.5 text-xs">
-        <div class="p-2.5 bg-[#171310] border border-[#4a3b27] text-[11px] text-[#cbb48c]">
-          \u2726 <strong>\u539F\u7248\u9632\u5E9F\u5E95\u6750\u94C1\u5F8B</strong>\uFF1A\u7B26\u6587\u4E4B\u8BED<strong>\u4EC5\u5728\u666E\u901A\u767D\u8272/\u65E0\u5F62\u7070\u8272/\u8D85\u5F3A\u5E95\u6750</strong>\u4E14<strong>\u603B\u5B54\u6570\u4E25\u683C\u7B49\u4E8E\u7B26\u6587\u9897\u6570</strong>\u65F6\u751F\u6548\uFF01\u84DD\u8272\u9B54\u6CD5\u5E26\u5B54\u88C5\u3001\u4EAE\u91D1\u3001\u6697\u91D1\u9576\u5165\u7B26\u6587\u4E0D\u4F1A\u6FC0\u6D3B\u7B26\u6587\u4E4B\u8BED\uFF1B\u9576\u9519\u53EF\u7528 <span class="q-rune">15# \u6D77\u5C14 (Hel)</span> \u6D17\u7A7A\u91CD\u6765\u3002
+        <div class="p-2.5 bg-[#171310] border border-[#4a3b27] text-[11px] text-[#cbb48c] space-y-1">
+          <div>\u2726 <strong>\u539F\u7248\u9632\u5E9F\u5E95\u6750\u94C1\u5F8B</strong>\uFF1A\u7B26\u6587\u4E4B\u8BED<strong>\u4EC5\u5728\u666E\u901A\u767D\u8272 / \u65E0\u5F62\u7070\u8272 / \u8D85\u5F3A\u5E95\u6750</strong>\u4E14<strong>\u603B\u5B54\u6570\u4E25\u683C\u7B49\u4E8E\u7B26\u6587\u9897\u6570</strong>\u65F6\u751F\u6548\uFF01\u84DD\u8272\u9B54\u6CD5\u5E26\u5B54\u88C5\u3001\u4EAE\u91D1\u3001\u6697\u91D1\u9576\u5165\u7B26\u6587\u4E0D\u4F1A\u6FC0\u6D3B\u7B26\u6587\u4E4B\u8BED\uFF1B\u9576\u9519\u53EF\u7528 <span class="q-rune">15# \u6D77\u5C14 (Hel)</span> \u6D17\u7A7A\u91CD\u6765\u3002</div>
+          <div class="text-[#a8c7e0]">\u{1F3B2} <strong>\u7A7F\u6234\u7B49\u7EA7\u9650\u5236 &amp; \u968F\u673A\u53D8\u91CF\u751F\u6210\u89C4\u5219</strong>\uFF1A\u7A7F\u6234\u95E8\u69DB\u53D6 <code class="text-amber-200 mono-num">max(\u6700\u9AD8\u53F7\u7B26\u6587\u9700\u6C42\u7B49\u7EA7, \u5BBF\u4E3B\u5E95\u6750\u9700\u6C42\u7B49\u7EA7)</code>\uFF08\u521D\u59CB <code class="mono-num">ilvl\u22645</code> \u65B0\u624B\u88C5\u9576 1~13# \u4EAB Lv.1 \u514D\u95E8\u69DB\u7279\u6743\uFF09\u3002<strong>\u5168\u90E8 ${classicCnt} \u6B3E\u7ECF\u5178\u7B26\u8BED\u4E0E ${origCnt} \u6B3E\u539F\u521B\u7B26\u8BED\u5747\u975E\u56FA\u5B9A\u6EE1\u53D8</strong>\u2014\u2014\u6807\u6709 <span class="text-amber-300 font-semibold">[\u6700\u4F4E~\u6700\u9AD8]</span> \u7684\u8BCD\u6761\u5728\u94ED\u523B\u5524\u9192\u77AC\u95F4\u9010\u6761\u72EC\u7ACB\u968F\u673A\u63B7\u9AB0\uFF08\u5168\u6EE1\u65F6\u989D\u5916\u6388\u4E88 <span class="text-yellow-300 font-bold">[\u2605\u6EE1\u53D8]</span> \u5370\u8BB0\uFF09\uFF01</div>
         </div>
+        ${filterBarHtml}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           ${rows.map((rw) => {
         const needMap = {};
@@ -46438,7 +46548,14 @@ html[data-ui-font-scale=standard] {
         const readyBase = allOwnedBases.find(
           (it) => (it.quality === "normal" || it.quality === "superior") && it.sockets === rw.seq.length && getUsedSocketCount2(it) === 0 && matchesRunewordBase(rw, BASES[it.baseId])
         );
-        const statusBadge = allRunesOk && readyBase ? `<button type="button" data-codex-autofill-item="${readyBase.uid}" class="px-2 py-0.5 bg-[#142919] border border-[#3ca35c] text-[#7bf0a0] font-bold mono-num text-[10px]">\u2605 \u7B26\u6587\u4E0E\u5E95\u6750\u9F50\u5907 \xB7 \u53BB\u9576\u5D4C</button>` : allRunesOk ? `<span class="px-2 py-0.5 bg-[#241d10] border border-[#7a5d29] text-[#e3c678] mono-num text-[10px]">\u7B26\u6587\u5DF2\u9F50 \xB7 \u5F85\u5BFB${rw.seq.length}\u5B54\u5E95\u6750</span>` : `<span class="px-2 py-0.5 bg-[#171412] border border-[#332b22] text-[#8e8270] mono-num text-[10px]">\u6536\u96C6\u7B26\u6587\u4E2D</span>`;
+        const lvlInfo = calcRunewordEquipLevelInfo(rw);
+        const isOrig = isOriginalRuneword(rw);
+        const readyBaseReq = readyBase ? getItemEquipRequirements(readyBase).reqLvl : 1;
+        const effReadyLvl = readyBase && (readyBase.ilvl || 1) <= 5 && lvlInfo.starterBaseLv1Eligible ? 1 : Math.max(lvlInfo.reqLvl, readyBaseReq);
+        const canWearLvl = clvl >= lvlInfo.reqLvl;
+        const lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${canWearLvl ? "bg-[#102317] border-emerald-600/70 text-emerald-300" : "bg-[#281316] border-rose-600/70 text-rose-300"}" title="\u7531\u6700\u9AD8\u53F7\u7B26\u6587\u3010${lvlInfo.maxRuneName}\u3011\u51B3\u5B9A\u7684\u6700\u4F4E\u7A7F\u6234\u7B49\u7EA7\uFF08\u82E5\u9009\u7528\u7CBE\u534E\u7EA7\u9AD8\u9636\u5E95\u6750\uFF0C\u5E95\u6750\u81EA\u8EAB\u7B49\u7EA7\u66F4\u9AD8\u65F6\u53D6\u8F83\u9AD8\u8005\uFF09">${canWearLvl ? `\u2713 \u9700 Lv.${lvlInfo.reqLvl}` : `\u{1F512} \u9700 Lv.${lvlInfo.reqLvl} (\u5DEE${lvlInfo.reqLvl - clvl}\u7EA7)`}</span>`;
+        const originBadge = `<span class="px-1.5 py-0.5 border text-[10px] ${isOrig ? "bg-cyan-950/75 border-cyan-500/60 text-cyan-200 font-semibold" : "bg-[#1d1812] border-[#4b3c28] text-[#d6be93]"}">${isOrig ? "\u2605\u539F\u521B" : "\u7ECF\u5178"}</span>`;
+        const statusBadge = allRunesOk && readyBase ? `<button type="button" data-codex-autofill-item="${readyBase.uid}" class="px-2 py-0.5 bg-[#142919] border border-[#3ca35c] text-[#7bf0a0] font-bold mono-num text-[10px]" title="\u68C0\u6D4B\u5230\u53EF\u7528\u5E95\u6750\u3010${readyBase.displayName}\u3011\uFF08\u6210\u88C5\u9884\u8BA1\u9700 Lv.${effReadyLvl}\uFF09">\u2605 \u9F50\u5907 \xB7 \u53BB\u9576\u5D4C${effReadyLvl > clvl ? `(\u6210\u88C5Lv.${effReadyLvl})` : ""}</button>` : allRunesOk ? `<span class="px-2 py-0.5 bg-[#241d10] border border-[#7a5d29] text-[#e3c678] mono-num text-[10px]">\u7B26\u6587\u5DF2\u9F50 \xB7 \u5F85\u5BFB${rw.seq.length}\u5B54\u5E95\u6750</span>` : `<span class="px-2 py-0.5 bg-[#171412] border border-[#332b22] text-[#8e8270] mono-num text-[10px]">\u6536\u96C6\u7B26\u6587\u4E2D</span>`;
         const seqChips = rw.seq.map((rid, idx) => {
           const r = RUNE_MAP[rid];
           const owned = Game.drawer.runes[rid] || 0;
@@ -46446,16 +46563,28 @@ html[data-ui-font-scale=standard] {
           const ok = owned >= reqCnt;
           return `<span class="px-1.5 py-0.5 border mono-num text-[10px] ${ok ? "bg-[#172419] border-[#3d6e46] text-[#8ce09a]" : "bg-[#181411] border-[#382f26] text-[#9c8e7b]"}">${idx + 1}. ${r ? r.order + "#" + r.name.split(" ")[1] : rid} (${owned})</span>`;
         }).join(" \u2192 ");
-        const modSummary = rw.mods.map(([st, mn, mx]) => mn === mx ? formatStatLine(st, mx) : `${formatStatLine(st, mn)}~${mx}`).join(" \xB7 ");
+        const modChipsHtml = rw.mods.map(([st, mn, mx]) => {
+          const isVar = mn < mx;
+          const txt = formatStatRangeLine(st, mn, mx);
+          return isVar ? `<span class="inline-block mr-2 text-[#fcd34d]" title="\u6253\u9020\u65F6\u5728 ${mn}~${mx} \u533A\u95F4\u5185\u968F\u673A\u751F\u6210">\u{1F3B2} ${txt}</span>` : `<span class="inline-block mr-2 text-[#8bb8da]">${txt}</span>`;
+        }).join("");
         return `
-              <div class="p-3 bg-[#12100e] border ${allRunesOk ? "border-[#6e562e]" : "border-[#2a231b]"} space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-[#e6c987]">${rw.name}</span>
+              <div data-grail-tip="rw:${rw.id}" class="p-3 bg-[#12100e] border ${allRunesOk ? "border-[#6e562e]" : "border-[#2a231b]"} space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-[#e6c987]">${rw.name}</span>
+                    ${originBadge}
+                    ${lvlBadge}
+                  </div>
                   ${statusBadge}
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] mono-num text-[#c7b391] bg-[#0d0b09] border border-[#241d15] px-2 py-0.5">
+                  <span>\u9650\u5B9A\u5E95\u6750\uFF1A<strong>${rw.seq.length}\u5B54</strong> \u975E\u9B54\u6CD5 <strong>${formatRunewordAllowedBasesLabel(rw)}</strong></span>
+                  <span class="text-amber-300/90">\u968F\u673A\u53D8\u91CF ${lvlInfo.variableModCount} \u9879${lvlInfo.hasHelAttrDiscount ? " \xB7 \u542B15#\u529B\u654F\u9700\u6C42-20%" : ""}</span>
                 </div>
                 <div class="text-[11px] text-[#a99b88]">${rw.desc}</div>
                 <div class="flex flex-wrap items-center gap-1 pt-0.5">${seqChips}</div>
-                <div class="text-[11px] mono-num text-[#7da8c9] pt-1 border-t border-[#221c16]">${modSummary}</div>
+                <div class="text-[11px] mono-num leading-relaxed pt-1 border-t border-[#221c16]">${modChipsHtml}</div>
               </div>
             `;
       }).join("")}
@@ -46641,132 +46770,340 @@ html[data-ui-font-scale=standard] {
     },
     renderCodexProprietarySystemsHtml(sl, clvl) {
       const pri = sl?.primaryMastery || "storm_sorcery";
-      const sec = !sl?.secondaryMastery || sl.secondaryMastery === pri ? "horadric_arcanist" : sl.secondaryMastery;
+      const sec = !sl?.secondaryMastery || sl.secondaryMastery === pri ? Object.keys(MASTERY_DEFS).find((k) => k !== pri) || "horadric_arcanist" : sl.secondaryMastery;
       const doc = sl?.charBuild?.doctrine === "B" ? "B" : "A";
       const secDoc = sl?.charBuild?.secDoctrine === "B" ? "B" : "A";
       const st = getHeroAggregatedStats();
       const bp = computeHeroBreakpointLadder(st, sl);
       const grail = getGrailBonuses();
       const secSpent = Array.isArray(sl?.charBuild?.secSkills) ? sl.charBuild.secSkills.reduce((a, b) => a + Math.max(0, Number(b) || 0), 0) : 0;
-      const resInfo = this.calcDualMasteryResonance(pri, doc, sec, secDoc, Math.max(6, secSpent || 24), st);
+      const resLive = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, secSpent);
+      const resFull24 = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, 24);
       const wepRule = getMasteryRouteWeaponRule(pri, doc);
       const curWep = Game.equipped?.weapon || null;
       const wepOkNow = !wepRule.enforced || wepRule.matches(curWep);
       const ksInfo = getKeystoneInfo(pri, sec);
+      const activeSec = this.codexPropSection || "all";
+      const showSec = (key) => activeSec === "all" || activeSec === key;
+      const priName = MASTERY_DEFS[pri]?.name || pri;
+      const secName = MASTERY_DEFS[sec]?.name || sec;
+      const docTitle = MASTERY_DOCTRINES[pri]?.[doc]?.title || `\u8DEF\u7EBF${doc}`;
+      const dualTitle = getDualClassTitle(pri, sec);
+      const runeEchoLv = Game.atlasRanks?.at_rune_echo || 0;
+      const hasGrandeurNow = ["ring", "ring_2", "amulet"].some((sk) => Game.equipped?.[sk]?.identified && (Game.equipped[sk]?.modifiers || []).some((m) => m.stat === "set_req_reduce" && m.value > 0));
+      const nextPlainAction = !wepOkNow ? `\u26A0 \u4F60\u5F53\u524D\u9009\u62E9\u4E86\u3010${priName} \xB7 ${docTitle}\u3011\uFF0C\u4F46\u4E3B\u624B\u6CA1\u62FF\u3010${wepRule.reqLabel}\u3011\uFF0C\u5BF9\u5E94\u4E13\u7CBE\u6280\u80FD\u5DF2\u88AB\u9501\u5B9A\u53EA\u80FD\u5F92\u624B\u666E\u653B\uFF01\u8BF7\u53BB\u3010\u2726 \u89D2\u8272\u3011\u9875\u70B9\u4E00\u4E0B\u5F53\u524D\u8DEF\u7EBF\u5361\u7247\u81EA\u52A8\u8865\u9886\u9ED8\u8BA4\u6B66\u5668\uFF0C\u6216\u5728\u3010\u2756 \u884C\u56CA\u3011\u6362\u4E0A${wepRule.reqLabel}\u3002` : secSpent < 6 ? `\u{1F4A1} \u4F60\u7684\u526F\u4E13\u7CBE\u3010${secName}\u3011\u76EE\u524D\u53EA\u6295\u4E86 ${secSpent} \u70B9\uFF08\u672A\u6EE1 6 \u70B9\u524D\u53CC\u804C\u57FA\u77F3\u6C89\u7761\u4E0D\u751F\u6548\uFF09\uFF01\u5347\u7EA7\u62FF\u5230\u6280\u80FD\u70B9\u540E\uFF0C\u4F18\u5148\u53BB\u3010\u2726 \u89D2\u8272\u3011\u9875\u628A\u53F3\u8FB9\u526F\u4E13\u7CBE\u70B9\u6EE1 6 \u70B9\uFF0C\u7ACB\u523B\u767D\u62FF 1.12 \u500D\u72EC\u7ACB\u4F24\u5BB3\uFF01` : secSpent < 18 ? `\u{1F680} \u4F60\u7684 6 \u70B9\u53CC\u804C\u57FA\u77F3\u5DF2\u70B9\u4EAE\uFF01\u4E0B\u4E00\u6B65\u968F\u7740\u5347\u7EA7\u628A\u53F3\u8FB9\u526F\u4E13\u7CBE\u4ECE ${secSpent} \u70B9\u8865\u5230 18 \u70B9\uFF0C\u5C31\u80FD\u53EC\u5524\u3010\u4E8C\u9636\u534F\u6218\u5B9E\u4F53\u3011\u5728\u6218\u573A\u4E0A\u5168\u81EA\u52A8\u5E2E\u4F60\u6253\u602A\uFF01` : `\u2605 \u4F60\u7684\u4E3B\u526F\u53CC\u4FEE\uFF08\u526F\u4FEE ${secSpent}/24 \u70B9\uFF09\u4E0E\u4E13\u6B66\u5747\u5DF2\u6210\u578B\uFF01\u4E0B\u4E00\u6B65\u53EF\u53BB\u5237\u3010\u8D6B\u62C9\u8FEA\u59C6\u7687\u5BB6\u534E\u6212\u3011\u51D1\u300C2+3 \u53CC\u6EE1\u5957\u300D\uFF0C\u5E76\u5728\u3010\u2692 \u796D\u575B\u3011\u7528 LP \u541E\u566C\u4E0E\u4E16\u754C\u4E4B\u77F3\u8150\u5316\u51B2\u51FB\u6BD5\u4E1A\u795E\u88C5\u3002`;
       return `
       <div class="space-y-4 text-xs">
-        <!-- \u9876\u90E8\u5B9E\u65F6\u6784\u5EFA\u72B6\u6001\u603B\u89C8\u6A2A\u5E45 -->
-        <div class="p-3.5 bg-[#11171b] border border-cyan-600/60 space-y-2">
+        <!-- \u6A21\u5757\u96F6\uFF1A10 \u79D2\u4EBA\u8BDD\u901F\u61C2\u8868\uFF08\u628A\u56DB\u4E2A\u7384\u5B66\u8BCD\u7FFB\u8BD1\u6210\u5927\u767D\u8BDD\uFF09 -->
+        <div class="p-3.5 bg-[#10161b] border border-cyan-600/60 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/60 pb-2">
-            <div class="text-sm font-bold text-cyan-200">\u{1F4D6} \u5E87\u62A4\u6240\u7279\u6709\u6784\u5EFA\u4F53\u7CFB\u5168\u4E66\uFF1A\u5171\u9E23 \xB7 \u89E3\u9501 \xB7 \u8C10\u632F \xB7 \u5347\u534E \xB7 \u6D41\u6D3E\u4E13\u6B66\u89C4\u5219</div>
-            <span class="px-2 py-0.5 mono-num text-[11px] bg-cyan-950/80 border border-cyan-500/60 text-cyan-100">\u5B9E\u65F6\u7ED1\u5B9A\u5F53\u524D\u89D2\u8272\uFF1ALv.${clvl} \u3010${getDualClassTitle(pri, sec)}\u3011</span>
+            <div>
+              <div class="text-sm font-bold text-cyan-200">\u{1F4D6} \u96F6\u95E8\u69DB\u4EBA\u8BDD\u6307\u5357\uFF1A10 \u79D2\u5206\u6E05\u300C\u5171\u9E23 \xB7 \u89E3\u9501 \xB7 \u8C10\u632F \xB7 \u5347\u534E\u300D\u5230\u5E95\u662F\u4EC0\u4E48</div>
+              <div class="text-[11px] text-stone-300 mt-0.5">\u4E0D\u7528\u80CC\u672F\u8BED\uFF01\u8FD9\u56DB\u4E2A\u8BCD\u5176\u5B9E\u5C31\u662F\u89D2\u8272\u53D8\u5F3A\u7684 <strong>4 \u4E2A\u9636\u6BB5\u5F00\u5173</strong>\u2014\u2014\u5148\u770B\u4E0B\u9762\u56DB\u53E5\u8BDD\u5C31\u5168\u61C2\u4E86\uFF1A</div>
+            </div>
+            <span class="px-2.5 py-1 mono-num text-[11px] bg-cyan-950/90 border border-cyan-500/60 text-cyan-100 font-semibold">\u5F53\u524D\u89D2\u8272\uFF1ALv.${clvl} \u3010${dualTitle}\u3011 \xB7 \u5723\u676F ${grail.completionPct}%</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] mono-num">
-            <div class="p-2 bg-[#0c1013] border border-stone-800">
-              <div class="text-stone-400">\u5F53\u524D\u53CC\u804C\u5171\u9E23\u6001</div>
-              <div class="font-bold ${resInfo.isSameType ? "text-amber-300" : "text-teal-300"} mt-0.5">${resInfo.title}</div>
-              <div class="text-[10px] text-stone-400">\u661F\u76D8\u7B26\u6587\u5171\u9E23 +${(Game.atlasRanks?.at_rune_echo || 0) * 35}% \xB7 \u5723\u676F\u5B8C\u6210 ${grail.completionPct}%</div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px] leading-relaxed">
+            <div class="p-2.5 bg-[#0b0f13] border border-amber-600/50 space-y-1">
+              <div class="font-bold text-amber-300 text-xs">\u2460 \u5171\u9E23 =\u300C\u540E\u53F0\u767D\u9001\u7684\u5E38\u9A7B\u5149\u73AF\u300D</div>
+              <p class="text-[#d6c9b4]"><strong>\u4E0D\u7528\u6309\u4EFB\u4F55\u6280\u80FD\uFF01</strong>\u53EA\u8981\u4F60\u9009\u4E86\u4E3B\u526F\u4E24\u4E2A\u804C\u4E1A\u3001\u70B9\u4E86\u5F02\u754C\u661F\u76D8\u3001\u6216\u8005\u6536\u96C6\u4E86\u56FE\u9274\u88C5\u5907\uFF0C\u7CFB\u7EDF\u5C31\u5728\u540E\u53F0<strong>\u5168\u81EA\u52A8\u7ED9\u4F60\u52A0\u7A7F\u900F\u3001\u52A0\u4F24\u5BB3\u6216\u52A0\u6389\u7387</strong>\u3002</p>
+              <div class="text-[10px] mono-num text-amber-200/90 pt-1 border-t border-stone-800">\u4F60\u5F53\u524D\uFF1A${resLive.isSameType ? `\u540C\u7CFB\u5171\u9E23(${resLive.sharedLabel})` : `\u5F02\u7CFB\u4E92\u8865(${resLive.sharedLabel})`} \xB7 \u661F\u76D8\u7B26\u6587+${runeEchoLv * 35}%</div>
             </div>
-            <div class="p-2 bg-[#0c1013] border border-stone-800">
-              <div class="text-stone-400">\u5723\u5951\u89E3\u9501 &amp; \u672C\u547D\u4E13\u6B66</div>
-              <div class="font-bold ${secSpent >= 18 ? "text-emerald-300" : secSpent >= 6 ? "text-amber-300" : "text-stone-300"} mt-0.5">\u526F\u4FEE ${secSpent}/24\u70B9 (${secSpent >= 18 ? "\u2605\u4E8C\u9636\u663E\u5316\u5DF2\u964D\u4E34" : secSpent >= 6 ? "\u27136\u70B9\u57FA\u77F3\u5DF2\u89C9\u9192" : "\u5F85\u62956\u70B9\u89C9\u9192"})</div>
-              <div class="text-[10px] ${wepOkNow ? "text-emerald-300" : "text-rose-300 font-bold"}">${wepRule.enforced ? `\u4E13\u6B66\u8981\u6C42: ${wepRule.reqLabel} (${wepOkNow ? "\u2713\u5DF2\u5C31\u4F4D" : "\u26A0\u672A\u88C5\u5907"})` : "\u4E13\u6B66\u8981\u6C42: \u81EA\u7531\u6CD5\u5668/\u5175\u5203"}</div>
+            <div class="p-2.5 bg-[#0b0f13] border border-emerald-600/50 space-y-1">
+              <div class="font-bold text-emerald-300 text-xs">\u2461 \u89E3\u9501 =\u300C\u529F\u80FD\u95E8\u69DB\u4E0E\u6B66\u5668\u89C4\u77E9\u300D</div>
+              <p class="text-[#c5dcd0]">\u56DE\u7B54<strong>\u300C\u4E3A\u4EC0\u4E48\u8FD9\u4E2A\u529F\u80FD\u7070\u7740 / \u4E3A\u4EC0\u4E48\u653E\u4E0D\u51FA\u6280\u80FD\u300D</strong>\uFF1A\u526F\u4FEE\u70B9\u591F <strong>6\u70B9/18\u70B9</strong> \u624D\u5F00\u53CC\u804C\u5927\u62DB\uFF1B\u7279\u5B9A\u6D41\u6D3E<strong>\u5FC5\u987B\u62FF\u5BF9\u6B66\u5668</strong>\uFF08\u5982\u5F13\u9A6C\u5FC5\u62FF\u5F13\u5F29\uFF09\uFF1B\u5DE5\u574A\u9AD8\u7EA7\u914D\u65B9\u9700\u8FBE\u5230\u5BF9\u5E94\u7B49\u7EA7\u96BE\u5EA6\u3002</p>
+              <div class="text-[10px] mono-num ${wepOkNow ? "text-emerald-300" : "text-rose-300 font-bold"} pt-1 border-t border-stone-800">\u4F60\u5F53\u524D\uFF1A\u526F\u4FEE ${secSpent}/24\u70B9 \xB7 \u4E13\u6B66${wepRule.enforced ? `[${wepRule.reqLabel}] ${wepOkNow ? "\u2713\u6B63\u5E38" : "\u26A0\u4E0D\u7B26"}` : "\u81EA\u7531\u4E0D\u9650"}</div>
             </div>
-            <div class="p-2 bg-[#0c1013] border border-stone-800">
-              <div class="text-stone-400">\u5F53\u524D\u6838\u5FC3\u8C10\u632F\u94FE\u8DEF</div>
-              <div class="font-bold text-purple-300 mt-0.5">${(st.ks_elem_overload || 0) > 0 ? "\u2605\u5143\u7D20\u8D85\u8F7D (\xD71.38)" : ksInfo.name}</div>
-              <div class="text-[10px] text-stone-400">\u4E3B\u653B\u52A8\u4F5C ${bp.actionFrames}F (${bp.attacksPerSec}/s) \xB7 \u786C\u76F4 ${bp.fhrFrames}F</div>
+            <div class="p-2.5 bg-[#0b0f13] border border-purple-600/50 space-y-1">
+              <div class="font-bold text-purple-300 text-xs">\u2462 \u8C10\u632F =\u300C1+1&gt;2 \u7684\u914D\u88C5\u5316\u5B66\u53CD\u5E94\u300D</div>
+              <p class="text-[#d3c5df]">\u6559\u4F60<strong>\u600E\u4E48\u642D\u914D\u8BA9\u4F24\u5BB3\u7FFB\u51E0\u500D</strong>\uFF1A\u4EB2\u624B\u52A0\u7684\u6280\u80FD\u70B9\u4E92\u76F8\u589E\u4F24\u3001\u6234<strong>\u3010\u7687\u5BB6\u534E\u6212\u3011</strong>\u540C\u65F6\u7A7F\u51FA\u4E24\u5957\u6EE1\u7EFF\u88C5\u3001\u7528<strong>\u57FA\u77F3\u5B9D\u73E0</strong>\u628A\u7269\u7406\u780D\u51FB 100% \u53D8\u6210\u51B0/\u706B/\u6BD2\u5403\u53CC\u500D\u52A0\u6210\u3002</p>
+              <div class="text-[10px] mono-num text-purple-200/90 pt-1 border-t border-stone-800">\u4F60\u5F53\u524D\uFF1A\u57FA\u77F3${ksInfo.name} \xB7 \u534E\u6212 ${hasGrandeurNow ? "\u2713\u5DF2\u4F69\u6234" : "\u672A\u4F69\u6234"}</div>
             </div>
-            <div class="p-2 bg-[#0c1013] border border-stone-800">
-              <div class="text-stone-400">\u56DB\u7EF4\u4E0E\u5723\u7269\u5347\u534E\u8FDB\u5EA6</div>
-              <div class="font-bold text-amber-200 mt-0.5">${[bp.str156 ? "156\u529B\u2713" : "", bp.dex136 ? "136\u654F\u2713" : "", bp.ene120 ? "120\u7CBE\u2713" : ""].filter(Boolean).join(" \xB7 ") || "\u56DB\u7EF4\u7A81\u7834\u79EF\u84C4\u4E2D"}</div>
-              <div class="text-[10px] text-stone-400">\u96BE\u5EA6: ${(sl?.difficulty || "normal").toUpperCase()} \xB7 \u82E6\u75DB\u8A93\u7EA6 WT${sl?.hellTormentTier || 0}</div>
+            <div class="p-2.5 bg-[#0b0f13] border border-rose-600/50 space-y-1">
+              <div class="font-bold text-rose-300 text-xs">\u2463 \u5347\u534E =\u300C\u5C5E\u6027\u8DE8\u7EBF\u5956 &amp; \u795E\u88C5\u56DB\u6B65\u6539\u9020\u300D</div>
+              <p class="text-[#dfc6c2]">\u5206\u4E24\u5757\uFF1A\u4E00\u662F\u4EBA\u7269<strong>\u529B\u91CF\u5230156 / \u654F\u6377\u5230136 / \u7CBE\u529B\u5230120</strong> \u6216\u653B\u901F\u8DE8\u6863\u65F6\u76F4\u63A5\u9001\u9690\u85CF\u88AB\u52A8\uFF1B\u4E8C\u662F\u5DE5\u574A\u628A\u4E00\u4EF6\u666E\u901A\u88C5\u5907\u6309<strong>\u300C\u5347\u9636\u2192\u6D17\u7EC3\u2192LP\u541E\u566C\u2192\u74E6\u5C14\u8150\u5316\u300D</strong>\u56DB\u6B65\u505A\u6210\u795E\u88C5\u3002</p>
+              <div class="text-[10px] mono-num text-rose-200/90 pt-1 border-t border-stone-800">\u4F60\u5F53\u524D\uFF1A\u52A8\u4F5C ${bp.actionFrames}\u5E27(${bp.attacksPerSec}\u6B21/\u79D2) \xB7 ${[bp.str156 ? "156\u529B\u2713" : "", bp.dex136 ? "136\u654F\u2713" : "", bp.ene120 ? "120\u7CBE\u2713" : ""].filter(Boolean).join("/") || "\u56DB\u7EF4\u5F85\u8DE8\u7EBF"}</div>
             </div>
+          </div>
+
+          <div class="p-2.5 bg-[#161c22] border border-cyan-700/50 text-[11px] text-cyan-100 leading-relaxed">
+            ${nextPlainAction}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-[11px] text-stone-400 font-semibold mr-1">\u70B9\u51FB\u5206\u7AE0\u7CBE\u8BFB\uFF08\u4E5F\u53EF\u5207\u5230\u4E0A\u65B9 1~7 \u9875\u518D\u968F\u65F6\u5207\u56DE\u6765\uFF09\uFF1A</span>
+            ${[
+        ["all", "\u{1F4D1} \u5C55\u5F00\u5168\u90E8\u56DB\u7AE0"],
+        ["resonance", "\u2460 \u53EA\u770B\u3010\u5171\u9E23\u3011\u600E\u4E48\u767D\u62FF\u52A0\u6210"],
+        ["unlocks", "\u2461 \u53EA\u770B\u3010\u89E3\u9501\u4E0E\u4E13\u6B66\u3011\u600E\u4E48\u5F00\u529F\u80FD"],
+        ["synergy", "\u2462 \u53EA\u770B\u3010\u8C10\u632F\u3011\u600E\u4E48\u51D1\u53CC\u6EE1\u5957/\u8F6C\u4F24"],
+        ["ascension", "\u2463 \u53EA\u770B\u3010\u5347\u534E\u3011\u5C5E\u6027\u7EBF\u4E0E\u56DB\u6B65\u505A\u795E\u88C5"]
+      ].map(([k, lbl]) => `<button type="button" data-codex-prop-sec="${k}" class="${activeSec === k ? "ruin-btn-ember font-bold" : "ruin-btn"} px-2.5 py-1 text-[11px]">${lbl}</button>`).join("")}
           </div>
         </div>
 
-        <!-- \u4E00\u3001\u5171\u9E23\u4F53\u7CFB (Resonance) -->
-        <div class="p-3.5 bg-[#14110d] border border-amber-700/60 space-y-2.5">
-          <div class="text-sm font-bold text-amber-300 border-b border-[#2e2418] pb-1.5">\u4E00\u3001\u3010\u5171\u9E23\u4F53\u7CFB Resonance\u3011\uFF1A\u53CC\u804C\u540C\u7CFB\u6781\u5316 / \u5F02\u7CFB\u7834\u58C1\u3001\u661F\u76D8\u5171\u9E23\u4E0E\u5723\u676F\u51A0\u5195\u5171\u9E23</div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed">
-            <div class="p-2.5 bg-[#0e0c0a] border border-[#2d2318] space-y-1">
-              <div class="font-bold text-amber-200">1. \u53CC\u804C\u3010\u540C\u7CFB\u6781\u5316\u5171\u9E23\u3011vs\u3010\u5F02\u7CFB\u7834\u58C1\u5171\u9E23\u3011</div>
-              <p class="text-[#b5a793]">\u7CFB\u7EDF\u5B9E\u65F6\u6BD4\u5BF9<strong>\u4E3B\u4FEE\u5F53\u524D\u6D41\u6D3E\u4E3B\u5143\u7D20\uFF08\u542B 100% \u8DE8\u7CFB\u8F6C\u4F24\u6539\u5199\u540E\u7684\u5143\u7D20\uFF01\uFF09</strong>\u4E0E<strong>\u526F\u4FEE\u652F\u63F4\u503E\u5411\u5143\u7D20</strong>\uFF0C\u968F\u526F\u4FEE\u6295\u5165\u70B9\u6570\uFF08\u6700\u9AD8 24 \u70B9\uFF09\u7EBF\u6027\u653E\u5927\uFF1A</p>
-              <p class="text-amber-200/90">\xB7 <strong>\u540C\u7CFB\u6781\u5316\u5171\u9E23</strong>\uFF1A\u4E3B\u526F\u540C\u5C5E\u4E00\u7CFB\uFF08\u5982\u4E3B\u82CD\u7A79\u96F7 + \u8F85\u6E38\u4FA0\u96F7\u6807\uFF0C\u6216\u4E3B\u82E6\u4FEE\u9576\u3010\u2605\u51DB\u51AC\u591C\u5203\u3011\u7269\u8F6C\u51B0 + \u8F85\u53E4\u796D\u53F8\u6781\u5730\u51B0\uFF09\uFF0C\u83B7\u5F97\u6700\u9AD8 <strong>-12% \u540C\u7CFB\u6297\u6027\u7A7F\u900F + 28% \u540C\u7CFB\u4E13\u7CBE\u72EC\u7ACB\u603B\u589E\u4F24</strong>\u3002</p>
-              <p class="text-teal-200/90">\xB7 <strong>\u5F02\u7CFB\u7834\u58C1\u5171\u9E23</strong>\uFF1A\u4E3B\u526F\u8DE8\u7CFB\u4E92\u8865\uFF08\u5982\u7269\u7406 + \u706B\u7130/\u7EAF\u9B54\uFF09\uFF0C\u83B7\u5F97 <strong>\u5168\u52A8\u4F5C\u6025\u901F\u8865\u507F (+FCR%/+IAS%) + \u6700\u9AD8 10% \u5168\u5C40\u51CF\u4F24 +\u3010\u5F02\u7CFB\u7834\u514D\u8FFD\u51FB\u3011</strong>\uFF08\u9047\u5230\u4E3B\u7CFB\u514D\u75AB\u602A\u65F6\u6BCF\u6B21\u51FA\u624B\u81EA\u52A8\u8FFD\u52A0\u6309\u526F\u7CFB\u6297\u6027\u72EC\u7ACB\u7ED3\u7B97\u7684\u7834\u58C1\u4F24\u5BB3\uFF0C\u4E3B\u7CFB\u514D\u75AB\u4E5F\u80FD\u6253\u7A7F\uFF01\uFF09\u3002</p>
+        ${showSec("resonance") ? `
+        <!-- \u7B2C\u4E00\u7AE0\uFF1A\u5171\u9E23\u4F53\u7CFB\u8BE6\u89E3 -->
+        <div class="p-3.5 bg-[#14110d] border border-amber-700/60 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2418] pb-2">
+            <div class="text-sm font-bold text-amber-300">\u7B2C\u4E00\u7AE0 \xB7 \u3010\u5171\u9E23 Resonance\u3011\u8BE6\u89E3 \u2014\u2014 \u9009\u5B8C\u804C\u4E1A/\u5237\u56FE\u5C31\u81EA\u52A8\u751F\u6548\u7684 3 \u79CD\u540E\u53F0\u589E\u76CA</div>
+            <span class="text-[11px] mono-num text-amber-200">\u67E5\u770B\u4F4D\u7F6E\uFF1A\u3010\u2726 \u89D2\u8272\u3011\u53F3\u4E0A\u89D2\u5171\u9E23\u5FBD\u7AE0 / \u3010\u2692 \u796D\u575B\u2192\u5F02\u754C\u661F\u76D8\u3011 / \u3010\u{1F3C6} \u5723\u676F\u3011</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px] leading-relaxed">
+            <div class="p-3 bg-[#0e0c0a] border border-[#33271a] space-y-1.5">
+              <div class="font-bold text-amber-200 text-xs">1. \u4E3B\u526F\u53CC\u804C\u4E1A\u5171\u9E23\uFF08\u540C\u7CFB vs \u5F02\u7CFB\uFF0C\u600E\u4E48\u9009\u90FD\u4E0D\u4E8F\uFF01\uFF09</div>
+              <p class="text-[#c8baa5]"><strong>\u5927\u767D\u8BDD\u539F\u7406</strong>\uFF1A\u5EFA\u53F7\u65F6\u4F60\u9009\u4E86\u300C65%\u4E3B\u804C\u4E1A\u300D\u548C\u300C35%\u526F\u804C\u4E1A\u300D\u3002\u7CFB\u7EDF\u81EA\u52A8\u770B\u8FD9\u4E24\u4E2A\u804C\u4E1A\u4E3B\u6253\u7684\u4F24\u5BB3\u5C5E\u6027\u662F\u4E0D\u662F\u540C\u4E00\u79CD\uFF08\u4F60\u5F80\u526F\u804C\u4E1A\u6BCF\u6295 1 \u70B9\u6280\u80FD\u5C31\u5F3A\u4E00\u5206\uFF0C24 \u70B9\u62C9\u6EE1\uFF09\uFF1A</p>
+              <div class="p-2 bg-[#16120d] border border-amber-800/50 space-y-1 text-[#ebd9b9]">
+                <div>\xB7 <strong>\u60C5\u51B5 A\u3010\u540C\u7CFB\u4E13\u7CBE\u5171\u9E23\u3011</strong>\uFF08\u4E3B\u526F\u5C5E\u6027\u76F8\u540C\uFF0C\u6BD4\u5982<strong>\u4E3B\u7535\u6CD5 + \u8F85\u7535\u6807\u6E38\u4FA0</strong>\uFF09\uFF1A\u4E3B\u6253\u300C\u6781\u81F4\u7A7F\u900F\u79D2Boss\u300D\uFF01\u526F\u4FEE\u6EE1 24 \u70B9\u81EA\u52A8\u767D\u9001 <strong>+18% \u72EC\u7ACB\u6280\u80FD\u603B\u4F24\u5BB3 + \u65E0\u89C6\u602A\u7269 12% \u540C\u7CFB\u6297\u6027</strong>\uFF08\u7EAF\u7269\u7406\u540C\u7CFB\u5219\u9001 <strong>+18% \u72EC\u7ACB\u6280\u80FD\u4F24 + 12% \u538B\u788E\u6253\u51FBCB + 72% \u589E\u4F24</strong>\uFF09\u3002</div>
+                <div>\xB7 <strong>\u60C5\u51B5 B\u3010\u5F02\u7CFB\u7834\u58C1\u4E92\u8865\u3011</strong>\uFF08\u4E3B\u526F\u5C5E\u6027\u4E0D\u540C\uFF0C\u6BD4\u5982<strong>\u4E3B\u7269\u7406\u72C2\u6218 + \u8F85\u706B\u6CD5</strong>\uFF09\uFF1A\u4E3B\u6253\u300C\u4E0D\u6015\u514D\u75AB\u602A\u3001\u5168\u5730\u56FE\u901A\u5237\u300D\uFF01\u526F\u4FEE\u6EE1 24 \u70B9\u767D\u9001 <strong>+13.2% \u6280\u80FD\u603B\u4F24 + 19% \u653B\u901F\u4E0E\u65BD\u6CD5\u53CC\u901F + 8% \u7269\u7406\u51CF\u4F24</strong>\uFF0C\u800C\u4E14\u6BCF\u6B21\u51FA\u624B<strong>\u81EA\u52A8\u9644\u5E26 34.4% \u526F\u804C\u4E1A\u5143\u7D20\u4F24\u5BB3\uFF08\u6253\u4E3B\u5C5E\u6027\u514D\u75AB\u602A\u65F6\u8FD9\u7B14\u9644\u4F24\u8FD8\u4F1A\u653E\u5927 1.45 \u500D = 49.9% \u7834\u58C1\u4F24\uFF09</strong>\uFF0C\u6CA1\u7834\u514D\u677F\u4E5F\u80FD\u786C\u6740\u514D\u75AB\u602A\uFF01</div>
+              </div>
+              <div class="text-[10px] mono-num text-emerald-300">\u2605 \u4F60\u5F53\u524D\u7EC4\u5408\u3010${dualTitle}\u3011\u6EE124\u70B9\u6548\u679C\uFF1A${resFull24.summary}</div>
             </div>
-            <div class="p-2.5 bg-[#0e0c0a] border border-[#2d2318] space-y-1">
-              <div class="font-bold text-purple-300">2. \u8D6B\u62C9\u8FEA\u59C6\u3010\u661F\u76D8\u5171\u9E23\u3011(Atlas Resonance)</div>
-              <p class="text-[#b5a793]">\u51FB\u8D25\u5404\u96BE\u5EA6\u5173\u5E95\u9996\u9886\u83B7\u53D6\u661F\u76D8\u70B9\uFF0C\u5728\u5DE5\u574A\u70B9\u4EAE\u56DB\u5927\u5168\u5C40\u5171\u9E23\u661F\u5EA7\uFF08\u540C\u57DF\u5171\u4EAB\uFF09\uFF1A</p>
-              <p class="text-[#cfc1ab]">\xB7 <strong>\u9AD8\u5854\u7B26\u6587\u5171\u9E23</strong>\uFF1A\u6BCF\u7EA7\u4F7F\u5728\u7EBF\u4E0E\u79BB\u7EBF\u7B26\u6587\u6389\u843D\u7387\u771F\u5B9E\u63D0\u5347 <strong>+35%/\u7EA7</strong>\uFF1B<br/>\xB7 <strong>\u6050\u6016\u88C2\u9699\u6D8C\u52A8</strong>\uFF1A\u6BCF\u7EA7\u63D0\u5347\u6697\u91D1\u5E26 \u26051~3 LP \u4F20\u5947\u6F5C\u80FD\u500D\u7387 <strong>+0.25/\u7EA7</strong>\uFF1B<br/>\xB7 <strong>\u4E16\u754C\u77F3\u788E\u7247\u5171\u9E23</strong>\uFF1A\u63D0\u5347\u9AD8\u9636\u533A\u57DF\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u4EA7\u51FA\u6743\u91CD\uFF1B<br/>\xB7 <strong>\u6DF1\u6E0A\u602A\u7FA4\u6269\u5F20</strong>\uFF1A\u6BCF\u6CE2\u5237\u602A\u57FA\u7840\u5BC6\u5EA6 <strong>+1 \u53EA/\u7EA7</strong>\uFF0C\u653E\u5927\u7FA4\u653B\u5237\u5B9D\u4E0E\u7ECF\u9A8C\u6548\u7387\u3002</p>
+
+            <div class="p-3 bg-[#0e0c0a] border border-[#33271a] space-y-1.5">
+              <div class="font-bold text-purple-300 text-xs">2. \u5F02\u754C\u661F\u76D8\u5171\u9E23\uFF08\u6253\u8D62\u5173\u5E95Boss\u9001\u661F\u76D8\u70B9\uFF0C\u5168\u89D2\u8272\u5171\u4EAB\uFF09</div>
+              <p class="text-[#c8baa5]"><strong>\u5728\u54EA\u70B9\u5F00</strong>\uFF1A\u70B9\u9876\u90E8<strong>\u3010\u2692 \u796D\u575B\u3011\u2192 \u5207\u5230\u3010\u5F02\u754C\u661F\u76D8\u3011\u5B50\u9875</strong>\u3002\u6BCF\u6B21\u9996\u901A\u666E\u901A/\u5669\u68A6/\u5730\u72F1\u7684\u5B88\u5173\u9B54\u738B\u90FD\u4F1A\u9001\u661F\u76D8\u70B9\uFF0C\u70B9\u4EAE\u540E\u6C38\u4E45\u63D0\u9AD8\u5237\u5B9D\u4EA7\u51FA\uFF1A</p>
+              <div class="p-2 bg-[#141018] border border-purple-900/50 space-y-1 text-[#dcd0e8] mono-num">
+                <div>\xB7 <strong>\u9AD8\u5854\u7B26\u6587\u5171\u9E23</strong>\uFF1A\u6BCF\u5347 1 \u7EA7 = \u5728\u7EBF\u6253\u602A\u548C\u79BB\u7EBF\u6302\u673A\u7684\u7B26\u6587\u6389\u7387 <strong>+35%</strong>\uFF08\u70B9\u6EE1\u5237\u9AD8\u53F7\u7B26\u6587\u5FEB\u4E00\u500D\u591A\uFF09\u3002</div>
+                <div>\xB7 <strong>\u6050\u6016\u88C2\u9699\u6D8C\u52A8</strong>\uFF1A\u6BCF\u5347 1 \u7EA7 = \u6697\u91D1\u88C5\u5907\u6389\u51FA\u6765\u81EA\u5E26 \u26051~3 LP \u4F20\u5947\u5B54\u7684\u6982\u7387\u500D\u7387 <strong>+0.25</strong>\u3002</div>
+                <div>\xB7 <strong>\u6DF1\u6E0A\u602A\u7FA4\u6269\u5F20</strong>\uFF1A\u6BCF\u5347 1 \u7EA7 = \u6BCF\u6CE2\u5237\u51FA\u6765\u7684\u602A\u7269\u6570\u91CF <strong>+1 \u53EA</strong>\uFF08\u7ECF\u9A8C\u4E0E\u6389\u843D\u53CC\u53CC\u53D8\u591A\uFF09\u3002</div>
+                <div>\xB7 <strong>\u4E16\u754C\u77F3\u788E\u7247\u5171\u9E23</strong>\uFF1A\u663E\u8457\u63D0\u9AD8\u540E\u671F\u5730\u56FE\u6389\u843D\u300C\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u300D\u7684\u6982\u7387\u3002</div>
+              </div>
             </div>
-            <div class="p-2.5 bg-[#0e0c0a] border border-[#2d2318] space-y-1">
-              <div class="font-bold text-yellow-200">3. \u6C38\u6052\u3010\u5723\u676F\u56FE\u9274\u5171\u9E23\u3011(Grail Resonance)</div>
-              <p class="text-[#b5a793]">\u6536\u96C6\u5E76\u89E3\u9501\u4E0D\u540C\u79CD\u7C7B\u7684\u6697\u91D1\u3001\u7EFF\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u4E0E\u7B26\u6587\uFF0C\u81EA\u52A8\u6FC0\u6D3B\u5168\u8D26\u53F7\u540C\u57DF\u5E38\u9A7B\u589E\u76CA\uFF1A</p>
-              <p class="text-[#cfc1ab]">\xB7 \u6BCF\u89E3\u9501 1 \u4EF6\u6697\u91D1/\u7B26\u8BED/\u5957\u88C5\u6C38\u4E45\u589E\u52A0\u5168\u5C40 <strong>+MF \u5BFB\u5B9D\u7387</strong> \u4E0E <strong>\u5DE5\u574A\u521D\u59CB FP \u953B\u9020\u6F5C\u80FD\u5956\u52B1</strong>\uFF1B<br/>\xB7 \u603B\u6536\u96C6\u5EA6\u8DE8\u8D8A <strong>35%\uFF08\u5B66\u8005\uFF09/ 65%\uFF08\u5927\u8D24\u8005\uFF09/ 90%\uFF08\u51A0\u5195\u5B97\u5E08\uFF09</strong> \u4E09\u5927\u91CC\u7A0B\u7891\u65F6\uFF0C\u89E3\u9501 <strong>+8%~+15% \u5723\u676F\u534F\u540C\u603B\u589E\u4F24</strong>\u3001<strong>\u7B26\u6587\u4E4B\u8BED\u94ED\u523B\u53D8\u91CF\u5E95\u7EBF\u62AC\u5347 (6%/12%/20%)</strong>\u3001<strong>\u57FA\u5FB7\u8D4C\u535A\u5E78\u8FD0\u500D\u7387 (1.18\xD7~1.60\xD7)</strong>\uFF0C\u5E76\u5C06\u771F\u5B9E\u79BB\u7EBF\u7D2F\u8BA1\u4E0A\u9650\u4ECE <strong>8 \u5C0F\u65F6\u6269\u5145\u81F3 12 \u5C0F\u65F6\u4EE5\u4E0A</strong>\u3002</p>
+
+            <div class="p-3 bg-[#0e0c0a] border border-[#33271a] space-y-1.5">
+              <div class="font-bold text-yellow-200 text-xs">3. \u5723\u676F\u56FE\u9274\u5171\u9E23\uFF08\u6253\u5230\u65B0\u88C5\u5907\u81EA\u52A8\u70B9\u4EAE\uFF0C\u5B58\u6863\u5185\u5168\u53F7\u6C38\u4E45\u53D8\u5F3A\uFF09</div>
+              <p class="text-[#c8baa5]"><strong>\u5728\u54EA\u70B9\u5F00</strong>\uFF1A\u70B9\u9876\u90E8<strong>\u3010\u{1F3C6} \u5723\u676F\u3011</strong>\u3002\u53EA\u8981\u4F60\u6253\u5230\u8FC7\u6216\u505A\u51FA\u8FC7\u67D0\u4EF6\u6697\u91D1\u3001\u7EFF\u88C5\u3001\u7B26\u6587\u4E4B\u8BED\u6216\u7B26\u6587\uFF08\u54EA\u6015\u540E\u6765\u5206\u89E3\u4E86\uFF09\uFF0C\u56FE\u9274\u5C31\u6C38\u4E45\u70B9\u4EAE\u5E76\u7D2F\u52A0\u5956\u52B1\uFF1A</p>
+              <div class="p-2 bg-[#17140d] border border-yellow-800/50 space-y-1 text-[#ece0be] mono-num">
+                <div>\xB7 <strong>\u6563\u4EF6\u6536\u96C6\u5956</strong>\uFF1A\u6BCF\u591A\u89E3\u9501 1 \u79CD\u65B0\u5723\u7269\uFF0C\u6C38\u4E45\u52A0\u5168\u5C40 <strong>+MF \u5BFB\u5B9D\u7387</strong> \u4E0E\u88C5\u5907\u521D\u59CB <strong>FP \u953B\u9020\u6F5C\u80FD</strong>\u3002</div>
+                <div>\xB7 <strong>35% \u5B66\u8005\u91CC\u7A0B\u7891</strong>\uFF1A\u5168\u5C40\u603B\u4F24 <strong>+8%</strong> \xB7 \u7B26\u6587\u4E4B\u8BED\u968F\u673A\u53D8\u91CF\u5E95\u7EBF\u62AC\u9AD8 <strong>6%</strong> \xB7 \u79BB\u7EBF\u6302\u673A\u4E0A\u9650\u5347\u81F3 <strong>9\u5C0F\u65F6</strong>\u3002</div>
+                <div>\xB7 <strong>65% \u5927\u8D24\u8005\u91CC\u7A0B\u7891</strong>\uFF1A\u5168\u5C40\u603B\u4F24 <strong>+12%</strong> \xB7 \u7B26\u6587\u4E4B\u8BED\u53D8\u91CF\u5E95\u7EBF\u62AC\u9AD8 <strong>12%</strong> \xB7 \u79BB\u7EBF\u6302\u673A\u4E0A\u9650\u5347\u81F3 <strong>10.5\u5C0F\u65F6</strong>\u3002</div>
+                <div>\xB7 <strong>90% \u51A0\u5195\u5B97\u5E08\u91CC\u7A0B\u7891</strong>\uFF1A\u5168\u5C40\u603B\u4F24 <strong>+15%</strong> \xB7 \u7B26\u6587\u4E4B\u8BED\u53D8\u91CF\u5E95\u7EBF\u62AC\u9AD8 <strong>20%</strong> \xB7 \u57FA\u5FB7\u8D4C\u535A\u51FA\u6697\u91D1\u7EFF\u88C5\u7387 <strong>\xD71.60</strong> \xB7 \u79BB\u7EBF\u6302\u673A\u4E0A\u9650 <strong>12\u5C0F\u65F6+</strong>\uFF01</div>
+              </div>
             </div>
           </div>
         </div>
+        ` : ""}
 
-        <!-- \u4E8C\u3001\u89E3\u9501\u4F53\u7CFB (Unlocks, Awakening & Weapon Rules) -->
-        <div class="p-3.5 bg-[#101513] border border-emerald-700/60 space-y-2.5">
-          <div class="text-sm font-bold text-emerald-300 border-b border-[#1f3329] pb-1.5">\u4E8C\u3001\u3010\u89E3\u9501\u4F53\u7CFB Unlocks\u3011\uFF1A65/35 \u89C9\u9192\u663E\u5316\u3001\u6D41\u6D3E\u4E13\u6B66\u9650\u5236\u4E0E\u9ED8\u8BA4\u914D\u6B66\u3001\u5DE5\u574A/\u96BE\u5EA6/\u7EC8\u5C40\u8FDB\u5EA6\u95E8\u7981</div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed">
-            <div class="p-2.5 bg-[#0b0f0d] border border-[#1f3027] space-y-1">
-              <div class="font-bold text-emerald-200">1. 65/35 \u4E3B\u526F\u53CC\u4FEE\u5B9A\u5951\uFF1A6 \u70B9\u89C9\u9192 \u2192 18 \u70B9\u663E\u5316</div>
-              <p class="text-[#b5cab9]">\xB7 <strong>\u4E3B\u4E13\u7CBE (65% \xB7 \u5355\u69FD Lv.20)</strong>\uFF1A\u6295\u5165\u7B2C 1 \u70B9\u4E3B\u4FEE\u6280\u80FD\u5373\u5B9A\u5951\u9501\u5B9A <strong>\u8DEF\u7EBFA \u6216 \u8DEF\u7EBFB</strong>\uFF08\u672A\u6295\u70B9\u524D\u53EF\u81EA\u7531\u5207\u6362\uFF0C\u9501\u5B9A\u540E\u70B9\u51FB\u3010\u2726 \u6D17\u70B9\u3011\u5373\u53EF\u968F\u65F6\u91CD\u9009\uFF09\u3002</p>
-              <p class="text-[#b5cab9]">\xB7 <strong>\u526F\u4E13\u7CBE 6 \u70B9\u3010\u57FA\u77F3\u89C9\u9192\u3011</strong>\uFF1A\u526F\u4FEE\u603B\u6C60 24 \u70B9\u786C\u5C01\u9876\uFF08\u5355\u69FD\u4E0A\u9650 12 \u7EA7\uFF09\u3002\u7D2F\u8BA1\u6295\u5165 <strong>\u2265 6 \u70B9</strong> \u6B63\u5F0F\u5524\u9192 56 \u79CD\u53CC\u804C\u4E13\u5C5E\u57FA\u77F3\uFF08\u72EC\u7ACB <strong>1.12\xD7</strong> \u8D77\u6B65\u4E58\u533A\uFF09\u5E76\u6309 <code class="text-amber-200 mono-num">\u6295\u5165\u70B9/18</code> \u6BD4\u4F8B\u6FC0\u6D3B\u526F\u4FEE\u5E38\u9A7B\u88AB\u52A8\uFF080~5 \u70B9\u65F6\u4E0D\u767D\u9001\u5C5E\u6027\uFF09\u3002</p>
-              <p class="text-[#b5cab9]">\xB7 <strong>\u526F\u4E13\u7CBE 18 \u70B9\u3010\u4E8C\u9636\u6218\u573A\u663E\u5316\u3011</strong>\uFF1A\u526F\u4FEE\u7D2F\u8BA1\u6295\u5165 <strong>\u2265 18 \u70B9</strong> \u65F6\uFF0C\u8DE8\u754C\u534F\u6218\u5B9E\u4F53\uFF08\u5143\u7D20\u6CD5\u9635/\u94A2\u94C1\u6784\u88C5/\u5723\u5149\u5BA1\u5224/\u7075\u72FC\u56FE\u817E/\u6697\u5F71\u8BE1\u96F7\uFF09\u6B63\u5F0F\u5E38\u9A7B\u964D\u4E34\u6218\u573A\u5468\u671F\u81EA\u52A8\u534F\u540C\u8F70\u51FB\uFF01</p>
+        ${showSec("unlocks") ? `
+        <!-- \u7B2C\u4E8C\u7AE0\uFF1A\u89E3\u9501\u4E0E\u4E13\u6B66\u4F53\u7CFB\u8BE6\u89E3 -->
+        <div class="p-3.5 bg-[#101513] border border-emerald-700/60 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f3329] pb-2">
+            <div class="text-sm font-bold text-emerald-300">\u7B2C\u4E8C\u7AE0 \xB7 \u3010\u89E3\u9501 Unlocks &amp; \u6D41\u6D3E\u4E13\u6B66\u3011\u8BE6\u89E3 \u2014\u2014 \u51E0\u70B9\u5F00\u53CC\u804C\u5927\u62DB\uFF1F\u62FF\u9519\u6B66\u5668\u4E3A\u4EC0\u4E48\u4E0D\u80FD\u653E\u6280\u80FD\uFF1F</div>
+            <span class="text-[11px] mono-num text-emerald-200">\u64CD\u4F5C\u4F4D\u7F6E\uFF1A\u3010\u2726 \u89D2\u8272\u3011\u52A0\u70B9\u9762\u677F / \u3010\u2692 \u796D\u575B\u3011\u5404\u6253\u9020\u9875</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-[11px] leading-relaxed">
+            <div class="p-3 bg-[#0b0f0d] border border-[#1f3328] space-y-2">
+              <div class="font-bold text-emerald-200 text-xs">1. \u89D2\u8272\u6280\u80FD\u6811\u300CA/B \u8DEF\u7EBF\u5B9A\u5951\u300D\u4E0E\u300C\u526F\u4FEE 6 \u70B9 / 18 \u70B9\u4E24\u6863\u89E3\u9501\u300D</div>
+              <p class="text-[#c5dcd0]">\u6253\u5F00<strong>\u3010\u2726 \u89D2\u8272\u3011</strong>\u9875\u4F60\u4F1A\u770B\u5230\u5DE6\u8FB9\u662F<strong>\u4E3B\u4E13\u7CBE\uFF08\u536065%\u6838\u5FC3\u6218\u529B\uFF0C\u6BCF\u4E2A\u6280\u80FD\u53EF\u70B9\u5230 20 \u7EA7\uFF09</strong>\uFF0C\u53F3\u8FB9\u662F<strong>\u526F\u4E13\u7CBE\uFF08\u536035%\u8F85\u52A9\u6218\u529B\uFF0C\u603B\u5171\u6700\u591A\u6295 24 \u70B9\uFF0C\u5355\u4E2A\u6280\u80FD\u4E0A\u9650 12 \u7EA7\uFF09</strong>\uFF1A</p>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-[11px] mono-num">
+                  <thead>
+                    <tr class="bg-[#132019] text-emerald-200">
+                      <th class="p-1.5 text-left border border-[#233b2e]">\u5173\u952E\u8282\u70B9</th>
+                      <th class="p-1.5 text-left border border-[#233b2e]">\u89E6\u53D1\u6761\u4EF6</th>
+                      <th class="p-1.5 text-left border border-[#233b2e]">\u5927\u767D\u8BDD\u6548\u679C\uFF08\u524D vs \u540E\uFF09</th>
+                    </tr>
+                  </thead>
+                  <tbody class="font-sans text-[#d5e6dc]">
+                    <tr>
+                      <td class="p-1.5 border border-[#1f3328] font-bold text-amber-200">\u4E3B\u4FEE A/B \u5B9A\u5951</td>
+                      <td class="p-1.5 border border-[#1f3328]">\u4E3B\u4FEE\u6295\u5165\u7B2C 1 \u70B9\u6280\u80FD</td>
+                      <td class="p-1.5 border border-[#1f3328]">\u9501\u5B9A\u5F53\u524D\u9009\u7684\u8DEF\u7EBF A \u6216 B\uFF08\u53E6\u4E00\u6761\u8DEF\u7EBF\u6280\u80FD\u4E0D\u53EF\u52A0\u70B9\uFF0C\u9632\u52A0\u6B6A\uFF1B\u60F3\u6362\u8DEF\u7EBF\u968F\u65F6\u70B9<strong>\u3010\u2726 \u963F\u5361\u62C9\u6D17\u70B9\u3011</strong>\u5373\u53EF\u91CD\u9009\uFF09\u3002</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#1f3328] font-bold text-emerald-300">\u526F\u4FEE 6 \u70B9\u89C9\u9192</td>
+                      <td class="p-1.5 border border-[#1f3328]">\u53F3\u8FB9\u526F\u4FEE\u7D2F\u8BA1\u6295\u6EE1 <strong>6 \u70B9</strong></td>
+                      <td class="p-1.5 border border-[#1f3328]"><strong>5\u70B9\u65F6 = 0\u52A0\u6210</strong>\uFF1B\u70B9\u4E0B<strong>\u7B2C 6 \u70B9\u77AC\u95F4</strong>\u70B9\u4EAE\u4E13\u5C5E\u3010\u53CC\u804C\u8715\u53D8\u57FA\u77F3\u3011\uFF08\u603B\u4F24\u5BB3\u7ACB\u523B\u72EC\u7ACB <strong>\xD71.12 \u8D77\u6B65</strong>\uFF09\u5E76\u89E3\u9501\u526F\u4FEE\u5E38\u9A7B\u88AB\u52A8\uFF01</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#1f3328] font-bold text-cyan-300">\u526F\u4FEE 18 \u70B9\u663E\u5316</td>
+                      <td class="p-1.5 border border-[#1f3328]">\u53F3\u8FB9\u526F\u4FEE\u7D2F\u8BA1\u6295\u6EE1 <strong>18 \u70B9</strong></td>
+                      <td class="p-1.5 border border-[#1f3328]">\u6218\u573A\u4E0A<strong>\u6C38\u4E45\u591A\u51FA\u4E00\u4E2A\u5168\u81EA\u52A8\u66FF\u4F60\u8F70\u70B8/\u6297\u602A\u7684\u4E8C\u9636\u534F\u6218\u5B9E\u4F53</strong>\uFF08\u5982\u5143\u7D20\u6CD5\u9635\u3001\u94A2\u94C1\u6784\u88C5\u4F53\u3001\u5723\u5149\u5BA1\u5224\u5251\u3001\u8352\u91CE\u7075\u72FC\u6216\u6697\u5F71\u673A\u5173\u96F7\uFF09\uFF01</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#1f3328] font-bold text-yellow-200">Lv.30/60/90 \u7A81\u7834</td>
+                      <td class="p-1.5 border border-[#1f3328]">\u89D2\u8272\u5347\u5230 30 / 60 / 90 \u7EA7</td>
+                      <td class="p-1.5 border border-[#1f3328]">\u6BCF\u8DE8\u8FC7\u4E00\u6863\u6C38\u4E45\u767D\u9001 <strong>+1 \u6240\u6709\u6280\u80FD\u7B49\u7EA7</strong>\uFF0890\u7EA7\u5171\u767D\u9001 +3 \u5168\u6280\u80FD\uFF09\uFF01</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div class="p-2.5 bg-[#0b0f0d] border border-[#1f3027] space-y-1">
-              <div class="font-bold text-amber-200">2. \u6D41\u6D3E\u672C\u547D\u4E13\u6B66\u9650\u5236 &amp; \u5207\u8DEF\u7EBF\u81EA\u52A8\u914D\u53D1\u9ED8\u8BA4\u6B66\u5668</div>
-              <p class="text-[#b5cab9]">\u4E13\u6709\u6B66\u5668\u6D41\u6D3E\u4E25\u683C\u7ED1\u5B9A\u4E3B\u624B\u6B66\u5668\u7C7B\u578B\uFF0C\u672A\u7A7F\u6234\u5BF9\u5E94\u6B66\u5668\u65F6<strong>\u65E0\u6CD5\u65BD\u653E\u8BE5\u4E13\u7CBE\u6B66\u6280\uFF08\u4EC5\u80FD\u5F92\u624B\u640F\u51FB\uFF09</strong>\uFF0C\u4E14\u4E3B\u624B\u69FD\u7981\u6B62\u6DF7\u7A7F\u51B2\u7A81\u6B66\u5668\uFF1A</p>
-              <p class="text-[#d7e8da]">\xB7 <strong>\u6714\u98CE\u6E38\u4FA0</strong>\uFF1A\u8DEF\u7EBF A\uFF08\u5F13\u9A6C\uFF09\u5FC5\u6301<strong>\u3010\u5F13\u6216\u5F29\u3011</strong>\uFF08\u526F\u624B\u4EC5\u9650\u7BAD\u888B\u6216\u53CC\u6301\u624B\u5F29\uFF09\uFF1B\u8DEF\u7EBF B\uFF08\u6807\u67AA\u9A6C\uFF09\u5FC5\u6301<strong>\u3010\u6807\u67AA/\u6218\u77DB\u3011</strong>\u3002<br/>\xB7 <strong>\u591C\u5E37\u523A\u5BA2</strong>\uFF1A\u8DEF\u7EBF B\uFF08\u51E4\u51F0\u6B66\u5B66\uFF09\u5FC5\u6301<strong>\u3010\u523A\u5BA2\u62F3\u722A\u3011</strong>\uFF08\u8DEF\u7EBF A \u673A\u5173\u54E8\u536B\u517C\u5BB9\u62F3\u722A\u4E0E\u6CD5\u7CFB\u5251\u9524\uFF09\u3002<br/>\xB7 <strong>\u8346\u68D8\u82E6\u4FEE(A/B) / \u5723\u5802\u88C1\u51B3(B) / \u8352\u91CE\u53E4\u796D\u53F8(B)</strong>\uFF1A\u5FC5\u6301\u5BF9\u5E94<strong>\u3010\u8FD1\u6218\u5175\u5203 / \u94C1\u6728\u53D8\u5F62\u6756\u3011</strong>\uFF0C\u4E0D\u53EF\u7A7A\u624B\u6216\u6301\u5F13\u5F29\u65BD\u5C55\u8FD1\u6218\u6218\u6280\u3002<br/>\xB7 <strong>\u8D34\u5FC3\u4FDD\u5E95</strong>\uFF1A\u5EFA\u53F7\u6216\u5207\u6362\u8DEF\u7EBF A/B \u65F6\uFF0C\u82E5\u8EAB\u4E0A\u65E0\u517C\u5BB9\u6B66\u5668\uFF0C\u7CFB\u7EDF<strong>\u81EA\u52A8\u88C5\u5907\u5E93\u5B58\u5951\u5408\u5175\u5203\u6216\u514D\u8D39\u914D\u53D1\u8BE5\u8DEF\u7EBF\u9ED8\u8BA4\u521D\u59CB\u5316\u6B66\u5668</strong>\uFF08\u5DF2\u5B9A\u5951\u65F6\u82E5\u8BEF\u62C6\u6B66\u5668\uFF0C\u518D\u6B21\u70B9\u51FB\u5F53\u524D\u8DEF\u7EBF\u5361\u7247\u5373\u53EF\u4E00\u952E\u8865\u9886\u9ED8\u8BA4\u6B66\u5668\uFF09\u3002</p>
-            </div>
-            <div class="p-2.5 bg-[#0b0f0d] border border-[#1f3027] space-y-1">
-              <div class="font-bold text-sky-200">3. \u96BE\u5EA6\u3001\u5DE5\u574A\u96D5\u7422\u4E0E\u7EC8\u5C40\u73A9\u6CD5\u89E3\u9501\u9636\u68AF</div>
-              <p class="text-[#b5cab9]">\xB7 <strong>\u666E\u901A (Lv.1~35)</strong>\uFF1A\u602A 0 \u514D\u75AB(\u226475%)\uFF0C\u6700\u9AD8 12# \u7B26\u6587\uFF0C15 \u7C89\u5C18\u96D5\u7422\u8FC7\u6E21\u4EAE\u91D1\u5B9D\u73E0\uFF1B\u4E94\u5E55\u9996\u6740\u6C38\u4E45\u8D50\u798F\u6280\u80FD\u70B9/\u751F\u547D/\u5168\u6297/\u6253\u5B54\u5238\u3002<br/>\xB7 <strong>\u5669\u68A6 (\u901A\u5173\u666E\u901AD15 \xB7 \u63A8\u8350Lv.36+)</strong>\uFF1A\u602A\u81F3\u591A\u5355\u514D\u75AB(\u6B21\u7CFB\u226485%)\uFF0C\u6700\u9AD8 21# \u7B26\u6587\uFF0C15 \u7C89\u5C18\u89E3\u9501 <strong>12% \u6697\u91D1\u5F69\u8679\u523B\u9762\u6C60</strong>\uFF1B\u8FBE <strong>Lv.60+</strong> \u89E3\u9501 <code class="text-amber-200 mono-num">45\u7C89\u5C18+1\u4E16\u754C\u77F3</code> <strong>\u5B9A\u5411\u51DD\u7EC3\u57FA\u77F3\u795E\u73E0</strong>\u3002<br/>\xB7 <strong>\u5730\u72F1 (\u901A\u5173\u5669\u68A6D15 \xB7 \u63A8\u8350Lv.71+)</strong>\uFF1A\u602A\u81F3\u591A\u53CC\u514D\u75AB(\u4E09\u7CFB\u226495%)\uFF0C\u89E3\u9501 <strong>33# \u5168\u7B26\u6587\u3001\u516D\u7CFB\u7834\u514D\u5927\u677F\u3001\u7EA2\u95E8\u4E09\u94A5\u3001\u56DB\u8272\u6D17\u70B9\u7CBE\u534E\u4E0E\u56DB\u9636\u82E6\u75DB\u8A93\u7EA6 (WT0~WT3)</strong>\uFF1B\u901A\u5173\u5F53\u524D\u96BE\u5EA6 D15 \u5DF4\u5C14\u89E3\u9501 <strong>\u26A1\u6050\u6016\u5730\u5E26\u8FFD\u7EA7</strong> \u4E0E <strong>\u{1F404}\u79D8\u5BC6\u5976\u725B\u5173</strong>\uFF1B<strong>Lv.75+</strong> \u5F00\u653E 15 \u7C89\u5C18\u60CA\u559C\u57FA\u77F3\u73E0\uFF1B<strong>Lv.93</strong> \u8D4C\u535A\u84DD\u94FE\u89E3\u9501 <code class="text-amber-200 mono-num">+2\u5168\u6280/20%FCR</code> \u6BD5\u4E1A\u624B\u5DE5\u6A59\u94FE\u3002</p>
+
+            <div class="p-3 bg-[#0b0f0d] border border-[#1f3328] space-y-2">
+              <div class="font-bold text-amber-200 text-xs">2. \u6D41\u6D3E\u672C\u547D\u4E13\u6B66\u9650\u5236\uFF08\u62FF\u9519\u6B66\u5668\u4E0D\u80FD\u653E\u6280\u80FD \xB7 \u5207\u8DEF\u7EBF\u81EA\u52A8\u53D1\u9ED8\u8BA4\u6B66\u5668\uFF01\uFF09</div>
+              <p class="text-[#c5dcd0]">\u5C31\u50CF\u5F13\u7BAD\u624B\u6CA1\u62FF\u5F13\u5C04\u4E0D\u51FA\u591A\u91CD\u7BAD\u4E00\u6837\uFF0C\u6240\u6709<strong>\u7ED1\u5B9A\u7279\u5B9A\u5175\u5668\u7684\u6B66\u6280\u6D41\u6D3E</strong>\u90FD\u6709\u4E25\u683C\u7684\u6B66\u5668\u6821\u9A8C\u2014\u2014<strong>\u6CA1\u62FF\u5BF9\u5E94\u6B66\u5668\u65F6\uFF0C\u4E13\u7CBE\u6280\u80FD\u4F1A\u81EA\u52A8\u7F6E\u7070\u7981\u7528\uFF08\u89D2\u8272\u53EA\u80FD\u6253\u666E\u901A\u5F92\u624B\u640F\u51FB\uFF09\uFF0C\u88C5\u5907\u680F\u4E5F\u4F1A\u963B\u6B62\u7A7F\u9519\u6B66\u5668</strong>\uFF1A</p>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-[11px]">
+                  <thead>
+                    <tr class="bg-[#1b1a12] text-amber-200">
+                      <th class="p-1.5 text-left border border-[#2c2a1e]">\u804C\u4E1A\u4E0E\u8DEF\u7EBF</th>
+                      <th class="p-1.5 text-left border border-[#2c2a1e]">\u5FC5\u987B\u88C5\u5907\u7684\u4E3B\u624B\u6B66\u5668</th>
+                      <th class="p-1.5 text-left border border-[#2c2a1e]">\u81EA\u52A8\u914D\u53D1\u9ED8\u8BA4\u521D\u59CB\u5316\u6B66\u5668</th>
+                    </tr>
+                  </thead>
+                  <tbody class="text-[#dfd7c5]">
+                    <tr>
+                      <td class="p-1.5 border border-[#262419] font-bold text-emerald-200">\u6714\u98CE\u6E38\u4FA0 \xB7 \u8DEF\u7EBF A (\u5F13\u9A6C)</td>
+                      <td class="p-1.5 border border-[#262419]"><strong>\u5F13 \u6216 \u5F29</strong>\uFF08\u526F\u624B\u4EC5\u9650\u7BAD\u888B\u6216\u53CC\u6301\u624B\u5F29\uFF09</td>
+                      <td class="p-1.5 border border-[#262419]">\u730E\u4EBA\u77ED\u5F13 + \u7C97\u76AE\u7BAD\u888B</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#262419] font-bold text-cyan-200">\u6714\u98CE\u6E38\u4FA0 \xB7 \u8DEF\u7EBF B (\u6807\u67AA\u9A6C)</td>
+                      <td class="p-1.5 border border-[#262419]"><strong>\u4E9A\u9A6C\u900A\u6807\u67AA \u6216 \u6218\u77DB</strong>\uFF08\u53EF\u914D\u76FE\u724C\uFF09</td>
+                      <td class="p-1.5 border border-[#262419]">\u7F57\u683C\u730E\u6740\u6807\u67AA</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#262419] font-bold text-purple-200">\u591C\u5E37\u523A\u5BA2 \xB7 \u8DEF\u7EBF B (\u51E4\u51F0\u6B66\u5B66)</td>
+                      <td class="p-1.5 border border-[#262419]"><strong>\u523A\u5BA2\u62F3\u722A</strong>\uFF08\u652F\u6301\u53CC\u722A\u53CC\u6301\u683C\u6321\uFF09</td>
+                      <td class="p-1.5 border border-[#262419]">\u5F71\u94C1\u8155\u722A</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#262419] font-bold text-amber-200">\u82E6\u4FEE\u86EE(A/B) / \u5723\u5802(B) / \u53E4\u796D\u53F8(B)</td>
+                      <td class="p-1.5 border border-[#262419]"><strong>\u8FD1\u6218\u5200\u5251\u9524\u65A7\u957F\u67C4 / \u53D8\u5F62\u517D\u6756</strong>\uFF08\u7981\u62FF\u5F13\u5F29\uFF09</td>
+                      <td class="p-1.5 border border-[#262419]">\u82E6\u4FEE\u9614\u5251 / \u5723\u5802\u8FDE\u67B7 / \u94C1\u6728\u517D\u6756</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#262419] text-stone-300">\u82CD\u7A79 / \u5723\u9AB8 / \u53F8\u8FB0 / \u5723\u5802A / \u523A\u5BA2A / \u53E4\u796D\u53F8A</td>
+                      <td class="p-1.5 border border-[#262419]">\u6CD5\u7CFB\u4E0E\u673A\u5173\u6D41\uFF1A<strong>\u81EA\u7531\u6CD5\u5668/\u5251\u76FE</strong>\uFF08\u7CBE\u795E\u5251\u3001\u6A61\u6811\u8FDE\u67B7\u7B49\u901A\u7528\uFF09</td>
+                      <td class="p-1.5 border border-[#262419]">\u5B66\u5F92\u6CD5\u7403 / \u796D\u53F8\u77ED\u5251\u7B49</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="text-[11px] text-amber-200/95">\u{1F4A1} <strong>\u9632\u5361\u624B\u8D34\u5FC3\u673A\u5236</strong>\uFF1A\u5EFA\u53F7\u6216\u5207\u6362\u8DEF\u7EBF A/B \u65F6\uFF0C\u7CFB\u7EDF\u4F1A<strong>\u4F18\u5148\u4ECE\u4F60\u80CC\u5305/\u4ED3\u5E93\u7A7F\u4E0A\u7B26\u5408\u8BE5\u8DEF\u7EBF\u7684\u6700\u5F3A\u6B66\u5668\uFF0C\u6CA1\u6709\u5C31\u514D\u8D39\u53D1\u4E00\u628A 0 \u95E8\u69DB\u9ED8\u8BA4\u6B66\u5668</strong>\uFF01\u4E07\u4E00\u4E0D\u5C0F\u5FC3\u628A\u6B66\u5668\u62C6\u4E86\uFF0C\u53BB\u3010\u2726 \u89D2\u8272\u3011\u9875\u70B9\u4E00\u4E0B\u5F53\u524D\u8DEF\u7EBF\u5361\u7247\u5C31\u80FD\u7ACB\u523B\u514D\u8D39\u8865\u9886\u3002</div>
             </div>
           </div>
-        </div>
 
-        <!-- \u4E09\u3001\u8C10\u632F\u4F53\u7CFB (Harmonic Synergy) -->
-        <div class="p-3.5 bg-[#141018] border border-purple-700/60 space-y-2.5">
-          <div class="text-sm font-bold text-purple-200 border-b border-[#2e2138] pb-1.5">\u4E09\u3001\u3010\u8C10\u632F\u4F53\u7CFB Harmonic Synergy\u3011\uFF1A\u786C\u70B9\u6280\u80FD\u4E92\u534F\u3001\u5F02\u6784\u8D44\u6E90\u6052\u6E29/\u4FDD\u7403\u8C10\u632F\u30012+3+\u534E\u6212\u53CC\u6EE1\u5957\u4E0E\u57FA\u77F3\u8F6C\u4F24\u8C10\u632F</div>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px] leading-relaxed">
-            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
-              <div class="font-bold text-purple-300">1. \u57FA\u7840\u6280\u80FD\u786C\u70B9\u534F\u540C\u8C10\u632F</div>
-              <p class="text-[#bfb3c9]">\u53EA\u6709\u4EB2\u624B\u6295\u5165\u7684<strong>\u57FA\u7840\u6280\u80FD\u786C\u70B9 (1~20\u7EA7)</strong> \u4F1A\u6309\u767E\u5206\u6BD4\u653E\u5927\u540C\u6D41\u6D3E\u4F19\u4F34\u6280\u80FD\uFF08\u88C5\u5907 <code class="text-amber-200 mono-num">+\u5168\u6280\u80FD</code> \u63D0\u5347\u57FA\u7840\u500D\u7387\u4F46\u4E0D\u8BA1\u5165\u786C\u70B9\u4E92\u534F\uFF09\uFF1A\u540C\u8DEF\u7EBF\u53CC\u4E3B\u653B\u6EE1 20 \u786C\u70B9\u4E92\u8D60 <strong>+20%~+36%</strong> \u72EC\u7ACB\u534F\u540C\uFF0C\u53CC\u673A\u5236\u69FD\u6EE1\u786C\u70B9\u63D0\u4F9B\u6700\u9AD8 <strong>+38%</strong> \u6838\u5FC3\u8C10\u632F\u3002</p>
-            </div>
-            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
-              <div class="font-bold text-sky-300">2. \u804C\u4E1A\u5F02\u6784\u8D44\u6E90\u95ED\u73AF\u8C10\u632F</div>
-              <p class="text-[#bfb3c9]">\xB7 <strong>\u53F8\u8FB0\u7089\u6E29\u8C10\u632F</strong>\uFF1A\u8DEF\u7EBF A \u7EF4\u6301 <strong>[58\xB0..88\xB0]</strong> \u9EC4\u91D1\u6052\u6E29\u5E26\u5E38\u9A7B\u76F4\u51CF <strong>2 \u5E27</strong>\u65BD\u6CD5\u5E76\u83B7 <code class="text-amber-200 mono-num">+35%FCR/+14%\u66B4\u51FB/-10%\u7A7F\u6297</code>\uFF1B\u8DEF\u7EBF B \u84C4\u70ED <code class="text-amber-200 mono-num">\u226575\xB0</code> \u63D0\u901F 1 \u5E27\u5E76\u503E\u6CFB\u8D85\u65B0\u661F\u6838\u7206\u3002<br/>\xB7 <strong>\u6B66\u5B66/\u65E0\u76F8\u4FDD\u7403\u8C10\u632F</strong>\uFF1A\u300A\u9A6C\u8D5B\u514B\u300B\u4E0E\u3010\u2605\u65E0\u76F8\u805A\u6C14\u3011\u6700\u9AD8 <strong>85% \u6982\u7387\u7EC8\u7ED3\u6280\u4E0D\u8017\u805A\u6C14\u7403/\u4F59\u70EC</strong>\uFF0C\u5B9E\u73B0\u6EE1 3 \u7403\u4E94\u8FDE\u9F99\u722A\u65E0\u7F1D\u8FDE\u53D1\uFF01</p>
-            </div>
-            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
-              <div class="font-bold text-emerald-300">3. 2+3+\u7687\u5BB6\u534E\u6212\u53CC\u6EE1\u5957\u8C10\u632F</div>
-              <p class="text-[#bfb3c9]">\u4F69\u6234\u6697\u91D1<strong>\u3010\u8D6B\u62C9\u8FEA\u59C6\u7687\u5BB6\u534E\u6212\u3011</strong>\uFF08\u5DF2\u7A7F <code class="text-amber-200 mono-num">\u22652</code> \u4EF6\u7684\u5957\u88C5\u9700\u6C42\u4EF6\u6570 <code class="text-amber-200 mono-num">-1</code>\uFF09\uFF1A\u5B9E\u7A7F <strong>2 \u4EF6\u53CC\u804C\u5951\u7EA6\u7EFF\u88C5 (2/2\u6EE1\u5957) + (N-1) \u4EF6\u672C\u804C\u4E3B\u5957</strong>\uFF0C\u5373\u53EF\u540C\u65F6\u6FC0\u6D3B<strong>\u53CC\u6EE1\u5957\u91D1\u5149\u5723\u73AF</strong>\uFF0C\u8FD8\u80FD\u7A7A\u51FA\u6B66\u5668/\u76FE\u724C/\u80F8\u7532\u4F4D\u7A7F\u6234\u300A\u8C1C\u56E2\u300B\u300A\u6094\u6068\u300B\u6216\u4E94\u5E55\u9B54\u795E\u7279\u7EFF (MI)\uFF01</p>
-            </div>
-            <div class="p-2.5 bg-[#0d0a10] border border-[#2b1f36] space-y-1">
-              <div class="font-bold text-orange-300">4. \u57FA\u77F3\u795E\u73E0\u4E0E100%\u8DE8\u7CFB\u8F6C\u4F24\u8C10\u632F</div>
-              <p class="text-[#bfb3c9]">\xB7 <strong>100% \u8DE8\u7CFB\u8F6C\u4F24</strong>\uFF1A\u3010\u2605\u51DB\u51AC\u591C\u5203(\u7269\u8F6C\u51B0)\u3011\u3010\u2605\u8680\u9AA8\u6BD2\u821E(\u7269/\u708E\u96F7\u8F6C\u6BD2)\u3011\u3010\u2605\u708E\u8A93\u88C1\u51B3(\u7269\u8F6C\u706B)\u3011\u5C06\u7269\u7406\u6B66\u6280\u5F7B\u5E95\u6539\u5199\u4E3A\u5BF9\u5E94\u5143\u7D20\uFF0C\u65E0\u7F1D\u5403\u5143\u7D20\u7834\u514D\u677F\u3001\u5F69\u8679\u523B\u9762\u7A7F\u6297\u4E0E\u53CC\u804C\u540C\u7CFB\u5171\u9E23\uFF01<br/>\xB7 <strong>\u673A\u5236\u6539\u5199\u57FA\u77F3</strong>\uFF1A\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011(\u5C01\u5370\u66B4\u51FB\u6362\u5168\u5143\u7D20\u76F4\u4F24\u4E0E\u6301\u7EED\u5730\u9762\u4F24\u5BB3 <strong>\xD71.38</strong> \u72EC\u7ACB\u4E58\u533A)\u3001\u3010\u2605\u94C1\u58C1\u53CD\u9707 RATA\u3011(\u603B\u62A4\u7532\u4E0E\u683C\u6321\u6298\u7B97\u4E3B\u653B\u70B9\u4F24)\u3001\u3010\u2605\u9C9C\u8840\u9B54\u6CD5\u3011\u3002</p>
-            </div>
+          <div class="p-2.5 bg-[#0c120f] border border-[#233b2e] text-[11px] text-[#c7ddd0] leading-relaxed">
+            <strong class="text-sky-300">\u{1F513} \u96BE\u5EA6\u4E0E\u5DE5\u574A\u9AD8\u7EA7\u914D\u65B9\u89E3\u9501\u7B49\u7EA7\u8868</strong>\uFF1A
+            <strong>\u666E\u901A\u96BE\u5EA6(Lv.1~35)</strong> \u602A\u65E0\u514D\u75AB\u3001\u6700\u9AD8\u6389 12# \u7B26\u6587\uFF0C15\u7C89\u5C18\u6413\u9EC4\u5B9D\u73E0 \u2192
+            <strong>\u901A\u5173\u666E\u901AD15\u5DF4\u5C14\u8FDB\u5669\u68A6(\u63A8\u8350Lv.36+)</strong> \u6700\u9AD8\u6389 21# \u7B26\u6587\uFF0C15\u7C89\u5C18\u89E3\u9501 <strong>12%\u6697\u91D1\u5F69\u8679\u523B\u9762\u5B9D\u73E0</strong> \u2192
+            <strong>Lv.60+</strong> \u5DE5\u574A\u89E3\u9501 <code class="text-amber-200 mono-num">45\u7C89\u5C18+1\u4E16\u754C\u77F3</code> <strong>100%\u5FC5\u51FA\u57FA\u77F3\u795E\u73E0</strong> \u2192
+            <strong>\u901A\u5173\u5669\u68A6D15\u8FDB\u5730\u72F1(\u63A8\u8350Lv.71+)</strong> \u89E3\u9501 <strong>33#\u5168\u7B26\u6587\u3001\u516D\u7CFB\u7834\u514D\u5927\u677F\u3001\u7EA2\u95E8\u4E09\u94A5\u3001\u56DB\u8272\u6D17\u70B9\u7CBE\u534E\u3001WT0~WT3\u82E6\u75DB\u8A93\u7EA6</strong> \u2192
+            <strong>\u901A\u5173\u5F53\u524D\u96BE\u5EA6D15</strong> \u89E3\u9501 <strong>\u26A1\u6050\u6016\u5730\u5E26</strong> \u4E0E <strong>\u{1F404}\u79D8\u5BC6\u5976\u725B\u5173</strong> \u2192
+            <strong>Lv.93+</strong> \u57FA\u5FB7\u8D4C\u84DD\u9879\u94FE\u5408\u6210\u5FC5\u8FDB <code class="text-amber-200 mono-num">+2\u5168\u6280\u80FD/+20%FCR</code> \u6BD5\u4E1A\u624B\u5DE5\u6A59\u94FE\u6C60\uFF01
           </div>
         </div>
+        ` : ""}
 
-        <!-- \u56DB\u3001\u5347\u534E\u4F53\u7CFB (Ascension) -->
-        <div class="p-3.5 bg-[#16110e] border border-rose-700/60 space-y-2.5">
-          <div class="text-sm font-bold text-rose-200 border-b border-[#36221c] pb-1.5">\u56DB\u3001\u3010\u5347\u534E\u4F53\u7CFB Ascension\u3011\uFF1A\u89D2\u8272\u56DB\u7EF4\u89C9\u9192\u4E0E 25fps \u6863\u4F4D\u7A81\u7834\u5347\u534E + \u5723\u7269\u56DB\u91CD\u7EC8\u5C40\u953B\u9020\u5347\u534E\u94FE</div>
+        ${showSec("synergy") ? `
+        <!-- \u7B2C\u4E09\u7AE0\uFF1A\u8C10\u632F\u4F53\u7CFB\u8BE6\u89E3 -->
+        <div class="p-3.5 bg-[#141018] border border-purple-700/60 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2138] pb-2">
+            <div class="text-sm font-bold text-purple-200">\u7B2C\u4E09\u7AE0 \xB7 \u3010\u8C10\u632F Harmonic Synergy\u3011\u8BE6\u89E3 \u2014\u2014 \u8001\u624B\u4F24\u5BB3\u6BD4\u65B0\u624B\u9AD8 10 \u500D\u7684 4 \u4E2A\u4E58\u7B97\u79D8\u8BC0</div>
+            <span class="text-[11px] mono-num text-purple-300">\u6838\u5FC3\u53E3\u8BC0\uFF1A\u786C\u70B9\u4E92\u534F \xD7 \u804C\u4E1A\u8D44\u6E90\u9501\u6863 \xD7 2+3+\u534E\u6212\u53CC\u6EE1\u5957 \xD7 100%\u8F6C\u4F24\u8D85\u8F7D</span>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] leading-relaxed">
-            <div class="p-2.5 bg-[#0f0c0a] border border-[#30201a] space-y-1.5">
-              <div class="font-bold text-amber-200">1. \u89D2\u8272\u9762\u677F\u56DB\u7EF4\u89C9\u9192\u4E0E 25fps \u5E27\u7387\u9636\u4F4D\u5347\u534E\uFF08\u8DE8\u8D8A\u5373\u89E6\u53D1\u91D1\u7FE0\u664B\u5347\u5723\u73AF\uFF09</div>
-              <p class="text-[#cbb9ad]">\xB7 <strong>156 \u529B\u91CF\u3010\u91CD\u88C5\u541B\u4E3B\u7EDF\u5FA1\u3011</strong>\uFF1A\u603B\u529B\u91CF\u8FBE 156 \u89E3\u9501 <strong>+4% \u7269\u7406\u51CF\u514D / +8% \u5168\u6297 / +5% \u538B\u788E\u6253\u51FB (CB)</strong>\uFF0C\u5E76\u7A7F\u6234 4 \u5B54\u7EDF\u6CBB\u8005\u5927\u76FE\u3002<br/>\xB7 <strong>136 \u654F\u6377\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011</strong>\uFF1A\u603B\u654F\u6377\u8FBE 136 \u89E3\u9501 <strong>+10% IAS / +6% CB / \u66B4\u51FB\u4F24\u5BB3\u7531 1.45\xD7 \u5347\u534E\u81F3 1.62\xD7</strong>\uFF08\u6301\u771F\u76FE\u804C\u4E1A\u6309\u7ECF\u5178\u7B49\u7EA7\u654F\u6377\u516C\u5F0F\u52A8\u6001\u8FFD\u6EE1 <strong>75% \u5723\u76FE\u683C\u6321</strong>\uFF1B\u4E3B\u4FEE\u6E38\u4FA0\u8FBE <strong>183 \u654F\u6377</strong>\u5347\u534E <strong>100% \u6EE1\u7A7F\u523A\u7BAD</strong>\uFF09\u3002<br/>\xB7 <strong>120 \u7CBE\u529B\u3010\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE\u3011</strong>\uFF1A\u603B\u7CBE\u529B\u8FBE 120 \u89E3\u9501 <strong>+6% FCR \u4E0E 22%~32% \u6CD5\u529B\u62B5\u4F24\u7ED3\u754C</strong>\uFF0C\u7EAF\u6CD5\u7CFB\u4EAB\u6700\u9AD8 <strong>1.85\xD7</strong> \u72EC\u7ACB\u7CBE\u529B\u6CD5\u4F24\u4E58\u533A\u3002<br/>\xB7 <strong>\u901F\u5EA6/\u786C\u76F4/\u6297\u6027\u5C01\u9876\u5347\u534E</strong>\uFF1A\u8DE8\u8D8A\u4EFB\u4E00 FCR/EIAS \u52A8\u4F5C\u5E27\u65AD\u70B9\uFF08\u6700\u9AD8 <strong>6F~7F \u795E\u57DF\u6863</strong>\uFF09\u3001FHR \u786C\u76F4\u5E27\u65AD\u70B9\u3001\u56DB\u6297\u5C01\u9876\u6216 50% \u7269\u514D\u4E0A\u9650\uFF08\u523A\u5BA2\u5F71\u6563\u7279\u6743 60%\uFF09\u5747\u76F4\u63A5\u5E26\u6765\u72EC\u7ACB\u603B\u4E58\u533A\u8D28\u53D8\u3002</p>
+            <div class="p-3 bg-[#0d0a10] border border-[#2c1f38] space-y-1.5">
+              <div class="font-bold text-purple-300 text-xs">1. \u6280\u80FD\u300C\u786C\u70B9\u4E92\u534F\u8C10\u632F\u300D\u2014\u2014 \u4E3A\u4EC0\u4E48\u8981\u628A\u540C\u8DEF\u7EBF\u53E6\u5916 3 \u4E2A\u6280\u80FD\u4E5F\u70B9\u6EE1\uFF1F</div>
+              <p class="text-[#cfc3da]"><strong>\u5927\u767D\u8BDD\u533A\u522B</strong>\uFF1A\u6280\u80FD\u7B49\u7EA7\u5206\u4E24\u79CD\u2014\u2014\u2460 \u4F60\u5347\u7EA7<strong>\u4EB2\u624B\u70B9\u8FDB\u53BB\u7684\u70B9\u6570\uFF08\u53EB\u300C\u786C\u70B9\u300D\uFF0C\u6700\u591A 20 \u70B9\uFF09</strong>\uFF1B\u2461 \u88C5\u5907\u8BCD\u6761\u52A0\u7684 <code class="text-amber-200 mono-num">+\u6240\u6709\u6280\u80FD</code>\uFF08\u53EB\u300C\u8F6F\u70B9\u300D\uFF09\u3002<strong>\u53EA\u6709\u4EB2\u624B\u70B9\u7684\u786C\u70B9\u4F1A\u7ED9\u540C\u8DEF\u7EBF\u7684\u4F19\u4F34\u6280\u80FD\u63D0\u4F9B\u72EC\u7ACB\u767E\u5206\u6BD4\u4E58\u7B97\u589E\u4F24\uFF01</strong></p>
+              <div class="p-2 bg-[#16111c] border border-purple-800/50 text-[#e4d7f2] mono-num">
+                <strong>\u7B97\u8D26\u4E3E\u4F8B</strong>\uFF1A\u7535\u6CD5\u53EA\u70B9\u6EE1 20 \u7EA7\u8FDE\u9501\u95EA\u7535\uFF0C\u5355\u53D1\u6253 <strong>1,000</strong> \u4F24\uFF1B\u5F53\u4F60\u628A\u540C\u8DEF\u7EBF\u7684\u3010\u95EA\u7535\u7BAD\u3011\u4E5F\u4EB2\u624B\u70B9\u6EE1 20 \u7EA7\uFF08\u6BCF\u70B9\u9001 +1.8% \u72EC\u7ACB\u534F\u540C = <strong>+36%</strong>\uFF09\uFF0C\u518D\u70B9\u6EE1\u524D\u4E24\u4E2A\u673A\u5236\u6280\uFF08\u518D\u9001 <strong>+38%</strong>\uFF09\uFF0C\u8FDE\u9501\u95EA\u7535\u76F4\u63A5\u53D8\u6210 <code class="text-amber-300">1000 \xD7 1.36 \xD7 1.38 = 1,877</code> \u4F24\uFF01
+              </div>
             </div>
-            <div class="p-2.5 bg-[#0f0c0a] border border-[#30201a] space-y-1.5">
-              <div class="font-bold text-fuchsia-200">2. \u88C5\u5907\u5723\u7269\u56DB\u91CD\u7EC8\u5C40\u5347\u534E\u6D41\u6C34\u7EBF\uFF08\u5E95\u6750\u5347\u9636 \u2192 FP \u7CBE\u94F8 \u2192 LP \u541E\u566C \u2192 \u74E6\u5C14\u8150\u5316\uFF09</div>
-              <p class="text-[#cbb9ad]">\xB7 <strong>\u7B2C\u4E00\u91CD \xB7 \u5E95\u6750\u4E8C\u6BB5\u5347\u9636</strong>\uFF1A\u5DE5\u574A\u6D88\u8017 <code class="text-amber-200 mono-num">8#+10#+3\u788E\u5757</code> \u5C06\u666E\u901A\u7EA7\u6697\u91D1/\u7EFF\u88C5/\u9EC4\u6A59\u88C5\u5347\u4E3A<strong>\u6269\u5C55\u7EA7</strong>\uFF0C\u518D\u8017 <code class="text-amber-200 mono-num">18#+21#+5\u788E\u5757</code> \u5347\u4E3A<strong>\u7CBE\u534E\u7EA7</strong>\uFF08\u57FA\u7840\u9632\u5FA1\u4E0E\u6B66\u5668\u767D\u5B57\u5E95\u4F24\u98DE\u8DC3\uFF1B\u65E0\u5F62\u6C34\u6676\u5251\u5347\u81F3\u5E7B\u5316\u4E4B\u5203\u4FDD\u7559 <strong>1.5\xD7 \u65E0\u5F62\u5E95\u4F24\u4E14\u5929\u751F\u6C38\u4E0D\u78E8\u635F</strong>\uFF09\u3002<br/>\xB7 <strong>\u7B2C\u4E8C\u91CD \xB7 FP \u953B\u9020\u6F5C\u80FD\u7CBE\u94F8</strong>\uFF1A\u6D88\u8017\u7269\u54C1\u81EA\u5E26 FP\uFF08\u53D7\u5723\u676F\u7B49\u7EA7\u52A0\u6210\uFF09\u5B9A\u5411\u5347\u9636\u6216\u91CD\u94F8\u4EAE\u91D1\u4E0E Lv.93 \u624B\u5DE5\u6A59\u88C5\u8BCD\u7F00\u3002<br/>\xB7 <strong>\u7B2C\u4E09\u91CD \xB7 \u26051~3 LP \u4F20\u5947\u6F5C\u80FD\u541E\u566C\u5347\u534E</strong>\uFF1A\u5E26 LP \u6F5C\u80FD\u7684\u6697\u91D1\u541E\u566C\u540C\u90E8\u4F4D 4 \u8BCD\u7F00\u4EAE\u91D1/\u624B\u5DE5\u88C5\uFF0C\u6C38\u4E45\u7EE7\u627F\u5176 1~3 \u6761\u6838\u5FC3\u8BCD\u7F00\u5347\u534E\u4E3A<strong>\u7D2B\u8272\u4F20\u5947\u878D\u5408\u795E\u88C5</strong>\u3002<br/>\xB7 <strong>\u7B2C\u56DB\u91CD \xB7 \u4E16\u754C\u4E4B\u77F3\u74E6\u5C14\u8150\u5316\u5347\u534E</strong>\uFF1A\u6D88\u8017\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u4E00\u9524\u5B9A\u97F3\u2014\u2014<strong>28%</strong> \u89C9\u9192 <code class="text-amber-200 mono-num">+1\u5168\u6280/+10%FCR/-8%\u654C\u6297</code> \u795E\u7EA7\u8150\u5316\u57FA\u5E95\uFF0C<strong>24%</strong> \u6EE1\u5B54/<code class="text-amber-200 mono-num">+15%\u5168\u6297</code>\uFF0C<strong>24%</strong> \u5168\u8BCD\u7F00\u6570\u503C\u8D85\u8F7D <code class="text-amber-200 mono-num">+25%</code>\uFF0C<strong>24%</strong> \u7816\u5316\u9000\u5316\u98CE\u9669\uFF08\u6838\u5FC3\u5B64\u54C1\u5207\u8BB0\u5148\u70B9\u4EAE <span class="text-amber-300">\u{1F512} \u9501\u5B9A</span> \u4FDD\u62A4\uFF01\uFF09\u3002</p>
+
+            <div class="p-3 bg-[#0d0a10] border border-[#2c1f38] space-y-1.5">
+              <div class="font-bold text-emerald-300 text-xs">2. \u300C2+3+\u7687\u5BB6\u534E\u6212\u300D\u53CC\u6EE1\u5957\u8C10\u632F \u2014\u2014 \u4E3A\u4EC0\u4E48\u6BD5\u4E1A\u88C5\u80FD\u540C\u65F6\u4EAE\u4E24\u5957\u6EE1\u7EFF\u88C5\uFF1F</div>
+              <p class="text-[#cfc3da]">\u6697\u91D1\u6212\u6307<strong>\u3010\u8D6B\u62C9\u8FEA\u59C6\u7687\u5BB6\u534E\u6212\u3011</strong>\u7279\u6548\u662F\uFF1A<strong>\u53EA\u8981\u4F60\u8EAB\u4E0A\u67D0\u5957\u7EFF\u88C5\u5B9E\u7A7F\u4E86 \u22652 \u4EF6\uFF0C\u8FD9\u5957\u7EFF\u88C5\u6240\u9700\u7684\u4EF6\u6570\u5C31\u81EA\u52A8 -1</strong>\uFF08\u6700\u4F4E\u4ECD\u9700\u7A7F 2 \u4EF6\uFF09\u3002\u5229\u7528\u5B83\u5C31\u80FD\u62FC\u51FA\u5168\u6E38\u620F\u6700\u5F3A\u7684<strong>\u300C\u53CC\u6EE1\u5957\u540C\u5C4F\u91D1\u5149\u300D</strong>\uFF1A</p>
+              <div class="p-2 bg-[#101813] border border-emerald-800/50 text-[#d1ece0] mono-num">
+                <strong>\u7B97\u8D26\u4E3E\u4F8B\uFF08\u4EE5\u523A\u5BA2\u4E3A\u4F8B\uFF09</strong>\uFF1A\u7A7F <strong>2 \u4EF6\u3010\u591C\u5203\u6E17\u900F\u8005\u4E4B\u5951\u3011</strong>\uFF08\u5934+\u624B\uFF0C\u539F\u672C\u5C31\u662F2\u4EF6\u6EE1\u5957\uFF09+ \u7A7F <strong>2 \u4EF6\u3010\u5A1C\u5854\u4E9A\u5957\u3011</strong>\uFF08\u80F8+\u978B\uFF0C\u9760\u{1F451}\u534E\u6212 +1 \u76F4\u63A5\u8FBE\u6210 <strong>3/3 \u6EE1\u5957</strong>\uFF01\uFF09= <strong>\u53EA\u7528 4 \u4E2A\u9632\u5177\u683C\u5C31\u62FF\u9F50\u4E24\u5957\u6EE1\u5957\u5927\u62DB</strong>\uFF0C\u4E3B\u624B\u548C\u526F\u624B\u4E24\u628A\u6B66\u5668\u69FD 100% \u817E\u7A7A\u53BB\u62FF\u53CC\u300A\u9A6C\u8D5B\u514B\u300B\u795E\u722A\uFF01\uFF08\u7B2C7\u9875\u6709\u51688\u804C\u4E1A\u6284\u4F5C\u4E1A\u8868\uFF09
+              </div>
+            </div>
+
+            <div class="p-3 bg-[#0d0a10] border border-[#2c1f38] space-y-1.5">
+              <div class="font-bold text-orange-300 text-xs">3. \u300C100% \u8DE8\u7CFB\u8F6C\u4F24 + \u2605\u5143\u7D20\u8D85\u8F7D\u300D\u8C10\u632F \u2014\u2014 \u8FD1\u6218\u600E\u4E48\u5403\u6CD5\u7CFB\u7834\u6297\uFF1F</div>
+              <p class="text-[#cfc3da]">\u5728\u88C5\u5907\u5B54\u91CC\u9576\u5D4C\u57FA\u77F3\u795E\u73E0<strong>\u3010\u2605\u51DB\u51AC\u591C\u5203(\u7269\u8F6C\u51B0)\u3011\u3010\u2605\u8680\u9AA8\u6BD2\u821E(\u8F6C\u6BD2)\u3011\u3010\u2605\u708E\u8A93\u88C1\u51B3(\u7269\u8F6C\u706B)\u3011</strong>\uFF08\u6216\u7A7F\u8F6C\u4F24\u6697\u91D1/\u7279\u7EFFMI\uFF09\uFF0C\u4F60\u7684\u65CB\u98CE\u65A9\u3001\u76FE\u51FB\u3001\u53CC\u6301\u780D\u51FB\u4F1A <strong>100% \u4ECE\u7269\u7406\u4F24\u5BB3\u53D8\u6210\u5BF9\u5E94\u7684\u51B0/\u6BD2/\u706B\u5143\u7D20\u4F24\u5BB3</strong>\uFF01</p>
+              <div class="p-2 bg-[#1a120e] border border-orange-800/50 text-[#f2dccb] mono-num">
+                <strong>\u7B97\u8D26\u4E3E\u4F8B</strong>\uFF1A\u539F\u672C\u82E6\u4FEE\u86EE\u65CB\u98CE\u65A9\u780D\u300C\u7269\u7406\u514D\u75AB\u602A\u300D\u6253 <strong>0 \u4F24\u5BB3</strong>\uFF1B\u9576\u4E00\u9897\u3010\u2605\u51DB\u51AC\u591C\u5203\u3011\u53D8\u6210 100% \u51B0\u65CB\u98CE\u540E\uFF0C\u4E0D\u4EC5\u76F4\u63A5\u5403\u3010\u51B0\u7834\u514D\u5927\u677F\u3011\u548C\u968F\u4ECE\u300A\u65E0\u9650\u300B<strong>-85% \u51CF\u6297</strong>\uFF0C\u5982\u679C\u526F\u4FEE\u9009\u4E86\u51B0\u7CFB\u53E4\u796D\u53F8\u8FD8\u4F1A\u81EA\u52A8\u5207\u6362\u6210<strong>\u3010\u540C\u7CFB\u51B0\u5171\u9E23 -12%\u51B0\u6297+18%\u603B\u4F24\u3011</strong>\uFF0C\u518D\u9576\u4E00\u9897<strong>\u3010\u2605\u5143\u7D20\u8D85\u8F7D\u3011</strong>\uFF08\u5C01\u5370\u66B4\u51FB\u6362\u5168\u5143\u7D20\u76F4\u4F24\u4E0E\u5730\u9762\u6301\u7EED\u4F24\u72EC\u7ACB <strong>\xD71.38</strong>\uFF09\uFF0C\u4F24\u5BB3\u76F4\u63A5\u7FFB\u6570\u500D\uFF01
+              </div>
+            </div>
+
+            <div class="p-3 bg-[#0d0a10] border border-[#2c1f38] space-y-1.5">
+              <div class="font-bold text-sky-300 text-xs">4. \u804C\u4E1A\u4E13\u5C5E\u80FD\u91CF\u6761\u95ED\u73AF\u8C10\u632F\uFF08\u6052\u6E29\u51CF\u5E27 / \u4FDD\u7403\u65E0\u9650\u8FDE\u8E22\uFF09</div>
+              <p class="text-[#cfc3da]">\u6BCF\u4E2A\u804C\u4E1A\u90FD\u6709\u72EC\u7279\u7684\u6218\u6597\u80FD\u91CF\u673A\u5236\uFF0C\u5361\u51C6\u533A\u95F4\u5C31\u80FD\u89E6\u53D1\u6050\u6016\u7684\u5FAA\u73AF\u8D28\u53D8\uFF1A</p>
+              <div class="p-2 bg-[#0f161c] border border-sky-800/50 text-[#cfe6f7] space-y-1">
+                <div>\xB7 <strong>\u53F8\u8FB0\u79D8\u672F\u5E08\u3010\u7089\u6E29\u8C10\u632F\u3011</strong>\uFF1A\u8DEF\u7EBF A \u7528 Gambit \u628A\u5965\u672F\u7089\u6E29\u63A7\u5728 <strong>58\xB0~88\xB0 \u9EC4\u91D1\u5E26</strong>\uFF0C\u65BD\u6CD5\u52A8\u4F5C\u76F4\u63A5<strong>\u5E38\u9A7B\u5FEB 2 \u5E27</strong>\uFF08\u4F8B\u5982 9\u5E27\u53D8 7\u5E27 = \u6BCF\u79D2\u51FA\u624B\u5FEB 28.6%\uFF09\u5E76\u767D\u9001 <code class="text-amber-200 mono-num">+35%FCR / +14%\u66B4\u51FB / -10%\u7A7F\u6297</code>\uFF1B\u8DEF\u7EBF B \u84C4\u5230 75\xB0+ \u63D0\u901F 1 \u5E27\u3001\u6EE1 80\xB0 \u70B8\u5168\u573A\u8D85\u65B0\u661F\uFF01</div>
+                <div>\xB7 <strong>\u591C\u5E37\u523A\u5BA2\u3010\u65E0\u76F8\u4FDD\u7403\u8C10\u632F\u3011</strong>\uFF1A\u6B63\u5E38\u653E\u7EC8\u7ED3\u6280\u4F1A\u6E05\u7A7A 3 \u9897\u6B66\u5B66\u805A\u6C14\u7403\uFF1B\u53CC\u6301\u7B26\u6587\u4E4B\u8BED<strong>\u300A\u9A6C\u8D5B\u514B\u300B</strong>\u6216\u9576<strong>\u3010\u2605\u65E0\u76F8\u805A\u6C14\u3011</strong>\u540E\uFF0C\u6700\u9AD8 <strong>85% \u6982\u7387\u653E\u7EC8\u7ED3\u6280\u4E0D\u6263\u7403</strong>\uFF0C\u5B9E\u73B0\u6EE1 3 \u7403\u51E4\u51F0\u708E\u96F7\u98CE\u66B4\u65E0\u9650\u8FDE\u8E22\uFF01</div>
+              </div>
             </div>
           </div>
         </div>
+        ` : ""}
+
+        ${showSec("ascension") ? `
+        <!-- \u7B2C\u56DB\u7AE0\uFF1A\u5347\u534E\u4F53\u7CFB\u8BE6\u89E3 -->
+        <div class="p-3.5 bg-[#16110e] border border-rose-700/60 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#36221c] pb-2">
+            <div class="text-sm font-bold text-rose-200">\u7B2C\u56DB\u7AE0 \xB7 \u3010\u5347\u534E Ascension\u3011\u8BE6\u89E3 \u2014\u2014 \u56DB\u7EF4\u5C5E\u6027\u70B9\u5230\u591A\u5C11\u9001\u9690\u85CF\u88AB\u52A8\uFF1F\u4E00\u4EF6\u666E\u901A\u88C5\u5907\u600E\u4E48\u56DB\u6B65\u53D8\u795E\u88C5\uFF1F</div>
+            <span class="text-[11px] mono-num text-rose-300">\u8DE8\u7EBF\u77AC\u95F4\u5934\u9876\u81EA\u52A8\u5F39\u51FA\u91D1\u7FE0\u3010\u9636\u4F4D\u5347\u534E\u5723\u73AF\u3011\u5E86\u5178\u63D0\u793A</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-[11px] leading-relaxed">
+            <div class="p-3 bg-[#0f0c0a] border border-[#33211b] space-y-2">
+              <div class="font-bold text-amber-200 text-xs">1. \u4EBA\u7269\u56DB\u7EF4\u5C5E\u6027\u300C\u9690\u85CF\u89C9\u9192\u7EBF\u300D\u4E0E 25fps \u5E27\u7387\u5347\u534E\uFF08\u542B\u88C5\u5907\u52A0\u6210\u51D1\u591F\u603B\u503C\u5373\u751F\u6548\uFF01\uFF09</div>
+              <p class="text-[#d6c3b8]">\u52A0\u5C5E\u6027\u70B9\u4E0D\u53EA\u662F\u4E3A\u4E86\u7A7F\u88C5\u5907\uFF01\u5F53\u4F60\u9762\u677F\u4E0A\u7684<strong>\u603B\u529B\u91CF / \u603B\u654F\u6377 / \u603B\u7CBE\u529B\uFF08\u5E95\u503C + \u5347\u7EA7\u52A0\u70B9 + \u88C5\u5907\u62A4\u7B26\u52A0\u6210\uFF09</strong>\u8DE8\u8FC7\u4E0B\u9762 3 \u6761\u91D1\u7EBF\u65F6\uFF0C\u7CFB\u7EDF\u7ACB\u523B\u6C38\u4E45\u6FC0\u6D3B\u9690\u85CF\u5347\u534E\u88AB\u52A8\uFF1A</p>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-[11px]">
+                  <thead>
+                    <tr class="bg-[#211612] text-amber-200">
+                      <th class="p-1.5 text-left border border-[#36231c]">\u603B\u5C5E\u6027\u95E8\u69DB</th>
+                      <th class="p-1.5 text-left border border-[#36231c]">\u8C01\u6700\u8BE5\u51D1\uFF1F</th>
+                      <th class="p-1.5 text-left border border-[#36231c]">\u8DE8\u7EBF\u767D\u9001\u7684\u9690\u85CF\u5347\u534E\u5956\u52B1</th>
+                    </tr>
+                  </thead>
+                  <tbody class="text-[#e6d5cb]">
+                    <tr>
+                      <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-amber-300">\u2694 \u603B\u529B\u91CF \u2265 156</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u62FF\u7CBE\u795E\u7EDF\u76FE\u6CD5\u7CFB / \u91CD\u88C5\u8FD1\u6218</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u91CD\u88C5\u541B\u4E3B\u7EDF\u5FA1\u3011</strong>\uFF1A<strong>+4% \u7269\u7406\u51CF\u4F24(DR) + 8% \u56DB\u7CFB\u5168\u6297 + 5% \u538B\u788E\u6253\u51FB(CB)</strong>\uFF0C\u4E14\u521A\u597D\u7A7F\u8D77 4 \u5B54\u7EDF\u6CBB\u8005\u5927\u76FE\uFF01</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-cyan-300">\u{1F5E1} \u603B\u654F\u6377 \u2265 136</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u5E7B\u5316\u5251\u8FD1\u6218 / \u5F13\u6807\u6E38\u4FA0 / \u5723\u76FE\u683C\u6321\u6D41</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u5E7B\u5316\u5251\u5723\u6781\u610F\u3011</strong>\uFF1A<strong>+10% \u653B\u901F(IAS) + 6% \u538B\u788E(CB) + \u66B4\u51FB\u4F24\u5BB3\u500D\u7387\u4ECE 1.45\xD7 \u66B4\u6DA8\u81F3 1.62\xD7</strong>\uFF01\uFF08\u6E38\u4FA0\u5806\u5230 <strong>183 \u654F\u6377</strong>\u518D\u5347\u534E <strong>100% \u6EE1\u7A7F\u523A\u7BAD</strong>\uFF1B\u6301\u771F\u76FE\u804C\u4E1A\u6309\u654F\u6377\u52A8\u6001\u8FFD\u6EE1 <strong>75% \u683C\u6321\u4E0A\u9650</strong>\uFF09</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-purple-300">\u{1F52E} \u603B\u7CBE\u529B \u2265 120</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u82CD\u7A79 / \u5723\u9AB8 / \u53F8\u8FB0\u7B49\u6CD5\u7CFB\u6D41\u6D3E</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u6FC0\u6D3B<strong>\u3010\u8D6B\u62C9\u8FEA\u59C6\u51A5\u601D\u62A4\u76FE\u3011</strong>\uFF1A<strong>+6% \u5FEB\u901F\u65BD\u6CD5(FCR) + 22%~32% \u6328\u6253\u7531\u6CD5\u529B\u6761\u4EE3\u6263\u751F\u547D</strong>\uFF0C\u7EAF\u6CD5\u7CFB\u66F4\u4EAB\u6700\u9AD8 <strong>1.85\xD7</strong> \u7CBE\u529B\u6CD5\u4F24\u4E58\u533A\uFF01</td>
+                    </tr>
+                    <tr>
+                      <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-emerald-300">\u23F1 \u901F\u5EA6\u8DE8\u5E27\u65AD\u70B9</td>
+                      <td class="p-1.5 border border-[#2e1e18]">\u5168\u804C\u4E1A\u901A\u7528\uFF08\u8BE6\u89C1\u7B2C 4 \u9875\uFF09</td>
+                      <td class="p-1.5 border border-[#2e1e18]">FCR \u6216 IAS \u6BCF\u8DE8\u8FC7\u4E00\u6863\u964D\u4F4E 1 \u5E27\uFF08\u5982 8\u5E27\u21927\u5E27\uFF09\uFF0C\u6BCF\u79D2\u51FA\u624B\u6B21\u6570\u7ACB\u523B\u72EC\u7ACB\u63D0\u5347 <strong>+14.3%</strong>\uFF01\u5176\u4F59\u70B9\u6570\u5168\u704C<strong>\u4F53\u529B VIT</strong>\u6491\u9AD8\u8840\u6C60\u3002</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="p-3 bg-[#0f0c0a] border border-[#33211b] space-y-2">
+              <div class="font-bold text-fuchsia-200 text-xs">2. \u88C5\u5907\u5723\u7269\u300C\u56DB\u6B65\u7EC8\u5C40\u953B\u9020\u5347\u534E\u6D41\u6C34\u7EBF\u300D\uFF08\u5728\u3010\u2692 \u796D\u575B\u3011\u6216\u884C\u56CA\u539F\u5730\u94C1\u5320\u53F0\u64CD\u4F5C\uFF09</div>
+              <p class="text-[#d6c3b8]">\u6253\u5230\u4E00\u4EF6\u597D\u6697\u91D1\u6216\u9EC4\u88C5\u53EA\u662F\u5F00\u59CB\uFF01\u6309\u4E0B\u9762 <strong>1 \u2192 2 \u2192 3 \u2192 4 \u987A\u5E8F</strong>\u6539\u9020\uFF08<strong>\u6CE8\u610F\uFF1A\u7B2C 4 \u6B65\u74E6\u5C14\u8150\u5316\u4E00\u65E6\u6267\u884C\u5C31\u4F1A\u5F7B\u5E95\u5C01\u6B7B\u7ED3\u6784\uFF0C\u6240\u4EE5\u4E00\u5B9A\u8981\u7559\u5230\u6700\u540E\u4E00\u6B65\u518D\u70B9\uFF01</strong>\uFF09\uFF1A</p>
+              <div class="space-y-1.5 text-[11px]">
+                <div class="p-2 bg-[#17120e] border border-[#38291e]">
+                  <strong class="text-amber-300">\u7B2C 1 \u6B65 \xB7 \u5E95\u6750\u4E8C\u6BB5\u5347\u9636\uFF08\u63D0\u767D\u5B57\u5E95\u4F24/\u57FA\u7840\u62A4\u7532\uFF09</strong>\uFF1A\u4F4E\u7EA7\u56FE\u6389\u7684\u6697\u91D1\u6B66\u5668/\u9632\u5177\u767D\u5B57\u4F4E\uFF1F\u53BB\u5DE5\u574A\u7528 <code class="mono-num text-amber-200">8#+10#+3\u788E\u5757</code> \u5347\u4E3A<strong>\u6269\u5C55\u7EA7</strong>\uFF0C\u518D\u7528 <code class="mono-num text-amber-200">18#+21#+5\u788E\u5757</code> \u5347\u4E3A<strong>\u7CBE\u534E\u7EA7</strong>\uFF01<em>\u795E\u7EA7\u6280\u5DE7\uFF1A\u65E0\u5F62\u6B21\u5143\u5251\u5347\u9636\u4E3A\u3010\u5E7B\u5316\u4E4B\u5203\u3011\u540E\uFF0C\u65E2\u4FDD\u7559 1.5 \u500D\u65E0\u5F62\u9AD8\u767D\u5B57\uFF0C\u53C8\u83B7\u5F97\u5E7B\u5316\u4E4B\u5203\u5929\u751F\u6C38\u4E0D\u78E8\u635F\uFF01</em>
+                </div>
+                <div class="p-2 bg-[#17120e] border border-[#38291e]">
+                  <strong class="text-orange-300">\u7B2C 2 \u6B65 \xB7 FP \u953B\u9020\u6F5C\u80FD\u7CBE\u94F8\uFF08\u505A\u597D\u9EC4\u88C5/\u6A59\u88C5\u72D7\u7CAE\uFF09</strong>\uFF1A\u4EAE\u91D1\u88C5\u548C Lv.93 \u624B\u5DE5\u6A59\u88C5\u81EA\u5E26 <code class="mono-num text-amber-200">FP \u953B\u9020\u6F5C\u80FD</code>\uFF0C\u53EF\u5728\u5DE5\u574A\u5B9A\u5411\u5347\u7EA7\u8BCD\u7F00\u6570\u503C\u6216\u6D17\u6389\u5E9F\u8BCD\u7F00\uFF0C\u6253\u9020\u51FA 4 \u6761\u6781\u54C1\u8BCD\u7F00\u7684\u300C\u796D\u54C1\u9EC4\u88C5\u300D\u3002
+                </div>
+                <div class="p-2 bg-[#17101c] border border-purple-800/60">
+                  <strong class="text-purple-300">\u7B2C 3 \u6B65 \xB7 \u26051~3 LP \u4F20\u5947\u541E\u566C\u878D\u5408\uFF08\u91D1\u88C5\u5403\u9EC4\u88C5\u53D8\u7D2B\u88C5\uFF01\uFF09</strong>\uFF1A\u540D\u5B57\u5E26 <code class="mono-num text-fuchsia-300">\u26051LP ~ \u26053LP</code> \u7684\u6697\u91D1\u88C5\u5907\uFF0C\u53EF\u4EE5\u5728\u884C\u56CA\u6216\u5DE5\u574A<strong>\u5403\u6389\u4E00\u4EF6\u540C\u90E8\u4F4D\u672A\u4E0A\u9501\u7684 4 \u8BCD\u7F00\u4EAE\u91D1/\u624B\u5DE5\u6A59\u88C5</strong>\uFF0C\u968F\u673A\u628A\u9EC4\u88C5\u4E0A\u7684 <strong>1~3 \u6761\u6781\u54C1\u8BCD\u7F00\u6C38\u4E45\u523B\u8FDB\u6697\u91D1\u91CC</strong>\uFF0C\u5408\u6210\u4E3A<strong>\u7D2B\u8272\u4F20\u5947\u795E\u88C5</strong>\uFF01\uFF08\u8BB0\u5F97\u628A\u7B26\u6587/\u5B9D\u73E0\u9576\u5D4C\u4E5F\u5728\u8150\u5316\u524D\u9576\u597D\uFF09
+                </div>
+                <div class="p-2 bg-[#1d1014] border border-rose-800/60">
+                  <strong class="text-rose-300">\u7B2C 4 \u6B65 \xB7 \u4E16\u754C\u4E4B\u77F3\u74E6\u5C14\u8150\u5316\uFF08\u7EC8\u6781\u8D4C\u795E\u8FD0\u4E00\u9524\u5B9A\u97F3\uFF09</strong>\uFF1A\u6D88\u8017 1 \u679A\u4E16\u754C\u4E4B\u77F3\u788E\u7247\u5BF9\u672A\u4E0A\u9501\u88C5\u5907\u8150\u5316\u2014\u2014<strong>28%</strong> \u89C9\u9192 <code class="mono-num text-amber-200">+1\u5168\u6280\u80FD / +10%FCR / -8%\u654C\u6297</code> \u9006\u5929\u57FA\u5E95\uFF1B<strong>24%</strong> \u6EE1\u5B54\u6216 <code class="mono-num text-amber-200">+15%\u5168\u6297</code>\uFF1B<strong>24%</strong> \u5168\u8BCD\u7F00\u6570\u503C\u76F4\u63A5\u81A8\u80C0 <code class="mono-num text-amber-200">+25%</code>\uFF1B<strong>24% \u60E8\u906D\u7816\u5316\u9000\u5316\u6210\u666E\u901A\u9EC4\u88C5</strong>\uFF08\u53EA\u6709\u4E00\u4EF6\u7684\u547D\u6839\u5B50\u88C5\u5907\u8BF7\u52A1\u5FC5\u5148\u70B9\u4EAE <span class="text-amber-300 font-bold">\u{1F512} \u9501\u5B9A\u4FDD\u62A4</span> \u9632\u6B62\u8BEF\u70B9\uFF09\uFF01
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        ` : ""}
       </div>
     `;
     },
@@ -47009,22 +47346,35 @@ html[data-ui-font-scale=standard] {
       document.getElementById("view-codex").addEventListener("click", (e) => {
         const tabBtn = e.target.closest("[data-codex-tab]");
         if (tabBtn) {
-          this.codexTab = tabBtn.getAttribute("data-codex-tab");
+          this.codexTab = tabBtn.getAttribute("data-codex-tab") || "walkthrough";
           this.codexQuery = "";
           const _codexSearchEl = document.querySelector("#inpInGameCodexSearch");
           if (_codexSearchEl) _codexSearchEl.value = "";
-          document.querySelectorAll(".codex-tab-btn").forEach((b) => {
-            const on = b.getAttribute("data-codex-tab") === this.codexTab;
-            b.className = on ? "codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold" : "codex-tab-btn ruin-btn px-3 py-1.5";
-          });
+          this.syncCodexTabButtonsUI();
           this.renderCodexView();
           return;
         }
         const jumpBtn = e.target.closest("[data-codex-jump]");
         if (jumpBtn) {
-          const target = jumpBtn.getAttribute("data-codex-jump");
-          const matchBtn = document.querySelector(`[data-codex-tab="${target}"]`);
-          if (matchBtn) matchBtn.click();
+          const target = jumpBtn.getAttribute("data-codex-jump") || "walkthrough";
+          this.codexTab = target;
+          this.codexQuery = "";
+          const _codexSearchEl = document.querySelector("#inpInGameCodexSearch");
+          if (_codexSearchEl) _codexSearchEl.value = "";
+          this.syncCodexTabButtonsUI();
+          this.renderCodexView();
+          return;
+        }
+        const propSecBtn = e.target.closest("[data-codex-prop-sec]");
+        if (propSecBtn) {
+          this.codexPropSection = propSecBtn.getAttribute("data-codex-prop-sec") || "all";
+          this.renderCodexView();
+          return;
+        }
+        const rwFltBtn = e.target.closest("[data-codex-rw-filter]");
+        if (rwFltBtn) {
+          this.codexRwFilter = rwFltBtn.getAttribute("data-codex-rw-filter") || "all";
+          this.renderCodexView();
           return;
         }
         if (e.target.closest("#btnClearCodexSearch")) {
@@ -47172,11 +47522,13 @@ html[data-ui-font-scale=standard] {
   function bindAllEvents() {
     document.getElementById("mainTabNav").addEventListener("click", (e) => {
       const btn = e.target.closest(".tab-btn");
-      if (btn) switchMainTab4(btn.getAttribute("data-tab"));
+      if (!btn || btn.id === "btnTopOpenCodex") return;
+      switchMainTab4(btn.getAttribute("data-tab"));
     });
     const btnTopCodex = document.getElementById("btnTopOpenCodex");
     if (btnTopCodex) {
-      btnTopCodex.addEventListener("click", () => {
+      btnTopCodex.addEventListener("click", (e) => {
+        e.stopPropagation();
         const campEl = document.getElementById("campfireHallModal");
         if (campEl && !campEl.classList.contains("hidden") && typeof SanctuaryBuildAndCodex !== "undefined") {
           SanctuaryBuildAndCodex.closeCampfireHall(true);
@@ -51718,7 +52070,9 @@ html[data-ui-font-scale=standard] {
       const modLines = item.modifiers.map((m) => {
         const cls = m.source === "legendary_fused" ? "q-fused font-semibold" : m.source === "worldstone_corrupt" ? "q-corrupt font-semibold" : "q-magic";
         const prefix = m.source === "legendary_fused" ? "\u25C6 " : m.source === "worldstone_corrupt" ? "\u2756 " : "";
-        return `<div class="${cls}">${prefix}${formatStatLine(m.stat, m.value, item)}</div>`;
+        const rwRng = resolveRunewordModifierRange(item, m);
+        const rngBadge = rwRng ? ` <span class="text-[10px] ${m.value >= rwRng[1] ? "text-amber-300 font-bold" : "text-stone-400"}">[${rwRng[0]}~${rwRng[1]}${m.value >= rwRng[1] ? " \u2605\u6EE1" : ""}]</span>` : "";
+        return `<div class="${cls}">${prefix}${formatStatLine(m.stat, m.value, item)}${rngBadge}</div>`;
       }).join("");
       const filledTokens = [
         ...(item.socketedRunes || []).map((rid) => {
@@ -51753,6 +52107,8 @@ html[data-ui-font-scale=standard] {
       })()}
         ${item.ethereal ? `<div class="${item.ethBroken ? "text-red-400 font-bold" : "q-eth"} text-[11px]">\u65E0\u5F62\u7684 (\u9632/\u4F24\xD71.5 \xB7 ${isItemIndestructible(item) ? "\u2605\u6C38\u4E0D\u78E8\u635F" : item.ethBroken ? `\u26A0\u8010\u4E45 0/${item.ethMaxDur || 36} \u5DF2\u7834\u635F\u5931\u6548\uFF0C\u9576 33#Zod \u53EF\u91CD\u94F8\u4E0D\u706D` : `\u8010\u4E45 ${item.ethDur ?? 36}/${item.ethMaxDur || 36} \xB7 \u968F\u4ECE\u7A7F\u6234\u96F6\u635F\u8017`})</div>` : ""}
         ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">\u2605 \u4F20\u5947\u6F5C\u80FD: ${item.legendaryPotential} LP ${item.isLegendaryFused ? "(\u5DF2\u5B8C\u6210\u541E\u566C\u878D\u5408)" : "(\u53EF\u5728\u5DE5\u574A\u541E\u566C\u540C\u90E8\u4F4D\u4EAE\u91D1)"}</div>` : ""}
+        ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u6587\u4E4B\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u795E\u54C1\u6EE1\u53D8" : ""}</span></div>` : ""}
+        ${item.activeRunewordId && typeof item.rwRollQualityPct === "number" ? `<div class="text-amber-200 text-[11px]">\u7B26\u6587\u4E4B\u8BED\u968F\u673A\u53D8\u91CF\u54C1\u7EA7: <span class="font-bold ${item.isPerfectRoll ? "text-yellow-300" : "text-amber-300"}">${item.rwRollQualityPct}%${item.isPerfectRoll ? " \u2605\u795E\u54C1\u6EE1\u53D8" : ""}</span></div>` : ""}
         ${item.forgingPotential !== void 0 ? `<div class="text-amber-300 text-[11px]">\u8D6B\u62C9\u8FEA\u59C6\u953B\u9020\u6F5C\u80FD: ${item.forgingPotential} FP</div>` : ""}
       </div>
       ${runeCircles}
@@ -51982,7 +52338,10 @@ html[data-ui-font-scale=standard] {
           </div>
           <div class="p-2.5 rounded-lg bg-black/50 border border-stone-800 text-[11px] text-stone-300 space-y-1">
             <div class="font-bold text-amber-300">\u7ECF\u5178\u7B26\u6587\u4E4B\u8BED\u987A\u5E8F\u901F\u67E5\uFF1A</div>
-            ${RUNEWORDS.map((rw) => `<div>\xB7 <span class="q-unique font-semibold">${rw.name}</span>\uFF1A${rw.desc}</div>`).join("")}
+            ${RUNEWORDS.map((rw) => {
+        const li = calcRunewordEquipLevelInfo(rw);
+        return `<div>\xB7 <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[\u9700Lv.${li.reqLvl}]</span>\uFF1A${rw.desc}</div>`;
+      }).join("")}
           </div>
         </div>
 
@@ -52386,7 +52745,7 @@ html[data-ui-font-scale=standard] {
           tipKey: `rw:${rw.id}`,
           iconUri: typeof RealStageBridge !== "undefined" ? RealStageBridge.getRelicIconUri(rwBase ? { baseId: rwBase.id } : null, rwBase?.slot || "weapon") : "",
           name: rw.name,
-          sub: `${(rw.seq || []).length}\u5B54\u7B26\u6587\u4E4B\u8BED \xB7 [${seqStr}]`,
+          sub: `${(rw.seq || []).length}\u5B54${isOriginalRuneword(rw) ? "\u2605\u539F\u521B" : "\u7ECF\u5178"}\u7B26\u8BED \xB7 \u9700Lv.${calcRunewordEquipLevelInfo(rw).reqLvl} \xB7 [${seqStr}]`,
           sourceHint: `\u5524\u9192\u65B9\u5F0F\uFF1A\u5728\u796D\u575B/\u539F\u5730\u94C1\u5320\u53F0\u5411 ${(rw.seq || []).length} \u5B54\u975E\u9B54\u6CD5\u5E95\u6750\u6309\u5E8F\u9576\u5165\u4E0A\u8FF0\u7B26\u6587`,
           ok: Game.grail.runewords.has(rw.id),
           cls: "q-crafted"

@@ -10,7 +10,7 @@ import {
   BOW_QUIVER_ONLY_BASE_IDS, QUIVER_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, getKeystoneInfo, getSecondaryDoctrineSpec,
-  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement
+  checkMasteryRouteWeaponEquipAllowed, checkMasteryWeaponRequirement, calcRuneEquipLevelByOrder
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
@@ -339,15 +339,13 @@ export function getItemEquipRequirements(item) {
   const reqMult = hasHel ? 0.8 : 1.0;
   const ethDiscount = item.ethereal ? 10 : 0;
 
-  // 1. 镶嵌符文等级门槛（承袭经典符文号数门槛：7#Lv17, 11#Lv25, 12#Lv27, 27#Lv57, 30#Lv65）
+  // 1. 镶嵌符文等级门槛（与圣典及浮窗 100% 同源：calcRuneEquipLevelByOrder）
   let runeReqLvl = 1;
   if (Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0) {
     for (const rid of item.socketedRunes) {
       const rObj = RUNE_MAP[rid];
       if (rObj) {
-        const rl = rObj.order <= 7 ? 15 + Math.max(0, rObj.order - 5)
-          : (rObj.order <= 15 ? 15 + rObj.order
-          : Math.min(69, 30 + rObj.order));
+        const rl = calcRuneEquipLevelByOrder(rObj.order);
         if (rl > runeReqLvl) runeReqLvl = rl;
       }
     }

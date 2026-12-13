@@ -28,7 +28,7 @@ import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer, syncLiveVitalsToAggregatedCaps
 } from '../formulas/statsAndPierce';
 import {
-  createItemFromUnique, createItemFromSet, createRareItem,
+  createItemFromUnique, createItemFromSet, createRareItem, mintRandomRunewordItem,
   createSocketedBase, socketRuneIntoItem, finalizeItemDefenseAndDamage, reconcileIncompatibleOffhand, sortInventoryContainer
 } from '../items/itemFactory';
 import { Stage6Runtime, GheedGambleRuntime } from '../items/craftingAndCube';
@@ -1833,11 +1833,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
     if (!this.slots.some(s => s.primaryMastery === 'holy_crusader')) {
       const palShield = createItemFromUnique('uniq_hoz', true, 2);
-      const palSword = createSocketedBase('crystal_sword', 4, 'normal', false);
-      palSword.activeRunewordId = 'rw_spirit';
-      palSword.socketedRunes = ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'];
-      palSword.displayName = '精神 (Spirit) [水晶剑 · +35%FCR]';
-      palSword.modifiers = [{ stat: 'all_skills', value: 2, source: 'runeword' }, { stat: 'faster_cast_rate', value: 35, source: 'runeword' }, { stat: 'faster_hit_recovery', value: 55, source: 'runeword' }, { stat: 'max_mana', value: 108, source: 'runeword' }];
+      const palSword = mintRandomRunewordItem('crystal_sword', 4, 'rw_spirit', { ilvl: 45 });
       const palArmor = createItemFromUnique('uniq_vipermagi', true, 1);
       this.registerLedgerItem(palSword, scRealm, 'char:slot_sc_pal4:equipped:weapon');
       this.registerLedgerItem(palShield, scRealm, 'char:slot_sc_pal4:equipped:shield');
@@ -1936,15 +1932,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       const wfBow = createItemFromUnique('uniq_windforce', true, 2);
       wfBow.locked = true;
       const razorBelt = createItemFromUnique('uniq_razortail', true, 1);
-      const zonArmor = createSocketedBase('archon_plate', 4, 'superior', false);
-      zonArmor.displayName = '刚毅 (Fortitude) [执政官铠甲]';
-      zonArmor.activeRunewordId = 'rw_fortitude';
-      zonArmor.modifiers.push(
-        { stat: 'enhanced_damage_pct', value: 300, source: 'runeword' },
-        { stat: 'all_resistances', value: 30, source: 'runeword' },
-        { stat: 'max_life', value: 130, source: 'runeword' }
-      );
-      finalizeItemDefenseAndDamage(zonArmor);
+      const zonArmor = mintRandomRunewordItem('archon_plate', 4, 'rw_fortitude', { quality: 'superior', ilvl: 85 });
       const gmbBase = createSocketedBase('grand_matron_bow', 4, 'superior', false);
       const riftQuiv = createItemFromUnique('uniq_rift_quiver', true, 2);
       this.registerLedgerItem(wfBow, scRealm, 'char:slot_sc_zon6:equipped:weapon');
@@ -1969,14 +1957,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if (!this.slots.some(s => s.primaryMastery === 'primal_druid')) {
       const jalalHelm = createItemFromUnique('uniq_jalal', true, 2);
       jalalHelm.locked = true;
-      const druHoto = createSocketedBase('flail', 4, 'normal', false);
-      druHoto.displayName = '橡树之心 (HOTO) [连枷]';
-      druHoto.activeRunewordId = 'rw_hoto';
-      druHoto.modifiers.push(
-        { stat: 'all_skills', value: 3, source: 'runeword' },
-        { stat: 'faster_cast_rate', value: 40, source: 'runeword' },
-        { stat: 'all_resistances', value: 38, source: 'runeword' }
-      );
+      const druHoto = mintRandomRunewordItem('flail', 4, 'rw_hoto', { ilvl: 85 });
       const druTotem = createItemFromUnique('uniq_worldtree_reliquary', true, 2);
       this.registerLedgerItem(jalalHelm, scRealm, 'char:slot_sc_dru7:equipped:helm');
       this.registerLedgerItem(druHoto, scRealm, 'char:slot_sc_dru7:equipped:weapon');
@@ -2038,27 +2019,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
     // 为软核 1 号教学沙盒角色副手第 II 套武器栏预配【战争召唤 (CTA) + 精神盾】（开箱即可按 X 键测试主副手切枪与常驻 BO 战吼，不影响纯净开荒域！）
     if (!Object.values<ItemEntity>(this.itemsLedger).some(it => (it.ownerScope || '').endsWith(':alt_weapon'))) {
-      const ctaSword = createSocketedBase('phase_blade', 5, 'superior', false);
-      ctaSword.displayName = '战争召唤 (Call to Arms) [副手战吼剑]';
-      ctaSword.activeRunewordId = 'rw_cta';
-      ctaSword.socketedRunes = ['rune_11_amn', 'rune_08_ral', 'rune_23_mal', 'rune_24_ist', 'rune_27_ohm'];
-      ctaSword.modifiers = [
-        { stat: 'all_skills', value: 1, source: 'runeword' },
-        { stat: 'increased_attack_speed', value: 40, source: 'runeword' },
-        { stat: 'enhanced_damage_pct', value: 285, source: 'runeword' },
-        { stat: 'battle_orders_oskill', value: 6, source: 'runeword' }
-      ];
-      finalizeItemDefenseAndDamage(ctaSword);
-      const ctaSpirit = createSocketedBase('monarch', 4, 'normal', false);
-      ctaSpirit.displayName = '精神 (Spirit) [副手战吼统盾]';
-      ctaSpirit.activeRunewordId = 'rw_spirit';
-      ctaSpirit.socketedRunes = ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'];
-      ctaSpirit.modifiers = [
-        { stat: 'all_skills', value: 2, source: 'runeword' },
-        { stat: 'faster_cast_rate', value: 35, source: 'runeword' },
-        { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
-        { stat: 'max_mana', value: 106, source: 'runeword' }
-      ];
+      const ctaSword = mintRandomRunewordItem('phase_blade', 5, 'rw_cta', { quality: 'superior', ilvl: 85, customSuffix: '副手战吼剑' });
+      const ctaSpirit = mintRandomRunewordItem('monarch', 4, 'rw_spirit', { ilvl: 85, customSuffix: '副手战吼统盾' });
       this.registerLedgerItem(ctaSword, scRealm, 'char:slot_sc_1:equipped:alt_weapon');
       this.registerLedgerItem(ctaSpirit, scRealm, 'char:slot_sc_1:equipped:alt_shield');
       added = true;
@@ -3335,59 +3297,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         }
         return createRareItem(fallbackBaseId, 85, true, 4);
       };
-      const mkSpiritSword = () => {
-        const sw = createSocketedBase('crystal_sword', 4, 'normal', false);
-        sw.activeRunewordId = 'rw_spirit';
-        sw.socketedRunes = ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'];
-        sw.displayName = '精神 (Spirit) [水晶剑]';
-        sw.modifiers = [
-          { stat: 'all_skills', value: 2, source: 'runeword' },
-          { stat: 'faster_cast_rate', value: 35, source: 'runeword' },
-          { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
-          { stat: 'max_mana', value: 108, source: 'runeword' }
-        ];
-        return finalizeItemDefenseAndDamage(sw);
-      };
-      const mkSpiritMonarch = () => {
-        const sh = createSocketedBase('monarch', 4, 'normal', false);
-        sh.reqStrOverride = 60;
-        sh.activeRunewordId = 'rw_spirit';
-        sh.socketedRunes = ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn'];
-        sh.displayName = '精神 (Spirit) [统治者大盾]';
-        sh.modifiers = [
-          { stat: 'all_skills', value: 2, source: 'runeword' },
-          { stat: 'faster_cast_rate', value: 28, source: 'runeword' },
-          { stat: 'faster_hit_recovery', value: 55, source: 'runeword' },
-          { stat: 'all_resistances', value: 35, source: 'runeword' }
-        ];
-        return finalizeItemDefenseAndDamage(sh);
-      };
-      const mkHotoFlail = () => {
-        const fl = createSocketedBase('flail', 4, 'normal', false);
-        fl.activeRunewordId = 'rw_hoto';
-        fl.socketedRunes = ['rune_18_ko', 'rune_26_vex', 'rune_21_pul', 'rune_10_thul'];
-        fl.displayName = '橡树之心 (HOTO) [连枷]';
-        fl.modifiers = [
-          { stat: 'all_skills', value: 3, source: 'runeword' },
-          { stat: 'faster_cast_rate', value: 40, source: 'runeword' },
-          { stat: 'all_resistances', value: 38, source: 'runeword' }
-        ];
-        return finalizeItemDefenseAndDamage(fl);
-      };
-      const mkGriefPhaseBlade = () => {
-        const pb = createSocketedBase('phase_blade', 5, 'superior', false);
-        pb.reqDexOverride = 60;
-        pb.activeRunewordId = 'rw_grief';
-        pb.socketedRunes = ['rune_05_eth', 'rune_03_tir', 'rune_28_lo', 'rune_23_mal', 'rune_08_ral'];
-        pb.displayName = '悔恨 (Grief) [幻化之刃]';
-        pb.modifiers = [
-          { stat: 'increased_attack_speed', value: 38, source: 'runeword' },
-          { stat: 'enhanced_damage_pct', value: 340, source: 'runeword' },
-          { stat: 'crushing_blow_pct', value: 25, source: 'runeword' },
-          { stat: 'crit_deadly_pct', value: 20, source: 'runeword' }
-        ];
-        return finalizeItemDefenseAndDamage(pb);
-      };
+      const mkSpiritSword = () => mintRandomRunewordItem('crystal_sword', 4, 'rw_spirit', { ilvl: 45 });
+      const mkSpiritMonarch = () => mintRandomRunewordItem('monarch', 4, 'rw_spirit', { ilvl: 85, reqStrOverride: 60 });
+      const mkHotoFlail = () => mintRandomRunewordItem('flail', 4, 'rw_hoto', { ilvl: 85 });
+      const mkGriefPhaseBlade = () => mintRandomRunewordItem('phase_blade', 5, 'rw_grief', { quality: 'superior', ilvl: 85, reqDexOverride: 60 });
 
       const isMartial = pri === 'zealot_penitent' || pri === 'shadow_assassin' || pri === 'valkyrie_ranger';
       let eqWep = null, eqShield = null, eqHelm = null, eqArmor = null, eqGloves = null, eqBoots = null, eqBelt = null;

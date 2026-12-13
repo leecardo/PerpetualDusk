@@ -7,7 +7,7 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, AFFIX_POOL,
   HORADRIC_JEWELS, JEWEL_MAP, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, PELT_OR_HELM_SUBTYPES,
   BASE_CLASS_RESTRICTIONS, BASE_TIER_UPGRADE_CHAIN, ELITE_BASE_UPGRADE_MAP,
-  rollProceduralRareJewel, rollVariableHoradricJewel, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, checkMasteryRouteWeaponEquipAllowed, matchesRunewordBase
+  rollProceduralRareJewel, rollVariableHoradricJewel, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, checkMasteryRouteWeaponEquipAllowed, matchesRunewordBase, calcRuneEquipLevelByOrder
 } from '../data';
 import { Game } from '../state';
 import {
@@ -427,9 +427,79 @@ export function getUsedSocketCount(item) {
 
 export function calcRuneReqLevelForHost(host, rune) {
   if (!rune || rune.order === 15) return 1;
-  if (host && (host.ilvl || 1) <= 5 && rune.order <= 12) return 1;
-  return rune.order <= 7 ? 15 + Math.max(0, rune.order - 5)
-    : (rune.order <= 15 ? 15 + rune.order : Math.min(69, 30 + rune.order));
+  if (host && (host.ilvl || 1) <= 5 && rune.order <= 13) return 1;
+  return calcRuneEquipLevelByOrder(rune.order);
+}
+
+export function applyRandomRunewordToHost(host: any, matchedRw: any) {
+  if (!host || !matchedRw) return { rollPct: 0, isPerfRw: false };
+  const base = BASES[host.baseId] || { name: host.baseId };
+  host.activeRunewordId = matchedRw.id;
+  host.locked = true;
+  const grailFloor = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().rwRollFloorRatio || 0) : 0;
+  let varCnt = 0;
+  let varRatioSum = 0;
+  let allVarsMaxed = true;
+  for (const [st, mn, mx] of matchedRw.mods) {
+    const span = Math.max(0, mx - mn);
+    const effMin = span > 0 ? Math.min(mx - 1, mn + Math.floor(span * Math.min(0.25, grailFloor))) : mn;
+    const rolledVal = span > 0 ? randInt(effMin, mx) : mn;
+    const modEntry: any = { stat: st, value: rolledVal, source: 'runeword' };
+    if (span > 0) {
+      modEntry.rollRange = [mn, mx];
+      varCnt += 1;
+      varRatioSum += (rolledVal - mn) / span;
+      if (rolledVal < mx) allVarsMaxed = false;
+    }
+    host.modifiers.push(modEntry);
+  }
+  const rollPct = varCnt > 0 ? Math.round((varRatioSum / varCnt) * 100) : 0;
+  const isPerfRw = varCnt > 0 && allVarsMaxed;
+  host.rwRollQualityPct = rollPct;
+  host.isPerfectRoll = isPerfRw;
+  host.displayName = `${matchedRw.name} [${base.name}]${isPerfRw ? ' [★满变]' : ''}`;
+  finalizeItemDefenseAndDamage(host);
+  return { rollPct, isPerfRw };
+}
+
+export function mintRandomRunewordItem(
+  baseId: string,
+  sockets: number,
+  rwId: string,
+  opts: { quality?: 'normal' | 'superior'; ethereal?: boolean; ilvl?: number; reqStrOverride?: number; reqDexOverride?: number; customSuffix?: string } = {}
+) {
+  const rw = RUNEWORDS.find((r: any) => r.id === rwId);
+  const host = createSocketedBase(baseId, sockets, opts.quality || 'normal', Boolean(opts.ethereal), opts.ilvl || 85);
+  if (typeof opts.reqStrOverride === 'number') host.reqStrOverride = opts.reqStrOverride;
+  if (typeof opts.reqDexOverride === 'number') host.reqDexOverride = opts.reqDexOverride;
+  if (!rw) return finalizeItemDefenseAndDamage(host);
+  const base = BASES[baseId] || { slot: 'weapon', name: baseId };
+  const slotType = base.slot === 'shield' ? 'shield' : (base.baseDamage ? 'weapon' : 'armor');
+  host.socketedRunes = [...rw.seq];
+  for (const rid of rw.seq) {
+    const rune = RUNE_MAP[rid];
+    if (rune && rune.eff && rune.eff[slotType]) {
+      const [rStat, rVal] = rune.eff[slotType];
+      host.modifiers.push({ stat: rStat, value: rVal, source: 'socketable' });
+    }
+  }
+  applyRandomRunewordToHost(host, rw);
+  if (opts.customSuffix) {
+    host.displayName = `${rw.name} [${opts.customSuffix}]${host.isPerfectRoll ? ' [★满变]' : ''}`;
+  }
+  return host;
+}
+
+export function resolveRunewordModifierRange(item: any, mod: any): [number, number] | null {
+  if (!item || !item.activeRunewordId || !mod) return null;
+  if (Array.isArray(mod.rollRange) && mod.rollRange.length === 2 && mod.rollRange[0] < mod.rollRange[1]) {
+    return [Number(mod.rollRange[0]), Number(mod.rollRange[1])];
+  }
+  if (mod.source !== 'runeword') return null;
+  const rw = RUNEWORDS.find((r: any) => r.id === item.activeRunewordId);
+  if (!rw || !Array.isArray(rw.mods)) return null;
+  const tuple = rw.mods.find((t: any) => Array.isArray(t) && t[0] === mod.stat && Number(t[1]) < Number(t[2]));
+  return tuple ? [Number(tuple[1]), Number(tuple[2])] : null;
 }
 
 // 执行符文镶嵌与原版四重符文之语校验（含 P2-1 在穿装备防卡手等级保护 & P2-2 圣杯变量下限抬升特权）
@@ -453,7 +523,7 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
   // P2-1 在穿装备镶嵌高号符文防卡手校验（即使 silent 批量镶嵌模式也强制拦截，杜绝半成品吞符文！）
   if (typeof findItemAnywhere === 'function') {
     const locInfo = findItemAnywhere(host.uid);
-    if (locInfo && locInfo.loc === 'equipped' && !((host.ilvl || 1) <= 5 && rune.order <= 12)) {
+    if (locInfo && locInfo.loc === 'equipped' && !((host.ilvl || 1) <= 5 && rune.order <= 13)) {
       const rReqLvl = calcRuneReqLevelForHost(host, rune);
       const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
       const heroLvl = sl ? (sl.level || 85) : 85;
@@ -483,29 +553,7 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
         rw.seq.every((rid, idx) => rid === host.socketedRunes[idx])
       );
       if (matchedRw) {
-        host.activeRunewordId = matchedRw.id;
-        host.locked = true;
-        const grailFloor = (typeof getGrailBonuses === 'function') ? (getGrailBonuses().rwRollFloorRatio || 0) : 0;
-        let varCnt = 0;
-        let varRatioSum = 0;
-        let allVarsMaxed = true;
-        for (const [st, mn, mx] of matchedRw.mods) {
-          const span = Math.max(0, mx - mn);
-          const effMin = span > 0 ? Math.min(mx - 1, mn + Math.floor(span * Math.min(0.25, grailFloor))) : mn;
-          const rolledVal = span > 0 ? randInt(effMin, mx) : mn;
-          if (span > 0) {
-            varCnt += 1;
-            varRatioSum += (rolledVal - mn) / span;
-            if (rolledVal < mx) allVarsMaxed = false;
-          }
-          host.modifiers.push({ stat: st, value: rolledVal, source: 'runeword' });
-        }
-        const rollPct = varCnt > 0 ? Math.round((varRatioSum / varCnt) * 100) : 0;
-        const isPerfRw = varCnt > 0 && allVarsMaxed;
-        host.rwRollQualityPct = rollPct;
-        host.isPerfectRoll = isPerfRw;
-        host.displayName = `${matchedRw.name} [${base.name}]${isPerfRw ? ' [★满变]' : ''}`;
-        finalizeItemDefenseAndDamage(host);
+        const { rollPct, isPerfRw } = applyRandomRunewordToHost(host, matchedRw);
         Game.grail.runewords.add(matchedRw.id);
         SoundFx.forgeAwakenChord();
         if (!silent) {
@@ -956,17 +1004,7 @@ export function initStarterLoadout() {
   socketRuneIntoItem(spiritShield, 'rune_11_amn', true);
   Game.equipped.shield = spiritShield;
 
-  const infinityPolearm = createSocketedBase('giant_thresher', 4, 'superior', true);
-  infinityPolearm.activeRunewordId = 'rw_infinity';
-  infinityPolearm.socketedRunes = ['rune_30_ber', 'rune_23_mal', 'rune_30_ber', 'rune_24_ist'];
-  infinityPolearm.displayName = '无限 (Infinity) [无形巨长斧]';
-  infinityPolearm.modifiers.push(
-    { stat: 'conviction_aura_lvl', value: 12, source: 'runeword' },
-    { stat: 'enhanced_damage_pct', value: 305, source: 'runeword' },
-    { stat: 'enemy_light_res_pierce', value: 51, source: 'runeword' },
-    { stat: 'crushing_blow_pct', value: 40, source: 'runeword' }
-  );
-  finalizeItemDefenseAndDamage(infinityPolearm);
+  const infinityPolearm = mintRandomRunewordItem('giant_thresher', 4, 'rw_infinity', { quality: 'superior', ethereal: true, ilvl: 88, customSuffix: '无形巨长斧' });
   Game.equipped.merc_weapon = infinityPolearm;
 
   // 永久箱预置丰富实验品：未鉴定带 2LP 军帽、3孔超强执政官铠甲（可直接做谜团！）、4孔灰统盾、4孔蓝统盾（防坑演示）、高潜能亮金权冠
@@ -983,12 +1021,7 @@ export function initStarterLoadout() {
     legendaryPotential: 1, isLegendaryFused: false, corrupted: false,
     modifiers: [{ stat: 'all_skills', value: 2, source: 'unique_set' }, { stat: 'increased_attack_speed', value: 20, source: 'unique_set' }, { stat: 'life_leech_pct', value: 10, source: 'unique_set' }, { stat: 'fire_resist', value: -30, source: 'unique_set' }]
   });
-  const treacheryArmor = finalizeItemDefenseAndDamage({
-    uid: uid('marm'), baseId: 'merc_archon', displayName: '背信 (Treachery) [无形米山甲·15级影散]', quality: 'superior',
-    activeRunewordId: 'rw_treachery', ilvl: 88, alvl: 88, identified: true, ethereal: true, sockets: 3, socketedRunes: ['rune_10_thul', 'rune_15_hel', 'rune_08_ral'], affixIds: [],
-    corrupted: false,
-    modifiers: [{ stat: 'increased_attack_speed', value: 45, source: 'runeword' }, { stat: 'all_resistances', value: 60, source: 'runeword' }, { stat: 'damage_reduced_pct', value: 15, source: 'runeword' }, { stat: 'shadow_ambush', value: 1, source: 'runeword' }]
-  });
+  const treacheryArmor = mintRandomRunewordItem('merc_archon', 3, 'rw_treachery', { quality: 'superior', ethereal: true, ilvl: 88, customSuffix: '无形米山甲' });
   Game.equipped.merc_helm = andyHelm;
   Game.equipped.merc_armor = treacheryArmor;
 

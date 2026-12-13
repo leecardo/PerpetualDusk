@@ -6,7 +6,7 @@ import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, ATLAS_NODES, MERC_ARCHETYPES,
   MASTERY_DEFS, MASTERY_DOCTRINES, DIFFICULTY_TIERS, formatStatLine,
-  getUniqueGrailRarityTier, getSetGrailRarityTier
+  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import { coreSimStore } from '../../core-sim/store';
@@ -24,7 +24,7 @@ import {
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
   getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
-  getMercBuybackCost, getGambitThresholdMeta
+  getMercBuybackCost, getGambitThresholdMeta, resolveRunewordModifierRange
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -1211,7 +1211,11 @@ export function renderItemInspector() {
           ? 'q-corrupt font-semibold'
           : 'q-magic';
       const prefix = m.source === 'legendary_fused' ? '◆ ' : m.source === 'worldstone_corrupt' ? '❖ ' : '';
-      return `<div class="${cls}">${prefix}${formatStatLine(m.stat, m.value, item)}</div>`;
+      const rwRng = resolveRunewordModifierRange(item, m);
+      const rngBadge = rwRng
+        ? ` <span class="text-[10px] ${m.value >= rwRng[1] ? 'text-amber-300 font-bold' : 'text-stone-400'}">[${rwRng[0]}~${rwRng[1]}${m.value >= rwRng[1] ? ' ★满' : ''}]</span>`
+        : '';
+      return `<div class="${cls}">${prefix}${formatStatLine(m.stat, m.value, item)}${rngBadge}</div>`;
     }).join('');
 
     const filledTokens = [
@@ -1252,6 +1256,8 @@ export function renderItemInspector() {
         })()}
         ${item.ethereal ? `<div class="${item.ethBroken ? 'text-red-400 font-bold' : 'q-eth'} text-[11px]">无形的 (防/伤×1.5 · ${isItemIndestructible(item) ? '★永不磨损' : item.ethBroken ? `⚠耐久 0/${item.ethMaxDur || 36} 已破损失效，镶 33#Zod 可重铸不灭` : `耐久 ${item.ethDur ?? 36}/${item.ethMaxDur || 36} · 随从穿戴零损耗`})</div>` : ''}
         ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成吞噬融合)' : '(可在工坊吞噬同部位亮金)'}</div>` : ''}
+        ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符文之语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★神品满变' : ''}</span></div>` : ''}
+        ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符文之语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★神品满变' : ''}</span></div>` : ''}
         ${item.forgingPotential !== undefined ? `<div class="text-amber-300 text-[11px]">赫拉迪姆锻造潜能: ${item.forgingPotential} FP</div>` : ''}
       </div>
       ${runeCircles}
@@ -1493,7 +1499,10 @@ export function renderWorkshopView() {
           </div>
           <div class="p-2.5 rounded-lg bg-black/50 border border-stone-800 text-[11px] text-stone-300 space-y-1">
             <div class="font-bold text-amber-300">经典符文之语顺序速查：</div>
-            ${RUNEWORDS.map(rw => `<div>· <span class="q-unique font-semibold">${rw.name}</span>：${rw.desc}</div>`).join('')}
+            ${RUNEWORDS.map(rw => {
+              const li = calcRunewordEquipLevelInfo(rw);
+              return `<div>· <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[需Lv.${li.reqLvl}]</span>：${rw.desc}</div>`;
+            }).join('')}
           </div>
         </div>
 
@@ -1912,7 +1921,7 @@ export function renderGrailView() {
         tipKey: `rw:${rw.id}`,
         iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(rwBase ? { baseId: (rwBase as any).id } : null, (rwBase as any)?.slot || 'weapon') : '',
         name: rw.name,
-        sub: `${(rw.seq || []).length}孔符文之语 · [${seqStr}]`,
+        sub: `${(rw.seq || []).length}孔${isOriginalRuneword(rw) ? '★原创' : '经典'}符语 · 需Lv.${calcRunewordEquipLevelInfo(rw).reqLvl} · [${seqStr}]`,
         sourceHint: `唤醒方式：在祭坛/原地铁匠台向 ${(rw.seq || []).length} 孔非魔法底材按序镶入上述符文`,
         ok: Game.grail.runewords.has(rw.id),
         cls: 'q-crafted'

@@ -104,14 +104,16 @@ export function restartLoopTimer() {
 }
 
 export function bindAllEvents() {
-  // 主导航切换 + 顶栏右侧独立【📖 圣典】按钮唤醒
+  // 主导航切换 + 顶栏右侧独立【📖 圣典】按钮唤醒（防止 btnTopOpenCodex 冒泡回 mainTabNav 导致切不回征战页）
   document.getElementById('mainTabNav').addEventListener('click', e => {
     const btn = (e.target as HTMLElement).closest('.tab-btn');
-    if (btn) switchMainTab(btn.getAttribute('data-tab'));
+    if (!btn || btn.id === 'btnTopOpenCodex') return;
+    switchMainTab(btn.getAttribute('data-tab'));
   });
   const btnTopCodex = document.getElementById('btnTopOpenCodex');
   if (btnTopCodex) {
-    btnTopCodex.addEventListener('click', () => {
+    btnTopCodex.addEventListener('click', e => {
+      e.stopPropagation();
       const campEl = document.getElementById('campfireHallModal');
       if (campEl && !campEl.classList.contains('hidden') && typeof SanctuaryBuildAndCodex !== 'undefined') {
         SanctuaryBuildAndCodex.closeCampfireHall(true);

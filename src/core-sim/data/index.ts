@@ -606,6 +606,126 @@ export function rollVariableHoradricJewel(jewelDefOrId: any, forcePerfect = fals
   };
 }
 
+export const ORIGINAL_RUNEWORD_IDS = new Set<string>([
+  'rw_astral_quiver',
+  'rw_pack_pact',
+  'rw_perpetual_dusk',
+  'rw_astral_overclock',
+  'rw_blood_oath',
+  'rw_artificer',
+  'rw_duality',
+  'rw_thunder_pact',
+  'rw_primal_tempest',
+  'rw_inquisitor_seal',
+  'rw_retaliation_bastion',
+]);
+
+export function isOriginalRuneword(rwOrId: any): boolean {
+  const id = typeof rwOrId === 'string' ? rwOrId : rwOrId?.id;
+  return Boolean(id && ORIGINAL_RUNEWORD_IDS.has(id));
+}
+
+export const RUNEWORD_SUBTYPE_LABELS: Record<string, string> = {
+  body_armor: '胸甲',
+  merc_armor: '随从重甲',
+  shield: '盾牌',
+  helm: '头盔',
+  circlet: '头环/权冠',
+  merc_helm: '随从头盔',
+  polearm: '长柄战戟',
+  spear: '长矛/标枪',
+  sword: '刀剑',
+  mace: '钉锤/连枷',
+  orb: '法球/魔杖',
+  staff: '双手法杖',
+  bow: '弓弩',
+  claw: '刺客拳爪',
+  quiver: '副手箭袋',
+  totem: '魂匣/图腾',
+};
+
+export function formatRunewordAllowedBasesLabel(rw: any): string {
+  if (!rw) return '对应孔数非魔法底材';
+  const subs: string[] = Array.isArray(rw.allowedSubTypes) ? rw.allowedSubTypes : [];
+  const labels = subs.map(st => RUNEWORD_SUBTYPE_LABELS[st] || st);
+  return labels.length > 0 ? labels.join(' / ') : '对应孔数非魔法底材';
+}
+
+export function calcRuneEquipLevelByOrder(order: number): number {
+  const ord = Math.max(1, Math.floor(Number(order) || 1));
+  if (ord <= 7) return 15 + Math.max(0, ord - 5);
+  if (ord <= 15) return 15 + ord;
+  return Math.min(69, 30 + ord);
+}
+
+export function calcRunewordEquipLevelInfo(rwOrId: any): {
+  reqLvl: number;
+  maxRuneOrder: number;
+  maxRuneId: string;
+  maxRuneName: string;
+  hasHelAttrDiscount: boolean;
+  starterBaseLv1Eligible: boolean;
+  variableModCount: number;
+} {
+  const rw = typeof rwOrId === 'string' ? RUNEWORDS.find((r: any) => r.id === rwOrId) : rwOrId;
+  const seq: string[] = Array.isArray(rw?.seq) ? rw.seq : [];
+  let reqLvl = 1;
+  let maxRuneOrder = 1;
+  let maxRuneId = '';
+  let maxRuneName = '';
+  let hasHelAttrDiscount = false;
+  for (const rid of seq) {
+    if (rid === 'rune_15_hel') hasHelAttrDiscount = true;
+    const rObj = RUNE_MAP[rid];
+    if (!rObj) continue;
+    const rl = calcRuneEquipLevelByOrder(rObj.order);
+    if (rObj.order >= maxRuneOrder) {
+      maxRuneOrder = rObj.order;
+      maxRuneId = rid;
+      maxRuneName = rObj.name || rid;
+    }
+    if (rl > reqLvl) reqLvl = rl;
+  }
+  const variableModCount = Array.isArray(rw?.mods)
+    ? rw.mods.filter((m: any) => Array.isArray(m) && Number(m[1]) < Number(m[2])).length
+    : 0;
+  return {
+    reqLvl,
+    maxRuneOrder,
+    maxRuneId,
+    maxRuneName,
+    hasHelAttrDiscount,
+    starterBaseLv1Eligible: maxRuneOrder <= 13,
+    variableModCount,
+  };
+}
+
+export function formatStatRangeLine(stat: string, mnRaw: number, mxRaw: number, itemArg?: any): string {
+  const lo = Math.min(Number(mnRaw ?? 0), Number(mxRaw ?? mnRaw ?? 0));
+  const hi = Math.max(Number(mnRaw ?? 0), Number(mxRaw ?? mnRaw ?? 0));
+  if (lo === hi) return formatStatLine(stat, lo, itemArg);
+  const loStr = formatStatLine(stat, lo, itemArg);
+  const hiStr = formatStatLine(stat, hi, itemArg);
+  // Splice lo~hi cleanly where the formatted numbers differ (e.g. "+25% 快速施法速度" + "+35% 快速施法速度" -> "+25~35% 快速施法速度")
+  let p = 0;
+  while (p < loStr.length && p < hiStr.length && loStr[p] === hiStr[p]) p++;
+  while (p > 0 && /[0-9.]/.test(loStr[p - 1])) p--;
+  let sLo = loStr.length;
+  let sHi = hiStr.length;
+  while (sLo > p && sHi > p && loStr[sLo - 1] === hiStr[sHi - 1]) {
+    sLo--;
+    sHi--;
+  }
+  while (sLo < loStr.length && /[0-9.]/.test(loStr[sLo])) sLo++;
+  while (sHi < hiStr.length && /[0-9.]/.test(hiStr[sHi])) sHi++;
+  const segLo = loStr.slice(p, sLo);
+  const segHi = hiStr.slice(p, sHi);
+  if (segLo && segHi && /^[0-9.]+$/.test(segLo) && /^[0-9.]+$/.test(segHi)) {
+    return `${loStr.slice(0, p)}${segLo}~${segHi}${loStr.slice(sLo)}`;
+  }
+  return `${hiStr} [${lo}~${hi}]`;
+}
+
 export function matchesRunewordBase(rw, base) {
   if (!rw || !base) return false;
   if (Array.isArray(rw.allowedBaseIds) && rw.allowedBaseIds.length > 0) {

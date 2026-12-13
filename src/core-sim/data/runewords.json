@@ -120,7 +120,7 @@
   {
     "id": "rw_ancients_pledge",
     "name": "古代人的契约 (Ancient's Pledge · 三孔抗性盾)",
-    "desc": "3孔盾牌：8# Ral + 9# Ort + 7# Tal (+43~48%全抗/+50%防御/+15%格挡)",
+    "desc": "3孔盾牌：8# Ral + 9# Ort + 7# Tal (+43~48%全抗/+45~55%防御/+15%格挡)",
     "allowedSubTypes": [
       "shield"
     ],
@@ -137,8 +137,8 @@
       ],
       [
         "enhanced_defense_pct",
-        50,
-        50
+        45,
+        55
       ],
       [
         "shield_block_bonus_pct",
@@ -147,8 +147,8 @@
       ],
       [
         "mana_regen_pct",
-        12,
-        12
+        10,
+        15
       ]
     ]
   },
@@ -346,7 +346,7 @@
   {
     "id": "rw_crescent_moon",
     "name": "新月 (Crescent Moon)",
-    "desc": "3孔剑/长柄：13# Shael + 22# Um + 3# Tir (-35%敌电抗神器)",
+    "desc": "3孔剑/长柄：13# Shael + 22# Um + 3# Tir (-28~35%敌电抗/+180~220%ED/+20%攻速)",
     "allowedSubTypes": [
       "sword",
       "polearm"
@@ -359,7 +359,7 @@
     "mods": [
       [
         "enemy_light_res_pierce",
-        35,
+        28,
         35
       ],
       [
@@ -377,7 +377,7 @@
   {
     "id": "rw_hoto",
     "name": "橡树之心 (Heart of the Oak)",
-    "desc": "4孔连枷(剑类不可！)：18# Ko + 26# Vex + 21# Pul + 10# Thul",
+    "desc": "4孔连枷(剑类不可！)：18# Ko + 26# Vex + 21# Pul + 10# Thul (+3全技/+40%FCR/+30~40%全抗/+60~85法力)",
     "allowedSubTypes": [
       "mace"
     ],
@@ -405,8 +405,8 @@
       ],
       [
         "max_mana",
-        75,
-        75
+        60,
+        85
       ]
     ]
   },
@@ -543,7 +543,7 @@
   {
     "id": "rw_exile",
     "name": "流亡 (Exile)",
-    "desc": "4孔圣盾：26# Vex + 27# Ohm + 24# Ist + 14# Dol (反抗灵气+偷取生命)",
+    "desc": "4孔圣盾/盾牌：26# Vex + 27# Ohm + 24# Ist + 14# Dol (+2全技/+220~260%防御/+12~16%吸血/+5%抗性上限)",
     "allowedSubTypes": [
       "shield"
     ],
@@ -571,8 +571,8 @@
       ],
       [
         "life_leech_pct",
-        15,
-        15
+        12,
+        16
       ]
     ]
   },
@@ -655,7 +655,7 @@
   {
     "id": "rw_pack_pact",
     "name": "百兽盟约 (Pact of the Pack · 原创召唤圣典)",
-    "desc": "3孔副手魂匣/法杖：21# Pul + 22# Um + 24# Ist (+2全技/+95%召唤统御)",
+    "desc": "3孔副手图腾/盾牌：13# Shael + 22# Um + 24# Ist (+2全技/+85~110%兽群统御/+24~32%全抗/+35~50%MF)",
     "allowedSubTypes": [
       "totem",
       "orb"
@@ -674,24 +674,24 @@
       [
         "summon_pack_power_pct",
         85,
-        105
+        110
       ],
       [
         "all_resistances",
-        30,
-        30
+        24,
+        32
       ],
       [
         "magic_find",
-        45,
-        45
+        35,
+        50
       ]
     ]
   },
   {
     "id": "rw_perpetual_dusk",
     "name": "暮光裁决 (Perpetual Dusk · 编年史原创神兵)",
-    "desc": "4孔剑/弓/长柄/胸甲：26# Vex + 28# Lo + 23# Mal + 12# Sol (+32%双专精谐振)",
+    "desc": "4孔刀剑/长柄/弓弩：21# Pul + 23# Mal + 28# Lo + 11# Amn (+2全技/+270~315%ED/+28~36%双职基石谐振/+20~26%致命)",
     "allowedSubTypes": [
       "sword",
       "bow",
@@ -713,17 +713,17 @@
       [
         "enhanced_damage_pct",
         270,
-        310
+        315
       ],
       [
         "keystone_synergy_pct",
         28,
-        35
+        36
       ],
       [
         "crit_deadly_pct",
-        24,
-        24
+        20,
+        26
       ],
       [
         "open_wounds_chance_pct",
@@ -785,7 +785,7 @@
   {
     "id": "rw_plague",
     "name": "瘟疫 (Plague · 净化降抗秘刃)",
-    "desc": "3孔刺客爪/剑/法杖：32# Cham + 13# Shael + 22# Um (净化灵气+受击触发降低抵抗-23%敌抗)",
+    "desc": "3孔刀剑/拳爪/匕首：32# Cham + 13# Shael + 22# Um (+1~2全技/-20~25%敌抗/+20~28%撕裂/净化降抗灵气)",
     "allowedBaseIds": [
       "wrist_blade",
       "greater_talons",
@@ -814,13 +814,13 @@
       ],
       [
         "enemy_light_res_pierce",
-        23,
-        23
+        20,
+        25
       ],
       [
         "open_wounds_chance_pct",
-        25,
-        25
+        20,
+        28
       ],
       [
         "cleansing_lr_proc",
@@ -832,7 +832,7 @@
   {
     "id": "rw_astral_overclock",
     "name": "星界超频 (Astral Overclock · 秘术星盘原创符语)",
-    "desc": "3孔星盘仪/魂匣/盾牌/法杖：18# Ko + 22# Um + 24# Ist (+2全技/+30%FCR/+32%奥术超频)",
+    "desc": "3孔法球/头环/副手星盘：18# Ko + 22# Um + 24# Ist (+2全技/+25~34%FCR/+28~36%奥术超频/+20~28%全抗/+30~45%MF)",
     "allowedSubTypes": [
       "totem",
       "shield",
@@ -851,8 +851,8 @@
       ],
       [
         "faster_cast_rate",
-        30,
-        30
+        25,
+        34
       ],
       [
         "arcane_overclock_pct",
@@ -861,20 +861,20 @@
       ],
       [
         "all_resistances",
-        25,
-        25
+        20,
+        28
       ],
       [
         "magic_find",
-        35,
-        35
+        30,
+        45
       ]
     ]
   },
   {
     "id": "rw_blood_oath",
     "name": "血誓狂歌 (Blood Oath · 苦修/变形原创符语)",
-    "desc": "4孔链刃/剑/战锤：13# Shael + 23# Mal + 28# Lo + 11# Amn (+300%ED/+40%IAS/+42%沸血狂怒)",
+    "desc": "4孔近战武器/拳爪：13# Shael + 11# Amn + 23# Mal + 28# Lo (+34~42%IAS/+270~315%ED/+35~45%沸血狂怒/+8~12%吸血)",
     "allowedSubTypes": [
       "sword",
       "mace"
@@ -887,14 +887,14 @@
     ],
     "mods": [
       [
-        "enhanced_damage_pct",
-        270,
-        310
+        "increased_attack_speed",
+        34,
+        42
       ],
       [
-        "increased_attack_speed",
-        40,
-        40
+        "enhanced_damage_pct",
+        270,
+        315
       ],
       [
         "blood_fury_mult_pct",
@@ -913,15 +913,15 @@
       ],
       [
         "life_leech_pct",
-        10,
-        10
+        8,
+        12
       ]
     ]
   },
   {
     "id": "rw_artificer",
     "name": "构装神机 (Artificer · 构装/哨卫/兽群原创符语)",
-    "desc": "3孔构装魂炉/胸甲：21# Pul + 22# Um + 27# Ohm (+2全技/+65%构装统御/+35%武学构装共鸣)",
+    "desc": "3孔胸甲/盾牌/图腾：21# Pul + 22# Um + 27# Ohm (+2全技/+55~72%构装兽群/+30~38%哨卫共鸣/+20~28%全抗/+11~15%物免)",
     "allowedSubTypes": [
       "totem",
       "body_armor"
@@ -940,7 +940,7 @@
       [
         "summon_pack_power_pct",
         55,
-        70
+        72
       ],
       [
         "martial_sentry_sync_pct",
@@ -949,20 +949,20 @@
       ],
       [
         "all_resistances",
-        25,
-        25
+        20,
+        28
       ],
       [
         "damage_reduced_pct",
-        14,
-        14
+        11,
+        15
       ]
     ]
   },
   {
     "id": "rw_duality",
     "name": "双生破界 (Duality · 65/35双专精原创符语)",
-    "desc": "3孔头盔/头环/兽灵冠：13# Shael + 21# Pul + 26# Vex (+2全技/+35%基石谐振/+30%副系跨界急速)",
+    "desc": "3孔头环/胸甲/副手：18# Ko + 21# Pul + 26# Vex (+2全技/+30~38%双职基石谐振/+28~36%跨界冷却/+18~24%全抗)",
     "allowedSubTypes": [
       "helm",
       "circlet"
@@ -996,12 +996,12 @@
       [
         "cross_skill_cdr_pct",
         28,
-        35
+        36
       ],
       [
         "all_resistances",
-        20,
-        20
+        18,
+        24
       ]
     ]
   },
@@ -1349,7 +1349,7 @@
   {
     "id": "rw_metamorphosis",
     "name": "变形 (Metamorphosis · 狼熊兽王神冠)",
-    "desc": "3孔兽灵头/头盔：18# Ko + 32# Cham + 18# Ko (+2全技/+25%IAS/+25%压碎/+38%沸血/无法冰冻)",
+    "desc": "3孔兽灵头/头盔：18# Ko + 32# Cham + 18# Ko (+2全技/+25%IAS/+20~26%压碎/+32~40%沸血/+8~12%物免/无法冰冻)",
     "allowedSubTypes": [
       "helm"
     ],
@@ -1371,8 +1371,8 @@
       ],
       [
         "crushing_blow_pct",
-        25,
-        25
+        20,
+        26
       ],
       [
         "blood_fury_mult_pct",
@@ -1381,8 +1381,8 @@
       ],
       [
         "damage_reduced_pct",
-        10,
-        10
+        8,
+        12
       ],
       [
         "cannot_be_frozen",
@@ -1394,7 +1394,7 @@
   {
     "id": "rw_thunder_pact",
     "name": "雷霆圣约 (Thunder Pact · 裂变电标/神弓符语)",
-    "desc": "3孔雷霆标枪/弓弩：13# Shael + 22# Um + 28# Lo (+2全技/+40%IAS/-24%敌抗/击中30%连锁闪电)",
+    "desc": "3孔雷霆标枪/弓弩：13# Shael + 22# Um + 28# Lo (+2全技/+34~42%IAS/-18~25%敌抗/+25~34%穿刺/击中24~32%连锁闪电)",
     "allowedSubTypes": [
       "bow"
     ],
@@ -1411,30 +1411,30 @@
       ],
       [
         "increased_attack_speed",
-        40,
-        40
+        34,
+        42
       ],
       [
         "enemy_light_res_pierce",
-        20,
+        18,
         25
       ],
       [
         "pierce_arrow_pct",
-        30,
-        30
+        25,
+        34
       ],
       [
         "proc_chain_lightning_on_hit",
-        30,
-        30
+        24,
+        32
       ]
     ]
   },
   {
     "id": "rw_obsession",
     "name": "执念 (Obsession · 冥思法盾不灭秘杖)",
-    "desc": "3孔次元法球/魂匣：33# Zod + 24# Ist + 26# Vex (+3全技/+45%FCR/24%心灵昇华法盾/受击衰老)",
+    "desc": "3孔次元法球/魂匣：33# Zod + 24# Ist + 26# Vex (+3全技/+40~48%FCR/+32~42%全抗/20~26%心灵法盾/受击衰老)",
     "allowedSubTypes": [
       "orb",
       "totem"
@@ -1452,18 +1452,18 @@
       ],
       [
         "faster_cast_rate",
-        45,
-        45
+        40,
+        48
       ],
       [
         "all_resistances",
-        35,
+        32,
         42
       ],
       [
         "ks_mind_over_matter",
-        24,
-        24
+        20,
+        26
       ],
       [
         "proc_decrepify_when_struck",
@@ -1563,7 +1563,7 @@
   {
     "id": "rw_lionheart",
     "name": "狮心 (Lionheart · 噩梦三维神甲)",
-    "desc": "3孔胸甲：15# Hel + 17# Lum + 19# Fal (+25力量/+15敏捷/+20体力/+30%全抗/+80%增强伤害)",
+    "desc": "3孔胸甲：15# Hel + 17# Lum + 19# Fal (+75~90%ED/+25力量/+15敏捷/+20体力/+24~32%全抗/+45~60生命)",
     "allowedSubTypes": [
       "body_armor",
       "merc_armor"
@@ -1577,7 +1577,7 @@
       [
         "enhanced_damage_pct",
         75,
-        85
+        90
       ],
       [
         "strength",
@@ -1596,13 +1596,13 @@
       ],
       [
         "all_resistances",
-        30,
-        30
+        24,
+        32
       ],
       [
         "max_life",
-        50,
-        50
+        45,
+        60
       ]
     ]
   },
@@ -1640,7 +1640,7 @@
   {
     "id": "rw_kingslayer",
     "name": "弑君者 (Kingslayer · 红门压碎撕裂专武)",
-    "desc": "4孔刀剑/锤杖：23# Mal + 22# Um + 25# Gul + 19# Fal (+30%攻速/+250%ED/+33%压碎CB/+50%撕裂OW)",
+    "desc": "4孔刀剑/锤杖：23# Mal + 22# Um + 25# Gul + 19# Fal (+30%攻速/+230~270%ED/+33%压碎CB/+40~52%撕裂OW)",
     "allowedSubTypes": [
       "sword",
       "mace",
@@ -1670,8 +1670,8 @@
       ],
       [
         "open_wounds_chance_pct",
-        50,
-        50
+        40,
+        52
       ],
       [
         "strength",
@@ -1683,7 +1683,7 @@
   {
     "id": "rw_primal_tempest",
     "name": "原初雷怒 (Primal Tempest · 双手原初打击神兵)",
-    "desc": "4孔双手重武/锤杖/刀剑：13# Shael + 22# Um + 28# Lo + 9# Ort (双手攻击100%引爆原初雷霆链 / +35%攻速 / -20%敌电抗 / +25%CB)",
+    "desc": "4孔双手重武/锤杖/刀剑：13# Shael + 22# Um + 28# Lo + 9# Ort (双手100%引爆原初雷霆链/+30~38%攻速/+280~335%ED/-16~22%敌电抗/+145~190生命)",
     "allowedSubTypes": [
       "mace",
       "sword",
@@ -1703,18 +1703,18 @@
       ],
       [
         "increased_attack_speed",
-        35,
-        35
+        30,
+        38
       ],
       [
         "enhanced_damage_pct",
         280,
-        330
+        335
       ],
       [
         "enemy_light_res_pierce",
-        20,
-        20
+        16,
+        22
       ],
       [
         "crushing_blow_pct",
@@ -1723,15 +1723,15 @@
       ],
       [
         "max_life",
-        180,
-        180
+        145,
+        190
       ]
     ]
   },
   {
     "id": "rw_inquisitor_seal",
     "name": "净罪圣印 (Purifier's Seal · 双弩审判封印符语)",
-    "desc": "3孔手弩/弓弩：13# Shael + 21# Pul + 11# Amn (脚下展开审判官封印减伤阵 / 32% WPS爆裂火雷弹 / +28%攻速 / +20%全抗)",
+    "desc": "3孔手弩/弓弩：13# Shael + 21# Pul + 11# Amn (脚下审判官封印减伤阵/26~34% WPS爆裂火雷弹/+24~30%攻速/+210~255%ED/+16~24%全抗)",
     "allowedSubTypes": [
       "bow"
     ],
@@ -1748,18 +1748,18 @@
       ],
       [
         "wps_explosive_rounds_pct",
-        32,
-        32
+        26,
+        34
       ],
       [
         "increased_attack_speed",
-        28,
-        28
+        24,
+        30
       ],
       [
         "enhanced_damage_pct",
         210,
-        250
+        255
       ],
       [
         "life_leech_pct",
@@ -1768,15 +1768,15 @@
       ],
       [
         "all_resistances",
-        20,
-        20
+        16,
+        24
       ]
     ]
   },
   {
     "id": "rw_retaliation_bastion",
     "name": "荆棘壁垒 (Bastion of Thorns · 反伤转攻RATA符语)",
-    "desc": "3孔盾牌/胸甲：12# Sol + 22# Um + 18# Ko (★24%荆棘护甲转主攻RATA / 受击格挡50%神圣新星 / +210%防御 / +12%物免 / +28%全抗)",
+    "desc": "3孔盾牌/胸甲：12# Sol + 22# Um + 18# Ko (★20~26%荆棘护甲转主攻RATA/受击50%神圣新星/+190~235%防御/+10~14%物免/+22~30%全抗)",
     "allowedSubTypes": [
       "shield",
       "body_armor"
@@ -1789,8 +1789,8 @@
     "mods": [
       [
         "rata_thorns_pct",
-        24,
-        24
+        20,
+        26
       ],
       [
         "proc_holy_nova_when_struck",
@@ -1800,17 +1800,17 @@
       [
         "enhanced_defense_pct",
         190,
-        230
+        235
       ],
       [
         "damage_reduced_pct",
-        12,
-        12
+        10,
+        14
       ],
       [
         "all_resistances",
-        28,
-        28
+        22,
+        30
       ],
       [
         "dexterity",

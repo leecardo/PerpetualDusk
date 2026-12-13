@@ -7,14 +7,15 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
-  HORADRIC_JEWELS, JEWEL_MAP, MASTERY_DEFS, formatStatLine,
-  getUniqueGrailRarityTier, getSetGrailRarityTier
+  HORADRIC_JEWELS, JEWEL_MAP, MASTERY_DEFS, formatStatLine, formatStatRangeLine,
+  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
   checkCanEquipToTarget, isItemIndestructible, getUsedSocketCount,
   formatAllowedClassesLabel, getItemAllowedClasses, findItemAnywhere,
-  getAllOwnedItems, getActiveDoctrineCode, Stage6Runtime, ChronicleRuntime
+  getAllOwnedItems, getActiveDoctrineCode, Stage6Runtime, ChronicleRuntime,
+  resolveRunewordModifierRange
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { qualityCssClass, renderSetInspectorBlock } from './hudAndViewsController';
@@ -78,11 +79,11 @@ function formatVariableTupleLine(tuple: any[], mockItem?: any): string {
   const v2 = Number(tuple.length >= 3 ? tuple[2] : tuple[1]);
   const lo = Math.min(v1, v2);
   const hi = Math.max(v1, v2);
-  const line = formatStatLine(stat, hi, mockItem);
   if (lo === hi) {
-    return `<div class="q-magic">${escapeHtml(line)}</div>`;
+    return `<div class="q-magic">${escapeHtml(formatStatLine(stat, lo, mockItem))}</div>`;
   }
-  return `<div class="q-magic">${escapeHtml(line)} <span class="text-amber-300/90 text-[10px]">[变量 ${lo}~${hi}]</span></div>`;
+  const rangeLine = formatStatRangeLine(stat, lo, hi, mockItem);
+  return `<div class="q-magic">${escapeHtml(rangeLine)} <span class="text-amber-300/90 text-[10px]">[随机变量]</span></div>`;
 }
 
 function formatRuneEffPairs(rawEff: any): string {
@@ -290,8 +291,12 @@ function buildGrailTooltipHtml(tipKey: string): string {
       ? StageBridge.getRelicIconUri(sampleBase ? { baseId: (sampleBase as any).id } : null, (sampleBase as any)?.slot || 'weapon')
       : '';
     const allowedText = allowedSubTypes.map(st => SUBTYPE_LABELS[st] || st).join(' / ') || '对应孔数非魔法底材';
-    const maxRuneOrder = seq.reduce((mx, rid) => Math.max(mx, RUNE_MAP[rid]?.order || 1), 1);
-    const estReqLvl = Math.min(85, Math.max(13, 9 + maxRuneOrder * 2));
+    const rwLvlInfo = calcRunewordEquipLevelInfo(rw);
+    const isOrigRw = isOriginalRuneword(rw);
+    const slHeroLvl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? (ChronicleRuntime.getActiveSlot()?.level || 1)
+      : 85;
+    const lvlOkNow = slHeroLvl >= rwLvlInfo.reqLvl;
     const runeChips = seq.map(rid => {
       const rObj = RUNE_MAP[rid];
       const have = (Game.drawer && Game.drawer.runes && Game.drawer.runes[rid]) || 0;
@@ -304,9 +309,9 @@ function buildGrailTooltipHtml(tipKey: string): string {
       <div class="flex items-center gap-2.5 text-left border-b border-stone-800 pb-2">
         ${renderIconBadge(iconUri, 'border-orange-500/80 shadow-[0_0_12px_rgba(249,115,22,0.25)]')}
         <div class="min-w-0 flex-1">
-          <div class="gothic-title text-sm font-bold q-crafted">${escapeHtml(rw.name)}</div>
-          <div class="text-[10px] text-amber-200/90">${seq.length} 孔赫拉迪姆符文之语 · 需 Lv.${estReqLvl}</div>
-          <div class="text-[10px] ${collected ? 'text-emerald-300' : 'text-stone-500'}">${collected ? '★ 圣杯图鉴已唤醒' : '🔒 圣杯图鉴待唤醒'}</div>
+          <div class="gothic-title text-sm font-bold q-crafted">${escapeHtml(rw.name)} <span class="text-[10px] font-sans px-1 py-0.2 border ${isOrigRw ? 'border-cyan-500/70 bg-cyan-950/70 text-cyan-200' : 'border-amber-600/60 bg-amber-950/70 text-amber-200'}">${isOrigRw ? '★庇护所原创' : '经典符语'}</span></div>
+          <div class="text-[10px] mono-num ${lvlOkNow ? 'text-emerald-300' : 'text-rose-300 font-semibold'}">${seq.length} 孔符文之语 · 需求等级 Lv.${rwLvlInfo.reqLvl} ${lvlOkNow ? `(当前Lv.${slHeroLvl}可穿)` : `(当前Lv.${slHeroLvl}未达标)`}${rwLvlInfo.hasHelAttrDiscount ? ' · 含15#力敏需求-20%' : ''}</div>
+          <div class="text-[10px] ${collected ? 'text-emerald-300' : 'text-stone-500'}">${collected ? '★ 圣杯图鉴已唤醒' : '🔒 圣杯图鉴待唤醒'} · ${rwLvlInfo.variableModCount}项随机变量</div>
         </div>
       </div>
       <div class="text-left space-y-1.5 my-2 text-[11px] mono-num">
@@ -596,7 +601,11 @@ function buildOwnedItemTooltipHtml(itemUid: string): string {
         ? 'q-corrupt font-semibold'
         : 'q-magic';
     const prefix = m.source === 'legendary_fused' ? '◆ ' : m.source === 'worldstone_corrupt' ? '❖ ' : '';
-    return `<div class="${cls}">${prefix}${escapeHtml(formatStatLine(m.stat, m.value, item))}</div>`;
+    const rwRng = resolveRunewordModifierRange(item, m);
+    const rngBadge = rwRng
+      ? ` <span class="text-[10px] ${m.value >= rwRng[1] ? 'text-amber-300 font-bold' : 'text-stone-400'}">[${rwRng[0]}~${rwRng[1]}${m.value >= rwRng[1] ? ' ★满' : ''}]</span>`
+      : '';
+    return `<div class="${cls}">${prefix}${escapeHtml(formatStatLine(m.stat, m.value, item))}${rngBadge}</div>`;
   }).join('');
 
   return `
@@ -615,6 +624,8 @@ function buildOwnedItemTooltipHtml(itemUid: string): string {
       <div class="text-[11px] font-semibold ${statOk ? 'text-stone-300' : 'text-red-400'}">${statOk ? '' : '⚠ 未达门槛 · '}${escapeHtml(reqParts.join(' · '))}</div>
       ${item.ethereal ? `<div class="${item.ethBroken ? 'text-red-400 font-bold' : 'q-eth'} text-[11px]">无形的 (白字×1.5 · ${isItemIndestructible(item) ? '★永不磨损' : `耐久 ${item.ethDur ?? 36}/${item.ethMaxDur || 36}`})</div>` : ''}
       ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成吞噬融合)' : '(可吞噬同部位黄/橙装)'}</div>` : ''}
+      ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★全部满变' : ''}</span></div>` : ''}
+      ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★全部满变' : ''}</span></div>` : ''}
       ${item.forgingPotential !== undefined ? `<div class="text-amber-300 text-[11px]">锻造潜能: ${item.forgingPotential} FP</div>` : ''}
     </div>
     ${socketsHtml}

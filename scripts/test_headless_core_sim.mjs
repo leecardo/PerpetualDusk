@@ -2173,14 +2173,41 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
     const framesUnderConsecrationDecrep = CoreSim.calcMasteryActionFrames('chain_light', palSt89);
     assert.strictEqual(framesUnderConsecrationDecrep, 9, `[v89 #1] Active Consecration grants 100% immunity to Decrepify frame slow (expected 9F, got ${framesUnderConsecrationDecrep}F)`);
 
-    // Now test incoming Cold hit while consecrationTicks = 139 and heroCleanseWardTicks = 0 (merc dead so hero takes the hit; Math.random = 0.90 bypasses block/dodge)
+    // [v89 #1 + v91 Audit Fix] Incoming Cold hit while consecrationTicks = 139 and heroCleanseWardTicks = 0:
+    // Ensure enemy elapsed crosses totalF even under slow modifiers (9.9 + stepInc >= 10), bypassDef = true on Hell difficulty (100% hit),
+    // zero block/dodge/shield/curses/DoTs, and hero does not act on this tick (eliminating blood-mana false HP loss),
+    // then verify attack cycle wrap + real cold hit landed + heroChillTicks === 0, followed by Consecration-OFF positive control!
+    palSl89.difficulty = 'hell';
     CoreSim.Game.combat.merc.hp = 0;
     CoreSim.Game.combat.merc.reviveTicks = 99;
-    CoreSim.Game.combat.hero.hp = CoreSim.Game.combat.hero.maxHp;
     for (const slotKey of ['shield', 'alt_shield']) CoreSim.Game.equipped[slotKey] = null;
-    coldHexEnemy.elapsed = coldHexEnemy.totalF - 1;
+    CoreSim.Game.combat.heroCurses = { amplify: 0, decrepify: 0, lowerResist: 0, bloodMana: 0 };
+    CoreSim.Game.combat.heroDots = { poisonTicks: 0, poisonDmg: 0, bleedTicks: 0, bleedDmg: 0, burnTicks: 0, burnDmg: 0 };
+    CoreSim.Game.combat.hero.absorbShield = 0;
+    CoreSim.Game.combat.hero.maxHp = Math.max(2000, CoreSim.getHeroAggregatedStats().maxHp || 2000);
+    CoreSim.Game.combat.hero.hp = CoreSim.Game.combat.hero.maxHp;
+    CoreSim.Game.combat.hero.elapsed = -100; // prevent hero from casting during this single tick
+    coldHexEnemy.bypassDef = true; // bypass physical armor deflection in Hell difficulty
+    coldHexEnemy.atkDmg = [260, 260];
+    coldHexEnemy.elapsed = coldHexEnemy.totalF - 0.1; // 9.9 / 10 -> guaranteed to cross 10.0 on 1 tick even when slowed!
+    const hpBeforeColdHit = CoreSim.Game.combat.hero.hp;
     CoreSim.stepSingleTick();
-    assert.strictEqual(CoreSim.Game.combat.heroChillTicks, 0, `[v89 #1] Active Consecration (139f left, 0f ward) completely blocked incoming Cold-hit Chill (got ${CoreSim.Game.combat.heroChillTicks})`);
+    assert.ok(coldHexEnemy.elapsed < 2.0, `[v89 #1] Cold enemy actually executed its swing and wrapped elapsed (got ${coldHexEnemy.elapsed})`);
+    assert.ok(CoreSim.Game.combat.hero.hp < hpBeforeColdHit, `[v89 #1] Unblocked Cold attack genuinely hit hero (${hpBeforeColdHit} -> ${CoreSim.Game.combat.hero.hp})`);
+    assert.strictEqual(CoreSim.Game.combat.heroChillTicks, 0, `[v89 #1] Active Consecration (post-ward) completely blocked incoming Cold-hit Chill (got ${CoreSim.Game.combat.heroChillTicks})`);
+
+    // Positive Control: turn OFF Consecration (0f) and verify the exact same Cold attack DOES inflict 100 frames of Chill!
+    CoreSim.Game.combat.consecrationTicks = 0;
+    CoreSim.Game.combat.heroCleanseWardTicks = 0;
+    CoreSim.Game.combat.shadowFadeTicks = 0;
+    CoreSim.Game.combat.hero.hp = hpBeforeColdHit;
+    CoreSim.Game.combat.hero.absorbShield = 0;
+    CoreSim.Game.combat.hero.elapsed = -100;
+    coldHexEnemy.elapsed = coldHexEnemy.totalF - 0.1;
+    CoreSim.stepSingleTick();
+    assert.ok(coldHexEnemy.elapsed < 2.0 && CoreSim.Game.combat.hero.hp < hpBeforeColdHit, '[v91 Audit] Positive-control Cold swing also genuinely hit hero');
+    assert.strictEqual(CoreSim.Game.combat.heroChillTicks, 100, `[v91 Audit] Positive control with Consecration OFF inflicted 100f Chill (got ${CoreSim.Game.combat.heroChillTicks})`);
+    CoreSim.Game.combat.heroChillTicks = 0;
 
     // [v89 #2] DoT natural expiry on tick % 5 === 0 deals full final-tick snapshot damage (120, NOT 3) and then clears snapshot to 0
     CoreSim.Game.combat.tick = 5;
@@ -2319,3 +2346,91 @@ console.log('[PASS] v82 224-Combo Allocation Blueprints & Zero-Leak Smart Combo 
 
 unsub();
 console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword, Auto-Equip, MercDiff, 300-Tick Combat & Multi-Platform Storage Verified!');
+
+
+// === v91 Regression Suite: All 44 Classic & Original Runeword Level Requirements + Random Variable Rolling + Resonance Profile Contract ===
+{
+  // 1) Verify every single one of the 44 Runewords (33 Classic + 11 Sanctuary-Original) has >= 2 variable mods,
+  //    clean min~max range formatting, and exact rune level requirement alignment with getItemEquipRequirements!
+  let classicRwCnt = 0;
+  let origRwCnt = 0;
+  for (const rw of CoreSim.RUNEWORDS) {
+    const isOrig = CoreSim.isOriginalRuneword(rw);
+    if (isOrig) origRwCnt += 1;
+    else classicRwCnt += 1;
+    const lvlInfo = CoreSim.calcRunewordEquipLevelInfo(rw);
+    assert.ok(lvlInfo.reqLvl >= 15 && lvlInfo.reqLvl <= 69, `[v91] ${rw.id} has valid rune reqLvl=${lvlInfo.reqLvl}`);
+    assert.ok(lvlInfo.variableModCount >= 2, `[v91] ${rw.id} (${isOrig ? 'Original' : 'Classic'}) has >= 2 variable mods (got ${lvlInfo.variableModCount})`);
+    for (const [st, mn, mx] of rw.mods) {
+      const formatted = CoreSim.formatStatRangeLine(st, mn, mx);
+      if (mn < mx) {
+        assert.ok(formatted.includes(`${mn}~${mx}`), `[v91] ${rw.id} mod ${st} formatted range "${formatted}" contains "${mn}~${mx}"`);
+      }
+    }
+    const matchedBaseObj = Object.values(CoreSim.BASES).find(b => b && CoreSim.matchesRunewordBase(rw, b) && (b.maxSoc || 0) >= rw.seq.length) || Object.values(CoreSim.BASES)[0];
+    const probeHost = CoreSim.createSocketedBase(matchedBaseObj.id, rw.seq.length, 'normal', false, 50);
+    probeHost.socketedRunes = [...rw.seq];
+    const eqReq = CoreSim.getItemEquipRequirements(probeHost);
+    const bareBaseReq = CoreSim.getItemEquipRequirements({ ...probeHost, socketedRunes: [] }).reqLvl;
+    assert.strictEqual(eqReq.reqLvl, Math.max(lvlInfo.reqLvl, bareBaseReq), `[v91] ${rw.id} equip level matches getItemEquipRequirements`);
+  }
+  assert.strictEqual(classicRwCnt, 33, `[v91] 33 Classic runewords classified (got ${classicRwCnt})`);
+  assert.strictEqual(origRwCnt, 11, `[v91] 11 Sanctuary-Original runewords classified (got ${origRwCnt})`);
+
+  // 2) Verify crafting Sanctuary-Original runewords (`rw_primal_tempest`, `rw_inquisitor_seal`, `rw_retaliation_bastion`)
+  //    and Classic 1-to-multi-var runewords (`rw_obsession`, `rw_hoto`) produces genuine random variable distributions (not fixed max!)
+  CoreSim.Game.grail.uniques.clear();
+  CoreSim.Game.grail.sets.clear();
+  CoreSim.Game.grail.runes.clear();
+  CoreSim.Game.grail.runewords.clear();
+  for (const r of CoreSim.RUNES) CoreSim.Game.drawer.runes[r.id] = 200;
+
+  for (const rwId of [
+    'rw_primal_tempest',
+    'rw_inquisitor_seal',
+    'rw_retaliation_bastion',
+    'rw_obsession',
+    'rw_hoto',
+  ]) {
+    const rwDef = CoreSim.RUNEWORDS.find(r => r.id === rwId);
+    const matchedBase = Object.values(CoreSim.BASES).find(b => b && CoreSim.matchesRunewordBase(rwDef, b) && (b.maxSoc || 0) >= rwDef.seq.length);
+    const baseId = matchedBase.id;
+    const soc = rwDef.seq.length;
+    const pcts = [];
+    let perfCnt = 0;
+    for (let i = 0; i < 30; i++) {
+      const host = CoreSim.createSocketedBase(baseId, soc, 'normal', false, 85);
+      for (const rid of rwDef.seq) {
+        const ok = CoreSim.socketRuneIntoItem(host, rid, true);
+        assert.strictEqual(ok, true, `[v91] Socketing ${rid} into ${baseId} for ${rwId} succeeded`);
+      }
+      assert.strictEqual(host.activeRunewordId, rwId, `[v91] ${rwId} awakened on ${baseId}`);
+      pcts.push(host.rwRollQualityPct);
+      if (host.isPerfectRoll) perfCnt += 1;
+      const varModsWithRange = host.modifiers.filter(m => m.source === 'runeword' && Array.isArray(m.rollRange));
+      assert.ok(varModsWithRange.length >= 2, `[v91] ${rwId} stores rollRange metadata on >=2 rolled modifiers`);
+    }
+    assert.ok(new Set(pcts).size >= 5 && perfCnt < 10, `[v91] ${rwId} rolls genuine random variables (distinct=${new Set(pcts).size}, perf=${perfCnt}/30)`);
+  }
+
+  // 3) Verify sandbox `mintRandomRunewordItem` also rolls genuine random variables rather than hardcoded maxes
+  const mintedSpiritFcrSet = new Set();
+  for (let i = 0; i < 25; i++) {
+    const mSw = CoreSim.mintRandomRunewordItem('crystal_sword', 4, 'rw_spirit', { ilvl: 45 });
+    const fcrMod = mSw.modifiers.find(m => m.stat === 'faster_cast_rate');
+    assert.ok(fcrMod && fcrMod.value >= 25 && fcrMod.value <= 35, '[v91] Minted Spirit FCR within [25, 35]');
+    mintedSpiritFcrSet.add(fcrMod.value);
+  }
+  assert.ok(mintedSpiritFcrSet.size >= 4, `[v91] Minted Spirit swords roll random FCR values (distinct=${mintedSpiritFcrSet.size})`);
+
+  // 4) Verify BuildSynergyCore.getDualMasteryResonanceProfile works cleanly across all 56 (pri, sec) pairs & A/B routes (backing Codex Tab 8!)
+  const allMasteryKeys = Object.keys(CoreSim.MASTERY_DEFS);
+  for (const p of allMasteryKeys) {
+    for (const s of allMasteryKeys) {
+      if (p === s) continue;
+      const prof = CoreSim.BuildSynergyCore.getDualMasteryResonanceProfile(p, s, 'A', 'B', 18);
+      assert.ok(prof && typeof prof.isSameType === 'boolean' && typeof prof.title === 'string' && prof.title.length > 0, `[v91] Resonance profile valid for ${p}+${s}`);
+    }
+  }
+  console.log('[PASS] v91 Runeword Level Requirements, 44-Runeword Random Variable Rolling & 56-Pair Resonance Profile Contract Verified!');
+}
