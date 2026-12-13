@@ -162,6 +162,7 @@ export interface SecondaryCrossSkillSpecV2 {
   powerPerEffRank: number;
   slowFraction?: number;
   lowerResTicks?: number;
+  weaken?: { pct: number; durationTicks: number; bossEffectiveness: number };
   openWoundsTicks?: number;
   heroHealMaxHpPct?: number;
   mercHealMaxHpPct?: number;
@@ -218,7 +219,7 @@ export interface SkillSpecV2 {
   baseFrames: number;
   minFramesFloor: number;
   cooldownTicks: number;
-  /** Standard hit/CB/keystone proc normalization coefficient in [0.15, 1.00] */
+  /** Hit effects only, clamped to [0, 1]. */
   procCoeff: number;
   /** Expected number of targets hit in an AOE pack (1 for strict single-target) */
   aoeTargetCap: number;
@@ -233,6 +234,10 @@ export interface SkillSpecV2 {
   /** 0 for pure spells; >0 for weapon-scaled martial/ranged attacks */
   weaponScaleAtLv1: number;
   weaponScalePerLvl: number;
+  addedDamageScale?: number;
+  /** Content calibration only; never use current speed, live targets or bonus hits. */
+  referenceHits?: number;
+  referenceTargets?: number;
   flatDamageCurve: SkillLevelCurveV2;
   summary: string;
 }
@@ -269,9 +274,9 @@ export interface MasteryPluginV2 {
   shortName: string;
   loreSummary: string;
   /** Dynamic dictionary of primary routes ('A', 'B', future 'C', ...) */
-  doctrines: Record<DoctrineIdV2, PrimaryDoctrineSpecV2>;
+  doctrines: Record<string, PrimaryDoctrineSpecV2>;
   /** Dynamic dictionary of secondary support doctrines ('A', 'B', future 'C', ...) */
-  secDoctrines: Record<DoctrineIdV2, SecondaryDoctrineSpecV2>;
+  secDoctrines: Record<string, SecondaryDoctrineSpecV2>;
 }
 
 export type OskillGambitCategory =
@@ -286,8 +291,13 @@ export interface OskillSpecV2 {
   name: string;
   gambitCategory: OskillGambitCategory;
   defaultPriority: number;
-  /** Masteries that natively own an equivalent skill -> capped at +3 base oskill level */
-  nativeMasteries: MasteryPluginId[];
+  /** Canonical skill identity shared by native ranks, equipment and cooldowns. */
+  skillId: string;
+  castFrames?: number;
+  manaCost?: number;
+  cooldownTicks?: number;
+  persistence: 'snapshot' | 'equipped' | 'instant';
+  allowPreparation?: boolean;
   /** Only true for long buffs / charge rescue (e.g. offhand CTA BO, offhand Naj's Tele) */
   allowWeaponSwapCast: boolean;
   swapCastCostFrames: number;
@@ -308,6 +318,8 @@ export interface EquippedOskillSourceV2 {
   slotGroup: 'main_active' | 'weapon_swap';
   oskillId: string;
   rawGrantedLevel: number;
+  /** Only explicitly declared item rescues can trigger without a mount. */
+  passiveRescue?: { actionFrames: number };
   curCharges?: number;
   maxCharges?: number;
   mainWeaponTag?: string;
@@ -320,6 +332,7 @@ export interface ResolvedOskillMountV2 {
   sourceItemName: string;
   slotGroup: 'main_active' | 'weapon_swap';
   rawGrantedLevel: number;
+  passiveRescue?: { actionFrames: number };
   sameClassCappedBaseLevel: number;
   effectiveSkillLevel: number;
   requiresWeaponSwapCast: boolean;
@@ -346,8 +359,9 @@ export interface CharBuildV2 {
   priRanks: Record<string, number>;
   /** Keyed by SecondaryPassiveNodeSpecV2.id / SecondaryCrossSkillSpecV2.id */
   secRanks: Record<string, number>;
-  /** Currently mounted 5th-slot equipment oskill (null = auto-pick highest priority eligible) */
+  /** Null leaves the slot empty; preparation is opt-in and never replaces it. */
   mountedOskillId: string | null;
+  preparationOskillId?: string | null;
   respecTokens: number;
 }
 

@@ -22,7 +22,7 @@ npm run build:singlefile
 # 5. 纯 Node.js 零 DOM 内核回归校验（window === undefined && document === undefined）
 npm run test:headless
 
-# 5b. Core-Sim v2 100BP 静态预算造币审计 + 三档配装×四靶场 224 组合平衡矩阵巡检
+# 5b. Core-Sim v2 可达配点估算、两职动作靶场与三档 224 组合回归（见 docs/CORE_SIM_V2.md）
 npm run audit:v2-balance
 
 # 6. TypeScript 类型检查
@@ -48,7 +48,7 @@ perpetual-dusk/
 ├── src/
 │   ├── main.ts                       # 组合根（注入平台存档适配器 -> 连接四层端口 -> 挂载 AppShell）
 │   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核（Web/桌面/App/Node/微信抖音小游戏 100% 原样复用）
-│   │   ├── v2/                       # Core-Sim v2 插件化专精注册表、100BP 静态预算审计器、四桶六系转系防火墙、4×4 标签基石与第5槽 oskill 引擎
+│   │   ├── v2/                       # Core-Sim v2 插件化专精注册表、24 点配点审计器、四桶六系转系防火墙、4×4 标签基石与第5槽 oskill 引擎
 │   │   ├── data/*.json               # 10 张纯 JSON 策划配表（79 底材 / 33 符文 / 41 符语 / 57 暗金 / 40 绿装 / 14 宝珠 / 69 词缀 / 8 专精 56 圣契 / 4 随从 / 20 生态恶魔）
 │   │   ├── formulas/                 # 25fps (40ms/Tick) AnimData 帧率断点、破免三段穿透、CtH、4 节点协同与 65/35 共鸣数学
 │   │   ├── items/                    # 掉落生成、符语铭刻、一键高 iLvl 智能换装、零副作用佣兵新旧装备 25fps 秒伤沙盒对比、方块/橙装/赌博

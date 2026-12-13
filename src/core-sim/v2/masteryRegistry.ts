@@ -21,10 +21,13 @@ import {
 import {
   accumulateSecondaryNodeStatsV2,
   createEmptyAggregatedStatsV2,
+  STANDARD_SECONDARY_RANKS,
+  validateSecondaryRanksV2,
 } from './budgetAuditor';
 import {
   calcKeystoneSynergyAuxMultiplier,
   createZeroElementVector6,
+  FourBucketEvalInputV2,
   resolveEnemyEffectiveResV2,
   resolveFourBucketSkillHitV2,
 } from './damageEngine';
@@ -33,6 +36,8 @@ import {
   resolveKeystoneForTagsV2,
 } from './keystoneMatrix';
 import {
+  activeOskillEffectsV2,
+  FifthSlotGambitRuntimeStateV2,
   resolveAvailableOskillMountsV2,
   selectMountedFifthSlotOskillV2,
 } from './oskillEngine';
@@ -92,12 +97,7 @@ export function getTotalSecondaryAllocatedPointsV2(
   build: CharBuildV2,
   secDoc: SecondaryDoctrineSpecV2
 ): number {
-  let sum = 0;
-  for (const node of secDoc.passiveNodes) {
-    sum += Math.max(0, Math.min(12, Math.floor(build.secRanks[node.id] || 0)));
-  }
-  sum += Math.max(0, Math.min(12, Math.floor(build.secRanks[secDoc.crossSkill.id] || 0)));
-  return Math.min(24, sum);
+  return validateSecondaryRanksV2([...secDoc.passiveNodes, secDoc.crossSkill].map(n => build.secRanks[n.id] ?? 0));
 }
 
 /**
@@ -137,12 +137,13 @@ export function migrateLegacySlotToCharBuildV2(legacySlot: any): CharBuildV2 {
     ),
   };
 
-  const secRanks: Record<string, number> = {
-    [secDoc.passiveNodes[0].id]: Math.max(0, Math.min(12, Math.floor(secArr[0] || 0))),
-    [secDoc.passiveNodes[1].id]: Math.max(0, Math.min(12, Math.floor(secArr[1] || 0))),
-    [secDoc.passiveNodes[2].id]: Math.max(0, Math.min(12, Math.floor(secArr[2] || 0))),
-    [secDoc.crossSkill.id]: Math.max(0, Math.min(12, Math.floor(secArr[3] || 0))),
-  };
+  const secRanks: Record<string, number> = {};
+  let remaining = 24;
+  for (const [i, node] of [...secDoc.passiveNodes, secDoc.crossSkill].entries()) {
+    const rank = Number.isFinite(secArr[i]) ? Math.floor(secArr[i]) : 0;
+    secRanks[node.id] = Math.max(0, Math.min(node.maxRank, remaining, rank));
+    remaining -= secRanks[node.id];
+  }
 
   return {
     schemaVersion: 2,
@@ -369,8 +370,8 @@ export function createStandardEndgameBuildV2(params: {
     [priDoc.slots.single.id]: 20,
   };
 
-  const cap = Math.max(0, Math.min(24, params.secondaryPointsCap ?? 24));
-  let dist: [number, number, number, number] = params.passiveDistribution || [8, 6, 7, 3];
+  const cap = params.secondaryPointsCap ?? 24;
+  let dist: [number, number, number, number] = params.passiveDistribution ?? [...STANDARD_SECONDARY_RANKS];
   if (!params.passiveDistribution && cap < 24) {
     if (cap === 0) dist = [0, 0, 0, 0];
     else if (cap === 1) dist = [1, 0, 0, 0];
@@ -384,6 +385,7 @@ export function createStandardEndgameBuildV2(params: {
     }
   }
 
+  validateSecondaryRanksV2(dist, cap);
   const secRanks: Record<string, number> = {
     [secDoc.passiveNodes[0].id]: dist[0],
     [secDoc.passiveNodes[1].id]: dist[1],
@@ -422,6 +424,7 @@ export interface AggregateBuildContextV2 {
   hasEquippedShield?: boolean;
   activeMainWeaponTag?: string | null;
   oskillSources?: EquippedOskillSourceV2[];
+  state?: FifthSlotGambitRuntimeStateV2;
 }
 
 export function aggregateBuildStatsV2(ctx: AggregateBuildContextV2) {
@@ -444,13 +447,13 @@ export function aggregateBuildStatsV2(ctx: AggregateBuildContextV2) {
 
   // 2. Declarative secondary mastery passive nodes (0 points -> strictly 0 stats!)
   const secDoc = getSecondaryDoctrineV2(build.secondaryMastery, build.secDoctrine);
+  const secAllocatedTotal = getTotalSecondaryAllocatedPointsV2(build, secDoc);
   for (const node of secDoc.passiveNodes) {
-    const rk = Math.max(0, Math.min(12, Math.floor(build.secRanks[node.id] || 0)));
+    const rk = build.secRanks[node.id] ?? 0;
     accumulateSecondaryNodeStatsV2(node, rk, stats, hasEquippedShield);
   }
 
-  const secAllocatedTotal = getTotalSecondaryAllocatedPointsV2(build, secDoc);
-  const crossRank = Math.max(0, Math.min(12, Math.floor(build.secRanks[secDoc.crossSkill.id] || 0)));
+  const crossRank = build.secRanks[secDoc.crossSkill.id] ?? 0;
   if (crossRank > 0) {
     stats.cross_skill_cdr_pct = Math.min(55, (stats.cross_skill_cdr_pct || 0) + Math.round(crossRank * 2.2));
     stats.keystone_synergy_pct = (stats.keystone_synergy_pct || 0) + Math.round(crossRank * 1.2);
@@ -467,14 +470,20 @@ export function aggregateBuildStatsV2(ctx: AggregateBuildContextV2) {
 
   // 4. 5th-Slot Oskill resolution & active buff injection
   const availableOskills = resolveAvailableOskillMountsV2({
-    primaryMastery: build.primaryMastery,
+    nativeRanks: build.priRanks,
     allSkillsBonus: stats.all_skills || 0,
-    sources: oskillSources,
+    sources: oskillSources.map(src => {
+      const remaining = ctx.state?.charges[src.itemId];
+      return remaining === undefined ? src : { ...src, curCharges: remaining };
+    }),
     activeMainWeaponTag,
   });
   const mountedOskill = selectMountedFifthSlotOskillV2(availableOskills, build.mountedOskillId);
-  if (mountedOskill && mountedOskill.eligibleToActivate && mountedOskill.spec.activeBuffEffects) {
-    const buffMods = mountedOskill.spec.activeBuffEffects(mountedOskill.effectiveSkillLevel);
+  const preparation = selectMountedFifthSlotOskillV2(availableOskills, build.preparationOskillId);
+  const passiveRescue = availableOskills.find(m => m.passiveRescue && m.eligibleToActivate) ?? null;
+  const effects = ctx.state ? activeOskillEffectsV2(ctx.state, availableOskills) : [];
+  for (const { mount } of effects) {
+    const buffMods = mount.spec.activeBuffEffects?.(mount.effectiveSkillLevel) ?? {};
     for (const [bk, bv] of Object.entries(buffMods)) {
       if (typeof bv === 'number' && bk in stats) {
         stats[bk as keyof AggregatedStatsV2] += bv;
@@ -500,6 +509,9 @@ export function aggregateBuildStatsV2(ctx: AggregateBuildContextV2) {
     crossRank,
     availableOskills,
     mountedOskill,
+    preparation: preparation?.spec.allowPreparation ? preparation : null,
+    passiveRescue,
+    effects,
   };
 }
 
@@ -508,41 +520,31 @@ export function aggregateBuildStatsV2(ctx: AggregateBuildContextV2) {
  * 4th-Slot Cross-Active DPS + 18-pt Manifestation Entity DPS + Effective Health EHP)
  * for any combination on any target scenario.
  */
-export function evaluateFullBuildCombatProfileV2(params: {
-  build: CharBuildV2;
+export interface CombatProfileInputV2 extends AggregateBuildContextV2 {
   activeSlotRole: 'aoe' | 'single';
   avgWeaponDamage: number;
-  gearStats?: Partial<AggregatedStatsV2>;
-  hasEquippedShield?: boolean;
+  weaponDamage?: FourBucketEvalInputV2['weaponDamage'];
+  addedDamage?: FourBucketEvalInputV2['addedDamage'];
   baseShieldBlockPct?: number;
-  activeMainWeaponTag?: string | null;
-  oskillSources?: EquippedOskillSourceV2[];
   enemy: EnemyTargetV2;
   packTargetCount: number;
   auraCurse?: AuraAndCurseStripV2;
-}) {
+}
+
+export function evaluateFullBuildCombatProfileV2(params: CombatProfileInputV2) {
   const {
     build,
     activeSlotRole,
     avgWeaponDamage,
-    gearStats,
     hasEquippedShield = false,
     baseShieldBlockPct = 0,
-    activeMainWeaponTag = null,
-    oskillSources = [],
     enemy,
     packTargetCount,
     auraCurse,
   } = params;
 
   const priDoc = getPrimaryDoctrineV2(build.primaryMastery, build.priDoctrine);
-  const agg = aggregateBuildStatsV2({
-    build,
-    gearStats,
-    hasEquippedShield,
-    activeMainWeaponTag,
-    oskillSources,
-  });
+  const agg = aggregateBuildStatsV2(params);
 
   const mainSkill = priDoc.slots[activeSlotRole];
   const sibSkill = priDoc.slots[activeSlotRole === 'aoe' ? 'single' : 'aoe'];
@@ -570,7 +572,9 @@ export function evaluateFullBuildCombatProfileV2(params: {
     ene: 25 + build.stats.ene,
   };
 
-  const hitRes = resolveFourBucketSkillHitV2({
+  const mainHitInput: FourBucketEvalInputV2 = {
+    weaponDamage: params.weaponDamage,
+    addedDamage: params.addedDamage,
     skill: mainSkill,
     effectiveSlvl,
     primaryAttribute: priDoc.primaryAttribute,
@@ -585,10 +589,11 @@ export function evaluateFullBuildCombatProfileV2(params: {
     auraCurse,
     keystoneThroughputBonusPct: keystone.awakened ? keystone.spec.normalizedThroughputBonusPct : 0,
     rollMode: 'expected',
-  });
+  };
+  const hitRes = resolveFourBucketSkillHitV2(mainHitInput);
 
   const targetsHitByMain = Math.min(Math.max(1, packTargetCount), mainSkill.aoeTargetCap);
-  const mainPackDps = hitRes.expectedSingleTargetDps * targetsHitByMain;
+  const mainPackDps = (hitRes.directDamagePerAction * targetsHitByMain + hitRes.cbDamagePerAction) * hitRes.actionsPerSecond;
 
   // 6-pt Keystone Proc contribution
   const ksContrib = evalKeystoneAuxContributionV2({
@@ -610,11 +615,18 @@ export function evaluateFullBuildCombatProfileV2(params: {
   const ksAuxMult = calcKeystoneSynergyAuxMultiplier(agg.stats.keystone_synergy_pct || 0);
   const lvlScale = 1 + Math.max(0, build.level - 1) * 0.085;
 
+  let weakenUptime = 0;
+  let warcryWeaken = 0;
   if (crossActive) {
     const cs = agg.secDoc.crossSkill;
     const effCrossRank = agg.crossRank + (agg.isAwakened ? 1 : 0) + (agg.isManifested ? 2 : 0);
     const cdrRatio = Math.min(0.55, (agg.stats.cross_skill_cdr_pct || 0) / 100);
     const periodTicks = Math.max(28, Math.round(cs.baseCooldownTicks * (1 - cdrRatio)));
+    if (cs.weaken) {
+      weakenUptime = Math.min(1, cs.weaken.durationTicks / periodTicks);
+      const boss = enemy.tier === 'boss' || enemy.tier === 'uber';
+      warcryWeaken = cs.weaken.pct * (boss ? cs.weaken.bossEffectiveness : 1);
+    }
     const rawCross = (cs.basePowerAtLv1 + effCrossRank * cs.powerPerEffRank) * lvlScale * ksAuxMult;
     const crossRes = resolveEnemyEffectiveResV2(enemy, agg.secDoc.conversionElement, agg.stats, auraCurse);
     const crossSingleDps = rawCross * crossRes.mitigationMult * (25 / periodTicks);
@@ -653,9 +665,12 @@ export function evaluateFullBuildCombatProfileV2(params: {
           4
     )
   );
-  const physMitFactor = 1 / Math.max(0.45, 1 - (agg.stats.phys_dr_pct || 0) / 100);
-  const elemMitFactor = 1 / Math.max(0.10, 1 - avgElemRes / 100);
-  const blendedMitFactor = 0.55 * physMitFactor + 0.45 * elemMitFactor;
+  const baselineWeaken = Math.min(25, Math.max(0, agg.stats.enemy_dmg_weaken_pct));
+  const activeWeaken = Math.min(25, Math.max(baselineWeaken, warcryWeaken));
+  const enemyOutput = 1 - (baselineWeaken + (activeWeaken - baselineWeaken) * weakenUptime) / 100;
+  const physicalTaken = (1 - agg.stats.phys_dr_pct / 100) * enemyOutput;
+  const elementalTaken = (1 - avgElemRes / 100) * enemyOutput;
+  const blendedMitFactor = 1 / (0.55 * physicalTaken + 0.45 * elementalTaken);
 
   const shieldBlk = hasEquippedShield
     ? Math.min(75, Math.max(0, baseShieldBlockPct + (agg.stats.shield_block_post_pct || 0)))
@@ -667,10 +682,9 @@ export function evaluateFullBuildCombatProfileV2(params: {
       (1 - (agg.stats.pack_intercept_pct || 0) / 100);
   const avoidMult = 1 / Math.max(0.22, 1 - Math.min(0.78, avoidChance));
   const manaWardMult = 1 + Math.min(0.35, (agg.stats.mana_shield_absorb_pct || 0) / 100);
-  const weakenMult = 1 / Math.max(0.75, 1 - (agg.stats.enemy_dmg_weaken_pct || 0) / 100);
 
   const effectiveEhp = Math.round(
-    maxHp * blendedMitFactor * avoidMult * manaWardMult * weakenMult * ksContrib.defenseWardMoreMult
+    maxHp * blendedMitFactor * avoidMult * manaWardMult * ksContrib.defenseWardMoreMult
   );
 
   return {
@@ -680,6 +694,14 @@ export function evaluateFullBuildCombatProfileV2(params: {
     secAllocatedTotal: agg.secAllocatedTotal,
     keystone,
     mountedOskill: agg.mountedOskill,
+    preparation: agg.preparation,
+    passiveRescue: agg.passiveRescue,
+    effects: agg.effects,
+    mainHitInput,
+    weakenUptime,
+    physicalTaken,
+    elementalTaken,
+    physicalTakenDuringWarcry: (1 - agg.stats.phys_dr_pct / 100) * (1 - activeWeaken / 100),
     hitResolution: hitRes,
     mainPackDps: Number(mainPackDps.toFixed(2)),
     keystonePackDps: Number(keystonePackDps.toFixed(2)),

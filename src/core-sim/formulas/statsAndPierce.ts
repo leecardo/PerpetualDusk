@@ -24,6 +24,7 @@ import {
   classifyEquippedElemPierceAndIncV2,
   createEmptyAggregatedStatsV2,
   extractOskillSourcesFromEquippedMapV2,
+  getPrimaryDoctrineV2,
   getSecondaryDoctrineV2,
   resolveAvailableOskillMountsV2,
   selectMountedFifthSlotOskillV2,
@@ -1365,8 +1366,11 @@ export function getHeroAggregatedStats() {
     const mainWepBaseId = mainEq?.baseId || '';
     const mainWepTag = CLAW_BASE_IDS.includes(mainWepBaseId) ? 'claw' : (BASES[mainWepBaseId]?.subType || null);
     const oskillSources = extractOskillSourcesFromEquippedMapV2(Game.equipped || {});
+    const nativeDoctrine = getPrimaryDoctrineV2(activeMastery, activeSlotObj.charBuildV2?.priDoctrine || 'A');
+    const nativeRanks = Object.fromEntries(Object.values(nativeDoctrine.slots).map(skill =>
+      [skill.id, activeSlotObj.charBuildV2?.priRanks[skill.id] || 0]));
     const availOskills = resolveAvailableOskillMountsV2({
-      primaryMastery: activeMastery,
+      nativeRanks,
       allSkillsBonus: st.all_skills || 0,
       sources: oskillSources,
       activeMainWeaponTag: mainWepTag,

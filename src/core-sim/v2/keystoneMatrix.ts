@@ -314,13 +314,13 @@ export function evalKeystoneAuxContributionV2(params: {
   // Normalized by procCoeff * actionsPerSecond (capped around standard 2.2 procs/s equivalent)
   const normalizedTriggerRate = Math.min(
     2.6,
-    actionsPerSecond * mainSkill.procCoeff * Math.max(1, mainSkill.strikesPerAction * 0.55)
+    actionsPerSecond * Math.max(0, Math.min(1, mainSkill.procCoeff)) * Math.max(1, mainSkill.strikesPerAction * 0.55)
   );
   const rawProcHit = keystone.spec.normalizedProcBasePower * lvlScale * ksAuxMult;
   const mitigatedProcHit = rawProcHit * resInfo.mitigationMult;
   const keystoneProcDps = Number((mitigatedProcHit * normalizedTriggerRate).toFixed(2));
 
-  const wardBonus = (keystone.spec.normalizedDefenseWardPct / 100) * Math.min(1.6, ksAuxMult);
+  const wardBonus = keystone.spec.normalizedDefenseWardPct / 100;
   const defenseWardMoreMult = Number((1 + wardBonus).toFixed(4));
 
   return {

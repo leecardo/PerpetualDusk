@@ -21,6 +21,8 @@ import { randInt, uid, crc32Hex, calcDeliriumMetrics, scoreItemForLockbox } from
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from '../formulas/buildSynergyEngine';
 import {
   calcKeystoneSynergyAuxMultiplier,
+  createCombatStateV2,
+  activeOskillEffectsV2,
   evaluateFifthSlotGambitTickV2,
   getSecondaryDoctrineV2,
   syncSlotCharBuildV2,
@@ -741,6 +743,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       c.timeDilationTicks = 0;
       c.gravityWardTicks = 0;
       c.inquisitorSealTicks = 0;
+      c.oskillStateV2 = null;
+      c.oskillBoBuffTicks = 0;
+      c.oskillGrizzlyAlive = false;
+      c.oskillActionReadyAt = 0;
       c.arrowRainTicks = 0;
       c.shadowFadeTicks = 0;
       c.battleCryBuffTicks = 0;
@@ -1587,23 +1593,26 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       if (!hasGrizzlyOnMain) {
         c.oskillGrizzlyAlive = false;
       }
-      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, {
-        currentTick: c.tick || 0,
-        lastOskillCastTick: c._lastOskillCastTick ?? -999,
-        activeBuffRemainingTicks: c.oskillBoBuffTicks || 0,
-        activeZoneRemainingTicks: c.inquisitorSealTicks || 0,
-        crossSummonAlive: Boolean(c.oskillGrizzlyAlive),
-        mercHpRatio: c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1.0,
-        heroUnderDanger: c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35,
-        aliveEnemyCount: aliveEnemies.length,
-        hasEliteOrBoss: aliveEnemies.some((e: any) => e.isElite || e.isBoss),
-      });
-      if (oskillDec.shouldTrigger) {
-        c._lastOskillCastTick = c.tick || 0;
-        if (oskillDec.swapFramesCost > 0 && c.hero) {
-          c.hero.elapsed = Math.max(-8, (c.hero.elapsed || 0) - oskillDec.swapFramesCost);
+      const oskillState = c.oskillStateV2 ??= createCombatStateV2();
+      oskillState.currentTick = c.tick || 0;
+      oskillState.mana = c.hero.mana || 0;
+      oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
+      oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
+      oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
+      oskillState.aliveEnemyCount = aliveEnemies.length;
+      oskillState.hasEliteOrBoss = aliveEnemies.some((e: any) => e.isElite || e.isBoss);
+      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState);
+      if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
+        const spec = mountedOskillLive.spec;
+        c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
+        oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
+        c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
+        if (spec.activeBuffEffects) {
+          oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
         }
+        c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
         if (oskillDec.consumeOneCharge) {
+          oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
           for (const eqKey of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
             const eqIt = Game.equipped?.[eqKey];
             if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {

@@ -3177,21 +3177,25 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 }
 
 // ============================================================================
-// [v97] Core-Sim v2 Phase-1 Clean-Slate Foundation, 100-BP Mint Auditor,
+// [v97] Core-Sim v2 Phase-1 Clean-Slate Foundation, reachable-allocation Mint Auditor,
 //       4-Bucket 6-Element Damage Firewall, 4x4 Tag Keystones & 5th-Slot Oskills
 // ============================================================================
 {
   const pluginsV2 = CoreSim.listMasteryPluginsV2();
   assert.strictEqual(pluginsV2.length, 8, '[v97 #1] Core 8 MasteryPluginV2 modules auto-registered');
 
-  // 1) 100-BP Static Mint Audit + Zero-0Pt-Freebie + Zero-MF Pure Combat Invariant
+  // 1) reachable-allocation Static Mint Audit + Zero-0Pt-Freebie + Zero-MF Pure Combat Invariant
   const auditResV2 = CoreSim.auditAllMasteryBudgetsV2(pluginsV2);
   assert.strictEqual(auditResV2.reports.length, 16, '[v97 #1] Audited all 16 secondary doctrines');
   for (const rep of auditResV2.reports) {
-    assert.strictEqual(rep.passed, true, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} passed 100-BP audit (${rep.violations.join('; ')})`);
+    assert.strictEqual(rep.passed, true, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} passed reachable-allocation audit (${rep.violations.join('; ')})`);
     assert.strictEqual(rep.zeroPointBp, 0, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} 0-pt BP strictly 0`);
     assert.strictEqual(rep.economicBpTotal, 0, `[v97 #1] ${rep.masteryId}:${rep.doctrineCode} 0 MF economic sink`);
-    assert.ok(rep.total24PtBudgetBp >= 97 && rep.total24PtBudgetBp <= 103, `[v97 #1] 24-pt total within 100±3 BP (${rep.total24PtBudgetBp})`);
+    assert.strictEqual(rep.allocationCount, 1469);
+    assert.ok(rep.min24.estimatedBp <= rep.standard24.estimatedBp && rep.standard24.estimatedBp <= rep.max24.estimatedBp);
+    for (const entry of [rep.min24, rep.standard24, rep.max24]) {
+      assert.strictEqual(CoreSim.validateSecondaryRanksV2(entry.ranks), 24);
+    }
   }
 
   // Verify 0-point Ranger/Druid secondary grants ZERO dodge, ZERO intercept, ZERO Oak life, ZERO manifestation DPS
@@ -3226,7 +3230,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   const penSecA = CoreSim.getSecondaryDoctrineV2('zealot_penitent', 'A');
   assert.ok(CoreSim.formatSecondaryNodeLiveTextV2(penSecA.passiveNodes[2], 0).includes('0点严格零加成'));
   const penS2Text12 = CoreSim.formatSecondaryNodeLiveTextV2(penSecA.passiveNodes[2], 12);
-  assert.ok(penS2Text12.includes('+12% 压碎打击(CB)') && penS2Text12.includes('-7% 物理抗性穿透') && !penS2Text12.includes('MF'), '[v97 #1] Penitent Sec A s2 is pure combat (CB + Phys Pierce, zero MF)');
+  assert.ok(penS2Text12.includes('+12% 压碎打击(CB)') && penS2Text12.includes('+7% 物理穿透') && !penS2Text12.includes('MF'), '[v97 #1] Penitent Sec A s2 is pure combat (CB + Phys Pierce, zero MF)');
 
   // 2) 4-Bucket Firewall, 25%->30% Conversion, Anti-Double-Dipping & Keystone Synergy Isolation
   assert.strictEqual(CoreSim.calcSubMasteryConversionAlpha(0), 0);
@@ -3272,7 +3276,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   assert.ok(evalKs100.crossSkillPackDps > evalKs0.crossSkillPackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 4th-slot Cross-Skill DPS');
   assert.ok(evalKs100.manifestationPackDps > evalKs0.manifestationPackDps * 1.9, '[v97 #2] keystone_synergy_pct scales 18-pt Manifestation DPS');
 
-  // Verify per-element pierce isolation & [-75%, 95%] clamp
+  // Verify per-element pierce isolation & -75% floor
   const resNegClamp = CoreSim.resolveEnemyEffectiveResV2(
     zeroResDummy,
     'light',
@@ -3288,7 +3292,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   );
   assert.strictEqual(resFireUntouchedByLight.effectiveRes, 0, '[v97 #2] pierce_light has 0 effect on fire resistance');
 
-  // 3) 5th-Slot Oskill Engine: +3 Same-Class Soft Cap, Offhand 4-Frame Swap Firewall & Charges
+  // 3) 5th-Slot Oskill Engine: +3 Same-Skill Soft Cap, Offhand 4-Frame Swap Firewall & Charges
   const oskillSourcesTest = [
     { itemId: 'cta_1', itemName: '战争召唤', slotGroup: 'weapon_swap', oskillId: 'oskill_battle_orders', rawGrantedLevel: 6 },
     { itemId: 'seal_swap_illegal', itemName: '副手净罪双弩', slotGroup: 'weapon_swap', oskillId: 'oskill_inquisitor_seal', rawGrantedLevel: 4 },
@@ -3296,7 +3300,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     { itemId: 'naj_swap', itemName: '娜吉秘杖', slotGroup: 'weapon_swap', oskillId: 'oskill_teleport_charge', rawGrantedLevel: 1, curCharges: 1, maxCharges: 69 },
   ];
   const sorcMounts = CoreSim.resolveAvailableOskillMountsV2({
-    primaryMastery: 'storm_sorcery',
+    nativeRanks: { pen_blood_oath_roar: 20 },
     allSkillsBonus: 10,
     sources: oskillSourcesTest,
   });
@@ -3306,13 +3310,13 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   assert.strictEqual(sorcCta.effectiveSkillLevel, 16, '[v97 #3] Cross-class Sorceress gets full Lv.6 + 10 = Lv.16 CTA BO');
 
   const barbMounts = CoreSim.resolveAvailableOskillMountsV2({
-    primaryMastery: 'zealot_penitent',
+    nativeRanks: { pen_battle_orders_cry: 4 },
     allSkillsBonus: 10,
     sources: oskillSourcesTest,
   });
   const barbCta = barbMounts.find((m) => m.oskillId === 'oskill_battle_orders');
-  assert.strictEqual(barbCta.sameClassCappedBaseLevel, 3, '[v97 #3] Same-class Penitent CTA BO capped at +3 base level');
-  assert.strictEqual(barbCta.effectiveSkillLevel, 13, '[v97 #3] Same-class Penitent gets Lv.3 + 10 = Lv.13 CTA BO');
+  assert.strictEqual(barbCta.sameClassCappedBaseLevel, 3, '[v97 #3] Same-skill Penitent CTA BO capped at +3 base level');
+  assert.strictEqual(barbCta.effectiveSkillLevel, 17, 'Same skill: native 4 + capped grant 3 + soft 10');
 
   assert.strictEqual(
     sorcMounts.find((m) => m.oskillId === 'oskill_inquisitor_seal').eligibleToActivate,
@@ -3327,11 +3331,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
   const najMount = sorcMounts.find((m) => m.oskillId === 'oskill_teleport_charge');
   const gDec1 = CoreSim.evaluateFifthSlotGambitTickV2(najMount, {
+    ...CoreSim.createCombatStateV2(),
     currentTick: 100,
-    lastOskillCastTick: 0,
-    activeBuffRemainingTicks: 200,
-    activeZoneRemainingTicks: 200,
-    crossSummonAlive: true,
     mercHpRatio: 0.20,
     heroUnderDanger: false,
     aliveEnemyCount: 3,
@@ -3339,6 +3340,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   });
   assert.strictEqual(gDec1.shouldTrigger, true, '[v97 #3] Naj Teleport charge triggers on merc danger');
   assert.strictEqual(gDec1.swapFramesCost, 4);
+  assert.strictEqual(gDec1.actionFrames, 13);
+  assert.strictEqual(najMount.effectiveSkillLevel, 1);
   assert.strictEqual(gDec1.consumeOneCharge, true);
   assert.strictEqual(gDec1.nextChargesRemaining, 0);
 
@@ -3389,7 +3392,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.registerMasteryPluginV2(alchemistPlugin);
     assert.strictEqual(CoreSim.listMasteryPluginsV2().length, 9, '[v97 #4] 9th mastery registered dynamically');
     const alchAudit = CoreSim.auditSecondaryDoctrineBudgetV2('skovos_alchemist', alchemistPlugin.secDoctrines.A);
-    assert.strictEqual(alchAudit.passed, true, '[v97 #4] 9th mastery passes 100-BP mint audit automatically');
+    assert.strictEqual(alchAudit.passed, true, '[v97 #4] 9th mastery passes reachable-allocation mint audit automatically');
 
     // Evaluate Necromancer Route C + 9th Class Alchemist secondary -> auto-resolves Command x Cataclysm Keystone!
     const necCWithAlchBuild = CoreSim.createStandardEndgameBuildV2({
@@ -3415,7 +3418,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(CoreSim.listMasteryPluginsV2().length, 8);
   }
 
-  console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, 100-BP Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
+  console.log('[PASS] v97 Core-Sim v2 Clean-Slate Foundation, reachable-allocation Mint Auditor, 4-Bucket 6-Element Firewall, 4x4 Tag Keystones, 5th-Slot Oskills & Route-C/9th-Class Dynamic Extensibility Verified!');
 }
 
 // ============================================================================
@@ -3519,7 +3522,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     }
     assert.strictEqual(CoreSim.ChronicleRuntime.orbitingHammers, 7, '[v98 #1] Crusader A + 10-rank sec_arc_a_s2 reaches 7 orbiting hammers cleanly');
 
-    // Pure-Combat Penitent Sec A: 24-pt allocation grants 0 MF and 10% enemy_dmg_weaken_pct at 18-pt Banner
+    // Pure-Combat Penitent Sec A: 0 MF and no passive weaken; Ironwall Cry owns the debuff.
     palSl.secondaryMastery = 'zealot_penitent';
     palSl.charBuild.secDoctrine = 'A';
     palSl.charBuild.secSkills = [0, 0, 0, 0];
@@ -3529,7 +3532,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.syncSlotCharBuildV2(palSl);
     const stPenA24 = CoreSim.getHeroAggregatedStats();
     assert.strictEqual(stPenA24.magic_find, mfBase0, '[v98 #1] 24-pt Zealot Penitent Sec A adds strictly 0% MF (100% pure combat budget)');
-    assert.strictEqual(stPenA24.enemy_dmg_weaken_pct, 10, '[v98 #1] 18-pt Ancestral Banner grants +10% enemy damage weaken');
+    assert.strictEqual(stPenA24.enemy_dmg_weaken_pct, 0, '[v98 #1] Ancestral Banner no longer grants passive weaken; Ironwall Cry owns the debuff');
+    assert.strictEqual(CoreSim.getSecondaryDoctrineV2('zealot_penitent', 'A').crossSkill.weaken.pct, 15);
 
     // 2. Live `executeHeroSkill` Native 25%->30% Conversion, 1-pt Anti-Cliff, 6-Element Independent Pierce & Keystone Synergy Firewall
     Math.random = () => 0.99; // deterministic direct hit without random crit/keystone proc
@@ -3604,23 +3608,28 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.Game.equipped.ring = null;
 
     // 3. Live 25fps 5th-Slot Oskill Gambit Scheduling & Offhand Weapon-Swap Firewall
-    // (a) Offhand CTA Battle Orders auto-casts with 4-frame swap penalty & D2 +3 soft cap check
+    // (a) Explicitly mounted offhand CTA consumes cast + swap frames; only learned native skills cap grants at +3.
     const ctaSwap = CoreSim.createRareItem('crystal_sword', 85, true, 1);
     ctaSwap.modifiers = [{ stat: 'battle_orders_oskill', value: 6, source: 'runeword' }];
     CoreSim.Game.equipped.alt_weapon = ctaSwap;
+    convSl.charBuild.mountedOskillId = 'oskill_battle_orders';
     const stSorcCta = CoreSim.getHeroAggregatedStats();
-    assert.strictEqual(stSorcCta.mounted_oskill_v2?.oskillId, 'oskill_battle_orders', '[v98 #3] Offhand CTA auto-mounts to 5th oskill slot');
+    assert.strictEqual(stSorcCta.mounted_oskill_v2?.oskillId, 'oskill_battle_orders', '[v98 #3] Explicitly mounted offhand CTA resolves to 5th oskill slot');
     assert.strictEqual(stSorcCta.mounted_oskill_v2?.requiresWeaponSwapCast, true, '[v98 #3] Offhand CTA flagged as weapon-swap cast');
     assert.ok(stSorcCta.mounted_oskill_v2.effectiveSkillLevel >= 6, '[v98 #3] Cross-class Sorceress receives full +6 CTA Battle Orders level');
 
     // Verify Zealot Penitent native owner gets soft-capped to +3 on CTA
     convSl.primaryMastery = 'zealot_penitent';
     const stBarbCta = CoreSim.getHeroAggregatedStats();
-    assert.strictEqual(stBarbCta.mounted_oskill_v2?.sameClassCappedBaseLevel, 3, '[v98 #3] Native Zealot Penitent CTA Battle Orders soft-capped at +3');
+    assert.strictEqual(stBarbCta.mounted_oskill_v2?.sameClassCappedBaseLevel, 3, '[v98 #3] Learned native Battle Orders caps equipment grant at +3');
+    convSl.charBuild.doctrine = 'B';
+    assert.strictEqual(CoreSim.getHeroAggregatedStats().mounted_oskill_v2?.sameClassCappedBaseLevel, 6, '[v98 #3] Unlearned Battle Orders on route B retains full grant');
+    convSl.charBuild.doctrine = 'A';
     convSl.primaryMastery = 'storm_sorcery';
 
     CoreSim.Game.combat.tick = 100;
-    CoreSim.Game.combat._lastOskillCastTick = -999;
+    CoreSim.Game.combat.oskillStateV2 = null;
+    CoreSim.Game.combat.oskillActionReadyAt = 0;
     CoreSim.Game.combat.oskillBoBuffTicks = 0;
     CoreSim.Game.combat.hero.absorbShield = 0;
     CoreSim.Game.combat.hero.elapsed = 5;
@@ -3628,15 +3637,19 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
     assert.ok(CoreSim.Game.combat.oskillBoBuffTicks >= 2990, '[v98 #3] Live 25fps combat auto-casts offhand CTA Battle Orders buff');
     assert.ok(CoreSim.Game.combat.hero.absorbShield > 0, '[v98 #3] CTA Battle Orders grants live Battle Ward shield');
-    assert.strictEqual(CoreSim.Game.combat.hero.elapsed, 1, '[v98 #3] Offhand swap-cast deducted exact 4 frames from hero action progress (5 -> 1)');
+    assert.strictEqual(CoreSim.Game.combat.hero.elapsed, -11, '[v98 #3] CTA cast and swap consume 16 action frames (5 -> -11)');
+    const firstBoExpiry = CoreSim.Game.combat.oskillStateV2.effects[0].expiresAt;
+    CoreSim.Game.combat.tick++;
+    CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
+    assert.strictEqual(CoreSim.Game.combat.oskillStateV2.effects[0].expiresAt, firstBoExpiry, '[v98 #3] Active CTA is not recast every tick');
 
     // (b) Persistent summon (`oskill_ancient_grizzly`): summons & attacks on main hand, despawns immediately when moved to offhand swap!
     CoreSim.Game.equipped.alt_weapon = null;
     const beastMain = CoreSim.createRareItem('flail', 85, true, 1);
     beastMain.modifiers = [{ stat: 'oskill_ancient_grizzly', value: 5, source: 'runeword' }];
     CoreSim.Game.equipped.weapon = beastMain;
+    convSl.charBuild.mountedOskillId = 'oskill_ancient_grizzly';
     CoreSim.Game.combat.tick = 180; // divisible by 18 so grizzly strikes on summon tick!
-    CoreSim.Game.combat._lastOskillCastTick = -999;
     CoreSim.Game.combat.oskillGrizzlyAlive = false;
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
     assert.strictEqual(CoreSim.Game.combat.oskillGrizzlyAlive, true, '[v98 #3] Main-hand Ancient Grizzly oskill summons bear in live combat');
@@ -3659,8 +3672,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     najStaff.modifiers = [{ stat: 'teleport_charges_max', value: 69, source: 'set' }];
     najStaff.curTeleCharges = 10;
     CoreSim.Game.equipped.alt_weapon = najStaff;
+    convSl.charBuild.mountedOskillId = 'oskill_teleport_charge';
     CoreSim.Game.combat.tick = 400;
-    CoreSim.Game.combat._lastOskillCastTick = -999;
     CoreSim.Game.combat.merc.maxHp = 2000;
     CoreSim.Game.combat.merc.hp = 400; // 20% <= 35% rescue threshold
     CoreSim.ChronicleRuntime.stepHeterogeneousResources([oskillDummy], CoreSim.getHeroAggregatedStats(), mercSt98);
