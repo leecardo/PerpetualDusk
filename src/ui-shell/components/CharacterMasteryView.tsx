@@ -24,7 +24,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         <button id="btnSmartAlloc156Vit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#fcd34d]" title="重装壁垒流：力量补足至 156（激活君主统御 +4%物免/+8%全抗/+5%压碎），其余全灌体力">
           ⚡ 够156力余灌体
         </button>
-        <button id="btnSmartAlloc136DexVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.62× 及盾格挡或身法闪避），其余全灌体力">
+        <button id="btnSmartAlloc136DexVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#a5f3fc]" title="幻化剑圣流：敏捷补足至 136（激活 +10%攻速/+6%压碎/暴伤1.65× 及盾格挡或身法闪避），其余全灌体力">
           🗡 够136敏余灌体
         </button>
         <button id="btnSmartAlloc120EneVit" type="button" className="ruin-btn px-2.5 py-1.5 font-semibold text-[#d8b4fe]" title="秘法护盾流：精力补足至 120（激活赫拉迪姆冥思护盾 22%~32%法力抵伤 + 6%FCR 及桶2法伤加法池 +1%/点），其余全灌体力">

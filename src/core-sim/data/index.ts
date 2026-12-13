@@ -582,7 +582,7 @@ function summarizeRolledJewelMod(stat: string, val: number): string {
   if (stat === 'proc_meteor_on_cast') return `施法${val}%陨石雨`;
   if (stat === 'proc_poison_nova_on_kill') return `击杀${val}%剧毒新星`;
   if (stat === 'proc_holy_nova_when_struck') return `受击${val}%神圣新星`;
-  if (stat === 'ks_elem_overload') return '★元素超载(×1.38总伤)';
+  if (stat === 'ks_elem_overload') return '★元素超载(×1.32总伤)';
   if (stat === 'ks_blood_magic') return '★血肉祭礼(零蓝燃血)';
   if (stat === 'ks_merc_bond') return '★授印同心(随从×1.65)';
   if (stat === 'convert_phys_to_cold') return '★100%转冰冷';

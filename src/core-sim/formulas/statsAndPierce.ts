@@ -1153,6 +1153,7 @@ export function getHeroAggregatedStats() {
 
   // 注入手动分配的四维属性 (力/敏/体/精) 与 35% 副专精被动技能树加成
   let allocVitLife = 0, allocEneMana = 0;
+  let hasNativeBattleOrders = false;
   if (Boolean(BuildSynergyCore) && activeSlotObj) {
     const b = BuildSynergyCore.ensureBuild(activeSlotObj);
     const qrStats = ensureSlotQuestRewards(activeSlotObj).akaraAllStats || 0;
@@ -1350,7 +1351,7 @@ export function getHeroAggregatedStats() {
       magic: gearElemVectors.gearPierceByElem.magic + v2SecStats.pierce_magic,
       poison: gearElemVectors.gearPierceByElem.poison + v2SecStats.pierce_poison,
     };
-    st.pierce_all_elem = (st.pierce_all_elem || 0) + gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
+    st.pierce_all_elem = gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
     st.inc_dmg_by_elem = {
       phys: gearElemVectors.gearIncByElem.phys + v2SecStats.inc_dmg_phys,
       fire: gearElemVectors.gearIncByElem.fire + v2SecStats.inc_dmg_fire,
@@ -1369,6 +1370,7 @@ export function getHeroAggregatedStats() {
     const nativeDoctrine = getPrimaryDoctrineV2(activeMastery, activeSlotObj.charBuildV2?.priDoctrine || 'A');
     const nativeRanks = Object.fromEntries(Object.values(nativeDoctrine.slots).map(skill =>
       [skill.id, activeSlotObj.charBuildV2?.priRanks[skill.id] || 0]));
+    hasNativeBattleOrders = (nativeRanks['pen_battle_orders_cry'] || 0) > 0;
     const availOskills = resolveAvailableOskillMountsV2({
       nativeRanks,
       allSkillsBonus: st.all_skills || 0,
@@ -1383,9 +1385,9 @@ export function getHeroAggregatedStats() {
     st.mounted_oskill_v2 = mountedOskill;
     if (mountedOskill && mountedOskill.eligibleToActivate && mountedOskill.spec.activeBuffEffects) {
       const oskillAlwaysOrActive =
-        mountedOskill.spec.gambitCategory === 'cross_summon' ||
+        (mountedOskill.oskillId === 'oskill_ancient_grizzly' && Boolean(Game.combat?.oskillGrizzlyAlive)) ||
         mountedOskill.spec.gambitCategory === 'blink_mobility' ||
-        (mountedOskill.oskillId === 'oskill_inquisitor_seal' && Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0);
+        (mountedOskill.oskillId === 'oskill_inquisitor_seal' && Boolean(Game.combat && (Game.combat.inquisitorSealTicks || 0) > 0));
       if (oskillAlwaysOrActive) {
         const oMods = mountedOskill.spec.activeBuffEffects(mountedOskill.effectiveSkillLevel);
         if (oMods.phys_dr_pct) st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + oMods.phys_dr_pct);
@@ -1518,7 +1520,7 @@ export function getHeroAggregatedStats() {
   const rawBoGrant = Math.max(st.battle_orders_oskill || 0, swapBoOskill);
   // Core-Sim v2 D2 正统 +3 同职软顶：苦修本职穿戴 CTA 赋予基础等级封顶 +3，跨职穿戴享受全额等级！
   const boBase = rawBoGrant > 0
-    ? (activeMastery === 'zealot_penitent' ? Math.min(3, rawBoGrant) : rawBoGrant)
+    ? (hasNativeBattleOrders ? Math.min(3, rawBoGrant) : rawBoGrant)
     : 0;
   const boSkillTotal = boBase > 0 ? (boBase + (st.all_skills || 0) + (swapBoOskill > 0 ? Math.min(2, swapShieldSkills) : 0)) : 0;
   const ctaPct = boBase > 0 ? Math.min(95, 32 + boSkillTotal * 3) : 0;

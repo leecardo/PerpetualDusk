@@ -1196,6 +1196,105 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     // Core-Sim v2: removed shadow unlisted secondary bonus table — 100% of secondary stats are audited in MasteryPluginV2 (100 BP)!
   },
 
+  stepFifthSlotOskill(aliveEnemies, heroStats, mercStats, dealMitigated?: (e: any, raw: number, elem: any) => void) {
+    const c = Game.combat;
+    if (!c) return;
+    const sl = this.getActiveSlot();
+    const pScale = calcHeroLevelDamageScale(sl?.level || heroStats?.heroLevel || 85);
+    const deal = dealMitigated || ((e: any, raw: number, elem: any) => {
+      const r = calcSkillMitigatedDamage(e, raw, heroStats, mercStats, elem);
+      if (!r.immune && r.dmg > 0) damageEnemy(e, r.dmg, heroStats);
+    });
+    const mountedOskillLive = heroStats?.mounted_oskill_v2 || null;
+    const manualRequested = Boolean(c.manualOskillRequested);
+    const allowNoEnemy = manualRequested && Boolean(
+      mountedOskillLive && (
+        mountedOskillLive.spec.gambitCategory === 'buff_ward' ||
+        mountedOskillLive.spec.gambitCategory === 'cross_summon' ||
+        mountedOskillLive.spec.gambitCategory === 'blink_mobility'
+      )
+    );
+    if (mountedOskillLive && (aliveEnemies.length > 0 || allowNoEnemy)) {
+      const hasGrizzlyOnMain = mountedOskillLive.oskillId === 'oskill_ancient_grizzly' && mountedOskillLive.eligibleToActivate;
+      if (!hasGrizzlyOnMain) {
+        c.oskillGrizzlyAlive = false;
+      }
+      const oskillState = c.oskillStateV2 ??= createCombatStateV2();
+      oskillState.currentTick = c.tick || 0;
+      oskillState.mana = c.hero.mana || 0;
+      oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
+      oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
+      oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
+      oskillState.aliveEnemyCount = aliveEnemies.length;
+      oskillState.hasEliteOrBoss = aliveEnemies.some((e: any) => e.isElite || e.isBoss);
+      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, undefined, manualRequested);
+      c.manualOskillRequested = false;
+      if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
+        const spec = mountedOskillLive.spec;
+        c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
+        oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
+        c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
+        if (spec.activeBuffEffects) {
+          oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
+        }
+        c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
+        if (oskillDec.consumeOneCharge) {
+          oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
+          for (const eqKey of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
+            const eqIt = Game.equipped?.[eqKey];
+            if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {
+              eqIt.curTeleCharges = oskillDec.nextChargesRemaining ?? 0;
+              break;
+            }
+          }
+        }
+        const oid = mountedOskillLive.oskillId;
+        if (oid === 'oskill_battle_orders') {
+          c.oskillBoBuffTicks = 120 * 25;
+          const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
+          c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pops.push({ text: `📣副手CTA战吼(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#fbbf24', ttl: 24 });
+          }
+        } else if (oid === 'oskill_inquisitor_seal') {
+          c.inquisitorSealTicks = 10 * 25;
+        } else if (oid === 'oskill_ancient_grizzly') {
+          c.oskillGrizzlyAlive = true;
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pops.push({ text: `🐻古树巨熊降临(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: 5.6, lane: 2, color: '#4ade80', ttl: 24 });
+          }
+        } else if (oid === 'oskill_teleport' || oid === 'oskill_teleport_charge') {
+          if (c.merc && c.merc.hp > 0 && c.merc.hp / Math.max(1, c.merc.maxHp) <= 0.35) {
+            c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
+          }
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pops.push({ text: '✦第5槽相位闪现!', x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#38bdf8', ttl: 20 });
+          }
+        } else if (oid === 'oskill_vampire_meteor') {
+          const metRaw = Math.round((165 + mountedOskillLive.effectiveSkillLevel * 28) * pScale);
+          for (const em of aliveEnemies.slice(0, 5)) {
+            deal(em, metRaw, ['fire', 'magic']);
+          }
+          if (typeof StageBridge !== 'undefined') {
+            StageBridge.pops.push({ text: '☄️冥河陨火天降!', x: 7.5, lane: 1, color: '#f97316', ttl: 24 });
+          }
+        } else if (oid === 'oskill_chaos_whirlwind') {
+          const wwRaw = Math.round((95 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
+          for (const em of aliveEnemies.slice(0, 4)) {
+            deal(em, wwRaw, ['phys', 'magic']);
+          }
+        }
+      }
+      if (c.oskillGrizzlyAlive && hasGrizzlyOnMain && Game.combat.tick % 18 === 0 && aliveEnemies[0]) {
+        const bearRaw = Math.round((210 + mountedOskillLive.effectiveSkillLevel * 22) * pScale * (1 + (heroStats.summon_pack_power_pct || 0) / 140));
+        deal(aliveEnemies[0], bearRaw, 'phys');
+      }
+    } else if (!mountedOskillLive || mountedOskillLive.oskillId !== 'oskill_ancient_grizzly' || !mountedOskillLive.eligibleToActivate) {
+      c.oskillGrizzlyAlive = false;
+    }
+    c.manualOskillRequested = false;
+  },
+
   stepHeterogeneousResources(aliveEnemies, heroStats, mercStats) {
     const sl = this.getActiveSlot();
     if (!sl) return;
@@ -1588,86 +1687,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
 
     // Core-Sim v2 第 5 主动槽 (`oskill` 装备跨职技能) 实时 25fps Gambit 自动调度与切手防火墙
-    const mountedOskillLive = heroStats.mounted_oskill_v2 || null;
-    if (mountedOskillLive && aliveEnemies.length > 0) {
-      const hasGrizzlyOnMain = mountedOskillLive.oskillId === 'oskill_ancient_grizzly' && mountedOskillLive.eligibleToActivate;
-      if (!hasGrizzlyOnMain) {
-        c.oskillGrizzlyAlive = false;
-      }
-      const oskillState = c.oskillStateV2 ??= createCombatStateV2();
-      oskillState.currentTick = c.tick || 0;
-      oskillState.mana = c.hero.mana || 0;
-      oskillState.effects = activeOskillEffectsV2(oskillState, heroStats.available_oskills_v2 || []);
-      oskillState.mercHpRatio = c.merc && c.merc.maxHp > 0 && c.merc.hp > 0 ? c.merc.hp / c.merc.maxHp : 1;
-      oskillState.heroUnderDanger = c.hero.hp > 0 && c.hero.hp / Math.max(1, c.hero.maxHp) <= 0.35;
-      oskillState.aliveEnemyCount = aliveEnemies.length;
-      oskillState.hasEliteOrBoss = aliveEnemies.some((e: any) => e.isElite || e.isBoss);
-      const oskillDec = evaluateFifthSlotGambitTickV2(mountedOskillLive, oskillState, undefined, Boolean(c.manualOskillRequested));
-      c.manualOskillRequested = false;
-      if (oskillDec.shouldTrigger && (c.tick || 0) >= (c.oskillActionReadyAt || 0)) {
-        const spec = mountedOskillLive.spec;
-        c.oskillActionReadyAt = (c.tick || 0) + oskillDec.actionFrames;
-        oskillState.readyAt[spec.skillId] = (c.tick || 0) + (spec.combatSkill?.cooldownTicks ?? spec.cooldownTicks ?? 25);
-        c.hero.mana = Math.max(0, c.hero.mana - (spec.manaCost || 0));
-        if (spec.activeBuffEffects) {
-          oskillState.effects.push({ mount: mountedOskillLive, expiresAt: c.oskillActionReadyAt + (spec.durationTicks ?? Infinity) });
-        }
-        c.hero.elapsed = (c.hero.elapsed || 0) - oskillDec.actionFrames;
-        if (oskillDec.consumeOneCharge) {
-          oskillState.charges[mountedOskillLive.sourceItemId] = oskillDec.nextChargesRemaining ?? 0;
-          for (const eqKey of ['weapon', 'shield', 'alt_weapon', 'alt_shield']) {
-            const eqIt = Game.equipped?.[eqKey];
-            if (eqIt && (eqIt.uid === mountedOskillLive.sourceItemId || eqIt.uniqueId === mountedOskillLive.sourceItemId)) {
-              eqIt.curTeleCharges = oskillDec.nextChargesRemaining ?? 0;
-              break;
-            }
-          }
-        }
-        const oid = mountedOskillLive.oskillId;
-        if (oid === 'oskill_battle_orders') {
-          c.oskillBoBuffTicks = 120 * 25;
-          const boWard = Math.round((80 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
-          c.hero.absorbShield = Math.max(c.hero.absorbShield || 0, boWard);
-          if (typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: `📣副手CTA战吼(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#fbbf24', ttl: 24 });
-          }
-        } else if (oid === 'oskill_inquisitor_seal') {
-          c.inquisitorSealTicks = 10 * 25;
-        } else if (oid === 'oskill_ancient_grizzly') {
-          c.oskillGrizzlyAlive = true;
-          if (typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: `🐻古树巨熊降临(Lv.${mountedOskillLive.effectiveSkillLevel})!`, x: 5.6, lane: 2, color: '#4ade80', ttl: 24 });
-          }
-        } else if (oid === 'oskill_teleport' || oid === 'oskill_teleport_charge') {
-          if (c.merc && c.merc.hp > 0 && c.merc.hp / Math.max(1, c.merc.maxHp) <= 0.35) {
-            c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + Math.round(c.merc.maxHp * 0.25));
-          }
-          if (typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: '✦第5槽相位闪现!', x: StageBridge.liveHeroPos?.x || 2.3, lane: 0, color: '#38bdf8', ttl: 20 });
-          }
-        } else if (oid === 'oskill_vampire_meteor') {
-          const metRaw = Math.round((165 + mountedOskillLive.effectiveSkillLevel * 28) * pScale);
-          for (const em of aliveEnemies.slice(0, 5)) {
-            dealKernelMitigated(em, metRaw, ['fire', 'magic']);
-          }
-          if (typeof StageBridge !== 'undefined') {
-            StageBridge.pops.push({ text: '☄️冥河陨火天降!', x: 7.5, lane: 1, color: '#f97316', ttl: 24 });
-          }
-        } else if (oid === 'oskill_chaos_whirlwind') {
-          const wwRaw = Math.round((95 + mountedOskillLive.effectiveSkillLevel * 18) * pScale);
-          for (const em of aliveEnemies.slice(0, 4)) {
-            dealKernelMitigated(em, wwRaw, ['phys', 'magic']);
-          }
-        }
-      }
-      if (c.oskillGrizzlyAlive && hasGrizzlyOnMain && Game.combat.tick % 18 === 0 && aliveEnemies[0]) {
-        const bearRaw = Math.round((210 + mountedOskillLive.effectiveSkillLevel * 22) * pScale * (1 + (heroStats.summon_pack_power_pct || 0) / 140));
-        dealKernelMitigated(aliveEnemies[0], bearRaw, 'phys');
-      }
-    } else if (c) {
-      c.oskillGrizzlyAlive = false;
-    }
-    c.manualOskillRequested = false;
+    this.stepFifthSlotOskill(aliveEnemies, heroStats, mercStats, dealKernelMitigated);
 
     // v50：35% 副专精第4节点【跨界主动支援技 (16流派全功能随等级单调成长 · 零等级倒挂)】
     const secRank = heroStats.sec_cross_skill_rank || 0;
@@ -1722,8 +1742,14 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           }
         } else if (secKey === 'zealot_penitent') {
           if (secDocLive === 'A') {
+            const weakenSpec = getSecondaryDoctrineV2('zealot_penitent', 'A').crossSkill.weaken;
             for (const em of aliveEnemies) {
               em.elapsed = Math.max(-8, em.elapsed - em.totalF * spec.slowFrac);
+              if (weakenSpec) {
+                em.weakenTicks = Math.max(em.weakenTicks || 0, weakenSpec.durationTicks);
+                em.weakenPct = Math.max(em.weakenPct || 0, weakenSpec.pct);
+                em.weakenBossEff = weakenSpec.bossEffectiveness;
+              }
               dealKernelMitigated(em, hitDmg, 'phys');
             }
             Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Game.combat.hero.hp + Math.round(Game.combat.hero.maxHp * (spec.heroHealPct / 100)));

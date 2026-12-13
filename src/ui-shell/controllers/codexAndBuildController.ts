@@ -2627,7 +2627,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-cyan-300">🗡 总敏捷 ≥ 136</td>
                       <td class="p-1.5 border border-[#2e1e18]">幻化剑近战 / 弓标游侠 / 圣盾格挡流</td>
-                      <td class="p-1.5 border border-[#2e1e18]">激活<strong>【幻化剑圣极意】</strong>：<strong>+10% 攻速(IAS) + 6% 压碎(CB) + 暴击伤害倍率从 1.45× 提升至 1.62×</strong>！（游侠堆到 <strong>183 敏捷</strong>再升华 <strong>100% 满穿刺箭</strong>；持真盾职业按敏捷动态追满 <strong>75% 格挡上限</strong>）</td>
+                      <td class="p-1.5 border border-[#2e1e18]">激活<strong>【幻化剑圣极意】</strong>：<strong>+10% 攻速(IAS) + 6% 压碎(CB) + 暴击伤害倍率从 1.50× 提升至 1.65×</strong>！（游侠堆到 <strong>183 敏捷</strong>再升华 <strong>100% 满穿刺箭</strong>；持真盾职业按敏捷动态追满 <strong>75% 格挡上限</strong>）</td>
                     </tr>
                     <tr>
                       <td class="p-1.5 border border-[#2e1e18] font-bold mono-num text-purple-300">🔮 总精力 ≥ 120</td>
