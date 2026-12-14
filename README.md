@@ -79,5 +79,6 @@ perpetual-dusk/
 └── docs/
     ├── FORMULAS_AND_ALGORITHMS.md    # 核心数值公式与算法技术白皮书
     ├── 10_MODULAR_REFACTOR_AND_PLATFORM_MIGRATION.md
-    └── 11_INVENTORY_REFACTOR.md      # 行囊与共享仓库三阶段全量重构规格与交付记录
+    ├── 11_INVENTORY_REFACTOR.md      # 行囊与共享仓库三阶段全量重构规格与交付记录
+    └── 12_WORKSHOP_REFACTOR.md       # 赫拉迪姆祭坛（工坊）重构开发规格与验收用例
 ```
