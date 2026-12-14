@@ -1064,10 +1064,13 @@ export function compileCharacterSnapshotV3(
     incWardCapRatio: incWardCap,
   });
 
+  if (slot.secondaryMastery !== null && slot.secondaryMastery === slot.primaryMastery) {
+    throw new Error(`[V3 SecondaryPool] Secondary mastery cannot equal primary mastery ("${slot.primaryMastery}")`);
+  }
   const secondaryPool = resolveSecondaryPoolV3(
     slot.level,
     slot.primaryMastery,
-    slot.secondaryMastery,
+    slot.level >= 10 ? slot.secondaryMastery : null,
     slot.secRouteBranch,
     slot.secHardRanks,
     primaryTree.totalHardPoints,

@@ -17,6 +17,7 @@
     "test:v3-s3": "node scripts/test_v3_s3_masteries.mjs",
     "test:v3-s4": "node scripts/test_v3_s4_itemization.mjs",
     "test:v3-s5": "node scripts/test_v3_s5_progression_economy.mjs",
+    "test:v3-s6": "node scripts/test_v3_s6_automation_ui.mjs",
     "test:headless": "node scripts/test_headless_core_sim.mjs",
     "audit:v2-balance": "node scripts/audit_v2_balance_matrix.mjs"
   },

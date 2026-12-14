@@ -38,6 +38,8 @@ import {
   type WorkshopCraftRequestV3,
 } from './workshopAndEconomy';
 import type { GrailVolumeIdV3 } from './itemCatalog';
+import { validateCampfireHeroNameV3 } from './campfireAndRoster';
+import { validateTacticsConfigV3, calcRespecGoldCostV3 } from './presetsAndTactics';
 import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
 import {
   deepCloneV3,
@@ -274,7 +276,7 @@ function simulateIntentOnClone(
         slotId,
         heroName: typeof heroName === 'string' && heroName.trim() ? heroName.trim() : slotId,
         level,
-        xp: 0,
+        xp: 100 * Math.pow(Math.max(1, Math.floor(level)) - 1, 3),
         primaryMastery: primaryMastery as MasteryIdV3,
         secondaryMastery: (secondaryMastery as MasteryIdV3 | null) ?? null,
         routeBranch: 'A',
@@ -337,11 +339,14 @@ function simulateIntentOnClone(
 
       try {
         calcBaseVitalsAndSpellScaleV3(sl.level, sl.allocatedAttrs);
+        if (sl.secondaryMastery !== null && sl.secondaryMastery === sl.primaryMastery) {
+          throw new Error(`[V3 SecondaryPool] Secondary mastery cannot equal primary mastery ("${sl.primaryMastery}")`);
+        }
         const priTree = resolvePrimarySkillTreeV3(sl.level, sl.priHardRanks, {}, sl.mutexNode);
         resolveSecondaryPoolV3(
           sl.level,
           sl.primaryMastery,
-          sl.secondaryMastery,
+          sl.level >= 10 ? sl.secondaryMastery : null,
           sl.secRouteBranch,
           sl.secHardRanks,
           priTree.totalHardPoints
@@ -1164,6 +1169,116 @@ function simulateIntentOnClone(
         return makeFailure(err.code, 'args.challengeId', challengeId, null, err.reason);
       }
       deltas.push(`enter_challenge:${challengeId}:resumed=${res.resumedExisting}`);
+      break;
+    }
+
+    case 'delete_loadout': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      const presetId = String(intent.args?.presetId || '');
+      const pIdx = sl.loadouts.findIndex(p => p.presetId === presetId);
+      if (pIdx < 0) {
+        return makeFailure('ILLEGAL', 'args.presetId', 'existing_preset_id', presetId, `Preset "${presetId}" not found`);
+      }
+      sl.loadouts.splice(pIdx, 1);
+      deltas.push(`delete_loadout:${sl.slotId}:${presetId}`);
+      break;
+    }
+
+    case 'rename_hero': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      const nm = validateCampfireHeroNameV3(String(intent.args?.heroName || ''));
+      if (!nm.valid) {
+        return makeFailure('ILLEGAL', 'args.heroName', 'valid_hero_name', intent.args?.heroName, nm.reasonMessageZh);
+      }
+      sl.heroName = nm.normalizedName;
+      deltas.push(`rename_hero:${sl.slotId}:${nm.normalizedName}`);
+      break;
+    }
+
+    case 'respec_or_change_points': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      if (!sl.atSafeZone) {
+        return makeFailure('UNSAFE', `slots.${sl.slotId}.atSafeZone`, true, false, 'Respec requires safe zone');
+      }
+      const useFree = (sl.freeRespecsRemaining ?? 0) > 0;
+      const fee = useFree ? 0 : calcRespecGoldCostV3(sl.level);
+      if (!useFree && next.account.gold < fee) {
+        return makeFailure('COST', 'account.gold', fee, next.account.gold, 'Insufficient gold for respec');
+      }
+      if (useFree) {
+        sl.freeRespecsRemaining = Math.max(0, (sl.freeRespecsRemaining ?? 1) - 1);
+      } else {
+        next.account.gold -= fee;
+        goldCost += fee;
+      }
+      sl.allocatedAttrs = { str: 0, dex: 0, vit: 0, ene: 0 };
+      sl.priHardRanks = { P: 0, Q: 0, T: 0, U: 0 };
+      sl.secHardRanks = { r: 0, t: 0, k: 0 };
+      sl.mutexNode = 'none';
+      sl.primaryRouteLocked = false;
+      sl.secondaryRouteLocked = false;
+      deltas.push(`respec:${sl.slotId}:free=${useFree}:fee=${fee}`);
+      break;
+    }
+
+    case 'set_build_goal': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      if (!intent.args?.goal || typeof intent.args.goal !== 'object') {
+        return makeFailure('ILLEGAL', 'args.goal', 'SerializedBuildGoalV3', intent.args?.goal, 'Invalid build goal payload');
+      }
+      sl.activeGoalConfig = deepCloneV3(intent.args.goal);
+      deltas.push(`set_build_goal:${sl.slotId}:${sl.activeGoalConfig?.objective ?? 'balanced'}`);
+      break;
+    }
+
+    case 'set_tactics_config': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      const tacVal = validateTacticsConfigV3(intent.args?.tactics);
+      if (isIntentFailureV3(tacVal)) return tacVal;
+      sl.activeTacticsConfig = tacVal.normalized;
+      deltas.push(`set_tactics_config:${sl.slotId}:rows=${tacVal.normalized.rows.length}`);
+      break;
+    }
+
+    case 'set_automation_auth': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      if (!intent.args?.auth || typeof intent.args.auth !== 'object') {
+        return makeFailure('ILLEGAL', 'args.auth', 'OfflineAndMapAuthorizationV3', intent.args?.auth, 'Invalid automation auth payload');
+      }
+      sl.automationAuth = deepCloneV3(intent.args.auth);
+      deltas.push(`set_automation_auth:${sl.slotId}`);
+      break;
+    }
+
+    case 'apply_recommended_loadout': {
+      const sl = requireActiveAliveSlot(intent.slot);
+      if ("ok" in sl) return sl;
+      if (!sl.atSafeZone) {
+        return makeFailure('UNSAFE', `slots.${sl.slotId}.atSafeZone`, true, false, 'Safe zone required to apply loadout');
+      }
+      const eqMap = (intent.args?.equippedUids || {}) as Partial<Record<EquipSlotV3, string>>;
+      for (const [eqS, uid] of Object.entries(eqMap)) {
+        if (!uid) continue;
+        const it = next.ledger[uid];
+        if (!it) return makeFailure('ILLEGAL', `args.equippedUids.${eqS}`, 'existing_uid', uid, 'Missing item');
+        sl.bagUids = sl.bagUids.filter(u => u !== uid);
+        next.account.sharedStashUids = next.account.sharedStashUids.filter(u => u !== uid);
+        sl.equippedUids[eqS as EquipSlotV3] = uid;
+        it.location = { kind: 'equipped', slotId: sl.slotId, equipSlot: eqS as EquipSlotV3 };
+      }
+      const holdErr = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
+      if (holdErr) return holdErr;
+      const reqCheck = verifyAcyclicEquipmentRequirementsV3(sl, next.ledger, registry);
+      if (!reqCheck.valid) {
+        return makeFailure('ILLEGAL', 'equippedUids', 'acyclic_requirements_met', reqCheck.unsatisfiedItems.map(u => u.uid), 'Unmet requirements');
+      }
+      deltas.push(`apply_recommended_loadout:${sl.slotId}`);
       break;
     }
 

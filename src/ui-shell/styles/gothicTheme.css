@@ -1348,3 +1348,54 @@ input:focus-visible {
     animation: none !important;
   }
 }
+
+
+/* ==================== V3 S6 Scoped Page 13, Page 14 & Page 17 Campfire Styles ==================== */
+#campfireHallModal {
+  background-color: #080B10;
+  color: #D8CEB6;
+}
+#campfireHallModal [data-camp-pri] {
+  min-width: 44px;
+  min-height: 44px;
+  transition: opacity 240ms ease, border-color 240ms ease, background-color 240ms ease;
+}
+#campfireHallModal [data-camp-pri]:focus-visible,
+#campfireHallModal button:focus-visible,
+#campfireHallModal input:focus-visible {
+  outline: 2px solid #C6A46A;
+  outline-offset: 2px;
+}
+
+/* Page 13 (`#view-character`) unified 4-pane visibility independent of mobile-only `.mob-pane-hidden` */
+#view-character {
+  color: #C8BBA5;
+}
+#view-character [data-char-pane].hidden {
+  display: none !important;
+}
+#view-character [data-char-pane]:not(.hidden) {
+  display: block !important;
+}
+
+/* Page 14 (`#view-battle`) & Dynamic Emergency Dock (`14:B19`) */
+#view-battle {
+  color: #D2C6B4;
+}
+#bottomTacticalDock[data-active-page="battle"][data-battle-hud-visible="1"] #dockLiveVitals,
+#bottomTacticalDock[data-active-page="battle"][data-battle-hud-visible="1"] #dockEmergencyButtonsGroup {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce), (update: slow) {
+  #campfireHallModal *,
+  #view-character *,
+  #view-battle * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+#campfireHallModal[data-reduced-motion="1"] * {
+  animation: none !important;
+  transition: none !important;
+}

@@ -5,114 +5,419 @@ export interface CampfireLobbyModalProps {
   snapshot?: SimSnapshot;
 }
 
+/**
+ * 17 · 永暮残火：篝火首页与先驱选择重构 (`docs/17_CAMPFIRE_REFACTOR.md`, `17:F01–F12`)
+ * 一处全屏营地（夜空 `#080B10` · 残墙雾 `#1A232B` · 火芯 `#FFD18A/#B65322` · 骨白 `#D8CEB6` / 暗金 `#C6A46A`），
+ * 三个互斥状态：`A 归来`、`B 名册`、`C 初见（四步向导）`，外加读取/异常/只读恢复提示。
+ * 无教程墙、无机制数字墙、无装饰 Emoji、无清档按钮、无正式域并列 Lv.88 速测按钮。
+ */
 export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
   return (
     <Fragment>
-{/* 荒野残垣篝火 · 先驱选人与纯净零遗产开荒大厅（首屏引导 & 随时按 H 唤出） */}
-<div id="campfireHallModal" className="fixed inset-0 z-50 bg-[#070605]/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5">
-  <div className="max-w-6xl mx-auto d2-card p-4 sm:p-5 space-y-4 border border-[#5e4b32]">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241d] pb-3">
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 text-[11px] mono-num bg-[#241a10] border border-[#7a5a32] text-[#e3c678]">SANCTUARY CAMPFIRE</span>
-          <h1 className="gothic-title text-base sm:text-lg font-bold text-[#eadbc2]">荒野残垣篝火 · 先驱选人与零基础开荒大厅</h1>
-        </div>
-        <p className="text-xs text-[#b8aa96] mt-0.5">围坐邪典残垣篝火遴选八大异端修会阶位（56 种主副异构组合晋升专属双职阶位）—— 支持开启「Lv.1 纯净零遗产开荒纪元」</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <button id="btnCampfireOpenWiki" type="button" className="ruin-btn px-3 py-1.5 text-xs text-[#d6be8a]">
-          📖 先看开荒攻略圣典
-        </button>
-        <button id="btnResumeCurrentHero" type="button" className="ruin-btn-ember px-3.5 py-1.5 text-xs font-bold">
-          ▶ 继续当前先驱征途 [Esc]
-        </button>
-      </div>
-    </div>
-
-    {/* 顶部：实时动态篝火六专精 2.5D 剪影立牌剧场 */}
-    <div className="w-full overflow-hidden border border-[#2f261e] bg-[#080706] relative">
-      <canvas id="campfireHallCanvas" className="w-full h-44 sm:h-48 block cursor-pointer" title="点击篝火旁任意一位先驱立牌可直接切换主专精预览"></canvas>
-    </div>
-
-    {/* 下部左右分栏：左侧从零建号（纯净开荒 vs 终局速测），右侧已有先驱角色名册 */}
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-      {/* 左：新建角色与 65/35 双专精定轨 */}
-      <div className="lg:col-span-7 p-3.5 bg-[#12100e] border border-[#2f271f] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262019] pb-2">
-          <span className="gothic-title text-sm font-bold text-[#e2cfa9]">点燃新灵魂之火 · 定制 65/35 双专精先驱</span>
-          <span className="text-[11px] mono-num text-[#9e917f]">65/35 双核 · 主修单槽 Lv.20 · 副修总池 24 点封顶 (6点觉醒/18点显化)</span>
+      <div
+        id="campfireHallModal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="永暮残火 · 营地先驱选择"
+        className="fixed inset-0 z-50 bg-[#080B10] text-[#D8CEB6] overflow-hidden select-none flex flex-col justify-between"
+      >
+        {/* 全屏背景篝火与残垣钟楼画布（Canvas 仅负责画面，交互同步提供等价具名 DOM 控件 >=44x44px） */}
+        <div className="absolute inset-0 pointer-events-auto">
+          <canvas
+            id="campfireHallCanvas"
+            className="w-full h-full block cursor-pointer"
+            aria-hidden="true"
+          ></canvas>
+          <div
+            className="absolute inset-x-0 bottom-0 h-64 pointer-events-none"
+            style="background: linear-gradient(to top, rgba(8,11,16,0.94) 0%, rgba(12,13,16,0.68) 48%, rgba(8,11,16,0) 100%);"
+          ></div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <div className="sm:col-span-6">
-            <label htmlFor="inpCampfireHeroName" className="block text-[11px] text-[#a99c8a] mb-1">新先驱名号</label>
-            <input id="inpCampfireHeroName" type="text" maxLength="18" value="奥尔德林" className="w-full bg-[#090807] border border-[#3a3127] px-2.5 py-1.5 text-[#ebd9bc] focus:outline-none focus:border-[#b89252]" />
+        {/* 顶栏：仅留低对比题签与设置/静音，不喧宾夺主 */}
+        <header className="relative z-20 px-4 sm:px-8 pt-3.5 flex items-center justify-between">
+          <span className="gothic-title tracking-[0.26em] text-xs sm:text-sm text-[#D8CEB6]/65 font-semibold">
+            PERPETUAL DUSK
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              id="btnCampfireToggleMute"
+              type="button"
+              className="min-h-[44px] min-w-[44px] px-3 py-1.5 text-xs text-[#D8CEB6]/80 hover:text-[#FFD18A] bg-[#0C0D10]/70 border border-[#24282A] focus:outline-none focus:border-[#C6A46A]"
+            >
+              静音
+            </button>
+            <button
+              id="btnCampfireReducedMotionToggle"
+              type="button"
+              className="min-h-[44px] px-3 py-1.5 text-xs text-[#D8CEB6]/80 hover:text-[#FFD18A] bg-[#0C0D10]/70 border border-[#24282A] focus:outline-none focus:border-[#C6A46A]"
+            >
+              设置
+            </button>
           </div>
-          <div className="sm:col-span-6">
-            <span className="block text-[11px] text-[#a99c8a] mb-1">生死规则域（软硬核物理隔离）</span>
-            <div className="grid grid-cols-2 gap-1.5">
-              <label className="flex items-center gap-1.5 px-2.5 py-1.5 border border-[#364a32] bg-[#141a13] cursor-pointer">
-                <input type="radio" name="campfireRealm" value="softcore" defaultChecked={true} />
-                <span className="text-[#a8cfa0] font-semibold">普通软核 SC</span>
-              </label>
-              <label className="flex items-center gap-1.5 px-2.5 py-1.5 border border-[#5c2926] bg-[#1d1110] cursor-pointer">
-                <input type="radio" name="campfireRealm" value="hardcore" />
-                <span className="text-[#e0948e] font-semibold">专家一命 HC</span>
-              </label>
+        </header>
+
+        {/* F01：读取中 / 失败 / 只读恢复非空档提示层（不自动建档、不覆盖、不开战） */}
+        <div
+          id="campfireBootExceptionBanner"
+          className="hidden relative z-30 max-w-lg mx-auto my-auto px-5 py-4 bg-[#0C0D10]/95 border border-[#C6A46A]/60 text-xs space-y-3"
+          role="alert"
+        >
+          <div id="campfireBootExceptionTitle" className="gothic-title text-sm font-bold text-[#D8CEB6]">
+            正在读取先驱档案
+          </div>
+          <p id="campfireBootExceptionReason" className="text-[#D8CEB6]/80 leading-relaxed"></p>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              id="btnCampfireBootRetry"
+              type="button"
+              className="min-h-[44px] px-4 py-2 bg-[#1A232B] border border-[#C6A46A] text-[#D8CEB6] font-semibold"
+            >
+              重新读取
+            </button>
+          </div>
+        </div>
+
+        {/* 中央可访问八先驱弧形具名 DOM 选择条（键盘 Tab/方向键/Enter 与触控 >=44x44px，与画布坐标同源） */}
+        <div
+          id="campfireSceneActorsA11yLayer"
+          className="relative z-20 mx-auto w-full max-w-5xl px-3 sm:px-6 my-auto flex flex-col items-center justify-end pointer-events-none"
+        >
+          <div className="w-full flex items-center justify-between gap-2 pointer-events-auto sm:hidden mb-2">
+            <button
+              id="btnCampfirePrevPioneer"
+              type="button"
+              aria-label="上一位先驱"
+              className="min-h-[44px] min-w-[44px] px-3 bg-[#0C0D10]/85 border border-[#24282A] text-[#D8CEB6] focus:border-[#C6A46A]"
+            >
+              上一位
+            </button>
+            <span id="campfireMobilePioneerIndicator" className="text-xs text-[#C6A46A] mono-num">
+              1 / 8
+            </span>
+            <button
+              id="btnCampfireNextPioneer"
+              type="button"
+              aria-label="下一位先驱"
+              className="min-h-[44px] min-w-[44px] px-3 bg-[#0C0D10]/85 border border-[#24282A] text-[#D8CEB6] focus:border-[#C6A46A]"
+            >
+              下一位
+            </button>
+          </div>
+
+          <div
+            id="campfirePrimaryCards"
+            role="radiogroup"
+            aria-label="八位先驱主专精选择"
+            className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
+          ></div>
+        </div>
+
+        {/* B · 名册（桌面左侧半透明旧纸抽屉，手机底抽屉，独立滚动；单击仅预览，点继续征途才切换） */}
+        <aside
+          id="campfireRosterDrawer"
+          aria-label="先驱名册"
+          className="hidden fixed z-30 inset-x-0 bottom-0 max-h-[72vh] sm:inset-y-14 sm:left-6 sm:right-auto sm:w-88 sm:max-h-none bg-[#12100E]/92 backdrop-blur-sm border-t sm:border border-[#C6A46A]/35 flex flex-col justify-between p-4 text-xs"
+        >
+          <div className="space-y-2.5 min-h-0 flex flex-col flex-1">
+            <div className="flex items-center justify-between gap-2 border-b border-[#24282A] pb-2">
+              <div className="flex items-center gap-2">
+                <h2 className="gothic-title text-sm font-bold text-[#D8CEB6]">先驱名册</h2>
+                <span id="campfireSlotCountBadge" className="text-[11px] mono-num text-[#D8CEB6]/65">
+                  0 位先驱
+                </span>
+              </div>
+              <div id="campfireRosterSortBar" className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  data-roster-sort="level_desc"
+                  className="min-h-[36px] px-2 py-1 bg-[#0C0D10] border border-[#24282A] text-[11px] text-[#D8CEB6] focus:border-[#C6A46A]"
+                >
+                  等级
+                </button>
+                <button
+                  type="button"
+                  data-roster-sort="realm_group"
+                  className="min-h-[36px] px-2 py-1 bg-[#0C0D10] border border-[#24282A] text-[11px] text-[#D8CEB6] focus:border-[#C6A46A]"
+                >
+                  按域
+                </button>
+                <button
+                  type="button"
+                  data-roster-sort="mastery"
+                  className="min-h-[36px] px-2 py-1 bg-[#0C0D10] border border-[#24282A] text-[11px] text-[#D8CEB6] focus:border-[#C6A46A]"
+                >
+                  修会
+                </button>
+              </div>
             </div>
+
+            <div id="campfireRosterCards" className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-[140px]"></div>
           </div>
-        </div>
 
-        <div>
-          <div className="text-[11px] text-[#c7b38e] font-semibold mb-1.5">① 选择主专精 (65% 权重 · 决定核心技能树、站位帧率、立牌形象与破格特权)：</div>
-          <div id="campfirePrimaryCards" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
-        </div>
-
-        <div>
-          <div className="text-[11px] text-[#a89b88] font-semibold mb-1.5">② 选择副专精 (35% 权重 · 总池 24 点封顶 · 可切 A/B 支援倾向并在 18 点解锁战场二阶显化)：</div>
-          <div id="campfireSecondaryPills" className="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div id="campfireKeystonePreview" className="p-2.5 bg-[#171310] border-l-2 border-[#c2954e] text-[#dfd0b8] space-y-0.5"></div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-          <button id="btnStartPureZeroLegacyLv1" type="button" className="ruin-btn-ember py-2.5 px-3 font-bold text-xs text-center" title="进入完全独立的纯净开荒分区：Lv.1 起步、空公共大箱子、0初始高符，送 5 属性点 + 1 技能点与 2 孔白板开荒装，原汁原味从刷女伯爵凑【隐秘】甲开始！">
-            🔥 开启 Lv.1 纯净零遗产开荒 (独立空箱)
-          </button>
-          <button id="btnStartEndgameSandbox88" type="button" className="ruin-btn py-2.5 px-3 font-semibold text-xs text-center text-[#cfc4b2]" title="直接以 Lv.88 满配本命武器/副手/防具踏入标准沙盒域，沙盒公共大箱子预置全套 40 件 N+1 弹性职业绿装与核心暗金底材，快速体验深渊、符文之语与红门三魔神">
-            ⚡ 创建 Lv.88 终局沙盒速测号
-          </button>
-        </div>
-      </div>
-
-      {/* 右：当前账号已保存角色存档槽列表 */}
-      <div className="lg:col-span-5 p-3.5 bg-[#12100e] border border-[#2f271f] flex flex-col justify-between space-y-3">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#262019] pb-2">
+          <div className="pt-3 border-t border-[#24282A] flex items-center justify-between gap-2 mt-2">
+            <button
+              id="btnCampfireRosterCancel"
+              type="button"
+              className="min-h-[44px] px-3.5 py-2 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]"
+            >
+              取消
+            </button>
             <div className="flex items-center gap-2">
-              <span className="gothic-title text-sm font-bold text-[#d8c39e]">篝火旁待命的先驱档案</span>
-              <span id="campfireSlotCountBadge" className="text-[11px] mono-num text-[#968977]">0 位先驱</span>
-            </div>
-            <div id="campfireRosterSortBar" className="inline-flex flex-wrap items-center gap-1 text-[11px]">
-              <button type="button" data-roster-sort="level_desc" className="ruin-btn px-1.5 py-0.5 text-[10px]" title="按等级从高到低排序">等级↓</button>
-              <button type="button" data-roster-sort="realm_group" className="ruin-btn px-1.5 py-0.5 text-[10px]" title="按开荒域/沙盒域与软硬核分组">按域</button>
-              <button type="button" data-roster-sort="mastery" className="ruin-btn px-1.5 py-0.5 text-[10px]" title="按八大主修会排序">修会</button>
-              <button id="btnOpenWipeAllFromCampfire" type="button" className="px-1.5 py-0.5 rounded bg-red-950/70 hover:bg-red-900 border border-red-800/70 text-red-200 text-[10px] font-semibold" title="彻底抹除全部角色、公共仓库、符文、宝珠、粉尘与图鉴存档">☠清空存档</button>
+              <button
+                id="btnCampfireRosterCreateNew"
+                type="button"
+                className="min-h-[44px] px-3.5 py-2 bg-[#1A232B]/70 border border-[#C6A46A]/50 text-[#D8CEB6]"
+              >
+                创建先驱
+              </button>
+              <button
+                id="btnCampfireRosterConfirmEnter"
+                type="button"
+                className="min-h-[44px] px-4 py-2 ruin-btn-ember font-bold text-xs"
+              >
+                继续征途
+              </button>
             </div>
           </div>
-          <div id="campfireRosterCards" className="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
-        </div>
-        <div className="p-2.5 bg-[#171411] border border-[#2b241d] text-[11px] text-[#9c8f7d] space-y-1">
-          <div className="text-[#cbb489] font-semibold">✦ 零基础开荒三步上手提示：</div>
-          <div>1. 点击左下方「开启 Lv.1 纯净零遗产开荒」踏入罗格营地，先按 <kbd className="px-1 bg-black border border-[#3a3126] text-[#e3c678]">C</kbd> 分配初始 5 属性点与 1 技能点。</div>
-          <div>2. 推进 D1「遗忘高塔第五层」刷齐 <span className="q-rune">7#塔尔 + 5#爱斯</span>，在随身 2 孔布甲上原地一键镶嵌开荒神甲【隐秘 (+25%FCR)】。</div>
-          <div>3. 随时点击顶栏「攻略圣典[W]」，系统会实时扫描你的箱子提示当前可合成的符文之语与下一帧率断点！</div>
+        </aside>
+
+        {/* 下沿暗部交互叠层：互斥呈现 A · 归来 或 C · 初见（四步建角） */}
+        <footer className="relative z-20 px-4 sm:px-8 pb-5 pt-2">
+          {/* A · 归来（有档首页：单主按钮【继续征途】 + 选择先驱 / 创建先驱） */}
+          <div id="campfireReturnHeroOverlay" className="max-w-xl mx-auto text-center space-y-2.5">
+            <div id="campfireReturnHeroName" className="gothic-title text-xl sm:text-2xl font-bold text-[#D8CEB6]">
+              先驱
+            </div>
+            <div id="campfireReturnHeroClassLine" className="text-xs sm:text-sm text-[#C6A46A] mono-num">
+              Lv.1 · 先驱 · 普通
+            </div>
+            <div id="campfireReturnHeroProgressLine" className="text-xs text-[#D8CEB6]/75 mono-num">
+              普通 · 第1幕 · 罗格营地
+            </div>
+            <div className="pt-1 flex flex-col items-center gap-2">
+              <button
+                id="btnResumeCurrentHero"
+                type="button"
+                className="min-h-[46px] min-w-[200px] px-8 py-2.5 ruin-btn-ember text-sm font-bold tracking-wider focus:outline-none focus:ring-2 focus:ring-[#FFD18A]"
+              >
+                继续征途
+              </button>
+              <div className="flex items-center justify-center gap-4 text-xs">
+                <button
+                  id="btnCampfireOpenRoster"
+                  type="button"
+                  className="min-h-[44px] px-3 py-1.5 text-[#D8CEB6]/85 hover:text-[#FFD18A] underline-offset-4 hover:underline focus:outline-none focus:text-[#FFD18A]"
+                >
+                  选择先驱
+                </button>
+                <button
+                  id="btnCampfireStartCreateWizard"
+                  type="button"
+                  className="min-h-[44px] px-3 py-1.5 text-[#D8CEB6]/85 hover:text-[#FFD18A] underline-offset-4 hover:underline focus:outline-none focus:text-[#FFD18A]"
+                >
+                  创建先驱
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* C · 初见（四步创建向导：1 选择先驱 → 2 选择副专精 → 3 铭刻姓名 → 4 点燃篝火） */}
+          <div
+            id="campfireFirstSightWizardOverlay"
+            className="hidden max-w-2xl mx-auto bg-[#0C0D10]/88 backdrop-blur-sm border border-[#24282A] px-4 sm:px-6 py-4 text-xs space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#24282A] pb-2">
+              <div id="campfireWizardStepIndicator" className="text-[11px] mono-num text-[#C6A46A] font-semibold">
+                步骤 1 / 4 · 选择先驱
+              </div>
+              <button
+                id="btnCampfireCancelWizard"
+                type="button"
+                className="min-h-[36px] px-2.5 py-1 text-[11px] text-[#D8CEB6]/75 hover:text-[#D8CEB6]"
+              >
+                返回
+              </button>
+            </div>
+
+            {/* 步骤 1：职业名、三个玩法标签、两行故事与确认主专精 */}
+            <div id="campfireWizardStep1Pane" className="space-y-2.5 text-center">
+              <div id="campfireStep1TitleAndTags" className="text-sm font-bold text-[#D8CEB6]">
+                朔风游侠 · 远程攻击 / 箭雨投射 / 元素转换
+              </div>
+              <p id="campfireStep1StoryLines" className="text-xs text-[#D8CEB6]/80 leading-relaxed whitespace-pre-line">
+                她曾在没有月亮的夜里追逐猎物。{'\n'}如今，猎物开始追逐她。
+              </p>
+              <div id="campfireStep1ClearedSecNotice" className="hidden text-[11px] text-[#FFD18A]"></div>
+              <div className="pt-1">
+                <button
+                  id="btnCampfireConfirmStep1Primary"
+                  type="button"
+                  className="min-h-[44px] px-6 py-2 ruin-btn-ember font-bold text-xs"
+                >
+                  选择朔风游侠
+                </button>
+              </div>
+            </div>
+
+            {/* 步骤 2：其余七种副专精、双职名与一条核心机制（点池细节按需展开） */}
+            <div id="campfireWizardStep2Pane" className="hidden space-y-2.5">
+              <div className="text-[11px] text-[#C6A46A] font-semibold">选择副专精（其余七大修会）：</div>
+              <div id="campfireSecondaryPills" className="flex flex-wrap gap-1.5"></div>
+              <div
+                id="campfireKeystonePreview"
+                className="p-2.5 bg-[#121418] border-l-2 border-[#C6A46A] text-[#D8CEB6] space-y-1"
+              ></div>
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  id="btnCampfireBackToStep1"
+                  type="button"
+                  className="min-h-[44px] px-4 py-1.5 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6]"
+                >
+                  回看主专精
+                </button>
+                <button
+                  id="btnCampfireConfirmStep2Secondary"
+                  type="button"
+                  className="min-h-[44px] px-5 py-2 ruin-btn-ember font-bold text-xs"
+                >
+                  下一步：铭刻姓名
+                </button>
+              </div>
+            </div>
+
+            {/* 步骤 3：铭刻姓名、普通/专家域共享说明与专家永久死亡独立确认 */}
+            <div id="campfireWizardStep3Pane" className="hidden space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-6">
+                  <label htmlFor="inpCampfireHeroName" className="block text-[11px] text-[#D8CEB6]/80 mb-1">
+                    铭刻先驱姓名（1–18 字符）
+                  </label>
+                  <input
+                    id="inpCampfireHeroName"
+                    type="text"
+                    maxLength={18}
+                    defaultValue="弗拉维"
+                    className="w-full min-h-[44px] bg-[#080B10] border border-[#24282A] px-3 py-2 text-[#D8CEB6] focus:outline-none focus:border-[#C6A46A]"
+                  />
+                  <div id="campfireHeroNameValidationMsg" className="text-[11px] text-[#D8CEB6]/70 mt-1">
+                    姓名可用。
+                  </div>
+                </div>
+                <div className="sm:col-span-6">
+                  <span className="block text-[11px] text-[#D8CEB6]/80 mb-1">域与生死规则</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="min-h-[44px] flex items-center gap-2 px-3 py-2 border border-[#24282A] bg-[#080B10] cursor-pointer">
+                      <input type="radio" name="campfireRealm" value="softcore" defaultChecked={true} />
+                      <span className="text-[#D8CEB6] font-semibold">普通模式</span>
+                    </label>
+                    <label className="min-h-[44px] flex items-center gap-2 px-3 py-2 border border-[#5c2926] bg-[#160d0c] cursor-pointer">
+                      <input type="radio" name="campfireRealm" value="hardcore" />
+                      <span className="text-[#e0948e] font-semibold">专家模式</span>
+                    </label>
+                  </div>
+                  <div id="campfireRealmEconomyScopeHint" className="text-[11px] text-[#D8CEB6]/70 mt-1">
+                    普通域共享公共仓库、金币、材料、圣杯与配方；角色等级与进度独立。
+                  </div>
+                </div>
+              </div>
+
+              <label
+                id="campfireExpertPermadeathConfirmRow"
+                className="hidden min-h-[44px] flex items-center gap-2 p-2.5 bg-[#1b0f0e] border border-[#7c3430] text-[#f0b5b0] cursor-pointer"
+              >
+                <input id="chkCampfireExpertPermadeath" type="checkbox" />
+                <span>我已知晓专家模式角色阵亡将永久陨落封存，随身装备冻结且不可复活。</span>
+              </label>
+
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  id="btnCampfireBackToStep2"
+                  type="button"
+                  className="min-h-[44px] px-4 py-1.5 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6]"
+                >
+                  上一步
+                </button>
+                <button
+                  id="btnCampfireConfirmStep3Name"
+                  type="button"
+                  className="min-h-[44px] px-5 py-2 ruin-btn-ember font-bold text-xs"
+                >
+                  下一步：确认契约
+                </button>
+              </div>
+            </div>
+
+            {/* 步骤 4：汇总确认，唯一提交入口【点燃篝火】 */}
+            <div id="campfireWizardStep4Pane" className="hidden space-y-3">
+              <div
+                id="campfireStep4SummaryCard"
+                className="p-3 bg-[#080B10] border border-[#C6A46A]/40 space-y-1 text-[#D8CEB6]"
+              ></div>
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  id="btnCampfireBackToStep3"
+                  type="button"
+                  className="min-h-[44px] px-4 py-1.5 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6]"
+                >
+                  返回修改
+                </button>
+                <button
+                  id="btnStartPureZeroLegacyLv1"
+                  type="button"
+                  className="min-h-[46px] px-7 py-2.5 ruin-btn-ember font-bold text-sm tracking-wide"
+                >
+                  点燃篝火
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 底角固定双辅入口：左下【圣典】，右下【存档管理】 */}
+          <div className="mt-3 flex items-center justify-between text-xs">
+            <button
+              id="btnCampfireOpenWiki"
+              type="button"
+              className="min-h-[44px] px-3.5 py-2 bg-[#0C0D10]/80 border border-[#24282A] text-[#C6A46A] hover:border-[#C6A46A] focus:outline-none focus:border-[#FFD18A]"
+            >
+              圣典
+            </button>
+            <button
+              id="btnCampfireOpenArchiveManage"
+              type="button"
+              className="min-h-[44px] px-3.5 py-2 bg-[#0C0D10]/80 border border-[#24282A] text-[#D8CEB6]/80 hover:border-[#C6A46A] focus:outline-none focus:border-[#FFD18A]"
+            >
+              存档管理
+            </button>
+          </div>
+        </footer>
+
+        {/* 独立只读存档管理层（与名册排序分离；本设计不授予删档权限，V2 旧档仅按 Q129 保留、备份或导出） */}
+        <div
+          id="campfireArchiveManageModal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="存档管理与备份导出"
+          className="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-[#0C0D10] border border-[#C6A46A]/50 p-4 text-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-[#24282A] pb-2">
+              <h3 className="gothic-title text-sm font-bold text-[#D8CEB6]">存档管理（只读备份与隔离说明）</h3>
+              <button
+                id="btnCloseCampfireArchiveManage"
+                type="button"
+                className="min-h-[36px] px-2.5 py-1 bg-[#1A232B]/50 border border-[#24282A] text-[#D8CEB6]"
+              >
+                关闭 [Esc]
+              </button>
+            </div>
+            <div id="campfireArchiveManageBody" className="space-y-2 text-[#D8CEB6]/85 leading-relaxed">
+              <p>当前 V3 档案采用独立命名空间存储（普通域与专家域物理隔离）。</p>
+              <p>旧版 V2 档案已完整保留为只读历史记录，可通过顶栏存档备份功能导出保存；当前营地不开放删档或清档操作。</p>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
-</div>
-
     </Fragment>
   );
 }

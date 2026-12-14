@@ -621,7 +621,10 @@ function getRoutePreferredBaseFamilies(routeKey: RouteKeyV3 | null): string[] {
   if (!routeKey) return [];
   const kit = ROUTE_KITS_V3[routeKey];
   if (!kit) return [];
-  const allowed = [...kit.weaponRule.allowedMainHandFamilies];
+  const rawAllowed = kit.weaponRule.allowedMainHandFamilies;
+  const allowed = Array.isArray(rawAllowed)
+    ? rawAllowed.filter(f => Boolean(BASE_FAMILY_SPECS_V3[f]))
+    : [];
   if (allowed.some(f => ['b10', 'b11', 'b12', 'b14'].includes(f))) {
     allowed.push('b36');
   } else if (kit.weaponRule.requiresShield) {
@@ -760,8 +763,8 @@ export function resolveMonsterKillLootV3(params: {
     monsterTier: params.monster.tier,
     isTerrorZone: isTz,
   });
-  sl.xp += xp;
-  sl.level = resolveLevelFromTotalXpV3(sl.xp).level;
+  sl.xp = Math.max(sl.xp, calcCumulativeXpForLevelV3(sl.level)) + xp;
+  sl.level = Math.max(sl.level, resolveLevelFromTotalXpV3(sl.xp).level);
   sl.pendingStagingGold = (sl.pendingStagingGold ?? 0) + gold;
 
   const stagedMats: Record<string, number> = {};

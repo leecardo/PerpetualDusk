@@ -1,7 +1,8 @@
 /**
- * PerpetualDusk V3 · S1–S5 Core Types & Contracts (`src/core-sim/v3/types.ts`)
+ * PerpetualDusk V3 · S1–S6 Core Types & Contracts (`src/core-sim/v3/types.ts`)
  * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md),
- * S0.4 (ROUTES.md & PAIRS.md), S0.5 (ITEMS.md & CATALOG.md), and S0.6 (ECONOMY.md).
+ * S0.4 (ROUTES.md & PAIRS.md), S0.5 (ITEMS.md & CATALOG.md), S0.6 (ECONOMY.md),
+ * S0.7 (AUTOMATION.md), and S0.8 (UI.md / 17_CAMPFIRE_REFACTOR.md).
  */
 
 export const V3_SCHEMA_VERSION = 1 as const;
@@ -10,6 +11,7 @@ export const V3_CONTENT_REV_S2 = 'v3.s2.r1' as const;
 export const V3_CONTENT_REV_S3 = 'v3.s3.r1' as const;
 export const V3_CONTENT_REV_S4 = 'v3.s4.r1' as const;
 export const V3_CONTENT_REV_S5 = 'v3.s5.r1' as const;
+export const V3_CONTENT_REV_S6 = 'v3.s6.r1' as const;
 export const V3_LOGIC_FRAME_MS = 40 as const;
 export const V3_FRAMES_PER_SECOND = 25 as const;
 export const V3_RNG_ALGO_VERSION = 'xorshift32-13-17-5-v1' as const;
@@ -347,12 +349,238 @@ export interface CharmPlacementV3 {
   height: 1 | 2 | 3;
 }
 
+// ==================== S6 Automation, Goal, Tactics & Offline Serializable Contracts ====================
+
+export type AutomationObjectiveV3 =
+  | 'balanced'
+  | 'xp'
+  | 'clear'
+  | 'boss'
+  | 'safety'
+  | 'challenge'
+  | 'mf'
+  | 'rune'
+  | 'mi'
+  | 'material';
+
+export type AutoEquipExecutionTierV3 = 'manual' | 'assisted' | 'auto';
+
+export type MapProgressionModeV3 = 'fixed' | 'advance' | 'smart';
+
+export interface SerializedBuildGoalV3 {
+  route: string;
+  node: MutexNodeChoiceV3;
+  requiredActions: string[];
+  weaponFamilies: string[];
+  requiredEffects: string[];
+  /** Target minimum conversion ratio (0..1 or pctPts 0..100 normalized in goal engine) per raw element row [phys, fire, cold, light, poison, magic] */
+  conversionMin: Vec6;
+  resistMin: Vec6;
+  reserve: number;
+  hpFloor: number;
+  objective: AutomationObjectiveV3;
+  lockedUIDs: string[];
+  isManualOverride?: boolean;
+  targetRuneTier?: 'low' | 'mid' | 'high';
+  targetMiDefId?: string | null;
+  targetMaterialKey?: string | null;
+}
+
+export type TacticsConditionFieldV3 =
+  | 'hp_pct'
+  | 'mp_pct'
+  | 'class_resource'
+  | 'target_resist'
+  | 'target_stacks'
+  | 'target_count'
+  | 'cooldown_frames'
+  | 'scene'
+  | 'alive_units'
+  | 'marked';
+
+export type TacticsOperatorV3 = '<=' | '>=' | '=';
+
+export type TacticsActionKindV3 =
+  | 'P'
+  | 'Q'
+  | 'T'
+  | 'U'
+  | 'basic_attack'
+  | 'potion_heal'
+  | 'potion_mana'
+  | 'potion_rejuv'
+  | 'wait_1f';
+
+export interface TacticsConditionClauseV3 {
+  field: TacticsConditionFieldV3;
+  op: TacticsOperatorV3;
+  value: number | string;
+  subKey?: string;
+}
+
+export interface TacticsRuleRowV3 {
+  rowId: string;
+  enabled: boolean;
+  /** Up to 4 AND conditions (`最多16行，每行至多4个条件AND`) */
+  conditions: TacticsConditionClauseV3[];
+  action: TacticsActionKindV3;
+  note?: string;
+}
+
+export interface SerializedTacticsConfigV3 {
+  presetPosture: 'speed' | 'balanced' | 'survival' | 'custom';
+  emergencyHpPct: number;
+  emergencyPotionKind: 'potion_rejuv' | 'potion_heal';
+  manaReserveRatio: number;
+  hpFloorRatio: number;
+  heatBandMin?: number;
+  heatBandMax?: number;
+  disableBasicAttack?: boolean;
+  mountedFifthOskillActionId?: string | null;
+  rows: TacticsRuleRowV3[];
+}
+
+export interface OfflineAndMapAuthorizationV3 {
+  autoEquipTier: AutoEquipExecutionTierV3;
+  mapMode: MapProgressionModeV3;
+  allowOnlineAdvance: boolean;
+  allowOnlineFallback: boolean;
+  allowOfflineAdvance: boolean;
+  allowOfflineFallback: boolean;
+  allowOfflineBasicSupplies: boolean;
+  offlineBasicSupplyGoldCap: number;
+  /** Default false (`离线换装默认关闭`) */
+  allowOfflineBoundaryAutoEquip: boolean;
+  allowOfflineLootFilter: boolean;
+  /** Expert warning threshold (`默认25%`; lowering requires standalone explicit authorization `提高风险只能单独授权降低预警线`) */
+  expertDangerAlertHpRatio: number;
+  expertLowerAlertAuthorized: boolean;
+  authorizedSceneChallenges: Record<string, number>;
+}
+
+export interface PendingExpertDangerEventV3 {
+  eventId: string;
+  createdAtRev: number;
+  mapId: string;
+  difficulty: 'normal' | 'nightmare' | 'hell';
+  worldTier: 0 | 1 | 2 | 3;
+  frameAtHalt: number;
+  triggerReason: 'predicted_lethal_hit' | 'low_hp_no_potion' | 'key_defense_collapsed';
+  predictedIncomingDamage: number;
+  heroLifeAtHalt: number;
+  heroMaxLife: number;
+  heroManaAtHalt: number;
+  heroWardAtHalt: number;
+  enemyThreatSummary: string;
+  frozenRngSnapshot: IsolatedRngSnapshotV3;
+}
+
+export type OfflineMachinePhaseV3 = 'idle' | 'reserved' | 'simulating' | 'committed' | 'read';
+
+export interface OfflineBatchReservationV3 {
+  batchKey: string;
+  domain: DomainIdV3;
+  slotId: string;
+  startRev: number;
+  watermarkSec: number;
+  cutoffSec: number;
+  eligibleSec: number;
+  excessOver72hSec: number;
+  rulesDigest: string;
+  phase: OfflineMachinePhaseV3;
+}
+
+export interface OfflineSettlementReportV3 {
+  batchKey: string;
+  domain: DomainIdV3;
+  slotId: string;
+  heroName: string;
+  mapId: string;
+  finalMapId: string;
+  startRev: number;
+  committedRev: number;
+  watermarkBeforeSec: number;
+  watermarkAfterSec: number;
+  totalOfflineSec: number;
+  eligibleWindowSec: number;
+  effectiveSimulatedSec: number;
+  blockedSec: number;
+  excessTruncatedSec: number;
+  stopReason:
+    | 'completed_full_window'
+    | 'bag_or_staging_full'
+    | 'supplies_exhausted'
+    | 'gear_durability_broken'
+    | 'retreat_confirmation_required'
+    | 'unrecoverable_zero_output_loop'
+    | 'expert_danger_halt'
+    | 'zero_elapsed';
+  lastEventBeforeStop: string;
+  authDigest: string;
+  wavesCleared: number;
+  exactWavesCount: number;
+  sampledReplayWavesCount: number;
+  killsTotal: number;
+  deathsCount: number;
+  xpGained: number;
+  levelsGained: number;
+  goldGained: number;
+  materialsGained: Record<string, number>;
+  rareDropUids: string[];
+  newlyLitGrailKeys: string[];
+  autoEquipSwapsCount: number;
+  filteredSalvagedCount: number;
+  keptItemsCount: number;
+  fallbackTriggeredCount: number;
+  riskNotices: string[];
+  expertPendingEventId: string | null;
+  readCount: number;
+}
+
+export interface PersistedOfflineDomainStateV3 {
+  phase: OfflineMachinePhaseV3;
+  watermarkWallSec: number;
+  lastForegroundActiveWallSec: number;
+  activeReservation: OfflineBatchReservationV3 | null;
+  committedBatchKeys: string[];
+  /** Capped at last 20 summaries (`保留最近20份摘要，防重依赖水位和事务而非历史长度`) */
+  recentReports: OfflineSettlementReportV3[];
+}
+
 export interface LoadoutPresetRefV3 {
   presetId: string;
   name: string;
   routeBranch: RouteBranchV3;
   secRouteBranch: RouteBranchV3;
   equippedUidRefs: Partial<Record<EquipSlotV3, string>>;
+  /** S6 Full 6-Preset Schema Extensions (`Preset{rev,主副及路线,节点,属性,硬点,各槽UID,护符坐标,孔序UID,佣兵及装备,战术,目标,过滤,场景}`) */
+  presetSlotIndex?: 1 | 2 | 3 | 4 | 5 | 6;
+  rev?: number;
+  primaryMastery?: MasteryIdV3;
+  secondaryMastery?: MasteryIdV3 | null;
+  mutexNode?: MutexNodeChoiceV3;
+  routePolarity?: RoutePolarityV3;
+  summonFormation?: SummonFormationPreferenceV3;
+  allocatedAttrs?: {
+    str: number;
+    dex: number;
+    vit: number;
+    ene: number;
+  };
+  priHardRanks?: Record<SkillSlotKeyV3, number>;
+  secHardRanks?: {
+    r: number;
+    t: number;
+    k: number;
+  };
+  charmPlacements?: CharmPlacementV3[];
+  socketOrderByParentUid?: Record<string, (string | null)[]>;
+  activeMercenaryId?: 'act1_rogue' | 'act2_desert' | 'act3_ironwolf' | 'act5_barbarian' | null;
+  tacticsConfig?: SerializedTacticsConfigV3;
+  goalConfig?: SerializedBuildGoalV3;
+  lootFilterMode?: string;
+  sceneMapId?: string;
+  authorizedForAutoSceneSwitch?: boolean;
 }
 
 export interface ActiveEndgameEncounterStateV3 {
@@ -413,6 +641,21 @@ export interface CharacterSlotV3 {
   activeEndgameEncounter?: ActiveEndgameEncounterStateV3 | null;
   effectivePlayFrames?: number;
   mercenaryAlive?: boolean;
+  /** S6 Presets, Respec, Tactics, Goal, Belt & Expert Danger Halt State */
+  freeRespecsRemaining?: number;
+  registeredPointTableHashes?: string[];
+  activeGoalConfig?: SerializedBuildGoalV3 | null;
+  activeTacticsConfig?: SerializedTacticsConfigV3 | null;
+  automationAuth?: OfflineAndMapAuthorizationV3;
+  pendingExpertDangerEvent?: PendingExpertDangerEventV3 | null;
+  beltPotions?: {
+    rejuv: number;
+    heal: number;
+    mana: number;
+    tpScrolls: number;
+  };
+  primaryRouteLocked?: boolean;
+  secondaryRouteLocked?: boolean;
 }
 
 export interface DomainAccountV3 {
@@ -431,6 +674,9 @@ export interface DomainAccountV3 {
   trackedTargetId?: string | null;
   /** S5 Total 397/397 Grail commemorative cosmetic unlocked (`ECONOMY.md` line 49) */
   cosmeticFullGrailUnlocked?: boolean;
+  /** S6 Campfire & Offline Domain Tracking (`17:F02` & `AUTOMATION.md` §离线状态机) */
+  lastActiveSlotId?: string | null;
+  offlineState?: PersistedOfflineDomainStateV3;
 }
 
 export interface ClaimWatermarkV3 {
@@ -495,6 +741,7 @@ export type IntentKindV3 =
   | 'set_mercenary'
   | 'save_loadout'
   | 'apply_loadout'
+  | 'delete_loadout'
   | 'spend_currency'
   | 'mark_expert_death'
   | 'workshop_craft'
@@ -509,7 +756,13 @@ export type IntentKindV3 =
   | 'set_tracked_target'
   | 'safe_deposit_expedition'
   | 'risky_retreat_expedition'
-  | 'enter_endgame_challenge';
+  | 'enter_endgame_challenge'
+  | 'respec_or_change_points'
+  | 'set_build_goal'
+  | 'set_tactics_config'
+  | 'set_automation_auth'
+  | 'apply_recommended_loadout'
+  | 'rename_hero';
 
 export interface IntentV3<TArgs = Record<string, unknown>> {
   domain: DomainIdV3;
@@ -558,7 +811,7 @@ export type IntentCommitResultV3 =
     }
   | IntentFailureV3;
 
-/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2–S4 shared mechanics, keystones, item procs & Page 14 projections) */
+/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2–S6 shared mechanics, keystones, item procs & Page 14 projections) */
 export type CombatEventKindV3 =
   | 'cast'
   | 'attempt'

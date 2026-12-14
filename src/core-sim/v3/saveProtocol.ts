@@ -131,6 +131,8 @@ const ACCOUNT_ALLOWED_KEYS = new Set([
   'uniquePityMissCount',
   'trackedTargetId',
   'cosmeticFullGrailUnlocked',
+  'lastActiveSlotId',
+  'offlineState',
 ]);
 
 const SLOT_ALLOWED_KEYS = new Set([
@@ -170,6 +172,15 @@ const SLOT_ALLOWED_KEYS = new Set([
   'activeEndgameEncounter',
   'effectivePlayFrames',
   'mercenaryAlive',
+  'freeRespecsRemaining',
+  'registeredPointTableHashes',
+  'activeGoalConfig',
+  'activeTacticsConfig',
+  'automationAuth',
+  'pendingExpertDangerEvent',
+  'beltPotions',
+  'primaryRouteLocked',
+  'secondaryRouteLocked',
 ]);
 
 const CHARM_PLACEMENT_ALLOWED_KEYS = new Set(['uid', 'col', 'row', 'height']);
@@ -520,11 +531,14 @@ export function validateDomainSnapshotV3(
     }
     // Enforce exact skill tree unlock reachability, mutex >= 10 hard pts, and secondary mastery rules
     try {
+      if (slot.secondaryMastery !== null && slot.secondaryMastery === slot.primaryMastery) {
+        throw new Error(`[V3 SecondaryPool] Secondary mastery cannot equal primary mastery ("${slot.primaryMastery}")`);
+      }
       const priTree = resolvePrimarySkillTreeV3(slot.level, slot.priHardRanks, {}, slot.mutexNode);
       resolveSecondaryPoolV3(
         slot.level,
         slot.primaryMastery,
-        slot.secondaryMastery,
+        slot.level >= 10 ? slot.secondaryMastery : null,
         slot.secRouteBranch,
         slot.secHardRanks,
         priTree.totalHardPoints

@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V3 · S1–S4 Zero-DOM Kernel Barrel (`src/core-sim/v3/index.ts`)
+ * PerpetualDusk V3 · S1–S6 Zero-DOM Kernel Barrel (`src/core-sim/v3/index.ts`)
  */
 export * from './types';
 export * from './cryptoSha256';
@@ -28,3 +28,8 @@ export * from './itemFactoryV3';
 export * from './progressionAndLoot';
 export * from './workshopAndEconomy';
 export * from './grailAndCodexProjections';
+export * from './campfireAndRoster';
+export * from './goalAndOptimizer';
+export * from './presetsAndTactics';
+export * from './offlineStateMachine';
+export * from './combatProjectionsAndPerturbation';

@@ -6835,3 +6835,6 @@ await import('./test_v3_s4_itemization.mjs');
 
 // ==================== PerpetualDusk V3 · S5 Progression & Economy Suite ====================
 await import('./test_v3_s5_progression_economy.mjs');
+
+// ==================== PerpetualDusk V3 · S6 Automation, Campfire & Pages Suite ====================
+await import('./test_v3_s6_automation_ui.mjs');

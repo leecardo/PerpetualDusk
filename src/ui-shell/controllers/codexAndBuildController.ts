@@ -1,3 +1,4 @@
+import { CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v3/campfireAndRoster';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 /**
  * Campfire Lobby, 65/35 Character Skill Sheet & Official Horadric Codex UI Controller (`codexAndBuildController.ts`)
@@ -28,7 +29,7 @@ import {
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
-  showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll
+  showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll, renderGambitAndAtlasView
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 
@@ -173,7 +174,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const kit = MASTERY_SKILL_KITS[sl.primaryMastery] || MASTERY_SKILL_KITS.storm_sorcery;
     const isPure = (sl.seasonId || 'standard').startsWith('pioneer');
 
-    document.getElementById('charSheetTitle').textContent = `Lv.${sl.level} ${sl.heroName} · 【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】（${priDef.name} ${priDef.genderSign}${priDef.gender} / 辅修${secDef.name}）`;
+    const hdrLvlEl = document.getElementById('charHeaderLevelBadge');
+    if (hdrLvlEl) hdrLvlEl.textContent = `Lv.${sl.level}`;
+    const hdrDualEl = document.getElementById('charHeaderDualClassLine');
+    if (hdrDualEl) hdrDualEl.textContent = `${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)} · ${priDef.name} / ${secDef.name}`;
+    const titleEl = document.getElementById('charSheetTitle');
+    if (titleEl) titleEl.textContent = hdrLvlEl ? String(sl.heroName || '先驱') : `Lv.${sl.level} ${sl.heroName} · 【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】（${priDef.name} ${priDef.genderSign}${priDef.gender} / 辅修${secDef.name}）`;
     const sTag = document.getElementById('charSheetSeasonTag');
     const qr = ensureSlotQuestRewards(sl);
     const qSummary = `章节赐福: 技能书+${qr.bonusSkillPts}/3 · 黄金鸟生命+${qr.bonusBaseLife}/60 · 安雅全抗+${qr.anyaAllRes}%/30% · 拉苏克免材券×${qr.larzukVouchers}`;
@@ -189,8 +195,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         ? 'px-3 py-1.5 bg-red-800 border border-red-300 text-white font-bold'
         : 'ruin-btn px-3 py-1.5 text-[#e5989b] border-[#6b2d2c]';
     }
-    document.getElementById('statPtsRemainBadge').textContent = `可用属性点: ${pools.unspentStat}`;
-    document.getElementById('skillPtsRemainBadge').textContent = `可用技能点: ${pools.unspentSkill}`;
+    const _stBadge = document.getElementById('statPtsRemainBadge'); if (_stBadge) _stBadge.textContent = `${pools.unspentStat}`;
+    const _skBadge = document.getElementById('skillPtsRemainBadge'); if (_skBadge) _skBadge.textContent = `${pools.unspentSkill}`;
     const comboSmartBtn = document.getElementById('btnSmartAllocComboAll');
     if (comboSmartBtn) {
       const livePlan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
@@ -822,27 +828,71 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     `;
   },
 
-  // ==================== 荒野篝火选人与纯净开荒大厅 ====================
+  // ==================== 17 · 永暮残火：篝火首页与先驱选择重构 (S5 P0 + S6 P1/P2) ====================
+  campfireMode: 'return' as 'return' | 'roster' | 'first_sight',
+  campfireWizardStep: 1 as 1 | 2 | 3 | 4,
+  campfirePreviewSlotId: null as string | null,
+  campfireReducedMotion: false,
+  campfireInFlightCreate: false,
+  campfireLastClearedSecMsg: '',
+
   openCampfireHall() {
-    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.hasActiveCharacter()) {
-      const cur = ChronicleRuntime.getActiveSlot();
-      if (cur && !cur.isStandbyPreview) {
-        this.campfirePri = cur.primaryMastery;
-        if (cur.secondaryMastery !== this.campfirePri) this.campfireSec = cur.secondaryMastery;
+    const slots = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? (ChronicleRuntime.slots || [])
+      : [];
+    const aliveSlots = slots.filter((s: any) => !s.isFallenHardcore);
+    const cur = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.hasActiveCharacter())
+      ? ChronicleRuntime.getActiveSlot()
+      : null;
+
+    if (cur && !cur.isStandbyPreview && !cur.isFallenHardcore) {
+      this.campfireMode = 'return';
+      this.campfirePreviewSlotId = cur.slotId;
+      this.campfirePri = cur.primaryMastery;
+      if (cur.secondaryMastery && cur.secondaryMastery !== this.campfirePri) {
+        this.campfireSec = cur.secondaryMastery;
       }
+    } else if (slots.length > 0) {
+      // 有档但无可靠上次角色或仅有陨落角色 -> 进入名册，不代选出征 (F02, F05)
+      this.campfireMode = 'roster';
+      const firstPick = aliveSlots[0] || slots[0];
+      this.campfirePreviewSlotId = firstPick ? firstPick.slotId : null;
+      if (firstPick) this.campfirePri = firstPick.primaryMastery;
+    } else {
+      // 真空档 -> 初见四步向导 (F01)
+      this.campfireMode = 'first_sight';
+      this.campfireWizardStep = 1;
+      this.campfirePri = this.campfirePri || 'valkyrie_ranger';
+      this.campfireSec = null;
     }
-    document.getElementById('campfireHallModal').classList.remove('hidden');
+
+    const modal = document.getElementById('campfireHallModal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      const prefersReduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      if (prefersReduce) this.campfireReducedMotion = true;
+      modal.setAttribute('data-reduced-motion', this.campfireReducedMotion ? '1' : '0');
+    }
+    if (typeof SoundFx !== 'undefined' && typeof SoundFx.setCampfireAmbience === 'function') {
+      SoundFx.setCampfireAmbience(true);
+    }
     this.renderCampfireSelectorUI();
     this.startCampfireLoop();
   },
 
   closeCampfireHall(allowEmptyForWiki = false) {
-    if (!allowEmptyForWiki && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) {
-      showToast('当前尚无角色存档，请在左侧选择「开启 Lv.1 纯净零遗产开荒」或「创建 Lv.88 终局沙盒速测号」踏入庇护所！', 'warn');
-      return false;
+    if (!allowEmptyForWiki && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      const cur = ChronicleRuntime.getActiveSlot?.();
+      if (!ChronicleRuntime.hasActiveCharacter() || (cur && cur.isFallenHardcore)) {
+        showToast('请先选择一位可继续征途的先驱或点燃新篝火创建角色。', 'warn');
+        return false;
+      }
     }
     const modal = document.getElementById('campfireHallModal');
     if (modal) modal.classList.add('hidden');
+    if (typeof SoundFx !== 'undefined' && typeof SoundFx.setCampfireAmbience === 'function') {
+      SoundFx.setCampfireAmbience(false);
+    }
     if (this.campfireRaf) {
       cancelAnimationFrame(this.campfireRaf);
       this.campfireRaf = null;
@@ -856,137 +906,247 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   renderCampfireSelectorUI() {
     const allPluginsV2 = listMasteryPluginsV2();
     if (!allPluginsV2.some(p => p.id === this.campfirePri)) {
-      this.campfirePri = allPluginsV2[0]?.id || 'storm_sorcery';
+      this.campfirePri = allPluginsV2[0]?.id || 'valkyrie_ranger';
     }
-    if (this.campfireSec === this.campfirePri || !allPluginsV2.some(p => p.id === this.campfireSec)) {
+    if (this.campfireSec && (this.campfireSec === this.campfirePri || !allPluginsV2.some(p => p.id === this.campfireSec))) {
       this.campfireSec = allPluginsV2.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
     }
+
+    const slots = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
+      ? (ChronicleRuntime.slots || [])
+      : [];
+    const previewSlot = slots.find((s: any) => s.slotId === this.campfirePreviewSlotId)
+      || (typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null)
+      || slots[0]
+      || null;
+
+    if (this.campfireMode !== 'first_sight' && previewSlot && allPluginsV2.some(p => p.id === previewSlot.primaryMastery)) {
+      this.campfirePri = previewSlot.primaryMastery;
+    }
+
+    // 1. 中央八先驱（含动态扩展插件）可访问具名 DOM 按钮 (role="radio", >=44x44px, F11 & v99 #1 兼容)
     const priBox = document.getElementById('campfirePrimaryCards');
-    const roleTags: Record<string, string> = {
-      storm_sorcery: '远程高频电弧 · 极速跳帧',
-      necrotic_artifice: '白骨贯穿 · 钢铁石魔构装',
-      horadric_arcanist: 'A恒温射线 · B奇点熔炉核爆',
-      zealot_penitent: '0蓝耗双斧 · 铁律压碎战吼',
-      holy_crusader: '75%满格挡 · 螺旋祝锤+盾击',
-      shadow_assassin: '三球武学双爪 · 5座尸爆哨卫',
-      valkyrie_ranger: '100%穿刺神弓 · 闪避+女武神',
-      primal_druid: '橡木+35%血 · 狼熊兽群+飓风'
-    };
-    priBox.innerHTML = allPluginsV2.map(plug => {
-      const k = plug.id;
-      const on = k === this.campfirePri;
-      return `
-        <button type="button" data-camp-pri="${k}" class="text-left p-2 border transition ${on ? 'bg-[#2b2013] border-[#e2b25b] text-[#ffe69c] shadow-[0_0_12px_rgba(226,178,91,0.18)]' : 'bg-[#161310] border-[#3a3025] text-[#f0e5d2] hover:border-[#786146] hover:bg-[#1d1813]'}">
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-xs truncate">${on ? '🔥 ' : ''}${plug.name}</span>
-          </div>
-          <div class="text-[10px] ${on ? 'text-[#d9c5a0]' : 'text-[#b0a28e]'} mt-0.5 truncate">${roleTags[k] || plug.loreSummary || plug.shortName}</div>
-        </button>
-      `;
-    }).join('');
-
-    const secBox = document.getElementById('campfireSecondaryPills');
-    secBox.innerHTML = allPluginsV2.map(plug => {
-      const k = plug.id;
-      const disabled = k === this.campfirePri;
-      const on = k === this.campfireSec;
-      return `
-        <button type="button" data-camp-sec="${k}" ${disabled ? 'disabled' : ''} class="px-2.5 py-1 text-xs border transition ${disabled ? 'opacity-25 cursor-not-allowed bg-[#110f0d] border-[#241e18]' : on ? 'ruin-btn-ember font-bold' : 'ruin-btn'}">
-          辅修: ${plug.name}
-        </button>
-      `;
-    }).join('');
-
-    const priPlugCamp = getMasteryPluginV2(this.campfirePri);
-    const secPlugCamp = getMasteryPluginV2(this.campfireSec);
-    const dualOrderTitle = getDualClassTitle(this.campfirePri, this.campfireSec);
-    const firstPriDoc = Object.values(priPlugCamp.doctrines)[0];
-    const firstSecDoc = Object.values(secPlugCamp.secDoctrines)[0];
-    const campKsV2 = resolveKeystoneForTagsV2(
-      this.campfirePri,
-      this.campfireSec,
-      firstPriDoc.slots.single.archetypeTag,
-      firstSecDoc.infusionTag,
-      6
-    );
-    document.getElementById('campfireKeystonePreview').innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-1">
-        <div class="font-bold text-xs text-[#f3d999]">晋升双职阶位：【${dualOrderTitle}】 <span class="text-[11px] font-normal text-[#d8cab2]">（主修 ${priPlugCamp.name} · 辅修 ${secPlugCamp.name}）</span></div>
-        <span class="text-[10px] mono-num px-1.5 py-0.2 rounded bg-[#231b11] border border-[#6b522c] text-[#e6c67c]">6点基石 ${campKsV2.displayTitle} [${campKsV2.matrixKey}]</span>
-      </div>
-      <div class="text-[11px] text-[#b3a592] mt-0.5">${campKsV2.spec.mechanicSummary}</div>
-      ${(() => {
-        const pg = this.ROUTE_DAMAGE_GUIDE[this.campfirePri] || {};
-        const priPills = Object.entries(priPlugCamp.doctrines).map(([code, dSpec]) => {
-          const rg = pg[code];
-          if (rg) return `<span class="px-1.5 py-0.2 rounded border ${rg.cls}">${code}: ${rg.dmgTag} (${rg.pattern})</span>`;
-          const elLbl = Object.keys(dSpec.slots.single.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join('+');
-          return `<span class="px-1.5 py-0.2 rounded border border-amber-500/70 bg-amber-950/80 text-amber-200">${code}: ${elLbl} (${dSpec.name})</span>`;
-        }).join('');
-        const secPills = Object.entries(secPlugCamp.secDoctrines).map(([code, sSpec]) => {
-          const convCn = this.ELEMENT_NAMES_CN[sSpec.conversionElement] || sSpec.conversionElement;
-          return `<span class="px-1.5 py-0.2 rounded border border-teal-600/70 bg-black/60 text-teal-200">辅${code}: 转${convCn}·${sSpec.infusionTag}</span>`;
-        }).join('');
-        return `<div class="flex flex-wrap items-center gap-1.5 pt-1 mt-1 border-t border-[#2d2419] text-[10px]">
-          <span class="text-[#9e907d]">主/副路线动态拓扑:</span>
-          ${priPills}
-          ${secPills}
-        </div>`;
-      })()}
-    `;
-
-    // 右侧已有存档卡片 + 0 角色首屏引导态控制
-    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-      const slots = ChronicleRuntime.slots || [];
-      const hasHero = slots.length > 0;
-      const btnResume = document.getElementById('btnResumeCurrentHero');
-      if (btnResume) btnResume.classList.toggle('hidden', !hasHero);
-      document.getElementById('campfireSlotCountBadge').textContent = `${slots.length} 位先驱存档`;
-      document.getElementById('campfireRosterCards').innerHTML = !hasHero
-        ? `<div class="p-4 bg-[#161310] border border-dashed border-[#5e4b32] text-xs text-[#b8a993] space-y-2">
-            <div class="font-bold text-[#ead2a2]">🔥 篝火旁尚无已缔约的先驱档案</div>
-            <div class="text-[11px] leading-relaxed text-[#9e907d]">已移除全部预设高等级演示角色。请在左侧选定八大修会主/副专精与软硬核模式，从两条纯净路径择一创建角色：</div>
-            <div class="text-[11px] text-[#d6be8a]">· <strong>Lv.1 纯净零遗产开荒</strong>：独立空箱 (pioneer_s1)、0 金币 0 符文起步；同域多个纯净开荒号彼此共享纯净公共大箱子与备用护身符匣。</div>
-            <div class="text-[11px] text-[#bfb3a0]">· <strong>Lv.88 终局沙盒速测号</strong>：配发本命武器/副手/防具直达地狱，沙盒公共箱预置全套 40 件 N+1 弹性绿装、皇家华戒、核心暗金与符语底材供速测。</div>
-          </div>`
-        : slots.map((s, idx) => {
-        const active = s.slotId === ChronicleRuntime.activeSlotId;
-        const isPure = (s.seasonId || 'standard').startsWith('pioneer');
-        const pools = this.getPointPools(s);
-        const unspent = pools.unspentStat + pools.unspentSkill;
+    if (priBox) {
+      priBox.innerHTML = allPluginsV2.map((plug, idx) => {
+        const k = plug.id;
+        const on = k === this.campfirePri;
+        const v3Prof = (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[k];
+        const tagsText = v3Prof ? v3Prof.gameplayTags.join(' / ') : (plug.loreSummary || plug.shortName);
         return `
-          <div class="p-2.5 bg-[#161310] border ${active ? 'border-[#c89d54]' : 'border-[#2c241c]'} flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-bold text-xs text-[#ead9bc] truncate">#${idx + 1} Lv.${s.level || 85} ${s.heroName}</span>
-                <span class="px-1.5 py-0.2 text-[10px] mono-num border ${s.realm === 'hardcore' ? 'bg-[#261110] border-[#6e2c28] text-[#ea9a94]' : 'bg-[#131d14] border-[#355237] text-[#9fd1a3]'}">${s.realm === 'hardcore' ? (s.isFallenHardcore ? 'HC英灵' : '专家HC') : '软核SC'}</span>
-                <span class="px-1.5 py-0.2 text-[10px] mono-num border ${isPure ? 'bg-[#261d10] border-[#7a5a2b] text-[#e3c678]' : 'bg-[#181512] border-[#362e25] text-[#9b8e7c]'}">${isPure ? '🔥纯净开荒域' : '终局沙盒域'}</span>
-              </div>
-              <div class="text-[11px] text-[#998c7a] mono-num mt-0.5">
-                <span class="text-[#e4c887] font-semibold">【${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}】</span> · ${getMasteryPluginV2(s.primaryMastery).name} / ${getMasteryPluginV2(s.secondaryMastery).shortName}
-                ${unspent > 0 ? ` · <span class="text-[#e3c678]">+${unspent}点待加</span>` : ''}
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
-              ${slots.length > 1 ? `
-                <div class="inline-flex rounded overflow-hidden border border-[#332a20]">
-                  <button type="button" data-camp-move-slot="${s.slotId}" data-move-dir="up" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 text-[10px] bg-[#12100d] hover:bg-[#221c15] text-[#bfa984] disabled:opacity-25" title="上移顺位">▲</button>
-                  <button type="button" data-camp-move-slot="${s.slotId}" data-move-dir="down" ${idx === slots.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 text-[10px] bg-[#12100d] hover:bg-[#221c15] text-[#bfa984] border-l border-[#2a221a] disabled:opacity-25" title="下移顺位">▼</button>
-                  ${idx > 0 ? `<button type="button" data-camp-move-slot="${s.slotId}" data-move-dir="top" class="px-1.5 py-1 text-[10px] bg-[#12100d] hover:bg-[#221c15] text-[#e3c678] border-l border-[#2a221a]" title="置顶此角色">⤒</button>` : ''}
-                </div>
-              ` : ''}
-              <button type="button" data-camp-rename-slot="${s.slotId}" class="ruin-btn px-2 py-1 text-[11px] text-[#e3c678]" title="重命名此先驱角色">✎</button>
-              <button type="button" data-camp-enter-slot="${s.slotId}" class="${active ? 'ruin-btn-ember font-bold' : 'ruin-btn'} px-2.5 py-1 text-xs">
-                ${active ? '▶ 继续' : '进入'}
-              </button>
-              <button type="button" data-camp-del-slot="${s.slotId}" class="px-2 py-1 text-[11px] border ${ChronicleRuntime.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white font-bold' : 'ruin-btn text-[#c98b86]'}" title="归隐移除此角色槽（装备自动退回同域公共箱）">${ChronicleRuntime.armedDeleteSlotId === s.slotId ? '确认删?' : '×'}</button>
-            </div>
-          </div>
+          <button
+            type="button"
+            role="radio"
+            aria-checked="${on ? 'true' : 'false'}"
+            aria-label="${plug.name}（${tagsText}）"
+            data-camp-pri="${k}"
+            class="min-h-[44px] min-w-[44px] px-3 py-1.5 text-left border transition ${
+              on
+                ? 'bg-[#1A232B]/90 border-[#C6A46A] text-[#FFD18A]'
+                : 'bg-[#0C0D10]/80 border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]/60'
+            }"
+          >
+            <div class="text-xs font-bold whitespace-nowrap">${on ? '◆ ' : ''}${plug.name}</div>
+            <div class="hidden sm:block text-[10px] text-[#D8CEB6]/70 truncate max-w-[128px]">${tagsText}</div>
+          </button>
         `;
       }).join('');
+      const activeIdx = Math.max(0, allPluginsV2.findIndex(p => p.id === this.campfirePri));
+      const mobInd = document.getElementById('campfireMobilePioneerIndicator');
+      if (mobInd) mobInd.textContent = `${activeIdx + 1} / ${allPluginsV2.length}`;
+    }
+
+    // 2. 三互斥状态显隐控制：A 归来 / B 名册 / C 初见
+    const returnEl = document.getElementById('campfireReturnHeroOverlay');
+    const rosterEl = document.getElementById('campfireRosterDrawer');
+    const wizardEl = document.getElementById('campfireFirstSightWizardOverlay');
+    if (returnEl) returnEl.classList.toggle('hidden', this.campfireMode !== 'return');
+    if (rosterEl) rosterEl.classList.toggle('hidden', this.campfireMode !== 'roster');
+    if (wizardEl) wizardEl.classList.toggle('hidden', this.campfireMode !== 'first_sight');
+
+    // A · 归来数据投影（真实进度，未解锁省略）
+    if (previewSlot && returnEl) {
+      const dualTitle = getDualClassTitle(previewSlot.primaryMastery, previewSlot.secondaryMastery);
+      const modeZh = previewSlot.realm === 'hardcore' ? '专家模式' : '普通模式';
+      const diffMap: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
+      const diffZh = diffMap[previewSlot.difficulty || 'normal'] || '普通';
+      const actNum = Math.max(1, Number(previewSlot.act || 1));
+      const locName = previewSlot.currentZoneName || '罗格营地';
+      const nmEl = document.getElementById('campfireReturnHeroName');
+      const clsEl = document.getElementById('campfireReturnHeroClassLine');
+      const prgEl = document.getElementById('campfireReturnHeroProgressLine');
+      if (nmEl) nmEl.textContent = previewSlot.heroName || '先驱';
+      if (clsEl) clsEl.textContent = `Lv.${previewSlot.level || 1} · ${dualTitle} · ${modeZh}`;
+      if (prgEl) prgEl.textContent = `${diffZh} · 第${actNum}幕 · ${locName}`;
+    }
+
+    // B · 名册列表投影（单击仅更新预览，点继续征途才切换；陨落灰影只读，F03/F05）
+    const slotCountEl = document.getElementById('campfireSlotCountBadge');
+    if (slotCountEl) slotCountEl.textContent = `${slots.length} 位先驱`;
+    const rosterCardsEl = document.getElementById('campfireRosterCards');
+    if (rosterCardsEl) {
+      rosterCardsEl.innerHTML = slots.length === 0
+        ? `<div class="p-3 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6]/75">当前域尚无先驱档案，请点击下方「创建先驱」。</div>`
+        : slots.map((s: any) => {
+            const isSelected = s.slotId === (this.campfirePreviewSlotId || ChronicleRuntime?.activeSlotId);
+            const isFallen = s.realm === 'hardcore' && Boolean(s.isFallenHardcore);
+            const dualT = getDualClassTitle(s.primaryMastery, s.secondaryMastery);
+            const diffMap: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
+            const diffZh = diffMap[s.difficulty || 'normal'] || '普通';
+            return `
+              <button
+                type="button"
+                data-camp-preview-slot="${s.slotId}"
+                class="w-full min-h-[48px] text-left p-2.5 border transition flex items-center justify-between gap-2 ${
+                  isFallen
+                    ? 'bg-[#0C0D10]/60 border-[#24282A] text-[#D8CEB6]/45'
+                    : isSelected
+                      ? 'bg-[#1A232B]/85 border-[#C6A46A] text-[#D8CEB6]'
+                      : 'bg-[#0C0D10]/85 border-[#24282A] text-[#D8CEB6]/90 hover:border-[#C6A46A]/50'
+                }"
+              >
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-xs truncate">${isSelected ? '◆ ' : isFallen ? '† ' : ''}${s.heroName}</span>
+                    <span class="text-[11px] mono-num text-[#C6A46A]">Lv.${s.level || 1}</span>
+                    <span class="px-1.5 py-0.2 text-[10px] border ${
+                      s.realm === 'hardcore' ? 'border-[#6e2c28] text-[#e0948e]' : 'border-[#24282A] text-[#D8CEB6]/75'
+                    }">${s.realm === 'hardcore' ? (isFallen ? '已陨落·只读' : '专家') : '普通'}</span>
+                  </div>
+                  <div class="text-[11px] text-[#D8CEB6]/65 mono-num truncate mt-0.5">
+                    ${dualT} · ${diffZh} · ${isSelected ? '当前选中预览' : '点击预览'}
+                  </div>
+                </div>
+              </button>
+            `;
+          }).join('');
+      const confirmEnterBtn = document.getElementById('btnCampfireRosterConfirmEnter') as HTMLButtonElement | null;
+      if (confirmEnterBtn) {
+        const selObj = slots.find((x: any) => x.slotId === this.campfirePreviewSlotId) || previewSlot;
+        const blocked = !selObj || (selObj.realm === 'hardcore' && Boolean(selObj.isFallenHardcore));
+        confirmEnterBtn.disabled = blocked;
+        confirmEnterBtn.classList.toggle('opacity-40', blocked);
+      }
+    }
+
+    // C · 初见四步向导投影（F06, F07, F09）
+    const stepLabels: Record<number, string> = {
+      1: '步骤 1 / 4 · 选择先驱',
+      2: '步骤 2 / 4 · 选择副专精',
+      3: '步骤 3 / 4 · 铭刻姓名',
+      4: '步骤 4 / 4 · 点燃篝火',
+    };
+    const stepInd = document.getElementById('campfireWizardStepIndicator');
+    if (stepInd) stepInd.textContent = stepLabels[this.campfireWizardStep] || stepLabels[1];
+    for (const stNum of [1, 2, 3, 4]) {
+      document.getElementById(`campfireWizardStep${stNum}Pane`)?.classList.toggle('hidden', this.campfireWizardStep !== stNum);
+    }
+
+    const priPlugCamp = getMasteryPluginV2(this.campfirePri);
+    const v3PriProf = (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[this.campfirePri];
+    const st1Title = document.getElementById('campfireStep1TitleAndTags');
+    const st1Story = document.getElementById('campfireStep1StoryLines');
+    const st1Btn = document.getElementById('btnCampfireConfirmStep1Primary');
+    const st1Notice = document.getElementById('campfireStep1ClearedSecNotice');
+    if (st1Title) {
+      const tags = v3PriProf ? v3PriProf.gameplayTags.join(' / ') : priPlugCamp.shortName;
+      st1Title.textContent = `${priPlugCamp.name} · ${tags}`;
+    }
+    if (st1Story) {
+      st1Story.textContent = v3PriProf
+        ? `${v3PriProf.twoLineStory[0]}
+${v3PriProf.twoLineStory[1]}`
+        : (priPlugCamp.loreSummary || '');
+    }
+    if (st1Btn) st1Btn.textContent = `选择${priPlugCamp.name}`;
+    if (st1Notice) {
+      st1Notice.textContent = this.campfireLastClearedSecMsg || '';
+      st1Notice.classList.toggle('hidden', !this.campfireLastClearedSecMsg);
+    }
+
+    // 步骤 2：其余七种副专精与 V3 PAIRS.md 56 有序双职预览
+    const effSecId = (this.campfireSec && this.campfireSec !== this.campfirePri)
+      ? this.campfireSec
+      : (allPluginsV2.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist');
+    const secBox = document.getElementById('campfireSecondaryPills');
+    if (secBox) {
+      secBox.innerHTML = allPluginsV2
+        .filter(plug => plug.id !== this.campfirePri)
+        .map(plug => {
+          const on = plug.id === effSecId;
+          return `
+            <button
+              type="button"
+              data-camp-sec="${plug.id}"
+              class="min-h-[40px] px-3 py-1.5 text-xs border transition ${
+                on ? 'ruin-btn-ember font-bold' : 'bg-[#080B10] border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]'
+              }"
+            >
+              ${on ? '◆ ' : ''}${plug.name}
+            </button>
+          `;
+        }).join('');
+    }
+
+    const ksBox = document.getElementById('campfireKeystonePreview');
+    if (ksBox) {
+      const v3Pair = (
+        (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[this.campfirePri] &&
+        (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[effSecId]
+      )
+        ? buildCampfireOrderedPairPreviewV3(this.campfirePri as any, effSecId as any)
+        : null;
+      if (v3Pair && !('ok' in v3Pair && v3Pair.ok === false)) {
+        const p = v3Pair as any;
+        ksBox.innerHTML = `
+          <div class="font-bold text-xs text-[#FFD18A]">双职阶位：${p.dualClassTitle}（主修 ${p.primaryName} · 副修 ${p.secondaryName}）</div>
+          <div class="text-xs text-[#D8CEB6]/85">${p.coreMechanicOneLiner}</div>
+          <details class="pt-1 text-[11px] text-[#D8CEB6]/70">
+            <summary class="cursor-pointer text-[#C6A46A]">展开点池、门槛与副系转译说明（预览不等于已加点）</summary>
+            <div class="pt-1 space-y-0.5">
+              <div>· 主池上限 ${p.pointPoolsAndThresholdsDetail.primaryMaxHardPoints} 硬点 / 副池上限 ${p.pointPoolsAndThresholdsDetail.secondaryMaxHardPoints} 硬点</div>
+              <div>· ${p.pointPoolsAndThresholdsDetail.keystoneUnlockRequirement}</div>
+              <div>· ${p.pointPoolsAndThresholdsDetail.transmutationBranchA}</div>
+              <div>· ${p.pointPoolsAndThresholdsDetail.transmutationBranchB}</div>
+            </div>
+          </details>
+        `;
+      } else {
+        const secPlugCamp = getMasteryPluginV2(effSecId);
+        ksBox.innerHTML = `<div class="font-bold text-xs text-[#FFD18A]">双职阶位：${getDualClassTitle(this.campfirePri, effSecId)}（主修 ${priPlugCamp.name} · 副修 ${secPlugCamp.name}）</div>`;
+      }
+    }
+
+    // 步骤 3 & 4：姓名校验、模式确认与契约汇总
+    const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
+    const realmVal = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
+    const isHc = realmVal === 'hardcore';
+    const expRow = document.getElementById('campfireExpertPermadeathConfirmRow');
+    if (expRow) expRow.classList.toggle('hidden', !isHc);
+    const scopeHint = document.getElementById('campfireRealmEconomyScopeHint');
+    if (scopeHint) {
+      scopeHint.textContent = isHc
+        ? '专家域：经济与普通域完全隔离；阵亡后角色与随身装备永久冻结封存，仅专家域公共仓保留。'
+        : '普通域：共享公共仓库、金币、12类材料、符文、圣杯与配方；角色等级与任务独立。';
+    }
+    const nmVal = validateCampfireHeroNameV3(inpNm?.value || '');
+    const nmMsgEl = document.getElementById('campfireHeroNameValidationMsg');
+    if (nmMsgEl) {
+      nmMsgEl.textContent = nmVal.reasonMessageZh;
+      nmMsgEl.className = `text-[11px] mt-1 ${nmVal.valid ? 'text-[#D8CEB6]/70' : 'text-[#e0948e]'}`;
+    }
+
+    const st4Card = document.getElementById('campfireStep4SummaryCard');
+    if (st4Card) {
+      const secPlug = getMasteryPluginV2(effSecId);
+      const dualT = getDualClassTitle(this.campfirePri, effSecId);
+      st4Card.innerHTML = `
+        <div class="font-bold text-sm text-[#FFD18A]">${nmVal.normalizedName || '未命名'} · ${dualT}</div>
+        <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name} · 副专精：${secPlug.name}</div>
+        <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家域）' : '普通模式（Q130 普通域共享仓库与图鉴）'}</div>
+        <div class="text-[11px] text-[#D8CEB6]/65">开局状态：Lv.1 罗格营地 D0 · 零预设沙盒暗金/符文 · 初始 1 次免费洗点</div>
+      `;
     }
   },
-
   startCampfireLoop() {
     if (this.campfireRaf) cancelAnimationFrame(this.campfireRaf);
     const tickDraw = () => {
@@ -996,8 +1156,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const cvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
       if (!cvs) return;
       const cDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
-      const cW = cvs.clientWidth || 920;
-      const cH = cvs.clientHeight || 196;
+      const cW = cvs.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 920;
+      const cH = cvs.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 720) || 480;
       if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cW * cDpr) || cvs.height !== Math.round(cH * cDpr))) {
         cvs.width = Math.round(cW * cDpr);
         cvs.height = Math.round(cH * cDpr);
@@ -1006,7 +1166,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       if (!ctx) return;
       ctx.setTransform(cDpr, 0, 0, cDpr, 0, 0);
       if (typeof StageBridge !== 'undefined') StageBridge.dpr = cDpr;
-      this.campfireFrame += 1;
+      if (!this.campfireReducedMotion) this.campfireFrame += 1;
       this.drawCampfireScene(ctx, cW, cH);
     };
     tickDraw();
@@ -1020,7 +1180,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       if (typeof StageBridge !== 'undefined' && StageBridge.drawStageBackdropImage(ctx, w, h, 0, 'fc_8bit', 1)) {
         // 8-Bit Act 1 pixel backdrop
       } else {
-        ctx.fillStyle = '#0b0908';
+        ctx.fillStyle = '#080B10';
         ctx.fillRect(0, 0, w, h);
       }
       const fireX = Math.round(w * 0.50);
@@ -2872,15 +3032,183 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   },
 
   bindEvents() {
-    // 顶栏选人厅入口与选人厅内部交互
-    document.getElementById('btnOpenCampfireHall').addEventListener('click', () => { closeTopHeaderDrawers(); this.openCampfireHall(); });
-    document.getElementById('btnResumeCurrentHero').addEventListener('click', () => this.closeCampfireHall());
-    document.getElementById('btnCampfireOpenWiki').addEventListener('click', () => {
+    // 17 · 篝火首页与先驱选择交互绑定（全部采用空安全委托，支持键盘、触控、四步建角与分层返回）
+    document.getElementById('btnOpenCampfireHall')?.addEventListener('click', () => {
+      closeTopHeaderDrawers();
+      this.openCampfireHall();
+    });
+    document.getElementById('btnResumeCurrentHero')?.addEventListener('click', () => {
+      if (typeof SoundFx !== 'undefined' && SoundFx.campfireConfirmStep) SoundFx.campfireConfirmStep('footstep_leather');
+      this.closeCampfireHall();
+    });
+    document.getElementById('btnCampfireOpenWiki')?.addEventListener('click', () => {
+      this._campfireSuspendedForWiki = {
+        mode: this.campfireMode,
+        step: this.campfireWizardStep,
+        pri: this.campfirePri,
+        sec: this.campfireSec,
+        previewSlotId: this.campfirePreviewSlotId,
+      };
       this.closeCampfireHall(true);
       switchMainTab('codex');
     });
+    document.getElementById('btnCampfireOpenRoster')?.addEventListener('click', () => {
+      this.campfireMode = 'roster';
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireStartCreateWizard')?.addEventListener('click', () => {
+      this.campfireMode = 'first_sight';
+      this.campfireWizardStep = 1;
+      this.campfireSec = null;
+      this.campfireLastClearedSecMsg = '';
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireRosterCancel')?.addEventListener('click', () => {
+      const cur = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+      if (cur && !cur.isFallenHardcore) {
+        this.campfirePreviewSlotId = cur.slotId;
+        this.campfireMode = 'return';
+        this.renderCampfireSelectorUI();
+      }
+    });
+    document.getElementById('btnCampfireRosterCreateNew')?.addEventListener('click', () => {
+      this.campfireMode = 'first_sight';
+      this.campfireWizardStep = 1;
+      this.campfireSec = null;
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireRosterConfirmEnter')?.addEventListener('click', () => {
+      if (typeof ChronicleRuntime === 'undefined' || !this.campfirePreviewSlotId) return;
+      const target = (ChronicleRuntime.slots || []).find((s: any) => s.slotId === this.campfirePreviewSlotId);
+      if (!target || (target.realm === 'hardcore' && target.isFallenHardcore)) {
+        showToast('已陨落的专家先驱为只读纪念档案，不可继续征途。', 'warn');
+        return;
+      }
+      if (typeof SoundFx !== 'undefined' && SoundFx.campfireConfirmStep) SoundFx.campfireConfirmStep('armor_clink');
+      ChronicleRuntime.loadSlotIntoLiveGame(target.slotId, false);
+      this.closeCampfireHall();
+      switchMainTab('battle');
+    });
 
-    // 点击篝火画布上的 6 大先驱剪影立牌直接切换主专精预览
+    // 初见四步向导按钮
+    document.getElementById('btnCampfireCancelWizard')?.addEventListener('click', () => {
+      const slots = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.slots) || [];
+      const cur = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+      if (cur && !cur.isFallenHardcore) {
+        this.campfireMode = 'return';
+      } else if (slots.length > 0) {
+        this.campfireMode = 'roster';
+      }
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireConfirmStep1Primary')?.addEventListener('click', () => {
+      if (!this.campfireSec || this.campfireSec === this.campfirePri) {
+        const allP = listMasteryPluginsV2();
+        this.campfireSec = allP.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
+      }
+      this.campfireWizardStep = 2;
+      if (typeof SoundFx !== 'undefined' && SoundFx.campfireConfirmStep) SoundFx.campfireConfirmStep('footstep_leather');
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireBackToStep1')?.addEventListener('click', () => {
+      this.campfireWizardStep = 1;
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireConfirmStep2Secondary')?.addEventListener('click', () => {
+      if (!this.campfireSec || this.campfireSec === this.campfirePri) {
+        const allP = listMasteryPluginsV2();
+        this.campfireSec = allP.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
+      }
+      this.campfireWizardStep = 3;
+      this.renderCampfireSelectorUI();
+      document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.focus();
+    });
+    document.getElementById('btnCampfireBackToStep2')?.addEventListener('click', () => {
+      this.campfireWizardStep = 2;
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireConfirmStep3Name')?.addEventListener('click', () => {
+      const inp = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
+      const v = validateCampfireHeroNameV3(inp?.value || '');
+      if (!v.valid) {
+        showToast(v.reasonMessageZh, 'warn');
+        this.renderCampfireSelectorUI();
+        return;
+      }
+      const isHc = (document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore') === 'hardcore';
+      const hcChk = document.querySelector<HTMLInputElement>('#chkCampfireExpertPermadeath');
+      if (isHc && !hcChk?.checked) {
+        showToast('专家模式存在永久死亡，请先勾选独立永久死亡确认项。', 'warn');
+        return;
+      }
+      this.campfireWizardStep = 4;
+      this.renderCampfireSelectorUI();
+    });
+    document.getElementById('btnCampfireBackToStep3')?.addEventListener('click', () => {
+      this.campfireWizardStep = 3;
+      this.renderCampfireSelectorUI();
+    });
+    document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.addEventListener('input', () => {
+      this.renderCampfireSelectorUI();
+    });
+    document.querySelectorAll<HTMLInputElement>('input[name="campfireRealm"]').forEach(rad => {
+      rad.addEventListener('change', () => {
+        // F07: 改模式重验资格、撤销旧确认
+        const hcChk = document.querySelector<HTMLInputElement>('#chkCampfireExpertPermadeath');
+        if (hcChk) hcChk.checked = false;
+        this.renderCampfireSelectorUI();
+      });
+    });
+
+    // 顶栏静音、减少动效与只读存档管理
+    document.getElementById('btnCampfireToggleMute')?.addEventListener('click', e => {
+      SoundFx.enabled = !SoundFx.enabled;
+      SoundFx.setCampfireAmbience(SoundFx.enabled);
+      (e.currentTarget as HTMLElement).textContent = SoundFx.enabled ? '音效: 开' : '静音';
+    });
+    document.getElementById('btnCampfireReducedMotionToggle')?.addEventListener('click', e => {
+      this.campfireReducedMotion = !this.campfireReducedMotion;
+      document.getElementById('campfireHallModal')?.setAttribute('data-reduced-motion', this.campfireReducedMotion ? '1' : '0');
+      (e.currentTarget as HTMLElement).textContent = this.campfireReducedMotion ? '减少动效: 开' : '设置';
+    });
+    document.getElementById('btnCampfireOpenArchiveManage')?.addEventListener('click', () => {
+      document.getElementById('campfireArchiveManageModal')?.classList.remove('hidden');
+    });
+    document.getElementById('btnCloseCampfireArchiveManage')?.addEventListener('click', () => {
+      document.getElementById('campfireArchiveManageModal')?.classList.add('hidden');
+      document.getElementById('btnCampfireOpenArchiveManage')?.focus();
+    });
+
+    const stepPioneer = (delta: number) => {
+      const allP = listMasteryPluginsV2();
+      if (!allP.length) return;
+      const curIdx = Math.max(0, allP.findIndex(p => p.id === this.campfirePri));
+      const nextIdx = (curIdx + delta + allP.length) % allP.length;
+      this._selectCampfirePrimaryPreview(allP[nextIdx].id);
+    };
+    document.getElementById('btnCampfirePrevPioneer')?.addEventListener('click', () => stepPioneer(-1));
+    document.getElementById('btnCampfireNextPioneer')?.addEventListener('click', () => stepPioneer(1));
+
+    this._selectCampfirePrimaryPreview = (nextPriId: string) => {
+      if (!nextPriId) return;
+      this.campfirePri = nextPriId;
+      if (this.campfireSec && this.campfireSec === this.campfirePri) {
+        this.campfireSec = null;
+        this.campfireLastClearedSecMsg = '已切换主专精，原同名副专精已清除，请在下一步重新选择。';
+      } else {
+        this.campfireLastClearedSecMsg = '';
+      }
+      const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
+      if (inpNm) {
+        const starterNames = new Set(['荒野拓荒者·艾丹', '先驱·艾丹', '弗拉维', ...Object.values(MASTERY_DEFS).map((d: any) => d.defaultHero)]);
+        if (!inpNm.value.trim() || starterNames.has(inpNm.value.trim())) {
+          inpNm.value = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
+        }
+      }
+      this.renderCampfireSelectorUI();
+    };
+
+    // 点击篝火画布上的先驱剪影（坐标与 DOM 热区同源）
     const campCvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
     if (campCvs) campCvs.addEventListener('click', e => {
       const rect = campCvs.getBoundingClientRect();
@@ -2888,38 +3216,40 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const logH = this.campfireLogicalH || rect.height || 1;
       const mx = (e.clientX - rect.left) * (logW / Math.max(1, rect.width));
       const my = (e.clientY - rect.top) * (logH / Math.max(1, rect.height));
-      const candidates = this.campfireHitBoxes.filter(b => mx >= b.x0 && mx <= b.x1 && my >= b.y0 && my <= b.y1);
-      candidates.sort((a, b) => Math.hypot(mx - (a.cx ?? (a.x0 + a.x1) / 2), my - (a.cy ?? (a.y0 + a.y1) / 2)) - Math.hypot(mx - (b.cx ?? (b.x0 + b.x1) / 2), my - (b.cy ?? (b.y0 + b.y1) / 2)));
+      const candidates = this.campfireHitBoxes.filter((b: any) => mx >= b.x0 && mx <= b.x1 && my >= b.y0 && my <= b.y1);
+      candidates.sort((a: any, b: any) => Math.hypot(mx - (a.cx ?? (a.x0 + a.x1) / 2), my - (a.cy ?? (a.y0 + a.y1) / 2)) - Math.hypot(mx - (b.cx ?? (b.x0 + b.x1) / 2), my - (b.cy ?? (b.y0 + b.y1) / 2)));
       const hit = candidates[0];
       if (hit) {
-        this.campfirePri = hit.mKey;
-        if (this.campfireSec === this.campfirePri) {
-          this.campfireSec = Object.keys(MASTERY_DEFS).find(k => k !== this.campfirePri) || 'horadric_arcanist';
+        if (this.campfireMode !== 'first_sight') {
+          this.campfireMode = 'first_sight';
+          this.campfireWizardStep = 1;
         }
-        const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
-        if (inpNm) {
-          const starterNames = new Set(['荒野拓荒者·艾丹', '先驱·艾丹', ...Object.values(MASTERY_DEFS).map(d => d.defaultHero)]);
-          if (!inpNm.value.trim() || starterNames.has(inpNm.value.trim())) {
-            inpNm.value = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
-          }
-        }
-        SoundFx.socketClink();
-        this.renderCampfireSelectorUI();
+        this._selectCampfirePrimaryPreview(hit.mKey);
       }
     });
 
-    document.getElementById('campfireHallModal').addEventListener('click', e => {
+    // 篝火大厅委托点击与方向键导航 (F11)
+    const campModalEl = document.getElementById('campfireHallModal');
+    campModalEl?.addEventListener('keydown', e => {
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return; // 姓名键入不抢快捷键 (F11)
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepPioneer(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepPioneer(1);
+      }
+    });
+
+    campModalEl?.addEventListener('click', e => {
       const priBtn = (e.target as HTMLElement).closest('[data-camp-pri]');
       if (priBtn) {
-        this.campfirePri = priBtn.getAttribute('data-camp-pri');
-        const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
-        if (inpNm) {
-          const starterNames = new Set(['荒野拓荒者·艾丹', '先驱·艾丹', ...Object.values(MASTERY_DEFS).map(d => d.defaultHero)]);
-          if (!inpNm.value.trim() || starterNames.has(inpNm.value.trim())) {
-            inpNm.value = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
-          }
+        if (this.campfireMode !== 'first_sight') {
+          this.campfireMode = 'first_sight';
+          this.campfireWizardStep = 1;
         }
-        this.renderCampfireSelectorUI();
+        this._selectCampfirePrimaryPreview(priBtn.getAttribute('data-camp-pri') || '');
         return;
       }
       const secBtn = (e.target as HTMLElement).closest('[data-camp-sec]');
@@ -2928,20 +3258,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         this.renderCampfireSelectorUI();
         return;
       }
-      const delSlotBtn = (e.target as HTMLElement).closest('[data-camp-del-slot]');
-      if (delSlotBtn && typeof ChronicleRuntime !== 'undefined') {
-        const sid = delSlotBtn.getAttribute('data-camp-del-slot');
-        ChronicleRuntime.handleSafeDeleteSlotClick(sid, () => this.renderCampfireSelectorUI());
-        return;
-      }
-      const campRenBtn = (e.target as HTMLElement).closest('[data-camp-rename-slot]');
-      if (campRenBtn && typeof ChronicleRuntime !== 'undefined') {
-        ChronicleRuntime.openRenameSlotModal(campRenBtn.getAttribute('data-camp-rename-slot'));
-        return;
-      }
-      const campMoveBtn = (e.target as HTMLElement).closest('[data-camp-move-slot]');
-      if (campMoveBtn && typeof ChronicleRuntime !== 'undefined') {
-        ChronicleRuntime.moveCharacterSlot(campMoveBtn.getAttribute('data-camp-move-slot'), campMoveBtn.getAttribute('data-move-dir'));
+      const prevSlotBtn = (e.target as HTMLElement).closest('[data-camp-preview-slot]');
+      if (prevSlotBtn) {
+        // 单击仅更新预览，不切换实际角色槽 (F03)
+        this.campfirePreviewSlotId = prevSlotBtn.getAttribute('data-camp-preview-slot');
+        this.renderCampfireSelectorUI();
         return;
       }
       const enterBtn = (e.target as HTMLElement).closest('[data-camp-enter-slot]');
@@ -2954,22 +3275,33 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
     });
 
-    document.getElementById('btnStartPureZeroLegacyLv1').addEventListener('click', () => {
-      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.value || '荒野拓荒者';
-      const realm = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
-      if (ChronicleRuntime.createNewCharacterSlot(name, realm, this.campfirePri, this.campfireSec, 'pure_zero_legacy_lv1')) {
-        this.closeCampfireHall();
-        switchMainTab('battle');
-        pushLog(`🔥【纯净零遗产开荒开启】Lv.1 ${name} 踏入罗格先祖营地！公共大箱子与通货已物理隔离归零，请先点击【角色加点】分配初始 5 属性点与 1 技能点！`, 'q-unique font-bold');
+    // 步骤 4 唯一正式创建提交点【点燃篝火】（单在途锁防重 F09，正式开局零沙盒资产 F07）
+    document.getElementById('btnStartPureZeroLegacyLv1')?.addEventListener('click', () => {
+      if (this.campfireInFlightCreate) return;
+      const rawName = document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.value || '';
+      const nmVal = validateCampfireHeroNameV3(rawName);
+      if (!nmVal.valid) {
+        showToast(nmVal.reasonMessageZh, 'warn');
+        return;
       }
-    });
-
-    document.getElementById('btnStartEndgameSandbox88').addEventListener('click', () => {
-      const name = document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.value || '终局先驱';
       const realm = document.querySelector<HTMLInputElement>('input[name="campfireRealm"]:checked')?.value || 'softcore';
-      if (ChronicleRuntime.createNewCharacterSlot(name, realm, this.campfirePri, this.campfireSec, 'lv88_endgame')) {
-        this.closeCampfireHall();
-        switchMainTab('battle');
+      if (realm === 'hardcore' && !document.querySelector<HTMLInputElement>('#chkCampfireExpertPermadeath')?.checked) {
+        showToast('请先确认专家模式永久死亡规则。', 'warn');
+        return;
+      }
+      const secId = (this.campfireSec && this.campfireSec !== this.campfirePri)
+        ? this.campfireSec
+        : (listMasteryPluginsV2().find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist');
+      this.campfireInFlightCreate = true;
+      try {
+        if (ChronicleRuntime.createNewCharacterSlot(nmVal.normalizedName, realm, this.campfirePri, secId, 'pure_zero_legacy_lv1')) {
+          if (typeof SoundFx !== 'undefined' && SoundFx.forgeAwakenChord) SoundFx.forgeAwakenChord();
+          this.closeCampfireHall();
+          switchMainTab('battle');
+          pushLog(`新先驱「${nmVal.normalizedName}」点燃篝火踏入罗格营地（Lv.1 正式域开局）。`, 'q-unique font-bold');
+        }
+      } finally {
+        this.campfireInFlightCreate = false;
       }
     });
 
@@ -2980,38 +3312,139 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
     });
 
-    // 角色加点面板事件委托
-    const btnComboAll = document.getElementById('btnSmartAllocComboAll');
-    if (btnComboAll) btnComboAll.addEventListener('click', () => this.smartAllocateCurrentCombo({ applyStats: true, applySkills: true }));
-    document.getElementById('btnSmartAlloc156Vit').addEventListener('click', () => { this.smartAllocateArchetype('str156'); this.evaluateAndCelebrateBreakpoints(false); });
-    const btnDex136 = document.getElementById('btnSmartAlloc136DexVit');
-    if (btnDex136) btnDex136.addEventListener('click', () => { this.smartAllocateArchetype('dex136'); this.evaluateAndCelebrateBreakpoints(false); });
-    const btnEne120 = document.getElementById('btnSmartAlloc120EneVit');
-    if (btnEne120) btnEne120.addEventListener('click', () => { this.smartAllocateArchetype('ene120'); this.evaluateAndCelebrateBreakpoints(false); });
-    document.getElementById('btnAkaraRespec').addEventListener('click', () => this.executeAkaraRespec());
-    document.getElementById('btnDeleteActiveHero').addEventListener('click', () => {
+    // ==================== 13 · 角色栏统一四页、更多菜单、配点/洗点预览确认与主副同位切换 ====================
+    const switchCharFourSubTab = (subKey: string) => {
+      const norm = subKey === 'stats' ? 'overview' : subKey === 'gambit' ? 'tactics' : subKey;
+      this._activeCharFourTab = norm;
+      document.querySelectorAll('#view-character [data-char-pane]').forEach(p => {
+        const match = p.getAttribute('data-char-pane') === norm;
+        p.classList.toggle('hidden', !match);
+      });
+      document.querySelectorAll('#mobCharSubTabBar [data-char-subtab]').forEach(b => {
+        const on = b.getAttribute('data-char-subtab') === norm;
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        b.className = on
+          ? 'min-h-[42px] ruin-btn-ember px-2 py-2 text-xs font-semibold'
+          : 'min-h-[42px] ruin-btn px-2 py-2 text-xs font-semibold';
+      });
+      if (norm === 'tactics') renderGambitAndAtlasView();
+    };
+
+    const openCharAllocPreview = (planKind: 'combo' | 'str156' | 'dex136' | 'ene120' | 'respec', summaryZh: string) => {
+      document.getElementById('charSmartAllocDropdown')?.classList.add('hidden');
+      const box = document.getElementById('charAllocPreviewConfirmBanner');
+      if (!box) return;
+      this._pendingCharUiPlanKind = planKind;
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="font-semibold text-[#E9D8B7]">待确认方案预览：${summaryZh}</div>
+        <div class="text-[11px] text-[#9C907E]">确认前不会修改角色属性、技能或消耗资源；点击取消将原样返回。</div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" data-char-plan-cancel="1" class="min-h-[36px] px-3 py-1 bg-[#151310] border border-[#332C23] text-[#C8BBA5]">取消</button>
+          <button type="button" data-char-plan-confirm="1" class="min-h-[36px] px-3.5 py-1 ruin-btn-ember font-bold text-xs">确认执行</button>
+        </div>
+      `;
+    };
+
+    document.getElementById('btnCharToggleMoreMenu')?.addEventListener('click', e => {
+      const dd = document.getElementById('charHeaderMoreDropdown');
+      if (!dd) return;
+      const open = dd.classList.contains('hidden');
+      dd.classList.toggle('hidden', !open);
+      (e.currentTarget as HTMLElement).setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.getElementById('btnToggleSmartAllocMenu')?.addEventListener('click', () => {
+      document.getElementById('charSmartAllocDropdown')?.classList.toggle('hidden');
+    });
+    document.getElementById('btnCharJumpCodexConversionGap')?.addEventListener('click', () => {
+      this.codexTab = 'runewords';
+      this.codexQuery = '转';
+      switchMainTab('codex');
+      this.renderCodexView(true);
+    });
+
+    document.getElementById('btnSmartAllocComboAll')?.addEventListener('click', () =>
+      openCharAllocPreview('combo', '双职推荐配点（按当前主副路线分配剩余属性点与技能点）')
+    );
+    document.getElementById('btnSmartAlloc156Vit')?.addEventListener('click', () =>
+      openCharAllocPreview('str156', '重装流配点（力量补至 156，其余剩余属性点投入体力；不消耗技能点）')
+    );
+    document.getElementById('btnSmartAlloc136DexVit')?.addEventListener('click', () =>
+      openCharAllocPreview('dex136', '敏捷流配点（敏捷补至 136，其余剩余属性点投入体力；不消耗技能点）')
+    );
+    document.getElementById('btnSmartAlloc120EneVit')?.addEventListener('click', () =>
+      openCharAllocPreview('ene120', '秘法流配点（精力补至 120，其余剩余属性点投入体力；不消耗技能点）')
+    );
+    document.getElementById('btnAkaraRespec')?.addEventListener('click', () =>
+      openCharAllocPreview('respec', '阿卡拉洗点（退回全部已投入属性与主副技能点，并解除双路线锁；优先消耗免费次数）')
+    );
+
+    document.getElementById('btnDeleteActiveHero')?.addEventListener('click', () => {
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
         const cur = ChronicleRuntime.getActiveSlot();
         if (cur) ChronicleRuntime.handleSafeDeleteSlotClick(cur.slotId, () => this.renderCharacterSheetView());
       }
     });
-    document.getElementById('view-character').addEventListener('click', e => {
-      const docBtn = (e.target as HTMLElement).closest('[data-switch-doctrine]');
+
+    document.getElementById('view-character')?.addEventListener('click', e => {
+      const target = e.target as HTMLElement;
+      const navTabBtn = target.closest('[data-char-subtab]');
+      if (navTabBtn) {
+        switchCharFourSubTab(navTabBtn.getAttribute('data-char-subtab') || 'overview');
+        return;
+      }
+      const navJumpBtn = target.closest('[data-char-nav-jump]');
+      if (navJumpBtn) {
+        switchCharFourSubTab(navJumpBtn.getAttribute('data-char-nav-jump') || 'overview');
+        return;
+      }
+      const treeTog = target.closest('[data-char-tree-toggle]');
+      if (treeTog) {
+        const which = treeTog.getAttribute('data-char-tree-toggle') || 'primary';
+        document.getElementById('charPrimaryTreeContainer')?.classList.toggle('hidden', which !== 'primary');
+        document.getElementById('charSecondaryTreeContainer')?.classList.toggle('hidden', which !== 'secondary');
+        document.querySelectorAll('#charMasteryTreeSwitchBar [data-char-tree-toggle]').forEach(b => {
+          const on = b.getAttribute('data-char-tree-toggle') === which;
+          b.className = on
+            ? 'min-h-[40px] px-3.5 py-1.5 ruin-btn-ember text-xs font-semibold'
+            : 'min-h-[40px] px-3.5 py-1.5 ruin-btn text-xs font-semibold';
+        });
+        return;
+      }
+      if (target.closest('[data-char-plan-cancel]')) {
+        this._pendingCharUiPlanKind = null;
+        document.getElementById('charAllocPreviewConfirmBanner')?.classList.add('hidden');
+        return;
+      }
+      if (target.closest('[data-char-plan-confirm]')) {
+        const kind = this._pendingCharUiPlanKind;
+        this._pendingCharUiPlanKind = null;
+        document.getElementById('charAllocPreviewConfirmBanner')?.classList.add('hidden');
+        if (kind === 'combo') this.smartAllocateCurrentCombo({ applyStats: true, applySkills: true });
+        else if (kind === 'str156' || kind === 'dex136' || kind === 'ene120') {
+          this.smartAllocateArchetype(kind);
+          this.evaluateAndCelebrateBreakpoints(false);
+        } else if (kind === 'respec') {
+          this.executeAkaraRespec();
+        }
+        return;
+      }
+      const docBtn = target.closest('[data-switch-doctrine]');
       if (docBtn) {
         this.switchDoctrine(docBtn.getAttribute('data-switch-doctrine'));
         return;
       }
-      const secDocBtn = (e.target as HTMLElement).closest('[data-switch-sec-doctrine]');
+      const secDocBtn = target.closest('[data-switch-sec-doctrine]');
       if (secDocBtn) {
         this.switchSecDoctrine(secDocBtn.getAttribute('data-switch-sec-doctrine'));
         return;
       }
-      const attrBtn = (e.target as HTMLElement).closest('[data-alloc-attr]');
+      const attrBtn = target.closest('[data-alloc-attr]');
       if (attrBtn) {
         this.allocateAttr(attrBtn.getAttribute('data-alloc-attr'), Number(attrBtn.getAttribute('data-alloc-amt')) || 1);
         return;
       }
-      const v2SkBtn = (e.target as HTMLElement).closest('[data-alloc-v2-skill]');
+      const v2SkBtn = target.closest('[data-alloc-v2-skill]');
       if (v2SkBtn) {
         this.allocateSkillV2ById(
           v2SkBtn.getAttribute('data-alloc-v2-skill') || '',
@@ -3020,7 +3453,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         );
         return;
       }
-      const skBtn = (e.target as HTMLElement).closest('[data-alloc-skill]');
+      const skBtn = target.closest('[data-alloc-skill]');
       if (skBtn) {
         this.allocateSkill(
           skBtn.getAttribute('data-alloc-skill'),
@@ -3029,7 +3462,6 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         );
       }
     });
-
     // 内嵌赫拉迪姆攻略圣典事件委托
     document.querySelector<HTMLInputElement>('#inpInGameCodexSearch')?.addEventListener('input', e => {
       this.codexQuery = (e.target as HTMLInputElement).value || '';

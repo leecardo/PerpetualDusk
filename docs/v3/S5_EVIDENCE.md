@@ -81,3 +81,12 @@
 
 - **全仓清零结果**：S4 归档排期的 `24` 个文件（外加 `BattleExpeditionView.tsx` 提示文案与 `test_headless_core_sim.mjs` 历史断言）已完成 **100% 清零**。
 - **门禁回归固化**：`scripts/test_v3_s5_progression_economy.mjs` 第一步 `S5-ARCH-ZERO-FUSION` 对全仓 `src/**` 与 `scripts/**`（仅排除 S1 历史快照样本 `src/core-sim/v3/fixtures/legacyV2BaselineFreeze.json`）执行不区分大小写正则静态阻断，且四路生产构建包（Vite 多文件 / Vite 单文件 / Esbuild 多文件 / Esbuild 单文件）均已通过零遗留扫描。
+
+
+---
+
+## S5 后续补齐：17 号《庇护所营地与先驱篝火》P0 基础重构证据
+
+- **对应规格**：`docs/17_CAMPFIRE_REFACTOR.md` §13 P0（场景骨架、单屏三态状态机、移除删档与教学墙、八大先驱共源数据、主副双职预览）与 `docs/v3/README.md` S5 补充范围。
+- **核心落点**：`src/core-sim/v3/campfireAndRoster.ts`、`src/ui-shell/components/CampfireLobbyModal.tsx`、`src/ui-shell/styles/gothicTheme.css`。
+- **验证证据**：由 `npm run test:v3-s6`（并已挂入 `npm run test:headless`）中 `S5-P0-AND-S6-CAMPFIRE-17-F01-TO-F12` 全量覆盖通过（`F01–F07` 基础态、八修 `56` 有序双职预览、1 级预选双职契印并在 10 级激活副池、零预写副作用、零删档入口、零正式域平行满级沙盒按钮）。

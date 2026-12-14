@@ -1,5 +1,8 @@
 /**
  * Procedural Gothic Web Audio API Synthesizer (`src/render-stage/audio/soundFx.ts`)
+ * Upgraded for V3 Page 17 Campfire Hearth Soundscape (`docs/17_CAMPFIRE_REFACTOR.md` §3, `17:F12`):
+ *  - Near-field low burning wood & sparse crackle, mid-field gentle wind, confirmed-only footstep/armor clink
+ *  - Strictly gated on user gesture + `enabled` + `masterVol > 0`; pauses on hide/background without overlap or catch-up
  */
 export const RealSoundFx: any = {
   enabled: false,
@@ -10,14 +13,23 @@ export const RealSoundFx: any = {
   noiseBuffer: null,
   droneNodes: null,
   droneEnabled: false,
+  campfireNodes: null,
+  campfireActive: false,
+  campfireCrackleTimer: null,
+  userGestureUnlocked: false,
   lastCueMs: {},
   detuneIdx: 0,
 
   init() {
+    if (typeof window === 'undefined') return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return;
+      }
       this.compressor = this.ctx.createDynamicsCompressor();
       this.compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
       this.compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
@@ -26,37 +38,51 @@ export const RealSoundFx: any = {
       this.masterBus.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
 
-      // 预生成 0.4 秒白噪声缓冲供八方旅人破免玻璃碎裂与空间撕裂滤波使用
       const len = Math.floor(this.ctx.sampleRate * 0.4);
       this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.userGestureUnlocked && this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     if (!this._touchUnlockBound && typeof document !== 'undefined') {
       this._touchUnlockBound = true;
       const unlockAudio = () => {
+        this.userGestureUnlocked = true;
         if (this.enabled && this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
+        }
+        if (this.campfireActive && this.enabled && !this.campfireNodes) {
+          this._startCampfireNodesInternal();
         }
       };
       document.addEventListener('pointerdown', unlockAudio, { passive: true });
       document.addEventListener('touchend', unlockAudio, { passive: true });
+      document.addEventListener('keydown', unlockAudio, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          this._stopCampfireNodesInternal();
+        } else if (this.campfireActive && this.enabled && this.userGestureUnlocked) {
+          this._startCampfireNodesInternal();
+        }
+      });
     }
   },
 
-  setMasterVolume(vol0to1) {
+  setMasterVolume(vol0to1: number) {
     this.masterVol = Math.max(0, Math.min(1, vol0to1));
     if (this.masterBus && this.ctx) {
       this.masterBus.gain.setTargetAtTime(this.masterVol, this.ctx.currentTime, 0.02);
     }
+    if (this.masterVol <= 0.001) {
+      this._stopCampfireNodesInternal();
+    }
   },
 
-  canTriggerCue(key, cooldownMs) {
+  canTriggerCue(key: string, cooldownMs: number) {
     if (!this.enabled || this.masterVol <= 0.001) return false;
-    const now = performance.now();
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (this.lastCueMs[key] && now - this.lastCueMs[key] < cooldownMs) return false;
     this.lastCueMs[key] = now;
     return true;
@@ -68,7 +94,7 @@ export const RealSoundFx: any = {
     return Math.pow(2, (steps[this.detuneIdx] * maxCents) / 1200);
   },
 
-  playTone(freq, duration, type = 'sine', gainVal = 0.09, slideFreq = null, delayMs = 0, filterSpec = null) {
+  playTone(freq: number, duration: number, type: OscillatorType = 'sine', gainVal = 0.09, slideFreq: number | null = null, delayMs = 0, filterSpec: any = null) {
     if (!this.enabled || this.masterVol <= 0.001) return;
     this.init();
     if (!this.ctx || !this.masterBus) return;
@@ -120,6 +146,81 @@ export const RealSoundFx: any = {
     src.stop(now + duration);
   },
 
+  /**
+   * Page 17 Campfire Confirmation Cue (`确认选择才播一次对应脚步或甲片声，快速掠过不连响`, `17:F12`)
+   */
+  campfireConfirmStep(kind: 'footstep_leather' | 'robe_rustle' | 'armor_clink' | 'chain_clink' = 'footstep_leather') {
+    if (!this.canTriggerCue('campfire_confirm_step', 240)) return;
+    if (kind === 'armor_clink' || kind === 'chain_clink') {
+      this.playTone(620, 0.07, 'triangle', 0.055, 340);
+      this.playNoiseBurst(0.06, 0.04, 1800, 720);
+    } else if (kind === 'robe_rustle') {
+      this.playNoiseBurst(0.11, 0.035, 920, 420);
+    } else {
+      this.playTone(92, 0.08, 'sine', 0.06, 48);
+      this.playNoiseBurst(0.05, 0.03, 680, 260);
+    }
+  },
+
+  /**
+   * Page 17 Campfire Hearth & Wind Soundscape (`近处低声燃木与零星爆裂，中景风声；离开/后台暂停，返回不叠播不补播`)
+   */
+  setCampfireAmbience(active: boolean) {
+    this.campfireActive = Boolean(active);
+    if (!this.campfireActive || !this.enabled || this.masterVol <= 0.001) {
+      this._stopCampfireNodesInternal();
+      return;
+    }
+    if (!this.userGestureUnlocked) return;
+    this._startCampfireNodesInternal();
+  },
+
+  _startCampfireNodesInternal() {
+    if (this.campfireNodes || !this.enabled || !this.userGestureUnlocked) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    this.init();
+    if (!this.ctx || !this.masterBus || !this.noiseBuffer) return;
+
+    const windSrc = this.ctx.createBufferSource();
+    windSrc.buffer = this.noiseBuffer;
+    windSrc.loop = true;
+    const windFlt = this.ctx.createBiquadFilter();
+    windFlt.type = 'bandpass';
+    windFlt.frequency.value = 240;
+    windFlt.Q.value = 1.4;
+    const windGain = this.ctx.createGain();
+    windGain.gain.value = 0.018;
+    windSrc.connect(windFlt);
+    windFlt.connect(windGain);
+    windGain.connect(this.masterBus);
+    windSrc.start();
+
+    this.campfireNodes = { windSrc, windGain };
+    if (this.campfireCrackleTimer) clearInterval(this.campfireCrackleTimer);
+    this.campfireCrackleTimer = setInterval(() => {
+      if (!this.campfireActive || !this.enabled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) {
+        this._stopCampfireNodesInternal();
+        return;
+      }
+      if (Math.random() < 0.35) {
+        this.playNoiseBurst(0.035, 0.025, 2400, 900);
+      }
+    }, 1800);
+  },
+
+  _stopCampfireNodesInternal() {
+    if (this.campfireCrackleTimer) {
+      clearInterval(this.campfireCrackleTimer);
+      this.campfireCrackleTimer = null;
+    }
+    if (this.campfireNodes) {
+      try {
+        this.campfireNodes.windSrc.stop();
+      } catch {}
+      this.campfireNodes = null;
+    }
+  },
+
   runeDrop(order = 8) {
     if (order >= 23) {
       this.highRuneDrop();
@@ -131,7 +232,6 @@ export const RealSoundFx: any = {
     this.playTone(1760.0 * d, 0.23, 'sine', 0.09, null, 55);
   },
 
-  // 23# Mal ~ 31# Jah 高号符文天籁石磬三泛音长余晖
   highRuneDrop() {
     if (!this.canTriggerCue('high_rune', 85)) return;
     const d = this.nextDetuneRatio(12);
@@ -140,7 +240,6 @@ export const RealSoundFx: any = {
     this.playTone(2637.02 * d, 1.05, 'sine', 0.10, 2610 * d, 95);
   },
 
-  // 暗金/火炬/毁灭落地哥特大教堂 D3 青铜钟鸣
   uniqueDrop() {
     if (!this.canTriggerCue('unique_gong', 110)) return;
     const d = this.nextDetuneRatio(10);
@@ -149,7 +248,6 @@ export const RealSoundFx: any = {
     this.playTone(440.0 * d, 0.86, 'sine', 0.09, null, 110);
   },
 
-  // 八方旅人式破除免疫玻璃碎裂轰鸣
   breakShatter() {
     if (!this.canTriggerCue('break_shatter', 180)) return;
     this.playNoiseBurst(0.24, 0.17, 3600, 1050);
@@ -157,21 +255,18 @@ export const RealSoundFx: any = {
     this.playTone(1567.98, 0.28, 'sine', 0.08, 2093, 65);
   },
 
-  // 捏碎回城卷轴空间折叠嗡鸣
   portalWhoosh() {
     if (!this.canTriggerCue('tp_whoosh', 200)) return;
     this.playTone(196, 0.48, 'triangle', 0.13, 587.33, 0, { kind: 'bandpass', f0: 260, f1: 1450, q: 2.8 });
     this.playTone(293.66, 0.52, 'sine', 0.10, 880, 45);
   },
 
-  // 瞬饮腰带药水气泡音
   potionGulp() {
     if (!this.canTriggerCue('potion', 90)) return;
     this.playTone(310, 0.09, 'sine', 0.08, 620, 0);
     this.playTone(420, 0.11, 'sine', 0.07, 790, 68);
   },
 
-  // 赫拉迪姆方块 D 小调四音琶音
   cubeTransmute() {
     if (!this.canTriggerCue('cube_chime', 140)) return;
     this.playTone(293.66, 0.34, 'triangle', 0.10, null, 0);
@@ -180,7 +275,6 @@ export const RealSoundFx: any = {
     this.playTone(587.33, 0.58, 'sine', 0.13, null, 195);
   },
 
-  // 奈非天升级 D 大调圣堂金钟凯旋和弦
   levelUpChime() {
     if (!this.canTriggerCue('lvl_up', 220)) return;
     this.playTone(293.66, 0.45, 'triangle', 0.13, null, 0);
@@ -194,7 +288,7 @@ export const RealSoundFx: any = {
     this.playTone(880, 0.09, 'square', 0.06, 440);
   },
 
-  corruptSlam(bricked) {
+  corruptSlam(bricked: boolean) {
     if (!this.canTriggerCue('vaal', 150)) return;
     if (bricked) {
       this.playTone(155.56, 0.52, 'sawtooth', 0.15, 46.25, 0, { kind: 'lowpass', f0: 680, f1: 110, q: 3.0 });
@@ -206,7 +300,6 @@ export const RealSoundFx: any = {
 
   t0GrailDrop() {
     if (!this.canTriggerCue('t0_grail', 260)) return;
-    // 哥特大教堂管风琴五度底座 + 圣钟高频泛音琶音
     this.playTone(146.83, 0.95, 'triangle', 0.14, null, 0, { kind: 'lowpass', f0: 920, f1: 420, q: 1.5 });
     this.playTone(220.00, 0.92, 'sine', 0.12, null, 35);
     this.playTone(587.33, 0.55, 'triangle', 0.13, null, 70);
@@ -222,7 +315,7 @@ export const RealSoundFx: any = {
     this.playTone(783.99, 0.82, 'sine', 0.14, 987.77, 210);
   },
 
-  setAmbientDrone(active) {
+  setAmbientDrone(active: boolean) {
     this.droneEnabled = Boolean(active);
     if (!this.droneEnabled || !this.enabled) {
       if (this.droneNodes) {
@@ -237,12 +330,13 @@ export const RealSoundFx: any = {
     const o2 = this.ctx.createOscillator();
     const flt = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-    o1.type = 'triangle'; o1.frequency.value = 55.0; // A1
-    o2.type = 'sine'; o2.frequency.value = 82.41;    // E2
+    o1.type = 'triangle'; o1.frequency.value = 55.0;
+    o2.type = 'sine'; o2.frequency.value = 82.41;
     flt.type = 'lowpass'; flt.frequency.value = 180;
-    g.gain.value = 0.032; // -28dB 轻柔暗黑深渊呼吸底噪
+    g.gain.value = 0.032;
     o1.connect(flt); o2.connect(flt); flt.connect(g); g.connect(this.masterBus);
     o1.start(); o2.start();
     this.droneNodes = { o1, o2, g };
   }
 };
+export const SoundFx = RealSoundFx;

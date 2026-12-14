@@ -48,6 +48,22 @@ import {
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 
+
+function SanctuaryBuildAndexHasSuspended(sbc: any): boolean {
+  return Boolean(sbc && sbc._campfireSuspendedForWiki);
+}
+function restoreCampfireSuspendedFromWiki(sbc: any): void {
+  const sus = sbc._campfireSuspendedForWiki;
+  if (!sus) return;
+  sbc._campfireSuspendedForWiki = null;
+  sbc.campfireMode = sus.mode;
+  sbc.campfireWizardStep = sus.step;
+  sbc.campfirePri = sus.pri;
+  sbc.campfireSec = sus.sec;
+  sbc.campfirePreviewSlotId = sus.previewSlotId;
+  sbc.renderCampfireSelectorUI?.();
+}
+
 export function closeTopHeaderDrawers() {
   const rDrw = document.getElementById('rosterCollapseDrawer');
   const eDrw = document.getElementById('sanctuaryEngineDrawer');
@@ -100,6 +116,13 @@ export function switchMainTab(tabId) {
   const backBtn = document.getElementById('btnCodexBackToBattle');
   if (backBtn) {
     backBtn.textContent = noActiveHero ? '← 返回篝火创建先驱' : '← 返回征战';
+  }
+  const dockFooter = document.getElementById('bottomTacticalDock');
+  if (dockFooter) {
+    dockFooter.setAttribute('data-active-page', resolvedTab);
+  }
+  if (noActiveHero && resolvedTab !== 'codex' && typeof SanctuaryBuildAndCodex !== 'undefined' && SanctuaryBuildAndexHasSuspended(SanctuaryBuildAndCodex)) {
+    restoreCampfireSuspendedFromWiki(SanctuaryBuildAndCodex);
   }
   if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.syncDockActiveTab(resolvedTab);
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -202,7 +225,7 @@ export function bindAllEvents() {
     });
   };
 
-  bindMobileSegmentedBar('mobCharSubTabBar', 'data-mob-char-tab', 'data-mob-char-pane');
+  // `mobCharSubTabBar` decoupled from mobile-only segmented helper per 13_CHARACTER_REFACTOR.md §7 (unified desktop+mobile 4-tab controller in codexAndBuildController)
   bindMobileSegmentedBar('mobBattleDetailSubTabBar', 'data-mob-bdet-tab', 'data-mob-bdet-pane', (chosen) => {
     const rightCol = document.querySelector('[data-mob-bdet-right]');
     if (rightCol) rightCol.classList.toggle('mob-bdet-right-hidden', chosen === 'allies');
@@ -1872,10 +1895,78 @@ export function bindAllEvents() {
     document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value = 'PD-BUILD-' + btoa(encodeURIComponent(JSON.stringify(preset)));
     showToast('已填入满配新星女巫构建码，点击下方按钮即可召唤切磋！', 'info');
   });
-  document.getElementById('btnChallengeBuildCode').addEventListener('click', () => {
-    const code = document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value;
+  document.getElementById('btnChallengeBuildCode')?.addEventListener('click', () => {
+    const code = document.querySelector<HTMLTextAreaElement>('#txtBuildCode')?.value || '';
     summonPhantomFromCode(code);
   });
+  // 14:B19 征战页按主 HUD 可见性动态切换底栏紧凑应急条（观察稳定锚点 #compactBattleHudStrip，无闪烁）
+  if (typeof window !== 'undefined' && typeof IntersectionObserver !== 'undefined') {
+    const hudAnchor = document.getElementById('compactBattleHudStrip');
+    const dockEl = document.getElementById('bottomTacticalDock');
+    if (hudAnchor && dockEl) {
+      dockEl.setAttribute('data-active-page', Game.activeTab || 'battle');
+      const obs = new IntersectionObserver(
+        entries => {
+          const vis = entries[0]?.isIntersecting ?? true;
+          dockEl.setAttribute('data-battle-hud-visible', vis ? '1' : '0');
+        },
+        { threshold: 0.1 }
+      );
+      obs.observe(hudAnchor);
+    }
+  }
+
+  // 17:F10 篝火首页与角色栏浮层 Esc 逐层归位（姓名键入时不拦截，无角色时不进空战场）
+  if (typeof document !== 'undefined') {
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+        activeEl.blur();
+        return;
+      }
+      const archModal = document.getElementById('campfireArchiveManageModal');
+      if (archModal && !archModal.classList.contains('hidden')) {
+        e.preventDefault();
+        archModal.classList.add('hidden');
+        document.getElementById('btnCampfireOpenArchiveManage')?.focus();
+        return;
+      }
+      const campModal = document.getElementById('campfireHallModal');
+      if (campModal && !campModal.classList.contains('hidden') && typeof SanctuaryBuildAndCodex !== 'undefined') {
+        e.preventDefault();
+        const curHero = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+        const canEnterHero = Boolean(curHero && !curHero.isFallenHardcore);
+        if (SanctuaryBuildAndCodex.campfireMode === 'first_sight' && SanctuaryBuildAndCodex.campfireWizardStep > 1) {
+          SanctuaryBuildAndCodex.campfireWizardStep -= 1;
+          SanctuaryBuildAndCodex.renderCampfireSelectorUI();
+          return;
+        }
+        if (SanctuaryBuildAndCodex.campfireMode !== 'return' && canEnterHero) {
+          SanctuaryBuildAndCodex.campfireMode = 'return';
+          SanctuaryBuildAndCodex.campfirePreviewSlotId = curHero.slotId;
+          SanctuaryBuildAndCodex.renderCampfireSelectorUI();
+          return;
+        }
+        if (canEnterHero) {
+          SanctuaryBuildAndCodex.closeCampfireHall(false);
+        }
+        return;
+      }
+      const charMore = document.getElementById('charHeaderMoreDropdown');
+      if (charMore && !charMore.classList.contains('hidden')) {
+        charMore.classList.add('hidden');
+        document.getElementById('btnCharToggleMoreMenu')?.focus();
+        return;
+      }
+      const charSmart = document.getElementById('charSmartAllocDropdown');
+      if (charSmart && !charSmart.classList.contains('hidden')) {
+        charSmart.classList.add('hidden');
+        document.getElementById('btnToggleSmartAllocMenu')?.focus();
+      }
+    });
+  }
+
 }
 
 export function syncWorkshopTabStyles() {
