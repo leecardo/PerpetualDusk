@@ -12,8 +12,8 @@ import {
   deepCloneV3,
   DomainIdV3,
   DomainSnapshotV3,
+  isIntentFailureV3,
   validateDomainSnapshotV3,
-  verifyDomainSnapshotChecksumV3,
 } from '../../core-sim/v3';
 import type {
   IV3StorageAdapter,
@@ -45,7 +45,7 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
   private bridge: DesktopFsV3Bridge | null;
   private _readOnly = false;
   public faultHooks: V3FaultInjectionHooks = {};
-
+  private commitQueueByNs = new Map<string, Promise<unknown>>();
   constructor(customBridge?: DesktopFsV3Bridge) {
     this.bridge = customBridge ?? TauriFsV3StorageAdapter.detectRuntimeBridge();
   }
@@ -64,8 +64,14 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
           }
         },
         async writeTempAndReplace(relPath: string, content: string) {
-          const tmp = `saves/${relPath}.tmp`;
           const dst = `saves/${relPath}`;
+          const tmp = `${dst}.tmp`;
+          const lastSlash = dst.lastIndexOf('/');
+          if (lastSlash > 0) {
+            try {
+              await tauriInvoke('plugin:fs|mkdir', { path: dst.slice(0, lastSlash), recursive: true });
+            } catch {}
+          }
           await tauriInvoke('plugin:fs|write_text_file', { path: tmp, contents: content });
           await tauriInvoke('plugin:fs|rename', { oldPath: tmp, newPath: dst });
         },
@@ -99,7 +105,6 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw) as DomainSnapshotV3;
-      if (!verifyDomainSnapshotChecksumV3(parsed).valid) return null;
       const v = validateDomainSnapshotV3(parsed, {
         expectedAccountId: accountId,
         expectedDomain: domain,
@@ -165,6 +170,18 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
     };
   }
 
+  private serializeCommit<T>(ns: string, task: () => Promise<T>): Promise<T> {
+    const prev = this.commitQueueByNs.get(ns) ?? Promise.resolve();
+    const run = prev.catch(() => undefined).then(task);
+    const tail = run.finally(() => {
+      if (this.commitQueueByNs.get(ns) === tail) {
+        this.commitQueueByNs.delete(ns);
+      }
+    });
+    this.commitQueueByNs.set(ns, tail);
+    return run;
+  }
+
   async commitDomainSnapshot(
     accountId: string,
     domain: DomainIdV3,
@@ -189,7 +206,31 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
       expectedDomain: domain,
       verifyChecksum: true,
     });
-    if (!check.ok) return check;
+    if (isIntentFailureV3(check)) return check;
+
+    return this.serializeCommit(ns, () =>
+      this.commitDomainSnapshotSerialized(ns, baseDir, accountId, domain, expectedRev, nextSnapshot)
+    );
+  }
+
+  private async commitDomainSnapshotSerialized(
+    ns: string,
+    baseDir: string,
+    accountId: string,
+    domain: DomainIdV3,
+    expectedRev: number,
+    nextSnapshot: DomainSnapshotV3
+  ): Promise<V3CommitSnapshotResult> {
+    if (!this.bridge || this._readOnly) {
+      return {
+        ok: false,
+        code: 'IO',
+        field: 'adapter.isReadOnly',
+        required: false,
+        actual: true,
+        reason: 'Desktop V3 storage adapter entered read-only mode',
+      };
+    }
 
     const currentLoaded = await this.loadDomainSnapshot(accountId, domain);
     if (currentLoaded.status === 'readonly_recovery') {
@@ -242,41 +283,52 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
       };
     }
 
-    await this.bridge.writeTempAndReplace(`${baseDir}/slot_${nextSlotIdx}.json`, serialized);
+    try {
+      await this.bridge.writeTempAndReplace(`${baseDir}/slot_${nextSlotIdx}.json`, serialized);
 
-    // Read-back verification BEFORE pointer switch
-    const readBackRaw = await this.bridge.readTextFile(`${baseDir}/slot_${nextSlotIdx}.json`);
-    const verified = this.parseAndVerify(readBackRaw, accountId, domain);
-    if (!verified) {
+      // Read-back verification BEFORE pointer switch
+      const readBackRaw = await this.bridge.readTextFile(`${baseDir}/slot_${nextSlotIdx}.json`);
+      const verified = this.parseAndVerify(readBackRaw, accountId, domain);
+      if (!verified) {
+        return {
+          ok: false,
+          code: 'IO',
+          field: 'readBack.checksum',
+          required: nextSnapshot.checksum,
+          actual: 'verification_failed',
+          reason: 'Read-back SHA-256 verification failed on inactive slot; active pointer preserved',
+        };
+      }
+
+      if (this.faultHooks.failBeforePointerSwitchOnce) {
+        this.faultHooks.failBeforePointerSwitchOnce = false;
+        return {
+          ok: false,
+          code: 'IO',
+          field: 'faultInjection.failBeforePointerSwitchOnce',
+          required: 'pointer_switched',
+          actual: 'interrupted_before_pointer_switch',
+          reason: 'Simulated power loss after slot write before pointer.json switch',
+        };
+      }
+
+      const nextPtr: PointerFilePayloadV3 = {
+        namespaceKey: ns,
+        activeSlot: nextSlotIdx,
+        backupSlot: prevActive,
+        rev: nextSnapshot.rev,
+      };
+      await this.bridge.writeTempAndReplace(`${baseDir}/pointer.json`, JSON.stringify(nextPtr));
+    } catch (e: any) {
       return {
         ok: false,
         code: 'IO',
-        field: 'readBack.checksum',
-        required: nextSnapshot.checksum,
-        actual: 'verification_failed',
-        reason: 'Read-back SHA-256 verification failed on inactive slot; active pointer preserved',
+        field: 'desktopFs.writeTempAndReplace',
+        required: 'atomic_write_success',
+        actual: 'io_exception',
+        reason: e?.message || 'Desktop FS write failed; previous active pointer preserved',
       };
     }
-
-    if (this.faultHooks.failBeforePointerSwitchOnce) {
-      this.faultHooks.failBeforePointerSwitchOnce = false;
-      return {
-        ok: false,
-        code: 'IO',
-        field: 'faultInjection.failBeforePointerSwitchOnce',
-        required: 'pointer_switched',
-        actual: 'interrupted_before_pointer_switch',
-        reason: 'Simulated power loss after slot write before pointer.json switch',
-      };
-    }
-
-    const nextPtr: PointerFilePayloadV3 = {
-      namespaceKey: ns,
-      activeSlot: nextSlotIdx,
-      backupSlot: prevActive,
-      rev: nextSnapshot.rev,
-    };
-    await this.bridge.writeTempAndReplace(`${baseDir}/pointer.json`, JSON.stringify(nextPtr));
 
     return {
       ok: true,
@@ -326,7 +378,18 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
       backupSlot: null,
       rev: bestSnap.rev,
     };
-    await this.bridge.writeTempAndReplace(`${baseDir}/pointer.json`, JSON.stringify(restoredPtr));
+    try {
+      await this.bridge.writeTempAndReplace(`${baseDir}/pointer.json`, JSON.stringify(restoredPtr));
+    } catch (e: any) {
+      return {
+        ok: false,
+        code: 'IO',
+        field: 'desktopFs.restorePointer',
+        required: 'pointer_restored',
+        actual: 'io_exception',
+        reason: e?.message || 'Failed to persist restored pointer.json',
+      };
+    }
     this._readOnly = false;
     return {
       ok: true,

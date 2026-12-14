@@ -10,8 +10,8 @@ import {
   DomainIdV3,
   DomainSnapshotV3,
   IntentFailureV3,
+  isIntentFailureV3,
   validateDomainSnapshotV3,
-  verifyDomainSnapshotChecksumV3,
 } from '../../core-sim/v3';
 import type {
   IV3StorageAdapter,
@@ -72,7 +72,6 @@ export class MemoryV3StorageAdapter implements IV3StorageAdapter {
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw) as DomainSnapshotV3;
-      if (!verifyDomainSnapshotChecksumV3(parsed).valid) return null;
       const v = validateDomainSnapshotV3(parsed, {
         expectedAccountId: accountId,
         expectedDomain: domain,
@@ -137,7 +136,7 @@ export class MemoryV3StorageAdapter implements IV3StorageAdapter {
       expectedDomain: domain,
       verifyChecksum: true,
     });
-    if (!check.ok) return check;
+    if (isIntentFailureV3(check)) return check;
 
     let rec = this.store.get(ns);
     let currentRev = 0;

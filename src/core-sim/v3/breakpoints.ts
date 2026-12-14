@@ -207,30 +207,27 @@ export function inspectSpeedBreakpointV3(
     };
   }
 
-  // If speed is negative, next breakpoint reduces negative penalty at next higher multiple of -10 (or 0)
+  // If speed is negative with active penalty (>= 1F), next breakpoint reduces penalty by 1F at -(curPenalty * 10 - 1)
   if (speedPctPts < 0) {
     const curPenalty = Math.min(6, Math.floor((Math.abs(speedPctPts) + 1e-12) / 10));
-    const nextTarget = curPenalty > 1 ? -((curPenalty - 1) * 10) + 1e-6 : 0;
-    const cleanTarget = curPenalty > 1 ? -((curPenalty - 1) * 10 - 1) : 0;
-    const candidateTarget = speedPctPts < -9 ? -(curPenalty * 10 - 1) : 0;
-    const nextF = calcActionFramesV3({ driver, baseFrames: base, speedPctPts: candidateTarget, flatFrameDelta });
-    const effTarget = nextF < currentFrames ? candidateTarget : cleanTarget;
-    const effNextF = calcActionFramesV3({ driver, baseFrames: base, speedPctPts: effTarget, flatFrameDelta });
-    if (effNextF < currentFrames) {
-      return {
-        driver,
-        baseFrames: base,
-        speedPctPts,
-        flatFrameDelta,
-        currentFrames,
-        nextBreakpointPctPts: effTarget,
-        deltaToNextPctPts: effTarget - speedPctPts,
-        nextFrames: effNextF,
-        atTableCap: false,
-        atMinFrameFloor: false,
-      };
+    if (curPenalty >= 1) {
+      const targetSpeed = -(curPenalty * 10 - 1);
+      const nextFrames = calcActionFramesV3({ driver, baseFrames: base, speedPctPts: targetSpeed, flatFrameDelta });
+      if (nextFrames < currentFrames) {
+        return {
+          driver,
+          baseFrames: base,
+          speedPctPts,
+          flatFrameDelta,
+          currentFrames,
+          nextBreakpointPctPts: targetSpeed,
+          deltaToNextPctPts: targetSpeed - speedPctPts,
+          nextFrames,
+          atTableCap: false,
+          atMinFrameFloor: false,
+        };
+      }
     }
-    void nextTarget;
   }
 
   for (let i = 0; i < table.length; i++) {

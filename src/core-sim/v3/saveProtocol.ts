@@ -19,6 +19,8 @@ import {
   calcLevelPointBudgetV3,
   MAX_HERO_LEVEL_V3,
   PRIMARY_SLOT_HARD_CAPS_V3,
+  resolvePrimarySkillTreeV3,
+  resolveSecondaryPoolV3,
 } from './pointsAndPools';
 import { IsolatedRngBankV3 } from './rng';
 import {
@@ -28,6 +30,7 @@ import {
   EquipSlotV3,
   IntentErrorCodeV3,
   IntentFailureV3,
+  isIntentFailureV3,
   ItemInstanceV3,
   SkillSlotKeyV3,
   V3_CONTENT_REV_S1,
@@ -189,6 +192,18 @@ const ROLL_ALLOWED_KEYS = new Set([
   'locked',
 ]);
 
+
+const CLAIM_ALLOWED_KEYS = new Set([
+  'highWaterMarkRev',
+  'claimedRewardKeys',
+  'lastOfflineClaimLogicalFrame',
+]);
+
+const CLOCK_ALLOWED_KEYS = new Set(['frameMs', 'logicalFrame']);
+
+const RNG_BANK_ALLOWED_KEYS = new Set(['combat', 'loot', 'workshop']);
+
+const RNG_STREAM_ALLOWED_KEYS = new Set(['algo', 'initialSeed', 'state', 'cursor']);
 const ALL_EQUIP_SLOTS = new Set<EquipSlotV3>([
   'main_hand',
   'off_hand',
@@ -324,9 +339,23 @@ export function validateDomainSnapshotV3(
     }
   }
 
-  // Clock & RNG validation
+  // Claim, Clock & RNG strict whitelist and bounds validation
+  const claimErr = assertOnlyAllowedKeys(snap.claim, CLAIM_ALLOWED_KEYS, '$.claim');
+  if (claimErr) return claimErr;
   if (
-    !snap.clock ||
+    !Number.isInteger(snap.claim.highWaterMarkRev) ||
+    snap.claim.highWaterMarkRev < 0 ||
+    !Array.isArray(snap.claim.claimedRewardKeys) ||
+    snap.claim.claimedRewardKeys.some(k => typeof k !== 'string' || !k) ||
+    !Number.isInteger(snap.claim.lastOfflineClaimLogicalFrame) ||
+    snap.claim.lastOfflineClaimLogicalFrame < 0
+  ) {
+    return fail('ILLEGAL', '$.claim', 'valid_claim_watermark', snap.claim, 'Invalid claim watermark fields');
+  }
+
+  const clockErr = assertOnlyAllowedKeys(snap.clock, CLOCK_ALLOWED_KEYS, '$.clock');
+  if (clockErr) return clockErr;
+  if (
     snap.clock.frameMs !== V3_LOGIC_FRAME_MS ||
     typeof snap.clock.logicalFrame !== 'number' ||
     !Number.isInteger(snap.clock.logicalFrame) ||
@@ -341,10 +370,14 @@ export function validateDomainSnapshotV3(
       'Out-of-bounds or invalid logical clock'
     );
   }
+
+  const rngBankErr = assertOnlyAllowedKeys(snap.rng, RNG_BANK_ALLOWED_KEYS, '$.rng');
+  if (rngBankErr) return rngBankErr;
   for (const streamName of ['combat', 'loot', 'workshop'] as const) {
     const st = snap.rng?.[streamName];
+    const stKeyErr = assertOnlyAllowedKeys(st, RNG_STREAM_ALLOWED_KEYS, `$.rng.${streamName}`);
+    if (stKeyErr) return stKeyErr;
     if (
-      !st ||
       st.algo !== V3_RNG_ALGO_VERSION ||
       !Number.isInteger(st.initialSeed) ||
       (st.initialSeed >>> 0) === 0 ||
@@ -443,6 +476,32 @@ export function validateDomainSnapshotV3(
       r + t + k > budget.secondaryPoolMax
     ) {
       return fail('ILLEGAL', `${sPath}.secHardRanks`, `<= ${budget.secondaryPoolMax}`, slot.secHardRanks, 'Over-cap secondary points');
+    }
+    // Enforce exact skill tree unlock reachability, mutex >= 10 hard pts, and secondary mastery rules
+    try {
+      const priTree = resolvePrimarySkillTreeV3(slot.level, slot.priHardRanks, {}, slot.mutexNode);
+      resolveSecondaryPoolV3(
+        slot.level,
+        slot.primaryMastery,
+        slot.secondaryMastery,
+        slot.secRouteBranch,
+        slot.secHardRanks,
+        priTree.totalHardPoints
+      );
+    } catch (e: any) {
+      return fail(
+        'ILLEGAL',
+        `${sPath}.skills`,
+        'valid_v3_skill_pool_and_unlock_rules',
+        {
+          primaryMastery: slot.primaryMastery,
+          secondaryMastery: slot.secondaryMastery,
+          priHardRanks: slot.priHardRanks,
+          secHardRanks: slot.secHardRanks,
+          mutexNode: slot.mutexNode,
+        },
+        e?.message || 'Illegal skill tree / mastery configuration'
+      );
     }
 
     for (const [eqSlot, uid] of Object.entries(slot.equippedUids || {})) {
@@ -668,6 +727,7 @@ export function freezeExpertCharacterOnDeathV3(
   for (const uid of slot.groundUids) freezeItemRecursive(uid);
 
   next.rev += 1;
+  next.claim.highWaterMarkRev = Math.max(next.claim.highWaterMarkRev, next.rev);
   return signDomainSnapshotV3(next);
 }
 
@@ -716,7 +776,7 @@ export function previewImportDomainSnapshotV3(params: {
     rejectUnknownDefinitions: true,
   });
 
-  if (!check.ok) return check;
+  if (isIntentFailureV3(check)) return check;
 
   const incoming = check.snapshot;
   const mergedKeys = Array.from(

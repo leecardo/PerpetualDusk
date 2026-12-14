@@ -24,7 +24,7 @@ import {
   zeroVec6,
 } from './combatMath';
 import { canonicalizeJsonV3, compareCodePointsV3, sha256HexV3 } from './cryptoSha256';
-import { DefinitionRegistryV3 } from './definitions';
+import { ConditionEvalContextV3, DefinitionRegistryV3 } from './definitions';
 import {
   calcBaseVitalsAndSpellScaleV3,
   ResolvedPrimarySkillTreeV3,
@@ -41,7 +41,9 @@ import {
   ElementV3,
   EquipSlotV3,
   ItemInstanceV3,
+  MasteryIdV3,
   NormalizedEffectV3,
+  RouteBranchV3,
   SkillSlotKeyV3,
   Vec6,
 } from './types';
@@ -73,14 +75,21 @@ export interface EquipmentRequirementCheckResultV3 {
 
 function extractItemFlatAttributes(
   item: ItemInstanceV3,
-  registry: DefinitionRegistryV3
+  ledger: Readonly<Record<string, ItemInstanceV3>>,
+  registry: DefinitionRegistryV3,
+  visited = new Set<string>()
 ): { str: number; dex: number; vit: number; ene: number } {
   const out = { str: 0, dex: 0, vit: 0, ene: 0 };
+  if (visited.has(item.uid)) return out;
+  visited.add(item.uid);
+
   const addFromDef = (defId: string, scaleRawOverride?: number) => {
     const def = registry.byId.get(defId);
     if (!def) return;
     for (const eff of def.effects) {
       if (eff.op !== 'flat') continue;
+      if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+      if (eff.condition.kind !== 'always') continue;
       const val = scaleRawOverride !== undefined ? scaleRawOverride : eff.normalizedValue;
       if (eff.key === 'str') out.str += val;
       else if (eff.key === 'dex') out.dex += val;
@@ -93,6 +102,16 @@ function extractItemFlatAttributes(
   if (item.defId !== item.baseId) addFromDef(item.defId);
   for (const r of [...item.implicit, ...item.fixed, ...item.rolls]) {
     addFromDef(r.affixDefId, r.rawValue);
+  }
+  for (const childUid of item.sockets) {
+    if (!childUid) continue;
+    const child = ledger[childUid];
+    if (!child) continue;
+    const childAttrs = extractItemFlatAttributes(child, ledger, registry, visited);
+    out.str += childAttrs.str;
+    out.dex += childAttrs.dex;
+    out.vit += childAttrs.vit;
+    out.ene += childAttrs.ene;
   }
   return out;
 }
@@ -156,7 +175,7 @@ export function verifyAcyclicEquipmentRequirementsV3(
       item,
       reqLevel,
       reqAttr: baseDef.baseMeta?.reqAttr,
-      bonusAttrs: extractItemFlatAttributes(item, registry),
+      bonusAttrs: extractItemFlatAttributes(item, ledger, registry),
     });
   }
 
@@ -222,6 +241,9 @@ export interface CompiledCharacterSheetV3 {
   readonly contentRev: string;
   readonly quarantined: boolean;
   readonly quarantineReasons: readonly string[];
+  readonly primaryMastery: MasteryIdV3;
+  readonly routeBranch: RouteBranchV3;
+  readonly secRouteBranch: RouteBranchV3;
   readonly level: number;
   readonly attributes: {
     str: number;
@@ -489,6 +511,10 @@ export function compileCharacterSnapshotV3(
   }
 
   for (const eff of allEffects) {
+    // Only permanent self/team-aura effects contribute to the hero's static compiled sheet;
+    // conditional and summon/trap/mercenary/enemy effects stay in `effects` for scoped/dynamic evaluation.
+    if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+    if (eff.condition.kind !== 'always') continue;
     const ratioAsPctPts = eff.unit === 'pct_point' ? eff.rawValue : eff.normalizedValue * 100;
     switch (eff.key) {
       case 'str':
@@ -544,13 +570,13 @@ export function compileCharacterSnapshotV3(
         for (const el of ELEMENT_ORDER_V3) bonusMaxResPctPts[el] += ratioAsPctPts;
         break;
       case 'phys_dr':
-        physDrRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') physDrRatio += eff.normalizedValue;
         break;
       case 'dodge':
-        dodgeRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') dodgeRatio += eff.normalizedValue;
         break;
       case 'block':
-        blockRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') blockRatio += eff.normalizedValue;
         break;
       case 'crit_chance':
         if (eff.op === 'cap') {
@@ -566,16 +592,16 @@ export function compileCharacterSnapshotV3(
         if (eff.normalizedValue > 0) zeroCritGranted = true;
         break;
       case 'pierce_chance':
-        pierceChanceRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') pierceChanceRatio += eff.normalizedValue;
         break;
       case 'charge_retention':
-        chargeRetentionRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') chargeRetentionRatio += eff.normalizedValue;
         break;
       case 'cost_reduction':
-        costReductionRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') costReductionRatio += eff.normalizedValue;
         break;
       case 'damage_sharing':
-        damageSharingRatio += eff.normalizedValue;
+        if (eff.op !== 'cap') damageSharingRatio += eff.normalizedValue;
         break;
       case 'aura_effect':
         auraEffectRatio += eff.normalizedValue;
@@ -770,13 +796,22 @@ export function compileCharacterSnapshotV3(
   const equipFingerprint = HERO_ACTIVE_EQUIP_SLOTS.map(s => {
     const uid = slot.equippedUids[s];
     const it = uid ? snapshot.ledger[uid] : null;
-    return it ? `${s}:${it.uid}@${it.revision}` : `${s}:empty`;
+    if (!it) return `${s}:empty`;
+    const socFp = it.sockets
+      .map(cUid => {
+        if (!cUid) return '_';
+        const c = snapshot.ledger[cUid];
+        return c ? `${c.uid}@${c.revision}` : `${cUid}@missing`;
+      })
+      .join(',');
+    return `${s}:${it.uid}@${it.revision}[${socFp}]`;
   }).join('|');
 
   const cacheKey = [
     snapshot.domain,
     slot.slotId,
     `L${slot.level}`,
+    `A${slot.allocatedAttrs.str}.${slot.allocatedAttrs.dex}.${slot.allocatedAttrs.vit}.${slot.allocatedAttrs.ene}`,
     `${slot.primaryMastery}:${slot.routeBranch}:${slot.mutexNode}`,
     `${slot.secondaryMastery ?? 'none'}:${slot.secRouteBranch}`,
     `P${slot.priHardRanks.P}Q${slot.priHardRanks.Q}T${slot.priHardRanks.T}U${slot.priHardRanks.U}`,
@@ -824,6 +859,9 @@ export function compileCharacterSnapshotV3(
     contentRev: registry.contentRev,
     quarantined: quarantineReasons.length > 0,
     quarantineReasons,
+    primaryMastery: slot.primaryMastery,
+    routeBranch: slot.routeBranch,
+    secRouteBranch: slot.secRouteBranch,
     level: slot.level,
     attributes: {
       str: baseVitals.totalStr,
@@ -867,6 +905,7 @@ export function evaluateCompiledSkillHitV3(params: {
   flatFrameDelta?: number;
   target: SingleDamageInstanceInputV3['target'];
   frame?: number;
+  conditionContext?: Partial<ConditionEvalContextV3>;
   rolls?: SingleDamageInstanceInputV3['rolls'];
 }): {
   actionFrames: number;
@@ -978,6 +1017,11 @@ export function evaluateCompiledSkillHitV3(params: {
     activeSunders: compiled.activeSunders,
     actorPersonalPiercePctPts: compiled.personalPiercePctPts,
     target: params.target,
+    conditionContext: {
+      routeKey: `${compiled.primaryMastery}.${compiled.routeBranch}`,
+      mutexNode: compiled.primaryTree.activeMutexNode,
+      ...(params.conditionContext || {}),
+    },
     rolls: params.rolls,
   });
 

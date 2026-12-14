@@ -2019,4 +2019,390 @@ function createMockIndexedDbFactory() {
   );
 }
 console.log('[PASS] S1-STORAGE-FAULT-01: All 4 V3 storage adapters, V2 zero-byte-mutation, CAS conflict, power-loss recovery, tamper recovery & expert heritage freeze verified');
+
+// ============================================================================
+// 8. S1-REVIEW-REG-01: Review Regression Suite (Sunder/Pierce decoupling,
+//    Compiler Scope/Condition/CacheKey, SaveProtocol Point-Tree & Whitelist,
+//    Safe-Zone Stash Guard, True Async Concurrent Promise.all CAS)
+// ============================================================================
+{
+  // 8.1 Sunder from effects still applies when actorPersonalPiercePctPts is explicitly provided
+  const sunderDef = V3.validateAndCompileDefinitionsV3([
+    {
+      id: 'charm.sunder.cold',
+      revision: 1,
+      category: 'affix',
+      tags: ['sunder'],
+      sourceKeys: ['test'],
+      effects: [
+        {
+          id: 'eff.sunder.cold',
+          key: 'sunder_cold',
+          scope: 'self',
+          op: 'grant',
+          value: 1,
+          unit: 'count',
+          sourceId: 'charm.sunder.cold',
+        },
+        {
+          id: 'eff.generic.flat.phys',
+          key: 'flat_generic_phys',
+          scope: 'self',
+          op: 'flat',
+          value: 50,
+          unit: 'point',
+          sourceId: 'charm.sunder.cold',
+        },
+      ],
+    },
+  ]);
+  const sunderEffects = sunderDef.byId.get('charm.sunder.cold').effects;
+  const sunderWithExplicitPierce = V3.evaluateSingleDamageInstanceV3({
+    frame: 1,
+    actorId: 'hero:1',
+    ownerId: 'hero:1',
+    actorLevel: 50,
+    actionId: 'cold_arrow',
+    tagProfile: { mode: 'spell', forms: [], nativeElements: ['cold'], nature: 'direct' },
+    baseSource: { kind: 'explicit_vec6', baseVec: [0, 0, 100, 0, 0, 0] },
+    effectiveSlvl: 1,
+    addedDamageEffectiveness: 0,
+    effects: sunderEffects,
+    actorPersonalPiercePctPts: [0, 0, 20, 0, 0, 0],
+    target: {
+      targetId: 'mob:cold_immune',
+      targetKind: 'monster',
+      level: 50,
+      baseResPctPts: [0, 0, 120, 0, 0, 0],
+      auras: [{ auraKey: 'conv', sourceUnitId: 'hero:1', lowerResPctPts: { cold: 30 } }],
+      currentLife: 1000,
+      maxLife: 1000,
+    },
+  });
+  assert.strictEqual(sunderWithExplicitPierce.resistanceStep.sunderTriggered[2], true, 'sunder_cold active even when explicit pierce passed');
+  assert.ok(Math.abs(sunderWithExplicitPierce.effective[2] - 15) < 1e-8, `Expected 15 cold dmg after sunder+pierce, got ${sunderWithExplicitPierce.effective[2]}`);
+
+  // 8.2 Reaction events do not ingest generic flat damage
+  const reactHit = V3.evaluateSingleDamageInstanceV3({
+    frame: 2,
+    actorId: 'hero:1',
+    ownerId: 'hero:1',
+    actorLevel: 50,
+    actionId: 'thermal_shock',
+    tagProfile: { mode: 'reaction', forms: ['aoe'], nativeElements: ['fire'], nature: 'direct' },
+    baseSource: { kind: 'explicit_vec6', baseVec: [0, 70, 0, 0, 0, 0] },
+    effectiveSlvl: 1,
+    addedDamageEffectiveness: 1,
+    effects: sunderEffects,
+    target: { targetId: 'mob:1', targetKind: 'monster', level: 50, baseResPctPts: [0, 0, 0, 0, 0, 0], currentLife: 1000, maxLife: 1000 },
+  });
+  assert.strictEqual(reactHit.addedFlatMatched[0], 0, 'Reaction must not absorb flat_generic_phys');
+
+  // 8.3 Ward-only effective hit grants Life-on-Hit without life leech
+  const wardHitRecovery = V3.resolveHitLeechAndRecoveryV3({
+    mode: 'attack',
+    nature: 'direct',
+    actualLifeDamageDealt: 0,
+    isEffectiveHit: true,
+    attackLeechRatio: 0.1,
+    spellLeechRatio: 0,
+    lifeOnHitFlat: 12,
+    addedEffectiveness: 0.5,
+    segmentWeight: 1,
+    difficulty: 'hell',
+    maxLife: 1000,
+  });
+  assert.strictEqual(wardHitRecovery.lifeRecovered, 6, 'Effective hit on ward still yields scaled life-on-hit');
+
+  // 8.4 Secondary pool strictness: no secondary before L10, no points without secondary
+  assert.throws(() => V3.resolveSecondaryPoolV3(5, 'storm_sorcery', 'valkyrie_ranger', 'A', { r: 0, t: 0, k: 0 }, 0));
+  assert.throws(() => V3.resolveSecondaryPoolV3(50, 'storm_sorcery', null, 'A', { r: 1, t: 0, k: 0 }, 10));
+
+  // 8.5 Negative speed next-breakpoint inspection
+  const neg75 = V3.inspectSpeedBreakpointV3('ias', -75, 11);
+  assert.strictEqual(neg75.currentFrames, 17);
+  assert.strictEqual(neg75.nextBreakpointPctPts, -59);
+  assert.strictEqual(neg75.nextFrames, 16);
+  const neg5 = V3.inspectSpeedBreakpointV3('ias', -5, 11);
+  assert.strictEqual(neg5.currentFrames, 11);
+  assert.strictEqual(neg5.nextBreakpointPctPts, 10);
+  assert.strictEqual(neg5.nextFrames, 10);
+
+  // 8.6 Compiler scope/condition isolation, cap op isolation, cacheKey attrs, and route/node conditionContext
+  const regReg = V3.validateAndCompileDefinitionsV3([
+    {
+      id: 'base.ring.test',
+      revision: 1,
+      category: 'base',
+      tags: ['ring'],
+      sourceKeys: ['test'],
+      baseMeta: { familyCode: 'b40', tier: 1, slotGroup: 'ring', maxSockets: 1, reqLevel: 1 },
+      effects: [
+        { id: 'e.summon.res', key: 'res_all', scope: 'summon', op: 'flat', value: 40, unit: 'pct_point', sourceId: 'base.ring.test' },
+        {
+          id: 'e.lowlife.dr',
+          key: 'phys_dr',
+          scope: 'self',
+          op: 'flat',
+          value: 12,
+          unit: 'pct_point',
+          condition: { kind: 'hp_ratio_lte', threshold: 0.35 },
+          sourceId: 'base.ring.test',
+        },
+        { id: 'e.dr.cap.only', key: 'phys_dr', scope: 'self', op: 'cap', value: 50, unit: 'pct_point', sourceId: 'base.ring.test' },
+        {
+          id: 'e.route.bonus',
+          key: 'dmg_all',
+          scope: 'self',
+          op: 'inc',
+          value: 50,
+          unit: 'pct_point',
+          condition: { kind: 'route_is', routeKey: 'storm_sorcery.A' },
+          sourceId: 'base.ring.test',
+        },
+      ],
+    },
+    {
+      id: 'jewel.str.test',
+      revision: 1,
+      category: 'jewel',
+      tags: ['jewel'],
+      sourceKeys: ['test'],
+      effects: [{ id: 'e.jewel.str', key: 'str', scope: 'self', op: 'flat', value: 20, unit: 'point', sourceId: 'jewel.str.test' }],
+    },
+    {
+      id: 'base.armor.heavy',
+      revision: 1,
+      category: 'base',
+      tags: ['armor'],
+      sourceKeys: ['test'],
+      baseMeta: { familyCode: 'b27', tier: 1, slotGroup: 'armor', maxSockets: 0, reqLevel: 1, reqAttr: { stat: 'str', value: 25 } },
+      effects: [],
+    },
+  ]);
+
+  const snapReg = V3.createFreshDomainSnapshotV3({ accountId: 'acc_reg', domain: 'normal', masterSeed: 0x55aa55aa });
+  snapReg.slots.s1 = {
+    slotId: 's1',
+    heroName: 'RegHero',
+    level: 20,
+    xp: 0,
+    primaryMastery: 'storm_sorcery',
+    secondaryMastery: null,
+    routeBranch: 'A',
+    secRouteBranch: 'A',
+    mutexNode: 'none',
+    allocatedAttrs: { str: 0, dex: 0, vit: 0, ene: 0 },
+    priHardRanks: { P: 2, Q: 0, T: 0, U: 0 },
+    secHardRanks: { r: 0, t: 0, k: 0 },
+    equippedUids: { ring_1: 'u_ring', armor: 'u_armor' },
+    bagUids: [],
+    stagingUids: [],
+    groundUids: [],
+    bagCapacity: 20,
+    stagingCapacity: 10,
+    loadouts: [],
+    atSafeZone: false,
+    frozenByExpertDeath: false,
+    quarantinedReasons: [],
+    currentMapId: 'act1_field',
+  };
+  snapReg.ledger.u_jewel = {
+    uid: 'u_jewel',
+    defId: 'jewel.str.test',
+    baseId: 'jewel.str.test',
+    ilvl: 10,
+    quality: 'jewel',
+    implicit: [],
+    fixed: [],
+    rolls: [],
+    fp: 0,
+    sockets: [],
+    durability: null,
+    flags: { identified: true },
+    origin: 'test',
+    revision: 1,
+    location: { kind: 'socketed', parentUid: 'u_ring', socketIndex: 0 },
+  };
+  snapReg.ledger.u_ring = {
+    uid: 'u_ring',
+    defId: 'base.ring.test',
+    baseId: 'base.ring.test',
+    ilvl: 10,
+    quality: 'normal',
+    implicit: [],
+    fixed: [],
+    rolls: [],
+    fp: 0,
+    sockets: ['u_jewel'],
+    durability: null,
+    flags: { identified: true },
+    origin: 'test',
+    revision: 1,
+    location: { kind: 'equipped', slotId: 's1', equipSlot: 'ring_1' },
+  };
+  snapReg.ledger.u_armor = {
+    uid: 'u_armor',
+    defId: 'base.armor.heavy',
+    baseId: 'base.armor.heavy',
+    ilvl: 10,
+    quality: 'normal',
+    implicit: [],
+    fixed: [],
+    rolls: [],
+    fp: 0,
+    sockets: [],
+    durability: null,
+    flags: { identified: true },
+    origin: 'test',
+    revision: 1,
+    location: { kind: 'equipped', slotId: 's1', equipSlot: 'armor' },
+  };
+  snapReg.ledger.u_stash_ring = {
+    uid: 'u_stash_ring',
+    defId: 'base.ring.test',
+    baseId: 'base.ring.test',
+    ilvl: 10,
+    quality: 'normal',
+    implicit: [],
+    fixed: [],
+    rolls: [],
+    fp: 0,
+    sockets: [],
+    durability: null,
+    flags: { identified: true },
+    origin: 'test',
+    revision: 1,
+    location: { kind: 'stash' },
+  };
+  snapReg.account.sharedStashUids.push('u_stash_ring');
+  const signedReg = V3.signDomainSnapshotV3(snapReg);
+
+  const comp1 = V3.compileCharacterSnapshotV3(signedReg, 's1', regReg);
+  assert.strictEqual(comp1.quarantined, false, 'Socketed +20 str jewel satisfies armor req 25 (10 base + 20 = 30)');
+  assert.strictEqual(comp1.playerCaps.resistancesPctPts.fire, 0, 'Summon-scoped res_all must NOT leak into hero sheet');
+  assert.strictEqual(comp1.playerCaps.physDrRatio, 0, 'Conditional low-life DR & op:cap must NOT inflate static physDrRatio');
+
+  // Verify route_is condition works in evaluateCompiledSkillHitV3
+  const routeHit = V3.evaluateCompiledSkillHitV3({
+    compiled: comp1,
+    skillSlot: 'P',
+    actionId: 'storm_sorcery.A.P',
+    tagProfile: { mode: 'spell', forms: [], nativeElements: ['light'], nature: 'direct' },
+    routeCoeff: 1,
+    addedDamageEffectiveness: 0,
+    target: { targetId: 'm1', targetKind: 'monster', level: 20, baseResPctPts: [0, 0, 0, 0, 0, 0], currentLife: 1000, maxLife: 1000 },
+  });
+  assert.ok(routeHit.hitResult.usedEffectIds.some(id => id.endsWith('::e.route.bonus')), 'route_is condition evaluates with compiled routeKey');
+
+  // Verify cacheKey changes when allocatedAttrs changes
+  const snapRegAttr = V3.deepCloneV3(signedReg);
+  snapRegAttr.slots.s1.allocatedAttrs.str = 5;
+  const comp2 = V3.compileCharacterSnapshotV3(V3.signDomainSnapshotV3(snapRegAttr), 's1', regReg);
+  assert.notStrictEqual(comp1.cacheKey, comp2.cacheKey, 'cacheKey must reflect allocatedAttrs changes');
+
+  // 8.7 Non-safe-zone equip from stash must fail with UNSAFE
+  const unsafeEquipPlan = V3.planIntentV3(
+    signedReg,
+    {
+      domain: 'normal',
+      slot: 's1',
+      expectedRev: signedReg.rev,
+      commandId: 'cmd_unsafe_stash_equip',
+      kind: 'equip_item',
+      args: { uid: 'u_stash_ring', equipSlot: 'ring_2' },
+    },
+    regReg
+  );
+  assert.strictEqual(unsafeEquipPlan.ok, false);
+  assert.strictEqual(unsafeEquipPlan.code, 'UNSAFE', 'Cannot equip directly from shared stash outside safe zone');
+
+  // 8.8 Save validator rejects skipped unlock tree & deprecated fields inside claim/clock/rng
+  const illegalTreeSnap = V3.deepCloneV3(signedReg);
+  illegalTreeSnap.slots.s1.priHardRanks = { P: 0, Q: 0, T: 0, U: 4 };
+  const badTreeRes = V3.validateDomainSnapshotV3(V3.signDomainSnapshotV3(illegalTreeSnap), { verifyChecksum: true });
+  assert.strictEqual(badTreeRes.ok, false);
+  assert.strictEqual(badTreeRes.code, 'ILLEGAL');
+
+  const badClaimSnap = V3.deepCloneV3(signedReg);
+  badClaimSnap.claim.maxOfflineHrs = 24;
+  const badClaimRes = V3.validateDomainSnapshotV3(V3.signDomainSnapshotV3(badClaimSnap), { verifyChecksum: true });
+  assert.strictEqual(badClaimRes.ok, false);
+  assert.strictEqual(badClaimRes.code, 'ILLEGAL');
+  assert.strictEqual(badClaimRes.field, '$.claim.maxOfflineHrs');
+
+  // 8.9 True concurrent Promise.all CAS contention on TauriFs & MiniGame adapters + IO exception safety
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+  const fsMem = new Map();
+  let failWrites = false;
+  const asyncFsAdapter = new StorageV3.TauriFsV3StorageAdapter({
+    async readTextFile(p) {
+      await delay(5);
+      return fsMem.get(p) ?? null;
+    },
+    async writeTempAndReplace(p, content) {
+      await delay(5);
+      if (failWrites) throw new Error('ENOSPC: disk full');
+      fsMem.set(p, content);
+    },
+  });
+  await asyncFsAdapter.init();
+  const baseSnap1 = V3.createFreshDomainSnapshotV3({ accountId: 'acc_race', domain: 'normal', masterSeed: 0x10203040 });
+  const seedCommit = await asyncFsAdapter.commitDomainSnapshot('acc_race', 'normal', 0, baseSnap1);
+  assert.strictEqual(seedCommit.ok, true);
+
+  const contenderA = V3.deepCloneV3(baseSnap1);
+  contenderA.rev = 2;
+  contenderA.account.gold = 111;
+  const contenderB = V3.deepCloneV3(baseSnap1);
+  contenderB.rev = 2;
+  contenderB.account.gold = 222;
+
+  const [resA, resB] = await Promise.all([
+    asyncFsAdapter.commitDomainSnapshot('acc_race', 'normal', 1, V3.signDomainSnapshotV3(contenderA)),
+    asyncFsAdapter.commitDomainSnapshot('acc_race', 'normal', 1, V3.signDomainSnapshotV3(contenderB)),
+  ]);
+  assert.strictEqual([resA.ok, resB.ok].filter(Boolean).length, 1, 'Exactly one concurrent desktop writer succeeds');
+  const loser = resA.ok ? resB : resA;
+  assert.strictEqual(loser.code, 'STALE', 'Concurrent desktop loser rejected with STALE');
+
+  // IO exception returns structured IntentFailureV3 instead of throwing
+  failWrites = true;
+  const contenderC = V3.deepCloneV3(resA.ok ? resA.snapshot : resB.snapshot);
+  contenderC.rev = 3;
+  const ioFailRes = await asyncFsAdapter.commitDomainSnapshot('acc_race', 'normal', 2, V3.signDomainSnapshotV3(contenderC));
+  assert.strictEqual(ioFailRes.ok, false);
+  assert.strictEqual(ioFailRes.code, 'IO', 'Desktop FS write exception maps to structured IO failure');
+
+  // Same true concurrent Promise.all CAS check on MiniGameV3StorageAdapter
+  const mgStore = new Map();
+  const asyncMgAdapter = new StorageV3.MiniGameV3StorageAdapter({
+    getStorage({ key, success }) {
+      setTimeout(() => success({ data: mgStore.get(key) ?? null }), 5);
+    },
+    setStorage({ key, data, success }) {
+      setTimeout(() => {
+        mgStore.set(key, data);
+        success();
+      }, 5);
+    },
+  });
+  await asyncMgAdapter.init();
+  assert.strictEqual((await asyncMgAdapter.commitDomainSnapshot('acc_race', 'normal', 0, baseSnap1)).ok, true);
+  const [mgA, mgB] = await Promise.all([
+    asyncMgAdapter.commitDomainSnapshot('acc_race', 'normal', 1, V3.signDomainSnapshotV3(contenderA)),
+    asyncMgAdapter.commitDomainSnapshot('acc_race', 'normal', 1, V3.signDomainSnapshotV3(contenderB)),
+  ]);
+  assert.strictEqual([mgA.ok, mgB.ok].filter(Boolean).length, 1, 'Exactly one concurrent minigame writer succeeds');
+  assert.strictEqual((mgA.ok ? mgB : mgA).code, 'STALE', 'Concurrent minigame loser rejected with STALE');
+
+  recordEvidence(
+    'S1-REVIEW-REG-01',
+    0x55aa55aa,
+    'Sunder+explicit pierce, reaction flat isolation, ward-only LoH, secPool rules, neg speed BP, compiler scope/cond/cap/cacheKey/socket-req, unsafe stash equip, save validator tree/claim whitelist, Promise.all concurrent CAS',
+    'All 9 review regression classes strictly enforced',
+    'All 9 review regression classes passed 100%'
+  );
+  console.log('[PASS] S1-REVIEW-REG-01: Review regression suite (sunder/pierce, compiler isolation, validator strictness, unsafe stash & Promise.all CAS) verified');
+}
 console.log(`[PASS] PerpetualDusk V3 · S1 Foundation Complete Suite GREEN (${evidenceRecords.length} evidence groups archived)!`);

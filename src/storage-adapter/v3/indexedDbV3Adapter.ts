@@ -13,8 +13,8 @@ import {
   deepCloneV3,
   DomainIdV3,
   DomainSnapshotV3,
+  isIntentFailureV3,
   validateDomainSnapshotV3,
-  verifyDomainSnapshotChecksumV3,
 } from '../../core-sim/v3';
 import type {
   IV3StorageAdapter,
@@ -76,7 +76,6 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
   private verifySnap(raw: unknown, accountId: string, domain: DomainIdV3): DomainSnapshotV3 | null {
     if (!raw || typeof raw !== 'object') return null;
     const snap = raw as DomainSnapshotV3;
-    if (!verifyDomainSnapshotChecksumV3(snap).valid) return null;
     const v = validateDomainSnapshotV3(snap, {
       expectedAccountId: accountId,
       expectedDomain: domain,
@@ -152,7 +151,7 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
       expectedDomain: domain,
       verifyChecksum: true,
     });
-    if (!check.ok) return check;
+    if (isIntentFailureV3(check)) return check;
 
     // Single readwrite transaction compares `rev`, stores previous valid backup, and writes new snapshot!
     return new Promise<V3CommitSnapshotResult>(resolve => {

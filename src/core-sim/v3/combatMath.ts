@@ -833,7 +833,7 @@ export function evaluateSingleDamageInstanceV3(
     for (let i = 0; i < 6; i++) {
       const el = ELEMENT_ORDER_V3[i];
       const isMatchingPath = pathPrefix !== null && eff.key === `${pathPrefix}${el}`;
-      const isGeneric = input.tagProfile.nature === 'direct' && eff.key === `flat_generic_${el}`;
+      const isGeneric = pathPrefix !== null && input.tagProfile.nature === 'direct' && eff.key === `flat_generic_${el}`;
       if (isMatchingPath || isGeneric) {
         seenFlatIds.add(eff.id);
         usedEffectSet.add(eff.id);
@@ -954,11 +954,14 @@ export function evaluateSingleDamageInstanceV3(
       usedEffectSet.add(eff.id);
       usedSourceSet.add(eff.sourceId);
     } else if (eff.key === 'crit_chance') {
-      seenCritIds.add(eff.id);
       if (eff.op === 'cap') {
+        seenCritIds.add(eff.id);
         explicitCritCap = Math.min(1.0, Math.max(explicitCritCap, eff.normalizedValue));
-      } else {
+      } else if (eff.op === 'flat' || eff.op === 'inc') {
+        seenCritIds.add(eff.id);
         bonusCritChance += eff.normalizedValue;
+      } else {
+        continue;
       }
       usedEffectSet.add(eff.id);
       usedSourceSet.add(eff.sourceId);
@@ -997,20 +1000,28 @@ export function evaluateSingleDamageInstanceV3(
     : zeroVec6();
   const activeSunders: Partial<Record<ElementV3, boolean>> = { ...(input.activeSunders || {}) };
 
-  if (!input.actorPersonalPiercePctPts) {
+  const needPierceFromEffects = !input.actorPersonalPiercePctPts;
+  const needSunderFromEffects = input.activeSunders === undefined;
+  if (needPierceFromEffects || needSunderFromEffects) {
     const seenPierceIds = new Set<string>();
+    const seenSunderIds = new Set<string>();
     for (const eff of activeEffects) {
-      if (seenPierceIds.has(eff.id)) continue;
       for (let i = 0; i < 6; i++) {
         const el = ELEMENT_ORDER_V3[i];
-        if (eff.key === `pierce_${el}` && eff.op === 'flat') {
+        if (needPierceFromEffects && eff.key === `pierce_${el}` && eff.op === 'flat' && !seenPierceIds.has(eff.id)) {
           seenPierceIds.add(eff.id);
           // Pierce stored in normalizedValue as ratio -> convert to pctPts (* 100)
           personalPierce[i] += eff.unit === 'pct_point' || eff.unit === 'ratio' ? eff.normalizedValue * 100 : eff.rawValue;
           usedEffectSet.add(eff.id);
           usedSourceSet.add(eff.sourceId);
-        } else if (eff.key === `sunder_${el}` && eff.op === 'grant' && eff.normalizedValue > 0) {
-          seenPierceIds.add(eff.id);
+        } else if (
+          needSunderFromEffects &&
+          eff.key === `sunder_${el}` &&
+          eff.op === 'grant' &&
+          eff.normalizedValue > 0 &&
+          !seenSunderIds.has(eff.id)
+        ) {
+          seenSunderIds.add(eff.id);
           activeSunders[el] = true;
           usedEffectSet.add(eff.id);
           usedSourceSet.add(eff.sourceId);
@@ -1282,6 +1293,8 @@ export function resolveHitLeechAndRecoveryV3(params: {
   mode: ActionTagProfileV3['mode'];
   nature: ActionTagProfileV3['nature'];
   actualLifeDamageDealt: number;
+  /** Whether the direct hit dealt positive life OR ward damage (defaults to actualLifeDamageDealt > 0) */
+  isEffectiveHit?: boolean;
   attackLeechRatio: number;
   spellLeechRatio: number;
   lifeOnHitFlat?: number;
@@ -1300,7 +1313,8 @@ export function resolveHitLeechAndRecoveryV3(params: {
   lifeRecovered: number;
   wardRecovered: number;
 } {
-  if (params.actualLifeDamageDealt <= 0 && (params.lifeOnHitFlat ?? 0) <= 0) {
+  const effectiveHit = params.isEffectiveHit ?? params.actualLifeDamageDealt > 0;
+  if (params.actualLifeDamageDealt <= 0 && (!effectiveHit || (params.lifeOnHitFlat ?? 0) <= 0)) {
     return { rawRecovery: 0, cappedTotalRecovery: 0, lifeRecovered: 0, wardRecovered: 0 };
   }
   const diffMult = getDifficultyLeechFactorV3(params.difficulty);
@@ -1314,7 +1328,7 @@ export function resolveHitLeechAndRecoveryV3(params: {
     } else if (params.mode === 'summon' && params.summonLinkAuthorized) {
       rawLeech += params.actualLifeDamageDealt * 0.02;
     }
-    if (params.actualLifeDamageDealt > 0 && (params.lifeOnHitFlat ?? 0) > 0) {
+    if (effectiveHit && (params.lifeOnHitFlat ?? 0) > 0) {
       const eff = Math.min(1, Math.max(0, (params.addedEffectiveness ?? 1) * (params.segmentWeight ?? 1)));
       rawLeech += (params.lifeOnHitFlat || 0) * eff;
     }

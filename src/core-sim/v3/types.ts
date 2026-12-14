@@ -449,6 +449,10 @@ export interface IntentFailureV3 {
   reason: string;
 }
 
+export function isIntentFailureV3(value: { ok: boolean }): value is IntentFailureV3 {
+  return value.ok === false;
+}
+
 export interface IntentPlanV3 {
   ok: true;
   commandId: string;

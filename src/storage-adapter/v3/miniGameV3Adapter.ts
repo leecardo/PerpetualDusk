@@ -8,8 +8,8 @@ import {
   deepCloneV3,
   DomainIdV3,
   DomainSnapshotV3,
+  isIntentFailureV3,
   validateDomainSnapshotV3,
-  verifyDomainSnapshotChecksumV3,
 } from '../../core-sim/v3';
 import type { MiniGameKvApi } from '../miniGameAdapter';
 import type {
@@ -34,7 +34,7 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
   private api: MiniGameKvApi | null;
   private _readOnly = false;
   public faultHooks: V3FaultInjectionHooks = {};
-
+  private commitQueueByNs = new Map<string, Promise<unknown>>();
   constructor(customApi?: MiniGameKvApi) {
     const g = globalThis as any;
     this.api = customApi || g.wx || g.tt || null;
@@ -78,7 +78,6 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw) as DomainSnapshotV3;
-      if (!verifyDomainSnapshotChecksumV3(parsed).valid) return null;
       const v = validateDomainSnapshotV3(parsed, {
         expectedAccountId: accountId,
         expectedDomain: domain,
@@ -136,6 +135,18 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
     };
   }
 
+  private serializeCommit<T>(ns: string, task: () => Promise<T>): Promise<T> {
+    const prev = this.commitQueueByNs.get(ns) ?? Promise.resolve();
+    const run = prev.catch(() => undefined).then(task);
+    const tail = run.finally(() => {
+      if (this.commitQueueByNs.get(ns) === tail) {
+        this.commitQueueByNs.delete(ns);
+      }
+    });
+    this.commitQueueByNs.set(ns, tail);
+    return run;
+  }
+
   async commitDomainSnapshot(
     accountId: string,
     domain: DomainIdV3,
@@ -158,7 +169,30 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
       expectedDomain: domain,
       verifyChecksum: true,
     });
-    if (!check.ok) return check;
+    if (isIntentFailureV3(check)) return check;
+
+    return this.serializeCommit(ns, () =>
+      this.commitDomainSnapshotSerialized(ns, accountId, domain, expectedRev, nextSnapshot)
+    );
+  }
+
+  private async commitDomainSnapshotSerialized(
+    ns: string,
+    accountId: string,
+    domain: DomainIdV3,
+    expectedRev: number,
+    nextSnapshot: DomainSnapshotV3
+  ): Promise<V3CommitSnapshotResult> {
+    if (this._readOnly) {
+      return {
+        ok: false,
+        code: 'IO',
+        field: 'adapter.isReadOnly',
+        required: false,
+        actual: true,
+        reason: 'MiniGame V3 adapter entered read-only mode',
+      };
+    }
 
     const currentLoaded = await this.loadDomainSnapshot(accountId, domain);
     if (currentLoaded.status === 'readonly_recovery') {

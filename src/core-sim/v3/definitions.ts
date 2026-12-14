@@ -313,6 +313,23 @@ const ALLOWED_BASE_META_KEYS = new Set([
   'reqAttr',
 ]);
 
+const VALID_SLOT_GROUPS = new Set([
+  'weapon_1h',
+  'weapon_2h',
+  'shield',
+  'quiver',
+  'caster_offhand',
+  'armor',
+  'helm',
+  'ring',
+  'amulet',
+  'gloves',
+  'boots',
+  'belt',
+]);
+
+const VALID_REQ_ATTR_STATS = new Set(['str', 'dex', 'ene']);
+
 export interface DefinitionValidationErrorV3 {
   path: string;
   code:
@@ -598,6 +615,7 @@ export function validateAndCompileDefinitionsV3(
   const seenDefIds = new Set<string>();
   const seenEffectIds = new Set<string>();
   const normalizedDefs: NormalizedDefinitionV3[] = [];
+  const origEffectIndexById = new Map<string, number>();
 
   for (let dIdx = 0; dIdx < rawDefinitions.length; dIdx++) {
     const dPath = `definitions[${dIdx}]`;
@@ -711,6 +729,40 @@ export function validateAndCompileDefinitionsV3(
             message: 'baseFrames must be integer >= 0',
           });
         }
+        if (typeof bm.familyCode !== 'string' || !ASCII_ID_RE.test(bm.familyCode)) {
+          errors.push({ path: `${dPath}.baseMeta.familyCode`, code: 'INVALID_ID', message: 'familyCode must be non-empty ASCII' });
+        }
+        if (bm.tier !== 1 && bm.tier !== 2 && bm.tier !== 3) {
+          errors.push({ path: `${dPath}.baseMeta.tier`, code: 'UNKNOWN_ENUM', message: 'tier must be 1, 2, or 3' });
+        }
+        if (typeof bm.slotGroup !== 'string' || !VALID_SLOT_GROUPS.has(bm.slotGroup)) {
+          errors.push({ path: `${dPath}.baseMeta.slotGroup`, code: 'UNKNOWN_ENUM', message: `Invalid slotGroup "${String(bm.slotGroup)}"` });
+        }
+        if (typeof bm.maxSockets !== 'number' || !Number.isInteger(bm.maxSockets) || bm.maxSockets < 0 || bm.maxSockets > 6) {
+          errors.push({ path: `${dPath}.baseMeta.maxSockets`, code: 'NEGATIVE_FORBIDDEN', message: 'maxSockets must be integer in 0..6' });
+        }
+        if (typeof bm.reqLevel !== 'number' || !Number.isInteger(bm.reqLevel) || bm.reqLevel < 1 || bm.reqLevel > 99) {
+          errors.push({ path: `${dPath}.baseMeta.reqLevel`, code: 'ILLEGAL_COMBINATION', message: 'reqLevel must be integer in 1..99' });
+        }
+        if (bm.reqAttr !== undefined) {
+          const ra = bm.reqAttr as Record<string, unknown>;
+          if (
+            !ra ||
+            typeof ra !== 'object' ||
+            Array.isArray(ra) ||
+            typeof ra.stat !== 'string' ||
+            !VALID_REQ_ATTR_STATS.has(ra.stat) ||
+            typeof ra.value !== 'number' ||
+            !Number.isFinite(ra.value) ||
+            ra.value < 0
+          ) {
+            errors.push({
+              path: `${dPath}.baseMeta.reqAttr`,
+              code: 'ILLEGAL_COMBINATION',
+              message: 'reqAttr must be { stat: "str"|"dex"|"ene", value >= 0 }',
+            });
+          }
+        }
         baseMeta = defRec.baseMeta as BaseEquipMetaV3;
       }
     }
@@ -752,6 +804,7 @@ export function validateAndCompileDefinitionsV3(
           });
         } else {
           seenEffectIds.add(effId);
+          origEffectIndexById.set(effId, eIdx);
         }
 
         const sourceId = typeof eff.sourceId === 'string' ? eff.sourceId : '';
@@ -985,7 +1038,8 @@ export function validateAndCompileDefinitionsV3(
     const edges: Array<{ targetId: string; path: string }> = [];
     def.effects.forEach((eff, eIdx) => {
       if (eff.refId) {
-        const path = `definitions[${dIdx}].effects[${eIdx}].refId`;
+        const origIdx = origEffectIndexById.get(eff.id) ?? eIdx;
+        const path = `definitions[${dIdx}].effects[${origIdx}].refId`;
         if (!defIndexMap.has(eff.refId)) {
           errors.push({
             path,

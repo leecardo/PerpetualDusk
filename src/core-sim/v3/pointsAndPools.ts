@@ -494,8 +494,11 @@ export function resolveSecondaryPoolV3(
       `[V3 SecondaryPool] Secondary hard points (${h}) exceed level ${level} secondary budget (${budget.secondaryPoolMax})`
     );
   }
-  if (secondaryMastery !== null && level < 10 && h > 0) {
+  if (secondaryMastery !== null && level < 10) {
     throw new Error('[V3 SecondaryPool] Secondary mastery unlocks at level 10 (pre-L10 points stay banked)');
+  }
+  if (secondaryMastery === null && h > 0) {
+    throw new Error('[V3 SecondaryPool] Cannot invest secondary hard points before selecting a secondary mastery');
   }
   if (secondaryMastery === primaryMastery) {
     throw new Error(`[V3 SecondaryPool] Secondary mastery cannot equal primary mastery ("${primaryMastery}")`);

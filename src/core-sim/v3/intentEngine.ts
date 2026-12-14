@@ -9,7 +9,7 @@
 
 import { verifyAcyclicEquipmentRequirementsV3 } from './compiler';
 import { DefinitionRegistryV3 } from './definitions';
-import { resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
+import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
 import {
   deepCloneV3,
   freezeExpertCharacterOnDeathV3,
@@ -24,6 +24,7 @@ import {
   IntentCommitResultV3,
   IntentErrorCodeV3,
   IntentFailureV3,
+  isIntentFailureV3,
   IntentPlanResultV3,
   IntentPlanV3,
   IntentV3,
@@ -179,6 +180,7 @@ function simulateIntentOnClone(
       if (mutexNode !== undefined) sl.mutexNode = mutexNode as MutexNodeChoiceV3;
 
       try {
+        calcBaseVitalsAndSpellScaleV3(sl.level, sl.allocatedAttrs);
         const priTree = resolvePrimarySkillTreeV3(sl.level, sl.priHardRanks, {}, sl.mutexNode);
         resolveSecondaryPoolV3(
           sl.level,
@@ -222,6 +224,15 @@ function simulateIntentOnClone(
           `Item "${uid}" is currently occupied by another slot or container`
         );
       }
+      if (loc.kind === 'stash' && !sl.atSafeZone) {
+        return makeFailure(
+          'UNSAFE',
+          `slots.${sl.slotId}.atSafeZone`,
+          true,
+          false,
+          'Must be at safe zone to equip directly from shared stash'
+        );
+      }
 
       // Remove item from its old container
       if (loc.kind === 'stash') {
@@ -239,7 +250,7 @@ function simulateIntentOnClone(
         if (sl.bagUids.length < sl.bagCapacity) {
           sl.bagUids.push(displacedUid);
           dispItem.location = { kind: 'bag', slotId: sl.slotId };
-        } else if (next.account.sharedStashUids.length < next.account.stashCapacity) {
+        } else if (sl.atSafeZone && next.account.sharedStashUids.length < next.account.stashCapacity) {
           next.account.sharedStashUids.push(displacedUid);
           dispItem.location = { kind: 'stash' };
         } else {
@@ -520,7 +531,7 @@ function simulateIntentOnClone(
     verifyChecksum: true,
     registry,
   });
-  if (!postCheck.ok) {
+  if (isIntentFailureV3(postCheck)) {
     return postCheck;
   }
 
@@ -549,7 +560,7 @@ export function planIntentV3(
   registry: DefinitionRegistryV3
 ): IntentPlanResultV3 {
   const sim = simulateIntentOnClone(snapshot, intent, registry);
-  if (!sim.ok) return sim;
+  if (isIntentFailureV3(sim)) return sim;
   return sim.plan;
 }
 
@@ -584,7 +595,7 @@ export async function commitIntentV3(
   }
 
   const sim = simulateIntentOnClone(loaded.snapshot, intent, registry);
-  if (!sim.ok) return sim;
+  if (isIntentFailureV3(sim)) return sim;
 
   const commitRes = await storagePort.commitDomainSnapshot(
     accountId,
@@ -592,7 +603,7 @@ export async function commitIntentV3(
     intent.expectedRev,
     sim.mutatedSnapshot
   );
-  if (!commitRes.ok) return commitRes;
+  if (isIntentFailureV3(commitRes)) return commitRes;
 
   return {
     ok: true,
