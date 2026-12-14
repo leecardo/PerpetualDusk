@@ -82,5 +82,7 @@ perpetual-dusk/
     ├── 11_INVENTORY_REFACTOR.md      # 行囊与共享仓库三阶段全量重构规格与交付记录
     ├── 12_WORKSHOP_REFACTOR.md       # 赫拉迪姆祭坛（工坊）重构开发规格与验收用例
     ├── 13_CHARACTER_REFACTOR.md      # 角色栏四分页重构开发规格与验收用例
-    └── 14_BATTLE_REFACTOR.md         # 征战页面重构开发规格与验收用例
+    ├── 14_BATTLE_REFACTOR.md         # 征战页面重构开发规格与验收用例
+    ├── 15_GRAIL_REFACTOR.md          # 圣杯页面重构开发规格与验收用例
+    └── 16_CODEX_REFACTOR.md          # 圣典页面重构开发规格与验收用例
 ```
