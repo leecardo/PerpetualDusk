@@ -7564,7 +7564,7 @@ input:focus-visible {
     }
     if (params.stacks.length < params.maxStacks) {
       params.stacks.push(params.newStack);
-      return { applied: true, replacedStackId: null };
+      return { applied: true, replacedStack: null, replacedStackId: null };
     }
     let weakestIdx = 0;
     for (let i = 1; i < params.stacks.length; i++) {
@@ -7578,15 +7578,16 @@ input:focus-visible {
     }
     const weakest = params.stacks[weakestIdx];
     if (params.newStack.dpsSnapshot < weakest.dpsSnapshot - 1e-12) {
-      return { applied: false, replacedStackId: null };
+      return { applied: false, replacedStack: null, replacedStackId: null };
     }
     const replacedId = weakest.stackId;
     params.stacks[weakestIdx] = params.newStack;
-    return { applied: true, replacedStackId: replacedId };
+    return { applied: true, replacedStack: weakest, replacedStackId: replacedId };
   }
   function applyHitAilmentsAndReactionsV3(input) {
     const events = [];
     const reactions = [];
+    const partialDotSettlements = [];
     const appliedAilments = [];
     const rejectedWeakerDots = [];
     let triggeredAdvancedReaction = null;
@@ -7594,6 +7595,20 @@ input:focus-visible {
     let shockDischarged = false;
     let freezeOrStaggerTriggered = "none";
     let knockbackResult = "none";
+    if (!input.isEffectiveHit) {
+      return {
+        appliedAilments,
+        rejectedWeakerDots,
+        triggeredAdvancedReaction,
+        reactions,
+        partialDotSettlements,
+        arcaneMarkDetonated,
+        shockDischarged,
+        freezeOrStaggerTriggered,
+        knockbackResult,
+        events
+      };
+    }
     const targetDef = input.primaryTarget.defense;
     const targetState = input.primaryTarget.ailmentState;
     const targetAliveForStates = targetDef.currentLife > 0;
@@ -7603,6 +7618,39 @@ input:focus-visible {
     ];
     const ownerId = input.applicator.ownerId;
     const proc = Math.min(1, Math.max(0, input.procCoeff));
+    const preCheckMods = inspectTargetAilmentModifiersV3(targetState, input.frame);
+    const hitTagSet = /* @__PURE__ */ new Set([
+      input.actionId,
+      input.isDirectHit ? "direct" : "dot",
+      ...input.actionTags ?? [],
+      ...input.applicator.nativeElements ?? []
+    ]);
+    for (let i = 0; i < 6; i++) {
+      if (input.ailmentBase[i] > 0) hitTagSet.add(ELEMENT_ORDER_V3[i]);
+    }
+    const hitCondCtx = {
+      tags: hitTagSet,
+      hpRatio: input.applicator.conditionContext?.hpRatio ?? 1,
+      resources: input.applicator.conditionContext?.resources ?? {},
+      enemyCount: input.applicator.conditionContext?.enemyCount ?? 1,
+      targetStates: {
+        bleed: preCheckMods.bleedStacksTotal,
+        ignite: preCheckMods.igniteStacksTotal,
+        poison: preCheckMods.poisonStacksTotal,
+        shock: preCheckMods.shockStacksTotal,
+        arcane_mark: preCheckMods.arcaneMarkStacksTotal,
+        chill: targetState.chillAmount,
+        frozen: preCheckMods.isFrozen ? 1 : 0,
+        staggered: preCheckMods.isStaggered ? 1 : 0,
+        ...input.applicator.conditionContext?.targetStates ?? {}
+      },
+      isBoss: input.applicator.conditionContext?.isBoss ?? Boolean(targetDef.isBoss || targetState.isBoss),
+      isElite: input.applicator.conditionContext?.isElite ?? Boolean(targetDef.isElite),
+      activeHand: input.applicator.conditionContext?.activeHand ?? "main",
+      activeWeaponFamily: input.applicator.conditionContext?.activeWeaponFamily ?? null,
+      routeKey: input.applicator.conditionContext?.routeKey ?? "",
+      mutexNode: input.applicator.conditionContext?.mutexNode ?? "none"
+    };
     let bleedChanceBonus = (input.extraAilmentChancePctPts?.bleed ?? 0) / 100;
     let igniteChanceBonus = (input.extraAilmentChancePctPts?.ignite ?? 0) / 100;
     let poisonChanceBonus = (input.extraAilmentChancePctPts?.poison ?? 0) / 100;
@@ -7616,6 +7664,8 @@ input:focus-visible {
     const seenEff = /* @__PURE__ */ new Set();
     for (const eff of input.applicator.effects) {
       if (seenEff.has(eff.id)) continue;
+      if (!evaluateConditionTreeV3(eff.condition, hitCondCtx)) continue;
+      if (eff.matchTags.length > 0 && eff.matchTags.some((mt) => !hitTagSet.has(mt))) continue;
       seenEff.add(eff.id);
       switch (eff.key) {
         case "bleed_chance":
@@ -7691,7 +7741,10 @@ input:focus-visible {
                 input.seqCounter,
                 true
               );
-              events.push(...settled.events);
+              if (settled.events.length > 0) {
+                partialDotSettlements.push(settled);
+                events.push(...settled.events);
+              }
               targetState.dotStacksBySource[k] = [];
             }
           }
@@ -7760,6 +7813,20 @@ input:focus-visible {
         }
         allPoisonRefs.sort((a, b) => a.stack.appliedSeq - b.stack.appliedSeq);
         const oldest3 = allPoisonRefs.slice(0, 3);
+        if (oldest3.length > 0 && targetDef.currentLife > 0) {
+          const settled = settleDotStackListUpToFrameV3(
+            oldest3.map((o) => o.stack),
+            input.frame,
+            targetDef,
+            targetState,
+            input.seqCounter,
+            true
+          );
+          if (settled.events.length > 0) {
+            partialDotSettlements.push(settled);
+            events.push(...settled.events);
+          }
+        }
         const consumedIds = new Set(oldest3.map((o) => o.stack.stackId));
         let unamplifiedRemainingTotal = 0;
         for (const item of oldest3) {
@@ -7799,6 +7866,7 @@ input:focus-visible {
         rejectedWeakerDots,
         triggeredAdvancedReaction,
         reactions,
+        partialDotSettlements,
         arcaneMarkDetonated,
         shockDischarged,
         freezeOrStaggerTriggered,
@@ -7844,6 +7912,20 @@ input:focus-visible {
             sourceIds: dotMod.sourceIds
           }
         });
+        if (up.replacedStack && targetDef.currentLife > 0) {
+          const settled = settleDotStackListUpToFrameV3(
+            [up.replacedStack],
+            input.frame,
+            targetDef,
+            targetState,
+            input.seqCounter,
+            true
+          );
+          if (settled.events.length > 0) {
+            partialDotSettlements.push(settled);
+            events.push(...settled.events);
+          }
+        }
         if (up.applied) {
           appliedAilments.push("phys");
           events.push(
@@ -7905,6 +7987,20 @@ input:focus-visible {
             sourceIds: dotMod.sourceIds
           }
         });
+        if (up.replacedStack && targetDef.currentLife > 0) {
+          const settled = settleDotStackListUpToFrameV3(
+            [up.replacedStack],
+            input.frame,
+            targetDef,
+            targetState,
+            input.seqCounter,
+            true
+          );
+          if (settled.events.length > 0) {
+            partialDotSettlements.push(settled);
+            events.push(...settled.events);
+          }
+        }
         if (up.applied) {
           appliedAilments.push("fire");
           events.push(
@@ -8097,6 +8193,7 @@ input:focus-visible {
           element: "poison",
           actorId: input.applicator.actorId,
           ownerId,
+          ownerActorLevel: input.applicator.actorLevel,
           actionId: input.actionId,
           appliedSeq: appSeq,
           startFrame: input.frame,
@@ -8110,6 +8207,20 @@ input:focus-visible {
           sourceIds: dotMod.sourceIds
         }
       });
+      if (up.replacedStack && targetDef.currentLife > 0) {
+        const settled = settleDotStackListUpToFrameV3(
+          [up.replacedStack],
+          input.frame,
+          targetDef,
+          targetState,
+          input.seqCounter,
+          true
+        );
+        if (settled.events.length > 0) {
+          partialDotSettlements.push(settled);
+          events.push(...settled.events);
+        }
+      }
       if (up.applied) {
         appliedAilments.push("poison");
         events.push(
@@ -8257,6 +8368,7 @@ input:focus-visible {
       rejectedWeakerDots,
       triggeredAdvancedReaction,
       reactions,
+      partialDotSettlements,
       arcaneMarkDetonated,
       shockDischarged,
       freezeOrStaggerTriggered,
@@ -8679,7 +8791,6 @@ input:focus-visible {
               if (usedExtra >= MAX_SHARED_EXTRA_HITS_PER_TARGET_V3) break;
               sharedExtraQuotaUsed.set(state.currentTarget.targetId, usedExtra + 1);
               concentrated += 1;
-              splitDispatchedAny = true;
               const ok = recordCollision(
                 state.projIdx,
                 1,
@@ -8732,12 +8843,14 @@ input:focus-visible {
         break;
       }
       let chosen = null;
+      let fizzledOnDeadTarget = false;
       while (unhitCursor < sortedInitialTargets.length) {
         const cand = sortedInitialTargets[unhitCursor++].target;
         if (primaryHitTargets.has(cand.targetId)) continue;
         if (config.deadAfterReleaseTargetIds?.has(cand.targetId) || !cand.isAlive()) {
           if (!isHoming) {
             chosen = null;
+            fizzledOnDeadTarget = true;
             fizzledInitialCount += 1;
             break;
           }
@@ -8745,6 +8858,9 @@ input:focus-visible {
         }
         chosen = cand;
         break;
+      }
+      if (fizzledOnDeadTarget) {
+        continue;
       }
       if (chosen) {
         primaryHitTargets.add(chosen.targetId);
@@ -8783,9 +8899,7 @@ input:focus-visible {
           fizzledInitialCount += 1;
         }
       } else {
-        if (unhitCursor >= sortedInitialTargets.length) {
-          fizzledInitialCount += 1;
-        }
+        fizzledInitialCount += 1;
       }
     }
     return {
@@ -8982,10 +9096,18 @@ input:focus-visible {
   }
   function buildTriggerSpecsFromEffectsV3(params) {
     const specs = [];
-    let globalDepth2 = Boolean(params.allowDepth2Granted);
+    let unconditionalDepth2 = Boolean(params.allowDepth2Granted);
+    const conditionalDepth2Rules = [];
     for (const eff of params.effects) {
       if (eff.key === "authorize_trigger_depth2" && eff.normalizedValue > 0) {
-        globalDepth2 = true;
+        if (eff.condition.kind === "always" && eff.matchTags.length === 0) {
+          unconditionalDepth2 = true;
+        } else {
+          conditionalDepth2Rules.push({
+            condition: eff.condition,
+            matchTags: eff.matchTags
+          });
+        }
       }
     }
     for (const eff of params.effects) {
@@ -9009,18 +9131,20 @@ input:focus-visible {
         group: eff.group && eff.group !== "default" ? eff.group : "none",
         matchTags: eff.matchTags,
         condition: eff.condition,
-        allowDepth2: globalDepth2
+        allowDepth2: unconditionalDepth2,
+        depth2AuthRules: conditionalDepth2Rules.length > 0 ? conditionalDepth2Rules : void 0
       });
     }
     return specs;
   }
-  var TriggerBudgetRuntimeV3 = class {
+  var TriggerBudgetRuntimeV3 = class _TriggerBudgetRuntimeV3 {
     /** Keyed by `${ownerId}::${canonicalEffectKey}` -> nextReadyFrame */
     _personalReadyFrame = /* @__PURE__ */ new Map();
     /** Keyed by `${ownerId}::${group}` -> nextReadyFrame */
     _groupReadyFrame = /* @__PURE__ */ new Map();
-    /** Keyed by `${ownerId}::${rootSeq}` -> count fired in this root */
+    /** Keyed by `${ownerId}::${rootSeq}` -> count fired in this root (bounded FIFO cap <= 256) */
     _rootCount = /* @__PURE__ */ new Map();
+    static _MAX_TRACKED_ROOT_ENTRIES = 256;
     /** Keyed by `${ownerId}` -> fired frame timestamps */
     _ownerWindowTimestamps = /* @__PURE__ */ new Map();
     getPersonalReadyFrame(ownerId, canonicalEffectKey) {
@@ -9075,7 +9199,7 @@ input:focus-visible {
           root: ctx.rootSeq,
           parent: ctx.parentEventSeq,
           depth: ctx.parentDepth + 1,
-          actor: spec.actorId,
+          actor: spec.hook === "on_summon_hit" ? ctx.actorId : spec.actorId,
           owner: spec.ownerId,
           target: ctx.targetId,
           action: spec.refActionId,
@@ -9131,7 +9255,12 @@ input:focus-visible {
           continue;
         }
         const nextDepth = eventCtx.parentDepth + 1;
-        const maxAllowedDepth = spec.allowDepth2 ? EXPLICIT_AUTHORIZED_MAX_TRIGGER_DEPTH_V3 : DEFAULT_MAX_TRIGGER_DEPTH_V3;
+        const depth2Authorized = Boolean(spec.allowDepth2) || Boolean(
+          spec.depth2AuthRules?.some(
+            (rule) => evaluateConditionTreeV3(rule.condition, condCtx) && rule.matchTags.every((mt) => tagSet.has(mt))
+          )
+        );
+        const maxAllowedDepth = depth2Authorized ? EXPLICIT_AUTHORIZED_MAX_TRIGGER_DEPTH_V3 : DEFAULT_MAX_TRIGGER_DEPTH_V3;
         if (nextDepth > maxAllowedDepth) {
           emitReject(spec, eventCtx, "depth_exceeded");
           continue;
@@ -9207,15 +9336,21 @@ input:focus-visible {
           }
         }
         this._rootCount.set(rKey, usedInRoot + 1);
+        while (this._rootCount.size > _TriggerBudgetRuntimeV3._MAX_TRACKED_ROOT_ENTRIES) {
+          const oldestKey = this._rootCount.keys().next().value;
+          if (oldestKey === void 0) break;
+          this._rootCount.delete(oldestKey);
+        }
         const winArr = this._ownerWindowTimestamps.get(spec.ownerId) ?? [];
         winArr.push(eventCtx.frame);
         this._ownerWindowTimestamps.set(spec.ownerId, winArr);
+        const resolvedActorId = spec.hook === "on_summon_hit" ? eventCtx.actorId : spec.actorId;
         const fireEv = createCombatEventV3(params.seqCounter, {
           frame: eventCtx.frame,
           root: eventCtx.rootSeq,
           parent: eventCtx.parentEventSeq,
           depth: nextDepth,
-          actor: spec.actorId,
+          actor: resolvedActorId,
           owner: spec.ownerId,
           target: eventCtx.targetId,
           action: spec.refActionId,
@@ -9242,7 +9377,7 @@ input:focus-visible {
           canonicalEffectKey: spec.canonicalEffectKey,
           refActionId: spec.refActionId,
           ownerId: spec.ownerId,
-          actorId: spec.actorId,
+          actorId: resolvedActorId,
           targetId: eventCtx.targetId,
           frame: eventCtx.frame,
           rootSeq: eventCtx.rootSeq,
@@ -10095,6 +10230,7 @@ input:focus-visible {
     _incomingBuffer = [];
     _incomingHead = 0;
     _incomingTotalRecorded = 0;
+    _lastEvictedIncomingFrame = -1;
     _latestFrame = 0;
     resetEncounter() {
       this._encounter = createEmptyLedgerSliceV3();
@@ -10191,6 +10327,10 @@ input:focus-visible {
       if (this._incomingBuffer.length < MAX_RECENT_INCOMING_BUFFER_V3) {
         this._incomingBuffer.push(cloned);
       } else {
+        const evicted = this._incomingBuffer[this._incomingHead];
+        if (evicted) {
+          this._lastEvictedIncomingFrame = Math.max(this._lastEvictedIncomingFrame, evicted.frame);
+        }
         this._incomingBuffer[this._incomingHead] = cloned;
         this._incomingHead = (this._incomingHead + 1) % MAX_RECENT_INCOMING_BUFFER_V3;
       }
@@ -10284,7 +10424,7 @@ input:focus-visible {
       const windowStartFrame = Math.max(0, deathFrame - DEATH_RECAP_WINDOW_FRAMES_V3);
       const allRecent = this.getRecentIncomingChronological();
       const missingFields = [];
-      if (this._incomingTotalRecorded > MAX_RECENT_INCOMING_BUFFER_V3 && allRecent.length > 0 && allRecent[0].frame > windowStartFrame) {
+      if (this._incomingTotalRecorded > MAX_RECENT_INCOMING_BUFFER_V3 && (this._lastEvictedIncomingFrame >= windowStartFrame || allRecent.length > 0 && allRecent[0].frame > windowStartFrame)) {
         missingFields.push("older_incoming_hits_evicted_beyond_128_buffer");
       }
       const inWindow = allRecent.filter(
@@ -10574,8 +10714,6 @@ input:focus-visible {
       registeredTriggers: params.registeredTriggers ? [...params.registeredTriggers] : [],
       triggeredActionCatalog: params.triggeredActionCatalog ? { ...params.triggeredActionCatalog } : {},
       rotationActions: params.rotationActions ? [...params.rotationActions] : [],
-      pendingTriggerQueue: [],
-      nextTriggerOrderId: 1,
       corpses: [],
       ledger: new BattleAnalyticsLedgerV3(),
       rewards: {
@@ -10659,7 +10797,7 @@ input:focus-visible {
     }
     return { lifeRecovered: actualLifeGain, wardRecovered: actualWardGain };
   }
-  function claimEnemyFirstDeathIfDeadV3(state, enemy, frame, killerActorId, killerActionId, rootSeq, parentSeq, depth, outEvents, outTriggerContexts, ancestorKeys = []) {
+  function claimEnemyFirstDeathIfDeadV3(state, enemy, frame, killerActorId, killerActionId, rootSeq, parentSeq, depth, outEvents, outTriggerContexts, ancestorKeys = [], parentModeTag) {
     if (enemy.defense.currentLife > 0 || enemy.firstDeathRewardClaimed) {
       return false;
     }
@@ -10677,7 +10815,12 @@ input:focus-visible {
       target: enemy.unitId,
       action: killerActionId,
       kind: "kill",
-      tags: ["kill", ...enemy.isBoss ? ["boss"] : [], ...enemy.isElite ? ["elite"] : []],
+      tags: [
+        "kill",
+        ...parentModeTag ? [parentModeTag] : [],
+        ...enemy.isBoss ? ["boss"] : [],
+        ...enemy.isElite ? ["elite"] : []
+      ],
       sourceIds: [],
       flags: [`xp:${enemy.xpReward}`, "unique_first_death_reward"]
     });
@@ -10690,6 +10833,7 @@ input:focus-visible {
       parentEventSeq: killEv.seq,
       parentDepth: killEv.depth,
       parentActionId: killerActionId,
+      parentModeTag,
       actorId: killerActorId,
       ownerId: state.hero.unitId,
       targetId: enemy.unitId,
@@ -10763,6 +10907,15 @@ input:focus-visible {
     hero.heat = Math.min(MAX_HEAT_V3, Math.max(0, hero.heat));
     hero.charges = Math.min(MAX_CHARGES_V3, Math.max(0, hero.charges));
     hero.bone = Math.min(MAX_BONE_V3, Math.max(0, hero.bone));
+    const sus = extractHeroSustainStatsFromEffects(newCompiled.effects);
+    hero.attackLeechRatio = sus.attackLeechRatio;
+    hero.spellLeechRatio = sus.spellLeechRatio;
+    hero.lifeOnHitFlat = sus.lifeOnHitFlat;
+    hero.reflectPhysFlat = sus.reflectPhysFlat;
+    hero.dotLeechAuthorized = sus.dotLeechAuthorized;
+    hero.summonLeechLinkAuthorized = sus.summonLeechLinkAuthorized;
+    hero.leechToWardAuthorized = sus.leechToWardAuthorized;
+    hero.manaShieldEnabled = sus.manaShieldEnabled;
     state.summonWhitelist = compileSummonWhitelistProfileV3(newCompiled.effects);
     state.trapWhitelist = compileTrapWhitelistProfileV3(
       newCompiled.effects,
@@ -10908,6 +11061,8 @@ input:focus-visible {
         ailmentState: e.ailments,
         distanceFromPrimary: Math.hypot(e.x - enemy.x, e.y - enemy.y)
       }));
+      const activeHandForCond = params.baseSource.kind === "weapon" ? params.baseSource.handStats.hand : "main";
+      const activeWeaponFamilyForCond = params.baseSource.kind === "weapon" ? params.baseSource.handStats.familyCode : null;
       const ailRes = applyHitAilmentsAndReactionsV3({
         frame: params.frame,
         seqCounter: state.seqCounter,
@@ -10917,6 +11072,10 @@ input:focus-visible {
           depth: primaryEv.depth
         },
         actionId: params.action.actionId,
+        actionTags: [
+          ...primaryEv.tags,
+          ...params.action.skillSlot ? [`slot:${params.action.skillSlot}`] : []
+        ],
         isDirectHit: mergedTagProfile.nature === "direct",
         isEffectiveHit: hitRes.isEffectiveHit,
         converted: hitRes.converted,
@@ -10934,7 +11093,27 @@ input:focus-visible {
           personalPiercePctPts: params.personalPiercePctPts,
           activeSunders: params.activeSunders,
           nonNativeResonanceAilmentBonusRatio: params.actorKind === "hero" ? state.hero.compiled.secondaryPool.resonanceNonNativeAilmentBonusPctPts / 100 : 0,
-          nativeElements: mergedTagProfile.nativeElements
+          nativeElements: mergedTagProfile.nativeElements,
+          conditionContext: {
+            hpRatio: state.hero.currentLife / Math.max(1, state.hero.compiled.maxLife),
+            enemyCount: Math.max(1, aliveEnemyCount),
+            resources: {
+              mana: state.hero.currentMana,
+              life: state.hero.currentLife,
+              fury: state.hero.fury,
+              heat: state.hero.heat,
+              charge: state.hero.charges,
+              bone: state.hero.bone,
+              corpse: state.corpses.length,
+              ward: state.hero.currentWard
+            },
+            isBoss: enemy.isBoss,
+            isElite: enemy.isElite,
+            activeHand: activeHandForCond,
+            activeWeaponFamily: activeWeaponFamilyForCond,
+            routeKey: `${state.hero.compiled.primaryMastery}.${state.hero.compiled.routeBranch}`,
+            mutexNode: state.hero.compiled.primaryTree.activeMutexNode
+          }
         },
         primaryTarget: {
           defense: enemy.defense,
@@ -10949,6 +11128,57 @@ input:focus-visible {
       });
       params.outEvents.push(...ailRes.events);
       state.ledger.recordEvents(ailRes.events);
+      for (const dotSum of ailRes.partialDotSettlements) {
+        for (const item of dotSum.byOwnerAndKind) {
+          const elemVec = zeroVec6();
+          elemVec[ELEMENT_INDEX_V3[item.element]] = item.effectiveDamage;
+          state.ledger.recordOutgoingDamageSample({
+            frame: params.frame,
+            actorId: item.actorId,
+            actionId: item.actionId,
+            eventKind: "dot_tick",
+            tags: ["dot", item.kind, item.element],
+            depth: primaryEv.depth + 1,
+            postMitigationByElem: elemVec,
+            actualEffectiveDealt: item.effectiveDamage,
+            wardAbsorbed: item.wardAbsorbed,
+            overkill: 0,
+            immuneBlocked: 0
+          });
+          if (item.ownerId === state.hero.unitId && state.hero.dotLeechAuthorized && item.lifeDealt > 0) {
+            applyHeroRecoveryWithWindowV3({
+              state,
+              frame: params.frame,
+              rootSeq: primaryEv.root,
+              parentSeq: dotSum.events[0]?.seq ?? primaryEv.seq,
+              depth: primaryEv.depth + 1,
+              actionId: item.actionId,
+              mode: "spell",
+              nature: "dot",
+              actualLifeDamageDealt: item.lifeDealt,
+              isEffectiveHit: false,
+              addedEffectiveness: 1,
+              segmentWeight: 1,
+              outEvents: params.outEvents
+            });
+          }
+        }
+        if (dotSum.overkill > 0) {
+          state.ledger.recordOutgoingDamageSample({
+            frame: params.frame,
+            actorId: dotSum.byOwnerAndKind[0]?.actorId ?? params.actorId,
+            actionId: dotSum.byOwnerAndKind[0]?.actionId ?? params.action.actionId,
+            eventKind: "dot_tick",
+            tags: ["dot"],
+            depth: primaryEv.depth + 1,
+            postMitigationByElem: zeroVec6(),
+            actualEffectiveDealt: 0,
+            wardAbsorbed: 0,
+            overkill: dotSum.overkill,
+            immuneBlocked: 0
+          });
+        }
+      }
       for (const rEntry of ailRes.reactions) {
         state.ledger.recordOutgoingDamageSample({
           frame: params.frame,
@@ -10976,8 +11206,38 @@ input:focus-visible {
             rEntry.event.depth,
             params.outEvents,
             params.outTriggerContexts,
-            ancestors
+            ancestors,
+            "reaction"
           );
+        }
+      }
+      if (ailRes.knockbackResult === "pushed_1_grid" && enemy.defense.currentLife > 0) {
+        let ax = state.hero.x;
+        let ay = state.hero.y;
+        if (params.actorKind === "summon") {
+          const su = state.summons.find((u) => u.unitId === params.actorId);
+          if (su) {
+            ax = su.x;
+            ay = su.y;
+          }
+        } else if (params.actorKind === "trap") {
+          const tr = state.sentries.find((t) => t.trapId === params.actorId);
+          if (tr) {
+            ax = tr.x;
+            ay = tr.y;
+          }
+        } else if (params.actorKind === "mercenary" && state.mercenary) {
+          ax = state.mercenary.x;
+          ay = state.mercenary.y;
+        }
+        const dx = enemy.x - ax;
+        const dy = enemy.y - ay;
+        const d = Math.hypot(dx, dy);
+        if (d > 1e-9) {
+          enemy.x += dx / d;
+          enemy.y += dy / d;
+        } else {
+          enemy.x += 1;
         }
       }
       if (ailRes.arcaneMarkDetonated) {
@@ -11315,7 +11575,7 @@ input:focus-visible {
               routeCoeff: act.routeCoeff
             },
             effectiveSlvl: s.overloadEffectiveSlvlQ,
-            effects: state.trapWhitelist.combatEffects,
+            effects: mercAura ? [...state.trapWhitelist.combatEffects, mercAura] : state.trapWhitelist.combatEffects,
             personalPiercePctPts: state.trapWhitelist.personalPiercePctPts,
             activeSunders: state.trapWhitelist.activeSunders,
             parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 1 },
@@ -11672,18 +11932,20 @@ input:focus-visible {
       if (entry.kind === "hero") {
         if (!state.hero.alive) continue;
         const caps = state.hero.compiled.playerCaps;
+        const a3ResBonus = state.mercenary && state.mercenary.alive && state.mercenary.sheet.mercId === "act3_ironwolf" ? 10 : 0;
+        const heroEffectiveRes = [
+          Math.min(caps.resistanceCapsPctPts.phys, caps.resistancesPctPts.phys + a3ResBonus),
+          Math.min(caps.resistanceCapsPctPts.fire, caps.resistancesPctPts.fire + a3ResBonus),
+          Math.min(caps.resistanceCapsPctPts.cold, caps.resistancesPctPts.cold + a3ResBonus),
+          Math.min(caps.resistanceCapsPctPts.light, caps.resistancesPctPts.light + a3ResBonus),
+          Math.min(caps.resistanceCapsPctPts.poison, caps.resistancesPctPts.poison + a3ResBonus),
+          Math.min(caps.resistanceCapsPctPts.magic, caps.resistancesPctPts.magic + a3ResBonus)
+        ];
         const heroDef = {
           targetId: state.hero.unitId,
           targetKind: "player",
           level: state.hero.compiled.level,
-          baseResPctPts: [
-            caps.resistancesPctPts.phys,
-            caps.resistancesPctPts.fire,
-            caps.resistancesPctPts.cold,
-            caps.resistancesPctPts.light,
-            caps.resistancesPctPts.poison,
-            caps.resistancesPctPts.magic
-          ],
+          baseResPctPts: cloneVec6(heroEffectiveRes),
           playerResCapsPctPts: [
             caps.resistanceCapsPctPts.phys,
             caps.resistanceCapsPctPts.fire,
@@ -11694,8 +11956,8 @@ input:focus-visible {
           ],
           physDrRatio: caps.physDrRatio,
           armor: state.hero.compiled.armor,
-          currentWard: state.hero.currentWard,
-          currentLife: state.hero.currentLife,
+          currentWard: 0,
+          currentLife: Number.MAX_SAFE_INTEGER,
           maxLife: state.hero.compiled.maxLife
         };
         const vitalsBefore = {
@@ -11710,11 +11972,27 @@ input:focus-visible {
           state.seqCounter
         );
         if (dotSummary.events.length > 0) {
-          state.hero.currentWard = heroDef.currentWard ?? 0;
-          state.hero.currentLife = heroDef.currentLife;
           frameEvents.push(...dotSummary.events);
           state.ledger.recordEvents(dotSummary.events);
           if (dotSummary.totalEffectiveDealt > 0) {
+            const shareRatioEach = state.summons.length > 0 ? caps.damageSharingRatio / state.summons.length : 0;
+            const shares = state.summons.filter((s) => s.currentLife > 1 && shareRatioEach > 0).map((s) => ({ unitId: s.unitId, currentLife: s.currentLife, shareRatio: shareRatioEach }));
+            const incoming = resolveIncomingPlayerDamageV3({
+              postMitigationDamage: dotSummary.totalEffectiveDealt,
+              currentLife: state.hero.currentLife,
+              currentWard: state.hero.currentWard,
+              currentMana: state.hero.currentMana,
+              manaShieldEnabled: state.hero.manaShieldEnabled,
+              summonShares: shares
+            });
+            for (const s of state.summons) {
+              if (incoming.summonLifeAfter[s.unitId] !== void 0) {
+                s.currentLife = incoming.summonLifeAfter[s.unitId];
+              }
+            }
+            state.hero.currentWard = incoming.remainingWard;
+            state.hero.currentMana = incoming.remainingMana;
+            state.hero.currentLife = incoming.remainingLife;
             state.ledger.recordIncomingDamageEntry({
               seq: dotSummary.events[0].seq,
               frame,
@@ -11722,17 +12000,17 @@ input:focus-visible {
               actionId: dotSummary.byOwnerAndKind[0]?.actionId ?? "dot_tick",
               rawByElem: cloneVec6(dotSummary.byElementEffective),
               postMitigationDamage: dotSummary.totalEffectiveDealt,
-              sharedToSummons: 0,
-              wardAbsorbed: dotSummary.wardAbsorbed,
-              manaShieldAbsorbed: 0,
-              lifeLost: dotSummary.lifeDealt,
+              sharedToSummons: incoming.sharedToSummons,
+              wardAbsorbed: incoming.wardAbsorbed,
+              manaShieldAbsorbed: incoming.manaShieldAbsorbed,
+              lifeLost: incoming.lifeLost,
               vitalsBefore,
               vitalsAfter: {
                 life: state.hero.currentLife,
                 mana: state.hero.currentMana,
                 ward: state.hero.currentWard
               },
-              resistancesPctPtsSnapshot: cloneVec6(heroDef.baseResPctPts),
+              resistancesPctPtsSnapshot: heroEffectiveRes,
               activeStatesSnapshot: ["dot_tick"],
               potionAndCooldownSnapshot: { ...state.hero.cooldownReadyByAction }
             });
@@ -11925,6 +12203,10 @@ input:focus-visible {
       const fieldAction = state.rotationActions.find((a) => a.actionId === fh.field.skillId) ?? state.triggeredActionCatalog[fh.field.skillId];
       if (!fieldAction) continue;
       const c = state.hero.compiled;
+      const fieldMercAura = getActiveMercenaryTeamAuraEffectV3(
+        state.mercenary?.sheet.mercId ?? null,
+        Boolean(state.mercenary?.alive)
+      );
       const effSlvl = fieldAction.effectiveSlvl ?? (fieldAction.skillSlot ? c.primaryTree.slots[fieldAction.skillSlot].effectiveSlvl : 1);
       executeDamageAgainstEnemyV3({
         state,
@@ -11945,7 +12227,7 @@ input:focus-visible {
           routeCoeff: fieldAction.routeCoeff
         },
         effectiveSlvl: effSlvl,
-        effects: c.effects,
+        effects: fieldMercAura ? [...c.effects, fieldMercAura] : c.effects,
         attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
         subConversion: {
           enabledForActor: true,
@@ -12070,7 +12352,7 @@ input:focus-visible {
           routeCoeff: sentry.autoFireSpellScaleCoeff
         },
         effectiveSlvl: sentry.autoFireEffectiveSlvlP,
-        effects: state.trapWhitelist.combatEffects,
+        effects: mercAura ? [...state.trapWhitelist.combatEffects, mercAura] : state.trapWhitelist.combatEffects,
         personalPiercePctPts: state.trapWhitelist.personalPiercePctPts,
         activeSunders: state.trapWhitelist.activeSunders,
         parentEvent: null,
@@ -12133,7 +12415,7 @@ input:focus-visible {
               originHand: "global"
             });
           }
-          if (mSpec.id === "act1_rogue" && state.enemies.filter((e) => e.defense.currentLife > 0).length > 1) {
+          if (mSpec.id === "act1_rogue") {
             resolveProjectileBatchV3(
               {
                 batchId: `merc_a1@${frame}`,
@@ -12243,17 +12525,36 @@ input:focus-visible {
       if (!state.hero.alive) break;
       const eMods = inspectTargetAilmentModifiersV3(enemy.ailments, frame);
       if (eMods.isFrozen) continue;
+      const isTauntedByMerc = Boolean(
+        state.mercenary && state.mercenary.alive && enemy.tauntedByUnitId === state.mercenary.sheet.unitId && frame < enemy.tauntedUntilFrame
+      );
+      const targetX = isTauntedByMerc && state.mercenary ? state.mercenary.x : state.hero.x;
+      const targetY = isTauntedByMerc && state.mercenary ? state.mercenary.y : state.hero.y;
+      const distToTarget = Math.hypot(targetX - enemy.x, targetY - enemy.y);
+      if (distToTarget > enemy.attackRangeGrids + 1e-9) {
+        const moveSpeed = calcMoveSpeedGridsPerSecV3(-eMods.chillSlowRatio);
+        const stepDist = moveSpeed / V3_FRAMES_PER_SECOND;
+        const move = Math.min(stepDist, Math.max(0, distToTarget - enemy.attackRangeGrids));
+        enemy.x += (targetX - enemy.x) / distToTarget * move;
+        enemy.y += (targetY - enemy.y) / distToTarget * move;
+        continue;
+      }
       if (frame < enemy.nextActionReadyFrame) continue;
       const chillPenaltyFrames = Math.round(enemy.baseAttackFrames * eMods.chillSlowRatio);
       const bossPenalty = enemy.ailments.bossPendingActionPenaltyFrames;
       enemy.ailments.bossPendingActionPenaltyFrames = 0;
       enemy.nextActionReadyFrame = frame + Math.max(4, enemy.baseAttackFrames + chillPenaltyFrames + bossPenalty);
       state.hero.lastCombatInteractionFrame = frame;
-      if (state.mercenary && state.mercenary.alive && enemy.tauntedByUnitId === state.mercenary.sheet.unitId && frame < enemy.tauntedUntilFrame) {
+      if (isTauntedByMerc && state.mercenary) {
+        if (enemy.attackMode === "attack" && state.mercenary.sheet.blockRatio > 0 && rng.combat.nextFloat() < state.mercenary.sheet.blockRatio) {
+          continue;
+        }
+        const mercArmorMit = state.mercenary.sheet.armor > 0 ? calcArmorPhysicalMitigationV3(state.mercenary.sheet.armor, enemy.level).effectiveMitigationRatio : 0;
         let mercTaken = 0;
         for (let i = 0; i < 6; i++) {
           const r = state.mercenary.sheet.resistancesPctPts[i] / 100;
-          mercTaken += enemy.attackDamageByElem[i] * (1 - r);
+          const physMult = i === 0 ? 1 - mercArmorMit : 1;
+          mercTaken += Math.max(0, enemy.attackDamageByElem[i] * (1 - r) * physMult);
         }
         state.mercenary.currentLife = Math.max(0, state.mercenary.currentLife - mercTaken);
         if (state.mercenary.currentLife <= 0) {
@@ -12544,11 +12845,17 @@ input:focus-visible {
       primaryEv.seq,
       primaryEv.depth,
       outEvents,
-      outTriggerContexts
+      outTriggerContexts,
+      [],
+      "reflect"
     );
   }
   function drainBoundedTriggerQueuePhase3V3(state, frame, rng, renderQuality, initialContexts, outEvents) {
     if (state.registeredTriggers.length === 0 || initialContexts.length === 0) return;
+    const mercAura = getActiveMercenaryTeamAuraEffectV3(
+      state.mercenary?.sheet.mercId ?? null,
+      Boolean(state.mercenary?.alive)
+    );
     let currentWave = [...initialContexts];
     for (let wave = 0; wave < 3 && currentWave.length > 0; wave++) {
       const candidates = [];
@@ -12586,13 +12893,21 @@ input:focus-visible {
         const targetEnemy = fired.targetId && state.enemies.find((e) => e.unitId === fired.targetId && e.defense.currentLife > 0) || state.enemies.find((e) => e.defense.currentLife > 0);
         if (!targetEnemy) continue;
         const c = state.hero.compiled;
+        const isSummonActor = fired.actorId.startsWith("summon:");
+        const summonActorUnit = isSummonActor ? state.summons.find((u) => u.unitId === fired.actorId) : void 0;
+        const actorX = summonActorUnit ? summonActorUnit.x : state.hero.x;
+        const actorY = summonActorUnit ? summonActorUnit.y : state.hero.y;
+        const actorEffects = isSummonActor ? mercAura ? [...state.summonWhitelist.combatEffects, mercAura] : state.summonWhitelist.combatEffects : mercAura ? [...c.effects, mercAura] : c.effects;
+        const actorPierce = isSummonActor ? state.summonWhitelist.personalPiercePctPts : c.personalPiercePctPts;
+        const actorSunders = isSummonActor ? state.summonWhitelist.activeSunders : c.activeSunders;
+        const actorAttributes = isSummonActor ? void 0 : { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene };
         const baseSource = trigAction.baseSourceKind === "weapon" ? {
           kind: "weapon",
           handStats: c.mainHandWeapon,
           routeCoeff: trigAction.routeCoeff
         } : trigAction.baseSourceKind === "spell" ? {
           kind: "spell",
-          spellScaleS: c.spellScaleS,
+          spellScaleS: isSummonActor ? calcHeroBareSpellScaleSV3(c.level) : c.spellScaleS,
           element: trigAction.spellElement ?? trigAction.tagProfile.nativeElements[0] ?? "light",
           routeCoeff: trigAction.routeCoeff
         } : {
@@ -12604,43 +12919,121 @@ input:focus-visible {
           ...trigAction.tagProfile,
           forms: Array.from(/* @__PURE__ */ new Set([...trigAction.tagProfile.forms, "triggered_spell"]))
         };
-        executeDamageAgainstEnemyV3({
-          state,
-          frame,
-          rng,
-          renderQuality,
-          actorId: fired.actorId,
-          actorKind: fired.actorId.startsWith("summon:") ? "summon" : "hero",
-          actorLevel: c.level,
-          action: {
-            ...trigAction,
-            tagProfile: childTagProfile
-          },
-          enemy: targetEnemy,
-          segmentWeight: 1,
-          baseSource,
-          effectiveSlvl: trigAction.effectiveSlvl ?? 1,
-          // G=1 unless triggered skill defines its own slvl
-          effects: c.effects,
-          attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
-          subConversion: {
-            enabledForActor: false,
-            // Triggered independent spells do not borrow parent skill multipliers
-            authorized: false,
-            targetElement: null,
-            secondaryHardPoints: 0
-          },
-          personalPiercePctPts: c.personalPiercePctPts,
-          activeSunders: c.activeSunders,
-          parentEvent: {
-            root: fired.rootSeq,
-            parent: fired.parentEventSeq,
-            depth: fired.depth
-          },
-          ancestorKeys: fired.nextAncestorKeys,
-          outEvents,
-          outTriggerContexts: nextWave
-        });
+        const childAction = {
+          ...trigAction,
+          tagProfile: childTagProfile
+        };
+        const parentRef = {
+          root: fired.rootSeq,
+          parent: fired.parentEventSeq,
+          depth: fired.depth
+        };
+        if (trigAction.kind === "projectile_batch" && trigAction.projectileSpec) {
+          const effPierce = Math.min(
+            1,
+            Math.max(
+              0,
+              (isSummonActor ? 0 : c.playerCaps.pierceChanceRatio) + (trigAction.projectileSpec.pierceChanceBonusRatio ?? 0)
+            )
+          );
+          resolveProjectileBatchV3(
+            {
+              batchId: `trig_batch:${trigAction.actionId}@${frame}#${fired.parentEventSeq}`,
+              originX: actorX,
+              originY: actorY,
+              requestedProjectileCount: trigAction.projectileSpec.count,
+              pierceChanceRatio: effPierce,
+              maxPierces: trigAction.projectileSpec.maxPierces,
+              chainCount: trigAction.projectileSpec.chainCount,
+              splitCount: trigAction.projectileSpec.splitCount,
+              returnAuthorized: trigAction.projectileSpec.returnAuthorized,
+              specialScatterAuthorized: trigAction.projectileSpec.specialScatterAuthorized,
+              isHoming: trigAction.projectileSpec.isHoming,
+              rng: rng.combat,
+              onCollision: (col) => {
+                const hitEnemy = state.enemies.find((e) => e.unitId === col.targetId);
+                if (!hitEnemy || hitEnemy.defense.currentLife <= 0) return;
+                executeDamageAgainstEnemyV3({
+                  state,
+                  frame,
+                  rng,
+                  renderQuality,
+                  actorId: fired.actorId,
+                  actorKind: isSummonActor ? "summon" : "hero",
+                  actorLevel: c.level,
+                  action: childAction,
+                  enemy: hitEnemy,
+                  segmentWeight: col.segmentWeight,
+                  extraFormTags: col.extraFormTags,
+                  baseSource,
+                  effectiveSlvl: trigAction.effectiveSlvl ?? 1,
+                  effects: actorEffects,
+                  attributes: actorAttributes,
+                  subConversion: {
+                    enabledForActor: false,
+                    authorized: false,
+                    targetElement: null,
+                    secondaryHardPoints: 0
+                  },
+                  personalPiercePctPts: actorPierce,
+                  activeSunders: actorSunders,
+                  parentEvent: parentRef,
+                  ancestorKeys: fired.nextAncestorKeys,
+                  outEvents,
+                  outTriggerContexts: nextWave
+                });
+              }
+            },
+            state.enemies.map((e) => ({
+              targetId: e.unitId,
+              x: e.x,
+              y: e.y,
+              isAlive: () => e.defense.currentLife > 0
+            }))
+          );
+        } else {
+          const isAoe = trigAction.tagProfile.forms.includes("aoe") || (trigAction.aoeRadiusGrids ?? 0) > 0;
+          const targetsToHit = isAoe ? state.enemies.filter(
+            (e) => e.defense.currentLife > 0 && Math.hypot(e.x - targetEnemy.x, e.y - targetEnemy.y) <= (trigAction.aoeRadiusGrids ?? 3) + 1e-9
+          ).sort((a, b) => {
+            const da = Math.hypot(a.x - targetEnemy.x, a.y - targetEnemy.y);
+            const db = Math.hypot(b.x - targetEnemy.x, b.y - targetEnemy.y);
+            if (Math.abs(da - db) > 1e-9) return da - db;
+            return compareCodePointsV3(a.unitId, b.unitId);
+          }).slice(0, trigAction.aoeMaxTargets ?? 5) : [targetEnemy];
+          for (const hitEnemy of targetsToHit) {
+            executeDamageAgainstEnemyV3({
+              state,
+              frame,
+              rng,
+              renderQuality,
+              actorId: fired.actorId,
+              actorKind: isSummonActor ? "summon" : "hero",
+              actorLevel: c.level,
+              action: childAction,
+              enemy: hitEnemy,
+              segmentWeight: 1,
+              baseSource,
+              effectiveSlvl: trigAction.effectiveSlvl ?? 1,
+              // G=1 unless triggered skill defines its own slvl
+              effects: actorEffects,
+              attributes: actorAttributes,
+              subConversion: {
+                enabledForActor: false,
+                // Triggered independent spells do not borrow parent skill multipliers
+                authorized: false,
+                targetElement: null,
+                secondaryHardPoints: 0
+              },
+              personalPiercePctPts: actorPierce,
+              activeSunders: actorSunders,
+              parentEvent: parentRef,
+              ancestorKeys: fired.nextAncestorKeys,
+              outEvents,
+              outTriggerContexts: nextWave
+            });
+          }
+        }
       }
       currentWave = nextWave;
     }
@@ -12902,18 +13295,41 @@ input:focus-visible {
         actionLockUntilFrame: state.hero.actionLockUntilFrame,
         fhrLockUntilFrame: state.hero.fhrLockUntilFrame,
         fbrLockUntilFrame: state.hero.fbrLockUntilFrame,
-        cooldownReadyByAction: state.hero.cooldownReadyByAction
+        heatOverloadLockUntilFrame: state.hero.heatOverloadLockUntilFrame,
+        cooldownReadyByAction: state.hero.cooldownReadyByAction,
+        activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
+        pendingWindup: state.hero.pendingWindup ? {
+          actionId: state.hero.pendingWindup.action.actionId,
+          handUsed: state.hero.pendingWindup.handUsed,
+          impactFrame: state.hero.pendingWindup.impactFrame,
+          remainingSegments: state.hero.pendingWindup.remainingSegments
+        } : null
       },
-      enemies: state.enemies.map((e) => ({
-        unitId: e.unitId,
-        life: Number(e.defense.currentLife.toFixed(10)),
-        ward: Number((e.defense.currentWard ?? 0).toFixed(10)),
-        chill: Number(e.ailments.chillAmount.toFixed(10)),
-        frozenUntil: e.ailments.frozenUntilFrame,
-        staggerUntil: e.ailments.staggerUntilFrame,
-        protUntil: e.ailments.freezeProtectionUntilFrame,
-        rewardClaimed: e.firstDeathRewardClaimed
-      })),
+      enemies: state.enemies.map((e) => {
+        const mods = inspectTargetAilmentModifiersV3(e.ailments, state.logicalFrame);
+        return {
+          unitId: e.unitId,
+          x: Number(e.x.toFixed(10)),
+          y: Number(e.y.toFixed(10)),
+          life: Number(e.defense.currentLife.toFixed(10)),
+          ward: Number((e.defense.currentWard ?? 0).toFixed(10)),
+          chill: Number(e.ailments.chillAmount.toFixed(10)),
+          frozenUntil: e.ailments.frozenUntilFrame,
+          staggerUntil: e.ailments.staggerUntilFrame,
+          protUntil: e.ailments.freezeProtectionUntilFrame,
+          nextActionReadyFrame: e.nextActionReadyFrame,
+          markedUntilFrame: e.markedUntilFrame,
+          tauntedUntilFrame: e.tauntedUntilFrame,
+          activeAilmentStacks: {
+            bleed: mods.bleedStacksTotal,
+            ignite: mods.igniteStacksTotal,
+            poison: mods.poisonStacksTotal,
+            shock: mods.shockStacksTotal,
+            mark: mods.arcaneMarkStacksTotal
+          },
+          rewardClaimed: e.firstDeathRewardClaimed
+        };
+      }),
       summons: state.summons.map((s) => ({
         unitId: s.unitId,
         kind: s.kind,
@@ -12925,12 +13341,22 @@ input:focus-visible {
         endFrame: t.endFrame,
         nextFireFrame: t.nextFireFrame
       })),
+      fields: state.fields.activeFields.map((f) => ({
+        fieldId: f.fieldId,
+        skillId: f.skillId,
+        x: Number(f.x.toFixed(10)),
+        y: Number(f.y.toFixed(10)),
+        endFrame: f.endFrame,
+        nextTickFrame: f.nextTickFrame
+      })),
+      triggers: state.triggers.snapshotState(),
       mercenary: state.mercenary ? {
         unitId: state.mercenary.sheet.unitId,
         alive: state.mercenary.alive,
         life: Number(state.mercenary.currentLife.toFixed(10)),
         nextActionReadyFrame: state.mercenary.nextActionReadyFrame
       } : null,
+      corpses: state.corpses.map((c) => ({ corpseId: c.corpseId, expireFrame: c.expireFrame })),
       corpsesCount: state.corpses.length,
       rewards: state.rewards,
       sessionEffectiveTotal: Number(proj.session.totalEffectiveDamage.toFixed(10)),

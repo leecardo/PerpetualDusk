@@ -195,6 +195,7 @@ export class BattleAnalyticsLedgerV3 {
   private _incomingBuffer: IncomingDamageTelemetryEntryV3[] = [];
   private _incomingHead = 0;
   private _incomingTotalRecorded = 0;
+  private _lastEvictedIncomingFrame = -1;
 
   private _latestFrame = 0;
 
@@ -320,6 +321,10 @@ export class BattleAnalyticsLedgerV3 {
     if (this._incomingBuffer.length < MAX_RECENT_INCOMING_BUFFER_V3) {
       this._incomingBuffer.push(cloned);
     } else {
+      const evicted = this._incomingBuffer[this._incomingHead];
+      if (evicted) {
+        this._lastEvictedIncomingFrame = Math.max(this._lastEvictedIncomingFrame, evicted.frame);
+      }
       this._incomingBuffer[this._incomingHead] = cloned;
       this._incomingHead = (this._incomingHead + 1) % MAX_RECENT_INCOMING_BUFFER_V3;
     }
@@ -433,8 +438,8 @@ export class BattleAnalyticsLedgerV3 {
     // Check if ring buffer evicted entries that might have fallen inside [windowStartFrame, deathFrame]
     if (
       this._incomingTotalRecorded > MAX_RECENT_INCOMING_BUFFER_V3 &&
-      allRecent.length > 0 &&
-      allRecent[0].frame > windowStartFrame
+      (this._lastEvictedIncomingFrame >= windowStartFrame ||
+        (allRecent.length > 0 && allRecent[0].frame > windowStartFrame))
     ) {
       missingFields.push('older_incoming_hits_evicted_beyond_128_buffer');
     }

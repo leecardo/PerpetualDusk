@@ -156,6 +156,8 @@ export interface RegisteredTriggerSpecV3 {
   condition?: ConditionNodeV3;
   /** Explicit depth-2 chain authorization (`默认只出深1，显式链路才到2`) */
   allowDepth2?: boolean;
+  /** Conditional or tag-scoped depth-2 authorization rules evaluated against trigger event context */
+  depth2AuthRules?: ReadonlyArray<{ condition: ConditionNodeV3; matchTags: readonly string[] }>;
   /** Independent cost required by the triggered skill itself (verified before roll, paid only on success) */
   independentCost?: Partial<Record<ResourceKindV3, number>>;
   /** Optional minimum remaining root budget required (e.g., PAIRS.md keystone `预算不足保留2` or deterministic milestone) */
@@ -170,10 +172,18 @@ export function buildTriggerSpecsFromEffectsV3(params: {
   allowDepth2Granted?: boolean;
 }): RegisteredTriggerSpecV3[] {
   const specs: RegisteredTriggerSpecV3[] = [];
-  let globalDepth2 = Boolean(params.allowDepth2Granted);
+  let unconditionalDepth2 = Boolean(params.allowDepth2Granted);
+  const conditionalDepth2Rules: Array<{ condition: ConditionNodeV3; matchTags: readonly string[] }> = [];
   for (const eff of params.effects) {
     if (eff.key === 'authorize_trigger_depth2' && eff.normalizedValue > 0) {
-      globalDepth2 = true;
+      if (eff.condition.kind === 'always' && eff.matchTags.length === 0) {
+        unconditionalDepth2 = true;
+      } else {
+        conditionalDepth2Rules.push({
+          condition: eff.condition,
+          matchTags: eff.matchTags,
+        });
+      }
     }
   }
 
@@ -208,7 +218,8 @@ export function buildTriggerSpecsFromEffectsV3(params: {
       group: eff.group && eff.group !== 'default' ? eff.group : 'none',
       matchTags: eff.matchTags,
       condition: eff.condition,
-      allowDepth2: globalDepth2,
+      allowDepth2: unconditionalDepth2,
+      depth2AuthRules: conditionalDepth2Rules.length > 0 ? conditionalDepth2Rules : undefined,
     });
   }
   return specs;
@@ -276,8 +287,9 @@ export class TriggerBudgetRuntimeV3 {
   private _personalReadyFrame = new Map<string, number>();
   /** Keyed by `${ownerId}::${group}` -> nextReadyFrame */
   private _groupReadyFrame = new Map<string, number>();
-  /** Keyed by `${ownerId}::${rootSeq}` -> count fired in this root */
+  /** Keyed by `${ownerId}::${rootSeq}` -> count fired in this root (bounded FIFO cap <= 256) */
   private _rootCount = new Map<string, number>();
+  private static readonly _MAX_TRACKED_ROOT_ENTRIES = 256;
   /** Keyed by `${ownerId}` -> fired frame timestamps */
   private _ownerWindowTimestamps = new Map<string, number[]>();
 
@@ -365,7 +377,7 @@ export class TriggerBudgetRuntimeV3 {
         root: ctx.rootSeq,
         parent: ctx.parentEventSeq,
         depth: ctx.parentDepth + 1,
-        actor: spec.actorId,
+        actor: spec.hook === 'on_summon_hit' ? ctx.actorId : spec.actorId,
         owner: spec.ownerId,
         target: ctx.targetId,
         action: spec.refActionId,
@@ -442,7 +454,16 @@ export class TriggerBudgetRuntimeV3 {
 
       // Gate 4: Depth cap ("根深0，默认只出深1，显式链路才到2")
       const nextDepth = eventCtx.parentDepth + 1;
-      const maxAllowedDepth = spec.allowDepth2
+      const depth2Authorized =
+        Boolean(spec.allowDepth2) ||
+        Boolean(
+          spec.depth2AuthRules?.some(
+            rule =>
+              evaluateConditionTreeV3(rule.condition, condCtx) &&
+              rule.matchTags.every(mt => tagSet.has(mt))
+          )
+        );
+      const maxAllowedDepth = depth2Authorized
         ? EXPLICIT_AUTHORIZED_MAX_TRIGGER_DEPTH_V3
         : DEFAULT_MAX_TRIGGER_DEPTH_V3;
       if (nextDepth > maxAllowedDepth) {
@@ -555,16 +576,24 @@ export class TriggerBudgetRuntimeV3 {
         }
       }
       this._rootCount.set(rKey, usedInRoot + 1);
+      while (this._rootCount.size > TriggerBudgetRuntimeV3._MAX_TRACKED_ROOT_ENTRIES) {
+        const oldestKey = this._rootCount.keys().next().value;
+        if (oldestKey === undefined) break;
+        this._rootCount.delete(oldestKey);
+      }
       const winArr = this._ownerWindowTimestamps.get(spec.ownerId) ?? [];
       winArr.push(eventCtx.frame);
       this._ownerWindowTimestamps.set(spec.ownerId, winArr);
+
+      // ITEMS.md row 22: `on_summon_hit` is cast by the hitting summon unit while sharing owner's trigger budget
+      const resolvedActorId = spec.hook === 'on_summon_hit' ? eventCtx.actorId : spec.actorId;
 
       const fireEv = createCombatEventV3(params.seqCounter, {
         frame: eventCtx.frame,
         root: eventCtx.rootSeq,
         parent: eventCtx.parentEventSeq,
         depth: nextDepth,
-        actor: spec.actorId,
+        actor: resolvedActorId,
         owner: spec.ownerId,
         target: eventCtx.targetId,
         action: spec.refActionId,
@@ -593,7 +622,7 @@ export class TriggerBudgetRuntimeV3 {
         canonicalEffectKey: spec.canonicalEffectKey,
         refActionId: spec.refActionId,
         ownerId: spec.ownerId,
-        actorId: spec.actorId,
+        actorId: resolvedActorId,
         targetId: eventCtx.targetId,
         frame: eventCtx.frame,
         rootSeq: eventCtx.rootSeq,

@@ -403,7 +403,6 @@ export function resolveProjectileBatchV3(
             if (usedExtra >= MAX_SHARED_EXTRA_HITS_PER_TARGET_V3) break;
             sharedExtraQuotaUsed.set(state.currentTarget.targetId, usedExtra + 1);
             concentrated += 1;
-            splitDispatchedAny = true;
             const ok = recordCollision(
               state.projIdx,
               1,
@@ -466,6 +465,7 @@ export function resolveProjectileBatchV3(
 
     // Find next unhit target in sorted ray order
     let chosen: ProjectileSpatialTargetV3 | null = null;
+    let fizzledOnDeadTarget = false;
     while (unhitCursor < sortedInitialTargets.length) {
       const cand = sortedInitialTargets[unhitCursor++].target;
       if (primaryHitTargets.has(cand.targetId)) continue;
@@ -473,8 +473,9 @@ export function resolveProjectileBatchV3(
       // Check post-release target death rule ("释放后目标死亡，非追踪弹作废")
       if (config.deadAfterReleaseTargetIds?.has(cand.targetId) || !cand.isAlive()) {
         if (!isHoming) {
-          // Non-homing arrow assigned to dead target fizzles!
+          // Non-homing arrow assigned to dead target fizzles immediately!
           chosen = null;
+          fizzledOnDeadTarget = true;
           fizzledInitialCount += 1;
           break;
         }
@@ -482,6 +483,10 @@ export function resolveProjectileBatchV3(
       }
       chosen = cand;
       break;
+    }
+
+    if (fizzledOnDeadTarget) {
+      continue;
     }
 
     if (chosen) {
@@ -526,10 +531,8 @@ export function resolveProjectileBatchV3(
         fizzledInitialCount += 1;
       }
     } else {
-      // Excess initial projectile with no unhit target and no overlap authorization fizzles
-      if (unhitCursor >= sortedInitialTargets.length) {
-        fizzledInitialCount += 1;
-      }
+      // Excess initial projectile with no unhit living target and no overlap authorization fizzles
+      fizzledInitialCount += 1;
     }
   }
 

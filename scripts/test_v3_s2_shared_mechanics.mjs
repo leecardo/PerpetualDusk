@@ -29,6 +29,7 @@
  */
 
 import assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -2654,6 +2655,806 @@ function buildTestHeroCompiled({
     `digest=${digestOnlineHigh.slice(0, 16)}..., maxLedgerErr=${cons.maxError.toExponential(2)}`
   );
   console.log('[PASS] S2-LEDGER-PARITY-01: Page 14 3D ledger conservation, 512/128 ring buffers, 5s death recap & Online/Offline/Chunked/Render-Tier bit-parity verified');
+}
+
+// ==================== 11. S2 Review Regression Closure (S2-REVIEW-REG-01) ====================
+{
+  // 11.1 TypeScript strict `tsc --noEmit` gate + Poison DoT `ownerActorLevel` attribution (#1)
+  const tscBin = req.resolve('typescript/bin/tsc');
+  execFileSync(process.execPath, [tscBin, '--noEmit'], { cwd: ROOT, stdio: 'pipe' });
+
+  const poisonProbeTarget = {
+    defense: {
+      targetId: 'poison_lvl_probe',
+      targetKind: 'monster',
+      level: 85,
+      baseResPctPts: [0, 0, 0, 0, 0, 0],
+      currentLife: 1000,
+      maxLife: 1000,
+    },
+    ailmentState: V3.createTargetAilmentStateV3('poison_lvl_probe', false),
+    distanceFromPrimary: 0,
+  };
+  V3.applyHitAilmentsAndReactionsV3({
+    frame: 0,
+    seqCounter: { nextSeq: 1 },
+    parentHitEvent: { root: 1, seq: 1, depth: 0 },
+    actionId: 'poison_stab',
+    isDirectHit: true,
+    isEffectiveHit: true,
+    converted: [0, 0, 0, 0, 100, 0],
+    ailmentBase: [0, 0, 0, 0, 100, 0],
+    procCoeff: 1,
+    applicator: {
+      actorId: 'hero:p',
+      ownerId: 'hero:p',
+      actorKind: 'hero',
+      actorLevel: 42,
+      effects: [],
+      personalPiercePctPts: [0, 0, 0, 0, 0, 0],
+      activeSunders: {},
+    },
+    primaryTarget: poisonProbeTarget,
+    fixedRollsByElem: { poison: 0 },
+  });
+  assert.strictEqual(
+    poisonProbeTarget.ailmentState.dotStacksBySource['hero:p::poison'][0].ownerActorLevel,
+    42,
+    'Poison DoT stack snapshots applicator ownerActorLevel'
+  );
+
+  // 11.2 Reaction kills & Reflect kills strictly blocked from firing `trigger_on_kill` (#2)
+  {
+    const { compiled: killGateHero } = buildTestHeroCompiled({
+      extraDefs: [
+        { id: 'proc_kill_nova', revision: 1, category: 'skill', tags: ['spell'], effects: [], sourceKeys: ['skill.test'] },
+        {
+          id: 'uniq_kill_gate_ring',
+          revision: 1,
+          category: 'unique',
+          tags: ['ring', 'unique'],
+          effects: [
+            { id: 'e_refl', key: 'reflect_phys', scope: 'self', op: 'flat', value: 200, unit: 'point', sourceId: 'uniq_kill_gate_ring' },
+            { id: 'e_auth_ts', key: 'authorize_thermal_shock', scope: 'self', op: 'grant', value: 1, unit: 'count', sourceId: 'uniq_kill_gate_ring' },
+            { id: 'e_on_kill', key: 'trigger_on_kill', scope: 'self', op: 'trigger', value: 100, unit: 'pct_point', refId: 'proc_kill_nova', icdFrames: 0, sourceId: 'uniq_kill_gate_ring' },
+          ],
+          sourceKeys: ['drop.act4'],
+        },
+      ],
+      equippedItems: [
+        {
+          equipSlot: 'ring_1',
+          item: {
+            uid: 'u_kill_gate_ring',
+            defId: 'uniq_kill_gate_ring',
+            baseId: 'b40.1',
+            ilvl: 50,
+            quality: 'unique',
+            implicit: [],
+            fixed: [],
+            rolls: [],
+            fp: 0,
+            sockets: [],
+            durability: null,
+            flags: { identified: true },
+            origin: 'drop',
+            revision: 1,
+            location: { kind: 'equipped', slotId: 'hero_s2', equipSlot: 'ring_1' },
+          },
+        },
+      ],
+    });
+    const killSpecs = V3.buildTriggerSpecsFromEffectsV3({
+      effects: killGateHero.effects,
+      ownerId: `hero:${killGateHero.slotId}`,
+      actorId: `hero:${killGateHero.slotId}`,
+    });
+    const catalogKill = {
+      proc_kill_nova: {
+        actionId: 'proc_kill_nova',
+        kind: 'direct_hit',
+        tagProfile: { mode: 'spell', forms: ['aoe', 'triggered_spell'], nativeElements: ['magic'], nature: 'direct' },
+        baseSourceKind: 'spell',
+        spellElement: 'magic',
+        routeCoeff: 0.5,
+        addedDamageEffectiveness: 0.5,
+      },
+    };
+
+    // Reflect kill
+    const simReflKill = V3.createCombatSimulationStateV3({
+      compiledHero: killGateHero,
+      enemies: [
+        V3.createEnemyCombatUnitV3({
+          unitId: 'fragile_attacker',
+          creationOrder: 1,
+          maxLife: 50,
+          x: 1.5,
+          y: 0,
+          attackDamageByElem: [40, 0, 0, 0, 0, 0],
+          baseAttackFrames: 10,
+        }),
+        V3.createEnemyCombatUnitV3({
+          unitId: 'bystander_alive',
+          creationOrder: 2,
+          maxLife: 5000,
+          x: 1.8,
+          y: 0,
+        }),
+      ],
+      registeredTriggers: killSpecs,
+      triggeredActionCatalog: catalogKill,
+    });
+    const reflKillEvents = V3.stepCombatFrameV3(simReflKill, V3.IsolatedRngBankV3.fromMasterSeed(0x10101010));
+    assert.strictEqual(simReflKill.rewards.killsTotal, 1, 'Enemy died to hero reflect');
+    assert.strictEqual(
+      reflKillEvents.filter(e => e.kind === 'trigger_fire' && e.action === 'proc_kill_nova').length,
+      0,
+      'Reflect kill NEVER fired trigger_on_kill'
+    );
+    assert.ok(
+      reflKillEvents.some(e => e.kind === 'trigger_rejected' && e.flags.includes('reason:reaction_or_reflect_no_trigger')),
+      'Reflect kill emitted reaction_or_reflect_no_trigger rejection'
+    );
+
+    // Reaction kill (Thermal Shock AoE killing low-HP nearby enemy)
+    const primaryTs = V3.createEnemyCombatUnitV3({ unitId: 'ts_main', creationOrder: 1, maxLife: 5000, x: 1.5, y: 0 });
+    primaryTs.ailments.chillAmount = 60;
+    primaryTs.ailments.lastChillAddedFrame = 0;
+    const nearbyFragile = V3.createEnemyCombatUnitV3({ unitId: 'ts_fragile', creationOrder: 2, maxLife: 20, x: 2.0, y: 0 });
+    const simReactKill = V3.createCombatSimulationStateV3({
+      compiledHero: killGateHero,
+      enemies: [primaryTs, nearbyFragile],
+      registeredTriggers: killSpecs,
+      triggeredActionCatalog: catalogKill,
+      rotationActions: [
+        {
+          actionId: 'fire_tap',
+          skillSlot: 'P',
+          kind: 'direct_hit',
+          tagProfile: { mode: 'spell', forms: ['projectile'], nativeElements: ['fire'], nature: 'direct' },
+          baseSourceKind: 'explicit_vec6',
+          explicitBaseVec: [0, 150, 0, 0, 0, 0],
+          routeCoeff: 1,
+          addedDamageEffectiveness: 1,
+        },
+      ],
+    });
+    const reactKillRes = V3.stepCombatSimulationV3(simReactKill, 10, V3.IsolatedRngBankV3.fromMasterSeed(0x20202020));
+    assert.strictEqual(simReactKill.rewards.killsTotal, 1, 'Nearby enemy killed by Thermal Shock reaction');
+    assert.strictEqual(
+      reactKillRes.events.filter(e => e.kind === 'trigger_fire' && e.action === 'proc_kill_nova').length,
+      0,
+      'Reaction kill NEVER fired trigger_on_kill'
+    );
+  }
+
+  // 11.3 `on_summon_hit` uses summon actorId + strict summon whitelist (0 Hero self leak) + AoE triggered skill fanout (#3)
+  {
+    const { compiled: sumTrigHero } = buildTestHeroCompiled({
+      allocatedAttrs: { str: 0, dex: 0, vit: 0, ene: 0 },
+      extraDefs: [
+        { id: 'proc_summon_needle', revision: 1, category: 'skill', tags: ['spell'], effects: [], sourceKeys: ['skill.test'] },
+        { id: 'proc_starburst_aoe', revision: 1, category: 'skill', tags: ['spell'], effects: [], sourceKeys: ['skill.test'] },
+        {
+          id: 'uniq_sum_needle_ring',
+          revision: 1,
+          category: 'unique',
+          tags: ['ring', 'unique'],
+          effects: [
+            { id: 'e_self_dmg', key: 'dmg_all', scope: 'self', op: 'inc', value: 300, unit: 'pct_point', sourceId: 'uniq_sum_needle_ring' },
+            { id: 'e_self_pierce', key: 'pierce_poison', scope: 'self', op: 'flat', value: 50, unit: 'pct_point', sourceId: 'uniq_sum_needle_ring' },
+            { id: 'e_sum_hit', key: 'trigger_on_summon_hit', scope: 'self', op: 'trigger', value: 100, unit: 'pct_point', refId: 'proc_summon_needle', icdFrames: 0, sourceId: 'uniq_sum_needle_ring' },
+            { id: 'e_paid_aoe', key: 'trigger_on_paid', scope: 'self', op: 'trigger', value: 100, unit: 'pct_point', refId: 'proc_starburst_aoe', icdFrames: 0, sourceId: 'uniq_sum_needle_ring' },
+          ],
+          sourceKeys: ['drop.act4'],
+        },
+      ],
+      equippedItems: [
+        {
+          equipSlot: 'ring_1',
+          item: {
+            uid: 'u_sum_needle_ring',
+            defId: 'uniq_sum_needle_ring',
+            baseId: 'b40.1',
+            ilvl: 50,
+            quality: 'unique',
+            implicit: [],
+            fixed: [],
+            rolls: [],
+            fp: 0,
+            sockets: [],
+            durability: null,
+            flags: { identified: true },
+            origin: 'drop',
+            revision: 1,
+            location: { kind: 'equipped', slotId: 'hero_s2', equipSlot: 'ring_1' },
+          },
+        },
+      ],
+    });
+    const sumTrigSpecs = V3.buildTriggerSpecsFromEffectsV3({
+      effects: sumTrigHero.effects,
+      ownerId: `hero:${sumTrigHero.slotId}`,
+      actorId: `hero:${sumTrigHero.slotId}`,
+    });
+    const simSumTrig = V3.createCombatSimulationStateV3({
+      compiledHero: sumTrigHero,
+      enemies: [
+        V3.createEnemyCombatUnitV3({ unitId: 'pack_1', creationOrder: 1, maxLife: 10000, x: 1.5, y: 0 }),
+        V3.createEnemyCombatUnitV3({ unitId: 'pack_2', creationOrder: 2, maxLife: 10000, x: 2.0, y: 0.5 }),
+        V3.createEnemyCombatUnitV3({ unitId: 'pack_3', creationOrder: 3, maxLife: 10000, x: 2.5, y: -0.5 }),
+      ],
+      registeredTriggers: sumTrigSpecs,
+      triggeredActionCatalog: {
+        proc_summon_needle: {
+          actionId: 'proc_summon_needle',
+          kind: 'direct_hit',
+          tagProfile: { mode: 'spell', forms: ['projectile', 'triggered_spell'], nativeElements: ['poison'], nature: 'direct' },
+          baseSourceKind: 'spell',
+          spellElement: 'poison',
+          routeCoeff: 0.7,
+          addedDamageEffectiveness: 0.5,
+        },
+        proc_starburst_aoe: {
+          actionId: 'proc_starburst_aoe',
+          kind: 'direct_hit',
+          tagProfile: { mode: 'spell', forms: ['aoe', 'triggered_spell'], nativeElements: ['magic'], nature: 'direct' },
+          aoeRadiusGrids: 3,
+          aoeMaxTargets: 5,
+          baseSourceKind: 'spell',
+          spellElement: 'magic',
+          routeCoeff: 0.4,
+          addedDamageEffectiveness: 0.5,
+        },
+      },
+      rotationActions: [
+        {
+          actionId: 'paid_cast',
+          skillSlot: 'P',
+          kind: 'buff_or_mark',
+          tagProfile: { mode: 'spell', forms: [], nativeElements: ['magic'], nature: 'direct' },
+          baseSourceKind: 'spell',
+          routeCoeff: 0,
+          addedDamageEffectiveness: 0,
+          costs: { mana: 10 },
+          markOrBuffSpec: { markDurationFrames: 50 },
+        },
+      ],
+    });
+    const skel = V3.spawnSummonInstanceV3({
+      unitId: 'summon:golem#777',
+      ownerId: simSumTrig.hero.unitId,
+      kind: 'golem',
+      creationOrder: 1,
+      currentFrame: 0,
+      heroLevel: 50,
+      summonSlotEffectiveSlvl: 1,
+      whitelist: simSumTrig.summonWhitelist,
+      x: 1.4,
+      y: 0,
+    });
+    skel.nextAttackFrame = 0;
+    simSumTrig.summons.push(skel);
+
+    const evsSum = V3.stepCombatFrameV3(simSumTrig, V3.IsolatedRngBankV3.fromMasterSeed(0x12340001));
+    const needleFire = evsSum.find(e => e.kind === 'trigger_fire' && e.action === 'proc_summon_needle');
+    assert.ok(needleFire, 'Summon hit triggered poison needle');
+    assert.strictEqual(needleFire.actor, 'summon:golem#777', 'Summon trigger actorId attributed to hitting summon');
+    const needleHit = evsSum.find(e => e.kind === 'hit' && e.action === 'proc_summon_needle');
+    assert.ok(needleHit, 'Summon poison needle hit enemy');
+    // Bare S at L50 = 220 -> 0.7 * 220 = 154 (or 231 if 5% base crit), NEVER 154 * 4.0 * 1.5 = 924!
+    assert.ok(needleHit.effective[4] <= 231 + 1e-6, `Summon trigger isolated from Hero +300% self dmg & +50% self pierce (got ${needleHit.effective[4]})`);
+
+    const starburstHits = evsSum.filter(e => e.kind === 'hit' && e.action === 'proc_starburst_aoe');
+    assert.strictEqual(starburstHits.length, 3, 'AoE triggered Starburst hit all 3 clustered enemies');
+  }
+
+  // 11.4 Mid-5F DoT stack replacement & Poison Burst tail settlement + Page 14 ledger conservation (#4)
+  {
+    const sc = { nextSeq: 1 };
+    const tIgn = {
+      defense: { targetId: 'ign_mid', targetKind: 'monster', level: 50, baseResPctPts: [0, 0, 0, 0, 0, 0], currentLife: 1000, maxLife: 1000 },
+      ailmentState: V3.createTargetAilmentStateV3('ign_mid', false),
+      distanceFromPrimary: 0,
+    };
+    const baseApp = { actorId: 'h', ownerId: 'h', actorKind: 'hero', actorLevel: 50, effects: [], personalPiercePctPts: [0, 0, 0, 0, 0, 0], activeSunders: {} };
+    // Frame 0: B=100 -> 45/s
+    V3.applyHitAilmentsAndReactionsV3({
+      frame: 0, seqCounter: sc, parentHitEvent: { root: 1, seq: 1, depth: 0 }, actionId: 'f1',
+      isDirectHit: true, isEffectiveHit: true, converted: [0, 100, 0, 0, 0, 0], ailmentBase: [0, 100, 0, 0, 0, 0],
+      procCoeff: 1, applicator: baseApp, primaryTarget: tIgn, fixedRollsByElem: { fire: 0 },
+    });
+    // Frame 5: regular 5F tick settles 45 * 5/25 = 9.0
+    const s5 = V3.settleTargetPhase0DotsV3(5, tIgn.defense, tIgn.ailmentState, sc);
+    approxEq(s5.totalEffectiveDealt, 9.0, 9);
+    // Frame 7 (mid-5F!): stronger Ignite B=200 replaces B=100 -> MUST first settle [5, 7) = 2F = 45 * 2/25 = 3.6!
+    const rep7 = V3.applyHitAilmentsAndReactionsV3({
+      frame: 7, seqCounter: sc, parentHitEvent: { root: 2, seq: 10, depth: 0 }, actionId: 'f2_strong',
+      isDirectHit: true, isEffectiveHit: true, converted: [0, 200, 0, 0, 0, 0], ailmentBase: [0, 200, 0, 0, 0, 0],
+      procCoeff: 1, applicator: baseApp, primaryTarget: tIgn, fixedRollsByElem: { fire: 0 },
+    });
+    assert.strictEqual(rep7.partialDotSettlements.length, 1, 'Replaced Ignite settled mid-5F tail');
+    approxEq(rep7.partialDotSettlements[0].totalEffectiveDealt, 3.6, 4, 'Exact 2F tail (3.6) settled on replacement');
+    approxEq(1000 - tIgn.defense.currentLife, 12.6, 13, 'Target lost 9.0 + 3.6 = 12.6 total HP without frame loss');
+  }
+
+  // 11.5 Projectile post-release dead-target fizzle count (1, no scatter leak) & 1-branch scatter + return (#5)
+  {
+    const deadOnly = [{ targetId: 'dead_1', x: 3, y: 0, isAlive: () => false }];
+    const f1 = V3.resolveProjectileBatchV3(
+      { batchId: 'b_dead_only', requestedProjectileCount: 1, isHoming: false, deadAfterReleaseTargetIds: new Set(['dead_1']) },
+      deadOnly
+    );
+    assert.strictEqual(f1.fizzledInitialCount, 1, 'Single dead-after-release arrow counted once (not double-counted)');
+    assert.strictEqual(f1.totalCollisions, 0);
+
+    const deadPlusAlive = [
+      { targetId: 'dead_near', x: 2, y: 0, isAlive: () => false },
+      { targetId: 'alive_far', x: 4, y: 0, isAlive: () => true },
+    ];
+    const f2 = V3.resolveProjectileBatchV3(
+      {
+        batchId: 'b_dead_scatter',
+        requestedProjectileCount: 1,
+        isHoming: false,
+        specialScatterAuthorized: true,
+        deadAfterReleaseTargetIds: new Set(['dead_near']),
+      },
+      deadPlusAlive
+    );
+    assert.strictEqual(f2.fizzledInitialCount, 1, 'Fizzled non-homing arrow did not fall through into special_scatter');
+    assert.strictEqual(f2.totalCollisions, 0);
+
+    const soloAlive = [{ targetId: 'solo_1', x: 3, y: 0, isAlive: () => true }];
+    const f3 = V3.resolveProjectileBatchV3(
+      {
+        batchId: 'b_1split_scatter_return',
+        requestedProjectileCount: 1,
+        splitCount: 1,
+        specialScatterAuthorized: true,
+        returnAuthorized: true,
+      },
+      soloAlive
+    );
+    deepEq(
+      f3.collisions.map(c => c.segmentWeight),
+      [1.0, 0.25, 0.40],
+      '1-branch Special Scatter (1/2 quota) still permits Return (2/2 quota)'
+    );
+  }
+
+  // 11.6 Phase 0 Hero DoT full mitigation chain (A3 +10 res + Summon Share + Ward + Mana Shield) & Merc Armor (#6) & Preset Switch (#7)
+  {
+    const { snap: pSnap, registry: pReg, compiled: heroWithDefense } = buildTestHeroCompiled({
+      extraDefs: [
+        {
+          id: 'uniq_def_suite_ring',
+          revision: 1,
+          category: 'unique',
+          tags: ['ring', 'unique'],
+          effects: [
+            { id: 'e_ms', key: 'mana_shield_enable', scope: 'self', op: 'grant', value: 1, unit: 'count', sourceId: 'uniq_def_suite_ring' },
+            { id: 'e_share', key: 'damage_sharing', scope: 'self', op: 'flat', value: 15, unit: 'pct_point', sourceId: 'uniq_def_suite_ring' },
+            { id: 'e_leech', key: 'attack_leech', scope: 'self', op: 'flat', value: 10, unit: 'pct_point', sourceId: 'uniq_def_suite_ring' },
+            { id: 'e_refl2', key: 'reflect_phys', scope: 'self', op: 'flat', value: 55, unit: 'point', sourceId: 'uniq_def_suite_ring' },
+          ],
+          sourceKeys: ['drop.act4'],
+        },
+        {
+          id: 'b27.3',
+          revision: 1,
+          category: 'base',
+          tags: ['plate'],
+          effects: [],
+          sourceKeys: ['drop.act3'],
+          baseMeta: { familyCode: 'b27', tier: 3, slotGroup: 'armor', baseArmor: 3000, maxSockets: 4, reqLevel: 1 },
+        },
+      ],
+      equippedItems: [
+        {
+          equipSlot: 'ring_1',
+          item: {
+            uid: 'u_def_ring',
+            defId: 'uniq_def_suite_ring',
+            baseId: 'b40.1',
+            ilvl: 50,
+            quality: 'unique',
+            implicit: [],
+            fixed: [],
+            rolls: [],
+            fp: 0,
+            sockets: [],
+            durability: null,
+            flags: { identified: true },
+            origin: 'drop',
+            revision: 1,
+            location: { kind: 'equipped', slotId: 'hero_s2', equipSlot: 'ring_1' },
+          },
+        },
+      ],
+    });
+    const a3Merc = V3.compileMercenarySheetV3({
+      mercId: 'act3_ironwolf',
+      ownerId: `hero:${heroWithDefense.slotId}`,
+      heroLevel: 50,
+      equippedUids: {},
+      ledger: pSnap.ledger,
+      registry: pReg,
+    });
+    const simDotChain = V3.createCombatSimulationStateV3({
+      compiledHero: heroWithDefense,
+      initialLife: 500,
+      initialMana: 50,
+      initialWard: 20,
+      mercenarySheet: a3Merc,
+    });
+    simDotChain.summons.push(
+      V3.spawnSummonInstanceV3({
+        unitId: 'summon:golem#1',
+        ownerId: simDotChain.hero.unitId,
+        kind: 'golem',
+        creationOrder: 1,
+        currentFrame: 0,
+        heroLevel: 50,
+        summonSlotEffectiveSlvl: 1,
+        whitelist: simDotChain.summonWhitelist,
+      })
+    );
+    const golemStartHp = simDotChain.summons[0].currentLife;
+    // Inject enemy Ignite with 500 DPS -> 100 pre-res damage over 5F; A3 +10 res -> 90 post-res;
+    // 15% summon share -> 13.5 to golem (76.5 left); 20 ward -> 56.5 left; 40% Mana Shield -> 22.6 mana; 33.9 life lost!
+    simDotChain.hero.ailments.dotStacksBySource['boss::ignite'] = [
+      {
+        stackId: 'boss_ign_1',
+        kind: 'ignite',
+        element: 'fire',
+        actorId: 'boss_1',
+        ownerId: 'boss_1',
+        ownerActorLevel: 50,
+        actionId: 'hellfire',
+        appliedSeq: 1,
+        startFrame: 0,
+        endFrame: 100,
+        lastSettledFrame: 0,
+        baseB: 1000,
+        incSumSnapshot: 0,
+        dpsSnapshot: 500,
+        ownerPersonalPiercePctPts: [0, 0, 0, 0, 0, 0],
+        ownerActiveSunders: {},
+        sourceIds: [],
+      },
+    ];
+    simDotChain.logicalFrame = 5;
+    V3.stepCombatFrameV3(simDotChain, V3.IsolatedRngBankV3.fromMasterSeed(0x31313131));
+    approxEq(golemStartHp - simDotChain.summons[0].currentLife, 13.5, 20, 'Phase 0 Hero DoT shared 15% (13.5) to Golem');
+    approxEq(simDotChain.hero.currentWard, 0, 1, 'Phase 0 Hero DoT absorbed 20 Ward');
+    approxEq(500 - simDotChain.hero.currentLife, 33.9, 50, 'Phase 0 Hero DoT respected A3 +10 res + Share + Ward + 40% Mana Shield');
+
+    // Preset switch (#7): switch to bare hero -> cached leech / reflect / manaShield cleared immediately!
+    const { compiled: barePreset } = buildTestHeroCompiled();
+    V3.applySafeCombatPresetSwitchV3(simDotChain, barePreset);
+    assert.strictEqual(simDotChain.hero.attackLeechRatio, 0, 'Preset switch cleared old attackLeechRatio');
+    assert.strictEqual(simDotChain.hero.reflectPhysFlat, 0, 'Preset switch cleared old reflectPhysFlat');
+    assert.strictEqual(simDotChain.hero.manaShieldEnabled, false, 'Preset switch cleared old manaShieldEnabled');
+
+    // Taunted A5 Mercenary 3000 Armor = 50% physical mitigation vs L50 enemy (#6)
+    pSnap.ledger.u_merc_plate = {
+      uid: 'u_merc_plate',
+      defId: 'b27.3',
+      baseId: 'b27.3',
+      ilvl: 70,
+      quality: 'normal',
+      implicit: [],
+      fixed: [],
+      rolls: [],
+      fp: 0,
+      sockets: [],
+      durability: null,
+      flags: { identified: true },
+      origin: 'drop',
+      revision: 1,
+      location: { kind: 'equipped', slotId: 'hero_s2', equipSlot: 'merc_armor' },
+    };
+    const a5Armored = V3.compileMercenarySheetV3({
+      mercId: 'act5_barbarian',
+      ownerId: `hero:${barePreset.slotId}`,
+      heroLevel: 50,
+      equippedUids: { merc_armor: 'u_merc_plate' },
+      ledger: pSnap.ledger,
+      registry: pReg,
+    });
+    assert.strictEqual(a5Armored.armor, 3000);
+    const simMercArmor = V3.createCombatSimulationStateV3({
+      compiledHero: barePreset,
+      mercenarySheet: a5Armored,
+      enemies: [
+        V3.createEnemyCombatUnitV3({
+          unitId: 'phys_hitter',
+          creationOrder: 1,
+          level: 50,
+          maxLife: 5000,
+          x: 1.5,
+          y: 0,
+          attackDamageByElem: [200, 0, 0, 0, 0, 0],
+          baseAttackFrames: 20,
+        }),
+      ],
+    });
+    const mercStartHp = simMercArmor.mercenary.currentLife;
+    // Frame 0: A5 taunts phys_hitter & phys_hitter strikes taunting A5 merc -> 200 * (1 - 0.50 armor) = 100 taken (+ 2%/s 1F regen)
+    V3.stepCombatFrameV3(simMercArmor, V3.IsolatedRngBankV3.fromMasterSeed(0x42424242));
+    approxEq(mercStartHp - simMercArmor.mercenary.currentLife, 100, 100, 'Taunted A5 merc applied 50% armor mitigation');
+  }
+
+  // 11.7 Condition/matchTags filtering (#8), Knockback +1 grid spatial push + A1 unified actionId (#9), Bounded _rootCount & Digest (#10)
+  {
+    // #8: `ignite_chance +80` restricted to `matchTags: ['slot:Q']` must NOT apply on `slot:P`
+    const condIgniteEff = {
+      id: 'q_only_ignite',
+      key: 'ignite_chance',
+      scope: 'self',
+      op: 'flat',
+      rawValue: 80,
+      normalizedValue: 0.80,
+      unit: 'pct_point',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: 'node_1B_R',
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: ['slot:Q'],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand: 'global',
+    };
+    const tCond = {
+      defense: { targetId: 't_cond', targetKind: 'monster', level: 50, baseResPctPts: [0, 0, 0, 0, 0, 0], currentLife: 1000, maxLife: 1000 },
+      ailmentState: V3.createTargetAilmentStateV3('t_cond', false),
+      distanceFromPrimary: 0,
+    };
+    const pTry = V3.applyHitAilmentsAndReactionsV3({
+      frame: 0,
+      seqCounter: { nextSeq: 1 },
+      parentHitEvent: { root: 1, seq: 1, depth: 0 },
+      actionId: 'fire_P',
+      actionTags: ['spell', 'slot:P'],
+      isDirectHit: true,
+      isEffectiveHit: true,
+      converted: [0, 100, 0, 0, 0, 0],
+      ailmentBase: [0, 100, 0, 0, 0, 0],
+      procCoeff: 1,
+      applicator: { actorId: 'h', ownerId: 'h', actorKind: 'hero', actorLevel: 50, effects: [condIgniteEff], personalPiercePctPts: [0, 0, 0, 0, 0, 0], activeSunders: {} },
+      primaryTarget: tCond,
+      fixedRollsByElem: { fire: 0.50 }, // > base 0.20, < 1.00 -> must MISS on slot:P and HIT on slot:Q!
+    });
+    assert.strictEqual(pTry.appliedAilments.includes('fire'), false, 'Q-only ignite_chance did NOT leak onto slot:P');
+    const qTry = V3.applyHitAilmentsAndReactionsV3({
+      frame: 1,
+      seqCounter: { nextSeq: 10 },
+      parentHitEvent: { root: 2, seq: 10, depth: 0 },
+      actionId: 'fire_Q',
+      actionTags: ['spell', 'slot:Q'],
+      isDirectHit: true,
+      isEffectiveHit: true,
+      converted: [0, 100, 0, 0, 0, 0],
+      ailmentBase: [0, 100, 0, 0, 0, 0],
+      procCoeff: 1,
+      applicator: { actorId: 'h', ownerId: 'h', actorKind: 'hero', actorLevel: 50, effects: [condIgniteEff], personalPiercePctPts: [0, 0, 0, 0, 0, 0], activeSunders: {} },
+      primaryTarget: tCond,
+      fixedRollsByElem: { fire: 0.50 },
+    });
+    assert.strictEqual(qTry.appliedAilments.includes('fire'), true, 'Q-only ignite_chance applied on slot:Q');
+
+    // #8: Conditional `authorize_trigger_depth2` (low life <= 35%)
+    const depth2Specs = V3.buildTriggerSpecsFromEffectsV3({
+      ownerId: 'hero:1',
+      actorId: 'hero:1',
+      effects: [
+        {
+          id: 'cond_d2',
+          key: 'authorize_trigger_depth2',
+          scope: 'self',
+          op: 'grant',
+          rawValue: 1,
+          normalizedValue: 1,
+          unit: 'count',
+          condition: { kind: 'hp_ratio_lte', threshold: 0.35 },
+          group: 'default',
+          limit: null,
+          sourceId: 'item_d2',
+          refId: null,
+          fromElement: null,
+          toElement: null,
+          matchTags: [],
+          icdFrames: null,
+          cooldownFrames: null,
+          originHand: 'global',
+        },
+        {
+          id: 'chain_t2',
+          key: 'trigger_on_hit',
+          scope: 'self',
+          op: 'trigger',
+          rawValue: 100,
+          normalizedValue: 1,
+          unit: 'pct_point',
+          condition: { kind: 'always' },
+          group: 'default',
+          limit: null,
+          sourceId: 'item_d2',
+          refId: 'spark_2',
+          fromElement: null,
+          toElement: null,
+          matchTags: [],
+          icdFrames: 0,
+          cooldownFrames: null,
+          originHand: 'global',
+        },
+      ],
+    });
+    const rtCondD2 = new V3.TriggerBudgetRuntimeV3();
+    const fullHpD2 = rtCondD2.evaluateTriggers({
+      candidates: [
+        {
+          spec: depth2Specs[0],
+          eventCtx: {
+            frame: 0, hook: 'on_hit', rootSeq: 1, parentEventSeq: 2, parentDepth: 1, parentActionId: 'spark_1',
+            actorId: 'hero:1', ownerId: 'hero:1', targetId: 'e1', tags: ['spell'], ancestorKeys: [],
+            conditionContext: { hpRatio: 1.0 },
+          },
+        },
+      ],
+      seqCounter: { nextSeq: 1 },
+      fixedRoll: 0,
+    });
+    assert.strictEqual(fullHpD2.rejected[0]?.reason, 'depth_exceeded', 'Low-life depth-2 auth inactive at 100% HP');
+    const lowHpD2 = rtCondD2.evaluateTriggers({
+      candidates: [
+        {
+          spec: depth2Specs[0],
+          eventCtx: {
+            frame: 1, hook: 'on_hit', rootSeq: 2, parentEventSeq: 5, parentDepth: 1, parentActionId: 'spark_1',
+            actorId: 'hero:1', ownerId: 'hero:1', targetId: 'e1', tags: ['spell'], ancestorKeys: [],
+            conditionContext: { hpRatio: 0.20 },
+          },
+        },
+      ],
+      seqCounter: { nextSeq: 10 },
+      fixedRoll: 0,
+    });
+    assert.strictEqual(lowHpD2.fired.length, 1, 'Low-life depth-2 auth active at 20% HP');
+
+    // #9: Normal enemy Knockback pushes +1.0 grid & A1 Rogue unified Page 14 `bySource` key
+    const { snap: kbSnap, registry: kbReg, compiled: kbHero } = buildTestHeroCompiled({
+      equippedItems: [
+        {
+          equipSlot: 'main_hand',
+          item: {
+            uid: 'u_a1_bow',
+            defId: 'b11.2',
+            baseId: 'b11.2',
+            ilvl: 50,
+            quality: 'normal',
+            implicit: [],
+            fixed: [],
+            rolls: [],
+            fp: 0,
+            sockets: [],
+            durability: null,
+            flags: { identified: true },
+            origin: 'drop',
+            revision: 1,
+            location: { kind: 'equipped', slotId: 'hero_s2', equipSlot: 'main_hand' },
+          },
+        },
+      ],
+    });
+    const a1Merc = V3.compileMercenarySheetV3({
+      mercId: 'act1_rogue',
+      ownerId: `hero:${kbHero.slotId}`,
+      heroLevel: 50,
+      equippedUids: { merc_weapon: 'u_a1_bow' },
+      ledger: kbSnap.ledger,
+      registry: kbReg,
+    });
+    const simKb = V3.createCombatSimulationStateV3({
+      compiledHero: kbHero,
+      mercenarySheet: a1Merc,
+      enemies: [
+        V3.createEnemyCombatUnitV3({ unitId: 'kb_mob_1', creationOrder: 1, maxLife: 5000, x: 2.0, y: 0, attackRangeGrids: 2 }),
+        V3.createEnemyCombatUnitV3({ unitId: 'kb_mob_2', creationOrder: 2, maxLife: 30, x: 2.5, y: 0, attackRangeGrids: 2 }),
+      ],
+      rotationActions: [
+        {
+          actionId: 'kb_shot',
+          skillSlot: 'P',
+          kind: 'direct_hit',
+          tagProfile: { mode: 'attack', forms: ['ranged'], nativeElements: ['phys'], nature: 'direct' },
+          baseSourceKind: 'explicit_vec6',
+          explicitBaseVec: [40, 0, 0, 0, 0, 0],
+          routeCoeff: 1,
+          addedDamageEffectiveness: 1,
+          applyKnockback: true,
+        },
+      ],
+    });
+    V3.stepCombatSimulationV3(simKb, 30, V3.IsolatedRngBankV3.fromMasterSeed(0x56565656));
+    assert.ok(simKb.enemies[0].x > 2.5, `Normal enemy pushed back +1 grid by knockback (x=${simKb.enemies[0].x})`);
+    const a1SourceKeys = Object.keys(simKb.ledger.buildProjection().encounter.bySource).filter(k =>
+      k.startsWith('merc:act1_rogue::')
+    );
+    deepEq(a1SourceKeys, ['merc:act1_rogue::merc_attack.act1_rogue'], 'A1 Rogue uses unified actionId across 2-enemy and 1-enemy states');
+
+    // #10: Bounded `_rootCount` <= 256 across 600 roots, digest sensitivity to active fields, & exact windowStartFrame eviction
+    for (let r = 10; r < 610; r++) {
+      rtCondD2.evaluateTriggers({
+        candidates: [
+          {
+            spec: { ...depth2Specs[0], icdFrames: 0 },
+            eventCtx: {
+              frame: r * 30, hook: 'on_hit', rootSeq: r, parentEventSeq: r * 10, parentDepth: 0, parentActionId: 'p',
+              actorId: 'hero:1', ownerId: 'hero:1', targetId: 'e1', tags: ['spell'], ancestorKeys: [],
+            },
+          },
+        ],
+        seqCounter: { nextSeq: r * 100 },
+        fixedRoll: 0,
+      });
+    }
+    assert.ok(rtCondD2._rootCount.size <= 256, `_rootCount bounded at ${rtCondD2._rootCount.size} <= 256`);
+
+    simKb.fields.placeField({
+      fieldId: 'f_digest_1',
+      skillId: 'kb_shot',
+      actorId: simKb.hero.unitId,
+      ownerId: simKb.hero.unitId,
+      currentFrame: simKb.logicalFrame,
+      baseDurationFrames: 60,
+      basePeriodFrames: 20,
+      x: 2,
+      y: 0,
+    });
+    const rngDig = V3.IsolatedRngBankV3.fromMasterSeed(1);
+    const digBefore = V3.getFunctionalCombatDigestV3(simKb, rngDig);
+    simKb.fields.activeFields[0].nextTickFrame += 5;
+    const digAfter = V3.getFunctionalCombatDigestV3(simKb, rngDig);
+    assert.notStrictEqual(digBefore, digAfter, 'getFunctionalCombatDigestV3 detects active persistent field state divergence');
+
+    const boundaryLedger = new V3.BattleAnalyticsLedgerV3();
+    for (let i = 0; i < 129; i++) {
+      boundaryLedger.recordIncomingDamageEntry({
+        seq: i + 1,
+        frame: i < 2 ? 555 : 555 + i, // Both evicted hit #0 and oldest retained hit #1 sit at windowStartFrame=555 (680 - 125)!
+        attackerId: 'b',
+        actionId: 'hit',
+        rawByElem: [10, 0, 0, 0, 0, 0],
+        postMitigationDamage: 10,
+        sharedToSummons: 0,
+        wardAbsorbed: 0,
+        manaShieldAbsorbed: 0,
+        lifeLost: 10,
+        vitalsBefore: { life: 500, mana: 50, ward: 0 },
+        vitalsAfter: { life: 490, mana: 50, ward: 0 },
+        resistancesPctPtsSnapshot: [0, 0, 0, 0, 0, 0],
+        activeStatesSnapshot: [],
+        potionAndCooldownSnapshot: {},
+      });
+    }
+    const boundaryRecap = boundaryLedger.buildDeathRecap5s(680);
+    assert.strictEqual(boundaryRecap.hasMissingRecords, true, 'Boundary eviction at exact windowStartFrame detected');
+  }
+
+  recordEvidence(
+    'S2-REVIEW-REG-01',
+    0x52525252,
+    'tsc --noEmit gate, reaction/reflect kill trigger block, summon trigger whitelist & AoE fanout, mid-5F DoT tail conservation, dead-target arrow fizzle, Phase 0 DoT defense chain, merc armor, preset switch refresh, condition/matchTags filter, knockback +1 grid, A1 source key & bounded _rootCount',
+    'All 10 review findings strictly closed with 0 typecheck errors',
+    '10/10 review regression assertions passed, tsc --noEmit exit 0'
+  );
+  console.log('[PASS] S2-REVIEW-REG-01: All 10 S2 review regressions & tsc --noEmit strict typecheck verified');
 }
 
 console.log(

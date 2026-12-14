@@ -536,7 +536,7 @@ function upsertDotStackV3(params: {
   maxStacks: number;
   newStack: ActiveDotStackV3;
   currentFrame: number;
-}): { applied: boolean; replacedStackId: string | null } {
+}): { applied: boolean; replacedStack: ActiveDotStackV3 | null; replacedStackId: string | null } {
   // Prune already expired stacks first (half-open [startFrame, endFrame))
   for (let i = params.stacks.length - 1; i >= 0; i--) {
     if (params.currentFrame >= params.stacks[i].endFrame) {
@@ -546,7 +546,7 @@ function upsertDotStackV3(params: {
 
   if (params.stacks.length < params.maxStacks) {
     params.stacks.push(params.newStack);
-    return { applied: true, replacedStackId: null };
+    return { applied: true, replacedStack: null, replacedStackId: null };
   }
 
   // Stack cap full: find weakest stack (lowest dpsSnapshot; tie-break by oldest appliedSeq)
@@ -567,15 +567,13 @@ function upsertDotStackV3(params: {
   const weakest = params.stacks[weakestIdx];
   // Strictly weaker -> NEVER refreshes or replaces ("弱者不刷新", D06!)
   if (params.newStack.dpsSnapshot < weakest.dpsSnapshot - 1e-12) {
-    return { applied: false, replacedStackId: null };
+    return { applied: false, replacedStack: null, replacedStackId: null };
   }
 
-  // Stronger or equal ("层满换最弱，等强换最旧"): settle any elapsed frames on replaced stack?
-  // Wait: replacement happens on hit in Phase 2 after Phase 0 DoT settlement; if mid-5F interval,
-  // settle partial elapsed frames? No, replacing an active Ignite/Bleed overwrites that slot from currentFrame!
+  // Stronger or equal ("层满换最弱，等强换最旧"): return replaced stack so caller settles elapsed tail frames first!
   const replacedId = weakest.stackId;
   params.stacks[weakestIdx] = params.newStack;
-  return { applied: true, replacedStackId: replacedId };
+  return { applied: true, replacedStack: weakest, replacedStackId: replacedId };
 }
 
 export interface ApplyHitAilmentsAndReactionsInputV3 {
@@ -583,6 +581,7 @@ export interface ApplyHitAilmentsAndReactionsInputV3 {
   seqCounter: EventSequenceCounterV3;
   parentHitEvent: { root: number; seq: number; depth: number };
   actionId: string;
+  actionTags?: readonly string[];
   isDirectHit: boolean;
   isEffectiveHit: boolean;
   /** Step 3 converted vector (`converted`) */
@@ -606,6 +605,7 @@ export interface ApplyHitAilmentsAndReactionsResultV3 {
   rejectedWeakerDots: DotAilmentKindV3[];
   triggeredAdvancedReaction: AdvancedReactionKindV3 | null;
   reactions: ReactionDamageEntryV3[];
+  partialDotSettlements: DotTickSettlementSummaryV3[];
   arcaneMarkDetonated: boolean;
   shockDischarged: boolean;
   freezeOrStaggerTriggered: 'none' | 'freeze' | 'stagger';
@@ -618,6 +618,7 @@ export function applyHitAilmentsAndReactionsV3(
 ): ApplyHitAilmentsAndReactionsResultV3 {
   const events: CombatEventV3[] = [];
   const reactions: ReactionDamageEntryV3[] = [];
+  const partialDotSettlements: DotTickSettlementSummaryV3[] = [];
   const appliedAilments: ElementV3[] = [];
   const rejectedWeakerDots: DotAilmentKindV3[] = [];
   let triggeredAdvancedReaction: AdvancedReactionKindV3 | null = null;
@@ -626,12 +627,26 @@ export function applyHitAilmentsAndReactionsV3(
   let freezeOrStaggerTriggered: 'none' | 'freeze' | 'stagger' = 'none';
   let knockbackResult: ApplyHitAilmentsAndReactionsResultV3['knockbackResult'] = 'none';
 
+  // COMBAT.md §2: Non-effective hits (miss/dodge/block/full-immunity/0-dealt) never roll or apply ailments/reactions!
+  if (!input.isEffectiveHit) {
+    return {
+      appliedAilments,
+      rejectedWeakerDots,
+      triggeredAdvancedReaction,
+      reactions,
+      partialDotSettlements,
+      arcaneMarkDetonated,
+      shockDischarged,
+      freezeOrStaggerTriggered,
+      knockbackResult,
+      events,
+    };
+  }
+
   const targetDef = input.primaryTarget.defense;
   const targetState = input.primaryTarget.ailmentState;
 
   // COMBAT.md §7: "不在尸体叠状态" — if target is already dead, skip adding states on corpse!
-  // (Reactions onto living nearby enemies or shatter before death? Wait: if hit killed target, targetDef.currentLife <= 0;
-  // we do not stack new DoTs/debuffs onto a dead corpse, though AoE reactions on hit can still hit nearby enemies if triggered!)
   const targetAliveForStates = targetDef.currentLife > 0;
 
   const allCandidates: ReactionTargetCandidateV3[] = [
@@ -642,7 +657,41 @@ export function applyHitAilmentsAndReactionsV3(
   const ownerId = input.applicator.ownerId;
   const proc = Math.min(1, Math.max(0, input.procCoeff));
 
-  // Extract applicator ailment modifiers & reaction authorizations
+  const preCheckMods = inspectTargetAilmentModifiersV3(targetState, input.frame);
+  const hitTagSet = new Set<string>([
+    input.actionId,
+    input.isDirectHit ? 'direct' : 'dot',
+    ...(input.actionTags ?? []),
+    ...(input.applicator.nativeElements ?? []),
+  ]);
+  for (let i = 0; i < 6; i++) {
+    if (input.ailmentBase[i] > 0) hitTagSet.add(ELEMENT_ORDER_V3[i]);
+  }
+  const hitCondCtx: ConditionEvalContextV3 = {
+    tags: hitTagSet,
+    hpRatio: input.applicator.conditionContext?.hpRatio ?? 1,
+    resources: input.applicator.conditionContext?.resources ?? {},
+    enemyCount: input.applicator.conditionContext?.enemyCount ?? 1,
+    targetStates: {
+      bleed: preCheckMods.bleedStacksTotal,
+      ignite: preCheckMods.igniteStacksTotal,
+      poison: preCheckMods.poisonStacksTotal,
+      shock: preCheckMods.shockStacksTotal,
+      arcane_mark: preCheckMods.arcaneMarkStacksTotal,
+      chill: targetState.chillAmount,
+      frozen: preCheckMods.isFrozen ? 1 : 0,
+      staggered: preCheckMods.isStaggered ? 1 : 0,
+      ...(input.applicator.conditionContext?.targetStates ?? {}),
+    },
+    isBoss: input.applicator.conditionContext?.isBoss ?? Boolean(targetDef.isBoss || targetState.isBoss),
+    isElite: input.applicator.conditionContext?.isElite ?? Boolean(targetDef.isElite),
+    activeHand: input.applicator.conditionContext?.activeHand ?? 'main',
+    activeWeaponFamily: input.applicator.conditionContext?.activeWeaponFamily ?? null,
+    routeKey: input.applicator.conditionContext?.routeKey ?? '',
+    mutexNode: input.applicator.conditionContext?.mutexNode ?? 'none',
+  };
+
+  // Extract applicator ailment modifiers & reaction authorizations (enforcing condition & matchTags!)
   let bleedChanceBonus = (input.extraAilmentChancePctPts?.bleed ?? 0) / 100;
   let igniteChanceBonus = (input.extraAilmentChancePctPts?.ignite ?? 0) / 100;
   let poisonChanceBonus = (input.extraAilmentChancePctPts?.poison ?? 0) / 100;
@@ -657,6 +706,8 @@ export function applyHitAilmentsAndReactionsV3(
   const seenEff = new Set<string>();
   for (const eff of input.applicator.effects) {
     if (seenEff.has(eff.id)) continue;
+    if (!evaluateConditionTreeV3(eff.condition, hitCondCtx)) continue;
+    if (eff.matchTags.length > 0 && eff.matchTags.some(mt => !hitTagSet.has(mt))) continue;
     seenEff.add(eff.id);
     switch (eff.key) {
       case 'bleed_chance':
@@ -691,7 +742,6 @@ export function applyHitAilmentsAndReactionsV3(
         break;
     }
   }
-
   const drawRoll = (el: ElementV3): number => {
     const fixed = input.fixedRollsByElem?.[el];
     if (fixed !== undefined) return fixed;
@@ -746,7 +796,10 @@ export function applyHitAilmentsAndReactionsV3(
               input.seqCounter,
               true
             );
-            events.push(...settled.events);
+            if (settled.events.length > 0) {
+              partialDotSettlements.push(settled);
+              events.push(...settled.events);
+            }
             targetState.dotStacksBySource[k] = [];
           }
         }
@@ -827,6 +880,20 @@ export function applyHitAilmentsAndReactionsV3(
       }
       allPoisonRefs.sort((a, b) => a.stack.appliedSeq - b.stack.appliedSeq);
       const oldest3 = allPoisonRefs.slice(0, 3);
+      if (oldest3.length > 0 && targetDef.currentLife > 0) {
+        const settled = settleDotStackListUpToFrameV3(
+          oldest3.map(o => o.stack),
+          input.frame,
+          targetDef,
+          targetState,
+          input.seqCounter,
+          true
+        );
+        if (settled.events.length > 0) {
+          partialDotSettlements.push(settled);
+          events.push(...settled.events);
+        }
+      }
       const consumedIds = new Set(oldest3.map(o => o.stack.stackId));
 
       let unamplifiedRemainingTotal = 0;
@@ -842,7 +909,6 @@ export function applyHitAilmentsAndReactionsV3(
           st => !consumedIds.has(st.stackId)
         );
       }
-
       const reactBase = zeroVec6();
       reactBase[ELEMENT_INDEX_V3.poison] = 0.50 * unamplifiedRemainingTotal;
 
@@ -873,6 +939,7 @@ export function applyHitAilmentsAndReactionsV3(
       rejectedWeakerDots,
       triggeredAdvancedReaction,
       reactions,
+      partialDotSettlements,
       arcaneMarkDetonated,
       shockDischarged,
       freezeOrStaggerTriggered,
@@ -924,6 +991,20 @@ export function applyHitAilmentsAndReactionsV3(
           sourceIds: dotMod.sourceIds,
         },
       });
+      if (up.replacedStack && targetDef.currentLife > 0) {
+        const settled = settleDotStackListUpToFrameV3(
+          [up.replacedStack],
+          input.frame,
+          targetDef,
+          targetState,
+          input.seqCounter,
+          true
+        );
+        if (settled.events.length > 0) {
+          partialDotSettlements.push(settled);
+          events.push(...settled.events);
+        }
+      }
       if (up.applied) {
         appliedAilments.push('phys');
         events.push(
@@ -990,6 +1071,20 @@ export function applyHitAilmentsAndReactionsV3(
           sourceIds: dotMod.sourceIds,
         },
       });
+      if (up.replacedStack && targetDef.currentLife > 0) {
+        const settled = settleDotStackListUpToFrameV3(
+          [up.replacedStack],
+          input.frame,
+          targetDef,
+          targetState,
+          input.seqCounter,
+          true
+        );
+        if (settled.events.length > 0) {
+          partialDotSettlements.push(settled);
+          events.push(...settled.events);
+        }
+      }
       if (up.applied) {
         appliedAilments.push('fire');
         events.push(
@@ -1202,6 +1297,7 @@ export function applyHitAilmentsAndReactionsV3(
         element: 'poison',
         actorId: input.applicator.actorId,
         ownerId,
+        ownerActorLevel: input.applicator.actorLevel,
         actionId: input.actionId,
         appliedSeq: appSeq,
         startFrame: input.frame,
@@ -1215,6 +1311,20 @@ export function applyHitAilmentsAndReactionsV3(
         sourceIds: dotMod.sourceIds,
       },
     });
+    if (up.replacedStack && targetDef.currentLife > 0) {
+      const settled = settleDotStackListUpToFrameV3(
+        [up.replacedStack],
+        input.frame,
+        targetDef,
+        targetState,
+        input.seqCounter,
+        true
+      );
+      if (settled.events.length > 0) {
+        partialDotSettlements.push(settled);
+        events.push(...settled.events);
+      }
+    }
     if (up.applied) {
       appliedAilments.push('poison');
       events.push(
@@ -1373,6 +1483,7 @@ export function applyHitAilmentsAndReactionsV3(
     rejectedWeakerDots,
     triggeredAdvancedReaction,
     reactions,
+    partialDotSettlements,
     arcaneMarkDetonated,
     shockDischarged,
     freezeOrStaggerTriggered,
