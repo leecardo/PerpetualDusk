@@ -21,6 +21,7 @@ import {
   attachStageAndChronicleUiExtensions
 } from './controllers/ceremonyAndStageUiController';
 import { RuinsUxRuntime } from './controllers/ruinsUxController';
+import { InventoryWorkspace, registerInventoryUiDeps } from './controllers/inventoryWorkspaceController';
 import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
 import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
@@ -38,6 +39,7 @@ export {
   HoradricCeremonyUI,
   Stage9Runtime,
   RuinsUxRuntime,
+  InventoryWorkspace,
   SanctuaryBuildAndCodex,
   HoradricDevInspector,
   HoradricHoverTooltip,
@@ -71,6 +73,21 @@ export function renderAppShellSsrHtml(): string {
 }
 
 export function wireFourLayerPorts(): void {
+  registerInventoryUiDeps({
+    showToast,
+    pushLog,
+    qualityCssClass,
+    renderSetInspectorBlock,
+    renderAll: () => {
+      renderAll();
+    },
+    renderInventoryView,
+    renderWorkshopView,
+    switchMainTab,
+    syncWorkshopTabStyles,
+    refreshAutoEquipButtonsUI,
+    getRuinsUx: () => RuinsUxRuntime,
+  });
   attachStageAndChronicleUiExtensions();
   bindRenderStageToPorts(RealStageBridge, RealSoundFx);
 

@@ -356,7 +356,7 @@ html[data-ui-theme="hd2d_diorama"] .d2-affix-list {
   #combatLogList { height: 112px !important; }
   .d2-card { padding: 0.6rem !important; }
   .d2-tooltip-box { padding: 0.65rem !important; min-height: 180px !important; }
-  #inventoryItemsGrid { max-height: 210px !important; }
+  .pd-inv-scroll-list { max-height: calc(100dvh - 188px) !important; }
 }
 
 /* v53: T0 圣杯出货异象边缘脉冲框、降临横幅与符语共鸣铭刻仪式（纯文字/8-Bit/HD-2D 三态通用） */
@@ -560,30 +560,7 @@ html[data-ui-font-scale="standard"] {
     display: none !important;
   }
 
-  /* 行囊检视台：未点选装备时隐藏不占竖屏高度，点选后升起为底部半屏操作抽屉 (Bottom Sheet) */
-  #itemInspectorBox:not([data-mob-sheet-open="1"]) {
-    display: none !important;
-  }
-  #itemInspectorBox[data-mob-sheet-open="1"] {
-    position: fixed !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    z-index: 80 !important;
-    max-height: 82dvh !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch;
-    border-radius: 14px 14px 0 0 !important;
-    border-top: 2px solid #9c7a44 !important;
-    padding: 0.85rem 0.9rem calc(1.1rem + env(safe-area-inset-bottom, 0px)) 0.9rem !important;
-    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.94) !important;
-  }
-  #itemInspectorBox[data-mob-sheet-open="1"] .insp-act-btn {
-    min-height: 38px;
-    padding: 0.42rem 0.7rem !important;
-    font-size: 12.5px !important;
-  }
+  /* 行囊检视台与双栏响应式规则已统一提升至下方 v101 @media (max-width: 1023px) / (min-width: 1024px) 层 */
 
   /* 10x4 护身符矩阵触屏防误触放大（每列 >=42px，支持手指横向微滚） */
   #charmGridScrollViewport {
@@ -625,5 +602,114 @@ html[data-ui-font-scale="standard"] {
 @media (hover: none) and (pointer: coarse) {
   #horadricHoverTooltip {
     display: none !important;
+  }
+}
+
+
+/* =====================================================================
+   v101 行囊与共享仓库重构：剩余视口自适应滚动高度、双栏/单栏断点对齐 (1024px) 与高亮语义隔离
+   ===================================================================== */
+.pd-inv-scroll-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 随从可用自动高亮（青绿左边框，与金色词缀命中发光严格区分） */
+.pd-merc-usable-hl {
+  box-shadow: inset 3px 0 0 #2dd4bf;
+}
+
+/* 多选已勾选态 */
+.pd-ms-checked-card {
+  border-color: #f59e0b !important;
+  background-color: rgba(69, 43, 15, 0.58) !important;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid #eab949;
+  outline-offset: 1px;
+}
+
+@media (min-width: 1024px) {
+  /* PC 大屏剩余视口高度分配：1440×900 下约 640px (>=620px)，1280×720 下约 460px，无强制最小高度 */
+  .pd-inv-scroll-list {
+    max-height: calc(100dvh - 258px);
+  }
+  /* 左列详情内部独立滚动，展开「装备改造 ▾」绝不推走右侧库存列表 */
+  #itemInspectorBox .pd-insp-scroll-body {
+    max-height: calc(100dvh - 455px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* 单栏模式（手机与竖屏平板 768×1024 零死区）：默认展示右侧四容器，穿戴页从「角色/随从 ›」独立进入 */
+  #view-inventory:not([data-mob-equip-mode="1"]) #invLeftColumnPane > :not(#mobInvSheetBackdrop):not(#itemInspectorBox) {
+    display: none !important;
+  }
+  #view-inventory[data-mob-equip-mode="1"] #invRightColumnPane {
+    display: none !important;
+  }
+
+  .pd-inv-scroll-list {
+    max-height: calc(100dvh - 285px);
+  }
+
+  .pd-touch-target {
+    min-height: 40px;
+  }
+
+  /* 统一底部详情弹层：主操作固定在弹层底部可见区域，详情内容可滚动 */
+  #itemInspectorBox:not([data-mob-sheet-open="1"]) {
+    display: none !important;
+  }
+  #itemInspectorBox[data-mob-sheet-open="1"] {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 80 !important;
+    max-height: 84dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 16px 16px 0 0 !important;
+    border-top: 2px solid #b89252 !important;
+    padding: 0.75rem 0.9rem calc(0.85rem + env(safe-area-inset-bottom, 0px)) 0.9rem !important;
+    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.95) !important;
+  }
+  #itemInspectorBox[data-mob-sheet-open="1"] .pd-insp-scroll-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+  #itemInspectorBox[data-mob-sheet-open="1"] .pd-insp-sticky-actions {
+    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    background: rgba(13, 12, 10, 0.97);
+  }
+  #itemInspectorBox[data-mob-sheet-open="1"] .insp-act-btn {
+    min-height: 42px;
+    padding: 0.45rem 0.75rem !important;
+    font-size: 13px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .pd-inv-scroll-list {
+    max-height: calc(100dvh - 332px);
+  }
+  .pd-touch-target {
+    min-height: 42px;
   }
 }

@@ -32,6 +32,7 @@ import {
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
+import { InventoryWorkspace } from './inventoryWorkspaceController';
 
 export function syncLootFilterControlsUI() {
   const wChk = document.querySelector<HTMLInputElement>('#chkFilterWhite');
@@ -48,6 +49,7 @@ export function syncLootFilterControlsUI() {
       ? 'px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-500/70 text-[11px] text-emerald-200 mono-num font-semibold transition'
       : 'px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-400 mono-num transition';
   }
+  InventoryWorkspace.syncRulesSummaryBadge();
 }
 
 
@@ -263,6 +265,7 @@ export const HoradricCeremonyUI: any = {
         inspectCard.onclick = () => {
           Game.selectedItemUid = itemUid;
           Game.inventoryTab = (Array.isArray(Game.stash) && Game.stash.some(x => x && x.uid === itemUid)) ? 'stash' : 'bag';
+          InventoryWorkspace.syncPaneToSelectedItemIfExternal();
           switchMainTab('inventory');
           bannerEl.classList.add('hidden');
         };
@@ -1136,31 +1139,37 @@ export function attachStageAndChronicleUiExtensions(): void {
   Object.assign(Stage6Runtime, {
   renderCharmMatrixUI() {
     const gridEl = document.getElementById('charmGrid10x4');
+    const sum = this.getCharmSummary();
+    const tabOccEl = document.getElementById('charmTabOccLabel');
+    if (tabOccEl) tabOccEl.textContent = String(sum.occupied);
+    const bagCntEl = document.getElementById('bagCountLabel');
+    if (bagCntEl) bagCntEl.textContent = String(Game.bag.length);
+    const maxCapSpan = document.getElementById('bagMaxCapLabel');
+    if (maxCapSpan) maxCapSpan.textContent = String(sum.bagCap);
+    const cubeChk = document.getElementById('chkCarryCubeInBag') as HTMLInputElement | null;
+    if (cubeChk) cubeChk.checked = Boolean(this.carriesCubeInBag);
+    InventoryWorkspace.syncSunderEffectiveStatusUI();
+
     if (!gridEl) return;
     const grid = this.buildGridMap();
-    const sum = this.getCharmSummary();
-
-    document.getElementById('charmSpaceReadout').textContent =
-      `已占 ${sum.occupied}/40 格 (空余 ${sum.freeCells} 格${this.carriesCubeInBag ? ' + 方块盒折叠扩容' : ''}) · 远征战利品拾取上限: ${sum.bagCap} 件`;
-
-    const bagBtn = document.getElementById('btnShowBagTab');
-    if (bagBtn) {
-      document.getElementById('bagCountLabel').textContent = String(Game.bag.length);
-      const maxCapSpan = document.getElementById('bagMaxCapLabel');
-      if (maxCapSpan) maxCapSpan.textContent = String(sum.bagCap);
+    const spEl = document.getElementById('charmSpaceReadout');
+    if (spEl) {
+      spEl.textContent = `已占 ${sum.occupied}/40 格 (空余 ${sum.freeCells} 格${this.carriesCubeInBag ? ' + 方块盒扩容' : ''}) · 有效拾取上限 ${sum.bagCap} 件`;
     }
 
+    const selCharmUid = InventoryWorkspace.selectedSpecial?.kind === 'charm' ? InventoryWorkspace.selectedSpecial.uid : '';
     const cells = [];
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 10; c++) {
         const cell = grid[r][c];
         if (!cell) {
-          cells.push(`<div class="h-8 rounded border border-stone-800/80 bg-stone-950/60 flex items-center justify-center text-[9px] text-stone-700 mono-num" title="空闲拾取格 (${c + 1},${r + 1})">空</div>`);
+          cells.push(`<div class="h-8 rounded border border-stone-800/80 bg-stone-950/60 flex items-center justify-center text-[9px] text-stone-700 mono-num" title="空闲格 (${c + 1},${r + 1})">空</div>`);
         } else if (cell.kind === 'cube') {
-          cells.push(`<div class="h-8 rounded border border-amber-500/80 bg-amber-950/60 flex items-center justify-center text-[9px] font-bold text-amber-200" title="赫拉迪姆方块盒 (2×2)：内部提供 3×4 折叠拾取空间">方块</div>`);
+          cells.push(`<div class="h-8 rounded border border-amber-500/80 bg-amber-950/60 flex items-center justify-center text-[9px] font-bold text-amber-200" title="赫拉迪姆方块盒 (2×2)">方块</div>`);
         } else {
           const ch = cell.charm;
-          cells.push(`<button type="button" data-unequip-charm="${ch.uid}" data-hover-charm="placed:${ch.uid}" class="charm-cell-btn h-8 rounded border ${ch.color} flex items-center justify-center text-[9px] font-bold truncate px-0.5 hover:brightness-125 transition">${cell.isHead ? ch.short : '⋮'}</button>`);
+          const isSel = selCharmUid === ch.uid;
+          cells.push(`<button type="button" data-charm-cell-uid="${ch.uid}" data-hover-charm="placed:${ch.uid}" class="charm-cell-btn h-8 rounded border ${ch.color} ${isSel ? 'ring-2 ring-amber-300' : ''} flex items-center justify-center text-[9px] font-bold truncate px-0.5 hover:brightness-125 transition" title="点击检视详情（桌面双击可快捷卸下）">${cell.isHead ? ch.short : '⋮'}</button>`);
         }
       }
     }
@@ -1168,6 +1177,7 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     const a = sum.agg;
     const sunderLbl = (typeof getActiveDamageProfile === 'function') ? getActiveDamageProfile().sunderTag : '破免大板';
+    const placedSunder = (this.placedCharms || []).find((p: any) => p?.charm && (p.charm.uniqueGroup === 'sunder' || p.charm.stats?.sunderLight))?.charm;
     const statChips: string[] = [];
     if ((a.allSkills + a.skills) > 0) statChips.push(`+${a.allSkills + a.skills}技能`);
     if (a.life > 0) statChips.push(`+${a.life}生命`);
@@ -1186,23 +1196,32 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (a.def > 0) statChips.push(`+${a.def}防`);
     if (a.mf > 0) statChips.push(`+${a.mf}%MF`);
     if (a.gf > 0) statChips.push(`+${a.gf}%聚金`);
-    if (a.hasSunder) statChips.push(`[${sunderLbl}生效]`);
-    document.getElementById('charmAggStatsBar').textContent =
-      `背包生效加成：${statChips.length > 0 ? statChips.join(' · ') : '暂无置入护身符'}`;
+    if (Game.sunderEnabled && placedSunder) statChips.push(`[${placedSunder.short || sunderLbl}生效]`);
+    const aggEl = document.getElementById('charmAggStatsBar');
+    if (aggEl) {
+      aggEl.textContent = `矩阵实际生效属性：${statChips.length > 0 ? statChips.join(' · ') : '暂无置入生效护身符'}`;
+    }
+
+    // 同步按钮上的预估数量与收益 (§5)
+    const normalSalvCnt = (this.reserveCharms || []).filter((ch: any) => ch && !ch.uniqueGroup && !ch.locked && !ch.isPerfect && !(ch.stats && ch.stats.skills)).length;
+    const btnNorm = document.getElementById('btnSalvageNormalCharms');
+    if (btnNorm) {
+      btnNorm.textContent = normalSalvCnt > 0 ? `🧹 拆普通符 (${normalSalvCnt}枚 / +${normalSalvCnt * 3}尘)` : '🧹 拆普通符';
+    }
 
     const resEl = document.getElementById('charmReserveList');
+    if (!resEl) return;
     resEl.innerHTML = this.reserveCharms.length === 0
-      ? '<span class="text-[11px] text-stone-500">备用匣为空（点击上方 10×4 网格可卸下护身符腾出捡装空间）</span>'
-      : this.reserveCharms.map(ch => {
+      ? '<span class="text-[11px] text-stone-500">备用匣为空（卸下的护身符或祭坛新灌注的护身符将存放于此）</span>'
+      : this.reserveCharms.map((ch: any) => {
+          const isSel = selCharmUid === ch.uid;
           const isRerollableGc = ch.w === 1 && ch.h === 3 && !ch.uniqueGroup;
-          const rew = typeof this.getCharmSalvageReward === 'function' ? this.getCharmSalvageReward(ch) : { dust: 3, shard: 0, ember: 0 };
-          const salvLbl = `拆+${rew.dust}尘${rew.ember ? '+1烬' : (rew.shard ? `+${rew.shard}块` : '')}`;
-          return `<span data-hover-charm="reserve:${ch.uid}" class="inline-flex items-center gap-0.5 rounded border border-stone-800/90 bg-stone-950/80 p-0.5">
-            <button type="button" data-equip-charm="${ch.uid}" class="reserve-charm-btn px-2 py-0.5 rounded text-[11px] border ${ch.color} hover:brightness-125 transition">+ 放入 [${ch.w}×${ch.h}] ${ch.name}</button>
-            <button type="button" data-lock-charm="${ch.uid}" class="lock-charm-btn px-1 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}" title="${ch.locked ? '已上锁保护（点击解锁后可拆解）' : '锁定防拆解'}">${ch.locked ? '🔒' : '🔓'}</button>
-            ${isRerollableGc ? `<button type="button" data-reroll-gc="${ch.uid}" class="reroll-gc-btn px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="消耗 4 奥术粉尘重洗 1×3 超大板（11前缀×7后缀随机，追梦 +1技能 +45巨神生命！）">↻4尘洗板</button>` : ''}
-            <button type="button" data-salvage-charm="${ch.uid}" class="salvage-charm-btn px-1.5 py-0.5 rounded text-[10px] border border-red-800/60 bg-red-950/70 text-red-200 hover:bg-red-900 ${ch.locked ? 'opacity-35' : ''}" title="${ch.locked ? '请先点击左侧🔒解锁后再拆解' : `拆解该备用护身符 (${salvLbl})`}">${salvLbl}</button>
-          </span>`;
+          return `<div data-hover-charm="reserve:${ch.uid}" class="group inline-flex items-center gap-1 rounded-lg border ${isSel ? 'border-amber-400 bg-[#251c10]' : 'border-stone-800/90 bg-stone-950/85'} p-1">
+            <button type="button" data-inspect-reserve-charm="${ch.uid}" class="px-2 py-1 rounded text-[11px] border ${ch.color} hover:brightness-125 transition text-left pd-touch-target">[${ch.w}×${ch.h}] ${ch.locked ? '🔒 ' : ''}${ch.name}</button>
+            <button type="button" data-equip-charm="${ch.uid}" class="hidden lg:inline-flex reserve-charm-btn px-1.5 py-0.5 rounded text-[10px] bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200" title="快捷摆入 10×4 矩阵">+摆入</button>
+            <button type="button" data-lock-charm="${ch.uid}" aria-label="${ch.locked ? '解锁护符' : '锁定护符'}" class="hidden lg:inline-flex group-hover:inline-flex focus:inline-flex lock-charm-btn px-1.5 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}">${ch.locked ? '🔒' : '🔓'}</button>
+            ${isRerollableGc ? `<button type="button" data-goto-altar-create="charm_reroll_gc" data-altar-target-uid="${ch.uid}" class="hidden lg:inline-flex group-hover:inline-flex focus:inline-flex px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="前往祭坛洗练此 1×3 大板">↻洗板</button>` : ''}
+          </div>`;
         }).join('');
   },
   renderCubeSocketWorkshop(area, allOwned) {
@@ -1446,49 +1465,102 @@ export function attachStageAndChronicleUiExtensions(): void {
       renderAll();
     });
 
-    // 10x4 护身符网格点击卸下 / 备用匣放入 / 方块盒开关 / 鉴定新符（兼容移动端长按/点检词缀防误卸）
-    document.getElementById('charmGrid10x4').addEventListener('click', e => {
-      if (HoradricHoverTooltip.shouldInterceptCharmTap(e)) return;
-      const btn = (e.target as HTMLElement).closest('.charm-cell-btn');
-      if (btn) this.unequipCharmToReserve(btn.getAttribute('data-unequip-charm'));
-    });
-    document.getElementById('charmReserveList').addEventListener('click', e => {
-      if (HoradricHoverTooltip.shouldInterceptCharmTap(e)) return;
-      const lockBtn = (e.target as HTMLElement).closest('.lock-charm-btn');
-      if (lockBtn) {
-        const targetUid = lockBtn.getAttribute('data-lock-charm');
-        const foundCh = this.reserveCharms.find(x => x && x.uid === targetUid);
-        if (foundCh) {
-          foundCh.locked = !foundCh.locked;
-          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-          this.renderCharmMatrixUI();
+    // v101：10×4 护身符矩阵滑动防误触 + 点击先检视详情 + 桌面快捷摆入 + 祭坛联动
+    let charmPtrStartX = 0;
+    let charmPtrStartY = 0;
+    let charmDragMoved = false;
+    const charmCardEl = document.getElementById('charmMatrixCard');
+    if (charmCardEl) {
+      charmCardEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+        charmPtrStartX = ev.clientX;
+        charmPtrStartY = ev.clientY;
+        charmDragMoved = false;
+      }, { passive: true });
+      charmCardEl.addEventListener('pointermove', (ev: PointerEvent) => {
+        if (Math.abs(ev.clientX - charmPtrStartX) > 8 || Math.abs(ev.clientY - charmPtrStartY) > 8) {
+          charmDragMoved = true;
         }
-        return;
-      }
-      const rerollBtn = (e.target as HTMLElement).closest('.reroll-gc-btn');
-      if (rerollBtn) {
-        this.rerollGrandCharmInReserve(rerollBtn.getAttribute('data-reroll-gc'));
-        return;
-      }
-      const salvBtn = (e.target as HTMLElement).closest('.salvage-charm-btn');
-      if (salvBtn) {
-        this.salvageReserveCharm(salvBtn.getAttribute('data-salvage-charm'));
-        return;
-      }
-      const btn = (e.target as HTMLElement).closest('.reserve-charm-btn');
-      if (btn) this.autoPlaceFromReserve(btn.getAttribute('data-equip-charm'));
-    });
-    document.getElementById('chkCarryCubeInBag').addEventListener('change', e => {
-      if ((e.target as HTMLInputElement).checked) {
-        // 若右上角 2x2 被护身符占了，自动把 col 8..9 的护身符退回备用匣
-        const conflict = this.placedCharms.filter(p => p.col >= 8 && p.row < 2);
-        for (const c of conflict) this.unequipCharmToReserve(c.charm.uid);
-      }
-      this.carriesCubeInBag = (e.target as HTMLInputElement).checked;
-      showToast(this.carriesCubeInBag ? '已在背包携带赫拉迪姆方块盒 (占2×2，折叠扩容+4件战利品上限)' : '已将方块盒移出随身背包', 'info');
-      renderInventoryView();
-    });
-    document.getElementById('btnRollNewCharm').addEventListener('click', () => this.rollNewCharmWithDust());
+      }, { passive: true });
+    }
+
+    const charmGridEl = document.getElementById('charmGrid10x4');
+    if (charmGridEl) {
+      charmGridEl.addEventListener('click', e => {
+        if (charmDragMoved) {
+          e.preventDefault();
+          e.stopPropagation();
+          charmDragMoved = false;
+          return;
+        }
+        const btn = (e.target as HTMLElement).closest('[data-charm-cell-uid]') as HTMLElement | null;
+        if (!btn) return;
+        const uid = btn.getAttribute('data-charm-cell-uid') || '';
+        if (uid) {
+          InventoryWorkspace.selectSpecialObject({ kind: 'charm', uid, source: 'placed' }, btn);
+        }
+      });
+      charmGridEl.addEventListener('dblclick', e => {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+        const btn = (e.target as HTMLElement).closest('[data-charm-cell-uid]') as HTMLElement | null;
+        if (!btn) return;
+        const uid = btn.getAttribute('data-charm-cell-uid') || '';
+        if (uid) this.unequipCharmToReserve(uid);
+      });
+    }
+
+    const charmResEl = document.getElementById('charmReserveList');
+    if (charmResEl) {
+      charmResEl.addEventListener('click', e => {
+        if (charmDragMoved) {
+          charmDragMoved = false;
+          return;
+        }
+        const altarBtn = (e.target as HTMLElement).closest('[data-goto-altar-create]') as HTMLElement | null;
+        if (altarBtn) {
+          const kind = (altarBtn.getAttribute('data-goto-altar-create') || 'charm_reroll_gc') as any;
+          const tUid = altarBtn.getAttribute('data-altar-target-uid') || null;
+          InventoryWorkspace.navigateToAltarCreation(kind, tUid);
+          return;
+        }
+        const lockBtn = (e.target as HTMLElement).closest('.lock-charm-btn');
+        if (lockBtn) {
+          const targetUid = lockBtn.getAttribute('data-lock-charm');
+          const foundCh = this.reserveCharms.find((x: any) => x && x.uid === targetUid);
+          if (foundCh) {
+            foundCh.locked = !foundCh.locked;
+            if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+            renderInventoryView();
+          }
+          return;
+        }
+        const quickPlaceBtn = (e.target as HTMLElement).closest('.reserve-charm-btn');
+        if (quickPlaceBtn) {
+          this.autoPlaceFromReserve(quickPlaceBtn.getAttribute('data-equip-charm'));
+          return;
+        }
+        const inspBtn = (e.target as HTMLElement).closest('[data-inspect-reserve-charm]') as HTMLElement | null;
+        if (inspBtn) {
+          const uid = inspBtn.getAttribute('data-inspect-reserve-charm') || '';
+          if (uid) InventoryWorkspace.selectSpecialObject({ kind: 'charm', uid, source: 'reserve' }, inspBtn);
+        }
+      });
+    }
+
+    const chkCubeEl = document.getElementById('chkCarryCubeInBag');
+    if (chkCubeEl) {
+      chkCubeEl.addEventListener('change', e => {
+        if ((e.target as HTMLInputElement).checked) {
+          const conflict = this.placedCharms.filter((p: any) => p.col >= 8 && p.row < 2);
+          for (const c of conflict) this.unequipCharmToReserve(c.charm.uid);
+        }
+        this.carriesCubeInBag = (e.target as HTMLInputElement).checked;
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.syncLedgerScopesAndSave();
+        }
+        showToast(this.carriesCubeInBag ? '已携带赫拉迪姆方块盒 (占2×2，折叠扩容战利品拾取上限)' : '已将方块盒移出随身矩阵', 'info');
+        renderAll();
+      });
+    }
     const btnSalvNormChm = document.getElementById('btnSalvageNormalCharms');
     if (btnSalvNormChm) {
       btnSalvNormChm.addEventListener('click', () => this.salvageNormalReserveCharms());
@@ -2251,11 +2323,16 @@ export const Stage9Runtime: any = {
         return Boolean(el && !el.classList.contains('hidden'));
       };
 
-      // 1. 最高优先级 Esc：按 Z 轴由顶向下逐层关闭当前开启的模态框或抽屉
+      // 1. 最高优先级 Esc：按 Z 轴由顶向下逐层关闭当前开启的模态框或抽屉（绝不触发分解或提交）
       if (e.key === 'Escape') {
         if (isOpenEl('clearStashConfirmModal')) {
           e.preventDefault();
-          document.getElementById('clearStashConfirmModal').classList.add('hidden');
+          document.getElementById('clearStashConfirmModal')!.classList.add('hidden');
+          InventoryWorkspace.restoreOverlayFocus();
+          return;
+        }
+        if (InventoryWorkspace.handleEscapeKey()) {
+          e.preventDefault();
           return;
         }
         if (isOpenEl('renameHeroModal')) {
@@ -2311,8 +2388,17 @@ export const Stage9Runtime: any = {
         return;
       }
 
+      if (e.isComposing) return;
       const tag = (document.activeElement?.tagName || '').toUpperCase();
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const targetTag = ((e.target as HTMLElement | null)?.tagName || '').toUpperCase();
+      if (
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+        targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT' ||
+        Boolean((document.activeElement as HTMLElement | null)?.isContentEditable)
+      ) {
+        return;
+      }
+      if (InventoryWorkspace.hasBlockingModalOpen()) return;
 
       // 开发者看门狗 [~] 全局随时可唤醒/收起
       if (e.key === '`' || e.key === '~' || e.code === 'Backquote') {

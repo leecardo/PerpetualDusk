@@ -12,6 +12,7 @@ export * from './formulas/statsAndPierce';
 export * from './items/itemFactory';
 export * from './items/mercDiffSimulator';
 export * from './items/craftingAndCube';
+export * from './items/inventoryRefactorEngine';
 export * from './combat/monsterEcology';
 export * from './combat/combatTickEngine';
 export * from './combat/chronicleKernel';

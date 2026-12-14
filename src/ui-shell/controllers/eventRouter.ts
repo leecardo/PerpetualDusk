@@ -35,7 +35,16 @@ import {
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
-import { sortInventoryContainer } from '../../core-sim';
+import {
+  sortInventoryContainer,
+  applyQualityOrPurposeDropdownValue,
+  removeActiveFilterTag,
+  createDefaultHuntConditions,
+  evaluateContainerPipeline,
+  resolveLegalHeroEquipOptions,
+  salvageSingleCustomJewel,
+} from '../../core-sim';
+import { InventoryWorkspace } from './inventoryWorkspaceController';
 
 export function closeTopHeaderDrawers() {
   const rDrw = document.getElementById('rosterCollapseDrawer');
@@ -64,6 +73,10 @@ export function switchMainTab(tabId) {
     if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.openCampfireHall();
     renderAll();
     return;
+  }
+  if (Game.activeTab === 'inventory' && resolvedTab !== 'inventory') {
+    InventoryWorkspace.saveCurrentGridScroll();
+    InventoryWorkspace.closeAllInventoryOverlays(false);
   }
   Game.activeTab = resolvedTab;
   for (const sec of ALL_MAIN_SECTIONS) {
@@ -174,29 +187,13 @@ export function bindAllEvents() {
       if (onAfterSwitch) onAfterSwitch(chosen);
     });
   };
-  bindMobileSegmentedBar('mobInvSubTabBar', 'data-mob-inv-tab', 'data-mob-inv-pane', () => {
-    document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
-    document.getElementById('mobInvSheetBackdrop')?.classList.add('hidden');
-  });
+
   bindMobileSegmentedBar('mobCharSubTabBar', 'data-mob-char-tab', 'data-mob-char-pane');
   bindMobileSegmentedBar('mobBattleDetailSubTabBar', 'data-mob-bdet-tab', 'data-mob-bdet-pane', (chosen) => {
     const rightCol = document.querySelector('[data-mob-bdet-right]');
     if (rightCol) rightCol.classList.toggle('mob-bdet-right-hidden', chosen === 'allies');
   });
   document.querySelector('[data-mob-bdet-right]')?.classList.add('mob-bdet-right-hidden');
-
-  const btnMobCharmInsp = document.getElementById('btnToggleMobCharmInspect');
-  if (btnMobCharmInsp) {
-    btnMobCharmInsp.addEventListener('click', () => {
-      HoradricHoverTooltip.charmTouchInspectMode = !HoradricHoverTooltip.charmTouchInspectMode;
-      const on = HoradricHoverTooltip.charmTouchInspectMode;
-      btnMobCharmInsp.textContent = on ? '🔍 点检:开' : '🔍 点检:关';
-      btnMobCharmInsp.className = on
-        ? 'md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-400 bg-sky-950 text-sky-100'
-        : 'md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-600/60 bg-stone-900 text-sky-200';
-      showToast(on ? '已开启护符点检模式：轻点任意护身符可查看完整词缀而不触发装卸' : '已返回护符装卸模式：轻点护身符直接摆入或卸下', 'info');
-    });
-  }
 
   document.getElementById('btnCycleRenderTier').addEventListener('click', () => StageBridge.cycleTier());
   window.addEventListener('resize', () => StageBridge.resizeCanvas());
@@ -338,45 +335,462 @@ export function bindAllEvents() {
   document.getElementById('chkFilterMagic').addEventListener('change', e => { Game.filter.salvageMagic = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
   document.getElementById('chkFilterRare').addEventListener('change', e => { Game.filter.salvageLowRare = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
 
-  document.getElementById('btnShowBagTab').addEventListener('click', e => {
-    Game.inventoryTab = 'bag';
-    (e.currentTarget as HTMLElement).className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
-    document.getElementById('btnShowStashTab').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700';
-    renderInventoryView();
-  });
-  document.getElementById('btnShowStashTab').addEventListener('click', e => {
-    Game.inventoryTab = 'stash';
-    (e.currentTarget as HTMLElement).className = 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60';
-    document.getElementById('btnShowBagTab').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700';
-    renderInventoryView();
-  });
-
-  document.getElementById('btnIdentifyAll').addEventListener('click', () => {
-    let cnt = 0;
-    for (const it of [...Game.bag, ...Game.stash]) {
-      if (!it.identified) { it.identified = true; cnt++; }
-    }
-    if (cnt > 0 && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-      ChronicleRuntime.syncLedgerScopesAndSave();
-    }
-    SoundFx.runeDrop();
-    showToast(cnt > 0 ? `迪卡·凯恩已为你鉴定全部 ${cnt} 件未鉴定物品！` : '当前没有需要鉴定的物品', 'gold');
-    renderInventoryView();
-  });
-  document.getElementById('btnQuickDepositAll').addEventListener('click', () => {
+  // ==================== v101 行囊双栏四态容器、寻猎、多选与批量预览全量事件路由 ====================
+  const triggerDepositAllFromBag = () => {
     if (typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.depositBagToSharedStash === 'function') {
       ChronicleRuntime.depositBagToSharedStash();
     } else {
       extractBagToStash(false);
     }
-  });
-  const btnAutoEqLeft = document.getElementById('btnAutoEquipBag');
-  if (btnAutoEqLeft) btnAutoEqLeft.addEventListener('click', () => autoEquipHigherIlvlFromBag());
-  const btnAutoEqRight = document.getElementById('btnAutoEquipBagRight');
-  if (btnAutoEqRight) btnAutoEqRight.addEventListener('click', () => autoEquipHigherIlvlFromBag());
+  };
 
+  // 右列四容器页签切换（背包 / 仓库 / 护符 / 材料）
+  document.getElementById('invContainerTabsBar')?.addEventListener('click', e => {
+    const btn = (e.target as HTMLElement).closest('[data-inv-pane]') as HTMLElement | null;
+    if (!btn) return;
+    const pane = (btn.getAttribute('data-inv-pane') || 'bag') as any;
+    InventoryWorkspace.switchRightPane(pane);
+  });
+
+  // 左列主角 / 随从分栏切换 & 只读护符摘要跳转
+  document.getElementById('invActorSwitchBar')?.addEventListener('click', e => {
+    const btn = (e.target as HTMLElement).closest('[data-inv-actor]') as HTMLElement | null;
+    if (!btn) return;
+    const actor = (btn.getAttribute('data-inv-actor') || 'hero') as any;
+    InventoryWorkspace.switchLeftActor(actor);
+  });
+  document.getElementById('invLeftCharmSummaryBtn')?.addEventListener('click', () => {
+    InventoryWorkspace.switchRightPane('charms');
+  });
+
+  // <1024px 单栏角色/随从穿戴独立入口与返回
+  document.getElementById('btnOpenMobEquipPane')?.addEventListener('click', e => {
+    InventoryWorkspace.setMobileEquipMode(true, e.currentTarget as HTMLElement);
+  });
+  document.getElementById('btnCloseMobEquipPane')?.addEventListener('click', () => {
+    InventoryWorkspace.setMobileEquipMode(false);
+  });
+
+  // 全部鉴定（严格限定在当前显示的背包或仓库容器，不跨容器静默执行）
+  document.getElementById('btnIdentifyAll')?.addEventListener('click', () => {
+    const cid = InventoryWorkspace.getActiveEquipContainer();
+    const list = cid === 'bag' ? Game.bag : Game.stash;
+    let cnt = 0;
+    for (const it of list || []) {
+      if (it && !it.identified) {
+        it.identified = true;
+        cnt += 1;
+      }
+    }
+    if (cnt > 0 && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      ChronicleRuntime.syncLedgerScopesAndSave();
+    }
+    SoundFx.runeDrop();
+    showToast(cnt > 0 ? `迪卡·凯恩已鉴定当前${cid === 'bag' ? '随身背包' : '共享仓库'}内全部 ${cnt} 件装备！` : '当前容器没有需要鉴定的装备', 'gold');
+    renderInventoryView();
+  });
+
+  // 全部入库（PC 与窄屏同源执行）
+  document.getElementById('btnQuickDepositAll')?.addEventListener('click', triggerDepositAllFromBag);
+  document.getElementById('btnQuickDepositAllMobile')?.addEventListener('click', triggerDepositAllFromBag);
+
+  // 智能流派一键换装（PC 左列唯一按钮 / <1024px 背包工具行唯一按钮）
+  document.getElementById('btnAutoEquipBag')?.addEventListener('click', () => autoEquipHigherIlvlFromBag());
+  document.getElementById('btnAutoEquipBagRight')?.addEventListener('click', () => autoEquipHigherIlvlFromBag());
+
+  // 品质与快捷用途同下拉选择
+  document.getElementById('selInvQualityOrPurpose')?.addEventListener('change', e => {
+    const rawVal = (e.target as HTMLSelectElement).value || 'all';
+    const cid = InventoryWorkspace.getActiveEquipContainer();
+    InventoryWorkspace.updateFilterState(cid, prev => applyQualityOrPurposeDropdownValue(prev, rawVal), true);
+  });
+
+  // 顶栏规则弹层
+  document.getElementById('btnOpenInvRulesModal')?.addEventListener('click', e => {
+    InventoryWorkspace.openRulesModal(e.currentTarget as HTMLElement);
+  });
+  document.getElementById('btnCloseInvRulesModal')?.addEventListener('click', () => {
+    document.getElementById('invRulesSheetModal')?.classList.add('hidden');
+    InventoryWorkspace.restoreOverlayFocus();
+  });
+  document.getElementById('invRulesSheetModal')?.addEventListener('click', e => {
+    if (e.target === e.currentTarget) {
+      document.getElementById('invRulesSheetModal')?.classList.add('hidden');
+      InventoryWorkspace.restoreOverlayFocus();
+    }
+  });
+
+  // 寻猎高级条件弹层
+  document.getElementById('btnOpenInvHuntSheet')?.addEventListener('click', e => {
+    InventoryWorkspace.openHuntModal(e.currentTarget as HTMLElement);
+  });
+  const closeHuntFn = () => {
+    document.getElementById('invHuntSheetModal')?.classList.add('hidden');
+    InventoryWorkspace.restoreOverlayFocus();
+  };
+  document.getElementById('btnCloseInvHuntModal')?.addEventListener('click', closeHuntFn);
+  document.getElementById('btnApplyCloseInvHunt')?.addEventListener('click', closeHuntFn);
+  document.getElementById('invHuntSheetModal')?.addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeHuntFn();
+  });
+  document.getElementById('btnResetInvHuntOnly')?.addEventListener('click', () => {
+    const cid = InventoryWorkspace.getActiveEquipContainer();
+    InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, hunt: createDefaultHuntConditions() }), true);
+  });
+  document.getElementById('invHuntModalBody')?.addEventListener('click', e => {
+    const target = e.target as HTMLElement;
+    const cid = InventoryWorkspace.getActiveEquipContainer();
+    const boolBtn = target.closest('[data-hunt-bool]') as HTMLButtonElement | null;
+    if (boolBtn && !boolBtn.disabled) {
+      const field = boolBtn.getAttribute('data-hunt-bool') || '';
+      InventoryWorkspace.updateFilterState(cid, prev => {
+        const next = { ...prev, hunt: { ...prev.hunt } } as any;
+        next.hunt[field] = !next.hunt[field];
+        return next;
+      }, true);
+      return;
+    }
+    const lockBtn = target.closest('[data-hunt-lock]');
+    if (lockBtn) {
+      const chosen = (lockBtn.getAttribute('data-hunt-lock') || 'any') as 'locked' | 'unlocked';
+      InventoryWorkspace.updateFilterState(cid, prev => ({
+        ...prev,
+        hunt: { ...prev.hunt, lockState: prev.hunt.lockState === chosen ? 'any' : chosen },
+      }), true);
+      return;
+    }
+    const socBtn = target.closest('[data-hunt-socket]');
+    if (socBtn) {
+      const n = Number(socBtn.getAttribute('data-hunt-socket'));
+      if (Number.isInteger(n)) {
+        InventoryWorkspace.updateFilterState(cid, prev => {
+          const has = prev.hunt.sockets.includes(n);
+          const sockets = has ? prev.hunt.sockets.filter(x => x !== n) : [...prev.hunt.sockets, n].sort((a, b) => a - b);
+          return { ...prev, hunt: { ...prev.hunt, sockets } };
+        }, true);
+      }
+      return;
+    }
+    const affixBtn = target.closest('[data-hunt-affix]');
+    if (affixBtn) {
+      const aid = affixBtn.getAttribute('data-hunt-affix') || '';
+      InventoryWorkspace.updateFilterState(cid, prev => {
+        const has = prev.hunt.affixIds.includes(aid);
+        const affixIds = has ? prev.hunt.affixIds.filter(x => x !== aid) : [...prev.hunt.affixIds, aid];
+        return { ...prev, hunt: { ...prev.hunt, affixIds } };
+      }, prev_state_membership_check(cid));
+      return;
+    }
+    const modeBtn = target.closest('[data-hunt-affix-mode]');
+    if (modeBtn) {
+      const nextMode = (modeBtn.getAttribute('data-hunt-affix-mode') === 'strict' ? 'strict' : 'highlight') as 'strict' | 'highlight';
+      InventoryWorkspace.updateFilterState(cid, prev => ({
+        ...prev,
+        hunt: { ...prev.hunt, affixMode: nextMode },
+      }), true);
+    }
+  });
+
+  function prev_state_membership_check(cid: 'bag' | 'stash'): boolean {
+    return InventoryWorkspace.filters[cid].hunt.affixMode === 'strict';
+  }
+
+  // 排序 / 视图 / 批量管理菜单弹层与通用操作弹层
+  document.getElementById('btnOpenInvSortMenu')?.addEventListener('click', e => {
+    InventoryWorkspace.openSortMenu(e.currentTarget as HTMLElement);
+  });
+  document.getElementById('btnOpenInvViewMenu')?.addEventListener('click', e => {
+    InventoryWorkspace.openViewMenu(e.currentTarget as HTMLElement);
+  });
+  document.getElementById('btnOpenInvBatchMenu')?.addEventListener('click', e => {
+    InventoryWorkspace.openBatchMenu(e.currentTarget as HTMLElement);
+  });
+  document.getElementById('btnToggleInvMultiSelect')?.addEventListener('click', () => {
+    if (InventoryWorkspace.multiSelect.active) InventoryWorkspace.exitMultiSelect();
+    else InventoryWorkspace.enterMultiSelect();
+    renderInventoryView();
+  });
+
+  const closeCtxModal = () => {
+    document.getElementById('invContextActionModal')?.classList.add('hidden');
+    InventoryWorkspace.contextModalKind = null;
+    InventoryWorkspace.pendingRwId = null;
+    InventoryWorkspace.restoreOverlayFocus();
+  };
+  document.getElementById('btnCloseInvContextModal')?.addEventListener('click', closeCtxModal);
+  document.getElementById('invContextActionModal')?.addEventListener('click', e => {
+    if (e.target === e.currentTarget) {
+      closeCtxModal();
+      return;
+    }
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-close-ctx-modal]')) {
+      closeCtxModal();
+      return;
+    }
+    if (target.closest('[data-ctx-reapply-sort]')) {
+      closeCtxModal();
+      InventoryWorkspace.executeContainerSort();
+      return;
+    }
+    const sortModeBtn = target.closest('[data-ctx-sort-mode]');
+    if (sortModeBtn) {
+      const mId = sortModeBtn.getAttribute('data-ctx-sort-mode') || 'slot_category';
+      closeCtxModal();
+      InventoryWorkspace.executeContainerSort(mId);
+      return;
+    }
+    const viewModeBtn = target.closest('[data-ctx-view-mode]');
+    if (viewModeBtn) {
+      const vMode = (viewModeBtn.getAttribute('data-ctx-view-mode') === 'gallery' ? 'gallery' : 'detail') as 'detail' | 'gallery';
+      const cid = InventoryWorkspace.getActiveEquipContainer();
+      InventoryWorkspace.setContainerViewMode(cid, vMode);
+      closeCtxModal();
+      renderInventoryView();
+      return;
+    }
+    if (target.closest('[data-ctx-toggle-groups]')) {
+      Game.invGroupHeaders = Game.invGroupHeaders === false;
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        ChronicleRuntime.syncLedgerScopesAndSave();
+      }
+      closeCtxModal();
+      renderInventoryView();
+      return;
+    }
+    const batchPrevBtn = target.closest('[data-open-batch-preview]') as HTMLElement | null;
+    if (batchPrevBtn) {
+      const kind = (batchPrevBtn.getAttribute('data-open-batch-preview') || 'bulk_salvage_transition') as any;
+      InventoryWorkspace.openBatchPreviewForKind(kind, document.getElementById('btnOpenInvBatchMenu'));
+      return;
+    }
+    if (target.closest('[data-ctx-enter-multiselect]')) {
+      closeCtxModal();
+      InventoryWorkspace.enterMultiSelect();
+      renderInventoryView();
+      return;
+    }
+    if (target.closest('#btnOpenClearStashFromMenu')) {
+      if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.openClearStashModalSafe === 'function') {
+        RuinsUxRuntime.openClearStashModalSafe(document.getElementById('btnOpenInvBatchMenu'));
+      }
+      return;
+    }
+    const eqSlotBtn = target.closest('[data-ctx-equip-slot]');
+    if (eqSlotBtn) {
+      const sl = eqSlotBtn.getAttribute('data-ctx-equip-slot') || '';
+      const u = eqSlotBtn.getAttribute('data-ctx-equip-uid') || '';
+      if (sl && u) InventoryWorkspace.executeEquipToExactSlot(u, sl);
+      return;
+    }
+    const rwOpenConfirmBtn = target.closest('[data-open-rw-confirm]') as HTMLElement | null;
+    if (rwOpenConfirmBtn) {
+      const rwId = rwOpenConfirmBtn.getAttribute('data-open-rw-confirm') || '';
+      const hUid = rwOpenConfirmBtn.getAttribute('data-rw-host-uid') || '';
+      if (rwId && hUid) InventoryWorkspace.openRunewordConfirmModal(hUid, rwId, rwOpenConfirmBtn);
+      return;
+    }
+    const rwCommitBtn = target.closest('[data-commit-rw-craft]') as HTMLButtonElement | null;
+    if (rwCommitBtn && !rwCommitBtn.disabled) {
+      const rwId = rwCommitBtn.getAttribute('data-commit-rw-craft') || '';
+      const hUid = rwCommitBtn.getAttribute('data-rw-host-uid') || '';
+      if (rwId && hUid) InventoryWorkspace.commitRunewordCraft(hUid, rwId);
+    }
+  });
+
+  // P0 批量预览与二次复核提交弹窗
+  document.getElementById('btnCloseInvBatchPreview')?.addEventListener('click', () => InventoryWorkspace.closeBatchPreviewModal(true));
+  document.getElementById('btnCancelInvBatchPreview')?.addEventListener('click', () => InventoryWorkspace.closeBatchPreviewModal(true));
+  document.getElementById('btnConfirmInvBatchCommit')?.addEventListener('click', () => InventoryWorkspace.confirmActiveBatchCommit());
+  document.getElementById('invBatchPreviewModal')?.addEventListener('click', e => {
+    if (e.target === e.currentTarget) {
+      InventoryWorkspace.closeBatchPreviewModal(true);
+      return;
+    }
+    const switchStrictBtn = (e.target as HTMLElement).closest('[data-preview-switch-strict]');
+    if (switchStrictBtn && InventoryWorkspace.activeBatchPreview) {
+      const curKind = InventoryWorkspace.activeBatchPreview.kind;
+      const cid = InventoryWorkspace.activeBatchPreview.containerId;
+      InventoryWorkspace.updateFilterState(cid, prev => ({
+        ...prev,
+        hunt: {
+          ...prev.hunt,
+          affixMode: prev.hunt.affixIds.length > 0 ? 'strict' : prev.hunt.affixMode,
+          mercUsable: InventoryWorkspace.leftActor === 'merc' ? true : prev.hunt.mercUsable,
+        },
+      }), false);
+      InventoryWorkspace.openBatchPreviewForKind(curKind);
+    }
+  });
+
+  // 材料页子页切换与仅显已拥有符文开关
+  document.getElementById('invMaterialSubTabsBar')?.addEventListener('click', e => {
+    const btn = (e.target as HTMLElement).closest('[data-mat-subtab]');
+    if (!btn) return;
+    InventoryWorkspace.materialSubTab = (btn.getAttribute('data-mat-subtab') || 'runes') as any;
+    renderInventoryView();
+  });
+  document.getElementById('chkRunesOwnedOnly')?.addEventListener('change', e => {
+    InventoryWorkspace.runesOwnedOnly = (e.target as HTMLInputElement).checked;
+    renderInventoryView();
+  });
+
+  // 触屏长按装备卡片进入多选 (§2.3: 长按装备可进入多选，且另有按钮入口)
+  let itemLongPressTimer: any = null;
+  let itemLongPressTriggeredUid = '';
+  let itemPtrStartX = 0;
+  let itemPtrStartY = 0;
+  const invGridEl = document.getElementById('inventoryItemsGrid');
+  if (invGridEl) {
+    const clearItemLongPress = () => {
+      if (itemLongPressTimer) {
+        clearTimeout(itemLongPressTimer);
+        itemLongPressTimer = null;
+      }
+    };
+    invGridEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+      clearItemLongPress();
+      itemLongPressTriggeredUid = '';
+      const target = ev.target as HTMLElement;
+      if (target.closest('button')) return;
+      const card = target.closest('.item-select-btn') as HTMLElement | null;
+      const uidVal = card?.getAttribute('data-select-uid') || '';
+      if (!uidVal) return;
+      itemPtrStartX = ev.clientX;
+      itemPtrStartY = ev.clientY;
+      itemLongPressTimer = setTimeout(() => {
+        itemLongPressTimer = null;
+        itemLongPressTriggeredUid = uidVal;
+        InventoryWorkspace.enterMultiSelect(uidVal);
+        showToast('已进入多选模式（点击卡片增减勾选，点击底部或右上角可退出）', 'info');
+        renderInventoryView();
+      }, 460);
+    }, { passive: true });
+    invGridEl.addEventListener('pointermove', (ev: PointerEvent) => {
+      if (itemLongPressTimer && (Math.abs(ev.clientX - itemPtrStartX) > 8 || Math.abs(ev.clientY - itemPtrStartY) > 8)) {
+        clearItemLongPress();
+      }
+    }, { passive: true });
+    invGridEl.addEventListener('pointerup', clearItemLongPress, { passive: true });
+    invGridEl.addEventListener('pointercancel', clearItemLongPress, { passive: true });
+    invGridEl.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const target = ev.target as HTMLElement;
+      if (target.classList.contains('item-select-btn')) {
+        ev.preventDefault();
+        target.click();
+      }
+    });
+  }
+
+  // 行囊主面板统一点击委托
   document.getElementById('view-inventory').addEventListener('click', e => {
-    const qLockBtn = (e.target as HTMLElement).closest('[data-quick-lock]');
+    const target = e.target as HTMLElement;
+
+    // 1) 直达赫拉迪姆祭坛造物入口 (§4.2)
+    const altarBtn = target.closest('[data-goto-altar-create]') as HTMLElement | null;
+    if (altarBtn) {
+      const kind = (altarBtn.getAttribute('data-goto-altar-create') || 'charm_infuse') as any;
+      const tUid = altarBtn.getAttribute('data-altar-target-uid') || null;
+      InventoryWorkspace.navigateToAltarCreation(kind, tUid);
+      return;
+    }
+
+    // 2) 通货与信物页 -> 去基德赌博
+    if (target.closest('[data-goto-gamble]')) {
+      Game.workshopTab = 'gamble';
+      syncWorkshopTabStyles();
+      switchMainTab('workshop');
+      return;
+    }
+
+    // 3) 随从分栏「仅显示可用装备」快捷同步到寻猎条件 (§2.1)
+    if (target.closest('[data-toggle-merc-usable-filter]')) {
+      const cid = InventoryWorkspace.getActiveEquipContainer();
+      InventoryWorkspace.updateFilterState(cid, prev => ({
+        ...prev,
+        hunt: { ...prev.hunt, mercUsable: !prev.hunt.mercUsable },
+      }), true);
+      return;
+    }
+
+    // 4) 条件摘要标签删除 / 清除全部 / 空态跳转 / 仓库整仓统计快捷筛选
+    const rmTagBtn = target.closest('[data-remove-filter-tag]');
+    if (rmTagBtn) {
+      const key = rmTagBtn.getAttribute('data-remove-filter-tag') || '';
+      const cid = InventoryWorkspace.getActiveEquipContainer();
+      InventoryWorkspace.updateFilterState(cid, prev => removeActiveFilterTag(prev, key), true);
+      return;
+    }
+    if (target.closest('#btnClearAllInvFilters') || target.closest('[data-clear-empty-filters]')) {
+      InventoryWorkspace.clearAllFiltersForActiveContainer();
+      return;
+    }
+    const jumpPaneBtn = target.closest('[data-jump-pane]');
+    if (jumpPaneBtn) {
+      InventoryWorkspace.switchRightPane((jumpPaneBtn.getAttribute('data-jump-pane') || 'stash') as any);
+      return;
+    }
+    if (target.closest('[data-bag-quick-new]')) {
+      InventoryWorkspace.updateFilterState('bag', prev => ({ ...prev, hunt: { ...prev.hunt, isNew: !prev.hunt.isNew } }), true);
+      return;
+    }
+    const stashStatBtn = target.closest('[data-stash-quick-stat]');
+    if (stashStatBtn) {
+      const kind = stashStatBtn.getAttribute('data-stash-quick-stat') || '';
+      InventoryWorkspace.updateFilterState('stash', prev => {
+        if (kind === 'lp') {
+          return { ...prev, quality: 'all', hunt: { ...prev.hunt, hasLp: !prev.hunt.hasLp } };
+        }
+        const nextQual = (['unique', 'set', 'runeword'].includes(kind) ? kind : 'all') as any;
+        return {
+          ...prev,
+          quality: prev.quality === nextQual ? 'all' : nextQual,
+          hunt: { ...prev.hunt, runewordBase: false, pendingSocketBase: false },
+        };
+      }, true);
+      return;
+    }
+
+    // 5) P2 多选操作栏委托
+    const msActBtn = target.closest('[data-ms-act]') as HTMLButtonElement | null;
+    if (msActBtn && !msActBtn.disabled) {
+      const act = msActBtn.getAttribute('data-ms-act') || '';
+      const cid = InventoryWorkspace.getActiveEquipContainer();
+      if (act === 'exit') {
+        InventoryWorkspace.exitMultiSelect();
+        renderInventoryView();
+      } else if (act === 'clear_selection') {
+        InventoryWorkspace.multiSelect.uids.clear();
+        renderInventoryView();
+      } else if (act === 'select_filtered') {
+        // §6.1 全选指所有当前筛选结果（含滚动区外项目），不是整个容器
+        const container = cid === 'bag' ? Game.bag : Game.stash;
+        const pipe = evaluateContainerPipeline(container, cid, InventoryWorkspace.filters[cid]);
+        InventoryWorkspace.multiSelect.uids = new Set(pipe.displayUids);
+        renderInventoryView();
+      } else if (act === 'lock') {
+        InventoryWorkspace.openBatchPreviewForKind('multiselect_lock', msActBtn);
+      } else if (act === 'unlock') {
+        InventoryWorkspace.openBatchPreviewForKind('multiselect_unlock', msActBtn);
+      } else if (act === 'transfer') {
+        InventoryWorkspace.openBatchPreviewForKind('multiselect_transfer', msActBtn);
+      } else if (act === 'salvage') {
+        InventoryWorkspace.openBatchPreviewForKind('multiselect_salvage', msActBtn);
+      }
+      return;
+    }
+
+    const msInspBtn = target.closest('[data-ms-inspect]') as HTMLElement | null;
+    if (msInspBtn) {
+      e.stopPropagation();
+      const id = msInspBtn.getAttribute('data-ms-inspect') || '';
+      if (id) InventoryWorkspace.selectEquipmentUid(id, msInspBtn);
+      return;
+    }
+
+    // 6) 卡片快捷上锁
+    const qLockBtn = target.closest('[data-quick-lock]');
     if (qLockBtn) {
       e.stopPropagation();
       const qUid = qLockBtn.getAttribute('data-quick-lock');
@@ -389,7 +803,9 @@ export function bindAllEvents() {
       }
       return;
     }
-    const browseBtn = (e.target as HTMLElement).closest('[data-browse-step]');
+
+    // 7) 检视台上下件翻页、折叠装备改造、更多菜单与底部弹层关闭
+    const browseBtn = target.closest('[data-browse-step]');
     if (browseBtn && typeof RuinsUxRuntime !== 'undefined') {
       const step = Number(browseBtn.getAttribute('data-browse-step')) || 1;
       const arr = RuinsUxRuntime._lastFilteredVaultUids || [];
@@ -397,43 +813,174 @@ export function bindAllEvents() {
         const curI = Math.max(0, arr.indexOf(Game.selectedItemUid));
         const nextI = (curI + step + arr.length) % arr.length;
         Game.selectedItemUid = arr[nextI];
+        InventoryWorkspace.selectedSpecial = null;
         renderInventoryView();
       }
       return;
     }
-    const vaultTabBtn = (e.target as HTMLElement).closest('[data-vault-page]');
-    if (vaultTabBtn && typeof RuinsUxRuntime !== 'undefined') {
-      RuinsUxRuntime.vaultPage = vaultTabBtn.getAttribute('data-vault-page') || 'all';
+    if (target.closest('[data-toggle-inline-forge]')) {
+      InventoryWorkspace.inlineForgeExpanded = !InventoryWorkspace.inlineForgeExpanded;
+      InventoryWorkspace.renderUnifiedInspector();
+      return;
+    }
+    if (target.closest('[data-toggle-insp-more]')) {
+      InventoryWorkspace.inspectorMoreOpen = !InventoryWorkspace.inspectorMoreOpen;
+      InventoryWorkspace.renderUnifiedInspector();
+      return;
+    }
+    if (target.closest('[data-close-mob-inspector]') || target.id === 'mobInvSheetBackdrop') {
+      InventoryWorkspace.closeMobileInspectorSheet(true);
+      return;
+    }
+
+    // 8) 可立即制作符语提示按钮（查看不扣料）
+    const openRwConfirmBtn = target.closest('[data-open-rw-confirm]') as HTMLElement | null;
+    if (openRwConfirmBtn) {
+      const rwId = openRwConfirmBtn.getAttribute('data-open-rw-confirm') || '';
+      const hUid = openRwConfirmBtn.getAttribute('data-rw-host-uid') || '';
+      if (rwId && hUid) InventoryWorkspace.openRunewordConfirmModal(hUid, rwId, openRwConfirmBtn);
+      return;
+    }
+    const openRwListBtn = target.closest('[data-open-rw-list]') as HTMLElement | null;
+    if (openRwListBtn) {
+      const hUid = openRwListBtn.getAttribute('data-open-rw-list') || '';
+      if (hUid) InventoryWorkspace.openRunewordRecipeListModal(hUid, openRwListBtn);
+      return;
+    }
+
+    // 9) 主穿戴动作（含戒指/双持自动选位弹层）与跨对象穿戴
+    const priEquipBtn = target.closest('[data-primary-equip]') as HTMLElement | null;
+    if (priEquipBtn) {
+      const u = priEquipBtn.getAttribute('data-primary-equip') || '';
+      const f = u ? findItemAnywhere(u) : null;
+      if (f) InventoryWorkspace.handlePrimaryEquipAction(f.item, priEquipBtn);
+      return;
+    }
+    const forceHeroBtn = target.closest('[data-force-hero-equip]') as HTMLElement | null;
+    if (forceHeroBtn) {
+      const u = forceHeroBtn.getAttribute('data-force-hero-equip') || '';
+      const f = u ? findItemAnywhere(u) : null;
+      if (f) {
+        const prevActor = InventoryWorkspace.leftActor;
+        InventoryWorkspace.leftActor = 'hero';
+        const res = resolveLegalHeroEquipOptions(f.item);
+        InventoryWorkspace.leftActor = prevActor;
+        if (res.legalOptions.length === 0) {
+          showToast(res.primaryFailReason, 'warn');
+        } else if (!res.requiresSlotPicker || res.legalOptions.length === 1) {
+          InventoryWorkspace.executeEquipToExactSlot(f.item.uid, res.legalOptions[0].slot);
+        } else {
+          const prevA2 = InventoryWorkspace.leftActor;
+          InventoryWorkspace.leftActor = 'hero';
+          InventoryWorkspace.handlePrimaryEquipAction(f.item, forceHeroBtn);
+          InventoryWorkspace.leftActor = prevA2;
+        }
+      }
+      return;
+    }
+    const directMercBtn = target.closest('[data-equip-merc-direct]');
+    if (directMercBtn && Game.selectedItemUid) {
+      const mSlot = directMercBtn.getAttribute('data-equip-merc-direct') || '';
+      if (mSlot) InventoryWorkspace.executeEquipToExactSlot(Game.selectedItemUid, mSlot);
+      return;
+    }
+
+    // 10) 非装备对象（护符 / 符文 / 宝珠）选中与检视台操作
+    if (target.closest('[data-show-all-runes]')) {
+      InventoryWorkspace.runesOwnedOnly = false;
       renderInventoryView();
       return;
     }
-    if ((e.target as HTMLElement).closest('[data-close-mob-inspector]') || (e.target as HTMLElement).id === 'mobInvSheetBackdrop') {
-      const inspBox = document.getElementById('itemInspectorBox');
-      const bd = document.getElementById('mobInvSheetBackdrop');
-      if (inspBox) inspBox.removeAttribute('data-mob-sheet-open');
-      if (bd) bd.classList.add('hidden');
+    const selRuneBtn = target.closest('[data-select-rune]') as HTMLElement | null;
+    if (selRuneBtn) {
+      const rid = selRuneBtn.getAttribute('data-select-rune') || '';
+      if (rid) InventoryWorkspace.selectSpecialObject({ kind: 'rune', runeId: rid }, selRuneBtn);
       return;
     }
-    const selBtn = (e.target as HTMLElement).closest('.item-select-btn');
-    if (selBtn) {
-      const id = selBtn.getAttribute('data-select-uid');
-      if (id) {
-        const fObj = findItemAnywhere(id);
-        if (fObj && fObj.item._isNewLoot) delete fObj.item._isNewLoot;
-        Game.selectedItemUid = id;
-        if (typeof window !== 'undefined' && window.innerWidth < 768) {
-          const inspBox = document.getElementById('itemInspectorBox');
-          const bd = document.getElementById('mobInvSheetBackdrop');
-          if (inspBox) inspBox.setAttribute('data-mob-sheet-open', '1');
-          if (bd) bd.classList.remove('hidden');
+    const spCharmBtn = target.closest('[data-sp-charm-act]');
+    if (spCharmBtn) {
+      const cAct = spCharmBtn.getAttribute('data-sp-charm-act') || '';
+      const cUid = spCharmBtn.getAttribute('data-sp-charm-uid') || '';
+      if (!cUid) return;
+      if (cAct === 'unequip') {
+        Stage6Runtime.unequipCharmToReserve(cUid);
+        if (InventoryWorkspace.selectedSpecial?.kind === 'charm') {
+          InventoryWorkspace.selectedSpecial = { kind: 'charm', uid: cUid, source: 'reserve' };
         }
+        renderInventoryView();
+      } else if (cAct === 'place') {
+        Stage6Runtime.autoPlaceFromReserve(cUid);
+        const nowPlaced = (Stage6Runtime.placedCharms || []).some((p: any) => p?.charm?.uid === cUid);
+        if (InventoryWorkspace.selectedSpecial?.kind === 'charm') {
+          InventoryWorkspace.selectedSpecial = { kind: 'charm', uid: cUid, source: nowPlaced ? 'placed' : 'reserve' };
+        }
+        renderInventoryView();
+      } else if (cAct === 'lock') {
+        const res = InventoryWorkspace.resolveCharmObject(cUid);
+        if (res) {
+          res.charm.locked = !res.charm.locked;
+          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+          renderInventoryView();
+        }
+      } else if (cAct === 'salvage') {
+        if (Stage6Runtime.salvageReserveCharm(cUid)) {
+          InventoryWorkspace.selectedSpecial = null;
+          InventoryWorkspace.closeMobileInspectorSheet(false);
+          renderInventoryView();
+        }
+      }
+      return;
+    }
+    const spJwlLock = target.closest('[data-sp-jewel-lock]');
+    if (spJwlLock && Array.isArray(Game.drawer?.customJewels)) {
+      const jUid = spJwlLock.getAttribute('data-sp-jewel-lock') || '';
+      const foundJ = Game.drawer.customJewels.find((x: any) => x && x.uid === jUid);
+      if (foundJ) {
+        foundJ.locked = !foundJ.locked;
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
         renderInventoryView();
       }
       return;
     }
-    const upBtn = (e.target as HTMLElement).closest('.up-rune-btn');
-    if (upBtn) {
-      const rid = upBtn.getAttribute('data-up-rune');
+    const spJwlSalv = target.closest('[data-sp-jewel-salvage]');
+    if (spJwlSalv) {
+      const jUid = spJwlSalv.getAttribute('data-sp-jewel-salvage') || '';
+      if (jUid && salvageSingleCustomJewel(jUid)) {
+        InventoryWorkspace.selectedSpecial = null;
+        InventoryWorkspace.closeMobileInspectorSheet(false);
+        renderInventoryView();
+      }
+      return;
+    }
+    if (target.closest('[data-sp-goto-ws-runeword]')) {
+      InventoryWorkspace.navigateToAltarCreation('item_workshop', null, 'runeword');
+      return;
+    }
+
+    // 11) 装备卡片选择（多选模式下切换当前容器勾选；长按刚触发时跳过 click 防反选）
+    const selBtn = target.closest('.item-select-btn') as HTMLElement | null;
+    if (selBtn) {
+      const id = selBtn.getAttribute('data-select-uid') || '';
+      if (!id) return;
+      if (itemLongPressTriggeredUid === id) {
+        itemLongPressTriggeredUid = '';
+        return;
+      }
+      const inGrid = Boolean(selBtn.closest('#inventoryItemsGrid'));
+      if (inGrid && InventoryWorkspace.multiSelect.active) {
+        if (InventoryWorkspace.multiSelect.uids.has(id)) InventoryWorkspace.multiSelect.uids.delete(id);
+        else InventoryWorkspace.multiSelect.uids.add(id);
+        renderInventoryView();
+        return;
+      }
+      InventoryWorkspace.selectEquipmentUid(id, selBtn);
+      return;
+    }
+
+    // 12) 单次符文合阶
+    const upBtn = target.closest('.up-rune-btn') as HTMLButtonElement | null;
+    if (upBtn && !upBtn.disabled) {
+      const rid = upBtn.getAttribute('data-up-rune') || '';
       const idx = RUNES.findIndex(r => r.id === rid);
       if (idx < 0) return;
       if (idx + 1 >= RUNES.length) {
@@ -455,9 +1002,12 @@ export function bindAllEvents() {
       renderAll();
       return;
     }
-    const actBtn = (e.target as HTMLElement).closest('.insp-act-btn');
+
+    // 13) 统一检视台装备操作 (data-act)
+    const actBtn = target.closest('.insp-act-btn');
     if (actBtn && Game.selectedItemUid) {
       const act = actBtn.getAttribute('data-act');
+      if (!act) return;
       const found = findItemAnywhere(Game.selectedItemUid);
       if (!found) return;
       const { item, loc, idx } = found;
@@ -465,7 +1015,7 @@ export function bindAllEvents() {
       if (act === 'toggle_item_lock') {
         item.locked = !item.locked;
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-        showToast(item.locked ? `已为【${item.identified ? item.displayName : '未鉴定装备'}】开启 🔒圣物防误拆/防砖化保护` : '已解除圣物锁定保护', item.locked ? 'gold' : 'info');
+        showToast(item.locked ? `已为【${item.identified ? item.displayName : '未鉴定装备'}】开启 🔒保护锁` : '已解除锁定保护', item.locked ? 'gold' : 'info');
         renderAll();
         return;
       } else if (act === 'identify') {
@@ -474,7 +1024,7 @@ export function bindAllEvents() {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
         SoundFx.uniqueDrop();
-        showToast(`鉴定揭晓：【${item.displayName}】${item.legendaryPotential ? ` (附带 ★${item.legendaryPotential} LP 传奇潜能！)` : ''}`, 'gold');
+        showToast(`鉴定揭晓：【${item.displayName}】${item.legendaryPotential ? ` (★${item.legendaryPotential} LP 传奇潜能！)` : ''}`, 'gold');
         renderAll();
       } else if (act === 'unequip_item' && loc === 'equipped') {
         const eqSlot = found.slot;
@@ -484,11 +1034,11 @@ export function bindAllEvents() {
           Game.stash.unshift(item);
           syncLiveVitalsToAggregatedCaps();
           if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-          showToast(`已将【${item.displayName}】安全卸下并存入公共大箱子`, 'info');
+          showToast(`已将【${item.displayName}】安全卸下并存入共享仓库`, 'info');
         } else {
           const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
           if (Game.bag.length >= maxBagCap) {
-            showToast(`深渊战斗中无法直存大箱子，且随身行囊已满 (${Game.bag.length}/${maxBagCap})！请先到路点撤离或清理空位`, 'warn');
+            showToast(`深渊战斗中无法直存仓库，且随身背包已满 (${Game.bag.length}/${maxBagCap})！`, 'warn');
             return;
           }
           Game.equipped[eqSlot] = null;
@@ -498,7 +1048,7 @@ export function bindAllEvents() {
             ChronicleRuntime.rebalanceDualSatchel(item);
             ChronicleRuntime.syncLedgerScopesAndSave();
           }
-          showToast(`已在裂隙内将【${item.displayName}】卸下至随身行囊`, 'info');
+          showToast(`已在裂隙内将【${item.displayName}】卸下至随身背包`, 'info');
         }
         renderAll();
       } else if (act === 'transfer_to_merc' && loc === 'equipped') {
@@ -506,7 +1056,7 @@ export function bindAllEvents() {
         if (!mSlot) return;
         const eqChk = checkCanEquipToTarget(item, mSlot);
         if (!eqChk.ok) {
-          showToast(`随从穿戴未达标：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力量 ${eqChk.req.reqStr}` : ''}（当前随从 Lv.${eqChk.curLvl} / 力 ${eqChk.curStr}）`, 'warn');
+          showToast(`随从穿戴未达标：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力量 ${eqChk.req.reqStr}` : ''}`, 'warn');
           return;
         }
         const prevMerc = Game.equipped[mSlot];
@@ -528,7 +1078,7 @@ export function bindAllEvents() {
         if (!hSlot || hSlot.startsWith('merc_')) return;
         const eqChk = checkCanEquipToTarget(item, hSlot);
         if (!eqChk.ok) {
-          showToast((!eqChk.okClass || eqChk.okHandCompat === false) ? eqChk.reason : `主角穿戴未达标：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏 ${eqChk.req.reqDex}` : ''}（可按 [C] 分配属性点）`, 'warn');
+          showToast(eqChk.reason, 'warn');
           return;
         }
         const prevHero = Game.equipped[hSlot];
@@ -547,65 +1097,13 @@ export function bindAllEvents() {
         const altSlot = baseObj.slot === 'weapon'
           ? ((Game.equipped.alt_weapon && !Game.equipped.alt_shield && isOffhandDualWieldEligible(item.baseId, curPriForAlt)) ? 'alt_shield' : 'alt_weapon')
           : 'alt_shield';
-        const eqChk = checkCanEquipToTarget(item, altSlot);
-        if (!eqChk.ok) {
-          showToast((!eqChk.okClass || eqChk.okHandCompat === false) ? eqChk.reason : `无法挂入副手：需要 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` / 力量 ${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` / 敏捷 ${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} / 力 ${eqChk.curStr} / 敏 ${eqChk.curDex}，可按 [C] 加点或镶 15#Hel 减需）`, 'warn');
-          return;
-        }
-        const prevAlt = Game.equipped[altSlot];
-        if (loc === 'bag') Game.bag.splice(idx, 1);
-        else Game.stash.splice(idx, 1);
-        if (prevAlt) returnReplacedGearToSafeContainer(prevAlt);
-        Game.equipped[altSlot] = item;
-        if (altSlot === 'alt_weapon') reconcileIncompatibleOffhand('alt_weapon');
-        syncLiveVitalsToAggregatedCaps();
-        if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-        const heroSt = getHeroAggregatedStats();
-        showToast(`已将【${item.displayName}】挂入后台副手套装栏${heroSt.cta_from_swap ? '，【战争召唤 BO】已常驻生效！' : ''}`, 'gold');
-        renderAll();
-      } else if ((act === 'equip' || act === 'equip_offhand_claw' || act === 'equip_offhand_dual' || act === 'equip_ring_2' || act === 'equip_merc_wep' || act === 'equip_merc_gear') && loc !== 'equipped') {
-        const baseObj = BASES[item.baseId];
-        let slot = act === 'equip_merc_wep'
-          ? 'merc_weapon'
-          : (act === 'equip_merc_gear'
-            ? (baseObj.slot === 'helm' ? 'merc_helm' : 'merc_armor')
-            : ((act === 'equip_offhand_claw' || act === 'equip_offhand_dual')
-              ? 'shield'
-              : (act === 'equip_ring_2' ? 'ring_2' : baseObj.slot)));
-        if (slot === 'merc_weapon' && !isItemCompatibleWithActiveMercWeapon(item)) {
-          const clsRestr = getItemAllowedClasses(item);
-          if (clsRestr) {
-            showToast(`职业限制：【${item.displayName}】仅限【${formatAllowedClassesLabel(clsRestr)}】穿戴，随从无法使用！`, 'warn');
-          } else {
-            showToast(`当前随从【${getActiveMercSpec().name}】仅可使用 (${getActiveMercSpec().allowedWeaponSubs.join('/')}) 类武器！请先在战场卡切换对应契约随从`, 'warn');
-          }
-          return;
-        }
-        const eqChk = checkCanEquipToTarget(item, slot);
-        if (!eqChk.ok) {
-          showToast((!eqChk.okClass || eqChk.okHandCompat === false) ? eqChk.reason : `${eqChk.actorLabel}未达穿戴门槛：需 Lv.${eqChk.req.reqLvl}${eqChk.req.reqStr ? ` · 力${eqChk.req.reqStr}` : ''}${eqChk.req.reqDex ? ` · 敏${eqChk.req.reqDex}` : ''}（当前 Lv.${eqChk.curLvl} · 力${eqChk.curStr} · 敏${eqChk.curDex}，升级或按 [C] 分配属性点后可穿）`, 'warn');
-          return;
-        }
-        const prev = Game.equipped[slot];
-        if (loc === 'bag') Game.bag.splice(idx, 1);
-        else Game.stash.splice(idx, 1);
-        if (prev) returnReplacedGearToSafeContainer(prev);
-        Game.equipped[slot] = item;
-        if (slot === 'weapon') reconcileIncompatibleOffhand('weapon');
-        syncLiveVitalsToAggregatedCaps();
-        if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-        if (typeof window !== 'undefined' && window.innerWidth < 768) {
-          document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
-          document.getElementById('mobInvSheetBackdrop')?.classList.add('hidden');
-        }
-        showToast(`已装备【${item.displayName}】至${slot.startsWith('merc_') ? getActiveMercSpec().shortTab : '主角'}槽位，25fps 档位已重算`, 'gold');
-        renderAll();
+        InventoryWorkspace.executeEquipToExactSlot(item.uid, altSlot);
       } else if (act === 'toggle_lockbox' && loc === 'bag') {
         ChronicleRuntime.togglePinLockbox(item.uid);
         renderAll();
       } else if (act === 'forge_iron_golem' && loc !== 'equipped') {
         if (item.locked) {
-          showToast('该装备已开启【🔒圣物锁】！如需献祭铸造钢铁石魔，请先解除锁定', 'warn');
+          showToast('该装备已开启【🔒保护锁】！如需献祭铸造钢铁石魔，请先解除锁定', 'warn');
           return;
         }
         const isValuableGolem = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || item.isLegendaryFused);
@@ -621,7 +1119,7 @@ export function bindAllEvents() {
         renderAll();
       } else if (act === 'to_stash' && loc === 'bag') {
         if (!ChronicleRuntime.canAccessSharedStashHere()) {
-          showToast('深渊战斗中无法直接远程塞入公共大箱子！请推进至【各幕古路点 (D2/D5/D8/D11/D14)】撤离，或将其锁入 4 格保险匣后捏回城卷轴。', 'warn');
+          showToast('深渊战斗中无法直接远程存入共享仓库！请推进至古路点撤离，或锁入 4 格保险匣后回城。', 'warn');
           return;
         }
         item._inLockbox = false;
@@ -631,16 +1129,16 @@ export function bindAllEvents() {
           sortInventoryContainer(Game.stash, (Game as any).invSortMode || 'slot_category', false);
         }
         ChronicleRuntime.syncLedgerScopesAndSave();
-        showToast('已在安全区通过原子事务存入同域公共大箱子！', 'info');
+        showToast('已安全存入共享仓库！', 'info');
         renderAll();
       } else if (act === 'to_bag' && loc === 'stash') {
         if (!ChronicleRuntime.canAccessSharedStashHere()) {
-          showToast('深渊战斗中无法远程从公共大箱子取物！请返回罗格营地或推进至各幕古路点 (D2/D5/D8/D11/D14) 操作。', 'warn');
+          showToast('深渊战斗中无法远程从共享仓库取物！请返回营地或推进至古路点操作。', 'warn');
           return;
         }
         const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
         if (Game.bag.length >= maxBagCap) {
-          showToast(`当前角色随身行囊已满 (${Game.bag.length}/${maxBagCap})！请先腾出空位或从 10×4 矩阵卸下护身符扩容。`, 'warn');
+          showToast(`随身背包已满 (${Game.bag.length}/${maxBagCap})！请先腾出空位或卸下护身符扩容。`, 'warn');
           return;
         }
         Game.stash.splice(idx, 1);
@@ -648,11 +1146,11 @@ export function bindAllEvents() {
         Game.bag.unshift(item);
         ChronicleRuntime.rebalanceDualSatchel(item);
         ChronicleRuntime.syncLedgerScopesAndSave();
-        showToast(`已将【${item.identified ? item.displayName : '未鉴定物品'}】从公共大箱子取出至随身行囊！`, 'info');
+        showToast(`已将【${item.identified ? item.displayName : '未鉴定物品'}】取回随身背包！`, 'info');
         renderAll();
       } else if (act === 'sell_soj_dclone' && loc !== 'equipped') {
         if (item.locked) {
-          showToast('该乔丹之石已开启【🔒圣物锁】保护！如需献祭召唤地表魔君，请先解除锁定', 'warn');
+          showToast('该乔丹之石已开启【🔒保护锁】！如需献祭召唤地表魔君，请先解除锁定', 'warn');
           return;
         }
         if (loc === 'bag') Game.bag.splice(idx, 1);
@@ -662,13 +1160,13 @@ export function bindAllEvents() {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
         Game.selectedItemUid = null;
-        pushLog('【世界事件献祭】你向庇护所商人售出了 1 枚【乔丹之石 (SoJ)】！大地震颤不已（本次讨伐 100% 必掉毁灭小护身符）……', 'text-amber-300 font-bold');
+        pushLog('【世界事件献祭】你向庇护所商人售出了 1 枚【乔丹之石 (SoJ)】！大地震颤不已……', 'text-amber-300 font-bold');
         Stage7Runtime.triggerWorldEventDiabloClone(false, true);
         switchMainTab('battle');
         return;
       } else if (act === 'salvage' && loc !== 'equipped') {
         if (item.locked) {
-          showToast('该装备已开启【🔒圣物锁】防误拆保护！请先解锁后再分解', 'warn');
+          showToast('该装备已开启【🔒保护锁】！请先解锁后再分解', 'warn');
           return;
         }
         const isHighValSalv = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || item.isLegendaryFused || getUsedSocketCount(item) > 0);
@@ -676,7 +1174,7 @@ export function bindAllEvents() {
         if (isHighValSalv && ((Game as any)._armedSalvageUid !== item.uid || nowTsSalv - ((Game as any)._armedSalvageTs || 0) > 4500)) {
           (Game as any)._armedSalvageUid = item.uid;
           (Game as any)._armedSalvageTs = nowTsSalv;
-          showToast(`⚠【珍品防误拆】4.5 秒内再次点击「拆解」确认销毁【${item.identified ? item.displayName : '未鉴定珍品'}】（建议点🔒上锁保护）`, 'warn');
+          showToast(`⚠【珍品防误拆】4.5 秒内再次点击「分解」确认销毁【${item.identified ? item.displayName : '未鉴定珍品'}】`, 'warn');
           return;
         }
         (Game as any)._armedSalvageUid = '';
@@ -691,26 +1189,25 @@ export function bindAllEvents() {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
         Game.selectedItemUid = null;
-        showToast(`已拆解【${item.identified ? item.displayName : '未鉴定装备'}】→ 金币 +${salGold}, 粉尘 +5, 碎块 +2`, 'info');
+        InventoryWorkspace.closeMobileInspectorSheet(false);
+        showToast(`已分解【${item.identified ? item.displayName : '未鉴定装备'}】→ 金币 +${salGold}, 粉尘 +5, 碎块 +2`, 'info');
         renderAll();
       } else if (act === 'send_ws') {
         Game.wsSelectedHostUid = item.uid;
         const canSocketZero = !item.corrupted && (item.sockets || 0) === 0 && (BASES[item.baseId]?.maxSoc || 0) > 0 && (item.quality === 'normal' || item.quality === 'superior');
+        let wsTargetTab = 'corrupt';
         if (item.quality === 'unique' && (item.legendaryPotential || 0) > 0 && !item.isLegendaryFused) {
-          Game.workshopTab = 'lp';
+          wsTargetTab = 'lp';
         } else if (canSocketZero) {
-          Game.workshopTab = 'cube_socket';
+          wsTargetTab = 'cube_socket';
         } else if (isCraftableRareOrOrange(item) && !item.corrupted && (item.forgingPotential || 0) > 0) {
-          Game.workshopTab = 'fp';
+          wsTargetTab = 'fp';
         } else if (item.sockets > 0 && !item.activeRunewordId) {
-          Game.workshopTab = 'runeword';
+          wsTargetTab = 'runeword';
         } else if (typeof getEligibleEliteUpgradeBaseId === 'function' && getEligibleEliteUpgradeBaseId(item)) {
-          Game.workshopTab = 'cube_socket';
-        } else {
-          Game.workshopTab = 'corrupt';
+          wsTargetTab = 'cube_socket';
         }
-        syncWorkshopTabStyles();
-        switchMainTab('workshop');
+        InventoryWorkspace.navigateToAltarCreation('item_workshop', item.uid, wsTargetTab);
       }
     }
   });
@@ -824,6 +1321,8 @@ export function bindAllEvents() {
     if (eqJump) {
       const uidVal = eqJump.getAttribute('data-merc-goto-equip');
       if (uidVal) Game.selectedItemUid = uidVal;
+      InventoryWorkspace.leftActor = 'merc';
+      InventoryWorkspace.syncPaneToSelectedItemIfExternal();
       switchMainTab('inventory');
     }
   };
@@ -982,7 +1481,19 @@ export function bindAllEvents() {
     }
   });
 
-  // 工坊视图交互
+  // 工坊视图交互（含 v101 行囊转场原路返回横幅与四类造物专页事件）
+  document.getElementById('workshopReturnContextBanner')?.addEventListener('click', e => {
+    const retBtn = (e.target as HTMLElement).closest('[data-altar-return]');
+    if (!retBtn) return;
+    const kind = retBtn.getAttribute('data-altar-return');
+    if (kind === 'back') {
+      InventoryWorkspace.returnFromAltarToInventory();
+    } else if (kind === 'dismiss') {
+      InventoryWorkspace.altarReturnContext = null;
+      InventoryWorkspace.renderWorkshopReturnBanner();
+    }
+  });
+
   document.getElementById('workshopSubNav').addEventListener('click', e => {
     if ((e.target as HTMLElement).closest('[data-goto-top-grail]')) {
       switchMainTab('grail');
@@ -1012,10 +1523,44 @@ export function bindAllEvents() {
       GheedGambleRuntime.executeGamble(gBuy.getAttribute('data-gheed-buy'), Number(gBuy.getAttribute('data-gheed-cnt')) || 1);
       return;
     }
+    const altarSelGc = (e.target as HTMLElement).closest('[data-altar-select-gc]');
+    if (altarSelGc) {
+      InventoryWorkspace.altarCreationFocus.selectedGcUid = altarSelGc.getAttribute('data-altar-select-gc') || null;
+      InventoryWorkspace.altarCreationFocus.disappearedWarning = '';
+      renderWorkshopView();
+      return;
+    }
+    const altarCreateAct = (e.target as HTMLElement).closest('[data-altar-create-act]') as HTMLButtonElement | null;
+    if (altarCreateAct && !altarCreateAct.disabled) {
+      const cKind = altarCreateAct.getAttribute('data-altar-create-act');
+      if (cKind === 'charm_infuse') {
+        Stage6Runtime.rollNewCharmWithDust();
+        renderAll();
+      } else if (cKind === 'charm_reroll_gc') {
+        const selUid = InventoryWorkspace.altarCreationFocus.selectedGcUid;
+        const validGc = selUid
+          ? (Stage6Runtime.reserveCharms || []).find((c: any) => c && c.uid === selUid && !c.uniqueGroup && c.w === 1 && c.h === 3)
+          : null;
+        if (!validGc) {
+          InventoryWorkspace.altarCreationFocus.selectedGcUid = null;
+          InventoryWorkspace.altarCreationFocus.disappearedWarning = '目标 1×3 超大板已不存在或不可洗练，请重新选择目标（未消耗粉尘）';
+          showToast('目标 1×3 超大板已失效，请重新手动选择目标（未扣除粉尘）', 'warn');
+          renderWorkshopView();
+          return;
+        }
+        Stage6Runtime.rerollGrandCharmInReserve(validGc.uid);
+      } else if (cKind === 'jewel_carve') {
+        carveRandomJewelWithDust();
+      } else if (cKind === 'jewel_keystone') {
+        carveKeystoneJewelWithShard();
+      }
+      return;
+    }
     const gInsp = (e.target as HTMLElement).closest('[data-gheed-inspect]');
     if (gInsp) {
       Game.selectedItemUid = gInsp.getAttribute('data-gheed-inspect');
       Game.inventoryTab = 'stash';
+      InventoryWorkspace.syncPaneToSelectedItemIfExternal();
       switchMainTab('inventory');
       return;
     }

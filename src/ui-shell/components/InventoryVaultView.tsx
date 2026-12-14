@@ -8,229 +8,532 @@ export interface InventoryVaultViewProps {
 export function InventoryVaultView(_props: InventoryVaultViewProps) {
   return (
     <Fragment>
-  {/* ==================== TAB 2: 行囊与原地赫拉迪姆铁匠台（二合一零跳转） ==================== */}
-  <section id="view-inventory" className="hidden space-y-3.5">
-    {/* 通货与信物条 */}
-    <div className="d2-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-      <span className="gothic-title text-xs font-bold text-[#c9b28a]">通货与信物</span>
-      <div id="hudCurrencyStrip" className="flex flex-wrap items-center gap-2 text-xs mono-num text-[#cfc6b8]"></div>
-    </div>
-
-    {/* v81 移动端专属行囊分段切换条（PC >=768px 完全隐藏，左右双栏原样同屏并排） */}
-    <div id="mobInvSubTabBar" className="grid grid-cols-3 gap-1.5 md:hidden">
-      <button type="button" data-mob-inv-tab="vault" className="ruin-btn-ember py-2 text-xs font-semibold">🎒 背包与仓库</button>
-      <button type="button" data-mob-inv-tab="equip" className="ruin-btn py-2 text-xs font-semibold">🛡 穿戴与随从</button>
-      <button type="button" data-mob-inv-tab="charms" className="ruin-btn py-2 text-xs font-semibold">🧿 10×4 护符匣</button>
-    </div>
-
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* 左：穿戴栏 + 检视台 + 10×4 护身符矩阵 */}
-      <div className="lg:col-span-6 space-y-3">
-        <div data-mob-inv-pane="equip" className="mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="gothic-title text-sm font-bold text-amber-200">穿戴装备</h2>
-              <button id="btnSwapWeaponSet" type="button" className="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="快捷键 [X]：切换主战 I 套与副手战吼 II 套（副手挂战争召唤 CTA 可常驻生效战斗体制）">
-                ⇄ I / II 套 <span className="pd-kb-hint">[X]</span>
-              </button>
-              <button id="btnAutoEquipBag" type="button" className="px-2 py-0.5 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="智能流派一键换装：实时模拟候选装备替换后的专精真实帧率/秒伤、抗性缺口有效生命(EHP)、套装共鸣与关键机制特性（防冰冻/谜团传送/双持&双手权衡），不再死板限制 iLvl 高低，自动拒绝高 iLvl 废词缀与空白符语底材误替">
-                ⚡ 一键换装
-              </button>
-            </div>
-            <label id="sunderCheckboxLabelWrap" className="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer" title="需拥有破免超大护身符并置入 10×4 矩阵方可激活（地狱精英/恐怖地带掉落）">
-              <input id="chkSunderCharm" type="checkbox" className="rounded border-stone-600 bg-stone-900 text-red-600" defaultChecked={true} />
-              <span>破免板激活</span>
-            </label>
+      {/* ==================== TAB 2: 行囊与共享仓库（v101 双栏四态容器重构） ==================== */}
+      <section id="view-inventory" className="hidden space-y-2.5">
+        {/* 顶部：常用通货摘要与规则弹层入口 */}
+        <div className="d2-card px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="gothic-title text-xs font-bold text-[#e5cf9e] shrink-0">行囊</span>
+            <div id="hudCurrencyStrip" className="flex flex-wrap items-center gap-1.5 text-xs mono-num text-[#cfc6b8]"></div>
           </div>
-          {/* v70 布局方案 B：行囊穿戴栏同步嵌入实时 8-Bit 动态全身纸娃娃与神装异象芯片 */}
-          <div id="invHero8BitPaperDollWrap" className="flex flex-col xl:flex-row items-center xl:items-start gap-3 pt-1">
-            <div className="w-full xl:w-[176px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5">
-              <canvas id="invHero8BitPaperDollCanvas" width={160} height={200} className="w-[144px] h-[180px] xl:w-[160px] xl:h-[200px] pixel-art-canvas block cursor-pointer" title="点击纸娃娃演练 8-Bit 攻击战姿与本命技能特效 · 左下/右下纹章实时同步主副手装备"></canvas>
-              <div id="invHero8BitGripBadge" className="w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1"></div>
-              <div id="invHero8BitFxChips" className="w-full flex flex-wrap justify-center gap-1"></div>
-            </div>
-            <div id="equippedSlotsGrid" className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-          </div>
-          <div id="invMercQuickSwitchBar" className="pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div>
-        </div>
-
-        <div id="mobInvSheetBackdrop" className="hidden md:hidden fixed inset-0 z-[79] bg-black/75 backdrop-blur-[2px]"></div>
-        <div id="itemInspectorBox" className="d2-tooltip-box rounded-xl p-4 text-center min-h-[240px] flex flex-col justify-between"></div>
-
-        <div id="charmMatrixCard" data-mob-inv-pane="charms" className="mob-pane-hidden d2-card rounded-xl p-3.5 space-y-2 border border-amber-700/50">
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2">
-            <div>
-              <h3 className="gothic-title text-sm font-bold text-amber-200" title="置入 10×4 矩阵的护身符实时生效；点击已摆入格子可卸下，塞太满会压缩随身拾取上限">10×4 护身符矩阵</h3>
-              <p id="charmSpaceReadout" className="text-[11px] text-stone-400 mono-num">0/40 格 · 拾取上限 48</p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <label className="flex items-center gap-1 text-[11px] text-amber-200 cursor-pointer" title="方块占 2×2=4 格，折叠空间净增 +4 件战利品容量">
-                <input id="chkCarryCubeInBag" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
-                <span>方块盒(2×2)</span>
-              </label>
-              <button id="btnRollNewCharm" type="button" className="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200" title="消耗 6 点奥术粉尘灌注鉴定一枚随机 1×1 / 1×2 / 1×3 魔法护身符（11类前缀 × 7类后缀独立变量抽取，极品/技能板自动加锁！）">
-                + 灌注护符(6尘)
-              </button>
-              <button id="btnSalvageNormalCharms" type="button" className="ruin-btn px-2 py-1 text-[11px] text-amber-200" title="一键拆解备用匣内未锁定的普通过渡护身符（自动保护唯一火炬/毁灭/破免板、+1技能大板与★极品锁定符）">
-                🧹 拆普通符(+3尘)
-              </button>
-              <button id="btnDedupeUniqueCharms" type="button" className="px-2 py-1 rounded text-[11px] font-semibold border border-amber-600/70 bg-amber-950/75 hover:bg-amber-900/80 text-amber-200 transition" title="自动保留并上锁每类破免板/各职业火炬/毁灭/死神低语/基德中属性最高的第 1 名，一键拆解未锁定的多余同组唯一圣物护符">
-                ♻ 去重圣物符
-              </button>
-              <button id="btnToggleMobCharmInspect" type="button" className="md:hidden px-2 py-1 rounded text-[11px] font-semibold border border-sky-600/60 bg-stone-900 text-sky-200">
-                🔍 点检:关
-              </button>
-            </div>
-          </div>
-          <p className="md:hidden text-[11px] text-[#a99b86]">提示：手指左右滑动可精准点选 10×4 矩阵；长按护符（或开启「🔍点检」）可查看完整词缀不误卸。</p>
-          <div id="charmGridScrollViewport" className="overflow-x-auto">
-            <div id="charmGrid10x4" className="grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none"></div>
-          </div>
-          <div id="charmAggStatsBar" className="text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800"></div>
-          <div>
-            <div className="text-[11px] text-stone-400 mb-1" title="放在备用匣中不占格也不生效，点击自动塞入上方 10×4 矩阵">备用护符匣（点击摆入）：</div>
-            <div id="charmReserveList" className="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-      </div>
-
-      {/* 右：拾取过滤 + 随身包 / 永久共享大箱子 */}
-      <div data-mob-inv-pane="vault" className="lg:col-span-6 space-y-3">
-        <div className="d2-card rounded-xl p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="gothic-title text-xs font-bold text-amber-200" title="掉落现场自动拆解低价值杂物，自动保护≥2孔底材、4孔蓝盾、无形/超强与暗金绿装">拾取自动分解</span>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-stone-300">
-              <label className="flex items-center gap-1 cursor-pointer" title="自动分解无孔或劣质普通白板">
-                <input id="chkFilterWhite" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
-                <span>无孔白板</span>
-              </label>
-              <label className="flex items-center gap-1 cursor-pointer" title="自动分解非 4 孔普通蓝装为奥术粉尘">
-                <input id="chkFilterMagic" type="checkbox" className="rounded bg-stone-900 border-stone-600" />
-                <span>普通蓝装</span>
-              </label>
-              <label className="flex items-center gap-1 cursor-pointer" title="自动分解普通/噩梦少于 4 词缀、地狱少于 5 词缀（自动保留+全技能极品）的过渡黄装为铁匠碎块">
-                <input id="chkFilterRare" type="checkbox" className="rounded bg-stone-900 border-stone-600" />
-                <span>过渡黄装</span>
-              </label>
-            </div>
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            <span id="invRulesSummaryBadge" className="text-[11px] mono-num text-[#b8a78c] hidden sm:inline">过滤：白</span>
+            <button
+              id="btnOpenInvRulesModal"
+              type="button"
+              className="ruin-btn px-2.5 py-1 text-xs font-semibold flex items-center gap-1 pd-touch-target"
+              aria-haspopup="dialog"
+              title="配置拾取自动分解、迪卡·凯恩自动辨识与入库自动整理规则"
+            >
+              <span>规则</span>
+              <span aria-hidden="true">⚙</span>
+            </button>
           </div>
         </div>
 
-        {/* 随身战利品 vs 永久共享储藏箱 */}
-        <div className="d2-card rounded-xl p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
-            <div className="flex items-center gap-2">
-              <button id="btnShowBagTab" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60">
-                随身战利品 (<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">48</span>)
+        {/* 主工作区：PC >=1024px 左 40% (5列) / 右 60% (7列) 同屏独立布局；<1024px 单栏原位切换 */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+          {/* ==================== 左列 (~40%)：主角/随从配装 + 只读护符摘要 + 统一检视台 ==================== */}
+          <div id="invLeftColumnPane" className="pd-inv-left-col lg:col-span-5 space-y-2.5">
+            {/* <1024px 穿戴子页顶部返回栏 */}
+            <div className="lg:hidden d2-card px-3 py-2 flex items-center justify-between gap-2 border border-amber-700/50">
+              <button
+                id="btnCloseMobEquipPane"
+                type="button"
+                className="ruin-btn-ember px-3 py-1.5 text-xs font-semibold pd-touch-target"
+              >
+                ← 返回物品列表
               </button>
-              <button id="btnShowStashTab" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700">
-                赫拉迪姆永久箱 (<span id="stashCountLabel">0</span>)
-              </button>
-              <span id="stashRealmTag" className="text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300">[软核SC同域共享]</span>
+              <span className="gothic-title text-xs font-bold text-amber-200">角色穿戴与契约随从</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1 text-xs text-[#c7b48e] cursor-pointer" title="开启后新掉落与回营装备由迪卡·凯恩自动免费辨识，免去手动逐件鉴定">
-                <input id="chkAutoIdentify" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
-                <span>凯恩自动辨识</span>
-              </label>
-              <button id="btnAutoEquipBagRight" type="button" className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition" title="智能流派一键换装：自动辨识并按当前专精流派真实攻防帧率、抗性缺口、套装与核心词缀契合度择优换装（不限 iLvl 高低，自动保护空白符语底材）">
-                ⚡ 一键换装
-              </button>
-              <button id="btnIdentifyAll" type="button" className="ruin-btn px-2.5 py-1 text-xs">
-                凯恩一键全鉴定
-              </button>
-              <button id="btnQuickDepositAll" type="button" className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">
-                全部转入永久箱
+
+            <div className="d2-card rounded-xl p-3 space-y-2.5">
+              {/* 第一行：主角装备 / 契约随从 分栏切换 + 主角专属快捷操作 */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2">
+                <div id="invActorSwitchBar" className="inline-flex items-center gap-1" role="tablist" aria-label="配装对象">
+                  <button
+                    id="btnInvActorHero"
+                    type="button"
+                    data-inv-actor="hero"
+                    role="tab"
+                    aria-selected="true"
+                    className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                  >
+                    主角装备
+                  </button>
+                  <button
+                    id="btnInvActorMerc"
+                    type="button"
+                    data-inv-actor="merc"
+                    role="tab"
+                    aria-selected="false"
+                    className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                  >
+                    契约随从
+                  </button>
+                </div>
+
+                {/* 主角专属操作（切到随从分栏时自动隐藏） */}
+                <div id="invHeroHeaderActions" className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    id="btnSwapWeaponSet"
+                    type="button"
+                    className="ruin-btn-ember px-2 py-1 text-[11px] mono-num font-semibold pd-touch-target"
+                    title="快捷键 [X]：切换主战 I 套与副手战吼 II 套"
+                  >
+                    ⇄ I/II 套 <span className="pd-kb-hint">[X]</span>
+                  </button>
+                  <button
+                    id="btnAutoEquipBag"
+                    type="button"
+                    className="px-2.5 py-1 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition pd-touch-target"
+                    title="智能流派一键换装：实时模拟候选装备替换后的帧率/秒伤、抗性有效生命与核心机制择优换装（自动保护空白符语底材）"
+                  >
+                    ⚡ 一键换装
+                  </button>
+                </div>
+              </div>
+
+              {/* 主角纸娃娃与 12 穿戴槽面板 */}
+              <div id="invHeroEquipSection" className="space-y-2">
+                <div id="invHero8BitPaperDollWrap" className="flex flex-col xl:flex-row items-center xl:items-start gap-2.5 pt-0.5">
+                  <div className="w-full xl:w-[158px] shrink-0 p-2 rounded-lg bg-[#090807] border border-[#463827] flex flex-col items-center gap-1.5">
+                    <canvas
+                      id="invHero8BitPaperDollCanvas"
+                      width={160}
+                      height={200}
+                      className="w-[128px] h-[160px] xl:w-[144px] xl:h-[180px] pixel-art-canvas block cursor-pointer"
+                      title="点击纸娃娃演练 8-Bit 攻击战姿与本命技能特效"
+                    ></canvas>
+                    <div id="invHero8BitGripBadge" className="w-full text-center text-[11px] mono-num text-amber-200 font-semibold truncate px-1"></div>
+                    <div id="invHero8BitFxChips" className="w-full flex flex-wrap justify-center gap-1"></div>
+                  </div>
+                  <div id="equippedSlotsGrid" className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+                </div>
+              </div>
+
+              {/* 随从契约、复活、自动高亮提示与 3 穿戴槽面板 */}
+              <div id="invMercEquipSection" className="hidden space-y-2">
+                <div id="invMercQuickSwitchBar" className="p-2 rounded-lg bg-[#12100d] border border-stone-800 space-y-2 text-[11px] mono-num"></div>
+                <div id="invMercHighlightHintBar" className="px-2.5 py-1.5 rounded-lg bg-teal-950/35 border border-teal-700/50 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div>
+                <div id="equippedMercSlotsGrid" className="grid grid-cols-1 gap-1.5"></div>
+              </div>
+
+              {/* 只读护符占用与破免实际状态摘要（点击打开右侧护符页，不改装备或破免开关） */}
+              <button
+                id="invLeftCharmSummaryBtn"
+                type="button"
+                className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#13100c] hover:bg-[#1b1610] border border-[#3a2f21] hover:border-amber-600/60 transition flex items-center justify-between gap-2 text-[11px] mono-num pd-touch-target"
+                title="点击在右侧打开 10×4 护身符矩阵与破免管理（只读跳转，不改变当前破免开关）"
+              >
+                <span id="invLeftCharmSummaryText" className="truncate text-[#d8c7a8]">🧿 护符 0/40 格 · 破免未激活</span>
+                <span className="text-amber-300 font-semibold shrink-0">护符页 →</span>
               </button>
             </div>
+
+            {/* 窄屏底部详情弹层遮罩 + 统一检视台（PC 固定于左列下半区独立滚动；<1024px 点选物品升起为底部弹层） */}
+            <div id="mobInvSheetBackdrop" className="hidden lg:hidden fixed inset-0 z-[79] bg-black/75 backdrop-blur-[2px]"></div>
+            <div
+              id="itemInspectorBox"
+              className="d2-tooltip-box rounded-xl p-3.5 text-center min-h-[180px] flex flex-col justify-between pd-inv-inspector-card"
+            ></div>
           </div>
-          {/* 赫拉迪姆六页分类大箱子宝库页签 + 藏品统计与博物架/名录双视图切换 */}
-          <div id="stashVaultHeaderPanel" className="p-2.5 rounded-lg bg-[#110f0d] border border-[#32291f] space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div id="vaultTrophySummaryStrip" className="text-[11px] mono-num text-[#cbb894]">宝库清点中…</div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button id="btnAutoLockValuables" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#e8cf8c]" title="一键为包内与大箱子中所有暗金、职业绿装、符文之语及手工橙装开启🔒圣物保护锁">🔒 一键锁暗金/绿/符语</button>
-                <button id="btnToggleVaultViewMode" type="button" className="ruin-btn-ember px-2 py-0.5 text-[11px] mono-num font-semibold" title="在「词缀详列卡（直接预览核心词缀）」与「战利品博物架（大图标网格鉴赏）」之间切换">▦ 切为博物架大图标</button>
+
+          {/* ==================== 右列 (~60%)：四页签原位容器（背包 / 仓库 / 护符 / 材料） ==================== */}
+          <div id="invRightColumnPane" className="lg:col-span-7">
+            <div className="d2-card rounded-xl p-3 space-y-2.5">
+              {/* 工具栏第 1 行：四容器页签 + 情境动作（按需显示全部鉴定 / 共享域标签） */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-800 pb-2">
+                <div id="invContainerTabsBar" className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="库存容器">
+                  <button
+                    id="btnShowBagTab"
+                    type="button"
+                    data-inv-pane="bag"
+                    role="tab"
+                    aria-selected="true"
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60 pd-touch-target"
+                  >
+                    背包 <span className="mono-num">(<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">48</span>)</span>
+                  </button>
+                  <button
+                    id="btnShowStashTab"
+                    type="button"
+                    data-inv-pane="stash"
+                    role="tab"
+                    aria-selected="false"
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700 pd-touch-target"
+                  >
+                    仓库 <span className="mono-num">(<span id="stashCountLabel">0</span>)</span>
+                  </button>
+                  <button
+                    id="btnShowCharmsTab"
+                    type="button"
+                    data-inv-pane="charms"
+                    role="tab"
+                    aria-selected="false"
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700 pd-touch-target"
+                  >
+                    护符 <span className="mono-num">(<span id="charmTabOccLabel">0</span>/40)</span>
+                  </button>
+                  <button
+                    id="btnShowMaterialsTab"
+                    type="button"
+                    data-inv-pane="materials"
+                    role="tab"
+                    aria-selected="false"
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700 pd-touch-target"
+                  >
+                    材料
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span
+                    id="stashRealmTag"
+                    className="hidden text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300 mono-num"
+                  >
+                    [软核SC同域共享]
+                  </span>
+                  <button
+                    id="btnIdentifyAll"
+                    type="button"
+                    className="hidden px-2.5 py-1 rounded text-xs font-semibold bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-500/70 text-indigo-100 pd-touch-target"
+                    title="鉴定当前容器内的全部未鉴定装备"
+                  >
+                    全部鉴定
+                  </button>
+                </div>
+              </div>
+
+              {/* <1024px 专属单栏快捷行（角色/随从穿戴入口 + 同屏唯一换装入口 + 手机全部入库） */}
+              <div id="invMobileContextBar" className="lg:hidden flex flex-wrap items-center justify-between gap-1.5">
+                <button
+                  id="btnOpenMobEquipPane"
+                  type="button"
+                  className="ruin-btn px-2.5 py-1.5 text-xs font-semibold pd-touch-target"
+                >
+                  🛡 角色/随从 ›
+                </button>
+                <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+                  <button
+                    id="btnAutoEquipBagRight"
+                    type="button"
+                    className="px-2.5 py-1.5 rounded text-xs font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition pd-touch-target"
+                    title="智能流派一键换装（无需先打开穿戴页）"
+                  >
+                    ⚡ 一键换装
+                  </button>
+                  <button
+                    id="btnQuickDepositAllMobile"
+                    type="button"
+                    data-trigger-deposit-all="1"
+                    className="ruin-btn-ember px-2.5 py-1.5 text-xs font-semibold pd-touch-target"
+                  >
+                    全部入库
+                  </button>
+                </div>
+              </div>
+
+              {/* ==================== 子容器 A/B：背包 & 共享仓库共用装备工作区 ==================== */}
+              <div id="invEquipmentContainerPane" className="space-y-2">
+                {/* 工具栏第 2 行：统一五部位分类 + PC 背包全部入库 */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div id="inventoryFilterBar" className="flex flex-wrap items-center gap-1 text-[11px] mono-num" role="group" aria-label="装备部位筛选">
+                    <button type="button" data-inv-filter="all" className="inv-flt-btn ruin-btn-ember px-2 py-1 font-semibold pd-touch-target">全部</button>
+                    <button type="button" data-inv-filter="weapon" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">武器</button>
+                    <button type="button" data-inv-filter="offhand" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">副手</button>
+                    <button type="button" data-inv-filter="armor" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">防具</button>
+                    <button type="button" data-inv-filter="jewelry" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">首饰</button>
+                  </div>
+                  <button
+                    id="btnQuickDepositAll"
+                    type="button"
+                    className="hidden lg:inline-flex ruin-btn-ember px-2.5 py-1 text-xs font-semibold items-center justify-center"
+                    title="在营地或古路点将随身背包内的全部战利品（除保险匣固定件外按规则）存入共享仓库"
+                  >
+                    全部入库
+                  </button>
+                </div>
+
+                {/* 工具栏第 3 行：搜索（内置清除） + 品质/快捷用途 + 寻猎 + 排序 */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="relative flex-1 min-w-[148px]">
+                    <input
+                      id="inpInventorySearch"
+                      type="text"
+                      placeholder="搜索装备名 / FCR / IAS / 4孔 / 无形 / LP…"
+                      aria-label="搜索当前容器装备"
+                      className="w-full pl-2.5 pr-7 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252] pd-touch-target"
+                    />
+                    <button
+                      id="btnClearInvSearch"
+                      type="button"
+                      aria-label="清空搜索关键词"
+                      title="仅清空搜索关键词"
+                      className="hidden absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-xs text-stone-400 hover:text-amber-200"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <select
+                    id="selInvQualityOrPurpose"
+                    aria-label="品质或快捷用途筛选"
+                    className="px-2 py-1 rounded bg-[#14110e] border border-[#4a3c2a] text-xs text-[#ead7b7] focus:outline-none focus:border-[#c99e52] pd-touch-target"
+                  >
+                    <optgroup label="装备品质">
+                      <option value="all">品质/用途: 全部</option>
+                      <option value="unique">暗金</option>
+                      <option value="set">套装</option>
+                      <option value="runeword">符文之语</option>
+                      <option value="crafted">手工</option>
+                      <option value="rare">亮金</option>
+                      <option value="magic">魔法</option>
+                      <option value="normal_superior">普通 / 超强</option>
+                    </optgroup>
+                    <optgroup label="快捷用途">
+                      <option value="purpose:runeword_base">符语底材</option>
+                      <option value="purpose:pending_socket_base">待打孔底材</option>
+                    </optgroup>
+                  </select>
+
+                  <button
+                    id="btnOpenInvHuntSheet"
+                    type="button"
+                    aria-haspopup="dialog"
+                    className="ruin-btn px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1 pd-touch-target"
+                    title="按使用对象、状态、底材特性、总孔数与核心词缀组合寻猎"
+                  >
+                    <span>寻猎</span>
+                    <span id="invHuntCountBadge" className="hidden px-1.5 py-0.2 rounded-full bg-amber-600/90 text-[#120e09] text-[10px] mono-num font-bold">0</span>
+                  </button>
+
+                  <button
+                    id="btnOpenInvSortMenu"
+                    type="button"
+                    aria-haspopup="dialog"
+                    className="ruin-btn px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1 pd-touch-target"
+                    title="切换整理规则或按当前规则重新整理整个容器"
+                  >
+                    <span id="invSortBtnLabel">排序</span>
+                    <span aria-hidden="true">▾</span>
+                  </button>
+                </div>
+
+                {/* 按需出现：激活条件摘要 / 命中计数 / 清除全部 */}
+                <div
+                  id="invActiveConditionsBar"
+                  className="hidden px-2.5 py-1.5 rounded-lg bg-[#120f0c] border border-[#33291e] flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"
+                ></div>
+
+                {/* 按需出现：P2 多选管理动作条（零勾选时禁用全部提交按钮，绝不回退整仓） */}
+                <div
+                  id="invMultiSelectBar"
+                  className="hidden px-2.5 py-1.5 rounded-lg bg-[#19140d] border border-amber-600/60 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"
+                ></div>
+
+                {/* 自适应剩余视口高度的可滚动装备列表（彻底移除 max-h-[430px] 硬编码） */}
+                <div id="inventoryItemsGrid" className="pd-inv-scroll-list grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1"></div>
+
+                {/* 底部栏：容量/整仓收藏摘要 + 多选 / 视图 / 批量管理菜单 */}
+                <div className="pt-2 border-t border-stone-800/90 flex flex-wrap items-center justify-between gap-2">
+                  <div id="vaultTrophySummaryStrip" className="text-[11px] mono-num text-[#cbb894] min-w-0"></div>
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                    <button
+                      id="btnToggleInvMultiSelect"
+                      type="button"
+                      className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                      title="开启或退出多选勾选模式（触屏亦可长按装备卡片进入多选）"
+                    >
+                      多选
+                    </button>
+                    <button
+                      id="btnOpenInvViewMenu"
+                      type="button"
+                      aria-haspopup="dialog"
+                      className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                      title="切换词缀详列卡 / 博物架网格与部位分区标题"
+                    >
+                      视图 ▾
+                    </button>
+                    <button
+                      id="btnOpenInvBatchMenu"
+                      type="button"
+                      aria-haspopup="dialog"
+                      className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                      title="在当前筛选范围内执行带预览复核的批量分解、同款去重、锁定珍品或仓库管理"
+                    >
+                      <span id="invBatchMenuBtnLabel">批量管理 ▾</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* ==================== 子容器 C：护符（10×4 矩阵 + 破免状态 + 备用匣 + 祭坛直达） ==================== */}
+              <div id="charmMatrixCard" className="hidden space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+                  <div>
+                    <h3 className="gothic-title text-sm font-bold text-amber-200">10×4 护身符生效矩阵</h3>
+                    <p id="charmSpaceReadout" className="text-[11px] text-stone-400 mono-num">0/40 格 · 拾取上限 48</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-200 cursor-pointer pd-touch-target" title="方块占 2×2=4 格，折叠空间净增战利品拾取上限">
+                      <input id="chkCarryCubeInBag" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
+                      <span>携带方块盒(2×2)</span>
+                    </label>
+                    <label id="sunderCheckboxLabelWrap" className="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer pd-touch-target" title="开启后需将破免超大护身符置入 10×4 矩阵方可实际生效">
+                      <input id="chkSunderCharm" type="checkbox" className="rounded border-stone-600 bg-stone-900 text-red-600" defaultChecked={true} />
+                      <span>破免开关</span>
+                    </label>
+                    <span id="sunderEffectiveStatusPill" className="px-2 py-0.5 rounded text-[11px] mono-num border border-stone-700 bg-stone-900 text-stone-300">
+                      未生效
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-goto-altar-create="charm_infuse"
+                      className="px-2.5 py-1 rounded text-xs font-semibold bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200 pd-touch-target"
+                      title="前往赫拉迪姆祭坛消耗 6 奥术粉尘灌注新护身符（完成后可一键原路返回）"
+                    >
+                      ✦ 祭坛：护符灌注 →
+                    </button>
+                    <button
+                      type="button"
+                      data-goto-altar-create="charm_reroll_gc"
+                      className="px-2.5 py-1 rounded text-xs font-semibold bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-200 pd-touch-target"
+                      title="前往赫拉迪姆祭坛消耗 4 奥术粉尘洗练 1×3 超大型护身符（完成后可一键原路返回）"
+                    >
+                      ↻ 祭坛：大板洗练 →
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      id="btnSalvageNormalCharms"
+                      type="button"
+                      className="ruin-btn px-2.5 py-1 text-xs text-amber-200 pd-touch-target"
+                      title="拆解备用匣内未锁定的普通过渡护身符（自动保护唯一圣物、+1技能大板与锁定极品，每枚 +3 粉尘）"
+                    >
+                      🧹 拆普通符
+                    </button>
+                    <button
+                      id="btnDedupeUniqueCharms"
+                      type="button"
+                      className="px-2.5 py-1 rounded text-xs font-semibold border border-amber-600/70 bg-amber-950/75 hover:bg-amber-900/80 text-amber-200 transition pd-touch-target"
+                      title="保留并自动加锁每组唯一护身符中最高属性的第 1 名，拆解备用匣内未锁次级重复圣物符"
+                    >
+                      ♻ 去重唯一符
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[#a99b86]">
+                  提示：点击护身符可查看完整属性并在详情区摆入、卸下、锁定或送祭坛洗练；左右滑动矩阵不会误触卸下。
+                </p>
+
+                <div id="charmGridScrollViewport" className="overflow-x-auto">
+                  <div id="charmGrid10x4" className="grid grid-cols-10 gap-1 p-1.5 rounded-lg bg-black/75 border border-stone-800 select-none"></div>
+                </div>
+
+                <div id="charmAggStatsBar" className="text-[11px] mono-num text-emerald-300 bg-stone-950/80 rounded px-2.5 py-1.5 border border-stone-800"></div>
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-semibold text-[#c9b798]">备用护符匣（不占 10×4 空间、不生效）：</div>
+                  <div id="charmReserveList" className="pd-inv-charm-reserve-scroll flex flex-wrap gap-1.5 max-h-[280px] overflow-y-auto pr-1"></div>
+                </div>
+              </div>
+
+              {/* ==================== 子容器 D：材料（符文 / 宝珠 / 通货与信物 三子页） ==================== */}
+              <div id="invMaterialsPane" className="hidden space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+                  <div id="invMaterialSubTabsBar" className="inline-flex items-center gap-1" role="tablist" aria-label="材料分类">
+                    <button
+                      type="button"
+                      data-mat-subtab="runes"
+                      role="tab"
+                      aria-selected="true"
+                      className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                    >
+                      符文
+                    </button>
+                    <button
+                      type="button"
+                      data-mat-subtab="jewels"
+                      role="tab"
+                      aria-selected="false"
+                      className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                    >
+                      宝珠 <span id="matJewelCountBadge" className="mono-num text-[11px]">(0/60)</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-mat-subtab="currencies"
+                      role="tab"
+                      aria-selected="false"
+                      className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                    >
+                      通货与信物
+                    </button>
+                  </div>
+                </div>
+
+                {/* 材料子页 1：符文（默认仅显示已拥有 + 保留2枚批量合阶 + 选中检视单次合阶） */}
+                <div id="invMatRunesSection" className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-1.5 text-xs text-[#d6c5a9] cursor-pointer pd-touch-target">
+                      <input id="chkRunesOwnedOnly" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
+                      <span>仅显示已拥有符文</span>
+                    </label>
+                    <button
+                      id="btnBulkCombineRunes"
+                      type="button"
+                      className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                      title="为 1#~28# 每种符文保留 2 枚符语底材余量，将超出余量的符文一键向上合阶"
+                    >
+                      ⚡ 保留 2 枚批量合阶
+                    </button>
+                  </div>
+                  <div id="currencyDrawerGrid" className="pd-inv-scroll-list grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 pr-1"></div>
+                </div>
+
+                {/* 材料子页 2：宝珠（60槽占用 + 品质筛选 + 锁定/检视 + 祭坛雕琢/凝练入口） */}
+                <div id="invMatJewelsSection" className="hidden space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-xs text-[#cbb894] font-semibold">60 槽变量宝珠收纳匣（选中查看属性与镶嵌引导）</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-goto-altar-create="jewel_carve"
+                        className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                        title="前往赫拉迪姆祭坛消耗 15 奥术粉尘雕琢宝珠（支持一键返回）"
+                      >
+                        ❖ 祭坛：宝珠雕琢 →
+                      </button>
+                      <button
+                        type="button"
+                        data-goto-altar-create="jewel_keystone"
+                        className="px-2.5 py-1 text-xs font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition pd-touch-target"
+                        title="前往赫拉迪姆祭坛消耗 45 粉尘 + 1 世界之石碎片定向凝练基石/刻面神珠"
+                      >
+                        ★ 祭坛：基石凝练 →
+                      </button>
+                    </div>
+                  </div>
+                  <div id="jewelDrawerStrip" className="space-y-2"></div>
+                </div>
+
+                {/* 材料子页 3：通货与终局信物完整明细 */}
+                <div id="invMatCurrenciesSection" className="hidden space-y-2">
+                  <div id="invCurrenciesDetailBox" className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mono-num"></div>
+                </div>
               </div>
             </div>
-            <div id="stashVaultTabsBar" className="flex flex-wrap items-center gap-1 text-[11px] mono-num"></div>
           </div>
-
-          {/* 单行部位/品质快筛条 + 一键分解未锁过渡装（严格保护🔒已锁与暗金/绿装/符语/3+孔底材） */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1">
-            <div id="inventoryFilterBar" className="flex flex-wrap items-center gap-1 text-[11px] mono-num">
-              <button type="button" data-inv-filter="all" className="inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold">全部</button>
-              <button type="button" data-inv-filter="weapon_grp" className="inv-flt-btn ruin-btn px-2 py-0.5" title="仅显示主手武器（剑/锤/弓弩/法球/图腾杖/刃爪）">主手武器</button>
-              <button type="button" data-inv-filter="offhand_grp" className="inv-flt-btn ruin-btn px-2 py-0.5" title="仅显示副手装备（盾牌/猎鹰箭袋/骸骨魂匣/星盘仪）">副手(盾/箭袋/魂匣)</button>
-              <button type="button" data-inv-filter="armor_grp" className="inv-flt-btn ruin-btn px-2 py-0.5" title="头盔/头环/胸甲/腰带/手套/战靴">防具</button>
-              <button type="button" data-inv-filter="jewelry_grp" className="inv-flt-btn ruin-btn px-2 py-0.5" title="项链与左右戒指">首饰</button>
-              <button type="button" data-inv-filter="merc_grp" className="inv-flt-btn ruin-btn px-2 py-0.5" title="随从专用与当前契约随从可穿戴的武器/头盔/胸甲">随从装</button>
-              <button type="button" data-inv-filter="socket_base" className="inv-flt-btn ruin-btn px-2 py-0.5">有孔底材</button>
-              <button type="button" data-inv-filter="high_tier" className="inv-flt-btn ruin-btn px-2 py-0.5 text-[#d6be8a]">暗金/绿/符语</button>
-              <button type="button" data-inv-filter="duplicates" className="inv-flt-btn ruin-btn px-2 py-0.5 text-amber-200" title="仅显示当前容器内拥有 ≥2 件同款的暗金或套装装备，自动标注 ★同款最佳 与 同款次级">♻ 重复收藏</button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button id="btnDedupeInferiorRelics" type="button" className="px-2 py-0.5 rounded border border-amber-700/70 bg-amber-950/75 hover:bg-amber-900/80 text-[11px] text-amber-200 font-semibold transition" title="自动为每组重复暗金/绿装中评分最高的第 1 名开启 🔒圣物锁，并一键拆解其余未上锁、未镶嵌、未融合的同款次级重复件（≥2LP重复暗金额外返还永恒余烬）">
-                ♻ 一键去重次级
-              </button>
-              <button id="btnBulkSalvageUnlocked" type="button" className="ruin-btn px-2 py-0.5 text-[11px] text-[#c98b86]" title="一键分解当前列表内未上锁(🔒)的普通亮金/蓝装/无孔白板（自动跳过🔒已锁、暗金、绿装、手工橙装、符文之语、保险匣与≥2孔优质底材）">
-                一键分解未锁黄蓝白
-              </button>
-              <button id="btnOpenClearStashModal" type="button" className="px-2 py-0.5 rounded border border-red-800/70 bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-200 transition" title="打开二次确认弹窗，一键清空永久公共仓库中的全部闲置装备（默认保留🔒上锁装备并自动折算金币/粉尘/碎块）">
-                🗑 一键清空仓库
-              </button>
-            </div>
-          </div>
-          {/* v72 关键词实时检索 + 五维分类智能整理引擎 + 分区标题开关 + 入库自动整理 */}
-          <div className="flex flex-wrap items-center gap-1.5 pb-1">
-            <input id="inpInventorySearch" type="text" placeholder="🔍 搜装备名 / 词缀(FCR/IAS/全抗/穿刺) / 4孔 / 无形 / LP..." className="flex-1 min-w-[165px] px-2.5 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252]" />
-            <button id="btnClearInvSearch" type="button" className="ruin-btn px-2 py-1 text-[11px] text-stone-400" title="清空搜索词与词缀高亮">清空</button>
-            <select id="selInventorySortMode" className="px-2 py-1 rounded bg-[#14110e] border border-[#4a3c2a] text-[11px] text-[#ead7b7] focus:outline-none focus:border-[#c99e52]" title="选择背包与公共大箱子的智能整理规则">
-              <option value="slot_category">部位分类聚合 (武→盾→防→饰)</option>
-              <option value="tier_lp">品质与★LP潜能优先</option>
-              <option value="build_fit">当前流派契合度优先</option>
-              <option value="base_sockets">符语底材 &amp; 孔数优先</option>
-              <option value="ilvl_desc">物品等级 (iLvl) 降序</option>
-            </select>
-            <button id="btnSortInventory" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="按当前选定的智能排序模式立即整理当前容器并持久化顺序">
-              ⇅ 立即整理
-            </button>
-            <button id="btnToggleInvGroupHeaders" type="button" className="ruin-btn px-2 py-1 text-[11px] mono-num text-amber-200" title="在列表/博物架中显示或隐藏「主手兵刃 / 副手护具 / 防具 / 首饰」分区标题栏">
-              ▤ 分区:开
-            </button>
-            <label className="flex items-center gap-1 text-[11px] text-[#cbb894] cursor-pointer px-1.5 py-0.5 rounded bg-[#14110d] border border-[#30271d]" title="开启后每次回城撤离或一键转入永久大箱子时，自动按所选整理模式归类排序大箱子">
-              <input id="chkAutoSortOnDeposit" type="checkbox" defaultChecked={true} className="rounded bg-stone-900 border-stone-600" />
-              <span>入库自动理</span>
-            </label>
-          </div>
-          {/* v38：六页大箱子核心词缀一键高亮/复合筛选条（支持多词缀叠加寻猎如 FCR+技能 / IAS+压碎CB，支持「高亮浮现」与「仅显命中」双模式） */}
-          <div id="vaultAffixHighlightBar" className="p-1.5 mb-1.5 rounded bg-[#110e0c] border border-[#2d241c] flex flex-wrap items-center justify-between gap-1 text-[11px] mono-num"></div>
-          <div id="inventoryItemsGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[430px] overflow-y-auto pr-1"></div>
         </div>
-
-        {/* 无限堆叠通货抽屉 */}
-        <div className="d2-card rounded-xl p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h3 className="gothic-title text-sm font-bold text-amber-200">无限堆叠符文抽屉 &amp; 60槽变量宝珠收纳匣（地狱后期掉落 · 零背包占用）</h3>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button id="btnBulkCombineRunes" type="button" className="ruin-btn px-2.5 py-1 text-[11px] text-amber-200 font-semibold" title="自动为 1#~28# 每种符文保留 2 枚常用符文之语底材余量（防 7#/8#/10#/15# 断粮），将超出余量的低中号符文一键向上批量合成高阶符文！">
-                ⚡ 保留2枚一键合阶
-              </button>
-              <button id="btnCarveRandomJewel" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold" title="消耗 15 奥术粉尘雕琢 1 颗宝珠（随角色难度与等级解锁阶梯：普通出 2~3词缀过渡黄珠；噩梦 Lv.36+ 解锁 12% 彩虹刻面/40-15暗金珠；地狱 Lv.75+ 额外开放 1.2% 惊喜★基石珠）">
-                ❖ 15粉尘雕琢宝珠
-              </button>
-              <button id="btnCarveKeystoneJewel" type="button" className="px-2.5 py-1 text-[11px] font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition" title="Lv.60+ 终局定向凝练（消耗 45 奥术粉尘 + 1 世界之石碎片）：100% 必出【★基石机制神珠】或【四系 5/5 彩虹刻面特效珠】！">
-                ★ 45尘+1世界石凝练基石珠
-              </button>
-            </div>
-          </div>
-          <div id="jewelDrawerStrip" className="space-y-2 mb-2.5"></div>
-          <div id="currencyDrawerGrid" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
+      </section>
     </Fragment>
   );
 }

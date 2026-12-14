@@ -25,40 +25,139 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   </div>
 </div>
 
-{/* v53：T0 圣杯神物出货全屏边缘流光层（pointer-events-none 绝不阻挡挂机点击，纯文字/8-Bit/HD-2D 全模式可见） */}
+{/* v101：行囊拾取与整理规则弹层（收纳原常驻自动分解、凯恩自动辨识、入库自动整理开关；PC 居中 / 窄屏底部弹层） */}
+<div id="invRulesSheetModal" role="dialog" aria-modal="true" aria-labelledby="invRulesModalTitle" className="hidden fixed inset-0 z-[82] bg-black/80 backdrop-blur-[2px] flex items-end lg:items-center justify-center lg:p-4">
+  <div className="d2-card w-full max-w-lg rounded-t-2xl lg:rounded-xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] lg:pb-4 border border-[#7c6139] max-h-[85dvh] overflow-y-auto space-y-3 text-xs shadow-2xl">
+    <div className="flex items-center justify-between border-b border-stone-800 pb-2 sticky top-0 bg-[#120f0c]/95 z-10">
+      <h3 id="invRulesModalTitle" className="gothic-title text-sm font-bold text-amber-200">⚙ 拾取过滤与自动整理规则</h3>
+      <button id="btnCloseInvRulesModal" type="button" className="px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 pd-touch-target">✕ 关闭</button>
+    </div>
+
+    <div className="space-y-2">
+      <div className="text-[11px] font-semibold text-amber-200/90">掉落现场自动分解（不影响已有背包/仓库手动筛选）</div>
+      <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
+        <input id="chkFilterWhite" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
+        <div>
+          <div className="font-semibold text-stone-200">自动分解普通无孔/1孔白板</div>
+          <div className="text-[11px] text-stone-400">自动保护：≥2 孔底材、无形 (Ethereal)、超强 (Superior)、暗金、套装、手工与符文之语</div>
+        </div>
+      </label>
+      <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
+        <input id="chkFilterMagic" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
+        <div>
+          <div className="font-semibold text-sky-200">自动分解普通魔法蓝装（化为奥术粉尘）</div>
+          <div className="text-[11px] text-stone-400">自动保护：4 孔蓝色盾牌等高价值特例底材</div>
+        </div>
+      </label>
+      <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
+        <input id="chkFilterRare" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
+        <div>
+          <div className="font-semibold text-yellow-200">自动分解低词缀过渡亮金黄装（化为铁匠碎块）</div>
+          <div className="text-[11px] text-stone-400">阈值：普通/噩梦少于 4 词缀、地狱少于 5 词缀时自动分解；自动保留带 +全技能 的极品黄装</div>
+        </div>
+      </label>
+    </div>
+
+    <div className="space-y-2 border-t border-stone-800 pt-2.5">
+      <div className="text-[11px] font-semibold text-amber-200/90">辨识与入库自动化</div>
+      <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
+        <input id="chkAutoIdentify" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
+        <div>
+          <div className="font-semibold text-[#e5d4b7]">迪卡·凯恩自动免费辨识</div>
+          <div className="text-[11px] text-stone-400">新掉落与回营装备自动辨识；若容器内仍有存量未鉴定物品，工具栏仍会按需提供手动全部鉴定</div>
+        </div>
+      </label>
+      <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
+        <input id="chkAutoSortOnDeposit" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
+        <div>
+          <div className="font-semibold text-[#e5d4b7]">入库时自动按当前规则整理仓库</div>
+          <div className="text-[11px] text-stone-400">回城撤离或点击「全部入库」时，自动按所选整理模式排序共享仓库</div>
+        </div>
+      </label>
+    </div>
+  </div>
+</div>
+
+{/* v101：寻猎高级复合筛选弹层（使用对象 / 状态 / 底材特性 / 总孔数并集 / 核心词缀交集与仅显vs高亮） */}
+<div id="invHuntSheetModal" role="dialog" aria-modal="true" aria-labelledby="invHuntModalTitle" className="hidden fixed inset-0 z-[82] bg-black/80 backdrop-blur-[2px] flex items-end lg:items-center justify-center lg:p-4">
+  <div className="d2-card w-full max-w-xl rounded-t-2xl lg:rounded-xl border border-[#8c6d3f] max-h-[86dvh] flex flex-col text-xs shadow-2xl overflow-hidden">
+    <div className="flex items-center justify-between px-4 py-2.5 border-b border-stone-800 bg-[#120f0c]">
+      <h3 id="invHuntModalTitle" className="gothic-title text-sm font-bold text-amber-200">🎯 寻猎高级条件（当前容器独立保存）</h3>
+      <button id="btnCloseInvHuntModal" type="button" className="px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 pd-touch-target">✕ 关闭</button>
+    </div>
+    <div id="invHuntModalBody" className="p-4 overflow-y-auto space-y-3 flex-1"></div>
+    <div className="px-4 py-2.5 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] lg:pb-2.5 border-t border-stone-800 bg-[#120f0c] flex items-center justify-between gap-2">
+      <span id="invHuntLiveMatchReadout" className="text-[11px] mono-num text-[#d8c7a8]">匹配 0 件</span>
+      <div className="flex items-center gap-2">
+        <button id="btnResetInvHuntOnly" type="button" className="ruin-btn px-3 py-1.5 text-xs pd-touch-target">重置寻猎</button>
+        <button id="btnApplyCloseInvHunt" type="button" className="ruin-btn-ember px-3.5 py-1.5 text-xs font-bold pd-touch-target">查看结果</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{/* v101：通用轻量上下文弹层（排序菜单 / 视图菜单 / 批量管理菜单 / 戒指双持穿戴选位 / 可制符语查看与确认） */}
+<div id="invContextActionModal" role="dialog" aria-modal="true" aria-labelledby="invContextModalTitle" className="hidden fixed inset-0 z-[83] bg-black/75 backdrop-blur-[2px] flex items-end lg:items-center justify-center lg:p-4">
+  <div className="d2-card w-full max-w-md rounded-t-2xl lg:rounded-xl border border-[#7c6139] max-h-[84dvh] flex flex-col text-xs shadow-2xl overflow-hidden">
+    <div className="flex items-center justify-between px-4 py-2.5 border-b border-stone-800 bg-[#120f0c]">
+      <h3 id="invContextModalTitle" className="gothic-title text-sm font-bold text-amber-200">操作菜单</h3>
+      <button id="btnCloseInvContextModal" type="button" className="px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 pd-touch-target">✕ 关闭</button>
+    </div>
+    <div id="invContextModalBody" className="p-3.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] lg:pb-3.5 overflow-y-auto space-y-2"></div>
+  </div>
+</div>
+
+{/* v101 P0 发布门槛：批量管理只读预览与二次复核提交弹窗（严格隔离于整仓清空） */}
+<div id="invBatchPreviewModal" role="dialog" aria-modal="true" aria-labelledby="invBatchPreviewTitle" className="hidden fixed inset-0 z-[85] bg-black/82 backdrop-blur-sm flex items-end lg:items-center justify-center lg:p-4">
+  <div className="d2-card w-full max-w-lg rounded-t-2xl lg:rounded-xl border border-amber-600/75 max-h-[88dvh] flex flex-col text-xs shadow-2xl overflow-hidden">
+    <div className="flex items-center justify-between px-4 py-2.5 border-b border-stone-800 bg-[#14100c]">
+      <h3 id="invBatchPreviewTitle" className="gothic-title text-sm font-bold text-amber-200">批量操作预览与范围确认</h3>
+      <button id="btnCloseInvBatchPreview" type="button" className="px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 pd-touch-target">✕ 取消</button>
+    </div>
+    <div id="invBatchPreviewBody" className="p-4 overflow-y-auto space-y-2.5 flex-1 mono-num"></div>
+    <div className="px-4 py-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:pb-2.5 border-t border-stone-800 bg-[#14100c] flex items-center justify-end gap-2">
+      <button id="btnCancelInvBatchPreview" type="button" className="ruin-btn px-3.5 py-1.5 text-xs pd-touch-target">取消（零改动）</button>
+      <button id="btnConfirmInvBatchCommit" type="button" className="px-4 py-1.5 rounded text-xs font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 disabled:opacity-35 disabled:cursor-not-allowed transition pd-touch-target">
+        确认执行
+      </button>
+    </div>
+  </div>
+</div>
+
+{/* v53：T0 圣杯神物出货全屏边缘流光层 */}
 <div id="t0RelicScreenEdgePulse" aria-hidden="true" className="hidden fixed inset-0 z-[55] pointer-events-none"></div>
 
-{/* v53：T0 圣杯降临顶部悬浮碑刻铭牌（点击可直达背包检视，自动淡出） */}
+{/* v53：T0 圣杯降临顶部悬浮碑刻铭牌 */}
 <div id="t0RelicDropBanner" className="hidden fixed top-14 left-1/2 -translate-x-1/2 z-[56] max-w-md w-[92vw] sm:w-auto"></div>
 
-{/* v53：赫拉迪姆符文之语共鸣 / 传奇吞噬 / 瓦尔觉醒铭刻仪式横幅（点击任意处即刻收起） */}
+{/* v53：赫拉迪姆符文之语共鸣 / 传奇吞噬 / 瓦尔觉醒铭刻仪式横幅 */}
 <div id="horadricForgeCeremonyBanner" className="hidden fixed top-24 left-1/2 -translate-x-1/2 z-[57] max-w-lg w-[94vw] sm:w-auto"></div>
 
-{/* v54：一键清空仓库二次确认弹窗（零原生 confirm · 默认保护🔒上锁圣物并折算金币粉尘碎块） */}
-<div id="clearStashConfirmModal" className="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+{/* v54 / v101 §6.1：独立深层入口 —— 一键清空当前共享域整仓二次确认弹窗（与搜索/多选严格隔离） */}
+<div id="clearStashConfirmModal" role="dialog" aria-modal="true" className="hidden fixed inset-0 z-[86] bg-black/82 backdrop-blur-sm flex items-center justify-center p-4">
   <div className="d2-card rounded-xl max-w-md w-full p-4 sm:p-5 border border-red-700/70 space-y-3.5 text-xs">
     <div className="flex items-center justify-between border-b border-[#2c241c] pb-2">
-      <h3 className="gothic-title text-sm font-bold text-red-200">🗑 确认清空公共仓库</h3>
+      <h3 className="gothic-title text-sm font-bold text-red-200">🗑 确认清空当前共享域整座仓库</h3>
       <button id="btnCloseClearStashModal" type="button" className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 hover:text-stone-200">✕</button>
     </div>
     <div id="clearStashSummaryBox" className="p-3 rounded-lg bg-[#14100d] border border-[#3a2a22] space-y-1.5 mono-num text-[#d8cab4]"></div>
     <label className="flex items-center gap-2 p-2.5 rounded-lg bg-red-950/35 border border-red-800/50 text-red-200 cursor-pointer select-none">
       <input id="chkClearStashIncludeLocked" type="checkbox" className="rounded bg-stone-950 border-red-600" />
-      <span>连同 <strong>🔒 已上锁装备</strong> 及 <strong>未上锁的符文之语 / 暗金 / 套装 / 手工橙装</strong> 也一并强制清空（默认全部保护，谨慎勾选）</span>
+      <span>连同 <strong>🔒 已上锁装备</strong> 及 <strong>未上锁的符文之语 / 暗金 / 套装 / 手工橙装 / 已融合与已镶嵌珍品</strong> 也一并强制清空（默认全部保护，谨慎勾选）</span>
     </label>
     <div className="p-2 rounded bg-stone-950/90 border border-stone-800 text-[11px] text-stone-400 flex flex-wrap items-center justify-between gap-2">
-      <span>提示：此处仅清理仓库装备并折算材料；如需连同粉尘、宝珠、符文与角色全部归零：</span>
+      <span>提示：此处仅清理当前共享域整仓装备并折算材料（不受搜索与多选过滤限制）；如需抹除全部存档：</span>
       <button id="btnJumpToWipeAllFromClearStash" type="button" className="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-200 font-semibold">☠ 清空全部存档 →</button>
     </div>
     <div className="flex items-center justify-end gap-2 pt-1">
       <button id="btnCancelClearStash" type="button" className="ruin-btn px-3 py-1.5 text-xs">取消保留</button>
-      <button id="btnConfirmClearStash" type="button" className="px-3.5 py-1.5 rounded text-xs font-bold bg-red-900 hover:bg-red-800 border border-red-500 text-red-50 transition">确认清空并折算材料</button>
+      <button id="btnConfirmClearStash" type="button" className="px-3.5 py-1.5 rounded text-xs font-bold bg-red-900 hover:bg-red-800 border border-red-500 text-red-50 transition">确认清空整仓并折算</button>
     </div>
   </div>
 </div>
 
-{/* v56：彻底清空全部存档（出厂归零）双重确认弹窗（抹除全部角色、仓库、符文、宝珠、粉尘金币、护身符与圣杯图鉴） */}
-<div id="wipeAllChronicleModal" className="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+{/* v56：彻底清空全部存档（出厂归零）双重确认弹窗 */}
+<div id="wipeAllChronicleModal" className="hidden fixed inset-0 z-[88] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
   <div className="d2-card rounded-xl max-w-lg w-full p-4 sm:p-5 border-2 border-red-600/80 shadow-[0_0_40px_rgba(185,28,28,0.35)] space-y-3.5 text-xs">
     <div className="flex items-center justify-between border-b border-red-950 pb-2">
       <h3 className="gothic-title text-sm sm:text-base font-bold text-red-200">☠ 彻底清空全部存档 · 重置庇护所编年史</h3>
@@ -79,7 +178,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   </div>
 </div>
 
-{/* v47：先驱角色碑刻重命名弹窗（零原生 prompt · 支持篝火大厅/顶栏名册/角色页/存档库顶层唤起） */}
+{/* v47：先驱角色碑刻重命名弹窗 */}
 <div id="renameHeroModal" className="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
   <div className="d2-card rounded-xl max-w-md w-full p-4 sm:p-5 border border-[#8c6d3f] space-y-3.5 text-xs">
     <div className="flex items-center justify-between border-b border-[#2c241c] pb-2">
@@ -120,7 +219,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   </div>
 </div>
 
-{/* 新建角色存档弹窗（65/35 主副非对称双专精 + 软核/专家级物理分区） */}
+{/* 新建角色存档弹窗 */}
 <div id="newSlotModal" className="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
   <div className="d2-card rounded-xl max-w-lg w-full p-5 border border-amber-600/60 space-y-3.5">
     <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">

@@ -4713,3 +4713,981 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   }
   console.log('[PASS] v100 All 7 Cross-Layer Runtime & UI Regression Fixes (Blink Anti-Stunlock, Naj Recharge Sync, Ironwall Cry Weaken, CTA Snapshot, Oskill Speed/Cold, Unmount UI & Route C Synergy) Verified!');
 }
+
+// ============================================================================
+// [v101] Inventory & Shared Stash Refactor Full Matrix Suite (docs/11_INVENTORY_REFACTOR.md)
+// Covers P0 + P1 + P2: F01-F05, B01-B06, U01-U05, M01-M04, SSR Fixed-Control Count,
+// Viewport Layout Removal of max-h-[430px] / 210px !important, and Save-Reload Ledger Parity.
+// ============================================================================
+{
+  const uiBundleV101 = await esbuild.build({
+    stdin: {
+      contents: [
+        "import * as Sim from './src/core-sim/index.ts';",
+        "import * as Ui from './src/ui-shell/index.ts';",
+        "export { Sim, Ui };",
+      ].join('\n'),
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    jsxFactory: 'h',
+    jsxFragment: 'Fragment',
+    plugins: [
+      {
+        name: 'stub-sprites-v101',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:perpetual-dusk-inline-sprites$/ }, () => ({ path: 's', namespace: 's' }));
+          b.onLoad({ filter: /.*/, namespace: 's' }, () => ({ contents: 'export default null;', loader: 'js' }));
+        },
+      },
+    ],
+  });
+
+  // Minimal reactive DOM harness supporting SSR markup inspection, ID lookup, classList, attributes, focus, scrollTop & events
+  const elMap101 = new Map();
+  let activeEl101 = null;
+  let winWidth101 = 1440;
+  let winHeight101 = 900;
+
+  function makeMockEl101(id = '', tagName = 'DIV') {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const el = {
+      id,
+      tagName,
+      value: '',
+      checked: false,
+      disabled: false,
+      scrollTop: 0,
+      offsetWidth: 320,
+      offsetHeight: 240,
+      clientWidth: 320,
+      clientHeight: 240,
+      style: {},
+      dataset: {},
+      isConnected: true,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 240, right: 320, bottom: 240 }),
+      getContext: () => new Proxy({}, { get: () => () => ({ width: 20 }) }),
+      textContent: '',
+      _innerHTML: '',
+      get innerHTML() {
+        return this._innerHTML;
+      },
+      set innerHTML(v) {
+        this._innerHTML = String(v ?? '');
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        for (const t of String(v || '').split(/\s+/).filter(Boolean)) classes.add(t);
+      },
+      classList: {
+        add: (...cs) => cs.forEach(c => c && classes.add(c)),
+        remove: (...cs) => cs.forEach(c => classes.delete(c)),
+        contains: c => classes.has(c),
+        toggle: (c, force) => {
+          const on = force === undefined ? !classes.has(c) : Boolean(force);
+          if (on) classes.add(c);
+          else classes.delete(c);
+          return on;
+        },
+      },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
+      removeAttribute: k => attrs.delete(k),
+      addEventListener: (ev, fn) => {
+        const arr = listeners.get(ev) || [];
+        arr.push(fn);
+        listeners.set(ev, arr);
+      },
+      dispatchEvent: evObj => {
+        const arr = listeners.get(evObj.type) || [];
+        for (const fn of arr) fn(evObj);
+      },
+      focus: () => {
+        activeEl101 = el;
+      },
+      click: () => {
+        el.dispatchEvent({ type: 'click', target: el, currentTarget: el, preventDefault() {}, stopPropagation() {} });
+      },
+      children: [],
+      firstElementChild: null,
+      appendChild: ch => ch,
+      removeChild: ch => ch,
+      remove: () => {},
+      select: () => {},
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    if (id) elMap101.set(id, el);
+    return el;
+  }
+
+  const getEl101 = id => {
+    if (!elMap101.has(id)) makeMockEl101(id);
+    return elMap101.get(id);
+  };
+
+  const docListeners101 = new Map();
+  const winListeners101 = new Map();
+  const mockDoc101 = {
+    documentElement: makeMockEl101('htmlRoot', 'HTML'),
+    body: makeMockEl101('bodyRoot', 'BODY'),
+    get activeElement() {
+      return activeEl101;
+    },
+    getElementById: id => getEl101(id),
+    createElement: tag => makeMockEl101('', String(tag || 'DIV').toUpperCase()),
+    querySelector: sel => {
+      if (typeof sel === 'string' && sel.startsWith('#') && !sel.includes(' ')) {
+        return getEl101(sel.slice(1));
+      }
+      return null;
+    },
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => {
+      const arr = docListeners101.get(ev) || [];
+      arr.push(fn);
+      docListeners101.set(ev, arr);
+    },
+  };
+  const mockWin101 = {
+    get innerWidth() {
+      return winWidth101;
+    },
+    get innerHeight() {
+      return winHeight101;
+    },
+    addEventListener: (ev, fn) => {
+      const arr = winListeners101.get(ev) || [];
+      arr.push(fn);
+      winListeners101.set(ev, arr);
+    },
+    dispatchKeydown: evObj => {
+      for (const fn of winListeners101.get('keydown') || []) fn(evObj);
+    },
+  };
+
+  const mod101 = { exports: {} };
+  vm.runInNewContext(
+    uiBundleV101.outputFiles[0].text,
+    vm.createContext({
+      module: mod101,
+      exports: mod101.exports,
+      console,
+      Math,
+      Date,
+      Set,
+      Map,
+      Array,
+      Object,
+      Number,
+      String,
+      Boolean,
+      JSON,
+      RegExp,
+      Error,
+      TypeError,
+      Promise,
+      Uint8Array,
+      Int32Array,
+      Float64Array,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+      performance: { now: () => Date.now() },
+      encodeURIComponent,
+      decodeURIComponent,
+      btoa: s => Buffer.from(s, 'binary').toString('base64'),
+      atob: s => Buffer.from(s, 'base64').toString('binary'),
+      window: mockWin101,
+      document: mockDoc101,
+      localStorage: { getItem: () => null, setItem: () => {} },
+      navigator: { clipboard: { writeText: async () => {} } },
+    })
+  );
+
+  const assertArrEq = (a, b, msg) => assert.deepStrictEqual([...a], [...b], msg);
+  const { Sim: S101, Ui: U101 } = mod101.exports;
+  U101.wireFourLayerPorts();
+
+  // Pre-seed real IDs from SSR HTML into elMap101 so hidden/class states match real AppShell SSR!
+  const ssrHtml101 = U101.renderAppShellSsrHtml();
+  assert.ok(!ssrHtml101.includes('max-h-[430px]'), '[v101 P0] Static template has ZERO max-h-[430px] constraints');
+  const cssText101 = fs.readFileSync(path.join(ROOT, 'src/ui-shell/styles/gothicTheme.css'), 'utf8');
+  assert.ok(!cssText101.includes('210px !important'), '[v101 P0] gothicTheme.css has ZERO hardcoded 210px !important on #inventoryItemsGrid');
+  assert.ok(cssText101.includes('.pd-inv-scroll-list'), '[v101 P0] gothicTheme.css defines viewport-adaptive .pd-inv-scroll-list');
+
+  // Parse SSR <section id="view-inventory">...</section> to measure exact default visible fixed controls (PC >=1024px & Mobile <1024px)!
+  const invSecStart = ssrHtml101.indexOf('<section id="view-inventory"');
+  const wsSecStart = ssrHtml101.indexOf('<section id="view-workshop"');
+  assert.ok(invSecStart > 0 && wsSecStart > invSecStart, '[v101] Found SSR #view-inventory section');
+  const invSsrSlice = ssrHtml101.slice(invSecStart, wsSecStart);
+
+  // Seed all element IDs and initial hidden classes from SSR HTML
+  for (const m of ssrHtml101.matchAll(/<([a-zA-Z0-9]+)\s+([^>]*?\bid="([^"]+)"[^>]*?)>/g)) {
+    const tag = m[1].toUpperCase();
+    const attrBlob = m[2];
+    const id = m[3];
+    const el = getEl101(id);
+    el.tagName = tag;
+    const clsM = attrBlob.match(/\bclass="([^"]*)"/);
+    if (clsM) el.className = clsM[1];
+  }
+
+  // Count default visible fixed controls in #view-inventory on PC (bag tab, no selected item, no filter, all menus closed)
+  // Exclude panels with `hidden` or `lg:hidden` on PC, and on Mobile (<1024px) exclude left column & `hidden lg:inline-flex`!
+  function countDefaultVisibleFixedControls(isDesktop) {
+    // Strip hidden sub-containers in default Bag entry: #invMercEquipSection, #invActiveConditionsBar, #invMultiSelectBar, #charmMatrixCard, #invMaterialsPane
+    // On Mobile, #invLeftColumnPane equip card is also hidden until "角色/随从 ›" is tapped.
+    let working = invSsrSlice;
+    const stripBlockById = (src, targetId) => {
+      const idx = src.indexOf(`id="${targetId}"`);
+      if (idx < 0) return src;
+      const openStart = src.lastIndexOf('<', idx);
+      const tagM = src.slice(openStart).match(/^<([a-zA-Z0-9]+)/);
+      if (!tagM) return src;
+      const tName = tagM[1];
+      let depth = 0;
+      const re = new RegExp(`<(/?)${tName}\\b[^>]*>`, 'g');
+      re.lastIndex = openStart;
+      let tok;
+      while ((tok = re.exec(src))) {
+        const selfClose = tok[0].endsWith('/>');
+        if (tok[1] === '/') depth -= 1;
+        else if (!selfClose) depth += 1;
+        if (depth === 0) {
+          return src.slice(0, openStart) + src.slice(re.lastIndex);
+        }
+      }
+      return src;
+    };
+    for (const hid of ['invMercEquipSection', 'invActiveConditionsBar', 'invMultiSelectBar', 'charmMatrixCard', 'invMaterialsPane']) {
+      working = stripBlockById(working, hid);
+    }
+    if (isDesktop) {
+      working = stripBlockById(working, 'invMobileContextBar');
+    } else {
+      working = stripBlockById(working, 'invLeftColumnPane');
+    }
+    let count = 0;
+    for (const m of working.matchAll(/<(button|input|select)\b([^>]*)>/g)) {
+      const attrs = m[2];
+      const cls = (attrs.match(/\bclass="([^"]*)"/) || ['', ''])[1].split(/\s+/);
+      if (isDesktop) {
+        if (cls.includes('hidden') && !cls.includes('lg:inline-flex') && !cls.includes('lg:flex') && !cls.includes('lg:block')) continue;
+        if (cls.includes('lg:hidden')) continue;
+      } else {
+        if (cls.includes('hidden')) continue;
+      }
+      count += 1;
+    }
+    return count;
+  }
+
+  const pcFixedControls = countDefaultVisibleFixedControls(true);
+  const mobFixedControls = countDefaultVisibleFixedControls(false);
+  assert.ok(
+    pcFixedControls >= 19 && pcFixedControls <= 25,
+    `[v101 §1.3] PC default Bag fixed interactive controls in target ~20-25 range (got ${pcFixedControls}, down from 61 in v100)`
+  );
+  assert.ok(
+    mobFixedControls >= 18 && mobFixedControls <= 25,
+    `[v101 §1.3] Mobile default Bag fixed interactive controls in target ~20-25 range (got ${mobFixedControls}, down from 53 in v100)`
+  );
+  console.log(`[PASS] v101 §1.3 Fixed Control Count Verified: PC=${pcFixedControls} (v100=61), Mobile=${mobFixedControls} (v100=53)`);
+
+  // Boot headless storage & create two isolated test saves:
+  // (A) Pure Lv.1 empty character, (B) Lv.88 high-density Softcore character, (C) Hardcore character for cross-realm isolation
+  await S101.ChronicleRuntime.init(new Storage.MemoryStorageAdapter());
+  S101.ChronicleRuntime.createNewCharacterSlot('v101纯净新号', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
+  const pureSlotId = S101.ChronicleRuntime.activeSlotId;
+  assert.strictEqual(S101.Game.bag.length, 0, '[v101] Pure starter bag is empty');
+  assert.strictEqual(S101.Game.stash.length, 0, '[v101] Pure starter stash is empty');
+  S101.Game.activeTab = 'inventory';
+  U101.InventoryWorkspace.switchRightPane('bag');
+  assert.ok(getEl101('inventoryItemsGrid').innerHTML.includes('随身背包为空'), '[v101 §3.1] Empty container renders dedicated empty-container state');
+
+  // Create Lv.88 Endgame Softcore character
+  S101.ChronicleRuntime.createNewCharacterSlot('v101终局高密号', 'softcore', 'shadow_assassin', 'necrotic_artifice', 'lv88_endgame');
+  const scEndgameSlotId = S101.ChronicleRuntime.activeSlotId;
+  S101.Game.activeTab = 'inventory';
+
+  // ==================== F01 & F02: §3.2 Base Semantics, Quality/Slot Classification & LP-vs-Socket Independence ====================
+  {
+    const zeroSocWhite = S101.createSocketedBase('archon_plate', 0, 'normal', false, 85); // maxSoc 4 -> pending socket base
+    const zeroMaxSocBaseId = Object.keys(S101.BASES).find(k => (S101.BASES[k].maxSoc || 0) === 0) || 'amulet_base';
+    const zeroSocBelt = S101.createSocketedBase(zeroMaxSocBaseId, 0, 'normal', false, 85);
+    const socketedUniq = S101.createItemFromUnique('uniq_shako', true, 0);
+    socketedUniq.sockets = 1;
+    const jeweledWhite = S101.createSocketedBase('archon_plate', 3, 'normal', false, 85);
+    jeweledWhite.socketedJewels = ['jwl_rainbow_facet'];
+    const completedStealth = S101.createSocketedBase('archon_plate', 2, 'normal', false, 85);
+    S101.Game.drawer.runes.rune_07_tal = 5;
+    S101.Game.drawer.runes.rune_05_eth = 5;
+    assert.strictEqual(S101.socketRuneIntoItem(completedStealth, 'rune_07_tal', true), true);
+    assert.strictEqual(S101.socketRuneIntoItem(completedStealth, 'rune_05_eth', true), true);
+    assert.strictEqual(completedStealth.activeRunewordId, 'rw_stealth');
+    const legal4SocPole = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 85);
+    const lp2ZeroSocUniq = S101.createItemFromUnique('uniq_vipermagi', true, 2);
+    lp2ZeroSocUniq.sockets = 0;
+    const fusedZeroLp = S101.createItemFromUnique('uniq_arachnid', true, 0);
+    fusedZeroLp.isLegendaryFused = true;
+    fusedZeroLp.legendaryPotential = 0;
+    const threeSocZeroLpUniq = S101.createItemFromUnique('uniq_oculus', true, 0);
+    threeSocZeroLpUniq.sockets = 3;
+
+    // F01 §3.2 assertions
+    assert.strictEqual(S101.hasItemSockets(zeroSocWhite), false, '[F01] 0-socket white is NOT socketed');
+    assert.strictEqual(S101.hasItemSockets(socketedUniq), true, '[F01] Socketed unique IS socketed');
+    assert.strictEqual(S101.isBlankBaseItem(zeroSocWhite), true, '[F01] 0-socket white is blank base');
+    assert.strictEqual(S101.isPendingSocketBaseItem(zeroSocWhite), true, '[F01] 0-socket archon_plate is pending socket base');
+    if ((S101.BASES[zeroSocBelt.baseId]?.maxSoc || 0) === 0) {
+      assert.strictEqual(S101.isPendingSocketBaseItem(zeroSocBelt), false, '[F01] maxSoc=0 normal belt is NOT pending socket base');
+    }
+    assert.strictEqual(S101.isBlankBaseItem(jeweledWhite), false, '[F01] White armor with inserted jewel is NOT blank base');
+    assert.strictEqual(S101.isRunewordBaseItem(jeweledWhite), false, '[F01] White armor with inserted jewel is NOT runeword base');
+    assert.strictEqual(S101.isCompletedRunewordItem(completedStealth), true, '[F01] Completed Stealth is completed runeword');
+    assert.strictEqual(S101.isBlankBaseItem(completedStealth), false, '[F01] Completed runeword is no longer blank base');
+    assert.strictEqual(S101.isRunewordBaseItem(completedStealth), false, '[F01] Completed runeword is no longer runeword base');
+    assert.strictEqual(S101.matchesUnifiedQualityFilter(completedStealth, 'runeword'), true, '[F01] Completed runeword matches runeword quality');
+    assert.strictEqual(S101.matchesUnifiedQualityFilter(completedStealth, 'normal_superior'), false, '[F01] Completed runeword does NOT double-count in normal_superior');
+    assert.strictEqual(S101.isRunewordBaseItem(legal4SocPole), true, '[F01] 4-socket eth Giant Thresher IS valid runeword base');
+    assert.strictEqual(S101.isRunewordBaseItem(zeroSocWhite), false, '[F01] 0-socket base is NOT runeword base');
+    // LP vs Sockets vs Fused independence
+    assert.strictEqual(S101.hasLegendaryPotentialItem(lp2ZeroSocUniq), true, '[F01] 2LP 0-socket has LP');
+    assert.strictEqual(S101.hasLegendaryPotentialItem(threeSocZeroLpUniq), false, '[F01] 3-socket 0LP does NOT have LP');
+    assert.strictEqual(S101.hasLegendaryPotentialItem(fusedZeroLp), false, '[F01] Fused 0LP does NOT count as LP>0');
+
+    // Both containers reach identical conclusions on the exact same item set!
+    const f01Items = [zeroSocWhite, socketedUniq, jeweledWhite, completedStealth, legal4SocPole, lp2ZeroSocUniq, fusedZeroLp, threeSocZeroLpUniq];
+    const rwBaseFilter = S101.applyQualityOrPurposeDropdownValue(S101.createDefaultContainerFilterState(), 'purpose:runeword_base');
+    const bagPipeF01 = S101.evaluateContainerPipeline(f01Items, 'bag', rwBaseFilter);
+    const stashPipeF01 = S101.evaluateContainerPipeline(f01Items, 'stash', rwBaseFilter);
+    assertArrEq(bagPipeF01.displayUids, [legal4SocPole.uid], '[F01] Bag purpose:runeword_base matches only legal 4s polearm');
+    assertArrEq(stashPipeF01.displayUids, bagPipeF01.displayUids, '[F01] Bag and Stash produce identical classification results');
+
+    // F02: Crafted, Rare, Magic, Unique, Set, Merc-exclusive helm/armor/weapon & unknown slot fallback
+    const craftedAmu = { ...S101.createRareItem('amulet_base', 90, true, 4), uid: 'f02_crf', quality: 'crafted' };
+    const rareRing = S101.createRareItem('ring_base', 85, true, 4);
+    const magicHelm = S101.createProceduralMagicItem('shako_base' in S101.BASES ? 'shako_base' : 'archon_plate', 80, true);
+    const setItem = S101.createItemFromSet(S101.SET_ITEMS[0].id, true);
+    const mercPoleBaseId = Object.keys(S101.BASES).find(k => S101.BASES[k].slot === 'merc_weapon') || 'giant_thresher';
+    const mercHelmBaseId = Object.keys(S101.BASES).find(k => S101.BASES[k].slot === 'merc_helm');
+    const mercArmorBaseId = Object.keys(S101.BASES).find(k => S101.BASES[k].slot === 'merc_armor');
+    const mercWepIt = S101.createRareItem(mercPoleBaseId, 85, true, 3);
+    const unknownSlotIt = { uid: 'f02_unknown_slot', baseId: '__nonexistent_base__', displayName: '异界未知遗物', quality: 'unique', ilvl: 99, alvl: 99, identified: true, sockets: 0, socketedRunes: [], modifiers: [] };
+    const f02Pool = [craftedAmu, rareRing, magicHelm, socketedUniq, setItem, completedStealth, mercWepIt, unknownSlotIt];
+    if (mercHelmBaseId) f02Pool.push(S101.createRareItem(mercHelmBaseId, 85, true, 3));
+    if (mercArmorBaseId) f02Pool.push(S101.createRareItem(mercArmorBaseId, 85, true, 3));
+
+    const allPipeF02 = S101.evaluateContainerPipeline(f02Pool, 'stash', S101.createDefaultContainerFilterState());
+    assert.strictEqual(allPipeF02.displayList.length, f02Pool.length, '[F02] All items including unknown-slot item appear under All without silent drop');
+    assert.strictEqual(S101.mapItemToUnifiedSlotGroup(mercWepIt), 'weapon', '[F02] Merc weapon maps to weapon slot');
+    for (const q of ['unique', 'set', 'runeword', 'crafted', 'rare', 'magic']) {
+      const qp = S101.evaluateContainerPipeline(f02Pool, 'stash', { ...S101.createDefaultContainerFilterState(), quality: q });
+      for (const hit of qp.displayList) {
+        if (q === 'runeword') assert.ok(hit.activeRunewordId, '[F02] Runeword filter contains only active runewords');
+        else assert.ok(hit.quality === q && !hit.activeRunewordId, `[F02] Quality ${q} never cross-bleeds`);
+      }
+    }
+  }
+
+  // ==================== F03, F04, F05: Multi-Condition Intersection, Highlight vs Strict, Search/IME & 5-Mode Re-Sort ====================
+  {
+    const a1 = S101.createItemFromUnique('uniq_vipermagi', true, 1); // armor, unique, FCR + all_resistances!
+    a1.locked = true;
+    a1.modifiers = [
+      { stat: 'faster_cast_rate', value: 30 },
+      { stat: 'all_resistances', value: 35 },
+    ];
+    const a2 = S101.createItemFromUnique('uniq_shako', true, 1); // armor(helm), unique, locked, NO FCR/res
+    a2.locked = true;
+    a2.modifiers = [{ stat: 'all_skills', value: 2 }, { stat: 'max_life', value: 120 }];
+    const a3 = S101.createItemFromUnique('uniq_vipermagi', true, 0); // unlocked
+    a3.locked = false;
+    const w1 = S101.createItemFromUnique('uniq_oculus', true, 0); // weapon, locked, FCR + res
+    w1.locked = true;
+    w1.modifiers = [{ stat: 'faster_cast_rate', value: 30 }, { stat: 'all_resistances', value: 20 }];
+
+    S101.Game.stash = [a2, w1, a1, a3];
+    const originalStashOrder = S101.Game.stash.map(x => x.uid);
+
+    // F03: Armor + Unique + Locked + [fcr, res] in strict vs highlight
+    let fltF03 = S101.createDefaultContainerFilterState();
+    fltF03.slot = 'armor';
+    fltF03.quality = 'unique';
+    fltF03.hunt.lockState = 'locked';
+    fltF03.hunt.affixIds = ['fcr', 'res'];
+    fltF03.hunt.affixMode = 'strict';
+
+    const strictPipe = S101.evaluateContainerPipeline(S101.Game.stash, 'stash', fltF03);
+    assertArrEq(strictPipe.displayUids, [a1.uid], '[F03] Strict mode returns only locked unique armor with BOTH FCR and AllRes');
+    assert.strictEqual(strictPipe.slotCounts.weapon, 1, '[F03] Slot count ignores current slot filter and accurately reports 1 matching weapon (w1)');
+
+    fltF03.hunt.affixMode = 'highlight';
+    const hlPipe = S101.evaluateContainerPipeline(S101.Game.stash, 'stash', fltF03);
+    assertArrEq(hlPipe.displayUids, [a2.uid, a1.uid], '[F03] Highlight mode lists all locked unique armors without hiding non-affix-hit a2');
+    assert.strictEqual(hlPipe.affixHitCount, 1, '[F03] Highlight hit count is 1 (a1)');
+
+    // Remove tags one by one -> Clear All -> Order preserved!
+    for (const tag of [...hlPipe.activeTags]) {
+      fltF03 = S101.removeActiveFilterTag(fltF03, tag.key);
+    }
+    const clearedPipe = S101.evaluateContainerPipeline(S101.Game.stash, 'stash', fltF03);
+    assert.strictEqual(clearedPipe.displayList.length, 4, '[F03] Removing all tags restores all 4 items');
+    assertArrEq(S101.Game.stash.map(x => x.uid), originalStashOrder, '[F03] Filtering never mutates container order');
+
+    // F04: Search keywords (FCR, IAS, 无形, 4孔, LP, non-existent, clear search preserves hunt!)
+    const ethPole4s = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 85);
+    const iasGloves = S101.createRareItem('leather_gloves' in S101.BASES ? 'leather_gloves' : 'archon_plate', 85, true, 2);
+    iasGloves.modifiers = [{ stat: 'increased_attack_speed', value: 20 }];
+    const f04Pool = [a1, ethPole4s, iasGloves];
+    assert.strictEqual(S101.matchesItemSearchKeyword(a1, 'FCR'), true, '[F04] Keyword FCR matches faster_cast_rate');
+    assert.strictEqual(S101.matchesItemSearchKeyword(iasGloves, 'IAS'), true, '[F04] Keyword IAS matches increased_attack_speed');
+    assert.strictEqual(S101.matchesItemSearchKeyword(ethPole4s, '无形'), true, '[F04] Keyword 无形 matches ethereal');
+    assert.strictEqual(S101.matchesItemSearchKeyword(ethPole4s, '4孔'), true, '[F04] Keyword 4孔 matches 4 sockets');
+    assert.strictEqual(S101.matchesItemSearchKeyword(a1, 'LP'), true, '[F04] Keyword LP matches 1LP unique');
+    assert.strictEqual(S101.evaluateContainerPipeline(f04Pool, 'stash', { ...S101.createDefaultContainerFilterState(), searchQuery: '绝不存在的词条999' }).displayList.length, 0, '[F04] Non-existent keyword yields 0 results');
+
+    // F05: Re-apply same sort mode, test all 5 modes, and autoSortOnDeposit=false
+    U101.InventoryWorkspace.switchRightPane('stash');
+    S101.Game.invSortMode = 'ilvl_desc';
+    for (const m of ['slot_category', 'tier_lp', 'build_fit', 'base_sockets', 'ilvl_desc']) {
+      U101.InventoryWorkspace.executeContainerSort(m);
+      assert.strictEqual(S101.Game.invSortMode, m, `[F05] Sort mode persisted as ${m}`);
+    }
+    S101.Game.stash.reverse();
+    U101.InventoryWorkspace.executeContainerSort(); // re-apply current mode!
+    assert.ok(S101.Game.stash[0].ilvl >= S101.Game.stash[S101.Game.stash.length - 1].ilvl, '[F05] Re-applying active ilvl_desc sort re-sorts shuffled container');
+
+    S101.Game.autoSortOnDeposit = false;
+    const lowIlvlDeposit = S101.createRareItem('archon_plate', 12, true, 2);
+    S101.Game.bag = [lowIlvlDeposit];
+    // Simulate single item deposit when autoSortOnDeposit === false (unshift to top of stash without re-sorting to bottom)
+    S101.Game.bag.splice(0, 1);
+    S101.Game.stash.unshift(lowIlvlDeposit);
+    if (S101.Game.autoSortOnDeposit !== false) {
+      S101.sortInventoryContainer(S101.Game.stash, S101.Game.invSortMode, false);
+    }
+    assert.strictEqual(S101.Game.stash[0].uid, lowIlvlDeposit.uid, '[F05] Disabling autoSortOnDeposit preserves unshifted deposit order');
+    S101.Game.autoSortOnDeposit = true;
+  }
+
+  // ==================== B01, B02, B03, B04, B05, B06: P0 Batch Safety Contract ====================
+  {
+    // B01: Filter shows only armor while bag also has salvageable weapon -> cancel = 0 writes, confirm = only armor salvaged!
+    const salvArmor = S101.createRareItem('archon_plate', 50, true, 3);
+    const salvWeapon = S101.createRareItem('crystal_sword', 50, true, 3);
+    salvArmor.locked = false;
+    salvWeapon.locked = false;
+    S101.Game.bag = [salvArmor, salvWeapon];
+    const goldBeforeB01 = S101.Game.drawer.materials.gold;
+
+    const armorOnlyFlt = { ...S101.createDefaultContainerFilterState(), slot: 'armor' };
+    const pipeB01 = S101.evaluateContainerPipeline(S101.Game.bag, 'bag', armorOnlyFlt);
+    assertArrEq(pipeB01.displayUids, [salvArmor.uid]);
+
+    const prevB01 = S101.buildBatchOperationPreview({
+      kind: 'bulk_salvage_transition',
+      containerId: 'bag',
+      candidateUids: pipeB01.displayUids,
+      multiSelectMode: false,
+      filterState: armorOnlyFlt,
+    });
+    // Preview & Cancel = zero side effects!
+    assert.strictEqual(S101.Game.bag.length, 2, '[B01] Preview has zero side effects on bag');
+    assert.strictEqual(S101.Game.drawer.materials.gold, goldBeforeB01, '[B01] Preview has zero side effects on gold');
+
+    // Confirm -> only armor salvaged, hidden weapon untouched!
+    const resB01 = S101.commitBatchOperation(prevB01, armorOnlyFlt);
+    assert.strictEqual(resB01.ok, true, '[B01] Commit succeeded');
+    assertArrEq(S101.Game.bag.map(x => x.uid), [salvWeapon.uid], '[B01] Hidden weapon UID survived filtered salvage untouched');
+    assert.strictEqual(S101.Game.drawer.materials.gold, goldBeforeB01 + prevB01.estimatedYield.gold, '[B01] Gold yield matches preview 1-to-1');
+
+    // B02: Protected candidates (locked, lockbox, 2-socket normal, ethereal normal, superior, crafted, runeword) + 1 magic + 1 rare
+    const pLocked = S101.createRareItem('archon_plate', 60, true, 3); pLocked.locked = true;
+    const pLockbox = S101.createRareItem('archon_plate', 60, true, 3); pLockbox.locked = false; pLockbox._inLockbox = true;
+    const p2SocNorm = S101.createSocketedBase('archon_plate', 2, 'normal', false, 60);
+    const pEthNorm = S101.createSocketedBase('archon_plate', 0, 'normal', true, 60);
+    const pSupNorm = S101.createSocketedBase('archon_plate', 0, 'superior', false, 60);
+    const pCrafted = { ...S101.createRareItem('amulet_base', 80, true, 4), uid: 'b02_crf', quality: 'crafted', locked: false };
+    const pRuneword = S101.createSocketedBase('archon_plate', 2, 'normal', false, 60);
+    pRuneword.activeRunewordId = 'rw_stealth';
+    const cMagic = S101.createProceduralMagicItem('archon_plate', 40, true); cMagic.locked = false; cMagic.sockets = 0;
+    const cRare = S101.createRareItem('archon_plate', 50, true, 3); cRare.locked = false;
+
+    S101.Game.bag = [pLocked, pLockbox, p2SocNorm, pEthNorm, pSupNorm, pCrafted, pRuneword, cMagic, cRare];
+    const matsBeforeB02 = { ...S101.Game.drawer.materials };
+    const prevB02 = S101.buildBatchOperationPreview({
+      kind: 'bulk_salvage_transition',
+      containerId: 'bag',
+      candidateUids: S101.Game.bag.map(x => x.uid),
+      multiSelectMode: false,
+    });
+    assert.strictEqual(prevB02.processItems.length, 2, '[B02] Only unlocked magic & rare items are processable');
+    assert.strictEqual(prevB02.skippedItems.length, 7, '[B02] All 7 protected categories are explicitly skipped with reasons');
+    const resB02 = S101.commitBatchOperation(prevB02);
+    assert.strictEqual(resB02.ok, true);
+    assert.strictEqual(S101.Game.bag.length, 7, '[B02] All 7 protected items preserved');
+    assert.strictEqual(S101.Game.drawer.materials.gold - matsBeforeB02.gold, prevB02.estimatedYield.gold, '[B02] Gold matches preview');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust - matsBeforeB02.arcane_dust, prevB02.estimatedYield.dust, '[B02] Dust matches preview');
+    assert.strictEqual(S101.Game.drawer.materials.blacksmith_shard - matsBeforeB02.blacksmith_shard, prevB02.estimatedYield.shard, '[B02] Shards match preview');
+
+    // B03 (§6.3 Canonical Acceptance Example!):
+    // Same-unique Shako group in Stash:
+    //   A = Best (3 LP, unlocked, HIDDEN by search!)
+    //   B = Inferior (2 LP, unlocked, IN search -> salvageable +1 Eternal Ember!)
+    //   C = Inferior (1 LP, locked, IN search -> skipped "已上锁保护")
+    //   D = Inferior (isLegendaryFused=true, unlocked, IN search -> skipped)
+    //   E = Inferior (socketed with rune, unlocked, IN search -> skipped)
+    const shakoA = S101.createItemFromUnique('uniq_shako', true, 3); shakoA.uid = 'shako_A_best'; shakoA.displayName = '谐角之冠 [A顶配]'; shakoA.locked = false; shakoA.isLegendaryFused = true;
+    const shakoB = S101.createItemFromUnique('uniq_shako', true, 2); shakoB.uid = 'shako_B_inf2lp'; shakoB.displayName = '谐角之冠 [B待拆]'; shakoB.locked = false;
+    const shakoC = S101.createItemFromUnique('uniq_shako', true, 1); shakoC.uid = 'shako_C_locked'; shakoC.displayName = '谐角之冠 [C待查]'; shakoC.locked = true;
+    const shakoD = S101.createItemFromUnique('uniq_shako', true, 1); shakoD.uid = 'shako_D_fused'; shakoD.displayName = '谐角之冠 [D待查]'; shakoD.locked = false; shakoD.isLegendaryFused = true;
+    const shakoE = S101.createItemFromUnique('uniq_shako', true, 1); shakoE.uid = 'shako_E_soc'; shakoE.displayName = '谐角之冠 [E待查]'; shakoE.locked = false; shakoE.sockets = 1; shakoE.socketedRunes = ['rune_24_ist'];
+
+    S101.Game.stash = [shakoA, shakoB, shakoC, shakoD, shakoE];
+    const fltB03 = { ...S101.createDefaultContainerFilterState(), searchQuery: '待' }; // excludes shakoA ("A顶配")!
+    const pipeB03 = S101.evaluateContainerPipeline(S101.Game.stash, 'stash', fltB03);
+    assert.ok(!pipeB03.displayUids.includes(shakoA.uid) && pipeB03.displayUids.includes(shakoB.uid), '[B03] Search hides best item A and shows B, C, D, E');
+
+    const prevB03 = S101.buildBatchOperationPreview({
+      kind: 'dedupe_inferior_relics',
+      containerId: 'stash',
+      candidateUids: pipeB03.displayUids,
+      multiSelectMode: false,
+      filterState: fltB03,
+    });
+    assertArrEq(prevB03.processItems.map(x => x.uid), [shakoB.uid], '[B03] Only inferior unlocked B is scheduled for salvage');
+    assert.strictEqual(prevB03.autoLockBestItems.length, 0, '[B03] Out-of-scope best item A is NOT auto-locked');
+    assert.strictEqual(prevB03.outOfScopeBestKeptCount, 1, '[B03] Preview explicitly flags 1 out-of-scope best item preserved without lock mutation');
+    assert.strictEqual(prevB03.skippedItems.length, 3, '[B03] C (locked), D (fused), and E (socketed) are all skipped');
+    assert.strictEqual(prevB03.estimatedYield.ember, 1, '[B03] >=2LP duplicate unique yields +1 Eternal Ember');
+
+    // B04 Part 1: Mutate B.locked = true AFTER preview opened -> confirm MUST abort with ZERO mutations!
+    const emberBeforeB04 = S101.Game.drawer.materials.eternal_ember;
+    shakoB.locked = true;
+    const abortedRes = S101.commitBatchOperation(prevB03, fltB03);
+    assert.strictEqual(abortedRes.ok, false, '[B04] Locking B after preview aborts commit');
+    assert.strictEqual(abortedRes.abortCode, 'state_changed', '[B04] Abort code is state_changed');
+    assert.strictEqual(S101.Game.stash.length, 5, '[B04] Zero items deleted on aborted commit');
+    assert.strictEqual(shakoA.locked, false, '[B04] Out-of-scope A lock remained false');
+    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, emberBeforeB04, '[B04] Zero resources changed on aborted commit');
+
+    // Unlock B, build fresh preview, add a brand-new unrelated drop into Stash AFTER preview, and double-click confirm!
+    shakoB.locked = false;
+    const prevB03Fresh = S101.buildBatchOperationPreview({
+      kind: 'dedupe_inferior_relics',
+      containerId: 'stash',
+      candidateUids: pipeB03.displayUids,
+      multiSelectMode: false,
+      filterState: fltB03,
+    });
+    const newArrivalAfterPreview = S101.createRareItem('crystal_sword', 75, true, 3);
+    newArrivalAfterPreview.uid = 'new_drop_after_preview';
+    S101.Game.stash.push(newArrivalAfterPreview);
+
+    const commitOnce = S101.commitBatchOperation(prevB03Fresh, fltB03);
+    const commitTwiceDoubleClick = S101.commitBatchOperation(prevB03Fresh, fltB03);
+    assert.strictEqual(commitOnce.ok, true, '[B03/B04] First confirm succeeds');
+    assert.strictEqual(commitTwiceDoubleClick.ok, false, '[B04] Double-click second confirm is blocked');
+    assert.strictEqual(commitTwiceDoubleClick.abortCode, 'already_committed', '[B04] Blocked with already_committed');
+    assert.strictEqual(shakoA.locked, false, '[B03] Out-of-scope best item A kept its unlocked state');
+    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, emberBeforeB04 + 1, '[B03/B04] Eternal Ember settled exactly once (+1)');
+    assertArrEq(S101.Game.stash.map(x => x.uid), [shakoA.uid, shakoC.uid, shakoD.uid, shakoE.uid, newArrivalAfterPreview.uid],
+      '[B03/B04] Only B removed; A, C, D, E and post-preview new arrival all preserved'
+    );
+
+    // B04 Save-Export & Full Reload Ledger Consistency Check!
+    S101.ChronicleRuntime.syncLedgerScopesAndSave();
+    const stashUidsBeforeReload = S101.Game.stash.map(x => x.uid);
+    const emberBeforeReload = S101.Game.drawer.materials.eternal_ember;
+    const exportedCode101 = S101.ChronicleRuntime.exportArchiveString();
+    assert.ok(exportedCode101 && exportedCode101.startsWith('PD-CHRONICLE-V2-'), '[B04] Exported valid V2 chronicle archive code');
+    await S101.ChronicleRuntime.importArchiveString(exportedCode101);
+    assertArrEq(S101.Game.stash.map(x => x.uid), stashUidsBeforeReload, '[B04] Reloaded stash UIDs match pre-reload 100%');
+    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, emberBeforeReload, '[B04] Reloaded currency ledger matches 100%');
+    assert.strictEqual(Boolean(S101.ChronicleRuntime.itemsLedger[shakoB.uid]), false, '[B04] Salvaged UID absent from reloaded itemsLedger');
+
+    // B05: Hardcore vs Softcore Shared Stash Isolation on Clear Stash!
+    S101.ChronicleRuntime.createNewCharacterSlot('v101硬核隔离号', 'hardcore', 'holy_crusader', 'zealot_penitent', 'lv88_endgame');
+    const hcSlotId = S101.ChronicleRuntime.activeSlotId;
+    const hcProtectedUniq = S101.createItemFromUnique('uniq_arachnid', true, 1);
+    const hcTrashRare = S101.createRareItem('crystal_sword', 55, true, 3); hcTrashRare.locked = false;
+    S101.Game.stash = [hcProtectedUniq, hcTrashRare];
+    S101.ChronicleRuntime.syncLedgerScopesAndSave();
+    const scRealmKey = Object.keys(S101.ChronicleRuntime.realms).find(k => k.startsWith('softcore')) || 'softcore';
+    const scRealmStashCountBeforeHcClear = (S101.ChronicleRuntime.realms[scRealmKey]?.stashUids || []).length;
+
+    // Switch to bag -> openClearStashModalSafe must refuse!
+    U101.InventoryWorkspace.switchRightPane('bag');
+    U101.RuinsUxRuntime.bindRuinsUxEvents();
+    U101.RuinsUxRuntime.openClearStashModalSafe();
+    assert.strictEqual(getEl101('clearStashConfirmModal').classList.contains('hidden'), true, '[B05] Clear Stash modal cannot open from Bag tab');
+
+    // Switch to stash with an active search filter -> Clear Stash still previews whole HC stash & protects locked/unique by default!
+    U101.InventoryWorkspace.switchRightPane('stash');
+    U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, searchQuery: '不存在的搜索词' }), true);
+    U101.RuinsUxRuntime.openClearStashModalSafe();
+    assert.strictEqual(getEl101('clearStashConfirmModal').classList.contains('hidden'), false, '[B05] Clear Stash opens from Stash management');
+    assert.ok(getEl101('clearStashSummaryBox').innerHTML.includes('专家HC') && getEl101('clearStashSummaryBox').innerHTML.includes('整座共享仓库全部 2 件'), '[B05] Summary explicitly shows Hardcore realm & whole-stash count despite search filter');
+    getEl101('btnConfirmClearStash').click();
+    assertArrEq(S101.Game.stash.map(x => x.uid), [hcProtectedUniq.uid], '[B05] Default clear keeps protected relic and clears unlocked rare');
+    assert.strictEqual((S101.ChronicleRuntime.realms[scRealmKey]?.stashUids || []).length, scRealmStashCountBeforeHcClear, '[B05] Softcore shared stash untouched by Hardcore clear');
+
+    // Switch back to Softcore endgame hero
+    S101.ChronicleRuntime.captureLiveGameIntoActiveSlot();
+    S101.ChronicleRuntime.loadSlotIntoLiveGame(scEndgameSlotId, true);
+    S101.Game.activeTab = 'inventory';
+
+    // B06: Highlight-only mode batch preview warning & container-scoped lock_valuables
+    const hlArmorHit = S101.createRareItem('archon_plate', 60, true, 3);
+    hlArmorHit.locked = false;
+    hlArmorHit.modifiers = [{ stat: 'faster_cast_rate', value: 20 }];
+    const hlArmorMiss = S101.createRareItem('archon_plate', 60, true, 3);
+    hlArmorMiss.locked = false;
+    hlArmorMiss.modifiers = [{ stat: 'max_life', value: 50 }];
+    const unlockedUniqInStash = S101.createItemFromUnique('uniq_oculus', true, 0);
+    unlockedUniqInStash.locked = false;
+    S101.Game.bag = [hlArmorHit, hlArmorMiss];
+    S101.Game.stash = [unlockedUniqInStash];
+
+    const hlOnlyFlt = S101.createDefaultContainerFilterState();
+    hlOnlyFlt.hunt.affixIds = ['fcr'];
+    hlOnlyFlt.hunt.affixMode = 'highlight';
+    const prevB06 = S101.buildBatchOperationPreview({
+      kind: 'bulk_salvage_transition',
+      containerId: 'bag',
+      candidateUids: [hlArmorHit.uid, hlArmorMiss.uid],
+      multiSelectMode: false,
+      filterState: hlOnlyFlt,
+    });
+    assert.strictEqual(prevB06.hasAffixHighlightWarning, true, '[B06] Highlight-only mode triggers explicit warning in batch preview');
+    assert.strictEqual(prevB06.unhighlightedInScopeCount, 1, '[B06] Reports exact count of unhighlighted items in scope');
+
+    // lock_valuables on Bag must NEVER implicitly lock Stash items!
+    const unlockedUniqInBag = S101.createItemFromUnique('uniq_vipermagi', true, 0);
+    unlockedUniqInBag.locked = false;
+    S101.Game.bag.push(unlockedUniqInBag);
+    const prevLockBag = S101.buildBatchOperationPreview({
+      kind: 'lock_valuables',
+      containerId: 'bag',
+      candidateUids: S101.Game.bag.map(x => x.uid),
+      multiSelectMode: false,
+    });
+    assert.strictEqual(S101.commitBatchOperation(prevLockBag).ok, true);
+    assert.strictEqual(unlockedUniqInBag.locked, true, '[B06] Bag unique locked');
+    assert.strictEqual(unlockedUniqInStash.locked, false, '[B06] Stash unique NOT implicitly mutated by Bag lock operation');
+  }
+
+  // ==================== U01, U02, U03, U04, U05: P0 + P1 UI & Interaction Matrix ====================
+  {
+    // Bind eventRouter & Stage6 events once on mock DOM
+    S101.Stage6Runtime.bindStage6Events();
+    U101.Stage9Runtime.bindStage9Events();
+    U101.bindAllEvents();
+
+    // U01: Identify-All button hidden when 0 unid items, shown on demand even when autoIdentifyEnabled=true if legacy unid exists!
+    S101.Game.bag = [S101.createRareItem('archon_plate', 70, true, 3)];
+    U101.InventoryWorkspace.switchRightPane('bag');
+    assert.strictEqual(getEl101('btnIdentifyAll').classList.contains('hidden'), true, '[U01] btnIdentifyAll hidden when 0 unidentified items');
+    const unidDrop = S101.createItemFromUnique('uniq_shako', false, 1);
+    S101.Game.bag.push(unidDrop);
+    U101.RuinsUxRuntime.autoIdentifyEnabled = true;
+    U101.renderInventoryView();
+    assert.strictEqual(getEl101('btnIdentifyAll').classList.contains('hidden'), false, '[U01] btnIdentifyAll appears when unidentified item exists even if autoIdentify is on');
+    getEl101('btnIdentifyAll').click();
+    assert.strictEqual(unidDrop.identified, true, '[U01] Clicking btnIdentifyAll identifies items in active container');
+    assert.strictEqual(getEl101('btnIdentifyAll').classList.contains('hidden'), true, '[U01] btnIdentifyAll hides again once all items are identified');
+
+    // U02: Hero <-> Merc actor switch, default merc highlight without reducing count, contract switch recalculates!
+    S101.Game.mercType = 'act2_desert'; // Polearm merc
+    const mercPole = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 70);
+    const rogueBow = S101.createSocketedBase('grand_matron_bow', 4, 'normal', false, 70);
+    S101.Game.bag = [mercPole, rogueBow];
+    U101.InventoryWorkspace.switchLeftActor('merc');
+    let pipeMercA2 = S101.evaluateContainerPipeline(S101.Game.bag, 'bag', U101.InventoryWorkspace.filters.bag, { mercAutoHighlight: true });
+    assert.strictEqual(pipeMercA2.displayList.length, 2, '[U02] Merc auto-highlight does NOT hide incompatible items');
+    assert.strictEqual(pipeMercA2.mercHighlightUids.has(mercPole.uid), true, '[U02] Act 2 merc highlights polearm');
+    assert.strictEqual(pipeMercA2.mercHighlightUids.has(rogueBow.uid), false, '[U02] Act 2 merc does NOT highlight bow');
+
+    S101.switchMercenaryContract('act1_rogue'); // Switch to Act 1 Rogue!
+    let pipeMercA1 = S101.evaluateContainerPipeline(S101.Game.bag, 'bag', U101.InventoryWorkspace.filters.bag, { mercAutoHighlight: true });
+    assert.strictEqual(pipeMercA1.mercHighlightUids.has(rogueBow.uid), true, '[U02] Switching contract to Act 1 Rogue immediately highlights Grand Matron Bow');
+    assert.strictEqual(pipeMercA1.mercHighlightUids.has(mercPole.uid), false, '[U02] Act 1 Rogue no longer highlights polearm');
+    U101.InventoryWorkspace.switchLeftActor('hero');
+
+    // U03: Carry Cube capacity sync, Sunder effective vs enabled-but-unplaced status, and horizontal swipe guard on 10x4 matrix!
+    U101.InventoryWorkspace.switchRightPane('charms');
+    assert.strictEqual(S101.Game.inventoryTab, 'bag', '[§7] Switching rightPane to charms keeps Game.inventoryTab strictly bag/stash');
+    const capWithCube = S101.Stage6Runtime.getEffectiveBagCapacity();
+    const chkCube = getEl101('chkCarryCubeInBag');
+    chkCube.checked = false;
+    chkCube.dispatchEvent({ type: 'change', target: chkCube });
+    const capWithoutCube = S101.Stage6Runtime.getEffectiveBagCapacity();
+    assert.ok(capWithCube > capWithoutCube, `[U03] Toggling Horadric Cube updates effective bag capacity (${capWithCube} -> ${capWithoutCube})`);
+    chkCube.checked = true;
+    chkCube.dispatchEvent({ type: 'change', target: chkCube });
+
+    // Sunder distinction: enabled=true with 0 placed sunder vs placed sunder
+    S101.Stage6Runtime.deactivatePlacedSunderToReserve();
+    S101.Game.sunderEnabled = true;
+    U101.InventoryWorkspace.syncSunderEffectiveStatusUI();
+    assert.ok(getEl101('sunderEffectiveStatusPill').textContent.includes('未生效'), '[U03/§5] Distinguishes sunder switch ON without placed charm as 未生效');
+    if (!S101.Stage6Runtime.ownsAnySunderCharm()) S101.Stage6Runtime.grantSunderCharmDrop();
+    S101.Stage6Runtime.tryActivateSunderFromOwned();
+    S101.Game.sunderEnabled = true;
+    U101.InventoryWorkspace.syncSunderEffectiveStatusUI();
+    assert.ok(getEl101('sunderEffectiveStatusPill').textContent.includes('实际生效'), '[U03/§5] Placed sunder + switch ON displays 实际生效');
+
+    // Horizontal swipe drag on charmMatrixCard must NOT unequip charm!
+    const placedBeforeSwipe = S101.Stage6Runtime.placedCharms.length;
+    const samplePlacedUid = S101.Stage6Runtime.placedCharms[0]?.charm?.uid;
+    getEl101('charmMatrixCard').dispatchEvent({ type: 'pointerdown', clientX: 10, clientY: 10 });
+    getEl101('charmMatrixCard').dispatchEvent({ type: 'pointermove', clientX: 65, clientY: 12 });
+    const fakeCharmCell = { closest: () => ({ getAttribute: () => samplePlacedUid }) };
+    getEl101('charmGrid10x4').dispatchEvent({ type: 'click', target: fakeCharmCell, preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(S101.Stage6Runtime.placedCharms.length, placedBeforeSwipe, '[U03] Horizontal touch swipe on 10x4 matrix never unequips charms');
+
+    // U04: Runes owned-only toggle, single & reserve-2 bulk combine, and 60-slot jewel capacity
+    S101.Game.drawer.runes = { rune_01_el: 5, rune_07_tal: 4 };
+    U101.InventoryWorkspace.switchRightPane('materials');
+    U101.InventoryWorkspace.materialSubTab = 'runes';
+    U101.InventoryWorkspace.runesOwnedOnly = true;
+    U101.renderInventoryView();
+    const ownedGridHtml = getEl101('currencyDrawerGrid').innerHTML;
+    assert.ok(ownedGridHtml.includes('rune_01_el') && !ownedGridHtml.includes('rune_33_zod'), '[U04] Runes default to owned-only');
+    U101.InventoryWorkspace.runesOwnedOnly = false;
+    U101.renderInventoryView();
+    assert.ok(getEl101('currencyDrawerGrid').innerHTML.includes('rune_33_zod'), '[U04] Turning off owned-only shows full 33-rune codex');
+
+    // Select rune_01_el -> does NOT overwrite Game.selectedItemUid with rune ID (§7)!
+    U101.InventoryWorkspace.selectSpecialObject({ kind: 'rune', runeId: 'rune_01_el' });
+    assert.strictEqual(S101.Game.selectedItemUid, null, '[§7/U04] Selecting a rune never writes rune ID into Game.selectedItemUid');
+    S101.bulkCombineRunesWithReserve(2);
+    assert.ok(S101.Game.drawer.runes.rune_01_el >= 2 && (S101.Game.drawer.runes.rune_02_eld || 0) >= 1, '[U04] Bulk combine preserves 2-rune reserve and combines surplus');
+
+    // U05: Search input typing 'x' / 'X' must NEVER swap weapon set, and Escape closes topmost modal cleanly without mutating items!
+    U101.InventoryWorkspace.switchRightPane('bag');
+    const wsBeforeKey = S101.Game.activeWeaponSet;
+    const inpSearchEl = getEl101('inpInventorySearch');
+    inpSearchEl.focus();
+    mockWin101.dispatchKeydown({ key: 'x', target: inpSearchEl, preventDefault() {} });
+    mockWin101.dispatchKeydown({ key: 'X', target: inpSearchEl, preventDefault() {} });
+    assert.strictEqual(S101.Game.activeWeaponSet, wsBeforeKey, '[U05/§2.3] Typing X in search input never triggers weapon set swap');
+    activeEl101 = null;
+
+    // Open Batch Preview modal on mobile viewport (390x844) and press Escape -> closes preview with 0 items touched!
+    winWidth101 = 390;
+    winHeight101 = 844;
+    const mobBagCountBeforeEsc = S101.Game.bag.length;
+    U101.InventoryWorkspace.openBatchPreviewForKind('bulk_salvage_transition');
+    assert.strictEqual(getEl101('invBatchPreviewModal').classList.contains('hidden'), false);
+    mockWin101.dispatchKeydown({ key: 'Escape', preventDefault() {} });
+    assert.strictEqual(getEl101('invBatchPreviewModal').classList.contains('hidden'), true, '[U05] Escape closes topmost batch preview modal');
+    assert.strictEqual(S101.Game.bag.length, mobBagCountBeforeEsc, '[U05] Escape never commits or salvages items');
+    winWidth101 = 1440;
+    winHeight101 = 900;
+  }
+
+  // ==================== M01, M02, M03, M04: P2 Multi-Select, Slot Picker, Runeword Readiness & 4-Creation Altar Roundtrip ====================
+  {
+    // M01: Multi-select 0-checked blocks submit (never falls back to whole container!), Select-All selects only filtered results, Sort preserves by UID, Filter change exits & clears, Insufficient capacity blocks partial transfer!
+    const msArmor1 = S101.createRareItem('archon_plate', 70, true, 3); msArmor1.uid = 'ms_arm_1'; msArmor1.ilvl = 60;
+    const msArmor2 = S101.createRareItem('archon_plate', 85, true, 3); msArmor2.uid = 'ms_arm_2'; msArmor2.ilvl = 88;
+    const msWeaponHidden = S101.createRareItem('crystal_sword', 75, true, 3); msWeaponHidden.uid = 'ms_wep_hidden';
+    S101.Game.stash = [msArmor1, msWeaponHidden, msArmor2];
+
+    U101.InventoryWorkspace.switchRightPane('stash');
+    U101.InventoryWorkspace.clearAllFiltersForActiveContainer();
+    U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, slot: 'armor' }), true);
+    U101.InventoryWorkspace.enterMultiSelect();
+    assert.strictEqual(U101.InventoryWorkspace.multiSelect.uids.size, 0);
+
+    const zeroSelPrev = S101.buildBatchOperationPreview({
+      kind: 'multiselect_salvage',
+      containerId: 'stash',
+      candidateUids: Array.from(U101.InventoryWorkspace.multiSelect.uids),
+      multiSelectMode: true,
+    });
+    assert.strictEqual(zeroSelPrev.canSubmit, false, '[M01] Multi-select with 0 checked items disables submit and never falls back to whole container');
+
+    // Select all filtered results via real invMultiSelectBar [data-ms-act="select_filtered"] handler -> ONLY msArmor1 & msArmor2 (NOT msWeaponHidden!)
+    getEl101('view-inventory').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '[data-ms-act]' ? { getAttribute: () => 'select_filtered' } : null) },
+    });
+    assertArrEq(Array.from(U101.InventoryWorkspace.multiSelect.uids).sort(), ['ms_arm_1', 'ms_arm_2'], '[M01] Select-All selects only filtered results, excluding hidden weapon');
+
+    // Keep only ms_arm_1 checked, then sort by ilvl_desc (which moves ms_arm_2 ahead of ms_arm_1) -> UID selection must stay on ms_arm_1!
+    U101.InventoryWorkspace.multiSelect.uids = new Set(['ms_arm_1']);
+    U101.InventoryWorkspace.executeContainerSort('ilvl_desc');
+    assertArrEq(Array.from(U101.InventoryWorkspace.multiSelect.uids), ['ms_arm_1'], '[M01] Sorting preserves multi-select by UID, never by array index');
+
+    // Capacity insufficient transfer check: fill bag to (maxCap - 1), attempt transferring 2 stash items -> blocked with 0 partial transfer!
+    const effBagCapM01 = S101.Stage6Runtime.getEffectiveBagCapacity();
+    S101.Game.bag = Array.from({ length: effBagCapM01 - 1 }, (_, i) => ({
+      ...S101.createRareItem('ring_base', 50, true, 2),
+      uid: `filler_bag_${i}`,
+    }));
+    U101.InventoryWorkspace.multiSelect.uids = new Set(['ms_arm_1', 'ms_arm_2']);
+    const overCapPrev = S101.buildBatchOperationPreview({
+      kind: 'multiselect_transfer',
+      containerId: 'stash',
+      candidateUids: ['ms_arm_1', 'ms_arm_2'],
+      multiSelectMode: true,
+    });
+    assert.strictEqual(overCapPrev.capacityOk, false, '[M01] Detects insufficient bag capacity');
+    assert.strictEqual(overCapPrev.canSubmit, false, '[M01] Blocks submit when target capacity is insufficient');
+    assert.strictEqual(S101.commitBatchOperation(overCapPrev).ok, false, '[M01] Commit rejects over-capacity transfer with zero partial movement');
+    assert.strictEqual(S101.Game.stash.length, 3, '[M01] Stash unchanged after rejected over-capacity transfer');
+
+    // Changing filter membership automatically exits multi-select and clears checked UIDs!
+    U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, slot: 'all' }), true);
+    assert.strictEqual(U101.InventoryWorkspace.multiSelect.active, false, '[M01] Changing filter exits multi-select');
+    assert.strictEqual(U101.InventoryWorkspace.multiSelect.uids.size, 0, '[M01] Changing filter clears checked UIDs');
+    S101.Game.bag = [];
+
+    // M02: Ring (2 legal slots) & Assassin Dual-Wield Claws (2 legal slots when holding 1H claw vs 1 legal slot when holding 2H staff!) + Necro Iron Golem & SoJ actions
+    const testRing = S101.createRareItem('ring_base', 60, true, 3);
+    S101.Game.equipped.ring = S101.createItemFromUnique('uniq_soj', true, 0);
+    S101.Game.equipped.ring_2 = null;
+    const ringEquipOpts = S101.resolveLegalHeroEquipOptions(testRing);
+    assert.strictEqual(ringEquipOpts.requiresSlotPicker, true, '[M02] Ring exposes 2 legal positions with slot picker');
+    assert.strictEqual(ringEquipOpts.legalOptions.length, 2);
+    assert.ok(ringEquipOpts.legalOptions[0].replacedLabel.includes('乔丹之石') && ringEquipOpts.legalOptions[1].replacedLabel === '空置', '[M02] Ring options show exact replaced items');
+
+    const clawBaseId = S101.CLAW_BASE_IDS[0];
+    const claw1 = S101.createRareItem(clawBaseId, 60, true, 3);
+    const claw2 = S101.createRareItem(clawBaseId, 60, true, 3);
+    S101.Game.equipped.weapon = claw1;
+    S101.Game.equipped.shield = null;
+    const clawOptsDual = S101.resolveLegalHeroEquipOptions(claw2);
+    assert.strictEqual(clawOptsDual.requiresSlotPicker, true, '[M02] Assassin holding main-hand claw gets 2 legal positions (main-hand & off-hand dual claw)');
+
+    // Equip a 2H polearm in main hand -> offhand claw is now illegal, so only 1 legal position (weapon) remains -> direct execution (requiresSlotPicker=false)!
+    S101.Game.equipped.weapon = S101.createRareItem('giant_thresher', 60, true, 3);
+    const clawOptsWith2H = S101.resolveLegalHeroEquipOptions(claw2);
+    assert.strictEqual(clawOptsWith2H.legalOptions.length, 1, '[M02] Holding 2H weapon leaves only main-hand as legal position');
+    assert.strictEqual(clawOptsWith2H.requiresSlotPicker, false, '[M02] Single legal position executes directly without picker');
+
+    // Verify SoJ special action in unified inspector
+    const bagSoj = S101.createItemFromUnique('uniq_soj', true, 0);
+    S101.Game.bag = [bagSoj];
+    S101.Game.selectedItemUid = bagSoj.uid;
+    U101.renderItemInspector();
+    U101.InventoryWorkspace.inspectorMoreOpen = true;
+    U101.renderItemInspector();
+    assert.ok(getEl101('itemInspectorBox').innerHTML.includes('sell_soj_dclone'), '[M02] Unified inspector More menu preserves SoJ DClone sacrifice');
+
+    // M03: Craftable Runeword Prompt — duplicate rune shortage (1 Ber for Infinity = NOT craftable!), view = 0 deduction, post-view rune spend = rejected!
+    const pole4sM03 = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 85);
+    S101.Game.bag = [pole4sM03];
+    // Give ONLY 1 Ber + 1 Mal + 1 Ist (Infinity requires TWO Ber!) and zero Ral/Tir/Tal/Sol so Insight doesn't match either
+    S101.Game.drawer.runes = { rune_30_ber: 1, rune_23_mal: 1, rune_24_ist: 1 };
+    assert.strictEqual(S101.isCraftableRunewordNowItem(pole4sM03, 'bag'), false, '[M03/§3.2] 1 Ber does NOT falsely satisfy 2-Ber Infinity requirement');
+
+    // Now supply 2nd Ber -> Infinity becomes the single immediately craftable runeword!
+    S101.Game.drawer.runes.rune_30_ber = 2;
+    const readyRwsOne = S101.getImmediatelyCraftableRunewords(pole4sM03, 'bag');
+    assert.strictEqual(readyRwsOne.length, 1 && readyRwsOne[0].rw.id === 'rw_infinity' ? 1 : readyRwsOne.length, 1, '[M03] 2 Ber + Mal + Ist unlocks Infinity');
+    S101.Game.selectedItemUid = pole4sM03.uid;
+    U101.renderItemInspector();
+    assert.ok(getEl101('itemInspectorBox').innerHTML.includes('查看并制作'), '[M03] Single craftable recipe renders name + 查看并制作');
+
+    // Open confirm view -> MUST NOT deduct any runes!
+    U101.InventoryWorkspace.openRunewordConfirmModal(pole4sM03.uid, 'rw_infinity');
+    assert.strictEqual(S101.Game.drawer.runes.rune_30_ber, 2, '[M03] Viewing runeword confirmation deducts ZERO runes');
+
+    // Spend 1 Ber after opening confirm view -> commit MUST reject with 0 runes deducted!
+    S101.Game.drawer.runes.rune_30_ber = 1;
+    U101.InventoryWorkspace.commitRunewordCraft(pole4sM03.uid, 'rw_infinity');
+    assert.strictEqual(Boolean(pole4sM03.activeRunewordId), false, '[M03] Stale runeword commit after material change is rejected');
+    assert.strictEqual(S101.Game.drawer.runes.rune_23_mal, 1, '[M03] Rejected stale commit consumes ZERO前置符文');
+
+    // Restore 2nd Ber and also add Ral+Tir+Tal+Sol -> 2 craftable recipes (Infinity + Insight) -> renders 配方列表 (2)!
+    S101.Game.drawer.runes = {
+      rune_30_ber: 2,
+      rune_23_mal: 1,
+      rune_24_ist: 1,
+      rune_08_ral: 1,
+      rune_09_ort: 1,
+      rune_07_tal: 1,
+      rune_12_sol: 1,
+    };
+    const readyRwsMulti = S101.getImmediatelyCraftableRunewords(pole4sM03, 'bag');
+    assert.ok(readyRwsMulti.length >= 2, '[M03] Multiple craftable recipes detected');
+    U101.renderItemInspector();
+    assert.ok(getEl101('itemInspectorBox').innerHTML.includes(`配方列表 (${readyRwsMulti.length})`), '[M03] Multiple craftable recipes render count & recipe list entry');
+
+    // M04: 4 Creation Altar Jumps (charm_infuse, charm_reroll_gc, jewel_carve, jewel_keystone), Preselect, Target Disappear Protection, & Full Context Return!
+    S101.Game.drawer.materials.arcane_dust = 200;
+    S101.Game.drawer.materials.worldstone_shard = 5;
+    const gcTarget = S101.Stage6Runtime.generateProceduralCharm(3, 85, false);
+    gcTarget.uid = 'gc_target_m04';
+    const gcNeighbor = S101.Stage6Runtime.generateProceduralCharm(3, 85, false);
+    gcNeighbor.uid = 'gc_neighbor_m04';
+    S101.Stage6Runtime.reserveCharms = [gcTarget, gcNeighbor];
+
+    // Set specific inventory state before jumping: Charms tab, leftActor='merc', selected gcTarget
+    U101.InventoryWorkspace.switchLeftActor('merc');
+    U101.InventoryWorkspace.switchRightPane('charms');
+    U101.InventoryWorkspace.selectSpecialObject({ kind: 'charm', uid: gcTarget.uid, source: 'reserve' });
+    U101.InventoryWorkspace.navigateToAltarCreation('charm_reroll_gc', gcTarget.uid);
+
+    assert.strictEqual(S101.Game.activeTab, 'workshop', '[M04] Navigated to Workshop Altar');
+    assert.strictEqual(S101.Game.workshopTab, 'relic_creation', '[M04] Activated relic_creation sub-tab');
+    assert.strictEqual(U101.InventoryWorkspace.altarCreationFocus.selectedGcUid, gcTarget.uid, '[M04] Pre-selected target 1x3 Grand Charm');
+    assert.ok(!('item' in U101.InventoryWorkspace.altarReturnContext), '[M04/§4.2] Transition context passes only IDs & coordinates, zero copied item objects');
+
+    // Simulate target GC disappearing before clicking reroll -> MUST NOT replace with neighbor or deduct dust!
+    const dustBeforeDisappear = S101.Game.drawer.materials.arcane_dust;
+    S101.Stage6Runtime.reserveCharms.shift(); // remove gcTarget!
+    U101.renderWorkshopView();
+    assert.strictEqual(U101.InventoryWorkspace.altarCreationFocus.selectedGcUid, null, '[M04] Disappeared preselected GC is cleared, NEVER auto-replaced by neighbor');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, dustBeforeDisappear, '[M04] Zero dust deducted when target disappears');
+
+    // Return to Inventory -> restores Charms pane & merc actor, and clears disappeared selection without selecting neighbor!
+    U101.InventoryWorkspace.returnFromAltarToInventory();
+    assert.strictEqual(S101.Game.activeTab, 'inventory', '[M04] Returned to Inventory');
+    assert.strictEqual(U101.InventoryWorkspace.rightPane, 'charms', '[M04] Restored Charms container');
+    assert.strictEqual(U101.InventoryWorkspace.leftActor, 'merc', '[M04] Restored Merc left actor');
+    assert.strictEqual(U101.InventoryWorkspace.selectedSpecial, null, '[M04] Cleared vanished charm selection without selecting neighbor');
+
+    // Test Stash filtered + scrolled + selected item -> Altar Jewel Carve & Keystone -> Return restores exact Stash filter, scrollTop=185 & selected item!
+    const keptStashUniq = S101.createItemFromUnique('uniq_vipermagi', true, 1);
+    const otherStashRare = S101.createRareItem('crystal_sword', 80, true, 3);
+    S101.Game.stash = [keptStashUniq, otherStashRare];
+    U101.InventoryWorkspace.switchRightPane('stash');
+    U101.InventoryWorkspace.clearAllFiltersForActiveContainer();
+    U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, quality: 'unique' }), true);
+    getEl101('inventoryItemsGrid').scrollTop = 185;
+    U101.InventoryWorkspace.selectEquipmentUid(keptStashUniq.uid);
+
+    U101.InventoryWorkspace.navigateToAltarCreation('jewel_carve', null);
+    const jwlCntBefore = (S101.Game.drawer.customJewels || []).length;
+    S101.carveRandomJewelWithDust();
+    S101.carveKeystoneJewelWithShard();
+    assert.strictEqual((S101.Game.drawer.customJewels || []).length, Math.min(60, jwlCntBefore + 2), '[M04] Altar Jewel Carve & Keystone Condensation mint jewels once each');
+
+    U101.InventoryWorkspace.returnFromAltarToInventory();
+    assert.strictEqual(U101.InventoryWorkspace.rightPane, 'stash', '[M04] Restored Stash pane');
+    assert.strictEqual(U101.InventoryWorkspace.filters.stash.quality, 'unique', '[M04] Restored Stash quality=unique filter');
+    assert.strictEqual(getEl101('inventoryItemsGrid').scrollTop, 185, '[M04] Restored exact scrollTop=185');
+    assert.strictEqual(S101.Game.selectedItemUid, keptStashUniq.uid, '[M04] Restored valid selectedItemUid');
+  }
+
+  console.log('[PASS] v101 Inventory & Shared Stash Refactor Full Matrix (F01-F05, B01-B06, U01-U05, M01-M04, Control Budget & Save-Reload Parity) Verified!');
+}

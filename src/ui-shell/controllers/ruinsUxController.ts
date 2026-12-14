@@ -29,6 +29,8 @@ import {
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab } from './eventRouter';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
+import { InventoryWorkspace } from './inventoryWorkspaceController';
+import { getActiveRealmContextInfo } from '../../core-sim';
 
 export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   vaultPage: 'all',
@@ -443,7 +445,18 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
   // 核心交互升级：在装备详情框内直接渲染【主角/随从新旧换装对比 + 原地上下文智能铁匠台】（无需跳转赫拉迪姆工坊页！）
   renderEquipDiffAndInlineForgeHtml(item, loc, eqSlot = null) {
-    if (!item.identified) return '';
+    const { diffHtml, forgeSections } = this.buildSplitDiffAndForgeSections(item, loc, eqSlot);
+    const forgeBox = forgeSections.length > 0 ? `
+      <div class="mt-2.5 pt-2.5 border-t border-[#2c251e] space-y-1.5">
+        <div class="text-[11px] gothic-title text-[#b59c73] text-left">⚒ 装备改造</div>
+        ${forgeSections.join('')}
+      </div>
+    ` : '';
+    return diffHtml + forgeBox;
+  },
+
+  buildSplitDiffAndForgeSections(item, loc, eqSlot = null) {
+    if (!item.identified) return { diffHtml: '', forgeSections: [] };
     const base = BASES[item.baseId];
     let diffHtml = '';
     if (loc !== 'equipped') {
@@ -502,7 +515,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
             const needCounts = {};
             for (const rid of rw.seq) needCounts[rid] = (needCounts[rid] || 0) + 1;
             const affordable = Object.entries(needCounts).every(([rid, n]) => (Game.drawer.runes[rid] || 0) >= n);
-            return `<button type="button" data-inline-autofill-rw="${rw.id}" class="${affordable ? 'ruin-btn-ember font-semibold' : 'ruin-btn opacity-55'} px-2.5 py-1 text-[11px]" title="${rw.desc}">★ 一键镶嵌：${rw.name.split(' ')[0]} ${affordable ? '(符文齐全)' : '(缺符文)'}</button>`;
+            return `<button type="button" data-open-rw-confirm="${rw.id}" data-rw-host-uid="${item.uid}" class="${affordable ? 'ruin-btn-ember font-semibold' : 'ruin-btn opacity-65'} px-2.5 py-1 text-[11px]" title="${rw.desc}">★ 查看并制作：${rw.name.split(' ')[0]} ${affordable ? '(材料齐全)' : '(查看缺口)'}</button>`;
           }).join('');
         }
       }
@@ -583,14 +596,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       `);
     }
 
-    const forgeBox = forgeSections.length > 0 ? `
-      <div class="mt-2.5 pt-2.5 border-t border-[#2c251e] space-y-1.5">
-        <div class="text-[11px] gothic-title text-[#b59c73] text-left">⚒ 原地赫拉迪姆铁匠台（免跳转即改即穿）</div>
-        ${forgeSections.join('')}
-      </div>
-    ` : '';
-
-    return diffHtml + forgeBox;
+    return { diffHtml, forgeSections };
   },
 
   executeAutoFillRuneword(hostItem, rwId) {
@@ -705,6 +711,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
           return;
         }
         Game.selectedItemUid = targetUid;
+        InventoryWorkspace.syncPaneToSelectedItemIfExternal();
         switchMainTab('inventory');
         renderAll();
         showToast(`已直达检视圣物：【${found.item.identified ? found.item.displayName : '未鉴定的圣物'}】`, 'gold');
@@ -749,13 +756,15 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       }
     });
 
-    // 凯恩自动辨识开关 + 公共箱/行囊单行快筛 + 一键安全批量拆解未锁黄蓝白
+    // v101：规则开关、部位/搜索/宝珠交互及独立整仓清空二次确认弹窗
     this.invFilter = 'all';
     const chkAutoId = document.getElementById('chkAutoIdentify');
     if (chkAutoId) {
       chkAutoId.addEventListener('change', e => {
         this.autoIdentifyEnabled = (e.target as HTMLInputElement).checked;
-        showToast(this.autoIdentifyEnabled ? '已开启迪卡·凯恩自动免费辨识' : '已切换为手动使用辨识卷轴鉴定', 'info');
+        InventoryWorkspace.syncRulesSummaryBadge();
+        showToast(this.autoIdentifyEnabled ? '已开启迪卡·凯恩自动免费辨识' : '已切换为手动辨识鉴定', 'info');
+        renderInventoryView();
       });
     }
     const fltBar = document.getElementById('inventoryFilterBar');
@@ -763,23 +772,10 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       fltBar.addEventListener('click', e => {
         const btn = (e.target as HTMLElement).closest('[data-inv-filter]');
         if (!btn) return;
-        this.invFilter = btn.getAttribute('data-inv-filter') || 'all';
-        fltBar.querySelectorAll('.inv-flt-btn').forEach(b => {
-          const on = b.getAttribute('data-inv-filter') === this.invFilter;
-          b.className = on
-            ? 'inv-flt-btn ruin-btn-ember px-2 py-0.5 font-semibold'
-            : 'inv-flt-btn ruin-btn px-2 py-0.5' + (b.getAttribute('data-inv-filter') === 'high_tier' ? ' text-[#d6be8a]' : '');
-        });
-        renderInventoryView();
+        const nextSlot = (btn.getAttribute('data-inv-filter') || 'all') as any;
+        const cid = InventoryWorkspace.getActiveEquipContainer();
+        InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, slot: nextSlot }), true);
       });
-    }
-    const btnCarveJwl = document.getElementById('btnCarveRandomJewel');
-    if (btnCarveJwl) {
-      btnCarveJwl.addEventListener('click', () => carveRandomJewelWithDust());
-    }
-    const btnCarveKs = document.getElementById('btnCarveKeystoneJewel');
-    if (btnCarveKs) {
-      btnCarveKs.addEventListener('click', () => carveKeystoneJewelWithShard());
     }
     const jwlStripBox = document.getElementById('jewelDrawerStrip');
     if (jwlStripBox) {
@@ -806,6 +802,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         }
         const lockBtn = (e.target as HTMLElement).closest('[data-lock-rare-jewel]');
         if (lockBtn && Array.isArray(Game.drawer.customJewels)) {
+          e.stopPropagation();
           const targetUid = lockBtn.getAttribute('data-lock-rare-jewel');
           const foundJ = Game.drawer.customJewels.find(x => x && x.uid === targetUid);
           if (foundJ) {
@@ -813,65 +810,45 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
             if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
               ChronicleRuntime.syncLedgerScopesAndSave();
             }
-            renderCurrencyDrawer();
+            renderInventoryView();
           }
+          return;
+        }
+        const selJewelEl = (e.target as HTMLElement).closest('[data-select-jewel]') as HTMLElement | null;
+        if (selJewelEl) {
+          const ref = selJewelEl.getAttribute('data-select-jewel') || '';
+          if (ref) InventoryWorkspace.selectSpecialObject({ kind: 'jewel', ref }, selJewelEl);
         }
       });
     }
+
     const inpInvSearch = document.querySelector<HTMLInputElement>('#inpInventorySearch');
     if (inpInvSearch) {
+      inpInvSearch.addEventListener('compositionstart', () => {
+        InventoryWorkspace.isSearchComposing = true;
+      });
+      inpInvSearch.addEventListener('compositionend', e => {
+        InventoryWorkspace.isSearchComposing = false;
+        const val = (e.target as HTMLInputElement).value || '';
+        const cid = InventoryWorkspace.getActiveEquipContainer();
+        InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: val }), true);
+      });
       inpInvSearch.addEventListener('input', e => {
-        Game.invSearchQuery = (e.target as HTMLInputElement).value || '';
-        renderInventoryView();
+        const val = (e.target as HTMLInputElement).value || '';
+        const cid = InventoryWorkspace.getActiveEquipContainer();
+        InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: val }), true);
       });
     }
     const btnClrSearch = document.getElementById('btnClearInvSearch');
     if (btnClrSearch) {
       btnClrSearch.addEventListener('click', () => {
-        Game.invSearchQuery = '';
-        if (inpInvSearch) inpInvSearch.value = '';
-        if (typeof RuinsUxRuntime !== 'undefined') {
-          RuinsUxRuntime.affixHighlights = [];
+        // §3.1 清空输入只清关键词，不清除寻猎词缀或其他筛选条件！
+        if (inpInvSearch) {
+          inpInvSearch.value = '';
+          inpInvSearch.focus();
         }
-        renderInventoryView();
-      });
-    }
-    const runActiveInventorySort = (toastOnDone = true) => {
-      const isBag = Game.inventoryTab === 'bag';
-      const container = isBag ? Game.bag : Game.stash;
-      const effMode = sortInventoryContainer(container, Game.invSortMode || 'slot_category', isBag);
-      if (isBag && typeof ChronicleRuntime !== 'undefined') {
-        ChronicleRuntime.rebalanceDualSatchel();
-      }
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-        ChronicleRuntime.syncLedgerScopesAndSave();
-      }
-      SoundFx.socketClink();
-      if (toastOnDone) {
-        const modeMeta = INV_SORT_MODES.find(m => m.id === effMode) || INV_SORT_MODES[0];
-        showToast(`⇅ 已按【${modeMeta.label}】整理${isBag ? '随身行囊' : '永久大箱子'}并持久化保存！`, 'gold');
-      }
-      renderInventoryView();
-    };
-    const selSortMode = document.querySelector<HTMLSelectElement>('#selInventorySortMode');
-    if (selSortMode) {
-      selSortMode.addEventListener('change', e => {
-        Game.invSortMode = (e.target as HTMLSelectElement).value || 'slot_category';
-        runActiveInventorySort(true);
-      });
-    }
-    const btnSortInv = document.getElementById('btnSortInventory');
-    if (btnSortInv) {
-      btnSortInv.addEventListener('click', () => runActiveInventorySort(true));
-    }
-    const btnGrpHdr = document.getElementById('btnToggleInvGroupHeaders');
-    if (btnGrpHdr) {
-      btnGrpHdr.addEventListener('click', () => {
-        Game.invGroupHeaders = Game.invGroupHeaders === false;
-        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-          ChronicleRuntime.syncLedgerScopesAndSave();
-        }
-        renderInventoryView();
+        const cid = InventoryWorkspace.getActiveEquipContainer();
+        InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: '' }), true);
       });
     }
     const chkAutoSortDep = document.querySelector<HTMLInputElement>('#chkAutoSortOnDeposit');
@@ -881,68 +858,11 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
-        showToast(Game.autoSortOnDeposit ? '已开启【入库自动分类整理】：每次撤离/存入大箱子将自动归类排序' : '已关闭入库自动整理', 'info');
-      });
-    }
-    const btnDedupe = document.getElementById('btnDedupeInferiorRelics');
-    if (btnDedupe) {
-      btnDedupe.addEventListener('click', () => {
-        const targetTab = Game.inventoryTab === 'bag' ? 'bag' : 'stash';
-        const res = dedupeInferiorRelicsInContainer(targetTab);
-        if (res.salvagedCount === 0 && res.autoLockedBest === 0) {
-          showToast('当前容器内没有可去重的未锁同款重复暗金/绿装（已上锁、已镶嵌或传奇融合件均受保护）', 'info');
-          return;
-        }
-        SoundFx.socketClink();
-        const emberStr = res.emberGain > 0 ? ` · 永恒余烬 +${res.emberGain}` : '';
-        const lockStr = res.autoLockedBest > 0 ? `（已自动为 ${res.autoLockedBest} 件同款最佳开启🔒保护）` : '';
-        pushLog(`♻【圣物智能去重】拆解次级重复暗金/套装 ×${res.salvagedCount}${lockStr} → 金币 +${res.goldGain.toLocaleString()} · 粉尘 +${res.dustGain} · 碎块 +${res.shardGain}${emberStr}`, 'text-amber-300 font-bold');
-        showToast(`♻ 去重完成：拆解次级重复 ×${res.salvagedCount}${lockStr} → 粉尘+${res.dustGain} / 碎块+${res.shardGain}${emberStr}`, 'gold');
-        renderAll();
-      });
-    }
-    const btnBulkSalv = document.getElementById('btnBulkSalvageUnlocked');
-    if (btnBulkSalv) {
-      btnBulkSalv.addEventListener('click', () => {
-        const container = Game.inventoryTab === 'bag' ? Game.bag : Game.stash;
-        const kept = [];
-        let count = 0, dustGain = 0, shardGain = 0, goldGain = 0;
-        for (const it of container) {
-          const isHigh = it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
-          const isValuableBase = (it.quality === 'normal' || it.quality === 'superior') && (it.sockets >= 2 || it.ethereal || it.quality === 'superior');
-          const isProtected = Boolean(it.locked) || Boolean(it._inLockbox) || isHigh || isValuableBase;
-          if (isProtected) {
-            kept.push(it);
-          } else {
-            count += 1;
-            dustGain += it.quality === 'rare' ? 3 : 4;
-            shardGain += it.quality === 'rare' ? 3 : 1;
-            goldGain += (it.quality === 'rare' ? 480 : 240) + (it.ilvl || 20) * 24;
-            if (typeof ChronicleRuntime !== 'undefined') delete ChronicleRuntime.itemsLedger[it.uid];
-            if (Game.selectedItemUid === it.uid) Game.selectedItemUid = null;
-          }
-        }
-        if (count === 0) {
-          showToast('当前容器内没有可批量清理的未锁过渡黄/蓝/白装（🔒已锁、暗金绿装、符语、保险匣与≥3孔/无形底材均受保护）', 'info');
-          return;
-        }
-        if (Game.inventoryTab === 'bag') Game.bag = kept;
-        else Game.stash = kept;
-        Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + goldGain;
-        Game.drawer.materials.arcane_dust += dustGain;
-        Game.drawer.materials.blacksmith_shard += shardGain;
-        if (typeof ChronicleRuntime !== 'undefined') {
-          if (Game.inventoryTab === 'bag') ChronicleRuntime.rebalanceDualSatchel();
-          ChronicleRuntime.syncLedgerScopesAndSave();
-        }
-        SoundFx.socketClink();
-        pushLog(`铁匠批量清仓：分解了 ${count} 件未锁过渡装备 → 金币 +${goldGain.toLocaleString()}，粉尘 +${dustGain}，碎块 +${shardGain}（所有🔒锁定圣物与高阶底材完好无损）`, 'text-amber-300');
-        showToast(`已一键分解 ${count} 件过渡装 → 金币+${goldGain.toLocaleString()} / 粉尘+${dustGain} / 碎块+${shardGain}`, 'gold');
-        renderAll();
+        showToast(Game.autoSortOnDeposit ? '已开启【入库自动整理】' : '已关闭入库自动整理', 'info');
       });
     }
 
-    // v54：一键清空公共仓库（带页内二次确认弹窗、🔒上锁圣物保护开关与实时折算材料预览）
+    // §6.1 独立深层入口：清空当前共享域整座公共仓库（与搜索、筛选及多选严格隔离）
     const clearModal = document.getElementById('clearStashConfirmModal');
     const clearChk = document.querySelector<HTMLInputElement>('#chkClearStashIncludeLocked');
     const clearSummary = document.getElementById('clearStashSummaryBox');
@@ -951,6 +871,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     );
     const updateClearStashPreview = () => {
       if (!clearSummary) return;
+      const realmInfo = getActiveRealmContextInfo();
       const includeProtected = Boolean(clearChk && clearChk.checked);
       const totalCnt = Game.stash.length;
       const protectedCnt = Game.stash.filter(isHighRelicForStashGuard).length;
@@ -963,8 +884,10 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         estShard += isHigh ? 4 : 2;
       }
       clearSummary.innerHTML = `
-        <div>· 当前永久公共仓库共有装备：<strong class="text-amber-200">${totalCnt} 件</strong>（含 🔒上锁与符语/暗金/绿装/橙装珍品 <strong class="text-yellow-300">${protectedCnt} 件</strong>）</div>
-        <div>· 本次即将清空销毁：<strong class="${targetList.length > 0 ? 'text-red-300' : 'text-stone-400'}">${targetList.length} 件</strong>${!includeProtected && protectedCnt > 0 ? `（默认安全保留 ${protectedCnt} 件珍品与上锁装备）` : ''}</div>
+        <div>· 当前作用共享域：<strong class="text-emerald-300">${realmInfo.realmLabel}</strong>（另一共享域完全隔离不受影响）</div>
+        <div>· 作用范围：<strong class="text-red-300">整座共享仓库全部 ${totalCnt} 件装备</strong>（与当前搜索词、筛选条件或多选无关）</div>
+        <div>· 受保护珍品/已锁装备：<strong class="text-yellow-300">${protectedCnt} 件</strong>（${includeProtected ? '⚠ 已勾选强制一并销毁' : '默认安全保留'}）</div>
+        <div>· 本次即将清空销毁：<strong class="${targetList.length > 0 ? 'text-red-300' : 'text-stone-400'}">${targetList.length} 件</strong> · 保留 <strong>${totalCnt - targetList.length} 件</strong></div>
         <div class="pt-1 border-t border-[#2c221c] text-emerald-300">· 预计回收折算：金币 +${estGold.toLocaleString()} · 奥术粉尘 +${estDust} · 铁匠碎块 +${estShard}</div>
       `;
       const confirmBtn = document.querySelector<HTMLButtonElement>('#btnConfirmClearStash');
@@ -972,19 +895,23 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     };
     const closeClearStashModal = () => {
       if (clearModal) clearModal.classList.add('hidden');
+      InventoryWorkspace.restoreOverlayFocus();
     };
-    const btnOpenClear = document.getElementById('btnOpenClearStashModal');
-    if (btnOpenClear && clearModal) {
-      btnOpenClear.addEventListener('click', () => {
-        if (Game.stash.length === 0) {
-          showToast('永久公共仓库当前已为空，无需清空', 'info');
-          return;
-        }
-        if (clearChk) clearChk.checked = false;
-        updateClearStashPreview();
-        clearModal.classList.remove('hidden');
-      });
-    }
+    this.openClearStashModalSafe = (triggerEl?: HTMLElement | null) => {
+      if (InventoryWorkspace.rightPane !== 'stash') {
+        showToast('仅在共享仓库页签下可进入清空仓库管理', 'warn');
+        return;
+      }
+      if (Game.stash.length === 0) {
+        showToast('当前共享域仓库已为空，无需清空', 'info');
+        return;
+      }
+      InventoryWorkspace.closeAllInventoryOverlays(false);
+      InventoryWorkspace.rememberTrigger(triggerEl || null);
+      if (clearChk) clearChk.checked = false;
+      updateClearStashPreview();
+      if (clearModal) clearModal.classList.remove('hidden');
+    };
     if (clearChk) clearChk.addEventListener('change', updateClearStashPreview);
     document.getElementById('btnCloseClearStashModal')?.addEventListener('click', closeClearStashModal);
     document.getElementById('btnCancelClearStash')?.addEventListener('click', closeClearStashModal);
@@ -994,6 +921,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       });
     }
     document.getElementById('btnConfirmClearStash')?.addEventListener('click', () => {
+      const realmInfo = getActiveRealmContextInfo();
       const includeProtected = Boolean(clearChk && clearChk.checked);
       const kept = [];
       let cleared = 0, estGold = 0, estDust = 0, estShard = 0;
@@ -1012,10 +940,11 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       }
       closeClearStashModal();
       if (cleared <= 0) {
-        showToast('仓库内均为受保护珍品（🔒上锁/符语/暗金/绿装/橙装），未清空任何物品', 'info');
+        showToast('仓库内均为受保护珍品，未清空任何物品', 'info');
         return;
       }
       Game.stash = kept;
+      InventoryWorkspace.exitMultiSelect();
       Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + estGold;
       Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + estDust;
       Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + estShard;
@@ -1023,8 +952,8 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         ChronicleRuntime.syncLedgerScopesAndSave();
       }
       SoundFx.socketClink();
-      pushLog(`🗑【公共仓库清空】已确认清理 ${cleared} 件仓库装备（保留🔒锁定 ${kept.length} 件）→ 折算金币 +${estGold.toLocaleString()}，粉尘 +${estDust}，碎块 +${estShard}！`, 'text-amber-300 font-bold');
-      showToast(`已清空仓库 ${cleared} 件装备 → 金币+${estGold.toLocaleString()} / 粉尘+${estDust} / 碎块+${estShard}`, 'gold');
+      pushLog(`🗑【共享仓库清空 · ${realmInfo.realmLabel}】清理 ${cleared} 件装备（保留 ${kept.length} 件）→ 金币 +${estGold.toLocaleString()}，粉尘 +${estDust}，碎块 +${estShard}`, 'text-amber-300 font-bold');
+      showToast(`已清空当前域仓库 ${cleared} 件装备（保留 ${kept.length} 件）→ 金币+${estGold.toLocaleString()} / 粉尘+${estDust} / 碎块+${estShard}`, 'gold');
       renderAll();
     });
 

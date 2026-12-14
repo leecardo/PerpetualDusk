@@ -1,3 +1,4 @@
+import { InventoryWorkspace } from './inventoryWorkspaceController';
 /**
  * Campfire Lobby, 65/35 Character Skill Sheet & Official Horadric Codex UI Controller (`codexAndBuildController.ts`)
  * Extends pure headless `BuildSynergyCore` (`src/core-sim/formulas/buildSynergyEngine.ts`).
@@ -3084,6 +3085,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const autofillBtn = (e.target as HTMLElement).closest('[data-codex-autofill-item]');
       if (autofillBtn) {
         Game.selectedItemUid = autofillBtn.getAttribute('data-codex-autofill-item');
+        InventoryWorkspace.syncPaneToSelectedItemIfExternal();
         switchMainTab('inventory');
         showToast('已为你定位至该有孔底材！在左侧检视框点击「★ 一键镶嵌」即可直接成装', 'gold');
       }
