@@ -43,8 +43,10 @@ import {
   evaluateContainerPipeline,
   resolveLegalHeroEquipOptions,
   salvageSingleCustomJewel,
+  normalizeWorkshopTab,
 } from '../../core-sim';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
+import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 export function closeTopHeaderDrawers() {
   const rDrw = document.getElementById('rosterCollapseDrawer');
@@ -78,7 +80,19 @@ export function switchMainTab(tabId) {
     InventoryWorkspace.saveCurrentGridScroll();
     InventoryWorkspace.closeAllInventoryOverlays(false);
   }
+  const wasWorkshop = Game.activeTab === 'workshop';
+  if (wasWorkshop && resolvedTab !== 'workshop') {
+    WorkshopWorkspace.closeConfirmModal(false);
+    WorkshopWorkspace.closePickerModal(false);
+    InventoryWorkspace.altarReturnContext = null;
+  }
+  if (resolvedTab === 'workshop') {
+    Game.workshopTab = normalizeWorkshopTab(Game.workshopTab);
+  }
   Game.activeTab = resolvedTab;
+  if (wasWorkshop || resolvedTab === 'workshop') {
+    syncWorkshopTabStyles();
+  }
   for (const sec of ALL_MAIN_SECTIONS) {
     const el = document.getElementById('view-' + sec);
     if (el) el.classList.toggle('hidden', sec !== resolvedTab);
@@ -309,9 +323,8 @@ export function bindAllEvents() {
   document.getElementById('btnSwapWeaponSet').addEventListener('click', () => swapHeroWeaponSet());
   document.getElementById('hudCurrencyStrip').addEventListener('click', e => {
     if ((e.target as HTMLElement).closest('[data-goto-gamble]')) {
-      Game.workshopTab = 'gamble';
-      syncWorkshopTabStyles();
-      switchMainTab('workshop');
+      e.stopPropagation();
+      InventoryWorkspace.navigateToAltarCreation('item_workshop', null, 'gamble');
     }
   });
   document.getElementById('chkSunderCharm').addEventListener('change', e => {
@@ -696,11 +709,9 @@ export function bindAllEvents() {
       return;
     }
 
-    // 2) 通货与信物页 -> 去基德赌博
+    // 2) 通货与信物页 -> 去基德赌博（携带行囊返回上下文）
     if (target.closest('[data-goto-gamble]')) {
-      Game.workshopTab = 'gamble';
-      syncWorkshopTabStyles();
-      switchMainTab('workshop');
+      InventoryWorkspace.navigateToAltarCreation('item_workshop', null, 'gamble');
       return;
     }
 
@@ -1508,123 +1519,35 @@ export function bindAllEvents() {
     }
   });
 
-  document.getElementById('workshopSubNav').addEventListener('click', e => {
-    if ((e.target as HTMLElement).closest('[data-goto-top-grail]')) {
-      switchMainTab('grail');
-      return;
-    }
-    const btn = (e.target as HTMLElement).closest('.ws-btn');
-    if (!btn) return;
-    Game.workshopTab = btn.getAttribute('data-ws');
-    syncWorkshopTabStyles();
-    renderWorkshopView();
+  document.getElementById('workshopSubNav')?.addEventListener('click', e => {
+    WorkshopWorkspace.handleSubNavClick(e);
   });
 
-  document.getElementById('workshopContentArea').addEventListener('change', e => {
-    const gAuto = (e.target as HTMLElement).closest<HTMLInputElement>('[data-gheed-autosalv]');
-    if (gAuto) {
-      GheedGambleRuntime.autoSalvageTrash = Boolean(gAuto.checked);
-      showToast(GheedGambleRuntime.autoSalvageTrash ? '已开启赌博自动清包：仅保留暗金/绿装/+技能亮金入库，普通蓝黄自动折算粉尘与25%回血金币' : '已关闭赌博自动拆解：全部赌出装备均存入大箱子', 'info');
-    }
+  const wsAreaEl = document.getElementById('workshopContentArea');
+  if (wsAreaEl) {
+    wsAreaEl.addEventListener('change', e => {
+      WorkshopWorkspace.handleContentChange(e);
+    });
+    wsAreaEl.addEventListener('compositionstart', () => {
+      WorkshopWorkspace.isRwSearchComposing = true;
+    });
+    wsAreaEl.addEventListener('compositionend', e => {
+      WorkshopWorkspace.isRwSearchComposing = false;
+      WorkshopWorkspace.handleContentInput(e);
+    });
+    wsAreaEl.addEventListener('input', e => {
+      WorkshopWorkspace.handleContentInput(e);
+    });
+    wsAreaEl.addEventListener('click', e => {
+      WorkshopWorkspace.handleContentClick(e);
+    });
+  }
+
+  document.getElementById('workshopPickerModal')?.addEventListener('click', e => {
+    WorkshopWorkspace.handlePickerModalClick(e);
   });
-  document.getElementById('workshopContentArea').addEventListener('click', e => {
-    if ((e.target as HTMLElement).closest('[data-buy-tele-staff]')) {
-      GheedGambleRuntime.buyDrognanTeleportStaff();
-      return;
-    }
-    const gBuy = (e.target as HTMLElement).closest('[data-gheed-buy]');
-    if (gBuy) {
-      GheedGambleRuntime.executeGamble(gBuy.getAttribute('data-gheed-buy'), Number(gBuy.getAttribute('data-gheed-cnt')) || 1);
-      return;
-    }
-    const altarSelGc = (e.target as HTMLElement).closest('[data-altar-select-gc]');
-    if (altarSelGc) {
-      InventoryWorkspace.altarCreationFocus.selectedGcUid = altarSelGc.getAttribute('data-altar-select-gc') || null;
-      InventoryWorkspace.altarCreationFocus.disappearedWarning = '';
-      renderWorkshopView();
-      return;
-    }
-    const altarCreateAct = (e.target as HTMLElement).closest('[data-altar-create-act]') as HTMLButtonElement | null;
-    if (altarCreateAct && !altarCreateAct.disabled) {
-      const cKind = altarCreateAct.getAttribute('data-altar-create-act');
-      if (cKind === 'charm_infuse') {
-        Stage6Runtime.rollNewCharmWithDust();
-        renderAll();
-      } else if (cKind === 'charm_reroll_gc') {
-        const selUid = InventoryWorkspace.altarCreationFocus.selectedGcUid;
-        const validGc = selUid
-          ? (Stage6Runtime.reserveCharms || []).find((c: any) => c && c.uid === selUid && Stage6Runtime.canRerollGrandCharm(c))
-          : null;
-        if (!validGc) {
-          InventoryWorkspace.altarCreationFocus.selectedGcUid = null;
-          InventoryWorkspace.altarCreationFocus.disappearedWarning = '目标 1×3 超大板已不存在或不可洗练，请重新选择目标（未消耗粉尘）';
-          showToast('目标 1×3 超大板已失效，请重新手动选择目标（未扣除粉尘）', 'warn');
-          renderWorkshopView();
-          return;
-        }
-        Stage6Runtime.rerollGrandCharmInReserve(validGc.uid);
-      } else if (cKind === 'jewel_carve') {
-        carveRandomJewelWithDust();
-      } else if (cKind === 'jewel_keystone') {
-        carveKeystoneJewelWithShard();
-      }
-      return;
-    }
-    const gInsp = (e.target as HTMLElement).closest('[data-gheed-inspect]');
-    if (gInsp) {
-      Game.selectedItemUid = gInsp.getAttribute('data-gheed-inspect');
-      Game.inventoryTab = 'stash';
-      InventoryWorkspace.syncPaneToSelectedItemIfExternal();
-      switchMainTab('inventory');
-      return;
-    }
-    const hostBtn = (e.target as HTMLElement).closest('.ws-host-btn');
-    if (hostBtn) {
-      Game.wsSelectedHostUid = hostBtn.getAttribute('data-ws-host');
-      renderWorkshopView();
-      return;
-    }
-    const donorBtn = (e.target as HTMLElement).closest('.ws-donor-btn');
-    if (donorBtn) {
-      Game.wsSelectedDonorUid = donorBtn.getAttribute('data-ws-donor');
-      renderWorkshopView();
-      return;
-    }
-    const jwlBtn = (e.target as HTMLElement).closest('.insert-jewel-btn');
-    if (jwlBtn && Game.wsSelectedHostUid) {
-      const found = findItemAnywhere(Game.wsSelectedHostUid);
-      if (found) {
-        socketJewelIntoItem(found.item, jwlBtn.getAttribute('data-insert-jewel'), false);
-        renderAll();
-      }
-      return;
-    }
-    const runeBtn = (e.target as HTMLElement).closest('.insert-rune-btn');
-    if (runeBtn && Game.wsSelectedHostUid) {
-      const found = findItemAnywhere(Game.wsSelectedHostUid);
-      if (found) {
-        socketRuneIntoItem(found.item, runeBtn.getAttribute('data-insert-rune'), false);
-        renderAll();
-      }
-      return;
-    }
-    if ((e.target as HTMLElement).closest('#btnHelUnsocket') && Game.wsSelectedHostUid) {
-      const found = findItemAnywhere(Game.wsSelectedHostUid);
-      if (found) { unsocketWithHel(found.item); renderAll(); }
-      return;
-    }
-    const fpBtn = (e.target as HTMLElement).closest('.fp-craft-btn');
-    if (fpBtn && Game.wsSelectedHostUid) {
-      runFpCraft(Game.wsSelectedHostUid, fpBtn.getAttribute('data-fp-mode'));
-      return;
-    }
-    if ((e.target as HTMLElement).closest('#btnExecuteLpFuse')) {
-      runLpFusion(Game.wsSelectedHostUid, Game.wsSelectedDonorUid);
-      return;
-    }
-    if ((e.target as HTMLElement).closest('#btnExecuteCorrupt') && Game.wsSelectedHostUid) {
-      runWorldstoneCorrupt(Game.wsSelectedHostUid);
-    }
+  document.getElementById('workshopConfirmModal')?.addEventListener('click', e => {
+    WorkshopWorkspace.handleConfirmModalClick(e);
   });
 
   const persistActiveSlotGambits = () => {
@@ -1723,29 +1646,11 @@ export function bindAllEvents() {
       renderGambitAndAtlasView();
     });
   }
-  document.getElementById('atlasNodesList').addEventListener('click', e => {
-    const btn = (e.target as HTMLElement).closest('.atlas-alloc-btn');
-    if (!btn) return;
-    const id = btn.getAttribute('data-atlas-id');
-    const def = ATLAS_NODES.find(n => n.id === id);
-    if (def && Game.atlasPoints > 0 && (Game.atlasRanks[id] || 0) < def.maxRank) {
-      Game.atlasRanks[id] = (Game.atlasRanks[id] || 0) + 1;
-      Game.atlasPoints -= 1;
-      buildExpeditionMap();
-      showToast(`已点亮星盘【${def.name}】，恐怖地带生态已实时升级！`, 'gold');
-      renderAll();
-    }
+  document.getElementById('atlasNodesList')?.addEventListener('click', e => {
+    WorkshopWorkspace.handleAtlasNodeClick(e);
   });
-  document.getElementById('btnResetAtlas').addEventListener('click', () => {
-    let spent = 0;
-    for (const k of Object.keys(Game.atlasRanks)) {
-      spent += Game.atlasRanks[k];
-      Game.atlasRanks[k] = 0;
-    }
-    Game.atlasPoints += spent;
-    buildExpeditionMap();
-    showToast('已重置庇护所异界星盘点数', 'info');
-    renderAll();
+  document.getElementById('btnResetAtlas')?.addEventListener('click', () => {
+    WorkshopWorkspace.handleResetAtlasClick();
   });
 
   // 独立圣杯殿堂分类筛选、检索与幻影构建码
@@ -1797,13 +1702,7 @@ export function bindAllEvents() {
 }
 
 export function syncWorkshopTabStyles() {
-  document.querySelectorAll('.ws-btn').forEach(b => {
-    const wasHidden = b.classList.contains('hidden');
-    const act = b.getAttribute('data-ws') === Game.workshopTab;
-    b.className = (act
-      ? 'ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60'
-      : 'ws-btn px-2.5 py-1.5 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-800') + (wasHidden && !act ? ' hidden' : '');
-  });
+  WorkshopWorkspace.syncNavigationUI();
 }
 
 export const switchMainTabUi = switchMainTab;

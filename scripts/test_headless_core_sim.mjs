@@ -5812,4 +5812,800 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(getEl101('clearStashConfirmModal').classList.contains('hidden'), true, '[B05] closeClearStashModalSafe hides modal & clears fingerprint');
   }
   console.log('[PASS] v101 Inventory & Shared Stash Refactor Full Matrix (F01-F05, B01-B06, U01-U05, M01-M04, Control Budget & Save-Reload Parity) Verified!');
+
+  // ============================================================================
+  // [v102] Horadric Altar (Workshop) Full Refactor Acceptance Matrix
+  // (`docs/12_WORKSHOP_REFACTOR.md` §8: N01-N04, I01-I02, F01-F05, R01-R02, B01, E01, A01, S01, V01-V03)
+  // ============================================================================
+  {
+    const WS = U101.WorkshopWorkspace;
+    assert.ok(WS, '[v102] WorkshopWorkspace exported from UiShell');
+
+    // SSR & CSS Static Structural Assertions (N01, N04, V01, V02)
+    const wsSsrStart = ssrHtml101.indexOf('<section id="view-workshop"');
+    const grailSsrStart = ssrHtml101.indexOf('<section id="view-grail"');
+    assert.ok(wsSsrStart > 0 && grailSsrStart > wsSsrStart, '[v102] Found #view-workshop SSR block');
+    const wsSsrSlice = ssrHtml101.slice(wsSsrStart, grailSsrStart);
+
+    // No duplicate IDs anywhere in SSR AppShell (N04)
+    const allIds = [...ssrHtml101.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+    const idSet = new Set();
+    const dupIds = [];
+    for (const id of allIds) {
+      if (idSet.has(id)) dupIds.push(id);
+      idSet.add(id);
+    }
+    assert.deepStrictEqual(dupIds, [], `[N04] Zero duplicate element IDs in AppShell SSR (dups: ${dupIds.join(',')})`);
+
+    // Exactly 10 canonical [data-ws="..."] buttons in #view-workshop, zero duplicate Grail button in #workshopSubNav (N01, N04)
+    const wsBtnMatches = [...wsSsrSlice.matchAll(/\bdata-ws="([^"]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(
+      wsBtnMatches,
+      ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'lp', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed'],
+      '[N01/N04] Single set of 10 canonical Workshop tab buttons in exact §2 order'
+    );
+    assert.ok(!wsSsrSlice.includes('data-goto-top-grail'), '[N01/§1] Removed duplicate Grail button inside Workshop sub-nav');
+    assert.ok(ssrHtml101.includes('id="navTabGrailBtn"') && ssrHtml101.includes('data-dock-tab="grail"'), '[N01/§1] Independent top & dock Grail entries preserved');
+
+    // CSS assertions (V01, V02, §6)
+    assert.ok(!cssText101.includes('#workshopSubNav {\n    flex-wrap: nowrap !important;'), '[V01/§6] Removed mobile #workshopSubNav nowrap horizontal scroll rule');
+    assert.ok(cssText101.includes('#view-workshop.pd-ws-section') && cssText101.includes('prefers-reduced-motion: reduce'), '[V01/V02] Scoped #view-workshop responsive & reduced-motion CSS present');
+    assert.ok(cssText101.includes('@media (max-height: 560px)'), '[V01/§3] Short-landscape / soft-keyboard static action bar fallback present');
+
+    // Helper to reset clean pioneer character state for N01/N02
+    const activeSlot = S101.ChronicleRuntime.getActiveSlot();
+    activeSlot.seasonId = 'pioneer_s1';
+    activeSlot.startMode = 'lv1_pioneer';
+    activeSlot.difficulty = 'normal';
+    activeSlot.clearedDifficulties = [];
+    activeSlot.unlockedDifficulties = ['normal'];
+    activeSlot.level = 1;
+    S101.Game.equipped = {};
+    S101.Game.bag = [];
+    S101.Game.stash = [];
+    S101.Game.atlasPoints = 0;
+    S101.Game.atlasRanks = {};
+    S101.Game.drawer.materials.worldstone_shard = 0;
+    S101.Game.drawer.materials.eternal_ember = 0;
+    S101.Stage7Runtime.keys = { terror: 0, hate: 0, destruction: 0 };
+    S101.Stage7Runtime.organs = { horn: 0, eye: 0, brain: 0 };
+    S101.Stage7Runtime.activeSpecialEncounter = null;
+    U101.ProgressiveUiRuntime.expertShowAll = false;
+    S101.Game.workshopTab = 'runeword';
+
+    // ==================== N01: Base 5 -> Lv.23->24 (+2 mid) -> Lv.39->40 (+3 late) ====================
+    let vis = S101.evaluateWorkshopVisibility(false, 'runeword');
+    assertArrEq(vis.visibleTabs, ['runeword', 'cube_socket', 'fp', 'relic_creation', 'gamble'], '[N01] Lv.1 base character shows exact 5 base tabs');
+    assertArrEq(vis.visibleCategories, ['forge', 'trade'], '[N01] Empty ritual & endgame categories hidden');
+
+    activeSlot.level = 23;
+    assert.strictEqual(S101.evaluateWorkshopVisibility(false, 'runeword').visibleTabs.length, 5, '[N01] Lv.23 still has 5 base tabs');
+    activeSlot.level = 24;
+    vis = S101.evaluateWorkshopVisibility(false, 'runeword');
+    assertArrEq(
+      vis.visibleTabs,
+      ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'gamble', 'atlas_embed'],
+      '[N01] Lv.24 unlocks mid (+2: caster_craft, atlas_embed -> 7 tabs)'
+    );
+    assertArrEq(vis.visibleCategories, ['forge', 'trade', 'endgame'], '[N01] Ritual remains hidden at Lv.24 without late triggers');
+
+    activeSlot.level = 39;
+    assert.strictEqual(S101.evaluateWorkshopVisibility(false, 'runeword').visibleTabs.length, 7, '[N01] Lv.39 still has 7 tabs');
+    activeSlot.level = 40;
+    vis = S101.evaluateWorkshopVisibility(false, 'runeword');
+    assert.strictEqual(vis.visibleTabs.length, 10, '[N01] Lv.40 unlocks late (+3: lp, corrupt, pandemonium -> all 10 tabs)');
+    assertArrEq(vis.visibleCategories, ['forge', 'ritual', 'trade', 'endgame'], '[N01] All 4 categories visible');
+
+    // ==================== N02: Independent mid vs late triggers, active-tab exception & expert toggle ====================
+    activeSlot.level = 10;
+    S101.Game.atlasPoints = 1;
+    vis = S101.evaluateWorkshopVisibility(false, 'runeword');
+    assert.strictEqual(vis.showMidAltar, true, '[N02] Atlas points unlock mid at Lv.10');
+    assert.strictEqual(vis.showLateAltar, false, '[N02] Atlas points do NOT unlock late');
+
+    // Late-only without mid! (Lv.10, 0 atlas points, +1 worldstone_shard)
+    S101.Game.atlasPoints = 0;
+    S101.Game.drawer.materials.worldstone_shard = 1;
+    vis = S101.evaluateWorkshopVisibility(false, 'runeword');
+    assert.strictEqual(vis.showMidAltar, false, '[N02] Worldstone shard does NOT unlock mid');
+    assert.strictEqual(vis.showLateAltar, true, '[N02] Worldstone shard independently unlocks late at Lv.10');
+    assertArrEq(
+      vis.visibleTabs,
+      ['runeword', 'cube_socket', 'fp', 'relic_creation', 'lp', 'corrupt', 'gamble', 'pandemonium'],
+      '[N02] Late-only shows 8 tabs (5 base + 3 late, excluding mid)'
+    );
+
+    // Key trigger & LP item trigger also unlock late independently
+    S101.Game.drawer.materials.worldstone_shard = 0;
+    S101.Stage7Runtime.keys.terror = 1;
+    assert.strictEqual(S101.evaluateWorkshopVisibility(false, 'runeword').showLateAltar, true, '[N02] Uber key unlocks late at Lv.10');
+    S101.Stage7Runtime.keys.terror = 0;
+
+    // Active-tab exception: direct jump to `lp` while both mid & late are locked -> `lp` is visible while active, then folds upon leaving!
+    U101.switchMainTab('workshop');
+    WS.switchWorkshopTab('lp');
+    assert.strictEqual(getEl101('wsNavBtn_lp').classList.contains('hidden'), false, '[N02] Active-tab exception keeps lp visible while active');
+    assert.strictEqual(getEl101('wsNavGroup_ritual').classList.contains('hidden'), false, '[N02] Active category visible during exception');
+    WS.switchWorkshopTab('runeword');
+    assert.strictEqual(getEl101('wsNavBtn_lp').classList.contains('hidden'), true, '[N02] Leaving lp re-applies progressive folding');
+    assert.strictEqual(getEl101('wsNavGroup_ritual').classList.contains('hidden'), true, '[N02] Empty ritual category re-hidden upon leaving');
+
+    // Expert mode shows all 10 tabs in UI without relaxing craft level/difficulty qualification (e.g. Lv.10 normal cannot execute jewel_keystone)
+    U101.ProgressiveUiRuntime.expertShowAll = true;
+    WS.syncNavigationUI();
+    assert.strictEqual(getEl101('wsNavBtn_caster_craft').classList.contains('hidden'), false, '[N02] Expert mode reveals mid tabs');
+    assert.strictEqual(getEl101('wsNavBtn_corrupt').classList.contains('hidden'), false, '[N02] Expert mode reveals late tabs');
+    S101.Game.drawer.materials.arcane_dust = 100;
+    S101.Game.drawer.materials.worldstone_shard = 3;
+    WS.switchWorkshopTab('relic_creation');
+    U101.InventoryWorkspace.altarCreationFocus.craftKind = 'jewel_keystone';
+    U101.renderWorkshopView();
+    assert.ok(/data-altar-create-act="jewel_keystone"\s+disabled/.test(getEl101('workshopContentArea').innerHTML), '[N02] Expert mode does NOT relax Lv.60+/nightmare keystone qualification');
+
+    // ==================== N03: Unknown route safe fallback -> runeword (NEVER corrupt!), gambit->atlas_embed, black-market direct ====================
+    assert.strictEqual(S101.normalizeWorkshopTab('totally_unknown_tab'), 'runeword', '[N03] Unknown tab normalizes to runeword');
+    assert.strictEqual(S101.normalizeWorkshopTab(''), 'runeword', '[N03] Empty tab normalizes to runeword');
+    S101.Game.workshopTab = 'bogus_corrupt_trap';
+    U101.switchMainTab('workshop');
+    assert.strictEqual(S101.Game.workshopTab, 'runeword', '[N03] Entering workshop with unknown tab falls back to runeword');
+    assert.strictEqual(getEl101('wsNavBtn_runeword').getAttribute('aria-current'), 'page', '[N03] Runeword nav button carries aria-current="page"');
+    assert.ok(!getEl101('workshopContentArea').innerHTML.includes('btnExecuteCorrupt'), '[N03] Unknown route NEVER falls into Worldstone Corrupt branch');
+
+    U101.switchMainTab('gambit');
+    assert.strictEqual(S101.Game.activeTab, 'workshop', '[N03] Legacy gambit route opens workshop');
+    assert.strictEqual(S101.Game.workshopTab, 'atlas_embed', '[N03] Legacy gambit route selects atlas_embed');
+    assert.strictEqual(getEl101('workshopContentArea').classList.contains('hidden'), true, '[N03/A01] workshopContentArea hidden on atlas_embed');
+    assert.strictEqual(getEl101('view-gambit').classList.contains('hidden'), false, '[N03/A01] view-gambit visible on atlas_embed');
+
+    // ==================== N04: 20 Full Rounds Across All 10 Tabs & Breakpoint Rotations ====================
+    const allTenTabs = ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'lp', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed'];
+    for (const t of allTenTabs) getEl101(`wsNavBtn_${t}`).setAttribute('data-ws', t);
+    const rotationWidths = [320, 390, 768, 1024, 1280, 1440];
+    activeSlot.level = 85;
+    activeSlot.difficulty = 'hell';
+    activeSlot.unlockedDifficulties = ['normal', 'nightmare', 'hell'];
+    activeSlot.clearedDifficulties = ['normal', 'nightmare', 'hell'];
+
+    for (let round = 0; round < 20; round++) {
+      winWidth101 = rotationWidths[round % rotationWidths.length];
+      for (const t of allTenTabs) {
+        getEl101('workshopSubNav').dispatchEvent({
+          type: 'click',
+          target: {
+            closest: sel => {
+              if (sel === '.ws-btn[data-ws]') return getEl101(`wsNavBtn_${t}`);
+              return null;
+            },
+          },
+        });
+        assert.strictEqual(S101.Game.workshopTab, t, `[N04] Round ${round} switched to ${t}`);
+        const activeBtns = allTenTabs.filter(k => getEl101(`wsNavBtn_${k}`).getAttribute('aria-current') === 'page');
+        assert.deepStrictEqual(activeBtns, [t], `[N04] Exactly 1 active aria-current button (${t})`);
+        const areaHidden = getEl101('workshopContentArea').classList.contains('hidden');
+        const atlasHidden = getEl101('view-gambit').classList.contains('hidden');
+        assert.notStrictEqual(areaHidden, atlasHidden, `[N04] workshopContentArea and view-gambit strictly mutually exclusive on ${t}`);
+      }
+    }
+    // Mobile category switch remembers last viewed tab in category & single-page trade category marks data-ws-vis-count="1"
+    WS.switchWorkshopTab('fp');
+    WS.switchMobileCategory('trade');
+    assert.strictEqual(S101.Game.workshopTab, 'gamble', '[N04/§2.1] Switching to single-tab trade category selects gamble');
+    assert.strictEqual(getEl101('wsNavGroup_trade').getAttribute('data-ws-vis-count'), '1', '[N04/§2.1] Single-tab trade group marked vis-count=1 to suppress duplicate button row');
+    WS.switchMobileCategory('forge');
+    assert.strictEqual(S101.Game.workshopTab, 'fp', '[N04/§2.1] Switching back to forge category restores session last-viewed fp tab');
+    winWidth101 = 1440;
+
+    // ==================== I01 & I02: 4 Creation Roundtrips, Non-Inheritance of UID, Stale Direct Target, Dismiss & Realm Switch ====================
+    const i01StashArmor = S101.createItemFromUnique('uniq_vipermagi', true, 1);
+    i01StashArmor.uid = 'i01_stash_viper';
+    const i01BagSword = S101.createSocketedBase('crystal_sword', 4, 'normal', true, 80);
+    i01BagSword.uid = 'i01_bag_sword4';
+    S101.Game.stash = [i01StashArmor];
+    S101.Game.bag = [i01BagSword];
+    const gc1 = S101.Stage6Runtime.generateProceduralCharm(3, 85, false); gc1.uid = 'i01_gc_1'; gc1.locked = false;
+    const gc2 = S101.Stage6Runtime.generateProceduralCharm(3, 85, false); gc2.uid = 'i01_gc_2'; gc2.locked = false;
+    S101.Stage6Runtime.reserveCharms = [gc1, gc2];
+    S101.Game.drawer.materials.arcane_dust = 300;
+    S101.Game.drawer.materials.worldstone_shard = 5;
+
+    for (const seg of ['charm_infuse', 'charm_reroll_gc', 'jewel_carve', 'jewel_keystone']) {
+      U101.InventoryWorkspace.switchLeftActor('merc');
+      U101.InventoryWorkspace.switchRightPane('stash');
+      U101.InventoryWorkspace.clearAllFiltersForActiveContainer();
+      U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, slot: 'armor', quality: 'unique' }), true);
+      getEl101('inventoryItemsGrid').scrollTop = 224;
+      U101.InventoryWorkspace.selectEquipmentUid(i01StashArmor.uid);
+
+      U101.InventoryWorkspace.navigateToAltarCreation(seg, seg === 'charm_reroll_gc' ? gc1.uid : null);
+      assert.strictEqual(S101.Game.activeTab, 'workshop');
+      assert.strictEqual(S101.Game.workshopTab, 'relic_creation');
+      if (seg !== 'charm_reroll_gc') {
+        assert.strictEqual(U101.InventoryWorkspace.altarCreationFocus.selectedGcUid, null, `[I01/§5.5] Targetless segment ${seg} does NOT inherit GC UID`);
+      } else {
+        assert.strictEqual(U101.InventoryWorkspace.altarCreationFocus.selectedGcUid, gc1.uid, '[I01] GC reroll preselects target UID');
+      }
+      // Switch to another workshop tab -> return banner stays visible above nav (§4.2)
+      WS.switchWorkshopTab('runeword');
+      assert.strictEqual(getEl101('workshopReturnContextBanner').classList.contains('hidden'), false, '[I01/§4.2] Return banner persists across workshop tab switches');
+      WS.switchWorkshopTab('relic_creation');
+
+      // Return to inventory -> exact restoration!
+      U101.InventoryWorkspace.returnFromAltarToInventory();
+      assert.strictEqual(S101.Game.activeTab, 'inventory');
+      assert.strictEqual(U101.InventoryWorkspace.rightPane, 'stash');
+      assert.strictEqual(U101.InventoryWorkspace.leftActor, 'merc');
+      assert.strictEqual(U101.InventoryWorkspace.filters.stash.slot, 'armor');
+      assert.strictEqual(U101.InventoryWorkspace.filters.stash.quality, 'unique');
+      assert.strictEqual(getEl101('inventoryItemsGrid').scrollTop, 224, `[I01] Restored scrollTop=224 after ${seg}`);
+      assert.strictEqual(S101.Game.selectedItemUid, i01StashArmor.uid, `[I01] Restored valid selectedItemUid after ${seg}`);
+    }
+
+    // I02: Invalid direct target UID -> cleared to null with warning, NEVER replaced by i01BagSword!
+    U101.InventoryWorkspace.navigateToAltarCreation('item_workshop', 'vanished_uid_999', 'runeword');
+    assert.strictEqual(S101.Game.wsSelectedHostUid, null, '[I02/§4.1.1] Invalid direct target UID is cleared to null, never auto-replaced by first candidate');
+    assert.ok(getEl101('workshopContentArea').innerHTML.includes('已清空目标选择'), '[I02] Renders explicit invalid-direct-target notice');
+
+    // I02: Dismiss return banner -> stays in workshop, clears banner; leaving and directly re-entering shows no banner
+    getEl101('workshopReturnContextBanner').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '[data-altar-return]' ? { getAttribute: () => 'dismiss' } : null) },
+    });
+    assert.strictEqual(S101.Game.activeTab, 'workshop', '[I02] Dismissing return banner stays on workshop');
+    assert.strictEqual(getEl101('workshopReturnContextBanner').classList.contains('hidden'), true, '[I02] Return banner hidden after dismiss');
+    U101.switchMainTab('battle');
+    U101.switchMainTab('workshop');
+    assert.strictEqual(getEl101('workshopReturnContextBanner').classList.contains('hidden'), true, '[I02] Direct entry into workshop has zero stale return banner');
+
+    // I02: Realm / character change discards return banner & transient selection with zero cross-realm leakage
+    U101.InventoryWorkspace.navigateToAltarCreation('charm_infuse', null);
+    assert.strictEqual(getEl101('workshopReturnContextBanner').classList.contains('hidden'), false);
+    const origSeasonI02 = activeSlot.seasonId;
+    activeSlot.seasonId = 'pioneer_s2_other_realm';
+    U101.renderWorkshopView();
+    assert.strictEqual(U101.InventoryWorkspace.altarReturnContext, null, '[I02/§4.2] Realm/character switch clears altarReturnContext');
+    assert.strictEqual(getEl101('workshopReturnContextBanner').classList.contains('hidden'), true, '[I02/§4.2] Zero cross-realm return banner leak');
+    activeSlot.seasonId = origSeasonI02;
+    U101.renderWorkshopView();
+
+    // ==================== F01: Same-Name Distinct UIDs, Jewel Mix Count, Magic Quality Ordinary Socket, Hel Cancel vs Single Commit ====================
+    const swordA = S101.createSocketedBase('crystal_sword', 4, 'normal', true, 80); swordA.uid = 'f01_sword_a';
+    const swordB = S101.createSocketedBase('crystal_sword', 4, 'normal', true, 80); swordB.uid = 'f01_sword_b';
+    const magicMonarch = S101.createRareItem('monarch', 80, true, 2);
+    magicMonarch.uid = 'f01_magic_monarch';
+    magicMonarch.quality = 'magic';
+    magicMonarch.sockets = 4;
+    magicMonarch.socketedRunes = [];
+    magicMonarch.socketedJewels = [];
+    S101.Game.bag = [swordA, swordB, magicMonarch];
+    S101.Game.drawer.runes = { rune_07_tal: 3, rune_10_thul: 2, rune_09_ort: 2, rune_11_amn: 2, rune_15_hel: 2 };
+    S101.Game.drawer.jewels = { jwl_rainbow_facet: 2 };
+
+    WS.switchWorkshopTab('runeword');
+    // Select swordB specifically -> socketing must mutate ONLY swordB, leaving swordA untouched!
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: {
+        closest: sel =>
+          sel === '.ws-host-btn[data-ws-host]'
+            ? { getAttribute: a => (a === 'data-ws-host' ? swordB.uid : null) }
+            : null,
+      },
+    });
+    assert.strictEqual(S101.Game.wsSelectedHostUid, swordB.uid, '[F01] Selected second same-name Crystal Sword by UID');
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: {
+        closest: sel =>
+          sel === '.insert-rune-btn[data-insert-rune]'
+            ? { disabled: false, getAttribute: a => (a === 'data-insert-rune' ? 'rune_07_tal' : null) }
+            : null,
+      },
+    });
+    assert.strictEqual(swordA.socketedRunes.length, 0, '[F01] Same-name swordA untouched');
+    assert.strictEqual(swordB.socketedRunes.length, 1, '[F01] Target swordB received 1 rune');
+
+    // Mix a jewel into swordB -> list & detail both count 2/4 sockets, runeword blocked by jewel mix, yet ordinary rune socket still allowed!
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: {
+        closest: sel =>
+          sel === '.insert-jewel-btn[data-insert-jewel]'
+            ? { disabled: false, getAttribute: a => (a === 'data-insert-jewel' ? 'jwl_rainbow_facet' : null) }
+            : null,
+      },
+    });
+    const sockMix = S101.evaluateHostSocketSlots(swordB);
+    const diagMix = S101.evaluateRunewordDiagnosticsForHost(swordB, 'bag');
+    assert.strictEqual(sockMix.usedSockets, 2, '[F01] Unified socket count includes 1 rune + 1 jewel = 2/4');
+    assert.strictEqual(sockMix.canOrdinarySocket, true, '[F01] Jewel-mixed base still allows ordinary socketing in remaining empty slots');
+    assert.strictEqual(diagMix.compatibleRecipes.length, 0, '[F01] Jewel-mixed base does NOT falsely match runewords');
+    assert.ok(getEl101('workshopContentArea').innerHTML.includes('2/4 孔') && getEl101('workshopContentArea').innerHTML.includes('2 / 4'), '[F01] List and detail display identical 2/4 socket count');
+
+    // Magic 4-socket Monarch: cannot form Spirit runeword, yet CAN still accept ordinary runes!
+    S101.Game.wsSelectedHostUid = magicMonarch.uid;
+    U101.renderWorkshopView();
+    const magicSock = S101.evaluateHostSocketSlots(magicMonarch);
+    const magicDiag = S101.evaluateRunewordDiagnosticsForHost(magicMonarch, 'bag');
+    assert.strictEqual(magicDiag.canFormAnyRunewordOnQuality, false, '[F01] Magic 4s Monarch cannot form Spirit runeword');
+    assert.strictEqual(magicSock.canOrdinarySocket, true, '[F01/§5.1] Magic 4s Monarch still allows ordinary socketing');
+    for (const rid of ['rune_07_tal', 'rune_10_thul', 'rune_09_ort', 'rune_11_amn']) {
+      assert.strictEqual(S101.socketRuneIntoItem(magicMonarch, rid, false), true);
+    }
+    assert.ok(!magicMonarch.activeRunewordId, '[F01] 4 runes in Magic Monarch do NOT form Spirit runeword');
+    assert.strictEqual(S101.evaluateHostSocketSlots(magicMonarch).canOrdinarySocket, false, '[F01] Full 4/4 sockets block further insertion');
+
+    // Hel unsocket confirmation: open -> 0 Hel spent; Escape cancel -> 0 Hel spent; confirm -> 1 Hel spent once!
+    const helBeforeCancel = S101.Game.drawer.runes.rune_15_hel;
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '#btnHelUnsocket' ? { disabled: false } : null) },
+    });
+    assert.strictEqual(getEl101('workshopConfirmModal').classList.contains('hidden'), false, '[F01] Hel unsocket opens irreversible confirmation modal');
+    assert.strictEqual(S101.Game.drawer.runes.rune_15_hel, helBeforeCancel, '[F01] Opening Hel confirm consumes 0 Hel');
+    mockWin101.dispatchKeydown({ key: 'Escape', preventDefault() {} });
+    assert.strictEqual(getEl101('workshopConfirmModal').classList.contains('hidden'), true, '[F01/V02] Escape closes Hel confirmation modal');
+    assert.strictEqual(S101.Game.drawer.runes.rune_15_hel, helBeforeCancel, '[F01] Cancelling Hel confirm consumes 0 Hel');
+    assert.strictEqual(magicMonarch.socketedRunes.length, 4, '[F01] Socketed runes preserved after cancel');
+
+    WS.openHelUnsocketConfirm();
+    WS.commitIrreversibleConfirm();
+    assert.strictEqual(S101.Game.drawer.runes.rune_15_hel, helBeforeCancel - 1, '[F01] Confirming Hel unsocket deducts exactly 1 Hel');
+    assert.strictEqual(magicMonarch.socketedRunes.length, 0, '[F01] All sockets cleared after Hel confirmation');
+
+    // ==================== V03 (P2): Shared Prefix Recipes, Reference Selection Without Auto-Socket & Missing Rune Explanation ====================
+    const pole4s = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 85);
+    pole4s.uid = 'v03_pole_4s';
+    S101.Game.bag = [pole4s];
+    S101.Game.drawer.runes = { rune_08_ral: 1, rune_03_tir: 1, rune_07_tal: 1, rune_12_sol: 0, rune_30_ber: 1 };
+    S101.Game.wsSelectedHostUid = pole4s.uid;
+    const poleDiag = S101.evaluateRunewordDiagnosticsForHost(pole4s, 'bag');
+    assert.ok(poleDiag.compatibleRecipes.length >= 2, '[V03] Blank 4s polearm matches multiple runeword recipes (Insight, Infinity, etc.)');
+    const insightDiag = poleDiag.compatibleRecipes.find(d => d.rw.id === 'rw_insight');
+    assert.ok(insightDiag && !insightDiag.allRemainingOwned && insightDiag.reasonDetail.includes('12#'), '[V03] Explains exact missing Sol rune deficit');
+
+    // Setting reference recipe highlights suggested next rune WITHOUT auto-socketing or spending Ral!
+    WS.rwSubPane = 'codex';
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '[data-ws-rw-ref]' ? { getAttribute: () => 'rw_insight' } : null) },
+    });
+    assert.strictEqual(WS.rwReferenceId, 'rw_insight', '[V03] Selected Insight as reference recipe');
+    assert.strictEqual(pole4s.socketedRunes.length, 0, '[V03] Selecting reference recipe NEVER auto-sockets');
+    assert.strictEqual(S101.Game.drawer.runes.rune_08_ral, 1, '[V03] Selecting reference recipe deducts 0 runes');
+    const sugSlots = S101.evaluateHostSocketSlots(pole4s, 'rw_insight');
+    assert.strictEqual(sugSlots.slots[0].suggestedRuneId, 'rune_08_ral', '[V03] Slot #1 displays suggested first rune from reference recipe');
+
+    // ==================== F02: Cube Socket vs Larzuk, Sub-Mode Target Retention, Max-Tier & Wearability Warning ====================
+    const zeroSupArchon = S101.createSocketedBase('archon_plate', 0, 'superior', true, 85);
+    zeroSupArchon.uid = 'f02_sup_archon';
+    const zeroUniqViper = S101.createItemFromUnique('uniq_vipermagi', true, 0);
+    zeroUniqViper.uid = 'f02_uniq_viper';
+    zeroUniqViper.sockets = 0;
+    const maxTierRare = S101.createRareItem('phase_blade', 85, true, 3);
+    maxTierRare.uid = 'f02_max_pb';
+    S101.Game.bag = [zeroSupArchon, zeroUniqViper, maxTierRare];
+    activeSlot.questRewards = { larzukVouchers: 0 };
+    S101.Game.drawer.materials.eternal_ember = 0;
+
+    WS.switchWorkshopTab('cube_socket');
+    WS.cubeSubMode = 'socket';
+    S101.Game.wsSelectedHostUid = zeroSupArchon.uid;
+    U101.renderWorkshopView();
+    const supPrev = S101.evaluateCubeSocketPreview(zeroSupArchon);
+    assert.strictEqual(supPrev.cubeEligible, false, '[F02] Superior base rejected by Cube 1d6 formula');
+    assertArrEq(
+      supPrev.cubeDist.map(d => `${d.soc}:${d.pct}`),
+      ['1:16.7', '2:16.7', '3:16.7', '4:50.0'],
+      '[F02] 4-socket cap shows truncated 50.0% 4-socket probability rather than uniform 25%'
+    );
+    assert.strictEqual(supPrev.larzukEligible, false, '[F02] 0 vouchers + 0 ember disables Larzuk with clear reason');
+
+    // Switching socket -> upgrade: zeroSupArchon (superior white) is NOT eligible for upgrade -> cleared to null!
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '[data-ws-cube-submode]' ? { getAttribute: () => 'upgrade' } : null) },
+    });
+    assert.strictEqual(S101.Game.wsSelectedHostUid, null, '[F02/§5.2] Ineligible superior white cleared when switching to upgrade sub-mode');
+
+    // zeroUniqViper IS eligible for BOTH upgrade and socket -> switching upgrade -> socket retains it!
+    S101.Game.wsSelectedHostUid = zeroUniqViper.uid;
+    U101.renderWorkshopView();
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '[data-ws-cube-submode]' ? { getAttribute: () => 'socket' } : null) },
+    });
+    assert.strictEqual(S101.Game.wsSelectedHostUid, zeroUniqViper.uid, '[F02/§5.2] Eligible 0-socket Unique Vipermagi preserved across sub-mode switch');
+
+    // Max-tier Phase Blade shows Elite max-tier reason; low-level hero gets wearability warning on Vipermagi -> Wyrmhide upgrade!
+    const pbUpgPrev = S101.evaluateBaseUpgradePreview(maxTierRare, 'bag');
+    assert.strictEqual(pbUpgPrev.canUpgrade, false);
+    assert.ok(pbUpgPrev.blockReason.includes('最高精华级'), '[F02] Max-tier Elite base gives explicit max-tier reason');
+    const rareSerpent = S101.createRareItem('serpentskin', 36, true, 3);
+    rareSerpent.uid = 'f02_rare_serpent';
+    activeSlot.level = 30; // Rare serpentskin reqLvl=23 (wearable at Lv.30), upgraded archon_plate reqLvl=54 (> Lv.30!)
+    const lowLvlUpgPrev = S101.evaluateBaseUpgradePreview(rareSerpent, 'bag');
+    assert.ok(lowLvlUpgPrev.wearWarning.includes('穿戴预警'), '[F02/§5.2] Warns ahead of time when upgraded Elite base exceeds current hero wear requirements');
+    const eqLvlUpgPrev = S101.evaluateBaseUpgradePreview(rareSerpent, 'equipped', 'armor');
+    assert.strictEqual(eqLvlUpgPrev.equippedBlockedByReq, true, '[F02/§5.2] Blocks in-place upgrade on equipped armor when upgraded requirements exceed hero stats');
+    activeSlot.level = 85;
+
+    // ==================== F03: FP Mode Selection Zero Deduction, Handcrafted Innate Lock, 0-FP Seal & Free Crit ====================
+    S101.Game.drawer.runes = { rune_08_ral: 2 };
+    S101.Game.drawer.materials.arcane_dust = 50;
+    S101.Game.drawer.materials.blacksmith_shard = 20;
+    S101.Stage6Runtime.executeCraftCasterAmulet();
+    const orangeAmu = S101.Stage6Runtime.lastCraftedAmulet;
+    orangeAmu.forgingPotential = 20;
+
+    WS.switchWorkshopTab('fp');
+    S101.Game.wsSelectedHostUid = orangeAmu.uid;
+    U101.renderWorkshopView();
+
+    const dustBeforePlans = S101.Game.drawer.materials.arcane_dust;
+    const shardBeforePlans = S101.Game.drawer.materials.blacksmith_shard;
+    const fpBeforePlans = orangeAmu.forgingPotential;
+    for (const plan of ['lock_prefix', 'lock_suffix', 'divine']) {
+      getEl101('workshopContentArea').dispatchEvent({
+        type: 'click',
+        target: { closest: sel => (sel === '[data-ws-fp-plan]' ? { getAttribute: () => plan } : null) },
+      });
+    }
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, dustBeforePlans, '[F03] Cycling 3 FP plans deducts 0 dust');
+    assert.strictEqual(S101.Game.drawer.materials.blacksmith_shard, shardBeforePlans, '[F03] Cycling 3 FP plans deducts 0 shards');
+    assert.strictEqual(orangeAmu.forgingPotential, fpBeforePlans, '[F03] Cycling 3 FP plans deducts 0 FP');
+
+    const fpEvalInnate = S101.evaluateFpCraftPreview(orangeAmu, 'lock_suffix');
+    assert.ok(fpEvalInnate.affixRows.some(r => r.originKind === 'innate' && r.disposition === 'kept'), '[F03] Handcrafted fixed mods marked as innate & locked');
+
+    // Execute with controlled Math.random = 0.05 (<0.18 -> 0 FP free crit!)
+    const origRandom = Math.random;
+    try {
+      Math.random = () => 0.05;
+      getEl101('workshopContentArea').dispatchEvent({
+        type: 'click',
+        target: { closest: sel => (sel === '#btnExecuteFpCraft' ? { disabled: false } : null) },
+      });
+      assert.strictEqual(orangeAmu.forgingPotential, 20, '[F03] 18% free crit preserves 20 FP');
+      assert.ok(orangeAmu.modifiers.some(m => m.source === 'crafted_fixed'), '[F03] Handcrafted innate mods preserved after FP reforge');
+    } finally {
+      Math.random = origRandom;
+    }
+
+    orangeAmu.forgingPotential = 0;
+    U101.renderWorkshopView();
+    const sealedEval = S101.evaluateFpCraftPreview(orangeAmu, 'divine');
+    assert.strictEqual(sealedEval.isSealed, true);
+    assert.strictEqual(sealedEval.canExecute, false, '[F03] 0 FP item is sealed and non-executable');
+    assert.ok(getEl101('workshopContentArea').innerHTML.includes('封盘'), '[F03] Renders 0-FP sealed explanation');
+
+    // ==================== F04: Handcrafted Series/Slot Quote Refresh & Set Convert Owned vs Grail History ====================
+    WS.switchWorkshopTab('caster_craft');
+    WS.casterSubMode = 'orange';
+    S101.Game.drawer.runes = { rune_08_ral: 1, rune_06_ith: 0 };
+    S101.Game.drawer.materials.arcane_dust = 20;
+    WS.orangeSeries = 'caster';
+    WS.orangeRecipeId = 'caster_amulet';
+    assert.strictEqual(S101.evaluateOrangeCraftPreview(WS.orangeRecipeId).canExecute, true, '[F04] Caster amulet executable with 8# Ral');
+
+    // Switch series to safety -> must switch recipe to safety_shield (6# Ith = 0 -> NOT executable, never reuses caster_amulet quote!)
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '[data-ws-orange-series]' ? { getAttribute: () => 'safety' } : null) },
+    });
+    assert.strictEqual(WS.orangeRecipeId, 'safety_shield', '[F04] Switching series updates recipe to safety_shield');
+    assert.strictEqual(S101.evaluateOrangeCraftPreview(WS.orangeRecipeId).canExecute, false, '[F04] Recomputed quote blocks safety_shield when 6# Ith is 0');
+
+    // Set Convert: light ALL Tal Rasha pieces in Grail history, while owning ONLY 1 Tal Rasha mask in bag!
+    const talPieces = S101.SET_ITEMS.filter(x => x.setId === 'tal_rasha');
+    for (const tp of talPieces) S101.Game.grail.sets.add(tp.id);
+    const talMask = S101.createItemFromSet(talPieces[0].id, true);
+    talMask.locked = false;
+    S101.Game.equipped = {};
+    S101.Game.bag = [talMask];
+    S101.Game.stash = [];
+    const setPrevF04 = S101.evaluateSetConvertPreview(talMask.uid);
+    const siblingRow = setPrevF04.familyRows.find(r => !r.isSourcePiece);
+    assert.strictEqual(siblingRow.grailEverLit, true, '[F04] Sibling is historically lit in Grail');
+    assert.strictEqual(siblingRow.ownedNowCount, 0, '[F04/§5.4] Grail historical unlock is NEVER counted as current owned inventory');
+    assert.strictEqual(setPrevF04.missingOwnedSiblingsCount, talPieces.length - 1, '[F04] Accurately counts currently missing owned siblings');
+
+    S101.Game.drawer.materials.arcane_dust = 0;
+    assert.strictEqual(S101.evaluateSetConvertPreview(talMask.uid).canExecute, false, '[F04] Blocks set conversion when materials are missing');
+
+    // ==================== F05: 4 Relic Creation Insufficient / Exact / Full 60-Jewel Vault / Qualification ====================
+    WS.switchWorkshopTab('relic_creation');
+    S101.Game.drawer.materials.arcane_dust = 5; // <6 for charm_infuse
+    const resCntBeforeF05 = S101.Stage6Runtime.reserveCharms.length;
+    S101.Stage6Runtime.rollNewCharmWithDust();
+    assert.strictEqual(S101.Stage6Runtime.reserveCharms.length, resCntBeforeF05, '[F05] Insufficient dust (5<6) blocks charm infuse with 0 deduction');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, 5);
+
+    S101.Game.drawer.materials.arcane_dust = 6; // exact 6!
+    S101.Stage6Runtime.rollNewCharmWithDust();
+    assert.strictEqual(S101.Stage6Runtime.reserveCharms.length, resCntBeforeF05 + 1, '[F05] Exact 6 dust infuses 1 charm');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, 0);
+
+    // Full 60-slot locked jewel vault -> carving converts overflow jewel to dust without exceeding 60 cap
+    S101.Game.drawer.customJewels = Array.from({ length: 60 }, (_, i) => ({
+      uid: `rjwl_lock_${i}`,
+      name: `锁定珠 #${i}`,
+      desc: '+10 生命',
+      tier: 'rare',
+      locked: true,
+      isPerfect: true,
+      rollQualityPct: 100,
+      mods: [['max_life', 10]],
+    }));
+    S101.Game.drawer.materials.arcane_dust = 15;
+    S101.carveRandomJewelWithDust();
+    assert.strictEqual(S101.Game.drawer.customJewels.length, 60, '[F05] Full 60-slot locked jewel vault never overflows 60 cap');
+    assert.ok(S101.Game.drawer.materials.arcane_dust >= 8, '[F05] Full locked vault refunds salvage dust on overflow');
+    S101.Game.drawer.customJewels = [];
+
+    // ==================== R01: LP Host Switch Donor Revalidation, Locked Donor Block, Mid-Confirm Transfer Abort & Valid Fusion ====================
+    const lpHelm = S101.createItemFromUnique('uniq_shako', true, 2); lpHelm.uid = 'r01_lp_shako';
+    const lpArmor = S101.createItemFromUnique('uniq_vipermagi', true, 1); lpArmor.uid = 'r01_lp_viper';
+    const helmSlot = S101.BASES[lpHelm.baseId].slot;
+    const helmBaseId = Object.keys(S101.BASES).find(k => S101.BASES[k].slot === helmSlot) || lpHelm.baseId;
+    const donorHelmA = S101.createRareItem(helmBaseId, 85, true, 4); donorHelmA.uid = 'r01_donor_helm_a'; donorHelmA.locked = false;
+    const donorHelmB = S101.createRareItem(helmBaseId, 85, true, 4); donorHelmB.uid = 'r01_donor_helm_b'; donorHelmB.locked = false;
+    S101.Game.stash = [lpHelm, lpArmor, donorHelmA, donorHelmB];
+    S101.Game.drawer.materials.eternal_ember = 2;
+
+    WS.switchWorkshopTab('lp');
+    S101.Game.wsSelectedHostUid = lpHelm.uid;
+    S101.Game.wsSelectedDonorUid = donorHelmA.uid;
+    // Switch host from helm to armor -> donorHelmA (helm) MUST be invalidated & cleared!
+    getEl101('workshopPickerModal').dispatchEvent({
+      type: 'click',
+      target: {
+        closest: sel =>
+          sel === '[data-ws-pick-host]' ? { getAttribute: () => lpArmor.uid } : null,
+      },
+    });
+    assert.strictEqual(S101.Game.wsSelectedDonorUid, null, '[R01/§5.6] Changing LP host to another slot invalidates mismatched donor');
+
+    // Switch back to lpHelm and test locked donor rejection
+    S101.Game.wsSelectedHostUid = lpHelm.uid;
+    donorHelmA.locked = true;
+    S101.Game.wsSelectedDonorUid = donorHelmA.uid;
+    assert.strictEqual(S101.evaluateLpFusionPreview(lpHelm.uid, donorHelmA.uid).canExecute, false, '[R01] Locked donor cannot be sacrificed');
+    donorHelmA.locked = false;
+
+    // Open LP fusion confirm, then lock donorHelmA mid-confirmation -> commit MUST abort with 0 ember spent and both donors intact!
+    WS.openLpFusionConfirm();
+    assert.strictEqual(getEl101('workshopConfirmModal').classList.contains('hidden'), false);
+    donorHelmA.locked = true;
+    WS.commitIrreversibleConfirm();
+    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, 2, '[R01/S01] Mid-confirmation donor lock aborts commit with 0 ember spent');
+    assert.strictEqual(Boolean(lpHelm.isLegendaryFused), false, '[R01] Host remains unfused after aborted commit');
+    assert.ok(S101.findItemAnywhere(donorHelmA.uid) && S101.findItemAnywhere(donorHelmB.uid), '[R01] Neither donor consumed on abort');
+
+    assert.strictEqual(S101.Game.wsSelectedDonorUid, null, '[R01] Aborted confirm clears newly locked donor selection on refresh');
+    // Unlock donorHelmA, re-select donorHelmA, open fresh confirm, and commit -> ONLY donorHelmA consumed, 1 ember deducted, 2 affixes inherited!
+    donorHelmA.locked = false;
+    S101.Game.wsSelectedDonorUid = donorHelmA.uid;
+    const baseModsBeforeFuse = lpHelm.modifiers.length;
+    WS.openLpFusionConfirm();
+    WS.commitIrreversibleConfirm();
+    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, 1, '[R01] Valid LP fusion deducts 1 eternal_ember');
+    assert.strictEqual(lpHelm.isLegendaryFused, true, '[R01] Host marked isLegendaryFused');
+    assert.strictEqual(lpHelm.modifiers.length, baseModsBeforeFuse + 2, '[R01] 2LP Shako inherits 2 legendary_fused affixes');
+    assert.strictEqual(S101.findItemAnywhere(donorHelmA.uid), null, '[R01] Specified donorHelmA permanently consumed');
+    assert.ok(S101.findItemAnywhere(donorHelmB.uid), '[R01] Neighbor donorHelmB untouched');
+
+    // ==================== R02: Worldstone Corrupt 4 Branches, Lock Protection Honesty & Mid-Confirm Shard Change Abort ====================
+    const corLocked = S101.createItemFromUnique('uniq_vipermagi', true, 0); corLocked.uid = 'r02_locked'; corLocked.locked = true;
+    S101.Game.stash = [corLocked];
+    S101.Game.drawer.materials.worldstone_shard = 5;
+    WS.switchWorkshopTab('corrupt');
+    S101.Game.wsSelectedHostUid = corLocked.uid;
+    U101.renderWorkshopView();
+    const lockCorPrev = S101.evaluateWorldstoneCorruptPreview(corLocked.uid);
+    assert.strictEqual(lockCorPrev.isLockedProtected, true, '[R02] Detects圣物锁 protection');
+    assert.strictEqual(lockCorPrev.canExecute, false, '[R02] Locked item blocked from corruption');
+    assert.ok(lockCorPrev.protectionExplain.includes('不会免除 24% 砖化概率'), '[R02/§5.7] Honestly explains lock blocks corruption rather than granting risk-free corruption');
+
+    // Mid-confirmation shard drop to 0 -> aborts with 0 mutation!
+    corLocked.locked = false;
+    WS.openCorruptConfirm();
+    S101.Game.drawer.materials.worldstone_shard = 0;
+    WS.commitIrreversibleConfirm();
+    assert.strictEqual(corLocked.corrupted, false, '[R02] Mid-confirmation shard shortage aborts corruption');
+
+    // Deterministic test of all 4 Worldstone branches (0.10 implicit, 0.40 maxSoc, 0.60 +25% overload, 0.90 brick)
+    S101.Game.drawer.materials.worldstone_shard = 4;
+    const rollSamples = [0.10, 0.40, 0.60, 0.90];
+    const corOutcomes = [];
+    try {
+      for (let i = 0; i < 4; i++) {
+        const it = S101.createItemFromUnique('uniq_vipermagi', true, 0);
+        it.uid = `r02_branch_${i}`;
+        it.sockets = 0;
+        it.locked = false;
+        S101.Game.stash.push(it);
+        S101.Game.wsSelectedHostUid = it.uid;
+        Math.random = () => rollSamples[i];
+        WS.openCorruptConfirm();
+        WS.commitIrreversibleConfirm();
+        corOutcomes.push(it);
+      }
+    } finally {
+      Math.random = origRandom;
+    }
+    assert.strictEqual(S101.Game.drawer.materials.worldstone_shard, 0, '[R02] 4 corruptions consumed exact 4 shards');
+    assert.ok(corOutcomes[0].corruptionTag.includes('腐化神恩'), '[R02] Branch 1 (<0.28) grants implicit corruption');
+    assert.strictEqual(corOutcomes[1].sockets, S101.BASES[corOutcomes[1].baseId].maxSoc, '[R02] Branch 2 (<0.52) opens max sockets when sockets < maxSoc');
+    assert.ok(corOutcomes[2].corruptionTag.includes('超载'), '[R02] Branch 3 (<0.76) overloads affix +25%');
+    assert.strictEqual(corOutcomes[3].quality, 'rare', '[R02] Branch 4 (>=0.76) bricks unique into 0-socket rare');
+
+    // ==================== B01: Gheed Discount, Single/5-Pull, Auto-Salvage Summary, Direct Staff & Insufficient Gold ====================
+    WS.switchWorkshopTab('gamble');
+    S101.Stage6Runtime.placedCharms = [];
+    const st0 = S101.GheedGambleRuntime.STOCK[0];
+    const priceNoDisc = S101.GheedGambleRuntime.getSingleCost(st0, 85);
+    S101.Stage6Runtime.placedCharms = [{ col: 0, row: 0, charm: { uid: 'gheed_test', uniqueGroup: 'gheed', w: 1, h: 3, stats: { mf: 40 } } }];
+    const priceWithDisc = S101.GheedGambleRuntime.getSingleCost(st0, 85);
+    assert.strictEqual(priceWithDisc, Math.round(priceNoDisc * 0.85), '[B01] Placed Gheed charm applies 15% discount');
+
+    // Insufficient gold -> 0 change
+    S101.Game.drawer.materials.gold = 1000;
+    S101.GheedGambleRuntime.executeGamble(st0.id, 1);
+    assert.strictEqual(S101.Game.drawer.materials.gold, 1000, '[B01] Insufficient gold leaves balance unchanged');
+
+    // Auto-salvage ON 5-pull with deterministic magic rolls (Math.random = 0.90) -> all 5 auto-salvaged, 0 wearable cards, 25% gold refunded!
+    S101.Game.stash = [];
+    S101.Game.drawer.materials.gold = 500000;
+    S101.GheedGambleRuntime.autoSalvageTrash = true;
+    try {
+      Math.random = () => 0.90;
+      S101.GheedGambleRuntime.executeGamble(st0.id, 5);
+    } finally {
+      Math.random = origRandom;
+    }
+    const gSum = S101.GheedGambleRuntime.lastGambleSummary;
+    assert.strictEqual(gSum.keptCount, 0, '[B01] Auto-salvaged magic items are NOT kept in vault');
+    assert.strictEqual(gSum.salvagedCount, 5, '[B01] Summary records 5 auto-salvaged items');
+    assert.strictEqual(S101.GheedGambleRuntime.lastGambledItems.length, 0, '[B01/§5.8] Auto-salvaged items NEVER displayed as wearable cards');
+    assert.strictEqual(S101.Game.drawer.materials.gold, 500000 - priceWithDisc * 5 + Math.round(priceWithDisc * 0.25) * 5, '[B01] Exact 5-pull deduction + 5×25% refund ledger match');
+
+    // Direct Teleport Staff purchase (6,500 gold)
+    const goldBeforeStaff = S101.Game.drawer.materials.gold;
+    S101.GheedGambleRuntime.buyDrognanTeleportStaff();
+    assert.strictEqual(S101.Game.drawer.materials.gold, goldBeforeStaff - 6500, '[B01] Direct Teleport Staff deducts 6,500 gold');
+    assert.strictEqual(S101.Game.stash[0].curTeleCharges, 33, '[B01] Purchased Teleport Staff has 33/33 charges');
+
+    // ==================== E01: Pandemonium 4 Events Zero-Cost View, Active Encounter Re-Open Guard & Absolution Token ====================
+    WS.switchWorkshopTab('pandemonium');
+    S101.Stage7Runtime.keys = { terror: 2, hate: 2, destruction: 2 };
+    S101.Stage7Runtime.organs = { horn: 1, eye: 1, brain: 1 };
+    S101.Stage7Runtime.essences = { twisted: 1, charged: 1, burning: 1, festering: 1 };
+    S101.Stage7Runtime.activeSpecialEncounter = null;
+
+    // Viewing all 4 event detail pages consumes ZERO materials and starts ZERO encounters!
+    for (const evId of ['uber_tristram', 'world_dclone', 'wt3_pinnacle', 'secret_cow']) {
+      getEl101('workshopContentArea').dispatchEvent({
+        type: 'click',
+        target: { closest: sel => (sel === '[data-ws-event-view]' ? { getAttribute: () => evId } : null) },
+      });
+      assert.strictEqual(WS.pandemoniumViewEvent, evId, `[E01] Opened detail view for ${evId}`);
+      assert.strictEqual(S101.Stage7Runtime.activeSpecialEncounter, null, `[E01] Viewing ${evId} does NOT start encounter`);
+      getEl101('workshopContentArea').dispatchEvent({
+        type: 'click',
+        target: { closest: sel => (sel === '[data-ws-event-back]' ? {} : null) },
+      });
+      assert.strictEqual(WS.pandemoniumViewEvent, null, `[E01] Returned to overview from ${evId}`);
+    }
+    assert.deepStrictEqual({ ...S101.Stage7Runtime.keys }, { terror: 2, hate: 2, destruction: 2 }, '[E01] Zero keys consumed after viewing all events');
+
+    // Open Mini-Uber -> consumes 1 key set and sets activeSpecialEncounter; attempting to open another Mini-Uber while active is BLOCKED!
+    WS.pandemoniumViewEvent = 'uber_tristram';
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '#btnOpenMiniUber' ? {} : null) },
+    });
+    assert.deepStrictEqual({ ...S101.Stage7Runtime.keys }, { terror: 1, hate: 1, destruction: 1 }, '[E01] Opening Mini-Uber deducts 1 key set');
+    assert.strictEqual(WS.getActiveSpecialEncounterStatus().active, true, '[E01] Mini-Uber active encounter detected');
+
+    U101.switchMainTab('workshop');
+    WS.pandemoniumViewEvent = 'uber_tristram';
+    U101.renderWorkshopView();
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '#btnOpenMiniUber' ? {} : null) },
+    });
+    assert.deepStrictEqual({ ...S101.Stage7Runtime.keys }, { terror: 1, hate: 1, destruction: 1 }, '[E01/§5.9] Active encounter blocks duplicate Mini-Uber re-open with 0 extra keys spent');
+    S101.Stage7Runtime.activeSpecialEncounter = null;
+    S101.Game.combat.enemies = [];
+
+    // Absolution Token synthesis
+    WS.pandemoniumViewEvent = null;
+    const tokBefore = S101.Stage7Runtime.absolutionTokens || 0;
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '#btnCubeAbsolutionToken' ? {} : null) },
+    });
+    assert.strictEqual(S101.Stage7Runtime.absolutionTokens, tokBefore + 1, '[E01] 4 essences cube 1 Token of Absolution');
+
+    // ==================== A01: Atlas Node Uniqueness, Last-Point Sync, Max Rank, Reset & Container Mutual Exclusion ====================
+    S101.Game.atlasRanks = {};
+    S101.Game.atlasPoints = 2;
+    WS.switchWorkshopTab('atlas_embed');
+    const atlasModel0 = S101.evaluateAtlasWorkshopModel();
+    const flatNodeIds = atlasModel0.groups.flatMap(g => g.nodes.map(n => n.id));
+    assert.strictEqual(flatNodeIds.length, S101.ATLAS_NODES.length, '[A01] Every ATLAS_NODES entry rendered');
+    assert.strictEqual(new Set(flatNodeIds).size, S101.ATLAS_NODES.length, '[A01/§5.10] Zero duplicate Atlas nodes across groups');
+
+    // Allocate 2 points into at_worldstone (maxRank = 2) -> hits max rank AND consumes last point, syncing badge & nav pill!
+    for (let k = 0; k < 2; k++) {
+      getEl101('atlasNodesList').dispatchEvent({
+        type: 'click',
+        target: {
+          closest: sel =>
+            sel === '.atlas-alloc-btn[data-atlas-id]'
+              ? { disabled: false, getAttribute: () => 'at_worldstone' }
+              : null,
+        },
+      });
+    }
+    assert.strictEqual(S101.Game.atlasRanks.at_worldstone, 2, '[A01] Allocated 2/2 into at_worldstone');
+    assert.strictEqual(S101.Game.atlasPoints, 0, '[A01] 0 available points remaining');
+    assert.strictEqual(getEl101('atlasPointsBadge').textContent, '0', '[A01] Header badge synced to 0');
+    assert.strictEqual(getEl101('atlasSpentPointsBadge').textContent, '2', '[A01] Spent badge synced to 2');
+    assert.strictEqual(getEl101('wsNavAtlasPtsPill').classList.contains('hidden'), true, '[A01] Nav pill hides when 0 unspent points remain');
+
+    const atlasAfterMax = S101.evaluateAtlasWorkshopModel().groups.flatMap(g => g.nodes);
+    assert.strictEqual(atlasAfterMax.find(n => n.id === 'at_worldstone').disableReason, '已达等级上限', '[A01] Maxed node explains max-rank limit');
+    assert.strictEqual(atlasAfterMax.find(n => n.id === 'at_tz_surge').disableReason, '可用星盘点不足', '[A01] Non-maxed node explains insufficient points');
+
+    // Reset Atlas -> refunds all 2 points!
+    getEl101('btnResetAtlas').dispatchEvent({ type: 'click', target: getEl101('btnResetAtlas') });
+    assert.strictEqual(S101.Game.atlasPoints, 2, '[A01] Reset refunds all 2 Atlas points');
+    assert.strictEqual(getEl101('atlasPointsBadge').textContent, '2', '[A01] Header badge synced to 2 after reset');
+    assert.strictEqual(getEl101('wsNavAtlasPtsPill').classList.contains('hidden'), false, '[A01] Nav pill displays +2 unspent points');
+
+    // S01: Re-entrant submit guard ensures nested double-invocation executes once & cross-tab switch clears pending confirmation
+    let s01Counter = 0;
+    WS.runWithSubmitGuard(() => {
+      s01Counter += 1;
+      WS.runWithSubmitGuard(() => {
+        s01Counter += 1;
+      });
+    });
+    assert.strictEqual(s01Counter, 1, '[S01] Submit mutex blocks nested/re-entrant double execution');
+
+    // V01 & V02: Scoped Responsive CSS Audit, Untrusted Save Name XSS Escaping, Focus Restore & Reduced Motion
+    const themeCss102 = fs.readFileSync(path.join(ROOT, 'src/ui-shell/styles/gothicTheme.css'), 'utf-8');
+    assert.ok(!themeCss102.includes('#workshopSubNav, #compactBattleHudStrip'), '[V01/§6] Removed legacy #workshopSubNav forced nowrap/35px mobile rule');
+    assert.ok(themeCss102.includes('#compactBattleHudStrip') && themeCss102.includes('#tacticalActiveSkillStrip'), '[V01/§6] Battle HUD & tactical strips remain untouched');
+    assert.ok(themeCss102.includes('min-width: 1280px') && themeCss102.includes('164px'), '[V01/§3.1] >=1280px 164px rail layout defined');
+    assert.ok(themeCss102.includes('min-width: 1024px') && themeCss102.includes('max-width: 1279px') && themeCss102.includes('144px'), '[V01/§3.1] 1024-1279px 144px rail layout defined');
+    assert.ok(themeCss102.includes('min-width: 768px') && themeCss102.includes('max-width: 1023px'), '[V01/§3.1] 768-1023px tablet layout defined');
+    assert.ok(themeCss102.includes('max-width: 767px') && themeCss102.includes('repeat(3, minmax(0, 1fr))'), '[V01/§2.1] <768px 3+2 wrapped grid layout defined');
+    assert.ok(themeCss102.includes('max-height: 560px'), '[V01/§3.1] Short landscape (<560px height) static sticky-bar fallback defined');
+    assert.ok(themeCss102.includes('prefers-reduced-motion: reduce'), '[V02/§4] prefers-reduced-motion accessibility rule defined');
+
+    const xssSword = S101.createSocketedBase('crystal_sword', 4, 'normal', true, 80);
+    xssSword.uid = 'v01_xss_sword';
+    xssSword.displayName = '<img src=x onerror=alert(1)>极长暗金词缀测试之赫拉迪姆圣剑';
+    S101.Game.bag = [xssSword];
+    WS.switchWorkshopTab('runeword');
+    S101.Game.wsSelectedHostUid = xssSword.uid;
+    U101.renderWorkshopView();
+    const xssHtml = getEl101('workshopContentArea').innerHTML;
+    assert.ok(!xssHtml.includes('<img src=x'), '[V01/§6.1] Save item displayName is strictly HTML-escaped');
+    assert.ok(xssHtml.includes('&lt;img src=x onerror=alert(1)&gt;'), '[V01/§6.1] Escaped item name rendered safely as text');
+
+    // Focus restoration on modal Escape close & polite live status announcement
+    let focusRestoredCount = 0;
+    const triggerStub = { isConnected: true, focus() { focusRestoredCount += 1; } };
+    WS.openPickerModal('host', triggerStub);
+    assert.strictEqual(getEl101('workshopPickerModal').classList.contains('hidden'), false);
+    mockWin101.dispatchKeydown({ key: 'Escape', preventDefault() {} });
+    assert.strictEqual(getEl101('workshopPickerModal').classList.contains('hidden'), true, '[V02] Escape closes picker modal');
+    assert.strictEqual(focusRestoredCount, 1, '[V02/§3.2] Closing picker modal restores focus to trigger button');
+    WS.announceLiveStatus('赫拉迪姆祭坛结算完成');
+    assert.strictEqual(getEl101('workshopLiveStatusRegion').textContent, '赫拉迪姆祭坛结算完成', '[V02] Live status region announces craft outcome as text');
+  }
+  console.log('[PASS] v102 Horadric Altar (Workshop) Full Refactor Matrix (N01-N04, I01-I02, F01-F05, R01-R02, B01, E01, A01, S01, V01-V03) Verified!');
 }

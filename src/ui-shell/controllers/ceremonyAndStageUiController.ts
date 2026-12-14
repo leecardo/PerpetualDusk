@@ -33,6 +33,7 @@ import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHe
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
+import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 export function syncLootFilterControlsUI() {
   const wChk = document.querySelector<HTMLInputElement>('#chkFilterWhite');
@@ -205,18 +206,8 @@ export const ProgressiveUiRuntime: any = {
     const sunderWrap = document.getElementById('sunderCheckboxLabelWrap');
     if (sunderWrap) sunderWrap.classList.toggle('hidden', !showSunder);
 
-    // 祭坛高阶子页渐进折叠：前期仅展示符文镶嵌、打孔升阶、FP洗练、基德赌博、圣杯图鉴
-    const showMidAltar = this.expertShowAll || isEndgame || (sl.level || 1) >= 24 || (Game.atlasPoints || 0) > 0 || Object.values<number>(Game.atlasRanks || {}).some(v => v > 0);
-    const hasLpItem = allItems.some(x => x.item && (x.item.legendaryPotential || 0) > 0);
-    const hasKeys = typeof Stage7Runtime !== 'undefined' && ((Stage7Runtime.keys?.terror || 0) + (Stage7Runtime.keys?.hate || 0) + (Stage7Runtime.keys?.destruction || 0) > 0);
-    const showLateAltar = this.expertShowAll || isEndgame || sl.difficulty !== 'normal' || (sl.level || 1) >= 40 || (mats.worldstone_shard || 0) > 0 || hasLpItem || hasKeys;
-
-    document.querySelectorAll('#workshopSubNav [data-ws-tier="mid"]').forEach(el => {
-      el.classList.toggle('hidden', !showMidAltar && Game.workshopTab !== el.getAttribute('data-ws'));
-    });
-    document.querySelectorAll('#workshopSubNav [data-ws-tier="late"]').forEach(el => {
-      el.classList.toggle('hidden', !showLateAltar && Game.workshopTab !== el.getAttribute('data-ws'));
-    });
+    // v102 §2.1：复用统一里程碑判定同步四分类与十子页可见性（mid / late 独立计算，隐藏空分类，保留当前页可见例外，不抢焦点）
+    WorkshopWorkspace.syncNavigationUI(this.expertShowAll);
   }
 };
 
@@ -1227,217 +1218,12 @@ export function attachStageAndChronicleUiExtensions(): void {
           </div>`;
         }).join('');
   },
-  renderCubeSocketWorkshop(area, allOwned) {
-    const candidates = allOwned.filter(x => (x.item.sockets || 0) === 0 && BASES[x.item.baseId].maxSoc > 0);
-    if (!candidates.some(x => x.item.uid === Game.wsSelectedHostUid) && candidates.length > 0) {
-      Game.wsSelectedHostUid = candidates[0].item.uid;
-    }
-    const host = (candidates.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
-    const base = host ? BASES[host.baseId] : null;
-    const dist = base ? this.getCubeSocketDist(base.maxSoc) : [];
-    const isNormalWhite = host && host.quality === 'normal';
-    const isSuperior = host && host.quality === 'superior';
-
-    area.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 space-y-1.5 max-h-80 overflow-y-auto">
-          <div class="text-xs font-semibold text-sky-200 mb-1">选择无孔底材或暗金/亮金装备（已预置无形0孔巨长斧与超强0孔执政官）：</div>
-          ${candidates.map(({ item, tag }) => `
-            <button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-sky-400 bg-sky-950/30' : 'border-stone-800 bg-stone-900'} text-xs">
-              <div class="flex justify-between">
-                <span class="font-bold ${qualityCssClass(item)}">${item.displayName}${item.ethereal ? ' [无形]' : ''}</span>
-                <span class="text-stone-400">${tag} · 上限${BASES[item.baseId].maxSoc}孔</span>
-              </div>
-            </button>
-          `).join('') || '<div class="text-xs text-stone-500">当前无 0 孔可打孔装备</div>'}
-        </div>
-        <div class="lg:col-span-7">
-          <div class="p-4 rounded-xl bg-stone-950 border border-sky-700/50 space-y-3 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="gothic-title text-base font-bold text-sky-200">赫拉迪姆方块 1d6 随机打孔 vs 第五幕拉苏克任务</span>
-              <span class="mono-num text-stone-400">7#Tal:${Game.drawer.runes.rune_07_tal || 0} · 10#Thul:${Game.drawer.runes.rune_10_thul || 0} · 余烬:${Game.drawer.materials.eternal_ember}</span>
-            </div>
-            ${host ? `
-              <div class="p-3 rounded bg-stone-900 border border-stone-800 space-y-1.5">
-                <div class="font-bold ${qualityCssClass(host)}">${host.displayName} (底材最大孔数 maxSoc = ${base.maxSoc})</div>
-                <div class="text-[11px] text-stone-300">原版 1d6 投骰截断概率分布（投出大于 ${base.maxSoc} 时全部折算为 ${base.maxSoc} 孔！）：</div>
-                <div class="flex flex-wrap gap-1.5 mono-num">
-                  ${dist.map(d => `<span class="px-2 py-0.5 rounded bg-black/70 border ${d.soc === base.maxSoc ? 'border-amber-500 text-amber-300 font-bold' : 'border-stone-700 text-stone-300'}">${d.soc} 孔: ${d.pct}%</span>`).join('')}
-                </div>
-                ${isSuperior ? '<div class="text-[11px] text-red-400 font-semibold">⚠ 原版防坑提示：该底材为【超强 Superior】，方块公式将被拒绝，只能使用下方【拉苏克任务打孔】必定出满孔！</div>' : ''}
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" id="btnCubeRollSockets" class="py-2.5 px-3 rounded-lg font-bold ${isNormalWhite ? 'bg-sky-900 hover:bg-sky-800 border border-sky-400 text-sky-100' : 'bg-stone-900 border border-stone-700 text-stone-400'} transition">
-                  方块公式 1d6 随机打孔<br><span class="text-[10px] font-normal">(耗 7#Tal + 10#Thul + 8粉尘 · 仅普通白板)</span>
-                </button>
-                <button type="button" id="btnLarzukSocket" class="py-2.5 px-3 rounded-lg font-bold bg-amber-900/80 hover:bg-amber-800 border border-amber-500 text-amber-100 transition">
-                  第五幕拉苏克任务打孔<br><span class="text-[10px] font-normal">${(() => { const v = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? (ensureSlotQuestRewards(ChronicleRuntime.getActiveSlot()).larzukVouchers || 0) : 0; return v > 0 ? `(★ 优先免材料消耗任务打孔券 · 剩余 ${v} 张)` : '(耗 1 永恒余烬 · 白板/超强必满孔，暗金/黄装1孔)'; })()}</span>
-                </button>
-              </div>
-            ` : '<div class="text-stone-500 py-6 text-center">请在左侧选择一件 0 孔装备</div>'}
-          </div>
-
-          ${(() => {
-            const upgList = allOwned.filter(x => typeof getBaseUpgradeRecipeSpec === 'function' && getBaseUpgradeRecipeSpec(x.item));
-            const ralCnt = Game.drawer.runes.rune_08_ral || 0;
-            const thulCnt = Game.drawer.runes.rune_10_thul || 0;
-            const koCnt = Game.drawer.runes.rune_18_ko || 0;
-            const pulCnt = Game.drawer.runes.rune_21_pul || 0;
-            const shdCnt = Game.drawer.materials.blacksmith_shard || 0;
-            return `
-              <div class="mt-3 p-4 rounded-xl bg-stone-950 border border-amber-700/50 space-y-2.5 text-xs">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="gothic-title text-sm font-bold text-amber-200">⬆ 赫拉迪姆方块 · 普通→扩展→精华级底材升阶台（暗金 / 亮金 / 绿装 / 橙装）</span>
-                  <span class="mono-num text-[11px] text-stone-300">一阶: 8#拉尔(${ralCnt})+10#书尔(${thulCnt})+3碎块 · 二阶: 18#科(${koCnt})+21#普尔(${pulCnt})+5碎块(余${shdCnt})</span>
-                </div>
-                <p class="text-[11px] text-stone-400">支持完整的「普通级 → 扩展级 → 精华级」两段连续升阶（保留全部原有词缀、孔数与无形 1.5× 加成；无形水晶剑升至次元之刃再升至幻化之刃将蜕变为永不磨损神兵）。</p>
-                <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                  ${upgList.map(({ item, tag }) => {
-                    const uSpec = getBaseUpgradeRecipeSpec(item);
-                    const nextB = BASES[uSpec.to];
-                    return `
-                      <div class="p-2 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span class="font-bold ${qualityCssClass(item)}">${item.displayName}${item.ethereal ? ' [无形]' : ''}</span>
-                          <span class="text-[11px] text-stone-400 ml-1">(${tag} · [${uSpec.stageTag}] ${BASES[item.baseId]?.name.split(' ')[0] || item.baseId} → <strong class="text-amber-300">${nextB ? nextB.name : uSpec.to}</strong>)</span>
-                        </div>
-                        <button type="button" data-ws-upgrade-uid="${item.uid}" class="px-2.5 py-1 rounded text-[11px] font-bold ${uSpec.canAfford ? 'bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50' : 'bg-stone-800 border border-stone-700 text-stone-400'} transition">
-                          ⬆ ${uSpec.btnLabel} (${uSpec.r1Name}+${uSpec.r2Name}+${uSpec.shards}块)
-                        </button>
-                      </div>
-                    `;
-                  }).join('') || '<div class="text-stone-500 py-2">当前已穿戴与宝库中暂无可继续升阶的普通/扩展级暗金、亮金、绿装或手工橙装</div>'}
-                </div>
-              </div>
-            `;
-          })()}
-        </div>
-      </div>
-    `;
+  renderCubeSocketWorkshop(area, _allOwned) {
+    if (area) WorkshopWorkspace.renderCubeSocketPage(area);
   },
 
   renderCasterCraftWorkshop(area) {
-    const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot() : { level: 89, primaryMastery: 'storm_sorcery' };
-    const charLvl = sl.level || 89;
-    const gambledAmuIlvl = (typeof GheedGambleRuntime !== 'undefined' && GheedGambleRuntime.lastBlueAmuletIlvl) ? GheedGambleRuntime.lastBlueAmuletIlvl : null;
-    const blueIlvl = gambledAmuIlvl || Math.max(1, Math.min(99, charLvl >= 93 ? 94 : charLvl));
-    const craftedIlvl = Math.floor(charLvl / 2) + Math.floor(blueIlvl / 2);
-    const canRollPlus2 = craftedIlvl >= 90;
-    const curAmu = Game.equipped.amulet;
-    const previewCraft = this.lastCraftedItem || this.lastCraftedBlood || this.lastCraftedAmulet;
-    const setDuplicates = [
-      ...Game.bag.filter(it => it && it.identified && it.quality === 'set' && it.setItemId && !it.locked).map(it => ({ it, locLabel: '行囊' })),
-      ...Game.stash.filter(it => it && it.identified && it.quality === 'set' && it.setItemId && !it.locked).map(it => ({ it, locLabel: '大箱' }))
-    ];
-    const rCnt = (id) => Game.drawer.runes[id] || 0;
-
-    area.innerHTML = `
-      <div class="space-y-4 text-xs">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-7 p-4 rounded-xl bg-stone-950 border border-orange-600/60 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="gothic-title text-base font-bold q-crafted">赫拉迪姆手工橙装十部位全系熔炉（施法 / 鲜血 / 圣护三系 · 支持FP洗练、两段升阶与LP献祭）</span>
-              <span class="mono-num text-[11px] text-stone-300">粉尘:${Game.drawer.materials.arcane_dust} · 3#Tir:${rCnt('rune_03_tir')} · 10#Thul:${rCnt('rune_10_thul')} · 5#Eth:${rCnt('rune_05_eth')} · 6#Ith:${rCnt('rune_06_ith')} · 7#Tal:${rCnt('rune_07_tal')} · 8#Ral:${rCnt('rune_08_ral')} · 9#Ort:${rCnt('rune_09_ort')} · 11#Amn:${rCnt('rune_11_amn')} · 12#Sol:${rCnt('rune_12_sol')}</span>
-            </div>
-            <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 space-y-1 mono-num text-[11px] text-stone-300">
-              <div>· <strong class="q-crafted">施法四件套（项链 / 法冠头环 / 秘银轻甲 / 元素法球）</strong>：craftedIlvl = <span class="${canRollPlus2 ? 'text-amber-300' : 'text-orange-400'} font-bold">${craftedIlvl} ${canRollPlus2 ? '(★≥90 解锁 +2全技 2/20 神链)' : '(升至Lv.93解锁2/20神链)'}</span>，固定 FCR + 法力/穿透/超频</div>
-              <div>· <strong class="text-rose-300">鲜血五件套（CB手套 / 双吸戒 / 撕裂腰带 / 狂战兵刃 / 疾风战靴）</strong>：固定生命偷取 + 生命 + 部位核心攻击属性（压碎CB / 撕裂断回血 / 高ED / 高跑FRW）</div>
-              <div>· <strong class="text-sky-300">圣护偏折盾（副手盾牌）</strong>：固定 +15%~22% 圣盾格挡率 + 8%~12% 物理减伤(DR) + 四系全抗（低级角色自动匹配当前等级可穿戴阶位，后续可两段升阶至精华级！）</div>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="text-[11px] font-semibold text-orange-300">🔮 施法者系列 (Caster · FCR / 法力 / 技能 / 破抗)</div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button type="button" id="btnCraftCasterAmulet" class="py-2 px-2 rounded-lg font-bold bg-orange-900/85 hover:bg-orange-800 border border-orange-400 text-orange-50 shadow transition">
-                  施法者橙链<br><span class="text-[10px] font-normal mono-num">8#Ral + 12尘</span>
-                </button>
-                <button type="button" data-craft-recipe="caster_helm" class="py-2 px-2 rounded-lg font-bold bg-orange-950/90 hover:bg-orange-900 border border-orange-400/75 text-orange-100 shadow transition">
-                  施法者法冠<br><span class="text-[10px] font-normal mono-num">10#Thul + 10尘</span>
-                </button>
-                <button type="button" data-craft-recipe="caster_armor" class="py-2 px-2 rounded-lg font-bold bg-orange-950/90 hover:bg-orange-900 border border-orange-400/75 text-orange-100 shadow transition">
-                  施法者秘甲<br><span class="text-[10px] font-normal mono-num">7#Tal + 12尘</span>
-                </button>
-                <button type="button" data-craft-recipe="caster_weapon" class="py-2 px-2 rounded-lg font-bold bg-orange-950/90 hover:bg-orange-900 border border-orange-400/75 text-orange-100 shadow transition">
-                  施法者法球<br><span class="text-[10px] font-normal mono-num">3#Tir + 12尘</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="text-[11px] font-semibold text-rose-300">🩸 鲜血与圣护系列 (Blood & Safety · 吸血 / 压碎CB / 撕裂 / 偏折物免盾)</div>
-              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                <button type="button" id="btnCraftBloodGloves" class="py-2 px-1.5 rounded-lg font-bold bg-amber-950/95 hover:bg-amber-900 border border-orange-400/80 text-amber-100 shadow transition">
-                  鲜血CB手套<br><span class="text-[10px] font-normal mono-num">9#Ort+10尘</span>
-                </button>
-                <button type="button" id="btnCraftBloodRing" class="py-2 px-1.5 rounded-lg font-bold bg-rose-950/90 hover:bg-rose-900 border border-rose-400/80 text-rose-100 shadow transition">
-                  鲜血系橙戒<br><span class="text-[10px] font-normal mono-num">12#Sol+10尘</span>
-                </button>
-                <button type="button" id="btnCraftBloodBelt" class="py-2 px-1.5 rounded-lg font-bold bg-red-950/90 hover:bg-red-900 border border-red-400/80 text-red-100 shadow transition">
-                  鲜血重腰带<br><span class="text-[10px] font-normal mono-num">7#Tal+10尘</span>
-                </button>
-                <button type="button" data-craft-recipe="blood_weapon" class="py-2 px-1.5 rounded-lg font-bold bg-red-950/90 hover:bg-red-900 border border-rose-400/80 text-rose-100 shadow transition">
-                  鲜血狂战刃<br><span class="text-[10px] font-normal mono-num">11#Amn+12尘</span>
-                </button>
-                <button type="button" data-craft-recipe="blood_boots" class="py-2 px-1.5 rounded-lg font-bold bg-rose-950/90 hover:bg-rose-900 border border-rose-400/80 text-rose-100 shadow transition">
-                  鲜血疾风靴<br><span class="text-[10px] font-normal mono-num">5#Eth+10尘</span>
-                </button>
-                <button type="button" data-craft-recipe="safety_shield" class="py-2 px-1.5 rounded-lg font-bold bg-sky-950/90 hover:bg-sky-900 border border-sky-400/80 text-sky-100 shadow transition">
-                  圣护偏折盾<br><span class="text-[10px] font-normal mono-num">6#Ith+10尘</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="lg:col-span-5 p-4 rounded-xl bg-stone-950 border border-stone-800 flex flex-col justify-between space-y-2.5">
-            <div>
-              <div class="text-xs font-semibold text-stone-400 mb-1.5">最新出炉手工橙装成品：</div>
-              ${previewCraft ? `
-                <div class="p-3 rounded-lg bg-black/75 border border-orange-500/70 space-y-1 text-center">
-                  <div class="gothic-title text-sm font-bold q-crafted">${previewCraft.displayName}</div>
-                  <div class="text-[11px] text-stone-400 mono-num">手工橙装 · 底材 ${BASES[previewCraft.baseId]?.name.split(' ')[0] || previewCraft.baseId} · ilvl ${previewCraft.ilvl} · 潜能 ${previewCraft.forgingPotential} FP</div>
-                  ${previewCraft.defense ? `<div class="text-[11px] text-amber-200 mono-num">防御力: ${previewCraft.defense}</div>` : ''}
-                  ${previewCraft.weaponDamage ? `<div class="text-[11px] text-amber-200 mono-num">武器伤害: ${previewCraft.weaponDamage[0]} - ${previewCraft.weaponDamage[1]}</div>` : ''}
-                  <div class="d2-affix-list space-y-0.5 pt-1 mono-num q-magic">
-                    ${previewCraft.modifiers.map(m => `<div>${formatStatLine(m.stat, m.value, previewCraft)}</div>`).join('')}
-                  </div>
-                  <div class="pt-2 flex flex-wrap justify-center gap-2">
-                    ${this.lastCraftedAmulet && previewCraft.uid === this.lastCraftedAmulet.uid
-                      ? `<button type="button" id="btnEquipLastCraftedAmu" data-equip-crafted-uid="${previewCraft.uid}" class="px-3 py-1 rounded font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400/70 text-amber-50">一键穿戴最新橙链</button>`
-                      : (this.lastCraftedBlood && previewCraft.uid === this.lastCraftedBlood.uid
-                        ? `<button type="button" id="btnEquipLastCraftedBlood" data-equip-crafted-uid="${previewCraft.uid}" class="px-3 py-1 rounded font-bold bg-rose-800 hover:bg-rose-700 border border-rose-400/70 text-rose-50">一键穿戴此鲜血橙装</button>`
-                        : `<button type="button" data-equip-crafted-uid="${previewCraft.uid}" class="px-3 py-1 rounded font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400/70 text-amber-50">一键穿戴此橙装</button>`)}
-                  </div>
-                </div>
-              ` : '<div class="py-6 text-center text-stone-500">点击左侧任一橙装配方开炉熔铸（成品自动存入同域公共大箱子）</div>'}
-            </div>
-            <div class="p-2 rounded bg-stone-900/80 border border-stone-800 text-[11px] mono-num text-stone-300 truncate">
-              当前项链：${curAmu ? `<span class="${qualityCssClass(curAmu)} font-bold">${curAmu.displayName}</span>` : '<span class="text-stone-500">空置</span>'}
-            </div>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-stone-950 border border-emerald-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="space-y-0.5">
-            <div class="gothic-title text-sm font-bold q-set">赫拉迪姆同套绿装定向转换祭坛（告别四缺一卡死痛点）</div>
-            <div class="text-[11px] text-stone-400 mono-num">消耗任意未上锁闲置绿色套装部件 + <span class="text-sky-300">10 奥术粉尘</span> + <span class="text-amber-300">2 铁匠碎块</span> → 必定向重铸为<strong>同一套装家族</strong>的其他缺失部位！（碎块余 ${Game.drawer.materials.blacksmith_shard || 0}）</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select id="selSetConvertSource" class="px-2.5 py-1.5 rounded bg-stone-900 border border-emerald-700/60 text-xs text-emerald-200 mono-num">
-              ${setDuplicates.length > 0
-                ? setDuplicates.map(({ it, locLabel }) => {
-                    const def = SET_ITEMS.find(x => x.id === it.setItemId);
-                    const famName = def ? (SET_FAMILIES[def.setId]?.name.split(' ')[0] || def.setId) : '套装';
-                    return `<option value="${it.uid}">[${locLabel}] ${it.displayName} (${famName})</option>`;
-                  }).join('')
-                : '<option value="">暂无闲置未锁绿色套装部件</option>'}
-            </select>
-            <button type="button" id="btnConvertSetPiece" ${setDuplicates.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-900/85 hover:bg-emerald-800 border border-emerald-400/80 text-emerald-50 disabled:opacity-35 transition">
-              转换同套其他部位 (10尘+2碎块)
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
+    if (area) WorkshopWorkspace.renderCasterCraftPage(area);
   },
 
   bindStage6Events() {
@@ -1568,173 +1354,13 @@ export function attachStageAndChronicleUiExtensions(): void {
       btnDedupeUniqChm.addEventListener('click', () => this.dedupeInferiorUniqueCharmsInReserve());
     }
 
-    // 工坊子视图 5 & 6 点击委托（含精华级底材升阶）
-    document.getElementById('workshopContentArea').addEventListener('click', e => {
-      const upgBtn = (e.target as HTMLElement).closest('[data-ws-upgrade-uid]');
-      if (upgBtn) {
-        const uid = upgBtn.getAttribute('data-ws-upgrade-uid');
-        if (uid && typeof upgradeItemBaseToElite === 'function' && upgradeItemBaseToElite(uid)) {
-          renderAll();
-        }
-        return;
-      }
-      if ((e.target as HTMLElement).closest('#btnCubeRollSockets')) {
-        this.executeCubeSocketRoll();
-      } else if ((e.target as HTMLElement).closest('#btnLarzukSocket')) {
-        this.executeLarzukQuestSocket();
-      } else if ((e.target as HTMLElement).closest('[data-craft-recipe]')) {
-        this.executeExtendedCraftRecipe((e.target as HTMLElement).closest('[data-craft-recipe]')?.getAttribute('data-craft-recipe'));
-      } else if ((e.target as HTMLElement).closest('[data-equip-crafted-uid]')) {
-        const cUid = (e.target as HTMLElement).closest('[data-equip-crafted-uid]')?.getAttribute('data-equip-crafted-uid');
-        const found = cUid ? findItemAnywhere(cUid) : null;
-        if (found && found.loc !== 'equipped') {
-          const rawSlot = BASES[found.item.baseId]?.slot || 'amulet';
-          const targetSlot = rawSlot === 'ring'
-            ? (!Game.equipped.ring ? 'ring' : (!Game.equipped.ring_2 ? 'ring_2' : 'ring'))
-            : rawSlot;
-          const chk = checkCanEquipToTarget(found.item, targetSlot);
-          if (!chk.ok) {
-            showToast(`未达穿戴门槛：需 Lv.${chk.req.reqLvl}${chk.req.reqStr ? ` · 力${chk.req.reqStr}` : ''}${chk.req.reqDex ? ` · 敏${chk.req.reqDex}` : ''}`, 'warn');
-            return;
-          }
-          if (found.loc === 'stash') Game.stash.splice(found.idx, 1);
-          else if (found.loc === 'bag') Game.bag.splice(found.idx, 1);
-          if (Game.equipped[targetSlot]) returnReplacedGearToSafeContainer(Game.equipped[targetSlot]);
-          Game.equipped[targetSlot] = found.item;
-          syncLiveVitalsToAggregatedCaps();
-          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-          showToast(`已穿戴手工橙装【${found.item.displayName}】！`, 'gold');
-          renderAll();
-        }
-      } else if ((e.target as HTMLElement).closest('#btnCraftCasterAmulet')) {
-        this.executeCraftCasterAmulet();
-      } else if ((e.target as HTMLElement).closest('#btnCraftBloodGloves')) {
-        this.executeCraftBloodGloves();
-      } else if ((e.target as HTMLElement).closest('#btnCraftBloodRing')) {
-        this.executeCraftBloodRing();
-      } else if ((e.target as HTMLElement).closest('#btnCraftBloodBelt')) {
-        this.executeCraftBloodBelt();
-      } else if ((e.target as HTMLElement).closest('#btnConvertSetPiece')) {
-        const sel = document.querySelector<HTMLSelectElement>('#selSetConvertSource');
-        this.executeConvertDuplicateSetPiece(sel ? sel.value : '');
-      } else if ((e.target as HTMLElement).closest('#btnEquipLastCraftedBlood') && this.lastCraftedBlood) {
-        const found = findItemAnywhere(this.lastCraftedBlood.uid);
-        if (found && found.loc !== 'equipped') {
-          const rawBSlot = BASES[this.lastCraftedBlood.baseId]?.slot || 'belt_eq';
-          const bSlot = rawBSlot === 'ring'
-            ? (!Game.equipped.ring ? 'ring' : (!Game.equipped.ring_2 ? 'ring_2' : 'ring'))
-            : rawBSlot;
-          const chk = checkCanEquipToTarget(this.lastCraftedBlood, bSlot);
-          if (!chk.ok) {
-            showToast(chk.reason, 'warn');
-            return;
-          }
-          if (found.loc === 'stash') Game.stash.splice(found.idx, 1);
-          else if (found.loc === 'bag') Game.bag.splice(found.idx, 1);
-          if (Game.equipped[bSlot]) returnReplacedGearToSafeContainer(Game.equipped[bSlot]);
-          Game.equipped[bSlot] = this.lastCraftedBlood;
-          syncLiveVitalsToAggregatedCaps();
-          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-          showToast(`已穿戴鲜血手工橙装【${this.lastCraftedBlood.displayName}】！`, 'gold');
-          renderAll();
-        }
-      } else if ((e.target as HTMLElement).closest('#btnEquipLastCraftedAmu') && this.lastCraftedAmulet) {
-        const found = findItemAnywhere(this.lastCraftedAmulet.uid);
-        if (found && found.loc !== 'equipped') {
-          const chk = checkCanEquipToTarget(this.lastCraftedAmulet, 'amulet');
-          if (!chk.ok) {
-            showToast(chk.reason, 'warn');
-            return;
-          }
-          if (found.loc === 'stash') Game.stash.splice(found.idx, 1);
-          else if (found.loc === 'bag') Game.bag.splice(found.idx, 1);
-          if (Game.equipped.amulet) returnReplacedGearToSafeContainer(Game.equipped.amulet);
-          Game.equipped.amulet = this.lastCraftedAmulet;
-          syncLiveVitalsToAggregatedCaps();
-          if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-          showToast(`已穿戴手工橙链【${this.lastCraftedAmulet.displayName}】，25fps 施法档位已实时重算！`, 'gold');
-          renderAll();
-        }
-      }
-    });
+    // v102 §6.1：工坊动作统一收敛至 WorkshopWorkspace 单一事件所有者，不在 Stage6 重复挂载 workshopContentArea 监听
   }
   });
 
   Object.assign(GheedGambleRuntime, {
   renderGambleWorkshop(area) {
-    const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : { level: 85 };
-    const clvl = sl ? (sl.level || 85) : 85;
-    const gold = Game.drawer.materials.gold || 0;
-    const hasDiscount = typeof Stage6Runtime !== 'undefined' && Stage6Runtime.hasPlacedGheedCharm();
-
-    area.innerHTML = `
-      <div class="space-y-3 text-xs">
-        <div class="p-3.5 rounded-xl bg-stone-950 border border-yellow-600/50 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="gothic-title text-base font-bold text-yellow-200">基德的荒野黑市赌博台 (Gheed's Gambling Emporium)</div>
-            <p class="text-[11px] text-stone-400 mt-0.5">赌博产出等级严格遵循 <span class="mono-num text-amber-200">ilvl = 角色Lv.${clvl} ± 5</span>（4.8%直出暗金 · 6.7%绿装 · 44.5%四词缀亮金 · 赌出的高 ilvl 蓝项链可直接联动第6页手工橙链！）</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 mono-num">
-            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-stone-900 border border-stone-700 text-stone-200 cursor-pointer" title="开启后五连豪赌仅保留暗金、绿装与+技能极品亮金入库，普通蓝黄装现场自动拆解为粉尘并退还25%金币（仍正常捕获高ilvl蓝链供橙链熔铸）">
-              <input type="checkbox" data-gheed-autosalv="1" ${this.autoSalvageTrash ? 'checked' : ''} class="rounded bg-stone-950 border-stone-600" />
-              <span>自动拆解非极品蓝黄(返25%金+粉尘)</span>
-            </label>
-            ${hasDiscount ? '<span class="px-2 py-1 rounded bg-emerald-950 border border-emerald-500/60 text-emerald-200 font-semibold">★ 基德的财运生效 (-15%赌资)</span>' : '<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-stone-400">置入基德大板可享85折</span>'}
-            <span class="px-3 py-1 rounded bg-amber-950/90 border border-yellow-500 text-yellow-200 font-bold text-sm">🪙 金库: ${gold.toLocaleString()}</span>
-          </div>
-        </div>
-
-        <div class="p-3 rounded-xl bg-purple-950/35 border border-fuchsia-500/50 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-fuchsia-200 text-xs">🔮 卓格南的秘法直供柜台 · 传送聚气橡木杖 (33/33 聚气 · 需Lv.18)</div>
-            <p class="text-[11px] text-purple-200/80 mt-0.5">承袭经典普通第三章刷商店传送杖神技：尚未集齐《谜团》的物理/召唤开荒号，购入后在行囊点击<strong>「装备到副手 II 栏」</strong>即可解锁地图越层折跃、斩首跳小怪与 Gambit 自动 TP 救随从（回营地自动充能）！</p>
-          </div>
-          <button type="button" data-buy-tele-staff="1" class="px-3 py-1.5 rounded bg-purple-900/90 hover:bg-purple-800 border border-fuchsia-400/80 text-fuchsia-100 font-bold mono-num shrink-0">
-            ✦ 6,500金 直购聚气传送杖
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          ${this.STOCK.map(st => {
-            const c1 = this.getSingleCost(st, clvl);
-            const c5 = c1 * 5;
-            return `
-              <div class="p-3 rounded-xl bg-stone-900/90 border border-stone-800 flex flex-col justify-between space-y-2.5">
-                <div>
-                  <div class="font-bold text-amber-100 text-sm">❓ ${st.name}</div>
-                  <p class="text-[11px] text-stone-400 mt-1 leading-relaxed">${st.desc}</p>
-                </div>
-                <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-stone-800 mono-num">
-                  <button type="button" data-gheed-buy="${st.id}" data-gheed-cnt="1" class="flex-1 py-1.5 px-2 rounded bg-amber-900/80 hover:bg-amber-800 border border-amber-500/60 text-amber-100 font-semibold">
-                    盲赌1件 (${c1.toLocaleString()})
-                  </button>
-                  <button type="button" data-gheed-buy="${st.id}" data-gheed-cnt="5" class="py-1.5 px-2.5 rounded bg-yellow-950 hover:bg-yellow-900 border border-yellow-500/70 text-yellow-200 font-bold">
-                    五连 (${c5.toLocaleString()})
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-
-        <div class="p-3 rounded-xl bg-black/70 border border-stone-800 space-y-2">
-          <div class="flex items-center justify-between text-[11px] text-stone-400">
-            <span class="font-semibold text-stone-200">最近赌博揭晓记录（点击直接跳转行囊检视/穿戴）：</span>
-            ${this.lastBlueAmuletIlvl ? `<span class="q-crafted font-semibold mono-num">★ 已捕获赌博蓝项链 ilvl ${this.lastBlueAmuletIlvl}（可切至【6. 橙色手工施法项链】熔铸！）</span>` : ''}
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            ${this.lastGambledItems.length === 0
-              ? '<div class="col-span-3 py-3 text-center text-stone-500">尚未下注 — 选择上方任意神秘部位一试手气！</div>'
-              : this.lastGambledItems.map(it => `
-                  <button type="button" data-gheed-inspect="${it.uid}" class="text-left p-2 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 transition">
-                    <div class="font-bold truncate ${qualityCssClass(it)}">${it.displayName}</div>
-                    <div class="text-[10px] text-stone-400 mono-num mt-0.5">ilvl ${it.ilvl} · ${(it.modifiers || []).slice(0, 2).map(m => formatStatLine(m.stat, m.value)).join(' / ') || '魔法底材'}</div>
-                  </button>
-                `).join('')}
-          </div>
-        </div>
-      </div>
-    `;
+    if (area) WorkshopWorkspace.renderGamblePage(area);
   }
   });
 
@@ -1772,197 +1398,12 @@ export function attachStageAndChronicleUiExtensions(): void {
   },
 
   renderPandemoniumWorkshop(area) {
-    const canMini = this.keys.terror >= 1 && this.keys.hate >= 1 && this.keys.destruction >= 1;
-    const canUber = this.organs.horn >= 1 && this.organs.eye >= 1 && this.organs.brain >= 1;
-    const eqTorch = Stage6Runtime.placedCharms.find(p => p.charm.uniqueGroup === 'torch')?.charm;
-    const eqAnni = Stage6Runtime.placedCharms.find(p => p.charm.uniqueGroup === 'anni')?.charm;
-
-    area.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-        <!-- 左：次级红门三钥 -> 三魔神器官 -> 混沌崔斯特瑞姆 -->
-        <div class="lg:col-span-7 p-4 rounded-xl bg-gradient-to-b from-red-950/45 to-stone-950 border border-red-600/60 space-y-3.5">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-red-900/60 pb-2">
-            <span class="gothic-title text-base font-bold text-red-200">红门三魔神终局事件链 (Pandemonium Event · Uber Tristram)</span>
-            <span class="mono-num text-[11px] text-amber-300">已讨伐红门: ${this.ubersSlain} 次 · 地表魔君: ${this.dcloneSlain} 次</span>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 mono-num text-center">
-            <div class="p-2.5 rounded-lg bg-black/70 border border-rose-800/60">
-              <div class="text-[11px] text-stone-400">恐惧之钥 (D1-5)</div>
-              <div class="text-base font-bold text-rose-300 mt-0.5">${this.keys.terror}</div>
-            </div>
-            <div class="p-2.5 rounded-lg bg-black/70 border border-rose-800/60">
-              <div class="text-[11px] text-stone-400">憎恨之钥 (D6-10)</div>
-              <div class="text-base font-bold text-rose-300 mt-0.5">${this.keys.hate}</div>
-            </div>
-            <div class="p-2.5 rounded-lg bg-black/70 border border-rose-800/60">
-              <div class="text-[11px] text-stone-400">毁灭之钥 (D11-15)</div>
-              <div class="text-base font-bold text-rose-300 mt-0.5">${this.keys.destruction}</div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-stone-900/90 border border-stone-800">
-            <div class="text-[11px] text-stone-300">
-              <div>第一步：三钥合成为次级红门（同轮不重复开启主母之巢 / 遗忘沙丘 / 痛苦熔炉）</div>
-              <div class="text-stone-400 mono-num mt-0.5">本轮已开: ${this.openedMiniPortals.length}/3 扇 · 缺钥匙也可点击右侧用 15 粉尘快速凝练补齐一套三钥</div>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="btnForgeKeySet" class="px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 font-semibold">
-                15粉尘凝练三钥
-              </button>
-              <button type="button" id="btnOpenMiniUber" class="px-3 py-1.5 rounded font-bold ${canMini ? 'bg-rose-800 hover:bg-rose-700 border border-rose-400 text-white' : 'bg-stone-800 text-stone-500 border border-stone-700'}">
-                开启次级红门 (夺取器官)
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 mono-num text-center">
-            <div class="p-2.5 rounded-lg bg-black/70 border border-orange-700/60">
-              <div class="text-[11px] text-stone-400">恐惧魔君之角</div>
-              <div class="text-base font-bold text-orange-300 mt-0.5">${this.organs.horn}</div>
-            </div>
-            <div class="p-2.5 rounded-lg bg-black/70 border border-orange-700/60">
-              <div class="text-[11px] text-stone-400">巴尔之眼</div>
-              <div class="text-base font-bold text-orange-300 mt-0.5">${this.organs.eye}</div>
-            </div>
-            <div class="p-2.5 rounded-lg bg-black/70 border border-orange-700/60">
-              <div class="text-[11px] text-stone-400">墨菲斯托之脑</div>
-              <div class="text-base font-bold text-orange-300 mt-0.5">${this.organs.brain}</div>
-            </div>
-          </div>
-
-          <button type="button" id="btnOpenUberTristram" class="w-full py-2.5 rounded-lg font-bold ${canUber ? 'bg-gradient-to-r from-red-800 to-orange-700 hover:from-red-700 hover:to-orange-600 border border-amber-300 text-white shadow-lg' : 'bg-stone-900 border border-stone-700 text-stone-400'} transition">
-            熔炼三魔神器官 · 撕裂【混沌崔斯特瑞姆】终极红门（迎战 Lv.20 信念墨菲斯托 · 必掉 1×2 地狱火炬）
-          </button>
-        </div>
-
-        <!-- 右：世界事件地表裂隙魔君 + 火炬/毁灭唯一护身符以旧换新对比 -->
-        <div class="lg:col-span-5 p-4 rounded-xl bg-stone-950 border border-purple-700/60 flex flex-col justify-between space-y-3">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-              <span class="gothic-title text-sm font-bold text-purple-200">世界事件 · 地表裂隙恐惧魔君 (World Event)</span>
-              <span class="mono-num text-purple-300 font-bold">${this.worldEventPct}% / 100%</span>
-            </div>
-            <div class="h-2.5 rounded bg-black overflow-hidden border border-stone-800">
-              <div class="h-full bg-gradient-to-r from-purple-700 to-amber-500" style="width:${this.worldEventPct}%"></div>
-            </div>
-            <p class="text-[11px] text-stone-300">地狱 Lv.85+ 精英极低速积累裂隙共鸣（<strong>绝不在挂机中自动乱入刷屏</strong>）；满 100% 后可投入 <span class="q-corrupt font-bold">5 枚世界石碎片</span> 召唤，未满时需献祭 <span class="q-corrupt font-bold">16 世界石碎片 + 3 永恒余烬</span>（首杀或售出【乔丹之石】100% 必掉 1×1【毁灭小护身符】，常规复刷掉率 28%）！</p>
-            <button type="button" id="btnSummonDCloneNow" class="w-full py-2 rounded-lg font-bold bg-purple-900/90 hover:bg-purple-800 border border-purple-400/70 text-purple-50 transition">
-              ${(this.worldEventPct || 0) >= 100 ? '🔥 共鸣已满 100% + 献祭 5 枚世界石碎片 · 召唤地表裂隙魔君！' : '献祭 16 世界石碎片 + 3 永恒余烬 · 强行召唤地表裂隙魔君！'}
-            </button>
-          </div>
-
-          <div class="p-3 rounded-lg bg-black/70 border border-stone-800 space-y-1.5 text-[11px] mono-num">
-            <div class="font-bold text-amber-200">当前 10×4 背包生效唯一圣物护身符检视（备用匣点击原位以旧换新）：</div>
-            <div>· 1×2 地狱火炬：${eqTorch ? `<span class="q-crafted font-bold">${eqTorch.name}</span>` : '<span class="text-stone-500">未放置</span>'}</div>
-            <div>· 1×1 毁灭小符：${eqAnni ? `<span class="q-fused font-bold">${eqAnni.name}</span>` : '<span class="text-stone-500">未放置</span>'}</div>
-            <div>· 1×1 夺魂圣匣：${(() => { const eqR = Stage6Runtime.placedCharms.find(p => p.charm && p.charm.uniqueGroup === 'reaper')?.charm; return eqR ? `<span class="text-cyan-300 font-bold">${eqR.name}</span>` : '<span class="text-stone-500">未放置 (绝望III巅峰王掉落)</span>'; })()}</div>
-            ${this.lastDroppedTorch ? `<div class="text-orange-300">★ 最新红门斩获：${this.lastDroppedTorch.name}</div>` : ''}
-            ${this.lastDroppedAnni ? `<div class="text-purple-300">★ 最新地表斩获：${this.lastDroppedAnni.name}</div>` : ''}
-            ${this.lastDroppedReaperCharm ? `<div class="text-cyan-300">★ 最新绝望巅峰斩获：${this.lastDroppedReaperCharm.name}</div>` : ''}
-          </div>
-        </div>
-
-        <!-- v68 新增：地狱绝望深渊 III (WT3) 专属巅峰首领【堕天死神·马萨伊尔 (Lv.115)】与限定圣物圣殿 -->
-        <div class="lg:col-span-12 p-4 rounded-xl bg-gradient-to-r from-[#091318] via-[#0e151d] to-[#140e1a] border border-cyan-500/70 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/60 pb-2">
-            <div>
-              <span class="gothic-title text-sm font-bold text-cyan-200">💀 地狱【绝望深渊 III (WT3)】专属巅峰圣殿 · 堕天死神马萨伊尔 (Lv.115)</span>
-              <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 border border-cyan-400/70 text-cyan-200 mono-num">绝望III限定 · 保底 2~3 LP</span>
-            </div>
-            <div class="mono-num text-xs flex items-center gap-3">
-              <span class="text-cyan-300 font-bold">绝望死神印记: ${this.despairSigils || 0} 枚</span>
-              <span class="text-amber-300">已斩杀死神: ${this.pinnacleSlain || 0} 次</span>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-[11px] leading-relaxed">
-            <div class="lg:col-span-7 text-stone-300 space-y-1">
-              <p>· <strong>开启条件</strong>：角色处于 <strong>地狱难度 · 绝望深渊 III (WT3)</strong> 誓约下，消耗 <strong>1 枚【绝望死神印记】</strong>（WT3 击败巴尔 100% 必掉、其他幕首领 42%、四词缀双精英 3.2% 掉落；无印记时可代付 <strong>3 世界之石碎片 + 1 永恒余烬</strong>）。</p>
-              <p>· <strong>巅峰机制压迫</strong>：Lv.115 马萨伊尔携左右双翼【夺魂冥卫】同屏降临，常驻 <strong>-145% 夺魂抗性剥离</strong> 与 <strong>3.2%/s 灵魂虹吸自愈</strong>（需撕裂伤口/剧毒锁死断疗），血量降至 50% 时触发 <strong>【死神二阶段·终焉夺魂黑雾】</strong>！</p>
-            </div>
-            <div class="lg:col-span-5 p-2.5 rounded-lg bg-black/65 border border-cyan-800/60 mono-num space-y-1 text-cyan-100">
-              <div class="font-bold text-cyan-300">★ 每次讨伐 100% 必掉双限定圣物（常规地图与赌博绝不产出）：</div>
-              <div>① 唯一 1×1 巅峰护符：<strong>【马萨伊尔的夺魂圣匣】</strong>(+1~2全技/+14~20全抗/+20~35%ED)</div>
-              <div>② 绝望限定暗金(3选1·优先未收集·保底2~3LP)：<strong>【夺魂冥镰】/【星骸创世冕】/【奈非天原罪破界戒】</strong></div>
-            </div>
-          </div>
-          ${(() => {
-            const pinChk = this.canOpenWt3PinnacleBoss();
-            return `<button type="button" id="btnOpenWt3PinnacleBoss" class="w-full py-2.5 rounded-lg font-bold ${pinChk.ok ? 'bg-gradient-to-r from-cyan-900 via-sky-800 to-indigo-900 hover:from-cyan-800 hover:to-indigo-800 border border-cyan-300 text-cyan-50 shadow-lg' : 'bg-stone-900 border border-stone-800 text-stone-400'} transition">
-              ${pinChk.ok
-                ? (pinChk.useSigil ? '💀 献祭 1 枚【绝望死神印记】· 撕裂混沌要塞迎战 Lv.115【堕天死神·马萨伊尔】！' : '💀 代付 3 世界之石碎片 + 1 永恒余烬 · 立即迎战 Lv.115【堕天死神·马萨伊尔】！')
-                : `🔒 尚未满足绝望巅峰开启条件（${pinChk.reason}）`}
-            </button>`;
-          })()}
-        </div>
-
-        <!-- 下左：通关巴尔专属牧场【🐄 秘密奶牛关 (Moo Moo Farm)】 -->
-        <div class="lg:col-span-6 p-4 rounded-xl bg-stone-950 border border-amber-600/60 flex flex-col justify-between space-y-3">
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-              <span class="gothic-title text-sm font-bold text-amber-200">🐄 秘密奶牛关 · 哞哞寻材牧场 (Moo Moo Farm)</span>
-              <span class="mono-num text-[11px] text-amber-300">已荡平牧场: ${this.cowsCleared || 0} 次</span>
-            </div>
-            <p class="text-[11px] text-stone-300 leading-relaxed">通关当前难度 <strong>D15 毁灭之王·巴尔</strong> 后解锁：在罗格营地用【维特之脚 + 回城之书 (15,000金)】撕开红色传送门，连续迎战 <strong>5 波双倍密度长戟狂牛 (6头/波) 与末波【牛魔王】</strong>——专为高概率刷取 <strong>3~4孔执政官甲、4孔君主盾、无形巨长斧、高号符文与彩虹刻面宝珠</strong> 打造！</p>
-          </div>
-          <button type="button" id="btnOpenSecretCowLevel" class="w-full py-2.5 rounded-lg font-bold ${this.canOpenSecretCowLevel() ? 'bg-red-900/90 hover:bg-red-800 border border-amber-400/80 text-amber-100' : 'bg-stone-900 border border-stone-800 text-stone-500'} transition">
-            ${this.canOpenSecretCowLevel() ? '🐄 投入 15,000 金币 (维特之脚+回城书) · 立即开启秘密奶牛关！' : '🔒 需先击败当前难度 D15 巴尔解锁秘密奶牛关'}
-          </button>
-        </div>
-
-        <!-- 下右：地狱四魔王精华与【赦免徽章 (Token of Absolution)】正统洗点熔铸 -->
-        <div class="lg:col-span-6 p-4 rounded-xl bg-stone-950 border border-sky-600/50 flex flex-col justify-between space-y-3">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between border-b border-stone-800 pb-2">
-              <span class="gothic-title text-sm font-bold text-sky-200">✦ 四魔王精华 · 熔铸【赦免徽章】终局洗点</span>
-              <span class="mono-num text-xs font-bold text-amber-300">持有徽章: ${this.absolutionTokens || 0} 枚</span>
-            </div>
-            <div class="grid grid-cols-4 gap-1.5 mono-num text-center text-[11px]">
-              <div class="p-2 rounded bg-black/70 border border-sky-800/60"><div class="text-sky-300">扭曲(安姐)</div><div class="text-sm font-bold mt-0.5">${this.essences?.twisted || 0}</div></div>
-              <div class="p-2 rounded bg-black/70 border border-yellow-800/60"><div class="text-yellow-300">充能(墨菲)</div><div class="text-sm font-bold mt-0.5">${this.essences?.charged || 0}</div></div>
-              <div class="p-2 rounded bg-black/70 border border-red-800/60"><div class="text-red-300">燃烧(恐惧)</div><div class="text-sm font-bold mt-0.5">${this.essences?.burning || 0}</div></div>
-              <div class="p-2 rounded bg-black/70 border border-emerald-800/60"><div class="text-emerald-300">腐败(巴尔)</div><div class="text-sm font-bold mt-0.5">${this.essences?.festering || 0}</div></div>
-            </div>
-            <p class="text-[11px] text-stone-400">地狱难度各幕守关首领高概率掉落对应精华（恐怖地带必掉）；集齐四色精华即可合成【赦免徽章】，在角色面板 [C] 无限重塑属性与 65/35 专精加点！</p>
-          </div>
-          <button type="button" id="btnCubeAbsolutionToken" class="w-full py-2.5 rounded-lg font-bold ${((this.essences?.twisted||0)>=1 && (this.essences?.charged||0)>=1 && (this.essences?.burning||0)>=1 && (this.essences?.festering||0)>=1) ? 'bg-sky-900/90 hover:bg-sky-800 border border-sky-400 text-sky-50' : 'bg-stone-900 border border-stone-800 text-stone-500'} transition">
-            ✦ 四色精华合一 · 熔铸【赦免徽章 (Token of Absolution)】
-          </button>
-        </div>
-      </div>
-    `;
+    if (area) WorkshopWorkspace.renderPandemoniumPage(area);
   },
 
   bindStage7Events() {
     this.initStage7();
-    document.getElementById('workshopContentArea').addEventListener('click', e => {
-      if ((e.target as HTMLElement).closest('#btnOpenMiniUber')) {
-        this.openNextMiniUberPortal();
-      } else if ((e.target as HTMLElement).closest('#btnOpenUberTristram')) {
-        this.openUberTristramPortal();
-      } else if ((e.target as HTMLElement).closest('#btnSummonDCloneNow')) {
-        this.triggerWorldEventDiabloClone(true);
-      } else if ((e.target as HTMLElement).closest('#btnOpenWt3PinnacleBoss')) {
-        this.openWt3PinnacleBoss();
-      } else if ((e.target as HTMLElement).closest('#btnOpenSecretCowLevel')) {
-        this.openSecretCowLevel();
-      } else if ((e.target as HTMLElement).closest('#btnCubeAbsolutionToken')) {
-        this.cubeTokenOfAbsolution();
-      } else if ((e.target as HTMLElement).closest('#btnForgeKeySet')) {
-        if ((Game.drawer.materials.arcane_dust || 0) < 15) {
-          showToast('奥术粉尘不足 15 点，无法快速凝练红门三钥', 'error');
-          return;
-        }
-        Game.drawer.materials.arcane_dust -= 15;
-        this.keys.terror += 1;
-        this.keys.hate += 1;
-        this.keys.destruction += 1;
-        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-        SoundFx.runeDrop();
-        showToast('已凝练【恐惧 + 憎恨 + 毁灭之钥】各 1 把，可立即开启次级红门！', 'gold');
-        renderAll();
-      }
-    });
+    // v102 §6.1：终局秘境点击委托统一由 WorkshopWorkspace 单一所有者处理（含活动进行中防重开拦截）
   }
   });
 
@@ -2333,6 +1774,10 @@ export const Stage9Runtime: any = {
           }
           return;
         }
+        if (WorkshopWorkspace.handleEscapeKey()) {
+          e.preventDefault();
+          return;
+        }
         if (InventoryWorkspace.handleEscapeKey()) {
           e.preventDefault();
           return;
@@ -2398,6 +1843,30 @@ export const Stage9Runtime: any = {
         targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT' ||
         Boolean((document.activeElement as HTMLElement | null)?.isContentEditable)
       ) {
+        return;
+      }
+      if (WorkshopWorkspace.hasBlockingModalOpen()) {
+        if (e.key === 'Tab') {
+          const topModalId = isOpenEl('workshopConfirmModal') ? 'workshopConfirmModal' : 'workshopPickerModal';
+          const modalEl = document.getElementById(topModalId);
+          if (modalEl && typeof modalEl.querySelectorAll === 'function') {
+            const focusables = Array.from(
+              modalEl.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')
+            );
+            if (focusables.length > 0) {
+              const first = focusables[0];
+              const last = focusables[focusables.length - 1];
+              const cur = document.activeElement as HTMLElement | null;
+              if (e.shiftKey && (cur === first || !modalEl.contains(cur))) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && (cur === last || !modalEl.contains(cur))) {
+                e.preventDefault();
+                first.focus();
+              }
+            }
+          }
+        }
         return;
       }
       if (InventoryWorkspace.hasBlockingModalOpen()) return;

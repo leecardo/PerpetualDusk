@@ -22,6 +22,7 @@ import {
 } from './controllers/ceremonyAndStageUiController';
 import { RuinsUxRuntime } from './controllers/ruinsUxController';
 import { InventoryWorkspace, registerInventoryUiDeps } from './controllers/inventoryWorkspaceController';
+import { WorkshopWorkspace, registerWorkshopUiDeps } from './controllers/workshopWorkspaceController';
 import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
 import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
@@ -40,6 +41,7 @@ export {
   Stage9Runtime,
   RuinsUxRuntime,
   InventoryWorkspace,
+  WorkshopWorkspace,
   SanctuaryBuildAndCodex,
   HoradricDevInspector,
   HoradricHoverTooltip,
@@ -73,6 +75,16 @@ export function renderAppShellSsrHtml(): string {
 }
 
 export function wireFourLayerPorts(): void {
+  registerWorkshopUiDeps({
+    showToast,
+    pushLog,
+    qualityCssClass,
+    renderAll: () => {
+      renderAll();
+    },
+    switchMainTab,
+    isExpertShowAll: () => Boolean(ProgressiveUiRuntime?.expertShowAll),
+  });
   registerInventoryUiDeps({
     showToast,
     pushLog,
@@ -87,6 +99,13 @@ export function wireFourLayerPorts(): void {
     syncWorkshopTabStyles,
     refreshAutoEquipButtonsUI,
     getRuinsUx: () => RuinsUxRuntime,
+    onNavigateToAltarWorkshop: (craftKind, targetUid, workshopTabOverride) => {
+      WorkshopWorkspace.applyDirectEntryFromInventory(craftKind, targetUid, workshopTabOverride);
+    },
+    onLeaveAltarWorkshop: () => {
+      WorkshopWorkspace.closeConfirmModal(false);
+      WorkshopWorkspace.closePickerModal(false);
+    },
   });
   attachStageAndChronicleUiExtensions();
   bindRenderStageToPorts(RealStageBridge, RealSoundFx);

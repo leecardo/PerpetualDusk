@@ -112,6 +112,8 @@ export interface InventoryUiDeps {
   syncWorkshopTabStyles: () => void;
   refreshAutoEquipButtonsUI: () => void;
   getRuinsUx: () => any;
+  onNavigateToAltarWorkshop?: (craftKind: AltarCraftKind, targetUid: string | null, workshopTabOverride?: string) => void;
+  onLeaveAltarWorkshop?: () => void;
 }
 
 let _deps: InventoryUiDeps | null = null;
@@ -1364,16 +1366,21 @@ export const InventoryWorkspace = {
             this.altarCreationFocus.disappearedWarning = '原指定的 1×3 超大板已不在备用匣中，请手动重新选择目标';
           }
         } else {
-          this.altarCreationFocus.selectedGcUid = eligibleGcs[0]?.uid || null;
+          this.altarCreationFocus.selectedGcUid = null;
         }
+      } else {
+        // §5.5 无目标造物分段不得继承大板洗练分段 UID
+        this.altarCreationFocus.selectedGcUid = null;
       }
     }
 
+    _deps?.onNavigateToAltarWorkshop?.(craftKind, targetUid, workshopTabOverride);
     _deps?.syncWorkshopTabStyles();
     _deps?.switchMainTab('workshop');
   },
 
   returnFromAltarToInventory(): void {
+    _deps?.onLeaveAltarWorkshop?.();
     const ctx = this.altarReturnContext;
     this.altarReturnContext = null;
     if (!ctx) {
@@ -1479,15 +1486,31 @@ export const InventoryWorkspace = {
       charms: '护符匣',
       materials: ctx.returnMaterialSubTab === 'jewels' ? '材料 · 宝珠' : ctx.returnMaterialSubTab === 'runes' ? '材料 · 符文' : '材料 · 通货',
     };
+    const craftLabelMap: Record<AltarCraftKind, string> = {
+      charm_infuse: '圣物造物 · 护符灌注',
+      charm_reroll_gc: '圣物造物 · 大板洗练',
+      jewel_carve: '圣物造物 · 宝珠雕琢',
+      jewel_keystone: '圣物造物 · 基石凝练',
+      item_workshop: '装备改造联动',
+    };
+    let liveTargetLabel = craftLabelMap[ctx.craftKind] || '祭坛工艺';
+    if (ctx.targetUid) {
+      if (ctx.craftKind === 'charm_reroll_gc') {
+        const ch = this.resolveCharmObject(ctx.targetUid);
+        liveTargetLabel = ch ? `${liveTargetLabel}（目标：${ch.charm.name}）` : `${liveTargetLabel}（原指定大板已变更）`;
+      } else {
+        const f = findItemAnywhere(ctx.targetUid);
+        liveTargetLabel = f ? `${liveTargetLabel}（目标：${f.item.displayName}）` : `${liveTargetLabel}（原指定装备已变更）`;
+      }
+    }
     banner.classList.remove('hidden');
     banner.innerHTML = `
-      <div class="flex items-center gap-2 text-amber-200">
-        <span class="font-bold">↩ 行囊联动中</span>
-        <span class="text-stone-300">来源：${paneNameMap[ctx.returnPane]}（返回将恢复原筛选、滚动与有效目标）</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-altar-return="back" class="pd-ws-btn pd-ws-btn-primary pd-ws-btn-compact">← 返回行囊</button>
+        <span class="text-xs text-[#D4CAB9]">来源：<strong class="text-[#E6CF9E]">${escapeHtmlSafe(paneNameMap[ctx.returnPane])}</strong> · ${escapeHtmlSafe(liveTargetLabel)}</span>
       </div>
       <div class="flex items-center gap-1.5 ml-auto">
-        <button type="button" data-altar-return="back" class="ruin-btn-ember px-3 py-1 font-bold pd-touch-target">← 返回行囊原位置</button>
-        <button type="button" data-altar-return="dismiss" class="ruin-btn px-2 py-1 text-[11px] text-stone-400 pd-touch-target" title="保留在祭坛并清除返回标记">✕</button>
+        <button type="button" data-altar-return="dismiss" class="pd-ws-btn pd-ws-btn-secondary pd-ws-btn-compact" title="丢弃返回上下文并留在祭坛">关闭 ×</button>
       </div>
     `;
   },

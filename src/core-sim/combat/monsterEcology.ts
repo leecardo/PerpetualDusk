@@ -907,7 +907,7 @@ export const Stage7Runtime: any = {
         else if (depth >= 6) { keyType = 'hate'; keyLabel = '憎恨之钥 (召唤者印记)'; }
         this.keys[keyType] += 1;
         SoundFx.runeDrop();
-        pushLog(`红门信物掉落：斩获【${keyLabel} ×1】（集齐三钥可在工坊第7页开启次级红门）！`, 'text-rose-300 font-bold');
+        pushLog(`红门信物掉落：斩获【${keyLabel} ×1】（集齐三钥可在【祭坛 · 终局秘境】开启次级红门）！`, 'text-rose-300 font-bold');
       }
       // v68 地狱绝望深渊 III (WT3) 专属信物【绝望死神印记】掉落：WT3 D15巴尔必掉，WT3其他幕首领 42%，WT3四词缀双精英 3.2%
       const activeTormentNow = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
@@ -935,7 +935,7 @@ export const Stage7Runtime: any = {
         const prevPct = this.worldEventPct;
         this.worldEventPct = Math.min(100, Math.round((this.worldEventPct + rawGain) * 1000) / 1000);
         if (this.worldEventPct >= 100 && prevPct < 100) {
-          pushLog('🔥【乔丹裂隙共鸣已满 100%】不会打断当前挂机！可随时前往【工坊 → 第7页：终局红门】投入 5 枚世界石碎片举行地表魔君召唤仪式！', 'text-purple-300 font-bold');
+          pushLog('🔥【乔丹裂隙共鸣已满 100%】不会打断当前挂机！可随时前往【祭坛 → 终局秘境】投入 5 枚世界石碎片举行地表魔君召唤仪式！', 'text-purple-300 font-bold');
           showToast('乔丹裂隙共鸣满 100%！可在工坊终局红门页手动开启地表魔君仪式', 'gold');
         }
       }
@@ -1005,7 +1005,7 @@ export const Stage7Runtime: any = {
         const [eKey, eName] = essMap[actId] || essMap[5];
         this.essences[eKey] = (this.essences[eKey] || 0) + 1;
         SoundFx.runeDrop(20);
-        pushLog(`✦【地狱魔王精华】讨伐首领掉落【${eName} ×1】（集齐四色精华可在工坊第7页熔铸【赦免徽章】洗点）！`, 'text-amber-300 font-bold');
+        pushLog(`✦【地狱魔王精华】讨伐首领掉落【${eName} ×1】（集齐四色精华可在【祭坛 · 终局秘境】熔铸【赦免徽章】洗点）！`, 'text-amber-300 font-bold');
       }
     }
 

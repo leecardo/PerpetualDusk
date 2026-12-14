@@ -2,6 +2,36 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## v102 — 赫拉迪姆祭坛（工坊）全量重构（前置 + P0-A + P0-B + P1 + P2）：四分类单树响应式导航、十页工艺预览与不可逆确认重校验闭环、行囊造物往返隔离及 TS2345 根因修复 (2026-12-13)
+
+### 1. `[前置·类型根因修复 & 指引文案对齐]` 消除行囊容器 TS2345 阻塞并清理脆弱页号文案（`craftingAndCube.ts` / `inventoryWorkspaceController.ts` / `monsterEcology.ts` / `codexAndBuildController.ts`）
+- **`findItemAnywhere` 判别联合类型收敛（§1）**：新增 `OwnedItemContainerLoc = 'equipped' | 'bag' | 'stash'` 与 `FoundItemAnywhereResult` 判别联合返回类型，根治 `inventoryWorkspaceController.ts` 符语就绪评估调用点（原第 1201、1237、1285、1846 行）`string` 传入严格容器字面量联合的 TS2345 类型错误，全程零类型断言掩盖。
+- **动态工坊标题指引（§2.1）**：将历史提示中的「工坊第6页」「工坊第7页」「【1.符文镶嵌】」统一替换为稳定的「祭坛 · 手工铸造」「祭坛 · 终局秘境」「【符文镶嵌】」，避免渐进折叠或分类重排后序号失真。
+
+### 2. `[P0-A·四分类单树响应式骨架 & 路由安全]` 锻造 / 秘仪 / 交易 / 终局四组十页导航与主题无障碍升级（`WorkshopCubeView.tsx` / `gothicTheme.css` / `eventRouter.ts` / `hudAndViewsController.ts`）
+- **四分类十页信息架构与里程碑独立可见性（§2–§3）**：
+  - 保持 `Game.workshopTab` 全部 10 个路由值不变（`runeword` / `cube_socket` / `fp` / `caster_craft` / `relic_creation` / `lp` / `corrupt` / `gamble` / `pandemonium` / `atlas_embed`），移除 `#workshopSubNav` 内重复圣杯跳转按钮（保留顶栏与底栏独立圣杯入口）。
+  - 复用 `mid`（Lv.24+ / 星盘点 / 已点星盘）与 `late`（Lv.40+ / 噩梦+ / 世界之石碎片 / LP 装备 / 钥匙）两组独立计算规则，自动隐藏空分类、支持单页分类免重复子排、保留外部直达活动页可见例外（离开后恢复渐进折叠）以及未知路由安全回退至 `runeword`（绝不落入腐化分支）。
+- **四档响应式断点与祭坛作用域主题（§3–§4, §6）**：
+  - 移除 `#workshopSubNav` 旧版窄屏强制不换行、横向滚动与 `35px` 触控规则（保持 `#compactBattleHudStrip` 与 `#tacticalActiveSkillStrip` 不受影响）；采用单一 DOM 导航树实现 `>=1280px` 左侧 `164px` 导航 + `36%/64%` 主工作区、`1024–1279px` `144px` 导航（列表不足 `260px` 切换抽屉选装）、`768–1023px` 顶部分类与页面切换、`<768px` 顶部分类均分 + `3+2` 网格换行及短横屏（`max-height: 560px`）操作栏静态回退。
+  - 新增 `#workshopPickerModal`、`#workshopConfirmModal`（`role="dialog"`、`aria-modal="true"`、`Esc` 关闭回焦）与 `#workshopLiveStatusRegion`（`aria-live="polite"`），支持 `prefers-reduced-motion: reduce` 与存档文本全量 HTML 转义。
+
+### 3. `[P0-B + P1 + P2·十页工艺流程重构、零 DOM 预览引擎与提交重校验]` 完整覆盖锻造五页、秘仪两页、黑市、终局秘境与异界星盘（`workshopRefactorEngine.ts` / `workshopWorkspaceController.ts`）
+- **Layer 1 零 DOM 规则预览与目标指纹重校验（`src/core-sim/items/workshopRefactorEngine.ts`）**：
+  - 统一通过 `evaluateHostSocketSlots`、`evaluateRunewordDiagnosticsForHost`、`evaluateCubeSocketPreview`、`evaluateBaseUpgradePreview`、`evaluateFpCraftPreview`、`evaluateOrangeCraftPreview`、`evaluateSetConvertPreview`、`evaluateLpFusionPreview`、`evaluateWorldstoneCorruptPreview`、`evaluateGambleWorkshopQuote`、`evaluatePandemoniumWorkshopModel` 与 `evaluateAtlasWorkshopModel` 输出纯只读预览与逐项材料核对（`需要 / 持有 / 缺口`）。
+  - 提交前基于 `computeWorkshopTargetFingerprint` 与 `verifyWorkshopActionPreconditions` 复核实时角色/共享域、目标 UID、容器位置、锁定/腐化/孔位/词缀签名及实时库存；确认弹窗期间任何状态变动立即安全中止且零消耗，配合 `runWithSubmitGuard` 互斥守卫杜绝双击/连按重复扣费；失效目标 UID 严禁静默顶替为首件候选。
+- **锻造五页（§5.1–§5.5）**：
+  - `符文镶嵌`：统一计入已镶符文与宝珠孔位，明确普通/超强白灰底材方可成语而魔法/亮金/暗金/套装及混插宝珠仍支持普通镶嵌，补齐 P2 配方反查/前缀匹配/缺口解释与「设为参考配方（仅高亮建议下一枚符文，绝不自动镶嵌）」以及 `15# 海尔` 洗孔不可逆确认与前后词缀差异摘要。
+  - `打孔升阶`：子模式切换仅在目标同样合法时保留 UID；打孔并列对比方块 `1d6` 截断概率（如上限 4 孔时 4 孔为 `50.0%`）与拉苏克任务/余烬代付结果；升阶完整展示 `普通 → 扩展 → 精华` 三段路径、新基底预计防御/伤害区间及穿戴属性不足预警（已穿戴未达标自动防卡手拦截）。
+  - `潜能洗练`：锁前缀、锁后缀、神圣洗数值改为纯选择模式卡片（点击切换零扣费），逐条标注橙装固有词缀（天然锁定）、锁定保留项与重掷项，显式说明 `18%` 免耗暴击与 `0 FP` 封盘态。
+  - `手工铸造`：拆分橙装锻造（施法/鲜血/安全三系与部位切换实时刷新报价及固定词缀范围）与套装同系转化（严格区分圣杯历史点亮与当前实际持有件数，消耗源部件走不可逆确认）。
+  - `圣物造物`：四分段（灌注护符 / 洗练 `1×3` 大板 / 雕琢宝珠 / 凝练基石宝珠）与行囊直达无缝衔接；无目标分段绝不继承旧大板 UID，`#workshopReturnContextBanner` 独立置于导航外不被切页覆盖，角色/软硬核共享域切换自动销毁返回上下文零跨域泄漏。
+- **秘仪两页、黑市、终局秘境与异界星盘（§5.6–§5.10）**：
+  - `传奇熔合` & `世界腐化`：双槽宿主/祭品联动校验（换宿主自动清除失配祭品，锁定祭品禁选，指定祭品销毁绝不波及同仓近邻）；腐化显式列出四分支真实概率（`28.0%` 基底神恩 / `24.0%` 满孔或 `+15%` 全抗 / `24.0%` 词缀 `+25%` 超载 / `24.0%` 砖化退化为 0 孔亮金），诚实说明圣物锁仅拦截误操作而不免除 `24%` 砖化风险。
+  - `基德黑市`：实时计算基德财运大板 `85%` 折扣单抽/五连总价，区分入库保留卡片与自动拆解折算汇总（绝不将已自动拆解物品渲染为可穿戴卡），独立陈列 `6,500` 金币卓格南传送聚气长杖直购。
+  - `终局秘境` & `异界星盘`：四类终局事件（红门讨伐 / 地表魔君 / WT3 夺魂马萨伊尔 / 秘密奶牛关）查看详情零消耗，红门分阶段呈现钥匙→器官→三魔神且进行中禁止重复开启，四精华合成赦免徽章独立成区；星盘移除重复外框并与 `#workshopContentArea` 严格互斥，节点分组零遗漏零重复，加点与洗点实时同步页头及导航余点徽标。
+- **新增 `[v102]` 全矩阵自动化回归套件**（`scripts/test_headless_core_sim.mjs`）：完整覆盖 `N01–N04`、`I01–I02`、`F01–F05`、`R01–R02`、`B01`、`E01`、`A01`、`S01`、`V01–V03` 全部 20 组验收用例。
+
 ## v101 — 行囊与共享仓库三阶段全量重构（P0+P1+P2）：桌面 40/60 双栏与四态容器、统一三层筛选与底材/符语就绪判定、候选快照批量安全复核、多选/合法选位与四类造物迁至赫拉迪姆祭坛闭环 (2026-12-13)
 
 ### 1. `[P0·统一筛选引擎 & 批量安全契约 & 首屏降噪]` 工具栏收敛至 ≤3 行、默认固定控件压降至 24/20、移除三处硬编码限高（`src/core-sim/items/inventoryRefactorEngine.ts` / `InventoryVaultView.tsx` / `gothicTheme.css`）

@@ -573,20 +573,10 @@ html[data-ui-font-scale="standard"] {
     min-height: 40px;
   }
 
-  /* 征战瞬发技能条、药水钮与祭坛子导航触控热区强化 */
+  /* 征战瞬发技能条与药水钮触控热区强化（祭坛导航独立由下方 v102 #view-workshop 作用域规则接管，彻底移除窄屏横滚与 35px 限制） */
   #compactBattleHudStrip button,
-  #tacticalActiveSkillStrip button,
-  #workshopSubNav button {
+  #tacticalActiveSkillStrip button {
     min-height: 35px;
-  }
-  #workshopSubNav {
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 2px;
-  }
-  #workshopSubNav button {
-    flex-shrink: 0;
   }
 
   /* 防止 iOS Safari 点击文本输入框时强制放大整个页面 */
@@ -711,5 +701,626 @@ input:focus-visible {
   }
   .pd-touch-target {
     min-height: 42px;
+  }
+}
+
+
+/* =====================================================================
+   v102 赫拉迪姆祭坛（工坊）重构：全作用域限定 (#view-workshop) 视觉、排版、四断点与无障碍规范
+   ===================================================================== */
+#view-workshop.pd-ws-section {
+  --pd-ws-bg: #0D0C0B;
+  --pd-ws-panel: #151310;
+  --pd-ws-panel-sub: #1C1915;
+  --pd-ws-border: #3A3023;
+  --pd-ws-accent: #A9894D;
+  --pd-ws-title: #E6CF9E;
+  --pd-ws-body: #D4CAB9;
+  --pd-ws-muted: #A79C8A;
+  --pd-ws-success: #86B47A;
+  --pd-ws-danger: #D16B61;
+  --pd-ws-ritual: #B69AD9;
+  color: var(--pd-ws-body);
+  font-size: 13.5px;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+#view-workshop .pd-ws-return-banner {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #1C1915;
+  border: 1px solid #A9894D;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: #D4CAB9;
+}
+
+#view-workshop .pd-ws-shell {
+  background: var(--pd-ws-bg);
+  border: 1px solid var(--pd-ws-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+#view-workshop .pd-ws-nav {
+  background: #110F0D;
+  border-color: var(--pd-ws-border);
+}
+
+#view-workshop .pd-ws-stage {
+  background: var(--pd-ws-panel);
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+#view-workshop .pd-ws-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--pd-ws-border);
+}
+
+#view-workshop .pd-ws-page-title {
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--pd-ws-title);
+}
+
+#view-workshop .pd-ws-section-title {
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--pd-ws-title);
+}
+
+#view-workshop .pd-ws-item-title {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+  word-break: break-word;
+  white-space: normal;
+}
+
+#view-workshop .pd-ws-body-text {
+  font-size: 13.5px;
+  color: var(--pd-ws-body);
+}
+
+#view-workshop .pd-ws-helper-text {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pd-ws-muted);
+}
+
+#view-workshop .pd-ws-header-res {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#view-workshop .pd-ws-res-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: var(--pd-ws-panel-sub);
+  border: 1px solid var(--pd-ws-border);
+  font-size: 13px;
+  color: var(--pd-ws-body);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#view-workshop .pd-ws-primary-panel {
+  background: var(--pd-ws-panel);
+  border: 1px solid var(--pd-ws-border);
+  border-radius: 6px;
+  padding: 16px;
+}
+
+#view-workshop .pd-ws-secondary-panel {
+  background: var(--pd-ws-panel-sub);
+  border: 1px solid var(--pd-ws-border);
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+
+#view-workshop .pd-ws-dialog-card {
+  background: var(--pd-ws-panel);
+  border: 1px solid var(--pd-ws-accent);
+  color: var(--pd-ws-body);
+}
+
+/* 左侧分组标题（桌面展示，纯标题不响应点击） */
+#view-workshop .pd-ws-group-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--pd-ws-muted);
+  padding: 8px 10px 4px 10px;
+  user-select: none;
+}
+
+/* 子页导航按钮：选中态 = 左侧 3px 金线 + 菱形标记 + 浅渐变（绝不只靠颜色区分） */
+#view-workshop .pd-ws-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pd-ws-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+#view-workshop .pd-ws-tab-btn:hover {
+  background: rgba(169, 137, 77, 0.1);
+  border-color: var(--pd-ws-border);
+}
+
+#view-workshop .pd-ws-tab-btn .pd-ws-tab-marker {
+  font-size: 12px;
+  color: transparent;
+  width: 12px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+#view-workshop .pd-ws-tab-btn[data-ws-active="1"],
+#view-workshop .pd-ws-tab-btn[aria-current="page"] {
+  background: linear-gradient(90deg, rgba(169, 137, 77, 0.24) 0%, rgba(28, 25, 21, 0.92) 100%);
+  border-color: var(--pd-ws-accent);
+  box-shadow: inset 3px 0 0 var(--pd-ws-accent);
+  color: var(--pd-ws-title);
+  font-weight: 700;
+}
+
+#view-workshop .pd-ws-tab-btn[data-ws-active="1"] .pd-ws-tab-marker,
+#view-workshop .pd-ws-tab-btn[aria-current="page"] .pd-ws-tab-marker {
+  color: var(--pd-ws-title);
+}
+
+#view-workshop .pd-ws-nav-pill {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(182, 154, 217, 0.2);
+  border: 1px solid var(--pd-ws-ritual);
+  color: #EFE5FA;
+  white-space: nowrap;
+}
+
+/* 候选装备卡：选中项 = 左侧 3px 金线 + ◆ 菱形 + 浅渐变 */
+#view-workshop .pd-ws-cand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100dvh - 300px);
+  min-height: 200px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+#view-workshop .pd-ws-cand-card {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--pd-ws-border);
+  background: var(--pd-ws-panel-sub);
+  color: var(--pd-ws-body);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+#view-workshop .pd-ws-cand-card:hover {
+  border-color: #6B573B;
+  background: #231F1A;
+}
+
+#view-workshop .pd-ws-cand-card[data-ws-selected="1"] {
+  border-color: var(--pd-ws-accent);
+  box-shadow: inset 3px 0 0 var(--pd-ws-accent);
+  background: linear-gradient(90deg, rgba(169, 137, 77, 0.22) 0%, rgba(28, 25, 21, 0.96) 100%);
+}
+
+/* 统一四类语义按钮：主操作暗金、次操作灰铜、熔合暗紫、不可逆操作暗红，高约 44px */
+#view-workshop .pd-ws-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  transition: filter 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  cursor: pointer;
+}
+
+#view-workshop .pd-ws-btn-compact {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+#view-workshop .pd-ws-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: saturate(0.5);
+}
+
+#view-workshop .pd-ws-btn-primary {
+  background: linear-gradient(180deg, #6E5223 0%, #4E3916 100%);
+  border: 1px solid #C8A25A;
+  color: #FFF5DF;
+}
+#view-workshop .pd-ws-btn-primary:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
+#view-workshop .pd-ws-btn-secondary {
+  background: #231F1A;
+  border: 1px solid #574938;
+  color: #DFD5C5;
+  font-weight: 600;
+}
+#view-workshop .pd-ws-btn-secondary:not(:disabled):hover {
+  background: #2E2821;
+  border-color: #856F52;
+}
+
+#view-workshop .pd-ws-btn-ritual {
+  background: linear-gradient(180deg, #4B306A 0%, #34204C 100%);
+  border: 1px solid #B69AD9;
+  color: #F6EEFF;
+}
+#view-workshop .pd-ws-btn-ritual:not(:disabled):hover {
+  filter: brightness(1.13);
+}
+
+#view-workshop .pd-ws-btn-danger {
+  background: linear-gradient(180deg, #6C2722 0%, #4C1A16 100%);
+  border: 1px solid #D16B61;
+  color: #FFEAE7;
+}
+#view-workshop .pd-ws-btn-danger:not(:disabled):hover {
+  filter: brightness(1.13);
+}
+
+/* 页内分段选项（非立即提交动作） */
+#view-workshop .pd-ws-seg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#view-workshop .pd-ws-seg-btn {
+  min-height: 40px;
+  padding: 6px 13px;
+  border-radius: 6px;
+  border: 1px solid var(--pd-ws-border);
+  background: var(--pd-ws-panel-sub);
+  color: var(--pd-ws-body);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#view-workshop .pd-ws-seg-btn[data-ws-seg-active="1"] {
+  border-color: var(--pd-ws-accent);
+  box-shadow: inset 3px 0 0 var(--pd-ws-accent);
+  background: linear-gradient(90deg, rgba(169, 137, 77, 0.24) 0%, rgba(28, 25, 21, 0.94) 100%);
+  color: var(--pd-ws-title);
+  font-weight: 700;
+}
+
+/* §4.1 统一报价表（材料｜需求｜持有｜缺口），严禁截断消耗数字 */
+#view-workshop .pd-ws-quote-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+#view-workshop .pd-ws-quote-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pd-ws-muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--pd-ws-border);
+  white-space: nowrap;
+}
+
+#view-workshop .pd-ws-quote-table th.is-num,
+#view-workshop .pd-ws-quote-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+#view-workshop .pd-ws-quote-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(58, 48, 35, 0.55);
+  vertical-align: middle;
+}
+
+#view-workshop .pd-ws-quote-table tr:last-child td {
+  border-bottom: none;
+}
+
+#view-workshop .pd-ws-disable-reason {
+  padding: 8px 11px;
+  border-radius: 5px;
+  background: rgba(209, 107, 97, 0.12);
+  border: 1px solid rgba(209, 107, 97, 0.48);
+  color: #F2B5AE;
+  font-size: 12.5px;
+}
+
+#view-workshop .pd-ws-atlas-reset-bar {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 可见焦点轮廓（§3 可访问性） */
+#view-workshop button:focus-visible,
+#view-workshop input:focus-visible,
+#view-workshop select:focus-visible {
+  outline: 2px solid #E6CF9E !important;
+  outline-offset: 2px !important;
+}
+
+/* ==================== 四档响应式断点规则 (§3) ==================== */
+
+/* 1. >=1280px：左栏 164px 分组导航；普通工艺余宽约 36% 选材 + 64% 操作 */
+@media (min-width: 1280px) {
+  #view-workshop .pd-ws-shell {
+    display: grid;
+    grid-template-columns: 164px minmax(0, 1fr);
+    align-items: stretch;
+  }
+  #view-workshop .pd-ws-nav {
+    border-right: 1px solid var(--pd-ws-border);
+    padding: 10px 8px 16px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #view-workshop .pd-ws-cat-bar {
+    display: none !important;
+  }
+  #view-workshop .pd-ws-group-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #view-workshop .pd-ws-split-layout {
+    display: grid;
+    grid-template-columns: minmax(272px, 36%) minmax(0, 64%);
+    gap: 16px;
+    align-items: start;
+  }
+  #view-workshop .pd-ws-compact-target-bar {
+    display: none !important;
+  }
+}
+
+/* 2. 1024–1279px：左栏 144px；>=1160px 列表保底 260px 双栏，1024–1159px 操作区放不下自动切装备选择抽屉 */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  #view-workshop .pd-ws-shell {
+    display: grid;
+    grid-template-columns: 144px minmax(0, 1fr);
+    align-items: stretch;
+  }
+  #view-workshop .pd-ws-nav {
+    border-right: 1px solid var(--pd-ws-border);
+    padding: 10px 6px 14px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #view-workshop .pd-ws-cat-bar {
+    display: none !important;
+  }
+  #view-workshop .pd-ws-group-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+@media (min-width: 1160px) and (max-width: 1279px) {
+  #view-workshop .pd-ws-split-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  #view-workshop .pd-ws-compact-target-bar {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1159px) {
+  #view-workshop .pd-ws-split-layout {
+    display: block;
+  }
+  #view-workshop .pd-ws-inline-cand-col {
+    display: none !important;
+  }
+}
+
+/* 3. <1024px（含 768–1023px 与 <768px）：顶部分类栏 + 当前分类子页（非活动分类与单页分类子页行自动隐藏） */
+@media (max-width: 1023px) {
+  #view-workshop .pd-ws-nav {
+    border-bottom: 1px solid var(--pd-ws-border);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #view-workshop .pd-ws-group-heading {
+    display: none !important;
+  }
+  #view-workshop .pd-ws-group:not([data-ws-cat-active="1"]) {
+    display: none !important;
+  }
+  /* 单页分类直接显示内容，不再重复一行按钮 (§2.1) */
+  #view-workshop .pd-ws-group[data-ws-vis-count="1"] {
+    display: none !important;
+  }
+
+  #view-workshop .pd-ws-cat-bar {
+    display: grid;
+    grid-template-columns: repeat(var(--pd-ws-cat-cols, 4), minmax(0, 1fr));
+    gap: 6px;
+  }
+  #view-workshop .pd-ws-cat-btn {
+    min-height: 44px;
+    padding: 8px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--pd-ws-border);
+    background: var(--pd-ws-panel-sub);
+    color: var(--pd-ws-body);
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: center;
+  }
+  #view-workshop .pd-ws-cat-btn[aria-selected="true"] {
+    border-color: var(--pd-ws-accent);
+    box-shadow: inset 0 -3px 0 var(--pd-ws-accent);
+    background: linear-gradient(180deg, rgba(169, 137, 77, 0.24) 0%, rgba(28, 25, 21, 0.96) 100%);
+    color: var(--pd-ws-title);
+  }
+}
+
+/* 768–1023px：子页自适应换行；>=920px 选材和操作能同时完整展示时双栏，否则单栏+更换抽屉 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  #view-workshop .pd-ws-group-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #view-workshop .pd-ws-tab-btn {
+    width: auto;
+    min-height: 42px;
+    padding: 7px 13px;
+  }
+}
+
+@media (min-width: 920px) and (max-width: 1023px) {
+  #view-workshop .pd-ws-split-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  #view-workshop .pd-ws-compact-target-bar {
+    display: none !important;
+  }
+}
+
+@media (max-width: 919px) {
+  #view-workshop .pd-ws-split-layout {
+    display: block;
+  }
+  #view-workshop .pd-ws-inline-cand-col {
+    display: none !important;
+  }
+}
+
+/* 4. <768px：四分类等宽，子页自适应换行（五项严格按 3+2 排列），触控热区 >=44x44px，零横向滚动 */
+@media (max-width: 767px) {
+  #view-workshop .pd-ws-stage {
+    padding: 14px 12px;
+  }
+  #view-workshop .pd-ws-primary-panel,
+  #view-workshop .pd-ws-secondary-panel {
+    padding: 13px 12px;
+  }
+  #view-workshop .pd-ws-tab-btn {
+    min-height: 44px;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 6px;
+  }
+  #view-workshop .pd-ws-group-btns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #view-workshop .pd-ws-group[data-ws-vis-count="3"] .pd-ws-group-btns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* 五项严格按 3+2 排列 (§3) */
+  #view-workshop .pd-ws-group[data-ws-vis-count="5"] .pd-ws-group-btns {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #view-workshop .pd-ws-group[data-ws-vis-count="5"] .pd-ws-tab-btn[data-ws-vis-idx="1"],
+  #view-workshop .pd-ws-group[data-ws-vis-count="5"] .pd-ws-tab-btn[data-ws-vis-idx="2"],
+  #view-workshop .pd-ws-group[data-ws-vis-count="5"] .pd-ws-tab-btn[data-ws-vis-idx="3"] {
+    grid-column: span 2;
+  }
+  #view-workshop .pd-ws-group[data-ws-vis-count="5"] .pd-ws-tab-btn[data-ws-vis-idx="4"],
+  #view-workshop .pd-ws-group[data-ws-vis-count="5"] .pd-ws-tab-btn[data-ws-vis-idx="5"] {
+    grid-column: span 3;
+  }
+
+  /* 移动端底部主操作栏：仅在纵向空间充足时吸附并预留移动底栏高度；短横屏或软键盘遮挡时自动退回文档流 */
+  #view-workshop .pd-ws-sticky-action-bar {
+    position: sticky;
+    bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
+    z-index: 12;
+    background: rgba(21, 19, 16, 0.96);
+    border-top: 1px solid var(--pd-ws-border);
+    padding-top: 10px;
+    margin-top: 12px;
+  }
+}
+
+/* 短横屏或软键盘打开时退回正常文档流，绝不覆盖风险提示或最新结果 (§3) */
+@media (max-height: 560px) {
+  #view-workshop .pd-ws-sticky-action-bar {
+    position: static !important;
+    bottom: auto !important;
+  }
+}
+
+/* 减少动效无障碍支持 (§3) */
+@media (prefers-reduced-motion: reduce) {
+  #view-workshop *,
+  #view-workshop *::before,
+  #view-workshop *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

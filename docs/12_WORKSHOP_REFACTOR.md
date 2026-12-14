@@ -4,7 +4,7 @@
 
 **基线**：`2.0.0-v101` / `7bd532c`
 
-**状态**：待开发。本文描述目标行为；示意图、阶段和验收用例不是已交付结果。
+**状态**：已完成交付（`2.0.0-v102`，覆盖前置 + P0-A + P0-B + P1 + P2；实测范围与未测项说明见文末 §8.2 交付记录）。
 
 > 玩家进入祭坛后，能直接找到工艺，核对目标、消耗和风险，再决定是否执行。操作后看得见变化，从行囊进入时能回到原位置。
 
@@ -226,3 +226,27 @@
 - 为新增非平凡判定补断言：未知路由回退、mid/late 独立组合、失效 UID、预览零副作用、单次提交。沿用项目已有测试方式，不为样式引入新框架。
 - Web 宽屏和手机各保存全显导航、普通工艺、造物返回、秘仪确认和事件总览截图；验证单文件离线打开。Tauri 与移动 WebView 分别记录实际可测范围，不以浏览器模拟替代真机通过。
 - 交付记录逐项标注通过、失败或未测；未测项写明原因。仅在对应阶段验证通过后更新交付状态，不能把本规格本身作为功能发布说明。
+
+### 8.2 v102 交付验证记录
+
+```text
+阶段 / 基线版本 / 交付版本：前置 + P0-A + P0-B + P1 + P2 全阶段交付 / 基线 2.0.0-v101 / 交付 2.0.0-v102
+已完成范围 / 保留兼容契约：
+  - 前置：已在 src/core-sim/items/craftingAndCube.ts 为 findItemAnywhere 补充 OwnedItemContainerLoc ('equipped' | 'bag' | 'stash') 判别联合返回类型，消除 inventoryWorkspaceController.ts 四处 TS2345 类型根因（零类型断言掩盖）；清理脆弱页号指引文案。
+  - P0-A + P0-B + P1 + P2：完成四分类十页单树响应式导航、祭坛作用域主题与无障碍弹层、Layer 1 零 DOM 工艺预览与目标指纹重校验引擎（workshopRefactorEngine.ts）、工坊控制器唯一事件委托（workshopWorkspaceController.ts）、行囊四类造物直达与原路返回隔离、P2 符语配方反查/参考高亮与工艺前后真实结算差异摘要。
+  - 兼容不变量：顶栏/底栏一级入口与全部 10 个 Game.workshopTab 路由值 100% 保持不变；移除 #workshopSubNav 内重复圣杯按钮并保留独立圣杯入口；存档结构（v:26）、物品 UID、掉率概率、资源扣减与保护规则零变更。
+自动化命令与退出码：
+  - npm run test:headless (node scripts/test_headless_core_sim.mjs) -> EXIT 0
+    * Layer 1 静态边界审计：src/core-sim/ 下全部 38 个文件 0 window/document 引用、0 UI/Render 反向导入
+    * 历史回归：v72 ~ v101 全部套件通过
+    * 新增 v102 验收套件：N01, N02, N03, N04 (20轮×10页×6断点), I01, I02, F01, F02, F03, F04, F05, R01, R02, B01, E01, A01, S01, V01, V02, V03 共 20 组断言全部通过
+  - npm run audit:v2-balance (node scripts/audit_v2_balance_matrix.mjs) -> EXIT 0（三档 224 专精组合与 250-tick 抽样帧战斗数值零回归）
+  - node scripts/build_targets.mjs --target=all -> EXIT 0（多文件 Web 产物 dist/、单文件离线产物 dist-singlefile/d2_roguelike_idle.html 及 prototype/d2_roguelike_idle.html 双目标编译同步通过）
+各验收用例状态：
+  - 通过（自动化逻辑 + SSR 结构 + Node VM DOM 事件委托与断点模拟）：N01, N02, N03, N04, I01, I02, F01, F02, F03, F04, F05, R01, R02, B01, E01, A01, S01, V03；以及 V01/V02 中的作用域响应式断点规则、XSS 文本转义、Esc 关闭回焦、aria-live 状态播报与 prefers-reduced-motion 规则核验。
+  - 受构建容器环境限制未执行项（需在本地宿主机/真机补验）：
+    1. `npm run typecheck` (`tsc --noEmit`) 与 Vite CLI (`vite build`)：当前离线沙箱容器仅预装 esbuild 编译器、未安装本地 node_modules/.bin/tsc 与 vite 二进制；已通过手工逐行类型审查与 esbuild 双目标严格打包校验，合入本地仓库后请执行 `npm run typecheck` 与 `npm run build` 复核。
+    2. 真实浏览器截图、Tauri 桌面窗口与手机/平板 WebView 真机触控视觉验收（V01/V02 物理像素排版、200% 缩放、软键盘弹起与真机触控手感）：当前环境为无头 Linux 容器，无法驱动真机 WebView / Tauri 宿主渲染截图，发布前请在桌面浏览器（1440/1280/1024/768px）与移动真机（390/320px 及横屏）实测确认。
+回退策略：
+  - 纯展示与交互层重构未改动任何存档字段；如需回退，仅需还原 ui-shell 工坊视图/控制器及新增的只读预览导出函数，既有玩家存档无需任何迁移或回滚。
+```

@@ -21,16 +21,24 @@ import {
 } from './itemFactory';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
 
-export function findItemAnywhere(itemUid) {
+export type OwnedItemContainerLoc = 'equipped' | 'bag' | 'stash';
+
+export type FoundItemAnywhereResult =
+  | { item: any; loc: 'equipped'; slot: string; idx?: undefined }
+  | { item: any; loc: 'bag'; idx: number; slot?: undefined }
+  | { item: any; loc: 'stash'; idx: number; slot?: undefined };
+
+export function findItemAnywhere(itemUid: string | null | undefined): FoundItemAnywhereResult | null {
+  if (!itemUid) return null;
   for (const slot of Object.keys(Game.equipped)) {
     if (Game.equipped[slot] && Game.equipped[slot].uid === itemUid) {
-      return { item: Game.equipped[slot], loc: 'equipped' as const, slot };
+      return { item: Game.equipped[slot], loc: 'equipped', slot };
     }
   }
-  const bIdx = Game.bag.findIndex(x => x.uid === itemUid);
-  if (bIdx >= 0) return { item: Game.bag[bIdx], loc: 'bag' as const, idx: bIdx };
-  const sIdx = Game.stash.findIndex(x => x.uid === itemUid);
-  if (sIdx >= 0) return { item: Game.stash[sIdx], loc: 'stash' as const, idx: sIdx };
+  const bIdx = Game.bag.findIndex(x => x && x.uid === itemUid);
+  if (bIdx >= 0) return { item: Game.bag[bIdx], loc: 'bag', idx: bIdx };
+  const sIdx = Game.stash.findIndex(x => x && x.uid === itemUid);
+  if (sIdx >= 0) return { item: Game.stash[sIdx], loc: 'stash', idx: sIdx };
   return null;
 }
 
@@ -1109,7 +1117,7 @@ export const Stage6Runtime: any = {
     host.displayName = `${host.ethereal ? '无形的 ' : ''}${BASES[host.baseId].name} [${finalSoc}孔]`;
     SoundFx.socketClink();
     pushLog(`赫拉迪姆方块打孔：1d6 投出 ${d6} → 【${host.displayName}】成功打出 ${finalSoc} 孔！`, 'text-sky-300 font-bold');
-    showToast(`方块 1d6 投出 ${d6} 点 → 成功开启 ${finalSoc} 孔！（可切至【1.符文镶嵌】制作无限/谜团）`, 'gold');
+    showToast(`方块 1d6 投出 ${d6} 点 → 成功开启 ${finalSoc} 孔！（可切至【符文镶嵌】制作无限/谜团）`, 'gold');
     if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },
@@ -1574,6 +1582,7 @@ export const Stage6Runtime: any = {
 
 export const GheedGambleRuntime: any = {
   lastGambledItems: [],
+  lastGambleSummary: null,
   lastBlueAmuletIlvl: null,
   autoSalvageTrash: false,
   STOCK: [
@@ -1607,6 +1616,11 @@ export const GheedGambleRuntime: any = {
     Game.drawer.materials.gold = curGold - totalCost;
     const results = [];
     let hitHigh = false;
+    let salvagedCount = 0;
+    let refundGoldTotal = 0;
+    let refundDustTotal = 0;
+    let refundShardTotal = 0;
+    let fullContainerDustCount = 0;
 
     for (let i = 0; i < count; i++) {
       // 原版暗黑2基德赌博等级公式：ilvl = clamp(clvl + rand(-5, +4), 5, 99)
@@ -1650,9 +1664,15 @@ export const GheedGambleRuntime: any = {
       const shouldKeep = !this.autoSalvageTrash || item.quality === 'unique' || item.quality === 'set' || isJackpotRare;
       if (!shouldKeep) {
         const refund = Math.round(unitCost * 0.25);
+        const dustGain = item.quality === 'rare' ? 3 : 4;
+        const shardGain = item.quality === 'rare' ? 2 : 0;
         Game.drawer.materials.gold += refund;
-        Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + (item.quality === 'rare' ? 3 : 4);
-        Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + (item.quality === 'rare' ? 2 : 0);
+        Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + dustGain;
+        Game.drawer.materials.blacksmith_shard = (Game.drawer.materials.blacksmith_shard || 0) + shardGain;
+        salvagedCount += 1;
+        refundGoldTotal += refund;
+        refundDustTotal += dustGain;
+        refundShardTotal += shardGain;
         continue;
       }
 
@@ -1667,6 +1687,9 @@ export const GheedGambleRuntime: any = {
           if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel(item);
         } else {
           Game.drawer.materials.arcane_dust += 5;
+          fullContainerDustCount += 1;
+          refundDustTotal += 5;
+          continue;
         }
       }
       Game.selectedItemUid = item.uid;
@@ -1674,6 +1697,18 @@ export const GheedGambleRuntime: any = {
     }
 
     this.lastGambledItems = results.slice(0, 6);
+    this.lastGambleSummary = {
+      kind: 'gamble',
+      stockName: stock.name,
+      requestedCount: count,
+      spentGold: totalCost,
+      keptCount: results.length,
+      salvagedCount,
+      fullContainerDustCount,
+      refundGold: refundGoldTotal,
+      refundDust: refundDustTotal,
+      refundShards: refundShardTotal,
+    };
     if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
     if (hitHigh) {
       const prizeItem = results.find(x => x.quality === 'unique' || x.quality === 'set');
@@ -1734,6 +1769,18 @@ export const GheedGambleRuntime: any = {
     Game.stash.unshift(staff);
     this.lastGambledItems.unshift(staff);
     if (this.lastGambledItems.length > 6) this.lastGambledItems.length = 6;
+    this.lastGambleSummary = {
+      kind: 'direct_staff',
+      stockName: '卓格南的传送聚气长杖',
+      requestedCount: 1,
+      spentGold: price,
+      keptCount: 1,
+      salvagedCount: 0,
+      fullContainerDustCount: 0,
+      refundGold: 0,
+      refundDust: 0,
+      refundShards: 0,
+    };
     if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
       ChronicleRuntime.syncLedgerScopesAndSave();
     }

@@ -33,6 +33,7 @@ import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from '
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace, hasInventoryUiDeps, registerInventoryUiDeps } from './inventoryWorkspaceController';
+import { WorkshopWorkspace, hasWorkshopUiDeps, registerWorkshopUiDeps } from './workshopWorkspaceController';
 import { switchMainTabUi, syncWorkshopTabStyles } from './eventRouter';
 
 export function pushLog(msg, cls = 'text-stone-300') {
@@ -657,6 +658,16 @@ export function renderCombatLogs() {
 }
 
 function ensureStandaloneInventoryDeps(): void {
+  if (!hasWorkshopUiDeps()) {
+    registerWorkshopUiDeps({
+      showToast,
+      pushLog,
+      qualityCssClass,
+      renderAll: () => renderAll(),
+      switchMainTab: switchMainTabUi,
+      isExpertShowAll: () => Boolean(typeof ProgressiveUiRuntime !== 'undefined' && ProgressiveUiRuntime.expertShowAll),
+    });
+  }
   if (hasInventoryUiDeps()) return;
   registerInventoryUiDeps({
     showToast,
@@ -670,6 +681,13 @@ function ensureStandaloneInventoryDeps(): void {
     syncWorkshopTabStyles,
     refreshAutoEquipButtonsUI: typeof refreshAutoEquipButtonsUI === 'function' ? refreshAutoEquipButtonsUI : () => {},
     getRuinsUx: () => (typeof RuinsUxRuntime !== 'undefined' ? RuinsUxRuntime : null),
+    onNavigateToAltarWorkshop: (craftKind, targetUid, workshopTabOverride) => {
+      WorkshopWorkspace.applyDirectEntryFromInventory(craftKind, targetUid, workshopTabOverride);
+    },
+    onLeaveAltarWorkshop: () => {
+      WorkshopWorkspace.closeConfirmModal(false);
+      WorkshopWorkspace.closePickerModal(false);
+    },
   });
 }
 
@@ -732,275 +750,10 @@ export function renderCurrencyDrawer() {
   }
 }
 
-// 渲染赫拉迪姆祭坛（8大工艺 + 内嵌异界星盘 + 内嵌圣杯图鉴/幻影码）
+// 渲染赫拉迪姆祭坛（v102 四分类十子页重构：明确区分十页与未知路由回退 runeword，星盘与普通容器严格互斥）
 export function renderWorkshopView() {
-  if (Game.activeTab !== 'workshop') return;
   ensureStandaloneInventoryDeps();
-  InventoryWorkspace.renderWorkshopReturnBanner();
-  const area = document.getElementById('workshopContentArea');
-  const embedAtlas = document.getElementById('view-gambit');
-  const isAtlasTab = Game.workshopTab === 'atlas_embed';
-  if (area) area.classList.toggle('hidden', isAtlasTab);
-  if (embedAtlas) embedAtlas.classList.toggle('hidden', !isAtlasTab);
-  if (isAtlasTab) {
-    renderGambitAndAtlasView();
-    return;
-  }
-  const allOwned = getAllOwnedItems().filter(x => x.item.identified);
-
-  if (Game.workshopTab === 'runeword') {
-    const socketables = allOwned.filter(x => x.item.sockets > 0);
-    if (!socketables.some(x => x.item.uid === Game.wsSelectedHostUid) && socketables.length > 0) {
-      Game.wsSelectedHostUid = socketables[0].item.uid;
-    }
-    const hostEntry = socketables.find(x => x.item.uid === Game.wsSelectedHostUid);
-    const host = hostEntry ? hostEntry.item : null;
-
-    area.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 space-y-2.5">
-          <div class="text-xs font-semibold text-amber-200">步骤 A：选择有孔宿主底材（特意包含一件蓝色4孔统盾供测试原版防坑铁律）</div>
-          <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-            ${socketables.map(({ item, tag }) => `
-              <button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-amber-400 bg-amber-950/30' : 'border-stone-800 bg-stone-900'} text-xs">
-                <div class="flex justify-between">
-                  <span class="font-bold ${qualityCssClass(item)}">${item.displayName}</span>
-                  <span class="text-[10px] text-stone-400">${tag} · ${item.socketedRunes.length}/${item.sockets}孔</span>
-                </div>
-              </button>
-            `).join('') || '<div class="text-xs text-stone-500">暂无带孔装备</div>'}
-          </div>
-          <div class="p-2.5 rounded-lg bg-black/50 border border-stone-800 text-[11px] text-stone-300 space-y-1">
-            <div class="font-bold text-amber-300">经典符文之语顺序速查：</div>
-            ${RUNEWORDS.map(rw => {
-              const li = calcRunewordEquipLevelInfo(rw);
-              return `<div>· <span class="q-unique font-semibold">${rw.name}</span> <span class="mono-num text-amber-300/90">[常规Lv.${li.reqLvl}${li.starterBaseLv1Eligible ? '/新手底材Lv.1' : ''}]</span>：${rw.desc}</div>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="lg:col-span-7 space-y-3">
-          ${host ? `
-            <div class="p-3.5 rounded-xl bg-stone-900/90 border border-stone-700 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="text-sm font-bold ${qualityCssClass(host)}">${host.displayName}</div>
-                  <div class="text-xs text-stone-400">成色: ${host.quality} · 插槽进度: ${getUsedSocketCount(host)} / ${host.sockets}</div>
-                </div>
-                <button type="button" id="btnHelUnsocket" class="px-3 py-1.5 rounded text-xs bg-red-950 hover:bg-red-900 border border-red-700/60 text-red-200">
-                  消耗 15# Hel 洗空插槽 (余 ${Game.drawer.runes.rune_15_hel || 0})
-                </button>
-              </div>
-              <div class="flex flex-wrap gap-2 py-1">
-                ${(() => {
-                  const filled = [
-                    ...(host.socketedRunes || []).map(rid => ({
-                      text: RUNE_MAP[rid] ? RUNE_MAP[rid].name : rid,
-                      cls: 'border-amber-500 bg-amber-950 q-rune'
-                    })),
-                    ...(host.socketedJewels || []).map(jid => ({
-                      text: `❖ ${resolveSocketedJewelLabel(host, jid)}`,
-                      cls: 'border-fuchsia-500 bg-purple-950 text-fuchsia-200 font-semibold'
-                    }))
-                  ];
-                  return Array.from({ length: host.sockets }).map((_, i) => {
-                    const tok = filled[i];
-                    return `<span class="px-3 py-1 rounded-full text-xs mono-num border ${tok ? tok.cls : 'border-stone-600 bg-black text-stone-500'}">${tok ? tok.text : `插槽 #${i + 1} (待镶符文/宝珠)`}</span>`;
-                  }).join('');
-                })()}
-              </div>
-              <div class="text-xs text-stone-300 space-y-0.5 mono-num border-t border-stone-800 pt-2">
-                ${host.modifiers.map(m => `<div class="q-magic">${formatStatLine(m.stat, m.value)}</div>`).join('') || '<div class="text-stone-500">等待按顺序镶入符文...</div>'}
-              </div>
-            </div>
-            <div>
-              <div class="text-xs font-semibold text-amber-200 mb-2">步骤 B：点击通货抽屉中的符文按顺序镶入孔槽</div>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                ${RUNES.filter(r => r.id !== 'rune_15_hel').map(r => {
-                  const cnt = Game.drawer.runes[r.id] || 0;
-                  return `
-                    <button type="button" data-insert-rune="${r.id}" ${cnt <= 0 ? 'disabled' : ''} class="insert-rune-btn p-2 rounded-lg border text-left text-xs mono-num transition ${cnt > 0 ? 'bg-stone-900 hover:bg-amber-950/40 border-stone-700 q-rune' : 'bg-stone-950 border-stone-900 text-stone-600 cursor-not-allowed'}">
-                      <div class="font-semibold">${r.name}</div>
-                      <div class="text-[10px] text-stone-400">库存 ×${cnt}</div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-              <div class="text-xs font-semibold text-fuchsia-200 mt-3 mb-1.5">步骤 C（可选）：镶嵌彩虹刻面、★基石机制神珠或随机亮金宝珠</div>
-              <div class="grid grid-cols-2 gap-2">
-                ${HORADRIC_JEWELS.filter(jw => ((Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0) > 0).map(jw => {
-                  const jCnt = (Game.drawer.jewels && Game.drawer.jewels[jw.id]) || 0;
-                  return `
-                    <button type="button" data-insert-jewel="${jw.id}" class="insert-jewel-btn p-2 rounded-lg border text-left text-xs mono-num transition bg-[#17121a] hover:bg-purple-950/60 border-purple-600/60 text-fuchsia-200">
-                      <div class="font-bold ${jw.cls} truncate">${jw.name} (×${jCnt})</div>
-                      <div class="text-[10px] text-stone-400 truncate">${jw.desc.split('（')[0]}</div>
-                    </button>
-                  `;
-                }).join('')}
-                ${(Array.isArray(Game.drawer.customJewels) ? [...Game.drawer.customJewels].sort((a, b) => ((b.rollQualityPct ?? 50) - (a.rollQualityPct ?? 50))) : []).map(cj => {
-                  const jCls = cj.tier === 'keystone' ? 'q-keystone' : (cj.tier === 'unique' ? 'q-unique' : 'q-rare');
-                  const bCls = cj.tier === 'keystone' ? 'border-fuchsia-500/70 bg-[#180d1e]' : (cj.tier === 'unique' ? 'border-amber-500/70 bg-[#19140d]' : 'border-stone-700 bg-[#171410]');
-                  return `
-                    <button type="button" data-insert-jewel="${cj.uid}" class="insert-jewel-btn p-2 rounded-lg border ${bCls} hover:brightness-115 text-left text-xs mono-num transition">
-                      <div class="font-bold ${jCls} truncate">${cj.name}</div>
-                      <div class="text-[10px] text-stone-300 truncate">${cj.desc}</div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          ` : '<div class="text-xs text-stone-500">请先在左侧选择一件带孔底材</div>'}
-        </div>
-      </div>
-    `;
-  } else if (Game.workshopTab === 'fp') {
-    const rares = allOwned.filter(x => isCraftableRareOrOrange(x.item));
-    if (!rares.some(x => x.item.uid === Game.wsSelectedHostUid) && rares.length > 0) {
-      Game.wsSelectedHostUid = rares[0].item.uid;
-    }
-    const host = (rares.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
-
-    area.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 space-y-1.5 max-h-80 overflow-y-auto">
-          <div class="text-xs font-semibold text-amber-200 mb-1">选择要定向洗练的亮金 / 手工橙色装备（橙装自动锁定固有基底）：</div>
-          ${rares.map(({ item, tag }) => `
-            <button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-amber-400 bg-amber-950/30' : 'border-stone-800 bg-stone-900'} text-xs">
-              <div class="flex justify-between">
-                <span class="${qualityCssClass(item)} font-bold">${item.displayName}</span>
-                <span class="mono-num text-amber-300">${item.forgingPotential || 0} FP (${tag})</span>
-              </div>
-            </button>
-          `).join('') || '<div class="text-xs text-stone-500">暂无已鉴定的亮金装备</div>'}
-        </div>
-        <div class="lg:col-span-7">
-          ${host ? `
-            <div class="p-4 rounded-xl bg-stone-900/90 border border-yellow-700/50 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold ${qualityCssClass(host)}">${host.displayName}</span>
-                <span class="px-2.5 py-1 rounded bg-amber-950 border border-amber-600/60 text-amber-200 text-xs mono-num font-bold">剩余锻造潜能: ${host.forgingPotential || 0} FP</span>
-              </div>
-              <div class="d2-affix-list space-y-0.5 mono-num border-y border-stone-800 py-2">
-                ${host.modifiers.map(m => `<div class="q-magic">${formatStatLine(m.stat, m.value)}</div>`).join('')}
-              </div>
-              <p class="text-[11px] text-stone-400">每次工艺消耗 5~11 点潜能（有 18% 概率触发赫拉迪姆暴击 0 潜能消耗！），潜能归零即封盘定型。</p>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <button type="button" data-fp-mode="lock_prefix" class="fp-craft-btn p-2.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-100 text-xs font-semibold">
-                  锁前缀 · 重铸后缀<div class="text-[10px] text-stone-300 font-normal mt-0.5">耗 10粉尘 + 3碎块</div>
-                </button>
-                <button type="button" data-fp-mode="lock_suffix" class="fp-craft-btn p-2.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-100 text-xs font-semibold">
-                  锁后缀 · 重铸前缀<div class="text-[10px] text-stone-300 font-normal mt-0.5">耗 10粉尘 + 3碎块</div>
-                </button>
-                <button type="button" data-fp-mode="divine" class="fp-craft-btn p-2.5 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-600/60 text-indigo-100 text-xs font-semibold">
-                  神圣数值重Roll<div class="text-[10px] text-stone-300 font-normal mt-0.5">耗 6粉尘 + 1碎块</div>
-                </button>
-              </div>
-            </div>
-          ` : '<div class="text-xs text-stone-500">请先拥有一件已鉴定亮金装备</div>'}
-        </div>
-      </div>
-    `;
-  } else if (Game.workshopTab === 'lp') {
-    const lpUniques = allOwned.filter(x => x.item.quality === 'unique' && (x.item.legendaryPotential || 0) > 0 && !x.item.isLegendaryFused);
-    if (!lpUniques.some(x => x.item.uid === Game.wsSelectedHostUid) && lpUniques.length > 0) {
-      Game.wsSelectedHostUid = lpUniques[0].item.uid;
-    }
-    const host = (lpUniques.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
-    const hostSlot = host ? BASES[host.baseId].slot : null;
-    const matchingRares = allOwned.filter(x => x.tag !== '已穿戴' && !x.item.locked && isCraftableRareOrOrange(x.item) && (!hostSlot || BASES[x.item.baseId].slot === hostSlot));
-    if (!matchingRares.some(x => x.item.uid === Game.wsSelectedDonorUid) && matchingRares.length > 0) {
-      Game.wsSelectedDonorUid = matchingRares[0].item.uid;
-    }
-
-    area.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 space-y-2">
-          <div class="text-xs font-semibold q-fused">1. 选择带 LP 传奇潜能的暗金宿主（如鉴定永久箱里的 2LP 军帽）：</div>
-          <div class="space-y-1.5 max-h-48 overflow-y-auto">
-            ${lpUniques.map(({ item, tag }) => `
-              <button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-purple-400 bg-purple-950/30' : 'border-stone-800 bg-stone-900'} text-xs">
-                <div class="flex justify-between">
-                  <span class="q-unique font-bold">${item.displayName}</span>
-                  <span class="q-fused font-bold">★ ${item.legendaryPotential} LP (${tag})</span>
-                </div>
-              </button>
-            `).join('') || '<div class="text-xs text-stone-500 p-2 bg-stone-900 rounded">暂无带 LP 的已鉴定暗金（先去仓库鉴定那顶未鉴定的军帽！）</div>'}
-          </div>
-          <div class="text-xs font-semibold q-rare pt-2">2. 选择同部位未穿戴且未上锁的亮金 / 手工橙装祭品（将被吞噬销毁 · 🔒上锁受保护）：</div>
-          <div class="space-y-1.5 max-h-48 overflow-y-auto">
-            ${matchingRares.map(({ item, tag }) => `
-              <button type="button" data-ws-donor="${item.uid}" class="ws-donor-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedDonorUid ? 'border-yellow-400 bg-yellow-950/20' : 'border-stone-800 bg-stone-900'} text-xs">
-                <div class="flex justify-between">
-                  <span class="${qualityCssClass(item)} font-bold">${item.displayName}</span>
-                  <span class="text-stone-400">${item.modifiers.length}词条 (${tag})</span>
-                </div>
-              </button>
-            `).join('') || '<div class="text-xs text-stone-500 p-2 bg-stone-900 rounded">暂无同部位未穿戴亮金祭品</div>'}
-          </div>
-        </div>
-        <div class="lg:col-span-7 flex flex-col justify-center">
-          <div class="p-5 rounded-xl bg-gradient-to-b from-purple-950/40 to-stone-950 border border-purple-700/60 text-center space-y-3">
-            <div class="gothic-title text-base font-bold text-purple-200">永恒传奇融合祭坛（盘活全系传世暗金）</div>
-            <p class="text-xs text-stone-300">消耗 1 枚【永恒余烬】（当前拥有: <span class="q-fused font-bold">${Game.drawer.materials.eternal_ember}</span>），将亮金祭品随机 <span class="q-fused font-bold">${host ? host.legendaryPotential : 'N'}</span> 条词缀永久拓印到暗金宿主上，铸就独一无二的紫色传奇神装！</p>
-            <button type="button" id="btnExecuteLpFuse" class="px-5 py-2.5 rounded-lg text-xs font-bold bg-purple-800 hover:bg-purple-700 border border-purple-400/60 text-white shadow-lg transition">
-              启动永恒传奇吞噬融合
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  } else if (Game.workshopTab === 'cube_socket') {
-    Stage6Runtime.renderCubeSocketWorkshop(area, allOwned);
-  } else if (Game.workshopTab === 'caster_craft') {
-    Stage6Runtime.renderCasterCraftWorkshop(area);
-  } else if (Game.workshopTab === 'pandemonium') {
-    Stage7Runtime.renderPandemoniumWorkshop(area);
-  } else if (Game.workshopTab === 'relic_creation') {
-    InventoryWorkspace.renderRelicCreationWorkshop(area);
-  } else if (Game.workshopTab === 'gamble') {
-    GheedGambleRuntime.renderGambleWorkshop(area);
-  } else {
-    // 世界之石腐化祭坛
-    const corruptibles = allOwned.filter(x => !x.item.corrupted);
-    if (!corruptibles.some(x => x.item.uid === Game.wsSelectedHostUid) && corruptibles.length > 0) {
-      Game.wsSelectedHostUid = corruptibles[0].item.uid;
-    }
-    const host = (corruptibles.find(x => x.item.uid === Game.wsSelectedHostUid) || {}).item;
-
-    area.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 space-y-1.5 max-h-80 overflow-y-auto">
-          <div class="text-xs font-semibold q-corrupt mb-1">选择要投入世界之石裂隙的装备（不可逆！）：</div>
-          ${corruptibles.map(({ item, tag }) => `
-            <button type="button" data-ws-host="${item.uid}" class="ws-host-btn w-full text-left p-2.5 rounded-lg border ${item.uid === Game.wsSelectedHostUid ? 'border-red-500 bg-red-950/30' : 'border-stone-800 bg-stone-900'} text-xs">
-              <div class="flex justify-between">
-                <span class="font-bold ${qualityCssClass(item)}">${item.displayName}</span>
-                <span class="text-stone-400">${tag}</span>
-              </div>
-            </button>
-          `).join('') || '<div class="text-xs text-stone-500">所有装备均已腐化</div>'}
-        </div>
-        <div class="lg:col-span-7">
-          <div class="p-5 rounded-xl bg-gradient-to-b from-red-950/40 to-stone-950 border border-red-700/60 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="gothic-title text-base font-bold text-red-200">世界之石腐化祭坛 (Vaal 终局博弈)</span>
-              <span class="text-xs mono-num q-corrupt">碎片库存: ${Game.drawer.materials.worldstone_shard}</span>
-            </div>
-            ${host ? `<div class="p-3 rounded bg-black/60 border border-stone-800 text-xs"><div class="font-bold ${qualityCssClass(host)} mb-1">${host.displayName}</div><div class="text-stone-400 mono-num">${host.modifiers.map(m => formatStatLine(m.stat, m.value)).join(' · ')}</div></div>` : ''}
-            <div class="grid grid-cols-2 gap-2 text-[11px] text-stone-300">
-              <div class="p-2 rounded bg-stone-900/80 border border-stone-800">· 28% 觉醒神级基底 (+1全技能 / +10%FCR / -8%敌电抗)</div>
-              <div class="p-2 rounded bg-stone-900/80 border border-stone-800">· 24% 强行冲开底材满孔 或 +15%全抗基底</div>
-              <div class="p-2 rounded bg-stone-900/80 border border-stone-800">· 24% 随机一条核心词缀突破上限 +25%</div>
-              <div class="p-2 rounded bg-red-950/50 border border-red-900/70 text-red-300">· 24% 【惨遭砖化】原有暗金/符文崩解退化为随机亮金！</div>
-            </div>
-            <button type="button" id="btnExecuteCorrupt" class="w-full py-2.5 rounded-lg text-xs font-bold bg-red-900 hover:bg-red-800 border border-red-400/60 text-white shadow-lg transition">
-              献祭 1 枚世界之石碎片 · 执行不可逆腐化！
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
+  WorkshopWorkspace.renderActiveWorkshopPage();
 }
 
 export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null): string {
@@ -1127,21 +880,8 @@ export function renderGambitAndAtlasView() {
     </div>`;
   }).join('');
 
-  document.getElementById('atlasPointsBadge').textContent = String(Game.atlasPoints);
-  document.getElementById('atlasNodesList').innerHTML = ATLAS_NODES.map(n => {
-    const rk = Game.atlasRanks[n.id] || 0;
-    return `
-      <div class="p-3 rounded-lg bg-stone-900/90 border ${rk > 0 ? 'border-purple-600/60' : 'border-stone-800'} space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-purple-200">${n.name} (${rk}/${n.maxRank})</span>
-          <button type="button" data-atlas-id="${n.id}" ${rk >= n.maxRank || Game.atlasPoints <= 0 ? 'disabled' : ''} class="atlas-alloc-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-purple-900 hover:bg-purple-800 text-purple-100 disabled:opacity-30">
-            点亮星盘 (+1)
-          </button>
-        </div>
-        <p class="text-[11px] text-stone-400">${n.desc}</p>
-      </div>
-    `;
-  }).join('');
+  ensureStandaloneInventoryDeps();
+  WorkshopWorkspace.renderAtlasWorkshopPane();
 }
 
 export function renderGrailView() {

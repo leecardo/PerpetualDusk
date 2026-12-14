@@ -1,4 +1,4 @@
-# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v101`)
+# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102`)
 
 基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/LP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。
 
@@ -19,7 +19,7 @@ npm run build
 # 4. 单文件分享构建：JS/CSS/WebP 内联至 dist-singlefile/index.html；Tailwind CDN 和远程字体仍需网络
 npm run build:singlefile
 
-# 5. 纯 Node.js 零 DOM 内核回归校验（window === undefined && document === undefined）与行囊三阶段重构矩阵
+# 5. 纯 Node.js 零 DOM 内核回归校验（window === undefined && document === undefined）与行囊/祭坛全量重构验收矩阵
 npm run test:headless
 
 # 5b. Core-Sim v2 可达配点估算、两职动作靶场与三档 224 组合回归（见 docs/CORE_SIM_V2.md）
@@ -51,7 +51,7 @@ perpetual-dusk/
 │   │   ├── v2/                       # Core-Sim v2 插件化专精注册表、可达分配预算审计器、四桶六系转系防火墙、4×4 标签基石与第5槽 oskill 引擎
 │   │   ├── data/*.json               # 10 张纯 JSON 策划配表（79 底材 / 33 符文 / 41 符语 / 57 暗金 / 40 绿装 / 14 宝珠 / 69 词缀 / 8 专精 56 圣契 / 4 随从 / 20 生态恶魔）
 │   │   ├── formulas/                 # 25fps (40ms/Tick) AnimData 帧率断点、破免三段穿透、CtH、4 节点协同与 65/35 共鸣数学
-│   │   ├── items/                    # 掉落生成、符语铭刻、智能换装、佣兵秒伤沙盒对比、统一三层筛选/底材判定/批量预览复核引擎
+│   │   ├── items/                    # 掉落生成、符语铭刻、智能换装、佣兵秒伤沙盒对比、行囊三层筛选与赫拉迪姆祭坛十页零 DOM 工艺预览/指纹重校验引擎
 │   │   ├── combat/                   # 25fps 战斗状态机、Gambit、CtC 触发器、五幕恶魔生态、15 层 DAG 账本、离线蒙特卡洛与 7 大不变量看门狗
 │   │   ├── ports.ts                  # 六边形输出端口（零 DOM 默认实现）
 │   │   └── store.ts                  # 单向只读快照发布中心（coreSimStore.subscribe）
