@@ -6840,3 +6840,6 @@ await import('./test_v3_s1_foundation.mjs');
 
 // ==================== PerpetualDusk V3 · S2 Shared Mechanics Suite ====================
 await import('./test_v3_s2_shared_mechanics.mjs');
+
+// ==================== PerpetualDusk V3 · S3 Masteries Suite ====================
+await import('./test_v3_s3_masteries.mjs');

@@ -31,7 +31,9 @@ import {
   MasteryIdV3,
   MutexNodeChoiceV3,
   RouteBranchV3,
+  RoutePolarityV3,
   SkillSlotKeyV3,
+  SummonFormationPreferenceV3,
 } from './types';
 
 export interface IV3DomainStoragePort {
@@ -170,14 +172,36 @@ function simulateIntentOnClone(
       const slOrErr = requireActiveAliveSlot(intent.slot);
       if ('ok' in slOrErr) return slOrErr;
       const sl = slOrErr;
-      const { allocatedAttrs, priHardRanks, secHardRanks, mutexNode, routeBranch, secRouteBranch } = intent.args || {};
+      const {
+        allocatedAttrs,
+        priHardRanks,
+        secHardRanks,
+        mutexNode,
+        routeBranch,
+        secRouteBranch,
+        secondaryMastery,
+        routePolarity,
+        summonFormation,
+      } = intent.args || {};
 
-      if (routeBranch) sl.routeBranch = routeBranch as RouteBranchV3;
+      if (secondaryMastery !== undefined) {
+        sl.secondaryMastery = secondaryMastery as MasteryIdV3 | null;
+      }
+      const routeChanged = Boolean(routeBranch && routeBranch !== sl.routeBranch);
+      if (routeBranch) {
+        sl.routeBranch = routeBranch as RouteBranchV3;
+        // ROUTES.md §互斥节点: "切路清旧节点和专用资源，不白送新资源"
+        if (routeChanged && mutexNode === undefined) {
+          sl.mutexNode = 'none';
+        }
+      }
       if (secRouteBranch) sl.secRouteBranch = secRouteBranch as RouteBranchV3;
       if (allocatedAttrs) sl.allocatedAttrs = { ...sl.allocatedAttrs, ...allocatedAttrs };
       if (priHardRanks) sl.priHardRanks = { ...sl.priHardRanks, ...priHardRanks };
       if (secHardRanks) sl.secHardRanks = { ...sl.secHardRanks, ...secHardRanks };
       if (mutexNode !== undefined) sl.mutexNode = mutexNode as MutexNodeChoiceV3;
+      if (routePolarity !== undefined) sl.routePolarity = routePolarity as RoutePolarityV3;
+      if (summonFormation !== undefined) sl.summonFormation = summonFormation as SummonFormationPreferenceV3;
 
       try {
         calcBaseVitalsAndSpellScaleV3(sl.level, sl.allocatedAttrs);
@@ -459,6 +483,9 @@ function simulateIntentOnClone(
       if (!reqRes.valid) {
         const firstFail = reqRes.unsatisfiedItems[0];
         return makeFailure('ILLEGAL', `equippedUids.${firstFail.equipSlot}`, firstFail.required, firstFail.actual, 'Loadout equipment requirements unsatisfied');
+      }
+      if (sl.routeBranch !== preset.routeBranch) {
+        sl.mutexNode = 'none';
       }
       sl.routeBranch = preset.routeBranch;
       sl.secRouteBranch = preset.secRouteBranch;

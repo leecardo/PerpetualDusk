@@ -740,7 +740,63 @@ export class PersistentFieldManagerV3 {
     return hits;
   }
 
-  repositionNearestFieldTo(ownerId: string, destX: number, destY: number): PersistentFieldInstanceV3 | null {
+  takeAllFieldsForSkill(
+    ownerId: string,
+    skillId: string,
+    currentFrame: number
+  ): PersistentFieldInstanceV3[] {
+    const taken: PersistentFieldInstanceV3[] = [];
+    const remaining: PersistentFieldInstanceV3[] = [];
+    for (const f of this._fields) {
+      if (currentFrame >= f.endFrame) continue;
+      if (f.ownerId === ownerId && f.skillId === skillId) {
+        taken.push(f);
+      } else {
+        remaining.push(f);
+      }
+    }
+    this._fields = remaining;
+    taken.sort((a, b) => a.creationOrder - b.creationOrder);
+    return taken;
+  }
+
+  moveAllFieldsForSkillTo(ownerId: string, skillId: string, destX: number, destY: number): number {
+    let moved = 0;
+    for (const f of this._fields) {
+      if (f.ownerId === ownerId && f.skillId === skillId) {
+        f.x = destX;
+        f.y = destY;
+        moved += 1;
+      }
+    }
+    return moved;
+  }
+
+  extendNearestFieldDuration(
+    ownerId: string,
+    refX: number,
+    refY: number,
+    extraFrames: number,
+    currentFrame: number
+  ): PersistentFieldInstanceV3 | null {
+    const owned = this._fields.filter(f => f.ownerId === ownerId && currentFrame < f.endFrame);
+    if (owned.length === 0) return null;
+    owned.sort((a, b) => {
+      const da = dist2D(a.x, a.y, refX, refY);
+      const db = dist2D(b.x, b.y, refX, refY);
+      if (Math.abs(da - db) > 1e-9) return da - db;
+      return b.creationOrder - a.creationOrder;
+    });
+    const chosen = owned[0];
+    chosen.endFrame += Math.max(0, Math.floor(extraFrames));
+    return chosen;
+  }
+
+  clearAllFields(): void {
+    this._fields = [];
+  }
+
+    repositionNearestFieldTo(ownerId: string, destX: number, destY: number): PersistentFieldInstanceV3 | null {
     const owned = this._fields.filter(f => f.ownerId === ownerId);
     if (owned.length === 0) return null;
     owned.sort((a, b) => {

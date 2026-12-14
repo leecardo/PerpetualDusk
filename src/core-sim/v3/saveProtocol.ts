@@ -140,6 +140,8 @@ const SLOT_ALLOWED_KEYS = new Set([
   'routeBranch',
   'secRouteBranch',
   'mutexNode',
+  'routePolarity',
+  'summonFormation',
   'allocatedAttrs',
   'priHardRanks',
   'secHardRanks',
@@ -192,7 +194,6 @@ const ROLL_ALLOWED_KEYS = new Set([
   'locked',
 ]);
 
-
 const CLAIM_ALLOWED_KEYS = new Set([
   'highWaterMarkRev',
   'claimedRewardKeys',
@@ -222,6 +223,8 @@ const ALL_EQUIP_SLOTS = new Set<EquipSlotV3>([
   'merc_helm',
   'merc_armor',
 ]);
+
+const VALID_FORMATIONS = new Set(['legion', 'elite', 'balanced', 'guardian', 'custom']);
 
 function fail(
   code: IntentErrorCodeV3,
@@ -434,6 +437,18 @@ export function validateDomainSnapshotV3(
     }
     if (!Number.isInteger(slot.level) || slot.level < 1 || slot.level > MAX_HERO_LEVEL_V3) {
       return fail('ILLEGAL', `${sPath}.level`, `1..${MAX_HERO_LEVEL_V3}`, slot.level, 'Out-of-bounds character level');
+    }
+    if (slot.routePolarity !== undefined && slot.routePolarity !== 'cold' && slot.routePolarity !== 'fire') {
+      return fail('ILLEGAL', `${sPath}.routePolarity`, 'cold|fire', slot.routePolarity, 'Invalid routePolarity');
+    }
+    if (slot.summonFormation !== undefined && !VALID_FORMATIONS.has(slot.summonFormation)) {
+      return fail(
+        'ILLEGAL',
+        `${sPath}.summonFormation`,
+        'legion|elite|balanced|guardian|custom',
+        slot.summonFormation,
+        'Invalid summonFormation'
+      );
     }
     const budget = calcLevelPointBudgetV3(slot.level);
     const attrSpent =

@@ -21,6 +21,7 @@
 import {
   applyHitAilmentsAndReactionsV3,
   createTargetAilmentStateV3,
+  DotTickSettlementSummaryV3,
   inspectTargetAilmentModifiersV3,
   ReactionTargetCandidateV3,
   settleTargetPhase0DotsV3,
@@ -56,6 +57,33 @@ import {
 } from './combatMath';
 import { CompiledCharacterSheetV3 } from './compiler';
 import { canonicalizeJsonV3, compareCodePointsV3, sha256HexV3 } from './cryptoSha256';
+import { DefinitionRegistryV3 } from './definitions';
+import {
+  CombatKernelCallbacksV3,
+  onRouteActionWindupPaidV3,
+  onRouteHeroShieldBlockV3,
+  onRouteHeroWardBrokenV3,
+  onRoutePersistentFieldEffectiveHitV3,
+  onRouteSentryShotCompletedV3,
+  onRouteSummonEffectiveHitV3,
+  onStandardRouteActionImpactCompletedV3,
+  processScheduledKeystonePulsesPhase2V3,
+  selectNextRouteActionForPhase4V3,
+  syncRouteFieldActionsToCatalogV3,
+  tryResolveCustomRouteActionImpactV3,
+} from './masteryCombatExecutor';
+import {
+  computeDynamicRouteHeroModifiersV3,
+  createRouteCombatRuntimeV3,
+  expireRouteRuntimePhase1BuffsV3,
+  RouteCombatRuntimeV3,
+} from './masteryCombatRuntime';
+import {
+  getRouteKitV3,
+  RouteEquipmentValidationResultV3,
+  validateRouteEquipmentLegalityV3,
+} from './masteryRoutes';
+import { OrderedPairKeyV3 } from './pairKeystones';
 import { IsolatedRngBankV3 } from './rng';
 import {
   PersistentFieldManagerV3,
@@ -90,6 +118,8 @@ import {
   CombatEventV3,
   ELEMENT_INDEX_V3,
   ElementV3,
+  EquipSlotV3,
+  ItemInstanceV3,
   NormalizedEffectV3,
   RenderQualityTierV3,
   ResourceKindV3,
@@ -206,6 +236,14 @@ export interface CombatActionSpecV3 {
     buffKey?: string;
     buffDurationFrames?: number;
     grantWardRatioOfMaxLife?: number;
+  };
+  /** Optional explicit proc coefficient override (`4AR: 触发系数1`) or cap (`4AL: 触发封顶.4`) */
+  procCoeffOverride?: number;
+  procCoeffCap?: number;
+  /** Optional S3 route custom metadata payload */
+  routeCustomMeta?: {
+    kind: string;
+    [key: string]: unknown;
   };
 }
 
@@ -325,6 +363,8 @@ export interface CombatSimulationStateV3 {
     xpTotal: number;
     lootOpportunityEnemyIds: string[];
   };
+  /** Optional S3 route state machine & 56-keystone deterministic runtime */
+  routeRuntime?: RouteCombatRuntimeV3 | null;
   /** Purely cosmetic render-tier counter; NEVER alters logical state or RNG streams! */
   cosmeticVfxParticlesSpawned: number;
 }
@@ -528,6 +568,7 @@ export function createCombatSimulationStateV3(params: {
   rotationActions?: CombatActionSpecV3[];
   registeredTriggers?: RegisteredTriggerSpecV3[];
   triggeredActionCatalog?: Record<string, CombatActionSpecV3>;
+  routeRuntime?: RouteCombatRuntimeV3 | null;
 }): CombatSimulationStateV3 {
   const c = params.compiledHero;
   if (c.quarantined) {
@@ -611,8 +652,100 @@ export function createCombatSimulationStateV3(params: {
       xpTotal: 0,
       lootOpportunityEnemyIds: [],
     },
+    routeRuntime: params.routeRuntime ?? null,
     cosmeticVfxParticlesSpawned: 0,
   };
+}
+
+/**
+ * S3 convenience constructor: builds a full route-aware combat simulation with automatic
+ * route weapon/shield/dual-wield/replacement validation (`Q18/Q19/Q32`), `16`-route default
+ * priority state machine, and `56` ordered dual-class keystone runtime tracking.
+ */
+export function createRouteCombatSimulationV3(params: {
+  compiledHero: CompiledCharacterSheetV3;
+  equippedUids?: Partial<Record<EquipSlotV3, string>>;
+  itemLedger?: Readonly<Record<string, ItemInstanceV3>>;
+  registry?: DefinitionRegistryV3;
+  equipmentLegalityOverride?: RouteEquipmentValidationResultV3;
+  extraGrantedKeystonePairs?: readonly OrderedPairKeyV3[];
+  difficulty?: DifficultyTierLeechV3;
+  initialFrame?: number;
+  heroX?: number;
+  heroY?: number;
+  initialLife?: number;
+  initialMana?: number;
+  initialWard?: number;
+  initialFury?: number;
+  initialHeat?: number;
+  initialCharges?: number;
+  initialBone?: number;
+  manaShieldEnabled?: boolean;
+  enemies?: EnemyCombatUnitV3[];
+  mercenarySheet?: CompiledMercenarySheetV3 | null;
+  registeredTriggers?: RegisteredTriggerSpecV3[];
+  triggeredActionCatalog?: Record<string, CombatActionSpecV3>;
+}): CombatSimulationStateV3 {
+  const c = params.compiledHero;
+  const kit = getRouteKitV3(c.primaryMastery, c.routeBranch);
+  const legality: RouteEquipmentValidationResultV3 | null =
+    params.equipmentLegalityOverride ??
+    (params.equippedUids && params.itemLedger && params.registry
+      ? validateRouteEquipmentLegalityV3({
+          primaryMastery: c.primaryMastery,
+          routeBranch: c.routeBranch,
+          mutexNode: c.primaryTree.activeMutexNode,
+          equippedUids: params.equippedUids,
+          ledger: params.itemLedger,
+          registry: params.registry,
+        })
+      : null);
+
+  const dualWieldAuthorized = legality
+    ? legality.dualWieldActive
+    : kit.weaponRule.dualWieldRule !== 'forbidden' && Boolean(c.offHandWeapon.weaponUid);
+
+  const routeRuntime = createRouteCombatRuntimeV3({
+    compiled: c,
+    equipmentValid: legality ? legality.valid : true,
+    equipmentViolationCodes: legality ? legality.violations.map(v => v.code) : [],
+    extraGrantedKeystonePairs: params.extraGrantedKeystonePairs,
+  });
+
+  const sim = createCombatSimulationStateV3({
+    compiledHero: c,
+    difficulty: params.difficulty,
+    initialFrame: params.initialFrame,
+    heroX: params.heroX,
+    heroY: params.heroY,
+    initialLife: params.initialLife,
+    initialMana: params.initialMana,
+    initialWard: params.initialWard,
+    dualWieldAuthorized,
+    canWieldWeaponForBasicAttack: Boolean(c.mainHandWeapon.weaponUid),
+    manaShieldEnabled: params.manaShieldEnabled,
+    enemies: params.enemies,
+    mercenarySheet: params.mercenarySheet,
+    registeredTriggers: params.registeredTriggers,
+    triggeredActionCatalog: params.triggeredActionCatalog,
+    routeRuntime,
+  });
+
+  if (params.initialFury !== undefined) {
+    sim.hero.fury = Math.min(MAX_FURY_V3, Math.max(0, params.initialFury));
+  }
+  if (params.initialHeat !== undefined) {
+    sim.hero.heat = Math.min(MAX_HEAT_V3, Math.max(0, params.initialHeat));
+  }
+  if (params.initialCharges !== undefined) {
+    sim.hero.charges = Math.min(MAX_CHARGES_V3, Math.max(0, Math.floor(params.initialCharges)));
+  }
+  if (params.initialBone !== undefined) {
+    sim.hero.bone = Math.min(MAX_BONE_V3, Math.max(0, Math.floor(params.initialBone)));
+  }
+
+  syncRouteFieldActionsToCatalogV3(sim);
+  return sim;
 }
 
 function getHeroRecoveredIn25FWindow(hero: CombatHeroRuntimeStateV3, currentFrame: number): number {
@@ -637,6 +770,8 @@ function applyHeroRecoveryWithWindowV3(params: {
   segmentWeight: number;
   actionTargetLohTracker?: Record<string, number>;
   targetId?: string;
+  extraLifeOnHitFlat?: number;
+  dotLeechTemporarilyAuthorized?: boolean;
   outEvents: CombatEventV3[];
 }): { lifeRecovered: number; wardRecovered: number } {
   const hero = params.state.hero;
@@ -661,10 +796,10 @@ function applyHeroRecoveryWithWindowV3(params: {
     isEffectiveHit: params.isEffectiveHit,
     attackLeechRatio: hero.attackLeechRatio,
     spellLeechRatio: hero.spellLeechRatio,
-    lifeOnHitFlat: hero.lifeOnHitFlat,
+    lifeOnHitFlat: hero.lifeOnHitFlat + (params.extraLifeOnHitFlat ?? 0),
     addedEffectiveness: effForLoh,
     segmentWeight: 1,
-    dotLeechAuthorized: hero.dotLeechAuthorized,
+    dotLeechAuthorized: Boolean(hero.dotLeechAuthorized || params.dotLeechTemporarilyAuthorized),
     summonLinkAuthorized: hero.summonLeechLinkAuthorized,
     leechToWardAuthorized: hero.leechToWardAuthorized,
     difficulty: hero.difficulty,
@@ -806,9 +941,175 @@ function claimEnemyFirstDeathIfDeadV3(
     });
     outEvents.push(cEv);
     state.ledger.recordEvent(cEv);
+
+    // 8+2 Keystone (`施毒按X，死亡造额外1尸`): spawns 1 extra corpse on non-Boss enemy death while debuff active
+    const extraCorpseUntil =
+      state.routeRuntime?.enemyDebuffsById[enemy.unitId]?.extraCorpseOnDeathUntilFrame ?? 0;
+    if (frame < extraCorpseUntil) {
+      spawnCorpseAtPositionV3(
+        state,
+        frame,
+        enemy.x,
+        enemy.y,
+        `${enemy.unitId}_extra`,
+        'keystone.8+2.extra_corpse',
+        killEv.root,
+        killEv.seq,
+        killEv.depth + 1,
+        outEvents
+      );
+    }
   }
 
   return true;
+}
+
+function spawnCorpseAtPositionV3(
+  state: CombatSimulationStateV3,
+  frame: number,
+  x: number,
+  y: number,
+  sourceTag: string,
+  actionId: string,
+  rootSeq: number,
+  parentSeq: number,
+  depth: number,
+  outEvents: CombatEventV3[]
+): void {
+  while (state.corpses.length >= MAX_CORPSES_V3) {
+    state.corpses.shift();
+  }
+  const corpse: CorpseEntryV3 = {
+    corpseId: `corpse:${sourceTag}@${frame}#${state.seqCounter.nextSeq}`,
+    sourceEnemyId: sourceTag,
+    spawnFrame: frame,
+    expireFrame: frame + CORPSE_LIFETIME_FRAMES_V3,
+    x,
+    y,
+  };
+  state.corpses.push(corpse);
+  const cEv = createCombatEventV3(state.seqCounter, {
+    frame,
+    root: rootSeq,
+    parent: parentSeq,
+    depth,
+    actor: state.hero.unitId,
+    owner: state.hero.unitId,
+    target: null,
+    action: actionId,
+    kind: 'corpse_spawn',
+    tags: ['corpse'],
+    sourceIds: [],
+    flags: [`corpse_count:${state.corpses.length}`, `expire:${corpse.expireFrame}`],
+  });
+  outEvents.push(cEv);
+  state.ledger.recordEvent(cEv);
+}
+
+function recordPartialDotSettlementsV3(
+  state: CombatSimulationStateV3,
+  frame: number,
+  settlements: readonly DotTickSettlementSummaryV3[],
+  rootSeq: number,
+  parentSeq: number,
+  depth: number,
+  outEvents: CombatEventV3[],
+  _outTriggerContexts: TriggerSourceEventContextV3[]
+): void {
+  const tempDotLeech = Boolean(
+    state.routeRuntime && frame < state.routeRuntime.ksDotLeech50FUntilFrame
+  );
+  for (const dotSum of settlements) {
+    for (const item of dotSum.byOwnerAndKind) {
+      const elemVec = zeroVec6();
+      elemVec[ELEMENT_INDEX_V3[item.element]] = item.effectiveDamage;
+      state.ledger.recordOutgoingDamageSample({
+        frame,
+        actorId: item.actorId,
+        actionId: item.actionId,
+        eventKind: 'dot_tick',
+        tags: ['dot', item.kind, item.element],
+        depth,
+        postMitigationByElem: elemVec,
+        actualEffectiveDealt: item.effectiveDamage,
+        wardAbsorbed: item.wardAbsorbed,
+        overkill: 0,
+        immuneBlocked: 0,
+      });
+      if (
+        item.ownerId === state.hero.unitId &&
+        (state.hero.dotLeechAuthorized || tempDotLeech) &&
+        item.lifeDealt > 0
+      ) {
+        applyHeroRecoveryWithWindowV3({
+          state,
+          frame,
+          rootSeq,
+          parentSeq: dotSum.events[0]?.seq ?? parentSeq,
+          depth,
+          actionId: item.actionId,
+          mode: 'spell',
+          nature: 'dot',
+          actualLifeDamageDealt: item.lifeDealt,
+          isEffectiveHit: false,
+          addedEffectiveness: 1,
+          segmentWeight: 1,
+          dotLeechTemporarilyAuthorized: tempDotLeech,
+          outEvents,
+        });
+      }
+    }
+    if (dotSum.overkill > 0) {
+      state.ledger.recordOutgoingDamageSample({
+        frame,
+        actorId: dotSum.byOwnerAndKind[0]?.actorId ?? state.hero.unitId,
+        actionId: dotSum.byOwnerAndKind[0]?.actionId ?? 'dot',
+        eventKind: 'dot_tick',
+        tags: ['dot'],
+        depth,
+        postMitigationByElem: zeroVec6(),
+        actualEffectiveDealt: 0,
+        wardAbsorbed: 0,
+        overkill: dotSum.overkill,
+        immuneBlocked: 0,
+      });
+    }
+  }
+}
+
+function makeKernelCallbacksV3(
+  state: CombatSimulationStateV3,
+  frame: number
+): CombatKernelCallbacksV3 {
+  return {
+    executeDamageAgainstEnemy: executeDamageAgainstEnemyV3,
+    spawnCorpseAt: (x, y, sourceTag, actionId, rootSeq, parentSeq, depth, outEvents) =>
+      spawnCorpseAtPositionV3(
+        state,
+        frame,
+        x,
+        y,
+        sourceTag,
+        actionId,
+        rootSeq,
+        parentSeq,
+        depth,
+        outEvents
+      ),
+    recordDotSettlements: (settlements, rootSeq, parentSeq, depth, outEvents, outTrig) =>
+      recordPartialDotSettlementsV3(
+        state,
+        frame,
+        settlements,
+        rootSeq,
+        parentSeq,
+        depth,
+        outEvents,
+        outTrig
+      ),
+    canPayCosts: (costs, applyCostReduction) =>
+      canPayHeroResourceCostsV3(state, costs, applyCostReduction),
+  };
 }
 
 function markHeroDeathCleanupV3(
@@ -917,8 +1218,38 @@ function executeDamageAgainstEnemyV3(params: {
   state.hero.lastCombatInteractionFrame = params.frame;
 
   const mods = inspectTargetAilmentModifiersV3(enemy.ailments, params.frame);
+  const adjustedEnemyRes = cloneVec6(enemy.defense.baseResPctPts);
+  const rt = state.routeRuntime;
+  let routeDynMods: ReturnType<typeof computeDynamicRouteHeroModifiersV3> | null = null;
+  if (rt && rt.enabled) {
+    routeDynMods = computeDynamicRouteHeroModifiersV3({
+      compiled: state.hero.compiled,
+      rt,
+      activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
+      frame: params.frame,
+      currentLife: state.hero.currentLife,
+      targetIsMarked: params.frame < enemy.markedUntilFrame,
+    });
+    const enemyDebuff = rt.enemyDebuffsById[enemy.unitId];
+    if (enemyDebuff) {
+      if (params.frame < enemyDebuff.lowerLightRes12UntilFrame) {
+        adjustedEnemyRes[ELEMENT_INDEX_V3.light] -= 12;
+      }
+      if (params.frame < enemyDebuff.lowerPoisonRes6UntilFrame) {
+        adjustedEnemyRes[ELEMENT_INDEX_V3.poison] -= 6;
+      }
+    }
+    if (
+      routeDynMods.aura2BLowerPoisonRes10Active &&
+      Math.hypot(enemy.x - state.hero.x, enemy.y - state.hero.y) <= 3 + 1e-9
+    ) {
+      adjustedEnemyRes[ELEMENT_INDEX_V3.poison] -= 10;
+    }
+  }
+
   const targetDefWithStates: TargetDefenseProfileV3 = {
     ...enemy.defense,
+    baseResPctPts: adjustedEnemyRes,
     vulnerabilityRatio: (enemy.defense.vulnerabilityRatio ?? 0) + mods.shockVulnerabilityRatio,
     poisonCorrosionStacks: (enemy.defense.poisonCorrosionStacks ?? 0) + mods.poisonCorrosionStacks,
   };
@@ -951,6 +1282,34 @@ function executeDamageAgainstEnemyV3(params: {
 
   const aliveEnemyCount = state.enemies.filter(e => e.defense.currentLife > 0).length;
 
+  const extraCritPctPts = Number(params.action.routeCustomMeta?.extraCritPctPts ?? 0);
+  const effectiveEffects: readonly NormalizedEffectV3[] =
+    extraCritPctPts > 0
+      ? [
+          ...params.effects,
+          {
+            id: `action_meta::${params.action.actionId}::extra_crit_${extraCritPctPts}`,
+            key: 'crit_chance',
+            scope: 'self',
+            op: 'flat',
+            rawValue: extraCritPctPts,
+            normalizedValue: extraCritPctPts / 100,
+            unit: 'pct_point',
+            condition: { kind: 'always' },
+            group: 'default',
+            limit: null,
+            sourceId: params.action.actionId,
+            refId: null,
+            fromElement: null,
+            toElement: null,
+            matchTags: [],
+            icdFrames: null,
+            cooldownFrames: null,
+            originHand: 'global',
+          },
+        ]
+      : params.effects;
+
   const hitRes = evaluateSingleDamageInstanceV3({
     frame: params.frame,
     seqCounter: state.seqCounter,
@@ -967,7 +1326,7 @@ function executeDamageAgainstEnemyV3(params: {
     paidResources: params.paidResources,
     addedDamageEffectiveness: params.action.addedDamageEffectiveness,
     segmentWeight: params.segmentWeight,
-    effects: params.effects,
+    effects: effectiveEffects,
     attributes: params.attributes,
     subConversion: params.subConversion,
     activeSunders: params.activeSunders,
@@ -1107,16 +1466,23 @@ function executeDamageAgainstEnemyV3(params: {
       isEffectiveHit: hitRes.isEffectiveHit,
       converted: hitRes.converted,
       ailmentBase: hitRes.ailmentBase,
-      procCoeff: Math.min(
-        1,
-        Math.max(0, params.action.addedDamageEffectiveness * params.segmentWeight)
-      ),
+      procCoeff: (() => {
+        const rawP =
+          params.action.procCoeffOverride !== undefined
+            ? params.action.procCoeffOverride
+            : params.action.addedDamageEffectiveness * params.segmentWeight;
+        const cappedP =
+          params.action.procCoeffCap !== undefined
+            ? Math.min(params.action.procCoeffCap, rawP)
+            : rawP;
+        return Math.min(1, Math.max(0, cappedP));
+      })(),
       applicator: {
         actorId: params.actorId,
         ownerId: state.hero.unitId,
         actorKind: params.actorKind,
         actorLevel: params.actorLevel,
-        effects: params.effects,
+        effects: effectiveEffects,
         personalPiercePctPts: params.personalPiercePctPts,
         activeSunders: params.activeSunders,
         nonNativeResonanceAilmentBonusRatio:
@@ -1160,6 +1526,9 @@ function executeDamageAgainstEnemyV3(params: {
     params.outEvents.push(...ailRes.events);
     state.ledger.recordEvents(ailRes.events);
 
+    const tempDotLeechHero = Boolean(
+      state.routeRuntime && params.frame < state.routeRuntime.ksDotLeech50FUntilFrame
+    );
     // Record any mid-interval partial DoT tail settlements triggered by stack replacement / Thermal Shock / Poison Burst
     for (const dotSum of ailRes.partialDotSettlements) {
       for (const item of dotSum.byOwnerAndKind) {
@@ -1178,7 +1547,11 @@ function executeDamageAgainstEnemyV3(params: {
           overkill: 0,
           immuneBlocked: 0,
         });
-        if (item.ownerId === state.hero.unitId && state.hero.dotLeechAuthorized && item.lifeDealt > 0) {
+        if (
+          item.ownerId === state.hero.unitId &&
+          (state.hero.dotLeechAuthorized || tempDotLeechHero) &&
+          item.lifeDealt > 0
+        ) {
           applyHeroRecoveryWithWindowV3({
             state,
             frame: params.frame,
@@ -1192,6 +1565,7 @@ function executeDamageAgainstEnemyV3(params: {
             isEffectiveHit: false,
             addedEffectiveness: 1,
             segmentWeight: 1,
+            dotLeechTemporarilyAuthorized: tempDotLeechHero,
             outEvents: params.outEvents,
           });
         }
@@ -1295,6 +1669,12 @@ function executeDamageAgainstEnemyV3(params: {
 
     // Leech & Life-on-Hit recovery (COMBAT.md §7: "致死也可吸血、触发击杀")
     if (params.actorKind === 'hero' || params.actorKind === 'summon') {
+      const extraMeleeLoh =
+        params.actorKind === 'hero' &&
+        mergedTagProfile.forms.includes('melee') &&
+        routeDynMods
+          ? routeDynMods.extraLifeOnHitMeleeFlat
+          : 0;
       applyHeroRecoveryWithWindowV3({
         state,
         frame: params.frame,
@@ -1310,6 +1690,7 @@ function executeDamageAgainstEnemyV3(params: {
         segmentWeight: params.segmentWeight,
         actionTargetLohTracker: params.actionTargetLohTracker,
         targetId: enemy.unitId,
+        extraLifeOnHitFlat: extraMeleeLoh,
         outEvents: params.outEvents,
       });
     }
@@ -1500,11 +1881,53 @@ function resolveHeroActionImpactV3(
   const hero = state.hero;
   const c = hero.compiled;
   const act = windup.action;
+  const cb = makeKernelCallbacksV3(state, frame);
+  if (
+    tryResolveCustomRouteActionImpactV3({
+      state,
+      windup,
+      frame,
+      rng,
+      renderQuality,
+      outEvents,
+      outTriggerContexts,
+      cb,
+    })
+  ) {
+    return;
+  }
+
+  const aliveEnemiesBeforeImpact = state.enemies.filter(e => e.defense.currentLife > 0).length;
+  const primaryCandidateAtImpact =
+    (windup.targetIdAtRelease &&
+      state.enemies.find(
+        e => e.unitId === windup.targetIdAtRelease && e.defense.currentLife > 0
+      )) ||
+    state.enemies.find(e => e.defense.currentLife > 0) ||
+    null;
+
+  const dynMods = state.routeRuntime?.enabled
+    ? computeDynamicRouteHeroModifiersV3({
+        compiled: c,
+        rt: state.routeRuntime,
+        activeBuffUntilByKey: hero.activeBuffUntilByKey,
+        frame,
+        currentLife: hero.currentLife,
+        targetIsMarked: Boolean(
+          primaryCandidateAtImpact && frame < primaryCandidateAtImpact.markedUntilFrame
+        ),
+      })
+    : null;
+
   const mercAura = getActiveMercenaryTeamAuraEffectV3(
     state.mercenary?.sheet.mercId ?? null,
     Boolean(state.mercenary?.alive)
   );
-  const heroEffectsWithMercAura = mercAura ? [...c.effects, mercAura] : c.effects;
+  const heroEffectsWithMercAura = [
+    ...c.effects,
+    ...(dynMods ? dynMods.extraEffects : []),
+    ...(mercAura ? [mercAura] : []),
+  ];
   const effSlvl =
     act.effectiveSlvl ??
     (act.skillSlot ? c.primaryTree.slots[act.skillSlot].effectiveSlvl : 1);
@@ -1644,6 +2067,8 @@ function resolveHeroActionImpactV3(
       .filter(s => frame < s.endFrame)
       .sort((a, b) => a.creationOrder - b.creationOrder);
     state.sentries = [];
+    let anySentryOverloadHit = false;
+    let firstSentryOverloadEnemy: EnemyCombatUnitV3 | null = null;
     for (const s of activeSentries) {
       const targetChoice = selectAllyTargetDeterministicV3(
         s.x,
@@ -1695,8 +2120,26 @@ function resolveHeroActionImpactV3(
           outEvents,
           outTriggerContexts,
         });
+        if (!anySentryOverloadHit) {
+          anySentryOverloadHit = true;
+          firstSentryOverloadEnemy = enemy;
+        }
       }
     }
+    onStandardRouteActionImpactCompletedV3({
+      state,
+      windup,
+      frame,
+      rng,
+      renderQuality,
+      anyEffectiveHit: anySentryOverloadHit,
+      primaryHitEnemy: firstSentryOverloadEnemy,
+      aliveEnemiesCountBeforeImpact: aliveEnemiesBeforeImpact,
+      heroEffectsUsed: heroEffectsWithMercAura,
+      outEvents,
+      outTriggerContexts,
+      cb,
+    });
     return;
   }
 
@@ -1839,8 +2282,10 @@ function resolveHeroActionImpactV3(
       )
     );
 
+    const forbidChainByRoute = Boolean(act.routeCustomMeta?.forbidChain);
     let anyEffectiveHit = false;
-    resolveProjectileBatchV3(
+    let firstEffectiveEnemy: EnemyCombatUnitV3 | null = null;
+    const batchRes = resolveProjectileBatchV3(
       {
         batchId: `batch:${act.actionId}@${frame}#${windup.rootSeq}`,
         originX: hero.x,
@@ -1851,7 +2296,7 @@ function resolveHeroActionImpactV3(
           act.projectileSpec.maxPierces !== undefined
             ? act.projectileSpec.maxPierces + bonusPierce
             : undefined,
-        chainCount: (act.projectileSpec.chainCount ?? 0) + bonusChain,
+        chainCount: forbidChainByRoute ? 0 : (act.projectileSpec.chainCount ?? 0) + bonusChain,
         splitCount: (act.projectileSpec.splitCount ?? 0) + bonusSplit,
         returnAuthorized: returnGranted,
         specialScatterAuthorized: scatterGranted,
@@ -1891,7 +2336,10 @@ function resolveHeroActionImpactV3(
             outEvents,
             outTriggerContexts,
           });
-          if (res.isEffectiveHit) anyEffectiveHit = true;
+          if (res.isEffectiveHit) {
+            anyEffectiveHit = true;
+            if (!firstEffectiveEnemy) firstEffectiveEnemy = enemy;
+          }
         },
       },
       spatialTargets
@@ -1901,6 +2349,21 @@ function resolveHeroActionImpactV3(
       windup.onHitGainClaimed = true;
       grantHeroOnHitActionResourcesOnceV3(state, act);
     }
+    onStandardRouteActionImpactCompletedV3({
+      state,
+      windup,
+      frame,
+      rng,
+      renderQuality,
+      anyEffectiveHit,
+      primaryHitEnemy: firstEffectiveEnemy ?? primaryCandidateAtImpact,
+      unusedSplitBranchesCount: batchRes.unusedSplitBranchesCount,
+      aliveEnemiesCountBeforeImpact: aliveEnemiesBeforeImpact,
+      heroEffectsUsed: heroEffectsWithMercAura,
+      outEvents,
+      outTriggerContexts,
+      cb,
+    });
     return;
   }
 
@@ -1937,6 +2400,7 @@ function resolveHeroActionImpactV3(
       : [];
 
   let anyEffectiveHit = false;
+  let firstEffectiveEnemy: EnemyCombatUnitV3 | null = null;
   for (const enemy of hitTargets) {
     const res = executeDamageAgainstEnemyV3({
       state,
@@ -1967,7 +2431,10 @@ function resolveHeroActionImpactV3(
       outEvents,
       outTriggerContexts,
     });
-    if (res.isEffectiveHit) anyEffectiveHit = true;
+    if (res.isEffectiveHit) {
+      anyEffectiveHit = true;
+      if (!firstEffectiveEnemy) firstEffectiveEnemy = enemy;
+    }
   }
 
   // ROUTES.md: "群发每个根最多加一次资源" / COMBAT.md: "命中回5蓝每动作一次"
@@ -1975,6 +2442,20 @@ function resolveHeroActionImpactV3(
     windup.onHitGainClaimed = true;
     grantHeroOnHitActionResourcesOnceV3(state, act);
   }
+  onStandardRouteActionImpactCompletedV3({
+    state,
+    windup,
+    frame,
+    rng,
+    renderQuality,
+    anyEffectiveHit,
+    primaryHitEnemy: firstEffectiveEnemy ?? primaryEnemy,
+    aliveEnemiesCountBeforeImpact: aliveEnemiesBeforeImpact,
+    heroEffectsUsed: heroEffectsWithMercAura,
+    outEvents,
+    outTriggerContexts,
+    cb,
+  });
 }
 
 function grantHeroOnHitActionResourcesOnceV3(
@@ -2267,7 +2748,14 @@ export function stepCombatFrameV3(
             overkill: 0,
             immuneBlocked: 0,
           });
-          if (item.ownerId === state.hero.unitId && state.hero.dotLeechAuthorized && item.lifeDealt > 0) {
+          const tempDotLeechP0 = Boolean(
+            state.routeRuntime && frame < state.routeRuntime.ksDotLeech50FUntilFrame
+          );
+          if (
+            item.ownerId === state.hero.unitId &&
+            (state.hero.dotLeechAuthorized || tempDotLeechP0) &&
+            item.lifeDealt > 0
+          ) {
             applyHeroRecoveryWithWindowV3({
               state,
               frame,
@@ -2281,6 +2769,7 @@ export function stepCombatFrameV3(
               isEffectiveHit: false,
               addedEffectiveness: 1,
               segmentWeight: 1,
+              dotLeechTemporarilyAuthorized: tempDotLeechP0,
               outEvents: frameEvents,
             });
           }
@@ -2344,11 +2833,39 @@ export function stepCombatFrameV3(
   state.summons = state.summons.filter(u => u.currentLife > 0);
   // Expire corpses >= 200F old
   state.corpses = state.corpses.filter(c => frame < c.expireFrame);
-  // Expire hero buffs
+  // Expire hero buffs & S3 route/keystone single-use buffs
   for (const [bk, untilF] of Object.entries(state.hero.activeBuffUntilByKey)) {
     if (frame >= untilF) {
       delete state.hero.activeBuffUntilByKey[bk];
     }
+  }
+  if (state.routeRuntime?.enabled) {
+    expireRouteRuntimePhase1BuffsV3(state.routeRuntime, frame);
+    if (
+      state.routeRuntime.heatOverloadResetPending &&
+      frame >= state.hero.heatOverloadLockUntilFrame
+    ) {
+      // ROUTES.md line 54: "3A达到100热强制停25F后回50"
+      state.hero.heat = 50;
+      state.routeRuntime.heatOverloadResetPending = false;
+    }
+    syncRouteFieldActionsToCatalogV3(state);
+    const p1Dyn = computeDynamicRouteHeroModifiersV3({
+      compiled: state.hero.compiled,
+      rt: state.routeRuntime,
+      activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
+      frame,
+      currentLife: state.hero.currentLife,
+      targetIsMarked: false,
+    });
+    state.trapWhitelist = compileTrapWhitelistProfileV3(
+      [...state.hero.compiled.effects, ...p1Dyn.extraEffects],
+      state.hero.compiled.speedsPctPts.deploy + p1Dyn.extraDeployPctPts
+    );
+    state.summonWhitelist = compileSummonWhitelistProfileV3([
+      ...state.hero.compiled.effects,
+      ...p1Dyn.extraEffects,
+    ]);
   }
 
   // 3. Decay chill & prune shock/marks on hero & living enemies
@@ -2412,6 +2929,19 @@ export function stepCombatFrameV3(
   }
 
   // ==================== PHASE 2: Action Impacts, Fields & Unit Clocks (`SameFramePhaseV3 = 2`) ====================
+  const phase2Cb = makeKernelCallbacksV3(state, frame);
+  if (state.routeRuntime?.enabled) {
+    processScheduledKeystonePulsesPhase2V3({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      outEvents: frameEvents,
+      outTriggerContexts: queuedTriggerContexts,
+      cb: phase2Cb,
+    });
+  }
+
   // 2A. Hero pending windup impact
   if (
     state.hero.alive &&
@@ -2460,6 +2990,7 @@ export function stepCombatFrameV3(
       isAlive: () => e.defense.currentLife > 0,
     }))
   );
+  const fieldTickRootByFieldId = new Map<string, { root: number; seq: number }>();
   for (const fh of fieldHits) {
     const enemy = state.enemies.find(e => e.unitId === fh.targetId);
     if (!enemy || enemy.defense.currentLife <= 0) continue;
@@ -2468,6 +2999,16 @@ export function stepCombatFrameV3(
       state.triggeredActionCatalog[fh.field.skillId];
     if (!fieldAction) continue;
     const c = state.hero.compiled;
+    const fieldDyn = state.routeRuntime?.enabled
+      ? computeDynamicRouteHeroModifiersV3({
+          compiled: c,
+          rt: state.routeRuntime,
+          activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
+          frame,
+          currentLife: state.hero.currentLife,
+          targetIsMarked: frame < enemy.markedUntilFrame,
+        })
+      : null;
     const fieldMercAura = getActiveMercenaryTeamAuraEffectV3(
       state.mercenary?.sheet.mercId ?? null,
       Boolean(state.mercenary?.alive)
@@ -2475,7 +3016,8 @@ export function stepCombatFrameV3(
     const effSlvl =
       fieldAction.effectiveSlvl ??
       (fieldAction.skillSlot ? c.primaryTree.slots[fieldAction.skillSlot].effectiveSlvl : 1);
-    executeDamageAgainstEnemyV3({
+    const existingFieldRoot = fieldTickRootByFieldId.get(fh.field.fieldId) ?? null;
+    const fRes = executeDamageAgainstEnemyV3({
       state,
       frame,
       rng,
@@ -2494,7 +3036,11 @@ export function stepCombatFrameV3(
         routeCoeff: fieldAction.routeCoeff,
       },
       effectiveSlvl: effSlvl,
-      effects: fieldMercAura ? [...c.effects, fieldMercAura] : c.effects,
+      effects: [
+        ...c.effects,
+        ...(fieldDyn ? fieldDyn.extraEffects : []),
+        ...(fieldMercAura ? [fieldMercAura] : []),
+      ],
       attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
       subConversion: {
         enabledForActor: true,
@@ -2504,9 +3050,33 @@ export function stepCombatFrameV3(
       },
       personalPiercePctPts: c.personalPiercePctPts,
       activeSunders: c.activeSunders,
+      parentEvent: existingFieldRoot
+        ? { root: existingFieldRoot.root, parent: existingFieldRoot.seq, depth: 0 }
+        : null,
       outEvents: frameEvents,
       outTriggerContexts: queuedTriggerContexts,
     });
+    if (!existingFieldRoot) {
+      fieldTickRootByFieldId.set(fh.field.fieldId, {
+        root: fRes.rootSeq,
+        seq: fRes.hitEventSeq,
+      });
+    }
+    if (fRes.isEffectiveHit && state.routeRuntime?.enabled) {
+      onRoutePersistentFieldEffectiveHitV3({
+        state,
+        frame,
+        rng,
+        renderQuality,
+        skillId: fh.field.skillId,
+        enemy,
+        rootSeq: fRes.rootSeq,
+        hitEventSeq: fRes.hitEventSeq,
+        outEvents: frameEvents,
+        outTriggerContexts: queuedTriggerContexts,
+        cb: phase2Cb,
+      });
+    }
   }
 
   // 2C. Independent Allied Units sorted by `(unitId code-point, creationOrder)`
@@ -2546,7 +3116,7 @@ export function stepCombatFrameV3(
       : state.summonWhitelist.combatEffects;
 
     // Summon autonomous action opens a NEW root (`parentEvent: null`), while sharing owner's trigger budgets!
-    executeDamageAgainstEnemyV3({
+    const sumHitRes = executeDamageAgainstEnemyV3({
       state,
       frame,
       rng,
@@ -2578,6 +3148,20 @@ export function stepCombatFrameV3(
       outEvents: frameEvents,
       outTriggerContexts: queuedTriggerContexts,
     });
+    if (sumHitRes.isEffectiveHit && state.routeRuntime?.enabled) {
+      onRouteSummonEffectiveHitV3({
+        state,
+        frame,
+        rng,
+        renderQuality,
+        enemy,
+        rootSeq: sumHitRes.rootSeq,
+        hitEventSeq: sumHitRes.hitEventSeq,
+        outEvents: frameEvents,
+        outTriggerContexts: queuedTriggerContexts,
+        cb: phase2Cb,
+      });
+    }
   }
 
   // 2D. Sentries / Traps periodic firing (does NOT trigger hero `on_hit`!)
@@ -2605,7 +3189,7 @@ export function stepCombatFrameV3(
     if (!enemy) continue;
     sentry.nextFireFrame = frame + sentry.firePeriodFrames;
 
-    executeDamageAgainstEnemyV3({
+    const sentryHitRes = executeDamageAgainstEnemyV3({
       state,
       frame,
       rng,
@@ -2645,6 +3229,27 @@ export function stepCombatFrameV3(
       outEvents: frameEvents,
       outTriggerContexts: queuedTriggerContexts,
     });
+    if (state.routeRuntime?.enabled) {
+      onRouteSentryShotCompletedV3({
+        state,
+        frame,
+        rng,
+        renderQuality,
+        trapId: sentry.trapId,
+        skillId: sentry.skillId,
+        element: sentry.element,
+        autoFireCoeff: sentry.autoFireSpellScaleCoeff,
+        autoFireEff: sentry.autoFireAddedEffectiveness,
+        autoFireSlvlP: sentry.autoFireEffectiveSlvlP,
+        enemy,
+        wasEffectiveHit: sentryHitRes.isEffectiveHit,
+        rootSeq: sentryHitRes.rootSeq,
+        hitEventSeq: sentryHitRes.hitEventSeq,
+        outEvents: frameEvents,
+        outTriggerContexts: queuedTriggerContexts,
+        cb: phase2Cb,
+      });
+    }
   }
 
   // 2E. Mercenary action & A5 75F Taunt
@@ -2843,9 +3448,16 @@ export function stepCombatFrameV3(
     const targetY = isTauntedByMerc && state.mercenary ? state.mercenary.y : state.hero.y;
     const distToTarget = Math.hypot(targetX - enemy.x, targetY - enemy.y);
 
-    // Move enemy into attackRangeGrids before striking (respecting Chill slow & Knockback push distance!)
+    const routeSlowRatio =
+      state.routeRuntime &&
+      frame < (state.routeRuntime.enemyDebuffsById[enemy.unitId]?.slow10UntilFrame ?? 0)
+        ? 0.10
+        : 0;
+    const totalEnemySlowRatio = Math.min(0.75, eMods.chillSlowRatio + routeSlowRatio);
+
+    // Move enemy into attackRangeGrids before striking (respecting Chill/6+8 slow & Knockback push distance!)
     if (distToTarget > enemy.attackRangeGrids + 1e-9) {
-      const moveSpeed = calcMoveSpeedGridsPerSecV3(-eMods.chillSlowRatio);
+      const moveSpeed = calcMoveSpeedGridsPerSecV3(-totalEnemySlowRatio);
       const stepDist = moveSpeed / V3_FRAMES_PER_SECOND;
       const move = Math.min(stepDist, Math.max(0, distToTarget - enemy.attackRangeGrids));
       enemy.x += ((targetX - enemy.x) / distToTarget) * move;
@@ -2856,7 +3468,7 @@ export function stepCombatFrameV3(
     if (frame < enemy.nextActionReadyFrame) continue;
 
     // Consume any pending Boss Stagger (+4F) or Boss Knockback (+2F) penalty once on action start!
-    const chillPenaltyFrames = Math.round(enemy.baseAttackFrames * eMods.chillSlowRatio);
+    const chillPenaltyFrames = Math.round(enemy.baseAttackFrames * totalEnemySlowRatio);
     const bossPenalty = enemy.ailments.bossPendingActionPenaltyFrames;
     enemy.ailments.bossPendingActionPenaltyFrames = 0;
     enemy.nextActionReadyFrame =
@@ -2893,6 +3505,42 @@ export function stepCombatFrameV3(
 
     const hero = state.hero;
     const caps = hero.compiled.playerCaps;
+    const defDyn = state.routeRuntime?.enabled
+      ? computeDynamicRouteHeroModifiersV3({
+          compiled: hero.compiled,
+          rt: state.routeRuntime,
+          activeBuffUntilByKey: hero.activeBuffUntilByKey,
+          frame,
+          currentLife: hero.currentLife,
+          targetIsMarked: frame < enemy.markedUntilFrame,
+        })
+      : null;
+
+    // Fallback -10 block on 5BL if definition wasn't compiled into effects
+    const fallback5BLMinus10 =
+      state.routeRuntime?.routeKey === 'holy_crusader.B' &&
+      state.routeRuntime.mutexNode === 'L' &&
+      !hero.compiled.effects.some(e => e.id.includes('node_5BL_block_minus_10'))
+        ? -0.10
+        : 0;
+    const effectiveBlockRatio = hero.compiled.hasShieldEquipped
+      ? Math.min(
+          0.75,
+          Math.max(0, caps.blockRatio + (defDyn ? defDyn.extraBlockRatio : 0) + fallback5BLMinus10)
+        )
+      : 0;
+
+    const consume54ExtraReflect = (): number => {
+      const rt = state.routeRuntime;
+      if (!rt || !rt.ksNextHitExtraReflect) return 0;
+      if (frame >= rt.ksNextHitExtraReflect.untilFrame) {
+        rt.ksNextHitExtraReflect = null;
+        return 0;
+      }
+      const amt = rt.ksNextHitExtraReflect.amount;
+      rt.ksNextHitExtraReflect = null;
+      return amt;
+    };
 
     // Attack dodge -> block check
     if (enemy.attackMode === 'attack') {
@@ -2927,7 +3575,7 @@ export function stepCombatFrameV3(
         continue;
       }
 
-      if (caps.blockRatio > 0 && rng.combat.nextFloat() < caps.blockRatio) {
+      if (effectiveBlockRatio > 0 && rng.combat.nextFloat() < effectiveBlockRatio) {
         // FBR lock ("格挡只锁格挡动作")
         const fbrFrames = calcFbrFramesV3(hero.compiled.speedsPctPts.fbr);
         hero.fbrLockUntilFrame = Math.max(hero.fbrLockUntilFrame, frame + fbrFrames);
@@ -2961,21 +3609,76 @@ export function stepCombatFrameV3(
           ancestorKeys: [],
         });
 
-        // Hero Reflect on successful block ("反伤仅受敌直接攻击实际扣血或成功格挡触发")
-        if (hero.reflectPhysFlat > 0 && enemy.defense.currentLife > 0) {
-          applyHeroReflectToEnemyV3(state, enemy, frame, bEv.root, bEv.seq, 0, frameEvents, queuedTriggerContexts);
+        if (state.routeRuntime?.enabled) {
+          onRouteHeroShieldBlockV3({
+            state,
+            frame,
+            rng,
+            renderQuality,
+            attackerEnemy: enemy,
+            blockRootSeq: bEv.root,
+            blockEventSeq: bEv.seq,
+            outEvents: frameEvents,
+            outTriggerContexts: queuedTriggerContexts,
+            cb: phase2Cb,
+          });
+        }
+
+        // Hero Reflect on successful block ("反伤仅受敌直接攻击实际扣血或成功格挡触发"; 5BR: "格挡反伤另加护甲×.15")
+        const blockArmorBonus =
+          state.routeRuntime?.routeKey === 'holy_crusader.B' &&
+          state.routeRuntime.mutexNode === 'R' &&
+          defDyn
+            ? defDyn.effectiveArmor * 0.15
+            : 0;
+        const totalBlockReflect =
+          hero.reflectPhysFlat +
+          (defDyn ? defDyn.extraReflectPhysFlat : 0) +
+          blockArmorBonus +
+          consume54ExtraReflect();
+        if (totalBlockReflect > 0 && enemy.defense.currentLife > 0) {
+          applyHeroReflectToEnemyV3(
+            state,
+            enemy,
+            frame,
+            bEv.root,
+            bEv.seq,
+            0,
+            frameEvents,
+            queuedTriggerContexts,
+            totalBlockReflect
+          );
         }
         continue;
       }
     }
 
-    // Compute post-res/armor damage on Hero (including alive A3 +10 all-res team aura if active)
+    // Compute post-res/armor damage on Hero (including alive A3 +10 all-res team aura + dynamic armor/physDR/parry)
     const a3ResBonus =
       state.mercenary &&
       state.mercenary.alive &&
       state.mercenary.sheet.mercId === 'act3_ironwolf'
         ? 10
         : 0;
+    const effPhysDr = Math.min(0.50, Math.max(0, caps.physDrRatio + (defDyn ? defDyn.extraPhysDrRatio : 0)));
+    const effArmorMit = defDyn
+      ? calcArmorPhysicalMitigationV3(defDyn.effectiveArmor, enemy.level).effectiveMitigationRatio
+      : caps.armorPhysMitigationRatio;
+    const dynPhysTakenMult = (1 - effArmorMit) * (1 - effPhysDr);
+
+    // 4A-T Parry (`招架：精英时50F内首次受攻击抵50%并回12怒`)
+    let parryMult = 1.0;
+    if (
+      enemy.attackMode === 'attack' &&
+      state.routeRuntime &&
+      frame < state.routeRuntime.buff4AParryUntilFrame
+    ) {
+      state.routeRuntime.buff4AParryUntilFrame = 0;
+      parryMult = 0.5;
+      const susParry = extractHeroSustainStatsFromEffects(hero.compiled.effects);
+      hero.fury = Math.min(MAX_FURY_V3, hero.fury + 12 * Math.max(0, 1 + susParry.furyGainInc));
+    }
+
     const postByElem = zeroVec6();
     for (let i = 0; i < 6; i++) {
       const el = ['phys', 'fire', 'cold', 'light', 'poison', 'magic'][i] as ElementV3;
@@ -2983,13 +3686,20 @@ export function stepCombatFrameV3(
         caps.resistanceCapsPctPts[el],
         caps.resistancesPctPts[el] + a3ResBonus
       );
-      const physExtra = i === 0 ? caps.combinedPhysTakenMultiplier : 1;
-      postByElem[i] = Math.max(0, enemy.attackDamageByElem[i] * (1 - effRes / 100) * physExtra);
+      const physExtra = i === 0 ? dynPhysTakenMult : 1;
+      postByElem[i] = Math.max(
+        0,
+        enemy.attackDamageByElem[i] * (1 - effRes / 100) * physExtra * parryMult
+      );
     }
     const postTotal = sumVec6(postByElem);
 
+    const effDamageSharing = Math.min(
+      0.30,
+      Math.max(0, caps.damageSharingRatio + (defDyn ? defDyn.extraDamageSharingRatio : 0))
+    );
     const shareRatioEach =
-      state.summons.length > 0 ? caps.damageSharingRatio / state.summons.length : 0;
+      state.summons.length > 0 ? effDamageSharing / state.summons.length : 0;
     const shares: SummonShareUnitV3[] = state.summons
       .filter(s => s.currentLife > 1 && shareRatioEach > 0)
       .map(s => ({ unitId: s.unitId, currentLife: s.currentLife, shareRatio: shareRatioEach }));
@@ -3005,7 +3715,7 @@ export function stepCombatFrameV3(
       currentLife: hero.currentLife,
       currentWard: hero.currentWard,
       currentMana: hero.currentMana,
-      manaShieldEnabled: hero.manaShieldEnabled,
+      manaShieldEnabled: Boolean(hero.manaShieldEnabled || (defDyn && defDyn.uManaShieldActive)),
       summonShares: shares,
     });
 
@@ -3111,23 +3821,41 @@ export function stepCombatFrameV3(
       });
     }
 
-    // Hero Reflect on enemy direct attack dealing positive life damage (never chains reflect-on-reflect!)
-    if (
-      enemy.attackMode === 'attack' &&
-      incoming.lifeLost > 0 &&
-      hero.reflectPhysFlat > 0 &&
-      enemy.defense.currentLife > 0
-    ) {
-      applyHeroReflectToEnemyV3(
+    // 1+5 Keystone (`破盾放.5X`) when Ward drops from > 0 to 0
+    if (vitalsBefore.ward > 0 && hero.currentWard <= 0 && hero.alive && state.routeRuntime?.enabled) {
+      onRouteHeroWardBrokenV3({
         state,
-        enemy,
         frame,
-        eHitEv.root,
-        eHitEv.seq,
-        0,
-        frameEvents,
-        queuedTriggerContexts
-      );
+        rng,
+        renderQuality,
+        attackerEnemy: enemy,
+        rootSeq: eHitEv.root,
+        parentSeq: eHitEv.seq,
+        outEvents: frameEvents,
+        outTriggerContexts: queuedTriggerContexts,
+        cb: phase2Cb,
+      });
+    }
+
+    // Hero Reflect on enemy direct attack dealing positive life damage (never chains reflect-on-reflect!)
+    if (enemy.attackMode === 'attack' && incoming.lifeLost > 0 && enemy.defense.currentLife > 0) {
+      const totalHitReflect =
+        hero.reflectPhysFlat +
+        (defDyn ? defDyn.extraReflectPhysFlat : 0) +
+        consume54ExtraReflect();
+      if (totalHitReflect > 0) {
+        applyHeroReflectToEnemyV3(
+          state,
+          enemy,
+          frame,
+          eHitEv.root,
+          eHitEv.seq,
+          0,
+          frameEvents,
+          queuedTriggerContexts,
+          totalHitReflect
+        );
+      }
     }
 
     if (incoming.playerDied) {
@@ -3181,10 +3909,11 @@ function applyHeroReflectToEnemyV3(
   parentSeq: number,
   depth: number,
   outEvents: CombatEventV3[],
-  outTriggerContexts: TriggerSourceEventContextV3[]
+  outTriggerContexts: TriggerSourceEventContextV3[],
+  reflectFlatOverride?: number
 ): void {
   const baseVec = zeroVec6();
-  baseVec[0] = state.hero.reflectPhysFlat;
+  baseVec[0] = reflectFlatOverride ?? state.hero.reflectPhysFlat;
 
   const refRes = evaluateSingleDamageInstanceV3({
     frame,
@@ -3270,19 +3999,28 @@ function drainBoundedTriggerQueuePhase3V3(
     }> = [];
 
     for (const ctx of currentWave) {
-      const bonusTrig =
-        state.hero.compiled.secondaryPool.transmutationOutputKey === 'elem_trigger_chance_pct_pts' ||
-        state.hero.compiled.secondaryPool.transmutationOutputKey === 'hit_trigger_chance_pct_pts'
-          ? state.hero.compiled.secondaryPool.transmutationValue / 100
-          : 0;
-      const enrichedCtx: TriggerSourceEventContextV3 = {
-        ...ctx,
-        bonusTriggerChanceRatio: (ctx.bonusTriggerChanceRatio ?? 0) + bonusTrig,
-      };
+      const secPool = state.hero.compiled.secondaryPool;
       for (const spec of state.registeredTriggers) {
-        if (spec.hook === ctx.hook) {
-          candidates.push({ spec, eventCtx: enrichedCtx });
+        if (spec.hook !== ctx.hook) continue;
+        let bonusTrig = 0;
+        if (secPool.transmutationOutputKey === 'elem_trigger_chance_pct_pts' && secPool.transmutationValue > 0) {
+          const trigAct = state.triggeredActionCatalog[spec.refActionId];
+          const elems = trigAct ? trigAct.tagProfile.nativeElements : ctx.tags;
+          if (elems.some(t => t === 'fire' || t === 'cold' || t === 'light')) {
+            bonusTrig += secPool.transmutationValue / 100;
+          }
+        } else if (
+          secPool.transmutationOutputKey === 'hit_trigger_chance_pct_pts' &&
+          secPool.transmutationValue > 0 &&
+          (ctx.hook === 'on_hit' || ctx.hook === 'on_crit')
+        ) {
+          bonusTrig += secPool.transmutationValue / 100;
         }
+        const enrichedCtx: TriggerSourceEventContextV3 = {
+          ...ctx,
+          bonusTriggerChanceRatio: (ctx.bonusTriggerChanceRatio ?? 0) + bonusTrig,
+        };
+        candidates.push({ spec, eventCtx: enrichedCtx });
       }
     }
 
@@ -3524,30 +4262,61 @@ function selectAndStartHeroActionPhase4V3(
   const targetEnemy = aliveEnemies.find(e => e.unitId === targetChoice.targetId)!;
   const distToTarget = Math.hypot(targetEnemy.x - hero.x, targetEnemy.y - hero.y);
 
-  // Evaluate rotation actions in priority order, falling back to basic attack if none payable/ready
-  const candidates = [...state.rotationActions, makeFallbackBasicAttackSpecV3(hero)];
+  const phase4Cb = makeKernelCallbacksV3(state, frame);
+  const p4Dyn = state.routeRuntime?.enabled
+    ? computeDynamicRouteHeroModifiersV3({
+        compiled: c,
+        rt: state.routeRuntime,
+        activeBuffUntilByKey: hero.activeBuffUntilByKey,
+        frame,
+        currentLife: hero.currentLife,
+        targetIsMarked: frame < targetEnemy.markedUntilFrame,
+      })
+    : null;
+
   let chosen: CombatActionSpecV3 | null = null;
   let chosenEffectiveCosts: Partial<Record<ResourceKindV3, number>> = {};
 
-  for (const act of candidates) {
-    if (act.skillSlot && !c.primaryTree.slots[act.skillSlot].unlocked) continue;
-    if (act.requiresShield && !c.hasShieldEquipped) continue;
-    if (act.requiresWeapon && !c.mainHandWeapon.weaponUid) continue;
-    const cdReady = hero.cooldownReadyByAction[act.actionId] ?? 0;
-    if (frame < cdReady) continue;
-
-    if (act.consumeAllResource) {
-      const curAmt =
-        act.consumeAllResource.resource === 'heat' ? hero.heat : hero.charges;
-      if (curAmt + 1e-12 < act.consumeAllResource.minRequired) continue;
+  if (state.routeRuntime?.enabled) {
+    const routePick = selectNextRouteActionForPhase4V3({
+      state,
+      frame,
+      targetEnemy,
+      aliveEnemies,
+      cb: phase4Cb,
+    });
+    if (routePick) {
+      chosen = routePick.chosen;
+      chosenEffectiveCosts = routePick.effectiveCosts;
+    } else if (!state.routeRuntime.equipmentValid) {
+      // Hard equipment violation (`卸盾禁5B`, `未授权双持禁用`, `Q32冲突拒穿`, etc.) blocks route & weapon actions
+      return;
     }
+  }
 
-    const costCheck = canPayHeroResourceCostsV3(state, act.costs ?? {}, true);
-    if (!costCheck.payable) continue;
+  if (!chosen) {
+    // Evaluate explicit rotation actions (if any) in priority order, falling back to basic attack
+    const candidates = [...state.rotationActions, makeFallbackBasicAttackSpecV3(hero)];
+    for (const act of candidates) {
+      if (act.skillSlot && !c.primaryTree.slots[act.skillSlot].unlocked) continue;
+      if (act.requiresShield && !c.hasShieldEquipped) continue;
+      if (act.requiresWeapon && !c.mainHandWeapon.weaponUid) continue;
+      const cdReady = hero.cooldownReadyByAction[act.actionId] ?? 0;
+      if (frame < cdReady) continue;
 
-    chosen = act;
-    chosenEffectiveCosts = costCheck.effectiveCosts;
-    break;
+      if (act.consumeAllResource) {
+        const curAmt =
+          act.consumeAllResource.resource === 'heat' ? hero.heat : hero.charges;
+        if (curAmt + 1e-12 < act.consumeAllResource.minRequired) continue;
+      }
+
+      const costCheck = canPayHeroResourceCostsV3(state, act.costs ?? {}, true);
+      if (!costCheck.payable) continue;
+
+      chosen = act;
+      chosenEffectiveCosts = costCheck.effectiveCosts;
+      break;
+    }
   }
 
   if (!chosen) return;
@@ -3599,7 +4368,10 @@ function selectAndStartHeroActionPhase4V3(
     } else {
       // ROUTES.md §互斥节点 6B: "逐球抽保留，至少耗1，保留球不计伤"
       const totalBalls = hero.charges;
-      const retentionCap = c.playerCaps.chargeRetentionRatio;
+      const retentionCap = Math.min(
+        0.85,
+        Math.max(0, c.playerCaps.chargeRetentionRatio + (p4Dyn ? p4Dyn.extraChargeRetentionRatio : 0))
+      );
       let retained = 0;
       for (let b = 0; b < totalBalls; b++) {
         // Guarantee at least 1 ball is actually consumed ("至少耗1")
@@ -3645,9 +4417,9 @@ function selectAndStartHeroActionPhase4V3(
         : 'ias');
   const speedPctPts =
     driver === 'ias'
-      ? c.speedsPctPts.ias
+      ? c.speedsPctPts.ias + (p4Dyn ? p4Dyn.extraIasPctPts : 0)
       : driver === 'deploy'
-        ? c.speedsPctPts.deploy
+        ? c.speedsPctPts.deploy + (p4Dyn ? p4Dyn.extraDeployPctPts : 0)
         : c.speedsPctPts.fcr;
   const baseFrames =
     chosen.baseFramesOverride ?? (driver === 'ias' ? handStats.baseFrames : undefined);
@@ -3758,6 +4530,21 @@ function selectAndStartHeroActionPhase4V3(
       ancestorKeys: [`action:${chosen.actionId}`],
     });
   }
+
+  onRouteActionWindupPaidV3({
+    state,
+    frame,
+    rng,
+    renderQuality,
+    chosen,
+    castEvent: castEv,
+    actualPaidRecord,
+    paidBonusVec,
+    targetEnemy,
+    outEvents,
+    outTriggerContexts: triggerContextsOnWindup,
+    cb: phase4Cb,
+  });
 
   if (triggerContextsOnWindup.length > 0) {
     drainBoundedTriggerQueuePhase3V3(
@@ -3943,6 +4730,39 @@ export function getFunctionalCombatDigestV3(
       triggered: Number(proj.session.byMode.triggered.toFixed(10)),
       direct: Number(proj.session.byMode.direct.toFixed(10)),
     },
+    ...(state.routeRuntime
+      ? {
+          routeRuntime: {
+            routeKey: state.routeRuntime.routeKey,
+            mutexNode: state.routeRuntime.mutexNode,
+            polarity: state.routeRuntime.polarity,
+            stacks: [
+              state.routeRuntime.refractionStacks,
+              state.routeRuntime.judgmentStacks,
+              state.routeRuntime.aimStacks,
+              state.routeRuntime.momentumStacks,
+              state.routeRuntime.ferocityStacks,
+              state.routeRuntime.plagueHitCounter,
+            ],
+            lastPrimaryCastSlot: state.routeRuntime.lastPrimaryCastSlot,
+            lastPrimaryNativeElem: state.routeRuntime.lastPrimaryNativeElem,
+            heatOverloadResetPending: state.routeRuntime.heatOverloadResetPending,
+            keystones: state.routeRuntime.keystoneTrackers.map(kt => ({
+              pairKey: kt.entry.blueprint.pairKey,
+              count: kt.count,
+              groupReadyFrame: kt.groupReadyFrame,
+              lastCountedRootSeq: kt.lastCountedRootSeq,
+              totalMilestonesFired: kt.totalMilestonesFired,
+            })),
+            scheduledPulses: state.routeRuntime.scheduledPulses.map(sp => ({
+              pulseId: sp.pulseId,
+              pairCode: sp.pairCode,
+              dueFrame: sp.dueFrame,
+              damageAmount: Number(sp.damageAmount.toFixed(10)),
+            })),
+          },
+        }
+      : {}),
   };
   return sha256HexV3(canonicalizeJsonV3(canonicalPayload));
 }

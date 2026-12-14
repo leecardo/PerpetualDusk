@@ -1,11 +1,12 @@
 /**
- * PerpetualDusk V3 · S1–S2 Core Types & Contracts (`src/core-sim/v3/types.ts`)
- * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md), and BUILD_V3_COMBAT.md.
+ * PerpetualDusk V3 · S1–S3 Core Types & Contracts (`src/core-sim/v3/types.ts`)
+ * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md), S0.4 (ROUTES.md & PAIRS.md), and BUILD_V3_COMBAT.md.
  */
 
 export const V3_SCHEMA_VERSION = 1 as const;
 export const V3_CONTENT_REV_S1 = 'v3.s1.r1' as const;
 export const V3_CONTENT_REV_S2 = 'v3.s2.r1' as const;
+export const V3_CONTENT_REV_S3 = 'v3.s3.r1' as const;
 export const V3_LOGIC_FRAME_MS = 40 as const;
 export const V3_FRAMES_PER_SECOND = 25 as const;
 export const V3_RNG_ALGO_VERSION = 'xorshift32-13-17-5-v1' as const;
@@ -40,6 +41,8 @@ export type MasteryIdV3 =
 export type RouteBranchV3 = 'A' | 'B';
 export type SkillSlotKeyV3 = 'P' | 'Q' | 'T' | 'U';
 export type MutexNodeChoiceV3 = 'none' | 'L' | 'R';
+export type RoutePolarityV3 = 'cold' | 'fire';
+export type SummonFormationPreferenceV3 = 'legion' | 'elite' | 'balanced' | 'guardian' | 'custom';
 
 /** Four orthogonal damage tag axes per COMBAT.md §3: 方式 / 形态 / 元素 / 直接或持续 */
 export type DamageModeTagV3 =
@@ -336,6 +339,8 @@ export interface CharacterSlotV3 {
   routeBranch: RouteBranchV3;
   secRouteBranch: RouteBranchV3;
   mutexNode: MutexNodeChoiceV3;
+  routePolarity?: RoutePolarityV3;
+  summonFormation?: SummonFormationPreferenceV3;
   allocatedAttrs: {
     str: number;
     dex: number;
@@ -480,7 +485,7 @@ export type IntentCommitResultV3 =
     }
   | IntentFailureV3;
 
-/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2 shared mechanics & Page 14 projections) */
+/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2–S3 shared mechanics, keystones & Page 14 projections) */
 export type CombatEventKindV3 =
   | 'cast'
   | 'attempt'
@@ -510,6 +515,7 @@ export type CombatEventKindV3 =
   | 'shield_absorb'
   | 'trigger_fire'
   | 'trigger_rejected'
+  | 'keystone_fire'
   | 'kill'
   | 'death';
 

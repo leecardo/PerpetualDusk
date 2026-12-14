@@ -1,8 +1,9 @@
 /**
  * V3 Immutable Snapshot Compiler (`compile(snapshot, contentRev)`) (`src/core-sim/v3/compiler.ts`)
- * Implements ARCHITECTURE.md §契约 & ITEMS.md §48家族 / §作用域裁决:
+ * Implements ARCHITECTURE.md §契约, PAIRS.md §35点副池, & ITEMS.md §48家族 / §作用域裁决:
  *  - Compiles immutable provenance ledger, weapon hand profiles, point pools, vitals, speeds, and caps
  *  - Acyclic sequential equipment requirement solver ("需求不读该物本身，整套按可依次满足顺序校验，循环撑属性拒绝")
+ *  - Non-recursive secondary transmutation injection across all 16 `8×2` branches ("只读原始合规属性，不读转译产物")
  *  - Missing definitions quarantine the slot and block combat settlement without swallowing items
  *  - Cache key binds domain/slot/hero/items/loadout/map/contentRev; localized displayName excluded from digest
  *  - Unified preview & live hit evaluation (`装备预览与命中同源`)
@@ -35,7 +36,11 @@ import {
 import {
   ActionTagProfileV3,
   CharacterSlotV3,
+  ConditionNodeV3,
   DomainSnapshotV3,
+  EffectOpV3,
+  EffectScopeV3,
+  EffectUnitV3,
   ELEMENT_INDEX_V3,
   ELEMENT_ORDER_V3,
   ElementV3,
@@ -44,7 +49,9 @@ import {
   MasteryIdV3,
   NormalizedEffectV3,
   RouteBranchV3,
+  RoutePolarityV3,
   SkillSlotKeyV3,
+  SummonFormationPreferenceV3,
   Vec6,
 } from './types';
 
@@ -242,8 +249,11 @@ export interface CompiledCharacterSheetV3 {
   readonly quarantined: boolean;
   readonly quarantineReasons: readonly string[];
   readonly primaryMastery: MasteryIdV3;
+  readonly secondaryMastery: MasteryIdV3 | null;
   readonly routeBranch: RouteBranchV3;
   readonly secRouteBranch: RouteBranchV3;
+  readonly routePolarity: RoutePolarityV3;
+  readonly summonFormation: SummonFormationPreferenceV3;
   readonly level: number;
   readonly attributes: {
     str: number;
@@ -398,6 +408,39 @@ function buildWeaponHandStats(
     localEdRatio,
     innateNonPhys,
     baseFrames: bm?.baseFrames || getWeaponBaseFramesByIdV3(item.baseId),
+  };
+}
+
+function makeSynthesizedTransmuteEffect(params: {
+  id: string;
+  key: string;
+  scope: EffectScopeV3;
+  op: EffectOpV3;
+  rawValue: number;
+  normalizedValue: number;
+  unit: EffectUnitV3;
+  condition?: ConditionNodeV3;
+  matchTags?: readonly string[];
+}): NormalizedEffectV3 {
+  return {
+    id: params.id,
+    key: params.key,
+    scope: params.scope,
+    op: params.op,
+    rawValue: params.rawValue,
+    normalizedValue: params.normalizedValue,
+    unit: params.unit,
+    condition: params.condition ?? { kind: 'always' },
+    group: 'default',
+    limit: null,
+    sourceId: 'secondary_transmutation',
+    refId: null,
+    fromElement: null,
+    toElement: null,
+    matchTags: params.matchTags ?? [],
+    icdFrames: null,
+    cooldownFrames: null,
+    originHand: 'global',
   };
 }
 
@@ -710,7 +753,7 @@ export function compileCharacterSnapshotV3(
     }
   );
 
-  // Inject secondary resonance & P<->Q hard synergy as explicit provenance effects
+  // Inject secondary resonance, P<->Q hard synergy & non-recursive secondary transmutation outputs as explicit provenance effects
   const compiledEffects: NormalizedEffectV3[] = [...allEffects];
   if (primaryTree.pFromQHardIncRatio > 0) {
     compiledEffects.push({
@@ -779,6 +822,179 @@ export function compileCharacterSnapshotV3(
     });
   }
 
+  // Non-recursive post-input secondary transmutation effects (PAIRS.md §35点副池)
+  let postTransmutePlayerCaps = playerCapsPreTransmute;
+  if (secondaryPool.transmutationOutputKey && secondaryPool.transmutationValue > 0) {
+    const tv = secondaryPool.transmutationValue;
+    switch (secondaryPool.transmutationOutputKey) {
+      case 'flat_cold_and_fire_each': // 1B: 法力上限×.03→冰火点伤各/30
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_1B_flat_cold',
+            key: 'flat_generic_cold',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+          }),
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_1B_flat_fire',
+            key: 'flat_generic_fire',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+          })
+        );
+        break;
+      case 'summon_ias_pct_pts': // 2A: 统御×.4→召唤攻速/25
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_2A_summon_ias',
+            key: 'summon_ias',
+            scope: 'summon',
+            op: 'inc',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      case 'poison_chance_pct_pts': // 2B: 统御×.3→施毒几率/25
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_2B_poison_chance',
+            key: 'poison_chance',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      case 'melee_flat_phys': // 4A: 最大血×.01→近战点伤/45
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_4A_melee_flat_phys',
+            key: 'flat_attack_phys',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+            condition: { kind: 'has_tag', tag: 'melee' },
+          })
+        );
+        break;
+      case 'slam_flat_fire': // 4B: 最大血×.025→重击点伤/100
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_4B_slam_flat_fire',
+            key: 'flat_attack_fire',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+            condition: { kind: 'has_tag', tag: 'slam' },
+          })
+        );
+        break;
+      case 'spell_flat_magic': // 5A: 光环效果×.6→法术魔点伤/40
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_5A_spell_flat_magic',
+            key: 'flat_spell_magic',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+          })
+        );
+        break;
+      case 'reflect_flat_phys': // 5B: 护甲×.005→反伤/100
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_5B_reflect_flat_phys',
+            key: 'reflect_phys',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+          })
+        );
+        break;
+      case 'charge_retention_pct_pts': // 6B: IAS×.2→保球率点/12 (subject to 85% cap!)
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_6B_charge_retention',
+            key: 'charge_retention',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        postTransmutePlayerCaps = resolveDefensiveAndUtilityCapsV3({
+          maxLife,
+          armor,
+          enemyLevel: enemyLevelForArmorPreview,
+          hasShield: hasShieldEquipped,
+          zeroCritGranted,
+          resistancesPctPts: resPctPts,
+          bonusMaxResPctPts,
+          physDrRatio,
+          dodgeRatio,
+          blockRatio,
+          bonusCritChanceRatio,
+          explicitCritCapRatio,
+          bonusCritDamageRatio,
+          pierceChanceRatio,
+          chargeRetentionRatio: chargeRetentionRatio + tv / 100,
+          costReductionRatio,
+          damageSharingRatio,
+          flatWardCapBonus: flatWardCap,
+          incWardCapRatio: incWardCap,
+        });
+        break;
+      case 'split_proj_inc_pct_pts': // 7B: 穿刺率×.25→分裂子弹增伤/25
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_7B_split_inc',
+            key: 'dmg_split',
+            scope: 'self',
+            op: 'inc',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      case 'pack_assist_inc_pct_pts': // 8B: 统御×.5→兽群协击普通增伤/30
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_8B_pack_assist_inc',
+            key: 'dmg_summon',
+            scope: 'summon',
+            op: 'inc',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      // Note: 1A (`elem_trigger_chance_pct_pts`), 3A (`cd_recovery_pct_pts`), 3B (`ward_on_paid_flat`),
+      // 6A (`hit_trigger_chance_pct_pts`), 7A (`projectile_chain_count`), and 8A (`field_period_speed_pct_pts`)
+      // are consumed directly from `secondaryPool` in combat runtime & preview!
+    }
+  }
+
   const mainHandItem = slot.equippedUids.main_hand ? snapshot.ledger[slot.equippedUids.main_hand] : undefined;
   const mainHandWeapon = buildWeaponHandStats(
     'main',
@@ -792,6 +1008,9 @@ export function compileCharacterSnapshotV3(
     effectsByEquipSlot.off_hand ?? [],
     registry
   );
+
+  const routePolarity: RoutePolarityV3 = slot.routePolarity ?? 'cold';
+  const summonFormation: SummonFormationPreferenceV3 = slot.summonFormation ?? 'legion';
 
   const equipFingerprint = HERO_ACTIVE_EQUIP_SLOTS.map(s => {
     const uid = slot.equippedUids[s];
@@ -812,7 +1031,7 @@ export function compileCharacterSnapshotV3(
     slot.slotId,
     `L${slot.level}`,
     `A${slot.allocatedAttrs.str}.${slot.allocatedAttrs.dex}.${slot.allocatedAttrs.vit}.${slot.allocatedAttrs.ene}`,
-    `${slot.primaryMastery}:${slot.routeBranch}:${slot.mutexNode}`,
+    `${slot.primaryMastery}:${slot.routeBranch}:${slot.mutexNode}:${routePolarity}:${summonFormation}`,
     `${slot.secondaryMastery ?? 'none'}:${slot.secRouteBranch}`,
     `P${slot.priHardRanks.P}Q${slot.priHardRanks.Q}T${slot.priHardRanks.T}U${slot.priHardRanks.U}`,
     `r${slot.secHardRanks.r}t${slot.secHardRanks.t}k${slot.secHardRanks.k}`,
@@ -827,6 +1046,8 @@ export function compileCharacterSnapshotV3(
       domain: snapshot.domain,
       slotId: slot.slotId,
       level: slot.level,
+      routePolarity,
+      summonFormation,
       attributes: {
         str: baseVitals.totalStr,
         dex: baseVitals.totalDex,
@@ -844,7 +1065,7 @@ export function compileCharacterSnapshotV3(
       speedsPctPts,
       personalPiercePctPts,
       activeSunders,
-      playerCaps: playerCapsPreTransmute,
+      playerCaps: postTransmutePlayerCaps,
       effects: compiledEffects,
       contentDigest: registry.contentDigestSha256,
     })
@@ -860,8 +1081,11 @@ export function compileCharacterSnapshotV3(
     quarantined: quarantineReasons.length > 0,
     quarantineReasons,
     primaryMastery: slot.primaryMastery,
+    secondaryMastery: slot.secondaryMastery,
     routeBranch: slot.routeBranch,
     secRouteBranch: slot.secRouteBranch,
+    routePolarity,
+    summonFormation,
     level: slot.level,
     attributes: {
       str: baseVitals.totalStr,
@@ -882,7 +1106,7 @@ export function compileCharacterSnapshotV3(
     speedsPctPts,
     personalPiercePctPts,
     activeSunders,
-    playerCaps: playerCapsPreTransmute,
+    playerCaps: postTransmutePlayerCaps,
     effects: compiledEffects,
     sources,
   };

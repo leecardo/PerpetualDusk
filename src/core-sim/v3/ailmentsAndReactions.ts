@@ -111,6 +111,8 @@ export interface ActiveDotStackV3 {
   ownerPersonalPiercePctPts: Vec6;
   ownerActiveSunders: Partial<Record<ElementV3, boolean>>;
   sourceIds: string[];
+  /** True on stacks copied by 2BL Plague Spread ('禁二次传染') so copied stacks never propagate again */
+  cannotSpreadAgain?: boolean;
 }
 
 export interface ActiveTimedCounterStackV3 {
@@ -1773,4 +1775,369 @@ export function tickTargetPhase1AilmentDecayV3(
       }
     }
   }
+}
+
+/**
+ * S3 2BL (`扩散`): When target has `>= 3` active poison stacks, `2B-P` copies the strongest
+ * non-copied poison stack to up to `2` adjacent alive enemies with half remaining duration and `cannotSpreadAgain = true`.
+ */
+export function spreadStrongestPoisonStackV3(params: {
+  frame: number;
+  seqCounter: EventSequenceCounterV3;
+  parentEvent: { root: number; seq: number; depth: number };
+  ownerId: string;
+  actionId: string;
+  sourceState: TargetAilmentStateV3;
+  adjacentTargets: ReadonlyArray<{
+    defense: TargetDefenseProfileV3;
+    ailmentState: TargetAilmentStateV3;
+    distanceFromPrimary: number;
+  }>;
+  maxRadiusGrids?: number;
+  maxTargets?: number;
+}): {
+  copiedToTargetIds: string[];
+  partialDotSettlements: DotTickSettlementSummaryV3[];
+  events: CombatEventV3[];
+} {
+  const copiedToTargetIds: string[] = [];
+  const partialDotSettlements: DotTickSettlementSummaryV3[] = [];
+  const events: CombatEventV3[] = [];
+
+  const totalPoisonOnSource = inspectTargetAilmentModifiersV3(
+    params.sourceState,
+    params.frame
+  ).poisonStacksTotal;
+  if (totalPoisonOnSource < 3) {
+    return { copiedToTargetIds, partialDotSettlements, events };
+  }
+
+  // Select strongest active poison stack that is NOT already a secondary spread copy ("禁二次传染")
+  let strongest: ActiveDotStackV3 | null = null;
+  for (const stacks of Object.values(params.sourceState.dotStacksBySource)) {
+    for (const st of stacks) {
+      if (
+        st.kind !== 'poison' ||
+        params.frame < st.startFrame ||
+        params.frame >= st.endFrame ||
+        st.cannotSpreadAgain
+      ) {
+        continue;
+      }
+      if (
+        !strongest ||
+        st.dpsSnapshot > strongest.dpsSnapshot + 1e-12 ||
+        (Math.abs(st.dpsSnapshot - strongest.dpsSnapshot) <= 1e-12 &&
+          st.endFrame - params.frame > strongest.endFrame - params.frame)
+      ) {
+        strongest = st;
+      }
+    }
+  }
+
+  if (!strongest) {
+    return { copiedToTargetIds, partialDotSettlements, events };
+  }
+
+  const remHalfFrames = Math.max(1, Math.floor((strongest.endFrame - params.frame) * 0.5));
+  const maxRad = params.maxRadiusGrids ?? 3;
+  const maxT = params.maxTargets ?? 2;
+
+  const sortedAdj = [...params.adjacentTargets]
+    .filter(c => c.defense.currentLife > 0 && c.distanceFromPrimary <= maxRad + 1e-9)
+    .sort((a, b) => {
+      if (Math.abs(a.distanceFromPrimary - b.distanceFromPrimary) > 1e-9) {
+        return a.distanceFromPrimary - b.distanceFromPrimary;
+      }
+      return compareCodePointsV3(a.defense.targetId, b.defense.targetId);
+    })
+    .slice(0, maxT);
+
+  for (const cand of sortedAdj) {
+    // Check poison immunity on adjacent target first
+    const probeVec = zeroVec6();
+    probeVec[ELEMENT_INDEX_V3.poison] = 100;
+    const resCheck = resolveTargetResistanceStep6V3(
+      probeVec,
+      cand.defense,
+      strongest.ownerPersonalPiercePctPts,
+      strongest.ownerActiveSunders,
+      strongest.ownerActorLevel
+    );
+    if (resCheck.isImmune[ELEMENT_INDEX_V3.poison] && !resCheck.sunderTriggered[ELEMENT_INDEX_V3.poison]) {
+      continue;
+    }
+
+    const bucketKey = `${strongest.ownerId}::poison`;
+    const bucket = cand.ailmentState.dotStacksBySource[bucketKey] ?? [];
+    cand.ailmentState.dotStacksBySource[bucketKey] = bucket;
+
+    const appEv = createCombatEventV3(params.seqCounter, {
+      frame: params.frame,
+      root: params.parentEvent.root,
+      parent: params.parentEvent.seq,
+      depth: params.parentEvent.depth + 1,
+      actor: strongest.actorId,
+      owner: strongest.ownerId,
+      target: cand.defense.targetId,
+      action: params.actionId,
+      kind: 'ailment_apply',
+      tags: ['poison', 'dot', 'plague_spread_copy'],
+      sourceIds: strongest.sourceIds,
+      flags: [`duration:${remHalfFrames}F`, 'cannot_spread_again'],
+    });
+
+    const copyStack: ActiveDotStackV3 = {
+      stackId: `dot_spread:poison#${appEv.seq}`,
+      kind: 'poison',
+      element: 'poison',
+      actorId: strongest.actorId,
+      ownerId: strongest.ownerId,
+      ownerActorLevel: strongest.ownerActorLevel,
+      actionId: params.actionId,
+      appliedSeq: appEv.seq,
+      startFrame: params.frame,
+      endFrame: params.frame + remHalfFrames,
+      lastSettledFrame: params.frame,
+      baseB: strongest.baseB,
+      incSumSnapshot: strongest.incSumSnapshot,
+      dpsSnapshot: strongest.dpsSnapshot,
+      ownerPersonalPiercePctPts: cloneVec6(strongest.ownerPersonalPiercePctPts),
+      ownerActiveSunders: { ...strongest.ownerActiveSunders },
+      sourceIds: [...strongest.sourceIds],
+      cannotSpreadAgain: true,
+    };
+
+    const up = upsertDotStackV3({
+      stacks: bucket,
+      maxStacks: POISON_MAX_STACKS_V3,
+      newStack: copyStack,
+      currentFrame: params.frame,
+    });
+    if (up.applied) {
+      if (up.replacedStack) {
+        const tail = settleDotStackListUpToFrameV3(
+          [up.replacedStack],
+          params.frame,
+          cand.defense,
+          cand.ailmentState,
+          params.seqCounter,
+          true
+        );
+        if (tail.events.length > 0) {
+          partialDotSettlements.push(tail);
+          events.push(...tail.events);
+        }
+      }
+      copiedToTargetIds.push(cand.defense.targetId);
+      events.push(appEv);
+    }
+  }
+
+  return { copiedToTargetIds, partialDotSettlements, events };
+}
+
+/**
+ * S3 PAIRS.md Standalone Ailment Grant (`按X施毒/流血只建一层不附直伤。纯状态授予同样先判该色免疫`):
+ * Checks target Step-6 immunity for that element first; if not immune, applies 1 stack of Poison/Bleed
+ * (with `baseB` and ZERO direct hit damage), `+chillAmount` (with freeze/boss stagger check), or `+1` Shock stack.
+ */
+export function applyStandaloneAilmentGrantV3(params: {
+  frame: number;
+  seqCounter: EventSequenceCounterV3;
+  parentEvent: { root: number; seq: number; depth: number };
+  actionId: string;
+  grantKind: 'poison' | 'bleed' | 'chill' | 'shock';
+  baseBOrAmount: number;
+  applicator: AilmentApplicatorStatsV3;
+  targetDef: TargetDefenseProfileV3;
+  targetState: TargetAilmentStateV3;
+}): {
+  applied: boolean;
+  blockedByImmunity: boolean;
+  partialDotSettlements: DotTickSettlementSummaryV3[];
+  events: CombatEventV3[];
+} {
+  const partialDotSettlements: DotTickSettlementSummaryV3[] = [];
+  const events: CombatEventV3[] = [];
+  if (params.targetDef.currentLife <= 0 || params.baseBOrAmount <= 0) {
+    return { applied: false, blockedByImmunity: false, partialDotSettlements, events };
+  }
+
+  const elem: ElementV3 =
+    params.grantKind === 'poison'
+      ? 'poison'
+      : params.grantKind === 'bleed'
+        ? 'phys'
+        : params.grantKind === 'chill'
+          ? 'cold'
+          : 'light';
+  const elemIdx = ELEMENT_INDEX_V3[elem];
+  const probeVec = zeroVec6();
+  probeVec[elemIdx] = 100;
+  const resStep = resolveTargetResistanceStep6V3(
+    probeVec,
+    params.targetDef,
+    params.applicator.personalPiercePctPts,
+    params.applicator.activeSunders,
+    params.applicator.actorLevel
+  );
+  if (resStep.isImmune[elemIdx] && !resStep.sunderTriggered[elemIdx]) {
+    return { applied: false, blockedByImmunity: true, partialDotSettlements, events };
+  }
+
+  if (params.grantKind === 'poison' || params.grantKind === 'bleed') {
+    const dotKind: DotAilmentKindV3 = params.grantKind;
+    const dotStats = collectMatchingDotIncV3(dotKind, elem, params.applicator);
+    const coeff = dotKind === 'poison' ? POISON_BASE_COEFF_PER_SEC_V3 : BLEED_BASE_COEFF_PER_SEC_V3;
+    const baseDur =
+      dotKind === 'poison' ? POISON_BASE_DURATION_FRAMES_V3 : BLEED_BASE_DURATION_FRAMES_V3;
+    const maxStacks = dotKind === 'poison' ? POISON_MAX_STACKS_V3 : BLEED_MAX_STACKS_V3;
+    const durFrames = Math.max(1, Math.ceil(baseDur * Math.max(0, 1 + dotStats.durationIncRatio) - 1e-12));
+    const dps = coeff * params.baseBOrAmount * Math.max(0, 1 + dotStats.incSum);
+
+    const bucketKey = `${params.applicator.ownerId}::${dotKind}`;
+    const bucket = params.targetState.dotStacksBySource[bucketKey] ?? [];
+    params.targetState.dotStacksBySource[bucketKey] = bucket;
+
+    const appEv = createCombatEventV3(params.seqCounter, {
+      frame: params.frame,
+      root: params.parentEvent.root,
+      parent: params.parentEvent.seq,
+      depth: params.parentEvent.depth + 1,
+      actor: params.applicator.actorId,
+      owner: params.applicator.ownerId,
+      target: params.targetDef.targetId,
+      action: params.actionId,
+      kind: 'ailment_apply',
+      tags: [dotKind, elem, 'dot', 'standalone_grant_zero_direct'],
+      sourceIds: dotStats.sourceIds,
+      flags: [`baseB:${params.baseBOrAmount.toFixed(4)}`, `duration:${durFrames}F`],
+    });
+
+    const newStack: ActiveDotStackV3 = {
+      stackId: `dot_grant:${dotKind}#${appEv.seq}`,
+      kind: dotKind,
+      element: elem,
+      actorId: params.applicator.actorId,
+      ownerId: params.applicator.ownerId,
+      ownerActorLevel: params.applicator.actorLevel,
+      actionId: params.actionId,
+      appliedSeq: appEv.seq,
+      startFrame: params.frame,
+      endFrame: params.frame + durFrames,
+      lastSettledFrame: params.frame,
+      baseB: params.baseBOrAmount,
+      incSumSnapshot: dotStats.incSum,
+      dpsSnapshot: dps,
+      ownerPersonalPiercePctPts: cloneVec6(params.applicator.personalPiercePctPts),
+      ownerActiveSunders: { ...params.applicator.activeSunders },
+      sourceIds: dotStats.sourceIds,
+    };
+
+    const up = upsertDotStackV3({
+      stacks: bucket,
+      maxStacks,
+      newStack,
+      currentFrame: params.frame,
+    });
+    if (!up.applied) {
+      return { applied: false, blockedByImmunity: false, partialDotSettlements, events };
+    }
+    if (up.replacedStack) {
+      const tail = settleDotStackListUpToFrameV3(
+        [up.replacedStack],
+        params.frame,
+        params.targetDef,
+        params.targetState,
+        params.seqCounter,
+        true
+      );
+      if (tail.events.length > 0) {
+        partialDotSettlements.push(tail);
+        events.push(...tail.events);
+      }
+    }
+    events.push(appEv);
+    return { applied: true, blockedByImmunity: false, partialDotSettlements, events };
+  }
+
+  if (params.grantKind === 'chill') {
+    const mods = inspectTargetAilmentModifiersV3(params.targetState, params.frame);
+    if (mods.isFrozen || mods.isStaggered || mods.isFreezeProtected) {
+      // Protected from re-freezing, still adds chill capped below 100 while protected
+      params.targetState.chillAmount = Math.min(99, params.targetState.chillAmount + params.baseBOrAmount);
+      params.targetState.lastChillAddedFrame = params.frame;
+      params.targetState.lastChillDecayFrame = null;
+    } else {
+      params.targetState.chillAmount = Math.min(
+        FREEZE_THRESHOLD_CHILL_V3,
+        params.targetState.chillAmount + params.baseBOrAmount
+      );
+      params.targetState.lastChillAddedFrame = params.frame;
+      params.targetState.lastChillDecayFrame = null;
+      if (params.targetState.chillAmount >= FREEZE_THRESHOLD_CHILL_V3) {
+        params.targetState.chillAmount = 0;
+        if (params.targetState.isBoss || params.targetDef.isBoss) {
+          params.targetState.staggerUntilFrame = params.frame + FREEZE_DURATION_FRAMES_V3;
+          params.targetState.freezeProtectionUntilFrame =
+            params.frame + FREEZE_DURATION_FRAMES_V3 + FREEZE_PROTECTION_BOSS_FRAMES_V3;
+          params.targetState.bossPendingActionPenaltyFrames += BOSS_STAGGER_ACTION_PENALTY_FRAMES_V3;
+        } else {
+          params.targetState.frozenUntilFrame = params.frame + FREEZE_DURATION_FRAMES_V3;
+          params.targetState.freezeProtectionUntilFrame =
+            params.frame + FREEZE_DURATION_FRAMES_V3 + FREEZE_PROTECTION_NORMAL_FRAMES_V3;
+        }
+      }
+    }
+    events.push(
+      createCombatEventV3(params.seqCounter, {
+        frame: params.frame,
+        root: params.parentEvent.root,
+        parent: params.parentEvent.seq,
+        depth: params.parentEvent.depth + 1,
+        actor: params.applicator.actorId,
+        owner: params.applicator.ownerId,
+        target: params.targetDef.targetId,
+        action: params.actionId,
+        kind: 'ailment_apply',
+        tags: ['chill', 'cold', 'standalone_grant'],
+        sourceIds: [],
+        flags: [`chill_add:${params.baseBOrAmount}`],
+      })
+    );
+    return { applied: true, blockedByImmunity: false, partialDotSettlements, events };
+  }
+
+  // Shock +1 stack
+  const ownerBucket = params.targetState.shockStacksByOwner[params.applicator.ownerId] ?? [];
+  const active = ownerBucket.filter(s => params.frame < s.endFrame);
+  const appEv = createCombatEventV3(params.seqCounter, {
+    frame: params.frame,
+    root: params.parentEvent.root,
+    parent: params.parentEvent.seq,
+    depth: params.parentEvent.depth + 1,
+    actor: params.applicator.actorId,
+    owner: params.applicator.ownerId,
+    target: params.targetDef.targetId,
+    action: params.actionId,
+    kind: 'ailment_apply',
+    tags: ['shock', 'light', 'standalone_grant'],
+    sourceIds: [],
+    flags: ['shock_add:1'],
+  });
+  if (active.length >= SHOCK_MAX_STACKS_V3) {
+    active.sort((a, b) => a.appliedSeq - b.appliedSeq);
+    active.shift();
+  }
+  active.push({
+    appliedSeq: appEv.seq,
+    startFrame: params.frame,
+    endFrame: params.frame + SHOCK_BASE_DURATION_FRAMES_V3,
+    ownerId: params.applicator.ownerId,
+    actorId: params.applicator.actorId,
+  });
+  params.targetState.shockStacksByOwner[params.applicator.ownerId] = active;
+  events.push(appEv);
+  return { applied: true, blockedByImmunity: false, partialDotSettlements, events };
 }

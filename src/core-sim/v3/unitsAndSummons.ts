@@ -481,13 +481,14 @@ export function spawnSummonInstanceV3(params: {
   whitelist: CompiledSummonWhitelistProfileV3;
   difficultyBaseResAllowancePctPts?: number;
   baseDamageMultOverride?: number;
+  golemBaseDamageMult?: number;
   x?: number;
   y?: number;
 }): SummonUnitInstanceV3 {
   const spec = SUMMON_ARCHETYPES_V3[params.kind];
   const bareLife = calcHeroBareLifeV3(params.heroLevel);
   const bareS = calcHeroBareSpellScaleSV3(params.heroLevel);
-  const dmgMult = params.baseDamageMultOverride ?? 1.0;
+  const dmgMult = params.baseDamageMultOverride ?? params.golemBaseDamageMult ?? 1.0;
 
   const maxLife =
     bareLife * spec.bareLifeMultiplier * Math.max(0.05, 1 + params.whitelist.summonLifeIncRatio);

@@ -313,7 +313,30 @@ export class TriggerBudgetRuntimeV3 {
     return pruned.length;
   }
 
-  snapshotState(): {
+  canReserveOneOwnerBudget(ownerId: string, rootSeq: number, currentFrame: number): boolean {
+    if (this.getRootUsedCount(ownerId, rootSeq) >= MAX_TRIGGERS_PER_OWNER_PER_ROOT_V3) return false;
+    if (this.getRolling25FUsedCount(ownerId, currentFrame) >= MAX_TRIGGERS_PER_OWNER_ROLLING_25F_V3) {
+      return false;
+    }
+    return true;
+  }
+
+  consumeOneOwnerBudget(ownerId: string, rootSeq: number, currentFrame: number): boolean {
+    if (!this.canReserveOneOwnerBudget(ownerId, rootSeq, currentFrame)) return false;
+    const rKey = `${ownerId}::${rootSeq}`;
+    this._rootCount.set(rKey, (this._rootCount.get(rKey) ?? 0) + 1);
+    while (this._rootCount.size > TriggerBudgetRuntimeV3._MAX_TRACKED_ROOT_ENTRIES) {
+      const oldestKey = this._rootCount.keys().next().value;
+      if (oldestKey === undefined) break;
+      this._rootCount.delete(oldestKey);
+    }
+    const winArr = this._ownerWindowTimestamps.get(ownerId) ?? [];
+    winArr.push(currentFrame);
+    this._ownerWindowTimestamps.set(ownerId, winArr);
+    return true;
+  }
+
+    snapshotState(): {
     personalReady: Record<string, number>;
     groupReady: Record<string, number>;
     rollingTimestamps: Record<string, number[]>;
