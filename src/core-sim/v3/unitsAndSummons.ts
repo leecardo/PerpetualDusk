@@ -118,6 +118,7 @@ export function calcSummonCapacityV3(commandAttr: number, bonusCapCount = 0): nu
 
 export interface CompiledSummonWhitelistProfileV3 {
   summonIasRatio: number;
+  golemIasRatio: number;
   summonLifeIncRatio: number;
   summonResBonusPctPts: Vec6;
   summonCritChanceBonusRatio: number;
@@ -136,6 +137,7 @@ export function compileSummonWhitelistProfileV3(
   heroEffects: readonly NormalizedEffectV3[]
 ): CompiledSummonWhitelistProfileV3 {
   let summonIasRatio = 0;
+  let golemIasRatio = 0;
   let summonLifeIncRatio = 0;
   const summonResBonusPctPts = zeroVec6();
   let summonCritChanceBonusRatio = 0;
@@ -151,6 +153,7 @@ export function compileSummonWhitelistProfileV3(
       eff.key === 'dmg_summon' ||
       eff.key === 'dmg_construct' ||
       eff.key === 'summon_ias' ||
+      eff.key === 'golem_ias' ||
       eff.key === 'summon_life' ||
       eff.key === 'summon_res_all' ||
       eff.key === 'summon_crit_chance' ||
@@ -177,6 +180,8 @@ export function compileSummonWhitelistProfileV3(
 
     if (eff.key === 'summon_ias') {
       summonIasRatio += eff.normalizedValue;
+    } else if (eff.key === 'golem_ias') {
+      golemIasRatio += eff.normalizedValue;
     } else if (eff.key === 'summon_life') {
       summonLifeIncRatio += eff.normalizedValue;
     } else if (eff.key === 'summon_res_all') {
@@ -213,6 +218,7 @@ export function compileSummonWhitelistProfileV3(
 
   return {
     summonIasRatio,
+    golemIasRatio,
     summonLifeIncRatio,
     summonResBonusPctPts,
     summonCritChanceBonusRatio,
@@ -494,9 +500,10 @@ export function spawnSummonInstanceV3(params: {
 
   const maxLife =
     bareLife * spec.bareLifeMultiplier * Math.max(0.05, 1 + params.whitelist.summonLifeIncRatio);
+  const kindIasBonus = params.kind === 'golem' ? params.whitelist.golemIasRatio : 0;
   const attackPeriodFrames = calcPeriodicIntervalFramesV3(
     spec.baseAttackPeriodFrames,
-    params.whitelist.summonIasRatio
+    params.whitelist.summonIasRatio + kindIasBonus
   );
   const growthG = calcSkillGrowthFactorGV3(params.summonSlotEffectiveSlvl);
 
@@ -762,6 +769,9 @@ function materializeMercItemEffects(
   ledger: Readonly<Record<string, ItemInstanceV3>>,
   registry: DefinitionRegistryV3
 ): NormalizedEffectV3[] {
+  if (item.durability && item.durability.current <= 0) {
+    return [];
+  }
   const originHand: 'main' | 'off' | 'global' =
     equipSlot === 'merc_weapon' ? 'main' : equipSlot === 'merc_off_hand' ? 'off' : 'global';
   const out: NormalizedEffectV3[] = [];
@@ -788,20 +798,78 @@ function materializeMercItemEffects(
     }
   };
 
-  pushFromDef(item.baseId, `${item.uid}:base`);
+  const hasBaseInnateRoll = item.implicit.some(r => r.group === 'base_innate');
+  if (!hasBaseInnateRoll) {
+    pushFromDef(item.baseId, `${item.uid}:base`);
+  }
   if (item.defId !== item.baseId) pushFromDef(item.defId, `${item.uid}:def`);
   item.implicit.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:imp${idx}`, r.rawValue));
   item.fixed.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:fix${idx}`, r.rawValue));
   item.rolls.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:roll${idx}`, r.rawValue));
-  item.sockets.forEach((cUid, sIdx) => {
-    if (!cUid) return;
-    const child = ledger[cUid];
-    if (!child) return;
-    pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
-    child.rolls.forEach((r, rIdx) =>
-      pushFromDef(r.affixDefId, `${item.uid}:soc${sIdx}:${child.uid}:r${rIdx}`, r.rawValue)
-    );
-  });
+
+  const isSuperiorBase =
+    item.quality === 'superior' ||
+    (item.quality === 'runeword' && typeof item.origin === 'string' && item.origin.startsWith('runeword_superior:'));
+  if (isSuperiorBase) {
+    const bm = registry.byId.get(item.baseId)?.baseMeta;
+    const isWeapon = bm?.slotGroup === 'weapon_1h' || bm?.slotGroup === 'weapon_2h';
+    if (isWeapon) {
+      out.push({
+        id: `${item.uid}:superior::local_ed`,
+        key: 'local_ed',
+        scope: 'local_weapon',
+        op: 'inc',
+        rawValue: 15,
+        normalizedValue: 0.15,
+        unit: 'pct_point',
+        condition: { kind: 'always' },
+        group: 'default',
+        limit: null,
+        sourceId: item.uid,
+        refId: null,
+        fromElement: null,
+        toElement: null,
+        matchTags: [],
+        icdFrames: null,
+        cooldownFrames: null,
+        originHand,
+      });
+    } else if (bm?.baseArmor && bm.baseArmor > 0) {
+      out.push({
+        id: `${item.uid}:superior::armor_inc`,
+        key: 'armor',
+        scope: 'self',
+        op: 'inc',
+        rawValue: 15,
+        normalizedValue: 0.15,
+        unit: 'pct_point',
+        condition: { kind: 'always' },
+        group: 'default',
+        limit: null,
+        sourceId: item.uid,
+        refId: null,
+        fromElement: null,
+        toElement: null,
+        matchTags: [],
+        icdFrames: null,
+        cooldownFrames: null,
+        originHand,
+      });
+    }
+  }
+
+  // Active runeword replaces single-rune effects!
+  if (item.quality !== 'runeword') {
+    item.sockets.forEach((cUid, sIdx) => {
+      if (!cUid) return;
+      const child = ledger[cUid];
+      if (!child) return;
+      pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
+      child.rolls.forEach((r, rIdx) =>
+        pushFromDef(r.affixDefId, `${item.uid}:soc${sIdx}:${child.uid}:r${rIdx}`, r.rawValue)
+      );
+    });
+  }
 
   return out;
 }
@@ -846,10 +914,14 @@ export function compileMercenarySheetV3(params: {
   let weaponValidForAttack = false;
   let weaponRejectReason: string | null = null;
 
+  const weaponBroken = Boolean(weaponItem?.durability && weaponItem.durability.current <= 0);
   if (spec.mode === 'attack') {
     if (!weaponItem || !weaponBaseDef) {
       weaponValidForAttack = false;
       weaponRejectReason = 'MERC_WEAPON_UNEQUIPPED';
+    } else if (weaponBroken) {
+      weaponValidForAttack = false;
+      weaponRejectReason = 'MERC_WEAPON_BROKEN_DURABILITY';
     } else if (!weaponFamily || !spec.allowedWeaponFamilies.includes(weaponFamily)) {
       weaponValidForAttack = false;
       weaponRejectReason = `MERC_ILLEGAL_WEAPON_FAMILY:${String(weaponFamily)}`;
@@ -871,8 +943,9 @@ export function compileMercenarySheetV3(params: {
   const offUid = params.equippedUids.merc_off_hand;
   const offItem = offUid ? params.ledger[offUid] : undefined;
   const offBaseDef = offItem ? params.registry.byId.get(offItem.baseId) : undefined;
+  const offBroken = Boolean(offItem?.durability && offItem.durability.current <= 0);
   const hasShieldEquipped =
-    spec.canEquipShield && offBaseDef?.baseMeta?.slotGroup === 'shield';
+    spec.canEquipShield && !offBroken && offBaseDef?.baseMeta?.slotGroup === 'shield';
 
   for (const eqSlot of MERC_EQUIP_SLOTS) {
     if (eqSlot === 'merc_weapon' && weaponItem && !weaponValidForAttack) continue;
@@ -880,10 +953,10 @@ export function compileMercenarySheetV3(params: {
     const uid = params.equippedUids[eqSlot];
     if (!uid) continue;
     const it = params.ledger[uid];
-    if (!it) continue;
+    if (!it || (it.durability && it.durability.current <= 0)) continue;
     const bDef = params.registry.byId.get(it.baseId);
     if (bDef?.baseMeta?.baseArmor) {
-      flatArmor += bDef.baseMeta.baseArmor;
+      flatArmor += bDef.baseMeta.baseArmor * (it.flags.ethereal ? 1.5 : 1.0);
     }
     const effs = materializeMercItemEffects(it, eqSlot, params.ledger, params.registry);
     ownEffectsBySlot[eqSlot] = effs;
@@ -901,9 +974,9 @@ export function compileMercenarySheetV3(params: {
     baseFrames: UNARMED_BASE_FRAMES_V3,
   };
 
-  if (weaponItem && weaponBaseDef && weaponValidForAttack) {
+  if (weaponItem && weaponBaseDef && weaponValidForAttack && !weaponBroken) {
     const bm = weaponBaseDef.baseMeta;
-    let physBase = bm?.basePhysDamage ?? 0;
+    let physBase = (bm?.basePhysDamage ?? 0) * (weaponItem.flags.ethereal ? 1.5 : 1.0);
     let localEdRatio = 0;
     const innateNonPhys = zeroVec6();
     for (const eff of ownEffectsBySlot.merc_weapon ?? []) {

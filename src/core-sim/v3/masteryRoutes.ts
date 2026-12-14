@@ -2221,7 +2221,8 @@ export interface RouteEquipmentValidationResultV3 {
       | 'MAINHAND_FAMILY_FORBIDDEN'
       | 'SHIELD_REQUIRED'
       | 'MULTIPLE_FULL_REPLACEMENTS'
-      | 'REPLACE_CONFLICTS_WITH_HARD_ACTION_CONDITION';
+      | 'REPLACE_CONFLICTS_WITH_HARD_ACTION_CONDITION'
+      | 'SCATTER_FORBIDDEN_CONFLICT';
     equipSlot: EquipSlotV3 | 'global';
     detail: string;
   }>;
@@ -2354,9 +2355,19 @@ export function validateRouteEquipmentLegalityV3(params: {
     });
   }
 
-  // 5. Q32 & ROUTES.md line 54: `replace_action_form` max 1 equipped; resolve mutex node first, reject if erasing mandatory hard condition!
+  // 5. Q32 & ROUTES.md line 54 & CATALOG.md line 30/71:
+  //    - Route-specific K1/K2/D replacements on non-matching routes remain inactive/grayed rather than blocking wear
+  //    - Active `replace_action_form` max 1 equipped; resolve mutex node first, reject if erasing mandatory hard condition
+  //    - J40 `disable_special_scatter` conflicts with scatter concentration (`J36`, `7A-K2` on 7A, `7BR`)
+  const HERO_SLOTS_FOR_REPLACE: readonly EquipSlotV3[] = [
+    'main_hand', 'off_hand', 'helm', 'armor', 'gloves', 'boots', 'belt', 'amulet', 'ring_1', 'ring_2',
+  ];
   const replaceEntries: Array<{ uid: string; refId: string; tags: readonly string[] }> = [];
-  for (const uid of Object.values(params.equippedUids)) {
+  let hasDisableScatter = false;
+  let hasEnableScatter = routeKey === 'valkyrie_ranger.B' && params.mutexNode === 'R';
+
+  for (const eqSlot of HERO_SLOTS_FOR_REPLACE) {
+    const uid = params.equippedUids[eqSlot];
     if (!uid) continue;
     const it = params.ledger[uid];
     if (!it) continue;
@@ -2364,16 +2375,36 @@ export function validateRouteEquipmentLegalityV3(params: {
       const d = params.registry.byId.get(defId);
       if (!d) return;
       for (const eff of d.effects) {
+        if (eff.condition.kind === 'route_is' && eff.condition.routeKey !== routeKey) {
+          continue;
+        }
         if (eff.key === 'replace_action_form' && eff.op === 'replace' && eff.refId) {
           replaceEntries.push({ uid, refId: eff.refId, tags: d.tags });
+        } else if (eff.key === 'disable_special_scatter' && eff.normalizedValue > 0) {
+          hasDisableScatter = true;
+        } else if (
+          (eff.key === 'authorize_special_scatter' && eff.normalizedValue > 0) ||
+          (eff.key === 'route_mechanic_mod' && eff.refId === 'mech.7A_K2_scatter_and_fire_burst')
+        ) {
+          hasEnableScatter = true;
         }
       }
     };
-    checkDef(it.defId);
+    if (it.defId !== it.baseId) checkDef(it.defId);
     for (const r of [...it.implicit, ...it.fixed, ...it.rolls]) checkDef(r.affixDefId);
-    for (const cUid of it.sockets) {
-      if (cUid && params.ledger[cUid]) checkDef(params.ledger[cUid].defId);
+    if (it.quality !== 'runeword') {
+      for (const cUid of it.sockets) {
+        if (cUid && params.ledger[cUid]) checkDef(params.ledger[cUid].defId);
+      }
     }
+  }
+
+  if (hasDisableScatter && hasEnableScatter) {
+    violations.push({
+      code: 'SCATTER_FORBIDDEN_CONFLICT',
+      equipSlot: 'global',
+      detail: 'Scatter-forbidding keystone (J40) conflicts with active scatter concentration effect (CATALOG.md J40)',
+    });
   }
 
   if (replaceEntries.length > 1) {
@@ -2398,6 +2429,9 @@ export function validateRouteEquipmentLegalityV3(params: {
         repTags.has('bypass_full_heat_requirement')) ||
       (routeKey === 'holy_crusader.B' && repTags.has('bypass_shield_requirement')) ||
       (routeKey === 'zealot_penitent.B' && repTags.has('bypass_life_payment_floor')) ||
+      (routeKey === 'zealot_penitent.B' &&
+        params.mutexNode === 'R' &&
+        repTags.has('conflicts_4BR_node')) ||
       (routeKey === 'shadow_assassin.B' &&
         params.mutexNode === 'R' &&
         repTags.has('bypass_6_charge_requirement'));
@@ -2430,6 +2464,7 @@ export function buildAll144BaseDefinitionsV3(): DefinitionV3[] {
     2: '铭刻',
     3: '遗世',
   };
+  const tierMinIlvls: Readonly<Record<1 | 2 | 3, number>> = { 1: 1, 2: 32, 3: 64 };
   const tierReqLevels: Readonly<Record<1 | 2 | 3, number>> = { 1: 1, 2: 26, 3: 55 };
   const tierReqAttrs: Readonly<Record<1 | 2 | 3, number>> = { 1: 10, 2: 55, 3: 105 };
   const tierBaseMult: Readonly<Record<1 | 2 | 3, number>> = { 1: 1, 2: 3, 3: 6 };
@@ -2476,6 +2511,7 @@ export function buildAll144BaseDefinitionsV3(): DefinitionV3[] {
           baseArmor: !isWeapon && scaledBase > 0 ? scaledBase : undefined,
           baseFrames: isWeapon ? fam.baseFrames : undefined,
           maxSockets,
+          minIlvl: tierMinIlvls[tier],
           reqLevel: tierReqLevels[tier],
           reqAttr: hasReqAttr ? { stat: fam.reqStat, value: tierReqAttrs[tier] } : undefined,
         },

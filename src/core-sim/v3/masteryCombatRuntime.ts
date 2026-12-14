@@ -17,6 +17,7 @@
  */
 
 import { CompiledCharacterSheetV3 } from './compiler';
+import { ConditionEvalContextV3, evaluateConditionTreeV3 } from './definitions';
 import {
   getRouteKitV3,
   RouteKeyV3,
@@ -64,8 +65,167 @@ export interface ScheduledKeystonePulseV3 {
 export interface EnemyTemporaryRouteDebuffV3 {
   lowerLightRes12UntilFrame: number;
   lowerPoisonRes6UntilFrame: number;
+  lowerPhysRes15UntilFrame: number;
+  lowerPhysRes10UntilFrame: number;
   slow10UntilFrame: number;
   extraCorpseOnDeathUntilFrame: number;
+}
+
+export interface ActiveS4EquipmentMechanicsV3 {
+  mechs: ReadonlySet<string>;
+  replaces: ReadonlySet<string>;
+  boneCapBonus: number;
+  wolfCapBonus: number;
+  steadyHeatBandWiden: number;
+  steadyHeatExtraFrameDelta: number;
+  hammerPeriodDeltaFrames: number;
+  hammerDurationDeltaFrames: number;
+  zeroChargeBonusCharge: number;
+  lifePaidToWardRatio: number;
+  manaPaid30ToWardFlat: number;
+  wardOnHitTakenFlat: number;
+  wardOnHitTakenIcdFrames: number;
+  dualElemHitManaOnRoot: number;
+  outOfCombatManaRegenMult: number;
+  blinkAwayAfterTGrids: number;
+  blinkAwayAfterTIcdFrames: number;
+  lifeOnKillRatio: number;
+  mercenaryDamageSharingRatio: number;
+  cannotBeFrozen: boolean;
+  disableLeech: boolean;
+  disableReturn: boolean;
+  disableSpecialScatter: boolean;
+}
+
+export function collectActiveS4EquipmentMechanicsV3(
+  compiled: CompiledCharacterSheetV3
+): ActiveS4EquipmentMechanicsV3 {
+  const routeKey = `${compiled.primaryMastery}.${compiled.routeBranch}`;
+  const mechs = new Set<string>();
+  const replaces = new Set<string>();
+  let boneCapBonus = 0;
+  let wolfCapBonus = 0;
+  let steadyHeatBandWiden = 0;
+  let steadyHeatExtraFrameDelta = 0;
+  let hammerPeriodDeltaFrames = 0;
+  let hammerDurationDeltaFrames = 0;
+  let zeroChargeBonusCharge = 0;
+  let lifePaidToWardRatio = 0;
+  let manaPaid30ToWardFlat = 0;
+  let wardOnHitTakenFlat = 0;
+  let wardOnHitTakenIcdFrames = 25;
+  let dualElemHitManaOnRoot = 0;
+  let outOfCombatManaRegenMult = 0;
+  let blinkAwayAfterTGrids = 0;
+  let blinkAwayAfterTIcdFrames = 75;
+  let lifeOnKillRatio = 0;
+  let mercenaryDamageSharingRatio = 0;
+  let cannotBeFrozen = false;
+  let disableLeech = false;
+  let disableReturn = false;
+  let disableSpecialScatter = false;
+
+  const seen = new Set<string>();
+  for (const eff of compiled.effects) {
+    if (seen.has(eff.id)) continue;
+    if (eff.condition.kind === 'route_is' && eff.condition.routeKey !== routeKey) continue;
+    if (eff.condition.kind !== 'always' && eff.condition.kind !== 'route_is') continue;
+    seen.add(eff.id);
+
+    switch (eff.key) {
+      case 'route_mechanic_mod':
+        if (eff.refId && eff.normalizedValue > 0) mechs.add(eff.refId);
+        break;
+      case 'replace_action_form':
+        if (eff.refId && eff.normalizedValue > 0) replaces.add(eff.refId);
+        break;
+      case 'bone_cap':
+        boneCapBonus += Math.floor(eff.rawValue);
+        break;
+      case 'wolf_cap':
+        wolfCapBonus += Math.floor(eff.rawValue);
+        break;
+      case 'steady_heat_band_widen':
+        steadyHeatBandWiden += eff.rawValue;
+        break;
+      case 'steady_heat_extra_frame_delta':
+        steadyHeatExtraFrameDelta += eff.rawValue;
+        break;
+      case 'hammer_period_delta_frames':
+        hammerPeriodDeltaFrames += eff.rawValue;
+        break;
+      case 'hammer_duration_delta_frames':
+        hammerDurationDeltaFrames += eff.rawValue;
+        break;
+      case 'zero_charge_bonus_charge':
+        zeroChargeBonusCharge += Math.floor(eff.rawValue);
+        break;
+      case 'life_paid_to_ward_ratio':
+        lifePaidToWardRatio += eff.unit === 'pct_point' ? eff.rawValue / 100 : eff.normalizedValue;
+        break;
+      case 'mana_paid_30_to_ward':
+        manaPaid30ToWardFlat += eff.rawValue;
+        break;
+      case 'ward_on_hit_taken':
+        wardOnHitTakenFlat += eff.rawValue;
+        if (eff.icdFrames !== null && eff.icdFrames > 0) wardOnHitTakenIcdFrames = eff.icdFrames;
+        break;
+      case 'dual_element_hit_mana_on_root':
+        dualElemHitManaOnRoot += eff.rawValue;
+        break;
+      case 'out_of_combat_mana_regen_mult':
+        outOfCombatManaRegenMult += eff.unit === 'pct_point' ? eff.rawValue / 100 : eff.normalizedValue;
+        break;
+      case 'blink_away_after_T':
+        blinkAwayAfterTGrids = Math.max(blinkAwayAfterTGrids, eff.rawValue);
+        if (eff.icdFrames !== null && eff.icdFrames > 0) blinkAwayAfterTIcdFrames = eff.icdFrames;
+        break;
+      case 'life_on_kill_pct':
+        lifeOnKillRatio += eff.unit === 'pct_point' ? eff.rawValue / 100 : eff.normalizedValue;
+        break;
+      case 'mercenary_damage_sharing':
+        mercenaryDamageSharingRatio += eff.unit === 'pct_point' ? eff.rawValue / 100 : eff.normalizedValue;
+        break;
+      case 'cannot_be_frozen':
+        if (eff.normalizedValue > 0) cannotBeFrozen = true;
+        break;
+      case 'disable_leech':
+        if (eff.normalizedValue > 0) disableLeech = true;
+        break;
+      case 'disable_return':
+        if (eff.normalizedValue > 0) disableReturn = true;
+        break;
+      case 'disable_special_scatter':
+        if (eff.normalizedValue > 0) disableSpecialScatter = true;
+        break;
+    }
+  }
+
+  return {
+    mechs,
+    replaces,
+    boneCapBonus,
+    wolfCapBonus,
+    steadyHeatBandWiden,
+    steadyHeatExtraFrameDelta,
+    hammerPeriodDeltaFrames,
+    hammerDurationDeltaFrames,
+    zeroChargeBonusCharge,
+    lifePaidToWardRatio,
+    manaPaid30ToWardFlat,
+    wardOnHitTakenFlat,
+    wardOnHitTakenIcdFrames,
+    dualElemHitManaOnRoot,
+    outOfCombatManaRegenMult,
+    blinkAwayAfterTGrids,
+    blinkAwayAfterTIcdFrames,
+    lifeOnKillRatio,
+    mercenaryDamageSharingRatio,
+    cannotBeFrozen,
+    disableLeech,
+    disableReturn,
+    disableSpecialScatter,
+  };
 }
 
 export interface KeystoneTrackerEntryV3 {
@@ -132,6 +292,19 @@ export interface RouteCombatRuntimeV3 {
   /** Scheduled delayed keystone traps/marks/pulses */
   nextPulseSeq: number;
   scheduledPulses: ScheduledKeystonePulseV3[];
+  /** S4 Route Pack, Set 4pc & MI runtime state */
+  s1aPCastCounter: number;
+  s1aNextQFreeMana: boolean;
+  s1bAlternationCounter: number;
+  next1BK2FreezeReadyFrame: number;
+  nextS3ASteadyWardReadyFrame: number;
+  s4bLifePaidCounter: number;
+  s4bNextPDoubleHeal: boolean;
+  s5bNextPFreeAndFastUntilFrame: number;
+  s6aNextDeployFreeUntilFrame: number;
+  last7APHitTargetId: string | null;
+  last8BPTargetId: string | null;
+  nextS8AOverlapPullReadyFrame: number;
 }
 
 export function createRouteCombatRuntimeV3(params: {
@@ -200,6 +373,18 @@ export function createRouteCombatRuntimeV3(params: {
     overCapRejectedExtraKeystones: ksResolved.overCapRejectedExtraIds,
     nextPulseSeq: 1,
     scheduledPulses: [],
+    s1aPCastCounter: 0,
+    s1aNextQFreeMana: false,
+    s1bAlternationCounter: 0,
+    next1BK2FreezeReadyFrame: 0,
+    nextS3ASteadyWardReadyFrame: 0,
+    s4bLifePaidCounter: 0,
+    s4bNextPDoubleHeal: false,
+    s5bNextPFreeAndFastUntilFrame: 0,
+    s6aNextDeployFreeUntilFrame: 0,
+    last7APHitTargetId: null,
+    last8BPTargetId: null,
+    nextS8AOverlapPullReadyFrame: 0,
   };
 }
 
@@ -212,6 +397,8 @@ export function ensureEnemyRouteDebuffV3(
     d = {
       lowerLightRes12UntilFrame: 0,
       lowerPoisonRes6UntilFrame: 0,
+      lowerPhysRes15UntilFrame: 0,
+      lowerPhysRes10UntilFrame: 0,
       slow10UntilFrame: 0,
       extraCorpseOnDeathUntilFrame: 0,
     };
@@ -266,6 +453,8 @@ export function expireRouteRuntimePhase1BuffsV3(rt: RouteCombatRuntimeV3, frame:
   if (rt.ksWardBreakBurst && frame >= rt.ksWardBreakBurst.untilFrame) rt.ksWardBreakBurst = null;
   if (frame >= rt.ks45ArmorBonus20UntilFrame) rt.ks45ArmorBonus20UntilFrame = 0;
   if (frame >= rt.ks65ArmorBonus10UntilFrame) rt.ks65ArmorBonus10UntilFrame = 0;
+  if (frame >= rt.s5bNextPFreeAndFastUntilFrame) rt.s5bNextPFreeAndFastUntilFrame = 0;
+  if (frame >= rt.s6aNextDeployFreeUntilFrame) rt.s6aNextDeployFreeUntilFrame = 0;
 }
 
 /**
@@ -279,11 +468,14 @@ export function computeDynamicRouteHeroModifiersV3(params: {
   activeBuffUntilByKey: Readonly<Record<string, number>>;
   frame: number;
   currentLife: number;
+  currentFury?: number;
+  currentHeat?: number;
   targetIsMarked: boolean;
 }): {
   extraEffects: NormalizedEffectV3[];
   effectiveArmor: number;
   extraIasPctPts: number;
+  extraFcrPctPts: number;
   extraDeployPctPts: number;
   extraBlockRatio: number;
   extraPhysDrRatio: number;
@@ -304,6 +496,7 @@ export function computeDynamicRouteHeroModifiersV3(params: {
     (frame < rt.ks45ArmorBonus20UntilFrame ? 0.20 : 0) +
     (frame < rt.ks65ArmorBonus10UntilFrame ? 0.10 : 0);
   let extraIasPctPts = 0;
+  let extraFcrPctPts = 0;
   let extraDeployPctPts = 0;
   let extraBlockRatio = frame < rt.buff5BShieldBlock20UntilFrame ? 0.20 : 0;
   let extraPhysDrRatio = 0;
@@ -474,6 +667,41 @@ export function computeDynamicRouteHeroModifiersV3(params: {
     });
   }
 
+  // Evaluate conditional S4 item stats (`MF3A` heat>=80 FCR, `MF4A` fury>=100 IAS, `MF4B` low-life block, `C14.3pc` low-life mana shield, `MF8B` full ferocity physDr)
+  const hpRatio = params.currentLife / Math.max(1, c.maxLife);
+  const s4Flags = collectActiveS4EquipmentMechanicsV3(c);
+  if (s4Flags.mechs.has('mech.MF8B_full_feral_pdr_8') && rt.ferocityStacks >= 4) {
+    extraPhysDrRatio += 0.08;
+  }
+  const condCtx: ConditionEvalContextV3 = {
+    tags: new Set(),
+    hpRatio,
+    resources: {
+      life: params.currentLife,
+      fury: params.currentFury ?? 0,
+      heat: params.currentHeat ?? 0,
+    },
+    enemyCount: 1,
+    targetStates: {},
+    isBoss: false,
+    isElite: false,
+    activeHand: 'main',
+    activeWeaponFamily: c.mainHandWeapon.familyCode,
+    routeKey: rt.routeKey,
+    mutexNode: rt.mutexNode,
+  };
+  const seenCond = new Set<string>();
+  for (const eff of c.effects) {
+    if (seenCond.has(eff.id)) continue;
+    if (eff.condition.kind === 'always' || eff.condition.kind === 'route_is') continue;
+    if (!evaluateConditionTreeV3(eff.condition, condCtx)) continue;
+    seenCond.add(eff.id);
+    if (eff.key === 'ias') extraIasPctPts += eff.rawValue;
+    else if (eff.key === 'fcr') extraFcrPctPts += eff.rawValue;
+    else if (eff.key === 'block') extraBlockRatio += eff.unit === 'pct_point' ? eff.rawValue / 100 : eff.normalizedValue;
+    else if (eff.key === 'mana_shield_enable' && eff.normalizedValue > 0) uManaShieldActive = true;
+  }
+
   // Compute effective armor additively: flatArmor * (1 + incArmorRatio + dynamicIncArmorBonus) (ITEMS.md §作用域裁决)
   const effectiveArmor = Math.max(0, c.flatArmor * Math.max(0, 1 + c.incArmorRatio + incArmorBonus));
 
@@ -481,6 +709,7 @@ export function computeDynamicRouteHeroModifiersV3(params: {
     extraEffects,
     effectiveArmor,
     extraIasPctPts,
+    extraFcrPctPts,
     extraDeployPctPts,
     extraBlockRatio,
     extraPhysDrRatio,

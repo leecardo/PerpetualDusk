@@ -82,6 +82,7 @@ const VALID_CATEGORIES = new Set<DefinitionCategoryV3>([
   'rune',
   'runeword',
   'jewel',
+  'charm',
   'skill',
   'keystone',
   'monster',
@@ -115,9 +116,9 @@ function makeSpec(
 export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandlerSpecV3>> = (() => {
   const map: Record<string, EffectKeyHandlerSpecV3> = {
     // Base vitals & attributes
-    life: makeSpec(['flat', 'inc'], ['point', 'pct_point', 'ratio']),
-    mana: makeSpec(['flat', 'inc'], ['point', 'pct_point', 'ratio']),
-    armor: makeSpec(['flat', 'inc'], ['point', 'pct_point', 'ratio']),
+    life: makeSpec(['flat', 'inc'], ['point', 'pct_point', 'ratio'], { allowNegative: true }),
+    mana: makeSpec(['flat', 'inc'], ['point', 'pct_point', 'ratio'], { allowNegative: true }),
+    armor: makeSpec(['flat', 'inc'], ['point', 'pct_point', 'ratio'], { allowNegative: true }),
     ward_cap: makeSpec(['flat', 'inc', 'cap'], ['point', 'pct_point', 'ratio'], { allowNegative: true }),
     ward_regen: makeSpec(['inc'], ['pct_point', 'ratio'], { allowNegative: true }),
     life_regen_per_sec: makeSpec(['flat'], ['point']),
@@ -160,6 +161,7 @@ export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandler
     dmg_triggered_spell: makeSpec(['inc', 'more'], ['pct_point', 'ratio'], { allowNegative: true }),
     dmg_low_life: makeSpec(['inc', 'more'], ['pct_point', 'ratio'], { allowNegative: true }),
     dmg_conditional: makeSpec(['inc', 'more'], ['pct_point', 'ratio'], { allowNegative: true }),
+    added_dmg_eff_mult: makeSpec(['inc'], ['pct_point', 'ratio']),
 
     // Conversion (Q3, Q41) — negative conversion strictly forbidden (`allowNegative: false`)
     convert_element: makeSpec(['convert'], ['pct_point', 'ratio'], {
@@ -183,6 +185,7 @@ export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandler
     cd_recovery: makeSpec(['flat', 'inc'], ['pct_point', 'ratio'], { allowNegative: true }),
     action_frame_delta: makeSpec(['flat'], ['frame'], { allowNegative: true }),
     summon_ias: makeSpec(['flat', 'inc'], ['pct_point', 'ratio'], { allowNegative: true }),
+    golem_ias: makeSpec(['flat', 'inc'], ['pct_point', 'ratio'], { allowNegative: true }),
     trap_ias: makeSpec(['flat', 'inc'], ['pct_point', 'ratio'], { allowNegative: true }),
     mercenary_ias: makeSpec(['flat', 'inc'], ['pct_point', 'ratio'], { allowNegative: true }),
 
@@ -199,6 +202,7 @@ export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandler
     block: makeSpec(['flat', 'cap'], ['pct_point', 'ratio'], { allowNegative: true }),
     reflect_phys: makeSpec(['flat'], ['point']),
     life_on_hit: makeSpec(['flat'], ['point']),
+    life_on_kill_pct: makeSpec(['flat'], ['pct_point', 'ratio']),
     attack_leech: makeSpec(['flat'], ['pct_point', 'ratio']),
     spell_leech: makeSpec(['flat'], ['pct_point', 'ratio']),
     cost_reduction: makeSpec(['flat', 'inc', 'cap'], ['pct_point', 'ratio'], { allowNegative: true }),
@@ -218,7 +222,37 @@ export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandler
     shock_duration: makeSpec(['inc'], ['pct_point', 'ratio']),
     arcane_mark_duration: makeSpec(['inc'], ['pct_point', 'ratio']),
     damage_sharing: makeSpec(['flat', 'cap'], ['pct_point', 'ratio']),
+    mercenary_damage_sharing: makeSpec(['flat'], ['pct_point', 'ratio']),
     mana_shield_enable: makeSpec(['grant'], ['count']),
+
+    // S4 Itemization specialized mechanics (CATALOG.md)
+    ignore_equip_attr_req: makeSpec(['grant'], ['count']),
+    cannot_be_frozen: makeSpec(['grant'], ['count']),
+    indestructible: makeSpec(['grant'], ['count']),
+    set_piece_req_minus_one: makeSpec(['grant'], ['count']),
+    secondary_color_pierce: makeSpec(['flat'], ['pct_point', 'ratio']),
+    highest_converted_elem_pierce: makeSpec(['flat'], ['pct_point', 'ratio']),
+    wolf_cap: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
+    bone_cap: makeSpec(['grant', 'flat'], ['count']),
+    steady_heat_band_widen: makeSpec(['flat'], ['point'], { allowNegative: true }),
+    steady_heat_extra_frame_delta: makeSpec(['flat'], ['frame'], { allowNegative: true }),
+    life_paid_to_ward_ratio: makeSpec(['flat'], ['pct_point', 'ratio']),
+    mana_paid_30_to_ward: makeSpec(['flat'], ['point']),
+    ward_on_hit_taken: makeSpec(['flat'], ['point']),
+    dual_element_hit_mana_on_root: makeSpec(['flat'], ['point']),
+    out_of_combat_mana_regen_mult: makeSpec(['inc'], ['pct_point', 'ratio']),
+    blink_away_after_T: makeSpec(['flat'], ['point']),
+    hammer_period_delta_frames: makeSpec(['flat'], ['frame'], { allowNegative: true }),
+    hammer_duration_delta_frames: makeSpec(['flat'], ['frame'], { allowNegative: true }),
+    zero_charge_bonus_charge: makeSpec(['grant', 'flat'], ['count']),
+    disable_leech: makeSpec(['grant'], ['count']),
+    disable_return: makeSpec(['grant'], ['count']),
+    disable_special_scatter: makeSpec(['grant'], ['count']),
+    route_mechanic_mod: makeSpec(
+      ['grant', 'flat', 'inc'],
+      ['count', 'point', 'pct_point', 'ratio', 'frame'],
+      { allowNegative: true, requiresRef: true }
+    ),
 
     // Discrete counts, soft skill ranks & authorizations (Q8, Q40, Q45, Q47, Q54, Q57)
     pierce_count: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
@@ -318,6 +352,7 @@ const ALLOWED_BASE_META_KEYS = new Set([
   'baseArmor',
   'baseFrames',
   'maxSockets',
+  'minIlvl',
   'reqLevel',
   'reqAttr',
 ]);
@@ -749,6 +784,9 @@ export function validateAndCompileDefinitionsV3(
         }
         if (typeof bm.maxSockets !== 'number' || !Number.isInteger(bm.maxSockets) || bm.maxSockets < 0 || bm.maxSockets > 6) {
           errors.push({ path: `${dPath}.baseMeta.maxSockets`, code: 'NEGATIVE_FORBIDDEN', message: 'maxSockets must be integer in 0..6' });
+        }
+        if (bm.minIlvl !== undefined && (typeof bm.minIlvl !== 'number' || !Number.isInteger(bm.minIlvl) || bm.minIlvl < 1 || bm.minIlvl > 99)) {
+          errors.push({ path: `${dPath}.baseMeta.minIlvl`, code: 'ILLEGAL_COMBINATION', message: 'minIlvl must be integer in 1..99' });
         }
         if (typeof bm.reqLevel !== 'number' || !Number.isInteger(bm.reqLevel) || bm.reqLevel < 1 || bm.reqLevel > 99) {
           errors.push({ path: `${dPath}.baseMeta.reqLevel`, code: 'ILLEGAL_COMBINATION', message: 'reqLevel must be integer in 1..99' });

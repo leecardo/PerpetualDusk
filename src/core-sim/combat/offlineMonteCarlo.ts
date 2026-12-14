@@ -697,10 +697,9 @@ export const Stage8Runtime: any = {
       for (let ui = 0; ui < uniqTriggers; ui++) {
         const uDef = rollWeightedUniqueFromPool(uniqPool);
         if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
-          const lp = effZoneMlvl >= 48 && Math.random() < (0.22 + ev.route.lpBonus) ? randInt(1, effZoneMlvl >= 75 ? 3 : 2) : 0;
           if (!isDryRun && targetRealm) {
             if (curSharedStashCnt < 160) {
-              const item = createItemFromUnique(uDef.id, false, lp);
+              const item = createItemFromUnique(uDef.id, false, 0);
               ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
               curSharedStashCnt += 1;
             } else {
@@ -710,7 +709,6 @@ export const Stage8Runtime: any = {
             if (!targetRealm.grailUniques.includes(uDef.id)) targetRealm.grailUniques.push(uDef.id);
           }
           sUniq++; rg.uniques++;
-          if (lp > 0) { sLp++; rg.lpUniques++; }
         }
       }
 

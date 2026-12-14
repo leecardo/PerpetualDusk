@@ -126,6 +126,8 @@ export interface ActiveTimedCounterStackV3 {
 export interface TargetAilmentStateV3 {
   targetId: string;
   isBoss: boolean;
+  /** True when target has `cannot_be_frozen` (`U20` 乌鸦之霜: 免冻结) */
+  cannotBeFrozen?: boolean;
   /** Keyed by `${ownerId}::${kind}` so each source tracks its own stack cap */
   dotStacksBySource: Record<string, ActiveDotStackV3[]>;
   /** Chill pool on target (`0..100`) */
@@ -149,10 +151,15 @@ export interface TargetAilmentStateV3 {
   nextAdvancedReactionReadyByOwner: Record<string, number>;
 }
 
-export function createTargetAilmentStateV3(targetId: string, isBoss = false): TargetAilmentStateV3 {
+export function createTargetAilmentStateV3(
+  targetId: string,
+  isBoss = false,
+  cannotBeFrozen = false
+): TargetAilmentStateV3 {
   return {
     targetId,
     isBoss,
+    cannotBeFrozen,
     dotStacksBySource: {},
     chillAmount: 0,
     lastChillAddedFrame: null,
@@ -598,6 +605,7 @@ export interface ApplyHitAilmentsAndReactionsInputV3 {
   /** Optional deterministic roll overrides `[0, 1)` per element for unit vectors */
   fixedRollsByElem?: Partial<Record<ElementV3, number>>;
   extraAilmentChancePctPts?: Partial<Record<'bleed' | 'ignite' | 'poison', number>>;
+  extraIgniteBaseDurationFrames?: number;
   extraChillFlat?: number;
   applyKnockback?: boolean;
 }
@@ -1032,9 +1040,11 @@ export function applyHitAilmentsAndReactionsV3(
     const chance = Math.min(1, Math.max(0, 0.20 + igniteChanceBonus + nonNativeBonus)) * proc;
     if (chance > 0 && drawRoll('fire') < chance) {
       const dotMod = collectMatchingDotIncV3('ignite', 'fire', input.applicator);
+      const baseIgniteDur =
+        IGNITE_BASE_DURATION_FRAMES_V3 + Math.max(0, input.extraIgniteBaseDurationFrames ?? 0);
       const dur = Math.max(
         1,
-        Math.ceil(IGNITE_BASE_DURATION_FRAMES_V3 * Math.max(0, 1 + dotMod.durationIncRatio) - 1e-12)
+        Math.ceil(baseIgniteDur * Math.max(0, 1 + dotMod.durationIncRatio) - 1e-12)
       );
       const dps = IGNITE_BASE_COEFF_PER_SEC_V3 * bFire * Math.max(0, 1 + dotMod.incSum);
       const bKey = `${ownerId}::ignite`;
@@ -1102,9 +1112,9 @@ export function applyHitAilmentsAndReactionsV3(
     }
   }
 
-  // 3. Cold -> Chill / Freeze / Boss Stagger
+  // 3. Cold -> Chill / Freeze / Boss Stagger (skipped when target has `cannotBeFrozen`, e.g. U20 乌鸦之霜)
   const bCold = input.ailmentBase[ELEMENT_INDEX_V3.cold];
-  if (bCold > 0) {
+  if (bCold > 0 && !targetState.cannotBeFrozen) {
     const chance = 1.0 * proc;
     if (chance > 0 && drawRoll('cold') < chance) {
       appliedAilments.push('cold');
@@ -1786,6 +1796,7 @@ export function spreadStrongestPoisonStackV3(params: {
   }>;
   maxRadiusGrids?: number;
   maxTargets?: number;
+  minRequiredStacks?: number;
 }): {
   copiedToTargetIds: string[];
   partialDotSettlements: DotTickSettlementSummaryV3[];
@@ -1799,7 +1810,7 @@ export function spreadStrongestPoisonStackV3(params: {
     params.sourceState,
     params.frame
   ).poisonStacksTotal;
-  if (totalPoisonOnSource < 3) {
+  if (totalPoisonOnSource < (params.minRequiredStacks ?? 3)) {
     return { copiedToTargetIds, partialDotSettlements, events };
   }
 
@@ -2054,6 +2065,9 @@ export function applyStandaloneAilmentGrantV3(params: {
   }
 
   if (params.grantKind === 'chill') {
+    if (params.targetState.cannotBeFrozen) {
+      return { applied: false, blockedByImmunity: true, partialDotSettlements, events };
+    }
     let chillGainInc = 0;
     const seenChillEff = new Set<string>();
     for (const eff of params.applicator.effects) {

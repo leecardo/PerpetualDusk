@@ -9,6 +9,12 @@
 
 import { verifyAcyclicEquipmentRequirementsV3 } from './compiler';
 import { DefinitionRegistryV3 } from './definitions';
+import {
+  evaluateRunewordMatchOnItemV3,
+  getCharmHeightFromItemV3,
+  previewCharmRemovalRiskV3,
+  validateComprehensiveSlotLoadoutV3,
+} from './itemFactoryV3';
 import { validateRouteEquipmentLegalityV3 } from './masteryRoutes';
 import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
 import {
@@ -76,6 +82,7 @@ const HARD_EQUIP_REJECT_CODES = new Set([
   'DUAL_WIELD_UNAUTHORIZED',
   'MULTIPLE_FULL_REPLACEMENTS',
   'REPLACE_CONFLICTS_WITH_HARD_ACTION_CONDITION',
+  'SCATTER_FORBIDDEN_CONFLICT',
 ]);
 
 function isSlotGroupCompatibleWithEquipSlot(slotGroup: string, eqSlot: EquipSlotV3): boolean {
@@ -112,7 +119,9 @@ function isSlotGroupCompatibleWithEquipSlot(slotGroup: string, eqSlot: EquipSlot
 function validateEquippedHoldingAndReplacementV3(
   sl: CharacterSlotV3,
   ledger: DomainSnapshotV3['ledger'],
-  registry: DefinitionRegistryV3
+  registry: DefinitionRegistryV3,
+  risksOut?: string[],
+  reasonsOut?: string[]
 ): IntentFailureV3 | null {
   for (const [eqSlot, uid] of Object.entries(sl.equippedUids)) {
     if (!uid) continue;
@@ -146,6 +155,25 @@ function validateEquippedHoldingAndReplacementV3(
       blocking.code,
       blocking.detail
     );
+  }
+  const comp = validateComprehensiveSlotLoadoutV3({
+    slot: sl,
+    ledger,
+    registry,
+  });
+  if (!comp.valid && comp.blockingErrors.length > 0) {
+    const err = comp.blockingErrors[0];
+    return makeFailure('ILLEGAL', err.field, 'valid_s4_loadout_rules', err.code, err.detail);
+  }
+  if (risksOut) {
+    for (const w of comp.warnings) {
+      if (!risksOut.includes(w)) risksOut.push(w);
+    }
+  }
+  if (reasonsOut) {
+    for (const w of comp.warnings) {
+      if (!reasonsOut.includes(w)) reasonsOut.push(w);
+    }
   }
   return null;
 }
@@ -299,7 +327,7 @@ function simulateIntentOnClone(
       } catch (e: any) {
         return makeFailure('ILLEGAL', 'args.points', 'reachable_v3_point_budget', intent.args, e?.message || 'Illegal point allocation');
       }
-      const holdErrOnPoints = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry);
+      const holdErrOnPoints = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
       if (holdErrOnPoints) return holdErrOnPoints;
       deltas.push(`allocate_points:${sl.slotId}`);
       break;
@@ -380,7 +408,7 @@ function simulateIntentOnClone(
           `Equipment requirement failed (${firstFail.reason})`
         );
       }
-      const holdErr = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry);
+      const holdErr = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
       if (holdErr) return holdErr;
       deltas.push(`equip:${sl.slotId}:${equipSlot}=${uid}`);
       break;
@@ -452,6 +480,17 @@ function simulateIntentOnClone(
         }
         if (next.account.sharedStashUids.length >= next.account.stashCapacity) {
           return makeFailure('FULL', 'account.sharedStashUids', `< ${next.account.stashCapacity}`, next.account.sharedStashUids.length, 'Shared stash full');
+        }
+        if (item.quality === 'charm' && sl.activeCharmPlacements?.some(p => p.uid === uid)) {
+          const preview = previewCharmRemovalRiskV3({
+            snapshot: currentSnapshot,
+            slotId: sl.slotId,
+            charmUid: uid,
+            registry,
+          });
+          for (const ls of preview.lostSunders) risks.push(`CHARM_STASH_LOSE_SUNDER:${ls}`);
+          for (const bp of preview.breakpointChanges) risks.push(`CHARM_STASH_BREAKPOINT_DROP:${bp}`);
+          sl.activeCharmPlacements = sl.activeCharmPlacements.filter(p => p.uid !== uid);
         }
         sl.bagUids = sl.bagUids.filter(x => x !== uid);
         next.account.sharedStashUids.push(uid);
@@ -575,7 +614,7 @@ function simulateIntentOnClone(
       }
       sl.routeBranch = preset.routeBranch;
       sl.secRouteBranch = preset.secRouteBranch;
-      const holdErrLoadout = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry);
+      const holdErrLoadout = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
       if (holdErrLoadout) return holdErrLoadout;
       deltas.push(`apply_loadout:${sl.slotId}:${presetId}`);
       break;
@@ -629,6 +668,215 @@ function simulateIntentOnClone(
         reasons,
       };
       return { ok: true, plan, mutatedSnapshot: frozen };
+    }
+
+    case 'socket_item': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const sl = slOrErr;
+      const { hostUid, childUid, socketIndex } = intent.args as {
+        hostUid: string;
+        childUid: string;
+        socketIndex: number;
+      };
+      const host = next.ledger[hostUid];
+      const child = next.ledger[childUid];
+      if (!host) return makeFailure('ILLEGAL', 'args.hostUid', 'existing_host_uid', hostUid, 'Host item not found');
+      if (!child) return makeFailure('ILLEGAL', 'args.childUid', 'existing_child_uid', childUid, 'Socketable child item not found');
+      if (host.flags.frozenHeritage || child.flags.frozenHeritage) {
+        return makeFailure('UNSAFE', 'args.hostUid', 'unfrozen_items', { hostUid, childUid }, 'Frozen expert heritage cannot be modified');
+      }
+      if (child.quality !== 'rune' && child.quality !== 'jewel') {
+        return makeFailure('ILLEGAL', 'args.childUid', 'rune|jewel', child.quality, `Only runes or jewels can be socketed (got ${child.quality})`);
+      }
+      const hostAccessible =
+        host.location.kind === 'stash' ||
+        ((host.location.kind === 'bag' || host.location.kind === 'equipped') && host.location.slotId === sl.slotId);
+      const childAccessible =
+        child.location.kind === 'stash' ||
+        (child.location.kind === 'bag' && child.location.slotId === sl.slotId);
+      if (!hostAccessible || !childAccessible) {
+        return makeFailure('OCCUPIED', 'args', `stash|own_slot:${sl.slotId}`, { hostLoc: host.location, childLoc: child.location }, 'Host or child item is occupied elsewhere');
+      }
+      if ((host.location.kind === 'stash' || child.location.kind === 'stash') && !sl.atSafeZone) {
+        return makeFailure('UNSAFE', `slots.${sl.slotId}.atSafeZone`, true, false, 'Safe zone required to socket items involving shared stash');
+      }
+      if (!Number.isInteger(socketIndex) || socketIndex < 0 || socketIndex >= host.sockets.length) {
+        return makeFailure('ILLEGAL', 'args.socketIndex', `0..${host.sockets.length - 1}`, socketIndex, 'Invalid socketIndex');
+      }
+      if (host.sockets[socketIndex] !== null) {
+        return makeFailure('OCCUPIED', `ledger.${hostUid}.sockets[${socketIndex}]`, null, host.sockets[socketIndex], 'Socket is already occupied');
+      }
+
+      if (child.location.kind === 'stash') {
+        next.account.sharedStashUids = next.account.sharedStashUids.filter(x => x !== childUid);
+      } else if (child.location.kind === 'bag') {
+        sl.bagUids = sl.bagUids.filter(x => x !== childUid);
+      }
+
+      const nextSocsAdd = [...host.sockets];
+      nextSocsAdd[socketIndex] = childUid;
+      host.sockets = nextSocsAdd;
+      host.revision += 1;
+      child.location = { kind: 'socketed', parentUid: hostUid, socketIndex };
+
+      const rwEval = evaluateRunewordMatchOnItemV3({ host, ledger: next.ledger, registry });
+      if (rwEval.formsRuneword && rwEval.matchedRuneword) {
+        const wasSuperior = host.quality === 'superior' || host.origin.startsWith('runeword_superior:');
+        host.quality = 'runeword';
+        host.defId = rwEval.matchedRuneword.id;
+        host.origin = wasSuperior
+          ? `runeword_superior:${rwEval.matchedRuneword.id}`
+          : `runeword:${rwEval.matchedRuneword.id}`;
+        deltas.push(`form_runeword:${hostUid}=${rwEval.matchedRuneword.id}`);
+      }
+
+      // Warn even when socketing into unequipped host if child is a duplicate keystone jewel on character
+      const childDef = registry.byId.get(child.defId);
+      if (childDef?.tags.includes('keystone_jewel') && host.location.kind !== 'equipped') {
+        const existingComp = validateComprehensiveSlotLoadoutV3({ slot: sl, ledger: next.ledger, registry });
+        if (existingComp.activeKeystoneJewelIds.includes(child.defId)) {
+          risks.push(`DUPLICATE_KEYSTONE_JEWEL:${child.defId}`);
+        } else if (existingComp.activeKeystoneJewelIds.length >= 2) {
+          risks.push(`THIRD_KEYSTONE_JEWEL_WILL_BLOCK_EQUIP:${child.defId}`);
+        }
+      }
+
+      const holdErrSoc = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
+      if (holdErrSoc) return holdErrSoc;
+      deltas.push(`socket:${hostUid}[${socketIndex}]=${childUid}`);
+      break;
+    }
+
+    case 'unsocket_item': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const sl = slOrErr;
+      const { hostUid, socketIndex, to = 'bag', destroyChild = false } = intent.args as {
+        hostUid: string;
+        socketIndex: number;
+        to?: 'bag' | 'stash';
+        destroyChild?: boolean;
+      };
+      const host = next.ledger[hostUid];
+      if (!host) return makeFailure('ILLEGAL', 'args.hostUid', 'existing_host_uid', hostUid, 'Host item not found');
+      if (host.flags.frozenHeritage) {
+        return makeFailure('UNSAFE', 'args.hostUid', 'unfrozen_item', hostUid, 'Frozen expert heritage cannot be modified');
+      }
+      if (!Number.isInteger(socketIndex) || socketIndex < 0 || socketIndex >= host.sockets.length) {
+        return makeFailure('ILLEGAL', 'args.socketIndex', `0..${host.sockets.length - 1}`, socketIndex, 'Invalid socketIndex');
+      }
+      const childUid = host.sockets[socketIndex];
+      if (!childUid) {
+        return makeFailure('ILLEGAL', `ledger.${hostUid}.sockets[${socketIndex}]`, 'occupied_socket', null, 'Socket is already empty');
+      }
+
+      const nextSocsRem = [...host.sockets];
+      nextSocsRem[socketIndex] = null;
+      host.sockets = nextSocsRem;
+      host.revision += 1;
+      if (host.quality === 'runeword') {
+        const wasSuperior = host.origin.startsWith('runeword_superior:');
+        host.defId = host.baseId;
+        host.quality = wasSuperior ? 'superior' : 'normal';
+        host.origin = wasSuperior ? 'drop:superior_base' : 'drop:white_base';
+      }
+
+      if (destroyChild) {
+        delete next.ledger[childUid];
+      } else if (to === 'stash') {
+        if (!sl.atSafeZone) {
+          return makeFailure('UNSAFE', `slots.${sl.slotId}.atSafeZone`, true, false, 'Safe zone required to move unsocketed item to stash');
+        }
+        if (next.account.sharedStashUids.length >= next.account.stashCapacity) {
+          return makeFailure('FULL', 'account.sharedStashUids', `< ${next.account.stashCapacity}`, next.account.sharedStashUids.length, 'Shared stash full');
+        }
+        next.account.sharedStashUids.push(childUid);
+        next.ledger[childUid].location = { kind: 'stash' };
+      } else {
+        if (sl.bagUids.length >= sl.bagCapacity) {
+          return makeFailure('FULL', `slots.${sl.slotId}.bagUids`, `< ${sl.bagCapacity}`, sl.bagUids.length, 'Character bag full');
+        }
+        sl.bagUids.push(childUid);
+        next.ledger[childUid].location = { kind: 'bag', slotId: sl.slotId };
+      }
+
+      const reqAfterUnsoc = verifyAcyclicEquipmentRequirementsV3(sl, next.ledger, registry);
+      if (!reqAfterUnsoc.valid) {
+        const f0 = reqAfterUnsoc.unsatisfiedItems[0];
+        return makeFailure('ILLEGAL', `equippedUids.${f0.equipSlot}`, f0.required, f0.actual, 'Unsocketing breaks equipment requirements');
+      }
+      const holdErrUnsoc = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
+      if (holdErrUnsoc) return holdErrUnsoc;
+      deltas.push(`unsocket:${hostUid}[${socketIndex}]`);
+      break;
+    }
+
+    case 'place_charm': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const sl = slOrErr;
+      const { uid, col, row } = intent.args as { uid: string; col: number; row: number };
+      const cItem = next.ledger[uid];
+      if (!cItem || cItem.quality !== 'charm' || !sl.bagUids.includes(uid)) {
+        return makeFailure('ILLEGAL', 'args.uid', 'charm_in_character_bag', uid, 'Charm must be in character bagUids');
+      }
+      const height = getCharmHeightFromItemV3(cItem, registry);
+      const list = (sl.activeCharmPlacements ?? []).filter(p => p.uid !== uid);
+      list.push({ uid, col, row, height });
+      sl.activeCharmPlacements = list;
+      const holdErrCharm = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
+      if (holdErrCharm) return holdErrCharm;
+      deltas.push(`place_charm:${sl.slotId}:${uid}@(${col},${row},h=${height})`);
+      break;
+    }
+
+    case 'unplace_charm': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const sl = slOrErr;
+      const { uid } = intent.args as { uid: string };
+      if (!sl.activeCharmPlacements?.some(p => p.uid === uid)) {
+        return makeFailure('ILLEGAL', 'args.uid', 'active_placed_charm', uid, `Charm "${uid}" is not placed in active 10x4 zone`);
+      }
+      const preview = previewCharmRemovalRiskV3({
+        snapshot: currentSnapshot,
+        slotId: sl.slotId,
+        charmUid: uid,
+        registry,
+      });
+      for (const ls of preview.lostSunders) risks.push(`CHARM_REMOVE_LOSE_SUNDER:${ls}`);
+      for (const bp of preview.breakpointChanges) risks.push(`CHARM_REMOVE_BREAKPOINT_DROP:${bp}`);
+      sl.activeCharmPlacements = sl.activeCharmPlacements.filter(p => p.uid !== uid);
+
+      const reqAfterCharm = verifyAcyclicEquipmentRequirementsV3(sl, next.ledger, registry);
+      if (!reqAfterCharm.valid) {
+        const f0 = reqAfterCharm.unsatisfiedItems[0];
+        return makeFailure('ILLEGAL', `equippedUids.${f0.equipSlot}`, f0.required, f0.actual, 'Removing attribute charm breaks equipment requirements');
+      }
+      deltas.push(`unplace_charm:${sl.slotId}:${uid}`);
+      break;
+    }
+
+    case 'set_mercenary': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const sl = slOrErr;
+      const { mercenaryId } = intent.args as { mercenaryId: string | null };
+      if (
+        mercenaryId !== null &&
+        mercenaryId !== 'act1_rogue' &&
+        mercenaryId !== 'act2_desert' &&
+        mercenaryId !== 'act3_ironwolf' &&
+        mercenaryId !== 'act5_barbarian'
+      ) {
+        return makeFailure('ILLEGAL', 'args.mercenaryId', 'act1_rogue|act2_desert|act3_ironwolf|act5_barbarian|null', mercenaryId, 'Unknown mercenary archetype');
+      }
+      sl.activeMercenaryId = (mercenaryId as CharacterSlotV3['activeMercenaryId']) ?? undefined;
+      const holdErrMerc = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
+      if (holdErrMerc) return holdErrMerc;
+      deltas.push(`set_mercenary:${sl.slotId}:${String(mercenaryId)}`);
+      break;
     }
 
     default:

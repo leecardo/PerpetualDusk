@@ -1,11 +1,16 @@
 /**
  * V3 Immutable Snapshot Compiler (`compile(snapshot, contentRev)`) (`src/core-sim/v3/compiler.ts`)
- * Implements ARCHITECTURE.md §契约, PAIRS.md §35点副池, & ITEMS.md §48家族 / §作用域裁决:
+ * Implements ARCHITECTURE.md §契约, PAIRS.md §35点副池, ITEMS.md §48家族 / §作用域裁决, & CATALOG.md:
  *  - Compiles immutable provenance ledger, weapon hand profiles, point pools, vitals, speeds, and caps
- *  - Acyclic sequential equipment requirement solver ("需求不读该物本身，整套按可依次满足顺序校验，循环撑属性拒绝")
+ *  - Acyclic sequential equipment requirement solver ("需求不读该物本身，整套按可依次满足顺序校验，循环撑属性拒绝") + U13 `ignore_equip_attr_req`
+ *  - Base innate 90–110% implicit override, Superior (+15% local ED / armor inc), Ethereal (×1.5 base),
+ *    Runeword replacing single-socketed rune effects while keeping base stats
+ *  - Active Set Bonuses (16 Primary Route Sets + 14 Covenant Sets) with U49 Royal Ring of Grandeur (`>=2` pieces -> `+1`, no 2nd ring stack)
+ *  - Active 10×4 Bag Charm Matrix (`activeCharmPlacements`, deactivated immediately upon leaving bag/charm zone)
+ *  - Same-name Unique Ring 2nd copy unique-mechanism deduplication, J13–18 per-element Facet 30/12 cap,
+ *    U48 secondary-color pierce, and `uniq_wt3_nephalem_ring` highest-converted-base pierce
  *  - Non-recursive secondary transmutation injection across all 16 `8×2` branches ("只读原始合规属性，不读转译产物")
  *  - Missing definitions quarantine the slot and block combat settlement without swallowing items
- *  - Cache key binds domain/slot/hero/items/loadout/map/contentRev; localized displayName excluded from digest
  *  - Unified preview & live hit evaluation (`装备预览与命中同源`)
  */
 
@@ -18,6 +23,9 @@ import {
   UNARMED_BASE_FRAMES_V3,
 } from './breakpoints';
 import {
+  computeWeaponHandVectorWV3,
+  ConversionSourceEntryV3,
+  convertDamageVector6V3,
   evaluateSingleDamageInstanceV3,
   SingleDamageInstanceInputV3,
   SingleDamageInstanceResultV3,
@@ -26,6 +34,8 @@ import {
 } from './combatMath';
 import { canonicalizeJsonV3, compareCodePointsV3, sha256HexV3 } from './cryptoSha256';
 import { ConditionEvalContextV3, DefinitionRegistryV3 } from './definitions';
+import { ETHEREAL_BASE_MULTIPLIER_V3, SUPERIOR_BONUS_PCT_PTS_V3 } from './itemAffixPool';
+import { getRouteKitV3 } from './masteryRoutes';
 import {
   calcBaseVitalsAndSpellScaleV3,
   ResolvedPrimarySkillTreeV3,
@@ -68,6 +78,15 @@ const HERO_ACTIVE_EQUIP_SLOTS: readonly EquipSlotV3[] = [
   'ring_2',
 ];
 
+const UNIQUE_RING_SINGLETON_MECH_KEYS = new Set<string>([
+  'set_piece_req_minus_one',
+  'cannot_be_frozen',
+  'dual_element_hit_mana_on_root',
+  'secondary_color_pierce',
+  'highest_converted_elem_pierce',
+  'zero_crit',
+]);
+
 export interface EquipmentRequirementCheckResultV3 {
   valid: boolean;
   satisfiedOrderUids: string[];
@@ -80,6 +99,27 @@ export interface EquipmentRequirementCheckResultV3 {
   }>;
 }
 
+function itemGrantsIgnoreEquipAttrReq(
+  item: ItemInstanceV3,
+  ledger: Readonly<Record<string, ItemInstanceV3>>,
+  registry: DefinitionRegistryV3
+): boolean {
+  const hasInDef = (defId: string): boolean => {
+    const d = registry.byId.get(defId);
+    return Boolean(d?.effects.some(e => e.key === 'ignore_equip_attr_req' && e.normalizedValue > 0));
+  };
+  if (hasInDef(item.defId) || hasInDef(item.baseId)) return true;
+  for (const r of [...item.implicit, ...item.fixed, ...item.rolls]) {
+    if (hasInDef(r.affixDefId)) return true;
+  }
+  if (item.quality !== 'runeword') {
+    for (const cUid of item.sockets) {
+      if (cUid && ledger[cUid] && hasInDef(ledger[cUid].defId)) return true;
+    }
+  }
+  return false;
+}
+
 function extractItemFlatAttributes(
   item: ItemInstanceV3,
   ledger: Readonly<Record<string, ItemInstanceV3>>,
@@ -87,6 +127,7 @@ function extractItemFlatAttributes(
   visited = new Set<string>()
 ): { str: number; dex: number; vit: number; ene: number } {
   const out = { str: 0, dex: 0, vit: 0, ene: 0 };
+  if (item.durability && item.durability.current <= 0) return out;
   if (visited.has(item.uid)) return out;
   visited.add(item.uid);
 
@@ -105,20 +146,23 @@ function extractItemFlatAttributes(
     }
   };
 
-  addFromDef(item.baseId);
+  const hasBaseInnateOverride = item.implicit.some(r => r.group === 'base_innate');
+  if (!hasBaseInnateOverride) addFromDef(item.baseId);
   if (item.defId !== item.baseId) addFromDef(item.defId);
   for (const r of [...item.implicit, ...item.fixed, ...item.rolls]) {
     addFromDef(r.affixDefId, r.rawValue);
   }
-  for (const childUid of item.sockets) {
-    if (!childUid) continue;
-    const child = ledger[childUid];
-    if (!child) continue;
-    const childAttrs = extractItemFlatAttributes(child, ledger, registry, visited);
-    out.str += childAttrs.str;
-    out.dex += childAttrs.dex;
-    out.vit += childAttrs.vit;
-    out.ene += childAttrs.ene;
+  if (item.quality !== 'runeword') {
+    for (const childUid of item.sockets) {
+      if (!childUid) continue;
+      const child = ledger[childUid];
+      if (!child) continue;
+      const childAttrs = extractItemFlatAttributes(child, ledger, registry, visited);
+      out.str += childAttrs.str;
+      out.dex += childAttrs.dex;
+      out.vit += childAttrs.vit;
+      out.ene += childAttrs.ene;
+    }
   }
   return out;
 }
@@ -126,17 +170,34 @@ function extractItemFlatAttributes(
 /**
  * Acyclic sequential equipment requirement solver per ITEMS.md §48家族:
  * "需求不读该物本身，整套按可依次满足顺序校验，循环撑属性拒绝"
+ * Supports U13 (`uniq_tyrael`) `ignore_equip_attr_req` ("免装备属性需求").
  */
 export function verifyAcyclicEquipmentRequirementsV3(
   slot: CharacterSlotV3,
   ledger: Readonly<Record<string, ItemInstanceV3>>,
   registry: DefinitionRegistryV3
 ): EquipmentRequirementCheckResultV3 {
+  let charmStr = 0;
+  let charmDex = 0;
+  let charmVit = 0;
+  let charmEne = 0;
+  const bagSet = new Set(slot.bagUids);
+  for (const pl of slot.activeCharmPlacements ?? []) {
+    const cItem = ledger[pl.uid];
+    if (cItem && cItem.quality === 'charm' && bagSet.has(pl.uid)) {
+      const ca = extractItemFlatAttributes(cItem, ledger, registry);
+      charmStr += ca.str;
+      charmDex += ca.dex;
+      charmVit += ca.vit;
+      charmEne += ca.ene;
+    }
+  }
+
   const baseAttrs = {
-    str: 10 + (slot.allocatedAttrs.str || 0),
-    dex: 10 + (slot.allocatedAttrs.dex || 0),
-    vit: 10 + (slot.allocatedAttrs.vit || 0),
-    ene: 10 + (slot.allocatedAttrs.ene || 0),
+    str: 10 + (slot.allocatedAttrs.str || 0) + charmStr,
+    dex: 10 + (slot.allocatedAttrs.dex || 0) + charmDex,
+    vit: 10 + (slot.allocatedAttrs.vit || 0) + charmVit,
+    ene: 10 + (slot.allocatedAttrs.ene || 0) + charmEne,
   };
 
   const candidates: Array<{
@@ -144,6 +205,7 @@ export function verifyAcyclicEquipmentRequirementsV3(
     item: ItemInstanceV3;
     reqLevel: number;
     reqAttr?: { stat: 'str' | 'dex' | 'ene'; value: number };
+    grantsIgnoreAllAttrReq: boolean;
     bonusAttrs: { str: number; dex: number; vit: number; ene: number };
   }> = [];
 
@@ -177,11 +239,13 @@ export function verifyAcyclicEquipmentRequirementsV3(
       });
       continue;
     }
+    const grantsIgnore = itemGrantsIgnoreEquipAttrReq(item, ledger, registry);
     candidates.push({
       equipSlot: eqSlot,
       item,
       reqLevel,
-      reqAttr: baseDef.baseMeta?.reqAttr,
+      reqAttr: grantsIgnore ? undefined : baseDef.baseMeta?.reqAttr,
+      grantsIgnoreAllAttrReq: grantsIgnore,
       bonusAttrs: extractItemFlatAttributes(item, ledger, registry),
     });
   }
@@ -193,6 +257,7 @@ export function verifyAcyclicEquipmentRequirementsV3(
   const curAttrs = { ...baseAttrs };
   const remaining = [...candidates];
   const satisfiedOrderUids: string[] = [];
+  let globalIgnoreAttrReqActive = false;
 
   // Iteratively equip any item whose requirement is met WITHOUT reading its own bonus
   let progressed = true;
@@ -201,13 +266,16 @@ export function verifyAcyclicEquipmentRequirementsV3(
     for (let i = 0; i < remaining.length; i++) {
       const cand = remaining[i];
       const req = cand.reqAttr;
-      const ok = !req || curAttrs[req.stat] >= req.value;
+      const ok = globalIgnoreAttrReqActive || !req || curAttrs[req.stat] >= req.value;
       if (ok) {
         satisfiedOrderUids.push(cand.item.uid);
         curAttrs.str += cand.bonusAttrs.str;
         curAttrs.dex += cand.bonusAttrs.dex;
         curAttrs.vit += cand.bonusAttrs.vit;
         curAttrs.ene += cand.bonusAttrs.ene;
+        if (cand.grantsIgnoreAllAttrReq) {
+          globalIgnoreAttrReqActive = true;
+        }
         remaining.splice(i, 1);
         progressed = true;
         break;
@@ -292,22 +360,31 @@ export interface CompiledCharacterSheetV3 {
 
 function materializeItemEffects(
   item: ItemInstanceV3,
-  equipSlot: EquipSlotV3,
+  equipSlot: EquipSlotV3 | 'charm_zone',
   ledger: Readonly<Record<string, ItemInstanceV3>>,
   registry: DefinitionRegistryV3,
-  missingDefsOut: string[]
+  missingDefsOut: string[],
+  suppressUniqueRingMechanism = false
 ): NormalizedEffectV3[] {
+  // Broken durability items (current === 0) are disabled per ECONOMY.md line 18 ("归零禁用并预警")
+  if (item.durability && item.durability.current <= 0) {
+    return [];
+  }
+
   const originHand: 'main' | 'off' | 'global' =
     equipSlot === 'main_hand' ? 'main' : equipSlot === 'off_hand' ? 'off' : 'global';
 
   const collected: NormalizedEffectV3[] = [];
-  const pushFromDef = (defId: string, uidTag: string, rollOverrideRaw?: number) => {
+  const pushFromDef = (defId: string, uidTag: string, rollOverrideRaw?: number, stripSingletonRingMech = false) => {
     const def = registry.byId.get(defId);
     if (!def) {
       missingDefsOut.push(`${item.uid}:${defId}`);
       return;
     }
     for (const eff of def.effects) {
+      if (stripSingletonRingMech && UNIQUE_RING_SINGLETON_MECH_KEYS.has(eff.key)) {
+        continue;
+      }
       const rawVal = rollOverrideRaw !== undefined ? rollOverrideRaw : eff.rawValue;
       const normVal =
         rollOverrideRaw !== undefined
@@ -326,27 +403,86 @@ function materializeItemEffects(
     }
   };
 
-  pushFromDef(item.baseId, `${item.uid}:base`);
+  // If `item.implicit` holds an explicit `base_innate` 90-110% roll, skip `baseDef.effects` 100% nominal default
+  const hasBaseInnateRoll = item.implicit.some(r => r.group === 'base_innate');
+  if (!hasBaseInnateRoll) {
+    pushFromDef(item.baseId, `${item.uid}:base`);
+  }
   if (item.defId !== item.baseId) {
-    pushFromDef(item.defId, `${item.uid}:def`);
+    pushFromDef(item.defId, `${item.uid}:def`, undefined, suppressUniqueRingMechanism);
   }
   item.implicit.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:imp${idx}`, r.rawValue));
   item.fixed.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:fix${idx}`, r.rawValue));
   item.rolls.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:roll${idx}`, r.rawValue));
 
-  // Socketed child items in socket order
-  item.sockets.forEach((childUid, sIdx) => {
-    if (!childUid) return;
-    const child = ledger[childUid];
-    if (!child) {
-      missingDefsOut.push(`${item.uid}:missing_socket_child:${childUid}`);
-      return;
+  // Superior bonus (`ECONOMY.md` line 18: "超强武器ED或防具甲+15%")
+  const isSuperiorBase =
+    item.quality === 'superior' ||
+    (item.quality === 'runeword' && typeof item.origin === 'string' && item.origin.startsWith('runeword_superior:'));
+  if (isSuperiorBase) {
+    const bm = registry.byId.get(item.baseId)?.baseMeta;
+    const isWeapon = bm?.slotGroup === 'weapon_1h' || bm?.slotGroup === 'weapon_2h';
+    if (isWeapon) {
+      collected.push({
+        id: `${item.uid}:superior::local_ed`,
+        key: 'local_ed',
+        scope: 'local_weapon',
+        op: 'inc',
+        rawValue: SUPERIOR_BONUS_PCT_PTS_V3,
+        normalizedValue: SUPERIOR_BONUS_PCT_PTS_V3 / 100,
+        unit: 'pct_point',
+        condition: { kind: 'always' },
+        group: 'default',
+        limit: null,
+        sourceId: item.uid,
+        refId: null,
+        fromElement: null,
+        toElement: null,
+        matchTags: [],
+        icdFrames: null,
+        cooldownFrames: null,
+        originHand,
+      });
+    } else if (bm?.baseArmor && bm.baseArmor > 0) {
+      collected.push({
+        id: `${item.uid}:superior::armor_inc`,
+        key: 'armor',
+        scope: 'self',
+        op: 'inc',
+        rawValue: SUPERIOR_BONUS_PCT_PTS_V3,
+        normalizedValue: SUPERIOR_BONUS_PCT_PTS_V3 / 100,
+        unit: 'pct_point',
+        condition: { kind: 'always' },
+        group: 'default',
+        limit: null,
+        sourceId: item.uid,
+        refId: null,
+        fromElement: null,
+        toElement: null,
+        matchTags: [],
+        icdFrames: null,
+        cooldownFrames: null,
+        originHand,
+      });
     }
-    pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
-    child.rolls.forEach((r, rIdx) =>
-      pushFromDef(r.affixDefId, `${item.uid}:soc${sIdx}:${child.uid}:r${rIdx}`, r.rawValue)
-    );
-  });
+  }
+
+  // Socketed child items in socket order — skipped when an active Runeword replaces single-rune effects!
+  // (CATALOG.md line 62: "符语生效替换单镶效果，保留底材")
+  if (item.quality !== 'runeword') {
+    item.sockets.forEach((childUid, sIdx) => {
+      if (!childUid) return;
+      const child = ledger[childUid];
+      if (!child) {
+        missingDefsOut.push(`${item.uid}:missing_socket_child:${childUid}`);
+        return;
+      }
+      pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
+      child.rolls.forEach((r, rIdx) =>
+        pushFromDef(r.affixDefId, `${item.uid}:soc${sIdx}:${child.uid}:r${rIdx}`, r.rawValue)
+      );
+    });
+  }
 
   return collected;
 }
@@ -357,7 +493,7 @@ function buildWeaponHandStats(
   itemEffects: readonly NormalizedEffectV3[],
   registry: DefinitionRegistryV3
 ): WeaponHandStatsV3 {
-  if (!item) {
+  if (!item || (item.durability && item.durability.current <= 0)) {
     return {
       hand,
       weaponUid: null,
@@ -383,7 +519,8 @@ function buildWeaponHandStats(
     };
   }
 
-  let physBase = bm?.basePhysDamage ?? 0;
+  const ethMult = item.flags.ethereal ? ETHEREAL_BASE_MULTIPLIER_V3 : 1.0;
+  let physBase = (bm?.basePhysDamage ?? 0) * ethMult;
   let localEdRatio = 0;
   const innateNonPhys = zeroVec6();
 
@@ -446,6 +583,27 @@ function makeSynthesizedTransmuteEffect(params: {
   };
 }
 
+/**
+ * Enforces J13–18 per-element Facet cap (`CATALOG.md` line 71: "同系刻面总增伤30穿透12")
+ * and deduplicates singleton authorizations/keystones across `allEffects`.
+ */
+function applyFacetGroupLimitsV3(effects: NormalizedEffectV3[]): void {
+  const remainingByGroup = new Map<string, number>();
+  for (const eff of effects) {
+    if (eff.limit !== null && eff.group.startsWith('facet_')) {
+      if (!remainingByGroup.has(eff.group)) {
+        remainingByGroup.set(eff.group, eff.limit);
+      }
+      const rem = remainingByGroup.get(eff.group)!;
+      const rawPct = eff.unit === 'pct_point' ? eff.rawValue : eff.normalizedValue * 100;
+      const allowedPct = Math.max(0, Math.min(rem, rawPct));
+      remainingByGroup.set(eff.group, rem - allowedPct);
+      eff.rawValue = allowedPct;
+      eff.normalizedValue = eff.unit === 'pct_point' ? allowedPct / 100 : allowedPct;
+    }
+  }
+}
+
 export function compileCharacterSnapshotV3(
   snapshot: DomainSnapshotV3,
   slotId: string,
@@ -457,11 +615,26 @@ export function compileCharacterSnapshotV3(
     throw new Error(`[V3 Compiler] Character slot "${slotId}" not found in domain "${snapshot.domain}"`);
   }
 
+  const activeRouteKey = `${slot.primaryMastery}.${slot.routeBranch}`;
   const quarantineReasons: string[] = [...(slot.quarantinedReasons || [])];
   const missingDefs: string[] = [];
   const sources: CompiledSourceEntryV3[] = [];
   const allEffects: NormalizedEffectV3[] = [];
   const effectsByEquipSlot: Partial<Record<EquipSlotV3, NormalizedEffectV3[]>> = {};
+
+  // Check duplicate unique ring (`ring_1` & `ring_2` same unique defId -> 2nd copy does not activate unique mechanism)
+  const r1Item = slot.equippedUids.ring_1 ? snapshot.ledger[slot.equippedUids.ring_1] : undefined;
+  const r2Item = slot.equippedUids.ring_2 ? snapshot.ledger[slot.equippedUids.ring_2] : undefined;
+  const duplicateUniqueRingOnSlot2 = Boolean(
+    r1Item &&
+      r2Item &&
+      r1Item.uid !== r2Item.uid &&
+      r1Item.quality === 'unique' &&
+      r2Item.quality === 'unique' &&
+      r1Item.defId === r2Item.defId
+  );
+
+  const distinctSetPieceDefsBySetId = new Map<string, Set<string>>();
 
   for (const eqSlot of HERO_ACTIVE_EQUIP_SLOTS) {
     const uid = slot.equippedUids[eqSlot];
@@ -471,7 +644,8 @@ export function compileCharacterSnapshotV3(
       quarantineReasons.push(`MISSING_LEDGER_ITEM:${eqSlot}:${uid}`);
       continue;
     }
-    const effs = materializeItemEffects(item, eqSlot, snapshot.ledger, registry, missingDefs);
+    const suppressRingMech = eqSlot === 'ring_2' && duplicateUniqueRingOnSlot2;
+    const effs = materializeItemEffects(item, eqSlot, snapshot.ledger, registry, missingDefs, suppressRingMech);
     effectsByEquipSlot[eqSlot] = effs;
     allEffects.push(...effs);
     sources.push({
@@ -480,6 +654,76 @@ export function compileCharacterSnapshotV3(
       originHand: eqSlot === 'main_hand' ? 'main' : eqSlot === 'off_hand' ? 'off' : 'global',
       effects: effs,
     });
+
+    // Track distinct set pieces for active set bonus resolution (ignoring 0-durability broken pieces)
+    if (!(item.durability && item.durability.current <= 0)) {
+      const def = registry.byId.get(item.defId);
+      if (def?.category === 'set_piece') {
+        const setTag = def.tags.find(t => t.startsWith('set_'));
+        if (setTag) {
+          const setId = setTag.slice(4);
+          if (!distinctSetPieceDefsBySetId.has(setId)) {
+            distinctSetPieceDefsBySetId.set(setId, new Set());
+          }
+          distinctSetPieceDefsBySetId.get(setId)!.add(item.defId);
+        }
+      }
+    }
+  }
+
+  // Materialize active 10×4 bag charm placements (`CATALOG.md` line 72: "挪出随身区立即失效")
+  const bagUidSet = new Set(slot.bagUids);
+  const seenSunderCharmElems = new Set<string>();
+  for (const pl of slot.activeCharmPlacements ?? []) {
+    if (!bagUidSet.has(pl.uid)) continue;
+    const cItem = snapshot.ledger[pl.uid];
+    if (!cItem || cItem.quality !== 'charm') continue;
+    const cDef = registry.byId.get(cItem.defId);
+    const sunderTag = cDef?.tags.find(t => t.startsWith('sunder_'));
+    if (sunderTag) {
+      if (seenSunderCharmElems.has(sunderTag)) {
+        // Same-element sunder charm limited to 1 ("同系仅一")
+        continue;
+      }
+      seenSunderCharmElems.add(sunderTag);
+    }
+    const cEffs = materializeItemEffects(cItem, 'charm_zone', snapshot.ledger, registry, missingDefs, false);
+    allEffects.push(...cEffs);
+    sources.push({
+      sourceUidOrId: cItem.uid,
+      defId: cItem.defId,
+      originHand: 'global',
+      effects: cEffs,
+    });
+  }
+
+  // Compile active Set Bonuses (`CATALOG.md` line 56: "华戒仅使每套满档少1实件，至少实穿2，不叠第二枚；计不同部件")
+  const hasRoyalRingGrandeur = allEffects.some(
+    e => e.key === 'set_piece_req_minus_one' && e.normalizedValue > 0
+  );
+  for (const [setId, pieceSet] of Array.from(distinctSetPieceDefsBySetId.entries()).sort((a, b) =>
+    compareCodePointsV3(a[0], b[0])
+  )) {
+    const distinctCount = pieceSet.size;
+    const effectivePieces =
+      distinctCount >= 2 && hasRoyalRingGrandeur ? distinctCount + 1 : distinctCount;
+    for (const reqCount of [2, 3, 4] as const) {
+      if (effectivePieces < reqCount) continue;
+      const bonusDefId = `set_bonus.${setId}.${reqCount}pc`;
+      const bonusDef = registry.byId.get(bonusDefId);
+      if (!bonusDef) continue;
+      const bonusEffs: NormalizedEffectV3[] = bonusDef.effects.map(eff => ({
+        ...eff,
+        originHand: 'global',
+      }));
+      allEffects.push(...bonusEffs);
+      sources.push({
+        sourceUidOrId: bonusDefId,
+        defId: bonusDefId,
+        originHand: 'global',
+        effects: bonusEffs,
+      });
+    }
   }
 
   if (missingDefs.length > 0) {
@@ -522,6 +766,9 @@ export function compileCharacterSnapshotV3(
     return sc !== 0 ? sc : compareCodePointsV3(a.id, b.id);
   });
 
+  // Enforce J13–18 per-element Facet caps (`同系刻面总增伤30穿透12`) in canonical effect order
+  applyFacetGroupLimitsV3(allEffects);
+
   // Aggregate permanent stats
   let gearStr = 0;
   let gearDex = 0;
@@ -536,6 +783,8 @@ export function compileCharacterSnapshotV3(
   let incArmor = 0;
   let flatWardCap = 0;
   let incWardCap = 0;
+  let secondaryColorPiercePctPts = 0;
+  let highestConvertedElemPiercePctPts = 0;
 
   const softRanks: Record<SkillSlotKeyV3 | 'all', number> = { P: 0, Q: 0, T: 0, U: 0, all: 0 };
   const resPctPts: Record<ElementV3, number> = { phys: 0, fire: 0, cold: 0, light: 0, poison: 0, magic: 0 };
@@ -567,23 +816,27 @@ export function compileCharacterSnapshotV3(
     cdRecovery: 0,
   };
 
-  // Base armor from equipped armor pieces
+  // Base armor from equipped armor pieces (including ethereal ×1.5 base multiplier!)
   for (const eqSlot of HERO_ACTIVE_EQUIP_SLOTS) {
     const uid = slot.equippedUids[eqSlot];
     if (!uid) continue;
     const item = snapshot.ledger[uid];
-    if (!item) continue;
+    if (!item || (item.durability && item.durability.current <= 0)) continue;
     const baseDef = registry.byId.get(item.baseId);
     if (baseDef?.baseMeta?.baseArmor) {
-      flatArmor += baseDef.baseMeta.baseArmor;
+      const ethMult = item.flags.ethereal ? ETHEREAL_BASE_MULTIPLIER_V3 : 1.0;
+      flatArmor += baseDef.baseMeta.baseArmor * ethMult;
     }
   }
 
   for (const eff of allEffects) {
-    // Only permanent self/team-aura effects contribute to the hero's static compiled sheet;
-    // conditional and summon/trap/mercenary/enemy effects stay in `effects` for scoped/dynamic evaluation.
+    // Permanent self/team-aura effects (unconditional OR static `route_is` matching the hero's route)
     if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
-    if (eff.condition.kind !== 'always') continue;
+    const isStaticActive =
+      eff.condition.kind === 'always' ||
+      (eff.condition.kind === 'route_is' && eff.condition.routeKey === activeRouteKey);
+    if (!isStaticActive) continue;
+
     const ratioAsPctPts = eff.unit === 'pct_point' ? eff.rawValue : eff.normalizedValue * 100;
     switch (eff.key) {
       case 'str':
@@ -675,6 +928,12 @@ export function compileCharacterSnapshotV3(
       case 'aura_effect':
         auraEffectRatio += eff.normalizedValue;
         break;
+      case 'secondary_color_pierce':
+        secondaryColorPiercePctPts += ratioAsPctPts;
+        break;
+      case 'highest_converted_elem_pierce':
+        highestConvertedElemPiercePctPts += ratioAsPctPts;
+        break;
       case 'ias':
         speedsPctPts.ias += ratioAsPctPts;
         break;
@@ -732,7 +991,9 @@ export function compileCharacterSnapshotV3(
 
   const offHandItem = slot.equippedUids.off_hand ? snapshot.ledger[slot.equippedUids.off_hand] : undefined;
   const offHandBaseDef = offHandItem ? registry.byId.get(offHandItem.baseId) : undefined;
-  const hasShieldEquipped = offHandBaseDef?.baseMeta?.slotGroup === 'shield';
+  const hasShieldEquipped =
+    !(offHandItem?.durability && offHandItem.durability.current <= 0) &&
+    offHandBaseDef?.baseMeta?.slotGroup === 'shield';
 
   // Permanent non-buff inputs for secondary transmutation (PAIRS.md: "不读临时增益、超上限作废值、其他转译及其产物")
   const playerCapsPreTransmute = resolveDefensiveAndUtilityCapsV3({
@@ -774,10 +1035,86 @@ export function compileCharacterSnapshotV3(
       armor,
       deploy_speed_pct: Math.max(0, speedsPctPts.deploy),
       ias_pct: Math.max(0, speedsPctPts.ias),
-      // Uses capped pierce so over-cap discarded overflow is NOT fed into transmutation!
       pierce_chance_pct: playerCapsPreTransmute.pierceChanceRatio * 100,
     }
   );
+
+  // U48 (`uniq_inarius_band`): "副色穿透12"
+  if (secondaryColorPiercePctPts > 0 && secondaryPool.secondaryElement !== null) {
+    personalPiercePctPts[ELEMENT_INDEX_V3[secondaryPool.secondaryElement]] += secondaryColorPiercePctPts;
+  }
+
+  const mainHandItem = slot.equippedUids.main_hand ? snapshot.ledger[slot.equippedUids.main_hand] : undefined;
+  const mainHandWeapon = buildWeaponHandStats(
+    'main',
+    mainHandItem,
+    effectsByEquipSlot.main_hand ?? [],
+    registry
+  );
+  const offHandWeapon = buildWeaponHandStats(
+    'off',
+    offHandItem,
+    effectsByEquipSlot.off_hand ?? [],
+    registry
+  );
+
+  const routePolarity: RoutePolarityV3 = slot.routePolarity ?? 'cold';
+
+  // `uniq_wt3_nephalem_ring`: "最高伤系穿透18，以面板转换基础判定，平手按向量序"
+  if (highestConvertedElemPiercePctPts > 0) {
+    const kit = getRouteKitV3(slot.primaryMastery, slot.routeBranch);
+    const panelSkill = primaryTree.slots.Q.unlocked && kit.skills.Q.baseSourceKind !== 'none'
+      ? kit.skills.Q
+      : kit.skills.P;
+    const rawPanelVec = zeroVec6();
+    if (panelSkill.baseSourceKind === 'weapon') {
+      const wVec = computeWeaponHandVectorWV3(mainHandWeapon);
+      for (let i = 0; i < 6; i++) rawPanelVec[i] = wVec[i] * Math.max(1, panelSkill.routeCoeff);
+      if (rawPanelVec.every(v => v <= 0)) rawPanelVec[0] = 100;
+    } else {
+      let nativeEl: ElementV3 = panelSkill.tagProfile.nativeElements[0] ?? 'phys';
+      if (activeRouteKey === 'storm_sorcery.B' && slot.mutexNode === 'R') {
+        nativeEl = routePolarity;
+      }
+      rawPanelVec[ELEMENT_INDEX_V3[nativeEl]] =
+        baseVitals.spellScaleS * Math.max(0.5, panelSkill.routeCoeff || 1);
+    }
+
+    const panelConvEntries: ConversionSourceEntryV3[] = [];
+    for (const eff of allEffects) {
+      if (eff.op !== 'convert' || !eff.fromElement || !eff.toElement) continue;
+      if (eff.scope !== 'self' && eff.scope !== 'local_weapon' && eff.scope !== 'aura_team') continue;
+      if (eff.scope === 'local_weapon' && eff.originHand === 'off') continue;
+      const condOk =
+        eff.condition.kind === 'always' ||
+        (eff.condition.kind === 'route_is' && eff.condition.routeKey === activeRouteKey);
+      if (!condOk) continue;
+      panelConvEntries.push({
+        effectId: eff.id,
+        sourceId: eff.sourceId,
+        from: eff.fromElement,
+        to: eff.toElement,
+        ratio: eff.normalizedValue,
+      });
+    }
+    const panelConverted = convertDamageVector6V3(rawPanelVec, panelConvEntries, {
+      enabledForActor: true,
+      authorized: secondaryPool.secondaryElement !== null,
+      targetElement: secondaryPool.secondaryElement,
+      secondaryHardPoints: secondaryPool.totalHardH,
+    }).converted;
+
+    let bestIdx = 0;
+    let bestVal = panelConverted[0];
+    for (let i = 1; i < 6; i++) {
+      // Strict `>` preserves vector-order `[物,火,冰,电,毒,魔]` on ties ("平手按向量序")!
+      if (panelConverted[i] > bestVal + 1e-12) {
+        bestVal = panelConverted[i];
+        bestIdx = i;
+      }
+    }
+    personalPiercePctPts[bestIdx] += highestConvertedElemPiercePctPts;
+  }
 
   // Inject secondary resonance, P<->Q hard synergy & non-recursive secondary transmutation outputs as explicit provenance effects
   const compiledEffects: NormalizedEffectV3[] = [...allEffects];
@@ -854,7 +1191,7 @@ export function compileCharacterSnapshotV3(
   if (secondaryPool.transmutationOutputKey && secondaryPool.transmutationValue > 0) {
     const tv = secondaryPool.transmutationValue;
     switch (secondaryPool.transmutationOutputKey) {
-      case 'flat_cold_and_fire_each': // 1B: 法力上限×.03→冰火点伤各/30
+      case 'flat_cold_and_fire_each':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_1B_flat_cold',
@@ -876,7 +1213,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'summon_ias_pct_pts': // 2A: 统御×.4→召唤攻速/25
+      case 'summon_ias_pct_pts':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_2A_summon_ias',
@@ -889,7 +1226,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'poison_chance_pct_pts': // 2B: 统御×.3→施毒几率/25
+      case 'poison_chance_pct_pts':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_2B_poison_chance',
@@ -902,7 +1239,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'melee_flat_phys': // 4A: 最大血×.01→近战点伤/45
+      case 'melee_flat_phys':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_4A_melee_flat_phys',
@@ -916,7 +1253,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'slam_flat_fire': // 4B: 最大血×.025→重击点伤/100
+      case 'slam_flat_fire':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_4B_slam_flat_fire',
@@ -930,7 +1267,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'spell_flat_magic': // 5A: 光环效果×.6→法术魔点伤/40
+      case 'spell_flat_magic':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_5A_spell_flat_magic',
@@ -943,7 +1280,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'reflect_flat_phys': // 5B: 护甲×.005→反伤/100
+      case 'reflect_flat_phys':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_5B_reflect_flat_phys',
@@ -956,7 +1293,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'charge_retention_pct_pts': // 6B: IAS×.2→保球率点/12 (subject to 85% cap!)
+      case 'charge_retention_pct_pts':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_6B_charge_retention',
@@ -990,7 +1327,7 @@ export function compileCharacterSnapshotV3(
           incWardCapRatio: incWardCap,
         });
         break;
-      case 'split_proj_inc_pct_pts': // 7B: 穿刺率×.25→分裂子弹增伤/25
+      case 'split_proj_inc_pct_pts':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_7B_split_inc',
@@ -1003,7 +1340,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'pack_assist_inc_pct_pts': // 8B: 统御×.5→兽群协击普通增伤/30
+      case 'pack_assist_inc_pct_pts':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
             id: 'mastery::sec_transmute_8B_pack_assist_inc',
@@ -1016,7 +1353,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'cd_recovery_pct_pts': // 3A: FCR×.15→冷却恢复/20
+      case 'cd_recovery_pct_pts':
         postTransmuteSpeedsPctPts.cdRecovery += tv;
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
@@ -1030,7 +1367,7 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      case 'field_period_speed_pct_pts': // 8A: 统御×.3→持续场周期速/20
+      case 'field_period_speed_pct_pts':
         postTransmuteSpeedsPctPts.period += tv;
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
@@ -1044,27 +1381,9 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      // Note: 1A (`elem_trigger_chance_pct_pts`), 3B (`ward_on_paid_flat`),
-      // 6A (`hit_trigger_chance_pct_pts`), and 7A (`projectile_chain_count`)
-      // are consumed directly from `secondaryPool` in combat runtime & preview!
     }
   }
 
-  const mainHandItem = slot.equippedUids.main_hand ? snapshot.ledger[slot.equippedUids.main_hand] : undefined;
-  const mainHandWeapon = buildWeaponHandStats(
-    'main',
-    mainHandItem,
-    effectsByEquipSlot.main_hand ?? [],
-    registry
-  );
-  const offHandWeapon = buildWeaponHandStats(
-    'off',
-    offHandItem,
-    effectsByEquipSlot.off_hand ?? [],
-    registry
-  );
-
-  const routePolarity: RoutePolarityV3 = slot.routePolarity ?? 'cold';
   const summonFormation: SummonFormationPreferenceV3 = slot.summonFormation ?? 'legion';
 
   const equipFingerprint = HERO_ACTIVE_EQUIP_SLOTS.map(s => {
@@ -1078,23 +1397,32 @@ export function compileCharacterSnapshotV3(
         return c ? `${c.uid}@${c.revision}` : `${cUid}@missing`;
       })
       .join(',');
-    return `${s}:${it.uid}@${it.revision}[${socFp}]`;
+    const durTag = it.durability && it.durability.current <= 0 ? ':broken' : '';
+    return `${s}:${it.uid}@${it.revision}${durTag}[${socFp}]`;
   }).join('|');
 
-  const cacheKey = [
-    snapshot.domain,
-    slot.slotId,
-    `L${slot.level}`,
-    `A${slot.allocatedAttrs.str}.${slot.allocatedAttrs.dex}.${slot.allocatedAttrs.vit}.${slot.allocatedAttrs.ene}`,
-    `${slot.primaryMastery}:${slot.routeBranch}:${slot.mutexNode}:${routePolarity}:${summonFormation}`,
-    `${slot.secondaryMastery ?? 'none'}:${slot.secRouteBranch}`,
-    `P${slot.priHardRanks.P}Q${slot.priHardRanks.Q}T${slot.priHardRanks.T}U${slot.priHardRanks.U}`,
-    `r${slot.secHardRanks.r}t${slot.secHardRanks.t}k${slot.secHardRanks.k}`,
-    equipFingerprint,
-    slot.currentMapId,
-    registry.contentRev,
-    registry.contentDigestSha256.slice(0, 16),
-  ].join('::');
+  const charmFingerprint =
+    slot.activeCharmPlacements && slot.activeCharmPlacements.length > 0
+      ? `::charms[${slot.activeCharmPlacements
+          .map(p => `${p.uid}@${p.col},${p.row}x${p.height}:${bagUidSet.has(p.uid) ? 1 : 0}`)
+          .join(',')}]`
+      : '';
+
+  const cacheKey =
+    [
+      snapshot.domain,
+      slot.slotId,
+      `L${slot.level}`,
+      `A${slot.allocatedAttrs.str}.${slot.allocatedAttrs.dex}.${slot.allocatedAttrs.vit}.${slot.allocatedAttrs.ene}`,
+      `${slot.primaryMastery}:${slot.routeBranch}:${slot.mutexNode}:${routePolarity}:${summonFormation}`,
+      `${slot.secondaryMastery ?? 'none'}:${slot.secRouteBranch}`,
+      `P${slot.priHardRanks.P}Q${slot.priHardRanks.Q}T${slot.priHardRanks.T}U${slot.priHardRanks.U}`,
+      `r${slot.secHardRanks.r}t${slot.secHardRanks.t}k${slot.secHardRanks.k}`,
+      equipFingerprint,
+      slot.currentMapId,
+      registry.contentRev,
+      registry.contentDigestSha256.slice(0, 16),
+    ].join('::') + charmFingerprint;
 
   const compiledDigestSha256 = sha256HexV3(
     canonicalizeJsonV3({
@@ -1215,11 +1543,26 @@ export function evaluateCompiledSkillHitV3(params: {
         : compiled.speedsPctPts.fcr;
   const baseFrames = driver === 'ias' ? handStats.baseFrames : undefined;
 
+  let extraFlatFrameDelta = params.flatFrameDelta ?? 0;
+  for (const eff of compiled.effects) {
+    if (eff.key === 'action_frame_delta' && eff.op === 'flat') {
+      if (
+        eff.condition.kind === 'has_tag' &&
+        (params.tagProfile.forms.includes(eff.condition.tag as any) ||
+          params.tagProfile.mode === eff.condition.tag)
+      ) {
+        extraFlatFrameDelta += eff.normalizedValue;
+      } else if (eff.condition.kind === 'always') {
+        extraFlatFrameDelta += eff.normalizedValue;
+      }
+    }
+  }
+
   const actionFrames = calcActionFramesV3({
     driver,
     baseFrames,
     speedPctPts,
-    flatFrameDelta: params.flatFrameDelta ?? 0,
+    flatFrameDelta: extraFlatFrameDelta,
   });
 
   // Add native secondary resonance bonus (+0.5%/r) if skill natively includes secondaryElement BEFORE gear conversion

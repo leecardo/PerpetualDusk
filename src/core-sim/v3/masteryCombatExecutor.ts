@@ -32,6 +32,7 @@ import type {
   PendingHeroActionWindupV3,
 } from './combatLoop';
 import {
+  collectActiveS4EquipmentMechanicsV3,
   computeDynamicRouteHeroModifiersV3,
   ensureEnemyRouteDebuffV3,
   getKeystoneBuffDurationV3,
@@ -180,14 +181,16 @@ function getHeroGainModifiers(effects: readonly NormalizedEffectV3[]): {
 export function syncRouteFieldActionsToCatalogV3(state: CombatSimulationStateV3): void {
   const rt = state.routeRuntime;
   if (!rt || !rt.enabled) return;
+  const s4 = collectActiveS4EquipmentMechanicsV3(state.hero.compiled);
 
+  // CATALOG.md line 51: "5A锤的周期直击同时有法术、投射、场标签，周期独立成批，不接受初弹增量；U67或MB5可以转换其魔法原量"
   state.triggeredActionCatalog['holy_crusader.A.P'] = {
     actionId: 'holy_crusader.A.P',
     skillSlot: 'P',
     kind: 'place_field',
     tagProfile: {
       mode: 'spell',
-      forms: ['field', 'aoe'],
+      forms: ['projectile', 'field', 'aoe'],
       nativeElements: ['magic'],
       nature: 'direct',
     },
@@ -231,6 +234,7 @@ export function syncRouteFieldActionsToCatalogV3(state: CombatSimulationStateV3)
     routeCoeff: 0.8,
     addedDamageEffectiveness: 0.6,
     extraAilmentChancePctPts: u8AActive ? { ignite: 25 } : undefined,
+    extraIgniteBaseDurationFrames: s4.mechs.has('mech.MF8A_volcano_ignite_plus_25f') ? 25 : undefined,
   };
 }
 
@@ -353,9 +357,12 @@ export function selectNextRouteActionForPhase4V3(params: {
     activeBuffUntilByKey: hero.activeBuffUntilByKey,
     frame,
     currentLife: hero.currentLife,
+    currentFury: hero.fury,
+    currentHeat: hero.heat,
     targetIsMarked,
   });
   const gainMods = getHeroGainModifiers(c.effects);
+  const s4 = collectActiveS4EquipmentMechanicsV3(c);
 
   const isSlotReady = (slot: 'P' | 'Q' | 'T' | 'U', actionId: string): boolean => {
     if (!tree.slots[slot].unlocked) return false;
@@ -368,18 +375,17 @@ export function selectNextRouteActionForPhase4V3(params: {
   const qMinus2 = frame < rt.ksNextQMinus2FUntilFrame ? -2 : 0;
   const qFreeMana = frame < rt.ksNextQFreeManaUntilFrame;
 
-  // Steady-state frame delta for 3A (`58..88`, or `50..90` with `3AL`), read BEFORE P adds heat (`BUILDS.md #16`)!
+  // Steady-state frame delta for 3A (`58..88`, or `50..90` with `3AL`, shifted by U39 `+5` or 3A-D `-8`), read BEFORE P adds heat (`BUILDS.md #16`)!
   const uKey = `sustain_U:${routeKey}`;
   const uActive = (hero.activeBuffUntilByKey[uKey] ?? 0) > frame;
-  const steadyLow = mutex === 'L' ? 50 : 58;
-  const steadyHigh = mutex === 'L' ? 90 : 88;
-  const steady3ADelta =
+  const steadyLow = (mutex === 'L' ? 50 : 58) - s4.steadyHeatBandWiden;
+  const steadyHigh = (mutex === 'L' ? 90 : 88) + s4.steadyHeatBandWiden;
+  const inSteady3A =
     routeKey === 'horadric_arcanist.A' &&
     uActive &&
     hero.heat >= steadyLow - 1e-9 &&
-    hero.heat <= steadyHigh + 1e-9
-      ? -2
-      : 0;
+    hero.heat <= steadyHigh + 1e-9;
+  const steady3ADelta = inSteady3A ? -2 + s4.steadyHeatExtraFrameDelta : 0;
 
   const costMult1A = routeKey === 'storm_sorcery.A' && mutex === 'L' ? 1.4 : 1.0;
 
@@ -589,7 +595,7 @@ export function selectNextRouteActionForPhase4V3(params: {
         }
         break;
 
-      case 'holy_crusader.A': // 5A-T 敕令: 精英在场标记75F, 锤心移至目标
+      case 'holy_crusader.A': // 5A-T 敕令: 精英在场标记75F, 锤心移至目标 (5A-D 禁追踪移动锤心但仍可标记)
         tCondMet = anyEliteOrBoss;
         if (tCondMet) {
           tSpec = {
@@ -753,8 +759,8 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'primal_druid.B': { // 8B-T 呼狼: 缺狼召1只 ("8B缺狼指低于有效狼上限且容量够")
-        const wolfCap = mutex === 'L' ? 3 : 1;
+      case 'primal_druid.B': { // 8B-T 呼狼: 缺狼召1只 ("8B缺狼指低于有效狼上限且容量够", U46/C03/8B-D 累加 wolfCapBonus)
+        const wolfCap = Math.max(0, (mutex === 'L' ? 3 : 1) + s4.wolfCapBonus);
         const aliveWolves = state.summons.filter(
           s => s.currentLife > 0 && s.kind === 'wolf'
         ).length;
@@ -803,7 +809,8 @@ export function selectNextRouteActionForPhase4V3(params: {
   const qSkill = kit.skills.Q;
   if (isSlotReady('Q', qSkill.skillId)) {
     let qSpec: CombatActionSpecV3 | null = null;
-    const manaMultQ = qFreeMana ? 0 : costMult1A;
+    const s1aFreeQ = routeKey === 'storm_sorcery.A' && rt.s1aNextQFreeMana;
+    const manaMultQ = qFreeMana || s1aFreeQ ? 0 : costMult1A;
 
     switch (routeKey) {
       case 'storm_sorcery.A': { // 1A-Q 连弧: 1.25S电/.8/14, >=3敌跳2(1AR跳1); 单体(<3敌)满3耗尽折射第二段.45(1AR .75)
@@ -846,31 +853,34 @@ export function selectNextRouteActionForPhase4V3(params: {
             costs: { mana: 14 * manaMultQ },
             routeCustomMeta: {
               kind: '1A_Q_refract_single',
-              secondSegmentWeight: mutex === 'R' ? 0.75 : 0.45,
+              secondSegmentWeight:
+                (mutex === 'R' ? 0.75 : 0.45) + (s4.mechs.has('mech.1A_K2_refract_25') ? 0.25 : 0),
             },
           };
         }
         break;
       }
 
-      case 'storm_sorcery.B': { // 1B-Q 焰印: 1.4S火(1BL 1.2S; 1BR按极化色)/1.2/12, 寒>=50或上次P, 范围
+      case 'storm_sorcery.B': { // 1B-Q 焰印 (1B-D: Q改为2S火单体禁范围)
         const targetChill = targetEnemy.ailments.chillAmount;
         if (targetChill >= 50 - 1e-9 || rt.lastPrimaryCastSlot === 'P') {
-          const elemQ: ElementV3 = mutex === 'R' ? rt.polarity : 'fire';
-          const coeffQ = mutex === 'L' ? 1.2 : 1.4;
+          const is1BD = s4.replaces.has('replace_form.1B_D_single_2s_fire');
+          const elemQ: ElementV3 = is1BD ? 'fire' : mutex === 'R' ? rt.polarity : 'fire';
+          const coeffQ = is1BD ? 2.0 : mutex === 'L' ? 1.2 : 1.4;
           qSpec = {
             actionId: qSkill.skillId,
             skillSlot: 'Q',
             kind: 'direct_hit',
             tagProfile: {
               ...qSkill.tagProfile,
+              forms: is1BD ? ['projectile'] : qSkill.tagProfile.forms,
               nativeElements: [elemQ],
             },
             speedDriver: 'fcr_normal',
             flatFrameDelta: spellMinus2 + qMinus2,
             rangeGrids: 8,
-            aoeRadiusGrids: 3,
-            aoeMaxTargets: 5,
+            aoeRadiusGrids: is1BD ? undefined : 3,
+            aoeMaxTargets: is1BD ? undefined : 5,
             baseSourceKind: 'spell',
             spellElement: elemQ,
             routeCoeff: coeffQ,
@@ -993,28 +1003,51 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'necrotic_artifice.B': { // 2B-Q 尸爆: 耗1尸(2BR耗2尸)9蓝, 1.6S(2BL 1.2S; 2BR 2.4S)物毒各半/.8, 范围
-        const reqCorpses = mutex === 'R' ? 2 : 1;
-        if (state.corpses.length >= reqCorpses) {
-          const totalS = mutex === 'L' ? 1.2 : mutex === 'R' ? 1.6 + 0.4 * reqCorpses : 1.6;
-          const halfBase = 0.5 * totalS * c.spellScaleS;
-          const explicitVec: Vec6 = [halfBase, 0, 0, 0, halfBase, 0];
-          qSpec = {
-            actionId: qSkill.skillId,
-            skillSlot: 'Q',
-            kind: 'direct_hit',
-            tagProfile: qSkill.tagProfile,
-            speedDriver: 'fcr_normal',
-            flatFrameDelta: spellMinus2 + qMinus2,
-            rangeGrids: 8,
-            aoeRadiusGrids: 3,
-            aoeMaxTargets: 5,
-            baseSourceKind: 'explicit_vec6',
-            explicitBaseVec: explicitVec,
-            routeCoeff: 1.0,
-            addedDamageEffectiveness: 0.8,
-            costs: { mana: 9 * manaMultQ, corpse: reqCorpses },
-          };
+      case 'necrotic_artifice.B': { // 2B-Q 尸爆 (2B-D: Q改为耗尽尸体每尸.7S毒单体)
+        const is2BD = s4.replaces.has('replace_form.2B_D_all_corpse_poison');
+        const reqCorpses = is2BD ? state.corpses.length : mutex === 'R' ? 2 : 1;
+        if (reqCorpses >= 1 && state.corpses.length >= reqCorpses) {
+          if (is2BD) {
+            const poisonBase = 0.7 * reqCorpses * c.spellScaleS;
+            qSpec = {
+              actionId: qSkill.skillId,
+              skillSlot: 'Q',
+              kind: 'direct_hit',
+              tagProfile: {
+                ...qSkill.tagProfile,
+                forms: [],
+                nativeElements: ['poison'],
+              },
+              speedDriver: 'fcr_normal',
+              flatFrameDelta: spellMinus2 + qMinus2,
+              rangeGrids: 8,
+              baseSourceKind: 'explicit_vec6',
+              explicitBaseVec: [0, 0, 0, 0, poisonBase, 0],
+              routeCoeff: 1.0,
+              addedDamageEffectiveness: 0.8,
+              costs: { mana: 9 * manaMultQ, corpse: reqCorpses },
+            };
+          } else {
+            const totalS = mutex === 'L' ? 1.2 : mutex === 'R' ? 1.6 + 0.4 * reqCorpses : 1.6;
+            const halfBase = 0.5 * totalS * c.spellScaleS;
+            const explicitVec: Vec6 = [halfBase, 0, 0, 0, halfBase, 0];
+            qSpec = {
+              actionId: qSkill.skillId,
+              skillSlot: 'Q',
+              kind: 'direct_hit',
+              tagProfile: qSkill.tagProfile,
+              speedDriver: 'fcr_normal',
+              flatFrameDelta: spellMinus2 + qMinus2,
+              rangeGrids: 8,
+              aoeRadiusGrids: 3,
+              aoeMaxTargets: 5,
+              baseSourceKind: 'explicit_vec6',
+              explicitBaseVec: explicitVec,
+              routeCoeff: 1.0,
+              addedDamageEffectiveness: 0.8,
+              costs: { mana: 9 * manaMultQ, corpse: reqCorpses },
+            };
+          }
         }
         break;
       }
@@ -1043,9 +1076,10 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'horadric_arcanist.B': { // 3B-Q 奇点: 1.6S魔/1.5/14, 热>=80(3BR 100)全耗, 每热+.015S(3BL .012S, 3BR .022S), 范围
+      case 'horadric_arcanist.B': { // 3B-Q 奇点 (3B-D: 每热再+.01S但停机20F)
         const minHeat = mutex === 'R' ? 100 : 80;
-        const perHeatS = mutex === 'L' ? 0.012 : mutex === 'R' ? 0.022 : 0.015;
+        const extra3BD = s4.mechs.has('mech.3B_D_extra_heat_shutdown_20f') ? 0.01 : 0;
+        const perHeatS = (mutex === 'L' ? 0.012 : mutex === 'R' ? 0.022 : 0.015) + extra3BD;
         if (hero.heat >= minHeat - 1e-9) {
           qSpec = {
             actionId: qSkill.skillId,
@@ -1074,8 +1108,10 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'zealot_penitent.A': { // 4A-Q 旋风: 怒>=24耗24, 范围, 左右手各.8W(4AR .6W)/.65(4AL .95), 两段间隔3F
-        if (hero.fury >= 24 - 1e-9) {
+      case 'zealot_penitent.A': { // 4A-Q 旋风 (4A-D: Q改为三段各.6W耗36怒)
+        const is4AD = s4.replaces.has('replace_form.4A_D_3seg_36fury');
+        const furyCost4A = is4AD ? 36 : 24;
+        if (hero.fury >= furyCost4A - 1e-9) {
           qSpec = {
             actionId: qSkill.skillId,
             skillSlot: 'Q',
@@ -1088,26 +1124,32 @@ export function selectNextRouteActionForPhase4V3(params: {
             aoeMaxTargets: 5,
             requiresWeapon: true,
             dualWieldAlternate: hero.dualWieldAuthorized && Boolean(c.offHandWeapon.weaponUid),
-            segmentCount: hero.dualWieldAuthorized && Boolean(c.offHandWeapon.weaponUid) ? 2 : 1,
+            segmentCount: is4AD
+              ? 3
+              : hero.dualWieldAuthorized && Boolean(c.offHandWeapon.weaponUid)
+                ? 2
+                : 1,
             segmentIntervalFrames: 3,
             baseSourceKind: 'weapon',
-            routeCoeff: mutex === 'R' ? 0.6 : 0.8,
+            routeCoeff: is4AD ? 0.6 : mutex === 'R' ? 0.6 : 0.8,
             addedDamageEffectiveness: mutex === 'L' ? 0.95 : 0.65,
             procCoeffCap: mutex === 'L' ? 0.4 : undefined,
             procCoeffOverride: mutex === 'R' ? 1.0 : undefined,
-            costs: { fury: 24 },
+            costs: { fury: furyCost4A },
           };
         }
         break;
       }
 
-      case 'zealot_penitent.B': { // 4B-Q 舍身: 1.9W/1.5, 血>35%(4BR >15%)且上次P, 付最大血8%(4BR <35%付4%并得2倍盾), 每实付血加1.2物(4BL 1.0)
+      case 'zealot_penitent.B': { // 4B-Q 舍身 (4B-D: Q无血线门槛不再吸取; 4B-K1: 额外付血项+0.6)
         const hpRatio = hero.currentLife / Math.max(1, c.maxLife);
-        const minHpRatio = mutex === 'R' ? 0.15 : 0.35;
-        if (hpRatio > minHpRatio + 1e-12 && rt.lastPrimaryCastSlot === 'P') {
+        const is4BD = s4.replaces.has('replace_form.4B_D_no_floor_no_leech');
+        const minHpRatio = is4BD ? 0 : mutex === 'R' ? 0.15 : 0.35;
+        if ((is4BD || hpRatio > minHpRatio + 1e-12) && rt.lastPrimaryCastSlot === 'P') {
           const isLowLife4BR = mutex === 'R' && hpRatio < 0.35 - 1e-12;
           const lifeCostRatio = isLowLife4BR ? 0.04 : 0.08;
           const rawLifeCost = c.maxLife * lifeCostRatio;
+          const k1Bonus = s4.mechs.has('mech.4B_K1_q_paid_life_60') ? 0.6 : 0;
           qSpec = {
             actionId: qSkill.skillId,
             skillSlot: 'Q',
@@ -1122,7 +1164,7 @@ export function selectNextRouteActionForPhase4V3(params: {
             baseSourceKind: 'weapon',
             routeCoeff: 1.9,
             addedDamageEffectiveness: 1.5,
-            perPaidLifePhysBonus: mutex === 'L' ? 1.0 : 1.2,
+            perPaidLifePhysBonus: (mutex === 'L' ? 1.0 : 1.2) + k1Bonus,
             costs: { life: rawLifeCost },
             routeCustomMeta: {
               kind: '4B_Q_sacrifice',
@@ -1169,9 +1211,10 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'holy_crusader.B': { // 5B-Q 裁决: 满3耗尽, 1.5W(5BR .75W)/1/6加护甲×.12物(5BL .20), 范围
+      case 'holy_crusader.B': { // 5B-Q 裁决 (5B-D: 挡反翻倍主动武器项归零)
         if (c.hasShieldEquipped && rt.judgmentStacks >= 3) {
           const armorCoeff = mutex === 'L' ? 0.20 : 0.12;
+          const zeroW = s4.mechs.has('mech.5B_D_double_thorn_zero_w');
           qSpec = {
             actionId: qSkill.skillId,
             skillSlot: 'Q',
@@ -1185,7 +1228,7 @@ export function selectNextRouteActionForPhase4V3(params: {
             requiresShield: true,
             requiresWeapon: true,
             baseSourceKind: 'weapon',
-            routeCoeff: mutex === 'R' ? 0.75 : 1.5,
+            routeCoeff: zeroW ? 0 : mutex === 'R' ? 0.75 : 1.5,
             addedDamageEffectiveness: 1.0,
             costs: { mana: 6 * manaMultQ },
             routeCustomMeta: {
@@ -1197,12 +1240,11 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'shadow_assassin.A': { // 6A-Q 超载: 塔满且至少一塔余寿<=50F, 10蓝令各塔立即射1S电/.6(6AR再射.5S)并拆除
+      case 'shadow_assassin.A': { // 6A-Q 超载 (6A-D: 塔限1周期减半)
         const baseSentryCap = mutex === 'L' ? 3 : 2;
-        const effSentryCap = calcEffectiveSentryCapV3(
-          baseSentryCap,
-          state.trapWhitelist.bonusSentryCap
-        );
+        const effSentryCap = s4.mechs.has('mech.6A_D_solo_sentry_half_period')
+          ? 1
+          : calcEffectiveSentryCapV3(baseSentryCap, state.trapWhitelist.bonusSentryCap);
         const activeSentries = state.sentries.filter(s => frame < s.endFrame);
         const earliestRem =
           activeSentries.length > 0
@@ -1229,20 +1271,23 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'shadow_assassin.B': { // 6B-Q 凤凰: >=3球(6BL >=2, 6BR >=6)耗全部, 1W/1/6, 每实耗球加.3W(6BL .22W)火, 范围
+      case 'shadow_assassin.B': { // 6B-Q 凤凰 (6B-D: Q改为单体每球再+.2W火)
+        const is6BD = s4.replaces.has('replace_form.6B_D_single_extra_20w');
         const minBalls = mutex === 'L' ? 2 : mutex === 'R' ? 6 : 3;
-        const perBallW = mutex === 'L' ? 0.22 : 0.30;
+        const perBallW = (mutex === 'L' ? 0.22 : 0.30) + (is6BD ? 0.20 : 0);
         if (hero.charges >= minBalls) {
           qSpec = {
             actionId: qSkill.skillId,
             skillSlot: 'Q',
             kind: 'direct_hit',
-            tagProfile: qSkill.tagProfile,
+            tagProfile: is6BD
+              ? { ...qSkill.tagProfile, forms: qSkill.tagProfile.forms.filter(f => f !== 'aoe') }
+              : qSkill.tagProfile,
             speedDriver: 'ias',
             flatFrameDelta: qMinus2,
             rangeGrids: 2,
-            aoeRadiusGrids: 3,
-            aoeMaxTargets: 5,
+            aoeRadiusGrids: is6BD ? undefined : 3,
+            aoeMaxTargets: is6BD ? undefined : 5,
             requiresWeapon: true,
             dualWieldAlternate: true,
             baseSourceKind: 'weapon',
@@ -1255,14 +1300,109 @@ export function selectNextRouteActionForPhase4V3(params: {
               perConsumedWeaponBonusW: perBallW,
               bonusElement: 'fire',
             },
+            routeCustomMeta: {
+              kind: '6B_Q_phoenix',
+              wasFull6ChargesAtStart: hero.charges >= 6,
+            },
           };
         }
         break;
       }
 
-      case 'valkyrie_ranger.A': { // 7A-Q 齐射: >=3敌发3箭(7AL 5箭)各.9W/.8/共9蓝(7AR改1箭2W +15暴率 +3F); <3敌满3消耗改2W(7AL 1.6W)/1.5/9单箭
+      case 'valkyrie_ranger.A': { // 7A-Q 齐射 (7A-D / J39 / J40 / 7A-K2 / MF7A)
         const frameDelta7AQ = (mutex === 'R' ? 3 : 0) + qMinus2;
-        if (aliveCount >= 3) {
+        const mf7aPierce =
+          s4.mechs.has('mech.MF7A_marked_guaranteed_pierce') && targetIsMarked ? 1.0 : 0;
+        const scatter7AK2 =
+          s4.mechs.has('mech.7A_K2_scatter_and_fire_burst') && !s4.disableSpecialScatter;
+
+        if (s4.replaces.has('replace_form.7A_D_single_3w_full_aim')) {
+          if (rt.aimStacks >= 3) {
+            qSpec = {
+              actionId: qSkill.skillId,
+              skillSlot: 'Q',
+              kind: 'projectile_batch',
+              tagProfile: qSkill.tagProfile,
+              speedDriver: 'ias',
+              flatFrameDelta: frameDelta7AQ,
+              rangeGrids: 10,
+              requiresWeapon: true,
+              dualWieldAlternate: true,
+              baseSourceKind: 'weapon',
+              routeCoeff: 3.0,
+              addedDamageEffectiveness: 1.5,
+              costs: { mana: 9 * manaMultQ },
+              projectileSpec: {
+                count: 1,
+                pierceChanceBonusRatio: dynMods.extraPierceChanceRatio + mf7aPierce,
+                specialScatterAuthorized: scatter7AK2,
+              },
+              routeCustomMeta: {
+                kind: '7A_Q_consume_aim_3',
+                extraCritPctPts: mutex === 'R' ? 15 : 0,
+              },
+            };
+          }
+        } else if (s4.replaces.has('replace_form.J39_7A_single_return_18w')) {
+          if (aliveCount >= 3 || rt.aimStacks >= 3) {
+            qSpec = {
+              actionId: qSkill.skillId,
+              skillSlot: 'Q',
+              kind: 'projectile_batch',
+              tagProfile: qSkill.tagProfile,
+              speedDriver: 'ias',
+              flatFrameDelta: frameDelta7AQ,
+              rangeGrids: 10,
+              requiresWeapon: true,
+              dualWieldAlternate: true,
+              baseSourceKind: 'weapon',
+              routeCoeff: 1.8,
+              addedDamageEffectiveness: 1.0,
+              costs: { mana: 9 * manaMultQ },
+              projectileSpec: {
+                count: 1,
+                pierceChanceBonusRatio: dynMods.extraPierceChanceRatio + mf7aPierce,
+                returnAuthorized: true,
+                specialScatterAuthorized: scatter7AK2,
+              },
+              routeCustomMeta:
+                rt.aimStacks >= 3
+                  ? { kind: '7A_Q_consume_aim_3', extraCritPctPts: mutex === 'R' ? 15 : 0 }
+                  : mutex === 'R'
+                    ? { kind: '7AR_extra_crit_15', extraCritPctPts: 15 }
+                    : undefined,
+            };
+          }
+        } else if (s4.replaces.has('replace_form.J40_7A_5arrow_no_scatter')) {
+          if (aliveCount >= 3 || rt.aimStacks >= 3) {
+            qSpec = {
+              actionId: qSkill.skillId,
+              skillSlot: 'Q',
+              kind: 'projectile_batch',
+              tagProfile: qSkill.tagProfile,
+              speedDriver: 'ias',
+              flatFrameDelta: frameDelta7AQ,
+              rangeGrids: 10,
+              requiresWeapon: true,
+              dualWieldAlternate: true,
+              baseSourceKind: 'weapon',
+              routeCoeff: 0.7,
+              addedDamageEffectiveness: 0.8,
+              costs: { mana: 9 * manaMultQ },
+              projectileSpec: {
+                count: 5,
+                pierceChanceBonusRatio: dynMods.extraPierceChanceRatio + mf7aPierce,
+                specialScatterAuthorized: false,
+              },
+              routeCustomMeta:
+                rt.aimStacks >= 3
+                  ? { kind: '7A_Q_consume_aim_3', extraCritPctPts: mutex === 'R' ? 15 : 0 }
+                  : mutex === 'R'
+                    ? { kind: '7AR_extra_crit_15', extraCritPctPts: 15 }
+                    : undefined,
+            };
+          }
+        } else if (aliveCount >= 3) {
           const arrowCount = mutex === 'R' ? 1 : mutex === 'L' ? 5 : 3;
           const coeff = mutex === 'R' ? 2.0 : 0.9;
           const eff = mutex === 'R' ? 1.5 : 0.8;
@@ -1282,7 +1422,8 @@ export function selectNextRouteActionForPhase4V3(params: {
             costs: { mana: 9 * manaMultQ },
             projectileSpec: {
               count: arrowCount,
-              pierceChanceBonusRatio: dynMods.extraPierceChanceRatio,
+              pierceChanceBonusRatio: dynMods.extraPierceChanceRatio + mf7aPierce,
+              specialScatterAuthorized: scatter7AK2,
             },
             routeCustomMeta:
               mutex === 'R' ? { kind: '7AR_extra_crit_15', extraCritPctPts: 15 } : undefined,
@@ -1305,7 +1446,8 @@ export function selectNextRouteActionForPhase4V3(params: {
             costs: { mana: 9 * manaMultQ },
             projectileSpec: {
               count: 1,
-              pierceChanceBonusRatio: dynMods.extraPierceChanceRatio,
+              pierceChanceBonusRatio: dynMods.extraPierceChanceRatio + mf7aPierce,
+              specialScatterAuthorized: scatter7AK2,
             },
             routeCustomMeta: {
               kind: '7A_Q_consume_aim_3',
@@ -1341,8 +1483,9 @@ export function selectNextRouteActionForPhase4V3(params: {
               count: 1,
               chainCount: chainQ,
               splitCount: splitQ,
-              returnAuthorized: returnNext,
-              specialScatterAuthorized: mutex === 'R',
+              extraSplitAfterChain: s4.mechs.has('mech.7B_K1_chain_keep_1_split') ? 1 : 0,
+              returnAuthorized: s4.disableReturn ? false : returnNext,
+              specialScatterAuthorized: mutex === 'R' && !s4.disableSpecialScatter,
             },
             routeCustomMeta: {
               kind: '7B_Q_thunder_split',
@@ -1377,12 +1520,17 @@ export function selectNextRouteActionForPhase4V3(params: {
             costs: { mana: 12 * manaMultQ },
             fieldSpec: {
               baseDurationFrames: 100,
-              basePeriodFrames: mutex === 'R' ? 15 : 20,
+              basePeriodFrames:
+                (mutex === 'R' ? 15 : 20) +
+                (s4.replaces.has('replace_form.8A_D_tracking_volcano_slow6f') ? 6 : 0),
               capForSkill: 1,
               radiusGrids: 3,
               maxTargetsPerTick: 5,
-              isTracking: false,
+              isTracking: s4.replaces.has('replace_form.8A_D_tracking_volcano_slow6f'),
             },
+            extraIgniteBaseDurationFrames: s4.mechs.has('mech.MF8A_volcano_ignite_plus_25f')
+              ? 25
+              : undefined,
           };
         }
         break;
@@ -1413,7 +1561,10 @@ export function selectNextRouteActionForPhase4V3(params: {
             costs: { mana: 6 * manaMultQ },
             routeCustomMeta: {
               kind: '8B_Q_quake',
-              armorFlatPhys: isBear ? dynMods.effectiveArmor * 0.10 : 0,
+              armorFlatPhys: isBear
+                ? dynMods.effectiveArmor *
+                  (0.10 + (s4.mechs.has('mech.8B_K2_bear_q_armor_08') ? 0.08 : 0))
+                : 0,
             },
           };
         }
@@ -1439,11 +1590,13 @@ export function selectNextRouteActionForPhase4V3(params: {
 
     switch (routeKey) {
       case 'storm_sorcery.A': {
-        const delta = (mutex === 'L' ? -2 : 0) + spellMinus2 + pMinus2;
+        const has1AD = s4.mechs.has('mech.1A_D_fast_double_mana');
+        const has1AK1 = s4.mechs.has('mech.1A_K1_p_chain_1');
+        const delta = (mutex === 'L' ? -2 : 0) + (has1AD ? -2 : 0) + spellMinus2 + pMinus2;
         pSpec = {
           actionId: pSkill.skillId,
           skillSlot: 'P',
-          kind: pPierce2Active ? 'projectile_batch' : 'direct_hit',
+          kind: pPierce2Active || has1AK1 ? 'projectile_batch' : 'direct_hit',
           tagProfile: pSkill.tagProfile,
           speedDriver: 'fcr_arc',
           flatFrameDelta: delta,
@@ -1452,10 +1605,17 @@ export function selectNextRouteActionForPhase4V3(params: {
           spellElement: 'light',
           routeCoeff: 0.95,
           addedDamageEffectiveness: 0.9,
-          costs: { mana: 5 * costMult1A },
-          projectileSpec: pPierce2Active
-            ? { count: 1, pierceChanceBonusRatio: 1.0, maxPierces: 2, isHoming: true }
-            : undefined,
+          costs: { mana: 5 * costMult1A * (has1AD ? 2 : 1) },
+          projectileSpec:
+            pPierce2Active || has1AK1
+              ? {
+                  count: 1,
+                  pierceChanceBonusRatio: pPierce2Active ? 1.0 : 0,
+                  maxPierces: pPierce2Active ? 2 : 0,
+                  chainCount: has1AK1 ? 1 : 0,
+                  isHoming: true,
+                }
+              : undefined,
         };
         break;
       }
@@ -1597,7 +1757,9 @@ export function selectNextRouteActionForPhase4V3(params: {
         };
         break;
 
-      case 'zealot_penitent.B':
+      case 'zealot_penitent.B': {
+        const baseHeal4BP = mutex === 'L' ? 0.04 : 0.02;
+        const multS4B = rt.s4bNextPDoubleHeal ? 2 : 1;
         pSpec = {
           actionId: pSkill.skillId,
           skillSlot: 'P',
@@ -1611,9 +1773,11 @@ export function selectNextRouteActionForPhase4V3(params: {
           routeCoeff: 1.15,
           addedDamageEffectiveness: 1.0,
           costs: {},
-          healMaxLifeRatioOnHitOnce: mutex === 'L' ? 0.04 : 0.02,
+          healMaxLifeRatioOnHitOnce: baseHeal4BP * multS4B,
+          routeCustomMeta: rt.s4bNextPDoubleHeal ? { kind: 'consume_s4b_double_heal' } : undefined,
         };
         break;
+      }
 
       case 'holy_crusader.A': {
         // ROUTES.md line 54: "5A已满且等待召回时同理（不续P，用普攻等待）"
@@ -1626,11 +1790,17 @@ export function selectNextRouteActionForPhase4V3(params: {
             frame < f.endFrame
         );
         if (activeHammers.length < effHammerCap) {
+          const is5AD = s4.replaces.has('replace_form.5A_D_fixed_wide_field');
+          const baseDur5A = (mutex === 'L' ? 60 : mutex === 'R' ? 120 : 75) + s4.hammerDurationDeltaFrames;
+          const basePer5A = Math.max(3, (mutex === 'R' ? 20 : 15) + s4.hammerPeriodDeltaFrames);
           pSpec = {
             actionId: pSkill.skillId,
             skillSlot: 'P',
             kind: 'place_field',
-            tagProfile: pSkill.tagProfile,
+            tagProfile: {
+              ...pSkill.tagProfile,
+              forms: ['projectile', 'field', 'aoe'],
+            },
             speedDriver: 'fcr_normal',
             flatFrameDelta: spellMinus2 + pMinus2,
             rangeGrids: 8,
@@ -1640,10 +1810,10 @@ export function selectNextRouteActionForPhase4V3(params: {
             addedDamageEffectiveness: 0.5,
             costs: { mana: 7 },
             fieldSpec: {
-              baseDurationFrames: mutex === 'L' ? 60 : mutex === 'R' ? 120 : 75,
-              basePeriodFrames: mutex === 'R' ? 20 : 15,
+              baseDurationFrames: Math.max(10, baseDur5A),
+              basePeriodFrames: basePer5A,
               capForSkill: baseHammerCap,
-              radiusGrids: 3,
+              radiusGrids: is5AD ? 5 : 3,
               maxTargetsPerTick: 5,
               isTracking: false,
             },
@@ -1654,37 +1824,41 @@ export function selectNextRouteActionForPhase4V3(params: {
 
       case 'holy_crusader.B':
         if (c.hasShieldEquipped) {
+          const s5bBuff = frame < rt.s5bNextPFreeAndFastUntilFrame;
+          const zeroW = s4.mechs.has('mech.5B_D_double_thorn_zero_w');
           pSpec = {
             actionId: pSkill.skillId,
             skillSlot: 'P',
             kind: 'direct_hit',
             tagProfile: pSkill.tagProfile,
             speedDriver: 'ias',
-            flatFrameDelta: pMinus2,
+            flatFrameDelta: pMinus2 + (s5bBuff ? -3 : 0),
             rangeGrids: 2,
             requiresShield: true,
             requiresWeapon: true,
             baseSourceKind: 'weapon',
-            routeCoeff: mutex === 'R' ? 0.4 : 0.8,
+            routeCoeff: zeroW ? 0 : mutex === 'R' ? 0.4 : 0.8,
             addedDamageEffectiveness: 0.75,
-            costs: { mana: 2 },
+            costs: { mana: s5bBuff ? 0 : 2 },
             routeCustomMeta: {
               kind: '5B_P_shield_bash',
               armorFlatPhys: dynMods.effectiveArmor * 0.06,
+              consumeS5BBuff: s5bBuff,
             },
           };
         }
         break;
 
       case 'shadow_assassin.A': {
-        // ROUTES.md lines 47 & 54: "满塔等待用普攻而非覆盖P" / "6A首塔到期前无可用Q且满员时不续P"
+        const is6AD = s4.mechs.has('mech.6A_D_solo_sentry_half_period');
         const baseSentryCap = mutex === 'L' ? 3 : 2;
-        const effSentryCap = calcEffectiveSentryCapV3(
-          baseSentryCap,
-          state.trapWhitelist.bonusSentryCap
-        );
+        const effSentryCap = is6AD
+          ? 1
+          : calcEffectiveSentryCapV3(baseSentryCap, state.trapWhitelist.bonusSentryCap);
         const activeSentries = state.sentries.filter(s => frame < s.endFrame);
         if (activeSentries.length < effSentryCap) {
+          const s6aFree = frame < rt.s6aNextDeployFreeUntilFrame;
+          const rawPeriod = mutex === 'L' ? 22 : 18;
           pSpec = {
             actionId: pSkill.skillId,
             skillSlot: 'P',
@@ -1697,28 +1871,36 @@ export function selectNextRouteActionForPhase4V3(params: {
             spellElement: 'light',
             routeCoeff: 0.55,
             addedDamageEffectiveness: 0.45,
-            costs: { mana: 8 },
+            costs: { mana: s6aFree ? 0 : 8 },
             sentrySpec: {
-              baseSentryCap,
+              baseSentryCap: is6AD ? 1 : baseSentryCap,
               baseDurationFrames: 150,
-              baseFirePeriodFrames: mutex === 'L' ? 22 : 18,
+              baseFirePeriodFrames: is6AD ? Math.max(3, Math.floor(rawPeriod * 0.5)) : rawPeriod,
               element: 'light',
               autoFireSpellScaleCoeff: 0.55,
               autoFireAddedEffectiveness: 0.45,
             },
+            routeCustomMeta: s6aFree ? { kind: 'consume_s6a_free_deploy' } : undefined,
           };
         }
         break;
       }
 
-      case 'shadow_assassin.B':
+      case 'shadow_assassin.B': {
+        const mf6bFast = s4.mechs.has('mech.MF6B_zero_charge_p_fast_2f') && hero.charges === 0 ? -2 : 0;
+        const dualClaws =
+          hero.dualWieldAuthorized &&
+          c.mainHandWeapon.familyCode === 'b09' &&
+          c.offHandWeapon.familyCode === 'b09';
+        const extraDualClawCharge =
+          s4.mechs.has('mech.6B_K1_dual_claw_extra_charge') && dualClaws ? 1 : 0;
         pSpec = {
           actionId: pSkill.skillId,
           skillSlot: 'P',
           kind: 'direct_hit',
           tagProfile: pSkill.tagProfile,
           speedDriver: 'ias',
-          flatFrameDelta: pMinus2,
+          flatFrameDelta: pMinus2 + mf6bFast,
           rangeGrids: 2,
           requiresWeapon: true,
           dualWieldAlternate: true,
@@ -1726,12 +1908,16 @@ export function selectNextRouteActionForPhase4V3(params: {
           routeCoeff: 0.85,
           addedDamageEffectiveness: 0.85,
           costs: {},
-          gainOnHitOncePerAction: { charge: 1 },
+          gainOnHitOncePerAction: { charge: 1 + extraDualClawCharge },
         };
         break;
+      }
 
       case 'valkyrie_ranger.A': {
         const ksReturn = frame < rt.ksNextSentryOrPReturnUntilFrame;
+        const k1Return = s4.mechs.has('mech.7A_K1_p_return');
+        const mf7aPierce =
+          s4.mechs.has('mech.MF7A_marked_guaranteed_pierce') && targetIsMarked ? 1.0 : 0;
         pSpec = {
           actionId: pSkill.skillId,
           skillSlot: 'P',
@@ -1749,9 +1935,9 @@ export function selectNextRouteActionForPhase4V3(params: {
           projectileSpec: {
             count: 1,
             pierceChanceBonusRatio:
-              dynMods.extraPierceChanceRatio + (pPierce2Active ? 1.0 : 0),
+              dynMods.extraPierceChanceRatio + mf7aPierce + (pPierce2Active ? 1.0 : 0),
             maxPierces: pPierce2Active ? 2 : undefined,
-            returnAuthorized: ksReturn,
+            returnAuthorized: !s4.disableReturn && (ksReturn || k1Return),
           },
           routeCustomMeta: ksReturn ? { kind: 'consume_ks_p_return' } : undefined,
         };
@@ -1785,8 +1971,9 @@ export function selectNextRouteActionForPhase4V3(params: {
             maxPierces: pPierce2Active ? 2 : undefined,
             chainCount: chainP,
             splitCount: splitP,
-            returnAuthorized: returnNext,
-            specialScatterAuthorized: mutex === 'R',
+            extraSplitAfterChain: s4.mechs.has('mech.7B_K1_chain_keep_1_split') ? 1 : 0,
+            returnAuthorized: s4.disableReturn ? false : returnNext,
+            specialScatterAuthorized: mutex === 'R' && !s4.disableSpecialScatter,
           },
           routeCustomMeta: {
             kind: '7B_P_javelin',
@@ -1797,7 +1984,8 @@ export function selectNextRouteActionForPhase4V3(params: {
         break;
       }
 
-      case 'primal_druid.A':
+      case 'primal_druid.A': {
+        const k1ExtraCap = s4.mechs.has('mech.8A_K1_tornado_cap_1') ? 1 : 0;
         pSpec = {
           actionId: pSkill.skillId,
           skillSlot: 'P',
@@ -1814,13 +2002,14 @@ export function selectNextRouteActionForPhase4V3(params: {
           fieldSpec: {
             baseDurationFrames: 90,
             basePeriodFrames: mutex === 'L' ? 14 : 18,
-            capForSkill: mutex === 'R' ? 1 : 2,
+            capForSkill: (mutex === 'R' ? 1 : 2) + k1ExtraCap,
             radiusGrids: 3,
             maxTargetsPerTick: 5,
             isTracking: mutex !== 'L',
           },
         };
         break;
+      }
 
       case 'primal_druid.B':
         pSpec = {
@@ -1886,6 +2075,48 @@ export function onRouteActionWindupPaidV3(params: {
   const rt = state.routeRuntime;
   const hero = state.hero;
   const c = hero.compiled;
+  const s4 = collectActiveS4EquipmentMechanicsV3(c);
+
+  // U08 (`blink_away_after_T`): 施放T后移离最近敌3格 ICD75F
+  if (
+    chosen.skillSlot === 'T' &&
+    s4.blinkAwayAfterTGrids > 0 &&
+    frame >= hero.nextBlinkAfterTReadyFrame
+  ) {
+    hero.nextBlinkAfterTReadyFrame = frame + s4.blinkAwayAfterTIcdFrames;
+    const dx = hero.x - params.targetEnemy.x;
+    const dy = hero.y - params.targetEnemy.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 1e-6) {
+      hero.x += (dx / dist) * s4.blinkAwayAfterTGrids;
+      hero.y += (dy / dist) * s4.blinkAwayAfterTGrids;
+    } else {
+      hero.x -= s4.blinkAwayAfterTGrids;
+    }
+  }
+
+  // C05 (`mana_paid_30_to_ward`): 每实付30蓝得40盾
+  const actualManaPaid = actualPaidRecord.mana ?? 0;
+  if (actualManaPaid > 0 && s4.manaPaid30ToWardFlat > 0) {
+    hero.c05PaidManaAccumulator += actualManaPaid;
+    const grants = Math.floor((hero.c05PaidManaAccumulator + 1e-12) / 30);
+    if (grants > 0) {
+      hero.c05PaidManaAccumulator = Math.max(0, hero.c05PaidManaAccumulator - grants * 30);
+      hero.currentWard = Math.min(
+        c.playerCaps.wardCap,
+        hero.currentWard + grants * s4.manaPaid30ToWardFlat
+      );
+    }
+  }
+
+  // U41 (`life_paid_to_ward_ratio`): 实付血后返盾等额
+  const actualLifePaidForU41 = actualPaidRecord.life ?? 0;
+  if (actualLifePaidForU41 > 0 && s4.lifePaidToWardRatio > 0) {
+    hero.currentWard = Math.min(
+      c.playerCaps.wardCap,
+      hero.currentWard + actualLifePaidForU41 * s4.lifePaidToWardRatio
+    );
+  }
 
   // 3B Secondary Transmutation (`魔：能量×.15→每次实付后得盾点/30，ICD25F`)
   const paidAnyPositive = Object.values(actualPaidRecord).some(v => (v ?? 0) > 0);
@@ -1916,6 +2147,7 @@ export function onRouteActionWindupPaidV3(params: {
   } else if (chosen.skillSlot === 'Q') {
     if (frame < rt.ksNextQMinus2FUntilFrame) rt.ksNextQMinus2FUntilFrame = 0;
     if (frame < rt.ksNextQFreeManaUntilFrame) rt.ksNextQFreeManaUntilFrame = 0;
+    if (rt.routeKey === 'storm_sorcery.A' && rt.s1aNextQFreeMana) rt.s1aNextQFreeMana = false;
   }
 
   const meta = chosen.routeCustomMeta;
@@ -1924,13 +2156,21 @@ export function onRouteActionWindupPaidV3(params: {
     rt.refractionStacks = 0;
   } else if (meta?.kind === '5B_P_shield_bash' || meta?.kind === '5B_Q_judgment') {
     if (meta.kind === '5B_Q_judgment') rt.judgmentStacks = 0;
+    if (meta.consumeS5BBuff) rt.s5bNextPFreeAndFastUntilFrame = 0;
     paidBonusVec[0] += Number(meta.armorFlatPhys || 0);
+  } else if (meta?.kind === 'consume_s4b_double_heal') {
+    rt.s4bNextPDoubleHeal = false;
+  } else if (meta?.kind === 'consume_s6a_free_deploy') {
+    rt.s6aNextDeployFreeUntilFrame = 0;
   } else if (meta?.kind === '7A_Q_consume_aim_3') {
     rt.aimStacks = 0;
   } else if (meta?.kind === '7B_Q_thunder_split') {
     const consumedMom = rt.momentumStacks;
     rt.momentumStacks = 0;
-    paidBonusVec[ELEMENT_INDEX_V3.light] += (0.5 + 0.1 * consumedMom) * c.spellScaleS;
+    const k2FullMomBonus =
+      consumedMom >= 4 && s4.mechs.has('mech.7B_K2_full_mom_60s_light') ? 0.6 : 0;
+    paidBonusVec[ELEMENT_INDEX_V3.light] +=
+      (0.5 + 0.1 * consumedMom + k2FullMomBonus) * c.spellScaleS;
     if (meta.consumeReturnBuff) rt.buff7BNextReturnUntilFrame = 0;
   } else if (meta?.kind === '7B_P_javelin') {
     if (meta.consumeReturnBuff) {
@@ -1946,22 +2186,60 @@ export function onRouteActionWindupPaidV3(params: {
     rt.buff1BPhaseAoePUntilFrame = 0;
   }
 
-  // Track P/Q alternation & 1B-U Bipolar mana recovery (`双极：冰火异色连续施放回4蓝，ICD15F`; `极化不触发双极`)
+  // S2A 4pc (`号令时全军提前5F`): when 2A-Q casts Command Mark (0 bone paid), advance summons by 5F
+  if (
+    rt.routeKey === 'necrotic_artifice.A' &&
+    chosen.skillSlot === 'Q' &&
+    chosen.markOrBuffSpec?.markDurationFrames &&
+    s4.mechs.has('mech.S2A_command_advance_5f')
+  ) {
+    for (const s of state.summons) {
+      if (s.currentLife > 0) {
+        s.nextAttackFrame = Math.max(frame, s.nextAttackFrame - 5);
+      }
+    }
+  }
+
+  // S6A 4pc (`超载后下一部署免蓝`)
+  if (
+    rt.routeKey === 'shadow_assassin.A' &&
+    chosen.skillSlot === 'Q' &&
+    s4.mechs.has('mech.S6A_overload_free_deploy')
+  ) {
+    rt.s6aNextDeployFreeUntilFrame = frame + 150;
+  }
+
+  // Track P/Q alternation & 1B-U Bipolar mana recovery + S1B 4pc (`交替两次后下一P范围`)
   if (chosen.skillSlot === 'P' || chosen.skillSlot === 'Q') {
     const curElem = chosen.tagProfile.nativeElements[0] ?? null;
+    const alternatedColdFire = Boolean(
+      curElem &&
+        rt.lastPrimaryNativeElem &&
+        ((curElem === 'cold' && rt.lastPrimaryNativeElem === 'fire') ||
+          (curElem === 'fire' && rt.lastPrimaryNativeElem === 'cold'))
+    );
     const u1BActive = (hero.activeBuffUntilByKey['sustain_U:storm_sorcery.B'] ?? 0) > frame;
     if (
       rt.routeKey === 'storm_sorcery.B' &&
       rt.mutexNode !== 'R' &&
       u1BActive &&
-      curElem &&
-      rt.lastPrimaryNativeElem &&
-      ((curElem === 'cold' && rt.lastPrimaryNativeElem === 'fire') ||
-        (curElem === 'fire' && rt.lastPrimaryNativeElem === 'cold')) &&
+      alternatedColdFire &&
       frame >= rt.next1BBipolarManaReadyFrame
     ) {
       hero.currentMana = Math.min(c.maxMana, hero.currentMana + 4);
       rt.next1BBipolarManaReadyFrame = frame + 15;
+    }
+    if (
+      rt.routeKey === 'storm_sorcery.B' &&
+      s4.mechs.has('mech.S1B_alt2_aoe_p') &&
+      rt.lastPrimaryCastSlot !== null &&
+      rt.lastPrimaryCastSlot !== chosen.skillSlot
+    ) {
+      rt.s1bAlternationCounter += 1;
+      if (rt.s1bAlternationCounter >= 2) {
+        rt.s1bAlternationCounter = 0;
+        rt.buff1BPhaseAoePUntilFrame = frame + 100;
+      }
     }
     rt.lastPrimaryCastSlot = chosen.skillSlot;
     rt.lastPrimaryNativeElem = curElem;
@@ -1970,6 +2248,31 @@ export function onRouteActionWindupPaidV3(params: {
   // 3B-U Entropy Ward (`熵盾：每消热1获最大血.2%盾`; `倾泻R护盾收益减半`; `实耗0无盾`)
   const actualHeatPaid = actualPaidRecord.heat ?? 0;
   if (actualHeatPaid > 0) {
+    // 3A-K2 (`泄热减T剩余15F`)
+    if (rt.routeKey === 'horadric_arcanist.A' && s4.mechs.has('mech.3A_K2_q_reduce_t_15f')) {
+      reduceTacticalCooldownFloor1FV3(state, frame, 15);
+    }
+    // 3B-K2 (`满热Q追加.4S魔`)
+    if (
+      rt.routeKey === 'horadric_arcanist.B' &&
+      chosen.skillSlot === 'Q' &&
+      actualHeatPaid >= 100 - 1e-9 &&
+      s4.mechs.has('mech.3B_K2_full_heat_40s')
+    ) {
+      paidBonusVec[ELEMENT_INDEX_V3.magic] += 0.4 * c.spellScaleS;
+    }
+    // S3B 4pc (`耗热≥80返20热`)
+    if (
+      rt.routeKey === 'horadric_arcanist.B' &&
+      actualHeatPaid >= 80 - 1e-9 &&
+      s4.mechs.has('mech.S3B_refund_20_heat')
+    ) {
+      hero.heat = Math.min(100, hero.heat + 20);
+    }
+    // MF3B (`实耗热一半回蓝`)
+    if (rt.routeKey === 'horadric_arcanist.B' && s4.mechs.has('mech.MF3B_paid_heat_half_mana')) {
+      hero.currentMana = Math.min(c.maxMana, hero.currentMana + actualHeatPaid * 0.5);
+    }
     const u3BActive = (hero.activeBuffUntilByKey['sustain_U:horadric_arcanist.B'] ?? 0) > frame;
     if (rt.routeKey === 'horadric_arcanist.B' && u3BActive) {
       const wardPerHeat = (rt.mutexNode === 'R' ? 0.001 : 0.002) * c.maxLife;
@@ -2022,6 +2325,13 @@ export function onRouteActionWindupPaidV3(params: {
     if (meta?.kind === '4B_Q_sacrifice' && meta.grantWard2xPaidLife) {
       hero.currentWard = Math.min(c.playerCaps.wardCap, hero.currentWard + actualLifePaid * 2);
     }
+    if (rt.routeKey === 'zealot_penitent.B' && s4.mechs.has('mech.S4B_3paid_double_p_heal')) {
+      rt.s4bLifePaidCounter += 1;
+      if (rt.s4bLifePaidCounter >= 3) {
+        rt.s4bLifePaidCounter = 0;
+        rt.s4bNextPDoubleHeal = true;
+      }
+    }
     if (rt.routeKey === 'zealot_penitent.B') {
       recordKeystoneEventAndExecuteV3({
         state,
@@ -2040,9 +2350,12 @@ export function onRouteActionWindupPaidV3(params: {
     }
   }
 
-  // 6B-Q Phoenix (`6B: 实耗球` keystone count)
+  // 6B-Q Phoenix (`6B: 实耗球` keystone count + 6B-K2 `耗球每颗回2蓝`)
   const actualChargesPaid = actualPaidRecord.charge ?? 0;
   if (actualChargesPaid > 0 && rt.routeKey === 'shadow_assassin.B') {
+    if (s4.mechs.has('mech.6B_K2_consume_charge_mana_2')) {
+      hero.currentMana = Math.min(c.maxMana, hero.currentMana + 2 * actualChargesPaid);
+    }
     recordKeystoneEventAndExecuteV3({
       state,
       frame,
@@ -2083,6 +2396,7 @@ export function tryResolveCustomRouteActionImpactV3(params: {
   const hero = state.hero;
   const c = hero.compiled;
   const gainMods = getHeroGainModifiers(c.effects);
+  const s4 = collectActiveS4EquipmentMechanicsV3(c);
   const primaryTarget =
     (windup.targetIdAtRelease &&
       state.enemies.find(
@@ -2175,8 +2489,10 @@ export function tryResolveCustomRouteActionImpactV3(params: {
     }
 
     case '3A_T_calibrate_heat_25': {
+      const prevHeat = hero.heat;
       const added = 25 * Math.max(0, 1 + gainMods.heatGainInc);
       hero.heat = Math.min(100, hero.heat + added);
+      maybeGrantS3ASteadyEntryWardV3(state, prevHeat, hero.heat, frame);
       check3AHeatOverloadV3(state, frame);
       if (primaryTarget) {
         recordKeystoneEventAndExecuteV3({
@@ -2233,12 +2549,14 @@ export function tryResolveCustomRouteActionImpactV3(params: {
           primaryTarget.markedUntilFrame,
           frame + Math.round(75 * Math.max(0, 1 + gainMods.markDurationInc))
         );
-        state.fields.moveAllFieldsForSkillTo(
-          hero.unitId,
-          'holy_crusader.A.P',
-          primaryTarget.x,
-          primaryTarget.y
-        );
+        if (!s4.replaces.has('replace_form.5A_D_fixed_wide_field')) {
+          state.fields.moveAllFieldsForSkillTo(
+            hero.unitId,
+            'holy_crusader.A.P',
+            primaryTarget.x,
+            primaryTarget.y
+          );
+        }
       }
       return true;
     }
@@ -2249,6 +2567,17 @@ export function tryResolveCustomRouteActionImpactV3(params: {
         'holy_crusader.A.P',
         frame
       );
+      if (recalled.length > 0) {
+        if (s4.mechs.has('mech.5A_K2_recall_ward_30s')) {
+          hero.currentWard = Math.min(
+            c.playerCaps.wardCap,
+            hero.currentWard + recalled.length * 0.3 * c.spellScaleS
+          );
+        }
+        if (s4.mechs.has('mech.S5A_recall_mana_3')) {
+          hero.currentMana = Math.min(c.maxMana, hero.currentMana + recalled.length * 3);
+        }
+      }
       const mercAura = getActiveMercenaryTeamAuraEffectV3(
         state.mercenary?.sheet.mercId ?? null,
         Boolean(state.mercenary?.alive)
@@ -2390,6 +2719,22 @@ export function tryResolveCustomRouteActionImpactV3(params: {
       let firstSentryHitEnemy: EnemyCombatUnitV3 | null = null;
 
       for (const s of activeSentries) {
+        if (s4.mechs.has('mech.6A_K2_sentry_death_50s')) {
+          fireSentryDeathExplosion6AK2V3({
+            state,
+            frame,
+            rng,
+            renderQuality,
+            trapId: s.trapId,
+            x: s.x,
+            y: s.y,
+            rootSeq: windup.rootSeq,
+            parentSeq: windup.castEventSeq,
+            outEvents,
+            outTriggerContexts,
+            cb,
+          });
+        }
         for (const shotCoeff of [1.0, 0.5]) {
           const targetChoice = selectAllyTargetDeterministicV3(
             s.x,
@@ -2499,6 +2844,115 @@ export function tryResolveCustomRouteActionImpactV3(params: {
   return false;
 }
 
+function maybeGrantS3ASteadyEntryWardV3(
+  state: CombatSimulationStateV3,
+  prevHeat: number,
+  nextHeat: number,
+  frame: number
+): void {
+  const rt = state.routeRuntime;
+  if (!rt || rt.routeKey !== 'horadric_arcanist.A') return;
+  const c = state.hero.compiled;
+  const s4 = collectActiveS4EquipmentMechanicsV3(c);
+  if (!s4.mechs.has('mech.S3A_enter_steady_ward')) return;
+  if (frame < rt.nextS3ASteadyWardReadyFrame) return;
+  const low = (rt.mutexNode === 'L' ? 50 : 58) - s4.steadyHeatBandWiden;
+  const high = (rt.mutexNode === 'L' ? 90 : 88) + s4.steadyHeatBandWiden;
+  const wasIn = prevHeat >= low - 1e-9 && prevHeat <= high + 1e-9;
+  const nowIn = nextHeat >= low - 1e-9 && nextHeat <= high + 1e-9;
+  if (!wasIn && nowIn) {
+    state.hero.currentWard = Math.min(
+      c.playerCaps.wardCap,
+      state.hero.currentWard + 0.4 * c.spellScaleS
+    );
+    rt.nextS3ASteadyWardReadyFrame = frame + 25;
+  }
+}
+
+export function fireSentryDeathExplosion6AK2V3(params: {
+  state: CombatSimulationStateV3;
+  frame: number;
+  rng: IsolatedRngBankV3;
+  renderQuality: RenderQualityTierV3;
+  trapId: string;
+  x: number;
+  y: number;
+  rootSeq: number | null;
+  parentSeq: number | null;
+  outEvents: CombatEventV3[];
+  outTriggerContexts: TriggerSourceEventContextV3[];
+  cb: CombatKernelCallbacksV3;
+}): void {
+  const { state, frame, rng, renderQuality, outEvents, cb } = params;
+  const c = state.hero.compiled;
+  const targets = state.enemies
+    .filter(
+      e =>
+        e.defense.currentLife > 0 &&
+        Math.hypot(e.x - params.x, e.y - params.y) <= 3 + 1e-9
+    )
+    .sort((a, b) => {
+      const da = Math.hypot(a.x - params.x, a.y - params.y);
+      const db = Math.hypot(b.x - params.x, b.y - params.y);
+      return Math.abs(da - db) > 1e-9 ? da - db : compareCodePointsV3(a.unitId, b.unitId);
+    })
+    .slice(0, 5);
+  if (targets.length === 0) return;
+
+  const mercAura = getActiveMercenaryTeamAuraEffectV3(
+    state.mercenary?.sheet.mercId ?? null,
+    Boolean(state.mercenary?.alive)
+  );
+  const trapEffs = mercAura
+    ? [...state.trapWhitelist.combatEffects, mercAura]
+    : state.trapWhitelist.combatEffects;
+  const discardTrig: TriggerSourceEventContextV3[] = [];
+  for (const enemy of targets) {
+    cb.executeDamageAgainstEnemy({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      actorId: params.trapId,
+      actorKind: 'trap',
+      actorLevel: c.level,
+      action: {
+        actionId: 'item.6A_K2.sentry_death_burst',
+        kind: 'direct_hit',
+        tagProfile: {
+          mode: 'trap',
+          forms: ['aoe', 'construct'],
+          nativeElements: ['light'],
+          nature: 'direct',
+        },
+        baseSourceKind: 'spell',
+        spellElement: 'light',
+        routeCoeff: 0.5,
+        addedDamageEffectiveness: 0,
+        procCoeffOverride: 0,
+      },
+      enemy,
+      segmentWeight: 1,
+      baseSource: {
+        kind: 'spell',
+        spellScaleS: calcHeroBareSpellScaleSV3(c.level),
+        element: 'light',
+        routeCoeff: 0.5,
+      },
+      effectiveSlvl: 1,
+      effects: trapEffs,
+      personalPiercePctPts: state.trapWhitelist.personalPiercePctPts,
+      activeSunders: state.trapWhitelist.activeSunders,
+      parentEvent:
+        params.rootSeq !== null && params.parentSeq !== null
+          ? { root: params.rootSeq, parent: params.parentSeq, depth: 1 }
+          : null,
+      outEvents,
+      outTriggerContexts: discardTrig,
+    });
+  }
+}
+
 function check3AHeatOverloadV3(state: CombatSimulationStateV3, frame: number): void {
   const rt = state.routeRuntime;
   if (!rt || rt.routeKey !== 'horadric_arcanist.A') return;
@@ -2525,6 +2979,10 @@ export function onStandardRouteActionImpactCompletedV3(params: {
   rng: IsolatedRngBankV3;
   renderQuality: RenderQualityTierV3;
   anyEffectiveHit: boolean;
+  anyCritHit?: boolean;
+  anyColdPositiveHit?: boolean;
+  firstHitConvertedVec?: Vec6 | null;
+  hadAnySplitChild?: boolean;
   primaryHitEnemy: EnemyCombatUnitV3 | null;
   unusedSplitBranchesCount?: number;
   aliveEnemiesCountBeforeImpact: number;
@@ -2541,6 +2999,7 @@ export function onStandardRouteActionImpactCompletedV3(params: {
   const c = hero.compiled;
   const act = windup.action;
   const gainMods = getHeroGainModifiers(c.effects);
+  const s4 = collectActiveS4EquipmentMechanicsV3(c);
   const target =
     params.primaryHitEnemy ??
     state.enemies.find(e => e.defense.currentLife > 0) ??
@@ -2548,9 +3007,22 @@ export function onStandardRouteActionImpactCompletedV3(params: {
 
   // 1. Reactor heat generation on 3A-P / 3B-P (occurs on spell completion even against immune, per reactor semantics & BUILDS #16)
   if (act.actionId === 'horadric_arcanist.A.P') {
+    const prevHeat = hero.heat;
+    const low = (rt.mutexNode === 'L' ? 50 : 58) - s4.steadyHeatBandWiden;
+    const high = (rt.mutexNode === 'L' ? 90 : 88) + s4.steadyHeatBandWiden;
+    const u3AActive = (hero.activeBuffUntilByKey['sustain_U:horadric_arcanist.A'] ?? 0) > frame;
+    if (
+      u3AActive &&
+      prevHeat >= low - 1e-9 &&
+      prevHeat <= high + 1e-9 &&
+      s4.mechs.has('mech.3A_K1_steady_p_mana_4')
+    ) {
+      hero.currentMana = Math.min(c.maxMana, hero.currentMana + 4);
+    }
     const baseHeat = rt.mutexNode === 'L' ? 9 : rt.mutexNode === 'R' ? 18 : 12;
     const gain = baseHeat * Math.max(0, 1 + gainMods.heatGainInc);
     hero.heat = Math.min(100, hero.heat + gain);
+    maybeGrantS3ASteadyEntryWardV3(state, prevHeat, hero.heat, frame);
     check3AHeatOverloadV3(state, frame);
     if (target) {
       recordKeystoneEventAndExecuteV3({
@@ -2661,12 +3133,47 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       cb,
     });
   }
+  // 3B-D: 20F shutdown after 3B-Q Singularity resolves (even if missed/killed)
+  if (
+    act.actionId === 'horadric_arcanist.B.Q' &&
+    s4.mechs.has('mech.3B_D_extra_heat_shutdown_20f')
+  ) {
+    hero.heatOverloadLockUntilFrame = Math.max(hero.heatOverloadLockUntilFrame, frame + 20);
+  }
+  // S7B 4pc (`未分裂的Q返5蓝`)
+  if (
+    act.actionId === 'valkyrie_ranger.B.Q' &&
+    !params.hadAnySplitChild &&
+    s4.mechs.has('mech.S7B_unsplit_q_refund_5')
+  ) {
+    hero.currentMana = Math.min(c.maxMana, hero.currentMana + 5);
+  }
+
   if (!params.anyEffectiveHit || !target) return;
+
+  // MF1B (`冰击回2蓝`, once per root on 1B)
+  if (
+    rt.routeKey === 'storm_sorcery.B' &&
+    params.anyColdPositiveHit &&
+    s4.mechs.has('mech.MF1B_cold_hit_mana_2')
+  ) {
+    hero.currentMana = Math.min(c.maxMana, hero.currentMana + 2);
+  }
 
   // 4. Single-hit-per-root stack gains & special route on-hit mechanics
   switch (act.actionId) {
     case 'storm_sorcery.A.P':
       rt.refractionStacks = Math.min(3, rt.refractionStacks + 1);
+      if (params.anyCritHit && s4.mechs.has('mech.MF1A_p_crit_mana_5')) {
+        hero.currentMana = Math.min(c.maxMana, hero.currentMana + 5);
+      }
+      if (s4.mechs.has('mech.S1A_3p_free_q')) {
+        rt.s1aPCastCounter += 1;
+        if (rt.s1aPCastCounter >= 3) {
+          rt.s1aPCastCounter = 0;
+          rt.s1aNextQFreeMana = true;
+        }
+      }
       recordKeystoneEventAndExecuteV3({
         state,
         frame,
@@ -2683,8 +3190,63 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       });
       break;
 
-    case 'storm_sorcery.B.P':
+    case 'storm_sorcery.B.P': {
+      // 1B-K2 (`P对燃敌必冻结一次 ICD100F`)
+      if (
+        s4.mechs.has('mech.1B_K2_p_burn_freeze') &&
+        frame >= rt.next1BK2FreezeReadyFrame &&
+        target.defense.currentLife > 0 &&
+        inspectTargetAilmentModifiersV3(target.ailments, frame).igniteStacksTotal > 0
+      ) {
+        rt.next1BK2FreezeReadyFrame = frame + 100;
+        const chillRes = applyStandaloneAilmentGrantV3({
+          frame,
+          seqCounter: state.seqCounter,
+          parentEvent: { root: windup.rootSeq, seq: windup.castEventSeq, depth: 0 },
+          actionId: 'item.1B_K2.burn_freeze',
+          grantKind: 'chill',
+          baseBOrAmount: 100,
+          applicator: buildHeroAilmentApplicatorV3(state, frame),
+          targetDef: target.defense,
+          targetState: target.ailments,
+        });
+        outEvents.push(...chillRes.events);
+        state.ledger.recordEvents(chillRes.events);
+      }
+      recordKeystoneEventAndExecuteV3({
+        state,
+        frame,
+        rng,
+        renderQuality,
+        eventKind: '1B_frost_or_flame_hit',
+        rootSeq: windup.rootSeq,
+        parentSeq: windup.castEventSeq,
+        depth: 0,
+        lockedTarget: target,
+        outEvents,
+        outTriggerContexts,
+        cb,
+      });
+      break;
+    }
+
     case 'storm_sorcery.B.Q':
+      // 1B-K1 (`Q附25寒`)
+      if (s4.mechs.has('mech.1B_K1_q_chill_25') && target.defense.currentLife > 0) {
+        const chillRes = applyStandaloneAilmentGrantV3({
+          frame,
+          seqCounter: state.seqCounter,
+          parentEvent: { root: windup.rootSeq, seq: windup.castEventSeq, depth: 0 },
+          actionId: 'item.1B_K1.q_chill_25',
+          grantKind: 'chill',
+          baseBOrAmount: 25,
+          applicator: buildHeroAilmentApplicatorV3(state, frame),
+          targetDef: target.defense,
+          targetState: target.ailments,
+        });
+        outEvents.push(...chillRes.events);
+        state.ledger.recordEvents(chillRes.events);
+      }
       recordKeystoneEventAndExecuteV3({
         state,
         frame,
@@ -2719,10 +3281,11 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       break;
 
     case 'necrotic_artifice.B.P': {
-      // Every 3 effective hits spawns 1 corpse ("命中每3次造1尸")
+      // Every 3 effective hits spawns 1 corpse (2B-K2: "P造尸间隔改2击", BUILDS.md #23!)
+      const corpseInterval = s4.mechs.has('mech.2B_K2_p_corpse_2hits') ? 2 : 3;
       rt.plagueHitCounter += 1;
-      if (rt.plagueHitCounter >= 3) {
-        rt.plagueHitCounter -= 3;
+      if (rt.plagueHitCounter >= corpseInterval) {
+        rt.plagueHitCounter -= corpseInterval;
         cb.spawnCorpseAt(
           target.x,
           target.y,
@@ -2784,7 +3347,142 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       break;
     }
 
+    case 'necrotic_artifice.B.Q': {
+      // 2B-K1 (`Q额外造地毒场3跳.3S每10F`)
+      if (s4.mechs.has('mech.2B_K1_q_poison_field')) {
+        for (const delay of [10, 20, 30]) {
+          rt.scheduledPulses.push({
+            pulseId: rt.nextPulseSeq++,
+            pairCode: '6+2',
+            pairKey: 'shadow_assassin+necrotic_artifice',
+            dueFrame: frame + delay,
+            rootSeq: windup.rootSeq,
+            parentSeq: windup.castEventSeq,
+            centerKind: 'fixed_xy',
+            targetId: target.unitId,
+            x: target.x,
+            y: target.y,
+            isAoe: true,
+            radiusGrids: 3,
+            maxTargets: 5,
+            element: 'poison',
+            damageAmount: 0.3 * c.spellScaleS,
+          });
+        }
+      }
+      // S2B 4pc (`尸爆传最强毒至邻2敌一次`)
+      if (s4.mechs.has('mech.S2B_corpse_spread_poison')) {
+        const adj = state.enemies
+          .filter(e => e.unitId !== target.unitId && e.defense.currentLife > 0)
+          .map(e => ({
+            defense: e.defense,
+            ailmentState: e.ailments,
+            distanceFromPrimary: Math.hypot(e.x - target.x, e.y - target.y),
+          }));
+        const sp = spreadStrongestPoisonStackV3({
+          frame,
+          seqCounter: state.seqCounter,
+          parentEvent: { root: windup.rootSeq, seq: windup.castEventSeq, depth: 0 },
+          ownerId: hero.unitId,
+          actionId: 'item.S2B.corpse_spread_poison',
+          sourceState: target.ailments,
+          adjacentTargets: adj,
+          maxRadiusGrids: 3,
+          maxTargets: 2,
+          minRequiredStacks: 1,
+        });
+        outEvents.push(...sp.events);
+        state.ledger.recordEvents(sp.events);
+        if (sp.partialDotSettlements.length > 0) {
+          cb.recordDotSettlements(
+            sp.partialDotSettlements,
+            windup.rootSeq,
+            windup.castEventSeq,
+            1,
+            outEvents,
+            outTriggerContexts
+          );
+        }
+      }
+      break;
+    }
+
+    case 'horadric_arcanist.B.Q': {
+      // 3B-K1 (`奇点拉敌2格`)
+      if (s4.mechs.has('mech.3B_K1_q_pull_2')) {
+        for (const e of state.enemies) {
+          if (e.defense.currentLife <= 0 || e.unitId === target.unitId) continue;
+          if (e.isBoss) {
+            if (frame >= e.ailments.bossKnockbackReadyFrame) {
+              e.ailments.bossPendingActionPenaltyFrames += BOSS_KNOCKBACK_PENALTY_FRAMES_V3;
+              e.ailments.bossKnockbackReadyFrame = frame + BOSS_KNOCKBACK_ICD_FRAMES_V3;
+            }
+          } else {
+            const dx = target.x - e.x;
+            const dy = target.y - e.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 1e-6 && d <= 5 + 1e-9) {
+              const pull = Math.min(2, d);
+              e.x += (dx / d) * pull;
+              e.y += (dy / d) * pull;
+            }
+          }
+        }
+      }
+      break;
+    }
+
+    case 'zealot_penitent.A.Q': {
+      // 4A-K2 (`Q第二段折回.35段`): fires once when final segment of 4A-Q finishes (`remainingSegments <= 1`)
+      if (
+        windup.remainingSegments <= 1 &&
+        s4.mechs.has('mech.4A_K2_q_return_35') &&
+        target.defense.currentLife > 0
+      ) {
+        const discardTrig: TriggerSourceEventContextV3[] = [];
+        cb.executeDamageAgainstEnemy({
+          state,
+          frame,
+          rng,
+          renderQuality,
+          actorId: hero.unitId,
+          actorKind: 'hero',
+          actorLevel: c.level,
+          action: {
+            ...act,
+            actionId: 'item.4A_K2.whirl_return_35',
+            addedDamageEffectiveness: 0,
+            procCoeffOverride: 0,
+          },
+          enemy: target,
+          segmentWeight: 0.35,
+          baseSource: {
+            kind: 'weapon',
+            handStats: windup.handStatsSnapshot,
+            routeCoeff: act.routeCoeff,
+          },
+          effectiveSlvl: c.primaryTree.slots.Q.effectiveSlvl,
+          effects: params.heroEffectsUsed,
+          attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
+          personalPiercePctPts: c.personalPiercePctPts,
+          activeSunders: c.activeSunders,
+          parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 1 },
+          outEvents,
+          outTriggerContexts: discardTrig,
+        });
+      }
+      break;
+    }
+
     case 'zealot_penitent.A.P':
+      // 4A-K1 (`P双手交替时多6怒`)
+      if (
+        hero.dualWieldAuthorized &&
+        c.offHandWeapon.weaponUid &&
+        s4.mechs.has('mech.4A_K1_dw_p_fury_6')
+      ) {
+        hero.fury = Math.min(100, hero.fury + 6 * Math.max(0, 1 + gainMods.furyGainInc));
+      }
       recordKeystoneEventAndExecuteV3({
         state,
         frame,
@@ -2832,6 +3530,18 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       break;
 
     case 'holy_crusader.B.Q':
+      // 5B-K2 (`满裁决破甲降物抗10持续50F`)
+      if (s4.mechs.has('mech.5B_K2_q_shred_phys_10')) {
+        for (const e of state.enemies) {
+          if (
+            e.defense.currentLife > 0 &&
+            Math.hypot(e.x - target.x, e.y - target.y) <= 3 + 1e-9
+          ) {
+            const d = ensureEnemyRouteDebuffV3(rt, e.unitId);
+            d.lowerPhysRes10UntilFrame = Math.max(d.lowerPhysRes10UntilFrame, frame + 50);
+          }
+        }
+      }
       apply5_7ShieldOrHammerSplashIfActiveV3({
         state,
         frame,
@@ -2878,25 +3588,65 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       });
       break;
 
-    case 'valkyrie_ranger.A.P':
-      rt.aimStacks = Math.min(3, rt.aimStacks + 1);
-      recordKeystoneEventAndExecuteV3({
-        state,
-        frame,
-        rng,
-        renderQuality,
-        eventKind: '7A_arrow_hit',
-        rootSeq: windup.rootSeq,
-        parentSeq: windup.castEventSeq,
-        depth: 0,
-        lockedTarget: target,
-        outEvents,
-        outTriggerContexts,
-        cb,
-      });
+    case 'shadow_assassin.B.Q': {
+      // S6B 4pc (`满球释放追击.5W火`)
+      if (
+        act.routeCustomMeta?.wasFull6ChargesAtStart &&
+        s4.mechs.has('mech.S6B_full_charge_50w_fire') &&
+        target.defense.currentLife > 0
+      ) {
+        const discardTrig: TriggerSourceEventContextV3[] = [];
+        const wPhys = windup.handStatsSnapshot.physBase * (1 + windup.handStatsSnapshot.localEdRatio);
+        cb.executeDamageAgainstEnemy({
+          state,
+          frame,
+          rng,
+          renderQuality,
+          actorId: hero.unitId,
+          actorKind: 'hero',
+          actorLevel: c.level,
+          action: {
+            actionId: 'item.S6B.full_charge_followup',
+            kind: 'direct_hit',
+            tagProfile: {
+              mode: 'attack',
+              forms: ['melee', 'martial'],
+              nativeElements: ['fire'],
+              nature: 'direct',
+            },
+            baseSourceKind: 'explicit_vec6',
+            explicitBaseVec: [0, 0.5 * wPhys, 0, 0, 0, 0],
+            routeCoeff: 1,
+            addedDamageEffectiveness: 0,
+            procCoeffOverride: 0,
+          },
+          enemy: target,
+          segmentWeight: 1,
+          baseSource: {
+            kind: 'explicit_vec6',
+            baseVec: [0, 0.5 * wPhys, 0, 0, 0, 0],
+            routeCoeff: 1,
+          },
+          effectiveSlvl: 1,
+          effects: params.heroEffectsUsed,
+          attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
+          personalPiercePctPts: c.personalPiercePctPts,
+          activeSunders: c.activeSunders,
+          parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 1 },
+          outEvents,
+          outTriggerContexts: discardTrig,
+        });
+      }
       break;
+    }
 
-    case 'valkyrie_ranger.A.Q':
+    case 'valkyrie_ranger.A.P': {
+      const extraNewTargetAim =
+        s4.mechs.has('mech.S7A_new_target_extra_aim') && rt.last7APHitTargetId !== target.unitId
+          ? 1
+          : 0;
+      rt.last7APHitTargetId = target.unitId;
+      rt.aimStacks = Math.min(3, rt.aimStacks + 1 + extraNewTargetAim);
       recordKeystoneEventAndExecuteV3({
         state,
         frame,
@@ -2912,6 +3662,89 @@ export function onStandardRouteActionImpactCompletedV3(params: {
         cb,
       });
       break;
+    }
+
+    case 'valkyrie_ranger.A.Q': {
+      // CATALOG.md line 51 & BUILDS.md #04:
+      // "7A-K2另使带火分量的齐射在首个有效落点爆炸一次，3格内至多4敌各受该箭转换后火基础的.35倍，按攻击范围衍生段，效用与proc为0；不再派生"
+      const firstFireBase = params.firstHitConvertedVec
+        ? params.firstHitConvertedVec[ELEMENT_INDEX_V3.fire]
+        : 0;
+      if (s4.mechs.has('mech.7A_K2_scatter_and_fire_burst') && firstFireBase > 0) {
+        const burstTargets = state.enemies
+          .filter(
+            e =>
+              e.defense.currentLife > 0 &&
+              Math.hypot(e.x - target.x, e.y - target.y) <= 3 + 1e-9
+          )
+          .sort((a, b) => {
+            const da = Math.hypot(a.x - target.x, a.y - target.y);
+            const db = Math.hypot(b.x - target.x, b.y - target.y);
+            return Math.abs(da - db) > 1e-9 ? da - db : compareCodePointsV3(a.unitId, b.unitId);
+          })
+          .slice(0, 4);
+        const fireBurstBaseVec: Vec6 = [0, 0.35 * firstFireBase, 0, 0, 0, 0];
+        const discardTrig: TriggerSourceEventContextV3[] = [];
+        for (const bt of burstTargets) {
+          cb.executeDamageAgainstEnemy({
+            state,
+            frame,
+            rng,
+            renderQuality,
+            actorId: hero.unitId,
+            actorKind: 'hero',
+            actorLevel: c.level,
+            action: {
+              actionId: 'item.7A_K2.fire_landing_burst',
+              kind: 'direct_hit',
+              tagProfile: {
+                mode: 'attack',
+                forms: ['ranged', 'aoe'],
+                nativeElements: ['fire'],
+                nature: 'direct',
+              },
+              baseSourceKind: 'explicit_vec6',
+              explicitBaseVec: fireBurstBaseVec,
+              routeCoeff: 1,
+              addedDamageEffectiveness: 0,
+              procCoeffOverride: 0,
+            },
+            enemy: bt,
+            segmentWeight: 1,
+            baseSource: { kind: 'explicit_vec6', baseVec: fireBurstBaseVec, routeCoeff: 1 },
+            effectiveSlvl: 1,
+            effects: params.heroEffectsUsed,
+            attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
+            subConversion: {
+              enabledForActor: false,
+              authorized: false,
+              targetElement: null,
+              secondaryHardPoints: 0,
+            },
+            personalPiercePctPts: c.personalPiercePctPts,
+            activeSunders: c.activeSunders,
+            parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 1 },
+            outEvents,
+            outTriggerContexts: discardTrig,
+          });
+        }
+      }
+      recordKeystoneEventAndExecuteV3({
+        state,
+        frame,
+        rng,
+        renderQuality,
+        eventKind: '7A_arrow_hit',
+        rootSeq: windup.rootSeq,
+        parentSeq: windup.castEventSeq,
+        depth: 0,
+        lockedTarget: target,
+        outEvents,
+        outTriggerContexts,
+        cb,
+      });
+      break;
+    }
 
     case 'valkyrie_ranger.B.P': {
       // ROUTES.md: "未用分支积1势/支≤4"; 7BR 回锋: "已集中不产势；单敌每P至少1势"
@@ -2955,6 +3788,7 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       break;
 
     case 'primal_druid.B.P':
+      rt.last8BPTargetId = target.unitId;
       rt.ferocityStacks = Math.min(4, rt.ferocityStacks + 1);
       recordKeystoneEventAndExecuteV3({
         state,
@@ -2972,7 +3806,61 @@ export function onStandardRouteActionImpactCompletedV3(params: {
       });
       break;
 
-    case 'primal_druid.B.Q':
+    case 'primal_druid.B.Q': {
+      // S8B 4pc (`震地命令狼协击各.25S`)
+      if (s4.mechs.has('mech.S8B_slam_wolf_assist_25s') && target.defense.currentLife > 0) {
+        const mercAura = getActiveMercenaryTeamAuraEffectV3(
+          state.mercenary?.sheet.mercId ?? null,
+          Boolean(state.mercenary?.alive)
+        );
+        const sumEffs = mercAura
+          ? [...state.summonWhitelist.combatEffects, mercAura]
+          : state.summonWhitelist.combatEffects;
+        const bareS = calcHeroBareSpellScaleSV3(c.level);
+        const discardTrig: TriggerSourceEventContextV3[] = [];
+        for (const wolf of state.summons.filter(s => s.currentLife > 0 && s.kind === 'wolf')) {
+          if (target.defense.currentLife <= 0) break;
+          cb.executeDamageAgainstEnemy({
+            state,
+            frame,
+            rng,
+            renderQuality,
+            actorId: wolf.unitId,
+            actorKind: 'summon',
+            actorLevel: c.level,
+            action: {
+              actionId: 'item.S8B.wolf_quake_assist',
+              kind: 'direct_hit',
+              tagProfile: {
+                mode: 'summon',
+                forms: ['melee', 'construct'],
+                nativeElements: ['phys'],
+                nature: 'direct',
+                extraTags: ['summon_wolf'],
+              },
+              baseSourceKind: 'explicit_vec6',
+              explicitBaseVec: [0.25 * bareS, 0, 0, 0, 0, 0],
+              routeCoeff: 1,
+              addedDamageEffectiveness: 0,
+              procCoeffOverride: 0,
+            },
+            enemy: target,
+            segmentWeight: 1,
+            baseSource: {
+              kind: 'explicit_vec6',
+              baseVec: [0.25 * bareS, 0, 0, 0, 0, 0],
+              routeCoeff: 1,
+            },
+            effectiveSlvl: 1,
+            effects: sumEffs,
+            personalPiercePctPts: state.summonWhitelist.personalPiercePctPts,
+            activeSunders: state.summonWhitelist.activeSunders,
+            parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 1 },
+            outEvents,
+            outTriggerContexts: discardTrig,
+          });
+        }
+      }
       recordKeystoneEventAndExecuteV3({
         state,
         frame,
@@ -2988,6 +3876,7 @@ export function onStandardRouteActionImpactCompletedV3(params: {
         cb,
       });
       break;
+    }
   }
 
   // 5. Consume post-hit "next P" / "next Q" attached keystone bonus strikes (`4+6`, `6+4`, `7+4`, `7+5`, `8+4`)
@@ -3422,10 +4311,20 @@ export function onRouteHeroShieldBlockV3(params: {
   if (!rt || !rt.enabled) return;
 
   if (rt.routeKey === 'holy_crusader.B') {
+    const c = params.state.hero.compiled;
+    const s4 = collectActiveS4EquipmentMechanicsV3(c);
     const u5BActive =
       (params.state.hero.activeBuffUntilByKey['sustain_U:holy_crusader.B'] ?? 0) > params.frame;
-    if (u5BActive) {
+    if (s4.mechs.has('mech.5B_K1_block_2_judgment')) {
+      rt.judgmentStacks = Math.min(3, rt.judgmentStacks + 2);
+    } else if (u5BActive) {
       rt.judgmentStacks = Math.min(3, rt.judgmentStacks + 1);
+    }
+    if (s4.mechs.has('mech.S5B_block_free_fast_p')) {
+      rt.s5bNextPFreeAndFastUntilFrame = params.frame + 75;
+    }
+    if (s4.mechs.has('mech.MF5B_block_mana_5')) {
+      params.state.hero.currentMana = Math.min(c.maxMana, params.state.hero.currentMana + 5);
     }
     recordKeystoneEventAndExecuteV3({
       state: params.state,
@@ -3778,6 +4677,13 @@ function payHeroCurrentLifeRatioLeaveOneV3(
   const actualPaid = Math.min(want, maxPayable);
   if (actualPaid > 0) {
     hero.currentLife = Math.max(1, hero.currentLife - actualPaid);
+    const s4 = collectActiveS4EquipmentMechanicsV3(hero.compiled);
+    if (s4.lifePaidToWardRatio > 0) {
+      hero.currentWard = Math.min(
+        hero.compiled.playerCaps.wardCap,
+        hero.currentWard + actualPaid * s4.lifePaidToWardRatio
+      );
+    }
     const pEv = createCombatEventV3(state.seqCounter, {
       frame,
       root: rootSeq,

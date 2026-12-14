@@ -85,6 +85,8 @@ export interface ProjectileBatchConfigV3 {
   chainCount?: number;
   /** Split child count granted (`0..4`) */
   splitCount?: number;
+  /** Extra split branches retained ONLY after >= 1 chain hop (`7B-K1: 连锁后仍留1分支`) */
+  extraSplitAfterChain?: number;
   /** Whether projectile returns along original path once (`折返`) */
   returnAuthorized?: boolean;
   /** Whether excess initial projectiles or unallocated split branches can concentrate onto same target (`特殊散射` / `7B-R 回锋`) */
@@ -344,7 +346,11 @@ export function resolveProjectileBatchV3(
 
     // 3. Priority 3: Split ("否则分裂（≤4子、1代、各×.5）... 子继承已花预算不能再分裂")
     let splitDispatchedAny = false;
-    if (state.generation === 0 && splitCap > 0) {
+    const effectiveSplitCap = Math.min(
+      MAX_SPLIT_CHILDREN_V3,
+      splitCap + (state.chainsSpent > 0 ? Math.max(0, Math.floor(config.extraSplitAfterChain ?? 0)) : 0)
+    );
+    if (state.generation === 0 && effectiveSplitCap > 0) {
       const otherCandidates = targets
         .filter(t => t.isAlive() && !state.visitedIds.has(t.targetId))
         .map(t => ({
@@ -359,7 +365,7 @@ export function resolveProjectileBatchV3(
       let branchesUsed = 0;
       const childQueue: FlightState[] = [];
 
-      for (let cIdx = 0; cIdx < splitCap && cIdx < otherCandidates.length; cIdx++) {
+      for (let cIdx = 0; cIdx < effectiveSplitCap && cIdx < otherCandidates.length; cIdx++) {
         const childTarget = otherCandidates[cIdx].target;
         const childTags: DamageFormTagV3[] = state.inheritedFormTags.includes('split')
           ? [...state.inheritedFormTags]
@@ -394,7 +400,7 @@ export function resolveProjectileBatchV3(
       }
 
       // Remaining unused split branches: if specialScatterAuthorized (e.g. 7B-R 回锋), up to 2 extra hits at x0.25 on current target!
-      const remainingBranches = splitCap - branchesUsed;
+      const remainingBranches = effectiveSplitCap - branchesUsed;
       if (remainingBranches > 0) {
         if (scatterAuthorized && state.currentTarget.isAlive()) {
           let concentrated = 0;

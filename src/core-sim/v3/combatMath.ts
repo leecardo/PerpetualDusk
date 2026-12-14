@@ -812,8 +812,17 @@ export function evaluateSingleDamageInstanceV3(
             ? 'flat_trap_'
             : null;
 
+  const actorMode = input.tagProfile.mode;
   const activeEffects: NormalizedEffectV3[] = [];
   for (const eff of sortedEffects) {
+    // Filter unit-scoped effects so summon/trap/mercenary effects on hero items never leak into hero's direct actions (Q50, BUILDS #21/#28)
+    if (actorMode === 'summon') {
+      if (eff.scope !== 'summon' && eff.scope !== 'construct' && eff.scope !== 'aura_team' && eff.scope !== 'self') continue;
+    } else if (actorMode === 'trap') {
+      if (eff.scope !== 'trap' && eff.scope !== 'construct' && eff.scope !== 'aura_team' && eff.scope !== 'self') continue;
+    } else if (input.isHeroDirectActor !== false) {
+      if (eff.scope !== 'self' && eff.scope !== 'local_weapon' && eff.scope !== 'aura_team') continue;
+    }
     // Filter hand-local effects if they came from the non-active hand
     if (eff.scope === 'local_weapon' && eff.originHand && eff.originHand !== 'global' && eff.originHand !== activeHand) {
       continue;
@@ -843,11 +852,23 @@ export function evaluateSingleDamageInstanceV3(
     }
   }
 
+  let addedEffMultInc = 0;
+  const seenEffMultIds = new Set<string>();
+  for (const eff of activeEffects) {
+    if (eff.key === 'added_dmg_eff_mult' && eff.op === 'inc' && !seenEffMultIds.has(eff.id)) {
+      seenEffMultIds.add(eff.id);
+      addedEffMultInc += eff.normalizedValue;
+      usedEffectSet.add(eff.id);
+      usedSourceSet.add(eff.sourceId);
+    }
+  }
+  const effectiveAddedDamageEff = input.addedDamageEffectiveness * Math.max(0, 1 + addedEffMultInc);
+
   const raw = zeroVec6();
   for (let i = 0; i < 6; i++) {
     raw[i] =
       ((baseVecBeforeG[i] + (paidBase[i] || 0)) * growthG +
-        addedFlatMatched[i] * input.addedDamageEffectiveness) *
+        addedFlatMatched[i] * effectiveAddedDamageEff) *
       segWeight;
   }
 
@@ -1002,15 +1023,20 @@ export function evaluateSingleDamageInstanceV3(
 
   const needPierceFromEffects = !input.actorPersonalPiercePctPts;
   const needSunderFromEffects = input.activeSunders === undefined;
-  if (needPierceFromEffects || needSunderFromEffects) {
+  {
     const seenPierceIds = new Set<string>();
     const seenSunderIds = new Set<string>();
     for (const eff of activeEffects) {
+      const isDynamicHitCondition = eff.condition.kind !== 'always' && eff.condition.kind !== 'route_is';
       for (let i = 0; i < 6; i++) {
         const el = ELEMENT_ORDER_V3[i];
-        if (needPierceFromEffects && eff.key === `pierce_${el}` && eff.op === 'flat' && !seenPierceIds.has(eff.id)) {
+        if (
+          (needPierceFromEffects || isDynamicHitCondition) &&
+          eff.key === `pierce_${el}` &&
+          eff.op === 'flat' &&
+          !seenPierceIds.has(eff.id)
+        ) {
           seenPierceIds.add(eff.id);
-          // Pierce stored in normalizedValue as ratio -> convert to pctPts (* 100)
           personalPierce[i] += eff.unit === 'pct_point' || eff.unit === 'ratio' ? eff.normalizedValue * 100 : eff.rawValue;
           usedEffectSet.add(eff.id);
           usedSourceSet.add(eff.sourceId);

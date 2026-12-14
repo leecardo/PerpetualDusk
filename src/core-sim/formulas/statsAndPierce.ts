@@ -231,7 +231,7 @@ export function getGrailBonuses() {
     grailSynergyPct,
     freeId: (uCount + sCount) >= 2,
     bonusFp: (uCount + rwCount) * 2 + sCount,
-    lpMult: Number((1 + uCount * 0.15 + sCount * 0.06 + Game.atlasRanks.at_tz_surge * 0.25).toFixed(2)),
+    lpMult: 1,
     bonusMf: uCount * 8 + rwCount * 10 + sCount * 5,
     maxOfflineHrs: 8 + Math.floor((uCount + rwCount + sCount + rCount) / 2)
   };
@@ -1745,7 +1745,7 @@ export function getMercAggregatedStats() {
 export function buildExpeditionMap() {
   const tzBoost = Game.atlasRanks.at_tz_surge * 2;
   Game.mapNodes = [
-    { idx: 0, name: '冰冷之原 · 恐怖地带', type: 'tz', lvl: 87 + tzBoost, mod: '暗金 LP 潜能率翻倍 · 精英掉世界之石碎片' },
+    { idx: 0, name: '冰冷之原 · 恐怖地带', type: 'tz', lvl: 87 + tzBoost, mod: '恐怖裂隙怪物等级提升 · 精英掉世界之石碎片' },
     { idx: 1, name: '遗忘高塔 · 第五层', type: 'rune', lvl: 85 + tzBoost, mod: '女伯爵秘藏：高号符文掉落权重 ×2.5' },
     { idx: 2, name: '混沌避难所 · 封印金怪群', type: 'elite', lvl: 88 + tzBoost, mod: '顽固闪电强化金怪 (120%原始电抗)' },
     { idx: 3, name: '赫拉迪姆先祖营地', type: 'camp', lvl: 85, mod: '点击自动将随身战利品安全存入永久箱并补满腰带' },

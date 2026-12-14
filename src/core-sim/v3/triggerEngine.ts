@@ -187,7 +187,8 @@ export function buildTriggerSpecsFromEffectsV3(params: {
     }
   }
 
-  // Deduplicate named unique triggers across identical canonical keys if flagged, while keeping distinct effectIds sorted
+  // ITEMS.md §作用域裁决: "唯一授权和同名触发不复制" — deduplicate identical `(ownerId, hook, refActionId)` keeping highest chance
+  const byNamedTrigger = new Map<string, RegisteredTriggerSpecV3>();
   for (const eff of params.effects) {
     if (eff.op !== 'trigger' || !eff.refId) continue;
     const hook = mapEffectKeyToTriggerHookV3(eff.key);
@@ -200,11 +201,8 @@ export function buildTriggerSpecsFromEffectsV3(params: {
           ? 'off_hand'
           : 'other';
 
-    // Strip item-instance prefix `uid:roll0::` to get canonical definition effect ID for anti-reentrancy
-    const parts = eff.id.split('::');
-    const canonicalKey = parts.length > 1 ? parts[parts.length - 1] : eff.id;
-
-    specs.push({
+    const canonicalKey = `${hook}:${eff.refId}`;
+    const cand: RegisteredTriggerSpecV3 = {
       effectId: eff.id,
       canonicalEffectKey: canonicalKey,
       sourceId: eff.sourceId,
@@ -220,8 +218,23 @@ export function buildTriggerSpecsFromEffectsV3(params: {
       condition: eff.condition,
       allowDepth2: unconditionalDepth2,
       depth2AuthRules: conditionalDepth2Rules.length > 0 ? conditionalDepth2Rules : undefined,
-    });
+    };
+
+    const dedupKey = `${params.ownerId}::${canonicalKey}`;
+    const prev = byNamedTrigger.get(dedupKey);
+    if (!prev) {
+      byNamedTrigger.set(dedupKey, cand);
+    } else if (
+      cand.baseChanceRatio > prev.baseChanceRatio + 1e-12 ||
+      (Math.abs(cand.baseChanceRatio - prev.baseChanceRatio) <= 1e-12 &&
+        ((SOURCE_SLOT_ORDER[cand.sourceSlot] ?? 99) < (SOURCE_SLOT_ORDER[prev.sourceSlot] ?? 99) ||
+          ((SOURCE_SLOT_ORDER[cand.sourceSlot] ?? 99) === (SOURCE_SLOT_ORDER[prev.sourceSlot] ?? 99) &&
+            compareCodePointsV3(cand.effectId, prev.effectId) < 0)))
+    ) {
+      byNamedTrigger.set(dedupKey, cand);
+    }
   }
+  specs.push(...byNamedTrigger.values());
   return specs;
 }
 
@@ -475,15 +488,33 @@ export class TriggerBudgetRuntimeV3 {
         continue;
       }
 
-      // Gate 4: Depth cap ("根深0，默认只出深1，显式链路才到2")
+      // Gate 4: Depth cap ("根深0，默认只出深1，显式链路才到2", e.g. U70 裂镜 `落雷 -> 霜刺` one-way depth 2)
       const nextDepth = eventCtx.parentDepth + 1;
+      const depth2TagSet = new Set<string>(tagSet);
+      if (eventCtx.parentActionId) {
+        depth2TagSet.add(eventCtx.parentActionId.replace(/\./g, '_'));
+        depth2TagSet.add(`parent_${eventCtx.parentActionId.replace(/\./g, '_')}`);
+      }
+      depth2TagSet.add(`target_${spec.refActionId.replace(/\./g, '_')}`);
+      const depth2CondCtx: ConditionEvalContextV3 = { ...condCtx, tags: depth2TagSet };
+
+      const explicitTargetedDepth2Link = Boolean(
+        nextDepth === 2 &&
+          spec.depth2AuthRules?.some(
+            rule =>
+              evaluateConditionTreeV3(rule.condition, depth2CondCtx) &&
+              rule.matchTags.every(mt => depth2TagSet.has(mt)) &&
+              rule.matchTags.some(mt => mt.startsWith('target_'))
+          )
+      );
       const depth2Authorized =
         Boolean(spec.allowDepth2) ||
+        explicitTargetedDepth2Link ||
         Boolean(
           spec.depth2AuthRules?.some(
             rule =>
-              evaluateConditionTreeV3(rule.condition, condCtx) &&
-              rule.matchTags.every(mt => tagSet.has(mt))
+              evaluateConditionTreeV3(rule.condition, depth2CondCtx) &&
+              rule.matchTags.every(mt => depth2TagSet.has(mt))
           )
         );
       const maxAllowedDepth = depth2Authorized
@@ -507,9 +538,9 @@ export class TriggerBudgetRuntimeV3 {
         continue;
       }
 
-      // Gate 6: Group fixed ICD ("同组取最长截止帧", D10)
+      // Gate 6: Group fixed ICD ("同组取最长截止帧", D10; explicit targeted depth-2 cross-member link e.g. U70 checks own personal ICD)
       const groupName = spec.group && spec.group !== 'none' ? spec.group : '';
-      if (groupName) {
+      if (groupName && !explicitTargetedDepth2Link) {
         const gKey = `${spec.ownerId}::${groupName}`;
         const gReady = this._groupReadyFrame.get(gKey) ?? 0;
         if (eventCtx.frame < gReady) {

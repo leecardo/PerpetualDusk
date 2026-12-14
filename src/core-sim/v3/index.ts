@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V3 · S1–S3 Zero-DOM Kernel Barrel (`src/core-sim/v3/index.ts`)
+ * PerpetualDusk V3 · S1–S4 Zero-DOM Kernel Barrel (`src/core-sim/v3/index.ts`)
  */
 export * from './types';
 export * from './cryptoSha256';
@@ -22,3 +22,6 @@ export * from './pairKeystones';
 export * from './masteryCombatRuntime';
 export * from './masteryCombatExecutor';
 export * from './masteryProjections';
+export * from './itemAffixPool';
+export * from './itemCatalog';
+export * from './itemFactoryV3';

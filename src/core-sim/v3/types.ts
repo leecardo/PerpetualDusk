@@ -1,12 +1,14 @@
 /**
- * PerpetualDusk V3 · S1–S3 Core Types & Contracts (`src/core-sim/v3/types.ts`)
- * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md), S0.4 (ROUTES.md & PAIRS.md), and BUILD_V3_COMBAT.md.
+ * PerpetualDusk V3 · S1–S4 Core Types & Contracts (`src/core-sim/v3/types.ts`)
+ * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md),
+ * S0.4 (ROUTES.md & PAIRS.md), and S0.5 (ITEMS.md & CATALOG.md).
  */
 
 export const V3_SCHEMA_VERSION = 1 as const;
 export const V3_CONTENT_REV_S1 = 'v3.s1.r1' as const;
 export const V3_CONTENT_REV_S2 = 'v3.s2.r1' as const;
 export const V3_CONTENT_REV_S3 = 'v3.s3.r1' as const;
+export const V3_CONTENT_REV_S4 = 'v3.s4.r1' as const;
 export const V3_LOGIC_FRAME_MS = 40 as const;
 export const V3_FRAMES_PER_SECOND = 25 as const;
 export const V3_RNG_ALGO_VERSION = 'xorshift32-13-17-5-v1' as const;
@@ -190,6 +192,7 @@ export type DefinitionCategoryV3 =
   | 'rune'
   | 'runeword'
   | 'jewel'
+  | 'charm'
   | 'skill'
   | 'keystone'
   | 'monster'
@@ -216,6 +219,7 @@ export interface BaseEquipMetaV3 {
   baseArmor?: number;
   baseFrames?: number;
   maxSockets: number;
+  minIlvl?: number;
   reqLevel: number;
   reqAttr?: { stat: 'str' | 'dex' | 'ene'; value: number };
 }
@@ -321,6 +325,13 @@ export interface ItemInstanceV3 {
   location: ItemLocationV3;
 }
 
+export interface CharmPlacementV3 {
+  uid: string;
+  col: number;
+  row: number;
+  height: 1 | 2 | 3;
+}
+
 export interface LoadoutPresetRefV3 {
   presetId: string;
   name: string;
@@ -341,6 +352,8 @@ export interface CharacterSlotV3 {
   mutexNode: MutexNodeChoiceV3;
   routePolarity?: RoutePolarityV3;
   summonFormation?: SummonFormationPreferenceV3;
+  activeMercenaryId?: 'act1_rogue' | 'act2_desert' | 'act3_ironwolf' | 'act5_barbarian' | null;
+  activeCharmPlacements?: CharmPlacementV3[];
   allocatedAttrs: {
     str: number;
     dex: number;
@@ -433,6 +446,11 @@ export type IntentKindV3 =
   | 'equip_item'
   | 'unequip_item'
   | 'move_item_container'
+  | 'socket_item'
+  | 'unsocket_item'
+  | 'place_charm'
+  | 'unplace_charm'
+  | 'set_mercenary'
   | 'save_loadout'
   | 'apply_loadout'
   | 'spend_currency'
@@ -485,7 +503,7 @@ export type IntentCommitResultV3 =
     }
   | IntentFailureV3;
 
-/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2–S3 shared mechanics, keystones & Page 14 projections) */
+/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2–S4 shared mechanics, keystones, item procs & Page 14 projections) */
 export type CombatEventKindV3 =
   | 'cast'
   | 'attempt'

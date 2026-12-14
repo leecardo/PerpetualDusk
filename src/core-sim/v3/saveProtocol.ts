@@ -156,6 +156,16 @@ const SLOT_ALLOWED_KEYS = new Set([
   'frozenByExpertDeath',
   'quarantinedReasons',
   'currentMapId',
+  'activeMercenaryId',
+  'activeCharmPlacements',
+]);
+
+const CHARM_PLACEMENT_ALLOWED_KEYS = new Set(['uid', 'col', 'row', 'height']);
+const VALID_MERCENARY_IDS = new Set([
+  'act1_rogue',
+  'act2_desert',
+  'act3_ironwolf',
+  'act5_barbarian',
 ]);
 
 const ITEM_ALLOWED_KEYS = new Set([
@@ -543,6 +553,83 @@ export function validateDomainSnapshotV3(
 
     if (slot.loadouts.length > 8) {
       return fail('FULL', `${sPath}.loadouts`, '<= 8', slot.loadouts.length, 'Max 8 loadout presets per character (Q92)');
+    }
+    if (
+      slot.activeMercenaryId !== undefined &&
+      slot.activeMercenaryId !== null &&
+      !VALID_MERCENARY_IDS.has(slot.activeMercenaryId)
+    ) {
+      return fail(
+        'ILLEGAL',
+        `${sPath}.activeMercenaryId`,
+        'act1_rogue|act2_desert|act3_ironwolf|act5_barbarian|null',
+        slot.activeMercenaryId,
+        'Invalid activeMercenaryId'
+      );
+    }
+    if (slot.activeCharmPlacements !== undefined) {
+      if (!Array.isArray(slot.activeCharmPlacements)) {
+        return fail('ILLEGAL', `${sPath}.activeCharmPlacements`, 'array', slot.activeCharmPlacements, 'activeCharmPlacements must be array');
+      }
+      const bagSet = new Set(slot.bagUids);
+      const usedCells = new Set<string>();
+      const seenPlacedUids = new Set<string>();
+      const seenSunders = new Set<string>();
+      for (let cIdx = 0; cIdx < slot.activeCharmPlacements.length; cIdx++) {
+        const pl = slot.activeCharmPlacements[cIdx];
+        const cpPath = `${sPath}.activeCharmPlacements[${cIdx}]`;
+        const cpErr = assertOnlyAllowedKeys(pl, CHARM_PLACEMENT_ALLOWED_KEYS, cpPath);
+        if (cpErr) return cpErr;
+        if (typeof pl.uid !== 'string' || !pl.uid || !bagSet.has(pl.uid)) {
+          return fail('ILLEGAL', `${cpPath}.uid`, 'charm_uid_in_bag', pl.uid, 'Active charm must be present in character bagUids');
+        }
+        if (seenPlacedUids.has(pl.uid)) {
+          return fail('OCCUPIED', `${cpPath}.uid`, 'unique_charm_placement', pl.uid, 'Duplicate charm placement');
+        }
+        seenPlacedUids.add(pl.uid);
+        const cItem = snap.ledger[pl.uid];
+        if (!cItem || cItem.quality !== 'charm') {
+          return fail('ILLEGAL', `${cpPath}.uid`, 'quality=charm', cItem?.quality, 'Placed item is not a charm');
+        }
+        if (pl.height !== 1 && pl.height !== 2 && pl.height !== 3) {
+          return fail('ILLEGAL', `${cpPath}.height`, '1|2|3', pl.height, 'Invalid charm height');
+        }
+        if (
+          !Number.isInteger(pl.col) ||
+          !Number.isInteger(pl.row) ||
+          pl.col < 0 ||
+          pl.col >= 10 ||
+          pl.row < 0 ||
+          pl.row + pl.height > 4
+        ) {
+          return fail('ILLEGAL', cpPath, 'within_10x4_charm_matrix', pl, 'Charm placement out of 10x4 bounds');
+        }
+        for (let rr = pl.row; rr < pl.row + pl.height; rr++) {
+          const cellKey = `${pl.col}:${rr}`;
+          if (usedCells.has(cellKey)) {
+            return fail('OCCUPIED', cpPath, 'unoccupied_charm_cell', cellKey, `Charm cell (${pl.col}, ${rr}) overlap`);
+          }
+          usedCells.add(cellKey);
+        }
+        if (opts.registry) {
+          const cDef = opts.registry.byId.get(cItem.defId);
+          const expectedH = cDef?.tags.includes('height_3') || cItem.baseId === 'charm.grand'
+            ? 3
+            : cDef?.tags.includes('height_2') || cItem.baseId === 'charm.large'
+              ? 2
+              : 1;
+          if (pl.height !== expectedH) {
+            return fail('ILLEGAL', `${cpPath}.height`, expectedH, pl.height, 'Charm height mismatch with definition');
+          }
+          const sunderTag = cDef?.tags.find(t => t.startsWith('sunder_'));
+          if (sunderTag) {
+            if (seenSunders.has(sunderTag)) {
+              return fail('ILLEGAL', cpPath, 'max_1_sunder_per_element', sunderTag, `Duplicate sunder charm for ${sunderTag}`);
+            }
+            seenSunders.add(sunderTag);
+          }
+        }
+      }
     }
   }
 

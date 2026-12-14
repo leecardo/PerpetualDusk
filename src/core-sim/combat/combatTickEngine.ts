@@ -2744,9 +2744,7 @@ export function onMonsterKilled(enemy, heroStats) {
     const miProb = Math.min(0.025, baseMiProb * (hellOathLoot.miBonusMult || 1.0) * dupDampen);
     const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
     if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
-      const lpBoostMi = hellOathLoot.lpBonusMult || 1.0;
-      const miLp = mLvl >= 48 ? (Math.random() < 0.08 * lpBoostMi ? 3 : (Math.random() < 0.28 * lpBoostMi ? 2 : 1)) : 0;
-      const miItem = createItemFromUnique(bossMiDef.id, true, miLp);
+      const miItem = createItemFromUnique(bossMiDef.id, true, 0);
       miItem._isNewLoot = true;
       Game.bag.push(miItem);
       Game.grail.uniques.add(bossMiDef.id);
@@ -2755,7 +2753,7 @@ export function onMonsterKilled(enemy, heroStats) {
       if (typeof StageBridge !== 'undefined') {
         StageBridge.spawnLootBeam({ tier: 'set', label: miItem.displayName, subTag: `★第${bossActNum}幕魔神特绿(MI)`, itemUid: miItem.uid, isT0: true });
       }
-      pushLog(`★【魔神专属特绿 MI 掉落】击败【${enemy.name}】斩获技能异变特绿：【${miItem.displayName}】${miLp ? ` [★${miLp}LP]` : ''}！`, 'text-lime-300 font-bold');
+      pushLog(`★【魔神专属特绿 MI 掉落】击败【${enemy.name}】斩获技能异变特绿：【${miItem.displayName}】！`, 'text-lime-300 font-bold');
     }
   }
 
@@ -2803,10 +2801,7 @@ export function onMonsterKilled(enemy, heroStats) {
       }
     }
     if (matchUniq) {
-      const lpBonus = getGrailBonuses().lpMult * (node.type === 'tz' ? 1.5 : 1) * (hellOathLoot.lpBonusMult || 1.0);
-      const lpRoll = Math.random();
-      const lp = mLvl >= 48 ? (lpRoll < 0.05 * lpBonus ? 3 : lpRoll < 0.18 * lpBonus ? 2 : lpRoll < 0.42 * lpBonus ? 1 : 0) : 0;
-      dropped = createItemFromUnique(matchUniq.id, false, lp);
+      dropped = createItemFromUnique(matchUniq.id, false, 0);
       LootEntropyRuntime.recordUniqueDrop(matchUniq.id);
       Game.grail.uniques.add(matchUniq.id);
       SoundFx.uniqueDrop();

@@ -133,7 +133,7 @@ export function createItemFromUnique(uniqId, identified = true, forceLp = null) 
     return { stat, value: val, source: 'unique_set' };
   });
   const isPerfect = varCount > 0 && (varRatioSum / varCount) >= 0.95;
-  const lp = forceLp !== null ? forceLp : (Math.random() < 0.35 ? randInt(1, 2) : 0);
+  const lp = forceLp !== null ? forceLp : 0;
   const eth = Boolean(base.canEth && !u.mods.some(m => m[0] === 'indestructible') && Math.random() < 0.05);
   const natSoc = typeof u.fixedSockets === 'number' ? u.fixedSockets : 0;
   return finalizeItemDefenseAndDamage({

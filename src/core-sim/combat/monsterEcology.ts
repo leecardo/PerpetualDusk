@@ -1494,8 +1494,7 @@ export const Stage7Runtime: any = {
       const unownedPool = pinnaclePool.filter(u => !Game.grail.uniques.has(u.id));
       const pickPool = unownedPool.length > 0 ? unownedPool : pinnaclePool;
       const chosenDef = pickPool[randInt(0, pickPool.length - 1)];
-      const lp = Math.random() < 0.42 ? 3 : 2;
-      droppedRelic = createItemFromUnique(chosenDef.id, true, lp);
+      droppedRelic = createItemFromUnique(chosenDef.id, true, 0);
       if (BASES[chosenDef.baseId]?.maxSoc >= 2) {
         droppedRelic.sockets = Math.min(2, BASES[chosenDef.baseId].maxSoc);
       }
@@ -1515,7 +1514,7 @@ export const Stage7Runtime: any = {
     if (typeof SoundFx.t0GrailDrop === 'function') SoundFx.t0GrailDrop();
     else SoundFx.uniqueDrop();
 
-    const relicTitle = droppedRelic ? `${droppedRelic.displayName} [★${droppedRelic.legendaryPotential}LP]` : reaperCharm.name;
+    const relicTitle = droppedRelic ? (droppedRelic.legendaryPotential ? `${droppedRelic.displayName} [★${droppedRelic.legendaryPotential}LP]` : droppedRelic.displayName) : reaperCharm.name;
     getUiHooks().triggerT0DropCeremony({
       tier: 'unique',
       title: relicTitle,
