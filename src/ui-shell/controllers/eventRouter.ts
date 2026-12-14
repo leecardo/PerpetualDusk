@@ -814,6 +814,8 @@ export function bindAllEvents() {
         const nextI = (curI + step + arr.length) % arr.length;
         Game.selectedItemUid = arr[nextI];
         InventoryWorkspace.selectedSpecial = null;
+        InventoryWorkspace.inlineForgeExpanded = false;
+        InventoryWorkspace.inspectorMoreOpen = false;
         renderInventoryView();
       }
       return;
@@ -1123,7 +1125,9 @@ export function bindAllEvents() {
           return;
         }
         item._inLockbox = false;
+        item._pinnedLockbox = false;
         Game.bag.splice(idx, 1);
+        ChronicleRuntime.rebalanceDualSatchel();
         Game.stash.unshift(item);
         if ((Game as any).autoSortOnDeposit !== false) {
           sortInventoryContainer(Game.stash, (Game as any).invSortMode || 'slot_category', false);

@@ -732,10 +732,10 @@ export const InventoryWorkspace = {
     if (modeId && INV_SORT_MODES.some(m => m.id === modeId)) {
       Game.invSortMode = modeId;
     }
-    const effMode = sortInventoryContainer(container, Game.invSortMode || 'slot_category', isBag);
     if (isBag && typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.rebalanceDualSatchel === 'function') {
       ChronicleRuntime.rebalanceDualSatchel();
     }
+    const effMode = sortInventoryContainer(container, Game.invSortMode || 'slot_category', isBag);
     // §6.1 仅排序按 UID 保留选择，绝不按索引恢复
     this.pruneMultiSelectByLiveContainer(cid);
     if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
@@ -1659,6 +1659,10 @@ export const InventoryWorkspace = {
   selectEquipmentUid(uid: string, trigger?: HTMLElement | null): void {
     this.selectedSpecial = null;
     this.inspectorStaleNotice = '';
+    if (Game.selectedItemUid !== uid) {
+      this.inlineForgeExpanded = false;
+      this.inspectorMoreOpen = false;
+    }
     const fObj = findItemAnywhere(uid);
     if (fObj && fObj.item._isNewLoot) delete fObj.item._isNewLoot;
     Game.selectedItemUid = uid;
@@ -1670,6 +1674,8 @@ export const InventoryWorkspace = {
     Game.selectedItemUid = null;
     this.selectedSpecial = obj;
     this.inspectorStaleNotice = '';
+    this.inlineForgeExpanded = false;
+    this.inspectorMoreOpen = false;
     this.openMobileInspectorSheetIfNeeded(trigger);
     _deps?.renderInventoryView();
   },

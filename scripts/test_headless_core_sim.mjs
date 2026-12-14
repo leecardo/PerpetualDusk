@@ -5729,5 +5729,59 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.Game.selectedItemUid, keptStashUniq.uid, '[M04] Restored valid selectedItemUid');
   }
 
+  // v101-2: Bag sort preservation, single to_stash lockbox rebalance, inspector collapse, IME guard & autoIdentify save-reload
+  {
+    const s4 = S101.createRareItem('crystal_sword', 40, true, 3); s4.uid = 'bag_sort_4s'; s4.quality = 'normal'; s4.sockets = 4;
+    const uLow = S101.createItemFromUnique('uniq_vipermagi', true, 1); uLow.uid = 'bag_sort_uniq'; uLow.sockets = 0; uLow.ilvl = 20; uLow.locked = false;
+    const filler = Array.from({ length: 4 }, (_, i) => {
+      const it = S101.createRareItem('ring_base', 60 + i, true, 2);
+      it.uid = `bag_lb_${i}`;
+      it.sockets = 0;
+      it.locked = false;
+      return it;
+    });
+    S101.Game.bag = [uLow, ...filler, s4];
+    S101.Game.stash = [];
+    U101.InventoryWorkspace.switchRightPane('bag');
+    U101.InventoryWorkspace.executeContainerSort('base_sockets');
+    assert.strictEqual(S101.Game.bag[0].uid, s4.uid, '[F05] Bag sort order is preserved instead of overwritten by lockbox rebalance');
+    assert.strictEqual(S101.Game.bag.filter(x => x._inLockbox).length, 4, '[F05] Lockbox still protects top 4 bag items');
+    uLow._pinnedLockbox = true;
+    S101.ChronicleRuntime.rebalanceDualSatchel();
+
+    S101.Game.selectedItemUid = uLow.uid;
+    getEl101('view-inventory').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '.insp-act-btn' ? { getAttribute: a => (a === 'data-act' ? 'to_stash' : null) } : null) },
+    });
+    assert.strictEqual(uLow._pinnedLockbox, false, '[B06] Single to_stash clears _pinnedLockbox');
+    assert.strictEqual(S101.Game.bag.filter(x => x._inLockbox).length, 4, '[B06] Single to_stash rebalances remaining bag lockbox slots');
+
+    U101.InventoryWorkspace.inlineForgeExpanded = true;
+    U101.InventoryWorkspace.inspectorMoreOpen = true;
+    U101.InventoryWorkspace.selectEquipmentUid(s4.uid);
+    assert.strictEqual(U101.InventoryWorkspace.inlineForgeExpanded, false, '[§4.1] Switching selected item collapses inline forge');
+    assert.strictEqual(U101.InventoryWorkspace.inspectorMoreOpen, false, '[§4.1] Switching selected item collapses more menu');
+
+    const inpSearch = getEl101('inpInventorySearch');
+    U101.InventoryWorkspace.clearAllFiltersForActiveContainer();
+    inpSearch.dispatchEvent({ type: 'compositionstart', target: inpSearch });
+    inpSearch.value = 'anjin';
+    inpSearch.dispatchEvent({ type: 'input', target: inpSearch });
+    assert.strictEqual(U101.InventoryWorkspace.filters.bag.searchQuery, '', '[F04] IME composing input does not prematurely filter');
+    inpSearch.value = '暗金';
+    inpSearch.dispatchEvent({ type: 'compositionend', target: inpSearch });
+    assert.strictEqual(U101.InventoryWorkspace.filters.bag.searchQuery, '暗金', '[F04] IME compositionend commits final search query');
+
+    const chkAutoId = getEl101('chkAutoIdentify');
+    chkAutoId.checked = false;
+    chkAutoId.dispatchEvent({ type: 'change', target: chkAutoId });
+    const exportedAutoId = S101.ChronicleRuntime.exportArchiveString();
+    S101.AutoCruiseCore.autoIdentifyEnabled = true;
+    S101.ChronicleRuntime.importArchiveString(exportedAutoId);
+    assert.strictEqual(S101.AutoCruiseCore.autoIdentifyEnabled, false, '[U01] autoIdentifyEnabled persists across archive reload');
+    chkAutoId.checked = true;
+    chkAutoId.dispatchEvent({ type: 'change', target: chkAutoId });
+  }
   console.log('[PASS] v101 Inventory & Shared Stash Refactor Full Matrix (F01-F05, B01-B06, U01-U05, M01-M04, Control Budget & Save-Reload Parity) Verified!');
 }

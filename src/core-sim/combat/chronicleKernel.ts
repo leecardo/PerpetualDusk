@@ -704,6 +704,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       invSortMode: Game.invSortMode || 'slot_category',
       autoSortOnDeposit: Game.autoSortOnDeposit !== false,
       invGroupHeaders: Game.invGroupHeaders !== false,
+      autoIdentifyEnabled: typeof AutoCruiseCore === 'undefined' ? true : AutoCruiseCore.autoIdentifyEnabled !== false,
     };
     Game.bag.forEach((it: any, idx: number) => {
       it._sortOrder = idx;
@@ -1015,6 +1016,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       Game.invSortMode = realmObj.invPrefs.invSortMode || 'slot_category';
       Game.autoSortOnDeposit = realmObj.invPrefs.autoSortOnDeposit !== false;
       Game.invGroupHeaders = realmObj.invPrefs.invGroupHeaders !== false;
+      if (typeof AutoCruiseCore !== 'undefined' && typeof realmObj.invPrefs.autoIdentifyEnabled === 'boolean') {
+        AutoCruiseCore.autoIdentifyEnabled = realmObj.invPrefs.autoIdentifyEnabled;
+      }
     }
     for (const it of Object.values<ItemEntity>(this.itemsLedger)) {
       if (it.ownerScope.startsWith(`char:${sl.slotId}:equipped:`)) {
@@ -2399,9 +2403,12 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
   rebalanceDualSatchel() {
     const lbCap = this.LOCKBOX_CAPACITY || 4;
-    Game.bag.sort((a, b) => scoreItemForLockbox(b) - scoreItemForLockbox(a));
-    Game.bag.forEach((it, idx) => {
-      it._inLockbox = idx < lbCap;
+    // 仅重算前 lbCap 格保险匣归属，不就地打乱玩家排好的背包顺序
+    const topSet = new Set(
+      [...Game.bag].sort((a, b) => scoreItemForLockbox(b) - scoreItemForLockbox(a)).slice(0, lbCap)
+    );
+    Game.bag.forEach(it => {
+      it._inLockbox = topSet.has(it);
     });
     if (this.initialized && Game.activeTab === 'battle') {
       this.renderExpeditionAndSlotsUI();

@@ -762,6 +762,9 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     if (chkAutoId) {
       chkAutoId.addEventListener('change', e => {
         this.autoIdentifyEnabled = (e.target as HTMLInputElement).checked;
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+          ChronicleRuntime.syncLedgerScopesAndSave();
+        }
         InventoryWorkspace.syncRulesSummaryBadge();
         showToast(this.autoIdentifyEnabled ? '已开启迪卡·凯恩自动免费辨识' : '已切换为手动辨识鉴定', 'info');
         renderInventoryView();
@@ -834,6 +837,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: val }), true);
       });
       inpInvSearch.addEventListener('input', e => {
+        if (InventoryWorkspace.isSearchComposing) return;
         const val = (e.target as HTMLInputElement).value || '';
         const cid = InventoryWorkspace.getActiveEquipContainer();
         InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: val }), true);
