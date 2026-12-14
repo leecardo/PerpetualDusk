@@ -1,11 +1,13 @@
 /**
- * PerpetualDusk V3 · S1 Core Types & Contracts (`src/core-sim/v3/types.ts`)
+ * PerpetualDusk V3 · S1–S2 Core Types & Contracts (`src/core-sim/v3/types.ts`)
  * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md), and BUILD_V3_COMBAT.md.
  */
 
 export const V3_SCHEMA_VERSION = 1 as const;
 export const V3_CONTENT_REV_S1 = 'v3.s1.r1' as const;
+export const V3_CONTENT_REV_S2 = 'v3.s2.r1' as const;
 export const V3_LOGIC_FRAME_MS = 40 as const;
+export const V3_FRAMES_PER_SECOND = 25 as const;
 export const V3_RNG_ALGO_VERSION = 'xorshift32-13-17-5-v1' as const;
 
 /** Fixed 6-element order per COMBAT.md §4: [物, 火, 冰, 电, 毒, 魔] */
@@ -478,7 +480,7 @@ export type IntentCommitResultV3 =
     }
   | IntentFailureV3;
 
-/** Combat Event format per ARCHITECTURE.md §契约 */
+/** Combat Event format per ARCHITECTURE.md §契约 (extended for S2 shared mechanics & Page 14 projections) */
 export type CombatEventKindV3 =
   | 'cast'
   | 'attempt'
@@ -491,6 +493,17 @@ export type CombatEventKindV3 =
   | 'reflect'
   | 'ailment_apply'
   | 'ailment_expire'
+  | 'cc_apply'
+  | 'cc_expire'
+  | 'knockback'
+  | 'field_place'
+  | 'field_expire'
+  | 'unit_spawn'
+  | 'unit_dismiss'
+  | 'corpse_spawn'
+  | 'corpse_consume'
+  | 'fhr_lock'
+  | 'fbr_lock'
   | 'heal'
   | 'leech'
   | 'resource_paid'
@@ -527,3 +540,5 @@ export interface CombatEventV3 {
   paid: Partial<Record<ResourceKindV3, number>>;
   flags: readonly string[];
 }
+
+export type RenderQualityTierV3 = 'none' | 'low' | 'high';

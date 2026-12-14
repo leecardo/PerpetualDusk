@@ -221,9 +221,11 @@ export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandler
     mana_shield_enable: makeSpec(['grant'], ['count']),
 
     // Discrete counts, soft skill ranks & authorizations (Q8, Q40, Q45, Q47, Q54, Q57)
+    pierce_count: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
     chain_count: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
     split_count: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
     projectile_count: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
+    field_cap: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
     summon_cap: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
     sentry_cap: makeSpec(['grant', 'flat'], ['count'], { allowNegative: true }),
     soft_rank_P: makeSpec(['grant', 'flat'], ['count']),
@@ -237,15 +239,22 @@ export const REGISTERED_EFFECT_KEYS_V3: Readonly<Record<string, EffectKeyHandler
     authorize_dot_leech: makeSpec(['grant'], ['count']),
     authorize_summon_leech_link: makeSpec(['grant'], ['count']),
     authorize_leech_to_ward: makeSpec(['grant'], ['count']),
+    authorize_return: makeSpec(['grant'], ['count']),
+    authorize_special_scatter: makeSpec(['grant'], ['count']),
+    authorize_trigger_depth2: makeSpec(['grant'], ['count']),
+    knockback_on_hit: makeSpec(['grant'], ['count']),
 
-    // Triggers & replacements
+    // Triggers & replacements (all 11 hooks per COMBAT.md §投射物与事件预算)
+    trigger_on_attack_cast: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
+    trigger_on_cast: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_hit: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_crit: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
-    trigger_on_cast: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_kill: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
+    trigger_on_damaged: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_block: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_dodge: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_paid: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
+    trigger_on_detonate: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     trigger_on_summon_hit: makeSpec(['trigger'], ['pct_point', 'ratio'], { requiresRef: true }),
     replace_action_form: makeSpec(['replace'], ['count'], { requiresRef: true }),
     grant_skill_ref: makeSpec(['grant'], ['count'], { requiresRef: true }),

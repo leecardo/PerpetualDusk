@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:v3-s1": "node scripts/test_v3_s1_foundation.mjs",
+    "test:v3-s2": "node scripts/test_v3_s2_shared_mechanics.mjs",
     "test:headless": "node scripts/test_headless_core_sim.mjs",
     "audit:v2-balance": "node scripts/audit_v2_balance_matrix.mjs"
   },

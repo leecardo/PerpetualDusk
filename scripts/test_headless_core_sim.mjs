@@ -6837,3 +6837,6 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
 // ==================== PerpetualDusk V3 · S1 Foundation Suite ====================
 await import('./test_v3_s1_foundation.mjs');
+
+// ==================== PerpetualDusk V3 · S2 Shared Mechanics Suite ====================
+await import('./test_v3_s2_shared_mechanics.mjs');

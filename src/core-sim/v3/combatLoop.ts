@@ -1,0 +1,3648 @@
+/**
+ * V3 Pure Zero-DOM Multi-Frame Combat Kernel (`step(state, intent, clock, rng)`)
+ * (`src/core-sim/v3/combatLoop.ts`)
+ *
+ * Implements S2 Shared Mechanics across ARCHITECTURE.md, BUILD_V3_COMBAT.md, COMBAT.md, ROUTES.md, and AUTOMATION.md:
+ *  - Deterministic 5-Phase Same-Frame Scheduler (`F = 40ms`, 25 frames/sec):
+ *      * Phase 0: DoT 5F ticks & tail settlements (`D12`), immediate `<= 0` death & first-death-only rewards/corpse
+ *      * Phase 1: Half-open `[start, end)` expiry for fields/traps/buffs/CC/corpses (`8` cap, `200F`), chill decay,
+ *                 and natural recovery (mana regen, out-of-combat 3s ward regen, alive merc 2%/s regen)
+ *      * Phase 2: Action impacts, 64-collision projectile batches (`D09`), persistent field ticks (`<= 2` overlap, 2nd `x0.5`),
+ *                 summon/sentry/mercenary independent periodic clocks, enemy attacks, FHR/FBR, and single-step Reflect
+ *      * Phase 3: Bounded trigger queue draining (`depth <= 1` or explicit `2`, ancestor anti-reentrancy, personal/group fixed ICD,
+ *                 `4/root` & `12/rolling-25F` budgets, `D10`)
+ *      * Phase 4: Idle unit action selection, equipment/range/CD checks, cost reduction (`<= 75%`), life-cost `>= 1 HP` floor,
+ *                 no-mana basic-attack fallback (`1W` or `0.4S` phys + `5` mana on hit once/action), windup lock & snapshot
+ *  - Four Isolated Resource Ledgers (`支付、受创、吸取、自然回复四本账互不触发`)
+ *  - 25F Sliding-Window Recovery Cap (`<= 20% maxLife`, per-action-target LoH cumulative eff `<= 1.0`, bleed anti-heal, leech-to-ward)
+ *  - Online `1F × N` === Offline `step(N)` === Render Quality `none | low | high` canonical functional digest parity!
+ */
+
+import {
+  AilmentApplicatorStatsV3,
+  applyHitAilmentsAndReactionsV3,
+  createTargetAilmentStateV3,
+  inspectTargetAilmentModifiersV3,
+  ReactionTargetCandidateV3,
+  settleTargetPhase0DotsV3,
+  TargetAilmentStateV3,
+  tickTargetPhase1AilmentDecayV3,
+} from './ailmentsAndReactions';
+import { BattleAnalyticsLedgerV3 } from './battleLedger';
+import {
+  ActionSpeedDriverV3,
+  calcActionFramesV3,
+  calcCooldownFramesV3,
+  calcFbrFramesV3,
+  calcFhrFramesV3,
+  calcMoveSpeedGridsPerSecV3,
+  calcPeriodicIntervalFramesV3,
+} from './breakpoints';
+import {
+  cloneVec6,
+  createCombatEventV3,
+  DifficultyTierLeechV3,
+  evaluateSingleDamageInstanceV3,
+  EventSequenceCounterV3,
+  resolveHitLeechAndRecoveryV3,
+  resolveIncomingPlayerDamageV3,
+  SingleDamageInstanceInputV3,
+  SubMasteryConversionConfigV3,
+  SummonShareUnitV3,
+  sumVec6,
+  TargetDefenseProfileV3,
+  WeaponHandStatsV3,
+  zeroVec6,
+} from './combatMath';
+import { CompiledCharacterSheetV3 } from './compiler';
+import { canonicalizeJsonV3, compareCodePointsV3, sha256HexV3 } from './cryptoSha256';
+import { IsolatedRngBankV3 } from './rng';
+import {
+  PersistentFieldManagerV3,
+  ProjectileSpatialTargetV3,
+  resolveProjectileBatchV3,
+} from './projectilesAndFields';
+import {
+  RegisteredTriggerSpecV3,
+  TriggerBudgetRuntimeV3,
+  TriggerHookKindV3,
+  TriggerSourceEventContextV3,
+} from './triggerEngine';
+import {
+  calcEffectiveSentryCapV3,
+  calcHeroBareSpellScaleSV3,
+  calcSummonCapacityV3,
+  CompiledMercenarySheetV3,
+  CompiledSummonWhitelistProfileV3,
+  CompiledTrapWhitelistProfileV3,
+  compileSummonWhitelistProfileV3,
+  compileTrapWhitelistProfileV3,
+  getActiveMercenaryTeamAuraEffectV3,
+  MERCENARY_ARCHETYPES_V3,
+  selectAllyTargetDeterministicV3,
+  SentryTrapInstanceV3,
+  spawnSummonInstanceV3,
+  SummonKindV3,
+  SummonUnitInstanceV3,
+} from './unitsAndSummons';
+import {
+  ActionTagProfileV3,
+  CombatEventV3,
+  ELEMENT_INDEX_V3,
+  ElementV3,
+  NormalizedEffectV3,
+  RenderQualityTierV3,
+  ResourceKindV3,
+  SkillSlotKeyV3,
+  V3_FRAMES_PER_SECOND,
+  Vec6,
+} from './types';
+
+export const MAX_FURY_V3 = 100 as const;
+export const MAX_HEAT_V3 = 100 as const;
+export const MAX_CHARGES_V3 = 6 as const;
+export const MAX_BONE_V3 = 6 as const;
+export const MAX_CORPSES_V3 = 8 as const;
+export const CORPSE_LIFETIME_FRAMES_V3 = 200 as const;
+export const OUT_OF_COMBAT_WARD_DELAY_FRAMES_V3 = 75 as const; // 3s * 25F
+export const FHR_TRIGGER_LIFE_RATIO_V3 = 0.15 as const;
+export const FHR_IMMUNITY_WINDOW_FRAMES_V3 = 25 as const;
+export const RECOVERY_SLIDING_WINDOW_FRAMES_V3 = 25 as const;
+
+export interface CorpseEntryV3 {
+  corpseId: string;
+  sourceEnemyId: string;
+  spawnFrame: number;
+  expireFrame: number;
+  x: number;
+  y: number;
+}
+
+export interface CombatActionSpecV3 {
+  actionId: string;
+  skillSlot?: SkillSlotKeyV3;
+  kind:
+    | 'direct_hit'
+    | 'projectile_batch'
+    | 'place_field'
+    | 'deploy_sentry'
+    | 'overload_sentries'
+    | 'summon_unit'
+    | 'buff_or_mark';
+  tagProfile: ActionTagProfileV3;
+  speedDriver?: ActionSpeedDriverV3;
+  baseFramesOverride?: number;
+  flatFrameDelta?: number;
+  rangeGrids?: number;
+  aoeRadiusGrids?: number;
+  aoeMaxTargets?: number;
+  baseSourceKind: 'weapon' | 'spell' | 'explicit_vec6';
+  spellElement?: ElementV3;
+  explicitBaseVec?: Vec6;
+  routeCoeff: number;
+  addedDamageEffectiveness: number;
+  effectiveSlvl?: number;
+  /** Number of segments (e.g. Whirlwind 2 segments) */
+  segmentCount?: number;
+  segmentIntervalFrames?: number;
+  requiresShield?: boolean;
+  requiresWeapon?: boolean;
+  dualWieldAlternate?: boolean;
+  baseCooldownFrames?: number;
+  costs?: Partial<Record<ResourceKindV3, number>>;
+  /** Consume all current heat/charges and scale base damage per actually consumed unit */
+  consumeAllResource?: {
+    resource: 'heat' | 'charge';
+    minRequired: number;
+    perConsumedBaseBonusS?: number;
+    perConsumedWeaponBonusW?: number;
+    bonusElement: ElementV3;
+  };
+  /** Scale base damage per actual life paid (e.g. 4B-Q Sacrifice) */
+  perPaidLifePhysBonus?: number;
+  /** Resource gains granted once per root action on effective hit */
+  gainOnHitOncePerAction?: Partial<Record<'mana' | 'fury' | 'heat' | 'charge' | 'bone', number>>;
+  healMaxLifeRatioOnHitOnce?: number;
+  extraAilmentChancePctPts?: Partial<Record<'bleed' | 'ignite' | 'poison', number>>;
+  extraChillFlat?: number;
+  applyKnockback?: boolean;
+  /** Projectile parameters when `kind === 'projectile_batch'` */
+  projectileSpec?: {
+    count: number;
+    pierceChanceBonusRatio?: number;
+    maxPierces?: number;
+    chainCount?: number;
+    splitCount?: number;
+    returnAuthorized?: boolean;
+    specialScatterAuthorized?: boolean;
+    isHoming?: boolean;
+  };
+  /** Field parameters when `kind === 'place_field'` */
+  fieldSpec?: {
+    baseDurationFrames: number;
+    basePeriodFrames: number;
+    capForSkill?: number;
+    radiusGrids?: number;
+    maxTargetsPerTick?: number;
+    isTracking?: boolean;
+  };
+  /** Sentry parameters when `kind === 'deploy_sentry'` */
+  sentrySpec?: {
+    baseSentryCap: number;
+    baseDurationFrames: number;
+    baseFirePeriodFrames: number;
+    element: ElementV3;
+    autoFireSpellScaleCoeff: number;
+    autoFireAddedEffectiveness: number;
+  };
+  /** Summon parameters when `kind === 'summon_unit'` */
+  summonSpec?: {
+    summonKind: SummonKindV3;
+    maxCountForKind?: number;
+  };
+  /** Mark / Buff parameters when `kind === 'buff_or_mark'` */
+  markOrBuffSpec?: {
+    markDurationFrames?: number;
+    buffKey?: string;
+    buffDurationFrames?: number;
+    grantWardRatioOfMaxLife?: number;
+  };
+}
+
+export interface EnemyCombatUnitV3 {
+  unitId: string;
+  creationOrder: number;
+  name: string;
+  level: number;
+  isElite: boolean;
+  isBoss: boolean;
+  spawnsCorpse: boolean;
+  xpReward: number;
+  x: number;
+  y: number;
+  defense: TargetDefenseProfileV3;
+  ailments: TargetAilmentStateV3;
+  attackDamageByElem: Vec6;
+  attackMode: 'attack' | 'spell';
+  attackRangeGrids: number;
+  baseAttackFrames: number;
+  reflectPhysFlat: number;
+  nextActionReadyFrame: number;
+  markedUntilFrame: number;
+  tauntedByUnitId: string | null;
+  tauntedUntilFrame: number;
+  /** Strictly prevents duplicate kill rewards, XP, loot opportunities, or corpses! */
+  firstDeathRewardClaimed: boolean;
+}
+
+export interface PendingHeroActionWindupV3 {
+  rootSeq: number;
+  castEventSeq: number;
+  action: CombatActionSpecV3;
+  handUsed: 'main' | 'off';
+  handStatsSnapshot: WeaponHandStatsV3;
+  paidActual: Partial<Record<ResourceKindV3, number>>;
+  paidBonusVecSnapshot: Vec6;
+  targetIdAtRelease: string | null;
+  impactFrame: number;
+  remainingSegments: number;
+  segmentIntervalFrames: number;
+  onHitGainClaimed: boolean;
+  actionTargetLohEffUsed: Record<string, number>;
+}
+
+export interface QueuedTriggeredExecutionV3 {
+  orderId: number;
+  frame: number;
+  rootSeq: number;
+  parentEventSeq: number;
+  depth: number;
+  actorId: string;
+  ownerId: string;
+  targetId: string | null;
+  action: CombatActionSpecV3;
+  ancestorKeys: string[];
+}
+
+export interface CombatHeroRuntimeStateV3 {
+  unitId: string;
+  slotId: string;
+  compiled: CompiledCharacterSheetV3;
+  difficulty: DifficultyTierLeechV3;
+  x: number;
+  y: number;
+  currentLife: number;
+  currentMana: number;
+  currentWard: number;
+  fury: number;
+  heat: number;
+  charges: number;
+  bone: number;
+  alive: boolean;
+  dualWieldAuthorized: boolean;
+  canWieldWeaponForBasicAttack: boolean;
+  nextWeaponHand: 'main' | 'off';
+  actionLockUntilFrame: number;
+  fhrLockUntilFrame: number;
+  lastFhrTriggeredFrame: number;
+  fbrLockUntilFrame: number;
+  heatOverloadLockUntilFrame: number;
+  lastCombatInteractionFrame: number;
+  cooldownReadyByAction: Record<string, number>;
+  activeBuffUntilByKey: Record<string, number>;
+  pendingWindup: PendingHeroActionWindupV3 | null;
+  ailments: TargetAilmentStateV3;
+  /** Sliding 25F recovery ledger: array of `{ frame, amount }` */
+  recoveryWindow25F: Array<{ frame: number; amount: number }>;
+  attackLeechRatio: number;
+  spellLeechRatio: number;
+  lifeOnHitFlat: number;
+  reflectPhysFlat: number;
+  dotLeechAuthorized: boolean;
+  summonLeechLinkAuthorized: boolean;
+  leechToWardAuthorized: boolean;
+  manaShieldEnabled: boolean;
+}
+
+export interface MercenaryRuntimeStateV3 {
+  sheet: CompiledMercenarySheetV3;
+  currentLife: number;
+  alive: boolean;
+  x: number;
+  y: number;
+  nextActionReadyFrame: number;
+  nextTauntReadyFrame: number;
+}
+
+export interface CombatSimulationStateV3 {
+  logicalFrame: number;
+  seqCounter: EventSequenceCounterV3;
+  nextUnitCreationOrder: number;
+  hero: CombatHeroRuntimeStateV3;
+  enemies: EnemyCombatUnitV3[];
+  summons: SummonUnitInstanceV3[];
+  summonWhitelist: CompiledSummonWhitelistProfileV3;
+  sentries: SentryTrapInstanceV3[];
+  trapWhitelist: CompiledTrapWhitelistProfileV3;
+  mercenary: MercenaryRuntimeStateV3 | null;
+  fields: PersistentFieldManagerV3;
+  triggers: TriggerBudgetRuntimeV3;
+  registeredTriggers: RegisteredTriggerSpecV3[];
+  triggeredActionCatalog: Record<string, CombatActionSpecV3>;
+  rotationActions: CombatActionSpecV3[];
+  pendingTriggerQueue: QueuedTriggeredExecutionV3[];
+  nextTriggerOrderId: number;
+  corpses: CorpseEntryV3[];
+  ledger: BattleAnalyticsLedgerV3;
+  rewards: {
+    killsTotal: number;
+    xpTotal: number;
+    lootOpportunityEnemyIds: string[];
+  };
+  /** Purely cosmetic render-tier counter; NEVER alters logical state or RNG streams! */
+  cosmeticVfxParticlesSpawned: number;
+}
+
+function extractHeroSustainStatsFromEffects(effects: readonly NormalizedEffectV3[]): {
+  attackLeechRatio: number;
+  spellLeechRatio: number;
+  lifeOnHitFlat: number;
+  reflectPhysFlat: number;
+  dotLeechAuthorized: boolean;
+  summonLeechLinkAuthorized: boolean;
+  leechToWardAuthorized: boolean;
+  manaShieldEnabled: boolean;
+  flatManaRegen: number;
+  incManaRegen: number;
+  flatLifeRegen: number;
+  incWardRegen: number;
+  furyGainInc: number;
+  heatGainInc: number;
+  fieldDurationInc: number;
+  fieldPeriodSpeedRatio: number;
+  bonusSummonCap: number;
+} {
+  let attackLeechRatio = 0;
+  let spellLeechRatio = 0;
+  let lifeOnHitFlat = 0;
+  let reflectPhysFlat = 0;
+  let dotLeechAuthorized = false;
+  let summonLeechLinkAuthorized = false;
+  let leechToWardAuthorized = false;
+  let manaShieldEnabled = false;
+  let flatManaRegen = 0;
+  let incManaRegen = 0;
+  let flatLifeRegen = 0;
+  let incWardRegen = 0;
+  let furyGainInc = 0;
+  let heatGainInc = 0;
+  let fieldDurationInc = 0;
+  let fieldPeriodSpeedRatio = 0;
+  let bonusSummonCap = 0;
+
+  const seen = new Set<string>();
+  for (const eff of effects) {
+    if (seen.has(eff.id)) continue;
+    if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+    seen.add(eff.id);
+    switch (eff.key) {
+      case 'attack_leech':
+        attackLeechRatio += eff.normalizedValue;
+        break;
+      case 'spell_leech':
+        spellLeechRatio += eff.normalizedValue;
+        break;
+      case 'life_on_hit':
+        lifeOnHitFlat += eff.normalizedValue;
+        break;
+      case 'reflect_phys':
+        reflectPhysFlat += eff.normalizedValue;
+        break;
+      case 'authorize_dot_leech':
+        if (eff.normalizedValue > 0) dotLeechAuthorized = true;
+        break;
+      case 'authorize_summon_leech_link':
+        if (eff.normalizedValue > 0) summonLeechLinkAuthorized = true;
+        break;
+      case 'authorize_leech_to_ward':
+        if (eff.normalizedValue > 0) leechToWardAuthorized = true;
+        break;
+      case 'mana_shield_enable':
+        if (eff.normalizedValue > 0) manaShieldEnabled = true;
+        break;
+      case 'mana_regen_per_sec':
+        if (eff.op === 'flat') flatManaRegen += eff.normalizedValue;
+        else if (eff.op === 'inc') incManaRegen += eff.normalizedValue;
+        break;
+      case 'life_regen_per_sec':
+        if (eff.op === 'flat') flatLifeRegen += eff.normalizedValue;
+        break;
+      case 'ward_regen':
+        incWardRegen += eff.normalizedValue;
+        break;
+      case 'fury_gain':
+        furyGainInc += eff.normalizedValue;
+        break;
+      case 'heat_gain':
+        heatGainInc += eff.normalizedValue;
+        break;
+      case 'field_duration':
+        fieldDurationInc += eff.normalizedValue;
+        break;
+      case 'period_speed':
+        fieldPeriodSpeedRatio += eff.normalizedValue;
+        break;
+      case 'summon_cap':
+        bonusSummonCap += Math.floor(eff.normalizedValue);
+        break;
+    }
+  }
+
+  return {
+    attackLeechRatio,
+    spellLeechRatio,
+    lifeOnHitFlat,
+    reflectPhysFlat,
+    dotLeechAuthorized,
+    summonLeechLinkAuthorized,
+    leechToWardAuthorized,
+    manaShieldEnabled,
+    flatManaRegen,
+    incManaRegen,
+    flatLifeRegen,
+    incWardRegen,
+    furyGainInc,
+    heatGainInc,
+    fieldDurationInc,
+    fieldPeriodSpeedRatio,
+    bonusSummonCap,
+  };
+}
+
+export function createEnemyCombatUnitV3(params: {
+  unitId: string;
+  creationOrder: number;
+  name?: string;
+  level?: number;
+  maxLife: number;
+  currentWard?: number;
+  baseResPctPts?: Vec6;
+  armor?: number;
+  dodgeRatio?: number;
+  blockRatio?: number;
+  hasShield?: boolean;
+  isElite?: boolean;
+  isBoss?: boolean;
+  spawnsCorpse?: boolean;
+  xpReward?: number;
+  x?: number;
+  y?: number;
+  attackDamageByElem?: Vec6;
+  attackMode?: 'attack' | 'spell';
+  attackRangeGrids?: number;
+  baseAttackFrames?: number;
+  reflectPhysFlat?: number;
+  firstActionFrame?: number;
+}): EnemyCombatUnitV3 {
+  const isBoss = Boolean(params.isBoss);
+  return {
+    unitId: params.unitId,
+    creationOrder: params.creationOrder,
+    name: params.name ?? params.unitId,
+    level: params.level ?? 50,
+    isElite: Boolean(params.isElite),
+    isBoss,
+    spawnsCorpse: params.spawnsCorpse ?? !isBoss,
+    xpReward: params.xpReward ?? (isBoss ? 500 : params.isElite ? 150 : 40),
+    x: params.x ?? 2,
+    y: params.y ?? 0,
+    defense: {
+      targetId: params.unitId,
+      targetKind: 'monster',
+      level: params.level ?? 50,
+      isBoss,
+      isElite: Boolean(params.isElite),
+      baseResPctPts: params.baseResPctPts ? cloneVec6(params.baseResPctPts) : zeroVec6(),
+      armor: params.armor ?? 0,
+      dodgeRatio: params.dodgeRatio ?? 0,
+      blockRatio: params.blockRatio ?? 0,
+      hasShield: params.hasShield ?? false,
+      currentWard: params.currentWard ?? 0,
+      currentLife: params.maxLife,
+      maxLife: params.maxLife,
+    },
+    ailments: createTargetAilmentStateV3(params.unitId, isBoss),
+    attackDamageByElem: params.attackDamageByElem ? cloneVec6(params.attackDamageByElem) : zeroVec6(),
+    attackMode: params.attackMode ?? 'attack',
+    attackRangeGrids: params.attackRangeGrids ?? 2,
+    baseAttackFrames: Math.max(4, params.baseAttackFrames ?? 25),
+    reflectPhysFlat: Math.max(0, params.reflectPhysFlat ?? 0),
+    nextActionReadyFrame: params.firstActionFrame ?? 0,
+    markedUntilFrame: 0,
+    tauntedByUnitId: null,
+    tauntedUntilFrame: 0,
+    firstDeathRewardClaimed: false,
+  };
+}
+
+export function createCombatSimulationStateV3(params: {
+  compiledHero: CompiledCharacterSheetV3;
+  difficulty?: DifficultyTierLeechV3;
+  initialFrame?: number;
+  heroX?: number;
+  heroY?: number;
+  initialLife?: number;
+  initialMana?: number;
+  initialWard?: number;
+  dualWieldAuthorized?: boolean;
+  canWieldWeaponForBasicAttack?: boolean;
+  manaShieldEnabled?: boolean;
+  enemies?: EnemyCombatUnitV3[];
+  mercenarySheet?: CompiledMercenarySheetV3 | null;
+  rotationActions?: CombatActionSpecV3[];
+  registeredTriggers?: RegisteredTriggerSpecV3[];
+  triggeredActionCatalog?: Record<string, CombatActionSpecV3>;
+}): CombatSimulationStateV3 {
+  const c = params.compiledHero;
+  if (c.quarantined) {
+    throw new Error(
+      `[V3 CombatKernel] Quarantined hero "${c.slotId}" blocked from combat: ${c.quarantineReasons.join(', ')}`
+    );
+  }
+  const sus = extractHeroSustainStatsFromEffects(c.effects);
+  const heroUnitId = `hero:${c.slotId}`;
+  const startFrame = params.initialFrame ?? 0;
+
+  return {
+    logicalFrame: startFrame,
+    seqCounter: { nextSeq: 1 },
+    nextUnitCreationOrder: 100,
+    hero: {
+      unitId: heroUnitId,
+      slotId: c.slotId,
+      compiled: c,
+      difficulty: params.difficulty ?? 'normal',
+      x: params.heroX ?? 0,
+      y: params.heroY ?? 0,
+      currentLife: params.initialLife ?? c.maxLife,
+      currentMana: params.initialMana ?? c.maxMana,
+      currentWard: Math.min(c.playerCaps.wardCap, Math.max(0, params.initialWard ?? 0)),
+      fury: 0,
+      heat: 0,
+      charges: 0,
+      bone: 0,
+      alive: (params.initialLife ?? c.maxLife) > 0,
+      dualWieldAuthorized: Boolean(params.dualWieldAuthorized),
+      canWieldWeaponForBasicAttack: params.canWieldWeaponForBasicAttack ?? true,
+      nextWeaponHand: 'main',
+      actionLockUntilFrame: startFrame,
+      fhrLockUntilFrame: 0,
+      lastFhrTriggeredFrame: -9999,
+      fbrLockUntilFrame: 0,
+      heatOverloadLockUntilFrame: 0,
+      lastCombatInteractionFrame: startFrame,
+      cooldownReadyByAction: {},
+      activeBuffUntilByKey: {},
+      pendingWindup: null,
+      ailments: createTargetAilmentStateV3(heroUnitId, false),
+      recoveryWindow25F: [],
+      attackLeechRatio: sus.attackLeechRatio,
+      spellLeechRatio: sus.spellLeechRatio,
+      lifeOnHitFlat: sus.lifeOnHitFlat,
+      reflectPhysFlat: sus.reflectPhysFlat,
+      dotLeechAuthorized: sus.dotLeechAuthorized,
+      summonLeechLinkAuthorized: sus.summonLeechLinkAuthorized,
+      leechToWardAuthorized: sus.leechToWardAuthorized,
+      manaShieldEnabled: Boolean(params.manaShieldEnabled || sus.manaShieldEnabled),
+    },
+    enemies: params.enemies ? [...params.enemies] : [],
+    summons: [],
+    summonWhitelist: compileSummonWhitelistProfileV3(c.effects),
+    sentries: [],
+    trapWhitelist: compileTrapWhitelistProfileV3(c.effects, c.speedsPctPts.deploy),
+    mercenary: params.mercenarySheet
+      ? {
+          sheet: params.mercenarySheet,
+          currentLife: params.mercenarySheet.maxLife,
+          alive: true,
+          x: (params.heroX ?? 0) + 0.5,
+          y: params.heroY ?? 0,
+          nextActionReadyFrame: startFrame,
+          nextTauntReadyFrame: startFrame,
+        }
+      : null,
+    fields: new PersistentFieldManagerV3(),
+    triggers: new TriggerBudgetRuntimeV3(),
+    registeredTriggers: params.registeredTriggers ? [...params.registeredTriggers] : [],
+    triggeredActionCatalog: params.triggeredActionCatalog
+      ? { ...params.triggeredActionCatalog }
+      : {},
+    rotationActions: params.rotationActions ? [...params.rotationActions] : [],
+    pendingTriggerQueue: [],
+    nextTriggerOrderId: 1,
+    corpses: [],
+    ledger: new BattleAnalyticsLedgerV3(),
+    rewards: {
+      killsTotal: 0,
+      xpTotal: 0,
+      lootOpportunityEnemyIds: [],
+    },
+    cosmeticVfxParticlesSpawned: 0,
+  };
+}
+
+function getHeroRecoveredIn25FWindow(hero: CombatHeroRuntimeStateV3, currentFrame: number): number {
+  hero.recoveryWindow25F = hero.recoveryWindow25F.filter(
+    r => currentFrame - r.frame < RECOVERY_SLIDING_WINDOW_FRAMES_V3
+  );
+  return hero.recoveryWindow25F.reduce((s, r) => s + r.amount, 0);
+}
+
+function applyHeroRecoveryWithWindowV3(params: {
+  state: CombatSimulationStateV3;
+  frame: number;
+  rootSeq: number;
+  parentSeq: number;
+  depth: number;
+  actionId: string;
+  mode: ActionTagProfileV3['mode'];
+  nature: ActionTagProfileV3['nature'];
+  actualLifeDamageDealt: number;
+  isEffectiveHit: boolean;
+  addedEffectiveness: number;
+  segmentWeight: number;
+  actionTargetLohTracker?: Record<string, number>;
+  targetId?: string;
+  outEvents: CombatEventV3[];
+}): { lifeRecovered: number; wardRecovered: number } {
+  const hero = params.state.hero;
+  if (!hero.alive) return { lifeRecovered: 0, wardRecovered: 0 };
+
+  const heroMods = inspectTargetAilmentModifiersV3(hero.ailments, params.frame);
+  const usedInWindow = getHeroRecoveredIn25FWindow(hero, params.frame);
+
+  // Enforce COMBAT.md §速度: "击回每段乘点伤效用×段权，同动作同目标累计效用≤1"
+  let effForLoh = Math.min(1, Math.max(0, params.addedEffectiveness * params.segmentWeight));
+  if (params.actionTargetLohTracker && params.targetId) {
+    const prevUsed = params.actionTargetLohTracker[params.targetId] ?? 0;
+    const allowedRem = Math.max(0, 1 - prevUsed);
+    effForLoh = Math.min(effForLoh, allowedRem);
+    params.actionTargetLohTracker[params.targetId] = prevUsed + effForLoh;
+  }
+
+  const rec = resolveHitLeechAndRecoveryV3({
+    mode: params.mode,
+    nature: params.nature,
+    actualLifeDamageDealt: params.actualLifeDamageDealt,
+    isEffectiveHit: params.isEffectiveHit,
+    attackLeechRatio: hero.attackLeechRatio,
+    spellLeechRatio: hero.spellLeechRatio,
+    lifeOnHitFlat: hero.lifeOnHitFlat,
+    addedEffectiveness: effForLoh,
+    segmentWeight: 1,
+    dotLeechAuthorized: hero.dotLeechAuthorized,
+    summonLinkAuthorized: hero.summonLeechLinkAuthorized,
+    leechToWardAuthorized: hero.leechToWardAuthorized,
+    difficulty: hero.difficulty,
+    maxLife: hero.compiled.maxLife,
+    alreadyRecoveredIn25FWindow: usedInWindow,
+    antiHealActive: heroMods.bleedStacksTotal > 0,
+  });
+
+  if (rec.cappedTotalRecovery <= 0) {
+    return { lifeRecovered: 0, wardRecovered: 0 };
+  }
+
+  // Record pre-antiheal window consumption against 25F cap
+  const windowConsumed =
+    heroMods.bleedStacksTotal > 0 ? rec.cappedTotalRecovery / 0.7 : rec.cappedTotalRecovery;
+  hero.recoveryWindow25F.push({ frame: params.frame, amount: windowConsumed });
+
+  const prevLife = hero.currentLife;
+  const prevWard = hero.currentWard;
+  hero.currentLife = Math.min(hero.compiled.maxLife, hero.currentLife + rec.lifeRecovered);
+  hero.currentWard = Math.min(
+    hero.compiled.playerCaps.wardCap,
+    hero.currentWard + rec.wardRecovered
+  );
+
+  const actualLifeGain = hero.currentLife - prevLife;
+  const actualWardGain = hero.currentWard - prevWard;
+
+  if (actualLifeGain > 0 || actualWardGain > 0) {
+    const ev = createCombatEventV3(params.state.seqCounter, {
+      frame: params.frame,
+      root: params.rootSeq,
+      parent: params.parentSeq,
+      depth: params.depth + 1,
+      actor: hero.unitId,
+      owner: hero.unitId,
+      target: hero.unitId,
+      action: params.actionId,
+      kind: 'leech',
+      tags: ['recovery', params.mode],
+      sourceIds: [],
+      flags: [
+        `life_rec:${actualLifeGain.toFixed(4)}`,
+        `ward_rec:${actualWardGain.toFixed(4)}`,
+      ],
+    });
+    params.outEvents.push(ev);
+    params.state.ledger.recordEvent(ev);
+  }
+
+  return { lifeRecovered: actualLifeGain, wardRecovered: actualWardGain };
+}
+
+function claimEnemyFirstDeathIfDeadV3(
+  state: CombatSimulationStateV3,
+  enemy: EnemyCombatUnitV3,
+  frame: number,
+  killerActorId: string,
+  killerActionId: string,
+  rootSeq: number,
+  parentSeq: number | null,
+  depth: number,
+  outEvents: CombatEventV3[],
+  outTriggerContexts: TriggerSourceEventContextV3[],
+  ancestorKeys: readonly string[] = []
+): boolean {
+  if (enemy.defense.currentLife > 0 || enemy.firstDeathRewardClaimed) {
+    return false;
+  }
+  enemy.firstDeathRewardClaimed = true;
+  state.rewards.killsTotal += 1;
+  state.rewards.xpTotal += enemy.xpReward;
+  state.rewards.lootOpportunityEnemyIds.push(enemy.unitId);
+
+  const killEv = createCombatEventV3(state.seqCounter, {
+    frame,
+    root: rootSeq,
+    parent: parentSeq,
+    depth: parentSeq === null ? 0 : depth + 1,
+    actor: killerActorId,
+    owner: state.hero.unitId,
+    target: enemy.unitId,
+    action: killerActionId,
+    kind: 'kill',
+    tags: ['kill', ...(enemy.isBoss ? ['boss'] : []), ...(enemy.isElite ? ['elite'] : [])],
+    sourceIds: [],
+    flags: [`xp:${enemy.xpReward}`, 'unique_first_death_reward'],
+  });
+  outEvents.push(killEv);
+  state.ledger.recordEvent(killEv);
+
+  outTriggerContexts.push({
+    frame,
+    hook: 'on_kill',
+    rootSeq: killEv.root,
+    parentEventSeq: killEv.seq,
+    parentDepth: killEv.depth,
+    parentActionId: killerActionId,
+    actorId: killerActorId,
+    ownerId: state.hero.unitId,
+    targetId: enemy.unitId,
+    tags: killEv.tags,
+    isNonDamageEvent: true,
+    ancestorKeys,
+  });
+
+  if (enemy.spawnsCorpse) {
+    while (state.corpses.length >= MAX_CORPSES_V3) {
+      state.corpses.shift(); // "尸体8个保留200F，超额弃最旧"
+    }
+    const corpse: CorpseEntryV3 = {
+      corpseId: `corpse:${enemy.unitId}@${frame}`,
+      sourceEnemyId: enemy.unitId,
+      spawnFrame: frame,
+      expireFrame: frame + CORPSE_LIFETIME_FRAMES_V3,
+      x: enemy.x,
+      y: enemy.y,
+    };
+    state.corpses.push(corpse);
+    const cEv = createCombatEventV3(state.seqCounter, {
+      frame,
+      root: killEv.root,
+      parent: killEv.seq,
+      depth: killEv.depth + 1,
+      actor: enemy.unitId,
+      owner: state.hero.unitId,
+      target: enemy.unitId,
+      action: killerActionId,
+      kind: 'corpse_spawn',
+      tags: ['corpse'],
+      sourceIds: [],
+      flags: [`corpse_count:${state.corpses.length}`, `expire:${corpse.expireFrame}`],
+    });
+    outEvents.push(cEv);
+    state.ledger.recordEvent(cEv);
+  }
+
+  return true;
+}
+
+function markHeroDeathCleanupV3(
+  state: CombatSimulationStateV3,
+  frame: number,
+  killerId: string,
+  actionId: string,
+  outEvents: CombatEventV3[]
+): void {
+  const hero = state.hero;
+  if (!hero.alive) return;
+  hero.alive = false;
+  hero.currentLife = 0;
+  // COMBAT.md §速度: "死亡清临时量" & "中断不退费、不生成未发射段"
+  hero.fury = 0;
+  hero.heat = 0;
+  hero.charges = 0;
+  hero.bone = 0;
+  hero.pendingWindup = null;
+
+  const dEv = createCombatEventV3(state.seqCounter, {
+    frame,
+    actor: hero.unitId,
+    owner: killerId,
+    target: hero.unitId,
+    action: actionId,
+    kind: 'death',
+    tags: ['hero_death'],
+    sourceIds: [],
+    flags: ['temp_resources_cleared'],
+  });
+  outEvents.push(dEv);
+  state.ledger.recordEvent(dEv);
+}
+
+/**
+ * Switches preset safely per COMBAT.md §速度 & AUTOMATION.md §保存与执行:
+ * Retains `min(current, newMax)` vitals, clamps legal temporary resource remainders without refilling,
+ * and preserves existing action cooldowns!
+ */
+export function applySafeCombatPresetSwitchV3(
+  state: CombatSimulationStateV3,
+  newCompiled: CompiledCharacterSheetV3
+): void {
+  const hero = state.hero;
+  hero.compiled = newCompiled;
+  hero.currentLife = Math.min(hero.currentLife, newCompiled.maxLife);
+  hero.currentMana = Math.min(hero.currentMana, newCompiled.maxMana);
+  hero.currentWard = Math.min(hero.currentWard, newCompiled.playerCaps.wardCap);
+  hero.fury = Math.min(MAX_FURY_V3, Math.max(0, hero.fury));
+  hero.heat = Math.min(MAX_HEAT_V3, Math.max(0, hero.heat));
+  hero.charges = Math.min(MAX_CHARGES_V3, Math.max(0, hero.charges));
+  hero.bone = Math.min(MAX_BONE_V3, Math.max(0, hero.bone));
+  state.summonWhitelist = compileSummonWhitelistProfileV3(newCompiled.effects);
+  state.trapWhitelist = compileTrapWhitelistProfileV3(
+    newCompiled.effects,
+    newCompiled.speedsPctPts.deploy
+  );
+}
+
+function executeDamageAgainstEnemyV3(params: {
+  state: CombatSimulationStateV3;
+  frame: number;
+  rng: IsolatedRngBankV3;
+  renderQuality: RenderQualityTierV3;
+  actorId: string;
+  actorKind: 'hero' | 'summon' | 'trap' | 'mercenary';
+  actorLevel: number;
+  action: CombatActionSpecV3;
+  enemy: EnemyCombatUnitV3;
+  segmentWeight: number;
+  extraFormTags?: readonly ActionTagProfileV3['forms'][number][];
+  baseSource: SingleDamageInstanceInputV3['baseSource'];
+  effectiveSlvl: number;
+  paidResourceBaseVec?: Vec6;
+  paidResources?: Partial<Record<ResourceKindV3, number>>;
+  effects: readonly NormalizedEffectV3[];
+  attributes?: { str?: number; dex?: number; ene?: number };
+  subConversion?: SubMasteryConversionConfigV3;
+  personalPiercePctPts: Vec6;
+  activeSunders: Partial<Record<ElementV3, boolean>>;
+  parentEvent?: { root: number; parent: number; depth: number } | null;
+  ancestorKeys?: readonly string[];
+  actionTargetLohTracker?: Record<string, number>;
+  outEvents: CombatEventV3[];
+  outTriggerContexts: TriggerSourceEventContextV3[];
+}): {
+  isEffectiveHit: boolean;
+  isCrit: boolean;
+  actualDealt: number;
+  lifeDealt: number;
+  targetKilled: boolean;
+  hitEventSeq: number;
+  rootSeq: number;
+} {
+  const { state, enemy } = params;
+  state.hero.lastCombatInteractionFrame = params.frame;
+
+  const mods = inspectTargetAilmentModifiersV3(enemy.ailments, params.frame);
+  const targetDefWithStates: TargetDefenseProfileV3 = {
+    ...enemy.defense,
+    vulnerabilityRatio: (enemy.defense.vulnerabilityRatio ?? 0) + mods.shockVulnerabilityRatio,
+    poisonCorrosionStacks: (enemy.defense.poisonCorrosionStacks ?? 0) + mods.poisonCorrosionStacks,
+  };
+
+  const mergedTagProfile: ActionTagProfileV3 = {
+    ...params.action.tagProfile,
+    forms: params.extraFormTags
+      ? Array.from(new Set([...params.action.tagProfile.forms, ...params.extraFormTags]))
+      : params.action.tagProfile.forms,
+  };
+
+  // Draw deterministic dodge/block/crit rolls ONLY when eligible so RNG cursor is strictly reproducible
+  const canAvoid =
+    mergedTagProfile.mode === 'attack' || mergedTagProfile.mode === 'counter';
+  const dodgeRoll =
+    canAvoid && (targetDefWithStates.dodgeRatio ?? 0) > 0
+      ? params.rng.combat.nextFloat()
+      : 0.999;
+  const blockRoll =
+    canAvoid &&
+    targetDefWithStates.hasShield !== false &&
+    (targetDefWithStates.blockRatio ?? 0) > 0
+      ? params.rng.combat.nextFloat()
+      : 0.999;
+  const canCrit =
+    mergedTagProfile.nature === 'direct' &&
+    mergedTagProfile.mode !== 'reaction' &&
+    mergedTagProfile.mode !== 'reflect';
+  const critRoll = canCrit ? params.rng.combat.nextFloat() : 0.999;
+
+  const aliveEnemyCount = state.enemies.filter(e => e.defense.currentLife > 0).length;
+
+  const hitRes = evaluateSingleDamageInstanceV3({
+    frame: params.frame,
+    seqCounter: state.seqCounter,
+    parentEvent: params.parentEvent ?? null,
+    actorId: params.actorId,
+    ownerId: state.hero.unitId,
+    actorLevel: params.actorLevel,
+    isHeroDirectActor: params.actorKind === 'hero',
+    actionId: params.action.actionId,
+    tagProfile: mergedTagProfile,
+    baseSource: params.baseSource,
+    effectiveSlvl: params.effectiveSlvl,
+    paidResourceBaseVec: params.paidResourceBaseVec,
+    paidResources: params.paidResources,
+    addedDamageEffectiveness: params.action.addedDamageEffectiveness,
+    segmentWeight: params.segmentWeight,
+    effects: params.effects,
+    attributes: params.attributes,
+    subConversion: params.subConversion,
+    activeSunders: params.activeSunders,
+    actorPersonalPiercePctPts: params.personalPiercePctPts,
+    target: targetDefWithStates,
+    conditionContext: {
+      hpRatio: state.hero.currentLife / Math.max(1, state.hero.compiled.maxLife),
+      enemyCount: Math.max(1, aliveEnemyCount),
+      resources: {
+        mana: state.hero.currentMana,
+        life: state.hero.currentLife,
+        fury: state.hero.fury,
+        heat: state.hero.heat,
+        charge: state.hero.charges,
+        bone: state.hero.bone,
+        corpse: state.corpses.length,
+        ward: state.hero.currentWard,
+      },
+      routeKey: `${state.hero.compiled.primaryMastery}.${state.hero.compiled.routeBranch}`,
+      mutexNode: state.hero.compiled.primaryTree.activeMutexNode,
+    },
+    rolls: { dodgeRoll, blockRoll, critRoll },
+  });
+
+  // Apply enemy ward & life deduction
+  enemy.defense.currentWard = Math.max(0, (enemy.defense.currentWard ?? 0) - hitRes.wardAbsorbed);
+  enemy.defense.currentLife = Math.max(0, enemy.defense.currentLife - hitRes.lifeDealt);
+
+  params.outEvents.push(...hitRes.events);
+  state.ledger.recordEvents(hitRes.events);
+
+  const primaryEv = hitRes.events[0];
+  state.ledger.recordOutgoingDamageSample({
+    frame: params.frame,
+    actorId: params.actorId,
+    actionId: params.action.actionId,
+    eventKind: primaryEv.kind,
+    tags: primaryEv.tags,
+    depth: primaryEv.depth,
+    postMitigationByElem: hitRes.effective,
+    actualEffectiveDealt: hitRes.actualDealtToTarget,
+    wardAbsorbed: hitRes.wardAbsorbed,
+    overkill: hitRes.overkillTotal,
+    immuneBlocked: hitRes.immuneBlockedTotal,
+  });
+
+  // Render-tier cosmetic particle counter (NEVER consumes logical RNG or alters combat state!)
+  if (params.renderQuality === 'high') state.cosmeticVfxParticlesSpawned += 12;
+  else if (params.renderQuality === 'low') state.cosmeticVfxParticlesSpawned += 3;
+
+  const ancestors = params.ancestorKeys ?? [];
+
+  if (hitRes.isEffectiveHit) {
+    // Emit trigger contexts for `on_hit` / `on_summon_hit` / `on_crit`
+    if (params.actorKind === 'hero') {
+      params.outTriggerContexts.push({
+        frame: params.frame,
+        hook: 'on_hit',
+        rootSeq: primaryEv.root,
+        parentEventSeq: primaryEv.seq,
+        parentDepth: primaryEv.depth,
+        parentActionId: params.action.actionId,
+        parentModeTag: mergedTagProfile.mode,
+        actorId: params.actorId,
+        ownerId: state.hero.unitId,
+        targetId: enemy.unitId,
+        tags: primaryEv.tags,
+        addedEffectiveness: params.action.addedDamageEffectiveness,
+        segmentWeight: params.segmentWeight,
+        ancestorKeys: ancestors,
+      });
+      if (hitRes.isCrit) {
+        params.outTriggerContexts.push({
+          frame: params.frame,
+          hook: 'on_crit',
+          rootSeq: primaryEv.root,
+          parentEventSeq: primaryEv.seq,
+          parentDepth: primaryEv.depth,
+          parentActionId: params.action.actionId,
+          parentModeTag: mergedTagProfile.mode,
+          actorId: params.actorId,
+          ownerId: state.hero.unitId,
+          targetId: enemy.unitId,
+          tags: primaryEv.tags,
+          addedEffectiveness: params.action.addedDamageEffectiveness,
+          segmentWeight: params.segmentWeight,
+          ancestorKeys: ancestors,
+        });
+      }
+    } else if (params.actorKind === 'summon') {
+      params.outTriggerContexts.push({
+        frame: params.frame,
+        hook: 'on_summon_hit',
+        rootSeq: primaryEv.root,
+        parentEventSeq: primaryEv.seq,
+        parentDepth: primaryEv.depth,
+        parentActionId: params.action.actionId,
+        parentModeTag: 'summon',
+        actorId: params.actorId,
+        ownerId: state.hero.unitId,
+        targetId: enemy.unitId,
+        tags: primaryEv.tags,
+        addedEffectiveness: params.action.addedDamageEffectiveness,
+        segmentWeight: params.segmentWeight,
+        ancestorKeys: ancestors,
+      });
+    }
+
+    // Step 7: Ailments & Reactions (before/alongside recovery; never stacks states on corpses if lethal!)
+    const nearbyCandidates: ReactionTargetCandidateV3[] = state.enemies
+      .filter(e => e.unitId !== enemy.unitId && e.defense.currentLife > 0)
+      .map(e => ({
+        defense: e.defense,
+        ailmentState: e.ailments,
+        distanceFromPrimary: Math.hypot(e.x - enemy.x, e.y - enemy.y),
+      }));
+
+    const ailRes = applyHitAilmentsAndReactionsV3({
+      frame: params.frame,
+      seqCounter: state.seqCounter,
+      parentHitEvent: {
+        root: primaryEv.root,
+        seq: primaryEv.seq,
+        depth: primaryEv.depth,
+      },
+      actionId: params.action.actionId,
+      isDirectHit: mergedTagProfile.nature === 'direct',
+      isEffectiveHit: hitRes.isEffectiveHit,
+      converted: hitRes.converted,
+      ailmentBase: hitRes.ailmentBase,
+      procCoeff: Math.min(
+        1,
+        Math.max(0, params.action.addedDamageEffectiveness * params.segmentWeight)
+      ),
+      applicator: {
+        actorId: params.actorId,
+        ownerId: state.hero.unitId,
+        actorKind: params.actorKind,
+        actorLevel: params.actorLevel,
+        effects: params.effects,
+        personalPiercePctPts: params.personalPiercePctPts,
+        activeSunders: params.activeSunders,
+        nonNativeResonanceAilmentBonusRatio:
+          params.actorKind === 'hero'
+            ? state.hero.compiled.secondaryPool.resonanceNonNativeAilmentBonusPctPts / 100
+            : 0,
+        nativeElements: mergedTagProfile.nativeElements,
+      },
+      primaryTarget: {
+        defense: enemy.defense,
+        ailmentState: enemy.ailments,
+        distanceFromPrimary: 0,
+      },
+      nearbyTargets: nearbyCandidates,
+      rng: params.rng.combat,
+      extraAilmentChancePctPts: params.action.extraAilmentChancePctPts,
+      extraChillFlat: params.action.extraChillFlat,
+      applyKnockback: params.action.applyKnockback,
+    });
+
+    params.outEvents.push(...ailRes.events);
+    state.ledger.recordEvents(ailRes.events);
+
+    for (const rEntry of ailRes.reactions) {
+      state.ledger.recordOutgoingDamageSample({
+        frame: params.frame,
+        actorId: params.actorId,
+        actionId: `reaction.${rEntry.reactionKind}`,
+        eventKind: 'reaction',
+        tags: rEntry.event.tags,
+        depth: rEntry.event.depth,
+        postMitigationByElem: rEntry.effective,
+        actualEffectiveDealt: rEntry.actualDealt,
+        wardAbsorbed: rEntry.wardAbsorbed,
+        overkill: rEntry.overkill,
+        immuneBlocked: 0,
+      });
+      const rEnemy = state.enemies.find(e => e.unitId === rEntry.targetId);
+      if (rEnemy && rEnemy.defense.currentLife <= 0) {
+        claimEnemyFirstDeathIfDeadV3(
+          state,
+          rEnemy,
+          params.frame,
+          params.actorId,
+          `reaction.${rEntry.reactionKind}`,
+          primaryEv.root,
+          rEntry.event.seq,
+          rEntry.event.depth,
+          params.outEvents,
+          params.outTriggerContexts,
+          ancestors
+        );
+      }
+    }
+
+    if (ailRes.arcaneMarkDetonated) {
+      params.outTriggerContexts.push({
+        frame: params.frame,
+        hook: 'on_detonate',
+        rootSeq: primaryEv.root,
+        parentEventSeq: primaryEv.seq,
+        parentDepth: primaryEv.depth,
+        parentActionId: params.action.actionId,
+        actorId: params.actorId,
+        ownerId: state.hero.unitId,
+        targetId: enemy.unitId,
+        tags: ['arcane_mark_detonate', 'magic'],
+        isNonDamageEvent: true,
+        ancestorKeys: ancestors,
+      });
+    }
+
+    // Leech & Life-on-Hit recovery (COMBAT.md §7: "致死也可吸血、触发击杀")
+    if (params.actorKind === 'hero' || params.actorKind === 'summon') {
+      applyHeroRecoveryWithWindowV3({
+        state,
+        frame: params.frame,
+        rootSeq: primaryEv.root,
+        parentSeq: primaryEv.seq,
+        depth: primaryEv.depth,
+        actionId: params.action.actionId,
+        mode: params.actorKind === 'summon' ? 'summon' : mergedTagProfile.mode,
+        nature: mergedTagProfile.nature,
+        actualLifeDamageDealt: hitRes.lifeDealt,
+        isEffectiveHit: hitRes.isEffectiveHit,
+        addedEffectiveness: params.action.addedDamageEffectiveness,
+        segmentWeight: params.segmentWeight,
+        actionTargetLohTracker: params.actionTargetLohTracker,
+        targetId: enemy.unitId,
+        outEvents: params.outEvents,
+      });
+    }
+
+    // Enemy Reflect against Hero direct attack (COMBAT.md §速度: "反伤仅受敌直接攻击实际扣血或成功格挡触发，按自身固定反伤走物抗，不能再触发、吸取或反弹")
+    if (
+      params.actorKind === 'hero' &&
+      mergedTagProfile.mode === 'attack' &&
+      mergedTagProfile.nature === 'direct' &&
+      enemy.reflectPhysFlat > 0 &&
+      (hitRes.lifeDealt > 0 || hitRes.avoided === 'block') &&
+      state.hero.alive
+    ) {
+      applyEnemyReflectToHeroV3(
+        state,
+        enemy,
+        params.frame,
+        primaryEv.root,
+        primaryEv.seq,
+        primaryEv.depth,
+        params.outEvents
+      );
+    }
+  } else if (
+    params.actorKind === 'hero' &&
+    mergedTagProfile.mode === 'attack' &&
+    mergedTagProfile.nature === 'direct' &&
+    hitRes.avoided === 'block' &&
+    enemy.reflectPhysFlat > 0 &&
+    state.hero.alive
+  ) {
+    // Blocked direct attack also triggers defender's reflect once without recursion!
+    applyEnemyReflectToHeroV3(
+      state,
+      enemy,
+      params.frame,
+      primaryEv.root,
+      primaryEv.seq,
+      primaryEv.depth,
+      params.outEvents
+    );
+  }
+
+  // First-death check on primary enemy
+  const killedNow = claimEnemyFirstDeathIfDeadV3(
+    state,
+    enemy,
+    params.frame,
+    params.actorId,
+    params.action.actionId,
+    primaryEv.root,
+    primaryEv.seq,
+    primaryEv.depth,
+    params.outEvents,
+    params.outTriggerContexts,
+    ancestors
+  );
+
+  return {
+    isEffectiveHit: hitRes.isEffectiveHit,
+    isCrit: hitRes.isCrit,
+    actualDealt: hitRes.actualDealtToTarget,
+    lifeDealt: hitRes.lifeDealt,
+    targetKilled: killedNow,
+    hitEventSeq: primaryEv.seq,
+    rootSeq: primaryEv.root,
+  };
+}
+
+function applyEnemyReflectToHeroV3(
+  state: CombatSimulationStateV3,
+  enemy: EnemyCombatUnitV3,
+  frame: number,
+  rootSeq: number,
+  parentSeq: number,
+  depth: number,
+  outEvents: CombatEventV3[]
+): void {
+  const hero = state.hero;
+  if (!hero.alive || enemy.reflectPhysFlat <= 0) return;
+
+  const caps = hero.compiled.playerCaps;
+  const physResRatio = caps.resistancesPctPts.phys / 100;
+  const postResArmor = Math.max(
+    0,
+    enemy.reflectPhysFlat * (1 - physResRatio) * caps.combinedPhysTakenMultiplier
+  );
+
+  const shareRatioEach =
+    state.summons.length > 0 ? caps.damageSharingRatio / state.summons.length : 0;
+  const shares: SummonShareUnitV3[] = state.summons
+    .filter(s => s.currentLife > 1 && shareRatioEach > 0)
+    .map(s => ({ unitId: s.unitId, currentLife: s.currentLife, shareRatio: shareRatioEach }));
+
+  const vitalsBefore = {
+    life: hero.currentLife,
+    mana: hero.currentMana,
+    ward: hero.currentWard,
+  };
+
+  const incoming = resolveIncomingPlayerDamageV3({
+    postMitigationDamage: postResArmor,
+    currentLife: hero.currentLife,
+    currentWard: hero.currentWard,
+    currentMana: hero.currentMana,
+    manaShieldEnabled: hero.manaShieldEnabled,
+    summonShares: shares,
+  });
+
+  for (const s of state.summons) {
+    if (incoming.summonLifeAfter[s.unitId] !== undefined) {
+      s.currentLife = incoming.summonLifeAfter[s.unitId];
+    }
+  }
+  hero.currentWard = incoming.remainingWard;
+  hero.currentMana = incoming.remainingMana;
+  hero.currentLife = incoming.remainingLife;
+
+  const rawVec = zeroVec6();
+  rawVec[0] = enemy.reflectPhysFlat;
+  const effVec = zeroVec6();
+  effVec[0] = postResArmor;
+
+  // Reflect NEVER triggers hero's reflect back, NEVER triggers `on_damaged`, and NEVER emits `resource_paid`!
+  const refEv = createCombatEventV3(state.seqCounter, {
+    frame,
+    root: rootSeq,
+    parent: parentSeq,
+    depth: depth + 1,
+    actor: enemy.unitId,
+    owner: enemy.unitId,
+    target: hero.unitId,
+    action: 'enemy_reflect',
+    kind: 'reflect',
+    tags: ['reflect', 'phys'],
+    sourceIds: [],
+    raw: rawVec,
+    converted: rawVec,
+    effective: effVec,
+    flags: ['non_recursive_reflect'],
+  });
+  outEvents.push(refEv);
+  state.ledger.recordEvent(refEv);
+
+  state.ledger.recordIncomingDamageEntry({
+    seq: refEv.seq,
+    frame,
+    attackerId: enemy.unitId,
+    actionId: 'enemy_reflect',
+    rawByElem: rawVec,
+    postMitigationDamage: postResArmor,
+    sharedToSummons: incoming.sharedToSummons,
+    wardAbsorbed: incoming.wardAbsorbed,
+    manaShieldAbsorbed: incoming.manaShieldAbsorbed,
+    lifeLost: incoming.lifeLost,
+    vitalsBefore,
+    vitalsAfter: {
+      life: hero.currentLife,
+      mana: hero.currentMana,
+      ward: hero.currentWard,
+    },
+    resistancesPctPtsSnapshot: [
+      caps.resistancesPctPts.phys,
+      caps.resistancesPctPts.fire,
+      caps.resistancesPctPts.cold,
+      caps.resistancesPctPts.light,
+      caps.resistancesPctPts.poison,
+      caps.resistancesPctPts.magic,
+    ],
+    activeStatesSnapshot: ['reflect_taken'],
+    potionAndCooldownSnapshot: { ...hero.cooldownReadyByAction },
+  });
+
+  if (incoming.playerDied) {
+    markHeroDeathCleanupV3(state, frame, enemy.unitId, 'enemy_reflect', outEvents);
+  }
+}
+
+function resolveHeroActionImpactV3(
+  state: CombatSimulationStateV3,
+  windup: PendingHeroActionWindupV3,
+  frame: number,
+  rng: IsolatedRngBankV3,
+  renderQuality: RenderQualityTierV3,
+  outEvents: CombatEventV3[],
+  outTriggerContexts: TriggerSourceEventContextV3[]
+): void {
+  const hero = state.hero;
+  const c = hero.compiled;
+  const act = windup.action;
+  const mercAura = getActiveMercenaryTeamAuraEffectV3(
+    state.mercenary?.sheet.mercId ?? null,
+    Boolean(state.mercenary?.alive)
+  );
+  const heroEffectsWithMercAura = mercAura ? [...c.effects, mercAura] : c.effects;
+  const effSlvl =
+    act.effectiveSlvl ??
+    (act.skillSlot ? c.primaryTree.slots[act.skillSlot].effectiveSlvl : 1);
+
+  const subConv: SubMasteryConversionConfigV3 = {
+    enabledForActor: true,
+    authorized: c.secondaryPool.secondaryElement !== null,
+    targetElement: c.secondaryPool.secondaryElement,
+    secondaryHardPoints: c.secondaryPool.totalHardH,
+  };
+
+  if (act.kind === 'place_field' && act.fieldSpec) {
+    const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura);
+    let fieldCapBonus = 0;
+    for (const eff of heroEffectsWithMercAura) {
+      if (eff.key === 'field_cap' && (eff.op === 'flat' || eff.op === 'grant')) {
+        fieldCapBonus += Math.floor(eff.normalizedValue);
+      }
+    }
+    const targetEnemy =
+      (windup.targetIdAtRelease &&
+        state.enemies.find(
+          e => e.unitId === windup.targetIdAtRelease && e.defense.currentLife > 0
+        )) ||
+      state.enemies.find(e => e.defense.currentLife > 0);
+    const fx = targetEnemy ? targetEnemy.x : hero.x + 2;
+    const fy = targetEnemy ? targetEnemy.y : hero.y;
+
+    const placedRes = state.fields.placeField({
+      fieldId: `field:${act.actionId}#${state.seqCounter.nextSeq}`,
+      skillId: act.actionId,
+      actorId: hero.unitId,
+      ownerId: hero.unitId,
+      currentFrame: frame,
+      baseDurationFrames: act.fieldSpec.baseDurationFrames,
+      fieldDurationIncRatio: sus.fieldDurationInc,
+      basePeriodFrames: act.fieldSpec.basePeriodFrames,
+      fieldPeriodSpeedRatio:
+        sus.fieldPeriodSpeedRatio +
+        (c.secondaryPool.transmutationOutputKey === 'field_period_speed_pct_pts'
+          ? c.secondaryPool.transmutationValue / 100
+          : 0),
+      capForSkill: Math.max(1, (act.fieldSpec.capForSkill ?? 2) + fieldCapBonus),
+      x: fx,
+      y: fy,
+      radiusGrids: act.fieldSpec.radiusGrids ?? 3,
+      maxTargetsPerTick: act.fieldSpec.maxTargetsPerTick ?? 5,
+      isTracking: act.fieldSpec.isTracking,
+      trackingTargetId: targetEnemy?.unitId ?? null,
+    });
+
+    const pEv = createCombatEventV3(state.seqCounter, {
+      frame,
+      root: windup.rootSeq,
+      parent: windup.castEventSeq,
+      depth: 1,
+      actor: hero.unitId,
+      owner: hero.unitId,
+      target: targetEnemy?.unitId ?? null,
+      action: act.actionId,
+      kind: 'field_place',
+      tags: ['field', ...act.tagProfile.forms],
+      sourceIds: [],
+      flags: [
+        `end:${placedRes.placed.endFrame}`,
+        `first_tick:${placedRes.placed.nextTickFrame}`,
+        ...(placedRes.evictedOldest ? [`evicted:${placedRes.evictedOldest.fieldId}`] : []),
+      ],
+    });
+    outEvents.push(pEv);
+    state.ledger.recordEvent(pEv);
+    return;
+  }
+
+  if (act.kind === 'deploy_sentry' && act.sentrySpec) {
+    // Q51: Deployment is NOT an attack! Independent dual clock.
+    const cap = calcEffectiveSentryCapV3(
+      act.sentrySpec.baseSentryCap,
+      state.trapWhitelist.bonusSentryCap
+    );
+    state.sentries = state.sentries.filter(s => frame < s.endFrame);
+    while (state.sentries.length >= cap) {
+      state.sentries.sort((a, b) => a.creationOrder - b.creationOrder);
+      state.sentries.shift();
+    }
+    const dur = Math.max(
+      1,
+      Math.ceil(
+        act.sentrySpec.baseDurationFrames *
+          Math.max(0, 1 + state.trapWhitelist.trapDurationIncRatio) -
+          1e-12
+      )
+    );
+    const firePeriod = calcPeriodicIntervalFramesV3(
+      act.sentrySpec.baseFirePeriodFrames,
+      state.trapWhitelist.trapIasRatio
+    );
+    const sentry: SentryTrapInstanceV3 = {
+      trapId: `sentry:${act.actionId}#${state.nextUnitCreationOrder}`,
+      ownerId: hero.unitId,
+      skillId: act.actionId,
+      creationOrder: state.nextUnitCreationOrder++,
+      startFrame: frame,
+      endFrame: frame + dur,
+      firePeriodFrames: firePeriod,
+      nextFireFrame: frame + firePeriod,
+      element: act.sentrySpec.element,
+      autoFireSpellScaleCoeff: act.sentrySpec.autoFireSpellScaleCoeff,
+      autoFireAddedEffectiveness: act.sentrySpec.autoFireAddedEffectiveness,
+      autoFireEffectiveSlvlP: Math.max(1, c.primaryTree.slots.P.effectiveSlvl),
+      overloadEffectiveSlvlQ: Math.max(1, c.primaryTree.slots.Q.effectiveSlvl),
+      x: hero.x + 1,
+      y: hero.y,
+    };
+    state.sentries.push(sentry);
+    const sEv = createCombatEventV3(state.seqCounter, {
+      frame,
+      root: windup.rootSeq,
+      parent: windup.castEventSeq,
+      depth: 1,
+      actor: sentry.trapId,
+      owner: hero.unitId,
+      target: null,
+      action: act.actionId,
+      kind: 'unit_spawn',
+      tags: ['trap', 'construct', 'deploy_non_attack'],
+      sourceIds: [],
+      flags: [`period:${firePeriod}`, `end:${sentry.endFrame}`],
+    });
+    outEvents.push(sEv);
+    state.ledger.recordEvent(sEv);
+    return;
+  }
+
+  if (act.kind === 'overload_sentries') {
+    const activeSentries = [...state.sentries]
+      .filter(s => frame < s.endFrame)
+      .sort((a, b) => a.creationOrder - b.creationOrder);
+    state.sentries = [];
+    for (const s of activeSentries) {
+      const targetChoice = selectAllyTargetDeterministicV3(
+        s.x,
+        s.y,
+        state.enemies.map(e => ({
+          targetId: e.unitId,
+          x: e.x,
+          y: e.y,
+          isAlive: e.defense.currentLife > 0,
+          isMarked: frame < e.markedUntilFrame,
+        }))
+      );
+      const enemy = targetChoice
+        ? state.enemies.find(e => e.unitId === targetChoice.targetId)
+        : undefined;
+      if (enemy) {
+        executeDamageAgainstEnemyV3({
+          state,
+          frame,
+          rng,
+          renderQuality,
+          actorId: s.trapId,
+          actorKind: 'trap',
+          actorLevel: c.level,
+          action: {
+            ...act,
+            tagProfile: {
+              mode: 'trap',
+              forms: ['projectile', 'construct'],
+              nativeElements: [s.element],
+              nature: 'direct',
+            },
+          },
+          enemy,
+          segmentWeight: 1,
+          baseSource: {
+            kind: 'spell',
+            spellScaleS: calcHeroBareSpellScaleSV3(c.level),
+            element: s.element,
+            routeCoeff: act.routeCoeff,
+          },
+          effectiveSlvl: s.overloadEffectiveSlvlQ,
+          effects: state.trapWhitelist.combatEffects,
+          personalPiercePctPts: state.trapWhitelist.personalPiercePctPts,
+          activeSunders: state.trapWhitelist.activeSunders,
+          parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 1 },
+          outEvents,
+          outTriggerContexts,
+        });
+      }
+    }
+    return;
+  }
+
+  if (act.kind === 'summon_unit' && act.summonSpec) {
+    const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura);
+    const cap = calcSummonCapacityV3(c.attributes.command, sus.bonusSummonCap);
+    const usedCap = state.summons
+      .filter(u => u.currentLife > 0)
+      .reduce((acc, u) => acc + u.capacityCost, 0);
+    const spawned = spawnSummonInstanceV3({
+      unitId: `summon:${act.summonSpec.summonKind}#${state.nextUnitCreationOrder}`,
+      ownerId: hero.unitId,
+      kind: act.summonSpec.summonKind,
+      creationOrder: state.nextUnitCreationOrder++,
+      currentFrame: frame,
+      heroLevel: c.level,
+      summonSlotEffectiveSlvl: Math.max(1, effSlvl),
+      whitelist: state.summonWhitelist,
+      x: hero.x + 1,
+      y: hero.y,
+    });
+    const sameKindCount = state.summons.filter(
+      u => u.currentLife > 0 && u.kind === spawned.kind
+    ).length;
+    const kindAllowed =
+      act.summonSpec.maxCountForKind === undefined ||
+      sameKindCount < act.summonSpec.maxCountForKind;
+    if (kindAllowed && usedCap + spawned.capacityCost <= cap) {
+      state.summons.push(spawned);
+      const uEv = createCombatEventV3(state.seqCounter, {
+        frame,
+        root: windup.rootSeq,
+        parent: windup.castEventSeq,
+        depth: 1,
+        actor: spawned.unitId,
+        owner: hero.unitId,
+        target: null,
+        action: act.actionId,
+        kind: 'unit_spawn',
+        tags: ['summon', spawned.kind],
+        sourceIds: [],
+        flags: [`cap_used:${usedCap + spawned.capacityCost}/${cap}`],
+      });
+      outEvents.push(uEv);
+      state.ledger.recordEvent(uEv);
+    }
+    return;
+  }
+
+  if (act.kind === 'buff_or_mark' && act.markOrBuffSpec) {
+    if (act.markOrBuffSpec.markDurationFrames) {
+      const target =
+        (windup.targetIdAtRelease &&
+          state.enemies.find(
+            e => e.unitId === windup.targetIdAtRelease && e.defense.currentLife > 0
+          )) ||
+        state.enemies.find(e => e.defense.currentLife > 0);
+      if (target) {
+        target.markedUntilFrame = Math.max(
+          target.markedUntilFrame,
+          frame + act.markOrBuffSpec.markDurationFrames
+        );
+      }
+    }
+    if (act.markOrBuffSpec.buffKey && act.markOrBuffSpec.buffDurationFrames) {
+      hero.activeBuffUntilByKey[act.markOrBuffSpec.buffKey] =
+        frame + act.markOrBuffSpec.buffDurationFrames;
+    }
+    if (act.markOrBuffSpec.grantWardRatioOfMaxLife) {
+      hero.currentWard = Math.min(
+        c.playerCaps.wardCap,
+        hero.currentWard + c.maxLife * act.markOrBuffSpec.grantWardRatioOfMaxLife
+      );
+    }
+    return;
+  }
+
+  // Build baseSource from snapshot hand / spell S / explicit vec6
+  const baseSource: SingleDamageInstanceInputV3['baseSource'] =
+    act.baseSourceKind === 'weapon'
+      ? {
+          kind: 'weapon',
+          handStats: windup.handStatsSnapshot,
+          routeCoeff: act.routeCoeff,
+        }
+      : act.baseSourceKind === 'spell'
+        ? {
+            kind: 'spell',
+            spellScaleS: c.spellScaleS,
+            element: act.spellElement ?? act.tagProfile.nativeElements[0] ?? 'magic',
+            routeCoeff: act.routeCoeff,
+          }
+        : {
+            kind: 'explicit_vec6',
+            baseVec: act.explicitBaseVec ?? zeroVec6(),
+            routeCoeff: act.routeCoeff,
+          };
+
+  if (act.kind === 'projectile_batch' && act.projectileSpec) {
+    let bonusProj = 0;
+    let bonusChain =
+      c.secondaryPool.transmutationOutputKey === 'projectile_chain_count'
+        ? c.secondaryPool.transmutationValue
+        : 0;
+    let bonusSplit = 0;
+    let bonusPierce = 0;
+    let returnGranted = Boolean(act.projectileSpec.returnAuthorized);
+    let scatterGranted = Boolean(act.projectileSpec.specialScatterAuthorized);
+
+    for (const eff of heroEffectsWithMercAura) {
+      if (eff.key === 'projectile_count') bonusProj += Math.floor(eff.normalizedValue);
+      else if (eff.key === 'chain_count') bonusChain += Math.floor(eff.normalizedValue);
+      else if (eff.key === 'split_count') bonusSplit += Math.floor(eff.normalizedValue);
+      else if (eff.key === 'pierce_count') bonusPierce += Math.floor(eff.normalizedValue);
+      else if (eff.key === 'authorize_return' && eff.normalizedValue > 0) returnGranted = true;
+      else if (eff.key === 'authorize_special_scatter' && eff.normalizedValue > 0)
+        scatterGranted = true;
+    }
+
+    const deadSinceRelease = new Set<string>();
+    if (windup.targetIdAtRelease) {
+      const origT = state.enemies.find(e => e.unitId === windup.targetIdAtRelease);
+      if (origT && origT.defense.currentLife <= 0) {
+        deadSinceRelease.add(origT.unitId);
+      }
+    }
+
+    const spatialTargets: ProjectileSpatialTargetV3[] = state.enemies.map(e => ({
+      targetId: e.unitId,
+      x: e.x,
+      y: e.y,
+      isAlive: () => e.defense.currentLife > 0,
+    }));
+
+    const effPierce = Math.min(
+      1,
+      Math.max(
+        0,
+        c.playerCaps.pierceChanceRatio + (act.projectileSpec.pierceChanceBonusRatio ?? 0)
+      )
+    );
+
+    let anyEffectiveHit = false;
+    resolveProjectileBatchV3(
+      {
+        batchId: `batch:${act.actionId}@${frame}#${windup.rootSeq}`,
+        originX: hero.x,
+        originY: hero.y,
+        requestedProjectileCount: act.projectileSpec.count + bonusProj,
+        pierceChanceRatio: effPierce,
+        maxPierces:
+          act.projectileSpec.maxPierces !== undefined
+            ? act.projectileSpec.maxPierces + bonusPierce
+            : undefined,
+        chainCount: (act.projectileSpec.chainCount ?? 0) + bonusChain,
+        splitCount: (act.projectileSpec.splitCount ?? 0) + bonusSplit,
+        returnAuthorized: returnGranted,
+        specialScatterAuthorized: scatterGranted,
+        isHoming: act.projectileSpec.isHoming,
+        deadAfterReleaseTargetIds: deadSinceRelease,
+        rng: rng.combat,
+        onCollision: col => {
+          const enemy = state.enemies.find(e => e.unitId === col.targetId);
+          if (!enemy || enemy.defense.currentLife <= 0) return;
+          const res = executeDamageAgainstEnemyV3({
+            state,
+            frame,
+            rng,
+            renderQuality,
+            actorId: hero.unitId,
+            actorKind: 'hero',
+            actorLevel: c.level,
+            action: act,
+            enemy,
+            segmentWeight: col.segmentWeight,
+            extraFormTags: col.extraFormTags,
+            baseSource,
+            effectiveSlvl: effSlvl,
+            paidResourceBaseVec: windup.paidBonusVecSnapshot,
+            paidResources: windup.paidActual,
+            effects: heroEffectsWithMercAura,
+            attributes: {
+              str: c.attributes.str,
+              dex: c.attributes.dex,
+              ene: c.attributes.ene,
+            },
+            subConversion: subConv,
+            personalPiercePctPts: c.personalPiercePctPts,
+            activeSunders: c.activeSunders,
+            parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 0 },
+            actionTargetLohTracker: windup.actionTargetLohEffUsed,
+            outEvents,
+            outTriggerContexts,
+          });
+          if (res.isEffectiveHit) anyEffectiveHit = true;
+        },
+      },
+      spatialTargets
+    );
+
+    if (anyEffectiveHit && !windup.onHitGainClaimed) {
+      windup.onHitGainClaimed = true;
+      grantHeroOnHitActionResourcesOnceV3(state, act);
+    }
+    return;
+  }
+
+  // Direct single-target or AoE impact (`ROUTES.md §点池与动作读法`: AoE radius 3 grids, max 5 enemies)
+  const isAoe = act.tagProfile.forms.includes('aoe') || (act.aoeRadiusGrids ?? 0) > 0;
+  const primaryEnemy =
+    (windup.targetIdAtRelease &&
+      state.enemies.find(e => e.unitId === windup.targetIdAtRelease)) ||
+    state.enemies.find(e => e.defense.currentLife > 0);
+
+  if (!primaryEnemy) return;
+  if (primaryEnemy.defense.currentLife <= 0 && !isAoe) {
+    // Target died after release -> single-target strike/bolt fizzles
+    return;
+  }
+
+  const hitTargets: EnemyCombatUnitV3[] = isAoe
+    ? state.enemies
+        .filter(
+          e =>
+            e.defense.currentLife > 0 &&
+            Math.hypot(e.x - primaryEnemy.x, e.y - primaryEnemy.y) <=
+              (act.aoeRadiusGrids ?? 3) + 1e-9
+        )
+        .sort((a, b) => {
+          const da = Math.hypot(a.x - primaryEnemy.x, a.y - primaryEnemy.y);
+          const db = Math.hypot(b.x - primaryEnemy.x, b.y - primaryEnemy.y);
+          if (Math.abs(da - db) > 1e-9) return da - db;
+          return compareCodePointsV3(a.unitId, b.unitId);
+        })
+        .slice(0, act.aoeMaxTargets ?? 5)
+    : primaryEnemy.defense.currentLife > 0
+      ? [primaryEnemy]
+      : [];
+
+  let anyEffectiveHit = false;
+  for (const enemy of hitTargets) {
+    const res = executeDamageAgainstEnemyV3({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      actorId: hero.unitId,
+      actorKind: 'hero',
+      actorLevel: c.level,
+      action: act,
+      enemy,
+      segmentWeight: 1,
+      baseSource,
+      effectiveSlvl: effSlvl,
+      paidResourceBaseVec: windup.paidBonusVecSnapshot,
+      paidResources: windup.paidActual,
+      effects: heroEffectsWithMercAura,
+      attributes: {
+        str: c.attributes.str,
+        dex: c.attributes.dex,
+        ene: c.attributes.ene,
+      },
+      subConversion: subConv,
+      personalPiercePctPts: c.personalPiercePctPts,
+      activeSunders: c.activeSunders,
+      parentEvent: { root: windup.rootSeq, parent: windup.castEventSeq, depth: 0 },
+      actionTargetLohTracker: windup.actionTargetLohEffUsed,
+      outEvents,
+      outTriggerContexts,
+    });
+    if (res.isEffectiveHit) anyEffectiveHit = true;
+  }
+
+  // ROUTES.md: "群发每个根最多加一次资源" / COMBAT.md: "命中回5蓝每动作一次"
+  if (anyEffectiveHit && !windup.onHitGainClaimed) {
+    windup.onHitGainClaimed = true;
+    grantHeroOnHitActionResourcesOnceV3(state, act);
+  }
+}
+
+function grantHeroOnHitActionResourcesOnceV3(
+  state: CombatSimulationStateV3,
+  act: CombatActionSpecV3
+): void {
+  const hero = state.hero;
+  if (!hero.alive) return;
+  const sus = extractHeroSustainStatsFromEffects(hero.compiled.effects);
+  const g = act.gainOnHitOncePerAction;
+  if (g) {
+    if (g.mana) {
+      hero.currentMana = Math.min(hero.compiled.maxMana, hero.currentMana + g.mana);
+    }
+    if (g.fury) {
+      hero.fury = Math.min(MAX_FURY_V3, hero.fury + g.fury * Math.max(0, 1 + sus.furyGainInc));
+    }
+    if (g.heat) {
+      hero.heat = Math.min(MAX_HEAT_V3, hero.heat + g.heat * Math.max(0, 1 + sus.heatGainInc));
+    }
+    if (g.charge) {
+      hero.charges = Math.min(MAX_CHARGES_V3, hero.charges + Math.floor(g.charge));
+    }
+    if (g.bone) {
+      hero.bone = Math.min(MAX_BONE_V3, hero.bone + Math.floor(g.bone));
+    }
+  }
+  if (act.healMaxLifeRatioOnHitOnce && act.healMaxLifeRatioOnHitOnce > 0) {
+    const heroMods = inspectTargetAilmentModifiersV3(hero.ailments, state.logicalFrame);
+    const healAmt =
+      hero.compiled.maxLife * act.healMaxLifeRatioOnHitOnce * heroMods.antiHealMultiplier;
+    hero.currentLife = Math.min(hero.compiled.maxLife, hero.currentLife + healAmt);
+  }
+}
+
+function canPayHeroResourceCostsV3(
+  state: CombatSimulationStateV3,
+  costs: Partial<Record<ResourceKindV3, number>>,
+  applyCostReduction: boolean
+): {
+  payable: boolean;
+  effectiveCosts: Partial<Record<ResourceKindV3, number>>;
+} {
+  const hero = state.hero;
+  const costRed = applyCostReduction ? hero.compiled.playerCaps.costReductionRatio : 0;
+  const mult = Math.max(0.25, 1 - costRed);
+  const eff: Partial<Record<ResourceKindV3, number>> = {};
+
+  for (const [k, rawVal] of Object.entries(costs) as Array<[ResourceKindV3, number]>) {
+    const val = rawVal ?? 0;
+    if (val <= 0) continue;
+    if (k === 'mana') {
+      const mCost = val * mult;
+      eff.mana = mCost;
+      if (hero.currentMana + 1e-12 < mCost) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'life') {
+      const lCost = val * mult;
+      eff.life = lCost;
+      // COMBAT.md §1: "支付不得使生命低于1，回复不得回溯支付"
+      if (hero.currentLife - lCost < 1 - 1e-12) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'fury') {
+      eff.fury = val;
+      if (hero.fury + 1e-12 < val) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'heat') {
+      eff.heat = val;
+      if (hero.heat + 1e-12 < val) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'charge') {
+      const reqC = Math.ceil(val);
+      eff.charge = reqC;
+      if (hero.charges < reqC) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'bone') {
+      const reqB = Math.ceil(val);
+      eff.bone = reqB;
+      if (hero.bone < reqB) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'corpse') {
+      const reqCorp = Math.ceil(val);
+      eff.corpse = reqCorp;
+      if (state.corpses.length < reqCorp) return { payable: false, effectiveCosts: eff };
+    } else if (k === 'ward') {
+      eff.ward = val;
+      if (hero.currentWard + 1e-12 < val) return { payable: false, effectiveCosts: eff };
+    }
+  }
+  return { payable: true, effectiveCosts: eff };
+}
+
+function deductHeroResourceCostsV3(
+  state: CombatSimulationStateV3,
+  effectiveCosts: Partial<Record<ResourceKindV3, number>>
+): void {
+  const hero = state.hero;
+  if (effectiveCosts.mana) hero.currentMana = Math.max(0, hero.currentMana - effectiveCosts.mana);
+  if (effectiveCosts.life) hero.currentLife = Math.max(1, hero.currentLife - effectiveCosts.life);
+  if (effectiveCosts.fury) hero.fury = Math.max(0, hero.fury - effectiveCosts.fury);
+  if (effectiveCosts.heat) hero.heat = Math.max(0, hero.heat - effectiveCosts.heat);
+  if (effectiveCosts.charge) hero.charges = Math.max(0, hero.charges - effectiveCosts.charge);
+  if (effectiveCosts.bone) hero.bone = Math.max(0, hero.bone - effectiveCosts.bone);
+  if (effectiveCosts.ward) hero.currentWard = Math.max(0, hero.currentWard - effectiveCosts.ward);
+  if (effectiveCosts.corpse) {
+    // Consume oldest corpses first
+    state.corpses.splice(0, Math.min(state.corpses.length, effectiveCosts.corpse));
+  }
+}
+
+function makeFallbackBasicAttackSpecV3(hero: CombatHeroRuntimeStateV3): CombatActionSpecV3 {
+  const hasUsableWeapon = hero.canWieldWeaponForBasicAttack;
+  // COMBAT.md §速度: "法力不足可普攻1W，无法持武器则0.4S物，命中回5蓝每动作一次"
+  const isRangedFamily =
+    hero.compiled.mainHandWeapon.familyCode !== null &&
+    ['b10', 'b11', 'b12', 'b13', 'b14', 'b15', 'b24'].includes(
+      hero.compiled.mainHandWeapon.familyCode
+    );
+  return {
+    actionId: 'basic_attack_fallback',
+    kind: 'direct_hit',
+    tagProfile: {
+      mode: 'attack',
+      forms: isRangedFamily ? ['ranged', 'projectile'] : ['melee'],
+      nativeElements: ['phys'],
+      nature: 'direct',
+    },
+    speedDriver: 'ias',
+    rangeGrids: isRangedFamily ? 10 : 2,
+    baseSourceKind: hasUsableWeapon && hero.compiled.mainHandWeapon.weaponUid ? 'weapon' : 'spell',
+    spellElement: 'phys',
+    routeCoeff: hasUsableWeapon && hero.compiled.mainHandWeapon.weaponUid ? 1.0 : 0.4,
+    addedDamageEffectiveness: 1.0,
+    effectiveSlvl: 1,
+    dualWieldAlternate: hero.dualWieldAuthorized,
+    gainOnHitOncePerAction: { mana: 5 },
+  };
+}
+
+/**
+ * Advances the V3 combat simulation by exactly ONE `40ms` logical frame (`Phase 0 -> 1 -> 2 -> 3 -> 4`).
+ */
+export function stepCombatFrameV3(
+  state: CombatSimulationStateV3,
+  rng: IsolatedRngBankV3,
+  renderQuality: RenderQualityTierV3 = 'none'
+): CombatEventV3[] {
+  const frame = state.logicalFrame;
+  state.ledger.advanceClockToFrame(frame);
+  const frameEvents: CombatEventV3[] = [];
+  const queuedTriggerContexts: TriggerSourceEventContextV3[] = [];
+
+  // ==================== PHASE 0: DoTs & Immediate Deaths (`SameFramePhaseV3 = 0`) ====================
+  // Sort units deterministically by unitId code-point order
+  const heroAndEnemiesPhase0 = [
+    { kind: 'hero' as const, unitId: state.hero.unitId },
+    ...state.enemies.map(e => ({ kind: 'enemy' as const, unitId: e.unitId, enemy: e })),
+  ].sort((a, b) => compareCodePointsV3(a.unitId, b.unitId));
+
+  for (const entry of heroAndEnemiesPhase0) {
+    if (entry.kind === 'hero') {
+      if (!state.hero.alive) continue;
+      const caps = state.hero.compiled.playerCaps;
+      const heroDef: TargetDefenseProfileV3 = {
+        targetId: state.hero.unitId,
+        targetKind: 'player',
+        level: state.hero.compiled.level,
+        baseResPctPts: [
+          caps.resistancesPctPts.phys,
+          caps.resistancesPctPts.fire,
+          caps.resistancesPctPts.cold,
+          caps.resistancesPctPts.light,
+          caps.resistancesPctPts.poison,
+          caps.resistancesPctPts.magic,
+        ],
+        playerResCapsPctPts: [
+          caps.resistanceCapsPctPts.phys,
+          caps.resistanceCapsPctPts.fire,
+          caps.resistanceCapsPctPts.cold,
+          caps.resistanceCapsPctPts.light,
+          caps.resistanceCapsPctPts.poison,
+          caps.resistanceCapsPctPts.magic,
+        ],
+        physDrRatio: caps.physDrRatio,
+        armor: state.hero.compiled.armor,
+        currentWard: state.hero.currentWard,
+        currentLife: state.hero.currentLife,
+        maxLife: state.hero.compiled.maxLife,
+      };
+      const vitalsBefore = {
+        life: state.hero.currentLife,
+        mana: state.hero.currentMana,
+        ward: state.hero.currentWard,
+      };
+      const dotSummary = settleTargetPhase0DotsV3(
+        frame,
+        heroDef,
+        state.hero.ailments,
+        state.seqCounter
+      );
+      if (dotSummary.events.length > 0) {
+        state.hero.currentWard = heroDef.currentWard ?? 0;
+        state.hero.currentLife = heroDef.currentLife;
+        frameEvents.push(...dotSummary.events);
+        state.ledger.recordEvents(dotSummary.events);
+
+        if (dotSummary.totalEffectiveDealt > 0) {
+          state.ledger.recordIncomingDamageEntry({
+            seq: dotSummary.events[0].seq,
+            frame,
+            attackerId: dotSummary.byOwnerAndKind[0]?.actorId ?? 'enemy_dot',
+            actionId: dotSummary.byOwnerAndKind[0]?.actionId ?? 'dot_tick',
+            rawByElem: cloneVec6(dotSummary.byElementEffective),
+            postMitigationDamage: dotSummary.totalEffectiveDealt,
+            sharedToSummons: 0,
+            wardAbsorbed: dotSummary.wardAbsorbed,
+            manaShieldAbsorbed: 0,
+            lifeLost: dotSummary.lifeDealt,
+            vitalsBefore,
+            vitalsAfter: {
+              life: state.hero.currentLife,
+              mana: state.hero.currentMana,
+              ward: state.hero.currentWard,
+            },
+            resistancesPctPtsSnapshot: cloneVec6(heroDef.baseResPctPts),
+            activeStatesSnapshot: ['dot_tick'],
+            potionAndCooldownSnapshot: { ...state.hero.cooldownReadyByAction },
+          });
+        }
+        if (state.hero.currentLife <= 0) {
+          markHeroDeathCleanupV3(
+            state,
+            frame,
+            dotSummary.byOwnerAndKind[0]?.actorId ?? 'enemy_dot',
+            'dot_tick',
+            frameEvents
+          );
+        }
+      }
+    } else {
+      const enemy = entry.enemy;
+      if (enemy.defense.currentLife <= 0) continue;
+      const dotSummary = settleTargetPhase0DotsV3(
+        frame,
+        enemy.defense,
+        enemy.ailments,
+        state.seqCounter
+      );
+      if (dotSummary.events.length > 0) {
+        frameEvents.push(...dotSummary.events);
+        state.ledger.recordEvents(dotSummary.events);
+
+        for (const item of dotSummary.byOwnerAndKind) {
+          const elemVec = zeroVec6();
+          elemVec[ELEMENT_INDEX_V3[item.element]] = item.effectiveDamage;
+          state.ledger.recordOutgoingDamageSample({
+            frame,
+            actorId: item.actorId,
+            actionId: item.actionId,
+            eventKind: 'dot_tick',
+            tags: ['dot', item.kind, item.element],
+            depth: 0,
+            postMitigationByElem: elemVec,
+            actualEffectiveDealt: item.effectiveDamage,
+            wardAbsorbed: item.wardAbsorbed,
+            overkill: 0,
+            immuneBlocked: 0,
+          });
+          if (item.ownerId === state.hero.unitId && state.hero.dotLeechAuthorized && item.lifeDealt > 0) {
+            applyHeroRecoveryWithWindowV3({
+              state,
+              frame,
+              rootSeq: dotSummary.events[0].root,
+              parentSeq: dotSummary.events[0].seq,
+              depth: 0,
+              actionId: item.actionId,
+              mode: 'spell',
+              nature: 'dot',
+              actualLifeDamageDealt: item.lifeDealt,
+              isEffectiveHit: false,
+              addedEffectiveness: 1,
+              segmentWeight: 1,
+              outEvents: frameEvents,
+            });
+          }
+        }
+        if (dotSummary.overkill > 0) {
+          state.ledger.recordOutgoingDamageSample({
+            frame,
+            actorId: dotSummary.byOwnerAndKind[0]?.actorId ?? state.hero.unitId,
+            actionId: dotSummary.byOwnerAndKind[0]?.actionId ?? 'dot',
+            eventKind: 'dot_tick',
+            tags: ['dot'],
+            depth: 0,
+            postMitigationByElem: zeroVec6(),
+            actualEffectiveDealt: 0,
+            wardAbsorbed: 0,
+            overkill: dotSummary.overkill,
+            immuneBlocked: 0,
+          });
+        }
+
+        if (enemy.defense.currentLife <= 0) {
+          claimEnemyFirstDeathIfDeadV3(
+            state,
+            enemy,
+            frame,
+            dotSummary.byOwnerAndKind[0]?.actorId ?? state.hero.unitId,
+            dotSummary.byOwnerAndKind[0]?.actionId ?? 'dot_tick',
+            dotSummary.events[0].root,
+            dotSummary.events[0].seq,
+            0,
+            frameEvents,
+            queuedTriggerContexts
+          );
+        }
+      }
+    }
+  }
+
+  // ==================== PHASE 1: Expirations & Natural Recovery (`SameFramePhaseV3 = 1`) ====================
+  // 1. Expire persistent fields (`[startFrame, endFrame)` half-open; NO hit at endpoint!)
+  const expiredFields = state.fields.expireFieldsAtPhase1(frame);
+  for (const ef of expiredFields) {
+    const fEv = createCombatEventV3(state.seqCounter, {
+      frame,
+      actor: ef.actorId,
+      owner: ef.ownerId,
+      target: null,
+      action: ef.skillId,
+      kind: 'field_expire',
+      tags: ['field'],
+      sourceIds: [],
+      flags: [`field:${ef.fieldId}`],
+    });
+    frameEvents.push(fEv);
+    state.ledger.recordEvent(fEv);
+  }
+
+  // 2. Expire sentries (`[startFrame, endFrame)` half-open)
+  state.sentries = state.sentries.filter(s => frame < s.endFrame);
+  // Prune dead summons
+  state.summons = state.summons.filter(u => u.currentLife > 0);
+  // Expire corpses >= 200F old
+  state.corpses = state.corpses.filter(c => frame < c.expireFrame);
+  // Expire hero buffs
+  for (const [bk, untilF] of Object.entries(state.hero.activeBuffUntilByKey)) {
+    if (frame >= untilF) {
+      delete state.hero.activeBuffUntilByKey[bk];
+    }
+  }
+
+  // 3. Decay chill & prune shock/marks on hero & living enemies
+  tickTargetPhase1AilmentDecayV3(frame, state.hero.ailments);
+  for (const enemy of state.enemies) {
+    if (enemy.defense.currentLife > 0) {
+      tickTargetPhase1AilmentDecayV3(frame, enemy.ailments);
+    }
+  }
+
+  // 4. Natural recovery (Four isolated ledgers: natural recovery NEVER emits `resource_paid`!)
+  if (state.hero.alive) {
+    const sus = extractHeroSustainStatsFromEffects(state.hero.compiled.effects);
+    // Base mana regen: `4 + maxMana * 0.03` per sec + gear flat/inc
+    const manaPerSec =
+      (4 + state.hero.compiled.maxMana * 0.03 + sus.flatManaRegen) *
+      Math.max(0, 1 + sus.incManaRegen);
+    state.hero.currentMana = Math.min(
+      state.hero.compiled.maxMana,
+      state.hero.currentMana + manaPerSec / V3_FRAMES_PER_SECOND
+    );
+
+    // Explicit gear life regen only (no innate base life regen in combat)
+    if (sus.flatLifeRegen > 0) {
+      const heroMods = inspectTargetAilmentModifiersV3(state.hero.ailments, frame);
+      state.hero.currentLife = Math.min(
+        state.hero.compiled.maxLife,
+        state.hero.currentLife +
+          (sus.flatLifeRegen / V3_FRAMES_PER_SECOND) * heroMods.antiHealMultiplier
+      );
+    }
+
+    // Out-of-combat Ward regen: 3s (75F) after leaving combat -> 10% of wardCap per sec
+    const anyAliveEnemies = state.enemies.some(e => e.defense.currentLife > 0);
+    if (
+      !anyAliveEnemies &&
+      frame - state.hero.lastCombatInteractionFrame >= OUT_OF_COMBAT_WARD_DELAY_FRAMES_V3
+    ) {
+      const wardCap = state.hero.compiled.playerCaps.wardCap;
+      const wardPerSec = wardCap * 0.10 * Math.max(0, 1 + sus.incWardRegen);
+      state.hero.currentWard = Math.min(
+        wardCap,
+        state.hero.currentWard + wardPerSec / V3_FRAMES_PER_SECOND
+      );
+    }
+
+    // Interrupt pending hero windup if frozen! ("中断不退费、不生成未发射段")
+    const heroMods = inspectTargetAilmentModifiersV3(state.hero.ailments, frame);
+    if (heroMods.isFrozen && state.hero.pendingWindup) {
+      state.hero.pendingWindup = null;
+    }
+  }
+
+  // Mercenary natural 2%/s regen while alive (`倒地停光环`)
+  if (state.mercenary && state.mercenary.alive) {
+    state.mercenary.currentLife = Math.min(
+      state.mercenary.sheet.maxLife,
+      state.mercenary.currentLife +
+        state.mercenary.sheet.regenLifePerSec / V3_FRAMES_PER_SECOND
+    );
+  }
+
+  // ==================== PHASE 2: Action Impacts, Fields & Unit Clocks (`SameFramePhaseV3 = 2`) ====================
+  // 2A. Hero pending windup impact
+  if (
+    state.hero.alive &&
+    state.hero.pendingWindup &&
+    frame >= state.hero.pendingWindup.impactFrame
+  ) {
+    const w = state.hero.pendingWindup;
+    resolveHeroActionImpactV3(
+      state,
+      w,
+      frame,
+      rng,
+      renderQuality,
+      frameEvents,
+      queuedTriggerContexts
+    );
+    w.remainingSegments -= 1;
+    if (w.remainingSegments > 0) {
+      // Multi-segment action (e.g. 4A Whirlwind alternating hands every 3F)
+      const nextHand: 'main' | 'off' =
+        w.action.dualWieldAlternate &&
+        state.hero.dualWieldAuthorized &&
+        state.hero.compiled.offHandWeapon.weaponUid
+          ? w.handUsed === 'main'
+            ? 'off'
+            : 'main'
+          : w.handUsed;
+      w.handUsed = nextHand;
+      w.handStatsSnapshot =
+        nextHand === 'off'
+          ? state.hero.compiled.offHandWeapon
+          : state.hero.compiled.mainHandWeapon;
+      w.impactFrame = frame + Math.max(1, w.segmentIntervalFrames);
+    } else {
+      state.hero.pendingWindup = null;
+    }
+  }
+
+  // 2B. Persistent fields periodic ticks (`<= 2` fields per target per frame, 2nd `x0.5`)
+  const fieldHits = state.fields.collectPhase2FieldHits(
+    frame,
+    state.enemies.map(e => ({
+      targetId: e.unitId,
+      x: e.x,
+      y: e.y,
+      isAlive: () => e.defense.currentLife > 0,
+    }))
+  );
+  for (const fh of fieldHits) {
+    const enemy = state.enemies.find(e => e.unitId === fh.targetId);
+    if (!enemy || enemy.defense.currentLife <= 0) continue;
+    const fieldAction =
+      state.rotationActions.find(a => a.actionId === fh.field.skillId) ??
+      state.triggeredActionCatalog[fh.field.skillId];
+    if (!fieldAction) continue;
+    const c = state.hero.compiled;
+    const effSlvl =
+      fieldAction.effectiveSlvl ??
+      (fieldAction.skillSlot ? c.primaryTree.slots[fieldAction.skillSlot].effectiveSlvl : 1);
+    executeDamageAgainstEnemyV3({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      actorId: fh.field.actorId,
+      actorKind: 'hero',
+      actorLevel: c.level,
+      action: fieldAction,
+      enemy,
+      segmentWeight: fh.segmentWeight,
+      extraFormTags: ['field'],
+      baseSource: {
+        kind: 'spell',
+        spellScaleS: c.spellScaleS,
+        element: fieldAction.spellElement ?? fieldAction.tagProfile.nativeElements[0] ?? 'magic',
+        routeCoeff: fieldAction.routeCoeff,
+      },
+      effectiveSlvl: effSlvl,
+      effects: c.effects,
+      attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
+      subConversion: {
+        enabledForActor: true,
+        authorized: c.secondaryPool.secondaryElement !== null,
+        targetElement: c.secondaryPool.secondaryElement,
+        secondaryHardPoints: c.secondaryPool.totalHardH,
+      },
+      personalPiercePctPts: c.personalPiercePctPts,
+      activeSunders: c.activeSunders,
+      outEvents: frameEvents,
+      outTriggerContexts: queuedTriggerContexts,
+    });
+  }
+
+  // 2C. Independent Allied Units sorted by `(unitId code-point, creationOrder)`
+  const dueSummons = [...state.summons]
+    .filter(u => u.currentLife > 0 && frame >= u.nextAttackFrame)
+    .sort((a, b) => {
+      const cmp = compareCodePointsV3(a.unitId, b.unitId);
+      return cmp !== 0 ? cmp : a.creationOrder - b.creationOrder;
+    });
+
+  const mercAura = getActiveMercenaryTeamAuraEffectV3(
+    state.mercenary?.sheet.mercId ?? null,
+    Boolean(state.mercenary?.alive)
+  );
+
+  for (const sumUnit of dueSummons) {
+    const targetChoice = selectAllyTargetDeterministicV3(
+      sumUnit.x,
+      sumUnit.y,
+      state.enemies.map(e => ({
+        targetId: e.unitId,
+        x: e.x,
+        y: e.y,
+        isAlive: e.defense.currentLife > 0,
+        isMarked: frame < e.markedUntilFrame,
+      }))
+    );
+    if (!targetChoice) continue;
+    const enemy = state.enemies.find(e => e.unitId === targetChoice.targetId);
+    if (!enemy) continue;
+    sumUnit.nextAttackFrame = frame + sumUnit.attackPeriodFrames;
+
+    const baseVec = zeroVec6();
+    baseVec[0] = sumUnit.basePhysDamage;
+    const sumEffects = mercAura
+      ? [...state.summonWhitelist.combatEffects, mercAura]
+      : state.summonWhitelist.combatEffects;
+
+    // Summon autonomous action opens a NEW root (`parentEvent: null`), while sharing owner's trigger budgets!
+    executeDamageAgainstEnemyV3({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      actorId: sumUnit.unitId,
+      actorKind: 'summon',
+      actorLevel: state.hero.compiled.level,
+      action: {
+        actionId: `summon_attack.${sumUnit.kind}`,
+        kind: 'direct_hit',
+        tagProfile: {
+          mode: 'summon',
+          forms: ['melee', 'construct'],
+          nativeElements: ['phys'],
+          nature: 'direct',
+        },
+        baseSourceKind: 'explicit_vec6',
+        routeCoeff: 1,
+        addedDamageEffectiveness: sumUnit.addedFlatEffectiveness,
+      },
+      enemy,
+      segmentWeight: 1,
+      baseSource: { kind: 'explicit_vec6', baseVec, routeCoeff: 1 },
+      effectiveSlvl: sumUnit.effectiveSlvl,
+      effects: sumEffects,
+      personalPiercePctPts: state.summonWhitelist.personalPiercePctPts,
+      activeSunders: state.summonWhitelist.activeSunders,
+      parentEvent: null,
+      outEvents: frameEvents,
+      outTriggerContexts: queuedTriggerContexts,
+    });
+  }
+
+  // 2D. Sentries / Traps periodic firing (does NOT trigger hero `on_hit`!)
+  const dueSentries = [...state.sentries]
+    .filter(s => frame < s.endFrame && frame >= s.nextFireFrame)
+    .sort((a, b) => {
+      const cmp = compareCodePointsV3(a.trapId, b.trapId);
+      return cmp !== 0 ? cmp : a.creationOrder - b.creationOrder;
+    });
+
+  for (const sentry of dueSentries) {
+    const targetChoice = selectAllyTargetDeterministicV3(
+      sentry.x,
+      sentry.y,
+      state.enemies.map(e => ({
+        targetId: e.unitId,
+        x: e.x,
+        y: e.y,
+        isAlive: e.defense.currentLife > 0,
+        isMarked: frame < e.markedUntilFrame,
+      }))
+    );
+    if (!targetChoice) continue;
+    const enemy = state.enemies.find(e => e.unitId === targetChoice.targetId);
+    if (!enemy) continue;
+    sentry.nextFireFrame = frame + sentry.firePeriodFrames;
+
+    executeDamageAgainstEnemyV3({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      actorId: sentry.trapId,
+      actorKind: 'trap',
+      actorLevel: state.hero.compiled.level,
+      action: {
+        actionId: `sentry_shot.${sentry.skillId}`,
+        kind: 'direct_hit',
+        tagProfile: {
+          mode: 'trap',
+          forms: ['projectile', 'construct'],
+          nativeElements: [sentry.element],
+          nature: 'direct',
+        },
+        baseSourceKind: 'spell',
+        spellElement: sentry.element,
+        routeCoeff: sentry.autoFireSpellScaleCoeff,
+        addedDamageEffectiveness: sentry.autoFireAddedEffectiveness,
+      },
+      enemy,
+      segmentWeight: 1,
+      baseSource: {
+        kind: 'spell',
+        spellScaleS: calcHeroBareSpellScaleSV3(state.hero.compiled.level),
+        element: sentry.element,
+        routeCoeff: sentry.autoFireSpellScaleCoeff,
+      },
+      effectiveSlvl: sentry.autoFireEffectiveSlvlP,
+      effects: state.trapWhitelist.combatEffects,
+      personalPiercePctPts: state.trapWhitelist.personalPiercePctPts,
+      activeSunders: state.trapWhitelist.activeSunders,
+      parentEvent: null,
+      outEvents: frameEvents,
+      outTriggerContexts: queuedTriggerContexts,
+    });
+  }
+
+  // 2E. Mercenary action & A5 75F Taunt
+  if (state.mercenary && state.mercenary.alive) {
+    const merc = state.mercenary;
+    const mSpec = MERCENARY_ARCHETYPES_V3[merc.sheet.mercId];
+
+    if (mSpec.tauntSpec && frame >= merc.nextTauntReadyFrame) {
+      const aliveEnemies = state.enemies
+        .filter(e => e.defense.currentLife > 0)
+        .sort((a, b) => {
+          const da = Math.hypot(a.x - merc.x, a.y - merc.y);
+          const db = Math.hypot(b.x - merc.x, b.y - merc.y);
+          return Math.abs(da - db) > 1e-9 ? da - db : compareCodePointsV3(a.unitId, b.unitId);
+        })
+        .slice(0, mSpec.tauntSpec.maxTargets);
+
+      if (aliveEnemies.length > 0) {
+        merc.nextTauntReadyFrame = frame + mSpec.tauntSpec.intervalFrames;
+        for (const te of aliveEnemies) {
+          te.tauntedByUnitId = merc.sheet.unitId;
+          te.tauntedUntilFrame = frame + mSpec.tauntSpec.durationFrames;
+        }
+      }
+    }
+
+    if (merc.sheet.weaponValidForAttack && frame >= merc.nextActionReadyFrame) {
+      const targetChoice = selectAllyTargetDeterministicV3(
+        merc.x,
+        merc.y,
+        state.enemies.map(e => ({
+          targetId: e.unitId,
+          x: e.x,
+          y: e.y,
+          isAlive: e.defense.currentLife > 0,
+          isMarked: frame < e.markedUntilFrame,
+        }))
+      );
+      const enemy = targetChoice
+        ? state.enemies.find(e => e.unitId === targetChoice.targetId)
+        : undefined;
+      if (enemy) {
+        merc.nextActionReadyFrame = frame + merc.sheet.actionFrames;
+        const mercEffects = [...merc.sheet.combatEffects];
+        if (frame < enemy.markedUntilFrame) {
+          // ROUTES.md §独立单位: "命中标记敌普通增伤+25%"
+          mercEffects.push({
+            id: 'merc::marked_target_bonus_25',
+            key: 'dmg_all',
+            scope: 'mercenary',
+            op: 'inc',
+            rawValue: 25,
+            normalizedValue: 0.25,
+            unit: 'pct_point',
+            condition: { kind: 'always' },
+            group: 'default',
+            limit: null,
+            sourceId: 'mercenary_marked_bonus',
+            refId: null,
+            fromElement: null,
+            toElement: null,
+            matchTags: [],
+            icdFrames: null,
+            cooldownFrames: null,
+            originHand: 'global',
+          });
+        }
+
+        if (mSpec.id === 'act1_rogue' && state.enemies.filter(e => e.defense.currentLife > 0).length > 1) {
+          // A1 Rogue 50% pierce across enemies along ray
+          resolveProjectileBatchV3(
+            {
+              batchId: `merc_a1@${frame}`,
+              originX: merc.x,
+              originY: merc.y,
+              requestedProjectileCount: 1,
+              pierceChanceRatio: merc.sheet.pierceChanceRatio,
+              rng: rng.combat,
+              onCollision: col => {
+                const hitEnemy = state.enemies.find(e => e.unitId === col.targetId);
+                if (!hitEnemy || hitEnemy.defense.currentLife <= 0) return;
+                executeDamageAgainstEnemyV3({
+                  state,
+                  frame,
+                  rng,
+                  renderQuality,
+                  actorId: merc.sheet.unitId,
+                  actorKind: 'mercenary',
+                  actorLevel: merc.sheet.level,
+                  action: {
+                    actionId: `merc_attack.${mSpec.id}`,
+                    kind: 'projectile_batch',
+                    tagProfile: {
+                      mode: 'attack',
+                      forms: ['ranged', 'projectile'],
+                      nativeElements: ['phys'],
+                      nature: 'direct',
+                    },
+                    baseSourceKind: 'weapon',
+                    routeCoeff: mSpec.routeCoeff,
+                    addedDamageEffectiveness: 1,
+                  },
+                  enemy: hitEnemy,
+                  segmentWeight: col.segmentWeight,
+                  baseSource: {
+                    kind: 'weapon',
+                    handStats: merc.sheet.weaponHandStats,
+                    routeCoeff: mSpec.routeCoeff,
+                  },
+                  effectiveSlvl: 1,
+                  effects: mercEffects,
+                  personalPiercePctPts: merc.sheet.personalPiercePctPts,
+                  activeSunders: merc.sheet.activeSunders,
+                  outEvents: frameEvents,
+                  outTriggerContexts: queuedTriggerContexts,
+                });
+              },
+            },
+            state.enemies.map(e => ({
+              targetId: e.unitId,
+              x: e.x,
+              y: e.y,
+              isAlive: () => e.defense.currentLife > 0,
+            }))
+          );
+        } else {
+          executeDamageAgainstEnemyV3({
+            state,
+            frame,
+            rng,
+            renderQuality,
+            actorId: merc.sheet.unitId,
+            actorKind: 'mercenary',
+            actorLevel: merc.sheet.level,
+            action: {
+              actionId: `merc_action.${mSpec.id}`,
+              kind: 'direct_hit',
+              tagProfile: {
+                mode: mSpec.mode,
+                forms: mSpec.forms,
+                nativeElements: [mSpec.spellElement ?? 'phys'],
+                nature: 'direct',
+              },
+              baseSourceKind: mSpec.mode === 'spell' ? 'spell' : 'weapon',
+              spellElement: mSpec.spellElement,
+              routeCoeff: mSpec.routeCoeff,
+              addedDamageEffectiveness: 1,
+            },
+            enemy,
+            segmentWeight: 1,
+            baseSource:
+              mSpec.mode === 'spell'
+                ? {
+                    kind: 'spell',
+                    spellScaleS: merc.sheet.bareSpellScaleS,
+                    element: mSpec.spellElement ?? 'cold',
+                    routeCoeff: mSpec.routeCoeff,
+                  }
+                : {
+                    kind: 'weapon',
+                    handStats: merc.sheet.weaponHandStats,
+                    routeCoeff: mSpec.routeCoeff,
+                  },
+            effectiveSlvl: 1,
+            effects: mercEffects,
+            personalPiercePctPts: merc.sheet.personalPiercePctPts,
+            activeSunders: merc.sheet.activeSunders,
+            outEvents: frameEvents,
+            outTriggerContexts: queuedTriggerContexts,
+          });
+        }
+      }
+    }
+  }
+
+  // 2F. Enemy attacks against Taunter (A5 Merc) or Hero
+  const actingEnemies = [...state.enemies]
+    .filter(e => e.defense.currentLife > 0 && sumVec6(e.attackDamageByElem) > 0)
+    .sort((a, b) => {
+      const cmp = compareCodePointsV3(a.unitId, b.unitId);
+      return cmp !== 0 ? cmp : a.creationOrder - b.creationOrder;
+    });
+
+  for (const enemy of actingEnemies) {
+    if (!state.hero.alive) break;
+    const eMods = inspectTargetAilmentModifiersV3(enemy.ailments, frame);
+    if (eMods.isFrozen) continue;
+    if (frame < enemy.nextActionReadyFrame) continue;
+
+    // Consume any pending Boss Stagger (+4F) or Boss Knockback (+2F) penalty once on action start!
+    const chillPenaltyFrames = Math.round(enemy.baseAttackFrames * eMods.chillSlowRatio);
+    const bossPenalty = enemy.ailments.bossPendingActionPenaltyFrames;
+    enemy.ailments.bossPendingActionPenaltyFrames = 0;
+    enemy.nextActionReadyFrame =
+      frame + Math.max(4, enemy.baseAttackFrames + chillPenaltyFrames + bossPenalty);
+
+    state.hero.lastCombatInteractionFrame = frame;
+
+    // If taunted by alive mercenary, hit mercenary instead of hero
+    if (
+      state.mercenary &&
+      state.mercenary.alive &&
+      enemy.tauntedByUnitId === state.mercenary.sheet.unitId &&
+      frame < enemy.tauntedUntilFrame
+    ) {
+      let mercTaken = 0;
+      for (let i = 0; i < 6; i++) {
+        const r = state.mercenary.sheet.resistancesPctPts[i] / 100;
+        mercTaken += enemy.attackDamageByElem[i] * (1 - r);
+      }
+      state.mercenary.currentLife = Math.max(0, state.mercenary.currentLife - mercTaken);
+      if (state.mercenary.currentLife <= 0) {
+        state.mercenary.alive = false; // "倒地停光环"
+      }
+      continue;
+    }
+
+    const hero = state.hero;
+    const caps = hero.compiled.playerCaps;
+
+    // Attack dodge -> block check
+    if (enemy.attackMode === 'attack') {
+      if (caps.dodgeRatio > 0 && rng.combat.nextFloat() < caps.dodgeRatio) {
+        const dEv = createCombatEventV3(state.seqCounter, {
+          frame,
+          actor: enemy.unitId,
+          owner: enemy.unitId,
+          target: hero.unitId,
+          action: 'enemy_attack',
+          kind: 'dodge',
+          tags: ['dodge'],
+          sourceIds: [],
+          flags: ['hero_dodged'],
+        });
+        frameEvents.push(dEv);
+        state.ledger.recordEvent(dEv);
+        queuedTriggerContexts.push({
+          frame,
+          hook: 'on_dodge',
+          rootSeq: dEv.root,
+          parentEventSeq: dEv.seq,
+          parentDepth: dEv.depth,
+          parentActionId: 'enemy_attack',
+          actorId: hero.unitId,
+          ownerId: hero.unitId,
+          targetId: enemy.unitId,
+          tags: ['dodge'],
+          isNonDamageEvent: true,
+          ancestorKeys: [],
+        });
+        continue;
+      }
+
+      if (caps.blockRatio > 0 && rng.combat.nextFloat() < caps.blockRatio) {
+        // FBR lock ("格挡只锁格挡动作")
+        const fbrFrames = calcFbrFramesV3(hero.compiled.speedsPctPts.fbr);
+        hero.fbrLockUntilFrame = Math.max(hero.fbrLockUntilFrame, frame + fbrFrames);
+
+        const bEv = createCombatEventV3(state.seqCounter, {
+          frame,
+          actor: enemy.unitId,
+          owner: enemy.unitId,
+          target: hero.unitId,
+          action: 'enemy_attack',
+          kind: 'block',
+          tags: ['block'],
+          sourceIds: [],
+          flags: [`fbr_frames:${fbrFrames}`],
+        });
+        frameEvents.push(bEv);
+        state.ledger.recordEvent(bEv);
+
+        queuedTriggerContexts.push({
+          frame,
+          hook: 'on_block',
+          rootSeq: bEv.root,
+          parentEventSeq: bEv.seq,
+          parentDepth: bEv.depth,
+          parentActionId: 'enemy_attack',
+          actorId: hero.unitId,
+          ownerId: hero.unitId,
+          targetId: enemy.unitId,
+          tags: ['block'],
+          isNonDamageEvent: true,
+          ancestorKeys: [],
+        });
+
+        // Hero Reflect on successful block ("反伤仅受敌直接攻击实际扣血或成功格挡触发")
+        if (hero.reflectPhysFlat > 0 && enemy.defense.currentLife > 0) {
+          applyHeroReflectToEnemyV3(state, enemy, frame, bEv.root, bEv.seq, 0, frameEvents, queuedTriggerContexts);
+        }
+        continue;
+      }
+    }
+
+    // Compute post-res/armor damage on Hero (including alive A3 +10 all-res team aura if active)
+    const a3ResBonus =
+      state.mercenary &&
+      state.mercenary.alive &&
+      state.mercenary.sheet.mercId === 'act3_ironwolf'
+        ? 10
+        : 0;
+    const postByElem = zeroVec6();
+    for (let i = 0; i < 6; i++) {
+      const el = ['phys', 'fire', 'cold', 'light', 'poison', 'magic'][i] as ElementV3;
+      const effRes = Math.min(
+        caps.resistanceCapsPctPts[el],
+        caps.resistancesPctPts[el] + a3ResBonus
+      );
+      const physExtra = i === 0 ? caps.combinedPhysTakenMultiplier : 1;
+      postByElem[i] = Math.max(0, enemy.attackDamageByElem[i] * (1 - effRes / 100) * physExtra);
+    }
+    const postTotal = sumVec6(postByElem);
+
+    const shareRatioEach =
+      state.summons.length > 0 ? caps.damageSharingRatio / state.summons.length : 0;
+    const shares: SummonShareUnitV3[] = state.summons
+      .filter(s => s.currentLife > 1 && shareRatioEach > 0)
+      .map(s => ({ unitId: s.unitId, currentLife: s.currentLife, shareRatio: shareRatioEach }));
+
+    const vitalsBefore = {
+      life: hero.currentLife,
+      mana: hero.currentMana,
+      ward: hero.currentWard,
+    };
+
+    const incoming = resolveIncomingPlayerDamageV3({
+      postMitigationDamage: postTotal,
+      currentLife: hero.currentLife,
+      currentWard: hero.currentWard,
+      currentMana: hero.currentMana,
+      manaShieldEnabled: hero.manaShieldEnabled,
+      summonShares: shares,
+    });
+
+    for (const s of state.summons) {
+      if (incoming.summonLifeAfter[s.unitId] !== undefined) {
+        s.currentLife = incoming.summonLifeAfter[s.unitId];
+      }
+    }
+    hero.currentWard = incoming.remainingWard;
+    hero.currentMana = incoming.remainingMana;
+    hero.currentLife = incoming.remainingLife;
+
+    const eHitEv = createCombatEventV3(state.seqCounter, {
+      frame,
+      actor: enemy.unitId,
+      owner: enemy.unitId,
+      target: hero.unitId,
+      action: 'enemy_attack',
+      kind: 'hit',
+      tags: [enemy.attackMode, 'direct'],
+      sourceIds: [],
+      raw: cloneVec6(enemy.attackDamageByElem),
+      converted: cloneVec6(enemy.attackDamageByElem),
+      effective: postByElem,
+      flags: incoming.playerDied ? ['effective_hit', 'lethal'] : ['effective_hit'],
+    });
+    frameEvents.push(eHitEv);
+    state.ledger.recordEvent(eHitEv);
+
+    state.ledger.recordIncomingDamageEntry({
+      seq: eHitEv.seq,
+      frame,
+      attackerId: enemy.unitId,
+      actionId: 'enemy_attack',
+      rawByElem: cloneVec6(enemy.attackDamageByElem),
+      postMitigationDamage: postTotal,
+      sharedToSummons: incoming.sharedToSummons,
+      wardAbsorbed: incoming.wardAbsorbed,
+      manaShieldAbsorbed: incoming.manaShieldAbsorbed,
+      lifeLost: incoming.lifeLost,
+      vitalsBefore,
+      vitalsAfter: {
+        life: hero.currentLife,
+        mana: hero.currentMana,
+        ward: hero.currentWard,
+      },
+      resistancesPctPtsSnapshot: [
+        Math.min(caps.resistanceCapsPctPts.phys, caps.resistancesPctPts.phys + a3ResBonus),
+        Math.min(caps.resistanceCapsPctPts.fire, caps.resistancesPctPts.fire + a3ResBonus),
+        Math.min(caps.resistanceCapsPctPts.cold, caps.resistancesPctPts.cold + a3ResBonus),
+        Math.min(caps.resistanceCapsPctPts.light, caps.resistancesPctPts.light + a3ResBonus),
+        Math.min(caps.resistanceCapsPctPts.poison, caps.resistancesPctPts.poison + a3ResBonus),
+        Math.min(caps.resistanceCapsPctPts.magic, caps.resistancesPctPts.magic + a3ResBonus),
+      ],
+      activeStatesSnapshot: Object.keys(hero.activeBuffUntilByKey),
+      potionAndCooldownSnapshot: { ...hero.cooldownReadyByAction },
+    });
+
+    // FHR check: single hit lifeLost >= 15% maxLife, non-repeating within 25F!
+    if (
+      !incoming.playerDied &&
+      incoming.lifeLost >= hero.compiled.maxLife * FHR_TRIGGER_LIFE_RATIO_V3 - 1e-9 &&
+      frame - hero.lastFhrTriggeredFrame >= FHR_IMMUNITY_WINDOW_FRAMES_V3
+    ) {
+      const fhrFrames = calcFhrFramesV3(hero.compiled.speedsPctPts.fhr);
+      hero.lastFhrTriggeredFrame = frame;
+      hero.fhrLockUntilFrame = Math.max(hero.fhrLockUntilFrame, frame + fhrFrames);
+      // Interrupt any unlaunched pending windup without refund! ("中断不退费、不生成未发射段")
+      hero.pendingWindup = null;
+
+      const fhrEv = createCombatEventV3(state.seqCounter, {
+        frame,
+        root: eHitEv.root,
+        parent: eHitEv.seq,
+        depth: 1,
+        actor: hero.unitId,
+        owner: hero.unitId,
+        target: hero.unitId,
+        action: 'fhr_recovery',
+        kind: 'fhr_lock',
+        tags: ['fhr'],
+        sourceIds: [],
+        flags: [`frames:${fhrFrames}`, 'immunity_window:25'],
+      });
+      frameEvents.push(fhrEv);
+      state.ledger.recordEvent(fhrEv);
+    }
+
+    if (postTotal > 0 && hero.alive && !incoming.playerDied) {
+      queuedTriggerContexts.push({
+        frame,
+        hook: 'on_damaged',
+        rootSeq: eHitEv.root,
+        parentEventSeq: eHitEv.seq,
+        parentDepth: eHitEv.depth,
+        parentActionId: 'enemy_attack',
+        actorId: hero.unitId,
+        ownerId: hero.unitId,
+        targetId: enemy.unitId,
+        tags: ['damaged', enemy.attackMode],
+        isNonDamageEvent: true,
+        ancestorKeys: [],
+      });
+    }
+
+    // Hero Reflect on enemy direct attack dealing positive life damage (never chains reflect-on-reflect!)
+    if (
+      enemy.attackMode === 'attack' &&
+      incoming.lifeLost > 0 &&
+      hero.reflectPhysFlat > 0 &&
+      enemy.defense.currentLife > 0
+    ) {
+      applyHeroReflectToEnemyV3(
+        state,
+        enemy,
+        frame,
+        eHitEv.root,
+        eHitEv.seq,
+        0,
+        frameEvents,
+        queuedTriggerContexts
+      );
+    }
+
+    if (incoming.playerDied) {
+      markHeroDeathCleanupV3(state, frame, enemy.unitId, 'enemy_attack', frameEvents);
+    }
+  }
+
+  // ==================== PHASE 3: Queued Triggered Events (`SameFramePhaseV3 = 3`) ====================
+  drainBoundedTriggerQueuePhase3V3(
+    state,
+    frame,
+    rng,
+    renderQuality,
+    queuedTriggerContexts,
+    frameEvents
+  );
+
+  // ==================== PHASE 4: Idle Unit Action Selection & Windup (`SameFramePhaseV3 = 4`) ====================
+  if (state.hero.alive && !state.hero.pendingWindup) {
+    const hero = state.hero;
+    const heroMods = inspectTargetAilmentModifiersV3(hero.ailments, frame);
+    const heroIdle =
+      !heroMods.isFrozen &&
+      frame >= hero.actionLockUntilFrame &&
+      frame >= hero.fhrLockUntilFrame &&
+      frame >= hero.fbrLockUntilFrame &&
+      frame >= hero.heatOverloadLockUntilFrame;
+
+    const aliveEnemies = state.enemies.filter(e => e.defense.currentLife > 0);
+    if (heroIdle && aliveEnemies.length > 0) {
+      selectAndStartHeroActionPhase4V3(
+        state,
+        frame,
+        rng,
+        renderQuality,
+        aliveEnemies,
+        frameEvents
+      );
+    }
+  }
+
+  state.logicalFrame += 1;
+  return frameEvents;
+}
+
+function applyHeroReflectToEnemyV3(
+  state: CombatSimulationStateV3,
+  enemy: EnemyCombatUnitV3,
+  frame: number,
+  rootSeq: number,
+  parentSeq: number,
+  depth: number,
+  outEvents: CombatEventV3[],
+  outTriggerContexts: TriggerSourceEventContextV3[]
+): void {
+  const baseVec = zeroVec6();
+  baseVec[0] = state.hero.reflectPhysFlat;
+
+  const refRes = evaluateSingleDamageInstanceV3({
+    frame,
+    seqCounter: state.seqCounter,
+    parentEvent: { root: rootSeq, parent: parentSeq, depth },
+    actorId: state.hero.unitId,
+    ownerId: state.hero.unitId,
+    actorLevel: state.hero.compiled.level,
+    isHeroDirectActor: false,
+    actionId: 'hero_reflect_phys',
+    tagProfile: {
+      mode: 'reflect',
+      forms: [],
+      nativeElements: ['phys'],
+      nature: 'direct',
+    },
+    baseSource: { kind: 'explicit_vec6', baseVec, routeCoeff: 1 },
+    effectiveSlvl: 1,
+    addedDamageEffectiveness: 0,
+    effects: [], // Fixed reflect goes through enemy physical resistance/armor without crit, proc, leech, or bounce-back!
+    target: enemy.defense,
+    cannotMissOrBlock: true,
+  });
+
+  enemy.defense.currentWard = Math.max(0, (enemy.defense.currentWard ?? 0) - refRes.wardAbsorbed);
+  enemy.defense.currentLife = Math.max(0, enemy.defense.currentLife - refRes.lifeDealt);
+
+  outEvents.push(...refRes.events);
+  state.ledger.recordEvents(refRes.events);
+
+  const primaryEv = refRes.events[0];
+  state.ledger.recordOutgoingDamageSample({
+    frame,
+    actorId: state.hero.unitId,
+    actionId: 'hero_reflect_phys',
+    eventKind: 'reflect',
+    tags: primaryEv.tags,
+    depth: primaryEv.depth,
+    postMitigationByElem: refRes.effective,
+    actualEffectiveDealt: refRes.actualDealtToTarget,
+    wardAbsorbed: refRes.wardAbsorbed,
+    overkill: refRes.overkillTotal,
+    immuneBlocked: refRes.immuneBlockedTotal,
+  });
+
+  claimEnemyFirstDeathIfDeadV3(
+    state,
+    enemy,
+    frame,
+    state.hero.unitId,
+    'hero_reflect_phys',
+    primaryEv.root,
+    primaryEv.seq,
+    primaryEv.depth,
+    outEvents,
+    outTriggerContexts
+  );
+}
+
+function drainBoundedTriggerQueuePhase3V3(
+  state: CombatSimulationStateV3,
+  frame: number,
+  rng: IsolatedRngBankV3,
+  renderQuality: RenderQualityTierV3,
+  initialContexts: TriggerSourceEventContextV3[],
+  outEvents: CombatEventV3[]
+): void {
+  if (state.registeredTriggers.length === 0 || initialContexts.length === 0) return;
+
+  let currentWave = [...initialContexts];
+  // Bounded depth <= 2 ensures at most 2 waves (`depth 0 -> 1 -> 2`), never infinite loop!
+  for (let wave = 0; wave < 3 && currentWave.length > 0; wave++) {
+    const candidates: Array<{
+      spec: RegisteredTriggerSpecV3;
+      eventCtx: TriggerSourceEventContextV3;
+    }> = [];
+
+    for (const ctx of currentWave) {
+      const bonusTrig =
+        state.hero.compiled.secondaryPool.transmutationOutputKey === 'elem_trigger_chance_pct_pts' ||
+        state.hero.compiled.secondaryPool.transmutationOutputKey === 'hit_trigger_chance_pct_pts'
+          ? state.hero.compiled.secondaryPool.transmutationValue / 100
+          : 0;
+      const enrichedCtx: TriggerSourceEventContextV3 = {
+        ...ctx,
+        bonusTriggerChanceRatio: (ctx.bonusTriggerChanceRatio ?? 0) + bonusTrig,
+      };
+      for (const spec of state.registeredTriggers) {
+        if (spec.hook === ctx.hook) {
+          candidates.push({ spec, eventCtx: enrichedCtx });
+        }
+      }
+    }
+
+    if (candidates.length === 0) break;
+
+    const evalRes = state.triggers.evaluateTriggers({
+      candidates,
+      seqCounter: state.seqCounter,
+      rng: rng.combat,
+      canPayIndependentCost: (_ownerId, cost) =>
+        canPayHeroResourceCostsV3(state, cost, true).payable,
+      payIndependentCost: (_ownerId, cost) => {
+        const check = canPayHeroResourceCostsV3(state, cost, true);
+        if (check.payable) {
+          deductHeroResourceCostsV3(state, check.effectiveCosts);
+        }
+      },
+    });
+
+    outEvents.push(...evalRes.events);
+    state.ledger.recordEvents(evalRes.events);
+
+    const nextWave: TriggerSourceEventContextV3[] = [];
+    for (const fired of evalRes.fired) {
+      const trigAction = state.triggeredActionCatalog[fired.refActionId];
+      if (!trigAction) continue;
+
+      const targetEnemy =
+        (fired.targetId &&
+          state.enemies.find(e => e.unitId === fired.targetId && e.defense.currentLife > 0)) ||
+        state.enemies.find(e => e.defense.currentLife > 0);
+      if (!targetEnemy) continue;
+
+      const c = state.hero.compiled;
+      // Q48: Triggered skill uses its OWN base, tags, and G=1 (no parent G/more inheritance, no FCR speedup!)
+      const baseSource: SingleDamageInstanceInputV3['baseSource'] =
+        trigAction.baseSourceKind === 'weapon'
+          ? {
+              kind: 'weapon',
+              handStats: c.mainHandWeapon,
+              routeCoeff: trigAction.routeCoeff,
+            }
+          : trigAction.baseSourceKind === 'spell'
+            ? {
+                kind: 'spell',
+                spellScaleS: c.spellScaleS,
+                element: trigAction.spellElement ?? trigAction.tagProfile.nativeElements[0] ?? 'light',
+                routeCoeff: trigAction.routeCoeff,
+              }
+            : {
+                kind: 'explicit_vec6',
+                baseVec: trigAction.explicitBaseVec ?? zeroVec6(),
+                routeCoeff: trigAction.routeCoeff,
+              };
+
+      const childTagProfile: ActionTagProfileV3 = {
+        ...trigAction.tagProfile,
+        forms: Array.from(new Set([...trigAction.tagProfile.forms, 'triggered_spell'])),
+      };
+
+      executeDamageAgainstEnemyV3({
+        state,
+        frame,
+        rng,
+        renderQuality,
+        actorId: fired.actorId,
+        actorKind: fired.actorId.startsWith('summon:') ? 'summon' : 'hero',
+        actorLevel: c.level,
+        action: {
+          ...trigAction,
+          tagProfile: childTagProfile,
+        },
+        enemy: targetEnemy,
+        segmentWeight: 1,
+        baseSource,
+        effectiveSlvl: trigAction.effectiveSlvl ?? 1, // G=1 unless triggered skill defines its own slvl
+        effects: c.effects,
+        attributes: { str: c.attributes.str, dex: c.attributes.dex, ene: c.attributes.ene },
+        subConversion: {
+          enabledForActor: false, // Triggered independent spells do not borrow parent skill multipliers
+          authorized: false,
+          targetElement: null,
+          secondaryHardPoints: 0,
+        },
+        personalPiercePctPts: c.personalPiercePctPts,
+        activeSunders: c.activeSunders,
+        parentEvent: {
+          root: fired.rootSeq,
+          parent: fired.parentEventSeq,
+          depth: fired.depth,
+        },
+        ancestorKeys: fired.nextAncestorKeys,
+        outEvents,
+        outTriggerContexts: nextWave,
+      });
+    }
+
+    currentWave = nextWave;
+  }
+}
+
+function selectAndStartHeroActionPhase4V3(
+  state: CombatSimulationStateV3,
+  frame: number,
+  rng: IsolatedRngBankV3,
+  renderQuality: RenderQualityTierV3,
+  aliveEnemies: EnemyCombatUnitV3[],
+  outEvents: CombatEventV3[]
+): void {
+  const hero = state.hero;
+  const c = hero.compiled;
+
+  // Choose primary target: marked -> nearest -> unitId code-point
+  const targetChoice = selectAllyTargetDeterministicV3(
+    hero.x,
+    hero.y,
+    aliveEnemies.map(e => ({
+      targetId: e.unitId,
+      x: e.x,
+      y: e.y,
+      isAlive: true,
+      isMarked: frame < e.markedUntilFrame,
+    }))
+  );
+  if (!targetChoice) return;
+  const targetEnemy = aliveEnemies.find(e => e.unitId === targetChoice.targetId)!;
+  const distToTarget = Math.hypot(targetEnemy.x - hero.x, targetEnemy.y - hero.y);
+
+  // Evaluate rotation actions in priority order, falling back to basic attack if none payable/ready
+  const candidates = [...state.rotationActions, makeFallbackBasicAttackSpecV3(hero)];
+  let chosen: CombatActionSpecV3 | null = null;
+  let chosenEffectiveCosts: Partial<Record<ResourceKindV3, number>> = {};
+
+  for (const act of candidates) {
+    if (act.skillSlot && !c.primaryTree.slots[act.skillSlot].unlocked) continue;
+    if (act.requiresShield && !c.hasShieldEquipped) continue;
+    if (act.requiresWeapon && !c.mainHandWeapon.weaponUid) continue;
+    const cdReady = hero.cooldownReadyByAction[act.actionId] ?? 0;
+    if (frame < cdReady) continue;
+
+    if (act.consumeAllResource) {
+      const curAmt =
+        act.consumeAllResource.resource === 'heat' ? hero.heat : hero.charges;
+      if (curAmt + 1e-12 < act.consumeAllResource.minRequired) continue;
+    }
+
+    const costCheck = canPayHeroResourceCostsV3(state, act.costs ?? {}, true);
+    if (!costCheck.payable) continue;
+
+    chosen = act;
+    chosenEffectiveCosts = costCheck.effectiveCosts;
+    break;
+  }
+
+  if (!chosen) return;
+
+  // Range check -> move toward target using FRW if out of range (`ROUTES.md §点池与动作读法`: spell 8, ranged 10, melee 2)
+  const defaultRange =
+    chosen.tagProfile.mode === 'spell'
+      ? 8
+      : chosen.tagProfile.forms.includes('ranged')
+        ? 10
+        : 2;
+  const reqRange = chosen.rangeGrids ?? defaultRange;
+  if (distToTarget > reqRange + 1e-9) {
+    const heroMods = inspectTargetAilmentModifiersV3(hero.ailments, frame);
+    const frwRatio = c.speedsPctPts.frw / 100 - heroMods.chillSlowRatio;
+    const gridsPerSec = calcMoveSpeedGridsPerSecV3(frwRatio);
+    const stepDist = gridsPerSec / V3_FRAMES_PER_SECOND;
+    const dx = targetEnemy.x - hero.x;
+    const dy = targetEnemy.y - hero.y;
+    const move = Math.min(stepDist, Math.max(0, distToTarget - reqRange));
+    hero.x += (dx / distToTarget) * move;
+    hero.y += (dy / distToTarget) * move;
+    return;
+  }
+
+  // Windup: deduct actual resources, roll charge retention if consuming charges, lock frames, emit `cast` & `resource_paid`!
+  deductHeroResourceCostsV3(state, chosenEffectiveCosts);
+  const actualPaidRecord: Partial<Record<ResourceKindV3, number>> = { ...chosenEffectiveCosts };
+  const paidBonusVec = zeroVec6();
+
+  if (chosen.perPaidLifePhysBonus && (actualPaidRecord.life ?? 0) > 0) {
+    paidBonusVec[0] += (actualPaidRecord.life ?? 0) * chosen.perPaidLifePhysBonus;
+  }
+
+  if (chosen.consumeAllResource) {
+    if (chosen.consumeAllResource.resource === 'heat') {
+      const actualConsumedHeat = hero.heat;
+      hero.heat = 0;
+      if (actualConsumedHeat > 0) {
+        actualPaidRecord.heat = (actualPaidRecord.heat ?? 0) + actualConsumedHeat;
+        const elIdx = ELEMENT_INDEX_V3[chosen.consumeAllResource.bonusElement];
+        if (chosen.consumeAllResource.perConsumedBaseBonusS) {
+          paidBonusVec[elIdx] +=
+            actualConsumedHeat *
+            chosen.consumeAllResource.perConsumedBaseBonusS *
+            c.spellScaleS;
+        }
+      }
+    } else {
+      // ROUTES.md §互斥节点 6B: "逐球抽保留，至少耗1，保留球不计伤"
+      const totalBalls = hero.charges;
+      const retentionCap = c.playerCaps.chargeRetentionRatio;
+      let retained = 0;
+      for (let b = 0; b < totalBalls; b++) {
+        // Guarantee at least 1 ball is actually consumed ("至少耗1")
+        if (retained >= totalBalls - 1) break;
+        if (retentionCap > 0 && rng.combat.nextFloat() < retentionCap) {
+          retained += 1;
+        }
+      }
+      const actualConsumedBalls = Math.max(0, totalBalls - retained);
+      hero.charges = retained;
+      if (actualConsumedBalls > 0) {
+        actualPaidRecord.charge = (actualPaidRecord.charge ?? 0) + actualConsumedBalls;
+        const elIdx = ELEMENT_INDEX_V3[chosen.consumeAllResource.bonusElement];
+        if (chosen.consumeAllResource.perConsumedWeaponBonusW) {
+          const wPhys =
+            c.mainHandWeapon.physBase * (1 + c.mainHandWeapon.localEdRatio);
+          paidBonusVec[elIdx] +=
+            actualConsumedBalls * chosen.consumeAllResource.perConsumedWeaponBonusW * wPhys;
+        }
+      }
+    }
+  }
+
+  // Hand selection & alternation for dual-wield (`独立武器轮流用，先主后副`)
+  let handUsed: 'main' | 'off' = 'main';
+  if (
+    chosen.baseSourceKind === 'weapon' &&
+    chosen.dualWieldAlternate &&
+    hero.dualWieldAuthorized &&
+    c.offHandWeapon.weaponUid
+  ) {
+    handUsed = hero.nextWeaponHand;
+    hero.nextWeaponHand = handUsed === 'main' ? 'off' : 'main';
+  }
+  const handStats = handUsed === 'off' ? c.offHandWeapon : c.mainHandWeapon;
+
+  const driver: ActionSpeedDriverV3 =
+    chosen.speedDriver ??
+    (chosen.kind === 'deploy_sentry'
+      ? 'deploy'
+      : chosen.tagProfile.mode === 'spell'
+        ? 'fcr_normal'
+        : 'ias');
+  const speedPctPts =
+    driver === 'ias'
+      ? c.speedsPctPts.ias
+      : driver === 'deploy'
+        ? c.speedsPctPts.deploy
+        : c.speedsPctPts.fcr;
+  const baseFrames =
+    chosen.baseFramesOverride ?? (driver === 'ias' ? handStats.baseFrames : undefined);
+
+  const actionFrames = calcActionFramesV3({
+    driver,
+    baseFrames,
+    speedPctPts,
+    flatFrameDelta: chosen.flatFrameDelta ?? 0,
+  });
+
+  hero.actionLockUntilFrame = frame + actionFrames;
+
+  if (chosen.baseCooldownFrames && chosen.baseCooldownFrames > 0) {
+    const cdFlatDelta =
+      chosen.skillSlot === 'T'
+        ? c.primaryTree.tacticAwakeningCdDeltaFrames + c.primaryTree.tacticLevelCdDeltaFrames
+        : 0;
+    const cdRecoveryRatio =
+      (c.speedsPctPts.cdRecovery +
+        (c.secondaryPool.transmutationOutputKey === 'cd_recovery_pct_pts'
+          ? c.secondaryPool.transmutationValue
+          : 0)) /
+      100;
+    const cdFrames = calcCooldownFramesV3(
+      chosen.baseCooldownFrames,
+      cdFlatDelta,
+      cdRecoveryRatio
+    );
+    hero.cooldownReadyByAction[chosen.actionId] = frame + cdFrames;
+  }
+
+  const castEv = createCombatEventV3(state.seqCounter, {
+    frame,
+    actor: hero.unitId,
+    owner: hero.unitId,
+    target: targetEnemy.unitId,
+    action: chosen.actionId,
+    kind: 'cast',
+    tags: [chosen.tagProfile.mode, ...chosen.tagProfile.forms],
+    sourceIds: handStats.weaponUid ? [handStats.weaponUid] : [],
+    paid: actualPaidRecord,
+    flags: [`frames:${actionFrames}`, `hand:${handUsed}`],
+  });
+  outEvents.push(castEv);
+  state.ledger.recordEvent(castEv);
+
+  const triggerContextsOnWindup: TriggerSourceEventContextV3[] = [];
+  if (chosen.kind !== 'deploy_sentry') {
+    const castHook: TriggerHookKindV3 | null =
+      chosen.tagProfile.mode === 'attack' || chosen.tagProfile.mode === 'counter'
+        ? 'on_attack_cast'
+        : chosen.tagProfile.mode === 'spell'
+          ? 'on_spell_cast'
+          : null;
+    if (castHook) {
+      triggerContextsOnWindup.push({
+        frame,
+        hook: castHook,
+        rootSeq: castEv.root,
+        parentEventSeq: castEv.seq,
+        parentDepth: 0,
+        parentActionId: chosen.actionId,
+        parentModeTag: chosen.tagProfile.mode,
+        actorId: hero.unitId,
+        ownerId: hero.unitId,
+        targetId: targetEnemy.unitId,
+        tags: castEv.tags,
+        isNonDamageEvent: true,
+        ancestorKeys: [`action:${chosen.actionId}`],
+      });
+    }
+  }
+
+  // Emit `resource_paid` ONLY when positive resources were actually paid ("支付、受创、吸取、自然回复四本账互不触发；空耗不产伤")
+  const paidAnyPositive = Object.values(actualPaidRecord).some(v => (v ?? 0) > 0);
+  if (paidAnyPositive) {
+    const paidEv = createCombatEventV3(state.seqCounter, {
+      frame,
+      root: castEv.root,
+      parent: castEv.seq,
+      depth: 1,
+      actor: hero.unitId,
+      owner: hero.unitId,
+      target: hero.unitId,
+      action: chosen.actionId,
+      kind: 'resource_paid',
+      tags: ['resource_paid'],
+      sourceIds: [],
+      paid: actualPaidRecord,
+      flags: Object.entries(actualPaidRecord).map(([k, v]) => `${k}:${v}`),
+    });
+    outEvents.push(paidEv);
+    state.ledger.recordEvent(paidEv);
+
+    triggerContextsOnWindup.push({
+      frame,
+      hook: 'on_paid',
+      rootSeq: castEv.root,
+      parentEventSeq: paidEv.seq,
+      parentDepth: 0,
+      parentActionId: chosen.actionId,
+      actorId: hero.unitId,
+      ownerId: hero.unitId,
+      targetId: targetEnemy.unitId,
+      tags: ['resource_paid'],
+      isNonDamageEvent: true,
+      ancestorKeys: [`action:${chosen.actionId}`],
+    });
+  }
+
+  if (triggerContextsOnWindup.length > 0) {
+    drainBoundedTriggerQueuePhase3V3(
+      state,
+      frame,
+      rng,
+      renderQuality,
+      triggerContextsOnWindup,
+      outEvents
+    );
+  }
+
+  // Schedule action impact at windup midpoint (`floor(actionFrames / 2)`, minimum +1F so windup interruption is testable)
+  const windupDelay = Math.max(1, Math.floor(actionFrames / 2));
+  hero.pendingWindup = {
+    rootSeq: castEv.root,
+    castEventSeq: castEv.seq,
+    action: chosen,
+    handUsed,
+    handStatsSnapshot: {
+      ...handStats,
+      innateNonPhys: cloneVec6(handStats.innateNonPhys),
+    },
+    paidActual: actualPaidRecord,
+    paidBonusVecSnapshot: paidBonusVec,
+    targetIdAtRelease: targetEnemy.unitId,
+    impactFrame: frame + windupDelay,
+    remainingSegments: Math.max(1, chosen.segmentCount ?? 1),
+    segmentIntervalFrames: Math.max(1, chosen.segmentIntervalFrames ?? 3),
+    onHitGainClaimed: false,
+    actionTargetLohEffUsed: {},
+  };
+}
+
+/**
+ * Advances `framesToAdvance` logical frames in one batch (`step(N)`).
+ * Because every logical frame executes identically regardless of batch chunk size or render tier,
+ * `step(state, N)` (offline/frame-drop catchup) produces the EXACT same state & event digest as `N × step(state, 1)`!
+ */
+export function stepCombatSimulationV3(
+  state: CombatSimulationStateV3,
+  framesToAdvance: number,
+  rng: IsolatedRngBankV3,
+  options: {
+    renderQuality?: RenderQualityTierV3;
+    stopOnHeroDeath?: boolean;
+    stopOnAllEnemiesDead?: boolean;
+  } = {}
+): {
+  framesExecuted: number;
+  events: CombatEventV3[];
+  stoppedReason: 'completed_frames' | 'hero_dead' | 'all_enemies_dead';
+} {
+  if (!Number.isInteger(framesToAdvance) || framesToAdvance < 0) {
+    throw new Error(`[V3 CombatKernel] Invalid framesToAdvance: ${String(framesToAdvance)}`);
+  }
+  const renderQuality = options.renderQuality ?? 'none';
+  const allEvents: CombatEventV3[] = [];
+  let executed = 0;
+
+  for (let i = 0; i < framesToAdvance; i++) {
+    if (options.stopOnHeroDeath && !state.hero.alive) {
+      return { framesExecuted: executed, events: allEvents, stoppedReason: 'hero_dead' };
+    }
+    if (
+      options.stopOnAllEnemiesDead &&
+      state.enemies.length > 0 &&
+      state.enemies.every(e => e.defense.currentLife <= 0)
+    ) {
+      return { framesExecuted: executed, events: allEvents, stoppedReason: 'all_enemies_dead' };
+    }
+    const evs = stepCombatFrameV3(state, rng, renderQuality);
+    allEvents.push(...evs);
+    executed += 1;
+  }
+
+  return { framesExecuted: executed, events: allEvents, stoppedReason: 'completed_frames' };
+}
+
+/**
+ * Computes canonical functional SHA-256 digest of logical combat state (`VALIDATION.md §4`):
+ * Strictly excludes wall-clock, language, UI preferences, render-quality cosmetic counters, and ring log buffers!
+ */
+export function getFunctionalCombatDigestV3(
+  state: CombatSimulationStateV3,
+  rng: IsolatedRngBankV3
+): string {
+  const proj = state.ledger.buildProjection(state.logicalFrame);
+  const canonicalPayload = {
+    logicalFrame: state.logicalFrame,
+    nextSeq: state.seqCounter.nextSeq,
+    rngSnapshot: rng.snapshot(),
+    hero: {
+      unitId: state.hero.unitId,
+      alive: state.hero.alive,
+      x: Number(state.hero.x.toFixed(10)),
+      y: Number(state.hero.y.toFixed(10)),
+      currentLife: Number(state.hero.currentLife.toFixed(10)),
+      currentMana: Number(state.hero.currentMana.toFixed(10)),
+      currentWard: Number(state.hero.currentWard.toFixed(10)),
+      fury: Number(state.hero.fury.toFixed(10)),
+      heat: Number(state.hero.heat.toFixed(10)),
+      charges: state.hero.charges,
+      bone: state.hero.bone,
+      nextWeaponHand: state.hero.nextWeaponHand,
+      actionLockUntilFrame: state.hero.actionLockUntilFrame,
+      fhrLockUntilFrame: state.hero.fhrLockUntilFrame,
+      fbrLockUntilFrame: state.hero.fbrLockUntilFrame,
+      cooldownReadyByAction: state.hero.cooldownReadyByAction,
+    },
+    enemies: state.enemies.map(e => ({
+      unitId: e.unitId,
+      life: Number(e.defense.currentLife.toFixed(10)),
+      ward: Number((e.defense.currentWard ?? 0).toFixed(10)),
+      chill: Number(e.ailments.chillAmount.toFixed(10)),
+      frozenUntil: e.ailments.frozenUntilFrame,
+      staggerUntil: e.ailments.staggerUntilFrame,
+      protUntil: e.ailments.freezeProtectionUntilFrame,
+      rewardClaimed: e.firstDeathRewardClaimed,
+    })),
+    summons: state.summons.map(s => ({
+      unitId: s.unitId,
+      kind: s.kind,
+      life: Number(s.currentLife.toFixed(10)),
+      nextAttackFrame: s.nextAttackFrame,
+    })),
+    sentries: state.sentries.map(t => ({
+      trapId: t.trapId,
+      endFrame: t.endFrame,
+      nextFireFrame: t.nextFireFrame,
+    })),
+    mercenary: state.mercenary
+      ? {
+          unitId: state.mercenary.sheet.unitId,
+          alive: state.mercenary.alive,
+          life: Number(state.mercenary.currentLife.toFixed(10)),
+          nextActionReadyFrame: state.mercenary.nextActionReadyFrame,
+        }
+      : null,
+    corpsesCount: state.corpses.length,
+    rewards: state.rewards,
+    sessionEffectiveTotal: Number(proj.session.totalEffectiveDamage.toFixed(10)),
+    sessionByElement: proj.session.byElement.map(v => Number(v.toFixed(10))),
+    sessionByMode: {
+      reflect: Number(proj.session.byMode.reflect.toFixed(10)),
+      reaction: Number(proj.session.byMode.reaction.toFixed(10)),
+      dot: Number(proj.session.byMode.dot.toFixed(10)),
+      triggered: Number(proj.session.byMode.triggered.toFixed(10)),
+      direct: Number(proj.session.byMode.direct.toFixed(10)),
+    },
+  };
+  return sha256HexV3(canonicalizeJsonV3(canonicalPayload));
+}
+
+/**
+ * Camp-only paid mercenary revival (`ROUTES.md §独立单位: 倒地停光环，回营付费复活`).
+ */
+export function reviveMercenaryInCampV3(params: {
+  state: CombatSimulationStateV3;
+  atSafeCamp: boolean;
+  availableGold: number;
+}):
+  | { ok: true; goldSpent: number; goldRemaining: number }
+  | { ok: false; code: 'NO_MERCENARY' | 'ALREADY_ALIVE' | 'UNSAFE_NOT_AT_CAMP' | 'INSUFFICIENT_GOLD'; requiredGold: number } {
+  const merc = params.state.mercenary;
+  if (!merc) {
+    return { ok: false, code: 'NO_MERCENARY', requiredGold: 0 };
+  }
+  if (merc.alive) {
+    return { ok: false, code: 'ALREADY_ALIVE', requiredGold: 0 };
+  }
+  const cost = merc.sheet.reviveCostGold;
+  if (!params.atSafeCamp) {
+    return { ok: false, code: 'UNSAFE_NOT_AT_CAMP', requiredGold: cost };
+  }
+  if (params.availableGold < cost) {
+    return { ok: false, code: 'INSUFFICIENT_GOLD', requiredGold: cost };
+  }
+  merc.alive = true;
+  merc.currentLife = merc.sheet.maxLife;
+  merc.nextActionReadyFrame = params.state.logicalFrame;
+  return {
+    ok: true,
+    goldSpent: cost,
+    goldRemaining: params.availableGold - cost,
+  };
+}

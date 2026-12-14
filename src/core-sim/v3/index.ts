@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V3 · S1 Zero-DOM Foundation Barrel (`src/core-sim/v3/index.ts`)
+ * PerpetualDusk V3 · S1–S2 Zero-DOM Kernel Barrel (`src/core-sim/v3/index.ts`)
  */
 export * from './types';
 export * from './cryptoSha256';
@@ -11,3 +11,9 @@ export * from './combatMath';
 export * from './compiler';
 export * from './saveProtocol';
 export * from './intentEngine';
+export * from './ailmentsAndReactions';
+export * from './projectilesAndFields';
+export * from './triggerEngine';
+export * from './unitsAndSummons';
+export * from './battleLedger';
+export * from './combatLoop';
