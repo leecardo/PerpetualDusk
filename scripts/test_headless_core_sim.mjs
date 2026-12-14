@@ -5782,6 +5782,34 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.AutoCruiseCore.autoIdentifyEnabled, false, '[U01] autoIdentifyEnabled persists across archive reload');
     chkAutoId.checked = true;
     chkAutoId.dispatchEvent({ type: 'change', target: chkAutoId });
+
+    // v101-3: Single bag salvage rebalances lockbox, switching item clears armed salvage/golem state, mobile inspector blocks hotkeys, and closeClearStashModalSafe resets fingerprint
+    const extra5 = S101.createRareItem('ring_base', 50, true, 2); extra5.uid = 'bag_lb_extra'; extra5.sockets = 0; extra5.locked = false;
+    S101.Game.bag.push(extra5);
+    S101.ChronicleRuntime.rebalanceDualSatchel();
+    const firstLb = S101.Game.bag.find(x => x._inLockbox);
+    S101.Game.selectedItemUid = firstLb.uid;
+    getEl101('view-inventory').dispatchEvent({
+      type: 'click',
+      target: { closest: sel => (sel === '.insp-act-btn' ? { getAttribute: a => (a === 'data-act' ? 'salvage' : null) } : null) },
+    });
+    assert.strictEqual(S101.Game.bag.filter(x => x._inLockbox).length, 4, '[B06] Single bag salvage immediately rebalances remaining 4 lockbox slots');
+
+    S101.Game._armedSalvageUid = 'old_uid';
+    S101.Game._armedGolemUid = 'old_uid';
+    U101.InventoryWorkspace.selectEquipmentUid(S101.Game.bag[0].uid);
+    assert.strictEqual(S101.Game._armedSalvageUid, '', '[§4.1] Switching item clears armed salvage state');
+    assert.strictEqual(S101.Game._armedGolemUid, '', '[§4.1] Switching item clears armed golem state');
+
+    getEl101('itemInspectorBox').setAttribute('data-mob-sheet-open', '1');
+    assert.strictEqual(U101.InventoryWorkspace.hasBlockingModalOpen(), true, '[U05] Open mobile inspector sheet blocks background hotkeys');
+    getEl101('itemInspectorBox').removeAttribute('data-mob-sheet-open');
+
+    U101.InventoryWorkspace.switchRightPane('stash');
+    S101.Game.stash = [uLow];
+    U101.RuinsUxRuntime.openClearStashModalSafe();
+    U101.RuinsUxRuntime.closeClearStashModalSafe(true);
+    assert.strictEqual(getEl101('clearStashConfirmModal').classList.contains('hidden'), true, '[B05] closeClearStashModalSafe hides modal & clears fingerprint');
   }
   console.log('[PASS] v101 Inventory & Shared Stash Refactor Full Matrix (F01-F05, B01-B06, U01-U05, M01-M04, Control Budget & Save-Reload Parity) Verified!');
 }

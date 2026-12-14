@@ -197,8 +197,14 @@ export function runLpFusion(hostUid, donorUid) {
   finalizeItemDefenseAndDamage(host);
 
   // 销毁被吞噬的亮金祭品并同步清理账本与落盘
-  if (dFound.loc === 'bag') Game.bag.splice(dFound.idx, 1);
-  else if (dFound.loc === 'stash') Game.stash.splice(dFound.idx, 1);
+  if (dFound.loc === 'bag') {
+    Game.bag.splice(dFound.idx, 1);
+    if (typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.rebalanceDualSatchel === 'function') {
+      ChronicleRuntime.rebalanceDualSatchel();
+    }
+  } else if (dFound.loc === 'stash') {
+    Game.stash.splice(dFound.idx, 1);
+  }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
     delete ChronicleRuntime.itemsLedger[donor.uid];
     ChronicleRuntime.syncLedgerScopesAndSave();

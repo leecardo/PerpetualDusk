@@ -22272,8 +22272,14 @@ input:focus-visible {
     host.isLegendaryFused = true;
     host.displayName = "\u4F20\u5947\xB7" + host.displayName;
     finalizeItemDefenseAndDamage(host);
-    if (dFound.loc === "bag") Game.bag.splice(dFound.idx, 1);
-    else if (dFound.loc === "stash") Game.stash.splice(dFound.idx, 1);
+    if (dFound.loc === "bag") {
+      Game.bag.splice(dFound.idx, 1);
+      if (typeof ChronicleRuntime !== "undefined" && typeof ChronicleRuntime.rebalanceDualSatchel === "function") {
+        ChronicleRuntime.rebalanceDualSatchel();
+      }
+    } else if (dFound.loc === "stash") {
+      Game.stash.splice(dFound.idx, 1);
+    }
     if (typeof ChronicleRuntime !== "undefined" && ChronicleRuntime.initialized) {
       delete ChronicleRuntime.itemsLedger[donor.uid];
       ChronicleRuntime.syncLedgerScopesAndSave();
@@ -49145,6 +49151,7 @@ input:focus-visible {
         const el = document.getElementById(id);
         if (el && !el.classList.contains("hidden")) return true;
       }
+      if (document.getElementById("itemInspectorBox")?.getAttribute("data-mob-sheet-open") === "1") return true;
       return false;
     },
     // ==========================================================================
@@ -50081,6 +50088,8 @@ input:focus-visible {
       if (Game.selectedItemUid !== uid8) {
         this.inlineForgeExpanded = false;
         this.inspectorMoreOpen = false;
+        Game._armedSalvageUid = "";
+        Game._armedGolemUid = "";
       }
       const fObj = findItemAnywhere(uid8);
       if (fObj && fObj.item._isNewLoot) delete fObj.item._isNewLoot;
@@ -50094,6 +50103,8 @@ input:focus-visible {
       this.inspectorStaleNotice = "";
       this.inlineForgeExpanded = false;
       this.inspectorMoreOpen = false;
+      Game._armedSalvageUid = "";
+      Game._armedGolemUid = "";
       this.openMobileInspectorSheetIfNeeded(trigger);
       _deps?.renderInventoryView();
     },
@@ -52073,11 +52084,12 @@ input:focus-visible {
         const confirmBtn = document.querySelector("#btnConfirmClearStash");
         if (confirmBtn) confirmBtn.disabled = invalid || targetList.length === 0;
       };
-      const closeClearStashModal = () => {
+      const closeClearStashModal = (restoreFocus = true) => {
         clearFingerprint = null;
         if (clearModal) clearModal.classList.add("hidden");
-        InventoryWorkspace.restoreOverlayFocus();
+        if (restoreFocus) InventoryWorkspace.restoreOverlayFocus();
       };
+      this.closeClearStashModalSafe = (restoreFocus = true) => closeClearStashModal(restoreFocus);
       this.openClearStashModalSafe = (triggerEl) => {
         if (InventoryWorkspace.rightPane !== "stash") {
           showToastUi("\u4EC5\u5728\u5171\u4EAB\u4ED3\u5E93\u9875\u7B7E\u4E0B\u53EF\u8FDB\u5165\u6E05\u7A7A\u4ED3\u5E93\u7BA1\u7406", "warn");
@@ -52094,8 +52106,8 @@ input:focus-visible {
         if (clearModal) clearModal.classList.remove("hidden");
       };
       if (clearChk) clearChk.addEventListener("change", updateClearStashPreview);
-      document.getElementById("btnCloseClearStashModal")?.addEventListener("click", closeClearStashModal);
-      document.getElementById("btnCancelClearStash")?.addEventListener("click", closeClearStashModal);
+      document.getElementById("btnCloseClearStashModal")?.addEventListener("click", () => closeClearStashModal(true));
+      document.getElementById("btnCancelClearStash")?.addEventListener("click", () => closeClearStashModal(true));
       if (clearModal) {
         clearModal.addEventListener("click", (ev) => {
           if (ev.target === clearModal) closeClearStashModal();
@@ -56574,6 +56586,8 @@ input:focus-visible {
           InventoryWorkspace.selectedSpecial = null;
           InventoryWorkspace.inlineForgeExpanded = false;
           InventoryWorkspace.inspectorMoreOpen = false;
+          Game._armedSalvageUid = "";
+          Game._armedGolemUid = "";
           renderInventoryView4();
         }
         return;
@@ -56900,8 +56914,12 @@ input:focus-visible {
             showToastUi("\u8BE5\u4E54\u4E39\u4E4B\u77F3\u5DF2\u5F00\u542F\u3010\u{1F512}\u4FDD\u62A4\u9501\u3011\uFF01\u5982\u9700\u732E\u796D\u53EC\u5524\u5730\u8868\u9B54\u541B\uFF0C\u8BF7\u5148\u89E3\u9664\u9501\u5B9A", "warn");
             return;
           }
-          if (loc === "bag") Game.bag.splice(idx, 1);
-          else Game.stash.splice(idx, 1);
+          if (loc === "bag") {
+            Game.bag.splice(idx, 1);
+            if (typeof ChronicleRuntime !== "undefined") ChronicleRuntime.rebalanceDualSatchel();
+          } else {
+            Game.stash.splice(idx, 1);
+          }
           if (typeof ChronicleRuntime !== "undefined") {
             delete ChronicleRuntime.itemsLedger[item.uid];
             ChronicleRuntime.syncLedgerScopesAndSave();
@@ -56925,8 +56943,12 @@ input:focus-visible {
             return;
           }
           Game._armedSalvageUid = "";
-          if (loc === "bag") Game.bag.splice(idx, 1);
-          else Game.stash.splice(idx, 1);
+          if (loc === "bag") {
+            Game.bag.splice(idx, 1);
+            if (typeof ChronicleRuntime !== "undefined") ChronicleRuntime.rebalanceDualSatchel();
+          } else {
+            Game.stash.splice(idx, 1);
+          }
           const salGold = 480 + (item.ilvl || 20) * 28;
           Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + salGold;
           Game.drawer.materials.arcane_dust += 5;
@@ -57992,8 +58014,11 @@ input:focus-visible {
       },
       openWipeAllChronicleModal() {
         if (typeof closeTopHeaderDrawersUi === "function") closeTopHeaderDrawersUi();
-        const clearModal = document.getElementById("clearStashConfirmModal");
-        if (clearModal) clearModal.classList.add("hidden");
+        if (typeof RuinsUxRuntime !== "undefined" && typeof RuinsUxRuntime.closeClearStashModalSafe === "function") {
+          RuinsUxRuntime.closeClearStashModalSafe(false);
+        } else {
+          document.getElementById("clearStashConfirmModal")?.classList.add("hidden");
+        }
         const archModal = document.getElementById("archiveManagerModal");
         if (archModal) archModal.classList.add("hidden");
         this.captureLiveGameIntoActiveSlot();
@@ -59802,8 +59827,12 @@ input:focus-visible {
         if (e.key === "Escape") {
           if (isOpenEl("clearStashConfirmModal")) {
             e.preventDefault();
-            document.getElementById("clearStashConfirmModal").classList.add("hidden");
-            InventoryWorkspace.restoreOverlayFocus();
+            if (typeof RuinsUxRuntime !== "undefined" && typeof RuinsUxRuntime.closeClearStashModalSafe === "function") {
+              RuinsUxRuntime.closeClearStashModalSafe(true);
+            } else {
+              document.getElementById("clearStashConfirmModal").classList.add("hidden");
+              InventoryWorkspace.restoreOverlayFocus();
+            }
             return;
           }
           if (InventoryWorkspace.handleEscapeKey()) {

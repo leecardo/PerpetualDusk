@@ -816,6 +816,8 @@ export function bindAllEvents() {
         InventoryWorkspace.selectedSpecial = null;
         InventoryWorkspace.inlineForgeExpanded = false;
         InventoryWorkspace.inspectorMoreOpen = false;
+        (Game as any)._armedSalvageUid = '';
+        (Game as any)._armedGolemUid = '';
         renderInventoryView();
       }
       return;
@@ -1157,8 +1159,12 @@ export function bindAllEvents() {
           showToast('该乔丹之石已开启【🔒保护锁】！如需献祭召唤地表魔君，请先解除锁定', 'warn');
           return;
         }
-        if (loc === 'bag') Game.bag.splice(idx, 1);
-        else Game.stash.splice(idx, 1);
+        if (loc === 'bag') {
+          Game.bag.splice(idx, 1);
+          if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel();
+        } else {
+          Game.stash.splice(idx, 1);
+        }
         if (typeof ChronicleRuntime !== 'undefined') {
           delete ChronicleRuntime.itemsLedger[item.uid];
           ChronicleRuntime.syncLedgerScopesAndSave();
@@ -1182,8 +1188,12 @@ export function bindAllEvents() {
           return;
         }
         (Game as any)._armedSalvageUid = '';
-        if (loc === 'bag') Game.bag.splice(idx, 1);
-        else Game.stash.splice(idx, 1);
+        if (loc === 'bag') {
+          Game.bag.splice(idx, 1);
+          if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.rebalanceDualSatchel();
+        } else {
+          Game.stash.splice(idx, 1);
+        }
         const salGold = 480 + (item.ilvl || 20) * 28;
         Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + salGold;
         Game.drawer.materials.arcane_dust += 5;

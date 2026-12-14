@@ -538,6 +538,7 @@ export const InventoryWorkspace = {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('hidden')) return true;
     }
+    if (document.getElementById('itemInspectorBox')?.getAttribute('data-mob-sheet-open') === '1') return true;
     return false;
   },
 
@@ -1662,6 +1663,8 @@ export const InventoryWorkspace = {
     if (Game.selectedItemUid !== uid) {
       this.inlineForgeExpanded = false;
       this.inspectorMoreOpen = false;
+      (Game as any)._armedSalvageUid = '';
+      (Game as any)._armedGolemUid = '';
     }
     const fObj = findItemAnywhere(uid);
     if (fObj && fObj.item._isNewLoot) delete fObj.item._isNewLoot;
@@ -1676,6 +1679,8 @@ export const InventoryWorkspace = {
     this.inspectorStaleNotice = '';
     this.inlineForgeExpanded = false;
     this.inspectorMoreOpen = false;
+    (Game as any)._armedSalvageUid = '';
+    (Game as any)._armedGolemUid = '';
     this.openMobileInspectorSheetIfNeeded(trigger);
     _deps?.renderInventoryView();
   },

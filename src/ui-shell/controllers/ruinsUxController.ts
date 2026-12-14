@@ -908,11 +908,12 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const confirmBtn = document.querySelector<HTMLButtonElement>('#btnConfirmClearStash');
       if (confirmBtn) confirmBtn.disabled = invalid || targetList.length === 0;
     };
-    const closeClearStashModal = () => {
+    const closeClearStashModal = (restoreFocus = true) => {
       clearFingerprint = null;
       if (clearModal) clearModal.classList.add('hidden');
-      InventoryWorkspace.restoreOverlayFocus();
+      if (restoreFocus) InventoryWorkspace.restoreOverlayFocus();
     };
+    this.closeClearStashModalSafe = (restoreFocus = true) => closeClearStashModal(restoreFocus);
     this.openClearStashModalSafe = (triggerEl?: HTMLElement | null) => {
       if (InventoryWorkspace.rightPane !== 'stash') {
         showToast('仅在共享仓库页签下可进入清空仓库管理', 'warn');
@@ -929,8 +930,8 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       if (clearModal) clearModal.classList.remove('hidden');
     };
     if (clearChk) clearChk.addEventListener('change', updateClearStashPreview);
-    document.getElementById('btnCloseClearStashModal')?.addEventListener('click', closeClearStashModal);
-    document.getElementById('btnCancelClearStash')?.addEventListener('click', closeClearStashModal);
+    document.getElementById('btnCloseClearStashModal')?.addEventListener('click', () => closeClearStashModal(true));
+    document.getElementById('btnCancelClearStash')?.addEventListener('click', () => closeClearStashModal(true));
     if (clearModal) {
       clearModal.addEventListener('click', ev => {
         if (ev.target === clearModal) closeClearStashModal();

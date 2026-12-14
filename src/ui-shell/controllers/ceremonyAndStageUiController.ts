@@ -373,8 +373,11 @@ export function attachStageAndChronicleUiExtensions(): void {
 
   openWipeAllChronicleModal() {
     if (typeof closeTopHeaderDrawers === 'function') closeTopHeaderDrawers();
-    const clearModal = document.getElementById('clearStashConfirmModal');
-    if (clearModal) clearModal.classList.add('hidden');
+    if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.closeClearStashModalSafe === 'function') {
+      RuinsUxRuntime.closeClearStashModalSafe(false);
+    } else {
+      document.getElementById('clearStashConfirmModal')?.classList.add('hidden');
+    }
     const archModal = document.getElementById('archiveManagerModal');
     if (archModal) archModal.classList.add('hidden');
     this.captureLiveGameIntoActiveSlot();
@@ -2322,8 +2325,12 @@ export const Stage9Runtime: any = {
       if (e.key === 'Escape') {
         if (isOpenEl('clearStashConfirmModal')) {
           e.preventDefault();
-          document.getElementById('clearStashConfirmModal')!.classList.add('hidden');
-          InventoryWorkspace.restoreOverlayFocus();
+          if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.closeClearStashModalSafe === 'function') {
+            RuinsUxRuntime.closeClearStashModalSafe(true);
+          } else {
+            document.getElementById('clearStashConfirmModal')!.classList.add('hidden');
+            InventoryWorkspace.restoreOverlayFocus();
+          }
           return;
         }
         if (InventoryWorkspace.handleEscapeKey()) {
