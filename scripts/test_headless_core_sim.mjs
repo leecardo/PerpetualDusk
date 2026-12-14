@@ -6834,3 +6834,6 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   }
   console.log('[PASS] v102 Horadric Altar (Workshop) Full Refactor Matrix (N01-N04, I01-I02, F01-F05, R01-R02, B01, E01, A01, S01, V01-V03) Verified!');
 }
+
+// ==================== PerpetualDusk V3 · S1 Foundation Suite ====================
+await import('./test_v3_s1_foundation.mjs');

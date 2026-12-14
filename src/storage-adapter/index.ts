@@ -9,6 +9,7 @@ export { IndexedDbStorageAdapter } from './indexedDbAdapter';
 export { TauriFsCloudStorageAdapter } from './tauriFsCloudAdapter';
 export { MiniGameStorageAdapter } from './miniGameAdapter';
 export { MemoryStorageAdapter } from './memoryAdapter';
+export * from './v3';
 
 export function createPlatformStorageAdapter(): IStorageAdapter {
   const g = globalThis as any;

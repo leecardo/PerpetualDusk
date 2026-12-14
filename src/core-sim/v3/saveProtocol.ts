@@ -1,0 +1,777 @@
+/**
+ * V3 Domain Save Protocol, Strict Invariant Validator, Expert Heritage Freeze & Isolated Import (`src/core-sim/v3/saveProtocol.ts`)
+ * Implements Q4, Q31, Q66, Q93, Q124, Q129, Q130 across ARCHITECTURE.md §存档协议与恢复:
+ *  - Domain snapshot `{schema, contentRev, domain, rev, account, slots, ledger, claim, clock, rng, checksum}`
+ *  - Strict field whitelist: any unknown or deprecated legacy V2 field immediately fails validation with exact path
+ *  - Future schema versions rejected; missing item definitions quarantined without swallowing items
+ *  - Bijective single-location UID ledger check + cyclic socketing (`A -> B -> A`) rejection
+ *  - Expert (`expert`) permadeath freezes character + equipped + bag + staging + ground + socketed children while preserving domain stash; loadout references cannot extract frozen heritage
+ *  - Whole-save isolated import preview & backup-before-replace with monotonic `claim` watermark
+ */
+
+import {
+  computeDomainSnapshotChecksumV3,
+  compareCodePointsV3,
+  verifyDomainSnapshotChecksumV3,
+} from './cryptoSha256';
+import { DefinitionRegistryV3 } from './definitions';
+import {
+  calcLevelPointBudgetV3,
+  MAX_HERO_LEVEL_V3,
+  PRIMARY_SLOT_HARD_CAPS_V3,
+} from './pointsAndPools';
+import { IsolatedRngBankV3 } from './rng';
+import {
+  CharacterSlotV3,
+  DomainIdV3,
+  DomainSnapshotV3,
+  EquipSlotV3,
+  IntentErrorCodeV3,
+  IntentFailureV3,
+  ItemInstanceV3,
+  SkillSlotKeyV3,
+  V3_CONTENT_REV_S1,
+  V3_LOGIC_FRAME_MS,
+  V3_RNG_ALGO_VERSION,
+  V3_SCHEMA_VERSION,
+} from './types';
+
+export function buildV3NamespacePrefix(accountId: string, domain: DomainIdV3): string {
+  if (!accountId || !/^[a-zA-Z0-9_-]+$/.test(accountId)) {
+    throw new Error(`[V3 SaveProtocol] Invalid accountId "${String(accountId)}"`);
+  }
+  if (domain !== 'normal' && domain !== 'expert') {
+    throw new Error(`[V3 SaveProtocol] Invalid domain "${String(domain)}"`);
+  }
+  return `pd:v3:${accountId}:${domain}`;
+}
+
+export function deepCloneV3<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj)) as T;
+}
+
+export function signDomainSnapshotV3(
+  unsignedOrSigned: Omit<DomainSnapshotV3, 'checksum'> | DomainSnapshotV3
+): DomainSnapshotV3 {
+  const clone = deepCloneV3(unsignedOrSigned) as DomainSnapshotV3;
+  clone.checksum = computeDomainSnapshotChecksumV3(clone);
+  return clone;
+}
+
+export function createFreshDomainSnapshotV3(params: {
+  accountId: string;
+  domain: DomainIdV3;
+  masterSeed: number;
+  contentRev?: string;
+}): DomainSnapshotV3 {
+  const { accountId, domain, masterSeed } = params;
+  buildV3NamespacePrefix(accountId, domain);
+  const rngBank = IsolatedRngBankV3.fromMasterSeed(masterSeed);
+
+  const raw: Omit<DomainSnapshotV3, 'checksum'> = {
+    schema: V3_SCHEMA_VERSION,
+    contentRev: params.contentRev ?? V3_CONTENT_REV_S1,
+    domain,
+    rev: 1,
+    account: {
+      accountId,
+      gold: 0,
+      materials: {},
+      runes: {},
+      unlockedGrailKeys: [],
+      unlockedCodexKeys: [],
+      unlockedRecipes: [],
+      sharedStashUids: [],
+      stashCapacity: 200,
+    },
+    slots: {},
+    ledger: {},
+    claim: {
+      highWaterMarkRev: 1,
+      claimedRewardKeys: [],
+      lastOfflineClaimLogicalFrame: 0,
+    },
+    clock: {
+      frameMs: V3_LOGIC_FRAME_MS,
+      logicalFrame: 0,
+    },
+    rng: rngBank.snapshot(),
+  };
+
+  return signDomainSnapshotV3(raw);
+}
+
+const SNAPSHOT_ALLOWED_KEYS = new Set([
+  'schema',
+  'contentRev',
+  'domain',
+  'rev',
+  'account',
+  'slots',
+  'ledger',
+  'claim',
+  'clock',
+  'rng',
+  'checksum',
+]);
+
+const ACCOUNT_ALLOWED_KEYS = new Set([
+  'accountId',
+  'gold',
+  'materials',
+  'runes',
+  'unlockedGrailKeys',
+  'unlockedCodexKeys',
+  'unlockedRecipes',
+  'sharedStashUids',
+  'stashCapacity',
+]);
+
+const SLOT_ALLOWED_KEYS = new Set([
+  'slotId',
+  'heroName',
+  'level',
+  'xp',
+  'primaryMastery',
+  'secondaryMastery',
+  'routeBranch',
+  'secRouteBranch',
+  'mutexNode',
+  'allocatedAttrs',
+  'priHardRanks',
+  'secHardRanks',
+  'equippedUids',
+  'bagUids',
+  'stagingUids',
+  'groundUids',
+  'bagCapacity',
+  'stagingCapacity',
+  'loadouts',
+  'atSafeZone',
+  'frozenByExpertDeath',
+  'quarantinedReasons',
+  'currentMapId',
+]);
+
+const ITEM_ALLOWED_KEYS = new Set([
+  'uid',
+  'defId',
+  'baseId',
+  'ilvl',
+  'quality',
+  'implicit',
+  'fixed',
+  'rolls',
+  'fp',
+  'sockets',
+  'durability',
+  'flags',
+  'origin',
+  'revision',
+  'location',
+]);
+
+const ITEM_FLAGS_ALLOWED_KEYS = new Set([
+  'locked',
+  'corrupted',
+  'ethereal',
+  'identified',
+  'frozenHeritage',
+  'quarantinedMissingDef',
+]);
+
+const ROLL_ALLOWED_KEYS = new Set([
+  'affixDefId',
+  'group',
+  'tier',
+  'rawValue',
+  'natural',
+  'locked',
+]);
+
+const ALL_EQUIP_SLOTS = new Set<EquipSlotV3>([
+  'main_hand',
+  'off_hand',
+  'alt_main_hand',
+  'alt_off_hand',
+  'helm',
+  'armor',
+  'gloves',
+  'boots',
+  'belt',
+  'amulet',
+  'ring_1',
+  'ring_2',
+  'merc_weapon',
+  'merc_off_hand',
+  'merc_helm',
+  'merc_armor',
+]);
+
+function fail(
+  code: IntentErrorCodeV3,
+  field: string,
+  required: unknown,
+  actual: unknown,
+  reason: string
+): IntentFailureV3 {
+  return { ok: false, code, field, required, actual, reason };
+}
+
+function assertOnlyAllowedKeys(
+  obj: unknown,
+  allowed: ReadonlySet<string>,
+  path: string
+): IntentFailureV3 | null {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return fail('ILLEGAL', path, 'plain_object', typeof obj, `Expected plain object at ${path}`);
+  }
+  const rec = obj as Record<string, unknown>;
+  for (const k of Object.keys(rec)) {
+    if (!allowed.has(k)) {
+      return fail(
+        'ILLEGAL',
+        `${path}.${k}`,
+        'valid_v3_schema_field',
+        k,
+        `Unknown or deprecated field "${k}" rejected at ${path}.${k}`
+      );
+    }
+  }
+  return null;
+}
+
+export interface SnapshotValidationOptionsV3 {
+  expectedDomain?: DomainIdV3;
+  expectedAccountId?: string;
+  verifyChecksum?: boolean;
+  registry?: DefinitionRegistryV3;
+  /** On import, missing definitions must strictly reject (`true`); on runtime load, quarantine (`false`) */
+  rejectUnknownDefinitions?: boolean;
+}
+
+export function validateDomainSnapshotV3(
+  rawCandidate: unknown,
+  opts: SnapshotValidationOptionsV3 = {}
+): { ok: true; snapshot: DomainSnapshotV3; quarantinedItemUids: string[] } | IntentFailureV3 {
+  const topKeyErr = assertOnlyAllowedKeys(rawCandidate, SNAPSHOT_ALLOWED_KEYS, '$');
+  if (topKeyErr) return topKeyErr;
+  const snap = rawCandidate as DomainSnapshotV3;
+
+  if (typeof snap.schema !== 'number' || !Number.isInteger(snap.schema) || snap.schema < 1) {
+    return fail('ILLEGAL', '$.schema', V3_SCHEMA_VERSION, snap.schema, 'Invalid schema version');
+  }
+  if (snap.schema > V3_SCHEMA_VERSION) {
+    return fail(
+      'ILLEGAL',
+      '$.schema',
+      `<= ${V3_SCHEMA_VERSION}`,
+      snap.schema,
+      `Future schema version ${snap.schema} rejected`
+    );
+  }
+  if (snap.domain !== 'normal' && snap.domain !== 'expert') {
+    return fail('DOMAIN', '$.domain', 'normal|expert', snap.domain, 'Invalid domain');
+  }
+  if (opts.expectedDomain && snap.domain !== opts.expectedDomain) {
+    return fail(
+      'DOMAIN',
+      '$.domain',
+      opts.expectedDomain,
+      snap.domain,
+      `Cross-domain snapshot rejected (expected ${opts.expectedDomain}, got ${snap.domain})`
+    );
+  }
+  if (typeof snap.rev !== 'number' || !Number.isInteger(snap.rev) || snap.rev < 0) {
+    return fail('ILLEGAL', '$.rev', 'integer >= 0', snap.rev, 'Invalid snapshot revision');
+  }
+
+  if (opts.verifyChecksum !== false) {
+    const chk = verifyDomainSnapshotChecksumV3(snap);
+    if (!chk.valid) {
+      return fail(
+        'IO',
+        '$.checksum',
+        chk.expectedChecksum,
+        chk.actualChecksum,
+        'SHA-256 checksum mismatch'
+      );
+    }
+  }
+
+  const accErr = assertOnlyAllowedKeys(snap.account, ACCOUNT_ALLOWED_KEYS, '$.account');
+  if (accErr) return accErr;
+  if (opts.expectedAccountId && snap.account.accountId !== opts.expectedAccountId) {
+    return fail(
+      'DOMAIN',
+      '$.account.accountId',
+      opts.expectedAccountId,
+      snap.account.accountId,
+      'Account namespace mismatch'
+    );
+  }
+  if (typeof snap.account.gold !== 'number' || !Number.isFinite(snap.account.gold) || snap.account.gold < 0) {
+    return fail('COST', '$.account.gold', '>= 0', snap.account.gold, 'Negative or non-finite gold');
+  }
+  for (const [mk, mv] of Object.entries(snap.account.materials || {})) {
+    if (typeof mv !== 'number' || !Number.isFinite(mv) || mv < 0) {
+      return fail('COST', `$.account.materials.${mk}`, '>= 0', mv, 'Negative material count');
+    }
+  }
+  for (const [rk, rv] of Object.entries(snap.account.runes || {})) {
+    if (typeof rv !== 'number' || !Number.isInteger(rv) || rv < 0) {
+      return fail('COST', `$.account.runes.${rk}`, 'integer >= 0', rv, 'Negative rune count');
+    }
+  }
+
+  // Clock & RNG validation
+  if (
+    !snap.clock ||
+    snap.clock.frameMs !== V3_LOGIC_FRAME_MS ||
+    typeof snap.clock.logicalFrame !== 'number' ||
+    !Number.isInteger(snap.clock.logicalFrame) ||
+    snap.clock.logicalFrame < 0 ||
+    snap.clock.logicalFrame > 1e12
+  ) {
+    return fail(
+      'ILLEGAL',
+      '$.clock',
+      'valid 40ms logical clock in [0, 1e12]',
+      snap.clock,
+      'Out-of-bounds or invalid logical clock'
+    );
+  }
+  for (const streamName of ['combat', 'loot', 'workshop'] as const) {
+    const st = snap.rng?.[streamName];
+    if (
+      !st ||
+      st.algo !== V3_RNG_ALGO_VERSION ||
+      !Number.isInteger(st.initialSeed) ||
+      (st.initialSeed >>> 0) === 0 ||
+      !Number.isInteger(st.state) ||
+      (st.state >>> 0) === 0 ||
+      !Number.isInteger(st.cursor) ||
+      st.cursor < 0
+    ) {
+      return fail('ILLEGAL', `$.rng.${streamName}`, V3_RNG_ALGO_VERSION, st, 'Invalid RNG stream state');
+    }
+  }
+
+  // Track every container reference to enforce bijective single-location ownership
+  const referencedLocations = new Map<string, string>();
+  const registerContainerUid = (uid: string, locKey: string, fieldPath: string): IntentFailureV3 | null => {
+    if (typeof uid !== 'string' || !uid) {
+      return fail('ILLEGAL', fieldPath, 'non_empty_uid', uid, 'Empty item UID in container');
+    }
+    if (referencedLocations.has(uid)) {
+      return fail(
+        'OCCUPIED',
+        fieldPath,
+        'unique_single_location',
+        { duplicateUid: uid, firstAt: referencedLocations.get(uid), secondAt: locKey },
+        `Duplicate UID "${uid}" referenced in multiple locations`
+      );
+    }
+    if (!snap.ledger[uid]) {
+      return fail('ILLEGAL', fieldPath, 'existing_ledger_uid', uid, `Dangling UID "${uid}" not in ledger`);
+    }
+    referencedLocations.set(uid, locKey);
+    return null;
+  };
+
+  for (let i = 0; i < snap.account.sharedStashUids.length; i++) {
+    const err = registerContainerUid(
+      snap.account.sharedStashUids[i],
+      'stash',
+      `$.account.sharedStashUids[${i}]`
+    );
+    if (err) return err;
+  }
+
+  // Validate slots, levels, point budgets, and slot containers
+  if (!snap.slots || typeof snap.slots !== 'object' || Array.isArray(snap.slots)) {
+    return fail('ILLEGAL', '$.slots', 'record', snap.slots, 'slots must be an object');
+  }
+  for (const [slotKey, slot] of Object.entries(snap.slots)) {
+    const sPath = `$.slots.${slotKey}`;
+    const sErr = assertOnlyAllowedKeys(slot, SLOT_ALLOWED_KEYS, sPath);
+    if (sErr) return sErr;
+    if (slot.slotId !== slotKey) {
+      return fail('ILLEGAL', `${sPath}.slotId`, slotKey, slot.slotId, 'slotId key mismatch');
+    }
+    if (!Number.isInteger(slot.level) || slot.level < 1 || slot.level > MAX_HERO_LEVEL_V3) {
+      return fail('ILLEGAL', `${sPath}.level`, `1..${MAX_HERO_LEVEL_V3}`, slot.level, 'Out-of-bounds character level');
+    }
+    const budget = calcLevelPointBudgetV3(slot.level);
+    const attrSpent =
+      (slot.allocatedAttrs?.str ?? -1) +
+      (slot.allocatedAttrs?.dex ?? -1) +
+      (slot.allocatedAttrs?.vit ?? -1) +
+      (slot.allocatedAttrs?.ene ?? -1);
+    if (
+      [slot.allocatedAttrs?.str, slot.allocatedAttrs?.dex, slot.allocatedAttrs?.vit, slot.allocatedAttrs?.ene].some(
+        v => typeof v !== 'number' || !Number.isInteger(v) || v < 0
+      ) ||
+      attrSpent > budget.attributePointsMax
+    ) {
+      return fail(
+        'ILLEGAL',
+        `${sPath}.allocatedAttrs`,
+        `<= ${budget.attributePointsMax}`,
+        attrSpent,
+        'Illegal or over-cap allocated attribute points'
+      );
+    }
+
+    let priHardSum = 0;
+    for (const sk of ['P', 'Q', 'T', 'U'] as SkillSlotKeyV3[]) {
+      const v = slot.priHardRanks?.[sk];
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > PRIMARY_SLOT_HARD_CAPS_V3[sk]) {
+        return fail('ILLEGAL', `${sPath}.priHardRanks.${sk}`, `0..${PRIMARY_SLOT_HARD_CAPS_V3[sk]}`, v, 'Illegal primary skill rank');
+      }
+      priHardSum += v;
+    }
+    if (priHardSum > budget.primaryPoolMax) {
+      return fail('ILLEGAL', `${sPath}.priHardRanks`, `<= ${budget.primaryPoolMax}`, priHardSum, 'Over-cap primary points');
+    }
+
+    const { r, t, k } = slot.secHardRanks || { r: -1, t: -1, k: -1 };
+    if (
+      !Number.isInteger(r) || r < 0 || r > 15 ||
+      !Number.isInteger(t) || t < 0 || t > 10 ||
+      !Number.isInteger(k) || k < 0 || k > 10 ||
+      r + t + k > budget.secondaryPoolMax
+    ) {
+      return fail('ILLEGAL', `${sPath}.secHardRanks`, `<= ${budget.secondaryPoolMax}`, slot.secHardRanks, 'Over-cap secondary points');
+    }
+
+    for (const [eqSlot, uid] of Object.entries(slot.equippedUids || {})) {
+      if (!ALL_EQUIP_SLOTS.has(eqSlot as EquipSlotV3)) {
+        return fail('ILLEGAL', `${sPath}.equippedUids.${eqSlot}`, 'valid_equip_slot', eqSlot, 'Unknown equip slot');
+      }
+      if (uid) {
+        const err = registerContainerUid(uid, `equipped:${slotKey}:${eqSlot}`, `${sPath}.equippedUids.${eqSlot}`);
+        if (err) return err;
+      }
+    }
+    for (let i = 0; i < slot.bagUids.length; i++) {
+      const err = registerContainerUid(slot.bagUids[i], `bag:${slotKey}`, `${sPath}.bagUids[${i}]`);
+      if (err) return err;
+    }
+    for (let i = 0; i < slot.stagingUids.length; i++) {
+      const err = registerContainerUid(slot.stagingUids[i], `staging:${slotKey}`, `${sPath}.stagingUids[${i}]`);
+      if (err) return err;
+    }
+    for (let i = 0; i < slot.groundUids.length; i++) {
+      const err = registerContainerUid(slot.groundUids[i], `ground:${slotKey}`, `${sPath}.groundUids[${i}]`);
+      if (err) return err;
+    }
+
+    if (slot.loadouts.length > 8) {
+      return fail('FULL', `${sPath}.loadouts`, '<= 8', slot.loadouts.length, 'Max 8 loadout presets per character (Q92)');
+    }
+  }
+
+  // Validate ledger items, rolls, socket children, cyclic socketing, and definition existence
+  if (!snap.ledger || typeof snap.ledger !== 'object' || Array.isArray(snap.ledger)) {
+    return fail('ILLEGAL', '$.ledger', 'record', snap.ledger, 'ledger must be an object');
+  }
+
+  const quarantinedItemUids: string[] = [];
+
+  for (const [uidKey, item] of Object.entries(snap.ledger)) {
+    const iPath = `$.ledger.${uidKey}`;
+    const iErr = assertOnlyAllowedKeys(item, ITEM_ALLOWED_KEYS, iPath);
+    if (iErr) return iErr;
+    if (item.uid !== uidKey) {
+      return fail('ILLEGAL', `${iPath}.uid`, uidKey, item.uid, 'Item uid key mismatch');
+    }
+    const fErr = assertOnlyAllowedKeys(item.flags || {}, ITEM_FLAGS_ALLOWED_KEYS, `${iPath}.flags`);
+    if (fErr) return fErr;
+
+    if (!Number.isInteger(item.ilvl) || item.ilvl < 1 || item.ilvl > 99) {
+      return fail('ILLEGAL', `${iPath}.ilvl`, '1..99', item.ilvl, 'Invalid item level');
+    }
+    if (!Number.isInteger(item.fp) || item.fp < 0) {
+      return fail('ILLEGAL', `${iPath}.fp`, '>= 0', item.fp, 'Negative forging potential');
+    }
+
+    for (const arrName of ['implicit', 'fixed', 'rolls'] as const) {
+      const list = item[arrName];
+      if (!Array.isArray(list)) {
+        return fail('ILLEGAL', `${iPath}.${arrName}`, 'array', list, `${arrName} must be array`);
+      }
+      for (let rIdx = 0; rIdx < list.length; rIdx++) {
+        const rErr = assertOnlyAllowedKeys(list[rIdx], ROLL_ALLOWED_KEYS, `${iPath}.${arrName}[${rIdx}]`);
+        if (rErr) return rErr;
+        if (opts.registry && !opts.registry.byId.has(list[rIdx].affixDefId)) {
+          if (opts.rejectUnknownDefinitions) {
+            return fail(
+              'ILLEGAL',
+              `${iPath}.${arrName}[${rIdx}].affixDefId`,
+              'registered_affix_definition',
+              list[rIdx].affixDefId,
+              `Unknown affix definition "${list[rIdx].affixDefId}"`
+            );
+          }
+          quarantinedItemUids.push(uidKey);
+        }
+      }
+    }
+
+    if (opts.registry) {
+      const hasBase = opts.registry.byId.has(item.baseId);
+      const hasDef = opts.registry.byId.has(item.defId);
+      if (!hasBase || !hasDef) {
+        if (opts.rejectUnknownDefinitions) {
+          return fail(
+            'ILLEGAL',
+            `${iPath}.defId`,
+            'registered_definition',
+            { baseId: item.baseId, defId: item.defId },
+            `Unknown item definition "${item.defId}" or base "${item.baseId}"`
+          );
+        }
+        quarantinedItemUids.push(uidKey);
+      }
+    }
+
+    if (!Array.isArray(item.sockets)) {
+      return fail('ILLEGAL', `${iPath}.sockets`, 'array', item.sockets, 'sockets must be array');
+    }
+    for (let sIdx = 0; sIdx < item.sockets.length; sIdx++) {
+      const childUid = item.sockets[sIdx];
+      if (childUid !== null) {
+        const err = registerContainerUid(
+          childUid,
+          `socketed:${uidKey}:${sIdx}`,
+          `${iPath}.sockets[${sIdx}]`
+        );
+        if (err) return err;
+      }
+    }
+  }
+
+  // Verify every item in ledger is referenced by exactly one container/socket and matches item.location
+  for (const [uidKey, item] of Object.entries(snap.ledger)) {
+    const actualRef = referencedLocations.get(uidKey);
+    if (!actualRef) {
+      return fail(
+        'ILLEGAL',
+        `$.ledger.${uidKey}.location`,
+        'referenced_by_container_or_socket',
+        'orphaned',
+        `Orphaned item "${uidKey}" in ledger is not present in any container or socket`
+      );
+    }
+    const loc = item.location;
+    const expectedRef =
+      loc.kind === 'stash'
+        ? 'stash'
+        : loc.kind === 'equipped'
+          ? `equipped:${loc.slotId}:${loc.equipSlot}`
+          : loc.kind === 'bag'
+            ? `bag:${loc.slotId}`
+            : loc.kind === 'staging'
+              ? `staging:${loc.slotId}`
+              : loc.kind === 'ground'
+                ? `ground:${loc.slotId}`
+                : `socketed:${loc.parentUid}:${loc.socketIndex}`;
+    if (actualRef !== expectedRef) {
+      return fail(
+        'ILLEGAL',
+        `$.ledger.${uidKey}.location`,
+        expectedRef,
+        actualRef,
+        `Location mismatch on "${uidKey}": ledger says ${expectedRef}, container says ${actualRef}`
+      );
+    }
+  }
+
+  // Cyclic socketing check (`A -> B -> A`)
+  const visitState = new Map<string, 0 | 1 | 2>();
+  const checkSocketCycle = (uid: string): boolean => {
+    visitState.set(uid, 1);
+    const it = snap.ledger[uid];
+    for (const childUid of it.sockets) {
+      if (!childUid) continue;
+      const st = visitState.get(childUid) ?? 0;
+      if (st === 1) return true;
+      if (st === 0 && checkSocketCycle(childUid)) return true;
+    }
+    visitState.set(uid, 2);
+    return false;
+  };
+  for (const uidKey of Object.keys(snap.ledger)) {
+    if ((visitState.get(uidKey) ?? 0) === 0) {
+      if (checkSocketCycle(uidKey)) {
+        return fail(
+          'ILLEGAL',
+          `$.ledger.${uidKey}.sockets`,
+          'acyclic_socket_tree',
+          uidKey,
+          `Cyclic socketing detected involving "${uidKey}"`
+        );
+      }
+    }
+  }
+
+  const cloned = deepCloneV3(snap);
+  if (quarantinedItemUids.length > 0) {
+    const uniqQ = Array.from(new Set(quarantinedItemUids)).sort(compareCodePointsV3);
+    for (const qUid of uniqQ) {
+      cloned.ledger[qUid].flags.quarantinedMissingDef = true;
+      const loc = cloned.ledger[qUid].location;
+      if (loc.kind === 'equipped' || loc.kind === 'bag' || loc.kind === 'staging' || loc.kind === 'ground') {
+        const sl = cloned.slots[loc.slotId];
+        if (sl && !sl.quarantinedReasons.includes(`QUARANTINED_ITEM:${qUid}`)) {
+          sl.quarantinedReasons.push(`QUARANTINED_ITEM:${qUid}`);
+        }
+      }
+    }
+  }
+
+  return { ok: true, snapshot: cloned, quarantinedItemUids };
+}
+
+/**
+ * Freeze expert character & personal assets on online death while keeping domain shared stash intact
+ * (Q124, Q130, ARCHITECTURE.md §存档协议与恢复.2: "专家角色死亡冻结角色与佩戴、随身资产，保留域仓；不可借方案抽回遗产")
+ */
+export function freezeExpertCharacterOnDeathV3(
+  snapshot: DomainSnapshotV3,
+  slotId: string
+): DomainSnapshotV3 {
+  if (snapshot.domain !== 'expert') {
+    throw new Error('[V3 ExpertFreeze] freezeExpertCharacterOnDeathV3 applies only to "expert" domain');
+  }
+  const next = deepCloneV3(snapshot);
+  const slot = next.slots[slotId];
+  if (!slot) {
+    throw new Error(`[V3 ExpertFreeze] Character slot "${slotId}" not found`);
+  }
+  slot.frozenByExpertDeath = true;
+
+  const freezeItemRecursive = (uid: string | null | undefined) => {
+    if (!uid) return;
+    const item = next.ledger[uid];
+    if (!item) return;
+    item.flags = { ...item.flags, frozenHeritage: true, locked: true };
+    for (const childUid of item.sockets) {
+      freezeItemRecursive(childUid);
+    }
+  };
+
+  for (const uid of Object.values(slot.equippedUids)) freezeItemRecursive(uid);
+  for (const uid of slot.bagUids) freezeItemRecursive(uid);
+  for (const uid of slot.stagingUids) freezeItemRecursive(uid);
+  for (const uid of slot.groundUids) freezeItemRecursive(uid);
+
+  next.rev += 1;
+  return signDomainSnapshotV3(next);
+}
+
+export interface ImportPreviewReportV3 {
+  ok: true;
+  domain: DomainIdV3;
+  accountId: string;
+  incomingRev: number;
+  slotCount: number;
+  ledgerItemCount: number;
+  stashItemCount: number;
+  preservedHighWaterMarkRev: number;
+  preservedClaimedKeyCount: number;
+  isolatedValidatedSnapshot: DomainSnapshotV3;
+}
+
+/**
+ * Isolated read-only whole-save import preview (ARCHITECTURE.md §存档协议与恢复.4):
+ * Validates strictly in isolated clone without mutating live state or RNG cursors.
+ */
+export function previewImportDomainSnapshotV3(params: {
+  currentSnapshot: DomainSnapshotV3;
+  rawImportPayload: unknown;
+  registry: DefinitionRegistryV3;
+}): ImportPreviewReportV3 | IntentFailureV3 {
+  const parsed =
+    typeof params.rawImportPayload === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(params.rawImportPayload);
+          } catch {
+            return null;
+          }
+        })()
+      : params.rawImportPayload;
+
+  if (!parsed) {
+    return fail('ILLEGAL', '$', 'valid_json', 'invalid_json', 'Import payload is not valid JSON');
+  }
+
+  const check = validateDomainSnapshotV3(parsed, {
+    expectedDomain: params.currentSnapshot.domain,
+    expectedAccountId: params.currentSnapshot.account.accountId,
+    verifyChecksum: true,
+    registry: params.registry,
+    rejectUnknownDefinitions: true,
+  });
+
+  if (!check.ok) return check;
+
+  const incoming = check.snapshot;
+  const mergedKeys = Array.from(
+    new Set([
+      ...params.currentSnapshot.claim.claimedRewardKeys,
+      ...incoming.claim.claimedRewardKeys,
+    ])
+  ).sort(compareCodePointsV3);
+
+  const preservedHighWaterMarkRev = Math.max(
+    params.currentSnapshot.claim.highWaterMarkRev,
+    incoming.claim.highWaterMarkRev,
+    params.currentSnapshot.rev + 1
+  );
+
+  return {
+    ok: true,
+    domain: incoming.domain,
+    accountId: incoming.account.accountId,
+    incomingRev: incoming.rev,
+    slotCount: Object.keys(incoming.slots).length,
+    ledgerItemCount: Object.keys(incoming.ledger).length,
+    stashItemCount: incoming.account.sharedStashUids.length,
+    preservedHighWaterMarkRev,
+    preservedClaimedKeyCount: mergedKeys.length,
+    isolatedValidatedSnapshot: incoming,
+  };
+}
+
+/**
+ * Builds the replacement snapshot after user confirms whole-save replace (never merges items/slots!),
+ * enforcing monotonic `rev` and non-regressing `claim` watermarks.
+ */
+export function buildConfirmedImportReplacementV3(
+  currentSnapshot: DomainSnapshotV3,
+  preview: ImportPreviewReportV3
+): DomainSnapshotV3 {
+  const next = deepCloneV3(preview.isolatedValidatedSnapshot);
+  next.rev = Math.max(currentSnapshot.rev + 1, next.rev + 1);
+  next.claim = {
+    highWaterMarkRev: Math.max(
+      currentSnapshot.claim.highWaterMarkRev,
+      next.claim.highWaterMarkRev,
+      next.rev
+    ),
+    claimedRewardKeys: Array.from(
+      new Set([
+        ...currentSnapshot.claim.claimedRewardKeys,
+        ...next.claim.claimedRewardKeys,
+      ])
+    ).sort(compareCodePointsV3),
+    lastOfflineClaimLogicalFrame: Math.max(
+      currentSnapshot.claim.lastOfflineClaimLogicalFrame,
+      next.claim.lastOfflineClaimLogicalFrame
+    ),
+  };
+  return signDomainSnapshotV3(next);
+}

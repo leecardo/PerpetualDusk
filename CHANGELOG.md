@@ -2,6 +2,29 @@
 
 本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
+## V3-S1 — Build 构筑与装备生态升级 S1 基础阶段：Q129/Q130 四端隔离域存档协议与断电/篡改恢复、强校验定义与属性来源编译器、七步六维一次转伤守恒引擎及软硬点/离散帧表/上限单测闭环 (2026-12-13)
+
+> 注：按 `docs/v3/README.md` 总纲约束，V3 为构筑体系代号，不直接变更应用版本号（保持 `2.0.0-v102`）；S1 开工卡与 15 组验收证据详见 `docs/v3/S1_EVIDENCE.md`。
+
+### 1. `[前置冻结 & Q129/Q130 存档隔离协议]` 旧库零字节改动、SHA-256 域快照、双槽断电恢复与专家死亡遗产冻结（`src/core-sim/v3/cryptoSha256.ts` / `saveProtocol.ts` / `intentEngine.ts` / `src/storage-adapter/v3/*`）
+- **旧版 V2 基线样本指纹与五条事件轨迹冻结（`src/core-sim/v3/fixtures/legacyV2BaselineFreeze.json`）**：在隔离内存中采集并固化旧版存档规范化 JSON SHA-256 指纹及 `unarmed`（无装备）、`one_hand`（单手）、`dual_wield`（双持）、`conversion`（转伤）、`death`（专家阵亡）五条确定性旧轨迹，仅用于差异定位，不以旧伤害作金标准。
+- **四端 V3 独立命名空间与旧库零改动保护**：
+  - `IndexedDbV3StorageAdapter` 独立打开 `PerpetualDuskChronicleDB_v3`，在同一 `readwrite` 事务内校验 `expectedRev` 并同时写入当前快照与上一有效备份；提供显式只读导出 `exportLegacyV2ReadOnly`（当旧库不存在时在 `oldVersion === 0` 立即 `abort` 事务，绝不创建、升级或改写 `PerpetualDuskChronicleDB_v2` 任何字节）。
+  - `TauriFsV3StorageAdapter`（隔离目录 `v3/<account>/<normal|expert>/`，无可靠互斥时第二实例自动切换只读）、`MiniGameV3StorageAdapter`（`pd:v3:<account>:<normal|expert>:` 前缀，与 `pd_v2_` 物理隔离）均采用 `.tmp` 写 → 回读 SHA-256 校验 → 备槽替换 → `pointer` 原子切换；`MemoryV3StorageAdapter` 显式标记 `persistent = false` 并返回非持久化提示文案。
+- **域级不变量、乐观并发锁、故障恢复与专家遗产冻结**：
+  - 实现纯零 DOM 规范化 JSON（对象键按码点排序、数组保序、排除 `checksum`、拒绝非有限数）与 FIPS 180-4 `sha256HexV3`（与 `node:crypto` 逐位一致），以及 `xorshift32`（非零种子、移位 `13/17/5`、`combat / loot / workshop` 三流隔离与同帧 `(phase, unitId, creationOrder)` 确定性排序）。
+  - 启用严格白名单校验：含废弃旧字段、未来 `schema`、重复 UID、容器位置失配、环形镶嵌（`A -> B -> A`）、负资产或越界点数的输入一律返回结构化错误并拒绝；回读校验失败进入 `readonly_recovery` 暴露上一有效备份恢复入口（绝不自动清空回空档）。
+  - `Intent -> Plan -> Commit` 预览仅在隔离副本求值（零消耗随机流游标、零递增版本）；专家域在线死亡冻结角色及穿戴/携包/暂存/地面/镶嵌子件遗产，保留域共享仓库，且禁止跨槽方案引用抽回冻结遗产；整档导入仅限隔离预览确认替换并保持 `claim` 领取水位单调不倒退。
+
+### 2. `[定义强校验 & compile 属性来源账]` 有界条件树、单次百分数折算、依次无环穿戴校验与中文名重放哈希不变（`src/core-sim/v3/definitions.ts` / `compiler.ts`）
+- **`Definition` & `Effect` 载入强校验**：严格限制 `op`（`flat|inc|more|convert|grant|replace|trigger|cap`）、`unit`（`point|pct_point|ratio|frame|ms|count`，`pct_point` 入核仅除 `100` 一次）与有界枚举条件 AST（禁止脚本/函数）；未知字段、`NaN`、负底值/负冷却/负转伤、缺失 `sourceId`、无处理器键、无机制组 `more`、悬空 `refId` 与循环引用（`A -> B -> A`）均精确指出路径并拒绝载入。
+- **本地化显示名解耦、无环需求求解与缺失定义隔离**：功能摘要与 `compileCharacterSnapshotV3` 排除本地化 `displayName`/`description`（改中文名重放哈希完全不变）；实现不读自身词条的依次满足装备属性需求求解器（拒绝自撑/循环撑属性）；定义缺失时先隔离角色并阻止结算，绝不吞没账本物品；装备预览与实战命中共用同一求值入口。
+
+### 3. `[战斗结算核心 & S1 全量单测闭环]` 七步单次命中、六维一次转伤守恒、软硬点门控、离散帧表与可见上限溢出账（`src/core-sim/v3/combatMath.ts` / `pointsAndPools.ts` / `breakpoints.ts` / `scripts/test_v3_s1_foundation.mjs`）
+- **单次伤害 7 步 Float64 管线与结构化 `CombatEventV3`**：本手武器物理底伤与本地 ED 严格手位隔离，点伤按攻击/法术/召唤/机关路径隔离乘技能效用且不乘 `G`；6 源 `[物, 火, 冰, 电, 毒, 魔]` 一次非递归转伤（装备超 `1` 等比归一，副系 `alpha(h)` 仅转主角直接攻法余量，规范化来源序保证交换装备顺序逐位相等）；同 `effectId` 跨多标签只计一次，显式 `more` 取组内最大后跨组相乘；抗性 `R>=100` 无对应破免为 `0`（非有效命中），破免置 `95` 后敌降（同名光环取强/异名相加、诅咒后施覆盖）与本源专属穿透按 `20%` 效率折算并封底 `-100%`；异常基数锁定第 3 步 `converted`，受创/护盾/法盾不触发 `resource_paid` 事件，转伤不改攻击吸血归属。
+- **65/35 软硬点池、离散帧表断点与可见上限**：Lv1–99 有限点池，`P/Q/T/U` 硬点解锁门槛 `0/2/4/6`、互斥节点 `10` 硬点、觉醒 `30` 硬点与 `5` 硬点互协均严格免疫软点越权；实装 `PAIRS.md` 8×2 副系非递归转译表、离散 IAS / 普通 FCR `14F` / 电弧 FCR `16F` / 部署 `14F` / FHR `9F` / FBR `7F` / 负速惩罚 / `4F` 动作下限 / 冷却 `>=1F` 防零间隔，以及抗性 `75%->95%`、物减 `50%`、护甲 `70%`、闪避 `60%`、持盾格挡 `75%`、暴率 `75%->100%`（零暴优先）、穿刺 `100%`、保球 `85%`、减耗 `75%`、分担 `30%` 截断与 `overflowLedger` 溢出账。
+- **新增 `npm run test:v3-s1` 自动化验证套件**：全量覆盖 `D01–D05`、`D07`、`D08`、`D11`、10,000 组随机六维转伤守恒与装备逆序逐位相等、全速度档位与上限 `±1` 边界，以及旧库零改动、`rev7` 双槽竞写、两阶段断电中断恢复、校验篡改只读恢复与专家遗产冻结故障注入。
+
 ## v102 — 赫拉迪姆祭坛（工坊）全量重构（前置 + P0-A + P0-B + P1 + P2）：四分类单树响应式导航、十页工艺预览与不可逆确认重校验闭环、行囊造物往返隔离及 TS2345 根因修复 (2026-12-13)
 
 ### 1. `[前置·类型根因修复 & 指引文案对齐]` 消除行囊容器 TS2345 阻塞并清理脆弱页号文案（`craftingAndCube.ts` / `inventoryWorkspaceController.ts` / `monsterEcology.ts` / `codexAndBuildController.ts`）

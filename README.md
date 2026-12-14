@@ -1,6 +1,6 @@
-# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102`)
+# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102` · `V3-S1` 基础就绪)
 
-基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/LP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。
+基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。当前已在 `v102` 基线上启动 **V3 构筑与装备生态重构**（已完成 **S1 基础阶段**，详见 `docs/v3/README.md` 与 `docs/v3/S1_EVIDENCE.md`）。
 
 > 启动、发人试玩、网站部署、Windows 打包命令、HTML 体积说明及各平台当前支持边界，请看 **[部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)**。下文保留早期工程概述；原生端配置不等于已完成可发布的安装包。
 
@@ -19,13 +19,16 @@ npm run build
 # 4. 单文件分享构建：JS/CSS/WebP 内联至 dist-singlefile/index.html；Tailwind CDN 和远程字体仍需网络
 npm run build:singlefile
 
-# 5. 纯 Node.js 零 DOM 内核回归校验（window === undefined && document === undefined）与行囊/祭坛全量重构验收矩阵
+# 5. V3 S1 基础阶段专项无界面验证（Q129/Q130 存档隔离与故障注入、定义校验、D01-D05/D07/D08/D11 黄金向量、10000 组六维转伤守恒、软硬点/断点/上限 ±1）
+npm run test:v3-s1
+
+# 6. 纯 Node.js 零 DOM 全量内核回归校验（含既有基线与 V3 S1 套件）
 npm run test:headless
 
-# 5b. Core-Sim v2 可达配点估算、两职动作靶场与三档 224 组合回归（见 docs/CORE_SIM_V2.md）
+# 6b. Core-Sim v2 切换前基线回归（见 docs/CORE_SIM_V2.md，仅供切换前对照）
 npm run audit:v2-balance
 
-# 6. TypeScript 类型检查
+# 7. TypeScript 类型检查
 npm run typecheck
 ```
 
@@ -48,41 +51,42 @@ perpetual-dusk/
 ├── src/
 │   ├── main.ts                       # 组合根（注入平台存档适配器 -> 连接四层端口 -> 挂载 AppShell）
 │   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核（Web/桌面/App/Node/微信抖音小游戏 100% 原样复用）
-│   │   ├── v2/                       # Core-Sim v2 插件化专精注册表、可达分配预算审计器、四桶六系转系防火墙、4×4 标签基石与第5槽 oskill 引擎
-│   │   ├── data/*.json               # 10 张纯 JSON 策划配表（79 底材 / 33 符文 / 41 符语 / 57 暗金 / 40 绿装 / 14 宝珠 / 69 词缀 / 8 专精 56 圣契 / 4 随从 / 20 生态恶魔）
-│   │   ├── formulas/                 # 25fps (40ms/Tick) AnimData 帧率断点、破免三段穿透、CtH、4 节点协同与 65/35 共鸣数学
-│   │   ├── items/                    # 掉落生成、符语铭刻、智能换装、佣兵秒伤沙盒对比、行囊三层筛选与赫拉迪姆祭坛十页零 DOM 工艺预览/指纹重校验引擎
-│   │   ├── combat/                   # 25fps 战斗状态机、Gambit、CtC 触发器、五幕恶魔生态、15 层 DAG 账本、离线蒙特卡洛与 7 大不变量看门狗
+│   │   ├── v3/                       # V3 S1 纯零 DOM 核心基础（SHA-256 域快照协议、xorshift32 三流隔离 RNG、Definition 强校验编译器、65/35 软硬点池、离散帧表与上限溢出账、7 步六维一次转伤引擎、Intent 原子事务与旧版冻结基线）
+│   │   ├── v2/                       # Core-Sim v2 基线模块（S2-S6 切换期隔离对照）
+│   │   ├── data/*.json               # 纯 JSON 策划配表
+│   │   ├── formulas/                 # 动作帧率断点与属性协同公式
+│   │   ├── items/                    # 掉落生成、符语铭刻、行囊三层筛选与赫拉迪姆祭坛十页零 DOM 工艺预览引擎
+│   │   ├── combat/                   # 25fps 战斗状态机、五幕生态、15 层 DAG 账本、离线蒙特卡洛与不变量看门狗
 │   │   ├── ports.ts                  # 六边形输出端口（零 DOM 默认实现）
 │   │   └── store.ts                  # 单向只读快照发布中心（coreSimStore.subscribe）
-│   ├── storage-adapter/              # 【第二层】异步存档接口层（IStorageAdapter）
-│   │   ├── indexedDbAdapter.ts       # Web 端 IndexedDB v2 A/B 双缓冲 CRC32 原子事务存储
-│   │   ├── tauriFsCloudAdapter.ts    # Steam 桌面端（Tauri 2.0 / Electron）本地 .tmp->rename 原子落盘 + Steam Cloud 同步
-│   │   ├── miniGameAdapter.ts        # 微信 / 抖音小游戏（wx.setStorage / tt.setStorage）异步 KV 适配器
-│   │   └── memoryAdapter.ts          # Node 服务端 / 单元测试纯内存适配器
+│   ├── storage-adapter/              # 【第二层】异步存档接口层（IStorageAdapter & IV3StorageAdapter）
+│   │   ├── v3/                       # V3 独立命名空间原子存储适配器（IndexedDB v3 单事务 CAS + 旧库只读导出、桌面双槽 .tmp 原子切换、小游戏 pd:v3 KV、显式非持久化内存适配器）
+│   │   ├── indexedDbAdapter.ts       # 旧版 IndexedDB v2 存储适配器（保持零升级零改动保留旧档）
+│   │   ├── tauriFsCloudAdapter.ts    # 旧版桌面存储适配器
+│   │   ├── miniGameAdapter.ts        # 旧版小游戏 KV 适配器
+│   │   └── memoryAdapter.ts          # 旧版内存适配器
 │   ├── render-stage/                 # 【第三层】独立舞台渲染与程序化声学包
 │   │   ├── assets/assetProvider.ts   # 双模式贴图加载器（多端加载二进制 .webp URL，单文件自动切换编译期内联虚拟模块）
 │   │   ├── webgl/hd2dShaders.ts      # 独立 GLSL 顶点/片元着色器（移轴散景 DoF、ACES 色调映射、冷铁暗角与 HDR 泛光）
 │   │   ├── audio/soundFx.ts          # Web Audio API 哥特程序化合成音效
 │   │   └── stageBridge.ts            # HD-2D / FC 8-Bit / 纯文字哥特三态渲染器
 │   └── ui-shell/                     # 【第四层】Preact TSX 组件化界面层（单向订阅 coreSimStore 快照）
-│       ├── components/*.tsx          # 12 个独立 TSX 视图与卡片组件（AppShell、BattleExpeditionView、InventoryVaultView、MercEquipDiffCard 等）
+│       ├── components/*.tsx          # 12 个独立 TSX 视图与卡片组件
 │       ├── hooks/useSimSnapshot.ts   # 只读订阅 core-sim 快照 Hook
-│       ├── controllers/*.ts          # 按职责拆分的视图增量协调器、行囊/共享库工作台控制器与事件委托路由
+│       ├── controllers/*.ts          # 按职责拆分的视图增量协调器、行囊/祭坛工作台控制器与事件委托路由
 │       └── styles/gothicTheme.css    # 三主题联动响应式样式表
 ├── scripts/
 │   ├── build_targets.mjs             # 零 Vite 依赖独立 esbuild 双目标编译器
-│   └── test_headless_core_sim.mjs    # 纯 Node 零 DOM 架构边界、300 帧战斗与行囊 P0+P1+P2 验收矩阵回归测试
-├── prototype/
-│   ├── d2_roguelike_idle.html        # 由四层 TS/TSX 源码一键编译生成的单文件离线试玩包
-│   └── perpetual_dusk_wiki.html      # 官方赫拉迪姆攻略圣典与 65/35 构筑模拟器
+│   ├── test_v3_s1_foundation.mjs     # V3 S1 基础阶段无界面单测、10000 组转伤守恒与故障注入套件
+│   └── test_headless_core_sim.mjs    # 纯 Node 零 DOM 全量回归测试套件
 └── docs/
-    ├── FORMULAS_AND_ALGORITHMS.md    # 核心数值公式与算法技术白皮书
+    ├── v3/                           # V3 构筑与装备生态升级总纲（S0-r1 规格集与 S1_EVIDENCE.md 验收归档）
+    ├── FORMULAS_AND_ALGORITHMS.md
     ├── 10_MODULAR_REFACTOR_AND_PLATFORM_MIGRATION.md
-    ├── 11_INVENTORY_REFACTOR.md      # 行囊与共享仓库三阶段全量重构规格与交付记录
-    ├── 12_WORKSHOP_REFACTOR.md       # 赫拉迪姆祭坛（工坊）重构开发规格与验收用例
-    ├── 13_CHARACTER_REFACTOR.md      # 角色栏四分页重构开发规格与验收用例
-    ├── 14_BATTLE_REFACTOR.md         # 征战页面重构开发规格与验收用例
-    ├── 15_GRAIL_REFACTOR.md          # 圣杯页面重构开发规格与验收用例
-    └── 16_CODEX_REFACTOR.md          # 圣典页面重构开发规格与验收用例
+    ├── 11_INVENTORY_REFACTOR.md
+    ├── 12_WORKSHOP_REFACTOR.md
+    ├── 13_CHARACTER_REFACTOR.md
+    ├── 14_BATTLE_REFACTOR.md
+    ├── 15_GRAIL_REFACTOR.md
+    └── 16_CODEX_REFACTOR.md
 ```
