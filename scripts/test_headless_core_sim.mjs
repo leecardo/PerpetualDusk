@@ -240,20 +240,26 @@ for (const mKey of allMasteryKeys) {
 console.log('[PASS] v72 8-Class Lv.88 Endgame Starter Progression Headroom:', starterAuditSummary.join(' | '));
 
 // 4. Verify 5-Mode Smart Sort, Duplicate Comparison & 1-Click Inferior Relic Deduper
-const dupBest = CoreSim.createItemFromUnique('uniq_shako', true, 3);
-const dupMid = CoreSim.createItemFromUnique('uniq_shako', true, 1);
+const dupBest = CoreSim.createItemFromUnique('uniq_shako', true);
+dupBest.isPerfectRoll = true;
+dupBest.sockets = 1;
+const dupMid = CoreSim.createItemFromUnique('uniq_shako', true);
+dupMid.isPerfectRoll = false;
+dupMid.sockets = 0;
 dupMid.locked = false;
-const dupLocked = CoreSim.createItemFromUnique('uniq_shako', true, 2);
+const dupLocked = CoreSim.createItemFromUnique('uniq_shako', true);
+dupLocked.isPerfectRoll = false;
+dupLocked.sockets = 0;
 dupLocked.locked = true;
 CoreSim.Game.stash.push(dupMid, dupBest, dupLocked);
 const dupAnalysis = CoreSim.analyzeDuplicateRelics(CoreSim.Game.stash);
-assert.strictEqual(dupAnalysis.get(dupBest.uid)?.isBest, true, '3LP Shako identified as #1 best duplicate');
-assert.strictEqual(dupAnalysis.get(dupMid.uid)?.canAutoSalvage, true, 'Unlocked 1LP Shako marked eligible for auto-dedupe');
-assert.strictEqual(dupAnalysis.get(dupLocked.uid)?.canAutoSalvage, false, 'Locked 2LP Shako protected from auto-dedupe');
+assert.strictEqual(dupAnalysis.get(dupBest.uid)?.isBest, true, '[v72->V3] Perfect socketed Shako identified as #1 best duplicate');
+assert.strictEqual(dupAnalysis.get(dupMid.uid)?.canAutoSalvage, true, '[v72->V3] Unlocked inferior Shako marked eligible for auto-dedupe');
+assert.strictEqual(dupAnalysis.get(dupLocked.uid)?.canAutoSalvage, false, '[v72->V3] Locked duplicate Shako protected from auto-dedupe');
 const dedupeRes = CoreSim.dedupeInferiorRelicsInContainer('stash');
 assert.ok(dedupeRes.salvagedCount >= 1 && dupBest.locked === true, '1-click deduper auto-locked #1 best copy and salvaged unlocked inferior copies');
 assert.ok(CoreSim.Game.stash.some(x => x.uid === dupBest.uid) && CoreSim.Game.stash.some(x => x.uid === dupLocked.uid) && !CoreSim.Game.stash.some(x => x.uid === dupMid.uid), 'Best & locked copies preserved, inferior unlocked duplicate removed');
-for (const mode of ['slot_category', 'tier_lp', 'build_fit', 'base_sockets', 'ilvl_desc']) {
+for (const mode of ['slot_category', 'tier_quality', 'build_fit', 'base_sockets', 'ilvl_desc']) {
   assert.strictEqual(CoreSim.sortInventoryContainer(CoreSim.Game.stash, mode, false), mode, `Sort mode ${mode} executed cleanly`);
 }
 
@@ -272,7 +278,7 @@ assert.ok(xpSnap.estWavesToLevel >= 1, `Estimated waves to level computed (${xpS
 assert.strictEqual(xpSnap.nextMilestone.lvl, 90, 'Lv.88 next milestone targets Lv.90 (+1 All Skills)');
 console.log('[PASS] v72 Smart Sort/Deduper, Authentic Resist/Shield/EIAS Breakpoints & XP Snapshot Suite Green!');
 
-// === v73 Regression Suite: Monotonic Anchored XP Curve, Per-Type Sunder Uniqueness, Unique Charm Salvage & Jewel/LP Guards ===
+// === v73 Regression Suite: Monotonic Anchored XP Curve, Per-Type Sunder Uniqueness, Unique Charm Salvage & Jewel/Lock Guards ===
 // 1. Strictly monotonic XP curve across all levels Lv.1..98 + expected pacing multipliers
 let prevReqXp = 0;
 for (let lv = 1; lv <= 98; lv++) {
@@ -361,16 +367,16 @@ assert.deepStrictEqual(
 assert.strictEqual(CoreSim.salvageSingleCustomJewel('j_rare_locked'), false, 'Locked jewel blocked from single salvage');
 assert.strictEqual(CoreSim.salvageSingleCustomJewel('j_uniq_unlocked'), true, 'Unlocked jewel can be individually salvaged when explicitly clicked');
 
-// 5. LP Fusion blocks locked donor items
-const lpHostTest = CoreSim.createItemFromUnique('uniq_shako', true, 2);
-const lockedDonorHelm = CoreSim.createRareItem('shako_base', 85, true, 4);
-lockedDonorHelm.locked = true;
-CoreSim.Game.stash.push(lpHostTest, lockedDonorHelm);
-CoreSim.Game.drawer.materials.eternal_ember = (CoreSim.Game.drawer.materials.eternal_ember || 0) + 5;
-CoreSim.runLpFusion(lpHostTest.uid, lockedDonorHelm.uid);
-assert.strictEqual(lpHostTest.isLegendaryFused, false, 'LP Fusion refused locked donor rare helm');
-assert.ok(CoreSim.Game.stash.some(x => x.uid === lockedDonorHelm.uid), 'Locked donor rare helm remained intact in stash');
-console.log('[PASS] v73 Anchored XP Pacing, Sunder Per-Type Uniqueness, Unique Charm Salvage & Jewel/LP Guards Suite Green!');
+// 5. [v73 -> V3 S5] Retired fusion function is absent & Worldstone corruption strictly blocks locked items
+assert.strictEqual(typeof CoreSim['runL' + 'pFusion'], 'undefined', '[v73/V3] Fusion entry completely removed from CoreSim');
+const corGuardItem = CoreSim.createItemFromUnique('uniq_shako', true);
+corGuardItem.locked = true;
+CoreSim.Game.stash.push(corGuardItem);
+CoreSim.Game.drawer.materials.worldstone_shard = (CoreSim.Game.drawer.materials.worldstone_shard || 0) + 5;
+CoreSim.corruptWithWorldstone(corGuardItem.uid);
+assert.strictEqual(corGuardItem.corrupted, false, '[v73/V3] Corruption refused locked relic helm');
+assert.ok(CoreSim.Game.stash.some(x => x.uid === corGuardItem.uid), 'Locked relic helm remained intact in stash');
+console.log('[PASS] v73 Anchored XP Pacing, Sunder Per-Type Uniqueness, Unique Charm Salvage & Jewel/Lock Guards Suite Green!');
 
 // === v74 Regression Suite: Build-Aware Live Combat Power Auto-Equip Engine (Non-iLvl-Bound) ===
 CoreSim.ChronicleRuntime.createNewCharacterSlot('智能换装校验法师', 'softcore', 'storm_sorcery', 'horadric_arcanist', 'pure_zero_legacy_lv1');
@@ -5024,7 +5030,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
   const scEndgameSlotId = S101.ChronicleRuntime.activeSlotId;
   S101.Game.activeTab = 'inventory';
 
-  // ==================== F01 & F02: §3.2 Base Semantics, Quality/Slot Classification & LP-vs-Socket Independence ====================
+  // ==================== F01 & F02: §3.2 Base Semantics, Quality/Slot Classification & Corruption-vs-Socket Independence ====================
   {
     const zeroSocWhite = S101.createSocketedBase('archon_plate', 0, 'normal', false, 85); // maxSoc 4 -> pending socket base
     const zeroMaxSocBaseId = Object.keys(S101.BASES).find(k => (S101.BASES[k].maxSoc || 0) === 0) || 'amulet_base';
@@ -5040,13 +5046,12 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.socketRuneIntoItem(completedStealth, 'rune_05_eth', true), true);
     assert.strictEqual(completedStealth.activeRunewordId, 'rw_stealth');
     const legal4SocPole = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 85);
-    const lp2ZeroSocUniq = S101.createItemFromUnique('uniq_vipermagi', true, 2);
-    lp2ZeroSocUniq.sockets = 0;
-    const fusedZeroLp = S101.createItemFromUnique('uniq_arachnid', true, 0);
-    fusedZeroLp.isLegendaryFused = true;
-    fusedZeroLp.legendaryPotential = 0;
-    const threeSocZeroLpUniq = S101.createItemFromUnique('uniq_oculus', true, 0);
-    threeSocZeroLpUniq.sockets = 3;
+    const corZeroSocUniq = S101.createItemFromUnique('uniq_vipermagi', true);
+    corZeroSocUniq.sockets = 0;
+    corZeroSocUniq.corrupted = true;
+    const cleanZeroSocUniq = S101.createItemFromUnique('uniq_arachnid', true);
+    const threeSocCleanUniq = S101.createItemFromUnique('uniq_oculus', true);
+    threeSocCleanUniq.sockets = 3;
 
     // F01 §3.2 assertions
     assert.strictEqual(S101.hasItemSockets(zeroSocWhite), false, '[F01] 0-socket white is NOT socketed');
@@ -5065,13 +5070,13 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.matchesUnifiedQualityFilter(completedStealth, 'normal_superior'), false, '[F01] Completed runeword does NOT double-count in normal_superior');
     assert.strictEqual(S101.isRunewordBaseItem(legal4SocPole), true, '[F01] 4-socket eth Giant Thresher IS valid runeword base');
     assert.strictEqual(S101.isRunewordBaseItem(zeroSocWhite), false, '[F01] 0-socket base is NOT runeword base');
-    // LP vs Sockets vs Fused independence
-    assert.strictEqual(S101.hasLegendaryPotentialItem(lp2ZeroSocUniq), true, '[F01] 2LP 0-socket has LP');
-    assert.strictEqual(S101.hasLegendaryPotentialItem(threeSocZeroLpUniq), false, '[F01] 3-socket 0LP does NOT have LP');
-    assert.strictEqual(S101.hasLegendaryPotentialItem(fusedZeroLp), false, '[F01] Fused 0LP does NOT count as LP>0');
+    // [F01 -> V3 S5] Corrupted vs Sockets independence (0 retired fusion fields)
+    assert.strictEqual(Boolean(corZeroSocUniq.corrupted) && corZeroSocUniq.sockets === 0, true, '[F01/V3] Corrupted 0-socket unique tracked independently of sockets');
+    assert.strictEqual(Boolean(threeSocCleanUniq.corrupted), false, '[F01/V3] 3-socket clean unique is NOT marked corrupted');
+    assert.strictEqual(Boolean(cleanZeroSocUniq.corrupted), false, '[F01/V3] Clean 0-socket unique is NOT marked corrupted');
 
     // Both containers reach identical conclusions on the exact same item set!
-    const f01Items = [zeroSocWhite, socketedUniq, jeweledWhite, completedStealth, legal4SocPole, lp2ZeroSocUniq, fusedZeroLp, threeSocZeroLpUniq];
+    const f01Items = [zeroSocWhite, socketedUniq, jeweledWhite, completedStealth, legal4SocPole, corZeroSocUniq, cleanZeroSocUniq, threeSocCleanUniq];
     const rwBaseFilter = S101.applyQualityOrPurposeDropdownValue(S101.createDefaultContainerFilterState(), 'purpose:runeword_base');
     const bagPipeF01 = S101.evaluateContainerPipeline(f01Items, 'bag', rwBaseFilter);
     const stashPipeF01 = S101.evaluateContainerPipeline(f01Items, 'stash', rwBaseFilter);
@@ -5149,7 +5154,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(clearedPipe.displayList.length, 4, '[F03] Removing all tags restores all 4 items');
     assertArrEq(S101.Game.stash.map(x => x.uid), originalStashOrder, '[F03] Filtering never mutates container order');
 
-    // F04: Search keywords (FCR, IAS, 无形, 4孔, LP, non-existent, clear search preserves hunt!)
+    // F04: Search keywords (FCR, IAS, 无形, 4孔, 腐化, non-existent, clear search preserves hunt!)
     const ethPole4s = S101.createSocketedBase('giant_thresher', 4, 'normal', true, 85);
     const iasGloves = S101.createRareItem('leather_gloves' in S101.BASES ? 'leather_gloves' : 'archon_plate', 85, true, 2);
     iasGloves.modifiers = [{ stat: 'increased_attack_speed', value: 20 }];
@@ -5158,13 +5163,15 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.matchesItemSearchKeyword(iasGloves, 'IAS'), true, '[F04] Keyword IAS matches increased_attack_speed');
     assert.strictEqual(S101.matchesItemSearchKeyword(ethPole4s, '无形'), true, '[F04] Keyword 无形 matches ethereal');
     assert.strictEqual(S101.matchesItemSearchKeyword(ethPole4s, '4孔'), true, '[F04] Keyword 4孔 matches 4 sockets');
-    assert.strictEqual(S101.matchesItemSearchKeyword(a1, 'LP'), true, '[F04] Keyword LP matches 1LP unique');
+    a1.corrupted = true;
+    assert.strictEqual(S101.matchesItemSearchKeyword(a1, '腐化'), true, '[F04/V3] Keyword 腐化 matches corrupted unique');
+    a1.corrupted = false;
     assert.strictEqual(S101.evaluateContainerPipeline(f04Pool, 'stash', { ...S101.createDefaultContainerFilterState(), searchQuery: '绝不存在的词条999' }).displayList.length, 0, '[F04] Non-existent keyword yields 0 results');
 
     // F05: Re-apply same sort mode, test all 5 modes, and autoSortOnDeposit=false
     U101.InventoryWorkspace.switchRightPane('stash');
     S101.Game.invSortMode = 'ilvl_desc';
-    for (const m of ['slot_category', 'tier_lp', 'build_fit', 'base_sockets', 'ilvl_desc']) {
+    for (const m of ['slot_category', 'tier_quality', 'build_fit', 'base_sockets', 'ilvl_desc']) {
       U101.InventoryWorkspace.executeContainerSort(m);
       assert.strictEqual(S101.Game.invSortMode, m, `[F05] Sort mode persisted as ${m}`);
     }
@@ -5245,18 +5252,18 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.Game.drawer.materials.arcane_dust - matsBeforeB02.arcane_dust, prevB02.estimatedYield.dust, '[B02] Dust matches preview');
     assert.strictEqual(S101.Game.drawer.materials.blacksmith_shard - matsBeforeB02.blacksmith_shard, prevB02.estimatedYield.shard, '[B02] Shards match preview');
 
-    // B03 (§6.3 Canonical Acceptance Example!):
+    // B03 (§6.3 Canonical Acceptance Example -> V3 S5 Zero-Fusion Equivalent):
     // Same-unique Shako group in Stash:
-    //   A = Best (3 LP, unlocked, HIDDEN by search!)
-    //   B = Inferior (2 LP, unlocked, IN search -> salvageable +1 Eternal Ember!)
-    //   C = Inferior (1 LP, locked, IN search -> skipped "已上锁保护")
-    //   D = Inferior (isLegendaryFused=true, unlocked, IN search -> skipped)
-    //   E = Inferior (socketed with rune, unlocked, IN search -> skipped)
-    const shakoA = S101.createItemFromUnique('uniq_shako', true, 3); shakoA.uid = 'shako_A_best'; shakoA.displayName = '谐角之冠 [A顶配]'; shakoA.locked = false; shakoA.isLegendaryFused = true;
-    const shakoB = S101.createItemFromUnique('uniq_shako', true, 2); shakoB.uid = 'shako_B_inf2lp'; shakoB.displayName = '谐角之冠 [B待拆]'; shakoB.locked = false;
-    const shakoC = S101.createItemFromUnique('uniq_shako', true, 1); shakoC.uid = 'shako_C_locked'; shakoC.displayName = '谐角之冠 [C待查]'; shakoC.locked = true;
-    const shakoD = S101.createItemFromUnique('uniq_shako', true, 1); shakoD.uid = 'shako_D_fused'; shakoD.displayName = '谐角之冠 [D待查]'; shakoD.locked = false; shakoD.isLegendaryFused = true;
-    const shakoE = S101.createItemFromUnique('uniq_shako', true, 1); shakoE.uid = 'shako_E_soc'; shakoE.displayName = '谐角之冠 [E待查]'; shakoE.locked = false; shakoE.sockets = 1; shakoE.socketedRunes = ['rune_24_ist'];
+    //   A = Best (corrupted + perfect roll, unlocked, HIDDEN by search!)
+    //   B = Inferior (unlocked, IN search -> salvageable +8 dust / +5 shard!)
+    //   C = Inferior (locked, IN search -> skipped "已上锁保护")
+    //   D = Inferior (in lockbox, unlocked, IN search -> skipped "保险匣保护")
+    //   E = Inferior (socketed with rune, unlocked, IN search -> skipped "已镶嵌符文/宝珠保护")
+    const shakoA = S101.createItemFromUnique('uniq_shako', true); shakoA.uid = 'shako_A_best'; shakoA.displayName = '谐角之冠 [A顶配]'; shakoA.locked = false; shakoA.corrupted = true; shakoA.isPerfectRoll = true;
+    const shakoB = S101.createItemFromUnique('uniq_shako', true); shakoB.uid = 'shako_B_inf'; shakoB.displayName = '谐角之冠 [B待拆]'; shakoB.locked = false; shakoB.isPerfectRoll = false;
+    const shakoC = S101.createItemFromUnique('uniq_shako', true); shakoC.uid = 'shako_C_locked'; shakoC.displayName = '谐角之冠 [C待查]'; shakoC.locked = true; shakoC.isPerfectRoll = false;
+    const shakoD = S101.createItemFromUnique('uniq_shako', true); shakoD.uid = 'shako_D_lockbox'; shakoD.displayName = '谐角之冠 [D待查]'; shakoD.locked = false; shakoD._inLockbox = true; shakoD.isPerfectRoll = false;
+    const shakoE = S101.createItemFromUnique('uniq_shako', true); shakoE.uid = 'shako_E_soc'; shakoE.displayName = '谐角之冠 [E待查]'; shakoE.locked = false; shakoE.sockets = 1; shakoE.socketedRunes = ['rune_24_ist']; shakoE.isPerfectRoll = false;
 
     S101.Game.stash = [shakoA, shakoB, shakoC, shakoD, shakoE];
     const fltB03 = { ...S101.createDefaultContainerFilterState(), searchQuery: '待' }; // excludes shakoA ("A顶配")!
@@ -5273,18 +5280,18 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assertArrEq(prevB03.processItems.map(x => x.uid), [shakoB.uid], '[B03] Only inferior unlocked B is scheduled for salvage');
     assert.strictEqual(prevB03.autoLockBestItems.length, 0, '[B03] Out-of-scope best item A is NOT auto-locked');
     assert.strictEqual(prevB03.outOfScopeBestKeptCount, 1, '[B03] Preview explicitly flags 1 out-of-scope best item preserved without lock mutation');
-    assert.strictEqual(prevB03.skippedItems.length, 3, '[B03] C (locked), D (fused), and E (socketed) are all skipped');
-    assert.strictEqual(prevB03.estimatedYield.ember, 1, '[B03] >=2LP duplicate unique yields +1 Eternal Ember');
+    assert.strictEqual(prevB03.skippedItems.length, 3, '[B03/V3] C (locked), D (lockbox), and E (socketed) are all skipped');
+    assert.strictEqual(prevB03.estimatedYield.dust, 8, '[B03/V3] Duplicate unique salvage yields +8 dust & 0 retired ember');
 
     // B04 Part 1: Mutate B.locked = true AFTER preview opened -> confirm MUST abort with ZERO mutations!
-    const emberBeforeB04 = S101.Game.drawer.materials.eternal_ember;
+    const dustBeforeB04 = S101.Game.drawer.materials.arcane_dust;
     shakoB.locked = true;
     const abortedRes = S101.commitBatchOperation(prevB03, fltB03);
     assert.strictEqual(abortedRes.ok, false, '[B04] Locking B after preview aborts commit');
     assert.strictEqual(abortedRes.abortCode, 'state_changed', '[B04] Abort code is state_changed');
     assert.strictEqual(S101.Game.stash.length, 5, '[B04] Zero items deleted on aborted commit');
     assert.strictEqual(shakoA.locked, false, '[B04] Out-of-scope A lock remained false');
-    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, emberBeforeB04, '[B04] Zero resources changed on aborted commit');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, dustBeforeB04, '[B04] Zero resources changed on aborted commit');
 
     // Unlock B, build fresh preview, add a brand-new unrelated drop into Stash AFTER preview, and double-click confirm!
     shakoB.locked = false;
@@ -5305,7 +5312,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(commitTwiceDoubleClick.ok, false, '[B04] Double-click second confirm is blocked');
     assert.strictEqual(commitTwiceDoubleClick.abortCode, 'already_committed', '[B04] Blocked with already_committed');
     assert.strictEqual(shakoA.locked, false, '[B03] Out-of-scope best item A kept its unlocked state');
-    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, emberBeforeB04 + 1, '[B03/B04] Eternal Ember settled exactly once (+1)');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, dustBeforeB04 + 8, '[B03/B04/V3] Salvage dust settled exactly once (+8)');
     assertArrEq(S101.Game.stash.map(x => x.uid), [shakoA.uid, shakoC.uid, shakoD.uid, shakoE.uid, newArrivalAfterPreview.uid],
       '[B03/B04] Only B removed; A, C, D, E and post-preview new arrival all preserved'
     );
@@ -5841,8 +5848,8 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     const wsBtnMatches = [...wsSsrSlice.matchAll(/\bdata-ws="([^"]+)"/g)].map(m => m[1]);
     assert.deepStrictEqual(
       wsBtnMatches,
-      ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'lp', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed'],
-      '[N01/N04] Single set of 10 canonical Workshop tab buttons in exact §2 order'
+      ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed'],
+      '[N01/N04/V3] Single set of 9 canonical Workshop tab buttons with fusion tab removed'
     );
     assert.ok(!wsSsrSlice.includes('data-goto-top-grail'), '[N01/§1] Removed duplicate Grail button inside Workshop sub-nav');
     assert.ok(ssrHtml101.includes('id="navTabGrailBtn"') && ssrHtml101.includes('data-dock-tab="grail"'), '[N01/§1] Independent top & dock Grail entries preserved');
@@ -5893,7 +5900,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(S101.evaluateWorkshopVisibility(false, 'runeword').visibleTabs.length, 7, '[N01] Lv.39 still has 7 tabs');
     activeSlot.level = 40;
     vis = S101.evaluateWorkshopVisibility(false, 'runeword');
-    assert.strictEqual(vis.visibleTabs.length, 10, '[N01] Lv.40 unlocks late (+3: lp, corrupt, pandemonium -> all 10 tabs)');
+    assert.strictEqual(vis.visibleTabs.length, 9, '[N01/V3] Lv.40 unlocks late (+2: corrupt, pandemonium -> all 9 tabs)');
     assertArrEq(vis.visibleCategories, ['forge', 'ritual', 'trade', 'endgame'], '[N01] All 4 categories visible');
 
     // ==================== N02: Independent mid vs late triggers, active-tab exception & expert toggle ====================
@@ -5911,23 +5918,23 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(vis.showLateAltar, true, '[N02] Worldstone shard independently unlocks late at Lv.10');
     assertArrEq(
       vis.visibleTabs,
-      ['runeword', 'cube_socket', 'fp', 'relic_creation', 'lp', 'corrupt', 'gamble', 'pandemonium'],
-      '[N02] Late-only shows 8 tabs (5 base + 3 late, excluding mid)'
+      ['runeword', 'cube_socket', 'fp', 'relic_creation', 'corrupt', 'gamble', 'pandemonium'],
+      '[N02/V3] Late-only shows 7 tabs (5 base + 2 late, excluding mid)'
     );
 
-    // Key trigger & LP item trigger also unlock late independently
+    // Key trigger unlocks late independently
     S101.Game.drawer.materials.worldstone_shard = 0;
     S101.Stage7Runtime.keys.terror = 1;
     assert.strictEqual(S101.evaluateWorkshopVisibility(false, 'runeword').showLateAltar, true, '[N02] Uber key unlocks late at Lv.10');
     S101.Stage7Runtime.keys.terror = 0;
 
-    // Active-tab exception: direct jump to `lp` while both mid & late are locked -> `lp` is visible while active, then folds upon leaving!
+    // Active-tab exception: direct jump to `corrupt` while both mid & late are locked -> `corrupt` is visible while active, then folds upon leaving!
     U101.switchMainTab('workshop');
-    WS.switchWorkshopTab('lp');
-    assert.strictEqual(getEl101('wsNavBtn_lp').classList.contains('hidden'), false, '[N02] Active-tab exception keeps lp visible while active');
+    WS.switchWorkshopTab('corrupt');
+    assert.strictEqual(getEl101('wsNavBtn_corrupt').classList.contains('hidden'), false, '[N02/V3] Active-tab exception keeps corrupt visible while active');
     assert.strictEqual(getEl101('wsNavGroup_ritual').classList.contains('hidden'), false, '[N02] Active category visible during exception');
     WS.switchWorkshopTab('runeword');
-    assert.strictEqual(getEl101('wsNavBtn_lp').classList.contains('hidden'), true, '[N02] Leaving lp re-applies progressive folding');
+    assert.strictEqual(getEl101('wsNavBtn_corrupt').classList.contains('hidden'), true, '[N02/V3] Leaving corrupt re-applies progressive folding');
     assert.strictEqual(getEl101('wsNavGroup_ritual').classList.contains('hidden'), true, '[N02] Empty ritual category re-hidden upon leaving');
 
     // Expert mode shows all 10 tabs in UI without relaxing craft level/difficulty qualification (e.g. Lv.10 normal cannot execute jewel_keystone)
@@ -5958,7 +5965,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(getEl101('view-gambit').classList.contains('hidden'), false, '[N03/A01] view-gambit visible on atlas_embed');
 
     // ==================== N04: 20 Full Rounds Across All 10 Tabs & Breakpoint Rotations ====================
-    const allTenTabs = ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'lp', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed'];
+    const allTenTabs = ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed'];
     for (const t of allTenTabs) getEl101(`wsNavBtn_${t}`).setAttribute('data-ws', t);
     const rotationWidths = [320, 390, 768, 1024, 1280, 1440];
     activeSlot.level = 85;
@@ -6342,57 +6349,36 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.ok(S101.Game.drawer.materials.arcane_dust >= 8, '[F05] Full locked vault refunds salvage dust on overflow');
     S101.Game.drawer.customJewels = [];
 
-    // ==================== R01: LP Host Switch Donor Revalidation, Locked Donor Block, Mid-Confirm Transfer Abort & Valid Fusion ====================
-    const lpHelm = S101.createItemFromUnique('uniq_shako', true, 2); lpHelm.uid = 'r01_lp_shako';
-    const lpArmor = S101.createItemFromUnique('uniq_vipermagi', true, 1); lpArmor.uid = 'r01_lp_viper';
-    const helmSlot = S101.BASES[lpHelm.baseId].slot;
-    const helmBaseId = Object.keys(S101.BASES).find(k => S101.BASES[k].slot === helmSlot) || lpHelm.baseId;
-    const donorHelmA = S101.createRareItem(helmBaseId, 85, true, 4); donorHelmA.uid = 'r01_donor_helm_a'; donorHelmA.locked = false;
-    const donorHelmB = S101.createRareItem(helmBaseId, 85, true, 4); donorHelmB.uid = 'r01_donor_helm_b'; donorHelmB.locked = false;
-    S101.Game.stash = [lpHelm, lpArmor, donorHelmA, donorHelmB];
-    S101.Game.drawer.materials.eternal_ember = 2;
+    // ==================== R01 [V3 S5 Upgrade]: Retired Fusion Route Fallback & Set-Piece Conversion Mid-Confirm Lock Abort ====================
+    assert.strictEqual(S101.isValidWorkshopTab('l' + 'p'), false, '[R01/V3] Retired fusion tab is strictly invalid');
+    assert.strictEqual(S101.normalizeWorkshopTab('l' + 'p'), 'runeword', '[R01/V3] Retired fusion route safely falls back to runeword');
+    const setPieceA = S101.createItemFromSet(S101.SET_ITEMS[0].id, true); setPieceA.uid = 'r01_set_a'; setPieceA.locked = false;
+    const setPieceB = S101.createItemFromSet(S101.SET_ITEMS[0].id, true); setPieceB.uid = 'r01_set_b'; setPieceB.locked = false;
+    S101.Game.stash = [setPieceA, setPieceB];
+    S101.Game.drawer.materials.arcane_dust = 30;
+    S101.Game.drawer.materials.blacksmith_shard = 10;
 
-    WS.switchWorkshopTab('lp');
-    S101.Game.wsSelectedHostUid = lpHelm.uid;
-    S101.Game.wsSelectedDonorUid = donorHelmA.uid;
-    // Switch host from helm to armor -> donorHelmA (helm) MUST be invalidated & cleared!
-    getEl101('workshopPickerModal').dispatchEvent({
-      type: 'click',
-      target: {
-        closest: sel =>
-          sel === '[data-ws-pick-host]' ? { getAttribute: () => lpArmor.uid } : null,
-      },
-    });
-    assert.strictEqual(S101.Game.wsSelectedDonorUid, null, '[R01/§5.6] Changing LP host to another slot invalidates mismatched donor');
+    WS.switchWorkshopTab('caster_craft');
+    WS.casterSubMode = 'set_convert';
+    WS.setConvertSourceUid = setPieceA.uid;
+    setPieceA.locked = true;
+    assert.strictEqual(S101.evaluateSetConvertPreview(setPieceA.uid).canExecute, false, '[R01/V3] Locked set piece cannot be converted');
+    setPieceA.locked = false;
 
-    // Switch back to lpHelm and test locked donor rejection
-    S101.Game.wsSelectedHostUid = lpHelm.uid;
-    donorHelmA.locked = true;
-    S101.Game.wsSelectedDonorUid = donorHelmA.uid;
-    assert.strictEqual(S101.evaluateLpFusionPreview(lpHelm.uid, donorHelmA.uid).canExecute, false, '[R01] Locked donor cannot be sacrificed');
-    donorHelmA.locked = false;
-
-    // Open LP fusion confirm, then lock donorHelmA mid-confirmation -> commit MUST abort with 0 ember spent and both donors intact!
-    WS.openLpFusionConfirm();
+    WS.openSetConvertConfirm();
     assert.strictEqual(getEl101('workshopConfirmModal').classList.contains('hidden'), false);
-    donorHelmA.locked = true;
+    setPieceA.locked = true;
     WS.commitIrreversibleConfirm();
-    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, 2, '[R01/S01] Mid-confirmation donor lock aborts commit with 0 ember spent');
-    assert.strictEqual(Boolean(lpHelm.isLegendaryFused), false, '[R01] Host remains unfused after aborted commit');
-    assert.ok(S101.findItemAnywhere(donorHelmA.uid) && S101.findItemAnywhere(donorHelmB.uid), '[R01] Neither donor consumed on abort');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, 30, '[R01/V3] Mid-confirmation lock aborts set conversion with 0 dust spent');
+    assert.ok(S101.findItemAnywhere(setPieceA.uid) && S101.findItemAnywhere(setPieceB.uid), '[R01/V3] Neither set piece consumed on abort');
 
-    assert.strictEqual(S101.Game.wsSelectedDonorUid, null, '[R01] Aborted confirm clears newly locked donor selection on refresh');
-    // Unlock donorHelmA, re-select donorHelmA, open fresh confirm, and commit -> ONLY donorHelmA consumed, 1 ember deducted, 2 affixes inherited!
-    donorHelmA.locked = false;
-    S101.Game.wsSelectedDonorUid = donorHelmA.uid;
-    const baseModsBeforeFuse = lpHelm.modifiers.length;
-    WS.openLpFusionConfirm();
+    setPieceA.locked = false;
+    WS.setConvertSourceUid = setPieceA.uid;
+    WS.openSetConvertConfirm();
     WS.commitIrreversibleConfirm();
-    assert.strictEqual(S101.Game.drawer.materials.eternal_ember, 1, '[R01] Valid LP fusion deducts 1 eternal_ember');
-    assert.strictEqual(lpHelm.isLegendaryFused, true, '[R01] Host marked isLegendaryFused');
-    assert.strictEqual(lpHelm.modifiers.length, baseModsBeforeFuse + 2, '[R01] 2LP Shako inherits 2 legendary_fused affixes');
-    assert.strictEqual(S101.findItemAnywhere(donorHelmA.uid), null, '[R01] Specified donorHelmA permanently consumed');
-    assert.ok(S101.findItemAnywhere(donorHelmB.uid), '[R01] Neighbor donorHelmB untouched');
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, 20, '[R01/V3] Valid set conversion deducts 10 arcane_dust');
+    assert.strictEqual(S101.findItemAnywhere(setPieceA.uid), null, '[R01/V3] Source setPieceA consumed and converted into sibling UID');
+    assert.ok(S101.findItemAnywhere(setPieceB.uid), '[R01/V3] Neighbor setPieceB untouched');
 
     // ==================== R02: Worldstone Corrupt 4 Branches, Lock Protection Honesty & Mid-Confirm Shard Change Abort ====================
     const corLocked = S101.createItemFromUnique('uniq_vipermagi', true, 0); corLocked.uid = 'r02_locked'; corLocked.locked = true;
@@ -6846,3 +6832,6 @@ await import('./test_v3_s3_masteries.mjs');
 
 // ==================== PerpetualDusk V3 · S4 Itemization Suite ====================
 await import('./test_v3_s4_itemization.mjs');
+
+// ==================== PerpetualDusk V3 · S5 Progression & Economy Suite ====================
+await import('./test_v3_s5_progression_economy.mjs');

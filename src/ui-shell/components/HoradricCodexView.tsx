@@ -8,34 +8,147 @@ export interface HoradricCodexViewProps {
 export function HoradricCodexView(_props: HoradricCodexViewProps) {
   return (
     <Fragment>
-  {/* ==================== 独立浮层页：赫拉迪姆攻略圣典（右上角 📖 按钮直达） ==================== */}
-  <section id="view-codex" className="hidden space-y-3.5">
-    <div className="d2-card p-3.5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b241c] pb-2.5">
-        <div className="flex items-center gap-2.5">
-          <button id="btnCodexBackToBattle" type="button" className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">← 返回征战</button>
-          <h2 className="gothic-title text-base font-bold text-[#ead9bc]">赫拉迪姆攻略圣典</h2>
+      {/* ==================== 独立页：赫拉迪姆圣典 (16_CODEX_REFACTOR.md C01–C22) ==================== */}
+      <section id="view-codex" className="hidden pd-codex-section space-y-3">
+        <div className="d2-card rounded-md p-3 sm:p-3.5 space-y-3 border border-[#403427]">
+          {/* §2.1 紧凑顶栏 (52–64px)：明确区分普通返回、跨页来源返回、手机目录抽屉开关 (<=48px) 与常驻搜索 */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#403427] pb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                id="btnCodexBackToBattle"
+                type="button"
+                aria-label="返回征战主视图"
+                className="ruin-btn-ember px-2.5 py-1.5 text-xs font-semibold shrink-0 pd-touch-target"
+              >
+                ← 返回征战
+              </button>
+              <button
+                id="btnCodexCrossPageReturn"
+                type="button"
+                className="hidden ruin-btn px-2.5 py-1.5 text-xs font-semibold text-[#d5a65c] border-[#80623b] shrink-0 pd-touch-target"
+              >
+                ← 返回跨页来源
+              </button>
+              <h2 className="gothic-title text-base sm:text-lg font-bold text-[#e4c99b] truncate">赫拉迪姆圣典</h2>
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[290px]">
+              <button
+                id="btnToggleCodexNavDrawer"
+                type="button"
+                aria-expanded="false"
+                aria-controls="codexSubTabNav"
+                className="lg:hidden ruin-btn px-2.5 py-1.5 text-xs font-semibold text-[#e4c99b] shrink-0 pd-touch-target"
+              >
+                目录 ☰
+              </button>
+              <div className="relative flex-1">
+                <input
+                  id="inpInGameCodexSearch"
+                  type="text"
+                  placeholder="搜索装备、配方、职业或机制…"
+                  aria-label="全局检索赫拉迪姆圣典"
+                  className="w-full bg-[#0b0908] border border-[#403427] pl-3 pr-7 py-1.5 text-xs text-[#e4c99b] placeholder-[#786d5e] rounded focus:outline-none focus:border-[#d5a65c]"
+                />
+                <button
+                  id="btnClearCodexInputX"
+                  type="button"
+                  aria-label="清空圣典检索词"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-xs text-[#a4937d] hover:text-[#e4c99b]"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* §3.1 单一导航树：桌面左分组侧栏 (190–220px) + 手机抽屉共用同一 #codexSubTabNav（无重复按钮 ID） */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+            <nav
+              id="codexSubTabNav"
+              aria-label="赫拉迪姆圣典八章目录"
+              className="hidden lg:flex lg:col-span-3 flex-col gap-3 p-2.5 rounded bg-[#15110e] border border-[#403427] text-xs"
+            >
+              <div className="space-y-1">
+                <div className="px-2 text-[11px] font-bold text-[#a4937d] uppercase tracking-wider">新手指南</div>
+                <button
+                  type="button"
+                  data-codex-tab="walkthrough"
+                  aria-current="page"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded font-semibold"
+                >
+                  成长路线
+                </button>
+                <button
+                  type="button"
+                  data-codex-tab="build_master_guide"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  构筑指南
+                </button>
+              </div>
+
+              <div className="space-y-1 pt-2 border-t border-[#403427]/60">
+                <div className="px-2 text-[11px] font-bold text-[#a4937d] uppercase tracking-wider">装备与配方</div>
+                <button
+                  type="button"
+                  data-codex-tab="runewords"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  符文之语
+                </button>
+                <button
+                  type="button"
+                  data-codex-tab="class_sets"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  职业套装
+                </button>
+                <button
+                  type="button"
+                  data-codex-tab="mechanics"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  方块与挑战
+                </button>
+              </div>
+
+              <div className="space-y-1 pt-2 border-t border-[#403427]/60">
+                <div className="px-2 text-[11px] font-bold text-[#a4937d] uppercase tracking-wider">职业与机制</div>
+                <button
+                  type="button"
+                  data-codex-tab="masteries"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  双职矩阵
+                </button>
+                <button
+                  type="button"
+                  data-codex-tab="breakpoints"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  战斗断点
+                </button>
+                <button
+                  type="button"
+                  data-codex-tab="proprietary_systems"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  特有机制
+                </button>
+              </div>
+            </nav>
+
+            <div className="lg:col-span-9 min-w-0">
+              <div id="codexBreadcrumbBar" className="text-xs text-[#a4937d] mb-2 flex items-center justify-between">
+                <span id="codexActiveBreadcrumbLabel">新手指南 / 成长路线</span>
+                <span id="codexSearchStatusLive" aria-live="polite" className="mono-num"></span>
+              </div>
+              <div id="codexContentContainer" className="pd-codex-content"></div>
+            </div>
+          </div>
         </div>
-        <div className="w-full sm:w-72">
-          <input id="inpInGameCodexSearch" type="text" placeholder="检索共鸣 / 解锁 / 谐振 / 升华 / 专武 / 符文之语..." className="w-full bg-[#090807] border border-[#3d3328] px-3 py-1.5 text-xs text-[#ead9bc] focus:outline-none focus:border-[#b89252]" />
-        </div>
-      </div>
-
-      <div id="codexSubTabNav" className="flex flex-wrap items-center gap-1.5 text-xs">
-        <button type="button" data-codex-tab="walkthrough" className="codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold">1. 零基础开荒路线 (Lv.1→99)</button>
-        <button type="button" data-codex-tab="runewords" className="codex-tab-btn ruin-btn px-3 py-1.5">2. 符文之语全书 (实时比对库存)</button>
-        <button type="button" data-codex-tab="masteries" className="codex-tab-btn ruin-btn px-3 py-1.5">3. 8修会×56双职阶位速查矩阵</button>
-        <button type="button" data-codex-tab="breakpoints" className="codex-tab-btn ruin-btn px-3 py-1.5">4. 25fps帧率断点与破免数学</button>
-        <button type="button" data-codex-tab="mechanics" className="codex-tab-btn ruin-btn px-3 py-1.5">5. 方块配方 / Lv.93橙链 / 红门Boss</button>
-        <button type="button" data-codex-tab="class_sets" className="codex-tab-btn ruin-btn px-3 py-1.5">6. 十三套绿装与双职契约 (53件)</button>
-        <button type="button" data-codex-tab="build_master_guide" className="codex-tab-btn ruin-btn px-3 py-1.5 text-amber-200 border-amber-600/60">7. ★萌新Build总纲 &amp; 2+3+华戒毕业表</button>
-        <button type="button" data-codex-tab="proprietary_systems" className="codex-tab-btn ruin-btn px-3 py-1.5 text-cyan-200 border-cyan-600/60 font-semibold">8. ★特有构建百科 (共鸣/解锁/谐振/升华)</button>
-      </div>
-
-      <div id="codexContentContainer" className="pt-1"></div>
-    </div>
-  </section>
-
+      </section>
     </Fragment>
   );
 }

@@ -8,7 +8,7 @@
  */
 
 import { verifyAcyclicEquipmentRequirementsV3 } from './compiler';
-import { DefinitionRegistryV3 } from './definitions';
+import type { DefinitionRegistryV3 } from './definitions';
 import {
   evaluateRunewordMatchOnItemV3,
   getCharmHeightFromItemV3,
@@ -16,6 +16,28 @@ import {
   validateComprehensiveSlotLoadoutV3,
 } from './itemFactoryV3';
 import { validateRouteEquipmentLegalityV3 } from './masteryRoutes';
+import {
+  depositExpeditionLootAtCampV3,
+  type DifficultyIdV3,
+  type EndgameChallengeIdV3,
+  enterEndgameChallengeAtomicV3,
+  recordGrailUnlockOnSafeAcquireV3,
+  retreatWithExpeditionLossV3,
+  type WorldTierV3,
+} from './progressionAndLoot';
+import {
+  executeClaimFirstActChoiceOnSnapshotV3,
+  executeClaimGrailMilestoneOnSnapshotV3,
+  executeGambleItemOnSnapshotV3,
+  executeOrangeRecipeCraftOnSnapshotV3,
+  executeRepairItemOnSnapshotV3,
+  executeReviveMercenaryOnSnapshotV3,
+  executeRuneUpgradeThreeToOneOnSnapshotV3,
+  executeSalvageItemsOnSnapshotV3,
+  executeWorkshopCraftOnSnapshotV3,
+  type WorkshopCraftRequestV3,
+} from './workshopAndEconomy';
+import type { GrailVolumeIdV3 } from './itemCatalog';
 import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
 import {
   deepCloneV3,
@@ -24,23 +46,23 @@ import {
   validateDomainSnapshotV3,
 } from './saveProtocol';
 import {
-  CharacterSlotV3,
-  DomainIdV3,
-  DomainSnapshotV3,
-  EquipSlotV3,
-  IntentCommitResultV3,
-  IntentErrorCodeV3,
-  IntentFailureV3,
+  type CharacterSlotV3,
+  type DomainIdV3,
+  type DomainSnapshotV3,
+  type EquipSlotV3,
+  type IntentCommitResultV3,
+  type IntentErrorCodeV3,
+  type IntentFailureV3,
   isIntentFailureV3,
-  IntentPlanResultV3,
-  IntentPlanV3,
-  IntentV3,
-  MasteryIdV3,
-  MutexNodeChoiceV3,
-  RouteBranchV3,
-  RoutePolarityV3,
-  SkillSlotKeyV3,
-  SummonFormationPreferenceV3,
+  type IntentPlanResultV3,
+  type IntentPlanV3,
+  type IntentV3,
+  type MasteryIdV3,
+  type MutexNodeChoiceV3,
+  type RouteBranchV3,
+  type RoutePolarityV3,
+  type SkillSlotKeyV3,
+  type SummonFormationPreferenceV3,
 } from './types';
 
 export interface IV3DomainStoragePort {
@@ -729,6 +751,9 @@ function simulateIntentOnClone(
           ? `runeword_superior:${rwEval.matchedRuneword.id}`
           : `runeword:${rwEval.matchedRuneword.id}`;
         deltas.push(`form_runeword:${hostUid}=${rwEval.matchedRuneword.id}`);
+        if (sl.atSafeZone) {
+          recordGrailUnlockOnSafeAcquireV3(next, host);
+        }
       }
 
       // Warn even when socketing into unequipped host if child is a duplicate keystone jewel on character
@@ -876,6 +901,247 @@ function simulateIntentOnClone(
       const holdErrMerc = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
       if (holdErrMerc) return holdErrMerc;
       deltas.push(`set_mercenary:${sl.slotId}:${String(mercenaryId)}`);
+      break;
+    }
+
+    case 'workshop_craft': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'workshop_craft requires intent.slot');
+      }
+      const craftArgs = (intent.args || {}) as Omit<WorkshopCraftRequestV3, 'slotId'>;
+      const res = executeWorkshopCraftOnSnapshotV3(
+        next,
+        { ...craftArgs, slotId: intent.slot },
+        registry
+      );
+      if (isIntentFailureV3(res)) return res;
+      goldCost = res.preview.goldCost;
+      Object.assign(matCosts, res.preview.materialsCost);
+      for (const rw of res.preview.riskWarnings) risks.push(rw);
+      deltas.push(`workshop_craft:${res.preview.action}:${res.resultUid}:fp=${res.fpSpent}:${res.detail}`);
+      break;
+    }
+
+    case 'craft_orange_recipe': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'craft_orange_recipe requires intent.slot');
+      }
+      const { recipeIdOrName, sourceBlueUid, chosenElement, newUidOverride, strictStageGate } = (intent.args || {}) as {
+        recipeIdOrName: string;
+        sourceBlueUid: string;
+        chosenElement?: 'fire' | 'cold' | 'light' | 'poison';
+        newUidOverride?: string;
+        strictStageGate?: boolean;
+      };
+      const res = executeOrangeRecipeCraftOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+        recipeIdOrName,
+        sourceBlueUid,
+        chosenElement,
+        newUidOverride,
+        registry,
+        strictStageGate,
+      });
+      if (isIntentFailureV3(res)) return res;
+      goldCost = 2000;
+      deltas.push(`craft_orange_recipe:${res.recipeId}:${res.craftedUid}`);
+      break;
+    }
+
+    case 'upgrade_rune': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'upgrade_rune requires intent.slot');
+      }
+      const { runeUids, newUidOverride } = (intent.args || {}) as {
+        runeUids: [string, string, string];
+        newUidOverride?: string;
+      };
+      const res = executeRuneUpgradeThreeToOneOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+        runeUids,
+        newUidOverride,
+      });
+      if (isIntentFailureV3(res)) return res;
+      deltas.push(`upgrade_rune:${res.nextRuneId}:${res.upgradedRuneUid}`);
+      break;
+    }
+
+    case 'salvage_item': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'salvage_item requires intent.slot');
+      }
+      const { itemUids } = (intent.args || {}) as { itemUids: string[] };
+      if (!Array.isArray(itemUids) || itemUids.length === 0) {
+        return makeFailure('ILLEGAL', 'args.itemUids', 'non_empty_array', itemUids, 'itemUids must be non-empty array');
+      }
+      const res = executeSalvageItemsOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+        itemUids,
+        registry,
+      });
+      if (isIntentFailureV3(res)) return res;
+      for (const ex of res.preview.excludedItems) {
+        reasons.push(`EXCLUDED:${ex.uid}:${ex.reason}:${ex.remainingLoadoutRefs.join('|')}`);
+      }
+      deltas.push(`salvage_items:${res.salvagedUids.length}`);
+      break;
+    }
+
+    case 'gamble_item': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'gamble_item requires intent.slot');
+      }
+      const { familyCode, newUidOverride } = (intent.args || {}) as { familyCode: string; newUidOverride?: string };
+      const res = executeGambleItemOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+        familyCode,
+        newUidOverride,
+        registry,
+      });
+      if (isIntentFailureV3(res)) return res;
+      goldCost = res.goldSpent;
+      deltas.push(`gamble_item:${familyCode}:${res.quality}:${res.gambledUid}`);
+      break;
+    }
+
+    case 'repair_item': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'repair_item requires intent.slot');
+      }
+      const { itemUid } = (intent.args || {}) as { itemUid: string };
+      const res = executeRepairItemOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+        itemUid,
+      });
+      if (isIntentFailureV3(res)) return res;
+      goldCost = res.goldSpent;
+      deltas.push(`repair_item:${itemUid}:+${res.restoredDurability}`);
+      break;
+    }
+
+    case 'revive_mercenary': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'revive_mercenary requires intent.slot');
+      }
+      const res = executeReviveMercenaryOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+      });
+      if (isIntentFailureV3(res)) return res;
+      goldCost = res.goldSpent;
+      deltas.push(`revive_mercenary:${intent.slot}`);
+      break;
+    }
+
+    case 'claim_grail_milestone': {
+      const { volume, milestonePct } = (intent.args || {}) as { volume: GrailVolumeIdV3; milestonePct: 50 | 100 };
+      const res = executeClaimGrailMilestoneOnSnapshotV3({
+        nextSnapshot: next,
+        volume,
+        milestonePct,
+      });
+      if (isIntentFailureV3(res)) return res;
+      deltas.push(`claim_grail_milestone:${res.rewardKey}:${res.materialKey}+${res.amount}`);
+      break;
+    }
+
+    case 'claim_first_act_reward': {
+      if (!intent.slot) {
+        return makeFailure('ILLEGAL', 'intent.slot', 'existing_slot_id', intent.slot, 'claim_first_act_reward requires intent.slot');
+      }
+      const { rewardTier, chosenIdOrAlias, newUidOverride } = (intent.args || {}) as {
+        rewardTier: 'nightmare_act1_jewel' | 'hell_act1_sunder';
+        chosenIdOrAlias: string;
+        newUidOverride?: string;
+      };
+      const res = executeClaimFirstActChoiceOnSnapshotV3({
+        nextSnapshot: next,
+        slotId: intent.slot,
+        rewardTier,
+        chosenIdOrAlias,
+        newUidOverride,
+      });
+      if (isIntentFailureV3(res)) return res;
+      deltas.push(`claim_first_act_reward:${res.rewardKey}:${res.grantedUid}`);
+      break;
+    }
+
+    case 'set_tracked_target': {
+      const { targetId } = (intent.args || {}) as { targetId: string | null };
+      if (targetId !== null && (typeof targetId !== 'string' || !targetId.trim())) {
+        return makeFailure('ILLEGAL', 'args.targetId', 'string|null', targetId, 'Invalid targetId');
+      }
+      const prevTarget = next.account.trackedTargetId ?? null;
+      if (prevTarget && targetId && prevTarget !== targetId) {
+        risks.push(`REPLACES_TRACKED_TARGET:${prevTarget}->${targetId}`);
+      }
+      next.account.trackedTargetId = targetId;
+      deltas.push(`set_tracked_target:${String(targetId)}`);
+      break;
+    }
+
+    case 'safe_deposit_expedition': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const { clearedDifficulty, clearedWorldTier, clearedNodeId, victoryOnD15 } = (intent.args || {}) as {
+        clearedDifficulty?: DifficultyIdV3;
+        clearedWorldTier?: WorldTierV3;
+        clearedNodeId?: string;
+        victoryOnD15?: boolean;
+      };
+      const res = depositExpeditionLootAtCampV3({
+        snapshot: next,
+        slotId: slOrErr.slotId,
+        clearedDifficulty,
+        clearedWorldTier,
+        clearedNodeId,
+        victoryOnD15,
+      });
+      if (res.ok === false) {
+        const err = res as { ok: false; reason: string; requiredSlots: number; availableSlots: number };
+        return makeFailure('FULL', 'stagingUids', err.requiredSlots, err.availableSlots, err.reason);
+      }
+      deltas.push(`safe_deposit:${slOrErr.slotId}:items=${res.depositedItemUids.length}:grail=${res.newlyUnlockedGrailKeys.length}`);
+      break;
+    }
+
+    case 'risky_retreat_expedition': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const { uncommittedBagUids } = (intent.args || {}) as { uncommittedBagUids?: string[] };
+      const res = retreatWithExpeditionLossV3({
+        snapshot: next,
+        slotId: slOrErr.slotId,
+        uncommittedBagUids,
+      });
+      risks.push('EXPEDITION_LOSSY_RETREAT_FORFEITS_STAGED_LOOT');
+      deltas.push(`risky_retreat:${slOrErr.slotId}:lost=${res.lostItemUids.length}`);
+      break;
+    }
+
+    case 'enter_endgame_challenge': {
+      const slOrErr = requireActiveAliveSlot(intent.slot);
+      if ('ok' in slOrErr) return slOrErr;
+      const { challengeId, worldTier } = (intent.args || {}) as {
+        challengeId: EndgameChallengeIdV3;
+        worldTier?: WorldTierV3;
+      };
+      const res = enterEndgameChallengeAtomicV3({
+        snapshot: next,
+        slotId: slOrErr.slotId,
+        challengeId,
+        worldTier,
+      });
+      if (res.ok === false) {
+        const err = res as { ok: false; code: 'ILLEGAL' | 'COST' | 'UNSAFE'; reason: string };
+        return makeFailure(err.code, 'args.challengeId', challengeId, null, err.reason);
+      }
+      deltas.push(`enter_challenge:${challengeId}:resumed=${res.resumedExisting}`);
       break;
     }
 

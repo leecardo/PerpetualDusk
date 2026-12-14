@@ -467,6 +467,51 @@ function materializeItemEffects(
     }
   }
 
+  // S5 Corruption modifier (`ECONOMY.md` line 35: "30%全抗+8 ... 20%血上限−5%")
+  if (item.flags.corrupted && item.flags.corruptModEffectId === 'res_all_8') {
+    collected.push({
+      id: `${item.uid}:corrupt::res_all_8`,
+      key: 'res_all',
+      scope: 'self',
+      op: 'flat',
+      rawValue: 8,
+      normalizedValue: 0.08,
+      unit: 'pct_point',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: item.uid,
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: [],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand,
+    });
+  } else if (item.flags.corrupted && item.flags.corruptModEffectId === 'max_life_minus_5pct') {
+    collected.push({
+      id: `${item.uid}:corrupt::max_life_minus_5pct`,
+      key: 'life',
+      scope: 'self',
+      op: 'inc',
+      rawValue: -5,
+      normalizedValue: -0.05,
+      unit: 'pct_point',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: item.uid,
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: [],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand,
+    });
+  }
+
   // Socketed child items in socket order — skipped when an active Runeword replaces single-rune effects!
   // (CATALOG.md line 62: "符语生效替换单镶效果，保留底材")
   if (item.quality !== 'runeword') {

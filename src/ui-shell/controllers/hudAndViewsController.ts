@@ -886,12 +886,18 @@ export function renderGambitAndAtlasView() {
   }
 }
 
-export function renderGrailView() {
-  const b = getGrailBonuses();
-  const navPctEl = document.getElementById('navGrailPctBadge');
-  if (navPctEl) navPctEl.textContent = `${b.completionPct}%`;
-  if (Game.activeTab !== 'grail') return;
+let _lastGrailRenderSig = '';
 
+function escapeGrailHtml(raw: any): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function renderGrailView(forceRedraw = false) {
+  const b = getGrailBonuses();
   const pinUniques = UNIQUES.filter(u => u.isWt3PinnacleRelic);
   const regUniques = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic);
   const miUniques = UNIQUES.filter(u => u.isMonsterInfrequent);
@@ -903,234 +909,445 @@ export function renderGrailView() {
   const runeGot = Game.grail.runes.size;
   const totalAll = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
   const gotAll = regUniqGot + miGot + pinGot + setGot + rwGot + runeGot;
+  const isFullAll = totalAll > 0 && gotAll === totalAll;
+  // G05 & ECONOMY.md line 49: Strict integer completion — 201/202 or 396/397 NEVER displays 100%!
+  const displayPct = totalAll <= 0 || gotAll <= 0 ? 0 : isFullAll ? 100 : Math.min(99, Math.floor((gotAll * 100) / totalAll));
+
+  const navPctEl = document.getElementById('navGrailPctBadge');
+  if (navPctEl) navPctEl.textContent = `${displayPct}%`;
+  if (Game.activeTab !== 'grail') return;
+
+  const curCat = (Game as any).grailCategoryFilter || 'all';
+  const curStatus = (Game as any).grailStatusFilter || 'all';
+  const rawQuery = String((Game as any).grailSearchQuery || '');
+  const kw = rawQuery.trim().toLowerCase();
+  const deepLinkTipKey = String((Game as any)._grailDeepLinkTipKey || '');
+  const pinnedTipKey = String((Game as any)._grailPinnedTipKey || '');
+  const activeSlotId = typeof ChronicleRuntime !== 'undefined' ? String(ChronicleRuntime.activeSlotId || '') : '';
+  const realmLabel =
+    typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.getActiveSlot?.()?.realm === 'hardcore'
+      ? '专家共享域'
+      : '当前共享域';
+
+  const sig = [
+    activeSlotId,
+    realmLabel,
+    gotAll,
+    totalAll,
+    pinGot,
+    regUniqGot,
+    miGot,
+    setGot,
+    rwGot,
+    runeGot,
+    curCat,
+    curStatus,
+    rawQuery,
+    deepLinkTipKey,
+    pinnedTipKey,
+  ].join('||');
+  if (!forceRedraw && sig === _lastGrailRenderSig) {
+    return;
+  }
+  _lastGrailRenderSig = sig;
+
+  const crownTitle = isFullAll
+    ? '永恒圣杯大圆满'
+    : b.completionPct >= 90
+      ? '圣杯冠冕宗师'
+      : b.completionPct >= 65
+        ? '庇护所大贤者'
+        : b.completionPct >= 35
+          ? '赫拉迪姆学者'
+          : '圣殿寻宝学徒';
+
+  const crownEl = document.getElementById('grailActiveCrownDomainLabel');
+  if (crownEl) {
+    crownEl.textContent = `${crownTitle} · ${realmLabel}`;
+  }
 
   const badgeEl = document.getElementById('grailProgressBadge');
   if (badgeEl) {
-    badgeEl.textContent = `总收集 ${gotAll}/${totalAll} (${b.completionPct}%) · 暗金 ${regUniqGot + miGot + pinGot}/${UNIQUES.length} · 绿装 ${setGot}/${SET_ITEMS.length} · 符语 ${rwGot}/${RUNEWORDS.length} · 符文 ${runeGot}/${RUNES.length}`;
+    badgeEl.textContent = `${gotAll} / ${totalAll} · ${displayPct}%${!isFullAll && totalAll - gotAll <= 3 && totalAll > 0 ? `（还差 ${totalAll - gotAll} 件）` : ''}`;
   }
   const fillEl = document.getElementById('grailProgressBarFill');
-  if (fillEl) fillEl.style.width = `${b.completionPct}%`;
+  if (fillEl) fillEl.style.width = `${displayPct}%`;
+
+  const milestones = [
+    { th: 35, title: '赫拉迪姆学者', desc: '符语下限提升至 6% · 赌博 ×1.18', reached: b.completionPct >= 35 },
+    { th: 65, title: '庇护所大贤者', desc: '符语下限提升至 12% · 赌博 ×1.35 · 谐振 8%', reached: b.completionPct >= 65 },
+    { th: 90, title: '圣杯冠冕宗师', desc: '符语下限提升至 20% · 赌博 ×1.60 · 谐振 15%', reached: b.completionPct >= 90 },
+    { th: 100, title: '永恒圣杯大圆满', desc: '全图鉴点亮纪念成就（不影响 72h 离线时长）', reached: isFullAll },
+  ];
 
   const stepsEl = document.getElementById('grailMilestoneSteps');
   if (stepsEl) {
-    const milestones = [
-      [35, '35% 赫拉迪姆学者', '符语下限+6% · 赌博×1.18'],
-      [65, '65% 庇护所大贤者', '符语下限+12% · 基石谐振+8%'],
-      [90, '90% 圣杯冠冕宗师', '符语下限+20% · 基石谐振+15%'],
-      [100, '100% 永恒圣杯大圆满', '全图鉴点亮 · 不朽刷宝冠冕']
-    ] as const;
-    stepsEl.innerHTML = milestones.map(([th, title, desc]) => {
-      const hit = b.completionPct >= th;
-      return `
-        <div class="px-2.5 py-1.5 rounded border ${hit ? 'bg-amber-950/45 border-amber-500/70 text-amber-200' : 'bg-stone-950/75 border-stone-800 text-stone-500'}">
-          <div class="font-bold">${hit ? '★ ' : '🔒 '}${title}</div>
-          <div class="text-[10px] ${hit ? 'text-amber-100/85' : 'text-stone-500'}">${desc}</div>
-        </div>
-      `;
-    }).join('');
+    let markedNext = false;
+    stepsEl.innerHTML = milestones
+      .map(m => {
+        const isNext = !m.reached && !markedNext;
+        if (isNext) markedNext = true;
+        const marker = m.reached ? '◆' : isNext ? '◈' : '◇';
+        const cls = m.reached ? 'text-[#e4c99b] font-bold' : isNext ? 'text-[#d5a65c] font-semibold' : 'text-[#a4937d]';
+        const alignStyle =
+          m.th === 100 ? 'right:0;' : m.th === 90 ? 'left:88%;transform:translateX(-50%);' : `left:${m.th}%;transform:translateX(-50%);`;
+        return `<span class="absolute top-0 whitespace-nowrap ${cls}" style="${alignStyle}" title="${escapeGrailHtml(m.title)}：${escapeGrailHtml(m.desc)}">${marker} ${m.th}%</span>`;
+      })
+      .join('');
+  }
+
+  const nextHintEl = document.getElementById('grailNextTargetHint');
+  if (nextHintEl) {
+    const nextM = milestones.find(m => !m.reached);
+    nextHintEl.textContent =
+      totalAll === 0
+        ? '暂无藏品'
+        : isFullAll
+          ? '★ 全图鉴点亮 · 永恒圣杯大圆满'
+          : nextM
+            ? `下一阶 ${nextM.th}% · ${nextM.title}（${nextM.desc}）${totalAll - gotAll === 1 ? ' · 还差 1 件' : ''}`
+            : `还差 ${totalAll - gotAll} 件达成全图鉴点亮`;
   }
 
   const sumEl = document.getElementById('grailBonusesSummary');
   if (sumEl) {
     sumEl.innerHTML = `
-      <div>· 圣杯冠冕：<span class="font-bold q-unique">${b.milestoneTitle}</span></div>
-      <div>· 符语变量神恩：<span class="font-bold text-amber-200">${b.rwRollFloorRatio > 0 ? `防极低垫底 +${Math.round(b.rwRollFloorRatio * 100)}%` : '集满35%解锁'}</span></div>
-      <div>· 基德赌博欧气：<span class="font-bold text-emerald-300">暗金/绿装 ×${b.gheedLuckMult}</span></div>
-      <div>· 锻造/LP倍率：<span class="font-bold q-fused">+${b.bonusFp} FP / LP×${b.lpMult}</span></div>
-      <div>· 全局寻宝/离线：<span class="font-bold text-yellow-300">+${b.bonusMf}% MF · ${b.maxOfflineHrs}h</span></div>
+      <div>· 当前冠冕：<span class="font-bold q-unique">${escapeGrailHtml(crownTitle)}</span></div>
+      <div>· 符语变量下限：<span class="font-bold text-amber-200">${b.rwRollFloorRatio > 0 ? `提升至 ${Math.round(b.rwRollFloorRatio * 100)}%` : '未达 35%（当前 0%）'}</span></div>
+      <div>· 基德赌博倍率：<span class="font-bold text-emerald-300">×${b.gheedLuckMult}</span></div>
+      <div>· 锻造潜能神恩：<span class="font-bold q-fused">+${b.bonusFp} FP</span></div>
+      <div>· 双职基石谐振：<span class="font-bold text-cyan-200">${b.grailSynergyPct ? `${b.grailSynergyPct}%` : '未达 65%（当前 0%）'}</span></div>
+      <div>· 全局寻宝 / 离线：<span class="font-bold text-yellow-300">+${b.bonusMf}% MF · 固定 ${b.offlineCapHours || 72}h</span></div>
     `;
   }
 
   const actBossNames: Record<number, string> = {
-    1: '第1幕魔神·安达利尔',
-    2: '第2幕魔神·督瑞尔',
-    3: '第3幕魔神·墨菲斯托',
-    4: '第4幕魔神·恐惧魔君',
-    5: '第5幕魔神·巴尔'
+    1: '第1幕·安达利尔',
+    2: '第2幕·督瑞尔',
+    3: '第3幕·墨菲斯托',
+    4: '第4幕·迪亚波罗',
+    5: '第5幕·巴尔',
   };
-  const allCards = [
-    ...regUniques.map(u => {
-      const ql = u.qlvl || 30;
-      const rTier = getUniqueGrailRarityTier(u);
-      const tierHint = rTier.tier === 'T0'
-        ? '地狱 85+ 高危区 / 恐怖地带 (太古圣杯级极低掉率)'
-        : (rTier.tier === 'T1' ? '地狱精英与守关魔神 (流派核心级稀有掉率)' : (ql >= 52 ? '噩梦后期 / 地狱精英与魔神' : '普通后期 / 噩梦各幕首领'));
-      return {
-        cat: 'uniques',
-        tipKey: `uniq:${u.id}`,
-        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
-        name: u.name,
-        sub: `${BASES[u.baseId]?.name || u.baseId} · ${rTier.badge} (qlvl ${ql})`,
-        sourceHint: `掉落出处：怪物等级 mLvl ≥ ${Math.max(1, ql - 4)} · ${tierHint}`,
-        ok: Game.grail.uniques.has(u.id),
-        cls: rTier.tier === 'T0' ? 'text-amber-300' : 'q-unique'
-      };
-    }),
+
+  interface GrailUiCard {
+    cat: string;
+    tipKey: string;
+    rawId: string;
+    setId?: string;
+    iconUri: string;
+    name: string;
+    sub: string;
+    shortSource: string;
+    sourceHint: string;
+    ok: boolean;
+    cls: string;
+    codexJumpTab: string | null;
+    codexJumpLabel: string | null;
+  }
+
+  const allCards: GrailUiCard[] = [
     ...pinUniques.map(u => ({
       cat: 'pinnacle',
       tipKey: `uniq:${u.id}`,
+      rawId: u.id,
       iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
       name: u.name,
-      sub: `${BASES[u.baseId]?.name || u.baseId} · 💀绝望深渊III巅峰限定圣物`,
-      sourceHint: `巅峰限定：地狱【绝望深渊 III (WT3)】讨伐 Lv.115 堕天死神·马萨伊尔 100% 专属掉落（保底 2~3 LP）`,
+      sub: `${BASES[u.baseId]?.name || u.baseId} · 巅峰限定圣物`,
+      shortSource: '地狱 WT2+ 巅峰死神挑战限定',
+      sourceHint: '巅峰限定：地狱绝望巅峰讨伐堕天死神·马萨伊尔专属掉落（终局限定圣物）',
       ok: Game.grail.uniques.has(u.id),
-      cls: 'text-cyan-300'
+      cls: 'text-cyan-300',
+      codexJumpTab: 'mechanics',
+      codexJumpLabel: '查看终局挑战 ›',
     })),
+    ...regUniques.map(u => {
+      const ql = u.qlvl || 30;
+      const rTier = getUniqueGrailRarityTier(u);
+      const shortSrc = rTier.tier === 'T0' ? '地狱 85+ / 恐怖区' : ql >= 52 ? '噩梦后期 / 地狱首领' : '普通后期 / 噩梦首领';
+      return {
+        cat: 'uniques',
+        tipKey: `uniq:${u.id}`,
+        rawId: u.id,
+        iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
+        name: u.name,
+        sub: `${BASES[u.baseId]?.name || u.baseId} · ${rTier.badge}`,
+        shortSource: `${shortSrc} (mLvl≥${Math.max(1, ql - 4)})`,
+        sourceHint: `掉落出处：怪物等级 mLvl ≥ ${Math.max(1, ql - 4)} · ${shortSrc}`,
+        ok: Game.grail.uniques.has(u.id),
+        cls: rTier.tier === 'T0' ? 'text-amber-300' : 'q-unique',
+        codexJumpTab: 'build_master_guide',
+        codexJumpLabel: '查看构筑指南 ›',
+      };
+    }),
     ...miUniques.map(u => {
       const actNo = u.miBossAct || 1;
       return {
         cat: 'mis',
         tipKey: `uniq:${u.id}`,
+        rawId: u.id,
         iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'unique', uniqueId: u.id, baseId: u.baseId }, BASES[u.baseId]?.slot || '') : '',
         name: u.name,
-        sub: `${BASES[u.baseId]?.name || u.baseId} · ☣魔神专属特绿(MI)`,
-        sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（噩梦 0.12% / 地狱 0.22%~0.41% 长线追猎）`,
+        sub: `${BASES[u.baseId]?.name || u.baseId} · 魔神特绿 (MI)`,
+        shortSource: `定点：${actBossNames[actNo] || '守关魔神'}`,
+        sourceHint: `定点掉落：${actBossNames[actNo] || '守关魔神'}（固定机制 + 随机词缀栏，已点亮仍可持续追踪刷词缀）`,
         ok: Game.grail.uniques.has(u.id),
-        cls: 'text-lime-300'
+        cls: 'text-lime-300',
+        codexJumpTab: 'mechanics',
+        codexJumpLabel: '查看特绿机制 ›',
       };
     }),
     ...SET_ITEMS.map(si => {
       const fam = SET_FAMILIES[si.setId];
-      const famShort = fam ? fam.name.split(' ')[0] : '职业绿装';
+      const famShort = fam ? fam.name.split(' ')[0] : '职业套装';
       const ql = si.qlvl || 55;
-      const sTier = getSetGrailRarityTier(si);
       return {
         cat: 'sets',
         tipKey: `set:${si.id}`,
+        rawId: si.id,
+        setId: si.setId,
         iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri({ quality: 'set', setItemId: si.id, baseId: si.baseId }, BASES[si.baseId]?.slot || '') : '',
         name: si.name,
-        sub: `${famShort} (${fam ? `${fam.fullPieces}件满套` : '套装'}) · ${BASES[si.baseId]?.name || si.baseId} · ${sTier.badge}`,
-        sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神${sTier.tier === 'T1' ? ' (核心重器稀有)' : ''}，或祭坛同套转换`,
+        sub: `${famShort} · ${BASES[si.baseId]?.name || si.baseId}`,
+        shortSource: `噩梦+ 首领 / 工坊同套转换`,
+        sourceHint: `掉落出处：mLvl ≥ ${Math.max(1, ql - 6)} 精英/魔神，或在工坊执行同套转换`,
         ok: Boolean(Game.grail.sets && Game.grail.sets.has(si.id)),
-        cls: 'q-set'
+        cls: 'q-set',
+        codexJumpTab: 'class_sets',
+        codexJumpLabel: '查看套装效果 ›',
       };
     }),
     ...RUNEWORDS.map(rw => {
-      const seqStr = (rw.seq || []).map((rid: string) => {
-        const rObj = RUNE_MAP[rid];
-        return rObj ? `${rObj.order}#${rObj.name.split(' ')[1] || ''}` : rid;
-      }).join(' + ');
-      const rwBase = Object.values(BASES).find((bObj: any) => bObj && matchesRunewordBase(rw, bObj) && (bObj.maxSoc || 0) >= (rw.seq || []).length)
-        || Object.values(BASES).find((bObj: any) => bObj && matchesRunewordBase(rw, bObj));
+      const seqStr = (rw.seq || [])
+        .map((rid: string) => {
+          const rObj = RUNE_MAP[rid];
+          return rObj ? `${rObj.order}#` : rid;
+        })
+        .join('→');
+      const rwBase =
+        Object.values(BASES).find((bObj: any) => bObj && matchesRunewordBase(rw, bObj) && (bObj.maxSoc || 0) >= (rw.seq || []).length) ||
+        Object.values(BASES).find((bObj: any) => bObj && matchesRunewordBase(rw, bObj));
       const rwLi = calcRunewordEquipLevelInfo(rw);
       return {
         cat: 'runewords',
         tipKey: `rw:${rw.id}`,
+        rawId: rw.id,
         iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(rwBase ? { baseId: (rwBase as any).id } : null, (rwBase as any)?.slot || 'weapon') : '',
         name: rw.name,
-        sub: `${(rw.seq || []).length}孔${isOriginalRuneword(rw) ? '★原创' : '经典'}符语 · 常规Lv.${rwLi.reqLvl}${rwLi.starterBaseLv1Eligible ? '(新手底材Lv.1)' : ''} · [${seqStr}]`,
-        sourceHint: `唤醒方式：在祭坛/原地铁匠台向 ${(rw.seq || []).length} 孔非魔法底材按序镶入上述符文`,
+        sub: `${(rw.seq || []).length}孔 · Lv.${rwLi.reqLvl} · [${seqStr}]`,
+        shortSource: `${(rw.seq || []).length}孔白灰底按序唤醒`,
+        sourceHint: `唤醒方式：在营地工坊向 ${(rw.seq || []).length} 孔未腐化非魔法底材按序镶入 [${seqStr}]`,
         ok: Game.grail.runewords.has(rw.id),
-        cls: 'q-crafted'
+        cls: 'q-crafted',
+        codexJumpTab: 'runewords',
+        codexJumpLabel: '查看符语配方 ›',
       };
     }),
     ...RUNES.map(r => {
-      const dropWhere = r.order <= 12
-        ? '普通/噩梦/地狱全境 & 高塔女伯爵'
-        : (r.order <= 20 ? '噩梦/地狱女伯爵、灵魂熔炉或 3合1 升阶' : '地狱高阶裂隙/牛场/恐怖地带或 2合1 升阶');
+      const dropWhere =
+        r.order <= 11 ? '普通+ 全境 & D2 女伯爵' : r.order <= 22 ? '噩梦+ 女伯爵或三合一升阶' : '地狱高危区或三合一升阶';
       return {
         cat: 'runes',
         tipKey: `rune:${r.id}`,
+        rawId: r.id,
         iconUri: typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(r, 'rune') : '',
         name: r.name,
-        sub: `第 ${r.order}# 号赫拉迪姆古符文`,
+        sub: `第 ${r.order}# 号古符文`,
+        shortSource: dropWhere,
         sourceHint: `获取途径：${dropWhere}`,
         ok: Game.grail.runes.has(r.id),
-        cls: 'q-rune'
+        cls: 'q-rune',
+        codexJumpTab: 'runewords',
+        codexJumpLabel: '查关联符语 ›',
       };
-    })
+    }),
   ];
 
-  const curCat = (Game as any).grailCategoryFilter || 'all';
-  const curStatus = (Game as any).grailStatusFilter || 'all';
-  const kw = String((Game as any).grailSearchQuery || '').trim().toLowerCase();
+  // Single unified volume catalog (`15_GRAIL_REFACTOR.md §4.1`)
+  const catSpecs = [
+    { id: 'all', label: '全部藏品', got: gotAll, tot: totalAll },
+    { id: 'pinnacle', label: '巅峰圣物', got: pinGot, tot: pinUniques.length },
+    { id: 'uniques', label: '传世暗金', got: regUniqGot, tot: regUniques.length },
+    { id: 'mis', label: '魔神特绿', got: miGot, tot: miUniques.length },
+    { id: 'sets', label: '职业套装', got: setGot, tot: SET_ITEMS.length },
+    { id: 'runewords', label: '符文之语', got: rwGot, tot: RUNEWORDS.length },
+    { id: 'runes', label: '古符文', got: runeGot, tot: RUNES.length },
+  ];
 
   const catTabsEl = document.getElementById('grailCategoryTabs');
   if (catTabsEl) {
-    const catDefs = [
-      ['all', `🏆 全部 (${gotAll}/${totalAll})`],
-      ['pinnacle', `💀 绝望III圣物 (${pinGot}/${pinUniques.length})`],
-      ['uniques', `⚔ 传世暗金 (${regUniqGot}/${regUniques.length})`],
-      ['mis', `☣ 魔神特绿MI (${miGot}/${miUniques.length})`],
-      ['sets', `🌿 13套绿装 (${setGot}/${SET_ITEMS.length})`],
-      ['runewords', `📜 符文之语 (${rwGot}/${RUNEWORDS.length})`],
-      ['runes', `◈ 古符文 (${runeGot}/${RUNES.length})`]
-    ];
-    catTabsEl.innerHTML = catDefs.map(([cid, lbl]) => {
-      const on = curCat === cid;
-      return `<button type="button" data-grail-cat="${cid}" class="px-2.5 py-1 rounded border transition ${on ? 'ruin-btn-ember font-bold' : 'ruin-btn'}">${lbl}</button>`;
-    }).join('');
+    catTabsEl.innerHTML = catSpecs
+      .map(cs => {
+        const on = curCat === cs.id;
+        const pct = cs.tot <= 0 ? 0 : cs.got >= cs.tot ? 100 : Math.min(99, Math.floor((cs.got * 100) / cs.tot));
+        return `
+          <button
+            type="button"
+            data-grail-cat="${cs.id}"
+            aria-current="${on ? 'true' : 'false'}"
+            class="w-full text-left px-2.5 py-1.5 rounded border transition ${
+              on
+                ? 'bg-[#241c13] border-[#d5a65c] border-l-2 text-[#e4c99b] font-bold'
+                : 'bg-[#15110e] border-[#403427]/60 text-[#d2c6b4] hover:border-[#80623b]'
+            }"
+          >
+            <div class="flex items-center justify-between gap-1">
+              <span class="truncate">${on ? '◆ ' : '◇ '}${cs.label}</span>
+              <span class="text-[11px] text-[#a4937d] shrink-0">${cs.got}/${cs.tot}</span>
+            </div>
+            <div class="w-full h-1 mt-1 rounded-full bg-[#0b0908] overflow-hidden">
+              <div class="h-full bg-[#d5a65c]" style="width:${pct}%"></div>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
   }
+
+  const mobVolEl = document.getElementById('grailMobileVolumeSummary');
+  if (mobVolEl) {
+    const activeSpec = catSpecs.find(c => c.id === curCat) || catSpecs[0];
+    mobVolEl.textContent = `${activeSpec.label} ${activeSpec.got}/${activeSpec.tot} ▾`;
+  }
+
+  // Filter Step 1: category ∩ searchQuery (before status filter!)
+  const afterCatAndSearch = allCards.filter(c => {
+    if (curCat !== 'all' && c.cat !== curCat) return false;
+    if (kw && !`${c.name} ${c.sub} ${c.sourceHint} ${c.rawId}`.toLowerCase().includes(kw)) return false;
+    return true;
+  });
+  const countCollectedPre = afterCatAndSearch.filter(c => c.ok).length;
+  const countMissingPre = afterCatAndSearch.length - countCollectedPre;
+
+  // Filter Step 2: statusFilter
+  const filtered = afterCatAndSearch.filter(c => {
+    if (curStatus === 'collected' && !c.ok) return false;
+    if (curStatus === 'missing' && c.ok) return false;
+    return true;
+  });
+
+  // Temporary deep-link reveal (`UI.md` line 7 & X06: "深链目标被过滤时临时显示并注明“来自定位”，返回不污染原筛选")
+  let tempDeepCard: GrailUiCard | null = null;
+  if (deepLinkTipKey && !filtered.some(c => c.tipKey === deepLinkTipKey)) {
+    tempDeepCard = allCards.find(c => c.tipKey === deepLinkTipKey) || null;
+  }
+  const displayList = tempDeepCard ? [tempDeepCard, ...filtered] : filtered;
 
   const statusEl = document.getElementById('grailStatusFilterBar');
   if (statusEl) {
     const stDefs = [
-      ['all', '全部'],
-      ['collected', `★已点亮 (${gotAll})`],
-      ['missing', `🔒未收集 (${totalAll - gotAll})`]
+      ['all', `全部 (${afterCatAndSearch.length})`],
+      ['collected', `已点亮 (${countCollectedPre})`],
+      ['missing', `未收集 (${countMissingPre})`],
     ];
-    statusEl.innerHTML = stDefs.map(([sid, lbl]) => {
-      const on = curStatus === sid;
-      return `<button type="button" data-grail-status="${sid}" class="px-2 py-1 rounded border transition ${on ? 'bg-[#2a2013] border-[#d4af37] text-amber-200 font-bold' : 'bg-stone-900 border-stone-800 text-stone-400 hover:text-stone-200'}">${lbl}</button>`;
-    }).join('');
+    statusEl.innerHTML = stDefs
+      .map(([sid, lbl]) => {
+        const on = curStatus === sid;
+        return `<button type="button" data-grail-status="${sid}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded border transition pd-touch-target ${
+          on
+            ? 'bg-[#2a2013] border-[#d5a65c] text-[#e4c99b] font-bold'
+            : 'bg-[#15110e] border-[#403427] text-[#a4937d] hover:text-[#e4c99b]'
+        }">${lbl}</button>`;
+      })
+      .join('');
   }
 
-  const breakdownEl = document.getElementById('grailCategoryBreakdownCard');
-  if (breakdownEl) {
-    const rows = [
-      ['绝望III巅峰限定圣物', pinGot, pinUniques.length, 'text-cyan-300'],
-      ['传世暗金圣物', regUniqGot, regUniques.length, 'q-unique'],
-      ['五幕魔神特绿 (MI)', miGot, miUniques.length, 'text-lime-300'],
-      ['13套职业与双职绿装', setGot, SET_ITEMS.length, 'q-set'],
-      ['赫拉迪姆符文之语', rwGot, RUNEWORDS.length, 'q-crafted'],
-      ['33号太古符文序列', runeGot, RUNES.length, 'q-rune']
-    ] as const;
-    breakdownEl.innerHTML = `
-      <div class="gothic-title text-sm font-bold text-amber-200 border-b border-stone-800 pb-1.5">📊 五大圣杯分卷完成度</div>
-      <div class="space-y-2 pt-0.5 mono-num">
-        ${rows.map(([lbl, g, t, cls]) => {
-          const pct = Math.round((g / Math.max(1, t)) * 100);
-          return `
-            <div class="space-y-0.5">
-              <div class="flex justify-between text-[11px]">
-                <span class="${cls} font-semibold">${lbl}</span>
-                <span class="text-stone-300">${g} / ${t} (${pct}%)</span>
-              </div>
-              <div class="w-full h-1.5 rounded-full bg-black/80 overflow-hidden">
-                <div class="h-full bg-amber-500/85" style="width:${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
+  const resCountEl = document.getElementById('grailResultCountLabel');
+  if (resCountEl) {
+    resCountEl.textContent = `结果 ${filtered.length} 件`;
   }
 
-  const filtered = allCards.filter(c => {
-    if (curCat !== 'all' && c.cat !== curCat) return false;
-    if (curStatus === 'collected' && !c.ok) return false;
-    if (curStatus === 'missing' && c.ok) return false;
-    if (kw && !`${c.name} ${c.sub} ${c.sourceHint}`.toLowerCase().includes(kw)) return false;
-    return true;
-  });
+  // Pinned Detail Panel (`G12, G17`)
+  const pinnedEl = document.getElementById('grailPinnedDetailPanel');
+  if (pinnedEl) {
+    const pCard = pinnedTipKey ? allCards.find(c => c.tipKey === pinnedTipKey) : null;
+    if (!pCard) {
+      pinnedEl.classList.add('hidden');
+      pinnedEl.innerHTML = '';
+    } else {
+      pinnedEl.classList.remove('hidden');
+      pinnedEl.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm ${pCard.cls}">${pCard.ok ? '✓ ' : '◇ '}${escapeGrailHtml(pCard.name)}</div>
+            <div class="text-[11px] text-[#a4937d] mt-0.5">${escapeGrailHtml(pCard.sub)}</div>
+          </div>
+          <button type="button" id="btnCloseGrailPinnedDetail" class="ruin-btn px-2 py-0.5 text-xs text-[#d2c6b4]">关闭 ✕</button>
+        </div>
+        <div class="text-xs text-[#d2c6b4]">${escapeGrailHtml(pCard.sourceHint)}</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#403427]">
+          <span class="text-[11px] mono-num ${pCard.ok ? 'text-emerald-300' : 'text-[#d5a65c]'}">${
+            pCard.ok ? '状态：同域圣杯永久点亮' : '状态：尚未点亮（安全入库或营地制作后点亮）'
+          }</span>
+          ${
+            pCard.codexJumpTab
+              ? `<button type="button" data-grail-goto-codex="${pCard.codexJumpTab}" data-grail-goto-id="${escapeGrailHtml(pCard.rawId)}" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">${escapeGrailHtml(pCard.codexJumpLabel)}</button>`
+              : ''
+          }
+        </div>
+      `;
+    }
+  }
+
+  // Return banner visibility
+  const retBar = document.getElementById('grailCrossPageReturnBar');
+  if (retBar) {
+    if ((Game as any)._crossPageOriginStack?.length > 0 && Game.activeTab === 'grail') {
+      retBar.classList.remove('hidden');
+    } else {
+      retBar.classList.add('hidden');
+    }
+  }
 
   const gridEl = document.getElementById('grailCollectionGrid');
   if (gridEl) {
-    gridEl.innerHTML = filtered.length > 0
-      ? filtered.map(c => `
-        <div data-grail-tip="${c.tipKey}" class="p-2.5 rounded-lg border ${c.ok ? 'bg-amber-950/25 border-amber-600/60 shadow-sm' : 'bg-stone-950/90 border-stone-800/90 opacity-80'} hover:border-amber-400/85 hover:opacity-100 cursor-help transition text-xs space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1.5 min-w-0">
-              ${(c as any).iconUri ? `<img src="${(c as any).iconUri}" alt="" class="w-5 h-5 object-contain shrink-0 rounded bg-black/50 p-0.5 border border-stone-800/90" />` : ''}
-              <span class="font-bold ${c.cls} truncate">${c.ok ? '★ ' : '🔒 '}${c.name}</span>
+    if (displayList.length === 0) {
+      const activeSpec = catSpecs.find(c => c.id === curCat) || catSpecs[0];
+      const volCompleteEmpty = !kw && curStatus === 'missing' && activeSpec.tot > 0 && activeSpec.got === activeSpec.tot;
+      gridEl.innerHTML = volCompleteEmpty
+        ? `<div class="col-span-full py-6 text-center text-xs text-emerald-300">✓ 本卷已集齐（${activeSpec.got}/${activeSpec.tot}）</div>`
+        : `<div class="col-span-full py-6 text-center text-xs text-[#a4937d]">当前条件无匹配藏品${kw ? `（查询：「${escapeGrailHtml(rawQuery.trim())}」）` : ''}，可点击右上「重置筛选」恢复全部</div>`;
+    } else {
+      gridEl.innerHTML = displayList
+        .map(c => {
+          const isTemp = tempDeepCard && c.tipKey === tempDeepCard.tipKey;
+          const isPinned = pinnedTipKey === c.tipKey;
+          return `
+            <div
+              tabindex="0"
+              role="button"
+              data-grail-tip="${escapeGrailHtml(c.tipKey)}"
+              data-grail-card-open="${escapeGrailHtml(c.tipKey)}"
+              aria-expanded="${isPinned ? 'true' : 'false'}"
+              class="pd-grail-card p-2.5 rounded border ${
+                isTemp
+                  ? 'bg-[#261d12] border-[#d5a65c] ring-1 ring-[#d5a65c]'
+                  : c.ok
+                    ? 'bg-[#1c1713] border-[#80623b]'
+                    : 'bg-[#15110e] border-[#403427]'
+              } hover:border-[#d5a65c] transition text-xs flex flex-col sm:flex-row items-center sm:items-start gap-2.5 text-center sm:text-left cursor-pointer"
+            >
+              <div class="w-11 h-11 rounded bg-[#0b0908] border border-[#403427] flex items-center justify-center shrink-0 ${c.ok ? '' : 'grayscale opacity-75'}">
+                ${
+                  c.iconUri
+                    ? `<img src="${c.iconUri}" alt="" class="w-9 h-9 object-contain" />`
+                    : `<span class="text-sm text-[#a4937d]">◈</span>`
+                }
+              </div>
+              <div class="min-w-0 flex-1 space-y-0.5 w-full">
+                <div class="flex items-center justify-center sm:justify-between gap-1">
+                  <span class="font-bold ${c.ok ? c.cls : 'text-[#e4c99b]'} truncate">${escapeGrailHtml(c.name)}</span>
+                  <span class="text-[11px] shrink-0 ${c.ok ? 'text-emerald-300 font-bold' : 'text-[#a4937d]'}">${c.ok ? '✓' : '◇'}</span>
+                </div>
+                <div class="text-[11px] text-[#a4937d] truncate">${escapeGrailHtml(c.sub)}</div>
+                <div class="text-[11px] ${c.ok ? 'text-[#d2c6b4]' : 'text-[#d5a65c]'} truncate">${
+                  isTemp ? '【来自定位】' : c.ok ? '已点亮' : `未收集 · ${escapeGrailHtml(c.shortSource)}`
+                }</div>
+              </div>
             </div>
-            <span class="text-[10px] shrink-0 px-1.5 py-0.2 rounded ${c.ok ? 'bg-amber-900/60 text-amber-200 border border-amber-600/50' : 'bg-stone-900 text-stone-400 border border-stone-800'}">${c.ok ? '已点亮' : '待收集'}</span>
-          </div>
-          <div class="text-[10px] text-stone-300 truncate">${c.sub}</div>
-          <div class="text-[10px] ${c.ok ? 'text-emerald-300/85' : 'text-amber-300/80'}">${c.sourceHint}</div>
-        </div>
-      `).join('')
-      : '<div class="col-span-full py-6 text-center text-xs text-stone-500">当前筛选条件下没有匹配的圣杯条目</div>';
+          `;
+        })
+        .join('');
+    }
   }
 }
 

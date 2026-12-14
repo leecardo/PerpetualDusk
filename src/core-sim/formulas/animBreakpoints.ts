@@ -208,6 +208,6 @@ export function calcDeliriumMetrics(depth, basePlayers = 3) {
 export function scoreItemForLockbox(it) {
   if (!it) return 0;
   const qScore = it.activeRunewordId ? 20000 : it.quality === 'unique' ? 620 : it.quality === 'set' ? 560 : it.quality === 'crafted' ? 520 : it.quality === 'rare' ? 230 : it.quality === 'superior' ? 120 : 60;
-  return (it.locked ? 50000 : 0) + (it._pinnedLockbox ? 10000 : 0) + qScore + (it.legendaryPotential || 0) * 170 + (it.ilvl || 80);
+  return (it.locked ? 50000 : 0) + (it._pinnedLockbox ? 10000 : 0) + qScore + (it.corrupted ? 170 : 0) + (it.ilvl || 80);
 }
 

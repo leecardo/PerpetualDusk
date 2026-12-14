@@ -217,7 +217,6 @@ export const HoradricCeremonyUI: any = {
 
   isT0DropItem(item, base) {
     if (!item) return false;
-    if ((item.legendaryPotential || 0) >= 2) return true;
     if (item.isPerfectRoll) return true;
     if (item.quality === 'unique') {
       const uDef = UNIQUES.find(u => u.id === item.uniqueId);
@@ -280,8 +279,7 @@ export const HoradricCeremonyUI: any = {
       : (kind === 'corrupt'
         ? 'border-red-500 bg-[#1f0b0b]/95 text-red-100 shadow-[0_0_32px_rgba(239,68,68,0.45)]'
         : 'border-[#e5c158] bg-[#16120b]/95 text-[#fef08a] shadow-[0_0_32px_rgba(212,175,55,0.48)]');
-    const headerLbl = kind === 'fused' ? '✦ 永恒祭坛 · 传奇潜能吞噬铭刻 ✦'
-      : (kind === 'corrupt' ? '✦ 世界之石 · 瓦尔神恩觉醒铭刻 ✦' : '✦ 赫拉迪姆 · 符文星轨共鸣铭刻 ✦');
+    const headerLbl = kind === 'corrupt' ? '✦ 世界之石 · 瓦尔神恩觉醒铭刻 ✦' : '✦ 赫拉迪姆 · 符文星轨共鸣铭刻 ✦';
     const runeTrackHtml = runes.length > 0
       ? `<div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
           ${runes.map((rn, idx) => `<span style="animation-delay:${idx * 95}ms" class="forge-rune-chip-lit px-2 py-0.5 rounded border border-amber-400/80 bg-amber-950/90 text-[11px] mono-num q-rune font-bold">${idx + 1}. ${rn}</span>`).join('<span class="text-amber-400/80 text-xs">━</span>')}
@@ -672,7 +670,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         const it = lbItems[i];
         if (!it) return `<div class="p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">保险匣空位 #${i + 1} (高价值自动晋升)</div>`;
         const title = it.identified ? it.displayName : `未鉴定的 ${BASES[it.baseId].name}`;
-        return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">★ ${title}${it.legendaryPotential ? ` [${it.legendaryPotential}LP]` : ''}</span><span class="text-[10px] text-yellow-300 shrink-0">保底</span></div>`;
+        return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">★ ${title}</span><span class="text-[10px] text-yellow-300 shrink-0">保底</span></div>`;
       }).join('');
       dualBox.innerHTML = `
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-yellow-700/40 space-y-1">
@@ -1463,7 +1461,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             <div>
               <span class="font-bold text-emerald-200">⏳ 待结算真实离线挂机时长：</span>
               <strong class="text-amber-300">${fmtUnclaimed}</strong>
-              <span class="text-[11px] text-stone-400 ml-1.5">（关闭页面或切后台自动累计，单次最高累计 ${getGrailBonuses().maxOfflineHrs || 12}h）</span>
+              <span class="text-[11px] text-stone-400 ml-1.5">（关闭页面或切后台自动累计，单次最高累计 ${getGrailBonuses().offlineCapHours || 72}h）</span>
             </div>
             <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
               🎁 领取真实离线收益

@@ -26,7 +26,6 @@ import { ChronicleRuntime } from '../combat/chronicleKernel';
 export function isT0DropItem(item: any, base?: any): boolean {
   if (!item) return false;
   const b = base || BASES[item.baseId];
-  if ((item.legendaryPotential || 0) >= 2) return true;
   if (item.isPerfectRoll) return true;
   if (item.quality === 'unique') {
     const uDef = UNIQUES.find((u: any) => u.id === item.uniqueId);
@@ -63,7 +62,7 @@ export function createItemFromSet(setItemId, identified = true) {
 }
 
 // 38 条 T3(开荒 alvl 1~24) -> T2(噩梦 alvl 25~58) -> T1(地狱崇高 alvl 60~85) 全部位全流派词缀池
-// 100% 覆盖剑/锤/弓弩/法球骨杖/头盔/头环/胸甲/盾牌/箭袋/魂匣/腰带/戒指/项链/米山三件套，彻底激活亮金刷宝、FP洗练与★LP永恒吞噬！
+// 100% 覆盖剑/锤/弓弩/法球骨杖/头盔/头环/胸甲/盾牌/箭袋/魂匣/腰带/戒指/项链/米山三件套，彻底激活亮金刷宝、FP洗练与瓦尔终局腐化！
 
 export function rollBaseImplicitAutomods(base, ilvl = 50) {
   if (!base) return [];
@@ -133,7 +132,6 @@ export function createItemFromUnique(uniqId, identified = true, forceLp = null) 
     return { stat, value: val, source: 'unique_set' };
   });
   const isPerfect = varCount > 0 && (varRatioSum / varCount) >= 0.95;
-  const lp = forceLp !== null ? forceLp : 0;
   const eth = Boolean(base.canEth && !u.mods.some(m => m[0] === 'indestructible') && Math.random() < 0.05);
   const natSoc = typeof u.fixedSockets === 'number' ? u.fixedSockets : 0;
   return finalizeItemDefenseAndDamage({
@@ -153,8 +151,6 @@ export function createItemFromUnique(uniqId, identified = true, forceLp = null) 
     sockets: natSoc,
     socketedRunes: [],
     affixIds: [],
-    legendaryPotential: lp,
-    isLegendaryFused: false,
     corrupted: false,
     corruptionTag: '',
     modifiers: mods
@@ -1007,7 +1003,7 @@ export function initStarterLoadout() {
   const infinityPolearm = mintRandomRunewordItem('giant_thresher', 4, 'rw_infinity', { quality: 'superior', ethereal: true, ilvl: 88, customSuffix: '无形巨长斧' });
   Game.equipped.merc_weapon = infinityPolearm;
 
-  // 永久箱预置丰富实验品：未鉴定带 2LP 军帽、3孔超强执政官铠甲（可直接做谜团！）、4孔灰统盾、4孔蓝统盾（防坑演示）、高潜能亮金权冠
+  // 永久箱预置丰富实验品：未鉴定军帽、3孔超强执政官铠甲（可直接做谜团！）、4孔灰统盾、4孔蓝统盾（防坑演示）、高潜能亮金权冠
   const unidShako = createItemFromUnique('uniq_shako', false, 2);
   const enigmaBase = createSocketedBase('archon_plate', 3, 'superior', false);
   const blankMonarch = createSocketedBase('monarch', 4, 'normal', false);
@@ -1018,7 +1014,7 @@ export function initStarterLoadout() {
   const andyHelm = finalizeItemDefenseAndDamage({
     uid: uid('mhlm'), baseId: 'demonhead_merc', displayName: '安达利尔的面貌 [无形米山头]', quality: 'unique',
     ilvl: 88, alvl: 88, identified: true, ethereal: true, sockets: 0, socketedRunes: [], affixIds: [],
-    legendaryPotential: 1, isLegendaryFused: false, corrupted: false,
+    corrupted: false,
     modifiers: [{ stat: 'all_skills', value: 2, source: 'unique_set' }, { stat: 'increased_attack_speed', value: 20, source: 'unique_set' }, { stat: 'life_leech_pct', value: 10, source: 'unique_set' }, { stat: 'fire_resist', value: -30, source: 'unique_set' }]
   });
   const treacheryArmor = mintRandomRunewordItem('merc_archon', 3, 'rw_treachery', { quality: 'superior', ethereal: true, ilvl: 88, customSuffix: '无形米山甲' });
@@ -1183,12 +1179,12 @@ export function evaluateHeroLoadoutCombatPower(): {
   utilityMult *= (1 + Math.min(75, st.faster_run_walk || 0) * 0.00065);
   utilityMult *= (1 + Math.min(180, st.magic_find || 0) * 0.00022);
 
-  // 极轻微品质/LP/孔位潜能决胜项（上限 < 0.8%，仅在两件攻防属性高度接近时优先保留暗金LP/符语）
+  // 极轻微品质/孔位潜能决胜项（上限 < 0.8%，仅在两件攻防属性高度接近时优先保留暗金/符语）
   let relicTieBonus = 0;
   for (const eqIt of Object.values<any>(Game.equipped || {})) {
     if (!eqIt || !eqIt.identified || eqIt.ethBroken) continue;
-    if (eqIt.activeRunewordId || eqIt.isLegendaryFused) relicTieBonus += 0.0012;
-    else if (eqIt.quality === 'unique' || eqIt.quality === 'set' || eqIt.quality === 'crafted') relicTieBonus += 0.0008 + (eqIt.legendaryPotential || 0) * 0.0004;
+    if (eqIt.activeRunewordId) relicTieBonus += 0.0012;
+    else if (eqIt.quality === 'unique' || eqIt.quality === 'set' || eqIt.quality === 'crafted') relicTieBonus += 0.0008;
   }
   utilityMult *= (1 + Math.min(0.012, relicTieBonus));
 
@@ -1685,8 +1681,8 @@ export function upgradeItemBaseToElite(itemUid) {
 // v72 背包与赫拉迪姆永久大箱子：五维分类智能整理 & 同款暗金/套装优劣比对与一键去重引擎
 // =========================================================================
 export const INV_SORT_MODES: Array<{ id: string; label: string; shortLabel: string; desc: string }> = [
-  { id: 'slot_category', label: '部位分类聚合 (武→盾→防→饰)', shortLabel: '按部位分类', desc: '按 主手兵刃 → 副手护具 → 头冠/胸甲/手腰靴 → 项链/戒指 分区归类，同部位内按锁定/传奇/LP/孔数精排' },
-  { id: 'tier_lp', label: '品质与★LP潜能优先', shortLabel: '按品质/LP', desc: '按 🔒已锁 > 传奇融合/符文之语 > 暗金(LP降序) > 套装 > 手工橙 > 多孔无形底材 > 亮金(FP降序) 排序' },
+  { id: 'slot_category', label: '部位分类聚合 (武→盾→防→饰)', shortLabel: '按部位分类', desc: '按 主手兵刃 → 副手护具 → 头冠/胸甲/手腰靴 → 项链/戒指 分区归类，同部位内按锁定/品质/孔数精排' },
+  { id: 'tier_quality', label: '品质与锻造潜能优先', shortLabel: '按品质/潜能', desc: '按 🔒已锁 > 符文之语 > 暗金 > 套装 > 手工橙 > 多孔无形底材 > 亮金(FP降序) 排序' },
   { id: 'build_fit', label: '当前角色流派契合度', shortLabel: '按流派契合', desc: '结合当前激活专精的主速度轴(FCR/IAS)、主元素破抗、职业限定与核心词缀动态评分置顶毕业件' },
   { id: 'base_sockets', label: '符语底材 & 孔数镶嵌优先', shortLabel: '按底材/孔数', desc: '将未镶嵌多孔精华底材(4孔/5孔/6孔/3孔)、无形 Ethereal 与超强 Superior 置顶，方便制作符文之语' },
   { id: 'ilvl_desc', label: '物品等级 (iLvl) & 满变降序', shortLabel: '按iLvl降序', desc: '按物品等级 iLvl 从高到低排列，同等级按满变度与潜能排序' },
@@ -1715,12 +1711,11 @@ export function getItemSlotCategoryMeta(item: any): { groupKey: string; groupRan
 export function calcItemIntrinsicQualityScore(it: any): number {
   if (!it) return 0;
   let score = (it.ilvl || 1) * 2 + (it.isPerfectRoll ? 350 : 0) + (it.corrupted ? 180 : 0);
-  if (it.isLegendaryFused) score += 90000 + (it.legendaryPotential || 0) * 1500;
-  else if (it.activeRunewordId) score += 82000 + (it.sockets || 0) * 400;
+  if (it.activeRunewordId) score += 82000 + (it.sockets || 0) * 400;
   else if (it.quality === 'unique') {
     const uDef = UNIQUES.find(u => u.id === it.uniqueId);
     const tierBonus = uDef?.isWt3PinnacleRelic ? 9000 : (uDef?.isMonsterInfrequent ? 6500 : ((uDef?.qlvl || 50) * 60));
-    score += 60000 + (it.legendaryPotential || 0) * 2400 + tierBonus;
+    score += 60000 + tierBonus;
   } else if (it.quality === 'set') {
     score += 46000 + (it.sockets || 0) * 350;
   } else if (it.quality === 'crafted') {
@@ -1800,7 +1795,7 @@ export function sortInventoryContainer(container: any[], mode = 'slot_category',
       const lb = (b?.ilvl || 1) * 10000 + calcItemIntrinsicQualityScore(b) * 0.1;
       if (lb !== la) return lb - la;
     } else {
-      // tier_lp
+      // tier_quality
       if (Boolean(a?.locked) !== Boolean(b?.locked)) return a?.locked ? -1 : 1;
       const qa = calcItemIntrinsicQualityScore(a);
       const qb = calcItemIntrinsicQualityScore(b);
@@ -1838,9 +1833,7 @@ export function analyzeDuplicateRelics(container: any[]): Map<string, DuplicateR
   const scoreCopy = (it: any): number => {
     const usedSoc = getUsedSocketCount(it);
     const modSum = (it.modifiers || []).reduce((s: number, m: any) => s + (Number(m?.value) || 0), 0);
-    return (it.isLegendaryFused ? 500000 : 0)
-      + (it.corrupted ? 40000 : 0)
-      + (it.legendaryPotential || 0) * 15000
+    return (it.corrupted ? 40000 : 0)
       + (it.isPerfectRoll ? 6000 : 0)
       + (it.sockets || 0) * 900
       + usedSoc * 1500
@@ -1855,7 +1848,7 @@ export function analyzeDuplicateRelics(container: any[]): Map<string, DuplicateR
     const ranked = [...arr].sort((a, b) => scoreCopy(b) - scoreCopy(a));
     ranked.forEach((it, idx) => {
       const hasSocketedValuables = getUsedSocketCount(it) > 0;
-      const canSalv = idx > 0 && !it.locked && !it._inLockbox && !it.isLegendaryFused && !hasSocketedValuables;
+      const canSalv = idx > 0 && !it.locked && !it._inLockbox && !hasSocketedValuables;
       out.set(it.uid, {
         familyKey: famKey,
         rank: idx + 1,
@@ -1882,10 +1875,8 @@ export function dedupeInferiorRelicsInContainer(targetTab: 'bag' | 'stash' = 'st
     }
     if (meta && !meta.isBest && meta.canAutoSalvage) {
       salvagedCount += 1;
-      const lp = it.legendaryPotential || 0;
-      dustGain += (it.quality === 'unique' ? 8 : 6) + lp * 3;
-      shardGain += (it.quality === 'unique' ? 5 : 4) + lp * 2;
-      if (it.quality === 'unique' && lp >= 2) emberGain += 1;
+      dustGain += (it.quality === 'unique' ? 8 : 6);
+      shardGain += (it.quality === 'unique' ? 5 : 4);
       goldGain += 1800 + (it.ilvl || 60) * 45;
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.itemsLedger) {
         delete ChronicleRuntime.itemsLedger[it.uid];

@@ -16,7 +16,7 @@ import {
   switchMercenaryContract, getHeroAggregatedStats, getMercAggregatedStats,
   buildExpeditionMap, spawnWaveForCurrentNode, stepSingleTick,
   extractBagToStash, drinkBeltPotion, reviveMercenaryWithGold, findItemAnywhere, runFpCraft,
-  runLpFusion, corruptWithWorldstone, simulateOfflineTwoHours,
+  corruptWithWorldstone, simulateOfflineTwoHours,
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
   Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
   buildDefaultGambitsForMastery, getEligibleEliteUpgradeBaseId,
@@ -758,9 +758,6 @@ export function bindAllEvents() {
     if (stashStatBtn) {
       const kind = stashStatBtn.getAttribute('data-stash-quick-stat') || '';
       InventoryWorkspace.updateFilterState('stash', prev => {
-        if (kind === 'lp') {
-          return { ...prev, quality: 'all', hunt: { ...prev.hunt, hasLp: !prev.hunt.hasLp } };
-        }
         const nextQual = (['unique', 'set', 'runeword'].includes(kind) ? kind : 'all') as any;
         return {
           ...prev,
@@ -1047,7 +1044,7 @@ export function bindAllEvents() {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }
         SoundFx.uniqueDrop();
-        showToast(`鉴定揭晓：【${item.displayName}】${item.legendaryPotential ? ` (★${item.legendaryPotential} LP 传奇潜能！)` : ''}`, 'gold');
+        showToast(`鉴定揭晓：【${item.displayName}】`, 'gold');
         renderAll();
       } else if (act === 'unequip_item' && loc === 'equipped') {
         const eqSlot = found.slot;
@@ -1129,7 +1126,7 @@ export function bindAllEvents() {
           showToast('该装备已开启【🔒保护锁】！如需献祭铸造钢铁石魔，请先解除锁定', 'warn');
           return;
         }
-        const isValuableGolem = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || item.isLegendaryFused);
+        const isValuableGolem = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted');
         const nowTsGolem = Date.now();
         if (isValuableGolem && ((Game as any)._armedGolemUid !== item.uid || nowTsGolem - ((Game as any)._armedGolemTs || 0) > 4500)) {
           (Game as any)._armedGolemUid = item.uid;
@@ -1198,7 +1195,7 @@ export function bindAllEvents() {
           showToast('该装备已开启【🔒保护锁】！请先解锁后再分解', 'warn');
           return;
         }
-        const isHighValSalv = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || item.isLegendaryFused || getUsedSocketCount(item) > 0);
+        const isHighValSalv = Boolean(item.activeRunewordId || item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted' || getUsedSocketCount(item) > 0);
         const nowTsSalv = Date.now();
         if (isHighValSalv && ((Game as any)._armedSalvageUid !== item.uid || nowTsSalv - ((Game as any)._armedSalvageTs || 0) > 4500)) {
           (Game as any)._armedSalvageUid = item.uid;
@@ -1229,9 +1226,7 @@ export function bindAllEvents() {
         Game.wsSelectedHostUid = item.uid;
         const canSocketZero = !item.corrupted && (item.sockets || 0) === 0 && (BASES[item.baseId]?.maxSoc || 0) > 0 && (item.quality === 'normal' || item.quality === 'superior');
         let wsTargetTab = 'corrupt';
-        if (item.quality === 'unique' && (item.legendaryPotential || 0) > 0 && !item.isLegendaryFused) {
-          wsTargetTab = 'lp';
-        } else if (canSocketZero) {
+        if (canSocketZero) {
           wsTargetTab = 'cube_socket';
         } else if (isCraftableRareOrOrange(item) && !item.corrupted && (item.forgingPotential || 0) > 0) {
           wsTargetTab = 'fp';
@@ -1662,13 +1657,66 @@ export function bindAllEvents() {
   });
 
   // 独立圣杯殿堂分类筛选、检索与幻影构建码
+  const pushCrossPageOrigin = (fromTab: 'grail' | 'codex') => {
+    if (!Array.isArray((Game as any)._crossPageOriginStack)) {
+      (Game as any)._crossPageOriginStack = [];
+    }
+    const stack = (Game as any)._crossPageOriginStack;
+    stack.push({
+      tab: fromTab,
+      grailCat: (Game as any).grailCategoryFilter || 'all',
+      grailStatus: (Game as any).grailStatusFilter || 'all',
+      grailQuery: (Game as any).grailSearchQuery || '',
+      grailPinned: (Game as any)._grailPinnedTipKey || '',
+      codexTab: SanctuaryBuildAndCodex.codexTab || 'walkthrough',
+      codexQuery: SanctuaryBuildAndCodex.codexQuery || '',
+      scrollY: typeof window !== 'undefined' ? window.scrollY || 0 : 0,
+    });
+    if (stack.length > 8) stack.shift();
+  };
+
+  const popCrossPageOrigin = () => {
+    const stack = (Game as any)._crossPageOriginStack;
+    if (!Array.isArray(stack) || stack.length === 0) return;
+    const prev = stack.pop();
+    (Game as any)._grailDeepLinkTipKey = '';
+    if (prev.tab === 'grail') {
+      (Game as any).grailCategoryFilter = prev.grailCat;
+      (Game as any).grailStatusFilter = prev.grailStatus;
+      (Game as any).grailSearchQuery = prev.grailQuery;
+      (Game as any)._grailPinnedTipKey = prev.grailPinned;
+      const inp = document.getElementById('inpGrailSearch') as HTMLInputElement | null;
+      if (inp) inp.value = prev.grailQuery;
+      switchMainTab('grail');
+      renderGrailView(true);
+    } else if (prev.tab === 'codex') {
+      SanctuaryBuildAndCodex.codexTab = prev.codexTab;
+      SanctuaryBuildAndCodex.codexQuery = prev.codexQuery;
+      const inp = document.getElementById('inpInGameCodexSearch') as HTMLInputElement | null;
+      if (inp) inp.value = prev.codexQuery;
+      switchMainTab('codex');
+      SanctuaryBuildAndCodex.renderCodexView(true);
+    }
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, prev.scrollY || 0);
+    }
+  };
+
+  document.getElementById('btnGrailReturnOrigin')?.addEventListener('click', () => popCrossPageOrigin());
+  document.getElementById('btnCodexCrossPageReturn')?.addEventListener('click', () => popCrossPageOrigin());
+
   const grailCatTabs = document.getElementById('grailCategoryTabs');
   if (grailCatTabs) {
     grailCatTabs.addEventListener('click', e => {
       const btn = (e.target as HTMLElement).closest('[data-grail-cat]');
       if (!btn) return;
       (Game as any).grailCategoryFilter = btn.getAttribute('data-grail-cat') || 'all';
-      renderGrailView();
+      (Game as any)._grailDeepLinkTipKey = '';
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        document.getElementById('grailSidebarPanel')?.classList.add('hidden');
+        document.getElementById('btnToggleGrailVolumeDrawer')?.setAttribute('aria-expanded', 'false');
+      }
+      renderGrailView(true);
     });
   }
   const grailStatusBar = document.getElementById('grailStatusFilterBar');
@@ -1677,26 +1725,147 @@ export function bindAllEvents() {
       const btn = (e.target as HTMLElement).closest('[data-grail-status]');
       if (!btn) return;
       (Game as any).grailStatusFilter = btn.getAttribute('data-grail-status') || 'all';
-      renderGrailView();
+      (Game as any)._grailDeepLinkTipKey = '';
+      renderGrailView(true);
     });
   }
   const inpGrailSearch = document.getElementById('inpGrailSearch') as HTMLInputElement | null;
+  let grailComposing = false;
   if (inpGrailSearch) {
-    inpGrailSearch.addEventListener('input', e => {
+    inpGrailSearch.addEventListener('compositionstart', () => { grailComposing = true; });
+    inpGrailSearch.addEventListener('compositionend', e => {
+      grailComposing = false;
       (Game as any).grailSearchQuery = (e.target as HTMLInputElement).value || '';
-      renderGrailView();
+      renderGrailView(true);
+    });
+    inpGrailSearch.addEventListener('input', e => {
+      if (grailComposing) return;
+      (Game as any).grailSearchQuery = (e.target as HTMLInputElement).value || '';
+      renderGrailView(true);
     });
   }
+  document.getElementById('btnClearGrailQueryOnly')?.addEventListener('click', () => {
+    (Game as any).grailSearchQuery = '';
+    if (inpGrailSearch) {
+      inpGrailSearch.value = '';
+      inpGrailSearch.focus();
+    }
+    renderGrailView(true);
+  });
   const btnClrGrailSearch = document.getElementById('btnClearGrailSearch');
   if (btnClrGrailSearch) {
     btnClrGrailSearch.addEventListener('click', () => {
       (Game as any).grailSearchQuery = '';
       (Game as any).grailCategoryFilter = 'all';
       (Game as any).grailStatusFilter = 'all';
+      (Game as any)._grailDeepLinkTipKey = '';
       if (inpGrailSearch) inpGrailSearch.value = '';
-      renderGrailView();
+      renderGrailView(true);
     });
   }
+
+  document.getElementById('btnToggleGrailBlessingsDrawer')?.addEventListener('click', e => {
+    const drawer = document.getElementById('grailBonusesDrawer');
+    const btn = e.currentTarget as HTMLElement;
+    if (!drawer) return;
+    const willOpen = drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+  document.getElementById('btnToggleGrailVolumeDrawer')?.addEventListener('click', e => {
+    const side = document.getElementById('grailSidebarPanel');
+    const btn = e.currentTarget as HTMLElement;
+    if (!side) return;
+    const willOpen = side.classList.contains('hidden');
+    side.classList.toggle('hidden', !willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+  document.getElementById('view-grail')?.addEventListener('click', e => {
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-toggle-phantom-drawer]')) {
+      const dr = document.getElementById('grailPhantomChallengeDrawer');
+      if (dr) {
+        const open = dr.classList.contains('hidden');
+        dr.classList.toggle('hidden', !open);
+        document.getElementById('btnTogglePhantomChallengeDrawer')?.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      return;
+    }
+    if (target.closest('#btnClosePhantomChallengeDrawer')) {
+      document.getElementById('grailPhantomChallengeDrawer')?.classList.add('hidden');
+      document.getElementById('btnTogglePhantomChallengeDrawer')?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (target.closest('#btnCloseGrailPinnedDetail')) {
+      (Game as any)._grailPinnedTipKey = '';
+      renderGrailView(true);
+      return;
+    }
+    const gotoCodexBtn = target.closest('[data-grail-goto-codex]');
+    if (gotoCodexBtn) {
+      const targetTab = gotoCodexBtn.getAttribute('data-grail-goto-codex') || 'walkthrough';
+      pushCrossPageOrigin('grail');
+      SanctuaryBuildAndCodex.codexTab = targetTab;
+      SanctuaryBuildAndCodex.codexQuery = '';
+      const cInp = document.getElementById('inpInGameCodexSearch') as HTMLInputElement | null;
+      if (cInp) cInp.value = '';
+      switchMainTab('codex');
+      SanctuaryBuildAndCodex.renderCodexView(true);
+      return;
+    }
+    const cardEl = target.closest('[data-grail-card-open]');
+    if (cardEl) {
+      const tk = cardEl.getAttribute('data-grail-card-open') || '';
+      (Game as any)._grailPinnedTipKey = (Game as any)._grailPinnedTipKey === tk ? '' : tk;
+      renderGrailView(true);
+    }
+  });
+
+  document.getElementById('view-codex')?.addEventListener('click', e => {
+    const target = e.target as HTMLElement;
+    const gotoGrailBtn = target.closest('[data-codex-goto-grail]');
+    if (gotoGrailBtn) {
+      const tipKey = gotoGrailBtn.getAttribute('data-codex-goto-grail') || '';
+      pushCrossPageOrigin('codex');
+      if (tipKey === 'blessings') {
+        switchMainTab('grail');
+        document.getElementById('grailBonusesDrawer')?.classList.remove('hidden');
+        document.getElementById('btnToggleGrailBlessingsDrawer')?.setAttribute('aria-expanded', 'true');
+        renderGrailView(true);
+      } else {
+        (Game as any)._grailDeepLinkTipKey = tipKey;
+        (Game as any)._grailPinnedTipKey = tipKey;
+        switchMainTab('grail');
+        renderGrailView(true);
+      }
+      return;
+    }
+    if (target.closest('[data-codex-tab]') && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const nav = document.getElementById('codexSubTabNav');
+      nav?.classList.add('hidden');
+      nav?.classList.remove('flex');
+      document.getElementById('btnToggleCodexNavDrawer')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.getElementById('btnToggleCodexNavDrawer')?.addEventListener('click', e => {
+    const nav = document.getElementById('codexSubTabNav');
+    const btn = e.currentTarget as HTMLElement;
+    if (!nav) return;
+    const willOpen = nav.classList.contains('hidden');
+    nav.classList.toggle('hidden', !willOpen);
+    nav.classList.toggle('flex', willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+  document.getElementById('btnClearCodexInputX')?.addEventListener('click', () => {
+    SanctuaryBuildAndCodex.codexQuery = '';
+    const cInp = document.getElementById('inpInGameCodexSearch') as HTMLInputElement | null;
+    if (cInp) {
+      cInp.value = '';
+      cInp.focus();
+    }
+    SanctuaryBuildAndCodex.renderCodexView(true);
+  });
   document.getElementById('btnExportBuildCode').addEventListener('click', () => exportCurrentBuildCode());
   document.getElementById('btnLoadPresetBuildCode').addEventListener('click', () => {
     const preset = { v: 1, name: '200FCR极限新星女巫·阿卡拉之怒', lvl: 96, fcr: 200, sk: 22, pierce: 55, hp: 2100 };

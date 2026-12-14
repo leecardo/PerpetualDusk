@@ -18,7 +18,7 @@ import {
   Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime, extractBagToStash,
   calcRuneReqLevelForHost, carveKeystoneJewelWithShard, carveRandomJewelWithDust,
   corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
-  getMobilityProfile, isCraftableRareOrOrange, runLpFusion, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, salvageSingleCustomJewel,
+  getMobilityProfile, isCraftableRareOrOrange, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, salvageSingleCustomJewel,
   INV_SORT_MODES, sortInventoryContainer, dedupeInferiorRelicsInContainer
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
@@ -568,24 +568,6 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       `);
     }
 
-    // D. 带 LP 传奇潜能暗金且未融合：原地选择同部位【未上锁】黄装或手工橙装一键吞噬
-    if (item.quality === 'unique' && (item.legendaryPotential || 0) > 0 && !item.isLegendaryFused) {
-      const donors = [...Game.bag, ...Game.stash].filter(d => isCraftableRareOrOrange(d) && d.identified && !d.locked && BASES[d.baseId].slot === base.slot);
-      forgeSections.push(`
-        <div class="p-2 bg-[#161310] border border-[#4a3759] space-y-1.5 text-left">
-          <div class="text-[11px] q-fused font-semibold">★ 原地 LP 永恒吞噬 (可吸取同部位黄装/橙装 ${item.legendaryPotential} 条词缀 · 耗1余烬)</div>
-          ${donors.length > 0 ? `
-            <div class="flex items-center gap-1.5">
-              <select id="selInlineLpDonor" class="flex-1 bg-black border border-[#3d332a] px-2 py-1 text-[11px] q-rare">
-                ${donors.map(d => `<option value="${d.uid}">${d.displayName} (${d.modifiers.length}词缀)</option>`).join('')}
-              </select>
-              <button type="button" data-inline-forge="lp_fuse" class="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold">吞噬融合</button>
-            </div>
-          ` : `<div class="text-[11px] text-[#8a7e6e]">行囊/箱内暂无同部位(${base.name})亮金祭品</div>`}
-        </div>
-      `);
-    }
-
     // E. 未腐化装备：原地世界之石瓦尔腐化（若已上锁🔒则灰置防误点砖化）
     if (!item.corrupted) {
       forgeSections.push(`
@@ -689,7 +671,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       btnAutoLock.addEventListener('click', () => {
         let lockedNow = 0;
         for (const it of [...Game.bag, ...Game.stash]) {
-          if (!it.locked && (it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || it.activeRunewordId || (it.legendaryPotential || 0) > 0)) {
+          if (!it.locked && (it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || it.activeRunewordId)) {
             it.locked = true;
             lockedNow += 1;
           }
@@ -871,7 +853,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const clearChk = document.querySelector<HTMLInputElement>('#chkClearStashIncludeLocked');
     const clearSummary = document.getElementById('clearStashSummaryBox');
     const isHighRelicForStashGuard = (it: any) => Boolean(
-      it && (it.locked || it.activeRunewordId || it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || it.isLegendaryFused || getUsedSocketCount(it) > 0)
+      it && (it.locked || it.activeRunewordId || it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || getUsedSocketCount(it) > 0)
     );
     let clearFingerprint: string | null = null;
     const getClearStashPlan = () => {
@@ -969,7 +951,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       renderAll();
     });
 
-    // 原地上下文智能铁匠台事件委托（0切页完成打孔、镶嵌、洗孔、FP洗练、LP吞噬与瓦尔腐化！）
+    // 原地上下文智能铁匠台事件委托（0切页完成打孔、镶嵌、洗孔、FP洗练、手工精铸与瓦尔腐化！）
     document.getElementById('itemInspectorBox').addEventListener('click', e => {
       const found = Game.selectedItemUid ? findItemAnywhere(Game.selectedItemUid) : null;
       if (!found) return;
@@ -1010,12 +992,6 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         unsocketWithHel(host);
         if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
         renderAll();
-      } else if (kind === 'lp_fuse') {
-        const donorSel = document.querySelector<HTMLSelectElement>('#selInlineLpDonor');
-        if (donorSel && donorSel.value) {
-          runLpFusion(host.uid, donorSel.value);
-          if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.syncLedgerScopesAndSave();
-        }
       } else if (kind === 'upgrade_elite_base') {
         upgradeItemBaseToElite(host.uid);
       } else if (kind === 'corrupt_vaal') {

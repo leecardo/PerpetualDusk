@@ -1329,3 +1329,22 @@ input:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==================== V3 S5 Scoped Page 15 (Grail) & Page 16 (Codex) Styles ==================== */
+#view-grail.pd-grail-section,
+#view-codex.pd-codex-section {
+  color: #D2C6B4;
+}
+
+#view-codex.pd-codex-section .pd-codex-content {
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view-grail.pd-grail-section *,
+  #view-codex.pd-codex-section * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

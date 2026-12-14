@@ -979,7 +979,7 @@ export const Stage7Runtime: any = {
       }
     }
 
-    // 4B. v68 地狱绝望深渊 III (WT3) 专属巅峰首领【堕天死神·马萨伊尔】讨伐胜利：必掉 1×1 限定【夺魂圣匣】+ 1 件 WT3 绝望限定暗金圣物 (保底 2~3 LP)！
+    // 4B. v68 地狱绝望深渊 III (WT3) 专属巅峰首领【堕天死神·马萨伊尔】讨伐胜利：必掉 1×1 限定【夺魂圣匣】+ 1 件 WT3 绝望限定暗金圣物！
     if (this.activeSpecialEncounter && this.activeSpecialEncounter.kind === 'wt3_pinnacle') {
       const remainingReapers = Game.combat.enemies.filter(x => x.hp > 0 && x.uid !== enemy.uid);
       if (remainingReapers.length === 0) {
@@ -1459,7 +1459,7 @@ export const Stage7Runtime: any = {
       }
     }
     SoundFx.corruptSlam(false);
-    pushLog('💀【绝望深渊 III 巅峰首领降临】混沌要塞大门开启！迎战 Lv.115【堕天死神·马萨伊尔】与双翼夺魂冥卫（击败必掉限定 1×1 夺魂圣匣 + 2~3LP 绝望巅峰圣物）！', 'text-cyan-300 font-bold');
+    pushLog('💀【绝望深渊 III 巅峰首领降临】混沌要塞大门开启！迎战 Lv.115【堕天死神·马萨伊尔】与双翼夺魂冥卫（击败必掉限定 1×1 夺魂圣匣 + 终局限定绝望巅峰圣物）！', 'text-cyan-300 font-bold');
     showToast('绝望巅峰王【堕天死神·马萨伊尔】降临！已切回战场迎敌', 'gold');
     switchMainTab('battle');
     return true;
@@ -1487,7 +1487,7 @@ export const Stage7Runtime: any = {
     this.lastDroppedReaperCharm = reaperCharm;
     Stage6Runtime.reserveCharms.unshift(reaperCharm);
 
-    // 2. 必掉 1 件绝望深渊 III 专属限定暗金圣物 (优先点亮未收集圣杯，保底 ★2~3 LP！)
+    // 2. 必掉 1 件绝望深渊 III 专属限定暗金圣物 (优先点亮未收集圣杯！)
     const pinnaclePool = UNIQUES.filter(u => u.isWt3PinnacleRelic);
     let droppedRelic = null;
     if (pinnaclePool.length > 0) {
@@ -1514,7 +1514,7 @@ export const Stage7Runtime: any = {
     if (typeof SoundFx.t0GrailDrop === 'function') SoundFx.t0GrailDrop();
     else SoundFx.uniqueDrop();
 
-    const relicTitle = droppedRelic ? (droppedRelic.legendaryPotential ? `${droppedRelic.displayName} [★${droppedRelic.legendaryPotential}LP]` : droppedRelic.displayName) : reaperCharm.name;
+    const relicTitle = droppedRelic ? droppedRelic.displayName : reaperCharm.name;
     getUiHooks().triggerT0DropCeremony({
       tier: 'unique',
       title: relicTitle,

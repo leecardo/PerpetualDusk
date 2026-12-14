@@ -69,11 +69,9 @@ export interface InvHuntConditions {
   lockState: InvLockFilterState;
   duplicateRelic: boolean;
   inLockbox: boolean; // 仅背包生效
-  isFused: boolean;
   // 特性
   ethereal: boolean;
   superior: boolean;
-  hasLp: boolean;
   runewordBase: boolean;
   pendingSocketBase: boolean;
   craftableRunewordNow: boolean;
@@ -166,10 +164,8 @@ export function createDefaultHuntConditions(): InvHuntConditions {
     lockState: 'any',
     duplicateRelic: false,
     inLockbox: false,
-    isFused: false,
     ethereal: false,
     superior: false,
-    hasLp: false,
     runewordBase: false,
     pendingSocketBase: false,
     craftableRunewordNow: false,
@@ -209,10 +205,8 @@ export function cloneContainerFilterState(st?: Partial<ContainerFilterState> | n
       lockState: h.lockState === 'locked' || h.lockState === 'unlocked' ? h.lockState : 'any',
       duplicateRelic: Boolean(h.duplicateRelic),
       inLockbox: Boolean(h.inLockbox),
-      isFused: Boolean(h.isFused),
       ethereal: Boolean(h.ethereal),
       superior: Boolean(h.superior),
-      hasLp: Boolean(h.hasLp),
       runewordBase: Boolean(h.runewordBase),
       pendingSocketBase: Boolean(h.pendingSocketBase),
       craftableRunewordNow: Boolean(h.craftableRunewordNow),
@@ -312,10 +306,6 @@ export function getMatchingRunewordsForBlankBase(item: any): any[] {
 
 export function isRunewordBaseItem(item: any): boolean {
   return getMatchingRunewordsForBlankBase(item).length > 0;
-}
-
-export function hasLegendaryPotentialItem(item: any): boolean {
-  return Boolean(item && (Number(item.legendaryPotential) || 0) > 0);
 }
 
 export interface RunewordRecipeReadiness {
@@ -690,8 +680,6 @@ export function matchesItemSearchKeyword(item: any, rawQuery: string): boolean {
     famObj,
     (item.sockets || 0) > 0 ? `${item.sockets}孔 ${item.sockets}s` : '0孔 无孔',
     item.ethereal ? '无形 eth' : '',
-    hasLegendaryPotentialItem(item) ? `${item.legendaryPotential}lp lp 潜能` : '',
-    item.isLegendaryFused ? '已融合 传奇' : '',
     item.corrupted ? '已腐化 瓦尔' : '',
     qualityWords,
     ...statAbbrevTokens,
@@ -719,10 +707,8 @@ export function countActiveHuntConditions(st: ContainerFilterState, containerId:
   if (h.lockState !== 'any') cnt++;
   if (h.duplicateRelic) cnt++;
   if (containerId === 'bag' && h.inLockbox) cnt++;
-  if (h.isFused) cnt++;
   if (h.ethereal) cnt++;
   if (h.superior) cnt++;
-  if (h.hasLp) cnt++;
   if (h.runewordBase) cnt++;
   if (h.pendingSocketBase) cnt++;
   if (h.craftableRunewordNow) cnt++;
@@ -768,10 +754,8 @@ export function listActiveFilterTags(st: ContainerFilterState, containerId: InvC
   if (h.lockState === 'unlocked') tags.push({ key: 'hunt:lockState', label: '未锁定' });
   if (h.duplicateRelic) tags.push({ key: 'hunt:duplicateRelic', label: '重复收藏' });
   if (containerId === 'bag' && h.inLockbox) tags.push({ key: 'hunt:inLockbox', label: '保险匣' });
-  if (h.isFused) tags.push({ key: 'hunt:isFused', label: '已融合' });
   if (h.ethereal) tags.push({ key: 'hunt:ethereal', label: '无形' });
   if (h.superior) tags.push({ key: 'hunt:superior', label: '超强' });
-  if (h.hasLp) tags.push({ key: 'hunt:hasLp', label: 'LP潜能' });
   if (h.runewordBase) tags.push({ key: 'hunt:runewordBase', label: '符语底材' });
   if (h.pendingSocketBase) tags.push({ key: 'hunt:pendingSocketBase', label: '待打孔底材' });
   if (h.craftableRunewordNow) tags.push({ key: 'hunt:craftableRunewordNow', label: '可制作符语' });
@@ -804,10 +788,8 @@ export function removeActiveFilterTag(st: ContainerFilterState, tagKey: string):
   else if (tagKey === 'hunt:lockState') next.hunt.lockState = 'any';
   else if (tagKey === 'hunt:duplicateRelic') next.hunt.duplicateRelic = false;
   else if (tagKey === 'hunt:inLockbox') next.hunt.inLockbox = false;
-  else if (tagKey === 'hunt:isFused') next.hunt.isFused = false;
   else if (tagKey === 'hunt:ethereal') next.hunt.ethereal = false;
   else if (tagKey === 'hunt:superior') next.hunt.superior = false;
-  else if (tagKey === 'hunt:hasLp') next.hunt.hasLp = false;
   else if (tagKey === 'hunt:runewordBase') next.hunt.runewordBase = false;
   else if (tagKey === 'hunt:pendingSocketBase') next.hunt.pendingSocketBase = false;
   else if (tagKey === 'hunt:craftableRunewordNow') next.hunt.craftableRunewordNow = false;
@@ -831,10 +813,8 @@ export function hasMembershipChangingFilters(st: ContainerFilterState, container
     h.lockState !== 'any' ||
     h.duplicateRelic ||
     (containerId === 'bag' && h.inLockbox) ||
-    h.isFused ||
     h.ethereal ||
     h.superior ||
-    h.hasLp ||
     h.runewordBase ||
     h.pendingSocketBase ||
     h.craftableRunewordNow ||
@@ -896,10 +876,8 @@ export function evaluateContainerPipeline(
     if (h.lockState === 'unlocked' && it.locked) return false;
     if (h.duplicateRelic && !dupRelicMap.has(it.uid)) return false;
     if (containerId === 'bag' && h.inLockbox && !it._inLockbox) return false;
-    if (h.isFused && !it.isLegendaryFused) return false;
     if (h.ethereal && !it.ethereal) return false;
     if (h.superior && (Boolean(it.activeRunewordId) || it.quality !== 'superior')) return false;
-    if (h.hasLp && !hasLegendaryPotentialItem(it)) return false;
     // §7 昂贵的配方匹配仅在启用对应条件时执行
     if (h.runewordBase && !isRunewordBaseItem(it)) return false;
     if (h.pendingSocketBase && !isPendingSocketBaseItem(it)) return false;
@@ -1049,9 +1027,7 @@ export function isValuableRelicItem(it: any): boolean {
     it.quality === 'unique' ||
       it.quality === 'set' ||
       it.quality === 'crafted' ||
-      it.activeRunewordId ||
-      hasLegendaryPotentialItem(it) ||
-      it.isLegendaryFused
+      it.activeRunewordId
   );
 }
 
@@ -1072,19 +1048,18 @@ export function calcTransitionSalvageReward(it: any): BatchYieldEstimate {
 }
 
 export function calcDedupeRelicSalvageReward(it: any): BatchYieldEstimate {
-  const lp = Number(it?.legendaryPotential) || 0;
   const isUnique = it?.quality === 'unique';
   return {
     gold: 1800 + (Number(it?.ilvl) || 60) * 45,
-    dust: (isUnique ? 8 : 6) + lp * 3,
-    shard: (isUnique ? 5 : 4) + lp * 2,
-    ember: isUnique && lp >= 2 ? 1 : 0,
+    dust: isUnique ? 8 : 6,
+    shard: isUnique ? 5 : 4,
+    ember: 0,
   };
 }
 
 export function calcMultiSelectSalvageReward(it: any): BatchYieldEstimate {
   const isHigh = Boolean(
-    it?.quality === 'unique' || it?.quality === 'set' || it?.quality === 'crafted' || it?.activeRunewordId || it?.isLegendaryFused
+    it?.quality === 'unique' || it?.quality === 'set' || it?.quality === 'crafted' || it?.activeRunewordId
   );
   if (isHigh) {
     return calcDedupeRelicSalvageReward(it);
@@ -1100,8 +1075,6 @@ function summarizePreviewItem(it: any, dupMeta?: DuplicateRelicMeta, reason?: st
   if (it?.activeRunewordId) badges.push('符语');
   if (it?.ethereal) badges.push('无形');
   if ((Number(it?.sockets) || 0) > 0) badges.push(`${getUsedSocketCount(it)}/${it.sockets}孔`);
-  if (hasLegendaryPotentialItem(it)) badges.push(`★${it.legendaryPotential}LP`);
-  if (it?.isLegendaryFused) badges.push('已融合');
   if (dupMeta) {
     badges.push(dupMeta.isBest ? `★最佳1/${dupMeta.total}` : `次级${dupMeta.rank}/${dupMeta.total}`);
   }
@@ -1272,8 +1245,6 @@ export function buildBatchOperationPreview(params: BuildBatchPreviewParams): Bat
             ? '已上锁保护'
             : it._inLockbox
               ? '保险匣保护'
-              : it.isLegendaryFused
-                ? '已传奇融合保护'
                 : getUsedSocketCount(it) > 0
                   ? '已镶嵌符文/宝珠保护'
                   : '受保护跳过';
@@ -1296,7 +1267,7 @@ export function buildBatchOperationPreview(params: BuildBatchPreviewParams): Bat
         }
       }
       if (processItems.length === 0) {
-        blockerReason = '当前范围内所有暗金/套装/符语/手工/LP珍品均已上锁';
+        blockerReason = '当前范围内所有暗金/套装/符语/手工/高阶珍品均已上锁';
       }
     } else if (kind === 'multiselect_lock') {
       for (const uid of rawCandidates) {
@@ -1384,8 +1355,6 @@ export function buildBatchOperationPreview(params: BuildBatchPreviewParams): Bat
       it.activeRunewordId || '',
       it.sockets || 0,
       getUsedSocketCount(it),
-      it.legendaryPotential || 0,
-      it.isLegendaryFused ? 1 : 0,
       it.corrupted ? 1 : 0,
       dm ? `${dm.familyKey}:${dm.rank}/${dm.total}:${dm.isBest ? 1 : 0}:${dm.canAutoSalvage ? 1 : 0}` : '-',
     ].join('|');

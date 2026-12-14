@@ -128,6 +128,9 @@ const ACCOUNT_ALLOWED_KEYS = new Set([
   'unlockedRecipes',
   'sharedStashUids',
   'stashCapacity',
+  'uniquePityMissCount',
+  'trackedTargetId',
+  'cosmeticFullGrailUnlocked',
 ]);
 
 const SLOT_ALLOWED_KEYS = new Set([
@@ -158,6 +161,15 @@ const SLOT_ALLOWED_KEYS = new Set([
   'currentMapId',
   'activeMercenaryId',
   'activeCharmPlacements',
+  'unlockedDifficulty',
+  'unlockedWorldTier',
+  'clearedNodesByDiff',
+  'clearedHellWorldTierD15',
+  'pendingStagingGold',
+  'pendingStagingMaterials',
+  'activeEndgameEncounter',
+  'effectivePlayFrames',
+  'mercenaryAlive',
 ]);
 
 const CHARM_PLACEMENT_ALLOWED_KEYS = new Set(['uid', 'col', 'row', 'height']);
@@ -193,6 +205,10 @@ const ITEM_FLAGS_ALLOWED_KEYS = new Set([
   'identified',
   'frozenHeritage',
   'quarantinedMissingDef',
+  't0RerolledAffixIds',
+  't1UpgradedOnce',
+  'coloredSocketPunchedOnce',
+  'corruptModEffectId',
 ]);
 
 const ROLL_ALLOWED_KEYS = new Set([

@@ -6,7 +6,7 @@
  *
  * Enforces all S4 exit criteria per `docs/v3/{README,BUILD_V3_ITEMIZATION,ITEMS,CATALOG,ECONOMY,COMBAT,BUILDS,UI,VALIDATION}.md`:
  *  1. S4-ARCH-01: Zero-DOM, Zero-Deprecated-Token static audit across all V3 files + `v3_itemization_manifest.json` consistency
- *     + full 1,080-definition Chinese-rename SHA-256 invariance + V2 LP definition & natural generation removal verification
+ *     + full 1,080-definition Chinese-rename SHA-256 invariance + V2 retired fusion field & natural generation removal verification
  *  2. S4-DENOMINATORS-397: Exact set equality & zero duplicates across 144 bases, 132+6 affixes, 136+3 uniques, 34 MIs,
  *     30 sets (106 pieces), 33 runes, 72 runewords, 40 fixed + 36 random jewel groups, 3 charm sizes + 6 sunders,
  *     10 orange craft recipes, 397 Grail keys (396/397 != 100%), and 374 legacy V2 IDs disposition table
@@ -184,16 +184,16 @@ assert.strictEqual(manifestJson.contentRev, registry.contentRev);
 assert.strictEqual(manifestJson.registeredDefinitionCount, registry.orderedIds.length);
 assert.ok(registry.orderedIds.length >= 1080, `Expected >= 1080 S4 definitions, got ${registry.orderedIds.length}`);
 
-// Verify V2 LP definition & natural generation removal (BUILD_V3_ITEMIZATION.md #10)
+// Verify V2 retired fusion field & natural generation removal (BUILD_V3_ITEMIZATION.md #10)
 const v2AffixesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/core-sim/data/affixes.json'), 'utf8'));
 const tzSurgeNode = (v2AffixesJson.ATLAS_NODES || []).find(n => n.id === 'at_tz_surge');
-assert.ok(tzSurgeNode && !FORBIDDEN_LEGACY_RE.test(tzSurgeNode.desc) && !tzSurgeNode.desc.includes('传奇潜能'), 'at_tz_surge LP description must be removed');
+assert.ok(tzSurgeNode && !FORBIDDEN_LEGACY_RE.test(tzSurgeNode.desc), 'at_tz_surge legacy fusion description must be removed');
 for (let i = 0; i < 200; i++) {
   const u = CoreSimV2.UNIQUES[i % CoreSimV2.UNIQUES.length];
   const created = CoreSimV2.createItemFromUnique(u.id, true);
-  assert.strictEqual(created['legendary' + 'Potential'], 0, `V2 natural unique creation must generate 0 LP (failed on ${u.id})`);
+  assert.strictEqual(created['legendary' + 'Potential'], undefined, `V2 natural unique creation must omit retired potential field (failed on ${u.id})`);
 }
-assert.strictEqual(CoreSimV2.getGrailBonuses()['lp' + 'Mult'], 1, 'V2 getGrailBonuses lp multiplier must be neutralized to 1');
+assert.strictEqual(CoreSimV2.getGrailBonuses()['offlineCapHours'], 72, 'V2 getGrailBonuses must enforce fixed 72h offline cap with zero retired fusion multiplier');
 
 // Helper to create a configurable S4 test snapshot & character slot
 function makeHeroSnapshot({
@@ -309,8 +309,8 @@ function makeHeroSnapshot({
   };
   assert.strictEqual(runDigest(registry), runDigest(renamedRegistry), '300F S4 combat digest must be bit-identical after renaming all 1,080 definitions');
 }
-recordEvidence('S4-ARCH-01', 0x44556677, `${v3Files.length} V3 files + ${registry.orderedIds.length} defs`, 'Zero-DOM, Zero-Legacy-Token, Rename-Invariant & V2 natural 0-LP', 'ALL_VERIFIED');
-console.log(`[PASS] S4-ARCH-01: ${v3Files.length} V3 files & ${registry.orderedIds.length} S4 definitions pass Zero-DOM, Zero-Legacy-Token, Manifest, Rename-Hash-Invariance & V2 0-LP audit`);
+recordEvidence('S4-ARCH-01', 0x44556677, `${v3Files.length} V3 files + ${registry.orderedIds.length} defs`, 'Zero-DOM, Zero-Legacy-Token, Rename-Invariant & V2 natural 0-Fusion', 'ALL_VERIFIED');
+console.log(`[PASS] S4-ARCH-01: ${v3Files.length} V3 files & ${registry.orderedIds.length} S4 definitions pass Zero-DOM, Zero-Legacy-Token, Manifest, Rename-Hash-Invariance & V2 0-Fusion audit`);
 
 // ==================== 2. S4-DENOMINATORS-397: Exact Denominator & Legacy Disposition Audit ====================
 {

@@ -634,16 +634,14 @@ export const InventoryWorkspace = {
           ${togglePill('data-hunt-lock', 'unlocked', '🔓 未锁定', h.lockState === 'unlocked')}
           ${togglePill('data-hunt-bool', 'duplicateRelic', '♻ 重复收藏(同款≥2)', h.duplicateRelic)}
           ${togglePill('data-hunt-bool', 'inLockbox', cid === 'bag' ? '★ 保险匣' : '★ 保险匣(仅背包)', cid === 'bag' && h.inLockbox, cid !== 'bag')}
-          ${togglePill('data-hunt-bool', 'isFused', '已传奇融合', h.isFused)}
         </div>
       </div>
 
       <div class="space-y-1.5 border-t border-stone-800/80 pt-2.5">
-        <div class="text-[11px] font-semibold text-amber-200/90">装备与底材特性（LP 潜能与多孔严格独立）</div>
+        <div class="text-[11px] font-semibold text-amber-200/90">装备与底材特性（无形、超强与孔位独立筛选）</div>
         <div class="flex flex-wrap gap-1.5">
           ${togglePill('data-hunt-bool', 'ethereal', '无形 (Eth)', h.ethereal)}
           ${togglePill('data-hunt-bool', 'superior', '超强 (Superior)', h.superior)}
-          ${togglePill('data-hunt-bool', 'hasLp', '★ LP 潜能 (>0)', h.hasLp)}
           ${togglePill('data-hunt-bool', 'runewordBase', '合法符语底材', h.runewordBase)}
           ${togglePill('data-hunt-bool', 'pendingSocketBase', '待打孔空白底材', h.pendingSocketBase)}
           ${togglePill('data-hunt-bool', 'craftableRunewordNow', '✦ 可立即制作符语', h.craftableRunewordNow)}
@@ -768,7 +766,7 @@ export const InventoryWorkspace = {
           curView === 'gallery' ? 'bg-[#261d11] border-amber-400 text-amber-100 font-bold' : 'bg-[#14110e] border-stone-800 text-stone-200'
         }">
           <div>${curView === 'gallery' ? '★ ' : ''}▦ 博物架大图标网格</div>
-          <div class="text-[11px] text-stone-400 font-normal mt-0.5">高密度展示图标、名称、品质、等级、孔点与锁定/LP 角标</div>
+          <div class="text-[11px] text-stone-400 font-normal mt-0.5">高密度展示图标、名称、品质、等级、孔点与锁定/腐化角标</div>
         </button>
       </div>
       <div class="border-t border-stone-800 pt-2.5">
@@ -848,7 +846,7 @@ export const InventoryWorkspace = {
         <button type="button" data-open-batch-preview="lock_valuables" class="w-full p-2.5 rounded-lg border bg-[#16120f] hover:bg-[#221a14] border-stone-700 text-left flex items-center justify-between gap-2 pd-touch-target">
           <div>
             <div class="font-semibold text-[#f3dc99]">🔒 锁定范围内珍贵装备</div>
-            <div class="text-[11px] text-stone-400">为当前范围内未上锁的暗金、套装、符文之语、手工与 LP 装备加锁</div>
+            <div class="text-[11px] text-stone-400">为当前范围内未上锁的暗金、套装、符文之语与手工装备加锁</div>
           </div>
           <span class="px-2 py-0.5 rounded mono-num font-bold shrink-0 ${prevLock.processItems.length > 0 ? 'bg-emerald-950 text-emerald-200 border border-emerald-600/50' : 'bg-stone-900 text-stone-500'}">可锁 ${prevLock.processItems.length}</span>
         </button>
@@ -1723,7 +1721,6 @@ export const InventoryWorkspace = {
                 })</div>`
               : ''
           }
-          ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成融合)' : '(可吞噬同部位亮金)'}</div>` : ''}
           ${
             item.activeRunewordId && typeof item.rwRollQualityPct === 'number'
               ? `<div class="text-amber-200 text-[11px]">符文之语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★满变' : ''}</span></div>`
@@ -2368,9 +2365,7 @@ export const InventoryWorkspace = {
             }</div>
             ${
               it
-                ? `<div class="text-[10px] text-stone-400 mono-num truncate">${it.sockets > 0 ? `[${getUsedSocketCount(it)}/${it.sockets}孔] ` : ''}${
-                    it.legendaryPotential ? `★${it.legendaryPotential}LP ` : ''
-                  }${it.corrupted ? '<span class="q-corrupt">[腐化]</span>' : ''}</div>`
+                ? `<div class="text-[10px] text-stone-400 mono-num truncate">${it.sockets > 0 ? `[${getUsedSocketCount(it)}/${it.sockets}孔] ` : ''}${it.corrupted ? '<span class="q-corrupt">[腐化]</span>' : ''}</div>`
                 : ''
             }
           </div>
@@ -2728,7 +2723,6 @@ export const InventoryWorkspace = {
         const uCnt = allStash.filter((x: any) => x && !x.activeRunewordId && x.quality === 'unique').length;
         const sCnt = allStash.filter((x: any) => x && !x.activeRunewordId && x.quality === 'set').length;
         const rwCnt = allStash.filter((x: any) => x && x.activeRunewordId).length;
-        const lpCnt = allStash.filter((x: any) => x && (Number(x.legendaryPotential) || 0) > 0).length;
         const ownedSetIds = new Set(
           getAllOwnedItems()
             .filter((e: any) => e.item.quality === 'set')
@@ -2741,8 +2735,7 @@ export const InventoryWorkspace = {
           <span class="text-stone-400">整仓统计：</span>
           <button type="button" data-stash-quick-stat="unique" class="hover:underline q-unique font-semibold" title="点击筛选暗金">暗金 ${uCnt}</button> ·
           <button type="button" data-stash-quick-stat="set" class="hover:underline q-set font-semibold" title="点击筛选套装（全角色含已穿戴共集齐 ${completedSets}/8 套）">套装 ${sCnt}</button><span class="text-emerald-300">(${completedSets}/8套)</span> ·
-          <button type="button" data-stash-quick-stat="runeword" class="hover:underline text-amber-300 font-semibold" title="点击筛选符文之语">符语 ${rwCnt}</button> ·
-          <button type="button" data-stash-quick-stat="lp" class="hover:underline q-fused font-semibold" title="点击筛选 LP>0 装备">★LP ${lpCnt}</button>
+          <button type="button" data-stash-quick-stat="runeword" class="hover:underline text-amber-300 font-semibold" title="点击筛选符文之语">符语 ${rwCnt}</button>
         `;
       }
     }
@@ -2782,7 +2775,6 @@ export const InventoryWorkspace = {
 
     let cardTone = 'border-stone-800 bg-stone-900/90 hover:border-stone-600';
     if (sel) cardTone = 'border-amber-300 bg-[#241b10] shadow-[0_0_12px_rgba(245,158,11,0.28)]';
-    else if (it.isLegendaryFused) cardTone = 'border-purple-500/75 bg-[#17111d] hover:border-purple-400';
     else if (it.activeRunewordId) cardTone = 'border-amber-600/75 bg-[#18140e] hover:border-amber-400';
     else if (it.quality === 'unique') cardTone = 'border-[#6e5326] bg-[#16130e] hover:border-amber-500';
     else if (it.quality === 'set') cardTone = 'border-emerald-700/75 bg-[#0f1712] hover:border-emerald-400';
@@ -2863,7 +2855,6 @@ export const InventoryWorkspace = {
           </div>
           <div class="relative w-12 h-12 rounded-lg bg-black/80 border border-stone-700/70 flex items-center justify-center">
             ${iconUri ? `<img src="${iconUri}" alt="" class="w-10 h-10 object-contain" style="${isPixelIcon ? 'image-rendering:pixelated;' : ''}" />` : ''}
-            ${it.legendaryPotential ? `<span class="absolute -bottom-1 -right-1 px-1 rounded bg-purple-950 border border-purple-400 text-[9px] mono-num q-fused font-bold">${it.legendaryPotential}LP</span>` : ''}
             ${it.ethereal ? `<span class="absolute -top-1 -left-1 px-1 rounded bg-sky-950/90 border border-sky-500/60 text-[8px] mono-num text-sky-200">无形</span>` : ''}
           </div>
           <div class="w-full min-w-0">
@@ -2928,8 +2919,6 @@ export const InventoryWorkspace = {
             ${it._inLockbox && containerId === 'bag' ? '<span class="text-yellow-300 font-semibold">[★保险匣]</span>' : ''}
             ${it.ethereal ? '<span class="q-eth">[无形]</span>' : ''}
             ${it.sockets > 0 ? `<span class="text-stone-300">[${getUsedSocketCount(it)}/${it.sockets}孔]</span>` : ''}
-            ${it.legendaryPotential ? `<span class="q-fused font-bold">★${it.legendaryPotential}LP</span>` : ''}
-            ${it.isLegendaryFused ? '<span class="q-fused">[已融合]</span>' : ''}
             ${it.corrupted ? '<span class="q-corrupt font-bold">[已腐化]</span>' : ''}
           </div>
         </div>
@@ -3166,7 +3155,7 @@ export const InventoryWorkspace = {
         title: '◆ 永恒余烬',
         val: String(m.eternal_ember || 0),
         cls: 'q-fused',
-        desc: '守关魔神与去重 ≥2LP 重复暗金产出；用于 LP 传奇吞噬融合与拉苏克打孔',
+        desc: '守关魔神讨伐产出；用于圣物雕琢与工坊高阶仪式',
       },
       {
         title: '🎫 拉苏克免费打孔券',

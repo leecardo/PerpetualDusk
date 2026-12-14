@@ -261,7 +261,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     <input
                       id="inpInventorySearch"
                       type="text"
-                      placeholder="搜索装备名 / FCR / IAS / 4孔 / 无形 / LP…"
+                      placeholder="搜索装备名 / FCR / IAS / 4孔 / 无形 / 腐化…"
                       aria-label="搜索当前容器装备"
                       className="w-full pl-2.5 pr-7 py-1 rounded bg-[#0c0a09] border border-[#383027] text-xs text-[#e5d4b7] placeholder-[#786d5e] focus:outline-none focus:border-[#b89252] pd-touch-target"
                     />

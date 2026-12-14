@@ -129,17 +129,6 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
               <div className="pd-ws-group-heading" aria-hidden="true">秘仪</div>
               <div className="pd-ws-group-btns">
                 <button
-                  id="wsNavBtn_lp"
-                  type="button"
-                  data-ws="lp"
-                  data-ws-tier="late"
-                  className="ws-btn pd-ws-tab-btn"
-                  title="LP 暗金宿主吞噬同部位亮金或手工橙装祭品合成传奇紫装"
-                >
-                  <span className="pd-ws-tab-marker" aria-hidden="true">◆</span>
-                  <span className="pd-ws-tab-label">传奇熔合</span>
-                </button>
-                <button
                   id="wsNavBtn_corrupt"
                   type="button"
                   data-ws="corrupt"
@@ -272,7 +261,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
           </div>
         </div>
 
-        {/* §4.1 不可逆工艺二次复核确认框（海尔洗孔 / LP 吞噬祭品 / 世界石腐化 / 套装部件转化；默认焦点置于取消） */}
+        {/* §4.1 不可逆工艺二次复核确认框（海尔洗孔 / 世界石腐化 / 套装部件转化；默认焦点置于取消） */}
         <div
           id="workshopConfirmModal"
           role="dialog"

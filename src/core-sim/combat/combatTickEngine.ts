@@ -2727,7 +2727,7 @@ export function onMonsterKilled(enemy, heroStats) {
   // v65 借鉴《恐怖黎明》五幕守关魔神专属【特绿 Monster Infrequent (MI)】定向掉落（支持刷特定幕魔神定点获取技能异变特绿！）
   const hellOathLoot = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
     ? ChronicleRuntime.getActiveHellTormentSpec()
-    : { miBonusMult: 1.0, lpBonusMult: 1.0 };
+    : { miBonusMult: 1.0 };
   if (enemy.isBoss && mLvl >= 42) {
     const bossActNum = enemy.actBossId || Math.min(5, Math.max(1, (node && node.act) || Math.ceil(((node && node.depth) || 3) / 3)));
     const bossMiDef = UNIQUES.find(u => u.isMonsterInfrequent && u.miBossAct === bossActNum);
@@ -2907,7 +2907,6 @@ export function onMonsterKilled(enemy, heroStats) {
   }
   const qClass = dropped.quality === 'unique' ? 'q-unique font-bold' : dropped.quality === 'set' ? 'q-set font-bold' : dropped.quality === 'rare' ? 'q-rare' : 'q-eth';
   const label = dropped.identified ? dropped.displayName : `未鉴定的 ${base.name}`;
-  const lpTag = dropped.legendaryPotential ? ` [★${dropped.legendaryPotential}LP]` : '';
   const socTag = dropped.sockets > 0 ? ` [${dropped.sockets}孔]` : '';
   const ethTag = dropped.ethereal ? ' [无形]' : '';
   const isT0Relic = isT0DropItem(dropped, base);
@@ -2915,7 +2914,7 @@ export function onMonsterKilled(enemy, heroStats) {
   if ((dropped.quality === 'unique' || dropped.quality === 'set' || isT0Relic) && typeof StageBridge !== 'undefined') {
     StageBridge.spawnLootBeam({
       tier: dropped.quality === 'set' ? 'set' : 'unique',
-      label: `${label}${lpTag}`,
+      label: `${label}`,
       subTag: isT0Relic ? '★T0 圣杯太古遗物' : (dropped.quality === 'set' ? '职业套装圣物' : '暗金圣物'),
       itemUid: dropped.uid,
       isT0: isT0Relic
@@ -2924,12 +2923,12 @@ export function onMonsterKilled(enemy, heroStats) {
   if (isT0Relic && true) {
     getUiHooks().triggerT0DropCeremony({
       tier: 'unique',
-      title: `${dropped.displayName}${lpTag}`,
+      title: `${dropped.displayName}`,
       subTag: `${base.name}${ethTag}${socTag} · 已收入随身行囊`,
       itemUid: dropped.uid
     });
   }
-  pushLog(`${isT0Relic ? '★【圣杯异象降临】' : '战利品入包：'}${label}${ethTag}${socTag}${lpTag}`, qClass);
+  pushLog(`${isT0Relic ? '★【圣杯异象降临】' : '战利品入包：'}${label}${ethTag}${socTag}`, qClass);
 }
 
 export function handleHeroDefeat(killerName = '深渊精英重击') {

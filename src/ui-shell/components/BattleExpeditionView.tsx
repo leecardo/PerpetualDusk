@@ -165,10 +165,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <button id="btnCyclePlayersCount" type="button" className="px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-amber-950/80 hover:bg-amber-900 border border-amber-500/70 text-amber-200 transition" title="切换 /players 1 / 3 / 5 / 8 多人难度（提高怪物血量与经验金币，压低空掉率）">
             👥 1PP
           </button>
-          <button id="btnCycleHellTorment" type="button" className="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-stone-900 hover:bg-stone-800 border border-stone-600/70 text-stone-200 transition" title="地狱终局深渊苦痛誓约（标准地狱 / 苦痛I / 苦痛II / 绝望III：提升精锐词缀数、自愈与抗性剥离，换取更高魔神特绿MI率、2~3LP潜能率、世界石与最高Lv.99恐怖地带上限）">
+          <button id="btnCycleHellTorment" type="button" className="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-stone-900 hover:bg-stone-800 border border-stone-600/70 text-stone-200 transition" title="地狱终局深渊苦痛誓约（标准地狱 / 苦痛I / 苦痛II / 绝望III：提升精锐词缀数、自愈与抗性剥离，换取更高魔神特绿MI率、星核/腐化印率、世界石与最高Lv.99恐怖地带上限）">
             🔥 誓约:标准
           </button>
-          <button id="btnChallengeWt3Pinnacle" type="button" className="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400/80 text-cyan-100 transition" title="地狱【绝望深渊 III (WT3)】专属巅峰挑战：消耗 1 枚绝望死神印记（或 3 世界石 + 1 余烬）迎战 Lv.115 堕天死神·马萨伊尔，必掉限定 1×1【夺魂圣匣】与保底 2~3LP 绝望限定圣物！">
+          <button id="btnChallengeWt3Pinnacle" type="button" className="hidden px-2 py-0.5 rounded text-[11px] font-bold mono-num bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400/80 text-cyan-100 transition" title="地狱【绝望深渊 III (WT3)】专属巅峰挑战：消耗 1 枚绝望死神印记（或 3 世界石 + 1 余烬）迎战 Lv.115 堕天死神·马萨伊尔，必掉限定 1×1【夺魂圣匣】与终局绝望限定圣物！">
             💀 巅峰死神
           </button>
           <button id="btnRotateTerrorZone" type="button" className="px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition" title="通关当前难度D15巴尔后解锁：恐怖地带怪物等级动态追平 角色Lv+2，经验+45%，破免板与宝珠高爆；点击主动轮换下一幕">

@@ -1,6 +1,6 @@
-# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102` · `V3-S4` 装备生态就绪)
+# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102` · `V3-S5` 成长与经济就绪)
 
-基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。当前已在 `v102` 基线上推进 **V3 构筑与装备生态重构**，连续完成 **S1 基础阶段、S2 共享机制阶段、S3 职业专精阶段与 S4 装备生态阶段**（详见 `docs/v3/README.md` 与 `docs/v3/S1_EVIDENCE.md`～`S4_EVIDENCE.md`）。
+基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。当前已在 `v102` 基线上推进 **V3 构筑与装备生态重构**，连续完成 **S1 基础阶段、S2 共享机制阶段、S3 职业专精阶段、S4 装备生态阶段与 S5 成长与经济阶段**（详见 `docs/v3/README.md` 与 `docs/v3/S1_EVIDENCE.md`～`S5_EVIDENCE.md`）。
 
 > 启动、发人试玩、网站部署、Windows 打包命令、HTML 体积说明及各平台当前支持边界，请看 **[部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)**。下文保留早期工程概述；原生端配置不等于已完成可发布的安装包。
 
@@ -19,13 +19,14 @@ npm run build
 # 4. 单文件分享构建：JS/CSS/WebP 内联至 dist-singlefile/index.html；Tailwind CDN 和远程字体仍需网络
 npm run build:singlefile
 
-# 5. V3 S1–S4 分阶段专项无界面验证（S1 基础 / S2 共享机制 / S3 职业专精 / S4 装备生态 397 圣杯与 138 词缀反例）
+# 5. V3 S1–S5 分阶段专项无界面验证（S1 基础 / S2 共享机制 / S3 职业专精 / S4 装备生态 / S5 成长与经济+零遗留审计）
 npm run test:v3-s1
 npm run test:v3-s2
 npm run test:v3-s3
 npm run test:v3-s4
+npm run test:v3-s5
 
-# 6. 纯 Node.js 零 DOM 全量内核回归校验（含既有基线与 V3 S1–S4 全套套件）
+# 6. 纯 Node.js 零 DOM 全量内核回归校验（含既有基线与 V3 S1–S5 全套套件）
 npm run test:headless
 
 # 6b. Core-Sim v2 切换前基线回归（见 docs/CORE_SIM_V2.md，仅供切换前对照）
@@ -54,11 +55,11 @@ perpetual-dusk/
 ├── src/
 │   ├── main.ts                       # 组合根（注入平台存档适配器 -> 连接四层端口 -> 挂载 AppShell）
 │   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核（Web/桌面/App/Node/微信抖音小游戏 100% 原样复用）
-│   │   ├── v3/                       # V3 S1–S4 纯零 DOM 核心引擎（SHA-256 域快照协议、xorshift32 三流 RNG、1080 条强校验 Definition 编译器、16 路线×32 节点×56 有序基石战斗状态机、144 底材×138 词缀×397 圣杯固定目录确定性物品工厂、镶嵌/符语/套装/10×4 护符/四幕佣兵/十一重保护过滤器及 13/14/15/16 纯读模型）
-│   │   ├── v2/                       # Core-Sim v2 基线模块（S5-S6 切换期隔离对照）
-│   │   ├── data/*.json               # 纯 JSON 策划配表（含 v3_itemization_manifest.json 单一运行时 S4 装备清单）
+│   │   ├── v3/                       # V3 S1–S5 纯零 DOM 核心引擎（SHA-256 域快照协议、xorshift32 三流 RNG、1080 条强校验 Definition 编译器、16 路线×32 节点×56 有序基石战斗状态机、144 底材×138 词缀×397 圣杯固定目录物品工厂、D0–D15/WT0–3/三大终局挑战入场冻结掉落追踪管线、13 键材料×10 工艺×10 橙方零套利工坊与可达性求解器、13/14/15/16 纯读模型与 8 层 Location 导航栈）
+│   │   ├── v2/                       # Core-Sim v2 基线模块（S6 切换期隔离对照）
+│   │   ├── data/*.json               # 纯 JSON 策划配表（含 v3_itemization_manifest.json 单一运行时 S4/S5 装备清单）
 │   │   ├── formulas/                 # 动作帧率断点与属性协同公式
-│   │   ├── items/                    # 掉落生成、符语铭刻、行囊三层筛选与赫拉迪姆祭坛十页零 DOM 工艺预览引擎
+│   │   ├── items/                    # 掉落生成、符语铭刻、行囊三层筛选与赫拉迪姆祭坛九页零 DOM 工艺预览引擎
 │   │   ├── combat/                   # 25fps 战斗状态机、五幕生态、15 层 DAG 账本、离线蒙特卡洛与不变量看门狗
 │   │   ├── ports.ts                  # 六边形输出端口（零 DOM 默认实现）
 │   │   └── store.ts                  # 单向只读快照发布中心（coreSimStore.subscribe）
@@ -84,9 +85,10 @@ perpetual-dusk/
 │   ├── test_v3_s2_shared_mechanics.mjs # V3 S2 共享机制阶段无界面单测套件
 │   ├── test_v3_s3_masteries.mjs      # V3 S3 职业与双职基石阶段无界面单测套件
 │   ├── test_v3_s4_itemization.mjs    # V3 S4 装备生态、397 圣杯与 138 词缀反例无界面单测套件
+│   ├── test_v3_s5_progression_economy.mjs # V3 S5 成长经济、零套利可达图、15/16 读模型与全仓零遗留验收套件
 │   └── test_headless_core_sim.mjs    # 纯 Node 零 DOM 全量回归测试套件
 └── docs/
-    ├── v3/                           # V3 构筑与装备生态升级总纲（S0-r1 规格集与 S1～S4_EVIDENCE.md 验收归档）
+    ├── v3/                           # V3 构筑与装备生态升级总纲（S0-r1 规格集与 S1～S5_EVIDENCE.md 验收归档）
     ├── FORMULAS_AND_ALGORITHMS.md
     ├── 10_MODULAR_REFACTOR_AND_PLATFORM_MIGRATION.md
     ├── 11_INVENTORY_REFACTOR.md

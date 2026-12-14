@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V3 · S1–S4 Core Types & Contracts (`src/core-sim/v3/types.ts`)
+ * PerpetualDusk V3 · S1–S5 Core Types & Contracts (`src/core-sim/v3/types.ts`)
  * Zero-DOM pure TypeScript types implementing S0.2 (ARCHITECTURE.md), S0.3 (COMBAT.md),
- * S0.4 (ROUTES.md & PAIRS.md), and S0.5 (ITEMS.md & CATALOG.md).
+ * S0.4 (ROUTES.md & PAIRS.md), S0.5 (ITEMS.md & CATALOG.md), and S0.6 (ECONOMY.md).
  */
 
 export const V3_SCHEMA_VERSION = 1 as const;
@@ -9,6 +9,7 @@ export const V3_CONTENT_REV_S1 = 'v3.s1.r1' as const;
 export const V3_CONTENT_REV_S2 = 'v3.s2.r1' as const;
 export const V3_CONTENT_REV_S3 = 'v3.s3.r1' as const;
 export const V3_CONTENT_REV_S4 = 'v3.s4.r1' as const;
+export const V3_CONTENT_REV_S5 = 'v3.s5.r1' as const;
 export const V3_LOGIC_FRAME_MS = 40 as const;
 export const V3_FRAMES_PER_SECOND = 25 as const;
 export const V3_RNG_ALGO_VERSION = 'xorshift32-13-17-5-v1' as const;
@@ -297,6 +298,12 @@ export type ItemLocationV3 =
   | { kind: 'socketed'; parentUid: string; socketIndex: number }
   | { kind: 'ground'; slotId: string };
 
+export type CorruptModEffectIdV3 =
+  | 'res_all_8'
+  | 'added_socket'
+  | 'unchanged'
+  | 'max_life_minus_5pct';
+
 export interface ItemFlagsV3 {
   locked?: boolean;
   corrupted?: boolean;
@@ -304,6 +311,14 @@ export interface ItemFlagsV3 {
   identified?: boolean;
   frozenHeritage?: boolean;
   quarantinedMissingDef?: boolean;
+  /** S5: Natural T0 affixes already rerolled once (`T0每条最多一次须单独确认`) */
+  t0RerolledAffixIds?: string[];
+  /** S5: T2 -> T1 rare upgrade used once on this item (`升T1另加世界石1星核1，每物一次`) */
+  t1UpgradedOnce?: boolean;
+  /** S5: Colored item single-socket punch used once (`蓝黄橙无孔只开1孔，各物一次`) */
+  coloredSocketPunchedOnce?: boolean;
+  /** S5: Corruption outcome materialized by compiler (`30%全抗+8 / 20%+1合法孔 / 30%不变 / 20%血上限-5%`) */
+  corruptModEffectId?: CorruptModEffectIdV3;
 }
 
 export interface ItemInstanceV3 {
@@ -338,6 +353,17 @@ export interface LoadoutPresetRefV3 {
   routeBranch: RouteBranchV3;
   secRouteBranch: RouteBranchV3;
   equippedUidRefs: Partial<Record<EquipSlotV3, string>>;
+}
+
+export interface ActiveEndgameEncounterStateV3 {
+  challengeId: 'uber_diablo' | 'red_portal' | 'pinnacle_reaper';
+  worldTier: 0 | 1 | 2 | 3;
+  stageIndex: number;
+  stagesTotal: number;
+  bossHpRemaining: number;
+  bossMaxHp: number;
+  shieldNextTriggerFrame: number;
+  startedAtRev: number;
 }
 
 export interface CharacterSlotV3 {
@@ -377,6 +403,16 @@ export interface CharacterSlotV3 {
   frozenByExpertDeath: boolean;
   quarantinedReasons: string[];
   currentMapId: string;
+  /** S5 Progression, Staging & Endgame Challenge State */
+  unlockedDifficulty?: 'normal' | 'nightmare' | 'hell';
+  unlockedWorldTier?: 0 | 1 | 2 | 3;
+  clearedNodesByDiff?: Partial<Record<'normal' | 'nightmare' | 'hell', string[]>>;
+  clearedHellWorldTierD15?: number[];
+  pendingStagingGold?: number;
+  pendingStagingMaterials?: Record<string, number>;
+  activeEndgameEncounter?: ActiveEndgameEncounterStateV3 | null;
+  effectivePlayFrames?: number;
+  mercenaryAlive?: boolean;
 }
 
 export interface DomainAccountV3 {
@@ -389,6 +425,12 @@ export interface DomainAccountV3 {
   unlockedRecipes: string[];
   sharedStashUids: string[];
   stashCapacity: number;
+  /** S5 Ordinary Unique 200-miss soft pity counter (`ECONOMY.md` line 15) */
+  uniquePityMissCount?: number;
+  /** S5 Single active tracked target ID (`ECONOMY.md` line 17) */
+  trackedTargetId?: string | null;
+  /** S5 Total 397/397 Grail commemorative cosmetic unlocked (`ECONOMY.md` line 49) */
+  cosmeticFullGrailUnlocked?: boolean;
 }
 
 export interface ClaimWatermarkV3 {
@@ -454,7 +496,20 @@ export type IntentKindV3 =
   | 'save_loadout'
   | 'apply_loadout'
   | 'spend_currency'
-  | 'mark_expert_death';
+  | 'mark_expert_death'
+  | 'workshop_craft'
+  | 'craft_orange_recipe'
+  | 'upgrade_rune'
+  | 'salvage_item'
+  | 'gamble_item'
+  | 'repair_item'
+  | 'revive_mercenary'
+  | 'claim_grail_milestone'
+  | 'claim_first_act_reward'
+  | 'set_tracked_target'
+  | 'safe_deposit_expedition'
+  | 'risky_retreat_expedition'
+  | 'enter_endgame_challenge';
 
 export interface IntentV3<TArgs = Record<string, unknown>> {
   domain: DomainIdV3;

@@ -51,7 +51,6 @@ export type WorkshopTabId =
   | 'fp'
   | 'caster_craft'
   | 'relic_creation'
-  | 'lp'
   | 'corrupt'
   | 'gamble'
   | 'pandemonium'
@@ -127,15 +126,6 @@ export const WORKSHOP_TAB_SPECS: readonly WorkshopTabSpec[] = [
     entriesLabel: '护符灌注、大板洗练、宝珠雕琢、基石凝练',
     summaryDesc: '使用奥术粉尘与世界之石碎片灌注护身符、重洗 1×3 超大板或雕琢赫拉迪姆宝珠。',
     fullWidth: false,
-  },
-  {
-    id: 'lp',
-    category: 'ritual',
-    title: '传奇熔合',
-    tier: 'late',
-    entriesLabel: '暗金宿主、亮金祭品、融合',
-    summaryDesc: '消耗永恒余烬吞噬同部位未上锁亮金或手工橙装祭品，将随机词缀永久铭刻至 LP 暗金宿主。',
-    fullWidth: true,
   },
   {
     id: 'corrupt',
@@ -278,7 +268,6 @@ export function evaluateWorkshopVisibility(
       Object.values<number>(Game.atlasRanks || {}).some(v => v > 0)
   );
 
-  const hasLpItem = allItems.some(x => x.item && (x.item.legendaryPotential || 0) > 0);
   const hasKeys =
     typeof Stage7Runtime !== 'undefined' &&
     (Stage7Runtime.keys?.terror || 0) + (Stage7Runtime.keys?.hate || 0) + (Stage7Runtime.keys?.destruction || 0) > 0;
@@ -288,7 +277,6 @@ export function evaluateWorkshopVisibility(
       slDiff !== 'normal' ||
       slLevel >= 40 ||
       (mats.worldstone_shard || 0) > 0 ||
-      hasLpItem ||
       hasKeys
   );
 
@@ -415,8 +403,6 @@ function summarizeItemForFingerprint(uid: string | null | undefined): string {
     jwlsSig,
     it.activeRunewordId || '',
     it.forgingPotential ?? '',
-    it.legendaryPotential ?? '',
-    it.isLegendaryFused ? 1 : 0,
     modsSig,
   ].join('|');
 }
@@ -1637,97 +1623,8 @@ export function evaluateSetConvertPreview(sourceUid: string | null | undefined) 
 }
 
 // ============================================================================
-// §5.6 传奇熔合 (LP) & §5.7 世界腐化 (Vaal) 纯函数预览与保护校验
+// §5.7 世界腐化 (Vaal) 纯函数预览与保护校验
 // ============================================================================
-
-export function evaluateLpFusionPreview(hostUid: string | null | undefined, donorUid: string | null | undefined) {
-  const quote = buildWorkshopQuoteRows([
-    {
-      id: 'eternal_ember',
-      label: '永恒余烬',
-      need: 1,
-      owned: getOwnedMaterialCount('eternal_ember'),
-      unit: '枚',
-    },
-  ]);
-
-  const hFound = hostUid ? findItemAnywhere(hostUid) : null;
-  const dFound = donorUid ? findItemAnywhere(donorUid) : null;
-  const host = hFound?.item || null;
-  const donor = dFound?.item || null;
-
-  let hostValid = false;
-  let hostReason = '';
-  if (!host) {
-    hostReason = '请选择一件带 LP 传奇潜能且尚未融合的已鉴定暗金宿主';
-  } else if (host.quality !== 'unique' || !host.identified) {
-    hostReason = '宿主必须是已鉴定的暗金装备';
-  } else if ((host.legendaryPotential || 0) <= 0) {
-    hostReason = '该暗金宿主传奇潜能为 0 LP，不可吞噬融合';
-  } else if (host.isLegendaryFused) {
-    hostReason = '该宿主已完成过传奇熔合，不可重复融合';
-  } else {
-    hostValid = true;
-  }
-
-  const hostSlot = hostValid && host ? BASES[host.baseId]?.slot || '' : '';
-
-  let donorValid = false;
-  let donorReason = '';
-  if (!donor) {
-    donorReason = hostValid ? '请选择一件同部位、未穿戴且未上锁的亮金或手工橙装祭品' : '请先选择有效的 LP 暗金宿主';
-  } else if (host && donor.uid === host.uid) {
-    donorReason = '宿主与祭品不能为同一件装备';
-  } else if (dFound?.loc === 'equipped') {
-    donorReason = '祭品当前正穿戴在身上，受保护不可吞噬（请先卸下）';
-  } else if (donor.locked) {
-    donorReason = '祭品已开启 🔒 圣物锁保护，禁止吞噬销毁（如需作为祭品请先在行囊解锁）';
-  } else if (!donor.identified || !isCraftableRareOrOrange(donor)) {
-    donorReason = '祭品必须是已鉴定的亮金或手工橙色装备';
-  } else if (hostValid && BASES[donor.baseId]?.slot !== hostSlot) {
-    donorReason = `部位不匹配：宿主为「${BASES[host.baseId]?.name || hostSlot}」，祭品必须属于相同穿戴部位`;
-  } else {
-    donorValid = true;
-  }
-
-  const donorMods: Array<{ stat: string; value: number; line: string }> =
-    donor && Array.isArray(donor.modifiers)
-      ? donor.modifiers.map((m: any) => ({
-          stat: m.stat,
-          value: m.value,
-          line: formatStatLine(m.stat, m.value, donor),
-        }))
-      : [];
-
-  const inheritCount = hostValid && donorValid ? Math.min(Number(host.legendaryPotential) || 0, donorMods.length) : 0;
-  const canExecute = hostValid && donorValid && inheritCount > 0 && quote.allOk;
-  const blockReason = !hostValid
-    ? hostReason
-    : !donorValid
-      ? donorReason
-      : inheritCount <= 0
-        ? '祭品无可用词缀可供继承'
-        : !quote.allOk
-          ? '缺少【永恒余烬 ×1】'
-          : '';
-
-  return {
-    host,
-    hostLoc: hFound?.loc || null,
-    hostValid,
-    hostReason,
-    hostSlot,
-    donor,
-    donorLoc: dFound?.loc || null,
-    donorValid,
-    donorReason,
-    donorMods,
-    inheritCount,
-    canExecute,
-    blockReason,
-    quote,
-  };
-}
 
 export interface CorruptBranchDistribution {
   id: 'implicit' | 'socket_or_res' | 'overload' | 'brick';
@@ -1822,7 +1719,7 @@ export function evaluateWorldstoneCorruptPreview(hostUid: string | null | undefi
       pct: 24,
       pctText: '24.0%',
       tone: 'danger',
-      detail: `原有暗金/套装/符文之语/LP潜能及孔内镶嵌物彻底崩解，退化为 0 孔随机亮金【崩坏之 ${base.name}】`,
+      detail: `原有暗金/套装/符文之语/终局特质及孔内镶嵌物彻底崩解，退化为 0 孔随机亮金【崩坏之 ${base.name}】`,
     },
   ];
 
@@ -1908,12 +1805,12 @@ export function evaluateAtlasWorkshopModel(): {
     let nextEffectText = rk >= maxRank ? '★ 已达最高等级上限' : `下一级 (Lv.${rk + 1})：${node.desc}`;
 
     if (node.id === 'at_tz_surge') {
-      groupKey = 'monster_lp';
-      groupTitle = '裂隙等级与传奇潜能';
+      groupKey = 'monster_tz';
+      groupTitle = '恐怖地带等级与高阶产出';
       currentEffectText =
-        rk > 0 ? `当前生效：恐怖地带怪物等级 +${rk * 2}，暗金获得 LP 概率 +${rk * 25}%` : '当前生效：未点亮（+0 级 / +0% LP）';
+        rk > 0 ? `当前生效：恐怖地带怪物等级 +${rk * 2}，高阶稀有词缀权重 +${rk * 15}%` : '当前生效：未点亮（+0 级）';
       nextEffectText =
-        rk >= maxRank ? '★ 已满级（最高 +6 怪等 / +75% LP 概率）' : `下一级 (Lv.${rk + 1})：恐怖地带怪等 +${(rk + 1) * 2}，LP 概率 +${(rk + 1) * 25}%`;
+        rk >= maxRank ? '★ 已满级（最高 +6 怪等 / +45% 高阶权重）' : `下一级 (Lv.${rk + 1})：恐怖地带怪等 +${(rk + 1) * 2}，高阶权重 +${(rk + 1) * 15}%`;
     } else if (node.id === 'at_rune_echo') {
       groupKey = 'currency_worldstone';
       groupTitle = '高符与世界石共鸣';
@@ -1976,8 +1873,6 @@ export interface ItemCraftDiffSnapshot {
   sockets: number;
   usedSockets: number;
   fp: number | undefined;
-  lp: number | undefined;
-  isLegendaryFused: boolean;
   corrupted: boolean;
   corruptionTag: string;
   defense: number | undefined;
@@ -1997,8 +1892,6 @@ export function captureItemSnapshotForDiff(item: any): ItemCraftDiffSnapshot | n
     sockets: Number(item.sockets) || 0,
     usedSockets: getUsedSocketCount(item),
     fp: item.forgingPotential,
-    lp: item.legendaryPotential,
-    isLegendaryFused: Boolean(item.isLegendaryFused),
     corrupted: Boolean(item.corrupted),
     corruptionTag: item.corruptionTag || '',
     defense: item.defense,

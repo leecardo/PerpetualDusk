@@ -1458,14 +1458,14 @@ export const RealStageBridge: any = {
     }
   },
   triggerDemoLootBeams() {
-    this.spawnLootBeam({ tier: 'unique', label: '格里风之眼 [★3LP · ★满变]', subTag: '试演·T0圣杯神物', itemUid: null, isPreview: true, isT0: true });
+    this.spawnLootBeam({ tier: 'unique', label: '格里风之眼 [★满变]', subTag: '试演·T0圣杯神物', itemUid: null, isPreview: true, isT0: true });
     this.spawnLootBeam({ tier: 'keystone', label: '★基石宝珠·元素超载', subTag: '试演·基石机制神珠', itemUid: null, isPreview: true, isT0: true });
     this.spawnLootBeam({ tier: 'rune', label: '30# 贝 (Ber)', subTag: '试演·T0终局大符', itemUid: null, isPreview: true, isT0: true });
     SoundFx.t0GrailDrop();
     if (getUiHooks().triggerT0DropCeremony) {
       getUiHooks().triggerT0DropCeremony({
         tier: 'unique',
-        title: '格里风之眼 [★3LP · ★满变]',
+        title: '格里风之眼 [★满变]',
         subTag: 'T0 圣杯异象试演 · 双螺旋符文光柱与边缘脉冲流光已激发'
       });
     }
@@ -5058,7 +5058,6 @@ export const RealStageBridge: any = {
 
     const qBorderColor = (it: any) => {
       if (!it) return '#2d261e';
-      if (it.isLegendaryFused) return '#c084fc';
       if (it.activeRunewordId) return '#f59e0b';
       if (it.quality === 'unique') return '#eab308';
       if (it.quality === 'set') return '#22c55e';
@@ -5100,9 +5099,8 @@ export const RealStageBridge: any = {
       else if (helm.quality === 'unique' || helm.activeRunewordId) helmTint = '#eab308';
     }
 
-    // 4. 统计全身装备 LP 传奇潜能 / 紫装融合 / 世界石腐化状态与契约护卫
+    // 4. 统计全身装备世界石腐化状态与契约护卫
     const allEquipped = [mainW, offW, helm, armor, eq.amulet, ring1, ring2, eq.belt_eq, eq.gloves, eq.boots].filter(Boolean);
-    const totalLp = allEquipped.reduce((acc, it) => acc + (it.legendaryPotential || 0) + (it.isLegendaryFused ? 2 : 0), 0);
     const corruptedCount = allEquipped.filter(it => it.corrupted).length;
     const equippedCount = allEquipped.length;
     const mercSpec = getActiveMercSpec();
@@ -5264,7 +5262,6 @@ export const RealStageBridge: any = {
       mercShortName,
       hasIronGolem,
       equippedCount,
-      totalLp,
       corruptedCount,
       activeRelicFx
     };
@@ -5352,7 +5349,7 @@ export const RealStageBridge: any = {
     px(22, 95, 52, 1, '#7a6348');
     // 祭坛石刻暗金铭文点
     for (let rx = 24; rx <= 70; rx += 8) {
-      px(rx, 100, 2, 2, prof.totalLp >= 3 ? '#c084fc' : '#6e573b', 0.75);
+      px(rx, 100, 2, 2, prof.corruptedCount >= 2 ? '#c084fc' : '#6e573b', 0.75);
     }
     px(9, 111, 78, 4, '#13100d');
 
@@ -5520,8 +5517,8 @@ export const RealStageBridge: any = {
       const dx0 = heroCenterX - Math.round(heroDrawW / 2);
       const dy0 = Math.round(heroFootY * sy) - heroDrawH;
 
-      // 3A. 1px 整数像素轮廓边缘光（映射穿戴胸甲色盘或 LP 紫金潜能辉光）
-      if (offCtx && (prof.armorTint || prof.totalLp > 0)) {
+      // 3A. 1px 整数像素轮廓边缘光（映射穿戴胸甲色盘或终局圣物辉光）
+      if (offCtx && (prof.armorTint || prof.corruptedCount > 0)) {
         const bw = Math.min(240, heroDrawW + 8);
         const bh = Math.min(240, heroDrawH + 8);
         offCtx.save();
@@ -5529,7 +5526,7 @@ export const RealStageBridge: any = {
         offCtx.clearRect(0, 0, bw, bh);
         offCtx.drawImage(sp.img, 4, 4, heroDrawW, heroDrawH);
         offCtx.globalCompositeOperation = 'source-in';
-        offCtx.fillStyle = prof.totalLp >= 4 ? '#e879f9' : (prof.rimColor || '#fde68a');
+        offCtx.fillStyle = prof.corruptedCount >= 3 ? '#e879f9' : (prof.rimColor || '#fde68a');
         offCtx.fillRect(0, 0, bw, bh);
         offCtx.restore();
 

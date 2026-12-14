@@ -38,7 +38,6 @@ import {
   getAllOwnedItems,
   isCraftableRareOrOrange,
   runFpCraft,
-  runLpFusion,
   runWorldstoneCorrupt,
   checkCanEquipToTarget,
   returnReplacedGearToSafeContainer,
@@ -64,7 +63,6 @@ import {
   ORANGE_CRAFT_RECIPES,
   evaluateOrangeCraftPreview,
   evaluateSetConvertPreview,
-  evaluateLpFusionPreview,
   evaluateWorldstoneCorruptPreview,
   evaluateAtlasWorkshopModel,
   captureItemSnapshotForDiff,
@@ -114,8 +112,6 @@ type PickerTargetKind =
   | 'fp_host'
   | 'set_convert_source'
   | 'relic_gc'
-  | 'lp_host'
-  | 'lp_donor'
   | 'corrupt_host';
 
 type PandemoniumEventId = 'uber_tristram' | 'world_dclone' | 'wt3_pinnacle' | 'secret_cow';
@@ -256,7 +252,7 @@ export const WorkshopWorkspace = {
   lastRealmSlotSig: '',
   lastTabByCategory: {
     forge: 'runeword',
-    ritual: 'lp',
+    ritual: 'corrupt',
     trade: 'gamble',
     endgame: 'atlas_embed',
   } as Record<WorkshopCategoryId, WorkshopTabId>,
@@ -316,7 +312,6 @@ export const WorkshopWorkspace = {
       // §4.2 切换角色、软硬核共享域或重载存档时，清理旧候选、确认、结果及返回信息
       this.resetTransientSessionState();
       Game.wsSelectedHostUid = null;
-      Game.wsSelectedDonorUid = null;
       GheedGambleRuntime.lastGambleSummary = null;
       GheedGambleRuntime.lastGambledItems = [];
       GheedGambleRuntime.lastBlueAmuletIlvl = null;
@@ -429,9 +424,6 @@ export const WorkshopWorkspace = {
       Game.wsSelectedHostUid = targetUid;
       this.trackedHostUidByScope[nextScope] = targetUid;
       this.staleTargetNoticeByScope[nextScope] = '';
-      if (targetTab === 'lp') {
-        this.revalidateLpDonorAgainstHost(found.item);
-      }
     } else {
       Game.wsSelectedHostUid = null;
       this.trackedHostUidByScope[nextScope] = null;
@@ -478,11 +470,6 @@ export const WorkshopWorkspace = {
     }
     if (tab === 'fp') {
       return out.filter(({ item }) => !item.corrupted && isCraftableRareOrOrange(item));
-    }
-    if (tab === 'lp') {
-      return out.filter(
-        ({ item }) => item.quality === 'unique' && (item.legendaryPotential || 0) > 0 && !item.isLegendaryFused
-      );
     }
     if (tab === 'corrupt') {
       return out.filter(({ item }) => !item.corrupted);
@@ -554,27 +541,6 @@ export const WorkshopWorkspace = {
       selectedEntry: null,
       staleNotice: this.staleTargetNoticeByScope[scopeKey] || '',
     };
-  },
-
-  revalidateLpDonorAgainstHost(host: any | null): void {
-    if (!Game.wsSelectedDonorUid) return;
-    if (!host) {
-      Game.wsSelectedDonorUid = null;
-      return;
-    }
-    const dFound = findItemAnywhere(Game.wsSelectedDonorUid);
-    const hostSlot = BASES[host.baseId]?.slot || '';
-    if (
-      !dFound ||
-      dFound.loc === 'equipped' ||
-      dFound.item.locked ||
-      !dFound.item.identified ||
-      !isCraftableRareOrOrange(dFound.item) ||
-      BASES[dFound.item.baseId]?.slot !== hostSlot ||
-      dFound.item.uid === host.uid
-    ) {
-      Game.wsSelectedDonorUid = null;
-    }
   },
 
   // ==========================================================================
@@ -793,62 +759,11 @@ export const WorkshopWorkspace = {
       return;
     }
 
-    if (kind === 'lp_donor') {
-      if (titleEl) titleEl.textContent = '选择同部位亮金或手工橙装祭品';
-      const hFound = Game.wsSelectedHostUid ? findItemAnywhere(Game.wsSelectedHostUid) : null;
-      const host = hFound?.item || null;
-      const hostSlot = host ? BASES[host.baseId]?.slot || '' : '';
-      const all = getAllOwnedItems().filter(
-        x =>
-          x.item &&
-          x.item.identified &&
-          isCraftableRareOrOrange(x.item) &&
-          (!hostSlot || BASES[x.item.baseId]?.slot === hostSlot)
-      );
-      bodyEl.innerHTML = !host
-        ? '<div class="pd-ws-secondary-panel pd-ws-helper-text">请先选择一件带 LP 潜能的暗金宿主，再挑选同部位祭品。</div>'
-        : all.length === 0
-          ? `<div class="pd-ws-secondary-panel pd-ws-helper-text">当前无同部位（${escapeHtml(BASES[host.baseId]?.name || hostSlot)}）的亮金或手工橙装。</div>`
-          : all
-              .map(({ item, tag }) => {
-                const isEq = tag === '已穿戴';
-                const isLocked = Boolean(item.locked);
-                const blocked = isEq || isLocked;
-                const isSel = Game.wsSelectedDonorUid === item.uid;
-                const blockMsg = isEq
-                  ? '穿戴中受保护（请先卸下）'
-                  : isLocked
-                    ? '🔒 圣物锁保护中（受保护祭品不可吞噬，如需吞噬请先在行囊解锁）'
-                    : '';
-                return `
-                  <button
-                    type="button"
-                    ${blocked ? 'disabled' : `data-ws-pick-donor="${escapeHtml(item.uid)}"`}
-                    data-ws-selected="${isSel ? '1' : '0'}"
-                    class="pd-ws-cand-card ${blocked ? 'opacity-55 cursor-not-allowed' : ''}"
-                  >
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-bold ${_wsDeps?.qualityCssClass(item) || ''}">${isSel ? '◆ ' : ''}${isLocked ? '🔒 ' : ''}${escapeHtml(item.displayName)}</span>
-                      <span class="pd-ws-helper-text mono-num shrink-0">${escapeHtml(getLocLabel('', tag))} · ${(item.modifiers || []).length} 词条</span>
-                    </div>
-                    <div class="pd-ws-helper-text mono-num mt-0.5">${(item.modifiers || [])
-                      .slice(0, 3)
-                      .map((m: any) => escapeHtml(formatStatLine(m.stat, m.value, item)))
-                      .join(' · ')}</div>
-                    ${blockMsg ? `<div class="text-xs text-[#D16B61] mt-0.5">${escapeHtml(blockMsg)}</div>` : ''}
-                  </button>
-                `;
-              })
-              .join('');
-      return;
-    }
-
-    // 通用宿主选择（runeword_host / cube_socket_host / fp_host / lp_host / corrupt_host）
+    // 通用宿主选择（runeword_host / cube_socket_host / fp_host / corrupt_host）
     const tabMap: Record<string, WorkshopTabId> = {
       runeword_host: 'runeword',
       cube_socket_host: 'cube_socket',
       fp_host: 'fp',
-      lp_host: 'lp',
       corrupt_host: 'corrupt',
     };
     const targetTab = tabMap[kind] || normalizeWorkshopTab(Game.workshopTab);
@@ -958,9 +873,6 @@ export const WorkshopWorkspace = {
     if (tab === 'fp') {
       return '当前暂无未腐化且已鉴定的亮金或手工橙色装备。可通过远征掉落、「基德黑市」盲赌或「手工铸造」获取。';
     }
-    if (tab === 'lp') {
-      return '当前暂无带 LP 传奇潜能（≥1 LP）且尚未融合的已鉴定暗金装备。提升「异界星盘 · 恐怖浪潮」或挑战高苦痛首领可提高暗金 LP 产出。';
-    }
     if (tab === 'corrupt') {
       return '当前拥有装备均已腐化或尚无已鉴定装备。';
     }
@@ -990,8 +902,6 @@ export const WorkshopWorkspace = {
       }
     } else if (tab === 'fp') {
       keyMetric = `${item.forgingPotential ?? 0} FP`;
-    } else if (tab === 'lp') {
-      keyMetric = `★ ${item.legendaryPotential || 0} LP`;
     } else if (tab === 'corrupt') {
       keyMetric = item.locked ? '🔒 圣物锁保护' : `${item.sockets || 0} 孔`;
     }
@@ -1141,8 +1051,6 @@ export const WorkshopWorkspace = {
       this.renderCasterCraftPage(area);
     } else if (tab === 'relic_creation') {
       this.renderRelicCreationPage(area);
-    } else if (tab === 'lp') {
-      this.renderLpPage(area);
     } else if (tab === 'corrupt') {
       this.renderCorruptPage(area);
     } else if (tab === 'gamble') {
@@ -2532,157 +2440,6 @@ export const WorkshopWorkspace = {
   },
 
   // ==========================================================================
-  // 5.6 传奇熔合 · `lp`
-  // ==========================================================================
-
-  renderLpPage(area: HTMLElement): void {
-    const { candidates: hostCandidates, selectedEntry: hostEntry, staleNotice } = this.resolveActiveHostForTab('lp');
-    const host = hostEntry?.item || null;
-    this.revalidateLpDonorAgainstHost(host);
-
-    const lpPrev = evaluateLpFusionPreview(host ? host.uid : null, Game.wsSelectedDonorUid);
-    const hostSlot = host ? BASES[host.baseId]?.slot || '' : '';
-    const donorCandidatesCount = host
-      ? getAllOwnedItems().filter(
-          x =>
-            x.item &&
-            x.item.identified &&
-            x.tag !== '已穿戴' &&
-            !x.item.locked &&
-            isCraftableRareOrOrange(x.item) &&
-            BASES[x.item.baseId]?.slot === hostSlot
-        ).length
-      : 0;
-
-    const headerHtml = this.renderPageHeaderHtml(
-      'lp',
-      `
-        <span class="pd-ws-res-chip">永恒余烬：<strong class="q-fused">${getOwnedMaterialCount('eternal_ember')}</strong></span>
-        <span class="pd-ws-res-chip">可用 LP 宿主：<strong>${hostCandidates.length}</strong></span>
-      `,
-      '点击宿主或祭品卡片上的「更换」按钮从抽屉中挑选目标，不常驻冗长双列表。熔合确认后将永久吞噬销毁祭品装备，并从祭品词缀池中随机抽取对应 LP 数量的词缀永久铭刻到暗金宿主上（受 🔒 圣物锁保护的装备禁止作为祭品吞噬）。'
-    );
-
-    area.innerHTML = `
-      ${headerHtml}
-      ${staleNotice ? `<div class="pd-ws-disable-reason mb-3">${escapeHtml(staleNotice)}</div>` : ''}
-      <div class="space-y-4">
-        <!-- 桌面并列：暗金宿主 + 熔炉标记 + 亮金祭品；手机纵向：宿主 -> 祭品 -> 结果 -->
-        <div class="grid grid-cols-1 md:grid-cols-11 gap-3.5 items-stretch">
-          <!-- 1. 暗金宿主卡 -->
-          <div class="md:col-span-5 pd-ws-primary-panel border border-[#6E4D9E] flex flex-col justify-between space-y-3">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="pd-ws-section-title text-[#B69AD9]">1. 暗金宿主</span>
-                <button
-                  type="button"
-                  data-ws-open-picker="lp_host"
-                  class="pd-ws-btn pd-ws-btn-secondary pd-ws-btn-compact"
-                >
-                  ${host ? '更换宿主' : `选择宿主 (${hostCandidates.length})`}
-                </button>
-              </div>
-              ${
-                host
-                  ? `
-                    <div class="pd-ws-item-title q-unique">${host.locked ? '🔒 ' : ''}${escapeHtml(host.displayName)}</div>
-                    <div class="flex flex-wrap items-center gap-2 mono-num text-xs">
-                      <span class="pd-ws-res-chip text-[#B69AD9] border-[#B69AD9]">★ ${host.legendaryPotential} LP 潜能槽</span>
-                      <span class="pd-ws-res-chip">部位：${escapeHtml(BASES[host.baseId]?.name || host.baseId)}</span>
-                      <span class="pd-ws-res-chip">来源：${escapeHtml(getLocLabel(lpPrev.hostLoc || ''))}</span>
-                    </div>
-                    <div class="space-y-0.5 text-xs mono-num border-t border-[#3A3023] pt-2 max-h-40 overflow-y-auto">
-                      ${(host.modifiers || [])
-                        .map((m: any) => `<div class="q-magic">${escapeHtml(formatStatLine(m.stat, m.value, host))}</div>`)
-                        .join('')}
-                    </div>
-                  `
-                  : `<div class="pd-ws-helper-text py-4">${escapeHtml(this.getEmptyCandidateHint('lp'))}</div>`
-              }
-            </div>
-          </div>
-
-          <!-- 中央简洁熔炉标记 -->
-          <div class="md:col-span-1 flex md:flex-col items-center justify-center py-1 text-[#B69AD9]">
-            <div class="px-3 py-2 rounded-full border border-[#B69AD9]/60 bg-[#1B1424] mono-num text-xs font-bold">
-              ◈ 熔炉
-            </div>
-          </div>
-
-          <!-- 2. 亮金 / 手工橙装祭品卡 -->
-          <div class="md:col-span-5 pd-ws-primary-panel border border-[#7A6230] flex flex-col justify-between space-y-3">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="pd-ws-section-title text-[#E6CF9E]">2. 同部位祭品（永久消耗）</span>
-                <button
-                  type="button"
-                  data-ws-open-picker="lp_donor"
-                  ${!host ? 'disabled' : ''}
-                  class="pd-ws-btn pd-ws-btn-secondary pd-ws-btn-compact"
-                >
-                  ${lpPrev.donor ? '更换祭品' : `选择祭品 (${donorCandidatesCount})`}
-                </button>
-              </div>
-              ${
-                lpPrev.donor
-                  ? `
-                    <div class="pd-ws-item-title ${_wsDeps?.qualityCssClass(lpPrev.donor) || ''}">
-                      ${lpPrev.donor.locked ? '🔒 ' : ''}${escapeHtml(lpPrev.donor.displayName)}
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 mono-num text-xs">
-                      <span class="pd-ws-res-chip">可继承词缀池：${lpPrev.donorMods.length} 条</span>
-                      <span class="pd-ws-res-chip">${lpPrev.donor.locked ? '🔒 已上锁受保护（禁吞噬）' : '🔓 未上锁（可作为祭品）'}</span>
-                      <span class="pd-ws-res-chip">来源：${escapeHtml(getLocLabel(lpPrev.donorLoc || ''))}</span>
-                    </div>
-                    <div class="space-y-0.5 text-xs mono-num border-t border-[#3A3023] pt-2 max-h-40 overflow-y-auto">
-                      ${lpPrev.donorMods.map(m => `<div class="text-[#E6CF9E]">◇ ${escapeHtml(m.line)}</div>`).join('')}
-                    </div>
-                  `
-                  : `<div class="pd-ws-helper-text py-4">${escapeHtml(lpPrev.donorReason)}</div>`
-              }
-            </div>
-          </div>
-        </div>
-
-        <!-- 下方：结果范围预览、材料核对与主执行动作 -->
-        <div class="pd-ws-primary-panel space-y-3.5">
-          <div class="pd-ws-section-title text-[#B69AD9]">熔合结果范围预览（不提前抽取随机词缀）</div>
-          ${
-            lpPrev.hostValid && lpPrev.donorValid
-              ? `
-                <div class="pd-ws-secondary-panel space-y-1.5 text-xs mono-num">
-                  <div>· 目标产物：<strong class="q-fused">传奇·${escapeHtml(host.displayName)}</strong>（保留暗金原有全部属性，标记为已完成融合）</div>
-                  <div>· 随机继承数量：从祭品 <strong>${lpPrev.donorMods.length}</strong> 条词缀中等权无放回随机抽取 <strong class="text-[#B69AD9]">${lpPrev.inheritCount}</strong> 条永久拓印为紫色传奇词缀</div>
-                  <div class="text-[#D16B61]">· 不可逆损失：祭品【${escapeHtml(lpPrev.donor.displayName)}】将在融合完成后永久销毁并从账本移除</div>
-                </div>
-              `
-              : `<div class="pd-ws-secondary-panel pd-ws-helper-text">${escapeHtml(lpPrev.blockReason)}</div>`
-          }
-
-          ${renderQuoteTableHtml(
-            lpPrev.quote.rows,
-            lpPrev.donor ? [`永久销毁祭品：【${lpPrev.donor.displayName}】 ×1（受保护锁定装备不可吞噬）`] : []
-          )}
-          ${!lpPrev.canExecute ? `<div class="pd-ws-disable-reason">${escapeHtml(lpPrev.blockReason)}</div>` : ''}
-
-          <div class="pd-ws-sticky-action-bar flex justify-end">
-            <button
-              type="button"
-              id="btnExecuteLpFuse"
-              ${!lpPrev.canExecute ? 'disabled' : ''}
-              class="pd-ws-btn pd-ws-btn-ritual w-full sm:w-auto"
-            >
-              启动传奇熔合（需二次确认）
-            </button>
-          </div>
-        </div>
-
-        ${renderLastResultHtml(this.lastResultByTab.lp)}
-      </div>
-    `;
-  },
-
-  // ==========================================================================
   // 5.7 世界腐化 · `corrupt`
   // ==========================================================================
 
@@ -3229,7 +2986,7 @@ export const WorkshopWorkspace = {
             <div class="pd-ws-secondary-panel space-y-1.5 text-xs">
               <div>· <strong>门槛要求</strong>：角色处于地狱难度 · 绝望深渊 III (WT3) 誓约下。</div>
               <div>· <strong>机制压迫</strong>：Lv.115 马萨伊尔携左右双翼夺魂冥卫同屏降临，常驻 -145% 抗性剥离与 3.2%/s 自愈（需撕裂伤口/毒素断疗）。</div>
-              <div>· <strong>必掉奖励</strong>：① 唯一 1×1【马萨伊尔的夺魂圣匣】 + ② 绝望限定保底 2~3 LP 暗金圣物（夺魂冥镰 / 星骸创世冕 / 奈非天原罪破界戒）。</div>
+              <div>· <strong>必掉奖励</strong>：① 唯一 1×1【马萨伊尔的夺魂圣匣】 + ② 绝望限定暗金圣物（夺魂冥镰 / 星骸创世冕 / 奈非天原罪破界戒）。</div>
             </div>
             ${renderQuoteTableHtml(pQuote.rows)}
             ${
@@ -3349,7 +3106,7 @@ export const WorkshopWorkspace = {
       {
         id: 'wt3_pinnacle',
         title: '绝望深渊 III 巅峰圣殿（堕天死神·马萨伊尔）',
-        reward: '奖励方向：唯一 1×1【夺魂圣匣】 + 保底 2~3 LP 绝望限定暗金圣物',
+        reward: '奖励方向：唯一 1×1【夺魂圣匣】 + 绝望限定暗金圣物',
         condition: `当前印记：${Stage7Runtime.despairSigils || 0} 枚 · 已讨伐 ${Stage7Runtime.pinnacleSlain || 0} 次`,
         deficitText: pinChk.ok ? '✓ 已满足地狱 WT3 誓约与信物条件' : `缺口：${pinChk.reason}`,
         ready: Boolean(pinChk.ok),
@@ -3593,17 +3350,6 @@ export const WorkshopWorkspace = {
       Game.wsSelectedHostUid = uid;
       this.trackedHostUidByScope[scopeKey] = uid;
       this.staleTargetNoticeByScope[scopeKey] = '';
-      if (tab === 'lp') {
-        const f = uid ? findItemAnywhere(uid) : null;
-        this.revalidateLpDonorAgainstHost(f?.item || null);
-      }
-      this.closePickerModal(true);
-      this.renderActiveWorkshopPage();
-      return;
-    }
-    const pickDonor = target.closest('[data-ws-pick-donor]') as HTMLElement | null;
-    if (pickDonor && !(pickDonor as HTMLButtonElement).disabled) {
-      Game.wsSelectedDonorUid = pickDonor.getAttribute('data-ws-pick-donor') || null;
       this.closePickerModal(true);
       this.renderActiveWorkshopPage();
       return;
@@ -3674,47 +3420,6 @@ export const WorkshopWorkspace = {
             <div>目标装备：<strong class="${_wsDeps?.qualityCssClass(found.item) || ''}">${escapeHtml(found.item.displayName)}</strong> (${escapeHtml(getLocLabel(found.loc))})</div>
             <div class="text-[#86B47A]">保留部分：装备本体、总孔数 (${found.item.sockets} 孔) 与原有非插槽词缀</div>
             <div class="text-[#D16B61] font-semibold">永久失去：${escapeHtml(sockEval.destroyedItemsList.join('、'))}（不退回材料匣）</div>
-          </div>
-        `,
-      },
-      trigger
-    );
-  },
-
-  openLpFusionConfirm(trigger?: HTMLElement | null): void {
-    const lpPrev = evaluateLpFusionPreview(Game.wsSelectedHostUid, Game.wsSelectedDonorUid);
-    if (!lpPrev.canExecute || !lpPrev.host || !lpPrev.donor) {
-      _wsDeps?.showToast(lpPrev.blockReason || '未满足传奇熔合条件', 'warn');
-      return;
-    }
-    const realm = getActiveRealmContextInfo();
-    const fpInput: WorkshopFingerprintInput = {
-      actionId: 'lp_fusion',
-      hostUid: lpPrev.host.uid,
-      donorUid: lpPrev.donor.uid,
-      materialKeys: ['eternal_ember'],
-      materialNeeds: { eternal_ember: 1 },
-    };
-    const fp = computeWorkshopTargetFingerprint(fpInput);
-    const hostSig = fp.split('::H(')[1]?.split(')::D(')[0] || '';
-    const donorSig = fp.split(')::D(')[1]?.split(')::C(')[0] || '';
-
-    this.openConfirmModal(
-      {
-        kind: 'lp_fusion',
-        title: '确认执行永恒传奇吞噬熔合',
-        confirmBtnLabel: '确认吞噬祭品并熔合',
-        confirmBtnTone: 'ritual',
-        fpInput,
-        initialFingerprint: fp,
-        snapMeta: { slotId: realm.slotId, realmKey: realm.realmKey, hostStateSig: hostSig, donorStateSig: donorSig },
-        quoteRows: lpPrev.quote.rows,
-        staleInvalidatedReason: '',
-        summaryHtml: `
-          <div class="pd-ws-secondary-panel space-y-1.5 text-xs mono-num">
-            <div>暗金宿主：<strong class="q-unique">${escapeHtml(lpPrev.host.displayName)}</strong> (★ ${lpPrev.host.legendaryPotential} LP)</div>
-            <div class="text-[#D16B61] font-semibold">永久销毁祭品：<strong class="${_wsDeps?.qualityCssClass(lpPrev.donor) || ''}">${escapeHtml(lpPrev.donor.displayName)}</strong>（未上锁 · 共 ${lpPrev.donorMods.length} 条词缀）</div>
-            <div class="text-[#B69AD9]">融合效果：随机抽取 ${lpPrev.inheritCount} 条祭品词缀永久铭刻至宿主，宿主标记为已完成融合</div>
           </div>
         `,
       },
@@ -3811,8 +3516,6 @@ export const WorkshopWorkspace = {
       if (pending.kind === 'hel_unsocket') {
         const f = pending.fpInput.hostUid ? findItemAnywhere(pending.fpInput.hostUid) : null;
         liveQuoteRows = evaluateHostSocketSlots(f?.item || null).helQuoteRows;
-      } else if (pending.kind === 'lp_fusion') {
-        liveQuoteRows = evaluateLpFusionPreview(pending.fpInput.hostUid, pending.fpInput.donorUid).quote.rows;
       } else if (pending.kind === 'worldstone_corrupt') {
         liveQuoteRows = evaluateWorldstoneCorruptPreview(pending.fpInput.hostUid).quote.rows;
       } else if (pending.kind === 'set_convert') {
@@ -3830,7 +3533,6 @@ export const WorkshopWorkspace = {
 
       const kind = pending.kind;
       const hostUid = pending.fpInput.hostUid || null;
-      const donorUid = pending.fpInput.donorUid || null;
       this.closeConfirmModal(false);
 
       if (kind === 'hel_unsocket' && hostUid) {
@@ -3848,28 +3550,6 @@ export const WorkshopWorkspace = {
           removedLines: diff.removedLines,
         });
         _wsDeps?.renderAll();
-      } else if (kind === 'lp_fusion' && hostUid && donorUid) {
-        const hFound = findItemAnywhere(hostUid);
-        const dFound = findItemAnywhere(donorUid);
-        if (!hFound || !dFound) return;
-        const beforeSnap = captureItemSnapshotForDiff(hFound.item);
-        const donorName = dFound.item.displayName;
-        runLpFusion(hostUid, donorUid);
-        const afterHost = findItemAnywhere(hostUid)?.item;
-        const diff = computeItemCraftDiffLines(beforeSnap, afterHost);
-        // LP 融合完成后宿主不再满足未融合 LP 候选，清理已消耗宿主追踪防止误选下一件
-        this.trackedHostUidByScope.lp = null;
-        Game.wsSelectedHostUid = null;
-        this.staleTargetNoticeByScope.lp = '';
-        this.setLastResult('lp', {
-          title: afterHost ? `熔合完成：${afterHost.displayName}` : '传奇熔合完成',
-          tone: 'ritual',
-          costSummary: `消耗：永恒余烬 ×1 · 已吞噬销毁【${donorName}】`,
-          changes: diff.changes,
-          addedLines: diff.addedLines,
-          removedLines: diff.removedLines,
-        });
-        this.renderActiveWorkshopPage();
       } else if (kind === 'worldstone_corrupt' && hostUid) {
         const found = findItemAnywhere(hostUid);
         if (!found) return;
@@ -3939,10 +3619,6 @@ export const WorkshopWorkspace = {
       Game.wsSelectedHostUid = uid;
       this.trackedHostUidByScope[scopeKey] = uid;
       this.staleTargetNoticeByScope[scopeKey] = '';
-      if (tab === 'lp') {
-        const f = uid ? findItemAnywhere(uid) : null;
-        this.revalidateLpDonorAgainstHost(f?.item || null);
-      }
       this.renderActiveWorkshopPage();
       return;
     }
@@ -4126,12 +3802,6 @@ export const WorkshopWorkspace = {
     const helBtn = target.closest('#btnHelUnsocket') as HTMLButtonElement | null;
     if (helBtn && !helBtn.disabled) {
       this.openHelUnsocketConfirm(helBtn);
-      return;
-    }
-
-    const lpFuseBtn = target.closest('#btnExecuteLpFuse') as HTMLButtonElement | null;
-    if (lpFuseBtn && !lpFuseBtn.disabled) {
-      this.openLpFusionConfirm(lpFuseBtn);
       return;
     }
 

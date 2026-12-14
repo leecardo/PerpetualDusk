@@ -1,5 +1,5 @@
 /**
- * Horadric Crafting (FP Semi-Deterministic Reforge, LP Legendary Fusion, Vaal Worldstone Corruption),
+ * Horadric Crafting (FP Semi-Deterministic Reforge, Vaal Worldstone Corruption),
  * Horadric Cube 1d6 Socketing, Caster/Blood Orange Crafting, 10x4 Charm Matrix & Gheed Black-Market Gambling.
  * 100% Zero-DOM Pure TypeScript.
  */
@@ -159,81 +159,6 @@ export function runFpCraft(itemUid, mode) {
   renderAll();
 }
 
-// LP 暗金传奇吞噬融合
-export function runLpFusion(hostUid, donorUid) {
-  const hFound = findItemAnywhere(hostUid);
-  const dFound = findItemAnywhere(donorUid);
-  if (!hFound || !dFound || hostUid === donorUid) {
-    showToast('请分别选择带 LP 潜能的暗金宿主与同部位亮金祭品', 'error');
-    return;
-  }
-  const host = hFound.item;
-  const donor = dFound.item;
-  if (host.quality !== 'unique' || !host.identified || (host.legendaryPotential || 0) <= 0 || host.isLegendaryFused) {
-    showToast('宿主必须是已鉴定、带 LP 潜能且尚未融合过的暗金装备', 'error');
-    return;
-  }
-  if (donor.locked) {
-    showToast('该亮金祭品已开启【🔒圣物锁】保护！如需作为 LP 融合祭品吞噬，请先解锁', 'warn');
-    return;
-  }
-  if (donor.locked) {
-    showToast('该亮金/手工橙装祭品已开启【🔒圣物锁】保护！如需作为融合祭品吞噬，请先解锁', 'warn');
-    return;
-  }
-  if (!isCraftableRareOrOrange(donor) || !donor.identified || dFound.loc === 'equipped') {
-    showToast('祭品必须是背包/仓库内已鉴定且未穿戴的亮金或手工橙色装备', 'error');
-    return;
-  }
-  if (BASES[host.baseId].slot !== BASES[donor.baseId].slot) {
-    showToast('宿主暗金与亮金祭品必须属于相同穿戴部位！', 'error');
-    return;
-  }
-  if (Game.drawer.materials.eternal_ember < 1) {
-    showToast('缺少【永恒余烬】（讨伐世界之石大殿巴尔获取）', 'error');
-    return;
-  }
-
-  Game.drawer.materials.eternal_ember -= 1;
-  const pool = [...donor.modifiers];
-  const count = Math.min(host.legendaryPotential, pool.length);
-  for (let i = 0; i < count; i++) {
-    const idx = randInt(0, pool.length - 1);
-    const picked = pool.splice(idx, 1)[0];
-    host.modifiers.push({ stat: picked.stat, value: picked.value, source: 'legendary_fused' });
-  }
-  host.isLegendaryFused = true;
-  host.displayName = '传奇·' + host.displayName;
-  finalizeItemDefenseAndDamage(host);
-
-  // 销毁被吞噬的亮金祭品并同步清理账本与落盘
-  if (dFound.loc === 'bag') {
-    Game.bag.splice(dFound.idx, 1);
-    if (typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.rebalanceDualSatchel === 'function') {
-      ChronicleRuntime.rebalanceDualSatchel();
-    }
-  } else if (dFound.loc === 'stash') {
-    Game.stash.splice(dFound.idx, 1);
-  }
-  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-    delete ChronicleRuntime.itemsLedger[donor.uid];
-    ChronicleRuntime.syncLedgerScopesAndSave();
-  }
-  Game.wsSelectedDonorUid = null;
-
-  SoundFx.forgeAwakenChord();
-  if (true) {
-    getUiHooks().triggerForgeCeremony({
-      kind: 'fused',
-      title: host.displayName,
-      subtitle: `吞噬【${donor.displayName}】· 永久铭刻 ${count} 条紫色传奇词缀`
-    });
-  }
-  pushLog(`永恒祭坛轰鸣：【${host.displayName}】吞噬了【${donor.displayName}】，永久继承 ${count} 条紫色传奇词缀！`, 'q-fused font-bold');
-  showToast(`永恒融合成功！继承了 ${count} 条传奇词条！`, 'gold');
-  renderAll();
-}
-
 // 世界之石腐化祭坛（Vaal 四分支，含🔒圣物防砖化保护）
 export function corruptWithWorldstone(itemUid) {
   return runWorldstoneCorrupt(itemUid);
@@ -357,8 +282,6 @@ export function runWorldstoneCorrupt(itemUid) {
     item.uniqueId = null;
     item.setItemId = null;
     item.activeRunewordId = null;
-    item.legendaryPotential = 0;
-    item.isLegendaryFused = false;
     item.sockets = 0;
     item.socketedRunes = [];
     item.socketedJewels = [];

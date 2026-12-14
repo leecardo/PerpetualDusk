@@ -109,10 +109,10 @@ export function summonPhantomFromCode(rawCode: string) {
 
 export const Stage8Runtime: any = {
   FARM_ROUTES: {
-    tz_sanctuary:      { id: 'tz_sanctuary', name: '混沌避难所 · 恐怖地带 (TC87暗金/LP/世界石)', recPower: 100, waveHp: 108000, runeMult: 1.15, uniqMult: 1.65, lpBonus: 0.20, wsMult: 1.65, keyPool: 'mixed', keyRate: 0.030 },
-    countess_tower:    { id: 'countess_tower', name: '遗忘高塔五层 · 女伯爵 (符文×2.35/恐惧钥)', recPower: 72, waveHp: 78000, runeMult: 2.35, uniqMult: 0.80, lpBonus: 0.08, wsMult: 1.0, keyPool: 'terror', keyRate: 0.075 },
-    nihlathak_halls:   { id: 'nihlathak_halls', name: '痛苦之厅 · 尼拉塞克 (高危尸爆/毁灭钥专产)', recPower: 128, waveHp: 124000, runeMult: 1.20, uniqMult: 1.25, lpBonus: 0.15, wsMult: 1.40, keyPool: 'destruction', keyRate: 0.085 },
-    travincal_council: { id: 'travincal_council', name: '崔凡克议会 · 苦修圣地 (挖尸双抽×1.55/高号符文)', recPower: 95, waveHp: 96000, runeMult: 1.75, uniqMult: 1.20, lpBonus: 0.12, wsMult: 1.2, keyPool: 'hate', keyRate: 0.050 }
+    tz_sanctuary:      { id: 'tz_sanctuary', name: '混沌避难所 · 恐怖地带 (TC87暗金/特绿/世界石)', recPower: 100, waveHp: 108000, runeMult: 1.15, uniqMult: 1.65, wsMult: 1.65, keyPool: 'mixed', keyRate: 0.030 },
+    countess_tower:    { id: 'countess_tower', name: '遗忘高塔五层 · 女伯爵 (符文×2.35/恐惧钥)', recPower: 72, waveHp: 78000, runeMult: 2.35, uniqMult: 0.80, wsMult: 1.0, keyPool: 'terror', keyRate: 0.075 },
+    nihlathak_halls:   { id: 'nihlathak_halls', name: '痛苦之厅 · 尼拉塞克 (高危尸爆/毁灭钥专产)', recPower: 128, waveHp: 124000, runeMult: 1.20, uniqMult: 1.25, wsMult: 1.40, keyPool: 'destruction', keyRate: 0.085 },
+    travincal_council: { id: 'travincal_council', name: '崔凡克议会 · 苦修圣地 (挖尸双抽×1.55/高号符文)', recPower: 95, waveHp: 96000, runeMult: 1.75, uniqMult: 1.20, wsMult: 1.2, keyPool: 'hate', keyRate: 0.050 }
   },
 
   worker: null,
@@ -573,7 +573,7 @@ export const Stage8Runtime: any = {
     // - 任何手动推演/12h压测 (isAutoBackgroundCatchup === false || forceHcStressTest === true) 强制运行在 dryRun 纯沙盒预演模式，100% 零存档写入！
     // - 真实离线结算 (isAutoBackgroundCatchup === true && !forceHcStressTest) 必须且只能原子扣减 ChronicleRuntime.unclaimedOfflineSeconds，绝不允许重复领取！
     const isDryRun = Boolean(!isAutoBackgroundCatchup || forceHcStressTest);
-    const maxHrs = getGrailBonuses().maxOfflineHrs || 12;
+    const maxHrs = getGrailBonuses().offlineCapHours || 72;
     let authorizedSec = Math.min(Math.max(0, Number(durationSec) || 0), maxHrs * 3600);
     if (!isDryRun) {
       authorizedSec = ChronicleRuntime.consumeUnclaimedOfflineSeconds(authorizedSec);
@@ -590,7 +590,7 @@ export const Stage8Runtime: any = {
         const label = isPure
           ? `🔥 纯净开荒${realm === 'hardcore' ? '专家箱 (HC赛季域)' : '公共箱 (SC赛季域)'}`
           : (realm === 'hardcore' ? '专家级独立大箱子 (HC隔离域)' : '软核公共大箱子 (SC共享域)');
-        realmGains[rKey] = { label, runes: 0, highRunes: 0, uniques: 0, lpUniques: 0, sets: 0, jewels: 0, dust: 0, shards: 0, ws: 0, keys: { terror: 0, hate: 0, destruction: 0 } };
+        realmGains[rKey] = { label, runes: 0, highRunes: 0, uniques: 0, sets: 0, jewels: 0, dust: 0, shards: 0, ws: 0, keys: { terror: 0, hate: 0, destruction: 0 } };
       }
       return realmGains[rKey];
     };
@@ -670,7 +670,7 @@ export const Stage8Runtime: any = {
       const uniqPool = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic && isBaseAllowedOff(u.baseId) && (u.qlvl || 10) <= maxUniqQlvl);
       const eligibleSetPool = SET_ITEMS.filter(si => isBaseAllowedOff(si.baseId) && (si.qlvl || 55) <= effZoneMlvl + 6);
 
-      let sRunes = 0, sHigh = 0, sUniq = 0, sLp = 0, sWs = 0, sKeys = 0;
+      let sRunes = 0, sHigh = 0, sUniq = 0, sWs = 0, sKeys = 0;
       let sDust = stochasticRound(waves * 0.48 * ev.horkMult);
       const sShards = stochasticRound(waves * 0.16 * ev.horkMult);
       let sGold = stochasticRound(waves * (32 + effZoneMlvl * 15) * ev.horkMult);
@@ -806,7 +806,7 @@ export const Stage8Runtime: any = {
       rg.dust += sDust;
       rg.shards += sShards;
 
-      slotCards.push({ sl, ev, skipped: false, waves, activeSec, hcBailoutMsg, runes: sRunes, highRunes: sHigh, uniques: sUniq, lpUniques: sLp, dust: sDust, ws: sWs, keysSum: sKeys, maxRuneOrder, effZoneMlvl });
+      slotCards.push({ sl, ev, skipped: false, waves, activeSec, hcBailoutMsg, runes: sRunes, highRunes: sHigh, uniques: sUniq, dust: sDust, ws: sWs, keysSum: sKeys, maxRuneOrder, effZoneMlvl });
     }
 
     if (!isDryRun) {
@@ -831,7 +831,7 @@ export const Stage8Runtime: any = {
           ${Object.entries(realmGains).map(([rk, g]) => `
             <div class="p-2.5 rounded bg-black/70 border ${rk.startsWith('hardcore') ? 'border-red-700/60' : 'border-emerald-700/60'} space-y-0.5">
               <div class="font-bold ${rk.startsWith('hardcore') ? 'text-red-300' : 'text-emerald-300'}">${g.label}</div>
-              <div>· 符文 +${g.runes} (高号≥23# +${g.highRunes}) · 暗金 +${g.uniques} (LP +${g.lpUniques}) · 绿装 +${g.sets || 0} · 宝珠 +${g.jewels || 0}</div>
+              <div>· 符文 +${g.runes} (高号≥23# +${g.highRunes}) · 暗金 +${g.uniques} · 绿装 +${g.sets || 0} · 宝珠 +${g.jewels || 0}</div>
               <div>· 红门三钥 +${g.keys.terror}/${g.keys.hate}/${g.keys.destruction} · 世界石 +${g.ws} · 粉尘 +${g.dust}</div>
             </div>
           `).join('')}

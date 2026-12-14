@@ -2325,11 +2325,11 @@ console.log('[PASS] S1-STORAGE-FAULT-01: All 4 V3 storage adapters, V2 zero-byte
   assert.strictEqual(badTreeRes.code, 'ILLEGAL');
 
   const badClaimSnap = V3.deepCloneV3(signedReg);
-  badClaimSnap.claim.maxOfflineHrs = 24;
+  badClaimSnap.claim.legacyOfflineCapHours = 24;
   const badClaimRes = V3.validateDomainSnapshotV3(V3.signDomainSnapshotV3(badClaimSnap), { verifyChecksum: true });
   assert.strictEqual(badClaimRes.ok, false);
   assert.strictEqual(badClaimRes.code, 'ILLEGAL');
-  assert.strictEqual(badClaimRes.field, '$.claim.maxOfflineHrs');
+  assert.strictEqual(badClaimRes.field, '$.claim.legacyOfflineCapHours');
 
   // 8.9 True concurrent Promise.all CAS contention on TauriFs & MiniGame adapters + IO exception safety
   const delay = ms => new Promise(r => setTimeout(r, ms));

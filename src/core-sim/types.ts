@@ -64,8 +64,6 @@ export interface ItemEntity {
   defense?: number;
   weaponDamage?: [number, number];
   modifiers: ItemModifier[];
-  legendaryPotential?: number;
-  isLegendaryFused?: boolean;
   forgingPotential?: number;
   corrupted?: boolean;
   corruptionTag?: string;

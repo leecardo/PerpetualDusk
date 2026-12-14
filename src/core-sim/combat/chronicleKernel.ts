@@ -284,7 +284,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
           : type === 'waypoint' ? `庇护所路点锚点 · 可在此 100% 零损耗将全部脏包与保险匣入库`
           : type === 'relic' ? `踏入即获本局神殿赐福 (+20% FCR / 符文权重×1.8 / +65% MF)`
           : type === 'rune' ? `词缀：${a1}+${a2} · 符文掉落率翻倍`
-          : `词缀：${a1}+${a2} · LP 传奇潜能权重提升`;
+          : `词缀：${a1}+${a2} · 高阶暗金与特绿产出提升`;
         row.push({ nodeId: `d${d}_L${l}`, depth: d, lane: l, act: info.act, type, name, lvl, mod, nextNodeIds: [], cleared: false });
       }
       layers.push(row);
@@ -336,11 +336,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       realmObj.runes[rk] = Math.max(realmObj.runes[rk] || 0, addCnt);
     }
 
-    const safeUniq = (uId, ided = true, lp = 1) =>
-      (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) ? createItemFromUnique(uId, ided, lp) : null;
+    const safeUniq = (uId, ided = true, _unused = 0) =>
+      (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) ? createItemFromUnique(uId, ided) : null;
 
     const sandboxItems = [
-      // 核心暗金军械与饰品（含带 LP 潜能样本与无形底材样本，供直接测试工坊全流程）
+      // 核心暗金军械与饰品（含高阶暗金样本与无形底材样本，供直接测试工坊全流程）
       safeUniq('uniq_shako', true, 2),
       safeUniq('uniq_griffon', true, 1),
       safeUniq('uniq_maras', true, 1),
@@ -371,7 +371,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       createSocketedBase('grand_matron_bow', 4, 'superior', false),
       createSocketedBase('giant_thresher', 0, 'normal', true),
       createSocketedBase('archon_plate', 0, 'normal', false),
-      // 1 件同部位亮金头环供直接体验 LP 传奇吞噬融合与 FP 洗练
+      // 1 件同部位亮金头环供直接体验工坊 FP 潜能洗练
       createRareItem('diadem', 88, true, 4),
       // 八大修会全套 33 件职业绿装
       ...SET_ITEMS.map(si => createItemFromSet(si.id, true))
@@ -456,10 +456,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   armedDeleteTimer: null,
 
   HELL_TORMENT_OATHS: [
-    { tier: 0, id: 'wt0', short: '标准地狱', badge: '🔥 誓约:标准', pillCls: 'bg-stone-900 hover:bg-stone-800 border-stone-600/70 text-stone-200', hpMult: 1.0, dmgMult: 1.0, resStrip: 0, leechMult: 0.45, affixCount: 3, speedBonus: 1.0, regenPctPerSec: 0, miBonusMult: 1.0, lpBonusMult: 1.0, wsBonusMult: 1.0, xpBonusMult: 1.0, tzCap: 96, doubleElite: false, desc: '标准地狱终局基准：3词缀精锐 · -100%全抗惩罚 · 吸血效能45% · 恐怖地带上限Lv.96' },
-    { tier: 1, id: 'wt1', short: '苦痛I', badge: '🔥 誓约:苦痛I', pillCls: 'bg-orange-950/85 hover:bg-orange-900 border-orange-500/75 text-orange-200', hpMult: 1.45, dmgMult: 1.15, resStrip: 15, leechMult: 0.38, affixCount: 3, speedBonus: 1.08, regenPctPerSec: 1.2, miBonusMult: 1.25, lpBonusMult: 1.30, wsBonusMult: 1.25, xpBonusMult: 1.20, tzCap: 97, doubleElite: false, desc: '额外-15%抗性剥离 · 怪物攻速+8%与1.2%/s自愈(撕裂/剧毒可断疗) · 特绿MI率×1.25 · LP潜能×1.30 · 经验×1.20 · TZ上限Lv.97' },
-    { tier: 2, id: 'wt2', short: '苦痛II', badge: '🔥 誓约:苦痛II', pillCls: 'bg-red-950/85 hover:bg-red-900 border-red-500/75 text-red-200', hpMult: 2.05, dmgMult: 1.30, resStrip: 30, leechMult: 0.32, affixCount: 4, speedBonus: 1.14, regenPctPerSec: 2.0, miBonusMult: 1.50, lpBonusMult: 1.65, wsBonusMult: 1.50, xpBonusMult: 1.40, tzCap: 98, doubleElite: false, desc: '★四词缀高危精锐 · 额外-30%抗性剥离 · 吸血32% · 2.0%/s自愈 · 特绿MI率×1.50 · LP潜能×1.65 · 世界石×1.50 · 经验×1.40 · TZ上限Lv.98' },
-    { tier: 3, id: 'wt3', short: '绝望III', badge: '☠ 誓约:绝望III', pillCls: 'bg-fuchsia-950/90 hover:bg-fuchsia-900 border-fuchsia-400/80 text-fuchsia-200', hpMult: 2.85, dmgMult: 1.48, resStrip: 45, leechMult: 0.26, affixCount: 4, speedBonus: 1.20, regenPctPerSec: 2.8, miBonusMult: 1.85, lpBonusMult: 2.10, wsBonusMult: 2.00, xpBonusMult: 1.65, tzCap: 99, doubleElite: true, desc: '★四词缀双精英护卫 · 额外-45%抗性剥离(硬核考验抗性溢出!) · 吸血26% · 2.8%/s自愈 · 特绿MI率×1.85 · 2~3LP潜能×2.10 · 经验×1.65 · TZ上限Lv.99' }
+    { tier: 0, id: 'wt0', short: '标准地狱', badge: '🔥 誓约:标准', pillCls: 'bg-stone-900 hover:bg-stone-800 border-stone-600/70 text-stone-200', hpMult: 1.0, dmgMult: 1.0, resStrip: 0, leechMult: 0.45, affixCount: 3, speedBonus: 1.0, regenPctPerSec: 0, miBonusMult: 1.0, wsBonusMult: 1.0, xpBonusMult: 1.0, tzCap: 96, doubleElite: false, desc: '标准地狱终局基准：3词缀精锐 · -100%全抗惩罚 · 吸血效能45% · 恐怖地带上限Lv.96' },
+    { tier: 1, id: 'wt1', short: '苦痛I', badge: '🔥 誓约:苦痛I', pillCls: 'bg-orange-950/85 hover:bg-orange-900 border-orange-500/75 text-orange-200', hpMult: 1.45, dmgMult: 1.15, resStrip: 15, leechMult: 0.38, affixCount: 3, speedBonus: 1.08, regenPctPerSec: 1.2, miBonusMult: 1.25, wsBonusMult: 1.25, xpBonusMult: 1.20, tzCap: 97, doubleElite: false, desc: '额外-15%抗性剥离 · 怪物攻速+8%与1.2%/s自愈(撕裂/剧毒可断疗) · 特绿MI率×1.25 · 稀有材料×1.25 · 经验×1.20 · TZ上限Lv.97' },
+    { tier: 2, id: 'wt2', short: '苦痛II', badge: '🔥 誓约:苦痛II', pillCls: 'bg-red-950/85 hover:bg-red-900 border-red-500/75 text-red-200', hpMult: 2.05, dmgMult: 1.30, resStrip: 30, leechMult: 0.32, affixCount: 4, speedBonus: 1.14, regenPctPerSec: 2.0, miBonusMult: 1.50, wsBonusMult: 1.50, xpBonusMult: 1.40, tzCap: 98, doubleElite: false, desc: '★四词缀高危精锐 · 额外-30%抗性剥离 · 吸血32% · 2.0%/s自愈 · 特绿MI率×1.50 · 稀有材料×1.50 · 世界石×1.50 · 经验×1.40 · TZ上限Lv.98' },
+    { tier: 3, id: 'wt3', short: '绝望III', badge: '☠ 誓约:绝望III', pillCls: 'bg-fuchsia-950/90 hover:bg-fuchsia-900 border-fuchsia-400/80 text-fuchsia-200', hpMult: 2.85, dmgMult: 1.48, resStrip: 45, leechMult: 0.26, affixCount: 4, speedBonus: 1.20, regenPctPerSec: 2.8, miBonusMult: 1.85, wsBonusMult: 2.00, xpBonusMult: 1.65, tzCap: 99, doubleElite: true, desc: '★四词缀双精英护卫 · 额外-45%抗性剥离(硬核考验抗性溢出!) · 吸血26% · 2.8%/s自愈 · 特绿MI率×1.85 · 限定圣物×1.30 · 经验×1.65 · TZ上限Lv.99' }
   ],
 
   getActiveHellTormentSpec(slotArg = null) {
@@ -809,8 +809,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       }
     }
     Game.wsSelectedHostUid = null;
-    Game.wsSelectedDonorUid = null;
-    Game.selectedItemUid = null;
+        Game.selectedItemUid = null;
     if (typeof StageBridge !== 'undefined') {
       StageBridge.pops = [];
       StageBridge.lootBeams = [];
@@ -3408,9 +3407,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       }
     } else {
       // 路径二：Lv.88 终局沙盒速测号 —— 按八大修会精准配发满套本命武器 + 副手/圣盾 + 头冠 + 胸甲 + 手靴腰带，杜绝空手入地狱！
-      const mkUniqOrRare = (uId, fallbackBaseId, lp = 1) => {
+      const mkUniqOrRare = (uId, fallbackBaseId, _unused = 0) => {
         if (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) {
-          return createItemFromUnique(uId, true, lp);
+          return createItemFromUnique(uId, true);
         }
         return createRareItem(fallbackBaseId, 85, true, 4);
       };
@@ -3590,7 +3589,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if (Game.paused || !Array.isArray(this.slots) || this.slots.length === 0) return this.unclaimedOfflineSeconds || 0;
     const gapSec = Math.floor(Math.max(0, nowMs - prev) / 1000);
     if (gapSec >= 5) {
-      const maxSec = (getGrailBonuses().maxOfflineHrs || 12) * 3600;
+      const maxSec = (getGrailBonuses().offlineCapHours || 72) * 3600;
       this.unclaimedOfflineSeconds = Math.min(maxSec, (this.unclaimedOfflineSeconds || 0) + gapSec);
     }
     return this.unclaimedOfflineSeconds || 0;

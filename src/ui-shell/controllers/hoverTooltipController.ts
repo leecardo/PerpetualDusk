@@ -126,9 +126,8 @@ function buildOwnedCopiesFooterHtml(predicate: (it: any) => boolean): string {
   if (matches.length === 0) {
     return `<div class="mt-2 pt-1.5 border-t border-stone-800/90 text-[10px] text-stone-500">当前分区账本库存：暂未持有实体（历史点亮永久保留圣杯加成）</div>`;
   }
-  const bestLp = matches.reduce((mx, x) => Math.max(mx, Number(x.item.legendaryPotential || 0)), 0);
   const locs = Array.from(new Set(matches.map(x => x.tag))).slice(0, 3).join(' / ');
-  return `<div class="mt-2 pt-1.5 border-t border-stone-800/90 text-[10px] text-emerald-300 mono-num">★ 当前持有 ${matches.length} 件 (${escapeHtml(locs)})${bestLp > 0 ? ` · 最高 ★${bestLp}LP` : ''}</div>`;
+  return `<div class="mt-2 pt-1.5 border-t border-stone-800/90 text-[10px] text-emerald-300 mono-num">★ 当前持有 ${matches.length} 件 (${escapeHtml(locs)})</div>`;
 }
 
 function buildRuneTooltipHtml(runeId: string): string {
@@ -202,7 +201,7 @@ function buildGrailTooltipHtml(tipKey: string): string {
         : `${rTier.badge} 传世暗金圣物`;
     const titleCls = u.isWt3PinnacleRelic ? 'text-cyan-300' : (u.isMonsterInfrequent ? 'text-lime-300' : (rTier.tier === 'T0' ? 'text-amber-300' : 'q-unique'));
     const sourceLine = u.isWt3PinnacleRelic
-      ? '地狱【绝望深渊 III (WT3)】讨伐 Lv.115 堕天死神·马萨伊尔专属掉落（保底 2~3 LP）'
+      ? '地狱【绝望深渊 III (WT3)】讨伐 Lv.115 堕天死神·马萨伊尔专属掉落（终局限定圣物）'
       : u.isMonsterInfrequent
         ? `定点讨伐 ${actBossNames[u.miBossAct || 1] || '守关魔神'} 专属掉落`
         : `怪物等级 mLvl ≥ ${Math.max(1, ql - 4)}（${rTier.tier === 'T0' ? '地狱 85+ 高危区 / 恐怖地带' : rTier.tier === 'T1' ? '地狱精英与魔神' : '噩梦/地狱首领与精英'}）`;
@@ -566,7 +565,7 @@ function buildOwnedItemTooltipHtml(itemUid: string): string {
           <div class="text-[11px] text-stone-400">${escapeHtml(base.name)} · ${escapeHtml(locText)}</div>
         </div>
       </div>
-      <div class="py-3 text-red-400 text-xs font-semibold">未鉴定 · 点击鉴定揭晓完整随机词缀与 ★LP 潜能</div>
+      <div class="py-3 text-red-400 text-xs font-semibold">未鉴定 · 点击鉴定揭晓完整词缀属性</div>
       <div class="text-[11px] text-stone-400 mono-num">物品等级 ilvl ${item.ilvl}${item.ethereal ? ' · <span class="q-eth">无形的</span>' : ''}</div>
     `;
   }
@@ -629,7 +628,6 @@ function buildOwnedItemTooltipHtml(itemUid: string): string {
       ${classLine}
       <div class="text-[11px] font-semibold ${statOk ? 'text-stone-300' : 'text-red-400'}">${statOk ? '' : '⚠ 未达门槛 · '}${escapeHtml(reqParts.join(' · '))}</div>
       ${item.ethereal ? `<div class="${item.ethBroken ? 'text-red-400 font-bold' : 'q-eth'} text-[11px]">无形的 (白字×1.5 · ${isItemIndestructible(item) ? '★永不磨损' : `耐久 ${item.ethDur ?? 36}/${item.ethMaxDur || 36}`})</div>` : ''}
-      ${item.legendaryPotential ? `<div class="q-fused text-[11px] font-bold">★ 传奇潜能: ${item.legendaryPotential} LP ${item.isLegendaryFused ? '(已完成吞噬融合)' : '(可吞噬同部位黄/橙装)'}</div>` : ''}
       ${item.activeRunewordId && typeof item.rwRollQualityPct === 'number' ? `<div class="text-amber-200 text-[11px]">符语随机变量品级: <span class="font-bold ${item.isPerfectRoll ? 'text-yellow-300' : 'text-amber-300'}">${item.rwRollQualityPct}%${item.isPerfectRoll ? ' ★全部满变' : ''}</span></div>` : ''}
       ${item.forgingPotential !== undefined ? `<div class="text-amber-300 text-[11px]">锻造潜能: ${item.forgingPotential} FP</div>` : ''}
     </div>

@@ -25,3 +25,6 @@ export * from './masteryProjections';
 export * from './itemAffixPool';
 export * from './itemCatalog';
 export * from './itemFactoryV3';
+export * from './progressionAndLoot';
+export * from './workshopAndEconomy';
+export * from './grailAndCodexProjections';

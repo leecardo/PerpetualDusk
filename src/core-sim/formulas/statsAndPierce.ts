@@ -231,9 +231,8 @@ export function getGrailBonuses() {
     grailSynergyPct,
     freeId: (uCount + sCount) >= 2,
     bonusFp: (uCount + rwCount) * 2 + sCount,
-    lpMult: 1,
     bonusMf: uCount * 8 + rwCount * 10 + sCount * 5,
-    maxOfflineHrs: 8 + Math.floor((uCount + rwCount + sCount + rCount) / 2)
+    offlineCapHours: 72
   };
 }
 

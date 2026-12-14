@@ -277,7 +277,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
             <div class="flex items-center justify-between gap-1">
               <span class="text-[#c5b397]">护卫 &amp; 潜能</span>
-              <span class="text-sky-200">${pdProf.mercShortName || '随从'}${pdProf.hasIronGolem ? '+钢铁石魔' : ''} · <span class="text-fuchsia-300">★${pdProf.totalLp || 0}LP</span>${pdProf.corruptedCount > 0 ? ` · <span class="q-corrupt">腐×${pdProf.corruptedCount}</span>` : ''}</span>
+              <span class="text-sky-200">${pdProf.mercShortName || '随从'}${pdProf.hasIronGolem ? '+钢铁石魔' : ''}${pdProf.corruptedCount > 0 ? ` · <span class="q-corrupt">腐×${pdProf.corruptedCount}</span>` : ''}</span>
             </div>
           </div>
         `;
@@ -1231,26 +1231,45 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   // ==================== 内嵌实时联动《赫拉迪姆攻略圣典》 ====================
   codexPropSection: 'all',
   codexRwFilter: 'all',
+  _lastCodexRenderSig: '',
 
   syncCodexTabButtonsUI() {
     if (typeof document === 'undefined') return;
     const activeTab = this.codexTab || 'walkthrough';
+    const hasQuery = Boolean((this.codexQuery || '').trim());
+    const breadcrumbMap: Record<string, string> = {
+      walkthrough: '新手指南 / 成长路线',
+      build_master_guide: '新手指南 / 构筑指南',
+      runewords: '装备与配方 / 符文之语',
+      class_sets: '装备与配方 / 职业套装',
+      mechanics: '装备与配方 / 方块与挑战',
+      masteries: '职业与机制 / 双职矩阵',
+      breakpoints: '职业与机制 / 战斗断点',
+      proprietary_systems: '职业与机制 / 特有机制',
+    };
+    const bcEl = document.getElementById('codexActiveBreadcrumbLabel');
+    if (bcEl) {
+      bcEl.textContent = hasQuery ? `全局搜索结果（原章节：${breadcrumbMap[activeTab] || '成长路线'}）` : (breadcrumbMap[activeTab] || '新手指南 / 成长路线');
+    }
+    const crossRetBtn = document.getElementById('btnCodexCrossPageReturn');
+    if (crossRetBtn) {
+      if ((Game as any)._crossPageOriginStack?.length > 0 && Game.activeTab === 'codex') {
+        crossRetBtn.classList.remove('hidden');
+      } else {
+        crossRetBtn.classList.add('hidden');
+      }
+    }
     document.querySelectorAll('.codex-tab-btn').forEach(b => {
       const t = b.getAttribute('data-codex-tab') || '';
-      const on = t === activeTab;
-      if (on) {
-        b.className = 'codex-tab-btn ruin-btn-ember px-3 py-1.5 font-semibold';
-      } else if (t === 'build_master_guide') {
-        b.className = 'codex-tab-btn ruin-btn px-3 py-1.5 text-amber-200 border-amber-600/60';
-      } else if (t === 'proprietary_systems') {
-        b.className = 'codex-tab-btn ruin-btn px-3 py-1.5 text-cyan-200 border-cyan-600/60 font-semibold';
-      } else {
-        b.className = 'codex-tab-btn ruin-btn px-3 py-1.5';
-      }
+      const on = !hasQuery && t === activeTab;
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+      b.className = on
+        ? 'codex-tab-btn w-full text-left px-2.5 py-1.5 rounded bg-[#241c13] border border-[#d5a65c] border-l-2 text-[#e4c99b] font-bold'
+        : 'codex-tab-btn w-full text-left px-2.5 py-1.5 rounded bg-transparent border border-transparent text-[#d2c6b4] hover:bg-[#1c1713] hover:text-[#e4c99b]';
     });
   },
 
-  renderCodexView() {
+  renderCodexView(forceRedraw = false) {
     if (Game.activeTab !== 'codex') return;
     const box = document.getElementById('codexContentContainer');
     if (!box) return;
@@ -1259,12 +1278,37 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       this.codexTab = 'walkthrough';
     }
     this.syncCodexTabButtonsUI();
-    const rawSl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)))
-      ? ChronicleRuntime.getActiveSlot()
-      : null;
-    const sl = rawSl || { heroName: '荒野先驱', level: 85, primaryMastery: 'storm_sorcery', secondaryMastery: 'horadric_arcanist', difficulty: 'normal', hellTormentTier: 0 };
-    const clvl = sl?.level || 85;
-    const q = (this.codexQuery || '').trim().toLowerCase();
+    const hasRealHero = Boolean(
+      typeof ChronicleRuntime !== 'undefined' &&
+      (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)) &&
+      (typeof ChronicleRuntime.hasActiveCharacter !== 'function' || ChronicleRuntime.hasActiveCharacter()) &&
+      ChronicleRuntime.getActiveSlot()
+    );
+    const rawSl = hasRealHero ? ChronicleRuntime.getActiveSlot() : null;
+    const sl = rawSl || { heroName: '', level: 1, primaryMastery: 'storm_sorcery', secondaryMastery: 'horadric_arcanist', difficulty: 'normal', hellTormentTier: 0 };
+    const clvl = rawSl ? (rawSl.level || 1) : 1;
+    const rawQ = String(this.codexQuery || '');
+    const q = rawQ.trim().toLowerCase();
+
+    const runeSig = Object.entries((Game.drawer && Game.drawer.runes) || {}).map(([k, v]) => `${k}:${v}`).join(',');
+    const renderSig = [
+      this.codexTab,
+      rawQ,
+      this.codexRwFilter,
+      this.codexPropSection,
+      this.codexSelectedPri,
+      this.codexSelectedSec,
+      this.codexSelectedDoc,
+      this.codexSelectedSecDoc,
+      hasRealHero ? `${rawSl.slotId}:${clvl}:${rawSl.unspentStats || 0}:${rawSl.unspentSkills || 0}` : 'NO_HERO',
+      Game.bag.length,
+      Game.stash.length,
+      runeSig,
+    ].join('||');
+    if (!forceRedraw && this._lastCodexRenderSig === renderSig && box.innerHTML.length > 0) {
+      return;
+    }
+    this._lastCodexRenderSig = renderSig;
 
     // 若输入了全局搜索词，直接跨章节智能汇总匹配项
     if (q.length > 0) {
@@ -1275,47 +1319,57 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     if (this.codexTab === 'walkthrough') {
       const stages = [
         {
-          range: [1, 24],
-          title: '阶段一：普通难度拓荒 (Lv.1 ~ Lv.35 · 0抗性惩罚) · 2孔三件套与首通巴尔',
-          zones: '普通难度 D1~D15（遗忘高塔女伯爵掉 1#~12# 符文 · D15 讨伐巴尔解锁噩梦）',
-          goal: '用自带 2 孔布甲刷女伯爵做【隐秘 (7#+5# · +25%FCR)】、【知识头 (9#+12#)】与【韵律盾 (13#+5#)】；多余金币去工坊【8. 基德赌博商店】盲赌亮金项链戒指；击败普通 D15 毁灭之王·巴尔荣膺「屠魔先驱」并晋升噩梦难度！'
+          range: [1, 35],
+          title: '阶段一：普通拓荒 (Lv.1 – Lv.35 · 0全抗惩罚) · 初级符语与首通晋阶',
+          zones: '普通难度 D1~D15（D2 遗忘高塔女伯爵掉 1#~11# 符文 · D15 讨伐巴尔并安全入库解锁噩梦）',
+          goal: '收集 2 孔非魔法底材刷女伯爵做初级符文之语（隐秘 / 知识头 / 韵律盾 / 冰裂）；主专精投入 10 硬点开启 L/R 互斥节点；击败普通 D15 巴尔并安全回营入库晋升噩梦难度。'
         },
         {
           range: [36, 70],
-          title: '阶段二：噩梦难度成型 (Lv.38 ~ Lv.70 · -50%全抗) · 双精神 + 四章随从协同',
-          zones: '噩梦难度 D1~D15（最高掉 21# 普尔 · D15 讨伐巴尔解锁地狱终局）',
-          goal: '用方块 1d6 打孔做出【精神剑 (7#+10#+9#+11#)】；按流派签约 A1游侠(眼光弓/内视暴击)、A2米山、A3铁狼(召唤附魔/寒冰圣铠)或 A5蛮卫(嘲讽减伤/血誓)，并可将主角多余暗金头甲直接「授予随从穿戴」！'
+          title: '阶段二：噩梦成型 (Lv.36 – Lv.70 · -20全抗惩罚) · 手工橙装、套装与随从协同',
+          zones: '噩梦难度 D1~D15（最高掉 22# 符文 · 首幕入库可选转伤珠 · D15 通关入库解锁地狱）',
+          goal: '结合噩梦符语与十项手工橙装配方（如元素手套 40% 物转冰/火/电/毒）补齐流派机制；副专精投入 ≥6 硬点唤醒双职有序基石，签约四章随从并通关噩梦 D15。'
         },
         {
           range: [71, 92],
-          title: '阶段三：地狱破免与副手CTA切枪 (Lv.71 ~ Lv.92 · -100%全抗)',
-          zones: '地狱难度 D1~D15 / 恐怖地带（精英真实掉落破免超大板与红门三钥）',
-          goal: '踏入地狱讨伐精英刷出【破免超大护身符】置入 10×4 矩阵破除怪物免疫；做出 5 孔【战争召唤 CTA】与【精神盾】挂入第 II 套副手栏（快捷键 [X] 随时切枪，挂后台即可常驻生效 +1 全技能与高额血蓝 BO 战吼）！'
+          title: '阶段三：地狱破免 (Lv.71 – Lv.92 · -40全抗惩罚) · 破免护符与苦痛 WT 阶梯',
+          zones: '地狱难度 D1~D15 / 每有效小时轮替恐怖地带（产出破免超大板、恐惧之钥与世界石）',
+          goal: '获取对应元素【破免超大护身符】置入 10×4 护符区破除 110 免疫至 95（自身同系抗性 -40）；追猎 ilvl≥80 天然 ★T0 超越词缀与特绿 MI，逐档击败 D15 解锁 WT1 → WT2 → WT3。'
         },
         {
           range: [93, 99],
-          title: '阶段四：庇护所终局登顶 (Lv.93 ~ Lv.99) · 基德赌 Lv.93 蓝链合 2/20 橙链与红门双圣物',
-          zones: '地狱 D15 世界之石大殿 / 混沌崔斯特瑞姆红门 / 地表裂隙魔君',
-          goal: '升至【Lv.93】后先去【8. 基德赌博商店】盲赌项链获取高 ilvl 蓝链，无缝联动第 6 页熔铸 2/20 传世手工橙链；开启 🔒 圣物锁防误拆，集齐红门【地狱火炬】与地表魔君【毁灭小符】（现已全部随角色槽持久化写入 IndexedDB）！'
+          title: '阶段四：终局登顶 (Lv.93 – Lv.99) · 三大终局挑战与 397 圣杯圆满',
+          zones: '地表超级暗黑（1世界石） / 红门三魔神连战（3钥） / 绝望巅峰死神（WT2+ 3世界石）',
+          goal: '利用星核结晶完成每物单次 T2→T1 升档，审慎执行终局腐化封印（30%全抗+8 / 20%+1合法孔 / 20%血上限-5%），讨伐三大终局挑战收集限定圣物，达成永恒圣杯全齐。'
         }
       ];
+      const escapedHeroName = String(rawSl?.heroName || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
       box.innerHTML = `
         <div class="space-y-2.5 text-xs">
           <div class="p-3 bg-[#17130f] border border-[#4f3f29] text-[#e3cfa8] flex flex-wrap items-center justify-between gap-2">
-            <span>当前出战先驱：<strong>Lv.${clvl} ${sl.heroName}</strong>（系统已为你自动高亮当前等级所处攻略阶段）</span>
+            <span>${
+              hasRealHero
+                ? `当前出战先驱：<strong>Lv.${clvl} ${escapedHeroName}</strong>（系统已按等级高亮对应推荐阶段）`
+                : '新手指南 · <strong>尚未创建角色（静态查阅模式 · 推荐从第一阶段 Lv.1–35 阅读）</strong>'
+            }</span>
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" data-codex-jump="proprietary_systems" class="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-cyan-200 border-cyan-600/60">📖 阅读特有构建百科 (共鸣/解锁/谐振/升华) →</button>
               <button type="button" data-codex-jump="runewords" class="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold">查看我当前能做的符文之语 →</button>
             </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            ${stages.map(s => {
-              const isHere = clvl >= s.range[0] && clvl <= s.range[1];
+            ${stages.map((s, idx) => {
+              const isHere = hasRealHero && clvl >= s.range[0] && clvl <= s.range[1];
+              const isNoviceRec = !hasRealHero && idx === 0;
               return `
-                <div class="p-3.5 bg-[#12100e] border ${isHere ? 'border-[#c89d54] bg-[#1b1610]' : 'border-[#2a231b]'} space-y-1.5">
+                <div class="p-3.5 bg-[#15110e] border ${isHere || isNoviceRec ? 'border-[#d5a65c] bg-[#1c1713]' : 'border-[#403427]'} space-y-1.5 rounded">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-[#ead7b7]">${s.title}</span>
-                    ${isHere ? '<span class="px-2 py-0.5 text-[10px] mono-num bg-[#7a561c] text-[#fff6db] font-bold shrink-0">★ 当前阶段</span>' : ''}
+                    <span class="font-bold text-[#e4c99b]">${s.title}</span>
+                    ${isHere ? '<span class="px-2 py-0.5 text-[10px] mono-num bg-[#7a561c] text-[#fff6db] font-bold shrink-0">★ 当前阶段</span>' : isNoviceRec ? '<span class="px-2 py-0.5 text-[10px] mono-num bg-[#2b2114] border border-[#80623b] text-[#e4c99b] font-bold shrink-0">新手推荐</span>' : ''}
                   </div>
                   <div class="text-[11px] mono-num text-[#b89f74]">推荐刷宝区：${s.zones}</div>
                   <p class="text-[#a89b88] leading-relaxed">${s.goal}</p>
@@ -1953,7 +2007,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         </div>
       `;
     } else {
-      // mechanics: Cube, Lv.93 Caster Craft, LP, Vaal, Red Portal
+      // mechanics: Cube, Caster Craft, FP Reforge, Vaal Corruption, Red Portal
       const blueIlvl = Math.max(1, Math.min(99, clvl >= 93 ? 94 : clvl));
       const cIlvl = Math.floor(clvl / 2) + Math.floor(blueIlvl / 2);
       box.innerHTML = `
@@ -1969,8 +2023,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <p class="mono-num ${cIlvl >= 90 ? 'text-emerald-300' : 'text-amber-300'}">· 你当前角色 Lv.${clvl} → 合成 ilvl = ${cIlvl} ${cIlvl >= 90 ? '（★已达标！可放心去工坊冲刺 +2技能/+20%FCR 橙链）' : `（尚未达 90 线，建议升至 Lv.93 再大量搓橙链）`}</p>
           </div>
           <div class="p-3.5 bg-[#12100e] border border-[#382d21] space-y-1.5">
-            <div class="font-bold text-[#c084fc]">3. LP 暗金传奇吞噬 & 世界之石 24% 瓦尔腐化</div>
-            <p class="text-[#a89b88]">· <strong>LP 永恒吞噬</strong>：带 ★1~3 LP 潜能的暗金可在行囊原地铁匠台吞噬一件<strong>同部位未上锁亮金装</strong>，永久继承其 1~3 条词缀合成为紫色传奇暗金！</p>
+            <div class="font-bold text-[#c084fc]">3. 地狱超越 ★T0 词缀 & 终局腐化封印</div>
+            <p class="text-[#a89b88]">· <strong>天然超越 ★T0</strong>：地狱 ilvl≥80 掉落的亮金与特绿每条 T1 词缀有独立机会跃升为 ★T0 超越档（单件最高双超越），工坊默认保护。</p>
             <p class="text-[#a89b88]">· <strong>瓦尔腐化</strong>：28% 觉醒 +1全技/+10%FCR/-8%敌抗神级基底，24% 满孔/+15%全抗，24% 词缀超载 +25%，<strong>24% 惨遭砖化退化为黄装</strong>（重要毕业装请务必先点亮 <span class="text-[#e3c678]">🔒 锁定保护</span>）！</p>
           </div>
           <div class="p-3.5 bg-[#12100e] border border-[#382d21] space-y-1.5">
@@ -2304,7 +2358,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="p-3.5 bg-[#141012] border border-[#5e3444] space-y-1.5">
             <div class="font-bold text-rose-200">🔥 地狱终局进阶：四阶【地狱深渊苦痛誓约 (WT0~WT3)】不靠血牛靠机制</div>
-            <p class="text-[11px] text-[#c4b4ba] leading-relaxed">进入地狱难度后，征战石碑顶部解锁 <strong>🔥 誓约切换器</strong>：无需承受上百倍无脑血量膨胀（WT0→WT3 怪物血量仅 1.0×→2.85×），而是考验<strong>抗性溢出储备（额外 -15%~-45% 剥离）</strong>、<strong>断疗手段（撕裂伤口/剧毒抑制怪物 1.2%~2.8%/s 自愈）</strong>与<strong>四词缀双精英走位</strong>。作为回报，魔神特绿(MI)爆率最高提升至 <strong>74%</strong>、2~3LP 传奇潜能率 <strong>×2.10</strong>，且恐怖地带上限直达 <strong>Lv.99</strong>，助你冲击 Lv.93 手工橙链与 Lv.99 天梯巅峰！</p>
+            <p class="text-[11px] text-[#c4b4ba] leading-relaxed">进入地狱难度后，征战石碑顶部解锁 <strong>🔥 誓约切换器</strong>：无需承受上百倍无脑血量膨胀（WT0→WT3 怪物血量仅 1.0×→2.85×），而是考验<strong>抗性溢出储备（额外 -15%~-45% 剥离）</strong>、<strong>断疗手段（撕裂伤口/剧毒抑制怪物 1.2%~2.8%/s 自愈）</strong>与<strong>四词缀双精英走位</strong>。作为回报，魔神特绿(MI)爆率最高提升至 <strong>74%</strong>、普通掉落机会倍率最高 <strong>×1.30</strong>，且恐怖地带上限直达 <strong>Lv.99</strong>，助你冲击 Lv.93 手工橙链与 Lv.99 天梯巅峰！</p>
           </div>
           <div class="p-3.5 bg-[#101511] border border-[#32573a] space-y-1.5">
             <div class="font-bold text-lime-300">☣ 五幕守关魔神定点刷宝：专属【特绿 Monster Infrequents (MI)】速查</div>
@@ -2357,7 +2411,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       ? `💡 你的副专精【${secName}】目前只投了 ${secSpent} 点（未满 6 点前双职基石沉睡不生效）！升级拿到技能点后，优先去【✦ 角色】页把右边副专精点满 6 点，立刻白拿 1.12 倍独立伤害！`
       : secSpent < 18
       ? `🚀 你的 6 点双职基石已点亮！下一步随着升级把右边副专精从 ${secSpent} 点补到 18 点，就能召唤【二阶协战实体】在战场上全自动帮你打怪！`
-      : `★ 你的主副双修（副修 ${secSpent}/24 点）与专武均已成型！下一步可去刷【赫拉迪姆皇家华戒】凑「2+3 双满套」，并在【⚒ 祭坛】用 LP 吞噬与世界之石腐化冲击毕业神装。`;
+      : `★ 你的主副双修（副修 ${secSpent}/24 点）与专武均已成型！下一步可去刷【赫拉迪姆皇家华戒】凑「2+3 双满套」，并在【⚒ 祭坛】用定向精铸与终局腐化冲击毕业神装。`;
 
     return `
       <div class="space-y-4 text-xs">
@@ -2389,7 +2443,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
             <div class="p-2.5 bg-[#0b0f13] border border-rose-600/50 space-y-1">
               <div class="font-bold text-rose-300 text-xs">④ 升华 =「属性跨线奖 &amp; 神装四步改造」</div>
-              <p class="text-[#dfc6c2]">分两块：一是人物<strong>力量到156 / 敏捷到136 / 精力到120</strong> 或攻速跨档时直接送隐藏被动；二是工坊把一件普通装备按<strong>「升阶→洗练→LP吞噬→瓦尔腐化」</strong>四步做成神装。</p>
+              <p class="text-[#dfc6c2]">分两块：一是人物<strong>力量到156 / 敏捷到136 / 精力到120</strong> 或攻速跨档时直接送隐藏被动；二是工坊把一件普通装备按<strong>「升阶→锁词洗练→崇高精铸→瓦尔腐化」</strong>四步做成神装。</p>
               <div class="text-[10px] mono-num text-rose-200/90 pt-1 border-t border-stone-800">你当前：动作 ${bp.actionFrames}帧(${bp.attacksPerSec}次/秒) · ${[bp.str156 ? '156力✓' : '', bp.dex136 ? '136敏✓' : '', bp.ene120 ? '120精✓' : ''].filter(Boolean).join('/') || '四维待跨线'}</div>
             </div>
           </div>
@@ -2434,7 +2488,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               <p class="text-[#c8baa5]"><strong>在哪点开</strong>：点顶部<strong>【⚒ 祭坛】→ 切到【异界星盘】子页</strong>。每次首通普通/噩梦/地狱的守关魔王都会送星盘点，点亮后永久提高刷宝产出：</p>
               <div class="p-2 bg-[#141018] border border-purple-900/50 space-y-1 text-[#dcd0e8] mono-num">
                 <div>· <strong>高塔符文共鸣</strong>：每升 1 级 = 在线打怪和离线挂机的符文掉率 <strong>+35%</strong>（点满刷高号符文快一倍多）。</div>
-                <div>· <strong>恐怖裂隙涌动</strong>：每升 1 级 = 暗金装备掉出来自带 ★1~3 LP 传奇孔的概率倍率 <strong>+0.25</strong>。</div>
+                <div>· <strong>恐怖裂隙涌动</strong>：每升 1 级 = 恐怖地带怪物等级与高阶词缀产出权重显著提升。</div>
                 <div>· <strong>深渊怪群扩张</strong>：每升 1 级 = 每波刷出来的怪物数量 <strong>+1 只</strong>（经验与掉落双双变多）。</div>
                 <div>· <strong>世界石碎片共鸣</strong>：显著提高后期地图掉落「世界之石碎片」的概率。</div>
               </div>
@@ -2661,7 +2715,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                   <strong class="text-orange-300">第 2 步 · FP 锻造潜能精铸（做好黄装/橙装狗粮）</strong>：亮金装和 Lv.93 手工橙装自带 <code class="mono-num text-amber-200">FP 锻造潜能</code>，可在工坊定向升级词缀数值或洗掉废词缀，打造出 4 条极品词缀的「祭品黄装」。
                 </div>
                 <div class="p-2 bg-[#17101c] border border-purple-800/60">
-                  <strong class="text-purple-300">第 3 步 · ★1~3 LP 传奇吞噬融合（金装吃黄装变紫装！）</strong>：名字带 <code class="mono-num text-fuchsia-300">★1LP ~ ★3LP</code> 的暗金装备，可以在行囊或工坊<strong>吃掉一件同部位未上锁的 4 词缀亮金/手工橙装</strong>，随机把黄装上的 <strong>1~3 条极品词缀永久刻进暗金里</strong>，合成为<strong>紫色传奇神装</strong>！（记得把符文/宝珠镶嵌也在腐化前镶好）
+                  <strong class="text-purple-300">第 3 步 · 特绿 (MI) 定点刷取与套装同套转换</strong>：五幕家族与首领掉落带固定机制的专属特绿（支持 FP 洗练随机栏），重复套装部件可在工坊同套转换补齐缺件！
                 </div>
                 <div class="p-2 bg-[#1d1014] border border-rose-800/60">
                   <strong class="text-rose-300">第 4 步 · 世界之石瓦尔腐化（终极赌神运一锤定音）</strong>：消耗 1 枚世界之石碎片对未上锁装备腐化——<strong>28%</strong> 觉醒 <code class="mono-num text-amber-200">+1全技能 / +10%FCR / -8%敌抗</code> 逆天基底；<strong>24%</strong> 满孔或 <code class="mono-num text-amber-200">+15%全抗</code>；<strong>24%</strong> 全词缀数值直接膨胀 <code class="mono-num text-amber-200">+25%</code>；<strong>24% 惨遭砖化退化成普通黄装</strong>（只有一件的命根子装备请务必先点亮 <span class="text-amber-300 font-bold">🔒 锁定保护</span> 防止误点）！
@@ -2751,9 +2805,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { title: '共鸣体系总览：双职同系极化共鸣 / 异系破壁共鸣 / 星盘符文共鸣(+35%/级) / 圣杯冠冕共鸣', tag: '圣典第8页 · 特有构建百科', body: '主副同伤害元素触发【同系极化共鸣】(最高-12%穿抗+28%独立增伤，支持100%跨系转伤动态匹配)；不同系触发【异系破壁共鸣】(+急速/+10%减伤+主系免疫时自动异系破免追击)；星盘高塔符文共鸣每级+35%符文掉率；圣杯收集达35%/65%/90%解锁+8%~15%总增伤、符语保底与12h+离线时长！' },
       { title: '解锁与专武规则：副修6点基石觉醒 / 18点二阶显化 / 流派本命专武限制与默认配武 / 工坊难度门禁', tag: '圣典第8页 · 特有构建百科', body: '副修满6点解锁双职基石(1.12×独立乘区)，满18点解锁跨界实体二阶战场显化；游侠A必持弓弩、游侠B必持标枪、刺客B必持拳爪、苦修/圣堂B/古祭司B必持近战或变形兵刃(未装备时禁放对应武技，切换路线自动配发默认初始武器)；噩梦Lv.36+解锁15粉尘刻面池，Lv.60+解锁世界石凝练基石珠，地狱解锁破免板与苦痛誓约WT0~WT3！' },
       { title: '谐振体系总览：技能硬点互协谐振 / 司辰恒温减帧 & 马赛克保球谐振 / 2+3+华戒双满套 / 基石转伤超载', tag: '圣典第8页 · 特有构建百科', body: '亲手投入的基础技能硬点(1~20)触发同路线双主攻(+20%~36%)与机制槽(+38%)互协谐振；司辰A锁[58..88]恒温直减2帧，马赛克/无相聚气85%不耗球连踢；皇家华戒使套装需求-1实现2件双职套+(N-1)件主套双满套同屏谐振；★元素超载关闭暴击换非物理直伤×1.32稳定独立乘区！' },
-      { title: '升华体系总览：四维觉醒(156力/136敏/120精)与25fps档位突破升华 + 圣物四重锻造升华链', tag: '圣典第8页 · 特有构建百科', body: '跨越156力/136敏(1.62×暴伤)/120精或更低FCR/IAS/FHR动作帧即触发阶位升华圣环；装备可通过①底材二段升阶(普通→扩展→精华) → ②FP潜能精铸 → ③★1~3 LP暗金吞噬黄橙装融合紫色传奇 → ④世界之石瓦尔腐化(28%神级+1技能/-8%敌抗基底)完成四重终局升华！' },
+      { title: '升华体系总览：四维觉醒(156力/136敏/120精)与25fps档位突破升华 + 圣物四重锻造升华链', tag: '圣典第8页 · 特有构建百科', body: '跨越156力/136敏(1.62×暴伤)/120精或更低FCR/IAS/FHR动作帧即触发阶位升华圣环；装备可通过①底材二段升阶(普通→扩展→精华) → ②FP潜能精铸 → ③特绿定点精铸与地狱天然★T0超越追猎 → ④世界之石瓦尔腐化(28%神级+1技能/-8%敌抗基底)完成四重终局升华！' },
       { title: '56双职组合四维属性与65/35技能加点总纲 (156力/136敏/120精)', tag: '圣典第3页 · 一键配点', body: '156力激活【君主统御】(+4%物免/+8%全抗/+5%CB)；136敏激活【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤，主修游侠额外享远程ED与183敏100%满穿刺)；120精激活【冥思护盾】(22%~32%法力抵伤+6%FCR，每点精力+1.0%汇入桶2法系加法池与武学/远程平权，镶★元素超载时0敏捷)；体力享CTA施放120s快照与古祭司橡木/苦修战旗(+12%)乘算。切至第3页可查看全部56种组合精确配比并一键套用！' },
-      { title: '施法者手工橙链 (2/20 神链配方)', tag: '祭坛 · 手工铸造', body: '8# 拉尔 (Ral) + 12 奥术粉尘 · 角色达 Lv.93 配合基德蓝链使 craftedIlvl ≥ 90 解锁 +2 全技能与最高 +20% FCR，现支持 FP 洗练与 LP 献祭！' },
+      { title: '施法者手工橙链 (2/20 神链配方)', tag: '祭坛 · 手工铸造', body: '8# 拉尔 (Ral) + 12 奥术粉尘 · 角色达 Lv.93 配合基德蓝链使 craftedIlvl ≥ 90 解锁 +2 全技能与最高 +20% FCR，现支持 FP 定向锁词洗练与升档！' },
       { title: '鲜血压碎手套 (20IAS/10CB 屠魔橙手)', tag: '祭坛 · 手工铸造', body: '9# 欧特 (Ort) + 10 奥术粉尘 · 固定附带 6%~10% 压碎打击 (CB) + 吸血 + 生命，可随出 +20% IAS 冲击物理/弓马毕业护手！' },
       { title: '鲜血系吸血橙戒 & 断疗重扣带', tag: '祭坛 · 手工铸造', body: '鲜血戒 (12# Sol + 10粉尘：吸血+力量+生命) · 鲜血重腰带 (7# Tal + 10粉尘：15~35% 撕裂流血锁死红门三魔神回血 + 24%FHR)！' },
       { title: '地狱四色首领精华 & 赦免徽章 (无限洗点)', tag: '祭坛 · 终局秘境', body: '地狱难度击败 D5 安达利尔/督瑞尔(扭曲精华)、D10 墨菲斯托(充能精华)、混沌恐惧魔君(燃烧精华)、D15 巴尔(腐败精华)，四色各1枚在祭坛【终局秘境】熔铸【赦免徽章】(+1 洗点次数)！' },
@@ -2766,8 +2820,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     return `
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between text-[#cbb48c]">
-          <span>圣典全局检索「<strong>${q}</strong>」匹配结果：</span>
-          <button type="button" id="btnClearCodexSearch" class="ruin-btn px-2 py-0.5 text-[11px]">清除检索返回目录</button>
+          <span>圣典全局检索「<strong>${String(this.codexQuery || q).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</strong>」匹配结果：</span>
+          <button type="button" id="btnClearCodexSearch" class="ruin-btn px-2 py-0.5 text-[11px]">清除检索返回原章节</button>
         </div>
         ${rwHtml}
         ${uniqHits.length > 0 ? `
@@ -2979,7 +3033,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     // 内嵌赫拉迪姆攻略圣典事件委托
     document.querySelector<HTMLInputElement>('#inpInGameCodexSearch')?.addEventListener('input', e => {
       this.codexQuery = (e.target as HTMLInputElement).value || '';
-      this.renderCodexView();
+      this.renderCodexView(true);
     });
     document.getElementById('view-codex').addEventListener('click', e => {
       const tabBtn = (e.target as HTMLElement).closest('[data-codex-tab]');
@@ -2988,7 +3042,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         this.codexQuery = '';
         const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch'); if (_codexSearchEl) _codexSearchEl.value = '';
         this.syncCodexTabButtonsUI();
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const jumpBtn = (e.target as HTMLElement).closest('[data-codex-jump]');
@@ -2998,49 +3052,49 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         this.codexQuery = '';
         const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch'); if (_codexSearchEl) _codexSearchEl.value = '';
         this.syncCodexTabButtonsUI();
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const propSecBtn = (e.target as HTMLElement).closest('[data-codex-prop-sec]');
       if (propSecBtn) {
         this.codexPropSection = propSecBtn.getAttribute('data-codex-prop-sec') || 'all';
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const rwFltBtn = (e.target as HTMLElement).closest('[data-codex-rw-filter]');
       if (rwFltBtn) {
         this.codexRwFilter = rwFltBtn.getAttribute('data-codex-rw-filter') || 'all';
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       if ((e.target as HTMLElement).closest('#btnClearCodexSearch')) {
         this.codexQuery = '';
         const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch'); if (_codexSearchEl) _codexSearchEl.value = '';
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const cPri = (e.target as HTMLElement).closest('[data-codex-pri]');
       if (cPri) {
         this.codexSelectedPri = cPri.getAttribute('data-codex-pri');
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const cDoc = (e.target as HTMLElement).closest('[data-codex-doc]');
       if (cDoc) {
         this.codexSelectedDoc = cDoc.getAttribute('data-codex-doc');
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const cSec = (e.target as HTMLElement).closest('[data-codex-sec]');
       if (cSec) {
         this.codexSelectedSec = cSec.getAttribute('data-codex-sec');
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const cSecDoc = (e.target as HTMLElement).closest('[data-codex-secdoc]');
       if (cSecDoc) {
         this.codexSelectedSecDoc = cSecDoc.getAttribute('data-codex-secdoc');
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       const cPair = (e.target as HTMLElement).closest('[data-codex-pair]');
@@ -3049,7 +3103,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         if (pKey && sKey && pKey !== sKey) {
           this.codexSelectedPri = pKey;
           this.codexSelectedSec = sKey;
-          this.renderCodexView();
+          this.renderCodexView(true);
         }
         return;
       }
@@ -3064,7 +3118,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           targetDoc: tDoc,
           targetSecDoc: tSecDoc
         });
-        this.renderCodexView();
+        this.renderCodexView(true);
         return;
       }
       if ((e.target as HTMLElement).closest('[data-codex-sync-my-hero]')) {
@@ -3074,7 +3128,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           this.codexSelectedSec = curSl.secondaryMastery;
           this.codexSelectedDoc = curSl.charBuild?.doctrine || 'A';
           this.codexSelectedSecDoc = curSl.charBuild?.secDoctrine || 'A';
-          this.renderCodexView();
+          this.renderCodexView(true);
         }
         return;
       }
