@@ -78,14 +78,6 @@ const HERO_ACTIVE_EQUIP_SLOTS: readonly EquipSlotV3[] = [
   'ring_2',
 ];
 
-const UNIQUE_RING_SINGLETON_MECH_KEYS = new Set<string>([
-  'set_piece_req_minus_one',
-  'cannot_be_frozen',
-  'dual_element_hit_mana_on_root',
-  'secondary_color_pierce',
-  'highest_converted_elem_pierce',
-  'zero_crit',
-]);
 
 export interface EquipmentRequirementCheckResultV3 {
   valid: boolean;
@@ -364,7 +356,8 @@ function materializeItemEffects(
   ledger: Readonly<Record<string, ItemInstanceV3>>,
   registry: DefinitionRegistryV3,
   missingDefsOut: string[],
-  suppressUniqueRingMechanism = false
+  suppressUniqueRingMechanism = false,
+  seenKeystoneJewelDefIds?: Set<string>
 ): NormalizedEffectV3[] {
   // Broken durability items (current === 0) are disabled per ECONOMY.md line 18 ("归零禁用并预警")
   if (item.durability && item.durability.current <= 0) {
@@ -375,16 +368,13 @@ function materializeItemEffects(
     equipSlot === 'main_hand' ? 'main' : equipSlot === 'off_hand' ? 'off' : 'global';
 
   const collected: NormalizedEffectV3[] = [];
-  const pushFromDef = (defId: string, uidTag: string, rollOverrideRaw?: number, stripSingletonRingMech = false) => {
+  const pushFromDef = (defId: string, uidTag: string, rollOverrideRaw?: number) => {
     const def = registry.byId.get(defId);
     if (!def) {
       missingDefsOut.push(`${item.uid}:${defId}`);
       return;
     }
     for (const eff of def.effects) {
-      if (stripSingletonRingMech && UNIQUE_RING_SINGLETON_MECH_KEYS.has(eff.key)) {
-        continue;
-      }
       const rawVal = rollOverrideRaw !== undefined ? rollOverrideRaw : eff.rawValue;
       const normVal =
         rollOverrideRaw !== undefined
@@ -408,8 +398,9 @@ function materializeItemEffects(
   if (!hasBaseInnateRoll) {
     pushFromDef(item.baseId, `${item.uid}:base`);
   }
-  if (item.defId !== item.baseId) {
-    pushFromDef(item.defId, `${item.uid}:def`, undefined, suppressUniqueRingMechanism);
+  // Duplicate same-name unique ring on ring_2 does not activate its unique definition effects (CATALOG.md line 3)
+  if (item.defId !== item.baseId && !suppressUniqueRingMechanism) {
+    pushFromDef(item.defId, `${item.uid}:def`);
   }
   item.implicit.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:imp${idx}`, r.rawValue));
   item.fixed.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:fix${idx}`, r.rawValue));
@@ -443,28 +434,8 @@ function materializeItemEffects(
         cooldownFrames: null,
         originHand,
       });
-    } else if (bm?.baseArmor && bm.baseArmor > 0) {
-      collected.push({
-        id: `${item.uid}:superior::armor_inc`,
-        key: 'armor',
-        scope: 'self',
-        op: 'inc',
-        rawValue: SUPERIOR_BONUS_PCT_PTS_V3,
-        normalizedValue: SUPERIOR_BONUS_PCT_PTS_V3 / 100,
-        unit: 'pct_point',
-        condition: { kind: 'always' },
-        group: 'default',
-        limit: null,
-        sourceId: item.uid,
-        refId: null,
-        fromElement: null,
-        toElement: null,
-        matchTags: [],
-        icdFrames: null,
-        cooldownFrames: null,
-        originHand,
-      });
     }
+    // Superior armor +15% is applied locally to that piece's baseArmor during armor aggregation (ECONOMY.md line 18).
   }
 
   // S5 Corruption modifier (`ECONOMY.md` line 35: "30%全抗+8 ... 20%血上限−5%")
@@ -521,6 +492,13 @@ function materializeItemEffects(
       if (!child) {
         missingDefsOut.push(`${item.uid}:missing_socket_child:${childUid}`);
         return;
+      }
+      const childDef = registry.byId.get(child.defId);
+      if (childDef?.tags.includes('keystone_jewel') && seenKeystoneJewelDefIds) {
+        if (seenKeystoneJewelDefIds.has(child.defId)) {
+          return; // Same keystone jewel cannot double-activate (Q29 / CATALOG.md)
+        }
+        seenKeystoneJewelDefIds.add(child.defId);
       }
       pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
       child.rolls.forEach((r, rIdx) =>
@@ -680,6 +658,7 @@ export function compileCharacterSnapshotV3(
   );
 
   const distinctSetPieceDefsBySetId = new Map<string, Set<string>>();
+  const seenKeystoneJewelDefIds = new Set<string>();
 
   for (const eqSlot of HERO_ACTIVE_EQUIP_SLOTS) {
     const uid = slot.equippedUids[eqSlot];
@@ -690,7 +669,15 @@ export function compileCharacterSnapshotV3(
       continue;
     }
     const suppressRingMech = eqSlot === 'ring_2' && duplicateUniqueRingOnSlot2;
-    const effs = materializeItemEffects(item, eqSlot, snapshot.ledger, registry, missingDefs, suppressRingMech);
+    const effs = materializeItemEffects(
+      item,
+      eqSlot,
+      snapshot.ledger,
+      registry,
+      missingDefs,
+      suppressRingMech,
+      seenKeystoneJewelDefIds
+    );
     effectsByEquipSlot[eqSlot] = effs;
     allEffects.push(...effs);
     sources.push({
@@ -750,10 +737,18 @@ export function compileCharacterSnapshotV3(
     compareCodePointsV3(a[0], b[0])
   )) {
     const distinctCount = pieceSet.size;
-    const effectivePieces =
-      distinctCount >= 2 && hasRoyalRingGrandeur ? distinctCount + 1 : distinctCount;
+    // RoRG only reduces the FULL (max) tier requirement by 1, requiring at least 2 real pieces (CATALOG.md line 56)
+    const maxTierForSet = registry.byId.has(`set_bonus.${setId}.4pc`)
+      ? 4
+      : registry.byId.has(`set_bonus.${setId}.3pc`)
+        ? 3
+        : 2;
     for (const reqCount of [2, 3, 4] as const) {
-      if (effectivePieces < reqCount) continue;
+      const effectiveReq =
+        hasRoyalRingGrandeur && reqCount === maxTierForSet
+          ? Math.max(2, reqCount - 1)
+          : reqCount;
+      if (distinctCount < effectiveReq) continue;
       const bonusDefId = `set_bonus.${setId}.${reqCount}pc`;
       const bonusDef = registry.byId.get(bonusDefId);
       if (!bonusDef) continue;
@@ -870,7 +865,13 @@ export function compileCharacterSnapshotV3(
     const baseDef = registry.byId.get(item.baseId);
     if (baseDef?.baseMeta?.baseArmor) {
       const ethMult = item.flags.ethereal ? ETHEREAL_BASE_MULTIPLIER_V3 : 1.0;
-      flatArmor += baseDef.baseMeta.baseArmor * ethMult;
+      const isSuperiorArmor =
+        item.quality === 'superior' ||
+        (item.quality === 'runeword' &&
+          typeof item.origin === 'string' &&
+          item.origin.startsWith('runeword_superior:'));
+      const supMult = isSuperiorArmor ? 1 + SUPERIOR_BONUS_PCT_PTS_V3 / 100 : 1.0;
+      flatArmor += baseDef.baseMeta.baseArmor * ethMult * supMult;
     }
   }
 

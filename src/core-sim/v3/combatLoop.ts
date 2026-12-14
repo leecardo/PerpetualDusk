@@ -382,7 +382,10 @@ export interface CombatSimulationStateV3 {
   cosmeticVfxParticlesSpawned: number;
 }
 
-function extractHeroSustainStatsFromEffects(effects: readonly NormalizedEffectV3[]): {
+function extractHeroSustainStatsFromEffects(
+  effects: readonly NormalizedEffectV3[],
+  activeRouteKey: string
+): {
   attackLeechRatio: number;
   spellLeechRatio: number;
   lifeOnHitFlat: number;
@@ -423,6 +426,10 @@ function extractHeroSustainStatsFromEffects(effects: readonly NormalizedEffectV3
   for (const eff of effects) {
     if (seen.has(eff.id)) continue;
     if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+    const isStaticActive =
+      eff.condition.kind === 'always' ||
+      (eff.condition.kind === 'route_is' && eff.condition.routeKey === activeRouteKey);
+    if (!isStaticActive) continue;
     seen.add(eff.id);
     switch (eff.key) {
       case 'attack_leech':
@@ -589,7 +596,7 @@ export function createCombatSimulationStateV3(params: {
       `[V3 CombatKernel] Quarantined hero "${c.slotId}" blocked from combat: ${c.quarantineReasons.join(', ')}`
     );
   }
-  const sus = extractHeroSustainStatsFromEffects(c.effects);
+  const sus = extractHeroSustainStatsFromEffects(c.effects, `${c.primaryMastery}.${c.routeBranch}`);
   const s4 = collectActiveS4EquipmentMechanicsV3(c);
   const heroUnitId = `hero:${c.slotId}`;
   const startFrame = params.initialFrame ?? 0;
@@ -1246,7 +1253,10 @@ export function applySafeCombatPresetSwitchV3(
   const s4Preset = collectActiveS4EquipmentMechanicsV3(newCompiled);
   hero.bone = Math.min(Math.max(0, MAX_BONE_V3 + s4Preset.boneCapBonus), Math.max(0, hero.bone));
   hero.ailments.cannotBeFrozen = s4Preset.cannotBeFrozen;
-  const sus = extractHeroSustainStatsFromEffects(newCompiled.effects);
+  const sus = extractHeroSustainStatsFromEffects(
+    newCompiled.effects,
+    `${newCompiled.primaryMastery}.${newCompiled.routeBranch}`
+  );
   hero.attackLeechRatio = sus.attackLeechRatio;
   hero.spellLeechRatio = sus.spellLeechRatio;
   hero.lifeOnHitFlat = sus.lifeOnHitFlat;
@@ -1313,6 +1323,8 @@ function executeDamageAgainstEnemyV3(params: {
       activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
       frame: params.frame,
       currentLife: state.hero.currentLife,
+      currentFury: state.hero.fury,
+      currentHeat: state.hero.heat,
       targetIsMarked: params.frame < enemy.markedUntilFrame,
     });
     const enemyDebuff = rt.enemyDebuffsById[enemy.unitId];
@@ -2020,6 +2032,8 @@ function resolveHeroActionImpactV3(
         activeBuffUntilByKey: hero.activeBuffUntilByKey,
         frame,
         currentLife: hero.currentLife,
+        currentFury: hero.fury,
+        currentHeat: hero.heat,
         targetIsMarked: Boolean(
           primaryCandidateAtImpact && frame < primaryCandidateAtImpact.markedUntilFrame
         ),
@@ -2047,9 +2061,15 @@ function resolveHeroActionImpactV3(
   };
 
   if (act.kind === 'place_field' && act.fieldSpec) {
-    const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura);
+    const activeRouteKey = `${c.primaryMastery}.${c.routeBranch}`;
+    const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura, activeRouteKey);
     let fieldCapBonus = 0;
     for (const eff of heroEffectsWithMercAura) {
+      if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+      const isStaticActive =
+        eff.condition.kind === 'always' ||
+        (eff.condition.kind === 'route_is' && eff.condition.routeKey === activeRouteKey);
+      if (!isStaticActive) continue;
       if (eff.key === 'field_cap' && (eff.op === 'flat' || eff.op === 'grant')) {
         fieldCapBonus += Math.floor(eff.normalizedValue);
       }
@@ -2283,7 +2303,10 @@ function resolveHeroActionImpactV3(
   }
 
   if (act.kind === 'summon_unit' && act.summonSpec) {
-    const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura);
+    const sus = extractHeroSustainStatsFromEffects(
+      heroEffectsWithMercAura,
+      `${c.primaryMastery}.${c.routeBranch}`
+    );
     const cap = calcSummonCapacityV3(c.attributes.command, sus.bonusSummonCap);
     const usedCap = state.summons
       .filter(u => u.currentLife > 0)
@@ -2389,6 +2412,11 @@ function resolveHeroActionImpactV3(
     let scatterGranted = Boolean(act.projectileSpec.specialScatterAuthorized);
 
     for (const eff of heroEffectsWithMercAura) {
+      if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+      const isStaticActive =
+        eff.condition.kind === 'always' ||
+        (eff.condition.kind === 'route_is' && eff.condition.routeKey === `${c.primaryMastery}.${c.routeBranch}`);
+      if (!isStaticActive) continue;
       if (eff.key === 'projectile_count') bonusProj += Math.floor(eff.normalizedValue);
       else if (eff.key === 'chain_count') bonusChain += Math.floor(eff.normalizedValue);
       else if (eff.key === 'split_count') bonusSplit += Math.floor(eff.normalizedValue);
@@ -2630,7 +2658,10 @@ function grantHeroOnHitActionResourcesOnceV3(
 ): void {
   const hero = state.hero;
   if (!hero.alive) return;
-  const sus = extractHeroSustainStatsFromEffects(hero.compiled.effects);
+  const sus = extractHeroSustainStatsFromEffects(
+    hero.compiled.effects,
+    `${hero.compiled.primaryMastery}.${hero.compiled.routeBranch}`
+  );
   const g = act.gainOnHitOncePerAction;
   if (g) {
     if (g.mana) {
@@ -3067,6 +3098,8 @@ export function stepCombatFrameV3(
       activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
       frame,
       currentLife: state.hero.currentLife,
+      currentFury: state.hero.fury,
+      currentHeat: state.hero.heat,
       targetIsMarked: false,
     });
     state.trapWhitelist = compileTrapWhitelistProfileV3(
@@ -3089,7 +3122,10 @@ export function stepCombatFrameV3(
 
   // 4. Natural recovery (Four isolated ledgers: natural recovery NEVER emits `resource_paid`!)
   if (state.hero.alive) {
-    const sus = extractHeroSustainStatsFromEffects(state.hero.compiled.effects);
+    const sus = extractHeroSustainStatsFromEffects(
+      state.hero.compiled.effects,
+      `${state.hero.compiled.primaryMastery}.${state.hero.compiled.routeBranch}`
+    );
     const anyAliveEnemiesForRegen = state.enemies.some(e => e.defense.currentLife > 0);
     const isOutOfCombat =
       !anyAliveEnemiesForRegen &&
@@ -3269,6 +3305,8 @@ export function stepCombatFrameV3(
           activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
           frame,
           currentLife: state.hero.currentLife,
+          currentFury: state.hero.fury,
+          currentHeat: state.hero.heat,
           targetIsMarked: frame < enemy.markedUntilFrame,
         })
       : null;
@@ -3848,6 +3886,8 @@ export function stepCombatFrameV3(
           activeBuffUntilByKey: hero.activeBuffUntilByKey,
           frame,
           currentLife: hero.currentLife,
+          currentFury: hero.fury,
+          currentHeat: hero.heat,
           targetIsMarked: frame < enemy.markedUntilFrame,
         })
       : null;
@@ -4018,7 +4058,10 @@ export function stepCombatFrameV3(
     ) {
       state.routeRuntime.buff4AParryUntilFrame = 0;
       parryMult = 0.5;
-      const susParry = extractHeroSustainStatsFromEffects(hero.compiled.effects);
+      const susParry = extractHeroSustainStatsFromEffects(
+        hero.compiled.effects,
+        `${hero.compiled.primaryMastery}.${hero.compiled.routeBranch}`
+      );
       hero.fury = Math.min(MAX_FURY_V3, hero.fury + 12 * Math.max(0, 1 + susParry.furyGainInc));
       if (
         s4Def.mechs.has('mech.S4A_parry_counter_p') &&
@@ -5230,6 +5273,7 @@ export function getFunctionalCombatDigestV3(
               pairCode: sp.pairCode,
               dueFrame: sp.dueFrame,
               damageAmount: Number(sp.damageAmount.toFixed(10)),
+              ...(sp.actionIdOverride ? { actionIdOverride: sp.actionIdOverride } : {}),
             })),
           },
         }
