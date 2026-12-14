@@ -953,6 +953,7 @@ export interface Page16DualClassMatrixCellV3 {
     heroLevel: number;
     heroK: number;
     evaluatedAmountX: number;
+    previewAtK1AmountX: number;
     evaluatedElement: ElementV3;
     unlockedOnHero: boolean;
   } | null;
@@ -1100,14 +1101,15 @@ export function buildPage16MasteryCodexReadModelV3(params: {
       if (hero) {
         const isCurrent =
           hero.primaryMastery === priId && hero.secondaryMastery === secId;
-        const heroK = Math.max(1, hero.secondaryPool.k);
-        const coeffX = 0.30 + 0.025 * heroK;
+        const actualK = hero.secondaryPool.k;
+        const coeffX = actualK >= 1 ? 0.30 + 0.025 * actualK : 0;
         const sScale = bp.usesSummonOrWolfShadowActor ? 20 + 4 * hero.level : hero.spellScaleS;
         charEval = {
           isCurrentHeroPair: isCurrent,
           heroLevel: hero.level,
-          heroK: hero.secondaryPool.k,
+          heroK: actualK,
           evaluatedAmountX: coeffX * sScale,
+          previewAtK1AmountX: 0.325 * sScale,
           evaluatedElement: resolvePairKeystoneElementV3(bp, hero.secRouteBranch),
           unlockedOnHero: isCurrent && hero.secondaryPool.keystoneUnlocked,
         };

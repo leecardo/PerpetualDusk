@@ -53,6 +53,7 @@ import {
   calcHeroBareSpellScaleSV3,
   calcSummonCapacityV3,
   getActiveMercenaryTeamAuraEffectV3,
+  planSummonAutoFormationV3,
   reconcileSummonCapacityReductionV3,
   selectAllyTargetDeterministicV3,
   spawnSummonInstanceV3,
@@ -293,7 +294,14 @@ export function applyRouteOrMutexSwitchCleanupV3(params: {
     } else if (newRouteKey !== 'necrotic_artifice.A' && newRouteKey !== 'primal_druid.B') {
       state.summons = [];
     } else {
-      const cap = calcSummonCapacityV3(hero.compiled.attributes.command, 0);
+      let gearSummonCap = 0;
+      for (const eff of hero.compiled.effects) {
+        if (eff.key === 'summon_cap' && !eff.id.includes('node_2AL_summon_cap_2')) {
+          gearSummonCap += Math.floor(eff.normalizedValue);
+        }
+      }
+      const nextNodeCap = newRouteKey === 'necrotic_artifice.A' && effectiveMutex === 'L' ? 2 : 0;
+      const cap = calcSummonCapacityV3(hero.compiled.attributes.command, gearSummonCap + nextNodeCap);
       const rec = reconcileSummonCapacityReductionV3({
         activeSummons: state.summons,
         newCapacity: cap,
@@ -390,7 +398,7 @@ export function selectNextRouteActionForPhase4V3(params: {
       baseSourceKind: 'spell',
       routeCoeff: 0,
       addedDamageEffectiveness: 0,
-      costs: { mana: uSkill.baseManaCost * costMult1A },
+      costs: { mana: uSkill.baseManaCost },
       markOrBuffSpec: {
         buffKey: uKey,
         buffDurationFrames: uDur,
@@ -424,7 +432,7 @@ export function selectNextRouteActionForPhase4V3(params: {
             routeCoeff: 0,
             addedDamageEffectiveness: 0,
             baseCooldownFrames: 100,
-            costs: { mana: 8 * costMult1A },
+            costs: { mana: 8 },
             routeCustomMeta: { kind: '1A_T_lower_light_res' },
           };
         }
@@ -882,10 +890,14 @@ export function selectNextRouteActionForPhase4V3(params: {
         // - Base: 默认召骷髅(1骨材); 若编队为精锐(elite)且无魔像且容量>=6, 优先储备3骨材召魔像!
         // - 满员变号令: 6蓝0骨材标记集火75F, 标记缺时用 ("满员不得吞材料")
         let bonusSummonCap = 0;
+        let hasNode2ALCapInEffects = false;
         for (const eff of c.effects) {
-          if (eff.key === 'summon_cap') bonusSummonCap += Math.floor(eff.normalizedValue);
+          if (eff.key === 'summon_cap') {
+            bonusSummonCap += Math.floor(eff.normalizedValue);
+            if (eff.id.includes('node_2AL_summon_cap_2')) hasNode2ALCapInEffects = true;
+          }
         }
-        if (mutex === 'L') bonusSummonCap += 2;
+        if (mutex === 'L' && !hasNode2ALCapInEffects) bonusSummonCap += 2;
         const totalCap = calcSummonCapacityV3(c.attributes.command, bonusSummonCap);
         const aliveSummons = state.summons.filter(s => s.currentLife > 0);
         const usedCap = aliveSummons.reduce((acc, s) => acc + s.capacityCost, 0);
@@ -900,23 +912,41 @@ export function selectNextRouteActionForPhase4V3(params: {
           } else {
             desiredSummon = { kind: 'golem', boneCost: 3, dmgMult: 1.5 };
           }
-        } else if (mutex === 'L') {
-          if (usedCap + SUMMON_ARCHETYPES_V3.skeleton.capacityCost <= totalCap) {
-            desiredSummon = { kind: 'skeleton', boneCost: 1, dmgMult: 1.0 };
-          } else {
-            armyIsFull = true;
-          }
         } else {
-          // Base ('none'): check if formation is 'elite' and golem can be summoned first
-          if (
-            rt.summonFormation === 'elite' &&
-            !hasGolem &&
-            usedCap + SUMMON_ARCHETYPES_V3.golem.capacityCost <= totalCap
-          ) {
-            desiredSummon = { kind: 'golem', boneCost: 3, dmgMult: 1.0 };
-          } else if (usedCap + SUMMON_ARCHETYPES_V3.skeleton.capacityCost <= totalCap) {
-            desiredSummon = { kind: 'skeleton', boneCost: 1, dmgMult: 1.0 };
-          } else {
+          const unlockedKinds = new Set<SummonKindV3>(
+            mutex === 'L' ? ['skeleton'] : ['skeleton', 'golem']
+          );
+          const planned = planSummonAutoFormationV3({
+            mode: rt.summonFormation,
+            totalCapacity: totalCap,
+            rules: {
+              unlockedKinds,
+              golemForbidden: mutex === 'L',
+              soloGolemOnly: false,
+              maxGolemCount: mutex === 'L' ? 0 : 1,
+            },
+          });
+          const plannedCounts: Record<SummonKindV3, number> = { skeleton: 0, wolf: 0, golem: 0 };
+          for (const k of planned.plannedKinds) plannedCounts[k] += 1;
+          const curCounts: Record<SummonKindV3, number> = { skeleton: 0, wolf: 0, golem: 0 };
+          for (const s of aliveSummons) curCounts[s.kind] += 1;
+
+          const pickOrder: SummonKindV3[] =
+            rt.summonFormation === 'elite' ? ['golem', 'skeleton'] : ['skeleton', 'golem'];
+          for (const kind of pickOrder) {
+            if (
+              curCounts[kind] < plannedCounts[kind] &&
+              usedCap + SUMMON_ARCHETYPES_V3[kind].capacityCost <= planned.usableCapacity
+            ) {
+              desiredSummon = {
+                kind,
+                boneCost: kind === 'golem' ? 3 : 1,
+                dmgMult: 1.0,
+              };
+              break;
+            }
+          }
+          if (!desiredSummon) {
             armyIsFull = true;
           }
         }
@@ -1057,8 +1087,8 @@ export function selectNextRouteActionForPhase4V3(params: {
             aoeRadiusGrids: 3,
             aoeMaxTargets: 5,
             requiresWeapon: true,
-            dualWieldAlternate: true,
-            segmentCount: 2,
+            dualWieldAlternate: hero.dualWieldAuthorized && Boolean(c.offHandWeapon.weaponUid),
+            segmentCount: hero.dualWieldAuthorized && Boolean(c.offHandWeapon.weaponUid) ? 2 : 1,
             segmentIntervalFrames: 3,
             baseSourceKind: 'weapon',
             routeCoeff: mutex === 'R' ? 0.6 : 0.8,
@@ -1403,7 +1433,9 @@ export function selectNextRouteActionForPhase4V3(params: {
   const pSkill = kit.skills.P;
   if (isSlotReady('P', pSkill.skillId)) {
     let pSpec: CombatActionSpecV3 | null = null;
-    const pPierce2Active = frame < rt.ksNextPPierce2UntilFrame;
+    const activeKs17 =
+      rt.ksNextPPierce2 && frame < rt.ksNextPPierce2.untilFrame ? rt.ksNextPPierce2 : null;
+    const pPierce2Active = activeKs17 !== null;
 
     switch (routeKey) {
       case 'storm_sorcery.A': {
@@ -1810,6 +1842,16 @@ export function selectNextRouteActionForPhase4V3(params: {
     }
 
     if (pSpec) {
+      if (activeKs17) {
+        pSpec.routeCustomMeta = {
+          ...(pSpec.routeCustomMeta ?? { kind: 'ks_1_7_p_pierce' }),
+          ks17PierceBonus: {
+            amount: activeKs17.amount,
+            element: activeKs17.element,
+            pairCode: activeKs17.pairCode,
+          },
+        };
+      }
       const payP = cb.canPayCosts(pSpec.costs ?? {}, true);
       if (payP.payable) {
         return { chosen: pSpec, effectiveCosts: payP.effectiveCosts };
@@ -1852,13 +1894,13 @@ export function onRouteActionWindupPaidV3(params: {
     c.secondaryPool.transmutationOutputKey === 'ward_on_paid_flat' &&
     c.secondaryPool.transmutationValue > 0
   ) {
-    const readyAt = rt ? rt.nextSec3BWardOnPaidReadyFrame : 0;
-    if (frame >= readyAt) {
+    if (frame >= hero.nextSec3BWardOnPaidReadyFrame) {
       hero.currentWard = Math.min(
         c.playerCaps.wardCap,
         hero.currentWard + c.secondaryPool.transmutationValue
       );
-      if (rt) rt.nextSec3BWardOnPaidReadyFrame = frame + 25;
+      hero.nextSec3BWardOnPaidReadyFrame = frame + 25;
+      if (rt) rt.nextSec3BWardOnPaidReadyFrame = hero.nextSec3BWardOnPaidReadyFrame;
     }
   }
 
@@ -1870,6 +1912,7 @@ export function onRouteActionWindupPaidV3(params: {
   }
   if (chosen.skillSlot === 'P') {
     if (frame < rt.ksNextPMinus2FUntilFrame) rt.ksNextPMinus2FUntilFrame = 0;
+    if (rt.ksNextPPierce2 && frame < rt.ksNextPPierce2.untilFrame) rt.ksNextPPierce2 = null;
   } else if (chosen.skillSlot === 'Q') {
     if (frame < rt.ksNextQMinus2FUntilFrame) rt.ksNextQMinus2FUntilFrame = 0;
     if (frame < rt.ksNextQFreeManaUntilFrame) rt.ksNextQFreeManaUntilFrame = 0;
@@ -2283,6 +2326,18 @@ export function tryResolveCustomRouteActionImpactV3(params: {
       }
 
       if (anyRecallHit && firstHitEnemy) {
+        apply5_7ShieldOrHammerSplashIfActiveV3({
+          state,
+          frame,
+          rng,
+          renderQuality,
+          primaryTarget: firstHitEnemy,
+          rootSeq: windup.rootSeq,
+          parentSeq: windup.castEventSeq,
+          outEvents,
+          outTriggerContexts,
+          cb,
+        });
         applyPostPrimarySkillKeystoneAttachV3({
           state,
           frame,
@@ -2578,37 +2633,34 @@ export function onStandardRouteActionImpactCompletedV3(params: {
     });
   }
 
-  // 3. 1+7 Keystone (`下一P穿2敌，独敌补.6X`) consume & lone-enemy bonus
-  if (act.skillSlot === 'P' && frame < rt.ksNextPPierce2UntilFrame) {
-    rt.ksNextPPierce2UntilFrame = 0;
-    if (
-      params.anyEffectiveHit &&
-      params.aliveEnemiesCountBeforeImpact === 1 &&
-      target &&
-      target.defense.currentLife > 0
-    ) {
-      const ks = rt.keystoneTrackers[0]?.entry;
-      if (ks) {
-        executeKeystoneSpellHitOnEnemyV3({
-          state,
-          frame,
-          rng,
-          renderQuality,
-          actionId: `keystone.${ks.blueprint.pairCode}.lone_bonus`,
-          element: ks.effectiveElement,
-          damageBaseAmount: ks.baseAmountX * 0.6,
-          enemy: target,
-          useSummonActor: false,
-          rootSeq: windup.rootSeq,
-          parentSeq: windup.castEventSeq,
-          outEvents,
-          outTriggerContexts,
-          cb,
-        });
-      }
-    }
+  // 3. 1+7 Keystone (`下一P穿2敌，独敌补.6X`) bound at windup start so cross-50F windup & Q29 multi-keystone stay exact
+  const ks17Bound = act.routeCustomMeta?.ks17PierceBonus as
+    | { amount: number; element: ElementV3; pairCode: string }
+    | undefined;
+  if (
+    ks17Bound &&
+    params.anyEffectiveHit &&
+    params.aliveEnemiesCountBeforeImpact === 1 &&
+    target &&
+    target.defense.currentLife > 0
+  ) {
+    executeKeystoneSpellHitOnEnemyV3({
+      state,
+      frame,
+      rng,
+      renderQuality,
+      actionId: `keystone.${ks17Bound.pairCode}.lone_bonus`,
+      element: ks17Bound.element,
+      damageBaseAmount: ks17Bound.amount,
+      enemy: target,
+      useSummonActor: false,
+      rootSeq: windup.rootSeq,
+      parentSeq: windup.castEventSeq,
+      outEvents,
+      outTriggerContexts,
+      cb,
+    });
   }
-
   if (!params.anyEffectiveHit || !target) return;
 
   // 4. Single-hit-per-root stack gains & special route on-hit mechanics
@@ -3020,123 +3072,141 @@ function applyPostPrimarySkillKeystoneAttachV3(params: {
   cb: CombatKernelCallbacksV3;
 }): void {
   const rt = params.state.routeRuntime;
-  if (!rt || params.primaryEnemy.defense.currentLife <= 0) return;
+  if (!rt) return;
+
+  const resolveAttachTarget = (): EnemyCombatUnitV3 | null => {
+    if (params.primaryEnemy.defense.currentLife > 0) return params.primaryEnemy;
+    const living = params.state.enemies
+      .filter(e => e.defense.currentLife > 0)
+      .sort((a, b) => {
+        const da = Math.hypot(a.x - params.primaryEnemy.x, a.y - params.primaryEnemy.y);
+        const db = Math.hypot(b.x - params.primaryEnemy.x, b.y - params.primaryEnemy.y);
+        return Math.abs(da - db) > 1e-9 ? da - db : compareCodePointsV3(a.unitId, b.unitId);
+      });
+    return living[0] ?? null;
+  };
 
   if (params.slot === 'P') {
     if (rt.ksNextPBackstabX && params.frame < rt.ksNextPBackstabX.untilFrame) {
       const bs = rt.ksNextPBackstabX;
       rt.ksNextPBackstabX = null;
-      executeKeystoneSpellHitOnEnemyV3({
-        state: params.state,
-        frame: params.frame,
-        rng: params.rng,
-        renderQuality: params.renderQuality,
-        actionId: 'keystone.4+6.backstab',
-        element: bs.element,
-        damageBaseAmount: bs.amount,
-        enemy: params.primaryEnemy,
-        useSummonActor: false,
-        rootSeq: params.rootSeq,
-        parentSeq: params.parentSeq,
-        outEvents: params.outEvents,
-        outTriggerContexts: params.outTriggerContexts,
-        cb: params.cb,
-      });
+      const t = resolveAttachTarget();
+      if (t) {
+        executeKeystoneSpellHitOnEnemyV3({
+          state: params.state,
+          frame: params.frame,
+          rng: params.rng,
+          renderQuality: params.renderQuality,
+          actionId: 'keystone.4+6.backstab',
+          element: bs.element,
+          damageBaseAmount: bs.amount,
+          enemy: t,
+          useSummonActor: false,
+          rootSeq: params.rootSeq,
+          parentSeq: params.parentSeq,
+          outEvents: params.outEvents,
+          outTriggerContexts: params.outTriggerContexts,
+          cb: params.cb,
+        });
+      }
     }
-    if (
-      rt.ksNextPBonusHalfX &&
-      params.frame < rt.ksNextPBonusHalfX.untilFrame &&
-      params.primaryEnemy.defense.currentLife > 0
-    ) {
+    if (rt.ksNextPBonusHalfX && params.frame < rt.ksNextPBonusHalfX.untilFrame) {
       const bh = rt.ksNextPBonusHalfX;
       rt.ksNextPBonusHalfX = null;
-      executeKeystoneSpellHitOnEnemyV3({
-        state: params.state,
-        frame: params.frame,
-        rng: params.rng,
-        renderQuality: params.renderQuality,
-        actionId: 'keystone.8+4.p_bonus',
-        element: bh.element,
-        damageBaseAmount: bh.amount,
-        enemy: params.primaryEnemy,
-        useSummonActor: false,
-        rootSeq: params.rootSeq,
-        parentSeq: params.parentSeq,
-        outEvents: params.outEvents,
-        outTriggerContexts: params.outTriggerContexts,
-        cb: params.cb,
-      });
+      const t = resolveAttachTarget();
+      if (t) {
+        executeKeystoneSpellHitOnEnemyV3({
+          state: params.state,
+          frame: params.frame,
+          rng: params.rng,
+          renderQuality: params.renderQuality,
+          actionId: 'keystone.8+4.p_bonus',
+          element: bh.element,
+          damageBaseAmount: bh.amount,
+          enemy: t,
+          useSummonActor: false,
+          rootSeq: params.rootSeq,
+          parentSeq: params.parentSeq,
+          outEvents: params.outEvents,
+          outTriggerContexts: params.outTriggerContexts,
+          cb: params.cb,
+        });
+      }
     }
     if (
       rt.ksNext3PBonusMagic &&
       params.frame < rt.ksNext3PBonusMagic.untilFrame &&
-      rt.ksNext3PBonusMagic.chargesRemaining > 0 &&
-      params.primaryEnemy.defense.currentLife > 0
+      rt.ksNext3PBonusMagic.chargesRemaining > 0
     ) {
       const m3 = rt.ksNext3PBonusMagic;
       m3.chargesRemaining -= 1;
       if (m3.chargesRemaining <= 0) rt.ksNext3PBonusMagic = null;
-      executeKeystoneSpellHitOnEnemyV3({
-        state: params.state,
-        frame: params.frame,
-        rng: params.rng,
-        renderQuality: params.renderQuality,
-        actionId: 'keystone.7+5.p_magic_bonus',
-        element: 'magic',
-        damageBaseAmount: m3.amount,
-        enemy: params.primaryEnemy,
-        useSummonActor: false,
-        rootSeq: params.rootSeq,
-        parentSeq: params.parentSeq,
-        outEvents: params.outEvents,
-        outTriggerContexts: params.outTriggerContexts,
-        cb: params.cb,
-      });
+      const t = resolveAttachTarget();
+      if (t) {
+        executeKeystoneSpellHitOnEnemyV3({
+          state: params.state,
+          frame: params.frame,
+          rng: params.rng,
+          renderQuality: params.renderQuality,
+          actionId: 'keystone.7+5.p_magic_bonus',
+          element: 'magic',
+          damageBaseAmount: m3.amount,
+          enemy: t,
+          useSummonActor: false,
+          rootSeq: params.rootSeq,
+          parentSeq: params.parentSeq,
+          outEvents: params.outEvents,
+          outTriggerContexts: params.outTriggerContexts,
+          cb: params.cb,
+        });
+      }
     }
   } else if (params.slot === 'Q') {
     if (rt.ksNextQBonusX && params.frame < rt.ksNextQBonusX.untilFrame) {
       const qx = rt.ksNextQBonusX;
       rt.ksNextQBonusX = null;
-      executeKeystoneSpellHitOnEnemyV3({
-        state: params.state,
-        frame: params.frame,
-        rng: params.rng,
-        renderQuality: params.renderQuality,
-        actionId: 'keystone.6+4.q_bonus',
-        element: qx.element,
-        damageBaseAmount: qx.amount,
-        enemy: params.primaryEnemy,
-        useSummonActor: false,
-        rootSeq: params.rootSeq,
-        parentSeq: params.parentSeq,
-        outEvents: params.outEvents,
-        outTriggerContexts: params.outTriggerContexts,
-        cb: params.cb,
-      });
+      const t = resolveAttachTarget();
+      if (t) {
+        executeKeystoneSpellHitOnEnemyV3({
+          state: params.state,
+          frame: params.frame,
+          rng: params.rng,
+          renderQuality: params.renderQuality,
+          actionId: 'keystone.6+4.q_bonus',
+          element: qx.element,
+          damageBaseAmount: qx.amount,
+          enemy: t,
+          useSummonActor: false,
+          rootSeq: params.rootSeq,
+          parentSeq: params.parentSeq,
+          outEvents: params.outEvents,
+          outTriggerContexts: params.outTriggerContexts,
+          cb: params.cb,
+        });
+      }
     }
-    if (
-      rt.ksNextQBonusLifePhys &&
-      params.frame < rt.ksNextQBonusLifePhys.untilFrame &&
-      params.primaryEnemy.defense.currentLife > 0
-    ) {
+    if (rt.ksNextQBonusLifePhys && params.frame < rt.ksNextQBonusLifePhys.untilFrame) {
       const qp = rt.ksNextQBonusLifePhys;
       rt.ksNextQBonusLifePhys = null;
-      executeKeystoneSpellHitOnEnemyV3({
-        state: params.state,
-        frame: params.frame,
-        rng: params.rng,
-        renderQuality: params.renderQuality,
-        actionId: 'keystone.7+4.q_life_phys',
-        element: 'phys',
-        damageBaseAmount: qp.amount,
-        enemy: params.primaryEnemy,
-        useSummonActor: false,
-        rootSeq: params.rootSeq,
-        parentSeq: params.parentSeq,
-        outEvents: params.outEvents,
-        outTriggerContexts: params.outTriggerContexts,
-        cb: params.cb,
-      });
+      const t = resolveAttachTarget();
+      if (t) {
+        executeKeystoneSpellHitOnEnemyV3({
+          state: params.state,
+          frame: params.frame,
+          rng: params.rng,
+          renderQuality: params.renderQuality,
+          actionId: 'keystone.7+4.q_life_phys',
+          element: 'phys',
+          damageBaseAmount: qp.amount,
+          enemy: t,
+          useSummonActor: false,
+          rootSeq: params.rootSeq,
+          parentSeq: params.parentSeq,
+          outEvents: params.outEvents,
+          outTriggerContexts: params.outTriggerContexts,
+          cb: params.cb,
+        });
+      }
     }
   }
 }
@@ -3454,13 +3524,26 @@ function executeKeystoneSpellHitOnEnemyV3(params: {
   const isSummon = params.useSummonActor;
   const actorId =
     params.actorIdOverride ?? (isSummon ? 'wolf_shadow:virtual' : state.hero.unitId);
+  const dynHeroMods =
+    !isSummon && state.routeRuntime?.enabled
+      ? computeDynamicRouteHeroModifiersV3({
+          compiled: c,
+          rt: state.routeRuntime,
+          activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
+          frame: params.frame,
+          currentLife: state.hero.currentLife,
+          targetIsMarked: params.frame < enemy.markedUntilFrame,
+        })
+      : null;
   const effects = isSummon
     ? mercAura
       ? [...state.summonWhitelist.combatEffects, mercAura]
       : state.summonWhitelist.combatEffects
-    : mercAura
-      ? [...c.effects, mercAura]
-      : c.effects;
+    : [
+        ...c.effects,
+        ...(dynHeroMods ? dynHeroMods.extraEffects : []),
+        ...(mercAura ? [mercAura] : []),
+      ];
 
   // Virtual / summon assist NEVER triggers hero `on_hit` (`不得触发主人效果`), so drain into isolated throwaway trigger list if virtual summon!
   const discardTriggerSink: TriggerSourceEventContextV3[] = [];
@@ -3654,14 +3737,27 @@ function reduceTacticalCooldownFloor1FV3(
   }
 }
 
-function buildHeroAilmentApplicatorV3(state: CombatSimulationStateV3): AilmentApplicatorStatsV3 {
+function buildHeroAilmentApplicatorV3(
+  state: CombatSimulationStateV3,
+  frame: number
+): AilmentApplicatorStatsV3 {
   const c = state.hero.compiled;
+  const dynMods = state.routeRuntime?.enabled
+    ? computeDynamicRouteHeroModifiersV3({
+        compiled: c,
+        rt: state.routeRuntime,
+        activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
+        frame,
+        currentLife: state.hero.currentLife,
+        targetIsMarked: false,
+      })
+    : null;
   return {
     actorId: state.hero.unitId,
     ownerId: state.hero.unitId,
     actorKind: 'hero',
     actorLevel: c.level,
-    effects: c.effects,
+    effects: dynMods && dynMods.extraEffects.length > 0 ? [...c.effects, ...dynMods.extraEffects] : c.effects,
     personalPiercePctPts: c.personalPiercePctPts,
     activeSunders: c.activeSunders,
   };
@@ -3905,12 +4001,32 @@ function executeSingleKeystoneCell56V3(params: {
   const ksActionId = bp.definitionId;
   const gainMods = getHeroGainModifiers(c.effects);
 
+  const getNearestAliveSummonActorId = (): { actorId: string; hasRealSummon: boolean } => {
+    const aliveS = state.summons.filter(s => s.currentLife > 0);
+    if (aliveS.length === 0) {
+      return { actorId: 'wolf_shadow:virtual', hasRealSummon: false };
+    }
+    aliveS.sort((a, b) => {
+      const da = Math.hypot(a.x - target.x, a.y - target.y);
+      const db = Math.hypot(b.x - target.x, b.y - target.y);
+      return Math.abs(da - db) > 1e-9 ? da - db : compareCodePointsV3(a.unitId, b.unitId);
+    });
+    return { actorId: aliveS[0].unitId, hasRealSummon: true };
+  };
+
+  const fireActorId =
+    bp.pairCode === '2+8' || bp.pairCode === '5+8'
+      ? getNearestAliveSummonActorId().actorId
+      : bp.usesSummonOrWolfShadowActor
+        ? 'wolf_shadow:virtual'
+        : hero.unitId;
+
   const ksFireEv = createCombatEventV3(state.seqCounter, {
     frame,
     root: params.rootSeq,
     parent: params.parentSeq,
     depth: 1,
-    actor: bp.usesSummonOrWolfShadowActor ? 'wolf_shadow:virtual' : hero.unitId,
+    actor: fireActorId,
     owner: hero.unitId,
     target: target.unitId,
     action: ksActionId,
@@ -3934,7 +4050,7 @@ function executeSingleKeystoneCell56V3(params: {
       actionId: ksActionId,
       grantKind,
       baseBOrAmount: amount,
-      applicator: buildHeroAilmentApplicatorV3(state),
+      applicator: buildHeroAilmentApplicatorV3(state, frame),
       targetDef: enemy.defense,
       targetState: enemy.ailments,
     });
@@ -3952,18 +4068,6 @@ function executeSingleKeystoneCell56V3(params: {
     }
   };
 
-  const getNearestAliveSummonActorId = (): { actorId: string; hasRealSummon: boolean } => {
-    const aliveS = state.summons.filter(s => s.currentLife > 0);
-    if (aliveS.length === 0) {
-      return { actorId: 'wolf_shadow:virtual', hasRealSummon: false };
-    }
-    aliveS.sort((a, b) => {
-      const da = Math.hypot(a.x - target.x, a.y - target.y);
-      const db = Math.hypot(b.x - target.x, b.y - target.y);
-      return Math.abs(da - db) > 1e-9 ? da - db : compareCodePointsV3(a.unitId, b.unitId);
-    });
-    return { actorId: aliveS[0].unitId, hasRealSummon: true };
-  };
 
   switch (bp.pairCode) {
     // ==================== Row 1: 主 1 ====================
@@ -4035,7 +4139,7 @@ function executeSingleKeystoneCell56V3(params: {
     }
 
     case '1+7': { // 下一P穿2敌，独敌补.6X
-      rt.ksNextPPierce2UntilFrame = frame + buffDur;
+      rt.ksNextPPierce2 = { amount: 0.6 * X, element: elem, pairCode: '1+7', untilFrame: frame + buffDur };
       break;
     }
 
@@ -4094,6 +4198,7 @@ function executeSingleKeystoneCell56V3(params: {
     case '2+5': { // 我方最残单位得X盾
       let lowestRatio = hero.currentLife / Math.max(1, c.maxLife);
       let lowestSummonIdx = -1;
+      let lowestIsMerc = false;
       for (let i = 0; i < state.summons.length; i++) {
         const s = state.summons[i];
         if (s.currentLife > 0) {
@@ -4101,13 +4206,25 @@ function executeSingleKeystoneCell56V3(params: {
           if (r < lowestRatio - 1e-9) {
             lowestRatio = r;
             lowestSummonIdx = i;
+            lowestIsMerc = false;
           }
+        }
+      }
+      if (state.mercenary && state.mercenary.alive && state.mercenary.currentLife > 0) {
+        const mr = state.mercenary.currentLife / Math.max(1, state.mercenary.sheet.maxLife);
+        if (mr < lowestRatio - 1e-9) {
+          lowestRatio = mr;
+          lowestSummonIdx = -1;
+          lowestIsMerc = true;
         }
       }
       if (lowestSummonIdx >= 0) {
         const s = state.summons[lowestSummonIdx];
-        s.currentLife = Math.min(s.maxLife, s.currentLife + X);
+        const sWardCap = s.wardCap ?? s.maxLife * 0.5;
+        s.currentWard = Math.min(sWardCap, (s.currentWard ?? 0) + X);
       } else {
+        // Hero or mercenary without ward pool (same fallback as 6+5: grant Ward to hero)
+        void lowestIsMerc;
         hero.currentWard = Math.min(c.playerCaps.wardCap, hero.currentWard + X);
       }
       break;
@@ -4304,7 +4421,7 @@ function executeSingleKeystoneCell56V3(params: {
     }
 
     case '4+5': { // 全队护甲+20%，本人得.5X盾
-      rt.ksArmorBonusPct = { ratio: 0.20, untilFrame: frame + buffDur };
+      rt.ks45ArmorBonus20UntilFrame = Math.max(rt.ks45ArmorBonus20UntilFrame, frame + buffDur);
       hero.currentWard = Math.min(c.playerCaps.wardCap, hero.currentWard + 0.5 * X);
       break;
     }
@@ -4508,7 +4625,7 @@ function executeSingleKeystoneCell56V3(params: {
 
     case '6+5': { // 塔或本人得X盾，护甲+10% ("机关无生命时盾给主人")
       hero.currentWard = Math.min(c.playerCaps.wardCap, hero.currentWard + X);
-      rt.ksArmorBonusPct = { ratio: 0.10, untilFrame: frame + buffDur };
+      rt.ks65ArmorBonus10UntilFrame = Math.max(rt.ks65ArmorBonus10UntilFrame, frame + buffDur);
       break;
     }
 

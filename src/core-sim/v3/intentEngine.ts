@@ -9,6 +9,7 @@
 
 import { verifyAcyclicEquipmentRequirementsV3 } from './compiler';
 import { DefinitionRegistryV3 } from './definitions';
+import { validateRouteEquipmentLegalityV3 } from './masteryRoutes';
 import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
 import {
   deepCloneV3,
@@ -66,6 +67,87 @@ function makeFailure(
   reason: string
 ): IntentFailureV3 {
   return { ok: false, code, field, required, actual, reason };
+}
+
+const HARD_EQUIP_REJECT_CODES = new Set([
+  'OFFHAND_ALONE_NO_MAINHAND',
+  'TWO_HANDED_BLOCKS_OFFHAND',
+  'QUIVER_INCOMPATIBLE_MAINHAND',
+  'DUAL_WIELD_UNAUTHORIZED',
+  'MULTIPLE_FULL_REPLACEMENTS',
+  'REPLACE_CONFLICTS_WITH_HARD_ACTION_CONDITION',
+]);
+
+function isSlotGroupCompatibleWithEquipSlot(slotGroup: string, eqSlot: EquipSlotV3): boolean {
+  switch (eqSlot) {
+    case 'main_hand':
+      return slotGroup === 'weapon_1h' || slotGroup === 'weapon_2h';
+    case 'off_hand':
+      return (
+        slotGroup === 'weapon_1h' ||
+        slotGroup === 'shield' ||
+        slotGroup === 'quiver' ||
+        slotGroup === 'caster_offhand'
+      );
+    case 'armor':
+      return slotGroup === 'armor';
+    case 'helm':
+      return slotGroup === 'helm';
+    case 'gloves':
+      return slotGroup === 'gloves';
+    case 'boots':
+      return slotGroup === 'boots';
+    case 'belt':
+      return slotGroup === 'belt';
+    case 'amulet':
+      return slotGroup === 'amulet';
+    case 'ring_1':
+    case 'ring_2':
+      return slotGroup === 'ring';
+    default:
+      return true;
+  }
+}
+
+function validateEquippedHoldingAndReplacementV3(
+  sl: CharacterSlotV3,
+  ledger: DomainSnapshotV3['ledger'],
+  registry: DefinitionRegistryV3
+): IntentFailureV3 | null {
+  for (const [eqSlot, uid] of Object.entries(sl.equippedUids)) {
+    if (!uid) continue;
+    const item = ledger[uid];
+    if (!item) continue;
+    const baseMeta = registry.byId.get(item.baseId)?.baseMeta;
+    if (baseMeta && !isSlotGroupCompatibleWithEquipSlot(baseMeta.slotGroup, eqSlot as EquipSlotV3)) {
+      return makeFailure(
+        'ILLEGAL',
+        `equippedUids.${eqSlot}`,
+        `compatible_slot_group_for_${eqSlot}`,
+        baseMeta.slotGroup,
+        `Item "${uid}" (${baseMeta.slotGroup}) cannot be equipped in slot ${eqSlot}`
+      );
+    }
+  }
+  const legality = validateRouteEquipmentLegalityV3({
+    primaryMastery: sl.primaryMastery,
+    routeBranch: sl.routeBranch,
+    mutexNode: sl.mutexNode,
+    equippedUids: sl.equippedUids,
+    ledger,
+    registry,
+  });
+  const blocking = legality.violations.find(v => HARD_EQUIP_REJECT_CODES.has(v.code));
+  if (blocking) {
+    return makeFailure(
+      'ILLEGAL',
+      blocking.equipSlot === 'global' ? 'equippedUids' : `equippedUids.${blocking.equipSlot}`,
+      'legal_route_equipment_holding',
+      blocking.code,
+      blocking.detail
+    );
+  }
+  return null;
 }
 
 interface InternalSimulationOutcome {
@@ -217,6 +299,8 @@ function simulateIntentOnClone(
       } catch (e: any) {
         return makeFailure('ILLEGAL', 'args.points', 'reachable_v3_point_budget', intent.args, e?.message || 'Illegal point allocation');
       }
+      const holdErrOnPoints = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry);
+      if (holdErrOnPoints) return holdErrOnPoints;
       deltas.push(`allocate_points:${sl.slotId}`);
       break;
     }
@@ -296,6 +380,8 @@ function simulateIntentOnClone(
           `Equipment requirement failed (${firstFail.reason})`
         );
       }
+      const holdErr = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry);
+      if (holdErr) return holdErr;
       deltas.push(`equip:${sl.slotId}:${equipSlot}=${uid}`);
       break;
     }
@@ -489,6 +575,8 @@ function simulateIntentOnClone(
       }
       sl.routeBranch = preset.routeBranch;
       sl.secRouteBranch = preset.secRouteBranch;
+      const holdErrLoadout = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry);
+      if (holdErrLoadout) return holdErrLoadout;
       deltas.push(`apply_loadout:${sl.slotId}:${presetId}`);
       break;
     }

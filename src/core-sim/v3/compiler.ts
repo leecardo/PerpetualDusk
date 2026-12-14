@@ -265,6 +265,8 @@ export interface CompiledCharacterSheetV3 {
   readonly maxLife: number;
   readonly maxMana: number;
   readonly armor: number;
+  readonly flatArmor: number;
+  readonly incArmorRatio: number;
   readonly spellScaleS: number;
   readonly primaryTree: ResolvedPrimarySkillTreeV3;
   readonly secondaryPool: ResolvedSecondaryPoolV3;
@@ -488,6 +490,30 @@ export function compileCharacterSnapshotV3(
       for (const u of reqCheck.unsatisfiedItems) {
         quarantineReasons.push(`EQUIP_REQ_FAILED:${u.equipSlot}:${u.uid}:${u.reason}`);
       }
+    }
+  }
+
+  // Merge unlocked active mutex node passive effects into compiled provenance & static caps (ROUTES.md)
+  const priHardTotalForMutex =
+    (slot.priHardRanks?.P ?? 0) +
+    (slot.priHardRanks?.Q ?? 0) +
+    (slot.priHardRanks?.T ?? 0) +
+    (slot.priHardRanks?.U ?? 0);
+  if (slot.mutexNode !== 'none' && priHardTotalForMutex >= 10) {
+    const nodeDefId = `${slot.primaryMastery}.${slot.routeBranch}.${slot.mutexNode}`;
+    const nodeDef = registry.byId.get(nodeDefId);
+    if (nodeDef && nodeDef.effects.length > 0) {
+      const nodeEffs: NormalizedEffectV3[] = nodeDef.effects.map(eff => ({
+        ...eff,
+        originHand: 'global',
+      }));
+      allEffects.push(...nodeEffs);
+      sources.push({
+        sourceUidOrId: nodeDefId,
+        defId: nodeDefId,
+        originHand: 'global',
+        effects: nodeEffs,
+      });
     }
   }
 
@@ -824,6 +850,7 @@ export function compileCharacterSnapshotV3(
 
   // Non-recursive post-input secondary transmutation effects (PAIRS.md §35点副池)
   let postTransmutePlayerCaps = playerCapsPreTransmute;
+  const postTransmuteSpeedsPctPts = { ...speedsPctPts };
   if (secondaryPool.transmutationOutputKey && secondaryPool.transmutationValue > 0) {
     const tv = secondaryPool.transmutationValue;
     switch (secondaryPool.transmutationOutputKey) {
@@ -989,8 +1016,36 @@ export function compileCharacterSnapshotV3(
           })
         );
         break;
-      // Note: 1A (`elem_trigger_chance_pct_pts`), 3A (`cd_recovery_pct_pts`), 3B (`ward_on_paid_flat`),
-      // 6A (`hit_trigger_chance_pct_pts`), 7A (`projectile_chain_count`), and 8A (`field_period_speed_pct_pts`)
+      case 'cd_recovery_pct_pts': // 3A: FCR×.15→冷却恢复/20
+        postTransmuteSpeedsPctPts.cdRecovery += tv;
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_3A_cd_recovery',
+            key: 'cd_recovery',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      case 'field_period_speed_pct_pts': // 8A: 统御×.3→持续场周期速/20
+        postTransmuteSpeedsPctPts.period += tv;
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_8A_field_period_speed',
+            key: 'period_speed',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      // Note: 1A (`elem_trigger_chance_pct_pts`), 3B (`ward_on_paid_flat`),
+      // 6A (`hit_trigger_chance_pct_pts`), and 7A (`projectile_chain_count`)
       // are consumed directly from `secondaryPool` in combat runtime & preview!
     }
   }
@@ -1062,7 +1117,7 @@ export function compileCharacterSnapshotV3(
       secondaryPool,
       mainHandWeapon,
       offHandWeapon,
-      speedsPctPts,
+      speedsPctPts: postTransmuteSpeedsPctPts,
       personalPiercePctPts,
       activeSunders,
       playerCaps: postTransmutePlayerCaps,
@@ -1097,13 +1152,15 @@ export function compileCharacterSnapshotV3(
     maxLife,
     maxMana,
     armor,
+    flatArmor,
+    incArmorRatio: incArmor,
     spellScaleS: baseVitals.spellScaleS,
     primaryTree,
     secondaryPool,
     mainHandWeapon,
     offHandWeapon,
     hasShieldEquipped,
-    speedsPctPts,
+    speedsPctPts: postTransmuteSpeedsPctPts,
     personalPiercePctPts,
     activeSunders,
     playerCaps: postTransmutePlayerCaps,

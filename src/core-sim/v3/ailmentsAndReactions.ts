@@ -761,10 +761,7 @@ export function applyHitAilmentsAndReactionsV3(
   const bPoison = input.ailmentBase[ELEMENT_INDEX_V3.poison];
   let poisonRollPassed = false;
   if (bPoison > 0) {
-    const nonNativeBonus =
-      !(input.applicator.nativeElements || []).includes('poison')
-        ? (input.applicator.nonNativeResonanceAilmentBonusRatio ?? 0)
-        : 0;
+    const nonNativeBonus = input.applicator.nonNativeResonanceAilmentBonusRatio ?? 0;
     const cappedChance = Math.min(1, Math.max(0, 0.20 + poisonChanceBonus + nonNativeBonus));
     const finalChance = cappedChance * proc;
     poisonRollPassed = finalChance > 0 && drawRoll('poison') < finalChance;
@@ -954,10 +951,7 @@ export function applyHitAilmentsAndReactionsV3(
   // 1. Physical -> Bleed
   const bPhys = input.ailmentBase[ELEMENT_INDEX_V3.phys];
   if (bPhys > 0) {
-    const nonNativeBonus =
-      !(input.applicator.nativeElements || []).includes('phys')
-        ? (input.applicator.nonNativeResonanceAilmentBonusRatio ?? 0)
-        : 0;
+    const nonNativeBonus = input.applicator.nonNativeResonanceAilmentBonusRatio ?? 0;
     const chance = Math.min(1, Math.max(0, 0.20 + bleedChanceBonus + nonNativeBonus)) * proc;
     if (chance > 0 && drawRoll('phys') < chance) {
       const dotMod = collectMatchingDotIncV3('bleed', 'phys', input.applicator);
@@ -1034,10 +1028,7 @@ export function applyHitAilmentsAndReactionsV3(
   // 2. Fire -> Ignite
   const bFire = input.ailmentBase[ELEMENT_INDEX_V3.fire];
   if (bFire > 0) {
-    const nonNativeBonus =
-      !(input.applicator.nativeElements || []).includes('fire')
-        ? (input.applicator.nonNativeResonanceAilmentBonusRatio ?? 0)
-        : 0;
+    const nonNativeBonus = input.applicator.nonNativeResonanceAilmentBonusRatio ?? 0;
     const chance = Math.min(1, Math.max(0, 0.20 + igniteChanceBonus + nonNativeBonus)) * proc;
     if (chance > 0 && drawRoll('fire') < chance) {
       const dotMod = collectMatchingDotIncV3('ignite', 'fire', input.applicator);
@@ -2063,16 +2054,27 @@ export function applyStandaloneAilmentGrantV3(params: {
   }
 
   if (params.grantKind === 'chill') {
+    let chillGainInc = 0;
+    const seenChillEff = new Set<string>();
+    for (const eff of params.applicator.effects) {
+      if (seenChillEff.has(eff.id)) continue;
+      if (eff.condition.kind !== 'always') continue;
+      if (eff.key === 'chill_gain') {
+        seenChillEff.add(eff.id);
+        chillGainInc += eff.normalizedValue;
+      }
+    }
+    const scaledChill = params.baseBOrAmount * Math.max(0, 1 + chillGainInc);
     const mods = inspectTargetAilmentModifiersV3(params.targetState, params.frame);
     if (mods.isFrozen || mods.isStaggered || mods.isFreezeProtected) {
       // Protected from re-freezing, still adds chill capped below 100 while protected
-      params.targetState.chillAmount = Math.min(99, params.targetState.chillAmount + params.baseBOrAmount);
+      params.targetState.chillAmount = Math.min(99, params.targetState.chillAmount + scaledChill);
       params.targetState.lastChillAddedFrame = params.frame;
       params.targetState.lastChillDecayFrame = null;
     } else {
       params.targetState.chillAmount = Math.min(
         FREEZE_THRESHOLD_CHILL_V3,
-        params.targetState.chillAmount + params.baseBOrAmount
+        params.targetState.chillAmount + scaledChill
       );
       params.targetState.lastChillAddedFrame = params.frame;
       params.targetState.lastChillDecayFrame = null;
@@ -2103,13 +2105,27 @@ export function applyStandaloneAilmentGrantV3(params: {
         kind: 'ailment_apply',
         tags: ['chill', 'cold', 'standalone_grant'],
         sourceIds: [],
-        flags: [`chill_add:${params.baseBOrAmount}`],
+        flags: [`chill_add:${scaledChill}`],
       })
     );
     return { applied: true, blockedByImmunity: false, partialDotSettlements, events };
   }
 
-  // Shock +1 stack
+  // Shock +1 stack (scales with applicator's shock_duration / ailment_duration)
+  let shockDurInc = 0;
+  const seenShockEff = new Set<string>();
+  for (const eff of params.applicator.effects) {
+    if (seenShockEff.has(eff.id)) continue;
+    if (eff.condition.kind !== 'always') continue;
+    if (eff.key === 'shock_duration' || eff.key === 'ailment_duration') {
+      seenShockEff.add(eff.id);
+      shockDurInc += eff.normalizedValue;
+    }
+  }
+  const shockDurFrames = Math.max(
+    1,
+    Math.ceil(SHOCK_BASE_DURATION_FRAMES_V3 * Math.max(0, 1 + shockDurInc) - 1e-12)
+  );
   const ownerBucket = params.targetState.shockStacksByOwner[params.applicator.ownerId] ?? [];
   const active = ownerBucket.filter(s => params.frame < s.endFrame);
   const appEv = createCombatEventV3(params.seqCounter, {
@@ -2124,7 +2140,7 @@ export function applyStandaloneAilmentGrantV3(params: {
     kind: 'ailment_apply',
     tags: ['shock', 'light', 'standalone_grant'],
     sourceIds: [],
-    flags: ['shock_add:1'],
+    flags: ['shock_add:1', `dur:${shockDurFrames}`],
   });
   if (active.length >= SHOCK_MAX_STACKS_V3) {
     active.sort((a, b) => a.appliedSeq - b.appliedSeq);
@@ -2133,7 +2149,7 @@ export function applyStandaloneAilmentGrantV3(params: {
   active.push({
     appliedSeq: appEv.seq,
     startFrame: params.frame,
-    endFrame: params.frame + SHOCK_BASE_DURATION_FRAMES_V3,
+    endFrame: params.frame + shockDurFrames,
     ownerId: params.applicator.ownerId,
     actorId: params.applicator.actorId,
   });

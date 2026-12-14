@@ -230,6 +230,8 @@ export interface SummonUnitInstanceV3 {
   capacityCost: number;
   maxLife: number;
   currentLife: number;
+  currentWard?: number;
+  wardCap?: number;
   attackPeriodFrames: number;
   nextAttackFrame: number;
   basePhysDamage: number;
@@ -516,6 +518,8 @@ export function spawnSummonInstanceV3(params: {
     capacityCost: spec.capacityCost,
     maxLife,
     currentLife: maxLife,
+    currentWard: 0,
+    wardCap: maxLife * 0.5,
     attackPeriodFrames,
     nextAttackFrame: params.currentFrame + attackPeriodFrames,
     basePhysDamage: bareS * spec.basePhysSpellScaleCoeff * dmgMult,

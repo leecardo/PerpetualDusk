@@ -312,6 +312,7 @@ export interface CombatHeroRuntimeStateV3 {
   fhrLockUntilFrame: number;
   lastFhrTriggeredFrame: number;
   fbrLockUntilFrame: number;
+  nextSec3BWardOnPaidReadyFrame: number;
   heatOverloadLockUntilFrame: number;
   lastCombatInteractionFrame: number;
   cooldownReadyByAction: Record<string, number>;
@@ -606,6 +607,7 @@ export function createCombatSimulationStateV3(params: {
       fhrLockUntilFrame: 0,
       lastFhrTriggeredFrame: -9999,
       fbrLockUntilFrame: 0,
+      nextSec3BWardOnPaidReadyFrame: 0,
       heatOverloadLockUntilFrame: 0,
       lastCombatInteractionFrame: startFrame,
       cooldownReadyByAction: {},
@@ -1254,11 +1256,16 @@ function executeDamageAgainstEnemyV3(params: {
     poisonCorrosionStacks: (enemy.defense.poisonCorrosionStacks ?? 0) + mods.poisonCorrosionStacks,
   };
 
+  const extraTagsWithSlot: string[] = [
+    ...(params.action.tagProfile.extraTags ?? []),
+    ...(params.action.skillSlot ? [`slot_${params.action.skillSlot}`] : []),
+  ];
   const mergedTagProfile: ActionTagProfileV3 = {
     ...params.action.tagProfile,
     forms: params.extraFormTags
       ? Array.from(new Set([...params.action.tagProfile.forms, ...params.extraFormTags]))
       : params.action.tagProfile.forms,
+    extraTags: extraTagsWithSlot.length > 0 ? extraTagsWithSlot : undefined,
   };
 
   // Draw deterministic dodge/block/crit rolls ONLY when eligible so RNG cursor is strictly reproducible
@@ -1283,32 +1290,64 @@ function executeDamageAgainstEnemyV3(params: {
   const aliveEnemyCount = state.enemies.filter(e => e.defense.currentLife > 0).length;
 
   const extraCritPctPts = Number(params.action.routeCustomMeta?.extraCritPctPts ?? 0);
-  const effectiveEffects: readonly NormalizedEffectV3[] =
-    extraCritPctPts > 0
-      ? [
-          ...params.effects,
-          {
-            id: `action_meta::${params.action.actionId}::extra_crit_${extraCritPctPts}`,
-            key: 'crit_chance',
-            scope: 'self',
-            op: 'flat',
-            rawValue: extraCritPctPts,
-            normalizedValue: extraCritPctPts / 100,
-            unit: 'pct_point',
-            condition: { kind: 'always' },
-            group: 'default',
-            limit: null,
-            sourceId: params.action.actionId,
-            refId: null,
-            fromElement: null,
-            toElement: null,
-            matchTags: [],
-            icdFrames: null,
-            cooldownFrames: null,
-            originHand: 'global',
-          },
-        ]
-      : params.effects;
+  const secPoolHero = state.hero.compiled.secondaryPool;
+  const secElHero = secPoolHero.secondaryElement;
+  const actionNativelyHasSecEl = Boolean(
+    secElHero && mergedTagProfile.nativeElements.includes(secElHero)
+  );
+  const needsSecNativeMatch =
+    params.actorKind === 'hero' &&
+    actionNativelyHasSecEl &&
+    secPoolHero.resonanceMatchingNativeExtraIncRatio > 0 &&
+    !params.effects.some(e => e.id === `mastery::sec_native_match_${secElHero}`);
+
+  const effectiveEffects: NormalizedEffectV3[] =
+    extraCritPctPts > 0 || needsSecNativeMatch ? [...params.effects] : (params.effects as NormalizedEffectV3[]);
+
+  if (extraCritPctPts > 0) {
+    effectiveEffects.push({
+      id: `action_meta::${params.action.actionId}::extra_crit_${extraCritPctPts}`,
+      key: 'crit_chance',
+      scope: 'self',
+      op: 'flat',
+      rawValue: extraCritPctPts,
+      normalizedValue: extraCritPctPts / 100,
+      unit: 'pct_point',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: params.action.actionId,
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: [],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand: 'global',
+    });
+  }
+  if (needsSecNativeMatch && secElHero) {
+    effectiveEffects.push({
+      id: `mastery::sec_native_match_${secElHero}`,
+      key: `dmg_${secElHero}`,
+      scope: 'self',
+      op: 'inc',
+      rawValue: secPoolHero.resonanceMatchingNativeExtraIncRatio * 100,
+      normalizedValue: secPoolHero.resonanceMatchingNativeExtraIncRatio,
+      unit: 'ratio',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: 'secondary_resonance_native_match',
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: [],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand: 'global',
+    });
+  }
 
   const hitRes = evaluateSingleDamageInstanceV3({
     frame: params.frame,
@@ -1486,8 +1525,8 @@ function executeDamageAgainstEnemyV3(params: {
         personalPiercePctPts: params.personalPiercePctPts,
         activeSunders: params.activeSunders,
         nonNativeResonanceAilmentBonusRatio:
-          params.actorKind === 'hero'
-            ? state.hero.compiled.secondaryPool.resonanceNonNativeAilmentBonusPctPts / 100
+          params.actorKind === 'hero' && secElHero && !actionNativelyHasSecEl
+            ? secPoolHero.resonanceNonNativeAilmentBonusPctPts / 100
             : 0,
         nativeElements: mergedTagProfile.nativeElements,
         conditionContext: {
@@ -1526,65 +1565,17 @@ function executeDamageAgainstEnemyV3(params: {
     params.outEvents.push(...ailRes.events);
     state.ledger.recordEvents(ailRes.events);
 
-    const tempDotLeechHero = Boolean(
-      state.routeRuntime && params.frame < state.routeRuntime.ksDotLeech50FUntilFrame
-    );
-    // Record any mid-interval partial DoT tail settlements triggered by stack replacement / Thermal Shock / Poison Burst
-    for (const dotSum of ailRes.partialDotSettlements) {
-      for (const item of dotSum.byOwnerAndKind) {
-        const elemVec = zeroVec6();
-        elemVec[ELEMENT_INDEX_V3[item.element]] = item.effectiveDamage;
-        state.ledger.recordOutgoingDamageSample({
-          frame: params.frame,
-          actorId: item.actorId,
-          actionId: item.actionId,
-          eventKind: 'dot_tick',
-          tags: ['dot', item.kind, item.element],
-          depth: primaryEv.depth + 1,
-          postMitigationByElem: elemVec,
-          actualEffectiveDealt: item.effectiveDamage,
-          wardAbsorbed: item.wardAbsorbed,
-          overkill: 0,
-          immuneBlocked: 0,
-        });
-        if (
-          item.ownerId === state.hero.unitId &&
-          (state.hero.dotLeechAuthorized || tempDotLeechHero) &&
-          item.lifeDealt > 0
-        ) {
-          applyHeroRecoveryWithWindowV3({
-            state,
-            frame: params.frame,
-            rootSeq: primaryEv.root,
-            parentSeq: dotSum.events[0]?.seq ?? primaryEv.seq,
-            depth: primaryEv.depth + 1,
-            actionId: item.actionId,
-            mode: 'spell',
-            nature: 'dot',
-            actualLifeDamageDealt: item.lifeDealt,
-            isEffectiveHit: false,
-            addedEffectiveness: 1,
-            segmentWeight: 1,
-            dotLeechTemporarilyAuthorized: tempDotLeechHero,
-            outEvents: params.outEvents,
-          });
-        }
-      }
-      if (dotSum.overkill > 0) {
-        state.ledger.recordOutgoingDamageSample({
-          frame: params.frame,
-          actorId: dotSum.byOwnerAndKind[0]?.actorId ?? params.actorId,
-          actionId: dotSum.byOwnerAndKind[0]?.actionId ?? params.action.actionId,
-          eventKind: 'dot_tick',
-          tags: ['dot'],
-          depth: primaryEv.depth + 1,
-          postMitigationByElem: zeroVec6(),
-          actualEffectiveDealt: 0,
-          wardAbsorbed: 0,
-          overkill: dotSum.overkill,
-          immuneBlocked: 0,
-        });
-      }
+    if (ailRes.partialDotSettlements.length > 0) {
+      recordPartialDotSettlementsV3(
+        state,
+        params.frame,
+        ailRes.partialDotSettlements,
+        primaryEv.root,
+        primaryEv.seq,
+        primaryEv.depth + 1,
+        params.outEvents,
+        params.outTriggerContexts
+      );
     }
 
     for (const rEntry of ailRes.reactions) {
@@ -1668,7 +1659,10 @@ function executeDamageAgainstEnemyV3(params: {
     }
 
     // Leech & Life-on-Hit recovery (COMBAT.md §7: "致死也可吸血、触发击杀")
-    if (params.actorKind === 'hero' || params.actorKind === 'summon') {
+    if (
+      params.actorKind === 'hero' ||
+      (params.actorKind === 'summon' && params.actorId !== 'wolf_shadow:virtual')
+    ) {
       const extraMeleeLoh =
         params.actorKind === 'hero' &&
         mergedTagProfile.forms.includes('melee') &&
@@ -1965,11 +1959,7 @@ function resolveHeroActionImpactV3(
       baseDurationFrames: act.fieldSpec.baseDurationFrames,
       fieldDurationIncRatio: sus.fieldDurationInc,
       basePeriodFrames: act.fieldSpec.basePeriodFrames,
-      fieldPeriodSpeedRatio:
-        sus.fieldPeriodSpeedRatio +
-        (c.secondaryPool.transmutationOutputKey === 'field_period_speed_pct_pts'
-          ? c.secondaryPool.transmutationValue / 100
-          : 0),
+      fieldPeriodSpeedRatio: sus.fieldPeriodSpeedRatio,
       capForSkill: Math.max(1, (act.fieldSpec.capForSkill ?? 2) + fieldCapBonus),
       x: fx,
       y: fy,
@@ -2732,63 +2722,16 @@ export function stepCombatFrameV3(
         frameEvents.push(...dotSummary.events);
         state.ledger.recordEvents(dotSummary.events);
 
-        for (const item of dotSummary.byOwnerAndKind) {
-          const elemVec = zeroVec6();
-          elemVec[ELEMENT_INDEX_V3[item.element]] = item.effectiveDamage;
-          state.ledger.recordOutgoingDamageSample({
-            frame,
-            actorId: item.actorId,
-            actionId: item.actionId,
-            eventKind: 'dot_tick',
-            tags: ['dot', item.kind, item.element],
-            depth: 0,
-            postMitigationByElem: elemVec,
-            actualEffectiveDealt: item.effectiveDamage,
-            wardAbsorbed: item.wardAbsorbed,
-            overkill: 0,
-            immuneBlocked: 0,
-          });
-          const tempDotLeechP0 = Boolean(
-            state.routeRuntime && frame < state.routeRuntime.ksDotLeech50FUntilFrame
-          );
-          if (
-            item.ownerId === state.hero.unitId &&
-            (state.hero.dotLeechAuthorized || tempDotLeechP0) &&
-            item.lifeDealt > 0
-          ) {
-            applyHeroRecoveryWithWindowV3({
-              state,
-              frame,
-              rootSeq: dotSummary.events[0].root,
-              parentSeq: dotSummary.events[0].seq,
-              depth: 0,
-              actionId: item.actionId,
-              mode: 'spell',
-              nature: 'dot',
-              actualLifeDamageDealt: item.lifeDealt,
-              isEffectiveHit: false,
-              addedEffectiveness: 1,
-              segmentWeight: 1,
-              dotLeechTemporarilyAuthorized: tempDotLeechP0,
-              outEvents: frameEvents,
-            });
-          }
-        }
-        if (dotSummary.overkill > 0) {
-          state.ledger.recordOutgoingDamageSample({
-            frame,
-            actorId: dotSummary.byOwnerAndKind[0]?.actorId ?? state.hero.unitId,
-            actionId: dotSummary.byOwnerAndKind[0]?.actionId ?? 'dot',
-            eventKind: 'dot_tick',
-            tags: ['dot'],
-            depth: 0,
-            postMitigationByElem: zeroVec6(),
-            actualEffectiveDealt: 0,
-            wardAbsorbed: 0,
-            overkill: dotSummary.overkill,
-            immuneBlocked: 0,
-          });
-        }
+        recordPartialDotSettlementsV3(
+          state,
+          frame,
+          [dotSummary],
+          dotSummary.events[0].root,
+          dotSummary.events[0].seq,
+          0,
+          frameEvents,
+          queuedTriggerContexts
+        );
 
         if (enemy.defense.currentLife <= 0) {
           claimEnemyFirstDeathIfDeadV3(
@@ -3721,7 +3664,13 @@ export function stepCombatFrameV3(
 
     for (const s of state.summons) {
       if (incoming.summonLifeAfter[s.unitId] !== undefined) {
-        s.currentLife = incoming.summonLifeAfter[s.unitId];
+        const sharedLoss = Math.max(0, s.currentLife - incoming.summonLifeAfter[s.unitId]);
+        const wardAvail = Math.max(0, s.currentWard ?? 0);
+        const absorbedBySummonWard = Math.min(wardAvail, sharedLoss);
+        if (absorbedBySummonWard > 0) {
+          s.currentWard = wardAvail - absorbedBySummonWard;
+        }
+        s.currentLife = Math.max(1, s.currentLife - (sharedLoss - absorbedBySummonWard));
       }
     }
     hero.currentWard = incoming.remainingWard;
@@ -4404,7 +4353,10 @@ function selectAndStartHeroActionPhase4V3(
     c.offHandWeapon.weaponUid
   ) {
     handUsed = hero.nextWeaponHand;
-    hero.nextWeaponHand = handUsed === 'main' ? 'off' : 'main';
+    const totalSegs = Math.max(1, chosen.segmentCount ?? 1);
+    if (totalSegs % 2 === 1) {
+      hero.nextWeaponHand = handUsed === 'main' ? 'off' : 'main';
+    }
   }
   const handStats = handUsed === 'off' ? c.offHandWeapon : c.mainHandWeapon;
 
@@ -4438,12 +4390,7 @@ function selectAndStartHeroActionPhase4V3(
       chosen.skillSlot === 'T'
         ? c.primaryTree.tacticAwakeningCdDeltaFrames + c.primaryTree.tacticLevelCdDeltaFrames
         : 0;
-    const cdRecoveryRatio =
-      (c.speedsPctPts.cdRecovery +
-        (c.secondaryPool.transmutationOutputKey === 'cd_recovery_pct_pts'
-          ? c.secondaryPool.transmutationValue
-          : 0)) /
-      100;
+    const cdRecoveryRatio = c.speedsPctPts.cdRecovery / 100;
     const cdFrames = calcCooldownFramesV3(
       chosen.baseCooldownFrames,
       cdFlatDelta,

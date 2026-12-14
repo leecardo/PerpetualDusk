@@ -2017,8 +2017,11 @@ function makeTrashPack(count = 5, hp = 40000, baseDist = 2) {
     canConsumeTriggerBudget: () => true,
     consumeTriggerBudget: () => {},
   });
-  assert.strictEqual(okFire.length, 3);
+  assert.strictEqual(okFire.length, 1, 'Only primary-matching keystone fires & enters shared 25F group ICD');
   assert.strictEqual(trE.groupReadyFrame, 34);
+  assert.strictEqual(eSim.routeRuntime.keystoneGroupReadyFrame, 34);
+  assert.strictEqual(eSim.routeRuntime.keystoneTrackers[1].count, 0, 'Foreign-primary extra keystone must not count 3B heat events');
+  assert.strictEqual(eSim.routeRuntime.keystoneTrackers[1].groupReadyFrame, 34, 'Shared 25F group ICD propagates to all pair keystones');
   trE.count = 2; // simulate mid-count when transitioning map
   V3.resetKeystoneCountsOnMapTransitionV3(eSim.routeRuntime);
   assert.strictEqual(trE.count, 0, 'Map transition clears milestone count');
@@ -2377,6 +2380,497 @@ function makeTrashPack(count = 5, hp = 40000, baseDist = 2) {
   );
   console.log(
     '[PASS] S3-PROJECTIONS-PAGE13-PAGE16: Page 13 & Page 16 pure read-models, X01 gap=40, null-hero safety & deterministic search verified'
+  );
+}
+
+
+// ==================== 11. S3-REVIEW-REG-01: Review Regression Suite (All 11 Findings Closed) ====================
+{
+  // (1) P<->Q hard synergy & secondary r native/non-native resonance parity in live combat!
+  {
+    const run1APDamage = (qHard, secM, secBr, secR) => {
+      const { snap, slot, compiled } = buildTestHeroSnapshot({
+        level: 99,
+        primaryMastery: 'storm_sorcery',
+        secondaryMastery: secM,
+        routeBranch: 'A',
+        secRouteBranch: secBr,
+        mutexNode: 'none',
+        stageCode: 'L99_E',
+        priHardOverride: { P: 10, Q: qHard, T: 0, U: 0 },
+        secHardOverride: secM ? { r: secR, t: 0, k: 0 } : { r: 0, t: 0, k: 0 },
+        customGearMutator: (sl, led) => {
+          for (const uid of Object.values(sl.equippedUids)) {
+            if (uid && led[uid]) led[uid].rolls = [];
+          }
+        },
+      });
+      const sim = V3.createRouteCombatSimulationV3({
+        compiledHero: compiled,
+        equippedUids: slot.equippedUids,
+        itemLedger: snap.ledger,
+        registry,
+        enemies: [makeDummyBoss(500000, 2, 0, { baseResPctPts: [0, 0, 0, 0, 0, 0], attackDamageByElem: [0, 0, 0, 0, 0, 0] })],
+      });
+      sim.hero.activeBuffUntilByKey['sustain_U:storm_sorcery.A'] = 500;
+      sim.hero.cooldownReadyByAction['storm_sorcery.A.T'] = 500;
+      sim.hero.cooldownReadyByAction['storm_sorcery.A.Q'] = 500;
+      const res = V3.stepCombatSimulationV3(sim, 20, V3.IsolatedRngBankV3.fromMasterSeed(9101));
+      const hit = res.events.find(e => e.kind === 'hit' && e.action === 'storm_sorcery.A.P');
+      assert.ok(hit, '1A-P must land a hit');
+      return hit.effective[3];
+    };
+    const dmgQ0 = run1APDamage(0, null, 'A', 0);
+    const dmgQ20 = run1APDamage(20, null, 'A', 0);
+    assert.ok(
+      dmgQ20 > dmgQ0 * 1.04,
+      `Q=20 hard points (+16% inc) must boost live 1A-P damage: Q0=${dmgQ0}, Q20=${dmgQ20}`
+    );
+    // Same-color native match (`1A` light + `6A` light secondary r=10 -> +10% base + +5% native match = +15% vs r=0)
+    const dmgSecLightR0 = run1APDamage(0, 'shadow_assassin', 'A', 0);
+    const dmgSecLightR10 = run1APDamage(0, 'shadow_assassin', 'A', 10);
+    assert.ok(
+      dmgSecLightR10 > dmgSecLightR0 * 1.05,
+      `Native-color secondary resonance must boost live 1A-P damage: r0=${dmgSecLightR0}, r10=${dmgSecLightR10}`
+    );
+  }
+
+  // (2) Compiler merges active mutex passiveEffects (`5BL -10 block`, `6BR +30 retention`, `2AL +2 cap`) & `3A/8A` transmutation speeds!
+  {
+    const { compiled: c5BBase } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'holy_crusader',
+      routeBranch: 'B',
+      mutexNode: 'none',
+      stageCode: 'L80_H',
+    });
+    const { compiled: c5BL } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'holy_crusader',
+      routeBranch: 'B',
+      mutexNode: 'L',
+      stageCode: 'L80_H',
+    });
+    // Base b34.3 tower shield grants innate 36% block (12*3); 5BL reduces static compiled blockRatio by 10 pts -> 26%!
+    approxEq(c5BBase.playerCaps.blockRatio, 0.36, 1, 'b34.3 innate tier-3 tower shield block = 36%');
+    approxEq(c5BL.playerCaps.blockRatio, 0.26, 1, '5BL compiled blockRatio must reflect -10 pts (26%)');
+
+    const { compiled: c6BR } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'shadow_assassin',
+      routeBranch: 'B',
+      mutexNode: 'R',
+      stageCode: 'L80_H',
+    });
+    approxEq(c6BR.playerCaps.chargeRetentionRatio, 0.30, 1, '6BR compiled chargeRetentionRatio must reflect +30 pts');
+
+    const { compiled: c3ASec } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'storm_sorcery',
+      secondaryMastery: 'horadric_arcanist',
+      routeBranch: 'A',
+      secRouteBranch: 'A',
+      stageCode: 'L80_H',
+      secHardOverride: { r: 0, t: 10, k: 0 },
+      customGearMutator: (sl, led) => {
+        led[`${sl.slotId}_eq_armor`].rolls.push({
+          affixDefId: 'affix.s3.fcr',
+          group: 'g_fcr_3a_reg',
+          tier: 1,
+          rawValue: 100,
+          natural: true,
+          locked: false,
+        });
+      },
+    });
+    assert.ok(
+      c3ASec.speedsPctPts.cdRecovery >= 15,
+      `3A secondary transmutation must populate compiled.speedsPctPts.cdRecovery, got ${c3ASec.speedsPctPts.cdRecovery}`
+    );
+  }
+
+  // (3) Dynamic % armor (`8BR +35%`, `4+5 +20%`, `6+5 +10%`) stacks ADDITIVELY with gear % armor (no multiplicative double-dip) & separate keys!
+  {
+    const regWithIncArmor = V3.validateAndCompileDefinitionsV3(
+      [
+        ...allS3Defs,
+        {
+          id: 'affix.s3.armor_inc_50',
+          revision: 1,
+          category: 'affix',
+          displayName: '护甲百分比+50%',
+          tags: ['v3_s3_reg'],
+          effects: [
+            {
+              id: 'eff::armor_inc_50',
+              key: 'armor',
+              scope: 'self',
+              op: 'inc',
+              value: 50,
+              unit: 'pct_point',
+              sourceId: 'affix.s3.armor_inc_50',
+            },
+          ],
+          sourceKeys: ['test:reg'],
+        },
+      ],
+      V3.V3_CONTENT_REV_S3
+    );
+    const { snap: sBear, slot: slBear } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'primal_druid',
+      routeBranch: 'B',
+      mutexNode: 'R',
+      stageCode: 'L80_H',
+    });
+    sBear.ledger[`${slBear.slotId}_eq_armor`].rolls.push({
+      affixDefId: 'affix.s3.armor_inc_50',
+      group: 'g_armor_inc_50',
+      tier: 1,
+      rawValue: 50,
+      natural: true,
+      locked: false,
+    });
+    const cBearInc = V3.compileCharacterSnapshotV3(sBear, slBear.slotId, regWithIncArmor);
+    const rtBear = V3.createRouteCombatRuntimeV3({ compiled: cBearInc });
+    rtBear.ks45ArmorBonus20UntilFrame = 100;
+    rtBear.ks65ArmorBonus10UntilFrame = 100;
+    const dynBearAll = V3.computeDynamicRouteHeroModifiersV3({
+      compiled: cBearInc,
+      rt: rtBear,
+      activeBuffUntilByKey: { 'sustain_U:primal_druid.B': 100 },
+      frame: 10,
+      currentLife: cBearInc.maxLife,
+      targetIsMarked: false,
+    });
+    // Expected additive multiplier: 1 + 0.50 (gear) + 0.35 (8BR) + 0.20 (4+5) + 0.10 (6+5) = 2.15
+    approxEq(
+      dynBearAll.effectiveArmor,
+      cBearInc.flatArmor * 2.15,
+      cBearInc.flatArmor,
+      'Gear % armor + 8BR + 4+5 + 6+5 must sum additively (2.15x flatArmor)'
+    );
+  }
+
+  // (4) `commitIntentV3` rejects illegal slotGroup, unauthorized dual-wield, 2H+shield & Q32 conflict replacements!
+  {
+    const { snap: iSnap, slot: iSlot } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'horadric_arcanist',
+      routeBranch: 'B',
+      mutexNode: 'R',
+      stageCode: 'L80_H',
+    });
+    const mkBagItem = (uid, baseId, rolls = []) => ({
+      uid,
+      defId: baseId,
+      baseId,
+      ilvl: 80,
+      quality: 'rare',
+      implicit: [],
+      fixed: [],
+      rolls: rolls.map((aId, idx) => ({
+        affixDefId: aId,
+        group: `g_reg_${idx}`,
+        tier: 1,
+        rawValue: 1,
+        natural: true,
+        locked: false,
+      })),
+      fp: 10,
+      sockets: [],
+      durability: { current: 40, max: 40 },
+      flags: { identified: true },
+      origin: 'test',
+      revision: 1,
+      location: { kind: 'bag', slotId: iSlot.slotId },
+    });
+    iSnap.ledger.bad_helm = mkBagItem('bad_helm', 'b31.1');
+    iSnap.ledger.bad_sword_off = mkBagItem('bad_sword_off', 'b01.1');
+    iSnap.ledger.bad_rep_3br = mkBagItem('bad_rep_3br', 'b28.1', ['affix.s3.replace_illegal_3br']);
+    iSlot.bagUids.push('bad_helm', 'bad_sword_off', 'bad_rep_3br');
+    const signedISnap = V3.signDomainSnapshotV3(iSnap);
+
+    const store = new StorageV3.MemoryV3StorageAdapter();
+    await store.commitDomainSnapshot('acc_s3_test', 'normal', 0, signedISnap);
+
+    // 4a: Helm into main_hand -> rejected ILLEGAL
+    const rHelm = await V3.commitIntentV3(
+      store,
+      'acc_s3_test',
+      {
+        commandId: 'reg_bad_helm_main',
+        domain: 'normal',
+        slot: iSlot.slotId,
+        expectedRev: signedISnap.rev,
+        kind: 'equip_item',
+        args: { uid: 'bad_helm', equipSlot: 'main_hand' },
+      },
+      registry
+    );
+    assert.strictEqual(rHelm.ok, false);
+    assert.strictEqual(rHelm.code, 'ILLEGAL');
+
+    // 4b: Unauthorized dual-wield weapon in off_hand on 3B -> rejected ILLEGAL
+    const rDw = await V3.commitIntentV3(
+      store,
+      'acc_s3_test',
+      {
+        commandId: 'reg_bad_dw_3b',
+        domain: 'normal',
+        slot: iSlot.slotId,
+        expectedRev: signedISnap.rev,
+        kind: 'equip_item',
+        args: { uid: 'bad_sword_off', equipSlot: 'off_hand' },
+      },
+      registry
+    );
+    assert.strictEqual(rDw.ok, false);
+    assert.strictEqual(rDw.code, 'ILLEGAL');
+
+    // 4c: Q32 conflicting replacement on 3BR -> rejected ILLEGAL
+    const rRep = await V3.commitIntentV3(
+      store,
+      'acc_s3_test',
+      {
+        commandId: 'reg_bad_rep_3br',
+        domain: 'normal',
+        slot: iSlot.slotId,
+        expectedRev: signedISnap.rev,
+        kind: 'equip_item',
+        args: { uid: 'bad_rep_3br', equipSlot: 'armor' },
+      },
+      registry
+    );
+    assert.strictEqual(rRep.ok, false);
+    assert.strictEqual(rRep.code, 'ILLEGAL');
+  }
+
+  // (5) 4A-Q single-hand (1 segment) & dual-wield hand alternation parity + lethal primary hit still consumes ksNextPBackstabX onto survivor!
+  {
+    const { snap: s4A1H, slot: sl4A1H } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'zealot_penitent',
+      routeBranch: 'A',
+      stageCode: 'L80_H',
+    });
+    delete sl4A1H.equippedUids.off_hand;
+    const c4A1H = V3.compileCharacterSnapshotV3(s4A1H, sl4A1H.slotId, registry);
+    const sim4A1H = V3.createRouteCombatSimulationV3({
+      compiledHero: c4A1H,
+      equippedUids: sl4A1H.equippedUids,
+      itemLedger: s4A1H.ledger,
+      registry,
+      initialFury: 24,
+      enemies: [makeDummyBoss(500000, 1.5, 0, { attackDamageByElem: [0, 0, 0, 0, 0, 0] })],
+    });
+    sim4A1H.hero.activeBuffUntilByKey['sustain_U:zealot_penitent.A'] = 500;
+    sim4A1H.hero.cooldownReadyByAction['zealot_penitent.A.T'] = 500;
+    const evs4A1H = V3.stepCombatSimulationV3(sim4A1H, 16, V3.IsolatedRngBankV3.fromMasterSeed(9105)).events;
+    const firstQCast1H = evs4A1H.find(e => e.kind === 'cast' && e.action === 'zealot_penitent.A.Q');
+    assert.ok(firstQCast1H, 'Single-wield 4A must cast Q');
+    const qHits1H = evs4A1H.filter(
+      e => e.kind === 'hit' && e.action === 'zealot_penitent.A.Q' && e.root === firstQCast1H.root
+    );
+    assert.strictEqual(qHits1H.length, 1, `Single-wield 4A-Q must land 1 segment per cast, got ${qHits1H.length}`);
+
+    // Lethal 4A-P kill on enemy #1 must still consume `ksNextPBackstabX` and land on surviving enemy #2!
+    const { snap: s4ADw, slot: sl4ADw, compiled: c4ADw } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'zealot_penitent',
+      secondaryMastery: 'shadow_assassin',
+      routeBranch: 'A',
+      secRouteBranch: 'A',
+      stageCode: 'L80_H',
+    });
+    const simLethal = V3.createRouteCombatSimulationV3({
+      compiledHero: c4ADw,
+      equippedUids: sl4ADw.equippedUids,
+      itemLedger: s4ADw.ledger,
+      registry,
+      enemies: [
+        makeDummyBoss(1, 1.0, 0, { unitId: 'fragile_1', isBoss: false, isElite: false, attackDamageByElem: [0, 0, 0, 0, 0, 0] }),
+        makeDummyBoss(500000, 1.5, 0, { unitId: 'survivor_2', attackDamageByElem: [0, 0, 0, 0, 0, 0] }),
+      ],
+    });
+    simLethal.hero.activeBuffUntilByKey['sustain_U:zealot_penitent.A'] = 500;
+    simLethal.hero.cooldownReadyByAction['zealot_penitent.A.T'] = 500;
+    simLethal.routeRuntime.ksNextPBackstabX = { amount: 200, element: 'light', untilFrame: 100 };
+    const evsLethal = V3.stepCombatSimulationV3(simLethal, 16, V3.IsolatedRngBankV3.fromMasterSeed(9106)).events;
+    assert.strictEqual(simLethal.routeRuntime.ksNextPBackstabX, null, 'ksNextPBackstabX must be consumed on lethal P hit');
+    assert.ok(
+      evsLethal.some(e => e.kind === 'hit' && e.action === 'keystone.4+6.backstab' && e.target === 'survivor_2'),
+      'Lethal P hit must fallback 4+6 backstab onto surviving enemy #2'
+    );
+  }
+
+  // (6) `2+5` grants Ward (not heal) to lowest-HP summon; `wolf_shadow:virtual` never heals hero via summon link; `2A guardian` keeps 2 cap!
+  {
+    const { snap: s2A, slot: sl2A, compiled: c2A } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'necrotic_artifice',
+      secondaryMastery: 'holy_crusader',
+      routeBranch: 'A',
+      secRouteBranch: 'A',
+      summonFormation: 'guardian',
+      stageCode: 'L80_H',
+    });
+    const sim2A = V3.createRouteCombatSimulationV3({
+      compiledHero: c2A,
+      equippedUids: sl2A.equippedUids,
+      itemLedger: s2A.ledger,
+      registry,
+      initialBone: 6,
+      enemies: [makeDummyBoss(500000, 2, 0, { attackDamageByElem: [0, 0, 0, 0, 0, 0] })],
+    });
+    sim2A.hero.activeBuffUntilByKey['sustain_U:necrotic_artifice.A'] = 500;
+    V3.stepCombatSimulationV3(sim2A, 220, V3.IsolatedRngBankV3.fromMasterSeed(9107));
+    const cmdCap = V3.calcSummonCapacityV3(c2A.attributes.command, 0);
+    const usedCap2A = sim2A.summons.reduce((acc, s) => acc + s.capacityCost, 0);
+    assert.ok(
+      usedCap2A <= Math.max(0, cmdCap - 2),
+      `2A guardian formation must reserve 2 capacity (used=${usedCap2A}, totalCap=${cmdCap})`
+    );
+    // Test 2+5 grants ward to lowest-HP-ratio summon instead of healing life
+    if (sim2A.summons.length > 0) {
+      const skel = sim2A.summons[0];
+      skel.currentLife = skel.maxLife * 0.5;
+      skel.currentWard = 0;
+      const lifeBefore = skel.currentLife;
+      const tr = sim2A.routeRuntime.keystoneTrackers[0];
+      tr.count = 2;
+      tr.groupReadyFrame = 0;
+      sim2A.routeRuntime.keystoneGroupReadyFrame = 0;
+      V3.recordKeystoneEventAndExecuteV3({
+        state: sim2A,
+        frame: 300,
+        rng: V3.IsolatedRngBankV3.fromMasterSeed(9108),
+        renderQuality: 'none',
+        eventKind: '2A_summon_or_bone_carve_hit',
+        rootSeq: 9999,
+        parentSeq: 9999,
+        depth: 0,
+        lockedTarget: sim2A.enemies[0],
+        outEvents: [],
+        outTriggerContexts: [],
+        cb: {
+          executeDamageAgainstEnemy: () => ({ isEffectiveHit: true, isCrit: false, actualDealt: 0, lifeDealt: 0, targetKilled: false, hitEventSeq: 1, rootSeq: 1 }),
+          spawnCorpseAt: () => {},
+          recordDotSettlements: () => {},
+          canPayCosts: () => ({ payable: true, effectiveCosts: {} }),
+        },
+      });
+      assert.strictEqual(skel.currentLife, lifeBefore, '2+5 must NOT heal summon HP');
+      assert.ok((skel.currentWard ?? 0) > 0, '2+5 must grant Ward to lowest-HP summon');
+    }
+  }
+
+  // (7) Standalone chill/shock grant scales with `chill_gain` & `shock_duration`, and Page 16 `k=0` returns `evaluatedAmountX === 0`!
+  {
+    const targetDef = makeDummyBoss(100000, 2, 0, { baseResPctPts: [0, 0, 0, 0, 0, 0] }).defense;
+    const targetState = V3.createTargetAilmentStateV3(targetDef.targetId, true);
+    const appBase = {
+      actorId: 'hero:reg',
+      ownerId: 'hero:reg',
+      actorKind: 'hero',
+      actorLevel: 80,
+      effects: [
+        {
+          id: 'reg_chill_gain_50',
+          key: 'chill_gain',
+          scope: 'self',
+          op: 'inc',
+          rawValue: 50,
+          normalizedValue: 0.5,
+          unit: 'pct_point',
+          condition: { kind: 'always' },
+          group: 'default',
+          limit: null,
+          sourceId: 'reg',
+          refId: null,
+          fromElement: null,
+          toElement: null,
+          matchTags: [],
+          icdFrames: null,
+          cooldownFrames: null,
+          originHand: 'global',
+        },
+        {
+          id: 'reg_shock_dur_40',
+          key: 'shock_duration',
+          scope: 'self',
+          op: 'inc',
+          rawValue: 40,
+          normalizedValue: 0.4,
+          unit: 'pct_point',
+          condition: { kind: 'always' },
+          group: 'default',
+          limit: null,
+          sourceId: 'reg',
+          refId: null,
+          fromElement: null,
+          toElement: null,
+          matchTags: [],
+          icdFrames: null,
+          cooldownFrames: null,
+          originHand: 'global',
+        },
+      ],
+      personalPiercePctPts: V3.zeroVec6(),
+      activeSunders: {},
+    };
+    V3.applyStandaloneAilmentGrantV3({
+      frame: 10,
+      seqCounter: { nextSeq: 1 },
+      parentEvent: { root: 1, seq: 1, depth: 1 },
+      actionId: 'keystone.5+1',
+      grantKind: 'chill',
+      baseBOrAmount: 50,
+      applicator: appBase,
+      targetDef,
+      targetState,
+    });
+    approxEq(targetState.chillAmount, 75, 1, 'Standalone chill 50 with +50% chill_gain must add 75 chill');
+
+    V3.applyStandaloneAilmentGrantV3({
+      frame: 10,
+      seqCounter: { nextSeq: 10 },
+      parentEvent: { root: 2, seq: 2, depth: 1 },
+      actionId: 'keystone.6+1',
+      grantKind: 'shock',
+      baseBOrAmount: 1,
+      applicator: appBase,
+      targetDef,
+      targetState,
+    });
+    const shockSt = targetState.shockStacksByOwner['hero:reg'][0];
+    assert.strictEqual(shockSt.endFrame - shockSt.startFrame, 105, 'Standalone shock 75F with +40% shock_duration must last 105F');
+
+    const { compiled: cK0 } = buildTestHeroSnapshot({
+      level: 80,
+      primaryMastery: 'valkyrie_ranger',
+      secondaryMastery: 'storm_sorcery',
+      secHardOverride: { r: 6, t: 4, k: 0 },
+    });
+    const p16K0 = V3.buildPage16MasteryCodexReadModelV3({
+      contentRev: V3.V3_CONTENT_REV_S3,
+      activeCompiledHero: cK0,
+    });
+    const cell71 = p16K0.dualClassMatrix8x8.rows[6][0];
+    assert.strictEqual(cell71.characterEvaluation.heroK, 0);
+    assert.strictEqual(cell71.characterEvaluation.evaluatedAmountX, 0, 'Page 16 must report evaluatedAmountX=0 when heroK=0');
+    assert.ok(cell71.characterEvaluation.previewAtK1AmountX > 0, 'Page 16 provides separate previewAtK1AmountX');
+  }
+
+  recordEvidence(
+    'S3-REVIEW-REG-01',
+    9101,
+    'P<->Q hard synergy & r resonance live parity, mutex/transmute compilation, additive % armor, intentEngine holding/Q32 gates, 4A-Q 1H/2H & lethal next-P/Q fallback, 2+5 ward, guardian formation, standalone chill/shock scaling & Page 16 k=0',
+    'All 11 S3 review regression invariants verified with 0 violations',
+    '100% PASS'
+  );
+  console.log(
+    '[PASS] S3-REVIEW-REG-01: All S3 review regressions (synergy/resonance, node compilation, additive armor, intent gates, 4A/keystones, guardian, chill/shock & Page 16 k=0) verified'
   );
 }
 

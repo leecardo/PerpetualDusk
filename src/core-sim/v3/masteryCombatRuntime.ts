@@ -107,7 +107,7 @@ export interface RouteCombatRuntimeV3 {
   ksNextPMinus2FUntilFrame: number;
   ksNextQMinus2FUntilFrame: number;
   ksNextQFreeManaUntilFrame: number;
-  ksNextPPierce2UntilFrame: number;
+  ksNextPPierce2: { amount: number; element: ElementV3; pairCode: PairCode56V3; untilFrame: number } | null;
   ksNextPBackstabX: { amount: number; element: ElementV3; untilFrame: number } | null;
   ksNextPBonusHalfX: { amount: number; element: ElementV3; untilFrame: number } | null;
   ksNext3PBonusMagic: { amount: number; chargesRemaining: number; untilFrame: number } | null;
@@ -119,11 +119,13 @@ export interface RouteCombatRuntimeV3 {
   ksNextHitExtraReflect: { amount: number; untilFrame: number } | null;
   ksWardBreakBurst: { amount: number; element: ElementV3; untilFrame: number } | null;
   ksDotLeech50FUntilFrame: number;
-  ksArmorBonusPct: { ratio: number; untilFrame: number } | null;
+  ks45ArmorBonus20UntilFrame: number;
+  ks65ArmorBonus10UntilFrame: number;
   ksDamageSharingBonus10UntilFrame: number;
   /** Per-enemy temporary route/keystone debuffs */
   enemyDebuffsById: Record<string, EnemyTemporaryRouteDebuffV3>;
   /** Ordered pair keystone runtime trackers */
+  keystoneGroupReadyFrame: number;
   keystoneTrackers: KeystoneTrackerEntryV3[];
   duplicateKeystoneWarnings: string[];
   overCapRejectedExtraKeystones: string[];
@@ -169,7 +171,7 @@ export function createRouteCombatRuntimeV3(params: {
     ksNextPMinus2FUntilFrame: 0,
     ksNextQMinus2FUntilFrame: 0,
     ksNextQFreeManaUntilFrame: 0,
-    ksNextPPierce2UntilFrame: 0,
+    ksNextPPierce2: null,
     ksNextPBackstabX: null,
     ksNextPBonusHalfX: null,
     ksNext3PBonusMagic: null,
@@ -181,9 +183,11 @@ export function createRouteCombatRuntimeV3(params: {
     ksNextHitExtraReflect: null,
     ksWardBreakBurst: null,
     ksDotLeech50FUntilFrame: 0,
-    ksArmorBonusPct: null,
+    ks45ArmorBonus20UntilFrame: 0,
+    ks65ArmorBonus10UntilFrame: 0,
     ksDamageSharingBonus10UntilFrame: 0,
     enemyDebuffsById: {},
+    keystoneGroupReadyFrame: 0,
     keystoneTrackers: ksResolved.activeKeystones.map(entry => ({
       entry,
       count: 0,
@@ -240,7 +244,7 @@ export function expireRouteRuntimePhase1BuffsV3(rt: RouteCombatRuntimeV3, frame:
   if (frame >= rt.ksNextPMinus2FUntilFrame) rt.ksNextPMinus2FUntilFrame = 0;
   if (frame >= rt.ksNextQMinus2FUntilFrame) rt.ksNextQMinus2FUntilFrame = 0;
   if (frame >= rt.ksNextQFreeManaUntilFrame) rt.ksNextQFreeManaUntilFrame = 0;
-  if (frame >= rt.ksNextPPierce2UntilFrame) rt.ksNextPPierce2UntilFrame = 0;
+  if (rt.ksNextPPierce2 && frame >= rt.ksNextPPierce2.untilFrame) rt.ksNextPPierce2 = null;
   if (frame >= rt.ksNextSentryOrPReturnUntilFrame) rt.ksNextSentryOrPReturnUntilFrame = 0;
   if (frame >= rt.ksDotLeech50FUntilFrame) rt.ksDotLeech50FUntilFrame = 0;
   if (frame >= rt.ksDamageSharingBonus10UntilFrame) rt.ksDamageSharingBonus10UntilFrame = 0;
@@ -260,7 +264,8 @@ export function expireRouteRuntimePhase1BuffsV3(rt: RouteCombatRuntimeV3, frame:
     rt.ksNextHitExtraReflect = null;
   }
   if (rt.ksWardBreakBurst && frame >= rt.ksWardBreakBurst.untilFrame) rt.ksWardBreakBurst = null;
-  if (rt.ksArmorBonusPct && frame >= rt.ksArmorBonusPct.untilFrame) rt.ksArmorBonusPct = null;
+  if (frame >= rt.ks45ArmorBonus20UntilFrame) rt.ks45ArmorBonus20UntilFrame = 0;
+  if (frame >= rt.ks65ArmorBonus10UntilFrame) rt.ks65ArmorBonus10UntilFrame = 0;
 }
 
 /**
@@ -289,14 +294,15 @@ export function computeDynamicRouteHeroModifiersV3(params: {
   extraReflectPhysFlat: number;
   uManaShieldActive: boolean;
   aura2BLowerPoisonRes10Active: boolean;
-  fieldIgniteBonusPctPts: number;
 } {
   const { compiled: c, rt, activeBuffUntilByKey, frame } = params;
   const uKey = `sustain_U:${rt.routeKey}`;
   const uActive = (activeBuffUntilByKey[uKey] ?? 0) > frame;
 
   const extraEffects: NormalizedEffectV3[] = [];
-  let incArmorBonus = rt.ksArmorBonusPct && frame < rt.ksArmorBonusPct.untilFrame ? rt.ksArmorBonusPct.ratio : 0;
+  let incArmorBonus =
+    (frame < rt.ks45ArmorBonus20UntilFrame ? 0.20 : 0) +
+    (frame < rt.ks65ArmorBonus10UntilFrame ? 0.10 : 0);
   let extraIasPctPts = 0;
   let extraDeployPctPts = 0;
   let extraBlockRatio = frame < rt.buff5BShieldBlock20UntilFrame ? 0.20 : 0;
@@ -308,7 +314,6 @@ export function computeDynamicRouteHeroModifiersV3(params: {
   let extraReflectPhysFlat = 0;
   let uManaShieldActive = false;
   let aura2BLowerPoisonRes10Active = false;
-  let fieldIgniteBonusPctPts = 0;
 
   if (uActive) {
     switch (rt.routeKey) {
@@ -370,8 +375,7 @@ export function computeDynamicRouteHeroModifiersV3(params: {
       case 'valkyrie_ranger.A': // 7A-U 风弦: 穿刺+25点
         extraPierceChanceRatio += 0.25;
         break;
-      case 'primal_druid.A': // 8A-U 余烬: 场施加点燃+25点
-        fieldIgniteBonusPctPts += 25;
+      case 'primal_druid.A': // 8A-U 余烬: 场施加点燃+25点 (handled in syncRouteFieldActionsToCatalogV3)
         break;
       case 'primal_druid.B': // 8B-U 兽心: 狼人基础IAS+15点; 8BR熊身改护甲+35%且失狼人IAS
         if (rt.mutexNode === 'R') {
@@ -384,12 +388,20 @@ export function computeDynamicRouteHeroModifiersV3(params: {
   }
 
   // 6BR 圆满: 保留+30点
-  if (rt.routeKey === 'shadow_assassin.B' && rt.mutexNode === 'R') {
+  if (
+    rt.routeKey === 'shadow_assassin.B' &&
+    rt.mutexNode === 'R' &&
+    !c.effects.some(e => e.id === 'node_6BR_charge_retention_30')
+  ) {
     extraChargeRetentionRatio += 0.30;
   }
 
   // 1BL 相变: 授权热冲击; 2BR 腐爆: 授权毒爆
-  if (rt.routeKey === 'storm_sorcery.B' && rt.mutexNode === 'L') {
+  if (
+    rt.routeKey === 'storm_sorcery.B' &&
+    rt.mutexNode === 'L' &&
+    !c.effects.some(e => e.id === 'node_1BL_thermal_shock')
+  ) {
     extraEffects.push({
       id: 'route_node::1BL_authorize_thermal_shock',
       key: 'authorize_thermal_shock',
@@ -411,7 +423,11 @@ export function computeDynamicRouteHeroModifiersV3(params: {
       originHand: 'global',
     });
   }
-  if (rt.routeKey === 'necrotic_artifice.B' && rt.mutexNode === 'R') {
+  if (
+    rt.routeKey === 'necrotic_artifice.B' &&
+    rt.mutexNode === 'R' &&
+    !c.effects.some(e => e.id === 'node_2BR_poison_burst')
+  ) {
     extraEffects.push({
       id: 'route_node::2BR_authorize_poison_burst',
       key: 'authorize_poison_burst',
@@ -458,8 +474,8 @@ export function computeDynamicRouteHeroModifiersV3(params: {
     });
   }
 
-  // Compute effective armor including temporary % armor buffs (`8BR` +35%, `4+5` +20%, `6+5` +10%)
-  const effectiveArmor = c.armor * Math.max(0, 1 + incArmorBonus);
+  // Compute effective armor additively: flatArmor * (1 + incArmorRatio + dynamicIncArmorBonus) (ITEMS.md §作用域裁决)
+  const effectiveArmor = Math.max(0, c.flatArmor * Math.max(0, 1 + c.incArmorRatio + incArmorBonus));
 
   return {
     extraEffects,
@@ -475,7 +491,6 @@ export function computeDynamicRouteHeroModifiersV3(params: {
     extraReflectPhysFlat,
     uManaShieldActive,
     aura2BLowerPoisonRes10Active,
-    fieldIgniteBonusPctPts,
   };
 }
 
@@ -505,9 +520,17 @@ export function tryAdvanceKeystoneMilestoneV3(params: {
   ).kind;
   if (params.eventKind !== expectedRule) return [];
 
+  // PAIRS.md: "组ICD25F，冷却期间不计" (shared group ICD across all pair keystones on this hero!)
+  if (params.frame < rt.keystoneGroupReadyFrame) {
+    return [];
+  }
+
   const firedNow: KeystoneTrackerEntryV3[] = [];
   for (const tr of rt.keystoneTrackers) {
-    // PAIRS.md: "组ICD25F，冷却期间不计" ("第4个同帧无效；25F后再3个才可用")
+    // Each row in PAIRS.md counts ONLY its own primary mastery's A/B counting rule!
+    if (tr.entry.blueprint.primaryMastery !== params.primaryMastery) {
+      continue;
+    }
     if (params.frame < tr.groupReadyFrame) {
       continue;
     }
@@ -536,12 +559,17 @@ export function tryAdvanceKeystoneMilestoneV3(params: {
       continue;
     }
 
-    // Fire milestone!
+    // Fire milestone & enter shared 25F group ICD!
     params.consumeTriggerBudget();
     tr.count = 0;
-    tr.groupReadyFrame = params.frame + KEYSTONE_GROUP_ICD_FRAMES_V3;
+    const nextReady = params.frame + KEYSTONE_GROUP_ICD_FRAMES_V3;
+    rt.keystoneGroupReadyFrame = nextReady;
+    for (const allTr of rt.keystoneTrackers) {
+      allTr.groupReadyFrame = Math.max(allTr.groupReadyFrame, nextReady);
+    }
     tr.totalMilestonesFired += 1;
     firedNow.push(tr);
+    break;
   }
 
   return firedNow;
