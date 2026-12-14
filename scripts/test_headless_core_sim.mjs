@@ -6585,6 +6585,7 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.ok(themeCss102.includes('max-height: 560px'), '[V01/§3.1] Short landscape (<560px height) static sticky-bar fallback defined');
     assert.ok(themeCss102.includes('prefers-reduced-motion: reduce'), '[V02/§4] prefers-reduced-motion accessibility rule defined');
 
+    assert.match(themeCss102, /#view-workshop \.hidden\s*\{\s*display:\s*none\s*!important\s*;\s*\}/, '[Rev2] Scoped hidden display overrides component and breakpoint display rules for nav, banner and atlas badge');
     const xssSword = S101.createSocketedBase('crystal_sword', 4, 'normal', true, 80);
     xssSword.uid = 'v01_xss_sword';
     xssSword.displayName = '<img src=x onerror=alert(1)>极长暗金词缀测试之赫拉迪姆圣剑';
@@ -6606,6 +6607,230 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     assert.strictEqual(focusRestoredCount, 1, '[V02/§3.2] Closing picker modal restores focus to trigger button');
     WS.announceLiveStatus('赫拉迪姆祭坛结算完成');
     assert.strictEqual(getEl101('workshopLiveStatusRegion').textContent, '赫拉迪姆祭坛结算完成', '[V02] Live status region announces craft outcome as text');
+
+    // ==================== v102 Review Regression Fixes ====================
+    // 1. Mid-confirm material GAIN (idle combat drop/salvage) must NOT invalidate confirm modal, while dropping below need MUST abort
+    const revSetPieces = S101.SET_ITEMS.filter(x => x.setId === 'tal_rasha');
+    const revSetSrc = S101.createItemFromSet(revSetPieces[0].id, true);
+    revSetSrc.uid = 'rev_set_src';
+    revSetSrc.locked = false;
+    S101.Game.stash = [revSetSrc];
+    S101.Game.bag = [];
+    S101.Game.drawer.materials.arcane_dust = 20;
+    S101.Game.drawer.materials.blacksmith_shard = 5;
+    WS.switchWorkshopTab('caster_craft');
+    WS.casterSubMode = 'set_convert';
+    WS.setConvertSourceUid = revSetSrc.uid;
+    WS.openSetConvertConfirm();
+    S101.Game.drawer.materials.arcane_dust = 28; // idle combat auto-salvage gain!
+    WS.syncOpenConfirmModalDOM();
+    assert.strictEqual(WS.pendingConfirm.staleInvalidatedReason, '', '[Rev#1] Material increase during confirm must NOT invalidate modal');
+    WS.commitIrreversibleConfirm();
+    assert.strictEqual(S101.Game.drawer.materials.arcane_dust, 18, '[Rev#1] Confirm succeeds cleanly after background material gain');
+
+    // 2. Non-FP craft diff must NOT report FP free-crit on Rare/Crafted items with unchanged FP
+    const revRare = S101.createRareItem('diadem', 85, true, 3);
+    revRare.forgingPotential = 28;
+    const revRareSnap = S101.captureItemSnapshotForDiff(revRare);
+    revRare.sockets = 1;
+    const nonFpDiff = S101.computeItemCraftDiffLines(revRareSnap, revRare);
+    assert.ok(!nonFpDiff.changes.some(c => c.includes('免耗暴击')), '[Rev#2] Non-FP craft diff never falsely reports FP free-crit');
+    const fpCritDiff = S101.computeItemCraftDiffLines(revRareSnap, revRare, true);
+    assert.ok(fpCritDiff.changes.some(c => c.includes('免耗暴击')), '[Rev#2] FP craft diff reports FP free-crit when FP unchanged');
+
+    // 3. Direct entry to runeword resets stale rwSlotFilter so valid weapon is not rejected
+    const revWep4s = S101.createSocketedBase('crystal_sword', 4, 'normal', true, 80);
+    revWep4s.uid = 'rev_wep_4s';
+    S101.Game.bag = [revWep4s];
+    WS.rwSlotFilter = 'shield';
+    U101.InventoryWorkspace.navigateToAltarCreation('item_workshop', revWep4s.uid, 'runeword');
+    assert.strictEqual(WS.rwSlotFilter, 'all', '[Rev#3] Direct runeword entry resets stale rwSlotFilter');
+    assert.strictEqual(S101.Game.wsSelectedHostUid, revWep4s.uid, '[Rev#3] Direct 4s weapon target accepted after resetting slot filter');
+
+    // 4. Top-bar #hudCurrencyStrip gamble shortcut from battle tab does NOT fabricate inventory return banner
+    U101.switchMainTab('battle');
+    U101.InventoryWorkspace.altarReturnContext = null;
+    getEl101('hudCurrencyStrip').dispatchEvent({
+      type: 'click',
+      stopPropagation() {},
+      target: { closest: sel => (sel === '[data-goto-gamble]' ? {} : null) },
+    });
+    assert.strictEqual(S101.Game.activeTab, 'workshop', '[Rev#4] HUD gold shortcut opens workshop');
+    assert.strictEqual(S101.Game.workshopTab, 'gamble', '[Rev#4] HUD gold shortcut targets gamble');
+    assert.strictEqual(U101.InventoryWorkspace.altarReturnContext, null, '[Rev#4] Entering gamble from Battle via HUD does NOT create fake return-to-inventory banner');
+
+    // 5. Full 60-slot locked jewel vault UI carve reports overflow auto-salvage instead of stale customJewels[0]
+    S101.Game.drawer.customJewels = Array.from({ length: 60 }, (_, i) => ({
+      uid: `rev_lock_jwl_${i}`,
+      name: `旧锁定珠 #${i}`,
+      desc: '+10 生命',
+      tier: 'rare',
+      locked: true,
+      isPerfect: true,
+      rollQualityPct: 100,
+      mods: [['max_life', 10]],
+    }));
+    S101.Game.drawer.materials.arcane_dust = 20;
+    WS.switchWorkshopTab('relic_creation');
+    U101.InventoryWorkspace.altarCreationFocus.craftKind = 'jewel_carve';
+    getEl101('workshopContentArea').dispatchEvent({
+      type: 'click',
+      target: {
+        closest: sel =>
+          sel === '[data-altar-create-act]' ? { disabled: false, getAttribute: () => 'jewel_carve' } : null,
+      },
+    });
+    assert.ok(
+      WS.lastResultByTab.relic_creation &&
+        WS.lastResultByTab.relic_creation.title.includes('自动折算粉尘') &&
+        !WS.lastResultByTab.relic_creation.title.includes('旧锁定珠 #0'),
+      '[Rev#5] Full 60-slot locked jewel vault never misreports old customJewels[0] as newly carved'
+    );
+    S101.Game.drawer.customJewels = [];
+
+    // 6. CSS .pd-ws-shell uses overflow: clip so mobile sticky action bar works
+    assert.ok(
+      /#view-workshop \.pd-ws-shell \{[^}]*overflow:\s*clip;/.test(themeCss102),
+      '[Rev#6] .pd-ws-shell uses overflow: clip instead of overflow: hidden to preserve position: sticky'
+    );
+
+    // 7. runFpCraft preserves socketable modifiers on socketed rare equipment
+    const revSockRare = S101.createRareItem('diadem', 85, true, 3);
+    revSockRare.uid = 'rev_sock_rare';
+    revSockRare.sockets = 1;
+    revSockRare.socketedRunes = ['rune_08_ral'];
+    revSockRare.modifiers.push({ stat: 'fire_res', value: 30, source: 'socketable' });
+    revSockRare.forgingPotential = 20;
+    S101.Game.bag = [revSockRare];
+    S101.Game.drawer.materials.arcane_dust = 30;
+    S101.Game.drawer.materials.blacksmith_shard = 10;
+    S101.runFpCraft(revSockRare.uid, 'divine');
+    assert.ok(
+      revSockRare.modifiers.some(m => m.source === 'socketable' && m.stat === 'fire_res' && m.value === 30),
+      '[Rev#9] runFpCraft preserves socketable modifiers matching evaluateFpCraftPreview'
+    );
+
+    // 8. Realm switch clears GheedGambleRuntime.lastGambleSummary & Stage6Runtime.lastCraftedItem
+    S101.GheedGambleRuntime.lastGambleSummary = { kind: 'gamble', stockName: 'old_realm', requestedCount: 1, spentGold: 100, keptCount: 0, salvagedCount: 1, fullContainerDustCount: 0, refundGold: 25, refundDust: 3, refundShards: 0 };
+    S101.GheedGambleRuntime.lastBlueAmuletIlvl = 99;
+    S101.Stage6Runtime.lastCraftedItem = revSockRare;
+    const origSeasonRev = activeSlot.seasonId;
+    activeSlot.seasonId = 'pioneer_rev_other_realm';
+    WS.ensureSessionConsistency();
+    assert.strictEqual(S101.GheedGambleRuntime.lastGambleSummary, null, '[Rev#8] Realm switch clears GheedGambleRuntime.lastGambleSummary');
+    assert.strictEqual(S101.Stage6Runtime.lastCraftedItem, null, '[Rev#8] Realm switch clears Stage6Runtime.lastCraftedItem');
+    assert.strictEqual(S101.GheedGambleRuntime.lastBlueAmuletIlvl, null, '[Rev2] Realm switch clears functional blue-amulet craft input');
+    assert.ok(!S101.evaluateOrangeCraftPreview('caster_amulet').ilvlFormulaNote.includes('联动基德赌博蓝链'), '[Rev2] New realm preview does not use old blue amulet');
+    activeSlot.seasonId = origSeasonRev;
+    WS.ensureSessionConsistency();
+
+    // Public redraw must restore the replacement node, not merely focus a detached input.
+    WS.switchWorkshopTab('runeword');
+    WS.rwSubPane = 'codex';
+    const searchArea = getEl101('workshopContentArea');
+    const originalHtmlDescriptor = Object.getOwnPropertyDescriptor(searchArea, 'innerHTML');
+    const makeSearchInput = () => {
+      const input = makeMockEl101('inpWsRwCodexSearch', 'INPUT');
+      input.value = WS.rwCodexQuery;
+      input.selectionStart = input.selectionEnd = 0;
+      input.selectionDirection = 'none';
+      input.setSelectionRange = (start, end, direction) => {
+        input.selectionStart = start;
+        input.selectionEnd = end;
+        input.selectionDirection = direction;
+      };
+      return input;
+    };
+    let searchWrites = 0;
+    Object.defineProperty(searchArea, 'innerHTML', {
+      configurable: true,
+      get: originalHtmlDescriptor.get,
+      set(value) {
+        if (activeEl101?.id === 'inpWsRwCodexSearch') {
+          activeEl101.isConnected = false;
+          activeEl101 = null;
+        }
+        originalHtmlDescriptor.set.call(this, value);
+        searchWrites++;
+        makeSearchInput();
+      },
+    });
+    try {
+      WS.rwCodexQuery = '精神 spirit';
+      const oldSearch = makeSearchInput();
+      oldSearch.setSelectionRange(1, 7, 'backward');
+      oldSearch.focus();
+      U101.renderWorkshopView();
+      const replacement = getEl101('inpWsRwCodexSearch');
+      assert.notStrictEqual(replacement, oldSearch);
+      assert.strictEqual(mockDoc101.activeElement, replacement, '[Rev2] Background render restores focus on replacement search node');
+      assert.deepStrictEqual([replacement.selectionStart, replacement.selectionEnd, replacement.selectionDirection], [1, 7, 'backward'], '[Rev2] Background render preserves selection and direction');
+      replacement.value = '符文';
+      replacement.setSelectionRange(2, 2, 'none');
+      getEl101('workshopContentArea').dispatchEvent({ type: 'input', target: replacement });
+      assert.strictEqual(WS.rwCodexQuery, '符文', '[Rev2] Input event still updates search through public redraw');
+      assert.strictEqual(mockDoc101.activeElement, getEl101('inpWsRwCodexSearch'));
+      WS.isRwSearchComposing = true;
+      const composingInput = mockDoc101.activeElement;
+      const writesBeforeCompose = searchWrites;
+      U101.renderWorkshopView();
+      assert.strictEqual(searchWrites, writesBeforeCompose, '[Rev2] IME composition skips destructive redraw');
+      assert.strictEqual(mockDoc101.activeElement, composingInput);
+      getEl101('workshopContentArea').dispatchEvent({ type: 'compositionend', target: composingInput });
+      assert.strictEqual(WS.isRwSearchComposing, false);
+      assert.ok(searchWrites > writesBeforeCompose, '[Rev2] Compositionend resumes redraw');
+      activeEl101 = getEl101('bodyRoot');
+      U101.renderWorkshopView();
+      assert.strictEqual(mockDoc101.activeElement, getEl101('bodyRoot'), '[Rev2] Background render never steals unrelated focus');
+    } finally {
+      Object.defineProperty(searchArea, 'innerHTML', originalHtmlDescriptor);
+      WS.isRwSearchComposing = false;
+      activeEl101 = null;
+    }
+
+    // Differential preview/commit checks across ED armor, no-ED random defense, ethereal weapons and damage overrides.
+    for (const [baseId, ethereal, mods, override] of [
+      ['serpentskin', false, [{ stat: 'enhanced_defense_pct', value: 100 }, { stat: 'flat_defense', value: 7 }]],
+      ['serpentskin', true, [{ stat: 'enhanced_defense_pct', value: 37 }]],
+      ['serpentskin', true, [{ stat: 'flat_defense', value: 9 }]],
+      ['crystal_sword', false, [{ stat: 'enhanced_damage_pct', value: 37 }]],
+      ['dimensional_blade', true, [{ stat: 'enhanced_damage_pct', value: 37 }]],
+      ['crystal_sword', true, [{ stat: 'enhanced_damage_pct', value: 37 }], [13, 29]],
+    ]) {
+      const host = S101.createRareItem(baseId, 85, true, 3);
+      host.uid = `rev2_upgrade_${baseId}_${ethereal}_${override ? 'override' : mods[0].stat}`;
+      host.modifiers = mods.map(m => ({ ...m, source: 'affix' }));
+      host.ethereal = ethereal;
+      if (override) host.baseDamageOverride = override;
+      S101.Game.bag = [host];
+      S101.Game.stash = [];
+      const spec = S101.getBaseUpgradeRecipeSpec(host);
+      S101.Game.drawer.runes[spec.r1] = 10;
+      S101.Game.drawer.runes[spec.r2] = 10;
+      S101.Game.drawer.materials.blacksmith_shard = 100;
+      const beforePreview = JSON.stringify({ host, drawer: S101.Game.drawer });
+      const savedRandom = Math.random;
+      let preview;
+      try {
+        Math.random = () => { throw new Error('Upgrade preview must not consume RNG'); };
+        preview = S101.evaluateBaseUpgradePreview(host, 'bag');
+      } finally {
+        Math.random = savedRandom;
+      }
+      assert.strictEqual(JSON.stringify({ host, drawer: S101.Game.drawer }), beforePreview, '[Rev2] Upgrade preview has no item/material mutations');
+      const bounds = preview.nextMetricRangeLabel.match(/(?:防御|伤害) (\d+)~(\d+)/).slice(1).map(Number);
+      assert.strictEqual(S101.upgradeItemBaseToElite(host.uid), true);
+      if (S101.BASES[host.baseId].baseDef) {
+        assert.ok(host.defense >= bounds[0] && host.defense <= bounds[1], '[Rev2] Actual armor defense stays within preview bounds');
+        if (mods.some(m => m.stat === 'enhanced_defense_pct')) assert.strictEqual(bounds[0], bounds[1], '[Rev2] Positive ED fixes base defense at max+1');
+      } else {
+        assertArrEq(host.weaponDamage, bounds, '[Rev2] Weapon preview exactly matches real floor/ethereal/override calculation');
+      }
+    }
+
+    S101.GheedGambleRuntime.lastBlueAmuletIlvl = 99;
+    S101.ChronicleRuntime.loadSlotIntoLiveGame(activeSlot.slotId, true);
+    assert.strictEqual(S101.GheedGambleRuntime.lastBlueAmuletIlvl, null, '[Rev2] Same-slot archive reload also clears blue-amulet input without UI assistance');
   }
   console.log('[PASS] v102 Horadric Altar (Workshop) Full Refactor Matrix (N01-N04, I01-I02, F01-F05, R01-R02, B01, E01, A01, S01, V01-V03) Verified!');
 }

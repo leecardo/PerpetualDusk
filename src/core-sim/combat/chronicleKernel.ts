@@ -831,6 +831,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
   loadSlotIntoLiveGame(targetSlotId, skipCapture = false) {
     if (!skipCapture) this.captureLiveGameIntoActiveSlot();
+    // 蓝链记录不入存档，重载或切换角色时不能沿用旧会话的制作输入。
+    GheedGambleRuntime.lastBlueAmuletIlvl = null;
     if (!this.hasActiveCharacter()) {
       this.activeSlotId = '';
       this.scrubTransientCombatAndStageState('d0_camp');
@@ -3632,6 +3634,8 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     Stage6Runtime.placedCharms = [];
     Stage6Runtime.reserveCharms = [];
     Stage6Runtime.lastCraftedAmulet = null;
+    Stage6Runtime.lastCraftedBlood = null;
+    Stage6Runtime.lastCraftedItem = null;
     Stage7Runtime.keys = { terror: 0, hate: 0, destruction: 0 };
     Stage7Runtime.organs = { horn: 0, eye: 0, brain: 0 };
     Stage7Runtime.essences = { twisted: 0, charged: 0, burning: 0, festering: 0 };
@@ -3644,6 +3648,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     Stage7Runtime.lastDroppedAnni = null;
     Stage7Runtime.heroAmplifyTicks = 0;
     GheedGambleRuntime.lastGambledItems = [];
+    GheedGambleRuntime.lastGambleSummary = null;
     GheedGambleRuntime.lastBlueAmuletIlvl = null;
     ItemProcRuntime.totalProcTriggers = 0;
     ItemProcRuntime.lastProcSummary = '';

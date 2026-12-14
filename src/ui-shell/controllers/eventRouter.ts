@@ -324,7 +324,15 @@ export function bindAllEvents() {
   document.getElementById('hudCurrencyStrip').addEventListener('click', e => {
     if ((e.target as HTMLElement).closest('[data-goto-gamble]')) {
       e.stopPropagation();
-      InventoryWorkspace.navigateToAltarCreation('item_workshop', null, 'gamble');
+      if (Game.activeTab === 'inventory') {
+        InventoryWorkspace.navigateToAltarCreation('item_workshop', null, 'gamble');
+      } else if (Game.activeTab === 'workshop') {
+        WorkshopWorkspace.switchWorkshopTab('gamble');
+      } else {
+        Game.workshopTab = 'gamble';
+        syncWorkshopTabStyles();
+        switchMainTab('workshop');
+      }
     }
   });
   document.getElementById('chkSunderCharm').addEventListener('change', e => {
