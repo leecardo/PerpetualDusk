@@ -880,8 +880,10 @@ export function renderGambitAndAtlasView() {
     </div>`;
   }).join('');
 
-  ensureStandaloneInventoryDeps();
-  WorkshopWorkspace.renderAtlasWorkshopPane();
+  if (showAtlasInAltar) {
+    ensureStandaloneInventoryDeps();
+    WorkshopWorkspace.renderAtlasWorkshopPane();
+  }
 }
 
 export function renderGrailView() {

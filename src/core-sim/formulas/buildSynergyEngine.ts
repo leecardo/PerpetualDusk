@@ -1529,7 +1529,7 @@ export const BuildSynergyCore: any = {
       Stage7Runtime.absolutionTokens -= 1;
       usedSource = `消耗 1 枚【赦免徽章】(剩余 ${Stage7Runtime.absolutionTokens} 枚)`;
     } else {
-      showToast('3 次阿卡拉免费洗点已用尽！请讨伐地狱四幕首领收集四色精华，在工坊第 7 页熔铸【赦免徽章】后再行洗点', 'warn');
+      showToast('3 次阿卡拉免费洗点已用尽！请讨伐地狱四幕首领收集四色精华，在【祭坛 · 终局秘境】熔铸【赦免徽章】后再行洗点', 'warn');
       return;
     }
     b.str = 0; b.dex = 0; b.vit = 0; b.ene = 0;

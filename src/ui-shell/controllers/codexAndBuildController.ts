@@ -1976,7 +1976,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           <div class="p-3.5 bg-[#12100e] border border-[#382d21] space-y-1.5">
             <div class="font-bold text-[#f87171]">4. 红门三魔神、地表裂隙魔君、秘密奶牛关 & 四精华赦免徽章</div>
             <p class="text-[#a89b88]">· <strong>红门与地表魔君</strong>：三钥夺三器官决战超级墨菲斯托（Lv.20 信念剥离 -125% 火/冰/电抗）赢取 1×2【地狱火炬】，献祭乔丹之石或世界石召地表魔君必掉 1×1【毁灭小符】！</p>
-            <p class="text-[#a89b88]">· <strong>🐄 秘密奶牛关与赦免徽章</strong>：通关当前难度 D15 巴尔后可用 15,000 金（维特之脚+回城书）开启 5 波双倍密度哞哞牧场专刷多孔无形精英底材与高号符文；讨伐地狱四幕魔王集齐四色精华可在工坊第 7 页熔铸【赦免徽章】无限洗点！</p>
+            <p class="text-[#a89b88]">· <strong>🐄 秘密奶牛关与赦免徽章</strong>：通关当前难度 D15 巴尔后可用 15,000 金（维特之脚+回城书）开启 5 波双倍密度哞哞牧场专刷多孔无形精英底材与高号符文；讨伐地狱四幕魔王集齐四色精华可在【祭坛 · 终局秘境】熔铸【赦免徽章】无限洗点！</p>
           </div>
           <div class="md:col-span-2 p-3.5 bg-[#151118] border border-[#5d3d7a] space-y-1.5">
             <div class="font-bold text-[#e9d5ff]">5. 文字/25fps 帧轴三系机动革命：《谜团》空间折跃 vs《刚毅/猎神》高跑顺劈风筝 vs《背信/巴特克》暗影切后排</div>

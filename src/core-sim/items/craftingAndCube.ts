@@ -105,7 +105,9 @@ export function runFpCraft(itemUid, mode) {
   item.forgingPotential -= costFp;
 
   const base = BASES[item.baseId];
-  const fixedCraftMods = (item.modifiers || []).filter(m => m.source === 'crafted_fixed');
+  const isPreservedNonAffix = (m: any) =>
+    m && (m.source === 'crafted_fixed' || m.source === 'socketable' || m.source === 'legendary_fused' || m.source === 'worldstone_corrupt');
+  const fixedCraftMods = (item.modifiers || []).filter(isPreservedNonAffix);
   // 兼容早期版本未绑定真实 AFFIX_POOL ID 的手工橙装，自动回填真实词缀池 ID
   const validAffixes = (item.affixIds || []).map(id => AFFIX_POOL.find(a => a.id === id)).filter(Boolean);
   if (validAffixes.length === 0 && base) {
@@ -130,7 +132,7 @@ export function runFpCraft(itemUid, mode) {
     const preservedRandomMods = [];
     for (const afx of keptAffixes) {
       for (const [st, mn, mx] of afx.mods) {
-        const mIdx = item.modifiers.findIndex((m, idx) => !usedModIndices.has(idx) && m.source !== 'crafted_fixed' && m.stat === st);
+        const mIdx = item.modifiers.findIndex((m, idx) => !usedModIndices.has(idx) && !isPreservedNonAffix(m) && m.stat === st);
         if (mIdx >= 0) {
           usedModIndices.add(mIdx);
           preservedRandomMods.push({ stat: st, value: item.modifiers[mIdx].value, source: 'affix' });

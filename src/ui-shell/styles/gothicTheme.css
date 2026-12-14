@@ -727,6 +727,11 @@ input:focus-visible {
   overflow-x: clip;
 }
 
+/* 隐藏状态必须压过组件和响应式布局的 display 声明。 */
+#view-workshop .hidden {
+  display: none !important;
+}
+
 #view-workshop .pd-ws-return-banner {
   margin-bottom: 12px;
   padding: 10px 14px;
@@ -746,7 +751,7 @@ input:focus-visible {
   background: var(--pd-ws-bg);
   border: 1px solid var(--pd-ws-border);
   border-radius: 8px;
-  overflow: hidden;
+  overflow: clip;
 }
 
 #view-workshop .pd-ws-nav {

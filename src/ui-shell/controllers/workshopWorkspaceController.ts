@@ -42,6 +42,7 @@ import {
   runWorldstoneCorrupt,
   checkCanEquipToTarget,
   returnReplacedGearToSafeContainer,
+  reconcileIncompatibleOffhand,
   syncLiveVitalsToAggregatedCaps,
   buildExpeditionMap,
   getActiveRealmContextInfo,
@@ -316,6 +317,12 @@ export const WorkshopWorkspace = {
       this.resetTransientSessionState();
       Game.wsSelectedHostUid = null;
       Game.wsSelectedDonorUid = null;
+      GheedGambleRuntime.lastGambleSummary = null;
+      GheedGambleRuntime.lastGambledItems = [];
+      GheedGambleRuntime.lastBlueAmuletIlvl = null;
+      Stage6Runtime.lastCraftedItem = null;
+      Stage6Runtime.lastCraftedBlood = null;
+      Stage6Runtime.lastCraftedAmulet = null;
       InventoryWorkspace.ensureSessionConsistency();
     }
     this.lastRealmSlotSig = sig;
@@ -400,6 +407,10 @@ export const WorkshopWorkspace = {
       return;
     }
 
+    // 若直达符文镶嵌，重置上次遗留的部位筛选避免合法带孔装备被误判为不在候选集
+    if (targetTab === 'runeword') {
+      this.rwSlotFilter = 'all';
+    }
     // 若直达打孔升阶，按装备实际条件自动对齐对应子模式
     if (targetTab === 'cube_socket') {
       const canZeroSoc =
@@ -1105,6 +1116,16 @@ export const WorkshopWorkspace = {
     }
     if (!area) return;
 
+    // 组合输入法 (IME) 进行中不销毁配方检索框，避免 compositionend 丢失导致搜索卡死
+    const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    if (tab === 'runeword' && this.isRwSearchComposing && activeEl && activeEl.id === 'inpWsRwCodexSearch') {
+      return;
+    }
+    this.isRwSearchComposing = false;
+    const searchInput = tab === 'runeword' && activeEl?.id === 'inpWsRwCodexSearch' ? activeEl as HTMLInputElement : null;
+    const selectionStart = searchInput?.selectionStart ?? null;
+    const selectionEnd = searchInput?.selectionEnd ?? selectionStart;
+    const selectionDirection = searchInput?.selectionDirection ?? 'none';
     // 记录重绘前候选滚动与主面板滚动锚点
     const prevCandEl = typeof area.querySelector === 'function' ? (area.querySelector('.pd-ws-cand-list') as HTMLElement | null) : null;
     const prevCandScroll = prevCandEl ? prevCandEl.scrollTop || 0 : 0;
@@ -1137,6 +1158,13 @@ export const WorkshopWorkspace = {
     }
     if (prevAreaScroll > 0) {
       area.scrollTop = prevAreaScroll;
+    }
+    if (searchInput) {
+      const nextInput = document.getElementById('inpWsRwCodexSearch') as HTMLInputElement | null;
+      if (nextInput) {
+        nextInput.focus({ preventScroll: true });
+        if (selectionStart !== null) nextInput.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+      }
     }
   },
 
@@ -3545,14 +3573,9 @@ export const WorkshopWorkspace = {
     const target = e.target as HTMLElement | null;
     if (!target || target.id !== 'inpWsRwCodexSearch') return;
     if (this.isRwSearchComposing) return;
-    this.rwCodexQuery = (target as HTMLInputElement).value || '';
+    const inp = target as HTMLInputElement;
+    this.rwCodexQuery = inp.value || '';
     this.renderActiveWorkshopPage();
-    const nextInp = document.getElementById('inpWsRwCodexSearch') as HTMLInputElement | null;
-    if (nextInp && typeof nextInp.focus === 'function') {
-      try {
-        nextInp.focus({ preventScroll: true });
-      } catch {}
-    }
   },
 
   handlePickerModalClick(e: Event): void {
@@ -3630,6 +3653,7 @@ export const WorkshopWorkspace = {
       actionId: 'hel_unsocket',
       hostUid: found.item.uid,
       materialKeys: ['rune_15_hel'],
+      materialNeeds: { rune_15_hel: 1 },
     };
     const fp = computeWorkshopTargetFingerprint(fpInput);
     const hostSig = fp.split('::H(')[1]?.split(')::D(')[0] || '';
@@ -3669,6 +3693,7 @@ export const WorkshopWorkspace = {
       hostUid: lpPrev.host.uid,
       donorUid: lpPrev.donor.uid,
       materialKeys: ['eternal_ember'],
+      materialNeeds: { eternal_ember: 1 },
     };
     const fp = computeWorkshopTargetFingerprint(fpInput);
     const hostSig = fp.split('::H(')[1]?.split(')::D(')[0] || '';
@@ -3708,6 +3733,7 @@ export const WorkshopWorkspace = {
       actionId: 'worldstone_corrupt',
       hostUid: cp.host.uid,
       materialKeys: ['worldstone_shard'],
+      materialNeeds: { worldstone_shard: 1 },
     };
     const fp = computeWorkshopTargetFingerprint(fpInput);
     const hostSig = fp.split('::H(')[1]?.split(')::D(')[0] || '';
@@ -3746,6 +3772,7 @@ export const WorkshopWorkspace = {
       actionId: 'set_convert',
       hostUid: sp.sourceItem.uid,
       materialKeys: ['arcane_dust', 'blacksmith_shard'],
+      materialNeeds: { arcane_dust: 10, blacksmith_shard: 2 },
     };
     const fp = computeWorkshopTargetFingerprint(fpInput);
     const hostSig = fp.split('::H(')[1]?.split(')::D(')[0] || '';
@@ -4269,7 +4296,7 @@ export const WorkshopWorkspace = {
         const dustCost = this.fpPlanMode === 'divine' ? 6 : 10;
         const shardCost = this.fpPlanMode === 'divine' ? 1 : 3;
         runFpCraft(found.item.uid, this.fpPlanMode);
-        const diff = computeItemCraftDiffLines(beforeSnap, found.item);
+        const diff = computeItemCraftDiffLines(beforeSnap, found.item, true);
         const fpSpent = (beforeSnap?.fp || 0) - (found.item.forgingPotential || 0);
         this.setLastResult('fp', {
           title: `潜能洗练完成：${found.item.displayName}${found.item.forgingPotential <= 0 ? '（潜能归零已封盘）' : ''}`,
@@ -4324,15 +4351,24 @@ export const WorkshopWorkspace = {
         const chk = checkCanEquipToTarget(found.item, targetSlot);
         if (!chk.ok) {
           _wsDeps?.showToast(
-            `未达穿戴门槛：需 Lv.${chk.req.reqLvl}${chk.req.reqStr ? ` · 力${chk.req.reqStr}` : ''}${chk.req.reqDex ? ` · 敏${chk.req.reqDex}` : ''}`,
+            chk.reason ||
+              `未达穿戴门槛：需 Lv.${chk.req.reqLvl}${chk.req.reqStr ? ` · 力${chk.req.reqStr}` : ''}${chk.req.reqDex ? ` · 敏${chk.req.reqDex}` : ''}`,
             'warn'
           );
           return;
         }
         if (found.loc === 'stash') Game.stash.splice(found.idx, 1);
-        else if (found.loc === 'bag') Game.bag.splice(found.idx, 1);
+        else if (found.loc === 'bag') {
+          Game.bag.splice(found.idx, 1);
+          if (typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.rebalanceDualSatchel === 'function') {
+            ChronicleRuntime.rebalanceDualSatchel();
+          }
+        }
         if (Game.equipped[targetSlot]) returnReplacedGearToSafeContainer(Game.equipped[targetSlot]);
         Game.equipped[targetSlot] = found.item;
+        if (targetSlot === 'weapon' || targetSlot === 'alt_weapon') {
+          reconcileIncompatibleOffhand(targetSlot);
+        }
         syncLiveVitalsToAggregatedCaps();
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           ChronicleRuntime.syncLedgerScopesAndSave();
@@ -4376,6 +4412,10 @@ export const WorkshopWorkspace = {
           const oldDesc = validGc.desc || validGc.name;
           const ok = Stage6Runtime.rerollGrandCharmInReserve(validGc.uid);
           if (ok) {
+            if (validGc.locked) {
+              InventoryWorkspace.altarCreationFocus.selectedGcUid = null;
+              InventoryWorkspace.altarCreationFocus.disappearedWarning = '';
+            }
             this.setLastResult('relic_creation', {
               title: `大板重洗完成：【${validGc.name}】${validGc.locked ? '（出极品已自动🔒加锁）' : ''}`,
               tone: 'success',
@@ -4388,9 +4428,12 @@ export const WorkshopWorkspace = {
           }
         } else if (cKind === 'jewel_carve') {
           const dustBefore = getOwnedMaterialCount('arcane_dust');
+          const prevTopUid = (Game.drawer?.customJewels || [])[0]?.uid || null;
           carveRandomJewelWithDust();
+          const dustAfter = getOwnedMaterialCount('arcane_dust');
           const newest = (Game.drawer?.customJewels || [])[0];
-          if (getOwnedMaterialCount('arcane_dust') !== dustBefore && newest) {
+          const storedNew = Boolean(newest && newest.uid !== prevTopUid);
+          if (storedNew && newest) {
             this.setLastResult('relic_creation', {
               title: `雕琢出炉：【${newest.name}】`,
               tone: 'success',
@@ -4400,20 +4443,48 @@ export const WorkshopWorkspace = {
               removedLines: [],
             });
             this.renderActiveWorkshopPage();
-          }
-        } else if (cKind === 'jewel_keystone') {
-          const shardBefore = getOwnedMaterialCount('worldstone_shard');
-          carveKeystoneJewelWithShard();
-          const newest = (Game.drawer?.customJewels || [])[0];
-          if (getOwnedMaterialCount('worldstone_shard') < shardBefore && newest) {
+          } else if (dustAfter !== dustBefore) {
+            const refundDust = Math.max(0, dustAfter - (dustBefore - 15));
             this.setLastResult('relic_creation', {
-              title: `世界石凝练出炉：【${newest.name}】`,
-              tone: 'ritual',
-              costSummary: '消耗：奥术粉尘 ×45 + 世界之石碎片 ×1',
-              changes: [newest.desc || ''],
+              title: '宝珠雕琢完成（60 槽宝珠匣已满，新宝珠已自动折算粉尘）',
+              tone: 'warn',
+              costSummary: `消耗：奥术粉尘 ×15${refundDust > 0 ? ` · 自动折粉返还 +${refundDust}` : ''}`,
+              changes: ['当前 60 槽宝珠收纳匣已满且无法汰换更高分旧珠，新雕琢宝珠已自动折算粉尘'],
               addedLines: [],
               removedLines: [],
             });
+            this.renderActiveWorkshopPage();
+          }
+        } else if (cKind === 'jewel_keystone') {
+          const shardBefore = getOwnedMaterialCount('worldstone_shard');
+          const dustBefore = getOwnedMaterialCount('arcane_dust');
+          const prevTopUid = (Game.drawer?.customJewels || [])[0]?.uid || null;
+          carveKeystoneJewelWithShard();
+          const shardAfter = getOwnedMaterialCount('worldstone_shard');
+          const dustAfter = getOwnedMaterialCount('arcane_dust');
+          const newest = (Game.drawer?.customJewels || [])[0];
+          const storedNew = Boolean(newest && newest.uid !== prevTopUid);
+          if (shardAfter < shardBefore) {
+            if (storedNew && newest) {
+              this.setLastResult('relic_creation', {
+                title: `世界石凝练出炉：【${newest.name}】`,
+                tone: 'ritual',
+                costSummary: '消耗：奥术粉尘 ×45 + 世界之石碎片 ×1',
+                changes: [newest.desc || ''],
+                addedLines: [],
+                removedLines: [],
+              });
+            } else {
+              const refundDust = Math.max(0, dustAfter - (dustBefore - 45));
+              this.setLastResult('relic_creation', {
+                title: '世界石凝练完成（60 槽宝珠匣已满，新神珠已自动折算粉尘）',
+                tone: 'warn',
+                costSummary: `消耗：奥术粉尘 ×45 + 世界之石碎片 ×1${refundDust > 0 ? ` · 自动折粉返还 +${refundDust}` : ''}`,
+                changes: ['当前 60 槽宝珠收纳匣已满且全为锁定/满变旧珠，新凝练神珠已自动折算粉尘'],
+                addedLines: [],
+                removedLines: [],
+              });
+            }
             this.renderActiveWorkshopPage();
           }
         }

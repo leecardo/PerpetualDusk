@@ -33,6 +33,7 @@ import {
 } from '../formulas/statsAndPierce';
 import {
   getUsedSocketCount,
+  finalizeItemDefenseAndDamage,
   resolveSocketedJewelLabel,
   getBaseUpgradeRecipeSpec,
   calcRuneReqLevelForHost,
@@ -40,7 +41,7 @@ import {
 import { findItemAnywhere, getAllOwnedItems, isCraftableRareOrOrange, Stage6Runtime, GheedGambleRuntime } from './craftingAndCube';
 import { Stage7Runtime } from '../combat/monsterEcology';
 import { ChronicleRuntime } from '../combat/chronicleKernel';
-import { getActiveRealmContextInfo, isBlankBaseItem, evaluateRunewordRecipeReadiness } from './inventoryRefactorEngine';
+import { getActiveRealmContextInfo } from './inventoryRefactorEngine';
 
 export type WorkshopCategoryId = 'forge' | 'ritual' | 'trade' | 'endgame';
 
@@ -426,6 +427,7 @@ export interface WorkshopFingerprintInput {
   donorUid?: string | null;
   charmUid?: string | null;
   materialKeys?: string[];
+  materialNeeds?: Record<string, number>;
   extraToken?: string;
 }
 
@@ -439,11 +441,14 @@ export function computeWorkshopTargetFingerprint(input: WorkshopFingerprintInput
     const ch = rIdx >= 0 ? Stage6Runtime.reserveCharms[rIdx] : null;
     charmPart = ch ? `${ch.uid}|reserve|${ch.locked ? 1 : 0}|${ch.name}|${ch.desc || ''}` : `missing_charm:${input.charmUid}`;
   }
+  const needs = input.materialNeeds || {};
   const matPart = (input.materialKeys || [])
     .map(k => {
       const cnt = getOwnedMaterialCount(k);
-      // 报价充分性指纹：既捕获库存跌破门槛，也捕获免费打孔券数量变化
-      return k === 'larzuk_voucher' ? `${k}:${cnt > 0 ? 'has_voucher' : 'no_voucher'}` : `${k}:${cnt}`;
+      // 报价充分性与价格档位指纹：捕获库存跌破门槛及免费打孔券有无变化，不因挂机涨库存误杀确认框
+      if (k === 'larzuk_voucher') return `${k}:${cnt > 0 ? 'has_voucher' : 'no_voucher'}`;
+      const need = Math.max(1, Number(needs[k]) || 1);
+      return `${k}:${cnt >= need ? 'ok' : 'short'}`;
     })
     .join(';');
   return `${realm.slotId}::${realm.realmKey}::${input.actionId}::H(${hostPart})::D(${donorPart})::C(${charmPart})::M(${matPart})::E(${input.extraToken || ''})`;
@@ -1016,7 +1021,6 @@ export function evaluateBaseUpgradePreview(host: any, loc: 'equipped' | 'bag' | 
 
   const curBase = BASES[host.baseId] || {};
   const nextBase = BASES[spec.to] || {};
-  const ethMult = host.ethereal ? 1.5 : 1.0;
 
   const curMetricLabel = host.defense
     ? `当前防御 ${host.defense}（基底 ${curBase.baseDef ? `${curBase.baseDef[0]}~${curBase.baseDef[1]}` : '-'}）`
@@ -1025,22 +1029,14 @@ export function evaluateBaseUpgradePreview(host: any, loc: 'equipped' | 'bag' | 
       : curBase.name || host.baseId;
 
   let nextMetricRangeLabel = nextBase.name || spec.to;
+  // 用固定底防的副本复用真实结算，预览不修改宿主或消耗随机数。
   if (Array.isArray(nextBase.baseDef)) {
-    const edPct = (host.modifiers || [])
-      .filter((m: any) => m.stat === 'enhanced_defense_pct')
-      .reduce((s: number, m: any) => s + (Number(m.value) || 0), 0);
-    const flatDef = (host.modifiers || [])
-      .filter((m: any) => m.stat === 'flat_defense')
-      .reduce((s: number, m: any) => s + (Number(m.value) || 0), 0);
-    const mn = Math.round(Math.floor(nextBase.baseDef[0] * ethMult) * (1 + edPct / 100) + flatDef);
-    const mx = Math.round(Math.floor(nextBase.baseDef[1] * ethMult) * (1 + edPct / 100) + flatDef);
-    nextMetricRangeLabel = `预计成装防御 ${mn}~${mx}（新基底 ${nextBase.baseDef[0]}~${nextBase.baseDef[1]}${host.ethereal ? ' · 无形×1.5' : ''}）`;
+    const minItem = finalizeItemDefenseAndDamage({ ...host, baseId: spec.to, rawDefRoll: nextBase.baseDef[0] });
+    const maxItem = finalizeItemDefenseAndDamage({ ...host, baseId: spec.to, rawDefRoll: nextBase.baseDef[1] });
+    nextMetricRangeLabel = `预计成装防御 ${minItem.defense}~${maxItem.defense}（新基底 ${nextBase.baseDef[0]}~${nextBase.baseDef[1]}${host.ethereal ? ' · 无形×1.5' : ''}）`;
   } else if (Array.isArray(nextBase.baseDamage)) {
-    const edPct = (host.modifiers || [])
-      .filter((m: any) => m.stat === 'enhanced_damage_pct')
-      .reduce((s: number, m: any) => s + (Number(m.value) || 0), 0);
-    const mn = Math.max(1, Math.round(Math.floor(nextBase.baseDamage[0] * ethMult) * (1 + edPct / 100)));
-    const mx = Math.max(mn + 1, Math.round(Math.floor(nextBase.baseDamage[1] * ethMult) * (1 + edPct / 100)));
+    const nextItem = finalizeItemDefenseAndDamage({ ...host, baseId: spec.to });
+    const [mn, mx] = nextItem.weaponDamage;
     const indestNote = nextBase.canEth === false && host.ethereal ? ' · ★晋升幻化天生永不磨损' : '';
     nextMetricRangeLabel = `预计成装伤害 ${mn}~${mx}（新基底 ${nextBase.baseDamage[0]}~${nextBase.baseDamage[1]}${host.ethereal ? ' · 无形×1.5' : ''}${indestNote}）`;
   }
@@ -2013,7 +2009,8 @@ export function captureItemSnapshotForDiff(item: any): ItemCraftDiffSnapshot | n
 
 export function computeItemCraftDiffLines(
   before: ItemCraftDiffSnapshot | null,
-  afterItem: any
+  afterItem: any,
+  includeFpCritCheck = false
 ): { headline: string; changes: string[]; addedLines: string[]; removedLines: string[] } {
   const after = captureItemSnapshotForDiff(afterItem);
   if (!before || !after) {
@@ -2044,7 +2041,7 @@ export function computeItemCraftDiffLines(
     if (before.fp !== after.fp) {
       const delta = (before.fp || 0) - (after.fp || 0);
       changes.push(`锻造潜能：${before.fp ?? 0} FP → ${after.fp ?? 0} FP（消耗 ${delta} FP）`);
-    } else if (before.fp !== undefined) {
+    } else if (includeFpCritCheck && before.fp !== undefined) {
       changes.push(`锻造潜能：触发免耗暴击（保持 ${after.fp} FP）`);
     }
   }
