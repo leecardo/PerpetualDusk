@@ -1215,7 +1215,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       ? '<span class="text-[11px] text-stone-500">备用匣为空（卸下的护身符或祭坛新灌注的护身符将存放于此）</span>'
       : this.reserveCharms.map((ch: any) => {
           const isSel = selCharmUid === ch.uid;
-          const isRerollableGc = ch.w === 1 && ch.h === 3 && !ch.uniqueGroup;
+          const isRerollableGc = this.canRerollGrandCharm(ch);
           return `<div data-hover-charm="reserve:${ch.uid}" class="group inline-flex items-center gap-1 rounded-lg border ${isSel ? 'border-amber-400 bg-[#251c10]' : 'border-stone-800/90 bg-stone-950/85'} p-1">
             <button type="button" data-inspect-reserve-charm="${ch.uid}" class="px-2 py-1 rounded text-[11px] border ${ch.color} hover:brightness-125 transition text-left pd-touch-target">[${ch.w}×${ch.h}] ${ch.locked ? '🔒 ' : ''}${ch.name}</button>
             <button type="button" data-equip-charm="${ch.uid}" class="hidden lg:inline-flex reserve-charm-btn px-1.5 py-0.5 rounded text-[10px] bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200" title="快捷摆入 10×4 矩阵">+摆入</button>
@@ -1512,14 +1512,8 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (charmResEl) {
       charmResEl.addEventListener('click', e => {
         if (charmDragMoved) {
+          e.stopPropagation();
           charmDragMoved = false;
-          return;
-        }
-        const altarBtn = (e.target as HTMLElement).closest('[data-goto-altar-create]') as HTMLElement | null;
-        if (altarBtn) {
-          const kind = (altarBtn.getAttribute('data-goto-altar-create') || 'charm_reroll_gc') as any;
-          const tUid = altarBtn.getAttribute('data-altar-target-uid') || null;
-          InventoryWorkspace.navigateToAltarCreation(kind, tUid);
           return;
         }
         const lockBtn = (e.target as HTMLElement).closest('.lock-charm-btn');
@@ -1549,11 +1543,12 @@ export function attachStageAndChronicleUiExtensions(): void {
     const chkCubeEl = document.getElementById('chkCarryCubeInBag');
     if (chkCubeEl) {
       chkCubeEl.addEventListener('change', e => {
-        if ((e.target as HTMLInputElement).checked) {
+        const checked = (e.target as HTMLInputElement).checked;
+        if (checked) {
           const conflict = this.placedCharms.filter((p: any) => p.col >= 8 && p.row < 2);
           for (const c of conflict) this.unequipCharmToReserve(c.charm.uid);
         }
-        this.carriesCubeInBag = (e.target as HTMLInputElement).checked;
+        this.carriesCubeInBag = checked;
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           ChronicleRuntime.syncLedgerScopesAndSave();
         }

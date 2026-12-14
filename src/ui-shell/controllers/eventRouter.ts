@@ -1539,7 +1539,7 @@ export function bindAllEvents() {
       } else if (cKind === 'charm_reroll_gc') {
         const selUid = InventoryWorkspace.altarCreationFocus.selectedGcUid;
         const validGc = selUid
-          ? (Stage6Runtime.reserveCharms || []).find((c: any) => c && c.uid === selUid && !c.uniqueGroup && c.w === 1 && c.h === 3)
+          ? (Stage6Runtime.reserveCharms || []).find((c: any) => c && c.uid === selUid && Stage6Runtime.canRerollGrandCharm(c))
           : null;
         if (!validGc) {
           InventoryWorkspace.altarCreationFocus.selectedGcUid = null;

@@ -1124,6 +1124,18 @@ export interface BuildBatchPreviewParams {
   mercAutoHighlight?: boolean;
 }
 
+// 账本以 UID 为键；同一 UID 出现在多个位置时，不能安全删除或转移。
+export function hasAmbiguousInventoryUids(uids: string[]): boolean {
+  const pending = new Set(uids);
+  if (pending.size !== uids.length || uids.some(uid => !uid)) return true;
+  const seen = new Set<string>();
+  for (const item of [...Game.bag, ...Game.stash, ...Object.values(Game.equipped)] as any[]) {
+    if (!item || !pending.has(item.uid)) continue;
+    if (seen.has(item.uid)) return true;
+    seen.add(item.uid);
+  }
+  return seen.size !== pending.size;
+}
 export function buildBatchOperationPreview(params: BuildBatchPreviewParams): BatchOperationPreview {
   const { kind, containerId, multiSelectMode } = params;
   const st = cloneContainerFilterState(params.filterState);
@@ -1135,17 +1147,11 @@ export function buildBatchOperationPreview(params: BuildBatchPreviewParams): Bat
     if (it && it.uid) itemByUid.set(it.uid, it);
   }
 
-  const rawCandidates = Array.isArray(params.candidateUids) ? params.candidateUids.filter(Boolean) : [];
-  const uniqueCheck = new Set<string>();
-  let hasInvalidOrDuplicateUid = false;
-  for (const id of rawCandidates) {
-    if (uniqueCheck.has(id) || !itemByUid.has(id)) {
-      hasInvalidOrDuplicateUid = true;
-      break;
-    }
-    uniqueCheck.add(id);
-  }
-
+  const rawCandidates = Array.isArray(params.candidateUids) ? params.candidateUids : [];
+  const hasInvalidOrDuplicateUid = hasAmbiguousInventoryUids(rawCandidates) || rawCandidates.some(id => !itemByUid.has(id));
+  const visible = params.filterState && !hasInvalidOrDuplicateUid
+    ? new Set(evaluateContainerPipeline(fullContainer, containerId, st).displayUids)
+    : null;
   // §6.3 先基于完整当前容器计算同款优劣排名
   const wholeContainerDupMap = analyzeDuplicateRelics(fullContainer || []);
 
@@ -1195,6 +1201,8 @@ export function buildBatchOperationPreview(params: BuildBatchPreviewParams): Bat
     blockerReason = '当前处于多选模式且尚未勾选任何装备（不会回退处理整个容器）';
   } else if (hasInvalidOrDuplicateUid) {
     blockerReason = '候选装备 UID 缺失、重复或已不在当前容器中，请刷新后重试';
+  } else if (visible && rawCandidates.some(uid => !visible.has(uid))) {
+    blockerReason = '候选装备已不在当前筛选结果中，请重新选择';
   } else {
     const candidateSet = new Set(rawCandidates);
 
@@ -1553,6 +1561,7 @@ export function commitBatchOperation(
       if (!it) continue;
       if (processSet.has(it.uid)) {
         it._inLockbox = false;
+        it._pinnedLockbox = false;
         moving.push(it);
         processedCount += 1;
       } else {

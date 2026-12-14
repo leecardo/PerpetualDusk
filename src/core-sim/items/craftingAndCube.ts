@@ -24,13 +24,13 @@ import { ChronicleRuntime } from '../combat/chronicleKernel';
 export function findItemAnywhere(itemUid) {
   for (const slot of Object.keys(Game.equipped)) {
     if (Game.equipped[slot] && Game.equipped[slot].uid === itemUid) {
-      return { item: Game.equipped[slot], loc: 'equipped', slot };
+      return { item: Game.equipped[slot], loc: 'equipped' as const, slot };
     }
   }
   const bIdx = Game.bag.findIndex(x => x.uid === itemUid);
-  if (bIdx >= 0) return { item: Game.bag[bIdx], loc: 'bag', idx: bIdx };
+  if (bIdx >= 0) return { item: Game.bag[bIdx], loc: 'bag' as const, idx: bIdx };
   const sIdx = Game.stash.findIndex(x => x.uid === itemUid);
-  if (sIdx >= 0) return { item: Game.stash[sIdx], loc: 'stash', idx: sIdx };
+  if (sIdx >= 0) return { item: Game.stash[sIdx], loc: 'stash' as const, idx: sIdx };
   return null;
 }
 
@@ -994,12 +994,15 @@ export const Stage6Runtime: any = {
     return salvaged;
   },
 
+  canRerollGrandCharm(ch) {
+    return !!ch && !ch.locked && !ch.uniqueGroup && ch.w === 1 && ch.h === 3;
+  },
   rerollGrandCharmInReserve(charmUid) {
     const idx = this.reserveCharms.findIndex(c => c.uid === charmUid);
     if (idx < 0) return false;
     const ch = this.reserveCharms[idx];
-    if (ch.uniqueGroup || ch.w !== 1 || ch.h !== 3) {
-      showToast('仅普通 1×3 超大型护身符支持三完美宝石重洗配方', 'warn');
+    if (!this.canRerollGrandCharm(ch)) {
+      showToast('仅未锁定的普通 1×3 超大型护身符支持重洗，请先检查锁定状态', 'warn');
       return false;
     }
     if ((Game.drawer.materials.arcane_dust || 0) < 4) {

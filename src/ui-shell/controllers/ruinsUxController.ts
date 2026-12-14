@@ -30,7 +30,7 @@ import {
 import { switchMainTabUi as switchMainTab } from './eventRouter';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
-import { getActiveRealmContextInfo } from '../../core-sim';
+import { getActiveRealmContextInfo, hasAmbiguousInventoryUids } from '../../core-sim';
 
 export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   vaultPage: 'all',
@@ -869,13 +869,15 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const isHighRelicForStashGuard = (it: any) => Boolean(
       it && (it.locked || it.activeRunewordId || it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || it.isLegendaryFused || getUsedSocketCount(it) > 0)
     );
-    const updateClearStashPreview = () => {
-      if (!clearSummary) return;
+    let clearFingerprint: string | null = null;
+    const getClearStashPlan = () => {
       const realmInfo = getActiveRealmContextInfo();
       const includeProtected = Boolean(clearChk && clearChk.checked);
       const totalCnt = Game.stash.length;
-      const protectedCnt = Game.stash.filter(isHighRelicForStashGuard).length;
+      const kept = includeProtected ? [] : Game.stash.filter(isHighRelicForStashGuard);
+      const protectedCnt = includeProtected ? Game.stash.filter(isHighRelicForStashGuard).length : kept.length;
       const targetList = includeProtected ? Game.stash : Game.stash.filter(it => !isHighRelicForStashGuard(it));
+      const invalid = hasAmbiguousInventoryUids(Game.stash.map(it => it?.uid));
       let estGold = 0, estDust = 0, estShard = 0;
       for (const it of targetList) {
         const isHigh = it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
@@ -883,7 +885,16 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         estDust += isHigh ? 8 : 4;
         estShard += isHigh ? 4 : 2;
       }
+      const fingerprint = JSON.stringify([realmInfo.slotId, realmInfo.realmKey, includeProtected,
+        Game.stash.map(it => [it.uid, !!it.locked, isHighRelicForStashGuard(it)]), estGold, estDust, estShard]);
+      return { realmInfo, includeProtected, totalCnt, protectedCnt, targetList, kept, estGold, estDust, estShard, fingerprint, invalid };
+    };
+    const updateClearStashPreview = () => {
+      if (!clearSummary) return;
+      const { realmInfo, includeProtected, totalCnt, protectedCnt, targetList, estGold, estDust, estShard, fingerprint, invalid } = getClearStashPlan();
+      clearFingerprint = invalid ? null : fingerprint;
       clearSummary.innerHTML = `
+        ${invalid ? '<div class="text-red-300">装备 UID 缺失或重复，禁止清仓。</div>' : ''}
         <div>· 当前作用共享域：<strong class="text-emerald-300">${realmInfo.realmLabel}</strong>（另一共享域完全隔离不受影响）</div>
         <div>· 作用范围：<strong class="text-red-300">整座共享仓库全部 ${totalCnt} 件装备</strong>（与当前搜索词、筛选条件或多选无关）</div>
         <div>· 受保护珍品/已锁装备：<strong class="text-yellow-300">${protectedCnt} 件</strong>（${includeProtected ? '⚠ 已勾选强制一并销毁' : '默认安全保留'}）</div>
@@ -891,9 +902,10 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         <div class="pt-1 border-t border-[#2c221c] text-emerald-300">· 预计回收折算：金币 +${estGold.toLocaleString()} · 奥术粉尘 +${estDust} · 铁匠碎块 +${estShard}</div>
       `;
       const confirmBtn = document.querySelector<HTMLButtonElement>('#btnConfirmClearStash');
-      if (confirmBtn) confirmBtn.disabled = targetList.length === 0;
+      if (confirmBtn) confirmBtn.disabled = invalid || targetList.length === 0;
     };
     const closeClearStashModal = () => {
+      clearFingerprint = null;
       if (clearModal) clearModal.classList.add('hidden');
       InventoryWorkspace.restoreOverlayFocus();
     };
@@ -921,22 +933,17 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       });
     }
     document.getElementById('btnConfirmClearStash')?.addEventListener('click', () => {
-      const realmInfo = getActiveRealmContextInfo();
-      const includeProtected = Boolean(clearChk && clearChk.checked);
-      const kept = [];
-      let cleared = 0, estGold = 0, estDust = 0, estShard = 0;
-      for (const it of Game.stash) {
-        if (!includeProtected && isHighRelicForStashGuard(it)) {
-          kept.push(it);
-        } else {
-          cleared += 1;
-          const isHigh = it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
-          estGold += (isHigh ? 950 : 320) + (it.ilvl || 25) * 28;
-          estDust += isHigh ? 8 : 4;
-          estShard += isHigh ? 4 : 2;
-          if (typeof ChronicleRuntime !== 'undefined') delete ChronicleRuntime.itemsLedger[it.uid];
-          if (Game.selectedItemUid === it.uid) Game.selectedItemUid = null;
-        }
+      if (!clearFingerprint || !clearModal || clearModal.classList.contains('hidden')) return;
+      const { realmInfo, kept, targetList, estGold, estDust, estShard, fingerprint, invalid } = getClearStashPlan();
+      if (InventoryWorkspace.rightPane !== 'stash' || invalid || fingerprint !== clearFingerprint) {
+        closeClearStashModal();
+        showToast('仓库、保护状态或共享域已变化，已取消清仓，请重新预览', 'warn');
+        return;
+      }
+      const cleared = targetList.length;
+      for (const it of targetList) {
+        if (typeof ChronicleRuntime !== 'undefined') delete ChronicleRuntime.itemsLedger[it.uid];
+        if (Game.selectedItemUid === it.uid) Game.selectedItemUid = null;
       }
       closeClearStashModal();
       if (cleared <= 0) {

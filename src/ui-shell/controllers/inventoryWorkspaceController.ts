@@ -358,15 +358,15 @@ export const InventoryWorkspace = {
     this.scrollTopByContainer[containerId] = 0;
   },
 
-  pruneMultiSelectByLiveContainer(containerId: InvContainerId): void {
+  pruneMultiSelectByLiveContainer(containerId: InvContainerId, displayUids?: string[]): void {
     if (!this.multiSelect.active) return;
     if (this.multiSelect.containerId !== containerId) {
       this.exitMultiSelect();
       return;
     }
     const list = containerId === 'bag' ? Game.bag : Game.stash;
-    const liveUids = new Set((list || []).filter(Boolean).map((x: any) => x.uid));
-    for (const id of Array.from(this.multiSelect.uids)) {
+    const liveUids = new Set(displayUids ?? evaluateContainerPipeline(list, containerId, this.filters[containerId]).displayUids);
+    for (const id of this.multiSelect.uids) {
       if (!liveUids.has(id)) this.multiSelect.uids.delete(id);
     }
   },
@@ -1353,7 +1353,7 @@ export const InventoryWorkspace = {
       this.altarCreationFocus.disappearedWarning = '';
       if (craftKind === 'charm_reroll_gc') {
         const eligibleGcs = (Stage6Runtime.reserveCharms || []).filter(
-          (c: any) => c && !c.uniqueGroup && c.w === 1 && c.h === 3
+          (c: any) => c && Stage6Runtime.canRerollGrandCharm(c)
         );
         if (targetUid) {
           if (eligibleGcs.some((c: any) => c.uid === targetUid)) {
@@ -1502,7 +1502,7 @@ export const InventoryWorkspace = {
     const focusKind = this.altarCreationFocus.craftKind;
 
     const eligibleGcs = (Stage6Runtime.reserveCharms || []).filter(
-      (c: any) => c && !c.uniqueGroup && c.w === 1 && c.h === 3
+      (c: any) => c && Stage6Runtime.canRerollGrandCharm(c)
     );
     // M04: 若之前选中的 targetUid 已消失，绝不悄悄替换成邻居大板！记录警示并置空等待手动重选
     if (
@@ -1555,7 +1555,7 @@ export const InventoryWorkspace = {
                 <span class="gothic-title text-sm font-bold text-amber-200">↻ 2. 1×3 超大型护身符重洗</span>
                 <span class="mono-num text-[11px] text-sky-300">消耗 4 奥术粉尘</span>
               </div>
-              <p class="text-[11px] text-stone-400">选择备用护符匣中的普通 1×3 超大板重洗词缀（追梦 +1 专精技能 + 45 巨神生命；唯一破免板/基德板不可洗练）。</p>
+              <p class="text-[11px] text-stone-400">选择备用护符匣中的未锁定的普通 1×3 超大板重洗词缀（追梦 +1 专精技能 + 45 巨神生命；唯一破免板/基德板不可洗练）。</p>
               ${
                 this.altarCreationFocus.disappearedWarning
                   ? `<div class="p-2 rounded bg-amber-950/80 border border-amber-500/80 text-[11px] text-amber-200">⚠ ${escapeHtmlSafe(this.altarCreationFocus.disappearedWarning)}</div>`
@@ -1579,7 +1579,7 @@ export const InventoryWorkspace = {
                           `;
                         })
                         .join('')
-                    : '<div class="p-2 rounded bg-stone-900 text-[11px] text-stone-500">备用护符匣中暂无普通 1×3 超大型护身符（若在 10×4 矩阵中请先卸回备用匣，或先在左侧灌注获取）</div>'
+                    : '<div class="p-2 rounded bg-stone-900 text-[11px] text-stone-500">备用护符匣中暂无未锁定的普通 1×3 超大型护身符（若在 10×4 矩阵中请先卸回备用匣，或先在左侧灌注获取）</div>'
                 }
               </div>
             </div>
@@ -2116,7 +2116,7 @@ export const InventoryWorkspace = {
       const resolved = this.resolveCharmObject(sp.uid);
       if (!resolved) return false;
       const { charm, source } = resolved;
-      const isGcRerollable = source === 'reserve' && !charm.uniqueGroup && charm.w === 1 && charm.h === 3;
+      const isGcRerollable = source === 'reserve' && Stage6Runtime.canRerollGrandCharm(charm);
       const rew =
         typeof Stage6Runtime.getCharmSalvageReward === 'function'
           ? Stage6Runtime.getCharmSalvageReward(charm)
@@ -2622,11 +2622,11 @@ export const InventoryWorkspace = {
     const prevLiveScroll = sameContainer ? grid.scrollTop : this.scrollTopByContainer[containerId] || 0;
     this.lastRenderedContainer = containerId;
 
-    this.pruneMultiSelectByLiveContainer(containerId);
     const st = this.filters[containerId];
     const rawList = containerId === 'bag' ? Game.bag : Game.stash;
     const mercAutoHl = this.leftActor === 'merc';
     const pipe = evaluateContainerPipeline(rawList, containerId, st, { mercAutoHighlight: mercAutoHl });
+    this.pruneMultiSelectByLiveContainer(containerId, pipe.displayUids);
     const viewMode = this.getEffectiveViewMode(containerId);
 
     const ux = _deps.getRuinsUx();

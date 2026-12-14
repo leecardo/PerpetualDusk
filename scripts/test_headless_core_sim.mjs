@@ -5343,6 +5343,14 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     U101.RuinsUxRuntime.openClearStashModalSafe();
     assert.strictEqual(getEl101('clearStashConfirmModal').classList.contains('hidden'), false, '[B05] Clear Stash opens from Stash management');
     assert.ok(getEl101('clearStashSummaryBox').innerHTML.includes('专家HC') && getEl101('clearStashSummaryBox').innerHTML.includes('整座共享仓库全部 2 件'), '[B05] Summary explicitly shows Hardcore realm & whole-stash count despite search filter');
+    const goldBeforeClear = S101.Game.drawer.materials.gold;
+    S101.Game.stash.push({ ...hcTrashRare, uid: 'late_deposit' });
+    getEl101('btnConfirmClearStash').click();
+    assert.strictEqual(S101.Game.stash.length, 3, '[B05] Auto-deposit invalidates clear preview');
+    assert.strictEqual(S101.Game.drawer.materials.gold, goldBeforeClear);
+    assert.ok(S101.ChronicleRuntime.itemsLedger[hcTrashRare.uid]);
+    S101.Game.stash.pop();
+    U101.RuinsUxRuntime.openClearStashModalSafe();
     getEl101('btnConfirmClearStash').click();
     assertArrEq(S101.Game.stash.map(x => x.uid), [hcProtectedUniq.uid], '[B05] Default clear keeps protected relic and clears unlocked rare');
     assert.strictEqual((S101.ChronicleRuntime.realms[scRealmKey]?.stashUids || []).length, scRealmStashCountBeforeHcClear, '[B05] Softcore shared stash untouched by Hardcore clear');
@@ -5438,8 +5446,12 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     chkCube.dispatchEvent({ type: 'change', target: chkCube });
     const capWithoutCube = S101.Stage6Runtime.getEffectiveBagCapacity();
     assert.ok(capWithCube > capWithoutCube, `[U03] Toggling Horadric Cube updates effective bag capacity (${capWithCube} -> ${capWithoutCube})`);
+    const conflictCharm = S101.Stage6Runtime.generateProceduralCharm(1, 85, false);
+    S101.Stage6Runtime.placedCharms.push({ charm: conflictCharm, col: 8, row: 0 });
     chkCube.checked = true;
     chkCube.dispatchEvent({ type: 'change', target: chkCube });
+    assert.ok(S101.Stage6Runtime.carriesCubeInBag && chkCube.checked, '[U03] Unequip redraw preserves requested cube state');
+    assert.ok(S101.Stage6Runtime.reserveCharms.some(ch => ch.uid === conflictCharm.uid));
 
     // Sunder distinction: enabled=true with 0 placed sunder vs placed sunder
     S101.Stage6Runtime.deactivatePlacedSunderToReserve();
@@ -5512,6 +5524,29 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
 
     U101.InventoryWorkspace.switchRightPane('stash');
     U101.InventoryWorkspace.clearAllFiltersForActiveContainer();
+    const msParams = { kind: 'multiselect_salvage', containerId: 'stash', candidateUids: [msArmor1.uid], multiSelectMode: true };
+    msArmor1.locked = false;
+    S101.Game.stash.unshift({ ...msArmor1, locked: true });
+    assert.strictEqual(S101.buildBatchOperationPreview(msParams).canSubmit, false, '[M01] Duplicate stored UID blocks salvage even when requested once');
+    S101.Game.stash.shift();
+    msArmor1._isNewLoot = true;
+    U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, hunt: { ...prev.hunt, isNew: true } }));
+    U101.InventoryWorkspace.enterMultiSelect(msArmor1.uid);
+    const newFilter = U101.InventoryWorkspace.filters.stash;
+    const newPreview = S101.buildBatchOperationPreview({ ...msParams, filterState: newFilter });
+    assert.ok(newPreview.canSubmit);
+    U101.InventoryWorkspace.selectEquipmentUid(msArmor1.uid);
+    U101.InventoryWorkspace.openBatchPreviewForKind('multiselect_salvage');
+    assert.strictEqual(U101.InventoryWorkspace.multiSelect.uids.size, 0, '[M01] Inspecting new loot removes the hidden selection');
+    assert.strictEqual(S101.commitBatchOperation(newPreview, newFilter).ok, false, '[M01] Stale candidate no longer matches');
+    U101.InventoryWorkspace.clearAllFiltersForActiveContainer();
+    const pinned = { ...msArmor1, uid: 'pinned_transfer', _pinnedLockbox: true, _inLockbox: true };
+    S101.Game.bag = [pinned];
+    const transfer = S101.buildBatchOperationPreview({ ...msParams, kind: 'multiselect_transfer', containerId: 'bag', candidateUids: [pinned.uid] });
+    assert.ok(S101.commitBatchOperation(transfer).ok);
+    assert.ok(!pinned._inLockbox && !pinned._pinnedLockbox, '[M01] Deposit clears both lockbox flags');
+    S101.Game.stash = [msArmor1, msWeaponHidden, msArmor2];
+    S101.Game.selectedItemUid = null;
     U101.InventoryWorkspace.updateFilterState('stash', prev => ({ ...prev, slot: 'armor' }), true);
     U101.InventoryWorkspace.enterMultiSelect();
     assert.strictEqual(U101.InventoryWorkspace.multiSelect.uids.size, 0);
@@ -5640,6 +5675,11 @@ console.log('[PASS] Layer 1 + Layer 2 Pure Node.js Zero-DOM Simulation, Runeword
     const gcNeighbor = S101.Stage6Runtime.generateProceduralCharm(3, 85, false);
     gcNeighbor.uid = 'gc_neighbor_m04';
     S101.Stage6Runtime.reserveCharms = [gcTarget, gcNeighbor];
+    gcTarget.locked = true;
+    const beforeLockedReroll = JSON.stringify([gcTarget, S101.Game.drawer.materials.arcane_dust]);
+    assert.strictEqual(S101.Stage6Runtime.rerollGrandCharmInReserve(gcTarget.uid), false, '[M04] Locked GC cannot be rerolled');
+    assert.strictEqual(JSON.stringify([gcTarget, S101.Game.drawer.materials.arcane_dust]), beforeLockedReroll);
+    gcTarget.locked = false;
 
     // Set specific inventory state before jumping: Charms tab, leftActor='merc', selected gcTarget
     U101.InventoryWorkspace.switchLeftActor('merc');
