@@ -413,6 +413,7 @@ export interface CharacterSlotV3 {
   activeEndgameEncounter?: ActiveEndgameEncounterStateV3 | null;
   effectivePlayFrames?: number;
   mercenaryAlive?: boolean;
+  uncommittedBagUids?: string[];
 }
 
 export interface DomainAccountV3 {

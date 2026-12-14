@@ -170,6 +170,7 @@ const SLOT_ALLOWED_KEYS = new Set([
   'activeEndgameEncounter',
   'effectivePlayFrames',
   'mercenaryAlive',
+  'uncommittedBagUids',
 ]);
 
 const CHARM_PLACEMENT_ALLOWED_KEYS = new Set(['uid', 'col', 'row', 'height']);
@@ -565,6 +566,16 @@ export function validateDomainSnapshotV3(
     for (let i = 0; i < slot.groundUids.length; i++) {
       const err = registerContainerUid(slot.groundUids[i], `ground:${slotKey}`, `${sPath}.groundUids[${i}]`);
       if (err) return err;
+    }
+
+    if (
+      slot.uncommittedBagUids !== undefined &&
+      (!Array.isArray(slot.uncommittedBagUids) ||
+        slot.uncommittedBagUids.some(uid => typeof uid !== 'string' || !uid) ||
+        new Set(slot.uncommittedBagUids).size !== slot.uncommittedBagUids.length ||
+        slot.uncommittedBagUids.some(uid => !slot.bagUids.includes(uid)))
+    ) {
+      return fail('ILLEGAL', `${sPath}.uncommittedBagUids`, 'unique_non_empty_uid_array', slot.uncommittedBagUids, 'Invalid uncommitted expedition UID list');
     }
 
     if (slot.loadouts.length > 8) {

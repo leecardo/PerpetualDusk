@@ -81,7 +81,6 @@ import {
   type IntentErrorCodeV3,
   type IntentFailureV3,
   type ItemInstanceV3,
-  type ItemRollV3,
 } from './types';
 
 // ==================== 1. Canonical 13 Economy Resource Keys ====================
@@ -800,6 +799,9 @@ function validateAndPrepareWorkshopCraft(
       if (!spec || spec.magicOnlyExtreme) {
         return makeFail('ILLEGAL', 'affixDefId', 'regular_non_exclusive_affix', roll.affixDefId, 'Blue-exclusive affix has no higher tier');
       }
+      if (item.quality === 'magic' && spec.pool === 'special') {
+        return makeFail('ILLEGAL', 'affixDefId', 'regular_affix_on_magic', roll.affixDefId, 'Blue items can only upgrade regular affixes (ECONOMY.md line 37)');
+      }
       if (roll.tier <= 1) {
         return makeFail('ILLEGAL', 'roll.tier', '>= 2', roll.tier, 'T1/T0 affix cannot be upgraded further (T0 cannot be forged)');
       }
@@ -1035,6 +1037,28 @@ function validateAndPrepareWorkshopCraft(
             'Dismantling a completed Runeword destroys all socketed runes and requires 2nd confirmation (ECONOMY.md line 33)'
           );
         }
+        // Pre-validate equipment requirements if equipped runeword provided bootstrap attributes
+        if (item.location.kind === 'equipped' && item.location.slotId === sl.slotId) {
+          const simClone = deepCloneV3(snapshot);
+          const simTarget = simClone.ledger[req.itemUid];
+          const wasSupSim = simTarget.origin.startsWith('runeword_superior:');
+          for (const cUid of occupiedChildren) delete simClone.ledger[cUid];
+          simTarget.sockets = Array(simTarget.sockets.length).fill(null);
+          simTarget.defId = simTarget.baseId;
+          simTarget.quality = wasSupSim ? 'superior' : 'normal';
+          simTarget.origin = `dismantled_runeword:${simTarget.baseId}`;
+          const reqCheck = verifyAcyclicEquipmentRequirementsV3(simClone.slots[sl.slotId], simClone.ledger, registry);
+          if (!reqCheck.valid) {
+            const failItem = reqCheck.unsatisfiedItems[0];
+            return makeFail(
+              'ILLEGAL',
+              'equip_requirements_after_unsocket',
+              failItem.required,
+              failItem.actual,
+              `Dismantling equipped runeword breaks equipment requirements (${failItem.reason})`
+            );
+          }
+        }
         riskWarnings.push(`DESTROYS_RUNEWORD_RUNES:${occupiedChildren.length}`);
         outcomeSummary = `拆除符语：返还空白有孔底材 ${item.baseId}，销毁已镶 ${occupiedChildren.length} 枚符文`;
         execFn = next => {
@@ -1046,7 +1070,8 @@ function validateAndPrepareWorkshopCraft(
           target.sockets = Array(target.sockets.length).fill(null);
           target.defId = target.baseId;
           target.quality = wasSuperior ? 'superior' : 'normal';
-          target.origin = wasSuperior ? 'drop:superior_base' : 'drop:white_base';
+          // Preserve non-natural origin so crafted/dismantled descendants never grant salvage arbitrage (ECONOMY.md line 47)
+          target.origin = `dismantled_runeword:${target.baseId}`;
           target.revision += 1;
           return { fpSpent: 0, resultUid: target.uid, detail: `dismantled_runeword:${occupiedChildren.length}` };
         };
@@ -1061,6 +1086,22 @@ function validateAndPrepareWorkshopCraft(
             freeBag + freeStash,
             'Insufficient space to return unsocketed jewels/runes intact'
           );
+        }
+        // Pre-validate equipment requirements if equipped host loses +Str/+Dex socketed jewel/rune
+        if (item.location.kind === 'equipped' && item.location.slotId === sl.slotId) {
+          const simClone = deepCloneV3(snapshot);
+          simClone.ledger[req.itemUid].sockets = Array(item.sockets.length).fill(null);
+          const reqCheck = verifyAcyclicEquipmentRequirementsV3(simClone.slots[sl.slotId], simClone.ledger, registry);
+          if (!reqCheck.valid) {
+            const failItem = reqCheck.unsatisfiedItems[0];
+            return makeFail(
+              'ILLEGAL',
+              'equip_requirements_after_unsocket',
+              failItem.required,
+              failItem.actual,
+              `Unsocketing equipped item breaks equipment requirements (${failItem.reason})`
+            );
+          }
         }
         outcomeSummary = `完整卸嵌：返还 ${occupiedChildren.length} 件镶嵌物至行囊/共享仓`;
         execFn = next => {
@@ -1078,7 +1119,6 @@ function validateAndPrepareWorkshopCraft(
             }
           }
           target.sockets = Array(target.sockets.length).fill(null);
-          // Re-check equipment requirements if host was equipped and lost +Str/+Dex jewel!
           target.revision += 1;
           return { fpSpent: 0, resultUid: target.uid, detail: `unsocketed_returned:${occupiedChildren.length}` };
         };
@@ -1312,20 +1352,24 @@ export function executeWorkshopCraftOnSnapshotV3(
   const prep = validateAndPrepareWorkshopCraft(nextSnapshot, req, registry);
   if ('ok' in prep && prep.ok === false) return prep;
   const valid = prep as InternalCraftValidation;
-  const workshopRng = Xorshift32StreamV3.fromSnapshot(nextSnapshot.rng.workshop);
+  // Dry-run on isolated clone first so any post-craft invariant failure leaves `nextSnapshot` 100% untouched!
+  const dryClone = deepCloneV3(nextSnapshot);
+  const dryRng = Xorshift32StreamV3.fromSnapshot(dryClone.rng.workshop);
   try {
-    const out = valid.executeOnClone(nextSnapshot, workshopRng);
-    nextSnapshot.rng.workshop = workshopRng.snapshot();
-    return {
-      ok: true,
-      preview: valid.preview,
-      fpSpent: out.fpSpent,
-      resultUid: out.resultUid,
-      detail: out.detail,
-    };
+    valid.executeOnClone(dryClone, dryRng);
   } catch (e: any) {
     return makeFail('ILLEGAL', 'post_craft_check', 'valid_equipment_state', req.itemUid, e?.message || 'Craft broke equipment constraints');
   }
+  const workshopRng = Xorshift32StreamV3.fromSnapshot(nextSnapshot.rng.workshop);
+  const out = valid.executeOnClone(nextSnapshot, workshopRng);
+  nextSnapshot.rng.workshop = workshopRng.snapshot();
+  return {
+    ok: true,
+    preview: valid.preview,
+    fpSpent: out.fpSpent,
+    resultUid: out.resultUid,
+    detail: out.detail,
+  };
 }
 
 // ==================== 3. 10 M-Stage Orange Recipes, 3-to-1 Rune Upgrade, Salvage, Gamble, Repair, Revive & Claims ====================
@@ -1523,7 +1567,8 @@ export function planBatchSalvageItemsV3(
   const excludedItems: BatchSalvagePreviewV3['excludedItems'] = [];
   const totalYield = { dust: 0, shard: 0, essences: {} as Record<string, number> };
 
-  for (const uid of candidateUids) {
+  const uniqueCandidateUids = Array.from(new Set(candidateUids));
+  for (const uid of uniqueCandidateUids) {
     const item = snapshot.ledger[uid];
     if (!item) continue;
     if (item.flags.frozenHeritage) {
@@ -1591,16 +1636,23 @@ export function executeSalvageItemsOnSnapshotV3(params: {
     );
   }
 
+  if (
+    !sl.atSafeZone &&
+    preview.eligibleUids.some(uid => nextSnapshot.ledger[uid]?.location.kind === 'stash')
+  ) {
+    return makeFail('UNSAFE', 'atSafeZone', true, false, 'Must be at camp to salvage from shared stash');
+  }
+
   for (const uid of preview.eligibleUids) {
     const it = nextSnapshot.ledger[uid];
     if (!it) continue;
     if (it.location.kind === 'stash') {
-      if (!sl.atSafeZone) {
-        return makeFail('UNSAFE', 'atSafeZone', true, false, 'Must be at camp to salvage from shared stash');
-      }
       nextSnapshot.account.sharedStashUids = nextSnapshot.account.sharedStashUids.filter(x => x !== uid);
     } else if (it.location.kind === 'bag') {
       sl.bagUids = sl.bagUids.filter(x => x !== uid);
+      if (sl.uncommittedBagUids) {
+        sl.uncommittedBagUids = sl.uncommittedBagUids.filter(x => x !== uid);
+      }
     } else if (it.location.kind === 'staging') {
       sl.stagingUids = sl.stagingUids.filter(x => x !== uid);
     }
@@ -1746,6 +1798,15 @@ export function executeRepairItemOnSnapshotV3(params: {
   }
   const item = nextSnapshot.ledger[itemUid];
   if (!item) return makeFail('ILLEGAL', 'itemUid', 'existing_uid', itemUid, 'Item not found');
+  if (item.flags.frozenHeritage) {
+    return makeFail('UNSAFE', 'flags.frozenHeritage', false, true, 'Frozen expert heritage item cannot be repaired');
+  }
+  const repairAccessible =
+    item.location.kind === 'stash' ||
+    ((item.location.kind === 'bag' || item.location.kind === 'equipped') && item.location.slotId === sl.slotId);
+  if (!repairAccessible) {
+    return makeFail('OCCUPIED', 'item.location', `stash|own_slot:${sl.slotId}`, item.location, 'Item is not accessible for repair');
+  }
   if (item.flags.ethereal) {
     return makeFail('ILLEGAL', 'flags.ethereal', false, true, 'Ethereal items cannot be repaired (ECONOMY.md line 18)');
   }
@@ -2180,13 +2241,17 @@ export function computeFullEconomyReachabilityGraphV3(
           if (addNode(`grail:${mi.id}`, 'grail_item', step, [z])) changed = true;
         }
       } else {
-        // ME01 -> uber_diablo; ME02..04 -> red_portal; ME05 -> pinnacle_reaper
+        // Exact CATALOG.md sources: ME1->red_portal, ME2->pinnacle_reaper, ME3->wt1_boss, ME4->wt2_boss, ME5->wt3_boss
         const ch =
-          mi.aliasCode === 'ME01'
-            ? 'challenge:uber_diablo'
-            : mi.aliasCode === 'ME05'
+          mi.aliasCode === 'ME1'
+            ? 'challenge:red_portal'
+            : mi.aliasCode === 'ME2'
               ? 'challenge:pinnacle_reaper'
-              : 'challenge:red_portal';
+              : mi.aliasCode === 'ME3'
+                ? 'zone:hell_wt1:D15'
+                : mi.aliasCode === 'ME4'
+                  ? 'zone:hell_wt2:D15'
+                  : 'zone:hell_wt3:D15';
         if (has(ch)) {
           if (addNode(`grail:${mi.id}`, 'grail_item', step, [ch])) changed = true;
         }
@@ -2204,15 +2269,21 @@ export function computeFullEconomyReachabilityGraphV3(
         if (addNode(`grail:${j.id}`, 'grail_item', step, [z])) changed = true;
       }
     }
-    // 8f) 6 Sunder Charms & 3 Endgame Relics
+    // 8f) 6 Sunder Charms & 3 Endgame Relics (exact CATALOG.md sources!)
     for (const sc of ALL_6_SUNDER_CHARMS_V3) {
       if (has('zone:hell_wt0:D3')) {
         if (addNode(`grail:${sc.id}`, 'grail_item', step, ['zone:hell_wt0:D3'])) changed = true;
       }
     }
     for (const rel of ENDGAME_3_RELICS_V3) {
-      if (has('challenge:pinnacle_reaper') && has('zone:hell_wt3:D15')) {
-        if (addNode(`grail:${rel.id}`, 'grail_item', step, ['challenge:pinnacle_reaper', 'zone:hell_wt3:D15'])) changed = true;
+      const relPred =
+        rel.aliasCode === 'RELIC01'
+          ? 'challenge:red_portal'
+          : rel.aliasCode === 'RELIC02'
+            ? 'challenge:pinnacle_reaper'
+            : 'zone:hell_wt3:D15';
+      if (has(relPred)) {
+        if (addNode(`grail:${rel.id}`, 'grail_item', step, [relPred])) changed = true;
       }
     }
   }
@@ -2608,14 +2679,7 @@ export function runRangerIceBowProgressionWalkthroughV3(
       effects: sheet.effects,
       attributes: sheet.attributes,
       activeSunders: sheet.activeSunders,
-      actorPersonalPiercePctPts: [
-        sheet.personalPiercePctPts[0],
-        sheet.personalPiercePctPts[1],
-        sheet.personalPiercePctPts[2] + (stage === 'hell' ? 18 : 0),
-        sheet.personalPiercePctPts[3],
-        sheet.personalPiercePctPts[4],
-        sheet.personalPiercePctPts[5],
-      ],
+      actorPersonalPiercePctPts: sheet.personalPiercePctPts,
       target: {
         targetId: 'walkthrough_mon',
         targetKind: 'monster',
@@ -2669,7 +2733,7 @@ export function runRangerIceBowProgressionWalkthroughV3(
     heroLevel: 20,
     weaponBaseId: 'b10.1',
     weaponSockets: 0,
-    keyCraftOrSource: '普通 D15 蓝底猎弓 + 箭袋（技能原生 40% 物转冰试循环）',
+    keyCraftOrSource: '普通 D15 蓝底猎弓 + 箭袋（开荒物理直伤 + 副系非递归转译）',
     materialsSpent: { gold: 0 },
     coldConversionRatio: Number(s1Eval.coldConvRatio.toFixed(3)),
     targetColdResBeforePierce: s1Eval.monColdRes,
@@ -2686,6 +2750,7 @@ export function runRangerIceBowProgressionWalkthroughV3(
   snap.slots.r1.priHardRanks = { P: 10, Q: 12, T: 7, U: 5 };
   snap.slots.r1.secHardRanks = { r: 8, t: 6, k: 4 };
 
+  // Natural 2-socket grey b10.2 bow (25% drop chance in Nightmare per ECONOMY.md line 18; zero Hell Worldstone needed in M!)
   const nmBow = generateWhiteOrGreyBaseItemV3({
     uid: 'ranger_nm_bow',
     baseId: 'b10.2',
@@ -2693,21 +2758,11 @@ export function runRangerIceBowProgressionWalkthroughV3(
     location: { kind: 'bag', slotId: 'r1' },
     rng,
     registry,
-    forceSockets: 0,
+    forceSockets: 2,
     forceEthereal: false,
   });
   snap.ledger[nmBow.uid] = nmBow;
   snap.slots.r1.bagUids.push(nmBow.uid);
-
-  // Directed 2-socket punch (`1000 gold + 3 shard + 1 worldstone` or random/pre-socketed; let's use pre-socketed natural 2s drop or directed punch with 1 worldstone; in M without worldstone, 25% natural grey or random punch!)
-  snap.account.materials.worldstone = 1;
-  const punchRes = executeWorkshopCraftOnSnapshotV3(
-    snap,
-    { slotId: 'r1', itemUid: nmBow.uid, action: 'socket_punch', targetSocketCount: 2 },
-    registry
-  );
-  if (isIntentFailureV3(punchRes)) throw new Error(`Walkthrough bow punch failed: ${punchRes.reason}`);
-
   // Socket Rune #1 & Rune #5 (both Normal Countess D2 drops!) to form `rw.N04` (`冰裂`)
   const r1Spec = ALL_33_RUNES_V3.find(r => r.runeNumber === 1)!;
   const r5Spec = ALL_33_RUNES_V3.find(r => r.runeNumber === 5)!;
@@ -2736,7 +2791,7 @@ export function runRangerIceBowProgressionWalkthroughV3(
   nmBow.defId = rwMatch.matchedRuneword.id;
   nmBow.origin = `runeword:${rwMatch.matchedRuneword.id}`;
 
-  // Craft Element Orange Gloves (`b43.2` magic -> `orange_element_b43` with `chosenElement: 'cold'`)
+  // Craft Element Orange Gloves (`b43.2` magic -> `craft.elemental` with `chosenElement: 'cold'`)
   const blueGlove = generateMagicItemV3({
     uid: 'blue_glove_m',
     baseId: 'b43.2',
@@ -2785,7 +2840,7 @@ export function runRangerIceBowProgressionWalkthroughV3(
     weaponBaseId: 'b10.2',
     weaponSockets: 2,
     keyCraftOrSource: `符语 [${rwMatch.matchedRuneword.displayName}] (符文#1+#5, 60%转冰) + 噩梦元素手工手套 (40%转冰+15 IAS) + 黄箭袋 b36.2`,
-    materialsSpent: { gold: 3000, shard: 3, dust: 10, essence_elemental: 5 },
+    materialsSpent: { gold: 2000, dust: 10, essence_elemental: 5 },
     coldConversionRatio: Number(s2Eval.coldConvRatio.toFixed(3)),
     targetColdResBeforePierce: s2Eval.monColdRes,
     effectiveColdDamagePerHit: s2Eval.coldEff,
@@ -2843,6 +2898,28 @@ export function runRangerIceBowProgressionWalkthroughV3(
   if (isIntentFailureV3(sunderClaim)) throw new Error(`Hell sunder claim failed: ${sunderClaim.reason}`);
   snap.slots.r1.activeCharmPlacements = [{ uid: sunderClaim.grantedUid, col: 0, row: 0, height: 3 }];
 
+  // Equip a reachable Hell rare helm (`b29.3`, punched 1 socket) socketed with a Hell Cold Facet (`J15`, +10% cold dmg & +4% cold pierce)
+  const hellHelm = generateRareItemV3({
+    uid: 'ranger_hell_helm',
+    baseId: 'b29.3',
+    ilvl: 82,
+    location: { kind: 'equipped', slotId: 'r1', equipSlot: 'helm' },
+    rng,
+    registry,
+    difficulty: 'hell',
+  });
+  const coldFacet = instantiateFixedCatalogItemV3({
+    uid: 'ranger_hell_j15',
+    idOrAlias: 'J15',
+    ilvl: 82,
+    location: { kind: 'socketed', parentUid: hellHelm.uid, socketIndex: 0 },
+    origin: 'drop:jewel:jewel.J15',
+  });
+  hellHelm.sockets = [coldFacet.uid];
+  snap.ledger[hellHelm.uid] = hellHelm;
+  snap.ledger[coldFacet.uid] = coldFacet;
+  snap.slots.r1.equippedUids.helm = hellHelm.uid;
+
   const s3Eval = evalFrostArrowHit('hell', 0, 15, true); // Against 110 cold-immune 5th Hell elite!
   const rowHell: RangerStageWalkthroughRowV3 = {
     stage: 'hell',
@@ -2850,7 +2927,7 @@ export function runRangerIceBowProgressionWalkthroughV3(
     heroLevel: 82,
     weaponBaseId: 'b10.3',
     weaponSockets: 2,
-    keyCraftOrSource: `菁英弓 b10.3 符语 [${rwMatch.matchedRuneword.displayName}] + 地狱首幕自选破冰护符（破 110 冰免至 95）+ 碎裂减抗`,
+    keyCraftOrSource: `菁英弓 b10.3 符语 [${rwMatch.matchedRuneword.displayName}] + 地狱首幕自选破冰护符（破 110 冰免至 95）+ J15 寒冰刻面珠`,
     materialsSpent: { gold: 3000, shard: 3, dust: 10, essence_elemental: 5 },
     coldConversionRatio: Number(s3Eval.coldConvRatio.toFixed(3)),
     targetColdResBeforePierce: s3Eval.monColdRes,
@@ -2982,7 +3059,7 @@ export function simulate30SeedProgressionMilestonesV3(params?: {
         if (inHell && rng.nextFloat() < 0.03) keys += 1;
 
         // Ordinary unique with 200-miss soft pity + ×1.35 active tracking on uncollected target
-        const uBaseW = Math.min(3, 1 + Math.max(0, pityMiss - 200) * 0.05);
+        const uBaseW = Math.min(3, 1 + Math.max(0, pityMiss - 199) * 0.05);
         const mfMult = inHell ? 1.85 : 1.30;
         const uProb = (uBaseW * mfMult) / (46 + 32 + 18 * mfMult + 3 * mfMult + uBaseW * mfMult);
         if (rng.nextFloat() < uProb) {
@@ -3040,32 +3117,35 @@ export function simulate30SeedProgressionMilestonesV3(params?: {
       if (missingJ.length > 0 && rng.nextFloat() < (inHell ? 0.24 : 0.10)) {
         const pTrack = 1.35 / (jCap - 1 + 1.35);
         if (rng.nextFloat() < pTrack * 4) grail.add(missingJ[0]);
-        else grail.add(missingJ[rng.nextIntInclusive(0, jCap - 1)]);
+        else grail.add(jewelIds[rng.nextIntInclusive(0, jCap - 1)]);
       }
       if (inHell && rng.nextFloat() < 0.14) {
         grail.add(sunderIds[rng.nextIntInclusive(0, sunderIds.length - 1)]);
       }
 
-      // Endgame Challenge Runs (Uber Diablo [1 worldstone], Red Portal [3 keys], Pinnacle Reaper [3 worldstones in WT2+])
-      if (inHell && worldstones >= 1 && !grail.has('mi.ME01')) {
-        worldstones -= 1;
-        if (rng.nextFloat() < 0.25) grail.add('mi.ME01');
-      }
+      // Endgame Boss MIs (`ME1..ME5`) & 3 Limited Relics strictly aligned with CATALOG.md sources!
+      // - Red Portal (3 keys): `mi.ME1` + `uniq_wt3_reaper_blade` (RELIC01)
+      // - Pinnacle Reaper (WT2+, 3 worldstones): `mi.ME2` + `uniq_wt3_tragoul_crown` (RELIC02)
+      // - WT1 / WT2 / WT3 bosses: `mi.ME3` / `mi.ME4` / `mi.ME5` + `uniq_wt3_nephalem_ring` (RELIC03 in WT3)
       if (inHell && keys >= 3) {
         keys -= 3;
-        const meRed = ['mi.ME02', 'mi.ME03', 'mi.ME04'];
-        for (const mId of meRed) {
-          if (rng.nextFloat() < 0.25) grail.add(mId);
-        }
+        if (rng.nextFloat() < 0.25) grail.add('mi.ME1');
+        if (rng.nextFloat() < 0.12) grail.add('uniq_wt3_reaper_blade');
       }
       if (inWt2Plus && worldstones >= 3) {
         worldstones -= 3;
-        if (rng.nextFloat() < 0.28) grail.add('mi.ME05');
-        if (rng.nextFloat() < 0.16) {
-          const missRelic = relicIds.filter(r => !grail.has(r));
-          if (missRelic.length > 0) grail.add(missRelic[0]);
-          else grail.add(relicIds[rng.nextIntInclusive(0, relicIds.length - 1)]);
-        }
+        if (rng.nextFloat() < 0.28) grail.add('mi.ME2');
+        if (rng.nextFloat() < 0.16) grail.add('uniq_wt3_tragoul_crown');
+      }
+      if (stableWt1Hours !== null && rng.nextFloat() < 0.18) {
+        grail.add('mi.ME3');
+      }
+      if (inWt2Plus && rng.nextFloat() < 0.18) {
+        grail.add('mi.ME4');
+      }
+      if (wt3FirstWinHours !== null) {
+        if (rng.nextFloat() < 0.22) grail.add('mi.ME5');
+        if (rng.nextFloat() < 0.14) grail.add('uniq_wt3_nephalem_ring');
       }
 
       if (fullGrail397Hours === null && grail.size >= GRAIL_397_COLLECTION_REGISTRY_V3.length) {
@@ -3076,7 +3156,7 @@ export function simulate30SeedProgressionMilestonesV3(params?: {
     let uncompletedReason: string | null = null;
     if (fullGrail397Hours === null) {
       const missingRelics = relicIds.filter(r => !grail.has(r)).length;
-      const missingEndMis = miIds.slice(29).filter(m => !grail.has(m)).length;
+      const missingEndMis = ['mi.ME1', 'mi.ME2', 'mi.ME3', 'mi.ME4', 'mi.ME5'].filter(m => !grail.has(m)).length;
       if (missingRelics > 0) uncompletedReason = `ENDGAME_RELIC_TAIL_MISSING_${missingRelics}`;
       else if (missingEndMis > 0) uncompletedReason = `ENDGAME_CHALLENGE_MI_MISSING_${missingEndMis}`;
       else uncompletedReason = `ORDINARY_POOL_COUPON_TAIL_${397 - grail.size}_LEFT`;

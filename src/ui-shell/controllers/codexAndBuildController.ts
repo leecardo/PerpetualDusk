@@ -2802,7 +2802,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       jw.name.toLowerCase().includes(q) || jw.short.toLowerCase().includes(q) || jw.desc.toLowerCase().includes(q)
     );
     const craftAndEndgameGuides = [
-      { title: '共鸣体系总览：双职同系极化共鸣 / 异系破壁共鸣 / 星盘符文共鸣(+35%/级) / 圣杯冠冕共鸣', tag: '圣典第8页 · 特有构建百科', body: '主副同伤害元素触发【同系极化共鸣】(最高-12%穿抗+28%独立增伤，支持100%跨系转伤动态匹配)；不同系触发【异系破壁共鸣】(+急速/+10%减伤+主系免疫时自动异系破免追击)；星盘高塔符文共鸣每级+35%符文掉率；圣杯收集达35%/65%/90%解锁+8%~15%总增伤、符语保底与12h+离线时长！' },
+      { title: '共鸣体系总览：双职同系极化共鸣 / 异系破壁共鸣 / 星盘符文共鸣(+35%/级) / 圣杯冠冕共鸣', tag: '圣典第8页 · 特有构建百科', body: '主副同伤害元素触发【同系极化共鸣】(最高-12%穿抗+28%独立增伤，支持100%跨系转伤动态匹配)；不同系触发【异系破壁共鸣】(+急速/+10%减伤+主系免疫时自动异系破免追击)；星盘高塔符文共鸣每级+35%符文掉率；圣杯收集达35%/65%/90%解锁+8%~15%总增伤与符语保底（离线挂机上限固定72h，不受圣杯增幅）！' },
       { title: '解锁与专武规则：副修6点基石觉醒 / 18点二阶显化 / 流派本命专武限制与默认配武 / 工坊难度门禁', tag: '圣典第8页 · 特有构建百科', body: '副修满6点解锁双职基石(1.12×独立乘区)，满18点解锁跨界实体二阶战场显化；游侠A必持弓弩、游侠B必持标枪、刺客B必持拳爪、苦修/圣堂B/古祭司B必持近战或变形兵刃(未装备时禁放对应武技，切换路线自动配发默认初始武器)；噩梦Lv.36+解锁15粉尘刻面池，Lv.60+解锁世界石凝练基石珠，地狱解锁破免板与苦痛誓约WT0~WT3！' },
       { title: '谐振体系总览：技能硬点互协谐振 / 司辰恒温减帧 & 马赛克保球谐振 / 2+3+华戒双满套 / 基石转伤超载', tag: '圣典第8页 · 特有构建百科', body: '亲手投入的基础技能硬点(1~20)触发同路线双主攻(+20%~36%)与机制槽(+38%)互协谐振；司辰A锁[58..88]恒温直减2帧，马赛克/无相聚气85%不耗球连踢；皇家华戒使套装需求-1实现2件双职套+(N-1)件主套双满套同屏谐振；★元素超载关闭暴击换非物理直伤×1.32稳定独立乘区！' },
       { title: '升华体系总览：四维觉醒(156力/136敏/120精)与25fps档位突破升华 + 圣物四重锻造升华链', tag: '圣典第8页 · 特有构建百科', body: '跨越156力/136敏(1.62×暴伤)/120精或更低FCR/IAS/FHR动作帧即触发阶位升华圣环；装备可通过①底材二段升阶(普通→扩展→精华) → ②FP潜能精铸 → ③特绿定点精铸与地狱天然★T0超越追猎 → ④世界之石瓦尔腐化(28%神级+1技能/-8%敌抗基底)完成四重终局升华！' },
@@ -3031,10 +3031,23 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     });
 
     // 内嵌赫拉迪姆攻略圣典事件委托
-    document.querySelector<HTMLInputElement>('#inpInGameCodexSearch')?.addEventListener('input', e => {
-      this.codexQuery = (e.target as HTMLInputElement).value || '';
-      this.renderCodexView(true);
-    });
+    const codexSearchInp = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch');
+    if (codexSearchInp) {
+      let codexComposing = false;
+      codexSearchInp.addEventListener('compositionstart', () => {
+        codexComposing = true;
+      });
+      codexSearchInp.addEventListener('compositionend', e => {
+        codexComposing = false;
+        this.codexQuery = (e.target as HTMLInputElement).value || '';
+        this.renderCodexView(true);
+      });
+      codexSearchInp.addEventListener('input', e => {
+        if (codexComposing) return;
+        this.codexQuery = (e.target as HTMLInputElement).value || '';
+        this.renderCodexView(true);
+      });
+    }
     document.getElementById('view-codex').addEventListener('click', e => {
       const tabBtn = (e.target as HTMLElement).closest('[data-codex-tab]');
       if (tabBtn) {

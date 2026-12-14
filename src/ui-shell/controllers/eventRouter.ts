@@ -1657,13 +1657,26 @@ export function bindAllEvents() {
   });
 
   // 独立圣杯殿堂分类筛选、检索与幻影构建码
+  const getActiveIdentitySig = () => {
+    const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+    const slotId = typeof ChronicleRuntime !== 'undefined' ? String(ChronicleRuntime.activeSlotId || '') : '';
+    const realm = sl?.realm || 'softcore';
+    return `${realm}:${slotId}`;
+  };
+
   const pushCrossPageOrigin = (fromTab: 'grail' | 'codex') => {
+    const idSig = getActiveIdentitySig();
+    if ((Game as any)._crossPageIdentitySig !== idSig) {
+      (Game as any)._crossPageOriginStack = [];
+      (Game as any)._crossPageIdentitySig = idSig;
+    }
     if (!Array.isArray((Game as any)._crossPageOriginStack)) {
       (Game as any)._crossPageOriginStack = [];
     }
     const stack = (Game as any)._crossPageOriginStack;
     stack.push({
       tab: fromTab,
+      identitySig: idSig,
       grailCat: (Game as any).grailCategoryFilter || 'all',
       grailStatus: (Game as any).grailStatusFilter || 'all',
       grailQuery: (Game as any).grailSearchQuery || '',
@@ -1676,9 +1689,18 @@ export function bindAllEvents() {
   };
 
   const popCrossPageOrigin = () => {
+    const idSig = getActiveIdentitySig();
     const stack = (Game as any)._crossPageOriginStack;
     if (!Array.isArray(stack) || stack.length === 0) return;
     const prev = stack.pop();
+    if (prev.identitySig && prev.identitySig !== idSig) {
+      (Game as any)._crossPageOriginStack = [];
+      (Game as any)._grailDeepLinkTipKey = '';
+      (Game as any)._grailPinnedTipKey = '';
+      renderGrailView(true);
+      SanctuaryBuildAndCodex.syncCodexTabButtonsUI();
+      return;
+    }
     (Game as any)._grailDeepLinkTipKey = '';
     if (prev.tab === 'grail') {
       (Game as any).grailCategoryFilter = prev.grailCat;
@@ -1821,10 +1843,63 @@ export function bindAllEvents() {
     }
   });
 
+  // Keyboard support for Grail cards (`Enter`/`Space` open pinned detail) and layered `Escape` close (`G12, G15`)
+  document.getElementById('view-grail')?.addEventListener('keydown', e => {
+    const target = e.target as HTMLElement;
+    if (e.key === 'Enter' || e.key === ' ') {
+      const cardEl = target.closest('[data-grail-card-open]') as HTMLElement | null;
+      if (cardEl && target === cardEl) {
+        e.preventDefault();
+        const tk = cardEl.getAttribute('data-grail-card-open') || '';
+        (Game as any)._grailPinnedTipKey = (Game as any)._grailPinnedTipKey === tk ? '' : tk;
+        renderGrailView(true);
+      }
+    } else if (e.key === 'Escape') {
+      const phDrawer = document.getElementById('grailPhantomChallengeDrawer');
+      if (phDrawer && !phDrawer.classList.contains('hidden')) {
+        phDrawer.classList.add('hidden');
+        document.getElementById('btnTogglePhantomChallengeDrawer')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('btnTogglePhantomChallengeDrawer')?.focus();
+        return;
+      }
+      if ((Game as any)._grailPinnedTipKey) {
+        (Game as any)._grailPinnedTipKey = '';
+        renderGrailView(true);
+        return;
+      }
+      const side = document.getElementById('grailSidebarPanel');
+      if (side && typeof window !== 'undefined' && window.innerWidth < 1024 && !side.classList.contains('hidden')) {
+        side.classList.add('hidden');
+        document.getElementById('btnToggleGrailVolumeDrawer')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('btnToggleGrailVolumeDrawer')?.focus();
+      }
+    }
+  });
+
+  document.getElementById('view-codex')?.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const nav = document.getElementById('codexSubTabNav');
+      if (nav && typeof window !== 'undefined' && window.innerWidth < 1024 && !nav.classList.contains('hidden')) {
+        nav.classList.add('hidden');
+        nav.classList.remove('flex');
+        document.getElementById('btnToggleCodexNavDrawer')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('btnToggleCodexNavDrawer')?.focus();
+      }
+    }
+  });
+
   document.getElementById('view-codex')?.addEventListener('click', e => {
     const target = e.target as HTMLElement;
     const gotoGrailBtn = target.closest('[data-codex-goto-grail]');
     if (gotoGrailBtn) {
+      const hasHero =
+        typeof ChronicleRuntime === 'undefined' ||
+        typeof ChronicleRuntime.hasActiveCharacter !== 'function' ||
+        ChronicleRuntime.hasActiveCharacter();
+      if (!hasHero) {
+        showToast('尚未创建或激活先驱角色，无法查看圣杯收集状态', 'warn');
+        return;
+      }
       const tipKey = gotoGrailBtn.getAttribute('data-codex-goto-grail') || '';
       pushCrossPageOrigin('codex');
       if (tipKey === 'blessings') {

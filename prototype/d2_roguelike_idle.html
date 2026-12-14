@@ -8812,14 +8812,6 @@ input:focus-visible {
     "ring_1",
     "ring_2"
   ];
-  var UNIQUE_RING_SINGLETON_MECH_KEYS = /* @__PURE__ */ new Set([
-    "set_piece_req_minus_one",
-    "cannot_be_frozen",
-    "dual_element_hit_mana_on_root",
-    "secondary_color_pierce",
-    "highest_converted_elem_pierce",
-    "zero_crit"
-  ]);
   function itemGrantsIgnoreEquipAttrReq(item, ledger, registry) {
     const hasInDef = (defId) => {
       const d = registry.byId.get(defId);
@@ -8981,22 +8973,19 @@ input:focus-visible {
     }
     return { valid: true, satisfiedOrderUids, unsatisfiedItems: [] };
   }
-  function materializeItemEffects(item, equipSlot, ledger, registry, missingDefsOut, suppressUniqueRingMechanism = false) {
+  function materializeItemEffects(item, equipSlot, ledger, registry, missingDefsOut, suppressUniqueRingMechanism = false, seenKeystoneJewelDefIds) {
     if (item.durability && item.durability.current <= 0) {
       return [];
     }
     const originHand = equipSlot === "main_hand" ? "main" : equipSlot === "off_hand" ? "off" : "global";
     const collected = [];
-    const pushFromDef = (defId, uidTag, rollOverrideRaw, stripSingletonRingMech = false) => {
+    const pushFromDef = (defId, uidTag, rollOverrideRaw) => {
       const def = registry.byId.get(defId);
       if (!def) {
         missingDefsOut.push(`${item.uid}:${defId}`);
         return;
       }
       for (const eff of def.effects) {
-        if (stripSingletonRingMech && UNIQUE_RING_SINGLETON_MECH_KEYS.has(eff.key)) {
-          continue;
-        }
         const rawVal = rollOverrideRaw !== void 0 ? rollOverrideRaw : eff.rawValue;
         const normVal = rollOverrideRaw !== void 0 ? eff.unit === "pct_point" ? rollOverrideRaw / 100 : rollOverrideRaw : eff.normalizedValue;
         collected.push({
@@ -9013,8 +9002,8 @@ input:focus-visible {
     if (!hasBaseInnateRoll) {
       pushFromDef(item.baseId, `${item.uid}:base`);
     }
-    if (item.defId !== item.baseId) {
-      pushFromDef(item.defId, `${item.uid}:def`, void 0, suppressUniqueRingMechanism);
+    if (item.defId !== item.baseId && !suppressUniqueRingMechanism) {
+      pushFromDef(item.defId, `${item.uid}:def`);
     }
     item.implicit.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:imp${idx}`, r.rawValue));
     item.fixed.forEach((r, idx) => pushFromDef(r.affixDefId, `${item.uid}:fix${idx}`, r.rawValue));
@@ -9028,27 +9017,6 @@ input:focus-visible {
           id: `${item.uid}:superior::local_ed`,
           key: "local_ed",
           scope: "local_weapon",
-          op: "inc",
-          rawValue: SUPERIOR_BONUS_PCT_PTS_V3,
-          normalizedValue: SUPERIOR_BONUS_PCT_PTS_V3 / 100,
-          unit: "pct_point",
-          condition: { kind: "always" },
-          group: "default",
-          limit: null,
-          sourceId: item.uid,
-          refId: null,
-          fromElement: null,
-          toElement: null,
-          matchTags: [],
-          icdFrames: null,
-          cooldownFrames: null,
-          originHand
-        });
-      } else if (bm?.baseArmor && bm.baseArmor > 0) {
-        collected.push({
-          id: `${item.uid}:superior::armor_inc`,
-          key: "armor",
-          scope: "self",
           op: "inc",
           rawValue: SUPERIOR_BONUS_PCT_PTS_V3,
           normalizedValue: SUPERIOR_BONUS_PCT_PTS_V3 / 100,
@@ -9117,6 +9085,13 @@ input:focus-visible {
         if (!child) {
           missingDefsOut.push(`${item.uid}:missing_socket_child:${childUid}`);
           return;
+        }
+        const childDef = registry.byId.get(child.defId);
+        if (childDef?.tags.includes("keystone_jewel") && seenKeystoneJewelDefIds) {
+          if (seenKeystoneJewelDefIds.has(child.defId)) {
+            return;
+          }
+          seenKeystoneJewelDefIds.add(child.defId);
         }
         pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
         child.rolls.forEach(
@@ -9235,6 +9210,7 @@ input:focus-visible {
       r1Item && r2Item && r1Item.uid !== r2Item.uid && r1Item.quality === "unique" && r2Item.quality === "unique" && r1Item.defId === r2Item.defId
     );
     const distinctSetPieceDefsBySetId = /* @__PURE__ */ new Map();
+    const seenKeystoneJewelDefIds = /* @__PURE__ */ new Set();
     for (const eqSlot of HERO_ACTIVE_EQUIP_SLOTS) {
       const uid8 = slot.equippedUids[eqSlot];
       if (!uid8) continue;
@@ -9244,7 +9220,15 @@ input:focus-visible {
         continue;
       }
       const suppressRingMech = eqSlot === "ring_2" && duplicateUniqueRingOnSlot2;
-      const effs = materializeItemEffects(item, eqSlot, snapshot.ledger, registry, missingDefs, suppressRingMech);
+      const effs = materializeItemEffects(
+        item,
+        eqSlot,
+        snapshot.ledger,
+        registry,
+        missingDefs,
+        suppressRingMech,
+        seenKeystoneJewelDefIds
+      );
       effectsByEquipSlot[eqSlot] = effs;
       allEffects.push(...effs);
       sources.push({
@@ -9297,9 +9281,10 @@ input:focus-visible {
       (a, b) => compareCodePointsV3(a[0], b[0])
     )) {
       const distinctCount = pieceSet.size;
-      const effectivePieces = distinctCount >= 2 && hasRoyalRingGrandeur ? distinctCount + 1 : distinctCount;
+      const maxTierForSet = registry.byId.has(`set_bonus.${setId}.4pc`) ? 4 : registry.byId.has(`set_bonus.${setId}.3pc`) ? 3 : 2;
       for (const reqCount of [2, 3, 4]) {
-        if (effectivePieces < reqCount) continue;
+        const effectiveReq = hasRoyalRingGrandeur && reqCount === maxTierForSet ? Math.max(2, reqCount - 1) : reqCount;
+        if (distinctCount < effectiveReq) continue;
         const bonusDefId = `set_bonus.${setId}.${reqCount}pc`;
         const bonusDef = registry.byId.get(bonusDefId);
         if (!bonusDef) continue;
@@ -9399,7 +9384,9 @@ input:focus-visible {
       const baseDef = registry.byId.get(item.baseId);
       if (baseDef?.baseMeta?.baseArmor) {
         const ethMult = item.flags.ethereal ? ETHEREAL_BASE_MULTIPLIER_V3 : 1;
-        flatArmor += baseDef.baseMeta.baseArmor * ethMult;
+        const isSuperiorArmor = item.quality === "superior" || item.quality === "runeword" && typeof item.origin === "string" && item.origin.startsWith("runeword_superior:");
+        const supMult = isSuperiorArmor ? 1 + SUPERIOR_BONUS_PCT_PTS_V3 / 100 : 1;
+        flatArmor += baseDef.baseMeta.baseArmor * ethMult * supMult;
       }
     }
     for (const eff of allEffects) {
@@ -10249,7 +10236,8 @@ input:focus-visible {
     "pendingStagingMaterials",
     "activeEndgameEncounter",
     "effectivePlayFrames",
-    "mercenaryAlive"
+    "mercenaryAlive",
+    "uncommittedBagUids"
   ]);
   var CHARM_PLACEMENT_ALLOWED_KEYS = /* @__PURE__ */ new Set(["uid", "col", "row", "height"]);
   var VALID_MERCENARY_IDS = /* @__PURE__ */ new Set([
@@ -10562,6 +10550,9 @@ input:focus-visible {
       for (let i = 0; i < slot.groundUids.length; i++) {
         const err = registerContainerUid(slot.groundUids[i], `ground:${slotKey}`, `${sPath}.groundUids[${i}]`);
         if (err) return err;
+      }
+      if (slot.uncommittedBagUids !== void 0 && (!Array.isArray(slot.uncommittedBagUids) || slot.uncommittedBagUids.some((uid8) => typeof uid8 !== "string" || !uid8) || new Set(slot.uncommittedBagUids).size !== slot.uncommittedBagUids.length || slot.uncommittedBagUids.some((uid8) => !slot.bagUids.includes(uid8)))) {
+        return fail("ILLEGAL", `${sPath}.uncommittedBagUids`, "unique_non_empty_uid_array", slot.uncommittedBagUids, "Invalid uncommitted expedition UID list");
       }
       if (slot.loadouts.length > 8) {
         return fail("FULL", `${sPath}.loadouts`, "<= 8", slot.loadouts.length, "Max 8 loadout presets per character (Q92)");
@@ -14297,7 +14288,7 @@ input:focus-visible {
     "merc_helm",
     "merc_armor"
   ];
-  function materializeMercItemEffects(item, equipSlot, ledger, registry) {
+  function materializeMercItemEffects(item, equipSlot, ledger, registry, seenKeystoneJewelDefIds) {
     if (item.durability && item.durability.current <= 0) {
       return [];
     }
@@ -14352,34 +14343,61 @@ input:focus-visible {
           cooldownFrames: null,
           originHand
         });
-      } else if (bm?.baseArmor && bm.baseArmor > 0) {
-        out.push({
-          id: `${item.uid}:superior::armor_inc`,
-          key: "armor",
-          scope: "self",
-          op: "inc",
-          rawValue: 15,
-          normalizedValue: 0.15,
-          unit: "pct_point",
-          condition: { kind: "always" },
-          group: "default",
-          limit: null,
-          sourceId: item.uid,
-          refId: null,
-          fromElement: null,
-          toElement: null,
-          matchTags: [],
-          icdFrames: null,
-          cooldownFrames: null,
-          originHand
-        });
       }
+    }
+    if (item.flags.corrupted && item.flags.corruptModEffectId === "res_all_8") {
+      out.push({
+        id: `${item.uid}:corrupt::res_all_8`,
+        key: "res_all",
+        scope: "self",
+        op: "flat",
+        rawValue: 8,
+        normalizedValue: 0.08,
+        unit: "pct_point",
+        condition: { kind: "always" },
+        group: "default",
+        limit: null,
+        sourceId: item.uid,
+        refId: null,
+        fromElement: null,
+        toElement: null,
+        matchTags: [],
+        icdFrames: null,
+        cooldownFrames: null,
+        originHand
+      });
+    } else if (item.flags.corrupted && item.flags.corruptModEffectId === "max_life_minus_5pct") {
+      out.push({
+        id: `${item.uid}:corrupt::max_life_minus_5pct`,
+        key: "life",
+        scope: "self",
+        op: "inc",
+        rawValue: -5,
+        normalizedValue: -0.05,
+        unit: "pct_point",
+        condition: { kind: "always" },
+        group: "default",
+        limit: null,
+        sourceId: item.uid,
+        refId: null,
+        fromElement: null,
+        toElement: null,
+        matchTags: [],
+        icdFrames: null,
+        cooldownFrames: null,
+        originHand
+      });
     }
     if (item.quality !== "runeword") {
       item.sockets.forEach((cUid, sIdx) => {
         if (!cUid) return;
         const child = ledger[cUid];
         if (!child) return;
+        const childDef = registry.byId.get(child.defId);
+        if (childDef?.tags.includes("keystone_jewel") && seenKeystoneJewelDefIds) {
+          if (seenKeystoneJewelDefIds.has(child.defId)) return;
+          seenKeystoneJewelDefIds.add(child.defId);
+        }
         pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
         child.rolls.forEach(
           (r, rIdx) => pushFromDef(r.affixDefId, `${item.uid}:soc${sIdx}:${child.uid}:r${rIdx}`, r.rawValue)
@@ -14441,6 +14459,7 @@ input:focus-visible {
     const offBaseDef = offItem ? params.registry.byId.get(offItem.baseId) : void 0;
     const offBroken = Boolean(offItem?.durability && offItem.durability.current <= 0);
     const hasShieldEquipped = spec.canEquipShield && !offBroken && offBaseDef?.baseMeta?.slotGroup === "shield";
+    const seenMercKeystoneJewelDefIds = /* @__PURE__ */ new Set();
     for (const eqSlot of MERC_EQUIP_SLOTS) {
       if (eqSlot === "merc_weapon" && weaponItem && !weaponValidForAttack) continue;
       if (eqSlot === "merc_off_hand" && !hasShieldEquipped) continue;
@@ -14450,9 +14469,16 @@ input:focus-visible {
       if (!it || it.durability && it.durability.current <= 0) continue;
       const bDef = params.registry.byId.get(it.baseId);
       if (bDef?.baseMeta?.baseArmor) {
-        flatArmor += bDef.baseMeta.baseArmor * (it.flags.ethereal ? 1.5 : 1);
+        const isSuperiorArmor = it.quality === "superior" || it.quality === "runeword" && typeof it.origin === "string" && it.origin.startsWith("runeword_superior:");
+        flatArmor += bDef.baseMeta.baseArmor * (it.flags.ethereal ? 1.5 : 1) * (isSuperiorArmor ? 1.15 : 1);
       }
-      const effs = materializeMercItemEffects(it, eqSlot, params.ledger, params.registry);
+      const effs = materializeMercItemEffects(
+        it,
+        eqSlot,
+        params.ledger,
+        params.registry,
+        seenMercKeystoneJewelDefIds
+      );
       ownEffectsBySlot[eqSlot] = effs;
       allMercSelfEffects.push(...effs);
     }
@@ -15619,6 +15645,24 @@ input:focus-visible {
       ledger: params.ledger,
       registry: params.registry
     });
+    const HARD_ROUTE_HOLDING_REJECT_CODES = /* @__PURE__ */ new Set([
+      "OFFHAND_ALONE_NO_MAINHAND",
+      "TWO_HANDED_BLOCKS_OFFHAND",
+      "QUIVER_INCOMPATIBLE_MAINHAND",
+      "DUAL_WIELD_UNAUTHORIZED",
+      "MULTIPLE_FULL_REPLACEMENTS",
+      "REPLACE_CONFLICTS_WITH_HARD_ACTION_CONDITION",
+      "SCATTER_FORBIDDEN_CONFLICT"
+    ]);
+    for (const v of routeHolding.violations) {
+      if (HARD_ROUTE_HOLDING_REJECT_CODES.has(v.code)) {
+        blockingErrors.push({
+          code: "ROUTE_HOLDING_OR_REPLACEMENT_ILLEGAL",
+          field: v.equipSlot === "global" ? "equippedUids" : `equippedUids.${v.equipSlot}`,
+          detail: `${v.code}: ${v.detail}`
+        });
+      }
+    }
     const activeKeystoneJewelIds = [];
     const duplicateKeystoneJewelIds = [];
     const overCapKeystoneJewelIds = [];
@@ -16124,7 +16168,9 @@ input:focus-visible {
     return Math.max(0, activeFrames) / (V3_FRAMES_PER_SECOND * 3600);
   }
   function resolveCurrentTerrorZoneNodeIdV3(clearedHellNodeIds, effectivePlayFrames) {
-    const valid = clearedHellNodeIds.filter((id) => MAP_NODE_BY_ID_V3[id] && !MAP_NODE_BY_ID_V3[id].isCamp).sort((a, b) => MAP_NODE_BY_ID_V3[a].nodeNumber - MAP_NODE_BY_ID_V3[b].nodeNumber);
+    const valid = Array.from(
+      new Set(clearedHellNodeIds.filter((id) => MAP_NODE_BY_ID_V3[id] && !MAP_NODE_BY_ID_V3[id].isCamp))
+    ).sort((a, b) => MAP_NODE_BY_ID_V3[a].nodeNumber - MAP_NODE_BY_ID_V3[b].nodeNumber);
     if (valid.length === 0) return null;
     const hourBucket = Math.floor(Math.max(0, effectivePlayFrames) / (V3_FRAMES_PER_SECOND * 3600));
     return valid[hourBucket % valid.length];
@@ -16215,8 +16261,8 @@ input:focus-visible {
       ticketCost: 1,
       stagesCount: 1,
       monsterLevel: 99,
-      mechanicSummary: "\u5730\u72F1\u901A\u5173\u89E3\u9501\uFF1B\u6D88\u80171\u679A\u4E16\u754C\u77F3\uFF0C\u6BCF250F\u9644\u52A05%\u6700\u5927\u751F\u547D\u62A4\u76FE\uFF0C\u51FB\u8D25\u4EA7\u51FA\u7A00\u6709\u661F\u6838/\u8150\u5316\u5370\u4E0E\u4E13\u5C5E\u7279\u7EFF",
-      correspondingMeIds: ["mi.ME01"]
+      mechanicSummary: "\u5730\u72F1\u901A\u5173\u89E3\u9501\uFF1B\u6D88\u80171\u679A\u4E16\u754C\u77F3\uFF0C\u6BCF250F\u9644\u52A05%\u6700\u5927\u751F\u547D\u62A4\u76FE\uFF0C\u51FB\u8D25\u5FC5\u4EA7\u7A00\u6709\u661F\u6838\u4E0E\u8150\u5316\u5370",
+      correspondingMeIds: []
     },
     red_portal: {
       challengeId: "red_portal",
@@ -16225,8 +16271,8 @@ input:focus-visible {
       ticketCost: 3,
       stagesCount: 3,
       monsterLevel: 99,
-      mechanicSummary: "\u4E94\u5E55\u5730\u72F1\u9996\u9886\u9996\u6740\u5404\u63891\u94A5\uFF08\u590D\u523710%\uFF09\uFF1B\u6D88\u80173\u94A5\u8FDE\u7EED\u8FCE\u6218\u4E09\u9996\u9886\u4E0D\u56DE\u8425\uFF0C\u95E8\u7968\u5F00\u6218\u539F\u5B50\u6263\u9664",
-      correspondingMeIds: ["mi.ME02", "mi.ME03", "mi.ME04"]
+      mechanicSummary: "\u4E94\u5E55\u5730\u72F1\u9996\u9886\u9996\u6740\u5404\u63891\u94A5\uFF08\u590D\u523710%\uFF09\uFF1B\u6D88\u80173\u94A5\u8FDE\u7EED\u8FCE\u6218\u4E09\u9996\u9886\u4E0D\u56DE\u8425\uFF0C\u95E8\u7968\u5F00\u6218\u539F\u5B50\u6263\u9664\uFF0C\u6389\u843D\u7EA2\u95E8\u7279\u7EFF ME1 \u4E0E\u593A\u9B42\u51A5\u9570",
+      correspondingMeIds: ["mi.ME1"]
     },
     pinnacle_reaper: {
       challengeId: "pinnacle_reaper",
@@ -16235,8 +16281,8 @@ input:focus-visible {
       ticketCost: 3,
       stagesCount: 1,
       monsterLevel: 99,
-      mechanicSummary: "WT2\u901A\u5173\u89E3\u9501\uFF1B\u6D88\u80173\u679A\u4E16\u754C\u77F3\uFF0C\u534A\u8840\u4EE5\u4E0B\u7981\u7EDD\u81EA\u7136\u56DE\u590D\uFF0C\u6389\u843D\u7EC8\u5C40\u4E09\u5723\u7269\u4E0E\u6B7B\u795E\u7279\u7EFF",
-      correspondingMeIds: ["mi.ME05"]
+      mechanicSummary: "WT2\u901A\u5173\u89E3\u9501\uFF1B\u6D88\u80173\u679A\u4E16\u754C\u77F3\uFF0C\u534A\u8840\u4EE5\u4E0B\u7981\u7EDD\u81EA\u7136\u56DE\u590D\uFF0C\u6389\u843D\u6B7B\u795E\u7279\u7EFF ME2 \u4E0E\u661F\u9AB8\u521B\u4E16\u5195",
+      correspondingMeIds: ["mi.ME2"]
     }
   };
   function computeTrackedSubpoolProbabilityV3(params) {
@@ -16348,13 +16394,16 @@ input:focus-visible {
     if (!routeKey) return [];
     const kit = ROUTE_KITS_V3[routeKey];
     if (!kit) return [];
-    const allowed = [...kit.weaponRule.allowedMainHandFamilies];
+    const allowed = Array.isArray(kit.weaponRule.allowedMainHandFamilies) ? [...kit.weaponRule.allowedMainHandFamilies] : [kit.weaponRule.starterMainBaseFamily];
+    if (kit.weaponRule.starterOffBaseFamily) {
+      allowed.push(kit.weaponRule.starterOffBaseFamily);
+    }
     if (allowed.some((f) => ["b10", "b11", "b12", "b14"].includes(f))) {
       allowed.push("b36");
     } else if (kit.weaponRule.requiresShield) {
       allowed.push("b33", "b34", "b35");
     }
-    return [...new Set(allowed)];
+    return [...new Set(allowed.filter((f) => Boolean(BASE_FAMILY_SPECS_V3[f])))];
   }
   function doesFamilyMatchActBossBias(familyCode, bias) {
     if (!bias) return false;
@@ -16439,12 +16488,17 @@ input:focus-visible {
     };
     if (params.rng.nextFloat() < 0.1) addStagedMat("shard", 1 * matMult);
     if (params.frozenEntry.difficulty === "hell" && params.monster.tier === "elite") {
-      if (params.rng.nextFloat() < 0.01) addStagedMat("worldstone", 1);
+      if (params.rng.nextFloat() < 0.01) addStagedMat("worldstone", 1 * matMult);
     }
     if (params.frozenEntry.difficulty === "hell" && params.monster.tier === "boss") {
-      if (params.rng.nextFloat() < 0.02) addStagedMat("star_core", 1);
-      if (params.rng.nextFloat() < 0.05) addStagedMat("corrupt_seal", 1);
-      if (node.isActBoss) {
+      if (params.frozenEntry.challengeId === "uber_diablo") {
+        addStagedMat("star_core", 1);
+        addStagedMat("corrupt_seal", 1);
+      } else {
+        if (params.rng.nextFloat() < 0.02) addStagedMat("star_core", 1 * matMult);
+        if (params.rng.nextFloat() < 0.05) addStagedMat("corrupt_seal", 1 * matMult);
+      }
+      if (node.isActBoss && !params.frozenEntry.challengeId) {
         if (params.firstHellActBossKill || params.rng.nextFloat() < 0.1) {
           addStagedMat("key", 1);
         }
@@ -16490,10 +16544,10 @@ input:focus-visible {
         );
       }
     }
-    if (params.monster.tier === "boss" && node.isActBoss && node.actBossIndex) {
+    if (params.monster.tier === "boss" && !params.frozenEntry.challengeId && node.isActBoss && node.actBossIndex) {
       const mbList = ALL_34_MIS_V3.filter((m) => m.miSubkind === "act_boss");
       const mbSpec = mbList[node.actBossIndex - 1];
-      if (mbSpec && params.rng.nextFloat() < 0.05) {
+      if (mbSpec && isStageUnlockedInDifficulty(mbSpec.stage, params.frozenEntry.difficulty, false) && params.rng.nextFloat() < 0.05) {
         candidateDrops.push(
           generateMonsterInfrequentV3({
             uid: nextUid(),
@@ -16508,15 +16562,32 @@ input:focus-visible {
         );
       }
     }
-    if (params.monster.tier === "boss" && params.frozenEntry.challengeId) {
-      const chSpec = ENDGAME_CHALLENGES_V3[params.frozenEntry.challengeId];
-      if (chSpec && params.rng.nextFloat() < 0.08) {
-        const meId = chSpec.correspondingMeIds[params.rng.nextIntInclusive(0, chSpec.correspondingMeIds.length - 1)];
+    if (params.monster.tier === "boss" && params.frozenEntry.difficulty === "hell") {
+      let eligibleMeIds = [];
+      let eligibleRelicIds = [];
+      if (params.frozenEntry.challengeId === "red_portal") {
+        eligibleMeIds = ["mi.ME1"];
+        eligibleRelicIds = ["uniq_wt3_reaper_blade"];
+      } else if (params.frozenEntry.challengeId === "pinnacle_reaper") {
+        eligibleMeIds = ["mi.ME2"];
+        eligibleRelicIds = ["uniq_wt3_tragoul_crown"];
+      } else if (!params.frozenEntry.challengeId) {
+        if (params.frozenEntry.worldTier === 1) {
+          eligibleMeIds = ["mi.ME3"];
+        } else if (params.frozenEntry.worldTier === 2) {
+          eligibleMeIds = ["mi.ME4"];
+        } else if (params.frozenEntry.worldTier === 3) {
+          eligibleMeIds = ["mi.ME5"];
+          eligibleRelicIds = ["uniq_wt3_nephalem_ring"];
+        }
+      }
+      if (eligibleMeIds.length > 0 && params.rng.nextFloat() < 0.08) {
+        const meId = eligibleMeIds[params.rng.nextIntInclusive(0, eligibleMeIds.length - 1)];
         candidateDrops.push(
           generateMonsterInfrequentV3({
             uid: nextUid(),
             miIdOrAlias: meId,
-            ilvl: 99,
+            ilvl: Math.max(ilvl, params.frozenEntry.challengeId ? 99 : ilvl),
             location: { kind: "ground", slotId: sl.slotId },
             rng: params.rng,
             registry: params.registry,
@@ -16525,9 +16596,10 @@ input:focus-visible {
           })
         );
       }
-      if ((params.frozenEntry.challengeId === "pinnacle_reaper" || params.frozenEntry.worldTier === 3) && params.rng.nextFloat() < 0.01) {
+      if (eligibleRelicIds.length > 0 && params.rng.nextFloat() < 0.01) {
+        const relicPool = ENDGAME_3_RELICS_V3.filter((r) => eligibleRelicIds.includes(r.id));
         const relic = pickWeightedFromTrackedPool(
-          ENDGAME_3_RELICS_V3,
+          relicPool,
           () => 1,
           params.frozenEntry.trackedTargetId,
           (r, tid) => r.id === tid || r.aliasCode === tid,
@@ -16538,7 +16610,7 @@ input:focus-visible {
             instantiateFixedCatalogItemV3({
               uid: nextUid(),
               idOrAlias: relic.id,
-              ilvl: 99,
+              ilvl: Math.max(ilvl, params.frozenEntry.challengeId ? 99 : ilvl),
               location: { kind: "ground", slotId: sl.slotId },
               origin: `drop:endgame_relic:${relic.id}`
             })
@@ -16606,7 +16678,7 @@ input:focus-visible {
         const blueW = 32;
         const rareW = 18 * mfFactor;
         const setW = eligibleSets.length > 0 ? 3 * mfFactor : 0;
-        const baseUniqW = eligibleUniques.length > 0 ? Math.min(3, 1 + Math.max(0, pityMisses - 200) * 0.05) : 0;
+        const baseUniqW = eligibleUniques.length > 0 ? Math.min(3, 1 + Math.max(0, pityMisses - 199) * 0.05) : 0;
         const uniqW = baseUniqW * mfFactor;
         const qTotal = whiteW + blueW + rareW + setW + uniqW;
         let qDraw = params.rng.nextFloat() * qTotal;
@@ -16852,6 +16924,8 @@ input:focus-visible {
         drop.location = { kind: "bag", slotId: sl.slotId };
         params.snapshot.ledger[drop.uid] = drop;
         sl.bagUids.push(drop.uid);
+        if (!sl.uncommittedBagUids) sl.uncommittedBagUids = [];
+        sl.uncommittedBagUids.push(drop.uid);
         keptItemUids.push(drop.uid);
       } else if (sl.stagingUids.length < effectiveStagingCap) {
         drop.location = { kind: "staging", slotId: sl.slotId };
@@ -16863,17 +16937,6 @@ input:focus-visible {
         drop.location = { kind: "ground", slotId: sl.slotId };
         params.snapshot.ledger[drop.uid] = drop;
         sl.groundUids.push(drop.uid);
-        return {
-          frozenByFullStaging: true,
-          blockReason: "HIGH_VALUE_STAGING_FULL_10",
-          xpGained: xp,
-          goldStaged: gold,
-          materialsStaged: stagedMats,
-          keptItemUids,
-          stagedHighValueUids,
-          autoSalvagedCount,
-          nextUniquePityMissCount: pityMisses
-        };
       }
     }
     return {
@@ -16897,6 +16960,9 @@ input:focus-visible {
     if (!gk) return false;
     if (!snapshot.account.unlockedGrailKeys.includes(gk)) {
       snapshot.account.unlockedGrailKeys.push(gk);
+      if (snapshot.account.unlockedGrailKeys.length >= GRAIL_397_COLLECTION_REGISTRY_V3.length) {
+        snapshot.account.cosmeticFullGrailUnlocked = true;
+      }
       return true;
     }
     return false;
@@ -16945,6 +17011,7 @@ input:focus-visible {
       delete params.snapshot.ledger[gUid];
     }
     sl.groundUids = [];
+    sl.uncommittedBagUids = [];
     const depositedGold = sl.pendingStagingGold ?? 0;
     params.snapshot.account.gold += depositedGold;
     sl.pendingStagingGold = 0;
@@ -17014,8 +17081,12 @@ input:focus-visible {
     }
     sl.stagingUids = [];
     sl.groundUids = [];
-    if (params.uncommittedBagUids && params.uncommittedBagUids.length > 0) {
-      const dropSet = new Set(params.uncommittedBagUids);
+    const combinedUncommittedBag = [
+      ...sl.uncommittedBagUids ?? [],
+      ...params.uncommittedBagUids ?? []
+    ];
+    if (combinedUncommittedBag.length > 0) {
+      const dropSet = new Set(combinedUncommittedBag);
       sl.bagUids = sl.bagUids.filter((uid8) => {
         if (dropSet.has(uid8)) {
           delete params.snapshot.ledger[uid8];
@@ -17025,6 +17096,8 @@ input:focus-visible {
         return true;
       });
     }
+    sl.uncommittedBagUids = [];
+    sl.activeCharmPlacements = sl.activeCharmPlacements?.filter((p) => !lostItemUids.includes(p.uid));
     const lostGold = sl.pendingStagingGold ?? 0;
     const lostMaterials = { ...sl.pendingStagingMaterials ?? {} };
     sl.pendingStagingGold = 0;
@@ -17051,16 +17124,19 @@ input:focus-visible {
     const spec = ENDGAME_CHALLENGES_V3[params.challengeId];
     if (!spec) return { ok: false, code: "ILLEGAL", reason: "UNKNOWN_CHALLENGE" };
     const clearedWts = new Set(sl.clearedHellWorldTierD15 ?? []);
-    if (params.challengeId === "uber_diablo" && !clearedWts.has(0)) {
+    if (params.challengeId === "uber_diablo" && clearedWts.size === 0) {
       return { ok: false, code: "ILLEGAL", reason: "REQUIRES_HELL_WT0_CLEAR" };
     }
     if (params.challengeId === "red_portal" && sl.unlockedDifficulty !== "hell") {
       return { ok: false, code: "ILLEGAL", reason: "REQUIRES_HELL_UNLOCKED" };
     }
-    if (params.challengeId === "pinnacle_reaper" && !clearedWts.has(2)) {
+    if (params.challengeId === "pinnacle_reaper" && !clearedWts.has(2) && !clearedWts.has(3)) {
       return { ok: false, code: "ILLEGAL", reason: "REQUIRES_HELL_WT2_CLEAR" };
     }
-    const wt = Math.min(sl.unlockedWorldTier ?? 0, params.worldTier ?? (sl.unlockedWorldTier ?? 0));
+    const wt = Math.max(
+      0,
+      Math.min(sl.unlockedWorldTier ?? 0, params.worldTier ?? (sl.unlockedWorldTier ?? 0))
+    );
     const haveTickets = params.snapshot.account.materials[spec.ticketMaterialKey] ?? 0;
     if (haveTickets < spec.ticketCost) {
       return {
@@ -17695,6 +17771,9 @@ input:focus-visible {
         if (!spec || spec.magicOnlyExtreme) {
           return makeFail("ILLEGAL", "affixDefId", "regular_non_exclusive_affix", roll.affixDefId, "Blue-exclusive affix has no higher tier");
         }
+        if (item.quality === "magic" && spec.pool === "special") {
+          return makeFail("ILLEGAL", "affixDefId", "regular_affix_on_magic", roll.affixDefId, "Blue items can only upgrade regular affixes (ECONOMY.md line 37)");
+        }
         if (roll.tier <= 1) {
           return makeFail("ILLEGAL", "roll.tier", ">= 2", roll.tier, "T1/T0 affix cannot be upgraded further (T0 cannot be forged)");
         }
@@ -17906,6 +17985,27 @@ input:focus-visible {
               "Dismantling a completed Runeword destroys all socketed runes and requires 2nd confirmation (ECONOMY.md line 33)"
             );
           }
+          if (item.location.kind === "equipped" && item.location.slotId === sl.slotId) {
+            const simClone = deepCloneV3(snapshot);
+            const simTarget = simClone.ledger[req.itemUid];
+            const wasSupSim = simTarget.origin.startsWith("runeword_superior:");
+            for (const cUid of occupiedChildren) delete simClone.ledger[cUid];
+            simTarget.sockets = Array(simTarget.sockets.length).fill(null);
+            simTarget.defId = simTarget.baseId;
+            simTarget.quality = wasSupSim ? "superior" : "normal";
+            simTarget.origin = `dismantled_runeword:${simTarget.baseId}`;
+            const reqCheck = verifyAcyclicEquipmentRequirementsV3(simClone.slots[sl.slotId], simClone.ledger, registry);
+            if (!reqCheck.valid) {
+              const failItem = reqCheck.unsatisfiedItems[0];
+              return makeFail(
+                "ILLEGAL",
+                "equip_requirements_after_unsocket",
+                failItem.required,
+                failItem.actual,
+                `Dismantling equipped runeword breaks equipment requirements (${failItem.reason})`
+              );
+            }
+          }
           riskWarnings.push(`DESTROYS_RUNEWORD_RUNES:${occupiedChildren.length}`);
           outcomeSummary = `\u62C6\u9664\u7B26\u8BED\uFF1A\u8FD4\u8FD8\u7A7A\u767D\u6709\u5B54\u5E95\u6750 ${item.baseId}\uFF0C\u9500\u6BC1\u5DF2\u9576 ${occupiedChildren.length} \u679A\u7B26\u6587`;
           execFn = (next) => {
@@ -17917,7 +18017,7 @@ input:focus-visible {
             target.sockets = Array(target.sockets.length).fill(null);
             target.defId = target.baseId;
             target.quality = wasSuperior ? "superior" : "normal";
-            target.origin = wasSuperior ? "drop:superior_base" : "drop:white_base";
+            target.origin = `dismantled_runeword:${target.baseId}`;
             target.revision += 1;
             return { fpSpent: 0, resultUid: target.uid, detail: `dismantled_runeword:${occupiedChildren.length}` };
           };
@@ -17932,6 +18032,21 @@ input:focus-visible {
               freeBag + freeStash,
               "Insufficient space to return unsocketed jewels/runes intact"
             );
+          }
+          if (item.location.kind === "equipped" && item.location.slotId === sl.slotId) {
+            const simClone = deepCloneV3(snapshot);
+            simClone.ledger[req.itemUid].sockets = Array(item.sockets.length).fill(null);
+            const reqCheck = verifyAcyclicEquipmentRequirementsV3(simClone.slots[sl.slotId], simClone.ledger, registry);
+            if (!reqCheck.valid) {
+              const failItem = reqCheck.unsatisfiedItems[0];
+              return makeFail(
+                "ILLEGAL",
+                "equip_requirements_after_unsocket",
+                failItem.required,
+                failItem.actual,
+                `Unsocketing equipped item breaks equipment requirements (${failItem.reason})`
+              );
+            }
           }
           outcomeSummary = `\u5B8C\u6574\u5378\u5D4C\uFF1A\u8FD4\u8FD8 ${occupiedChildren.length} \u4EF6\u9576\u5D4C\u7269\u81F3\u884C\u56CA/\u5171\u4EAB\u4ED3`;
           execFn = (next) => {
@@ -18134,20 +18249,23 @@ input:focus-visible {
     const prep = validateAndPrepareWorkshopCraft(nextSnapshot, req, registry);
     if ("ok" in prep && prep.ok === false) return prep;
     const valid = prep;
-    const workshopRng = Xorshift32StreamV3.fromSnapshot(nextSnapshot.rng.workshop);
+    const dryClone = deepCloneV3(nextSnapshot);
+    const dryRng = Xorshift32StreamV3.fromSnapshot(dryClone.rng.workshop);
     try {
-      const out = valid.executeOnClone(nextSnapshot, workshopRng);
-      nextSnapshot.rng.workshop = workshopRng.snapshot();
-      return {
-        ok: true,
-        preview: valid.preview,
-        fpSpent: out.fpSpent,
-        resultUid: out.resultUid,
-        detail: out.detail
-      };
+      valid.executeOnClone(dryClone, dryRng);
     } catch (e) {
       return makeFail("ILLEGAL", "post_craft_check", "valid_equipment_state", req.itemUid, e?.message || "Craft broke equipment constraints");
     }
+    const workshopRng = Xorshift32StreamV3.fromSnapshot(nextSnapshot.rng.workshop);
+    const out = valid.executeOnClone(nextSnapshot, workshopRng);
+    nextSnapshot.rng.workshop = workshopRng.snapshot();
+    return {
+      ok: true,
+      preview: valid.preview,
+      fpSpent: out.fpSpent,
+      resultUid: out.resultUid,
+      detail: out.detail
+    };
   }
   function executeOrangeRecipeCraftOnSnapshotV3(params) {
     const { nextSnapshot, slotId, sourceBlueUid, registry } = params;
@@ -18288,7 +18406,8 @@ input:focus-visible {
     const eligibleUids = [];
     const excludedItems = [];
     const totalYield = { dust: 0, shard: 0, essences: {} };
-    for (const uid8 of candidateUids) {
+    const uniqueCandidateUids = Array.from(new Set(candidateUids));
+    for (const uid8 of uniqueCandidateUids) {
       const item = snapshot.ledger[uid8];
       if (!item) continue;
       if (item.flags.frozenHeritage) {
@@ -18344,16 +18463,19 @@ input:focus-visible {
         `Item "${itemUids[0]}" cannot be salvaged (${ex?.reason ?? "NOT_ACCESSIBLE"})`
       );
     }
+    if (!sl.atSafeZone && preview.eligibleUids.some((uid8) => nextSnapshot.ledger[uid8]?.location.kind === "stash")) {
+      return makeFail("UNSAFE", "atSafeZone", true, false, "Must be at camp to salvage from shared stash");
+    }
     for (const uid8 of preview.eligibleUids) {
       const it = nextSnapshot.ledger[uid8];
       if (!it) continue;
       if (it.location.kind === "stash") {
-        if (!sl.atSafeZone) {
-          return makeFail("UNSAFE", "atSafeZone", true, false, "Must be at camp to salvage from shared stash");
-        }
         nextSnapshot.account.sharedStashUids = nextSnapshot.account.sharedStashUids.filter((x) => x !== uid8);
       } else if (it.location.kind === "bag") {
         sl.bagUids = sl.bagUids.filter((x) => x !== uid8);
+        if (sl.uncommittedBagUids) {
+          sl.uncommittedBagUids = sl.uncommittedBagUids.filter((x) => x !== uid8);
+        }
       } else if (it.location.kind === "staging") {
         sl.stagingUids = sl.stagingUids.filter((x) => x !== uid8);
       }
@@ -18477,6 +18599,13 @@ input:focus-visible {
     }
     const item = nextSnapshot.ledger[itemUid];
     if (!item) return makeFail("ILLEGAL", "itemUid", "existing_uid", itemUid, "Item not found");
+    if (item.flags.frozenHeritage) {
+      return makeFail("UNSAFE", "flags.frozenHeritage", false, true, "Frozen expert heritage item cannot be repaired");
+    }
+    const repairAccessible = item.location.kind === "stash" || (item.location.kind === "bag" || item.location.kind === "equipped") && item.location.slotId === sl.slotId;
+    if (!repairAccessible) {
+      return makeFail("OCCUPIED", "item.location", `stash|own_slot:${sl.slotId}`, item.location, "Item is not accessible for repair");
+    }
     if (item.flags.ethereal) {
       return makeFail("ILLEGAL", "flags.ethereal", false, true, "Ethereal items cannot be repaired (ECONOMY.md line 18)");
     }
@@ -18805,7 +18934,7 @@ input:focus-visible {
             if (addNode(`grail:${mi.id}`, "grail_item", step, [z])) changed = true;
           }
         } else {
-          const ch = mi.aliasCode === "ME01" ? "challenge:uber_diablo" : mi.aliasCode === "ME05" ? "challenge:pinnacle_reaper" : "challenge:red_portal";
+          const ch = mi.aliasCode === "ME1" ? "challenge:red_portal" : mi.aliasCode === "ME2" ? "challenge:pinnacle_reaper" : mi.aliasCode === "ME3" ? "zone:hell_wt1:D15" : mi.aliasCode === "ME4" ? "zone:hell_wt2:D15" : "zone:hell_wt3:D15";
           if (has(ch)) {
             if (addNode(`grail:${mi.id}`, "grail_item", step, [ch])) changed = true;
           }
@@ -18823,8 +18952,9 @@ input:focus-visible {
         }
       }
       for (const rel of ENDGAME_3_RELICS_V3) {
-        if (has("challenge:pinnacle_reaper") && has("zone:hell_wt3:D15")) {
-          if (addNode(`grail:${rel.id}`, "grail_item", step, ["challenge:pinnacle_reaper", "zone:hell_wt3:D15"])) changed = true;
+        const relPred = rel.aliasCode === "RELIC01" ? "challenge:red_portal" : rel.aliasCode === "RELIC02" ? "challenge:pinnacle_reaper" : "zone:hell_wt3:D15";
+        if (has(relPred)) {
+          if (addNode(`grail:${rel.id}`, "grail_item", step, [relPred])) changed = true;
         }
       }
     }
@@ -19143,14 +19273,7 @@ input:focus-visible {
         effects: sheet.effects,
         attributes: sheet.attributes,
         activeSunders: sheet.activeSunders,
-        actorPersonalPiercePctPts: [
-          sheet.personalPiercePctPts[0],
-          sheet.personalPiercePctPts[1],
-          sheet.personalPiercePctPts[2] + (stage === "hell" ? 18 : 0),
-          sheet.personalPiercePctPts[3],
-          sheet.personalPiercePctPts[4],
-          sheet.personalPiercePctPts[5]
-        ],
+        actorPersonalPiercePctPts: sheet.personalPiercePctPts,
         target: {
           targetId: "walkthrough_mon",
           targetKind: "monster",
@@ -19200,7 +19323,7 @@ input:focus-visible {
       heroLevel: 20,
       weaponBaseId: "b10.1",
       weaponSockets: 0,
-      keyCraftOrSource: "\u666E\u901A D15 \u84DD\u5E95\u730E\u5F13 + \u7BAD\u888B\uFF08\u6280\u80FD\u539F\u751F 40% \u7269\u8F6C\u51B0\u8BD5\u5FAA\u73AF\uFF09",
+      keyCraftOrSource: "\u666E\u901A D15 \u84DD\u5E95\u730E\u5F13 + \u7BAD\u888B\uFF08\u5F00\u8352\u7269\u7406\u76F4\u4F24 + \u526F\u7CFB\u975E\u9012\u5F52\u8F6C\u8BD1\uFF09",
       materialsSpent: { gold: 0 },
       coldConversionRatio: Number(s1Eval.coldConvRatio.toFixed(3)),
       targetColdResBeforePierce: s1Eval.monColdRes,
@@ -19220,18 +19343,11 @@ input:focus-visible {
       location: { kind: "bag", slotId: "r1" },
       rng,
       registry,
-      forceSockets: 0,
+      forceSockets: 2,
       forceEthereal: false
     });
     snap.ledger[nmBow.uid] = nmBow;
     snap.slots.r1.bagUids.push(nmBow.uid);
-    snap.account.materials.worldstone = 1;
-    const punchRes = executeWorkshopCraftOnSnapshotV3(
-      snap,
-      { slotId: "r1", itemUid: nmBow.uid, action: "socket_punch", targetSocketCount: 2 },
-      registry
-    );
-    if (isIntentFailureV3(punchRes)) throw new Error(`Walkthrough bow punch failed: ${punchRes.reason}`);
     const r1Spec = ALL_33_RUNES_V3.find((r) => r.runeNumber === 1);
     const r5Spec = ALL_33_RUNES_V3.find((r) => r.runeNumber === 5);
     const runeA = instantiateFixedCatalogItemV3({
@@ -19302,7 +19418,7 @@ input:focus-visible {
       weaponBaseId: "b10.2",
       weaponSockets: 2,
       keyCraftOrSource: `\u7B26\u8BED [${rwMatch.matchedRuneword.displayName}] (\u7B26\u6587#1+#5, 60%\u8F6C\u51B0) + \u5669\u68A6\u5143\u7D20\u624B\u5DE5\u624B\u5957 (40%\u8F6C\u51B0+15 IAS) + \u9EC4\u7BAD\u888B b36.2`,
-      materialsSpent: { gold: 3e3, shard: 3, dust: 10, essence_elemental: 5 },
+      materialsSpent: { gold: 2e3, dust: 10, essence_elemental: 5 },
       coldConversionRatio: Number(s2Eval.coldConvRatio.toFixed(3)),
       targetColdResBeforePierce: s2Eval.monColdRes,
       effectiveColdDamagePerHit: s2Eval.coldEff,
@@ -19354,6 +19470,26 @@ input:focus-visible {
     });
     if (isIntentFailureV3(sunderClaim)) throw new Error(`Hell sunder claim failed: ${sunderClaim.reason}`);
     snap.slots.r1.activeCharmPlacements = [{ uid: sunderClaim.grantedUid, col: 0, row: 0, height: 3 }];
+    const hellHelm = generateRareItemV3({
+      uid: "ranger_hell_helm",
+      baseId: "b29.3",
+      ilvl: 82,
+      location: { kind: "equipped", slotId: "r1", equipSlot: "helm" },
+      rng,
+      registry,
+      difficulty: "hell"
+    });
+    const coldFacet = instantiateFixedCatalogItemV3({
+      uid: "ranger_hell_j15",
+      idOrAlias: "J15",
+      ilvl: 82,
+      location: { kind: "socketed", parentUid: hellHelm.uid, socketIndex: 0 },
+      origin: "drop:jewel:jewel.J15"
+    });
+    hellHelm.sockets = [coldFacet.uid];
+    snap.ledger[hellHelm.uid] = hellHelm;
+    snap.ledger[coldFacet.uid] = coldFacet;
+    snap.slots.r1.equippedUids.helm = hellHelm.uid;
     const s3Eval = evalFrostArrowHit("hell", 0, 15, true);
     const rowHell = {
       stage: "hell",
@@ -19361,7 +19497,7 @@ input:focus-visible {
       heroLevel: 82,
       weaponBaseId: "b10.3",
       weaponSockets: 2,
-      keyCraftOrSource: `\u83C1\u82F1\u5F13 b10.3 \u7B26\u8BED [${rwMatch.matchedRuneword.displayName}] + \u5730\u72F1\u9996\u5E55\u81EA\u9009\u7834\u51B0\u62A4\u7B26\uFF08\u7834 110 \u51B0\u514D\u81F3 95\uFF09+ \u788E\u88C2\u51CF\u6297`,
+      keyCraftOrSource: `\u83C1\u82F1\u5F13 b10.3 \u7B26\u8BED [${rwMatch.matchedRuneword.displayName}] + \u5730\u72F1\u9996\u5E55\u81EA\u9009\u7834\u51B0\u62A4\u7B26\uFF08\u7834 110 \u51B0\u514D\u81F3 95\uFF09+ J15 \u5BD2\u51B0\u523B\u9762\u73E0`,
       materialsSpent: { gold: 3e3, shard: 3, dust: 10, essence_elemental: 5 },
       coldConversionRatio: Number(s3Eval.coldConvRatio.toFixed(3)),
       targetColdResBeforePierce: s3Eval.monColdRes,
@@ -19435,7 +19571,7 @@ input:focus-visible {
           if (rng.nextFloat() < 0.28) shards += 1;
           if (inHell && rng.nextFloat() < 0.04) worldstones += 1;
           if (inHell && rng.nextFloat() < 0.03) keys += 1;
-          const uBaseW = Math.min(3, 1 + Math.max(0, pityMiss - 200) * 0.05);
+          const uBaseW = Math.min(3, 1 + Math.max(0, pityMiss - 199) * 0.05);
           const mfMult = inHell ? 1.85 : 1.3;
           const uProb = uBaseW * mfMult / (46 + 32 + 18 * mfMult + 3 * mfMult + uBaseW * mfMult);
           if (rng.nextFloat() < uProb) {
@@ -19484,30 +19620,30 @@ input:focus-visible {
         if (missingJ.length > 0 && rng.nextFloat() < (inHell ? 0.24 : 0.1)) {
           const pTrack = 1.35 / (jCap - 1 + 1.35);
           if (rng.nextFloat() < pTrack * 4) grail.add(missingJ[0]);
-          else grail.add(missingJ[rng.nextIntInclusive(0, jCap - 1)]);
+          else grail.add(jewelIds[rng.nextIntInclusive(0, jCap - 1)]);
         }
         if (inHell && rng.nextFloat() < 0.14) {
           grail.add(sunderIds[rng.nextIntInclusive(0, sunderIds.length - 1)]);
         }
-        if (inHell && worldstones >= 1 && !grail.has("mi.ME01")) {
-          worldstones -= 1;
-          if (rng.nextFloat() < 0.25) grail.add("mi.ME01");
-        }
         if (inHell && keys >= 3) {
           keys -= 3;
-          const meRed = ["mi.ME02", "mi.ME03", "mi.ME04"];
-          for (const mId of meRed) {
-            if (rng.nextFloat() < 0.25) grail.add(mId);
-          }
+          if (rng.nextFloat() < 0.25) grail.add("mi.ME1");
+          if (rng.nextFloat() < 0.12) grail.add("uniq_wt3_reaper_blade");
         }
         if (inWt2Plus && worldstones >= 3) {
           worldstones -= 3;
-          if (rng.nextFloat() < 0.28) grail.add("mi.ME05");
-          if (rng.nextFloat() < 0.16) {
-            const missRelic = relicIds.filter((r) => !grail.has(r));
-            if (missRelic.length > 0) grail.add(missRelic[0]);
-            else grail.add(relicIds[rng.nextIntInclusive(0, relicIds.length - 1)]);
-          }
+          if (rng.nextFloat() < 0.28) grail.add("mi.ME2");
+          if (rng.nextFloat() < 0.16) grail.add("uniq_wt3_tragoul_crown");
+        }
+        if (stableWt1Hours !== null && rng.nextFloat() < 0.18) {
+          grail.add("mi.ME3");
+        }
+        if (inWt2Plus && rng.nextFloat() < 0.18) {
+          grail.add("mi.ME4");
+        }
+        if (wt3FirstWinHours !== null) {
+          if (rng.nextFloat() < 0.22) grail.add("mi.ME5");
+          if (rng.nextFloat() < 0.14) grail.add("uniq_wt3_nephalem_ring");
         }
         if (fullGrail397Hours === null && grail.size >= GRAIL_397_COLLECTION_REGISTRY_V3.length) {
           fullGrail397Hours = hr;
@@ -19516,7 +19652,7 @@ input:focus-visible {
       let uncompletedReason = null;
       if (fullGrail397Hours === null) {
         const missingRelics = relicIds.filter((r) => !grail.has(r)).length;
-        const missingEndMis = miIds.slice(29).filter((m) => !grail.has(m)).length;
+        const missingEndMis = ["mi.ME1", "mi.ME2", "mi.ME3", "mi.ME4", "mi.ME5"].filter((m) => !grail.has(m)).length;
         if (missingRelics > 0) uncompletedReason = `ENDGAME_RELIC_TAIL_MISSING_${missingRelics}`;
         else if (missingEndMis > 0) uncompletedReason = `ENDGAME_CHALLENGE_MI_MISSING_${missingEndMis}`;
         else uncompletedReason = `ORDINARY_POOL_COUPON_TAIL_${397 - grail.size}_LEFT`;
@@ -19835,6 +19971,9 @@ input:focus-visible {
             "Must be at safe zone to equip directly from shared stash"
           );
         }
+        if ((sl.uncommittedBagUids ?? []).includes(uid8)) {
+          return makeFailure("UNSAFE", "args.uid", "safely_deposited_item", uid8, "Expedition loot must be deposited at camp before equipping");
+        }
         if (loc.kind === "stash") {
           next.account.sharedStashUids = next.account.sharedStashUids.filter((x) => x !== uid8);
         } else if (loc.kind === "bag") {
@@ -20134,6 +20273,9 @@ input:focus-visible {
         if ((host.location.kind === "stash" || child.location.kind === "stash") && !sl.atSafeZone) {
           return makeFailure("UNSAFE", `slots.${sl.slotId}.atSafeZone`, true, false, "Safe zone required to socket items involving shared stash");
         }
+        if ((sl.uncommittedBagUids ?? []).some((uid8) => uid8 === hostUid || uid8 === childUid)) {
+          return makeFailure("UNSAFE", "args", "safely_deposited_items", { hostUid, childUid }, "Expedition loot must be deposited at camp before socketing");
+        }
         if (!Number.isInteger(socketIndex) || socketIndex < 0 || socketIndex >= host.sockets.length) {
           return makeFailure("ILLEGAL", "args.socketIndex", `0..${host.sockets.length - 1}`, socketIndex, "Invalid socketIndex");
         }
@@ -20184,6 +20326,25 @@ input:focus-visible {
         if (!host) return makeFailure("ILLEGAL", "args.hostUid", "existing_host_uid", hostUid, "Host item not found");
         if (host.flags.frozenHeritage) {
           return makeFailure("UNSAFE", "args.hostUid", "unfrozen_item", hostUid, "Frozen expert heritage cannot be modified");
+        }
+        const hostAccessible = host.location.kind === "stash" || (host.location.kind === "bag" || host.location.kind === "equipped") && host.location.slotId === sl.slotId;
+        if (!hostAccessible) {
+          return makeFailure(
+            "OCCUPIED",
+            "args.hostUid",
+            `stash|own_slot:${sl.slotId}`,
+            host.location,
+            "Host item is occupied elsewhere"
+          );
+        }
+        if (host.location.kind === "stash" && !sl.atSafeZone) {
+          return makeFailure(
+            "UNSAFE",
+            `slots.${sl.slotId}.atSafeZone`,
+            true,
+            false,
+            "Safe zone required to unsocket items in shared stash"
+          );
         }
         if (!Number.isInteger(socketIndex) || socketIndex < 0 || socketIndex >= host.sockets.length) {
           return makeFailure("ILLEGAL", "args.socketIndex", `0..${host.sockets.length - 1}`, socketIndex, "Invalid socketIndex");
@@ -20320,7 +20481,12 @@ input:focus-visible {
           strictStageGate
         });
         if (isIntentFailureV3(res)) return res;
-        goldCost = 2e3;
+        const recSpec = ORANGE_RECIPE_BY_ID_V3[res.recipeId];
+        goldCost = recSpec?.goldCost ?? 2e3;
+        if (recSpec) {
+          matCosts.dust = (matCosts.dust ?? 0) + recSpec.dustCost;
+          matCosts[recSpec.essenceKey] = (matCosts[recSpec.essenceKey] ?? 0) + recSpec.essenceCost;
+        }
         deltas.push(`craft_orange_recipe:${res.recipeId}:${res.craftedUid}`);
         break;
       }
@@ -20490,6 +20656,12 @@ input:focus-visible {
         if (res.ok === false) {
           const err = res;
           return makeFailure(err.code, "args.challengeId", challengeId, null, err.reason);
+        }
+        if (!res.resumedExisting) {
+          const chSpec = ENDGAME_CHALLENGES_V3[challengeId];
+          if (chSpec) {
+            matCosts[chSpec.ticketMaterialKey] = (matCosts[chSpec.ticketMaterialKey] ?? 0) + chSpec.ticketCost;
+          }
         }
         deltas.push(`enter_challenge:${challengeId}:resumed=${res.resumedExisting}`);
         break;
@@ -23960,7 +24132,7 @@ input:focus-visible {
     const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
     return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
   }
-  function getHeroGainModifiers(effects) {
+  function getHeroGainModifiers(effects, activeRouteKey) {
     let heatGainInc = 0;
     let furyGainInc = 0;
     let markDurationInc = 0;
@@ -23969,6 +24141,8 @@ input:focus-visible {
     for (const eff of effects) {
       if (seen.has(eff.id)) continue;
       if (eff.scope !== "self" && eff.scope !== "aura_team") continue;
+      const isStaticActive = eff.condition.kind === "always" || eff.condition.kind === "route_is" && eff.condition.routeKey === activeRouteKey;
+      if (!isStaticActive) continue;
       seen.add(eff.id);
       if (eff.key === "heat_gain") heatGainInc += eff.normalizedValue;
       else if (eff.key === "fury_gain") furyGainInc += eff.normalizedValue;
@@ -24119,7 +24293,7 @@ input:focus-visible {
       currentHeat: hero.heat,
       targetIsMarked
     });
-    const gainMods = getHeroGainModifiers(c.effects);
+    const gainMods = getHeroGainModifiers(c.effects, routeKey);
     const s4 = collectActiveS4EquipmentMechanicsV3(c);
     const isSlotReady = (slot, actionId) => {
       if (!tree.slots[slot].unlocked) return false;
@@ -25874,7 +26048,7 @@ input:focus-visible {
     if (!meta) return false;
     const hero = state.hero;
     const c = hero.compiled;
-    const gainMods = getHeroGainModifiers(c.effects);
+    const gainMods = getHeroGainModifiers(c.effects, `${c.primaryMastery}.${c.routeBranch}`);
     const s4 = collectActiveS4EquipmentMechanicsV3(c);
     const primaryTarget = windup.targetIdAtRelease && state.enemies.find(
       (e) => e.unitId === windup.targetIdAtRelease && e.defense.currentLife > 0
@@ -26050,6 +26224,8 @@ input:focus-visible {
           activeBuffUntilByKey: hero.activeBuffUntilByKey,
           frame,
           currentLife: hero.currentLife,
+          currentFury: hero.fury,
+          currentHeat: hero.heat,
           targetIsMarked: Boolean(primaryTarget && frame < primaryTarget.markedUntilFrame)
         });
         const effs = [
@@ -26381,7 +26557,7 @@ input:focus-visible {
     const hero = state.hero;
     const c = hero.compiled;
     const act = windup.action;
-    const gainMods = getHeroGainModifiers(c.effects);
+    const gainMods = getHeroGainModifiers(c.effects, rt.routeKey);
     const s4 = collectActiveS4EquipmentMechanicsV3(c);
     const target = params.primaryHitEnemy ?? state.enemies.find((e) => e.defense.currentLife > 0) ?? null;
     if (act.actionId === "horadric_arcanist.A.P") {
@@ -26688,7 +26864,8 @@ input:focus-visible {
               radiusGrids: 3,
               maxTargets: 5,
               element: "poison",
-              damageAmount: 0.3 * c.spellScaleS
+              damageAmount: 0.3 * c.spellScaleS,
+              actionIdOverride: "item.2B_K1.poison_field"
             });
           }
         }
@@ -27538,6 +27715,8 @@ input:focus-visible {
       activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
       frame: params.frame,
       currentLife: state.hero.currentLife,
+      currentFury: state.hero.fury,
+      currentHeat: state.hero.heat,
       targetIsMarked: params.frame < enemy.markedUntilFrame
     }) : null;
     const effects = isSummon ? mercAura ? [...state.summonWhitelist.combatEffects, mercAura] : state.summonWhitelist.combatEffects : [
@@ -27687,6 +27866,8 @@ input:focus-visible {
       activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
       frame,
       currentLife: state.hero.currentLife,
+      currentFury: state.hero.fury,
+      currentHeat: state.hero.heat,
       targetIsMarked: false
     }) : null;
     return {
@@ -27746,7 +27927,7 @@ input:focus-visible {
     if (due.length === 0) return;
     due.sort((a, b) => a.dueFrame !== b.dueFrame ? a.dueFrame - b.dueFrame : a.pulseId - b.pulseId);
     for (const pulse of due) {
-      const actId = `keystone.${pulse.pairCode}.pulse`;
+      const actId = pulse.actionIdOverride ?? `keystone.${pulse.pairCode}.pulse`;
       let cx = pulse.x;
       let cy = pulse.y;
       let lockedEnemy = void 0;
@@ -27864,7 +28045,7 @@ input:focus-visible {
     const elem = ks.effectiveElement;
     const buffDur = getKeystoneBuffDurationV3();
     const ksActionId = bp.definitionId;
-    const gainMods = getHeroGainModifiers(c.effects);
+    const gainMods = getHeroGainModifiers(c.effects, `${c.primaryMastery}.${c.routeBranch}`);
     const getNearestAliveSummonActorId = () => {
       const aliveS = state.summons.filter((s) => s.currentLife > 0);
       if (aliveS.length === 0) {
@@ -28912,7 +29093,7 @@ input:focus-visible {
   var FHR_TRIGGER_LIFE_RATIO_V3 = 0.15;
   var FHR_IMMUNITY_WINDOW_FRAMES_V3 = 25;
   var RECOVERY_SLIDING_WINDOW_FRAMES_V3 = 25;
-  function extractHeroSustainStatsFromEffects(effects) {
+  function extractHeroSustainStatsFromEffects(effects, activeRouteKey) {
     let attackLeechRatio = 0;
     let spellLeechRatio = 0;
     let lifeOnHitFlat = 0;
@@ -28934,6 +29115,8 @@ input:focus-visible {
     for (const eff of effects) {
       if (seen.has(eff.id)) continue;
       if (eff.scope !== "self" && eff.scope !== "aura_team") continue;
+      const isStaticActive = eff.condition.kind === "always" || eff.condition.kind === "route_is" && eff.condition.routeKey === activeRouteKey;
+      if (!isStaticActive) continue;
       seen.add(eff.id);
       switch (eff.key) {
         case "attack_leech":
@@ -29055,7 +29238,7 @@ input:focus-visible {
         `[V3 CombatKernel] Quarantined hero "${c.slotId}" blocked from combat: ${c.quarantineReasons.join(", ")}`
       );
     }
-    const sus = extractHeroSustainStatsFromEffects(c.effects);
+    const sus = extractHeroSustainStatsFromEffects(c.effects, `${c.primaryMastery}.${c.routeBranch}`);
     const s4 = collectActiveS4EquipmentMechanicsV3(c);
     const heroUnitId = `hero:${c.slotId}`;
     const startFrame = params.initialFrame ?? 0;
@@ -29548,7 +29731,10 @@ input:focus-visible {
     const s4Preset = collectActiveS4EquipmentMechanicsV3(newCompiled);
     hero.bone = Math.min(Math.max(0, MAX_BONE_V3 + s4Preset.boneCapBonus), Math.max(0, hero.bone));
     hero.ailments.cannotBeFrozen = s4Preset.cannotBeFrozen;
-    const sus = extractHeroSustainStatsFromEffects(newCompiled.effects);
+    const sus = extractHeroSustainStatsFromEffects(
+      newCompiled.effects,
+      `${newCompiled.primaryMastery}.${newCompiled.routeBranch}`
+    );
     hero.attackLeechRatio = sus.attackLeechRatio;
     hero.spellLeechRatio = sus.spellLeechRatio;
     hero.lifeOnHitFlat = sus.lifeOnHitFlat;
@@ -29577,6 +29763,8 @@ input:focus-visible {
         activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
         frame: params.frame,
         currentLife: state.hero.currentLife,
+        currentFury: state.hero.fury,
+        currentHeat: state.hero.heat,
         targetIsMarked: params.frame < enemy.markedUntilFrame
       });
       const enemyDebuff = rt.enemyDebuffsById[enemy.unitId];
@@ -30147,6 +30335,8 @@ input:focus-visible {
       activeBuffUntilByKey: hero.activeBuffUntilByKey,
       frame,
       currentLife: hero.currentLife,
+      currentFury: hero.fury,
+      currentHeat: hero.heat,
       targetIsMarked: Boolean(
         primaryCandidateAtImpact && frame < primaryCandidateAtImpact.markedUntilFrame
       )
@@ -30168,9 +30358,13 @@ input:focus-visible {
       secondaryHardPoints: c.secondaryPool.totalHardH
     };
     if (act.kind === "place_field" && act.fieldSpec) {
-      const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura);
+      const activeRouteKey = `${c.primaryMastery}.${c.routeBranch}`;
+      const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura, activeRouteKey);
       let fieldCapBonus = 0;
       for (const eff of heroEffectsWithMercAura) {
+        if (eff.scope !== "self" && eff.scope !== "aura_team") continue;
+        const isStaticActive = eff.condition.kind === "always" || eff.condition.kind === "route_is" && eff.condition.routeKey === activeRouteKey;
+        if (!isStaticActive) continue;
         if (eff.key === "field_cap" && (eff.op === "flat" || eff.op === "grant")) {
           fieldCapBonus += Math.floor(eff.normalizedValue);
         }
@@ -30386,7 +30580,10 @@ input:focus-visible {
       return;
     }
     if (act.kind === "summon_unit" && act.summonSpec) {
-      const sus = extractHeroSustainStatsFromEffects(heroEffectsWithMercAura);
+      const sus = extractHeroSustainStatsFromEffects(
+        heroEffectsWithMercAura,
+        `${c.primaryMastery}.${c.routeBranch}`
+      );
       const cap = calcSummonCapacityV3(c.attributes.command, sus.bonusSummonCap);
       const usedCap = state.summons.filter((u) => u.currentLife > 0).reduce((acc, u) => acc + u.capacityCost, 0);
       const spawned = spawnSummonInstanceV3({
@@ -30471,6 +30668,9 @@ input:focus-visible {
       let returnGranted = Boolean(act.projectileSpec.returnAuthorized);
       let scatterGranted = Boolean(act.projectileSpec.specialScatterAuthorized);
       for (const eff of heroEffectsWithMercAura) {
+        if (eff.scope !== "self" && eff.scope !== "aura_team") continue;
+        const isStaticActive = eff.condition.kind === "always" || eff.condition.kind === "route_is" && eff.condition.routeKey === `${c.primaryMastery}.${c.routeBranch}`;
+        if (!isStaticActive) continue;
         if (eff.key === "projectile_count") bonusProj += Math.floor(eff.normalizedValue);
         else if (eff.key === "chain_count") bonusChain += Math.floor(eff.normalizedValue);
         else if (eff.key === "split_count") bonusSplit += Math.floor(eff.normalizedValue);
@@ -30679,7 +30879,10 @@ input:focus-visible {
   function grantHeroOnHitActionResourcesOnceV3(state, act) {
     const hero = state.hero;
     if (!hero.alive) return;
-    const sus = extractHeroSustainStatsFromEffects(hero.compiled.effects);
+    const sus = extractHeroSustainStatsFromEffects(
+      hero.compiled.effects,
+      `${hero.compiled.primaryMastery}.${hero.compiled.routeBranch}`
+    );
     const g2 = act.gainOnHitOncePerAction;
     if (g2) {
       if (g2.mana) {
@@ -31047,6 +31250,8 @@ input:focus-visible {
         activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
         frame,
         currentLife: state.hero.currentLife,
+        currentFury: state.hero.fury,
+        currentHeat: state.hero.heat,
         targetIsMarked: false
       });
       state.trapWhitelist = compileTrapWhitelistProfileV3(
@@ -31065,7 +31270,10 @@ input:focus-visible {
       }
     }
     if (state.hero.alive) {
-      const sus = extractHeroSustainStatsFromEffects(state.hero.compiled.effects);
+      const sus = extractHeroSustainStatsFromEffects(
+        state.hero.compiled.effects,
+        `${state.hero.compiled.primaryMastery}.${state.hero.compiled.routeBranch}`
+      );
       const anyAliveEnemiesForRegen = state.enemies.some((e) => e.defense.currentLife > 0);
       const isOutOfCombat = !anyAliveEnemiesForRegen && frame - state.hero.lastCombatInteractionFrame >= OUT_OF_COMBAT_WARD_DELAY_FRAMES_V3;
       const oocManaMult = isOutOfCombat && s4Phase1.outOfCombatManaRegenMult > 0 ? Math.max(0, 1 + s4Phase1.outOfCombatManaRegenMult) : 1;
@@ -31189,6 +31397,8 @@ input:focus-visible {
         activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
         frame,
         currentLife: state.hero.currentLife,
+        currentFury: state.hero.fury,
+        currentHeat: state.hero.heat,
         targetIsMarked: frame < enemy.markedUntilFrame
       }) : null;
       const fieldMercAura = getActiveMercenaryTeamAuraEffectV3(
@@ -31675,6 +31885,8 @@ input:focus-visible {
         activeBuffUntilByKey: hero.activeBuffUntilByKey,
         frame,
         currentLife: hero.currentLife,
+        currentFury: hero.fury,
+        currentHeat: hero.heat,
         targetIsMarked: frame < enemy.markedUntilFrame
       }) : null;
       const fallback5BLMinus10 = state.routeRuntime?.routeKey === "holy_crusader.B" && state.routeRuntime.mutexNode === "L" && !hero.compiled.effects.some((e) => e.id.includes("node_5BL_block_minus_10")) ? -0.1 : 0;
@@ -31798,7 +32010,10 @@ input:focus-visible {
       if (enemy.attackMode === "attack" && state.routeRuntime && frame < state.routeRuntime.buff4AParryUntilFrame) {
         state.routeRuntime.buff4AParryUntilFrame = 0;
         parryMult = 0.5;
-        const susParry = extractHeroSustainStatsFromEffects(hero.compiled.effects);
+        const susParry = extractHeroSustainStatsFromEffects(
+          hero.compiled.effects,
+          `${hero.compiled.primaryMastery}.${hero.compiled.routeBranch}`
+        );
         hero.fury = Math.min(MAX_FURY_V3, hero.fury + 12 * Math.max(0, 1 + susParry.furyGainInc));
         if (s4Def.mechs.has("mech.S4A_parry_counter_p") && hero.compiled.mainHandWeapon.weaponUid && enemy.defense.currentLife > 0) {
           const discardTrig = [];
@@ -32751,7 +32966,8 @@ input:focus-visible {
             pulseId: sp.pulseId,
             pairCode: sp.pairCode,
             dueFrame: sp.dueFrame,
-            damageAmount: Number(sp.damageAmount.toFixed(10))
+            damageAmount: Number(sp.damageAmount.toFixed(10)),
+            ...sp.actionIdOverride ? { actionIdOverride: sp.actionIdOverride } : {}
           }))
         }
       } : {}
@@ -33749,7 +33965,7 @@ input:focus-visible {
      *  - If cross-page, pushes `savedFrom` (capped at 8 layers; deduplicating identical consecutive top frames `X06`).
      */
     navigateTo(params) {
-      if (params.domain !== this.activeFrame.domain) {
+      if (params.domain !== this.activeFrame.domain || params.slotId !== this.activeFrame.slotId) {
         this.history = [];
       } else if (params.target.page !== this.activeFrame.location.page) {
         const fromSnapshot = {
@@ -33784,7 +34000,7 @@ input:focus-visible {
      * Pops back to the previous page, re-validating domain & `entryId` against `currentContentRev` (`UI.md` line 7).
      */
     returnToPrevious(params) {
-      if (params.currentDomain !== this.activeFrame.domain) {
+      if (params.currentDomain !== this.activeFrame.domain || params.currentSlotId !== this.activeFrame.slotId) {
         this.history = [];
         return {
           popped: false,
@@ -33855,12 +34071,13 @@ input:focus-visible {
     const rawQuery = String(params.searchQuery ?? "");
     const trimmedQuery = rawQuery.trim().toLowerCase();
     const litSet = new Set(snapshot.account.unlockedGrailKeys);
+    const uncommittedUids = new Set(Object.values(snapshot.slots).flatMap((s) => s.uncommittedBagUids ?? []));
     const ownedCountByDefId = /* @__PURE__ */ new Map();
     const unstashedCountByDefId = /* @__PURE__ */ new Map();
     for (const item of Object.values(snapshot.ledger)) {
       if (item.flags.frozenHeritage) continue;
       const loc = item.location.kind;
-      if (loc === "staging" || loc === "ground") {
+      if (loc === "staging" || loc === "ground" || uncommittedUids.has(item.uid)) {
         unstashedCountByDefId.set(item.defId, (unstashedCountByDefId.get(item.defId) ?? 0) + 1);
       } else {
         ownedCountByDefId.set(item.defId, (ownedCountByDefId.get(item.defId) ?? 0) + 1);
@@ -34159,8 +34376,15 @@ input:focus-visible {
         };
       }
     }
-    if (typeof parsed.primaryMastery !== "string" || !parsed.primaryMastery) {
-      return { ok: false, errorCode: "INVALID_FORMAT_REJECTED", userMessageZh: "\u7F3A\u5C11\u4E3B\u4E13\u7CBE\u5B57\u6BB5 primaryMastery" };
+    const validMasteries = new Set(ALL_ROUTE_KEYS_V3.map((k) => k.split(".")[0]));
+    if (typeof parsed.primaryMastery !== "string" || !validMasteries.has(parsed.primaryMastery)) {
+      return { ok: false, errorCode: "INVALID_FORMAT_REJECTED", userMessageZh: "\u7F3A\u5C11\u6216\u975E\u6CD5\u7684\u4E3B\u4E13\u7CBE\u5B57\u6BB5 primaryMastery" };
+    }
+    if (parsed.secondaryMastery !== void 0 && parsed.secondaryMastery !== null && (typeof parsed.secondaryMastery !== "string" || !validMasteries.has(parsed.secondaryMastery))) {
+      return { ok: false, errorCode: "INVALID_FORMAT_REJECTED", userMessageZh: "\u975E\u6CD5\u7684\u526F\u4E13\u7CBE\u5B57\u6BB5 secondaryMastery" };
+    }
+    if (parsed.targetItems !== void 0 && !Array.isArray(parsed.targetItems)) {
+      return { ok: false, errorCode: "INVALID_FORMAT_REJECTED", userMessageZh: "\u5206\u4EAB\u7801 targetItems \u5FC5\u987B\u4E3A\u6570\u7EC4" };
     }
     const validGrailSet = new Set(GRAIL_397_COLLECTION_REGISTRY_V3.map((g2) => g2.grailKey));
     const ownedDefIds = new Set(
@@ -34461,11 +34685,13 @@ input:focus-visible {
         summaryDesc: p.summaryDesc
       }));
       const distinctEquippedCount = pieces.filter((p) => p.isCurrentlyEquipped).length;
-      const effectiveSetPieceCount = distinctEquippedCount >= 2 && hasRoyalRingEquipped ? distinctEquippedCount + 1 : distinctEquippedCount;
       const maxTier = list.length;
-      const activeTierBonuses = [2, 3, 4].filter(
-        (t) => t <= maxTier && effectiveSetPieceCount >= t
-      );
+      const activeTierBonuses = [2, 3, 4].filter((t) => {
+        if (t > maxTier) return false;
+        const effectiveReq = hasRoyalRingEquipped && t === maxTier ? Math.max(2, t - 1) : t;
+        return distinctEquippedCount >= effectiveReq;
+      });
+      const effectiveSetPieceCount = hasRoyalRingEquipped && distinctEquippedCount >= Math.max(2, maxTier - 1) ? Math.min(maxTier, distinctEquippedCount + 1) : distinctEquippedCount;
       out.push({
         setId,
         isCovenantSet: list.length === 3,
@@ -34553,7 +34779,7 @@ input:focus-visible {
         groupLabelZh: "\u5669\u68A6\u624B\u5DE5\u6A59\u88C5\u914D\u65B9",
         name: `${rec.directionName}\u624B\u5DE5\u88C5\u5907`,
         aliasCode: rec.recipeId,
-        tagsAndSources: `\u624B\u5DE5 \u6A59\u65B9 ${rec.familyCode} ${rec.essenceKey} ${rec.summaryDesc} \u8F6C\u706B \u8F6C\u51B0 \u8F6C\u7535 \u8F6C\u6BD2 \u7269\u8F6C\u706B \u7269\u8F6C\u51B0 \u7269\u8F6C\u7535 \u7269\u8F6C\u6BD2`,
+        tagsAndSources: `\u624B\u5DE5 \u6A59\u65B9 ${rec.familyCode} ${rec.essenceKey} ${rec.summaryDesc}${rec.familyCode === "b43" ? " \u8F6C\u706B \u8F6C\u51B0 \u8F6C\u7535 \u8F6C\u6BD2 \u7269\u8F6C\u706B \u7269\u8F6C\u51B0 \u7269\u8F6C\u7535 \u7269\u8F6C\u6BD2" : ""}`,
         minStage: "M",
         legalFamilies: [rec.familyCode],
         alternatives: ["rw.N04", "jewel.J19", "affix:a08"],
@@ -34660,7 +34886,7 @@ input:focus-visible {
         tagsAndSources: `${afx.side} ${afx.pool} ${afx.essenceKey} ${afx.allowedFamilies.join(" ")} ${convHint}`,
         minStage: afx.magicOnlyExtreme ? "H" : afx.pool === "special" ? "M" : "N",
         legalFamilies: afx.allowedFamilies,
-        alternatives: ["orange_element_b43"],
+        alternatives: ["craft.elemental"],
         sources: [`affix_pool:${afx.pool}`],
         qualification: afx.magicOnlyExtreme ? "\u4EC5\u9650\u84DD\u8272\u9B54\u6CD5\u88C5 (alvl\u226580)" : `\u5E38\u89C4 ${afx.side} \u8BCD\u7F00 (${afx.essenceKey})`,
         summary: `${afx.label}\uFF08\u6700\u9AD8\u6863\u4E0A\u9650 ${afx.maxM}\uFF0C\u4E92\u65A5\u7EC4 ${afx.mutexGroup}\uFF09`,
@@ -34698,6 +34924,53 @@ input:focus-visible {
         sources: [`ticket:${ch.ticketMaterialKey}x${ch.ticketCost}`],
         qualification: `\u5730\u72F1\u7EC8\u5C40 \xB7 \u95E8\u7968 ${ch.ticketMaterialKey} \xD7${ch.ticketCost} \u5F00\u6218\u539F\u5B50\u6263\u9664`,
         summary: ch.mechanicSummary,
+        targetChapter: "mechanics"
+      });
+    }
+    for (const rn of ALL_33_RUNES_V3) {
+      index.push({
+        id: rn.id,
+        groupKey: "rune",
+        groupLabelZh: "\u53E4\u7B26\u6587 (1#\u201333#)",
+        name: `${rn.runeNumber}# ${rn.displayName}`,
+        aliasCode: `${rn.runeNumber}#`,
+        tagsAndSources: `\u7B26\u6587 rune ${rn.runeNumber}# ${rn.runeNumber}\u53F7 ${rn.summaryDesc}`,
+        minStage: rn.runeNumber <= 11 ? "N" : rn.runeNumber <= 22 ? "M" : "H",
+        legalFamilies: [],
+        alternatives: [],
+        sources: [rn.runeNumber <= 11 ? "drop:normal_d2_countess" : rn.runeNumber <= 22 ? "drop:nightmare_countess" : "drop:hell_rune"],
+        qualification: `${rn.runeNumber <= 11 ? "\u666E\u901A" : rn.runeNumber <= 22 ? "\u5669\u68A6" : "\u5730\u72F1"}\u5F00\u653E \xB7 \u4E09\u679A\u540C\u53F7\u53EF\u5408\u5347\u4E00\u53F7\uFF08\u6700\u9AD8 33#\uFF0C\u5347\u7EA7\u7B26\u6587\u7981\u62C6\uFF09`,
+        summary: rn.summaryDesc,
+        targetChapter: "runewords"
+      });
+    }
+    const workshopActionDescs = {
+      fill_affix: { name: "\u5DE5\u574A\u586B\u7A7A", stage: "N", summary: "3\u20135 FP \xB7 500\u91D1 \xB7 \u7C89\u5C185+\u65B9\u5411\u7CBE\u534E2\uFF1B\u4E3A\u672A\u6EE1\u9884\u7B97\u9EC4/\u6A59/MI\u586B\u5165\u4F4E\u6863\u8BCD\u7F00", tags: "\u586B\u7A7A \u953B\u9020 FP" },
+      reroll_values: { name: "\u5DE5\u574A\u6570\u503C\u91CD\u968F", stage: "N", summary: "1\u20132 FP \xB7 200\u91D1 \xB7 \u7C89\u5C182\uFF1B\u540C\u6863\u5747\u5300\u91CD\u968F\uFF0C\u5929\u7136\u2605T0\u6BCF\u6761\u9650\u4E00\u6B21\u4E14\u9700\u786E\u8BA4", tags: "\u91CD\u968F \u6D17\u6570\u503C T0" },
+      replace_affix: { name: "\u5DE5\u574A\u5355\u6761\u66FF\u6362", stage: "M", summary: "4\u20136 FP \xB7 800\u91D1 \xB7 \u7C89\u5C188+\u65B9\u5411\u7CBE\u534E3\uFF1B\u540C\u524D\u540E\u4F4D\u66FF\u6362\u5E38\u89C4\u4F4E\u6863\u6216\u7279\u6B8A\u7C7B\u522B", tags: "\u66FF\u6362 \u8BCD\u7F00 \u5669\u68A6" },
+      reforge_keep_side: { name: "\u5DE5\u574A\u4FDD\u524D/\u4FDD\u540E\u91CD\u94F8", stage: "M", summary: "6\u20139 FP \xB7 1200\u91D1 \xB7 \u7C89\u5C1812+\u788E\u57572\uFF1B\u4FDD\u7559\u4E00\u4FA7\u91CD\u62BD\u53E6\u4E00\u4FA7\uFF08\u6700\u9AD8T2\uFF09", tags: "\u4FDD\u524D \u4FDD\u540E \u91CD\u94F8" },
+      upgrade_affix_tier: { name: "\u5DE5\u574A\u8BCD\u7F00\u5347\u6863", stage: "N", summary: "2\u20134 FP \xB7 600\u91D1 \xB7 \u65B9\u5411\u7CBE\u534E3\uFF1B\u5E38\u89C4\u81F3T2\uFF0C\u5730\u72F1T2\u2192T1\u53E6\u52A0\u4E16\u754C\u77F31\u661F\u68381\u4E14\u6BCF\u7269\u4E00\u6B21", tags: "\u5347\u6863 T1 \u661F\u6838" },
+      upgrade_base_tier: { name: "\u5DE5\u574A\u5E95\u6750\u8FDB\u9636", stage: "M", summary: "3000\u91D1 \xB7 \u788E\u575710\uFF1B\u540C\u65CF\u5347\u4E00\u9636\uFF0C\u4FDD\u7559\u5B54/\u8BCD/\u56FA\u6709\u767E\u5206\u4F4D\uFF0C\u91CD\u9A8C\u88C5\u5907\u9700\u6C42", tags: "\u5347\u9636 \u5E95\u6750 \u83C1\u82F1" },
+      socket_punch: { name: "\u5DE5\u574A\u6253\u5B54", stage: "N", summary: "1000\u91D1 \xB7 \u788E\u57573\uFF1B\u767D\u7070\u968F\u673A\u5F00\u5B54\uFF08\u5669\u68A6+\u4E16\u754C\u77F31\u53EF\u5B9A\u5411\uFF09\uFF0C\u84DD\u9EC4\u6A59\u5355\u6B21\u5F001\u5B54", tags: "\u6253\u5B54 \u5B54\u4F4D \u7B26\u8BED\u5E95\u6750" },
+      unsocket_craft: { name: "\u5DE5\u574A\u5378\u5D4C / \u62C6\u7B26\u8BED", stage: "M", summary: "1500\u91D1 \xB7 \u788E\u57575\uFF1B\u666E\u901A\u5B9D\u73E0\u5B8C\u6574\u8FD4\u8FD8\uFF0C\u7B26\u8BED\u62C6\u9664\u8FD4\u5E95\u6BC1\u7B26\u9700\u4E8C\u6B21\u786E\u8BA4", tags: "\u5378\u5D4C \u6D17\u5B54 \u62C6\u7B26\u8BED" },
+      convert_set_piece: { name: "\u5DE5\u574A\u5957\u88C5\u540C\u5957\u8F6C\u6362", stage: "M", summary: "2500\u91D1 \xB7 \u788E\u57578\uFF1B\u6D88\u8017\u65E7\u4EF6\u968F\u673A\u751F\u6210\u540C\u5957\u53E6\u4E00\u90E8\u4EF6\uFF08\u65B0UID\u96F6\u7EE7\u627F\uFF0C\u53EA\u4EAE\u6240\u5F97\uFF09", tags: "\u540C\u5957\u8F6C\u6362 \u5957\u88C5 \u7EFF\u88C5" },
+      corrupt_item: { name: "\u5DE5\u574A\u7EC8\u5C40\u74E6\u5C14\u8150\u5316", stage: "H", summary: "5000\u91D1 \xB7 \u8150\u5316\u53701\uFF1B30%\u5168\u6297+8 / 20%+1\u5408\u6CD5\u5B54 / 30%\u4E0D\u53D8 / 20%\u8840\u4E0A\u9650-5%\uFF0C\u4E4B\u540E\u9501\u953B\u9020", tags: "\u8150\u5316 \u74E6\u5C14 \u8150\u5316\u5370" }
+    };
+    for (const act of ALL_10_WORKSHOP_ACTIONS_V3) {
+      const info = workshopActionDescs[act];
+      index.push({
+        id: `craft.${act}`,
+        groupKey: "workshop",
+        groupLabelZh: "\u5DE5\u574A\u5DE5\u827A\u4E8B\u52A1",
+        name: info.name,
+        aliasCode: act,
+        tagsAndSources: `${info.tags} \u5DE5\u574A \u796D\u575B`,
+        minStage: info.stage,
+        legalFamilies: [],
+        alternatives: [],
+        sources: ["workshop:camp_d0"],
+        qualification: `${info.stage} \u9636\u6BB5\u8425\u5730\u5DE5\u574A\u89E3\u9501 \xB7 \u9884\u89C8\u4E0D\u6263\u6B3E\u4E0D\u63A8\u968F\u673A\u6D41`,
+        summary: info.summary,
         targetChapter: "mechanics"
       });
     }
@@ -91168,7 +91441,7 @@ input:focus-visible {
         (jw) => jw.name.toLowerCase().includes(q) || jw.short.toLowerCase().includes(q) || jw.desc.toLowerCase().includes(q)
       );
       const craftAndEndgameGuides = [
-        { title: "\u5171\u9E23\u4F53\u7CFB\u603B\u89C8\uFF1A\u53CC\u804C\u540C\u7CFB\u6781\u5316\u5171\u9E23 / \u5F02\u7CFB\u7834\u58C1\u5171\u9E23 / \u661F\u76D8\u7B26\u6587\u5171\u9E23(+35%/\u7EA7) / \u5723\u676F\u51A0\u5195\u5171\u9E23", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u4E3B\u526F\u540C\u4F24\u5BB3\u5143\u7D20\u89E6\u53D1\u3010\u540C\u7CFB\u6781\u5316\u5171\u9E23\u3011(\u6700\u9AD8-12%\u7A7F\u6297+28%\u72EC\u7ACB\u589E\u4F24\uFF0C\u652F\u6301100%\u8DE8\u7CFB\u8F6C\u4F24\u52A8\u6001\u5339\u914D)\uFF1B\u4E0D\u540C\u7CFB\u89E6\u53D1\u3010\u5F02\u7CFB\u7834\u58C1\u5171\u9E23\u3011(+\u6025\u901F/+10%\u51CF\u4F24+\u4E3B\u7CFB\u514D\u75AB\u65F6\u81EA\u52A8\u5F02\u7CFB\u7834\u514D\u8FFD\u51FB)\uFF1B\u661F\u76D8\u9AD8\u5854\u7B26\u6587\u5171\u9E23\u6BCF\u7EA7+35%\u7B26\u6587\u6389\u7387\uFF1B\u5723\u676F\u6536\u96C6\u8FBE35%/65%/90%\u89E3\u9501+8%~15%\u603B\u589E\u4F24\u3001\u7B26\u8BED\u4FDD\u5E95\u4E0E12h+\u79BB\u7EBF\u65F6\u957F\uFF01" },
+        { title: "\u5171\u9E23\u4F53\u7CFB\u603B\u89C8\uFF1A\u53CC\u804C\u540C\u7CFB\u6781\u5316\u5171\u9E23 / \u5F02\u7CFB\u7834\u58C1\u5171\u9E23 / \u661F\u76D8\u7B26\u6587\u5171\u9E23(+35%/\u7EA7) / \u5723\u676F\u51A0\u5195\u5171\u9E23", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u4E3B\u526F\u540C\u4F24\u5BB3\u5143\u7D20\u89E6\u53D1\u3010\u540C\u7CFB\u6781\u5316\u5171\u9E23\u3011(\u6700\u9AD8-12%\u7A7F\u6297+28%\u72EC\u7ACB\u589E\u4F24\uFF0C\u652F\u6301100%\u8DE8\u7CFB\u8F6C\u4F24\u52A8\u6001\u5339\u914D)\uFF1B\u4E0D\u540C\u7CFB\u89E6\u53D1\u3010\u5F02\u7CFB\u7834\u58C1\u5171\u9E23\u3011(+\u6025\u901F/+10%\u51CF\u4F24+\u4E3B\u7CFB\u514D\u75AB\u65F6\u81EA\u52A8\u5F02\u7CFB\u7834\u514D\u8FFD\u51FB)\uFF1B\u661F\u76D8\u9AD8\u5854\u7B26\u6587\u5171\u9E23\u6BCF\u7EA7+35%\u7B26\u6587\u6389\u7387\uFF1B\u5723\u676F\u6536\u96C6\u8FBE35%/65%/90%\u89E3\u9501+8%~15%\u603B\u589E\u4F24\u4E0E\u7B26\u8BED\u4FDD\u5E95\uFF08\u79BB\u7EBF\u6302\u673A\u4E0A\u9650\u56FA\u5B9A72h\uFF0C\u4E0D\u53D7\u5723\u676F\u589E\u5E45\uFF09\uFF01" },
         { title: "\u89E3\u9501\u4E0E\u4E13\u6B66\u89C4\u5219\uFF1A\u526F\u4FEE6\u70B9\u57FA\u77F3\u89C9\u9192 / 18\u70B9\u4E8C\u9636\u663E\u5316 / \u6D41\u6D3E\u672C\u547D\u4E13\u6B66\u9650\u5236\u4E0E\u9ED8\u8BA4\u914D\u6B66 / \u5DE5\u574A\u96BE\u5EA6\u95E8\u7981", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u526F\u4FEE\u6EE16\u70B9\u89E3\u9501\u53CC\u804C\u57FA\u77F3(1.12\xD7\u72EC\u7ACB\u4E58\u533A)\uFF0C\u6EE118\u70B9\u89E3\u9501\u8DE8\u754C\u5B9E\u4F53\u4E8C\u9636\u6218\u573A\u663E\u5316\uFF1B\u6E38\u4FA0A\u5FC5\u6301\u5F13\u5F29\u3001\u6E38\u4FA0B\u5FC5\u6301\u6807\u67AA\u3001\u523A\u5BA2B\u5FC5\u6301\u62F3\u722A\u3001\u82E6\u4FEE/\u5723\u5802B/\u53E4\u796D\u53F8B\u5FC5\u6301\u8FD1\u6218\u6216\u53D8\u5F62\u5175\u5203(\u672A\u88C5\u5907\u65F6\u7981\u653E\u5BF9\u5E94\u6B66\u6280\uFF0C\u5207\u6362\u8DEF\u7EBF\u81EA\u52A8\u914D\u53D1\u9ED8\u8BA4\u521D\u59CB\u6B66\u5668)\uFF1B\u5669\u68A6Lv.36+\u89E3\u950115\u7C89\u5C18\u523B\u9762\u6C60\uFF0CLv.60+\u89E3\u9501\u4E16\u754C\u77F3\u51DD\u7EC3\u57FA\u77F3\u73E0\uFF0C\u5730\u72F1\u89E3\u9501\u7834\u514D\u677F\u4E0E\u82E6\u75DB\u8A93\u7EA6WT0~WT3\uFF01" },
         { title: "\u8C10\u632F\u4F53\u7CFB\u603B\u89C8\uFF1A\u6280\u80FD\u786C\u70B9\u4E92\u534F\u8C10\u632F / \u53F8\u8FB0\u6052\u6E29\u51CF\u5E27 & \u9A6C\u8D5B\u514B\u4FDD\u7403\u8C10\u632F / 2+3+\u534E\u6212\u53CC\u6EE1\u5957 / \u57FA\u77F3\u8F6C\u4F24\u8D85\u8F7D", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u4EB2\u624B\u6295\u5165\u7684\u57FA\u7840\u6280\u80FD\u786C\u70B9(1~20)\u89E6\u53D1\u540C\u8DEF\u7EBF\u53CC\u4E3B\u653B(+20%~36%)\u4E0E\u673A\u5236\u69FD(+38%)\u4E92\u534F\u8C10\u632F\uFF1B\u53F8\u8FB0A\u9501[58..88]\u6052\u6E29\u76F4\u51CF2\u5E27\uFF0C\u9A6C\u8D5B\u514B/\u65E0\u76F8\u805A\u6C1485%\u4E0D\u8017\u7403\u8FDE\u8E22\uFF1B\u7687\u5BB6\u534E\u6212\u4F7F\u5957\u88C5\u9700\u6C42-1\u5B9E\u73B02\u4EF6\u53CC\u804C\u5957+(N-1)\u4EF6\u4E3B\u5957\u53CC\u6EE1\u5957\u540C\u5C4F\u8C10\u632F\uFF1B\u2605\u5143\u7D20\u8D85\u8F7D\u5173\u95ED\u66B4\u51FB\u6362\u975E\u7269\u7406\u76F4\u4F24\xD71.32\u7A33\u5B9A\u72EC\u7ACB\u4E58\u533A\uFF01" },
         { title: "\u5347\u534E\u4F53\u7CFB\u603B\u89C8\uFF1A\u56DB\u7EF4\u89C9\u9192(156\u529B/136\u654F/120\u7CBE)\u4E0E25fps\u6863\u4F4D\u7A81\u7834\u5347\u534E + \u5723\u7269\u56DB\u91CD\u953B\u9020\u5347\u534E\u94FE", tag: "\u5723\u5178\u7B2C8\u9875 \xB7 \u7279\u6709\u6784\u5EFA\u767E\u79D1", body: "\u8DE8\u8D8A156\u529B/136\u654F(1.62\xD7\u66B4\u4F24)/120\u7CBE\u6216\u66F4\u4F4EFCR/IAS/FHR\u52A8\u4F5C\u5E27\u5373\u89E6\u53D1\u9636\u4F4D\u5347\u534E\u5723\u73AF\uFF1B\u88C5\u5907\u53EF\u901A\u8FC7\u2460\u5E95\u6750\u4E8C\u6BB5\u5347\u9636(\u666E\u901A\u2192\u6269\u5C55\u2192\u7CBE\u534E) \u2192 \u2461FP\u6F5C\u80FD\u7CBE\u94F8 \u2192 \u2462\u7279\u7EFF\u5B9A\u70B9\u7CBE\u94F8\u4E0E\u5730\u72F1\u5929\u7136\u2605T0\u8D85\u8D8A\u8FFD\u730E \u2192 \u2463\u4E16\u754C\u4E4B\u77F3\u74E6\u5C14\u8150\u5316(28%\u795E\u7EA7+1\u6280\u80FD/-8%\u654C\u6297\u57FA\u5E95)\u5B8C\u6210\u56DB\u91CD\u7EC8\u5C40\u5347\u534E\uFF01" },
@@ -91396,10 +91669,23 @@ input:focus-visible {
           );
         }
       });
-      document.querySelector("#inpInGameCodexSearch")?.addEventListener("input", (e) => {
-        this.codexQuery = e.target.value || "";
-        this.renderCodexView(true);
-      });
+      const codexSearchInp = document.querySelector("#inpInGameCodexSearch");
+      if (codexSearchInp) {
+        let codexComposing = false;
+        codexSearchInp.addEventListener("compositionstart", () => {
+          codexComposing = true;
+        });
+        codexSearchInp.addEventListener("compositionend", (e) => {
+          codexComposing = false;
+          this.codexQuery = e.target.value || "";
+          this.renderCodexView(true);
+        });
+        codexSearchInp.addEventListener("input", (e) => {
+          if (codexComposing) return;
+          this.codexQuery = e.target.value || "";
+          this.renderCodexView(true);
+        });
+      }
       document.getElementById("view-codex").addEventListener("click", (e) => {
         const tabBtn = e.target.closest("[data-codex-tab]");
         if (tabBtn) {
@@ -97185,13 +97471,25 @@ input:focus-visible {
     document.getElementById("btnResetAtlas")?.addEventListener("click", () => {
       WorkshopWorkspace.handleResetAtlasClick();
     });
+    const getActiveIdentitySig = () => {
+      const sl = typeof ChronicleRuntime !== "undefined" ? ChronicleRuntime.getActiveSlot?.() : null;
+      const slotId = typeof ChronicleRuntime !== "undefined" ? String(ChronicleRuntime.activeSlotId || "") : "";
+      const realm = sl?.realm || "softcore";
+      return `${realm}:${slotId}`;
+    };
     const pushCrossPageOrigin = (fromTab) => {
+      const idSig = getActiveIdentitySig();
+      if (Game._crossPageIdentitySig !== idSig) {
+        Game._crossPageOriginStack = [];
+        Game._crossPageIdentitySig = idSig;
+      }
       if (!Array.isArray(Game._crossPageOriginStack)) {
         Game._crossPageOriginStack = [];
       }
       const stack = Game._crossPageOriginStack;
       stack.push({
         tab: fromTab,
+        identitySig: idSig,
         grailCat: Game.grailCategoryFilter || "all",
         grailStatus: Game.grailStatusFilter || "all",
         grailQuery: Game.grailSearchQuery || "",
@@ -97203,9 +97501,18 @@ input:focus-visible {
       if (stack.length > 8) stack.shift();
     };
     const popCrossPageOrigin = () => {
+      const idSig = getActiveIdentitySig();
       const stack = Game._crossPageOriginStack;
       if (!Array.isArray(stack) || stack.length === 0) return;
       const prev = stack.pop();
+      if (prev.identitySig && prev.identitySig !== idSig) {
+        Game._crossPageOriginStack = [];
+        Game._grailDeepLinkTipKey = "";
+        Game._grailPinnedTipKey = "";
+        renderGrailView(true);
+        SanctuaryBuildAndCodex.syncCodexTabButtonsUI();
+        return;
+      }
       Game._grailDeepLinkTipKey = "";
       if (prev.tab === "grail") {
         Game.grailCategoryFilter = prev.grailCat;
@@ -97346,10 +97653,57 @@ input:focus-visible {
         renderGrailView(true);
       }
     });
+    document.getElementById("view-grail")?.addEventListener("keydown", (e) => {
+      const target = e.target;
+      if (e.key === "Enter" || e.key === " ") {
+        const cardEl = target.closest("[data-grail-card-open]");
+        if (cardEl && target === cardEl) {
+          e.preventDefault();
+          const tk = cardEl.getAttribute("data-grail-card-open") || "";
+          Game._grailPinnedTipKey = Game._grailPinnedTipKey === tk ? "" : tk;
+          renderGrailView(true);
+        }
+      } else if (e.key === "Escape") {
+        const phDrawer = document.getElementById("grailPhantomChallengeDrawer");
+        if (phDrawer && !phDrawer.classList.contains("hidden")) {
+          phDrawer.classList.add("hidden");
+          document.getElementById("btnTogglePhantomChallengeDrawer")?.setAttribute("aria-expanded", "false");
+          document.getElementById("btnTogglePhantomChallengeDrawer")?.focus();
+          return;
+        }
+        if (Game._grailPinnedTipKey) {
+          Game._grailPinnedTipKey = "";
+          renderGrailView(true);
+          return;
+        }
+        const side = document.getElementById("grailSidebarPanel");
+        if (side && typeof window !== "undefined" && window.innerWidth < 1024 && !side.classList.contains("hidden")) {
+          side.classList.add("hidden");
+          document.getElementById("btnToggleGrailVolumeDrawer")?.setAttribute("aria-expanded", "false");
+          document.getElementById("btnToggleGrailVolumeDrawer")?.focus();
+        }
+      }
+    });
+    document.getElementById("view-codex")?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const nav = document.getElementById("codexSubTabNav");
+        if (nav && typeof window !== "undefined" && window.innerWidth < 1024 && !nav.classList.contains("hidden")) {
+          nav.classList.add("hidden");
+          nav.classList.remove("flex");
+          document.getElementById("btnToggleCodexNavDrawer")?.setAttribute("aria-expanded", "false");
+          document.getElementById("btnToggleCodexNavDrawer")?.focus();
+        }
+      }
+    });
     document.getElementById("view-codex")?.addEventListener("click", (e) => {
       const target = e.target;
       const gotoGrailBtn = target.closest("[data-codex-goto-grail]");
       if (gotoGrailBtn) {
+        const hasHero = typeof ChronicleRuntime === "undefined" || typeof ChronicleRuntime.hasActiveCharacter !== "function" || ChronicleRuntime.hasActiveCharacter();
+        if (!hasHero) {
+          showToastUi("\u5C1A\u672A\u521B\u5EFA\u6216\u6FC0\u6D3B\u5148\u9A71\u89D2\u8272\uFF0C\u65E0\u6CD5\u67E5\u770B\u5723\u676F\u6536\u96C6\u72B6\u6001", "warn");
+          return;
+        }
         const tipKey = gotoGrailBtn.getAttribute("data-codex-goto-grail") || "";
         pushCrossPageOrigin("codex");
         if (tipKey === "blessings") {
