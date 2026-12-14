@@ -763,6 +763,28 @@ function simulateIntentOnClone(
       if (host.flags.frozenHeritage) {
         return makeFailure('UNSAFE', 'args.hostUid', 'unfrozen_item', hostUid, 'Frozen expert heritage cannot be modified');
       }
+      const hostAccessible =
+        host.location.kind === 'stash' ||
+        ((host.location.kind === 'bag' || host.location.kind === 'equipped') &&
+          host.location.slotId === sl.slotId);
+      if (!hostAccessible) {
+        return makeFailure(
+          'OCCUPIED',
+          'args.hostUid',
+          `stash|own_slot:${sl.slotId}`,
+          host.location,
+          'Host item is occupied elsewhere'
+        );
+      }
+      if (host.location.kind === 'stash' && !sl.atSafeZone) {
+        return makeFailure(
+          'UNSAFE',
+          `slots.${sl.slotId}.atSafeZone`,
+          true,
+          false,
+          'Safe zone required to unsocket items in shared stash'
+        );
+      }
       if (!Number.isInteger(socketIndex) || socketIndex < 0 || socketIndex >= host.sockets.length) {
         return makeFailure('ILLEGAL', 'args.socketIndex', `0..${host.sockets.length - 1}`, socketIndex, 'Invalid socketIndex');
       }

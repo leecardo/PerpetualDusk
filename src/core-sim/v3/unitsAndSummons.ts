@@ -767,7 +767,8 @@ function materializeMercItemEffects(
   item: ItemInstanceV3,
   equipSlot: EquipSlotV3,
   ledger: Readonly<Record<string, ItemInstanceV3>>,
-  registry: DefinitionRegistryV3
+  registry: DefinitionRegistryV3,
+  seenKeystoneJewelDefIds?: Set<string>
 ): NormalizedEffectV3[] {
   if (item.durability && item.durability.current <= 0) {
     return [];
@@ -834,28 +835,8 @@ function materializeMercItemEffects(
         cooldownFrames: null,
         originHand,
       });
-    } else if (bm?.baseArmor && bm.baseArmor > 0) {
-      out.push({
-        id: `${item.uid}:superior::armor_inc`,
-        key: 'armor',
-        scope: 'self',
-        op: 'inc',
-        rawValue: 15,
-        normalizedValue: 0.15,
-        unit: 'pct_point',
-        condition: { kind: 'always' },
-        group: 'default',
-        limit: null,
-        sourceId: item.uid,
-        refId: null,
-        fromElement: null,
-        toElement: null,
-        matchTags: [],
-        icdFrames: null,
-        cooldownFrames: null,
-        originHand,
-      });
     }
+    // Superior armor +15% is applied locally to that piece's baseArmor during merc armor aggregation (ECONOMY.md line 18).
   }
 
   // Active runeword replaces single-rune effects!
@@ -864,6 +845,11 @@ function materializeMercItemEffects(
       if (!cUid) return;
       const child = ledger[cUid];
       if (!child) return;
+      const childDef = registry.byId.get(child.defId);
+      if (childDef?.tags.includes('keystone_jewel') && seenKeystoneJewelDefIds) {
+        if (seenKeystoneJewelDefIds.has(child.defId)) return;
+        seenKeystoneJewelDefIds.add(child.defId);
+      }
       pushFromDef(child.defId, `${item.uid}:soc${sIdx}:${child.uid}`);
       child.rolls.forEach((r, rIdx) =>
         pushFromDef(r.affixDefId, `${item.uid}:soc${sIdx}:${child.uid}:r${rIdx}`, r.rawValue)
@@ -947,6 +933,7 @@ export function compileMercenarySheetV3(params: {
   const hasShieldEquipped =
     spec.canEquipShield && !offBroken && offBaseDef?.baseMeta?.slotGroup === 'shield';
 
+  const seenMercKeystoneJewelDefIds = new Set<string>();
   for (const eqSlot of MERC_EQUIP_SLOTS) {
     if (eqSlot === 'merc_weapon' && weaponItem && !weaponValidForAttack) continue;
     if (eqSlot === 'merc_off_hand' && !hasShieldEquipped) continue;
@@ -956,9 +943,21 @@ export function compileMercenarySheetV3(params: {
     if (!it || (it.durability && it.durability.current <= 0)) continue;
     const bDef = params.registry.byId.get(it.baseId);
     if (bDef?.baseMeta?.baseArmor) {
-      flatArmor += bDef.baseMeta.baseArmor * (it.flags.ethereal ? 1.5 : 1.0);
+      const isSuperiorArmor =
+        it.quality === 'superior' ||
+        (it.quality === 'runeword' &&
+          typeof it.origin === 'string' &&
+          it.origin.startsWith('runeword_superior:'));
+      flatArmor +=
+        bDef.baseMeta.baseArmor * (it.flags.ethereal ? 1.5 : 1.0) * (isSuperiorArmor ? 1.15 : 1.0);
     }
-    const effs = materializeMercItemEffects(it, eqSlot, params.ledger, params.registry);
+    const effs = materializeMercItemEffects(
+      it,
+      eqSlot,
+      params.ledger,
+      params.registry,
+      seenMercKeystoneJewelDefIds
+    );
     ownEffectsBySlot[eqSlot] = effs;
     allMercSelfEffects.push(...effs);
   }

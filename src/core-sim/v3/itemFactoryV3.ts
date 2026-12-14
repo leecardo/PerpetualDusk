@@ -1335,6 +1335,24 @@ export function validateComprehensiveSlotLoadoutV3(params: {
     ledger: params.ledger,
     registry: params.registry,
   });
+  const HARD_ROUTE_HOLDING_REJECT_CODES = new Set([
+    'OFFHAND_ALONE_NO_MAINHAND',
+    'TWO_HANDED_BLOCKS_OFFHAND',
+    'QUIVER_INCOMPATIBLE_MAINHAND',
+    'DUAL_WIELD_UNAUTHORIZED',
+    'MULTIPLE_FULL_REPLACEMENTS',
+    'REPLACE_CONFLICTS_WITH_HARD_ACTION_CONDITION',
+    'SCATTER_FORBIDDEN_CONFLICT',
+  ]);
+  for (const v of routeHolding.violations) {
+    if (HARD_ROUTE_HOLDING_REJECT_CODES.has(v.code)) {
+      blockingErrors.push({
+        code: 'ROUTE_HOLDING_OR_REPLACEMENT_ILLEGAL',
+        field: v.equipSlot === 'global' ? 'equippedUids' : `equippedUids.${v.equipSlot}`,
+        detail: `${v.code}: ${v.detail}`,
+      });
+    }
+  }
 
   // 2. Socket count legality, Q29 keystone jewel cap (max 2 distinct), and route-mismatch grayed items
   const activeKeystoneJewelIds: string[] = [];

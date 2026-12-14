@@ -2234,4 +2234,320 @@ console.log('[PASS] S4-COMBAT-COUNTEREXAMPLES: All 10 full action replacements &
 recordEvidence('S4-ONLINE-OFFLINE-PARITY', 0x54f00d99, 'Full S4 loadout + sunder + J29 + E03 merc 2,500F', 'ONLINE_EQ_OFFLINE_SHA256_AND_3D_LEDGER_CONSERVED', 'VERIFIED');
 console.log('[PASS] S4-ONLINE-OFFLINE-PARITY: Full S4 geared 2,500F Online === Offline SHA-256 bit-parity & Page 14 3D ledger conservation verified');
 
+// ==================== 9. S4-REVIEW-REGRESSIONS (Post-Audit Bugfix Guards) ====================
+{
+  // 9.1 C14 3pc (`低血获法盾`, hp_ratio_lte 0.35) must NOT enable static manaShield at full HP
+  const c14Set = V3.ALL_30_SET_FAMILIES_V3.find(s => s.setId === 'C14');
+  assert.ok(c14Set, 'C14 set must exist');
+  const snapC14 = makeHeroSnapshot({ primaryMastery: 'storm_sorcery', routeBranch: 'B' });
+  const c14Pieces = c14Set.pieceIds.map(pid => V3.ALL_106_SET_PIECES_V3.find(p => p.id === pid));
+  for (const p of c14Pieces) {
+    const es = p.familyCode === 'b42' ? 'amulet' : p.familyCode === 'b47' ? 'belt' : 'ring_1';
+    const it = V3.instantiateFixedCatalogItemV3({
+      uid: `reg_${p.id}`,
+      idOrAlias: p.id,
+      ilvl: 88,
+      location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: es },
+    });
+    snapC14.ledger[it.uid] = it;
+    snapC14.slots.hero_s4.equippedUids[es] = it.uid;
+  }
+  const compC14 = V3.compileCharacterSnapshotV3(snapC14, 'hero_s4', registry);
+  const simC14Full = V3.createRouteCombatSimulationV3({
+    compiledHero: compC14,
+    equippedUids: snapC14.slots.hero_s4.equippedUids,
+    itemLedger: snapC14.ledger,
+    registry,
+    enemies: [V3.createEnemyCombatUnitV3({ unitId: 'c14_e', creationOrder: 1, maxLife: 10000, x: 2, y: 0 })],
+  });
+  assert.strictEqual(simC14Full.hero.manaShieldEnabled, false, 'C14 3pc must NOT statically enable mana shield at full HP');
+  const dynC14Full = V3.computeDynamicRouteHeroModifiersV3({
+    compiled: compC14,
+    rt: simC14Full.routeRuntime,
+    activeBuffUntilByKey: {},
+    frame: 1,
+    currentLife: compC14.maxLife,
+    currentFury: 0,
+    currentHeat: 0,
+    targetIsMarked: false,
+  });
+  assert.strictEqual(dynC14Full.uManaShieldActive, false, 'C14 3pc dynamic mana shield must be OFF at 100% HP');
+  const dynC14Low = V3.computeDynamicRouteHeroModifiersV3({
+    compiled: compC14,
+    rt: simC14Full.routeRuntime,
+    activeBuffUntilByKey: {},
+    frame: 1,
+    currentLife: compC14.maxLife * 0.30,
+    currentFury: 0,
+    currentHeat: 0,
+    targetIsMarked: false,
+  });
+  assert.strictEqual(dynC14Low.uManaShieldActive, true, 'C14 3pc dynamic mana shield must be ON at <=35% HP');
+
+  // 9.2 Duplicate keystone jewel (`J32`) must NOT double-activate in compiled effects
+  const snapDupJ32 = makeHeroSnapshot();
+  const hostJ32 = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_j32_host',
+    baseId: 'b28.3',
+    ilvl: 88,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'armor' },
+    rng: new V3.Xorshift32StreamV3(101),
+    registry,
+    forceSuperior: false,
+    forceEthereal: false,
+    forceSockets: 2,
+  });
+  const j32a = V3.instantiateFixedCatalogItemV3({ uid: 'reg_j32_a', idOrAlias: 'J32', location: { kind: 'socketed', parentUid: 'reg_j32_host', socketIndex: 0 } });
+  const j32b = V3.instantiateFixedCatalogItemV3({ uid: 'reg_j32_b', idOrAlias: 'J32', location: { kind: 'socketed', parentUid: 'reg_j32_host', socketIndex: 1 } });
+  hostJ32.sockets = ['reg_j32_a', 'reg_j32_b'];
+  snapDupJ32.ledger.reg_j32_host = hostJ32;
+  snapDupJ32.ledger.reg_j32_a = j32a;
+  snapDupJ32.ledger.reg_j32_b = j32b;
+  snapDupJ32.slots.hero_s4.equippedUids.armor = 'reg_j32_host';
+  const compDupJ32 = V3.compileCharacterSnapshotV3(snapDupJ32, 'hero_s4', registry);
+  const j32Effs = compDupJ32.effects.filter(e => e.key === 'added_dmg_eff_mult');
+  assert.strictEqual(j32Effs.length, 1, 'Duplicate J32 keystone jewel must only materialize once');
+
+  // 9.3 Superior armor +15% must be LOCAL to that armor piece (not global incArmorRatio), on both hero and merc
+  const snapSupArm = makeHeroSnapshot();
+  const normBody = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_body_norm',
+    baseId: 'b26.3',
+    ilvl: 88,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'armor' },
+    rng: new V3.Xorshift32StreamV3(102),
+    registry,
+    forceSuperior: false,
+    forceEthereal: false,
+    forceSockets: 0,
+  });
+  const supHelm = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_helm_sup',
+    baseId: 'b29.3',
+    ilvl: 88,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'helm' },
+    rng: new V3.Xorshift32StreamV3(103),
+    registry,
+    forceSuperior: true,
+    forceEthereal: false,
+    forceSockets: 0,
+  });
+  snapSupArm.ledger.reg_body_norm = normBody;
+  snapSupArm.ledger.reg_helm_sup = supHelm;
+  snapSupArm.slots.hero_s4.equippedUids.armor = 'reg_body_norm';
+  snapSupArm.slots.hero_s4.equippedUids.helm = 'reg_helm_sup';
+  const compSupArm = V3.compileCharacterSnapshotV3(snapSupArm, 'hero_s4', registry);
+  const bodyBaseArmor = registry.byId.get('b26.3').baseMeta.baseArmor;
+  const helmBaseArmor = registry.byId.get('b29.3').baseMeta.baseArmor;
+  assert.strictEqual(compSupArm.incArmorRatio, 0, 'Superior helm must NOT add global incArmorRatio');
+  assert.ok(
+    Math.abs(compSupArm.flatArmor - (bodyBaseArmor + helmBaseArmor * 1.15)) < 1e-6,
+    `Superior helm armor must apply locally (${bodyBaseArmor} + ${helmBaseArmor}*1.15), got ${compSupArm.flatArmor}`
+  );
+  const mercSupSheet = V3.compileMercenarySheetV3({
+    mercId: 'act2_desert',
+    ownerId: 'hero:hero_s4',
+    heroLevel: 85,
+    equippedUids: { merc_armor: 'reg_body_norm', merc_helm: 'reg_helm_sup' },
+    ledger: snapSupArm.ledger,
+    registry,
+  });
+  assert.ok(
+    Math.abs(mercSupSheet.armor - (bodyBaseArmor + helmBaseArmor * 1.15)) < 1e-6,
+    `Merc superior helm armor must apply locally, got ${mercSupSheet.armor}`
+  );
+
+  // 9.4 validateComprehensiveSlotLoadoutV3 must surface routeHolding blocking errors (valid: false)
+  const snapBadHold = makeHeroSnapshot({ primaryMastery: 'valkyrie_ranger', routeBranch: 'A' });
+  const bow2h = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_bow2h',
+    baseId: 'b10.3',
+    ilvl: 85,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'main_hand' },
+    rng: new V3.Xorshift32StreamV3(104),
+    registry,
+    forceSuperior: false,
+    forceEthereal: false,
+    forceSockets: 0,
+  });
+  const badShield = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_bad_shield',
+    baseId: 'b33.3',
+    ilvl: 85,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'off_hand' },
+    rng: new V3.Xorshift32StreamV3(105),
+    registry,
+    forceSuperior: false,
+    forceEthereal: false,
+    forceSockets: 0,
+  });
+  snapBadHold.ledger.reg_bow2h = bow2h;
+  snapBadHold.ledger.reg_bad_shield = badShield;
+  snapBadHold.slots.hero_s4.equippedUids.main_hand = 'reg_bow2h';
+  snapBadHold.slots.hero_s4.equippedUids.off_hand = 'reg_bad_shield';
+  const compBadHold = V3.validateComprehensiveSlotLoadoutV3({
+    slot: snapBadHold.slots.hero_s4,
+    ledger: snapBadHold.ledger,
+    registry,
+  });
+  assert.strictEqual(compBadHold.valid, false, '2H bow + shield must make validateComprehensiveSlotLoadoutV3 invalid');
+  assert.ok(
+    compBadHold.blockingErrors.some(e => e.code === 'ROUTE_HOLDING_OR_REPLACEMENT_ILLEGAL'),
+    'Must emit ROUTE_HOLDING_OR_REPLACEMENT_ILLEGAL blocking error'
+  );
+
+  // 9.5 Duplicate unique ring (2x U71) must NOT stack +90% dmg_dot to +180%
+  const snapDupU71 = makeHeroSnapshot();
+  snapDupU71.ledger.reg_u71_a = V3.instantiateFixedCatalogItemV3({ uid: 'reg_u71_a', idOrAlias: 'U71', ilvl: 88, location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'ring_1' } });
+  snapDupU71.ledger.reg_u71_b = V3.instantiateFixedCatalogItemV3({ uid: 'reg_u71_b', idOrAlias: 'U71', ilvl: 88, location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'ring_2' } });
+  snapDupU71.slots.hero_s4.equippedUids.ring_1 = 'reg_u71_a';
+  snapDupU71.slots.hero_s4.equippedUids.ring_2 = 'reg_u71_b';
+  const compDupU71 = V3.compileCharacterSnapshotV3(snapDupU71, 'hero_s4', registry);
+  const dotSumU71 = compDupU71.effects.filter(e => e.key === 'dmg_dot').reduce((s, e) => s + e.rawValue, 0);
+  assert.strictEqual(dotSumU71, 90, `2x U71 must NOT stack dmg_dot past 90, got ${dotSumU71}`);
+
+  // 9.6 RoRG (U49) only reduces FULL-tier requirement (2pc of 4pc primary + U49 must NOT grant 3pc)
+  const set5AReg = V3.ALL_30_SET_FAMILIES_V3.find(s => s.setId === 'S5A');
+  const p5AReg = set5AReg.pieceIds.map(pid => V3.ALL_106_SET_PIECES_V3.find(p => p.id === pid));
+  const snap2PrimaryU49 = makeHeroSnapshot({ primaryMastery: 'holy_crusader', routeBranch: 'A' });
+  const p5a0 = V3.instantiateFixedCatalogItemV3({ uid: 'reg_5a_0', idOrAlias: p5AReg[0].id, ilvl: 88, location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'helm' } });
+  const p5a1 = V3.instantiateFixedCatalogItemV3({ uid: 'reg_5a_1', idOrAlias: p5AReg[1].id, ilvl: 88, location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'armor' } });
+  const rorgReg = V3.instantiateFixedCatalogItemV3({ uid: 'reg_rorg', idOrAlias: 'U49', ilvl: 88, location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'ring_1' } });
+  snap2PrimaryU49.ledger.reg_5a_0 = p5a0;
+  snap2PrimaryU49.ledger.reg_5a_1 = p5a1;
+  snap2PrimaryU49.ledger.reg_rorg = rorgReg;
+  snap2PrimaryU49.slots.hero_s4.equippedUids = { helm: 'reg_5a_0', armor: 'reg_5a_1', ring_1: 'reg_rorg' };
+  const comp2PrimaryU49 = V3.compileCharacterSnapshotV3(snap2PrimaryU49, 'hero_s4', registry);
+  assert.ok(comp2PrimaryU49.sources.some(s => s.defId === 'set_bonus.S5A.2pc'), '2 real pieces + U49 grants 2pc');
+  assert.ok(!comp2PrimaryU49.sources.some(s => s.defId === 'set_bonus.S5A.3pc'), '2 real pieces of 4pc set + U49 must NOT grant non-full 3pc tier');
+  assert.ok(!comp2PrimaryU49.sources.some(s => s.defId === 'set_bonus.S5A.4pc'), '2 real pieces of 4pc set + U49 must NOT grant 4pc');
+
+  // 9.7 unsocket_item must reject stash host outside safe zone & reject another character's host
+  const snapUnsocGuard = makeHeroSnapshot();
+  snapUnsocGuard.slots.hero_other = V3.deepCloneV3(snapUnsocGuard.slots.hero_s4);
+  snapUnsocGuard.slots.hero_other.slotId = 'hero_other';
+  snapUnsocGuard.slots.hero_s4.atSafeZone = false;
+  const stashHost = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_stash_host',
+    baseId: 'b29.3',
+    ilvl: 85,
+    location: { kind: 'stash' },
+    rng: new V3.Xorshift32StreamV3(106),
+    registry,
+    forceSockets: 1,
+  });
+  const stashJewel = V3.instantiateFixedCatalogItemV3({ uid: 'reg_stash_j01', idOrAlias: 'J01', location: { kind: 'socketed', parentUid: 'reg_stash_host', socketIndex: 0 } });
+  stashHost.sockets = ['reg_stash_j01'];
+  snapUnsocGuard.ledger.reg_stash_host = stashHost;
+  snapUnsocGuard.ledger.reg_stash_j01 = stashJewel;
+  snapUnsocGuard.account.sharedStashUids.push('reg_stash_host');
+  const otherHost = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_other_host',
+    baseId: 'b29.3',
+    ilvl: 85,
+    location: { kind: 'bag', slotId: 'hero_other' },
+    rng: new V3.Xorshift32StreamV3(107),
+    registry,
+    forceSockets: 1,
+  });
+  const otherJewel = V3.instantiateFixedCatalogItemV3({ uid: 'reg_other_j01', idOrAlias: 'J01', location: { kind: 'socketed', parentUid: 'reg_other_host', socketIndex: 0 } });
+  otherHost.sockets = ['reg_other_j01'];
+  snapUnsocGuard.ledger.reg_other_host = otherHost;
+  snapUnsocGuard.ledger.reg_other_j01 = otherJewel;
+  snapUnsocGuard.slots.hero_other.bagUids.push('reg_other_host');
+
+  const unsocStashUnsafe = V3.planIntentV3(
+    snapUnsocGuard,
+    { domain: 'normal', slot: 'hero_s4', expectedRev: snapUnsocGuard.rev, commandId: 'reg_unsoc_unsafe', kind: 'unsocket_item', args: { hostUid: 'reg_stash_host', socketIndex: 0, to: 'bag' } },
+    registry
+  );
+  assert.strictEqual(unsocStashUnsafe.ok, false);
+  assert.strictEqual(unsocStashUnsafe.code, 'UNSAFE', 'Unsocketing stash item outside safe zone must fail UNSAFE');
+
+  snapUnsocGuard.slots.hero_s4.atSafeZone = true;
+  const unsocOtherChar = V3.planIntentV3(
+    snapUnsocGuard,
+    { domain: 'normal', slot: 'hero_s4', expectedRev: snapUnsocGuard.rev, commandId: 'reg_unsoc_other', kind: 'unsocket_item', args: { hostUid: 'reg_other_host', socketIndex: 0, to: 'bag' } },
+    registry
+  );
+  assert.strictEqual(unsocOtherChar.ok, false);
+  assert.strictEqual(unsocOtherChar.code, 'OCCUPIED', 'Unsocketing another character host must fail OCCUPIED');
+
+  // 9.8 2B-K1 poison field emits `item.2B_K1.poison_field`, NOT `keystone.6+2.pulse`
+  const snap2BK1 = makeHeroSnapshot({
+    primaryMastery: 'necrotic_artifice',
+    secondaryMastery: 'storm_sorcery',
+    routeBranch: 'B',
+  });
+  const k1Wand = V3.instantiateFixedCatalogItemV3({
+    uid: 'reg_2b_k1',
+    idOrAlias: '2B-K1',
+    ilvl: 88,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'main_hand' },
+  });
+  snap2BK1.ledger.reg_2b_k1 = k1Wand;
+  snap2BK1.slots.hero_s4.equippedUids.main_hand = 'reg_2b_k1';
+  const comp2BK1 = V3.compileCharacterSnapshotV3(snap2BK1, 'hero_s4', registry);
+  const sim2BK1 = V3.createRouteCombatSimulationV3({
+    compiledHero: comp2BK1,
+    equippedUids: snap2BK1.slots.hero_s4.equippedUids,
+    itemLedger: snap2BK1.ledger,
+    registry,
+    enemies: [
+      V3.createEnemyCombatUnitV3({ unitId: 'k1_e1', creationOrder: 1, maxLife: 500000, x: 2.0, y: 0 }),
+      V3.createEnemyCombatUnitV3({ unitId: 'k1_e2', creationOrder: 2, maxLife: 500000, x: 2.5, y: 0.3 }),
+    ],
+  });
+  // Seed a corpse so 2B-Q executes immediately
+  sim2BK1.corpses.push({ corpseId: 'reg_corpse_1', x: 2.0, y: 0, expireFrame: 500 });
+  const step2BK1 = V3.stepCombatSimulationV3(sim2BK1, 120, V3.IsolatedRngBankV3.fromMasterSeed(0x2b01));
+  const has2BK1Action = step2BK1.events.some(e => e.action === 'item.2B_K1.poison_field');
+  const hasFakeKeystoneAction = step2BK1.events.some(e => e.action === 'keystone.6+2.pulse');
+  assert.strictEqual(has2BK1Action, true, '2B-K1 poison field must emit item.2B_K1.poison_field');
+  assert.strictEqual(hasFakeKeystoneAction, false, '2B-K1 poison field must NOT pollute events with keystone.6+2.pulse');
+
+  // 9.9 Off-route `route_is` effects (`7B-D` split_count +2 worn on `7A`) must NOT leak into projectile batches
+  const snap7AWith7BD = makeHeroSnapshot({ primaryMastery: 'valkyrie_ranger', routeBranch: 'A' });
+  const bow7A = V3.generateWhiteOrGreyBaseItemV3({
+    uid: 'reg_7a_bow',
+    baseId: 'b10.3',
+    ilvl: 85,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'main_hand' },
+    rng: new V3.Xorshift32StreamV3(108),
+    registry,
+    forceSuperior: false,
+    forceEthereal: false,
+    forceSockets: 0,
+  });
+  const item7BD = V3.instantiateFixedCatalogItemV3({
+    uid: 'reg_7b_d',
+    idOrAlias: '7B-D',
+    ilvl: 88,
+    location: { kind: 'equipped', slotId: 'hero_s4', equipSlot: 'gloves' },
+  });
+  snap7AWith7BD.ledger.reg_7a_bow = bow7A;
+  snap7AWith7BD.ledger.reg_7b_d = item7BD;
+  snap7AWith7BD.slots.hero_s4.equippedUids.main_hand = 'reg_7a_bow';
+  snap7AWith7BD.slots.hero_s4.equippedUids.gloves = 'reg_7b_d';
+  const comp7AWith7BD = V3.compileCharacterSnapshotV3(snap7AWith7BD, 'hero_s4', registry);
+  const sim7AWith7BD = V3.createRouteCombatSimulationV3({
+    compiledHero: comp7AWith7BD,
+    equippedUids: snap7AWith7BD.slots.hero_s4.equippedUids,
+    itemLedger: snap7AWith7BD.ledger,
+    registry,
+    enemies: [
+      V3.createEnemyCombatUnitV3({ unitId: 'r7a_e1', creationOrder: 1, maxLife: 500000, x: 3.0, y: 0 }),
+      V3.createEnemyCombatUnitV3({ unitId: 'r7a_e2', creationOrder: 2, maxLife: 500000, x: 4.5, y: 1.0 }),
+      V3.createEnemyCombatUnitV3({ unitId: 'r7a_e3', creationOrder: 3, maxLife: 500000, x: 4.5, y: -1.0 }),
+    ],
+  });
+  const step7AWith7BD = V3.stepCombatSimulationV3(sim7AWith7BD, 80, V3.IsolatedRngBankV3.fromMasterSeed(0x7a07));
+  const hasLeakedSplit = step7AWith7BD.events.some(
+    e => e.kind === 'projectile_spawn' && e.flags?.some(f => f.includes('split'))
+  );
+  assert.strictEqual(hasLeakedSplit, false, 'Off-route 7B-D split_count must NOT leak into 7A projectile batches');
+}
+recordEvidence('S4-REVIEW-REGRESSIONS', 0x2b01, 'C14 low-life condition, dup J32 dedup, local superior armor, routeHolding blocking, dup U71, RoRG full-tier only, unsocket guard, 2B-K1 actionId', 'ALL_REGRESSIONS_GUARDED', 'VERIFIED');
+console.log('[PASS] S4-REVIEW-REGRESSIONS: Post-audit bugfix guards verified');
+
 console.log(`[PASS] PerpetualDusk V3 · S4 Itemization Complete Suite GREEN (${s4EvidenceRecords.length} evidence groups verified)!`);

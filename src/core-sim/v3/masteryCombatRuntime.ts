@@ -60,6 +60,7 @@ export interface ScheduledKeystonePulseV3 {
   maxTargets: number;
   element: ElementV3;
   damageAmount: number;
+  actionIdOverride?: string;
 }
 
 export interface EnemyTemporaryRouteDebuffV3 {

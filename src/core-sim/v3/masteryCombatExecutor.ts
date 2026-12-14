@@ -151,7 +151,10 @@ function pointToSegmentDist2D(
   return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
 }
 
-function getHeroGainModifiers(effects: readonly NormalizedEffectV3[]): {
+function getHeroGainModifiers(
+  effects: readonly NormalizedEffectV3[],
+  activeRouteKey: string
+): {
   heatGainInc: number;
   furyGainInc: number;
   markDurationInc: number;
@@ -165,6 +168,10 @@ function getHeroGainModifiers(effects: readonly NormalizedEffectV3[]): {
   for (const eff of effects) {
     if (seen.has(eff.id)) continue;
     if (eff.scope !== 'self' && eff.scope !== 'aura_team') continue;
+    const isStaticActive =
+      eff.condition.kind === 'always' ||
+      (eff.condition.kind === 'route_is' && eff.condition.routeKey === activeRouteKey);
+    if (!isStaticActive) continue;
     seen.add(eff.id);
     if (eff.key === 'heat_gain') heatGainInc += eff.normalizedValue;
     else if (eff.key === 'fury_gain') furyGainInc += eff.normalizedValue;
@@ -361,7 +368,7 @@ export function selectNextRouteActionForPhase4V3(params: {
     currentHeat: hero.heat,
     targetIsMarked,
   });
-  const gainMods = getHeroGainModifiers(c.effects);
+  const gainMods = getHeroGainModifiers(c.effects, routeKey);
   const s4 = collectActiveS4EquipmentMechanicsV3(c);
 
   const isSlotReady = (slot: 'P' | 'Q' | 'T' | 'U', actionId: string): boolean => {
@@ -2395,7 +2402,7 @@ export function tryResolveCustomRouteActionImpactV3(params: {
 
   const hero = state.hero;
   const c = hero.compiled;
-  const gainMods = getHeroGainModifiers(c.effects);
+  const gainMods = getHeroGainModifiers(c.effects, `${c.primaryMastery}.${c.routeBranch}`);
   const s4 = collectActiveS4EquipmentMechanicsV3(c);
   const primaryTarget =
     (windup.targetIdAtRelease &&
@@ -2588,6 +2595,8 @@ export function tryResolveCustomRouteActionImpactV3(params: {
         activeBuffUntilByKey: hero.activeBuffUntilByKey,
         frame,
         currentLife: hero.currentLife,
+        currentFury: hero.fury,
+        currentHeat: hero.heat,
         targetIsMarked: Boolean(primaryTarget && frame < primaryTarget.markedUntilFrame),
       });
       const effs = [
@@ -2998,7 +3007,7 @@ export function onStandardRouteActionImpactCompletedV3(params: {
   const hero = state.hero;
   const c = hero.compiled;
   const act = windup.action;
-  const gainMods = getHeroGainModifiers(c.effects);
+  const gainMods = getHeroGainModifiers(c.effects, rt.routeKey);
   const s4 = collectActiveS4EquipmentMechanicsV3(c);
   const target =
     params.primaryHitEnemy ??
@@ -3367,6 +3376,7 @@ export function onStandardRouteActionImpactCompletedV3(params: {
             maxTargets: 5,
             element: 'poison',
             damageAmount: 0.3 * c.spellScaleS,
+            actionIdOverride: 'item.2B_K1.poison_field',
           });
         }
       }
@@ -4431,6 +4441,8 @@ function executeKeystoneSpellHitOnEnemyV3(params: {
           activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
           frame: params.frame,
           currentLife: state.hero.currentLife,
+          currentFury: state.hero.fury,
+          currentHeat: state.hero.heat,
           targetIsMarked: params.frame < enemy.markedUntilFrame,
         })
       : null;
@@ -4648,6 +4660,8 @@ function buildHeroAilmentApplicatorV3(
         activeBuffUntilByKey: state.hero.activeBuffUntilByKey,
         frame,
         currentLife: state.hero.currentLife,
+        currentFury: state.hero.fury,
+        currentHeat: state.hero.heat,
         targetIsMarked: false,
       })
     : null;
@@ -4732,7 +4746,7 @@ export function processScheduledKeystonePulsesPhase2V3(params: {
   due.sort((a, b) => (a.dueFrame !== b.dueFrame ? a.dueFrame - b.dueFrame : a.pulseId - b.pulseId));
 
   for (const pulse of due) {
-    const actId = `keystone.${pulse.pairCode}.pulse`;
+    const actId = pulse.actionIdOverride ?? `keystone.${pulse.pairCode}.pulse`;
     let cx = pulse.x;
     let cy = pulse.y;
     let lockedEnemy: EnemyCombatUnitV3 | undefined = undefined;
@@ -4905,7 +4919,7 @@ function executeSingleKeystoneCell56V3(params: {
   const elem = ks.effectiveElement;
   const buffDur = getKeystoneBuffDurationV3(); // 50F
   const ksActionId = bp.definitionId;
-  const gainMods = getHeroGainModifiers(c.effects);
+  const gainMods = getHeroGainModifiers(c.effects, `${c.primaryMastery}.${c.routeBranch}`);
 
   const getNearestAliveSummonActorId = (): { actorId: string; hasRealSummon: boolean } => {
     const aliveS = state.summons.filter(s => s.currentLife > 0);
