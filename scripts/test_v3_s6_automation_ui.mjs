@@ -1288,6 +1288,7 @@ function createTestStoragePort(opts = {}) {
   for (const oldS of snap80h.slots.off_hero.stagingUids) delete snap80h.ledger[oldS];
   snap80h.slots.off_hero.bagCapacity = 1;
   snap80h.slots.off_hero.bagUids = ['uid_bag_full_1'];
+  snap80h.slots.off_hero.uncommittedBagUids = [];
   snap80h.slots.off_hero.stagingCapacity = 1;
   snap80h.slots.off_hero.stagingUids = ['uid_stg_full_1'];
   const baseWatermark = snap80h.account.offlineState.watermarkWallSec;

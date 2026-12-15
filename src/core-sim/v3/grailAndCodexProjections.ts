@@ -44,7 +44,7 @@ import {
   type Page16MasteryCodexReadModelV3,
   type ReadModelEnvelopeV3,
 } from './masteryProjections';
-import { BASE_FAMILY_SPECS_V3 } from './masteryRoutes';
+import { ALL_ROUTE_KEYS_V3, BASE_FAMILY_SPECS_V3 } from './masteryRoutes';
 import { ENDGAME_CHALLENGES_V3, MAP_NODES_D0_TO_D15_V3 } from './progressionAndLoot';
 import {
   ALL_10_WORKSHOP_ACTIONS_V3,
@@ -156,8 +156,8 @@ export class CrossPageLocationStackV3 {
     slotId: string | null;
     contentRev: string;
   }): ScopedLocationFrameV3 {
-    if (params.domain !== this.activeFrame.domain) {
-      // Domain switch purges entire stack (`切域清栈和异步任务`)
+    if (params.domain !== this.activeFrame.domain || params.slotId !== this.activeFrame.slotId) {
+      // Domain or character switch purges entire stack (`切域清栈和异步任务`)
       this.history = [];
     } else if (params.target.page !== this.activeFrame.location.page) {
       const fromSnapshot: ScopedLocationFrameV3 = {
@@ -211,7 +211,7 @@ export class CrossPageLocationStackV3 {
     frame: ScopedLocationFrameV3;
     staleEntryFallbackNotice: string | null;
   } {
-    if (params.currentDomain !== this.activeFrame.domain) {
+    if (params.currentDomain !== this.activeFrame.domain || params.currentSlotId !== this.activeFrame.slotId) {
       this.history = [];
       return {
         popped: false,
@@ -390,14 +390,15 @@ export function buildPage15GrailReadModelV3(params: {
 
   const litSet = new Set(snapshot.account.unlockedGrailKeys);
 
-  // Count ownedNow (stash + equipped + bag + socketed) vs unstashedStaging (staging + ground)
+  // Count ownedNow (stash + equipped + bag + socketed) vs unstashedStaging (staging + ground + uncommitted bag)
+  const uncommittedUids = new Set(Object.values(snapshot.slots).flatMap(s => s.uncommittedBagUids ?? []));
   const ownedCountByDefId = new Map<string, number>();
   const unstashedCountByDefId = new Map<string, number>();
 
   for (const item of Object.values(snapshot.ledger)) {
     if (item.flags.frozenHeritage) continue;
     const loc = item.location.kind;
-    if (loc === 'staging' || loc === 'ground') {
+    if (loc === 'staging' || loc === 'ground' || uncommittedUids.has(item.uid)) {
       unstashedCountByDefId.set(item.defId, (unstashedCountByDefId.get(item.defId) ?? 0) + 1);
     } else {
       ownedCountByDefId.set(item.defId, (ownedCountByDefId.get(item.defId) ?? 0) + 1);
@@ -783,8 +784,19 @@ export function validatePhantomBuildShareCodeV3(
       };
     }
   }
-  if (typeof parsed.primaryMastery !== 'string' || !parsed.primaryMastery) {
-    return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: '缺少主专精字段 primaryMastery' };
+  const validMasteries = new Set(ALL_ROUTE_KEYS_V3.map(k => k.split('.')[0]));
+  if (typeof parsed.primaryMastery !== 'string' || !validMasteries.has(parsed.primaryMastery)) {
+    return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: '缺少或非法的主专精字段 primaryMastery' };
+  }
+  if (
+    parsed.secondaryMastery !== undefined &&
+    parsed.secondaryMastery !== null &&
+    (typeof parsed.secondaryMastery !== 'string' || !validMasteries.has(parsed.secondaryMastery))
+  ) {
+    return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: '非法的副专精字段 secondaryMastery' };
+  }
+  if (parsed.targetItems !== undefined && !Array.isArray(parsed.targetItems)) {
+    return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: '分享码 targetItems 必须为数组' };
   }
 
   const validGrailSet = new Set(GRAIL_397_COLLECTION_REGISTRY_V3.map(g => g.grailKey));
@@ -1218,12 +1230,17 @@ export function buildCodexSetHandbookV3(params: {
       summaryDesc: p.summaryDesc,
     }));
     const distinctEquippedCount = pieces.filter(p => p.isCurrentlyEquipped).length;
-    const effectiveSetPieceCount =
-      distinctEquippedCount >= 2 && hasRoyalRingEquipped ? distinctEquippedCount + 1 : distinctEquippedCount;
+    // Align strictly with compiler.ts & CATALOG.md line 56: RoRG only reduces the FULL (max) tier by 1, requiring >= 2 real pieces!
     const maxTier = list.length;
-    const activeTierBonuses = ([2, 3, 4] as const).filter(
-      t => t <= maxTier && effectiveSetPieceCount >= t
-    );
+    const activeTierBonuses = ([2, 3, 4] as const).filter(t => {
+      if (t > maxTier) return false;
+      const effectiveReq = hasRoyalRingEquipped && t === maxTier ? Math.max(2, t - 1) : t;
+      return distinctEquippedCount >= effectiveReq;
+    });
+    const effectiveSetPieceCount =
+      hasRoyalRingEquipped && distinctEquippedCount >= Math.max(2, maxTier - 1)
+        ? Math.min(maxTier, distinctEquippedCount + 1)
+        : distinctEquippedCount;
     out.push({
       setId,
       isCovenantSet: list.length === 3,
@@ -1406,7 +1423,9 @@ export function searchPage16FullCodexV3(rawQuery: string): CodexGroupedSearchRes
       groupLabelZh: '噩梦手工橙装配方',
       name: `${rec.directionName}手工装备`,
       aliasCode: rec.recipeId,
-      tagsAndSources: `手工 橙方 ${rec.familyCode} ${rec.essenceKey} ${rec.summaryDesc} 转火 转冰 转电 转毒 物转火 物转冰 物转电 物转毒`,
+      tagsAndSources: `手工 橙方 ${rec.familyCode} ${rec.essenceKey} ${rec.summaryDesc}${
+        rec.familyCode === 'b43' ? ' 转火 转冰 转电 转毒 物转火 物转冰 物转电 物转毒' : ''
+      }`,
       minStage: 'M',
       legalFamilies: [rec.familyCode],
       alternatives: ['rw.N04', 'jewel.J19', 'affix:a08'],
@@ -1528,7 +1547,7 @@ export function searchPage16FullCodexV3(rawQuery: string): CodexGroupedSearchRes
       tagsAndSources: `${afx.side} ${afx.pool} ${afx.essenceKey} ${afx.allowedFamilies.join(' ')} ${convHint}`,
       minStage: afx.magicOnlyExtreme ? 'H' : afx.pool === 'special' ? 'M' : 'N',
       legalFamilies: afx.allowedFamilies,
-      alternatives: ['orange_element_b43'],
+      alternatives: ['craft.elemental'],
       sources: [`affix_pool:${afx.pool}`],
       qualification: afx.magicOnlyExtreme ? '仅限蓝色魔法装 (alvl≥80)' : `常规 ${afx.side} 词缀 (${afx.essenceKey})`,
       summary: `${afx.label}（最高档上限 ${afx.maxM}，互斥组 ${afx.mutexGroup}）`,
@@ -1568,6 +1587,54 @@ export function searchPage16FullCodexV3(rawQuery: string): CodexGroupedSearchRes
       sources: [`ticket:${ch.ticketMaterialKey}x${ch.ticketCost}`],
       qualification: `地狱终局 · 门票 ${ch.ticketMaterialKey} ×${ch.ticketCost} 开战原子扣除`,
       summary: ch.mechanicSummary,
+      targetChapter: 'mechanics',
+    });
+  }
+  for (const rn of ALL_33_RUNES_V3) {
+    index.push({
+      id: rn.id,
+      groupKey: 'rune',
+      groupLabelZh: '古符文 (1#–33#)',
+      name: `${rn.runeNumber}# ${rn.displayName}`,
+      aliasCode: `${rn.runeNumber}#`,
+      tagsAndSources: `符文 rune ${rn.runeNumber}# ${rn.runeNumber}号 ${rn.summaryDesc}`,
+      minStage: rn.runeNumber <= 11 ? 'N' : rn.runeNumber <= 22 ? 'M' : 'H',
+      legalFamilies: [],
+      alternatives: [],
+      sources: [rn.runeNumber <= 11 ? 'drop:normal_d2_countess' : rn.runeNumber <= 22 ? 'drop:nightmare_countess' : 'drop:hell_rune'],
+      qualification: `${rn.runeNumber <= 11 ? '普通' : rn.runeNumber <= 22 ? '噩梦' : '地狱'}开放 · 三枚同号可合升一号（最高 33#，升级符文禁拆）`,
+      summary: rn.summaryDesc,
+      targetChapter: 'runewords',
+    });
+  }
+
+  const workshopActionDescs: Readonly<Record<(typeof ALL_10_WORKSHOP_ACTIONS_V3)[number], { name: string; stage: AcquisitionStageV3; summary: string; tags: string }>> = {
+    fill_affix: { name: '工坊填空', stage: 'N', summary: '3–5 FP · 500金 · 粉尘5+方向精华2；为未满预算黄/橙/MI填入低档词缀', tags: '填空 锻造 FP' },
+    reroll_values: { name: '工坊数值重随', stage: 'N', summary: '1–2 FP · 200金 · 粉尘2；同档均匀重随，天然★T0每条限一次且需确认', tags: '重随 洗数值 T0' },
+    replace_affix: { name: '工坊单条替换', stage: 'M', summary: '4–6 FP · 800金 · 粉尘8+方向精华3；同前后位替换常规低档或特殊类别', tags: '替换 词缀 噩梦' },
+    reforge_keep_side: { name: '工坊保前/保后重铸', stage: 'M', summary: '6–9 FP · 1200金 · 粉尘12+碎块2；保留一侧重抽另一侧（最高T2）', tags: '保前 保后 重铸' },
+    upgrade_affix_tier: { name: '工坊词缀升档', stage: 'N', summary: '2–4 FP · 600金 · 方向精华3；常规至T2，地狱T2→T1另加世界石1星核1且每物一次', tags: '升档 T1 星核' },
+    upgrade_base_tier: { name: '工坊底材进阶', stage: 'M', summary: '3000金 · 碎块10；同族升一阶，保留孔/词/固有百分位，重验装备需求', tags: '升阶 底材 菁英' },
+    socket_punch: { name: '工坊打孔', stage: 'N', summary: '1000金 · 碎块3；白灰随机开孔（噩梦+世界石1可定向），蓝黄橙单次开1孔', tags: '打孔 孔位 符语底材' },
+    unsocket_craft: { name: '工坊卸嵌 / 拆符语', stage: 'M', summary: '1500金 · 碎块5；普通宝珠完整返还，符语拆除返底毁符需二次确认', tags: '卸嵌 洗孔 拆符语' },
+    convert_set_piece: { name: '工坊套装同套转换', stage: 'M', summary: '2500金 · 碎块8；消耗旧件随机生成同套另一部件（新UID零继承，只亮所得）', tags: '同套转换 套装 绿装' },
+    corrupt_item: { name: '工坊终局瓦尔腐化', stage: 'H', summary: '5000金 · 腐化印1；30%全抗+8 / 20%+1合法孔 / 30%不变 / 20%血上限-5%，之后锁锻造', tags: '腐化 瓦尔 腐化印' },
+  };
+  for (const act of ALL_10_WORKSHOP_ACTIONS_V3) {
+    const info = workshopActionDescs[act];
+    index.push({
+      id: `craft.${act}`,
+      groupKey: 'workshop',
+      groupLabelZh: '工坊工艺事务',
+      name: info.name,
+      aliasCode: act,
+      tagsAndSources: `${info.tags} 工坊 祭坛`,
+      minStage: info.stage,
+      legalFamilies: [],
+      alternatives: [],
+      sources: ['workshop:camp_d0'],
+      qualification: `${info.stage} 阶段营地工坊解锁 · 预览不扣款不推随机流`,
+      summary: info.summary,
       targetChapter: 'mechanics',
     });
   }

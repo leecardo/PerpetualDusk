@@ -657,6 +657,7 @@ export interface CharacterSlotV3 {
   };
   primaryRouteLocked?: boolean;
   secondaryRouteLocked?: boolean;
+  uncommittedBagUids?: string[];
 }
 
 export interface DomainAccountV3 {

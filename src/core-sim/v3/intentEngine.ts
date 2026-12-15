@@ -19,6 +19,7 @@ import { validateRouteEquipmentLegalityV3 } from './masteryRoutes';
 import {
   depositExpeditionLootAtCampV3,
   type DifficultyIdV3,
+  ENDGAME_CHALLENGES_V3,
   type EndgameChallengeIdV3,
   enterEndgameChallengeAtomicV3,
   recordGrailUnlockOnSafeAcquireV3,
@@ -37,7 +38,7 @@ import {
   executeWorkshopCraftOnSnapshotV3,
   type WorkshopCraftRequestV3,
 } from './workshopAndEconomy';
-import type { GrailVolumeIdV3 } from './itemCatalog';
+import { type GrailVolumeIdV3, ORANGE_RECIPE_BY_ID_V3 } from './itemCatalog';
 import { validateCampfireHeroNameV3 } from './campfireAndRoster';
 import { validateTacticsConfigV3, calcRespecGoldCostV3 } from './presetsAndTactics';
 import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
@@ -396,6 +397,9 @@ function simulateIntentOnClone(
           'Must be at safe zone to equip directly from shared stash'
         );
       }
+      if ((sl.uncommittedBagUids ?? []).includes(uid)) {
+        return makeFailure('UNSAFE', 'args.uid', 'safely_deposited_item', uid, 'Expedition loot must be deposited at camp before equipping');
+      }
 
       // Remove item from its old container
       if (loc.kind === 'stash') {
@@ -728,6 +732,9 @@ function simulateIntentOnClone(
       if ((host.location.kind === 'stash' || child.location.kind === 'stash') && !sl.atSafeZone) {
         return makeFailure('UNSAFE', `slots.${sl.slotId}.atSafeZone`, true, false, 'Safe zone required to socket items involving shared stash');
       }
+      if ((sl.uncommittedBagUids ?? []).some(uid => uid === hostUid || uid === childUid)) {
+        return makeFailure('UNSAFE', 'args', 'safely_deposited_items', { hostUid, childUid }, 'Expedition loot must be deposited at camp before socketing');
+      }
       if (!Number.isInteger(socketIndex) || socketIndex < 0 || socketIndex >= host.sockets.length) {
         return makeFailure('ILLEGAL', 'args.socketIndex', `0..${host.sockets.length - 1}`, socketIndex, 'Invalid socketIndex');
       }
@@ -971,7 +978,12 @@ function simulateIntentOnClone(
         strictStageGate,
       });
       if (isIntentFailureV3(res)) return res;
-      goldCost = 2000;
+      const recSpec = ORANGE_RECIPE_BY_ID_V3[res.recipeId];
+      goldCost = recSpec?.goldCost ?? 2000;
+      if (recSpec) {
+        matCosts.dust = (matCosts.dust ?? 0) + recSpec.dustCost;
+        matCosts[recSpec.essenceKey] = (matCosts[recSpec.essenceKey] ?? 0) + recSpec.essenceCost;
+      }
       deltas.push(`craft_orange_recipe:${res.recipeId}:${res.craftedUid}`);
       break;
     }
@@ -1167,6 +1179,12 @@ function simulateIntentOnClone(
       if (res.ok === false) {
         const err = res as { ok: false; code: 'ILLEGAL' | 'COST' | 'UNSAFE'; reason: string };
         return makeFailure(err.code, 'args.challengeId', challengeId, null, err.reason);
+      }
+      if (!res.resumedExisting) {
+        const chSpec = ENDGAME_CHALLENGES_V3[challengeId];
+        if (chSpec) {
+          matCosts[chSpec.ticketMaterialKey] = (matCosts[chSpec.ticketMaterialKey] ?? 0) + chSpec.ticketCost;
+        }
       }
       deltas.push(`enter_challenge:${challengeId}:resumed=${res.resumedExisting}`);
       break;

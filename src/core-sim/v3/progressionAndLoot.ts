@@ -239,9 +239,9 @@ export function resolveCurrentTerrorZoneNodeIdV3(
   clearedHellNodeIds: readonly string[],
   effectivePlayFrames: number
 ): string | null {
-  const valid = clearedHellNodeIds
-    .filter(id => MAP_NODE_BY_ID_V3[id] && !MAP_NODE_BY_ID_V3[id].isCamp)
-    .sort((a, b) => MAP_NODE_BY_ID_V3[a].nodeNumber - MAP_NODE_BY_ID_V3[b].nodeNumber);
+  const valid = Array.from(
+    new Set(clearedHellNodeIds.filter(id => MAP_NODE_BY_ID_V3[id] && !MAP_NODE_BY_ID_V3[id].isCamp))
+  ).sort((a, b) => MAP_NODE_BY_ID_V3[a].nodeNumber - MAP_NODE_BY_ID_V3[b].nodeNumber);
   if (valid.length === 0) return null;
   const hourBucket = Math.floor(Math.max(0, effectivePlayFrames) / (V3_FRAMES_PER_SECOND * 3600));
   return valid[hourBucket % valid.length];
@@ -413,8 +413,8 @@ export const ENDGAME_CHALLENGES_V3: Readonly<Record<EndgameChallengeIdV3, Endgam
     ticketCost: 1,
     stagesCount: 1,
     monsterLevel: 99,
-    mechanicSummary: '地狱通关解锁；消耗1枚世界石，每250F附加5%最大生命护盾，击败产出稀有星核/腐化印与专属特绿',
-    correspondingMeIds: ['mi.ME01'],
+    mechanicSummary: '地狱通关解锁；消耗1枚世界石，每250F附加5%最大生命护盾，击败必产稀有星核与腐化印',
+    correspondingMeIds: [],
   },
   red_portal: {
     challengeId: 'red_portal',
@@ -423,8 +423,8 @@ export const ENDGAME_CHALLENGES_V3: Readonly<Record<EndgameChallengeIdV3, Endgam
     ticketCost: 3,
     stagesCount: 3,
     monsterLevel: 99,
-    mechanicSummary: '五幕地狱首领首杀各掉1钥（复刷10%）；消耗3钥连续迎战三首领不回营，门票开战原子扣除',
-    correspondingMeIds: ['mi.ME02', 'mi.ME03', 'mi.ME04'],
+    mechanicSummary: '五幕地狱首领首杀各掉1钥（复刷10%）；消耗3钥连续迎战三首领不回营，门票开战原子扣除，掉落红门特绿 ME1 与夺魂冥镰',
+    correspondingMeIds: ['mi.ME1'],
   },
   pinnacle_reaper: {
     challengeId: 'pinnacle_reaper',
@@ -433,8 +433,8 @@ export const ENDGAME_CHALLENGES_V3: Readonly<Record<EndgameChallengeIdV3, Endgam
     ticketCost: 3,
     stagesCount: 1,
     monsterLevel: 99,
-    mechanicSummary: 'WT2通关解锁；消耗3枚世界石，半血以下禁绝自然回复，掉落终局三圣物与死神特绿',
-    correspondingMeIds: ['mi.ME05'],
+    mechanicSummary: 'WT2通关解锁；消耗3枚世界石，半血以下禁绝自然回复，掉落死神特绿 ME2 与星骸创世冕',
+    correspondingMeIds: ['mi.ME2'],
   },
 };
 
@@ -625,12 +625,15 @@ function getRoutePreferredBaseFamilies(routeKey: RouteKeyV3 | null): string[] {
   const allowed = Array.isArray(rawAllowed)
     ? rawAllowed.filter(f => Boolean(BASE_FAMILY_SPECS_V3[f]))
     : [];
+  if (kit.weaponRule.starterOffBaseFamily) {
+    allowed.push(kit.weaponRule.starterOffBaseFamily);
+  }
   if (allowed.some(f => ['b10', 'b11', 'b12', 'b14'].includes(f))) {
     allowed.push('b36');
   } else if (kit.weaponRule.requiresShield) {
     allowed.push('b33', 'b34', 'b35');
   }
-  return [...new Set(allowed)];
+  return [...new Set(allowed.filter(f => Boolean(BASE_FAMILY_SPECS_V3[f])))];
 }
 
 function doesFamilyMatchActBossBias(familyCode: string, bias?: ActBossBiasCategoryV3): boolean {
@@ -775,15 +778,21 @@ export function resolveMonsterKillLootV3(params: {
     sl.pendingStagingMaterials[key] = (sl.pendingStagingMaterials[key] ?? 0) + count;
   };
 
-  // Step 1B: Independent Material Rolls (`10%` shard, Hell elite `1%` worldstone, Hell boss `2%` star_core + `5%` corrupt_seal, Hell Act Boss key)
+  // Step 1B: Independent Material Rolls (`10%` shard, Hell elite `1%` worldstone, Hell boss `2%` star_core + `5%` corrupt_seal, Hell Act Boss key; Hell D13–15 standard zone 2× mats; Uber Diablo victory rare materials)
   if (params.rng.nextFloat() < 0.10) addStagedMat('shard', 1 * matMult);
   if (params.frozenEntry.difficulty === 'hell' && params.monster.tier === 'elite') {
-    if (params.rng.nextFloat() < 0.01) addStagedMat('worldstone', 1);
+    if (params.rng.nextFloat() < 0.01) addStagedMat('worldstone', 1 * matMult);
   }
   if (params.frozenEntry.difficulty === 'hell' && params.monster.tier === 'boss') {
-    if (params.rng.nextFloat() < 0.02) addStagedMat('star_core', 1);
-    if (params.rng.nextFloat() < 0.05) addStagedMat('corrupt_seal', 1);
-    if (node.isActBoss) {
+    if (params.frozenEntry.challengeId === 'uber_diablo') {
+      // ECONOMY.md line 10: "H通关解锁超级暗黑...胜给稀有材料"
+      addStagedMat('star_core', 1);
+      addStagedMat('corrupt_seal', 1);
+    } else {
+      if (params.rng.nextFloat() < 0.02) addStagedMat('star_core', 1 * matMult);
+      if (params.rng.nextFloat() < 0.05) addStagedMat('corrupt_seal', 1 * matMult);
+    }
+    if (node.isActBoss && !params.frozenEntry.challengeId) {
       if (params.firstHellActBossKill || params.rng.nextFloat() < 0.10) {
         addStagedMat('key', 1);
       }
@@ -846,10 +855,14 @@ export function resolveMonsterKillLootV3(params: {
     }
   }
 
-  if (params.monster.tier === 'boss' && node.isActBoss && node.actBossIndex) {
+  if (params.monster.tier === 'boss' && !params.frozenEntry.challengeId && node.isActBoss && node.actBossIndex) {
     const mbList = ALL_34_MIS_V3.filter(m => m.miSubkind === 'act_boss');
     const mbSpec = mbList[node.actBossIndex - 1];
-    if (mbSpec && params.rng.nextFloat() < 0.05) {
+    if (
+      mbSpec &&
+      isStageUnlockedInDifficulty(mbSpec.stage, params.frozenEntry.difficulty, false) &&
+      params.rng.nextFloat() < 0.05
+    ) {
       candidateDrops.push(
         generateMonsterInfrequentV3({
           uid: nextUid(),
@@ -865,15 +878,34 @@ export function resolveMonsterKillLootV3(params: {
     }
   }
 
-  if (params.monster.tier === 'boss' && params.frozenEntry.challengeId) {
-    const chSpec = ENDGAME_CHALLENGES_V3[params.frozenEntry.challengeId];
-    if (chSpec && params.rng.nextFloat() < 0.08) {
-      const meId = chSpec.correspondingMeIds[params.rng.nextIntInclusive(0, chSpec.correspondingMeIds.length - 1)];
+  // Endgame Boss MIs (`ME1..ME5`, 8% independent) & Limited Relics (`RELIC01..03`, 1% independent) strictly verified against CATALOG.md sources!
+  if (params.monster.tier === 'boss' && params.frozenEntry.difficulty === 'hell') {
+    let eligibleMeIds: string[] = [];
+    let eligibleRelicIds: string[] = [];
+    if (params.frozenEntry.challengeId === 'red_portal') {
+      eligibleMeIds = ['mi.ME1'];
+      eligibleRelicIds = ['uniq_wt3_reaper_blade'];
+    } else if (params.frozenEntry.challengeId === 'pinnacle_reaper') {
+      eligibleMeIds = ['mi.ME2'];
+      eligibleRelicIds = ['uniq_wt3_tragoul_crown'];
+    } else if (!params.frozenEntry.challengeId) {
+      if (params.frozenEntry.worldTier === 1) {
+        eligibleMeIds = ['mi.ME3'];
+      } else if (params.frozenEntry.worldTier === 2) {
+        eligibleMeIds = ['mi.ME4'];
+      } else if (params.frozenEntry.worldTier === 3) {
+        eligibleMeIds = ['mi.ME5'];
+        eligibleRelicIds = ['uniq_wt3_nephalem_ring'];
+      }
+    }
+
+    if (eligibleMeIds.length > 0 && params.rng.nextFloat() < 0.08) {
+      const meId = eligibleMeIds[params.rng.nextIntInclusive(0, eligibleMeIds.length - 1)];
       candidateDrops.push(
         generateMonsterInfrequentV3({
           uid: nextUid(),
           miIdOrAlias: meId,
-          ilvl: 99,
+          ilvl: Math.max(ilvl, params.frozenEntry.challengeId ? 99 : ilvl),
           location: { kind: 'ground', slotId: sl.slotId },
           rng: params.rng,
           registry: params.registry,
@@ -882,12 +914,11 @@ export function resolveMonsterKillLootV3(params: {
         })
       );
     }
-    if (
-      (params.frozenEntry.challengeId === 'pinnacle_reaper' || params.frozenEntry.worldTier === 3) &&
-      params.rng.nextFloat() < 0.01
-    ) {
+
+    if (eligibleRelicIds.length > 0 && params.rng.nextFloat() < 0.01) {
+      const relicPool = ENDGAME_3_RELICS_V3.filter(r => eligibleRelicIds.includes(r.id));
       const relic = pickWeightedFromTrackedPool(
-        ENDGAME_3_RELICS_V3,
+        relicPool,
         () => 1,
         params.frozenEntry.trackedTargetId,
         (r, tid) => r.id === tid || r.aliasCode === tid,
@@ -898,7 +929,7 @@ export function resolveMonsterKillLootV3(params: {
           instantiateFixedCatalogItemV3({
             uid: nextUid(),
             idOrAlias: relic.id,
-            ilvl: 99,
+            ilvl: Math.max(ilvl, params.frozenEntry.challengeId ? 99 : ilvl),
             location: { kind: 'ground', slotId: sl.slotId },
             origin: `drop:endgame_relic:${relic.id}`,
           })
@@ -985,9 +1016,10 @@ export function resolveMonsterKillLootV3(params: {
       const blueW = 32;
       const rareW = 18 * mfFactor;
       const setW = eligibleSets.length > 0 ? 3 * mfFactor : 0;
+      // ECONOMY.md line 15: "域内连续200次有普通暗金候选的装备抽未中后，每次增加基础暗金权0.05最多总3，再乘f"
       const baseUniqW =
         eligibleUniques.length > 0
-          ? Math.min(3, 1 + Math.max(0, pityMisses - 200) * 0.05)
+          ? Math.min(3, 1 + Math.max(0, pityMisses - 199) * 0.05)
           : 0;
       const uniqW = baseUniqW * mfFactor;
 
@@ -1268,6 +1300,8 @@ export function resolveMonsterKillLootV3(params: {
       drop.location = { kind: 'bag', slotId: sl.slotId };
       params.snapshot.ledger[drop.uid] = drop;
       sl.bagUids.push(drop.uid);
+      if (!sl.uncommittedBagUids) sl.uncommittedBagUids = [];
+      sl.uncommittedBagUids.push(drop.uid);
       keptItemUids.push(drop.uid);
     } else if (sl.stagingUids.length < effectiveStagingCap) {
       drop.location = { kind: 'staging', slotId: sl.slotId };
@@ -1276,21 +1310,10 @@ export function resolveMonsterKillLootV3(params: {
       stagedHighValueUids.push(drop.uid);
       keptItemUids.push(drop.uid);
     } else {
-      // Staging full -> place remaining item on ground and freeze!
+      // Bag and 10-slot staging full -> keep remaining drops on ground and mark staging frozen (never silently drop!)
       drop.location = { kind: 'ground', slotId: sl.slotId };
       params.snapshot.ledger[drop.uid] = drop;
       sl.groundUids.push(drop.uid);
-      return {
-        frozenByFullStaging: true,
-        blockReason: 'HIGH_VALUE_STAGING_FULL_10',
-        xpGained: xp,
-        goldStaged: gold,
-        materialsStaged: stagedMats,
-        keptItemUids,
-        stagedHighValueUids,
-        autoSalvagedCount,
-        nextUniquePityMissCount: pityMisses,
-      };
     }
   }
 
@@ -1328,6 +1351,9 @@ export function recordGrailUnlockOnSafeAcquireV3(
   if (!gk) return false;
   if (!snapshot.account.unlockedGrailKeys.includes(gk)) {
     snapshot.account.unlockedGrailKeys.push(gk);
+    if (snapshot.account.unlockedGrailKeys.length >= GRAIL_397_COLLECTION_REGISTRY_V3.length) {
+      snapshot.account.cosmeticFullGrailUnlocked = true;
+    }
     return true;
   }
   return false;
@@ -1406,7 +1432,7 @@ export function depositExpeditionLootAtCampV3(params: {
     delete params.snapshot.ledger[gUid];
   }
   sl.groundUids = [];
-
+  sl.uncommittedBagUids = [];
   // Commit pending gold & materials
   const depositedGold = sl.pendingStagingGold ?? 0;
   params.snapshot.account.gold += depositedGold;
@@ -1474,7 +1500,7 @@ export function depositExpeditionLootAtCampV3(params: {
 /**
  * Lossy retreat / expedition wipe (`ECONOMY.md` line 48 & `UI.md` X05):
  * Discards uncommitted expedition loot (`stagingUids`, `groundUids`, `pendingStagingGold`, `pendingStagingMaterials`,
- * plus any newly picked `drop:` items in bag marked uncommitted if passed in `uncommittedBagUids`),
+ * plus any newly picked `drop:` items in bag marked uncommitted in the slot or caller's `uncommittedBagUids`),
  * NEVER lighting Grail keys!
  */
 export function retreatWithExpeditionLossV3(params: {
@@ -1496,8 +1522,12 @@ export function retreatWithExpeditionLossV3(params: {
   sl.stagingUids = [];
   sl.groundUids = [];
 
-  if (params.uncommittedBagUids && params.uncommittedBagUids.length > 0) {
-    const dropSet = new Set(params.uncommittedBagUids);
+  const combinedUncommittedBag = [
+    ...(sl.uncommittedBagUids ?? []),
+    ...(params.uncommittedBagUids ?? []),
+  ];
+  if (combinedUncommittedBag.length > 0) {
+    const dropSet = new Set(combinedUncommittedBag);
     sl.bagUids = sl.bagUids.filter(uid => {
       if (dropSet.has(uid)) {
         delete params.snapshot.ledger[uid];
@@ -1507,7 +1537,9 @@ export function retreatWithExpeditionLossV3(params: {
       return true;
     });
   }
+  sl.uncommittedBagUids = [];
 
+  sl.activeCharmPlacements = sl.activeCharmPlacements?.filter(p => !lostItemUids.includes(p.uid));
   const lostGold = sl.pendingStagingGold ?? 0;
   const lostMaterials = { ...(sl.pendingStagingMaterials ?? {}) };
   sl.pendingStagingGold = 0;
@@ -1552,17 +1584,20 @@ export function enterEndgameChallengeAtomicV3(params: {
   if (!spec) return { ok: false, code: 'ILLEGAL', reason: 'UNKNOWN_CHALLENGE' };
 
   const clearedWts = new Set(sl.clearedHellWorldTierD15 ?? []);
-  if (params.challengeId === 'uber_diablo' && !clearedWts.has(0)) {
+  if (params.challengeId === 'uber_diablo' && clearedWts.size === 0) {
     return { ok: false, code: 'ILLEGAL', reason: 'REQUIRES_HELL_WT0_CLEAR' };
   }
   if (params.challengeId === 'red_portal' && sl.unlockedDifficulty !== 'hell') {
     return { ok: false, code: 'ILLEGAL', reason: 'REQUIRES_HELL_UNLOCKED' };
   }
-  if (params.challengeId === 'pinnacle_reaper' && !clearedWts.has(2)) {
+  if (params.challengeId === 'pinnacle_reaper' && !clearedWts.has(2) && !clearedWts.has(3)) {
     return { ok: false, code: 'ILLEGAL', reason: 'REQUIRES_HELL_WT2_CLEAR' };
   }
 
-  const wt: WorldTierV3 = Math.min(sl.unlockedWorldTier ?? 0, params.worldTier ?? (sl.unlockedWorldTier ?? 0)) as WorldTierV3;
+  const wt: WorldTierV3 = Math.max(
+    0,
+    Math.min(sl.unlockedWorldTier ?? 0, params.worldTier ?? (sl.unlockedWorldTier ?? 0))
+  ) as WorldTierV3;
   const haveTickets = params.snapshot.account.materials[spec.ticketMaterialKey] ?? 0;
   if (haveTickets < spec.ticketCost) {
     return {

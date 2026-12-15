@@ -839,6 +839,51 @@ function materializeMercItemEffects(
     // Superior armor +15% is applied locally to that piece's baseArmor during merc armor aggregation (ECONOMY.md line 18).
   }
 
+  // S5 Corruption modifier (`ECONOMY.md` line 35: "30%全抗+8 ... 20%血上限−5%") for mercenary equipment
+  if (item.flags.corrupted && item.flags.corruptModEffectId === 'res_all_8') {
+    out.push({
+      id: `${item.uid}:corrupt::res_all_8`,
+      key: 'res_all',
+      scope: 'self',
+      op: 'flat',
+      rawValue: 8,
+      normalizedValue: 0.08,
+      unit: 'pct_point',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: item.uid,
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: [],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand,
+    });
+  } else if (item.flags.corrupted && item.flags.corruptModEffectId === 'max_life_minus_5pct') {
+    out.push({
+      id: `${item.uid}:corrupt::max_life_minus_5pct`,
+      key: 'life',
+      scope: 'self',
+      op: 'inc',
+      rawValue: -5,
+      normalizedValue: -0.05,
+      unit: 'pct_point',
+      condition: { kind: 'always' },
+      group: 'default',
+      limit: null,
+      sourceId: item.uid,
+      refId: null,
+      fromElement: null,
+      toElement: null,
+      matchTags: [],
+      icdFrames: null,
+      cooldownFrames: null,
+      originHand,
+    });
+  }
+
   // Active runeword replaces single-rune effects!
   if (item.quality !== 'runeword') {
     item.sockets.forEach((cUid, sIdx) => {

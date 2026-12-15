@@ -9,7 +9,6 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -1317,6 +1316,12 @@ console.log(
   assert.strictEqual(stalePop.frame.location.entryId, null);
   assert.ok(stalePop.staleEntryFallbackNotice && stalePop.staleEntryFallbackNotice.includes('回退至章节'));
 
+  navStack.navigateTo({ target: { ...navStack.current.location, page: 'codex' }, domain: 'normal', slotId: 'other_hero', contentRev: 'v3.s5.r2' });
+  assert.strictEqual(navStack.depth, 0, '[S5-REG] Character switch purges navigation history');
+  navStack.navigateTo({ target: { ...navStack.current.location, page: 'grail' }, domain: 'normal', slotId: 'other_hero', contentRev: 'v3.s5.r2' });
+  const switchedReturn = navStack.returnToPrevious({ currentDomain: 'normal', currentSlotId: 'u1', currentContentRev: 'v3.s5.r2' });
+  assert.strictEqual(switchedReturn.popped, false, '[S5-REG] Return cannot restore a different character history');
+  assert.strictEqual(navStack.depth, 0);
   // Domain switch purges entire stack
   navStack.purgeOnIdentitySwitch('expert', null, 'v3.s5.r1');
   assert.strictEqual(navStack.depth, 0);
@@ -1330,6 +1335,500 @@ console.log(
     'All Page 15, Page 16 & cross-page invariants verified'
   );
   console.log('[PASS] S5-PAGE15-PAGE16-LOCATION-X01-X06-X07-X12: Page 15 (G01–G18), Page 16 (C01–C22), 8-layer Location stack & X01/X06/X07/X12 verified');
+}
+
+// ==================== 8. S5-REVIEW-REGRESSIONS: Post-Audit Bugfix Regression Guards ====================
+{
+  // 8.1 Real drop pipeline: MB1..5 blocked in Normal, ME1..5 & RELIC01..03 exact CATALOG.md sources, Uber Diablo guaranteed rare mats
+  const mkLootSnap = () => {
+    const s = V3.createFreshDomainSnapshotV3({ accountId: 's5_reg', domain: 'normal', masterSeed: 5808 });
+    s.slots.r1 = {
+      slotId: 'r1',
+      heroName: 'LootReg',
+      level: 90,
+      xp: V3.calcCumulativeXpForLevelV3(90),
+      primaryMastery: 'valkyrie_ranger',
+      secondaryMastery: 'storm_sorcery',
+      routeBranch: 'A',
+      secRouteBranch: 'A',
+      mutexNode: 'none',
+      allocatedAttrs: { str: 80, dex: 160, vit: 100, ene: 20 },
+      priHardRanks: { P: 10, Q: 10, T: 5, U: 5 },
+      secHardRanks: { r: 5, t: 5, k: 0 },
+      equippedUids: {},
+      bagUids: [],
+      stagingUids: [],
+      groundUids: [],
+      bagCapacity: 200,
+      stagingCapacity: 10,
+      loadouts: [],
+      atSafeZone: false,
+      frozenByExpertDeath: false,
+      quarantinedReasons: [],
+      currentMapId: 'D3',
+      unlockedDifficulty: 'hell',
+      unlockedWorldTier: 3,
+      clearedHellWorldTierD15: [0, 1, 2, 3],
+    };
+    return s;
+  };
+
+  // Normal D3 boss MUST NEVER drop MB1 (stage 'M')
+  {
+    const s = mkLootSnap();
+    const entryNormD3 = V3.freezeExpeditionEntryContextV3({
+      snapshot: s,
+      slotId: 'r1',
+      difficulty: 'normal',
+      nodeId: 'D3',
+    });
+    const boss = V3.buildCalibratedMonsterTemplateV3({
+      monsterLevel: 5,
+      difficulty: 'normal',
+      tier: 'boss',
+      familyIndex: 1,
+    });
+    const rng = new V3.Xorshift32StreamV3(10101);
+    for (let i = 0; i < 120; i++) {
+      s.slots.r1.stagingUids = [];
+      s.slots.r1.bagUids = [];
+      V3.resolveMonsterKillLootV3({
+        snapshot: s,
+        frozenEntry: entryNormD3,
+        monster: boss,
+        rng,
+        registry,
+        uidPrefix: `n_d3_${i}`,
+      });
+    }
+    const mbDroppedInNormal = Object.values(s.ledger).filter(it => it.defId === 'mi_andariel_venomblade');
+    assert.strictEqual(mbDroppedInNormal.length, 0, '[S5-REG] Act Boss MI (stage M) must NEVER drop in Normal');
+  }
+
+  // Red Portal drops mi.ME1 & RELIC01 without crashing; Uber Diablo grants star_core + corrupt_seal; WT3 boss drops mi.ME5 & RELIC03
+  {
+    const runChallengeDrops = (challengeId, wt, kills) => {
+      const s = mkLootSnap();
+      const entry = V3.freezeExpeditionEntryContextV3({
+        snapshot: s,
+        slotId: 'r1',
+        difficulty: 'hell',
+        worldTier: wt,
+        nodeId: 'D15',
+        challengeId,
+      });
+      const boss = V3.buildCalibratedMonsterTemplateV3({
+        monsterLevel: 99,
+        difficulty: 'hell',
+        worldTier: wt,
+        tier: 'boss',
+        familyIndex: 1,
+      });
+      const rng = new V3.Xorshift32StreamV3(20202);
+      for (let i = 0; i < kills; i++) {
+        s.slots.r1.stagingUids = [];
+        s.slots.r1.bagUids = [];
+        V3.resolveMonsterKillLootV3({
+          snapshot: s,
+          frozenEntry: entry,
+          monster: boss,
+          rng,
+          registry,
+          uidPrefix: `ch_${challengeId ?? 'wt'}_${i}`,
+        });
+      }
+      return s;
+    };
+
+    const redSnap = runChallengeDrops('red_portal', 0, 260);
+    const redDefIds = new Set(Object.values(redSnap.ledger).map(it => it.defId));
+    assert.ok(redDefIds.has('mi.ME1'), '[S5-REG] Red Portal must drop mi.ME1');
+    assert.ok(!redDefIds.has('mi.ME2') && !redDefIds.has('mi.ME5'), '[S5-REG] Red Portal must not drop other challenge MIs');
+    assert.ok(!redDefIds.has('uniq_wt3_tragoul_crown') && !redDefIds.has('uniq_wt3_nephalem_ring'), '[S5-REG] Red Portal must not drop Pinnacle/WT3 relics');
+
+    const uberSnap = runChallengeDrops('uber_diablo', 0, 5);
+    assert.strictEqual(uberSnap.slots.r1.pendingStagingMaterials.star_core, 5, '[S5-REG] Uber Diablo victory guarantees star_core');
+    assert.strictEqual(uberSnap.slots.r1.pendingStagingMaterials.corrupt_seal, 5, '[S5-REG] Uber Diablo victory guarantees corrupt_seal');
+
+    const wt3Snap = runChallengeDrops(null, 3, 260);
+    const wt3DefIds = new Set(Object.values(wt3Snap.ledger).map(it => it.defId));
+    assert.ok(wt3DefIds.has('mi.ME5'), '[S5-REG] Hell WT3 boss must drop mi.ME5');
+    assert.ok(!wt3DefIds.has('mi.ME1') && !wt3DefIds.has('mi.ME2'), '[S5-REG] WT3 boss must not drop Red Portal/Pinnacle MIs');
+  }
+
+  // 8.1B Every route including 'any_legal' caster routes (`storm_sorcery.A`, etc.) executes real drops without crashing!
+  {
+    const s = mkLootSnap();
+    for (const rk of V3.ALL_ROUTE_KEYS_V3) {
+      const [mId, br] = rk.split('.');
+      s.slots.r1.primaryMastery = mId;
+      s.slots.r1.routeBranch = br;
+      s.slots.r1.secondaryMastery = mId === 'storm_sorcery' ? 'valkyrie_ranger' : 'storm_sorcery';
+      const entry = V3.freezeExpeditionEntryContextV3({
+        snapshot: s,
+        slotId: 'r1',
+        difficulty: 'nightmare',
+        nodeId: 'D6',
+      });
+      const boss = V3.buildCalibratedMonsterTemplateV3({
+        monsterLevel: 42,
+        difficulty: 'nightmare',
+        tier: 'boss',
+        familyIndex: 2,
+      });
+      const rng = new V3.Xorshift32StreamV3(60606);
+      s.slots.r1.stagingUids = [];
+      s.slots.r1.bagUids = [];
+      V3.resolveMonsterKillLootV3({
+        snapshot: s,
+        frozenEntry: entry,
+        monster: boss,
+        rng,
+        registry,
+        uidPrefix: `rt_${rk}`,
+      });
+    }
+  }
+
+  // 8.2 Uncommitted field bag loot is automatically forfeited on lossy retreat while pre-existing camp bag gear survives!
+  {
+    const s = mkLootSnap();
+    const campSafeItem = V3.generateMagicItemV3({
+      uid: 'camp_kept_ring',
+      baseId: 'b40.1',
+      ilvl: 50,
+      location: { kind: 'bag', slotId: 'r1' },
+      rng: new V3.Xorshift32StreamV3(11),
+      registry,
+    });
+    s.ledger[campSafeItem.uid] = campSafeItem;
+    s.slots.r1.bagUids.push(campSafeItem.uid);
+
+    const entry = V3.freezeExpeditionEntryContextV3({
+      snapshot: s,
+      slotId: 'r1',
+      difficulty: 'hell',
+      worldTier: 0,
+      nodeId: 'D1',
+    });
+    const boss = V3.buildCalibratedMonsterTemplateV3({
+      monsterLevel: 64,
+      difficulty: 'hell',
+      worldTier: 0,
+      tier: 'boss',
+      familyIndex: 1,
+    });
+    const rng = new V3.Xorshift32StreamV3(30303);
+    for (let i = 0; i < 30 && (s.slots.r1.uncommittedBagUids?.length ?? 0) === 0; i++) {
+      s.slots.r1.stagingUids = [];
+      V3.resolveMonsterKillLootV3({
+        snapshot: s,
+        frozenEntry: entry,
+        monster: boss,
+        rng,
+        registry,
+        uidPrefix: `bag_drop_${i}`,
+      });
+    }
+    assert.ok((s.slots.r1.uncommittedBagUids?.length ?? 0) > 0, '[S5-REG] Field bag drops tracked in uncommittedBagUids');
+    const fieldUnique = V3.instantiateFixedCatalogItemV3({
+      uid: 'unsafe_shako', idOrAlias: 'uniq_shako', ilvl: 80,
+      location: { kind: 'bag', slotId: 'r1' },
+    });
+    fieldUnique.sockets = [null];
+    s.ledger[fieldUnique.uid] = fieldUnique;
+    s.slots.r1.bagUids.push(fieldUnique.uid);
+    s.slots.r1.uncommittedBagUids.push(fieldUnique.uid);
+    const unsafeCard = V3.buildPage15GrailReadModelV3({ snapshot: s }).cards.find(c => c.grailKey === 'uniq_shako');
+    assert.strictEqual(unsafeCard.ownedNowCount, 0, '[S5-REG] Field bag item is not safely owned');
+    assert.strictEqual(unsafeCard.unstashedStagingCount, 1);
+    assert.strictEqual(unsafeCard.everLit, false);
+    const baseIntent = { domain: 'normal', slot: 'r1', expectedRev: s.rev, commandId: 'unsafe_loot' };
+    assert.strictEqual(V3.planIntentV3(s, {
+      ...baseIntent, kind: 'equip_item', args: { uid: fieldUnique.uid, equipSlot: 'helm' },
+    }, registry).code, 'UNSAFE', '[S5-REG] Cannot equip undeclared expedition loot to evade retreat loss');
+    const campRune = V3.instantiateFixedCatalogItemV3({
+      uid: 'camp_rune', idOrAlias: V3.ALL_33_RUNES_V3[0].id, ilvl: 10,
+      location: { kind: 'bag', slotId: 'r1' },
+    });
+    s.ledger[campRune.uid] = campRune;
+    s.slots.r1.bagUids.push(campRune.uid);
+    assert.strictEqual(V3.planIntentV3(s, {
+      ...baseIntent, kind: 'socket_item', args: { hostUid: fieldUnique.uid, childUid: campRune.uid, socketIndex: 0 },
+    }, registry).code, 'UNSAFE', '[S5-REG] Cannot socket into uncommitted expedition loot');
+    s.slots.r1.uncommittedBagUids.push(campRune.uid);
+    s.slots.r1.activeCharmPlacements = [{ uid: fieldUnique.uid, col: 0, row: 0, height: 1 }];
+    for (const malformed of ['not-an-array', [fieldUnique.uid, fieldUnique.uid], [null]]) {
+      const invalid = V3.deepCloneV3(s);
+      invalid.slots.r1.uncommittedBagUids = malformed;
+      const invalidCheck = V3.validateDomainSnapshotV3(invalid, { verifyChecksum: false });
+      assert.strictEqual(invalidCheck.ok, false, '[S5-REG] Invalid expedition UID list rejected on import');
+      assert.strictEqual(invalidCheck.field, '$.slots.r1.uncommittedBagUids');
+    }
+    V3.retreatWithExpeditionLossV3({ snapshot: s, slotId: 'r1' });
+    assert.deepStrictEqual([...s.slots.r1.bagUids], ['camp_kept_ring'], '[S5-REG] Lossy retreat forfeits field bag drops while preserving camp bag items');
+    assert.strictEqual(s.slots.r1.uncommittedBagUids.length, 0);
+    assert.strictEqual(s.slots.r1.activeCharmPlacements.length, 0, '[S5-REG] Retreat removes lost charm placements');
+    const deposited = mkLootSnap();
+    deposited.ledger[fieldUnique.uid] = V3.deepCloneV3(fieldUnique);
+    deposited.slots.r1.bagUids = [fieldUnique.uid];
+    deposited.slots.r1.uncommittedBagUids = [fieldUnique.uid];
+    assert.strictEqual(V3.depositExpeditionLootAtCampV3({ snapshot: deposited, slotId: 'r1' }).ok, true);
+    const safeCard = V3.buildPage15GrailReadModelV3({ snapshot: deposited }).cards.find(c => c.grailKey === 'uniq_shako');
+    assert.strictEqual(safeCard.ownedNowCount, 1);
+    assert.strictEqual(safeCard.everLit, true);
+    assert.deepStrictEqual([...deposited.slots.r1.uncommittedBagUids], []);
+  }
+
+  // 8.3 Batch salvage duplicate-UID anti-duplication & atomic !atSafeZone stash rejection
+  {
+    const s = mkLootSnap();
+    s.slots.r1.atSafeZone = true;
+    const natRare = V3.generateRareItemV3({
+      uid: 'dup_salv_rare',
+      baseId: 'b01.1',
+      ilvl: 50,
+      location: { kind: 'bag', slotId: 'r1' },
+      rng: new V3.Xorshift32StreamV3(404),
+      registry,
+    });
+    s.ledger[natRare.uid] = natRare;
+    s.slots.r1.bagUids.push(natRare.uid);
+
+    const dupSalv = V3.executeSalvageItemsOnSnapshotV3({
+      nextSnapshot: s,
+      slotId: 'r1',
+      itemUids: [natRare.uid, natRare.uid, natRare.uid],
+      registry,
+    });
+    assert.strictEqual(dupSalv.ok, true);
+    assert.strictEqual(dupSalv.salvagedUids.length, 1, '[S5-REG] Duplicate UIDs deduplicated before salvage');
+    assert.strictEqual(s.account.materials.dust, 4, '[S5-REG] Natural rare pays strictly 1x dust (4), never 3x (12)');
+
+    // Atomic !atSafeZone stash rejection: bag item MUST NOT be partially deleted!
+    const bagIt = V3.generateMagicItemV3({
+      uid: 'field_bag_it',
+      baseId: 'b01.1',
+      ilvl: 20,
+      location: { kind: 'bag', slotId: 'r1' },
+      rng: new V3.Xorshift32StreamV3(405),
+      registry,
+    });
+    const stashIt = V3.generateMagicItemV3({
+      uid: 'camp_stash_it',
+      baseId: 'b01.1',
+      ilvl: 20,
+      location: { kind: 'stash' },
+      rng: new V3.Xorshift32StreamV3(406),
+      registry,
+    });
+    s.ledger[bagIt.uid] = bagIt;
+    s.ledger[stashIt.uid] = stashIt;
+    s.slots.r1.bagUids.push(bagIt.uid);
+    s.account.sharedStashUids.push(stashIt.uid);
+    s.slots.r1.atSafeZone = false;
+    const unsafeRes = V3.executeSalvageItemsOnSnapshotV3({
+      nextSnapshot: s,
+      slotId: 'r1',
+      itemUids: [bagIt.uid, stashIt.uid],
+      registry,
+    });
+    assert.strictEqual(unsafeRes.ok, false);
+    assert.strictEqual(unsafeRes.code, 'UNSAFE');
+    assert.ok(s.ledger[bagIt.uid] && s.slots.r1.bagUids.includes(bagIt.uid), '[S5-REG] Failed batch salvage leaves bag item intact (zero partial deletion)');
+  }
+
+  // 8.4 Runeword dismantle zero-arbitrage & Repair access guard & Blue special-affix upgrade guard & Mercenary corruption
+  {
+    const s = mkLootSnap();
+    s.slots.r1.atSafeZone = true;
+    s.account.gold = 50_000;
+    for (const mk of V3.ALL_12_MATERIAL_VAULT_KEYS_V3) s.account.materials[mk] = 50;
+
+    const rwHost = V3.generateWhiteOrGreyBaseItemV3({
+      uid: 'rw_dismantle_host',
+      baseId: 'b10.2',
+      ilvl: 50,
+      location: { kind: 'bag', slotId: 'r1' },
+      rng: new V3.Xorshift32StreamV3(505),
+      registry,
+      forceSockets: 2,
+      forceEthereal: false,
+    });
+    const r1 = V3.instantiateFixedCatalogItemV3({ uid: 'dr_1', idOrAlias: V3.ALL_33_RUNES_V3[0].id, ilvl: 30, location: { kind: 'socketed', parentUid: rwHost.uid, socketIndex: 0 } });
+    const r5 = V3.instantiateFixedCatalogItemV3({ uid: 'dr_5', idOrAlias: V3.ALL_33_RUNES_V3[4].id, ilvl: 30, location: { kind: 'socketed', parentUid: rwHost.uid, socketIndex: 1 } });
+    rwHost.sockets = [r1.uid, r5.uid];
+    rwHost.quality = 'runeword';
+    rwHost.defId = 'rw.N04';
+    rwHost.origin = 'runeword:rw.N04';
+    s.ledger[rwHost.uid] = rwHost;
+    s.ledger[r1.uid] = r1;
+    s.ledger[r5.uid] = r5;
+    s.slots.r1.bagUids.push(rwHost.uid);
+
+    const dmRes = V3.executeWorkshopCraftOnSnapshotV3(
+      s,
+      { slotId: 'r1', itemUid: rwHost.uid, action: 'unsocket_craft', confirmDestroyRunewordRunes: true },
+      registry
+    );
+    assert.strictEqual(dmRes.ok, true);
+    assert.ok(rwHost.origin.startsWith('dismantled_runeword:'), '[S5-REG] Dismantled runeword base keeps non-natural origin');
+    const dmYield = V3.computeZeroArbitrageSalvageYieldV3(rwHost, registry);
+    assert.strictEqual(dmYield.dust, 0, '[S5-REG] Dismantled runeword descendant yields 0 dust on salvage');
+
+    // Repair rejects ethereal & frozenHeritage
+    const ethSword = V3.generateWhiteOrGreyBaseItemV3({
+      uid: 'eth_sw',
+      baseId: 'b01.1',
+      ilvl: 30,
+      location: { kind: 'bag', slotId: 'r1' },
+      rng: new V3.Xorshift32StreamV3(506),
+      registry,
+      forceEthereal: true,
+    });
+    ethSword.durability = { current: 10, max: 50 };
+    s.ledger[ethSword.uid] = ethSword;
+    s.slots.r1.bagUids.push(ethSword.uid);
+    assert.strictEqual(
+      V3.executeRepairItemOnSnapshotV3({ nextSnapshot: s, slotId: 'r1', itemUid: ethSword.uid }).ok,
+      false,
+      '[S5-REG] Ethereal item cannot be repaired'
+    );
+
+    // Mercenary corruption materialization (`res_all_8` & `max_life_minus_5pct`)
+    const mercHelm = V3.generateRareItemV3({
+      uid: 'merc_cor_helm',
+      baseId: 'b29.2',
+      ilvl: 75,
+      location: { kind: 'equipped', slotId: 'r1', equipSlot: 'merc_helm' },
+      rng: new V3.Xorshift32StreamV3(507),
+      registry,
+    });
+    mercHelm.rolls = [];
+    mercHelm.flags.corrupted = true;
+    mercHelm.flags.corruptModEffectId = 'unchanged';
+    s.ledger[mercHelm.uid] = mercHelm;
+    s.slots.r1.equippedUids.merc_helm = mercHelm.uid;
+    const mBase = V3.compileMercenarySheetV3({ mercId: 'act2_desert', heroLevel: 80, equippedUids: s.slots.r1.equippedUids, ledger: s.ledger, registry });
+    mercHelm.flags.corruptModEffectId = 'res_all_8';
+    const mRes8 = V3.compileMercenarySheetV3({ mercId: 'act2_desert', heroLevel: 80, equippedUids: s.slots.r1.equippedUids, ledger: s.ledger, registry });
+    assert.strictEqual(mRes8.resistancesPctPts[1] - mBase.resistancesPctPts[1], 8, '[S5-REG] Mercenary corrupted +8 all-res materialized');
+    mercHelm.flags.corruptModEffectId = 'max_life_minus_5pct';
+    const mLifeM5 = V3.compileMercenarySheetV3({ mercId: 'act2_desert', heroLevel: 80, equippedUids: s.slots.r1.equippedUids, ledger: s.ledger, registry });
+    assert.ok(mLifeM5.maxLife < mBase.maxLife, '[S5-REG] Mercenary corrupted -5% max_life materialized');
+
+    // intentEngine planIntentV3 exact material costs for orange craft & endgame challenge
+    const blueGlove = V3.generateMagicItemV3({
+      uid: 'plan_blue_b43',
+      baseId: 'b43.2',
+      ilvl: 50,
+      location: { kind: 'bag', slotId: 'r1' },
+      rng: new V3.Xorshift32StreamV3(508),
+      registry,
+    });
+    s.ledger[blueGlove.uid] = blueGlove;
+    s.slots.r1.bagUids.push(blueGlove.uid);
+    const orangePlan = V3.planIntentV3(
+      s,
+      {
+        domain: 'normal',
+        slot: 'r1',
+        expectedRev: s.rev,
+        commandId: 'plan_orange_mats',
+        kind: 'craft_orange_recipe',
+        args: { recipeIdOrName: 'craft.elemental', sourceBlueUid: blueGlove.uid, chosenElement: 'cold' },
+      },
+      registry
+    );
+    assert.strictEqual(orangePlan.ok, true);
+    assert.strictEqual(orangePlan.costRange.materials.dust, 10, '[S5-REG] craft_orange_recipe plan reports dust cost');
+    assert.strictEqual(orangePlan.costRange.materials.essence_elemental, 5, '[S5-REG] craft_orange_recipe plan reports essence cost');
+
+    const chPlan = V3.planIntentV3(
+      s,
+      {
+        domain: 'normal',
+        slot: 'r1',
+        expectedRev: s.rev,
+        commandId: 'plan_uber_ticket',
+        kind: 'enter_endgame_challenge',
+        args: { challengeId: 'uber_diablo', worldTier: 0 },
+      },
+      registry
+    );
+    assert.strictEqual(chPlan.ok, true);
+    assert.strictEqual(chPlan.costRange.materials.worldstone, 1, '[S5-REG] enter_endgame_challenge plan reports ticket material cost');
+  }
+
+  // 8.5 Codex RoRG parity (2pc of 4pc + RoRG === [2] only!), search precision (orange tags, runes, workshop) & X07 validation
+  {
+    const s = mkLootSnap();
+    const main4SetPieces = V3.ALL_106_SET_PIECES_V3.filter(p => p.setId === 'S7A');
+    const p1 = V3.instantiateFixedCatalogItemV3({ uid: 'sp1', idOrAlias: main4SetPieces[0].id, ilvl: 60, location: { kind: 'equipped', slotId: 'r1', equipSlot: 'helm' } });
+    const p2 = V3.instantiateFixedCatalogItemV3({ uid: 'sp2', idOrAlias: main4SetPieces[1].id, ilvl: 60, location: { kind: 'equipped', slotId: 'r1', equipSlot: 'armor' } });
+    const rorg = V3.instantiateFixedCatalogItemV3({ uid: 'rorg1', idOrAlias: 'uniq_royal_grandeur', ilvl: 70, location: { kind: 'equipped', slotId: 'r1', equipSlot: 'ring_1' } });
+    s.ledger.sp1 = p1;
+    s.ledger.sp2 = p2;
+    s.ledger.rorg1 = rorg;
+    s.slots.r1.equippedUids.helm = 'sp1';
+    s.slots.r1.equippedUids.armor = 'sp2';
+    s.slots.r1.equippedUids.ring_1 = 'rorg1';
+
+    const setEntry2 = V3.buildCodexSetHandbookV3({ snapshot: s, slotId: 'r1' }).find(x => x.setId === 'S7A');
+    assert.deepStrictEqual([...setEntry2.activeTierBonuses], [2], '[S5-REG] Codex matches compiler.ts: 2pc of 4pc + RoRG activates ONLY [2], NOT [2,3]');
+
+    const p3 = V3.instantiateFixedCatalogItemV3({ uid: 'sp3', idOrAlias: main4SetPieces[2].id, ilvl: 60, location: { kind: 'equipped', slotId: 'r1', equipSlot: 'gloves' } });
+    s.ledger.sp3 = p3;
+    s.slots.r1.equippedUids.gloves = 'sp3';
+    const setEntry3 = V3.buildCodexSetHandbookV3({ snapshot: s, slotId: 'r1' }).find(x => x.setId === 'S7A');
+    assert.deepStrictEqual([...setEntry3.activeTierBonuses], [2, 3, 4], '[S5-REG] Codex matches compiler.ts: 3pc of 4pc + RoRG activates full [2,3,4]');
+
+    const coldSearch = V3.searchPage16FullCodexV3('转冰');
+    const orangeHits = coldSearch.flatOrderedHits.filter(h => h.groupKey === 'orange_recipe');
+    assert.strictEqual(orangeHits.length, 1, '[S5-REG] Only Element Gloves orange recipe matches 转冰 (not Blood/Safety/Caster)');
+    assert.strictEqual(orangeHits[0].id, 'craft.elemental');
+
+    assert.ok(V3.searchPage16FullCodexV3('33#').flatOrderedHits.some(h => h.groupKey === 'rune' && h.id === V3.ALL_33_RUNES_V3[32].id), '[S5-REG] Codex search indexes all 33 runes');
+    assert.ok(V3.searchPage16FullCodexV3('腐化').flatOrderedHits.some(h => h.groupKey === 'workshop' && h.id === 'craft.corrupt_item'), '[S5-REG] Codex search indexes all 10 workshop actions');
+
+    // X07 strict mastery & targetItems validation
+    assert.strictEqual(
+      V3.validatePhantomBuildShareCodeV3('PD-V3-BUILD:{"schema":1,"primaryMastery":"<script>"}', s).ok,
+      false,
+      '[S5-REG] Unknown/XSS primaryMastery rejected'
+    );
+    assert.strictEqual(
+      V3.validatePhantomBuildShareCodeV3('PD-V3-BUILD:{"schema":1,"primaryMastery":"valkyrie_ranger","targetItems":"not_an_array"}', s).ok,
+      false,
+      '[S5-REG] Non-array targetItems rejected'
+    );
+  }
+
+  // 8.6 Short-horizon truncation test (`horizon = 45h`) & exact reachability predecessor links for ME1..5 & RELIC01..03
+  {
+    const trunc = V3.simulate30SeedProgressionMilestonesV3({ seedCount: 30, horizonEffectiveHours: 45 });
+    const fullGrailM = trunc.milestones.find(m => m.milestoneId === 'full_grail_397');
+    assert.strictEqual(fullGrailM.markedNotReached, true, '[S5-REG] Short horizon preserves unfinished seeds and marks not reached');
+    assert.strictEqual(fullGrailM.p50Hours, null, '[S5-REG] Unfinished median reported as null/infinity, never fabricated');
+    assert.ok(trunc.perSeedRecords.every(r => r.finalGrailCount <= 397), '[S5-REG] No undefined/fake keys inflate Grail count');
+
+    const reach = V3.computeFullEconomyReachabilityGraphV3(registry);
+    assert.deepStrictEqual([...reach.nodes['grail:mi.ME1'].predecessors], ['challenge:red_portal']);
+    assert.deepStrictEqual([...reach.nodes['grail:mi.ME2'].predecessors], ['challenge:pinnacle_reaper']);
+    assert.deepStrictEqual([...reach.nodes['grail:mi.ME3'].predecessors], ['zone:hell_wt1:D15']);
+    assert.deepStrictEqual([...reach.nodes['grail:uniq_wt3_reaper_blade'].predecessors], ['challenge:red_portal']);
+    assert.deepStrictEqual([...reach.nodes['grail:uniq_wt3_tragoul_crown'].predecessors], ['challenge:pinnacle_reaper']);
+    assert.deepStrictEqual([...reach.nodes['grail:uniq_wt3_nephalem_ring'].predecessors], ['zone:hell_wt3:D15']);
+  }
+
+  recordEvidence(
+    'S5-REVIEW-REGRESSIONS',
+    5808,
+    'Endgame ME1-5/Relic01-03 real drops, MB1-5 Normal gate, uncommittedBagUids retreat, salvage dup/atomicity, runeword dismantle zero-arb, merc corruption, Codex RoRG/search/X07 & 45h truncation',
+    'All post-audit regressions verified with 0 crashes, 0 duplication & exact CATALOG/ECONOMY parity',
+    'All 6 regression groups passed'
+  );
+  console.log('[PASS] S5-REVIEW-REGRESSIONS: All post-audit S5 bugfix regression guards verified');
 }
 
 console.log(`[PASS] PerpetualDusk V3 · S5 Progression & Economy Complete Suite GREEN (${s5EvidenceRecords.length} evidence groups verified)!`);
