@@ -2744,7 +2744,7 @@ export function onMonsterKilled(enemy, heroStats) {
     const miProb = Math.min(0.025, baseMiProb * (hellOathLoot.miBonusMult || 1.0) * dupDampen);
     const maxCapMi = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
     if (bossMiDef && Game.bag.length < maxCapMi && Math.random() < miProb) {
-      const miItem = createItemFromUnique(bossMiDef.id, true, 0);
+      const miItem = createItemFromUnique(bossMiDef.id, true);
       miItem._isNewLoot = true;
       Game.bag.push(miItem);
       Game.grail.uniques.add(bossMiDef.id);
@@ -2801,7 +2801,7 @@ export function onMonsterKilled(enemy, heroStats) {
       }
     }
     if (matchUniq) {
-      dropped = createItemFromUnique(matchUniq.id, false, 0);
+      dropped = createItemFromUnique(matchUniq.id, false);
       LootEntropyRuntime.recordUniqueDrop(matchUniq.id);
       Game.grail.uniques.add(matchUniq.id);
       SoundFx.uniqueDrop();

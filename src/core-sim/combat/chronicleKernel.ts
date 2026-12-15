@@ -1,3 +1,4 @@
+import { createPerpetualDuskV3LiveSession, type PerpetualDuskV3LiveSession } from '../v3/liveRuntimeSession';
 /**
  * Headless 15-Layer Roguelike Expedition DAG, Multi-Slot Dual-Realm (Softcore/Hardcore & Pioneer/Standard)
  * Lifecycle, Dual-Satchel Lockbox & Flat OwnerScope Item Ledger Kernel (`chronicleKernel.ts`).
@@ -38,7 +39,7 @@ import {
   checkCanEquipToTarget, returnReplacedGearToSafeContainer, syncLiveVitalsToAggregatedCaps
 } from '../formulas/statsAndPierce';
 import {
-  createItemFromUnique, createItemFromSet, createRareItem, mintRandomRunewordItem,
+  createItemFromUnique, createItemFromSet, createRareItem, mintRandomRunewordItem, normalizeInvSortMode,
   createSocketedBase, socketRuneIntoItem, finalizeItemDefenseAndDamage, reconcileIncompatibleOffhand, sortInventoryContainer
 } from '../items/itemFactory';
 import { Stage6Runtime, GheedGambleRuntime } from '../items/craftingAndCube';
@@ -68,10 +69,37 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   autoSaveTimer: null,
 
   storageAdapter: null as IStorageAdapter | null,
+  v3Session: null as PerpetualDuskV3LiveSession | null,
+  lastV3OfflineReport: null as any,
+  lastV3BootSummary: null as any,
 
   setStorageAdapter(adapter: IStorageAdapter) {
     this.storageAdapter = adapter;
     setActiveStorageAdapter(adapter);
+    // Detach formal V3 live session when a raw legacy test adapter is injected (e.g., headless V2 tests)
+    if (adapter && !(adapter as any).isV3Backed) {
+      this.v3Session = null;
+    }
+  },
+
+  bindV3RuntimeSession(v3Storage: any, options: { accountId?: string } = {}) {
+    const session = createPerpetualDuskV3LiveSession({
+      storage: v3Storage,
+      accountId: options.accountId ?? 'local_pioneer',
+    });
+    this.v3Session = session;
+    const activeAdapter = this.storageAdapter as any;
+    if (activeAdapter && activeAdapter.isV3Backed && typeof activeAdapter.setAfterRollingSaveHook === 'function') {
+      activeAdapter.setAfterRollingSaveHook(async () => {
+        if (!this.v3Session) return;
+        await this.v3Session.syncFromChronicleHost({
+          slots: this.slots || [],
+          realms: this.realms || {},
+          activeSlotId: this.activeSlotId || '',
+        });
+      });
+    }
+    return session;
   },
 
   getStorageAdapter(): IStorageAdapter {
@@ -88,27 +116,209 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     return (adapter as any).getRawDatabase ? (adapter as any).getRawDatabase() : (ok ? adapter : null);
   },
 
-  async init() {
+  applyV3SessionPatchToChronicle() {
+    if (!this.v3Session) return false;
+    const patch = this.v3Session.projectToChronicleHostPatch();
+    if (!patch.hasV3PioneerData) return false;
+    let changed = false;
+
+    for (const rKey of ['softcore:pioneer_s1', 'hardcore:pioneer_s1'] as const) {
+      const realmType = rKey.startsWith('hardcore') ? 'hardcore' : 'softcore';
+      const v3Realm = patch.pioneerRealms[rKey];
+      if (!this.realms[rKey]) {
+        this.realms[rKey] = this.buildPureZeroLegacyRealm(realmType, 'pioneer_s1');
+      }
+      const dst = this.realms[rKey];
+      if (!dst.materials) dst.materials = {};
+      if ((v3Realm.gold || 0) > (dst.materials.gold || 0)) {
+        dst.materials.gold = v3Realm.gold;
+        changed = true;
+      }
+      for (const [mk, mv] of Object.entries(v3Realm.materials || {})) {
+        if ((mv || 0) > (dst.materials[mk] || 0)) {
+          dst.materials[mk] = mv;
+          changed = true;
+        }
+      }
+      if (!dst.runes) dst.runes = {};
+      for (const [rk, rv] of Object.entries(v3Realm.runes || {})) {
+        if ((rv || 0) > (dst.runes[rk] || 0)) {
+          dst.runes[rk] = rv;
+          changed = true;
+        }
+      }
+      if (!Array.isArray(dst.grailUniques)) dst.grailUniques = [];
+      for (const gk of v3Realm.unlockedGrailKeys || []) {
+        if (gk.startsWith('uniq_') && !dst.grailUniques.includes(gk)) {
+          dst.grailUniques.push(gk);
+          changed = true;
+        }
+      }
+    }
+
+    if (!Array.isArray(this.slots)) this.slots = [];
+    for (const ps of patch.pioneerSlots) {
+      const existing = this.slots.find((s: any) => s.slotId === ps.slotId);
+      if (!existing) {
+        const diff = ps.difficulty || 'normal';
+        const dag = this.generate15LayerDag(20261215 + this.slots.length, diff);
+        const matchedNode = dag.find((n: any) => n.depth === ps.currentNodeDepth) || dag[0];
+        const materialized = {
+          slotId: ps.slotId,
+          heroName: ps.heroName,
+          level: ps.level,
+          xp: ps.xp,
+          startMode: 'pure_zero_legacy_lv1',
+          realm: ps.realm,
+          seasonId: 'pioneer_s1',
+          hellTormentTier: ps.hellTormentTier,
+          _v78SoftcoreEvacFixed: true,
+          _v90GambitMigrated: true,
+          charBuild: {
+            str: ps.allocatedAttrs.str,
+            dex: ps.allocatedAttrs.dex,
+            vit: ps.allocatedAttrs.vit,
+            ene: ps.allocatedAttrs.ene,
+            doctrine: ps.doctrine,
+            secDoctrine: ps.secDoctrine,
+            priSkills: [...ps.priSkills],
+            secSkills: [...ps.secSkills],
+            respecTokens: ps.respecTokens,
+          },
+          primaryMastery: ps.primaryMastery,
+          secondaryMastery: ps.secondaryMastery ?? (ps.primaryMastery === 'storm_sorcery' ? 'horadric_arcanist' : 'storm_sorcery'),
+          isFallenHardcore: ps.isFallenHardcore,
+          epitaph: ps.isFallenHardcore ? '永暮残火专家域遗产封存' : '',
+          difficulty: diff,
+          unlockedDifficulties: diff === 'hell' ? ['normal', 'nightmare', 'hell'] : diff === 'nightmare' ? ['normal', 'nightmare'] : ['normal'],
+          clearedDifficulties: diff === 'hell' ? ['normal', 'nightmare'] : diff === 'nightmare' ? ['normal'] : [],
+          honorTitle: '',
+          activeWeaponSet: 1,
+          sunderEnabled: false,
+          ironGolem: null,
+          tpScrolls: 3,
+          activeShrines: [],
+          mercType: ps.activeMercenaryId,
+          dagNodes: dag,
+          currentNodeId: matchedNode ? matchedNode.nodeId : 'd0_camp',
+        };
+        syncSlotCharBuildV2(materialized);
+        this.slots.push(materialized);
+        changed = true;
+      } else {
+        if (ps.level > (existing.level || 1)) {
+          existing.level = ps.level;
+          changed = true;
+        }
+        if (ps.xp > (existing.xp || 0)) {
+          existing.xp = ps.xp;
+          changed = true;
+        }
+        if (ps.isFallenHardcore && !existing.isFallenHardcore) {
+          existing.isFallenHardcore = true;
+          changed = true;
+        }
+      }
+    }
+
+    if (!this.activeSlotId && patch.activeSlotId && this.slots.some((s: any) => s.slotId === patch.activeSlotId)) {
+      this.activeSlotId = patch.activeSlotId;
+      changed = true;
+    }
+    return changed;
+  },
+
+  async settleV3OfflineOnResume(nowMs = Date.now()) {
+    if (!this.v3Session) return null;
+    this.lastLiveHeartbeatAtMs = nowMs;
+    this.unclaimedOfflineSeconds = 0;
+    const res = await this.v3Session.settleActiveOffline(nowMs);
+    if (res && res.ok && res.report) {
+      this.lastV3OfflineReport = res.report;
+      const patched = this.applyV3SessionPatchToChronicle();
+      if (patched && this.activeSlotId) {
+        this.loadSlotIntoLiveGame(this.activeSlotId, true);
+        await this.flushToIdb(true);
+      }
+      const hrs = (res.report.effectiveSimulatedSec / 3600).toFixed(2);
+      const stopNote = res.report.stopReason && res.report.stopReason !== 'completed_full_window'
+        ? ` · 停机原因: ${res.report.stopReason}`
+        : '';
+      pushLog(
+        `🌙【V3 72h事务离线结算已完成】有效模拟 ${hrs}h / 窗口 ${(res.report.eligibleWindowSec / 3600).toFixed(2)}h (${res.report.wavesCleared} 波) · 金币 +${res.report.goldGained} · 经验 +${res.report.xpGained}${stopNote}`,
+        'q-unique'
+      );
+      showToast(`V3 离线事务已自动入账（${hrs} 小时 · ${res.report.wavesCleared} 波，无需手动领取）`, 'gold');
+    }
+    return res;
+  },
+
+  async init(overrideAdapter?: IStorageAdapter) {
+    if (overrideAdapter) {
+      this.setStorageAdapter(overrideAdapter);
+    }
     const adapter = this.getStorageAdapter();
     const ok = await adapter.init();
     this.db = (adapter as any).getRawDatabase ? (adapter as any).getRawDatabase() : (ok ? adapter : null);
     this.backendKind = ok ? adapter.kind : 'memory_fallback';
+
+    let v3ReadOnlyBlocked = false;
+    if (this.v3Session) {
+      const bootSummary = await this.v3Session.bootSession(Date.now());
+      this.lastV3BootSummary = bootSummary;
+      const settledReport =
+        bootSummary.settledOfflineReports[bootSummary.activeDomain] ||
+        bootSummary.settledOfflineReports.normal ||
+        bootSummary.settledOfflineReports.expert;
+      if (settledReport) {
+        this.lastV3OfflineReport = settledReport;
+      }
+      v3ReadOnlyBlocked =
+        bootSummary.isReadOnly ||
+        bootSummary.domainStatuses.normal === 'readonly_recovery' ||
+        bootSummary.domainStatuses.expert === 'readonly_recovery' ||
+        bootSummary.domainStatuses.normal === 'load_error' ||
+        bootSummary.domainStatuses.expert === 'load_error';
+    }
+
     const restored = await this.tryRestoreFromIdb();
     if (!restored) {
       this.seedFreshMultiSlotChronicle();
-      await this.flushToIdb(true);
+      const projectedFromV3 = this.applyV3SessionPatchToChronicle();
+      if (!v3ReadOnlyBlocked) {
+        await this.flushToIdb(true);
+      } else if (!projectedFromV3) {
+        getUiHooks().updateIdbBadgeUI(`${adapter.displayLabel}`);
+        showToast('检测到 V3 存档校验异常或只读锁：已进入只读恢复保护，未覆盖原存档！', 'error');
+      }
     } else {
       const purgedLegacyDemos = this.purgeLegacyAutoDemoSlotsOnce();
       const migratedV26 = this.migrateLegacySaveToV26();
-      if (purgedLegacyDemos || migratedV26) {
+      const projectedFromV3 = this.applyV3SessionPatchToChronicle();
+      if (this.v3Session) {
+        // V3 72h transactional offline settlement already settled on boot; suppress legacy 12h claim double-award
+        this.unclaimedOfflineSeconds = 0;
+        await this.v3Session.syncFromChronicleHost({
+          slots: this.slots || [],
+          realms: this.realms || {},
+          activeSlotId: this.activeSlotId || '',
+        });
+      }
+      if (!v3ReadOnlyBlocked && (purgedLegacyDemos || migratedV26 || projectedFromV3)) {
         await this.flushToIdb(true);
       }
     }
+
+    if (this.v3Session && !this.v3Session.persistent && this.v3Session.persistenceNotice) {
+      showToast(this.v3Session.persistenceNotice, 'warn');
+    }
+
     this.initialized = true;
     this.loadSlotIntoLiveGame(this.activeSlotId, true);
     if (this.autoSaveTimer) clearInterval(this.autoSaveTimer);
     this.autoSaveTimer = setInterval(() => {
       if (!this.hasActiveCharacter()) return;
+      if (this.v3Session && this.v3Session.isReadOnly) return;
       this.captureLiveGameIntoActiveSlot();
       this.flushToIdb(true);
     }, 12000);
@@ -336,32 +546,32 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       realmObj.runes[rk] = Math.max(realmObj.runes[rk] || 0, addCnt);
     }
 
-    const safeUniq = (uId, ided = true, _unused = 0) =>
+    const safeUniq = (uId, ided = true) =>
       (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) ? createItemFromUnique(uId, ided) : null;
 
     const sandboxItems = [
       // 核心暗金军械与饰品（含高阶暗金样本与无形底材样本，供直接测试工坊全流程）
-      safeUniq('uniq_shako', true, 2),
-      safeUniq('uniq_griffon', true, 1),
-      safeUniq('uniq_maras', true, 1),
-      safeUniq('uniq_soj', true, 0),
-      safeUniq('uniq_bk_ring', true, 1),
-      safeUniq('uniq_royal_grandeur', true, 1),
-      safeUniq('uniq_arachnid', true, 1),
-      safeUniq('uniq_deaths_fathom', true, 2),
-      safeUniq('uniq_deaths_web', true, 2),
-      safeUniq('uniq_windforce', true, 2),
-      safeUniq('uniq_hoz', true, 2),
-      safeUniq('uniq_bartuc', true, 2),
-      safeUniq('uniq_jalal', true, 2),
-      safeUniq('uniq_coa', true, 2),
-      safeUniq('uniq_guillaume', true, 1),
-      safeUniq('uniq_magefist', true, 1),
-      safeUniq('uniq_laying_of_hands', true, 1),
-      safeUniq('uniq_dracul', true, 1),
-      safeUniq('uniq_wartraveler', true, 1),
-      safeUniq('uniq_gorerider', true, 1),
-      safeUniq('uniq_sandstorm', true, 1),
+      safeUniq('uniq_shako', true),
+      safeUniq('uniq_griffon', true),
+      safeUniq('uniq_maras', true),
+      safeUniq('uniq_soj', true),
+      safeUniq('uniq_bk_ring', true),
+      safeUniq('uniq_royal_grandeur', true),
+      safeUniq('uniq_arachnid', true),
+      safeUniq('uniq_deaths_fathom', true),
+      safeUniq('uniq_deaths_web', true),
+      safeUniq('uniq_windforce', true),
+      safeUniq('uniq_hoz', true),
+      safeUniq('uniq_bartuc', true),
+      safeUniq('uniq_jalal', true),
+      safeUniq('uniq_coa', true),
+      safeUniq('uniq_guillaume', true),
+      safeUniq('uniq_magefist', true),
+      safeUniq('uniq_laying_of_hands', true),
+      safeUniq('uniq_dracul', true),
+      safeUniq('uniq_wartraveler', true),
+      safeUniq('uniq_gorerider', true),
+      safeUniq('uniq_sandstorm', true),
       // 经典符文之语与方块打孔测试底材
       createSocketedBase('monarch', 4, 'normal', false),
       createSocketedBase('flail', 4, 'normal', false),
@@ -457,9 +667,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
   HELL_TORMENT_OATHS: [
     { tier: 0, id: 'wt0', short: '标准地狱', badge: '🔥 誓约:标准', pillCls: 'bg-stone-900 hover:bg-stone-800 border-stone-600/70 text-stone-200', hpMult: 1.0, dmgMult: 1.0, resStrip: 0, leechMult: 0.45, affixCount: 3, speedBonus: 1.0, regenPctPerSec: 0, miBonusMult: 1.0, wsBonusMult: 1.0, xpBonusMult: 1.0, tzCap: 96, doubleElite: false, desc: '标准地狱终局基准：3词缀精锐 · -100%全抗惩罚 · 吸血效能45% · 恐怖地带上限Lv.96' },
-    { tier: 1, id: 'wt1', short: '苦痛I', badge: '🔥 誓约:苦痛I', pillCls: 'bg-orange-950/85 hover:bg-orange-900 border-orange-500/75 text-orange-200', hpMult: 1.45, dmgMult: 1.15, resStrip: 15, leechMult: 0.38, affixCount: 3, speedBonus: 1.08, regenPctPerSec: 1.2, miBonusMult: 1.25, wsBonusMult: 1.25, xpBonusMult: 1.20, tzCap: 97, doubleElite: false, desc: '额外-15%抗性剥离 · 怪物攻速+8%与1.2%/s自愈(撕裂/剧毒可断疗) · 特绿MI率×1.25 · 稀有材料×1.25 · 经验×1.20 · TZ上限Lv.97' },
-    { tier: 2, id: 'wt2', short: '苦痛II', badge: '🔥 誓约:苦痛II', pillCls: 'bg-red-950/85 hover:bg-red-900 border-red-500/75 text-red-200', hpMult: 2.05, dmgMult: 1.30, resStrip: 30, leechMult: 0.32, affixCount: 4, speedBonus: 1.14, regenPctPerSec: 2.0, miBonusMult: 1.50, wsBonusMult: 1.50, xpBonusMult: 1.40, tzCap: 98, doubleElite: false, desc: '★四词缀高危精锐 · 额外-30%抗性剥离 · 吸血32% · 2.0%/s自愈 · 特绿MI率×1.50 · 稀有材料×1.50 · 世界石×1.50 · 经验×1.40 · TZ上限Lv.98' },
-    { tier: 3, id: 'wt3', short: '绝望III', badge: '☠ 誓约:绝望III', pillCls: 'bg-fuchsia-950/90 hover:bg-fuchsia-900 border-fuchsia-400/80 text-fuchsia-200', hpMult: 2.85, dmgMult: 1.48, resStrip: 45, leechMult: 0.26, affixCount: 4, speedBonus: 1.20, regenPctPerSec: 2.8, miBonusMult: 1.85, wsBonusMult: 2.00, xpBonusMult: 1.65, tzCap: 99, doubleElite: true, desc: '★四词缀双精英护卫 · 额外-45%抗性剥离(硬核考验抗性溢出!) · 吸血26% · 2.8%/s自愈 · 特绿MI率×1.85 · 限定圣物×1.30 · 经验×1.65 · TZ上限Lv.99' }
+    { tier: 1, id: 'wt1', short: '苦痛I', badge: '🔥 誓约:苦痛I', pillCls: 'bg-orange-950/85 hover:bg-orange-900 border-orange-500/75 text-orange-200', hpMult: 1.45, dmgMult: 1.15, resStrip: 15, leechMult: 0.38, affixCount: 3, speedBonus: 1.08, regenPctPerSec: 1.2, miBonusMult: 1.25, wsBonusMult: 1.25, xpBonusMult: 1.20, tzCap: 97, doubleElite: false, desc: '额外-15%抗性剥离 · 怪物攻速+8%与1.2%/s自愈(撕裂/剧毒可断疗) · 特绿MI率×1.25 · 经验×1.20 · TZ上限Lv.97' },
+    { tier: 2, id: 'wt2', short: '苦痛II', badge: '🔥 誓约:苦痛II', pillCls: 'bg-red-950/85 hover:bg-red-900 border-red-500/75 text-red-200', hpMult: 2.05, dmgMult: 1.30, resStrip: 30, leechMult: 0.32, affixCount: 4, speedBonus: 1.14, regenPctPerSec: 2.0, miBonusMult: 1.50, wsBonusMult: 1.50, xpBonusMult: 1.40, tzCap: 98, doubleElite: false, desc: '★四词缀高危精锐 · 额外-30%抗性剥离 · 吸血32% · 2.0%/s自愈 · 特绿MI率×1.50 · 经验×1.40 · TZ上限Lv.98' },
+    { tier: 3, id: 'wt3', short: '绝望III', badge: '☠ 誓约:绝望III', pillCls: 'bg-fuchsia-950/90 hover:bg-fuchsia-900 border-fuchsia-400/80 text-fuchsia-200', hpMult: 2.85, dmgMult: 1.48, resStrip: 45, leechMult: 0.26, affixCount: 4, speedBonus: 1.20, regenPctPerSec: 2.8, miBonusMult: 1.85, wsBonusMult: 2.00, xpBonusMult: 1.65, tzCap: 99, doubleElite: true, desc: '★四词缀双精英护卫 · 额外-45%抗性剥离(硬核考验抗性溢出!) · 吸血26% · 2.8%/s自愈 · 特绿MI率×1.85 · 经验×1.65 · TZ上限Lv.99' }
   ],
 
   getActiveHellTormentSpec(slotArg = null) {
@@ -809,7 +1019,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       }
     }
     Game.wsSelectedHostUid = null;
-        Game.selectedItemUid = null;
+    Game.selectedItemUid = null;
     if (typeof StageBridge !== 'undefined') {
       StageBridge.pops = [];
       StageBridge.lootBeams = [];
@@ -1014,7 +1224,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     Game.stash = [];
 
     if (realmObj.invPrefs) {
-      Game.invSortMode = realmObj.invPrefs.invSortMode || 'slot_category';
+      Game.invSortMode = normalizeInvSortMode(realmObj.invPrefs.invSortMode);
       Game.autoSortOnDeposit = realmObj.invPrefs.autoSortOnDeposit !== false;
       Game.invGroupHeaders = realmObj.invPrefs.invGroupHeaders !== false;
       if (typeof AutoCruiseCore !== 'undefined' && typeof realmObj.invPrefs.autoIdentifyEnabled === 'boolean') {
@@ -1935,7 +2145,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       );
       if (!hasGloveBootInSc) {
         for (const uidKey of ['uniq_magefist', 'uniq_laying_of_hands', 'uniq_dracul', 'uniq_gorerider', 'uniq_wartraveler', 'uniq_sandstorm']) {
-          const it = createItemFromUnique(uidKey, true, 1);
+          const it = createItemFromUnique(uidKey, true);
           this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
         }
         changed = true;
@@ -1945,7 +2155,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       );
       if (!hasV28CustomInSc) {
         for (const uidKey of ['uniq_kulle_astrolabe', 'uniq_penitent_bloodblade', 'uniq_rathma_clockwork', 'uniq_titans_revenge', 'uniq_phoenix_talon', 'uniq_ravenlore_pelt', 'uniq_inarius_band']) {
-          const it = createItemFromUnique(uidKey, true, 1);
+          const it = createItemFromUnique(uidKey, true);
           this.registerLedgerItem(it, scRealm, `shared:${scRealm}:stash`);
         }
         changed = true;
@@ -1960,9 +2170,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     if (!this.realms[scRealm]) this.realms[scRealm] = this.buildFreshRealm('softcore');
 
     if (!this.slots.some(s => s.primaryMastery === 'holy_crusader')) {
-      const palShield = createItemFromUnique('uniq_hoz', true, 2);
+      const palShield = createItemFromUnique('uniq_hoz', true);
       const palSword = mintRandomRunewordItem('crystal_sword', 4, 'rw_spirit', { ilvl: 45 });
-      const palArmor = createItemFromUnique('uniq_vipermagi', true, 1);
+      const palArmor = createItemFromUnique('uniq_vipermagi', true);
       this.registerLedgerItem(palSword, scRealm, 'char:slot_sc_pal4:equipped:weapon');
       this.registerLedgerItem(palShield, scRealm, 'char:slot_sc_pal4:equipped:shield');
       this.registerLedgerItem(palArmor, scRealm, 'char:slot_sc_pal4:equipped:armor');
@@ -1977,9 +2187,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
 
     if (!this.slots.some(s => s.primaryMastery === 'shadow_assassin')) {
-      const sinClaw = createItemFromUnique('uniq_bartuc', true, 2);
-      const sinArmor = createItemFromUnique('uniq_vipermagi', true, 1);
-      const sinHelm = createItemFromUnique('uniq_griffon', true, 1);
+      const sinClaw = createItemFromUnique('uniq_bartuc', true);
+      const sinArmor = createItemFromUnique('uniq_vipermagi', true);
+      const sinHelm = createItemFromUnique('uniq_griffon', true);
       this.registerLedgerItem(sinClaw, scRealm, 'char:slot_sc_sin5:equipped:weapon');
       this.registerLedgerItem(sinArmor, scRealm, 'char:slot_sc_sin5:equipped:armor');
       this.registerLedgerItem(sinHelm, scRealm, 'char:slot_sc_sin5:equipped:helm');
@@ -2000,24 +2210,24 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         scR.runes[rk] = (scR.runes[rk] || 0) + addCnt;
       }
       // 给 1 号角色直接穿上蜘蛛之网腰带 + 布尔凯索婚戒，并在公共大箱子放入全套 5 件塔·拉夏绿装、乔丹之石、死亡深度、年冠、4孔连枷与5孔幻化之刃
-      const arach = createItemFromUnique('uniq_arachnid', true, 1);
-      const bk = createItemFromUnique('uniq_bk_ring', true, 1);
-      const magefist = createItemFromUnique('uniq_magefist', true, 1);
-      const wartrav = createItemFromUnique('uniq_wartraveler', true, 1);
+      const arach = createItemFromUnique('uniq_arachnid', true);
+      const bk = createItemFromUnique('uniq_bk_ring', true);
+      const magefist = createItemFromUnique('uniq_magefist', true);
+      const wartrav = createItemFromUnique('uniq_wartraveler', true);
       this.registerLedgerItem(arach, scRealm, 'char:slot_sc_1:equipped:belt_eq');
       this.registerLedgerItem(bk, scRealm, 'char:slot_sc_1:equipped:ring');
       this.registerLedgerItem(magefist, scRealm, 'char:slot_sc_1:equipped:gloves');
       this.registerLedgerItem(wartrav, scRealm, 'char:slot_sc_1:equipped:boots');
 
       const showcaseItems = [
-        createItemFromUnique('uniq_laying_of_hands', true, 1),
-        createItemFromUnique('uniq_dracul', true, 1),
-        createItemFromUnique('uniq_gorerider', true, 1),
-        createItemFromUnique('uniq_sandstorm', true, 1),
-        createItemFromUnique('uniq_soj', true, 0),
-        createItemFromUnique('uniq_deaths_fathom', true, 2),
-        createItemFromUnique('uniq_coa', true, 2),
-        createItemFromUnique('uniq_guillaume', true, 1),
+        createItemFromUnique('uniq_laying_of_hands', true),
+        createItemFromUnique('uniq_dracul', true),
+        createItemFromUnique('uniq_gorerider', true),
+        createItemFromUnique('uniq_sandstorm', true),
+        createItemFromUnique('uniq_soj', true),
+        createItemFromUnique('uniq_deaths_fathom', true),
+        createItemFromUnique('uniq_coa', true),
+        createItemFromUnique('uniq_guillaume', true),
         createSocketedBase('flail', 4, 'normal', false),
         createSocketedBase('phase_blade', 5, 'superior', false),
         ...SET_ITEMS.map(si => createItemFromSet(si.id, true))
@@ -2049,7 +2259,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     );
     for (const uidNew of ['uniq_deaths_web', 'uniq_jade_trap_claw', 'uniq_ribcracker_fury', 'uniq_azurewrath_sanctuary', 'uniq_nightwings_veil']) {
       if (!existingScUniqIds.has(uidNew) && UNIQUES.some(u => u.id === uidNew)) {
-        this.registerLedgerItem(createItemFromUnique(uidNew, true, 2), scRealm, `shared:${scRealm}:stash`);
+        this.registerLedgerItem(createItemFromUnique(uidNew, true), scRealm, `shared:${scRealm}:stash`);
         if (Game.grail && Game.grail.uniques) Game.grail.uniques.add(uidNew);
         added = true;
       }
@@ -2057,16 +2267,16 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
 
     // 第7专精【朔风游侠】与第8专精【荒野古祭司】非破坏性档案与专属军械补给（风之力、4孔大院长信心底材、雷泽穿刺腰带、加尔狼头）
     if (!this.slots.some(s => s.primaryMastery === 'valkyrie_ranger')) {
-      const wfBow = createItemFromUnique('uniq_windforce', true, 2);
+      const wfBow = createItemFromUnique('uniq_windforce', true);
       wfBow.locked = true;
-      const razorBelt = createItemFromUnique('uniq_razortail', true, 1);
+      const razorBelt = createItemFromUnique('uniq_razortail', true);
       const zonArmor = mintRandomRunewordItem('archon_plate', 4, 'rw_fortitude', { quality: 'superior', ilvl: 85 });
       const gmbBase = createSocketedBase('grand_matron_bow', 4, 'superior', false);
-      const riftQuiv = createItemFromUnique('uniq_rift_quiver', true, 2);
+      const riftQuiv = createItemFromUnique('uniq_rift_quiver', true);
       this.registerLedgerItem(wfBow, scRealm, 'char:slot_sc_zon6:equipped:weapon');
       this.registerLedgerItem(riftQuiv, scRealm, 'char:slot_sc_zon6:equipped:shield');
-      const zonGloves = createItemFromUnique('uniq_laying_of_hands', true, 1);
-      const zonBoots = createItemFromUnique('uniq_gorerider', true, 1);
+      const zonGloves = createItemFromUnique('uniq_laying_of_hands', true);
+      const zonBoots = createItemFromUnique('uniq_gorerider', true);
       this.registerLedgerItem(razorBelt, scRealm, 'char:slot_sc_zon6:equipped:belt_eq');
       this.registerLedgerItem(zonGloves, scRealm, 'char:slot_sc_zon6:equipped:gloves');
       this.registerLedgerItem(zonBoots, scRealm, 'char:slot_sc_zon6:equipped:boots');
@@ -2083,10 +2293,10 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     }
 
     if (!this.slots.some(s => s.primaryMastery === 'primal_druid')) {
-      const jalalHelm = createItemFromUnique('uniq_jalal', true, 2);
+      const jalalHelm = createItemFromUnique('uniq_jalal', true);
       jalalHelm.locked = true;
       const druHoto = mintRandomRunewordItem('flail', 4, 'rw_hoto', { ilvl: 85 });
-      const druTotem = createItemFromUnique('uniq_worldtree_reliquary', true, 2);
+      const druTotem = createItemFromUnique('uniq_worldtree_reliquary', true);
       this.registerLedgerItem(jalalHelm, scRealm, 'char:slot_sc_dru7:equipped:helm');
       this.registerLedgerItem(druHoto, scRealm, 'char:slot_sc_dru7:equipped:weapon');
       this.registerLedgerItem(druTotem, scRealm, 'char:slot_sc_dru7:equipped:shield');
@@ -2102,18 +2312,18 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     // v65《恐怖黎明》五大跨系构建补给：在软核标准沙盒箱补入转伤暗金、原初雷戟、双持净罪手弩、RATA荆棘圣盾、法吸秘典与五幕魔神特绿 MI（绝不影响纯净开荒域！）
     if (!Object.values<ItemEntity>(this.itemsLedger).some((it: any) => it.uniqueId === 'uniq_chillstrife_blade')) {
       const gdArmoryShowcase = [
-        createItemFromUnique('uniq_chillstrife_blade', true, 2),
-        createItemFromUnique('uniq_venomlash_talon', true, 2),
-        createItemFromUnique('uniq_oathfire_greatsword', true, 2),
-        createItemFromUnique('uniq_ultos_stormmaul', true, 2),
-        createItemFromUnique('uniq_dagallon_purifier', true, 2),
-        createItemFromUnique('uniq_thornwall_bastion', true, 2),
-        createItemFromUnique('uniq_bloodsigil_codex', true, 2),
-        createItemFromUnique('mi_andariel_venomblade', true, 2),
-        createItemFromUnique('mi_duriel_frostcarapace', true, 2),
-        createItemFromUnique('mi_mephisto_stormpelt', true, 2),
-        createItemFromUnique('mi_diablo_hellfire_xbow', true, 2),
-        createItemFromUnique('mi_baal_void_orb', true, 2),
+        createItemFromUnique('uniq_chillstrife_blade', true),
+        createItemFromUnique('uniq_venomlash_talon', true),
+        createItemFromUnique('uniq_oathfire_greatsword', true),
+        createItemFromUnique('uniq_ultos_stormmaul', true),
+        createItemFromUnique('uniq_dagallon_purifier', true),
+        createItemFromUnique('uniq_thornwall_bastion', true),
+        createItemFromUnique('uniq_bloodsigil_codex', true),
+        createItemFromUnique('mi_andariel_venomblade', true),
+        createItemFromUnique('mi_duriel_frostcarapace', true),
+        createItemFromUnique('mi_mephisto_stormpelt', true),
+        createItemFromUnique('mi_diablo_hellfire_xbow', true),
+        createItemFromUnique('mi_baal_void_orb', true),
         createSocketedBase('primal_thunder_halberd', 4, 'superior', false),
         createSocketedBase('purifier_twin_repeater', 3, 'superior', false)
       ];
@@ -2130,9 +2340,9 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
     // Armory 2.0 非破坏性补给：在软核标准沙盒箱补入原创暗金【灰烬双生圣印】、【末日机括重弩】及新套装与3孔箭袋/魂匣底材（不影响纯净开荒域！）
     if (!Object.values<ItemEntity>(this.itemsLedger).some(it => it.uniqueId === 'uniq_twin_dusk_ring')) {
       const armory2Showcase = [
-        createItemFromUnique('uniq_twin_dusk_ring', true, 2),
-        createItemFromUnique('uniq_doom_repeater', true, 2),
-        createItemFromUnique('uniq_cinder_seer', true, 2),
+        createItemFromUnique('uniq_twin_dusk_ring', true),
+        createItemFromUnique('uniq_doom_repeater', true),
+        createItemFromUnique('uniq_cinder_seer', true),
         createSocketedBase('bladed_quiver', 3, 'superior', false),
         createSocketedBase('worldtree_fetish', 3, 'superior', false),
         createItemFromSet('set_hunt_bow', true),
@@ -2154,13 +2364,13 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       added = true;
     }
     if (!Object.values<ItemEntity>(this.itemsLedger).some(it => (it.ownerScope || '') === 'char:slot_sc_1:equipped:ring_2')) {
-      const secondRing = createItemFromUnique('uniq_soj', true, 1);
+      const secondRing = createItemFromUnique('uniq_soj', true);
       this.registerLedgerItem(secondRing, scRealm, 'char:slot_sc_1:equipped:ring_2');
       added = true;
     }
     // 在软核标准公共箱放入一把【娜吉的解谜秘杖 (69/69 聚气传送)】，供任意无谜团物理/召唤角色挂副手体验聚气飞图与TP救随从！
     if (!Object.values<ItemEntity>(this.itemsLedger).some(it => it.uniqueId === 'uniq_naj_tele_staff')) {
-      const najStaff = createItemFromUnique('uniq_naj_tele_staff', true, 1);
+      const najStaff = createItemFromUnique('uniq_naj_tele_staff', true);
       najStaff.curTeleCharges = 69;
       this.registerLedgerItem(najStaff, scRealm, `shared:${scRealm}:stash`);
       added = true;
@@ -3407,7 +3617,7 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       }
     } else {
       // 路径二：Lv.88 终局沙盒速测号 —— 按八大修会精准配发满套本命武器 + 副手/圣盾 + 头冠 + 胸甲 + 手靴腰带，杜绝空手入地狱！
-      const mkUniqOrRare = (uId, fallbackBaseId, _unused = 0) => {
+      const mkUniqOrRare = (uId, fallbackBaseId) => {
         if (typeof UNIQUES !== 'undefined' && UNIQUES.some(u => u.id === uId)) {
           return createItemFromUnique(uId, true);
         }
@@ -3422,25 +3632,25 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
       let eqWep = null, eqShield = null, eqHelm = null, eqArmor = null, eqGloves = null, eqBoots = null, eqBelt = null;
 
       if (pri === 'valkyrie_ranger') {
-        eqWep = mkUniqOrRare('uniq_windforce', 'hydra_bow', 1);
+        eqWep = mkUniqOrRare('uniq_windforce', 'hydra_bow');
         eqWep.reqStrOverride = 60; eqWep.reqDexOverride = 60;
-        eqShield = mkUniqOrRare('uniq_rift_quiver', 'bladed_quiver', 1);
-        eqHelm = mkUniqOrRare('uniq_griffon', 'diadem', 1);
-        const backupJav = mkUniqOrRare('uniq_titans_revenge', 'titan_matriarch_jav', 1);
+        eqShield = mkUniqOrRare('uniq_rift_quiver', 'bladed_quiver');
+        eqHelm = mkUniqOrRare('uniq_griffon', 'diadem');
+        const backupJav = mkUniqOrRare('uniq_titans_revenge', 'titan_matriarch_jav');
         backupJav.reqStrOverride = 60; backupJav.reqDexOverride = 60;
         this.registerLedgerItem(backupJav, rKey, `shared:${rKey}:stash`);
         this.registerLedgerItem(mkSpiritMonarch(), rKey, `shared:${rKey}:stash`);
       } else if (pri === 'shadow_assassin') {
-        eqWep = mkUniqOrRare('uniq_bartuc', 'runic_talons', 1);
-        eqShield = mkUniqOrRare('uniq_jade_trap_claw', 'monarch', 1);
-        eqHelm = mkUniqOrRare('uniq_griffon', 'diadem', 1);
-        const backupMaClaw = mkUniqOrRare('uniq_phoenix_talon', 'katar_phoenix_talon', 1);
+        eqWep = mkUniqOrRare('uniq_bartuc', 'runic_talons');
+        eqShield = mkUniqOrRare('uniq_jade_trap_claw', 'monarch');
+        eqHelm = mkUniqOrRare('uniq_griffon', 'diadem');
+        const backupMaClaw = mkUniqOrRare('uniq_phoenix_talon', 'katar_phoenix_talon');
         backupMaClaw.reqStrOverride = 60; backupMaClaw.reqDexOverride = 60;
         this.registerLedgerItem(backupMaClaw, rKey, `shared:${rKey}:stash`);
       } else if (pri === 'holy_crusader') {
         eqWep = mkSpiritSword();
-        eqShield = mkUniqOrRare('uniq_hoz', 'zakarum_shield', 1);
-        eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
+        eqShield = mkUniqOrRare('uniq_hoz', 'zakarum_shield');
+        eqHelm = mkUniqOrRare('uniq_shako', 'diadem');
         this.registerLedgerItem(mkGriefPhaseBlade(), rKey, `shared:${rKey}:stash`);
       } else if (pri === 'zealot_penitent') {
         eqWep = mkGriefPhaseBlade();
@@ -3451,28 +3661,28 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
         // 备用精神统盾放入同域公共箱，方便随时切路线B持盾或双手重击
         const backupShield = mkSpiritMonarch();
         this.registerLedgerItem(backupShield, rKey, `shared:${rKey}:stash`);
-        eqHelm = mkUniqOrRare('uniq_guillaume', 'corona', 1);
+        eqHelm = mkUniqOrRare('uniq_guillaume', 'corona');
       } else if (pri === 'primal_druid') {
         eqWep = mkHotoFlail();
-        eqShield = mkUniqOrRare('uniq_worldtree_reliquary', 'worldtree_fetish', 1);
-        eqHelm = mkUniqOrRare('uniq_jalal', 'sky_spirit', 1);
-        const backupFeralStaff = mkUniqOrRare('uniq_ribcracker_fury', 'elder_feral_staff', 1);
+        eqShield = mkUniqOrRare('uniq_worldtree_reliquary', 'worldtree_fetish');
+        eqHelm = mkUniqOrRare('uniq_jalal', 'sky_spirit');
+        const backupFeralStaff = mkUniqOrRare('uniq_ribcracker_fury', 'elder_feral_staff');
         backupFeralStaff.reqStrOverride = 65;
         this.registerLedgerItem(backupFeralStaff, rKey, `shared:${rKey}:stash`);
       } else if (pri === 'necrotic_artifice') {
-        eqWep = mkUniqOrRare('uniq_deaths_web', 'oaken_wand', 1);
+        eqWep = mkUniqOrRare('uniq_deaths_web', 'oaken_wand');
         eqShield = createRareItem('construct_core_shield', 85, true, 4);
-        eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
+        eqHelm = mkUniqOrRare('uniq_shako', 'diadem');
       } else {
-        eqWep = mkUniqOrRare('uniq_oculus', 'dimensional_shard', 1);
+        eqWep = mkUniqOrRare('uniq_oculus', 'dimensional_shard');
         eqShield = mkSpiritMonarch();
-        eqHelm = mkUniqOrRare('uniq_shako', 'diadem', 1);
+        eqHelm = mkUniqOrRare('uniq_shako', 'diadem');
       }
 
-      eqArmor = mkUniqOrRare('uniq_vipermagi', 'serpentskin', 1);
-      eqGloves = isMartial ? mkUniqOrRare('uniq_laying_of_hands', 'vampirebone_gloves', 1) : mkUniqOrRare('uniq_magefist', 'light_gauntlets', 1);
-      eqBoots = isMartial ? mkUniqOrRare('uniq_gorerider', 'myrmidon_greaves', 1) : mkUniqOrRare('uniq_wartraveler', 'battle_boots', 1);
-      eqBelt = pri === 'valkyrie_ranger' ? mkUniqOrRare('uniq_razortail', 'runic_belt', 1) : mkUniqOrRare('uniq_arachnid', 'spiderweb_sash', 1);
+      eqArmor = mkUniqOrRare('uniq_vipermagi', 'serpentskin');
+      eqGloves = isMartial ? mkUniqOrRare('uniq_laying_of_hands', 'vampirebone_gloves') : mkUniqOrRare('uniq_magefist', 'light_gauntlets');
+      eqBoots = isMartial ? mkUniqOrRare('uniq_gorerider', 'myrmidon_greaves') : mkUniqOrRare('uniq_wartraveler', 'battle_boots');
+      eqBelt = pri === 'valkyrie_ranger' ? mkUniqOrRare('uniq_razortail', 'runic_belt') : mkUniqOrRare('uniq_arachnid', 'spiderweb_sash');
 
       for (const [part, gear] of [
         ['weapon', eqWep], ['shield', eqShield], ['helm', eqHelm],
@@ -3615,6 +3825,11 @@ export const ChronicleRuntime: { itemsLedger: Record<string, ItemEntity>; [key: 
   },
 
   async wipeAllChronicleData() {
+    if (this.v3Session) {
+      getUiHooks().hideModalById('wipeAllChronicleModal');
+      showToast('V3 正式隔离存档域遵循只读保护规范（17:F10），不授予整库清空权限；可在选人厅管理单个先驱。', 'warn');
+      return false;
+    }
     this.armedDeleteSlotId = null;
     this.armedPureReset = false;
     if (this.armedDeleteTimer) { clearTimeout(this.armedDeleteTimer); this.armedDeleteTimer = null; }

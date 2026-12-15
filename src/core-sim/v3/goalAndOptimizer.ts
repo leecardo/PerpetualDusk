@@ -190,7 +190,7 @@ export const ARCHETYPE_40_GOAL_TEMPLATES_V3: readonly ArchetypeIntentTemplate40V
   }> = [
     { id: '01', title: '物理多重弓', pri: 'valkyrie_ranger', br: 'A', node: 'L', focus: 'ED、穿刺', reqEffects: ['pierce_chance'] },
     { id: '02', title: '精准重弓', pri: 'valkyrie_ranger', br: 'A', node: 'R', focus: '单发暴击', reqEffects: ['crit_chance'], obj: 'boss' },
-    { id: '03', title: '冰冷转伤弓', pri: 'valkyrie_ranger', br: 'A', node: 'L', focus: '100%物转冰与冻结碎裂', conv: { phys: 1.0 }, reqEffects: ['shatter_on_freeze_kill'] },
+    { id: '03', title: '冰冷转伤弓', pri: 'valkyrie_ranger', br: 'A', node: 'L', focus: '100%物转冰与冻结碎裂', conv: { phys: 1.0 }, reqEffects: ['authorize_shatter'] },
     { id: '04', title: '火焰爆炸弓', pri: 'valkyrie_ranger', br: 'A', node: 'L', focus: '物转火与范围爆炸', conv: { phys: 0.6 }, obj: 'clear' },
     { id: '05', title: '雷霆点伤弓', pri: 'valkyrie_ranger', br: 'A', node: 'L', focus: '低物伤高速电点伤', reqEffects: ['flat_attack_light', 'ias'] },
     { id: '06', title: '剧毒弓', pri: 'valkyrie_ranger', br: 'A', node: 'L', focus: '100%物转毒多层持续', conv: { phys: 1.0 } },
@@ -199,7 +199,7 @@ export const ARCHETYPE_40_GOAL_TEMPLATES_V3: readonly ArchetypeIntentTemplate40V
     { id: '09', title: '闪电标枪', pri: 'valkyrie_ranger', br: 'B', node: 'L', focus: '物转电与分裂连锁', conv: { phys: 0.6 }, obj: 'clear' },
     { id: '10', title: '双持手弩', pri: 'valkyrie_ranger', br: 'A', node: 'R', focus: '双持手弩轮流触发', reqEffects: ['dual_wield_crossbow'] },
     { id: '11', title: '纯电连锁法', pri: 'storm_sorcery', br: 'A', node: 'R', focus: 'FCR断点与感电穿透', reqEffects: ['fcr', 'pierce_light'] },
-    { id: '12', title: '纯冰冻结法', pri: 'storm_sorcery', br: 'B', node: 'R', focus: '冰极性与冻结碎裂', reqEffects: ['shatter_on_freeze_kill'] },
+    { id: '12', title: '纯冰冻结法', pri: 'storm_sorcery', br: 'B', node: 'R', focus: '冰极性与冻结碎裂', reqEffects: ['authorize_shatter'] },
     { id: '13', title: '重型点燃火法', pri: 'storm_sorcery', br: 'B', node: 'R', focus: '火极性与最强点燃', reqEffects: ['ignite_chance'], obj: 'boss' },
     { id: '14', title: '冰火反应法', pri: 'storm_sorcery', br: 'B', node: 'L', focus: '冰火交替与热冲击反应', reqEffects: ['authorize_thermal_shock'] },
     { id: '15', title: '法力护盾法', pri: 'storm_sorcery', br: 'A', node: 'L', focus: '法力护盾分摊承伤', reqEffects: ['mana_shield_enable'], reserve: 0.25, obj: 'safety' },
@@ -208,7 +208,7 @@ export const ARCHETYPE_40_GOAL_TEMPLATES_V3: readonly ArchetypeIntentTemplate40V
     { id: '18', title: '奇点核爆', pri: 'horadric_arcanist', br: 'B', node: 'R', focus: '满炉温资源倾泻', obj: 'boss' },
     { id: '19', title: '骷髅军团', pri: 'necrotic_artifice', br: 'A', node: 'L', focus: '召唤容量与数量', reqEffects: ['summon_cap'] },
     { id: '20', title: '单体巨型魔像', pri: 'necrotic_artifice', br: 'A', node: 'R', focus: '精锐单魔像高质量', obj: 'boss' },
-    { id: '21', title: '元素召唤', pri: 'necrotic_artifice', br: 'A', node: 'L', focus: '召唤物独立物转冰', reqEffects: ['summon_convert_cold'] },
+    { id: '21', title: '元素召唤', pri: 'necrotic_artifice', br: 'A', node: 'L', focus: '召唤物独立物转冰', reqEffects: ['summon_convert_phys_to_cold'] },
     { id: '22', title: '瘟疫传播', pri: 'necrotic_artifice', br: 'B', node: 'L', focus: '中毒叠层与邻敌传播', obj: 'clear' },
     { id: '23', title: '尸爆引擎', pri: 'necrotic_artifice', br: 'B', node: 'R', focus: '高频造尸与首领尸爆', obj: 'boss' },
     { id: '24', title: '自然风暴', pri: 'primal_druid', br: 'A', node: 'L', focus: '持续风暴场与场周期', reqEffects: ['field_duration'] },
@@ -227,7 +227,7 @@ export const ARCHETYPE_40_GOAL_TEMPLATES_V3: readonly ArchetypeIntentTemplate40V
     { id: '37', title: '纯反伤', pri: 'holy_crusader', br: 'B', node: 'R', focus: '被动物理反伤与高生存', reqEffects: ['shield_equipped', 'reflect_phys'], obj: 'safety' },
     { id: '38', title: '机关陷阱', pri: 'shadow_assassin', br: 'A', node: 'L', focus: '4塔上限与部署双时钟', reqEffects: ['deploy_speed'] },
     { id: '39', title: '凤凰聚气', pri: 'shadow_assassin', br: 'B', node: 'R', focus: '聚气球保留与终结爆发', reqEffects: ['charge_retention'] },
-    { id: '40', title: '佣兵主输出', pri: 'holy_crusader', br: 'A', node: 'R', focus: '光环辅助与佣兵独立主力', reqEffects: ['mercenary_damage'], obj: 'safety' },
+    { id: '40', title: '佣兵主输出', pri: 'holy_crusader', br: 'A', node: 'R', focus: '光环辅助与佣兵独立主力', reqEffects: ['dmg_mercenary'], obj: 'safety' },
   ];
 
   return rows.map(r => {
@@ -301,8 +301,19 @@ export interface GoalDiagnosticReportV3 {
  */
 export function computeRawRowConversionRatiosV3(compiled: CompiledCharacterSheetV3): Vec6 {
   const out = zeroVec6();
+  const activeRouteKey = `${compiled.primaryMastery}.${compiled.routeBranch}`;
   const gearConv = compiled.effects
-    .filter(e => e.op === 'convert' && e.fromElement && e.toElement && e.normalizedValue > 0)
+    .filter(
+      e =>
+        e.op === 'convert' &&
+        e.fromElement &&
+        e.toElement &&
+        e.normalizedValue > 0 &&
+        (e.scope === 'self' || e.scope === 'local_weapon' || e.scope === 'aura_team') &&
+        !(e.scope === 'local_weapon' && e.originHand === 'off') &&
+        (e.condition.kind === 'always' ||
+          (e.condition.kind === 'route_is' && e.condition.routeKey === activeRouteKey))
+    )
     .map(e => ({
       effectId: e.id,
       sourceId: e.sourceId,
@@ -406,7 +417,7 @@ export function recognizeOrResolveBuildGoalV3(params: {
         actualRatio: actualR,
         targetRatio: targetR,
         deficitRatio: defR,
-        suggestedFixZh: `缺少 ${(defR * 100).toFixed(0)}% ${el}转换：可通过噩梦手工元素手套（40%）、符语 N03–N06（60%）或转伤宝珠 J19–J22（20%）补齐。`,
+        suggestedFixZh: `缺少 ${(defR * 100).toFixed(0)}% ${el}转换：可通过噩梦手工元素手套（40%）、符语 N03–N06（60%）或转伤宝珠 J19–J22（40%）补齐。`,
       });
     }
   }
@@ -432,6 +443,18 @@ export function recognizeOrResolveBuildGoalV3(params: {
   if (compiled.hasShieldEquipped) presentEffectKeys.add('shield_equipped');
   if (compiled.mainHandWeapon.weaponUid && compiled.offHandWeapon.weaponUid) {
     presentEffectKeys.add('dual_wield_crossbow');
+  }
+  if (
+    compiled.effects.some(
+      e =>
+        e.scope === 'summon' &&
+        e.op === 'convert' &&
+        e.fromElement === 'phys' &&
+        e.toElement === 'cold' &&
+        e.normalizedValue > 0
+    )
+  ) {
+    presentEffectKeys.add('summon_convert_phys_to_cold');
   }
   const missingRequiredEffects = goal.requiredEffects.filter(req => !presentEffectKeys.has(req));
 
@@ -544,6 +567,18 @@ function computeGoalDeficitVectorV3(
   if (compiled.hasShieldEquipped) presentKeys.add('shield_equipped');
   if (compiled.mainHandWeapon.weaponUid && compiled.offHandWeapon.weaponUid) {
     presentKeys.add('dual_wield_crossbow');
+  }
+  if (
+    compiled.effects.some(
+      e =>
+        e.scope === 'summon' &&
+        e.op === 'convert' &&
+        e.fromElement === 'phys' &&
+        e.toElement === 'cold' &&
+        e.normalizedValue > 0
+    )
+  ) {
+    presentKeys.add('summon_convert_phys_to_cold');
   }
   for (const req of goal.requiredEffects) {
     deficits.push(presentKeys.has(req) ? 0 : 1.0);

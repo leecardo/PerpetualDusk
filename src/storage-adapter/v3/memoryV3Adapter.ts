@@ -35,6 +35,7 @@ export class MemoryV3StorageAdapter implements IV3StorageAdapter {
 
   private _readOnly = false;
   private store = new Map<string, DualSlotRecord>();
+  private auxStore = new Map<string, string>();
   public faultHooks: V3FaultInjectionHooks = {};
 
   constructor(options?: { forceReadOnly?: boolean }) {
@@ -167,6 +168,16 @@ export class MemoryV3StorageAdapter implements IV3StorageAdapter {
       };
       return err;
     }
+    if (nextSnapshot.rev < expectedRev + 1) {
+      return {
+        ok: false,
+        code: 'STALE',
+        field: 'nextSnapshot.rev',
+        required: `>= ${expectedRev + 1}`,
+        actual: nextSnapshot.rev,
+        reason: `Revision must advance monotonically beyond ${expectedRev} on ${ns}, got ${nextSnapshot.rev}`,
+      };
+    }
 
     if (!rec) {
       rec = { slots: [null, null], activeSlot: null, backupSlot: null };
@@ -265,5 +276,29 @@ export class MemoryV3StorageAdapter implements IV3StorageAdapter {
       persistent: false,
       persistenceNotice: this.persistenceNotice,
     };
+  }
+
+  private buildAuxMemKey(accountId: string, recordKey: string): string {
+    if (!accountId || !/^[a-zA-Z0-9_-]+$/.test(accountId)) {
+      throw new Error(`[V3 Memory] Invalid accountId "${String(accountId)}"`);
+    }
+    if (!recordKey || !/^[a-zA-Z0-9_.-]+$/.test(recordKey)) {
+      throw new Error(`[V3 Memory] Invalid auxiliary recordKey "${String(recordKey)}"`);
+    }
+    return `pd:v3:${accountId}:aux:${recordKey}`;
+  }
+
+  async loadAuxiliaryRecord(accountId: string, recordKey: string): Promise<string | null> {
+    return this.auxStore.get(this.buildAuxMemKey(accountId, recordKey)) ?? null;
+  }
+
+  async saveAuxiliaryRecord(
+    accountId: string,
+    recordKey: string,
+    payloadJson: string
+  ): Promise<boolean> {
+    if (this._readOnly) return false;
+    this.auxStore.set(this.buildAuxMemKey(accountId, recordKey), String(payloadJson));
+    return true;
   }
 }

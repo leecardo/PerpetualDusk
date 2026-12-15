@@ -386,14 +386,41 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           {/* 第五主动跨职技能槽 */}
           <div id="gambitFifthSlotCard" className="p-3 bg-[#1B1814] border border-[#59462F] text-xs space-y-1.5"></div>
 
-          {/* S6 6 方案槽与 PD3.1 构筑目标分享码面板 */}
+          {/* S6 6 方案槽、V3 单变量扰动诊断与 PD3.1 构筑目标分享码面板 */}
           <div
             id="charV3PresetsAndShareBox"
-            className="p-3 bg-[#1B1814] border border-[#332C23] text-xs space-y-2"
+            className="p-3 bg-[#1B1814] border border-[#332C23] text-xs space-y-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-[#E9D8B7]">角色构筑方案槽（普通开放 1 槽 / 噩梦解锁 6 槽 · 独立确认切换）</span>
               <span className="text-[11px] mono-num text-[#9C907E]">PD3.1 目标分享码（仅导入目标草稿，零造物）</span>
+            </div>
+            <div id="charV3PresetSlotsRow" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+            <div id="charV3PerturbAndGoalRow" className="p-2 bg-[#13110E] border border-[#2C251D] text-[11px] space-y-1"></div>
+            <div className="space-y-1.5 pt-1 border-t border-[#2C251D]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="btnCharExportPd31"
+                  type="button"
+                  className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  导出 PD3.1 分享码
+                </button>
+                <button
+                  id="btnCharImportPd31"
+                  type="button"
+                  className="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-emerald-200 border-emerald-800/70"
+                >
+                  校验并导入为目标草稿
+                </button>
+              </div>
+              <input
+                id="inpCharPd31ShareCode"
+                type="text"
+                placeholder="粘贴 PD3.1. 构筑目标分享码（仅创建目标草稿，非法码保留输入不清空）"
+                className="w-full bg-[#0B0908] border border-[#3B3125] px-2.5 py-1.5 text-[11px] mono-num text-[#E4C99B] focus:outline-none focus:border-[#C89D54]"
+              />
+              <div id="charPd31ValidationMsg" className="hidden text-[11px]"></div>
             </div>
           </div>
 

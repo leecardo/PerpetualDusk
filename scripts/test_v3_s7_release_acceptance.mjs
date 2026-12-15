@@ -85,6 +85,12 @@ const builtArtifacts = [
   ...walkAllFiles(path.join(ROOT, 'dist')),
   ...walkAllFiles(path.join(ROOT, 'dist-singlefile')),
 ].filter(f => /\.(js|mjs|cjs|html|css)$/i.test(f));
+assert.ok(
+  builtArtifacts.length >= 2 &&
+    fs.existsSync(path.join(ROOT, 'dist/index.html')) &&
+    (fs.existsSync(path.join(ROOT, 'dist-singlefile/index.html')) || fs.existsSync(path.join(ROOT, 'dist-singlefile/d2_roguelike_idle.html'))),
+  `Expected built artifacts in both dist/ and dist-singlefile/ before S7 gate, found ${builtArtifacts.length}`
+);
 
 for (const bf of builtArtifacts) {
   const rel = path.relative(ROOT, bf).replace(/\\/g, '/');
@@ -309,8 +315,20 @@ assert.strictEqual(s7Summary.builds40Report.build03ZeroAssetProof.nonUniqueAlter
 console.log('[PASS] S7-BUILDS-40-COUNTERFACTUAL-AND-ZERO-ASSET-03: All 40/40 BUILDS.md positive/counterfactuals (0/0/0 + 15/10/10) & Build 03 zero-asset proof verified');
 
 // 4. 16-Route Bucketed Balance & Q127 Perturbation Differentiation
-assert.strictEqual(s7Summary.balance16RoutesReport.all16RoutesPassed, true);
-assert.ok(s7Summary.balance16RoutesReport.distinctSecondariesUsedCount >= 7, 'Must not bind progression to a single secondary mastery');
+const balReport = s7Summary.balance16RoutesReport;
+assert.strictEqual(balReport.all16RoutesPassed, true);
+assert.ok(balReport.distinctSecondariesUsedCount >= 7, 'Must not bind progression to a single secondary mastery');
+assert.strictEqual(balReport.zeroLowCostUniversalDomination, true);
+assert.strictEqual(balReport.zeroPermanentInvulnerability, true);
+assert.strictEqual(balReport.zeroInfiniteFreeResourceLoops, true);
+for (const row of balReport.rows) {
+  assert.ok(row.measuredIncomingHits > 0, `${row.routeKey}: must record real incoming hits`);
+  assert.ok(row.measuredDamageTaken > 0, `${row.routeKey}: must record real incoming damage`);
+  assert.ok(row.measuredResourceSpent > 0, `${row.routeKey}: must record real resource spending`);
+  assert.strictEqual(row.measuredResourceBoundOk, true, `${row.routeKey}: resources must stay within bounds`);
+  assert.ok(row.wt1ContinuousFramesSimulated >= 30 * 60 * 25, `${row.routeKey}: WT1 30m must simulate >= 45,000 frames`);
+  assert.strictEqual(row.wt1Continuous30MinZeroDowntime, true);
+}
 assert.strictEqual(s7Summary.perturbationReport.all8MasteriesABDiffGte3, true, 'All 8 masteries must satisfy 5 - |Top5(A) ∩ Top5(B)| >= 3');
 assert.strictEqual(s7Summary.perturbationReport.allArchetypeSubBranchesDiffGte2, true, 'Same-route sub-builds must satisfy Top-5 diff >= 2');
 assert.strictEqual(s7Summary.perturbationReport.summonIndependentOfPlayerSpellGear, true);
@@ -322,14 +340,24 @@ console.log('[PASS] S7-BALANCE-16-BUCKET-AND-Q127-PERTURBATION: 16-route 4:3:3 b
 assert.strictEqual(s7Summary.offlineMultiWindowReport.boundaryChecksAllPassed, true);
 assert.strictEqual(s7Summary.offlineMultiWindowReport.windows.length, 6);
 assert.strictEqual(s7Summary.offlineMultiWindowReport.allWindowsWithinTolerance, true);
+for (const w of s7Summary.offlineMultiWindowReport.windows) {
+  assert.ok(w.rareDropWilson95CI.hits >= 30, `Expected >= 30 genuine rare drop hits in Wilson CI, got ${w.rareDropWilson95CI.hits}`);
+  if (w.durationHours === 72) {
+    assert.ok(w.downtimeRatio > 0, `Expected genuine non-zero downtime ratio on 72h 40-bag expedition window, got ${w.downtimeRatio}`);
+  }
+}
 console.log('[PASS] S7-OFFLINE-MULTI-WINDOW-1H-8H-72H-WILSON-95CI: All 6 (1h/8h/72h × Normal/Complex) 30-seed paired audits & 95% Wilson CIs verified');
 
 // 6. Performance P50/P95, 8h Soak (48x10m), 100 Page Switches & 60s Campfire Idle
 const pf = s7Summary.performanceAndSoakReport;
 assert.strictEqual(pf.allTargetsMet, true, `Performance/Soak target missed: ${JSON.stringify(pf)}`);
 assert.strictEqual(pf.extreme10MinFrameMs.threeTierDigestIdentical, true);
+assert.strictEqual(pf.soak8hCheckpoints48.maxCombatLogEntries, 512, '8h soak must genuinely exercise and cap the 512-event ring buffer');
 assert.strictEqual(pf.soak8hCheckpoints48.maxLogicalClockDriftFrames, 0);
 assert.strictEqual(pf.pageSwitch100AndCampfire60sIdle.activeListenerCountAfter100Switches, 1);
+assert.strictEqual(pf.pageSwitch100AndCampfire60sIdle.pageListenersAttachedTotal, 100);
+assert.strictEqual(pf.pageSwitch100AndCampfire60sIdle.pageListenersDetachedTotal, 99);
+assert.strictEqual(pf.pageSwitch100AndCampfire60sIdle.passed, true);
 assert.strictEqual(pf.pageSwitch100AndCampfire60sIdle.campfire60sIdleRngDrawsConsumed, 0);
 assert.strictEqual(s7Summary.releaseReady, true);
 assert.strictEqual(s7Summary.blockersCount, 0);

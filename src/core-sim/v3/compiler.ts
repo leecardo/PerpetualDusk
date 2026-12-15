@@ -1240,6 +1240,19 @@ export function compileCharacterSnapshotV3(
   if (secondaryPool.transmutationOutputKey && secondaryPool.transmutationValue > 0) {
     const tv = secondaryPool.transmutationValue;
     switch (secondaryPool.transmutationOutputKey) {
+      case 'elem_trigger_chance_pct_pts':
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_1A_elem_trigger_chance',
+            key: 'elem_trigger_chance',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
       case 'flat_cold_and_fire_each':
         compiledEffects.push(
           makeSynthesizedTransmuteEffect({
@@ -1413,6 +1426,45 @@ export function compileCharacterSnapshotV3(
             rawValue: tv,
             normalizedValue: tv / 100,
             unit: 'pct_point',
+          })
+        );
+        break;
+      case 'ward_on_paid_flat':
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_3B_ward_on_paid',
+            key: 'ward_on_paid_flat',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'point',
+          })
+        );
+        break;
+      case 'hit_trigger_chance_pct_pts':
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_6A_hit_trigger_chance',
+            key: 'hit_trigger_chance',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv / 100,
+            unit: 'pct_point',
+          })
+        );
+        break;
+      case 'projectile_chain_count':
+        compiledEffects.push(
+          makeSynthesizedTransmuteEffect({
+            id: 'mastery::sec_transmute_7A_chain_count',
+            key: 'chain_count',
+            scope: 'self',
+            op: 'flat',
+            rawValue: tv,
+            normalizedValue: tv,
+            unit: 'count',
           })
         );
         break;

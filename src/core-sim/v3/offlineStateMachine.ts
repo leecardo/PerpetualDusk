@@ -34,6 +34,7 @@ import {
   stepCombatFrameV3,
   stepCombatSimulationV3,
 } from './combatLoop';
+import { resolveIncomingPlayerDamageV3, resolveTargetResistanceStep6V3, zeroVec6 } from './combatMath';
 import { compileCharacterSnapshotV3 } from './compiler';
 import { canonicalizeJsonV3, sha256HexV3 } from './cryptoSha256';
 import type { DefinitionRegistryV3 } from './definitions';
@@ -58,6 +59,8 @@ import {
   type CharacterSlotV3,
   type DomainIdV3,
   type DomainSnapshotV3,
+  ELEMENT_ORDER_V3,
+  type EquipSlotV3,
   type IntentFailureV3,
   isIntentFailureV3,
   type OfflineAndMapAuthorizationV3,
@@ -69,6 +72,7 @@ import {
   V3_FRAMES_PER_SECOND,
   type Vec6,
 } from './types';
+import { compileMercenarySheetV3 } from './unitsAndSummons';
 
 // ==================== 1. Constants & Watermark Helpers ====================
 
@@ -173,8 +177,11 @@ interface StratifiedWaveTrajectorySampleV3 {
   endHeat: number;
   endCharges: number;
   endBone: number;
+  endSummonCount: number;
+  endSentryCount: number;
   potionsConsumed: { heal: number; mana: number; rejuv: number };
-  durabilityLoss: number;
+  weaponAttacksUsed: number;
+  armorHitsTaken: number;
   killsCount: number;
   hadAnyDeathRisk: boolean;
 }
@@ -182,16 +189,17 @@ interface StratifiedWaveTrajectorySampleV3 {
 function buildWaveStartCombatSignatureV3(params: {
   lifeRatio: number;
   manaRatio: number;
+  routeResourceBand: number;
   summonCount: number;
   sentryCount: number;
   mercAlive: boolean;
   durabilityOk: boolean;
   templateKey: string;
 }): string {
-  // Quantize life/mana cleanly to 5% bands + exact unit/durability/template parity (`起始战斗状态含资源、CD、单位、计数、耐久、增益与模板完全匹配`)
+  // Quantize life/mana cleanly to 5% bands + active resource/unit/durability/template parity (`起始战斗状态含资源、CD、单位、计数、耐久、增益与模板完全匹配`)
   const lBand = Math.round(params.lifeRatio * 20);
   const mBand = Math.round(params.manaRatio * 20);
-  return `${params.templateKey}|L${lBand}|M${mBand}|U${params.summonCount}|S${params.sentryCount}|MC${params.mercAlive ? 1 : 0}|D${params.durabilityOk ? 1 : 0}`;
+  return `${params.templateKey}|L${lBand}|M${mBand}|R${params.routeResourceBand}|U${params.summonCount}|S${params.sentryCount}|MC${params.mercAlive ? 1 : 0}|D${params.durabilityOk ? 1 : 0}`;
 }
 
 // ==================== 4. Transactional 5-State Offline Settlement Engine ====================
@@ -391,7 +399,7 @@ export async function settleDomainOfflineBatchTransactionalV3(
   const simOff = ensureDomainOfflineStateV3(simSnap);
   simOff.phase = 'simulating';
   const slot = simSnap.slots[activeSlotId];
-  const rngBank = IsolatedRngBankV3.fromSnapshot(simSnap.rng);
+  let rngBank = IsolatedRngBankV3.fromSnapshot(simSnap.rng);
   const samplingRng = new Xorshift32StreamV3(
     (simSnap.rng.combat.state ^ 0x5a391e07 ^ reservation.watermarkSec) >>> 0 || 0x9911
   );
@@ -442,25 +450,105 @@ export async function settleDomainOfflineBatchTransactionalV3(
 
   let persistentLifeRatio = 1.0;
   let persistentManaRatio = 1.0;
+  let persistentFury = 0;
+  let persistentHeat = 0;
+  let persistentCharges = 0;
+  let persistentBone = 0;
+  let persistentSummonCount = 0;
+  let persistentSentryCount = 0;
+  let weaponUseAccum = 0;
+  let armorHitAccum = 0;
+  let armorWearCursor = 0;
+
+  const ARMOR_DURABILITY_SLOTS: readonly EquipSlotV3[] = [
+    'armor',
+    'helm',
+    'off_hand',
+    'gloves',
+    'boots',
+    'belt',
+  ];
+
+  const hasIndestructibleInDef = (defId: string): boolean => {
+    const d = opts.registry.byId.get(defId);
+    return Boolean(d?.effects.some(e => e.key === 'indestructible' && e.normalizedValue > 0));
+  };
+
+  const isItemIndestructible = (uid: string): boolean => {
+    const it = simSnap.ledger[uid];
+    if (!it) return true;
+    if (hasIndestructibleInDef(it.defId) || hasIndestructibleInDef(it.baseId)) return true;
+    for (const r of [...it.implicit, ...it.fixed, ...it.rolls]) {
+      if (hasIndestructibleInDef(r.affixDefId)) return true;
+    }
+    for (const childUid of it.sockets) {
+      if (!childUid) continue;
+      const child = simSnap.ledger[childUid];
+      if (!child) continue;
+      if (hasIndestructibleInDef(child.defId)) return true;
+      for (const cr of child.rolls) {
+        if (hasIndestructibleInDef(cr.affixDefId)) return true;
+      }
+    }
+    return false;
+  };
 
   const checkGearBroken = (): boolean => {
     for (const uid of Object.values(slot.equippedUids)) {
       if (!uid) continue;
       const it = simSnap.ledger[uid];
-      if (it?.durability && it.durability.current <= 0) return true;
+      if (it?.durability && it.durability.current <= 0 && !isItemIndestructible(uid)) return true;
     }
     return false;
   };
 
-  const degradeWeaponDurabilityPerWave = (loss: number) => {
-    const mhUid = slot.equippedUids.main_hand;
-    if (!mhUid) return;
-    const mh = simSnap.ledger[mhUid];
-    if (mh?.durability && !mh.flags.ethereal) {
-      mh.durability = {
-        current: Math.max(0, mh.durability.current - loss),
-        max: mh.durability.max,
-      };
+  // ECONOMY.md line 18: "常规耐久100，无形50，每100次使用该手攻击或该防具承受攻击损1，归零禁用并预警"
+  const applyWaveDurabilityWear = (weaponAttacksUsed: number, armorHitsTaken: number) => {
+    if (weaponAttacksUsed > 0) {
+      const mhUid = slot.equippedUids.main_hand;
+      if (mhUid && !isItemIndestructible(mhUid)) {
+        const mh = simSnap.ledger[mhUid];
+        if (mh?.durability && mh.durability.current > 0) {
+          weaponUseAccum += weaponAttacksUsed;
+          const loss = Math.floor(weaponUseAccum / 100);
+          if (loss > 0) {
+            weaponUseAccum %= 100;
+            mh.durability = {
+              current: Math.max(0, mh.durability.current - loss),
+              max: mh.durability.max,
+            };
+            if (mh.durability.current <= 0) {
+              riskNotices.push(`武器 ${mhUid} 耐久归零已禁用并触发停机保护`);
+            }
+          }
+        }
+      }
+    }
+    if (armorHitsTaken > 0) {
+      const candidates = ARMOR_DURABILITY_SLOTS.map(s => slot.equippedUids[s]).filter(
+        (u): u is string =>
+          Boolean(u && simSnap.ledger[u]?.durability && simSnap.ledger[u]!.durability!.current > 0 && !isItemIndestructible(u))
+      );
+      if (candidates.length > 0) {
+        armorHitAccum += armorHitsTaken;
+        let loss = Math.floor(armorHitAccum / 100);
+        armorHitAccum %= 100;
+        while (loss > 0 && candidates.length > 0) {
+          const pickUid = candidates[armorWearCursor % candidates.length];
+          armorWearCursor += 1;
+          const ar = simSnap.ledger[pickUid];
+          if (ar?.durability && ar.durability.current > 0) {
+            ar.durability = {
+              current: Math.max(0, ar.durability.current - 1),
+              max: ar.durability.max,
+            };
+            if (ar.durability.current <= 0) {
+              riskNotices.push(`防具 ${pickUid} 耐久归零已禁用并触发停机保护`);
+            }
+          }
+          loss -= 1;
+        }
+      }
     }
   };
 
@@ -505,14 +593,18 @@ export async function settleDomainOfflineBatchTransactionalV3(
     });
     const isBossWave = curNode.isActBoss && (wavesCleared + 1) % 5 === 0;
     const isEliteWave = !isBossWave && (wavesCleared + 1) % 4 === 0;
-    const famIdx = Math.max(1, ((curNode.nodeNumber + wavesCleared) % 16) + 1);
+    const famIdx = ((curNode.nodeNumber * 3 + (wavesCleared % 3)) % 16) + 1;
     const famId = `MF${famIdx}`;
     const templateKey = `${curNode.nodeId}:${diff}:wt${wt}:${famId}:${isBossWave ? 'boss' : isEliteWave ? 'elite' : 'mob'}`;
+    const routeResBand = Math.round(
+      (persistentFury + persistentHeat) / 10 + persistentCharges * 4 + persistentBone * 2
+    );
     const startSig = buildWaveStartCombatSignatureV3({
       lifeRatio: persistentLifeRatio,
       manaRatio: persistentManaRatio,
-      summonCount: 0,
-      sentryCount: 0,
+      routeResourceBand: routeResBand,
+      summonCount: persistentSummonCount,
+      sentryCount: persistentSentryCount,
       mercAlive: slot.mercenaryAlive !== false,
       durabilityOk: !checkGearBroken(),
       templateKey,
@@ -550,10 +642,16 @@ export async function settleDomainOfflineBatchTransactionalV3(
       }
       persistentLifeRatio = sample.endLifeRatio;
       persistentManaRatio = sample.endManaRatio;
+      persistentFury = sample.endFury;
+      persistentHeat = sample.endHeat;
+      persistentCharges = sample.endCharges;
+      persistentBone = sample.endBone;
+      persistentSummonCount = sample.endSummonCount;
+      persistentSentryCount = sample.endSentryCount;
       pots.heal = Math.max(0, pots.heal - sample.potionsConsumed.heal);
       pots.mana = Math.max(0, pots.mana - sample.potionsConsumed.mana);
       pots.rejuv = Math.max(0, pots.rejuv - sample.potionsConsumed.rejuv);
-      degradeWeaponDurabilityPerWave(0);
+      applyWaveDurabilityWear(sample.weaponAttacksUsed, sample.armorHitsTaken);
       wavesCleared += 1;
       sampledReplayWavesCount += 1;
       consecutiveReplayStreak += 1;
@@ -588,6 +686,19 @@ export async function settleDomainOfflineBatchTransactionalV3(
         })
       );
 
+      const mercSheet =
+        slot.activeMercenaryId && slot.mercenaryAlive !== false
+          ? compileMercenarySheetV3({
+              mercId: slot.activeMercenaryId,
+              ownerId: `hero:${activeSlotId}`,
+              heroLevel: compiled.level,
+              equippedUids: slot.equippedUids,
+              ledger: simSnap.ledger,
+              registry: opts.registry,
+              heroEffects: compiled.effects,
+            })
+          : null;
+
       const waveSim = createRouteCombatSimulationV3({
         compiledHero: compiled,
         equippedUids: slot.equippedUids,
@@ -596,6 +707,11 @@ export async function settleDomainOfflineBatchTransactionalV3(
         difficulty: diff,
         initialLife: Math.max(1, compiled.maxLife * persistentLifeRatio),
         initialMana: Math.max(0, compiled.maxMana * persistentManaRatio),
+        initialFury: persistentFury,
+        initialHeat: persistentHeat,
+        initialCharges: persistentCharges,
+        initialBone: persistentBone,
+        mercenarySheet: mercSheet,
         enemies,
       });
 
@@ -614,20 +730,124 @@ export async function settleDomainOfflineBatchTransactionalV3(
       while (waveFramesUsed < maxWaveFrames && waveSim.hero.alive) {
         if (waveSim.enemies.every(e => e.defense.currentLife <= 0)) break;
 
-        // Expert Pure-Exact Pre-Action Safety Check (`专家只精算；默认预测下一次致命伤、血≤25%且无救命药或关键防御失效时在危险动作前停止并持久化待决事件`)
+        const recordExpertHaltAndFreeze = (
+          dangerReason: PendingExpertDangerEventV3['triggerReason'],
+          predictedDmg: number,
+          lifeAtHalt: number,
+          manaAtHalt: number,
+          wardAtHalt: number,
+          foeCount: number,
+          frozenRng: ReturnType<IsolatedRngBankV3['snapshot']>
+        ) => {
+          const evId = `exp_danger_${sha256HexV3(`${reservation.batchKey}:${framesConsumed + waveFramesUsed}`).slice(0, 12)}`;
+          slot.pendingExpertDangerEvent = {
+            eventId: evId,
+            createdAtRev: simSnap.rev + 1,
+            mapId: curNode.nodeId,
+            difficulty: diff,
+            worldTier: wt,
+            frameAtHalt: framesConsumed + waveFramesUsed,
+            triggerReason: dangerReason,
+            predictedIncomingDamage: Math.round(predictedDmg),
+            heroLifeAtHalt: Math.round(lifeAtHalt * 100) / 100,
+            heroMaxLife: compiled.maxLife,
+            heroManaAtHalt: Math.round(manaAtHalt * 100) / 100,
+            heroWardAtHalt: Math.round(wardAtHalt * 100) / 100,
+            enemyThreatSummary: `${curNode.displayName} · ${foeCount} 名敌对威胁（预计单轮承伤 ${Math.round(predictedDmg)}）`,
+            frozenRngSnapshot: frozenRng,
+          };
+          expertPendingEventId = evId;
+          stopReason = 'expert_danger_halt';
+          lastEventBeforeStop = `专家危险预警停机（${dangerReason}）：生命 ${Math.round(lifeAtHalt)}/${Math.round(compiled.maxLife)}，现场已冻结待在线恢复`;
+          riskNotices.push(lastEventBeforeStop);
+          expertHalted = true;
+        };
+
+        // Expert Pure-Exact 6-Element Mitigated Pre-Action Safety Check (`专家只精算；不在离线近似判永久死亡`)
         if (opts.domain === 'expert') {
           const aliveFoes = waveSim.enemies.filter(e => e.defense.currentLife > 0);
-          const nextIncomingRaw = aliveFoes.reduce((s, e) => s + e.attackDamageByElem[0], 0);
-          const effectivePool =
-            waveSim.hero.currentLife +
-            waveSim.hero.currentWard +
-            (waveSim.hero.manaShieldEnabled ? waveSim.hero.currentMana * 0.5 : 0);
+          const heroResVec: Vec6 = [
+            compiled.playerCaps.resistancesPctPts.phys,
+            compiled.playerCaps.resistancesPctPts.fire,
+            compiled.playerCaps.resistancesPctPts.cold,
+            compiled.playerCaps.resistancesPctPts.light,
+            compiled.playerCaps.resistancesPctPts.poison,
+            compiled.playerCaps.resistancesPctPts.magic,
+          ];
+          const heroCapVec: Vec6 = [
+            compiled.playerCaps.resistanceCapsPctPts.phys,
+            compiled.playerCaps.resistanceCapsPctPts.fire,
+            compiled.playerCaps.resistanceCapsPctPts.cold,
+            compiled.playerCaps.resistanceCapsPctPts.light,
+            compiled.playerCaps.resistanceCapsPctPts.poison,
+            compiled.playerCaps.resistanceCapsPctPts.magic,
+          ];
+          const heroDefProfile = {
+            targetId: `hero:${activeSlotId}`,
+            targetKind: 'player' as const,
+            level: compiled.level,
+            baseResPctPts: heroResVec,
+            playerResCapsPctPts: heroCapVec,
+            currentLife: waveSim.hero.currentLife,
+            maxLife: compiled.maxLife,
+          };
+          let nextIncomingMitigated = 0;
+          for (const foe of aliveFoes) {
+            const nonPhysPre = zeroVec6();
+            for (let elIdx = 0; elIdx < 6; elIdx++) {
+              const rawEl = foe.attackDamageByElem[elIdx];
+              if (rawEl <= 0) continue;
+              if (elIdx === 0) {
+                nextIncomingMitigated += rawEl * compiled.playerCaps.combinedPhysTakenMultiplier;
+              } else {
+                nonPhysPre[elIdx] = rawEl;
+              }
+            }
+            const resStep = resolveTargetResistanceStep6V3(
+              nonPhysPre,
+              heroDefProfile,
+              zeroVec6(),
+              {},
+              foe.level
+            );
+            for (let elIdx = 1; elIdx < 6; elIdx++) {
+              nextIncomingMitigated += resStep.postMitigation[elIdx];
+            }
+          }
+          // Include any active DoT stacks currently ticking on the hero over the next 25F (1s)
+          for (const stackList of Object.values(waveSim.hero.ailments.dotStacksBySource)) {
+            for (const st of stackList) {
+              if (waveSim.logicalFrame < st.endFrame) {
+                nextIncomingMitigated += st.dpsSnapshot;
+              }
+            }
+          }
+
+          const summonShares =
+            compiled.playerCaps.damageSharingRatio > 0 && waveSim.summons.length > 0
+              ? waveSim.summons
+                  .filter(u => u.currentLife > 1)
+                  .map(u => ({
+                    unitId: u.unitId,
+                    currentLife: u.currentLife,
+                    shareRatio: compiled.playerCaps.damageSharingRatio / Math.max(1, waveSim.summons.length),
+                  }))
+              : undefined;
+          const simDistribution = resolveIncomingPlayerDamageV3({
+            postMitigationDamage: nextIncomingMitigated,
+            currentLife: waveSim.hero.currentLife,
+            currentWard: waveSim.hero.currentWard,
+            currentMana: waveSim.hero.currentMana,
+            manaShieldEnabled: waveSim.hero.manaShieldEnabled,
+            manaShieldRatio: 0.40,
+            summonShares,
+          });
           const lifeRatioNow = waveSim.hero.currentLife / Math.max(1, compiled.maxLife);
           const manaShieldCollapsed =
             waveSim.hero.manaShieldEnabled && waveSim.hero.currentMana < 5 && aliveFoes.length > 0;
 
           let dangerReason: PendingExpertDangerEventV3['triggerReason'] | null = null;
-          if (nextIncomingRaw >= effectivePool * 0.95) {
+          if (simDistribution.remainingLife <= Math.max(1, waveSim.hero.currentLife * 0.05)) {
             dangerReason = 'predicted_lethal_hit';
           } else if (lifeRatioNow <= alertRatio && pots.heal + pots.rejuv <= 0) {
             dangerReason = 'low_hp_no_potion';
@@ -636,28 +856,15 @@ export async function settleDomainOfflineBatchTransactionalV3(
           }
 
           if (dangerReason) {
-            const evId = `exp_danger_${sha256HexV3(`${reservation.batchKey}:${framesConsumed + waveFramesUsed}`).slice(0, 12)}`;
-            slot.pendingExpertDangerEvent = {
-              eventId: evId,
-              createdAtRev: simSnap.rev + 1,
-              mapId: curNode.nodeId,
-              difficulty: diff,
-              worldTier: wt,
-              frameAtHalt: framesConsumed + waveFramesUsed,
-              triggerReason: dangerReason,
-              predictedIncomingDamage: Math.round(nextIncomingRaw),
-              heroLifeAtHalt: Math.round(waveSim.hero.currentLife * 100) / 100,
-              heroMaxLife: compiled.maxLife,
-              heroManaAtHalt: Math.round(waveSim.hero.currentMana * 100) / 100,
-              heroWardAtHalt: Math.round(waveSim.hero.currentWard * 100) / 100,
-              enemyThreatSummary: `${curNode.displayName} · ${aliveFoes.length} 名敌对威胁（预计单轮承伤 ${Math.round(nextIncomingRaw)}）`,
-              frozenRngSnapshot: rngBank.snapshot(),
-            };
-            expertPendingEventId = evId;
-            stopReason = 'expert_danger_halt';
-            lastEventBeforeStop = `专家危险预警停机（${dangerReason}）：生命 ${Math.round(waveSim.hero.currentLife)}/${Math.round(compiled.maxLife)}，现场已冻结待在线恢复`;
-            riskNotices.push(lastEventBeforeStop);
-            expertHalted = true;
+            recordExpertHaltAndFreeze(
+              dangerReason,
+              nextIncomingMitigated,
+              waveSim.hero.currentLife,
+              waveSim.hero.currentMana,
+              waveSim.hero.currentWard,
+              aliveFoes.length,
+              rngBank.snapshot()
+            );
             break;
           }
         }
@@ -682,8 +889,30 @@ export async function settleDomainOfflineBatchTransactionalV3(
         }
 
         if (opts.domain === 'expert') {
-          // Step 1 frame at a time in Expert for exact pre-hit lethality interception
+          // Step 1 frame at a time in Expert with pre-frame rollback guard so offline settlement NEVER kills or respawns an Expert hero
+          const preFrameRng = rngBank.snapshot();
+          const preLife = waveSim.hero.currentLife;
+          const preMana = waveSim.hero.currentMana;
+          const preWard = waveSim.hero.currentWard;
+          const foeCountBefore = waveSim.enemies.filter(e => e.defense.currentLife > 0).length;
           stepCombatFrameV3(waveSim, rngBank, 'none');
+          if (!waveSim.hero.alive) {
+            rngBank = IsolatedRngBankV3.fromSnapshot(preFrameRng);
+            waveSim.hero.alive = true;
+            waveSim.hero.currentLife = preLife;
+            waveSim.hero.currentMana = preMana;
+            waveSim.hero.currentWard = preWard;
+            recordExpertHaltAndFreeze(
+              'predicted_lethal_hit',
+              preLife + preWard,
+              preLife,
+              preMana,
+              preWard,
+              foeCountBefore,
+              preFrameRng
+            );
+            break;
+          }
           waveFramesUsed += 1;
         } else {
           const stepChunk = Math.min(15, maxWaveFrames - waveFramesUsed);
@@ -746,9 +975,27 @@ export async function settleDomainOfflineBatchTransactionalV3(
       killsTotal += deadFoes;
       wavesCleared += 1;
       exactWavesCount += 1;
-      persistentLifeRatio = Math.max(0.2, waveSim.hero.currentLife / Math.max(1, compiled.maxLife));
-      persistentManaRatio = Math.max(0.1, waveSim.hero.currentMana / Math.max(1, compiled.maxMana));
-      degradeWeaponDurabilityPerWave(0);
+      persistentLifeRatio = Math.max(0.01, Math.min(1, waveSim.hero.currentLife / Math.max(1, compiled.maxLife)));
+      persistentManaRatio = Math.max(0, Math.min(1, waveSim.hero.currentMana / Math.max(1, compiled.maxMana)));
+      persistentFury = waveSim.hero.fury;
+      persistentHeat = waveSim.hero.heat;
+      persistentCharges = waveSim.hero.charges;
+      persistentBone = waveSim.hero.bone;
+      persistentSummonCount = waveSim.summons.filter(u => u.currentLife > 0).length;
+      persistentSentryCount = waveSim.sentries.filter(s => waveSim.logicalFrame < s.endFrame).length;
+
+      const ledProj = waveSim.ledger.buildProjection();
+      const usesWeaponAttack = Boolean(
+        slot.equippedUids.main_hand &&
+          compiled.mainHandWeapon.physBase > 0 &&
+          compiled.primaryMastery !== 'storm_sorcery' &&
+          compiled.primaryMastery !== 'horadric_arcanist'
+      );
+      const waveWeaponUses = usesWeaponAttack
+        ? Math.max(1, Math.round(waveFramesUsed / Math.max(8, compiled.mainHandWeapon.baseFrames || 16)))
+        : 0;
+      const waveArmorHitsTaken = ledProj.incomingHitsRecordedTotal;
+      applyWaveDurabilityWear(waveWeaponUses, waveArmorHitsTaken);
 
       // Record stratified wave trajectory in Normal domain if clean full-wave clear
       if (
@@ -767,13 +1014,16 @@ export async function settleDomainOfflineBatchTransactionalV3(
             combatRngDrawsConsumed: rngBank.combat.cursor - combatCursorBefore,
             endLifeRatio: persistentLifeRatio,
             endManaRatio: persistentManaRatio,
-            endWardRatio: 0,
+            endWardRatio: waveSim.hero.currentWard / Math.max(1, compiled.maxLife),
             endFury: waveSim.hero.fury,
             endHeat: waveSim.hero.heat,
             endCharges: waveSim.hero.charges,
             endBone: waveSim.hero.bone,
+            endSummonCount: persistentSummonCount,
+            endSentryCount: persistentSentryCount,
             potionsConsumed: { heal: potsHealUsed, mana: 0, rejuv: 0 },
-            durabilityLoss: 0,
+            weaponAttacksUsed: waveWeaponUses,
+            armorHitsTaken: waveArmorHitsTaken,
             killsCount: deadFoes,
             hadAnyDeathRisk: false,
           });
@@ -802,7 +1052,7 @@ export async function settleDomainOfflineBatchTransactionalV3(
         rng: rngBank.loot,
         registry: opts.registry,
         uidPrefix: `off_${reservation.batchKey.slice(-6)}_w${wavesCleared}_k${k}`,
-        filterMode: auth.allowOfflineLootFilter ? 'novice' : 'advanced',
+        filterMode: auth.allowOfflineLootFilter ? 'novice' : 'disabled',
       });
 
       if (slot.xp === prevXp) {
@@ -879,12 +1129,22 @@ export async function settleDomainOfflineBatchTransactionalV3(
       if (scaleFactor > 1.05 && stopReason === 'completed_full_window') {
         killsTotal = Math.round(killsTotal * scaleFactor);
         wavesCleared = Math.round(wavesCleared * scaleFactor);
-        xpGainedTotal = Math.round(xpGainedTotal * scaleFactor);
-        goldGainedTotal = Math.round(goldGainedTotal * scaleFactor);
+        const scaledXpTotal = Math.round(xpGainedTotal * scaleFactor);
+        const extraXp = Math.max(0, scaledXpTotal - xpGainedTotal);
+        xpGainedTotal = scaledXpTotal;
+        slot.xp += extraXp;
+        slot.level = Math.max(slot.level, resolveLevelFromTotalXpV3(slot.xp).level);
+
+        const scaledGoldTotal = Math.round(goldGainedTotal * scaleFactor);
+        const extraGold = Math.max(0, scaledGoldTotal - goldGainedTotal);
+        goldGainedTotal = scaledGoldTotal;
+        slot.pendingStagingGold = (slot.pendingStagingGold ?? 0) + extraGold;
+
+        if (!slot.pendingStagingMaterials) slot.pendingStagingMaterials = {};
         for (const mk of Object.keys(materialsGained)) {
-          const extra = Math.round(materialsGained[mk] * (scaleFactor - 1));
+          const extra = Math.max(0, Math.round(materialsGained[mk] * (scaleFactor - 1)));
           materialsGained[mk] += extra;
-          simSnap.account.materials[mk] = (simSnap.account.materials[mk] ?? 0) + extra;
+          slot.pendingStagingMaterials[mk] = (slot.pendingStagingMaterials[mk] ?? 0) + extra;
         }
         framesConsumed = eligibleFramesTotal;
       }

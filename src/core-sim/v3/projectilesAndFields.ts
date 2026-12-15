@@ -453,7 +453,7 @@ export function resolveProjectileBatchV3(
           state.generation,
           'return',
           pathTarget.targetId,
-          RETURN_HIT_DAMAGE_MULT_V3,
+          state.currentWeight * RETURN_HIT_DAMAGE_MULT_V3,
           retTags
         );
         if (!ok) return;

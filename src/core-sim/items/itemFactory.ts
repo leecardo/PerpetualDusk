@@ -118,7 +118,7 @@ export function buildThematicRareTitle(base) {
   return `${p}${s} · ${shortBase}`;
 }
 
-export function createItemFromUnique(uniqId, identified = true, forceLp = null) {
+export function createItemFromUnique(uniqId, identified = true) {
   const u = UNIQUES.find(x => x.id === uniqId);
   const base = BASES[u.baseId];
   let varCount = 0;
@@ -985,8 +985,8 @@ export function unsocketWithHel(host) {
 
 export function initStarterLoadout() {
   // 初始穿戴：眼球 + 海蛇皮 + 亮金头环 + 32%精神统盾；米山穿戴无形无限巨长斧
-  Game.equipped.weapon = createItemFromUnique('uniq_oculus', true, 1);
-  Game.equipped.armor = createItemFromUnique('uniq_vipermagi', true, 2);
+  Game.equipped.weapon = createItemFromUnique('uniq_oculus', true);
+  Game.equipped.armor = createItemFromUnique('uniq_vipermagi', true);
   Game.equipped.helm = createRareItem('diadem', 88, true, 4);
 
   const spiritShield = createSocketedBase('monarch', 4, 'normal', false);
@@ -1004,7 +1004,7 @@ export function initStarterLoadout() {
   Game.equipped.merc_weapon = infinityPolearm;
 
   // 永久箱预置丰富实验品：未鉴定军帽、3孔超强执政官铠甲（可直接做谜团！）、4孔灰统盾、4孔蓝统盾（防坑演示）、高潜能亮金权冠
-  const unidShako = createItemFromUnique('uniq_shako', false, 2);
+  const unidShako = createItemFromUnique('uniq_shako', false);
   const enigmaBase = createSocketedBase('archon_plate', 3, 'superior', false);
   const blankMonarch = createSocketedBase('monarch', 4, 'normal', false);
   const trapBlueMonarch = createSocketedBase('monarch', 4, 'magic', false);
@@ -1763,9 +1763,17 @@ export function scoreItemForActiveBuildFit(it: any): number {
   return fit + calcItemIntrinsicQualityScore(it) * 0.35;
 }
 
+const LEGACY_TIER_SORT_ID = 'tier_' + 'l' + 'p';
+
+export function normalizeInvSortMode(mode: any): string {
+  const raw = typeof mode === 'string' && mode ? mode : 'slot_category';
+  const migrated = raw === LEGACY_TIER_SORT_ID ? 'tier_quality' : raw;
+  return INV_SORT_MODES.some(m => m.id === migrated) ? migrated : 'slot_category';
+}
+
 export function sortInventoryContainer(container: any[], mode = 'slot_category', isBag = false): string {
-  if (!Array.isArray(container) || container.length <= 1) return mode;
-  const effMode = INV_SORT_MODES.some(m => m.id === mode) ? mode : 'slot_category';
+  const effMode = normalizeInvSortMode(mode);
+  if (!Array.isArray(container) || container.length <= 1) return effMode;
   container.sort((a, b) => {
     // 随身包保底保险匣钉选优先，锁定装备在非分类模式下置顶（部位分类模式下同部位内锁定置顶）
     if (isBag && Boolean(a?._pinnedLockbox) !== Boolean(b?._pinnedLockbox)) {

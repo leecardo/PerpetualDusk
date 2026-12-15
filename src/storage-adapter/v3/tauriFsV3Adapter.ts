@@ -36,6 +36,9 @@ interface PointerFilePayloadV3 {
   rev: number;
 }
 
+const ACTIVE_TAURI_RUNTIME_WRITER_LOCKS = new Map<string, string>();
+let tauriBridgeInstanceSeq = 0;
+
 export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
   readonly kind = 'tauri-fs-v3' as const;
   readonly displayLabel = '桌面原子双槽存档 V3';
@@ -55,29 +58,83 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
     if (g.__PERPETUAL_DUSK_V3_DESKTOP_FS__) return g.__PERPETUAL_DUSK_V3_DESKTOP_FS__;
     const tauriInvoke = g.__TAURI_INTERNALS__?.invoke || g.__TAURI__?.core?.invoke;
     if (typeof tauriInvoke === 'function') {
-      return {
-        async readTextFile(relPath: string) {
+      const instanceToken = `tauri_v3_writer_${Date.now()}_${++tauriBridgeInstanceSeq}`;
+      const readTextFile = async (relPath: string): Promise<string | null> => {
+        try {
+          return await tauriInvoke('plugin:fs|read_text_file', { path: `saves/${relPath}` });
+        } catch {
+          return null;
+        }
+      };
+      const writeTempAndReplace = async (relPath: string, content: string): Promise<void> => {
+        const dst = `saves/${relPath}`;
+        const tmp = `${dst}.${tauriBridgeInstanceSeq}.tmp`;
+        const lastSlash = dst.lastIndexOf('/');
+        if (lastSlash > 0) {
           try {
-            return await tauriInvoke('plugin:fs|read_text_file', { path: `saves/${relPath}` });
-          } catch {
-            return null;
+            await tauriInvoke('plugin:fs|mkdir', { path: dst.slice(0, lastSlash), recursive: true });
+          } catch {}
+        }
+        await tauriInvoke('plugin:fs|write_text_file', { path: tmp, contents: content });
+        await tauriInvoke('plugin:fs|rename', { oldPath: tmp, newPath: dst });
+      };
+      return {
+        readTextFile,
+        writeTempAndReplace,
+        async acquireExclusiveLock(lockKey: string): Promise<boolean> {
+          const safeKey = lockKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+          const inProcOwner = ACTIVE_TAURI_RUNTIME_WRITER_LOCKS.get(safeKey);
+          if (inProcOwner && inProcOwner !== instanceToken) {
+            return false;
           }
-        },
-        async writeTempAndReplace(relPath: string, content: string) {
-          const dst = `saves/${relPath}`;
-          const tmp = `${dst}.tmp`;
-          const lastSlash = dst.lastIndexOf('/');
-          if (lastSlash > 0) {
+          const lockRelPath = `v3/.${safeKey}.json`;
+          const nowMs = Date.now();
+          const rawExisting = await readTextFile(lockRelPath);
+          if (rawExisting) {
             try {
-              await tauriInvoke('plugin:fs|mkdir', { path: dst.slice(0, lastSlash), recursive: true });
-            } catch {}
+              const parsed = JSON.parse(rawExisting) as {
+                lockKey?: string;
+                instanceToken?: string;
+                leaseExpiresAtMs?: number;
+              };
+              if (
+                parsed &&
+                parsed.instanceToken &&
+                parsed.instanceToken !== instanceToken &&
+                typeof parsed.leaseExpiresAtMs === 'number' &&
+                parsed.leaseExpiresAtMs > nowMs
+              ) {
+                return false;
+              }
+            } catch {
+              // Corrupted stale lock file can be safely superseded below
+            }
           }
-          await tauriInvoke('plugin:fs|write_text_file', { path: tmp, contents: content });
-          await tauriInvoke('plugin:fs|rename', { oldPath: tmp, newPath: dst });
+          try {
+            const payload = JSON.stringify({
+              lockKey,
+              instanceToken,
+              acquiredAtMs: nowMs,
+              leaseExpiresAtMs: nowMs + 12 * 3600 * 1000,
+            });
+            await writeTempAndReplace(lockRelPath, payload);
+            const verifyRaw = await readTextFile(lockRelPath);
+            if (!verifyRaw) return false;
+            const verified = JSON.parse(verifyRaw) as { instanceToken?: string };
+            if (verified.instanceToken !== instanceToken) return false;
+            ACTIVE_TAURI_RUNTIME_WRITER_LOCKS.set(safeKey, instanceToken);
+            return true;
+          } catch {
+            return false;
+          }
         },
       };
     }
     return null;
+  }
+
+  static resetRuntimeWriterLocksForTest(): void {
+    ACTIVE_TAURI_RUNTIME_WRITER_LOCKS.clear();
   }
 
   get isReadOnly(): boolean {
@@ -87,7 +144,12 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
   async init(): Promise<boolean> {
     if (!this.bridge) return false;
     if (typeof this.bridge.acquireExclusiveLock === 'function') {
-      const locked = await this.bridge.acquireExclusiveLock('pd:v3:desktop:writer_lock');
+      let locked = false;
+      try {
+        locked = await this.bridge.acquireExclusiveLock('pd:v3:desktop:writer_lock');
+      } catch {
+        locked = false;
+      }
       if (!locked) {
         // ARCHITECTURE.md §存档协议.3: "无可靠互斥时第二实例只读"
         this._readOnly = true;
@@ -123,7 +185,21 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
     const baseDir = this.dirFor(accountId, domain);
     const ptrTxt = await this.bridge.readTextFile(`${baseDir}/pointer.json`);
     if (!ptrTxt) {
-      return { status: 'empty', snapshot: null, backupSnapshot: null };
+      const raw0 = await this.bridge.readTextFile(`${baseDir}/slot_0.json`);
+      const raw1 = await this.bridge.readTextFile(`${baseDir}/slot_1.json`);
+      if (!raw0 && !raw1) {
+        return { status: 'empty', snapshot: null, backupSnapshot: null };
+      }
+      this._readOnly = true;
+      const s0 = this.parseAndVerify(raw0, accountId, domain);
+      const s1 = this.parseAndVerify(raw1, accountId, domain);
+      const bestBackup = s0 && s1 ? (s0.rev >= s1.rev ? s0 : s1) : (s0 || s1);
+      return {
+        status: 'readonly_recovery',
+        snapshot: null,
+        backupSnapshot: bestBackup,
+        reason: 'POINTER_MISSING_WITH_SLOT_DATA',
+      };
     }
 
     let ptr: PointerFilePayloadV3 | null = null;
@@ -253,6 +329,16 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
         required: currentRev,
         actual: expectedRev,
         reason: `Revision conflict on ${ns}: expected ${expectedRev}, current ${currentRev}`,
+      };
+    }
+    if (nextSnapshot.rev < expectedRev + 1) {
+      return {
+        ok: false,
+        code: 'STALE',
+        field: 'nextSnapshot.rev',
+        required: `>= ${expectedRev + 1}`,
+        actual: nextSnapshot.rev,
+        reason: `Revision must advance monotonically beyond ${expectedRev} on ${ns}, got ${nextSnapshot.rev}`,
       };
     }
 
@@ -398,5 +484,40 @@ export class TauriFsV3StorageAdapter implements IV3StorageAdapter {
       persistent: true,
       persistenceNotice: null,
     };
+  }
+
+  private buildAuxRelPath(accountId: string, recordKey: string): string {
+    if (!accountId || !/^[a-zA-Z0-9_-]+$/.test(accountId)) {
+      throw new Error(`[V3 Desktop FS] Invalid accountId "${String(accountId)}"`);
+    }
+    if (!recordKey || !/^[a-zA-Z0-9_.-]+$/.test(recordKey)) {
+      throw new Error(`[V3 Desktop FS] Invalid auxiliary recordKey "${String(recordKey)}"`);
+    }
+    return `v3/${accountId}/aux/${recordKey}.json`;
+  }
+
+  async loadAuxiliaryRecord(accountId: string, recordKey: string): Promise<string | null> {
+    if (!this.bridge) return null;
+    const relPath = this.buildAuxRelPath(accountId, recordKey);
+    try {
+      return await this.bridge.readTextFile(relPath);
+    } catch {
+      return null;
+    }
+  }
+
+  async saveAuxiliaryRecord(
+    accountId: string,
+    recordKey: string,
+    payloadJson: string
+  ): Promise<boolean> {
+    if (!this.bridge || this._readOnly) return false;
+    const relPath = this.buildAuxRelPath(accountId, recordKey);
+    try {
+      await this.bridge.writeTempAndReplace(relPath, String(payloadJson));
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

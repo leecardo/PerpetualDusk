@@ -455,6 +455,32 @@ export function applyCharacterPresetOnSnapshotV3(params: {
     };
   }
 
+  // Check missing items or frozen expert heritage first (`UNSAFE` precedes cross-slot `OCCUPIED`)
+  for (const [eqSlot, uid] of Object.entries(preset.equippedUidRefs)) {
+    if (!uid) continue;
+    const item = params.snapshot.ledger[uid];
+    if (!item) {
+      return {
+        ok: false,
+        code: 'ILLEGAL',
+        field: `equippedUidRefs.${eqSlot}`,
+        required: uid,
+        actual: null,
+        reason: `方案引用的装备 ${uid} 已不存在。`,
+      };
+    }
+    if (item.flags.frozenHeritage) {
+      return {
+        ok: false,
+        code: 'UNSAFE',
+        field: `equippedUidRefs.${eqSlot}`,
+        required: 'unfrozen_item',
+        actual: uid,
+        reason: `不可通过方案提取已陨落专家遗产装备 ${uid}。`,
+      };
+    }
+  }
+
   // Check cross-slot occupancy (`占用显示角色和槽，不自动借用`)
   const occupied = inspectPresetCrossSlotOccupancyV3(params.snapshot, params.slotId, preset);
   if (occupied.length > 0) {
@@ -469,20 +495,10 @@ export function applyCharacterPresetOnSnapshotV3(params: {
     };
   }
 
-  // Check missing items or socket mismatch requiring unsocketing
+  // Check socket mismatch requiring unsocketing
   for (const [eqSlot, uid] of Object.entries(preset.equippedUidRefs)) {
     if (!uid) continue;
-    const item = params.snapshot.ledger[uid];
-    if (!item) {
-      return {
-        ok: false,
-        code: 'ILLEGAL',
-        field: `equippedUidRefs.${eqSlot}`,
-        required: uid,
-        actual: null,
-        reason: `方案引用的装备 ${uid} 已不存在。`,
-      };
-    }
+    const item = params.snapshot.ledger[uid]!;
     const expectedSockets = preset.socketOrderByParentUid?.[uid];
     if (expectedSockets && JSON.stringify(item.sockets) !== JSON.stringify(expectedSockets)) {
       return {

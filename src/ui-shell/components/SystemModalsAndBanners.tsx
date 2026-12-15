@@ -147,7 +147,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
     </label>
     <div className="p-2 rounded bg-stone-950/90 border border-stone-800 text-[11px] text-stone-400 flex flex-wrap items-center justify-between gap-2">
       <span>提示：此处仅清理当前共享域整仓装备并折算材料（不受搜索与多选过滤限制）；如需抹除全部存档：</span>
-      <button id="btnJumpToWipeAllFromClearStash" type="button" className="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-200 font-semibold">☠ 清空全部存档 →</button>
+      <button id="btnJumpToWipeAllFromClearStash" type="button" className="hidden px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-600/70 text-red-200 font-semibold" aria-hidden="true">☠ 清空全部存档 →</button>
     </div>
     <div className="flex items-center justify-end gap-2 pt-1">
       <button id="btnCancelClearStash" type="button" className="ruin-btn px-3 py-1.5 text-xs">取消保留</button>
@@ -261,15 +261,15 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
       </div>
       <div id="keystonePreviewBox" className="p-2.5 rounded-lg bg-indigo-950/50 border border-indigo-600/50 text-indigo-200 space-y-1"></div>
       <div>
-        <span className="block text-stone-300 mb-1">建号路径选择（两条路径物理隔离，纯净域绝不混入沙盒遗产）</span>
-        <div className="grid grid-cols-2 gap-2">
+        <span className="block text-stone-300 mb-1">建号模式（V3 正式版仅开放 Lv.1 纯净先驱开荒，普通/专家双域严格物理隔离）</span>
+        <div className="grid grid-cols-1 gap-2">
           <label className="flex items-center gap-2 p-2 rounded border border-[#5e4b32] bg-[#1a1612] cursor-pointer">
             <input type="radio" name="newSlotStartMode" value="pure_zero_legacy_lv1" defaultChecked={true} />
-            <span><strong className="text-[#e3c678]">🔥 Lv.1 纯净零遗产开荒</strong><br /><span className="text-[10px] text-stone-400">独立空箱 · 0金0符白手拓荒</span></span>
+            <span><strong className="text-[#e3c678]">🔥 Lv.1 纯净零遗产开荒</strong><br /><span className="text-[10px] text-stone-400">普通域共享仓库通货，角色等级与任务独立；专家域完全物理隔离（Q130）</span></span>
           </label>
-          <label className="flex items-center gap-2 p-2 rounded border border-stone-700 bg-stone-900/80 cursor-pointer">
-            <input type="radio" name="newSlotStartMode" value="lv88_endgame" />
-            <span><strong className="text-stone-200">⚡ Lv.88 终局沙盒速测号</strong><br /><span className="text-[10px] text-stone-400">满配本命兵刃防具 · 共享百宝沙盒箱</span></span>
+          <label className="hidden items-center gap-2 p-2 rounded border border-stone-700 bg-stone-900/80" aria-hidden="true">
+            <input type="radio" name="newSlotStartMode" value="lv88_endgame" disabled={true} />
+            <span>Lv.88 隔离测试沙盒</span>
           </label>
         </div>
       </div>
@@ -298,7 +298,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   <div className="d2-card rounded-xl max-w-2xl w-full p-5 border border-indigo-500/60 space-y-3.5 max-h-[90vh] overflow-y-auto">
     <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">
       <div>
-        <h2 className="gothic-title text-base font-bold text-indigo-200">IndexedDB 三层分区账本 · 存档导入导出与英灵殿</h2>
+        <h2 className="gothic-title text-base font-bold text-indigo-200">V3 双域隔离账本 (PerpetualDuskChronicleDB_v3) · 档案查看与旧版只读备份</h2>
         <p id="archiveTelemetryLine" className="text-[11px] text-stone-400 mono-num">A/B 双缓冲滚动校验正常</p>
       </div>
       <button id="btnCloseArchiveModal" type="button" className="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
@@ -311,12 +311,11 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           <button type="button" data-roster-sort="realm_group" className="ruin-btn px-1.5 py-0.5 text-[10px]">按域</button>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button id="btnResetPureSeason" type="button" className="px-2.5 py-1 rounded bg-stone-900 hover:bg-red-950/70 border border-amber-700/60 text-amber-200 text-[11px] font-semibold" title="仅清空纯净开荒赛季域 (pioneer_s1) 的公共箱、通货与开荒角色（不影响终局沙盒角色）">
-            🔥 重置纯净开荒赛季域
+          <button id="btnExportLegacyV2ReadOnly" type="button" className="px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-indigo-500/60 text-indigo-200 text-[11px] font-semibold" title="以纯只读模式检测并导出旧版 PerpetualDuskChronicleDB_v2 存档备份（绝不创建、升级或修改旧版数据库）">
+            📦 导出旧版 V2 只读备份
           </button>
-          <button id="btnOpenWipeAllFromArchive" type="button" className="px-2.5 py-1 rounded bg-red-950/85 hover:bg-red-900 border border-red-600/80 text-red-100 text-[11px] font-bold" title="彻底抹除全部角色（含沙盒与开荒）、仓库装备、符文、宝珠、奥术粉尘、金币与圣杯图鉴">
-            ☠ 清空全部存档
-          </button>
+          <button id="btnResetPureSeason" type="button" className="hidden" aria-hidden="true">重置</button>
+          <button id="btnOpenWipeAllFromArchive" type="button" className="hidden" aria-hidden="true">清空</button>
         </div>
       </div>
       <div id="archiveSlotsTable" className="space-y-1.5"></div>

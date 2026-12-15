@@ -1765,7 +1765,7 @@ export interface LootFilterEvaluationContextV3 {
   loadoutReferencedUids: ReadonlySet<string>;
   trackedTargetDefId?: string | null;
   targetSocketCountsByFamily?: Readonly<Record<string, readonly number[]>>;
-  mode: 'novice' | 'advanced';
+  mode: 'novice' | 'advanced' | 'disabled';
   userOrderedRules?: readonly UserLootFilterRuleV3[];
 }
 
@@ -1849,6 +1849,15 @@ export function evaluateLootFilterDecisionV3(
       action: 'keep',
       isProtected: true,
       protectionReasons,
+      matchedRuleId: null,
+    };
+  }
+
+  if (ctx.mode === 'disabled') {
+    return {
+      action: 'keep',
+      isProtected: false,
+      protectionReasons: [],
       matchedRuleId: null,
     };
   }

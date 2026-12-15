@@ -30,7 +30,7 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
         <span id="hudTzBadge" className="hidden 2xl:inline-block pd-tb-badge px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#d6be96] mono-num shrink-0">区域 Lv.1</span>
         <span className="text-[#a88958] pd-tb-badge shrink-0">▾</span>
       </button>
-      <button id="btnOpenCampfireHall" type="button" className="ruin-btn-ember pd-tb-btn px-2 py-1 font-semibold shrink-0" title="快捷键 H：荒野篝火选人大厅（创建 Lv.1 纯净开荒或 Lv.88 终局沙盒角色）">
+      <button id="btnOpenCampfireHall" type="button" className="ruin-btn-ember pd-tb-btn px-2 py-1 font-semibold shrink-0" title="快捷键 H：永暮残火选人大厅（管理普通/专家双域先驱或点燃新篝火）">
         🔥 选人
       </button>
     </div>
@@ -133,7 +133,7 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
         <button id="btnFlushSaveNow" type="button" className="ruin-btn px-2 py-1">
           立即落盘
         </button>
-        <button id="btnOpenWipeAllFromDrawer" type="button" className="px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition" title="彻底抹除全部角色、仓库装备、符文、宝珠、奥术粉尘、金币与圣杯图鉴，恢复出厂零存档状态">
+        <button id="btnOpenWipeAllFromDrawer" type="button" className="hidden px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition" aria-hidden="true">
           ☠ 清空全部存档
         </button>
       </div>

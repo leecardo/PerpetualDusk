@@ -214,7 +214,10 @@ export function getGrailBonuses() {
   const rCount = Game.grail.runes.size;
   const totalPool = UNIQUES.length + SET_ITEMS.length + RUNEWORDS.length + RUNES.length;
   const unlockedAll = uCount + sCount + rwCount + rCount;
-  const completionPct = Math.min(100, Math.round((unlockedAll / Math.max(1, totalPool)) * 100));
+  const rawCompletionPct = Math.floor((unlockedAll / Math.max(1, totalPool)) * 100);
+  // 严格整数口径：只有全齐才显示 100%，否则向下取整并封顶 99%
+  const completionPct =
+    totalPool > 0 && unlockedAll >= totalPool ? 100 : Math.max(0, Math.min(99, rawCompletionPct));
   const milestoneTitle = completionPct >= 90 ? '👑 永恒圣杯冠冕宗师 (≥90%)'
     : (completionPct >= 65 ? '✦ 庇护所大贤者 (≥65%)'
     : (completionPct >= 35 ? '❖ 赫拉迪姆学者 (≥35%)' : '荒野寻宝学徒'));

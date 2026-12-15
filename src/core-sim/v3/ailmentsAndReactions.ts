@@ -285,9 +285,10 @@ function collectMatchingDotIncV3(
   kind: DotAilmentKindV3,
   elem: ElementV3,
   applicator: AilmentApplicatorStatsV3
-): { incSum: number; durationIncRatio: number; sourceIds: string[] } {
+): { incSum: number; moreMult: number; durationIncRatio: number; sourceIds: string[] } {
   const seenInc = new Set<string>();
   const seenDur = new Set<string>();
+  const moreGroupMax = new Map<string, number>();
   const sourceSet = new Set<string>();
   let incSum = 0;
   let durationIncRatio = 0;
@@ -320,8 +321,7 @@ function collectMatchingDotIncV3(
       continue;
     }
 
-    if (eff.op !== 'inc') continue;
-    if (seenInc.has(eff.id)) continue;
+    if (eff.op !== 'inc' && eff.op !== 'more') continue;
 
     // Strict DoT matchTags check: must not require direct/mode-only tags outside DoT
     let matchTagOk = true;
@@ -344,15 +344,31 @@ function collectMatchingDotIncV3(
       (applicator.actorKind === 'trap' && (eff.key === 'dmg_trap' || eff.key === 'dmg_construct')) ||
       (applicator.actorKind === 'mercenary' && eff.key === 'dmg_mercenary');
 
-    if (matchesKey) {
+    if (!matchesKey) continue;
+
+    if (eff.op === 'inc') {
+      if (seenInc.has(eff.id)) continue;
       seenInc.add(eff.id);
       incSum += eff.normalizedValue;
+      sourceSet.add(eff.sourceId);
+    } else {
+      const grpKey = eff.group || eff.id;
+      const cur = moreGroupMax.get(grpKey);
+      if (cur === undefined || eff.normalizedValue > cur) {
+        moreGroupMax.set(grpKey, eff.normalizedValue);
+      }
       sourceSet.add(eff.sourceId);
     }
   }
 
+  let moreMult = 1;
+  for (const g of moreGroupMax.values()) {
+    moreMult *= Math.max(0, 1 + g);
+  }
+
   return {
     incSum,
+    moreMult,
     durationIncRatio,
     sourceIds: Array.from(sourceSet).sort(compareCodePointsV3),
   };
@@ -967,7 +983,7 @@ export function applyHitAilmentsAndReactionsV3(
         1,
         Math.ceil(BLEED_BASE_DURATION_FRAMES_V3 * Math.max(0, 1 + dotMod.durationIncRatio) - 1e-12)
       );
-      const dps = BLEED_BASE_COEFF_PER_SEC_V3 * bPhys * Math.max(0, 1 + dotMod.incSum);
+      const dps = BLEED_BASE_COEFF_PER_SEC_V3 * bPhys * Math.max(0, 1 + dotMod.incSum) * dotMod.moreMult;
       const bKey = `${ownerId}::bleed`;
       const bucket = (targetState.dotStacksBySource[bKey] = targetState.dotStacksBySource[bKey] ?? []);
       const appSeq = input.seqCounter.nextSeq;
@@ -1046,7 +1062,7 @@ export function applyHitAilmentsAndReactionsV3(
         1,
         Math.ceil(baseIgniteDur * Math.max(0, 1 + dotMod.durationIncRatio) - 1e-12)
       );
-      const dps = IGNITE_BASE_COEFF_PER_SEC_V3 * bFire * Math.max(0, 1 + dotMod.incSum);
+      const dps = IGNITE_BASE_COEFF_PER_SEC_V3 * bFire * Math.max(0, 1 + dotMod.incSum) * dotMod.moreMult;
       const bKey = `${ownerId}::ignite`;
       const bucket = (targetState.dotStacksBySource[bKey] = targetState.dotStacksBySource[bKey] ?? []);
       const appSeq = input.seqCounter.nextSeq;
@@ -1286,7 +1302,7 @@ export function applyHitAilmentsAndReactionsV3(
       1,
       Math.ceil(POISON_BASE_DURATION_FRAMES_V3 * Math.max(0, 1 + dotMod.durationIncRatio) - 1e-12)
     );
-    const dps = POISON_BASE_COEFF_PER_SEC_V3 * bPoison * Math.max(0, 1 + dotMod.incSum);
+    const dps = POISON_BASE_COEFF_PER_SEC_V3 * bPoison * Math.max(0, 1 + dotMod.incSum) * dotMod.moreMult;
     const bKey = `${ownerId}::poison`;
     const bucket = (targetState.dotStacksBySource[bKey] = targetState.dotStacksBySource[bKey] ?? []);
     const appSeq = input.seqCounter.nextSeq;

@@ -725,7 +725,7 @@ export function resolveMonsterKillLootV3(params: {
   rng: Xorshift32StreamV3;
   registry: DefinitionRegistryV3;
   uidPrefix: string;
-  filterMode?: 'novice' | 'advanced';
+  filterMode?: 'novice' | 'advanced' | 'disabled';
   userFilterRules?: readonly UserLootFilterRuleV3[];
   firstHellActBossKill?: boolean;
 }): KillLootResolutionResultV3 {

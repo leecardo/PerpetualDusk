@@ -106,6 +106,13 @@ export function switchMainTab(tabId) {
     Game.workshopTab = normalizeWorkshopTab(Game.workshopTab);
   }
   Game.activeTab = resolvedTab;
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.v3Session) {
+    const sess = ChronicleRuntime.v3Session;
+    const validPages = new Set(['battle', 'inventory', 'workshop', 'character', 'grail', 'codex']);
+    if (validPages.has(resolvedTab)) {
+      sess.locationStack.replaceCurrent({ page: resolvedTab as any });
+    }
+  }
   if (wasWorkshop || resolvedTab === 'workshop') {
     syncWorkshopTabStyles();
   }
@@ -1455,7 +1462,14 @@ export function bindAllEvents() {
 
   const btnCodexBack = document.getElementById('btnCodexBackToBattle');
   if (btnCodexBack) {
-    btnCodexBack.addEventListener('click', () => switchMainTab('battle'));
+    btnCodexBack.addEventListener('click', () => {
+      const stack = (Game as any)._crossPageOriginStack;
+      if (Array.isArray(stack) && stack.length > 0) {
+        document.getElementById('btnCodexCrossPageReturn')?.click();
+        return;
+      }
+      switchMainTab('battle');
+    });
   }
 
   // v47：角色重命名弹窗、角色面板改名按钮与全局多维名册排序绑定
@@ -1687,7 +1701,7 @@ export function bindAllEvents() {
     return `${realm}:${slotId}`;
   };
 
-  const pushCrossPageOrigin = (fromTab: 'grail' | 'codex') => {
+  const pushCrossPageOrigin = (fromTab: 'grail' | 'codex' | 'character' | 'inventory' | 'workshop') => {
     const idSig = getActiveIdentitySig();
     if ((Game as any)._crossPageIdentitySig !== idSig) {
       (Game as any)._crossPageOriginStack = [];
@@ -1709,6 +1723,30 @@ export function bindAllEvents() {
       scrollY: typeof window !== 'undefined' ? window.scrollY || 0 : 0,
     });
     if (stack.length > 8) stack.shift();
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.v3Session) {
+      const sess = ChronicleRuntime.v3Session;
+      const slNow = ChronicleRuntime.hasActiveCharacter() ? ChronicleRuntime.getActiveSlot() : null;
+      const domNow = slNow?.realm === 'hardcore' ? 'expert' : 'normal';
+      sess.locationStack.navigateTo({
+        domain: domNow,
+        slotId: slNow && !slNow.isStandbyPreview ? slNow.slotId : null,
+        contentRev: sess.getDomainSnapshot(domNow).contentRev,
+        fromOverride: {
+          page: fromTab,
+          scroll: typeof window !== 'undefined' ? window.scrollY || 0 : 0,
+        },
+        target: {
+          page: fromTab === 'grail' ? 'codex' : 'grail',
+          section: 'main',
+          entryKind: null,
+          entryId: null,
+          anchor: null,
+          filter: {},
+          scroll: 0,
+          focusKey: null,
+        },
+      });
+    }
   };
 
   const popCrossPageOrigin = () => {
@@ -1741,6 +1779,18 @@ export function bindAllEvents() {
       if (inp) inp.value = prev.codexQuery;
       switchMainTab('codex');
       SanctuaryBuildAndCodex.renderCodexView(true);
+    } else if (prev.tab === 'character' || prev.tab === 'inventory' || prev.tab === 'workshop') {
+      switchMainTab(prev.tab);
+    }
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.v3Session) {
+      const sess = ChronicleRuntime.v3Session;
+      const slNow = ChronicleRuntime.hasActiveCharacter() ? ChronicleRuntime.getActiveSlot() : null;
+      const domNow = slNow?.realm === 'hardcore' ? 'expert' : 'normal';
+      sess.locationStack.returnToPrevious({
+        currentDomain: domNow,
+        currentSlotId: slNow && !slNow.isStandbyPreview ? slNow.slotId : null,
+        currentContentRev: sess.getDomainSnapshot(domNow).contentRev,
+      });
     }
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo(0, prev.scrollY || 0);
@@ -1964,15 +2014,75 @@ export function bindAllEvents() {
     }
     SanctuaryBuildAndCodex.renderCodexView(true);
   });
-  document.getElementById('btnExportBuildCode').addEventListener('click', () => exportCurrentBuildCode());
+  document.getElementById('btnExportBuildCode').addEventListener('click', () => {
+    const errEl = document.getElementById('grailBuildCodeErrorNotice');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+    exportCurrentBuildCode();
+  });
   document.getElementById('btnLoadPresetBuildCode').addEventListener('click', () => {
-    const preset = { v: 1, name: '200FCR极限新星女巫·阿卡拉之怒', lvl: 96, fcr: 200, sk: 22, pierce: 55, hp: 2100 };
-    document.querySelector<HTMLTextAreaElement>('#txtBuildCode').value = 'PD-BUILD-' + btoa(encodeURIComponent(JSON.stringify(preset)));
-    showToast('已填入满配新星女巫构建码，点击下方按钮即可召唤切磋！', 'info');
+    const v3PresetPayload = {
+      v: '3.1',
+      pri: 'storm_sorcery',
+      sec: 'horadric_arcanist',
+      route: 'A',
+      secRoute: 'A',
+      node: '1A',
+      reqLevel: 94,
+      points: {
+        attrs: { str: 90, dex: 40, vit: 265, ene: 70 },
+        pri: { P: 20, Q: 20, T: 15, U: 10 },
+        sec: { r: 8, t: 8, k: 8 },
+      },
+      goal: {
+        objective: 'balanced',
+        conversionMin: [0, 0, 0, 1, 0, 0],
+        resistMin: [0, 75, 75, 75, 0, 75],
+        reserve: 0.25,
+        hpFloor: 1800,
+      },
+      defIds: ['uniq_griffon', 'uniq_vipermagi'],
+      tags: ['storm_sorcery.A', 'chain', 'lightning'],
+    };
+    const b64Url = btoa(JSON.stringify(v3PresetPayload))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    const txtEl = document.querySelector<HTMLTextAreaElement>('#txtBuildCode');
+    if (txtEl) txtEl.value = `PD3.1.${b64Url}`;
+    const errEl = document.getElementById('grailBuildCodeErrorNotice');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+    showToast('已填入标准 PD3.1 满配电法构筑码，点击下方按钮即可召唤切磋！', 'info');
   });
   document.getElementById('btnChallengeBuildCode')?.addEventListener('click', () => {
-    const code = document.querySelector<HTMLTextAreaElement>('#txtBuildCode')?.value || '';
-    summonPhantomFromCode(code);
+    const txtEl = document.querySelector<HTMLTextAreaElement>('#txtBuildCode');
+    const code = txtEl?.value || '';
+    const errEl = document.getElementById('grailBuildCodeErrorNotice');
+    if (!code.trim()) {
+      if (errEl) {
+        errEl.textContent = '请先粘贴或导出构筑分享码后再发起幻影切磋。';
+        errEl.classList.remove('hidden');
+      }
+      showToast('请先粘贴构筑分享码。', 'warn');
+      return;
+    }
+    const res = summonPhantomFromCode(code) as any;
+    if (res && res.ok === false) {
+      if (errEl) {
+        errEl.textContent = res.errorReasonZh || '构筑分享码校验未通过（输入未清空）。';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
   });
   // 14:B19 征战页按主 HUD 可见性动态切换底栏紧凑应急条（观察稳定锚点 #compactBattleHudStrip，无闪烁）
   if (typeof window !== 'undefined' && typeof IntersectionObserver !== 'undefined') {

@@ -310,6 +310,23 @@ export function validateDomainSnapshotV3(
   rawCandidate: unknown,
   opts: SnapshotValidationOptionsV3 = {}
 ): { ok: true; snapshot: DomainSnapshotV3; quarantinedItemUids: string[] } | IntentFailureV3 {
+  try {
+    return validateDomainSnapshotV3Inner(rawCandidate, opts);
+  } catch (e: any) {
+    return fail(
+      'ILLEGAL',
+      '$',
+      'valid_v3_snapshot',
+      undefined,
+      `Malformed snapshot rejected: ${e?.message || String(e)}`
+    );
+  }
+}
+
+function validateDomainSnapshotV3Inner(
+  rawCandidate: unknown,
+  opts: SnapshotValidationOptionsV3 = {}
+): { ok: true; snapshot: DomainSnapshotV3; quarantinedItemUids: string[] } | IntentFailureV3 {
   const topKeyErr = assertOnlyAllowedKeys(rawCandidate, SNAPSHOT_ALLOWED_KEYS, '$');
   if (topKeyErr) return topKeyErr;
   const snap = rawCandidate as DomainSnapshotV3;
@@ -368,6 +385,21 @@ export function validateDomainSnapshotV3(
   }
   if (typeof snap.account.gold !== 'number' || !Number.isFinite(snap.account.gold) || snap.account.gold < 0) {
     return fail('COST', '$.account.gold', '>= 0', snap.account.gold, 'Negative or non-finite gold');
+  }
+  for (const mapKey of ['materials', 'runes'] as const) {
+    const mapVal = snap.account[mapKey];
+    if (mapVal !== undefined && (!mapVal || typeof mapVal !== 'object' || Array.isArray(mapVal))) {
+      return fail('ILLEGAL', `$.account.${mapKey}`, 'plain_object', mapVal, `${mapKey} must be an object`);
+    }
+  }
+  for (const listKey of ['unlockedGrailKeys', 'unlockedCodexKeys', 'unlockedRecipes', 'sharedStashUids'] as const) {
+    const listVal = snap.account[listKey];
+    if (listVal !== undefined && !Array.isArray(listVal)) {
+      return fail('ILLEGAL', `$.account.${listKey}`, 'array', listVal, `${listKey} must be an array`);
+    }
+  }
+  if (!Array.isArray(snap.account.sharedStashUids)) {
+    return fail('ILLEGAL', '$.account.sharedStashUids', 'array', snap.account.sharedStashUids, 'sharedStashUids must be an array');
   }
   for (const [mk, mv] of Object.entries(snap.account.materials || {})) {
     if (typeof mv !== 'number' || !Number.isFinite(mv) || mv < 0) {
@@ -478,6 +510,24 @@ export function validateDomainSnapshotV3(
     }
     if (slot.routePolarity !== undefined && slot.routePolarity !== 'cold' && slot.routePolarity !== 'fire') {
       return fail('ILLEGAL', `${sPath}.routePolarity`, 'cold|fire', slot.routePolarity, 'Invalid routePolarity');
+    }
+    if (
+      slot.equippedUids !== undefined &&
+      (!slot.equippedUids || typeof slot.equippedUids !== 'object' || Array.isArray(slot.equippedUids))
+    ) {
+      return fail('ILLEGAL', `${sPath}.equippedUids`, 'plain_object', slot.equippedUids, 'equippedUids must be an object');
+    }
+    for (const listKey of ['bagUids', 'stagingUids', 'groundUids', 'loadouts'] as const) {
+      const listVal = slot[listKey];
+      if (!Array.isArray(listVal)) {
+        return fail('ILLEGAL', `${sPath}.${listKey}`, 'array', listVal, `${listKey} must be an array`);
+      }
+    }
+    if (
+      slot.quarantinedReasons !== undefined &&
+      (!Array.isArray(slot.quarantinedReasons) || slot.quarantinedReasons.some((r: unknown) => typeof r !== 'string'))
+    ) {
+      return fail('ILLEGAL', `${sPath}.quarantinedReasons`, 'string_array', slot.quarantinedReasons, 'quarantinedReasons must be a string array');
     }
     if (slot.summonFormation !== undefined && !VALID_FORMATIONS.has(slot.summonFormation)) {
       return fail(
@@ -592,8 +642,8 @@ export function validateDomainSnapshotV3(
       return fail('ILLEGAL', `${sPath}.uncommittedBagUids`, 'unique_non_empty_uid_array', slot.uncommittedBagUids, 'Invalid uncommitted expedition UID list');
     }
 
-    if (slot.loadouts.length > 8) {
-      return fail('FULL', `${sPath}.loadouts`, '<= 8', slot.loadouts.length, 'Max 8 loadout presets per character (Q92)');
+    if (slot.loadouts.length > 6) {
+      return fail('FULL', `${sPath}.loadouts`, '<= 6', slot.loadouts.length, 'Max 6 loadout presets per character (Q92)');
     }
     if (
       slot.activeMercenaryId !== undefined &&
@@ -688,8 +738,15 @@ export function validateDomainSnapshotV3(
     if (item.uid !== uidKey) {
       return fail('ILLEGAL', `${iPath}.uid`, uidKey, item.uid, 'Item uid key mismatch');
     }
-    const fErr = assertOnlyAllowedKeys(item.flags || {}, ITEM_FLAGS_ALLOWED_KEYS, `${iPath}.flags`);
+    const fErr = assertOnlyAllowedKeys(
+      item.flags === undefined ? {} : item.flags,
+      ITEM_FLAGS_ALLOWED_KEYS,
+      `${iPath}.flags`
+    );
     if (fErr) return fErr;
+    if (!item.location || typeof item.location !== 'object' || Array.isArray(item.location)) {
+      return fail('ILLEGAL', `${iPath}.location`, 'plain_object', item.location, 'Item location must be an object');
+    }
 
     if (!Number.isInteger(item.ilvl) || item.ilvl < 1 || item.ilvl > 99) {
       return fail('ILLEGAL', `${iPath}.ilvl`, '1..99', item.ilvl, 'Invalid item level');
@@ -822,11 +879,13 @@ export function validateDomainSnapshotV3(
   if (quarantinedItemUids.length > 0) {
     const uniqQ = Array.from(new Set(quarantinedItemUids)).sort(compareCodePointsV3);
     for (const qUid of uniqQ) {
-      cloned.ledger[qUid].flags.quarantinedMissingDef = true;
+      const qItem = cloned.ledger[qUid];
+      if (!qItem.flags || typeof qItem.flags !== 'object') qItem.flags = {} as ItemInstanceV3['flags'];
+      qItem.flags.quarantinedMissingDef = true;
       const loc = cloned.ledger[qUid].location;
       if (loc.kind === 'equipped' || loc.kind === 'bag' || loc.kind === 'staging' || loc.kind === 'ground') {
         const sl = cloned.slots[loc.slotId];
-        if (sl && !sl.quarantinedReasons.includes(`QUARANTINED_ITEM:${qUid}`)) {
+        if (sl && Array.isArray(sl.quarantinedReasons) && !sl.quarantinedReasons.includes(`QUARANTINED_ITEM:${qUid}`)) {
           sl.quarantinedReasons.push(`QUARANTINED_ITEM:${qUid}`);
         }
       }
@@ -892,6 +951,24 @@ export interface ImportPreviewReportV3 {
  * Validates strictly in isolated clone without mutating live state or RNG cursors.
  */
 export function previewImportDomainSnapshotV3(params: {
+  currentSnapshot: DomainSnapshotV3;
+  rawImportPayload: unknown;
+  registry: DefinitionRegistryV3;
+}): ImportPreviewReportV3 | IntentFailureV3 {
+  try {
+    return previewImportDomainSnapshotV3Inner(params);
+  } catch (e: any) {
+    return fail(
+      'ILLEGAL',
+      '$',
+      'valid_import_payload',
+      undefined,
+      `Malformed import payload rejected: ${e?.message || String(e)}`
+    );
+  }
+}
+
+function previewImportDomainSnapshotV3Inner(params: {
   currentSnapshot: DomainSnapshotV3;
   rawImportPayload: unknown;
   registry: DefinitionRegistryV3;

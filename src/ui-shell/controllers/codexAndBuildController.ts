@@ -159,6 +159,82 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     `;
   },
 
+  renderV3CharacterPresetsAndSharePanel(sl: any) {
+    const slotsRow = document.getElementById('charV3PresetSlotsRow');
+    const diagRow = document.getElementById('charV3PerturbAndGoalRow');
+    if (!slotsRow && !diagRow) return;
+    const sess = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.v3Session : null;
+    if (!sess || !sl || sl.isStandbyPreview) {
+      if (slotsRow) {
+        slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">创建或选择正式先驱后可使用 V3 方案槽与 PD3.1 目标分享码。</div>`;
+      }
+      if (diagRow) diagRow.innerHTML = '';
+      return;
+    }
+
+    const domain = sl.realm === 'hardcore' ? 'expert' : 'normal';
+    const snap = sess.getDomainSnapshot(domain);
+    const v3Slot = snap.slots[sl.slotId];
+    if (!v3Slot) {
+      if (slotsRow) {
+        slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">当前角色为隔离测试档案，不写入正式 V3 先驱方案槽。</div>`;
+      }
+      if (diagRow) diagRow.innerHTML = '';
+      return;
+    }
+
+    const unlockedCnt = (v3Slot.unlockedDifficulty || 'normal') === 'normal' ? 1 : 6;
+    if (slotsRow) {
+      const cells: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const locked = i >= unlockedCnt;
+        const presetId = `preset_${i + 1}`;
+        const saved = (v3Slot.loadouts || []).find((x: any) => x.loadoutId === presetId);
+        if (locked) {
+          cells.push(`
+            <div class="p-2 bg-[#12100E] border border-[#262019] text-[#786D5E] flex items-center justify-between gap-1">
+              <span>🔒 方案槽 ${i + 1}</span>
+              <span class="text-[10px]">噩梦解锁</span>
+            </div>
+          `);
+        } else {
+          const title = saved ? saved.name : `空槽 ${i + 1}`;
+          cells.push(`
+            <div class="p-2 bg-[#15120F] border border-[#3B3023] flex flex-wrap items-center justify-between gap-1">
+              <span class="font-semibold text-[#E8D7B8] truncate max-w-[110px]">槽${i + 1} · ${title}</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-v3-preset-save="${presetId}" class="ruin-btn px-1.5 py-0.5 text-[10px]">存入</button>
+                ${saved ? `<button type="button" data-v3-preset-apply="${presetId}" class="ruin-btn-ember px-1.5 py-0.5 text-[10px] font-semibold">启用</button>` : ''}
+              </div>
+            </div>
+          `);
+        }
+      }
+      slotsRow.innerHTML = cells.join('');
+    }
+
+    if (diagRow) {
+      sess.selectActiveSlot(domain, sl.slotId);
+      const pert = sess.evaluatePerturbations(sl.slotId);
+      const diag = sess.diagnoseBuildGoal(sl.slotId);
+      const top3 = (pert?.rankings || [])
+        .slice(0, 3)
+        .map((r: any, idx: number) => `#${idx + 1} ${r.labelZh}(+${r.dpsGainPct.toFixed(1)}%)`)
+        .join(' · ');
+      const goalTitle = diag?.goalDiag?.matchedTemplate
+        ? `识别流派【${diag.goalDiag.matchedTemplate.titleZh}】`
+        : '默认路线目标';
+      const firstGap = diag?.codexGap?.[0]?.gapSummaryZh || '核心机制与抗性基线正常';
+      diagRow.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <span class="text-[#D9C7A7] font-semibold">📈 V3 边际收益 Top3：<span class="text-amber-200 mono-num">${top3 || '待采样'}</span></span>
+          <button type="button" data-v3-goto-codex-gap="1" class="ruin-btn px-2 py-0.5 text-[10px] text-[#E3C678]">📖 定位圣典缺口 ›</button>
+        </div>
+        <div class="text-[10px] text-[#A89B87]">🎯 ${goalTitle} · 诊断：${firstGap}</div>
+      `;
+    }
+  },
+
   renderCharacterSheetView() {
     if (Game.activeTab !== 'character') return;
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
@@ -259,6 +335,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     }
 
     // v70 布局方案 B：渲染角色页 8-Bit 先驱全身神龛与神装异象芯片
+    this.renderV3CharacterPresetsAndSharePanel(sl);
+
     if (typeof StageBridge !== 'undefined' && typeof StageBridge.renderHero8BitPaperDollCanvases === 'function') {
       const pdProf = StageBridge.renderHero8BitPaperDollCanvases() || StageBridge.computeHero8BitPaperDollProfile();
       const animBtn = document.getElementById('btnToggle8BitPaperDollAnim');
@@ -3589,5 +3667,139 @@ ${v3PriProf.twoLineStory[1]}`
         showToast('已为你定位至该有孔底材！在左侧检视框点击「★ 一键镶嵌」即可直接成装', 'gold');
       }
     });
+
+    const v3Box = document.getElementById('charV3PresetsAndShareBox');
+    if (v3Box) {
+      v3Box.addEventListener('click', async e => {
+        const sess = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.v3Session : null;
+        const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+        if (!sess || !sl || sl.isStandbyPreview) return;
+        const domain = sl.realm === 'hardcore' ? 'expert' : 'normal';
+        sess.selectActiveSlot(domain, sl.slotId);
+        const msgEl = document.getElementById('charPd31ValidationMsg');
+        const showMsg = (txt: string, ok: boolean) => {
+          if (!msgEl) return;
+          msgEl.textContent = txt;
+          msgEl.className = `text-[11px] ${ok ? 'text-emerald-300' : 'text-red-300'}`;
+        };
+
+        const saveBtn = (e.target as HTMLElement).closest('[data-v3-preset-save]');
+        if (saveBtn) {
+          const presetId = saveBtn.getAttribute('data-v3-preset-save') || 'preset_1';
+          const idxNum = Number(presetId.replace('preset_', '')) || 1;
+          await ChronicleRuntime.flushToIdb(true);
+          const res = await sess.commitIntent({
+            domain,
+            slot: sl.slotId,
+            kind: 'save_loadout',
+            args: { loadoutId: presetId, name: `${sl.heroName}方案${idxNum}` },
+          });
+          if (res.ok) {
+            showToast(`已保存当前配点与穿戴引用至【方案槽 ${idxNum}】！`, 'gold');
+            this.renderV3CharacterPresetsAndSharePanel(sl);
+          } else {
+            showToast(res.reason || '方案保存失败', 'warn');
+          }
+          return;
+        }
+
+        const applyBtn = (e.target as HTMLElement).closest('[data-v3-preset-apply]');
+        if (applyBtn) {
+          const presetId = applyBtn.getAttribute('data-v3-preset-apply') || 'preset_1';
+          const res = await sess.commitIntent({
+            domain,
+            slot: sl.slotId,
+            kind: 'apply_loadout',
+            args: { loadoutId: presetId },
+          });
+          if (res.ok) {
+            ChronicleRuntime.applyV3SessionPatchToChronicle();
+            ChronicleRuntime.loadSlotIntoLiveGame(sl.slotId, true);
+            await ChronicleRuntime.flushToIdb(true);
+            showToast('已按 V3 方案槽规则完成切换！', 'gold');
+            this.renderCharacterSheetView();
+          } else {
+            showToast(res.reason || '方案切换条件未满足', 'warn');
+          }
+          return;
+        }
+
+        if ((e.target as HTMLElement).closest('[data-v3-goto-codex-gap]')) {
+          const gAny = Game as any;
+          if (!Array.isArray(gAny._crossPageOriginStack)) gAny._crossPageOriginStack = [];
+          gAny._crossPageOriginStack.push({
+            tab: 'character',
+            identitySig: `${sl.realm}:${sl.slotId}`,
+            codexTab: this.codexTab || 'walkthrough',
+            codexQuery: this.codexQuery || '',
+            scrollY: typeof window !== 'undefined' ? window.scrollY || 0 : 0,
+          });
+          if (gAny._crossPageOriginStack.length > 8) gAny._crossPageOriginStack.shift();
+          sess.locationStack.navigateTo({
+            domain,
+            slotId: sl.slotId,
+            contentRev: sess.getDomainSnapshot(domain).contentRev,
+            target: {
+              page: 'codex',
+              section: 'proprietary_systems',
+              entryKind: 'mastery',
+              entryId: sl.primaryMastery,
+              anchor: null,
+              filter: {},
+              scroll: 0,
+              focusKey: 'codex:proprietary_systems',
+            },
+          });
+          this.codexTab = 'proprietary_systems';
+          this.codexSelectedPri = sl.primaryMastery;
+          this.codexSelectedSec = sl.secondaryMastery;
+          switchMainTab('codex');
+          this.syncCodexTabButtonsUI();
+          this.renderCodexView(true);
+          return;
+        }
+
+        if ((e.target as HTMLElement).closest('#btnCharExportPd31')) {
+          await ChronicleRuntime.flushToIdb(true);
+          const enc = sess.encodeShareCodePD31(sl.slotId);
+          if (!enc) return;
+          const inp = document.getElementById('inpCharPd31ShareCode') as HTMLInputElement | null;
+          if (inp) inp.value = enc.shareCode;
+          const g = globalThis as any;
+          if (typeof g.copyTextSafe === 'function') g.copyTextSafe(enc.shareCode);
+          showMsg('✓ 已导出标准 PD3.1 构筑分享码并复制（纯目标描述，不含任何造物指令）。', true);
+          showToast('已导出 PD3.1 构筑目标分享码！', 'gold');
+          return;
+        }
+
+        if ((e.target as HTMLElement).closest('#btnCharImportPd31')) {
+          const inp = document.getElementById('inpCharPd31ShareCode') as HTMLInputElement | null;
+          const raw = inp ? inp.value : '';
+          const dec = sess.decodeShareCodePD31(raw, sl.slotId);
+          if (!dec.ok) {
+            showMsg(`✕ ${dec.reasonZh}（原始输入已保留）`, false);
+            showToast(dec.reasonZh, 'warn');
+            return;
+          }
+          const commitGoal = await sess.commitIntent({
+            domain,
+            slot: sl.slotId,
+            kind: 'set_build_goal',
+            args: { goal: dec.draftGoalToCreateOnConfirm },
+          });
+          if (commitGoal.ok) {
+            const missCnt = dec.missingDefIdsInLocalInventory.length;
+            showMsg(
+              `✓ 已导入为构筑目标草稿（需求 Lv.${dec.payload.reqLevel} · 本地缺件 ${missCnt} 项 · 零造物写入）。`,
+              true
+            );
+            showToast('已将 PD3.1 分享码导入为当前角色构筑目标草稿！', 'gold');
+            this.renderV3CharacterPresetsAndSharePanel(sl);
+          } else {
+            showMsg(`✕ ${commitGoal.reason}`, false);
+          }
+        }
+      });
+    }
   }
 });

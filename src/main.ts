@@ -12,10 +12,15 @@ import * as CoreSim from './core-sim';
 import * as RenderStage from './render-stage';
 import * as UiShell from './ui-shell';
 
-// 1. Select platform storage adapter & wire hexagonal ports
-const platformStorage = StorageLayer.createPlatformStorageAdapter();
+// 1. Select V3 isolated platform storage adapter (PerpetualDuskChronicleDB_v3 / saves/v3 / pd:v3) & wire hexagonal ports
 const platformV3Storage = StorageLayer.createPlatformV3StorageAdapter();
+const platformStorage = StorageLayer.createV3BackedPlatformStorageAdapter(platformV3Storage, {
+  accountId: 'local_pioneer',
+});
 CoreSim.ChronicleRuntime.setStorageAdapter(platformStorage);
+const v3LiveSession = CoreSim.ChronicleRuntime.bindV3RuntimeSession(platformV3Storage, {
+  accountId: 'local_pioneer',
+});
 UiShell.wireFourLayerPorts();
 
 // 2. Expose structured diagnostic & E2E console bridge on globalThis
@@ -24,18 +29,19 @@ Object.assign(g, CoreSim, UiShell, {
   StageBridge: RenderStage.RealStageBridge,
   SoundFx: RenderStage.RealSoundFx,
   StorageLayer,
-  PerpetualDuskV3: (() => {
-    let cachedReg: ReturnType<typeof CoreSim.buildS4FullDefinitionRegistryV3> | null = null;
-    return {
-      appVersion: '2.0.0-v102',
-      contentRev: CoreSim.V3_CONTENT_REV_S7,
-      storageAdapter: platformV3Storage,
-      getRegistry() {
-        if (!cachedReg) cachedReg = CoreSim.buildS4FullDefinitionRegistryV3();
-        return cachedReg;
-      },
-    };
-  })(),
+  PerpetualDuskV3: {
+    appVersion: '2.0.0-v102',
+    contentRev: CoreSim.V3_CONTENT_REV_S7,
+    storageAdapter: platformV3Storage,
+    chronicleBridgeAdapter: platformStorage,
+    session: v3LiveSession,
+    getRegistry() {
+      return v3LiveSession.registry;
+    },
+    exportLegacyV2ReadOnly() {
+      return StorageLayer.IndexedDbV3StorageAdapter.exportLegacyV2ReadOnly();
+    },
+  },
   ProgressiveUiRuntime: UiShell.ProgressiveUiRuntime,
   HoradricCeremonyUI: UiShell.HoradricCeremonyUI,
   Stage9Runtime: UiShell.Stage9Runtime,

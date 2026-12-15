@@ -242,8 +242,9 @@ export async function bootPerpetualDuskBrowserApp(): Promise<void> {
   await RealStageBridge.preloadNanoBananaAssets();
   await ChronicleRuntime.init();
   HoradricDevInspector.runInvariantAudit(true);
+  const activeStorageLabel = ChronicleRuntime.getStorageAdapter().displayLabel;
   pushLog(
-    'IndexedDB 三层分区账本已就绪：可随时点击顶栏【🔥 选人厅】开启 Lv.1 纯净零遗产开荒，在【角色加点】分配属性与 65/35 协同技能树，或查阅【攻略圣典[W]】！',
+    `V3 双域隔离账本已就绪（${activeStorageLabel}）：可随时点击顶栏【🔥 选人厅】开启 Lv.1 纯净先驱开荒，在【角色加点】分配属性与主副专精技能，或查阅【圣典[W]】！`,
     'q-unique'
   );
   renderAll();

@@ -81,26 +81,26 @@
 
 ## 4. 16 主路线同投入分桶平衡与多副职非强绑推进审计（`Q113–Q121, Q125`）
 
-- **执行口径**：按施法三阶标准桶（期望成本 `22.5h`）与攻击三阶标准桶（期望成本 `24.0h`，桶内成本差 `0% <= 10%`）固定等级、点数、词缀档与 `0` 超越词；清场、首领、无停机占比各除本桶中位数后按 `4:3:3` 加权归一化。每条主路线分配 **2 个不同副专精**（全表覆盖全部 `8/8` 副专精）独立验证 `WT1` 连续 `30` 分钟零停机与 `WT0–WT3` 通路；经核查不存在低投入全场景统治、永久无敌或零代价无限循环。
+- **执行口径**：按施法三阶标准桶（期望成本 `22.5h`）与攻击三阶标准桶（期望成本 `24.0h`，桶内成本差 `0% <= 10%`）固定等级、点数、9 槽 T3 稀有标准装、契约随从与 `0` 超越词；每条路线双副职在真实 `stepCombatSimulationV3` 中使用有限腰带药水（`4+2`）分别运行多波次+精英清场与独立 `WT1` 守关首领战，逐帧统计真实清场波/分、首领单体 DPS、存活帧占比、受击次数/承伤与资源消耗/上限，另连续模拟 `WT1` `30` 分钟（`45,000` 帧）巡逻零停机；`zeroLowCostUniversalDomination / zeroPermanentInvulnerability / zeroInfiniteFreeResourceLoops` 均由实测数据与低成本白板 T1 对照推导（全部为 `true`）。
 
-| 主路线 | 同投入分桶（成本） | 清场波/分 | 首领得分 | 无停机率 | `4:3:3` 桶中位比 | 独立验证双副职（`WT1 30m`） | 定位与优势场景说明 |
+| 主路线 | 同投入分桶（成本） | 清场波/分 | 首领得分 | 无停机率 | `4:3:3` 桶中位比 | 独立验证双副职（`WT1 30m / 45000F`） | 定位与优势场景说明 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `storm_sorcery.A` | `caster_t3_standard` (`22.5h`) | `55.05` | `4842.49` | `1.00` | **`1.000`** | `necrotic_artifice` / `holy_crusader` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `storm_sorcery.B` | `caster_t3_standard` (`22.5h`) | `70.31` | `6050.89` | `1.00` | **`1.186`** | `horadric_arcanist` / `shadow_assassin` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `necrotic_artifice.A` | `caster_t3_standard` (`22.5h`) | `25.66` | `2277.27` | `1.00` | **`0.628`** | `zealot_penitent` / `valkyrie_ranger` (`WT1 30m`: PASS) | 高护甲反击/持续叠层慢热路线（生存稳定率 100%，长线首领与高压图占优） |
-| `necrotic_artifice.B` | `caster_t3_standard` (`22.5h`) | `114.53` | `9754.27` | `1.00` | **`1.736`** | `holy_crusader` / `primal_druid` (`WT1 30m`: PASS) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
-| `horadric_arcanist.A` | `caster_t3_standard` (`22.5h`) | `49.08` | `4180.4` | `1.00` | **`0.916`** | `shadow_assassin` / `storm_sorcery` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `horadric_arcanist.B` | `caster_t3_standard` (`22.5h`) | `40.9` | `3483.67` | `1.00` | **`0.813`** | `valkyrie_ranger` / `necrotic_artifice` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `zealot_penitent.A` | `attack_t3_standard` (`24h`) | `49.63` | `4271.99` | `1.00` | **`0.900`** | `primal_druid` / `horadric_arcanist` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `zealot_penitent.B` | `attack_t3_standard` (`24h`) | `74.05` | `6341.09` | `1.00` | **`1.193`** | `storm_sorcery` / `holy_crusader` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `holy_crusader.A` | `caster_t3_standard` (`22.5h`) | `112.48` | `9580.08` | `1.00` | **`1.711`** | `necrotic_artifice` / `shadow_assassin` (`WT1 30m`: PASS) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
-| `holy_crusader.B` | `attack_t3_standard` (`24h`) | `35.91` | `3151.68` | `1.00` | **`0.738`** | `horadric_arcanist` / `valkyrie_ranger` (`WT1 30m`: PASS) | 高护甲反击/持续叠层慢热路线（生存稳定率 100%，长线首领与高压图占优） |
-| `shadow_assassin.A` | `caster_t3_standard` (`22.5h`) | `16.88` | `1479.83` | `1.00` | **`0.514`** | `zealot_penitent` / `primal_druid` (`WT1 30m`: PASS) | 高护甲反击/持续叠层慢热路线（生存稳定率 100%，长线首领与高压图占优） |
-| `shadow_assassin.B` | `attack_t3_standard` (`24h`) | `57.93` | `4987.62` | `1.00` | **`1.000`** | `holy_crusader` / `storm_sorcery` (`WT1 30m`: PASS) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
-| `valkyrie_ranger.A` | `attack_t3_standard` (`24h`) | `87.05` | `7508.66` | `1.00` | **`1.353`** | `shadow_assassin` / `necrotic_artifice` (`WT1 30m`: PASS) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
-| `valkyrie_ranger.B` | `attack_t3_standard` (`24h`) | `80.31` | `6884.31` | `1.00` | **`1.269`** | `primal_druid` / `horadric_arcanist` (`WT1 30m`: PASS) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
-| `primal_druid.A` | `caster_t3_standard` (`22.5h`) | `100.1` | `8683.59` | `1.00` | **`1.565`** | `storm_sorcery` / `zealot_penitent` (`WT1 30m`: PASS) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
-| `primal_druid.B` | `attack_t3_standard` (`24h`) | `35.69` | `3114.99` | `1.00` | **`0.734`** | `necrotic_artifice` / `holy_crusader` (`WT1 30m`: PASS) | 高护甲反击/持续叠层慢热路线（生存稳定率 100%，长线首领与高压图占优） |
+| `storm_sorcery.A` | `caster_t3_standard` (`22.5h`) | `41.08` | `3798.58` | `0.992` | **`1.000`** | `necrotic_artifice` / `holy_crusader` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `storm_sorcery.B` | `caster_t3_standard` (`22.5h`) | `65.80` | `3452.94` | `0.988` | **`1.195`** | `horadric_arcanist` / `shadow_assassin` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `necrotic_artifice.A` | `caster_t3_standard` (`22.5h`) | `28.22` | `3366.53` | `0.995` | **`0.846`** | `zealot_penitent` / `valkyrie_ranger` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `necrotic_artifice.B` | `caster_t3_standard` (`22.5h`) | `90.22` | `2373.92` | `0.983` | **`1.324`** | `holy_crusader` / `primal_druid` (`WT1 30m`: PASS, `45000F`) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
+| `horadric_arcanist.A` | `caster_t3_standard` (`22.5h`) | `42.93` | `3538.13` | `0.992` | **`0.994`** | `shadow_assassin` / `storm_sorcery` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `horadric_arcanist.B` | `caster_t3_standard` (`22.5h`) | `42.40` | `3459.00` | `0.992` | **`0.983`** | `valkyrie_ranger` / `necrotic_artifice` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `zealot_penitent.A` | `attack_t3_standard` (`24h`) | `55.65` | `2568.42` | `0.990` | **`0.984`** | `primal_druid` / `horadric_arcanist` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `zealot_penitent.B` | `attack_t3_standard` (`24h`) | `76.62` | `4528.73` | `0.986` | **`1.356`** | `storm_sorcery` / `holy_crusader` (`WT1 30m`: PASS, `45000F`) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
+| `holy_crusader.A` | `caster_t3_standard` (`22.5h`) | `77.40` | `3410.64` | `0.986` | **`1.297`** | `necrotic_artifice` / `shadow_assassin` (`WT1 30m`: PASS, `45000F`) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
+| `holy_crusader.B` | `attack_t3_standard` (`24h`) | `52.05` | `2073.82` | `0.990` | **`0.902`** | `horadric_arcanist` / `valkyrie_ranger` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `shadow_assassin.A` | `caster_t3_standard` (`22.5h`) | `12.75` | `1471.43` | `0.998` | **`0.541`** | `zealot_penitent` / `primal_druid` (`WT1 30m`: PASS, `45000F`) | 高护甲反击/持续叠层慢热路线（生存稳定率 100%，长线首领与高压图占优） |
+| `shadow_assassin.B` | `attack_t3_standard` (`24h`) | `54.71` | `2763.33` | `0.990` | **`1.000`** | `holy_crusader` / `storm_sorcery` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `valkyrie_ranger.A` | `attack_t3_standard` (`24h`) | `67.70` | `2542.17` | `0.987` | **`1.066`** | `shadow_assassin` / `necrotic_artifice` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `valkyrie_ranger.B` | `attack_t3_standard` (`24h`) | `65.84` | `2584.84` | `0.988` | **`1.058`** | `primal_druid` / `horadric_arcanist` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
+| `primal_druid.A` | `caster_t3_standard` (`22.5h`) | `85.58` | `3021.29` | `0.984` | **`1.338`** | `storm_sorcery` / `zealot_penitent` (`WT1 30m`: PASS, `45000F`) | 高密度群怪/多段投射优势场景（+20%～+50% 专长区间，单体受效用系数约束无全面支配） |
+| `primal_druid.B` | `attack_t3_standard` (`24h`) | `38.91` | `3008.68` | `0.993` | **`0.917`** | `necrotic_artifice` / `holy_crusader` (`WT1 30m`: PASS, `45000F`) | 主流同投入日常综合效率处于桶中位数 ±20% 目标带内 |
 
 ---
 
@@ -157,7 +157,7 @@
 | 10 分钟常规 / 极端战斗帧耗 | 常规 `60 FPS`（`<16.6ms`）、移动 `30 FPS`（`<33.3ms`）；三档画质结算完全一致 | 常规 `15,000F`：`P50 = 0.04ms`、`P95 = 0.12ms`；极端多投射+召唤满编+佣兵 `15,000F`：`P50 = 0.04ms`、`P95 = 0.16ms`；无渲染/低画质/高画质功能摘要完全一致（`True`） | **PASS** |
 | 100 次装备对比 / 一键寻优 | 对比约 `100ms`；一键换装约 `1000ms`；深搜可随时取消 | `100` 次对比：`P50 = 0ms`、`P95 = 1ms`；`100` 次寻优+三组种子模拟：`P50 = 124ms`、`P95 = 147ms`；深搜取消响应 `13ms` | **PASS** |
 | 10 次 `8h` / `72h` 离线结算 | `8h <= 3000ms`、`72h <= 10000ms` | `10 × 8h`：`P50 = 14ms`、`P95 = 15ms`；`10 × 72h`：`P50 = 14ms`、`P95 = 16ms` | **PASS** |
-| 8 小时长挂浸泡（48 采样点）与 100 次切页 / 篝火 60s 静置 | 存档与日志有界、逻辑零漂移、切页无重复监听、篝火静置不耗逻辑 RNG | `48 × 10min` 采样最大快照 `1885 B`、最大日志 `0/512`、逻辑时钟漂移 `0F`；`11–17` 连续切页 `100` 次活跃路由监听恒为 `1`；17 号篝火四端视口（含离线静态降级与 `reducedMotion`）`8` 先驱热区均 `>=44×44px`，静置 `60s` 消耗逻辑 RNG `0` 次 | **PASS** |
+| 8 小时长挂浸泡（48 采样点）与 100 次切页 / 篝火 60s 静置 | 存档与日志有界、逻辑零漂移、切页无重复监听、篝火静置不耗逻辑 RNG | `48 × 10min` 采样最大快照 `17742 B`、最大环形日志 `512/512`（近 20 份离线报告上限有界）、逻辑时钟漂移 `0F`；`11–17` 连续切页 `100` 次按真实挂载/卸载生命周期计数：累计挂载 `100`、卸载 `99`、活跃路由监听恒为 `1`；17 号篝火四端视口（含离线静态降级与 `reducedMotion`）`8` 先驱热区均 `>=44×44px`，静置 `60s` 消耗逻辑 RNG `0` 次 | **PASS** |
 
 ---
 

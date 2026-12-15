@@ -704,6 +704,65 @@ export const MAX_BUILD_SHARE_CODE_LENGTH_V3 = 4096 as const;
  *  - Rejects future schema versions (`schema > V3_SCHEMA_VERSION`)
  *  - For valid V3 codes with unowned items (`合法缺件`), returns a read-only target preview with `grantsZeroPermissions: true`!
  */
+function decodeBase64UrlUtf8PureForGrailShareV3(b64url: string): string | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(b64url)) return null;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const bytes: number[] = [];
+  let buf = 0;
+  let bits = 0;
+  for (let i = 0; i < b64url.length; i++) {
+    const val = alphabet.indexOf(b64url[i]);
+    if (val < 0) return null;
+    buf = (buf << 6) | val;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buf >> bits) & 0xff);
+    }
+  }
+  try {
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+    }
+    let out = '';
+    for (let i = 0; i < bytes.length; ) {
+      const b0 = bytes[i++];
+      if (b0 < 0x80) {
+        out += String.fromCharCode(b0);
+      } else if ((b0 & 0xe0) === 0xc0) {
+        if (i >= bytes.length) return null;
+        const b1 = bytes[i++];
+        if ((b1 & 0xc0) !== 0x80) return null;
+        const cp = ((b0 & 0x1f) << 6) | (b1 & 0x3f);
+        if (cp < 0x80) return null;
+        out += String.fromCharCode(cp);
+      } else if ((b0 & 0xf0) === 0xe0) {
+        if (i + 1 >= bytes.length) return null;
+        const b1 = bytes[i++];
+        const b2 = bytes[i++];
+        if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80) return null;
+        const cp = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f);
+        if (cp < 0x800 || (cp >= 0xd800 && cp <= 0xdfff)) return null;
+        out += String.fromCharCode(cp);
+      } else if ((b0 & 0xf8) === 0xf0) {
+        if (i + 2 >= bytes.length) return null;
+        const b1 = bytes[i++];
+        const b2 = bytes[i++];
+        const b3 = bytes[i++];
+        if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80 || (b3 & 0xc0) !== 0x80) return null;
+        const cp = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+        if (cp < 0x10000 || cp > 0x10ffff) return null;
+        out += String.fromCodePoint(cp);
+      } else {
+        return null;
+      }
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export function validatePhantomBuildShareCodeV3(
   rawCode: string,
   snapshot: DomainSnapshotV3
@@ -712,17 +771,11 @@ export function validatePhantomBuildShareCodeV3(
   if (!trimmed) {
     return { ok: false, errorCode: 'EMPTY_CODE', userMessageZh: '请输入 V3 构筑分享码' };
   }
-  if (trimmed.length > MAX_BUILD_SHARE_CODE_LENGTH_V3) {
-    return {
-      ok: false,
-      errorCode: 'OVERSIZED_SHARE_CODE_REJECTED',
-      userMessageZh: `分享码长度超限（${trimmed.length} > ${MAX_BUILD_SHARE_CODE_LENGTH_V3}），已拒绝解析`,
-    };
-  }
   if (
     trimmed.startsWith('PD-BUILD-V1') ||
     trimmed.startsWith('PD-BUILD-V2') ||
-    trimmed.startsWith('PD-BUILD-')
+    trimmed.startsWith('PD-BUILD-') ||
+    /^(PD1\.|PD2\.|V2:|SANCTUARY_V2|CHRONICLE_V2)/i.test(trimmed)
   ) {
     return {
       ok: false,
@@ -730,11 +783,133 @@ export function validatePhantomBuildShareCodeV3(
       userMessageZh: '旧版（V1/V2）构筑分享码与 V3 规则不兼容，已拒绝导入',
     };
   }
+
+  // Canonical V3 `PD3.1.<base64url>` share code protocol (`AUTOMATION.md` §分享与导入 & `UI.md` X07)
+  const pdVerMatch = trimmed.match(/^PD(\d+\.\d+)\.(.*)$/s);
+  if (pdVerMatch) {
+    const verStr = pdVerMatch[1];
+    const b64Body = pdVerMatch[2];
+    if (verStr !== '3.1') {
+      const verNum = parseFloat(verStr);
+      return {
+        ok: false,
+        errorCode: verNum > 3.1 ? 'FUTURE_VERSION_REJECTED' : 'LEGACY_SHARE_CODE_REJECTED',
+        userMessageZh: `分享码版本 PD${verStr} 与当前 V3 (PD3.1) 不兼容`,
+      };
+    }
+    if (b64Body.length > 21856) {
+      return {
+        ok: false,
+        errorCode: 'OVERSIZED_SHARE_CODE_REJECTED',
+        userMessageZh: '分享码体积超过 16KiB 安全上限，已拒绝解析',
+      };
+    }
+    const jsonStr = decodeBase64UrlUtf8PureForGrailShareV3(b64Body);
+    if (!jsonStr || jsonStr.length > 16384) {
+      return {
+        ok: false,
+        errorCode: jsonStr && jsonStr.length > 16384 ? 'OVERSIZED_SHARE_CODE_REJECTED' : 'INVALID_FORMAT_REJECTED',
+        userMessageZh: 'PD3.1. 分享码编码损坏或体积超限',
+      };
+    }
+    if (/"(__proto__|constructor|prototype)"\s*:/.test(jsonStr)) {
+      return {
+        ok: false,
+        errorCode: 'INVALID_FORMAT_REJECTED',
+        userMessageZh: '分享码包含非法原型键，已拒绝解析',
+      };
+    }
+    let pd31: any;
+    try {
+      pd31 = JSON.parse(jsonStr);
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'INVALID_FORMAT_REJECTED',
+        userMessageZh: 'PD3.1. 分享码 JSON 载荷损坏',
+      };
+    }
+    if (!pd31 || typeof pd31 !== 'object' || Array.isArray(pd31) || pd31.v !== '3.1') {
+      return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: 'PD3.1. 分享码结构非法' };
+    }
+    const allowedPd31Keys = new Set([
+      'v',
+      'contentRev',
+      'title',
+      'pri',
+      'sec',
+      'route',
+      'secRoute',
+      'node',
+      'reqLevel',
+      'points',
+      'defIds',
+      'goal',
+      'tags',
+    ]);
+    for (const k of Object.keys(pd31)) {
+      if (!allowedPd31Keys.has(k)) {
+        return {
+          ok: false,
+          errorCode: 'LEGACY_SHARE_CODE_REJECTED',
+          userMessageZh: `检测到未授权字段 "${escapeHtmlPureV3(k)}"，分享码已拒绝`,
+        };
+      }
+    }
+    const validMasteries = new Set(ALL_ROUTE_KEYS_V3.map(k => k.split('.')[0]));
+    if (typeof pd31.pri !== 'string' || !validMasteries.has(pd31.pri)) {
+      return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: 'PD3.1. 分享码主专精非法' };
+    }
+    if (pd31.sec !== null && pd31.sec !== undefined && (typeof pd31.sec !== 'string' || !validMasteries.has(pd31.sec) || pd31.sec === pd31.pri)) {
+      return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: 'PD3.1. 分享码副专精非法' };
+    }
+    if (!Array.isArray(pd31.defIds) || pd31.defIds.length > 32) {
+      return { ok: false, errorCode: 'INVALID_FORMAT_REJECTED', userMessageZh: 'PD3.1. 分享码 defIds 列表非法' };
+    }
+    const validGrailSet = new Set(GRAIL_397_COLLECTION_REGISTRY_V3.map(g => g.grailKey));
+    const ownedDefIds = new Set(
+      Object.values(snapshot.ledger)
+        .filter(it => !it.flags.frozenHeritage && it.location.kind !== 'staging' && it.location.kind !== 'ground')
+        .map(it => it.defId)
+    );
+    const referencedGrailKeys: string[] = [];
+    for (const id of pd31.defIds) {
+      if (typeof id !== 'string' || id.startsWith('uid_') || !/^[A-Za-z0-9_.-]+$/.test(id)) {
+        return {
+          ok: false,
+          errorCode: 'INVALID_FORMAT_REJECTED',
+          userMessageZh: `分享码包含非法物品定义 ID：${escapeHtmlPureV3(id)}`,
+        };
+      }
+      if (validGrailSet.has(id)) {
+        referencedGrailKeys.push(id);
+      }
+    }
+    const missingGrailKeys = referencedGrailKeys.filter(k => !ownedDefIds.has(k));
+    return {
+      ok: true,
+      previewOnly: true,
+      grantsZeroPermissions: true,
+      heroTitle: escapeHtmlPureV3(pd31.title || 'V3 构筑目标预览'),
+      primaryMastery: pd31.pri,
+      secondaryMastery: typeof pd31.sec === 'string' ? pd31.sec : null,
+      referencedGrailKeys,
+      missingGrailKeys,
+    };
+  }
+
+  if (trimmed.length > MAX_BUILD_SHARE_CODE_LENGTH_V3) {
+    return {
+      ok: false,
+      errorCode: 'OVERSIZED_SHARE_CODE_REJECTED',
+      userMessageZh: `分享码长度超限（${trimmed.length} > ${MAX_BUILD_SHARE_CODE_LENGTH_V3}），已拒绝解析`,
+    };
+  }
   if (!trimmed.startsWith('PD-V3-BUILD:')) {
     return {
       ok: false,
       errorCode: 'INVALID_FORMAT_REJECTED',
-      userMessageZh: '无效的分享码前缀（须以 PD-V3-BUILD: 开头）',
+      userMessageZh: '无效的分享码前缀（须以 PD3.1. 或 PD-V3-BUILD: 开头）',
     };
   }
 

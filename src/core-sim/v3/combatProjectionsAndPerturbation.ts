@@ -31,8 +31,24 @@
  */
 
 import { type BattleAnalyticsLedgerV3, type BattleLedgerProjectionV3, type DeathRecap5sReportV3 } from './battleLedger';
-import { inspectSpeedBreakpointV3 } from './breakpoints';
-import { compileCharacterSnapshotV3, type CompiledCharacterSheetV3 } from './compiler';
+import {
+  BLEED_BASE_COEFF_PER_SEC_V3,
+  IGNITE_BASE_COEFF_PER_SEC_V3,
+  POISON_BASE_COEFF_PER_SEC_V3,
+} from './ailmentsAndReactions';
+import {
+  type ActionSpeedDriverV3,
+  calcActionFramesV3,
+  calcCooldownFramesV3,
+  calcPeriodicIntervalFramesV3,
+  inspectSpeedBreakpointV3,
+} from './breakpoints';
+import { computeWeaponHandVectorWV3, resolveTargetResistanceStep6V3, sumVec6, type TargetDefenseProfileV3, zeroVec6 } from './combatMath';
+import {
+  compileCharacterSnapshotV3,
+  type CompiledCharacterSheetV3,
+  evaluateCompiledSkillHitV3,
+} from './compiler';
 import { compareCodePointsV3 } from './cryptoSha256';
 import type { DefinitionRegistryV3 } from './definitions';
 import {
@@ -91,11 +107,20 @@ import {
   type EquipSlotV3,
   type IntentFailureV3,
   type ItemInstanceV3,
+  type NormalizedEffectV3,
   type RouteBranchV3,
   type SkillSlotKeyV3,
   V3_CONTENT_REV_S6,
   type Vec6,
 } from './types';
+import {
+  calcEffectiveSentryCapV3,
+  calcHeroBareSpellScaleSV3,
+  calcSummonCapacityV3,
+  compileMercenarySheetV3,
+  compileSummonWhitelistProfileV3,
+  compileTrapWhitelistProfileV3,
+} from './unitsAndSummons';
 
 // ==================== 1. Single-Variable Attribute Perturbation (`Q105, Q127, X10`) ====================
 
@@ -133,6 +158,37 @@ export interface CombatAnalyticsAndPerturbationViewV3 {
  * snapshot clone (`只在副本作单变量扰动，标注估算、场景和样本，不写实战日志，不新增训练入口`, `Q105, Q127, X10`).
  * Strictly filters out `0`-impact stats (`零影响不填榜`) and breaks ties by ASCII `statKey`.
  */
+function makePerturbationSyntheticEffectV3(spec: {
+  id: string;
+  key: string;
+  scope?: NormalizedEffectV3['scope'];
+  op: NormalizedEffectV3['op'];
+  rawValue: number;
+  normalizedValue: number;
+  unit: NormalizedEffectV3['unit'];
+}): NormalizedEffectV3 {
+  return {
+    id: spec.id,
+    key: spec.key,
+    scope: spec.scope ?? 'self',
+    op: spec.op,
+    rawValue: spec.rawValue,
+    normalizedValue: spec.normalizedValue,
+    unit: spec.unit,
+    condition: { kind: 'always' },
+    group: 'perturbation_probe',
+    limit: null,
+    sourceId: 'perturbation_clone_probe',
+    refId: null,
+    fromElement: null,
+    toElement: null,
+    matchTags: [],
+    icdFrames: null,
+    cooldownFrames: null,
+    originHand: 'global',
+  };
+}
+
 export function evaluateAttributePerturbationsV3(params: {
   snapshot: DomainSnapshotV3;
   slotId: string;
@@ -140,64 +196,628 @@ export function evaluateAttributePerturbationsV3(params: {
   liveLedger?: BattleAnalyticsLedgerV3 | null;
   lastDeathFrame?: number | null;
 }): CombatAnalyticsAndPerturbationViewV3 {
+  const slotOrig = params.snapshot.slots[params.slotId];
+  if (!slotOrig) {
+    throw new Error(`[V3 Perturbation] Missing slot "${params.slotId}"`);
+  }
   const baseCompiled = compileCharacterSnapshotV3(params.snapshot, params.slotId, params.registry);
   const kit = getRouteKitV3(baseCompiled.primaryMastery, baseCompiled.routeBranch);
-  const pTags = kit.skills.P.tagProfile;
-  const isSpell = pTags.mode === 'spell';
-  const isSummon = pTags.mode === 'summon';
-  const isTrap = pTags.mode === 'trap';
-  const isDot = pTags.nature === 'dot';
-
-  const evalSyntheticClearAndBossPower = (c: CompiledCharacterSheetV3, extraSyntheticMods?: Record<string, number>) => {
-    const m = extraSyntheticMods ?? {};
-    const wBase = c.mainHandWeapon.physBase * (1 + c.mainHandWeapon.localEdRatio + (m.local_ed ?? 0)) + (m.flat_ele ?? 0);
-    const sBase = c.spellScaleS + (m.spell_flat ?? 0);
-    const coreBase = isSummon
-      ? c.spellScaleS * (1 + (m.summon_dmg ?? 0)) * (1 + (m.summon_cap ?? 0) * 0.22)
-      : isTrap
-        ? c.spellScaleS * (1 + (m.trap_dmg ?? 0))
-        : isSpell
-          ? sBase
-          : Math.max(10, wBase);
-
-    const incPool =
-      1 +
-      c.effects.filter(e => e.op === 'inc').reduce((a, e) => a + Math.max(0, e.normalizedValue), 0) +
-      (m.inc_dmg ?? 0) +
-      (isSpell ? c.attributes.ene * 0.005 : c.attributes.str * 0.005);
-
-    const critMult = isDot || isSummon
-      ? 1.0 // DoTs and basic summons do not scale linearly off player crit (`持续不强制暴击、召唤不依赖本体法装`, Q127)
-      : 1 + Math.min(1, 0.05 + c.attributes.dex * 0.001 + (m.crit_chance ?? 0)) * (0.5 + (m.crit_mult ?? 0));
-
-    const driver = isTrap ? 'deploy' : isSpell ? 'fcr_normal' : 'ias';
-    const spdPts =
-      isTrap
-        ? c.speedsPctPts.deploy + (m.deploy ?? 0)
-        : isSpell
-          ? c.speedsPctPts.fcr + (m.fcr ?? 0)
-          : c.speedsPctPts.ias + (m.ias ?? 0);
-    const bp = inspectSpeedBreakpointV3(
-      driver,
-      spdPts,
-      driver === 'ias' ? c.mainHandWeapon.baseFrames : undefined
+  const routeKey = `${baseCompiled.primaryMastery}.${baseCompiled.routeBranch}`;
+  const activeMutex = baseCompiled.primaryTree.activeMutexNode;
+  const pSkill = kit.skills.P;
+  const qSkill = kit.skills.Q;
+  const pTags = pSkill.tagProfile;
+  const qTags = qSkill.tagProfile;
+  const hasSummonSkillInKit = Object.values(kit.skills).some(sk => sk.tagProfile.mode === 'summon');
+  const isSummonRoute =
+    routeKey === 'necrotic_artifice.A' ||
+    (hasSummonSkillInKit && routeKey !== 'primal_druid.B');
+  const isTrapRoute = pTags.mode === 'trap' || qTags.mode === 'trap';
+  const isSpellRoute = pTags.mode === 'spell' && !isSummonRoute && !isTrapRoute;
+  const isDotFocused =
+    pTags.nature === 'dot' ||
+    qTags.nature === 'dot' ||
+    routeKey === 'necrotic_artifice.B' ||
+    (routeKey === 'storm_sorcery.B' && slotOrig.routePolarity === 'fire') ||
+    (routeKey === 'primal_druid.B' && activeMutex === 'L') ||
+    baseCompiled.effects.some(
+      e =>
+        e.key === 'dmg_dot' ||
+        e.key === 'dmg_bleed' ||
+        e.key === 'dmg_ignite' ||
+        e.key === 'dmg_poison_dot' ||
+        e.key === 'ignite_chance' ||
+        e.key === 'bleed_chance' ||
+        e.key === 'poison_chance'
     );
-    const actionsPerSec = 25 / Math.max(4, bp.currentFrames);
 
-    const pierceFactor = 1 + (m.ele_pierce ?? 0) * 0.8;
-    const dotFactor = isDot ? 1 + (m.dot_multi ?? 0) * 1.35 : 1 + (m.dot_multi ?? 0) * 0.1;
-    const areaFactor = pTags.forms.includes('aoe') || pTags.forms.includes('projectile')
-      ? 1 + (m.proj_or_aoe ?? 0) * 0.28
-      : 1;
+  const curNode = MAP_NODE_BY_ID_V3[slotOrig.currentMapId] ?? MAP_NODE_BY_ID_V3.D1;
+  const mlvl = calcMapMonsterLevelV3({
+    nodeNumber: Math.max(1, curNode.nodeNumber),
+    difficulty: slotOrig.unlockedDifficulty ?? 'normal',
+    worldTier: slotOrig.unlockedWorldTier ?? 0,
+    isTerrorZone: false,
+  });
 
-    const clearScore = coreBase * incPool * critMult * actionsPerSec * pierceFactor * dotFactor * areaFactor;
-    const bossScore = coreBase * incPool * critMult * actionsPerSec * (pierceFactor * 1.15) * dotFactor * (1 + (c.maxLife / 2000) * 0.15);
-    return { clearScore, bossScore, frames: bp.currentFrames, nextDelta: bp.deltaToNextPctPts };
+  const primaryDriver: ActionSpeedDriverV3 = isTrapRoute
+    ? 'deploy'
+    : isSpellRoute
+      ? routeKey === 'storm_sorcery.A'
+        ? 'fcr_arc'
+        : 'fcr_normal'
+      : 'ias';
+
+  const getDriverSpeedPct = (c: CompiledCharacterSheetV3, drv: ActionSpeedDriverV3): number =>
+    drv === 'ias' ? c.speedsPctPts.ias : drv === 'deploy' ? c.speedsPctPts.deploy : c.speedsPctPts.fcr;
+
+  // Dominant active hero element (accounting for actual raw-row conversions & route polarity)
+  const detectDominantElement = (c: CompiledCharacterSheetV3): ElementV3 => {
+    const convTargets = new Map<ElementV3, number>();
+    for (const e of c.effects) {
+      if (e.op === 'convert' && e.toElement && e.normalizedValue > 0) {
+        if (isSummonRoute && e.scope === 'summon') {
+          convTargets.set(e.toElement, (convTargets.get(e.toElement) ?? 0) + e.normalizedValue);
+        } else if (!isSummonRoute && e.scope !== 'summon') {
+          convTargets.set(e.toElement, (convTargets.get(e.toElement) ?? 0) + e.normalizedValue);
+        }
+      }
+    }
+    let bestConvEl: ElementV3 | null = null;
+    let bestConvVal = 0;
+    for (const [el, v] of convTargets.entries()) {
+      if (v > bestConvVal) {
+        bestConvVal = v;
+        bestConvEl = el;
+      }
+    }
+    if (bestConvEl && bestConvVal >= 0.4) return bestConvEl;
+    if (routeKey === 'storm_sorcery.B') {
+      return slotOrig.routePolarity === 'fire' ? 'fire' : 'cold';
+    }
+    if (routeKey === 'valkyrie_ranger.B') return 'light';
+    if (routeKey === 'primal_druid.A') return activeMutex === 'R' ? 'fire' : 'cold';
+    const flatByEl: Record<ElementV3, number> = { phys: 0, fire: 0, cold: 0, light: 0, poison: 0, magic: 0 };
+    for (const e of c.effects) {
+      if (e.op === 'flat') {
+        for (const el of ELEMENT_ORDER_V3) {
+          if (e.key === `flat_attack_${el}` || e.key === `flat_spell_${el}` || e.key === `flat_generic_${el}`) {
+            flatByEl[el] += e.normalizedValue;
+          }
+        }
+      }
+    }
+    let bestFlatEl: ElementV3 | null = null;
+    let bestFlat = 15;
+    for (const el of ELEMENT_ORDER_V3) {
+      if (el !== 'phys' && flatByEl[el] > bestFlat) {
+        bestFlat = flatByEl[el];
+        bestFlatEl = el;
+      }
+    }
+    if (bestFlatEl) return bestFlatEl;
+    const qNonPhys = qTags.nativeElements.find(el => el !== 'phys');
+    if (qNonPhys && pTags.nativeElements[0] === 'phys' && qTags.mode === 'spell') return qNonPhys;
+    return pTags.nativeElements[0] ?? qTags.nativeElements[0] ?? 'phys';
   };
 
-  const baseScores = evalSyntheticClearAndBossPower(baseCompiled);
+  const domElem = detectDominantElement(baseCompiled);
 
-  // T1 upper-bound 10% perturbation candidates (`增加其T1上限10%，离散+1，取整至少1`)
+  const evaluateTrueMechanicalClearAndBoss = (
+    c: CompiledCharacterSheetV3,
+    snapForMerc: DomainSnapshotV3
+  ): { clearScore: number; bossScore: number; frames: number; nextDelta: number | null } => {
+    const sl = snapForMerc.slots[params.slotId]!;
+    const bp = inspectSpeedBreakpointV3(
+      primaryDriver,
+      getDriverSpeedPct(c, primaryDriver),
+      primaryDriver === 'ias' ? c.mainHandWeapon.baseFrames : undefined
+    );
+    const activeRouteCond = (eff: NormalizedEffectV3): boolean =>
+      eff.condition.kind === 'always' ||
+      (eff.condition.kind === 'route_is' && eff.condition.routeKey === routeKey) ||
+      (eff.condition.kind === 'node_is' && eff.condition.choice === activeMutex);
+
+    const sumStat = (key: string, scopeFilter?: NormalizedEffectV3['scope']): number => {
+      let s = 0;
+      for (const e of c.effects) {
+        if (e.key !== key) continue;
+        if (scopeFilter && e.scope !== scopeFilter) continue;
+        if (!activeRouteCond(e)) continue;
+        s += e.normalizedValue;
+      }
+      return s;
+    };
+    const hasGrant = (key: string): boolean =>
+      c.effects.some(e => e.key === key && e.normalizedValue > 0 && activeRouteCond(e));
+
+    const clearTarget: TargetDefenseProfileV3 = {
+      targetId: 'pert_pack_mob',
+      targetKind: 'monster',
+      level: mlvl,
+      armor: mlvl * 14,
+      baseResPctPts: [20, 30, 30, 30, 30, 25] as Vec6,
+      currentLife: 50000,
+      maxLife: 50000,
+      currentWard: 0,
+      isBoss: false,
+      isElite: false,
+    };
+    const bossTarget: TargetDefenseProfileV3 = {
+      targetId: 'pert_act_boss',
+      targetKind: 'monster',
+      level: mlvl + 3,
+      armor: (mlvl + 3) * 28,
+      baseResPctPts: [35, 55, 55, 55, 55, 45] as Vec6,
+      currentLife: 250000,
+      maxLife: 250000,
+      currentWard: 0,
+      isBoss: true,
+      isElite: true,
+    };
+    const calcElemResMult = (
+      el: ElementV3,
+      tgt: TargetDefenseProfileV3,
+      pierceVec: Vec6,
+      sunders: Readonly<Partial<Record<ElementV3, boolean>>>
+    ): number => {
+      const unitPre = zeroVec6();
+      const idx = ELEMENT_INDEX_V3[el];
+      unitPre[idx] = 1;
+      return resolveTargetResistanceStep6V3(unitPre, tgt, pierceVec, sunders, c.level).resMultiplier[idx];
+    };
+
+    const hpFloorRatio = sl.activeGoalConfig?.hpFloor ?? (routeKey === 'zealot_penitent.B' && activeMutex === 'R' ? 0.2 : 1.0);
+    const condBase = {
+      hpRatio: hpFloorRatio,
+      resources: {
+        fury: routeKey.startsWith('zealot_penitent') ? 60 : 0,
+        heat: routeKey === 'horadric_arcanist.A' ? 54 : routeKey === 'horadric_arcanist.B' ? 90 : 0,
+        charge: routeKey === 'shadow_assassin.B' ? 3 : 0,
+        bone: routeKey.startsWith('necrotic_artifice') ? 4 : 0,
+      },
+      activeWeaponFamily: c.mainHandWeapon.familyCode,
+    };
+
+    let clearDps = 0;
+    let bossDps = 0;
+
+    // 1. Direct / DoT / Field / Trigger evaluation for hero's unlocked P & Q skills (unless pure summon primary)
+    if (!c.quarantined && !isSummonRoute && !isTrapRoute) {
+      const evalSlotExpectedHit = (
+        skSlot: 'P' | 'Q',
+        routeCoeff: number,
+        addedEff: number,
+        tgt: typeof clearTarget,
+        enemyCount: number
+      ) => {
+        if (!c.primaryTree.slots[skSlot].unlocked) return { hitDmg: 0, rawPreDef: [0, 0, 0, 0, 0, 0] as Vec6, actionFrames: bp.currentFrames };
+        const skSpec = kit.skills[skSlot];
+        const drv: ActionSpeedDriverV3 =
+          skSpec.tagProfile.mode === 'spell'
+            ? routeKey === 'storm_sorcery.A'
+              ? 'fcr_arc'
+              : 'fcr_normal'
+            : 'ias';
+        const nonCrit = evaluateCompiledSkillHitV3({
+          compiled: c,
+          skillSlot: skSlot,
+          actionId: skSpec.skillId,
+          tagProfile: skSpec.tagProfile,
+          routeCoeff,
+          addedDamageEffectiveness: addedEff,
+          speedDriver: drv,
+          target: { ...tgt },
+          conditionContext: { ...condBase, enemyCount, isBoss: tgt.isBoss, isElite: tgt.isElite },
+          rolls: { critRoll: 0.999999 },
+        });
+        const crit = evaluateCompiledSkillHitV3({
+          compiled: c,
+          skillSlot: skSlot,
+          actionId: skSpec.skillId,
+          tagProfile: skSpec.tagProfile,
+          routeCoeff,
+          addedDamageEffectiveness: addedEff,
+          speedDriver: drv,
+          target: { ...tgt },
+          conditionContext: { ...condBase, enemyCount, isBoss: tgt.isBoss, isElite: tgt.isElite },
+          rolls: { critRoll: 0.0 },
+        });
+        const pCrit = skSpec.tagProfile.nature === 'dot' ? 0 : nonCrit.hitResult.critChanceUsed;
+        const expectedHit =
+          (1 - pCrit) * nonCrit.hitResult.effectiveTotal +
+          pCrit * crit.hitResult.effectiveTotal;
+        const dualWieldBonus =
+          skSpec.tagProfile.mode === 'attack' &&
+          c.offHandWeapon.weaponUid &&
+          c.offHandWeapon.physBase > 0
+            ? 1.08
+            : 1.0;
+        return {
+          hitDmg: expectedHit * dualWieldBonus,
+          rawPreDef: nonCrit.hitResult.ailmentBase,
+          actionFrames: nonCrit.actionFrames,
+        };
+      };
+
+      const pClear = evalSlotExpectedHit('P', 1.15, 1.0, clearTarget, 6);
+      const pBoss = evalSlotExpectedHit('P', 1.15, 1.0, bossTarget, 1);
+      const qUnlocked = c.primaryTree.slots.Q.unlocked;
+      const qClear = qUnlocked ? evalSlotExpectedHit('Q', 1.55, 1.25, clearTarget, 6) : pClear;
+      const qBoss = qUnlocked ? evalSlotExpectedHit('Q', 1.55, 1.25, bossTarget, 1) : pBoss;
+
+      // Multi-target coverage from projectiles, bow/ranged pierce, chain, split, return & AoE
+      const projBonus = Math.max(0, sumStat('projectile_count'));
+      const chainBonus = Math.max(0, sumStat('chain_count'));
+      const splitBonus = Math.max(0, sumStat('split_count'));
+      const usesBowPierce = routeKey === 'valkyrie_ranger.A';
+      const usesChainMechanic = routeKey === 'storm_sorcery.A' || routeKey === 'valkyrie_ranger.B';
+      const usesSplitMechanic = routeKey === 'valkyrie_ranger.B';
+      const usesMultiProj =
+        routeKey === 'valkyrie_ranger.A' ||
+        routeKey === 'horadric_arcanist.A' ||
+        routeKey === 'holy_crusader.A';
+      const isAoePrimary =
+        routeKey === 'storm_sorcery.B' ||
+        routeKey === 'horadric_arcanist.B' ||
+        routeKey === 'necrotic_artifice.B' ||
+        routeKey === 'primal_druid.A' ||
+        routeKey === 'zealot_penitent.B';
+      const hasProj = pTags.forms.includes('projectile') || qTags.forms.includes('projectile');
+      const hasField =
+        pTags.forms.includes('field') ||
+        qTags.forms.includes('field') ||
+        routeKey === 'holy_crusader.A' ||
+        routeKey === 'primal_druid.A';
+
+      const pierceRatio = usesBowPierce
+        ? c.playerCaps.pierceChanceRatio + Math.min(0.4, Math.max(0, sumStat('pierce_count')) * 0.15)
+        : 0;
+      const aoeIncBonus = isAoePrimary ? Math.max(0, sumStat('dmg_aoe')) : 0;
+      const reactionBonus =
+        routeKey === 'storm_sorcery.B'
+          ? Math.max(0, sumStat('dmg_reaction')) * 1.4 + Math.max(0, sumStat('chill_gain')) * 0.55
+          : routeKey === 'storm_sorcery.A' || routeKey === 'valkyrie_ranger.B'
+            ? Math.max(0, sumStat('shock_duration')) * 0.65
+            : 0;
+
+      const clearCoverage = isAoePrimary
+        ? Math.min(
+            6.5,
+            (2.7 + (hasGrant('authorize_shatter') ? 0.45 : 0) + (hasGrant('authorize_thermal_shock') ? 0.45 : 0)) *
+              (1 + aoeIncBonus + reactionBonus * 0.5)
+          )
+        : hasProj
+          ? Math.min(
+              6.5,
+              (1 + (usesMultiProj ? projBonus * 0.65 : 0)) *
+                (1 + pierceRatio * 0.85) +
+                (usesChainMechanic ? chainBonus * 0.75 : 0) +
+                (usesSplitMechanic ? splitBonus * 0.70 : 0) +
+                reactionBonus +
+                (hasGrant('authorize_shatter') ? 0.35 : 0)
+            )
+          : 1.45;
+
+      // Route-authentic mechanic multipliers (whirlwind + leech/fury on 4A; slam + paid-life/maxLife/ward on 4B; heat singularity + CD/ward on 3B; charge retention on 6B)
+      const routeStyleMult =
+        routeKey === 'zealot_penitent.A'
+          ? (1 + Math.max(0, sumStat('dmg_whirlwind')) * 1.15) *
+            (1 + Math.max(0, sumStat('attack_leech')) * 1.8 + Math.max(0, sumStat('fury_gain')) * 0.55)
+          : routeKey === 'zealot_penitent.B'
+            ? (1 + Math.max(0, sumStat('dmg_slam')) * 1.25 + Math.max(0, sumStat('dmg_low_life')) * 0.85) *
+              (1 + (c.maxLife / 2400) * 0.55 + Math.max(0, sumStat('life_paid_to_ward_ratio')) * 1.2)
+            : routeKey === 'horadric_arcanist.B'
+              ? (1 + Math.max(0, sumStat('heat_gain')) * 1.35 + aoeIncBonus * 0.9) *
+                (1 + (c.playerCaps.wardCap / 1200) * 0.35)
+              : routeKey === 'shadow_assassin.B'
+                ? 1 + 0.95 * c.playerCaps.chargeRetentionRatio + Math.max(0, sumStat('dmg_martial')) * 0.8
+                : 1.0 + reactionBonus * 0.35;
+
+      const bossMultiHit =
+        routeStyleMult *
+        (1 +
+          (hasProj && hasGrant('authorize_return') && !hasGrant('disable_return') ? 0.4 : 0) +
+          (hasProj && hasGrant('authorize_special_scatter') && !hasGrant('disable_special_scatter') ? 0.35 : 0));
+
+      // Cadence factoring cast/attack frames, cooldown recovery (3B / 4B / 7B / 6A Q-burst), and field period/duration
+      const usesCdBurst =
+        routeKey === 'horadric_arcanist.B' ||
+        routeKey === 'zealot_penitent.B' ||
+        routeKey === 'valkyrie_ranger.B';
+      const cdFrames = calcCooldownFramesV3(100, c.speedsPctPts.cdRecovery / 100);
+      const cdThroughputRaw = usesCdBurst ? 1 + (100 / Math.max(25, cdFrames) - 1) * (routeKey === 'horadric_arcanist.B' ? 2.4 : 0.85) : 1.0;
+      const cdThroughputMult = cdThroughputRaw;
+      const qWeight = qUnlocked ? Math.min(0.65, (usesCdBurst ? 35 : 25) / Math.max(35, cdFrames)) : 0;
+      const fieldPeriodMult =
+        (hasField
+          ? (25 / Math.max(5, calcPeriodicIntervalFramesV3(25, c.speedsPctPts.period / 100))) *
+            (1 + Math.max(0, sumStat('field_duration')) * 0.45)
+          : 1.0) * cdThroughputMult;
+
+      // RATA shield/armor scaling for holy_crusader.B & primal_druid.B bear (`36 RATA盾击` / `27 重甲巨熊`)
+      const rataBonus =
+        routeKey === 'holy_crusader.B'
+          ? (c.hasShieldEquipped ? 1.35 : 0.65) *
+            (1 + (c.armor / Math.max(200, mlvl * 30)) * 0.55 + c.playerCaps.blockRatio * 0.65)
+          : routeKey === 'primal_druid.B' && activeMutex === 'R'
+            ? 1 + (c.armor / Math.max(200, mlvl * 35)) * 0.45
+            : 1.0;
+      const reflectDps =
+        sumStat('reflect_phys') > 0
+          ? sumStat('reflect_phys') *
+            (1 + Math.max(0, sumStat('dmg_phys')) + Math.max(0, sumStat('dmg_all'))) *
+            (c.hasShieldEquipped ? 1.3 : 1.0) *
+            0.8
+          : 0;
+
+      // Triggered spell contribution (`08 法术触发弓`, `10 双持手弩`, `1A/6A` trigger chance)
+      const trigChanceSum = c.effects
+        .filter(e => e.op === 'trigger' || e.key === 'elem_trigger_chance' || e.key === 'hit_trigger_chance')
+        .reduce((acc, e) => acc + Math.max(0, e.normalizedValue), 0);
+      const triggerDpsBonus =
+        trigChanceSum > 0
+          ? Math.min(1.5, trigChanceSum) *
+            c.spellScaleS *
+            (1 + c.attributes.ene * 0.004 + Math.max(0, sumStat(`dmg_${domElem}`)) + Math.max(0, sumStat('dmg_all'))) *
+            (25 / Math.max(4, pClear.actionFrames))
+          : 0;
+
+      const pActionsPerSec = 25 / Math.max(4, pClear.actionFrames);
+      const qActionsPerSec = 25 / Math.max(4, qClear.actionFrames);
+      clearDps +=
+        (((1 - qWeight) * pClear.hitDmg * pActionsPerSec + qWeight * qClear.hitDmg * qActionsPerSec) *
+          clearCoverage *
+          routeStyleMult *
+          fieldPeriodMult *
+          rataBonus) +
+        reflectDps * 2.5 +
+        triggerDpsBonus * 1.6;
+      bossDps +=
+        (((1 - qWeight) * pBoss.hitDmg * pActionsPerSec + qWeight * qBoss.hitDmg * qActionsPerSec) *
+          bossMultiHit *
+          fieldPeriodMult *
+          rataBonus) +
+        reflectDps +
+        triggerDpsBonus;
+
+      // DoT DPS (`bleed`, `ignite`, `poison`): strictly independent of player crit (`持续不强制暴击`, Q127)!
+      const dotIncCommon = Math.max(0, sumStat('dmg_all')) + Math.max(0, sumStat('dmg_dot'));
+      const dotMoreMult = c.effects
+        .filter(e => e.op === 'more' && (e.key === 'dmg_all' || e.key === 'dmg_dot' || e.key === `dmg_${domElem}`))
+        .reduce((m, e) => m * Math.max(0, 1 + e.normalizedValue), 1);
+      const dotDurMult = 1 + Math.max(0, sumStat('ailment_duration')) * 0.25;
+
+      for (const [elIdx, coeff, chKey, spKey, maxStacks] of [
+        [0, BLEED_BASE_COEFF_PER_SEC_V3, 'bleed_chance', 'dmg_bleed', 3],
+        [1, IGNITE_BASE_COEFF_PER_SEC_V3, 'ignite_chance', 'dmg_ignite', 1],
+        [4, POISON_BASE_COEFF_PER_SEC_V3, 'poison_chance', 'dmg_poison_dot', 8],
+      ] as const) {
+        const el = ELEMENT_ORDER_V3[elIdx];
+        const baseB = Math.max(pBoss.rawPreDef[elIdx], qBoss.rawPreDef[elIdx]);
+        if (baseB <= 0) continue;
+        const appChance = Math.min(1, 0.20 + Math.max(0, sumStat(chKey)));
+        const expectedStacks = Math.min(maxStacks, appChance * pActionsPerSec * 4 * dotDurMult);
+        if (expectedStacks <= 0.05) continue;
+        const incTot = 1 + dotIncCommon + Math.max(0, sumStat(`dmg_${el}`)) + Math.max(0, sumStat(spKey));
+        const resMultClear = calcElemResMult(el, clearTarget, c.personalPiercePctPts, c.activeSunders);
+        const resMultBoss = calcElemResMult(el, bossTarget, c.personalPiercePctPts, c.activeSunders);
+        const rawDotDps = coeff * baseB * incTot * dotMoreMult * Math.max(1, expectedStacks);
+        clearDps += rawDotDps * resMultClear * (el === 'poison' && routeKey === 'necrotic_artifice.B' ? 3.2 : 1.5);
+        bossDps += rawDotDps * resMultBoss * dotDurMult;
+      }
+    }
+
+    // 2. Summon Whitelist DPS (`19 骷髅军团`, `20 单体魔像`, `21 元素召唤`, `28 雷霆兽群`): strictly independent of hero non-whitelist spell/crit gear (`召唤不依赖本体法装`, Q127)!
+    if (isSummonRoute || routeKey === 'primal_druid.B') {
+      const sumWl = compileSummonWhitelistProfileV3(c.effects);
+      const bareS = calcHeroBareSpellScaleSV3(c.level);
+      const bonusCap = c.effects
+        .filter(e => (e.key === 'summon_cap' || e.key === 'wolf_cap') && (e.op === 'flat' || e.op === 'grant'))
+        .reduce((acc, e) => acc + Math.floor(e.normalizedValue), 0);
+      const cmdAttr = Math.max(0, sumStat('command')) + Math.floor(c.level / 15);
+      const totalUnits = isSummonRoute
+        ? activeMutex === 'R'
+          ? 1 // Elite single golem (`20 单体巨型魔像`)
+          : calcSummonCapacityV3(cmdAttr, bonusCap)
+        : Math.max(1, 2 + bonusCap);
+      const isSingleGolemFocus = isSummonRoute && activeMutex === 'R';
+      const unitQuality = isSingleGolemFocus
+        ? 4.8 * (1 + sumWl.golemIasRatio * 1.4) * (1 + sumWl.summonLifeIncRatio * 0.55)
+        : 1.0;
+
+      const sumElem: ElementV3 = sumWl.combatEffects.some(
+        e => e.op === 'convert' && e.toElement === 'cold' && e.normalizedValue > 0
+      )
+        ? 'cold'
+        : routeKey === 'primal_druid.B'
+          ? 'light'
+          : 'phys';
+      const sumElIdx = ELEMENT_INDEX_V3[sumElem];
+
+      let sumInc = 1 + cmdAttr * 0.02;
+      let sumFlat = 0;
+      let sumMore = 1;
+      for (const se of sumWl.combatEffects) {
+        if (se.op === 'inc' && (se.key === 'dmg_summon' || se.key === 'dmg_construct' || se.key === `dmg_${sumElem}` || se.key === 'dmg_all')) {
+          sumInc += se.normalizedValue;
+        } else if (se.op === 'more' && (se.key === 'dmg_summon' || se.key === 'dmg_construct' || se.key === `dmg_${sumElem}`)) {
+          sumMore *= Math.max(0, 1 + se.normalizedValue);
+        } else if (se.op === 'flat' && se.key.startsWith('flat_summon_')) {
+          sumFlat += se.normalizedValue;
+        }
+      }
+      const sumCrit = Math.min(0.75, 0.05 + sumWl.summonCritChanceBonusRatio);
+      const effSumIas = isSingleGolemFocus ? sumWl.golemIasRatio : sumWl.summonIasRatio;
+      const sumAps = 25 / Math.max(6, Math.ceil(22 / Math.max(0.25, 1 + effSumIas)));
+      const resMultClear = calcElemResMult(sumElem, clearTarget, sumWl.personalPiercePctPts, sumWl.activeSunders);
+      const resMultBoss = calcElemResMult(sumElem, bossTarget, sumWl.personalPiercePctPts, sumWl.activeSunders);
+      const rawSumDps =
+        totalUnits *
+        unitQuality *
+        (bareS * 1.15 + sumFlat) *
+        Math.max(0.1, sumInc) *
+        sumMore *
+        (1 + sumCrit * 0.5) *
+        sumAps *
+        (isSummonRoute ? 1.0 : 0.45);
+      const summonSurvival = 1 + Math.min(0.4, sumWl.summonLifeIncRatio * 0.25);
+      clearDps += rawSumDps * resMultClear * (totalUnits > 1 ? 1.25 : 0.95);
+      bossDps += rawSumDps * resMultBoss * summonSurvival;
+    }
+
+    // 3. Trap / Sentry Whitelist Dual-Clock DPS (`38 机关陷阱`)
+    if (isTrapRoute) {
+      const trapWl = compileTrapWhitelistProfileV3(c.effects, c.speedsPctPts.deploy);
+      const bareS = calcHeroBareSpellScaleSV3(c.level);
+      const cap = calcEffectiveSentryCapV3(3, trapWl.bonusSentryCap);
+      const fireInterval = calcPeriodicIntervalFramesV3(25, trapWl.trapIasRatio);
+      const deployFrames = calcActionFramesV3({ driver: 'deploy', speedPctPts: c.speedsPctPts.deploy });
+      const uptimeFactor = Math.min(
+        1.0,
+        ((200 * (1 + trapWl.trapDurationIncRatio)) / Math.max(1, cap * deployFrames + 40)) * 0.65
+      );
+      const trapElem: ElementV3 = domElem === 'phys' ? 'light' : domElem;
+      const trapElIdx = ELEMENT_INDEX_V3[trapElem];
+      let trapInc = 1;
+      let trapFlat = 0;
+      let trapMore = 1;
+      for (const te of trapWl.combatEffects) {
+        if (te.op === 'inc' && (te.key === 'dmg_trap' || te.key === 'dmg_construct' || te.key === `dmg_${trapElem}` || te.key === 'dmg_all')) {
+          trapInc += te.normalizedValue;
+        } else if (te.op === 'more' && (te.key === 'dmg_trap' || te.key === 'dmg_construct' || te.key === `dmg_${trapElem}`)) {
+          trapMore *= Math.max(0, 1 + te.normalizedValue);
+        } else if (te.op === 'flat' && te.key.startsWith('flat_trap_')) {
+          trapFlat += te.normalizedValue;
+        }
+      }
+      const resMultClear = calcElemResMult(trapElem, clearTarget, trapWl.personalPiercePctPts, trapWl.activeSunders);
+      const resMultBoss = calcElemResMult(trapElem, bossTarget, trapWl.personalPiercePctPts, trapWl.activeSunders);
+      const overloadCdMult = 1 + (100 / Math.max(30, calcCooldownFramesV3(100, c.speedsPctPts.cdRecovery / 100)) - 1) * 0.35;
+      const rawTrapDps =
+        cap *
+        uptimeFactor *
+        overloadCdMult *
+        (bareS * 1.1 + trapFlat) *
+        Math.max(0.1, trapInc) *
+        trapMore *
+        (25 / Math.max(5, fireInterval));
+      clearDps += rawTrapDps * resMultClear * 2.1;
+      bossDps += rawTrapDps * resMultBoss * 1.15;
+    }
+
+    // 4. Mercenary Independent Sheet Contribution (`40 佣兵主输出` & active companion DPS)
+    if (sl.activeMercenaryId && sl.mercenaryAlive !== false) {
+      const mercSheet = compileMercenarySheetV3({
+        mercId: sl.activeMercenaryId,
+        ownerId: `hero:${params.slotId}`,
+        heroLevel: c.level,
+        equippedUids: sl.equippedUids,
+        ledger: snapForMerc.ledger,
+        registry: params.registry,
+        heroEffects: c.effects,
+      });
+      const mercElem: ElementV3 = mercSheet.mercId === 'act3_ironwolf' ? 'cold' : 'phys';
+      const mercW = computeWeaponHandVectorWV3(mercSheet.weaponHandStats);
+      const mercBase =
+        mercSheet.mercId === 'act3_ironwolf'
+          ? mercSheet.bareSpellScaleS * 1.25
+          : Math.max(mercSheet.bareSpellScaleS * 0.85, sumVec6(mercW));
+      const mercInc =
+        1 +
+        mercSheet.combatEffects
+          .filter(e => e.op === 'inc' && (e.key === 'dmg_mercenary' || e.key === 'dmg_all' || e.key === `dmg_${mercElem}`))
+          .reduce((a, e) => a + e.normalizedValue, 0);
+      const mercAps = 25 / Math.max(6, mercSheet.actionFrames);
+      const resMultBoss = calcElemResMult(mercElem, bossTarget, mercSheet.personalPiercePctPts, mercSheet.activeSunders);
+      const mercDps = mercBase * Math.max(0.1, mercInc) * mercAps * resMultBoss;
+      clearDps += mercDps * 1.15;
+      bossDps += mercDps * 1.25;
+    }
+
+    // 5. Boss encounter EHP stability multiplier (life, ward, mana shield, resistances, block, armor)
+    const avgElemRes =
+      (c.playerCaps.resistancesPctPts.fire +
+        c.playerCaps.resistancesPctPts.cold +
+        c.playerCaps.resistancesPctPts.light +
+        c.playerCaps.resistancesPctPts.poison) /
+      4;
+    const manaShieldPool = hasGrant('mana_shield_enable') ? c.maxMana * 0.4 : 0;
+    const ehpPool =
+      (c.maxLife + c.playerCaps.wardCap * 0.35 + manaShieldPool) *
+      (1 + Math.max(-0.5, avgElemRes / 200)) *
+      (1 + c.playerCaps.physDrRatio * 0.5 + c.playerCaps.blockRatio * 0.35);
+    const bossSurvivalFactor = 1 + Math.min(0.45, Math.log1p(Math.max(0, ehpPool) / 1500) * 0.14);
+
+    return {
+      clearScore: Math.max(1e-6, clearDps),
+      bossScore: Math.max(1e-6, bossDps * bossSurvivalFactor),
+      frames: bp.currentFrames,
+      nextDelta: bp.deltaToNextPctPts,
+    };
+  };
+
+  const baseScores = evaluateTrueMechanicalClearAndBoss(baseCompiled, params.snapshot);
+
+  const evalWithGearAttributeDelta = (attr: 'str' | 'dex' | 'vit' | 'ene', delta: number) =>
+    evalWithInjectedCompiledEffect(
+      [
+        makePerturbationSyntheticEffectV3({
+          id: `pert::attr_${attr}_${delta}`,
+          key: attr,
+          op: 'flat',
+          rawValue: delta,
+          normalizedValue: delta,
+          unit: 'point',
+        }),
+      ],
+      c => {
+        c.attributes[attr] = c.attributes[attr] + delta;
+        if (attr === 'vit') {
+          const incLife = c.effects
+            .filter(e => e.key === 'life' && e.op === 'inc')
+            .reduce((s, e) => s + e.normalizedValue, 0);
+          (c as { maxLife: number }).maxLife = c.maxLife + 4 * delta * Math.max(0.01, 1 + incLife);
+        } else if (attr === 'ene') {
+          const incMana = c.effects
+            .filter(e => e.key === 'mana' && e.op === 'inc')
+            .reduce((s, e) => s + e.normalizedValue, 0);
+          (c as { maxMana: number }).maxMana = c.maxMana + 2 * delta * Math.max(0, 1 + incMana);
+        } else if (attr === 'dex') {
+          c.playerCaps.dodgeRatio = Math.min(0.60, c.playerCaps.dodgeRatio + delta * 0.001);
+        }
+      }
+    );
+
+  const evalWithInjectedCompiledEffect = (
+    effectsToAdd: NormalizedEffectV3[],
+    extraPatch?: (cClone: CompiledCharacterSheetV3) => void
+  ) => {
+    const cClone: CompiledCharacterSheetV3 = {
+      ...baseCompiled,
+      attributes: { ...baseCompiled.attributes },
+      mainHandWeapon: {
+        ...baseCompiled.mainHandWeapon,
+        innateNonPhys: [...baseCompiled.mainHandWeapon.innateNonPhys] as Vec6,
+      },
+      offHandWeapon: {
+        ...baseCompiled.offHandWeapon,
+        innateNonPhys: [...baseCompiled.offHandWeapon.innateNonPhys] as Vec6,
+      },
+      speedsPctPts: { ...baseCompiled.speedsPctPts },
+      playerCaps: {
+        ...baseCompiled.playerCaps,
+        resistancesPctPts: { ...baseCompiled.playerCaps.resistancesPctPts },
+        resistanceCapsPctPts: { ...baseCompiled.playerCaps.resistanceCapsPctPts },
+      },
+      personalPiercePctPts: [...baseCompiled.personalPiercePctPts] as Vec6,
+      activeSunders: { ...baseCompiled.activeSunders },
+      effects: [...baseCompiled.effects, ...effectsToAdd],
+    };
+    if (extraPatch) extraPatch(cClone);
+    return evaluateTrueMechanicalClearAndBoss(cClone, params.snapshot);
+  };
+
+  // Single-variable `+max(1, round(T1_upper * 0.10))` & discrete `+1` perturbation candidates (`Q105, Q127`)
   const candidates: Array<{
     key: string;
     label: string;
@@ -207,118 +827,758 @@ export function evaluateAttributePerturbationsV3(params: {
   }> = [
     {
       key: 'attr.str',
-      label: '力量 (+10% T1)',
+      label: '力量 (+6 / +10% T1)',
       t1Upper: 60,
-      apply: () =>
-        evalSyntheticClearAndBossPower({
-          ...baseCompiled,
-          attributes: { ...baseCompiled.attributes, str: baseCompiled.attributes.str + 6 },
-        }),
+      apply: () => evalWithGearAttributeDelta('str', 6),
     },
     {
       key: 'attr.dex',
-      label: '敏捷 (+10% T1)',
+      label: '敏捷 (+6 / +10% T1)',
       t1Upper: 60,
-      apply: () =>
-        evalSyntheticClearAndBossPower({
-          ...baseCompiled,
-          attributes: { ...baseCompiled.attributes, dex: baseCompiled.attributes.dex + 6 },
-        }),
+      apply: () => evalWithGearAttributeDelta('dex', 6),
     },
     {
       key: 'attr.ene',
-      label: '精力 (+10% T1)',
+      label: '精力 (+6 / +10% T1)',
       t1Upper: 60,
-      apply: () =>
-        evalSyntheticClearAndBossPower({
-          ...baseCompiled,
-          attributes: { ...baseCompiled.attributes, ene: baseCompiled.attributes.ene + 6 },
-          maxMana: baseCompiled.maxMana + 12,
-        }),
+      apply: () => evalWithGearAttributeDelta('ene', 6),
     },
     {
       key: 'attr.vit',
-      label: '体力 (+10% T1)',
+      label: '体力 (+6 / +10% T1)',
       t1Upper: 60,
-      apply: () =>
-        evalSyntheticClearAndBossPower({
-          ...baseCompiled,
-          attributes: { ...baseCompiled.attributes, vit: baseCompiled.attributes.vit + 6 },
-          maxLife: baseCompiled.maxLife + 24,
-        }),
+      apply: () => evalWithGearAttributeDelta('vit', 6),
     },
     {
       key: 'mod.local_weapon_ed',
-      label: '本地武器增强伤害 (+14%)',
+      label: '本地武器物理增强 (+14%)',
       t1Upper: 140,
-      apply: () => (isSpell || isSummon || isTrap ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { local_ed: 0.14 })),
+      apply: () =>
+        baseCompiled.mainHandWeapon.physBase <= 0
+          ? baseScores
+          : evalWithInjectedCompiledEffect([], c => {
+              c.mainHandWeapon.localEdRatio += 0.14;
+            }),
     },
     {
-      key: 'mod.flat_elemental_attack',
-      label: '攻击元素点伤 (+12)',
+      key: `mod.flat_attack_${domElem}`,
+      label: `攻击${domElem}附加点伤 (+12)`,
       t1Upper: 120,
-      apply: () => (isSpell || isSummon || isTrap ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { flat_ele: 12 })),
+      apply: () =>
+        evalWithInjectedCompiledEffect([
+          makePerturbationSyntheticEffectV3({
+            id: `pert::flat_atk_${domElem}`,
+            key: `flat_attack_${domElem}`,
+            op: 'flat',
+            rawValue: 12,
+            normalizedValue: 12,
+            unit: 'point',
+          }),
+        ]),
+    },
+    {
+      key: `mod.flat_spell_${domElem}`,
+      label: `法术${domElem}附加点伤 (+12)`,
+      t1Upper: 120,
+      apply: () =>
+        evalWithInjectedCompiledEffect([
+          makePerturbationSyntheticEffectV3({
+            id: `pert::flat_spl_${domElem}`,
+            key: `flat_spell_${domElem}`,
+            op: 'flat',
+            rawValue: 12,
+            normalizedValue: 12,
+            unit: 'point',
+          }),
+        ]),
     },
     {
       key: 'mod.ias_pct',
-      label: '攻击速度 IAS (+4% / 跨档检测)',
+      label: '攻击速度 IAS (+4%)',
       t1Upper: 40,
-      apply: () => (isSpell || isSummon || isTrap ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { ias: Math.max(4, baseScores.nextDelta ?? 4) })),
+      apply: () =>
+        evalWithInjectedCompiledEffect(
+          [
+            makePerturbationSyntheticEffectV3({
+              id: 'pert::ias_4',
+              key: 'ias',
+              op: 'inc',
+              rawValue: 4,
+              normalizedValue: 0.04,
+              unit: 'pct_point',
+            }),
+          ],
+          c => {
+            c.speedsPctPts.ias += 4;
+          }
+        ),
     },
     {
       key: 'mod.fcr_pct',
-      label: '施法速度 FCR (+4% / 跨档检测)',
+      label: '施法速度 FCR (+4%)',
       t1Upper: 40,
-      apply: () => (!isSpell ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { fcr: Math.max(4, baseScores.nextDelta ?? 4) })),
+      apply: () =>
+        evalWithInjectedCompiledEffect(
+          [
+            makePerturbationSyntheticEffectV3({
+              id: 'pert::fcr_4',
+              key: 'fcr',
+              op: 'inc',
+              rawValue: 4,
+              normalizedValue: 0.04,
+              unit: 'pct_point',
+            }),
+          ],
+          c => {
+            c.speedsPctPts.fcr += 4;
+          }
+        ),
     },
     {
       key: 'mod.deploy_speed',
-      label: '机关部署速度 (+4% / 跨档检测)',
+      label: '机关部署速度 (+4%)',
       t1Upper: 40,
-      apply: () => (!isTrap ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { deploy: Math.max(4, baseScores.nextDelta ?? 4) })),
+      apply: () =>
+        evalWithInjectedCompiledEffect(
+          [
+            makePerturbationSyntheticEffectV3({
+              id: 'pert::deploy_4',
+              key: 'deploy_speed',
+              op: 'inc',
+              rawValue: 4,
+              normalizedValue: 0.04,
+              unit: 'pct_point',
+            }),
+          ],
+          c => {
+            c.speedsPctPts.deploy += 4;
+          }
+        ),
     },
     {
-      key: 'mod.crit_chance_and_mult',
-      label: '暴击率与暴伤 (+10% T1)',
-      t1Upper: 35,
-      apply: () => (isDot || isSummon ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { crit_chance: 0.04, crit_mult: 0.08 })),
+      key: 'mod.period_and_field',
+      label: '持续场周期频率与持续 (+5%)',
+      t1Upper: 50,
+      apply: () =>
+        evalWithInjectedCompiledEffect(
+          [
+            makePerturbationSyntheticEffectV3({
+              id: 'pert::field_dur_5',
+              key: 'field_duration',
+              op: 'inc',
+              rawValue: 5,
+              normalizedValue: 0.05,
+              unit: 'pct_point',
+            }),
+          ],
+          c => {
+            c.speedsPctPts.period += 5;
+          }
+        ),
+    },
+    {
+      key: 'mod.crit_chance',
+      label: '暴击率 (+3%)',
+      t1Upper: 30,
+      apply: () =>
+        isDotFocused && pTags.nature === 'dot'
+          ? baseScores
+          : evalWithInjectedCompiledEffect([], c => {
+              c.playerCaps.critChanceRatio = Math.min(
+                c.playerCaps.critChanceCapRatio,
+                c.playerCaps.critChanceRatio + 0.03
+              );
+            }),
+    },
+    {
+      key: 'mod.crit_damage',
+      label: '暴击伤害 (+6%)',
+      t1Upper: 60,
+      apply: () =>
+        isDotFocused && pTags.nature === 'dot'
+          ? baseScores
+          : evalWithInjectedCompiledEffect([], c => {
+              c.playerCaps.critMultiplier += 0.06;
+            }),
     },
     {
       key: 'mod.dot_damage_multi',
-      label: '持续异常伤害加成 (+10% T1)',
-      t1Upper: 50,
-      apply: () => (!isDot ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { dot_multi: 0.12 })),
+      label: '持续异常伤害加成 (+6%)',
+      t1Upper: 60,
+      apply: () =>
+        !isDotFocused
+          ? baseScores
+          : evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::dmg_dot_6',
+                key: 'dmg_dot',
+                op: 'inc',
+                rawValue: 6,
+                normalizedValue: 0.06,
+                unit: 'pct_point',
+              }),
+            ]),
     },
     {
-      key: 'mod.summon_damage_and_cap',
-      label: '召唤伤害与容量 (+1 离散单位)',
-      t1Upper: 1,
-      discrete: true,
-      apply: () => (!isSummon ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { summon_dmg: 0.15, summon_cap: 1 })),
+      key: 'mod.ailment_chance',
+      label: '异常施加几率与持续 (+4%)',
+      t1Upper: 40,
+      apply: () =>
+        !isDotFocused
+          ? baseScores
+          : evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::ail_ch_4',
+                key: domElem === 'fire' ? 'ignite_chance' : domElem === 'poison' ? 'poison_chance' : 'bleed_chance',
+                op: 'flat',
+                rawValue: 4,
+                normalizedValue: 0.04,
+                unit: 'pct_point',
+              }),
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::ail_dur_4',
+                key: 'ailment_duration',
+                op: 'inc',
+                rawValue: 4,
+                normalizedValue: 0.04,
+                unit: 'pct_point',
+              }),
+            ]),
     },
     {
-      key: 'mod.trap_damage',
-      label: '机关哨卫伤害 (+10% T1)',
-      t1Upper: 50,
-      apply: () => (!isTrap ? baseScores : evalSyntheticClearAndBossPower(baseCompiled, { trap_dmg: 0.14 })),
-    },
-    {
-      key: 'mod.elemental_pierce',
-      label: '对应元素抗性穿透 (+2%)',
+      key: `mod.pierce_${domElem}`,
+      label: `${domElem}抗性穿透 (+2%)`,
       t1Upper: 20,
-      apply: () => evalSyntheticClearAndBossPower(baseCompiled, { ele_pierce: 0.04 }),
+      apply: () =>
+        evalWithInjectedCompiledEffect(
+          [
+            makePerturbationSyntheticEffectV3({
+              id: `pert::pierce_${domElem}_2`,
+              key: `pierce_${domElem}`,
+              scope: isSummonRoute ? 'summon' : 'self',
+              op: 'flat',
+              rawValue: 2,
+              normalizedValue: 0.02,
+              unit: 'pct_point',
+            }),
+          ],
+          c => {
+            c.personalPiercePctPts[ELEMENT_INDEX_V3[domElem]] += 2;
+          }
+        ),
     },
     {
-      key: 'mod.projectile_or_aoe',
-      label: '额外投射物/范围覆盖 (+1 离散)',
+      key: 'mod.projectile_count',
+      label: '额外投射物数量 (+1 离散)',
       t1Upper: 1,
       discrete: true,
       apply: () =>
-        pTags.forms.includes('aoe') || pTags.forms.includes('projectile')
-          ? evalSyntheticClearAndBossPower(baseCompiled, { proj_or_aoe: 1 })
+        pTags.forms.includes('projectile') || qTags.forms.includes('projectile')
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::proj_1',
+                key: 'projectile_count',
+                op: 'flat',
+                rawValue: 1,
+                normalizedValue: 1,
+                unit: 'count',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.pierce_chance',
+      label: '投射物穿刺几率 (+5%)',
+      t1Upper: 50,
+      apply: () =>
+        routeKey === 'valkyrie_ranger.A'
+          ? evalWithInjectedCompiledEffect([], c => {
+              c.playerCaps.pierceChanceRatio = Math.min(1.0, c.playerCaps.pierceChanceRatio + 0.05);
+            })
+          : baseScores,
+    },
+    {
+      key: 'mod.chain_count',
+      label: '投射物连锁次数 (+1 离散)',
+      t1Upper: 1,
+      discrete: true,
+      apply: () =>
+        routeKey === 'storm_sorcery.A' || routeKey === 'valkyrie_ranger.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::chain_1',
+                key: 'chain_count',
+                op: 'flat',
+                rawValue: 1,
+                normalizedValue: 1,
+                unit: 'count',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.split_count',
+      label: '投射物分裂数量 (+1 离散)',
+      t1Upper: 1,
+      discrete: true,
+      apply: () =>
+        routeKey === 'valkyrie_ranger.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::split_1',
+                key: 'split_count',
+                op: 'flat',
+                rawValue: 1,
+                normalizedValue: 1,
+                unit: 'count',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.aoe_damage',
+      label: '范围技能伤害 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        !(pTags.forms.includes('aoe') || (qTags.forms.includes('aoe') && !pTags.forms.includes('projectile')) || routeKey === 'storm_sorcery.B' || routeKey === 'horadric_arcanist.B' || routeKey === 'necrotic_artifice.B')
+          ? baseScores
+          : evalWithInjectedCompiledEffect([
+          makePerturbationSyntheticEffectV3({
+            id: 'pert::dmg_aoe_8',
+            key: 'dmg_aoe',
+            op: 'inc',
+            rawValue: 8,
+            normalizedValue: 0.08,
+            unit: 'pct_point',
+          }),
+        ]),
+    },
+    {
+      key: 'mod.reaction_or_shock',
+      label: '元素反应/感电增幅 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        routeKey === 'storm_sorcery.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::dmg_react_8',
+                key: 'dmg_reaction',
+                op: 'inc',
+                rawValue: 8,
+                normalizedValue: 0.08,
+                unit: 'pct_point',
+              }),
+            ])
+          : routeKey === 'storm_sorcery.A' || routeKey === 'valkyrie_ranger.B'
+            ? evalWithInjectedCompiledEffect([
+                makePerturbationSyntheticEffectV3({
+                  id: 'pert::shock_dur_8',
+                  key: 'shock_duration',
+                  op: 'inc',
+                  rawValue: 8,
+                  normalizedValue: 0.08,
+                  unit: 'pct_point',
+                }),
+              ])
+            : baseScores,
+    },
+    {
+      key: 'mod.heat_gain',
+      label: '奥术炉温获取效率 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        routeKey === 'horadric_arcanist.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::heat_gain_8',
+                key: 'heat_gain',
+                op: 'inc',
+                rawValue: 8,
+                normalizedValue: 0.08,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.cd_recovery',
+      label: '冷却恢复速度 (+6%)',
+      t1Upper: 60,
+      apply: () =>
+        evalWithInjectedCompiledEffect(
+          [
+            makePerturbationSyntheticEffectV3({
+              id: 'pert::cd_rec_6',
+              key: 'cd_recovery',
+              op: 'flat',
+              rawValue: 6,
+              normalizedValue: 0.06,
+              unit: 'pct_point',
+            }),
+          ],
+          c => {
+            c.speedsPctPts.cdRecovery += 6;
+          }
+        ),
+    },
+    {
+      key: 'mod.ward_cap',
+      label: '护盾上限与吸收池 (+80)',
+      t1Upper: 800,
+      apply: () =>
+        routeKey === 'horadric_arcanist.B' || routeKey === 'zealot_penitent.B'
+          ? evalWithInjectedCompiledEffect([], c => {
+              c.playerCaps.wardCap += 80;
+            })
+          : baseScores,
+    },
+    {
+      key: 'mod.whirlwind_damage',
+      label: '旋风斩专精增伤 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        routeKey === 'zealot_penitent.A'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::dmg_ww_8',
+                key: 'dmg_whirlwind',
+                op: 'inc',
+                rawValue: 8,
+                normalizedValue: 0.08,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.attack_leech',
+      label: '攻击生命偷取 (+3%)',
+      t1Upper: 30,
+      apply: () =>
+        routeKey === 'zealot_penitent.A'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::atk_leech_3',
+                key: 'attack_leech',
+                op: 'flat',
+                rawValue: 3,
+                normalizedValue: 0.03,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.slam_damage',
+      label: '重击技能增伤 (+10%)',
+      t1Upper: 100,
+      apply: () =>
+        routeKey === 'zealot_penitent.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::dmg_slam_10',
+                key: 'dmg_slam',
+                op: 'inc',
+                rawValue: 10,
+                normalizedValue: 0.10,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.paid_life_to_ward',
+      label: '燃血转化护盾系数 (+6%)',
+      t1Upper: 60,
+      apply: () =>
+        routeKey === 'zealot_penitent.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::paid_ward_6',
+                key: 'life_paid_to_ward_ratio',
+                op: 'flat',
+                rawValue: 6,
+                normalizedValue: 0.06,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.charge_retention',
+      label: '聚气球保留率 (+5%)',
+      t1Upper: 50,
+      apply: () =>
+        routeKey === 'shadow_assassin.B'
+          ? evalWithInjectedCompiledEffect([], c => {
+              c.playerCaps.chargeRetentionRatio = Math.min(0.85, c.playerCaps.chargeRetentionRatio + 0.05);
+            })
+          : baseScores,
+    },
+    {
+      key: 'mod.summon_cap',
+      label: '召唤单位容量上限 (+1 离散)',
+      t1Upper: 1,
+      discrete: true,
+      apply: () =>
+        isSummonRoute && activeMutex !== 'R'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::sum_cap_1',
+                key: 'summon_cap',
+                scope: 'summon',
+                op: 'flat',
+                rawValue: 1,
+                normalizedValue: 1,
+                unit: 'count',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.command',
+      label: '统御属性 (+6 / +10% T1)',
+      t1Upper: 60,
+      apply: () =>
+        isSummonRoute && activeMutex !== 'R'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::cmd_6',
+                key: 'command',
+                op: 'flat',
+                rawValue: 6,
+                normalizedValue: 6,
+                unit: 'point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.summon_damage',
+      label: '召唤白名单伤害 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        isSummonRoute || routeKey === 'primal_druid.B'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::sum_dmg_8',
+                key: 'dmg_summon',
+                scope: 'summon',
+                op: 'inc',
+                rawValue: 8,
+                normalizedValue: 0.08,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.summon_ias',
+      label: '军团召唤攻速 (+6%)',
+      t1Upper: 60,
+      apply: () =>
+        isSummonRoute && activeMutex !== 'R'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::sum_ias_6',
+                key: 'summon_ias',
+                scope: 'summon',
+                op: 'inc',
+                rawValue: 6,
+                normalizedValue: 0.06,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.golem_ias',
+      label: '巨型魔像攻速 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        isSummonRoute && activeMutex === 'R'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::golem_ias_8',
+                key: 'golem_ias',
+                scope: 'summon',
+                op: 'inc',
+                rawValue: 8,
+                normalizedValue: 0.08,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.summon_life',
+      label: '召唤生物最大生命 (+10%)',
+      t1Upper: 100,
+      apply: () =>
+        isSummonRoute
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::sum_life_10',
+                key: 'summon_life',
+                scope: 'summon',
+                op: 'inc',
+                rawValue: 10,
+                normalizedValue: 0.10,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.summon_crit_chance',
+      label: '召唤生物暴击率 (+5%)',
+      t1Upper: 50,
+      apply: () =>
+        isSummonRoute && activeMutex === 'R'
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::sum_crit_5',
+                key: 'summon_crit_chance',
+                scope: 'summon',
+                op: 'flat',
+                rawValue: 5,
+                normalizedValue: 0.05,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.sentry_cap',
+      label: '哨卫塔数量上限 (+1 离散)',
+      t1Upper: 1,
+      discrete: true,
+      apply: () =>
+        isTrapRoute
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::sentry_cap_1',
+                key: 'sentry_cap',
+                scope: 'trap',
+                op: 'flat',
+                rawValue: 1,
+                normalizedValue: 1,
+                unit: 'count',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.trap_damage',
+      label: '机关白名单伤害 (+8%)',
+      t1Upper: 80,
+      apply: () =>
+        isTrapRoute
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::trap_dmg_8',
+                key: 'dmg_trap',
+                scope: 'trap',
+                op: 'inc',
+                rawValue: 8,
+                normalizedValue: 0.08,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.trap_ias',
+      label: '哨卫独立发射频率 (+6%)',
+      t1Upper: 60,
+      apply: () =>
+        isTrapRoute
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::trap_ias_6',
+                key: 'trap_ias',
+                scope: 'trap',
+                op: 'inc',
+                rawValue: 6,
+                normalizedValue: 0.06,
+                unit: 'pct_point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.flat_trap_elem',
+      label: '哨卫附加元素点伤 (+12)',
+      t1Upper: 120,
+      apply: () =>
+        isTrapRoute
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::flat_trap_12',
+                key: `flat_trap_${domElem === 'phys' ? 'light' : domElem}`,
+                scope: 'trap',
+                op: 'flat',
+                rawValue: 12,
+                normalizedValue: 12,
+                unit: 'point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.armor_and_block',
+      label: '护甲与持盾格挡 (+10% T1)',
+      t1Upper: 80,
+      apply: () =>
+        evalWithInjectedCompiledEffect([], c => {
+          (c as { armor: number }).armor = Math.round(c.armor * 1.08 + 60);
+          if (c.hasShieldEquipped) {
+            c.playerCaps.blockRatio = Math.min(0.75, c.playerCaps.blockRatio + 0.04);
+          }
+        }),
+    },
+    {
+      key: 'mod.reflect_thorns',
+      label: '荆棘物理反伤 (+15)',
+      t1Upper: 150,
+      apply: () =>
+        routeKey === 'holy_crusader.B' || baseCompiled.effects.some(e => e.key === 'reflect_phys')
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::reflect_15',
+                key: 'reflect_phys',
+                op: 'flat',
+                rawValue: 15,
+                normalizedValue: 15,
+                unit: 'point',
+              }),
+            ])
+          : baseScores,
+    },
+    {
+      key: 'mod.mercenary_power',
+      label: '佣兵伤害与光环协同 (+10%)',
+      t1Upper: 100,
+      apply: () =>
+        slotOrig.activeMercenaryId
+          ? evalWithInjectedCompiledEffect([
+              makePerturbationSyntheticEffectV3({
+                id: 'pert::merc_dmg_10',
+                key: 'dmg_mercenary',
+                scope: 'mercenary',
+                op: 'inc',
+                rawValue: 10,
+                normalizedValue: 0.10,
+                unit: 'pct_point',
+              }),
+            ])
           : baseScores,
     },
   ];
+
+  const objPref = slotOrig.activeGoalConfig?.objective ?? 'balanced';
+  const clearWeight = objPref === 'clear' ? 0.75 : objPref === 'boss' ? 0.30 : objPref === 'safety' ? 0.40 : 0.55;
+  const bossWeight = 1 - clearWeight;
 
   const rows: PerturbationRankingRowV3[] = [];
   for (const c of candidates) {
@@ -326,7 +1586,7 @@ export function evaluateAttributePerturbationsV3(params: {
     const res = c.apply();
     const clearGain = baseScores.clearScore > 0 ? (res.clearScore - baseScores.clearScore) / baseScores.clearScore : 0;
     const bossGain = baseScores.bossScore > 0 ? (res.bossScore - baseScores.bossScore) / baseScores.bossScore : 0;
-    const objGain = 0.55 * clearGain + 0.45 * bossGain;
+    const objGain = clearWeight * clearGain + bossWeight * bossGain;
     // Strictly omit zero-impact attributes (`零影响不填榜`)
     if (Math.abs(objGain) <= 1e-6) continue;
     rows.push({
@@ -338,7 +1598,7 @@ export function evaluateAttributePerturbationsV3(params: {
       relativeBossGainRatio: Math.round(bossGain * 10000) / 10000,
       relativeObjectiveGainRatio: Math.round(objGain * 10000) / 10000,
       crossesSpeedBreakpoint: res.frames < baseScores.frames,
-      scenarioNoteZh: '副本单变量扰动估算（6怪群清 60s + 单首领 120s 模型，未写入实战日志）',
+      scenarioNoteZh: '副本单变量扰动估算（6怪群清 60s + 单首领 120s 真实编译命中模型，未写入实战日志）',
     });
   }
 
@@ -385,6 +1645,27 @@ export function evaluateAttributePerturbationsV3(params: {
       ? params.liveLedger.buildDeathRecap5s(params.lastDeathFrame)
       : null;
 
+  // Compute true key-authorization / core-enabler removal loss ratio on an isolated clone (`关键授权移除`)
+  const strippedAuthCompiled: CompiledCharacterSheetV3 = {
+    ...baseCompiled,
+    hasShieldEquipped: routeKey === 'holy_crusader.B' ? false : baseCompiled.hasShieldEquipped,
+    activeSunders: {},
+    effects: baseCompiled.effects.filter(
+      e =>
+        !e.key.startsWith('authorize_') &&
+        !e.key.startsWith('sunder_') &&
+        e.key !== 'mana_shield_enable' &&
+        e.op !== 'convert'
+    ),
+  };
+  const strippedScores = evaluateTrueMechanicalClearAndBoss(strippedAuthCompiled, params.snapshot);
+  const baseCombined = clearWeight * baseScores.clearScore + bossWeight * baseScores.bossScore;
+  const strippedCombined = clearWeight * strippedScores.clearScore + bossWeight * strippedScores.bossScore;
+  const computedAuthLoss =
+    baseCombined > 0
+      ? Math.max(0, Math.min(0.99, Math.round(((baseCombined - strippedCombined) / baseCombined) * 10000) / 10000))
+      : 0;
+
   return {
     compiledDigestSha256: baseCompiled.compiledDigestSha256,
     hasTrainingGroundEntry: false,
@@ -398,7 +1679,7 @@ export function evaluateAttributePerturbationsV3(params: {
       sampleScenarioZh: '副本单变量 +10% T1 上限扰动（6敌清场 + 单首领，与实战分账严格分栏）',
       topRankedStats: rows,
       nextSpeedBreakpointDeltaPctPts: baseScores.nextDelta,
-      keyAuthorizationRemovalLossRatio: baseCompiled.hasShieldEquipped ? 0.45 : 0.25,
+      keyAuthorizationRemovalLossRatio: computedAuthLoss,
     },
   };
 }
@@ -438,7 +1719,7 @@ export function evaluatePage11CharmAndKeystoneMutationV3(params: {
       const elIdx = ELEMENT_INDEX_V3[lostSunderEl];
       const enemyBase = actRemove.sampleEnemyBaseResVec6?.[elIdx] ?? 110;
       const pierce = beforeComp.personalPiercePctPts[elIdx];
-      const beforeEnemyEff = enemyBase >= 100 ? Math.max(-100, 95 - Math.floor(pierce * 0.2)) : enemyBase - pierce;
+      const beforeEnemyEff = enemyBase >= 100 ? Math.max(-100, 95 - pierce * 0.2) : Math.max(-100, enemyBase - pierce);
       const afterEnemyEff = enemyBase >= 100 ? enemyBase : enemyBase - pierce;
       enemyBeforeAfter = {
         before: beforeEnemyEff,

@@ -2402,10 +2402,7 @@ function resolveHeroActionImpactV3(
 
   if (act.kind === 'projectile_batch' && act.projectileSpec) {
     let bonusProj = 0;
-    let bonusChain =
-      c.secondaryPool.transmutationOutputKey === 'projectile_chain_count'
-        ? c.secondaryPool.transmutationValue
-        : 0;
+    let bonusChain = 0;
     let bonusSplit = 0;
     let bonusPierce = 0;
     let returnGranted = Boolean(act.projectileSpec.returnAuthorized);

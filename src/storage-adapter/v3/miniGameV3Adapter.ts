@@ -93,7 +93,20 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
     const ns = buildV3NamespacePrefix(accountId, domain);
     const ptrTxt = await this.rawGet(`${ns}:pointer`);
     if (!ptrTxt) {
-      return { status: 'empty', snapshot: null, backupSnapshot: null };
+      const raw0 = await this.rawGet(`${ns}:slot_0`);
+      const raw1 = await this.rawGet(`${ns}:slot_1`);
+      if (!raw0 && !raw1) {
+        return { status: 'empty', snapshot: null, backupSnapshot: null };
+      }
+      this._readOnly = true;
+      const s0 = this.parseAndVerify(raw0, accountId, domain);
+      const s1 = this.parseAndVerify(raw1, accountId, domain);
+      return {
+        status: 'readonly_recovery',
+        snapshot: null,
+        backupSnapshot: s0 && s1 ? (s0.rev >= s1.rev ? s0 : s1) : (s0 || s1),
+        reason: 'MINIGAME_POINTER_MISSING_WITH_SLOT_DATA',
+      };
     }
     let ptr: MiniGamePointerV3 | null = null;
     try {
@@ -214,6 +227,16 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
         required: currentRev,
         actual: expectedRev,
         reason: `Revision mismatch on ${ns}: expected ${expectedRev}, found ${currentRev}`,
+      };
+    }
+    if (nextSnapshot.rev < expectedRev + 1) {
+      return {
+        ok: false,
+        code: 'STALE',
+        field: 'nextSnapshot.rev',
+        required: `>= ${expectedRev + 1}`,
+        actual: nextSnapshot.rev,
+        reason: `Revision must advance monotonically beyond ${expectedRev} on ${ns}, got ${nextSnapshot.rev}`,
       };
     }
 
@@ -345,5 +368,28 @@ export class MiniGameV3StorageAdapter implements IV3StorageAdapter {
       persistent: true,
       persistenceNotice: null,
     };
+  }
+
+  private buildAuxKvKey(accountId: string, recordKey: string): string {
+    if (!accountId || !/^[a-zA-Z0-9_-]+$/.test(accountId)) {
+      throw new Error(`[V3 MiniGame KV] Invalid accountId "${String(accountId)}"`);
+    }
+    if (!recordKey || !/^[a-zA-Z0-9_.-]+$/.test(recordKey)) {
+      throw new Error(`[V3 MiniGame KV] Invalid auxiliary recordKey "${String(recordKey)}"`);
+    }
+    return `pd:v3:${accountId}:aux:${recordKey}`;
+  }
+
+  async loadAuxiliaryRecord(accountId: string, recordKey: string): Promise<string | null> {
+    return this.rawGet(this.buildAuxKvKey(accountId, recordKey));
+  }
+
+  async saveAuxiliaryRecord(
+    accountId: string,
+    recordKey: string,
+    payloadJson: string
+  ): Promise<boolean> {
+    if (this._readOnly) return false;
+    return this.rawSet(this.buildAuxKvKey(accountId, recordKey), String(payloadJson));
   }
 }

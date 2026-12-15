@@ -1808,9 +1808,9 @@ export function evaluateAtlasWorkshopModel(): {
       groupKey = 'monster_tz';
       groupTitle = '恐怖地带等级与高阶产出';
       currentEffectText =
-        rk > 0 ? `当前生效：恐怖地带怪物等级 +${rk * 2}，高阶稀有词缀权重 +${rk * 15}%` : '当前生效：未点亮（+0 级）';
+        rk > 0 ? `当前生效：恐怖地带怪物等级 +${rk * 2}` : '当前生效：未点亮（+0 级）';
       nextEffectText =
-        rk >= maxRank ? '★ 已满级（最高 +6 怪等 / +45% 高阶权重）' : `下一级 (Lv.${rk + 1})：恐怖地带怪等 +${(rk + 1) * 2}，高阶权重 +${(rk + 1) * 15}%`;
+        rk >= maxRank ? '★ 已满级（最高 +6 怪等）' : `下一级 (Lv.${rk + 1})：恐怖地带怪等 +${(rk + 1) * 2}`;
     } else if (node.id === 'at_rune_echo') {
       groupKey = 'currency_worldstone';
       groupTitle = '高符与世界石共鸣';

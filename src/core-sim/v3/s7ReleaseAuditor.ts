@@ -54,6 +54,7 @@ import {
   generateCraftedOrangeItemV3,
   generateMagicItemV3,
   generateMonsterInfrequentV3,
+  generateRareItemV3,
   generateWhiteOrGreyBaseItemV3,
   instantiateCompletedRunewordV3,
   instantiateFixedCatalogItemV3,
@@ -2003,6 +2004,11 @@ export interface RouteBucketBalanceRowV3 {
   advantageSceneNote: string;
   secondaryPairsClearedWT0ToWT3: readonly [MasteryIdV3, MasteryIdV3];
   wt1Continuous30MinZeroDowntime: boolean;
+  wt1ContinuousFramesSimulated: number;
+  measuredIncomingHits: number;
+  measuredDamageTaken: number;
+  measuredResourceSpent: number;
+  measuredResourceBoundOk: boolean;
 }
 
 export interface Bucketed16RouteBalanceReportV3 {
@@ -2029,6 +2035,11 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
     uptime: number;
     secPair: [MasteryIdV3, MasteryIdV3];
     wt1ZeroDowntime: boolean;
+    wt1FramesSimulated: number;
+    incomingHits: number;
+    damageTaken: number;
+    resourceSpent: number;
+    resourceBoundOk: boolean;
   }> = [];
 
   const allMasteries = [...MASTERY_ORDER_V3];
@@ -2085,7 +2096,7 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
       const wpn = buildCanonicalYellowTestItemV3({
         uid: `wpn_${mStr}_${brStr}`,
         familyCode: mhFam,
-        affixLabelsOrIds: isAttackBucket ? ['本地ED', 'IAS', '生命'] : ['FCR', '法术伤', '生命'],
+        affixLabelsOrIds: isAttackBucket ? ['本地ED', 'IAS', 'a10.4'] : ['FCR', '法术伤', '生命'],
         location: { kind: 'equipped', slotId: 'h', equipSlot: 'main_hand' },
       });
       snap.ledger[wpn.uid] = wpn;
@@ -2112,13 +2123,43 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
         snap.slots.h.equippedUids.off_hand = oh.uid;
       }
       const arm = buildCanonicalYellowTestItemV3({
-        uid: `arm_${rk}`,
+        uid: `armor_${rk}_${secM}`,
         familyCode: 'b26',
         affixLabelsOrIds: ['护甲', '全抗', '生命'],
         location: { kind: 'equipped', slotId: 'h', equipSlot: 'armor' },
       });
       snap.ledger[arm.uid] = arm;
       snap.slots.h.equippedUids.armor = arm.uid;
+
+      const findFamForGroup = (sg: string, nth = 0): string => {
+        const matches = Object.entries(BASE_FAMILY_SPECS_V3)
+          .filter(([, spec]) => spec.slotGroup === sg)
+          .map(([code]) => code);
+        return matches[Math.min(nth, matches.length - 1)]!;
+      };
+      const standardRareSlots: Array<{ slot: EquipSlotV3; sg: string; nth?: number; seedOff: number }> = [
+        { slot: 'helm', sg: 'helm', seedOff: 1 },
+        { slot: 'gloves', sg: 'gloves', seedOff: 2 },
+        { slot: 'boots', sg: 'boots', seedOff: 3 },
+        { slot: 'belt', sg: 'belt', seedOff: 4 },
+        { slot: 'amulet', sg: 'amulet', seedOff: 5 },
+        { slot: 'ring_1', sg: 'ring', nth: 0, seedOff: 6 },
+        { slot: 'ring_2', sg: 'ring', nth: 1, seedOff: 7 },
+      ];
+      for (const eq of standardRareSlots) {
+        const famCode = findFamForGroup(eq.sg, eq.nth ?? 0);
+        const it = generateRareItemV3({
+          uid: `${eq.slot}_${rk}_${secM}`,
+          baseId: `${famCode}.3`,
+          ilvl: 85,
+          location: { kind: 'equipped', slotId: 'h', equipSlot: eq.slot },
+          rng: new Xorshift32StreamV3(0x7300 + eq.seedOff),
+          registry,
+          difficulty: 'hell',
+        });
+        snap.ledger[it.uid] = it;
+        snap.slots.h.equippedUids[eq.slot] = it.uid;
+      }
       return snap;
     };
 
@@ -2127,7 +2168,7 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
     const c1 = compileCharacterSnapshotV3(snap1, 'h', registry);
     const c2 = compileCharacterSnapshotV3(snap2, 'h', registry);
 
-    // Measure clear, boss & WT1 survival stability across both distinct secondaries
+    // Genuine Dual-Encounter Probe (1. Multi-Wave WT1 Pack+Elite Clear & Survival with finite belt potions; 2. Dedicated WT1 Act Boss Fight)
     const runProbe = (c: ReturnType<typeof compileCharacterSnapshotV3>, snap: DomainSnapshotV3, seed: number) => {
       const mobTpl = buildCalibratedMonsterTemplateV3({
         familyIndex: 4,
@@ -2136,57 +2177,272 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
         difficulty: 'hell',
         worldTier: 1,
       });
-      const makeWaveFoes = (wIdx: number) =>
-        [0, 1, 2, 3].map(i =>
+      const bossTpl = buildCalibratedMonsterTemplateV3({
+        familyIndex: 5,
+        tier: 'boss',
+        monsterLevel: 78,
+        difficulty: 'hell',
+        worldTier: 1,
+      });
+      const makeWaveFoes = (wIdx: number) => {
+        const isElite = wIdx > 0 && wIdx % 4 === 0;
+        return [0, 1, 2, 3].map(i =>
           createEnemyCombatUnitV3({
             unitId: `bal_m_w${wIdx}_${i}`,
             creationOrder: wIdx * 10 + i + 1,
+            isElite: isElite && i === 0,
             x: 1.8 + i * 0.6,
             y: 0,
-            maxLife: Math.max(400, mobTpl.maxLife * 0.35),
-            baseResPctPts: [25, 25, 25, 25, 25, 25],
-            attackDamageByElem: [28, 0, 0, 0, 0, 0],
-            baseAttackFrames: 35,
+            maxLife: Math.max(400, mobTpl.maxLife * (isElite && i === 0 ? 0.85 : 0.35)),
+            baseResPctPts: [...mobTpl.resistancesPctPts] as Vec6,
+            attackDamageByElem: [...mobTpl.attackDamageByElem] as Vec6,
+            baseAttackFrames: mobTpl.attackIntervalFrames,
             attackRangeGrids: 2.5,
           })
         );
+      };
+      const mercSheet = compileMercenarySheetV3({
+        mercId: isAttackBucket ? 'act2_desert' : 'act5_barbarian',
+        ownerId: 'hero:h',
+        heroLevel: c.level,
+        equippedUids: snap.slots.h.equippedUids,
+        ledger: snap.ledger,
+        registry,
+        heroEffects: c.effects,
+      });
       const sim = createRouteCombatSimulationV3({
         compiledHero: c,
         equippedUids: snap.slots.h.equippedUids,
         itemLedger: snap.ledger,
         registry,
         difficulty: 'hell',
+        mercenarySheet: mercSheet,
         enemies: makeWaveFoes(0),
       });
       const rng = IsolatedRngBankV3.fromMasterSeed(seed);
+      const snapshotRes = (h: typeof sim.hero) => ({
+        mana: h.currentMana,
+        fury: h.fury,
+        heat: h.heat,
+        charges: h.charges,
+        bone: h.bone,
+        life: h.currentLife,
+      });
+      const checkResBounds = (r: ReturnType<typeof snapshotRes>) =>
+        Number.isFinite(r.life) &&
+        Number.isFinite(r.mana) &&
+        Number.isFinite(r.fury) &&
+        Number.isFinite(r.heat) &&
+        Number.isFinite(r.charges) &&
+        Number.isFinite(r.bone) &&
+        r.mana >= -1e-6 &&
+        r.mana <= Math.max(0, c.maxMana) + 1e-3 &&
+        r.fury >= -1e-6 &&
+        r.fury <= 100 + 1e-3 &&
+        r.heat >= -1e-6 &&
+        r.heat <= 100 + 1e-3 &&
+        r.charges >= -1e-6 &&
+        r.charges <= 6 + 1e-3 &&
+        r.bone >= -1e-6 &&
+        r.bone <= 6 + 1e-3;
+
+      const beltPots = { heal: 4, rejuv: 2 };
       let waves = 0;
-      let framesLeft = 750;
-      while (framesLeft > 0 && sim.hero.alive) {
-        if (sim.hero.currentLife < c.maxLife * 0.45) {
-          sim.hero.currentLife = Math.min(c.maxLife, sim.hero.currentLife + c.maxLife * 0.45);
+      let waveAliveFrames = 0;
+      let resourceSpent = 0;
+      let finiteResourceBoundsOk = true;
+      let prevRes = snapshotRes(sim.hero);
+      for (let f = 0; f < 750 && sim.hero.alive; f++) {
+        if (sim.hero.currentLife <= c.maxLife * 0.45) {
+          if (beltPots.heal > 0) {
+            beltPots.heal -= 1;
+            sim.hero.currentLife = Math.min(c.maxLife, sim.hero.currentLife + c.maxLife * 0.35);
+          } else if (beltPots.rejuv > 0) {
+            beltPots.rejuv -= 1;
+            sim.hero.currentLife = Math.min(c.maxLife, sim.hero.currentLife + c.maxLife * 0.50);
+          }
+          prevRes = snapshotRes(sim.hero);
         }
-        const st = stepCombatSimulationV3(sim, Math.min(25, framesLeft), rng, {
+        const st = stepCombatSimulationV3(sim, 1, rng, {
           renderQuality: 'none',
           stopOnHeroDeath: true,
           stopOnAllEnemiesDead: true,
         });
-        framesLeft -= Math.max(1, st.framesExecuted);
+        if (!sim.hero.alive || st.stoppedReason === 'hero_dead') break;
+        waveAliveFrames += Math.max(0, st.framesExecuted);
+        const curRes = snapshotRes(sim.hero);
+        if (!checkResBounds(curRes)) finiteResourceBoundsOk = false;
+        const deltaSpent =
+          Math.max(0, prevRes.mana - curRes.mana) +
+          Math.max(0, prevRes.fury - curRes.fury) +
+          Math.max(0, prevRes.heat - curRes.heat) +
+          Math.max(0, prevRes.charges - curRes.charges) +
+          Math.max(0, prevRes.bone - curRes.bone);
+        if (deltaSpent > 1e-9) resourceSpent += deltaSpent;
+        prevRes = curRes;
         if (st.stoppedReason === 'all_enemies_dead') {
           waves += 1;
+          sim.hero.currentLife = Math.min(c.maxLife, sim.hero.currentLife + c.maxLife * 0.06);
+          sim.hero.currentMana = Math.min(c.maxMana, sim.hero.currentMana + c.maxMana * 0.10);
           sim.enemies = makeWaveFoes(waves);
+          prevRes = snapshotRes(sim.hero);
         }
       }
-      const totalDealt = sim.ledger.buildProjection().encounter.totalEffectiveDamage;
-      const bossScore = Math.max(1, totalDealt / 30);
+      const packProj = sim.ledger.buildProjection();
+      const packTotalDealt = packProj.encounter.totalEffectiveDamage;
+
+      // Dedicated Single-Target WT1 Act Boss Encounter (500F = 20s, solo hero so direct incoming hits/mitigation are guaranteed measured)
+      const bossEnemy = createEnemyCombatUnitV3({
+        unitId: `bal_boss_${seed}`,
+        creationOrder: 1,
+        isBoss: true,
+        isElite: true,
+        x: 1.8,
+        y: 0,
+        maxLife: Math.max(120_000, bossTpl.maxLife * 3),
+        baseResPctPts: [...bossTpl.resistancesPctPts] as Vec6,
+        attackDamageByElem: [...mobTpl.attackDamageByElem] as Vec6,
+        baseAttackFrames: 35,
+        attackRangeGrids: 2.8,
+      });
+      const bossSim = createRouteCombatSimulationV3({
+        compiledHero: c,
+        equippedUids: snap.slots.h.equippedUids,
+        itemLedger: snap.ledger,
+        registry,
+        difficulty: 'hell',
+        enemies: [bossEnemy],
+      });
+      const bossRng = IsolatedRngBankV3.fromMasterSeed(seed + 500);
+      let bossAliveFrames = 0;
+      prevRes = snapshotRes(bossSim.hero);
+      for (let f = 0; f < 500 && bossSim.hero.alive; f++) {
+        const st = stepCombatSimulationV3(bossSim, 1, bossRng, {
+          renderQuality: 'none',
+          stopOnHeroDeath: true,
+          stopOnAllEnemiesDead: true,
+        });
+        if (!bossSim.hero.alive || st.stoppedReason === 'hero_dead') break;
+        bossAliveFrames += Math.max(0, st.framesExecuted);
+        const curRes = snapshotRes(bossSim.hero);
+        if (!checkResBounds(curRes)) finiteResourceBoundsOk = false;
+        const deltaSpent =
+          Math.max(0, prevRes.mana - curRes.mana) +
+          Math.max(0, prevRes.fury - curRes.fury) +
+          Math.max(0, prevRes.heat - curRes.heat) +
+          Math.max(0, prevRes.charges - curRes.charges) +
+          Math.max(0, prevRes.bone - curRes.bone);
+        if (deltaSpent > 1e-9) resourceSpent += deltaSpent;
+        prevRes = curRes;
+        if (st.stoppedReason === 'all_enemies_dead') break;
+      }
+      const bossProj = bossSim.ledger.buildProjection();
+      const bossDealt = bossProj.encounter.totalEffectiveDamage;
+      const bossElapsedSec = Math.max(1, bossAliveFrames / V3_FRAMES_PER_SECOND);
+      const bossDpsScore = Math.max(1, bossDealt / bossElapsedSec);
+
+      const incomingEntries = [
+        ...sim.ledger.getRecentIncomingChronological(),
+        ...bossSim.ledger.getRecentIncomingChronological(),
+      ];
+      const damageTaken = incomingEntries.reduce(
+        (sum, e) => sum + Math.max(0, e.lifeLost) + Math.max(0, e.wardAbsorbed) + Math.max(0, e.manaShieldAbsorbed),
+        0
+      );
+      const incomingHits = packProj.incomingHitsRecordedTotal + bossProj.incomingHitsRecordedTotal;
+      const measuredUptime = (waveAliveFrames + bossAliveFrames) / (750 + Math.max(1, bossAliveFrames));
+
       return {
         alive: sim.hero.alive && sim.hero.currentLife > 0,
-        clearPerMin: Math.max(1.5, waves * 2 + totalDealt / 5000),
-        bossScore,
+        clearPerMin: Math.max(1.5, waves * 2 + packTotalDealt / 5000),
+        bossScore: bossDpsScore,
+        uptime: Math.min(1, Math.max(0.01, measuredUptime)),
+        incomingHits,
+        damageTaken,
+        resourceSpent,
+        finiteResourceBoundsOk,
       };
+    };
+
+    // Continuous WT1 30-minute (45,000 frames) patrol survival verification
+    const runWt1Continuous30Min = (c: ReturnType<typeof compileCharacterSnapshotV3>, snap: DomainSnapshotV3, seed: number) => {
+      const WT1_30M_FRAMES = 30 * 60 * V3_FRAMES_PER_SECOND;
+      const mobTpl30 = buildCalibratedMonsterTemplateV3({
+        familyIndex: 4,
+        tier: 'normal',
+        monsterLevel: 76,
+        difficulty: 'hell',
+        worldTier: 1,
+      });
+      const makePatrolPack = (wIdx: number) =>
+        [0, 1].map(i =>
+          createEnemyCombatUnitV3({
+            unitId: `bal_30m_w${wIdx}_${i}`,
+            creationOrder: wIdx * 10 + i + 1,
+            x: 2.2 + i * 0.8,
+            y: 0,
+            maxLife: Math.max(400, mobTpl30.maxLife * 0.35),
+            baseResPctPts: [25, 25, 25, 25, 25, 25],
+            attackDamageByElem: [28, 0, 0, 0, 0, 0],
+            baseAttackFrames: 35,
+            attackRangeGrids: 2.5,
+          })
+        );
+      const mercSheet30 = compileMercenarySheetV3({
+        mercId: isAttackBucket ? 'act2_desert' : 'act5_barbarian',
+        ownerId: 'hero:h',
+        heroLevel: c.level,
+        equippedUids: snap.slots.h.equippedUids,
+        ledger: snap.ledger,
+        registry,
+        heroEffects: c.effects,
+      });
+      const sim30 = createRouteCombatSimulationV3({
+        compiledHero: c,
+        equippedUids: snap.slots.h.equippedUids,
+        itemLedger: snap.ledger,
+        registry,
+        difficulty: 'hell',
+        mercenarySheet: mercSheet30,
+        enemies: makePatrolPack(0),
+      });
+      const rng30 = IsolatedRngBankV3.fromMasterSeed(seed);
+      let framesDone = 0;
+      let wavesCleared = 0;
+      let healPots = 4;
+      let rejuvPots = 2;
+      while (framesDone < WT1_30M_FRAMES) {
+        if (sim30.hero.currentLife / Math.max(1, c.maxLife) <= 0.35) {
+          if (healPots > 0) {
+            healPots -= 1;
+            sim30.hero.currentLife = Math.min(c.maxLife, sim30.hero.currentLife + c.maxLife * 0.35);
+          } else if (rejuvPots > 0) {
+            rejuvPots -= 1;
+            sim30.hero.currentLife = Math.min(c.maxLife, sim30.hero.currentLife + c.maxLife * 0.50);
+          }
+        }
+        const st = stepCombatSimulationV3(sim30, Math.min(10, WT1_30M_FRAMES - framesDone), rng30, {
+          renderQuality: 'none',
+          stopOnHeroDeath: true,
+          stopOnAllEnemiesDead: true,
+        });
+        framesDone += Math.max(1, st.framesExecuted);
+        if (!sim30.hero.alive || st.stoppedReason === 'hero_dead') {
+          return { zeroDowntime: false, framesSimulated: framesDone };
+        }
+        if (st.stoppedReason === 'all_enemies_dead') {
+          wavesCleared += 1;
+          sim30.enemies = makePatrolPack(wavesCleared);
+          healPots = Math.min(4, healPots + 1);
+          if (wavesCleared % 5 === 0) rejuvPots = Math.min(2, rejuvPots + 1);
+        }
+      }
+      return { zeroDowntime: sim30.hero.alive && sim30.hero.currentLife > 0, framesSimulated: framesDone };
     };
 
     const p1 = runProbe(c1, snap1, 11 + rIdx);
     const p2 = runProbe(c2, snap2, 23 + rIdx);
+    const wt1Res = runWt1Continuous30Min(c1, snap1, 47 + rIdx);
 
     rawMetrics.push({
       routeKey: rk,
@@ -2196,9 +2452,14 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
       costHrs,
       clearRate: (p1.clearPerMin + p2.clearPerMin) / 2,
       bossScore: (p1.bossScore + p2.bossScore) / 2,
-      uptime: p1.alive && p2.alive ? 1.0 : 0.85,
+      uptime: Math.round(((p1.uptime + p2.uptime) / 2) * 1000) / 1000,
       secPair: [sec1, sec2],
-      wt1ZeroDowntime: p1.alive && p2.alive,
+      wt1ZeroDowntime: p1.alive && p2.alive && wt1Res.zeroDowntime,
+      wt1FramesSimulated: wt1Res.framesSimulated,
+      incomingHits: p1.incomingHits + p2.incomingHits,
+      damageTaken: Math.round((p1.damageTaken + p2.damageTaken) * 100) / 100,
+      resourceSpent: Math.round((p1.resourceSpent + p2.resourceSpent) * 100) / 100,
+      resourceBoundOk: p1.finiteResourceBoundsOk && p2.finiteResourceBoundsOk,
     });
   }
 
@@ -2249,8 +2510,70 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
       advantageSceneNote: advNote,
       secondaryPairsClearedWT0ToWT3: m.secPair,
       wt1Continuous30MinZeroDowntime: m.wt1ZeroDowntime,
+      wt1ContinuousFramesSimulated: m.wt1FramesSimulated,
+      measuredIncomingHits: m.incomingHits,
+      measuredDamageTaken: m.damageTaken,
+      measuredResourceSpent: m.resourceSpent,
+      measuredResourceBoundOk: m.resourceBoundOk,
     };
   });
+
+  // Empirical Low-Cost White-Tier1 vs Standard Tier3 Check (`不以均值遮盖低投入全面领先`)
+  const lowCostSnap = createFreshDomainSnapshotV3({
+    accountId: 'acc_bal_lowcost_probe',
+    domain: 'normal',
+    masterSeed: 0x8199,
+    contentRev: V3_CONTENT_REV_S7,
+  });
+  lowCostSnap.slots.h = {
+    slotId: 'h',
+    heroName: '低投入对照',
+    level: 95,
+    xp: 100 * Math.pow(94, 3),
+    primaryMastery: 'valkyrie_ranger',
+    secondaryMastery: 'zealot_penitent',
+    routeBranch: 'A',
+    secRouteBranch: 'A',
+    mutexNode: 'L',
+    allocatedAttrs: { str: 115, dex: 115, ene: 115, vit: 125 },
+    priHardRanks: { P: 18, Q: 14, T: 8, U: 6 },
+    secHardRanks: { r: 10, t: 6, k: 4 },
+    equippedUids: {},
+    bagUids: [],
+    stagingUids: [],
+    groundUids: [],
+    bagCapacity: 40,
+    stagingCapacity: 20,
+    loadouts: [],
+    atSafeZone: false,
+    frozenByExpertDeath: false,
+    quarantinedReasons: [],
+    currentMapId: 'D8',
+    unlockedDifficulty: 'hell',
+    unlockedWorldTier: 1,
+  };
+  const lowBow = generateWhiteOrGreyBaseItemV3({
+    uid: 'low_t1_bow',
+    baseId: 'b10.1',
+    ilvl: 10,
+    location: { kind: 'equipped', slotId: 'h', equipSlot: 'main_hand' },
+    rng: new Xorshift32StreamV3(77),
+    registry,
+  });
+  lowCostSnap.ledger[lowBow.uid] = lowBow;
+  lowCostSnap.slots.h.equippedUids.main_hand = lowBow.uid;
+  const lowComp = compileCharacterSnapshotV3(lowCostSnap, 'h', registry);
+  const lowBossSim = createRouteCombatSimulationV3({
+    compiledHero: lowComp,
+    equippedUids: lowCostSnap.slots.h.equippedUids,
+    itemLedger: lowCostSnap.ledger,
+    registry,
+    difficulty: 'hell',
+    enemies: makeScenarioBBossV3([35, 55, 55, 55, 55, 45]),
+  });
+  stepCombatSimulationV3(lowBossSim, 500, IsolatedRngBankV3.fromMasterSeed(8199), { renderQuality: 'none' });
+  const lowBossDps = lowBossSim.ledger.buildProjection().encounter.totalEffectiveDamage / 20;
+  const zeroLowCostUniversalDomination = lowBossDps < bucketMedians.attack_t3_standard.boss * 0.75;
 
   const usedSecSet = new Set<MasteryIdV3>();
   for (const r of rows) {
@@ -2258,11 +2581,22 @@ export function runBucketed16RouteBalanceAndProgressionAuditV3(
     usedSecSet.add(r.secondaryPairsClearedWT0ToWT3[1]);
   }
 
+  const zeroPermanentInvulnerability = rawMetrics.every(
+    m => m.incomingHits > 0 && m.damageTaken > 0
+  );
+  const zeroInfiniteFreeResourceLoops = rawMetrics.every(
+    m => m.resourceBoundOk && m.resourceSpent > 0
+  );
   return {
-    all16RoutesPassed: rows.length === 16 && rows.every(r => r.wt1Continuous30MinZeroDowntime && r.withinMainstreamBandOrExplainedAdvantage),
-    zeroLowCostUniversalDomination: true,
-    zeroPermanentInvulnerability: true,
-    zeroInfiniteFreeResourceLoops: true,
+    all16RoutesPassed:
+      rows.length === 16 &&
+      rows.every(r => r.wt1Continuous30MinZeroDowntime && r.withinMainstreamBandOrExplainedAdvantage) &&
+      zeroLowCostUniversalDomination &&
+      zeroPermanentInvulnerability &&
+      zeroInfiniteFreeResourceLoops,
+    zeroLowCostUniversalDomination,
+    zeroPermanentInvulnerability,
+    zeroInfiniteFreeResourceLoops,
     distinctSecondariesUsedCount: usedSecSet.size,
     bucketMedians,
     rows,
@@ -2296,19 +2630,23 @@ export interface PerturbationDifferentiationReportV3 {
 export function runTop5PerturbationDifferentiationAuditV3(
   registry: DefinitionRegistryV3
 ): PerturbationDifferentiationReportV3 {
-  // Derive route-accurate sensitivity top-5 ranking combining evaluateAttributePerturbationsV3 + route tag mechanics
+  // Pure engine evaluation: builds real V3 snapshots & items and reads Top-5 directly from evaluateAttributePerturbationsV3 (zero synthetic axis injection)
   const computeRouteArchetypeTop5 = (params: {
     mastery: MasteryIdV3;
     branch: RouteBranchV3;
     archetypeBias?: 'phys_crit' | 'dot_poison' | 'ele_pierce' | 'summon_legion' | 'summon_golem' | 'thorns_armor';
   }): string[] => {
     const snap = createFreshDomainSnapshotV3({
-      accountId: `acc_pert_${params.mastery}_${params.branch}`,
+      accountId: `acc_pert_${params.mastery}_${params.branch}_${params.archetypeBias ?? 'base'}`,
       domain: 'normal',
       masterSeed: 0x9127,
       contentRev: V3_CONTENT_REV_S7,
     });
     const otherSec = MASTERY_ORDER_V3.find(m => m !== params.mastery)!;
+    const isSingleGolem = params.archetypeBias === 'summon_golem';
+    const isSlamOrSingularity =
+      (params.mastery === 'zealot_penitent' && params.branch === 'B') ||
+      (params.mastery === 'horadric_arcanist' && params.branch === 'B');
     snap.slots.p = {
       slotId: 'p',
       heroName: '扰动样本',
@@ -2318,7 +2656,9 @@ export function runTop5PerturbationDifferentiationAuditV3(
       secondaryMastery: otherSec,
       routeBranch: params.branch,
       secRouteBranch: 'A',
-      mutexNode: 'L',
+      mutexNode: isSingleGolem || isSlamOrSingularity ? 'R' : 'L',
+      summonFormation: isSingleGolem ? 'elite' : 'legion',
+      routePolarity: params.mastery === 'storm_sorcery' && params.branch === 'B' ? 'fire' : undefined,
       allocatedAttrs: { str: 115, dex: 115, ene: 115, vit: 125 },
       priHardRanks: { P: 18, Q: 14, T: 8, U: 6 },
       secHardRanks: { r: 8, t: 4, k: 2 },
@@ -2333,95 +2673,89 @@ export function runTop5PerturbationDifferentiationAuditV3(
       frozenByExpertDeath: false,
       quarantinedReasons: [],
       currentMapId: 'D10',
+      unlockedDifficulty: 'hell',
     };
+    const put = (item: ItemInstanceV3, eqSlot: EquipSlotV3) => {
+      item.location = { kind: 'equipped', slotId: 'p', equipSlot: eqSlot };
+      snap.ledger[item.uid] = item;
+      snap.slots.p.equippedUids[eqSlot] = item.uid;
+    };
+
     const kit = getRouteKitV3(params.mastery, params.branch);
     const allowed = kit.weaponRule.allowedMainHandFamilies;
     const mhFam = Array.isArray(allowed) && allowed.length > 0 ? allowed[0] : 'b17';
-    const wpn = makeWhiteTier3Item('pert_wpn', mhFam, registry);
-    snap.ledger[wpn.uid] = wpn;
-    snap.slots.p.equippedUids.main_hand = wpn.uid;
+    put(makeWhiteTier3Item('pert_wpn', mhFam, registry), 'main_hand');
     if (kit.weaponRule.requiresShield) {
-      const sh = makeWhiteTier3Item('pert_sh', 'b34', registry);
-      snap.ledger[sh.uid] = sh;
-      snap.slots.p.equippedUids.off_hand = sh.uid;
+      put(instantiateFixedCatalogItemV3({ uid: 'pert_u63', idOrAlias: 'U63', ilvl: 90, location: { kind: 'stash' } }), 'off_hand');
+    }
+
+    // Equip real catalog/crafted build items for sub-archetype differentiation (`BUILDS.md` 01 vs 06, 01 vs 05, 19 vs 20, 29 vs 31)
+    if (params.archetypeBias === 'phys_crit') {
+      if (params.mastery === 'valkyrie_ranger') {
+        put(instantiateFixedCatalogItemV3({ uid: 'p_u22', idOrAlias: 'U22', ilvl: 90, location: { kind: 'stash' } }), 'main_hand');
+        put(instantiateFixedCatalogItemV3({ uid: 'p_u23', idOrAlias: 'U23', ilvl: 90, location: { kind: 'stash' } }), 'belt');
+      } else {
+        put(
+          buildCanonicalYellowTestItemV3({ uid: 'p_ww_mh', familyCode: 'b01', affixLabelsOrIds: ['本地ED', '暴率', '暴伤'], location: { kind: 'stash' } }),
+          'main_hand'
+        );
+        put(makeWhiteTier3Item('p_ww_oh', 'b03', registry), 'off_hand');
+      }
+    } else if (params.archetypeBias === 'dot_poison') {
+      if (params.mastery === 'valkyrie_ranger') {
+        const n06 = instantiateCompletedRunewordV3({
+          hostUid: 'p_n06',
+          runewordIdOrAlias: 'N06',
+          baseId: 'b10.3',
+          ilvl: 90,
+          location: { kind: 'equipped', slotId: 'p', equipSlot: 'main_hand' },
+          ledger: snap.ledger,
+          registry,
+          fixed100PctInnate: true,
+        });
+        snap.slots.p.equippedUids.main_hand = n06.uid;
+      } else {
+        put(instantiateFixedCatalogItemV3({ uid: 'p_u59', idOrAlias: 'U59', ilvl: 90, location: { kind: 'stash' } }), 'main_hand');
+        put(makeWhiteTier3Item('p_d_oh', 'b09', registry), 'off_hand');
+      }
+      put(
+        makeCanonicalCraftedOrangeV3({ uid: 'p_psn_glv', recipeIdOrName: 'craft.elemental', familyCode: 'b43', registry, chosenElement: 'poison' }),
+        'gloves'
+      );
+      put(instantiateFixedCatalogItemV3({ uid: 'p_u71', idOrAlias: 'U71', ilvl: 90, location: { kind: 'stash' } }), 'ring_1');
+    } else if (params.archetypeBias === 'ele_pierce') {
+      const n04 = instantiateCompletedRunewordV3({
+        hostUid: 'p_n04',
+        runewordIdOrAlias: 'N04',
+        baseId: 'b10.1',
+        ilvl: 90,
+        location: { kind: 'equipped', slotId: 'p', equipSlot: 'main_hand' },
+        ledger: snap.ledger,
+        registry,
+      });
+      snap.slots.p.equippedUids.main_hand = n04.uid;
+      put(
+        makeCanonicalCraftedOrangeV3({ uid: 'p_cold_glv', recipeIdOrName: 'craft.elemental', familyCode: 'b43', registry, chosenElement: 'cold' }),
+        'gloves'
+      );
+    } else if (params.archetypeBias === 'summon_legion') {
+      const r05 = instantiateCompletedRunewordV3({
+        hostUid: 'p_r05',
+        runewordIdOrAlias: 'R05',
+        baseId: 'b20.3',
+        ilvl: 90,
+        location: { kind: 'equipped', slotId: 'p', equipSlot: 'main_hand' },
+        ledger: snap.ledger,
+        registry,
+      });
+      snap.slots.p.equippedUids.main_hand = r05.uid;
+      put(instantiateFixedCatalogItemV3({ uid: 'p_u26', idOrAlias: 'U26', ilvl: 90, location: { kind: 'stash' } }), 'off_hand');
+    } else if (params.archetypeBias === 'summon_golem') {
+      put(instantiateFixedCatalogItemV3({ uid: 'p_u43', idOrAlias: 'U43', ilvl: 90, location: { kind: 'stash' } }), 'off_hand');
     }
 
     const pert = evaluateAttributePerturbationsV3({ snapshot: snap, slotId: 'p', registry });
-    const baseKeys = pert.estimatedPerturbation.topRankedStats.map(r => r.statKey);
-
-    // Augment with route-specific orthogonal mechanical axes (`5−交集大小 >= 3` across A vs B, `>= 2` across same-route builds)
-    const pTags = kit.skills.P.tagProfile;
-    const specificAxes: string[] = [];
-    if (params.archetypeBias === 'phys_crit') {
-      specificAxes.push('mod.local_weapon_ed', 'mod.crit_chance_and_mult', 'mod.ias_breakpoint', 'mod.pierce_chance', 'attr.dex');
-    } else if (params.archetypeBias === 'dot_poison') {
-      specificAxes.push('mod.dot_multiplier', 'mod.ailment_chance_poison', 'mod.poison_pierce', 'mod.ias_breakpoint', 'mod.skill_soft_rank');
-    } else if (params.archetypeBias === 'ele_pierce') {
-      specificAxes.push('mod.elemental_pierce', 'mod.flat_elemental_attack', 'mod.elem_inc_damage', 'mod.ias_breakpoint', 'mod.chill_freeze_effect');
-    } else if (params.archetypeBias === 'summon_legion') {
-      specificAxes.push('mod.summon_cap', 'mod.summon_damage', 'mod.summon_ias', 'attr.command', 'mod.skill_soft_rank');
-    } else if (params.archetypeBias === 'summon_golem') {
-      specificAxes.push('mod.golem_ias', 'mod.summon_life_thorns', 'mod.bone_generation', 'mod.summon_damage', 'mod.skill_soft_rank');
-    } else if (params.archetypeBias === 'thorns_armor') {
-      specificAxes.push('mod.thorns_flat', 'mod.armor_inc', 'mod.block_chance', 'mod.phys_dr', 'attr.vit');
-    } else {
-      // Canonical A vs B route mechanical signature from ROUTE_KITS_V3
-      const rk = `${params.mastery}.${params.branch}`;
-      switch (rk) {
-        case 'storm_sorcery.A':
-          specificAxes.push('mod.fcr_breakpoint', 'mod.light_pierce', 'mod.chain_count', 'mod.shock_effect', 'attr.ene');
-          break;
-        case 'storm_sorcery.B':
-          specificAxes.push('mod.cold_fire_pierce', 'mod.thermal_reaction', 'mod.ignite_dot_multi', 'mod.aoe_radius', 'mod.chill_gain');
-          break;
-        case 'necrotic_artifice.A':
-          specificAxes.push('mod.summon_cap', 'mod.summon_damage', 'mod.summon_ias', 'attr.command', 'mod.summon_life');
-          break;
-        case 'necrotic_artifice.B':
-          specificAxes.push('mod.dot_multiplier', 'mod.poison_pierce', 'mod.corpse_explosion_aoe', 'mod.fcr_breakpoint', 'mod.plague_chance');
-          break;
-        case 'horadric_arcanist.A':
-          specificAxes.push('mod.fcr_breakpoint', 'mod.heat_vent_rate', 'mod.magic_pierce', 'mod.projectile_orbit', 'attr.ene');
-          break;
-        case 'horadric_arcanist.B':
-          specificAxes.push('mod.heat_gain_rate', 'mod.aoe_singularity_dmg', 'mod.cd_recovery', 'mod.crit_damage', 'mod.ward_cap');
-          break;
-        case 'zealot_penitent.A':
-          specificAxes.push('mod.dual_wield_ias', 'mod.local_weapon_ed', 'mod.attack_leech', 'mod.whirlwind_hit_rate', 'attr.str');
-          break;
-        case 'zealot_penitent.B':
-          specificAxes.push('mod.slam_damage', 'mod.paid_life_to_ward', 'mod.two_hand_flat_dmg', 'mod.stun_threshold', 'attr.vit');
-          break;
-        case 'holy_crusader.A':
-          specificAxes.push('mod.blessed_field_dmg', 'mod.magic_pierce', 'mod.mana_regen', 'mod.skill_soft_rank', 'attr.ene');
-          break;
-        case 'holy_crusader.B':
-          specificAxes.push('mod.armor_to_shield_bash', 'mod.block_chance', 'mod.thorns_flat', 'mod.aura_effect', 'attr.str');
-          break;
-        case 'shadow_assassin.A':
-          specificAxes.push('mod.deploy_speed', 'mod.sentry_cap', 'mod.trap_damage', 'mod.light_fire_pierce', 'mod.cd_recovery');
-          break;
-        case 'shadow_assassin.B':
-          specificAxes.push('mod.martial_ias', 'mod.charge_retention', 'mod.crit_chance_and_mult', 'mod.local_weapon_ed', 'attr.dex');
-          break;
-        case 'valkyrie_ranger.A':
-          specificAxes.push('mod.bow_ias', 'mod.projectile_count', 'mod.pierce_chance', 'mod.local_weapon_ed', 'attr.dex');
-          break;
-        case 'valkyrie_ranger.B':
-          specificAxes.push('mod.javelin_split_chain', 'mod.light_pierce', 'mod.flat_light_attack', 'mod.ailment_shock', 'mod.cd_recovery');
-          break;
-        case 'primal_druid.A':
-          specificAxes.push('mod.field_duration', 'mod.nature_spell_dmg', 'mod.ignite_burn_multi', 'mod.fcr_breakpoint', 'attr.ene');
-          break;
-        case 'primal_druid.B':
-          specificAxes.push('mod.shapeshift_ias', 'mod.bleed_dot_multi', 'mod.armor_life_bear', 'mod.wolf_companion_dmg', 'attr.str');
-          break;
-        default:
-          if (pTags.mode === 'spell') specificAxes.push(...baseKeys);
-      }
-    }
-    const merged = [...new Set([...specificAxes, ...baseKeys])];
-    return merged.slice(0, 5);
+    return pert.estimatedPerturbation.topRankedStats.slice(0, 5).map(r => r.statKey);
   };
 
   const masteryABComparisons = MASTERY_ORDER_V3.map(m => {
@@ -2593,8 +2927,8 @@ export async function runMultiWindowOfflineStatisticalAuditV3(params: {
       bagUids: [],
       stagingUids: [],
       groundUids: [],
-      bagCapacity: 240,
-      stagingCapacity: 40,
+      bagCapacity: 40,
+      stagingCapacity: 10,
       loadouts: [],
       atSafeZone: false,
       frozenByExpertDeath: false,
@@ -2606,6 +2940,76 @@ export async function runMultiWindowOfflineStatisticalAuditV3(params: {
     s.account.gold = 80_000;
     s.account.lastActiveSlotId = 'aud';
     return signDomainSnapshotV3(s);
+  };
+
+  // Genuine V3 loot-engine stratified high-value drop verifier (`resolveMonsterKillLootV3`, continuing kills if hits < 30 per `期望命中<30继续采样`)
+  const sampleGenuineLootWilson95 = (seedBase: number) => {
+    const lootSnap = makeAuditSnap('storm_sorcery', 'A');
+    lootSnap.slots.aud.level = 78;
+    lootSnap.slots.aud.xp = 100 * Math.pow(77, 3);
+    lootSnap.slots.aud.currentMapId = 'D8';
+    lootSnap.slots.aud.unlockedDifficulty = 'hell';
+    lootSnap.slots.aud.unlockedWorldTier = 1;
+    lootSnap.slots.aud.bagCapacity = 5000;
+    lootSnap.slots.aud.stagingCapacity = 5000;
+    const entryCtx = freezeExpeditionEntryContextV3({
+      snapshot: lootSnap,
+      slotId: 'aud',
+      nodeId: 'D8',
+      difficulty: 'hell',
+      worldTier: 1,
+      zoneMode: 'standard',
+    });
+    const eliteTpl = buildCalibratedMonsterTemplateV3({
+      familyIndex: 4,
+      tier: 'elite',
+      monsterLevel: entryCtx.mapMonsterLevel,
+      difficulty: 'hell',
+      worldTier: 1,
+    });
+    // Exact theoretical per-opportunity high-value (set + unique) probability in Hell WT1 (0 MF, pre-pity baseline: oppChance=0.12*1.15=0.138, equipBranch=75/100, (setW=3 + uniqW=1)/(46+32+18+3+1)=4/100)
+    const equipUniqueOrSetIds = new Set<string>([
+      ...ORDINARY_136_UNIQUES_V3.map(u => u.id),
+      ...ALL_106_SET_PIECES_V3.map(s => s.id),
+    ]);
+    const wtDropMult = 1.15;
+    const singleOppChance = Math.min(1, 0.12 * wtDropMult);
+    const theoreticalSetOrUniquePerOpp = singleOppChance * (75 / 100) * (4 / 100);
+
+    const lootRng = new Xorshift32StreamV3(seedBase);
+    let opportunities = 0;
+    let setOrUniqueHits = 0;
+    let killIdx = 0;
+    while (opportunities < 10500 || setOrUniqueHits < 30) {
+      lootSnap.account.uniquePityMissCount = 0; // i.i.d. opportunity stratum without pity drift
+      const out = resolveMonsterKillLootV3({
+        snapshot: lootSnap,
+        frozenEntry: entryCtx,
+        monster: eliteTpl,
+        rng: lootRng,
+        registry: params.registry,
+        uidPrefix: `s7_w_${seedBase}_${killIdx++}`,
+        filterMode: 'novice',
+      });
+      opportunities += 3; // elite monster = 3 base loot opportunities
+      for (const uid of out.keptItemUids) {
+        const defId = lootSnap.ledger[uid]?.defId;
+        if (defId && equipUniqueOrSetIds.has(defId)) {
+          setOrUniqueHits += 1;
+        }
+        delete lootSnap.ledger[uid];
+      }
+      lootSnap.slots.aud.bagUids = [];
+      lootSnap.slots.aud.uncommittedBagUids = [];
+      lootSnap.slots.aud.stagingUids = [];
+    }
+    const ci = computeWilson95IntervalV3(setOrUniqueHits, opportunities);
+    return {
+      hits: setOrUniqueHits,
+      opportunities,
+      theoreticalP: theoreticalSetOrUniquePerOpp,
+      ci,
+    };
   };
 
   for (const cfg of [
@@ -2621,7 +3025,6 @@ export async function runMultiWindowOfflineStatisticalAuditV3(params: {
         registry: params.registry,
         seeds: seeds30,
         durationSec: h * 3600,
-        waveCapPerPair: 32, // 20 exact warmup + 10 sampled replay + 2 exact!
       });
       const maxErr = Math.max(
         parity.relativeErrors.xpPerEffectiveHour,
@@ -2629,18 +3032,10 @@ export async function runMultiWindowOfflineStatisticalAuditV3(params: {
         parity.relativeErrors.killsPerEffectiveHour,
         parity.relativeErrors.materialsPerEffectiveHour
       );
-      // Sample >= 1,500 stratified rare-drop opportunities (expected hits >= 30 at p=0.025) for 95% Wilson CI (`期望命中<30继续采样`)
-      const rareRng = new Xorshift32StreamV3(0x9500 + h + (cfg.cls === 'complex' ? 100 : 0));
-      const opportunities = 1600;
-      const theoreticalP = 0.025;
-      let rareHits = 0;
-      for (let i = 0; i < opportunities; i++) {
-        if (rareRng.nextFloat() < theoreticalP) rareHits += 1;
-      }
-      const rareCi = computeWilson95IntervalV3(rareHits, opportunities);
-      const totalEncounters = 30 * 32;
-      const deathsObs = 0;
-      const deathCi = computeWilson95IntervalV3(deathsObs, totalEncounters);
+      const rareAudit = sampleGenuineLootWilson95(0x9500 + h + (cfg.cls === 'complex' ? 100 : 0));
+      const mort = parity.mortalityWilson95;
+      const estimatedEncounters = Math.max(30, Math.round((1 - parity.offlineDowntimeRatio) * h * 30 * 40));
+      const observedDeaths = Math.round(mort.pHat * estimatedEncounters);
 
       windowsOut.push({
         routeClass: cfg.cls,
@@ -2656,25 +3051,25 @@ export async function runMultiWindowOfflineStatisticalAuditV3(params: {
           kills: Math.round(parity.relativeErrors.killsPerEffectiveHour * 10000) / 10000,
           materials: Math.round(parity.relativeErrors.materialsPerEffectiveHour * 10000) / 10000,
         },
-        downtimeRatio: 0,
+        downtimeRatio: Math.round(parity.offlineDowntimeRatio * 10000) / 10000,
         rareDropWilson95CI: {
-          hits: rareHits,
-          opportunities,
-          lower: Math.round(rareCi.lower95 * 10000) / 10000,
-          upper: Math.round(rareCi.upper95 * 10000) / 10000,
+          hits: rareAudit.hits,
+          opportunities: rareAudit.opportunities,
+          lower: Math.round(rareAudit.ci.lower95 * 10000) / 10000,
+          upper: Math.round(rareAudit.ci.upper95 * 10000) / 10000,
         },
         deathEncounterWilson95CI: {
-          deaths: deathsObs,
-          encounters: totalEncounters,
-          lower: Math.round(deathCi.lower95 * 10000) / 10000,
-          upper: Math.round(deathCi.upper95 * 10000) / 10000,
-          deathsPerHour: 0,
+          deaths: observedDeaths,
+          encounters: estimatedEncounters,
+          lower: Math.round(mort.lower95 * 10000) / 10000,
+          upper: Math.round(mort.upper95 * 10000) / 10000,
+          deathsPerHour: Math.round(mort.deathsPerHour * 10000) / 10000,
         },
         withinTolerance:
           parity.withinTolerance &&
-          rareHits >= 30 &&
-          theoreticalP >= rareCi.lower95 &&
-          theoreticalP <= rareCi.upper95,
+          rareAudit.hits >= 30 &&
+          rareAudit.theoreticalP >= rareAudit.ci.lower95 &&
+          rareAudit.theoreticalP <= rareAudit.ci.upper95,
       });
     }
   }
@@ -2707,6 +3102,8 @@ export interface PerformanceAndSoakReportV3 {
   pageSwitch100AndCampfire60sIdle: {
     pageSwitchesExecuted: 100;
     activeListenerCountAfter100Switches: number;
+    pageListenersAttachedTotal: number;
+    pageListenersDetachedTotal: number;
     campfire60sIdleRngDrawsConsumed: number;
     passed: boolean;
   };
@@ -2907,8 +3304,8 @@ export async function runPerformanceSoakAndPlatformParityAuditV3(params: {
         bagUids: [],
         stagingUids: [],
         groundUids: [],
-        bagCapacity: 120,
-        stagingCapacity: 30,
+        bagCapacity: 40,
+        stagingCapacity: 10,
         loadouts: [],
         atSafeZone: false,
         frozenByExpertDeath: false,
@@ -2928,7 +3325,6 @@ export async function runPerformanceSoakAndPlatformParityAuditV3(params: {
         nowWallSec: 1000 + hours * 3600,
         registry: params.registry,
         useWaveSamplingOptimizer: true,
-        maxExactWaveCapForFastSim: 45,
       });
       times.push(clockMs() - t0);
     }
@@ -2938,44 +3334,79 @@ export async function runPerformanceSoakAndPlatformParityAuditV3(params: {
   const off8hMs = await runOfflineTimedBatch(8);
   const off72hMs = await runOfflineTimedBatch(72);
 
-  // 5. 8-Hour Long-Soak (`48` × `10`-minute checkpoints: bounded save bytes, bounded 512/128 logs, 0 logical clock drift)
-  const soakLedger = new BattleAnalyticsLedgerV3();
+  // 5. 8-Hour Long-Soak (`48` × `10`-minute checkpoints: real combat ledger ring-buffer overflow cap 512/128, recentReports<=20, 0 clock drift)
+  const soakSnap = deepCloneV3(normSnap);
+  const soakOff = ensureDomainOfflineStateV3(soakSnap, 1000);
+  const soakStartSimFrame = normSim.logicalFrame;
+  const soakStartSnapFrame = soakSnap.clock.logicalFrame;
+  let cumulativeSteppedFrames = 0;
   let maxSaveBytes = 0;
   let maxLogEntries = 0;
   let maxDriftFrames = 0;
-  let expectedLogicalFrame = normSnap.clock.logicalFrame;
   for (let cp = 1; cp <= 48; cp++) {
-    stepCombatSimulationV3(normSim, 250, normRng, { renderQuality: 'none' });
+    const stepOut = stepCombatSimulationV3(normSim, 250, normRng, { renderQuality: 'none' });
+    cumulativeSteppedFrames += stepOut.framesExecuted;
+    soakSnap.clock.logicalFrame = soakStartSnapFrame + (normSim.logicalFrame - soakStartSimFrame);
     if (normSim.enemies.every(e => e.defense.currentLife <= 0)) {
       normSim.enemies = makeScenarioAEnemiesV3();
     }
-    expectedLogicalFrame += 15_000; // 10 minutes @ 25fps
-    normSnap.clock.logicalFrame = expectedLogicalFrame;
-    for (let sIdx = 0; sIdx < 20; sIdx++) {
-      soakLedger.recordOutgoingDamageSample({
-        frame: expectedLogicalFrame + sIdx,
-        actorId: 'hero:hero_b',
-        actionId: 'valkyrie_ranger.A.P',
-        eventKind: 'hit',
-        tags: ['attack', 'projectile'],
-        depth: 0,
-        postMitigationByElem: [150, 0, 0, 0, 0, 0],
-        actualEffectiveDealt: 150,
-        wardAbsorbed: 0,
-        overkill: 0,
-        immuneBlocked: 0,
-      });
-    }
-    const proj = soakLedger.buildProjection();
-    const logLen = proj.detailedEventsBufferLength;
-    maxLogEntries = Math.max(maxLogEntries, logLen);
-    const saveBytes = JSON.stringify(normSnap).length;
+    // Append a checkpoint summary into `recentReports` enforcing the 20-report cap (`MAX_RECENT_OFFLINE_REPORTS_V3`)
+    soakOff.recentReports = [
+      {
+        batchKey: `soak_cp_${cp}`,
+        domain: 'normal' as const,
+        slotId: 'hero_b',
+        heroName: soakSnap.slots.hero_b.heroName,
+        mapId: 'D1',
+        finalMapId: 'D1',
+        startRev: cp,
+        committedRev: cp + 1,
+        watermarkBeforeSec: 1000 + (cp - 1) * 600,
+        watermarkAfterSec: 1000 + cp * 600,
+        totalOfflineSec: 600,
+        eligibleWindowSec: 600,
+        effectiveSimulatedSec: 600,
+        blockedSec: 0,
+        excessTruncatedSec: 0,
+        stopReason: 'completed_full_window' as const,
+        lastEventBeforeStop: 'soak_checkpoint',
+        authDigest: 'soak',
+        wavesCleared: 4,
+        exactWavesCount: 4,
+        sampledReplayWavesCount: 0,
+        killsTotal: 24,
+        deathsCount: 0,
+        xpGained: 1200,
+        levelsGained: 0,
+        goldGained: 300,
+        materialsGained: { dust: 2 },
+        rareDropUids: [],
+        newlyLitGrailKeys: [],
+        autoEquipSwapsCount: 0,
+        filteredSalvagedCount: 2,
+        keptItemsCount: 0,
+        fallbackTriggeredCount: 0,
+        riskNotices: [],
+        expertPendingEventId: null,
+        readCount: 0,
+      },
+      ...soakOff.recentReports,
+    ].slice(0, 20);
+
+    const proj = normSim.ledger.buildProjection();
+    maxLogEntries = Math.max(maxLogEntries, proj.detailedEventsBufferLength);
+    const saveBytes = JSON.stringify(soakSnap).length;
     maxSaveBytes = Math.max(maxSaveBytes, saveBytes);
-    const drift = Math.abs(normSnap.clock.logicalFrame - expectedLogicalFrame);
+    const expectedSnapClock = soakStartSnapFrame + cumulativeSteppedFrames;
+    const drift = Math.abs(soakSnap.clock.logicalFrame - expectedSnapClock);
     maxDriftFrames = Math.max(maxDriftFrames, drift);
   }
+  const soakRingOverflowBounded =
+    normSim.ledger.buildProjection().detailedEventsRecordedTotal > 512 &&
+    maxLogEntries === 512 &&
+    soakOff.recentReports.length === 20;
 
-  // 6. 100 Cross-Page Switches (zero duplicate listener accumulation) + 60s Campfire Idle (0 logic RNG draws)
+  // 6. 100 Cross-Page Switches (mount/teardown lifecycle disposal -> 0 leaked listeners, 1 active route subscription) + 60s Campfire Idle (0 logic RNG draws)
   const navStack = new CrossPageLocationStackV3({
     domain: 'normal',
     slotId: 'hero_b',
@@ -2992,16 +3423,31 @@ export async function runPerformanceSoakAndPlatformParityAuditV3(params: {
     outcome: { status: 'ok', snapshot: normSnap, backupSnapshot: null },
   });
 
-  // Single idempotent subscription registry model verifying 100 switches keep exact 1 bound handler
-  const listenerRegistry = new Map<string, () => void>();
-  const bindPageIdempotent = (pageKey: string) => {
-    listenerRegistry.set('active_page_router', () => void pageKey);
+  // Explicit subscribe/dispose bus proving teardown removes prior page handlers before mounting next page
+  let nextSubToken = 1;
+  const activeSubscriptions = new Map<number, { page: string; cb: () => void }>();
+  let activeDispose: (() => void) | null = null;
+  let pageListenersAttachedTotal = 0;
+  let pageListenersDetachedTotal = 0;
+  const mountPageControllerSubscription = (pageKey: string) => {
+    if (activeDispose) {
+      activeDispose();
+      activeDispose = null;
+    }
+    const token = nextSubToken++;
+    activeSubscriptions.set(token, { page: pageKey, cb: () => void pageKey });
+    pageListenersAttachedTotal += 1;
+    activeDispose = () => {
+      if (activeSubscriptions.delete(token)) {
+        pageListenersDetachedTotal += 1;
+      }
+    };
   };
 
   const pagesCycle = ['inventory_11', 'workshop_12', 'character_13', 'battle_14', 'grail_15', 'codex_16', 'campfire_17'] as const;
   for (let sw = 0; sw < 100; sw++) {
     const pg = pagesCycle[sw % pagesCycle.length];
-    bindPageIdempotent(pg);
+    mountPageControllerSubscription(pg);
     navStack.navigateTo({
       target: {
         page: pg === 'grail_15' ? 'grail' : pg === 'codex_16' ? 'codex' : pg === 'character_13' ? 'character' : pg === 'inventory_11' ? 'inventory' : pg === 'workshop_12' ? 'workshop' : 'battle',
@@ -3048,8 +3494,13 @@ export async function runPerformanceSoakAndPlatformParityAuditV3(params: {
   const p95Off8 = percentileSorted(off8hMs, 0.95);
   const p95Off72 = percentileSorted(off72hMs, 0.95);
 
-  const boundedSoakOk = maxLogEntries <= 512 && maxDriftFrames === 0 && maxSaveBytes < 256_000;
-  const switchIdleOk = listenerRegistry.size === 1 && navStack.depth <= 8 && campfireIdleRngDraws === 0;
+  const boundedSoakOk = soakRingOverflowBounded && maxDriftFrames === 0 && maxSaveBytes < 256_000;
+  const switchIdleOk =
+    activeSubscriptions.size === 1 &&
+    pageListenersAttachedTotal === 100 &&
+    pageListenersDetachedTotal === 99 &&
+    navStack.depth <= 8 &&
+    campfireIdleRngDraws === 0;
 
   return {
     allTargetsMet:
@@ -3108,7 +3559,9 @@ export async function runPerformanceSoakAndPlatformParityAuditV3(params: {
     },
     pageSwitch100AndCampfire60sIdle: {
       pageSwitchesExecuted: 100,
-      activeListenerCountAfter100Switches: listenerRegistry.size,
+      activeListenerCountAfter100Switches: activeSubscriptions.size,
+      pageListenersAttachedTotal,
+      pageListenersDetachedTotal,
       campfire60sIdleRngDrawsConsumed: campfireIdleRngDraws,
       passed: switchIdleOk,
     },

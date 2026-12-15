@@ -807,7 +807,11 @@ export function attachStageAndChronicleUiExtensions(): void {
   renderArchiveModalBody() {
     const line = document.getElementById('archiveTelemetryLine');
     if (line) {
-      line.textContent = `存储后端: ${this.db ? '浏览器原生 IndexedDB (PerpetualDuskChronicleDB_v2)' : '沙箱内存回退驱动'} · 最近写入槽: ${this.activeBufferTag === 'A' ? 'B' : 'A'} · CRC32: ${this.lastCrc32} · 账本唯一装备总数: ${Object.keys(this.itemsLedger).length} 件`;
+      const adapterLabel = this.getStorageAdapter ? this.getStorageAdapter().displayLabel : '沙箱内存回退驱动';
+      const v3RevNote = this.v3Session
+        ? ` · V3域Rev(普通/专家): ${this.v3Session.getDomainSnapshot('normal').rev}/${this.v3Session.getDomainSnapshot('expert').rev}`
+        : '';
+      line.textContent = `存储后端: ${adapterLabel}${v3RevNote} · 最近写入槽: ${this.activeBufferTag === 'A' ? 'B' : 'A'} · CRC32: ${this.lastCrc32} · 账本唯一装备总数: ${Object.keys(this.itemsLedger).length} 件`;
     }
     const tbl = document.getElementById('archiveSlotsTable');
     if (tbl) {
@@ -985,7 +989,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery')?.value || 'storm_sorcery';
       const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery')?.value || 'horadric_arcanist';
       const realm = document.querySelector<HTMLInputElement>('input[name="newSlotRealm"]:checked')?.value || 'softcore';
-      const startMode = document.querySelector<HTMLInputElement>('input[name="newSlotStartMode"]:checked')?.value || 'lv88_endgame';
+      const startMode = document.querySelector<HTMLInputElement>('input[name="newSlotStartMode"]:checked')?.value || 'pure_zero_legacy_lv1';
       if (this.createNewCharacterSlot(name, realm, pri, sec, startMode)) {
         document.getElementById('newSlotModal').classList.add('hidden');
       }
@@ -1001,6 +1005,23 @@ export function attachStageAndChronicleUiExtensions(): void {
     });
     document.getElementById('btnCloseArchiveModal').addEventListener('click', () => {
       document.getElementById('archiveManagerModal').classList.add('hidden');
+    });
+    document.getElementById('btnExportLegacyV2ReadOnly')?.addEventListener('click', async () => {
+      const g = globalThis as any;
+      const exportFn = g.PerpetualDuskV3?.exportLegacyV2ReadOnly;
+      if (typeof exportFn !== 'function') {
+        showToast('当前环境未挂载旧版 V2 IndexedDB 只读导出桥。', 'warn');
+        return;
+      }
+      const res = await exportFn();
+      if (!res || !res.exists || !res.exportedJson) {
+        showToast('未检测到旧版 PerpetualDuskChronicleDB_v2 存档（只读探测 0 创建）。', 'info');
+        return;
+      }
+      const tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode');
+      if (tc) tc.value = res.exportedJson;
+      if (typeof g.copyTextSafe === 'function') g.copyTextSafe(res.exportedJson);
+      showToast('已以纯只读模式导出旧版 V2 备份 JSON（原旧库 0 字节改动）！', 'gold');
     });
     const archModalEl = document.getElementById('archiveManagerModal');
     if (archModalEl) {
@@ -1540,7 +1561,11 @@ export function attachStageAndChronicleUiExtensions(): void {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-          ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+          if (ChronicleRuntime.v3Session) {
+            ChronicleRuntime.v3Session.recordHeartbeat(Date.now());
+          } else {
+            ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+          }
           ChronicleRuntime.flushToIdb(true);
         }
       } else {
@@ -1549,10 +1574,15 @@ export function attachStageAndChronicleUiExtensions(): void {
         }
         this.lastPulseMs = performance.now();
         if (!Game.paused && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-          ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
-          if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
+          if (ChronicleRuntime.v3Session) {
             this.catchUpCount += 1;
-            this.claimRealOfflineRewards();
+            void ChronicleRuntime.settleV3OfflineOnResume(Date.now());
+          } else {
+            ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+            if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
+              this.catchUpCount += 1;
+              this.claimRealOfflineRewards();
+            }
           }
         }
       }

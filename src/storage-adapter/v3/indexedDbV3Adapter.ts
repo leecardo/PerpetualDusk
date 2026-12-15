@@ -43,7 +43,7 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
   }
 
   get displayLabel(): string {
-    return this.db ? 'IndexedDB V3' : '未连接 IndexedDB V3';
+    return this.db ? 'IndexedDB V3 (PerpetualDuskChronicleDB_v3)' : '未连接 IndexedDB V3';
   }
 
   get isReadOnly(): boolean {
@@ -75,13 +75,17 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
 
   private verifySnap(raw: unknown, accountId: string, domain: DomainIdV3): DomainSnapshotV3 | null {
     if (!raw || typeof raw !== 'object') return null;
-    const snap = raw as DomainSnapshotV3;
-    const v = validateDomainSnapshotV3(snap, {
-      expectedAccountId: accountId,
-      expectedDomain: domain,
-      verifyChecksum: true,
-    });
-    return v.ok ? v.snapshot : null;
+    try {
+      const snap = raw as DomainSnapshotV3;
+      const v = validateDomainSnapshotV3(snap, {
+        expectedAccountId: accountId,
+        expectedDomain: domain,
+        verifyChecksum: true,
+      });
+      return v.ok ? v.snapshot : null;
+    } catch {
+      return null;
+    }
   }
 
   async loadDomainSnapshot(accountId: string, domain: DomainIdV3): Promise<V3LoadSnapshotResult> {
@@ -95,35 +99,45 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
         const activeReq = tx.objectStore(STORE_ACTIVE).get(ns);
         const backupReq = tx.objectStore(STORE_BACKUPS).get(ns);
         tx.oncomplete = () => {
-          const activeRow = activeReq.result;
-          const backupRow = backupReq.result;
-          const backupSnap = backupRow ? this.verifySnap(backupRow.snapshot, accountId, domain) : null;
-          if (!activeRow) {
-            resolve({ status: 'empty', snapshot: null, backupSnapshot: backupSnap });
-            return;
-          }
-          const activeSnap = this.verifySnap(activeRow.snapshot, accountId, domain);
-          if (!activeSnap) {
+          try {
+            const activeRow = activeReq.result;
+            const backupRow = backupReq.result;
+            const backupSnap = backupRow ? this.verifySnap(backupRow.snapshot, accountId, domain) : null;
+            if (!activeRow) {
+              resolve({ status: 'empty', snapshot: null, backupSnapshot: backupSnap });
+              return;
+            }
+            const activeSnap = this.verifySnap(activeRow.snapshot, accountId, domain);
+            if (!activeSnap) {
+              this._readOnly = true;
+              resolve({
+                status: 'readonly_recovery',
+                snapshot: null,
+                backupSnapshot: backupSnap,
+                reason: 'IDB_ACTIVE_CHECKSUM_MISMATCH',
+              });
+              return;
+            }
+            resolve({
+              status: 'ok',
+              snapshot: deepCloneV3(activeSnap),
+              backupSnapshot: backupSnap ? deepCloneV3(backupSnap) : null,
+            });
+          } catch {
             this._readOnly = true;
             resolve({
               status: 'readonly_recovery',
               snapshot: null,
-              backupSnapshot: backupSnap,
-              reason: 'IDB_ACTIVE_CHECKSUM_MISMATCH',
+              backupSnapshot: null,
+              reason: 'IDB_ACTIVE_VERIFY_EXCEPTION',
             });
-            return;
           }
-          resolve({
-            status: 'ok',
-            snapshot: deepCloneV3(activeSnap),
-            backupSnapshot: backupSnap ? deepCloneV3(backupSnap) : null,
-          });
         };
         tx.onerror = () => {
-          resolve({ status: 'empty', snapshot: null, backupSnapshot: null, reason: 'IDB_TX_ERROR' });
+          resolve({ status: 'load_error', snapshot: null, backupSnapshot: null, reason: 'IDB_TX_ERROR' });
         };
       } catch {
-        resolve({ status: 'empty', snapshot: null, backupSnapshot: null, reason: 'IDB_EXCEPTION' });
+        resolve({ status: 'load_error', snapshot: null, backupSnapshot: null, reason: 'IDB_EXCEPTION' });
       }
     });
   }
@@ -192,6 +206,18 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
               required: currentRev,
               actual: expectedRev,
               reason: `IndexedDB V3 single-tx CAS conflict on ${ns}: expected ${expectedRev}, found ${currentRev}`,
+            };
+            tx.abort();
+            return;
+          }
+          if (nextSnapshot.rev < expectedRev + 1) {
+            conflictFailure = {
+              ok: false,
+              code: 'STALE',
+              field: 'nextSnapshot.rev',
+              required: `>= ${expectedRev + 1}`,
+              actual: nextSnapshot.rev,
+              reason: `Revision must advance monotonically beyond ${expectedRev} on ${ns}, got ${nextSnapshot.rev}`,
             };
             tx.abort();
             return;
@@ -321,6 +347,57 @@ export class IndexedDbV3StorageAdapter implements IV3StorageAdapter {
           actual: 'exception',
           reason: e?.message || 'Restore exception',
         });
+      }
+    });
+  }
+
+  private buildAuxNamespaceKey(accountId: string, recordKey: string): string {
+    if (!accountId || !/^[a-zA-Z0-9_-]+$/.test(accountId)) {
+      throw new Error(`[V3 IDB] Invalid accountId "${String(accountId)}"`);
+    }
+    if (!recordKey || !/^[a-zA-Z0-9_.-]+$/.test(recordKey)) {
+      throw new Error(`[V3 IDB] Invalid auxiliary recordKey "${String(recordKey)}"`);
+    }
+    return `pd:v3:${accountId}:aux:${recordKey}`;
+  }
+
+  async loadAuxiliaryRecord(accountId: string, recordKey: string): Promise<string | null> {
+    if (!this.db) return null;
+    const ns = this.buildAuxNamespaceKey(accountId, recordKey);
+    return new Promise<string | null>(resolve => {
+      try {
+        const tx = this.db!.transaction([STORE_ACTIVE], 'readonly');
+        const req = tx.objectStore(STORE_ACTIVE).get(ns);
+        tx.oncomplete = () => {
+          const row = req.result;
+          resolve(row && typeof row.auxPayloadJson === 'string' ? row.auxPayloadJson : null);
+        };
+        tx.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async saveAuxiliaryRecord(
+    accountId: string,
+    recordKey: string,
+    payloadJson: string
+  ): Promise<boolean> {
+    if (!this.db || this._readOnly) return false;
+    const ns = this.buildAuxNamespaceKey(accountId, recordKey);
+    return new Promise<boolean>(resolve => {
+      try {
+        const tx = this.db!.transaction([STORE_ACTIVE], 'readwrite');
+        tx.objectStore(STORE_ACTIVE).put({
+          namespaceKey: ns,
+          auxPayloadJson: String(payloadJson),
+          savedAt: Date.now(),
+        });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
       }
     });
   }

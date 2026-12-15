@@ -1563,7 +1563,7 @@ export const GheedGambleRuntime: any = {
       const uPickCand = (roll < 0.00045 * luckMult && uniqCandidates.length > 0) ? rollWeightedUniqueFromPool(uniqCandidates) : null;
       const sPickCand = (!uPickCand && roll < 0.00140 * luckMult && setCandidates.length > 0) ? rollWeightedSetFromPool(setCandidates) : null;
       if (uPickCand && Math.random() < getUniqueGrailRarityTier(uPickCand).gate) {
-        item = createItemFromUnique(uPickCand.id, true, 0);
+        item = createItemFromUnique(uPickCand.id, true);
         Game.grail.uniques.add(uPickCand.id);
         hitHigh = true;
       } else if (sPickCand && Math.random() < getSetGrailRarityTier(sPickCand).gate) {

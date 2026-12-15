@@ -40,7 +40,16 @@ import {
 } from './workshopAndEconomy';
 import { type GrailVolumeIdV3, ORANGE_RECIPE_BY_ID_V3 } from './itemCatalog';
 import { validateCampfireHeroNameV3 } from './campfireAndRoster';
-import { validateTacticsConfigV3, calcRespecGoldCostV3 } from './presetsAndTactics';
+import { buildDefaultRouteGoalV3 } from './goalAndOptimizer';
+import {
+  buildDefaultTacticsConfigForRouteV3,
+  calcRespecGoldCostV3,
+  computePointTableHashV3,
+  getUnlockedPresetSlotCountV3,
+  hasClearedHellD15V3,
+  inspectPresetCrossSlotOccupancyV3,
+  validateTacticsConfigV3,
+} from './presetsAndTactics';
 import { calcBaseVitalsAndSpellScaleV3, resolvePrimarySkillTreeV3, resolveSecondaryPoolV3 } from './pointsAndPools';
 import {
   deepCloneV3,
@@ -74,7 +83,7 @@ export interface IV3DomainStoragePort {
   readonly persistenceNotice: string | null;
   readonly isReadOnly: boolean;
   loadDomainSnapshot(accountId: string, domain: DomainIdV3): Promise<{
-    status: 'ok' | 'empty' | 'readonly_recovery';
+    status: 'ok' | 'empty' | 'readonly_recovery' | 'load_error';
     snapshot: DomainSnapshotV3 | null;
     backupSnapshot: DomainSnapshotV3 | null;
     reason?: string;
@@ -545,21 +554,104 @@ function simulateIntentOnClone(
       const slOrErr = requireActiveAliveSlot(intent.slot);
       if ('ok' in slOrErr) return slOrErr;
       const sl = slOrErr;
-      const { presetId, name } = intent.args as { presetId: string; name: string };
+      const {
+        presetId,
+        name,
+        presetSlotIndex,
+        sceneMapId,
+        authorizedForAutoSceneSwitch,
+      } = intent.args as {
+        presetId: string;
+        name: string;
+        presetSlotIndex?: 1 | 2 | 3 | 4 | 5 | 6;
+        sceneMapId?: string;
+        authorizedForAutoSceneSwitch?: boolean;
+      };
       if (!presetId || typeof presetId !== 'string') {
         return makeFailure('ILLEGAL', 'args.presetId', 'non_empty_string', presetId, 'Invalid presetId');
       }
-      const existingIdx = sl.loadouts.findIndex(p => p.presetId === presetId);
-      if (existingIdx < 0 && sl.loadouts.length >= 8) {
-        return makeFailure('FULL', `slots.${sl.slotId}.loadouts`, '<= 8', sl.loadouts.length, 'Maximum 8 loadout presets');
+      const maxUnlocked = getUnlockedPresetSlotCountV3(sl);
+      const existingIdx = sl.loadouts.findIndex(
+        p => p.presetId === presetId || (presetSlotIndex !== undefined && p.presetSlotIndex === presetSlotIndex)
+      );
+      if (presetSlotIndex !== undefined && (presetSlotIndex < 1 || presetSlotIndex > maxUnlocked)) {
+        return makeFailure(
+          'ILLEGAL',
+          `slots.${sl.slotId}.loadouts`,
+          `<= ${maxUnlocked}`,
+          presetSlotIndex,
+          'Preset slot index exceeds difficulty-unlocked preset capacity (1 in Normal, 6 in Nightmare+)'
+        );
+      }
+      if (existingIdx < 0 && sl.loadouts.length >= maxUnlocked) {
+        return makeFailure(
+          'FULL',
+          `slots.${sl.slotId}.loadouts`,
+          `<= ${maxUnlocked}`,
+          sl.loadouts.length,
+          `Maximum ${maxUnlocked} unlocked loadout preset(s) in current difficulty`
+        );
+      }
+      const resolvedSlotIdx = (
+        presetSlotIndex ??
+        (existingIdx >= 0
+          ? sl.loadouts[existingIdx].presetSlotIndex ?? ((existingIdx + 1) as 1 | 2 | 3 | 4 | 5 | 6)
+          : ((sl.loadouts.length + 1) as 1 | 2 | 3 | 4 | 5 | 6))
+      ) as 1 | 2 | 3 | 4 | 5 | 6;
+      const socketOrderByParentUid: Record<string, (string | null)[]> = {};
+      for (const uid of Object.values(sl.equippedUids)) {
+        if (!uid) continue;
+        const item = next.ledger[uid];
+        if (item && item.sockets.length > 0) {
+          socketOrderByParentUid[uid] = [...item.sockets];
+        }
       }
       const preset = {
         presetId,
-        name: name || presetId,
+        presetSlotIndex: resolvedSlotIdx,
+        name: String(name || presetId).trim().slice(0, 24),
+        rev: next.rev,
+        primaryMastery: sl.primaryMastery,
+        secondaryMastery: sl.secondaryMastery,
         routeBranch: sl.routeBranch,
         secRouteBranch: sl.secRouteBranch,
+        mutexNode: sl.mutexNode,
+        routePolarity: sl.routePolarity,
+        summonFormation: sl.summonFormation,
+        allocatedAttrs: { ...sl.allocatedAttrs },
+        priHardRanks: { ...sl.priHardRanks },
+        secHardRanks: { ...sl.secHardRanks },
         equippedUidRefs: { ...sl.equippedUids },
+        charmPlacements: deepCloneV3(sl.activeCharmPlacements ?? []),
+        socketOrderByParentUid,
+        activeMercenaryId: sl.activeMercenaryId ?? null,
+        tacticsConfig: sl.activeTacticsConfig
+          ? deepCloneV3(sl.activeTacticsConfig)
+          : buildDefaultTacticsConfigForRouteV3(sl.primaryMastery, sl.routeBranch),
+        goalConfig: sl.activeGoalConfig
+          ? deepCloneV3(sl.activeGoalConfig)
+          : buildDefaultRouteGoalV3({
+              primaryMastery: sl.primaryMastery,
+              routeBranch: sl.routeBranch,
+              mutexNode: sl.mutexNode,
+              difficulty: sl.unlockedDifficulty ?? 'normal',
+            }),
+        lootFilterMode: 'standard_protected' as const,
+        sceneMapId: sceneMapId ?? sl.currentMapId,
+        authorizedForAutoSceneSwitch: Boolean(authorizedForAutoSceneSwitch),
       };
+      const ptHash = computePointTableHashV3({
+        secondaryMastery: sl.secondaryMastery,
+        routeBranch: sl.routeBranch,
+        secRouteBranch: sl.secRouteBranch,
+        mutexNode: sl.mutexNode,
+        allocatedAttrs: sl.allocatedAttrs,
+        priHardRanks: sl.priHardRanks,
+        secHardRanks: sl.secHardRanks,
+      });
+      const regHashes = new Set(sl.registeredPointTableHashes ?? []);
+      regHashes.add(ptHash);
+      sl.registeredPointTableHashes = [...regHashes];
       if (existingIdx >= 0) sl.loadouts[existingIdx] = preset;
       else sl.loadouts.push(preset);
       deltas.push(`save_loadout:${sl.slotId}:${presetId}`);
@@ -573,13 +665,32 @@ function simulateIntentOnClone(
       if (!sl.atSafeZone) {
         return makeFailure('UNSAFE', `slots.${sl.slotId}.atSafeZone`, true, false, 'Loadout switch requires safe zone (Q95)');
       }
-      const { presetId } = intent.args as { presetId: string };
+      const { presetId, isAutoSceneSwitch } = intent.args as {
+        presetId: string;
+        isAutoSceneSwitch?: boolean;
+      };
       const preset = sl.loadouts.find(p => p.presetId === presetId);
       if (!preset) {
         return makeFailure('ILLEGAL', 'args.presetId', 'existing_preset', presetId, `Preset "${presetId}" not found`);
       }
+      if (isAutoSceneSwitch && !preset.authorizedForAutoSceneSwitch) {
+        return makeFailure('UNSAFE', 'preset.authorizedForAutoSceneSwitch', true, false, 'Preset not authorized for auto scene switch');
+      }
+      if (preset.primaryMastery && preset.primaryMastery !== sl.primaryMastery) {
+        return makeFailure('ILLEGAL', 'preset.primaryMastery', sl.primaryMastery, preset.primaryMastery, 'Cannot change primary mastery via loadout');
+      }
+      const hellCleared = hasClearedHellD15V3(sl);
+      if (preset.secondaryMastery !== undefined && preset.secondaryMastery !== sl.secondaryMastery && !hellCleared) {
+        return makeFailure(
+          'ILLEGAL',
+          'preset.secondaryMastery',
+          'hell_d15_cleared_for_secondary_change',
+          sl.unlockedDifficulty ?? 'normal',
+          'Secondary mastery switch requires clearing Hell D15'
+        );
+      }
 
-      // First verify every referenced UID exists, is NOT frozen heritage, and is accessible (stash or own bag/equipped)
+      // 1. Verify every referenced UID exists and is NOT frozen heritage (`UNSAFE` precedes `OCCUPIED`)
       for (const [eqSlot, refUid] of Object.entries(preset.equippedUidRefs)) {
         if (!refUid) continue;
         const item = next.ledger[refUid];
@@ -595,6 +706,23 @@ function simulateIntentOnClone(
             `Cannot extract frozen expert heritage item "${refUid}" via loadout preset (ARCHITECTURE.md §存档协议.2)`
           );
         }
+      }
+
+      // 2. Check cross-slot occupancy (`OCCUPIED`, naming occupying hero/slot without auto-borrowing)
+      const occupied = inspectPresetCrossSlotOccupancyV3(next, sl.slotId, preset);
+      if (occupied.length > 0) {
+        const first = occupied[0];
+        return makeFailure(
+          'OCCUPIED',
+          `preset.equippedUidRefs.${first.equipSlot}`,
+          `stash|own_slot:${sl.slotId}`,
+          `${first.occupyingHeroName}(${first.occupyingSlotId})`,
+          `Referenced UID "${first.uid}" is occupied by "${first.occupyingHeroName}" (${first.occupyingSlotId}) (Q93)`
+        );
+      }
+      for (const [eqSlot, refUid] of Object.entries(preset.equippedUidRefs)) {
+        if (!refUid) continue;
+        const item = next.ledger[refUid];
         const loc = item.location;
         const okLoc =
           loc.kind === 'stash' ||
@@ -605,46 +733,144 @@ function simulateIntentOnClone(
             `preset.equippedUidRefs.${eqSlot}`,
             `stash|own_slot:${sl.slotId}`,
             loc,
-            `Referenced UID "${refUid}" is occupied by another character (Q93)`
+            `Referenced UID "${refUid}" is not in accessible stash/bag/equipped location (Q93)`
+          );
+        }
+        const expectedSockets = preset.socketOrderByParentUid?.[refUid];
+        if (expectedSockets && JSON.stringify(item.sockets) !== JSON.stringify(expectedSockets)) {
+          return makeFailure(
+            'COST',
+            `preset.socketOrderByParentUid.${refUid}`,
+            expectedSockets,
+            item.sockets,
+            `Equipment "${refUid}" socket order changed; preset switch will not auto-unsocket`
           );
         }
       }
 
-      // Park currently equipped items into shared stash temporarily
-      for (const [eqSlot, curUid] of Object.entries(sl.equippedUids)) {
-        if (!curUid) continue;
-        delete sl.equippedUids[eqSlot as EquipSlotV3];
-        next.account.sharedStashUids.push(curUid);
-        next.ledger[curUid].location = { kind: 'stash' };
+      // 3. Evaluate point-table change & respec pricing
+      const curPtHash = computePointTableHashV3({
+        secondaryMastery: sl.secondaryMastery,
+        routeBranch: sl.routeBranch,
+        secRouteBranch: sl.secRouteBranch,
+        mutexNode: sl.mutexNode,
+        allocatedAttrs: sl.allocatedAttrs,
+        priHardRanks: sl.priHardRanks,
+        secHardRanks: sl.secHardRanks,
+      });
+      const targetSecMastery =
+        preset.secondaryMastery !== undefined ? preset.secondaryMastery : sl.secondaryMastery;
+      const targetAttrs = preset.allocatedAttrs ?? sl.allocatedAttrs;
+      const targetPriRanks = preset.priHardRanks ?? sl.priHardRanks;
+      const targetSecRanks = preset.secHardRanks ?? sl.secHardRanks;
+      const targetMutex =
+        preset.mutexNode !== undefined
+          ? preset.mutexNode
+          : sl.routeBranch !== preset.routeBranch
+            ? 'none'
+            : sl.mutexNode;
+      const targetPtHash = computePointTableHashV3({
+        secondaryMastery: targetSecMastery,
+        routeBranch: preset.routeBranch,
+        secRouteBranch: preset.secRouteBranch,
+        mutexNode: targetMutex,
+        allocatedAttrs: targetAttrs,
+        priHardRanks: targetPriRanks,
+        secHardRanks: targetSecRanks,
+      });
+
+      let goldCharged = 0;
+      let usedFreeRespec = false;
+      if (curPtHash !== targetPtHash) {
+        const isRegistered = (sl.registeredPointTableHashes ?? []).includes(targetPtHash);
+        if (hellCleared && isRegistered) {
+          // Hell D15 cleared + registered point table -> 0 gold
+        } else if (!isAutoSceneSwitch && (sl.freeRespecsRemaining ?? 0) > 0) {
+          usedFreeRespec = true;
+        } else if (isAutoSceneSwitch) {
+          return makeFailure(
+            'COST',
+            'account.gold',
+            0,
+            calcRespecGoldCostV3(sl.level),
+            'Auto scene switch only permits zero-fee registered point tables'
+          );
+        } else {
+          goldCharged = calcRespecGoldCostV3(sl.level);
+          if (next.account.gold < goldCharged) {
+            return makeFailure('COST', 'account.gold', goldCharged, next.account.gold, 'Insufficient gold for loadout respec');
+          }
+        }
       }
 
-      // Equip target UIDs without duplicating any UID
+      next.account.gold -= goldCharged;
+      if (usedFreeRespec) {
+        sl.freeRespecsRemaining = Math.max(0, (sl.freeRespecsRemaining ?? 1) - 1);
+      }
+
+      sl.secondaryMastery = targetSecMastery;
+      sl.routeBranch = preset.routeBranch;
+      sl.secRouteBranch = preset.secRouteBranch;
+      sl.mutexNode = targetMutex;
+      if (preset.routePolarity) sl.routePolarity = preset.routePolarity;
+      if (preset.summonFormation) sl.summonFormation = preset.summonFormation;
+      sl.allocatedAttrs = { ...targetAttrs };
+      sl.priHardRanks = { ...targetPriRanks };
+      sl.secHardRanks = { ...targetSecRanks };
+      if (preset.activeMercenaryId !== undefined) sl.activeMercenaryId = preset.activeMercenaryId;
+      if (preset.tacticsConfig) sl.activeTacticsConfig = deepCloneV3(preset.tacticsConfig);
+      if (preset.goalConfig) sl.activeGoalConfig = deepCloneV3(preset.goalConfig);
+
+      // 4. Atomic equipment swap (bag first, shared stash overflow)
+      const oldEquipped = new Set<string>(
+        Object.values(sl.equippedUids).filter((u): u is string => Boolean(u))
+      );
+      sl.equippedUids = {};
+      const newEquipped = new Set<string>();
       for (const [eqSlot, refUid] of Object.entries(preset.equippedUidRefs)) {
         if (!refUid) continue;
-        const item = next.ledger[refUid];
-        if (item.location.kind === 'stash') {
-          next.account.sharedStashUids = next.account.sharedStashUids.filter(x => x !== refUid);
-        } else if (item.location.kind === 'bag') {
-          sl.bagUids = sl.bagUids.filter(x => x !== refUid);
-        }
+        newEquipped.add(refUid);
+        next.account.sharedStashUids = next.account.sharedStashUids.filter(x => x !== refUid);
+        sl.bagUids = sl.bagUids.filter(x => x !== refUid);
         sl.equippedUids[eqSlot as EquipSlotV3] = refUid;
-        item.location = { kind: 'equipped', slotId: sl.slotId, equipSlot: eqSlot as EquipSlotV3 };
+        next.ledger[refUid].location = { kind: 'equipped', slotId: sl.slotId, equipSlot: eqSlot as EquipSlotV3 };
+      }
+      for (const oldUid of oldEquipped) {
+        if (newEquipped.has(oldUid)) continue;
+        if (sl.bagUids.length < sl.bagCapacity) {
+          sl.bagUids.push(oldUid);
+          next.ledger[oldUid].location = { kind: 'bag', slotId: sl.slotId };
+        } else if (next.account.sharedStashUids.length < next.account.stashCapacity) {
+          next.account.sharedStashUids.push(oldUid);
+          next.ledger[oldUid].location = { kind: 'stash' };
+        } else {
+          return makeFailure('FULL', 'bagAndStashCapacity', 1, 0, 'Both character bag and shared stash are full during swap');
+        }
       }
 
-      if (next.account.sharedStashUids.length > next.account.stashCapacity) {
-        return makeFailure('FULL', 'account.sharedStashUids', `<= ${next.account.stashCapacity}`, next.account.sharedStashUids.length, 'Shared stash capacity exceeded during swap');
+      if (preset.charmPlacements) {
+        for (const cp of preset.charmPlacements) {
+          if (!sl.bagUids.includes(cp.uid) && next.account.sharedStashUids.includes(cp.uid)) {
+            if (sl.bagUids.length >= sl.bagCapacity) {
+              return makeFailure('FULL', 'slots.bagUids', `<= ${sl.bagCapacity}`, sl.bagUids.length + 1, 'Insufficient bag capacity for preset charms');
+            }
+            next.account.sharedStashUids = next.account.sharedStashUids.filter(u => u !== cp.uid);
+            sl.bagUids.push(cp.uid);
+            next.ledger[cp.uid].location = { kind: 'bag', slotId: sl.slotId };
+          }
+        }
+        sl.activeCharmPlacements = deepCloneV3(preset.charmPlacements);
       }
+
+      const regSet = new Set(sl.registeredPointTableHashes ?? []);
+      regSet.add(targetPtHash);
+      sl.registeredPointTableHashes = [...regSet];
 
       const reqRes = verifyAcyclicEquipmentRequirementsV3(sl, next.ledger, registry);
       if (!reqRes.valid) {
         const firstFail = reqRes.unsatisfiedItems[0];
         return makeFailure('ILLEGAL', `equippedUids.${firstFail.equipSlot}`, firstFail.required, firstFail.actual, 'Loadout equipment requirements unsatisfied');
       }
-      if (sl.routeBranch !== preset.routeBranch) {
-        sl.mutexNode = 'none';
-      }
-      sl.routeBranch = preset.routeBranch;
-      sl.secRouteBranch = preset.secRouteBranch;
       const holdErrLoadout = validateEquippedHoldingAndReplacementV3(sl, next.ledger, registry, risks, reasons);
       if (holdErrLoadout) return holdErrLoadout;
       deltas.push(`apply_loadout:${sl.slotId}:${presetId}`);

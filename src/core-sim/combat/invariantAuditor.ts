@@ -216,7 +216,7 @@ export const InvariantAuditorCore: any = {
     let item = null;
     if (specStr.startsWith('uniq:')) {
       const uidKey = specStr.slice(5);
-      item = createItemFromUnique(uidKey, true, 2);
+      item = createItemFromUnique(uidKey, true);
       Game.grail.uniques.add(uidKey);
     } else if (specStr.startsWith('set:')) {
       const sidKey = specStr.slice(4);

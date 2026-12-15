@@ -50,6 +50,7 @@ export default defineConfig((): import('vite').UserConfig => {
     esbuild: {
       jsxFactory: 'h',
       jsxFragment: 'Fragment',
+      minifyIdentifiers: false,
     },
     resolve: {
       alias: {

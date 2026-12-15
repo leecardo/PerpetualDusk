@@ -1,3 +1,5 @@
+import { validatePhantomBuildShareCodeV3 } from '../v3/grailAndCodexProjections';
+import { createFreshDomainSnapshotV3 } from '../v3/saveProtocol';
 /**
  * Web Worker Anti-Throttle 25fps Clock (with Spiral-of-Death Circuit Breaker),
  * Parallel Multi-Slot Offline Monte Carlo Solver & Nephalem Phantom Build-Code Engine.
@@ -41,6 +43,14 @@ export function simulateOfflineTwoHours() {
 }
 
 export function exportCurrentBuildCode(): string {
+  if (ChronicleRuntime.v3Session && ChronicleRuntime.hasActiveCharacter()) {
+    const encoded = ChronicleRuntime.v3Session.encodeShareCodePD31();
+    if (encoded && encoded.shareCode) {
+      getUiHooks().onBuildCodeGenerated(encoded.shareCode);
+      showToast(`已导出 V3 标准 PD3.1 构筑分享码并复制到剪贴板！`, 'gold');
+      return encoded.shareCode;
+    }
+  }
   const st = getHeroAggregatedStats();
   const sl = ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
   const pri = sl ? sl.primaryMastery : 'storm_sorcery';
@@ -70,13 +80,44 @@ export function exportCurrentBuildCode(): string {
 
 export function summonPhantomFromCode(rawCode: string) {
   let parsed: any = { name: '天梯第一游侠·卡夏之影', lvl: 94, pri: 'valkyrie_ranger', merc: 'A5重卫', hp: 2100, sk: 16, ias: 45, fcr: 35, dr: 25 };
-  if (rawCode && (rawCode.trim().startsWith('PD-BUILD-') || rawCode.trim().startsWith('D2R-IDLE-'))) {
-    try {
-      const b64 = rawCode.trim().replace(/^(PD-BUILD-|D2R-IDLE-)/, '');
-      const obj = JSON.parse(decodeBase64Utf8(b64));
-      if (obj && obj.name) parsed = obj;
-    } catch {
-      showToast('构建码格式无效，已为你召唤默认满配奈非天幻影！', 'warn');
+  const trimmed = String(rawCode ?? '').trim();
+  if (trimmed.length > 0) {
+    if (!ChronicleRuntime.v3Session && (trimmed.startsWith('PD-BUILD-') || trimmed.startsWith('D2R-IDLE-'))) {
+      try {
+        const b64 = trimmed.replace(/^(PD-BUILD-|D2R-IDLE-)/, '');
+        const obj = JSON.parse(decodeBase64Utf8(b64));
+        if (!obj || typeof obj !== 'object' || !obj.name) {
+          showToast('构建码缺少必要名号字段，未清空当前输入。', 'warn');
+          return { ok: false, errorReasonZh: '构建码缺少必要名号字段（输入已保留）。' };
+        }
+        parsed = obj;
+      } catch {
+        showToast('构建码格式无效，未清空当前输入，请检查后重试。', 'warn');
+        return { ok: false, errorReasonZh: '构建码 Base64 或 JSON 格式无效（输入已保留）。' };
+      }
+    } else {
+      const refSnap = ChronicleRuntime.v3Session
+        ? ChronicleRuntime.v3Session.getDomainSnapshot()
+        : createFreshDomainSnapshotV3({ accountId: 'local_pioneer', domain: 'normal', masterSeed: 0x51a7c301 });
+      const v3Check = validatePhantomBuildShareCodeV3(trimmed, refSnap);
+      if ('userMessageZh' in v3Check) {
+        showToast(v3Check.userMessageZh, 'warn');
+        return { ok: false, errorReasonZh: v3Check.userMessageZh };
+      }
+      const mName = MASTERY_DEFS[v3Check.primaryMastery]
+        ? MASTERY_DEFS[v3Check.primaryMastery].name
+        : v3Check.primaryMastery;
+      parsed = {
+        name: `${v3Check.heroTitle}·${mName}`,
+        lvl: 92,
+        pri: v3Check.primaryMastery,
+        merc: '契约随从',
+        hp: 2150,
+        sk: 16,
+        ias: 45,
+        fcr: 45,
+        dr: 24,
+      };
     }
   }
   const pLvl = Math.max(12, Math.min(99, Number(parsed.lvl) || 92));
@@ -699,7 +740,7 @@ export const Stage8Runtime: any = {
         if (uDef && Math.random() < getUniqueGrailRarityTier(uDef).gate) {
           if (!isDryRun && targetRealm) {
             if (curSharedStashCnt < 160) {
-              const item = createItemFromUnique(uDef.id, false, 0);
+              const item = createItemFromUnique(uDef.id, false);
               ChronicleRuntime.registerLedgerItem(item, rKey, `shared:${rKey}:stash`);
               curSharedStashCnt += 1;
             } else {

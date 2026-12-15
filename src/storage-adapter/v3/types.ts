@@ -17,7 +17,7 @@ export type V3StorageBackendKind =
   | 'memory-v3';
 
 export interface V3LoadSnapshotResult {
-  status: 'ok' | 'empty' | 'readonly_recovery';
+  status: 'ok' | 'empty' | 'readonly_recovery' | 'load_error';
   snapshot: DomainSnapshotV3 | null;
   backupSnapshot: DomainSnapshotV3 | null;
   reason?: string;
@@ -56,4 +56,6 @@ export interface IV3StorageAdapter extends IV3DomainStoragePort {
     accountId: string,
     domain: DomainIdV3
   ): Promise<V3CommitSnapshotResult>;
+  loadAuxiliaryRecord?(accountId: string, recordKey: string): Promise<string | null>;
+  saveAuxiliaryRecord?(accountId: string, recordKey: string, payloadJson: string): Promise<boolean>;
 }
