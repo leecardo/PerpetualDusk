@@ -1,5 +1,6 @@
 import { h, Fragment } from '../jsx-runtime';
 import type { SimSnapshot } from '../../core-sim/types';
+import { V4BuildTelemetryPanel } from './V4BuildTelemetryPanel';
 
 export interface CharacterMasteryViewProps {
   snapshot?: SimSnapshot;
@@ -149,6 +150,8 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             </button>
           </nav>
         </header>
+
+        <V4BuildTelemetryPanel />
 
         {/* ==================== 1. 角色概览与配点 (`overview`, 桌面 38:62 单外框) ==================== */}
         <div

@@ -4,7 +4,12 @@
  *  - Near-field low burning wood & sparse crackle, mid-field gentle wind, confirmed-only footstep/armor clink
  *  - Strictly gated on user gesture + `enabled` + `masterVol > 0`; pauses on hide/background without overlap or catch-up
  */
+import { playV4ActionAudioCue, type V4ActionVisualCueId } from '../v4ActionVisualAndAudioMap';
+
 export const RealSoundFx: any = {
+  playV4ActionCue(cueId: V4ActionVisualCueId) {
+    return playV4ActionAudioCue(this, cueId);
+  },
   enabled: false,
   masterVol: 0.75,
   ctx: null,

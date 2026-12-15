@@ -1,0 +1,152 @@
+/**
+ * PerpetualDusk V4 · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
+ * - 6A: L Hive Sentry Upkeep (maintains/reloads without cap_eviction death blast) vs R Synchronized Mine Detonation
+ * - 6B: P Claw/Weapon 'W' builds up to 6 Phoenix Orbs; Q strictly uses Boot base 'K' with per-orb retention
+ *   (<= 85% cap, STRICTLY guaranteeing >= 1 orb actually consumed every release!)
+ */
+
+import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import { rollChanceV4 } from '../../foundation/rng.js';
+import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import { detonatePersistentObjectLossyV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '6A',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    const isMineBlastR = pools.activeBranch === 'R';
+    if (isMineBlastR) {
+      const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
+      if (mines.length >= 3 && isReady('Q')) {
+        return { forcedSlot: 'Q', reason: '6a_synchronized_mine_blast_Q' };
+      }
+      return isReady('P') ? { forcedSlot: 'P', reason: '6a_lay_mine_P' } : null;
+    }
+
+    const sentries = world.persistentObjects.filter((o) => o.kind === 'sentry' && o.terminationReason === null);
+    if (sentries.length < 3 && isReady('P')) {
+      return { forcedSlot: 'P', reason: '6a_deploy_sentry_P' };
+    }
+    if (isReady('T') && sentries.some((s) => s.endFrame - world.frame < 40)) {
+      return { forcedSlot: 'T', reason: '6a_recalibrate_reload_sentries_T' };
+    }
+    if (isReady('Q')) return { forcedSlot: 'Q', reason: '6a_overload_sentries_Q' };
+    return isReady('P') ? { forcedSlot: 'P', reason: '6a_maintain_sentry_P' } : null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+  ): CreateActionParamsV4 | 'handled_instant' {
+    const target = world.enemies.find((e) => e.life > 0);
+    if (!target) return draft;
+    const isMineR = pools.activeBranch === 'R';
+    const awkMult = pools.awakeningUnlocked ? 1.25 : 1.0;
+
+    if (slot === 'P') {
+      const kind = isMineR ? 'mine' : 'sentry';
+      spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
+        uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
+        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
+        periodFrames: isMineR ? 20 : 12, nextTickFrame: world.frame + 12,
+        maxCountGroup: `6a_${kind}`, maxGroupInstances: isMineR ? 5 : 3,
+        element: isMineR ? 'fire' : 'light', basePulseScalar: (isMineR ? 42 : 34) * awkMult,
+        radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
+      }, !isMineR, world.terminationsLog); // Sentries maintain in-place without cap_eviction!
+      return 'handled_instant';
+    }
+
+    if (slot === 'T') {
+      // Reload active sentries (reload != new deployment)
+      for (const s of world.persistentObjects) {
+        if (s.kind === 'sentry' && s.terminationReason === null) {
+          s.endFrame = Math.max(s.endFrame, world.frame + 150);
+          s.remainingCharges = 10;
+        }
+      }
+      return 'handled_instant';
+    }
+
+    if (slot === 'Q' && isMineR) {
+      // Synchronized blast in deterministic spawn order (supports stationary add-less bosses!)
+      const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
+      let blastTotal = 0;
+      for (const m of mines) {
+        blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog);
+      }
+      target.life = Math.max(0, target.life - blastTotal);
+      return 'handled_instant';
+    }
+    return draft;
+  },
+};
+
+export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '6B',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    const needOrbs = pools.activeBranch === 'R' ? 6 : 2;
+    if (world.hero.secondaryResource >= needOrbs && isReady('Q')) {
+      return { forcedSlot: 'Q', reason: '6b_phoenix_kick_release_Q' };
+    }
+    return isReady('P') ? { forcedSlot: 'P', reason: '6b_gather_qi_claw_P' } : null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+  ): CreateActionParamsV4 {
+    if (slot === 'Q') {
+      const heldOrbs = Math.max(1, world.hero.secondaryResource);
+      const retainProb = Math.min(0.85, pools.awakeningUnlocked ? 0.65 : 0.35);
+      let retained = 0;
+      let rng = world.rng;
+      for (let i = 0; i < heldOrbs; i++) {
+        const r = rollChanceV4(rng, 'triggerAndProc', retainProb);
+        rng = r.streams;
+        if (r.hit) retained += 1;
+      }
+      world.rng = rng;
+      // HARD INVARIANT: At least 1 orb MUST actually be consumed every release!
+      if (retained >= heldOrbs) retained = heldOrbs - 1;
+      const actualConsumed = heldOrbs - retained;
+      world.hero.secondaryResource = retained;
+      world.hero.lastConsumedOrbs = actualConsumed;
+      world.hero.lastRetainedOrbs = retained;
+
+      // Finisher strictly uses isolated Boot base 'K' and scales by actualConsumed orbs
+      const consumedScale = 1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20);
+      return {
+        ...draft,
+        baseKind: 'K',
+        routeMultiplier: draft.routeMultiplier * consumedScale,
+      };
+    }
+    return { ...draft, baseKind: 'W' };
+  },
+
+  onEffectiveSegmentHit(
+    world: SimBattleWorldV4,
+    _pools: EvaluatedSkillPoolsV4,
+    action: ActiveActionInstanceV4,
+  ): void {
+    if (action.slot === 'P') {
+      world.hero.secondaryResource = Math.min(6, world.hero.secondaryResource + 1);
+    }
+  },
+};

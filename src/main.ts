@@ -1,10 +1,10 @@
 /**
- * PerpetualDusk v63 Composition Root (`src/main.ts`)
+ * PerpetualDusk V4 Composition Root (`src/main.ts`)
  * Connects:
- *  1. `src/storage-adapter/` (IndexedDB / Tauri FS+Steam Cloud / Mini-Game KV / Memory)
- *  2. `src/core-sim/`        (Pure TS Zero-DOM 25fps Simulation Kernel + 10 JSON Data Tables)
- *  3. `src/render-stage/`    (Canvas2D + WebGL GLSL Tilt-Shift/ACES/HDR + Dual-Mode WebP + SoundFx)
- *  4. `src/ui-shell/`        (Preact TSX Component Tree + Unidirectional Snapshot Subscription)
+ *  1. `src/storage-adapter/v4` (PerpetualDuskChronicleDB_v4 / Tauri saves/v4 / Mini-Game pd:v4 / Memory CAS)
+ *  2. `src/core-sim/v4`        (Pure TS Zero-DOM 25fps V4 Event Kernel, 3-State Compiler, 300-Card Matrix)
+ *  3. `src/render-stage/`      (Canvas2D + WebGL GLSL + V4 Action Visuals & Procedural Gothic Audio)
+ *  4. `src/ui-shell/`          (Preact TSX Component Tree + V4 Build Preview & Telemetry Panel)
  */
 import './ui-shell/styles/gothicTheme.css';
 import * as StorageLayer from './storage-adapter';
@@ -12,34 +12,53 @@ import * as CoreSim from './core-sim';
 import * as RenderStage from './render-stage';
 import * as UiShell from './ui-shell';
 
-// 1. Select V3 isolated platform storage adapter (PerpetualDuskChronicleDB_v3 / saves/v3 / pd:v3) & wire hexagonal ports
-const platformV3Storage = StorageLayer.createPlatformV3StorageAdapter();
-const platformStorage = StorageLayer.createV3BackedPlatformStorageAdapter(platformV3Storage, {
+// 1. Select V4 isolated platform storage adapter (PerpetualDuskChronicleDB_v4 / saves/v4 / pd:v4) & wire hexagonal ports
+const platformV4Storage = StorageLayer.createPlatformV4StorageAdapter();
+const platformStorage = StorageLayer.createV4BackedPlatformStorageAdapter(platformV4Storage, {
   accountId: 'local_pioneer',
 });
 CoreSim.ChronicleRuntime.setStorageAdapter(platformStorage);
-const v3LiveSession = CoreSim.ChronicleRuntime.bindV3RuntimeSession(platformV3Storage, {
-  accountId: 'local_pioneer',
-});
+const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
+  {
+    backendName: platformV4Storage.adapterKind,
+    readEnvelope: async (accountId, domain, slotId) => {
+      const loaded = await platformV4Storage.loadSlot({ accountId, domain, slotId });
+      return loaded.envelope;
+    },
+    writeEnvelopeCas: async (draft, expectedRev) => {
+      const res = await platformV4Storage.commitSlotCas(
+        { accountId: draft.accountId, domain: draft.domain, slotId: draft.slotId },
+        draft,
+        { expectedRev },
+      );
+      return {
+        ok: res.status === 'COMMITTED',
+        currentRev: res.committedRev ?? res.currentRev ?? expectedRev,
+      };
+    },
+  },
+  { accountId: 'local_pioneer' },
+);
 UiShell.wireFourLayerPorts();
 
-// 2. Expose structured diagnostic & E2E console bridge on globalThis
+// 2. Expose structured V4 diagnostic & E2E console bridge on globalThis
 const g = globalThis as any;
 Object.assign(g, CoreSim, UiShell, {
   StageBridge: RenderStage.RealStageBridge,
   SoundFx: RenderStage.RealSoundFx,
   StorageLayer,
-  PerpetualDuskV3: {
+  PerpetualDuskV4: {
     appVersion: '2.0.0-v102',
-    contentRev: CoreSim.V3_CONTENT_REV_S7,
-    storageAdapter: platformV3Storage,
+    engineSchemaVersion: '4.0.0',
+    contentRev: CoreSim.V4_CONTENT_REV,
+    storageAdapter: platformV4Storage,
     chronicleBridgeAdapter: platformStorage,
-    session: v3LiveSession,
+    session: v4LiveSession,
     getRegistry() {
-      return v3LiveSession.registry;
+      return v4LiveSession.registry;
     },
-    exportLegacyV2ReadOnly() {
-      return StorageLayer.IndexedDbV3StorageAdapter.exportLegacyV2ReadOnly();
+    getBuildPreview() {
+      return v4LiveSession.getBuildPreviewModel();
     },
   },
   ProgressiveUiRuntime: UiShell.ProgressiveUiRuntime,

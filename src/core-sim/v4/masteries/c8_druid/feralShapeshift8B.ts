@@ -1,0 +1,101 @@
+/**
+ * PerpetualDusk V4 · Vertical Prototype 2: 8B 野性变形·猎血狼人 (Feral Shapeshift)
+ * - Permanent beast form using isolated Claw base 'C' (zero 'U' upkeep cost, zero weapon 'W' leakage)
+ * - Zero-mana P ('8b_feral_claw') builds +1 Ferocity strictly on effective hit (max 4)
+ * - Branch L ('8b_L_bloodhunt_wolf'): Q ('8b_rabid_flurry') consumes Ferocity & pays startup mana for
+ *   4 genuine sequential segments (interruptible, non-backfilling if interrupted or target dies)
+ * - Branch R ('8b_R_earthshaker_bear'): Heavy single-hit armor-assisted slam
+ * - 30-pt Awakening: Completing 4th flurry hit refunds 1 Ferocity & trims T cooldown by 25F
+ */
+
+import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '8B',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    _pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    if (world.hero.secondaryResource >= world.hero.secondaryResourceMax && isReady('Q')) {
+      return { forcedSlot: 'Q', reason: '8b_full_ferocity_release_Q' };
+    }
+    if (world.hero.life / Math.max(1, world.hero.maxLife) < 0.75 && isReady('T')) {
+      return { forcedSlot: 'T', reason: '8b_predator_pounce_tactical_T' };
+    }
+    if (isReady('P')) {
+      return { forcedSlot: 'P', reason: '8b_zero_mana_feral_claw_P' };
+    }
+    return null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+  ): CreateActionParamsV4 {
+    // Strictly enforce isolated 'C' base on all 8B morph actions
+    if (slot === 'Q') {
+      const isBearR = pools.activeBranch === 'R';
+      if (isBearR) {
+        return {
+          ...draft,
+          baseKind: 'C',
+          totalSegments: 1,
+          segmentWeight: 1.0,
+          routeMultiplier: draft.routeMultiplier * 1.85,
+          interruptibleFrames: false,
+        };
+      }
+      // Branch L (or pre-branch): 4-hit genuine sequential Rabid Flurry
+      return {
+        ...draft,
+        baseKind: 'C',
+        totalSegments: 4,
+        segmentIntervalFrames: 3,
+        totalActionFrames: 15,
+        windupFrames: 3,
+        segmentWeight: 0.42,
+        payMode: 'startup',
+        interruptibleFrames: true,
+        allowMidSequenceRetarget: pools.awakeningUnlocked,
+      };
+    }
+    return {
+      ...draft,
+      baseKind: 'C',
+      totalSegments: 1,
+      segmentWeight: 1.0,
+      manaCost: slot === 'P' ? 0 : undefined,
+    } as CreateActionParamsV4;
+  },
+
+  onEffectiveSegmentHit(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    action: ActiveActionInstanceV4,
+    _target: SimEnemyEntityV4,
+    _events: CombatEventV4[],
+  ): void {
+    // P builds +1 Ferocity strictly on effective hit; Q segments heal slightly via feral leech
+    if (action.slot === 'P') {
+      // frameStepper already grants +1 on '*_gen' tags; clamp cleanly
+      world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource);
+    } else if (action.slot === 'Q') {
+      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + 6);
+      if (pools.awakeningUnlocked && action.currentSegment === action.totalSegments - 1) {
+        world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
+        const curCd = world.cooldownEndFrames['8b_predator_pounce'] ?? 0;
+        if (curCd > world.frame) {
+          world.cooldownEndFrames['8b_predator_pounce'] = Math.max(world.frame, curCd - 25);
+        }
+      }
+    }
+  },
+};

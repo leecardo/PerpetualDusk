@@ -1,5 +1,5 @@
 /**
- * Layer 1 Barrel Export: `src/core-sim` (Pure TypeScript Zero-DOM Simulation Kernel)
+ * Layer 1 Barrel Export: `src/core-sim` (Pure TypeScript Zero-DOM V4 Simulation Kernel)
  */
 export * from './types';
 export * from './ports';
@@ -14,10 +14,4 @@ export * from './items/mercDiffSimulator';
 export * from './items/craftingAndCube';
 export * from './items/inventoryRefactorEngine';
 export * from './items/workshopRefactorEngine';
-export * from './combat/monsterEcology';
-export * from './combat/combatTickEngine';
-export * from './combat/chronicleKernel';
-export * from './combat/offlineMonteCarlo';
-export * from './combat/invariantAuditor';
-export * from './v2';
-export * from './v3';
+export * from './v4';

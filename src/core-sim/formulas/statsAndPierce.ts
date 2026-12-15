@@ -30,11 +30,10 @@ import {
   resolveAvailableOskillMountsV2,
   selectMountedFifthSlotOskillV2,
   syncSlotCharBuildV2,
-} from '../v2';
+} from '../v4/hostSession/shellMasteryProjectionV4';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
-import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode } from '../combat/monsterEcology';
-import { ChronicleRuntime } from '../combat/chronicleKernel';
+import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
 
 export const GAMBIT_PRESET_SPECS: Record<string, {
   id: 'speed' | 'balanced' | 'survival';

@@ -1,0 +1,84 @@
+/**
+ * PerpetualDusk V4 · Class 2 (死灵法师) Primary, Secondary & Expertise Registry Shard
+ */
+
+import type {
+  ClassDefinitionV4,
+  ClassExpertiseDefinitionV4,
+  MasteryDefinitionV4,
+  SecondaryMasteryDefinitionV4,
+} from '../../contracts/index.js';
+import { makeSlotSpec } from '../descriptorBuilders.js';
+
+export const C2_CLASS_DEF: ClassDefinitionV4 = Object.freeze({
+  classId: 'c2_necromancer',
+  classIndex: 2,
+  label: '死灵法师',
+  masteryIds: ["2A","2B"],
+});
+
+export const C2_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freeze([
+  {
+    masteryId: '2A',
+    classId: 'c2_necromancer',
+    label: '亡灵统御',
+    slots: {
+      P: makeSlotSpec('2a_bone_craft', 'P', '制骨重启', 'S', 'phys', 'cast_fcr', 14, 0, 0, ["spell","bone","restart"]),
+      Q: makeSlotSpec('2a_legion_command', 'Q', '补员与号令', 'S', 'phys', 'cast_fcr', 15, 0, 16, ["spell","summon","command"]),
+      T: makeSlotSpec('2a_recast_or_sac', 'T', '白骨重铸', 'S', 'phys', 'active_cooldown', 14, 150, 12, ["spell","summon","tactical"]),
+      U: makeSlotSpec('2a_soul_bond', 'U', '主从保护', 'S', 'magic', 'active_cooldown', 10, 120, 10, ["spell","summon","defense"]),
+    },
+    branches: [
+      { branch: 'L', branchId: '2a_L_legion', label: '多角色军团', summary: '战士、盾卫与单法术骷髅法师协同编队' },
+      { branch: 'R', branchId: '2a_R_lone_golem', label: '独尊魔像', summary: '唯一魔像承载白骨/铁壁/血肉形态并将超额容量有限转质量' },
+    ],
+    awakening: { awakeningId: '2a_awk_undying_marshal', label: '不朽统帅觉醒', summary: '零兵零骨紧急制骨提速且满编号令附带集中破甲窗口' },
+  },
+  {
+    masteryId: '2B',
+    classId: 'c2_necromancer',
+    label: '瘟疫遗骸',
+    slots: {
+      P: makeSlotSpec('2b_plague_seed', 'P', '施毒与造尸', 'S', 'poison', 'cast_fcr', 14, 0, 6, ["spell","poison","corpse_gen"]),
+      Q: makeSlotSpec('2b_miasma_or_ce', 'Q', '毒雾与遗骸爆破', 'S', 'poison', 'cast_fcr', 15, 0, 18, ["spell","poison","corpse_consume","aoe"]),
+      T: makeSlotSpec('2b_medium_supply', 'T', '补充媒介', 'S', 'phys', 'active_cooldown', 14, 125, 10, ["spell","corpse_gen","tactical"]),
+      U: makeSlotSpec('2b_blight_aura', 'U', '瘟疫强化', 'S', 'poison', 'active_cooldown', 10, 100, 10, ["spell","poison","dot"]),
+    },
+    branches: [
+      { branch: 'L', branchId: '2b_L_persistent_toxin', label: '持续瘟毒', summary: '专注毒雾质量、跳速、有界传播与剩余原量有损毒爆' },
+      { branch: 'R', branchId: '2b_R_corpse_detonation', label: '独立遗骸爆破', summary: '不绑施毒前置，依靠主人造尸与有界连锁兑现物理/火焰爆破' },
+    ],
+    awakening: { awakeningId: '2b_awk_blight_crucible', label: '疫源熔炉觉醒', summary: '单首领无自然敌尸时强化人造尸转化率与单体深化毒蚀' },
+  }
+]);
+
+export const C2_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = Object.freeze([
+  {
+    masteryId: '2A',
+    classId: 'c2_necromancer',
+    label: '副专精·亡灵统御',
+    resonanceChoices: [{"choiceId":"2a_r_off","label":"单位进攻","focusTags":["summon"]},{"choiceId":"2a_r_guard","label":"单位守护","focusTags":["summon_life"]},{"choiceId":"2a_r_sync","label":"主从协同","focusTags":["command"]}],
+    transmutationChannels: [{"channelId":"2a_t_cmd_ias","label":"统御→单位攻速质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":240,"slopePerPoint":0.015},{"channelId":"2a_t_life_unit","label":"生命→单位生存","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"unit_life_survive","xMin":100,"xMax":2500,"slopePerPoint":0.006}],
+    inheritanceChoices: [{"choiceId":"2a_inh_undead","label":"有限亡灵","milestones":[1,5,10,15]},{"choiceId":"2a_inh_bone_ward","label":"骨卫护身","milestones":[1,5,10,15]},{"choiceId":"2a_inh_bone_salvage","label":"骨材回收","milestones":[1,5,10,15],"grantsSecondResource":"bone_stock"}],
+  },
+  {
+    masteryId: '2B',
+    classId: 'c2_necromancer',
+    label: '副专精·瘟疫遗骸',
+    resonanceChoices: [{"choiceId":"2b_r_dot","label":"持续毒素","focusTags":["poison","dot"]},{"choiceId":"2b_r_consume","label":"异常兑现","focusTags":["ailment_consume"]},{"choiceId":"2b_r_ce","label":"遗骸爆破","focusTags":["corpse_consume"]}],
+    transmutationChannels: [{"channelId":"2b_t_phys_to_poison","label":"物理转毒","kind":"stage3_conversion","fromElement":"phys","toElement":"poison","maxConversionAt15":0.6},{"channelId":"2b_t_ene_poison","label":"能量→施毒质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"poison_quality","xMin":10,"xMax":400,"slopePerPoint":0.01},{"channelId":"2b_t_cmd_poison","label":"统御→施毒质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"poison_quality","xMin":0,"xMax":240,"slopePerPoint":0.012}],
+    inheritanceChoices: [{"choiceId":"2b_inh_venom","label":"瘟毒附着","milestones":[1,5,10,15]},{"choiceId":"2b_inh_corpse_explosion","label":"遗骸爆破","milestones":[1,5,10,15]},{"choiceId":"2b_inh_toxin_extract","label":"毒素萃取","milestones":[1,5,10,15]}],
+  }
+]);
+
+export const C2_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<ClassExpertiseDefinitionV4>({
+  expertiseId: 'exp_c2_necromancer',
+  classId: 'c2_necromancer',
+  label: '死灵法师·本职精研',
+  resonanceChoices: [{"choiceId":"exp2_r_survive","label":"亡灵存续","focusTags":["summon"]},{"choiceId":"exp2_r_toxin","label":"疫毒侵蚀","focusTags":["poison"]},{"choiceId":"exp2_r_salvage","label":"残骸利用","focusTags":["bone"]}],
+  transmutationChannels: [{"channelId":"exp2_t_cmd_toxin","label":"统御→死灵专项质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":260,"slopePerPoint":0.014}],
+  inheritanceChoices: [{"choiceId":"exp2_inh_reinforce","label":"紧急续编","milestones":[1,5,10,15]},{"choiceId":"exp2_inh_plague","label":"深层疫毒","milestones":[1,5,10,15]},{"choiceId":"exp2_inh_corpse","label":"定量造尸","milestones":[1,5,10,15]}],
+  keystoneAdaptations: {"2A":{"adaptationId":"exp_2_2A","template":"Unit","summary":"军团续编与精锐魔像修补的骨材调度联动"},"2B":{"adaptationId":"exp_2_2B","template":"Cooldown","summary":"维毒深度与人造尸周期的内部双循环"}},
+});
+
+export const C2_DEFAULT_ENTRY_NODES: readonly string[] = Object.freeze(["N-M1","N-ACQ-UNDEAD-BONE","N-ACQ-CORPSE-POISON"]);

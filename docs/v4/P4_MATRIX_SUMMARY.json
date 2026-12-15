@@ -1,0 +1,75 @@
+{
+  "engineVersion": "4.0.0",
+  "totalCards": 300,
+  "dualClassCards": 282,
+  "classExpertiseCards": 18,
+  "passedCards": 300,
+  "failedCards": 0,
+  "elapsedMs": 7514,
+  "shards": [
+    {
+      "primaryClassId": "c1_elementalist",
+      "totalCards": 34,
+      "dualClassCards": 32,
+      "expertiseCards": 2,
+      "passedCount": 34,
+      "sampleEvidenceSha256": "5d07f15b3c8914361b5a6fbe5b47da359e762e15a80c4fe8a328de60c76eb588"
+    },
+    {
+      "primaryClassId": "c2_necromancer",
+      "totalCards": 34,
+      "dualClassCards": 32,
+      "expertiseCards": 2,
+      "passedCount": 34,
+      "sampleEvidenceSha256": "61eacdd9bf7fbde7b5dc48774e24db603519c4ab0ea6e8004f00719a483060a8"
+    },
+    {
+      "primaryClassId": "c3_astromancer",
+      "totalCards": 34,
+      "dualClassCards": 32,
+      "expertiseCards": 2,
+      "passedCount": 34,
+      "sampleEvidenceSha256": "84a03b43e1457c9f15b9e051831b8999e6cb8ac1e2c8bff928dad2589a407df1"
+    },
+    {
+      "primaryClassId": "c4_bloodsworn",
+      "totalCards": 48,
+      "dualClassCards": 45,
+      "expertiseCards": 3,
+      "passedCount": 48,
+      "sampleEvidenceSha256": "633a63b770d2d683a74a20138998077016d27c020033ea17d50429c9bdc11c0d"
+    },
+    {
+      "primaryClassId": "c5_paladin",
+      "totalCards": 34,
+      "dualClassCards": 32,
+      "expertiseCards": 2,
+      "passedCount": 34,
+      "sampleEvidenceSha256": "93197aad40112857d805e4da729a35f692ea3fa59df31e9fd0895ee2a1a128e3"
+    },
+    {
+      "primaryClassId": "c6_assassin",
+      "totalCards": 34,
+      "dualClassCards": 32,
+      "expertiseCards": 2,
+      "passedCount": 34,
+      "sampleEvidenceSha256": "d8963629af6ca0ce4bc2ff1913cf19469aad48ffaf532c8f25c2f6e0c443d1a2"
+    },
+    {
+      "primaryClassId": "c7_ranger",
+      "totalCards": 34,
+      "dualClassCards": 32,
+      "expertiseCards": 2,
+      "passedCount": 34,
+      "sampleEvidenceSha256": "c0782b11317b6fed4b6c148a0d2a8e6763df4f23c23161ada59e0b5edeab5e4f"
+    },
+    {
+      "primaryClassId": "c8_druid",
+      "totalCards": 48,
+      "dualClassCards": 45,
+      "expertiseCards": 3,
+      "passedCount": 48,
+      "sampleEvidenceSha256": "0a51989b0077452adfba1ef8b7571c077ef849aec0c6691508ff853fa8767202"
+    }
+  ]
+}

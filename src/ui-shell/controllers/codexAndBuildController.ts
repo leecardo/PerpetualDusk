@@ -1,4 +1,4 @@
-import { CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v3/campfireAndRoster';
+import { CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 /**
  * Campfire Lobby, 65/35 Character Skill Sheet & Official Horadric Codex UI Controller (`codexAndBuildController.ts`)

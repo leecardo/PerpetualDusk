@@ -1,0 +1,267 @@
+/**
+ * PerpetualDusk V4 · Ballistic State Machine (9 Initial / 3 Pierce / 3 Chain / 4 Split / 1 Return / 64 Root Collisions)
+ * Enforces same-batch primary hit dedup, shared 2-extra-hit focus/return cap, bounded unused-chain
+ * single-target refraction (never on air-miss), and 7B outbound -> return -> catch axe loop.
+ */
+
+export const MAX_INITIAL_PROJECTILES_V4 = 9;
+export const MAX_PIERCE_COUNT_V4 = 3;
+export const MAX_CHAIN_HOPS_V4 = 3;
+export const MAX_SPLIT_CHILDREN_V4 = 4;
+export const MAX_ROOT_COLLISIONS_V4 = 64;
+export const MAX_EXTRA_SAME_TARGET_HITS_V4 = 2;
+
+export interface ProjectileBatchTrackerV4 {
+  readonly batchId: string;
+  readonly rootId: string;
+  rootCollisions: number;
+  readonly primaryHitEnemyIds: string[];
+  readonly extraSameTargetHits: Record<string, number>;
+  caughtReturningAxes: number;
+}
+
+export interface ProjectileEntityV4 {
+  readonly projUid: string;
+  readonly batchId: string;
+  readonly rootId: string;
+  readonly ownerId: string;
+  readonly generation: 0 | 1;
+  isReturning: boolean;
+  readonly isThrowingAxe?: boolean;
+  pos: { x: number; y: number };
+  readonly launchPos: { x: number; y: number };
+  vel: { vx: number; vy: number };
+  readonly maxRange: number;
+  travelDist: number;
+  damageMultiplier: number;
+  remainingPierce: number;
+  remainingChain: number;
+  readonly splitCount: number;
+  hasSplit: boolean;
+  readonly allowReturnFlight: boolean;
+  readonly allowScatterFocusExtraHit?: boolean;
+  readonly unusedChainSingleRefract?: boolean;
+  readonly visitedEnemyIds: string[];
+  expired: boolean;
+}
+
+export interface ProjectileHitEventV4 {
+  readonly projUid: string;
+  readonly rootId: string;
+  readonly enemyId: string;
+  readonly damageMultiplier: number;
+  readonly isReturnHit: boolean;
+  readonly singleEnemyRefractBonus: number;
+}
+
+export function spawnProjectileBatchV4(params: {
+  readonly batchId: string;
+  readonly rootId: string;
+  readonly ownerId: string;
+  readonly origin: { x: number; y: number };
+  readonly targetPos: { x: number; y: number };
+  readonly count: number;
+  readonly routeMultiplier?: number;
+  readonly speedPerFrame?: number;
+  readonly maxRange?: number;
+  readonly pierce?: number;
+  readonly chain?: number;
+  readonly split?: number;
+  readonly returnFlight?: boolean;
+  readonly isThrowingAxe?: boolean;
+  readonly allowScatterFocusExtraHit?: boolean;
+  readonly unusedChainSingleRefract?: boolean;
+}): {
+  readonly tracker: ProjectileBatchTrackerV4;
+  readonly projectiles: ProjectileEntityV4[];
+} {
+  const count = Math.max(1, Math.min(MAX_INITIAL_PROJECTILES_V4, Math.floor(params.count)));
+  const speed = Math.max(0.5, params.speedPerFrame ?? 2.5);
+  const dx = params.targetPos.x - params.origin.x;
+  const dy = params.targetPos.y - params.origin.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const baseAngle = Math.atan2(dy, dx);
+
+  const tracker: ProjectileBatchTrackerV4 = {
+    batchId: params.batchId,
+    rootId: params.rootId,
+    rootCollisions: 0,
+    primaryHitEnemyIds: [],
+    extraSameTargetHits: {},
+    caughtReturningAxes: 0,
+  };
+
+  const projectiles: ProjectileEntityV4[] = [];
+  for (let i = 0; i < count; i++) {
+    const spread = count === 1 ? 0 : ((i - (count - 1) / 2) * 0.08);
+    const ang = baseAngle + spread;
+    projectiles.push({
+      projUid: `${params.batchId}_p${i}`,
+      batchId: params.batchId,
+      rootId: params.rootId,
+      ownerId: params.ownerId,
+      generation: 0,
+      isReturning: false,
+      isThrowingAxe: params.isThrowingAxe,
+      pos: { x: params.origin.x, y: params.origin.y },
+      launchPos: { x: params.origin.x, y: params.origin.y },
+      vel: { vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed },
+      maxRange: params.maxRange ?? 18,
+      travelDist: 0,
+      damageMultiplier: Math.max(0.1, params.routeMultiplier ?? 1.0),
+      remainingPierce: Math.max(0, Math.min(MAX_PIERCE_COUNT_V4, Math.floor(params.pierce ?? 0))),
+      remainingChain: Math.max(0, Math.min(MAX_CHAIN_HOPS_V4, Math.floor(params.chain ?? 0))),
+      splitCount: Math.max(0, Math.min(MAX_SPLIT_CHILDREN_V4, Math.floor(params.split ?? 0))),
+      hasSplit: false,
+      allowReturnFlight: Boolean(params.returnFlight),
+      allowScatterFocusExtraHit: params.allowScatterFocusExtraHit,
+      unusedChainSingleRefract: params.unusedChainSingleRefract,
+      visitedEnemyIds: [],
+      expired: false,
+    });
+  }
+  return { tracker, projectiles };
+}
+
+function handleDerivationOnCollision(
+  p: ProjectileEntityV4,
+  enemies: readonly { id: string; x: number; y: number }[],
+  spawned: ProjectileEntityV4[],
+): number {
+  if (p.isReturning) return 0; // Return is terminal after finishing its flight
+  if (p.remainingPierce > 0) {
+    p.remainingPierce -= 1;
+    return 0;
+  }
+  if (p.remainingChain > 0) {
+    const candidates = enemies
+      .filter((e) => !p.visitedEnemyIds.includes(e.id) && Math.hypot(e.x - p.pos.x, e.y - p.pos.y) <= 6)
+      .sort((a, b) => (Math.hypot(a.x - p.pos.x, a.y - p.pos.y) - Math.hypot(b.x - p.pos.x, b.y - p.pos.y)) || (a.id < b.id ? -1 : 1));
+    if (candidates.length > 0) {
+      const next = candidates[0];
+      const spd = Math.hypot(p.vel.vx, p.vel.vy) || 2.5;
+      const ang = Math.atan2(next.y - p.pos.y, next.x - p.pos.x);
+      p.vel = { vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd };
+      p.remainingChain -= 1;
+      p.damageMultiplier *= 0.8;
+      return 0;
+    }
+    const refractBonus = p.unusedChainSingleRefract ? Math.min(0.30, p.remainingChain * 0.12) : 0;
+    p.remainingChain = 0;
+    if (!p.allowReturnFlight && p.splitCount <= 0) p.expired = true;
+    return refractBonus;
+  }
+  if (p.generation === 0 && !p.hasSplit && p.splitCount > 0) {
+    p.hasSplit = true;
+    const spd = Math.hypot(p.vel.vx, p.vel.vy) || 2.5;
+    const baseAng = Math.atan2(p.vel.vy, p.vel.vx);
+    for (let k = 0; k < p.splitCount; k++) {
+      const ang = baseAng + (k - (p.splitCount - 1) / 2) * 0.35;
+      spawned.push({
+        ...p,
+        projUid: `${p.projUid}_s${k}`,
+        generation: 1,
+        pos: { x: p.pos.x, y: p.pos.y },
+        vel: { vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd },
+        damageMultiplier: p.damageMultiplier * 0.5,
+        remainingPierce: 0,
+        remainingChain: 0,
+        splitCount: 0,
+        visitedEnemyIds: [...p.visitedEnemyIds],
+      });
+    }
+  }
+  if (!p.allowReturnFlight) {
+    p.expired = true;
+  }
+  return 0;
+}
+
+function turnProjectileToReturn(p: ProjectileEntityV4): void {
+  p.isReturning = true;
+  p.travelDist = 0;
+  p.visitedEnemyIds.length = 0;
+  p.damageMultiplier = 0.4;
+}
+
+export function stepProjectilesOneFrameV4(params: {
+  readonly projectiles: ProjectileEntityV4[];
+  readonly trackers: Record<string, ProjectileBatchTrackerV4>;
+  readonly enemies: readonly { id: string; x: number; y: number; radius?: number }[];
+  readonly ownerPos: { x: number; y: number };
+}): {
+  readonly hits: readonly ProjectileHitEventV4[];
+  readonly activeProjectiles: ProjectileEntityV4[];
+} {
+  const hits: ProjectileHitEventV4[] = [];
+  const spawned: ProjectileEntityV4[] = [];
+
+  for (const p of params.projectiles) {
+    if (p.expired) continue;
+    const tracker = params.trackers[p.batchId];
+    if (!tracker || tracker.rootCollisions >= MAX_ROOT_COLLISIONS_V4) {
+      p.expired = true;
+      continue;
+    }
+
+    if (p.isReturning) {
+      const spd = Math.hypot(p.vel.vx, p.vel.vy) || 2.5;
+      const dx = params.ownerPos.x - p.pos.x;
+      const dy = params.ownerPos.y - p.pos.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= spd * 1.1) {
+        if (p.isThrowingAxe) tracker.caughtReturningAxes += 1;
+        p.expired = true;
+        continue;
+      }
+      p.vel = { vx: (dx / d) * spd, vy: (dy / d) * spd };
+    }
+
+    p.pos.x += p.vel.vx;
+    p.pos.y += p.vel.vy;
+    p.travelDist += Math.hypot(p.vel.vx, p.vel.vy);
+
+    for (const enemy of params.enemies) {
+      if (p.expired || tracker.rootCollisions >= MAX_ROOT_COLLISIONS_V4) break;
+      if (p.visitedEnemyIds.includes(enemy.id)) continue;
+      const hitRadius = enemy.radius ?? 1.5;
+      if (Math.hypot(enemy.x - p.pos.x, enemy.y - p.pos.y) > hitRadius) continue;
+
+      p.visitedEnemyIds.push(enemy.id);
+      let mult = p.damageMultiplier;
+      if (!p.isReturning && p.generation === 0) {
+        if (tracker.primaryHitEnemyIds.includes(enemy.id)) {
+          const usedExtra = tracker.extraSameTargetHits[enemy.id] ?? 0;
+          if (!p.allowScatterFocusExtraHit || usedExtra >= MAX_EXTRA_SAME_TARGET_HITS_V4) continue;
+          tracker.extraSameTargetHits[enemy.id] = usedExtra + 1;
+          mult = 0.25;
+        } else {
+          tracker.primaryHitEnemyIds.push(enemy.id);
+        }
+      } else if (p.isReturning) {
+        const usedExtra = tracker.extraSameTargetHits[enemy.id] ?? 0;
+        if (usedExtra >= MAX_EXTRA_SAME_TARGET_HITS_V4) continue;
+        tracker.extraSameTargetHits[enemy.id] = usedExtra + 1;
+      }
+
+      tracker.rootCollisions += 1;
+      const refractBonus = handleDerivationOnCollision(p, params.enemies, spawned);
+      hits.push({
+        projUid: p.projUid,
+        rootId: p.rootId,
+        enemyId: enemy.id,
+        damageMultiplier: mult,
+        isReturnHit: p.isReturning,
+        singleEnemyRefractBonus: refractBonus,
+      });
+    }
+
+    if (!p.expired && !p.isReturning && p.travelDist >= p.maxRange) {
+      if (p.allowReturnFlight) turnProjectileToReturn(p);
+      else p.expired = true;
+    }
+  }
+
+  const activeProjectiles = [...params.projectiles, ...spawned].filter((p) => !p.expired);
+  return { hits, activeProjectiles };
+}

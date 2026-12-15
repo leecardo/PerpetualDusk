@@ -11,8 +11,7 @@ import {
 } from '../data';
 import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
-import { ChronicleRuntime } from '../combat/chronicleKernel';
-import { Stage7Runtime } from '../combat/monsterEcology';
+import { ChronicleRuntime, Stage7Runtime } from '../v4/hostSession/shellRuntimeFacadeV4';
 import { SHIELD_BASE_BLOCK_MAP, calcRequiredDexForTargetBlock } from './animBreakpoints';
 import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards, isRealBlockShieldEquipped } from './statsAndPierce';
 import {
@@ -28,7 +27,7 @@ import {
   getSecondaryDoctrineV2,
   resolveKeystoneForTagsV2,
   syncSlotCharBuildV2,
-} from '../v2';
+} from '../v4/hostSession/shellMasteryProjectionV4';
 
 export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));

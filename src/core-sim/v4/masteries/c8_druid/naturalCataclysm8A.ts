@@ -1,0 +1,121 @@
+/**
+ * PerpetualDusk V4 · Vertical Prototype 4: 8A 自然灾变 (Natural Cataclysm)
+ * - Branch L ('8a_L_gale_roam'): Multi-field wind/storm limit (up to 3 concurrent fields)
+ * - Branch R ('8a_R_caldera_focus'): Single high-quality caldera field (max 1, 2.25x scalar) + lossy early detonation
+ * - T ('8a_storm_eye'): Reposition active field to current target WITHOUT resetting endFrame or nextTickFrame
+ * - Single add-less boss progression without requiring add kills
+ */
+
+import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import {
+  detonatePersistentObjectLossyV4,
+  repositionPersistentObjectV4,
+  spawnOrMaintainPersistentObjectV4,
+} from '../../runtime/persistentObjects.js';
+import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '8A',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    const activeFields = world.persistentObjects.filter((o) => o.terminationReason === null);
+    const target = world.enemies.find((e) => e.life > 0);
+    if (!target) return null;
+
+    const maxFields = pools.activeBranch === 'R' ? 1 : 3;
+
+    // 1. Reposition drifted field onto target via T without resetting tick timer
+    const driftedField = activeFields.find((f) => Math.hypot(f.pos.x - target.x, f.pos.y - target.y) > f.radius * 0.8);
+    if (driftedField && isReady('T')) {
+      return { forcedSlot: 'T', reason: '8a_storm_eye_reposition_T' };
+    }
+
+    // 2. Branch R: lossy early detonation when caldera is in final 40% lifetime and mana allows immediate rebuild
+    if (pools.activeBranch === 'R' && activeFields.length === 1) {
+      const caldera = activeFields[0];
+      const rem = caldera.endFrame - world.frame;
+      if (rem > 0 && rem <= 45 && isReady('Q')) {
+        return { forcedSlot: 'Q', reason: '8a_caldera_lossy_detonate_and_rebuild_Q' };
+      }
+    }
+
+    // 3. Build up to field limit
+    if (activeFields.length < maxFields) {
+      if (isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
+      if (isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
+    }
+
+    // 4. Maintain overlap / direct nature pulse while fields are saturated
+    if (isReady('P')) return { forcedSlot: 'P', reason: '8a_sustained_tornado_pulse_P' };
+    return null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+    events: CombatEventV4[],
+  ): CreateActionParamsV4 | 'handled_instant' {
+    const target = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);
+    if (!target) return draft;
+    const activeFields = world.persistentObjects.filter((o) => o.terminationReason === null);
+    const isCalderaR = pools.activeBranch === 'R';
+
+    if (slot === 'T' && activeFields.length > 0) {
+      repositionPersistentObjectV4(activeFields[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
+      events.push({
+        frame: world.frame,
+        eventSeq: world.nextEventSeq++,
+        rootId: draft.rootId,
+        parentEventId: null,
+        kind: 'object_terminated',
+        actorId: activeFields[0].uid,
+        detail: 'reposition_timer_conserved',
+      });
+      return 'handled_instant';
+    }
+
+    if (slot === 'Q' || (slot === 'P' && activeFields.length < (isCalderaR ? 1 : 3))) {
+      if (isCalderaR && slot === 'Q' && activeFields.length === 1) {
+        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog);
+        if (detDmg > 0) target.life = Math.max(0, target.life - detDmg);
+      }
+      const maxGroup = isCalderaR ? 1 : 3;
+      const baseScalar = (isCalderaR ? 78 : 34) * (pools.awakeningUnlocked ? 1.25 : 1.0);
+      spawnOrMaintainPersistentObjectV4(
+        world.persistentObjects,
+        {
+          uid: `cataclysm_${slot}_f${world.frame}`,
+          kind: slot === 'Q' ? 'field_hit' : 'field_dot',
+          ownerId: 'hero',
+          carrierId: null,
+          pos: { x: target.x, y: target.y },
+          spawnFrame: world.frame,
+          endFrame: world.frame + 150,
+          periodFrames: 15,
+          nextTickFrame: world.frame + 15,
+          maxCountGroup: '8a_cataclysm_fields',
+          maxGroupInstances: maxGroup,
+          element: slot === 'Q' ? 'fire' : 'phys',
+          basePulseScalar: baseScalar,
+          radius: 4.5,
+          remainingCharges: null,
+          terminationReason: null,
+        },
+        false,
+        world.terminationsLog,
+      );
+      return 'handled_instant';
+    }
+
+    return { ...draft, spawnsPersistentKind: undefined };
+  },
+};

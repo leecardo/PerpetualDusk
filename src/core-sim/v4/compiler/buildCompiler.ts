@@ -1,0 +1,305 @@
+/**
+ * PerpetualDusk V4 · Read-Only Tri-State Build Compiler (illegal | incomplete | runnable)
+ * Zero RNG draws, zero storage writes; emits conflict remediation, 3-stage conversion preview,
+ * single-hop transmutation summary, wasted investment warnings, and +1 point diff preview.
+ */
+
+import type {
+  BuildReadinessV4,
+  CharacterBuildSpecV4,
+  ConversionEdgeSpecV4,
+  PrimarySlotIdV4,
+  SlotReplacementSpecV4,
+  StaticRegistryBundleV4,
+} from '../contracts/index.js';
+import { validateBuildSpecV4 } from '../contracts/index.js';
+import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
+import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
+import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4, type SoftSkillBonusesV4 } from '../progression/skillPools.js';
+import { resolveSlotReplacementsV4, type ResolvedSlotActionV4 } from '../progression/slotReplacement.js';
+import { resolveThreeStageConversionV4, type ThreeStageConversionLedgerV4 } from './conversionStages.js';
+import { resolvePrimaryEnchantmentsV4, type PrimaryEnchantmentRequestV4 } from './enchantmentSlots.js';
+import {
+  checkActionBaseLoadoutReadyV4,
+  validateLoadoutOccupancyV4,
+  type EquipmentLoadoutV4,
+} from './equipmentEligibility.js';
+import { evaluateSingleHopTransmutationsV4, type TransmutationEvaluationResultV4 } from './transmutationDag.js';
+
+export interface BuildCompilerDiagnosticV4 {
+  readonly severity: 'illegal' | 'incomplete' | 'warning';
+  readonly slotOrField: string;
+  readonly code: string;
+  readonly remediation: string;
+  readonly normalAcquisitionNodeIds?: readonly string[];
+}
+
+export interface CompiledBuildPlanV4 {
+  readonly readiness: BuildReadinessV4;
+  readonly canSaveInTown: boolean;
+  readonly canStartExpedition: boolean;
+  readonly diagnostics: readonly BuildCompilerDiagnosticV4[];
+  readonly resolvedSlots: Readonly<Record<PrimarySlotIdV4, ResolvedSlotActionV4>> | null;
+  readonly conversionPreviewBySlot: Readonly<Record<PrimarySlotIdV4, ThreeStageConversionLedgerV4>> | null;
+  readonly transmutationSummary: TransmutationEvaluationResultV4;
+  readonly summonCap: number;
+  readonly nextPointMarginalGainP: number;
+}
+
+export interface CompileBuildInputV4 {
+  readonly build: CharacterBuildSpecV4;
+  readonly loadout?: EquipmentLoadoutV4;
+  readonly softSkills?: SoftSkillBonusesV4;
+  readonly requestedReplacements?: readonly SlotReplacementSpecV4[];
+  readonly requestedEnchantments?: readonly PrimaryEnchantmentRequestV4[];
+  readonly stage1And2Conversions?: readonly ConversionEdgeSpecV4[];
+  readonly commandPerm?: number;
+  readonly hasCompanionOrMercenaryConfigured?: boolean;
+  readonly registry?: StaticRegistryBundleV4;
+}
+
+function collectBudgetAndSchemaDiagnostics(
+  build: CharacterBuildSpecV4,
+  registry: StaticRegistryBundleV4,
+  diagnostics: BuildCompilerDiagnosticV4[],
+): void {
+  for (const issue of validateBuildSpecV4(build, registry)) {
+    diagnostics.push({
+      severity: 'illegal',
+      slotOrField: issue.fieldPath,
+      code: issue.code,
+      remediation: issue.message,
+    });
+  }
+  const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
+  const priUsed = build.primaryPoints.P + build.primaryPoints.Q + build.primaryPoints.T + build.primaryPoints.U;
+  const secUsed = build.secondaryPoints.r + build.secondaryPoints.t + build.secondaryPoints.inh + build.secondaryPoints.k;
+  const attrUsed = build.allocatedAttributes.str + build.allocatedAttributes.dex + build.allocatedAttributes.vit + build.allocatedAttributes.ene;
+
+  if (priUsed > budget.maxPrimaryPoints) {
+    diagnostics.push({
+      severity: 'illegal',
+      slotOrField: 'primaryPoints',
+      code: 'PRIMARY_EXCEEDS_CURRENT_LEVEL_BUDGET',
+      remediation: `当前等级/里程碑可用主专精点上限为 ${budget.maxPrimaryPoints}（已分配 ${priUsed}）`,
+    });
+  }
+  if (secUsed > budget.maxSecondaryPoints) {
+    diagnostics.push({
+      severity: 'illegal',
+      slotOrField: 'secondaryPoints',
+      code: 'SECONDARY_EXCEEDS_CURRENT_LEVEL_BUDGET',
+      remediation: `当前等级/里程碑可用副系点上限为 ${budget.maxSecondaryPoints}（已分配 ${secUsed}）`,
+    });
+  }
+  if (attrUsed > budget.freeAttributePoints) {
+    diagnostics.push({
+      severity: 'illegal',
+      slotOrField: 'allocatedAttributes',
+      code: 'ATTR_EXCEEDS_LEVEL_BUDGET',
+      remediation: `当前等级可用自由属性点为 ${budget.freeAttributePoints}（已分配 ${attrUsed}）`,
+    });
+  }
+}
+
+function collectSecondaryTransmuteAndInh(
+  input: CompileBuildInputV4,
+  registry: StaticRegistryBundleV4,
+  permStatsRecord: Readonly<Record<string, number>>,
+  diagnostics: BuildCompilerDiagnosticV4[],
+): {
+  readonly transmutationSummary: TransmutationEvaluationResultV4;
+  readonly stage3Edges: readonly ConversionEdgeSpecV4[];
+} {
+  const { build } = input;
+  const secDef = build.secondary.kind === 'dual_class'
+    ? registry.secondaryMasteries.find((m) => m.masteryId === build.secondary.secondaryMasteryId)
+    : build.secondary.kind === 'class_expertise'
+    ? registry.classExpertises.find((e) => e.classId === build.primaryClassId)
+    : undefined;
+
+  const channelMap = new Map((secDef?.transmutationChannels ?? []).map((c) => [c.channelId, c]));
+  const activeReqs = [];
+  const stage3Edges: ConversionEdgeSpecV4[] = [];
+  let sumChannelPts = 0;
+
+  for (const alloc of build.secondary.transmutationChannels) {
+    sumChannelPts += alloc.points;
+    const ch = channelMap.get(alloc.channelId);
+    if (!ch) {
+      diagnostics.push({
+        severity: 'illegal',
+        slotOrField: 'secondary.transmutationChannels',
+        code: 'UNKNOWN_TRANSMUTE_CHANNEL',
+        remediation: `未找到副系转译通道 ${alloc.channelId}`,
+      });
+      continue;
+    }
+    if (ch.kind === 'attribute_transmute') {
+      activeReqs.push({ channel: ch, allocatedPoints: alloc.points });
+    } else if (ch.kind === 'stage3_conversion' && ch.fromElement && ch.toElement && alloc.points > 0) {
+      const ratio = ((ch.maxConversionAt15 ?? 0.6) * Math.min(15, alloc.points)) / 15;
+      stage3Edges.push({ sourceId: ch.channelId, stage: 3, from: ch.fromElement, to: ch.toElement, ratio });
+    }
+  }
+
+  if (sumChannelPts > build.secondaryPoints.t) {
+    diagnostics.push({
+      severity: 'illegal',
+      slotOrField: 'secondary.transmutationChannels',
+      code: 'TRANSMUTE_CHANNEL_SUM_EXCEEDS_T',
+      remediation: `转译通道点数之和（${sumChannelPts}）超出转译栏已投硬点 t（${build.secondaryPoints.t}）`,
+    });
+  }
+
+  if (secDef && build.secondary.inheritanceChoiceId && build.secondaryPoints.inh > 0) {
+    const inh = secDef.inheritanceChoices.find((c) => c.choiceId === build.secondary.inheritanceChoiceId);
+    if (inh?.requiresCompanionOrMercenary && !input.hasCompanionOrMercenaryConfigured) {
+      diagnostics.push({
+        severity: 'incomplete',
+        slotOrField: 'secondary.inheritanceChoiceId',
+        code: 'MISSING_COMPANION_OR_MERCENARY',
+        remediation: `传承 [${inh.label}] 需要至少一名合法在场伙伴或已招募佣兵协同`,
+        normalAcquisitionNodeIds: ['N-ACQ-MERCENARY', 'N-ACQ-BEAST-PACK'],
+      });
+    }
+  }
+
+  const transmutationSummary = evaluateSingleHopTransmutationsV4(activeReqs, permStatsRecord);
+  if (!transmutationSummary.ok) {
+    for (const err of transmutationSummary.cycleOrMultiHopErrors) {
+      diagnostics.push({ severity: 'illegal', slotOrField: 'secondary.transmutationChannels', code: 'ILLEGAL_TRANSMUTE_DAG', remediation: err });
+    }
+  }
+  return { transmutationSummary, stage3Edges };
+}
+
+function buildSlotConversionPreviews(
+  resolvedSlots: Readonly<Record<PrimarySlotIdV4, ResolvedSlotActionV4>> | undefined,
+  pUnlocked: boolean,
+  loadout: EquipmentLoadoutV4,
+  allEdges: readonly ConversionEdgeSpecV4[],
+  diagnostics: BuildCompilerDiagnosticV4[],
+): Readonly<Record<PrimarySlotIdV4, ThreeStageConversionLedgerV4>> | null {
+  if (!resolvedSlots) return null;
+  const out = {} as Record<PrimarySlotIdV4, ThreeStageConversionLedgerV4>;
+  for (const s of ['P', 'Q', 'T', 'U'] as const) {
+    const comp = resolvedSlots[s].skill.components[0];
+    if (s === 'P' && pUnlocked) {
+      const baseIssue = checkActionBaseLoadoutReadyV4(comp.baseKind, comp.tags, loadout);
+      if (baseIssue) {
+        diagnostics.push({ severity: baseIssue.severity, slotOrField: baseIssue.slot, code: baseIssue.code, remediation: baseIssue.remediation });
+      }
+    }
+    const previewVec = [0, 0, 0, 0, 0, 0];
+    const elemIdx = { phys: 0, fire: 1, cold: 2, light: 3, poison: 4, magic: 5 }[comp.nativeElement];
+    previewVec[elemIdx] = 100;
+    const ledger = resolveThreeStageConversionV4(previewVec as unknown as any, allEdges);
+    out[s] = ledger;
+    if (ledger.wastedByStage.stage2.some((w) => w > 0) || ledger.wastedByStage.stage1.some((w) => w > 0)) {
+      diagnostics.push({
+        severity: 'warning',
+        slotOrField: `conversion.${s}`,
+        code: 'CONVERSION_RATIO_OVER_100_SCALED',
+        remediation: `槽位 ${s} 同阶段转伤配置超过 100%，已按比例折算并存在溢出浪费额度`,
+      });
+    }
+  }
+  return out;
+}
+
+function deriveBuildPermAttributes(build: CharacterBuildSpecV4, loadout: EquipmentLoadoutV4) {
+  return deriveAttributesAndPoolsV4({
+    level: build.level,
+    allocated: build.allocatedAttributes,
+    permGear: {
+      str: (loadout.mainHand?.permAttrBonuses?.str ?? 0) + (loadout.offHand?.permAttrBonuses?.str ?? 0),
+      dex: (loadout.mainHand?.permAttrBonuses?.dex ?? 0) + (loadout.offHand?.permAttrBonuses?.dex ?? 0),
+      vit: (loadout.mainHand?.permAttrBonuses?.vit ?? 0) + (loadout.offHand?.permAttrBonuses?.vit ?? 0),
+      ene: (loadout.mainHand?.permAttrBonuses?.ene ?? 0) + (loadout.offHand?.permAttrBonuses?.ene ?? 0),
+    },
+  });
+}
+
+export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 {
+  const registry = input.registry ?? V4_STATIC_REGISTRY_BUNDLE;
+  const diagnostics: BuildCompilerDiagnosticV4[] = [];
+  const { build } = input;
+  const loadout: EquipmentLoadoutV4 = input.loadout ?? {
+    allowShapeshiftClawBody: build.primaryMasteryId === '8B',
+    allowDualCrossbows: build.primaryMasteryId === '7A',
+  };
+
+  collectBudgetAndSchemaDiagnostics(build, registry, diagnostics);
+
+  const derivedAttrs = deriveBuildPermAttributes(build, loadout);
+
+  for (const eqIssue of validateLoadoutOccupancyV4(loadout, build.level, derivedAttrs.perm)) {
+    diagnostics.push({ severity: eqIssue.severity, slotOrField: eqIssue.slot, code: eqIssue.code, remediation: eqIssue.remediation });
+  }
+
+  const hasDualWield = Boolean(loadout.mainHand?.slotKind === 'weapon' && loadout.offHand?.slotKind === 'weapon');
+  const enchRes = resolvePrimaryEnchantmentsV4(input.requestedEnchantments ?? [], hasDualWield);
+  for (const c of enchRes.conflicts) {
+    diagnostics.push({ severity: 'illegal', slotOrField: `enchantment.${c.hand}`, code: 'PRIMARY_ENCHANT_CONFLICT', remediation: c.remediation });
+  }
+
+  const pm = registry.primaryMasteries.find((m) => m.masteryId === build.primaryMasteryId);
+  const slotRes = pm ? resolveSlotReplacementsV4(pm, input.requestedReplacements ?? [], build) : null;
+  if (slotRes && !slotRes.ok) {
+    for (const c of slotRes.conflicts) {
+      diagnostics.push({ severity: 'illegal', slotOrField: `slots.${c.slot}`, code: 'SLOT_REPLACEMENT_CONFLICT', remediation: c.remediationHint });
+    }
+  }
+
+  const commandModel = deriveCommandModelV4({ commandPerm: input.commandPerm ?? 0 });
+  const permRecord: Record<string, number> = {
+    perm_str: derivedAttrs.perm.str,
+    perm_dex: derivedAttrs.perm.dex,
+    perm_vit: derivedAttrs.perm.vit,
+    perm_ene: derivedAttrs.perm.ene,
+    perm_max_life: derivedAttrs.nakedPermLife,
+    perm_max_mana: derivedAttrs.baseMana,
+    perm_command: commandModel.commandPerm,
+  };
+  const { transmutationSummary, stage3Edges } = collectSecondaryTransmuteAndInh(input, registry, permRecord, diagnostics);
+
+  const pools = evaluateSkillPoolsV4(build, input.softSkills);
+  if (build.secondaryPoints.k > 0 && !pools.keystoneActive) {
+    diagnostics.push({
+      severity: 'warning',
+      slotOrField: 'secondaryPoints.k',
+      code: 'KEYSTONE_INACTIVE_BELOW_GATE',
+      remediation: '契印已投点但尚未满足激活总门槛（主硬点>=10 且 副硬点>=6 且 k>=1），当前为 0 生效',
+    });
+  }
+
+  const conversionPreviewBySlot = buildSlotConversionPreviews(
+    slotRes?.ok ? slotRes.resolvedSlots : undefined,
+    pools.slotUnlocked.P,
+    loadout,
+    [...(input.stage1And2Conversions ?? []), ...stage3Edges],
+    diagnostics,
+  );
+
+  const hasIllegal = diagnostics.some((d) => d.severity === 'illegal');
+  const hasIncomplete = diagnostics.some((d) => d.severity === 'incomplete');
+  const readiness: BuildReadinessV4 = hasIllegal ? 'illegal' : hasIncomplete ? 'incomplete' : 'runnable';
+  const curEffP = pools.effectiveSlotLevels.P;
+  const nextPointMarginalGainP = build.primaryPoints.P < 25 && curEffP < 35
+    ? skillLevelGrowthMultiplierV4(curEffP + 1) - skillLevelGrowthMultiplierV4(curEffP)
+    : 0;
+
+  return {
+    readiness,
+    canSaveInTown: readiness !== 'illegal',
+    canStartExpedition: readiness === 'runnable',
+    diagnostics,
+    resolvedSlots: slotRes?.resolvedSlots ?? null,
+    conversionPreviewBySlot,
+    transmutationSummary,
+    summonCap: commandModel.summonCap,
+    nextPointMarginalGainP,
+  };
+}

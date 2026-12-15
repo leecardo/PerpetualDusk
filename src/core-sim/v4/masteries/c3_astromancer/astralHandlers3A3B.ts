@@ -1,0 +1,133 @@
+/**
+ * PerpetualDusk V4 · Class 3 Astromancer Handlers: 3A 星轨运转 & 3B 引力坍缩
+ * - Astral Heat [0..100]: 3A-L steady window [35..75] + T trim vs 3A-R intentional 100-heat overclock + 35F real lockout
+ * - 3B-L frequent 30-heat micro-singularities vs 3B-R 90-heat full collapse + real-spend Entropy Shield
+ */
+
+import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '3A',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    const orbits = world.persistentObjects.filter((o) => o.kind === 'orbit' && o.terminationReason === null);
+    if (orbits.length < 2 && isReady('U')) {
+      return { forcedSlot: 'U', reason: '3a_deploy_astral_orbit_U' };
+    }
+    // Branch L keeps heat in safe steady phase [35..75] via T thermal trim
+    if (pools.activeBranch !== 'R' && world.hero.secondaryResource >= 76 && isReady('T')) {
+      return { forcedSlot: 'T', reason: '3a_steady_thermal_trim_T' };
+    }
+    if (pools.activeBranch === 'R' && world.hero.secondaryResource >= 85 && isReady('Q')) {
+      return { forcedSlot: 'Q', reason: '3a_overclock_surge_Q' };
+    }
+    if (world.hero.secondaryResource >= 40 && isReady('Q')) {
+      return { forcedSlot: 'Q', reason: '3a_steady_orbit_release_Q' };
+    }
+    return isReady('P') ? { forcedSlot: 'P', reason: '3a_heat_rise_P' } : null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+  ): CreateActionParamsV4 | 'handled_instant' {
+    const target = world.enemies.find((e) => e.life > 0);
+    const heat = world.hero.secondaryResource;
+
+    if (slot === 'U' && target) {
+      spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
+        uid: `orbit_f${world.frame}`, kind: 'orbit', ownerId: 'hero', carrierId: 'hero',
+        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 175,
+        periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: '3a_orbits', maxGroupInstances: 3,
+        element: 'magic', basePulseScalar: 30 + world.build.level, radius: 4.5, remainingCharges: null, terminationReason: null,
+      }, false, world.terminationsLog);
+      return 'handled_instant';
+    }
+
+    if (slot === 'T') {
+      world.hero.secondaryResource = Math.max(0, heat - 30);
+      const activeOrbits = world.persistentObjects.filter((o) => o.kind === 'orbit' && o.terminationReason === null);
+      if (target && activeOrbits.length > 0) {
+        repositionPersistentObjectV4(activeOrbits[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
+        if (pools.awakeningUnlocked && world.hero.secondaryResource >= 35 && world.hero.secondaryResource <= 75) {
+          target.life = Math.max(0, target.life - (42 + 2.0 * world.build.level));
+        }
+      }
+      return 'handled_instant';
+    }
+
+    if (slot === 'P') {
+      world.hero.secondaryResource = Math.min(100, heat + 22);
+      return draft;
+    }
+
+    // Slot Q
+    const inSteady = heat >= 35 && heat <= 75;
+    if (pools.activeBranch === 'R' && heat >= 85) {
+      // Overclock Surge: high burst + real 35F thermal lockout
+      world.hero.secondaryResource = 20;
+      world.hero.overheatLockoutEndFrame = world.frame + 35;
+      return { ...draft, routeMultiplier: draft.routeMultiplier * 2.35 };
+    }
+    world.hero.secondaryResource = Math.min(95, heat + 12);
+    return {
+      ...draft,
+      windupFrames: inSteady ? Math.max(2, draft.windupFrames - 2) : draft.windupFrames,
+      routeMultiplier: inSteady ? draft.routeMultiplier * 1.28 : draft.routeMultiplier,
+    };
+  },
+};
+
+export const GRAVITY_COLLAPSE_3B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '3B',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    const threshold = pools.activeBranch === 'R' ? 80 : 30;
+    if (world.hero.secondaryResource >= threshold && isReady('Q')) {
+      return { forcedSlot: 'Q', reason: '3b_singularity_spend_Q' };
+    }
+    if (isReady('T') && world.enemies.some((e) => e.life > 0)) {
+      return { forcedSlot: 'T', reason: '3b_gravity_well_T' };
+    }
+    return isReady('P') ? { forcedSlot: 'P', reason: '3b_grav_charge_P' } : null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+  ): CreateActionParamsV4 {
+    if (slot === 'P' || slot === 'T') {
+      world.hero.secondaryResource = Math.min(100, world.hero.secondaryResource + (slot === 'P' ? 28 : 15));
+      return draft;
+    }
+    if (slot === 'Q') {
+      const isFullR = pools.activeBranch === 'R';
+      const spentHeat = isFullR ? world.hero.secondaryResource : Math.min(world.hero.secondaryResource, 30);
+      world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - spentHeat);
+      // Entropy shield scales strictly from real spent heat + actualPaid mana (never free)
+      const shieldGain = Math.round(spentHeat * 1.4 + draft.committedStartupPaid * 1.2);
+      world.hero.shield = Math.min(world.hero.maxLife, world.hero.shield + shieldGain);
+      const horizonMult = (pools.awakeningUnlocked && world.enemies[0]?.isEliteOrBoss) ? 1.25 : 1.0;
+      const heatScale = 1 + (spentHeat / 100) * (isFullR ? 1.45 : 0.75);
+      return { ...draft, routeMultiplier: draft.routeMultiplier * heatScale * horizonMult };
+    }
+    return draft;
+  },
+};

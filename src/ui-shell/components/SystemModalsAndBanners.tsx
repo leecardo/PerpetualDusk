@@ -298,7 +298,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   <div className="d2-card rounded-xl max-w-2xl w-full p-5 border border-indigo-500/60 space-y-3.5 max-h-[90vh] overflow-y-auto">
     <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">
       <div>
-        <h2 className="gothic-title text-base font-bold text-indigo-200">V3 双域隔离账本 (PerpetualDuskChronicleDB_v3) · 档案查看与旧版只读备份</h2>
+        <h2 className="gothic-title text-base font-bold text-indigo-200">V4 双域隔离账本 (PerpetualDuskChronicleDB_v4) · CAS 原子校验与档案管理</h2>
         <p id="archiveTelemetryLine" className="text-[11px] text-stone-400 mono-num">A/B 双缓冲滚动校验正常</p>
       </div>
       <button id="btnCloseArchiveModal" type="button" className="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
@@ -311,8 +311,8 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           <button type="button" data-roster-sort="realm_group" className="ruin-btn px-1.5 py-0.5 text-[10px]">按域</button>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button id="btnExportLegacyV2ReadOnly" type="button" className="px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-indigo-500/60 text-indigo-200 text-[11px] font-semibold" title="以纯只读模式检测并导出旧版 PerpetualDuskChronicleDB_v2 存档备份（绝不创建、升级或修改旧版数据库）">
-            📦 导出旧版 V2 只读备份
+          <button id="btnExportLegacyV2ReadOnly" type="button" className="px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-indigo-500/60 text-indigo-200 text-[11px] font-semibold" title="V4 纯净双域隔离账本状态概览（零旧库读写）">
+            📦 查看 V4 隔离账本摘要
           </button>
           <button id="btnResetPureSeason" type="button" className="hidden" aria-hidden="true">重置</button>
           <button id="btnOpenWipeAllFromArchive" type="button" className="hidden" aria-hidden="true">清空</button>
@@ -336,7 +336,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           </button>
         </div>
       </div>
-      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴 PD-CHRONICLE-V2-... 全库存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
+      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴 PD_CHRONICLE_V4 全库存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
     </div>
   </div>
 </div>

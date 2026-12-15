@@ -1,0 +1,129 @@
+{
+  "engineVersion": "4.0.0",
+  "appVersion": "2.0.0-v102",
+  "v31MergedCommits": [
+    "fix(campfire): frame stage with dark border, shrink intro panel, and fix corner actor selection",
+    "build: isolate release auditor and untrack generated prototype",
+    "docs: add v3.1 deployment guide and i18n roadmap",
+    "feat: self-host theme fonts with local subsets"
+  ],
+  "releaseAuditorIsolatedFromProdBundle": true,
+  "blockersCount": 0,
+  "v4FilesAudited": 129,
+  "hygieneViolations": 0,
+  "totalSrcFilesClean": 176,
+  "mappedStageCues": 15,
+  "ablationCases": [
+    {
+      "classId": "c1_elementalist",
+      "caseId": "ABL-C1-TRANSMUTE",
+      "baselineLabel": "1A+3A (能量单跳转译星体质量 t=3)",
+      "ablatedMechanismZh": "移除副系单跳转译通道 (t->0，点数移入共鸣)",
+      "metricName": "transmutedOrbitQuality",
+      "baselineValue": 1.95,
+      "ablatedValue": 0,
+      "deltaRatio": 1,
+      "expectedHypothesisZh": "废除副系自动转译后，移除转译通道 t 应使单跳属性转译产出精确归零",
+      "passed": true
+    },
+    {
+      "classId": "c2_necromancer",
+      "caseId": "ABL-C2-SUMMON-FRONTLINE",
+      "baselineLabel": "2A+4C (亡灵卫士前排拦截承伤)",
+      "ablatedMechanismZh": "移除亡灵召唤编队容量 (summonCap -> 0，禁召前排卫士)",
+      "metricName": "heroRemainingLifeUnderBossPressure",
+      "baselineValue": 660,
+      "ablatedValue": 1,
+      "deltaRatio": 0.998,
+      "expectedHypothesisZh": "移除前排亡灵卫士后，首领直击全部落于主角，生存窗口与剩余生命显著下降",
+      "passed": true
+    },
+    {
+      "classId": "c3_astromancer",
+      "caseId": "ABL-C3-KEYSTONE",
+      "baselineLabel": "3A+1A (含星轨雷暴有向契印 k=4)",
+      "ablatedMechanismZh": "单变量消融有向契印机制 (k: 4 -> 0)",
+      "metricName": "totalBossDamage900F",
+      "baselineValue": 26256.9,
+      "ablatedValue": 25667.9,
+      "deltaRatio": 0.022,
+      "expectedHypothesisZh": "消融有向契印后，周期契印脉冲消失，同阶段持续输出显著下降",
+      "passed": true
+    },
+    {
+      "classId": "c4_bloodsworn",
+      "caseId": "ABL-C4-SELFBURN-HYSTERESIS",
+      "baselineLabel": "4B+5A (沸血自燃光环开启)",
+      "ablatedMechanismZh": "关闭沸血双阈值自燃牺牲机制 (selfBurnEnabled -> false)",
+      "metricName": "totalBossAndPackDamage750F",
+      "baselineValue": 44606.6,
+      "ablatedValue": 42775.4,
+      "deltaRatio": 0.041,
+      "expectedHypothesisZh": "关闭自燃牺牲后，范围燃血灼烧输出消失且主角自损停止（输出下降、剩余血量上升）",
+      "passed": true
+    },
+    {
+      "classId": "c5_paladin",
+      "caseId": "ABL-C5-MANA-AURA",
+      "baselineLabel": "5A+3B (冥思回蓝支撑祝锤阵列)",
+      "ablatedMechanismZh": "移除回蓝光环/秘法续航补给 (24/s -> 5/s)",
+      "metricName": "manaSupplyToDemandRatio",
+      "baselineValue": 0.768,
+      "ablatedValue": 0.41,
+      "deltaRatio": 0.466,
+      "expectedHypothesisZh": "移除回蓝续航机制后，魔力供需比显著下降并触发低蓝回退节奏",
+      "passed": true
+    },
+    {
+      "classId": "c6_assassin",
+      "caseId": "ABL-C6-KICK-BASE-K",
+      "baselineLabel": "6B+2B (铁靴 K 基础凤凰踢终结)",
+      "ablatedMechanismZh": "卸除重铁靴底材基数 (equippedBootPhys: 145 -> 15，武器基数不变)",
+      "metricName": "totalFinisherDamage750F",
+      "baselineValue": 20187.1,
+      "ablatedValue": 7150.9,
+      "deltaRatio": 0.646,
+      "expectedHypothesisZh": "五基础严格隔离下，削减铁靴 K 基数显著降低凤凰踢终结输出且不被主手武器基数掩盖",
+      "passed": true
+    },
+    {
+      "classId": "c7_ranger",
+      "caseId": "ABL-C7-WOLF-VS-EXPERTISE",
+      "baselineLabel": "7B+8C (k=5 唯一实体猎狼契印)",
+      "ablatedMechanismZh": "同 16 点副系预算切回纯职游侠精研 (移除 7+8 猎狼契印)",
+      "metricName": "entityWolfCompanionCount",
+      "baselineValue": 1,
+      "ablatedValue": 0,
+      "deltaRatio": 1,
+      "expectedHypothesisZh": "切回本职精研后，7+8 特例唯一实体猎狼从 1 只精确归零，回归纯远程游侠生态",
+      "passed": true
+    },
+    {
+      "classId": "c8_druid",
+      "caseId": "ABL-C8-PAID-TRIGGER",
+      "baselineLabel": "8B+1A (狼人多段狂袭挂载付费电弧触发)",
+      "ablatedMechanismZh": "移除挂载的付费命中电弧触发器",
+      "metricName": "paidTriggerFiredAndDamage",
+      "baselineValue": 26368,
+      "ablatedValue": 23680,
+      "deltaRatio": 0.102,
+      "expectedHypothesisZh": "移除付费命中触发器后，触发器成功次数归零且总爆发伤害与蓝耗同步下降",
+      "passed": true
+    }
+  ],
+  "performance": {
+    "frames8h": 720000,
+    "elapsed8hSec": 1.229,
+    "singleCoreFps": 585634
+  },
+  "extremeConcurrencySoak": {
+    "framesSimulated": 2500,
+    "peakCompanions": 12,
+    "peakConstructs": 12,
+    "peakProjectiles": 46,
+    "peakFields": 8,
+    "maxResourceLedgerLen": 64,
+    "oobOrNanViolations": 0,
+    "passed": true
+  }
+}

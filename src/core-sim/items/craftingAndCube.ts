@@ -19,7 +19,7 @@ import {
   finalizeItemDefenseAndDamage, getUsedSocketCount, createItemFromUnique,
   createItemFromSet, createRareItem, createProceduralMagicItem, isT0DropItem
 } from './itemFactory';
-import { ChronicleRuntime } from '../combat/chronicleKernel';
+import { ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
 
 export type OwnedItemContainerLoc = 'equipped' | 'bag' | 'stash';
 

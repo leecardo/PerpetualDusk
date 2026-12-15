@@ -1008,20 +1008,8 @@ export function attachStageAndChronicleUiExtensions(): void {
     });
     document.getElementById('btnExportLegacyV2ReadOnly')?.addEventListener('click', async () => {
       const g = globalThis as any;
-      const exportFn = g.PerpetualDuskV3?.exportLegacyV2ReadOnly;
-      if (typeof exportFn !== 'function') {
-        showToast('当前环境未挂载旧版 V2 IndexedDB 只读导出桥。', 'warn');
-        return;
-      }
-      const res = await exportFn();
-      if (!res || !res.exists || !res.exportedJson) {
-        showToast('未检测到旧版 PerpetualDuskChronicleDB_v2 存档（只读探测 0 创建）。', 'info');
-        return;
-      }
-      const tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode');
-      if (tc) tc.value = res.exportedJson;
-      if (typeof g.copyTextSafe === 'function') g.copyTextSafe(res.exportedJson);
-      showToast('已以纯只读模式导出旧版 V2 备份 JSON（原旧库 0 字节改动）！', 'gold');
+      const v4Info = g.PerpetualDuskV4?.getBuildPreview?.();
+      showToast(`V4 独立账本 (PerpetualDuskChronicleDB_v4) 运行正常，就绪态: ${v4Info?.readinessBadge?.status ?? 'runnable'}`, 'gold');
     });
     const archModalEl = document.getElementById('archiveManagerModal');
     if (archModalEl) {

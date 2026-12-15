@@ -21,7 +21,7 @@ import {
   getHeroAggregatedStats, getEffectiveHeroSkillBonus, calcMasteryActionFrames
 } from '../formulas/statsAndPierce';
 import { findItemAnywhere } from './craftingAndCube';
-import { ChronicleRuntime } from '../combat/chronicleKernel';
+import { ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
 
 export function isT0DropItem(item: any, base?: any): boolean {
   if (!item) return false;

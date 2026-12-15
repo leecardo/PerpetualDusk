@@ -39,8 +39,7 @@ import {
   calcRuneReqLevelForHost,
 } from './itemFactory';
 import { findItemAnywhere, getAllOwnedItems, isCraftableRareOrOrange, Stage6Runtime, GheedGambleRuntime } from './craftingAndCube';
-import { Stage7Runtime } from '../combat/monsterEcology';
-import { ChronicleRuntime } from '../combat/chronicleKernel';
+import { Stage7Runtime, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
 import { getActiveRealmContextInfo } from './inventoryRefactorEngine';
 
 export type WorkshopCategoryId = 'forge' | 'ritual' | 'trade' | 'endgame';

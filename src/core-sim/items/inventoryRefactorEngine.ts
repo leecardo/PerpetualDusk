@@ -34,7 +34,7 @@ import {
   type DuplicateRelicMeta,
 } from './itemFactory';
 import { Stage6Runtime } from './craftingAndCube';
-import { ChronicleRuntime } from '../combat/chronicleKernel';
+import { ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
 
 export type InvContainerId = 'bag' | 'stash';
 export type InvRightPaneId = 'bag' | 'stash' | 'charms' | 'materials';

@@ -1,0 +1,146 @@
+/**
+ * PerpetualDusk V4 · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
+ * Strictly records 5 termination reasons: natural_expiry | active_lossy_detonate |
+ * reposition | cap_eviction | system_cleanup.
+ */
+
+import type { ElementV4, PersistentTerminationReasonV4 } from '../contracts/index.js';
+import { repositionPeriodicObjectTimerV4 } from '../foundation/breakpoints.js';
+
+export type PersistentObjectKindV4 =
+  | 'field_hit'
+  | 'field_dot'
+  | 'orbit'
+  | 'hammer'
+  | 'sentry'
+  | 'trap'
+  | 'mine'
+  | 'delayed_sigil';
+
+export interface PersistentObjectInstanceV4 {
+  readonly uid: string;
+  readonly kind: PersistentObjectKindV4;
+  readonly ownerId: string;
+  carrierId: string | null;
+  pos: { x: number; y: number };
+  readonly spawnFrame: number;
+  endFrame: number;
+  readonly periodFrames: number;
+  nextTickFrame: number;
+  readonly maxCountGroup: string;
+  readonly maxGroupInstances: number;
+  readonly element: ElementV4;
+  readonly basePulseScalar: number;
+  readonly radius: number;
+  remainingCharges: number | null;
+  terminationReason: PersistentTerminationReasonV4 | null;
+}
+
+export interface PersistentTerminationRecordV4 {
+  readonly uid: string;
+  readonly kind: PersistentObjectKindV4;
+  readonly frame: number;
+  readonly reason: PersistentTerminationReasonV4;
+  readonly lossyDetonationDamage: number;
+  readonly triggeredDeathBlast: false;
+}
+
+export function spawnOrMaintainPersistentObjectV4(
+  list: PersistentObjectInstanceV4[],
+  incoming: PersistentObjectInstanceV4,
+  preferMaintainOverEvict: boolean,
+  terminations: PersistentTerminationRecordV4[],
+): boolean {
+  const sameGroup = list.filter((o) => o.maxCountGroup === incoming.maxCountGroup && o.terminationReason === null);
+  if (sameGroup.length >= incoming.maxGroupInstances) {
+    if (preferMaintainOverEvict) {
+      const oldest = sameGroup[0];
+      oldest.endFrame = Math.max(oldest.endFrame, incoming.endFrame);
+      if (oldest.remainingCharges !== null && incoming.remainingCharges !== null) {
+        oldest.remainingCharges = incoming.remainingCharges;
+      }
+      return false; // Maintained in place (reload/upkeep != new deploy event)
+    }
+    const evicted = sameGroup[0];
+    evicted.terminationReason = 'cap_eviction';
+    terminations.push({
+      uid: evicted.uid,
+      kind: evicted.kind,
+      frame: incoming.spawnFrame,
+      reason: 'cap_eviction',
+      lossyDetonationDamage: 0,
+      triggeredDeathBlast: false,
+    });
+  }
+  list.push(incoming);
+  return true;
+}
+
+export function repositionPersistentObjectV4(
+  obj: PersistentObjectInstanceV4,
+  newPos: { x: number; y: number },
+  frame: number,
+  terminations: PersistentTerminationRecordV4[],
+): void {
+  const conserved = repositionPeriodicObjectTimerV4(obj.endFrame, obj.nextTickFrame, newPos);
+  obj.pos = { x: conserved.pos.x, y: conserved.pos.y };
+  obj.endFrame = conserved.endFrame;
+  obj.nextTickFrame = conserved.nextTickFrame;
+  terminations.push({
+    uid: obj.uid,
+    kind: obj.kind,
+    frame,
+    reason: 'reposition',
+    lossyDetonationDamage: 0,
+    triggeredDeathBlast: false,
+  });
+}
+
+export function detonatePersistentObjectLossyV4(
+  obj: PersistentObjectInstanceV4,
+  frame: number,
+  hasTargetInRadius: boolean,
+  lossyEfficiency = 0.65,
+  terminations: PersistentTerminationRecordV4[],
+): number {
+  if (obj.terminationReason !== null) return 0;
+  const remFrames = Math.max(0, obj.endFrame - frame);
+  const remPulses = Math.floor(remFrames / Math.max(1, obj.periodFrames));
+  const dmg = hasTargetInRadius ? remPulses * obj.basePulseScalar * Math.max(0, lossyEfficiency) : 0;
+  obj.terminationReason = 'active_lossy_detonate';
+  obj.endFrame = frame;
+  terminations.push({
+    uid: obj.uid,
+    kind: obj.kind,
+    frame,
+    reason: 'active_lossy_detonate',
+    lossyDetonationDamage: dmg,
+    triggeredDeathBlast: false,
+  });
+  return dmg;
+}
+
+export function cleanupExpiredPersistentObjectsV4(
+  list: PersistentObjectInstanceV4[],
+  frame: number,
+  terminations: PersistentTerminationRecordV4[],
+  forceSystemCleanup = false,
+): PersistentObjectInstanceV4[] {
+  const survivors: PersistentObjectInstanceV4[] = [];
+  for (const obj of list) {
+    if (obj.terminationReason !== null) continue;
+    if (forceSystemCleanup) {
+      obj.terminationReason = 'system_cleanup';
+      terminations.push({ uid: obj.uid, kind: obj.kind, frame, reason: 'system_cleanup', lossyDetonationDamage: 0, triggeredDeathBlast: false });
+      continue;
+    }
+    const outOfCharges = obj.remainingCharges !== null && obj.remainingCharges <= 0;
+    if (frame >= obj.endFrame || outOfCharges) {
+      obj.terminationReason = 'natural_expiry';
+      terminations.push({ uid: obj.uid, kind: obj.kind, frame, reason: 'natural_expiry', lossyDetonationDamage: 0, triggeredDeathBlast: false });
+      continue;
+    }
+    survivors.push(obj);
+  }
+  return survivors;
+}

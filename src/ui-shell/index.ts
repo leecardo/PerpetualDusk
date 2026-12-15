@@ -26,6 +26,7 @@ import { WorkshopWorkspace, registerWorkshopUiDeps } from './controllers/worksho
 import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
 import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
+import { bindV4TelemetryUiEvents, renderV4BuildTelemetryDom } from './controllers/v4UiBridgeController';
 import {
   bindAllEvents, switchMainTab, closeTopHeaderDrawers,
   restartLoopTimer, syncWorkshopTabStyles
@@ -134,6 +135,7 @@ export function wireFourLayerPorts(): void {
     renderCampfireAndCharIfActive: () => {
       SanctuaryBuildAndCodex.renderCampfireSelectorUI();
       SanctuaryBuildAndCodex.renderCharacterSheetView();
+      renderV4BuildTelemetryDom();
     },
     openCampfireHall: () => SanctuaryBuildAndCodex.openCampfireHall(),
     switchMainTab,
@@ -238,13 +240,14 @@ export async function bootPerpetualDuskBrowserApp(): Promise<void> {
   SanctuaryBuildAndCodex.bindEvents();
   HoradricDevInspector.bindEvents();
   HoradricHoverTooltip.bindEvents();
+  bindV4TelemetryUiEvents();
 
   await RealStageBridge.preloadNanoBananaAssets();
   await ChronicleRuntime.init();
   HoradricDevInspector.runInvariantAudit(true);
   const activeStorageLabel = ChronicleRuntime.getStorageAdapter().displayLabel;
   pushLog(
-    `V3 双域隔离账本已就绪（${activeStorageLabel}）：可随时点击顶栏【🔥 选人厅】开启 Lv.1 纯净先驱开荒，在【角色加点】分配属性与主副专精技能，或查阅【圣典[W]】！`,
+    `V4 双域隔离账本已就绪（${activeStorageLabel}）：可随时点击顶栏【🔥 选人厅】开启 Lv.1 纯净先驱开荒，在【角色加点】分配属性与主副专精技能，或查阅【圣典[W]】！`,
     'q-unique'
   );
   renderAll();

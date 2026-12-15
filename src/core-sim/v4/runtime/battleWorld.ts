@@ -1,0 +1,177 @@
+/**
+ * PerpetualDusk V4 · Serializable Battle World State & Factory (Supports all 18 Primary Masteries)
+ */
+
+import type {
+  CharacterBuildSpecV4,
+  ElementV4,
+  ResourceDeltaRecordV4,
+  RngFourStreamsStateV4,
+  SelfBurnHysteresisStateV4,
+} from '../contracts/index.js';
+import type { AilmentInstanceV4 } from '../math/ailments.js';
+import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
+import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
+import { createKeystoneRuntimeStateV4, type KeystoneRuntimeConfigV4, type KeystoneRuntimeStateV4 } from './keystoneTemplates.js';
+import type { PersistentObjectInstanceV4, PersistentTerminationRecordV4 } from './persistentObjects.js';
+import type { ProjectileBatchTrackerV4, ProjectileEntityV4 } from './projectiles.js';
+import type { TacticsPolicyV4 } from './tacticsEngine.js';
+import { createTriggerBookkeepingV4, type RegisteredTriggerV4, type TriggerRuntimeBookkeepingV4 } from './triggerEngine.js';
+import type { BattlefieldCorpseV4, CompanionEntityV4 } from './unitsAndCorpses.js';
+
+export interface SimEnemyEntityV4 {
+  readonly id: string;
+  x: number;
+  y: number;
+  life: number;
+  readonly maxLife: number;
+  readonly isEliteOrBoss?: boolean;
+  readonly resistances: readonly [number, number, number, number, number, number];
+  ailments: AilmentInstanceV4[];
+  shockStacks?: number;
+  markedPrey?: boolean;
+  sunderedArmor?: boolean;
+  readonly attackDamage?: number;
+  readonly attackIntervalFrames?: number;
+  nextAttackFrame?: number;
+  deathSettled: boolean;
+}
+
+export interface SimBattleWorldV4 {
+  readonly schemaVersion: '4.0.0';
+  frame: number;
+  nextEventSeq: number;
+  nextRootSeq: number;
+  rng: RngFourStreamsStateV4;
+  readonly build: CharacterBuildSpecV4;
+  hero: {
+    life: number;
+    maxLife: number;
+    mana: number;
+    maxMana: number;
+    reservedMana: number;
+    shield: number;
+    liveArmor: number;
+    shieldBlockChance: number;
+    weaponParryChance: number;
+    manaShieldRatio: number;
+    manaTacticalFloor: number;
+    manaRegenPerSec: number;
+    lifeRegenPerSec: number;
+    secondaryResource: number;
+    secondaryResourceMax: number;
+    summonCap: number;
+    unitDamageMult: number;
+    constructCap: number;
+    pos: { x: number; y: number };
+    isHardControlled: boolean;
+    hardControlEndFrame: number;
+    overheatLockoutEndFrame: number;
+    activeHandToggle: 'main' | 'off';
+    lastCastElement: ElementV4 | null;
+    activeAuraId: string | null;
+    lastConsumedOrbs: number;
+    lastRetainedOrbs: number;
+    selfBurnEnabled: boolean;
+    selfBurnState: SelfBurnHysteresisStateV4;
+    weaponMainPhys: number;
+    weaponMainLocalFlatLight: number;
+    weaponOffPhys: number;
+    weaponOffLocalFlatFire: number;
+    equippedShieldPhys: number;
+    equippedBootPhys: number;
+    clawBodyOverride?: number;
+    desiredSummonCapUsed: number;
+    desiredPersistentFieldCount: number;
+  };
+  cooldownEndFrames: Record<string, number>;
+  activeAction: ActiveActionInstanceV4 | null;
+  companions: CompanionEntityV4[];
+  corpses: BattlefieldCorpseV4[];
+  projectiles: ProjectileEntityV4[];
+  projectileBatches: Record<string, ProjectileBatchTrackerV4>;
+  persistentObjects: PersistentObjectInstanceV4[];
+  terminationsLog: PersistentTerminationRecordV4[];
+  triggers: RegisteredTriggerV4[];
+  triggerBook: TriggerRuntimeBookkeepingV4;
+  keystoneConfig: KeystoneRuntimeConfigV4 | null;
+  keystoneState: KeystoneRuntimeStateV4;
+  tacticsPolicy?: Partial<TacticsPolicyV4>;
+  corpseContentionOrder?: 'hero_first' | 'construct_first';
+  enemies: SimEnemyEntityV4[];
+  resourceLedger: ResourceDeltaRecordV4[];
+  totalManaDemanded: number;
+  totalManaSupplied: number;
+  firstLowManaFrame: number | null;
+  lootDropsCount: number;
+  xpGained: number;
+  contentionHistory: string[];
+}
+
+export interface CreateInitialBattleWorldParamsV4 {
+  readonly build: CharacterBuildSpecV4;
+  readonly rng: RngFourStreamsStateV4;
+  readonly enemies: SimEnemyEntityV4[];
+  readonly weaponMainPhys?: number;
+  readonly weaponMainLocalFlatLight?: number;
+  readonly weaponOffPhys?: number;
+  readonly weaponOffLocalFlatFire?: number;
+  readonly equippedShieldPhys?: number;
+  readonly equippedBootPhys?: number;
+  readonly liveArmor?: number;
+  readonly clawBodyOverride?: number;
+  readonly secondaryResourceMax?: number;
+  readonly commandPerm?: number;
+  readonly constructCap?: number;
+  readonly desiredSummonCapUsed?: number;
+  readonly desiredPersistentFieldCount?: number;
+  readonly manaShieldRatio?: number;
+  readonly manaTacticalFloor?: number;
+  readonly triggers?: readonly RegisteredTriggerV4[];
+  readonly keystoneConfig?: KeystoneRuntimeConfigV4 | null;
+  readonly selfBurnEnabled?: boolean;
+  readonly tacticsPolicy?: Partial<TacticsPolicyV4>;
+  readonly corpseContentionOrder?: 'hero_first' | 'construct_first';
+  readonly hasMercenaryRecruited?: boolean;
+}
+
+function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBattleWorldV4['hero'] {
+  const derived = deriveAttributesAndPoolsV4({ level: params.build.level, allocated: params.build.allocatedAttributes });
+  const cmd = deriveCommandModelV4({ commandPerm: params.commandPerm ?? 0 });
+  const mid = params.build.primaryMasteryId;
+  const defaultSecMax = (mid === '3A' || mid === '3B') ? 100 : mid === '6B' ? 6 : mid === '4A' ? 10 : mid === '7A' ? 3 : 4;
+  return {
+    life: derived.maxLife, maxLife: derived.maxLife, mana: derived.maxMana, maxMana: derived.maxMana,
+    reservedMana: 0, shield: 0, liveArmor: params.liveArmor ?? 360,
+    shieldBlockChance: params.equippedShieldPhys ? 0.35 : 0, weaponParryChance: 0,
+    manaShieldRatio: params.manaShieldRatio ?? 0, manaTacticalFloor: params.manaTacticalFloor ?? 0,
+    manaRegenPerSec: derived.totalManaRegenPerSec, lifeRegenPerSec: 6,
+    secondaryResource: 0, secondaryResourceMax: params.secondaryResourceMax ?? defaultSecMax,
+    summonCap: cmd.summonCap, unitDamageMult: 1.0, constructCap: params.constructCap ?? 6, pos: { x: 0, y: 0 },
+    isHardControlled: false, hardControlEndFrame: 0, overheatLockoutEndFrame: 0,
+    activeHandToggle: 'main', lastCastElement: null, activeAuraId: null, lastConsumedOrbs: 0, lastRetainedOrbs: 0,
+    selfBurnEnabled: Boolean(params.selfBurnEnabled), selfBurnState: params.selfBurnEnabled ? 'ACTIVE' : 'INACTIVE',
+    weaponMainPhys: params.weaponMainPhys ?? 85, weaponMainLocalFlatLight: params.weaponMainLocalFlatLight ?? 0,
+    weaponOffPhys: params.weaponOffPhys ?? 80, weaponOffLocalFlatFire: params.weaponOffLocalFlatFire ?? 0,
+    equippedShieldPhys: params.equippedShieldPhys ?? 110, equippedBootPhys: params.equippedBootPhys ?? 95,
+    clawBodyOverride: params.clawBodyOverride, desiredSummonCapUsed: params.desiredSummonCapUsed ?? 0,
+    desiredPersistentFieldCount: params.desiredPersistentFieldCount ?? 0,
+  };
+}
+
+export function createInitialBattleWorldV4(params: CreateInitialBattleWorldParamsV4): SimBattleWorldV4 {
+  const world: SimBattleWorldV4 = {
+    schemaVersion: '4.0.0', frame: 0, nextEventSeq: 1, nextRootSeq: 1,
+    rng: params.rng, build: params.build, hero: createInitialHeroState(params),
+    cooldownEndFrames: {}, activeAction: null, companions: [], corpses: [],
+    projectiles: [], projectileBatches: {}, persistentObjects: [], terminationsLog: [],
+    triggers: [...(params.triggers ?? [])], triggerBook: createTriggerBookkeepingV4(),
+    keystoneConfig: params.keystoneConfig ?? null, keystoneState: createKeystoneRuntimeStateV4(),
+    tacticsPolicy: params.tacticsPolicy, corpseContentionOrder: params.corpseContentionOrder, enemies: params.enemies, resourceLedger: [],
+    totalManaDemanded: 0, totalManaSupplied: 0, firstLowManaFrame: null,
+    lootDropsCount: 0, xpGained: 0, contentionHistory: [],
+  };
+  bootstrapSecondaryAndKeystoneWorldV4(world, params.hasMercenaryRecruited ?? true);
+  return world;
+}

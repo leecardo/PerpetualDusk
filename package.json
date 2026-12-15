@@ -3,7 +3,7 @@
   "version": "2.0.0-v102",
   "private": true,
   "type": "module",
-  "description": "庇护所编年史（PerpetualDusk）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",
+  "description": "庇护所编年史（PerpetualDusk V4）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,16 +12,18 @@
     "build:esbuild:singlefile": "node scripts/build_targets.mjs --target=singlefile",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:v3-s1": "node scripts/test_v3_s1_foundation.mjs",
-    "test:v3-s2": "node scripts/test_v3_s2_shared_mechanics.mjs",
-    "test:v3-s3": "node scripts/test_v3_s3_masteries.mjs",
-    "test:v3-s4": "node scripts/test_v3_s4_itemization.mjs",
-    "test:v3-s5": "node scripts/test_v3_s5_progression_economy.mjs",
-    "test:v3-s6": "node scripts/test_v3_s6_automation_ui.mjs",
-    "test:v3-s7": "node scripts/test_v3_s7_release_acceptance.mjs",
-    "test:headless": "node scripts/test_headless_core_sim.mjs",
-    "audit:v2-balance": "node scripts/audit_v2_balance_matrix.mjs",
-    "audit:v3-release": "node scripts/audit_v3_release_matrix.mjs"
+    "check:v4-hygiene": "node scripts/check_v4_code_hygiene.mjs",
+    "test:v4-p0": "node scripts/v4/test_p0_contracts_and_hygiene.mjs",
+    "test:v4-p1a": "node scripts/v4/test_p1a_foundation_progression_storage.mjs",
+    "test:v4-p1b": "node scripts/v4/test_p1b_compiler_and_math.mjs",
+    "test:v4-p2a": "node scripts/v4/test_p2a_runtime_engine.mjs",
+    "test:v4-p2b": "node scripts/v4/test_p2b_vertical_prototypes_and_15000f.mjs",
+    "test:v4-p3a": "node scripts/v4/test_p3a_all_18_primary_masteries.mjs",
+    "test:v4-p3b": "node scripts/v4/test_p3b_economy_and_normal_campaign.mjs",
+    "test:v4-p4a": "node scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs",
+    "test:v4-p4b": "node scripts/v4/test_p4b_full_300_card_matrix.mjs",
+    "audit:v4-release": "node scripts/v4/audit_v4_p5_release.mjs",
+    "test:fonts": "node scripts/test_fonts.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

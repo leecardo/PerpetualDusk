@@ -18,9 +18,8 @@ import {
   findItemAnywhere, calcEnemyEffectiveLightRes, getActiveMasteryKey,
   BuildSynergyCore, Stage6Runtime, uid
 } from '../core-sim';
-import { ChronicleRuntime } from '../core-sim/combat/chronicleKernel';
-import { MonsterEcologyRuntime, Stage7Runtime } from '../core-sim/combat/monsterEcology';
-import { Stage8Runtime } from '../core-sim/combat/offlineMonteCarlo';
+import { ChronicleRuntime, MonsterEcologyRuntime, Stage7Runtime, Stage8Runtime } from '../core-sim/v4/hostSession/shellRuntimeFacadeV4';
+import { renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
 import { createRuntimeNanoBananaBank } from './assets/assetProvider';
 import { HD2D_QUAD_VERT_GLSL, HD2D_COMPOSITE_FRAG_GLSL } from './webgl/hd2dShaders';
 import { RealSoundFx as SoundFx } from './audio/soundFx';
@@ -69,6 +68,7 @@ export const ChronicleStageOverlayRenderer: any = {
     );
     const heroAnchorX = heroLivePt.sx;
     const heroAnchorY = heroLivePt.sy;
+    renderV4StageActionOverlays(ctx, heroAnchorX, heroAnchorY, RealStageBridge.frameSeq || 0, ChronicleRuntime.v4Session?.getLiveWorld?.(), is8Bit);
     // v55：地面满套/无限/梦境/凤凰/庇护光环已移至角色脚底底层 RealStageBridge.drawGroundRelicAurasLayer（严格先于精灵渲染并接入湿石 HDR 辉光）；
     // 此处仅叠加角色上半身《谜团》虚空残影、主角/随从《刚毅》寒冰晶甲与非砖化瓦尔神兵红电微芒！
     {

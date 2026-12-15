@@ -1,0 +1,75 @@
+/**
+ * PerpetualDusk V4 · 4C 破军巨武 (Sundering Colossus)
+ * - 2H Weapon 'W': P builds +1 Rage per action effective hit
+ * - Branch L: Fast sweeping non-charged Q (2 Rage)
+ * - Branch R: Separated heavy_charge Q (computeHeavyChargeTimingV4 stage 3, anti-slow-IAS) + single bounded aftershock
+ */
+
+import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import { computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
+import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
+  masteryId: '4C',
+
+  decideTacticsOverride(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    isReady: (slot: PrimarySlotIdV4) => boolean,
+  ): MasteryTacticsHintV4 | null {
+    const needRage = pools.activeBranch === 'R' ? 3 : 2;
+    if (world.hero.secondaryResource >= needRage && isReady('Q')) {
+      return { forcedSlot: 'Q', reason: '4c_charged_or_sweep_slam_Q' };
+    }
+    if (isReady('T')) {
+      return { forcedSlot: 'T', reason: '4c_battle_leap_T' };
+    }
+    return isReady('P') ? { forcedSlot: 'P', reason: '4c_cleave_build_P' } : null;
+  },
+
+  customizeActionCreate(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    slot: PrimarySlotIdV4,
+    draft: CreateActionParamsV4,
+  ): CreateActionParamsV4 {
+    if (slot === 'Q') {
+      if (pools.activeBranch === 'R') {
+        world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 3);
+        const timing = computeHeavyChargeTimingV4({
+          baseChargeFrames: 14, baseReleaseSwingFrames: 12,
+          chargeSpeed: 0.15, activeHandIasPct: 0, completedChargeStage: 3,
+        });
+        return {
+          ...draft,
+          baseKind: 'W',
+          windupFrames: timing.chargeFrames,
+          totalActionFrames: timing.chargeFrames + timing.releaseSwingFrames,
+          routeMultiplier: draft.routeMultiplier * timing.stageMultiplier,
+        };
+      }
+      world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 2);
+      return { ...draft, baseKind: 'W', windupFrames: 5, totalActionFrames: 11, routeMultiplier: draft.routeMultiplier * 1.25 };
+    }
+    return { ...draft, baseKind: 'W' };
+  },
+
+  onEffectiveSegmentHit(
+    world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    action: ActiveActionInstanceV4,
+    target: SimEnemyEntityV4,
+  ): void {
+    if (action.slot === 'P') {
+      world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
+    } else if (action.slot === 'Q' && (pools.activeBranch === 'R' || pools.awakeningUnlocked)) {
+      // Single bounded aftershock (does NOT generate Rage or re-trigger startup bonuses)
+      target.sunderedArmor = true;
+      const aftershock = 38 + 3.2 * world.build.level;
+      target.life = Math.max(0, target.life - aftershock);
+    }
+  },
+};

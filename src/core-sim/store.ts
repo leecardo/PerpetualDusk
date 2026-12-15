@@ -6,7 +6,7 @@ import type { SimSnapshot } from './types';
 import { Game } from './state';
 import { registerSnapshotNotifier } from './ports';
 import { countAutoEquipUpgradesInBag } from './items/itemFactory';
-import { ChronicleRuntime } from './combat/chronicleKernel';
+import { ChronicleRuntime } from './v4/hostSession/shellRuntimeFacadeV4';
 import { BuildSynergyCore } from './formulas/buildSynergyEngine';
 
 export type SimSnapshotListener = (snapshot: SimSnapshot) => void;
