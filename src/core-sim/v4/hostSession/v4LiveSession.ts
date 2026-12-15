@@ -23,6 +23,7 @@ import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4 } from '
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import { evaluateV4BuildPreviewPanel, type V4BuildPreviewPanelModel } from '../uiProjection/buildPreviewAndMarginal.js';
+import { UI_KEY_TO_V4_CLASS_ID, type LegacyUiMasteryKey } from './campfireProfilesV4.js';
 
 export interface IV4SessionPersistencePort {
   readonly backendName: string;
@@ -65,6 +66,54 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
     },
     secondaryPoints: { r: 4, t: 3, inh: 5, k: 4 },
     allocatedAttributes: { str: 30, dex: 30, vit: 60, ene: 40 },
+    activeSlotReplacements: [],
+  };
+}
+
+function buildSpecFromShellSlot(slot: any): CharacterBuildSpecV4 {
+  const priKey = (slot?.primaryMastery as LegacyUiMasteryKey) || 'storm_sorcery';
+  const secKey = (slot?.secondaryMastery as LegacyUiMasteryKey) || 'horadric_arcanist';
+  const priClass = UI_KEY_TO_V4_CLASS_ID[priKey] ?? 'c1_elementalist';
+  const rawSecClass = UI_KEY_TO_V4_CLASS_ID[secKey] ?? 'c3_astromancer';
+  const secClass = rawSecClass === priClass ? (priClass === 'c1_elementalist' ? 'c3_astromancer' : 'c1_elementalist') : rawSecClass;
+  const doc = slot?.charBuild?.doctrine === 'B' ? 'B' : 'A';
+  const secDoc = slot?.charBuild?.secDoctrine === 'B' ? 'B' : 'A';
+  const priNum = priClass.slice(1, 2);
+  const secNum = secClass.slice(1, 2);
+  const priMasteryId = `${priNum}${doc}` as CharacterBuildSpecV4['primaryMasteryId'];
+  const secMasteryId = `${secNum}${secDoc}` as any;
+  const secDef = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find((m) => m.masteryId === secMasteryId)
+    ?? V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries[0];
+  const pairDef = V4_STATIC_REGISTRY_BUNDLE.dualPairs.find(
+    (p) => p.primaryClassId === priClass && p.secondaryClassId === secClass,
+  );
+  const level = Math.max(1, Math.min(99, Number(slot?.level || 1)));
+  const isLv1 = level <= 2;
+  return {
+    level,
+    normalMilestonesCleared: level >= 30 ? 5 : 0,
+    primaryClassId: priClass,
+    primaryMasteryId: priMasteryId,
+    primaryPoints: isLv1 ? { P: 1, Q: 0, T: 0, U: 0 } : { P: 12, Q: 10, T: 4, U: 4 },
+    branchChoice: isLv1 ? 'none' : 'L',
+    secondary: {
+      kind: 'dual_class',
+      secondaryClassId: secClass,
+      secondaryMasteryId: secDef.masteryId,
+      resonanceChoiceId: secDef.resonanceChoices[0]?.choiceId,
+      transmutationChannels: !isLv1 && secDef.transmutationChannels[0]
+        ? [{ channelId: secDef.transmutationChannels[0].channelId, points: 2 }]
+        : [],
+      inheritanceChoiceId: secDef.inheritanceChoices[0]?.choiceId,
+      keystoneAdaptationId: pairDef?.pairId,
+    },
+    secondaryPoints: isLv1 ? { r: 0, t: 0, inh: 0, k: 0 } : { r: 3, t: 2, inh: 3, k: 2 },
+    allocatedAttributes: {
+      str: Math.max(0, Number(slot?.charBuild?.str || 0)),
+      dex: Math.max(0, Number(slot?.charBuild?.dex || 0)),
+      vit: Math.max(0, Number(slot?.charBuild?.vit || 0)),
+      ene: Math.max(0, Number(slot?.charBuild?.ene || 0)),
+    },
     activeSlotReplacements: [],
   };
 }
@@ -125,8 +174,8 @@ function createFreshWorldForBuild(build: CharacterBuildSpecV4, seed: number): Si
   });
 }
 
-function createDefaultDomainSession(accountId: string, domain: SaveDomainV4): V4DomainSessionState {
-  const build = createDefaultStarterBuild();
+function createDefaultDomainSession(accountId: string, domain: SaveDomainV4, buildOverride?: CharacterBuildSpecV4): V4DomainSessionState {
+  const build = buildOverride ?? createDefaultStarterBuild();
   const derived = deriveAttributesAndPoolsV4({ level: build.level, allocated: build.allocatedAttributes });
   const baseSession = createNewSessionStateV4({
     accountId,
@@ -190,6 +239,22 @@ export class V4LiveRuntimeSession {
   setActiveDomain(domain: SaveDomainV4): void {
     this.activeDomain = domain;
     this.liveWorld = createFreshWorldForBuild(this.sessions[domain].build, 0x4e010001 + this.sessions[domain].rev);
+  }
+
+  syncFromShellSlot(slot: any): void {
+    if (!slot || slot.isStandbyPreview) return;
+    const domain: SaveDomainV4 = slot.realm === 'hardcore' ? 'expert' : 'normal';
+    this.activeDomain = domain;
+    const nextBuild = buildSpecFromShellSlot(slot);
+    const prevSess = this.sessions[domain];
+    const freshSess = createDefaultDomainSession(this.accountId, domain, nextBuild);
+    this.sessions[domain] = {
+      ...freshSess,
+      slotId: typeof slot.slotId === 'string' && slot.slotId ? slot.slotId : freshSess.slotId,
+      rev: prevSess.rev,
+      inExpedition: false,
+    };
+    this.liveWorld = createFreshWorldForBuild(nextBuild, 0x4e010001 + prevSess.rev + 1);
   }
 
   getDomainSnapshot(domain: SaveDomainV4 = this.activeDomain): V4DomainSessionState {

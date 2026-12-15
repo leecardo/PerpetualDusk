@@ -20,7 +20,7 @@ import type {
   V4LoadSlotResult,
   V4SlotCoordinate,
 } from './types.js';
-import { formatSlotStorageKeyV4 } from './types.js';
+import { formatRollingRosterKeyV4, formatSlotStorageKeyV4 } from './types.js';
 
 export interface MiniGameKvDriverV4 {
   getItem(key: string): Promise<string | null>;
@@ -135,5 +135,26 @@ export class MiniGameV4StorageAdapter implements IV4StorageAdapter {
     }
     const { payloadSha256: _h, ...draft } = verified.envelope;
     return this.commitSlotCas(coord, draft, { expectedRev: currentRev });
+  }
+
+  public async readRollingBankV4(accountId: string, tag: StorageBankIdV4): Promise<string | null> {
+    const prefix = formatRollingRosterKeyV4(accountId);
+    const raw = await this.kvDriver.getItem(`${prefix}:bank${tag}`);
+    return raw && raw.length > 0 ? raw : null;
+  }
+
+  public async writeRollingBankV4(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean> {
+    const prefix = formatRollingRosterKeyV4(accountId);
+    await this.kvDriver.setItem(`${prefix}:bank${tag}`, rawJson);
+    await this.kvDriver.setItem(`${prefix}:ptr`, tag);
+    return true;
+  }
+
+  public async wipeRollingBanksV4(accountId: string): Promise<boolean> {
+    const prefix = formatRollingRosterKeyV4(accountId);
+    await this.kvDriver.setItem(`${prefix}:bankA`, '');
+    await this.kvDriver.setItem(`${prefix}:bankB`, '');
+    await this.kvDriver.setItem(`${prefix}:ptr`, '');
+    return true;
   }
 }

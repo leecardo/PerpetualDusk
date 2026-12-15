@@ -413,6 +413,7 @@ export function attachStageAndChronicleUiExtensions(): void {
   },
 
   renderExpeditionAndSlotsUI() {
+    if (typeof document === 'undefined') return;
     const sl = this.getActiveSlot();
     if (!sl) return;
     const curr = this.getCurrentDagNode();
@@ -1416,6 +1417,7 @@ export function attachStageAndChronicleUiExtensions(): void {
 
   Object.assign(Stage8Runtime, {
   renderOfflineModalContent() {
+    if (typeof document === 'undefined') return;
     const body = document.getElementById('offlineModalBody');
     if (!body || typeof ChronicleRuntime === 'undefined') return;
     const tm = this.getClockTelemetry();

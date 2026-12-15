@@ -23,7 +23,8 @@
     "test:v4-p4a": "node scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs",
     "test:v4-p4b": "node scripts/v4/test_p4b_full_300_card_matrix.mjs",
     "audit:v4-release": "node scripts/v4/audit_v4_p5_release.mjs",
-    "test:fonts": "node scripts/test_fonts.mjs"
+    "test:fonts": "node scripts/test_fonts.mjs",
+    "test:v4-browser-acceptance": "node scripts/v4/test_v4_browser_acceptance.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

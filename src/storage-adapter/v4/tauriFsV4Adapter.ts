@@ -71,6 +71,10 @@ export class TauriFsV4StorageAdapter implements IV4StorageAdapter {
     return `${V4_TAURI_SAVE_ROOT}/${coord.accountId}/${coord.domain}/${coord.slotId}`;
   }
 
+  private rollingDir(accountId: string): string {
+    return `${V4_TAURI_SAVE_ROOT}/${accountId}/chronicle_rolling`;
+  }
+
   private async readRecord(coord: V4SlotCoordinate): Promise<DualBankSlotRecordV4> {
     const dir = this.slotDir(coord);
     const ptrRaw = await this.fsDriver.readText(`${dir}/pointer.json`);
@@ -166,5 +170,26 @@ export class TauriFsV4StorageAdapter implements IV4StorageAdapter {
     }
     const { payloadSha256: _h, ...draft } = verified.envelope;
     return this.commitSlotCas(coord, draft, { expectedRev: currentRev });
+  }
+
+  public async readRollingBankV4(accountId: string, tag: StorageBankIdV4): Promise<string | null> {
+    const dir = this.rollingDir(accountId);
+    const raw = await this.fsDriver.readText(`${dir}/bank_${tag}.json`);
+    return raw && raw.length > 0 ? raw : null;
+  }
+
+  public async writeRollingBankV4(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean> {
+    const dir = this.rollingDir(accountId);
+    await this.fsDriver.writeTempAndAtomicRename(`${dir}/bank_${tag}.tmp`, `${dir}/bank_${tag}.json`, rawJson);
+    await this.fsDriver.writeTempAndAtomicRename(`${dir}/pointer.tmp`, `${dir}/pointer.json`, JSON.stringify({ activeBank: tag }));
+    return true;
+  }
+
+  public async wipeRollingBanksV4(accountId: string): Promise<boolean> {
+    const dir = this.rollingDir(accountId);
+    await this.fsDriver.writeTempAndAtomicRename(`${dir}/bank_A.tmp`, `${dir}/bank_A.json`, '');
+    await this.fsDriver.writeTempAndAtomicRename(`${dir}/bank_B.tmp`, `${dir}/bank_B.json`, '');
+    await this.fsDriver.writeTempAndAtomicRename(`${dir}/pointer.tmp`, `${dir}/pointer.json`, '');
+    return true;
   }
 }

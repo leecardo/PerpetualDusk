@@ -395,28 +395,54 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
           </div>
         </footer>
 
-        {/* 独立只读存档管理层（与名册排序分离；本设计不授予删档权限，V2 旧档仅按 Q129 保留、备份或导出） */}
+        {/* 营地存档导入/导出管理层（支持首屏零角色直接导入备份码或导出当前全库 CRC32 存档码） */}
         <div
           id="campfireArchiveManageModal"
           role="dialog"
           aria-modal="true"
-          aria-label="存档管理与备份导出"
-          className="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4"
+          aria-label="存档管理与导入导出"
+          className="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-[#0C0D10] border border-[#C6A46A]/50 p-4 text-xs space-y-3">
+          <div className="w-full max-w-lg bg-[#0C0D10] border border-[#C6A46A]/60 p-4 text-xs space-y-3">
             <div className="flex items-center justify-between border-b border-[#24282A] pb-2">
-              <h3 className="gothic-title text-sm font-bold text-[#D8CEB6]">存档管理（只读备份与隔离说明）</h3>
+              <h3 className="gothic-title text-sm font-bold text-[#FFD18A]">存档管理 · 全库导入与导出 (V4)</h3>
               <button
                 id="btnCloseCampfireArchiveManage"
                 type="button"
-                className="min-h-[36px] px-2.5 py-1 bg-[#1A232B]/50 border border-[#24282A] text-[#D8CEB6]"
+                className="min-h-[36px] px-2.5 py-1 bg-[#1A232B]/50 border border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]"
               >
                 关闭 [Esc]
               </button>
             </div>
-            <div id="campfireArchiveManageBody" className="space-y-2 text-[#D8CEB6]/85 leading-relaxed">
-              <p>当前 V3 档案采用独立命名空间存储（普通域与专家域物理隔离）。</p>
-              <p>旧版 V2 档案已完整保留为只读历史记录，可通过顶栏存档备份功能导出保存；当前营地不开放删档或清档操作。</p>
+            <div id="campfireArchiveManageBody" className="space-y-2.5 text-[#D8CEB6]/85 leading-relaxed">
+              <p className="text-[11px] text-[#D8CEB6]/75">
+                当前 V4 档案独立持久化于 <span className="mono-num text-[#C6A46A]">PerpetualDuskChronicleDB_v4</span>（普通域与专家域物理隔离，含 CRC32 双缓冲校验）。可直接导出全库存档码，或粘贴已有存档码一键恢复名册。
+              </p>
+              <textarea
+                id="txtCampfireArchiveCode"
+                rows={4}
+                placeholder="在此粘贴 PD-CHRONICLE-V4-...（或兼容 V2）全库存档码以导入恢复，或点击下方「导出当前存档码」生成备份"
+                className="w-full p-2.5 bg-[#050608] border border-[#24282A] focus:border-[#C6A46A] focus:outline-none text-[11px] mono-num text-[#FFD18A] resize-y select-text"
+              ></textarea>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span id="campfireArchiveStatusHint" className="text-[11px] mono-num text-[#D8CEB6]/65"></span>
+                <div className="flex items-center gap-2">
+                  <button
+                    id="btnCampfireExportArchive"
+                    type="button"
+                    className="min-h-[38px] px-3.5 py-1.5 bg-[#1A232B] hover:bg-[#222E38] border border-[#C6A46A]/75 text-[#FFD18A] font-semibold"
+                  >
+                    导出当前存档码
+                  </button>
+                  <button
+                    id="btnCampfireImportArchive"
+                    type="button"
+                    className="min-h-[38px] px-4 py-1.5 ruin-btn-ember font-bold"
+                  >
+                    导入并恢复存档
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

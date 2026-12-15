@@ -3300,12 +3300,47 @@ ${v3PriProf.twoLineStory[1]}`
       document.getElementById('campfireHallModal')?.setAttribute('data-reduced-motion', this.campfireReducedMotion ? '1' : '0');
       (e.currentTarget as HTMLElement).textContent = this.campfireReducedMotion ? '减少动效: 开' : '设置';
     });
+    const syncCampfireArchiveModalFields = () => {
+      const txt = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode');
+      const hint = document.getElementById('campfireArchiveStatusHint');
+      if (typeof ChronicleRuntime !== 'undefined') {
+        const code = typeof ChronicleRuntime.exportArchiveString === 'function' ? ChronicleRuntime.exportArchiveString() : '';
+        if (txt) txt.value = code;
+        if (hint) {
+          const cnt = Array.isArray(ChronicleRuntime.slots) ? ChronicleRuntime.slots.length : 0;
+          hint.textContent = `当前名册: ${cnt} 位先驱 · CRC32: ${ChronicleRuntime.lastCrc32 || '00000000'}`;
+        }
+      }
+    };
     document.getElementById('btnCampfireOpenArchiveManage')?.addEventListener('click', () => {
+      syncCampfireArchiveModalFields();
       document.getElementById('campfireArchiveManageModal')?.classList.remove('hidden');
     });
     document.getElementById('btnCloseCampfireArchiveManage')?.addEventListener('click', () => {
       document.getElementById('campfireArchiveManageModal')?.classList.add('hidden');
       document.getElementById('btnCampfireOpenArchiveManage')?.focus();
+    });
+    document.getElementById('btnCampfireExportArchive')?.addEventListener('click', () => {
+      if (typeof ChronicleRuntime === 'undefined' || typeof ChronicleRuntime.exportArchiveString !== 'function') return;
+      const code = ChronicleRuntime.exportArchiveString();
+      const txt = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode');
+      if (txt) {
+        txt.value = code;
+        txt.focus();
+        txt.select();
+      }
+      syncCampfireArchiveModalFields();
+      try { navigator.clipboard?.writeText?.(code); } catch {}
+      showToast('已生成带 CRC32 校验的全库存档码！', 'gold');
+    });
+    document.getElementById('btnCampfireImportArchive')?.addEventListener('click', async () => {
+      if (typeof ChronicleRuntime === 'undefined' || typeof ChronicleRuntime.importArchiveString !== 'function') return;
+      const raw = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode')?.value || '';
+      const ok = await ChronicleRuntime.importArchiveString(raw);
+      if (ok) {
+        document.getElementById('campfireArchiveManageModal')?.classList.add('hidden');
+        this.openCampfireHall();
+      }
     });
 
     const stepPioneer = (delta: number) => {

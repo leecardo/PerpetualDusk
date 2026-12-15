@@ -65,8 +65,15 @@ export interface IV4StorageAdapter {
   freezeExpertPermadeath(coord: V4SlotCoordinate, expectedRev: number): Promise<V4CasCommitResult>;
   exportWholeSaveJson(coord: V4SlotCoordinate): Promise<string | null>;
   importWholeSaveJson(coord: V4SlotCoordinate, rawJson: string): Promise<V4CasCommitResult>;
+  readRollingBankV4?(accountId: string, tag: StorageBankIdV4): Promise<string | null>;
+  writeRollingBankV4?(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean>;
+  wipeRollingBanksV4?(accountId: string): Promise<boolean>;
 }
 
 export function formatSlotStorageKeyV4(coord: V4SlotCoordinate): string {
   return `${V4_MINIGAME_PREFIX}:${coord.accountId}:${coord.domain}:${coord.slotId}`;
+}
+
+export function formatRollingRosterKeyV4(accountId: string): string {
+  return `${V4_MINIGAME_PREFIX}:${accountId}:chronicle_rolling:roster`;
 }

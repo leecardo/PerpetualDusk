@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4 · Browser IndexedDB Dual-Bank Single-Transaction CAS Adapter
- * Database name locked to "PerpetualDuskChronicleDB_v4"; never touches V1/V2/V3 DBs.
+ * Database name locked to "PerpetualDuskChronicleDB_v4"; never touches legacy DBs.
  */
 
 import type { ChronicleSaveEnvelopeV4 } from '../../core-sim/v4/contracts/index.js';
@@ -14,15 +14,18 @@ import {
 import type {
   DualBankSlotRecordV4,
   IV4StorageAdapter,
+  StorageBankIdV4,
   V4CasCommitOptions,
   V4CasCommitResult,
   V4LoadSlotResult,
   V4SlotCoordinate,
 } from './types.js';
 import {
+  formatRollingRosterKeyV4,
   formatSlotStorageKeyV4,
   V4_IDB_DATABASE_NAME,
   V4_IDB_STORE_NAME,
+  V4_MINIGAME_PREFIX,
 } from './types.js';
 
 export interface MinimalIdbBackendV4 {
@@ -77,15 +80,21 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
       const tx = db.transaction(storeName, 'readwrite');
       const st = tx.objectStore(storeName);
       const map = new Map<string, DualBankSlotRecordV4>();
+      const initialKeys = new Set<string>();
       let out!: T;
       const cursorReq = st.openCursor();
       cursorReq.onsuccess = () => {
         const cur = cursorReq.result;
         if (cur) {
-          map.set(String(cur.key), cur.value as DualBankSlotRecordV4);
+          const k = String(cur.key);
+          initialKeys.add(k);
+          map.set(k, cur.value as DualBankSlotRecordV4);
           cur.continue();
         } else {
           out = fn(map);
+          for (const oldKey of initialKeys) {
+            if (!map.has(oldKey)) st.delete(oldKey);
+          }
           for (const [k, v] of map.entries()) st.put(v, k);
         }
       };
@@ -193,5 +202,37 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
     }
     const { payloadSha256: _h, ...draft } = verified.envelope;
     return this.commitSlotCas(coord, draft, { expectedRev: currentRev });
+  }
+
+  public async readRollingBankV4(accountId: string, tag: StorageBankIdV4): Promise<string | null> {
+    const key = formatRollingRosterKeyV4(accountId);
+    return this.backend.runRead(V4_IDB_STORE_NAME, (map) => {
+      const rec = map.get(key);
+      if (!rec) return null;
+      return tag === 'A' ? rec.bankA : rec.bankB;
+    });
+  }
+
+  public async writeRollingBankV4(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean> {
+    const key = formatRollingRosterKeyV4(accountId);
+    return this.backend.runReadWrite(V4_IDB_STORE_NAME, (map) => {
+      const cur = map.get(key) ?? { activeBank: null, bankA: null, bankB: null };
+      map.set(key, {
+        activeBank: tag,
+        bankA: tag === 'A' ? rawJson : cur.bankA,
+        bankB: tag === 'B' ? rawJson : cur.bankB,
+      });
+      return true;
+    });
+  }
+
+  public async wipeRollingBanksV4(accountId: string): Promise<boolean> {
+    const prefix = `${V4_MINIGAME_PREFIX}:${accountId}:`;
+    return this.backend.runReadWrite(V4_IDB_STORE_NAME, (map) => {
+      for (const k of Array.from(map.keys())) {
+        if (k.startsWith(prefix)) map.delete(k);
+      }
+      return true;
+    });
   }
 }

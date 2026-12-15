@@ -13,12 +13,13 @@ import {
 import type {
   DualBankSlotRecordV4,
   IV4StorageAdapter,
+  StorageBankIdV4,
   V4CasCommitOptions,
   V4CasCommitResult,
   V4LoadSlotResult,
   V4SlotCoordinate,
 } from './types.js';
-import { formatSlotStorageKeyV4 } from './types.js';
+import { formatRollingRosterKeyV4, formatSlotStorageKeyV4, V4_MINIGAME_PREFIX } from './types.js';
 
 export class MemoryV4StorageAdapter implements IV4StorageAdapter {
   public readonly adapterKind = 'memory' as const;
@@ -101,5 +102,30 @@ export class MemoryV4StorageAdapter implements IV4StorageAdapter {
     }
     const { payloadSha256: _h, ...draft } = verified.envelope;
     return this.commitSlotCas(coord, draft, { expectedRev: currentRev });
+  }
+
+  public async readRollingBankV4(accountId: string, tag: StorageBankIdV4): Promise<string | null> {
+    const rec = this.store.get(formatRollingRosterKeyV4(accountId));
+    if (!rec) return null;
+    return tag === 'A' ? rec.bankA : rec.bankB;
+  }
+
+  public async writeRollingBankV4(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean> {
+    const key = formatRollingRosterKeyV4(accountId);
+    const cur = this.store.get(key) ?? { activeBank: null, bankA: null, bankB: null };
+    this.store.set(key, {
+      activeBank: tag,
+      bankA: tag === 'A' ? rawJson : cur.bankA,
+      bankB: tag === 'B' ? rawJson : cur.bankB,
+    });
+    return true;
+  }
+
+  public async wipeRollingBanksV4(accountId: string): Promise<boolean> {
+    const prefix = `${V4_MINIGAME_PREFIX}:${accountId}:`;
+    for (const k of Array.from(this.store.keys())) {
+      if (k.startsWith(prefix)) this.store.delete(k);
+    }
+    return true;
   }
 }
