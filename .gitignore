@@ -1,5 +1,6 @@
 node_modules/
 dist/
 dist-singlefile/
+/prototype/d2_roguelike_idle.html
 .DS_Store
 *.log

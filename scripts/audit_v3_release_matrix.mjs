@@ -37,7 +37,7 @@ const esbuild = loadEsbuild();
 const bundle = esbuild.buildSync({
   stdin: {
     contents: `
-      export * as V3 from './src/core-sim/v3/index.ts';
+      export * as ReleaseAudit from './src/core-sim/v3/s7ReleaseAuditor.ts';
       export * as StorageV3 from './src/storage-adapter/v3/index.ts';
     `,
     resolveDir: ROOT,
@@ -51,9 +51,9 @@ const bundle = esbuild.buildSync({
 
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(mod, mod.exports, req);
-const { V3, StorageV3 } = mod.exports;
+const { StorageV3, ReleaseAudit } = mod.exports;
 
-const summary = await V3.runFullV3S7ReleaseAuditMatrixV3({
+const summary = await ReleaseAudit.runFullV3S7ReleaseAuditMatrixV3({
   createStoragePort: () => new StorageV3.MemoryV3StorageAdapter(),
 });
 

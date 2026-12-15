@@ -72,7 +72,8 @@ const FORBIDDEN_RETIRED_RE = new RegExp(
 const allRepoSourceAndScripts = [
   ...walkAllFiles(path.join(ROOT, 'src')),
   ...walkAllFiles(path.join(ROOT, 'scripts')),
-].filter(p => path.relative(ROOT, p).replace(/\\/g, '/') !== 'src/core-sim/v3/fixtures/legacyV2BaselineFreeze.json');
+].filter(p => !/\.(woff2?|ttf|otf)$/i.test(p))
+  .filter(p => path.relative(ROOT, p).replace(/\\/g, '/') !== 'src/core-sim/v3/fixtures/legacyV2BaselineFreeze.json');
 
 for (const file of allRepoSourceAndScripts) {
   const rel = path.relative(ROOT, file).replace(/\\/g, '/');
@@ -130,6 +131,7 @@ const v3Bundle = esbuild.buildSync({
   stdin: {
     contents: `
       export * as V3 from './src/core-sim/v3/index.ts';
+      export * as ReleaseAudit from './src/core-sim/v3/s7ReleaseAuditor.ts';
       export * as StorageV3 from './src/storage-adapter/v3/index.ts';
     `,
     resolveDir: ROOT,
@@ -142,7 +144,7 @@ const v3Bundle = esbuild.buildSync({
 });
 const v3Mod = { exports: {} };
 new Function('module', 'exports', 'require', v3Bundle.outputFiles[0].text)(v3Mod, v3Mod.exports, req);
-const { V3, StorageV3 } = v3Mod.exports;
+const { V3, StorageV3, ReleaseAudit } = v3Mod.exports;
 
 console.log(`[PASS] S7-ARCH-ZERO-DOM-ZERO-FUSION-AND-4-BUNDLES: ${allRepoSourceAndScripts.length} files, ${v3ModularFiles.length} V3 modules & ${builtArtifacts.length} built artifacts pass Zero-DOM & Zero-Fusion audit`);
 
@@ -296,7 +298,7 @@ console.log(`[PASS] S7-ARCH-ZERO-DOM-ZERO-FUSION-AND-4-BUNDLES: ${allRepoSourceA
 }
 
 // ==================== 3–6. Run Full S7 Master Release Audit Matrix ====================
-const s7Summary = await V3.runFullV3S7ReleaseAuditMatrixV3({
+const s7Summary = await ReleaseAudit.runFullV3S7ReleaseAuditMatrixV3({
   createStoragePort: () => new StorageV3.MemoryV3StorageAdapter(),
 });
 
