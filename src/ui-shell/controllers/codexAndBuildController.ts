@@ -910,9 +910,59 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   campfireMode: 'return' as 'return' | 'roster' | 'first_sight',
   campfireWizardStep: 1 as 1 | 2 | 3 | 4,
   campfirePreviewSlotId: null as string | null,
+  campfireHoveredPri: null as string | null,
   campfireReducedMotion: false,
   campfireInFlightCreate: false,
   campfireLastClearedSecMsg: '',
+
+  getCampfireArcOrder(allPluginsV2: any[]) {
+    const standardOrder = [
+      'valkyrie_ranger',
+      'storm_sorcery',
+      'necrotic_artifice',
+      'horadric_arcanist',
+      'primal_druid',
+      'holy_crusader',
+      'zealot_penitent',
+      'shadow_assassin',
+    ];
+    const byId = new Map<string, any>();
+    for (const p of allPluginsV2) byId.set(p.id, p);
+    const ordered: any[] = [];
+    for (const id of standardOrder) {
+      if (byId.has(id)) {
+        ordered.push(byId.get(id));
+        byId.delete(id);
+      }
+    }
+    for (const rest of byId.values()) ordered.push(rest);
+    return ordered;
+  },
+
+  getCampfireActorAnchor(mKey: string, selected: boolean) {
+    const standardOrder = [
+      'valkyrie_ranger',
+      'storm_sorcery',
+      'necrotic_artifice',
+      'horadric_arcanist',
+      'primal_druid',
+      'holy_crusader',
+      'zealot_penitent',
+      'shadow_assassin',
+    ];
+    const xFracs = [0.10, 0.20, 0.30, 0.40, 0.60, 0.70, 0.80, 0.90];
+    const yFracs = [0.80, 0.71, 0.63, 0.58, 0.58, 0.63, 0.71, 0.80];
+    const idx = standardOrder.indexOf(mKey);
+    const baseX = idx >= 0 ? xFracs[idx] : 0.50;
+    const baseY = idx >= 0 ? yFracs[idx] : 0.52;
+    const stepX = selected ? (0.50 - baseX) * 0.04 : 0;
+    const stepY = selected ? 0.035 : 0;
+    return {
+      idx: idx >= 0 ? idx : 8,
+      xFrac: baseX + stepX,
+      yFrac: baseY + stepY,
+    };
+  },
 
   openCampfireHall() {
     const slots = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
@@ -1002,35 +1052,34 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       this.campfirePri = previewSlot.primaryMastery;
     }
 
-    // 1. 中央八先驱（含动态扩展插件）可访问具名 DOM 按钮 (role="radio", >=44x44px, F11 & v99 #1 兼容)
+    // 1. 与画布八先驱坐标同源的具名 DOM 热区（直接叠于舞台八先驱身上，支持鼠标直选/悬停、Tab/方向键/Enter，兼容动态扩展插件）
+    const orderedPlugins = this.getCampfireArcOrder(allPluginsV2);
     const priBox = document.getElementById('campfirePrimaryCards');
     if (priBox) {
-      priBox.innerHTML = allPluginsV2.map((plug, idx) => {
+      priBox.innerHTML = orderedPlugins.map((plug) => {
         const k = plug.id;
         const on = k === this.campfirePri;
         const v3Prof = (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[k];
         const tagsText = v3Prof ? v3Prof.gameplayTags.join(' / ') : (plug.loreSummary || plug.shortName);
+        const anchor = this.getCampfireActorAnchor(k, on);
         return `
           <button
             type="button"
             role="radio"
             aria-checked="${on ? 'true' : 'false'}"
             aria-label="${plug.name}（${tagsText}）"
+            title="${plug.name} · ${tagsText}"
             data-camp-pri="${k}"
-            class="min-h-[44px] min-w-[44px] px-3 py-1.5 text-left border transition ${
-              on
-                ? 'bg-[#1A232B]/90 border-[#C6A46A] text-[#FFD18A]'
-                : 'bg-[#0C0D10]/80 border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]/60'
-            }"
+            class="campfire-actor-hotspot"
+            style="left:${(anchor.xFrac * 100).toFixed(2)}%;top:${(anchor.yFrac * 100).toFixed(2)}%;"
           >
-            <div class="text-xs font-bold whitespace-nowrap">${on ? '◆ ' : ''}${plug.name}</div>
-            <div class="hidden sm:block text-[10px] text-[#D8CEB6]/70 truncate max-w-[128px]">${tagsText}</div>
+            <span class="sr-only">${plug.name}</span>
           </button>
         `;
       }).join('');
-      const activeIdx = Math.max(0, allPluginsV2.findIndex(p => p.id === this.campfirePri));
+      const activeIdx = Math.max(0, orderedPlugins.findIndex(p => p.id === this.campfirePri));
       const mobInd = document.getElementById('campfireMobilePioneerIndicator');
-      if (mobInd) mobInd.textContent = `${activeIdx + 1} / ${allPluginsV2.length}`;
+      if (mobInd) mobInd.textContent = `${activeIdx + 1} / ${orderedPlugins.length}`;
     }
 
     // 2. 三互斥状态显隐控制：A 归来 / B 名册 / C 初见
@@ -1262,22 +1311,22 @@ ${v3PriProf.twoLineStory[1]}`
         ctx.fillRect(0, 0, w, h);
       }
       const fireX = Math.round(w * 0.50);
-      const fireY = Math.round(h * 0.77);
+      const fireY = Math.round(h * 0.78);
       const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
-      const xFracs = [0.09, 0.19, 0.29, 0.39, 0.61, 0.71, 0.81, 0.91];
-      const yFracs = [0.81, 0.72, 0.64, 0.59, 0.59, 0.64, 0.72, 0.81];
       this.campfireHitBoxes = [];
       keys.forEach((mKey, idx) => {
         const selected = mKey === this.campfirePri;
-        const sx = Math.round(w * xFracs[idx]);
-        const sy = Math.round(h * (selected ? yFracs[idx] + 0.05 : yFracs[idx]));
+        const hovered = mKey === this.campfireHoveredPri && !selected;
+        const anchor = this.getCampfireActorAnchor(mKey, selected);
+        const sx = Math.round(w * anchor.xFrac);
+        const sy = Math.round(h * anchor.yFrac);
         const kit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
-        this.campfireHitBoxes.push({ mKey, cx: sx, cy: sy - 28, x0: sx - 38, x1: sx + 38, y0: sy - 86, y1: sy + 26 });
+        this.campfireHitBoxes.push({ mKey, cx: sx, cy: sy - 28, x0: sx - 44, x1: sx + 44, y0: sy - 88, y1: sy + 28 });
         if (typeof StageBridge !== 'undefined') {
           StageBridge.drawPaperStandee(ctx, {
             id: mKey, kind: 'sorc', mastery: mKey, team: idx < 4 ? 'ally' : 'enemy',
             x: idx, lane: 1, hp: 100, maxHp: 100, phase: selected ? 'windup' : 'idle',
-            color: kit.fxColor, scale: selected ? 1.22 : 1.0, hideOverheadBars: true
+            color: kit.fxColor, scale: selected ? 1.22 : (hovered ? 1.06 : 1.0), hideOverheadBars: true
           }, { sx, sy, sc: 1.0 });
         }
         ctx.font = `${selected ? '700' : '600'} 12px "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", "SimSun", "Songti SC", serif`;
@@ -1287,15 +1336,15 @@ ${v3PriProf.twoLineStory[1]}`
         const pillW = Math.round(tw + padX * 2);
         const pillX = Math.round(sx - pillW / 2);
         const pillY = sy + 5;
-        ctx.fillStyle = selected ? 'rgba(28, 20, 10, 0.90)' : 'rgba(9, 8, 7, 0.84)';
+        ctx.fillStyle = selected ? 'rgba(28, 20, 10, 0.90)' : (hovered ? 'rgba(20, 16, 11, 0.88)' : 'rgba(9, 8, 7, 0.84)');
         ctx.fillRect(pillX, pillY, pillW, 17);
-        ctx.strokeStyle = selected ? 'rgba(246, 198, 104, 0.92)' : 'rgba(176, 154, 122, 0.48)';
+        ctx.strokeStyle = selected ? 'rgba(246, 198, 104, 0.92)' : (hovered ? 'rgba(222, 186, 118, 0.82)' : 'rgba(176, 154, 122, 0.48)');
         ctx.lineWidth = 1;
         ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, 16);
         const lx = Math.round(sx - tw / 2);
         ctx.fillStyle = '#040302';
         ctx.fillText(lbl, lx + 1, sy + 18);
-        ctx.fillStyle = selected ? '#ffe699' : '#f4ebd9';
+        ctx.fillStyle = selected ? '#ffe699' : (hovered ? '#f8e6be' : '#f4ebd9');
         ctx.fillText(lbl, lx, sy + 17);
       });
       const fireAsset = (typeof StageBridge !== 'undefined') ? StageBridge.imgCache.fc8_units.campfire_prop : null;
@@ -1328,7 +1377,7 @@ ${v3PriProf.twoLineStory[1]}`
     StageBridge.drawRuinedCathedralBackdrop(sCtx, w, h, 0, 1);
 
     const fireX = Math.round(w * 0.50);
-    const fireY = Math.round(h * 0.77);
+    const fireY = Math.round(h * 0.78);
     // v52：安静、若隐若现的缓慢余烬呼吸（~0.20Hz 约5秒一息，消除高频闪烁与跳动）
     const slowT = this.campfireFrame * 0.021;
     const emberWave = 0.5 + 0.5 * (0.65 * Math.sin(slowT) + 0.35 * Math.sin(slowT * 0.47 + 1.1));
@@ -1354,17 +1403,17 @@ ${v3PriProf.twoLineStory[1]}`
     }
 
     const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
-    const xFracs = [0.09, 0.19, 0.29, 0.39, 0.61, 0.71, 0.81, 0.91];
-    const yFracs = [0.81, 0.72, 0.64, 0.59, 0.59, 0.64, 0.72, 0.81];
     this.campfireHitBoxes = [];
     const labelsToDraw = [];
 
     keys.forEach((mKey, idx) => {
       const selected = mKey === this.campfirePri;
-      const sx = Math.round(w * xFracs[idx]);
-      const sy = Math.round(h * (selected ? yFracs[idx] + 0.05 : yFracs[idx]));
+      const hovered = mKey === this.campfireHoveredPri && !selected;
+      const anchor = this.getCampfireActorAnchor(mKey, selected);
+      const sx = Math.round(w * anchor.xFrac);
+      const sy = Math.round(h * anchor.yFrac);
       const kit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
-      this.campfireHitBoxes.push({ mKey, cx: sx, cy: sy - 32, x0: sx - 40, x1: sx + 40, y0: sy - 94, y1: sy + 28 });
+      this.campfireHitBoxes.push({ mKey, cx: sx, cy: sy - 32, x0: sx - 44, x1: sx + 44, y0: sy - 92, y1: sy + 28 });
 
       if (selected) {
         StageBridge.drawHdrBoostRunicCircle(sCtx, eCtx, sx, sy + 4, 22, '238,192,98', 0.52);
@@ -1373,15 +1422,17 @@ ${v3PriProf.twoLineStory[1]}`
         sg.addColorStop(1, 'rgba(227, 192, 112, 0.18)');
         sCtx.fillStyle = sg;
         sCtx.fillRect(sx - 18, 10, 36, sy - 6);
+      } else if (hovered) {
+        StageBridge.drawHdrBoostRunicCircle(sCtx, eCtx, sx, sy + 4, 17, '218,180,112', 0.24);
       }
 
       StageBridge.drawHd2dLitUnit(sCtx, eCtx, {
         id: mKey, kind: 'sorc', mastery: mKey, team: idx < 4 ? 'ally' : 'enemy',
         x: idx, lane: 1, hp: 100, maxHp: 100, phase: selected ? 'windup' : 'idle',
-        color: kit.fxColor, scale: selected ? 1.18 : 0.96, hideOverheadBars: true
+        color: kit.fxColor, scale: selected ? 1.18 : (hovered ? 1.03 : 0.96), hideOverheadBars: true
       }, { sx, sy, sc: 1.0 });
 
-      labelsToDraw.push({ sx, sy, selected, lbl: `${MASTERY_DEFS[mKey].name}` });
+      labelsToDraw.push({ sx, sy, selected, hovered, lbl: `${MASTERY_DEFS[mKey].name}` });
     });
 
     // 中央石圈焦木篝火：底座完全静止不抖动，火光呈若隐若现的静谧明灭，伴随零星缓慢飘散的微弱火花
@@ -1443,8 +1494,8 @@ ${v3PriProf.twoLineStory[1]}`
       const pillX = Math.round(item.sx - pillW / 2);
       const pillY = item.sy + 4;
       ctx.save();
-      ctx.fillStyle = item.selected ? 'rgba(32, 22, 11, 0.90)' : 'rgba(10, 8, 7, 0.84)';
-      ctx.strokeStyle = item.selected ? 'rgba(248, 200, 104, 0.95)' : 'rgba(182, 160, 128, 0.50)';
+      ctx.fillStyle = item.selected ? 'rgba(32, 22, 11, 0.90)' : (item.hovered ? 'rgba(22, 17, 11, 0.88)' : 'rgba(10, 8, 7, 0.84)');
+      ctx.strokeStyle = item.selected ? 'rgba(248, 200, 104, 0.95)' : (item.hovered ? 'rgba(222, 186, 118, 0.84)' : 'rgba(182, 160, 128, 0.50)');
       ctx.lineWidth = 1.1;
       if (typeof ctx.roundRect === 'function') {
         ctx.beginPath();
@@ -1461,7 +1512,7 @@ ${v3PriProf.twoLineStory[1]}`
       ctx.lineWidth = 2.6;
       ctx.strokeStyle = 'rgba(4, 3, 2, 0.95)';
       ctx.strokeText(item.lbl, lx, item.sy + 17);
-      ctx.fillStyle = item.selected ? '#ffe699' : '#f4ebd9';
+      ctx.fillStyle = item.selected ? '#ffe699' : (item.hovered ? '#faebc7' : '#f4ebd9');
       ctx.fillText(item.lbl, lx, item.sy + 17);
     }
   },
@@ -3258,7 +3309,7 @@ ${v3PriProf.twoLineStory[1]}`
     });
 
     const stepPioneer = (delta: number) => {
-      const allP = listMasteryPluginsV2();
+      const allP = this.getCampfireArcOrder(listMasteryPluginsV2());
       if (!allP.length) return;
       const curIdx = Math.max(0, allP.findIndex(p => p.id === this.campfirePri));
       const nextIdx = (curIdx + delta + allP.length) % allP.length;
@@ -3286,25 +3337,60 @@ ${v3PriProf.twoLineStory[1]}`
       this.renderCampfireSelectorUI();
     };
 
-    // 点击篝火画布上的先驱剪影（坐标与 DOM 热区同源）
-    const campCvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
-    if (campCvs) campCvs.addEventListener('click', e => {
-      const rect = campCvs.getBoundingClientRect();
+    // 点击与悬停篝火画布上的先驱剪影（坐标与 DOM 热区同源）
+    const resolveCampfireCanvasHit = (clientX: number, clientY: number, cvs: HTMLCanvasElement) => {
+      const rect = cvs.getBoundingClientRect();
       const logW = this.campfireLogicalW || rect.width || 1;
       const logH = this.campfireLogicalH || rect.height || 1;
-      const mx = (e.clientX - rect.left) * (logW / Math.max(1, rect.width));
-      const my = (e.clientY - rect.top) * (logH / Math.max(1, rect.height));
+      const mx = (clientX - rect.left) * (logW / Math.max(1, rect.width));
+      const my = (clientY - rect.top) * (logH / Math.max(1, rect.height));
       const candidates = this.campfireHitBoxes.filter((b: any) => mx >= b.x0 && mx <= b.x1 && my >= b.y0 && my <= b.y1);
       candidates.sort((a: any, b: any) => Math.hypot(mx - (a.cx ?? (a.x0 + a.x1) / 2), my - (a.cy ?? (a.y0 + a.y1) / 2)) - Math.hypot(mx - (b.cx ?? (b.x0 + b.x1) / 2), my - (b.cy ?? (b.y0 + b.y1) / 2)));
-      const hit = candidates[0];
-      if (hit) {
-        if (this.campfireMode !== 'first_sight') {
-          this.campfireMode = 'first_sight';
-          this.campfireWizardStep = 1;
+      return candidates[0] || null;
+    };
+    const campCvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
+    if (campCvs) {
+      campCvs.addEventListener('click', e => {
+        const hit = resolveCampfireCanvasHit(e.clientX, e.clientY, campCvs);
+        if (hit) {
+          if (this.campfireMode !== 'first_sight') {
+            this.campfireMode = 'first_sight';
+            this.campfireWizardStep = 1;
+          }
+          this._selectCampfirePrimaryPreview(hit.mKey);
         }
-        this._selectCampfirePrimaryPreview(hit.mKey);
-      }
-    });
+      });
+      campCvs.addEventListener('mousemove', e => {
+        const hit = resolveCampfireCanvasHit(e.clientX, e.clientY, campCvs);
+        this.campfireHoveredPri = hit ? hit.mKey : null;
+      });
+      campCvs.addEventListener('mouseleave', () => {
+        this.campfireHoveredPri = null;
+      });
+    }
+    const campPriContainer = document.getElementById('campfirePrimaryCards');
+    if (campPriContainer) {
+      campPriContainer.addEventListener('mouseover', e => {
+        const btn = (e.target as HTMLElement).closest('[data-camp-pri]');
+        this.campfireHoveredPri = btn ? btn.getAttribute('data-camp-pri') : null;
+      });
+      campPriContainer.addEventListener('mouseout', e => {
+        const rel = e.relatedTarget as HTMLElement | null;
+        if (!rel || !rel.closest?.('[data-camp-pri]')) {
+          this.campfireHoveredPri = null;
+        }
+      });
+      campPriContainer.addEventListener('focusin', e => {
+        const btn = (e.target as HTMLElement).closest('[data-camp-pri]');
+        this.campfireHoveredPri = btn ? btn.getAttribute('data-camp-pri') : null;
+      });
+      campPriContainer.addEventListener('focusout', e => {
+        const rel = e.relatedTarget as HTMLElement | null;
+        if (!rel || !rel.closest?.('[data-camp-pri]')) {
+          this.campfireHoveredPri = null;
+        }
+      });
+    }
 
     // 篝火大厅委托点击与方向键导航 (F11)
     const campModalEl = document.getElementById('campfireHallModal');
