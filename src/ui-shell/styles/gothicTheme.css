@@ -1,4 +1,8 @@
 /* PerpetualDusk Tri-Theme Gothic / FC 8-Bit / HD-2D Responsive Stylesheet */
+@import "./fonts.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 :root {
   color-scheme: dark;
   /* 85% 末世废墟灰烬基底色板 */
@@ -33,20 +37,20 @@ body {
   font-size: 14.5px;
   line-height: 1.64;
   /* v70 PC 护眼字体优化：正文与密集数值统一采用高清晰无衬线黑体栈，消除 Windows/PC 细宋体发虚刺眼感；仪式衬线仅保留于 .gothic-title 标题 */
-  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", system-ui, -apple-system, sans-serif;
+  font-family: "PD Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", system-ui, -apple-system, sans-serif;
   letter-spacing: 0.015em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 /* 风化碑刻仪式标题字体栈 */
 .gothic-title {
-  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  font-family: "PD Cinzel", "PD Serif SC", "Noto Serif SC", "Songti SC", serif;
   letter-spacing: 0.085em;
   text-shadow: 0 1px 0 rgba(255, 240, 210, 0.08), 0 2px 8px rgba(0, 0, 0, 0.92);
 }
 /* 铭文等宽跳动零抖动数字栈 */
 .mono-num {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "PD Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 /* 提升历史 text-[10px]/text-[11px] 可读性底线，告别刺眼微字 */
@@ -182,10 +186,10 @@ html[data-ui-theme="text_gothic"] body {
   background-image:
     radial-gradient(ellipse at 50% 0%, rgba(199, 179, 119, 0.07), transparent 55%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
-  font-family: "Sarasa Mono SC", "Sarasa Gothic SC", "Noto Sans Mono CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "PD Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 html[data-ui-theme="text_gothic"] .gothic-title {
-  font-family: "Cinzel", "Noto Serif SC", "Source Han Serif SC", serif;
+  font-family: "PD Cinzel", "PD Serif SC", "Noto Serif SC", serif;
   font-weight: 900;
   letter-spacing: 0.09em;
   text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 10px rgba(199, 179, 119, 0.24);
@@ -197,7 +201,7 @@ html[data-ui-theme="text_gothic"] .q-rare {
 }
 html[data-ui-theme="text_gothic"] .d2-affix-list,
 html[data-ui-theme="text_gothic"] .mono-num {
-  font-family: "JetBrains Mono", "Sarasa Mono SC", "Noto Sans SC", monospace;
+  font-family: "PD Mono", "Sarasa Mono SC", "Noto Sans SC", monospace;
 }
 html[data-ui-theme="text_gothic"] #hd2dVignetteOverlay {
   display: none !important;
@@ -225,7 +229,7 @@ html[data-ui-theme="fc_8bit"] body {
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) !important;
   background-size: 12px 12px !important;
-  font-family: "Fusion Pixel 12px Proportional SC", "Fusion Pixel 12px Monospaced SC", monospace !important;
+  font-family: "PD Pixel SC", monospace !important;
   font-size: 12px !important;
   line-height: 16px !important;
   image-rendering: pixelated;
@@ -249,13 +253,13 @@ html[data-ui-theme="fc_8bit"] .text-lg {
   letter-spacing: 0.04em;
 }
 html[data-ui-theme="fc_8bit"] .gothic-title {
-  font-family: "Press Start 2P", "Fusion Pixel 12px Proportional SC", monospace !important;
+  font-family: "PD Press Start", "PD Pixel SC", monospace !important;
   letter-spacing: 0.04em;
   text-shadow: 2px 2px 0 #000000 !important;
 }
 html[data-ui-theme="fc_8bit"] .mono-num,
 html[data-ui-theme="fc_8bit"] .d2-affix-list {
-  font-family: "Fusion Pixel 12px Monospaced SC", "Fusion Pixel 12px Proportional SC", monospace !important;
+  font-family: "PD Pixel Mono SC", "PD Pixel SC", monospace !important;
 }
 html[data-ui-theme="fc_8bit"] .d2-card,
 html[data-ui-theme="fc_8bit"] .d2-tooltip-box {
@@ -301,18 +305,18 @@ html[data-ui-theme="hd2d_diorama"] body {
     radial-gradient(ellipse at 50% 8%, rgba(212, 162, 89, 0.16), transparent 58%),
     radial-gradient(circle at 82% 80%, rgba(124, 77, 36, 0.12), transparent 50%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.048' fill='%23d8be94'/%3E%3C/svg%3E");
-  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  font-family: "PD Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
   font-weight: 450;
   color: #efe6d5;
 }
 html[data-ui-theme="hd2d_diorama"] .gothic-title {
-  font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "LXGW WenKai", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  font-family: "PD Cinzel", "PD Serif SC", "Noto Serif SC", "Songti SC", serif;
   font-weight: 700;
   letter-spacing: 0.065em;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 18px rgba(196, 160, 98, 0.16);
 }
 html[data-ui-theme="hd2d_diorama"] .mono-num {
-  font-family: "Cinzel", "EB Garamond", "Cormorant Garamond", "Palatino Linotype", Georgia, "Noto Serif CJK SC", "Noto Serif SC", serif;
+  font-family: "PD Mono", "Noto Sans SC", "PingFang SC", monospace;
   font-variant-numeric: tabular-nums lining-nums;
 }
 html[data-ui-theme="hd2d_diorama"] .d2-card {
@@ -329,7 +333,7 @@ html[data-ui-theme="hd2d_diorama"] .d2-tooltip-box {
   box-shadow: inset 0 0 0 1px rgba(236, 207, 157, 0.14), inset 0 0 36px rgba(158, 118, 62, 0.11), 0 16px 40px rgba(0, 0, 0, 0.88);
 }
 html[data-ui-theme="hd2d_diorama"] .d2-affix-list {
-  font-family: "JetBrains Mono", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-family: "PD Mono", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
   font-variant-numeric: tabular-nums lining-nums;
 }
 

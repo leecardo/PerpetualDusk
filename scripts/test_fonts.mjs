@@ -1,0 +1,72 @@
+// Run with PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node scripts/test_fonts.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+const root = path.resolve('dist');
+const server = http.createServer((req, res) => {
+  const target = path.resolve(root, '.' + decodeURIComponent(req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0]));
+  if (!target.startsWith(root + path.sep) || !fs.existsSync(target)) {
+    res.writeHead(404).end();
+    return;
+  }
+  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+  res.setHeader('Content-Type', mime[path.extname(target)] || 'application/octet-stream');
+  fs.createReadStream(target).pipe(res);
+});
+async function expectLoaded(page, specification, text) {
+  const loaded = await page.evaluate(async ({ specification, text }) => {
+    const faces = await document.fonts.load(specification, text);
+    return faces.length > 0 && faces.every(face => face.status === 'loaded');
+  }, { specification, text });
+  assert(loaded, `Font failed to load: ${specification}`);
+}
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
+  await page.goto(origin);
+  // Isolate typography from gameplay so each theme always exercises all three roles.
+  await page.evaluate(() => {
+    document.body.innerHTML = '<div class="gothic-title">永暮 Perpetual Dusk</div><div>生命 魔力 Attack</div><div class="mono-num">12345 +48.75%</div>';
+    document.documentElement.dataset.uiTheme = 'hd2d_diorama';
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await expectLoaded(page, '700 16px "PD Serif SC"', '永暮');
+  const initial = await page.evaluate(() => performance.getEntriesByType('resource').filter(x => x.name.includes('.woff2')).map(x => x.name));
+  assert(initial.length > 0);
+  assert(!initial.some(x => /pixel|press-start/.test(x)), initial.join('\n'));
+  for (const theme of ['text_gothic', 'fc_8bit']) {
+    await page.evaluate(theme => { document.documentElement.dataset.uiTheme = theme; }, theme);
+    await page.evaluate(() => document.fonts.ready);
+  }
+  await expectLoaded(page, '12px "PD Pixel SC"', '永暮');
+  await expectLoaded(page, '12px "PD Pixel Mono SC"', '12345');
+  assert.deepEqual(errors, []);
+  for (const filename of (process.argv.length > 2 ? process.argv.slice(2) : ['index.html', 'd2_roguelike_idle.html'])) {
+    const html = fs.readFileSync(path.resolve('dist-singlefile', filename), 'utf8');
+    assert(html.includes('data:font/woff2') || html.includes('data:application/font-woff2'));
+    assert(html.includes('OPEN FONT LICENSE'), `${filename}: embedded license missing`);
+    const offline = await browser.newPage();
+    await offline.route('http://**/*', route => route.abort());
+    await offline.route('https://**/*', route => route.abort());
+    await offline.goto(pathToFileURL(path.resolve('dist-singlefile', filename)).href);
+    await offline.evaluate(() => {
+      document.documentElement.dataset.uiTheme = 'fc_8bit';
+      document.body.innerHTML = '<div class="gothic-title">永暮 ABC</div><div>装备</div><div class="mono-num">123</div>';
+    });
+    await offline.evaluate(() => document.fonts.ready);
+    await expectLoaded(offline, '12px "PD Pixel SC"', '装备');
+    await offline.close();
+  }
+  console.log('PASS: local fonts, lazy pixel loading, theme switch, offline single-file fonts and licenses');
+} finally {
+  await browser.close();
+  server.close();
+}

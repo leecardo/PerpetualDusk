@@ -11,10 +11,16 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import postcss from 'postcss';
+import tailwindcss from 'tailwindcss';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const req = createRequire(import.meta.url);
+
+async function compileTailwind(css, from) {
+  return (await postcss([tailwindcss(path.join(ROOT, 'tailwind.config.cjs'))]).process(css, { from })).css;
+}
 
 function loadEsbuild() {
   for (const candidate of ['esbuild', '/opt/react-compiler/node_modules/esbuild', '/app/node_modules/esbuild']) {
@@ -109,9 +115,12 @@ async function buildStandardWebTarget() {
     target: 'es2022',
     jsxFactory: 'h',
     jsxFragment: 'Fragment',
+    loader: { '.woff2': 'file' },
     plugins: [makeSpritePlugin(false)],
   });
 
+  const cssPath = path.join(distDir, 'assets/app.css');
+  fs.writeFileSync(cssPath, await compileTailwind(fs.readFileSync(cssPath, 'utf8'), cssPath));
   const webIndexHtml = `<!DOCTYPE html>
 <html lang="zh-CN" data-ui-theme="hd2d_diorama">
 <head>
@@ -119,10 +128,6 @@ async function buildStandardWebTarget() {
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>庇护所编年史：哥特奇幻肉鸽放置纪元</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=LXGW+WenKai:wght@400;700&family=Noto+Sans+Mono+CJK+SC:wght@400;700&family=Noto+Serif+SC:wght@600;700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./assets/app.css" />
 </head>
 <body class="min-h-screen flex flex-col selection:bg-amber-900/60 selection:text-amber-100">
@@ -152,6 +157,7 @@ async function buildSingleFileTarget() {
     target: 'es2022',
     jsxFactory: 'h',
     jsxFragment: 'Fragment',
+    loader: { '.woff2': 'dataurl' },
     plugins: [makeSpritePlugin(true)],
   });
 
@@ -166,12 +172,8 @@ async function buildSingleFileTarget() {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>庇护所编年史：哥特奇幻肉鸽放置纪元</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=LXGW+WenKai:wght@400;700&family=Noto+Sans+Mono+CJK+SC:wght@400;700&family=Noto+Serif+SC:wght@600;700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <style>
-${cssFile ? cssFile.text : ''}
+${cssFile ? await compileTailwind(cssFile.text, path.join(ROOT, 'src/ui-shell/styles/gothicTheme.css')) : ''}
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-amber-900/60 selection:text-amber-100">

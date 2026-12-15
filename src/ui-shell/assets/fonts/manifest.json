@@ -1,0 +1,58 @@
+[
+  {
+    "file": "cinzel.woff2",
+    "source": "cinzel/Cinzel[wght].ttf",
+    "sha256": "8c2c23b972fa4216d8b8f171e6abfcbd7f859132dd1b300cf30bcdd77c2e7a3b",
+    "bytes": 10644,
+    "glyphs": 119,
+    "sourceSha256": "f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34"
+  },
+  {
+    "file": "jetbrains-mono.woff2",
+    "source": "jetbrainsmono/JetBrainsMono[wght].ttf",
+    "sha256": "668d7d5c1d1a5ee6cc39e15cbb8ca52c25f9b07499ee8b225b2a94e628e11116",
+    "bytes": 17700,
+    "glyphs": 153,
+    "sourceSha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda"
+  },
+  {
+    "file": "inter.woff2",
+    "source": "inter/Inter[opsz,wght].ttf",
+    "sha256": "29f9c5fd28cfc4397ec7594ac2de15e55c2141a70ed0c294e0900a68d1aba99b",
+    "bytes": 15124,
+    "glyphs": 158,
+    "sourceSha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+  },
+  {
+    "file": "serif-sc.woff2",
+    "source": "source-han-serif/SourceHanSerifSC-Bold.otf",
+    "sha256": "88fafd10f9cea0a92189ac5164d1d765e8e4e561ce39c881938797c54de653b6",
+    "bytes": 1059400,
+    "glyphs": 2333,
+    "sourceSha256": "706b8c0de2deff6cbc0c87e2cdedfd33a78b7ffd76cebb4549012f197ba611fe"
+  },
+  {
+    "file": "pixel-sc.woff2",
+    "source": "fusion-pixel/fusion-pixel-12px-proportional-zh_hans.ttf.woff2",
+    "sha256": "d26cf0e289e71772e8bc136e30f4638b97f1fb9eeceb218951c24a8f79a55edb",
+    "bytes": 82548,
+    "glyphs": 2338,
+    "sourceSha256": "36af87a9bfee40173d7eff551558f02258a98304b1ec74dab4773e9931682fc7"
+  },
+  {
+    "file": "pixel-mono-sc.woff2",
+    "source": "fusion-pixel/fusion-pixel-12px-monospaced-zh_hans.ttf.woff2",
+    "sha256": "72d1d90b66b278d57ea7b8b495602cc8d0a669d3b29a365c86f02185f4d282da",
+    "bytes": 82268,
+    "glyphs": 2338,
+    "sourceSha256": "16783b4599928e20fff825fdcf93a67782b371e9593640cb171e3a3dcf901f68"
+  },
+  {
+    "file": "press-start.woff2",
+    "source": "pressstart2p/PressStart2P-Regular.ttf",
+    "sha256": "e5574022af131d3ca452ad68c692d8019f6a344b0841cabaa2b562d37ab38da0",
+    "bytes": 8156,
+    "glyphs": 131,
+    "sourceSha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d"
+  }
+]
