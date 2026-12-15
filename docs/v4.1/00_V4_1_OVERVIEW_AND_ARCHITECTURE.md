@@ -1,98 +1,117 @@
-# 00｜PerpetualDusk V4.1 升级总纲：双轨物品收束架构与无损演进协议
+# 00｜PerpetualDusk V4.1 升级总纲：统一物品体系与全新开档协议
 
-**状态**：应用包版本号锁定 `"2.0.0-v102"`、引擎协议由 `'4.0.0'` 平滑升迁至 `'4.1.0'`、沿用 `PerpetualDuskChronicleDB_v4` 同源存储无损升级、废除旧版未接线静态物品表、十槽位装备编译注入实时战斗核以及反巨型代码块硬门禁为**已确认设计**；具体分片文件名、缓存结构与图鉴目标数量为**工程基线（候选参数）**。
+**状态**：V4.1 从新角色、新装备与新存档开始，**不兼容、不迁移旧装备或旧存档**。应用包版本保持 `"2.0.0-v102"`，引擎与存档 Schema 为 `'4.1.0'`。本文冻结规则与验收边界，具体目录配额、数值与文件拆分为**工程基线（候选参数）**，不表示功能已经实现或验收通过。
 
 ## 1. 升级背景与核心目标
 
-V4.0（`4.0.0-p5-release`）已完成 **8 职业、18 主专精、18 副专精、8 本职精研、56 组有向契印、五类独立动作基础（`W / S / B / K / C`）、十类时间速度域、三阶段原量转伤与 300 张配置卡实时仿真**的全链路重构。然而在物品与养成侧，当前工程仍处于过渡态：
+V4.0 已具备 8 职业、18 主专精、18 副专精、8 本职精研、56 组有向契印、五类动作基础 `W / S / B / K / C`、三阶段转伤与 300 张配置卡内核验证；但物品目录、穿戴属性传导与浏览器交付尚未闭环。内核验证不等于 UI 可玩或存档可用。
 
-1. **新旧物品体系双轨割裂**：`src/core-sim/data/*` 与 `src/core-sim/items/*` 中约 `7,100` 行遗留代码及 JSON 表仍绑定在 V2/V3 的旧 8 专精 ID 与旧 D2 词缀键上，未接入 `SimBattleWorldV4`；而 `src/core-sim/v4/economy/*` 仅包含服务于普通难度通关验证的 `24` 种单阶底材、`12` 条词缀与 `8` 件样本装备。
-2. **穿戴部位与实时战斗传导未闭环**：V4 原生底材缺少头盔、手套、腰带、双戒指 4 类槽位，且 `V4LiveRuntimeSession` 初始化实时战斗世界时未将 `equippedBySlot` 的随机词缀、软技能等级、局部攻速与装备触发器完整汇总进 `SimBattleWorldV4`。
-3. **打孔镶嵌、符文之语与成长型宝石缺位**：`EquipmentInstanceV4` 尚无孔位模型，符语仅以静态整件掉落模拟，基础分阶六色宝石完全空白，无法支撑开荒期无环 `X_perm` 门槛调优、抗性补齐与中后期刷宝深度。
+V4.1 保留 `65 / 35` 技能点池、职业权限与 12 步战斗数学，统一十槽装备、孔位、六色宝石、宝珠、圣物、24 号符文、36 个符语与有限 FP 工坊，打通“普通确定性成型 → 噩梦分化 → 地狱机制质变 → 苦痛天然 ★T0”的物品循环。
 
-**V4.1 的核心目标**：在不改动 V4 已验收的 `65 / 35` 技能点池、18 专精动作逻辑与 12 步战斗数学内核的前提下，**彻底重写并统一装备、孔位、六色宝石、赫拉迪姆宝珠、圣物匣破免契石、24 号符文、36 个全载体符语及有限 FP 工坊十项工艺**，打通“普通确定性成型 → 噩梦流派分化 → 地狱机制质变 → 苦痛 ★T0 终局追求”的完整 ARPG 物品循环。
+**范围收束**：旧装备实例、旧 ID、旧图鉴和旧存档均不导入，不建设兼容表、补偿或升迁器。旧设计仅作主题参考，新目录独立定义；不因文档变更自动删除本机或玩家历史数据。
 
-## 2. 六条不可突破的全局工程红线
+## 2. 六条全局工程红线
 
-| 红线编号 | 约束维度 | 硬性技术指标与阻断门禁 |
+| 编号 | 维度 | 技术约束与阻断门禁 |
 | --- | --- | --- |
-| **R1 版本与同源存档** | 包版本锁定与存档无损升迁 | `package.json` 版本保持 `"2.0.0-v102"`；引擎 Schema 升为 `'4.1.0'`，继续读写 `PerpetualDuskChronicleDB_v4` / `saves/v4/` / `pd:v4:`，通过纯函数 `upcastEnvelopeV40ToV41` 零丢档兼容 V4.0 存档 |
-| **R2 反巨型代码块** | 模块行数、体积与分支上限 | `check_v4_code_hygiene.mjs` 强制扫描：单源码/数据文件 **≤ 600 行（且 ≤ 24 KB）**、单函数 **≤ 90 行**、`switch` **≤ 20 分支**、嵌套 **≤ 4 层**、测试脚本 **≤ 500 行** |
-| **R3 Zero-DOM 与四流隔离** | 纯仿真确定性与随机流边界 | `src/core-sim/v4/**` 严禁任何 DOM/Web/时钟全局调用；掉落、打孔、符文宝石合成、手工橙与腐化严格只消费 `lootAndForge` 流，零侵扰 `combatHit` 流 |
-| **R4 Zero-LP 与零正套利** | 有限锻造潜能与经济守恒 | 全仓及构建产物严禁重新引入 LP 传奇潜能或无限融合；任何“购买/制作 → 升阶/镶嵌/洗练 → 拆解”闭环的净金币、奥术尘、碎片与宝石符文产出严格低于投入成本 |
-| **R5 五基础严格隔离** | 严禁跨手或跨载体偷属性 | `W / S / B / K / C` 严格按当次执行动作读取合法局部属性与五维孔位收益；`C` 兽爪禁读武器局部点伤与攻速，`B` 盾击与 `K` 靴踢禁读主手武器局部增强 |
-| **R6 单一物品事实源** | 退役旧版巨型遗留物品模块 | UI 行囊、工坊、圣杯、圣典与实时战斗统一由 `src/core-sim/v4/itemization/` 驱动；切换完成后物理删除未接线的旧版 `src/core-sim/items/*` 与旧 `data/*.json` |
+| **R1 全新开档** | 版本与存储隔离 | Schema `'4.1.0'`；新命名空间 `PerpetualDuskChronicleDB_v41` / `saves/v41/` / `pd:v41:`，不读取、写入或清空旧命名空间；旧存档导入明确拒绝 |
+| **R2 代码卫生** | 文件与复杂度上限 | 新增源码/数据文件 ≤ 600 行且 ≤ 24 KB，单函数 ≤ 90 行，`switch` ≤ 20 分支，嵌套 ≤ 4 层，测试脚本 ≤ 500 行；扩展 `check_v4_code_hygiene.mjs` 实际覆盖后才能宣称受门禁保护 |
+| **R3 Zero-DOM 与四流隔离** | 确定性 | `src/core-sim/v4/**` 禁用 DOM/Web/时钟全局；物品随机仅使用 `lootAndForge`，确定性合成和拒绝事务不消耗任何随机流；不改变其他三流 |
+| **R4 Zero-LP 与零正套利** | 有限 FP 与资源守恒 | 不引入 LP 或无限融合；无外部奖励的可重复工坊闭环不得凭空获利，按 03 的全资产与配方约束校验，不要求钱包在每步操作都下降 |
+| **R5 五基础隔离** | 禁止跨载体借用 | 局部属性按当次动作与实际手读取；`C` 禁读武器局部点伤/攻速，`B/K` 禁读未参与武器的局部增强；合法全局效果另行汇总 |
+| **R6 单一物品事实源** | 目录与生产调用收束 | UI、工坊、图鉴与战斗统一读取 `itemization/`；只有引用、构建与浏览器验证通过后才能删除旧模块，不把“不兼容旧存档”理解成可无审查删除共享代码 |
 
-## 3. 四层数据流与 `core-sim/v4/itemization` 模块拓扑
-
-V4.1 在 `src/core-sim/v4/` 内将原轻量 `economy/` 演进为高内聚、细粒度的 `itemization/` 与 `economy/` 双子包协同结构，确保所有单文件严格控制在 `180～420` 行区间：
+## 3. 数据流与模块职责
 
 ```mermaid
 flowchart TD
-  UI["src/ui-shell (行囊 / 工坊十工艺 / 角色预览 / 圣杯圣典)"] -->|"派发 IntentV4_1 / Dry-Run 零副作用预演"| ROUTER["v4/economy/intentRouter (CAS 原子事务网关)"]
-  ROUTER -->|"读取十槽装备 + 镶嵌物 + 圣物匣"| AGG["v4/itemization/loadoutAggregator (无环 X_perm 与五基础属性汇总器)"]
-  AGG -->|"注入 LoadoutCompiledStatsV4"| COMP["v4/compiler/buildCompiler (三态就绪校验与三阶转伤预览)"]
-  AGG -->|"注入英雄面板 / 局部帧率 / 装备触发器"| WORLD["v4/runtime/battleWorld (25FPS 实时与离线同核仿真)"]
-  ROUTER -->|"单调 rev + SHA-256 落盘"| STORE["src/storage-adapter/v4 (4.0.0 自动升迁 4.1.0)"]
+  UI["ui-shell：行囊 / 工坊 / 预览 / 图鉴"] -->|"Intent / 只读报价"| ROUTER["economy/intentRouter"]
+  ROUTER -->|"新角色装备与圣物"| AGG["itemization/loadoutAggregator"]
+  AGG -->|"同一不可变快照"| COMP["compiler/buildCompiler"]
+  AGG -->|"属性与授权"| WORLD["runtime/battleWorld"]
+  ROUTER -->|"完整信封 / CAS"| STORE["storage-adapter：v41 独立命名空间"]
 ```
 
-### 细粒度子模块职责切分清单
+`planIntentV4` 输出预演而不写存储、不发布运行时状态；`commitIntentV4` 生成候选结果，存储 CAS 成功后才发布会话、扣费结果和编译快照。不能把生成草稿当成已持久化成功。
 
-| 子包与模块路径 | 预估行数 | 单一职责与边界 |
-| --- | ---: | --- |
-| `contracts/itemization.ts` | ~220 行 | 十穿戴槽位、三阶底材、孔位、六色宝石、宝珠、24 号符文、符语、圣物匣及扩展钱包纯类型契约 |
-| `itemization/basesWeaponsV41.ts` | ~340 行 | 近战单双手、弓弩箭袋、投枪/飞刀/飞斧（`W`）与法杖/长杖/法球（`S`）三阶底材表（`15 × 3 = 45` 种） |
-| `itemization/basesArmorJewelryV41.ts` | ~310 行 | 独立打击盾（`B`）、独立踢击靴（`K`）、头冠（含职业倾向冠）、胸甲、手套、腰带、项链、戒指三阶底材表（`13 × 3 = 39` 种） |
-| `itemization/affixesLocalAndCoreV41.ts` | ~280 行 | `local_weapon / local_shield / local_boot` 局部词缀、基础生命/魔力/回蓝、全属性与六系抗性词缀池 |
-| `itemization/affixesMasteryAndConvV41.ts` | ~320 行 | 软技能等级、阶段 2 转伤、抗性穿透、魔力保留、热量/沸血/弹道/兽爪 `C`、统御与机关白名单词缀池 |
-| `itemization/gemsAndJewelsV41.ts` | ~300 行 | `6 色 × 4 阶 = 24` 种基础宝石五维孔位映射表、亮金随机宝珠生成器与 `18` 颗赫拉迪姆独特刻面珠定义 |
-| `itemization/relicSatchelAndSunderV41.ts` | ~240 行 | `3×3` 圣物匣战术护符与六元素独立破免契石（含自身抗性/承伤代价与第 8 步 `κ = 0.20` 授权标记） |
-| `itemization/runesAndRunewordsV41.ts` | ~380 行 | `R01..R24` 符文五维单嵌效果、合成阶梯表，以及覆盖 `W / S / B / K / 胸甲 / 头冠` 的 `36` 个 V4 合规符语定义 |
-| `itemization/catalogUniquesAndSetsV41.ts` | ~420 行 | 按 `c1..c8` 分片聚合的 `72` 件机制暗金、`18` 套（`54` 件）紧凑三件套与 `18` 件章节首领特绿（MI）索引 |
-| `itemization/loadoutAggregator.ts` | ~340 行 | 自剔除无环 `X_perm` 校验、级联失活置灰判定、五基础局部属性隔离提取、套装件数统计与 `SimBattleWorldV4` 编译桥 |
-| `economy/workshopCraftsV41.ts` | ~380 行 | 有限 FP 锻造、定向/随机打孔、符文宝石镶嵌、无损洗孔、6 系手工橙装、底材升阶、不可逆腐化与零套利拆解引擎 |
-| `economy/lootPipelineV41.ts` | ~320 行 | 四难度区域等级（`alvl`）五步掉落管线（底材阶梯权重、自然孔数、符文宝石独立掉落、暗金软保底与苦痛天然 `★T0`） |
+| 模块 | 单一职责 |
+| --- | --- |
+| `contracts/itemization.ts` | 十角色槽、三佣兵槽、底材、孔位、宝石、宝珠、符文、圣物与钱包契约 |
+| `itemization/basesWeaponsV41.ts` | 表 01 的原型 01～18（含箭袋与法器），18 × 3 = 54 条底材 |
+| `itemization/basesArmorJewelryV41.ts` | 原型 19～30，12 × 3 = 36 条底材；合计 30 原型、90 条 |
+| `itemization/affixesLocalAndCoreV41.ts` | 局部载体与基础属性词缀 |
+| `itemization/affixesMasteryAndConvV41.ts` | 软技能、转伤、循环、单位白名单与独立授权词缀 |
+| `itemization/gemsAndJewelsV41.ts` | 24 宝石五维映射、随机宝珠及 18 独特刻面珠 |
+| `itemization/relicSatchelAndSunderV41.ts` | 圣物容量、永久属性及六系破免授权与代价 |
+| `itemization/runesAndRunewordsV41.ts` | 24 符文、合成配方与 36 符语；目录按需分片 |
+| `itemization/catalogUniquesAndSetsV41.ts` | 聚合按职业分片的暗金、套装、特绿索引，不在入口堆全部数据 |
+| `itemization/loadoutAggregator.ts` | 无环资格、作用域隔离、套装计数、来源明细与编译快照 |
+| `economy/workshopCraftsV41.ts` | 十工艺规则与状态转换；事务路由及 CAS 不重复实现 |
+| `economy/lootPipelineV41.ts` | 难度/alvl、品质、自然孔、材料、保底与天然 ★T0 |
 
-## 4. 十穿戴槽位与无环 `X_perm` 属性传导协议
+文件拆分按职责和上限执行，不要求凑到某个最低行数，不为每种物品新增一层包装。
 
-### 1. 标准穿戴槽位拓扑
+## 4. 十槽装备与属性编译协议
 
-角色装备栏由 V4.0 的 5 个简化槽位正式扩展为完整的 **10 个角色穿戴槽位 ＋ 3 个佣兵协同槽位 ＋ 1 个 `3×3` 圣物匣**：
+### 4.1 槽位与所有权
 
-- **角色十槽位（`HeroEquipSlotV41`）**：`mainHand`（主手）、`offHand`（副手：异质近战/成对投掷/副手手弩/箭袋/法器/盾牌 `B`）、`helm`（头冠/兽首冠/骨冠）、`bodyArmor`（胸甲）、`gloves`（手套）、`belt`（腰带）、`boots`（战靴 `K`）、`amulet`（护符项链）、`ringLeft`（左戒）、`ringRight`（右戒）。
-- **佣兵三槽位（`MercEquipSlotV41`）**：`mercWeapon`、`mercHelm`、`mercArmor`。佣兵穿戴装备仅作用于佣兵自身属性与显式标注 `ally_aura_authorized` 的白名单效果，绝不混入主角局部 `W/B/K` 基础或主角本源抗性穿透。
-- **圣物匣（`RelicSatchelV41`）**：独立 `3×3`（共 `9` 格）战术圣物槽，与行囊拾取空间物理分离（彻底消除传统背包塞满护身符导致无格捡装备的体验痛点），专门承载战术圣物与至多 `2` 枚异系破免契石。
+- `HeroEquipSlotV41`：`mainHand / offHand / helm / bodyArmor / gloves / belt / boots / amulet / ringLeft / ringRight`。副手合法性继续服从双手占位、箭袋配弓弩、双弩授权与同类成对投掷规则。
+- `MercEquipSlotV41`：`mercWeapon / mercHelm / mercArmor`。佣兵属性、穿戴资格和刻面唯一性单独计算；只允许显式 `ally_aura_authorized` 效果影响主人，不借主人四属性穿装，不共享主人本源穿透。
+- `RelicSatchelV41`：物理上限 9 格，已解锁容量按 02 规定，独立于拾取背包。
+- 同一 `itemUid` 或宝珠实例 UID 在背包、角色、佣兵与孔内只能出现一次；装备孔内的材料从钱包移出，不同时存在两处。戒指左右槽可以使用同一底材，不代表同一实例可装备两次。
 
-### 2. 无环自剔除穿戴校验与级联失活算法（不动点收敛）
+### 4.2 无环资格：从空集激活的最小不动点
 
-当装备本身及其镶嵌的翠绿宝石（`+Dex_perm`）、幽紫宝石（`+Str_perm`）或符文提供永久属性时，为彻底杜绝“靠装备自身加的力量穿上自己”的循环依赖，聚合器执行**确定性不动点收敛剔除算法**：
+从全装备开始剔除自身贡献不能排除 A/B 互撑。V4.1 从独立属性出发向上激活，不继承上次激活集：
 
-1. 初始化激活槽位集合 $E^{(0)}$ 为当前所有已穿戴且满足角色等级 `level >= effectiveReqLevel`（取底材、词缀、最高号镶嵌符文需求等级之最大值）的槽位。
-2. 在第 $m$ 轮迭代中，对每个槽位 $s \in E^{(m)}$，计算**剔除槽位 $s$ 自身贡献（含 $s$ 本体词缀及 $s$ 孔内所有宝石/符文/符语属性）后的其余永久属性总和**：
-   $$X_{\text{perm}, \setminus s}^{(m)} = X_{\text{base}}(10) + X_{\text{alloc}} + X_{\text{satchelPerm}} + \sum_{s' \in E^{(m)}, s' \ne s} X_{\text{gearPerm}}(s')$$
-3. 若存在任一槽位 $s \in E^{(m)}$ 不满足装备需求 $\text{Req}_X(s) > X_{\text{perm}, \setminus s}^{(m)}$，则将所有不满足需求的槽位从有效集合移出，得到 $E^{(m+1)}$ 并继续下一轮重算；直到 $E^{(m+1)} = E^{(m)}$ 收敛（最多 10 轮必收敛，且结果与装备加载顺序 100% 无关）。
-4. 所有处于 `equippedBySlot` 但不在最终收敛集 $E^*$ 中的装备：
-   - **不自动丢入背包或销毁**（防止背包满额丢装）；
-   - 标记为 `slotStatus = 'disabled_unmet_req'`，其所有词缀、护甲、格挡、孔内符文宝石与机制授权在战斗与面板中按 **`0` 贡献**结算；
-   - `compileBuildV4` 将构筑状态置为 `illegal`，精确输出失活槽位与所缺永久属性差值（例如：`副手圣垒塔盾需要不含自身的永久力量 95，当前为 84，请补足 11 点力量或在其余部位镶嵌幽紫宝石`）。
+1. 先验证槽位、占位与目录引用，计算 `effectiveReqLevel`（底材、词缀、宝石、宝珠、符文、符语需求等级的最大值）。`effectiveReqStats` 按宿主降低需求词缀逐属性乘算、向上取整、最低为 0；降低需求不是可供其他装备借用的属性。
+2. 独立起点 $X_0 = X_{base}(10) + X_{alloc} + X_{satchelPerm}$，$A^{(0)} = \varnothing$。圣物只依赖角色等级、进度及容量，不依赖装备撑起自身资格。
+3. 每轮使用上一轮激活集，同时加入满足等级及全部属性需求的装备：
+   $$A^{(m+1)} = A^{(m)} \cup \{s \notin A^{(m)} \mid level \ge effectiveReqLevel(s),\ effectiveReqStats(s) \le X_0 + \sum_{j \in A^{(m)}} X_{gearPerm}(j)\}$$
+   四属性逐项比较；本体、隐式词缀和孔内物的永久属性只有在宿主激活后的下一轮才能支持其他装备。
+4. 资格通道只接受非负、无条件永久四属性；V4.1 不投放负永久四属性装备。临时增益、套装奖励、条件词缀、单跳转译输出与佣兵光环不进入此通道。最多 10 轮有新增的迭代后再做一次不变检查，结果与输入排列无关；佣兵在自己的三槽集合独立执行同一规则。
+5. 换装、洗点、清孔和升阶从空集重算。未激活的已穿戴装备保留原槽位，不自动入包/销毁，标记 `disabled_unmet_req`，全部属性、防御、孔内效果、套装计数及授权贡献为 0，并报告最终激活集下的需求差值。
 
-### 3. 实时战斗世界注入契约（`compileLoadoutToBattleWorldV4`）
+**必测反例**：裸力 10，A/B 各需力 20 且各加力 10，两件均失活；裸力 20 时均可激活。合法链“裸力 86 → 需力 85 胸甲加力 14 → 需力 98 盾”可激活，摘除胸甲宝石后盾失活。单件自撑、三件环、输入重排也必须覆盖。
 
-每次城镇换装、锻造镶嵌、洗点提交或新建远征波次时，内核统一调用纯函数 `compileLoadoutToBattleWorldV4(build, equippedBySlot, relicSatchel)` 生成不可变的 `CompiledLoadoutSnapshotV4`，一次性覆盖注入 `SimBattleWorldV4`：
+### 4.3 事务合法性与出征资格分离
 
-- **局部动作载体**：精确填充 `weaponMainPhys / LocalED / LocalFlatVec6 / LocalIasPct / LocalCrit`、`weaponOff*`、`equippedShieldPhys / BlockChance / LocalShieldIas`、`equippedBootPhys / LocalBootIas`；
-- **角色全局资源与防御**：注入 `maxLife`、`maxMana`、`manaRegenPerSec`、`lifeRegenPerSec`、`liveArmor`、六系抗性上限与当前抗性、物理减伤 `physDrPct`、闪避率 `dodgeChance`、武器招架率 `weaponParryChance`、合并法盾参数与魔力保留效率；
-- **构筑与专精放大器**：注入软技能增量 `softSkills`、阶段 2 转伤边 `stage2Conversions`、六系本源穿透与破免契石标志 `sunderElements`、永久统御 `commandPerm`、机关容量与部署速度、兽爪身体专项 `clawBodyScale / clawBodyFlat`、星界升温散热系数；
-- **装备独立触发器与自燃状态**：将所有激活槽位上的 `granted_mechanism` 词缀、独特刻面珠与暗金/符语特效按固定槽位拓扑序（`mainHand → offHand → helm → bodyArmor → gloves → belt → boots → amulet → ringLeft → ringRight`）注册为 `RegisteredTriggerV4` 实例，确保同帧触发顺序 100% 确定可重放。
+- `planIntentV4` 分开返回事务错误、风险提示和构筑 `readiness`。错槽、占位冲突、重复 UID、未知目录、负资产、孔位越界及同角色重复独特刻面珠为硬错误，始终拒绝。
+- `disabled_unmet_req` 可保存；其构筑诊断可仍为 `illegal`，但不阻断所有城镇事务。购买、卸装、补属性等修复操作允许执行。升阶等导致新失活的操作须展示 `UPGRADE_WILL_DISABLE_EQUIPPED_ITEM` 等风险码，由用户显式确认受影响物品后提交；该确认不豁免任何硬错误。
+- 最新 `expectedRev` 重验报价和确认；陈旧报价返回冲突并重新预演，不自动重放扣费。存在失活装备或必要动作缺失时禁止出征。M0 必须拆分现有 `BUILD_READINESS_ILLEGAL` 全局提交阻断，而非取消全部编译校验。
 
-## 5. V4.0 → V4.1 存档信封平滑升迁协议
+### 4.4 编译快照与运行时状态守恒
 
-为保障玩家在 V4.0 已创建的 `normal` 与 `expert` 双域存档、圣杯进度与 CAS `rev` 序列零损耗延续，存储适配器在读取 `ChronicleSaveEnvelopeV4` 时执行幂等升迁：
+纯函数 `compileLoadoutToBattleWorldV4(build, equippedBySlot, relicSatchel)` 返回不可变 `CompiledLoadoutSnapshotV4`，由预览与战斗共同使用：
 
-| 字段路径 | V4.0 (`schemaVersion: '4.0.0'`) 旧值 | V4.1 (`schemaVersion: '4.1.0'`) 升迁映射规则 |
-| --- | --- | --- |
-| `payload.schemaVersion` | `'4.0.0'` | 升迁为 `'4.1.0'`，仅在下一次合法用户事务 `commitIntentV4` 时落盘递增 `rev` |
-| `EquipmentInstanceV4` | 无孔位与阶梯字段 | 自动补齐 `tier: 'normal'`、`maxSockets: base.defaultMaxSockets`、`sockets: []`、`activeRunewordId: null` |
-| `EconomyWalletV4` | `{ gold, arcaneDust, forgeShards }` | 原值保留，自动补齐空的 `runes: {}`（`R01..R24` 计数表）与 `gems: {}`（`24` 键计数表）及 `jewels: []` |
-| `RelicSatchelV41` | 未定义 | 初始化为 `capacity: 9`、`equippedRelics: []` |
-| `GrailDomainLedgerV4` | `discoveredCatalogIds`（8 样本 ID） | 保留全部已点亮 `catalogRefId` 与 `discoveredNaturalT0Count`，分母无缝扩展至 V4.1 全量图鉴 |
+- 局部载体：主副手点伤/ED/IAS/暴率、盾打击/格挡、靴踢击，按实际手和动作隔离。
+- 全局：生命/魔力上限与恢复、护甲、六系抗性及上限、减伤/闪避/招架、法盾与保留效率；统一小数比例与百分比点单位，不在调用端自行换算。
+- 构筑：软技能、阶段 2 转伤、本源穿透、破免授权、永久统御、机关参数、身体专项及循环参数。每项附来源明细；同源去重、叠加方式与上限必须由词缀定义指定。
+- 套装按激活的不同 `setPieceId` 计数，重复同部件不增加件数；同一授权默认合并而不是复制。需额外触发实例的物品必须显式声明并受原触发预算限制。
+- 独立触发器按固定槽序，再按来源、孔位索引和效果 ID 排序；稳定标识基于持有者、`itemUid`、孔位及效果 ID，不能依赖注册次数或当前槽位。换左右戒指、重新编译和换波不得刷新 ICD/窗口。
+
+V4.1 换装、圣物变更和工坊修改仅限城镇。应用快照时生命/魔力采用绝对值夹紧，不因提高上限自动回复；保留、召唤容量缩减、撤销机制的清理沿用 `applyTownRespecConservationV4` 规则，不发死亡奖励。已有技能冷却、装备 ICD、触发窗口、自燃迟滞和药水冷却不得借重编译清空；卸下装备的冷却账本至少保留到到期，再装备同 UID 不重置。召唤超编按稳定顺序驱逐，不保留超过新容量的单位。新波次不等于新角色，不额外回满资源。
+
+## 5. V4.1 新存档完整性协议（无旧档升迁）
+
+### 5.1 新信封与完整持久化
+
+`magic: 'PD_CHRONICLE_V41'`，顶层 `schemaVersion: '4.1.0'`，不增加仅为迁移服务的 `payload` 包装。保留 `accountId / domain / slotId / rev / difficulty / build / runtime / expertPermadeathFrozen / claimWatermark / payloadSha256`，同时明确纳入：
+
+| 字段 | 持久化内容与新角色初值 |
+| --- | --- |
+| `wallet` | 金币、尘、碎片及配方材料，24 符文和 24 宝石计数、未镶嵌宝珠实例；材料初值为空，起始基础货币用统一新角色配置 |
+| `inventory / equippedBySlot / mercEquippedBySlot` | 所有物品实例及孔内物，初值为空；起始装备由一次性新角色配给事务生成，不从旧会话复制 |
+| `relicSatchel / progression` | 物理容量 9、解锁容量 3、已装备圣物为空；记录各难度首通/解锁进度 |
+| `grail / lootProgress` | 图鉴为空、天然 T0 发现数 0、按域隔离的掉落保底计数为 0 |
+| `itemSequence / equipmentCooldowns` | 持久化 UID 生成序列与未到期装备冷却，防止重载复制物品或刷新触发 |
+
+现有 V4 的 `toSaveEnvelopeDraftV4` 和 `computeEnvelopeHashV4` 未覆盖经济数据；V4.1 必须扩展信封、序列化、校验和恢复链，不可只在内存会话添加字段。哈希覆盖除 `payloadSha256` 本身外的完整信封，包含 RNG、所有经济数据和版本字段。派生属性快照、激活诊断不存为可独立修改的第二事实源，加载时重新编译。
+
+### 5.2 加载、提交、导入与恢复
+
+1. 仅访问 v41 命名空间。旧版本、外来版本与未来版本导入返回 `UNSUPPORTED_SAVE_SCHEMA`，不自动建档覆盖、不迁移或删除源数据；UI 明示“V4.1 需要新建角色”。
+2. 新信封严格验证版本、坐标、完整哈希、必要字段、有限数值、非负安全整数资源、目录 ID、UID 唯一性、孔位与角色/佣兵/圣物约束；哈希不是防作弊签名，不能替代结构校验。
+3. 新角色从空域 `rev = 0` 起，初次成功保存为 1；每次事务校验 `expectedRev` 并恰好递增 1，双域互不混写，继承专家永久死亡冻结与领取水位不可倒退规则。
+4. 沿用双银行 CAS：写候选银行、验证、原子切换指针后再发布会话。配额不足、崩溃、并发冲突或校验失败时不发布扣费/物品/RNG 更新；不能出现半次镶嵌或双重返还。
+5. 损坏存档进入只读恢复，不静默重置。导出/导入必须往返保留全部经济状态，导入走相同校验与 CAS；只在新命名空间内执行恢复，不以旧档作为备用银行。
