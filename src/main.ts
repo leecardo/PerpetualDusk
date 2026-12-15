@@ -14,6 +14,7 @@ import * as UiShell from './ui-shell';
 
 // 1. Select platform storage adapter & wire hexagonal ports
 const platformStorage = StorageLayer.createPlatformStorageAdapter();
+const platformV3Storage = StorageLayer.createPlatformV3StorageAdapter();
 CoreSim.ChronicleRuntime.setStorageAdapter(platformStorage);
 UiShell.wireFourLayerPorts();
 
@@ -23,6 +24,18 @@ Object.assign(g, CoreSim, UiShell, {
   StageBridge: RenderStage.RealStageBridge,
   SoundFx: RenderStage.RealSoundFx,
   StorageLayer,
+  PerpetualDuskV3: (() => {
+    let cachedReg: ReturnType<typeof CoreSim.buildS4FullDefinitionRegistryV3> | null = null;
+    return {
+      appVersion: '2.0.0-v102',
+      contentRev: CoreSim.V3_CONTENT_REV_S7,
+      storageAdapter: platformV3Storage,
+      getRegistry() {
+        if (!cachedReg) cachedReg = CoreSim.buildS4FullDefinitionRegistryV3();
+        return cachedReg;
+      },
+    };
+  })(),
   ProgressiveUiRuntime: UiShell.ProgressiveUiRuntime,
   HoradricCeremonyUI: UiShell.HoradricCeremonyUI,
   Stage9Runtime: UiShell.Stage9Runtime,

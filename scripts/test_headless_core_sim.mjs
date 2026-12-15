@@ -6838,3 +6838,4 @@ await import('./test_v3_s5_progression_economy.mjs');
 
 // ==================== PerpetualDusk V3 · S6 Automation, Campfire & Pages Suite ====================
 await import('./test_v3_s6_automation_ui.mjs');
+await import('./test_v3_s7_release_acceptance.mjs');

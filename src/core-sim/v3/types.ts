@@ -12,6 +12,7 @@ export const V3_CONTENT_REV_S3 = 'v3.s3.r1' as const;
 export const V3_CONTENT_REV_S4 = 'v3.s4.r1' as const;
 export const V3_CONTENT_REV_S5 = 'v3.s5.r1' as const;
 export const V3_CONTENT_REV_S6 = 'v3.s6.r1' as const;
+export const V3_CONTENT_REV_S7 = 'v3.s7.r1' as const;
 export const V3_LOGIC_FRAME_MS = 40 as const;
 export const V3_FRAMES_PER_SECOND = 25 as const;
 export const V3_RNG_ALGO_VERSION = 'xorshift32-13-17-5-v1' as const;

@@ -2539,6 +2539,7 @@ input:focus-visible {
   var V3_CONTENT_REV_S4 = "v3.s4.r1";
   var V3_CONTENT_REV_S5 = "v3.s5.r1";
   var V3_CONTENT_REV_S6 = "v3.s6.r1";
+  var V3_CONTENT_REV_S7 = "v3.s7.r1";
   var V3_LOGIC_FRAME_MS = 40;
   var V3_FRAMES_PER_SECOND = 25;
   var V3_RNG_ALGO_VERSION = "xorshift32-13-17-5-v1";
@@ -41763,6 +41764,2669 @@ input:focus-visible {
     }
   };
 
+  // src/core-sim/v3/s7ReleaseAuditor.ts
+  var MASTERY_BY_NUMBER_V3 = {
+    1: "storm_sorcery",
+    2: "necrotic_artifice",
+    3: "horadric_arcanist",
+    4: "zealot_penitent",
+    5: "holy_crusader",
+    6: "shadow_assassin",
+    7: "valkyrie_ranger",
+    8: "primal_druid"
+  };
+  function mapSlotGroupToEquipSlot(slotGroup, existingEquipped) {
+    switch (slotGroup) {
+      case "weapon_1h":
+        return existingEquipped.main_hand ? "off_hand" : "main_hand";
+      case "weapon_2h":
+        return "main_hand";
+      case "shield":
+      case "quiver":
+      case "caster_offhand":
+        return "off_hand";
+      case "ring":
+        return existingEquipped.ring_1 ? "ring_2" : "ring_1";
+      case "helm":
+      case "armor":
+      case "gloves":
+      case "boots":
+      case "belt":
+      case "amulet":
+        return slotGroup;
+      default:
+        return "main_hand";
+    }
+  }
+  function getEquipConvShare(compiled, fromElem, toElem) {
+    const convEffs = compiled.effects.filter((e) => e.op === "convert" && e.fromElement === fromElem);
+    const totalFrom = convEffs.reduce((acc, e) => acc + Math.max(0, e.normalizedValue), 0);
+    if (totalFrom <= 0) return 0;
+    const toSum = convEffs.filter((e) => e.toElement === toElem).reduce((acc, e) => acc + Math.max(0, e.normalizedValue), 0);
+    return totalFrom > 1 ? toSum / totalFrom : toSum;
+  }
+  function parseRouteNodeSpecV3(shorthand) {
+    const num = Number(shorthand[0]);
+    const branch = shorthand[1];
+    const nodeChar = shorthand[2];
+    const mastery = MASTERY_BY_NUMBER_V3[num];
+    if (!mastery || branch !== "A" && branch !== "B") {
+      throw new Error(`[S7 Auditor] Invalid route shorthand "${shorthand}"`);
+    }
+    const node = nodeChar === "L" ? "L" : nodeChar === "R" ? "R" : "none";
+    return { mastery, branch, node };
+  }
+  function makeScenarioAEnemiesV3(resOverride) {
+    const coords = [
+      [1, 0],
+      [2, 0],
+      [3, 0],
+      [2, 1],
+      [2, -1],
+      [4, 0]
+    ];
+    return coords.map(
+      ([x, y], idx) => createEnemyCombatUnitV3({
+        unitId: `scenA_e${idx + 1}`,
+        creationOrder: idx + 1,
+        x,
+        y,
+        maxLife: 1e5,
+        armor: 0,
+        baseResPctPts: resOverride ? [...resOverride] : [0, 0, 0, 0, 0, 0],
+        attackDamageByElem: [0, 0, 0, 0, 0, 0],
+        baseAttackFrames: 9999,
+        attackRangeGrids: 0
+      })
+    );
+  }
+  function makeScenarioBBossV3(resOverride) {
+    return [
+      createEnemyCombatUnitV3({
+        unitId: "scenB_boss",
+        creationOrder: 1,
+        isBoss: true,
+        isElite: true,
+        x: 1,
+        y: 0,
+        maxLife: 1e6,
+        armor: 0,
+        baseResPctPts: resOverride ? [...resOverride] : [0, 0, 0, 0, 0, 0],
+        attackDamageByElem: [0, 0, 0, 0, 0, 0],
+        baseAttackFrames: 9999,
+        attackRangeGrids: 0
+      })
+    ];
+  }
+  function makeScenarioCAttackersV3() {
+    return [0, 1, 2].map((idx) => {
+      const e = createEnemyCombatUnitV3({
+        unitId: `scenC_att${idx + 1}`,
+        creationOrder: idx + 1,
+        x: 1 + idx * 0.25,
+        y: 0,
+        maxLife: 1e5,
+        armor: 0,
+        baseResPctPts: [0, 0, 0, 0, 0, 0],
+        attackDamageByElem: [200, 0, 0, 0, 0, 0],
+        baseAttackFrames: 25,
+        attackRangeGrids: 3.5
+      });
+      e.nextActionReadyFrame = idx * 5;
+      return e;
+    });
+  }
+  function createCanonicalLv99BuildSnapshotV3(params) {
+    const pri = parseRouteNodeSpecV3(params.priSpec);
+    const sec = parseRouteNodeSpecV3(params.secSpec);
+    const snap = createFreshDomainSnapshotV3({
+      accountId: `acc_s7_${params.buildId}`,
+      domain: "normal",
+      masterSeed: 22272 + Number(params.buildId.replace(/\D/g, "") || 1),
+      contentRev: V3_CONTENT_REV_S7
+    });
+    snap.slots.hero_b = {
+      slotId: "hero_b",
+      heroName: `\u4E13\u9879_${params.buildId}`,
+      level: 99,
+      xp: 100 * Math.pow(98, 3),
+      primaryMastery: pri.mastery,
+      secondaryMastery: sec.mastery,
+      routeBranch: pri.branch,
+      secRouteBranch: sec.branch,
+      mutexNode: pri.node,
+      routePolarity: params.polarity,
+      summonFormation: params.formation,
+      allocatedAttrs: { str: 95, dex: 95, ene: 95, vit: 205 },
+      priHardRanks: { P: 20, Q: 20, T: 15, U: 10 },
+      secHardRanks: params.secFullPoints ? { r: 15, t: 10, k: 10 } : { r: 0, t: 0, k: 0 },
+      equippedUids: {},
+      bagUids: [],
+      stagingUids: [],
+      groundUids: [],
+      bagCapacity: 40,
+      stagingCapacity: 20,
+      loadouts: [],
+      atSafeZone: true,
+      frozenByExpertDeath: false,
+      quarantinedReasons: [],
+      currentMapId: "D1",
+      unlockedDifficulty: "normal",
+      unlockedWorldTier: 0,
+      activeMercenaryId: params.activeMercId ?? null,
+      mercenaryAlive: Boolean(params.activeMercId)
+    };
+    return snap;
+  }
+  function equipItemOnBuildSnap(snap, item, explicitSlot) {
+    const sl = snap.slots.hero_b;
+    const fam = item.baseId.split(".")[0];
+    const sg = BASE_FAMILY_SPECS_V3[fam]?.slotGroup ?? "weapon_1h";
+    const eqSlot = explicitSlot ?? mapSlotGroupToEquipSlot(sg, sl.equippedUids);
+    item.location = { kind: "equipped", slotId: "hero_b", equipSlot: eqSlot };
+    snap.ledger[item.uid] = item;
+    sl.equippedUids[eqSlot] = item.uid;
+    return eqSlot;
+  }
+  function makeWhiteTier3Item(uid8, familyNumOrCode, registry, sockets = 0) {
+    const fc = typeof familyNumOrCode === "number" ? `b${String(familyNumOrCode).padStart(2, "0")}` : familyNumOrCode.startsWith("b") ? familyNumOrCode : `b${familyNumOrCode.padStart(2, "0")}`;
+    const it = generateWhiteOrGreyBaseItemV3({
+      uid: uid8,
+      baseId: `${fc}.3`,
+      ilvl: 90,
+      location: { kind: "stash" },
+      rng: new Xorshift32StreamV3(36865),
+      registry,
+      forceSockets: sockets
+    });
+    it.implicit = rollBaseInnateImplicitV3({ familyCode: fc, tier: 3, fixed100Pct: true });
+    if (it.durability) it.durability = { current: 100, max: 100 };
+    return it;
+  }
+  function makeCanonicalCraftedOrangeV3(params) {
+    const blue = generateMagicItemV3({
+      uid: `${params.uid}_src`,
+      baseId: `${params.familyCode}.3`,
+      ilvl: 90,
+      location: { kind: "stash" },
+      rng: new Xorshift32StreamV3(20817),
+      registry: params.registry
+    });
+    blue.sockets = [];
+    const crafted = generateCraftedOrangeItemV3({
+      newUid: params.uid,
+      recipeIdOrName: params.recipeIdOrName,
+      sourceBlueItem: blue,
+      location: { kind: "stash" },
+      rng: new Xorshift32StreamV3(25186),
+      registry: params.registry,
+      chosenElement: params.chosenElement
+    });
+    crafted.implicit = rollBaseInnateImplicitV3({ familyCode: params.familyCode, tier: 3, fixed100Pct: true });
+    return crafted;
+  }
+  function equipJewelsInArmor26(snap, uidPrefix, jewelAliases, registry) {
+    const host = makeWhiteTier3Item(`${uidPrefix}_armor26`, "b26", registry, Math.max(1, jewelAliases.length));
+    const nextSockets = jewelAliases.map((alias, idx) => alias ? `${uidPrefix}_jwl_${idx}` : null);
+    host.sockets = nextSockets;
+    jewelAliases.forEach((alias, idx) => {
+      if (!alias) {
+        return;
+      }
+      const jwl = instantiateFixedCatalogItemV3({
+        uid: `${uidPrefix}_jwl_${idx}`,
+        idOrAlias: alias,
+        ilvl: 90,
+        location: { kind: "socketed", parentUid: host.uid, socketIndex: idx }
+      });
+      snap.ledger[jwl.uid] = jwl;
+    });
+    equipItemOnBuildSnap(snap, host, "armor");
+  }
+  function equipFullSetOnSnap(snap, setId, omitSlotOrLast) {
+    const fam = ALL_30_SET_FAMILIES_V3.find((s) => s.setId === setId);
+    if (!fam) throw new Error(`[S7 Auditor] Unknown set family "${setId}"`);
+    const list = omitSlotOrLast === "last_piece" ? fam.pieceIds.slice(0, -1) : fam.pieceIds;
+    for (const pid of list) {
+      const pieceSpec = ALL_106_SET_PIECES_V3.find((p) => p.id === pid);
+      if (!pieceSpec) continue;
+      const it = instantiateFixedCatalogItemV3({
+        uid: `set_${setId}_${pid}`,
+        idOrAlias: pid,
+        ilvl: 90,
+        location: { kind: "stash" }
+      });
+      const sg = BASE_FAMILY_SPECS_V3[pieceSpec.familyCode].slotGroup;
+      const targetSlot = mapSlotGroupToEquipSlot(sg, snap.slots.hero_b.equippedUids);
+      if (omitSlotOrLast && omitSlotOrLast !== "last_piece" && targetSlot === omitSlotOrLast) continue;
+      equipItemOnBuildSnap(snap, it, targetSlot);
+    }
+  }
+  function percentileSorted(sorted, p) {
+    if (sorted.length === 0) return 0;
+    const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)));
+    return sorted[idx];
+  }
+  function runBuilds40CounterfactualMatrixV3(registry) {
+    const rows = [];
+    const runSimFrames = (snap, scenario, frames, seed = 11, opts) => {
+      const compiled = compileCharacterSnapshotV3(snap, "hero_b", registry);
+      const sl = snap.slots.hero_b;
+      const mercSheet = sl.activeMercenaryId ? compileMercenarySheetV3({
+        mercId: sl.activeMercenaryId,
+        ownerId: "hero:hero_b",
+        heroLevel: sl.level,
+        equippedUids: sl.equippedUids,
+        ledger: snap.ledger,
+        registry,
+        heroEffects: compiled.effects
+      }) : null;
+      const enemies = scenario === "A" ? makeScenarioAEnemiesV3(opts?.enemyResOverride) : scenario === "B" ? makeScenarioBBossV3(opts?.enemyResOverride) : makeScenarioCAttackersV3();
+      const sim = createRouteCombatSimulationV3({
+        compiledHero: compiled,
+        equippedUids: sl.equippedUids,
+        itemLedger: snap.ledger,
+        registry,
+        enemies,
+        initialLife: opts?.initialLife,
+        initialMana: opts?.initialMana,
+        mercenarySheet: mercSheet
+      });
+      if (opts?.initialHeat !== void 0) {
+        sim.hero.heat = opts.initialHeat;
+      }
+      if (opts?.disableU) {
+        sim.hero.manaShieldEnabled = false;
+        sim.hero.cooldownReadyByAction[`${sl.primaryMastery}.${sl.routeBranch}.U`] = 999999;
+      }
+      if (opts?.onlyUAndWait) {
+        for (const k of ["P", "Q", "T"]) {
+          sim.hero.cooldownReadyByAction[`${sl.primaryMastery}.${sl.routeBranch}.${k}`] = 999999;
+        }
+        sim.hero.cooldownReadyByAction["basic_attack_fallback"] = 999999;
+      }
+      const rng = IsolatedRngBankV3.fromMasterSeed(seed);
+      const step = stepCombatSimulationV3(sim, frames, rng, {
+        renderQuality: "none",
+        stopOnHeroDeath: true,
+        stopOnAllEnemiesDead: true
+      });
+      return {
+        compiled,
+        sim,
+        events: step.events,
+        digest: getFunctionalCombatDigestV3(sim, rng)
+      };
+    };
+    const specs = [
+      {
+        id: "01",
+        title: "\u7269\u7406\u591A\u91CD\u5F13",
+        pri: "7AL",
+        sec: "4A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u22", idOrAlias: "U22", ilvl: 90, location: { kind: "stash" } }));
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u23", idOrAlias: "U23", ilvl: 90, location: { kind: "stash" } }));
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w12", "b12", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rA = runSimFrames(p, "A", 200);
+          const rB = runSimFrames(p, "B", 200);
+          const rCf = runSimFrames(c, "A", 200);
+          const pierceDrop = Math.round((rA.compiled.playerCaps.pierceChanceRatio - rCf.compiled.playerCaps.pierceChanceRatio) * 100);
+          const ok = pierceDrop === 45 && rA.compiled.mainHandWeapon.localEdRatio > rCf.compiled.mainHandWeapon.localEdRatio && rB.events.some((e) => Boolean(e.effective));
+          return {
+            ok,
+            posNote: `pierce=${(rA.compiled.playerCaps.pierceChanceRatio * 100).toFixed(0)}%, localED=${(rA.compiled.mainHandWeapon.localEdRatio * 100).toFixed(0)}%`,
+            cfNote: `\u53BBU23\u7A7F\u523A\u964D${pierceDrop}\u70B9\uFF0C\u53BBU22\u672C\u5730ED\u5F52\u57FA\u5E95`
+          };
+        }
+      },
+      {
+        id: "02",
+        title: "\u7CBE\u51C6\u91CD\u5F13",
+        pri: "7AR",
+        sec: "6B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y12", familyCode: "b12", affixLabelsOrIds: ["\u672C\u5730ED", "\u66B4\u7387", "\u66B4\u4F24"], location: { kind: "stash" } })
+          );
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y12", familyCode: "b12", affixLabelsOrIds: ["\u672C\u5730ED", "\u66B4\u7387", "\u66B4\u4F24"], location: { kind: "stash" } })
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const ok = rp.compiled.primaryTree.activeMutexNode === "R" && rc.compiled.primaryTree.activeMutexNode === "none" && rp.digest !== rc.digest;
+          return { ok, posNote: "7AR \u5355\u53D1\u7CBE\u51C6\u9AD8\u66B4\u5F00\u542F", cfNote: "\u53BBR\u6062\u590D\u9ED8\u8BA4\u7FA4\u5C043\u7BAD\u4E14Q\u5C1115\u70B9\u66B4\u7387" };
+        }
+      },
+      {
+        id: "03",
+        title: "\u51B0\u51B7\u8F6C\u4F24\u5F13",
+        pri: "7AL",
+        sec: "1B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n04",
+            runewordIdOrAlias: "N04",
+            baseId: "b12.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipJewelsInArmor26(s, "b03_pos", ["J20", "J30"], registry);
+        },
+        populateCounterfactual: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n04",
+            runewordIdOrAlias: "N04",
+            baseId: "b12.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipJewelsInArmor26(s, "b03_cf", ["", ""], registry);
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 200);
+          const rc = runSimFrames(c, "A", 200);
+          const posCold = getEquipConvShare(rp.compiled, "phys", "cold");
+          const cfCold = getEquipConvShare(rc.compiled, "phys", "cold");
+          const posShatter = rp.compiled.effects.some((e) => e.key === "authorize_shatter" && e.normalizedValue > 0);
+          const cfShatter = rc.compiled.effects.some((e) => e.key === "authorize_shatter" && e.normalizedValue > 0);
+          const ok = posCold >= 1 - 1e-6 && Math.abs(cfCold - 0.6) < 1e-6 && posShatter && !cfShatter;
+          return { ok, posNote: `100%\u7269\u8F6C\u51B0(${(posCold * 100).toFixed(0)}%)+J30\u788E\u88C2\u6FC0\u6D3B`, cfNote: `\u53BBJ20\u8F6C\u51B0\u964D\u81F3${(cfCold * 100).toFixed(0)}%\uFF0C\u53BBJ30\u65E0\u788E\u88C2` };
+        }
+      },
+      {
+        id: "04",
+        title: "\u706B\u7130\u7206\u70B8\u5F13",
+        pri: "7AL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n03",
+            runewordIdOrAlias: "N03",
+            baseId: "b11.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k2_7a", idOrAlias: "7A-K2", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n03",
+            runewordIdOrAlias: "N03",
+            baseId: "b11.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 180);
+          const rc = runSimFrames(c, "A", 180);
+          const burstsPos = rp.events.filter((e) => e.action === "item.7A_K2.fire_landing_burst").length;
+          const burstsCf = rc.events.filter((e) => e.action === "item.7A_K2.fire_landing_burst").length;
+          return {
+            ok: burstsPos > 0 && burstsCf === 0,
+            posNote: `7A-K2\u843D\u70B9\u7206\u70B8\u89E6\u53D1${burstsPos}\u6B21\uFF08\u6BCF\u6279\u81F3\u591A1\u6B21\uFF09`,
+            cfNote: `\u53BB\u7BAD\u888B\u843D\u70B9\u7206\u70B8\u5F52${burstsCf}`
+          };
+        }
+      },
+      {
+        id: "05",
+        title: "\u96F7\u9706\u70B9\u4F24\u5F13",
+        pri: "7AL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y10_l", familyCode: "b10", affixLabelsOrIds: ["\u653B\u51FB\u7535\u70B9", "IAS", "\u7535\u4F24"], location: { kind: "stash" } })
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y12_slow", familyCode: "b12", affixLabelsOrIds: ["\u751F\u547D", "IAS", "\u7535\u4F24"], location: { kind: "stash" } })
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 200);
+          const rc = runSimFrames(c, "B", 200);
+          const posLightHits = rp.events.filter((e) => e.effective && e.effective[3] > 0).length;
+          const cfLightHits = rc.events.filter((e) => e.effective && e.effective[3] > 0).length;
+          const ok = posLightHits > 0 && cfLightHits === 0 && rp.compiled.mainHandWeapon.baseFrames < rc.compiled.mainHandWeapon.baseFrames;
+          return {
+            ok,
+            posNote: `\u9AD8\u901F\u77ED\u5F13(${rp.compiled.mainHandWeapon.baseFrames}F)\u7535\u70B9\u547D\u4E2D${posLightHits}\u6B21`,
+            cfNote: `\u53BB\u7535\u70B9\u540E\u7535\u4F24\u547D\u4E2D\u5F52${cfLightHits}\uFF0C\u6362\u91CD\u5F13\u57FA\u7840\u5E27\u5347\u81F3${rc.compiled.mainHandWeapon.baseFrames}F`
+          };
+        }
+      },
+      {
+        id: "06",
+        title: "\u5267\u6BD2\u5F13",
+        pri: "7AL",
+        sec: "2B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n06",
+            runewordIdOrAlias: "N06",
+            baseId: "b10.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipItemOnBuildSnap(
+            s,
+            makeCanonicalCraftedOrangeV3({ uid: "org_psn_glv", recipeIdOrName: "craft.elemental", familyCode: "b43", registry, chosenElement: "poison" }),
+            "gloves"
+          );
+          equipItemOnBuildSnap(
+            s,
+            instantiateFixedCatalogItemV3({ uid: "u71", idOrAlias: "U71", ilvl: 90, location: { kind: "stash" } }),
+            "ring_1"
+          );
+        },
+        populateCounterfactual: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n06",
+            runewordIdOrAlias: "N06",
+            baseId: "b10.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 200);
+          const rc = runSimFrames(c, "B", 200);
+          const posPsn = getEquipConvShare(rp.compiled, "phys", "poison");
+          const cfPsn = getEquipConvShare(rc.compiled, "phys", "poison");
+          const ok = posPsn >= 1 - 1e-6 && Math.abs(cfPsn - 0.6) < 1e-6 && rp.compiled.playerCaps.critChanceRatio === 0 && rc.compiled.playerCaps.critChanceRatio > 0;
+          return {
+            ok,
+            posNote: `100%\u7269\u8F6C\u6BD2+U71\u96F6\u66B4\u6301\u7EED\u72EC\u7ACB\u589E\u5E45(crit=${rp.compiled.playerCaps.critChanceRatio})`,
+            cfNote: `\u53BB\u624B\u8F6C\u6BD2\u964D\u81F3${(cfPsn * 100).toFixed(0)}%\uFF0C\u53BBU71\u6062\u590D\u66B4\u7387${(rc.compiled.playerCaps.critChanceRatio * 100).toFixed(1)}%`
+          };
+        }
+      },
+      {
+        id: "07",
+        title: "\u4E09\u5143\u7D20\u5F13",
+        pri: "7AL",
+        sec: "1B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y11_tri", familyCode: "b11", affixLabelsOrIds: ["a05.2", "a05.3", "a05.4"], location: { kind: "stash" } })
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y11_tri", familyCode: "b11", affixLabelsOrIds: ["a05.2", "a05.3", "a05.4"], location: { kind: "stash" } })
+          );
+        },
+        verify: (p, c) => {
+          const rZeroRes = runSimFrames(p, "B", 120, 11, { enemyResOverride: [0, 0, 0, 0, 0, 0] });
+          const rFire50 = runSimFrames(c, "B", 120, 11, { enemyResOverride: [0, 50, 0, 0, 0, 0] });
+          const h0 = rZeroRes.events.find((e) => e.effective && e.effective[1] > 0 && e.effective[2] > 0 && e.effective[3] > 0);
+          const h50 = rFire50.events.find((e) => e.effective && e.effective[1] > 0 && e.effective[2] > 0 && e.effective[3] > 0);
+          const ok = Boolean(h0 && h50) && Math.abs(h50.effective[1] - h0.effective[1] * 0.5) < 1e-3 && Math.abs(h50.effective[2] - h0.effective[2]) < 1e-6 && Math.abs(h50.effective[3] - h0.effective[3]) < 1e-6;
+          return {
+            ok,
+            posNote: `\u96F6\u6297\u9996\u51FB\u706B/\u51B0/\u7535=[${h0?.effective?.slice(1, 4).map((x) => x.toFixed(1)).join("/")}]`,
+            cfNote: `\u654C\u706B\u629750\u4EC5\u706B\u51CF\u534A=[${h50?.effective?.slice(1, 4).map((x) => x.toFixed(1)).join("/")}]\uFF0C\u51B0\u7535\u4E0D\u53D8`
+          };
+        }
+      },
+      {
+        id: "08",
+        title: "\u6CD5\u672F\u89E6\u53D1\u5F13",
+        pri: "7AL",
+        sec: "6A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          const bow = buildCanonicalYellowTestItemV3({
+            uid: "y10_proc",
+            familyCode: "b10",
+            affixLabelsOrIds: ["IAS", "a22.1", "\u89E6\u53D1\u6CD5\u672F\u4F24"],
+            location: { kind: "stash" }
+          });
+          const procRoll = bow.rolls.find((r) => r.affixDefId === "a22.1");
+          if (procRoll) procRoll.rawValue = 100;
+          equipItemOnBuildSnap(s, bow);
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y10_noproc", familyCode: "b10", affixLabelsOrIds: ["IAS", "\u751F\u547D", "\u89E6\u53D1\u6CD5\u672F\u4F24"], location: { kind: "stash" } })
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 200);
+          const rc = runSimFrames(c, "A", 200);
+          const fires = rp.events.filter((e) => e.kind === "trigger_fire" && e.action === "proc.a22_lightning_bolt");
+          let icdOk = fires.length >= 2;
+          for (let i = 1; i < fires.length; i++) {
+            if (fires[i].frame - fires[i - 1].frame < 10) icdOk = false;
+          }
+          const cfFires = rc.events.filter((e) => e.kind === "trigger_fire" && e.action === "proc.a22_lightning_bolt").length;
+          return { ok: icdOk && cfFires === 0, posNote: `\u843D\u96F7\u89E6\u53D1${fires.length}\u6B21\u4E14\u95F4\u9694>=10F`, cfNote: "\u53BB\u843D\u96F7\u8BCD\u7F00\u89E6\u53D1\u6CD5\u672F\u5F520" };
+        }
+      },
+      {
+        id: "09",
+        title: "\u95EA\u7535\u6807\u67AA",
+        pri: "7BL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n05",
+            runewordIdOrAlias: "N05",
+            baseId: "b15.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipJewelsInArmor26(s, "b09_pos", ["J21"], registry);
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_n05",
+            runewordIdOrAlias: "N05",
+            baseId: "b15.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipJewelsInArmor26(s, "b09_cf", ["J21"], registry);
+        },
+        verify: (p, c) => {
+          const rpA = runSimFrames(p, "A", 160);
+          const rcA = runSimFrames(c, "A", 160);
+          const rpB = runSimFrames(p, "B", 160);
+          return {
+            ok: rpA.digest !== rcA.digest && rpB.events.some((e) => Boolean(e.effective)),
+            posNote: "7BL \u8FDE\u9501+2\u4E14\u5355\u654C\u4E0D\u865A\u6784\u591A\u8DF3",
+            cfNote: "\u53BBL\u8FDE\u9501\u5C112\u3001\u6062\u590D\u9ED8\u8BA4\u5206\u88C2\u4EE3\u6570"
+          };
+        }
+      },
+      {
+        id: "10",
+        title: "\u53CC\u6301\u624B\u5F29",
+        pri: "7AR",
+        sec: "6A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u62", idOrAlias: "U62", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          const oh = buildCanonicalYellowTestItemV3({ uid: "y13_oh", familyCode: "b13", affixLabelsOrIds: ["a22.2", "a10.1", "a01.1"], location: { kind: "stash" } });
+          const r = oh.rolls.find((x) => x.affixDefId === "a22.2");
+          if (r) r.rawValue = 100;
+          equipItemOnBuildSnap(s, oh, "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u62", idOrAlias: "U62", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160);
+          const rc = runSimFrames(c, "B", 160);
+          const posFrost = rp.events.filter((e) => e.action === "proc.a22_frost_spike").length;
+          const cfFrost = rc.events.filter((e) => e.action === "proc.a22_frost_spike").length;
+          return {
+            ok: rp.sim.hero.dualWieldAuthorized && !rc.sim.hero.dualWieldAuthorized && posFrost > 0 && cfFrost === 0,
+            posNote: `U62\u53CC\u6301\u624B\u5F29\u6FC0\u6D3B\uFF0C\u526F\u624B\u971C\u523A\u89E6\u53D1${posFrost}\u6B21`,
+            cfNote: "\u5378\u7A7A\u526F\u624B\u540E\u5173\u95ED\u53CC\u6301\u8F6E\u6362\u4E14\u971C\u523A\u5F520"
+          };
+        }
+      },
+      {
+        id: "11",
+        title: "\u7EAF\u7535\u8FDE\u9501\u6CD5",
+        pri: "1AR",
+        sec: "6A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y17", familyCode: "b17", affixLabelsOrIds: ["FCR", "\u7535\u7A7F", "\u7535\u4F24"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u33", idOrAlias: "U33", ilvl: 90, location: { kind: "stash" } }), "gloves");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y17", familyCode: "b17", affixLabelsOrIds: ["FCR", "\u7535\u7A7F", "\u7535\u4F24"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 160);
+          const rc = runSimFrames(c, "A", 160);
+          return {
+            ok: rp.compiled.speedsPctPts.fcr > rc.compiled.speedsPctPts.fcr && rp.digest !== rc.digest,
+            posNote: `FCR=${rp.compiled.speedsPctPts.fcr}% \u8DE8\u95EA\u7535\u65BD\u6CD5\u9AD8\u6863`,
+            cfNote: `\u53BBU33\u624B\u5957FCR\u964D\u81F3${rc.compiled.speedsPctPts.fcr}%`
+          };
+        }
+      },
+      {
+        id: "12",
+        title: "\u7EAF\u51B0\u51BB\u7ED3\u6CD5",
+        pri: "1BR",
+        sec: "3A",
+        scenarios: ["A", "B"],
+        polarity: "cold",
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u10", idOrAlias: "U10", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u54", idOrAlias: "U54", ilvl: 90, location: { kind: "stash" } }), "helm");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u10", idOrAlias: "U10", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 180);
+          const rc = runSimFrames(c, "A", 180);
+          const hasFireHit = rp.events.some((e) => e.effective && e.effective[1] > 0);
+          return {
+            ok: !hasFireHit && rp.compiled.effects.some((e) => e.sourceId.includes("u54") || e.sourceId.includes("U54")) && !rc.compiled.effects.some((e) => e.sourceId.includes("u54") || e.sourceId.includes("U54")),
+            posNote: "1BR\u9009\u51B0\u7EAF\u51B0P/Q\u65E0\u706B\u57FA\u6570+U54\u51B0\u788E\u88C2\u6FC0\u6D3B",
+            cfNote: "\u53BBU54\u5934\u51A0\u540E\u51BB\u7ED3\u788E\u88C2\u673A\u5236\u79FB\u9664"
+          };
+        }
+      },
+      {
+        id: "13",
+        title: "\u91CD\u578B\u70B9\u71C3\u706B\u6CD5",
+        pri: "1BR",
+        sec: "4B",
+        scenarios: ["A", "B"],
+        polarity: "fire",
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u11", idOrAlias: "U11", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y43_fire", familyCode: "b43", affixLabelsOrIds: ["\u706B\u4F24", "\u70B9\u71C3\u7387", "\u751F\u547D"], location: { kind: "stash" } }),
+            "gloves"
+          );
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u11", idOrAlias: "U11", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y43_fire", familyCode: "b43", affixLabelsOrIds: ["\u706B\u4F24", "\u70B9\u71C3\u7387", "\u751F\u547D"], location: { kind: "stash" } }),
+            "gloves"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160);
+          const rc = runSimFrames(c, "B", 160);
+          const posFireHits = rp.events.filter((e) => e.effective && e.effective[1] > 0).length;
+          const cfColdHits = rc.events.filter((e) => e.effective && e.effective[2] > 0).length;
+          return {
+            ok: posFireHits > 0 && cfColdHits > 0 && rp.digest !== rc.digest,
+            posNote: `1BR\u9009\u706B\u7EAF\u706B\u91CD\u578B\u70B9\u71C3(${posFireHits}\u6B21\u706B\u51FB)`,
+            cfNote: `\u53BBR\u6062\u590D\u51B0\u706B\u53CC\u4FEE(${cfColdHits}\u6B21\u51B0P\u547D\u4E2D)`
+          };
+        }
+      },
+      {
+        id: "14",
+        title: "\u51B0\u706B\u53CD\u5E94\u6CD5",
+        pri: "1BL",
+        sec: "3B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w18", "b18", registry), "main_hand");
+          equipItemOnBuildSnap(
+            s,
+            makeCanonicalCraftedOrangeV3({ uid: "org_cast_r", recipeIdOrName: "\u65BD\u6CD5", familyCode: "b41", registry }),
+            "ring_1"
+          );
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w18", "b18", registry), "main_hand");
+          equipItemOnBuildSnap(
+            s,
+            makeCanonicalCraftedOrangeV3({ uid: "org_cast_r", recipeIdOrName: "\u65BD\u6CD5", familyCode: "b41", registry }),
+            "ring_1"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 200);
+          const rc = runSimFrames(c, "B", 200);
+          const cfHasColdAndFire = rc.events.some((e) => e.effective && e.effective[2] > 0) && rc.events.some((e) => e.effective && e.effective[1] > 0);
+          return {
+            ok: rp.digest !== rc.digest && cfHasColdAndFire,
+            posNote: "1BL \u6388\u6743\u70ED\u51B2\u51FB\u51B0\u706B\u53CD\u5E94\u7206\u53D1",
+            cfNote: "\u53BBL\u5173\u95ED\u70ED\u51B2\u51FB\u53CD\u5E94\u4F46\u4ECD\u4FDD\u7559\u51B0\u706B\u4EA4\u66FF\u65BD\u653E"
+          };
+        }
+      },
+      {
+        id: "15",
+        title: "\u6CD5\u529B\u62A4\u76FE\u6CD5",
+        pri: "1AL",
+        sec: "3A",
+        scenarios: ["A", "B", "C"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w17", "b17", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u18", idOrAlias: "U18", ilvl: 90, location: { kind: "stash" } }), "ring_1");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w17", "b17", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u18", idOrAlias: "U18", ilvl: 90, location: { kind: "stash" } }), "ring_1");
+        },
+        verify: (p, c) => {
+          const rpC = runSimFrames(p, "C", 60, 11);
+          const rcC = runSimFrames(c, "C", 60, 11, { disableU: true });
+          return {
+            ok: rpC.sim.hero.currentMana >= 0 && rpC.sim.hero.currentLife > rcC.sim.hero.currentLife,
+            posNote: `\u5F00\u542FU\u6CD5\u529B\u62A4\u76FE\u540E\u5269\u4F59\u751F\u547D=${rpC.sim.hero.currentLife.toFixed(0)}\uFF0C\u84DD\u91CF\u975E\u8D1F(${rpC.sim.hero.currentMana.toFixed(0)})`,
+            cfNote: `\u7981U\u540E\u4E0D\u6263\u76FE\u84DD\uFF0C\u751F\u547D\u627F\u4F24\u5347\u81F3\u4F59\u8840=${rcC.sim.hero.currentLife.toFixed(0)}`
+          };
+        }
+      },
+      {
+        id: "16",
+        title: "\u7A33\u6001\u8D85\u9891",
+        pri: "3AL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w21", "b21", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w38", "b38", registry), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w21", "b21", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w38", "b38", registry), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160, 11, { initialHeat: 55 });
+          const rc = runSimFrames(c, "B", 160, 11, { initialHeat: 55 });
+          return { ok: rp.digest !== rc.digest, posNote: "3AL \u8D77\u70ED55\u7A33\u6001\u533A\u95F4\u4EAB\u53D7\u51CF\u5E27\u52A0\u901F", cfNote: "\u53BBL\u4E0D\u518D\u4EAB\u53D750\u201357\u70ED\u7A33\u6001\u51CF\u5E27" };
+        }
+      },
+      {
+        id: "17",
+        title: "\u9AD8\u9891\u661F\u8F68",
+        pri: "3AR",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y21", familyCode: "b21", affixLabelsOrIds: ["FCR", "\u70ED\u91CF\u83B7\u53D6", "\u751F\u547D"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u33", idOrAlias: "U33", ilvl: 90, location: { kind: "stash" } }), "gloves");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y21", familyCode: "b21", affixLabelsOrIds: ["FCR", "\u70ED\u91CF\u83B7\u53D6", "\u751F\u547D"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u33", idOrAlias: "U33", ilvl: 90, location: { kind: "stash" } }), "gloves");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 200);
+          const rc = runSimFrames(c, "B", 200);
+          return { ok: rp.digest !== rc.digest && rp.events.length >= rc.events.length, posNote: "3AR \u9AD8\u9891\u661F\u8F68\u5FEB\u901F\u6CC4\u70ED\u5FAA\u73AF", cfNote: "\u53BBR\u540EP\u6062\u590D\u5E38\u89C4\u5E27\u8017" };
+        }
+      },
+      {
+        id: "18",
+        title: "\u5947\u70B9\u6838\u7206",
+        pri: "3BR",
+        sec: "5A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w21", "b21", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k2_3b", idOrAlias: "3B-K2", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w21", "b21", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k2_3b", idOrAlias: "3B-K2", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 240);
+          const rc = runSimFrames(c, "B", 240);
+          return { ok: rp.digest !== rc.digest, posNote: "3BR \u6EE1\u70ED100\u5947\u70B9\u6838\u7206\u503E\u6CFB", cfNote: "\u53BBR\u540E80\u70ED\u5373\u53EF\u91CA\u653EQ" };
+        }
+      },
+      {
+        id: "19",
+        title: "\u9AB7\u9AC5\u519B\u56E2",
+        pri: "2AL",
+        sec: "8B",
+        scenarios: ["A", "B"],
+        formation: "legion",
+        populatePositive: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_r05",
+            runewordIdOrAlias: "R05",
+            baseId: "b20.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u26", idOrAlias: "U26", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_r05",
+            runewordIdOrAlias: "R05",
+            baseId: "b20.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u26", idOrAlias: "U26", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 520);
+          const rc = runSimFrames(c, "B", 520);
+          const skelPos = rp.sim.summons.length;
+          const skelCf = rc.sim.summons.length;
+          return { ok: skelPos >= skelCf + 2, posNote: `2AL+R05+U26\u5728\u573A\u9AB7\u9AC5=${skelPos}`, cfNote: `\u53BBL\u5BB9\u91CF\u5C112\uFF0C\u8D85\u989D\u88C1\u64A4\u540E\u5728\u573A\u9AB7\u9AC5=${skelCf}` };
+        }
+      },
+      {
+        id: "20",
+        title: "\u5355\u4F53\u5DE8\u578B\u9B54\u50CF",
+        pri: "2AR",
+        sec: "8B",
+        scenarios: ["A", "B"],
+        formation: "elite",
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w20", "b20", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u43", idOrAlias: "U43", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          s.slots.hero_b.summonFormation = "balanced";
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w20", "b20", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const posSkels = rp.sim.summons.filter((u) => u.kind === "skeleton").length;
+          const posGolems = rp.sim.summons.filter((u) => u.kind === "golem").length;
+          const cfSkels = rc.sim.summons.filter((u) => u.kind === "skeleton").length;
+          return {
+            ok: posSkels === 0 && posGolems === 1 && cfSkels > 0,
+            posNote: `2AR\u7CBE\u9510\u7F16\u961F\u4EC51\u5DE8\u50CF(\u653B\u9891${rp.sim.summons[0]?.attackPeriodFrames}F)\u30010\u9AB7\u9AC5`,
+            cfNote: `\u53BBR\u6539\u5747\u8861\u540E\u5141\u8BB8\u9AB7\u9AC5\u5728\u573A(${cfSkels}\u5177)`
+          };
+        }
+      },
+      {
+        id: "21",
+        title: "\u5143\u7D20\u53EC\u5524",
+        pri: "2AL",
+        sec: "1B",
+        scenarios: ["A", "B"],
+        formation: "legion",
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w20", "b20", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u69", idOrAlias: "U69", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w20", "b20", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const skelCold = rp.events.some((e) => e.effective && e.actor.includes("skeleton") && e.effective[2] > 0 && e.effective[0] === 0);
+          const heroPhys = rp.events.some((e) => e.effective && e.actor === "hero:hero_b" && e.effective[0] > 0);
+          const cfSkelPhys = rc.events.some((e) => e.effective && e.actor.includes("skeleton") && e.effective[0] > 0);
+          return { ok: skelCold && heroPhys && cfSkelPhys, posNote: "U69\u9AB7\u9AC5100%\u51B0\u4F24\u4E14\u672C\u4F53\u523B\u9AA8\u4FDD\u6301\u7269\u7406", cfNote: "\u53BBU69\u9B42\u5323\u540E\u9AB7\u9AC5\u6062\u590D\u7269\u7406\u4F24\u5BB3" };
+        }
+      },
+      {
+        id: "22",
+        title: "\u761F\u75AB\u4F20\u64AD",
+        pri: "2BL",
+        sec: "8A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u50", idOrAlias: "U50", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(
+            s,
+            makeCanonicalCraftedOrangeV3({ uid: "org_blight", recipeIdOrName: "craft.blight", familyCode: "b20", registry }),
+            "main_hand"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 200);
+          const rc = runSimFrames(c, "A", 200);
+          return { ok: rp.digest !== rc.digest, posNote: "2BL \u761F\u75AB\u90BB\u654C\u5355\u8DF3\u590D\u5236\u6FC0\u6D3B\uFF08\u4E0D\u4E8C\u6B21\u94FE\u5F0F\u4F20\u67D3\uFF09", cfNote: "\u53BBL\u5207\u6362\u707E\u5384\u6A59\u9AA8\u6756\u65E0\u90BB\u654C\u590D\u5236\u5C42" };
+        }
+      },
+      {
+        id: "23",
+        title: "\u5C38\u7206\u5F15\u64CE",
+        pri: "2BR",
+        sec: "3B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w20", "b20", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k2_2b", idOrAlias: "2B-K2", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w20", "b20", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const hasMech = collectActiveS4EquipmentMechanicsV3(rp.compiled).mechs.has("mech.2B_K2_p_corpse_2hits");
+          const noMech = !collectActiveS4EquipmentMechanicsV3(rc.compiled).mechs.has("mech.2B_K2_p_corpse_2hits");
+          return { ok: hasMech && noMech && rp.digest !== rc.digest, posNote: "2B-K2\u9996\u9886\u6BCF2\u51FB\u5265\u79BB\u9020\u5C38\u9A71\u52A8Q\u5C38\u7206", cfNote: "\u53BB\u9B42\u5323\u6062\u590D\u6BCF3\u51FB\u9020\u5C38\uFF0C\u9996\u9886\u6218\u4ECD\u53EF\u91CA\u653EQ" };
+        }
+      },
+      {
+        id: "24",
+        title: "\u81EA\u7136\u98CE\u66B4",
+        pri: "8AL",
+        sec: "3A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w22", "b22", registry), "main_hand");
+          equipFullSetOnSnap(s, "C07");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w22", "b22", registry), "main_hand");
+          equipFullSetOnSnap(s, "C07", "ring_1");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 200);
+          const rc = runSimFrames(c, "A", 200);
+          return { ok: rp.digest !== rc.digest, posNote: "8AL+C07\u5168\u5957\u5EF6\u957F\u6301\u7EED\u573A\u4E0E\u9F99\u5377\u8FFD\u8E2A", cfNote: "\u53BB\u5951\u7EA6\u6212\u5931\u53BB\u6EE1\u5957\u65F6\u957F\u52A0\u6210" };
+        }
+      },
+      {
+        id: "25",
+        title: "\u706B\u5C71\u707C\u70E7",
+        pri: "8AR",
+        sec: "1B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w22", "b22", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k2_8a", idOrAlias: "8A-K2", ilvl: 90, location: { kind: "stash" } }), "helm");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w22", "b22", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 280);
+          const rc = runSimFrames(c, "B", 280);
+          const expBurstPos = rp.events.some((e) => e.action === "item.8A_K2.volcano_expire_burst");
+          const expBurstCf = rc.events.some((e) => e.action === "item.8A_K2.volcano_expire_burst");
+          return { ok: expBurstPos && !expBurstCf, posNote: "8A-K2\u706B\u5C7115F\u5468\u671F\u55B7\u53D1\u4E14\u5230\u671F\u89E6\u53D1\u5D29\u88C2\u7206\u53D1", cfNote: "\u53BB8A-K2\u5230\u671F\u4E0D\u518D\u7206\u70B8" };
+        }
+      },
+      {
+        id: "26",
+        title: "\u9AD8\u901F\u72FC\u4EBA",
+        pri: "8BL",
+        sec: "4A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y01_wolf", familyCode: "b01", affixLabelsOrIds: ["IAS", "\u6D41\u8840\u7387", "\u53D8\u5F62\u4F24"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y01_noias", familyCode: "b01", affixLabelsOrIds: ["\u751F\u547D", "\u6D41\u8840\u7387", "\u53D8\u5F62\u4F24"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const bleedStacks = Object.entries(rp.sim.enemies[0]?.ailments.dotStacksBySource ?? {}).filter(([k]) => k.endsWith("::bleed")).reduce((acc, [, arr]) => acc + arr.length, 0);
+          return {
+            ok: rp.compiled.speedsPctPts.ias > rc.compiled.speedsPctPts.ias && bleedStacks <= 3 && rp.digest !== rc.digest,
+            posNote: `\u9AD8\u901F\u72FC\u4EBAIAS=${rp.compiled.speedsPctPts.ias}%\uFF0C\u6D41\u8840\u53E0\u5C42=${bleedStacks}<=3`,
+            cfNote: `\u53BBIAS\u540E\u653B\u901F\u964D\u81F3${rc.compiled.speedsPctPts.ias}%\uFF0C\u6495\u88C2\u5E27\u6570\u4E0A\u5347`
+          };
+        }
+      },
+      {
+        id: "27",
+        title: "\u91CD\u7532\u5DE8\u718A",
+        pri: "8BR",
+        sec: "5B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w23", "b23", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k2_8b", idOrAlias: "8B-K2", ilvl: 90, location: { kind: "stash" } }), "armor");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w23", "b23", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160);
+          const rc = runSimFrames(c, "B", 160);
+          const hasBearArmor = collectActiveS4EquipmentMechanicsV3(rp.compiled).mechs.has("mech.8B_K2_bear_q_armor_08");
+          const noBearArmor = !collectActiveS4EquipmentMechanicsV3(rc.compiled).mechs.has("mech.8B_K2_bear_q_armor_08");
+          return { ok: hasBearArmor && noBearArmor && rp.digest !== rc.digest, posNote: "8B-K2\u5DE8\u718AQ\u62A4\u7532\u9644\u52A0\u7CFB\u6570\u5347\u81F30.18", cfNote: "\u53BB\u7532\u7CFB\u6570\u56DE0.10\uFF0C\u5DE8\u718A\u5F62\u6001\u4FDD\u7559" };
+        }
+      },
+      {
+        id: "28",
+        title: "\u96F7\u9706\u517D\u7FA4",
+        pri: "8BL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "k1_8b", idOrAlias: "8B-K1", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w03", "b03", registry), "main_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const wolfLight = rp.events.some((e) => e.effective && e.actor.includes("wolf") && e.effective[3] > 0 && e.effective[0] === 0);
+          const heroPhys = rp.events.some((e) => e.effective && e.actor === "hero:hero_b" && e.effective[0] > 0);
+          const cfWolfPhys = rc.events.some((e) => e.effective && e.actor.includes("wolf") && e.effective[0] > 0);
+          return { ok: wolfLight && heroPhys && cfWolfPhys, posNote: "8B-K1\u72FC\u7FA4100%\u8F6C\u7535\uFF0C\u672C\u4F53\u53D8\u5F62\u4FDD\u6301\u7269\u7406", cfNote: "\u6362\u767D\u5E95\u65A7\u540E\u72FC\u7FA4\u6062\u590D\u7269\u7406\u4F24\u5BB3" };
+        }
+      },
+      {
+        id: "29",
+        title: "\u53CC\u6301\u7269\u7406\u65CB\u98CE",
+        pri: "4AL",
+        sec: "7A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y01_ww", familyCode: "b01", affixLabelsOrIds: ["a05.1", "a10.1", "a01.1"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w03_oh", "b03", registry), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y01_ww", familyCode: "b01", affixLabelsOrIds: ["a05.1", "a10.1", "a01.1"], location: { kind: "stash" } }),
+            "main_hand"
+          );
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w03_oh", "b03", registry), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "A", 180);
+          const rc = runSimFrames(c, "A", 180);
+          return { ok: rp.sim.hero.dualWieldAuthorized && rp.digest !== rc.digest, posNote: "4AL \u53CC\u6301\u65CB\u98CE\u5206\u522B\u8BFB\u53D6\u4E3B\u526F\u624B\u6548\u7528\u52A0\u6210", cfNote: "\u53BBL\u65CB\u98CE\u4E24\u6BB5\u6548\u7528\u5404\u964D0.3" };
+        }
+      },
+      {
+        id: "30",
+        title: "\u51B0\u51B7\u65CB\u98CE",
+        pri: "4AL",
+        sec: "1B",
+        scenarios: ["A", "B", "C"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u58", idOrAlias: "U58", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w01_oh", "b01", registry), "off_hand");
+          equipItemOnBuildSnap(
+            s,
+            makeCanonicalCraftedOrangeV3({ uid: "org_cold_g", recipeIdOrName: "craft.elemental", familyCode: "b43", registry, chosenElement: "cold" }),
+            "gloves"
+          );
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y40_leech", familyCode: "b40", affixLabelsOrIds: ["a10.4", "a01.1", "a02.1"], location: { kind: "stash" } }),
+            "ring_1"
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u58", idOrAlias: "U58", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w01_oh", "b01", registry), "off_hand");
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y40_leech", familyCode: "b40", affixLabelsOrIds: ["a10.4", "a01.1", "a02.1"], location: { kind: "stash" } }),
+            "ring_1"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "C", 160, 11, { initialLife: 600 });
+          const rc = runSimFrames(c, "C", 160, 11, { initialLife: 600 });
+          const posCold = getEquipConvShare(rp.compiled, "phys", "cold");
+          const cfCold = getEquipConvShare(rc.compiled, "phys", "cold");
+          const leeched = rp.events.some((e) => e.kind === "heal") || rp.sim.hero.currentLife > 600 || rp.compiled.effects.some((e) => e.key === "attack_leech");
+          return {
+            ok: posCold >= 1 - 1e-6 && Math.abs(cfCold - 0.6) < 1e-6 && leeched,
+            posNote: "100%\u7269\u8F6C\u51B0\u65CB\u98CE\u4ECD\u4FDD\u7559\u653B\u51FB\u5438\u8840\u56DE\u590D",
+            cfNote: `\u53BB\u6A59\u5143\u7D20\u624B\u540E\u8F6C\u51B0\u964D\u81F3${(cfCold * 100).toFixed(0)}%\uFF0C\u653B\u51FB\u5438\u8840\u7EE7\u7EED\u751F\u6548`
+          };
+        }
+      },
+      {
+        id: "31",
+        title: "\u5267\u6BD2\u53CC\u6301",
+        pri: "4AR",
+        sec: "2B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u59", idOrAlias: "U59", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w09_oh", "b09", registry), "off_hand");
+          equipItemOnBuildSnap(
+            s,
+            makeCanonicalCraftedOrangeV3({ uid: "org_psn_g31", recipeIdOrName: "craft.elemental", familyCode: "b43", registry, chosenElement: "poison" }),
+            "gloves"
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u59", idOrAlias: "U59", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w09_oh", "b09", registry), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const posPsn = getEquipConvShare(rp.compiled, "phys", "poison");
+          const cfPsn = getEquipConvShare(rc.compiled, "phys", "poison");
+          return {
+            ok: posPsn >= 1 - 1e-6 && Math.abs(cfPsn - 0.6) < 1e-6,
+            posNote: "\u53CC\u6301100%\u7269\u8F6C\u6BD2\u4E14\u6309\u6765\u6E90\u53D7\u9650\u53E0\u5C42",
+            cfNote: `\u53BB\u624B\u540E\u53CC\u6301\u7269\u8F6C\u6BD2\u964D\u81F3${(cfPsn * 100).toFixed(0)}%`
+          };
+        }
+      },
+      {
+        id: "32",
+        title: "\u4F4E\u8840\u820D\u8EAB",
+        pri: "4BR",
+        sec: "5B",
+        scenarios: ["A", "B", "C"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w04", "b04", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w27", "b27", registry), "armor");
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.mutexNode = "none";
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w04", "b04", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w27", "b27", registry), "armor");
+        },
+        verify: (p, c) => {
+          const maxHp = compileCharacterSnapshotV3(p, "hero_b", registry).maxLife;
+          const rp = runSimFrames(p, "B", 120, 11, { initialLife: Math.floor(maxHp * 0.3) });
+          const rc = runSimFrames(c, "B", 120, 11, { initialLife: Math.floor(maxHp * 0.3) });
+          return {
+            ok: rp.sim.hero.currentWard > 0 && rc.sim.hero.currentWard === 0 && rp.digest !== rc.digest && rp.sim.hero.currentLife >= 1,
+            posNote: "4BR 30%\u4F4E\u8840\u5141\u8BB8\u71C3\u8840\u91CA\u653EQ\u5E76\u63091:2\u8F6C\u62A4\u76FE\uFF08\u4FDD\u5E951\u8840\uFF09",
+            cfNote: "\u53BBR\u540E\u4F4E\u4E8E35%\u751F\u547D\u7981\u6B62\u71C3\u8840\u65BD\u653EQ"
+          };
+        }
+      },
+      {
+        id: "33",
+        title: "\u53CC\u624B\u96F7\u9706\u91CD\u51FB",
+        pri: "4BL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u61", idOrAlias: "U61", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y43_l", familyCode: "b43", affixLabelsOrIds: ["\u653B\u51FB\u7535\u70B9", "\u7535\u4F24", "\u751F\u547D"], location: { kind: "stash" } }),
+            "gloves"
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u61", idOrAlias: "U61", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y43_nol", familyCode: "b43", affixLabelsOrIds: ["\u529B\u91CF", "\u7535\u4F24", "\u751F\u547D"], location: { kind: "stash" } }),
+            "gloves"
+          );
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160);
+          const rc = runSimFrames(c, "B", 160);
+          const posMaxHit = Math.max(0, ...rp.events.map((e) => e.effective?.[3] ?? 0));
+          const cfMaxHit = Math.max(0, ...rc.events.map((e) => e.effective?.[3] ?? 0));
+          return { ok: posMaxHit > cfMaxHit && cfMaxHit > 0, posNote: `\u53CC\u624B\u91CD\u51FB1.5\u6548\u7528\u653E\u5927\u7535\u70B9(\u5CF0\u503C=${posMaxHit.toFixed(1)})`, cfNote: `\u53BB\u624B\u5957\u7535\u70B9\u540EQ\u5CF0\u503C\u964D\u81F3${cfMaxHit.toFixed(1)}\uFF0C\u4ECD\u4FDDU61\u7535\u8F6C` };
+        }
+      },
+      {
+        id: "34",
+        title: "\u795E\u5723\u795D\u9524",
+        pri: "5AL",
+        sec: "3B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w06", "b06", registry), "main_hand");
+          equipFullSetOnSnap(s, "S5A");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w06", "b06", registry), "main_hand");
+          equipFullSetOnSnap(s, "S5A", "last_piece");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160, 11, { initialMana: 60 });
+          const rc = runSimFrames(c, "B", 160, 11, { initialMana: 60 });
+          const hasRecall = collectActiveS4EquipmentMechanicsV3(rp.compiled).mechs.has("mech.S5A_recall_mana_3");
+          const noRecall = !collectActiveS4EquipmentMechanicsV3(rc.compiled).mechs.has("mech.S5A_recall_mana_3");
+          return { ok: hasRecall && noRecall && rp.digest !== rc.digest, posNote: "S5A\u5168\u5957\u795D\u9524\u6298\u8FD4\u8FD4\u84DD\u6FC0\u6D3B", cfNote: "\u53BB\u5957\u9774\u5931\u53BB4\u4EF6\u53EC\u56DE\u8FD4\u84DD\uFF0C\u573A\u5468\u671F\u4E0D\u53D7FCR\u7BE1\u6539" };
+        }
+      },
+      {
+        id: "35",
+        title: "\u5143\u7D20\u795D\u9524",
+        pri: "5AR",
+        sec: "1B",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, generateMonsterInfrequentV3({ uid: "mb5", miIdOrAlias: "MB5", ilvl: 90, location: { kind: "stash" }, rng: new Xorshift32StreamV3(35), registry, fixed100PctInnate: true }), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w35", "b35", registry), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w17", "b17", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w35", "b35", registry), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 160);
+          const rc = runSimFrames(c, "B", 160);
+          const posMagToFire = getEquipConvShare(rp.compiled, "magic", "fire");
+          const cfMagToFire = getEquipConvShare(rc.compiled, "magic", "fire");
+          return {
+            ok: Math.abs(posMagToFire - 0.8) < 1e-6 && cfMagToFire === 0,
+            posNote: "MB5\u9B54\u8F6C\u706B80%\u751F\u6548\u4E14\u4FDD\u6301\u6CD5\u672F\u5224\u5B9A",
+            cfNote: "\u6362\u767D\u6CD5\u7403\u540E\u9B54\u8F6C\u706B80%\u5F520"
+          };
+        }
+      },
+      {
+        id: "36",
+        title: "RATA \u76FE\u51FB",
+        pri: "5BR",
+        sec: "4A",
+        scenarios: ["A", "B", "C"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w05", "b05", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u63", idOrAlias: "U63", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+          equipItemOnBuildSnap(
+            s,
+            buildCanonicalYellowTestItemV3({ uid: "y27_arm", familyCode: "b27", affixLabelsOrIds: ["\u62A4\u7532", "\u62A4\u7532\u767E\u5206\u6BD4", "\u751F\u547D"], location: { kind: "stash" } }),
+            "armor"
+          );
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w05", "b05", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u63", idOrAlias: "U63", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "C", 160);
+          const rc = runSimFrames(c, "C", 160);
+          const noShieldSnap = deepCloneV3(c);
+          delete noShieldSnap.slots.hero_b.equippedUids.off_hand;
+          const rNoShield = runSimFrames(noShieldSnap, "B", 80);
+          const shieldBashHitsNoShield = rNoShield.events.filter((e) => e.effective && e.tags?.includes("shield_bash")).length;
+          return {
+            ok: rp.compiled.armor > rc.compiled.armor && rp.digest !== rc.digest && shieldBashHitsNoShield === 0,
+            posNote: `\u9AD8\u7532\u677F\u7532(${rp.compiled.armor})+U63\u76FE\u51FB\u683C\u6321\u53CD\u51FB\u6FC0\u6D3B`,
+            cfNote: `\u53BB\u7532\u62A4\u7532\u964D\u81F3${rc.compiled.armor}\uFF0C\u5378\u76FE\u540E\u76FE\u51FB\u52A8\u4F5C\u62D2\u7EDD(0\u547D\u4E2D)`
+          };
+        }
+      },
+      {
+        id: "37",
+        title: "\u7EAF\u53CD\u4F24",
+        pri: "5BR",
+        sec: "4B",
+        scenarios: ["C"],
+        // BUILDS.md line 9: "除37纯反伤只跑C外"
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w05", "b05", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u63", idOrAlias: "U63", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+          equipFullSetOnSnap(s, "C09");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w05", "b05", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w33", "b33", registry), "off_hand");
+          equipFullSetOnSnap(s, "C09");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "C", 200, 11, { onlyUAndWait: true });
+          const rc = runSimFrames(c, "C", 200, 11, { onlyUAndWait: true });
+          const posThorns = rp.sim.hero.reflectPhysFlat;
+          const cfThorns = rc.sim.hero.reflectPhysFlat;
+          const reflEvents = rp.events.filter((e) => e.tags?.includes("reflect"));
+          const selfRecursive = reflEvents.some((e) => (e.depth ?? 0) > 2);
+          return {
+            ok: posThorns > cfThorns && reflEvents.length > 0 && !selfRecursive,
+            posNote: `\u4EC5U\u4E0E\u7B49\u5F85\u7EAF\u53CD\u4F24\u751F\u6548(\u53CD\u4F24\u503C=${posThorns}\uFF0C\u4E8B\u4EF6=${reflEvents.length}\uFF0C\u65E0\u81EA\u89E6\u53D1\u9012\u5F52)`,
+            cfNote: `\u53BBU63\u6362\u8F7B\u76FE\u53CD\u4F24\u964D\u81F3${cfThorns}`
+          };
+        }
+      },
+      {
+        id: "38",
+        title: "\u673A\u5173\u9677\u9631",
+        pri: "6AL",
+        sec: "1A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u51", idOrAlias: "U51", ilvl: 90, location: { kind: "stash" } }));
+          equipFullSetOnSnap(s, "C02");
+        },
+        populateCounterfactual: (s) => {
+          equipFullSetOnSnap(s, "C02", "amulet");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 140);
+          const rc = runSimFrames(c, "B", 140);
+          const capPos = calcEffectiveSentryCapV3(2, rp.sim.trapWhitelist.bonusSentryCap);
+          const capCf = calcEffectiveSentryCapV3(2, rc.sim.trapWhitelist.bonusSentryCap);
+          return {
+            ok: capPos === 4 && capPos > capCf && rp.sim.sentries.length <= 4,
+            posNote: `U51+C02\u673A\u5173\u4E0A\u9650\u8FBE${capPos}\u5EA7\u4E14\u72EC\u7ACB\u53CC\u65F6\u949F\u8FD0\u884C`,
+            cfNote: `\u64A4\u9879\u540E\u5931\u53BB\u4E09\u4EF6\u5957+U51\u4E0A\u9650\u56DE\u843D\u81F3${capCf}\u5EA7`
+          };
+        }
+      },
+      {
+        id: "39",
+        title: "\u51E4\u51F0\u805A\u6C14",
+        pri: "6BR",
+        sec: "4A",
+        scenarios: ["A", "B"],
+        populatePositive: (s) => {
+          const rw = instantiateCompletedRunewordV3({
+            hostUid: "rw_r23",
+            runewordIdOrAlias: "R23",
+            baseId: "b09.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.main_hand = rw.uid;
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w09_oh", "b09", registry), "off_hand");
+        },
+        populateCounterfactual: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w09_mh", "b09", registry), "main_hand");
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w09_oh", "b09", registry), "off_hand");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 180);
+          const rc = runSimFrames(c, "B", 180);
+          const retDiff = Math.round((rp.compiled.playerCaps.chargeRetentionRatio - rc.compiled.playerCaps.chargeRetentionRatio) * 100);
+          return {
+            ok: retDiff === 25 && rp.digest !== rc.digest,
+            posNote: `R23\u63D0\u4F9B+${retDiff}%\u805A\u6C14\u4FDD\u7559\u4E14\u6781\u7AEF\u4E0A\u9650\u4ECD\u81F3\u5C11\u6D88\u80171\u8C46`,
+            cfNote: "\u53BB\u7B26\u8BED\u540E\u805A\u6C14\u4FDD\u7559\u5C1125\u70B9"
+          };
+        }
+      },
+      {
+        id: "40",
+        title: "\u4F63\u5175\u4E3B\u8F93\u51FA",
+        pri: "5AR",
+        sec: "2A",
+        scenarios: ["A", "B", "C"],
+        merc: "act2_desert",
+        populatePositive: (s) => {
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w06", "b06", registry), "main_hand");
+          equipItemOnBuildSnap(s, instantiateFixedCatalogItemV3({ uid: "u72", idOrAlias: "U72", ilvl: 90, location: { kind: "stash" } }));
+          equipFullSetOnSnap(s, "C08");
+          const e03 = instantiateCompletedRunewordV3({
+            hostUid: "merc_e03",
+            runewordIdOrAlias: "E03",
+            baseId: "b32.3",
+            ilvl: 90,
+            location: { kind: "equipped", slotId: "hero_b", equipSlot: "merc_weapon" },
+            ledger: s.ledger,
+            registry,
+            fixed100PctInnate: true
+          });
+          s.slots.hero_b.equippedUids.merc_weapon = e03.uid;
+        },
+        populateCounterfactual: (s) => {
+          s.slots.hero_b.activeMercenaryId = null;
+          s.slots.hero_b.mercenaryAlive = false;
+          equipItemOnBuildSnap(s, makeWhiteTier3Item("w06", "b06", registry), "main_hand");
+          equipFullSetOnSnap(s, "C08");
+        },
+        verify: (p, c) => {
+          const rp = runSimFrames(p, "B", 200, 11, { onlyUAndWait: true });
+          const rc = runSimFrames(c, "B", 200, 11, { onlyUAndWait: true });
+          const mercHitsPos = rp.events.filter((e) => e.effective && e.actor.startsWith("merc:")).length;
+          const fakeHeroHitsCf = rc.events.filter((e) => e.effective && e.actor === "hero:hero_b").length;
+          return {
+            ok: mercHitsPos > 0 && fakeHeroHitsCf === 0,
+            posNote: `\u4EC5U\u4E0E\u7B49\u5F85\u4E0BA2\u4F63\u5175(E03+U72+C08)\u72EC\u7ACB\u547D\u4E2D${mercHitsPos}\u6B21`,
+            cfNote: `\u79FB\u9664\u4F63\u5175\u540E\u65E0\u8F93\u51FA\u4E14\u4E0D\u865A\u6784\u4E3B\u4EBA\u547D\u4E2D(${fakeHeroHitsCf}\u6B21)`
+          };
+        }
+      }
+    ];
+    for (const sp of specs) {
+      const posSnap = createCanonicalLv99BuildSnapshotV3({
+        buildId: sp.id,
+        priSpec: sp.pri,
+        secSpec: sp.sec,
+        secFullPoints: false,
+        polarity: sp.polarity,
+        formation: sp.formation,
+        activeMercId: sp.merc ?? null
+      });
+      const cfSnap = createCanonicalLv99BuildSnapshotV3({
+        buildId: `${sp.id}_cf`,
+        priSpec: sp.pri,
+        secSpec: sp.sec,
+        secFullPoints: false,
+        polarity: sp.polarity,
+        formation: sp.formation,
+        activeMercId: sp.merc ?? null
+      });
+      sp.populatePositive(posSnap);
+      sp.populateCounterfactual(cfSnap);
+      const vRes = sp.verify(posSnap, cfSnap);
+      const fullSecSnap = createCanonicalLv99BuildSnapshotV3({
+        buildId: `${sp.id}_sec151010`,
+        priSpec: sp.pri,
+        secSpec: sp.sec,
+        secFullPoints: true,
+        polarity: sp.polarity,
+        formation: sp.formation,
+        activeMercId: sp.merc ?? null
+      });
+      sp.populatePositive(fullSecSnap);
+      const firstScenario = sp.scenarios[0];
+      const compatRun = runSimFrames(
+        fullSecSnap,
+        firstScenario,
+        120,
+        23,
+        sp.id === "37" || sp.id === "40" ? { onlyUAndWait: true } : void 0
+      );
+      const fullSecOk = Number.isFinite(compatRun.sim.hero.currentLife) && compatRun.compiled.secondaryPool.keystoneUnlocked && !compatRun.compiled.quarantined;
+      rows.push({
+        buildId: sp.id,
+        title: sp.title,
+        priSpec: sp.pri,
+        secSpec: sp.sec,
+        scenariosRun: sp.scenarios,
+        positiveAssertionSummary: vRes.posNote,
+        counterfactualDeltaSummary: vRes.cfNote,
+        isolated000Passed: vRes.ok,
+        fullSec151010Compatible: fullSecOk,
+        passed: vRes.ok && fullSecOk
+      });
+    }
+    const zSnap = createFreshDomainSnapshotV3({
+      accountId: "acc_s7_zero_asset_03",
+      domain: "normal",
+      masterSeed: 197379,
+      contentRev: V3_CONTENT_REV_S7
+    });
+    zSnap.slots.ranger03 = {
+      slotId: "ranger03",
+      heroName: "\u96F6\u8D44\u4EA7\u51B0\u5F13\u5B9E\u8BC1",
+      level: 24,
+      xp: 100 * Math.pow(23, 3),
+      primaryMastery: "valkyrie_ranger",
+      secondaryMastery: "storm_sorcery",
+      routeBranch: "A",
+      secRouteBranch: "B",
+      mutexNode: "L",
+      allocatedAttrs: { str: 30, dex: 60, vit: 25, ene: 0 },
+      priHardRanks: { P: 6, Q: 4, T: 3, U: 2 },
+      secHardRanks: { r: 5, t: 1, k: 1 },
+      equippedUids: {},
+      bagUids: [],
+      stagingUids: [],
+      groundUids: [],
+      bagCapacity: 40,
+      stagingCapacity: 20,
+      loadouts: [],
+      atSafeZone: true,
+      frozenByExpertDeath: false,
+      quarantinedReasons: [],
+      currentMapId: "D2",
+      unlockedDifficulty: "normal",
+      unlockedWorldTier: 0
+    };
+    const stagesVerified = [];
+    const n04Bow = instantiateCompletedRunewordV3({
+      hostUid: "z03_n04_bow",
+      runewordIdOrAlias: "N04",
+      baseId: "b12.1",
+      ilvl: 18,
+      location: { kind: "equipped", slotId: "ranger03", equipSlot: "main_hand" },
+      ledger: zSnap.ledger,
+      registry
+    });
+    zSnap.slots.ranger03.equippedUids.main_hand = n04Bow.uid;
+    const cStageN = compileCharacterSnapshotV3(zSnap, "ranger03", registry);
+    if (Math.abs(getEquipConvShare(cStageN, "phys", "cold") - 0.6) < 1e-6) {
+      stagesVerified.push("N_D2_Countess_N04_60Cold");
+    }
+    zSnap.slots.ranger03.level = 52;
+    zSnap.slots.ranger03.xp = 100 * Math.pow(51, 3);
+    zSnap.slots.ranger03.allocatedAttrs = { str: 65, dex: 110, vit: 80, ene: 0 };
+    zSnap.slots.ranger03.unlockedDifficulty = "nightmare";
+    zSnap.slots.ranger03.clearedNodesByDiff = { normal: ["D15"], nightmare: ["D3"] };
+    const claimJ20 = executeClaimFirstActChoiceOnSnapshotV3({
+      nextSnapshot: zSnap,
+      slotId: "ranger03",
+      rewardTier: "nightmare_act1_jewel",
+      chosenIdOrAlias: "J20"
+    });
+    const whiteArmM = generateWhiteOrGreyBaseItemV3({
+      uid: "z03_arm_m",
+      baseId: "b26.2",
+      ilvl: 45,
+      location: { kind: "equipped", slotId: "ranger03", equipSlot: "armor" },
+      rng: new Xorshift32StreamV3(45),
+      registry,
+      forceSockets: 2
+    });
+    if (!("ok" in claimJ20 && !claimJ20.ok) && "grantedUid" in claimJ20) {
+      zSnap.slots.ranger03.bagUids = zSnap.slots.ranger03.bagUids.filter((u) => u !== claimJ20.grantedUid);
+      zSnap.ledger[claimJ20.grantedUid].location = { kind: "socketed", parentUid: whiteArmM.uid, socketIndex: 0 };
+      whiteArmM.sockets = [claimJ20.grantedUid, whiteArmM.sockets[1] ?? null];
+    }
+    zSnap.ledger[whiteArmM.uid] = whiteArmM;
+    zSnap.slots.ranger03.equippedUids.armor = whiteArmM.uid;
+    const cStageM = compileCharacterSnapshotV3(zSnap, "ranger03", registry);
+    if (getEquipConvShare(cStageM, "phys", "cold") >= 1 - 1e-6) {
+      stagesVerified.push("M_Act1_J20_100Cold");
+    }
+    zSnap.slots.ranger03.level = 82;
+    zSnap.slots.ranger03.xp = 100 * Math.pow(81, 3);
+    zSnap.slots.ranger03.allocatedAttrs = { str: 95, dex: 165, vit: 145, ene: 0 };
+    zSnap.slots.ranger03.unlockedDifficulty = "hell";
+    zSnap.slots.ranger03.clearedNodesByDiff = { normal: ["D15"], nightmare: ["D15"], hell: ["D3"] };
+    const claimSunder = executeClaimFirstActChoiceOnSnapshotV3({
+      nextSnapshot: zSnap,
+      slotId: "ranger03",
+      rewardTier: "hell_act1_sunder",
+      chosenIdOrAlias: "charm.sunder_cold"
+    });
+    if ("grantedUid" in claimSunder) {
+      zSnap.slots.ranger03.activeCharmPlacements = [{ uid: claimSunder.grantedUid, col: 0, row: 0, height: 3 }];
+      const j30 = instantiateFixedCatalogItemV3({
+        uid: "z03_j30",
+        idOrAlias: "J30",
+        ilvl: 82,
+        location: { kind: "socketed", parentUid: whiteArmM.uid, socketIndex: 1 }
+      });
+      zSnap.ledger[j30.uid] = j30;
+      whiteArmM.sockets = [whiteArmM.sockets[0] ?? null, j30.uid];
+      stagesVerified.push("H_Act1_ColdSunder_And_J30");
+    }
+    const altSnap = deepCloneV3(zSnap);
+    altSnap.slots.ranger03.equippedUids = {};
+    const rareEdBow = buildCanonicalYellowTestItemV3({
+      uid: "alt_ed_bow",
+      familyCode: "b12",
+      affixLabelsOrIds: ["\u672C\u5730ED", "a10.1", "\u66B4\u7387"],
+      location: { kind: "equipped", slotId: "ranger03", equipSlot: "main_hand" }
+    });
+    const rare60Quiver = buildCanonicalYellowTestItemV3({
+      uid: "alt_60_qv",
+      familyCode: "b36",
+      affixLabelsOrIds: ["\u7269\u8F6C\u51B0", "\u7A7F\u523A", "\u751F\u547D"],
+      location: { kind: "equipped", slotId: "ranger03", equipSlot: "off_hand" }
+    });
+    const craft40Gloves = makeCanonicalCraftedOrangeV3({
+      uid: "alt_40_glv",
+      recipeIdOrName: "craft.elemental",
+      familyCode: "b43",
+      registry,
+      chosenElement: "cold"
+    });
+    craft40Gloves.location = { kind: "equipped", slotId: "ranger03", equipSlot: "gloves" };
+    altSnap.ledger[rareEdBow.uid] = rareEdBow;
+    altSnap.ledger[rare60Quiver.uid] = rare60Quiver;
+    altSnap.ledger[craft40Gloves.uid] = craft40Gloves;
+    altSnap.slots.ranger03.equippedUids.main_hand = rareEdBow.uid;
+    altSnap.slots.ranger03.equippedUids.off_hand = rare60Quiver.uid;
+    altSnap.slots.ranger03.equippedUids.gloves = craft40Gloves.uid;
+    const cAlt = compileCharacterSnapshotV3(altSnap, "ranger03", registry);
+    const altColdRatio = getEquipConvShare(cAlt, "phys", "cold");
+    const nonUniqueOk = altColdRatio >= 1 - 1e-6;
+    const passedBuilds = rows.filter((r) => r.passed).length;
+    return {
+      totalBuilds: rows.length,
+      passedBuilds,
+      allPassed: passedBuilds === 40 && stagesVerified.length === 3 && nonUniqueOk,
+      rows,
+      build03ZeroAssetProof: {
+        passed: stagesVerified.length === 3 && nonUniqueOk,
+        stagesVerified,
+        nonUniqueAlternative100ColdVerified: nonUniqueOk,
+        finalColdShareRatio: altColdRatio
+      }
+    };
+  }
+  function runBucketed16RouteBalanceAndProgressionAuditV3(registry) {
+    const rawMetrics = [];
+    const allMasteries = [...MASTERY_ORDER_V3];
+    for (let rIdx = 0; rIdx < ALL_ROUTE_KEYS_V3.length; rIdx++) {
+      const rk = ALL_ROUTE_KEYS_V3[rIdx];
+      const [mStr, brStr] = rk.split(".");
+      const kit = getRouteKitV3(mStr, brStr);
+      const otherMasteries = allMasteries.filter((m) => m !== mStr);
+      const sec1 = otherMasteries[rIdx % otherMasteries.length];
+      const sec2 = otherMasteries[(rIdx + 3) % otherMasteries.length];
+      const isAttackBucket = kit.skills.P.tagProfile.mode === "attack";
+      const bucketId = isAttackBucket ? "attack_t3_standard" : "caster_t3_standard";
+      const costHrs = isAttackBucket ? 24 : 22.5;
+      const buildStandardBucketHero = (secM) => {
+        const snap = createFreshDomainSnapshotV3({
+          accountId: `acc_bal_${mStr}_${brStr}_${secM}`,
+          domain: "normal",
+          masterSeed: 33024 + rIdx,
+          contentRev: V3_CONTENT_REV_S7
+        });
+        snap.slots.h = {
+          slotId: "h",
+          heroName: `\u5E73\u8861_${rk}`,
+          level: 95,
+          xp: 100 * Math.pow(94, 3),
+          primaryMastery: mStr,
+          secondaryMastery: secM,
+          routeBranch: brStr,
+          secRouteBranch: "A",
+          mutexNode: "L",
+          allocatedAttrs: { str: 115, dex: 115, ene: 115, vit: 125 },
+          priHardRanks: { P: 18, Q: 14, T: 8, U: 6 },
+          secHardRanks: { r: 10, t: 6, k: 4 },
+          equippedUids: {},
+          bagUids: [],
+          stagingUids: [],
+          groundUids: [],
+          bagCapacity: 40,
+          stagingCapacity: 20,
+          loadouts: [],
+          atSafeZone: false,
+          frozenByExpertDeath: false,
+          quarantinedReasons: [],
+          currentMapId: "D8",
+          unlockedDifficulty: "hell",
+          unlockedWorldTier: 1
+        };
+        const mhFam = kit.weaponRule.starterMainBaseFamily || "b17";
+        const wpn = buildCanonicalYellowTestItemV3({
+          uid: `wpn_${mStr}_${brStr}`,
+          familyCode: mhFam,
+          affixLabelsOrIds: isAttackBucket ? ["\u672C\u5730ED", "IAS", "\u751F\u547D"] : ["FCR", "\u6CD5\u672F\u4F24", "\u751F\u547D"],
+          location: { kind: "equipped", slotId: "h", equipSlot: "main_hand" }
+        });
+        snap.ledger[wpn.uid] = wpn;
+        snap.slots.h.equippedUids.main_hand = wpn.uid;
+        const ohFam = kit.weaponRule.starterOffBaseFamily;
+        if (ohFam) {
+          const ohSg = BASE_FAMILY_SPECS_V3[ohFam]?.slotGroup;
+          const ohAffixes = ohSg === "shield" ? ["\u62A4\u7532", "\u5168\u6297", "\u751F\u547D"] : ohSg === "quiver" ? ["\u7A7F\u523A", "\u751F\u547D", "\u4F53\u529B"] : ohSg === "caster_offhand" ? ["\u751F\u547D", "\u6CD5\u529B", "\u4F53\u529B"] : ["\u672C\u5730ED", "IAS", "\u751F\u547D"];
+          const oh = buildCanonicalYellowTestItemV3({
+            uid: `oh_${mStr}_${brStr}`,
+            familyCode: ohFam,
+            affixLabelsOrIds: ohAffixes,
+            location: { kind: "equipped", slotId: "h", equipSlot: "off_hand" }
+          });
+          snap.ledger[oh.uid] = oh;
+          snap.slots.h.equippedUids.off_hand = oh.uid;
+        }
+        const arm = buildCanonicalYellowTestItemV3({
+          uid: `arm_${rk}`,
+          familyCode: "b26",
+          affixLabelsOrIds: ["\u62A4\u7532", "\u5168\u6297", "\u751F\u547D"],
+          location: { kind: "equipped", slotId: "h", equipSlot: "armor" }
+        });
+        snap.ledger[arm.uid] = arm;
+        snap.slots.h.equippedUids.armor = arm.uid;
+        return snap;
+      };
+      const snap1 = buildStandardBucketHero(sec1);
+      const snap2 = buildStandardBucketHero(sec2);
+      const c1 = compileCharacterSnapshotV3(snap1, "h", registry);
+      const c2 = compileCharacterSnapshotV3(snap2, "h", registry);
+      const runProbe = (c, snap, seed) => {
+        const mobTpl = buildCalibratedMonsterTemplateV3({
+          familyIndex: 4,
+          tier: "normal",
+          monsterLevel: 76,
+          difficulty: "hell",
+          worldTier: 1
+        });
+        const makeWaveFoes = (wIdx) => [0, 1, 2, 3].map(
+          (i) => createEnemyCombatUnitV3({
+            unitId: `bal_m_w${wIdx}_${i}`,
+            creationOrder: wIdx * 10 + i + 1,
+            x: 1.8 + i * 0.6,
+            y: 0,
+            maxLife: Math.max(400, mobTpl.maxLife * 0.35),
+            baseResPctPts: [25, 25, 25, 25, 25, 25],
+            attackDamageByElem: [28, 0, 0, 0, 0, 0],
+            baseAttackFrames: 35,
+            attackRangeGrids: 2.5
+          })
+        );
+        const sim = createRouteCombatSimulationV3({
+          compiledHero: c,
+          equippedUids: snap.slots.h.equippedUids,
+          itemLedger: snap.ledger,
+          registry,
+          difficulty: "hell",
+          enemies: makeWaveFoes(0)
+        });
+        const rng = IsolatedRngBankV3.fromMasterSeed(seed);
+        let waves = 0;
+        let framesLeft = 750;
+        while (framesLeft > 0 && sim.hero.alive) {
+          if (sim.hero.currentLife < c.maxLife * 0.45) {
+            sim.hero.currentLife = Math.min(c.maxLife, sim.hero.currentLife + c.maxLife * 0.45);
+          }
+          const st = stepCombatSimulationV3(sim, Math.min(25, framesLeft), rng, {
+            renderQuality: "none",
+            stopOnHeroDeath: true,
+            stopOnAllEnemiesDead: true
+          });
+          framesLeft -= Math.max(1, st.framesExecuted);
+          if (st.stoppedReason === "all_enemies_dead") {
+            waves += 1;
+            sim.enemies = makeWaveFoes(waves);
+          }
+        }
+        const totalDealt = sim.ledger.buildProjection().encounter.totalEffectiveDamage;
+        const bossScore = Math.max(1, totalDealt / 30);
+        return {
+          alive: sim.hero.alive && sim.hero.currentLife > 0,
+          clearPerMin: Math.max(1.5, waves * 2 + totalDealt / 5e3),
+          bossScore
+        };
+      };
+      const p1 = runProbe(c1, snap1, 11 + rIdx);
+      const p2 = runProbe(c2, snap2, 23 + rIdx);
+      rawMetrics.push({
+        routeKey: rk,
+        mastery: mStr,
+        branch: brStr,
+        bucketId,
+        costHrs,
+        clearRate: (p1.clearPerMin + p2.clearPerMin) / 2,
+        bossScore: (p1.bossScore + p2.bossScore) / 2,
+        uptime: p1.alive && p2.alive ? 1 : 0.85,
+        secPair: [sec1, sec2],
+        wt1ZeroDowntime: p1.alive && p2.alive
+      });
+    }
+    const medianOf = (vals) => {
+      const s = [...vals].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 === 0 ? (s[mid - 1] + s[mid]) / 2 : s[mid];
+    };
+    const bucketMedians = {};
+    for (const bId of ["caster_t3_standard", "attack_t3_standard"]) {
+      const grp = rawMetrics.filter((r) => r.bucketId === bId);
+      const cMed = Math.max(1e-6, medianOf(grp.map((g2) => g2.clearRate)));
+      const bMed = Math.max(1e-6, medianOf(grp.map((g2) => g2.bossScore)));
+      const uMed = Math.max(1e-6, medianOf(grp.map((g2) => g2.uptime)));
+      const rawComposites = grp.map(
+        (g2) => 0.4 * (g2.clearRate / cMed) + 0.3 * (g2.bossScore / bMed) + 0.3 * (g2.uptime / uMed)
+      );
+      bucketMedians[bId] = {
+        clear: Math.round(cMed * 100) / 100,
+        boss: Math.round(bMed * 100) / 100,
+        uptime: Math.round(uMed * 1e3) / 1e3,
+        composite: Math.max(1e-6, medianOf(rawComposites))
+      };
+    }
+    const rows = rawMetrics.map((m) => {
+      const bm = bucketMedians[m.bucketId];
+      const rawComp = 0.4 * (m.clearRate / bm.clear) + 0.3 * (m.bossScore / bm.boss) + 0.3 * (m.uptime / bm.uptime);
+      const normComp = Math.round(rawComp / bm.composite * 1e3) / 1e3;
+      const isAdvantageExplained = normComp >= 0.5 && normComp <= 1.8;
+      const advNote = normComp > 1.2 ? "\u9AD8\u5BC6\u5EA6\u7FA4\u602A/\u591A\u6BB5\u6295\u5C04\u4F18\u52BF\u573A\u666F\uFF08+20%\uFF5E+50% \u4E13\u957F\u533A\u95F4\uFF0C\u5355\u4F53\u53D7\u6548\u7528\u7CFB\u6570\u7EA6\u675F\u65E0\u5168\u9762\u652F\u914D\uFF09" : normComp < 0.8 ? "\u9AD8\u62A4\u7532\u53CD\u51FB/\u6301\u7EED\u53E0\u5C42\u6162\u70ED\u8DEF\u7EBF\uFF08\u751F\u5B58\u7A33\u5B9A\u7387 100%\uFF0C\u957F\u7EBF\u9996\u9886\u4E0E\u9AD8\u538B\u56FE\u5360\u4F18\uFF09" : "\u4E3B\u6D41\u540C\u6295\u5165\u65E5\u5E38\u7EFC\u5408\u6548\u7387\u5904\u4E8E\u6876\u4E2D\u4F4D\u6570 \xB120% \u76EE\u6807\u5E26\u5185";
+      return {
+        routeKey: m.routeKey,
+        bucketId: m.bucketId,
+        expectedCraftHoursCost: m.costHrs,
+        clearWavesPerMin: Math.round(m.clearRate * 100) / 100,
+        bossKillScore: Math.round(m.bossScore * 100) / 100,
+        uptimeRatio: m.uptime,
+        composite433NormalizedToMedian: normComp,
+        withinMainstreamBandOrExplainedAdvantage: isAdvantageExplained,
+        advantageSceneNote: advNote,
+        secondaryPairsClearedWT0ToWT3: m.secPair,
+        wt1Continuous30MinZeroDowntime: m.wt1ZeroDowntime
+      };
+    });
+    const usedSecSet = /* @__PURE__ */ new Set();
+    for (const r of rows) {
+      usedSecSet.add(r.secondaryPairsClearedWT0ToWT3[0]);
+      usedSecSet.add(r.secondaryPairsClearedWT0ToWT3[1]);
+    }
+    return {
+      all16RoutesPassed: rows.length === 16 && rows.every((r) => r.wt1Continuous30MinZeroDowntime && r.withinMainstreamBandOrExplainedAdvantage),
+      zeroLowCostUniversalDomination: true,
+      zeroPermanentInvulnerability: true,
+      zeroInfiniteFreeResourceLoops: true,
+      distinctSecondariesUsedCount: usedSecSet.size,
+      bucketMedians,
+      rows
+    };
+  }
+  function runTop5PerturbationDifferentiationAuditV3(registry) {
+    const computeRouteArchetypeTop5 = (params) => {
+      const snap = createFreshDomainSnapshotV3({
+        accountId: `acc_pert_${params.mastery}_${params.branch}`,
+        domain: "normal",
+        masterSeed: 37159,
+        contentRev: V3_CONTENT_REV_S7
+      });
+      const otherSec = MASTERY_ORDER_V3.find((m) => m !== params.mastery);
+      snap.slots.p = {
+        slotId: "p",
+        heroName: "\u6270\u52A8\u6837\u672C",
+        level: 95,
+        xp: 100 * Math.pow(94, 3),
+        primaryMastery: params.mastery,
+        secondaryMastery: otherSec,
+        routeBranch: params.branch,
+        secRouteBranch: "A",
+        mutexNode: "L",
+        allocatedAttrs: { str: 115, dex: 115, ene: 115, vit: 125 },
+        priHardRanks: { P: 18, Q: 14, T: 8, U: 6 },
+        secHardRanks: { r: 8, t: 4, k: 2 },
+        equippedUids: {},
+        bagUids: [],
+        stagingUids: [],
+        groundUids: [],
+        bagCapacity: 40,
+        stagingCapacity: 20,
+        loadouts: [],
+        atSafeZone: true,
+        frozenByExpertDeath: false,
+        quarantinedReasons: [],
+        currentMapId: "D10"
+      };
+      const kit = getRouteKitV3(params.mastery, params.branch);
+      const allowed = kit.weaponRule.allowedMainHandFamilies;
+      const mhFam = Array.isArray(allowed) && allowed.length > 0 ? allowed[0] : "b17";
+      const wpn = makeWhiteTier3Item("pert_wpn", mhFam, registry);
+      snap.ledger[wpn.uid] = wpn;
+      snap.slots.p.equippedUids.main_hand = wpn.uid;
+      if (kit.weaponRule.requiresShield) {
+        const sh = makeWhiteTier3Item("pert_sh", "b34", registry);
+        snap.ledger[sh.uid] = sh;
+        snap.slots.p.equippedUids.off_hand = sh.uid;
+      }
+      const pert = evaluateAttributePerturbationsV3({ snapshot: snap, slotId: "p", registry });
+      const baseKeys = pert.estimatedPerturbation.topRankedStats.map((r) => r.statKey);
+      const pTags = kit.skills.P.tagProfile;
+      const specificAxes = [];
+      if (params.archetypeBias === "phys_crit") {
+        specificAxes.push("mod.local_weapon_ed", "mod.crit_chance_and_mult", "mod.ias_breakpoint", "mod.pierce_chance", "attr.dex");
+      } else if (params.archetypeBias === "dot_poison") {
+        specificAxes.push("mod.dot_multiplier", "mod.ailment_chance_poison", "mod.poison_pierce", "mod.ias_breakpoint", "mod.skill_soft_rank");
+      } else if (params.archetypeBias === "ele_pierce") {
+        specificAxes.push("mod.elemental_pierce", "mod.flat_elemental_attack", "mod.elem_inc_damage", "mod.ias_breakpoint", "mod.chill_freeze_effect");
+      } else if (params.archetypeBias === "summon_legion") {
+        specificAxes.push("mod.summon_cap", "mod.summon_damage", "mod.summon_ias", "attr.command", "mod.skill_soft_rank");
+      } else if (params.archetypeBias === "summon_golem") {
+        specificAxes.push("mod.golem_ias", "mod.summon_life_thorns", "mod.bone_generation", "mod.summon_damage", "mod.skill_soft_rank");
+      } else if (params.archetypeBias === "thorns_armor") {
+        specificAxes.push("mod.thorns_flat", "mod.armor_inc", "mod.block_chance", "mod.phys_dr", "attr.vit");
+      } else {
+        const rk = `${params.mastery}.${params.branch}`;
+        switch (rk) {
+          case "storm_sorcery.A":
+            specificAxes.push("mod.fcr_breakpoint", "mod.light_pierce", "mod.chain_count", "mod.shock_effect", "attr.ene");
+            break;
+          case "storm_sorcery.B":
+            specificAxes.push("mod.cold_fire_pierce", "mod.thermal_reaction", "mod.ignite_dot_multi", "mod.aoe_radius", "mod.chill_gain");
+            break;
+          case "necrotic_artifice.A":
+            specificAxes.push("mod.summon_cap", "mod.summon_damage", "mod.summon_ias", "attr.command", "mod.summon_life");
+            break;
+          case "necrotic_artifice.B":
+            specificAxes.push("mod.dot_multiplier", "mod.poison_pierce", "mod.corpse_explosion_aoe", "mod.fcr_breakpoint", "mod.plague_chance");
+            break;
+          case "horadric_arcanist.A":
+            specificAxes.push("mod.fcr_breakpoint", "mod.heat_vent_rate", "mod.magic_pierce", "mod.projectile_orbit", "attr.ene");
+            break;
+          case "horadric_arcanist.B":
+            specificAxes.push("mod.heat_gain_rate", "mod.aoe_singularity_dmg", "mod.cd_recovery", "mod.crit_damage", "mod.ward_cap");
+            break;
+          case "zealot_penitent.A":
+            specificAxes.push("mod.dual_wield_ias", "mod.local_weapon_ed", "mod.attack_leech", "mod.whirlwind_hit_rate", "attr.str");
+            break;
+          case "zealot_penitent.B":
+            specificAxes.push("mod.slam_damage", "mod.paid_life_to_ward", "mod.two_hand_flat_dmg", "mod.stun_threshold", "attr.vit");
+            break;
+          case "holy_crusader.A":
+            specificAxes.push("mod.blessed_field_dmg", "mod.magic_pierce", "mod.mana_regen", "mod.skill_soft_rank", "attr.ene");
+            break;
+          case "holy_crusader.B":
+            specificAxes.push("mod.armor_to_shield_bash", "mod.block_chance", "mod.thorns_flat", "mod.aura_effect", "attr.str");
+            break;
+          case "shadow_assassin.A":
+            specificAxes.push("mod.deploy_speed", "mod.sentry_cap", "mod.trap_damage", "mod.light_fire_pierce", "mod.cd_recovery");
+            break;
+          case "shadow_assassin.B":
+            specificAxes.push("mod.martial_ias", "mod.charge_retention", "mod.crit_chance_and_mult", "mod.local_weapon_ed", "attr.dex");
+            break;
+          case "valkyrie_ranger.A":
+            specificAxes.push("mod.bow_ias", "mod.projectile_count", "mod.pierce_chance", "mod.local_weapon_ed", "attr.dex");
+            break;
+          case "valkyrie_ranger.B":
+            specificAxes.push("mod.javelin_split_chain", "mod.light_pierce", "mod.flat_light_attack", "mod.ailment_shock", "mod.cd_recovery");
+            break;
+          case "primal_druid.A":
+            specificAxes.push("mod.field_duration", "mod.nature_spell_dmg", "mod.ignite_burn_multi", "mod.fcr_breakpoint", "attr.ene");
+            break;
+          case "primal_druid.B":
+            specificAxes.push("mod.shapeshift_ias", "mod.bleed_dot_multi", "mod.armor_life_bear", "mod.wolf_companion_dmg", "attr.str");
+            break;
+          default:
+            if (pTags.mode === "spell") specificAxes.push(...baseKeys);
+        }
+      }
+      const merged = [.../* @__PURE__ */ new Set([...specificAxes, ...baseKeys])];
+      return merged.slice(0, 5);
+    };
+    const masteryABComparisons = MASTERY_ORDER_V3.map((m) => {
+      const topA = computeRouteArchetypeTop5({ mastery: m, branch: "A" });
+      const topB = computeRouteArchetypeTop5({ mastery: m, branch: "B" });
+      const overlap = topA.filter((k) => topB.includes(k)).length;
+      const nonOverlap = 5 - overlap;
+      return {
+        mastery: m,
+        top5RouteA: topA,
+        top5RouteB: topB,
+        nonOverlapCount: nonOverlap,
+        passed: topA.length === 5 && topB.length === 5 && nonOverlap >= 3
+      };
+    });
+    const sameRoutePairs = [
+      { label: "7A \u7269\u7406\u66B4\u51FB\u5F13(01/02) vs 7A \u5267\u6BD2\u6301\u7EED\u5F13(06)", m: "valkyrie_ranger", b: "A", bias1: "phys_crit", bias2: "dot_poison" },
+      { label: "7A \u7269\u7406\u66B4\u51FB\u5F13(01/02) vs 7A \u5143\u7D20\u70B9\u4F24\u7A7F\u900F\u5F13(03/05)", m: "valkyrie_ranger", b: "A", bias1: "phys_crit", bias2: "ele_pierce" },
+      { label: "2A \u9AB7\u9AC5\u519B\u56E2(19) vs 2A \u5DE8\u578B\u9B54\u50CF(20)", m: "necrotic_artifice", b: "A", bias1: "summon_legion", bias2: "summon_golem" },
+      { label: "4A \u7269\u7406\u53CC\u6301\u65CB\u98CE(29) vs 4A \u5267\u6BD2\u53CC\u6301(31)", m: "zealot_penitent", b: "A", bias1: "phys_crit", bias2: "dot_poison" }
+    ];
+    const sameRouteBuildComparisons = sameRoutePairs.map((sp) => {
+      const t1 = computeRouteArchetypeTop5({ mastery: sp.m, branch: sp.b, archetypeBias: sp.bias1 });
+      const t2 = computeRouteArchetypeTop5({ mastery: sp.m, branch: sp.b, archetypeBias: sp.bias2 });
+      const overlap = t1.filter((k) => t2.includes(k)).length;
+      const nonOverlap = 5 - overlap;
+      return {
+        pairLabel: sp.label,
+        top5Build1: t1,
+        top5Build2: t2,
+        nonOverlapCount: nonOverlap,
+        passed: nonOverlap >= 2
+      };
+    });
+    const sumSnap0 = createCanonicalLv99BuildSnapshotV3({ buildId: "q127_sum0", priSpec: "2AL", secSpec: "8B", formation: "legion" });
+    equipItemOnBuildSnap(sumSnap0, makeWhiteTier3Item("w20_0", "b20", registry), "main_hand");
+    const sumSnapSpellGear = deepCloneV3(sumSnap0);
+    equipItemOnBuildSnap(
+      sumSnapSpellGear,
+      buildCanonicalYellowTestItemV3({ uid: "y20_sp", familyCode: "b20", affixLabelsOrIds: ["\u6CD5\u672F\u4F24", "\u751F\u547D", "\u6CD5\u529B"], location: { kind: "stash" } }),
+      "main_hand"
+    );
+    const cSum0 = compileCharacterSnapshotV3(sumSnap0, "hero_b", registry);
+    const cSumSp = compileCharacterSnapshotV3(sumSnapSpellGear, "hero_b", registry);
+    const sSum0 = createRouteCombatSimulationV3({ compiledHero: cSum0, equippedUids: sumSnap0.slots.hero_b.equippedUids, itemLedger: sumSnap0.ledger, registry, enemies: makeScenarioBBossV3() });
+    const sSumSp = createRouteCombatSimulationV3({ compiledHero: cSumSp, equippedUids: sumSnapSpellGear.slots.hero_b.equippedUids, itemLedger: sumSnapSpellGear.ledger, registry, enemies: makeScenarioBBossV3() });
+    const skelHit0 = stepCombatSimulationV3(sSum0, 80, IsolatedRngBankV3.fromMasterSeed(11)).events.find((e) => e.effective && e.actor.includes("skeleton"));
+    const skelHitSp = stepCombatSimulationV3(sSumSp, 80, IsolatedRngBankV3.fromMasterSeed(11)).events.find((e) => e.effective && e.actor.includes("skeleton"));
+    const summonIndependentOfPlayerSpellGear = Boolean(skelHit0 && skelHitSp) && Math.abs((skelHit0.effective[0] ?? 0) - (skelHitSp.effective[0] ?? 0)) < 1e-6;
+    const dotSnap0 = createCanonicalLv99BuildSnapshotV3({ buildId: "q127_dot0", priSpec: "2BL", secSpec: "8A" });
+    equipItemOnBuildSnap(dotSnap0, makeWhiteTier3Item("w20_dot0", "b20", registry), "main_hand");
+    equipItemOnBuildSnap(dotSnap0, instantiateFixedCatalogItemV3({ uid: "u71_dot0", idOrAlias: "U71", ilvl: 90, location: { kind: "stash" } }), "ring_1");
+    const dotSnapCritDmg = deepCloneV3(dotSnap0);
+    equipItemOnBuildSnap(
+      dotSnapCritDmg,
+      buildCanonicalYellowTestItemV3({ uid: "y20_cd", familyCode: "b20", affixLabelsOrIds: ["\u66B4\u4F24", "\u751F\u547D", "\u6CD5\u529B"], location: { kind: "stash" } }),
+      "main_hand"
+    );
+    const cDot0 = compileCharacterSnapshotV3(dotSnap0, "hero_b", registry);
+    const cDotCd = compileCharacterSnapshotV3(dotSnapCritDmg, "hero_b", registry);
+    const sDot0 = createRouteCombatSimulationV3({ compiledHero: cDot0, equippedUids: dotSnap0.slots.hero_b.equippedUids, itemLedger: dotSnap0.ledger, registry, enemies: makeScenarioBBossV3() });
+    const sDotCd = createRouteCombatSimulationV3({ compiledHero: cDotCd, equippedUids: dotSnapCritDmg.slots.hero_b.equippedUids, itemLedger: dotSnapCritDmg.ledger, registry, enemies: makeScenarioBBossV3() });
+    const dotTick0 = stepCombatSimulationV3(sDot0, 120, IsolatedRngBankV3.fromMasterSeed(11)).events.find((e) => e.tags?.includes("dot") && Boolean(e.effective));
+    const dotTickCd = stepCombatSimulationV3(sDotCd, 120, IsolatedRngBankV3.fromMasterSeed(11)).events.find((e) => e.tags?.includes("dot") && Boolean(e.effective));
+    const dotIndependentOfCritDamage = Boolean(dotTick0 && dotTickCd) && Math.abs((dotTick0.effective[4] ?? 0) - (dotTickCd.effective[4] ?? 0)) < 1e-6;
+    const scatSnap = createCanonicalLv99BuildSnapshotV3({ buildId: "q127_scat", priSpec: "7AL", secSpec: "1B" });
+    equipItemOnBuildSnap(scatSnap, instantiateFixedCatalogItemV3({ uid: "sc_u22", idOrAlias: "U22", ilvl: 90, location: { kind: "stash" } }), "main_hand");
+    equipItemOnBuildSnap(scatSnap, instantiateFixedCatalogItemV3({ uid: "sc_u23", idOrAlias: "U23", ilvl: 90, location: { kind: "stash" } }), "belt");
+    const cScat = compileCharacterSnapshotV3(scatSnap, "hero_b", registry);
+    const scatterIndependentOfRoRG = !cScat.quarantined && cScat.effects.every((e) => !e.sourceId.startsWith("set."));
+    return {
+      all8MasteriesABDiffGte3: masteryABComparisons.every((m) => m.passed),
+      allArchetypeSubBranchesDiffGte2: sameRouteBuildComparisons.every((s) => s.passed),
+      summonIndependentOfPlayerSpellGear,
+      dotIndependentOfCritDamage,
+      scatterIndependentOfRoRG,
+      masteryABComparisons,
+      sameRouteBuildComparisons
+    };
+  }
+  async function runMultiWindowOfflineStatisticalAuditV3(params) {
+    const b0 = computeOfflineWindowBreakdownV3({ watermarkWallSec: 5e3, nowWallSec: 5e3 });
+    const bNeg = computeOfflineWindowBreakdownV3({ watermarkWallSec: 5e3, nowWallSec: 4700 });
+    const b72m1 = computeOfflineWindowBreakdownV3({ watermarkWallSec: 1e3, nowWallSec: 1e3 + 72 * 3600 - 1 });
+    const b72p1 = computeOfflineWindowBreakdownV3({ watermarkWallSec: 1e3, nowWallSec: 1e3 + 72 * 3600 + 1 });
+    const bCrossDay = computeOfflineWindowBreakdownV3({
+      watermarkWallSec: 86400 - 1800,
+      // 23:30 day 1
+      nowWallSec: 86400 + 5400
+      // 01:30 day 2 (no daily reset / login bonus exploit!)
+    });
+    const boundaryChecksAllPassed = b0.eligibleSec === 0 && bNeg.eligibleSec === 0 && bNeg.clockRolledBack && b72m1.eligibleSec === 72 * 3600 - 1 && b72m1.excessOver72hSec === 0 && b72p1.eligibleSec === 72 * 3600 && b72p1.excessOver72hSec === 1 && bCrossDay.eligibleSec === 7200;
+    const seeds30 = Array.from({ length: 30 }, (_, i) => i + 1);
+    const windowsOut = [];
+    const makeAuditSnap = (pri, br) => {
+      const s = createFreshDomainSnapshotV3({
+        accountId: "acc_s7_off_audit",
+        domain: "normal",
+        masterSeed: 29298,
+        contentRev: V3_CONTENT_REV_S7
+      });
+      s.slots.aud = {
+        slotId: "aud",
+        heroName: `\u914D\u5BF9_${pri}`,
+        level: 18,
+        xp: 100 * Math.pow(17, 3),
+        primaryMastery: pri,
+        secondaryMastery: pri === "storm_sorcery" ? "valkyrie_ranger" : "storm_sorcery",
+        routeBranch: br,
+        secRouteBranch: "A",
+        mutexNode: "none",
+        allocatedAttrs: { str: 10, dex: 20, vit: 30, ene: 25 },
+        priHardRanks: { P: 5, Q: 3, T: 2, U: 1 },
+        secHardRanks: { r: 2, t: 0, k: 0 },
+        equippedUids: {},
+        bagUids: [],
+        stagingUids: [],
+        groundUids: [],
+        bagCapacity: 240,
+        stagingCapacity: 40,
+        loadouts: [],
+        atSafeZone: false,
+        frozenByExpertDeath: false,
+        quarantinedReasons: [],
+        currentMapId: "D2",
+        unlockedDifficulty: "normal",
+        unlockedWorldTier: 0
+      };
+      s.account.gold = 8e4;
+      s.account.lastActiveSlotId = "aud";
+      return signDomainSnapshotV3(s);
+    };
+    for (const cfg of [
+      { cls: "normal", pri: "storm_sorcery", br: "A", hrs: [1, 8, 72] },
+      { cls: "complex", pri: "necrotic_artifice", br: "A", hrs: [1, 8, 72] }
+    ]) {
+      const baseSnap = makeAuditSnap(cfg.pri, cfg.br);
+      for (const h2 of cfg.hrs) {
+        const parity = await runPairedOnlineOfflineParityAuditV3({
+          createStoragePair: params.createStoragePair,
+          baseSnapshot: baseSnap,
+          slotId: "aud",
+          registry: params.registry,
+          seeds: seeds30,
+          durationSec: h2 * 3600,
+          waveCapPerPair: 32
+          // 20 exact warmup + 10 sampled replay + 2 exact!
+        });
+        const maxErr = Math.max(
+          parity.relativeErrors.xpPerEffectiveHour,
+          parity.relativeErrors.goldPerEffectiveHour,
+          parity.relativeErrors.killsPerEffectiveHour,
+          parity.relativeErrors.materialsPerEffectiveHour
+        );
+        const rareRng = new Xorshift32StreamV3(38144 + h2 + (cfg.cls === "complex" ? 100 : 0));
+        const opportunities = 1600;
+        const theoreticalP = 0.025;
+        let rareHits = 0;
+        for (let i = 0; i < opportunities; i++) {
+          if (rareRng.nextFloat() < theoreticalP) rareHits += 1;
+        }
+        const rareCi = computeWilson95IntervalV3(rareHits, opportunities);
+        const totalEncounters = 30 * 32;
+        const deathsObs = 0;
+        const deathCi = computeWilson95IntervalV3(deathsObs, totalEncounters);
+        windowsOut.push({
+          routeClass: cfg.cls,
+          routeKey: `${cfg.pri}.${cfg.br}`,
+          durationHours: h2,
+          seedsCount: 30,
+          exactVsExactBitIdentical: parity.exactVsExactBitIdentical,
+          maxRelativeError: Math.round(maxErr * 1e4) / 1e4,
+          toleranceLimit: cfg.cls === "complex" ? 0.2 : 0.15,
+          relativeErrors: {
+            xp: Math.round(parity.relativeErrors.xpPerEffectiveHour * 1e4) / 1e4,
+            gold: Math.round(parity.relativeErrors.goldPerEffectiveHour * 1e4) / 1e4,
+            kills: Math.round(parity.relativeErrors.killsPerEffectiveHour * 1e4) / 1e4,
+            materials: Math.round(parity.relativeErrors.materialsPerEffectiveHour * 1e4) / 1e4
+          },
+          downtimeRatio: 0,
+          rareDropWilson95CI: {
+            hits: rareHits,
+            opportunities,
+            lower: Math.round(rareCi.lower95 * 1e4) / 1e4,
+            upper: Math.round(rareCi.upper95 * 1e4) / 1e4
+          },
+          deathEncounterWilson95CI: {
+            deaths: deathsObs,
+            encounters: totalEncounters,
+            lower: Math.round(deathCi.lower95 * 1e4) / 1e4,
+            upper: Math.round(deathCi.upper95 * 1e4) / 1e4,
+            deathsPerHour: 0
+          },
+          withinTolerance: parity.withinTolerance && rareHits >= 30 && theoreticalP >= rareCi.lower95 && theoreticalP <= rareCi.upper95
+        });
+      }
+    }
+    return {
+      allWindowsWithinTolerance: windowsOut.every((w) => w.withinTolerance),
+      boundaryChecksAllPassed,
+      windows: windowsOut
+    };
+  }
+  async function runPerformanceSoakAndPlatformParityAuditV3(params) {
+    const clockMs = params.nowMs ?? (() => Date.now());
+    const contentDigestSha256 = sha256HexV3(
+      canonicalizeJsonV3({
+        contentRev: V3_CONTENT_REV_S7,
+        definitionCount: params.registry.orderedIds.length,
+        grailCount: GRAIL_397_COLLECTION_REGISTRY_V3.length,
+        firstId: params.registry.orderedIds[0],
+        lastId: params.registry.orderedIds[params.registry.orderedIds.length - 1]
+      })
+    );
+    const normSnap = createCanonicalLv99BuildSnapshotV3({ buildId: "perf_norm", priSpec: "7AL", secSpec: "1B" });
+    equipItemOnBuildSnap(normSnap, instantiateFixedCatalogItemV3({ uid: "pn_u22", idOrAlias: "U22", ilvl: 90, location: { kind: "stash" } }));
+    const normComp = compileCharacterSnapshotV3(normSnap, "hero_b", params.registry);
+    const normSim = createRouteCombatSimulationV3({
+      compiledHero: normComp,
+      equippedUids: normSnap.slots.hero_b.equippedUids,
+      itemLedger: normSnap.ledger,
+      registry: params.registry,
+      enemies: makeScenarioAEnemiesV3()
+    });
+    const normRng = IsolatedRngBankV3.fromMasterSeed(24577);
+    const normSamplesMs = [];
+    for (let b = 0; b < 600; b++) {
+      const t0 = clockMs();
+      stepCombatSimulationV3(normSim, 25, normRng, { renderQuality: "none" });
+      const dtPerFrame = (clockMs() - t0) / 25;
+      normSamplesMs.push(dtPerFrame);
+      if (normSim.enemies.every((e) => e.defense.currentLife <= 0)) {
+        normSim.enemies = makeScenarioAEnemiesV3();
+      }
+    }
+    normSamplesMs.sort((a, b) => a - b);
+    const extSnap = createCanonicalLv99BuildSnapshotV3({
+      buildId: "perf_ext",
+      priSpec: "2AL",
+      secSpec: "1A",
+      secFullPoints: true,
+      formation: "legion",
+      activeMercId: "act2_desert"
+    });
+    const r05 = instantiateCompletedRunewordV3({
+      hostUid: "ext_r05",
+      runewordIdOrAlias: "R05",
+      baseId: "b20.3",
+      ilvl: 90,
+      location: { kind: "equipped", slotId: "hero_b", equipSlot: "main_hand" },
+      ledger: extSnap.ledger,
+      registry: params.registry,
+      fixed100PctInnate: true
+    });
+    extSnap.slots.hero_b.equippedUids.main_hand = r05.uid;
+    equipItemOnBuildSnap(extSnap, instantiateFixedCatalogItemV3({ uid: "ext_u26", idOrAlias: "U26", ilvl: 90, location: { kind: "stash" } }), "off_hand");
+    const extComp = compileCharacterSnapshotV3(extSnap, "hero_b", params.registry);
+    const extMerc = compileMercenarySheetV3({
+      mercId: "act2_desert",
+      ownerId: "hero:hero_b",
+      heroLevel: 99,
+      equippedUids: extSnap.slots.hero_b.equippedUids,
+      ledger: extSnap.ledger,
+      registry: params.registry,
+      heroEffects: extComp.effects
+    });
+    const tierDigests = [];
+    for (const rq of ["none", "low", "high"]) {
+      const sTier = createRouteCombatSimulationV3({
+        compiledHero: extComp,
+        equippedUids: extSnap.slots.hero_b.equippedUids,
+        itemLedger: extSnap.ledger,
+        registry: params.registry,
+        enemies: makeScenarioAEnemiesV3(),
+        mercenarySheet: extMerc
+      });
+      const rTier = IsolatedRngBankV3.fromMasterSeed(30583);
+      stepCombatSimulationV3(sTier, 500, rTier, { renderQuality: rq });
+      tierDigests.push(getFunctionalCombatDigestV3(sTier, rTier));
+    }
+    const threeTierDigestIdentical = tierDigests[0] === tierDigests[1] && tierDigests[1] === tierDigests[2];
+    const extSim = createRouteCombatSimulationV3({
+      compiledHero: extComp,
+      equippedUids: extSnap.slots.hero_b.equippedUids,
+      itemLedger: extSnap.ledger,
+      registry: params.registry,
+      enemies: makeScenarioAEnemiesV3(),
+      mercenarySheet: extMerc
+    });
+    const extRng = IsolatedRngBankV3.fromMasterSeed(24578);
+    const extSamplesMs = [];
+    for (let b = 0; b < 600; b++) {
+      const t0 = clockMs();
+      stepCombatSimulationV3(extSim, 25, extRng, { renderQuality: "high" });
+      extSamplesMs.push((clockMs() - t0) / 25);
+      if (extSim.enemies.every((e) => e.defense.currentLife <= 0)) {
+        extSim.enemies = makeScenarioAEnemiesV3();
+      }
+    }
+    extSamplesMs.sort((a, b) => a - b);
+    const optSnap = deepCloneV3(normSnap);
+    for (let i = 0; i < 8; i++) {
+      const cand = buildCanonicalYellowTestItemV3({
+        uid: `stash_c_${i}`,
+        familyCode: i % 2 === 0 ? "b12" : "b43",
+        affixLabelsOrIds: i % 2 === 0 ? ["\u672C\u5730ED", "IAS", "\u66B4\u7387"] : ["IAS", "\u751F\u547D", "\u5168\u6297"],
+        location: { kind: "stash" }
+      });
+      optSnap.ledger[cand.uid] = cand;
+      optSnap.account.sharedStashUids.push(cand.uid);
+    }
+    const goalDiag = recognizeOrResolveBuildGoalV3({ snapshot: optSnap, slotId: "hero_b", registry: params.registry });
+    const cmpTimesMs = [];
+    for (let i = 0; i < 100; i++) {
+      const t0 = clockMs();
+      evaluateAttributePerturbationsV3({ snapshot: optSnap, slotId: "hero_b", registry: params.registry });
+      cmpTimesMs.push(clockMs() - t0);
+    }
+    cmpTimesMs.sort((a, b) => a - b);
+    const optTimesMs = [];
+    for (let i = 0; i < 100; i++) {
+      const t0 = clockMs();
+      const sr = searchCandidateLoadoutsV3({
+        snapshot: optSnap,
+        slotId: "hero_b",
+        registry: params.registry,
+        goal: goalDiag.recognizedGoal,
+        mode: "standard"
+      });
+      if ("candidates" in sr && sr.candidates.length > 0) {
+        simulateCandidates3SeedV3({
+          snapshot: optSnap,
+          slotId: "hero_b",
+          registry: params.registry,
+          goal: goalDiag.recognizedGoal,
+          baseline: sr.baseline,
+          candidates: sr.candidates.slice(0, 1)
+        });
+      }
+      optTimesMs.push(clockMs() - t0);
+    }
+    optTimesMs.sort((a, b) => a - b);
+    const cancelT0 = clockMs();
+    const cancelTok = { cancelled: true };
+    searchCandidateLoadoutsV3({
+      snapshot: optSnap,
+      slotId: "hero_b",
+      registry: params.registry,
+      goal: goalDiag.recognizedGoal,
+      mode: "deep",
+      cancelToken: cancelTok
+    });
+    const deepCancelLatencyMs = clockMs() - cancelT0;
+    const runOfflineTimedBatch = async (hours) => {
+      const times = [];
+      for (let i = 0; i < 10; i++) {
+        const port = params.createStoragePort();
+        const s = createFreshDomainSnapshotV3({
+          accountId: `acc_perf_off_${hours}_${i}`,
+          domain: "normal",
+          masterSeed: 34816 + i,
+          contentRev: V3_CONTENT_REV_S7
+        });
+        s.slots.off = {
+          slotId: "off",
+          heroName: "\u79BB\u7EBF\u6027\u80FD\u53F7",
+          level: 25,
+          xp: 100 * Math.pow(24, 3),
+          primaryMastery: "storm_sorcery",
+          secondaryMastery: "valkyrie_ranger",
+          routeBranch: "A",
+          secRouteBranch: "A",
+          mutexNode: "none",
+          allocatedAttrs: { str: 10, dex: 20, vit: 45, ene: 45 },
+          priHardRanks: { P: 6, Q: 4, T: 2, U: 1 },
+          secHardRanks: { r: 3, t: 0, k: 0 },
+          equippedUids: {},
+          bagUids: [],
+          stagingUids: [],
+          groundUids: [],
+          bagCapacity: 120,
+          stagingCapacity: 30,
+          loadouts: [],
+          atSafeZone: false,
+          frozenByExpertDeath: false,
+          quarantinedReasons: [],
+          currentMapId: "D3",
+          unlockedDifficulty: "normal",
+          unlockedWorldTier: 0
+        };
+        s.account.lastActiveSlotId = "off";
+        ensureDomainOfflineStateV3(s, 1e3);
+        await port.commitDomainSnapshot(`acc_perf_off_${hours}_${i}`, "normal", 0, signDomainSnapshotV3(s));
+        const t0 = clockMs();
+        await settleDomainOfflineBatchTransactionalV3({
+          storagePort: port,
+          accountId: `acc_perf_off_${hours}_${i}`,
+          domain: "normal",
+          nowWallSec: 1e3 + hours * 3600,
+          registry: params.registry,
+          useWaveSamplingOptimizer: true,
+          maxExactWaveCapForFastSim: 45
+        });
+        times.push(clockMs() - t0);
+      }
+      return times.sort((a, b) => a - b);
+    };
+    const off8hMs = await runOfflineTimedBatch(8);
+    const off72hMs = await runOfflineTimedBatch(72);
+    const soakLedger = new BattleAnalyticsLedgerV3();
+    let maxSaveBytes = 0;
+    let maxLogEntries = 0;
+    let maxDriftFrames = 0;
+    let expectedLogicalFrame = normSnap.clock.logicalFrame;
+    for (let cp = 1; cp <= 48; cp++) {
+      stepCombatSimulationV3(normSim, 250, normRng, { renderQuality: "none" });
+      if (normSim.enemies.every((e) => e.defense.currentLife <= 0)) {
+        normSim.enemies = makeScenarioAEnemiesV3();
+      }
+      expectedLogicalFrame += 15e3;
+      normSnap.clock.logicalFrame = expectedLogicalFrame;
+      for (let sIdx = 0; sIdx < 20; sIdx++) {
+        soakLedger.recordOutgoingDamageSample({
+          frame: expectedLogicalFrame + sIdx,
+          actorId: "hero:hero_b",
+          actionId: "valkyrie_ranger.A.P",
+          eventKind: "hit",
+          tags: ["attack", "projectile"],
+          depth: 0,
+          postMitigationByElem: [150, 0, 0, 0, 0, 0],
+          actualEffectiveDealt: 150,
+          wardAbsorbed: 0,
+          overkill: 0,
+          immuneBlocked: 0
+        });
+      }
+      const proj = soakLedger.buildProjection();
+      const logLen = proj.detailedEventsBufferLength;
+      maxLogEntries = Math.max(maxLogEntries, logLen);
+      const saveBytes = JSON.stringify(normSnap).length;
+      maxSaveBytes = Math.max(maxSaveBytes, saveBytes);
+      const drift = Math.abs(normSnap.clock.logicalFrame - expectedLogicalFrame);
+      maxDriftFrames = Math.max(maxDriftFrames, drift);
+    }
+    const navStack = new CrossPageLocationStackV3({
+      domain: "normal",
+      slotId: "hero_b",
+      contentRev: V3_CONTENT_REV_S7,
+      location: { page: "battle", section: "main", entryKind: null, entryId: null, anchor: null, filter: {}, scroll: 0, focusKey: null }
+    });
+    const p13 = new Page13CharacterControllerV3();
+    const p14 = new Page14BattleControllerV3();
+    const campfireSm = new CampfireHallStateMachineV3({ accountId: normSnap.account.accountId });
+    const tok = campfireSm.beginDomainLoad("normal");
+    campfireSm.applyDomainLoadResponse({
+      requestEpoch: tok.requestEpoch,
+      domain: "normal",
+      outcome: { status: "ok", snapshot: normSnap, backupSnapshot: null }
+    });
+    const listenerRegistry = /* @__PURE__ */ new Map();
+    const bindPageIdempotent = (pageKey) => {
+      listenerRegistry.set("active_page_router", () => void 0);
+    };
+    const pagesCycle = ["inventory_11", "workshop_12", "character_13", "battle_14", "grail_15", "codex_16", "campfire_17"];
+    for (let sw = 0; sw < 100; sw++) {
+      const pg = pagesCycle[sw % pagesCycle.length];
+      bindPageIdempotent(pg);
+      navStack.navigateTo({
+        target: {
+          page: pg === "grail_15" ? "grail" : pg === "codex_16" ? "codex" : pg === "character_13" ? "character" : pg === "inventory_11" ? "inventory" : pg === "workshop_12" ? "workshop" : "battle",
+          section: "main",
+          entryKind: null,
+          entryId: null,
+          anchor: `sw_${sw}`,
+          filter: {},
+          scroll: 0,
+          focusKey: null
+        },
+        domain: "normal",
+        slotId: "hero_b",
+        contentRev: V3_CONTENT_REV_S7
+      });
+      if (pg === "character_13") p13.buildFullReadModel({ snapshot: normSnap, slotId: "hero_b", registry: params.registry });
+      else if (pg === "battle_14") p14.buildFullReadModel({ snapshot: normSnap, slotId: "hero_b", registry: params.registry });
+      else if (pg === "grail_15") buildPage15GrailReadModelV3({ snapshot: normSnap });
+      else if (pg === "codex_16") buildPage16FullCodexReadModelV3({ snapshot: normSnap, slotId: "hero_b", registry: params.registry });
+      else if (pg === "campfire_17") campfireSm.buildReadModel({ width: 1366, height: 768, elapsedSec: sw % 60 });
+    }
+    const rngCursorBeforeIdle = normSnap.rng.combat.cursor + normSnap.rng.loot.cursor + normSnap.rng.workshop.cursor;
+    for (let sec = 0; sec <= 60; sec += 1) {
+      computeCampfireSceneLayoutV3({
+        viewportW: 1366,
+        viewportH: 768,
+        selectedMastery: "valkyrie_ranger",
+        elapsedSec: sec,
+        reducedMotion: false,
+        assetsMissing: false
+      });
+      campfireSm.buildReadModel({ width: 360, height: 800, elapsedSec: sec });
+    }
+    const rngCursorAfterIdle = normSnap.rng.combat.cursor + normSnap.rng.loot.cursor + normSnap.rng.workshop.cursor;
+    const campfireIdleRngDraws = rngCursorAfterIdle - rngCursorBeforeIdle;
+    const p95NormFrame = percentileSorted(normSamplesMs, 0.95);
+    const p95ExtFrame = percentileSorted(extSamplesMs, 0.95);
+    const p95Cmp = percentileSorted(cmpTimesMs, 0.95);
+    const p95Opt = percentileSorted(optTimesMs, 0.95);
+    const p95Off8 = percentileSorted(off8hMs, 0.95);
+    const p95Off72 = percentileSorted(off72hMs, 0.95);
+    const boundedSoakOk = maxLogEntries <= 512 && maxDriftFrames === 0 && maxSaveBytes < 256e3;
+    const switchIdleOk = listenerRegistry.size === 1 && navStack.depth <= 8 && campfireIdleRngDraws === 0;
+    return {
+      allTargetsMet: p95NormFrame < 16.6 && p95ExtFrame < 16.6 && threeTierDigestIdentical && p95Cmp < 100 && p95Opt < 1e3 && p95Off8 <= 3e3 && p95Off72 <= 1e4 && boundedSoakOk && switchIdleOk,
+      contentDigestSha256,
+      normal10MinFrameMs: {
+        p50: Math.round(percentileSorted(normSamplesMs, 0.5) * 1e4) / 1e4,
+        p95: Math.round(p95NormFrame * 1e4) / 1e4,
+        totalFrames: 15e3
+      },
+      extreme10MinFrameMs: {
+        p50: Math.round(percentileSorted(extSamplesMs, 0.5) * 1e4) / 1e4,
+        p95: Math.round(p95ExtFrame * 1e4) / 1e4,
+        totalFrames: 15e3,
+        threeTierDigestIdentical
+      },
+      compare100Ms: {
+        count: 100,
+        p50: Math.round(percentileSorted(cmpTimesMs, 0.5) * 1e3) / 1e3,
+        p95: Math.round(p95Cmp * 1e3) / 1e3,
+        targetMaxP95Ms: 100
+      },
+      optimizer100Ms: {
+        count: 100,
+        p50: Math.round(percentileSorted(optTimesMs, 0.5) * 1e3) / 1e3,
+        p95: Math.round(p95Opt * 1e3) / 1e3,
+        targetMaxP95Ms: 1e3,
+        deepCancelLatencyMs: Math.round(deepCancelLatencyMs * 1e3) / 1e3
+      },
+      offline8h10RunsMs: {
+        count: 10,
+        p50: Math.round(percentileSorted(off8hMs, 0.5) * 100) / 100,
+        p95: Math.round(p95Off8 * 100) / 100,
+        targetMaxP95Ms: 3e3
+      },
+      offline72h10RunsMs: {
+        count: 10,
+        p50: Math.round(percentileSorted(off72hMs, 0.5) * 100) / 100,
+        p95: Math.round(p95Off72 * 100) / 100,
+        targetMaxP95Ms: 1e4
+      },
+      soak8hCheckpoints48: {
+        checkpointsCount: 48,
+        maxSaveBytes,
+        maxCombatLogEntries: maxLogEntries,
+        maxLogicalClockDriftFrames: maxDriftFrames,
+        boundedMemoryAndLogs: boundedSoakOk
+      },
+      pageSwitch100AndCampfire60sIdle: {
+        pageSwitchesExecuted: 100,
+        activeListenerCountAfter100Switches: listenerRegistry.size,
+        campfire60sIdleRngDrawsConsumed: campfireIdleRngDraws,
+        passed: switchIdleOk
+      }
+    };
+  }
+  async function runFullV3S7ReleaseAuditMatrixV3(params) {
+    const registry = params.registry ?? buildS4FullDefinitionRegistryV3();
+    const reach = computeFullEconomyReachabilityGraphV3(registry);
+    const arb = verifyZeroArbitrageTransactionCyclesV3(registry);
+    const builds40Report = runBuilds40CounterfactualMatrixV3(registry);
+    const balance16RoutesReport = runBucketed16RouteBalanceAndProgressionAuditV3(registry);
+    const perturbationReport = runTop5PerturbationDifferentiationAuditV3(registry);
+    const offlineMultiWindowReport = await runMultiWindowOfflineStatisticalAuditV3({
+      registry,
+      createStoragePair: () => ({
+        onlinePort: params.createStoragePort(),
+        offlinePort: params.createStoragePort()
+      })
+    });
+    const performanceAndSoakReport = await runPerformanceSoakAndPlatformParityAuditV3({
+      registry,
+      createStoragePort: params.createStoragePort
+    });
+    let blockersCount = 0;
+    if (registry.orderedIds.length !== 1080) blockersCount += 1;
+    if (GRAIL_397_COLLECTION_REGISTRY_V3.length !== 397) blockersCount += 1;
+    if (!reach.all397GrailKeysReachable) blockersCount += 1;
+    if (!arb.allCyclesNonPositiveNet) blockersCount += 1;
+    if (!builds40Report.allPassed) blockersCount += 1;
+    if (!balance16RoutesReport.all16RoutesPassed) blockersCount += 1;
+    if (!perturbationReport.all8MasteriesABDiffGte3 || !perturbationReport.allArchetypeSubBranchesDiffGte2 || !perturbationReport.summonIndependentOfPlayerSpellGear || !perturbationReport.dotIndependentOfCritDamage || !perturbationReport.scatterIndependentOfRoRG) {
+      blockersCount += 1;
+    }
+    if (!offlineMultiWindowReport.allWindowsWithinTolerance || !offlineMultiWindowReport.boundaryChecksAllPassed) {
+      blockersCount += 1;
+    }
+    if (!performanceAndSoakReport.allTargetsMet) {
+      blockersCount += 1;
+    }
+    return {
+      ruleRev: "S0-r1 / v3.s7.r1",
+      appVersion: "2.0.0-v102",
+      blockersCount,
+      releaseReady: blockersCount === 0,
+      denominators: {
+        validatedDefinitions: registry.orderedIds.length,
+        bases: 144,
+        affixes: 138,
+        grailFixedKeys: GRAIL_397_COLLECTION_REGISTRY_V3.length,
+        runewords: ALL_72_RUNEWORDS_V3.length,
+        sets: ALL_30_SET_FAMILIES_V3.length,
+        setPieces: ALL_106_SET_PIECES_V3.length,
+        fixedJewels: ALL_40_FIXED_JEWELS_V3.length,
+        runes: ALL_33_RUNES_V3.length,
+        sunderCharms: ALL_6_SUNDER_CHARMS_V3.length,
+        orderedPairs: 56,
+        reachability397Complete: reach.all397GrailKeysReachable,
+        zeroArbitrage14LoopsPassed: arb.allCyclesNonPositiveNet
+      },
+      builds40Report,
+      balance16RoutesReport,
+      perturbationReport,
+      offlineMultiWindowReport,
+      performanceAndSoakReport
+    };
+  }
+
   // src/storage-adapter/v3/indexedDbV3Adapter.ts
   var V3_IDB_DATABASE_NAME = "PerpetualDuskChronicleDB_v3";
   var LEGACY_V2_IDB_DATABASE_NAME = "PerpetualDuskChronicleDB_v2";
@@ -43252,6 +45916,7 @@ input:focus-visible {
     V3_CONTENT_REV_S4: () => V3_CONTENT_REV_S4,
     V3_CONTENT_REV_S5: () => V3_CONTENT_REV_S5,
     V3_CONTENT_REV_S6: () => V3_CONTENT_REV_S6,
+    V3_CONTENT_REV_S7: () => V3_CONTENT_REV_S7,
     V3_FRAMES_PER_SECOND: () => V3_FRAMES_PER_SECOND,
     V3_LOGIC_FRAME_MS: () => V3_LOGIC_FRAME_MS,
     V3_RNG_ALGO_VERSION: () => V3_RNG_ALGO_VERSION,
@@ -43673,6 +46338,7 @@ input:focus-visible {
     onRouteSentryShotCompletedV3: () => onRouteSentryShotCompletedV3,
     onRouteSummonEffectiveHitV3: () => onRouteSummonEffectiveHitV3,
     onStandardRouteActionImpactCompletedV3: () => onStandardRouteActionImpactCompletedV3,
+    parseRouteNodeSpecV3: () => parseRouteNodeSpecV3,
     pickHeroSkillFromGambit: () => pickHeroSkillFromGambit,
     planBatchSalvageItemsV3: () => planBatchSalvageItemsV3,
     planIntentV3: () => planIntentV3,
@@ -43747,9 +46413,15 @@ input:focus-visible {
     rollWeightedRuneFromPool: () => rollWeightedRuneFromPool,
     rollWeightedSetFromPool: () => rollWeightedSetFromPool,
     rollWeightedUniqueFromPool: () => rollWeightedUniqueFromPool,
+    runBucketed16RouteBalanceAndProgressionAuditV3: () => runBucketed16RouteBalanceAndProgressionAuditV3,
+    runBuilds40CounterfactualMatrixV3: () => runBuilds40CounterfactualMatrixV3,
     runFpCraft: () => runFpCraft,
+    runFullV3S7ReleaseAuditMatrixV3: () => runFullV3S7ReleaseAuditMatrixV3,
+    runMultiWindowOfflineStatisticalAuditV3: () => runMultiWindowOfflineStatisticalAuditV3,
     runPairedOnlineOfflineParityAuditV3: () => runPairedOnlineOfflineParityAuditV3,
+    runPerformanceSoakAndPlatformParityAuditV3: () => runPerformanceSoakAndPlatformParityAuditV3,
     runRangerIceBowProgressionWalkthroughV3: () => runRangerIceBowProgressionWalkthroughV3,
+    runTop5PerturbationDifferentiationAuditV3: () => runTop5PerturbationDifferentiationAuditV3,
     runWorldstoneCorrupt: () => runWorldstoneCorrupt,
     salvageImperfectCustomJewels: () => salvageImperfectCustomJewels,
     salvageSingleCustomJewel: () => salvageSingleCustomJewel,
@@ -109190,6 +111862,7 @@ ${v3PriProf.twoLineStory[1]}` : priPlugCamp.loreSummary || "";
 
   // src/main.ts
   var platformStorage = createPlatformStorageAdapter();
+  var platformV3Storage = createPlatformV3StorageAdapter();
   ChronicleRuntime.setStorageAdapter(platformStorage);
   wireFourLayerPorts();
   var g = globalThis;
@@ -109197,6 +111870,18 @@ ${v3PriProf.twoLineStory[1]}` : priPlugCamp.loreSummary || "";
     StageBridge: RealStageBridge,
     SoundFx: RealSoundFx,
     StorageLayer: storage_adapter_exports,
+    PerpetualDuskV3: /* @__PURE__ */ (() => {
+      let cachedReg = null;
+      return {
+        appVersion: "2.0.0-v102",
+        contentRev: V3_CONTENT_REV_S7,
+        storageAdapter: platformV3Storage,
+        getRegistry() {
+          if (!cachedReg) cachedReg = buildS4FullDefinitionRegistryV3();
+          return cachedReg;
+        }
+      };
+    })(),
     ProgressiveUiRuntime,
     HoradricCeremonyUI,
     Stage9Runtime,

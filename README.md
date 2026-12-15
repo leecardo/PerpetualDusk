@@ -1,6 +1,6 @@
-# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102` · `V3-S5` 成长与经济就绪)
+# 庇护所编年史（PerpetualDusk）· 四层模块化 TypeScript + Vite 双目标工程 (`v102` · `V3 S1–S7` 全阶段验收就绪)
 
-基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。当前已在 `v102` 基线上推进 **V3 构筑与装备生态重构**，连续完成 **S1 基础阶段、S2 共享机制阶段、S3 职业专精阶段、S4 装备生态阶段与 S5 成长与经济阶段**（详见 `docs/v3/README.md` 与 `docs/v3/S1_EVIDENCE.md`～`S5_EVIDENCE.md`）。
+基于 **经典硬核哥特 ARPG 底材词缀/25fps动作帧率/破免穿透数学** + **现代 ARPG 终局工艺（FP/瓦尔腐化/65-35 非对称双专精）** + **八方旅人 HD-2D WebGL 移轴剧场** 构建的四层解耦跨平台肉鸽挂机 RPG 工程。当前已在 `v102` 基线上推进 **V3 构筑与装备生态重构**，连续完成 **S1 基础阶段、S2 共享机制阶段、S3 职业专精阶段、S4 装备生态阶段、S5 成长经济与篝火 P0 阶段、S6 挂机与页面阶段，以及 S7 终局与发布验收阶段**（详见 `docs/v3/README.md`、`docs/v3/S1_EVIDENCE.md`～`S7_EVIDENCE.md` 与 `docs/v3/RELEASE_CHECKLIST_Q1_Q136.md`）。
 
 > 启动、发人试玩、网站部署、Windows 打包命令、HTML 体积说明及各平台当前支持边界，请看 **[部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)**。下文保留早期工程概述；原生端配置不等于已完成可发布的安装包。
 
@@ -19,12 +19,15 @@ npm run build
 # 4. 单文件分享构建：JS/CSS/WebP 内联至 dist-singlefile/index.html；Tailwind CDN 和远程字体仍需网络
 npm run build:singlefile
 
-# 5. V3 S1–S5 分阶段专项无界面验证（S1 基础 / S2 共享机制 / S3 职业专精 / S4 装备生态 / S5 成长与经济+零遗留审计）
+# 5. V3 S1–S7 分阶段专项无界面验证与 V3 发布审计矩阵入口
 npm run test:v3-s1
 npm run test:v3-s2
 npm run test:v3-s3
 npm run test:v3-s4
 npm run test:v3-s5
+npm run test:v3-s6
+npm run test:v3-s7
+npm run audit:v3-release
 
 # 6. 纯 Node.js 零 DOM 全量内核回归校验（含既有基线与 V3 S1–S5 全套套件）
 npm run test:headless
