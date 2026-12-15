@@ -5,7 +5,7 @@
   "classExpertiseCards": 18,
   "passedCards": 300,
   "failedCards": 0,
-  "elapsedMs": 7514,
+  "elapsedMs": 10035,
   "shards": [
     {
       "primaryClassId": "c1_elementalist",

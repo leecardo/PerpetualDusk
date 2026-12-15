@@ -11,6 +11,7 @@ import { CharacterMasteryView } from './CharacterMasteryView';
 import { HolyGrailSanctuaryView } from './HolyGrailSanctuaryView';
 import { HoradricCodexView } from './HoradricCodexView';
 import { MobileTacticalDock } from './MobileTacticalDock';
+import { V41CampfireArchiveBar } from './V41SanctuaryPanels';
 
 export interface AppShellProps {
   snapshot?: SimSnapshot;
@@ -23,6 +24,7 @@ export function AppShell({ snapshot }: AppShellProps) {
       <SystemModalsAndBanners snapshot={snapshot} />
       <DevInspectorModal snapshot={snapshot} />
       <CampfireLobbyModal snapshot={snapshot} />
+      <V41CampfireArchiveBar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 pb-20 space-y-3">
         <BattleExpeditionView snapshot={snapshot} />
         <InventoryVaultView snapshot={snapshot} />

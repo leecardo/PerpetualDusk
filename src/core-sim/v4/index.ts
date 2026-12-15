@@ -5,6 +5,7 @@ export * from './compiler/index.js';
 export * from './math/index.js';
 export * from './runtime/index.js';
 export * from './economy/index.js';
+export * from './itemization/index.js';
 export * from './masteries/registry.js';
 export * from './masteries/runtimeHandlerTypes.js';
 export * from './masteries/handlerRegistry.js';

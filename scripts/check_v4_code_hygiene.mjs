@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4 · Anti-Mega-Code-Block & Boundary Hygiene Gate
- * Enforces docs/v4/13_TECHNICAL_ARCHITECTURE.md & 17_IMPLEMENTATION_ROADMAP.md:
- *  - .ts / .tsx in V4 dirs: <= 600 lines AND <= 24,576 bytes (24 KB)
- *  - .mjs in scripts/v4/ & check_v4_code_hygiene.mjs: <= 500 lines
+ * PerpetualDusk V4 & V4.1 · Anti-Mega-Code-Block & Boundary Hygiene Gate
+ * Enforces docs/v4/13_TECHNICAL_ARCHITECTURE.md & docs/v4.1/00_V4_1_OVERVIEW_AND_ARCHITECTURE.md:
+ *  - .ts / .tsx in V4 & V4.1 dirs: <= 600 lines AND <= 24,576 bytes (24 KB)
+ *  - .mjs in scripts/v4/, scripts/v41/ & check_v4_code_hygiene.mjs: <= 500 lines
  *  - Function / method body length: <= 90 lines
  *  - switch branches (case + default): <= 20
  *  - Control-flow nesting depth (if/for/while/do/switch/try/catch): <= 4
  *  - Zero-DOM globals in src/core-sim/v4/**
- *  - Zero-LP tokens & Zero legacy v2/v3 cross-calls in all V4 files
+ *  - Zero-LP tokens & Zero legacy v2/v3 cross-calls in all V4/V4.1 files
+ *  - V4.1 strict namespace isolation: v41 modules forbidden from referencing v2/v3/v4 DBs or old archive prefixes
  */
 
 import fs from 'node:fs';
@@ -55,6 +56,15 @@ const FORBIDDEN_LEGACY_PATTERNS = [
   { id: 'storage-adapter/v3', re: /storage-adapter\/v3\b/ },
   { id: 'legacy-combat-import', re: /from\s+['"][^'"]*\/combat(?:\/|['"])/ },
   { id: 'ChronicleDB_v2_v3', re: /PerpetualDuskChronicleDB_v[23]\b/ },
+];
+
+const FORBIDDEN_V41_CROSS_GEN_PATTERNS = [
+  { id: 'ChronicleDB_v4_in_v41', re: /PerpetualDuskChronicleDB_v[234]\b/ },
+  { id: 'saves_v4_in_v41', re: /\bsaves\/v[234]\b/ },
+  { id: 'pd_v4_prefix_in_v41', re: /\bpd:v[234](?::|\b)/ },
+  { id: 'PD_CHRONICLE_V4_magic_in_v41', re: /\bPD_CHRONICLE_V4\b/ },
+  { id: 'legacy_archive_prefix_in_v41', re: /(?:PD-CHRONICLE-V[24]-|D2CHRONICLE-V2-)/ },
+  { id: 'upcast_migration_forbidden', re: /\bupcastEnvelopeV40ToV41\b/ },
 ];
 
 export function stripStringsAndComments(source) {
@@ -277,7 +287,12 @@ function auditControlNesting(tokens, relPath, violations) {
 }
 
 export function auditSourceText(source, relPath, options = {}) {
-  const { isTestScript = false, enforceZeroDom = false, enforceZeroLpAndLegacy = true } = options;
+  const {
+    isTestScript = false,
+    enforceZeroDom = false,
+    enforceZeroLpAndLegacy = true,
+    enforceV41Isolation = false,
+  } = options;
   const violations = [];
   const bytes = Buffer.byteLength(source, 'utf8');
   const lines = source.split(/\r?\n/).length;
@@ -310,6 +325,13 @@ export function auditSourceText(source, relPath, options = {}) {
       }
     }
   }
+  if (enforceV41Isolation) {
+    for (const pat of FORBIDDEN_V41_CROSS_GEN_PATTERNS) {
+      if (pat.re.test(source)) {
+        violations.push(`${relPath} contains forbidden V4.0/legacy namespace reference "${pat.id}"`);
+      }
+    }
+  }
 
   const tokens = tokenizeCode(clean);
   auditFunctionsAndSwitches(tokens, relPath, violations);
@@ -328,6 +350,14 @@ function collectFiles(dirAbs, exts) {
   return out.sort();
 }
 
+function isV41IsolatedCoreFile(absPath, rootDir) {
+  const rel = path.relative(rootDir, absPath).replace(/\\/g, '/');
+  return (
+    rel.startsWith('src/core-sim/v4/itemization/') ||
+    rel === 'src/core-sim/v4/contracts/itemizationV41.ts'
+  );
+}
+
 export function runV4HygieneAudit(rootDir = ROOT) {
   const targets = [
     ...collectFiles(path.join(rootDir, 'src/core-sim/v4'), ['.ts', '.tsx']).map((f) => ({
@@ -335,18 +365,35 @@ export function runV4HygieneAudit(rootDir = ROOT) {
       isTestScript: false,
       enforceZeroDom: true,
       enforceZeroLpAndLegacy: true,
+      enforceV41Isolation: isV41IsolatedCoreFile(f, rootDir),
     })),
     ...collectFiles(path.join(rootDir, 'src/storage-adapter/v4'), ['.ts', '.tsx']).map((f) => ({
       abs: f,
       isTestScript: false,
       enforceZeroDom: false,
       enforceZeroLpAndLegacy: true,
+      enforceV41Isolation: false,
+    })),
+    ...collectFiles(path.join(rootDir, 'src/storage-adapter/v41'), ['.ts', '.tsx']).map((f) => ({
+      abs: f,
+      isTestScript: false,
+      enforceZeroDom: false,
+      enforceZeroLpAndLegacy: true,
+      enforceV41Isolation: true,
     })),
     ...collectFiles(path.join(rootDir, 'scripts/v4'), ['.mjs', '.js']).map((f) => ({
       abs: f,
       isTestScript: true,
       enforceZeroDom: false,
       enforceZeroLpAndLegacy: false,
+      enforceV41Isolation: false,
+    })),
+    ...collectFiles(path.join(rootDir, 'scripts/v41'), ['.mjs', '.js']).map((f) => ({
+      abs: f,
+      isTestScript: true,
+      enforceZeroDom: false,
+      enforceZeroLpAndLegacy: false,
+      enforceV41Isolation: false,
     })),
   ];
 
@@ -357,6 +404,7 @@ export function runV4HygieneAudit(rootDir = ROOT) {
       isTestScript: true,
       enforceZeroDom: false,
       enforceZeroLpAndLegacy: false,
+      enforceV41Isolation: false,
     });
   }
 
@@ -380,9 +428,9 @@ export function runV4HygieneAudit(rootDir = ROOT) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const res = runV4HygieneAudit(ROOT);
   if (res.violations.length > 0) {
-    console.error(`[V4 Hygiene FAILED] ${res.violations.length} violation(s) across ${res.checkedFiles} files:`);
+    console.error(`[V4/V4.1 Hygiene FAILED] ${res.violations.length} violation(s) across ${res.checkedFiles} files:`);
     for (const v of res.violations) console.error('  - ' + v);
     process.exit(1);
   }
-  console.log(`[V4 Hygiene GREEN] Audited ${res.checkedFiles} V4 file(s): 0 violations.`);
+  console.log(`[V4/V4.1 Hygiene GREEN] Audited ${res.checkedFiles} V4/V4.1 file(s): 0 violations.`);
 }

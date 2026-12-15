@@ -1,13 +1,14 @@
 /**
- * PerpetualDusk V4 · UI Shell Controller Bridge for V4BuildTelemetryPanel
- * Synchronizes V4 tri-state readiness badge, conflict remediation hints, 3-stage conversion ledger,
- * 4-counter trigger loss telemetry, +1 marginal gain preview, town respec modal, and Grail/Codex bidirectional jump.
+ * PerpetualDusk V4 / V4.1 · UI Shell Controller Bridge for V4BuildTelemetryPanel
+ * Synchronizes V4 tri-state readiness, V4.1 10-slot fixed-point summary, 3-stage conversion ledger,
+ * 4-counter trigger loss telemetry, +1 marginal gain preview, town respec modal, and Grail/Codex jump.
  */
 
-import { ChronicleRuntime } from '../../core-sim';
+import { ChronicleRuntime, FORMAL_CATALOG_V41, M0_TEST_FIXTURE_CATALOG_V41, type V41LiveSession } from '../../core-sim';
 import type { PrimarySlotIdV4 } from '../../core-sim/v4';
 import { showToast } from './hudAndViewsController';
 import { switchMainTab } from './eventRouter';
+import { renderV41AllPanelsDom } from './v41SanctuaryDomRender';
 
 const ELEMENT_LABELS_ZH: Readonly<Record<string, string>> = {
   phys: '物理',
@@ -18,8 +19,31 @@ const ELEMENT_LABELS_ZH: Readonly<Record<string, string>> = {
   magic: '秘法',
 };
 
+function getGlobalV41Session(): V41LiveSession | null {
+  const g = globalThis as Record<string, any>;
+  return (g.PerpetualDuskV41?.session as V41LiveSession | undefined) ?? null;
+}
+
+export function renderV41LoadoutSummaryDom(): void {
+  if (typeof document === 'undefined') return;
+  const line = document.getElementById('v41LoadoutSummaryLine');
+  const v41 = getGlobalV41Session();
+  if (!line || !v41) return;
+  const sess = v41.getSession();
+  const snap = v41.getCompiledLoadout();
+  const plan = v41.getCompiledBuild();
+  line.textContent =
+    `V4.1 新档(Rev #${sess.rev}) · 激活槽 ${snap.heroWear.activeSlots.length}/10` +
+    ` · 失活槽 ${snap.heroWear.disabledSlots.length}` +
+    ` · 行囊 ${sess.inventory.length} 件` +
+    ` · 主手W=${Math.round(snap.mainHandCarrier?.effectivePhys ?? 0)} / 护甲=${snap.liveArmor}` +
+    ` · 出征:${plan.canStartExpedition ? '允许' : '阻断'}`;
+  renderV41AllPanelsDom();
+}
+
 export function renderV4BuildTelemetryDom(): void {
   if (typeof document === 'undefined') return;
+  renderV41LoadoutSummaryDom();
   const session = ChronicleRuntime.v4Session;
   if (!session) return;
   const model = session.getBuildPreviewModel();
@@ -96,6 +120,44 @@ export function bindV4TelemetryUiEvents(): void {
   if (typeof document === 'undefined') return;
   const session = ChronicleRuntime.v4Session;
   if (!session) return;
+
+  document.getElementById('btnV41ClaimStarterKit')?.addEventListener('click', async () => {
+    const v41 = getGlobalV41Session();
+    if (!v41) return;
+    const res = await v41.commitIntent({ kind: 'claim_starter_provision', expectedRev: v41.getSession().rev });
+    showToast(
+      res.ok ? `V4.1 起始装备已配给并写入独立 CAS (Rev #${res.committedRev})` : `配给被拒绝: ${res.errorCode}`,
+      res.ok ? 'gold' : 'warn',
+    );
+    renderV41LoadoutSummaryDom();
+  });
+
+  document.getElementById('btnV41EquipNextBagItem')?.addEventListener('click', async () => {
+    const v41 = getGlobalV41Session();
+    if (!v41) return;
+    const first = v41.getSession().inventory[0];
+    if (!first) {
+      showToast('V4.1 行囊为空，请先领取起始配给', 'warn');
+      return;
+    }
+    const base =
+      v41.getCatalog().getBaseById(first.baseId) ??
+      FORMAL_CATALOG_V41.getBaseById(first.baseId) ??
+      M0_TEST_FIXTURE_CATALOG_V41.getBaseById(first.baseId);
+    const targetSlot = base?.allowedHeroSlots[0] ?? 'mainHand';
+    const res = await v41.commitIntent({
+      kind: 'equip_hero_item',
+      expectedRev: v41.getSession().rev,
+      itemUid: first.itemUid,
+      targetSlot,
+      confirmDisableRisk: true,
+    });
+    showToast(
+      res.ok ? `已穿戴至 ${targetSlot} 并提交 V4.1 CAS (Rev #${res.committedRev})` : `穿戴被拦截: ${res.errorCode}`,
+      res.ok ? 'gold' : 'warn',
+    );
+    renderV41LoadoutSummaryDom();
+  });
 
   document.getElementById('v4ConversionSlotTabs')?.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest('[data-v4-preview-slot]');

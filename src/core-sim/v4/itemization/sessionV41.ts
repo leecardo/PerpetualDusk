@@ -1,0 +1,202 @@
+/**
+ * PerpetualDusk V4.1 · Live Session Controller & Post-CAS Publish Runtime
+ * Strictly publishes candidate session and SimBattleWorldV4 updates ONLY after CAS returns COMMITTED.
+ */
+
+import type {
+  ChronicleSaveEnvelopeV41,
+  EquipmentInstanceV41,
+  SaveDomainV4,
+} from '../contracts/index.js';
+import type { CompiledBuildPlanV4 } from '../compiler/buildCompiler.js';
+import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4 } from '../runtime/frameStepper.js';
+import {
+  evaluateSessionCompilationV41,
+  planIntentV41,
+  sessionFromEnvelopeV41,
+  toEnvelopeDraftV41,
+  type EnvelopeDraftV41,
+  type IntentV41,
+  type PlannedIntentOutcomeV41,
+  type V41SessionState,
+} from './intentPlannerV41.js';
+import {
+  applyCompiledLoadoutWithConservationV41,
+  type CompiledLoadoutSnapshotV41,
+} from './loadoutAggregatorV41.js';
+import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
+
+export interface IV41PersistenceGateway {
+  readonly adapterKind: string;
+  loadEnvelope(accountId: string, domain: SaveDomainV4, slotId: string): Promise<{
+    readonly status: 'EMPTY' | 'OK' | 'READONLY_RECOVERY';
+    readonly envelope: ChronicleSaveEnvelopeV41 | null;
+    readonly errorCode?: string;
+  }>;
+  commitEnvelopeCas(
+    draft: EnvelopeDraftV41,
+    expectedRev: number,
+  ): Promise<{ readonly status: string; readonly committedRev?: number; readonly currentRev?: number; readonly errorCode?: string }>;
+}
+
+export class V41LiveSession {
+  private session: V41SessionState;
+  private compiledLoadout: CompiledLoadoutSnapshotV41;
+  private compiledBuild: CompiledBuildPlanV4;
+  private world: SimBattleWorldV4;
+  private readonly catalog: ItemCatalogLookupV41;
+  private readonly gateway: IV41PersistenceGateway | null;
+
+  public constructor(params: {
+    readonly initialSession: V41SessionState;
+    readonly catalog?: ItemCatalogLookupV41;
+    readonly gateway?: IV41PersistenceGateway | null;
+  }) {
+    this.catalog = params.catalog ?? M0_TEST_FIXTURE_CATALOG_V41;
+    this.gateway = params.gateway ?? null;
+    this.session = params.initialSession;
+    const ev = evaluateSessionCompilationV41(this.session, this.catalog);
+    this.compiledLoadout = ev.compiledLoadout;
+    this.compiledBuild = ev.compiledBuild;
+    this.world = this.buildWorldFromSession(this.session, this.compiledLoadout);
+  }
+
+  private buildWorldFromSession(sess: V41SessionState, snap: CompiledLoadoutSnapshotV41): SimBattleWorldV4 {
+    const w = createInitialBattleWorldV4({
+      build: sess.build,
+      rng: sess.runtime.rng,
+      commandPerm: snap.commandPerm,
+      constructCap: snap.constructCap,
+      liveArmor: snap.liveArmor,
+      manaShieldRatio: snap.manaShieldRatio,
+      selfBurnEnabled: snap.selfBurnGranted,
+      enemies: [
+        {
+          id: 'v41_m0_dummy_boss', x: 1.8, y: 0, life: 5000, maxLife: 5000, isEliteOrBoss: true,
+          resistances: [0, 0, 0, 0, 0, 0], ailments: [], attackDamage: 25, attackIntervalFrames: 25, deathSettled: false,
+        },
+      ],
+    });
+    w.frame = sess.runtime.frame;
+    w.hero.life = sess.runtime.life;
+    w.hero.mana = sess.runtime.mana;
+    applyCompiledLoadoutWithConservationV41(w, snap, sess.equipmentCooldownEndFrames);
+    return w;
+  }
+
+  public getCatalog(): ItemCatalogLookupV41 { return this.catalog; }
+  public getSession(): V41SessionState { return this.session; }
+  public getCompiledLoadout(): CompiledLoadoutSnapshotV41 { return this.compiledLoadout; }
+  public getCompiledBuild(): CompiledBuildPlanV4 { return this.compiledBuild; }
+  public getLiveWorld(): SimBattleWorldV4 { return this.world; }
+
+  public dryRunIntent(intent: IntentV41): PlannedIntentOutcomeV41 {
+    return planIntentV41(this.session, intent, this.catalog);
+  }
+
+  public async commitIntent(intent: IntentV41): Promise<{
+    readonly ok: boolean;
+    readonly status: string;
+    readonly errorCode?: string;
+    readonly committedRev: number;
+    readonly planned: PlannedIntentOutcomeV41;
+  }> {
+    const planned = planIntentV41(this.session, intent, this.catalog);
+    if (!planned.ok || !planned.candidateSession) {
+      return {
+        ok: false,
+        status: planned.requiresRiskConfirmation ? 'RISK_CONFIRMATION_REQUIRED' : 'PLAN_REJECTED',
+        errorCode: planned.errorCode,
+        committedRev: this.session.rev,
+        planned,
+      };
+    }
+
+    const nextRev = this.session.rev + 1;
+    const candidateWithWorld: V41SessionState = {
+      ...planned.candidateSession,
+      rev: nextRev,
+      equipmentCooldownEndFrames: {
+        ...this.session.equipmentCooldownEndFrames,
+        ...this.world.triggerBook.personalIcdEnd,
+      },
+    };
+    const draft = toEnvelopeDraftV41(candidateWithWorld, nextRev);
+
+    if (this.gateway) {
+      const casRes = await this.gateway.commitEnvelopeCas(draft, this.session.rev);
+      if (casRes.status !== 'COMMITTED') {
+        return {
+          ok: false,
+          status: casRes.status,
+          errorCode: casRes.errorCode ?? casRes.status,
+          committedRev: this.session.rev,
+          planned,
+        };
+      }
+    }
+
+    this.session = candidateWithWorld;
+    this.compiledLoadout = planned.compiledLoadout;
+    this.compiledBuild = planned.compiledBuild;
+    const mergedIcds = applyCompiledLoadoutWithConservationV41(
+      this.world,
+      this.compiledLoadout,
+      this.session.equipmentCooldownEndFrames,
+    );
+    this.session = {
+      ...this.session,
+      runtime: {
+        ...this.session.runtime,
+        life: this.world.hero.life,
+        maxLife: this.world.hero.maxLife,
+        mana: this.world.hero.mana,
+        maxMana: this.world.hero.maxMana,
+      },
+      equipmentCooldownEndFrames: mergedIcds,
+    };
+    return { ok: true, status: 'COMMITTED', committedRev: nextRev, planned };
+  }
+
+  public stepCombatFrames(count: number): void {
+    const steps = Math.max(0, Math.floor(count));
+    for (let i = 0; i < steps; i++) {
+      stepFrameV4(this.world, { emitStageProjection: false });
+    }
+    this.session = {
+      ...this.session,
+      runtime: {
+        ...this.session.runtime,
+        frame: this.world.frame,
+        rng: this.world.rng,
+        life: this.world.hero.life,
+        maxLife: this.world.hero.maxLife,
+        mana: this.world.hero.mana,
+        maxMana: this.world.hero.maxMana,
+        reservedMana: this.world.hero.reservedMana,
+        shield: this.world.hero.shield,
+        selfBurnState: this.world.hero.selfBurnState,
+      },
+      equipmentCooldownEndFrames: { ...this.world.triggerBook.personalIcdEnd },
+    };
+  }
+
+  public injectInventoryItemForTownTest(item: EquipmentInstanceV41): void {
+    this.session = { ...this.session, inventory: [...this.session.inventory, item] };
+  }
+
+  public async reloadFromGateway(): Promise<{ readonly ok: boolean; readonly errorCode?: string }> {
+    if (!this.gateway) return { ok: false, errorCode: 'NO_PERSISTENCE_GATEWAY' };
+    const loaded = await this.gateway.loadEnvelope(this.session.accountId, this.session.domain, this.session.slotId);
+    if (loaded.status !== 'OK' || !loaded.envelope) {
+      return { ok: false, errorCode: loaded.errorCode ?? loaded.status };
+    }
+    const restored = sessionFromEnvelopeV41(loaded.envelope);
+    const ev = evaluateSessionCompilationV41(restored, this.catalog);
+    this.session = restored;
+    this.compiledLoadout = ev.compiledLoadout;
+    this.compiledBuild = ev.compiledBuild;
+    this.world = this.buildWorldFromSession(restored, ev.compiledLoadout);
+    return { ok: true };
+  }
+}

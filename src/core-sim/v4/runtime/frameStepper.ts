@@ -3,19 +3,22 @@
  * Dispatches mastery behavior via handlerRegistry (zero hardcoded mastery IDs in scheduler).
  */
 
-import type {
-  CombatEventV4,
-  HudProjectionV4,
-  PrimarySlotIdV4,
-  StageProjectionV4,
-  TelemetryProjectionV4,
+import {
+  ELEMENT_INDEX_V4,
+  type CombatEventV4,
+  type ElementV4,
+  type HudProjectionV4,
+  type PrimarySlotIdV4,
+  type StageProjectionV4,
+  type TelemetryProjectionV4,
+  type Vec6,
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { decorateActionWithDirectedKeystoneV4, stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
-import { resolveAbsorptionAndLifeChainV4 } from '../math/defenseMitigation.js';
+import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
 import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
@@ -36,6 +39,27 @@ import { evaluateTriggerQueueStepV4, exportTriggerTelemetryV4, type TriggerEvent
 import { applyDamageToCompanionV4, spawnBattlefieldCorpseV4, stepDownedRevivalsAndCorpsesV4 } from './unitsAndCorpses.js';
 
 export * from './battleWorld.js';
+
+function resolveSubEntityDamageAgainstEnemy(
+  w: SimBattleWorldV4,
+  enemy: SimEnemyEntityV4,
+  rawDamage: number,
+  element: ElementV4,
+  ownPen: Vec6 | undefined,
+  inheritsHeroSunder: boolean,
+): number {
+  const idx = ELEMENT_INDEX_V4[element];
+  if (enemy.resistances[idx] < 100 && !ownPen && !w.hero.sunderAuthorized?.[idx]) return rawDamage;
+  const pre = [0, 0, 0, 0, 0, 0];
+  pre[idx] = Math.max(0, rawDamage);
+  return resolveResistancesAndArmorV4({
+    preMitByElement: pre as unknown as Vec6,
+    attackerLevel: w.build.level,
+    sunderAuthorized: inheritsHeroSunder ? w.hero.sunderAuthorized : undefined,
+    sourcePenetration: ownPen,
+    target: { isMonster: true, resistances: enemy.resistances, currentShield: 0, currentMana: 0, currentLife: enemy.life },
+  }).totalMitigatedDamage;
+}
 
 function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[]): void {
   if (w.hero.isHardControlled && w.hero.hardControlEndFrame > 0 && w.frame >= w.hero.hardControlEndFrame) {
@@ -106,8 +130,11 @@ function executeSingleHitAgainstEnemy(
       componentId: act.skillId, baseKind: act.baseKind, activeHand: act.activeHand, nativeSpellElement: act.nativeElement,
       routeMultiplier: act.routeMultiplier, effectiveSkillLevel: act.effectiveSkillLevel,
       effectiveness: act.effectiveness, segmentWeight: act.segmentWeight, tags: act.tags,
+      addedFlatDamage: act.baseKind === 'S' ? w.hero.spellAddedFlat : undefined,
     }],
     rngStreams: w.rng,
+    sunderAuthorized: w.hero.sunderAuthorized,
+    sourcePenetration: w.hero.sourcePenetration,
     target: {
       isMonster: true, resistances: enemy.resistances,
       vulnerabilityByElement: [0, 0, 0, shockVuln, 0, 0],
@@ -127,7 +154,7 @@ function executeSingleHitAgainstEnemy(
   if (act.tags.some((t) => t.endsWith('_gen') || t === 'restart')) {
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
   }
-  const pools = evaluateSkillPoolsV4(w.build);
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events);
 
@@ -148,7 +175,6 @@ function stepEnemyPressureAttacks(w: SimBattleWorldV4): void {
     if (w.frame < due) continue;
     enemy.nextAttackFrame = w.frame + enemy.attackIntervalFrames;
 
-    // Frontline active summon/guard takes priority if present, else hero absorbs via shield -> Mana Shield -> life
     const frontGuard = w.companions.find((u) => u.state === 'ACTIVE' && (u.role === 'skeleton_guard' || u.role === 'golem' || u.role === 'bear'));
     if (frontGuard) {
       const outcome = applyDamageToCompanionV4(frontGuard, enemy.attackDamage, w.frame);
@@ -157,18 +183,27 @@ function stepEnemyPressureAttacks(w: SimBattleWorldV4): void {
       }
       continue;
     }
+    const heroTarget = {
+      isMonster: false,
+      resistances: w.hero.effectiveResistances ?? ([0, 0, 0, 0, 0, 0] as Vec6),
+      playerMaxResCaps: w.hero.maxResCaps,
+      armor: w.hero.v41DefenseWired ? w.hero.liveArmor : 0,
+      physDr: w.hero.physDrPct ?? 0,
+      vulnerabilityByElement: [w.hero.physVuln ?? 0, 0, 0, 0, 0, 0] as Vec6,
+      currentShield: w.hero.shield,
+      currentMana: w.hero.mana,
+      manaTacticalFloor: w.hero.manaTacticalFloor,
+      manaShieldGrants: w.hero.manaShieldRatio > 0 ? [{ absorbRatio: w.hero.manaShieldRatio }] : [],
+      manaShieldDamagePerMana: 2.0,
+      currentLife: Math.max(2, w.hero.life),
+    };
+    const mit = w.hero.v41DefenseWired
+      ? resolveResistancesAndArmorV4({ preMitByElement: [enemy.attackDamage, 0, 0, 0, 0, 0], attackerLevel: w.build.level, target: heroTarget })
+      : { postResByElement: [enemy.attackDamage, 0, 0, 0, 0, 0] as Vec6, totalMitigatedDamage: enemy.attackDamage };
     const absorb = resolveAbsorptionAndLifeChainV4({
       frame: w.frame, eventSeq: w.nextEventSeq++,
-      postResByElement: [enemy.attackDamage, 0, 0, 0, 0, 0],
-      totalMitigatedDamage: enemy.attackDamage,
-      target: {
-        isMonster: false, resistances: [0, 0, 0, 0, 0, 0],
-        currentShield: w.hero.shield, currentMana: w.hero.mana,
-        manaTacticalFloor: w.hero.manaTacticalFloor,
-        manaShieldGrants: w.hero.manaShieldRatio > 0 ? [{ absorbRatio: w.hero.manaShieldRatio }] : [],
-        manaShieldDamagePerMana: 2.0,
-        currentLife: Math.max(2, w.hero.life),
-      },
+      postResByElement: mit.postResByElement, totalMitigatedDamage: mit.totalMitigatedDamage,
+      target: heroTarget,
     });
     w.hero.shield = absorb.nextShield;
     w.hero.mana = absorb.nextMana;
@@ -231,7 +266,8 @@ function runPhase3And4ActionsAndProjectiles(
     obj.nextTickFrame += obj.periodFrames;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
-        e.life = Math.max(0, e.life - obj.basePulseScalar);
+        const effDmg = resolveSubEntityDamageAgainstEnemy(w, e, obj.basePulseScalar, obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
+        e.life = Math.max(0, e.life - effDmg);
       }
     }
   }
@@ -241,7 +277,7 @@ function runPhase3And4ActionsAndProjectiles(
     enemies: w.enemies.filter((e) => e.life > 0), ownerPos: w.hero.pos,
   });
   w.projectiles = projStep.activeProjectiles;
-  const pools = evaluateSkillPoolsV4(w.build);
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   for (const ph of projStep.hits) {
     const enemy = w.enemies.find((e) => e.id === ph.enemyId);
@@ -289,7 +325,7 @@ function commitHeroChosenSlotAction(
   events: CombatEventV4[],
 ): void {
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
-  const pools = evaluateSkillPoolsV4(w.build);
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const sk = pm.slots[chosenSlot];
 
   if (targetCorpseUid) {
@@ -347,7 +383,7 @@ function decideAndCommitPhase7Hero(
 ): void {
   if (w.activeAction || w.hero.isHardControlled || w.frame < w.hero.overheatLockoutEndFrame || !w.enemies.some((e) => e.life > 0)) return;
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
-  const pools = evaluateSkillPoolsV4(w.build);
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
 
   const isSlotReady = (s: PrimarySlotIdV4): boolean => {
@@ -414,7 +450,11 @@ export function stepFrameV4(
     const tgt = world.enemies.find((e) => e.life > 0);
     if (!tgt) continue;
     unit.nextActionFrame = world.frame + unit.actionIntervalFrames;
-    tgt.life = Math.max(0, tgt.life - unit.attackScalar * (world.hero.unitDamageMult || 1));
+    const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1);
+    const effUnitDmg = resolveSubEntityDamageAgainstEnemy(
+      world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unit.sourcePenetration, unit.category !== 'Mercenary',
+    );
+    tgt.life = Math.max(0, tgt.life - effUnitDmg);
   }
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);
 

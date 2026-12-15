@@ -8,10 +8,12 @@ import type {
   ResourceDeltaRecordV4,
   RngFourStreamsStateV4,
   SelfBurnHysteresisStateV4,
+  Vec6,
 } from '../contracts/index.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
+import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
 import { createKeystoneRuntimeStateV4, type KeystoneRuntimeConfigV4, type KeystoneRuntimeStateV4 } from './keystoneTemplates.js';
 import type { PersistentObjectInstanceV4, PersistentTerminationRecordV4 } from './persistentObjects.js';
@@ -82,6 +84,15 @@ export interface SimBattleWorldV4 {
     equippedShieldPhys: number;
     equippedBootPhys: number;
     clawBodyOverride?: number;
+    softSkills?: SoftSkillBonusesV4;
+    sunderAuthorized?: readonly boolean[];
+    sourcePenetration?: Vec6;
+    spellAddedFlat?: Vec6;
+    physDrPct?: number;
+    physVuln?: number;
+    effectiveResistances?: Vec6;
+    maxResCaps?: Vec6;
+    v41DefenseWired?: boolean;
     desiredSummonCapUsed: number;
     desiredPersistentFieldCount: number;
   };

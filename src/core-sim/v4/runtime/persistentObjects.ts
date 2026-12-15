@@ -4,7 +4,7 @@
  * reposition | cap_eviction | system_cleanup.
  */
 
-import type { ElementV4, PersistentTerminationReasonV4 } from '../contracts/index.js';
+import type { ElementV4, PersistentTerminationReasonV4, Vec6 } from '../contracts/index.js';
 import { repositionPeriodicObjectTimerV4 } from '../foundation/breakpoints.js';
 
 export type PersistentObjectKindV4 =
@@ -31,6 +31,7 @@ export interface PersistentObjectInstanceV4 {
   readonly maxGroupInstances: number;
   readonly element: ElementV4;
   readonly basePulseScalar: number;
+  readonly sourcePenetration?: Vec6;
   readonly radius: number;
   remainingCharges: number | null;
   terminationReason: PersistentTerminationReasonV4 | null;

@@ -129,3 +129,5 @@ export function getActiveStorageAdapter(): IStorageAdapter {
 export function setActiveStorageAdapter(adapter: IStorageAdapter): void {
   _activeAdapter = adapter;
 }
+
+export * from './v41';

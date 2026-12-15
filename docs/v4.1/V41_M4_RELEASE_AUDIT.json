@@ -1,0 +1,66 @@
+{
+  "engineVersion": "4.1.0",
+  "appVersion": "2.0.0-v102",
+  "hygieneFilesChecked": 179,
+  "hygieneViolations": 0,
+  "retiredLegacyModules": [
+    "src/core-sim/items/mercDiffSimulator.ts"
+  ],
+  "endgameCatalog": {
+    "uniques": 72,
+    "sets": 18,
+    "setPieces": 54,
+    "monsterInfrequents": 18,
+    "totalFormalEntries": 144,
+    "setStrictlyDominatesScatter": false,
+    "sameBudgetParityRows": [
+      {
+        "archetype": "rare",
+        "dpsIndex": 229,
+        "ehpIndex": 8828,
+        "sustainIndex": 473,
+        "loopUtilityIndex": 137
+      },
+      {
+        "archetype": "runeword",
+        "dpsIndex": 249,
+        "ehpIndex": 4459,
+        "sustainIndex": 447,
+        "loopUtilityIndex": 100
+      },
+      {
+        "archetype": "three_piece_set",
+        "dpsIndex": 406,
+        "ehpIndex": 4064,
+        "sustainIndex": 514,
+        "loopUtilityIndex": 169
+      },
+      {
+        "archetype": "scatter_unique",
+        "dpsIndex": 985,
+        "ehpIndex": 7255,
+        "sustainIndex": 457,
+        "loopUtilityIndex": 326
+      }
+    ]
+  },
+  "fourShardRegression": {
+    "c1ToC4Passed": 150,
+    "c5ToC8Passed": 150,
+    "totalCardsPassed": 300,
+    "ablationsPassed": 8
+  },
+  "goldenVectorsPassed": "V4-M01..M12 (12/12) + V4.1-M13..M22 (10/10) = 22/22",
+  "v41SingleCoreThroughput": {
+    "frames": 360000,
+    "elapsedSec": 1.048,
+    "singleCoreFps": 343357
+  },
+  "uiCutoverClosure": {
+    "desktopViewport": "1280x800",
+    "mobileViewport": "390x844",
+    "passed": true,
+    "checkedUrls": 10,
+    "zero404": true
+  }
+}

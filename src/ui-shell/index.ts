@@ -27,6 +27,8 @@ import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
 import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
 import { bindV4TelemetryUiEvents, renderV4BuildTelemetryDom } from './controllers/v4UiBridgeController';
+import { bindV41SanctuaryUiEvents, initOrRestoreV41BrowserSession } from './controllers/v41SanctuaryController';
+import { renderV41AllPanelsDom } from './controllers/v41SanctuaryDomRender';
 import {
   bindAllEvents, switchMainTab, closeTopHeaderDrawers,
   restartLoopTimer, syncWorkshopTabStyles
@@ -34,6 +36,9 @@ import {
 
 export {
   AppShell,
+  bindV41SanctuaryUiEvents,
+  initOrRestoreV41BrowserSession,
+  renderV41AllPanelsDom,
   MercEquipDiffCard,
   getSimSnapshot,
   subscribeSimSnapshot,
@@ -241,9 +246,11 @@ export async function bootPerpetualDuskBrowserApp(): Promise<void> {
   HoradricDevInspector.bindEvents();
   HoradricHoverTooltip.bindEvents();
   bindV4TelemetryUiEvents();
+  bindV41SanctuaryUiEvents();
 
   await RealStageBridge.preloadNanoBananaAssets();
   await ChronicleRuntime.init();
+  await initOrRestoreV41BrowserSession();
   HoradricDevInspector.runInvariantAudit(true);
   const activeStorageLabel = ChronicleRuntime.getStorageAdapter().displayLabel;
   pushLog(

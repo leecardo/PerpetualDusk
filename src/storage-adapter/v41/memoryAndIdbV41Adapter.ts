@@ -1,0 +1,300 @@
+/**
+ * PerpetualDusk V4.1 · In-Memory & Browser IndexedDB (PerpetualDuskChronicleDB_v41) CAS Adapters
+ */
+
+import { decodeArchiveCodeToEnvelopeV41, encodeEnvelopeToArchiveCodeV41 } from './archiveCodecV41.js';
+import {
+  evaluateBackupRestoreV41,
+  evaluateDualBankCasCommitV41,
+  evaluateDualBankLoadV41,
+  parseAndVerifyBankJsonV41,
+  sealEnvelopeV41,
+} from './casProtocolV41.js';
+import {
+  formatSlotStorageKeyV41,
+  V41_IDB_DATABASE_NAME,
+  V41_IDB_STORE_NAME,
+  type ChronicleEnvelopeDraftV41,
+  type DualBankSlotRecordV41,
+  type IV41StorageAdapter,
+  type V41CasCommitOptions,
+  type V41CasCommitResult,
+  type V41LoadSlotResult,
+  type V41SlotCoordinate,
+} from './typesV41.js';
+
+export async function runImportJsonOnAdapterV41(
+  adapter: IV41StorageAdapter,
+  coord: V41SlotCoordinate,
+  rawJson: string,
+): Promise<V41CasCommitResult> {
+  const verified = parseAndVerifyBankJsonV41(rawJson, coord);
+  if (!verified.ok || !verified.envelope) {
+    return {
+      status: verified.isUnsupportedSchema ? 'UNSUPPORTED_SAVE_SCHEMA' : 'INVALID_ENVELOPE',
+      errorCode: verified.errorCode,
+    };
+  }
+  const loaded = await adapter.loadSlot(coord);
+  const currentRev = loaded.envelope?.rev ?? 0;
+  const { payloadSha256: _h, ...draft } = verified.envelope;
+  return adapter.commitSlotCas(coord, { ...draft, rev: currentRev + 1 }, { expectedRev: currentRev });
+}
+
+export async function runImportArchiveCodeOnAdapterV41(
+  adapter: IV41StorageAdapter,
+  coord: V41SlotCoordinate,
+  rawCode: string,
+): Promise<V41CasCommitResult> {
+  const decoded = decodeArchiveCodeToEnvelopeV41(rawCode, coord);
+  if (!decoded.ok || !decoded.envelope) {
+    return {
+      status: decoded.isUnsupportedSchema ? 'UNSUPPORTED_SAVE_SCHEMA' : 'INVALID_ENVELOPE',
+      errorCode: decoded.errorCode,
+    };
+  }
+  const loaded = await adapter.loadSlot(coord);
+  const currentRev = loaded.envelope?.rev ?? 0;
+  const { payloadSha256: _h, ...draft } = decoded.envelope;
+  return adapter.commitSlotCas(coord, { ...draft, rev: currentRev + 1 }, { expectedRev: currentRev });
+}
+
+export class MemoryV41StorageAdapter implements IV41StorageAdapter {
+  public readonly adapterKind = 'memory' as const;
+  private readonly store = new Map<string, DualBankSlotRecordV41>();
+
+  public inspectRawRecord(coord: V41SlotCoordinate): DualBankSlotRecordV41 | undefined {
+    return this.store.get(formatSlotStorageKeyV41(coord));
+  }
+
+  public tamperRawBankForTest(coord: V41SlotCoordinate, bank: 'A' | 'B', rawPayload: string): void {
+    const key = formatSlotStorageKeyV41(coord);
+    const cur = this.store.get(key) ?? { activeBank: bank, bankA: null, bankB: null };
+    this.store.set(key, {
+      ...cur,
+      bankA: bank === 'A' ? rawPayload : cur.bankA,
+      bankB: bank === 'B' ? rawPayload : cur.bankB,
+    });
+  }
+
+  public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
+    return evaluateDualBankLoadV41(this.store.get(formatSlotStorageKeyV41(coord)) ?? null, coord);
+  }
+
+  public async commitSlotCas(
+    coord: V41SlotCoordinate,
+    nextDraft: ChronicleEnvelopeDraftV41,
+    options: V41CasCommitOptions,
+  ): Promise<V41CasCommitResult> {
+    const key = formatSlotStorageKeyV41(coord);
+    const { result, nextRecord } = evaluateDualBankCasCommitV41(this.store.get(key) ?? null, coord, nextDraft, options);
+    if (nextRecord) this.store.set(key, nextRecord);
+    return result;
+  }
+
+  public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
+    const key = formatSlotStorageKeyV41(coord);
+    const { loadResult, repairedRecord } = evaluateBackupRestoreV41(this.store.get(key) ?? null, coord);
+    if (repairedRecord) this.store.set(key, repairedRecord);
+    return loadResult;
+  }
+
+  public async freezeExpertPermadeath(coord: V41SlotCoordinate, expectedRev: number): Promise<V41CasCommitResult> {
+    if (coord.domain !== 'expert') {
+      return { status: 'INVALID_ENVELOPE', errorCode: 'PERMADEATH_ONLY_IN_EXPERT_DOMAIN' };
+    }
+    const loaded = await this.loadSlot(coord);
+    if (!loaded.envelope) return { status: 'INVALID_ENVELOPE', errorCode: 'SLOT_EMPTY' };
+    const { payloadSha256: _h, ...rest } = loaded.envelope;
+    return this.commitSlotCas(coord, { ...rest, rev: loaded.envelope.rev + 1, expertPermadeathFrozen: true }, { expectedRev });
+  }
+
+  public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
+    const loaded = await this.loadSlot(coord);
+    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(loaded.envelope)) : null;
+  }
+
+  public async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
+    return runImportJsonOnAdapterV41(this, coord, rawJson);
+  }
+
+  public async exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null> {
+    const loaded = await this.loadSlot(coord);
+    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(loaded.envelope) : null;
+  }
+
+  public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
+    return runImportArchiveCodeOnAdapterV41(this, coord, rawCode);
+  }
+}
+
+export interface MinimalIdbBackendV41 {
+  readonly dbName: string;
+  runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T>;
+  runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T>;
+}
+
+class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
+  public readonly dbName = V41_IDB_DATABASE_NAME;
+  private dbPromise: Promise<IDBDatabase> | null = null;
+
+  private openDb(): Promise<IDBDatabase> {
+    if (this.dbPromise) return this.dbPromise;
+    this.dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(V41_IDB_DATABASE_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(V41_IDB_STORE_NAME)) {
+          db.createObjectStore(V41_IDB_STORE_NAME);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return this.dbPromise;
+  }
+
+  public async runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T> {
+    const db = await this.openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const map = new Map<string, DualBankSlotRecordV41>();
+      const cursorReq = tx.objectStore(storeName).openCursor();
+      cursorReq.onsuccess = () => {
+        const cur = cursorReq.result;
+        if (cur) {
+          map.set(String(cur.key), cur.value as DualBankSlotRecordV41);
+          cur.continue();
+        } else {
+          resolve(fn(map));
+        }
+      };
+      cursorReq.onerror = () => reject(cursorReq.error);
+    });
+  }
+
+  public async runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T> {
+    const db = await this.openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const st = tx.objectStore(storeName);
+      const map = new Map<string, DualBankSlotRecordV41>();
+      const initialKeys = new Set<string>();
+      let out!: T;
+      const cursorReq = st.openCursor();
+      cursorReq.onsuccess = () => {
+        const cur = cursorReq.result;
+        if (cur) {
+          const k = String(cur.key);
+          initialKeys.add(k);
+          map.set(k, cur.value as DualBankSlotRecordV41);
+          cur.continue();
+        } else {
+          out = fn(map);
+          for (const oldK of initialKeys) {
+            if (!map.has(oldK)) st.delete(oldK);
+          }
+          for (const [k, v] of map.entries()) st.put(v, k);
+        }
+      };
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+}
+
+export function createSimulatedIdbHostV41(): {
+  readonly openedDatabases: Set<string>;
+  createBackend(dbName?: string): MinimalIdbBackendV41;
+} {
+  const dbs = new Map<string, Map<string, DualBankSlotRecordV41>>();
+  const openedDatabases = new Set<string>();
+  let mutex: Promise<void> = Promise.resolve();
+  return {
+    openedDatabases,
+    createBackend(dbName = V41_IDB_DATABASE_NAME): MinimalIdbBackendV41 {
+      openedDatabases.add(dbName);
+      if (!dbs.has(dbName)) dbs.set(dbName, new Map());
+      const table = dbs.get(dbName)!;
+      const runSerial = async <T>(fn: (m: Map<string, DualBankSlotRecordV41>) => T): Promise<T> => {
+        const prev = mutex;
+        let release!: () => void;
+        mutex = new Promise((r) => { release = r; });
+        await prev;
+        try { return fn(table); } finally { release(); }
+      };
+      return {
+        dbName,
+        runRead: (_st, fn) => runSerial(fn),
+        runReadWrite: (_st, fn) => runSerial(fn),
+      };
+    },
+  };
+}
+
+export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
+  public readonly adapterKind = 'indexeddb' as const;
+  private readonly backend: MinimalIdbBackendV41;
+
+  public constructor(backend?: MinimalIdbBackendV41) {
+    if (backend && backend.dbName !== V41_IDB_DATABASE_NAME) {
+      throw new Error(`IndexedDbV41StorageAdapter requires dbName ${V41_IDB_DATABASE_NAME}`);
+    }
+    this.backend = backend ?? new BrowserNativeIdbBackendV41();
+  }
+
+  public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
+    const key = formatSlotStorageKeyV41(coord);
+    return this.backend.runRead(V41_IDB_STORE_NAME, (map) => evaluateDualBankLoadV41(map.get(key) ?? null, coord));
+  }
+
+  public async commitSlotCas(
+    coord: V41SlotCoordinate,
+    nextDraft: ChronicleEnvelopeDraftV41,
+    options: V41CasCommitOptions,
+  ): Promise<V41CasCommitResult> {
+    const key = formatSlotStorageKeyV41(coord);
+    return this.backend.runReadWrite(V41_IDB_STORE_NAME, (map) => {
+      const { result, nextRecord } = evaluateDualBankCasCommitV41(map.get(key) ?? null, coord, nextDraft, options);
+      if (nextRecord) map.set(key, nextRecord);
+      return result;
+    });
+  }
+
+  public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
+    const key = formatSlotStorageKeyV41(coord);
+    return this.backend.runReadWrite(V41_IDB_STORE_NAME, (map) => {
+      const { loadResult, repairedRecord } = evaluateBackupRestoreV41(map.get(key) ?? null, coord);
+      if (repairedRecord) map.set(key, repairedRecord);
+      return loadResult;
+    });
+  }
+
+  public async freezeExpertPermadeath(coord: V41SlotCoordinate, expectedRev: number): Promise<V41CasCommitResult> {
+    if (coord.domain !== 'expert') {
+      return { status: 'INVALID_ENVELOPE', errorCode: 'PERMADEATH_ONLY_IN_EXPERT_DOMAIN' };
+    }
+    const loaded = await this.loadSlot(coord);
+    if (!loaded.envelope) return { status: 'INVALID_ENVELOPE', errorCode: 'SLOT_EMPTY' };
+    const { payloadSha256: _h, ...rest } = loaded.envelope;
+    return this.commitSlotCas(coord, { ...rest, rev: loaded.envelope.rev + 1, expertPermadeathFrozen: true }, { expectedRev });
+  }
+
+  public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
+    const loaded = await this.loadSlot(coord);
+    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(loaded.envelope)) : null;
+  }
+
+  public async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
+    return runImportJsonOnAdapterV41(this, coord, rawJson);
+  }
+
+  public async exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null> {
+    const loaded = await this.loadSlot(coord);
+    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(loaded.envelope) : null;
+  }
+
+  public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
+    return runImportArchiveCodeOnAdapterV41(this, coord, rawCode);
+  }
+}

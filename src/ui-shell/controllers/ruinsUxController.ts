@@ -4,6 +4,7 @@
  */
 import { h, renderToString } from '../jsx-runtime';
 import { MercEquipDiffCard } from '../components/MercEquipDiffCard';
+import { buildMercEquipComparisonUi } from './v41MercDiffBridge';
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, HORADRIC_JEWELS, JEWEL_MAP,
   CLAW_BASE_IDS, HAND_XBOW_BASE_IDS, isOffhandDualWieldEligible, formatStatLine, matchesRunewordBase
@@ -14,7 +15,7 @@ import {
   calcMasteryActionFrames, isItemIndestructible, getUsedSocketCount,
   getBaseUpgradeRecipeSpec, upgradeItemBaseToElite, socketRuneIntoItem,
   socketJewelIntoItem, unsocketWithHel, getMercTargetSlotForHeroGear,
-  computeMercEquipComparison, findItemAnywhere, runFpCraft, runWorldstoneCorrupt,
+  findItemAnywhere, runFpCraft, runWorldstoneCorrupt,
   Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime, extractBagToStash,
   calcRuneReqLevelForHost, carveKeystoneJewelWithShard, carveRandomJewelWithDust,
   corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
@@ -381,7 +382,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   // v62：契约佣兵换装【当前候选新装备 vs 佣兵在穿旧装备】并排词缀明细 + 真实 25fps 帧率/秒伤/生存/光环净变化对比卡
 
   buildMercEquipDiffHtml(item: any, mercSlot: string, headerTitle = '契约随从换装对比', sourceEquippedHeroSlot: string | null = null): string {
-    const comp = computeMercEquipComparison(item, mercSlot, headerTitle, sourceEquippedHeroSlot);
+    const comp = buildMercEquipComparisonUi(item, mercSlot, headerTitle);
     if (!comp) return '';
     return renderToString(h(MercEquipDiffCard, { diff: comp }));
   },

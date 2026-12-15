@@ -6,7 +6,7 @@
  * - Construct: independent construct capacity (6/9/12, tower <= 4, <= 2 families)
  */
 
-import type { CorpseKindV4, EntityCategoryV4 } from '../contracts/index.js';
+import type { CorpseKindV4, ElementV4, EntityCategoryV4, Vec6 } from '../contracts/index.js';
 
 export const MAX_BATTLEFIELD_CORPSES_V4 = 10;
 export const CORPSE_LIFETIME_FRAMES_V4 = 250;
@@ -39,6 +39,8 @@ export interface CompanionEntityV4 {
   life: number;
   readonly maxLife: number;
   readonly attackScalar: number;
+  readonly attackElement?: ElementV4;
+  readonly sourcePenetration?: Vec6;
   readonly actionIntervalFrames: number;
   nextActionFrame: number;
   reviveEndFrame: number | null;

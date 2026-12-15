@@ -1,5 +1,6 @@
 import { h, Fragment } from '../jsx-runtime';
 import type { SimSnapshot } from '../../core-sim/types';
+import { V41GrailLedgerPanel } from './V41SanctuaryPanels';
 
 export interface HolyGrailSanctuaryViewProps {
   snapshot?: SimSnapshot;
@@ -10,6 +11,7 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
     <Fragment>
       {/* ==================== TOP-LEVEL TAB: 永恒圣杯 (15_GRAIL_REFACTOR.md G01–G18) ==================== */}
       <section id="view-grail" className="hidden pd-grail-section space-y-3">
+        <V41GrailLedgerPanel />
         {/* 跨页返回提示条（仅由圣典定位进入时展示，返回恢复原筛选与位置） */}
         <div
           id="grailCrossPageReturnBar"

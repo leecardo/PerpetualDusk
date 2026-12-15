@@ -1,0 +1,173 @@
+/**
+ * PerpetualDusk V4.1 · Pure 3-Slot Mercenary Loadout Projection & Candidate Comparison Solver
+ * Replaces legacy `src/core-sim/items/mercDiffSimulator.ts` inside the V4.1 Zero-DOM kernel.
+ */
+
+import {
+  MERC_EQUIP_SLOTS_V41,
+  type EquipmentInstanceV41,
+  type EquipmentStatPayloadV41,
+  type MercEquipSlotV41,
+  type Vec6,
+} from '../contracts/index.js';
+import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
+import { getEndgameCatalogEntryByIdV41 } from './catalogUniquesAndSetsV41.js';
+import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { solveWearLeastFixedPointV41 } from './wearFixedPointV41.js';
+
+export interface MercProjectedStatsV41 {
+  readonly activeSlots: readonly MercEquipSlotV41[];
+  readonly disabledSlots: readonly MercEquipSlotV41[];
+  readonly weaponEffectivePhys: number;
+  readonly attackFrames: number;
+  readonly estimatedDps: number;
+  readonly maxLife: number;
+  readonly liveArmor: number;
+  readonly resistances: Vec6;
+  readonly physDrPct: number;
+  readonly allyAuraCount: number;
+}
+
+export interface MercSlotCandidateDiffV41 {
+  readonly targetSlot: MercEquipSlotV41;
+  readonly candidateEquipAllowed: boolean;
+  readonly before: MercProjectedStatsV41;
+  readonly after: MercProjectedStatsV41;
+  readonly deltaDps: number;
+  readonly deltaFrames: number;
+  readonly deltaLife: number;
+  readonly deltaArmor: number;
+  readonly deltaAllyAuraCount: number;
+}
+
+const ZERO6: Vec6 = [0, 0, 0, 0, 0, 0];
+
+function addV6(a: Vec6, b?: Vec6): Vec6 {
+  if (!b) return a;
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4], a[5] + b[5]];
+}
+
+function gatherMercItemPayloads(
+  item: EquipmentInstanceV41,
+  catalog: ItemCatalogLookupV41,
+): readonly EquipmentStatPayloadV41[] {
+  const base = catalog.getBaseById(item.baseId);
+  if (!base) return [];
+  const list: EquipmentStatPayloadV41[] = [];
+  if (base.implicitPayload) list.push(base.implicitPayload);
+  const catEntry = getEndgameCatalogEntryByIdV41(item.catalogRefId);
+  if (catEntry) list.push(catEntry.mechanismPayload);
+  for (const a of item.affixes) list.push(a.payload);
+  if (item.runewordPayload) list.push(item.runewordPayload);
+  if (item.corruptionPayload) list.push(item.corruptionPayload);
+  for (const s of item.sockets) {
+    if (s.kind === 'gem') {
+      const g = catalog.getGemById(s.gemId);
+      if (g) list.push(g.byHost[base.socketHostContext]);
+    } else if (s.kind === 'rune') {
+      const r = catalog.getRuneById(s.runeId);
+      if (r) list.push(r.byHost[base.socketHostContext]);
+    } else if (s.kind === 'jewel') {
+      list.push(s.jewel.payload);
+    }
+  }
+  return list;
+}
+
+export function projectMercenaryStatsV41(params: {
+  readonly mercLevel: number;
+  readonly mercEquippedBySlot: Partial<Readonly<Record<MercEquipSlotV41, EquipmentInstanceV41>>>;
+  readonly catalog?: ItemCatalogLookupV41;
+}): MercProjectedStatsV41 {
+  const catalog = params.catalog ?? FORMAL_CATALOG_V41;
+  const lvl = Math.max(1, Math.floor(params.mercLevel));
+  const wear = solveWearLeastFixedPointV41({
+    canonicalSlotOrder: MERC_EQUIP_SLOTS_V41,
+    equippedBySlot: params.mercEquippedBySlot,
+    level: lvl,
+    initialIndependentPermStats: { str: 20 + lvl * 2, dex: 20 + lvl * 2, vit: 20 + lvl * 2, ene: 15 + lvl },
+    catalog,
+  });
+  const activeSet = new Set(wear.activeSlots);
+  let wepPhys = 24 + lvl * 3;
+  let baseFrames = 14;
+  let iasPct = 0;
+  let flatLife = 260 + lvl * 22 + wear.finalPermStats.vit * 3;
+  let armor = 40 + lvl * 5;
+  let res: Vec6 = ZERO6;
+  let physDr = 0;
+  let allyAuraCount = 0;
+
+  for (const slot of MERC_EQUIP_SLOTS_V41) {
+    if (!activeSet.has(slot)) continue;
+    const it = params.mercEquippedBySlot[slot]!;
+    const base = catalog.getBaseById(it.baseId)!;
+    armor += base.baseArmor;
+    let localEd = 0;
+    let localFlatPhys = 0;
+    for (const p of gatherMercItemPayloads(it, catalog)) {
+      localEd += p.localEd ?? 0;
+      localFlatPhys += p.localFlat?.[0] ?? 0;
+      iasPct += (p.localIasPct ?? 0) + (p.globalIasPct ?? 0);
+      flatLife += p.flatMaxLife ?? 0;
+      armor += p.flatArmor ?? 0;
+      res = addV6(res, p.resistances);
+      physDr += p.physDrPct ?? 0;
+      if (p.allyAuraAuthorized) allyAuraCount += 1;
+    }
+    if (slot === 'mercWeapon' && base.actionBaseKind === 'W') {
+      wepPhys = Math.round(base.basePhys * (1 + localEd) + localFlatPhys);
+      baseFrames = Math.max(8, base.baseFrames);
+    }
+  }
+  const attackFrames = Math.max(6, Math.round(baseFrames / (1 + Math.max(0, iasPct) / 100)));
+  const estimatedDps = Math.round((wepPhys * 25) / attackFrames);
+  const cappedRes: Vec6 = [
+    0, Math.min(75, res[1]), Math.min(75, res[2]), Math.min(75, res[3]), Math.min(75, res[4]), Math.min(75, res[5]),
+  ];
+  return Object.freeze({
+    activeSlots: wear.activeSlots,
+    disabledSlots: wear.disabledSlots,
+    weaponEffectivePhys: wepPhys,
+    attackFrames,
+    estimatedDps,
+    maxLife: Math.round(flatLife),
+    liveArmor: Math.round(armor),
+    resistances: cappedRes,
+    physDrPct: Math.min(0.50, Math.max(0, physDr)),
+    allyAuraCount,
+  });
+}
+
+export function compareMercSlotCandidateV41(params: {
+  readonly mercLevel: number;
+  readonly mercEquippedBySlot: Partial<Readonly<Record<MercEquipSlotV41, EquipmentInstanceV41>>>;
+  readonly targetSlot: MercEquipSlotV41;
+  readonly candidate: EquipmentInstanceV41;
+  readonly catalog?: ItemCatalogLookupV41;
+}): MercSlotCandidateDiffV41 {
+  const catalog = params.catalog ?? FORMAL_CATALOG_V41;
+  const base = catalog.getBaseById(params.candidate.baseId);
+  const allowed = Boolean(base?.allowedMercSlots?.includes(params.targetSlot));
+  const before = projectMercenaryStatsV41({
+    mercLevel: params.mercLevel, mercEquippedBySlot: params.mercEquippedBySlot, catalog,
+  });
+  const after = allowed
+    ? projectMercenaryStatsV41({
+        mercLevel: params.mercLevel,
+        mercEquippedBySlot: { ...params.mercEquippedBySlot, [params.targetSlot]: params.candidate },
+        catalog,
+      })
+    : before;
+  return Object.freeze({
+    targetSlot: params.targetSlot,
+    candidateEquipAllowed: allowed,
+    before,
+    after,
+    deltaDps: after.estimatedDps - before.estimatedDps,
+    deltaFrames: after.attackFrames - before.attackFrames,
+    deltaLife: after.maxLife - before.maxLife,
+    deltaArmor: after.liveArmor - before.liveArmor,
+    deltaAllyAuraCount: after.allyAuraCount - before.allyAuraCount,
+  });
+}

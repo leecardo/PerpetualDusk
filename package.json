@@ -3,7 +3,7 @@
   "version": "2.0.0-v102",
   "private": true,
   "type": "module",
-  "description": "庇护所编年史（PerpetualDusk V4）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",
+  "description": "庇护所编年史（PerpetualDusk V4 / V4.1）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -24,7 +24,12 @@
     "test:v4-p4b": "node scripts/v4/test_p4b_full_300_card_matrix.mjs",
     "audit:v4-release": "node scripts/v4/audit_v4_p5_release.mjs",
     "test:fonts": "node scripts/test_fonts.mjs",
-    "test:v4-browser-acceptance": "node scripts/v4/test_v4_browser_acceptance.mjs"
+    "test:v4-browser-acceptance": "node scripts/v4/test_v4_browser_acceptance.mjs",
+    "test:v41-m0": "node scripts/v41/test_v41_m0_foundation.mjs",
+    "test:v41-m1": "node scripts/v41/test_v41_m1_bases_affixes_loot.mjs",
+    "test:v41-m2": "node scripts/v41/test_v41_m2_gems_jewels_sunder.mjs",
+    "test:v41-m3": "node scripts/v41/test_v41_m3_runes_runewords_workshop.mjs",
+    "test:v41-m4": "node scripts/v41/test_v41_m4_release_gate.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"
