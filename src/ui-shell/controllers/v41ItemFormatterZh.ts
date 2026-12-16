@@ -5,6 +5,7 @@
 
 import {
   ALL_36_RUNEWORDS_V41,
+  computeItemEffectiveReqsAndPermV41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   getAffixFamilyByIdV41,
@@ -165,8 +166,9 @@ export function formatCompactItemSubtitleZhV41(it: EquipmentInstanceV41): string
     : base?.allowedMercSlots?.[0]
       ? MERC_SLOT_LABELS_ZH_V41[base.allowedMercSlots[0]]
       : '装备';
+  const effReqLv = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41).effectiveReqLevel;
   const fp = it.corrupted ? '瓦尔封死' : `潜能 ${it.remainingFp}/${it.maxInitialFp}`;
-  return `${rar} · ${tier}${slotZh} · 需Lv.${Math.max(base?.reqLevel ?? 1, it.runewordReqLevel ?? 1)} · ${fp}`;
+  return `${rar} · ${tier}${slotZh} · 需Lv.${effReqLv} · ${fp}`;
 }
 
 export function renderFullItemTooltipHtmlV41(
@@ -176,11 +178,7 @@ export function renderFullItemTooltipHtmlV41(
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const catEntry = getEndgameCatalogEntryByIdV41(it.catalogRefId);
   const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41);
-  const reqLv = Math.max(
-    base?.reqLevel ?? 1,
-    it.runewordReqLevel ?? 1,
-    ...it.affixes.map((a) => a.reqLevel),
-  );
+  const reqLv = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41).effectiveReqLevel;
   const reqParts = [`需等级 ${reqLv}`];
   if (base?.reqStats.str) reqParts.push(`需力量 ${base.reqStats.str}`);
   if (base?.reqStats.dex) reqParts.push(`需敏捷 ${base.reqStats.dex}`);

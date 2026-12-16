@@ -19,7 +19,19 @@ import {
   resolveRunewordModifierRange, resolveRunewordEquipStatus
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
+import {
+  FORMAL_CATALOG_V41,
+  formatEquipmentDisplayNameV41,
+  getFormalRuneByIdV41,
+  HERO_EQUIP_SLOTS_V41,
+  HERO_SLOT_LABELS_ZH_V41,
+  MERC_EQUIP_SLOTS_V41,
+  MERC_SLOT_LABELS_ZH_V41,
+} from '../../core-sim';
 import { qualityCssClass, renderSetInspectorBlock } from './hudAndViewsController';
+import { renderEquippedComparisonHtmlV41 } from './v41EquipCompareAndSmartWear';
+import { escHtmlV41, formatPayloadLinesZhV41, renderFullItemTooltipHtmlV41 } from './v41ItemFormatterZh';
+import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 
 const SUBTYPE_LABELS: Record<string, string> = {
   body_armor: '胸甲',
@@ -131,6 +143,20 @@ function buildOwnedCopiesFooterHtml(predicate: (it: any) => boolean): string {
 }
 
 function buildRuneTooltipHtml(runeId: string): string {
+  const v41Rune = getFormalRuneByIdV41(runeId as any);
+  if (v41Rune) {
+    const v41 = getActiveV41LiveSession();
+    const owned = v41 ? (v41.getSession().wallet.runes[v41Rune.runeId] ?? 0) : 0;
+    return `<div class="space-y-1.5 text-xs mono-num text-left">
+      <div class="font-bold text-sm text-amber-300">${escHtmlV41(v41Rune.label)} <span class="text-[11px] text-emerald-300">(库存 ×${owned})</span></div>
+      <div class="text-[11px] text-stone-400">镶嵌等级门槛：需 Lv.${v41Rune.reqLevel}</div>
+      <div class="pt-1 border-t border-stone-800 space-y-0.5 text-[11px]">
+        <div class="text-amber-100">⚔ 兵刃镶嵌：${escHtmlV41(formatPayloadLinesZhV41(v41Rune.byHost.W_weapon).join(' · '))}</div>
+        <div class="text-sky-200">✦ 法器镶嵌：${escHtmlV41(formatPayloadLinesZhV41(v41Rune.byHost.S_caster).join(' · '))}</div>
+        <div class="text-stone-200">🛡 防具/首饰：${escHtmlV41(formatPayloadLinesZhV41(v41Rune.byHost.A_armor_jewelry).join(' · '))}</div>
+      </div>
+    </div>`;
+  }
   const r = RUNE_MAP[runeId];
   if (!r) return '';
   const cnt = (Game.drawer && Game.drawer.runes && Game.drawer.runes[r.id]) || 0;
@@ -533,8 +559,66 @@ function buildEquippedComparisonFooter(item: any, base: any): string {
   `;
 }
 
+function buildV41OwnedItemTooltipHtml(itemUid: string): string {
+  const v41 = getActiveV41LiveSession();
+  if (!v41 || !itemUid) return '';
+  const sess = v41.getSession();
+  const snap = v41.getCompiledLoadout();
+  let item = sess.inventory.find((x) => x.itemUid === itemUid);
+  let location: 'bag' | 'stash' | 'hero' | 'merc' = 'bag';
+  let locBadge = '随身背包';
+
+  if (!item) {
+    const stIt = (sess.stash ?? []).find((x) => x.itemUid === itemUid);
+    if (stIt) {
+      item = stIt;
+      location = 'stash';
+      locBadge = '共享仓库';
+    }
+  }
+  if (!item) {
+    for (const hs of HERO_EQUIP_SLOTS_V41) {
+      if (sess.equippedBySlot[hs]?.itemUid === itemUid) {
+        item = sess.equippedBySlot[hs]!;
+        location = 'hero';
+        locBadge = `当前已穿戴 (${HERO_SLOT_LABELS_ZH_V41[hs]})`;
+        break;
+      }
+    }
+  }
+  if (!item) {
+    for (const ms of MERC_EQUIP_SLOTS_V41) {
+      if (sess.mercEquippedBySlot[ms]?.itemUid === itemUid) {
+        item = sess.mercEquippedBySlot[ms]!;
+        location = 'merc';
+        locBadge = `随从已穿戴 (${MERC_SLOT_LABELS_ZH_V41[ms]})`;
+        break;
+      }
+    }
+  }
+  if (!item) return '';
+
+  const cmpHtml = renderEquippedComparisonHtmlV41({
+    v41,
+    item,
+    location,
+    compact: false,
+  });
+
+  return `<div class="text-left space-y-1">
+    <div class="flex items-center justify-between gap-2 text-[10px] text-[#a89880] border-b border-stone-800/80 pb-1">
+      <span>位置：${escHtmlV41(locBadge)}</span>
+      <span>物等 Lv.${item.itemLevel} · 点击卡片可在左侧操作</span>
+    </div>
+    ${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts)}
+    ${cmpHtml}
+  </div>`;
+}
+
 function buildOwnedItemTooltipHtml(itemUid: string): string {
   if (!itemUid) return '';
+  const v41Html = buildV41OwnedItemTooltipHtml(itemUid);
+  if (v41Html) return v41Html;
   const found = findItemAnywhere(itemUid);
   if (!found || !found.item) return '';
   const { item, loc } = found;
@@ -765,9 +849,10 @@ export const HoradricHoverTooltip = {
       if (rid) return { key: `rune:${rid}`, build: () => buildRuneTooltipHtml(rid), hostEl: runeEl };
     }
 
-    const itemEl = target.closest('[data-select-uid], [data-ws-host], [data-ws-donor], [data-beam-inspect]') as HTMLElement | null;
+    const itemEl = target.closest('[data-v41-select-uid], [data-select-uid], [data-ws-host], [data-ws-donor], [data-beam-inspect]') as HTMLElement | null;
     if (itemEl) {
       const uid =
+        itemEl.getAttribute('data-v41-select-uid') ||
         itemEl.getAttribute('data-select-uid') ||
         itemEl.getAttribute('data-ws-host') ||
         itemEl.getAttribute('data-ws-donor') ||
@@ -829,7 +914,7 @@ export const HoradricHoverTooltip = {
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== 'function') return;
       if (target.closest('#mobileTouchTooltipModal')) return;
-      const pressHost = target.closest('[data-hover-charm], [data-ws-host], [data-ws-donor]') as HTMLElement | null;
+      const pressHost = target.closest('[data-v41-select-uid], [data-hover-charm], [data-ws-host], [data-ws-donor]') as HTMLElement | null;
       if (pressHost) {
         const desc = this.resolveTargetDescriptor(pressHost);
         if (desc) {

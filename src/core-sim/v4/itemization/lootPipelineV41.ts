@@ -67,6 +67,33 @@ function selectEligibleBases(difficulty: DifficultyTierV4, alvl: number): readon
   return filtered.length > 0 ? filtered : ALL_90_ITEM_BASES_V41.filter((b) => b.tier === 'normal' && b.reqLevel <= 1);
 }
 
+function pickLevelWeightedBase(
+  bases: readonly ItemBaseDefinitionV41[],
+  difficulty: DifficultyTierV4,
+  alvl: number,
+  sample01: number,
+): ItemBaseDefinitionV41 {
+  const rank = DIFF_RANK[difficulty];
+  const weights = bases.map((b) => {
+    let tierW = 1.0;
+    if (rank >= 3) {
+      tierW = b.tier === 'elite' ? 10.5 : b.tier === 'exceptional' ? 2.4 : 0.35;
+    } else if (rank === 2) {
+      tierW = b.tier === 'exceptional' ? 7.0 : 0.9;
+    }
+    const gap = Math.max(0, alvl - b.reqLevel);
+    const proximityW = 1 / (1 + gap * 0.065);
+    return Math.max(0.05, tierW * proximityW);
+  });
+  const totalW = weights.reduce((a, w) => a + w, 0);
+  let cursor = sample01 * totalW;
+  for (let i = 0; i < bases.length; i++) {
+    cursor -= weights[i];
+    if (cursor <= 0) return bases[i];
+  }
+  return bases[bases.length - 1];
+}
+
 function pickWeightedAffix(
   pool: readonly AffixFamilyDefinitionV41[],
   sample01: number,
@@ -121,7 +148,7 @@ function rollScopedAffixes(params: {
     const chosen = pickWeightedAffix(candidates, params.pull());
     if (!chosen) break;
     const maxTier = highestEligibleAffixTier(chosen, params.alvl) as 1 | 2 | 3 | 4 | 5;
-    const tier = Math.max(1, Math.min(maxTier, 1 + Math.floor(params.pull() * maxTier))) as 1 | 2 | 3 | 4 | 5;
+    const tier = Math.max(1, Math.min(maxTier, 1 + Math.floor(Math.pow(params.pull(), 0.45) * maxTier))) as 1 | 2 | 3 | 4 | 5;
     const [lo, hi] = chosen.tierRanges[tier - 1];
     const scalar = quantizeAffixScalarV41(lo + params.pull() * (hi - lo), chosen);
     usedMutex.add(chosen.mutexGroup);
@@ -208,7 +235,11 @@ function isCatalogEntryEligibleAtAreaLevel(
 ): boolean {
   if (DIFF_RANK[entry.minDifficulty] > rank) return false;
   if (entry.minAreaLevel > alvl) return false;
-  return (getFormalBaseByIdV41(entry.baseId)?.reqLevel ?? 1) <= maxBaseReq;
+  if ((getFormalBaseByIdV41(entry.baseId)?.reqLevel ?? 1) > maxBaseReq) return false;
+  for (const fid of entry.fixedAffixIds) {
+    if ((getAffixFamilyByIdV41(fid)?.tierReqLevels[0] ?? 1) > maxBaseReq + 2) return false;
+  }
+  return true;
 }
 
 export function rollExpeditionLootV41(params: {
@@ -272,7 +303,7 @@ export function rollExpeditionLootV41(params: {
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {
     const bases = selectEligibleBases(params.difficulty, alvl);
-    base = bases[Math.floor(pull() * bases.length)];
+    base = pickLevelWeightedBase(bases, params.difficulty, alvl, pull());
     const rareCutoff = alvl < 8 ? 0.18 : 0.32;
     const magicCutoff = alvl < 8 ? 0.64 : 0.72;
     rarity = qSample < rareCutoff ? 'rare' : qSample < magicCutoff ? 'magic' : 'normal';

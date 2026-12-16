@@ -10,9 +10,10 @@ import {
   ALL_64_AFFIX_FAMILIES_V41,
   ALL_90_ITEM_BASES_V41,
   BAG_CAPACITY_V41,
-  ALL_RELIC_DEFINITIONS_V41,
   ChronicleRuntime,
   compareMercSlotCandidateV41,
+  computeSalvageYieldV41,
+  isValuableRunewordBaseV41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   Game,
@@ -53,6 +54,15 @@ import {
   rarityTextClassV41,
   renderFullItemTooltipHtmlV41,
 } from './v41ItemFormatterZh';
+import {
+  autoEquipBestFromV41BagSmart,
+  computeTrueEffectiveReqLevelV41,
+  executeSmartHeroEquipV41,
+  getProgressiveRelicsForHeroV41,
+  getProgressiveVendorBasesForHeroV41,
+  renderEquippedComparisonHtmlV41,
+  translateV41ErrorCodeZh,
+} from './v41EquipCompareAndSmartWear';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 
 type RightPaneV41 = 'bag' | 'stash' | 'charms' | 'materials';
@@ -71,8 +81,8 @@ const uiState = {
   multiSelectedUids: new Set<string>(),
   matSubtab: 'runes' as MatSubtabV41,
   selectedItemUid: '',
-  selectedVendorSpec: 'v41_base_15_throw_axe_norm:2',
-  selectedRelicDefId: 'v41_sunder_fire',
+  selectedVendorSpec: '',
+  selectedRelicDefId: '',
   mobileShowEquip: false,
 };
 
@@ -326,31 +336,33 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   const base = FORMAL_CATALOG_V41.getBaseById(item.baseId);
   const actions: string[] = [];
 
-  if (location === 'bag') {
+  if (location === 'bag' || location === 'stash') {
     for (const hs of base?.allowedHeroSlots ?? []) {
       actions.push(
         `<button type="button" data-v41-equip-hero="${escHtmlV41(item.itemUid)}" data-v41-slot="${escHtmlV41(hs)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hs])})</button>`,
       );
     }
-    for (const ms of base?.allowedMercSlots ?? []) {
-      const diff = compareMercSlotCandidateV41({
-        mercLevel: sess.build.level,
-        mercEquippedBySlot: sess.mercEquippedBySlot,
-        targetSlot: ms,
-        candidate: item,
-      });
-      const dTag = diff.deltaDps >= 0 ? `+${diff.deltaDps}` : `${diff.deltaDps}`;
+    if (location === 'bag') {
+      for (const ms of base?.allowedMercSlots ?? []) {
+        const diff = compareMercSlotCandidateV41({
+          mercLevel: sess.build.level,
+          mercEquippedBySlot: sess.mercEquippedBySlot,
+          targetSlot: ms,
+          candidate: item,
+        });
+        const dTag = diff.deltaDps >= 0 ? `+${diff.deltaDps}` : `${diff.deltaDps}`;
+        actions.push(
+          `<button type="button" data-v41-equip-merc="${escHtmlV41(item.itemUid)}" data-v41-mslot="${escHtmlV41(ms)}" class="px-2.5 py-1 ruin-btn text-xs text-teal-200">随从(${escHtmlV41(MERC_SLOT_LABELS_ZH_V41[ms])} DPS ${dTag})</button>`,
+        );
+      }
       actions.push(
-        `<button type="button" data-v41-equip-merc="${escHtmlV41(item.itemUid)}" data-v41-mslot="${escHtmlV41(ms)}" class="px-2.5 py-1 ruin-btn text-xs text-teal-200">随从(${escHtmlV41(MERC_SLOT_LABELS_ZH_V41[ms])} DPS ${dTag})</button>`,
+        `<button type="button" data-v41-deposit-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs">存入仓库</button>`,
+      );
+    } else {
+      actions.push(
+        `<button type="button" data-v41-withdraw-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs">取回背包</button>`,
       );
     }
-    actions.push(
-      `<button type="button" data-v41-deposit-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs">存入仓库</button>`,
-    );
-  } else if (location === 'stash') {
-    actions.push(
-      `<button type="button" data-v41-withdraw-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">取回背包</button>`,
-    );
   } else if (location === 'hero' && heroSlot) {
     actions.push(
       `<button type="button" data-v41-unequip-slot="${escHtmlV41(heroSlot)}" class="px-2.5 py-1 ruin-btn text-xs">卸回背包</button>`,
@@ -364,13 +376,25 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   actions.push(
     `<button type="button" data-v41-toggle-lock="${escHtmlV41(item.itemUid)}" class="px-2 py-1 ruin-btn text-xs">${item.locked ? '🔓 解锁' : '🔒 锁定'}</button>`,
   );
-  if (location !== 'stash') {
+  actions.push(
+    `<button type="button" data-v41-focus-ws="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs text-sky-200">⚒ 送往祭坛锻造</button>`,
+  );
+  if (location === 'bag' || location === 'stash') {
+    const y = computeSalvageYieldV41(item);
     actions.push(
-      `<button type="button" data-v41-focus-ws="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs text-sky-200">⚒ 送往祭坛锻造</button>`,
+      `<button type="button" data-v41-salvage-one="${escHtmlV41(item.itemUid)}" ${item.locked ? 'disabled title="已锁定保护，请先解锁"' : ''} class="px-2.5 py-1 ruin-btn text-xs text-rose-200 disabled:opacity-35">♻ 分解 (+${y.goldReturned}G/${y.dustReturned}尘)</button>`,
     );
   }
 
-  box.innerHTML = `${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts)}
+  const compareHtml = renderEquippedComparisonHtmlV41({
+    v41,
+    item,
+    location,
+    actor: uiState.actor,
+    compact: false,
+  });
+
+  box.innerHTML = `<div class="text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts)}${compareHtml}</div>
     <div class="pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${actions.join('')}</div>`;
 }
 
@@ -453,10 +477,12 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                 ? `<input type="checkbox" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
                 : '';
 
+              const effReqLv = computeTrueEffectiveReqLevelV41(it);
+              const reqUnmet = sess.build.level < effReqLv;
               return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-xs font-bold truncate flex items-center ${rarityTextClassV41(it.rarity)}">${chkHtml}${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
-                  <span class="text-[10px] mono-num text-[#a9987e] shrink-0">Lv.${it.itemLevel}</span>
+                  <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">${reqUnmet ? `需Lv.${effReqLv}` : `Lv.${effReqLv}`}</span>
                 </div>
                 <div class="text-[11px] text-[#b5a388] truncate">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
                 <div class="text-[10px] text-amber-200/80 truncate">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))}</div>
@@ -464,7 +490,9 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                 <div class="flex flex-wrap items-center gap-1 pt-1">
                   ${
                     isStash
-                      ? `<button type="button" data-v41-withdraw-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">取回背包</button>`
+                      ? `<button type="button" data-v41-withdraw-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">取回背包</button>
+                         ${base && base.allowedHeroSlots.length > 0 ? `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn text-[11px]">穿戴</button>` : ''}
+                         <button type="button" data-v41-focus-ws="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px] text-sky-200">祭坛</button>`
                       : `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hSlot])})</button>
                          ${mSlot ? `<button type="button" data-v41-equip-merc="${escHtmlV41(it.itemUid)}" data-v41-mslot="${escHtmlV41(mSlot)}" class="px-2 py-0.5 ruin-btn text-[11px] text-teal-200">随从</button>` : ''}
                          <button type="button" data-v41-deposit-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px]">入库</button>
@@ -517,10 +545,15 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
     cursor++;
   }
 
-  const opts = ALL_RELIC_DEFINITIONS_V41.map(
-    (r) =>
-      `<option value="${escHtmlV41(r.relicDefId)}" ${uiState.selectedRelicDefId === r.relicDefId ? 'selected' : ''}>${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel}${r.isSunderRelic ? ' · 破免契石' : ''})</option>`,
-  ).join('');
+  const { wearNow, lockedFuture } = getProgressiveRelicsForHeroV41(v41);
+  if (!uiState.selectedRelicDefId && (wearNow[0] ?? lockedFuture[0])) {
+    uiState.selectedRelicDefId = (wearNow[0] ?? lockedFuture[0]).relicDefId;
+  }
+  const renderRelicOpt = (r: any, lockedTag: string) =>
+    `<option value="${escHtmlV41(r.relicDefId)}" ${uiState.selectedRelicDefId === r.relicDefId ? 'selected' : ''}>${lockedTag}${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel}${r.isSunderRelic ? ' · 地狱破免契石' : ''})</option>`;
+  const opts =
+    (wearNow.length > 0 ? `<optgroup label="★ 当前等级可立即佩挂">${wearNow.map((r) => renderRelicOpt(r, '')).join('')}</optgroup>` : '') +
+    (lockedFuture.length > 0 ? `<optgroup label="进阶与终局圣物（达标等级后佩挂）">${lockedFuture.map((r) => renderRelicOpt(r, '🔒 ')).join('')}</optgroup>` : '');
 
   const eqList =
     sat.equippedRelics.length === 0
@@ -587,7 +620,7 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
                 cnt >= upRec.inputRuneCount &&
                 w.arcaneDust >= upRec.dustCost &&
                 (!upRec.requiredGemId || (w.gems[upRec.requiredGemId] ?? 0) >= 1);
-              return `<div class="p-2 rounded-lg bg-[#15110d] border border-[#3a2f22] text-xs space-y-1">
+              return `<div data-hover-rune="${escHtmlV41(r.runeId)}" class="p-2 rounded-lg bg-[#15110d] border border-[#3a2f22] text-xs space-y-1">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-amber-300">${escHtmlV41(r.label)}</span>
                   <span class="mono-num text-stone-200">×${cnt}</span>
@@ -635,13 +668,19 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
 
   const curBox = document.getElementById('invCurrenciesDetailBox');
   if (curBox && uiState.matSubtab === 'currencies') {
-    const vendorOpts = ALL_90_ITEM_BASES_V41.filter((b) => b.maxSockets >= 2 || b.tier === 'normal')
-      .map((b) => {
-        const openSoc = Math.min(2, b.maxSockets);
-        const val = `${b.baseId}:${openSoc}`;
-        return `<option value="${escHtmlV41(val)}" ${uiState.selectedVendorSpec === val ? 'selected' : ''}>${escHtmlV41(b.label)} (${openSoc > 0 ? `${openSoc}孔底材` : '无孔饰品'} · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}G)</option>`;
-      })
-      .join('');
+    const { recommended, others } = getProgressiveVendorBasesForHeroV41(v41);
+    const firstBase = recommended[0] ?? others[0];
+    if (!uiState.selectedVendorSpec && firstBase) {
+      uiState.selectedVendorSpec = `${firstBase.baseId}:${Math.min(2, firstBase.maxSockets)}`;
+    }
+    const mkVendorOpt = (b: any, prefix = '') => {
+      const openSoc = Math.min(2, b.maxSockets);
+      const val = `${b.baseId}:${openSoc}`;
+      return `<option value="${escHtmlV41(val)}" ${uiState.selectedVendorSpec === val ? 'selected' : ''}>${prefix}${escHtmlV41(b.label)} (${openSoc > 0 ? `${openSoc}孔底材` : '无孔饰品'} · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}G)</option>`;
+    };
+    const vendorOpts =
+      (recommended.length > 0 ? `<optgroup label="★ 适配当前流派与等级的开荒符语底材">${recommended.map((b) => mkVendorOpt(b, '★ ')).join('')}</optgroup>` : '') +
+      (others.length > 0 ? `<optgroup label="当前阶段其他可选底材">${others.map((b) => mkVendorOpt(b)).join('')}</optgroup>` : '');
     curBox.innerHTML = `
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>金币：</strong>${w.gold}（底材直购、干净拆孔与工艺基础费用）</div>
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>奥术粉尘：</strong>${w.arcaneDust}（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div>
@@ -988,7 +1027,7 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnAutoEquipBag') || target.closest('#btnAutoEquipBagRight')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        await autoEquipBestFromV41Bag(v41);
+        await autoEquipBestFromV41BagSmart(v41);
         finish();
         return;
       }
@@ -1020,7 +1059,7 @@ export function bindV41MainInventoryEvents(): void {
           baseId,
           guaranteedOpenSockets: Number(socStr) || 0,
         });
-        if (!res.ok) showToast(`购买失败: ${res.errorCode}`, 'warn');
+        if (!res.ok) showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         else showToast('已购入灰白底材并放入背包！', 'gold');
         finish();
         return;
@@ -1032,7 +1071,7 @@ export function bindV41MainInventoryEvents(): void {
         uiState.selectedRelicDefId = defId;
         const relic = instantiateRelicByDefIdV41(defId, `v41_ui_relic_${sess.rev + 1}_${sess.relicSatchel.equippedRelics.length + 1}`);
         const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relic });
-        if (!res.ok) showToast(`圣物佩挂拒绝: ${res.errorCode}`, 'warn');
+        if (!res.ok) showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         finish();
         return;
       }
@@ -1053,9 +1092,51 @@ export function bindV41MainInventoryEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const itemUid = eqHero.getAttribute('data-v41-equip-hero') || '';
         const targetSlot = (eqHero.getAttribute('data-v41-slot') || 'mainHand') as HeroEquipSlotV41;
-        const res = await v41.commitIntent({ kind: 'equip_hero_item', expectedRev: v41.getSession().rev, itemUid, targetSlot, confirmDisableRisk: true });
-        if (!res.ok) showToast(`穿戴被拒绝: ${res.errorCode}`, 'warn');
-        else uiState.selectedItemUid = itemUid;
+        const ok = await executeSmartHeroEquipV41(v41, itemUid, targetSlot);
+        if (ok) uiState.selectedItemUid = itemUid;
+        finish();
+        return;
+      }
+      const salvOne = target.closest('[data-v41-salvage-one]') as HTMLElement | null;
+      if (salvOne) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = salvOne.getAttribute('data-v41-salvage-one') || '';
+        const found = findItemEverywhere(v41, uid);
+        if (!found || (found.location !== 'bag' && found.location !== 'stash')) return;
+        const it = found.item;
+        if (it.locked) {
+          showToast(translateV41ErrorCodeZh('ITEM_LOCKED'), 'warn');
+          return;
+        }
+        if (it.sockets.some((s) => s.kind !== 'empty')) {
+          showToast(translateV41ErrorCodeZh('SOCKETED_ITEM_REQUIRES_CONFIRM'), 'warn');
+          return;
+        }
+        const isHighValue =
+          it.isNaturalT0 ||
+          isValuableRunewordBaseV41(it) ||
+          it.rarity === 'unique' ||
+          it.rarity === 'set' ||
+          it.rarity === 'monster_infrequent' ||
+          it.rarity === 'runeword' ||
+          it.rarity === 'crafted';
+        if (isHighValue) {
+          openV41BatchSalvagePreviewModal({
+            v41,
+            titleZh: `确认拆解高价值装备【${formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41)}】`,
+            candidates: [it],
+            onCommitted: finish,
+          });
+          return;
+        }
+        const y = computeSalvageYieldV41(it);
+        const res = await v41.commitIntent({
+          kind: 'workshop_craft_v41',
+          expectedRev: v41.getSession().rev,
+          craft: { craftId: 'W10', itemUids: [uid], confirmDestroySocketed: false },
+        });
+        if (res.ok) showToast(`♻ 已拆解【${formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41)}】，回收 +${y.goldReturned} 金币 / +${y.dustReturned} 奥术粉尘`, 'gold');
+        else showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         finish();
         return;
       }

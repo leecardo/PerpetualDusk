@@ -36,6 +36,7 @@ export interface LocatedWorkshopItemV41 {
   readonly base: ItemBaseDefinitionV41;
   readonly location:
     | { readonly container: 'inventory'; readonly index: number }
+    | { readonly container: 'stash'; readonly index: number }
     | { readonly container: 'hero'; readonly slot: HeroEquipSlotV41 }
     | { readonly container: 'merc'; readonly slot: MercEquipSlotV41 };
 }
@@ -68,6 +69,13 @@ export function locateWorkshopItemV41(
       location = { container: 'inventory', index: idx };
     }
   }
+  if (!item && cur.stash) {
+    const sIdx = cur.stash.findIndex((x) => x.itemUid === itemUid);
+    if (sIdx >= 0) {
+      item = cur.stash[sIdx];
+      location = { container: 'stash', index: sIdx };
+    }
+  }
   if (!item || !location) return { errorCode: 'ITEM_NOT_FOUND' };
   const base = catalog.getBaseById(item.baseId);
   if (!base) return { errorCode: 'UNKNOWN_BASE_ID' };
@@ -87,6 +95,11 @@ export function writeBackWorkshopItemV41(
   }
   if (loc.container === 'merc') {
     return { ...cur, runtime, wallet: nextWallet, mercEquippedBySlot: { ...cur.mercEquippedBySlot, [loc.slot]: updated } };
+  }
+  if (loc.container === 'stash') {
+    const nextStash = [...(cur.stash ?? [])];
+    nextStash[loc.index] = updated;
+    return { ...cur, runtime, wallet: nextWallet, stash: nextStash };
   }
   const nextInv = [...cur.inventory];
   nextInv[loc.index] = updated;

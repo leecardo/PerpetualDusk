@@ -22,6 +22,7 @@ import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { ALL_24_RUNES_V41 } from './runesV41.js';
 import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
 
 export const BAG_CAPACITY_V41 = 48 as const;
@@ -309,7 +310,8 @@ function applySettleWaveLoot(
     rng = valDraw.streams;
     const alvl = Math.max(1, Math.min(90, Math.floor(intent.areaLevel)));
     if (kindDraw.value < 0.22) {
-      const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(3, Math.floor(alvl / 4) + 2));
+      const eligibleRuneCount = ALL_24_RUNES_V41.filter((r) => r.reqLevel <= alvl + 2).length;
+      const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(1, eligibleRuneCount));
       const forceHighPity = maxRuneOrd >= 17 && nextLootProg.highRuneMissCount + 1 >= 120;
       const pickedIdx = forceHighPity
         ? 16 + Math.floor(valDraw.value * (maxRuneOrd - 16))

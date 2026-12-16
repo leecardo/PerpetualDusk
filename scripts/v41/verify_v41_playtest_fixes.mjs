@@ -204,19 +204,22 @@ async function verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc) {
 async function verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width) {
   const s = globalThis.PerpetualDuskV41.session;
   // Hard 48-bag limit when bag is full, and HUD/Inventory stay synced to 48
+  let fillGuard = 0;
   while (s.getSession().inventory.length < 48) {
-    await s.commitIntent({
+    assert.ok(++fillGuard <= 50, 'Fill loop guard exceeded');
+    const rBuy = await s.commitIntent({
       kind: 'buy_vendor_base_v41',
       expectedRev: s.getSession().rev,
-      baseId: 'v41_base_01_1hsword_norm',
+      baseId: 'v41_base_01_broadsword_norm',
       guaranteedOpenSockets: 2,
     });
+    assert.equal(rBuy.ok, true, `Expected vendor buy ok, got ${rBuy.errorCode}`);
   }
   assert.equal(s.getSession().inventory.length, 48);
   const fullBuy = await s.commitIntent({
     kind: 'buy_vendor_base_v41',
     expectedRev: s.getSession().rev,
-    baseId: 'v41_base_01_1hsword_norm',
+    baseId: 'v41_base_01_broadsword_norm',
     guaranteedOpenSockets: 2,
   });
   assert.equal(fullBuy.ok, false);
@@ -277,6 +280,64 @@ async function verifyCampfireDeleteHeroAndWipeAllSaves(doc, width) {
   assert.equal((cleanWarrior.stash ?? []).length, 0);
 }
 
+
+async function verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(mod, doc) {
+  const s = globalThis.PerpetualDuskV41.session;
+  // Ensure hero has starter gear equipped and at least 1 extra item in bag + 1 auto-stashed base in stash
+  let claimSeq = s.getSession().claimWatermark + 5000;
+  for (let i = 0; i < 35; i++) {
+    await s.commitIntent({
+      kind: 'settle_wave_loot_v41',
+      expectedRev: s.getSession().rev,
+      claimId: claimSeq++,
+      areaLevel: 7,
+      goldGain: 10,
+      rollEquipmentDrop: true,
+      rollMaterialDrop: true,
+      lootFilter: { salvageWhite: true, salvageOneSocketWhite: true, autoStashValuableBases: true },
+    });
+  }
+  mod.UiShell.switchMainTab('inventory');
+  await doc.getElementById('btnShowBagTab').click();
+  await doc.getElementById('btnV41ResetAllInvFilters')?.click?.();
+
+  const bagCard = doc.getElementById('inventoryItemsGrid').querySelector('[data-v41-select-uid]');
+  assert.ok(bagCard, 'Expected at least 1 item card with [data-v41-select-uid] in #inventoryItemsGrid');
+
+  // 1) Mouseover hover tooltip must appear with item details & equipped comparison
+  mod.UiShell.HoradricHoverTooltip._lastPointerType = 'mouse';
+  mod.UiShell.HoradricHoverTooltip.showForEvent({ target: bagCard, clientX: 240, clientY: 200 });
+  const tipEl = doc.getElementById('horadricHoverTooltip');
+  assert.equal(tipEl.classList.contains('hidden'), false, 'Hovering [data-v41-select-uid] must reveal #horadricHoverTooltip');
+  assert.ok(tipEl.textContent.includes('与当前在身装备属性对比') && tipEl.textContent.includes('对比在身'), 'Hover tooltip must show equipped comparison');
+  mod.UiShell.HoradricHoverTooltip.hide();
+
+  // 2) Left-clicking bag card must update #itemInspectorBox with equipped comparison & single-item salvage button
+  await bagCard.click();
+  const inspText = doc.getElementById('itemInspectorBox').textContent;
+  assert.ok(inspText.includes('与当前在身装备属性对比') && inspText.includes('对比在身'), 'Left Inspector must display equipped comparison');
+  const salvBtn = doc.getElementById('itemInspectorBox').querySelector('[data-v41-salvage-one]');
+  assert.ok(salvBtn, 'Left Inspector must provide direct single-item [data-v41-salvage-one] button');
+
+  // Test 1-click salvage on a normal/magic/rare transition item
+  const bagLenBeforeSalv = s.getSession().inventory.length;
+  const uidToSalv = bagCard.getAttribute('data-v41-select-uid');
+  const targetIt = s.getSession().inventory.find((x) => x.itemUid === uidToSalv);
+  if (targetIt && (targetIt.rarity === 'magic' || targetIt.rarity === 'rare')) {
+    await salvBtn.click();
+    assert.equal(s.getSession().inventory.length, bagLenBeforeSalv - 1, '1-click single salvage must remove transition item and refund currency');
+  }
+
+  // 3) Auto-stashed >=2-soc Runeword base in Shared Stash must be directly visible & craftable in Workshop (#selV41WsTargetItem)
+  const stashedBase = (s.getSession().stash ?? []).find((x) => x.rarity === 'normal' && x.sockets.length >= 2);
+  if (stashedBase) {
+    mod.UiShell.switchMainTab('workshop');
+    mod.UiShell.renderAll();
+    const wsTargetText = doc.getElementById('selV41WsTargetItem')?.textContent || '';
+    assert.ok(wsTargetText.includes('[共享仓库]'), 'Horadric Altar target selector must include [共享仓库] auto-stashed bases');
+  }
+}
+
 export async function verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC(
   mod,
   doc,
@@ -286,6 +347,7 @@ export async function verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRoute
   await verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width);
   await verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width);
   await verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc);
+  await verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(mod, doc);
   await verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width);
   await verifyCampfireDeleteHeroAndWipeAllSaves(doc, width);
   assertZeroDomAndCanvasLeaks(doc.body, `${width}:playtest-r3-all-8-fixes`);

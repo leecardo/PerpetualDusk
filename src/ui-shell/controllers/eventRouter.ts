@@ -35,6 +35,8 @@ import {
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
+import { autoEquipBestFromV41BagSmart } from './v41EquipCompareAndSmartWear';
+import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import {
   sortInventoryContainer,
   applyQualityOrPurposeDropdownValue,
@@ -286,7 +288,19 @@ export function bindAllEvents() {
 
   document.getElementById('btnExtractToStash').addEventListener('click', () => { if (getRegisteredV41SessionForHostV4()) { depositAllUnlockedToV41StashFromHostV4(); renderAll(); } else { extractBagToStash(false); } });
   const btnBattleAutoEq = document.getElementById('btnBattleQuickAutoEquip');
-  if (btnBattleAutoEq) btnBattleAutoEq.addEventListener('click', () => autoEquipHigherIlvlFromBag());
+  if (btnBattleAutoEq) {
+    btnBattleAutoEq.addEventListener('click', () => {
+      const v41 = getRegisteredV41SessionForHostV4();
+      if (v41) {
+        void autoEquipBestFromV41BagSmart(v41).then(() => {
+          renderV41MainInventoryWorkspace(v41);
+          renderAll();
+        });
+      } else {
+        autoEquipHigherIlvlFromBag();
+      }
+    });
+  }
   document.getElementById('btnSpawnPhantom').addEventListener('click', () => summonPhantomFromCode(''));
   document.getElementById('btnNewExpedition').addEventListener('click', () => {
     buildExpeditionMap();

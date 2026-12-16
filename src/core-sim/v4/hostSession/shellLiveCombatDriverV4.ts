@@ -171,8 +171,23 @@ function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
   }
 }
 
+function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, curr: any): { readonly zoneLvl: number; readonly dropLvl: number } {
+  const heroLvl = Math.max(1, Math.floor(Number(sl?.level || 1)));
+  const rawZone = Math.max(1, Math.floor(Number(curr?.lvl || heroLvl)));
+  const tzUnlocked = Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl));
+  const inTz = tzUnlocked && (curr?.depth || 0) > 0 && ((curr?.act || 1) === chronicle?.activeTerrorAct || curr?.type === 'tz');
+  const diffId = String(sl?.difficulty || 'normal');
+  const tzCap = diffId === 'hell' ? Number(chronicle?.getActiveHellTormentSpec?.()?.tzCap || 96) : diffId === 'nightmare' ? 74 : 45;
+  const zoneLvl = inTz ? Math.min(tzCap, Math.max(rawZone, heroLvl + 2)) : rawZone;
+  // In Normal & Nightmare non-TZ onboarding, pace drop level within heroLvl + 2 when auto-cruise outpaces XP
+  const dropLvl = !inTz && (diffId === 'normal' || diffId === 'nightmare') && zoneLvl > heroLvl + 2
+    ? Math.max(1, heroLvl + 2)
+    : zoneLvl;
+  return { zoneLvl, dropLvl };
+}
+
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
-  const mlvl = Math.max(1, Number(curr?.lvl || sl?.level || 1));
+  const { zoneLvl: mlvl, dropLvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
   const xpGain = Math.round((48 + mlvl * 26) * (curr?.type === 'boss' ? 2.4 : 1.0));
   sl.xp = Math.max(0, Number(sl.xp || 0)) + xpGain;
 
@@ -192,7 +207,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     pushLog(`★ 等级提升！${sl.heroName} 晋升至 Lv.${sl.level}（+5 属性点 / +1 技能点，生命法力全满）！`, 'q-unique font-bold');
   }
 
-  grantLootOnWaveClear(sl, curr, mlvl);
+  grantLootOnWaveClear(sl, curr, dropLvl);
   AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
   const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
   pushLog(`⚔ 清剿【${curr?.name || '荒野'}】第 ${AutoCruiseCore.wavesClearedInCurrentNode}/${minWaves} 波敌群，经验 +${xpGain}。`, 'text-emerald-300');

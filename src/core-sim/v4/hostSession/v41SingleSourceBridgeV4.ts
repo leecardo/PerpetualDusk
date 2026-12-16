@@ -319,11 +319,17 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
 export function depositAllUnlockedToV41StashFromHostV4(): void {
   const v41 = _registeredV41Session;
   if (!v41) return;
-  void v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true }).then((res) => {
+  void (async () => {
+    const beforeCnt = v41.getSession().inventory.length;
+    const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
+    if (res.ok && (Game as any)?.autoSortOnDeposit !== false) {
+      await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });
+    }
+    const moved = Math.max(0, beforeCnt - v41.getSession().inventory.length);
     projectV41LoadoutToHostGameV4(v41);
-    if (res.ok) pushLog('🏛 已将随身未锁定战利品全部转入共享仓库。', 'text-emerald-300');
+    if (res.ok && moved > 0) pushLog(`🏛 已将随身 ${moved} 件未锁定战利品转入共享仓库。`, 'text-emerald-300');
     renderAll();
-  });
+  })();
 }
 
 function readActiveLootFilterV41() {

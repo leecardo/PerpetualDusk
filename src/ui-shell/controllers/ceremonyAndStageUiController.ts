@@ -36,6 +36,7 @@ import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { BAG_CAPACITY_V41, FORMAL_CATALOG_V41, projectV41LoadoutToHostGameV4 } from '../../core-sim';
+import { countV41BagAutoEquipUpgrades } from './v41EquipCompareAndSmartWear';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { syncV41RulesSummaryBadgeDom } from './v41MainInventoryController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
@@ -63,7 +64,8 @@ export function syncLootFilterControlsUI() {
 
 
 export function refreshAutoEquipButtonsUI() {
-  const cnt = countAutoEquipUpgradesInBag();
+  const v41 = getActiveV41LiveSession();
+  const cnt = v41 ? countV41BagAutoEquipUpgrades(v41) : countAutoEquipUpgradesInBag();
   const b1 = document.getElementById('btnAutoEquipBag');
   const b2 = document.getElementById('btnAutoEquipBagRight');
   const b3 = document.getElementById('btnBattleQuickAutoEquip');

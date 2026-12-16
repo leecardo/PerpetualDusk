@@ -31,6 +31,7 @@ import {
 } from '../../core-sim';
 import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
+import { translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
 import {
   escHtmlV41,
   formatPayloadLinesZhV41,
@@ -141,6 +142,7 @@ function collectAllCraftableItems(v41: V41LiveSession): { uid: string; tag: stri
     if (sess.mercEquippedBySlot[ms]) list.push({ uid: sess.mercEquippedBySlot[ms]!.itemUid, tag: MERC_SLOT_LABELS_ZH_V41[ms], it: sess.mercEquippedBySlot[ms]! });
   }
   for (const it of sess.inventory) list.push({ uid: it.itemUid, tag: '随身背包', it });
+  for (const it of sess.stash ?? []) list.push({ uid: it.itemUid, tag: '共享仓库', it });
   return list;
 }
 

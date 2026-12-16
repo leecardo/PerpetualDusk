@@ -8,6 +8,7 @@ import {
   ChronicleRuntime,
   computeSalvageYieldV41,
   FORMAL_CATALOG_V41,
+  isValuableRunewordBaseV41,
   formatEquipmentDisplayNameV41,
   projectV41LoadoutToHostGameV4,
   RARITY_LABELS_ZH_V41,
@@ -490,7 +491,7 @@ export function openV41BatchMenuModal(params: {
       !it.locked &&
       !it.isNaturalT0 &&
       it.sockets.every((s) => s.kind === 'empty') &&
-      (it.rarity === 'magic' || it.rarity === 'rare' || (it.rarity === 'normal' && it.sockets.length < 2)),
+      (it.rarity === 'magic' || it.rarity === 'rare' || (it.rarity === 'normal' && !isValuableRunewordBaseV41(it))),
   );
 
   const byCatalog = new Map<string, EquipmentInstanceV41[]>();
