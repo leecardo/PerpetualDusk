@@ -25,7 +25,6 @@ import { createRngStreamsV4 } from '../foundation/rng.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
-import { simulateMercEquipmentSwapV41 } from './mercProjectionV41.js';
 import {
   applyCombineGems3To1IntentV41,
   applyRecordDifficultyClearIntentV41,
@@ -365,7 +364,7 @@ export function planIntentV41(
   catalog: ItemCatalogLookupV41 = M0_TEST_FIXTURE_CATALOG_V41,
 ): PlannedIntentOutcomeV41 {
   const beforeEval = evaluateSessionCompilationV41(current, catalog);
-  if (current.inExpedition) return makeRejectedPlan('EXPEDITION_LOCKED', [], beforeEval, false);
+  if (current.inExpedition && intent.kind !== 'buyback_merc_v41') return makeRejectedPlan('EXPEDITION_LOCKED', [], beforeEval, false);
   if (intent.expectedRev !== current.rev) return makeRejectedPlan('STALE_REV', [], beforeEval, true);
 
   const applied = applyIntentToClonedSession(current, intent, catalog);

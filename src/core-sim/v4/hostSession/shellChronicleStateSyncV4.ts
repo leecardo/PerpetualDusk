@@ -18,6 +18,8 @@ import { decodeAndValidateChronicleArchiveV4 } from './shellArchiveCodecV4.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 import { ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 
+import { resetBeltPotionUseV4 } from './shellBeltPotionsV4.js';
+import { resetMercRescueV4 } from './shellMercRescueV4.js';
 export const EMPTY_EQUIPPED_TEMPLATE_V4 = Object.freeze({
   weapon: null, helm: null, armor: null, shield: null,
   alt_weapon: null, alt_shield: null, amulet: null, belt_eq: null,
@@ -52,6 +54,8 @@ export function applyEmptyLiveGameResetV4(): void {
   Game.combat.merc.maxHp = mSt0.maxHp;
   Game.combat.merc.hp = mSt0.maxHp;
   Game.combat.merc.reviveTicks = 0;
+  resetBeltPotionUseV4(Game.combat);
+  resetMercRescueV4(Game.combat);
   Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
   Game.combat.enemies = [];
 }
@@ -192,6 +196,8 @@ export function loadActiveSlotIntoLiveStateV4(
   Game.combat.hero.mana = st.maxMana;
   Game.combat.merc.maxHp = mSt.maxHp;
   Game.combat.merc.hp = mSt.maxHp;
+  resetBeltPotionUseV4(Game.combat);
+  resetMercRescueV4(Game.combat);
   Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
 }
 

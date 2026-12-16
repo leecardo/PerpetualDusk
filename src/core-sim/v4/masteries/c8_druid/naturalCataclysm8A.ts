@@ -35,7 +35,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
-    const activeFields = world.persistentObjects.filter((o) => o.terminationReason === null);
+    const activeFields = world.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null);
     const target = world.enemies.find((e) => e.life > 0);
     if (!target) return null;
 
@@ -76,7 +76,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 | 'handled_instant' {
     const target = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);
     if (!target) return draft;
-    const activeFields = world.persistentObjects.filter((o) => o.terminationReason === null);
+    const activeFields = world.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null);
     const isCalderaR = pools.activeBranch === 'R';
 
     if (slot === 'T' && activeFields.length > 0) {
@@ -86,7 +86,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         eventSeq: world.nextEventSeq++,
         rootId: draft.rootId,
         parentEventId: null,
-        kind: 'object_terminated',
+        kind: 'object_repositioned',
         actorId: activeFields[0].uid,
         detail: 'reposition_timer_conserved',
       });

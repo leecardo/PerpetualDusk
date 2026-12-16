@@ -130,7 +130,10 @@ function mountGlobals(width, height) {
   globalThis.requestAnimationFrame = () => 1;
   globalThis.cancelAnimationFrame = () => {};
   globalThis.document = ctx.document;
+  const windowListeners = {};
   globalThis.window = Object.assign(ctx.window, {
+    addEventListener(type, fn) { (windowListeners[type] ??= []).push(fn); },
+    dispatchEvent(event) { for (const fn of windowListeners[event.type] ?? []) fn(event); return true; },
     devicePixelRatio: 1, localStorage: globalThis.localStorage, navigator: globalThis.navigator,
     requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame,
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
@@ -298,8 +301,11 @@ async function verifyMerc4SlotStashFlowSatchelAndUi(mod, doc, width) {
   ];
   // Set hero level to 35 so Normal items fit Merc, while Elite armor (reqLv 66) triggers unmet-req UI guard!
   const lv35Build = { ...v41.getSession().build, level: 35, primaryPoints: { P: 8, Q: 8, T: 4, U: 2 }, branchChoice: 'none', allocatedAttributes: { str: 55, dex: 55, vit: 30, ene: 30 } };
-  await v41.commitIntent({ kind: 'town_update_build', expectedRev: v41.getSession().rev, nextBuild: lv35Build, confirmDisableRisk: true });
-  await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: v41.getSession().rev, sharedStash: stashGear });
+  const setup = await v41.commitIntent({ kind: 'town_update_build', expectedRev: v41.getSession().rev, nextBuild: lv35Build, confirmDisableRisk: true });
+  assert.ok(setup.ok, setup.errorCode);
+  assert.equal(v41.getSession().build.level, 35);
+  const stash = await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: v41.getSession().rev, sharedStash: stashGear });
+  assert.ok(stash.ok, stash.errorCode);
 
   await nav.querySelector(`[${attr}="inventory"]`).click();
   await doc.getElementById('btnShowStashTab').click();
@@ -398,6 +404,49 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
   assertCleanDom(doc.body, `${width}:final-sweep`);
 }
 
+async function verifyMercRescueUi(mod, doc) {
+  const { CoreSim, UiShell } = mod;
+  UiShell.switchMainTab('battle');
+  clearInterval(CoreSim.Game.timerId);
+  CoreSim.Game.timerId = null;
+  clearInterval(globalThis._loopTimer);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  for (const source of ['btnFeedMerc', 'btnDockFeedMerc', 'key4']) {
+    const c = CoreSim.Game.combat;
+    c.tick += 1;
+    Object.assign(c.hero, { hp: 50, maxHp: 100, mana: 20, maxMana: 100 });
+    Object.assign(c.merc, { hp: 25, maxHp: 100 });
+    c.belt = { heal: 1, rejuv: 0, mana: 0 };
+    if (source === 'key4') {
+      window.dispatchEvent({ type: 'keydown', key: '4', target: doc.body, preventDefault() {} });
+    } else await doc.getElementById(source).click();
+    assert.equal(c.merc.hp, 70, `${source}: red fallback must heal merc`);
+    assert.equal(c.hero.hp, 50, `${source}: hero HP unchanged`);
+    assert.equal(c.hero.mana, 20, `${source}: hero MP unchanged`);
+    assert.equal(c.belt.heal, 0, `${source}: exactly one bottle`);
+  }
+  const rescueLive = CoreSim.getRegisteredV41SessionForHostV4();
+  const rescueState = rescueLive.getSession();
+  assert.equal((await rescueLive.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: rescueState.rev,
+    claimId: rescueState.claimWatermark + 1, areaLevel: 1, rollEquipmentDrop: false,
+    goldGain: CoreSim.getMercBuybackCost(rescueState.build.level) * 4 })).ok, true);
+  for (const source of ['btnFeedMerc', 'btnDockFeedMerc', 'btnQuickBuybackMerc', 'key4']) {
+    const live = CoreSim.getRegisteredV41SessionForHostV4();
+    const c = CoreSim.Game.combat;
+    const gold = live.getSession().wallet.gold;
+    const cost = CoreSim.getMercBuybackCost(live.getSession().build.level);
+    assert.ok(gold >= cost, `${source}: buyback fixture needs gold`);
+    c.merc.hp = 0; c.merc.reviveTicks = 125;
+    if (source === 'key4') window.dispatchEvent({ type: 'keydown', key: '4', target: doc.body, preventDefault() {} });
+    else await doc.getElementById(source).click();
+    for (let i = 0; i < 30 && c.merc.buybackPending; i++) await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(c.merc.hp, c.merc.maxHp, `${source}: committed buyback revives merc`);
+    assert.equal(c.merc.reviveTicks, 0);
+    assert.equal(live.getSession().wallet.gold, gold - cost, `${source}: authoritative payment exactly once`);
+    assert.equal(CoreSim.Game.drawer.materials.gold, gold - cost);
+  }
+}
+
 async function runViewportRegression(width, height, runFull18MasterySweep) {
   installDomPatches();
   const doc = mountGlobals(width, height);
@@ -414,8 +463,14 @@ async function runViewportRegression(width, height, runFull18MasterySweep) {
     if (runFull18MasterySweep) {
       await verifyAll18MasteriesLiveCombatAndCharacterUi(mod, doc);
     }
+    // Drain wave settlements from the synchronous mastery sweep before taking the stash revision.
+    clearInterval(mod.CoreSim.Game.timerId);
+    mod.CoreSim.Game.timerId = null;
+    clearInterval(globalThis._loopTimer);
+    await new Promise(resolve => setTimeout(resolve, 0));
     await verifyMerc4SlotStashFlowSatchelAndUi(mod, doc, width);
     await verifySatchelGrailAndCodexUi(mod, doc, width);
+    await verifyMercRescueUi(mod, doc);
   } finally {
     clearInterval(globalThis._loopTimer);
     if (globalThis.Game?.timerId) clearInterval(globalThis.Game.timerId);

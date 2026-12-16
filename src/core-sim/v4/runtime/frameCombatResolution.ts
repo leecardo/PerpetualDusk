@@ -33,10 +33,10 @@ export function resolveSubEntityDamageAgainstEnemyV4(
 ): number {
   const idx = ELEMENT_INDEX_V4[element];
   if (enemy.resistances[idx] < 100 && !ownPen && !w.hero.sunderAuthorized?.[idx]) return rawDamage;
-  const pre = [0, 0, 0, 0, 0, 0];
+  const pre: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
   pre[idx] = Math.max(0, rawDamage);
   return resolveResistancesAndArmorV4({
-    preMitByElement: pre as unknown as Vec6,
+    preMitByElement: pre,
     attackerLevel: w.build.level,
     sunderAuthorized: inheritsHeroSunder ? w.hero.sunderAuthorized : undefined,
     sourcePenetration: ownPen,
@@ -74,14 +74,22 @@ function buildDirectHitModsForWorldV4(w: SimBattleWorldV4) {
   };
 }
 
+function hitPenetration(w: SimBattleWorldV4, enemy: SimEnemyEntityV4): Vec6 | undefined {
+  const pen = w.hero.sourcePenetration;
+  const strip = enemy.hostResistStrip;
+  if (!strip) return pen;
+  const add = (i: number) => (pen?.[i] ?? 0) + strip;
+  return [add(0), add(1), add(2), add(3), add(4), add(5)];
+}
+
 function buildActorContextV4(w: SimBattleWorldV4) {
   return {
     level: w.build.level,
-    mainHand: { basePhys: w.hero.weaponMainPhys, localEd: w.hero.weaponMainLocalEd ?? 0, localFlat: [0, 0, 0, w.hero.weaponMainLocalFlatLight, 0, 0] as Vec6 },
-    offHand: { basePhys: w.hero.weaponOffPhys, localEd: w.hero.weaponOffLocalEd ?? 0, localFlat: [0, w.hero.weaponOffLocalFlatFire, 0, 0, 0, 0] as Vec6 },
-    shield: { shieldBasePhys: w.hero.equippedShieldPhys, localShieldEd: w.hero.equippedShieldLocalEd ?? 0 },
-    boots: { bootBasePhys: w.hero.equippedBootPhys, localBootEd: w.hero.equippedBootLocalEd ?? 0 },
-    clawBody: { level: w.build.level, bodyBaseOverride: w.hero.clawBodyOverride },
+    mainHand: { localCritChance: w.hero.weaponMainCrit, basePhys: w.hero.weaponMainPhys, localEd: w.hero.weaponMainLocalEd ?? 0, localFlat: w.hero.weaponMainLocalFlat ?? [0, 0, 0, w.hero.weaponMainLocalFlatLight, 0, 0] as Vec6 },
+    offHand: { localCritChance: w.hero.weaponOffCrit, basePhys: w.hero.weaponOffPhys, localEd: w.hero.weaponOffLocalEd ?? 0, localFlat: w.hero.weaponOffLocalFlat ?? [0, w.hero.weaponOffLocalFlatFire, 0, 0, 0, 0] as Vec6 },
+    shield: { shieldFlat: w.hero.shieldFlat, shieldBasePhys: w.hero.equippedShieldPhys, localShieldEd: w.hero.equippedShieldLocalEd ?? 0 },
+    boots: { bootFlat: w.hero.bootFlat, bootBasePhys: w.hero.equippedBootPhys, localBootEd: w.hero.equippedBootLocalEd ?? 0 },
+    clawBody: { level: w.build.level, bodyFlat: w.hero.bodyFlat, bodyBaseOverride: w.hero.clawBodyOverride },
   };
 }
 
@@ -119,6 +127,7 @@ export function executeSingleHitAgainstEnemyV4(
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
   segmentWeightScale = 1.0,
+  effects?: IndependentEffectsV4,
 ): boolean {
   const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
   const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
@@ -142,7 +151,8 @@ export function executeSingleHitAgainstEnemyV4(
     moreModifiers: mods.moreModifiers,
     rngStreams: w.rng,
     sunderAuthorized: w.hero.sunderAuthorized,
-    sourcePenetration: w.hero.sourcePenetration,
+    critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
+    sourcePenetration: hitPenetration(w, enemy),
     target: {
       isMonster: true, resistances: enemy.resistances,
       vulnerabilityByElement: [sunderPhysVuln, 0, 0, shockVuln, 0, 0],
@@ -152,6 +162,7 @@ export function executeSingleHitAgainstEnemyV4(
   if (hit.nextRngStreams) w.rng = hit.nextRngStreams;
   if (!hit.isEffectiveHit || !hit.mitigation) return false;
 
+  effects?.hits.push({ rootId: act.rootId, targetId: enemy.id, source: 'action', damage: enemy.life - hit.mitigation.nextLife });
   enemy.life = hit.mitigation.nextLife;
   events.push({
     frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId, parentEventId: null,
@@ -175,15 +186,16 @@ export function executeActionHitsOnTargetsV4(
   primaryTarget: SimEnemyEntityV4,
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
+  effects?: IndependentEffectsV4,
 ): boolean {
-  const hitPrimary = executeSingleHitAgainstEnemyV4(w, act, primaryTarget, triggerQueue, events, 1.0);
+  const hitPrimary = executeSingleHitAgainstEnemyV4(w, act, primaryTarget, triggerQueue, events, 1.0, effects);
   if (act.tags.includes('aoe')) {
     const splashTargets = w.enemies
       .filter((e) => e.id !== primaryTarget.id && e.life > 0 && Math.hypot(e.x - primaryTarget.x, e.y - primaryTarget.y) <= 4.5)
       .sort((a, b) => (Math.hypot(a.x - primaryTarget.x, a.y - primaryTarget.y) - Math.hypot(b.x - primaryTarget.x, b.y - primaryTarget.y)) || (a.id < b.id ? -1 : 1))
       .slice(0, 4);
     for (const splash of splashTargets) {
-      executeSingleHitAgainstEnemyV4(w, act, splash, triggerQueue, events, 0.85);
+      executeSingleHitAgainstEnemyV4(w, act, splash, triggerQueue, events, 0.85, effects);
     }
   }
   return hitPrimary;
@@ -263,11 +275,16 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
   }
 }
 
+export interface IndependentEffectsV4 {
+  hits: { rootId?: string; targetId: string; source: 'action' | 'instant' | 'dot' | 'secondary' | 'pulse' | 'companion' | 'projectile' | 'trigger'; damage: number }[];
+}
+
 export function resolveProjectileHitsV4(
   w: SimBattleWorldV4,
   hits: readonly ProjectileHitEventV4[],
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
+  effects?: IndependentEffectsV4,
 ): void {
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
@@ -304,7 +321,8 @@ export function resolveProjectileHitsV4(
       moreModifiers: mods.moreModifiers,
       rngStreams: w.rng,
       sunderAuthorized: w.hero.sunderAuthorized,
-      sourcePenetration: w.hero.sourcePenetration,
+      critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
+      sourcePenetration: hitPenetration(w, enemy),
       target: {
         isMonster: true, resistances: enemy.resistances,
         vulnerabilityByElement: [sunderPhysVuln, 0, 0, shockVuln, 0, 0],
@@ -314,6 +332,7 @@ export function resolveProjectileHitsV4(
     if (hit.nextRngStreams) w.rng = hit.nextRngStreams;
     if (!hit.isEffectiveHit || !hit.mitigation) continue;
 
+    effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', damage: enemy.life - hit.mitigation.nextLife });
     enemy.life = hit.mitigation.nextLife;
     events.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId: ph.rootId, parentEventId: null,
@@ -333,7 +352,7 @@ export function resolveProjectileHitsV4(
   }
 }
 
-export function drainTriggerQueueV4(w: SimBattleWorldV4, triggerQueue: TriggerEventCandidateV4[]): void {
+export function drainTriggerQueueV4(w: SimBattleWorldV4, triggerQueue: TriggerEventCandidateV4[], effects?: IndependentEffectsV4): void {
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   while (triggerQueue.length > 0) {
     const ev = triggerQueue.shift()!;
@@ -348,6 +367,7 @@ export function drainTriggerQueueV4(w: SimBattleWorldV4, triggerQueue: TriggerEv
       const tgt = w.enemies.find((e) => e.id === f.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
       if (tgt) {
         const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, tgt, f.trigger.damageScalar, f.trigger.element, w.hero.sourcePenetration, true);
+        effects?.hits.push({ targetId: tgt.id, source: 'trigger', damage: Math.min(tgt.life, effDmg) });
         tgt.life = Math.max(0, tgt.life - effDmg);
         if (f.depth < 2) {
           triggerQueue.push({

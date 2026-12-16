@@ -4,6 +4,7 @@
  * across all 18 V4 primary masteries (1A..8C), including Assassin 6B Phoenix Charge (`0..6`) build-and-spend.
  */
 
+import { getGambitThresholdMeta } from '../../formulas/statsAndPierce.js';
 import { pushLog, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
@@ -60,14 +61,15 @@ function isGambitSkillRuleTriggeredV4(
   if (!r || r.enabled === false) return false;
   const th = Number(r.threshold ?? 0);
   const pri = String(sl?.primaryMastery || 'storm_sorcery');
-  if (r.kind === 'chain_light') {
-    if (th <= 0) return true;
-    if (pri === 'shadow_assassin' && String(sl?.charBuild?.doctrine || 'A') === 'B') {
-      return Number(chronicle?.martialCharges || 0) >= Math.min(6, th);
-    }
-    if (pri === 'horadric_arcanist') return Number(chronicle?.arcaneHeat || 0) >= Math.min(95, th);
-    if (pri === 'zealot_penitent') return Number(c.penitentRage || 0) >= Math.min(95, th);
-    return alive.length >= Math.min(4, Math.max(1, th));
+  if (r.kind === 'chain_light') return alive.length >= Math.max(1, th);
+  if (r.kind === 'static_field') {
+    const doc = sl?.charBuild?.doctrine || 'A';
+    const threshold = getGambitThresholdMeta(r, pri, doc, resolveActiveTacticalPostureV4(sl)).effectiveVal;
+    if (pri === 'shadow_assassin') return (doc === 'B' ? chronicle.martialCharges : chronicle.trapOverloadCharges) >= threshold;
+    if (pri === 'horadric_arcanist') return chronicle.arcaneHeat >= threshold;
+    if (pri === 'zealot_penitent') return c.penitentRage >= threshold;
+    if (pri === 'holy_crusader') return [c.hero, c.merc].some(u => u?.hp > 0 && u.hp * 100 <= u.maxHp * threshold);
+    return pri === 'storm_sorcery' && alive.some(e => (e.isBoss || e.isElite) && e.hp * 100 >= e.maxHp * threshold);
   }
   if (r.kind === 'light_bolt') {
     if (th > 0 && th <= 100) {
@@ -89,36 +91,25 @@ function enforceGambitSkillFiltersV4(
   chronicle: any,
   sl: any,
   alive: any[],
-): ClassSkillDecisionV4 {
-  const rules: any[] = Array.isArray(Game?.gambits) ? Game.gambits : [];
-  if (rules.length === 0) return candidate;
-  const hasBossOrElite = alive.some((e) => e.isBoss || e.isElite);
-  const wardRule = rules.find((r) => r && r.kind === 'anti_affix_ward' && r.enabled !== false);
-  if (wardRule && hasBossOrElite && (c.hero?.absorbShield || 0) <= 10 && (c.stormShieldTicks || 0) <= 0 && (c.holyShieldBuffTicks || 0) <= 0 && (c.gravityWardTicks || 0) <= 0) {
-    const lbRule = rules.find((r) => r && r.kind === 'light_bolt');
-    if (!lbRule || lbRule.enabled !== false) {
-      return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.02 };
-    }
+  ready: (key: HotbarSkillSlotKey) => boolean,
+): ClassSkillDecisionV4 | null {
+  const rules: any[] = Array.isArray(Game.gambits) ? Game.gambits : [];
+  const legal = (key: HotbarSkillSlotKey) => ready(key) && !rules.some(r => r?.kind === key && r.enabled === false);
+  const ward = rules.find(r => r?.kind === 'anti_affix_ward' && r.enabled !== false);
+  if (ward && legal('light_bolt') && c.hero.hp * 100 < c.hero.maxHp * Number(ward.threshold ?? 86)
+    && !(c.hero.absorbShield > 10 || c.stormShieldTicks > 0 || c.holyShieldBuffTicks > 0 || c.gravityWardTicks > 0)
+    && alive.some(e => e.isUber || e.affixes?.some((a: any) => ['conviction_aura', 'fanaticism_aura', 'cursed'].includes(a.id ?? a)))) {
+    return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.02 };
   }
-  const skillKinds: HotbarSkillSlotKey[] = ['curse_lr', 'static_field', 'chain_light', 'light_bolt'];
-  const matched = rules.find((r) => r && r.kind === candidate.skKey);
-  if (matched && matched.enabled === false) {
-    for (const r of rules) {
-      if (r && r.enabled !== false && skillKinds.includes(r.kind)) {
-        return { skKey: r.kind, targetCount: r.kind === 'chain_light' ? 4 : 2, damageMult: 1.08 };
-      }
-    }
-    return { skKey: 'static_field', targetCount: 2, damageMult: 1.05 };
-  }
-  // Honor explicit player priority rules when a higher-priority rule's threshold triggers
-  const candIdx = matched ? rules.indexOf(matched) : rules.length;
-  for (let i = 0; i < candIdx; i++) {
-    const r = rules[i];
-    if (r && skillKinds.includes(r.kind) && r.kind !== candidate.skKey && isGambitSkillRuleTriggeredV4(r, c, chronicle, sl, alive)) {
+  for (const r of rules) {
+    if (!r || !['curse_lr', 'static_field', 'chain_light', 'light_bolt'].includes(r.kind) || !legal(r.kind)) continue;
+    if (r.kind === candidate.skKey) break;
+    if (isGambitSkillRuleTriggeredV4(r, c, chronicle, sl, alive)) {
       return { skKey: r.kind, targetCount: r.kind === 'chain_light' ? 4 : 2, damageMult: r.kind === 'chain_light' ? 1.38 : 1.05 };
     }
   }
-  return candidate;
+  if (legal(candidate.skKey)) return candidate;
+  return legal('static_field') ? { skKey: 'static_field', targetCount: 2, damageMult: 1.05 } : null;
 }
 
 function decideMartialOrHybridSkillV4(
@@ -192,11 +183,13 @@ export function decideNextHeroSkillV4(
   sl: any,
   doctrine: string,
   alive: any[],
-  heroSt?: any,
-): ClassSkillDecisionV4 {
+  heroSt: any,
+  ready: (key: HotbarSkillSlotKey) => boolean,
+): ClassSkillDecisionV4 | null {
   if (c.queuedManualSkill) {
     const qk = c.queuedManualSkill as HotbarSkillSlotKey;
-    return { skKey: qk, targetCount: qk === 'chain_light' ? 4 : 2, damageMult: 1.12 };
+    c.queuedManualSkill = null;
+    if (ready(qk)) return { skKey: qk, targetCount: qk === 'chain_light' ? 4 : 2, damageMult: 1.12 };
   }
   const posture = resolveActiveTacticalPostureV4(sl);
   const fast = posture === 'speed';
@@ -245,7 +238,7 @@ export function decideNextHeroSkillV4(
       ? { skKey: 'static_field', targetCount: 2, damageMult: 1.1 }
       : { skKey: 'chain_light', targetCount: 4, damageMult: 1.4 };
   }
-  return enforceGambitSkillFiltersV4(rawDecision, c, chronicle, sl, alive);
+  return enforceGambitSkillFiltersV4(rawDecision, c, chronicle, sl, alive, ready);
 }
 
 function applyAssassinHitResourceV4(
@@ -293,9 +286,11 @@ function applyAssassinHitResourceV4(
     return false;
   }
   const maxSentries = Math.max(5, Number(heroSt?.v41_construct_cap || 6) - 1);
+  if (skKey === 'static_field' || skKey === 'light_bolt') {
+    chronicle.trapOverloadCharges = Math.min(3, Number(chronicle.trapOverloadCharges || 0) + 1);
+  }
   if (skKey === 'static_field') {
     chronicle.activeSentries = Math.min(maxSentries, Number(chronicle.activeSentries || 0) + 1);
-    chronicle.trapOverloadCharges = Math.min(3, Number(chronicle.trapOverloadCharges || 0) + 1);
     (StageBridge as any).activeSentries = chronicle.activeSentries;
     (StageBridge as any).sentryLaserFrames = 18;
   } else if (skKey === 'chain_light') {
@@ -361,7 +356,7 @@ export function applySkillHitResourceTransitionV4(
   }
   if (pri === 'valkyrie_ranger') {
     if (skKey === 'curse_lr') { for (const t of hitTargets) t.huntersMarkTicks = 200; }
-    else if (skKey === 'static_field') c.rangerPoiseStacks = Math.min(3, Number(c.rangerPoiseStacks || 0) + 1);
+    else if (skKey === 'static_field' || skKey === 'light_bolt') c.rangerPoiseStacks = Math.min(3, Number(c.rangerPoiseStacks || 0) + 1);
     else if (skKey === 'chain_light') { c.rangerPoiseStacks = 0; c.arrowRainTicks = 125; }
     return false;
   }

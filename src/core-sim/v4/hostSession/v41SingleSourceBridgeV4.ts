@@ -202,7 +202,7 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
 export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, unknown>): void {
   const v41 = _registeredV41Session;
   if (!v41) return;
-  applyV41FullOverlayToHeroStatsV4(st as Record<string, any>, v41.getSession(), v41.getCompiledLoadout());
+  applyV41FullOverlayToHeroStatsV4(st, v41.getSession(), v41.getCompiledLoadout());
 }
 
 export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>): void {
@@ -232,6 +232,14 @@ function enqueueSettlement(work: () => Promise<void>): Promise<void> {
     pushLog(`结算未完成：${err instanceof Error ? err.message : '存档写入失败'}`, 'text-red-300');
   });
   return pendingSettlement;
+}
+
+// Serialize with progression so a level-up cannot plan against a pre-payment revision.
+export function commitMercBuybackV4(v41: V41LiveSession) {
+  const expectedRev = v41.getSession().rev;
+  const result = pendingSettlement.then(() => v41.commitIntent({ kind: 'buyback_merc_v41', expectedRev }));
+  pendingSettlement = result.then(() => undefined, () => undefined);
+  return result;
 }
 
 export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<void> {

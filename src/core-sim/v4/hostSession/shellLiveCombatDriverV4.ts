@@ -5,7 +5,6 @@
  */
 
 import {
-  calcMasteryActionFrames,
   getActiveMasteryKit,
   getHeroAggregatedStats,
   getMercAggregatedStats,
@@ -17,13 +16,10 @@ import { calcXpRequiredForLevelV4, nextDetUint32V4 } from './shellDagAndSlotsV4.
 import {
   applySkillHitResourceTransitionV4,
   decayClassBuffTimersV4,
-  decideNextHeroSkillV4,
-  type HotbarSkillSlotKey,
 } from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
 import {
   BAG_CAPACITY_V41,
-  computeV41AwareHeroSkillHitV4,
   getRegisteredV41SessionForHostV4,
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
@@ -32,8 +28,11 @@ import {
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
 import { stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
-import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
+import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
+import { settleEnemyDeathV4 } from '../runtime/frameStepper.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
+import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
+import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
 
 const ACT_MONSTER_ROSTER: Readonly<Record<number, readonly string[]>> = {
   1: ['沉沦魔斥候', '腐化荒野行尸', '鲜血荒地硬毛鼠', '黑暗修道院猎手'],
@@ -72,11 +71,13 @@ function syncVitalsCapsFromGear(c: any, heroSt: any, mercSt: any, fullHeal: bool
   if (fullHeal) {
     c.hero.hp = nextHeroMax;
     c.hero.mana = nextManaMax;
-    c.merc.hp = nextMercMax;
-    c.merc.reviveTicks = 0;
+    if (!c.merc.buybackPending) {
+      reviveMercenaryV4(c.merc);
+      c.merc.hp = nextMercMax;
+    }
   } else {
-    c.hero.hp = Math.min(nextHeroMax, Math.max(1, Math.round(c.hero.hp || nextHeroMax)));
-    c.hero.mana = Math.min(nextManaMax, Math.max(0, Math.round(c.hero.mana ?? nextManaMax)));
+    c.hero.hp = Math.min(nextHeroMax, Math.max(0, c.hero.hp ?? nextHeroMax));
+    c.hero.mana = Math.min(nextManaMax, Math.max(0, c.hero.mana ?? nextManaMax));
     if (c.merc.hp > 0) c.merc.hp = Math.min(nextMercMax, Math.round(c.merc.hp));
   }
   c.hero.mp = c.hero.mana;
@@ -94,6 +95,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
 
   if (isSafeCampNode(sl, curr)) {
     syncVitalsCapsFromGear(c, heroSt, mercSt, true);
+    syncHeroVitals(c, sess.getLiveWorld());
     c.belt = { rejuv: 4, heal: 4, mana: 4 };
     c.enemies = [];
     c.hero.state = 'idle';
@@ -108,6 +110,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
   }
 
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
+  syncHeroVitals(c, sess.getLiveWorld());
   _waveSeq += 1;
   const act = Math.max(1, Math.min(5, Number(curr?.act || Math.ceil((curr?.depth || 1) / 3) || 1)));
   const mlvl = Math.max(1, Number(curr?.lvl || sl?.level || 1));
@@ -152,41 +155,6 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
   sess.getLiveWorld().enemies = v4Enemies;
 }
 
-export function computeHeroSkillHitDamageV4(
-  sl: any,
-  heroSt: any,
-  kit: any,
-  isAoe: boolean,
-  skKey: HotbarSkillSlotKey = 'chain_light',
-  targetEnemy: any = null,
-): number {
-  const activeV41 = getRegisteredV41SessionForHostV4();
-  if (activeV41) {
-    return computeV41AwareHeroSkillHitV4({
-      sess: activeV41.getSession(),
-      snap: activeV41.getCompiledLoadout(),
-      sl,
-      heroSt,
-      kit,
-      skKey,
-      targetEnemy,
-      isAoe,
-    });
-  }
-  const lvl = Math.max(1, Number(sl?.level || 1));
-  const v41Phys = Number(heroSt.v41WeaponPhys || 0);
-  const wep = Game.equipped?.weapon;
-  const wMin = v41Phys > 0 ? Math.max(4, v41Phys * 0.8) : Number(wep?.dmgMin ?? wep?.minDmg ?? (4 + lvl * 1.8));
-  const wMax = v41Phys > 0 ? Math.max(wMin + 4, v41Phys * 1.25) : Number(wep?.dmgMax ?? wep?.maxDmg ?? (9 + lvl * 3.1));
-  const roll = wMin + ((nextDetUint32V4() % 1000) / 1000) * Math.max(1, wMax - wMin);
-  const edMult = 1 + Math.max(0, Number(heroSt.enhanced_damage_pct || 0) + Number(heroSt.inc_dmg_all_v2 || 0)) / 100;
-  const pierceMult = 1 + Math.max(0, Number(heroSt.enemy_light_res_pierce || 0)) / 160;
-  const skillPower = (16 + lvl * 9.5 + roll * 1.45) * edMult * pierceMult * (isAoe ? 0.88 : 1.38);
-  const isCrit = (nextDetUint32V4() % 100) < Math.min(75, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
-  const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));
-  return Math.max(12, Math.round(skillPower * subMult * (kit?.isCaster ? 1.08 : 1.0) * (isCrit ? 1.55 : 1.0)));
-}
-
 function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
   const isBoss = curr?.type === 'boss';
   const roll = nextDetUint32V4() % 100;
@@ -228,6 +196,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     leveled = true;
   }
   if (leveled) {
+    sess.advanceLiveLevel(sl.level);
     void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
@@ -282,35 +251,37 @@ export function applyHeroHitSustainV4(c: any, heroSt: any, brFeel: any, hitCount
   const lifeLeech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0) + (brFeel?.leechBonusPct ?? 0));
   const loh = Math.max(0, Number(heroSt.v41_life_on_hit || 0)) * Math.max(1, hitCount);
   if (lifeLeech > 0 || loh > 0) {
-    c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + heroDmgSum * (lifeLeech / 100) * 0.35 + loh));
+    c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + heroDmgSum * (lifeLeech / 100) * 0.35 + loh);
   }
   const manaLeech = Math.max(0, Number(heroSt.mana_leech_pct || 0));
   if (manaLeech > 0) {
-    c.hero.mana = Math.min(c.hero.maxMana, Math.round((c.hero.mana + heroDmgSum * (manaLeech / 100) * 0.22) * 10) / 10);
+    c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + heroDmgSum * (manaLeech / 100) * 0.22);
     c.hero.mp = c.hero.mana;
   }
 }
 
-function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, kit: any, alive: any[]): void {
-  decayClassBuffTimersV4(c);
-  const doctrine = String(kit?.doctrine || sl?.charBuild?.doctrine || 'A');
-  const decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt);
-  const skKey = decision.skKey;
-  const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
-  const baseF = calcMasteryActionFrames(skKey, heroSt, Boolean(kit?.isCaster));
-  const totalF = Math.max(5, Math.min(22, baseF + (brFeel?.frameDelta ?? 0)));
-  const actionF = Math.max(3, Math.floor(totalF * 0.55));
-  const skSpec = kit?.skills?.[skKey] || kit?.skills?.chain_light || { name: '专精主攻', mana: 4 };
-  c.hero.state = 'casting';
-  c.hero.skillKind = skKey;
-  c.hero.skillName = skSpec.name || '专精主攻';
-  c.hero.totalF = totalF;
-  c.hero.actionF = actionF;
-  c.hero.elapsed = ((c.hero.elapsed || 0) + 1) % totalF;
+function projectHeroHits(c: any, heroSt: any, brFeel: any, world: ReturnType<V4LiveRuntimeSession['getLiveWorld']>, effects?: IndependentEffectsV4): number {
+  let total = 0;
+  for (const enemy of world.enemies) {
+    const host = c.enemies.find((e: { id: string }) => e.id === enemy.id);
+    if (!host) continue;
+    const damage = host.hp - enemy.life;
+    if (damage > 0) { host._hitFlashFrames = 4; total += damage; }
+    host.hp = enemy.life;
+  }
+  for (const hit of effects?.hits ?? []) {
+    if (c.hero.hp > 0 && hit.source === 'action' && hit.damage > 0) applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage);
+  }
+  return total;
+}
+
+function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], independentDamage: number, cast: ReturnType<typeof stepCommittedActionV4>): void {
+  const { decision, targetId, cap, doctrine } = cast;
+  const { brFeel } = cast;
 
   const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25);
   const lifePerTick = Math.max(0, Number(heroSt.v41_life_regen_per_sec || 0) / 25);
-  c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + manaPerTick);
+  c.hero.mana = Math.min(cap, c.hero.mana + manaPerTick);
   if (lifePerTick > 0 && c.hero.hp > 0) c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
 
   for (const e of c.enemies) {
@@ -318,25 +289,19 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     if ((e.lowerResistTicks || 0) > 0) e.lowerResistTicks -= 1;
   }
 
-  let heroDmgSum = 0;
   let mercDmgSum = 0;
-  if (c.hero.elapsed === actionF && alive.length > 0) {
-    c.queuedManualSkill = null;
-    const manaCost = Math.min(14, Math.max(0, Number(skSpec.mana) ?? 4));
-    if (c.hero.mana >= manaCost) c.hero.mana -= manaCost;
+  // A lethal kernel hit still consumes the cast's one-time class transition.
+  const primary = c.enemies.find((e: any) => e.id === targetId);
+  if (decision && primary) {
+    const { skKey } = decision;
     const effTargetCap = Math.max(1, decision.targetCount + (skKey === 'chain_light' ? (brFeel?.extraTargets ?? 0) : 0));
-    const hitTargets = alive.slice(0, Math.max(1, Math.min(alive.length, effTargetCap)));
-    const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
-    const postureDmgMult = postureNow === 'speed' ? 1.12 : postureNow === 'survival' ? 0.92 : 1.0;
-    for (const tgt of hitTargets) {
-      if (skKey === 'curse_lr') tgt.lowerResistTicks = 150;
-      const rawHit = computeHeroSkillHitDamageV4(sl, heroSt, kit, hitTargets.length > 1, skKey, tgt);
-      const dmg = Math.max(8, Math.round(rawHit * decision.damageMult * postureDmgMult * (brFeel?.damageMult ?? 1)));
-      tgt.hp = Math.max(0, tgt.hp - dmg);
-      tgt._hitFlashFrames = 4;
-      heroDmgSum += dmg;
+    const hitTargets = [primary, ...alive.filter(e => e !== primary)].slice(0, effTargetCap);
+    const hits = cast.stepped.effects?.hits.filter(h => h.source === 'action' && h.rootId === cast.rootId) ?? [];
+    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0);
+    if (skKey === 'curse_lr') {
+      for (const tgt of hitTargets) if (hits.some(h => h.targetId === tgt.id)) tgt.lowerResistTicks = 150;
     }
-    const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, heroDmgSum);
+    const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, damage);
     const v4Cue =
       sl?.primaryMastery === 'holy_crusader' && doctrine === 'B' ? 'shield_bash_B'
       : sl?.primaryMastery === 'holy_crusader' ? 'blessed_hammer_array'
@@ -346,13 +311,12 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
       : sl?.primaryMastery === 'horadric_arcanist' ? 'astral_orbit'
       : null;
     if (v4Cue && typeof (SoundFx as any).playV4ActionCue === 'function') (SoundFx as any).playV4ActionCue(v4Cue);
-    applyHeroHitSustainV4(c, heroSt, brFeel, hitTargets.length, heroDmgSum);
-    if (!loggedByClassLoop && c.tick % (totalF * 3) < totalF) {
-      pushLog(`⚡ 【${c.hero.skillName}】命中 ${hitTargets[0].name}，造成 ${heroDmgSum} 点伤害！`, 'text-stone-300');
+    if (damage > 0 && !loggedByClassLoop && c.tick % (c.hero.totalF * 3) < c.hero.totalF) {
+      pushLog(`⚡ 【${c.hero.skillName}】命中 ${primary.name}，造成 ${Math.round(damage)} 点伤害！`, 'text-stone-300');
     }
   }
 
-  if (c.merc.hp > 0 && alive.length > 0) {
+  if (c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && alive.length > 0) {
     c.merc.totalF = Math.max(7, Number(mercSt.v41AttackFrames || c.merc.totalF || 12));
     c.merc.actionF = Math.max(3, Math.floor(c.merc.totalF * 0.5));
     c.merc.elapsed = ((c.merc.elapsed || 0) + 1) % c.merc.totalF;
@@ -360,16 +324,27 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
       const mDmg = mercSt.v41EstimatedDps
         ? Math.max(8, Math.round((mercSt.v41EstimatedDps * c.merc.totalF) / 25))
         : Math.max(8, Math.round((10 + (sl.level || 1) * 6.5) * (1 + Number(mercSt.enhanced_damage_pct || 0) / 100)));
-      alive[0].hp = Math.max(0, alive[0].hp - mDmg);
-      alive[0]._hitFlashFrames = 3;
-      mercDmgSum += mDmg;
+      const target = alive.find(e => e.hp > 0);
+      const enemy = cast.world.enemies.find(e => e.id === target?.id);
+      if (target && enemy) {
+        mercDmgSum = Math.min(enemy.life, mDmg);
+        enemy.life -= mercDmgSum;
+        target.hp = enemy.life;
+        target._hitFlashFrames = 3;
+      }
     }
-  } else if (c.merc.hp <= 0) {
-    c.merc.reviveTicks = Math.max(0, (c.merc.reviveTicks || 100) - 1);
-    if (c.merc.reviveTicks === 0) c.merc.hp = c.merc.maxHp;
   }
+  stepMercRevivalV4(c);
 
-  updateLiveDpsWindowV4(c, heroDmgSum, mercDmgSum);
+  updateLiveDpsWindowV4(c, independentDamage, mercDmgSum);
+}
+
+function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
+  w.hero.life = c.hero.hp;
+  w.hero.maxLife = c.hero.maxHp;
+  w.hero.mana = c.hero.mp = c.hero.mana;
+  w.hero.maxMana = c.hero.maxMana;
+  w.hero.shield = c.hero.absorbShield ?? 0;
 }
 
 export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession): void {
@@ -405,6 +380,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     c.tick = (c.tick || 0) + 1;
     const heroStCamp = getHeroAggregatedStats();
     syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
+    syncHeroVitals(c, sess.getLiveWorld());
     c.enemies = [];
     c.recentDmgWindow = [];
     c.liveTotalDps = 0;
@@ -431,24 +407,25 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   if (!Array.isArray(c.enemies) || !c.enemies.some((e: any) => e && e.hp > 0)) {
     spawnZoneWaveV4(chronicle, sess);
   }
-  const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   sess.syncLoadoutToLiveWorld();
-  const stepped = sess.stepLiveFrame(true);
-  const w = sess.getLiveWorld();
-  c.tick = Math.max((c.tick || 0) + 1, w.frame);
-  ItemProcRuntime.totalProcTriggers = stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
-
   const heroSt = getHeroAggregatedStats();
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
-  stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
-  if (stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive)) return;
+  decayClassBuffTimersV4(c);
+  const kit = getActiveMasteryKit();
+  const cast = stepCommittedActionV4(sess, c, chronicle, sl, heroSt, kit);
+  const w = sess.getLiveWorld();
+  c.tick = Math.max((c.tick || 0) + 1, w.frame);
+  ItemProcRuntime.totalProcTriggers = cast.stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
+  const independentDamage = projectHeroHits(c, heroSt, cast.brFeel, w, cast.stepped.effects);
+  const alive = c.enemies.filter((e: any) => e && e.hp > 0);
+  stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
+  for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
+  const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive);
 
-  w.hero.life = Math.round(c.hero.hp);
-  w.hero.maxLife = c.hero.maxHp;
-  w.hero.mana = Math.round(c.hero.mana);
-  w.hero.maxMana = c.hero.maxMana;
-  for (let i = 0; i < w.enemies.length && i < c.enemies.length; i++) w.enemies[i].life = c.enemies[i].hp;
+  c.hero.mana = Math.min(cast.cap, c.hero.mana);
+  syncHeroVitals(c, w);
+  if (stopped) return;
 
   StageBridge.notifyTick();
   if (!c.enemies.some((e: any) => e.hp > 0)) {

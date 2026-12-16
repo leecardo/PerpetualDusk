@@ -7,8 +7,7 @@
 import {
   ELEMENT_INDEX_V4,
   V4_ELEMENTS,
-  type ConversionEdgeSpecV4,
-  type ElementV4,
+  type ActionComponentSpecV4,
   type PrimarySlotIdV4,
 } from '../contracts/index.js';
 import {
@@ -16,6 +15,8 @@ import {
   type CompiledLoadoutSnapshotV41,
   type V41SessionState,
 } from '../itemization/index.js';
+import { compileBuildV4 } from '../compiler/buildCompiler.js';
+import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
@@ -23,7 +24,7 @@ import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 
 type MutableVec6 = [number, number, number, number, number, number];
 
-const HOTBAR_TO_V4_SLOT: Readonly<Record<HotbarSkillSlotKey, PrimarySlotIdV4>> = Object.freeze({
+export const HOTBAR_TO_V4_SLOT: Readonly<Record<HotbarSkillSlotKey, PrimarySlotIdV4>> = Object.freeze({
   curse_lr: 'T',
   static_field: 'P',
   chain_light: 'Q',
@@ -277,58 +278,32 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.activeSetSummary = setTags.join(' + ');
 }
 
-function resolveSpellNativeElementV41(masteryId: string, slot: PrimarySlotIdV4): ElementV4 {
-  if (masteryId === '1A') return 'light';
-  if (masteryId === '1B') return slot === 'P' || slot === 'T' ? 'cold' : 'fire';
-  if (masteryId === '2A' || masteryId === '8C') return 'phys';
-  if (masteryId === '2B') return slot === 'U' ? 'magic' : 'poison';
-  if (masteryId === '3A') return slot === 'P' ? 'cold' : 'magic';
-  if (masteryId === '3B') return slot === 'U' ? 'phys' : 'fire';
-  if (masteryId === '5A') return 'magic';
-  if (masteryId === '6A') return slot === 'Q' ? 'fire' : 'light';
-  if (masteryId === '8A') return slot === 'U' ? 'fire' : 'cold';
-  return 'magic';
-}
-
 function buildIsolatedCarrierVectorV41(
   snap: CompiledLoadoutSnapshotV41,
-  masteryId: string,
-  slot: PrimarySlotIdV4,
+  { baseKind, nativeElement }: ActionComponentSpecV4,
   lvl: number,
-  isCasterKit: boolean,
 ): MutableVec6 {
-  if (masteryId === '5B') {
+  if (baseKind === 'B') {
     const sh = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : null;
     const armorBonus = Math.min(180, Math.sqrt(Math.max(0, snap.liveArmor)) * 2.1);
     const phys = (sh ? sh.effectivePhys : 10 + lvl * 1.6) + armorBonus;
     const f = sh?.localFlat ?? [0, 0, 0, 0, 0, 0];
     return [phys, f[1], f[2], f[3], f[4], f[5]];
   }
-  if (masteryId === '6B' && slot === 'Q') {
+  if (baseKind === 'K') {
     const bt = snap.bootCarrier;
     const phys = bt ? bt.effectiveKickPhys : 12 + lvl * 2.0;
     const f = bt?.localBootFlat ?? [0, 0, 0, 0, 0, 0];
     return [phys, f[1], f[2], f[3], f[4], f[5]];
   }
-  if (masteryId === '8B') {
+  if (baseKind === 'C') {
     const phys = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0];
     const f = snap.clawBodyFlat;
     return [phys, f[1], f[2], f[3], f[4], f[5]];
   }
-  const isSpellDomain =
-    isCasterKit ||
-    masteryId === '1A' || masteryId === '1B' ||
-    masteryId === '2A' || masteryId === '2B' ||
-    masteryId === '3A' || masteryId === '3B' ||
-    masteryId === '5A' || masteryId === '6A' ||
-    masteryId === '8A' || masteryId === '8C';
-  if (isSpellDomain) {
-    const out: MutableVec6 = [
-      snap.spellAddedFlat[0], snap.spellAddedFlat[1], snap.spellAddedFlat[2],
-      snap.spellAddedFlat[3], snap.spellAddedFlat[4], snap.spellAddedFlat[5],
-    ];
-    const elIdx = ELEMENT_INDEX_V4[resolveSpellNativeElementV41(masteryId, slot)];
-    out[elIdx] += 24 + 4.5 * (lvl - 1);
+  if (baseKind === 'S') {
+    const out: MutableVec6 = [0, 0, 0, 0, 0, 0];
+    out[ELEMENT_INDEX_V4[nativeElement]] = 24 + 4.5 * (lvl - 1);
     return out;
   }
   const mh = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : null;
@@ -343,44 +318,6 @@ function buildIsolatedCarrierVectorV41(
   return [0, 1, 2, 3, 4, 5].map((i) => (mhVec[i] + ohVec[i]) * 0.58) as MutableVec6;
 }
 
-function applyStage2ConversionsToVecV41(
-  baseVec: MutableVec6,
-  edges: readonly ConversionEdgeSpecV4[],
-  subElem?: string,
-  subAlpha = 0,
-): MutableVec6 {
-  const out: MutableVec6 = [...baseVec];
-  const allEdges: { fromIdx: number; toIdx: number; ratio: number }[] = [];
-  for (const e of edges) {
-    if (e.ratio > 0 && e.from !== e.to) {
-      allEdges.push({ fromIdx: ELEMENT_INDEX_V4[e.from], toIdx: ELEMENT_INDEX_V4[e.to], ratio: e.ratio });
-    }
-  }
-  if (subAlpha > 0 && subElem && subElem in ELEMENT_INDEX_V4) {
-    const toIdx = ELEMENT_INDEX_V4[subElem as ElementV4];
-    for (let src = 0; src < 6; src++) {
-      if (src !== toIdx && baseVec[src] > 0) {
-        allEdges.push({ fromIdx: src, toIdx, ratio: subAlpha });
-      }
-    }
-  }
-  for (let src = 0; src < 6; src++) {
-    const srcAmt = baseVec[src];
-    if (srcAmt <= 0) continue;
-    const outgoing = allEdges.filter((x) => x.fromIdx === src);
-    if (outgoing.length === 0) continue;
-    const sumRatio = outgoing.reduce((s, x) => s + x.ratio, 0);
-    const norm = sumRatio > 1 ? 1 / sumRatio : 1;
-    let movedTotal = 0;
-    for (const ed of outgoing) {
-      const moved = srcAmt * ed.ratio * norm;
-      out[ed.toIdx] += moved;
-      movedTotal += moved;
-    }
-    out[src] = Math.max(0, out[src] - movedTotal);
-  }
-  return out;
-}
 
 export function computeV41AwareHeroSkillHitV4(params: {
   readonly sess: V41SessionState;
@@ -392,22 +329,30 @@ export function computeV41AwareHeroSkillHitV4(params: {
   readonly targetEnemy: any;
   readonly isAoe: boolean;
 }): number {
-  const { sess, snap, sl, heroSt, kit, skKey, targetEnemy, isAoe } = params;
+  const { sess, snap, sl, heroSt, skKey, targetEnemy, isAoe } = params;
   const syncedBuild = sl ? computeSyncedV4BuildFromHostSlotV4(sl, sess.build).nextBuild : sess.build;
   const lvl = Math.max(1, syncedBuild.level);
   const slot = HOTBAR_TO_V4_SLOT[skKey] ?? 'Q';
   const mCode = syncedBuild.primaryMasteryId;
   const pools = evaluateSkillPoolsV4(syncedBuild, snap.softSkills);
-  const slotMult = Math.max(1, pools.slotGrowthMultipliers[slot] || 1);
+  if (!pools.slotUnlocked[slot]) return 0;
+  const slotMult = pools.slotGrowthMultipliers[slot];
   const inhMult = 1 + pools.effectiveInheritanceLevel * 0.022;
 
-  const carrierVec = buildIsolatedCarrierVectorV41(snap, mCode, slot, lvl, Boolean(kit?.isCaster));
-  const convertedVec = applyStage2ConversionsToVecV41(
-    carrierVec,
-    snap.stage2Conversions,
-    heroSt.sub_conversion_elem,
-    Number(heroSt.sub_conversion_alpha || 0),
-  );
+  const plan = compileBuildV4({ build: syncedBuild, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+    stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
+  const components = plan.resolvedSlots?.[slot].skill.components;
+  if (!components?.length) return 0;
+  const convertedVec: MutableVec6 = [0, 0, 0, 0, 0, 0];
+  for (const component of components) {
+    const base = buildIsolatedCarrierVectorV41(snap, component, lvl);
+    for (let i = 0; i < 6; i++) {
+      const flat = component.baseKind === 'S' ? snap.spellAddedFlat[i] * component.effectiveness : 0;
+      base[i] = (base[i] * component.routeMultiplier * slotMult + flat) * component.segmentWeight;
+    }
+    const { bPrime } = resolveThreeStageConversionV4(base, plan.conversionEdges);
+    for (let i = 0; i < 6; i++) convertedVec[i] += bPrime[i];
+  }
 
   const attrPhysPct = Math.max(0, Number(heroSt.total_strength || 25) - 25) * 0.009 +
     (mCode.startsWith('7') ? Math.max(0, Number(heroSt.total_dexterity || 25) - 25) * 0.01 : 0);
@@ -449,7 +394,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
 
   const variance = 0.88 + ((nextDetUint32V4() % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;
-  const basePower = (12 + lvl * 5.2 + mitigatedTotal * 1.48) * slotMult * inhMult * domainMult * variance * shapeFactor;
+  const basePower = ((12 + lvl * 5.2) * slotMult + mitigatedTotal * 1.48) * inhMult * domainMult * variance * shapeFactor;
   const isCrit = (nextDetUint32V4() % 100) < Math.min(85, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
   const critMult = 1.55 + Math.max(0, snap.globalCritMultiBonus);
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));

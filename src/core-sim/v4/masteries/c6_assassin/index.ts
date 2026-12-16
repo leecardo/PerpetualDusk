@@ -41,7 +41,7 @@ export const C6_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     slots: {
       P: makeSlotSpec('6b_gather_qi', 'P', '聚势爪击', 'W', 'phys', 'attack_ias', 9, 0, 0, ["attack","martial","charge_gen"]),
       Q: makeSlotSpec('6b_phoenix_kick', 'Q', '凤凰踢击释放', 'K', 'fire', 'attack_ias', 11, 0, 12, ["kick","martial","charge_spend"]),
-      T: makeSlotSpec('6b_focus_poise', 'T', '凝神步法', 'K', 'phys', 'active_cooldown', 10, 110, 8, ["martial","dodge","tactical"]),
+      T: makeSlotSpec('6b_focus_poise', 'T', '凝神步法', 'K', 'phys', 'active_cooldown', 10, 110, 8, ["martial","dodge","tactical","support"]),
       U: makeSlotSpec('6b_qi_cycle', 'U', '回环护体', 'W', 'phys', 'active_cooldown', 10, 100, 8, ["martial","charge_retain"]),
     },
     branches: [

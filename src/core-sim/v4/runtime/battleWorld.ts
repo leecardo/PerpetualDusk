@@ -24,6 +24,7 @@ import { createTriggerBookkeepingV4, type RegisteredTriggerV4, type TriggerRunti
 import type { BattlefieldCorpseV4, CompanionEntityV4 } from './unitsAndCorpses.js';
 
 export interface SimEnemyEntityV4 {
+  hostResistStrip?: number;
   readonly id: string;
   x: number;
   y: number;
@@ -47,7 +48,7 @@ export interface SimBattleWorldV4 {
   nextEventSeq: number;
   nextRootSeq: number;
   rng: RngFourStreamsStateV4;
-  readonly build: CharacterBuildSpecV4;
+  build: CharacterBuildSpecV4;
   hero: {
     life: number;
     maxLife: number;
@@ -80,6 +81,15 @@ export interface SimBattleWorldV4 {
     selfBurnState: SelfBurnHysteresisStateV4;
     weaponMainPhys: number;
     weaponMainLocalEd?: number;
+    globalCritChance?: number;
+    globalCritMultiBonus?: number;
+    weaponMainCrit?: number;
+    weaponOffCrit?: number;
+    weaponMainLocalFlat?: Vec6;
+    weaponOffLocalFlat?: Vec6;
+    shieldFlat?: Vec6;
+    bootFlat?: Vec6;
+    bodyFlat?: Vec6;
     weaponMainLocalFlatLight: number;
     weaponOffPhys: number;
     weaponOffLocalEd?: number;

@@ -28,6 +28,9 @@ import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
 
 export const BAG_CAPACITY_V41 = 48 as const;
 export const STASH_CAPACITY_V41 = 500 as const;
+export function getMercBuybackCostV41(level = 12): number {
+  return Math.min(50000, Math.max(150, Math.max(1, Math.floor(Number.isFinite(level) ? level : 12)) * 180));
+}
 
 export function isEquipmentStorageFullV41(session: Pick<V41SessionState, 'stash'>): boolean {
   return (session.stash?.length ?? 0) >= STASH_CAPACITY_V41;
@@ -43,6 +46,7 @@ export interface WaveLootFilterSpecV41 {
 }
 
 export type StashAndCombatIntentV41 =
+  | { readonly kind: 'buyback_merc_v41'; readonly expectedRev: number }
   | {
       readonly kind: 'deposit_stash_v41';
       readonly expectedRev: number;
@@ -94,6 +98,7 @@ export type StashAndCombatIntentV41 =
     };
 
 const STASH_OR_COMBAT_KINDS = new Set<string>([
+  'buyback_merc_v41',
   'deposit_stash_v41',
   'withdraw_stash_v41',
   'sort_container_v41',
@@ -389,6 +394,11 @@ export function applyStashOrCombatIntentV41(
   cur: V41SessionState,
   intent: StashAndCombatIntentV41,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
+  if (intent.kind === 'buyback_merc_v41') {
+    const cost = getMercBuybackCostV41(cur.build.level);
+    if (cur.wallet.gold < cost) return { errorCode: 'INSUFFICIENT_WALLET' };
+    return { next: { ...cur, wallet: { ...cur.wallet, gold: cur.wallet.gold - cost } } };
+  }
   if (intent.kind === 'deposit_stash_v41') {
     const uidSet = intent.itemUids ? new Set(intent.itemUids) : null;
     const existingStashUids = new Set((cur.stash ?? []).map((x) => x.itemUid));

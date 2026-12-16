@@ -12,6 +12,7 @@ import type {
   StageProjectionV4,
   TelemetryProjectionV4,
 } from '../contracts/index.js';
+import type { EquipmentInstanceV4 } from '../economy/fpWorkshop.js';
 import { commitIntentV4 } from '../economy/intentRouter.js';
 import { getItemBaseByIdV4 } from '../economy/itemBasesV4.js';
 import { provisionDeterministicNormalKitV4 } from '../economy/normalAcquisition.js';
@@ -19,7 +20,8 @@ import { createNewSessionStateV4, type V4DomainSessionState } from '../economy/s
 import { createRngStreamsV4 } from '../foundation/rng.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
-import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4 } from '../runtime/frameStepper.js';
+import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
+import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4, type HostSkillChoiceV4 } from '../runtime/frameStepper.js';
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V41LiveSession } from '../itemization/index.js';
@@ -80,6 +82,7 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   const v41 = _v41SessionAccessor();
   if (!v41) return;
   const snap = v41.getCompiledLoadout();
+  world.triggers = [...world.triggers.filter(t => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...snap.equipmentTriggers];
   const h = world.hero;
   h.maxLife = Math.max(60, Math.round(snap.maxLife));
   h.maxMana = Math.max(30, Math.round(snap.maxMana));
@@ -105,42 +108,44 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.effectiveResistances = snap.uncappedResistances;
   h.maxResCaps = snap.maxResCaps;
   h.v41DefenseWired = true;
-  if (snap.mainHandCarrier?.actionBaseKind === 'W') {
-    h.weaponMainPhys = snap.mainHandCarrier.basePhys;
-    h.weaponMainLocalEd = snap.mainHandCarrier.localEd;
-    h.weaponMainLocalFlatLight = snap.mainHandCarrier.localFlat[3] ?? 0;
-  }
-  if (snap.offHandCarrier?.actionBaseKind === 'W') {
-    h.weaponOffPhys = snap.offHandCarrier.basePhys;
-    h.weaponOffLocalEd = snap.offHandCarrier.localEd;
-    h.weaponOffLocalFlatFire = snap.offHandCarrier.localFlat[1] ?? 0;
-  }
-  if (snap.offHandCarrier?.actionBaseKind === 'B') {
-    h.equippedShieldPhys = snap.offHandCarrier.basePhys;
-    h.equippedShieldLocalEd = snap.offHandCarrier.localEd;
-  }
-  if (snap.bootCarrier) {
-    h.equippedBootPhys = snap.bootCarrier.effectiveKickPhys;
-    h.equippedBootLocalEd = 0;
-  }
-  if (snap.clawBodyScale > 0 || snap.clawBodyFlat[0] > 0) {
-    const lvl = Math.max(1, world.build.level);
-    h.clawBodyOverride = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0];
-  }
+  const lvl = Math.max(1, world.build.level);
+  const main = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : undefined;
+  const off = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : undefined;
+  const shield = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : undefined;
+  h.globalCritChance = snap.globalCritChance;
+  h.globalCritMultiBonus = snap.globalCritMultiBonus;
+  h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
+  h.weaponOffCrit = 0.05 + (off?.localCritChance ?? 0);
+  h.weaponMainPhys = main?.basePhys ?? 8 + lvl * 2.2;
+  h.weaponMainLocalEd = main?.localEd ?? 0;
+  h.weaponMainLocalFlat = main?.localFlat;
+  h.weaponMainLocalFlatLight = main?.localFlat[3] ?? 0;
+  h.weaponOffPhys = off?.basePhys ?? 8 + lvl * 2.2;
+  h.weaponOffLocalEd = off?.localEd ?? 0;
+  h.weaponOffLocalFlat = off?.localFlat;
+  h.weaponOffLocalFlatFire = off?.localFlat[1] ?? 0;
+  h.equippedShieldPhys = shield?.basePhys ?? 10 + lvl * 1.6;
+  h.equippedShieldLocalEd = shield?.localEd ?? 0;
+  h.shieldFlat = shield?.localFlat;
+  h.equippedBootPhys = snap.bootCarrier?.baseKickPhys ?? 12 + lvl * 2;
+  h.equippedBootLocalEd = snap.bootCarrier?.localBootEd ?? 0;
+  h.bootFlat = snap.bootCarrier?.localBootFlat;
+  h.clawBodyOverride = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale);
+  h.bodyFlat = snap.clawBodyFlat;
 }
 
 function createDeterministicEquippedForMastery(masteryId: string, level: number) {
   const kit = provisionDeterministicNormalKitV4(masteryId, 5);
   const mhBase = getItemBaseByIdV4(kit.mainHandBaseId);
   const btBase = getItemBaseByIdV4(kit.bootBaseId);
-  const out: Record<string, any> = {};
+  const out: Record<string, EquipmentInstanceV4> = {};
   if (mhBase) {
     out.mainHand = {
       itemUid: `v4_eq_mh_${masteryId}`,
       baseId: mhBase.baseId,
       itemLevel: level,
       rarity: 'magic',
-      remainingFp: 18,
+      remainingFp: 18, maxInitialFp: 18, totalGoldInvested: 0, totalDustInvested: 0,
       affixes: [],
       corrupted: false,
       isNaturalT0: false,
@@ -152,7 +157,7 @@ function createDeterministicEquippedForMastery(masteryId: string, level: number)
       baseId: btBase.baseId,
       itemLevel: level,
       rarity: 'magic',
-      remainingFp: 18,
+      remainingFp: 18, maxInitialFp: 18, totalGoldInvested: 0, totalDustInvested: 0,
       affixes: [],
       corrupted: false,
       isNaturalT0: false,
@@ -271,6 +276,13 @@ export class V4LiveRuntimeSession {
     syncWorldHeroFromV41Snapshot(this.liveWorld);
   }
 
+  advanceLiveLevel(level: number): void {
+    const current = this.sessions[this.activeDomain];
+    const build = { ...this.liveWorld.build, level };
+    this.sessions[this.activeDomain] = { ...current, build };
+    this.liveWorld.build = build;
+  }
+
   syncLoadoutToLiveWorld(): void {
     syncWorldHeroFromV41Snapshot(this.liveWorld);
   }
@@ -363,8 +375,8 @@ export class V4LiveRuntimeSession {
     });
   }
 
-  stepLiveFrame(emitStage = true): { readonly stage: StageProjectionV4 | null; readonly telemetry: TelemetryProjectionV4 } {
-    if (!this.liveWorld.enemies.some((e) => e.life > 0)) {
+  stepLiveFrame(emitStage = true, waveOwner: 'session' | 'shell' = 'session', choose?: HostSkillChoiceV4): { readonly stage: StageProjectionV4 | null; readonly telemetry: TelemetryProjectionV4; readonly effects?: IndependentEffectsV4 } {
+    if (waveOwner === 'session' && !this.liveWorld.enemies.some((e) => e.life > 0)) {
       this.waveCounter += 1;
       this.liveWorld.enemies = [
         {
@@ -373,10 +385,11 @@ export class V4LiveRuntimeSession {
         },
       ];
     }
-    const res = stepFrameV4(this.liveWorld, { emitStageProjection: emitStage });
+    const effects: IndependentEffectsV4 | undefined = waveOwner === 'shell' ? { hits: [] } : undefined;
+    const res = stepFrameV4(this.liveWorld, { emitStageProjection: emitStage, shellEffects: effects, choose });
     this.lastStage = res.stage;
     this.lastTelemetry = res.telemetry;
-    return { stage: res.stage, telemetry: res.telemetry };
+    return { stage: res.stage, telemetry: res.telemetry, effects };
   }
 
   settleOfflineFrames(framesToAdvance: number): { readonly framesSettled: number; readonly xpGained: number; readonly lootDropsCount: number } {

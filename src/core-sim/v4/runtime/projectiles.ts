@@ -17,6 +17,7 @@ export interface ProjectileBatchTrackerV4 {
   readonly batchId: string;
   readonly rootId: string;
   rootCollisions: number;
+  heroActionBatch?: boolean;
   readonly primaryHitEnemyIds: string[];
   readonly extraSameTargetHits: Record<string, number>;
   caughtReturningAxes: number;
@@ -63,6 +64,7 @@ export interface ProjectileHitEventV4 {
   readonly enemyId: string;
   readonly damageMultiplier: number;
   readonly isReturnHit: boolean;
+  readonly heroActionBatch?: boolean;
   readonly singleEnemyRefractBonus: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
@@ -111,7 +113,6 @@ export function spawnProjectileBatchV4(params: {
   const speed = Math.max(0.5, params.speedPerFrame ?? 2.5);
   const dx = params.targetPos.x - params.origin.x;
   const dy = params.targetPos.y - params.origin.y;
-  const dist = Math.hypot(dx, dy) || 1;
   const baseAngle = Math.atan2(dy, dx);
 
   const tracker: ProjectileBatchTrackerV4 = {
@@ -294,6 +295,7 @@ export function stepProjectilesOneFrameV4(params: {
         enemyId: enemy.id,
         damageMultiplier: mult,
         isReturnHit: p.isReturning,
+        ...(tracker.heroActionBatch ? { heroActionBatch: true } : {}),
         singleEnemyRefractBonus: refractBonus,
         skillId: p.skillId,
         slot: p.slot,
