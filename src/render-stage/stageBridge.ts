@@ -839,10 +839,19 @@ export const RealStageBridge: any = {
       if (u.mastery === 'primal_druid' && u.doctrine === 'B') {
         return u.branchChoice === 'R' ? 'druid_werebear' : 'druid_werewolf';
       }
+      if (u.mastery === 'primal_druid' && u.doctrine === 'C') {
+        return 'druid_beastmaster_8c';
+      }
+      if (u.mastery === 'shadow_assassin' && u.doctrine === 'B') {
+        return 'assassin_martial_6b';
+      }
       if (u.mastery === 'valkyrie_ranger' && u.doctrine === 'B') {
         return 'valkyrie_javazon';
       }
-      if (u.mastery === 'zealot_penitent' && (u.doctrine === 'B' || u.doctrine === 'C')) {
+      if (u.mastery === 'zealot_penitent' && u.doctrine === 'C') {
+        return 'zealot_colossus_4c';
+      }
+      if (u.mastery === 'zealot_penitent' && u.doctrine === 'B') {
         return 'zealot_berserker_2h';
       }
       if (u.mastery === 'holy_crusader' && u.doctrine === 'B') {
@@ -952,50 +961,160 @@ export const RealStageBridge: any = {
       runic_belt: 'eq_belt',
       ring_base: 'eq_ring',
       obsidian_signet: 'eq_obsidian_ring',
-      amulet_base: 'eq_amulet'
+      amulet_base: 'eq_amulet',
+      v41_base_01_broadsword_norm: 'eq_crystal_sword',
+      v41_base_01_broadsword_exc: 'eq_dimensional_blade',
+      v41_base_01_broadsword_eli: 'eq_sword_blade',
+      v41_base_02_waraxe_norm: 'eq_war_axe_1h',
+      v41_base_02_waraxe_exc: 'eq_war_axe_1h',
+      v41_base_02_waraxe_eli: 'eq_cleaver_axe_eli',
+      v41_base_03_scepter_norm: 'eq_holy_scepter',
+      v41_base_03_scepter_exc: 'eq_holy_scepter',
+      v41_base_03_scepter_eli: 'eq_holy_scepter',
+      v41_base_04_claw_norm: 'eq_wrist_blade',
+      v41_base_04_claw_exc: 'eq_greater_talons',
+      v41_base_04_claw_eli: 'eq_phoenix_talon',
+      v41_base_05_dagger_norm: 'eq_venom_dagger',
+      v41_base_05_dagger_exc: 'eq_venom_dagger',
+      v41_base_05_dagger_eli: 'eq_void_kris',
+      v41_base_06_greatsword_norm: 'eq_chainblade',
+      v41_base_06_greatsword_exc: 'eq_greatsword_chain',
+      v41_base_06_greatsword_eli: 'eq_greatsword_chain',
+      v41_base_07_maul_norm: 'eq_feral_maul_staff',
+      v41_base_07_maul_exc: 'eq_titan_maul',
+      v41_base_07_maul_eli: 'eq_titan_maul',
+      v41_base_08_halberd_norm: 'eq_voulge_pole',
+      v41_base_08_halberd_exc: 'eq_bec_halberd',
+      v41_base_08_halberd_eli: 'eq_thunder_halberd',
+      v41_base_09_bow_norm: 'eq_hunter_bow',
+      v41_base_09_bow_exc: 'eq_razor_bow',
+      v41_base_09_bow_eli: 'eq_hydra_bow',
+      v41_base_10_arbalest_norm: 'eq_crossbow',
+      v41_base_10_arbalest_exc: 'eq_crossbow',
+      v41_base_10_arbalest_eli: 'eq_siege_arbalest',
+      v41_base_11_hand_xbow_norm: 'eq_hand_xbow',
+      v41_base_11_hand_xbow_exc: 'eq_hand_xbow',
+      v41_base_11_hand_xbow_eli: 'eq_twin_repeater',
+      v41_base_12_quiver_norm: 'eq_hunting_quiver',
+      v41_base_12_quiver_exc: 'eq_quiver_arrows',
+      v41_base_12_quiver_eli: 'eq_bladed_quiver',
+      v41_base_13_javelin_norm: 'eq_lance_spear',
+      v41_base_13_javelin_exc: 'eq_stygian_pike',
+      v41_base_13_javelin_eli: 'eq_javelin_spear',
+      v41_base_14_throw_knife_norm: 'eq_throwing_knives',
+      v41_base_14_throw_knife_exc: 'eq_throwing_knives',
+      v41_base_14_throw_knife_eli: 'eq_throwing_knives',
+      v41_base_15_throw_axe_norm: 'eq_throwing_axes',
+      v41_base_15_throw_axe_exc: 'eq_throwing_axes',
+      v41_base_15_throw_axe_eli: 'eq_throwing_axes',
+      v41_base_16_wand_norm: 'eq_necro_wand',
+      v41_base_16_wand_exc: 'eq_jared_stone',
+      v41_base_16_wand_eli: 'eq_dimensional_shard',
+      v41_base_17_staff_norm: 'eq_astral_grand_staff',
+      v41_base_17_staff_exc: 'eq_astral_grand_staff',
+      v41_base_17_staff_eli: 'eq_astral_grand_staff',
+      v41_base_18_focus_norm: 'eq_orb_staff',
+      v41_base_18_focus_exc: 'eq_star_tome',
+      v41_base_18_focus_eli: 'eq_horadric_prism',
+      v41_base_19_shield_light_norm: 'eq_kite_shield',
+      v41_base_19_shield_light_exc: 'eq_royal_shield',
+      v41_base_19_shield_light_eli: 'eq_zakarum_shield',
+      v41_base_20_shield_round_norm: 'eq_round_shield',
+      v41_base_20_shield_round_exc: 'eq_bone_shield',
+      v41_base_20_shield_round_eli: 'eq_bone_grim_shield',
+      v41_base_21_shield_tower_norm: 'eq_shield_totem',
+      v41_base_21_shield_tower_exc: 'eq_monarch_shield',
+      v41_base_21_shield_tower_eli: 'eq_monarch_shield',
+      v41_base_22_boot_light_norm: 'eq_wind_light_boots',
+      v41_base_22_boot_light_exc: 'eq_wind_light_boots',
+      v41_base_22_boot_light_eli: 'eq_boots',
+      v41_base_23_boot_iron_norm: 'eq_heavy_boots',
+      v41_base_23_boot_iron_exc: 'eq_myrmidon_greaves',
+      v41_base_23_boot_iron_eli: 'eq_myrmidon_greaves',
+      v41_base_24_helm_heavy_norm: 'eq_skull_cap',
+      v41_base_24_helm_heavy_exc: 'eq_full_helm',
+      v41_base_24_helm_heavy_eli: 'eq_royal_crown',
+      v41_base_25_spirit_crown_norm: 'eq_wolf_head',
+      v41_base_25_spirit_crown_exc: 'eq_antler_crown',
+      v41_base_25_spirit_crown_eli: 'eq_circlet_diadem',
+      v41_base_26_body_armor_norm: 'eq_quilted_armor',
+      v41_base_26_body_armor_exc: 'eq_mage_plate',
+      v41_base_26_body_armor_eli: 'eq_sacred_armor',
+      v41_base_27_gloves_norm: 'eq_light_gauntlets',
+      v41_base_27_gloves_exc: 'eq_sharkskin_gloves',
+      v41_base_27_gloves_eli: 'eq_gloves',
+      v41_base_28_belt_norm: 'eq_plated_belt',
+      v41_base_28_belt_exc: 'eq_spiderweb_sash',
+      v41_base_28_belt_eli: 'eq_belt',
+      v41_base_29_amulet_norm: 'eq_amulet',
+      v41_base_29_amulet_exc: 'eq_amulet',
+      v41_base_29_amulet_eli: 'eq_pentagram_amulet',
+      v41_base_30_ring_norm: 'eq_ring',
+      v41_base_30_ring_exc: 'eq_obsidian_ring',
+      v41_base_30_ring_eli: 'eq_unique_band'
   } as Record<string, string>,
 
   resolveRelicIconKey(item: any = null, slotHint = '') {
-    // 1) 护身符 6 类独立造型（1x1小符 / 1x2大符 / 1x3超大板 / 破免裂隙板 / 地狱火炬 / 毁灭灵魂石）
+    if (slotHint === 'gem' || item?.gemId) {
+      const gid = String(item?.gemId || item || '');
+      if (/^gem_(ruby|sapphire|topaz|emerald|amethyst|bonestone)_g[1-4]$/.test(gid)) return gid;
+    }
     if (slotHint === 'torch') return 'eq_charm_torch';
-    if (slotHint === 'charm') {
+    if (slotHint === 'charm' || item?.relicDefId) {
       if (item) {
+        const rDef = String(item.relicDefId || '');
+        if (rDef === 'v41_relic_sunder_phys') return 'relic_sunder_phys';
+        if (rDef === 'v41_relic_sunder_fire') return 'relic_sunder_fire';
+        if (rDef === 'v41_relic_sunder_cold') return 'relic_sunder_cold';
+        if (rDef === 'v41_relic_sunder_light') return 'relic_sunder_light';
+        if (rDef === 'v41_relic_sunder_poison') return 'relic_sunder_poison';
+        if (rDef === 'v41_relic_sunder_magic') return 'relic_sunder_magic';
+        if (rDef === 'v41_relic_grand_skiller_arcane') return 'relic_skiller_arcane';
+        if (rDef === 'v41_relic_grand_skiller_martial') return 'relic_skiller_martial';
+        if (rDef === 'v41_relic_grand_skiller_wild') return 'relic_skiller_wild';
+        if (rDef === 'v41_relic_grand_summon_pack') return 'relic_grand_summon';
+        if (rDef === 'v41_relic_grand_construct_clock') return 'relic_grand_construct';
         const ug = String(item.uniqueGroup || '');
         if (ug === 'torch') return 'eq_charm_torch';
         if (ug === 'anni') return 'eq_anni_soulstone';
-        if (ug.startsWith('sunder') || item.sunderType || item.stats?.sunderLight) return 'eq_sunder_charm';
-        const chH = Number(item.h || 1);
+        if (ug.startsWith('sunder') || item.sunderType || item.isSunderRelic || item.stats?.sunderLight) return 'relic_sunder_magic';
+        const chH = Number(item.h || item.size || 1);
         if (chH >= 3) return 'eq_grand_charm';
         if (chH === 2) return 'eq_large_charm';
         return 'eq_small_charm';
       }
       return 'eq_grand_charm';
     }
-    // 2) 33号太古符文 3 阶材质造型（1~11# 灰岩低符 / 12~21# 寒青玄武中符 / 22~33# 赤焰高符）
-    if (slotHint === 'rune') {
+    if (slotHint === 'rune' || item?.runeId) {
+      const rMatch = /^R(\d{1,2})$/i.exec(String(item?.runeId || item?.id || ''));
+      if (rMatch) {
+        const rNum = Math.max(1, Math.min(24, Number(rMatch[1])));
+        return `rune_r${String(rNum).padStart(2, '0')}`;
+      }
       const ord = Number(item?.order || item?.runeOrder || 24);
+      if (ord <= 24 && ord >= 1) return `rune_r${String(ord).padStart(2, '0')}`;
       if (ord < 12) return 'eq_low_rune';
       if (ord <= 21) return 'eq_mid_rune';
       return 'eq_high_rune';
     }
-    // 3) 宝珠 3 类专属造型（基石机制星核宝珠 / 暗金彩虹刻面宝珠 / 魔法亮金镶爪宝珠）
     if (slotHint === 'jewel') {
       if (item) {
-        const jTier = String(item.tier || '');
-        const jId = String(item.id || '');
-        if (jTier === 'keystone' || item.isKeystone || jId.startsWith('jw_ks_')) return 'eq_keystone_jewel';
+        const jTier = String(item.tier || item.rarity || '');
+        const jId = String(item.id || item.jewelDefId || '');
+        const jLbl = String(item.label || '');
+        if (jTier === 'keystone' || item.isKeystone || jId.startsWith('jw_ks_') || jLbl.includes('时序刻面')) return 'eq_keystone_jewel';
         if (jTier === 'unique' || jId.startsWith('jw_facet_')) return 'eq_jewel_facet';
         return 'eq_rare_jewel';
       }
       return 'eq_jewel_facet';
     }
-    // 4) 82 种装备基底 100% 一对一专属独立图标 + 高阶暗金/套装/手工首饰专属变体
-    if (item && item.baseId) {
-      const bid = String(item.baseId);
-      if (bid === 'amulet_base' && (item.quality === 'unique' || item.quality === 'set' || item.quality === 'crafted')) {
+    if (item && (item.v41BaseId || item.baseId)) {
+      const bid = String(item.v41BaseId || item.baseId);
+      const q = String(item.v41Rarity || item.rarity || item.quality || '');
+      if ((bid === 'amulet_base' || bid.startsWith('v41_base_29_amulet')) && (q === 'unique' || q === 'set' || q === 'crafted')) {
         return 'eq_pentagram_amulet';
       }
-      if (bid === 'ring_base' && (item.quality === 'unique' || item.quality === 'set')) {
+      if ((bid === 'ring_base' || bid.startsWith('v41_base_30_ring')) && (q === 'unique' || q === 'set')) {
         return 'eq_unique_band';
       }
       const exactIcon = this.BASE_EXACT_ICON_MAP[bid];
@@ -1022,49 +1141,51 @@ export const RealStageBridge: any = {
   },
 
   SKILL_EMBLEM_MAP: {
-    storm_sorcery:     ['vfx_static_storm_shield', 'vfx_static_storm_shield', 'vfx_lightning_arc', 'vfx_lightning_arc', 'vfx_frozen_orb', 'vfx_meteor_fireball', 'vfx_lightning_arc', 'vfx_frozen_orb'],
-    necrotic_artifice: ['vfx_necrotic_curse', 'vfx_poison_corpse_blast', 'vfx_bone_spear', 'unit:sum_bone_warrior', 'vfx_poison_corpse_blast', 'unit:sum_corpse_pile', 'vfx_bone_spear', 'vfx_poison_corpse_blast'],
-    horadric_arcanist: ['vfx_arcane_singularity', 'vfx_arcane_singularity', 'icon:eq_astrolabe_core', 'vfx_frozen_orb', 'vfx_arcane_singularity', 'vfx_lightning_arc', 'unit:sum_mystic_portal', 'vfx_arcane_singularity'],
-    zealot_penitent:   ['vfx_whirlwind_warcry', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry', 'vfx_crimson_cleave', 'vfx_crimson_cleave', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry', 'vfx_crimson_cleave'],
-    holy_crusader:     ['vfx_holy_consecration', 'vfx_holy_consecration', 'vfx_blessed_hammer', 'vfx_fist_of_heavens', 'vfx_crimson_cleave', 'icon:eq_shield_totem', 'vfx_holy_consecration', 'vfx_fist_of_heavens'],
-    shadow_assassin:   ['unit:sum_sentry_turret', 'vfx_fire_blast_trap', 'vfx_blade_shuriken', 'vfx_fire_blast_trap', 'vfx_phoenix_dragon_claw', 'vfx_phoenix_dragon_claw', 'vfx_fire_blast_trap', 'vfx_phoenix_dragon_claw'],
-    valkyrie_ranger:   ['unit:sum_valkyrie', 'vfx_golden_arrow_volley', 'vfx_golden_arrow_volley', 'vfx_golden_arrow_volley', 'vfx_lightning_javelin', 'vfx_lightning_arc', 'vfx_golden_arrow_volley', 'vfx_lightning_javelin'],
-    primal_druid:      ['unit:sum_oak_sage', 'unit:sum_grizzly', 'vfx_primal_tornado', 'vfx_meteor_fireball', 'unit:druid_werewolf', 'unit:druid_werebear', 'vfx_primal_tornado', 'unit:sum_dire_wolf']
+    storm_sorcery:     ['vfx_static_storm_shield', 'vfx_lightning_arc', 'vfx_lightning_arc', 'vfx_static_storm_shield', 'vfx_frozen_orb', 'vfx_meteor_fireball', 'vfx_lightning_arc', 'vfx_frozen_orb'],
+    necrotic_artifice: ['vfx_necrotic_curse', 'vfx_bone_spear', 'unit:sum_bone_warrior', 'icon:eq_bone_grim_shield', 'vfx_poison_corpse_blast', 'unit:sum_corpse_pile', 'vfx_bone_spear', 'vfx_poison_corpse_blast'],
+    horadric_arcanist: ['icon:eq_astrolabe_core', 'vfx_astral_orbit', 'vfx_astral_orbit', 'icon:eq_horadric_prism', 'vfx_arcane_singularity', 'unit:sum_mystic_portal', 'vfx_astral_orbit', 'vfx_arcane_singularity'],
+    zealot_penitent:   ['icon:eq_war_axe_1h', 'vfx_crimson_cleave', 'vfx_whirlwind_warcry', 'icon:eq_skull_demon_helm', 'vfx_blood_nova', 'unit:zealot_berserker_2h', 'vfx_colossus_slam', 'unit:zealot_colossus_4c'],
+    holy_crusader:     ['vfx_holy_consecration', 'icon:eq_holy_scepter', 'vfx_blessed_hammer', 'vfx_fist_of_heavens', 'vfx_shield_bash', 'unit:crusader_zeal_sword', 'vfx_holy_consecration', 'vfx_shield_bash'],
+    shadow_assassin:   ['unit:sum_clockwork_trap', 'unit:sum_sentry_turret', 'vfx_fire_blast_trap', 'vfx_blade_shuriken', 'vfx_dragon_kick', 'vfx_phoenix_dragon_claw', 'vfx_fire_blast_trap', 'vfx_dragon_kick'],
+    valkyrie_ranger:   ['unit:sum_valkyrie', 'icon:eq_hunting_quiver', 'vfx_golden_arrow_volley', 'icon:eq_siege_arbalest', 'vfx_lightning_javelin', 'vfx_boomerang_axe', 'vfx_golden_arrow_volley', 'vfx_boomerang_axe'],
+    primal_druid:      ['unit:sum_oak_sage', 'vfx_primal_tornado', 'vfx_volcano_fissure', 'icon:eq_antler_crown', 'vfx_feral_claw_rend', 'unit:druid_werebear', 'vfx_pack_howl', 'unit:druid_beastmaster_8c']
   },
 
-  // v56：副专精 8 修会 × A/B 双倾向 × 4 节点（3 被动 + 1 ★跨界主动技）精准独立图标表（彻底消除 A/B 切换不换图标问题！）
+  // 副专精 8 修会 × 18 流派（含 4C 破军巨武与 8C 野兽统御 C 路线）× 4 节点精准独立图标表
   SEC_SKILL_EMBLEM_MAP: {
     storm_sorcery: {
       A: ['icon:eq_orb_staff', 'vfx_static_storm_shield', 'icon:eq_jewel_facet', 'vfx_lightning_arc'],
-      B: ['vfx_meteor_fireball', 'icon:eq_light_robe', 'icon:eq_circlet_diadem', 'vfx_frozen_orb']
+      B: ['vfx_meteor_fireball', 'icon:eq_star_tome', 'icon:eq_circlet_diadem', 'vfx_frozen_orb']
     },
     necrotic_artifice: {
       A: ['unit:sum_bone_warrior', 'icon:eq_bone_grim_shield', 'icon:eq_necro_wand', 'vfx_bone_spear'],
-      B: ['unit:sum_corpse_pile', 'icon:eq_shrunken_totem', 'vfx_necrotic_curse', 'vfx_poison_corpse_blast']
+      B: ['unit:sum_corpse_pile', 'icon:eq_venom_dagger', 'vfx_necrotic_curse', 'vfx_poison_corpse_blast']
     },
     horadric_arcanist: {
-      A: ['icon:eq_astrolabe_core', 'icon:eq_jewel_facet', 'icon:eq_orb_staff', 'unit:sum_mystic_portal'],
-      B: ['vfx_lightning_arc', 'vfx_static_storm_shield', 'icon:eq_circlet_diadem', 'vfx_arcane_singularity']
+      A: ['icon:eq_astrolabe_core', 'vfx_astral_orbit', 'icon:eq_horadric_prism', 'unit:sum_mystic_portal'],
+      B: ['icon:eq_astral_grand_staff', 'vfx_static_storm_shield', 'icon:eq_star_tome', 'vfx_arcane_singularity']
     },
     zealot_penitent: {
-      A: ['icon:eq_flail_mace', 'icon:eq_skull_demon_helm', 'icon:eq_charm_torch', 'vfx_whirlwind_warcry'],
-      B: ['icon:eq_greatsword_chain', 'unit:zealot_berserker_2h', 'icon:eq_polearm_axe', 'vfx_crimson_cleave']
+      A: ['icon:eq_war_axe_1h', 'icon:eq_cleaver_axe_eli', 'icon:eq_skull_demon_helm', 'vfx_whirlwind_warcry'],
+      B: ['icon:eq_greatsword_chain', 'unit:zealot_berserker_2h', 'vfx_crimson_cleave', 'vfx_blood_nova'],
+      C: ['icon:eq_titan_maul', 'unit:zealot_colossus_4c', 'icon:eq_thunder_halberd', 'vfx_colossus_slam']
     },
     holy_crusader: {
-      A: ['vfx_blessed_hammer', 'icon:eq_royal_crown', 'icon:eq_shield_totem', 'vfx_holy_consecration'],
-      B: ['icon:eq_sword_blade', 'icon:eq_body_armor', 'vfx_crimson_cleave', 'vfx_fist_of_heavens']
+      A: ['vfx_blessed_hammer', 'icon:eq_holy_scepter', 'icon:eq_zakarum_shield', 'vfx_holy_consecration'],
+      B: ['vfx_shield_bash', 'icon:eq_monarch_shield', 'unit:crusader_zeal_sword', 'vfx_fist_of_heavens']
     },
     shadow_assassin: {
-      A: ['vfx_blade_shuriken', 'icon:eq_light_robe', 'unit:sum_sentry_turret', 'vfx_fire_blast_trap'],
-      B: ['icon:eq_boots', 'unit:shadow_assassin', 'icon:eq_katar_claw', 'vfx_phoenix_dragon_claw']
+      A: ['vfx_blade_shuriken', 'unit:sum_clockwork_trap', 'unit:sum_sentry_turret', 'vfx_fire_blast_trap'],
+      B: ['icon:eq_wind_light_boots', 'unit:assassin_martial_6b', 'vfx_phoenix_dragon_claw', 'vfx_dragon_kick']
     },
     valkyrie_ranger: {
-      A: ['icon:eq_bow_jav', 'icon:eq_quiver_arrows', 'unit:sum_valkyrie', 'vfx_golden_arrow_volley'],
-      B: ['icon:eq_javelin_spear', 'vfx_static_storm_shield', 'icon:eq_circlet_diadem', 'vfx_lightning_javelin']
+      A: ['icon:eq_hydra_bow', 'icon:eq_siege_arbalest', 'unit:sum_valkyrie', 'vfx_golden_arrow_volley'],
+      B: ['icon:eq_javelin_spear', 'icon:eq_throwing_axes', 'vfx_boomerang_axe', 'vfx_lightning_javelin']
     },
     primal_druid: {
-      A: ['vfx_meteor_fireball', 'unit:sum_oak_sage', 'icon:eq_druid_pelt', 'vfx_primal_tornado'],
-      B: ['unit:sum_grizzly', 'icon:eq_feral_maul_staff', 'unit:druid_werewolf', 'unit:sum_dire_wolf']
+      A: ['vfx_volcano_fissure', 'unit:sum_oak_sage', 'icon:eq_druid_pelt', 'vfx_primal_tornado'],
+      B: ['unit:druid_werebear', 'vfx_feral_claw_rend', 'unit:druid_werewolf', 'unit:sum_grizzly'],
+      C: ['unit:sum_raven', 'unit:sum_poison_vine', 'unit:druid_beastmaster_8c', 'vfx_pack_howl']
     }
   },
 
@@ -1087,8 +1208,8 @@ export const RealStageBridge: any = {
   },
 
   getSecondarySkillEmblemUri(masteryKey, secDoc = 'A', secNodeIdx = 0) {
-    const mMap = this.SEC_SKILL_EMBLEM_MAP[masteryKey] || this.SEC_SKILL_EMBLEM_MAP.storm_sorcery;
-    const row = (secDoc === 'B' ? mMap.B : mMap.A) || mMap.A;
+    const mMap = (this.SEC_SKILL_EMBLEM_MAP as any)[masteryKey] || this.SEC_SKILL_EMBLEM_MAP.storm_sorcery;
+    const row = (secDoc === 'C' && mMap.C ? mMap.C : secDoc === 'B' ? mMap.B : mMap.A) || mMap.A;
     const token = row[Math.max(0, Math.min(row.length - 1, secNodeIdx))] || 'vfx_lightning_arc';
     return this._resolveEmblemTokenUri(token);
   },
@@ -1097,24 +1218,28 @@ export const RealStageBridge: any = {
     const doc = docOverride || (typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A');
     const row = this.SKILL_EMBLEM_MAP[masteryKey] || this.SKILL_EMBLEM_MAP.storm_sorcery;
     let token = row[Math.max(0, Math.min(row.length - 1, nodeIdx))] || 'vfx_lightning_arc';
-    if (masteryKey === 'shadow_assassin' && doc === 'B' && nodeIdx === 0) {
-      token = 'unit:shadow_assassin';
+    if (masteryKey === 'zealot_penitent' && doc === 'C') {
+      const cRow = ['icon:eq_titan_maul', 'vfx_crimson_cleave', 'vfx_colossus_slam', 'unit:zealot_colossus_4c'];
+      token = cRow[Math.max(0, Math.min(3, nodeIdx))];
+    } else if (masteryKey === 'primal_druid' && doc === 'C') {
+      const cRow = ['unit:sum_raven', 'unit:sum_poison_vine', 'vfx_pack_howl', 'unit:druid_beastmaster_8c'];
+      token = cRow[Math.max(0, Math.min(3, nodeIdx))];
+    } else if (masteryKey === 'shadow_assassin' && doc === 'B' && nodeIdx === 0) {
+      token = 'unit:assassin_martial_6b';
     } else if (masteryKey === 'shadow_assassin' && doc === 'B' && nodeIdx === 1) {
       token = 'vfx_phoenix_dragon_claw';
     } else if (masteryKey === 'primal_druid' && doc === 'B' && nodeIdx === 0) {
       token = 'unit:druid_werewolf';
+    } else if (masteryKey === 'primal_druid' && doc === 'B' && nodeIdx === 1) {
+      token = 'vfx_feral_claw_rend';
     } else if (masteryKey === 'valkyrie_ranger' && doc === 'B' && nodeIdx === 1) {
       token = 'vfx_lightning_javelin';
-    } else if (masteryKey === 'holy_crusader' && doc === 'B' && nodeIdx === 4) {
-      token = 'unit:crusader_zeal_sword';
-    } else if (masteryKey === 'zealot_penitent' && doc === 'B' && nodeIdx === 4) {
-      token = 'unit:zealot_berserker_2h';
+    } else if (masteryKey === 'holy_crusader' && doc === 'B' && nodeIdx === 1) {
+      token = 'vfx_shield_bash';
     } else if (masteryKey === 'horadric_arcanist' && doc === 'B' && nodeIdx === 0) {
-      token = 'vfx_static_storm_shield';
+      token = 'vfx_arcane_singularity';
     } else if (masteryKey === 'horadric_arcanist' && doc === 'B' && nodeIdx === 1) {
-      token = 'vfx_meteor_fireball';
-    } else if (masteryKey === 'horadric_arcanist' && doc !== 'B' && nodeIdx === 1) {
-      token = 'vfx_lightning_arc';
+      token = 'icon:eq_astral_grand_staff';
     }
     return this._resolveEmblemTokenUri(token);
   },
@@ -1739,6 +1864,16 @@ export const RealStageBridge: any = {
         const w3Slot = reserveAllySlot(4.48, 1);
         units.push({ id: 'sum_wolf_3', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: w3Slot.x, lane: w3Slot.lane, hp: 100, maxHp: 100, phase: ((c.tick + 9) % 14 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#86efac', glow: '#22c55e', scale: 0.96 });
       }
+      if ((isPriDru && doc === 'C') || (!isPriDru && secManifestSnap && String(secDocSnap) === 'C')) {
+        const rvSlot = reserveAllySlot(4.36, 0);
+        units.push({ id: 'sum_raven_0', kind: 'summon', summonKey: 'sum_raven', isSummon: true, isFloatingTotem: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: rvSlot.x, lane: rvSlot.lane, hp: 100, maxHp: 100, phase: packAtk ? 'active' : 'idle', prog: 0, color: '#7dd3fc', glow: '#38bdf8', scale: 0.84 });
+        const vnSlot = reserveAllySlot(5.88, 2);
+        units.push({ id: 'sum_vine_0', kind: 'summon', summonKey: 'sum_poison_vine', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: vnSlot.x, lane: vnSlot.lane, hp: 100, maxHp: 100, phase: packAtk ? 'active' : 'idle', prog: 0, color: '#4ade80', glow: '#22c55e', scale: 0.86 });
+      }
+    }
+    if (mKey === 'shadow_assassin' && doc !== 'B' && hasEnemy) {
+      const trSlot = reserveAllySlot(6.18, 1);
+      units.push({ id: 'sum_trap_mine_0', kind: 'summon', summonKey: 'sum_clockwork_trap', isSummon: true, isTurret: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: trSlot.x, lane: trSlot.lane, hp: 100, maxHp: 100, phase: 'idle', prog: 0, color: '#fb923c', glow: '#f97316', scale: 0.78 });
     }
     if (mKey === 'shadow_assassin' && doc !== 'B' && typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.activeSentries || 0) > 0) {
       const sCnt = Math.min(5, ChronicleRuntime.activeSentries || 0);
@@ -5010,13 +5145,20 @@ export const RealStageBridge: any = {
       spriteKey = isBear ? 'druid_werebear' : 'druid_werewolf';
       formLabel = isBear ? '撼地巨熊形态' : (brChoicePd === 'L' ? '猎血狼人形态' : '野性狼人形态');
     } else if (pri === 'primal_druid' && doc === 'C') {
+      spriteKey = 'druid_beastmaster_8c';
       formLabel = brProfPd ? brProfPd.combatFeel.formLabelZh : '野兽统御行者';
+    } else if (pri === 'shadow_assassin' && doc === 'B') {
+      spriteKey = 'assassin_martial_6b';
+      if (!brProfPd) formLabel = '凤凰武学宗师';
     } else if (pri === 'valkyrie_ranger' && doc === 'B') {
       spriteKey = 'valkyrie_javazon';
       if (!brProfPd) formLabel = '裂变投掷女武神';
-    } else if (pri === 'zealot_penitent' && (doc === 'B' || doc === 'C')) {
+    } else if (pri === 'zealot_penitent' && doc === 'C') {
+      spriteKey = 'zealot_colossus_4c';
+      if (!brProfPd) formLabel = '破军巨武重装先驱';
+    } else if (pri === 'zealot_penitent' && doc === 'B') {
       spriteKey = 'zealot_berserker_2h';
-      if (!brProfPd) formLabel = doc === 'C' ? '破军巨武重装先驱' : '沸血狂战先驱';
+      if (!brProfPd) formLabel = '沸血狂战先驱';
     } else if (pri === 'holy_crusader' && doc === 'B') {
       spriteKey = 'crusader_zeal_sword';
       if (!brProfPd) formLabel = '圣盾裁决骑士';
@@ -5025,12 +5167,12 @@ export const RealStageBridge: any = {
     const sigVfxMap: Record<string, string> = {
       storm_sorcery: doc === 'B' ? 'vfx_frozen_orb' : 'vfx_lightning_arc',
       necrotic_artifice: doc === 'B' ? 'vfx_poison_corpse_blast' : 'vfx_bone_spear',
-      horadric_arcanist: doc === 'B' ? 'vfx_meteor_fireball' : 'vfx_arcane_singularity',
-      zealot_penitent: (doc === 'B' || doc === 'C') ? 'vfx_crimson_cleave' : 'vfx_whirlwind_warcry',
-      holy_crusader: doc === 'B' ? 'vfx_holy_consecration' : 'vfx_blessed_hammer',
-      shadow_assassin: doc === 'B' ? 'vfx_phoenix_dragon_claw' : 'vfx_blade_shuriken',
-      valkyrie_ranger: doc === 'B' ? 'vfx_lightning_javelin' : 'vfx_golden_arrow_volley',
-      primal_druid: doc === 'B' ? 'vfx_crimson_cleave' : 'vfx_primal_tornado'
+      horadric_arcanist: doc === 'B' ? 'vfx_arcane_singularity' : 'vfx_astral_orbit',
+      zealot_penitent: doc === 'C' ? 'vfx_colossus_slam' : doc === 'B' ? 'vfx_blood_nova' : 'vfx_whirlwind_warcry',
+      holy_crusader: doc === 'B' ? 'vfx_shield_bash' : 'vfx_blessed_hammer',
+      shadow_assassin: doc === 'B' ? 'vfx_dragon_kick' : 'vfx_blade_shuriken',
+      valkyrie_ranger: doc === 'B' ? (brChoicePd === 'R' ? 'vfx_boomerang_axe' : 'vfx_lightning_javelin') : 'vfx_golden_arrow_volley',
+      primal_druid: doc === 'C' ? 'vfx_pack_howl' : doc === 'B' ? 'vfx_feral_claw_rend' : (brChoicePd === 'R' ? 'vfx_volcano_fissure' : 'vfx_primal_tornado')
     };
     const signatureVfxKey = sigVfxMap[pri] || 'vfx_lightning_arc';
 

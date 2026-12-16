@@ -588,8 +588,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const slotCodeHere = p.idx === 0 ? 'T' : p.idx === 1 ? 'P' : (p.role && String(p.role).includes('[7]') ? 'Q' : 'U');
       const slotSoftBonus = Math.max(0, Math.floor(Number(st.v41_slot_soft?.[slotCodeHere] || 0)));
       const effRk = branchActive ? Math.min(35, (baseRk > 0 ? baseRk + gearBonus : gearBonus) + slotSoftBonus) : 0;
-      const embDoc = (p.branch === 'ALL' ? curDoc : p.branch) === 'B' ? 'B' : 'A';
-      const skEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.primaryMastery, Math.max(0, p.idx), embDoc) : '';
+      const rawEmbDoc = p.branch === 'ALL' ? curDoc : p.branch;
+      const embDoc = rawEmbDoc === 'C' ? 'C' : rawEmbDoc === 'B' ? 'B' : 'A';
+      const embSlotIdx = p.idx >= 0 ? p.idx : (slotCodeHere === 'Q' ? 2 : 3);
+      const skEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.primaryMastery, embSlotIdx, embDoc) : '';
       const isPixEmb = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
       const [dmgLbl, dmgCls] = p.v2Spec
         ? [Object.keys(p.v2Spec.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join('+') + '伤害', 'text-amber-200 border-amber-500/70 bg-amber-950/80']

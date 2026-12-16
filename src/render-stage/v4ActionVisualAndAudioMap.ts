@@ -39,27 +39,27 @@ export interface V4StageVisualSpec {
 
 export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueId, V4StageVisualSpec>> = Object.freeze({
   shield_bash_B: {
-    cueId: 'shield_bash_B', labelZh: '重盾猛击 (B基础)', spriteKey: 'vfx_holy_consecration',
+    cueId: 'shield_bash_B', labelZh: '重盾猛击 (B基础)', spriteKey: 'vfx_shield_bash',
     fallbackColorHex: '#e2c07d', audioFreqHz: 148, audioSlideHz: 72, audioWave: 'triangle', audioDurationSec: 0.14,
   },
   boot_kick_K: {
-    cueId: 'boot_kick_K', labelZh: '裂甲铁靴踢 (K基础)', spriteKey: 'vfx_whirlwind_warcry',
+    cueId: 'boot_kick_K', labelZh: '裂甲铁靴踢 (K基础)', spriteKey: 'vfx_dragon_kick',
     fallbackColorHex: '#f97316', audioFreqHz: 230, audioSlideHz: 96, audioWave: 'sawtooth', audioDurationSec: 0.11,
   },
   morph_wolf_permanent: {
-    cueId: 'morph_wolf_permanent', labelZh: '常驻猎血狼形', spriteKey: 'sum_dire_wolf',
+    cueId: 'morph_wolf_permanent', labelZh: '常驻猎血狼形', spriteKey: 'druid_werewolf',
     fallbackColorHex: '#ef4444', audioFreqHz: 185, audioSlideHz: 260, audioWave: 'sawtooth', audioDurationSec: 0.22,
   },
   morph_bear_permanent: {
-    cueId: 'morph_bear_permanent', labelZh: '常驻撼地熊形', spriteKey: 'sum_grizzly',
+    cueId: 'morph_bear_permanent', labelZh: '常驻撼地熊形', spriteKey: 'druid_werebear',
     fallbackColorHex: '#b45309', audioFreqHz: 96, audioSlideHz: 54, audioWave: 'triangle', audioDurationSec: 0.28,
   },
   feral_burst_C: {
-    cueId: 'feral_burst_C', labelZh: '兽爪狂袭爆发 (C基础)', spriteKey: 'vfx_whirlwind_warcry',
+    cueId: 'feral_burst_C', labelZh: '兽爪狂袭爆发 (C基础)', spriteKey: 'vfx_feral_claw_rend',
     fallbackColorHex: '#dc2626', audioFreqHz: 310, audioSlideHz: 120, audioWave: 'sawtooth', audioDurationSec: 0.16,
   },
   astral_orbit: {
-    cueId: 'astral_orbit', labelZh: '司辰轨道星体', spriteKey: 'vfx_arcane_singularity',
+    cueId: 'astral_orbit', labelZh: '司辰轨道星体', spriteKey: 'vfx_astral_orbit',
     fallbackColorHex: '#a855f7', audioFreqHz: 523.25, audioSlideHz: 659.25, audioWave: 'sine', audioDurationSec: 0.18,
   },
   blessed_hammer_array: {
@@ -75,27 +75,27 @@ export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueI
     fallbackColorHex: '#92400e', audioFreqHz: 112, audioSlideHz: 68, audioWave: 'sawtooth', audioDurationSec: 0.21,
   },
   beast_raven: {
-    cueId: 'beast_raven', labelZh: '渡鸦群掠', spriteKey: 'vfx_necrotic_curse',
+    cueId: 'beast_raven', labelZh: '渡鸦群掠', spriteKey: 'sum_raven',
     fallbackColorHex: '#38bdf8', audioFreqHz: 880, audioSlideHz: 640, audioWave: 'sine', audioDurationSec: 0.10,
   },
   beast_vine: {
-    cueId: 'beast_vine', labelZh: '荆棘毒藤', spriteKey: 'vfx_poison_corpse_blast',
+    cueId: 'beast_vine', labelZh: '荆棘毒藤', spriteKey: 'sum_poison_vine',
     fallbackColorHex: '#22c55e', audioFreqHz: 164, audioSlideHz: 130, audioWave: 'sine', audioDurationSec: 0.16,
   },
   construct_sentry: {
-    cueId: 'construct_sentry', labelZh: '雷光哨卫机关', spriteKey: 'vfx_lightning_arc',
+    cueId: 'construct_sentry', labelZh: '雷光哨卫机关', spriteKey: 'sum_sentry_turret',
     fallbackColorHex: '#38bdf8', audioFreqHz: 740, audioSlideHz: 480, audioWave: 'square', audioDurationSec: 0.09,
   },
   construct_trap: {
-    cueId: 'construct_trap', labelZh: '烈焰捕兽阱', spriteKey: 'vfx_meteor_fireball',
+    cueId: 'construct_trap', labelZh: '烈焰捕兽阱', spriteKey: 'sum_clockwork_trap',
     fallbackColorHex: '#fb923c', audioFreqHz: 420, audioSlideHz: 220, audioWave: 'triangle', audioDurationSec: 0.11,
   },
   construct_mine: {
-    cueId: 'construct_mine', labelZh: '尸爆诡雷', spriteKey: 'vfx_necrotic_curse',
+    cueId: 'construct_mine', labelZh: '尸爆诡雷', spriteKey: 'sum_clockwork_trap',
     fallbackColorHex: '#f43f5e', audioFreqHz: 190, audioSlideHz: 64, audioWave: 'sawtooth', audioDurationSec: 0.18,
   },
   construct_blade: {
-    cueId: 'construct_blade', labelZh: '回旋刃轮机关', spriteKey: 'vfx_golden_arrow_volley',
+    cueId: 'construct_blade', labelZh: '回旋刃轮机关', spriteKey: 'vfx_boomerang_axe',
     fallbackColorHex: '#94a3b8', audioFreqHz: 980, audioSlideHz: 760, audioWave: 'triangle', audioDurationSec: 0.08,
   },
 });

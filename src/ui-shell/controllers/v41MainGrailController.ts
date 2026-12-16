@@ -15,6 +15,7 @@ import {
 } from '../../core-sim';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { switchMainTab } from './eventRouter';
+import { getV41EquipmentIconUri, rarityBorderClassV41, renderV41IconBoxHtml } from './v41IconRenderer';
 import { escHtmlV41, formatPayloadLinesZhV41, rarityTextClassV41 } from './v41ItemFormatterZh';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
@@ -31,13 +32,23 @@ function renderPinnedEntryDetailHtml(entry: UnifiedEndgameCatalogEntryV41, isFou
   const mechLines = formatPayloadLinesZhV41(entry.mechanismPayload);
   const setDef = entry.setId ? getThreePieceSetByIdV41(entry.setId) : null;
 
+  const pinIcon = renderV41IconBoxHtml(
+    getV41EquipmentIconUri(entry.baseId, entry.rarity),
+    'w-10 h-10',
+    'w-8 h-8',
+    isFound ? rarityBorderClassV41(entry.rarity) : 'border-stone-800',
+    isFound ? '' : 'opacity-45 grayscale',
+  );
   return `<div class="flex flex-wrap items-start justify-between gap-2 border-b border-[#403427] pb-2">
-      <div>
-        <div class="text-sm font-bold ${rarityTextClassV41(entry.rarity)}">
-          ${isFound ? '★ 已点亮 · ' : '◇ 未寻获 · '}${escHtmlV41(entry.label)}
-        </div>
-        <div class="text-[11px] text-[#b8a78c] mt-0.5">
-          ${escHtmlV41(RARITY_LABELS_ZH_V41[entry.rarity])} · 底材：${escHtmlV41(base?.label ?? entry.baseId)} · 最低掉落：${escHtmlV41(DIFF_LABELS_ZH[entry.minDifficulty] ?? entry.minDifficulty)}
+      <div class="flex items-center gap-2.5 min-w-0">
+        ${pinIcon}
+        <div class="min-w-0">
+          <div class="text-sm font-bold ${rarityTextClassV41(entry.rarity)}">
+            ${isFound ? '★ 已点亮 · ' : '◇ 未寻获 · '}${escHtmlV41(entry.label)}
+          </div>
+          <div class="text-[11px] text-[#b8a78c] mt-0.5">
+            ${escHtmlV41(RARITY_LABELS_ZH_V41[entry.rarity])} · 底材：${escHtmlV41(base?.label ?? entry.baseId)} · 最低掉落：${escHtmlV41(DIFF_LABELS_ZH[entry.minDifficulty] ?? entry.minDifficulty)}
+          </div>
         </div>
       </div>
       <div class="flex items-center gap-1.5">
@@ -228,9 +239,16 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
               const cardCls = isFound
                 ? 'border-amber-500/75 bg-[#1d160f] hover:border-amber-400'
                 : 'border-[#2e261d] bg-[#110e0b] hover:border-[#574632] opacity-85';
+              const gIcon = renderV41IconBoxHtml(
+                getV41EquipmentIconUri(e.baseId, e.rarity),
+                'w-8 h-8',
+                'w-6 h-6',
+                isFound ? rarityBorderClassV41(e.rarity) : 'border-stone-800',
+                isFound ? '' : 'opacity-40 grayscale',
+              );
               return `<div role="button" tabindex="0" data-grail-card-open="${escHtmlV41(e.catalogId)}" class="p-2.5 rounded-lg border transition cursor-pointer text-left space-y-1 ${cardCls}">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-bold truncate ${rarityTextClassV41(e.rarity)}">${isFound ? '★ ' : '◇ '}${escHtmlV41(e.label)}</span>
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(e.rarity)}">${gIcon}<span class="truncate">${isFound ? '★ ' : '◇ '}${escHtmlV41(e.label)}</span></span>
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-black/50 text-[#bda98a] shrink-0">${escHtmlV41(RARITY_LABELS_ZH_V41[e.rarity])}</span>
                 </div>
                 <div class="text-[11px] text-[#b4a389] truncate">${escHtmlV41(base?.label ?? e.baseId)} · ${escHtmlV41(DIFF_LABELS_ZH[e.minDifficulty] ?? e.minDifficulty)}</div>

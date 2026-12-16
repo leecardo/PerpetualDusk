@@ -16,6 +16,13 @@ import {
   V4_STATIC_REGISTRY_BUNDLE,
   type V41LiveSession,
 } from '../../core-sim';
+import {
+  getV41EquipmentIconUri,
+  getV41RelicIconUri,
+  getV41RuneIconUri,
+  renderV41IconBoxHtml,
+  renderV41InlineMiniIconHtml,
+} from './v41IconRenderer';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
@@ -101,7 +108,7 @@ function renderRunewordsChapterHtml(v41: V41LiveSession): string {
     const seqHtml = rw.sequence
       .map((rid) => {
         const cnt = runes[rid] ?? 0;
-        return `<span class="px-1.5 py-0.5 rounded text-[10px] mono-num border ${cnt > 0 ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${rid}(×${cnt})</span>`;
+        return `<span class="px-1.5 py-0.5 rounded text-[10px] mono-num border inline-flex items-center gap-1 ${cnt > 0 ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${renderV41InlineMiniIconHtml(getV41RuneIconUri(rid), 'w-3.5 h-3.5')}${rid}(×${cnt})</span>`;
       })
       .join(' → ');
     const midVal = (rw.rollableRange.min + rw.rollableRange.max) / 2;
@@ -118,9 +125,10 @@ function renderRunewordsChapterHtml(v41: V41LiveSession): string {
 
   const runeStrip = ALL_24_RUNES_V41.map((r) => {
     const cnt = runes[r.runeId] ?? 0;
-    return `<div class="p-2 rounded bg-[#14100d] border border-[#342a1f] text-[11px] flex items-center justify-between">
-      <span class="text-amber-200 font-semibold">${escHtmlV41(r.label)} (Lv.${r.reqLevel})</span>
-      <span class="mono-num ${cnt > 0 ? 'text-emerald-300 font-bold' : 'text-stone-500'}">库存 ×${cnt}</span>
+    const rBdr = r.tierBand === 'high' ? 'border-amber-500/80' : r.tierBand === 'mid' ? 'border-sky-500/70' : 'border-stone-700';
+    return `<div class="p-2 rounded bg-[#14100d] border border-[#342a1f] text-[11px] flex items-center justify-between gap-1.5">
+      <span class="text-amber-200 font-semibold flex items-center gap-1.5 min-w-0">${renderV41IconBoxHtml(getV41RuneIconUri(r.runeId), 'w-7 h-7', 'w-5 h-5', rBdr)}<span class="truncate">${escHtmlV41(r.label)} (Lv.${r.reqLevel})</span></span>
+      <span class="mono-num shrink-0 ${cnt > 0 ? 'text-emerald-300 font-bold' : 'text-stone-500'}">库存 ×${cnt}</span>
     </div>`;
   }).join('');
 
@@ -139,7 +147,7 @@ function renderClassSetsChapterHtml(v41: V41LiveSession): string {
     const piecesHtml = s.pieces
       .map((p) => {
         const hit = found.has(p.catalogId);
-        return `<span class="px-2 py-0.5 rounded text-[11px] border ${hit ? 'bg-emerald-950/70 border-emerald-500/70 text-emerald-200 font-semibold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${hit ? '★ ' : '◇ '}${escHtmlV41(p.label)}</span>`;
+        return `<span class="px-2 py-0.5 rounded text-[11px] border inline-flex items-center gap-1 ${hit ? 'bg-emerald-950/70 border-emerald-500/70 text-emerald-200 font-semibold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${renderV41InlineMiniIconHtml(getV41EquipmentIconUri(p.baseId, 'set'), 'w-4 h-4')}${hit ? '★ ' : '◇ '}${escHtmlV41(p.label)}</span>`;
       })
       .join('');
     return `<div class="p-3 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1.5 text-xs">
@@ -169,7 +177,7 @@ function renderMechanicsAndWorkshopHtml(): string {
     ['W10 装备拆解回收', '按掉落价值与历史投入折算回收金币与奥术粉尘；有镶嵌物时强制二次确认防止零金币死锁'],
   ];
   const sunderList = ALL_RELIC_DEFINITIONS_V41.filter((r) => r.isSunderRelic)
-    .map((r) => `<div class="p-2 rounded bg-[#181110] border border-rose-800/60 text-[11px] text-rose-200"><strong>${escHtmlV41(r.label)}</strong> (占${r.size}格 · Lv.${r.reqLevel})：${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div>`)
+    .map((r) => `<div class="p-2 rounded bg-[#181110] border border-rose-800/60 text-[11px] text-rose-200 flex items-center gap-2">${renderV41IconBoxHtml(getV41RelicIconUri(r.relicDefId, true, r.size), 'w-8 h-8', 'w-6 h-6', 'border-rose-500/75')}<div><strong>${escHtmlV41(r.label)}</strong> (占${r.size}格 · Lv.${r.reqLevel})：${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div></div>`)
     .join('');
 
   return `<div class="space-y-3 text-xs">

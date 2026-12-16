@@ -65,6 +65,17 @@ import {
   getEquipmentEvaluatorForSessionV41,
   translateV41ErrorCodeZh,
 } from './v41EquipCompareAndSmartWear';
+import {
+  getV41CurrencyIconUri,
+  getV41EquipmentIconUri,
+  getV41GemIconUri,
+  getV41JewelIconUri,
+  getV41RelicIconUri,
+  getV41RuneIconUri,
+  rarityBorderClassV41,
+  renderV41IconBoxHtml,
+  renderV41InlineMiniIconHtml,
+} from './v41IconRenderer';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 
 type RightPaneV41 = 'bag' | 'stash' | 'charms' | 'materials';
@@ -268,12 +279,16 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
       const disHint = isDis
         ? `<div class="text-[10px] text-red-300">失活(零贡献)：缺 Lv.${diag.missingLevel} 力${diag.missingStats.str} 敏${diag.missingStats.dex}</div>`
         : '';
+      const eqIcon = renderV41IconBoxHtml(getV41EquipmentIconUri(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity), isDis ? 'opacity-45 grayscale' : '');
       return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg border transition cursor-pointer space-y-0.5 ${borderCls}">
         <div class="flex items-center justify-between gap-1">
           <span class="text-[10px] text-[#a9987e]">${escHtmlV41(slotZh)}</span>
           <button type="button" data-v41-unequip-slot="${escHtmlV41(slot)}" class="px-1.5 py-0.5 ruin-btn text-[10px]">卸下</button>
         </div>
-        <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
+        <div class="flex items-center gap-1.5 min-w-0">
+          ${eqIcon}
+          <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
+        </div>
         ${disHint}
       </div>`;
     }).join('');
@@ -306,10 +321,14 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
         </div>`;
       }
       const mDis = mercProj.disabledSlots.includes(ms);
+      const mIcon = renderV41IconBoxHtml(getV41EquipmentIconUri(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity), mDis ? 'opacity-45 grayscale' : '');
       return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg bg-[#15120e] border ${mDis ? 'border-red-600/80' : 'border-teal-700/50'} cursor-pointer flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}${mDis ? ' <span class="text-red-300 font-bold">· 失活(未达门槛)</span>' : ''}</div>
-          <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
+        <div class="flex items-center gap-2 min-w-0">
+          ${mIcon}
+          <div class="min-w-0">
+            <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}${mDis ? ' <span class="text-red-300 font-bold">· 失活(未达门槛)</span>' : ''}</div>
+            <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
+          </div>
         </div>
         <button type="button" data-v41-unequip-merc="${escHtmlV41(ms)}" class="px-2 py-0.5 ruin-btn text-[10px]">卸下</button>
       </div>`;
@@ -537,9 +556,10 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
 
               const effReqLv = computeTrueEffectiveReqLevelV41(it);
               const reqUnmet = sess.build.level < effReqLv;
+              const cardIcon = renderV41IconBoxHtml(getV41EquipmentIconUri(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
               return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-bold truncate flex items-center ${rarityTextClassV41(it.rarity)}">${chkHtml}${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${chkHtml}${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
                   <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
                 <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span>${evaluation.wearable ? '✓ 可穿戴' : '✕ 未达属性或配装要求'}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
@@ -585,11 +605,15 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
   const cells: string[] = [];
   let cursor = 0;
   for (const r of sat.equippedRelics) {
+    const rUri = getV41RelicIconUri(r.relicDefId, Boolean(r.isSunderRelic), r.size);
     for (let k = 0; k < r.size; k++) {
       cells.push(
-        `<div class="p-2 rounded-lg border ${r.isSunderRelic ? 'border-rose-500/80 bg-rose-950/35 text-rose-200' : 'border-amber-500/70 bg-amber-950/30 text-amber-100'} text-xs space-y-0.5">
-          <div class="font-bold truncate">${escHtmlV41(r.label)} ${r.size === 2 ? `(${k + 1}/2格)` : '(1格)'}</div>
-          <div class="text-[10px] opacity-85 truncate">${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · ') || '圣物常驻增益')}</div>
+        `<div class="p-2 rounded-lg border ${r.isSunderRelic ? 'border-rose-500/80 bg-rose-950/35 text-rose-200' : 'border-amber-500/70 bg-amber-950/30 text-amber-100'} text-xs flex items-center gap-2">
+          ${renderV41IconBoxHtml(rUri, 'w-8 h-8', 'w-6 h-6', r.isSunderRelic ? 'border-rose-500/75' : 'border-amber-500/70')}
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="font-bold truncate">${escHtmlV41(r.label)} ${r.size === 2 ? `(${k + 1}/2格)` : '(1格)'}</div>
+            <div class="text-[10px] opacity-85 truncate">${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · ') || '圣物常驻增益')}</div>
+          </div>
         </div>`,
       );
       cursor++;
@@ -623,9 +647,12 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
       : sat.equippedRelics
           .map(
             (r) => `<div class="p-2 rounded bg-[#15110d] border border-[#3a2f22] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div>
-                <div class="font-bold ${r.isSunderRelic ? 'text-rose-300' : 'text-amber-200'}">${escHtmlV41(r.label)} (占 ${r.size} 格 · 需 Lv.${r.reqLevel})</div>
-                <div class="text-[11px] text-[#cbb894]">${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div>
+              <div class="flex items-center gap-2 min-w-0">
+                ${renderV41IconBoxHtml(getV41RelicIconUri(r.relicDefId, Boolean(r.isSunderRelic), r.size), 'w-9 h-9', 'w-7 h-7', r.isSunderRelic ? 'border-rose-500/75' : 'border-amber-500/70')}
+                <div class="min-w-0">
+                  <div class="font-bold ${r.isSunderRelic ? 'text-rose-300' : 'text-amber-200'}">${escHtmlV41(r.label)} (占 ${r.size} 格 · 需 Lv.${r.reqLevel})</div>
+                  <div class="text-[11px] text-[#cbb894]">${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div>
+                </div>
               </div>
               <button type="button" data-v41-unequip-relic="${escHtmlV41(r.relicUid)}" class="px-2.5 py-1 ruin-btn text-xs">取下圣物</button>
             </div>`,
@@ -682,10 +709,11 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
                 cnt >= upRec.inputRuneCount &&
                 w.arcaneDust >= upRec.dustCost &&
                 (!upRec.requiredGemId || (w.gems[upRec.requiredGemId] ?? 0) >= 1);
+              const rBorder = r.tierBand === 'high' ? 'border-amber-500/80' : r.tierBand === 'mid' ? 'border-sky-500/70' : 'border-stone-700';
               return `<div data-hover-rune="${escHtmlV41(r.runeId)}" class="p-2 rounded-lg bg-[#15110d] border border-[#3a2f22] text-xs space-y-1">
-                <div class="flex items-center justify-between">
-                  <span class="font-bold text-amber-300">${escHtmlV41(r.label)}</span>
-                  <span class="mono-num text-stone-200">×${cnt}</span>
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="font-bold text-amber-300 flex items-center gap-1.5 min-w-0">${renderV41IconBoxHtml(getV41RuneIconUri(r.runeId), 'w-7 h-7', 'w-5 h-5', rBorder, cnt === 0 ? 'opacity-45' : '')}<span class="truncate">${escHtmlV41(r.label)}</span></span>
+                  <span class="mono-num text-stone-200 shrink-0">×${cnt}</span>
                 </div>
                 <div class="text-[10px] text-[#a9987e]">需Lv.${r.reqLevel} · 兵刃:${escHtmlV41(formatPayloadLinesZhV41(r.byHost.W_weapon)[0] ?? '')}</div>
                 ${
@@ -703,12 +731,16 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
     const gemCards = ALL_24_GEMS_V41.map((g) => {
       const cnt = w.gems[g.gemId] ?? 0;
       const canComb = g.grade < 4 && cnt >= 3;
+      const gBorder = g.grade === 4 ? 'border-amber-500/80' : g.grade === 3 ? 'border-sky-500/70' : 'border-stone-700';
       return `<div class="p-2 rounded bg-[#15110d] border border-[#382e22] flex items-center justify-between gap-2 text-xs">
-        <div>
-          <div class="font-semibold text-sky-200">${escHtmlV41(g.label)} <span class="mono-num text-amber-200">×${cnt}</span></div>
-          <div class="text-[10px] text-[#a9987e]">兵刃:${escHtmlV41(formatPayloadLinesZhV41(g.byHost.W_weapon)[0] ?? '')} ｜ 甲饰:${escHtmlV41(formatPayloadLinesZhV41(g.byHost.A_armor_jewelry)[0] ?? '')}</div>
+        <div class="flex items-center gap-2 min-w-0">
+          ${renderV41IconBoxHtml(getV41GemIconUri(g.gemId), 'w-8 h-8', 'w-6 h-6', gBorder, cnt === 0 ? 'opacity-45' : '')}
+          <div class="min-w-0">
+            <div class="font-semibold text-sky-200">${escHtmlV41(g.label)} <span class="mono-num text-amber-200">×${cnt}</span></div>
+            <div class="text-[10px] text-[#a9987e]">兵刃:${escHtmlV41(formatPayloadLinesZhV41(g.byHost.W_weapon)[0] ?? '')} ｜ 甲饰:${escHtmlV41(formatPayloadLinesZhV41(g.byHost.A_armor_jewelry)[0] ?? '')}</div>
+          </div>
         </div>
-        ${g.grade < 4 ? `<button type="button" data-v41-comb-gem="${escHtmlV41(g.gemId)}" ${canComb ? '' : 'disabled'} class="px-2 py-1 ruin-btn-ember text-[10px] shrink-0 disabled:opacity-35">3合1升阶</button>` : '<span class="text-[10px] text-amber-300">满阶完美</span>'}
+        ${g.grade < 4 ? `<button type="button" data-v41-comb-gem="${escHtmlV41(g.gemId)}" ${canComb ? '' : 'disabled'} class="px-2 py-1 ruin-btn-ember text-[10px] shrink-0 disabled:opacity-35">3合1升阶</button>` : '<span class="text-[10px] text-amber-300 shrink-0">满阶完美</span>'}
       </div>`;
     }).join('');
     const jewelCards =
@@ -716,9 +748,12 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
         ? '<div class="text-xs text-[#8e806a]">当前尚无待镶嵌的亮金宝珠或独特刻面宝珠。</div>'
         : w.jewels
             .map(
-              (j) => `<div class="p-2 rounded bg-[#191310] border border-fuchsia-700/50 text-xs">
-                <div class="font-bold ${j.rarity === 'unique' ? 'text-amber-300' : 'text-yellow-200'}">${escHtmlV41(j.label)} (需Lv.${j.reqLevel})</div>
-                <div class="text-[11px] text-[#d5c3a3]">${escHtmlV41(formatPayloadLinesZhV41(j.payload).join(' · '))}</div>
+              (j) => `<div class="p-2 rounded bg-[#191310] border border-fuchsia-700/50 text-xs flex items-center gap-2">
+                ${renderV41IconBoxHtml(getV41JewelIconUri(j.rarity, j.label), 'w-8 h-8', 'w-6 h-6', j.rarity === 'unique' ? 'border-amber-500/80' : 'border-yellow-500/70')}
+                <div class="min-w-0">
+                  <div class="font-bold ${j.rarity === 'unique' ? 'text-amber-300' : 'text-yellow-200'}">${escHtmlV41(j.label)} (需Lv.${j.reqLevel})</div>
+                  <div class="text-[11px] text-[#d5c3a3]">${escHtmlV41(formatPayloadLinesZhV41(j.payload).join(' · '))}</div>
+                </div>
               </div>`,
             )
             .join('');
@@ -744,10 +779,10 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
       recommended.map((b) => mkVendorOpt(b, '★ [流派推荐] ')).join('') +
       others.map((b) => mkVendorOpt(b)).join('');
     curBox.innerHTML = `
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>金币：</strong>${w.gold}（底材直购、干净拆孔与工艺基础费用）</div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>奥术粉尘：</strong>${w.arcaneDust}（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>铁匠碎块：</strong>${w.forgeShards}（W01 词缀升阶与 W04 定向打孔）</div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>世界石余烬：</strong>${w.worldstoneEmbers}（W09 终局瓦尔腐化洗礼）</div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('gold'), 'w-8 h-8', 'w-6 h-6', 'border-amber-600/70')}<div><strong>金币：</strong>${w.gold}（底材直购、干净拆孔与工艺基础费用）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong>${w.arcaneDust}（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong>${w.forgeShards}（W01 词缀升阶与 W04 定向打孔）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('worldstoneEmbers'), 'w-8 h-8', 'w-6 h-6', 'border-rose-600/75')}<div><strong>世界石余烬：</strong>${w.worldstoneEmbers}（W09 终局瓦尔腐化洗礼）</div></div>
       <div class="col-span-full p-3 rounded-lg bg-[#17120d] border border-amber-700/50 space-y-2">
         <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 90 种三阶灰白底材直购（完美衔接 36 符语开荒与 W01..W09 锻造）</div>
         <div class="flex flex-wrap items-center gap-2">
@@ -774,10 +809,10 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
   const strip = document.getElementById('hudCurrencyStrip');
   if (strip) {
     strip.innerHTML =
-      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-amber-200">金币 ${w.gold}</span>` +
-      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-sky-200">奥术粉尘 ${w.arcaneDust}</span>` +
-      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-stone-200">铁匠碎块 ${w.forgeShards}</span>` +
-      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-rose-200">世界石余烬 ${w.worldstoneEmbers}</span>`;
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-amber-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('gold'))}金币 ${w.gold}</span>` +
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-sky-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('arcaneDust'))}奥术粉尘 ${w.arcaneDust}</span>` +
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-stone-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('forgeShards'))}铁匠碎块 ${w.forgeShards}</span>` +
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-rose-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('worldstoneEmbers'))}世界石余烬 ${w.worldstoneEmbers}</span>`;
   }
 
   const rulesBadge = document.getElementById('invRulesSummaryBadge');

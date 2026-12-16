@@ -147,9 +147,15 @@ function buildRuneTooltipHtml(runeId: string): string {
   if (v41Rune) {
     const v41 = getActiveV41LiveSession();
     const owned = v41 ? (v41.getSession().wallet.runes[v41Rune.runeId] ?? 0) : 0;
+    const runeIconUri = typeof StageBridge !== 'undefined' ? StageBridge.getRelicIconUri(v41Rune, 'rune') : '';
     return `<div class="space-y-1.5 text-xs mono-num text-left">
-      <div class="font-bold text-sm text-amber-300">${escHtmlV41(v41Rune.label)} <span class="text-[11px] text-emerald-300">(库存 ×${owned})</span></div>
-      <div class="text-[11px] text-stone-400">镶嵌等级门槛：需 Lv.${v41Rune.reqLevel}</div>
+      <div class="flex items-center gap-2.5">
+        ${renderIconBadge(runeIconUri, v41Rune.tierBand === 'high' ? 'border-amber-500/80 shadow-[0_0_12px_rgba(245,158,11,0.28)]' : v41Rune.tierBand === 'mid' ? 'border-sky-500/75' : 'border-stone-600')}
+        <div>
+          <div class="font-bold text-sm text-amber-300">${escHtmlV41(v41Rune.label)} <span class="text-[11px] text-emerald-300">(库存 ×${owned})</span></div>
+          <div class="text-[11px] text-stone-400">镶嵌等级门槛：需 Lv.${v41Rune.reqLevel}</div>
+        </div>
+      </div>
       <div class="pt-1 border-t border-stone-800 space-y-0.5 text-[11px]">
         <div class="text-amber-100">⚔ 兵刃镶嵌：${escHtmlV41(formatPayloadLinesZhV41(v41Rune.byHost.W_weapon).join(' · '))}</div>
         <div class="text-sky-200">✦ 法器镶嵌：${escHtmlV41(formatPayloadLinesZhV41(v41Rune.byHost.S_caster).join(' · '))}</div>

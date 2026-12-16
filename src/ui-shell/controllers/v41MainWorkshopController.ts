@@ -32,6 +32,7 @@ import {
 import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
 import { translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
+import { getV41RuneIconUri, renderV41InlineMiniIconHtml } from './v41IconRenderer';
 import {
   escHtmlV41,
   formatPayloadLinesZhV41,
@@ -214,7 +215,7 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
         const seqBadges = rw.sequence
           .map((rid) => {
             const have = (w.runes[rid] ?? 0) > 0;
-            return `<button type="button" data-v41-pick-rune="${rid}" class="px-1.5 py-0.5 rounded text-[10px] border ${have ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${rid}(×${w.runes[rid] ?? 0})</button>`;
+            return `<button type="button" data-v41-pick-rune="${rid}" class="px-1.5 py-0.5 rounded text-[10px] border inline-flex items-center gap-1 ${have ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${renderV41InlineMiniIconHtml(getV41RuneIconUri(rid), 'w-3.5 h-3.5')}${rid}(×${w.runes[rid] ?? 0})</button>`;
           })
           .join('<span class="text-stone-500 mx-0.5">→</span>');
         const sampleLines = formatPayloadLinesZhV41(rw.buildPayload((rw.rollableRange.min + rw.rollableRange.max) / 2)).slice(0, 3).join(' · ');

@@ -4,6 +4,15 @@
  */
 
 import {
+  getV41EquipmentIconUri,
+  getV41GemIconUri,
+  getV41JewelIconUri,
+  getV41RuneIconUri,
+  rarityBorderClassV41,
+  renderV41IconBoxHtml,
+  renderV41InlineMiniIconHtml,
+} from './v41IconRenderer';
+import {
   ALL_36_RUNEWORDS_V41,
   computeItemEffectiveReqsAndPermV41,
   FORMAL_CATALOG_V41,
@@ -282,13 +291,40 @@ export function renderFullItemTooltipHtmlV41(
     }
   }
 
+  const itemIconHtml = renderV41IconBoxHtml(
+    getV41EquipmentIconUri(it.baseId, it.rarity),
+    'w-11 h-11',
+    'w-9 h-9',
+    rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity),
+  );
+  const socketChipsHtml = it.sockets.length > 0
+    ? `<div class="flex flex-wrap items-center gap-1 pt-0.5">${it.sockets.map((s) => {
+        if (s.kind === 'empty') return `<span class="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-700 text-[10px] text-stone-400">○ 空孔</span>`;
+        if (s.kind === 'rune') {
+          const rLbl = getFormalRuneByIdV41(s.runeId)?.label ?? s.runeId;
+          return `<span class="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-600/60 text-[10px] text-amber-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41RuneIconUri(s.runeId), 'w-3.5 h-3.5')}${escHtmlV41(rLbl)}</span>`;
+        }
+        if (s.kind === 'gem') {
+          const gLbl = getFormalGemByIdV41(s.gemId)?.label ?? s.gemId;
+          return `<span class="px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-600/60 text-[10px] text-sky-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41GemIconUri(s.gemId), 'w-3.5 h-3.5')}${escHtmlV41(gLbl)}</span>`;
+        }
+        return `<span class="px-1.5 py-0.5 rounded bg-fuchsia-950/60 border border-fuchsia-600/60 text-[10px] text-fuchsia-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41JewelIconUri(s.jewel.rarity, s.jewel.label), 'w-3.5 h-3.5')}${escHtmlV41(s.jewel.label)}</span>`;
+      }).join('')}</div>`
+    : '';
+
   return `<div class="space-y-1.5 text-xs mono-num">
-    <div class="font-bold text-sm ${rarityTextClassV41(it.rarity)}">${it.locked ? '🔒 ' : ''}${escHtmlV41(title)}</div>
-    <div class="text-[11px] text-[#b8a78c]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
-    <div class="text-[11px] text-stone-400">${escHtmlV41(reqParts.join(' · '))}</div>
+    <div class="flex items-start gap-2.5">
+      ${itemIconHtml}
+      <div class="min-w-0 flex-1 space-y-0.5">
+        <div class="font-bold text-sm ${rarityTextClassV41(it.rarity)}">${it.locked ? '🔒 ' : ''}${escHtmlV41(title)}</div>
+        <div class="text-[11px] text-[#b8a78c]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
+        <div class="text-[11px] text-stone-400">${escHtmlV41(reqParts.join(' · '))}</div>
+      </div>
+    </div>
     ${baseCarrierLines.length > 0 ? `<div class="text-[#e6d5b8]">${baseCarrierLines.map(escHtmlV41).join(' ｜ ')}</div>` : ''}
     ${implicitLines.length > 0 ? `<div class="text-stone-300">${implicitLines.map(escHtmlV41).join(' · ')}</div>` : ''}
     <div class="text-[11px] text-amber-200/90">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))}${rwDef ? ` · 符语序列 ${rwDef.sequence.join('-')}` : ''}</div>
+    ${socketChipsHtml}
     ${mechLines.length > 0 ? `<div class="pt-1 border-t border-stone-800/80 text-amber-200 space-y-0.5">${mechLines.map((l) => `<div>✦ ${escHtmlV41(l)}</div>`).join('')}</div>` : ''}
     ${rwLines.length > 0 ? `<div class="pt-1 border-t border-stone-800/80 text-amber-300 space-y-0.5">${rwLines.map((l) => `<div>◈ ${escHtmlV41(l)}</div>`).join('')}</div>` : ''}
     ${affixHtml ? `<div class="pt-1 border-t border-stone-800/80 space-y-0.5">${affixHtml}</div>` : ''}
