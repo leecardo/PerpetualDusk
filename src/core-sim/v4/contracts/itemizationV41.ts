@@ -303,6 +303,7 @@ export interface EconomyWalletV41 {
   readonly runes: Readonly<Record<string, number>>;
   readonly gems: Readonly<Record<string, number>>;
   readonly jewels: readonly JewelInstanceV41[];
+  readonly relics?: readonly RelicInstanceV41[];
 }
 
 export interface HeroMetaV41 {

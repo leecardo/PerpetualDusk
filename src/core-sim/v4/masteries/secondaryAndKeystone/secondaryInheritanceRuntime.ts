@@ -8,7 +8,7 @@ import type { CombatEventV4, ElementV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
 import { isResourceLockedInFrameV4, tryAcquireFrameResourceV4, type FrameResourceLockTableV4 } from '../../runtime/contentionLock.js';
-import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { computeUsedSummonCapacityV4, DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 
@@ -139,7 +139,8 @@ export function attachSecondaryInheritanceOnInitV4(
   // 1A Mana Shield Inheritance merges into existing Mana Shield cap (<= 0.75)
   if (inhId === '1a_inh_mana_shield') {
     world.hero.manaShieldRatio = Math.min(0.75, world.hero.manaShieldRatio + 0.22 * Math.min(1.5, factor));
-    world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, 10);
+    world.hero.skillManaFloor = Math.max(world.hero.skillManaFloor ?? 0, 10);
+    world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, world.hero.skillManaFloor);
   }
 
   // 2A Bounded Secondary Undead Squad (respects shared summonCap!)
@@ -295,7 +296,7 @@ export function stepSecondaryInheritanceCadenceV4(
     const sentryId = `${deathSentries[0].uid}:death_sentry`;
     const acq = tryAcquireFrameResourceV4(lockTable, freeCorpse.corpseUid, sentryId, world.nextEventSeq, '基础雷火射击');
     if (!acq.acquired) {
-      target.life = Math.max(0, target.life - 24);
+      applySecondaryDamageV4(world, target, 24, 'light', deathSentries[0].sourcePenetration);
       return;
     }
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;

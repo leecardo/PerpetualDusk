@@ -268,7 +268,11 @@ export function stepProjectilesOneFrameV4(params: {
       if (p.expired || tracker.rootCollisions >= MAX_ROOT_COLLISIONS_V4) break;
       if (p.visitedEnemyIds.includes(enemy.id)) continue;
       const hitRadius = enemy.radius ?? 1.5;
-      if (Math.hypot(enemy.x - p.pos.x, enemy.y - p.pos.y) > hitRadius) continue;
+      // Sweep the step: stacked projectile speed can exceed a target's diameter.
+      const dx = p.pos.x - enemy.x, dy = p.pos.y - enemy.y;
+      const { vx, vy } = p.vel;
+      const t = Math.max(0, Math.min(1, (dx * vx + dy * vy) / (vx * vx + vy * vy || 1)));
+      if (Math.hypot(dx - vx * t, dy - vy * t) > hitRadius) continue;
 
       p.visitedEnemyIds.push(enemy.id);
       let mult = p.damageMultiplier;

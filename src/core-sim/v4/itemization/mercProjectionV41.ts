@@ -26,6 +26,8 @@ export interface MercProjectedStatsV41 {
   readonly blockChance: number;
   readonly resistances: Vec6;
   readonly physDrPct: number;
+  readonly physVuln: number;
+  readonly onBlockHealFlat: number;
   readonly allyAuraCount: number;
 }
 
@@ -116,7 +118,7 @@ export function projectMercenaryStatsV41(params: {
   const lvl = Math.max(1, Math.floor(params.mercLevel));
   const wear = solveWearLeastFixedPointV41({
     canonicalSlotOrder: MERC_EQUIP_SLOTS_V41, equippedBySlot: params.mercEquippedBySlot, level: lvl,
-    initialIndependentPermStats: { str: 20 + lvl * 2, dex: 20 + lvl * 2, vit: 20 + lvl * 2, ene: 18 + lvl * 2 },
+    initialIndependentPermStats: { str: 20 + lvl * 2, dex: 20 + lvl * 2, vit: 20 + lvl * 2, ene: 15 + lvl },
     catalog,
   });
   const activeSet = new Set(wear.activeSlots);
@@ -126,6 +128,7 @@ export function projectMercenaryStatsV41(params: {
   let flatLife = 260 + lvl * 22 + wear.finalPermStats.vit * 3;
   let armor = 40 + lvl * 5; let blockChance = 0; let res: Vec6 = ZERO6;
   let physDr = 0; let allyAuraCount = 0;
+  let maxRes: Vec6 = ZERO6; let physVuln = 0; let onBlockHealFlat = 0;
 
   for (const slot of MERC_EQUIP_SLOTS_V41) {
     if (!activeSet.has(slot)) continue;
@@ -145,6 +148,9 @@ export function projectMercenaryStatsV41(params: {
       armor += p.flatArmor ?? 0;
       res = addV6(res, p.resistances);
       physDr += p.physDrPct ?? 0;
+      maxRes = addV6(maxRes, p.maxResBonus);
+      physVuln += p.physVuln ?? 0;
+      onBlockHealFlat += p.onBlockHealFlat ?? 0;
       if (p.allyAuraAuthorized) allyAuraCount += 1;
     }
     armor += Math.round(base.baseArmor * (base.actionBaseKind === 'B' ? 1 + localEd : 1));
@@ -164,12 +170,13 @@ export function projectMercenaryStatsV41(params: {
   const incPeak = Math.max(...globalIncVec);
   const rawHit = Math.round((isCasterWeapon ? wepPhys + spellFlat : wepPhys + wepElemFlat + spellFlat * 0.4) * (1 + incPeak));
   const attackFrames = Math.max(6, Math.round(baseFrames / (1 + Math.max(0, isCasterWeapon ? fcrPct : iasPct) / 100)));
-  const cappedRes: Vec6 = [0, Math.min(75, res[1]), Math.min(75, res[2]), Math.min(75, res[3]), Math.min(75, res[4]), Math.min(75, res[5])];
+  const cappedRes = res.map((r, i) => Math.max(-100, Math.min(95, 75 + maxRes[i], r))) as unknown as Vec6;
   return Object.freeze({
     activeSlots: wear.activeSlots, disabledSlots: wear.disabledSlots, weaponEffectivePhys: rawHit,
     attackFrames, estimatedDps: Math.round((rawHit * 25) / attackFrames), maxLife: Math.round(flatLife),
     liveArmor: Math.round(armor), blockChance, resistances: cappedRes,
     physDrPct: Math.min(0.50, Math.max(0, physDr)), allyAuraCount,
+    physVuln, onBlockHealFlat,
   });
 }
 

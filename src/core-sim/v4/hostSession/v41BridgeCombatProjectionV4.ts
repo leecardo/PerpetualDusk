@@ -18,6 +18,7 @@ import {
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
@@ -124,6 +125,7 @@ function projectAttributesAndResistancesV41(
   st.lightning_resist = Math.max(-100, Math.min(st.max_lightning_resist_cap, uncapL));
   st.poison_resist = Math.max(-100, Math.min(st.max_poison_resist_cap, uncapP));
   st.magic_resist = Math.max(-100, Math.min(st.max_magic_resist_cap, uncapM));
+  st.v41Res = [snap.effectiveResistances[0], st.fire_resist, st.cold_resist, st.lightning_resist, st.poison_resist, st.magic_resist];
 }
 
 function projectCarriersSkillsAndPierceV41(
@@ -207,6 +209,10 @@ function projectCarriersSkillsAndPierceV41(
   st.v41SpellAddedFlat = snap.spellAddedFlat;
   st.v41SpellAddedFlatSum = Math.round(sumVecSlice(snap.spellAddedFlat, 0, 5));
   st.v41_sunder_mask = snap.sunderAuthorizedMask;
+  const sunderCn = { phys: '物', fire: '火', cold: '冰', light: '电', poison: '毒', magic: '魔' } as const;
+  st.sunderBadgeTag = snap.sunderElements.length > 0
+    ? `破${snap.sunderElements.map((el) => sunderCn[el]).join('/')}免契石`
+    : '未装破免契石';
   st.v41_stage2_conversions = snap.stage2Conversions;
 }
 
@@ -223,6 +229,9 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.v41_life_regen_per_sec = Number(snap.lifeRegenPerSec.toFixed(2));
   st.v41_mana_regen_per_sec = Number(snap.manaRegenPerSec.toFixed(2));
   st.totalDefense = Math.max(0, Math.round(snap.liveArmor));
+  st.v41Effects = snap.combatEffects;
+  st.v41PhysVuln = snap.physVuln;
+  st.v41PhysDr = snap.physDrPct;
   st.total_defense = Math.max(Number(st.total_defense || 0), st.totalDefense);
   st.flat_defense = st.totalDefense;
 
@@ -381,15 +390,14 @@ export function computeV41AwareHeroSkillHitV4(params: {
     if (comp <= 0) continue;
     const elKey = V4_ELEMENTS[i];
     const incMult = 1 + snap.globalIncByElement[i] + (i === 0 ? attrPhysPct : Math.max(attrPhysPct * 0.35, attrCasterPct));
-    let rawRes = baseEnemyRes;
-    if (rawRes >= 100 && snap.sunderAuthorizedMask[i]) rawRes = 95;
-    if (rawRes >= 100) continue;
+    const rawRes = targetEnemy?.resistances?.[i] ?? targetEnemy?.resProfile?.[elKey] ?? baseEnemyRes;
     const isTri = i >= 1 && i <= 3;
     const pen = Number(pierceMap[elKey] ?? snap.sourcePenetration[i]) + (isTri ? triAll : 0);
-    const netRes = Math.max(-75, rawRes - debuffStrip - pen);
+    const netRes = effectiveMonsterResistanceV4(rawRes, snap.sunderAuthorizedMask[i], debuffStrip + pen);
     mitigatedTotal += comp * incMult * (1 - netRes / 100);
   }
 
+  if (mitigatedTotal <= 0) return 0;
   let domainMult = 1.0;
   if (mCode === '2A' || mCode === '8C' || snap.commandPerm > 0 || snap.summonDamageInc > 0) {
     const isPureSummon = mCode === '2A' || mCode === '8C';
@@ -416,6 +424,8 @@ export function applyV41HeroIncomingHitDefenseV4(
   c: any,
   heroSt: Record<string, unknown>,
   rawHitAfterDr: number,
+  manaFloor = 0,
+  canDodge = true,
 ): { readonly avoided: boolean; readonly event?: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken'; readonly hpLost: number; readonly manaAbsorbed: number } {
   const blockPct = heroSt.v41_has_block_shield ? Math.min(75, Math.max(0, Number(heroSt.shield_block_pct || 0))) : 0;
   if (blockPct > 0 && (nextDetUint32V4() % 100) < blockPct) {
@@ -426,21 +436,21 @@ export function applyV41HeroIncomingHitDefenseV4(
     return { avoided: true, event: 'on_parry', hpLost: 0, manaAbsorbed: 0 };
   }
   const dodgePct = Math.min(60, Math.max(5, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12)));
-  if ((nextDetUint32V4() % 100) < dodgePct) {
+  if (canDodge && (nextDetUint32V4() % 100) < dodgePct) {
     return { avoided: true, event: 'on_dodge', hpLost: 0, manaAbsorbed: 0 };
   }
 
   let remDmg = Math.max(1, Math.round(rawHitAfterDr));
   let manaAbsorbed = 0;
-  const shieldBefore = c.hero.absorbShield;
+  const shieldBefore = c.hero.absorbShield ?? 0;
   if ((c.hero.absorbShield || 0) > 0) {
     const shAbs = Math.min(c.hero.absorbShield, remDmg);
     c.hero.absorbShield -= shAbs;
     remDmg -= shAbs;
   }
-  const msRatio = Math.min(0.75, Math.max(0, Number(heroSt.v41_mana_shield_ratio || heroSt.meditation_es_ratio || 0)));
+  const msRatio = Math.min(0.75, Math.max(0, Number(heroSt.v41_mana_shield_ratio ?? heroSt.meditation_es_ratio ?? 0)));
   if (remDmg > 0 && msRatio > 0 && (c.hero.mana || 0) > 0) {
-    manaAbsorbed = Math.min(Math.floor(c.hero.mana), Math.round(remDmg * msRatio));
+    manaAbsorbed = Math.min(Math.max(0, Math.floor(c.hero.mana - manaFloor)), Math.round(remDmg * msRatio));
     c.hero.mana = Math.max(0, c.hero.mana - manaAbsorbed);
     c.hero.mp = c.hero.mana;
     remDmg = Math.max(0, remDmg - manaAbsorbed);

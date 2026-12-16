@@ -9,6 +9,7 @@ import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
 import { createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import {
@@ -98,7 +99,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const h of hammers) {
         recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
-      target.life = Math.max(0, target.life - recallSum);
+      applySecondaryDamageV4(world, target, recallSum, 'magic');
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },
@@ -143,7 +144,7 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       // Active Thorns outlet against low-attack-frequency bosses (never fabricates on_damaged!)
       const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.22, 180);
       const tgt = world.enemies.find((e) => e.life > 0);
-      if (tgt) tgt.life = Math.max(0, tgt.life - Math.round((45 + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * auraMult));
+      if (tgt) applySecondaryDamageV4(world, tgt, Math.round((45 + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * auraMult), 'phys');
       if (pools.awakeningUnlocked) world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + 60);
       return 'handled_instant';
     }

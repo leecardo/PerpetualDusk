@@ -10,13 +10,11 @@ import {
   ALL_36_RUNEWORDS_V41,
   ALL_64_AFFIX_FAMILIES_V41,
   ALL_90_ITEM_BASES_V41,
-  ALL_RELIC_DEFINITIONS_V41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   Game,
   HERO_EQUIP_SLOTS_V41,
   HERO_SLOT_LABELS_ZH_V41,
-  instantiateRelicByDefIdV41,
   MERC_EQUIP_SLOTS_V41,
   MERC_SLOT_LABELS_ZH_V41,
   projectV41LoadoutToHostGameV4,
@@ -31,7 +29,7 @@ import {
 } from '../../core-sim';
 import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
-import { translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
+import { renderOwnedRelicOptionsV41, translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
 import { getV41RuneIconUri, renderV41InlineMiniIconHtml } from './v41IconRenderer';
 import {
   escHtmlV41,
@@ -193,14 +191,12 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
 
   if (Game.workshopTab === 'pandemonium') {
     const used = sess.relicSatchel.equippedRelics.reduce((a, r) => a + r.size, 0);
-    const sunderOpts = ALL_RELIC_DEFINITIONS_V41.map(
-      (r) => `<option value="${escHtmlV41(r.relicDefId)}">${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel})</option>`,
-    ).join('');
+    const sunderOpts = renderOwnedRelicOptionsV41(v41);
     subBox.innerHTML = `<div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] space-y-2 text-xs">
       <div class="font-bold text-amber-200">🧿 终局破免契石祭礼 · 当前圣物匣容量 ${used} / ${sess.relicSatchel.unlockedCapacity} 格</div>
       <div class="flex flex-wrap items-center gap-2">
         <select id="selV41WsQuickRelic" class="flex-1 min-w-[200px] px-2 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-amber-100">${sunderOpts}</select>
-        <button id="btnV41WsQuickEquipRelic" type="button" class="px-3 py-1.5 ruin-btn-ember font-bold">凝练并佩挂至圣物匣</button>
+        <button id="btnV41WsQuickEquipRelic" type="button" ${sess.wallet.relics?.some(r => r.reqLevel <= sess.build.level) ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember font-bold">佩挂已持有圣物</button>
       </div>
     </div>`;
     return;
@@ -585,10 +581,9 @@ export function bindV41MainWorkshopEvents(): void {
       if (target.closest('#btnV41WsQuickEquipRelic')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const sess = v41.getSession();
-        const defId = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value || 'v41_sunder_fire';
-        const relic = instantiateRelicByDefIdV41(defId, `v41_ws_relic_${sess.rev + 1}_${sess.relicSatchel.equippedRelics.length + 1}`);
-        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relic });
-        showToast(res.ok ? `已佩挂【${relic.label}】至 3×3 圣物匣！` : `圣物佩挂拒绝: ${res.errorCode}`, res.ok ? 'gold' : 'warn');
+        const relicUid = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value ?? '';
+        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
+        showToast(res.ok ? '已佩挂至圣物匣！' : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
         projectV41LoadoutToHostGameV4(v41);
         renderV41MainInventoryWorkspace(v41);
         renderV41MainWorkshopBench(v41);

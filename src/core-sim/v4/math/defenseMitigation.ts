@@ -48,6 +48,10 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+export function effectiveMonsterResistanceV4(raw: number, authorized: boolean, reduction: number): number {
+  if (raw >= 100 && !authorized) return 100;
+  return Math.max(-100, raw >= 100 ? 95 - 0.2 * reduction : raw - reduction);
+}
 export function resolveResistancesAndArmorV4(params: {
   readonly preMitByElement: Vec6;
   readonly attackerLevel: number;
@@ -67,14 +71,7 @@ export function resolveResistancesAndArmorV4(params: {
     const pen = params.sourcePenetration?.[e] ?? 0;
 
     if (target.isMonster) {
-      const hasSunder = Boolean(params.sunderAuthorized?.[e]);
-      if (r0 >= 100 && !hasSunder) {
-        postRes[e] = 0;
-        continue;
-      }
-      const rBase = r0 >= 100 ? 95 : r0;
-      const kappa = r0 >= 100 ? 0.2 : 1.0;
-      const rEff = clamp(rBase - kappa * (debuff + pen), -100, 95);
+      const rEff = effectiveMonsterResistanceV4(r0, Boolean(params.sunderAuthorized?.[e]), debuff + pen);
       postRes[e] = pre * (1 - rEff / 100);
     } else {
       const maxCap = clamp(target.playerMaxResCaps?.[e] ?? 75, -100, 95);

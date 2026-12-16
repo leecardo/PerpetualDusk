@@ -81,11 +81,11 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
   };
 }
 
+import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   const v41 = _v41SessionAccessor();
   if (!v41) return;
   const snap = v41.getCompiledLoadout();
-  world.triggers = [...world.triggers.filter(t => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...snap.equipmentTriggers];
   const h = world.hero;
   h.maxLife = Math.max(60, Math.round(snap.maxLife));
   h.maxMana = Math.max(30, Math.round(snap.maxMana));
@@ -95,9 +95,11 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.physDrPct = snap.physDrPct;
   h.physVuln = snap.physVuln;
   h.dodgeChance = snap.dodgeChance;
-  h.weaponParryChance = Math.max(h.weaponParryChance, snap.weaponParryChance);
-  h.shieldBlockChance = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0;
-  h.manaShieldRatio = Math.max(h.manaShieldRatio, snap.manaShieldRatio);
+  h.weaponParryChance = snap.weaponParryChance;
+  const block = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0;
+  if (block !== h.gearBlockChance) h.shieldBlockChance = h.gearBlockChance = block;
+  if (snap.manaShieldRatio !== h.gearManaShieldRatio) h.manaShieldRatio = h.gearManaShieldRatio = snap.manaShieldRatio;
+  syncEquipmentEffectsV41(world, snap);
   h.globalIasPct = snap.globalIasPct + (snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localIasPct : 0);
   h.globalFcrPct = snap.globalFcrPct;
   h.summonCap = Math.max(4, snap.summonCap);
@@ -108,7 +110,7 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.spellAddedFlat = snap.spellAddedFlat;
   h.globalIncByElement = snap.globalIncByElement;
   h.stage2Conversions = snap.stage2Conversions;
-  h.effectiveResistances = snap.uncappedResistances;
+  h.effectiveResistances = snap.effectiveResistances;
   h.maxResCaps = snap.maxResCaps;
   h.v41DefenseWired = true;
   const lvl = Math.max(1, world.build.level);

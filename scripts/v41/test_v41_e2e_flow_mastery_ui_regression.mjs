@@ -381,11 +381,18 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
   // 6) Relic Satchel 3->6->9 + Class Skiller & Small Charm live stat lines in #charmMatrixCard
   await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty: 'nightmare' });
   await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty: 'hell' });
+  const wanted = ['v41_relic_grand_skiller_wild', 'v41_relic_small_fortune_mf'];
+  const find = id => v41.getSession().wallet.relics?.find(r => r.relicDefId === id);
+  for (let i = 0; !wanted.every(find) && i < 3000; i++) {
+    const s = v41.getSession();
+    assert.ok((await v41.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: s.rev,
+      claimId: s.claimWatermark + 1, areaLevel: 35, rollMaterialDrop: true })).ok);
+  }
   await doc.getElementById('btnShowCharmsTab')?.click();
-  doc.getElementById('selV41RelicCatalog').value = 'v41_relic_grand_skiller_wild';
-  await doc.getElementById('btnV41EquipRelic').click();
-  doc.getElementById('selV41RelicCatalog').value = 'v41_relic_small_fortune_mf';
-  await doc.getElementById('btnV41EquipRelic').click();
+  for (const id of wanted) {
+    doc.getElementById('selV41RelicCatalog').value = find(id).relicUid;
+    await doc.getElementById('btnV41EquipRelic').click();
+  }
   const satchelTxt = doc.getElementById('charmMatrixCard').textContent;
   assert.ok(satchelTxt.includes('主专精技能等级 +1') && satchelTxt.includes('寻获率 +14%'));
 

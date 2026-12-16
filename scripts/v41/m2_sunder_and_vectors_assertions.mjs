@@ -135,31 +135,24 @@ export async function assertSatchelCapacityAndSunderCaps(mod) {
 
   const heroBuild = mkM2Build(75, { str: 40, dex: 40, vit: 40, ene: 40 });
   const initSess = createFreshPioneerSessionV41({ accountId: 'm2_rel', domain: 'normal', slotId: 's_rel', heroName: '破免者', build: heroBuild });
-  const live = new V41LiveSession({ initialSession: initSess, catalog: FORMAL_CATALOG_V41 });
-
+  const relics = [instantiateSunderRelicV41('fire', 'rel_sf_1'), instantiateSunderRelicV41('fire', 'rel_sf_dup'),
+    instantiateSunderRelicV41('phys', 'rel_sp_1'), instantiateSunderRelicV41('magic', 'rel_sm_1'),
+    instantiateRelicByDefIdV41('v41_relic_small_vitality', 'std_l1')];
+  const live = new V41LiveSession({ initialSession: { ...initSess, wallet: { ...initSess.wallet, relics } }, catalog: FORMAL_CATALOG_V41 });
+  const equip = (expectedRev, relicUid) => live.commitIntent({ kind: 'equip_relic', expectedRev, relicUid });
   assert.equal(live.getSession().relicSatchel.unlockedCapacity, 3);
-  assert.equal((await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 0, clearedDifficulty: 'normal' })).ok, true);
+  assert.ok((await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 0, clearedDifficulty: 'normal' })).ok);
   assert.equal(live.getSession().relicSatchel.unlockedCapacity, 3);
-
-  const sFire1 = instantiateSunderRelicV41('fire', 'rel_sf_1');
-  const sFireDup = instantiateSunderRelicV41('fire', 'rel_sf_dup');
-  const sPhys = instantiateSunderRelicV41('phys', 'rel_sp_1');
-  const sMagic = instantiateSunderRelicV41('magic', 'rel_sm_1');
-
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 1, relic: sFire1 })).ok, true);
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 2, relic: sPhys })).errorCode, 'SATCHEL_CAPACITY_EXCEEDED');
-
-  assert.equal((await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 2, clearedDifficulty: 'nightmare' })).ok, true);
+  assert.ok((await equip(1, 'rel_sf_1')).ok);
+  assert.equal((await equip(2, 'rel_sp_1')).errorCode, 'SATCHEL_CAPACITY_EXCEEDED');
+  assert.ok((await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 2, clearedDifficulty: 'nightmare' })).ok);
   assert.equal(live.getSession().relicSatchel.unlockedCapacity, 6);
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 3, relic: sFireDup })).errorCode, 'RELIC_FAMILY_CAP_EXCEEDED');
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 3, relic: sPhys })).ok, true);
-
-  assert.equal((await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 4, clearedDifficulty: 'hell' })).ok, true);
+  assert.equal((await equip(3, 'rel_sf_dup')).errorCode, 'RELIC_FAMILY_CAP_EXCEEDED');
+  assert.ok((await equip(3, 'rel_sp_1')).ok);
+  assert.ok((await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 4, clearedDifficulty: 'hell' })).ok);
   assert.equal(live.getSession().relicSatchel.unlockedCapacity, 9);
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 5, relic: sMagic })).errorCode, 'SUNDER_RELIC_LIMIT_EXCEEDED');
-
-  const std1 = instantiateRelicByDefIdV41('v41_relic_small_vitality', 'std_l1');
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 5, relic: std1 })).ok, true);
+  assert.equal((await equip(5, 'rel_sm_1')).errorCode, 'SUNDER_RELIC_LIMIT_EXCEEDED');
+  assert.ok((await equip(5, 'std_l1')).ok);
   assert.equal((await live.commitIntent({ kind: 'unequip_relic', expectedRev: 6, relicUid: 'std_l1' })).ok, true);
 }
 

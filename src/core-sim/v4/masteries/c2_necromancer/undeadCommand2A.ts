@@ -9,6 +9,7 @@
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -159,7 +160,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const [sacrificed] = world.companions.splice(idx, 1);
           world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 2);
           const tgt = world.enemies.find((e) => e.life > 0);
-          if (tgt) tgt.life = Math.max(0, tgt.life - Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale));
+          if (tgt) applySecondaryDamageV4(world, tgt, Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale), 'phys', [0, 0, 0, 0, 0, 0]);
           events.push({
             frame: world.frame,
             eventSeq: world.nextEventSeq++,

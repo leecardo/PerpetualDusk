@@ -150,6 +150,8 @@ export function evaluateTriggerQueueStepV4(params: {
   readonly book: TriggerRuntimeBookkeepingV4;
   readonly currentMana: number;
   readonly usableMaxMana: number;
+  readonly manaFloor?: number;
+  readonly costReductionPct?: number;
   readonly rngStreams: RngFourStreamsStateV4;
   readonly nextEventSeq: () => number;
 }): {
@@ -171,7 +173,8 @@ export function evaluateTriggerQueueStepV4(params: {
     const ctr = ensureCounter(params.book, trig.triggerId);
 
     // Gate 9: Independent cost pre-check
-    if (trig.independentManaCost > 0 && mana < trig.independentManaCost) {
+    const cost = trig.independentManaCost * Math.max(0, 1 - (params.costReductionPct ?? 0) / 100);
+    if (cost > 0 && mana - cost < (params.manaFloor ?? 0)) {
       ctr.lossByInsufficientCost += 1;
       continue;
     }
@@ -186,7 +189,7 @@ export function evaluateTriggerQueueStepV4(params: {
 
     let ledgerRecord: ResourceDeltaRecordV4 | null = null;
     let paid = 0;
-    if (trig.independentManaCost > 0) {
+    if (cost > 0) {
       const spend = commitActiveResourceSpendV4({
         frame: ev.frame,
         eventSeq: params.nextEventSeq(),
@@ -194,8 +197,8 @@ export function evaluateTriggerQueueStepV4(params: {
         sourceId: trig.triggerId,
         currentPool: mana,
         usableMaxPool: params.usableMaxMana,
-        requiredToHold: trig.independentManaCost,
-        costAfterReduction: trig.independentManaCost,
+        requiredToHold: cost,
+        costAfterReduction: cost,
       });
       mana = spend.nextPool;
       paid = spend.actualPaid;

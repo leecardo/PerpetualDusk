@@ -48,6 +48,7 @@ async function loadPhase3Bundle() {
     ].join('\n'),
   );
   await build({
+    alias: { 'virtual:perpetual-dusk-inline-sprites': './scripts/v41/stub_sprites.mjs' },
     entryPoints: [entry],
     outfile,
     bundle: true,
@@ -181,7 +182,13 @@ async function verifyRelicSatchel24AndSkillers(mod) {
     heroName: '护符师',
     build: bBlood,
   });
-  const initWithPole = { ...baseSess, equippedBySlot: { mainHand: mkEquip(mod, 'b_pole', findBaseId(mod, 'polearm', 'normal')) } };
+  const sk1 = mod.instantiateRelicByDefIdV41('v41_relic_grand_skiller_martial', 'sk_m1');
+  const sk2 = mod.instantiateRelicByDefIdV41('v41_relic_grand_skiller_martial', 'sk_m2');
+  const sk3 = mod.instantiateRelicByDefIdV41('v41_relic_grand_skiller_arcane', 'sk_a3');
+  const haste = mod.instantiateRelicByDefIdV41('v41_relic_small_dual_haste', 'sm_h1');
+  const mf = mod.instantiateRelicByDefIdV41('v41_relic_small_fortune_mf', 'sm_mf1');
+  const elem = mod.instantiateRelicByDefIdV41('v41_relic_small_tri_elem', 'sm_el1');
+  const initWithPole = { ...baseSess, wallet: { ...baseSess.wallet, relics: [sk1, sk2, sk3, haste, mf, elem] }, equippedBySlot: { mainHand: mkEquip(mod, 'b_pole', findBaseId(mod, 'polearm', 'normal')) } };
   const live = new mod.V41LiveSession({ initialSession: initWithPole, catalog: mod.FORMAL_CATALOG_V41 });
   await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 0, clearedDifficulty: 'normal' });
   await live.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: 1, clearedDifficulty: 'nightmare' });
@@ -189,20 +196,14 @@ async function verifyRelicSatchel24AndSkillers(mod) {
   assert.equal(live.getSession().relicSatchel.unlockedCapacity, 9);
 
   const beforeBen = mod.measureLoadoutBenefitV41(live.getSession(), live.getCompiledLoadout());
-  const sk1 = mod.instantiateRelicByDefIdV41('v41_relic_grand_skiller_martial', 'sk_m1');
-  const sk2 = mod.instantiateRelicByDefIdV41('v41_relic_grand_skiller_martial', 'sk_m2');
-  const sk3 = mod.instantiateRelicByDefIdV41('v41_relic_grand_skiller_arcane', 'sk_a3');
-  const haste = mod.instantiateRelicByDefIdV41('v41_relic_small_dual_haste', 'sm_h1');
-  const mf = mod.instantiateRelicByDefIdV41('v41_relic_small_fortune_mf', 'sm_mf1');
-  const elem = mod.instantiateRelicByDefIdV41('v41_relic_small_tri_elem', 'sm_el1');
 
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 3, relic: sk1 })).ok, true);
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 4, relic: sk2 })).ok, true);
+  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 3, relicUid: sk1.relicUid })).ok, true);
+  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 4, relicUid: sk2.relicUid })).ok, true);
   // 3rd skiller must be blocked by family cap (maxEquippedPerFamily = 2 across std_relic_skiller)
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 5, relic: sk3 })).errorCode, 'RELIC_FAMILY_CAP_EXCEEDED');
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 5, relic: haste })).ok, true);
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 6, relic: mf })).ok, true);
-  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 7, relic: elem })).ok, true);
+  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 5, relicUid: sk3.relicUid })).errorCode, 'RELIC_FAMILY_CAP_EXCEEDED');
+  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 5, relicUid: haste.relicUid })).ok, true);
+  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 6, relicUid: mf.relicUid })).ok, true);
+  assert.equal((await live.commitIntent({ kind: 'equip_relic', expectedRev: 7, relicUid: elem.relicUid })).ok, true);
 
   const snap = live.getCompiledLoadout();
   assert.equal(snap.softSkills.classSkills.c4_bloodsworn, 2);

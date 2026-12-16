@@ -250,6 +250,7 @@ export function rollExpeditionLootV41(params: {
   readonly nextItemSequence: number;
   readonly lootProgress: LootPityProgressV41;
   readonly grail: GrailDomainLedgerV41;
+  readonly magicFind?: number;
   readonly isBossEncounter?: boolean;
 }): {
   readonly item: EquipmentInstanceV41;
@@ -285,7 +286,10 @@ export function rollExpeditionLootV41(params: {
   );
 
   const pityTriggered = eligibleUniques.length > 0 && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
-  const qSample = pull();
+  // Scale quality odds, not drop count. Zero MF preserves the original draw and RNG stream.
+  const mf = Math.max(0, Math.min(500, params.magicFind ?? 0));
+  const sample = pull();
+  const qSample = sample / (1 + (1 - sample) * mf / (200 + mf));
   const hitUnique = eligibleUniques.length > 0 && (pityTriggered || qSample < baseUniqueChance);
   const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && qSample < baseUniqueChance + setOrMiSpan;
   const discoveredSet = new Set(params.grail.discoveredCatalogIds);

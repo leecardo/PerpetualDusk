@@ -29,11 +29,20 @@ import {
 } from './v41SingleSourceBridgeV4.js';
 import { stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
+import { V4_ELEMENTS } from '../contracts/elements.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../runtime/frameCombatResolution.js';
 import { settleEnemyDeathV4 } from '../runtime/frameStepper.js';
+import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
 import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
 
+export function monsterResistancesV4(difficulty: string, affinity: number, elite: boolean) {
+  const base = difficulty === 'hell' ? 45 : difficulty === 'nightmare' ? 22 : 8;
+  // Rotate one strong and one weak element by monster template, without spending another RNG draw.
+  return V4_ELEMENTS.map((_, i) => base + (elite ? 15 : 0) +
+    (i === affinity ? (difficulty === 'hell' ? 45 : 15) : i === (affinity + 3) % 6 ? -8 : 0));
+}
 const ACT_MONSTER_ROSTER: Readonly<Record<number, readonly string[]>> = {
   1: ['沉沦魔斥候', '腐化荒野行尸', '鲜血荒地硬毛鼠', '黑暗修道院猎手'],
   2: ['沙丘剧毒秃鹫', '干涸高地骸骨弓手', '碎骨木乃伊卫士', '古墓圣甲虫'],
@@ -129,10 +138,12 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     const hp = Math.round(baseHp * (isBoss ? 3.2 : isElite ? 1.75 : 1.0));
     const atk = Math.round(baseAtk * (isBoss ? 1.65 : isElite ? 1.25 : 1.0));
     const bossMeta = ACT_BOSS_META[act] || ACT_BOSS_META[1];
-    const baseName = roster[(nextDetUint32V4() + i) % roster.length];
+    const template = (nextDetUint32V4() + i) % roster.length;
+    const baseName = roster[template];
     const name = isBoss ? bossMeta.name : isElite ? `★ 精英·${baseName}` : baseName;
     const uid = `mob_w${_waveSeq}_${i}`;
-    const resBase = sl?.difficulty === 'hell' ? 45 : sl?.difficulty === 'nightmare' ? 22 : 8;
+    const affinity = (act + (isBoss ? 4 : template)) % 6;
+    const resistances = monsterResistancesV4(sl?.difficulty, affinity, isElite);
     const totalF = isBoss ? 24 : isElite ? 26 : 29 + (i % 3) * 2;
     uiEnemies.push({
       uid, id: uid, name, lvl: isBoss ? mlvl + 2 : isElite ? mlvl + 1 : mlvl,
@@ -140,14 +151,16 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
       actBossId: isBoss ? bossMeta.bossId : null,
       bossId: isBoss ? bossMeta.bossId : null,
       combatRole: ROLES[i % ROLES.length],
-      rawLightRes: resBase + (isElite ? 15 : 0),
+      attackElement: i === 2 ? ['fire', 'cold', 'light', 'poison', 'magic'][act - 1] : i === 3 ? 'magic' : 'phys',
+      rawLightRes: resistances[3], resistances,
+      resProfile: Object.fromEntries(V4_ELEMENTS.map((el, j) => [el, resistances[j]])),
       lowerResistTicks: 0, poisonDotTicks: 0, bleedDotTicks: 0,
       elapsed: i * 4, totalF, atkDmg: atk, _hitFlashFrames: 0,
     });
     v4Enemies.push({
       id: uid, x: 3.3 + i * 0.45, y: i % 3, life: hp, maxLife: hp,
       isEliteOrBoss: isBoss || isElite,
-      resistances: [resBase, resBase, resBase, resBase, resBase, resBase],
+      resistances,
       ailments: [], attackDamage: atk, attackIntervalFrames: totalF, deathSettled: false,
     });
   }
@@ -317,17 +330,17 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   }
 
   if (c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && alive.length > 0) {
-    c.merc.totalF = Math.max(7, Number(mercSt.v41AttackFrames || c.merc.totalF || 12));
+    c.merc.totalF = Math.max(6, Number(mercSt.v41AttackFrames || c.merc.totalF || 12));
     c.merc.actionF = Math.max(3, Math.floor(c.merc.totalF * 0.5));
     c.merc.elapsed = ((c.merc.elapsed || 0) + 1) % c.merc.totalF;
     if (c.merc.elapsed === c.merc.actionF) {
-      const mDmg = mercSt.v41EstimatedDps
-        ? Math.max(8, Math.round((mercSt.v41EstimatedDps * c.merc.totalF) / 25))
+      const mDmg = mercSt.v41HitDamage != null
+        ? Math.max(1, mercSt.v41HitDamage)
         : Math.max(8, Math.round((10 + (sl.level || 1) * 6.5) * (1 + Number(mercSt.enhanced_damage_pct || 0) / 100)));
       const target = alive.find(e => e.hp > 0);
       const enemy = cast.world.enemies.find(e => e.id === target?.id);
       if (target && enemy) {
-        mercDmgSum = Math.min(enemy.life, mDmg);
+        mercDmgSum = Math.min(enemy.life, resolveSubEntityDamageAgainstEnemyV4(cast.world, enemy, mDmg, 'phys', undefined, false));
         enemy.life -= mercDmgSum;
         target.hp = enemy.life;
         target._hitFlashFrames = 3;
@@ -433,11 +446,11 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const w = sess.getLiveWorld();
   projectClassResources(c, chronicle, w);
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
-  ItemProcRuntime.totalProcTriggers = cast.stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
   const independentDamage = projectHeroHits(c, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
   const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive, w);
+  ItemProcRuntime.totalProcTriggers = exportTriggerTelemetryV4(w.triggerBook).reduce((s, x) => s + x.actualExecuted, 0);
   for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);

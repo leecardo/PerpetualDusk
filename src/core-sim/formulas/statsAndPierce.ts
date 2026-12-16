@@ -31,6 +31,7 @@ import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
 import { overlayV41StatsOntoHeroAggregatedV4, overlayV41StatsOntoMercAggregatedV4 } from '../v4/hostSession/v41SingleSourceBridgeV4';
+import { effectiveMonsterResistanceV4 } from '../v4/math/defenseMitigation';
 
 export const GAMBIT_PRESET_SPECS: Record<string, {
   id: 'speed' | 'balanced' | 'survival';
@@ -1702,9 +1703,16 @@ export function getPrimaryUtilitySkillRanks(heroStats) {
 export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null, attackerWho: 'hero' | 'merc' = 'hero') {
   const prof = getActiveDamageProfile();
   const rp = enemy.resProfile || {};
-  const readRawElem = (el) => el === 'phys'
-    ? (rp.phys ?? enemy.physRes ?? 25)
-    : (el === 'magic' ? (rp.magic ?? 25) : (rp[el] ?? enemy.rawLightRes ?? 50));
+  const elemIdxMap: Record<string, number> = { phys: 0, fire: 1, cold: 2, light: 3, poison: 4, magic: 5 };
+  const readRawElem = (el) => {
+    const idx = elemIdxMap[el];
+    if (Array.isArray(enemy.resistances) && idx !== undefined && typeof enemy.resistances[idx] === 'number') {
+      return enemy.resistances[idx];
+    }
+    return el === 'phys'
+      ? (rp.phys ?? enemy.physRes ?? 25)
+      : (el === 'magic' ? (rp.magic ?? 25) : (rp[el] ?? enemy.rawLightRes ?? 50));
+  };
   let elem = prof.elem;
   let rawBase = readRawElem(elem);
   if (elemOverride) {
@@ -1727,6 +1735,33 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
       elem = prof.altElem;
       rawBase = altRaw;
     }
+  }
+
+  const v41Mask = Array.isArray(heroStats?.v41_sunder_mask) ? heroStats.v41_sunder_mask : null;
+  if (v41Mask) {
+    const elemIdx = elemIdxMap[elem] ?? 3;
+    const authorized = attackerWho !== 'merc' && Boolean(v41Mask[elemIdx]);
+    const debuffStrip = (enemy.lowerResistTicks > 0 ? 32 : 0) + ((enemy.huntersMarkTicks || 0) > 0 ? 24 : 0);
+    const isTri = elem === 'fire' || elem === 'cold' || elem === 'light';
+    const pen = attackerWho === 'merc'
+      ? 0
+      : Math.max(0, Number(heroStats?.pierce_by_elem?.[elem] ?? 0)) + (isTri ? Math.max(0, Number(heroStats?.pierce_all_elem || 0)) : 0);
+    const ovLbl = elemOverride ? ({ phys: '物抗', magic: '魔抗', fire: '火抗', cold: '冰抗', light: '电抗', poison: '毒抗' }[elem] || prof.shortRes) : prof.shortRes;
+    const sunderTag = heroStats?.sunderBadgeTag || prof.sunderTag;
+    if (rawBase >= 100 && !authorized) {
+      return { res: 100, rawBase, elem, elemLabel: ovLbl, sunderTag, immune: true, sunderApplied: false, brokenByAura: false };
+    }
+    const effRes = effectiveMonsterResistanceV4(rawBase, authorized, debuffStrip + pen);
+    return {
+      res: Math.round(effRes * 100) / 100,
+      rawBase,
+      elem,
+      elemLabel: ovLbl,
+      sunderTag,
+      immune: false,
+      sunderApplied: rawBase >= 100 && authorized,
+      brokenByAura: false,
+    };
   }
 
   let baseRes = rawBase;

@@ -61,7 +61,8 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const uPowerMult = 1 + effU * 0.025;
     if (slot === 'U') {
       world.hero.manaShieldRatio = Math.min(0.65, 0.38 + effU * 0.015);
-      world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, pools.awakeningUnlocked ? 12 : 8);
+      world.hero.skillManaFloor = Math.max(world.hero.skillManaFloor ?? 0, pools.awakeningUnlocked ? 12 : 8);
+      world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, world.hero.skillManaFloor);
       return 'handled_instant';
     }
     if (slot === 'T') {

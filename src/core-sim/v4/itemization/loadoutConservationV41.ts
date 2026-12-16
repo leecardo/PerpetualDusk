@@ -5,6 +5,17 @@
 
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
+import { tacticalFloorV41 } from './combatEffectsV41.js';
+
+export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: CompiledLoadoutSnapshotV41): void {
+  const h = world.hero;
+  h.combatEffects = snapshot.combatEffects;
+  h.manaTacticalFloor = Math.max(h.skillManaFloor ?? 0, tacticalFloorV41(Math.max(0, h.maxMana - h.reservedMana), h.combatEffects));
+  h.selfBurnEnabled = snapshot.selfBurnGranted;
+  if (!h.selfBurnEnabled) h.selfBurnState = 'INACTIVE';
+  else if (h.selfBurnState === 'INACTIVE') h.selfBurnState = h.life <= h.maxLife * 0.20 ? 'PAUSED' : 'ACTIVE';
+  world.triggers = [...world.triggers.filter(t => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...snapshot.equipmentTriggers];
+}
 
 function evictOverflowSummonsLifo(world: SimBattleWorldV4, nextCap: number): void {
   let usedCap = world.companions.filter((c) => c.summonCapCost > 0).reduce((sum, c) => sum + c.summonCapCost, 0);
@@ -57,16 +68,8 @@ export function applyCompiledLoadoutWithConservationV41(
   h.maxResCaps = snapshot.maxResCaps;
   h.v41DefenseWired = true;
 
-  if (snapshot.selfBurnGranted && !h.selfBurnEnabled) {
-    h.selfBurnEnabled = true;
-    h.selfBurnState = h.life / Math.max(1, h.maxLife) <= 0.20 ? 'PAUSED' : 'ACTIVE';
-  } else if (!snapshot.selfBurnGranted) {
-    h.selfBurnEnabled = false;
-    h.selfBurnState = 'INACTIVE';
-  }
-
+  syncEquipmentEffectsV41(world, snapshot);
   evictOverflowSummonsLifo(world, snapshot.summonCap);
-  world.triggers = [...world.triggers.filter((t) => !t.triggerId.startsWith('hero:')), ...snapshot.equipmentTriggers];
 
   const mergedIcds: Record<string, number> = {};
   for (const [k, endF] of Object.entries(persistedEquipCooldowns)) {

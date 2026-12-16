@@ -2,6 +2,7 @@
  * PerpetualDusk V4 / V4.1 · Live Combat Defense, Potion Automation & DPS Window Helpers (Pure Zero-DOM)
  */
 
+import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { pushLog } from '../../ports.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { Game } from '../../state.js';
@@ -93,48 +94,74 @@ function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any,
   w.hero.life = c.hero.hp;
   w.hero.mana = c.hero.mana;
   w.hero.shield = c.hero.absorbShield ?? 0;
-  const before = enemy.life;
+  const before = w.enemies.reduce((sum, e) => sum + e.life, 0);
   resolveDefenseReactionV4(w, enemy, event, c.defenseEvents);
   c.hero.hp = w.hero.life;
+  c.hero.mp = c.hero.mana = w.hero.mana;
   c.hero.absorbShield = w.hero.shield;
-  attacker.hp = enemy.life;
-  if (before > enemy.life) updateLiveDpsWindowV4(c, before - enemy.life, 0);
+  // A chained proc may retarget after its attacker dies.
+  for (const target of c.enemies) {
+    const sim = w.enemies.find(e => e.id === target.id);
+    if (sim) target.hp = sim.life;
+  }
+  const damage = before - w.enemies.reduce((sum, e) => sum + e.life, 0);
+  if (damage > 0) updateLiveDpsWindowV4(c, damage, 0);
 }
 
-export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], world?: SimBattleWorldV4): boolean {
+export function incomingDamage(e: any, st: any, posture = 1, branchDr = 0): number {
+  const d = (e.atkDmg || 4) * posture;
+  const type = e.attackElement ?? 'phys';
+  const dr = st.v41PhysDr ?? (st.damage_reduced_pct || 0) / 100;
+  const result = resolveResistancesAndArmorV4({
+    attackerLevel: e.lvl ?? 1,
+    preMitByElement: [type === 'phys' ? d : 0, type === 'fire' ? d : 0, type === 'cold' ? d : 0,
+      type === 'light' ? d : 0, type === 'poison' ? d : 0, type === 'magic' ? d : 0],
+    target: {
+      isMonster: false, resistances: st.v41Res ?? [0, 0, 0, 0, 0, 0],
+      // Already capped by the wearer's own projection, including maximum-resistance bonuses.
+      playerMaxResCaps: [75, 95, 95, 95, 95, 95], armor: st.totalDefense ?? st.defense ?? 0,
+      physDr: dr, genericDr: branchDr / 100, vulnerabilityByElement: [st.v41PhysVuln ?? 0, 0, 0, 0, 0, 0],
+      currentLife: 0, currentShield: 0, currentMana: 0,
+    },
+  });
+  return Math.max(1, Math.round(result.totalMitigatedDamage));
+}
+
+export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], w?: SimBattleWorldV4): boolean {
   const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
   const postureTakenMult = postureNow === 'speed' ? 1.10 : postureNow === 'survival' ? 0.88 : 1.0;
   const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
-  const netDrPct = Math.max(-50, Math.min(55, Number(heroSt.damage_reduced_pct || 0) + brDr));
-  const drMult = (1 - netDrPct / 100) * postureTakenMult;
   const maneuverDodgeBonus = (c.tacticalManeuverBuffTicks || 0) > 0 ? 35 : 0;
   const effectiveHeroSt = maneuverDodgeBonus > 0
     ? { ...heroSt, v41_dodge_pct: Math.min(75, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12) + maneuverDodgeBonus) }
     : heroSt;
   c.defenseEvents = [];
   const defense = { ...effectiveHeroSt };
-  if (world && c.stormShieldTicks > 0) defense.v41_mana_shield_ratio = Math.max(world.hero.manaShieldRatio, c.stormShieldRatio || 0, Number(heroSt.v41_mana_shield_ratio || 0));
-  if (world && c.holyShieldBuffTicks > 0) defense.shield_block_pct = Math.max(Number(heroSt.shield_block_pct || 0), world.hero.shieldBlockChance * 100);
+  if (w && c.stormShieldTicks > 0) defense.v41_mana_shield_ratio = Math.max(w.hero.manaShieldRatio, c.stormShieldRatio || 0, Number(heroSt.v41_mana_shield_ratio || 0));
+  if (w && c.holyShieldBuffTicks > 0) defense.shield_block_pct = Math.max(Number(heroSt.shield_block_pct || 0), w.hero.shieldBlockChance * 100);
   if ((c.mercLeashCd || 0) > 0) c.mercLeashCd -= 1;
   stepMercLeashV4(c);
   stepTacticalPotionsV4(c, postureNow);
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
-    e.elapsed = (e.elapsed || 0) + 1;
+    const enemy = w?.enemies.find(t => t.id === e.id);
+    e.elapsed = (e.elapsed || 0) + (w && (enemy?.chilledUntil ?? 0) > w.frame ? 0.8 : 1);
     if (e.elapsed >= e.totalF) {
       e.elapsed = 0;
       const hitMerc = c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && (nextDetUint32V4() % 100) < 72;
-      const rawHit = Math.max(1, Math.round((e.atkDmg || 4) * drMult));
       if (hitMerc) {
         const mBlk = Math.min(75, Math.max(0, Number(mercSt?.v41BlockPct || 0)));
-        if (mBlk > 0 && (nextDetUint32V4() % 100) < mBlk) continue;
-        const mDr = Math.max(0, Math.min(50, Number(mercSt?.damage_reduced_pct || 0)));
-        const mHit = Math.max(1, Math.round((e.atkDmg || 4) * (1 - mDr / 100)));
+        if (mBlk > 0 && (nextDetUint32V4() % 100) < mBlk) {
+          c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + (mercSt.v41BlockHeal ?? 0));
+          continue;
+        }
+        const mHit = incomingDamage(e, mercSt);
         c.merc.hp = Math.max(0, c.merc.hp - mHit);
         if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
       } else {
-        const { event } = applyV41HeroIncomingHitDefenseV4(c, defense, rawHit);
-        if (world && event) applyLiveReaction(c, world, e, event);
+        const { event } = applyV41HeroIncomingHitDefenseV4(c, defense, incomingDamage(e, heroSt, postureTakenMult, brDr),
+          w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0));
+        if (w && event) applyLiveReaction(c, w, e, event);
       }
       stepMercLeashV4(c);
       stepTacticalPotionsV4(c, postureNow);

@@ -227,9 +227,15 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>)
   st.cold_resist = Math.round(mercProj.resistances[2]);
   st.lightning_resist = Math.round(mercProj.resistances[3]);
   st.poison_resist = Math.round(mercProj.resistances[4]);
+  st.magic_resist = mercProj.resistances[5];
+  st.v41Res = mercProj.resistances;
+  st.v41PhysDr = mercProj.physDrPct;
+  st.v41PhysVuln = mercProj.physVuln;
+  st.v41BlockHeal = mercProj.onBlockHealFlat;
   st.damage_reduced_pct = Math.round(mercProj.physDrPct * 100);
   st.dmg = [Math.round(mercProj.weaponEffectivePhys * 0.85), Math.round(mercProj.weaponEffectivePhys * 1.18)];
   st.v41EstimatedDps = mercProj.estimatedDps;
+  st.v41HitDamage = mercProj.weaponEffectivePhys;
   st.v41AttackFrames = mercProj.attackFrames;
   st.v41BlockPct = Math.round(mercProj.blockChance * 100);
   st.v41AllyAuraCount = mercProj.allyAuraCount;

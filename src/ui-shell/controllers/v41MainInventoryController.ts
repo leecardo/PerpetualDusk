@@ -20,7 +20,6 @@ import {
   Game,
   HERO_EQUIP_SLOTS_V41,
   HERO_SLOT_LABELS_ZH_V41,
-  instantiateRelicByDefIdV41,
   MERC_EQUIP_SLOTS_V41,
   MERC_SLOT_LABELS_ZH_V41,
   projectMercenaryStatsV41,
@@ -59,7 +58,7 @@ import {
   autoEquipBestFromV41BagSmart,
   computeTrueEffectiveReqLevelV41,
   executeSmartHeroEquipV41,
-  getProgressiveRelicsForHeroV41,
+  renderOwnedRelicOptionsV41,
   getProgressiveVendorBasesForHeroV41,
   renderEquippedComparisonHtmlV41,
   getEquipmentEvaluatorForSessionV41,
@@ -98,7 +97,7 @@ const uiState = {
   matSubtab: 'runes' as MatSubtabV41,
   selectedItemUid: '',
   selectedVendorSpec: '',
-  selectedRelicDefId: '',
+  selectedRelicUid: '',
   mobileShowEquip: false,
 };
 
@@ -631,15 +630,7 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
     cursor++;
   }
 
-  const { wearNow, lockedFuture } = getProgressiveRelicsForHeroV41(v41);
-  if (!uiState.selectedRelicDefId && (wearNow[0] ?? lockedFuture[0])) {
-    uiState.selectedRelicDefId = (wearNow[0] ?? lockedFuture[0]).relicDefId;
-  }
-  const renderRelicOpt = (r: any, lockedTag: string) =>
-    `<option value="${escHtmlV41(r.relicDefId)}" ${uiState.selectedRelicDefId === r.relicDefId ? 'selected' : ''}>${lockedTag}${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel}${r.isSunderRelic ? ' · 地狱破免契石' : ''})</option>`;
-  const opts =
-    wearNow.map((r) => renderRelicOpt(r, '★ [当前可佩挂] ')).join('') +
-    lockedFuture.map((r) => renderRelicOpt(r, '🔒 [后续解锁] ')).join('');
+  const opts = renderOwnedRelicOptionsV41(v41, uiState.selectedRelicUid);
 
   const eqList =
     sat.equippedRelics.length === 0
@@ -672,7 +663,7 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${cells.join('')}</div>
     <div class="p-2.5 rounded-lg bg-[#14100c] border border-[#3a2f22] flex flex-wrap items-center gap-2">
       <select id="selV41RelicCatalog" aria-label="选择要佩挂的圣物或破免契石" class="flex-1 min-w-[210px] px-2.5 py-1.5 rounded bg-[#0c0a08] border border-[#4a3c2a] text-xs text-amber-100">${opts}</select>
-      <button id="btnV41EquipRelic" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">佩挂至圣物匣</button>
+      <button id="btnV41EquipRelic" type="button" ${sess.wallet.relics?.some(r => r.reqLevel <= sess.build.level) ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">佩挂至圣物匣</button>
     </div>
     <div id="v41EquippedRelicsList" class="space-y-1.5">${eqList}</div>
   </div>`;
@@ -1178,10 +1169,8 @@ export function bindV41MainInventoryEvents(): void {
       if (target.closest('#btnV41EquipRelic')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const sess = v41.getSession();
-        const defId = (document.getElementById('selV41RelicCatalog') as HTMLSelectElement | null)?.value || uiState.selectedRelicDefId;
-        uiState.selectedRelicDefId = defId;
-        const relic = instantiateRelicByDefIdV41(defId, `v41_ui_relic_${sess.rev + 1}_${sess.relicSatchel.equippedRelics.length + 1}`);
-        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relic });
+        const relicUid = (document.getElementById('selV41RelicCatalog') as HTMLSelectElement | null)?.value ?? '';
+        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
         if (!res.ok) showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         finish();
         return;
@@ -1392,7 +1381,7 @@ export function bindV41MainInventoryEvents(): void {
       } else if (t.id === 'selV41VendorBase') {
         uiState.selectedVendorSpec = (t as HTMLSelectElement).value;
       } else if (t.id === 'selV41RelicCatalog') {
-        uiState.selectedRelicDefId = (t as HTMLSelectElement).value;
+        uiState.selectedRelicUid = (t as HTMLSelectElement).value;
       }
     },
     true,

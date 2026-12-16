@@ -11,6 +11,7 @@ import type {
   SelfBurnHysteresisStateV4,
   Vec6,
 } from '../contracts/index.js';
+import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
@@ -33,6 +34,8 @@ export interface SimEnemyEntityV4 {
   readonly isEliteOrBoss?: boolean;
   readonly resistances: readonly [number, number, number, number, number, number];
   ailments: AilmentInstanceV4[];
+  chillProgress?: number;
+  chilledUntil?: number;
   shockStacks?: number;
   markedPrey?: boolean;
   sunderedArmor?: boolean;
@@ -61,6 +64,11 @@ export interface SimBattleWorldV4 {
     weaponParryChance: number;
     manaShieldRatio: number;
     manaTacticalFloor: number;
+    skillManaFloor?: number;
+    combatEffects?: CombatEffectsV41;
+    dodgeReadyFrame?: number;
+    gearManaShieldRatio?: number;
+    gearBlockChance?: number;
     manaRegenPerSec: number;
     lifeRegenPerSec: number;
     secondaryResource: number;
