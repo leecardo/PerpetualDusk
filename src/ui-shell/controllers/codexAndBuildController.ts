@@ -19,7 +19,7 @@ import {
   probeNextBp, getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
   getActiveMasteryKit, getActiveDoctrineCode, getActiveDamageProfile,
   calcMasteryActionFrames, getMobilityProfile, getEffectiveHeroSkillBonus,
-  isRealBlockShieldEquipped, getGrailBonuses, Stage6Runtime, Stage7Runtime, ChronicleRuntime,
+  isRealBlockShieldEquipped, getGrailBonuses, Stage6Runtime, Stage7Runtime, ChronicleRuntime, syncV41HeroProgressionFromHostSlotV4,
   ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
   computeHeroBreakpointLadder, getHeroXpProgressSnapshot, calcBowSpeedScore, calcMartialSpeedScore,
   getItemEquipRequirements, resolveRunewordEquipStatus,
@@ -3633,6 +3633,7 @@ ${v3PriProf.twoLineStory[1]}`
         } else if (kind === 'respec') {
           this.executeAkaraRespec();
         }
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
       const docBtn = target.closest('[data-switch-doctrine]');
@@ -3648,6 +3649,7 @@ ${v3PriProf.twoLineStory[1]}`
       const attrBtn = target.closest('[data-alloc-attr]');
       if (attrBtn) {
         this.allocateAttr(attrBtn.getAttribute('data-alloc-attr'), Number(attrBtn.getAttribute('data-alloc-amt')) || 1);
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
       const v2SkBtn = target.closest('[data-alloc-v2-skill]');

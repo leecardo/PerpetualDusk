@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4.1 · Structural Envelope Validator (UID Uniqueness, Safe Integers,
- * Socket Bounds, Per-Holder Unique Facets, Satchel Capacity & Strict Schema Gate)
+ * Socket Bounds, Per-Holder Unique Facets, Satchel Capacity, Stash & Strict Schema Gate)
  */
 
 import {
@@ -152,6 +152,13 @@ function validateEquipmentContainers(draft: ChronicleEnvelopeDraftV41, seenUids:
   for (const it of draft.inventory) {
     const err = validateSingleEquipment(it, seenUids, null);
     if (err) return err;
+  }
+  if (draft.stash !== undefined) {
+    if (!Array.isArray(draft.stash)) return 'INVALID_STASH_CONTAINER';
+    for (const it of draft.stash) {
+      const err = validateSingleEquipment(it, seenUids, null);
+      if (err) return err;
+    }
   }
   const heroAllowed = new Set<string>(HERO_EQUIP_SLOTS_V41);
   const heroFacets = new Set<string>();

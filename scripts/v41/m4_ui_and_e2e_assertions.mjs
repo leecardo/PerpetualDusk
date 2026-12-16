@@ -1,6 +1,7 @@
 /**
- * PerpetualDusk V4.1 (M4) · Isolated Desktop (1280x800) & Mobile (390x844) Full UI Cutover & Zero-404 Asset Gate
- * Exercises every required docs/v4.1/04 §5 workflow through real SSR DOM elements & UI event controllers.
+ * PerpetualDusk V4.1 (M4 + P0 Single-Source Cutover) · Isolated Desktop (1280x800) & Mobile (390x844) Full UI Gate
+ * Verifies zero transitional bottom drawers and full single-source workflows through Main Inventory, Main Altar Workshop,
+ * Main 144 Holy Grail, Horadric Codex, and Archive Import/Export.
  */
 
 import assert from 'node:assert/strict';
@@ -18,13 +19,14 @@ function bootIsolatedV41Session(uiMod, ctx) {
     FORMAL_CATALOG_V41,
   } = uiMod;
 
-  const panels = [
-    'v41CampfireAndArchivePanel', 'v41InventoryWorkspacePanel', 'v41WorkshopConsolePanel',
-    'v41CharacterBreakdownBox', 'v41GrailLedgerPanel', 'v41CodexSearchPanel',
-  ];
-  for (const pid of panels) {
-    assert.ok(ctx.document.getElementById(pid), `Missing V4.1 cutover panel #${pid}`);
+  // Assert P0 single-source main views exist AND transitional bottom drawers are physically removed!
+  for (const mainId of ['v41CampfireAndArchivePanel', 'view-inventory', 'view-workshop', 'v41CharacterBreakdownBox', 'view-grail', 'v41CodexSearchPanel']) {
+    assert.ok(ctx.document.getElementById(mainId), `Missing unified V4.1 view #${mainId}`);
   }
+  for (const retiredId of ['v41InventoryWorkspacePanel', 'v41WorkshopConsolePanel', 'v41GrailLedgerPanel']) {
+    assert.equal(ctx.document.getElementById(retiredId), null, `Transitional bottom drawer #${retiredId} must be physically removed`);
+  }
+
   const idbHost = createSimulatedIdbHostV41();
   const idbAdapter = new IndexedDbV41StorageAdapter(idbHost.createBackend());
   const startBuild = {
@@ -53,7 +55,7 @@ function bootIsolatedV41Session(uiMod, ctx) {
   return { idbHost, idbAdapter };
 }
 
-async function exerciseCampfireInventoryAndSatchelUi(doc, idbHost, width) {
+async function exerciseMainInventoryStashAndSatchelUi(doc, idbHost, width) {
   assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), false);
   doc.getElementById('inpV41HeroName').value = width <= 390 ? '移动先驱' : '桌面先驱';
   doc.getElementById('selV41Domain').value = 'normal';
@@ -63,31 +65,49 @@ async function exerciseCampfireInventoryAndSatchelUi(doc, idbHost, width) {
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().rev, 1);
   assert.deepEqual(Array.from(idbHost.openedDatabases), ['PerpetualDuskChronicleDB_v41']);
 
-  await doc.getElementById('btnV41InvClaimStarter').triggerAsync('click');
-  await doc.getElementById('btnV41InvRollDrop').triggerAsync('click');
+  // Claim starter provision directly inside Main Inventory (#inventoryItemsGrid)
+  const claimBtn = doc.getElementById('btnV41InvClaimStarter');
+  assert.ok(claimBtn, 'Main inventory must display starter provision button for fresh hero');
+  await claimBtn.triggerAsync('click');
+  const live = globalThis.PerpetualDuskV41.session;
+  await live.commitIntent({
+    kind: 'settle_wave_loot_v41',
+    expectedRev: live.getSession().rev,
+    claimId: live.getSession().claimWatermark + 1,
+    areaLevel: 12,
+    goldGain: 150,
+    rollEquipmentDrop: true,
+    rollMaterialDrop: true,
+  });
+  await doc.getElementById('btnV41ReloadFromIdb').triggerAsync('click');
   assert.ok(globalThis.PerpetualDuskV41.session.getSession().inventory.length >= 4);
 
-  const firstEqBtn = doc.getElementById('v41BagItemsList').querySelector('[data-v41-equip-hero]');
+  // Equip onto Main Hero 10-slot grid (#equippedSlotsGrid) & swap rings
+  const firstEqBtn = doc.getElementById('inventoryItemsGrid').querySelector('[data-v41-equip-hero]');
   assert.ok(firstEqBtn);
   await firstEqBtn.triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.activeSlots.length, 1);
-  await doc.getElementById('btnV41SwapRings').triggerAsync('click');
+  await doc.getElementById('btnSwapWeaponSet').triggerAsync('click');
 
-  const mercBtn = doc.getElementById('v41BagItemsList').querySelector('[data-v41-equip-merc]');
-  if (mercBtn) {
-    await mercBtn.triggerAsync('click');
-    assert.ok(doc.getElementById('v41MercStatsSummary').textContent.includes('DPS'));
-  }
+  // Deposit remaining unlocked bag items into Main Shared Stash & withdraw one back
+  await doc.getElementById('btnQuickDepositAll').triggerAsync('click');
+  assert.ok((globalThis.PerpetualDuskV41.session.getSession().stash ?? []).length >= 2);
+  await doc.getElementById('btnShowStashTab').triggerAsync('click');
+  const wdBtn = doc.getElementById('inventoryItemsGrid').querySelector('[data-v41-withdraw-one]');
+  assert.ok(wdBtn);
+  await wdBtn.triggerAsync('click');
+  await doc.getElementById('btnShowBagTab').triggerAsync('click');
 
+  // Switch to Main 3x3 Relic Satchel tab (#btnShowCharmsTab) & verify 3 -> 6 -> 9 unlock + Sunder equip/unequip
+  await doc.getElementById('btnShowCharmsTab').triggerAsync('click');
   assert.ok(doc.getElementById('v41RelicSatchelSummary').textContent.includes('/ 3'));
-  await doc.getElementById('btnV41ClearNightmare').triggerAsync('click');
-  assert.ok(doc.getElementById('v41RelicSatchelSummary').textContent.includes('/ 6'));
-  await doc.getElementById('btnV41ClearHell').triggerAsync('click');
+  const s1 = globalThis.PerpetualDuskV41.session;
+  await s1.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: s1.getSession().rev, clearedDifficulty: 'nightmare' });
+  await s1.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: s1.getSession().rev, clearedDifficulty: 'hell' });
+  const lvBuild = { ...s1.getSession().build, level: 70, allocatedAttributes: { str: 90, dex: 90, vit: 80, ene: 60 } };
+  await s1.commitIntent({ kind: 'town_update_build', expectedRev: s1.getSession().rev, nextBuild: lvBuild });
+  await doc.getElementById('btnV41ReloadFromIdb').triggerAsync('click');
   assert.ok(doc.getElementById('v41RelicSatchelSummary').textContent.includes('/ 9'));
-
-  const live1 = globalThis.PerpetualDuskV41.session;
-  const lvBuild = { ...live1.getSession().build, level: 70, allocatedAttributes: { str: 90, dex: 90, vit: 80, ene: 60 } };
-  await live1.commitIntent({ kind: 'town_update_build', expectedRev: live1.getSession().rev, nextBuild: lvBuild });
 
   doc.getElementById('selV41RelicCatalog').value = 'v41_sunder_fire';
   await doc.getElementById('btnV41EquipRelic').triggerAsync('click');
@@ -97,7 +117,7 @@ async function exerciseCampfireInventoryAndSatchelUi(doc, idbHost, width) {
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().relicSatchel.equippedRelics.length, 0);
 }
 
-async function exerciseWorkshopRunewordCorruptAndSalvageUi(uiMod, doc, idbAdapter) {
+async function exerciseMainAltarWorkshopTenCraftsUi(uiMod, doc, idbAdapter) {
   const { toEnvelopeDraftV41 } = uiMod;
   const cur = globalThis.PerpetualDuskV41.session.getSession();
   const provisioned = {
@@ -121,11 +141,15 @@ async function exerciseWorkshopRunewordCorruptAndSalvageUi(uiMod, doc, idbAdapte
   assert.equal(casSeed.status, 'COMMITTED');
   await doc.getElementById('btnV41ReloadFromIdb').triggerAsync('click');
 
+  // Buy 2-socket throwing axe base from Main Altar Trade/Salvage tab (#wsNavBtn_gamble)
+  await doc.getElementById('wsNavBtn_gamble').triggerAsync('click');
   doc.getElementById('selV41VendorBase').value = 'v41_base_15_throw_axe_norm:2';
   await doc.getElementById('btnV41BuyVendorBase').triggerAsync('click');
   const axe = globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.baseId === 'v41_base_15_throw_axe_norm');
   assert.ok(axe);
 
+  // Switch to Main Altar Runeword tab (#wsNavBtn_runeword) & craft R04 + R09 runeword -> W06 wipe -> W05 gem -> W09 corrupt -> W10 salvage
+  await doc.getElementById('wsNavBtn_runeword').triggerAsync('click');
   doc.getElementById('selV41WsTargetItem').value = axe.itemUid;
   doc.getElementById('selV41WsCraftId').value = 'W05_RUNE';
   doc.getElementById('selV41WsRuneOrJewelParam').value = 'R04';
@@ -158,8 +182,8 @@ async function exerciseWorkshopRunewordCorruptAndSalvageUi(uiMod, doc, idbAdapte
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.some((x) => x.itemUid === axe.itemUid), false);
 }
 
-async function exerciseDisableRiskCodexAndArchiveUi(uiMod, doc, idbAdapter) {
-  const { V41LiveSession, createFreshPioneerSessionV41, FORMAL_CATALOG_V41 } = uiMod;
+async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdapter) {
+  const { V41LiveSession, createFreshPioneerSessionV41, FORMAL_CATALOG_V41, Game } = uiMod;
   const sPre = globalThis.PerpetualDuskV41.session;
   await sPre.commitIntent({
     kind: 'town_update_build', expectedRev: sPre.getSession().rev,
@@ -181,14 +205,22 @@ async function exerciseDisableRiskCodexAndArchiveUi(uiMod, doc, idbAdapter) {
   doc.getElementById('chkV41WsConfirmDisableRisk').checked = true;
   await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.disabledSlots.includes('mainHand'), true);
-  assert.ok(doc.getElementById('v41DisabledRemediationBox').textContent.includes('DISABLED_UNMET_REQ'));
-  assert.ok(doc.getElementById('v41ExpeditionGateBadge').textContent.includes('阻断'));
+  assert.ok(doc.getElementById('equippedSlotsGrid').textContent.includes('失活(零贡献)'));
+  assert.ok(doc.getElementById('v41CharExpeditionGateBadge').textContent.includes('阻断'));
 
+  // Main 144 Holy Grail Sanctuary (#view-grail)
+  Game.activeTab = 'grail';
+  await doc.getElementById('btnV41ReloadFromIdb').triggerAsync('click');
+  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 144'));
+  assert.ok(doc.getElementById('grailCollectionGrid').children.length > 0);
+
+  // Horadric Codex search (#v41CodexSearchPanel)
   doc.getElementById('selV41CodexSection').value = 'unique';
   doc.getElementById('selV41CodexMastery').value = '7B';
   await doc.getElementById('btnV41CodexSearch').triggerAsync('click');
   assert.ok(doc.getElementById('v41CodexResultsGrid').textContent.includes('朔风双子折返刃'));
 
+  // Archive code export, legacy rejection, tamper rejection, valid restore & cold IDB reload
   await doc.getElementById('btnV41ExportArchiveCode').triggerAsync('click');
   const validCode = doc.getElementById('txtV41ArchiveCode').value;
   assert.ok(validCode.startsWith('PD-CHRONICLE-V41-'));
@@ -245,9 +277,9 @@ async function runSingleViewportUiWorkflow(uiMod, width, height) {
     uiMod.bindV41SanctuaryUiEvents();
     await uiMod.initOrRestoreV41BrowserSession();
 
-    await exerciseCampfireInventoryAndSatchelUi(ctx.document, idbHost, width);
-    await exerciseWorkshopRunewordCorruptAndSalvageUi(uiMod, ctx.document, idbAdapter);
-    await exerciseDisableRiskCodexAndArchiveUi(uiMod, ctx.document, idbAdapter);
+    await exerciseMainInventoryStashAndSatchelUi(ctx.document, idbHost, width);
+    await exerciseMainAltarWorkshopTenCraftsUi(uiMod, ctx.document, idbAdapter);
+    await exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, ctx.document, idbAdapter);
     assert.equal(consoleErrors.length, 0, `Unhandled console errors: ${consoleErrors.join('; ')}`);
   } finally {
     console.error = origConsoleError;

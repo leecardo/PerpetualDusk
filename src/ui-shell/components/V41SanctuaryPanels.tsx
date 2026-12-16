@@ -1,10 +1,12 @@
 import { h } from '../jsx-runtime';
 
 /**
- * PerpetualDusk V4.1 (M4) · Player-Friendly Responsive TSX Panels
- * - Archive & Fresh-Start Modal (`#v41CampfireAndArchivePanel`, hidden modal dialog, never pinned above pages)
- * - Collapsible Secondary Extension Drawers for V4.1 Relic Satchel / Ten-Craft Console / 144-Item Grail Ledger
- * - Localized Horadric Codex Equipment & Affix Search (full Chinese mastery & carrier names, zero internal code jargon)
+ * PerpetualDusk V4.1 · Player-Friendly Responsive TSX Panels (Post-P0 Single-Source Cutover)
+ * - Archive & Fresh-Start Modal (`#v41CampfireAndArchivePanel`, hidden modal dialog)
+ * - Character Stat Breakdown & 3-Piece Set Card (`#v41CharacterBreakdownBox`, inside Character Details)
+ * - Localized Horadric Codex Equipment & Affix Search (`#v41CodexSearchPanel`, full Chinese labels)
+ * Note: All transitional bottom `<details>` drawers (`V41InventoryAndSatchelPanel`, `V41WorkshopTenCraftPanel`,
+ * `V41GrailLedgerPanel`) have been permanently retired after P0 single-source main-view cutover.
  */
 
 export function V41CampfireArchiveBar() {
@@ -55,7 +57,6 @@ export function V41CampfireArchiveBar() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {/* 新建 V4.1 角色 */}
           <div className="p-3 rounded bg-[#181410] border border-[#3B3125] space-y-2.5">
             <div className="text-[11px] font-semibold text-[#EAD8B5]">创建新先驱角色</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -111,7 +112,6 @@ export function V41CampfireArchiveBar() {
             </div>
           </div>
 
-          {/* 存档码导入导出 */}
           <div className="p-3 rounded bg-[#181410] border border-[#3B3125] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="text-[11px] font-semibold text-[#EAD8B5]">V4.1 存档码备份与恢复</span>
@@ -153,185 +153,12 @@ export function V41CampfireArchiveBar() {
   );
 }
 
-export function V41InventoryAndSatchelPanel() {
-  return (
-    <details className="d2-card rounded-md bg-[#110E0B] border border-[#3A2F23] text-xs text-[#DECFAF] overflow-x-hidden">
-      <summary className="cursor-pointer select-none px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[#D8C6A5] hover:text-amber-200">
-        <span className="gothic-title text-xs font-bold">
-          ✦ 赫拉迪姆 3×3 破免圣物匣与铁匠底材铺（点击展开）
-        </span>
-        <span id="v41WalletSummaryLine" className="text-[11px] mono-num text-[#B5A489]">
-          金币 300 · 奥术粉尘 0 · 铁匠碎块 0 · 世界石余烬 0
-        </span>
-      </summary>
-      <div id="v41InventoryWorkspacePanel" className="border-t border-[#2E251B] p-3 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div id="v41DisabledRemediationBox" className="px-2.5 py-1.5 rounded bg-[#151D15] border border-emerald-700/50 text-[11px] mono-num text-emerald-300 break-words">
-            ✓ 全身穿戴与随从装备均满足属性需求，可正常出征。
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button id="btnV41InvClaimStarter" type="button" className="min-h-[34px] px-2.5 py-1 ruin-btn text-[11px] text-emerald-200">
-              领取新手开荒装
-            </button>
-            <button id="btnV41InvRollDrop" type="button" className="min-h-[34px] px-2.5 py-1 ruin-btn text-[11px] text-amber-200">
-              开启赫拉迪姆补给箱
-            </button>
-            <button id="btnV41SwapRings" type="button" className="min-h-[34px] px-2.5 py-1 ruin-btn text-[11px]">
-              左右戒指互换
-            </button>
-            <button id="btnV41ClearNightmare" type="button" className="hidden" aria-hidden="true">噩梦扩容</button>
-            <button id="btnV41ClearHell" type="button" className="hidden" aria-hidden="true">地狱扩容</button>
-          </div>
-        </div>
-
-        {/* 铁匠底材直购 */}
-        <div className="flex flex-wrap items-center gap-2 p-2 rounded bg-[#181410] border border-[#3B3125]">
-          <select
-            id="selV41VendorBase"
-            aria-label="铁匠铺空白符语底材"
-            className="min-h-[36px] flex-1 min-w-[160px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
-          >
-            <option value="v41_base_15_throw_axe_norm:2">2孔 回锋飞斧 (135金币 · 投掷/兵刃符语底材)</option>
-            <option value="v41_base_01_broadsword_norm:2">2孔 誓约阔剑 (120金币 · 近战兵刃符语底材)</option>
-            <option value="v41_base_16_wand_norm:2">2孔 秘术法杖 (130金币 · 法系施放符语底材)</option>
-            <option value="v41_base_19_shield_light_norm:2">2孔 晨曦轻盾 (140金币 · 圣盾符语底材)</option>
-            <option value="v41_base_22_boot_light_norm:2">2孔 疾风轻靴 (115金币 · 武道踢击符语底材)</option>
-            <option value="v41_base_25_spirit_crown_norm:2">2孔 荒野兽骨冠 (135金币 · 德鲁伊兽爪底材)</option>
-          </select>
-          <button id="btnV41BuyVendorBase" type="button" className="min-h-[36px] px-3 py-1 ruin-btn-ember text-[11px] font-semibold">
-            购买符语底材
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-6 space-y-1.5">
-            <div className="text-[11px] font-semibold text-[#EAD8B5]">独立契石穿戴栏（十部位）</div>
-            <div id="v41Hero10SlotsGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mono-num text-[11px]"></div>
-          </div>
-
-          <div className="lg:col-span-6 space-y-2.5">
-            <div className="p-2 rounded bg-[#181410] border border-[#3B3125] space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#EAD8B5]">契约随从装备栏</span>
-                <span id="v41MercStatsSummary" className="text-[11px] mono-num text-teal-300">DPS 0 · 护甲 0</span>
-              </div>
-              <div id="v41Merc3SlotsGrid" className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mono-num text-[11px]"></div>
-            </div>
-
-            <div id="v41RelicSatchelBox" className="p-2 rounded bg-[#181410] border border-[#3B3125] space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#EAD8B5]">3×3 圣物与破免契石匣</span>
-                <span id="v41RelicSatchelSummary" className="text-[11px] mono-num text-amber-200">已占格 0 / 3 (满阶上限 9)</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <select
-                  id="selV41RelicCatalog"
-                  aria-label="选择佩挂圣物或破免契石"
-                  className="min-h-[34px] flex-1 min-w-[140px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-[11px] text-amber-100"
-                ></select>
-                <button id="btnV41EquipRelic" type="button" className="min-h-[34px] px-2.5 py-1 ruin-btn text-[11px] text-amber-200">
-                  佩挂圣物
-                </button>
-              </div>
-              <div id="v41EquippedRelicsList" className="space-y-1 text-[11px] mono-num"></div>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-1.5 border-t border-[#332B21] pt-2">
-          <div className="text-[11px] font-semibold text-[#EAD8B5]">扩展底材与装备列表</div>
-          <div id="v41BagItemsList" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-[11px] mono-num"></div>
-        </div>
-      </div>
-    </details>
-  );
-}
-
-export function V41WorkshopTenCraftPanel() {
-  return (
-    <details className="d2-card rounded-md bg-[#110E0B] border border-[#3A2F23] mt-3 text-xs text-[#DECFAF] overflow-x-hidden">
-      <summary className="cursor-pointer select-none px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[#D8C6A5] hover:text-amber-200">
-        <span className="gothic-title text-xs font-bold">
-          ⚒ 赫拉迪姆潜能锻造与瓦尔腐化台（十工艺扩展 · 点击展开）
-        </span>
-        <span id="v41WsWalletQuickBadge" className="text-[11px] mono-num text-[#B5A489]">
-          金币 300 · 奥术粉尘 0 · 铁匠碎块 0 · 世界石余烬 0
-        </span>
-      </summary>
-      <div id="v41WorkshopConsolePanel" className="border-t border-[#2E251B] p-3 space-y-2.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          <select
-            id="selV41WsTargetItem"
-            aria-label="工坊目标装备"
-            className="min-h-[36px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
-          ></select>
-          <select
-            id="selV41WsCraftId"
-            aria-label="选择锻造工艺"
-            className="min-h-[36px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
-          >
-            <option value="W01">定向附加 / 升阶词缀</option>
-            <option value="W02">神圣词缀数值重随</option>
-            <option value="W03">赫拉迪姆手工橙装铸造</option>
-            <option value="W04">铁匠定向打孔 (2孔)</option>
-            <option value="W05_GEM">镶嵌宝石</option>
-            <option value="W05_RUNE">镶嵌符文 / 激活符文之语</option>
-            <option value="W05_JEWEL">镶嵌刻面宝珠</option>
-            <option value="W06">海尔清孔退还宝石 / 洗白符语</option>
-            <option value="W07_GEM">三颗同阶宝石合成升阶</option>
-            <option value="W07_RUNE">符文确定性合成升阶</option>
-            <option value="W08">装备底材阶梯晋升 (普通→扩展→精华)</option>
-            <option value="W09">世界之石瓦尔腐化</option>
-            <option value="W10">装备拆解回收材料</option>
-          </select>
-          <select
-            id="selV41WsAffixOrGemParam"
-            aria-label="选择宝石或词缀"
-            className="min-h-[36px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
-          ></select>
-          <select
-            id="selV41WsRuneOrJewelParam"
-            aria-label="选择符文或宝珠"
-            className="min-h-[36px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
-          ></select>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-3 text-[11px]">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input id="chkV41WsConfirmDisableRisk" type="checkbox" className="accent-amber-500" />
-              <span>允许升阶后超出当前角色属性需求</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input id="chkV41WsConfirmDestroySocketed" type="checkbox" className="accent-red-500" />
-              <span>确认连同孔内镶嵌物一并拆解</span>
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button id="btnV41WsPreviewQuote" type="button" className="min-h-[36px] px-3 py-1 ruin-btn text-xs text-sky-200">
-              预览消耗与属性变化
-            </button>
-            <button id="btnV41WsCommitCraft" type="button" className="min-h-[36px] px-3.5 py-1 ruin-btn-ember text-xs font-bold">
-              执行锻造
-            </button>
-          </div>
-        </div>
-
-        <div id="v41WsPreviewDiffBox" className="p-2 rounded bg-[#181410] border border-[#3B3125] text-[11px] mono-num text-[#CBB896] break-words">
-          选择装备与工艺后，可先点击「预览消耗与属性变化」查看战力对比。
-        </div>
-        <div id="v41WsCommitResultBanner" role="status" className="text-[11px] mono-num text-amber-200 break-words"></div>
-      </div>
-    </details>
-  );
-}
-
 export function V41CharacterBreakdownCard() {
   return (
     <div id="v41CharacterBreakdownBox" className="p-2.5 bg-[#17130F] border border-[#463827] space-y-1.5 text-[11px] mono-num">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-amber-200">装备词条来源与职业三件套激活状态</span>
-        <span id="v41ExpeditionGateBadge" className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-600/60 text-emerald-200">
+        <span id="v41CharExpeditionGateBadge" className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-600/60 text-emerald-200">
           城镇可保存: 是 · 出征状态: 就绪
         </span>
       </div>
@@ -342,39 +169,6 @@ export function V41CharacterBreakdownCard() {
         暂无额外装备词条增益
       </div>
     </div>
-  );
-}
-
-export function V41GrailLedgerPanel() {
-  return (
-    <details className="d2-card rounded-md bg-[#110E0B] border border-[#3A2F23] text-xs text-[#DECFAF] overflow-x-hidden">
-      <summary className="cursor-pointer select-none px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[#D8C6A5] hover:text-amber-200">
-        <span className="gothic-title text-xs font-bold">
-          ◈ 赛季新篇 144 件终局暗金 / 职业三件套 / 首领特绿分卷（点击展开）
-        </span>
-        <span id="v41GrailSummaryBadge" className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-600/60 text-amber-100 mono-num text-[11px]">
-          普通模式 · 已点亮 0 / 144 (0%)
-        </span>
-      </summary>
-      <div id="v41GrailLedgerPanel" className="border-t border-[#2E251B] p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            id="selV41GrailRarityFilter"
-            aria-label="筛选圣杯藏品类别"
-            className="min-h-[34px] px-2.5 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
-          >
-            <option value="all">全部 144 件终局藏品</option>
-            <option value="unique">72 件暗金传奇装备</option>
-            <option value="set">54 件职业三件套部件 (共 18 套)</option>
-            <option value="monster_infrequent">18 件章节首领特绿装备</option>
-          </select>
-          <button id="btnV41GrailToCodex" type="button" className="min-h-[34px] px-2.5 py-1 ruin-btn text-[11px] text-amber-200">
-            前往圣典查阅掉落出处 →
-          </button>
-        </div>
-        <div id="v41GrailCatalogGrid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-[11px] mono-num"></div>
-      </div>
-    </details>
   );
 }
 

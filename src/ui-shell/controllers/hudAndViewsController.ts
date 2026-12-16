@@ -1,3 +1,6 @@
+import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
+import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
+import { renderV41MainGrailSanctuary } from './v41MainGrailController';
 /**
  * Reactive View Reconcilers (`src/ui-shell/controllers/hudAndViewsController.ts`)
  * Driven unidirectionally by `coreSimStore` snapshot updates.
@@ -692,6 +695,7 @@ function ensureStandaloneInventoryDeps(): void {
 }
 
 export function renderInventoryView() {
+  if (renderV41MainInventoryWorkspace()) return;
   ensureStandaloneInventoryDeps();
   InventoryWorkspace.renderFullInventoryWorkspace();
 }
@@ -739,11 +743,13 @@ export function renderSetInspectorBlock(item) {
 }
 
 export function renderItemInspector() {
+  if (renderV41MainInventoryWorkspace()) return;
   ensureStandaloneInventoryDeps();
   InventoryWorkspace.renderUnifiedInspector();
 }
 
 export function renderCurrencyDrawer() {
+  if (renderV41MainInventoryWorkspace()) return;
   ensureStandaloneInventoryDeps();
   if (Game.activeTab === 'inventory' && InventoryWorkspace.rightPane === 'materials') {
     InventoryWorkspace.renderMaterialsContainerPane();
@@ -752,6 +758,7 @@ export function renderCurrencyDrawer() {
 
 // 渲染赫拉迪姆祭坛（v102 四分类十子页重构：明确区分十页与未知路由回退 runeword，星盘与普通容器严格互斥）
 export function renderWorkshopView() {
+  if (renderV41MainWorkshopBench()) return;
   ensureStandaloneInventoryDeps();
   WorkshopWorkspace.renderActiveWorkshopPage();
 }
@@ -897,6 +904,7 @@ function escapeGrailHtml(raw: any): string {
 }
 
 export function renderGrailView(forceRedraw = false) {
+  if (renderV41MainGrailSanctuary()) return;
   const b = getGrailBonuses();
   const pinUniques = UNIQUES.filter(u => u.isWt3PinnacleRelic);
   const regUniques = UNIQUES.filter(u => !u.isMonsterInfrequent && !u.isWt3PinnacleRelic);

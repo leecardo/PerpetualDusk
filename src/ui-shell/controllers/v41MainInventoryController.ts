@@ -1,0 +1,891 @@
+/**
+ * PerpetualDusk V4.1 · Single-Source Main Inventory, Shared Stash, 3x3 Relic Satchel & Materials Controller
+ * Drives `#view-inventory` directly from `V41LiveSession` with zero transitional drawers.
+ */
+
+import {
+  ALL_24_GEMS_V41,
+  ChronicleRuntime,
+  ALL_24_RUNES_V41,
+  ALL_90_ITEM_BASES_V41,
+  ALL_RELIC_DEFINITIONS_V41,
+  compareMercSlotCandidateV41,
+  FORMAL_CATALOG_V41,
+  formatEquipmentDisplayNameV41,
+  HERO_EQUIP_SLOTS_V41,
+  HERO_SLOT_LABELS_ZH_V41,
+  instantiateRelicByDefIdV41,
+  MERC_EQUIP_SLOTS_V41,
+  MERC_SLOT_LABELS_ZH_V41,
+  projectMercenaryStatsV41,
+  projectV41LoadoutToHostGameV4,
+  RARITY_LABELS_ZH_V41,
+  V41_RUNE_UPGRADE_RECIPES,
+  type EquipmentInstanceV41,
+  type GemIdV41,
+  type HeroEquipSlotV41,
+  type MercEquipSlotV41,
+  type RuneIdV41,
+  type V41LiveSession,
+} from '../../core-sim';
+import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
+import { switchMainTab } from './eventRouter';
+import { renderAll, showToast } from './hudAndViewsController';
+import {
+  escHtmlV41,
+  formatCompactItemSubtitleZhV41,
+  formatPayloadLinesZhV41,
+  formatSocketSummaryZhV41,
+  rarityTextClassV41,
+  renderFullItemTooltipHtmlV41,
+} from './v41ItemFormatterZh';
+import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+
+type RightPaneV41 = 'bag' | 'stash' | 'charms' | 'materials';
+type ActorPaneV41 = 'hero' | 'merc';
+type MatSubtabV41 = 'runes' | 'jewels' | 'currencies';
+
+const uiState = {
+  actor: 'hero' as ActorPaneV41,
+  rightPane: 'bag' as RightPaneV41,
+  partFilter: 'all' as 'all' | 'weapon' | 'offhand' | 'armor' | 'jewelry',
+  qualityFilter: 'all',
+  searchKw: '',
+  matSubtab: 'runes' as MatSubtabV41,
+  selectedItemUid: '',
+  selectedVendorSpec: 'v41_base_15_throw_axe_norm:2',
+  selectedRelicDefId: 'v41_sunder_fire',
+  mobileShowEquip: false,
+};
+
+export function resetV41MainInventoryUiState(): void {
+  uiState.actor = 'hero';
+  uiState.rightPane = 'bag';
+  uiState.partFilter = 'all';
+  uiState.qualityFilter = 'all';
+  uiState.searchKw = '';
+  uiState.matSubtab = 'runes';
+  uiState.selectedItemUid = '';
+}
+
+export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): void {
+  const g = globalThis as Record<string, any>;
+  if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = itemUid;
+  const sel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+  if (sel && itemUid) sel.value = itemUid;
+}
+
+function classifyPartGroup(baseId: string): 'weapon' | 'offhand' | 'armor' | 'jewelry' {
+  const base = FORMAL_CATALOG_V41.getBaseById(baseId);
+  if (!base) return 'armor';
+  if (base.allowedHeroSlots.includes('amulet') || base.allowedHeroSlots.includes('ringLeft')) return 'jewelry';
+  if (base.allowedHeroSlots.includes('offHand') && !base.allowedHeroSlots.includes('mainHand')) return 'offhand';
+  if (base.allowedHeroSlots.includes('mainHand') || base.allowedMercSlots?.includes('mercWeapon')) return 'weapon';
+  return 'armor';
+}
+
+function findItemEverywhere(v41: V41LiveSession, uid: string): {
+  readonly item: EquipmentInstanceV41;
+  readonly location: 'bag' | 'stash' | 'hero' | 'merc';
+  readonly heroSlot?: HeroEquipSlotV41;
+  readonly mercSlot?: MercEquipSlotV41;
+} | null {
+  if (!uid) return null;
+  const sess = v41.getSession();
+  for (const s of HERO_EQUIP_SLOTS_V41) {
+    if (sess.equippedBySlot[s]?.itemUid === uid) return { item: sess.equippedBySlot[s]!, location: 'hero', heroSlot: s };
+  }
+  for (const ms of MERC_EQUIP_SLOTS_V41) {
+    if (sess.mercEquippedBySlot[ms]?.itemUid === uid) return { item: sess.mercEquippedBySlot[ms]!, location: 'merc', mercSlot: ms };
+  }
+  const bagIt = sess.inventory.find((x) => x.itemUid === uid);
+  if (bagIt) return { item: bagIt, location: 'bag' };
+  const stashIt = (sess.stash ?? []).find((x) => x.itemUid === uid);
+  if (stashIt) return { item: stashIt, location: 'stash' };
+  return null;
+}
+
+function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
+  const sess = v41.getSession();
+  const snap = v41.getCompiledLoadout();
+  const plan = v41.getCompiledBuild();
+
+  const btnHero = document.getElementById('btnInvActorHero');
+  const btnMerc = document.getElementById('btnInvActorMerc');
+  if (btnHero && btnMerc) {
+    btnHero.className = uiState.actor === 'hero' ? 'ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target' : 'ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target';
+    btnMerc.className = uiState.actor === 'merc' ? 'ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target' : 'ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target';
+  }
+  document.getElementById('invHeroEquipSection')?.classList.toggle('hidden', uiState.actor !== 'hero');
+  document.getElementById('invHeroHeaderActions')?.classList.toggle('hidden', uiState.actor !== 'hero');
+  document.getElementById('invMercEquipSection')?.classList.toggle('hidden', uiState.actor !== 'merc');
+
+  const swapBtn = document.getElementById('btnSwapWeaponSet');
+  if (swapBtn) {
+    swapBtn.textContent = '⇄ 左右戒互换';
+    swapBtn.title = '一键交换左戒与右戒槽位';
+  }
+
+  projectV41LoadoutToHostGameV4(v41);
+  if (typeof StageBridge !== 'undefined' && typeof StageBridge.renderHero8BitPaperDollCanvases === 'function') {
+    const prof = StageBridge.renderHero8BitPaperDollCanvases() || StageBridge.computeHero8BitPaperDollProfile();
+    const gripEl = document.getElementById('invHero8BitGripBadge');
+    if (gripEl && prof) gripEl.textContent = `${prof.gripLabel || '待佩兵刃'} · ${prof.armorThemeLabel || '猎魔行装'}`;
+    const chipsEl = document.getElementById('invHero8BitFxChips');
+    if (chipsEl) {
+      const disCnt = snap.heroWear.disabledSlots.length;
+      chipsEl.innerHTML =
+        `<span id="v41ExpeditionGateBadge" class="px-1.5 py-0.5 rounded text-[10px] mono-num border ${plan.canStartExpedition ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200' : 'bg-red-950/70 border-red-600/60 text-red-200'}">出征:${plan.canStartExpedition ? '允许' : '阻断'}</span>` +
+        (disCnt > 0 ? `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-red-950/80 border border-red-500/70 text-red-200">[DISABLED_UNMET_REQ] ${disCnt}槽失活</span>` : `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-stone-900 border border-stone-700 text-emerald-300">10槽就绪</span>`);
+    }
+  }
+
+  const eqGrid = document.getElementById('equippedSlotsGrid');
+  if (eqGrid) {
+    eqGrid.innerHTML = HERO_EQUIP_SLOTS_V41.map((slot) => {
+      const it = sess.equippedBySlot[slot];
+      const diag = snap.heroWear.bySlot[slot];
+      const slotZh = HERO_SLOT_LABELS_ZH_V41[slot];
+      if (!it) {
+        return `<div class="p-2 rounded-lg bg-[#0e0c0a] border border-[#2c241b] text-xs flex items-center justify-between gap-1">
+          <span class="text-[#8e806a]">${escHtmlV41(slotZh)}</span>
+          <span class="text-[11px] text-stone-600">未穿戴</span>
+        </div>`;
+      }
+      const isDis = diag?.status === 'disabled_unmet_req';
+      const selected = uiState.selectedItemUid === it.itemUid;
+      const borderCls = isDis
+        ? 'border-red-500/80 bg-red-950/35'
+        : selected
+          ? 'border-amber-400 bg-[#221b13]'
+          : 'border-[#4a3c2a] bg-[#16120d] hover:border-amber-600/60';
+      const disHint = isDis
+        ? `<div class="text-[10px] text-red-300">失活(零贡献)：缺 Lv.${diag.missingLevel} 力${diag.missingStats.str} 敏${diag.missingStats.dex}</div>`
+        : '';
+      return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg border transition cursor-pointer space-y-0.5 ${borderCls}">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] text-[#a9987e]">${escHtmlV41(slotZh)}</span>
+          <button type="button" data-v41-unequip-slot="${escHtmlV41(slot)}" class="px-1.5 py-0.5 ruin-btn text-[10px]">卸下</button>
+        </div>
+        <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
+        ${disHint}
+      </div>`;
+    }).join('');
+  }
+
+  const mercProj = projectMercenaryStatsV41({
+    mercLevel: sess.build.level,
+    mercEquippedBySlot: sess.mercEquippedBySlot,
+    catalog: FORMAL_CATALOG_V41,
+  });
+  const mercBar = document.getElementById('invMercQuickSwitchBar');
+  if (mercBar) {
+    mercBar.innerHTML = `<div id="v41MercStatsSummary" class="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-200">
+      <span>契约随从独立三槽</span>
+      <span>DPS ${mercProj.estimatedDps}/s (${mercProj.attackFrames}帧) · 护甲 ${mercProj.liveArmor} · 生命 ${mercProj.maxLife} · 光环 ${mercProj.allyAuraCount}</span>
+    </div>`;
+  }
+  const mercHint = document.getElementById('invMercHighlightHintBar');
+  if (mercHint) {
+    mercHint.textContent = '提示：随从拥有独立力量/敏捷成长与三件套装备栏；点击右侧背包中适配武器/头冠/胸甲可直接为随从换装。';
+  }
+  const mercGrid = document.getElementById('equippedMercSlotsGrid');
+  if (mercGrid) {
+    mercGrid.innerHTML = MERC_EQUIP_SLOTS_V41.map((ms) => {
+      const it = sess.mercEquippedBySlot[ms];
+      const msZh = MERC_SLOT_LABELS_ZH_V41[ms];
+      if (!it) {
+        return `<div class="p-2 rounded-lg bg-[#0e0c0a] border border-[#2c241b] flex items-center justify-between text-xs">
+          <span class="text-[#8e806a]">${escHtmlV41(msZh)}</span><span class="text-stone-600">未穿戴</span>
+        </div>`;
+      }
+      return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg bg-[#15120e] border border-teal-700/50 cursor-pointer flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}</div>
+          <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
+        </div>
+        <button type="button" data-v41-unequip-merc="${escHtmlV41(ms)}" class="px-2 py-0.5 ruin-btn text-[10px]">卸下</button>
+      </div>`;
+    }).join('');
+  }
+
+  const usedCells = sess.relicSatchel.equippedRelics.reduce((a, r) => a + r.size, 0);
+  const charmSumTxt = document.getElementById('invLeftCharmSummaryText');
+  if (charmSumTxt) {
+    const sunderTxt = snap.sunderElements.length > 0 ? `破免已激活(${snap.sunderElements.length}系)` : '未佩挂破免契石';
+    charmSumTxt.textContent = `🧿 3×3 圣物匣 ${usedCells}/${sess.relicSatchel.unlockedCapacity} 格 · ${sunderTxt}`;
+  }
+}
+
+function renderUnifiedInspector(v41: V41LiveSession): void {
+  const box = document.getElementById('itemInspectorBox');
+  if (!box) return;
+  const sess = v41.getSession();
+  const snap = v41.getCompiledLoadout();
+  let found = findItemEverywhere(v41, uiState.selectedItemUid);
+  if (!found) {
+    const fallback =
+      sess.equippedBySlot.mainHand ??
+      sess.inventory[0] ??
+      (sess.stash ?? [])[0] ??
+      Object.values(sess.equippedBySlot)[0];
+    if (fallback) {
+      uiState.selectedItemUid = fallback.itemUid;
+      found = findItemEverywhere(v41, fallback.itemUid);
+    }
+  }
+  if (!found) {
+    box.innerHTML = `<div class="my-auto py-6 text-xs text-[#9c8d78] space-y-2">
+      <div>当前尚未选中任何装备。</div>
+      <div>可在右侧背包领取【新手开荒配给】、在铁匠铺购入空白符语底材，或在征战舞台击败魔物获取 V4.1 战利品。</div>
+    </div>`;
+    return;
+  }
+
+  const { item, location, heroSlot, mercSlot } = found;
+  const base = FORMAL_CATALOG_V41.getBaseById(item.baseId);
+  const actions: string[] = [];
+
+  if (location === 'bag') {
+    for (const hs of base?.allowedHeroSlots ?? []) {
+      actions.push(
+        `<button type="button" data-v41-equip-hero="${escHtmlV41(item.itemUid)}" data-v41-slot="${escHtmlV41(hs)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hs])})</button>`,
+      );
+    }
+    for (const ms of base?.allowedMercSlots ?? []) {
+      const diff = compareMercSlotCandidateV41({
+        mercLevel: sess.build.level,
+        mercEquippedBySlot: sess.mercEquippedBySlot,
+        targetSlot: ms,
+        candidate: item,
+      });
+      const dTag = diff.deltaDps >= 0 ? `+${diff.deltaDps}` : `${diff.deltaDps}`;
+      actions.push(
+        `<button type="button" data-v41-equip-merc="${escHtmlV41(item.itemUid)}" data-v41-mslot="${escHtmlV41(ms)}" class="px-2.5 py-1 ruin-btn text-xs text-teal-200">随从(${escHtmlV41(MERC_SLOT_LABELS_ZH_V41[ms])} DPS ${dTag})</button>`,
+      );
+    }
+    actions.push(
+      `<button type="button" data-v41-deposit-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs">存入仓库</button>`,
+    );
+  } else if (location === 'stash') {
+    actions.push(
+      `<button type="button" data-v41-withdraw-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">取回背包</button>`,
+    );
+  } else if (location === 'hero' && heroSlot) {
+    actions.push(
+      `<button type="button" data-v41-unequip-slot="${escHtmlV41(heroSlot)}" class="px-2.5 py-1 ruin-btn text-xs">卸回背包</button>`,
+    );
+  } else if (location === 'merc' && mercSlot) {
+    actions.push(
+      `<button type="button" data-v41-unequip-merc="${escHtmlV41(mercSlot)}" class="px-2.5 py-1 ruin-btn text-xs">自随从卸下</button>`,
+    );
+  }
+
+  actions.push(
+    `<button type="button" data-v41-toggle-lock="${escHtmlV41(item.itemUid)}" class="px-2 py-1 ruin-btn text-xs">${item.locked ? '🔓 解锁' : '🔒 锁定'}</button>`,
+  );
+  if (location !== 'stash') {
+    actions.push(
+      `<button type="button" data-v41-focus-ws="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs text-sky-200">⚒ 送往祭坛锻造</button>`,
+    );
+  }
+
+  box.innerHTML = `${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts)}
+    <div class="pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${actions.join('')}</div>`;
+}
+
+function renderBagOrStashGrid(v41: V41LiveSession): void {
+  const sess = v41.getSession();
+  const isStash = uiState.rightPane === 'stash';
+  const sourceList = isStash ? (sess.stash ?? []) : sess.inventory;
+
+  document.querySelectorAll<HTMLElement>('[data-inv-filter]').forEach((btn) => {
+    const on = (btn.getAttribute('data-inv-filter') || 'all') === uiState.partFilter;
+    btn.className = `inv-flt-btn ${on ? 'ruin-btn-ember font-semibold' : 'ruin-btn'} px-2 py-1 pd-touch-target`;
+  });
+
+  const kw = uiState.searchKw.trim().toLowerCase();
+  const filtered = sourceList.filter((it) => {
+    if (uiState.partFilter !== 'all' && classifyPartGroup(it.baseId) !== uiState.partFilter) return false;
+    if (uiState.qualityFilter !== 'all') {
+      if (uiState.qualityFilter === 'normal_superior' && it.rarity !== 'normal') return false;
+      else if (uiState.qualityFilter === 'purpose:runeword_base' && !(it.rarity === 'normal' && it.sockets.length >= 2)) return false;
+      else if (uiState.qualityFilter === 'purpose:pending_socket_base' && !(it.sockets.length === 0 && it.maxSockets >= 2 && !it.corrupted)) return false;
+      else if (!uiState.qualityFilter.startsWith('purpose:') && uiState.qualityFilter !== 'normal_superior') {
+        if (uiState.qualityFilter === 'set' && it.rarity !== 'set' && it.rarity !== 'monster_infrequent') return false;
+        else if (uiState.qualityFilter !== 'set' && it.rarity !== uiState.qualityFilter) return false;
+      }
+    }
+    if (kw) {
+      const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41).toLowerCase();
+      const sub = formatCompactItemSubtitleZhV41(it).toLowerCase();
+      if (!title.includes(kw) && !sub.includes(kw)) return false;
+    }
+    return true;
+  });
+
+  const grid = document.getElementById('inventoryItemsGrid');
+  if (grid) {
+    const starterBar =
+      !isStash && !sess.heroMeta.starterProvisionClaimed
+        ? `<div class="col-span-full p-2.5 rounded-lg bg-amber-950/35 border border-amber-600/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-amber-100">新先驱尚未领取营地起始兵刃、胸甲与战靴补给：</span>
+            <button id="btnV41InvClaimStarter" type="button" class="px-3 py-1 ruin-btn-ember font-bold">领取开荒起始配给</button>
+          </div>`
+        : '';
+
+    const cards =
+      filtered.length === 0
+        ? `<div class="col-span-full p-6 text-center text-xs text-[#9c8d78]">
+            ${isStash ? '共享仓库为空（可将背包内战利品存入仓库跨战斗妥善保管）。' : '随身背包暂无匹配装备（可前往征战舞台刷怪掉宝，或切至「材料」页铁匠铺购入空白底材）。'}
+          </div>`
+        : filtered
+            .map((it) => {
+              const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
+              const hSlot = base?.allowedHeroSlots[0] ?? 'mainHand';
+              const mSlot = base?.allowedMercSlots?.[0] ?? '';
+              const selected = uiState.selectedItemUid === it.itemUid;
+              const cls = selected
+                ? 'border-amber-400 bg-[#221a12]'
+                : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
+              return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold truncate ${rarityTextClassV41(it.rarity)}">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
+                  <span class="text-[10px] mono-num text-[#a9987e] shrink-0">Lv.${it.itemLevel}</span>
+                </div>
+                <div class="text-[11px] text-[#b5a388] truncate">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
+                <div class="text-[10px] text-amber-200/80 truncate">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))}</div>
+                <div class="flex flex-wrap items-center gap-1 pt-1">
+                  ${
+                    isStash
+                      ? `<button type="button" data-v41-withdraw-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">取回背包</button>`
+                      : `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hSlot])})</button>
+                         ${mSlot ? `<button type="button" data-v41-equip-merc="${escHtmlV41(it.itemUid)}" data-v41-mslot="${escHtmlV41(mSlot)}" class="px-2 py-0.5 ruin-btn text-[11px] text-teal-200">随从</button>` : ''}
+                         <button type="button" data-v41-deposit-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px]">入库</button>
+                         <button type="button" data-v41-focus-ws="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px] text-sky-200">祭坛</button>`
+                  }
+                </div>
+              </div>`;
+            })
+            .join('');
+    grid.innerHTML = starterBar + cards;
+  }
+
+  const sumStrip = document.getElementById('vaultTrophySummaryStrip');
+  if (sumStrip) {
+    sumStrip.textContent = isStash
+      ? `共享仓库共收藏 ${(sess.stash ?? []).length} 件装备（同域安全持久化于独立 v41 账本）`
+      : `随身背包 ${sess.inventory.length}/60 件 · 锁定保护 ${sess.inventory.filter((x) => x.locked).length} 件`;
+  }
+}
+
+function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
+  const card = document.getElementById('charmMatrixCard');
+  if (!card) return;
+  const sess = v41.getSession();
+  const sat = sess.relicSatchel;
+  const used = sat.equippedRelics.reduce((a, r) => a + r.size, 0);
+
+  const cells: string[] = [];
+  let cursor = 0;
+  for (const r of sat.equippedRelics) {
+    for (let k = 0; k < r.size; k++) {
+      cells.push(
+        `<div class="p-2 rounded-lg border ${r.isSunderRelic ? 'border-rose-500/80 bg-rose-950/35 text-rose-200' : 'border-amber-500/70 bg-amber-950/30 text-amber-100'} text-xs space-y-0.5">
+          <div class="font-bold truncate">${escHtmlV41(r.label)} ${r.size === 2 ? `(${k + 1}/2格)` : '(1格)'}</div>
+          <div class="text-[10px] opacity-85">${r.isSunderRelic ? '破除对应免疫 · 自身该系抗性 -70%' : '圣物常驻增益'}</div>
+        </div>`,
+      );
+      cursor++;
+    }
+  }
+  while (cursor < 9) {
+    const unlocked = cursor < sat.unlockedCapacity;
+    const lockReason = cursor < 6 ? '首通噩梦难度解锁 (4~6格)' : '首通地狱难度解锁 (7~9格)';
+    cells.push(
+      `<div class="p-2 rounded-lg border ${unlocked ? 'border-[#3d3123] bg-[#120f0c] text-[#9c8d78]' : 'border-stone-800/70 bg-black/50 text-stone-600'} text-xs flex flex-col justify-center">
+        <div class="font-semibold">${unlocked ? `空置圣物格 #${cursor + 1}` : `🔒 未解锁格 #${cursor + 1}`}</div>
+        <div class="text-[10px]">${unlocked ? '可佩挂圣物或破免契石' : lockReason}</div>
+      </div>`,
+    );
+    cursor++;
+  }
+
+  const opts = ALL_RELIC_DEFINITIONS_V41.map(
+    (r) =>
+      `<option value="${escHtmlV41(r.relicDefId)}" ${uiState.selectedRelicDefId === r.relicDefId ? 'selected' : ''}>${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel}${r.isSunderRelic ? ' · 破免契石' : ''})</option>`,
+  ).join('');
+
+  const eqList =
+    sat.equippedRelics.length === 0
+      ? '<div class="text-xs text-[#8e806a]">当前圣物匣尚未佩挂任何圣物或六系破免契石。</div>'
+      : sat.equippedRelics
+          .map(
+            (r) => `<div class="p-2 rounded bg-[#15110d] border border-[#3a2f22] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-bold ${r.isSunderRelic ? 'text-rose-300' : 'text-amber-200'}">${escHtmlV41(r.label)} (占 ${r.size} 格 · 需 Lv.${r.reqLevel})</div>
+                <div class="text-[11px] text-[#cbb894]">${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div>
+              </div>
+              <button type="button" data-v41-unequip-relic="${escHtmlV41(r.relicUid)}" class="px-2.5 py-1 ruin-btn text-xs">取下圣物</button>
+            </div>`,
+          )
+          .join('');
+
+  card.innerHTML = `<div class="space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+      <div>
+        <h3 class="gothic-title text-sm font-bold text-amber-200">3×3 赫拉迪姆圣物与破免契石匣</h3>
+        <p id="v41RelicSatchelSummary" class="text-xs mono-num text-emerald-300">已占容量 ${used} / ${sat.unlockedCapacity} 格（物理上限 9 格：普通 3 → 首通噩梦 6 → 首通地狱 9）</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-[#d5c3a3]">破免上限：最多同时佩挂 2 枚异系破免契石</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${cells.join('')}</div>
+    <div class="p-2.5 rounded-lg bg-[#14100c] border border-[#3a2f22] flex flex-wrap items-center gap-2">
+      <select id="selV41RelicCatalog" aria-label="选择要佩挂的圣物或破免契石" class="flex-1 min-w-[210px] px-2.5 py-1.5 rounded bg-[#0c0a08] border border-[#4a3c2a] text-xs text-amber-100">${opts}</select>
+      <button id="btnV41EquipRelic" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">佩挂至圣物匣</button>
+    </div>
+    <div id="v41EquippedRelicsList" class="space-y-1.5">${eqList}</div>
+  </div>`;
+}
+
+function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
+  const sess = v41.getSession();
+  const w = sess.wallet;
+
+  document.querySelectorAll<HTMLElement>('[data-mat-subtab]').forEach((btn) => {
+    const sub = (btn.getAttribute('data-mat-subtab') || 'runes') as MatSubtabV41;
+    btn.className = `${uiState.matSubtab === sub ? 'ruin-btn-ember font-semibold' : 'ruin-btn'} px-2.5 py-1 text-xs pd-touch-target`;
+  });
+  const jBadge = document.getElementById('matJewelCountBadge');
+  if (jBadge) jBadge.textContent = `(${Object.values(w.gems).reduce((a, b) => a + b, 0) + w.jewels.length})`;
+
+  document.getElementById('invMatRunesSection')?.classList.toggle('hidden', uiState.matSubtab !== 'runes');
+  document.getElementById('invMatJewelsSection')?.classList.toggle('hidden', uiState.matSubtab !== 'jewels');
+  document.getElementById('invMatCurrenciesSection')?.classList.toggle('hidden', uiState.matSubtab !== 'currencies');
+
+  const ownedOnly = Boolean((document.getElementById('chkRunesOwnedOnly') as HTMLInputElement | null)?.checked);
+  const runeGrid = document.getElementById('currencyDrawerGrid');
+  if (runeGrid && uiState.matSubtab === 'runes') {
+    const runes = ALL_24_RUNES_V41.filter((r) => !ownedOnly || (w.runes[r.runeId] ?? 0) > 0);
+    runeGrid.innerHTML =
+      runes.length === 0
+        ? '<div class="col-span-full p-4 text-center text-xs text-[#9c8d78]">当前尚未拾获符文（可取消勾选「仅显示已拥有符文」查看全部 R01..R24 符文图谱）。</div>'
+        : runes
+            .map((r) => {
+              const cnt = w.runes[r.runeId] ?? 0;
+              const upRec = V41_RUNE_UPGRADE_RECIPES.find((x) => x.inputRuneId === r.runeId);
+              const canUp =
+                upRec &&
+                cnt >= upRec.inputRuneCount &&
+                w.arcaneDust >= upRec.dustCost &&
+                (!upRec.requiredGemId || (w.gems[upRec.requiredGemId] ?? 0) >= 1);
+              return `<div class="p-2 rounded-lg bg-[#15110d] border border-[#3a2f22] text-xs space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-amber-300">${escHtmlV41(r.label)}</span>
+                  <span class="mono-num text-stone-200">×${cnt}</span>
+                </div>
+                <div class="text-[10px] text-[#a9987e]">需Lv.${r.reqLevel} · 兵刃:${escHtmlV41(formatPayloadLinesZhV41(r.byHost.W_weapon)[0] ?? '')}</div>
+                ${
+                  upRec
+                    ? `<button type="button" data-v41-up-rune="${escHtmlV41(upRec.outputRuneId)}" ${canUp ? '' : 'disabled'} class="w-full py-0.5 ruin-btn text-[10px] disabled:opacity-35">${upRec.inputRuneCount}合1 → ${upRec.outputRuneId} (粉尘${upRec.dustCost})</button>`
+                    : ''
+                }
+              </div>`;
+            })
+            .join('');
+  }
+
+  const jewelStrip = document.getElementById('jewelDrawerStrip');
+  if (jewelStrip && uiState.matSubtab === 'jewels') {
+    const gemCards = ALL_24_GEMS_V41.map((g) => {
+      const cnt = w.gems[g.gemId] ?? 0;
+      const canComb = g.grade < 4 && cnt >= 3;
+      return `<div class="p-2 rounded bg-[#15110d] border border-[#382e22] flex items-center justify-between gap-2 text-xs">
+        <div>
+          <div class="font-semibold text-sky-200">${escHtmlV41(g.label)} <span class="mono-num text-amber-200">×${cnt}</span></div>
+          <div class="text-[10px] text-[#a9987e]">兵刃:${escHtmlV41(formatPayloadLinesZhV41(g.byHost.W_weapon)[0] ?? '')} ｜ 甲饰:${escHtmlV41(formatPayloadLinesZhV41(g.byHost.A_armor_jewelry)[0] ?? '')}</div>
+        </div>
+        ${g.grade < 4 ? `<button type="button" data-v41-comb-gem="${escHtmlV41(g.gemId)}" ${canComb ? '' : 'disabled'} class="px-2 py-1 ruin-btn-ember text-[10px] shrink-0 disabled:opacity-35">3合1升阶</button>` : '<span class="text-[10px] text-amber-300">满阶完美</span>'}
+      </div>`;
+    }).join('');
+    const jewelCards =
+      w.jewels.length === 0
+        ? '<div class="text-xs text-[#8e806a]">当前尚无待镶嵌的亮金宝珠或独特刻面宝珠。</div>'
+        : w.jewels
+            .map(
+              (j) => `<div class="p-2 rounded bg-[#191310] border border-fuchsia-700/50 text-xs">
+                <div class="font-bold ${j.rarity === 'unique' ? 'text-amber-300' : 'text-yellow-200'}">${escHtmlV41(j.label)} (需Lv.${j.reqLevel})</div>
+                <div class="text-[11px] text-[#d5c3a3]">${escHtmlV41(formatPayloadLinesZhV41(j.payload).join(' · '))}</div>
+              </div>`,
+            )
+            .join('');
+    jewelStrip.innerHTML = `<div class="text-xs font-bold text-amber-200">六色四阶宝石（24 种静态五宿主 · 零随机 3 合 1）</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${gemCards}</div>
+      <div class="pt-2 text-xs font-bold text-fuchsia-200">刻面与亮金宝珠匣 (${w.jewels.length} 枚)</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${jewelCards}</div>`;
+  }
+
+  const curBox = document.getElementById('invCurrenciesDetailBox');
+  if (curBox && uiState.matSubtab === 'currencies') {
+    const vendorOpts = ALL_90_ITEM_BASES_V41.filter((b) => b.maxSockets >= 2 || b.tier === 'normal')
+      .map((b) => {
+        const openSoc = Math.min(2, b.maxSockets);
+        const val = `${b.baseId}:${openSoc}`;
+        return `<option value="${escHtmlV41(val)}" ${uiState.selectedVendorSpec === val ? 'selected' : ''}>${escHtmlV41(b.label)} (${openSoc > 0 ? `${openSoc}孔底材` : '无孔饰品'} · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}G)</option>`;
+      })
+      .join('');
+    curBox.innerHTML = `
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>金币：</strong>${w.gold}（底材直购、干净拆孔与工艺基础费用）</div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>奥术粉尘：</strong>${w.arcaneDust}（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>铁匠碎块：</strong>${w.forgeShards}（W01 词缀升阶与 W04 定向打孔）</div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>世界石余烬：</strong>${w.worldstoneEmbers}（W09 终局瓦尔腐化洗礼）</div>
+      <div class="col-span-full p-3 rounded-lg bg-[#17120d] border border-amber-700/50 space-y-2">
+        <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 90 种三阶灰白底材直购（完美衔接 36 符语开荒与 W01..W09 锻造）</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="selV41VendorBase" aria-label="选择铁匠铺灰白底材" class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-xs text-amber-100">${vendorOpts}</select>
+          <button id="btnV41BuyVendorBase" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">购买灰白底材</button>
+        </div>
+      </div>`;
+  }
+}
+
+export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null): boolean {
+  const v41 = v41Opt ?? getActiveV41LiveSession();
+  if (!v41 || typeof document === 'undefined') return false;
+
+  const sess = v41.getSession();
+  const w = sess.wallet;
+
+  const strip = document.getElementById('hudCurrencyStrip');
+  if (strip) {
+    strip.innerHTML =
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-amber-200">金币 ${w.gold}</span>` +
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-sky-200">奥术粉尘 ${w.arcaneDust}</span>` +
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-stone-200">铁匠碎块 ${w.forgeShards}</span>` +
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-rose-200">世界石余烬 ${w.worldstoneEmbers}</span>`;
+  }
+
+  const bagCnt = document.getElementById('bagCountLabel');
+  if (bagCnt) bagCnt.textContent = String(sess.inventory.length);
+  const bagCap = document.getElementById('bagMaxCapLabel');
+  if (bagCap) bagCap.textContent = '60';
+  const stashCnt = document.getElementById('stashCountLabel');
+  if (stashCnt) stashCnt.textContent = String((sess.stash ?? []).length);
+
+  const usedCells = sess.relicSatchel.equippedRelics.reduce((a, r) => a + r.size, 0);
+  const charmTabLbl = document.getElementById('charmTabOccLabel');
+  if (charmTabLbl) charmTabLbl.textContent = `${usedCells}/${sess.relicSatchel.unlockedCapacity}`;
+
+  const realmTag = document.getElementById('stashRealmTag');
+  if (realmTag) {
+    realmTag.classList.toggle('hidden', uiState.rightPane !== 'stash');
+    realmTag.textContent = sess.domain === 'expert' ? '[专家域独立仓库]' : '[普通域共享仓库]';
+  }
+
+  const paneBtns: readonly [string, RightPaneV41][] = [
+    ['btnShowBagTab', 'bag'],
+    ['btnShowStashTab', 'stash'],
+    ['btnShowCharmsTab', 'charms'],
+    ['btnShowMaterialsTab', 'materials'],
+  ];
+  for (const [bid, pid] of paneBtns) {
+    const el = document.getElementById(bid);
+    if (el) {
+      const on = uiState.rightPane === pid;
+      el.setAttribute('aria-selected', on ? 'true' : 'false');
+      el.className = on
+        ? 'px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60 pd-touch-target'
+        : 'px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700 pd-touch-target';
+    }
+  }
+
+  document.getElementById('invEquipmentContainerPane')?.classList.toggle('hidden', uiState.rightPane !== 'bag' && uiState.rightPane !== 'stash');
+  document.getElementById('charmMatrixCard')?.classList.toggle('hidden', uiState.rightPane !== 'charms');
+  document.getElementById('invMaterialsPane')?.classList.toggle('hidden', uiState.rightPane !== 'materials');
+  document.getElementById('btnQuickDepositAll')?.classList.toggle('hidden', uiState.rightPane !== 'bag');
+
+  renderLeftPaperDollAndSlots(v41);
+  renderUnifiedInspector(v41);
+  if (uiState.rightPane === 'bag' || uiState.rightPane === 'stash') renderBagOrStashGrid(v41);
+  else if (uiState.rightPane === 'charms') renderRelicSatchel3x3Pane(v41);
+  else renderMaterialsAndVendorPane(v41);
+
+  return true;
+}
+
+async function autoEquipBestFromV41Bag(v41: V41LiveSession): Promise<void> {
+  let equippedCount = 0;
+  for (const it of [...v41.getSession().inventory]) {
+    if (it.rarity === 'normal' && it.sockets.length >= 2) continue;
+    const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
+    if (!base || base.allowedHeroSlots.length === 0) continue;
+    const slot = base.allowedHeroSlots.find((s) => !v41.getSession().equippedBySlot[s]) ?? base.allowedHeroSlots[0];
+    const curEq = v41.getSession().equippedBySlot[slot];
+    if (curEq && curEq.itemLevel >= it.itemLevel && curEq.rarity !== 'normal') continue;
+    const dry = v41.dryRunIntent({ kind: 'equip_hero_item', expectedRev: v41.getSession().rev, itemUid: it.itemUid, targetSlot: slot });
+    if (dry.ok && dry.compiledLoadout.heroWear.disabledSlots.length === 0) {
+      const res = await v41.commitIntent({ kind: 'equip_hero_item', expectedRev: v41.getSession().rev, itemUid: it.itemUid, targetSlot: slot });
+      if (res.ok) equippedCount++;
+    }
+  }
+  showToast(equippedCount > 0 ? `已择优穿戴 ${equippedCount} 件满足需求的装备！` : '当前背包暂无更优且满足需求的装备', 'gold');
+}
+
+export function bindV41MainInventoryEvents(): void {
+  if (typeof document === 'undefined') return;
+  const sec = document.getElementById('view-inventory');
+  if (!sec || (sec as any)._v41MainInvBound) return;
+  (sec as any)._v41MainInvBound = true;
+
+  sec.addEventListener(
+    'click',
+    async (ev) => {
+      const v41 = getActiveV41LiveSession();
+      if (!v41) return;
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+
+      const finish = () => {
+        projectV41LoadoutToHostGameV4(v41);
+        renderV41MainInventoryWorkspace(v41);
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+      };
+
+      const paneBtn = target.closest('[data-inv-pane]') as HTMLElement | null;
+      if (paneBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.rightPane = (paneBtn.getAttribute('data-inv-pane') || 'bag') as RightPaneV41;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#invLeftCharmSummaryBtn')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.rightPane = 'charms';
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const actorBtn = target.closest('[data-inv-actor]') as HTMLElement | null;
+      if (actorBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.actor = (actorBtn.getAttribute('data-inv-actor') || 'hero') as ActorPaneV41;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const fltBtn = target.closest('[data-inv-filter]') as HTMLElement | null;
+      if (fltBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.partFilter = (fltBtn.getAttribute('data-inv-filter') || 'all') as any;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const matTabBtn = target.closest('[data-mat-subtab]') as HTMLElement | null;
+      if (matTabBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.matSubtab = (matTabBtn.getAttribute('data-mat-subtab') || 'runes') as MatSubtabV41;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnSwapWeaponSet') || target.closest('#btnV41SwapRings')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await v41.commitIntent({ kind: 'swap_rings', expectedRev: v41.getSession().rev });
+        finish();
+        return;
+      }
+      if (target.closest('#btnAutoEquipBag') || target.closest('#btnAutoEquipBagRight')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await autoEquipBestFromV41Bag(v41);
+        finish();
+        return;
+      }
+      if (target.closest('#btnQuickDepositAll') || target.closest('#btnQuickDepositAllMobile')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
+        showToast(res.ok ? '已将背包内未锁定装备全部存入共享仓库！' : '背包内没有可入库的未锁定装备', 'gold');
+        finish();
+        return;
+      }
+      if (target.closest('#btnV41InvClaimStarter')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await v41.commitIntent({ kind: 'claim_starter_provision', expectedRev: v41.getSession().rev });
+        finish();
+        return;
+      }
+      if (target.closest('#btnV41BuyVendorBase')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const raw = (document.getElementById('selV41VendorBase') as HTMLSelectElement | null)?.value || uiState.selectedVendorSpec;
+        uiState.selectedVendorSpec = raw;
+        const [baseId, socStr] = raw.split(':');
+        const res = await v41.commitIntent({
+          kind: 'buy_vendor_base_v41',
+          expectedRev: v41.getSession().rev,
+          baseId,
+          guaranteedOpenSockets: Number(socStr) || 0,
+        });
+        if (!res.ok) showToast(`购买失败: ${res.errorCode}`, 'warn');
+        else showToast('已购入灰白底材并放入背包！', 'gold');
+        finish();
+        return;
+      }
+      if (target.closest('#btnV41EquipRelic')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const sess = v41.getSession();
+        const defId = (document.getElementById('selV41RelicCatalog') as HTMLSelectElement | null)?.value || uiState.selectedRelicDefId;
+        uiState.selectedRelicDefId = defId;
+        const relic = instantiateRelicByDefIdV41(defId, `v41_ui_relic_${sess.rev + 1}_${sess.relicSatchel.equippedRelics.length + 1}`);
+        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relic });
+        if (!res.ok) showToast(`圣物佩挂拒绝: ${res.errorCode}`, 'warn');
+        finish();
+        return;
+      }
+      const unRelic = target.closest('[data-v41-unequip-relic]') as HTMLElement | null;
+      if (unRelic) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await v41.commitIntent({
+          kind: 'unequip_relic',
+          expectedRev: v41.getSession().rev,
+          relicUid: unRelic.getAttribute('data-v41-unequip-relic') || '',
+          confirmDisableRisk: true,
+        });
+        finish();
+        return;
+      }
+      const eqHero = target.closest('[data-v41-equip-hero]') as HTMLElement | null;
+      if (eqHero) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const itemUid = eqHero.getAttribute('data-v41-equip-hero') || '';
+        const targetSlot = (eqHero.getAttribute('data-v41-slot') || 'mainHand') as HeroEquipSlotV41;
+        const res = await v41.commitIntent({ kind: 'equip_hero_item', expectedRev: v41.getSession().rev, itemUid, targetSlot, confirmDisableRisk: true });
+        if (!res.ok) showToast(`穿戴被拒绝: ${res.errorCode}`, 'warn');
+        else uiState.selectedItemUid = itemUid;
+        finish();
+        return;
+      }
+      const unHero = target.closest('[data-v41-unequip-slot]') as HTMLElement | null;
+      if (unHero) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const slot = unHero.getAttribute('data-v41-unequip-slot') as HeroEquipSlotV41;
+        await v41.commitIntent({ kind: 'unequip_hero_slot', expectedRev: v41.getSession().rev, slot, confirmDisableRisk: true });
+        finish();
+        return;
+      }
+      const eqMerc = target.closest('[data-v41-equip-merc]') as HTMLElement | null;
+      if (eqMerc) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const itemUid = eqMerc.getAttribute('data-v41-equip-merc') || '';
+        const targetSlot = (eqMerc.getAttribute('data-v41-mslot') || 'mercWeapon') as MercEquipSlotV41;
+        const res = await v41.commitIntent({ kind: 'equip_merc_item', expectedRev: v41.getSession().rev, itemUid, targetSlot });
+        if (!res.ok) showToast(`随从穿戴拒绝: ${res.errorCode}`, 'warn');
+        finish();
+        return;
+      }
+      const unMerc = target.closest('[data-v41-unequip-merc]') as HTMLElement | null;
+      if (unMerc) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const slot = unMerc.getAttribute('data-v41-unequip-merc') as MercEquipSlotV41;
+        await v41.commitIntent({ kind: 'unequip_merc_slot_v41', expectedRev: v41.getSession().rev, slot });
+        finish();
+        return;
+      }
+      const depOne = target.closest('[data-v41-deposit-one]') as HTMLElement | null;
+      if (depOne) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = depOne.getAttribute('data-v41-deposit-one') || '';
+        await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: [uid] });
+        finish();
+        return;
+      }
+      const wdOne = target.closest('[data-v41-withdraw-one]') as HTMLElement | null;
+      if (wdOne) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = wdOne.getAttribute('data-v41-withdraw-one') || '';
+        await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        finish();
+        return;
+      }
+      const lockBtn = target.closest('[data-v41-toggle-lock]') as HTMLElement | null;
+      if (lockBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = lockBtn.getAttribute('data-v41-toggle-lock') || '';
+        await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        finish();
+        return;
+      }
+      const combGem = target.closest('[data-v41-comb-gem]') as HTMLElement | null;
+      if (combGem) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const gemId = combGem.getAttribute('data-v41-comb-gem') as GemIdV41;
+        const res = await v41.commitIntent({ kind: 'combine_gems_3to1_v41', expectedRev: v41.getSession().rev, gemId });
+        if (!res.ok) showToast(`宝石合成失败: ${res.errorCode}`, 'warn');
+        finish();
+        return;
+      }
+      const upRune = target.closest('[data-v41-up-rune]') as HTMLElement | null;
+      if (upRune) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const outputRuneId = upRune.getAttribute('data-v41-up-rune') as RuneIdV41;
+        const res = await v41.commitIntent({
+          kind: 'workshop_craft_v41',
+          expectedRev: v41.getSession().rev,
+          craft: { craftId: 'W07', material: { kind: 'rune', outputRuneId } },
+        });
+        if (!res.ok) showToast(`符文合成失败: ${res.errorCode}`, 'warn');
+        finish();
+        return;
+      }
+      const wsJump = target.closest('[data-v41-focus-ws]') as HTMLElement | null;
+      if (wsJump) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = wsJump.getAttribute('data-v41-focus-ws') || '';
+        setSelectedWorkshopTargetUidFromInventoryV41(uid);
+        switchMainTab('workshop');
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        return;
+      }
+      const selCard = target.closest('[data-v41-select-uid]') as HTMLElement | null;
+      if (selCard) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.selectedItemUid = selCard.getAttribute('data-v41-select-uid') || '';
+        renderV41MainInventoryWorkspace(v41);
+      }
+    },
+    true,
+  );
+
+  sec.addEventListener(
+    'input',
+    (ev) => {
+      if (!getActiveV41LiveSession()) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && t.id === 'inpInventorySearch') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.searchKw = (t as HTMLInputElement).value || '';
+        renderV41MainInventoryWorkspace();
+      }
+    },
+    true,
+  );
+
+  sec.addEventListener(
+    'change',
+    (ev) => {
+      if (!getActiveV41LiveSession()) return;
+      const t = ev.target as HTMLElement | null;
+      if (!t) return;
+      if (t.id === 'selInvQualityOrPurpose') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.qualityFilter = (t as HTMLSelectElement).value || 'all';
+        renderV41MainInventoryWorkspace();
+      } else if (t.id === 'chkRunesOwnedOnly') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        renderV41MainInventoryWorkspace();
+      } else if (t.id === 'selV41VendorBase') {
+        uiState.selectedVendorSpec = (t as HTMLSelectElement).value;
+      } else if (t.id === 'selV41RelicCatalog') {
+        uiState.selectedRelicDefId = (t as HTMLSelectElement).value;
+      }
+    },
+    true,
+  );
+}

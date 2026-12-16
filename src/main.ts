@@ -4,7 +4,7 @@
  *  1. `src/storage-adapter/v41` (Isolated PerpetualDuskChronicleDB_v41 / saves/v41 / pd:v41) + V4 shell bridge
  *  2. `src/core-sim/v4`         (Pure TS Zero-DOM 25fps Kernel, V4.1 10-Slot Fixed-Point Bridge & 90-Base / 64-Affix M1 Catalog)
  *  3. `src/render-stage/`       (Canvas2D + WebGL GLSL + V4 Action Visuals & Procedural Gothic Audio)
- *  4. `src/ui-shell/`           (Preact TSX Component Tree + V4 / V4.1 Build Preview & Telemetry Panel)
+ *  4. `src/ui-shell/`           (Preact TSX Component Tree + V4 / V4.1 Single-Source Sanctuary UI)
  */
 import './ui-shell/styles/gothicTheme.css';
 import * as StorageLayer from './storage-adapter';
@@ -39,7 +39,6 @@ const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
   { accountId: 'local_pioneer' },
 );
 
-// V4.1 M1 Isolated Fresh-Start Session & Formal 90-Base Catalog (PerpetualDuskChronicleDB_v41 / saves/v41 / pd:v41)
 const platformV41Storage = StorageLayer.createPlatformV41StorageAdapter();
 const v41StarterBuild: CoreSim.CharacterBuildSpecV4 = {
   level: 1,
@@ -73,6 +72,7 @@ const v41LiveSession = new CoreSim.V41LiveSession({
       ),
   },
 });
+CoreSim.registerActiveV41SessionForHostV4(v41LiveSession);
 
 UiShell.wireFourLayerPorts();
 

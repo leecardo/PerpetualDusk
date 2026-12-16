@@ -27,7 +27,7 @@ import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
 import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
 import { bindV4TelemetryUiEvents, renderV4BuildTelemetryDom } from './controllers/v4UiBridgeController';
-import { bindV41SanctuaryUiEvents, initOrRestoreV41BrowserSession } from './controllers/v41SanctuaryController';
+import { bindV41SanctuaryUiEvents, initOrRestoreV41BrowserSession, refreshAllV41Dom } from './controllers/v41SanctuaryController';
 import { renderV41AllPanelsDom } from './controllers/v41SanctuaryDomRender';
 import {
   bindAllEvents, switchMainTab, closeTopHeaderDrawers,
@@ -38,6 +38,7 @@ export {
   AppShell,
   bindV41SanctuaryUiEvents,
   initOrRestoreV41BrowserSession,
+  refreshAllV41Dom,
   renderV41AllPanelsDom,
   MercEquipDiffCard,
   getSimSnapshot,

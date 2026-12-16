@@ -1,6 +1,5 @@
 import { h, Fragment } from '../jsx-runtime';
 import type { SimSnapshot } from '../../core-sim/types';
-import { V41GrailLedgerPanel } from './V41SanctuaryPanels';
 
 export interface HolyGrailSanctuaryViewProps {
   snapshot?: SimSnapshot;
@@ -240,7 +239,6 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
             </button>
           </div>
         </div>
-        <V41GrailLedgerPanel />
       </section>
     </Fragment>
   );

@@ -34,6 +34,7 @@ import {
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
+import { overlayV41StatsOntoHeroAggregatedV4, overlayV41StatsOntoMercAggregatedV4 } from '../v4/hostSession/v41SingleSourceBridgeV4';
 
 export const GAMBIT_PRESET_SPECS: Record<string, {
   id: 'speed' | 'balanced' | 'survival';
@@ -1597,6 +1598,7 @@ export function getHeroAggregatedStats() {
   st.battle_orders_pct = boBuffActive ? ctaPct : 0;
   st.maxHp = Math.round((baseLifeFromLvl + st.max_life * 2) * boMult);
   st.maxMana = Math.round((baseManaFromLvl + st.max_mana * 2) * (boMult / (1 + oakPct / 100)));
+  overlayV41StatsOntoHeroAggregatedV4(st);
   return st;
 }
 
@@ -1746,6 +1748,7 @@ export function getMercAggregatedStats() {
   st.poison_resist = Math.max(-60, Math.min(mercResCap, Math.round(st.poison_resist)));
   st.all_resistances = Math.round((st.fire_resist + st.lightning_resist + st.cold_resist + st.poison_resist) / 4);
   st.damage_reduced_pct = Math.min(50, st.damage_reduced_pct);
+  overlayV41StatsOntoMercAggregatedV4(st);
   return st;
 }
 

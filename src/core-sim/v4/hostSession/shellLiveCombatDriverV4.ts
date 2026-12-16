@@ -1,7 +1,7 @@
 /**
  * PerpetualDusk V4 / V4.1 · Pure Zero-DOM Zone-Scaled Live Combat, Wave & Loot Driver
- * Synchronizes V4 kernel frames 1-to-1 with `Game.combat`, `StageBridge` animations/VFX/damage popups,
- * combat logs, XP/level-ups, gold/equipment drops, camp resting, and DAG auto-cruise progression.
+ * Synchronizes V4 / V4.1 kernel frames 1-to-1 with `Game.combat`, `StageBridge` animations/VFX/damage popups,
+ * combat logs, XP/level-ups, single-source V4.1 drops (with legacy V4 fallback when unregistered), camp resting, and DAG auto-cruise.
  */
 
 import { BASES, RUNES, UNIQUES } from '../../data/index.js';
@@ -19,9 +19,14 @@ import {
 } from '../../items/itemFactory.js';
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
-import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
-import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
+import { calcXpRequiredForLevelV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
+import {
+  getRegisteredV41SessionForHostV4,
+  projectV41LoadoutToHostGameV4,
+  settleWaveLootIntoV41SessionV4,
+  syncV41HeroProgressionFromHostSlotV4,
+} from './v41SingleSourceBridgeV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 const ACT_MONSTER_ROSTER: Readonly<Record<number, readonly string[]>> = {
@@ -75,6 +80,7 @@ function syncVitalsCapsFromGear(c: any, heroSt: any, mercSt: any, fullHeal: bool
 export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): void {
   const c = Game.combat;
   if (!c || !chronicle?.hasActiveCharacter?.()) return;
+  projectV41LoadoutToHostGameV4();
   const sl = chronicle.getActiveSlot();
   const curr = chronicle.getCurrentDagNode();
   const heroSt = getHeroAggregatedStats();
@@ -138,23 +144,39 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
 
 function computeHeroSkillHitDamage(sl: any, heroSt: any, kit: any, isAoe: boolean): number {
   const lvl = Math.max(1, Number(sl?.level || 1));
+  const v41Phys = Number(heroSt.v41WeaponPhys || 0);
   const wep = Game.equipped?.weapon;
-  const wMin = Number(wep?.dmgMin ?? wep?.minDmg ?? (4 + lvl * 1.8));
-  const wMax = Number(wep?.dmgMax ?? wep?.maxDmg ?? (9 + lvl * 3.1));
+  const wMin = v41Phys > 0 ? Math.max(4, v41Phys * 0.8) : Number(wep?.dmgMin ?? wep?.minDmg ?? (4 + lvl * 1.8));
+  const wMax = v41Phys > 0 ? Math.max(wMin + 4, v41Phys * 1.25) : Number(wep?.dmgMax ?? wep?.maxDmg ?? (9 + lvl * 3.1));
   const roll = wMin + ((nextDetUint32V4() % 1000) / 1000) * Math.max(1, wMax - wMin);
   const edMult = 1 + Math.max(0, Number(heroSt.enhanced_damage_pct || 0) + Number(heroSt.inc_dmg_all_v2 || 0)) / 100;
-  const skillPower = (16 + lvl * 9.5 + roll * 1.45) * edMult * (isAoe ? 0.88 : 1.38);
+  const pierceMult = 1 + Math.max(0, Number(heroSt.enemy_light_res_pierce || 0)) / 160;
+  const skillPower = (16 + lvl * 9.5 + roll * 1.45) * edMult * pierceMult * (isAoe ? 0.88 : 1.38);
   const isCrit = (nextDetUint32V4() % 100) < Math.min(75, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));
   return Math.max(12, Math.round(skillPower * subMult * (kit?.isCaster ? 1.08 : 1.0) * (isCrit ? 1.55 : 1.0)));
 }
 
 function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
+  const isBoss = curr?.type === 'boss';
+  const roll = nextDetUint32V4() % 100;
+  if (
+    settleWaveLootIntoV41SessionV4({
+      areaLevel: mlvl,
+      isBoss,
+      playersCount: Game.playersCount || 1,
+      rollByte: roll,
+    })
+  ) {
+    if (isBoss && curr?.act && Array.isArray(sl?.unlockedWaypointActs) && !sl.unlockedWaypointActs.includes(curr.act)) {
+      sl.unlockedWaypointActs.push(curr.act);
+    }
+    return;
+  }
+
   const goldGain = Math.round((18 + mlvl * 11 + (nextDetUint32V4() % 24)) * (1 + ((Game.playersCount || 1) - 1) * 0.25));
   Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + goldGain;
-  const isBoss = curr?.type === 'boss';
   const bagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
-  const roll = nextDetUint32V4() % 100;
 
   if ((isBoss || roll < 38) && Array.isArray(Game.bag) && Game.bag.length < bagCap) {
     const baseKeys = Object.keys(BASES).filter((k) => (BASES[k]?.qlvl || 1) <= Math.max(12, mlvl + 8));
@@ -212,6 +234,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     leveled = true;
   }
   if (leveled) {
+    void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     SoundFx.levelUpFanfare();
@@ -234,13 +257,16 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
       if (nextDiff && Array.isArray(sl.unlockedDifficulties) && !sl.unlockedDifficulties.includes(nextDiff)) {
         sl.unlockedDifficulties.push(nextDiff);
       }
-      pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与奶牛关秘境！`, 'q-unique font-bold');
+      void syncV41HeroProgressionFromHostSlotV4(sl);
+      pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
     }
     const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
-    const bagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
+    const activeV41 = getRegisteredV41SessionForHostV4();
+    const curBagLen = activeV41 ? activeV41.getSession().inventory.length : Game.bag.length;
+    const bagCap = activeV41 ? 60 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48);
     const canAutoStep =
       AutoCruiseCore.cruiseMode !== 'manual' &&
-      Game.bag.length < bagCap &&
+      curBagLen < bagCap &&
       nextIds.length > 0 &&
       (nextIds.length === 1 || AutoCruiseCore.cruiseMode === 'full_auto' || AutoCruiseCore.cruiseMode === 'elite_snipe');
 
@@ -299,11 +325,13 @@ function stepHeroAndMercOffense(c: any, sl: any, heroSt: any, mercSt: any, kit: 
   }
 
   if (c.merc.hp > 0 && alive.length > 0) {
-    c.merc.totalF = Math.max(9, Number(c.merc.totalF || 12));
-    c.merc.actionF = Math.max(4, Math.floor(c.merc.totalF * 0.5));
+    c.merc.totalF = Math.max(7, Number(mercSt.v41AttackFrames || c.merc.totalF || 12));
+    c.merc.actionF = Math.max(3, Math.floor(c.merc.totalF * 0.5));
     c.merc.elapsed = ((c.merc.elapsed || 0) + 1) % c.merc.totalF;
     if (c.merc.elapsed === c.merc.actionF) {
-      const mDmg = Math.max(8, Math.round((10 + (sl.level || 1) * 6.5) * (1 + Number(mercSt.enhanced_damage_pct || 0) / 100)));
+      const mDmg = mercSt.v41EstimatedDps
+        ? Math.max(8, Math.round((mercSt.v41EstimatedDps * c.merc.totalF) / 25))
+        : Math.max(8, Math.round((10 + (sl.level || 1) * 6.5) * (1 + Number(mercSt.enhanced_damage_pct || 0) / 100)));
       alive[0].hp = Math.max(0, alive[0].hp - mDmg);
       alive[0]._hitFlashFrames = 3;
       tickDmgSum += mDmg;

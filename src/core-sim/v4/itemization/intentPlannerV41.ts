@@ -24,7 +24,6 @@ import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { createRngStreamsV4 } from '../foundation/rng.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
-import { rollExpeditionLootV41 } from './lootPipelineV41.js';
 import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import {
   applyCombineGems3To1IntentV41,
@@ -33,6 +32,13 @@ import {
   applyUnequipRelicIntentV41,
   applyUnsocketCleanIntentV41,
 } from './socketAndRelicIntentsV41.js';
+import {
+  applyBuyVendorBaseIntentV41,
+  applyClaimExpeditionDropIntentV41,
+  applyStashOrCombatIntentV41,
+  isStashOrCombatIntentV41,
+  type StashAndCombatIntentV41,
+} from './stashAndCombatIntentsV41.js';
 import { validateLoadoutHardConstraintsV41, type HardLoadoutErrorV41 } from './wearFixedPointV41.js';
 import { applyWorkshopCraftV41, type WorkshopCraftSpecV41 } from './workshopRitualsAndSalvageV41.js';
 
@@ -50,6 +56,7 @@ export interface V41SessionState {
   readonly runtime: SimRuntimeStateV41;
   readonly wallet: EconomyWalletV41;
   readonly inventory: readonly EquipmentInstanceV41[];
+  readonly stash?: readonly EquipmentInstanceV41[];
   readonly equippedBySlot: Partial<Readonly<Record<HeroEquipSlotV41, EquipmentInstanceV41>>>;
   readonly mercEquippedBySlot: Partial<Readonly<Record<MercEquipSlotV41, EquipmentInstanceV41>>>;
   readonly relicSatchel: RelicSatchelV41;
@@ -78,7 +85,8 @@ export type IntentV41 =
   | { readonly kind: 'unequip_relic'; readonly expectedRev: number; readonly relicUid: string; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'record_difficulty_clear_v41'; readonly expectedRev: number; readonly clearedDifficulty: DifficultyTierV4 }
   | { readonly kind: 'upgrade_item_base_tier'; readonly expectedRev: number; readonly itemUid: string; readonly goldCost: number; readonly confirmDisableRisk?: boolean }
-  | { readonly kind: 'town_update_build'; readonly expectedRev: number; readonly nextBuild: CharacterBuildSpecV4; readonly confirmDisableRisk?: boolean };
+  | { readonly kind: 'town_update_build'; readonly expectedRev: number; readonly nextBuild: CharacterBuildSpecV4; readonly confirmDisableRisk?: boolean }
+  | StashAndCombatIntentV41;
 
 export interface PlannedIntentOutcomeV41 {
   readonly ok: boolean;
@@ -134,6 +142,7 @@ export function toEnvelopeDraftV41(session: V41SessionState, nextRev: number): E
     rev: nextRev, difficulty: session.difficulty, inExpedition: session.inExpedition,
     heroMeta: session.heroMeta, build: session.build, runtime: session.runtime,
     wallet: session.wallet, inventory: session.inventory,
+    ...(session.stash && session.stash.length > 0 ? { stash: session.stash } : {}),
     equippedBySlot: session.equippedBySlot, mercEquippedBySlot: session.mercEquippedBySlot,
     relicSatchel: session.relicSatchel, progression: session.progression,
     grail: session.grail, lootProgress: session.lootProgress,
@@ -263,72 +272,15 @@ function applyStarterProvisionIntent(
   };
 }
 
-function applyBuyVendorBaseIntent(
-  cur: V41SessionState,
-  baseId: string,
-  guaranteedOpenSockets: number | undefined,
-  catalog: ItemCatalogLookupV41,
-): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  const b = catalog.getBaseById(baseId);
-  if (!b) return { errorCode: 'UNKNOWN_BASE_ID' };
-  if (cur.wallet.gold < b.vendorBuyGold) return { errorCode: 'INSUFFICIENT_WALLET' };
-  const nextSeq = cur.itemSequence + 1;
-  const openSoc = Math.max(0, Math.min(b.maxSockets, Math.floor(guaranteedOpenSockets ?? 0)));
-  const item: EquipmentInstanceV41 = {
-    itemUid: `v41_item_${nextSeq}`, baseId: b.baseId, tier: b.tier, rarity: 'normal',
-    itemLevel: Math.max(b.reqLevel, cur.build.level), maxSockets: b.maxSockets,
-    sockets: Array.from({ length: openSoc }, () => ({ kind: 'empty' as const })),
-    activeRunewordId: null, remainingFp: b.initialFpMin, maxInitialFp: b.initialFpMin,
-    corrupted: false, isNaturalT0: false, naturalT0AffixId: null, locked: false, affixes: [],
-    totalGoldInvested: b.vendorBuyGold, totalDustInvested: 0, dropSalvageGold: 0, dropSalvageDust: 0,
-    isTestFixture: b.isTestFixture,
-  };
-  return {
-    next: {
-      ...cur, itemSequence: nextSeq,
-      wallet: { ...cur.wallet, gold: cur.wallet.gold - b.vendorBuyGold },
-      inventory: [...cur.inventory, item],
-    },
-  };
-}
-
-function applyClaimExpeditionDropIntent(
-  cur: V41SessionState,
-  claimId: number,
-  areaLevel: number,
-): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  if (!Number.isSafeInteger(claimId) || claimId <= cur.claimWatermark) {
-    return { errorCode: 'DUPLICATE_OR_STALE_CLAIM_WATERMARK' };
-  }
-  const rolled = rollExpeditionLootV41({
-    rngStreams: cur.runtime.rng,
-    difficulty: cur.difficulty,
-    areaLevel,
-    nextItemSequence: cur.itemSequence + 1,
-    lootProgress: cur.lootProgress,
-    grail: cur.grail,
-  });
-  return {
-    next: {
-      ...cur,
-      runtime: { ...cur.runtime, rng: rolled.nextRng },
-      itemSequence: rolled.nextItemSequence,
-      claimWatermark: claimId,
-      lootProgress: rolled.nextLootProgress,
-      grail: rolled.nextGrail,
-      inventory: [...cur.inventory, rolled.item],
-    },
-  };
-}
-
 function applyIntentToClonedSession(
   cur: V41SessionState,
   intent: IntentV41,
   catalog: ItemCatalogLookupV41,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
+  if (isStashOrCombatIntentV41(intent)) return applyStashOrCombatIntentV41(cur, intent);
   if (intent.kind === 'claim_starter_provision') return applyStarterProvisionIntent(cur, catalog);
-  if (intent.kind === 'buy_vendor_base_v41') return applyBuyVendorBaseIntent(cur, intent.baseId, intent.guaranteedOpenSockets, catalog);
-  if (intent.kind === 'claim_expedition_drop_v41') return applyClaimExpeditionDropIntent(cur, intent.claimId, intent.areaLevel);
+  if (intent.kind === 'buy_vendor_base_v41') return applyBuyVendorBaseIntentV41(cur, intent.baseId, intent.guaranteedOpenSockets, catalog);
+  if (intent.kind === 'claim_expedition_drop_v41') return applyClaimExpeditionDropIntentV41(cur, intent.claimId, intent.areaLevel);
   if (intent.kind === 'combine_gems_3to1_v41') return applyCombineGems3To1IntentV41(cur, intent.gemId);
   if (intent.kind === 'socket_item_v41') return applySocketItemIntentV41(cur, intent.itemUid, intent.insert, catalog);
   if (intent.kind === 'unsocket_clean_v41') return applyUnsocketCleanIntentV41(cur, intent.itemUid, intent.goldCost);

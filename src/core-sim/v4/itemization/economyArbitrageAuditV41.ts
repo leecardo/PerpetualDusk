@@ -55,7 +55,6 @@ function buildPositiveShadowWeightVector(): ShadowWeightVectorV41 {
     const inGemWeight = rec.requiredGemId ? gems[rec.requiredGemId] : 0;
     const inDustWeight = rec.dustCost * dustWeight;
     const totalInputs = inRuneWeight + inGemWeight + inDustWeight;
-    // Strict dissipation margin >= 5 so every W07 rune synthesis satisfies v(out) < sum(v(inputs))
     runes[rec.outputRuneId] = Math.floor(totalInputs * 0.96);
   }
 
@@ -80,12 +79,6 @@ export function getJewelShadowWeightV41(
   return jewel.rarity === 'unique' ? weights.uniqueJewel : weights.rareJewel;
 }
 
-/**
- * Computes single-item extractable potential nu(I) per docs/v4.1/03 §3.2:
- * nu(I) = v(gold)*(dropSalvageGold + floor(0.25*totalGoldInvested))
- *       + v(dust)*(dropSalvageDust + floor(0.35*totalDustInvested))
- *       + I[!corrupted && rarity !== 'runeword'] * sum_{g in gemsAndJewels(I)} v(g)
- */
 export function computeItemExtractablePotentialV41(
   item: EquipmentInstanceV41,
   weights: ShadowWeightVectorV41 = SHADOW_WEIGHTS_V41,
@@ -130,6 +123,7 @@ export function computeFullEconomyPotentialPsiV41(
 ): number {
   let psi = computeWalletPotentialV41(session.wallet, weights);
   for (const it of session.inventory) psi += computeItemExtractablePotentialV41(it, weights);
+  for (const it of session.stash ?? []) psi += computeItemExtractablePotentialV41(it, weights);
   for (const s of HERO_EQUIP_SLOTS_V41) {
     const it = session.equippedBySlot[s];
     if (it) psi += computeItemExtractablePotentialV41(it, weights);
@@ -151,7 +145,6 @@ export function auditAllRecipesLocalNonArbitrageV41(
   const errors: string[] = [];
   let auditedRecipeCount = 0;
 
-  // 1. Verify strictly positive weights v(r) > 0 for every atomic asset
   for (const [k, val] of Object.entries({
     gold: weights.gold, dust: weights.arcaneDust, shard: weights.forgeShards,
     ember: weights.worldstoneEmbers, rareJ: weights.rareJewel, uniqJ: weights.uniqueJewel,
@@ -167,7 +160,6 @@ export function auditAllRecipesLocalNonArbitrageV41(
     if (!(weights.runes[rid] > 0)) errors.push(`Non-positive rune weight ${rid}`);
   }
 
-  // 2. W07 Gem 3->1 recipes (18 recipes)
   for (const c of GEM_COLORS_V41) {
     for (const g of [1, 2, 3] as const) {
       auditedRecipeCount++;
@@ -177,7 +169,6 @@ export function auditAllRecipesLocalNonArbitrageV41(
     }
   }
 
-  // 3. W07 Rune R02..R24 recipes (23 recipes)
   for (const rec of V41_RUNE_UPGRADE_RECIPES) {
     auditedRecipeCount++;
     const inVal =
@@ -188,7 +179,6 @@ export function auditAllRecipesLocalNonArbitrageV41(
     if (!(outVal < inVal)) errors.push(`Rune recipe ${rec.outputRuneId} violates strict dissipation (${outVal} >= ${inVal})`);
   }
 
-  // 4. Vendor base purchase (90 bases): nu(vendorItem) = floor(0.25 * G) < G
   for (const b of ALL_90_ITEM_BASES_V41) {
     auditedRecipeCount++;
     const spent = b.vendorBuyGold * weights.gold;
@@ -196,7 +186,6 @@ export function auditAllRecipesLocalNonArbitrageV41(
     if (!(maxNu < spent)) errors.push(`Vendor base ${b.baseId} violates strict dissipation`);
   }
 
-  // 5. W01 all 64 affix families: max delta nu(I) <= ceil(0.25*G)*v(gold) + ceil(0.35*D)*v(dust) < G*v(gold) + D*v(dust) + v(shard)
   for (const aff of ALL_64_AFFIX_FAMILIES_V41) {
     auditedRecipeCount++;
     const spent = aff.goldCraftCost * weights.gold + aff.dustCraftCost * weights.arcaneDust + weights.forgeShards;
@@ -204,7 +193,6 @@ export function auditAllRecipesLocalNonArbitrageV41(
     if (!(maxDeltaNu < spent)) errors.push(`W01 affix ${aff.affixId} violates strict dissipation`);
   }
 
-  // 6. W02, W03, W04, W06, W08, W09 worst-case rounding upper bounds
   const fixedCostChecks: readonly { readonly id: string; readonly gold: number; readonly dust: number; readonly extra: number }[] = [
     { id: 'W02_reroll', gold: 80, dust: 6, extra: 0 },
     { id: 'W03_orange', gold: 120, dust: 25, extra: weights.gems.gem_ruby_g4 + weights.runes.R09 },

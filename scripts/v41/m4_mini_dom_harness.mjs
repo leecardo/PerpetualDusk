@@ -25,7 +25,7 @@ class MiniClassList {
 
 function parseAttributes(attrStr) {
   const attrs = {};
-  const re = /([A-Za-z_:][-A-Za-z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+  const re = new RegExp('([A-Za-z_:][-A-Za-z0-9_:.]*)(?:\\s*=\\s*(?:"([^"]*)"|\\x27([^\\x27]*)\\x27|([^\\s"\\x27>]+)))?', 'g');
   let m;
   while ((m = re.exec(attrStr)) !== null) {
     const key = m[1];
@@ -36,6 +36,29 @@ function parseAttributes(attrStr) {
 }
 
 const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+async function dispatchCaptureAndBubbleAsync(targetNode, type) {
+  const ev = {
+    type, target: targetNode, currentTarget: targetNode, bubbles: true,
+    stopped: false, immediateStopped: false, preventDefault() {},
+    stopPropagation() { this.stopped = true; },
+    stopImmediatePropagation() { this.stopped = true; this.immediateStopped = true; },
+  };
+  const path = [];
+  for (let cur = targetNode; cur && cur instanceof MiniElement; cur = cur.parentNode) path.push(cur);
+  for (let i = path.length - 1; i >= 1 && !ev.stopped; i--) {
+    ev.currentTarget = path[i];
+    for (const rec of path[i].listeners.get(type) || []) {
+      if (rec.capture) { await rec.fn(ev); if (ev.immediateStopped) break; }
+    }
+  }
+  for (let i = 0; i < path.length && !ev.stopped; i++) {
+    ev.currentTarget = path[i];
+    for (const rec of path[i].listeners.get(type) || []) {
+      if (i === 0 || !rec.capture) { await rec.fn(ev); if (ev.immediateStopped) break; }
+    }
+  }
+}
 
 export class MiniElement {
   constructor(tagName, attrs, doc) {
@@ -91,6 +114,7 @@ export class MiniElement {
     this.attributes[name] = String(val);
     if (name === 'id') this.ownerDocument.registerId(String(val), this);
   }
+  removeAttribute(name) { delete this.attributes[name]; }
   remove() {
     if (this.parentNode) {
       this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
@@ -109,7 +133,7 @@ export class MiniElement {
       const eq = inner.indexOf('=');
       if (eq < 0) return inner in this.attributes;
       const k = inner.slice(0, eq).trim();
-      const v = inner.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+      const v = inner.slice(eq + 1).trim().replace(new RegExp('^[\\x22\\x27]|[\\x22\\x27]$', 'g'), '');
       return this.attributes[k] === v;
     }
     return this.tagName === sel.toUpperCase();
@@ -137,28 +161,12 @@ export class MiniElement {
     }
     return acc;
   }
-  addEventListener(type, fn) {
+  addEventListener(type, fn, opts) {
     if (!this.listeners.has(type)) this.listeners.set(type, []);
-    this.listeners.get(type).push(fn);
+    const capture = typeof opts === 'boolean' ? opts : Boolean(opts?.capture);
+    this.listeners.get(type).push({ fn, capture });
   }
-  async triggerAsync(type) {
-    const ev = {
-      type,
-      target: this,
-      currentTarget: this,
-      bubbles: true,
-      stopped: false,
-      preventDefault() {},
-      stopPropagation() { this.stopped = true; },
-    };
-    let cur = this;
-    while (cur && cur instanceof MiniElement && !ev.stopped) {
-      ev.currentTarget = cur;
-      const fns = cur.listeners.get(type) || [];
-      for (const fn of fns) await fn(ev);
-      cur = cur.parentNode;
-    }
-  }
+  async triggerAsync(type) { return dispatchCaptureAndBubbleAsync(this, type); }
 }
 
 export function parseHtmlIntoParent(html, parent, doc) {

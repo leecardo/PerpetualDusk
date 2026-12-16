@@ -1,6 +1,5 @@
 import { h, Fragment } from '../jsx-runtime';
 import type { SimSnapshot } from '../../core-sim/types';
-import { V41InventoryAndSatchelPanel } from './V41SanctuaryPanels';
 
 export interface InventoryVaultViewProps {
   snapshot?: SimSnapshot;
@@ -128,7 +127,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 title="点击在右侧打开 10×4 护身符矩阵与破免管理（只读跳转，不改变当前破免开关）"
               >
                 <span id="invLeftCharmSummaryText" className="truncate text-[#d8c7a8]">🧿 护符 0/40 格 · 破免未激活</span>
-                <span className="text-amber-300 font-semibold shrink-0">护符页 →</span>
+                <span className="text-amber-300 font-semibold shrink-0">圣物匣 →</span>
               </button>
             </div>
 
@@ -154,7 +153,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     aria-selected="true"
                     className="px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60 pd-touch-target"
                   >
-                    背包 <span className="mono-num">(<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">48</span>)</span>
+                    背包 <span className="mono-num">(<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">60</span>)</span>
                   </button>
                   <button
                     id="btnShowStashTab"
@@ -174,7 +173,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     aria-selected="false"
                     className="px-2.5 py-1 rounded text-xs font-semibold bg-stone-900 text-stone-300 border border-stone-700 pd-touch-target"
                   >
-                    护符 <span className="mono-num">(<span id="charmTabOccLabel">0</span>/40)</span>
+                    圣物匣 <span className="mono-num">(<span id="charmTabOccLabel">0/3</span>)</span>
                   </button>
                   <button
                     id="btnShowMaterialsTab"
@@ -447,7 +446,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 </div>
               </div>
 
-              {/* ==================== 子容器 D：材料（符文 / 宝珠 / 通货与信物 三子页） ==================== */}
+              {/* ==================== 子容器 D：材料（符文 / 宝珠 / 通货与底材铺 三子页） ==================== */}
               <div id="invMaterialsPane" className="hidden space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
                   <div id="invMaterialSubTabsBar" className="inline-flex items-center gap-1" role="tablist" aria-label="材料分类">
@@ -467,7 +466,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                       aria-selected="false"
                       className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
                     >
-                      宝珠 <span id="matJewelCountBadge" className="mono-num text-[11px]">(0/60)</span>
+                      宝石与宝珠 <span id="matJewelCountBadge" className="mono-num text-[11px]">(0)</span>
                     </button>
                     <button
                       type="button"
@@ -476,7 +475,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                       aria-selected="false"
                       className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
                     >
-                      通货与信物
+                      通货与底材铺
                     </button>
                   </div>
                 </div>
@@ -534,7 +533,6 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
             </div>
           </div>
         </div>
-        <V41InventoryAndSatchelPanel />
       </section>
     </Fragment>
   );

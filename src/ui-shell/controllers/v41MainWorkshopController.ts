@@ -1,0 +1,546 @@
+/**
+ * PerpetualDusk V4.1 · Single-Source Main Horadric Altar Ten-Craft Workbench (`#view-workshop`)
+ * Drives `#workshopSubNav` and `#workshopContentArea` directly against V4.1 `W01..W10` & 36 Runewords.
+ */
+
+import {
+  ALL_24_GEMS_V41,
+  ChronicleRuntime,
+  ALL_24_RUNES_V41,
+  ALL_36_RUNEWORDS_V41,
+  ALL_64_AFFIX_FAMILIES_V41,
+  ALL_90_ITEM_BASES_V41,
+  ALL_RELIC_DEFINITIONS_V41,
+  FORMAL_CATALOG_V41,
+  formatEquipmentDisplayNameV41,
+  Game,
+  HERO_EQUIP_SLOTS_V41,
+  HERO_SLOT_LABELS_ZH_V41,
+  instantiateRelicByDefIdV41,
+  MERC_EQUIP_SLOTS_V41,
+  MERC_SLOT_LABELS_ZH_V41,
+  projectV41LoadoutToHostGameV4,
+  V41_RUNE_UPGRADE_RECIPES,
+  type EquipmentInstanceV41,
+  type GemColorV41,
+  type GemIdV41,
+  type IntentV41,
+  type RuneIdV41,
+  type V41LiveSession,
+  type WorkshopCraftSpecV41,
+} from '../../core-sim';
+import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
+import {
+  escHtmlV41,
+  formatPayloadLinesZhV41,
+  renderFullItemTooltipHtmlV41,
+} from './v41ItemFormatterZh';
+import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
+import { getActiveV41LiveSession, renderV41AllPanelsDom } from './v41SanctuaryDomRender';
+
+const NAV_TAB_TO_DEFAULT_CRAFT: Readonly<Record<string, string>> = {
+  runeword: 'W05_RUNE',
+  cube_socket: 'W04',
+  fp: 'W01',
+  caster_craft: 'W03',
+  relic_creation: 'W07_GEM',
+  corrupt: 'W09',
+  gamble: 'W10',
+  pandemonium: 'W06',
+};
+
+const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; readonly costRule: string }>> = {
+  W01: { title: 'W01 · 潜能定向附加 / 升阶词缀', costRule: '消耗锻造潜能 (FP) + 金币 + 奥术粉尘 + 1 铁匠碎块；仅显示与当前底材兼容的合法词缀族' },
+  W02: { title: 'W02 · 神圣词缀数值重随', costRule: '消耗少量 FP + 80 金币 + 6 奥术粉尘，在当前词缀阶位区间内重随数值' },
+  W03: { title: 'W03 · 赫拉迪姆手工橙装铸造', costRule: '消耗 120 金币 + 25 奥术粉尘 + 对应色系完美宝石 + 符文 R09，重铸为最高 22 潜能橙装' },
+  W04: { title: 'W04 · 铁匠定向打孔', costRule: '消耗 100 金币 + 2 铁匠碎块，按底材与品质上限确定性开启镶孔（零赌运气）' },
+  W05_RUNE: { title: 'W05 · 符文镶嵌与 36 符语自动激活', costRule: '将符文按序填入灰白有孔底材；最后一枚孔填满且匹配 36 符语序列时原子晋升为符文之语' },
+  W05_GEM: { title: 'W05 · 五宿主宝石镶嵌', costRule: '将六色四阶宝石嵌入空孔，按兵刃 / 法器 / 圣盾 / 战靴 / 甲饰五维宿主赋予静态增益' },
+  W05_JEWEL: { title: 'W05 · 亮金与独特刻面宝珠镶嵌', costRule: '嵌入宝珠；18 颗独特彩虹刻面遵循同持有者同系唯一约束' },
+  W06: { title: 'W06 · 干净退还宝石宝珠 / R08 海尔洗白符语', costRule: '普通装备耗 40 金币无损退回全部宝石与宝珠；符文之语耗 120 金币 + 1 枚 R08 销毁符文还原空白有孔底材' },
+  W07_GEM: { title: 'W07 · 三同阶宝石零随机 3 合 1', costRule: '消耗 3 颗同色同阶宝石（碎裂→标准→无瑕→完美）100% 确定性升阶' },
+  W07_RUNE: { title: 'W07 · R01..R24 分段零随机符文合成', costRule: '低阶 3 合 1、中阶 3 合 1 + 标准宝石、高阶 2 合 1 + 无瑕宝石 + 奥术粉尘，严格满足经济耗散' },
+  W08: { title: 'W08 · 装备底材阶梯晋升 (普通→扩展→精华)', costRule: '普通→扩展耗 250G + R09 + 完美宝石；扩展→精华耗 600G + R17 + 完美宝石（若超出角色属性需勾选失活风险确认）' },
+  W09: { title: 'W09 · 世界之石瓦尔腐化洗礼', costRule: '消耗 150 金币 + 1 世界石余烬：潜能归零永久封死，随机获得瓦尔异变词缀、孔位强化或词缀重铸' },
+  W10: { title: 'W10 · 装备拆解回收金币与奥术粉尘', costRule: '回收掉落基础价值 + 历史锻造投入折算粉尘；带镶嵌物装备需先 W06 拆孔或勾选连同镶嵌物拆解确认' },
+};
+
+let _wsVendorSpec = 'v41_base_15_throw_axe_norm:2';
+let _wsTargetSockets = 2;
+
+function syncLeftNavHighlight(): void {
+  const curTab = Game.workshopTab || 'runeword';
+  const catByTab: Record<string, string> = {
+    runeword: 'forge', cube_socket: 'forge', fp: 'forge', caster_craft: 'forge', relic_creation: 'forge',
+    corrupt: 'ritual', gamble: 'trade', pandemonium: 'endgame', atlas_embed: 'endgame',
+  };
+  const activeCat = catByTab[curTab] ?? 'forge';
+  document.querySelectorAll<HTMLElement>('[data-ws-cat]').forEach((b) => {
+    const on = b.getAttribute('data-ws-cat') === activeCat;
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.setAttribute('data-ws-cat-active', on ? '1' : '0');
+  });
+  document.querySelectorAll<HTMLElement>('[data-ws-group]').forEach((g) => {
+    const on = g.getAttribute('data-ws-group') === activeCat;
+    g.setAttribute('data-ws-cat-active', on ? '1' : '0');
+  });
+  document.querySelectorAll<HTMLElement>('[data-ws]').forEach((b) => {
+    const on = b.getAttribute('data-ws') === curTab;
+    b.setAttribute('data-ws-active', on ? '1' : '0');
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute?.('aria-current');
+  });
+}
+
+export function buildMainWorkshopIntentFromDom(v41: V41LiveSession): IntentV41 | null {
+  const sess = v41.getSession();
+  const itemUid = (document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null)?.value || '';
+  const mode = (document.getElementById('selV41WsCraftId') as HTMLSelectElement | null)?.value || 'W01';
+  const paramA = (document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null)?.value || '';
+  const paramB = (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null)?.value || 'R01';
+  const confirmDisableRisk = Boolean((document.getElementById('chkV41WsConfirmDisableRisk') as HTMLInputElement | null)?.checked);
+  const confirmDestroySocketed = Boolean((document.getElementById('chkV41WsConfirmDestroySocketed') as HTMLInputElement | null)?.checked);
+
+  const gemId: GemIdV41 = paramA.startsWith('gem_') ? (paramA as GemIdV41) : 'gem_ruby_g1';
+  const gemColor: GemColorV41 = (gemId.split('_')[1] as GemColorV41 | undefined) ?? 'ruby';
+  const affixId = paramA.startsWith('v41_aff_') ? paramA : 'v41_aff_core_max_life';
+  const runeId: RuneIdV41 = paramB.startsWith('R') ? (paramB as RuneIdV41) : 'R01';
+  const jewelUid = paramB.startsWith('jewel:') ? paramB.slice('jewel:'.length) : (sess.wallet.jewels[0]?.jewelUid ?? '');
+
+  let craft: WorkshopCraftSpecV41;
+  if (mode === 'W01') craft = { craftId: 'W01', itemUid, affixId };
+  else if (mode === 'W02') craft = { craftId: 'W02', itemUid };
+  else if (mode === 'W03') craft = { craftId: 'W03', itemUid, gemColor };
+  else if (mode === 'W04') craft = { craftId: 'W04', itemUid, mode: 'deterministic_target', targetSockets: _wsTargetSockets };
+  else if (mode === 'W05_GEM') craft = { craftId: 'W05', itemUid, insert: { kind: 'gem', gemId } };
+  else if (mode === 'W05_RUNE') craft = { craftId: 'W05', itemUid, insert: { kind: 'rune', runeId } };
+  else if (mode === 'W05_JEWEL') craft = { craftId: 'W05', itemUid, insert: { kind: 'jewel', jewelUid } };
+  else if (mode === 'W06') craft = { craftId: 'W06', itemUid };
+  else if (mode === 'W07_GEM') craft = { craftId: 'W07', material: { kind: 'gem', gemId } };
+  else if (mode === 'W07_RUNE') craft = { craftId: 'W07', material: { kind: 'rune', outputRuneId: runeId === 'R01' ? 'R02' : runeId } };
+  else if (mode === 'W08') craft = { craftId: 'W08', itemUid, gemColor };
+  else if (mode === 'W09') craft = { craftId: 'W09', itemUid };
+  else craft = { craftId: 'W10', itemUids: itemUid ? [itemUid] : [], confirmDestroySocketed };
+
+  return {
+    kind: 'workshop_craft_v41',
+    expectedRev: sess.rev,
+    craft,
+    confirmDisableRisk,
+  };
+}
+
+function collectAllCraftableItems(v41: V41LiveSession): { uid: string; tag: string; it: EquipmentInstanceV41 }[] {
+  const sess = v41.getSession();
+  const list: { uid: string; tag: string; it: EquipmentInstanceV41 }[] = [];
+  for (const s of HERO_EQUIP_SLOTS_V41) {
+    if (sess.equippedBySlot[s]) list.push({ uid: sess.equippedBySlot[s]!.itemUid, tag: `已穿戴:${HERO_SLOT_LABELS_ZH_V41[s]}`, it: sess.equippedBySlot[s]! });
+  }
+  for (const ms of MERC_EQUIP_SLOTS_V41) {
+    if (sess.mercEquippedBySlot[ms]) list.push({ uid: sess.mercEquippedBySlot[ms]!.itemUid, tag: MERC_SLOT_LABELS_ZH_V41[ms], it: sess.mercEquippedBySlot[ms]! });
+  }
+  for (const it of sess.inventory) list.push({ uid: it.itemUid, tag: '随身背包', it });
+  return list;
+}
+
+function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInstanceV41 | null, mode: string): void {
+  const subBox = document.getElementById('v41WsDynamicSubBench');
+  if (!subBox) return;
+  const sess = v41.getSession();
+  const w = sess.wallet;
+  const base = selectedItem ? FORMAL_CATALOG_V41.getBaseById(selectedItem.baseId) : null;
+
+  if (mode === 'W05_RUNE' || mode === 'W06' || Game.workshopTab === 'runeword') {
+    const rws = base
+      ? ALL_36_RUNEWORDS_V41.filter((rw) => rw.allowedCategories.includes(base.category) && base.maxSockets >= rw.sequence.length)
+      : ALL_36_RUNEWORDS_V41.slice(0, 12);
+    const rwCards = rws
+      .map((rw) => {
+        const seqBadges = rw.sequence
+          .map((rid) => {
+            const have = (w.runes[rid] ?? 0) > 0;
+            return `<button type="button" data-v41-pick-rune="${rid}" class="px-1.5 py-0.5 rounded text-[10px] border ${have ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${rid}(×${w.runes[rid] ?? 0})</button>`;
+          })
+          .join('<span class="text-stone-500 mx-0.5">→</span>');
+        const sampleLines = formatPayloadLinesZhV41(rw.buildPayload((rw.rollableRange.min + rw.rollableRange.max) / 2)).slice(0, 3).join(' · ');
+        return `<div class="p-2 rounded bg-[#14100d] border border-[#3a2f22] space-y-1 text-xs">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold text-amber-300">符语【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-0.5">${seqBadges}</div>
+          <div class="text-[11px] text-[#cbb894]">${escHtmlV41(sampleLines)}</div>
+        </div>`;
+      })
+      .join('');
+    subBox.innerHTML = `<div class="space-y-2">
+      <div class="text-xs font-bold text-amber-200">${base ? `适配【${escHtmlV41(base.label)}】(最大 ${base.maxSockets} 孔) 的符文之语配方 (${rws.length} 条 · 点击符文号可直接选入镶嵌栏)` : '精选 36 条全载体符文之语配方（选中目标底材后自动过滤适配配方）'}</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${rwCards}</div>
+    </div>`;
+    return;
+  }
+
+  if (mode === 'W04') {
+    const maxS = base ? base.maxSockets : 4;
+    const btns = [1, 2, 3, 4]
+      .filter((n) => n <= Math.max(1, maxS))
+      .map((n) => `<button type="button" data-v41-ws-soc-cnt="${n}" class="px-3 py-1 rounded text-xs ${_wsTargetSockets === n ? 'ruin-btn-ember font-bold' : 'ruin-btn'}">定向开启 ${n} 孔</button>`)
+      .join('');
+    subBox.innerHTML = `<div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <span class="text-[#d6c4a5]">目标孔数选择（灰白底材上限 ${maxS} 孔，暗金/绿套上限 2 孔，亮金/橙装上限 3 孔）：</span>
+      <div class="flex items-center gap-1.5">${btns}</div>
+    </div>`;
+    return;
+  }
+
+  if (mode === 'W10' || Game.workshopTab === 'gamble') {
+    const vendorOpts = ALL_90_ITEM_BASES_V41.filter((b) => b.maxSockets >= 2 || b.tier === 'normal')
+      .map((b) => {
+        const openSoc = Math.min(2, b.maxSockets);
+        const val = `${b.baseId}:${openSoc}`;
+        return `<option value="${escHtmlV41(val)}" ${_wsVendorSpec === val ? 'selected' : ''}>${escHtmlV41(b.label)} (${openSoc}孔 · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}金币)</option>`;
+      })
+      .join('');
+    const unlockedCnt = sess.inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty')).length;
+    subBox.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 text-xs">
+      <div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] space-y-2">
+        <div class="font-bold text-amber-200">⚒ 铁匠铺 90 底材直购（购入后自动选为祭坛目标装备）</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="selV41VendorBase" aria-label="祭坛铁匠铺底材直购" class="flex-1 min-w-[180px] px-2 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-amber-100">${vendorOpts}</select>
+          <button id="btnV41BuyVendorBase" type="button" class="px-3 py-1.5 ruin-btn-ember font-bold">购买底材</button>
+        </div>
+      </div>
+      <div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-rose-200">♻ 背包未锁定无镶嵌装备批量拆解</div>
+          <div class="text-[11px] text-[#a89880]">当前可安全拆解 ${unlockedCnt} 件（自动保护已锁定与已穿戴装备）</div>
+        </div>
+        <button id="btnV41WsBatchSalvageUnlocked" type="button" ${unlockedCnt === 0 ? 'disabled' : ''} class="px-3 py-1.5 ruin-btn text-rose-200 disabled:opacity-35">一键批量拆解 (${unlockedCnt})</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  if (Game.workshopTab === 'pandemonium') {
+    const used = sess.relicSatchel.equippedRelics.reduce((a, r) => a + r.size, 0);
+    const sunderOpts = ALL_RELIC_DEFINITIONS_V41.map(
+      (r) => `<option value="${escHtmlV41(r.relicDefId)}">${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel})</option>`,
+    ).join('');
+    subBox.innerHTML = `<div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] space-y-2 text-xs">
+      <div class="font-bold text-amber-200">🧿 终局破免契石祭礼 · 当前圣物匣容量 ${used} / ${sess.relicSatchel.unlockedCapacity} 格</div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="selV41WsQuickRelic" class="flex-1 min-w-[200px] px-2 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-amber-100">${sunderOpts}</select>
+        <button id="btnV41WsQuickEquipRelic" type="button" class="px-3 py-1.5 ruin-btn-ember font-bold">凝练并佩挂至圣物匣</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  subBox.innerHTML = '';
+}
+
+export function renderV41QuotePreviewDom(v41Opt?: V41LiveSession | null): void {
+  const v41 = v41Opt ?? getActiveV41LiveSession();
+  const box = document.getElementById('v41WsPreviewDiffBox');
+  if (!v41 || !box) return;
+  const intent = buildMainWorkshopIntentFromDom(v41);
+  if (!intent) return;
+  const before = v41.getCompiledLoadout();
+  const dry = v41.dryRunIntent(intent);
+  if (!dry.ok) {
+    box.textContent = dry.requiresRiskConfirmation
+      ? `[需风险确认 ${dry.riskCode}] 升阶后将导致槽位 ${dry.newlyDisabledSlots?.map((s) => HERO_SLOT_LABELS_ZH_V41[s] ?? s).join('、')} 属性不足暂时失活（勾选「允许升阶后超出当前角色属性需求」即可合法保存）`
+      : `[预演拦截 ${dry.errorCode}] 当前通货、锻造潜能、腐化锁或底材条件未满足（零材料消耗、零随机数偏移）`;
+    return;
+  }
+  const after = dry.compiledLoadout;
+  const bW = v41.getSession().wallet;
+  const aW = dry.candidateSession?.wallet ?? bW;
+  const costParts: string[] = [];
+  if (bW.gold !== aW.gold) costParts.push(`金币 ${aW.gold - bW.gold >= 0 ? '+' : ''}${aW.gold - bW.gold}`);
+  if (bW.arcaneDust !== aW.arcaneDust) costParts.push(`粉尘 ${aW.arcaneDust - bW.arcaneDust >= 0 ? '+' : ''}${aW.arcaneDust - bW.arcaneDust}`);
+  if (bW.forgeShards !== aW.forgeShards) costParts.push(`碎块 ${aW.forgeShards - bW.forgeShards}`);
+  if (bW.worldstoneEmbers !== aW.worldstoneEmbers) costParts.push(`余烬 ${aW.worldstoneEmbers - bW.worldstoneEmbers}`);
+
+  box.textContent =
+    `[预演通过 · 零消耗报价${costParts.length ? ' (' + costParts.join(' / ') + ')' : ''}]` +
+    ` 生命 ${before.maxLife}→${after.maxLife} · 法力 ${before.maxMana}→${after.maxMana}` +
+    ` · 主手物理 ${Math.round(before.mainHandCarrier?.effectivePhys ?? 0)}→${Math.round(after.mainHandCarrier?.effectivePhys ?? 0)}` +
+    ` · 护甲 ${before.liveArmor}→${after.liveArmor}` +
+    ` · 生效槽位 ${before.heroWear.activeSlots.length}→${after.heroWear.activeSlots.length}/10 · 出征:${dry.canStartExpedition ? '就绪' : '阻断'}`;
+}
+
+export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): boolean {
+  const v41 = v41Opt ?? getActiveV41LiveSession();
+  if (!v41 || typeof document === 'undefined') return false;
+
+  syncLeftNavHighlight();
+  const isAtlas = Game.workshopTab === 'atlas_embed';
+  document.getElementById('workshopContentArea')?.classList.toggle('hidden', isAtlas);
+  document.getElementById('view-gambit')?.classList.toggle('hidden', !isAtlas);
+  if (isAtlas) {
+    renderGambitAndAtlasView();
+    return true;
+  }
+
+  const sess = v41.getSession();
+  const w = sess.wallet;
+  const runeTot = Object.values(w.runes).reduce((a, b) => a + b, 0);
+  const gemTot = Object.values(w.gems).reduce((a, b) => a + b, 0);
+
+  const badge = document.getElementById('v41WsWalletQuickBadge');
+  if (badge) {
+    badge.textContent =
+      `金币 ${w.gold} · 奥术粉尘 ${w.arcaneDust} · 铁匠碎块 ${w.forgeShards} · 世界石余烬 ${w.worldstoneEmbers}` +
+      ` · 符文 ${runeTot} · 宝石 ${gemTot} · 宝珠 ${w.jewels.length}`;
+  }
+
+  const allItems = collectAllCraftableItems(v41);
+  const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+  const g = globalThis as Record<string, any>;
+  const focusedUid = g.PerpetualDuskV41?.focusedWorkshopItemUid || '';
+  if (targetSel) {
+    const prev = focusedUid || targetSel.value;
+    targetSel.innerHTML =
+      allItems.length === 0
+        ? '<option value="">暂无可锻造装备（可切至「拆解与底材铺」直接购买灰白底材）</option>'
+        : allItems
+            .map((x) => `<option value="${escHtmlV41(x.uid)}">[${escHtmlV41(x.tag)}] ${escHtmlV41(formatEquipmentDisplayNameV41(x.it, FORMAL_CATALOG_V41))}</option>`)
+            .join('');
+    if (prev && allItems.some((x) => x.uid === prev)) {
+      targetSel.value = prev;
+      if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = '';
+    }
+  }
+
+  const selectedUid = targetSel?.value || '';
+  const selectedItem = allItems.find((x) => x.uid === selectedUid)?.it ?? null;
+  const selectedBase = selectedItem ? FORMAL_CATALOG_V41.getBaseById(selectedItem.baseId) : null;
+
+  const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+  const mode = craftSel?.value || 'W01';
+
+  const guide = CRAFT_MODE_GUIDES_ZH[mode] ?? CRAFT_MODE_GUIDES_ZH.W01;
+  const guideTitle = document.getElementById('v41WsActiveCraftTitle');
+  if (guideTitle) guideTitle.textContent = guide.title;
+  const guideRule = document.getElementById('v41WsActiveCraftRule');
+  if (guideRule) guideRule.textContent = guide.costRule;
+
+  const affGemSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
+  if (affGemSel) {
+    const prev = affGemSel.value;
+    const gemOpts = ALL_24_GEMS_V41.map(
+      (gm) => `<option value="${escHtmlV41(gm.gemId)}">宝石：${escHtmlV41(gm.label)} (库存×${w.gems[gm.gemId] ?? 0})</option>`,
+    ).join('');
+    const compatAffixes = selectedBase
+      ? ALL_64_AFFIX_FAMILIES_V41.filter((a) => a.allowedCategories.includes(selectedBase.category))
+      : ALL_64_AFFIX_FAMILIES_V41;
+    const otherAffixes = selectedBase
+      ? ALL_64_AFFIX_FAMILIES_V41.filter((a) => !a.allowedCategories.includes(selectedBase.category))
+      : [];
+    const affOpts =
+      compatAffixes
+        .map((a) => `<option value="${escHtmlV41(a.affixId)}">★适配词缀：${escHtmlV41(a.label)} (${a.goldCraftCost}G/${a.dustCraftCost}尘)</option>`)
+        .join('') +
+      otherAffixes
+        .map((a) => `<option value="${escHtmlV41(a.affixId)}">其他词缀：${escHtmlV41(a.label)}</option>`)
+        .join('');
+    affGemSel.innerHTML = mode === 'W01' ? affOpts + gemOpts : gemOpts + affOpts;
+    if (prev && Array.from(affGemSel.options).some((o) => o.value === prev)) affGemSel.value = prev;
+  }
+
+  const runeJewelSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+  if (runeJewelSel) {
+    const prev = runeJewelSel.value;
+    const runeOpts = ALL_24_RUNES_V41.map((r) => {
+      const rec = V41_RUNE_UPGRADE_RECIPES.find((x) => x.outputRuneId === r.runeId);
+      const recHint = rec ? ` · 合成需${rec.inputRuneCount}×${rec.inputRuneId}` : '';
+      return `<option value="${escHtmlV41(r.runeId)}">符文：${escHtmlV41(r.label)} [库存×${w.runes[r.runeId] ?? 0}${recHint}]</option>`;
+    }).join('');
+    const jewelOpts = w.jewels
+      .map((j) => `<option value="jewel:${escHtmlV41(j.jewelUid)}">宝珠：${escHtmlV41(j.label)}</option>`)
+      .join('');
+    runeJewelSel.innerHTML = runeOpts + jewelOpts;
+    if (prev && Array.from(runeJewelSel.options).some((o) => o.value === prev)) runeJewelSel.value = prev;
+  }
+
+  const cardBox = document.getElementById('v41WsSelectedItemCard');
+  if (cardBox) {
+    cardBox.innerHTML = selectedItem
+      ? renderFullItemTooltipHtmlV41(selectedItem, v41.getCompiledLoadout().activeSetCounts)
+      : '<div class="py-4 text-center text-xs text-[#9c8d78]">当前未选中目标装备。若需进行宝石或符文合成（W07），可直接选择工艺与材料执行。</div>';
+  }
+
+  renderDynamicSubBench(v41, selectedItem, mode);
+  return true;
+}
+
+export function bindV41MainWorkshopEvents(): void {
+  if (typeof document === 'undefined') return;
+  const sec = document.getElementById('view-workshop');
+  if (!sec || (sec as any)._v41MainWsBound) return;
+  (sec as any)._v41MainWsBound = true;
+
+  sec.addEventListener(
+    'click',
+    async (ev) => {
+      const v41 = getActiveV41LiveSession();
+      if (!v41) return;
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+
+      const catBtn = target.closest('[data-ws-cat]') as HTMLElement | null;
+      if (catBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const cid = catBtn.getAttribute('data-ws-cat') || 'forge';
+        const firstTab = cid === 'ritual' ? 'corrupt' : cid === 'trade' ? 'gamble' : cid === 'endgame' ? 'pandemonium' : 'runeword';
+        Game.workshopTab = firstTab;
+        const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+        if (craftSel && NAV_TAB_TO_DEFAULT_CRAFT[firstTab]) craftSel.value = NAV_TAB_TO_DEFAULT_CRAFT[firstTab];
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const tabBtn = target.closest('[data-ws]') as HTMLElement | null;
+      if (tabBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const ws = tabBtn.getAttribute('data-ws') || 'runeword';
+        Game.workshopTab = ws;
+        const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+        if (craftSel && NAV_TAB_TO_DEFAULT_CRAFT[ws]) craftSel.value = NAV_TAB_TO_DEFAULT_CRAFT[ws];
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const pickRune = target.closest('[data-v41-pick-rune]') as HTMLElement | null;
+      if (pickRune) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const rid = pickRune.getAttribute('data-v41-pick-rune') || 'R01';
+        const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+        const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+        if (craftSel) craftSel.value = 'W05_RUNE';
+        if (runeSel) runeSel.value = rid;
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      const socCntBtn = target.closest('[data-v41-ws-soc-cnt]') as HTMLElement | null;
+      if (socCntBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsTargetSockets = Math.max(1, Math.min(4, Number(socCntBtn.getAttribute('data-v41-ws-soc-cnt')) || 2));
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      if (target.closest('#btnV41BuyVendorBase')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const raw = (document.getElementById('selV41VendorBase') as HTMLSelectElement | null)?.value || _wsVendorSpec;
+        _wsVendorSpec = raw;
+        const [baseId, socStr] = raw.split(':');
+        const res = await v41.commitIntent({
+          kind: 'buy_vendor_base_v41',
+          expectedRev: v41.getSession().rev,
+          baseId,
+          guaranteedOpenSockets: Number(socStr) || 0,
+        });
+        if (res.ok) {
+          const newest = v41.getSession().inventory[v41.getSession().inventory.length - 1];
+          const g = globalThis as Record<string, any>;
+          if (newest && g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = newest.itemUid;
+          showToast('已购入灰白底材并载入祭坛目标槽！', 'gold');
+        } else {
+          showToast(`底材购买失败: ${res.errorCode}`, 'warn');
+        }
+        projectV41LoadoutToHostGameV4(v41);
+        renderV41MainInventoryWorkspace(v41);
+        renderV41MainWorkshopBench(v41);
+        renderV41AllPanelsDom();
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        return;
+      }
+
+      if (target.closest('#btnV41WsBatchSalvageUnlocked')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uids = v41
+          .getSession()
+          .inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty'))
+          .map((x) => x.itemUid);
+        if (uids.length > 0) {
+          const res = await v41.commitIntent({
+            kind: 'workshop_craft_v41',
+            expectedRev: v41.getSession().rev,
+            craft: { craftId: 'W10', itemUids: uids, confirmDestroySocketed: false },
+          });
+          if (res.ok) showToast(`已拆解 ${uids.length} 件装备并回收金币与奥术粉尘！`, 'gold');
+        }
+        projectV41LoadoutToHostGameV4(v41);
+        renderV41MainInventoryWorkspace(v41);
+        renderV41MainWorkshopBench(v41);
+        renderV41AllPanelsDom();
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        return;
+      }
+
+      if (target.closest('#btnV41WsQuickEquipRelic')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const sess = v41.getSession();
+        const defId = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value || 'v41_sunder_fire';
+        const relic = instantiateRelicByDefIdV41(defId, `v41_ws_relic_${sess.rev + 1}_${sess.relicSatchel.equippedRelics.length + 1}`);
+        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relic });
+        showToast(res.ok ? `已佩挂【${relic.label}】至 3×3 圣物匣！` : `圣物佩挂拒绝: ${res.errorCode}`, res.ok ? 'gold' : 'warn');
+        projectV41LoadoutToHostGameV4(v41);
+        renderV41MainInventoryWorkspace(v41);
+        renderV41MainWorkshopBench(v41);
+        renderV41AllPanelsDom();
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        return;
+      }
+
+      if (target.closest('#btnV41WsPreviewQuote')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      if (target.closest('#btnV41WsCommitCraft')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const intent = buildMainWorkshopIntentFromDom(v41);
+        const banner = document.getElementById('v41WsCommitResultBanner');
+        if (!intent) return;
+        const res = await v41.commitIntent(intent);
+        if (banner) {
+          banner.textContent = res.ok
+            ? `[锻造完成 · 存档版本 #${res.committedRev}] 工艺已原子生效并落盘至独立 v41 账本`
+            : `[${res.status}: ${res.errorCode}] 工艺未执行，原装备、通货与随机流游标零变动`;
+        }
+        projectV41LoadoutToHostGameV4(v41);
+        renderV41MainInventoryWorkspace(v41);
+        renderV41MainWorkshopBench(v41);
+        renderV41AllPanelsDom();
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+      }
+    },
+    true,
+  );
+
+  sec.addEventListener(
+    'change',
+    (ev) => {
+      const v41 = getActiveV41LiveSession();
+      if (!v41) return;
+      const t = ev.target as HTMLElement | null;
+      if (!t) return;
+      if (t.id === 'selV41WsTargetItem' || t.id === 'selV41WsCraftId') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+      } else if (t.id === 'selV41WsAffixOrGemParam' || t.id === 'selV41WsRuneOrJewelParam' || t.id === 'chkV41WsConfirmDisableRisk' || t.id === 'chkV41WsConfirmDestroySocketed') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        renderV41QuotePreviewDom(v41);
+      } else if (t.id === 'selV41VendorBase') {
+        _wsVendorSpec = (t as HTMLSelectElement).value;
+      }
+    },
+    true,
+  );
+}

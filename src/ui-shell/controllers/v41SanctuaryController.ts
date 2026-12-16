@@ -1,8 +1,7 @@
 /**
- * PerpetualDusk V4.1 (M4) · Full UI Cutover Interactive Event Controller
- * Handles Campfire v41 creation, PerpetualDuskChronicleDB_v41 reload, PD-CHRONICLE-V41- export/import
- * & legacy UNSUPPORTED_SAVE_SCHEMA rejection, host ChronicleRuntime hero synchronization,
- * 10-slot / 3-merc / 3x3 satchel / W01..W10 workshop & Grail/Codex.
+ * PerpetualDusk V4.1 · Single-Source Sanctuary Session, Archive & Main-View Orchestrator
+ * Coordinates V4.1 Campfire hero creation, PerpetualDuskChronicleDB_v41 reload, PD-CHRONICLE-V41- archive import/export,
+ * host ChronicleRuntime synchronization, and the unified V4.1 Inventory / Altar Workshop / Holy Grail / Codex views.
  */
 
 import {
@@ -10,20 +9,14 @@ import {
   createFreshPioneerSessionV41,
   FORMAL_CATALOG_V41,
   Game,
-  instantiateRelicByDefIdV41,
+  projectV41LoadoutToHostGameV4,
+  registerActiveV41SessionForHostV4,
   sessionFromEnvelopeV41,
   toEnvelopeDraftV41,
   V41LiveSession,
   type CharacterBuildSpecV4,
   type ClassIdV4,
-  type GemColorV41,
-  type GemIdV41,
-  type HeroEquipSlotV41,
-  type IntentV41,
-  type MercEquipSlotV41,
-  type RuneIdV41,
   type SaveDomainV4,
-  type WorkshopCraftSpecV41,
 } from '../../core-sim';
 import {
   decodeArchiveCodeToEnvelopeV41,
@@ -32,14 +25,16 @@ import {
   type IV41StorageAdapter,
 } from '../../storage-adapter';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
-import { switchMainTab } from './eventRouter';
 import { renderAll, showToast } from './hudAndViewsController';
-import { renderV41LoadoutSummaryDom } from './v4UiBridgeController';
+import { bindV41MainGrailEvents, renderV41MainGrailSanctuary } from './v41MainGrailController';
+import { bindV41MainInventoryEvents, renderV41MainInventoryWorkspace, resetV41MainInventoryUiState } from './v41MainInventoryController';
+import { bindV41MainWorkshopEvents, renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import {
   getActiveV41LiveSession,
   renderV41AllPanelsDom,
   renderV41GrailAndCodexDom,
 } from './v41SanctuaryDomRender';
+import { renderV41LoadoutSummaryDom } from './v4UiBridgeController';
 
 interface HostMasteryMapping {
   readonly classId: ClassIdV4;
@@ -90,6 +85,7 @@ function setGlobalV41Session(next: V41LiveSession): void {
   if (g.PerpetualDuskV41) {
     g.PerpetualDuskV41.session = next;
   }
+  registerActiveV41SessionForHostV4(next);
 }
 
 function makeGatewayForAdapter(adapter: IV41StorageAdapter) {
@@ -106,9 +102,20 @@ function makeGatewayForAdapter(adapter: IV41StorageAdapter) {
   };
 }
 
-function refreshAllV41Dom(): void {
+export function refreshAllV41Dom(): void {
+  const active = getActiveV41LiveSession();
+  if (active) {
+    registerActiveV41SessionForHostV4(active);
+    projectV41LoadoutToHostGameV4(active);
+  }
   renderV41LoadoutSummaryDom();
+  renderV41MainInventoryWorkspace(active);
+  renderV41MainWorkshopBench(active);
+  renderV41MainGrailSanctuary(active);
   renderV41AllPanelsDom();
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    renderAll();
+  }
 }
 
 export function openV41CampfireOverlay(): void {
@@ -122,10 +129,6 @@ export function closeV41CampfireOverlay(): void {
   document.getElementById('v41CampfireAndArchivePanel')?.classList.add('hidden');
 }
 
-/**
- * Synchronizes V4.1 character creation/restore with the host ChronicleRuntime & Game loop ONLY when
- * ChronicleRuntime is initialized (full browser runtime). Leaves isolated V4.1-only unit tests untouched.
- */
 export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCampfireToTown: boolean): void {
   const v41 = getActiveV41LiveSession();
   if (!v41) return;
@@ -165,6 +168,7 @@ export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCam
     }
   }
 
+  projectV41LoadoutToHostGameV4(v41);
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
     renderAll();
   }
@@ -208,45 +212,8 @@ export async function syncV41SessionFromHostHero(heroName: string, realm: string
   refreshAllV41Dom();
 }
 
-function buildWorkshopIntentFromDom(v41: V41LiveSession): IntentV41 | null {
-  const sess = v41.getSession();
-  const itemUid = (document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null)?.value || '';
-  const mode = (document.getElementById('selV41WsCraftId') as HTMLSelectElement | null)?.value || 'W01';
-  const paramA = (document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null)?.value || '';
-  const paramB = (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null)?.value || 'R01';
-  const confirmDisableRisk = Boolean((document.getElementById('chkV41WsConfirmDisableRisk') as HTMLInputElement | null)?.checked);
-  const confirmDestroySocketed = Boolean((document.getElementById('chkV41WsConfirmDestroySocketed') as HTMLInputElement | null)?.checked);
-
-  const gemId: GemIdV41 = paramA.startsWith('gem_') ? (paramA as GemIdV41) : 'gem_ruby_g1';
-  const gemColor: GemColorV41 = (gemId.split('_')[1] as GemColorV41 | undefined) ?? 'ruby';
-  const affixId = paramA.startsWith('v41_aff_') ? paramA : 'v41_aff_core_max_life';
-  const runeId: RuneIdV41 = paramB.startsWith('R') ? (paramB as RuneIdV41) : 'R01';
-  const jewelUid = paramB.startsWith('jewel:') ? paramB.slice('jewel:'.length) : (sess.wallet.jewels[0]?.jewelUid ?? '');
-
-  let craft: WorkshopCraftSpecV41;
-  if (mode === 'W01') craft = { craftId: 'W01', itemUid, affixId };
-  else if (mode === 'W02') craft = { craftId: 'W02', itemUid };
-  else if (mode === 'W03') craft = { craftId: 'W03', itemUid, gemColor };
-  else if (mode === 'W04') craft = { craftId: 'W04', itemUid, mode: 'deterministic_target', targetSockets: 2 };
-  else if (mode === 'W05_GEM') craft = { craftId: 'W05', itemUid, insert: { kind: 'gem', gemId } };
-  else if (mode === 'W05_RUNE') craft = { craftId: 'W05', itemUid, insert: { kind: 'rune', runeId } };
-  else if (mode === 'W05_JEWEL') craft = { craftId: 'W05', itemUid, insert: { kind: 'jewel', jewelUid } };
-  else if (mode === 'W06') craft = { craftId: 'W06', itemUid };
-  else if (mode === 'W07_GEM') craft = { craftId: 'W07', material: { kind: 'gem', gemId } };
-  else if (mode === 'W07_RUNE') craft = { craftId: 'W07', material: { kind: 'rune', outputRuneId: runeId === 'R01' ? 'R02' : runeId } };
-  else if (mode === 'W08') craft = { craftId: 'W08', itemUid, gemColor };
-  else if (mode === 'W09') craft = { craftId: 'W09', itemUid };
-  else craft = { craftId: 'W10', itemUids: itemUid ? [itemUid] : [], confirmDestroySocketed };
-
-  return {
-    kind: 'workshop_craft_v41',
-    expectedRev: sess.rev,
-    craft,
-    confirmDisableRisk,
-  };
-}
-
 export async function initOrRestoreV41BrowserSession(): Promise<void> {
+  resetV41MainInventoryUiState();
   const g = globalThis as Record<string, any>;
   if (g.PerpetualDuskV41) {
     g.PerpetualDuskV41.syncHostHeroFromV41 = (forceCreate = false, closeToTown = false) =>
@@ -255,6 +222,7 @@ export async function initOrRestoreV41BrowserSession(): Promise<void> {
   }
   const v41 = getActiveV41LiveSession();
   if (v41) {
+    registerActiveV41SessionForHostV4(v41);
     const res = await v41.reloadFromGateway();
     if (res.ok && v41.getSession().rev >= 1 && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) {
       syncHostHeroFromV41Session(false, false);
@@ -265,6 +233,10 @@ export async function initOrRestoreV41BrowserSession(): Promise<void> {
 
 export function bindV41SanctuaryUiEvents(): void {
   if (typeof document === 'undefined') return;
+  bindV41MainInventoryEvents();
+  bindV41MainWorkshopEvents();
+  bindV41MainGrailEvents();
+
   const g = globalThis as Record<string, any>;
   if (g.PerpetualDuskV41) {
     g.PerpetualDuskV41.syncHostHeroFromV41 = (forceCreate = false, closeToTown = false) =>
@@ -332,6 +304,7 @@ export function bindV41SanctuaryUiEvents(): void {
       catalog: FORMAL_CATALOG_V41,
       gateway: adapter ? makeGatewayForAdapter(adapter) : null,
     });
+    resetV41MainInventoryUiState();
     setGlobalV41Session(nextLive);
     syncHostHeroFromV41Session(true, true);
     const banner = document.getElementById('v41ArchiveStatusBanner');
@@ -394,164 +367,6 @@ export function bindV41SanctuaryUiEvents(): void {
     refreshAllV41Dom();
   });
 
-  document.getElementById('btnV41InvClaimStarter')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    await v41.commitIntent({ kind: 'claim_starter_provision', expectedRev: v41.getSession().rev });
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('btnV41InvRollDrop')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    const sess = v41.getSession();
-    await v41.commitIntent({
-      kind: 'claim_expedition_drop_v41',
-      expectedRev: sess.rev,
-      claimId: sess.claimWatermark + 1,
-      areaLevel: Math.max(12, sess.build.level),
-    });
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('btnV41BuyVendorBase')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    const raw = (document.getElementById('selV41VendorBase') as HTMLSelectElement | null)?.value || 'v41_base_15_throw_axe_norm:2';
-    const [baseId, socStr] = raw.split(':');
-    await v41.commitIntent({
-      kind: 'buy_vendor_base_v41',
-      expectedRev: v41.getSession().rev,
-      baseId,
-      guaranteedOpenSockets: Number(socStr) || 0,
-    });
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('btnV41SwapRings')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    await v41.commitIntent({ kind: 'swap_rings', expectedRev: v41.getSession().rev });
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('btnV41ClearNightmare')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty: 'nightmare' });
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('btnV41ClearHell')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty: 'hell' });
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('btnV41EquipRelic')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    const sess = v41.getSession();
-    const defId = (document.getElementById('selV41RelicCatalog') as HTMLSelectElement | null)?.value || '';
-    if (!defId) return;
-    const relic = instantiateRelicByDefIdV41(defId, `v41_ui_relic_${sess.rev + 1}_${sess.relicSatchel.equippedRelics.length + 1}`);
-    const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relic });
-    if (!res.ok) showToast(`圣物佩挂拒绝: ${res.errorCode}`, 'warn');
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('v41InventoryWorkspacePanel')?.addEventListener('click', async (ev) => {
-    const target = ev.target as HTMLElement | null;
-    if (!target) return;
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    const sess = v41.getSession();
-
-    const unequipBtn = target.closest('[data-v41-unequip-slot]') as HTMLElement | null;
-    if (unequipBtn) {
-      const slot = unequipBtn.getAttribute('data-v41-unequip-slot') as HeroEquipSlotV41;
-      await v41.commitIntent({ kind: 'unequip_hero_slot', expectedRev: sess.rev, slot, confirmDisableRisk: true });
-      refreshAllV41Dom();
-      return;
-    }
-    const unRelicBtn = target.closest('[data-v41-unequip-relic]') as HTMLElement | null;
-    if (unRelicBtn) {
-      const relicUid = unRelicBtn.getAttribute('data-v41-unequip-relic') || '';
-      await v41.commitIntent({ kind: 'unequip_relic', expectedRev: sess.rev, relicUid, confirmDisableRisk: true });
-      refreshAllV41Dom();
-      return;
-    }
-    const eqHeroBtn = target.closest('[data-v41-equip-hero]') as HTMLElement | null;
-    if (eqHeroBtn) {
-      const itemUid = eqHeroBtn.getAttribute('data-v41-equip-hero') || '';
-      const targetSlot = (eqHeroBtn.getAttribute('data-v41-slot') || 'mainHand') as HeroEquipSlotV41;
-      const res = await v41.commitIntent({ kind: 'equip_hero_item', expectedRev: sess.rev, itemUid, targetSlot, confirmDisableRisk: true });
-      if (!res.ok) showToast(`穿戴被拒绝: ${res.errorCode}`, 'warn');
-      refreshAllV41Dom();
-      return;
-    }
-    const eqMercBtn = target.closest('[data-v41-equip-merc]') as HTMLElement | null;
-    if (eqMercBtn) {
-      const itemUid = eqMercBtn.getAttribute('data-v41-equip-merc') || '';
-      const targetSlot = (eqMercBtn.getAttribute('data-v41-mslot') || 'mercWeapon') as MercEquipSlotV41;
-      const res = await v41.commitIntent({ kind: 'equip_merc_item', expectedRev: sess.rev, itemUid, targetSlot });
-      if (!res.ok) showToast(`佣兵穿戴被拒绝: ${res.errorCode}`, 'warn');
-      refreshAllV41Dom();
-      return;
-    }
-    const wsBtn = target.closest('[data-v41-focus-ws]') as HTMLElement | null;
-    if (wsBtn) {
-      const uid = wsBtn.getAttribute('data-v41-focus-ws') || '';
-      switchMainTab('workshop');
-      refreshAllV41Dom();
-      const sel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
-      if (sel && uid) sel.value = uid;
-    }
-  });
-
-  document.getElementById('btnV41WsPreviewQuote')?.addEventListener('click', () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    const intent = buildWorkshopIntentFromDom(v41);
-    const box = document.getElementById('v41WsPreviewDiffBox');
-    if (!intent || !box) return;
-    const before = v41.getCompiledLoadout();
-    const dry = v41.dryRunIntent(intent);
-    if (!dry.ok) {
-      box.textContent = dry.requiresRiskConfirmation
-        ? `[需风险确认 ${dry.riskCode}] 将导致槽位 ${dry.newlyDisabledSlots?.join(',')} 失活（勾选 confirmDisableRisk 后可合法提交保存，出征将被阻断）`
-        : `[预演拒绝 ${dry.errorCode}] 当前钱包、潜能、腐化锁或参数不满足工艺前置（零状态漂移）`;
-      return;
-    }
-    const after = dry.compiledLoadout;
-    box.textContent =
-      `[预演通过 · 零消耗] 生命 ${before.maxLife}→${after.maxLife} · 魔力 ${before.maxMana}→${after.maxMana}` +
-      ` · 主手W ${Math.round(before.mainHandCarrier?.effectivePhys ?? 0)}→${Math.round(after.mainHandCarrier?.effectivePhys ?? 0)}` +
-      ` · 护甲 ${before.liveArmor}→${after.liveArmor}` +
-      ` · 激活槽 ${before.heroWear.activeSlots.length}→${after.heroWear.activeSlots.length}/10 · 出征:${dry.canStartExpedition ? '允许' : '阻断'}`;
-  });
-
-  document.getElementById('btnV41WsCommitCraft')?.addEventListener('click', async () => {
-    const v41 = getActiveV41LiveSession();
-    if (!v41) return;
-    const intent = buildWorkshopIntentFromDom(v41);
-    const banner = document.getElementById('v41WsCommitResultBanner');
-    if (!intent) return;
-    const res = await v41.commitIntent(intent);
-    if (banner) {
-      banner.textContent = res.ok
-        ? `[CAS COMMITTED · Rev #${res.committedRev}] 工艺已完成并持久化至独立 v41 库`
-        : `[${res.status}: ${res.errorCode}] 工艺未提交，原会话与 RNG 游标零变动`;
-    }
-    refreshAllV41Dom();
-  });
-
-  document.getElementById('selV41GrailRarityFilter')?.addEventListener('change', renderV41GrailAndCodexDom);
-  document.getElementById('btnV41GrailToCodex')?.addEventListener('click', () => {
-    switchMainTab('codex');
-    renderV41GrailAndCodexDom();
-  });
   document.getElementById('selV41CodexSection')?.addEventListener('change', renderV41GrailAndCodexDom);
   document.getElementById('selV41CodexMastery')?.addEventListener('change', renderV41GrailAndCodexDom);
   document.getElementById('selV41CodexActionBase')?.addEventListener('change', renderV41GrailAndCodexDom);
