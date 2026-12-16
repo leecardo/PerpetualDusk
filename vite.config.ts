@@ -42,11 +42,22 @@ function perpetualDuskSpritePlugin(inlineWebp: boolean): Plugin {
   };
 }
 
+function resolveReleaseVersion(): string {
+  const envVersion = (process.env.APP_VERSION || process.env.VITE_APP_VERSION || '').trim();
+  if (envVersion) return envVersion;
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
+  return String(pkg.version || '0.0.0').trim();
+}
+
 export default defineConfig((): import('vite').UserConfig => {
   const isSingleFile = process.env.BUILD_TARGET === 'singlefile';
+  const releaseVersion = resolveReleaseVersion();
 
   return {
     base: './',
+    define: {
+      __APP_RELEASE_VERSION__: JSON.stringify(releaseVersion),
+    },
     esbuild: {
       jsxFactory: 'h',
       jsxFragment: 'Fragment',
