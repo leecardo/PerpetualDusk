@@ -1647,8 +1647,8 @@ export const Stage9Runtime: any = {
       const t = b.getAttribute('data-dock-tab');
       const act = t === tabId;
       b.className = (act
-        ? 'dock-tab-btn px-2.5 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold'
-        : 'dock-tab-btn px-2.5 py-1 rounded bg-stone-900 border border-stone-800 ' + (t === 'codex' ? 'text-[#d6be8a]' : 'text-stone-300')) + (wasHidden && !act ? ' hidden' : '');
+        ? 'dock-tab-btn min-h-[38px] px-2.5 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold'
+        : 'dock-tab-btn min-h-[38px] px-2.5 py-1 rounded bg-stone-900 border border-stone-800 ' + (t === 'codex' ? 'text-[#d6be8a]' : 'text-stone-300')) + (wasHidden && !act ? ' hidden' : '');
     });
   },
 
@@ -1938,11 +1938,12 @@ export const Stage9Runtime: any = {
         }
         if (hasHeroNow) {
           if (e.altKey) {
-            const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '4': 'gambit', '5': 'grail' };
+            const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '4': 'character', '5': 'grail' };
             if (tabs[e.key]) {
               e.preventDefault();
               if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.closeCampfireHall();
               switchMainTab(tabs[e.key]);
+              if (e.key === '4') document.querySelector<HTMLElement>('[data-char-subtab="tactics"]')?.click();
             }
             return;
           }
@@ -1970,10 +1971,11 @@ export const Stage9Runtime: any = {
       }
 
       if (e.altKey) {
-        const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '3_num': 'workshop', '4': 'gambit', '5': 'grail' };
+        const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '3_num': 'workshop', '4': 'character', '5': 'grail' };
         if (tabs[e.key]) {
           e.preventDefault();
           switchMainTab(tabs[e.key]);
+          if (e.key === '4') document.querySelector<HTMLElement>('[data-char-subtab="tactics"]')?.click();
         }
         return;
       }

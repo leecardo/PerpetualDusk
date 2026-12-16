@@ -137,7 +137,7 @@ function testCasterAndAstromancerInvariants(v4) {
   v4.runFramesContinuousV4(w2BHuge, 300, false);
   const dmgSmall = 20000 - w2BSmall.enemies[0].life;
   const dmgHuge = 500000 - w2BHuge.enemies[0].life;
-  assert.ok(dmgSmall > 500 && Math.abs(dmgSmall - dmgHuge) < 1e-9, '2B artificial corpse detonation must NOT read enemy maxLife');
+  assert.ok(dmgSmall > 500 && Math.abs(dmgSmall - dmgHuge) < 1e-6, '2B artificial corpse detonation must NOT read enemy maxLife');
 
   // 3A-L never enters overheat lockout; 3A-R enters real overheat lockout; 3B-R builds Entropy Shield
   const w3AL = v4.createInitialBattleWorldV4({

@@ -239,7 +239,7 @@ export function buildStandbyPreviewSlotV4(pri: string, sec: string, standbyDag: 
 }
 
 export function createRouteStarterWeaponV4(pri: string, docCode = 'A'): { weapon: any; companionOffhand: any | null } {
-  const doc = docCode === 'B' ? 'B' : 'A';
+  const doc = docCode === 'C' ? 'C' : docCode === 'B' ? 'B' : 'A';
   let spec: { baseId: string; soc: number; name: string; dmgOverride?: [number, number] };
   let companionOffhand: any | null = null;
   if (pri === 'valkyrie_ranger' && doc === 'B') {
@@ -259,13 +259,17 @@ export function createRouteStarterWeaponV4(pri: string, docCode = 'A'): { weapon
   } else if (pri === 'shadow_assassin') {
     spec = { baseId: 'wrist_blade', soc: 2, name: doc === 'B' ? '夜帷学徒的武学腕刃' : '夜帷学徒的粗铁腕刃' };
   } else if (pri === 'zealot_penitent') {
-    spec = { baseId: 'crystal_sword', soc: 2, name: '修道院学徒的粗铁长剑' };
+    spec = doc === 'C'
+      ? { baseId: 'colossus_blade', soc: 2, name: '修道院学徒的粗铁巨剑', dmgOverride: [10, 22] }
+      : { baseId: 'crystal_sword', soc: 2, name: '修道院学徒的粗铁长剑' };
   } else if (pri === 'holy_crusader') {
     spec = doc === 'B' ? { baseId: 'flail', soc: 2, name: '圣堂学徒的粗铁连枷' } : { baseId: 'crystal_sword', soc: 2, name: '圣堂学徒的仪式长剑' };
   } else if (pri === 'primal_druid') {
     spec = doc === 'B'
       ? { baseId: 'elder_feral_staff', soc: 2, name: '荒野学徒的铁木兽杖', dmgOverride: [8, 17] }
-      : { baseId: 'oaken_wand', soc: 2, name: '荒野学徒的焦木图腾杖', dmgOverride: [4, 9] };
+      : doc === 'C'
+        ? { baseId: 'elder_feral_staff', soc: 2, name: '荒野学徒的唤兽图腾杖', dmgOverride: [6, 13] }
+        : { baseId: 'oaken_wand', soc: 2, name: '荒野学徒的焦木图腾杖', dmgOverride: [4, 9] };
   } else if (pri === 'necrotic_artifice') {
     spec = { baseId: 'oaken_wand', soc: 2, name: '拉斯玛学徒的枯木骨杖', dmgOverride: [4, 9] };
   } else {

@@ -9,8 +9,10 @@
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -41,15 +43,18 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
     // Strictly enforce isolated 'C' base on all 8B morph actions
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'Q') {
+      world.hero.secondaryResource = 0;
       const isBearR = pools.activeBranch === 'R';
       if (isBearR) {
+        const bearArmorScale = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.16, 150) / 180;
         return {
           ...draft,
           baseKind: 'C',
           totalSegments: 1,
           segmentWeight: 1.0,
-          routeMultiplier: draft.routeMultiplier * 1.85,
+          routeMultiplier: draft.routeMultiplier * (1.85 + bearArmorScale) * uBoost,
           interruptibleFrames: false,
         };
       }
@@ -62,9 +67,10 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         totalActionFrames: 15,
         windupFrames: 3,
         segmentWeight: 0.42,
+        routeMultiplier: draft.routeMultiplier * uBoost,
         payMode: 'startup',
         interruptibleFrames: true,
-        allowMidSequenceRetarget: pools.awakeningUnlocked,
+        allowMidSequenceRetarget: true,
       };
     }
     return {
@@ -72,6 +78,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       baseKind: 'C',
       totalSegments: 1,
       segmentWeight: 1.0,
+      routeMultiplier: draft.routeMultiplier * uBoost,
       manaCost: slot === 'P' ? 0 : undefined,
     } as CreateActionParamsV4;
   },
@@ -85,10 +92,15 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): void {
     // P builds +1 Ferocity strictly on effective hit; Q segments heal slightly via feral leech
     if (action.slot === 'P') {
-      // frameStepper already grants +1 on '*_gen' tags; clamp cleanly
-      world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource);
+      world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
     } else if (action.slot === 'Q') {
-      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + 6);
+      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + 6 + Math.floor(pools.effectiveSlotLevels.U * 1.2));
+      if (pools.activeBranch === 'R' && _target) {
+        _target.sunderedArmor = true;
+        const quakeRaw = (24 + world.build.level * 2.2 + pools.effectiveSlotLevels.Q * 3.8 + computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.14, 120)) * (1 + pools.effectiveSlotLevels.U * 0.025);
+        const effQuake = resolveSubEntityDamageAgainstEnemyV4(world, _target, quakeRaw, 'phys', world.hero.sourcePenetration, true);
+        _target.life = Math.max(0, _target.life - effQuake);
+      }
       if (pools.awakeningUnlocked && action.currentSegment === action.totalSegments - 1) {
         world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
         const curCd = world.cooldownEndFrames['8b_predator_pounce'] ?? 0;

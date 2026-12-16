@@ -288,6 +288,9 @@ export function validateBuildSpecV4(
   (['P', 'Q', 'T', 'U'] as const).forEach((s) => {
     const v = build.primaryPoints[s];
     checkFiniteNonNeg(v, `primaryPoints.${s}`, issues);
+    if (Number.isFinite(v) && !Number.isInteger(v)) {
+      issues.push({ code: 'NON_INTEGER_POINTS', fieldPath: `primaryPoints.${s}`, message: `Slot ${s} points must be integer` });
+    }
     if (v > V4_POINT_BUDGET.slotCaps[s]) {
       issues.push({ code: 'PRIMARY_SLOT_OVER_CAP', fieldPath: `primaryPoints.${s}`, message: `Slot ${s} exceeds cap ${V4_POINT_BUDGET.slotCaps[s]}` });
     }
@@ -301,6 +304,9 @@ export function validateBuildSpecV4(
   (['r', 't', 'inh', 'k'] as const).forEach((col) => {
     const v = build.secondaryPoints[col];
     checkFiniteNonNeg(v, `secondaryPoints.${col}`, issues);
+    if (Number.isFinite(v) && !Number.isInteger(v)) {
+      issues.push({ code: 'NON_INTEGER_POINTS', fieldPath: `secondaryPoints.${col}`, message: `Column ${col} points must be integer` });
+    }
     if (v > V4_POINT_BUDGET.secondaryColumnCap) {
       issues.push({ code: 'SECONDARY_COL_OVER_15', fieldPath: `secondaryPoints.${col}`, message: `Column ${col} exceeds 15` });
     }
@@ -309,6 +315,16 @@ export function validateBuildSpecV4(
   if (secSum > V4_POINT_BUDGET.maxSecondaryHardPoints) {
     issues.push({ code: 'SECONDARY_POOL_OVER_35', fieldPath: 'secondaryPoints', message: `Secondary points ${secSum} > 35` });
   }
+  if (build.level < V4_POINT_BUDGET.secondaryUnlockLevel && secSum > 0) {
+    issues.push({ code: 'SECONDARY_LOCKED_BEFORE_LV10', fieldPath: 'secondaryPoints', message: `Secondary points locked before Lv.${V4_POINT_BUDGET.secondaryUnlockLevel}` });
+  }
+  (['str', 'dex', 'vit', 'ene'] as const).forEach((attr) => {
+    const av = build.allocatedAttributes[attr];
+    checkFiniteNonNeg(av, `allocatedAttributes.${attr}`, issues);
+    if (Number.isFinite(av) && !Number.isInteger(av)) {
+      issues.push({ code: 'NON_INTEGER_ATTR', fieldPath: `allocatedAttributes.${attr}`, message: `Attribute ${attr} must be integer` });
+    }
+  });
 
   if (build.secondary.kind === 'dual_class') {
     if (build.secondary.secondaryClassId === build.primaryClassId) {

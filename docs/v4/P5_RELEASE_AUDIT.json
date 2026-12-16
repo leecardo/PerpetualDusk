@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 185,
+  "v4FilesAudited": 196,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 228,
+  "totalSrcFilesClean": 232,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -44,9 +44,9 @@
       "baselineLabel": "3A+1A (含星轨雷暴有向契印 k=4)",
       "ablatedMechanismZh": "单变量消融有向契印机制 (k: 4 -> 0)",
       "metricName": "totalBossDamage900F",
-      "baselineValue": 26256.9,
-      "ablatedValue": 25667.9,
-      "deltaRatio": 0.022,
+      "baselineValue": 33250.5,
+      "ablatedValue": 30565.5,
+      "deltaRatio": 0.081,
       "expectedHypothesisZh": "消融有向契印后，周期契印脉冲消失，同阶段持续输出显著下降",
       "passed": true
     },
@@ -56,9 +56,9 @@
       "baselineLabel": "4B+5A (沸血自燃光环开启)",
       "ablatedMechanismZh": "关闭沸血双阈值自燃牺牲机制 (selfBurnEnabled -> false)",
       "metricName": "totalBossAndPackDamage750F",
-      "baselineValue": 44606.6,
-      "ablatedValue": 42775.4,
-      "deltaRatio": 0.041,
+      "baselineValue": 62044,
+      "ablatedValue": 47550.8,
+      "deltaRatio": 0.234,
       "expectedHypothesisZh": "关闭自燃牺牲后，范围燃血灼烧输出消失且主角自损停止（输出下降、剩余血量上升）",
       "passed": true
     },
@@ -68,9 +68,9 @@
       "baselineLabel": "5A+3B (冥思回蓝支撑祝锤阵列)",
       "ablatedMechanismZh": "移除回蓝光环/秘法续航补给 (24/s -> 5/s)",
       "metricName": "manaSupplyToDemandRatio",
-      "baselineValue": 0.768,
-      "ablatedValue": 0.41,
-      "deltaRatio": 0.466,
+      "baselineValue": 1.463,
+      "ablatedValue": 0.437,
+      "deltaRatio": 0.701,
       "expectedHypothesisZh": "移除回蓝续航机制后，魔力供需比显著下降并触发低蓝回退节奏",
       "passed": true
     },
@@ -80,9 +80,9 @@
       "baselineLabel": "6B+2B (铁靴 K 基础凤凰踢终结)",
       "ablatedMechanismZh": "卸除重铁靴底材基数 (equippedBootPhys: 145 -> 15，武器基数不变)",
       "metricName": "totalFinisherDamage750F",
-      "baselineValue": 20187.1,
-      "ablatedValue": 7150.9,
-      "deltaRatio": 0.646,
+      "baselineValue": 31816.9,
+      "ablatedValue": 17089.3,
+      "deltaRatio": 0.463,
       "expectedHypothesisZh": "五基础严格隔离下，削减铁靴 K 基数显著降低凤凰踢终结输出且不被主手武器基数掩盖",
       "passed": true
     },
@@ -104,17 +104,17 @@
       "baselineLabel": "8B+1A (狼人多段狂袭挂载付费电弧触发)",
       "ablatedMechanismZh": "移除挂载的付费命中电弧触发器",
       "metricName": "paidTriggerFiredAndDamage",
-      "baselineValue": 26368,
-      "ablatedValue": 23680,
-      "deltaRatio": 0.102,
+      "baselineValue": 35390.8,
+      "ablatedValue": 32606.8,
+      "deltaRatio": 0.079,
       "expectedHypothesisZh": "移除付费命中触发器后，触发器成功次数归零且总爆发伤害与蓝耗同步下降",
       "passed": true
     }
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 1.68,
-    "singleCoreFps": 428565
+    "elapsed8hSec": 2.62,
+    "singleCoreFps": 274772
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

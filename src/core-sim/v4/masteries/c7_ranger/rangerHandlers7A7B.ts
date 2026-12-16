@@ -37,9 +37,10 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
     const target = world.enemies.find((e) => e.life > 0);
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'T') {
       if (target) target.markedPrey = true;
-      if (pools.awakeningUnlocked) {
+      if (pools.awakeningUnlocked || pools.effectiveSlotLevels.T >= 5) {
         world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
       }
       return 'handled_instant';
@@ -48,6 +49,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
       return {
         ...draft,
+        routeMultiplier: draft.routeMultiplier * uBoost,
         spawnsProjectile: true,
         projectileConfig: { count: 1, pierce: 2, chain: 0, split: 0, returnFlight: false },
       };
@@ -58,13 +60,14 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (pools.activeBranch === 'R') {
         return {
           ...draft,
-          routeMultiplier: draft.routeMultiplier * (1.35 + aim * 0.25),
+          routeMultiplier: draft.routeMultiplier * (1.35 + aim * 0.25) * uBoost,
           spawnsProjectile: true,
           projectileConfig: { count: 1, pierce: 3, chain: 0, split: 0, returnFlight: false },
         };
       }
       return {
         ...draft,
+        routeMultiplier: draft.routeMultiplier * uBoost,
         spawnsProjectile: true,
         projectileConfig: {
           count: 5,
@@ -76,7 +79,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         },
       };
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };
 
@@ -101,10 +104,25 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
     const isReturnR = pools.activeBranch === 'R';
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
+    let caughtAxesBonus = 0;
+    if (isReturnR) {
+      for (const tr of Object.values(world.projectileBatches)) {
+        if (tr.caughtReturningAxes > 0) {
+          caughtAxesBonus += tr.caughtReturningAxes;
+          tr.caughtReturningAxes = 0;
+        }
+      }
+      if (caughtAxesBonus > 0) {
+        world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + Math.min(2, caughtAxesBonus));
+      }
+    }
+    const catchMult = 1 + Math.min(0.45, caughtAxesBonus * 0.15);
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
       return {
         ...draft,
+        routeMultiplier: draft.routeMultiplier * uBoost * catchMult,
         spawnsProjectile: true,
         projectileConfig: isReturnR
           ? { count: 1, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true }
@@ -116,13 +134,13 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.secondaryResource = pools.awakeningUnlocked ? 1 : 0;
       return {
         ...draft,
-        routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2),
+        routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2) * uBoost * catchMult,
         spawnsProjectile: true,
         projectileConfig: isReturnR
           ? { count: 2, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true, allowScatterFocusExtraHit: true }
           : { count: 1, pierce: 1, chain: 3, split: 3, returnFlight: false },
       };
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };

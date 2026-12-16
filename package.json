@@ -33,7 +33,8 @@
     "test:v41-ui-integrity": "node scripts/v41/test_v41_full_ui_integrity.mjs",
     "test:v41-p0-bridge": "node scripts/v41/test_v41_p0_bridge_and_whitelists.mjs",
     "test:v41-p2-affixes": "node scripts/v41/test_v41_phase2_affixes.mjs",
-    "test:v41-p3-uniques-relics-merc": "node scripts/v41/test_v41_phase3_uniques_relics_merc.mjs"
+    "test:v41-p3-uniques-relics-merc": "node scripts/v41/test_v41_phase3_uniques_relics_merc.mjs",
+    "test:v4-roadmap05": "node scripts/v4/test_v4_roadmap_05_regression.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

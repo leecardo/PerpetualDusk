@@ -15,6 +15,7 @@ import type { CombatEventV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { stepKeystoneTemplateV4, type KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { repositionPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -175,8 +176,13 @@ function executeDirectionalKeystonePayoff(
     return draft;
   }
 
-  // Generic directional keystone payoff across remaining pairs & class expertises
-  target.life = Math.max(0, target.life - Math.round(28 * kScale));
+  // Scaled directional keystone payoff routed through standard resistance & penetration pipeline (eliminates flat 28*kScale!)
+  const scaledPayoff = Math.round((22 + world.build.level * 3.0 + draft.effectiveSkillLevel * 3.2) * kScale);
+  const effPayoff = resolveSubEntityDamageAgainstEnemyV4(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration, true);
+  target.life = Math.max(0, target.life - effPayoff);
+  if (cfg.template === 'ActualPaid' || cfg.template === 'Upkeep') {
+    world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round((16 + world.build.level * 0.6) * kScale));
+  }
   events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: `keystone_${cfg.adaptationId}` });
   return draft;
 }
@@ -203,6 +209,14 @@ export function applyDirectedKeystoneOnActionV4(
 
   const activeSynergyAllies = world.companions.filter((u) => u.state === 'ACTIVE' && (u.category === 'Beast' || u.category === 'Undead' || u.category === 'Mercenary'));
 
+  const secondaryZoneActive = Boolean(
+    world.hero.activeAuraId ||
+    world.hero.shield > 0 ||
+    world.persistentObjects.length > 0 ||
+    world.companions.some((u) => u.state === 'ACTIVE') ||
+    world.triggers.length > 0 ||
+    pools.effectiveInheritanceLevel > 0,
+  );
   const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
     frame: world.frame,
     isRootAction: true,
@@ -211,7 +225,7 @@ export function applyDirectedKeystoneOnActionV4(
     hasValidTarget: Boolean(target),
     currentMana: world.hero.mana,
     primaryZoneActive: world.persistentObjects.some((o) => o.terminationReason === null) || world.projectiles.length > 0 || Boolean(draft.spawnsProjectile),
-    secondaryZoneActive: true,
+    secondaryZoneActive,
     hasActiveAliveSynergyUnit: activeSynergyAllies.length > 0,
     transformChargeReady: chargeReady,
   });
@@ -219,4 +233,39 @@ export function applyDirectedKeystoneOnActionV4(
   if (!res.fired || !target) return draft;
 
   return executeDirectionalKeystonePayoff(world, cfg, draft, events, kScale, isNonWeaponPlus4C, activeSynergyAllies, target);
+}
+
+export function triggerDirectedKeystoneOnDefenseEventV4(
+  world: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  defenseEvent: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken',
+  attacker: SimBattleWorldV4['enemies'][number],
+  events: CombatEventV4[],
+): boolean {
+  const cfg = world.keystoneConfig;
+  if (!cfg || !pools.keystoneActive || cfg.template !== 'DefenseReaction') return false;
+  if (attacker.life <= 0) return false;
+  const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
+    frame: world.frame,
+    hasValidTarget: attacker.life > 0,
+    currentMana: world.hero.mana,
+    defenseEvent,
+  });
+  if (!res.fired) return false;
+  const hK = pools.effectiveSecondaryColumns.k;
+  const kScale = 1 + hK * 0.03;
+  const counterBase = Math.max(24, (22 + world.build.level * 3.8 + world.hero.liveArmor * 0.08) * kScale);
+  attacker.life = Math.max(0, attacker.life - Math.round(counterBase));
+  world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round(18 * kScale));
+  events.push({
+    frame: world.frame,
+    eventSeq: world.nextEventSeq++,
+    rootId: `def_${world.nextRootSeq++}`,
+    parentEventId: null,
+    kind: 'trigger_evaluated',
+    actorId: 'hero',
+    targetId: attacker.id,
+    detail: `keystone_defense_${defenseEvent}_${cfg.adaptationId}`,
+  });
+  return true;
 }

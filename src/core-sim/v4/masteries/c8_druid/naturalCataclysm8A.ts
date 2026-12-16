@@ -9,6 +9,7 @@
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import {
   detonatePersistentObjectLossyV4,
@@ -16,6 +17,15 @@ import {
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+function applyCalderaDetonationSplash(world: SimBattleWorldV4, origin: { x: number; y: number }, rawDmg: number): void {
+  if (rawDmg <= 0) return;
+  for (const e of world.enemies) {
+    if (e.life <= 0 || Math.hypot(e.x - origin.x, e.y - origin.y) > 4.5) continue;
+    const eff = resolveSubEntityDamageAgainstEnemyV4(world, e, rawDmg, 'fire', world.hero.sourcePenetration, true);
+    e.life = Math.max(0, e.life - eff);
+  }
+}
 
 export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '8A',
@@ -83,13 +93,16 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return 'handled_instant';
     }
 
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
     if (slot === 'Q' || (slot === 'P' && activeFields.length < (isCalderaR ? 1 : 3))) {
       if (isCalderaR && slot === 'Q' && activeFields.length === 1) {
-        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog);
-        if (detDmg > 0) target.life = Math.max(0, target.life - detDmg);
+        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog) * uBoost;
+        applyCalderaDetonationSplash(world, target, detDmg);
       }
       const maxGroup = isCalderaR ? 1 : 3;
-      const baseScalar = (isCalderaR ? 78 : 34) * (pools.awakeningUnlocked ? 1.25 : 1.0);
+      const slotLvl = slot === 'Q' ? pools.effectiveSlotLevels.Q : pools.effectiveSlotLevels.P;
+      const scaledCore = isCalderaR ? (42 + world.build.level * 1.6 + slotLvl * 4.2) : (22 + world.build.level * 0.9 + slotLvl * 2.5);
+      const baseScalar = scaledCore * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost;
       spawnOrMaintainPersistentObjectV4(
         world.persistentObjects,
         {
@@ -116,6 +129,6 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return 'handled_instant';
     }
 
-    return { ...draft, spawnsPersistentKind: undefined };
+    return { ...draft, spawnsPersistentKind: undefined, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };

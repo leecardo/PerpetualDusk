@@ -125,6 +125,23 @@ export function createCommittedActionV4(p: CreateActionParamsV4): ActiveActionIn
   };
 }
 
+export function createInstantRecoveryActionV4(
+  p: CreateActionParamsV4,
+  recoveryFrames?: number,
+): ActiveActionInstanceV4 {
+  const dur = Math.max(1, Math.floor(recoveryFrames ?? p.totalActionFrames));
+  const act = createCommittedActionV4({
+    ...p,
+    windupFrames: 1,
+    totalActionFrames: dur,
+    totalSegments: 1,
+  });
+  act.currentSegment = act.totalSegments;
+  act.phase = 'derive';
+  act.endFrame = p.frame + dur;
+  return act;
+}
+
 export function interruptActionIfControlledV4(
   action: ActiveActionInstanceV4,
   isHardControlled: boolean,

@@ -72,6 +72,10 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (!target) return draft;
     const hammers = world.persistentObjects.filter((o) => o.kind === 'hammer' && o.terminationReason === null);
 
+    const auraMult = world.hero.activeAuraId === '5a_aura_concentration'
+      ? (1.14 + pools.effectiveSlotLevels.U * 0.025)
+      : 1.0;
+    const awkMult = pools.awakeningUnlocked ? 1.22 : 1.0;
     if (slot === 'T') {
       for (const h of hammers) {
         repositionPersistentObjectV4(h, { x: target.x, y: target.y }, world.frame, world.terminationsLog);
@@ -80,22 +84,23 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     if (slot === 'P') {
       const cap = pools.activeBranch === 'R' ? 5 : 3;
+      const hammerBase = (24 + 1.4 * world.build.level + pools.effectiveSlotLevels.P * 3.8) * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (pools.activeBranch === 'R' ? 200 : 125),
         periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: '5a_hammers', maxGroupInstances: cap,
-        element: 'magic', basePulseScalar: 34 + 1.5 * world.build.level, radius: 4, remainingCharges: null, terminationReason: null,
+        element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
       }, false, world.terminationsLog);
       return 'handled_instant';
     }
     if (slot === 'Q' && pools.activeBranch !== 'R' && hammers.length > 0) {
       let recallSum = 0;
       for (const h of hammers) {
-        recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, 0.75, world.terminationsLog);
+        recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
       target.life = Math.max(0, target.life - recallSum);
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },
 };
 
@@ -127,14 +132,18 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 | 'handled_instant' {
     if (slot === 'U') {
       ensureBaselineAuraReserved(world, '5b_aura_bastion_thorns');
+      world.hero.shieldBlockChance = Math.min(0.75, Math.max(world.hero.shieldBlockChance, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01);
       return 'handled_instant';
     }
+    const auraMult = world.hero.activeAuraId === '5b_aura_bastion_thorns'
+      ? (1.12 + pools.effectiveSlotLevels.U * 0.026)
+      : 1.0;
     // Strictly enforce isolated Shield base 'B' on all 5B attacks
     if (slot === 'T' && pools.activeBranch === 'R') {
       // Active Thorns outlet against low-attack-frequency bosses (never fabricates on_damaged!)
       const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.22, 180);
       const tgt = world.enemies.find((e) => e.life > 0);
-      if (tgt) tgt.life = Math.max(0, tgt.life - (45 + thornsActiveBonus));
+      if (tgt) tgt.life = Math.max(0, tgt.life - Math.round((45 + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * auraMult));
       if (pools.awakeningUnlocked) world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + 60);
       return 'handled_instant';
     }
@@ -142,13 +151,17 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const stacks = world.hero.secondaryResource;
       world.hero.secondaryResource = 0;
       const armorBonusRatio = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.15, 140) / 200;
+      const awkBoost = (pools.awakeningUnlocked && pools.activeBranch !== 'R') ? 1.22 : 1.0;
+      if (pools.awakeningUnlocked && pools.activeBranch !== 'R') {
+        world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + Math.round(32 + world.hero.liveArmor * 0.04));
+      }
       return {
         ...draft,
         baseKind: 'B',
-        routeMultiplier: draft.routeMultiplier * (1 + 0.18 * stacks + armorBonusRatio),
+        routeMultiplier: draft.routeMultiplier * (1 + 0.18 * stacks + armorBonusRatio) * auraMult * awkBoost,
       };
     }
-    return { ...draft, baseKind: 'B' };
+    return { ...draft, baseKind: 'B', routeMultiplier: draft.routeMultiplier * auraMult };
   },
 
   onEffectiveSegmentHit(

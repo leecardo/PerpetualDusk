@@ -239,9 +239,47 @@ export const ChronicleRuntime: any = {
     if (!sl || sl.isStandbyPreview) return;
     captureLiveGameIntoSlotAndRealmV4(sl, this.getActiveRealmObj(), this.itemsLedger, (it, rk, sc) => this.registerLedgerItem(it, rk, sc));
   },
+  resetClassCombatResources() {
+    this.arcaneHeat = 25;
+    this.orbitingHammers = 0;
+    this.martialCharges = 0;
+    this.activeSentries = 0;
+    this.smiteCounter = 0;
+    this.trapOverloadCharges = 0;
+    this.corpsesOnStage = 0;
+    const c: any = Game.combat;
+    if (c) {
+      if (c.hero) c.hero.absorbShield = 0;
+      c.absorbShieldTicks = 0;
+      c.tacticalManeuverCd = 0;
+      c.tacticalManeuverBuffTicks = 0;
+      c.penitentRage = 0;
+      c.heavySlamStage = 0;
+      c.rangerPoiseStacks = 0;
+      c.druidPrimalStacks = 0;
+      c.elemBuildStacks = 0;
+      c.stormShieldTicks = 0;
+      c.gravityWardTicks = 0;
+      c.timeDilationTicks = 0;
+      c.holyShieldBuffTicks = 0;
+      c.consecrationTicks = 0;
+      c.shadowFadeTicks = 0;
+      c.qiCycleTicks = 0;
+      c.arrowRainTicks = 0;
+      c.packStampedeCd = 0;
+      c.hurricaneArmorTicks = 0;
+      c.feralRageTicks = 0;
+      c.queuedManualSkill = null;
+      c.recentDmgWindow = [];
+      c.liveTotalDps = 0;
+      c.liveHeroDps = 0;
+      c.liveMercDps = 0;
+    }
+  },
   loadSlotIntoLiveGame(targetSlotId: string, skipCapture = false) {
     if (!skipCapture) this.captureLiveGameIntoActiveSlot();
     GheedGambleRuntime.lastBlueAmuletIlvl = null;
+    this.resetClassCombatResources();
     if (!this.hasActiveCharacter()) {
       this.activeSlotId = '';
       applyEmptyLiveGameResetV4();

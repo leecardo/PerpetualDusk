@@ -32,6 +32,7 @@ import {
   syncSlotCharBuildV2,
 } from '../v4/hostSession/shellMasteryProjectionV4';
 import { getActiveSlotBranchProfileV4 } from '../v4/hostSession/v4BranchIdentityV4';
+import { getClassExpertiseViewV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
@@ -1345,12 +1346,16 @@ export function getHeroAggregatedStats() {
       s3 = Math.min(s3, rem);
     }
     const secTotal = s0 + s1 + s2 + s3;
-    const secDoc = b.secDoctrine === 'B' ? 'B' : 'A';
+    const rawSecDoc = String(b.secDoctrine || 'A').toUpperCase();
+    const secDoc = rawSecDoc === 'C' ? 'C' : rawSecDoc === 'B' ? 'B' : 'A';
     const isManifest = secTotal >= 18;
     const drCapHere = activeMastery === 'shadow_assassin' ? 60 : 50;
     const secKey = activeSlotObj.secondaryMastery || 'horadric_arcanist';
+    const isExpertiseMode = b.secMode === 'class_expertise' || secKey === activeMastery;
     syncSlotCharBuildV2(activeSlotObj);
-    const secDocV2 = getSecondaryDoctrineV2(secKey, b.secDoctrine || secDoc);
+    const secDocV2 = isExpertiseMode
+      ? getClassExpertiseViewV4(activeMastery, b.doctrine || 'A', b.secInhChoiceId)
+      : getSecondaryDoctrineV2(secKey, secDoc);
     const v2SecStats = createEmptyAggregatedStatsV2();
     const secNodeRanks = [s0, s1, s2];
     for (let ni = 0; ni < 3; ni++) {

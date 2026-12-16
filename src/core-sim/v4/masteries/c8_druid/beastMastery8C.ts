@@ -17,14 +17,17 @@ function ensure8CPackInitialized(world: SimBattleWorldV4, pools: EvaluatedSkillP
   const beasts = world.companions.filter((u) => u.category === 'Beast');
   if (beasts.length > 0) return;
   const cap = world.hero.summonCap;
+  const lvlScale = 0.55 + (world.build.level - 1) * 0.032;
+  const skillScale = 1 + pools.effectiveSlotLevels.Q * 0.045 + pools.effectiveSlotLevels.U * 0.035;
+  const unitScale = Math.max(0.65, lvlScale * skillScale);
 
   if (pools.activeBranch === 'R') {
     // Multi-species symbiosis: Wolf(2) + Guard Bear(3) + Raven(1) = 6 (+ Vine(1) if cap >= 7)
     const roster: Array<[string, 'wolf' | 'bear' | 'raven' | 'vine', number, number, number]> = [
-      ['wolf_sym_1', 'wolf', 2, 180, 32],
-      ['bear_sym_1', 'bear', 3, 380, 40],
-      ['raven_sym_1', 'raven', 1, 90, 20],
-      ['vine_sym_1', 'vine', 1, 110, 16],
+      ['wolf_sym_1', 'wolf', 2, Math.round(145 * unitScale), Math.round(25 * unitScale)],
+      ['bear_sym_1', 'bear', 3, Math.round(310 * unitScale), Math.round(32 * unitScale)],
+      ['raven_sym_1', 'raven', 1, Math.round(78 * unitScale), Math.round(16 * unitScale)],
+      ['vine_sym_1', 'vine', 1, Math.round(92 * unitScale), Math.round(13 * unitScale)],
     ];
     for (const [uid, role, cost, hp, atk] of roster) {
       if (computeUsedSummonCapacityV4(world.companions) + cost > cap) break;
@@ -37,12 +40,17 @@ function ensure8CPackInitialized(world: SimBattleWorldV4, pools: EvaluatedSkillP
     return;
   }
 
-  // Branch L (or default): Same-species Hunting Wolf Pack (cost 2 each, up to species cap 6)
+  // Branch L (or default): Same-species Hunting Wolf Pack (scales from 1 wolf at Lv.1 0-pt up to species cap 6)
+  const maxWolvesByInvest = world.build.level < 10 && pools.effectiveSlotLevels.Q < 3
+    ? Math.max(1, 1 + Math.floor(pools.effectiveSlotLevels.Q / 2))
+    : 6;
   let wolfIdx = 1;
-  while (computeUsedSummonCapacityV4(world.companions) + 2 <= cap && wolfIdx <= 6) {
+  while (computeUsedSummonCapacityV4(world.companions) + 2 <= cap && wolfIdx <= maxWolvesByInvest) {
+    const hp = Math.round(155 * unitScale);
+    const atk = Math.round(27 * unitScale);
     world.companions.push({
       uid: `wolf_pack_${wolfIdx++}`, category: 'Beast', role: 'wolf', summonCapCost: 2, constructCapCost: 0,
-      state: 'ACTIVE', life: 195, maxLife: 195, attackScalar: 35, actionIntervalFrames: 13,
+      state: 'ACTIVE', life: hp, maxLife: hp, attackScalar: atk, actionIntervalFrames: 13,
       nextActionFrame: world.frame + 4, reviveEndFrame: null, pos: { x: 1.5, y: 0.5 },
     });
   }
@@ -104,13 +112,14 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const symbiosisMult = (pools.activeBranch === 'R' && distinctSpecies >= 3) ? 1.35 : 1.0;
       const packMult = (pools.activeBranch === 'L' && activeBeasts.filter((b) => b.role === 'wolf').length >= 3) ? 1.30 : 1.0;
       const awkMult = pools.awakeningUnlocked ? 1.20 : 1.0;
+      const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
 
       if (pools.activeBranch === 'R' && distinctSpecies >= 3) {
-        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + 18);
+        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(18 * uBoost));
       }
       let stampedeSum = 0;
       for (const b of activeBeasts) {
-        stampedeSum += b.attackScalar * symbiosisMult * packMult * awkMult;
+        stampedeSum += b.attackScalar * symbiosisMult * packMult * awkMult * uBoost * (target.markedPrey ? 1.18 : 1.0);
         b.nextActionFrame = Math.min(b.nextActionFrame, world.frame + 3);
       }
       target.life = Math.max(0, target.life - stampedeSum);

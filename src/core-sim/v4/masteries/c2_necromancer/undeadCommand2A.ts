@@ -56,6 +56,11 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
+    // 2b. Default Bone Recast mend when any undead drops below 65% HP
+    if (!hasSacrificeRep && isReady('T') && undeadUnits.some((u) => u.life < u.maxLife * 0.65)) {
+      return { forcedSlot: 'T', reason: '2a_bone_recast_mend_T' };
+    }
+
     // 3. Keep 1 emergency bone stock in reserve before issuing full-roster Command Order Q
     if (world.hero.secondaryResource < 1 && isReady('P')) {
       return { forcedSlot: 'P', reason: '2a_stock_emergency_bone_P' };
@@ -78,13 +83,17 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const summonCap = world.hero.summonCap;
     const isLoneGolem = pools.activeBranch === 'R';
 
+    const lvlScale = 0.55 + (world.build.level - 1) * 0.032;
+    const skillScale = 1 + pools.effectiveSlotLevels.Q * 0.045 + pools.effectiveSlotLevels.U * 0.035;
+    const unitScale = Math.max(0.65, lvlScale * skillScale);
+
     if (slot === 'Q') {
       if (isLoneGolem) {
         if (undeadUnits.length === 0 && world.hero.secondaryResource >= 1) {
           world.hero.secondaryResource -= 1;
           // Excess capacity > 6 converts into bounded golem quality, NEVER spawning a 2nd golem
           const excessCap = Math.max(0, summonCap - 6);
-          const qualityScale = 1 + Math.min(0.72, excessCap * 0.12);
+          const qualityScale = (1 + Math.min(0.72, excessCap * 0.12)) * unitScale;
           world.companions.push({
             uid: `golem_f${world.frame}`,
             category: 'Undead',
@@ -92,9 +101,9 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
             summonCapCost: 6,
             constructCapCost: 0,
             state: 'ACTIVE',
-            life: Math.round(420 * qualityScale),
-            maxLife: Math.round(420 * qualityScale),
-            attackScalar: Math.round(68 * qualityScale),
+            life: Math.round(320 * qualityScale),
+            maxLife: Math.round(320 * qualityScale),
+            attackScalar: Math.round(50 * qualityScale),
             actionIntervalFrames: 16,
             nextActionFrame: world.frame + 6,
             reviveEndFrame: null,
@@ -113,6 +122,8 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
             : (!hasMage && remCap >= 2) ? 'skeleton_mage'
             : 'skeleton_warrior';
           const cost = role === 'skeleton_warrior' ? 1 : 2;
+          const baseHp = role === 'skeleton_guard' ? 190 : 105;
+          const baseAtk = role === 'skeleton_mage' ? 30 : 21;
           world.companions.push({
             uid: `${role}_f${world.frame}`,
             category: 'Undead',
@@ -120,9 +131,10 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
             summonCapCost: cost,
             constructCapCost: 0,
             state: 'ACTIVE',
-            life: role === 'skeleton_guard' ? 240 : 130,
-            maxLife: role === 'skeleton_guard' ? 240 : 130,
-            attackScalar: role === 'skeleton_mage' ? 38 : 26,
+            life: Math.round(baseHp * unitScale),
+            maxLife: Math.round(baseHp * unitScale),
+            attackScalar: Math.round(baseAtk * unitScale),
+            attackElement: role === 'skeleton_mage' ? 'cold' : 'phys',
             actionIntervalFrames: 14,
             nextActionFrame: world.frame + 6,
             reviveEndFrame: null,
@@ -135,7 +147,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const u of undeadUnits) {
         u.nextActionFrame = Math.min(u.nextActionFrame, world.frame + 2);
       }
-      return { ...draft, routeMultiplier: draft.routeMultiplier * (pools.awakeningUnlocked ? 1.35 : 1.1) };
+      return { ...draft, routeMultiplier: draft.routeMultiplier * (pools.awakeningUnlocked ? 1.35 : 1.1) * (1 + pools.effectiveSlotLevels.U * 0.025) };
     }
 
     if (slot === 'T') {
@@ -147,7 +159,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const [sacrificed] = world.companions.splice(idx, 1);
           world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 2);
           const tgt = world.enemies.find((e) => e.life > 0);
-          if (tgt) tgt.life = Math.max(0, tgt.life - (sacrificed.role === 'golem' ? 260 : 135));
+          if (tgt) tgt.life = Math.max(0, tgt.life - Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale));
           events.push({
             frame: world.frame,
             eventSeq: world.nextEventSeq++,
@@ -160,11 +172,12 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           return 'handled_instant';
         }
       } else {
-        // Default Bone Recast: mend active undead
-        for (const u of undeadUnits) u.life = Math.min(u.maxLife, u.life + 80);
+        // Default Bone Recast: mend active undead scaling with T level
+        const healAmt = Math.round(65 + pools.effectiveSlotLevels.T * 14 + world.build.level * 2);
+        for (const u of undeadUnits) u.life = Math.min(u.maxLife, u.life + healAmt);
         return 'handled_instant';
       }
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * (1 + pools.effectiveSlotLevels.U * 0.02) };
   },
 };

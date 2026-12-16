@@ -22,7 +22,6 @@ import {
 } from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
 import {
-  applyV41HeroIncomingHitDefenseV4,
   BAG_CAPACITY_V41,
   computeV41AwareHeroSkillHitV4,
   getRegisteredV41SessionForHostV4,
@@ -32,6 +31,7 @@ import {
   settleWaveLootIntoV41SessionV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
+import { stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
@@ -99,6 +99,10 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     c.hero.state = 'idle';
     c.hero.skillName = '营地整备';
     c.hero.elapsed = 0;
+    c.recentDmgWindow = [];
+    c.liveTotalDps = 0;
+    c.liveHeroDps = 0;
+    c.liveMercDps = 0;
     _campMusterTicks = 0;
     return;
   }
@@ -192,8 +196,21 @@ function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
     playersCount: Game.playersCount || 1,
     rollByte: roll,
   });
-  if (isBoss && curr?.act && Array.isArray(sl?.unlockedWaypointActs) && !sl.unlockedWaypointActs.includes(curr.act)) {
-    sl.unlockedWaypointActs.push(curr.act);
+  if (isBoss && curr?.act) {
+    const actNum = Math.max(1, Math.min(5, Number(curr.act)));
+    const diffKey = sl?.difficulty === 'hell' ? 'hell' : sl?.difficulty === 'nightmare' ? 'nightmare' : 'normal';
+    if (!sl.unlockedActsByDiff || typeof sl.unlockedActsByDiff !== 'object') {
+      sl.unlockedActsByDiff = { normal: [], nightmare: [], hell: [] };
+    }
+    if (!Array.isArray(sl.unlockedActsByDiff[diffKey])) sl.unlockedActsByDiff[diffKey] = [];
+    if (!sl.unlockedActsByDiff[diffKey].includes(actNum)) {
+      sl.unlockedActsByDiff[diffKey].push(actNum);
+      sl.unlockedActsByDiff[diffKey].sort((a: number, b: number) => a - b);
+    }
+    if (!Array.isArray(sl.unlockedWaypointActs)) sl.unlockedWaypointActs = [];
+    if (!sl.unlockedWaypointActs.includes(actNum)) {
+      sl.unlockedWaypointActs.push(actNum);
+    }
   }
 }
 
@@ -214,7 +231,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
-    SoundFx.levelUpFanfare();
+    SoundFx.levelUpChime();
     pushLog(`★ 等级提升！${sl.heroName} 晋升至 Lv.${sl.level}（+5 属性点 / +1 技能点，生命法力全满）！`, 'q-unique font-bold');
   }
 
@@ -309,15 +326,26 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     if (c.hero.mana >= manaCost) c.hero.mana -= manaCost;
     const effTargetCap = Math.max(1, decision.targetCount + (skKey === 'chain_light' ? (brFeel?.extraTargets ?? 0) : 0));
     const hitTargets = alive.slice(0, Math.max(1, Math.min(alive.length, effTargetCap)));
+    const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
+    const postureDmgMult = postureNow === 'speed' ? 1.12 : postureNow === 'survival' ? 0.92 : 1.0;
     for (const tgt of hitTargets) {
       if (skKey === 'curse_lr') tgt.lowerResistTicks = 150;
       const rawHit = computeHeroSkillHitDamageV4(sl, heroSt, kit, hitTargets.length > 1, skKey, tgt);
-      const dmg = Math.max(8, Math.round(rawHit * decision.damageMult * (brFeel?.damageMult ?? 1)));
+      const dmg = Math.max(8, Math.round(rawHit * decision.damageMult * postureDmgMult * (brFeel?.damageMult ?? 1)));
       tgt.hp = Math.max(0, tgt.hp - dmg);
       tgt._hitFlashFrames = 4;
       heroDmgSum += dmg;
     }
     const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, heroDmgSum);
+    const v4Cue =
+      sl?.primaryMastery === 'holy_crusader' && doctrine === 'B' ? 'shield_bash_B'
+      : sl?.primaryMastery === 'holy_crusader' ? 'blessed_hammer_array'
+      : sl?.primaryMastery === 'shadow_assassin' && doctrine === 'B' && skKey === 'chain_light' ? 'boot_kick_K'
+      : sl?.primaryMastery === 'shadow_assassin' ? 'construct_sentry'
+      : sl?.primaryMastery === 'primal_druid' && doctrine === 'B' ? 'feral_burst_C'
+      : sl?.primaryMastery === 'horadric_arcanist' ? 'astral_orbit'
+      : null;
+    if (v4Cue && typeof (SoundFx as any).playV4ActionCue === 'function') (SoundFx as any).playV4ActionCue(v4Cue);
     applyHeroHitSustainV4(c, heroSt, brFeel, hitTargets.length, heroDmgSum);
     if (!loggedByClassLoop && c.tick % (totalF * 3) < totalF) {
       pushLog(`⚡ 【${c.hero.skillName}】命中 ${hitTargets[0].name}，造成 ${heroDmgSum} 点伤害！`, 'text-stone-300');
@@ -341,71 +369,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     if (c.merc.reviveTicks === 0) c.merc.hp = c.merc.maxHp;
   }
 
-  const tickDmgSum = heroDmgSum + mercDmgSum;
-  if (tickDmgSum > 0) c.recentDmgWindow.push({ tick: c.tick, dmg: tickDmgSum, heroDmg: heroDmgSum, mercDmg: mercDmgSum });
-  c.recentDmgWindow = c.recentDmgWindow.filter((x: any) => c.tick - x.tick <= 125);
-  const winTotal = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.dmg || 0), 0);
-  const winHero = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.heroDmg ?? x.dmg ?? 0), 0);
-  const winMerc = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.mercDmg || 0), 0);
-  const elapsedSec = Math.max(1, Math.min(5, ((c.tick - (c.recentDmgWindow[0]?.tick ?? c.tick)) + 12) / 25));
-  if (winTotal > 0) {
-    c.liveTotalDps = Math.round(winTotal / elapsedSec);
-    c.liveHeroDps = Math.round(winHero / elapsedSec);
-    c.liveMercDps = Math.round(winMerc / elapsedSec);
-  }
-}
-
-function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any, alive: any[]): boolean {
-  const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
-  const netDrPct = Math.max(-50, Math.min(55, Number(heroSt.damage_reduced_pct || 0) + brDr));
-  const drMult = 1 - netDrPct / 100;
-  for (const e of c.enemies) {
-    if (e.hp <= 0) continue;
-    e.elapsed = (e.elapsed || 0) + 1;
-    if (e.elapsed >= e.totalF) {
-      e.elapsed = 0;
-      const hitMerc = c.merc.hp > 0 && (nextDetUint32V4() % 100) < 72;
-      const rawHit = Math.max(1, Math.round((e.atkDmg || 4) * drMult));
-      if (hitMerc) {
-        c.merc.hp = Math.max(0, c.merc.hp - rawHit);
-        if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
-      } else {
-        applyV41HeroIncomingHitDefenseV4(c, heroSt, rawHit);
-      }
-    }
-  }
-
-  const potRule = Array.isArray(Game.gambits) ? Game.gambits.find((g: any) => g && g.kind === 'potion_hp') : null;
-  const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
-  const defaultPotPct = postureNow === 'survival' ? 65 : postureNow === 'speed' ? 35 : 48;
-  const potRatio = potRule && potRule.enabled === false
-    ? 0
-    : Math.max(15, Math.min(85, Number(potRule?.threshold || defaultPotPct))) / 100;
-  if (potRatio > 0 && c.hero.hp > 0 && c.hero.hp <= c.hero.maxHp * potRatio) {
-    if (c.belt.heal > 0) {
-      c.belt.heal -= 1;
-      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.48));
-      SoundFx.potionGulp();
-      pushLog('🧪 触发战术饮药：先驱饮用超强治疗药水恢复生命。', 'text-rose-300');
-    } else if (c.belt.rejuv > 0) {
-      c.belt.rejuv -= 1;
-      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.65));
-      c.hero.mana = Math.min(c.hero.maxMana, Math.round(c.hero.mana + c.hero.maxMana * 0.65));
-      SoundFx.potionGulp();
-      pushLog('🧪 触发战术饮药：先驱饮用全面回复活力药水！', 'text-purple-300');
-    }
-  }
-  if (c.hero.hp <= 0) {
-    if (sl.realm === 'hardcore') {
-      chronicle.settleDefeat(alive[0]?.name || '深渊敌群');
-      return true;
-    }
-    c.hero.hp = c.hero.maxHp;
-    c.hero.mana = c.hero.maxMana;
-    c.belt = { rejuv: 4, heal: 4, mana: 4 };
-    pushLog('⚜ 先驱触发营地圣光庇护，重整旗鼓恢复全部生命与药水！', 'text-amber-300');
-  }
-  return false;
+  updateLiveDpsWindowV4(c, heroDmgSum, mercDmgSum);
 }
 
 export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession): void {
@@ -442,6 +406,10 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     const heroStCamp = getHeroAggregatedStats();
     syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
     c.enemies = [];
+    c.recentDmgWindow = [];
+    c.liveTotalDps = 0;
+    c.liveHeroDps = 0;
+    c.liveMercDps = 0;
     if (!sl._manualCampHold && AutoCruiseCore.cruiseMode !== 'manual') {
       _campMusterTicks += 1;
       const musterReq = Math.max(4, 8 - Math.floor(Number(heroStCamp.faster_run_walk || 0) / 20));
@@ -464,6 +432,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     spawnZoneWaveV4(chronicle, sess);
   }
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
+  sess.syncLoadoutToLiveWorld();
   const stepped = sess.stepLiveFrame(true);
   const w = sess.getLiveWorld();
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
@@ -473,7 +442,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
-  if (stepEnemyCounterAndPotions(c, chronicle, sl, heroSt, alive)) return;
+  if (stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, alive)) return;
 
   w.hero.life = Math.round(c.hero.hp);
   w.hero.maxLife = c.hero.maxHp;

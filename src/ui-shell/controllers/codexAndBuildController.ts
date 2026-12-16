@@ -746,7 +746,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const rk = b.secSkills[idx] || 0;
       const isCross = Boolean(sk.isActiveCross);
       const secEmblem = (typeof StageBridge !== 'undefined')
-        ? StageBridge.getSecondarySkillEmblemUri(sl.secondaryMastery, curSecDoc, idx)
+        ? StageBridge.getSecondarySkillEmblemUri(isExpertiseMode ? sl.primaryMastery : sl.secondaryMastery, isExpertiseMode ? curDoc : curSecDoc, idx)
         : '';
       const isPixSec = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
       const disableAdd = pools.unspentSkill < 1 || rk >= 12 || secPoolFull;
@@ -762,6 +762,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
             <div class="text-[11px] mono-num text-[#cbb489] mt-0.5">${(() => {
               if (!isCross) return `投入等级 ${rk} / 12 ${secPoolFull && rk < 12 ? '(总池24点已满)' : ''}`;
+              if (isExpertiseMode) {
+                return rk > 0 || secSum >= 6
+                  ? `本职精研实战 Lv.${Math.max(1, rk + (secSum >= 6 ? 1 : 0) + (secSum >= 18 ? 2 : 0))} · 专注强化本职业核心专精`
+                  : `投入 ${rk}/12 · 未激活（点 1 级或精研满 6 点激活）`;
+              }
               const cp = calcSecondaryCrossSkillProfile(sl.secondaryMastery, curSecDoc, rk, secSum, st, sl.level || 85);
               if (!cp.active) return `投入 ${rk}/12 · 未激活（点 1 级或副修满 6 点免费觉醒 Lv.1）`;
               const bonusNote = cp.awakenBonus + cp.manifestBonus > 0 ? ` (投入${rk}+觉醒显化${cp.awakenBonus + cp.manifestBonus})` : '';
@@ -769,6 +774,15 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             })()}</div>
             <p class="text-[11px] text-[#948877] mt-1">${sk.desc}</p>
             <div class="mt-1.5 px-2 py-1 rounded bg-[#0c0a08] border border-[#2c241b] text-[10px] mono-num text-[#e3c678] space-y-0.5">${(() => {
+              if (isExpertiseMode) {
+                if (!isCross) {
+                  const nd = secDocV2Now.passiveNodes[idx];
+                  const valNow = nd ? `${nd.name}（Lv.${rk}）` : sk.name;
+                  return `<div>本职精研共鸣：${valNow} · 每级放大本职业主攻与护卫韧性</div>`;
+                }
+                const activeLbl = activeInhObj ? `${activeInhObj.label}：${activeInhObj.desc}` : secDocV2Now.nicheSummary;
+                return `<div>当前本职精研传承：${activeLbl}</div>`;
+              }
               if (!isCross) {
                 return `<div>${formatSecondaryPassiveLiveLine(sl.secondaryMastery, curSecDoc, idx, rk)}</div>`;
               }
