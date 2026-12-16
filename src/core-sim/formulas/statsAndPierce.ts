@@ -1958,49 +1958,50 @@ export function getActiveMasteryKit() {
   const baseKit = MASTERY_SKILL_KITS[mKey] || MASTERY_SKILL_KITS.storm_sorcery;
   const doc = getActiveDoctrineCode();
   const docSpec = MASTERY_DOCTRINES[mKey] && MASTERY_DOCTRINES[mKey][doc];
-  if (doc === 'B' && docSpec && docSpec.overrideKit) {
-    const ov = docSpec.overrideKit;
+  const ov = doc === 'B' && docSpec?.overrideKit ? docSpec.overrideKit : null;
+  const plug = getMasteryPluginV2(mKey);
+  const v2Doc = plug?.doctrines?.[doc] || getPrimaryDoctrineV2(mKey, doc);
+  if (v2Doc) {
+    const mCode = v2Doc.masteryCodeV4 || `${doc}`;
+    const isCaster = v2Doc.slots.aoe.speedDriver === 'fcr' && mCode !== '6A';
+    const isTrap = mCode === '6A';
+    const isBow = mCode === '7A';
+    const isShape = mCode === '8B';
+    const isPack = mCode === '2A' || mCode === '8C';
+    const isMart = !isCaster;
+    const fxSource = ov || baseKit;
+    const mkSk = (baseSk: any, v4Slot: any, roleLabel: string) => ({
+      ...baseSk,
+      id: v4Slot.id,
+      name: v4Slot.name,
+      role: roleLabel,
+      mana: v4Slot.manaCost ?? baseSk?.mana ?? 4,
+      cdTicks: v4Slot.cooldownTicks ?? 0,
+      gambit: `${v4Slot.name}（${v4Slot.summary}）`,
+      effectFn: (rk: number) => `${v4Slot.summary} · 当前投入加成 +${(Math.max(0, rk) * 6).toFixed(0)}%`,
+    });
     return {
-      kitTitle: ov.kitTitle,
-      fxStyle: ov.fxStyle,
-      fxColor: ov.fxColor,
-      fxCore: ov.fxCore,
-      isMartial: ov.isMartial,
-      isRangedBow: Boolean(ov.isRangedBow),
-      isNaturePack: Boolean(ov.isNaturePack),
-      isTrapRanged: Boolean(ov.isTrapRanged),
-      isShapeshift: Boolean(ov.isShapeshift),
-      isDualAoeRoute: Boolean(ov.isDualAoeRoute),
-      doctrine: 'B',
+      ...baseKit,
+      kitTitle: `${plug.name} · ${v2Doc.name}`,
+      fxStyle: fxSource.fxStyle,
+      fxColor: fxSource.fxColor,
+      fxCore: fxSource.fxCore,
+      isCaster,
+      isMartial: isMart,
+      isRangedBow: isBow,
+      isNaturePack: isPack,
+      isTrapRanged: isTrap,
+      isShapeshift: isShape,
+      isDualAoeRoute: mCode === '8A',
+      doctrine: v2Doc.code,
+      masteryCodeV4: mCode,
       skills: {
-        curse_lr: ov.util0 || baseKit.skills.curse_lr,
-        static_field: ov.util1 || baseKit.skills.static_field,
-        chain_light: ov.aoe,
-        light_bolt: ov.single
-      }
+        curse_lr: mkSk(ov?.util0 || baseKit.skills.curse_lr, v2Doc.slots.ward, '战术技 [T]'),
+        static_field: mkSk(ov?.util1 || baseKit.skills.static_field, v2Doc.slots.core, '建势/攒能 [P]'),
+        chain_light: mkSk(ov?.aoe || baseKit.skills.chain_light, v2Doc.slots.aoe, '核心释放 [Q]'),
+        light_bolt: mkSk(ov?.single || baseKit.skills.light_bolt, v2Doc.slots.single, '终极形态 [U]'),
+      },
     };
-  }
-  if (!MASTERY_SKILL_KITS[mKey] || (doc !== 'A' && doc !== 'B')) {
-    const plug = getMasteryPluginV2(mKey);
-    const v2Doc = plug?.doctrines?.[doc] || getPrimaryDoctrineV2(mKey, doc);
-    if (v2Doc) {
-      const isMart = v2Doc.slots.single.speedDriver === 'ias';
-      const isBow = Boolean(v2Doc.weaponRule?.allowedWeaponTags?.includes('bow'));
-      return {
-        ...baseKit,
-        kitTitle: v2Doc.name,
-        isMartial: isMart,
-        isRangedBow: isBow,
-        isDualAoeRoute: false,
-        doctrine: v2Doc.code,
-        skills: {
-          curse_lr: { ...baseKit.skills.curse_lr, name: v2Doc.slots.ward.name, gambit: `${v2Doc.slots.ward.name}（${v2Doc.slots.ward.summary}）` },
-          static_field: { ...baseKit.skills.static_field, name: v2Doc.slots.core.name, gambit: `${v2Doc.slots.core.name}（${v2Doc.slots.core.summary}）` },
-          chain_light: { ...baseKit.skills.chain_light, name: v2Doc.slots.aoe.name, gambit: `敌群≥2 释放【${v2Doc.slots.aoe.name}】` },
-          light_bolt: { ...baseKit.skills.light_bolt, name: v2Doc.slots.single.name, gambit: `单体聚焦【${v2Doc.slots.single.name}】` },
-        },
-      };
-    }
   }
   return Object.assign({ doctrine: 'A', isDualAoeRoute: Boolean(baseKit.isDualAoeRoute) }, baseKit);
 }

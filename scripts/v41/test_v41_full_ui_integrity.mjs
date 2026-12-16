@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC } from './verify_v41_playtest_fixes.mjs';
 /**
  * PerpetualDusk V4.1 · Full-App Single-Source Browser Runtime & UI Functional Integrity Gate (P0 + P1)
  * (`npm run test:v41-ui-integrity`)
@@ -397,6 +398,7 @@ async function verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, doc, 
   assertZeroDomAndCanvasLeaks(doc.body, `${width}:p1-final`);
 }
 
+
 async function runViewportIntegrityPass(width, height, tag) {
   const { tmpDir, outMjs } = buildFullAppBundle(tag);
   const consoleErrors = [];
@@ -409,6 +411,7 @@ async function runViewportIntegrityPass(width, height, tag) {
     await verifyCampfireMultiSlotAndSharedStashInheritance(mod, ctx.document, width);
     await verifySingleSourceMainInventorySortFilterWorkshopAndGrail(mod, ctx.document, width);
     await verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, ctx.document, width);
+    await verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC(mod, ctx.document, width, assertZeroDomAndCanvasLeaks);
     assert.deepEqual(consoleErrors, [], `Console errors at ${width}x${height}: ${consoleErrors.join('; ')}`);
   } finally {
     console.error = origErr;
@@ -431,6 +434,7 @@ async function main() {
     v41EightChapterCodexVerified: true,
     humanizedCombatTelemetry: true,
     p2AdvancedInventoryAndCeremoniesVerified: true,
+    v4PlaytestFourIssuesVerified: true,
     domAndCanvasTextLeaks: 0,
     status: 'ALL_GREEN',
   }, null, 2));

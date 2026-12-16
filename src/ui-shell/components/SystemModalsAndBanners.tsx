@@ -235,27 +235,27 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <div>
           <label htmlFor="selPrimaryMastery" className="block text-amber-200 font-semibold mb-1">主专精 (65% · 单槽 Lv.20 + 破格特权)</label>
           <select id="selPrimaryMastery" className="w-full rounded bg-stone-900 border border-amber-700/60 px-2 py-1.5 text-amber-100">
-            <option value="storm_sorcery">苍穹司祭 (电弧折射 · 独立闪电帧)</option>
-            <option value="necrotic_artifice" selected={true}>圣骸炼金师 (尸体池 · 吞装备钢铁石魔)</option>
-            <option value="horadric_arcanist">司辰秘术师 (奥术热量超频 · FCR缩延迟)</option>
-            <option value="zealot_penitent">荆棘苦修者 (0蓝怒气 · 战后挖尸双抽TC)</option>
-            <option value="holy_crusader">圣堂裁决官 (2帧满格挡螺旋祝锤 · 85%抗上限+必中盾击)</option>
-            <option value="shadow_assassin">夜帷刺客 (三球武学聚气 · 5座亡者尸爆哨卫+影散60%物免)</option>
-            <option value="valkyrie_ranger">朔风游侠 (远程100%穿刺排箭+击退 · 闪避三连+女武神先锋)</option>
-            <option value="primal_druid">荒野古祭司 (橡木图腾+35%全队生命 · 狂狼灰熊活体兽群+极地龙卷风)</option>
+            <option value="storm_sorcery">元素法师 (1A雷霆秘术 · 1B冰火塑能)</option>
+            <option value="necrotic_artifice" selected={true}>死灵法师 (2A亡灵统御 · 2B瘟疫遗骸)</option>
+            <option value="horadric_arcanist">星界术士 (3A星轨运转 · 3B引力坍缩)</option>
+            <option value="zealot_penitent">血誓战士 (4A双刃狂舞 · 4B沸血狂战 · 4C破军巨武)</option>
+            <option value="holy_crusader">圣辉骑士 (5A神圣祝锤 · 5B圣盾裁决)</option>
+            <option value="shadow_assassin">暮影刺客 (6A机关诡术 · 6B凤凰武学)</option>
+            <option value="valkyrie_ranger">逐风游侠 (7A穿云箭术 · 7B裂变投掷)</option>
+            <option value="primal_druid">荒野德鲁伊 (8A自然灾变 · 8B野性变形 · 8C野兽统御)</option>
           </select>
         </div>
         <div>
           <label htmlFor="selSecondaryMastery" className="block text-stone-300 font-semibold mb-1">副专精 (35% · 总池 24 点封顶 · 含 A/B 倾向与 18 点二阶显化)</label>
           <select id="selSecondaryMastery" className="w-full rounded bg-stone-900 border border-stone-700 px-2 py-1.5 text-stone-200">
-            <option value="storm_sorcery" selected={true}>苍穹司祭 (≤24点 电弧辅助)</option>
-            <option value="necrotic_artifice">圣骸炼金师 (≤24点 骸骨装甲/尸体)</option>
-            <option value="horadric_arcanist">司辰秘术师 (≤24点 秘法谐振)</option>
-            <option value="zealot_penitent">荆棘苦修者 (≤24点 狂热攻速)</option>
-            <option value="holy_crusader">圣堂裁决官 (≤24点 圣光护盾格挡)</option>
-            <option value="shadow_assassin">夜帷刺客 (≤24点 影散减伤与诡雷)</option>
-            <option value="valkyrie_ranger">朔风游侠 (≤24点 穿刺箭术与闪避残影)</option>
-            <option value="primal_druid">荒野古祭司 (≤24点 橡木智者图腾+15%生命与灵狼)</option>
+            <option value="storm_sorcery" selected={true}>元素法师 (副修：雷霆秘术 / 冰火塑能)</option>
+            <option value="necrotic_artifice">死灵法师 (副修：亡灵统御 / 瘟疫遗骸)</option>
+            <option value="horadric_arcanist">星界术士 (副修：星轨运转 / 引力坍缩)</option>
+            <option value="zealot_penitent">血誓战士 (副修：双刃狂舞 / 沸血狂战 / 破军巨武)</option>
+            <option value="holy_crusader">圣辉骑士 (副修：神圣祝锤 / 圣盾裁决)</option>
+            <option value="shadow_assassin">暮影刺客 (副修：机关诡术 / 凤凰武学)</option>
+            <option value="valkyrie_ranger">逐风游侠 (副修：穿云箭术 / 裂变投掷)</option>
+            <option value="primal_druid">荒野德鲁伊 (副修：自然灾变 / 野性变形 / 野兽统御)</option>
           </select>
         </div>
       </div>

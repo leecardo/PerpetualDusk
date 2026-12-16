@@ -49,7 +49,14 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                   id="stageMasteryKitBadge"
                   className="px-2 py-0.5 text-[11px] mono-num bg-[#1C1713] border border-[#403427] text-[#D2C6B4]"
                 >
-                  苍穹司祭
+                  元素法师 · 1A 雷霆秘术
+                </span>
+                <span
+                  id="battleHeaderDpsBadge"
+                  className="px-2 py-0.5 text-[11px] mono-num bg-[#221A11] border border-[#9E783E] text-[#FFD18A] font-bold"
+                  title="近 5 秒窗口主角与契约随从合计实时秒伤 (DPS)"
+                >
+                  ⚔ 实时秒伤 0 DPS
                 </span>
               </div>
               <div className="text-xs mono-num text-[#A4937D] flex flex-wrap items-center gap-1.5">
@@ -111,8 +118,8 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               className="pointer-events-none absolute inset-x-0 bottom-0 px-3 py-1.5 flex items-center justify-between text-xs mono-num"
               style="background: linear-gradient(to top, rgba(11,9,8,0.86), rgba(11,9,8,0));"
             >
-              <span id="dpsReadout" className="text-[#E4C99B] font-semibold">
-                DPS 0
+              <span id="dpsReadout" className="text-[#FFD18A] font-bold">
+                当前秒伤 DPS: 0
               </span>
               <span id="compactWaveSummary" className="text-[#D2C6B4]">
                 待命

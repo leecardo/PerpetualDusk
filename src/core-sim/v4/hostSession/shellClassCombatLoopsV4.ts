@@ -1,0 +1,257 @@
+/**
+ * PerpetualDusk V4 / V4.1 · Pure Zero-DOM Class-Specific Live Combat Skill Rotation & Resource Loops
+ * Drives authentic `[5] T` / `[6] P` (builder) / `[7] Q` (spender/release) / `[8] U` (empower) rotations
+ * across all 18 V4 primary masteries (1A..8C), including Assassin 6B Phoenix Charge (`0..6`) build-and-spend.
+ */
+
+import { pushLog, StageBridge } from '../../ports.js';
+import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
+
+export type HotbarSkillSlotKey = 'curse_lr' | 'static_field' | 'chain_light' | 'light_bolt';
+
+export interface ClassSkillDecisionV4 {
+  readonly skKey: HotbarSkillSlotKey;
+  readonly targetCount: number;
+  readonly damageMult: number;
+}
+
+export function decayClassBuffTimersV4(c: any): void {
+  const timerKeys = [
+    'stormShieldTicks', 'gravityWardTicks', 'timeDilationTicks',
+    'holyShieldBuffTicks', 'consecrationTicks', 'shadowFadeTicks',
+    'qiCycleTicks', 'arrowRainTicks', 'packStampedeCd',
+    'hurricaneArmorTicks', 'feralRageTicks',
+  ];
+  for (const tk of timerKeys) {
+    if ((c[tk] || 0) > 0) c[tk] -= 1;
+  }
+  for (const e of c.enemies || []) {
+    if ((e.huntersMarkTicks || 0) > 0) e.huntersMarkTicks -= 1;
+    if ((e.poisonDotTicks || 0) > 0) e.poisonDotTicks -= 1;
+    if ((e.bleedDotTicks || 0) > 0) e.bleedDotTicks -= 1;
+  }
+  if ((StageBridge as any)?.sentryLaserFrames > 0) {
+    (StageBridge as any).sentryLaserFrames -= 1;
+  }
+}
+
+function decideMartialOrHybridSkillV4(c: any, chronicle: any, pri: string, doctrine: string, alive: any[]): ClassSkillDecisionV4 {
+  const hasBoss = alive.some((e) => e.isBoss || e.isElite);
+  if (pri === 'shadow_assassin') {
+    if (doctrine === 'B') {
+      const orbs = Math.max(0, Number(chronicle?.martialCharges || 0));
+      const releaseThreshold = hasBoss ? 6 : (c.qiCycleTicks || 0) > 0 ? 5 : 3;
+      if ((c.shadowFadeTicks || 0) <= 0) return { skKey: 'curse_lr', targetCount: 2, damageMult: 0.95 };
+      if ((c.qiCycleTicks || 0) <= 0 && orbs >= 2) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.05 };
+      if (orbs < releaseThreshold) return { skKey: 'static_field', targetCount: 2, damageMult: 1.05 };
+      return { skKey: 'chain_light', targetCount: 4, damageMult: 1.35 + orbs * 0.34 };
+    }
+    const sents = Math.max(0, Number(chronicle?.activeSentries || 0));
+    const ov = Math.max(0, Number(chronicle?.trapOverloadCharges || 0));
+    return sents < 5 || ov < 3
+      ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 }
+      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.65 };
+  }
+  if (pri === 'zealot_penitent') {
+    const rage = Math.max(0, Number(c.penitentRage || 0));
+    const slamStage = Math.max(0, Number(c.heavySlamStage || 0));
+    if ((c.hero.absorbShield || 0) <= 0 && c.tick % 125 < 16) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
+    if (doctrine === 'C') {
+      if (c.tick % 130 < 15) return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.2 };
+      return slamStage < 2 || rage < 45
+        ? { skKey: 'static_field', targetCount: 3, damageMult: 1.18 }
+        : { skKey: 'chain_light', targetCount: 4, damageMult: 1.85 };
+    }
+    return rage < 55
+      ? { skKey: 'static_field', targetCount: 2, damageMult: 1.1 }
+      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.48 };
+  }
+  if (pri === 'holy_crusader') {
+    if ((c.holyShieldBuffTicks || 0) <= 0) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
+    if ((c.consecrationTicks || 0) <= 0 && c.tick % 110 < 14) return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.05 };
+    if (doctrine === 'B') {
+      return Number(chronicle?.smiteCounter || 0) < 2
+        ? { skKey: 'static_field', targetCount: 1, damageMult: 1.24 }
+        : { skKey: 'chain_light', targetCount: 3, damageMult: 1.58 };
+    }
+    return Number(chronicle?.orbitingHammers || 0) < 4
+      ? { skKey: 'static_field', targetCount: 3, damageMult: 1.14 }
+      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.42 };
+  }
+  const marked = alive[0] && (alive[0].huntersMarkTicks || 0) > 0;
+  if (!marked) return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.02 };
+  return Number(c.rangerPoiseStacks || 0) < 2
+    ? { skKey: 'static_field', targetCount: 2, damageMult: 1.12 }
+    : { skKey: 'chain_light', targetCount: 4, damageMult: 1.44 };
+}
+
+export function decideNextHeroSkillV4(
+  c: any,
+  chronicle: any,
+  sl: any,
+  doctrine: string,
+  alive: any[],
+): ClassSkillDecisionV4 {
+  if (c.queuedManualSkill) {
+    const qk = c.queuedManualSkill as HotbarSkillSlotKey;
+    return { skKey: qk, targetCount: qk === 'chain_light' ? 4 : 2, damageMult: 1.12 };
+  }
+  const pri = String(sl?.primaryMastery || 'storm_sorcery');
+  if (pri === 'shadow_assassin' || pri === 'zealot_penitent' || pri === 'holy_crusader' || pri === 'valkyrie_ranger') {
+    return decideMartialOrHybridSkillV4(c, chronicle, pri, doctrine, alive);
+  }
+  if (pri === 'horadric_arcanist') {
+    const heat = Number(chronicle?.arcaneHeat ?? 30);
+    if (doctrine === 'B') {
+      if ((c.gravityWardTicks || 0) <= 0) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
+      return heat < 80 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 } : { skKey: 'chain_light', targetCount: 4, damageMult: 1.72 };
+    }
+    if ((c.timeDilationTicks || 0) <= 0) return { skKey: 'light_bolt', targetCount: 3, damageMult: 1.05 };
+    if (heat > 88) return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.05 };
+    return heat < 62 ? { skKey: 'static_field', targetCount: 2, damageMult: 1.06 } : { skKey: 'chain_light', targetCount: 4, damageMult: 1.38 };
+  }
+  if (pri === 'necrotic_artifice') {
+    if ((c.hero.absorbShield || 0) < 18 && c.tick % 115 < 14) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
+    return Number(chronicle?.corpsesOnStage || 0) < 2
+      ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 }
+      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.46 };
+  }
+  if (pri === 'primal_druid') {
+    if ((c.hero.absorbShield || 0) < 15 && c.tick % 120 < 14) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.02 };
+    return Number(c.druidPrimalStacks || 0) < 2
+      ? { skKey: 'static_field', targetCount: 3, damageMult: 1.12 }
+      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.48 };
+  }
+  if ((c.stormShieldTicks || 0) <= 0) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
+  if (c.tick % 110 < 14) return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.08 };
+  return Number(c.elemBuildStacks || 0) < 2
+    ? { skKey: 'static_field', targetCount: 2, damageMult: 1.1 }
+    : { skKey: 'chain_light', targetCount: 4, damageMult: 1.4 };
+}
+
+function applyAssassinHitResourceV4(
+  c: any,
+  chronicle: any,
+  heroSt: any,
+  doctrine: string,
+  skKey: HotbarSkillSlotKey,
+  hitTargets: any[],
+  tickDmgSum: number,
+): boolean {
+  if (doctrine === 'B') {
+    const prevOrbs = Math.max(0, Number(chronicle.martialCharges || 0));
+    if (skKey === 'curse_lr') {
+      c.shadowFadeTicks = 200;
+      return false;
+    }
+    if (skKey === 'light_bolt') {
+      c.qiCycleTicks = 200;
+      c.hero.absorbShield = Math.round(c.hero.maxHp * 0.16);
+      return false;
+    }
+    if (skKey === 'static_field') {
+      const bonusOrb = Number(heroSt.increased_attack_speed || 0) >= 35 && (nextDetUint32V4() % 100) < 40 ? 2 : 1;
+      const nextOrbs = Math.min(6, prevOrbs + bonusOrb);
+      chronicle.martialCharges = nextOrbs;
+      (StageBridge as any).martialCharges = nextOrbs;
+      pushLog(`🗡 【聚势爪击】连击攒气 +${nextOrbs - prevOrbs}：当前凤凰聚气球 ${nextOrbs}/6 枚！`, 'text-amber-200');
+      return true;
+    }
+    if (skKey === 'chain_light' && prevOrbs > 0) {
+      const retainChance = Math.min(85, 25 + ((c.qiCycleTicks || 0) > 0 ? 30 : 0) + Math.floor(Number(heroSt.increased_attack_speed || 0) * 0.25));
+      let retained = 0;
+      for (let i = 0; i < prevOrbs; i++) {
+        if ((nextDetUint32V4() % 100) < retainChance) retained += 1;
+      }
+      const spent = Math.max(1, prevOrbs - retained);
+      const remain = Math.max(0, prevOrbs - spent);
+      chronicle.martialCharges = remain;
+      (StageBridge as any).martialCharges = remain;
+      pushLog(`🔥 【凤凰踢击释放】消耗 ${spent} 枚聚气球（回环保留 ${remain} 枚），命中 ${hitTargets[0]?.name || '敌群'} 造成 ${tickDmgSum} 点终结伤害！`, 'text-orange-300 font-semibold');
+      return true;
+    }
+    return false;
+  }
+  if (skKey === 'static_field') {
+    chronicle.activeSentries = Math.min(5, Number(chronicle.activeSentries || 0) + 1);
+    chronicle.trapOverloadCharges = Math.min(3, Number(chronicle.trapOverloadCharges || 0) + 1);
+    (StageBridge as any).activeSentries = chronicle.activeSentries;
+    (StageBridge as any).sentryLaserFrames = 18;
+  } else if (skKey === 'chain_light') {
+    chronicle.trapOverloadCharges = 0;
+    (StageBridge as any).sentryLaserFrames = 24;
+  }
+  return false;
+}
+
+export function applySkillHitResourceTransitionV4(
+  c: any,
+  chronicle: any,
+  sl: any,
+  heroSt: any,
+  doctrine: string,
+  skKey: HotbarSkillSlotKey,
+  hitTargets: any[],
+  tickDmgSum: number,
+): boolean {
+  if (!chronicle) return false;
+  const pri = String(sl?.primaryMastery || 'storm_sorcery');
+  if (pri === 'shadow_assassin') return applyAssassinHitResourceV4(c, chronicle, heroSt, doctrine, skKey, hitTargets, tickDmgSum);
+  if (pri === 'zealot_penitent') {
+    if (skKey === 'light_bolt') c.hero.absorbShield = Math.round(c.hero.maxHp * 0.2);
+    else if (skKey === 'static_field') {
+      c.penitentRage = Math.min(100, Number(c.penitentRage || 0) + 28);
+      c.heavySlamStage = Math.min(3, Number(c.heavySlamStage || 0) + 1);
+    } else if (skKey === 'chain_light') {
+      const wasMaxSlam = doctrine === 'C' && Number(c.heavySlamStage || 0) >= 2;
+      c.penitentRage = Math.max(0, Number(c.penitentRage || 0) - 45);
+      c.heavySlamStage = 0;
+      if (wasMaxSlam) {
+        pushLog(`🪓 【蓄势重击·破军余震】满阶巨武震地命中 ${hitTargets[0]?.name || '敌群'}，造成 ${tickDmgSum} 点破甲重创！`, 'text-amber-300 font-semibold');
+        return true;
+      }
+    }
+    return false;
+  }
+  if (pri === 'horadric_arcanist') {
+    if (skKey === 'light_bolt') { if (doctrine === 'B') c.gravityWardTicks = 200; else c.timeDilationTicks = 200; }
+    else if (skKey === 'curse_lr') chronicle.arcaneHeat = Math.max(58, Number(chronicle.arcaneHeat || 50) - 18);
+    else if (skKey === 'static_field') chronicle.arcaneHeat = Math.min(96, Number(chronicle.arcaneHeat || 25) + 22);
+    else if (skKey === 'chain_light') chronicle.arcaneHeat = doctrine === 'B' ? 28 : Math.min(84, Math.max(62, Number(chronicle.arcaneHeat || 70) - 6));
+    return false;
+  }
+  if (pri === 'holy_crusader') {
+    if (skKey === 'light_bolt') c.holyShieldBuffTicks = 220;
+    else if (skKey === 'curse_lr') c.consecrationTicks = 180;
+    else if (skKey === 'static_field') {
+      if (doctrine === 'B') chronicle.smiteCounter = Math.min(3, Number(chronicle.smiteCounter || 0) + 1);
+      else { chronicle.orbitingHammers = Math.min(6, Number(chronicle.orbitingHammers || 0) + 2); (StageBridge as any).orbitingHammers = chronicle.orbitingHammers; }
+    } else if (skKey === 'chain_light') {
+      if (doctrine === 'B') chronicle.smiteCounter = 0;
+      else { chronicle.orbitingHammers = Math.max(2, Number(chronicle.orbitingHammers || 4) - 2); (StageBridge as any).orbitingHammers = chronicle.orbitingHammers; }
+    }
+    return false;
+  }
+  if (pri === 'necrotic_artifice') {
+    if (skKey === 'light_bolt') c.hero.absorbShield = Math.round(c.hero.maxHp * 0.22);
+    else if (skKey === 'static_field') { chronicle.corpsesOnStage = Math.min(6, Number(chronicle.corpsesOnStage || 0) + 2); for (const t of hitTargets) t.poisonDotTicks = 125; }
+    else if (skKey === 'chain_light') chronicle.corpsesOnStage = Math.max(0, Number(chronicle.corpsesOnStage || 0) - 2);
+    return false;
+  }
+  if (pri === 'valkyrie_ranger') {
+    if (skKey === 'curse_lr') { for (const t of hitTargets) t.huntersMarkTicks = 200; }
+    else if (skKey === 'static_field') c.rangerPoiseStacks = Math.min(3, Number(c.rangerPoiseStacks || 0) + 1);
+    else if (skKey === 'chain_light') { c.rangerPoiseStacks = 0; c.arrowRainTicks = 125; }
+    return false;
+  }
+  if (pri === 'primal_druid') {
+    if (skKey === 'light_bolt') c.hero.absorbShield = Math.round(c.hero.maxHp * 0.2);
+    else if (skKey === 'static_field') c.druidPrimalStacks = Math.min(3, Number(c.druidPrimalStacks || 0) + 1);
+    else if (skKey === 'chain_light') { c.druidPrimalStacks = 0; c.packStampedeCd = 75; }
+    return false;
+  }
+  if (skKey === 'light_bolt') { c.stormShieldTicks = 220; c.stormShieldRatio = 0.28; }
+  else if (skKey === 'static_field') c.elemBuildStacks = Math.min(3, Number(c.elemBuildStacks || 0) + 1);
+  else if (skKey === 'chain_light') c.elemBuildStacks = 0;
+  return false;
+}

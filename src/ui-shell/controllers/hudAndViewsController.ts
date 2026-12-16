@@ -132,7 +132,7 @@ export function renderHud() {
 
   const mKeyHud = getActiveMasteryKey();
   const kitHud = getActiveMasteryKit();
-  const mDefHud = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mKeyHud]) ? MASTERY_DEFS[mKeyHud] : { short: '先驱', name: '苍穹司祭' };
+  const mDefHud = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mKeyHud]) ? MASTERY_DEFS[mKeyHud] : { short: '法师', name: '元素法师' };
   const mainActF = calcMasteryActionFrames('chain_light', st);
   const mobHud = getMobilityProfile(st);
   const primaryBpPill = mKeyHud === 'storm_sorcery'
@@ -186,9 +186,25 @@ export function renderBattleDynamic() {
   document.getElementById('potCountMana').textContent = String(c.belt.mana);
 
   if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
-  const windowDmg = c.recentDmgWindow.reduce((s, x) => s + x.dmg, 0);
-  const dps = Math.round(windowDmg / 5);
-  document.getElementById('dpsReadout').textContent = `DPS: ${dps.toLocaleString()}`;
+  const windowDmg = c.recentDmgWindow.reduce((s, x) => s + (x.dmg || 0), 0);
+  const winHeroDmg = c.recentDmgWindow.reduce((s, x) => s + (x.heroDmg ?? x.dmg ?? 0), 0);
+  const winMercDmg = c.recentDmgWindow.reduce((s, x) => s + (x.mercDmg || 0), 0);
+  const spanSec = c.recentDmgWindow.length > 0
+    ? Math.max(1, Math.min(5, ((c.tick - c.recentDmgWindow[0].tick) + 12) / 25))
+    : 5;
+  const dps = windowDmg > 0 ? Math.round(windowDmg / spanSec) : Math.max(0, Number(c.liveTotalDps || 0));
+  const heroDps = windowDmg > 0 ? Math.round(winHeroDmg / spanSec) : Math.max(0, Number(c.liveHeroDps || 0));
+  const mercDps = windowDmg > 0 ? Math.round(winMercDmg / spanSec) : Math.max(0, Number(c.liveMercDps || 0));
+  const dpsEl = document.getElementById('dpsReadout');
+  if (dpsEl) {
+    dpsEl.textContent = dps > 0
+      ? `当前秒伤 DPS: ${dps.toLocaleString()} (主角 ${heroDps.toLocaleString()} · 随从 ${mercDps.toLocaleString()})`
+      : '当前秒伤 DPS: 0';
+  }
+  const hdrDpsEl = document.getElementById('battleHeaderDpsBadge');
+  if (hdrDpsEl) {
+    hdrDpsEl.textContent = `⚔ 实时秒伤 ${dps.toLocaleString()} DPS`;
+  }
 
   // 女巫帧动作卡片 + 舞台底栏单行紧凑生命/法力/随从/波次同步
   const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100)));
@@ -424,15 +440,14 @@ export function renderBattleDynamic() {
   document.getElementById('heroBattleCard').innerHTML = `
     <div class="flex items-center justify-between text-xs">
       <span class="font-bold text-amber-200">${(() => {
-        if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return '苍穹司祭·奥尔德林';
+        if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return '元素法师·奥尔德林';
         const slNow = ChronicleRuntime.getActiveSlot();
         const priKey = slNow.primaryMastery;
         const docCodeNow = getActiveDoctrineCode();
-        const docObj = MASTERY_DOCTRINES[priKey]?.[docCodeNow];
         const v2Plug = getMasteryPluginV2(priKey);
         const v2Doc = getPrimaryDoctrineV2(priKey, docCodeNow);
-        const shortCls = MASTERY_DEFS[priKey]?.short || v2Plug?.shortName || priKey;
-        const shortDoc = docObj?.shortTitle || (docObj?.title ? docObj.title.replace(/^路线[A-Z]\s*·\s*/, '') : (v2Doc?.name || v2Plug?.name || priKey));
+        const shortCls = v2Plug?.shortName || MASTERY_DEFS[priKey]?.short || priKey;
+        const shortDoc = v2Doc?.name || v2Plug?.name || priKey;
         return `${slNow.heroName} [${shortCls}·${shortDoc}]`;
       })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${getMobilityProfile(heroStats).badgeHtml}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot().ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
       <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? 'text-red-400 font-bold' : 'text-sky-300'}">
@@ -478,6 +493,10 @@ export function renderBattleDynamic() {
           <span class="text-stone-500">(上限${heroStats.max_resist_cap || 75}%${heroStats.enemy_conviction_strip ? ` · 信念-${heroStats.enemy_conviction_strip}%` : ''}${heroStats.enemy_lr_curse_strip ? ` · <strong class="text-fuchsia-300">降抗咒-${heroStats.enemy_lr_curse_strip}%</strong>` : ''}${(c.heroChillTicks || 0) > 0 && (heroStats.cannot_be_frozen || 0) <= 0 ? ` · <strong class="text-cyan-300">❄️冰冻迟缓(${c.heroChillTicks}f)</strong>` : ((heroStats.cannot_be_frozen || 0) > 0 ? ' · <span class="text-cyan-200">🛡防冰</span>' : '')})</span>
         </span>
       </div>
+      <div class="flex items-center justify-between text-[10px] mono-num text-amber-200/85 mb-0.5">
+        <span>技能动作帧进度 (${clampedHeroElapsed}/${c.hero.totalF}帧)</span>
+        <span>主角实时秒伤 <strong class="text-amber-200">${heroDps.toLocaleString()} DPS</strong></span>
+      </div>
       <div class="h-1.5 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-amber-400" style="width:${hFramePct}%"></div></div>
     </div>
     ${(typeof MonsterEcologyRuntime !== 'undefined') ? MonsterEcologyRuntime.renderHeroAfflictionStripHtml(c) : ''}
@@ -501,33 +520,39 @@ export function renderBattleDynamic() {
         }
       } else if (mk === 'zealot_penitent') {
         const rage = c.penitentRage || 0;
-        const dwTag = heroStats.dual_wield_active ? '★双持合击激活' : (docNow === 'B' ? '燃血狂暴破免' : '双刃旋风挖尸');
-        stateHtml = `💢 苦修怒气: ${rage}/100 ${rage >= 55 ? '[★先祖断头处决就绪!]' : '[前排挥砍攒怒]'} · 战吼血盾: ${c.hero.absorbShield || 0} (${dwTag})`;
+        const slamStg = c.heavySlamStage || 0;
+        const routeNote = docNow === 'C'
+          ? `4C破军巨武·蓄势阶 ${slamStg}/3`
+          : (docNow === 'B' ? '4B沸血狂战·燃血撕裂' : '4A双刃狂舞·交替旋风');
+        stateHtml = `💢 战士怒气: ${rage}/100 ${rage >= 55 ? '[★高怒释放就绪!]' : '[[6]建势攒怒中]'} · 战吼护盾: ${c.hero.absorbShield || 0} (${routeNote})`;
       } else if (mk === 'holy_crusader') {
         const hamInfo = docNow === 'B'
-          ? `前排必中盾击连段: ${(cr?.smiteCounter || 0)}/3`
-          : `螺旋祝锤在场: ${cr ? (cr.orbitingHammers || 0) : 0}柄`;
-        stateHtml = `✝ 神圣信念盾: ${(c.holyShieldBuffTicks || 0) > 0 ? `${(c.holyShieldBuffTicks / 25).toFixed(1)}s` : '待举盾'} · ${hamInfo} · 奉献圣火: ${(c.consecrationTicks || 0) > 0 ? `${(c.consecrationTicks / 25).toFixed(1)}s` : '待铺设'}`;
+          ? `5B圣盾猛击连段: ${(cr?.smiteCounter || 0)}/3`
+          : `5A神圣祝锤在场: ${cr ? (cr.orbitingHammers || 0) : 0}柄`;
+        stateHtml = `✝ 圣辉护盾: ${(c.holyShieldBuffTicks || 0) > 0 ? `${(c.holyShieldBuffTicks / 25).toFixed(1)}s` : '待开启'} · ${hamInfo} · 阵地圣印: ${(c.consecrationTicks || 0) > 0 ? `${(c.consecrationTicks / 25).toFixed(1)}s` : '待铺设'}`;
       } else if (mk === 'shadow_assassin') {
         if (docNow === 'B') {
-          const orbs = cr ? (cr.martialCharges || 0) : 0;
-          stateHtml = `🗡 武学聚气球: ${'●'.repeat(orbs)}${'○'.repeat(Math.max(0, 3 - orbs))} (${orbs}/3${orbs >= 3 ? '·★双龙爪终结就绪' : ''}) · 影散疾风护体: ${(c.shadowFadeTicks || 0) > 0 ? `${(c.shadowFadeTicks / 25).toFixed(1)}s` : '待开启'} (前排切后排)`;
+          const orbs = Math.min(6, Math.max(0, cr ? (cr.martialCharges || 0) : 0));
+          stateHtml = `🗡 凤凰聚气球: ${'●'.repeat(orbs)}${'○'.repeat(Math.max(0, 6 - orbs))} (${orbs}/6${orbs >= 3 ? '·★凤凰踢击可释放' : '·[6]聚势爪击攒球中'}) · 凝神步法: ${(c.shadowFadeTicks || 0) > 0 ? `${(c.shadowFadeTicks / 25).toFixed(1)}s` : '待开启'} · 回环留球: ${(c.qiCycleTicks || 0) > 0 ? '激活' : '待机'}`;
         } else {
           const sents = cr ? (cr.activeSentries || 0) : 0;
           const ovChg = cr ? (cr.trapOverloadCharges || 0) : 0;
-          stateHtml = `⚙ 雷光亡者哨卫: ${sents}/5座 · 爆震超载充能: ${'●'.repeat(ovChg)}${'○'.repeat(Math.max(0, 3 - ovChg))} (${ovChg}/3${ovChg >= 3 ? '·★火焰爆震齐射就绪' : ''}) · 后排零反伤阵地`;
+          stateHtml = `⚙ 6A机关哨卫: ${sents}/5座 · 超载齐爆充能: ${'●'.repeat(ovChg)}${'○'.repeat(Math.max(0, 3 - ovChg))} (${ovChg}/3${ovChg >= 3 ? '·★超载齐爆就绪' : ''})`;
         }
       } else if (mk === 'valkyrie_ranger') {
         const marked = c.enemies[0] && (c.enemies[0].huntersMarkTicks || 0) > 0;
+        const poise = c.rangerPoiseStacks || 0;
         stateHtml = docNow === 'B'
-          ? `⚡ 内视雷霆印记: ${marked ? '已感电(+22%暴击)' : '待标记'} · 雷云天罚电网: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'} (中排裂变雷标)`
-          : `🏹 内视死穴印记: ${marked ? '已锁定(+22%暴击)' : '待标记'} · 高空霜火箭雨: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'} (后排满穿排箭)`;
+          ? `⚡ 7B裂变投掷 · 引索锁定: ${marked ? '已锁定' : '待标记'} · 疾掷建势 ${poise}/3 · 裂变回旋场: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待释放'}`
+          : `🏹 7A穿云箭术 · 猎物印记: ${marked ? '已标记(+暴击)' : '待标记'} · 穿云建势 ${poise}/3 · 天羽齐射: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'}`;
       } else if (mk === 'primal_druid') {
-        if (docNow === 'B') {
-          const formNow = (c.hero.skillKind === 'light_bolt' || c.hero.skillKind === 'static_field') ? '披甲巨熊态' : '狂怒狼人态';
-          stateHtml = `🐾 狼熊变形真身: [${formNow}] · 野性厚皮护盾: ${c.hero.absorbShield || 0} · 万兽奔袭: ${(c.packStampedeCd || 0) > 0 ? `冷却${(c.packStampedeCd / 25).toFixed(1)}s` : '★号角就绪'}`;
+        const pStk = c.druidPrimalStacks || 0;
+        if (docNow === 'C') {
+          stateHtml = `🐺 8C野兽统御 · 猎手印记层数: ${pStk}/3 · 自然护盾: ${c.hero.absorbShield || 0} · 群兽奔袭: ${(c.packStampedeCd || 0) > 0 ? `协同冲锋中(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★奔袭就绪'}`;
+        } else if (docNow === 'B') {
+          stateHtml = `🐾 8B野性变形 · 兽击撕裂建势: ${pStk}/3 · 兽心护盾: ${c.hero.absorbShield || 0} · 狂袭震地: ${(c.packStampedeCd || 0) > 0 ? `余震(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可震地'}`;
         } else {
-          stateHtml = `🌪 极地飓风吸收盾: ${c.hero.absorbShield || 0} · 万兽统帅齐扑: ${(c.packStampedeCd || 0) > 0 ? `冷却${(c.packStampedeCd / 25).toFixed(1)}s` : '★号角就绪'} (后排风暴法系)`;
+          stateHtml = `🌪 8A自然灾变 · 龙卷风径建势: ${pStk}/3 · 灾变风盾: ${c.hero.absorbShield || 0} · 火山地裂: ${(c.packStampedeCd || 0) > 0 ? `持续灼烧(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可爆发'}`;
         }
       }
       return `<div class="px-2 py-1 rounded bg-stone-950/90 border border-stone-800 text-[10px] mono-num text-amber-200/90">${stateHtml}</div>`;
@@ -599,7 +624,13 @@ export function renderBattleDynamic() {
       </div>
       <div class="h-2 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-red-700" style="width:${mHpPct}%"></div></div>
     </div>
-    <div class="h-1.5 rounded bg-stone-950 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${mFramePct}%"></div></div>
+    <div>
+      <div class="flex items-center justify-between text-[10px] mono-num text-emerald-300/90 mb-0.5">
+        <span>随从攻击动作进度 (${c.merc.elapsed || 0}/${c.merc.totalF || 12}帧 · 满绿条自动出手)</span>
+        <span>随从实时秒伤 <strong class="text-emerald-200">${mercDps.toLocaleString()} DPS</strong></span>
+      </div>
+      <div class="h-1.5 rounded bg-stone-950 overflow-hidden" title="契约随从攻击蓄力帧进度条：从 0% 蓄满至 100% 时发动一次射击或近战攻击"><div class="h-full bg-emerald-400" style="width:${mFramePct}%"></div></div>
+    </div>
   `;
 
   if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {

@@ -524,8 +524,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const priSum = Math.max(0, pools.spentSkill - secSum);
     const priDocLocked = priSum > 0;
     const curPriDocV2 = getPrimaryDoctrineV2(sl.primaryMastery, curDoc);
-    const curPriTitle = docMap[curDoc]?.title || curPriDocV2.name;
-    document.getElementById('priTreeHeaderTitle').textContent = `主专精：${priDef.name} (65% · 单槽上限 Lv.20 · ${priDocLocked ? '🔒已定契' : '未加点可自由预选'}【${curPriTitle}】)`;
+    const curPriTitle = curPriDocV2.name;
+    document.getElementById('priTreeHeaderTitle').textContent = `主专精：${priPlugV2.name} (65% · 单槽上限 Lv.20 · ${priDocLocked ? '🔒已定契' : '未加点可自由预选'}【${curPriTitle}】)`;
     const docBar = document.getElementById('priDoctrineSwitchBar');
     if (docBar) {
       docBar.className = allPriDocCodes.length >= 3 ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2';
@@ -535,18 +535,18 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const utilSk0 = curActiveKit.skills.curse_lr;
     const utilSk1 = curActiveKit.skills.static_field;
     const gearBonus = getEffectiveHeroSkillBonus(st, sl);
-    const isDualA = Boolean(baseKitA.isDualAoeRoute);
-    const isDualB = Boolean(ovB.isDualAoeRoute);
+    const docAV2 = priPlugV2.doctrines.A;
+    const docBV2 = priPlugV2.doctrines.B;
     const priEntries: Array<any> = [
-      { idx: 0, branch: 'ALL', sk: utilSk0, role: utilSk0.role || '专精机制·起手', effectFn: (rk: number) => utilSk0.effectFn ? utilSk0.effectFn(rk) : utilSk0.gambit },
-      { idx: 1, branch: 'ALL', sk: utilSk1, role: utilSk1.role || '专精机制·核心', effectFn: (rk: number) => utilSk1.effectFn ? utilSk1.effectFn(rk) : utilSk1.gambit },
-      { idx: 2, branch: 'A', sk: baseKitA.skills.chain_light, role: isDualA ? '路线A·高频范围主攻' : '路线A·群体主攻', effectFn: (rk: number) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `高频范围主攻伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同地火范围 +${(rk * pA[3] * 100).toFixed(1)}% · 踩地裂目标额外+12%易伤` : `路线A群体伤害 +${(rk * pA[0] * 100).toFixed(1)}% · 协同路线A单体 +${(rk * pA[3] * 100).toFixed(1)}% (+${(pA[3] * 100).toFixed(1)}%/级)`; } },
-      { idx: 3, branch: 'A', sk: baseKitA.skills.light_bolt, role: isDualA ? `路线A·周期范围(${((baseKitA.skills.light_bolt.cdTicks || 90) / 25).toFixed(1)}s)` : '路线A·单体终结', effectFn: (rk: number) => { const pA = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).A; return isDualA ? `周期范围爆发&灼烧区 +${(rk * pA[2] * 100).toFixed(1)}% · 协同高频风涡 +${(rk * pA[1] * 100).toFixed(1)}% · 铺设4.0s地裂灼烧带` : `路线A单体伤害 +${(rk * pA[2] * 100).toFixed(1)}% · 协同路线A群攻 +${(rk * pA[1] * 100).toFixed(1)}% (+${(pA[1] * 100).toFixed(1)}%/级)`; } },
+      { idx: 0, branch: 'ALL', v2Spec: curPriDocV2.slots.ward, sk: utilSk0, role: `快捷键[5] · 战术槽 [T]`, effectFn: (rk: number) => `${curPriDocV2.slots.ward.summary} · 硬点威力 +${(rk * 5).toFixed(0)}%` },
+      { idx: 1, branch: 'ALL', v2Spec: curPriDocV2.slots.core, sk: utilSk1, role: `快捷键[6] · 建势/攒能 [P]`, effectFn: (rk: number) => `${curPriDocV2.slots.core.summary} · 硬点威力 +${(rk * 6).toFixed(0)}%` },
+      { idx: 2, branch: 'A', v2Spec: docAV2.slots.aoe, sk: { name: docAV2.slots.aoe.name, mana: docAV2.slots.aoe.manaCost }, role: `路线A [7] · 核心释放 [Q]`, effectFn: (rk: number) => `${docAV2.slots.aoe.summary} · 核心伤害 +${(rk * docAV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
+      { idx: 3, branch: 'A', v2Spec: docAV2.slots.single, sk: { name: docAV2.slots.single.name, mana: docAV2.slots.single.manaCost }, role: `路线A [8] · 终极形态 [U]`, effectFn: (rk: number) => `${docAV2.slots.single.summary} · 终极增幅 +${(rk * docAV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
     ];
-    if (priPlugV2.doctrines.B) {
+    if (docBV2) {
       priEntries.push(
-        { idx: 4, branch: 'B', sk: ovB.aoe, role: isDualB ? '路线B·高频范围主攻' : '路线B·异变群攻', effectFn: (rk: number) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `高频范围主攻伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同周期领域 +${(rk * pB[3] * 100).toFixed(1)}% · 领域内目标+12%易伤` : `路线B群体伤害 +${(rk * pB[0] * 100).toFixed(1)}% · 协同路线B单体 +${(rk * pB[3] * 100).toFixed(1)}% (+${(pB[3] * 100).toFixed(1)}%/级)`; } },
-        { idx: 5, branch: 'B', sk: ovB.single, role: isDualB ? `路线B·周期范围(${((ovB.single.cdTicks || 85) / 25).toFixed(1)}s)` : '路线B·异变终结', effectFn: (rk: number) => { const pB = (this.PRI_DOCTRINE_SYNERGY[sl.primaryMastery] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery).B; return isDualB ? `周期范围领域&直伤 +${(rk * pB[2] * 100).toFixed(1)}% · 协同高频范围 +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/级)` : `路线B单体伤害 +${(rk * pB[2] * 100).toFixed(1)}% · 协同路线B群攻 +${(rk * pB[1] * 100).toFixed(1)}% (+${(pB[1] * 100).toFixed(1)}%/级)`; } }
+        { idx: 4, branch: 'B', v2Spec: docBV2.slots.aoe, sk: { name: docBV2.slots.aoe.name, mana: docBV2.slots.aoe.manaCost }, role: `路线B [7] · 核心释放 [Q]`, effectFn: (rk: number) => `${docBV2.slots.aoe.summary} · 核心伤害 +${(rk * docBV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
+        { idx: 5, branch: 'B', v2Spec: docBV2.slots.single, sk: { name: docBV2.slots.single.name, mana: docBV2.slots.single.manaCost }, role: `路线B [8] · 终极形态 [U]`, effectFn: (rk: number) => `${docBV2.slots.single.summary} · 终极增幅 +${(rk * docBV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` }
       );
     }
     // Dynamic C+ doctrines automatically render their AOE & Single main skill nodes!
@@ -556,17 +556,17 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       priEntries.push(
         {
           idx: -1, v2SkillId: dExtra.slots.aoe.id, branch: extraCode,
-          sk: { name: dExtra.slots.aoe.name, mana: '—' },
+          sk: { name: dExtra.slots.aoe.name, mana: dExtra.slots.aoe.manaCost },
           v2Spec: dExtra.slots.aoe,
-          role: `路线${extraCode}·群体主攻 [${dExtra.slots.aoe.archetypeTag}]`,
-          effectFn: (rk: number) => `路线${extraCode}群体主攻 +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}% · 互协单体 +${(rk * dExtra.synergy.siblingMainPerHardPt * 100).toFixed(1)}% (触发系数 ${dExtra.slots.aoe.procCoeff})`
+          role: `路线${extraCode} [7] · 核心释放 [Q]`,
+          effectFn: (rk: number) => `${dExtra.slots.aoe.summary} · 核心伤害 +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}%`
         },
         {
           idx: -1, v2SkillId: dExtra.slots.single.id, branch: extraCode,
-          sk: { name: dExtra.slots.single.name, mana: '—' },
+          sk: { name: dExtra.slots.single.name, mana: dExtra.slots.single.manaCost },
           v2Spec: dExtra.slots.single,
-          role: `路线${extraCode}·单体攻坚 [${dExtra.slots.single.archetypeTag}]`,
-          effectFn: (rk: number) => `路线${extraCode}单体主攻 +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}% · 互协群攻 +${(rk * dExtra.synergy.siblingMainPerHardPt * 100).toFixed(1)}% (触发系数 ${dExtra.slots.single.procCoeff})`
+          role: `路线${extraCode} [8] · 终极形态 [U]`,
+          effectFn: (rk: number) => `${dExtra.slots.single.summary} · 终极增幅 +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}%`
         }
       );
     }
@@ -632,7 +632,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               }
               const isBNode = p.branch === 'B';
               const isAoeNode = p.idx === 2 || p.idx === 4;
-              const mateName = isBNode ? (isAoeNode ? ovB.single.name : ovB.aoe.name) : (isAoeNode ? baseKitA.skills.light_bolt.name : baseKitA.skills.chain_light.name);
+              const mateDocV2 = isBNode ? (priPlugV2.doctrines.B || priPlugV2.doctrines.A) : priPlugV2.doctrines.A;
+              const mateName = isAoeNode ? mateDocV2.slots.single.name : mateDocV2.slots.aoe.name;
               if (!branchActive) {
                 const mateSlopePreview = (isAoeNode ? pRowHere[1] : pRowHere[3]) * 100;
                 return `<div class="mt-1 px-2 py-1 rounded bg-[#14110f] border border-[#2b241d] text-[10px] mono-num text-stone-400 leading-snug">🔒 切换至【路线${p.branch}】后解锁加点：与【${mateName.split('·')[0]}】享 +${mateSlopePreview.toFixed(1)}%/级互协 + 机制双技最高 +38%</div>`;
@@ -659,15 +660,14 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const allSecDocCodes = Object.keys(secPlugV2.secDoctrines);
     const curSecDoc = secPlugV2.secDoctrines[b.secDoctrine] ? b.secDoctrine : (allSecDocCodes[0] || 'A');
     const secDocV2Now = getSecondaryDoctrineV2(sl.secondaryMastery, curSecDoc);
-    const secDocMap = SECONDARY_DOCTRINES[sl.secondaryMastery] || SECONDARY_DOCTRINES.horadric_arcanist;
-    const activeSecSpec = secDocMap[curSecDoc] || {
+    const activeSecSpec = {
       title: secDocV2Now.title,
-      tag: `${secDocV2Now.infusionTag} · 转${this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || secDocV2Now.conversionElement}`,
+      tag: `${secDocV2Now.transmutationSummary || secDocV2Now.infusionTag}`,
       desc: secDocV2Now.manifestation.summary,
       manifestTitle: secDocV2Now.manifestation.title,
       manifestDesc: secDocV2Now.manifestation.summary,
       skills: [
-        ...secDocV2Now.passiveNodes.map(nd => ({ name: nd.name, desc: formatSecondaryPassiveLiveLine(sl.secondaryMastery, curSecDoc, nd.slotIndex, 1), isActiveCross: false })),
+        ...secDocV2Now.passiveNodes.map(nd => ({ name: nd.name, desc: nd.desc || formatSecondaryPassiveLiveLine(sl.secondaryMastery, curSecDoc, nd.slotIndex, 1), isActiveCross: false })),
         { name: secDocV2Now.crossSkill.name, desc: secDocV2Now.nicheSummary, isActiveCross: true },
       ],
     };
@@ -778,9 +778,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         pattern: `${v2d.slots.aoe.archetypeTag} + ${v2d.slots.single.archetypeTag}`,
         scaling: `主属性(${v2d.primaryAttribute.toUpperCase()})桶2加法池 · ${v2d.synergy.classMechSummary} (×${v2d.synergy.steadyClassMechMore.toFixed(2)})`,
       };
-      const title = legacyD?.title || `路线 ${code} · ${v2d.name}`;
-      const tag = legacyD?.tag || `${v2d.slots.single.archetypeTag}专精`;
-      const desc = legacyD?.desc || `群体【${v2d.slots.aoe.name}】+ 单体【${v2d.slots.single.name}】（${v2d.weaponRule.labelCn}）`;
+      const title = `路线 ${code} · ${v2d.name}`;
+      const tag = v2d.awakeningLabel || `${v2d.slots.aoe.archetypeTag}专精`;
+      const desc = `[6]建势【${v2d.slots.core.name}】→ [7]释放【${v2d.slots.aoe.name}】· [5]战术【${v2d.slots.ward.name}】· [8]终极【${v2d.slots.single.name}】（${v2d.weaponRule.labelCn}）`;
+      rg.dmgTag = Object.keys(v2d.slots.aoe.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join(' + ');
+      rg.pattern = `P:${v2d.slots.core.baseKindV4} + Q:${v2d.slots.aoe.baseKindV4}`;
+      rg.scaling = v2d.branchesSummary || v2d.synergy.classMechSummary;
       const on = curDoc === code;
       const lockedOther = !on && priDocLocked;
       return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `主专精已投 ${priSum} 点，路线已锁定；点击右上【✦ 洗点】后可改选` : '0点状态下可自由切换预选主专精流派'}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
@@ -811,9 +814,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         `${convCn}转系 · [${v2s.infusionTag}]`,
         'border-teal-500/70 text-teal-200',
       ];
-      const title = legacyS?.title || `倾向 ${code} · ${v2s.title}`;
-      const tag = `转${convCn} · ${v2s.infusionTag}`;
-      const desc = legacyS?.desc || `18点显化【${v2s.manifestation.title}】：${v2s.manifestation.summary}`;
+      const title = `副修路线 ${code} · ${v2s.title}`;
+      const tag = `转${convCn} · 副专精`;
+      const desc = `${v2s.nicheSummary}`;
       const on = curSecDoc === code;
       const lockedOther = !on && secDocLocked;
       return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `副专精已投 ${secSum} 点，倾向已锁定；点击右上【✦ 洗点】后可改选` : '副专精0点状态下可自由切换倾向并预览4项技能与图标'}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
@@ -1992,7 +1995,7 @@ ${v3PriProf.twoLineStory[1]}`
         {
           id: 'sorc_light',
           match: activePri === 'storm_sorcery' && activeDoc !== 'B',
-          title: '① 苍穹司祭（路线A·电弧风暴）独立闪电施法表',
+          title: '① 元素法师（路线A·电弧风暴）独立闪电施法表',
           statName: '快速施法 FCR',
           curVal: fcr,
           unitHint: '无免费裸装 FCR · 260% 解锁 ★10帧雷神巅峰档',
@@ -2002,7 +2005,7 @@ ${v3PriProf.twoLineStory[1]}`
         {
           id: 'std_caster',
           match: (activePri === 'storm_sorcery' && activeDoc === 'B') || activePri === 'necrotic_artifice' || activePri === 'horadric_arcanist',
-          title: '② 凛冬陨火女巫(B) / 圣骸炼金师(A&B) / 司辰秘术师(A&B) 标准法系表',
+          title: '② 凛冬陨火女巫(B) / 死灵法师(A&B) / 星界术士(A&B) 标准法系表',
           statName: '快速施法 FCR',
           curVal: fcr,
           unitHint: activePri === 'horadric_arcanist' ? (activeDoc === 'B' ? '吃 FCR（路线B奇点熔炉 ≥75° 沸腾加速 1 帧，满 80° 引爆超新星！）' : '吃 FCR（路线A星轨棱镜恒温 [58..88] 常驻再减 2 帧，最低 7 帧！）') : '每 +1% FCR = +1 点进度',
@@ -2012,7 +2015,7 @@ ${v3PriProf.twoLineStory[1]}`
         {
           id: 'druid_caster',
           match: activePri === 'primal_druid' && activeDoc !== 'B',
-          title: '③ 荒野古祭司（路线A·极地风火元素德）人形态施法表',
+          title: '③ 荒野德鲁伊（路线A·极地风火元素德）人形态施法表',
           statName: '快速施法 FCR',
           curVal: fcr,
           unitHint: '99% 黄金档 → 163% 大师档 → ★225% 7帧万兽天灾档',
@@ -2022,7 +2025,7 @@ ${v3PriProf.twoLineStory[1]}`
         {
           id: 'pala_fcr',
           match: activePri === 'holy_crusader' && activeDoc !== 'B',
-          title: '④ 圣堂裁决官（路线A·撒卡兰姆祝锤）神圣施法表',
+          title: '④ 圣辉骑士（路线A·撒卡兰姆祝锤）神圣施法表',
           statName: '快速施法 FCR',
           curVal: fcr,
           unitHint: '75% 成型档 → 125% 经典档 → ★185% 8帧撒卡兰姆神域档',
@@ -2032,7 +2035,7 @@ ${v3PriProf.twoLineStory[1]}`
         {
           id: 'ranger_bow_jav',
           match: activePri === 'valkyrie_ranger',
-          title: '⑤ 朔风游侠（路线A风之力弓 / 路线B泰坦雷霆标枪）双曲线 EIAS 投射表',
+          title: '⑤ 逐风游侠（路线A风之力弓 / 路线B泰坦雷霆标枪）双曲线 EIAS 投射表',
           statName: '双曲线有效射速 EIAS (floor(150×IAS/(IAS+150)) + 狂热直加成)',
           curVal: bowHybridScore,
           unitHint: '受双曲线边际递减约束 · 【信心】狂热灵气额外直加 +14 EIAS！',
@@ -2490,7 +2493,7 @@ ${v3PriProf.twoLineStory[1]}`
     const bisMatrix = [
       {
         pri: 'storm_sorcery',
-        archetype: '① 苍穹司祭 · 雷火虹吸法皇',
+        archetype: '① 元素法师 · 雷火虹吸法皇',
         dualTitle: '鲜血雷鸣使 (主修苍穹65% + 辅修圣骸/司辰35%)',
         pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手])',
         classSet: '塔·拉夏的外袍 4+1👑=5/5 (纹章[头] + 漆甲[胸] + 判决[项链] + 织带[腰])',
@@ -2499,7 +2502,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'necrotic_artifice',
-        archetype: '② 圣骸炼金师 · 冥河血咒统领',
+        archetype: '② 死灵法师 · 冥河血咒统领',
         dualTitle: '秘仪死灵师 (主修圣骸65% + 辅修苍穹/古祭司35%)',
         pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手])',
         classSet: '塔格奥的化身 3+1👑=4/4 (骸骨外罩[头] + 冥河鳞甲[胸] + 毒牙之爪[手])',
@@ -2508,7 +2511,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'horadric_arcanist',
-        archetype: '③ 司辰秘术师 · 星轨奇点法坦',
+        archetype: '③ 星界术士 · 星轨奇点法坦',
         dualTitle: '虚空奥术官 (主修司辰65% + 辅修苍穹/圣骸35%)',
         pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手]；极限爆发可换巴尔特绿虚空珠)',
         classSet: '佐敦·库勒秘库 2+1👑=3/3 (时之冠冕[头] + 星轨战袍[胸])',
@@ -2517,7 +2520,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'zealot_penitent',
-        archetype: '④-A 荆棘苦修者 · 冰冷双持渗透狂战',
+        archetype: '④-A 血誓战士 · 冰冷双持渗透狂战',
         dualTitle: '凛冬渗透者 (主修苦修65%路线A + 辅修影武/游侠35%)',
         pactSet: '夜刃渗透者之契 2/2 (寒霜夜刃[主手] + 霜影护手[手套])',
         classSet: '不朽之王的意志 3+1👑=4/4 (先祖战盔[头] + 灵魂牢笼[胸] + 熔炉重扣[腰])',
@@ -2526,7 +2529,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'zealot_penitent',
-        archetype: '④-B 荆棘苦修者 · 双手原初雷霆狂战',
+        archetype: '④-B 血誓战士 · 双手原初雷霆狂战',
         dualTitle: '雷霆守望者 (主修苦修65% + 辅修苍穹/古祭司35%)',
         pactSet: '原初守望者之契 2/2 (原初雷霆戟[双手重武] + 巨兽图腾铠[胸])',
         classSet: '不朽之王的意志 3+1👑=4/4 (先祖战盔[头] + 熔炉重扣[腰] + 踏云重靴[鞋])',
@@ -2553,7 +2556,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'valkyrie_ranger',
-        archetype: '⑦ 朔风游侠 · 双弩净罪审判官',
+        archetype: '⑦ 逐风游侠 · 双弩净罪审判官',
         dualTitle: '净罪审判官 (主修游侠65% + 辅修圣教/影武35%)',
         pactSet: '净罪审判官之契 2/2 (烈焰连发手弩[主手] + 审判圣印徽[项链])',
         classSet: '暮光猎神之羽 2+1👑=3/3 (影袭战衣[胸] + 机括扣带[腰带])',
@@ -2562,7 +2565,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'primal_druid',
-        archetype: '⑧-A 荒野古祭司 · 双手原初雷狼/雷熊守望',
+        archetype: '⑧-A 荒野德鲁伊 · 双手原初雷狼/雷熊守望',
         dualTitle: '荒野雷霆守望 (主修古祭司65%路线B + 辅修苦修/苍穹35%)',
         pactSet: '原初守望者之契 2/2 (原初雷霆戟[双手重武] + 巨兽图腾铠[胸])',
         classSet: '荒野万兽古契 3+1👑=4/4 (苍鹿王冠[头] + 血脉圣徽[项链] + 荒野图腾带[腰带])',
@@ -2571,7 +2574,7 @@ ${v3PriProf.twoLineStory[1]}`
       },
       {
         pri: 'primal_druid',
-        archetype: '⑧-B 荒野古祭司 · 鲜血极地风暴法坦',
+        archetype: '⑧-B 荒野德鲁伊 · 鲜血极地风暴法坦',
         dualTitle: '荒野秘仪祭司 (主修古祭司65%路线A + 辅修苍穹/圣骸35%)',
         pactSet: '鲜血秘仪师之契 2/2 (汲魂骨杖[主手] + 鲜血圣匣[副手])',
         classSet: '荒野万兽古契 3+1👑=4/4 (苍鹿王冠/墨菲斯托特绿狼头 + 血脉圣徽[项链] + 荒野图腾带[腰])',
@@ -2863,17 +2866,17 @@ ${v3PriProf.twoLineStory[1]}`
                   </thead>
                   <tbody class="text-[#dfd7c5]">
                     <tr>
-                      <td class="p-1.5 border border-[#262419] font-bold text-emerald-200">朔风游侠 · 路线 A (弓马)</td>
+                      <td class="p-1.5 border border-[#262419] font-bold text-emerald-200">逐风游侠 · 路线 A (弓马)</td>
                       <td class="p-1.5 border border-[#262419]"><strong>弓 或 弩</strong>（副手仅限箭袋或双持手弩）</td>
                       <td class="p-1.5 border border-[#262419]">猎人短弓 + 粗皮箭袋</td>
                     </tr>
                     <tr>
-                      <td class="p-1.5 border border-[#262419] font-bold text-cyan-200">朔风游侠 · 路线 B (标枪马)</td>
+                      <td class="p-1.5 border border-[#262419] font-bold text-cyan-200">逐风游侠 · 路线 B (标枪马)</td>
                       <td class="p-1.5 border border-[#262419]"><strong>亚马逊标枪 或 战矛</strong>（可配盾牌）</td>
                       <td class="p-1.5 border border-[#262419]">罗格猎杀标枪</td>
                     </tr>
                     <tr>
-                      <td class="p-1.5 border border-[#262419] font-bold text-purple-200">夜帷刺客 · 路线 B (凤凰武学)</td>
+                      <td class="p-1.5 border border-[#262419] font-bold text-purple-200">暮影刺客 · 路线 B (凤凰武学)</td>
                       <td class="p-1.5 border border-[#262419]"><strong>刺客拳爪</strong>（支持双爪双持格挡）</td>
                       <td class="p-1.5 border border-[#262419]">影铁腕爪</td>
                     </tr>
@@ -2943,8 +2946,8 @@ ${v3PriProf.twoLineStory[1]}`
               <div class="font-bold text-sky-300 text-xs">4. 职业专属能量条闭环谐振（恒温减帧 / 保球无限连踢）</div>
               <p class="text-[#cfc3da]">每个职业都有独特的战斗能量机制，卡准区间就能触发恐怖的循环质变：</p>
               <div class="p-2 bg-[#0f161c] border border-sky-800/50 text-[#cfe6f7] space-y-1">
-                <div>· <strong>司辰秘术师【炉温谐振】</strong>：路线 A 用 Gambit 把奥术炉温控在 <strong>58°~88° 黄金带</strong>，施法动作直接<strong>常驻快 2 帧</strong>（例如 9帧变 7帧 = 每秒出手快 28.6%）并白送 <code class="text-amber-200 mono-num">+35%FCR / +14%暴击 / -10%穿抗</code>；路线 B 蓄到 75°+ 提速 1 帧、满 80° 炸全场超新星！</div>
-                <div>· <strong>夜帷刺客【无相保球谐振】</strong>：正常放终结技会清空 3 颗武学聚气球；双持符文之语<strong>《马赛克》</strong>或镶<strong>【★无相聚气】</strong>后，最高 <strong>85% 概率放终结技不扣球</strong>，实现满 3 球凤凰炎雷风暴无限连踢！</div>
+                <div>· <strong>星界术士【炉温谐振】</strong>：路线 A 用 Gambit 把奥术炉温控在 <strong>58°~88° 黄金带</strong>，施法动作直接<strong>常驻快 2 帧</strong>（例如 9帧变 7帧 = 每秒出手快 28.6%）并白送 <code class="text-amber-200 mono-num">+35%FCR / +14%暴击 / -10%穿抗</code>；路线 B 蓄到 75°+ 提速 1 帧、满 80° 炸全场超新星！</div>
+                <div>· <strong>暮影刺客【无相保球谐振】</strong>：正常放终结技会清空 3 颗武学聚气球；双持符文之语<strong>《马赛克》</strong>或镶<strong>【★无相聚气】</strong>后，最高 <strong>85% 概率放终结技不扣球</strong>，实现满 3 球凤凰炎雷风暴无限连踢！</div>
               </div>
             </div>
           </div>

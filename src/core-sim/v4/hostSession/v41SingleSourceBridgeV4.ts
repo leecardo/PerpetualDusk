@@ -269,7 +269,7 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
     ene: Math.max(0, Math.floor(Number(hostAttrs.ene || 0))),
   };
   const mapInfo = HOST_PRI_TO_CLASS_AND_PREFIX[sl.primaryMastery];
-  const rawDoc = String(sl.charBuild?.doctrine || sl.charBuildV2?.doctrine || 'A').toUpperCase();
+  const rawDoc = String(sl.charBuild?.doctrine || sl.build?.doctrine || sl.charBuildV2?.priDoctrine || sl.charBuildV2?.doctrine || 'A').toUpperCase();
   const supportsC = mapInfo?.num === '4' || mapInfo?.num === '8';
   const docChar = rawDoc === 'C' && supportsC ? 'C' : rawDoc === 'B' ? 'B' : 'A';
   const nextMasteryId = mapInfo ? `${mapInfo.num}${docChar}` : sess.build.primaryMasteryId;

@@ -253,7 +253,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             {/* 步骤 1：职业名、三个玩法标签、两行故事与确认主专精 */}
             <div id="campfireWizardStep1Pane" className="space-y-1.5 text-center">
               <div id="campfireStep1TitleAndTags" className="text-[13px] font-bold text-[#E6D9BE]">
-                朔风游侠 · 远程攻击 / 箭雨投射 / 元素转换
+                逐风游侠 · 穿云箭术 / 裂变投掷 / 猎物印记
               </div>
               <p id="campfireStep1StoryLines" className="text-[11px] text-[#D8CEB6]/78 leading-snug whitespace-pre-line">
                 她曾在没有月亮的夜里追逐猎物。{'\n'}如今，猎物开始追逐她。
@@ -265,7 +265,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                   type="button"
                   className="min-h-[38px] px-5 py-1.5 ruin-btn-ember font-bold text-xs"
                 >
-                  选择朔风游侠
+                  选择逐风游侠
                 </button>
               </div>
             </div>

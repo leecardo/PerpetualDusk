@@ -203,8 +203,9 @@ export const ChronicleStageOverlayRenderer: any = {
     // 7. 第6专精【夜帷刺客】：路线B围绕前排真身旋转武学三聚气球；路线A围绕后排哨卫塔齐射雷光束
     if (sl?.primaryMastery === 'shadow_assassin') {
       if (docLive === 'B') {
-        for (let cIdx = 0; cIdx < this.martialCharges; cIdx++) {
-          const ang = (RealStageBridge.frameSeq * 0.16) + cIdx * 2.09;
+        const liveOrbs = Math.min(6, Math.max(0, Number(typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.martialCharges : this.martialCharges) || 0));
+        for (let cIdx = 0; cIdx < liveOrbs; cIdx++) {
+          const ang = (RealStageBridge.frameSeq * 0.16) + (cIdx * Math.PI * 2) / Math.max(1, liveOrbs);
           const ox = heroAnchorX + Math.cos(ang) * 22;
           const oy = heroAnchorY - 24 + Math.sin(ang) * 9;
           if (!RealStageBridge.drawVfxSprite(ctx, 'vfx_frozen_orb', ox, oy, { is8Bit, size: is8Bit ? 14 : 18, rot: ang, alpha: 0.92, additive: true })) {
@@ -3936,13 +3937,13 @@ export const RealStageBridge: any = {
       }
       if (mKey === 'shadow_assassin') {
         // v68 刺客武学聚气三球环身指示 + 双爪十字马赛克凤凰爆！
-        const orbs = Math.min(3, Math.max(0, (typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.martialCharges : 0) || 1));
-        const orbColors = ['251,146,60', '56,189,248', '168,85,247'];
+        const orbs = Math.min(6, Math.max(0, Number(typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.martialCharges : 0)));
+        const orbColors = ['251,146,60', '56,189,248', '250,204,21'];
         for (let oi = 0; oi < orbs; oi++) {
-          const oa = this.frameSeq * 0.22 + (oi * Math.PI * 2) / 3;
-          const ox = hAnc.sx + Math.cos(oa) * 20;
+          const oa = this.frameSeq * 0.22 + (oi * Math.PI * 2) / Math.max(1, orbs);
+          const ox = hAnc.sx + Math.cos(oa) * 21;
           const oy = hAnc.chestY + Math.sin(oa) * 9;
-          this.drawHdrCometTrail(sCtx, eCtx, ox - 3, oy, ox, oy, 3.8, orbColors[oi]);
+          this.drawHdrCometTrail(sCtx, eCtx, ox - 3, oy, ox, oy, 3.8, orbColors[oi % 3]);
         }
         if (sk === 'static_field') {
           this.drawHdrBoostRunicCircle(sCtx, eCtx, hitX, t0Anc.footY, 42, '249,115,22', 1.12);

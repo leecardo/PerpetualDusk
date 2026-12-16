@@ -20,6 +20,11 @@ import {
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
+import {
+  applySkillHitResourceTransitionV4,
+  decayClassBuffTimersV4,
+  decideNextHeroSkillV4,
+} from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
 import {
   getRegisteredV41SessionForHostV4,
@@ -283,11 +288,13 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   renderAll();
 }
 
-function stepHeroAndMercOffense(c: any, sl: any, heroSt: any, mercSt: any, kit: any, alive: any[]): void {
-  const totalF = Math.max(7, Math.min(20, calcMasteryActionFrames('chain_light', heroSt, Boolean(kit?.isCaster))));
+function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, kit: any, alive: any[]): void {
+  decayClassBuffTimersV4(c);
+  const doctrine = String(kit?.doctrine || sl?.charBuild?.doctrine || 'A');
+  const decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive);
+  const skKey = decision.skKey;
+  const totalF = Math.max(6, Math.min(20, calcMasteryActionFrames(skKey, heroSt, Boolean(kit?.isCaster))));
   const actionF = Math.max(3, Math.floor(totalF * 0.55));
-  const useAoe = alive.length >= 2;
-  const skKey = c.queuedManualSkill || (c.tick % 90 < totalF ? 'curse_lr' : useAoe ? 'chain_light' : 'light_bolt');
   const skSpec = kit?.skills?.[skKey] || kit?.skills?.chain_light || { name: '专精主攻', mana: 4 };
   c.hero.state = 'casting';
   c.hero.skillKind = skKey;
@@ -302,25 +309,28 @@ function stepHeroAndMercOffense(c: any, sl: any, heroSt: any, mercSt: any, kit: 
     if ((e.lowerResistTicks || 0) > 0) e.lowerResistTicks -= 1;
   }
 
-  let tickDmgSum = 0;
+  let heroDmgSum = 0;
+  let mercDmgSum = 0;
   if (c.hero.elapsed === actionF && alive.length > 0) {
     c.queuedManualSkill = null;
-    const manaCost = Math.min(12, Math.max(2, Number(skSpec.mana) || 4));
+    const manaCost = Math.min(14, Math.max(0, Number(skSpec.mana) ?? 4));
     if (c.hero.mana >= manaCost) c.hero.mana -= manaCost;
-    const hitTargets = skKey === 'curse_lr' || skKey === 'static_field' || useAoe ? alive.slice(0, 3) : [alive[0]];
+    const hitTargets = alive.slice(0, Math.max(1, Math.min(alive.length, decision.targetCount)));
     for (const tgt of hitTargets) {
       if (skKey === 'curse_lr') tgt.lowerResistTicks = 150;
-      const dmg = computeHeroSkillHitDamage(sl, heroSt, kit, hitTargets.length > 1);
+      const rawHit = computeHeroSkillHitDamage(sl, heroSt, kit, hitTargets.length > 1);
+      const dmg = Math.max(8, Math.round(rawHit * decision.damageMult));
       tgt.hp = Math.max(0, tgt.hp - dmg);
       tgt._hitFlashFrames = 4;
-      tickDmgSum += dmg;
+      heroDmgSum += dmg;
     }
+    const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, heroDmgSum);
     const leech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0));
-    if (leech > 0 && tickDmgSum > 0) {
-      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + tickDmgSum * (leech / 100) * 0.35));
+    if (leech > 0 && heroDmgSum > 0) {
+      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + heroDmgSum * (leech / 100) * 0.35));
     }
-    if (c.tick % (totalF * 3) < totalF) {
-      pushLog(`⚡ 【${c.hero.skillName}】命中 ${hitTargets[0].name}，造成 ${tickDmgSum} 点伤害！`, 'text-stone-300');
+    if (!loggedByClassLoop && c.tick % (totalF * 3) < totalF) {
+      pushLog(`⚡ 【${c.hero.skillName}】命中 ${hitTargets[0].name}，造成 ${heroDmgSum} 点伤害！`, 'text-stone-300');
     }
   }
 
@@ -334,15 +344,27 @@ function stepHeroAndMercOffense(c: any, sl: any, heroSt: any, mercSt: any, kit: 
         : Math.max(8, Math.round((10 + (sl.level || 1) * 6.5) * (1 + Number(mercSt.enhanced_damage_pct || 0) / 100)));
       alive[0].hp = Math.max(0, alive[0].hp - mDmg);
       alive[0]._hitFlashFrames = 3;
-      tickDmgSum += mDmg;
+      mercDmgSum += mDmg;
     }
   } else if (c.merc.hp <= 0) {
     c.merc.reviveTicks = Math.max(0, (c.merc.reviveTicks || 100) - 1);
     if (c.merc.reviveTicks === 0) c.merc.hp = c.merc.maxHp;
   }
 
-  if (tickDmgSum > 0) c.recentDmgWindow.push({ tick: c.tick, dmg: tickDmgSum });
+  const tickDmgSum = heroDmgSum + mercDmgSum;
+  if (tickDmgSum > 0) {
+    c.recentDmgWindow.push({ tick: c.tick, dmg: tickDmgSum, heroDmg: heroDmgSum, mercDmg: mercDmgSum });
+  }
   c.recentDmgWindow = c.recentDmgWindow.filter((x: any) => c.tick - x.tick <= 125);
+  const winTotal = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.dmg || 0), 0);
+  const winHero = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.heroDmg ?? x.dmg ?? 0), 0);
+  const winMerc = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.mercDmg || 0), 0);
+  const elapsedSec = Math.max(1, Math.min(5, ((c.tick - (c.recentDmgWindow[0]?.tick ?? c.tick)) + 12) / 25));
+  if (winTotal > 0) {
+    c.liveTotalDps = Math.round(winTotal / elapsedSec);
+    c.liveHeroDps = Math.round(winHero / elapsedSec);
+    c.liveMercDps = Math.round(winMerc / elapsedSec);
+  }
 }
 
 function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any, alive: any[]): boolean {
@@ -437,7 +459,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const heroSt = getHeroAggregatedStats();
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
-  stepHeroAndMercOffense(c, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
+  stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
   if (stepEnemyCounterAndPotions(c, chronicle, sl, heroSt, alive)) return;
 
   w.hero.life = c.hero.hp;
@@ -449,8 +471,9 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   StageBridge.notifyTick();
   if (!c.enemies.some((e: any) => e.hp > 0)) {
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
+    getUiHooks().renderBattleDynamic();
     return;
   }
-  if (c.tick % 3 === 0) getUiHooks().renderBattleDynamic();
+  if (c.tick % 2 === 0) getUiHooks().renderBattleDynamic();
   if (c.tick % 10 === 0) getUiHooks().renderHud();
 }

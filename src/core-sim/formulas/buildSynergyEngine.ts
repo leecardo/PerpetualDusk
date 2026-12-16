@@ -1155,7 +1155,7 @@ export const BuildSynergyCore: any = {
       Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
     }
     const v2DocSpec = getPrimaryDoctrineV2(sl.primaryMastery, next);
-    const docSpec = MASTERY_DOCTRINES[sl.primaryMastery]?.[next] || { title: v2DocSpec.name, tag: `路线${next}` };
+    const docSpec = { title: v2DocSpec.name, tag: `路线${next}` };
     SoundFx.cubeTransmute();
     if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
     pushLog(`⚔ 流派路线切换：【${sl.heroName}】已切换至【${docSpec ? docSpec.title : next}】(${docSpec ? docSpec.tag : ''}${wepNote})！`, 'text-amber-300 font-bold');
@@ -1465,7 +1465,7 @@ export const BuildSynergyCore: any = {
       const isInactiveBranchSlot = (curDocHere === 'A' && (idx === 4 || idx === 5)) || (curDocHere === 'B' && (idx === 2 || idx === 3));
       if (isInactiveBranchSlot) {
         const targetRoute = curDocHere === 'A' ? 'B' : 'A';
-        const curPriTitle = MASTERY_DOCTRINES[sl.primaryMastery]?.[curDocHere]?.title || `路线${curDocHere}`;
+        const curPriTitle = getPrimaryDoctrineV2(sl.primaryMastery, curDocHere)?.name || `路线${curDocHere}`;
         const priSpentHere = (b.priSkills || []).reduce((s, v) => s + (v || 0), 0);
         SoundFx.socketClink();
         showToast(

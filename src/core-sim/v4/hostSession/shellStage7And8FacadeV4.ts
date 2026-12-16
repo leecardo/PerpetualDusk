@@ -339,7 +339,12 @@ export const MonsterEcologyRuntime: any = {
   },
   renderHeroAfflictionStripHtml() {
     const w = _hostBridge.getChronicle()?.v4Session?.getLiveWorld?.();
-    return `<span class="text-[11px] text-stone-300">自燃状态: ${w?.hero?.selfBurnState ?? 'INACTIVE'} · 帧 #${w?.frame ?? 0}</span>`;
+    const eqHasBurn = Object.values(Game.equipped || {}).some((it: any) => Boolean(it?.grantedSelfBurn));
+    const active = w?.hero?.selfBurnState === 'ACTIVE';
+    if (!active && !eqHasBurn) return '';
+    return active
+      ? `<div class="px-2 py-0.5 rounded bg-orange-950/60 border border-orange-600/50 text-[10px] mono-num text-orange-200">🔥 灰烬苦修自燃：激活中（燃血增伤生效，低血线自动熄灭保护）</div>`
+      : `<div class="px-2 py-0.5 rounded bg-stone-950 border border-stone-800 text-[10px] mono-num text-stone-400">🔥 灰烬苦修自燃：待机（满足高血阈值自动点燃增伤）</div>`;
   },
 };
 

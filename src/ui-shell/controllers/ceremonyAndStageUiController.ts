@@ -537,7 +537,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const extraResTag = sl.primaryMastery === 'holy_crusader'
       ? ` · 圣盾75%格挡(2帧) · 螺旋祝锤 ×${this.orbitingHammers}`
       : sl.primaryMastery === 'shadow_assassin'
-        ? ` · 武学聚气 ${this.martialCharges}/3球 · 亡者哨卫 ${this.activeSentries}/5座`
+        ? ` · 凤凰聚气 ${this.martialCharges}/6球 · 机关哨卫 ${this.activeSentries}/5座`
         : sl.primaryMastery === 'horadric_arcanist'
           ? ` · 奥术热量 ${this.arcaneHeat}/100`
           : sl.primaryMastery === 'valkyrie_ranger'

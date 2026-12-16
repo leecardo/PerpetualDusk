@@ -1,15 +1,18 @@
 /**
  * PerpetualDusk V4 · Pure Zero-DOM UI Shell Mastery & Stat Projection Bridge
- * Projects V4_STATIC_REGISTRY_BUNDLE (8 classes, 18 primaries, 18 secondaries, 56 directed pairs)
- * into the UI shell's read-model contracts so legacy mega-files can be physically deleted cleanly.
+ * Projects V4_STATIC_REGISTRY_BUNDLE (8 classes, 18 primaries incl. 4C/8C, 18 secondaries, 56 directed pairs)
+ * into the UI shell's read-model contracts so all views display finalized V4 names, routes, and skills.
  */
 
+import type { MasteryDefinitionV4, SecondaryMasteryDefinitionV4, SkillSlotSpecV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { CAMPFIRE_8_PIONEER_PROFILES_V4, UI_KEY_TO_V4_CLASS_ID, type LegacyUiMasteryKey } from './campfireProfilesV4.js';
 
 export interface ProjectedSkillViewV4 {
   id: string;
   name: string;
+  slotKeyV4: 'P' | 'Q' | 'T' | 'U';
+  baseKindV4: 'W' | 'S' | 'B' | 'K' | 'C';
   role: string;
   archetypeTag: string;
   tags: string[];
@@ -17,6 +20,7 @@ export interface ProjectedSkillViewV4 {
   baseFrames: number;
   minFramesFloor: number;
   cooldownTicks: number;
+  manaCost: number;
   procCoeff: number;
   aoeTargetCap: number;
   strikesPerAction: number;
@@ -33,9 +37,13 @@ export interface ProjectedSkillViewV4 {
 
 export interface ProjectedPrimaryDoctrineViewV4 {
   code: string;
+  masteryCodeV4: string;
   name: string;
   primaryAttribute: 'str' | 'dex' | 'ene';
   weaponRule: { enforced: boolean; allowedWeaponTags: string[]; labelCn: string };
+  branchesSummary: string;
+  awakeningLabel: string;
+  awakeningSummary: string;
   synergy: {
     mainSelfPerHardPt: number;
     siblingMainPerHardPt: number;
@@ -49,10 +57,12 @@ export interface ProjectedPrimaryDoctrineViewV4 {
 
 export interface ProjectedSecondaryDoctrineViewV4 {
   code: string;
+  masteryCodeV4: string;
   title: string;
   infusionTag: string;
   conversionElement: string;
-  passiveNodes: Array<{ id: string; slotIndex: 0 | 1 | 2; name: string; maxRank: 12; modifiers: any[] }>;
+  transmutationSummary: string;
+  passiveNodes: Array<{ id: string; slotIndex: 0 | 1 | 2; name: string; desc: string; maxRank: 12; modifiers: any[] }>;
   crossSkill: any;
   manifestation: any;
   nicheSummary: string;
@@ -78,6 +88,37 @@ const UI_ORDER_8: readonly LegacyUiMasteryKey[] = [
   'primal_druid',
 ];
 
+const ROUTE_CODES = ['A', 'B', 'C'] as const;
+
+const ELEM_ZH: Readonly<Record<string, string>> = {
+  phys: '物理', fire: '火焰', cold: '冰冷', light: '闪电', poison: '毒素', magic: '秘法',
+};
+
+const BASE_KIND_ZH: Readonly<Record<string, string>> = {
+  W: '兵刃基础(W)', S: '法术基础(S)', B: '盾击基础(B)', K: '靴踢基础(K)', C: '变形爪基础(C)',
+};
+
+const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: string[]; readonly labelCn: string }>> = {
+  '1A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖/法球 S法术底材' },
+  '1B': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖/法球 S法术底材' },
+  '2A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '骨杖/魂匣 S统御底材' },
+  '2B': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '骨杖/毒匕 S瘟疫底材' },
+  '3A': { tags: ['staff', 'caster_focus'], labelCn: '星杖/秘典 S星轨底材' },
+  '3B': { tags: ['staff', 'caster_focus'], labelCn: '星杖/秘典 S引力底材' },
+  '4A': { tags: ['one_hand_sword', 'one_hand_axe'], labelCn: '主副双持单手兵刃 W底材' },
+  '4B': { tags: ['one_hand_axe', 'two_hand_sword', 'two_hand_mace'], labelCn: '战斧/重剑 W燃血底材' },
+  '4C': { tags: ['two_hand_sword', 'two_hand_mace', 'polearm'], labelCn: '双手巨剑/重锤/长柄 W巨武底材' },
+  '5A': { tags: ['scepter', 'light_shield', 'tower_shield'], labelCn: '权杖+圣盾 S祝锤底材' },
+  '5B': { tags: ['scepter', 'round_shield', 'tower_shield'], labelCn: '单手兵刃+盾牌 B盾击底材' },
+  '6A': { tags: ['claw', 'dagger', 'caster_focus'], labelCn: '腕刃/短刃 S机关底材' },
+  '6B': { tags: ['claw', 'iron_boot', 'light_boot'], labelCn: '双爪(W攒球)+铁靴(K终结踢)' },
+  '7A': { tags: ['bow', 'heavy_crossbow', 'hand_crossbow'], labelCn: '长弓/重弩/双持手弩 W箭术底材' },
+  '7B': { tags: ['javelin', 'throwing_knife', 'throwing_axe'], labelCn: '投枪/飞刀/飞斧 W投掷底材' },
+  '8A': { tags: ['staff', 'wand', 'spirit_crown'], labelCn: '自然长杖/灵冠 S灾变底材' },
+  '8B': { tags: ['two_hand_mace', 'polearm', 'spirit_crown'], labelCn: '变形长杖/重兵 C兽爪底材' },
+  '8C': { tags: ['staff', 'bow', 'spirit_crown'], labelCn: '灵冠/猎弓/图腾杖 W+S兽群底材' },
+};
+
 const ZERO_STATS_TEMPLATE: Readonly<Record<string, number>> = Object.freeze({
   pierce_phys: 0, pierce_fire: 0, pierce_cold: 0, pierce_light: 0, pierce_magic: 0, pierce_poison: 0, pierce_all_elem: 0,
   inc_dmg_all: 0, inc_dmg_phys: 0, inc_dmg_fire: 0, inc_dmg_cold: 0, inc_dmg_light: 0, inc_dmg_magic: 0, inc_dmg_poison: 0,
@@ -92,25 +133,147 @@ const ZERO_STATS_TEMPLATE: Readonly<Record<string, number>> = Object.freeze({
   all_skills: 0, flat_added_damage: 0, magic_find_pct: 0,
 });
 
-function buildSlotSkillView(id: string, name: string, role: string, elem: string, frames: number): ProjectedSkillViewV4 {
+function resolveArchetypeTag(slot: SkillSlotSpecV4): 'Strike' | 'Barrage' | 'Field' | 'Command' {
+  const tags = slot.components[0]?.tags ?? [];
+  if (tags.includes('minion') || tags.includes('construct') || tags.includes('pack')) return 'Command';
+  if (tags.includes('field') || tags.includes('channel') || tags.includes('dot') || tags.includes('slam')) return 'Field';
+  if (tags.includes('projectile') || tags.includes('chain') || tags.includes('aoe')) return 'Barrage';
+  return 'Strike';
+}
+
+function buildSlotSkillView(slot: SkillSlotSpecV4, uiRole: string, pmLabel: string): ProjectedSkillViewV4 {
+  const comp = slot.components[0];
+  const elem = comp?.nativeElement ?? 'phys';
+  const baseKind = comp?.baseKind ?? 'W';
+  const driver: 'fcr' | 'ias' = slot.timeDomain === 'cast_fcr' || baseKind === 'S' ? 'fcr' : 'ias';
+  const arch = resolveArchetypeTag(slot);
+  const roleDesc =
+    slot.slot === 'P' ? '建势/攒能主槽(P)' :
+    slot.slot === 'Q' ? '核心释放/终结(Q)' :
+    slot.slot === 'T' ? '战术调度/破阵(T)' : '终极形态/护体(U)';
+  const cdSec = slot.baseCooldownFrames > 0 ? ` · 冷却${(slot.baseCooldownFrames / 25).toFixed(1)}s` : '';
   return {
-    id,
-    name,
-    role,
-    archetypeTag: role === 'single' ? 'Strike' : 'Barrage',
-    tags: ['Spell', 'Area'],
-    speedDriver: 'fcr',
-    baseFrames: frames,
-    minFramesFloor: 5,
-    cooldownTicks: 0,
-    procCoeff: 0.75,
-    aoeTargetCap: role === 'single' ? 1 : 5,
-    strikesPerAction: 1,
+    id: slot.skillId,
+    name: slot.label,
+    slotKeyV4: slot.slot,
+    baseKindV4: baseKind,
+    role: uiRole,
+    archetypeTag: arch,
+    tags: [...(comp?.tags ?? [])],
+    speedDriver: driver,
+    baseFrames: slot.baseFrames,
+    minFramesFloor: Math.max(5, Math.floor(slot.baseFrames * 0.45)),
+    cooldownTicks: slot.baseCooldownFrames,
+    manaCost: slot.manaCost,
+    procCoeff: slot.slot === 'Q' ? 0.8 : 0.65,
+    aoeTargetCap: uiRole === 'aoe' ? 5 : uiRole === 'core' ? 3 : 2,
+    strikesPerAction: (comp?.tags ?? []).includes('dual_wield') || (comp?.tags ?? []).includes('charge_spend') ? 2 : 1,
+    acceptsExtraFinisherStrikes: (comp?.tags ?? []).includes('charge_spend'),
+    isOrbitOrConstructThroughput: (comp?.tags ?? []).includes('construct') || (comp?.tags ?? []).includes('orbit'),
     baseDamageWeights: { [elem]: 1 },
-    weaponScaleAtLv1: 1.0,
-    weaponScalePerLvl: 0.08,
-    flatDamageCurve: { baseAtLv1: 24, perLvl1To20: 12, perLvl21To28: 18, perLvl29Plus: 24 },
-    summary: `V4 ${name}（${elem}）`,
+    weaponScaleAtLv1: 1.05,
+    weaponScalePerLvl: 0.085,
+    flatDamageCurve: { baseAtLv1: 26, perLvl1To20: 13, perLvl21To28: 19, perLvl29Plus: 25 },
+    summary: `【${pmLabel}·${roleDesc}】${BASE_KIND_ZH[baseKind] || baseKind} · ${ELEM_ZH[elem] || elem}伤害 · 基础${slot.baseFrames}帧${cdSec}`,
+  };
+}
+
+function buildPrimaryDoctrineView(code: string, pm: MasteryDefinitionV4): ProjectedPrimaryDoctrineViewV4 {
+  const classId = pm.classId;
+  const wRule = WEAPON_RULE_BY_MASTERY[pm.masteryId] ?? { tags: ['all'], labelCn: 'V4 五基础合法底材' };
+  const branchText = pm.branches.map((b) => `${b.branch}【${b.label}】${b.summary}`).join(' ｜ ');
+  return {
+    code,
+    masteryCodeV4: pm.masteryId,
+    name: `${pm.masteryId} ${pm.label}`,
+    primaryAttribute: classId === 'c4_bloodsworn' || classId === 'c5_paladin' ? 'str' : classId === 'c6_assassin' || classId === 'c7_ranger' ? 'dex' : 'ene',
+    weaponRule: { enforced: false, allowedWeaponTags: [...wRule.tags], labelCn: wRule.labelCn },
+    branchesSummary: branchText,
+    awakeningLabel: pm.awakening.label,
+    awakeningSummary: pm.awakening.summary,
+    synergy: {
+      mainSelfPerHardPt: 0.06,
+      siblingMainPerHardPt: 0.04,
+      wardPerHardPt: 0.02,
+      corePerHardPt: 0.03,
+      steadyClassMechMore: 1.28,
+      classMechSummary: `${pm.awakening.label}：${pm.awakening.summary}`,
+    },
+    slots: {
+      ward: buildSlotSkillView(pm.slots.T, 'ward', pm.label),
+      core: buildSlotSkillView(pm.slots.P, 'core', pm.label),
+      aoe: buildSlotSkillView(pm.slots.Q, 'aoe', pm.label),
+      single: buildSlotSkillView(pm.slots.U, 'single', pm.label),
+    },
+  };
+}
+
+function inferSecondaryElement(sm: SecondaryMasteryDefinitionV4): string {
+  const explicitElem = sm.transmutationChannels.find((c) => c.toElement)?.toElement;
+  if (explicitElem) return explicitElem;
+  for (const r of sm.resonanceChoices) {
+    for (const t of r.focusTags) {
+      if (t === 'fire' || t === 'cold' || t === 'light' || t === 'poison' || t === 'magic' || t === 'phys') return t;
+    }
+  }
+  if (sm.classId === 'c4_bloodsworn' || sm.classId === 'c7_ranger') return 'phys';
+  if (sm.classId === 'c1_elementalist' || sm.masteryId === '6A') return 'light';
+  if (sm.masteryId === '2B') return 'poison';
+  if (sm.masteryId === '6B' || sm.masteryId === '5B') return 'fire';
+  return 'magic';
+}
+
+function buildSecondaryDoctrineView(code: string, sm: SecondaryMasteryDefinitionV4): ProjectedSecondaryDoctrineViewV4 {
+  const convElem = inferSecondaryElement(sm);
+  const inhList = sm.inheritanceChoices;
+  const leadInh = inhList[0];
+  const transSummary = sm.transmutationChannels.map((c) => c.label).join(' ＋ ');
+  const inhSummary = inhList.map((x) => x.label).join(' / ');
+  const infTag = code === 'A' ? 'Tempest' : code === 'B' ? 'Cataclysm' : 'Slaughter';
+  return {
+    code,
+    masteryCodeV4: sm.masteryId,
+    title: `${sm.masteryId} ${sm.label.replace(/^副专精·/, '')}`,
+    infusionTag: infTag,
+    conversionElement: convElem,
+    transmutationSummary: transSummary,
+    passiveNodes: [0, 1, 2].map((idx) => {
+      const rc = sm.resonanceChoices[idx];
+      const ch = sm.transmutationChannels[idx % sm.transmutationChannels.length];
+      const label = rc?.label ?? `${sm.label}共鸣 ${idx + 1}`;
+      return {
+        id: `${sm.masteryId}_res_${idx}`,
+        slotIndex: idx as 0 | 1 | 2,
+        name: `共鸣·${label}`,
+        desc: `强化【${label}】方向（焦点：${(rc?.focusTags ?? []).join('/')}），联动转译【${ch?.label ?? transSummary}】`,
+        maxRank: 12 as const,
+        modifiers: [{ stat: 'inc_dmg_all', mode: 'per_rank' as const, value: 3 }],
+      };
+    }),
+    crossSkill: {
+      id: leadInh?.choiceId ?? `${sm.masteryId}_inh`,
+      name: `传承·${leadInh?.label ?? sm.label}`,
+      maxRank: 12 as const,
+      elementWeights: { [convElem]: 1 } as Record<string, number>,
+      baseCooldownTicks: 50,
+      basePowerAtLv1: 44,
+      powerPerEffRank: 13,
+      baselineBpAt3Pts: 12,
+    },
+    manifestation: {
+      id: `${sm.masteryId}_manifest`,
+      title: `${sm.label.replace(/^副专精·/, '')}·副系觉醒显化`,
+      kind: 'battlefield_aura' as const,
+      elementWeights: { [convElem]: 1 } as Record<string, number>,
+      tickPeriod: 25,
+      basePulsePower: 38,
+      targetCap: 4,
+      procCoeff: 0.5,
+      passiveBonusesAt18: [{ stat: 'inc_dmg_all', value: 15 }],
+      summary: `转译【${transSummary}】 · 传承三选一【${inhSummary}】`,
+      budgetBp: 25 as const,
+    },
+    nicheSummary: `显式转译【${transSummary}】 · 传承可选【${inhSummary}】（里程碑 1/5/10/15）`,
   };
 }
 
@@ -119,80 +282,26 @@ function buildPluginFromV4Class(uiKey: LegacyUiMasteryKey): ProjectedMasteryPlug
   const classId = UI_KEY_TO_V4_CLASS_ID[uiKey] ?? 'c1_elementalist';
   const primaries = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.filter((p) => p.classId === classId);
   const secondaries = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.filter((s) => s.classId === classId);
-  const pmA = primaries[0] ?? V4_STATIC_REGISTRY_BUNDLE.primaryMasteries[0];
-  const pmB = primaries[1] ?? pmA;
-  const smA = secondaries[0] ?? V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries[0];
-  const smB = secondaries[1] ?? smA;
 
-  const mkPriDoc = (code: string, pm: typeof pmA): ProjectedPrimaryDoctrineViewV4 => {
-    const elem = pm.slots.Q.components[0].nativeElement;
-    return {
-      code,
-      name: pm.label,
-      primaryAttribute: classId === 'c4_bloodsworn' || classId === 'c5_paladin' ? 'str' : classId === 'c6_assassin' || classId === 'c7_ranger' ? 'dex' : 'ene',
-      weaponRule: { enforced: false, allowedWeaponTags: ['all'], labelCn: 'V4 五基础合法底材' },
-      synergy: {
-        mainSelfPerHardPt: 0.06, siblingMainPerHardPt: 0.04, wardPerHardPt: 0.02, corePerHardPt: 0.03,
-        steadyClassMechMore: 1.25, classMechSummary: `V4 ${pm.label} 主专精机制`,
-      },
-      slots: {
-        ward: buildSlotSkillView(pm.slots.T.skillId, pm.slots.T.label, 'ward', pm.slots.T.components[0].nativeElement, pm.slots.T.baseFrames),
-        core: buildSlotSkillView(pm.slots.P.skillId, pm.slots.P.label, 'core', pm.slots.P.components[0].nativeElement, pm.slots.P.baseFrames),
-        aoe: buildSlotSkillView(pm.slots.Q.skillId, pm.slots.Q.label, 'aoe', elem, pm.slots.Q.baseFrames),
-        single: buildSlotSkillView(pm.slots.U.skillId, pm.slots.U.label, 'single', pm.slots.U.components[0].nativeElement, pm.slots.U.baseFrames),
-      },
-    };
-  };
+  const doctrines: Record<string, ProjectedPrimaryDoctrineViewV4> = {};
+  primaries.forEach((pm, idx) => {
+    const code = ROUTE_CODES[idx] ?? String.fromCharCode(65 + idx);
+    doctrines[code] = buildPrimaryDoctrineView(code, pm);
+  });
 
-  const mkSecDoc = (code: string, sm: typeof smA): ProjectedSecondaryDoctrineViewV4 => {
-    const convElem = sm.transmutationChannels.find((c) => c.toElement)?.toElement ?? 'magic';
-    const inh = sm.inheritanceChoices[0];
-    return {
-      code,
-      title: sm.label,
-      infusionTag: code === 'A' ? 'Tempest' : 'Cataclysm',
-      conversionElement: convElem,
-      passiveNodes: [0, 1, 2].map((idx) => ({
-        id: `${sm.masteryId}_res_${idx}`,
-        slotIndex: idx as 0 | 1 | 2,
-        name: sm.resonanceChoices[idx]?.label ?? `${sm.label}共鸣 ${idx + 1}`,
-        maxRank: 12 as const,
-        modifiers: [{ stat: 'inc_dmg_all', mode: 'per_rank' as const, value: 3 }],
-      })),
-      crossSkill: {
-        id: inh?.choiceId ?? `${sm.masteryId}_inh`,
-        name: inh?.label ?? `${sm.label}传承`,
-        maxRank: 12 as const,
-        elementWeights: { [convElem]: 1 } as Record<string, number>,
-        baseCooldownTicks: 50,
-        basePowerAtLv1: 42,
-        powerPerEffRank: 12,
-        baselineBpAt3Pts: 12,
-      },
-      manifestation: {
-        id: `${sm.masteryId}_manifest`,
-        title: `${sm.label}·战场显化`,
-        kind: 'battlefield_aura' as const,
-        elementWeights: { [convElem]: 1 } as Record<string, number>,
-        tickPeriod: 25,
-        basePulsePower: 36,
-        targetCap: 4,
-        procCoeff: 0.5,
-        passiveBonusesAt18: [{ stat: 'inc_dmg_all', value: 15 }],
-        summary: `V4 副系 ${sm.label} 显式转译与传承联动（零自动强转）`,
-        budgetBp: 25 as const,
-      },
-      nicheSummary: `V4 ${sm.label} 副专精四栏（共鸣/转译/传承/有向契印）`,
-    };
-  };
+  const secDoctrines: Record<string, ProjectedSecondaryDoctrineViewV4> = {};
+  secondaries.forEach((sm, idx) => {
+    const code = ROUTE_CODES[idx] ?? String.fromCharCode(65 + idx);
+    secDoctrines[code] = buildSecondaryDoctrineView(code, sm);
+  });
 
   return {
     id: uiKey,
     name: prof.displayName,
     shortName: prof.shortName,
     loreSummary: prof.twoLineStory.join(' '),
-    doctrines: { A: mkPriDoc('A', pmA), B: mkPriDoc('B', pmB) },
-    secDoctrines: { A: mkSecDoc('A', smA), B: mkSecDoc('B', smB) },
+    doctrines,
+    secDoctrines,
   };
 }
 
@@ -216,6 +325,19 @@ export function getPrimaryDoctrineV2(masteryId: string, code = 'A'): ProjectedPr
 export function getSecondaryDoctrineV2(masteryId: string, code = 'A'): ProjectedSecondaryDoctrineViewV4 {
   const plug = getMasteryPluginV2(masteryId);
   return plug.secDoctrines[code] ?? plug.secDoctrines.A;
+}
+
+export function getDualClassTitleV4(priMastery: string, secMastery: string): string {
+  const priPlug = getMasteryPluginV2(priMastery);
+  if (!priMastery || !secMastery || priMastery === secMastery) return `${priPlug.name}·本职精研`;
+  const priClass = UI_KEY_TO_V4_CLASS_ID[priMastery as LegacyUiMasteryKey];
+  const secClass = UI_KEY_TO_V4_CLASS_ID[secMastery as LegacyUiMasteryKey];
+  const pair = V4_STATIC_REGISTRY_BUNDLE.dualPairs.find(
+    (p) => p.primaryClassId === priClass && p.secondaryClassId === secClass,
+  );
+  if (pair) return pair.title;
+  const secPlug = getMasteryPluginV2(secMastery);
+  return `${priPlug.shortName}·${secPlug.shortName}行者`;
 }
 
 export const KEYSTONE_MATRIX_16_V2: Readonly<Record<string, any>> = Object.freeze(
@@ -246,9 +368,11 @@ export function resolveKeystoneForTagsV2(priMastery: string, secMastery: string,
   const matrixKey = `${dTag}×${iTag}`;
   const cell = KEYSTONE_MATRIX_16_V2[matrixKey] ?? Object.values(KEYSTONE_MATRIX_16_V2)[0];
   const ksTitle = pair?.title ?? cell.defaultTitle;
+  const ksSummary = pair?.variants.map((v) => `副修${v.secondaryMasteryId}【${v.driverSummary}】`).join(' ｜ ') ?? cell.mechanicSummary;
   return {
     ...cell,
-    spec: cell,
+    mechanicSummary: ksSummary,
+    spec: { ...cell, mechanicSummary: ksSummary },
     matrixKey,
     displayTitle: ksTitle,
     unlocked: secPts >= 6,
@@ -298,7 +422,7 @@ export function calcSubMasteryMoreMultiplier(secTotal: number): number {
 }
 
 export function formatSecondaryNodeLiveTextV2(nd: any, rank: number): string {
-  return `${nd?.name ?? '共鸣节点'} (Lv.${rank || 0})：+${evalNodeModifierAtRank(nd?.modifiers?.[0], rank || 1)}% 协同增益`;
+  return `${nd?.name ?? '共鸣节点'} (Lv.${rank || 0})：+${evalNodeModifierAtRank(nd?.modifiers?.[0], rank || 1)}% 专精共鸣与转译增益`;
 }
 
 export function auditSecondaryDoctrineBudgetV2(_masteryId: string, secDoc?: any): any {
@@ -330,13 +454,16 @@ export function syncSlotCharBuildV2(slot: any): any {
       secondaryMastery: slot.secondaryMastery || 'horadric_arcanist',
       level: slot.level || 1,
       stats: { str: 0, dex: 0, vit: 0, ene: 0 },
-      priDoctrine: slot.build?.doctrine || 'A',
-      secDoctrine: slot.build?.secDoctrine || 'A',
+      priDoctrine: slot.charBuild?.doctrine || slot.build?.doctrine || 'A',
+      secDoctrine: slot.charBuild?.secDoctrine || slot.build?.secDoctrine || 'A',
       priRanks: {},
       secRanks: {},
       mountedOskillId: null,
       respecTokens: 1,
     };
+  } else {
+    slot.charBuildV2.priDoctrine = slot.charBuild?.doctrine || slot.build?.doctrine || slot.charBuildV2.priDoctrine || 'A';
+    slot.charBuildV2.secDoctrine = slot.charBuild?.secDoctrine || slot.build?.secDoctrine || slot.charBuildV2.secDoctrine || 'A';
   }
   return slot.charBuildV2;
 }
@@ -348,26 +475,11 @@ export function listRegisteredOskillsV2(): any[] {
   ];
 }
 
-export function extractOskillSourcesFromEquippedMapV2(_eq: any): any[] {
-  return [];
-}
-
-export function resolveAvailableOskillMountsV2(_opts: any, _legacyArg?: any): any[] {
-  return [];
-}
-
-export function selectMountedFifthSlotOskillV2(_avail: any, _mountedId?: any): any {
-  return null;
-}
-
-export function createCombatStateV2(): any {
-  return { activeOskillBuffs: {}, cooldownUntilTick: {} };
-}
-
-export function activeOskillEffectsV2(_state: any, _avail?: any): Record<string, number> {
-  return createEmptyAggregatedStatsV2();
-}
-
+export function extractOskillSourcesFromEquippedMapV2(_eq: any): any[] { return []; }
+export function resolveAvailableOskillMountsV2(_opts: any, _legacyArg?: any): any[] { return []; }
+export function selectMountedFifthSlotOskillV2(_avail: any, _mountedId?: any): any { return null; }
+export function createCombatStateV2(): any { return { activeOskillBuffs: {}, cooldownUntilTick: {} }; }
+export function activeOskillEffectsV2(_state: any, _avail?: any): Record<string, number> { return createEmptyAggregatedStatsV2(); }
 export function evaluateFifthSlotGambitTickV2(_mounted?: any, _state?: any, _rng?: any, _dryRun?: boolean): any {
   return { shouldTrigger: false, triggered: false, oskillId: null, reason: 'T槽外借技能冷却或条件未触发' };
 }

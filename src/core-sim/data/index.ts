@@ -14,6 +14,7 @@ import masteriesJson from './masteries.json';
 import mercenariesJson from './mercenaries.json';
 import monstersJson from './monsters.json';
 import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
+import { getDualClassTitleV4, getMasteryPluginV2 } from '../v4/hostSession/shellMasteryProjectionV4';
 
 export const BASES: Record<string, any> = basesJson.BASES;
 export const CLAW_BASE_IDS: string[] = basesJson.CLAW_BASE_IDS;
@@ -328,6 +329,13 @@ export const WAYPOINT_HUNT_ZONES: any[] = affixesJson.WAYPOINT_HUNT_ZONES;
 export const MERC_ARCHETYPES: Record<string, any> = mercenariesJson;
 
 export const MASTERY_DEFS: Record<string, any> = masteriesJson.MASTERY_DEFS;
+for (const [mKey, mObj] of Object.entries(MASTERY_DEFS)) {
+  const v4Plug = getMasteryPluginV2(mKey);
+  if (v4Plug && mObj && typeof mObj === 'object') {
+    mObj.name = v4Plug.name;
+    mObj.short = v4Plug.shortName;
+  }
+}
 export const MASTERY_DAMAGE_PROFILES: Record<string, any> = masteriesJson.MASTERY_DAMAGE_PROFILES;
 export const DUAL_CLASS_TITLES: Record<string, string> = masteriesJson.DUAL_CLASS_TITLES;
 export const KEYSTONE_MAP: Record<string, any> = masteriesJson.KEYSTONE_MAP;
@@ -815,7 +823,7 @@ export function matchesRunewordBase(rw, base) {
 
 export function getDualClassTitle(pri, sec) {
   if (!pri || !sec || pri === sec) return (MASTERY_DEFS[pri]?.name || '异端先驱');
-  return DUAL_CLASS_TITLES[`${pri}+${sec}`] || `${MASTERY_DEFS[pri]?.short || ''}·${MASTERY_DEFS[sec]?.short || ''}行者`;
+  return getDualClassTitleV4(pri, sec) || DUAL_CLASS_TITLES[`${pri}+${sec}`] || `${MASTERY_DEFS[pri]?.short || ''}·${MASTERY_DEFS[sec]?.short || ''}行者`;
 }
 
 

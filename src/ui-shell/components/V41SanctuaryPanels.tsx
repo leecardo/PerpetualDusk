@@ -80,24 +80,24 @@ export function V41CampfireArchiveBar() {
                 aria-label="职业与流派专精"
                 className="min-h-[36px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
               >
-                <option value="1A">元素使 · 雷暴导流</option>
-                <option value="1B">元素使 · 霜烬调相</option>
-                <option value="2A">死灵术士 · 亡灵统御</option>
-                <option value="2B">死灵术士 · 腐骨凋零</option>
-                <option value="3A">星界秘术 · 曜变星热</option>
-                <option value="3B">星界秘术 · 星轨阵列</option>
-                <option value="4A">血誓狂战 · 赤潮双刃</option>
-                <option value="4B">血誓狂战 · 烬誓苦修</option>
-                <option value="4C">血誓狂战 · 碎岳重锤</option>
-                <option value="5A">圣堂骑士 · 晨曦圣咏</option>
-                <option value="5B">圣堂骑士 · 圣垒盾击</option>
-                <option value="6A">暗影刺客 · 夜梭机关</option>
-                <option value="6B">暗影刺客 · 涅槃武道</option>
-                <option value="7A">朔风游侠 · 苍穹猎弓</option>
-                <option value="7B">朔风游侠 · 朔风回旋</option>
-                <option value="8A">荒野德鲁伊 · 苍林雷暴</option>
-                <option value="8B">荒野德鲁伊 · 血月狂爪</option>
-                <option value="8C">荒野德鲁伊 · 万兽古契</option>
+                <option value="1A">元素法师 · 1A 雷霆秘术</option>
+                <option value="1B">元素法师 · 1B 冰火塑能</option>
+                <option value="2A">死灵法师 · 2A 亡灵统御</option>
+                <option value="2B">死灵法师 · 2B 瘟疫遗骸</option>
+                <option value="3A">星界术士 · 3A 星轨运转</option>
+                <option value="3B">星界术士 · 3B 引力坍缩</option>
+                <option value="4A">血誓战士 · 4A 双刃狂舞</option>
+                <option value="4B">血誓战士 · 4B 沸血狂战</option>
+                <option value="4C">血誓战士 · 4C 破军巨武</option>
+                <option value="5A">圣辉骑士 · 5A 神圣祝锤</option>
+                <option value="5B">圣辉骑士 · 5B 圣盾裁决</option>
+                <option value="6A">暮影刺客 · 6A 机关诡术</option>
+                <option value="6B">暮影刺客 · 6B 凤凰武学</option>
+                <option value="7A">逐风游侠 · 7A 穿云箭术</option>
+                <option value="7B">逐风游侠 · 7B 裂变投掷</option>
+                <option value="8A">荒野德鲁伊 · 8A 自然灾变</option>
+                <option value="8B">荒野德鲁伊 · 8B 野性变形</option>
+                <option value="8C">荒野德鲁伊 · 8C 野兽统御</option>
               </select>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -200,24 +200,24 @@ export function V41CodexBidirectionalPanel() {
         </select>
         <select id="selV41CodexMastery" aria-label="职业与流派过滤" className="min-h-[36px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
           <option value="">全部八大职业 / 18 流派</option>
-          <option value="1A">元素使 · 雷暴导流</option>
-          <option value="1B">元素使 · 霜烬调相</option>
-          <option value="2A">死灵术士 · 亡灵统御</option>
-          <option value="2B">死灵术士 · 腐骨凋零</option>
-          <option value="3A">星界秘术 · 曜变星热</option>
-          <option value="3B">星界秘术 · 星轨阵列</option>
-          <option value="4A">血誓狂战 · 赤潮双刃</option>
-          <option value="4B">血誓狂战 · 烬誓苦修</option>
-          <option value="4C">血誓狂战 · 碎岳重锤</option>
-          <option value="5A">圣堂骑士 · 晨曦圣咏</option>
-          <option value="5B">圣堂骑士 · 圣垒盾击</option>
-          <option value="6A">暗影刺客 · 夜梭机关</option>
-          <option value="6B">暗影刺客 · 涅槃武道</option>
-          <option value="7A">朔风游侠 · 苍穹猎弓</option>
-          <option value="7B">朔风游侠 · 朔风回旋</option>
-          <option value="8A">荒野德鲁伊 · 苍林雷暴</option>
-          <option value="8B">荒野德鲁伊 · 血月狂爪</option>
-          <option value="8C">荒野德鲁伊 · 万兽古契</option>
+          <option value="1A">元素法师 · 1A 雷霆秘术</option>
+          <option value="1B">元素法师 · 1B 冰火塑能</option>
+          <option value="2A">死灵法师 · 2A 亡灵统御</option>
+          <option value="2B">死灵法师 · 2B 瘟疫遗骸</option>
+          <option value="3A">星界术士 · 3A 星轨运转</option>
+          <option value="3B">星界术士 · 3B 引力坍缩</option>
+          <option value="4A">血誓战士 · 4A 双刃狂舞</option>
+          <option value="4B">血誓战士 · 4B 沸血狂战</option>
+          <option value="4C">血誓战士 · 4C 破军巨武</option>
+          <option value="5A">圣辉骑士 · 5A 神圣祝锤</option>
+          <option value="5B">圣辉骑士 · 5B 圣盾裁决</option>
+          <option value="6A">暮影刺客 · 6A 机关诡术</option>
+          <option value="6B">暮影刺客 · 6B 凤凰武学</option>
+          <option value="7A">逐风游侠 · 7A 穿云箭术</option>
+          <option value="7B">逐风游侠 · 7B 裂变投掷</option>
+          <option value="8A">荒野德鲁伊 · 8A 自然灾变</option>
+          <option value="8B">荒野德鲁伊 · 8B 野性变形</option>
+          <option value="8C">荒野德鲁伊 · 8C 野兽统御</option>
         </select>
         <select id="selV41CodexActionBase" aria-label="装备载体类型" className="min-h-[36px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
           <option value="all">全部装备与载体类型</option>
