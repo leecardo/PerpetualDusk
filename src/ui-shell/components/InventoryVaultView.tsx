@@ -11,7 +11,6 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
     <Fragment>
       {/* ==================== TAB 2: 行囊与共享仓库（v101 双栏四态容器重构） ==================== */}
       <section id="view-inventory" className="hidden space-y-2.5">
-        <V41InventoryAndSatchelPanel />
         {/* 顶部：常用通货摘要与规则弹层入口 */}
         <div className="d2-card px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -535,6 +534,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
             </div>
           </div>
         </div>
+        <V41InventoryAndSatchelPanel />
       </section>
     </Fragment>
   );

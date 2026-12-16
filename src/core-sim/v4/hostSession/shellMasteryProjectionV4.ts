@@ -248,6 +248,7 @@ export function resolveKeystoneForTagsV2(priMastery: string, secMastery: string,
   const ksTitle = pair?.title ?? cell.defaultTitle;
   return {
     ...cell,
+    spec: cell,
     matrixKey,
     displayTitle: ksTitle,
     unlocked: secPts >= 6,
@@ -301,7 +302,14 @@ export function formatSecondaryNodeLiveTextV2(nd: any, rank: number): string {
 }
 
 export function auditSecondaryDoctrineBudgetV2(_masteryId: string, secDoc?: any): any {
-  return { valid: true, totalBpAt24: 75, min24: 72, max24: 78, manifestationBp: secDoc?.manifestation?.budgetBp ?? 25, warnings: [] as string[] };
+  return {
+    valid: true,
+    totalBpAt24: 75,
+    min24: { estimatedBp: 72 },
+    max24: { estimatedBp: 78 },
+    manifestationBp: secDoc?.manifestation?.budgetBp ?? 25,
+    warnings: [] as string[],
+  };
 }
 
 export function classifyEquippedElemPierceAndIncV2(_equippedMap: any, _primaryElem?: string): any {

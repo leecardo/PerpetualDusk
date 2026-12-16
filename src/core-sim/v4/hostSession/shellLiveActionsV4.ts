@@ -3,10 +3,10 @@
  */
 
 import { sortInventoryContainer } from '../../items/itemFactory.js';
-import { renderAll } from '../../ports.js';
+import { pushLog, renderAll, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
-import { ItemProcRuntime } from './shellStage7And8FacadeV4.js';
+import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 let _boundChronicle: any = null;
@@ -20,13 +20,34 @@ export function bindShellLiveActionHostV4(chronicle: any, getSession: () => V4Li
 }
 
 export function spawnWaveForCurrentNode(): void {
-  _getLiveSession().stepLiveFrame(true);
+  spawnZoneWaveV4(_boundChronicle, _getLiveSession());
 }
 
-export function drinkBeltPotion(_kindOrIdx?: string | number, _reasonOrManual?: string | boolean): boolean {
+export function drinkBeltPotion(_whoOrKind?: string | number, kindArg?: string | boolean): boolean {
+  const c = Game.combat;
+  const kind = typeof kindArg === 'string' ? kindArg : typeof _whoOrKind === 'string' ? _whoOrKind : 'heal';
+  if (c?.belt) {
+    if (kind === 'mana' && c.belt.mana > 0) {
+      c.belt.mana -= 1;
+      c.hero.mana = Math.min(c.hero.maxMana, Math.round(c.hero.mana + c.hero.maxMana * 0.5));
+      SoundFx.potionGulp();
+    } else if (kind === 'rejuv' && c.belt.rejuv > 0) {
+      c.belt.rejuv -= 1;
+      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.65));
+      c.hero.mana = Math.min(c.hero.maxMana, Math.round(c.hero.mana + c.hero.maxMana * 0.65));
+      if (_whoOrKind === 'merc' && c.merc) c.merc.hp = Math.min(c.merc.maxHp, Math.round(c.merc.hp + c.merc.maxHp * 0.65));
+      SoundFx.potionGulp();
+    } else if (c.belt.heal > 0) {
+      c.belt.heal -= 1;
+      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.45));
+      SoundFx.potionGulp();
+    }
+  }
   const w = _getLiveSession().getLiveWorld();
-  w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.maxLife * 0.35);
-  w.hero.mana = Math.min(Math.max(0, w.hero.maxMana - w.hero.reservedMana), w.hero.mana + w.hero.maxMana * 0.35);
+  if (c?.hero) {
+    w.hero.life = Math.min(w.hero.maxLife, c.hero.hp);
+    w.hero.mana = Math.min(Math.max(0, w.hero.maxMana - w.hero.reservedMana), c.hero.mana);
+  }
   renderAll();
   return true;
 }
@@ -46,6 +67,7 @@ export function extractBagToStash(_auto?: boolean): number {
       sortInventoryContainer(Game.stash, Game.invSortMode || 'slot_category', false);
     }
     _boundChronicle?.syncLedgerScopesAndSave?.();
+    pushLog(`🏛 已将 ${moved} 件战利品安全转入赫拉迪姆公共宝库。`, 'text-emerald-300');
   }
   renderAll();
   return moved;
@@ -56,35 +78,31 @@ export function getMercBuybackCost(level = 12): number {
 }
 
 export function reviveMercenaryWithGold(_silent?: boolean): boolean {
-  if (Game.combat?.merc) Game.combat.merc.hp = Game.combat.merc.maxHp || 600;
+  if (Game.combat?.merc) {
+    Game.combat.merc.hp = Game.combat.merc.maxHp || 600;
+    Game.combat.merc.reviveTicks = 0;
+  }
   renderAll();
   return true;
 }
 
 export function stepSingleTick(): void {
-  const sess = _getLiveSession();
-  const stepped = sess.stepLiveFrame(true);
-  const w = sess.getLiveWorld();
-  if (Game.combat) {
-    Game.combat.tick = w.frame;
-    if (Game.combat.hero) {
-      Game.combat.hero.hp = Math.round(w.hero.life);
-      Game.combat.hero.maxHp = Math.round(w.hero.maxLife);
-      Game.combat.hero.mana = Math.round(w.hero.mana);
-      Game.combat.hero.maxMana = Math.round(w.hero.maxMana);
-      (Game.combat.hero as any).mp = Math.round(w.hero.mana);
-      (Game.combat.hero as any).maxMp = Math.round(w.hero.maxMana);
-    }
-  }
-  ItemProcRuntime.totalProcTriggers = stepped.telemetry.triggerCounters.reduce((s, c) => s + c.actualExecuted, 0);
+  stepLiveCombatTickV4(_boundChronicle, _getLiveSession());
 }
 
-export function queueManualHeroSkill(_slotKey?: string): boolean {
+export function queueManualHeroSkill(slotKey?: string): boolean {
+  if (Game.combat && typeof slotKey === 'string') {
+    Game.combat.queuedManualSkill = slotKey;
+  }
   stepSingleTick();
   return true;
 }
 
 export function triggerTacticalManeuver(_kind?: string): boolean {
+  if (Game.combat?.hero) {
+    Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Math.round(Game.combat.hero.hp + Game.combat.hero.maxHp * 0.08));
+    pushLog('💨 发动战术机动：闪避敌方锁定并重整攻击节奏！', 'text-sky-300');
+  }
   stepSingleTick();
   return true;
 }
@@ -104,7 +122,7 @@ export function getHeroXpProgressSnapshot(slot?: any): any {
   };
   const xpEffPct = isCamp || isMaxLevel ? 100 : overInfo.zoneXpPct;
   const xpPenaltyState = isMaxLevel ? 'max' : (isCamp ? 'camp' : (xpEffPct <= 0 ? 'zero_cliff' : (xpEffPct < 75 ? 'warn' : 'normal')));
-  const estXpPerWave = isMaxLevel || isCamp || xpEffPct <= 0 ? 0 : 150;
+  const estXpPerWave = isMaxLevel || isCamp || xpEffPct <= 0 ? 0 : 48 + Math.max(1, Number(curr?.lvl || level)) * 26;
   const estWavesToLevel = isMaxLevel || estXpPerWave <= 0 ? null : Math.max(1, Math.ceil(remainXp / estXpPerWave));
   const nextMilestone = level < 30
     ? { lvl: 30, label: 'Lv.30 宗师突破 (+1全技能)' }

@@ -238,6 +238,7 @@ async function main() {
     const shards = runFourShard300CardAndDifficultyGradient(coreMod);
     const perf = measureV41CompiledLoadoutThroughput(coreMod);
     const uiClosure = await assertDesktopAndMobileUiClosure(uiMod, ROOT);
+    execFileSync(process.execPath, [path.join(ROOT, 'scripts/v41/test_v41_full_ui_integrity.mjs')], { cwd: ROOT, stdio: 'pipe' });
     const httpCheck = await verifyDistStaticHttpZero404(ROOT);
 
     const report = {

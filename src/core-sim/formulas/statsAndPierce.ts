@@ -339,8 +339,14 @@ export function ensureSlotQuestRewards(sl) {
           larzukVouchers: 0
         };
   }
-  if (typeof sl.questRewards.akaraAllStats !== 'number') sl.questRewards.akaraAllStats = 0;
-  return sl.questRewards;
+  const qr = sl.questRewards;
+  if (!Array.isArray(qr.completed)) qr.completed = [];
+  if (typeof qr.akaraAllStats !== 'number' || !Number.isFinite(qr.akaraAllStats)) qr.akaraAllStats = 0;
+  if (typeof qr.bonusSkillPts !== 'number' || !Number.isFinite(qr.bonusSkillPts)) qr.bonusSkillPts = 0;
+  if (typeof qr.bonusBaseLife !== 'number' || !Number.isFinite(qr.bonusBaseLife)) qr.bonusBaseLife = 0;
+  if (typeof qr.anyaAllRes !== 'number' || !Number.isFinite(qr.anyaAllRes)) qr.anyaAllRes = 0;
+  if (typeof qr.larzukVouchers !== 'number' || !Number.isFinite(qr.larzukVouchers)) qr.larzukVouchers = 0;
+  return qr;
 }
 
 export function getItemEquipRequirements(item) {

@@ -219,7 +219,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const diag = sess.diagnoseBuildGoal(sl.slotId);
       const top3 = (pert?.rankings || [])
         .slice(0, 3)
-        .map((r: any, idx: number) => `#${idx + 1} ${r.labelZh}(+${r.dpsGainPct.toFixed(1)}%)`)
+        .map((r: any, idx: number) => `#${idx + 1} ${r.labelZh}(+${Number(r?.dpsGainPct ?? r?.deltaValue ?? 0).toFixed(1)}%)`)
         .join(' · ');
       const goalTitle = diag?.goalDiag?.matchedTemplate
         ? `识别流派【${diag.goalDiag.matchedTemplate.titleZh}】`
@@ -679,9 +679,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       secSum
     );
     const secAuditLive = auditSecondaryDoctrineBudgetV2(sl.secondaryMastery, secDocV2Now);
+    const minBp24 = Number(secAuditLive?.min24?.estimatedBp ?? secAuditLive?.min24 ?? 72);
+    const maxBp24 = Number(secAuditLive?.max24?.estimatedBp ?? secAuditLive?.max24 ?? 78);
     const secDocLocked = secSum > 0;
     document.getElementById('secTreeHeaderTitle').textContent = `副专精：${secDef.name} (35% · 总池 24 点封顶 · ${secDocLocked ? '🔒已定契' : '未加点可自由预选'}【${secDocV2Now.title}】)`;
-    document.getElementById('secInvestedCountBadge').textContent = `已投 ${secSum} / 24 点 · 24点估值 ${secAuditLive.min24.estimatedBp.toFixed(1)}–${secAuditLive.max24.estimatedBp.toFixed(1)}BP ${secSum >= 18 ? '★二阶显化已降临' : (secSum >= 6 ? `★6点基石&转系已激活 (差 ${18 - secSum} 点显化)` : `(差 ${6 - secSum} 点开启转系与基石)`)}`;
+    document.getElementById('secInvestedCountBadge').textContent = `已投 ${secSum} / 24 点 · 24点估值 ${minBp24.toFixed(1)}–${maxBp24.toFixed(1)}BP ${secSum >= 18 ? '★二阶显化已降临' : (secSum >= 6 ? `★6点基石&转系已激活 (差 ${18 - secSum} 点显化)` : `(差 ${6 - secSum} 点开启转系与基石)`)}`;
     document.getElementById('secKeystoneAwakenHint').textContent = `${ksTagLive.displayTitle} [${ksTagLive.matrixKey}]：${secSum >= 6 ? `◆ [≥6点] 已开启 ${Math.round((st.sub_conversion_alpha || 0.25) * 100)}% 原生转${this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || ''}` : '◇ [≥6点] 解锁 25%→30% 原生转系与跨标签基石'} · ${secSum >= 18 ? `❖ [≥18点] ${secDocV2Now.manifestation.title}已参战` : `◇ [≥18点] 解锁${secDocV2Now.manifestation.title}`}`;
 
     const secGuidePair = this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist;
@@ -696,9 +698,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       secManCard.innerHTML = `<div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div><strong class="${secSum >= 6 ? 'text-teal-300' : 'text-[#a89a85]'}">${secSum >= 6 ? '◆ 6点跨标签基石&原生转系已激活：' : '◇ 6点跨标签基石&原生转系预览：'}${ksTagLive.displayTitle}</strong> <span class="px-1.5 py-0.2 rounded bg-black/60 border border-teal-700/60 text-[10px] mono-num text-teal-200">${ksTagLive.matrixKey} · 转${convElCn} ${secSum >= 6 ? `${Math.round((st.sub_conversion_alpha || 0.25) * 100)}%` : '25%→30%'}</span></div>
-          <span class="mono-num text-[10px] px-2 py-0.5 border border-emerald-700/60 bg-emerald-950/60 text-emerald-200">⚖ 24点可达估值: ${secAuditLive.min24.estimatedBp.toFixed(1)}–${secAuditLive.max24.estimatedBp.toFixed(1)}BP (0点=0BP)</span>
+          <span class="mono-num text-[10px] px-2 py-0.5 border border-emerald-700/60 bg-emerald-950/60 text-emerald-200">⚖ 24点可达估值: ${minBp24.toFixed(1)}–${maxBp24.toFixed(1)}BP (0点=0BP)</span>
         </div>
-        <div class="text-[11px] text-[#c7b89e]">${ksTagLive.spec.mechanicSummary}</div>
+        <div class="text-[11px] text-[#c7b89e]">${ksTagLive?.spec?.mechanicSummary ?? ksTagLive?.mechanicSummary ?? ''}</div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#261f17]">
           <div><strong class="${secSum >= 18 ? 'text-[#e5c883]' : 'text-[#a89a85]'}">${secSum >= 18 ? '❖ 18点战场显化已具象化：' : '◇ 18点战场显化预览：'}${secDocV2Now.manifestation.title}</strong> — <span>${secDocV2Now.manifestation.summary}</span></div>
           <span class="mono-num px-2 py-0.5 border ${secSum >= 18 ? 'bg-[#162418] border-[#3e6e46] text-[#9ed9a8]' : 'bg-[#1a1612] border-[#3a3024] text-[#9c8e7b]'}">${secSum >= 18 ? '战场常驻生效中 (25BP)' : `进度 ${secSum}/18 点`}</span>
@@ -1746,7 +1748,8 @@ ${v3PriProf.twoLineStory[1]}`
                 </div>
                 ${(() => {
                   const codexRes = this.getDualMasteryResonanceProfile(pri, sec, doc, secDoc, 24);
-                  const pRowC = (this.PRI_DOCTRINE_SYNERGY[pri] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery)[doc];
+                  const pTblC = this.PRI_DOCTRINE_SYNERGY[pri] || this.PRI_DOCTRINE_SYNERGY.storm_sorcery;
+                  const pRowC = pTblC[doc] || pTblC.A;
                   return `
                     <div class="p-2.5 bg-[#0d1210] border ${codexRes.isSameType ? 'border-amber-600/60' : 'border-teal-600/60'} text-[11px] space-y-1">
                       <div class="flex flex-wrap items-center justify-between gap-1">
@@ -3494,6 +3497,10 @@ ${v3PriProf.twoLineStory[1]}`
       this.campfireInFlightCreate = true;
       try {
         if (ChronicleRuntime.createNewCharacterSlot(nmVal.normalizedName, realm, this.campfirePri, secId, 'pure_zero_legacy_lv1')) {
+          const v41Bridge = (globalThis as any).PerpetualDuskV41;
+          if (v41Bridge && typeof v41Bridge.syncV41FromHostHero === 'function') {
+            void v41Bridge.syncV41FromHostHero(nmVal.normalizedName, realm, this.campfirePri, 'A');
+          }
           if (typeof SoundFx !== 'undefined' && SoundFx.forgeAwakenChord) SoundFx.forgeAwakenChord();
           this.closeCampfireHall();
           switchMainTab('battle');

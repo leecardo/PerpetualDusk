@@ -177,7 +177,8 @@ export const ProgressiveUiRuntime: any = {
     const hasJewels = Object.values<number>((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0) || (Array.isArray(Game.drawer?.customJewels) && Game.drawer.customJewels.length > 0);
     const hasCraftGear = hasJewels || (mats.gold || 0) >= 5000 || allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
 
-    const unlockAltar = this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
+    const hasV41Workshop = Boolean((globalThis as any).PerpetualDuskV41?.session);
+    const unlockAltar = hasV41Workshop || this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
     if (unlockAltar && hasHero && !isEndgame && (sl.level || 1) < 6 && (hasRunes || hasCraftMat || hasCraftGear) && !this._notifiedAltarSlotIds.has(sl.slotId)) {
       this._notifiedAltarSlotIds.add(sl.slotId);
       showToast('⚒ 已解锁顶栏【祭坛】：可随时进行符文之语镶嵌、打孔与圣杯收集！', 'gold');

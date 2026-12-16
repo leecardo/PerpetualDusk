@@ -119,7 +119,7 @@ export function buildThematicRareTitle(base) {
 }
 
 export function createItemFromUnique(uniqId, identified = true) {
-  const u = UNIQUES.find(x => x.id === uniqId);
+  const u = UNIQUES.find(x => x.id === uniqId) || UNIQUES.find(x => x.id === 'uniq_' + uniqId) || UNIQUES[0];
   const base = BASES[u.baseId];
   let varCount = 0;
   let varRatioSum = 0;

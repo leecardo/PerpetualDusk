@@ -231,6 +231,7 @@ export function buildStandbyPreviewSlotV4(pri: string, sec: string, standbyDag: 
     ironGolem: null,
     tpScrolls: 3,
     activeShrines: [],
+    questRewards: { completed: [], akaraAllStats: 0, bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 },
     dagNodes: standbyDag,
     currentNodeId: 'd0_camp',
   };
@@ -329,7 +330,7 @@ export function createMaterializedHeroSlotV4(
   const rKey = `${cleanRealm}:${seasonId}`;
   const suffix = `${params.seq.toString(36)}_${(nextDetUint32V4() % 46656).toString(36)}`;
   const slotId = `slot_${cleanRealm === 'hardcore' ? 'hc' : 'sc'}_${suffix}`;
-  const doc = params.initialDoc === 'B' ? 'B' : 'A';
+  const doc = params.initialDoc === 'C' || params.initialDoc === 'B' ? params.initialDoc : 'A';
 
   if (isPioneer) {
     const starter = createRouteStarterWeaponV4(validPri, doc);
@@ -385,8 +386,14 @@ export function createMaterializedHeroSlotV4(
       ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: doc, secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 1 }
       : { str: 45, dex: 45, vit: 195, ene: 35, doctrine: doc, secDoctrine: 'A', priSkills: [20, 20, 12, 8, 1, 1], secSkills: [8, 6, 4, 2], respecTokens: 3 },
     questRewards: isPioneer
-      ? { denOfEvil: false, radament: false, izual: false, anyaRes: false }
-      : { denOfEvil: true, radament: true, izual: true, anyaRes: true },
+      ? { completed: [], akaraAllStats: 0, bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 }
+      : {
+          completed: [
+            'normal:d3', 'normal:d5', 'normal:d10', 'normal:d12', 'normal:d15',
+            'nightmare:d3', 'nightmare:d5', 'nightmare:d10', 'nightmare:d12', 'nightmare:d15',
+          ],
+          akaraAllStats: 10, bonusSkillPts: 4, bonusBaseLife: 40, anyaAllRes: 20, larzukVouchers: 1,
+        },
     dagNodes: generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff),
     currentNodeId: 'd0_camp',
     battleTrackMode: 'expedition',

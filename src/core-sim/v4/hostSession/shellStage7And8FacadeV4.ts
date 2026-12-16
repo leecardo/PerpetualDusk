@@ -264,8 +264,27 @@ export const Stage8Runtime: any = {
   restartAntiThrottleClock() {},
   openOfflineDispatchModal() {},
   renderOfflineModalContent() {},
-  stepFromVsync() {
-    if (!Game.paused) _hostBridge.stepTick();
+  _vsyncLastMs: 0,
+  _vsyncAccumMs: 0,
+  stepFromVsync(nowMs?: number): number {
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : (this._vsyncLastMs || 0) + 16.67;
+    const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
+    if (Game.paused) {
+      this._vsyncLastMs = now;
+      this._vsyncAccumMs = 0;
+      return 0;
+    }
+    const prev = this._vsyncLastMs > 0 ? this._vsyncLastMs : now - 16.67;
+    this._vsyncLastMs = now;
+    this._vsyncAccumMs = (this._vsyncAccumMs || 0) + Math.max(0, Math.min(200, now - prev));
+    let steps = 0;
+    while (this._vsyncAccumMs >= stepMs && steps < 5) {
+      this._vsyncAccumMs -= stepMs;
+      steps += 1;
+      _hostBridge.stepTick();
+    }
+    if (this._vsyncAccumMs >= stepMs) this._vsyncAccumMs = 0;
+    return Math.max(0, Math.min(0.99, this._vsyncAccumMs / stepMs));
   },
 };
 

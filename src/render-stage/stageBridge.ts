@@ -1828,7 +1828,8 @@ export const RealStageBridge: any = {
     // 前台可见时直接在 VSync 同一帧开头推进固定步长累加器并读取精确无拍频抖动的插值因子 alpha
     let alpha = 0;
     if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
-      alpha = Stage8Runtime.stepFromVsync(nowMs);
+      const rawAlpha = Stage8Runtime.stepFromVsync(nowMs);
+      alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha) ? Math.max(0, Math.min(0.99, rawAlpha)) : 0;
     } else {
       const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
       alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));

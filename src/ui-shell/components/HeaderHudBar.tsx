@@ -103,6 +103,9 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
         <button id="btnOpenArchiveModal" type="button" className="ruin-btn px-2.5 py-1">
           存档库 / 导入导出 / 英灵殿
         </button>
+        <button id="btnHudOpenV41Panel" type="button" className="ruin-btn px-2.5 py-1 text-amber-200">
+          V4.1 存档备份与新建角色
+        </button>
       </div>
     </div>
   </div>

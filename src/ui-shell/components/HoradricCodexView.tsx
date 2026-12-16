@@ -11,7 +11,6 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
     <Fragment>
       {/* ==================== 独立页：赫拉迪姆圣典 (16_CODEX_REFACTOR.md C01–C22) ==================== */}
       <section id="view-codex" className="hidden pd-codex-section space-y-3">
-        <V41CodexBidirectionalPanel />
         <div className="d2-card rounded-md p-3 sm:p-3.5 space-y-3 border border-[#403427]">
           {/* §2.1 紧凑顶栏 (52–64px)：明确区分普通返回、跨页来源返回、手机目录抽屉开关 (<=48px) 与常驻搜索 */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#403427] pb-2.5">
@@ -150,6 +149,7 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
             </div>
           </div>
         </div>
+        <V41CodexBidirectionalPanel />
       </section>
     </Fragment>
   );

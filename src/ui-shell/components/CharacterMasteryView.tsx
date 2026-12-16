@@ -151,8 +151,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           </nav>
         </header>
 
-        <V4BuildTelemetryPanel />
-
         {/* ==================== 1. 角色概览与配点 (`overview`, 桌面 38:62 单外框) ==================== */}
         <div
           id="charPaneOverview"
@@ -335,6 +333,14 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             </button>
           </div>
           <div id="charDerivedMetricsGrid" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs mono-num"></div>
+          <details className="rounded bg-[#110E0B] border border-[#332C23] text-xs">
+            <summary className="cursor-pointer select-none px-3 py-2 font-semibold text-[#C8B79B] hover:text-amber-200">
+              高阶伤害转译与边际收益推演账本（点击展开）
+            </summary>
+            <div className="p-2 border-t border-[#2A231B]">
+              <V4BuildTelemetryPanel />
+            </div>
+          </details>
         </div>
 
         {/* ==================== 4. 自动战术与 6 方案管理 (`tactics`) ==================== */}

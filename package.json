@@ -29,7 +29,8 @@
     "test:v41-m1": "node scripts/v41/test_v41_m1_bases_affixes_loot.mjs",
     "test:v41-m2": "node scripts/v41/test_v41_m2_gems_jewels_sunder.mjs",
     "test:v41-m3": "node scripts/v41/test_v41_m3_runes_runewords_workshop.mjs",
-    "test:v41-m4": "node scripts/v41/test_v41_m4_release_gate.mjs"
+    "test:v41-m4": "node scripts/v41/test_v41_m4_release_gate.mjs",
+    "test:v41-ui-integrity": "node scripts/v41/test_v41_full_ui_integrity.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

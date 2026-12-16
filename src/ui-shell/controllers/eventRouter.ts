@@ -81,6 +81,14 @@ export function switchMainTab(tabId) {
     syncWorkshopTabStyles();
   }
   const ALL_MAIN_SECTIONS = ['battle', 'character', 'inventory', 'workshop', 'grail', 'codex'];
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) {
+    const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
+    const v41Global = (globalThis as any).PerpetualDuskV41;
+    const v41HasHero = Boolean(v41Global?.session && (v41Global.session.getSession?.()?.rev >= 1 || (campModal && campModal.classList.contains('hidden'))));
+    if (v41HasHero && typeof v41Global.syncHostHeroFromV41 === 'function') {
+      v41Global.syncHostHeroFromV41(false, false);
+    }
+  }
   const noActiveHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter();
   if (noActiveHero && resolvedTab !== 'codex') {
     Game.activeTab = 'battle';
@@ -147,9 +155,19 @@ export function switchMainTab(tabId) {
 export function restartLoopTimer() {
   if (typeof Stage8Runtime !== 'undefined') {
     Stage8Runtime.restartAntiThrottleClock();
-    return;
   }
   if (Game.timerId) clearInterval(Game.timerId);
+  const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
+  Game.timerId = setInterval(() => {
+    if (Game.paused) return;
+    const vsyncActive = Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic';
+    if (vsyncActive) return;
+    const steps = Game.speedMult === 5 ? 2 : 1;
+    for (let i = 0; i < steps; i++) stepSingleTick();
+    renderHud();
+    if (Game.activeTab === 'battle') renderBattleDynamic();
+  }, bgIntervalMs);
+  if (Game.timerId) return;
   const intervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
   const ticksPerStep = Game.speedMult === 5 ? 2 : 1;
   Game.timerId = setInterval(() => {

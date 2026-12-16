@@ -11,7 +11,6 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
     <Fragment>
       {/* ==================== TAB 3: 赫拉迪姆祭坛（v102 四分类十子页工坊重构） ==================== */}
       <section id="view-workshop" className="hidden pd-ws-section">
-        <V41WorkshopTenCraftPanel />
         {/* §4.2 行囊联动返回条（位于导航外，切换工坊页后仍可原路返回；无有效上下文时完全隐藏不占位） */}
         <div
           id="workshopReturnContextBanner"
@@ -305,6 +304,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
             </div>
           </div>
         </div>
+        <V41WorkshopTenCraftPanel />
       </section>
     </Fragment>
   );

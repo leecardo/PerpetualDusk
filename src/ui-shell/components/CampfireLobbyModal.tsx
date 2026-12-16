@@ -221,6 +221,13 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                 >
                   创建先驱
                 </button>
+                <button
+                  id="btnCampfireOpenV41Panel"
+                  type="button"
+                  className="min-h-[38px] px-3 py-1 text-[#FFD18A] hover:text-amber-200 underline-offset-4 hover:underline focus:outline-none"
+                >
+                  V4.1 独立营地 / 存档
+                </button>
               </div>
             </div>
           </div>
@@ -385,13 +392,22 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             >
               圣典
             </button>
-            <button
-              id="btnCampfireOpenArchiveManage"
-              type="button"
-              className="pointer-events-auto min-h-[40px] px-3.5 py-1.5 bg-[#0C0D10]/85 border border-[#24282A] text-[#D8CEB6]/80 hover:border-[#C6A46A] focus:outline-none focus:border-[#FFD18A]"
-            >
-              存档管理
-            </button>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                id="btnCampfireFooterOpenV41Panel"
+                type="button"
+                className="min-h-[40px] px-3.5 py-1.5 bg-[#16110B]/90 border border-[#C6A46A]/65 text-[#FFD18A] hover:border-[#FFD18A] focus:outline-none"
+              >
+                V4.1 新档 / 存档码
+              </button>
+              <button
+                id="btnCampfireOpenArchiveManage"
+                type="button"
+                className="min-h-[40px] px-3.5 py-1.5 bg-[#0C0D10]/85 border border-[#24282A] text-[#D8CEB6]/80 hover:border-[#C6A46A] focus:outline-none focus:border-[#FFD18A]"
+              >
+                存档管理
+              </button>
+            </div>
           </div>
         </footer>
 

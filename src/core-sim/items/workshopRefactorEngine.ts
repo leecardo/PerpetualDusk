@@ -248,8 +248,10 @@ export function evaluateWorkshopVisibility(
     (mats.gold || 0) >= 5000 ||
     allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
 
+  const hasV41Workshop = Boolean((globalThis as any).PerpetualDuskV41?.session);
   const unlockAltar = Boolean(
-    expertShowAll ||
+    hasV41Workshop ||
+      expertShowAll ||
       !hasHero ||
       isEndgame ||
       slLevel >= 6 ||
