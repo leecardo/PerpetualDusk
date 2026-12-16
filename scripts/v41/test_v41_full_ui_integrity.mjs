@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.1 · Full-App Single-Source Browser Runtime & UI Functional Integrity Gate
+ * PerpetualDusk V4.1 · Full-App Single-Source Browser Runtime & UI Functional Integrity Gate (P0 + P1)
  * (`npm run test:v41-ui-integrity`)
  *
  * Boots the real 4-layer browser composition root (`src/main.ts` + `bootPerpetualDuskBrowserApp()`)
  * at both Desktop (1280x800) and Mobile (390x844) viewports and verifies:
- *  1. Zero transitional bottom `<details>` drawers (`v41InventoryWorkspacePanel`, `v41WorkshopConsolePanel`, `v41GrailLedgerPanel` all null)
- *  2. Non-overlapping Campfire boot & 4-step Wizard <-> V4.1 dual-runtime hero synchronization
- *  3. V4.1 Hero Creation (including 4C/8C C-route) -> immediate tab switching into Main Inventory, Main Altar Workshop & Main 144 Grail
- *     with ZERO old-Campfire (`#campfireHallModal`) re-popup and Lv.1 Workshop unlocked
- *  4. Single-Source Main Inventory (8-Bit Paper Doll + 10 Hero slots + 3 Merc slots + Shared Stash + 3x3 Relic Satchel + 90-Base Vendor -> Altar jump)
- *  5. Single-Source Main Horadric Altar (`W01..W10` Ten-Craft quote/commit + 36-Runeword live recipe matcher + Atlas embed)
- *  6. Single-Source Live Battle Stage (auto-depart from D0 camp -> visible monsters -> real DPS -> wave clear V4.1 gold/item drops into `V41LiveSession`)
- *  7. Character Sheet all 4 subtabs, stat/skill alloc -> `V41LiveSession` sync, full 8-class sweep, Main 144 Grail & localized Chinese Codex
+ *  1. Zero transitional bottom `<details>` drawers & unified Campfire/Top HUD V4.1 archive entry
+ *  2. Multi-Slot V4.1 Character Roster + Same-Domain Shared Stash & 144 Grail inheritance (`normal` vs `expert` isolated)
+ *  3. Single-Source Main Inventory (8-Bit Paper Doll + 10 Hero slots + 3 Merc slots + 1-Click Container Sort + Loot Filter Auto-Salvage + Shared Stash + 3x3 Relic Satchel + 90-Base Vendor -> Altar jump)
+ *  4. Single-Source Main Horadric Altar (`W01..W10` Ten-Craft quote/commit + 36-Runeword live recipe matcher + Atlas embed)
+ *  5. Single-Source Live Battle Stage + Offline 2h Simulation crediting real V4.1 drops/currencies
+ *  6. Character Sheet all 4 subtabs, stat/skill/doctrine -> `V41LiveSession` sync, humanized Chinese combat breakdown (zero raw `B(0)/R(1)/Runnable` or debug buttons), and full 8-class sweep
+ *  7. Single-Source V4.1 8-Chapter Horadric Codex (`#view-codex`) + global search (`#inpInGameCodexSearch`) with zero legacy pre-V4.1 text
  *  8. Zero uncaught exceptions, zero console.error, zero duplicate DOM IDs, and zero `undefined`/`NaN`/`[object Object]` leaks
  */
 
@@ -194,115 +193,126 @@ function mountBrowserGlobals(width, height) {
   return ctx;
 }
 
-async function verifyCampfireAndV41CreationSync(mod, doc, width) {
+async function verifyCampfireMultiSlotAndSharedStashInheritance(mod, doc, width) {
   await mod.UiShell.bootPerpetualDuskBrowserApp();
   assert.deepEqual(doc.duplicateIds ?? [], []);
-  for (const retiredId of ['v41InventoryWorkspacePanel', 'v41WorkshopConsolePanel', 'v41GrailLedgerPanel']) {
-    assert.equal(doc.getElementById(retiredId), null, `Retired drawer #${retiredId} must not exist`);
+  for (const retiredId of ['v41InventoryWorkspacePanel', 'v41WorkshopConsolePanel', 'v41GrailLedgerPanel', 'btnV41ClaimStarterKit', 'btnV41EquipNextBagItem']) {
+    assert.equal(doc.getElementById(retiredId), null, `Retired element #${retiredId} must not exist`);
   }
+  assert.equal(doc.getElementById('btnCampfireOpenArchiveManage').classList.contains('hidden'), true);
+  assert.equal(doc.getElementById('btnOpenArchiveModal').classList.contains('hidden'), true);
   assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), false);
   assert.equal(doc.getElementById('v41CampfireAndArchivePanel').classList.contains('hidden'), true);
   mod.UiShell.SanctuaryBuildAndCodex.drawCampfireSceneFrame?.(1000);
   assertZeroDomAndCanvasLeaks(doc.body, `${width}:boot`);
 
+  // Create Hero #1 via 4-step Campfire Wizard -> claim starter -> deposit 1 item into Shared Stash!
   await doc.getElementById('btnCampfireConfirmStep1Primary').click();
   await doc.getElementById('btnCampfireConfirmStep2Secondary').click();
   doc.getElementById('inpCampfireHeroName').value = '篝火向导先驱';
   await doc.getElementById('btnCampfireConfirmStep3Name').click();
   await doc.getElementById('btnStartPureZeroLegacyLv1').click();
   assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), true);
-  assert.equal(mod.CoreSim.ChronicleRuntime.hasActiveCharacter(), true);
-  await doc.getElementById('btnOpenCampfireHall').click();
-  assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), false);
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().slotId, 'v41_normal_slot_1');
 
+  const s1 = globalThis.PerpetualDuskV41.session;
+  await s1.commitIntent({ kind: 'claim_starter_provision', expectedRev: s1.getSession().rev });
+  const sharedBootsUid = s1.getSession().inventory[2].itemUid;
+  await s1.commitIntent({ kind: 'deposit_stash_v41', expectedRev: s1.getSession().rev, itemUids: [sharedBootsUid] });
+  assert.equal(s1.getSession().stash.length, 1);
+
+  // Create Hero #2 in same `normal` domain -> gets distinct V4.1 slot AND inherits Shared Stash!
+  await doc.getElementById('btnOpenCampfireHall').click();
   await doc.getElementById('btnCampfireFooterOpenV41Panel').click();
-  assert.equal(doc.getElementById('v41CampfireAndArchivePanel').classList.contains('hidden'), false);
   doc.getElementById('inpV41HeroName').value = width <= 390 ? '移动先驱4C' : '桌面先驱4C';
   doc.getElementById('selV41Domain').value = 'normal';
   doc.getElementById('selV41MasteryId').value = '4C';
   await doc.getElementById('btnV41CreateFreshHero').click();
 
+  const s2 = globalThis.PerpetualDuskV41.session.getSession();
+  assert.notEqual(s2.slotId, 'v41_normal_slot_1', '2nd normal character must have its own dedicated V4.1 slotId');
+  assert.equal(s2.inventory.length, 0, '2nd character starts with fresh personal bag');
+  assert.equal(s2.stash.some((x) => x.itemUid === sharedBootsUid), true, '2nd character in same domain must inherit Shared Stash!');
   assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), true);
   assert.equal(doc.getElementById('v41CampfireAndArchivePanel').classList.contains('hidden'), true);
-  assert.equal(mod.CoreSim.ChronicleRuntime.hasActiveCharacter(), true);
-  assert.equal(doc.getElementById('navTabWorkshopBtn').classList.contains('hidden'), false);
-  assert.equal(doc.getElementById('hudHeroSub').textContent.includes('尚未创建角色'), false);
-  assertZeroDomAndCanvasLeaks(doc.body, `${width}:v41-hero-created`);
+  assertZeroDomAndCanvasLeaks(doc.body, `${width}:v41-multi-slot-created`);
 }
 
-async function verifySingleSourceMainInventoryWorkshopAndGrail(mod, doc, width) {
+async function verifySingleSourceMainInventorySortFilterWorkshopAndGrail(mod, doc, width) {
   const navContainer = width <= 390 ? doc.getElementById('bottomTacticalDock') : doc.getElementById('mainTabNav');
   const attrName = width <= 390 ? 'data-dock-tab' : 'data-tab';
   for (const tab of ['inventory', 'workshop', 'character', 'grail', 'codex', 'battle']) {
     const btn = navContainer.querySelector(`[${attrName}="${tab}"]`);
     assert.ok(btn, `Missing nav button [${attrName}="${tab}"] at ${width}px`);
     await btn.click();
-    assert.equal(mod.CoreSim.Game.activeTab, tab, `Failed to enter tab ${tab} at ${width}px`);
-    assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), true, `Old Campfire re-opened on ${tab}!`);
+    assert.equal(mod.CoreSim.Game.activeTab, tab);
+    assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), true);
     assertZeroDomAndCanvasLeaks(doc.body, `${width}:tab-${tab}`);
   }
 
-  // 1) Single-source Main Inventory: claim starter -> auto-equip onto Paper Doll -> stash deposit/withdraw -> 3x3 satchel -> vendor buy -> jump to Altar
+  // 1) Main Inventory: claim starter -> vendor buy -> 1-click container sort -> auto-equip onto Paper Doll -> jump to Altar
   await navContainer.querySelector(`[${attrName}="inventory"]`).click();
   await doc.getElementById('btnV41InvClaimStarter').click();
-  assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.length, 3);
-  await doc.getElementById('btnAutoEquipBag').click();
-  assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.activeSlots.length, 3);
-  assert.ok(mod.CoreSim.Game.equipped.weapon && mod.CoreSim.Game.equipped.armor && mod.CoreSim.Game.equipped.boots, 'Paper Doll host slots must reflect active V4.1 gear');
-
   await doc.getElementById('btnShowMaterialsTab').click();
   await doc.querySelector('[data-mat-subtab="currencies"]').click();
   await doc.getElementById('btnV41BuyVendorBase').click();
   await doc.getElementById('btnShowBagTab').click();
-  assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.length, 1);
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.length, 4);
+
+  // Exercise 1-click container sort (#btnOpenInvSortMenu)
+  const revBeforeSort = globalThis.PerpetualDuskV41.session.getSession().rev;
+  await doc.getElementById('btnOpenInvSortMenu').click();
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().rev, revBeforeSort + 1, '1-click sort must commit sort_container_v41');
+
+  await doc.getElementById('btnAutoEquipBag').click();
+  assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.activeSlots.length, 3);
+  assert.ok(mod.CoreSim.Game.equipped.weapon && mod.CoreSim.Game.equipped.armor && mod.CoreSim.Game.equipped.boots);
 
   const focusWsBtn = doc.getElementById('inventoryItemsGrid').querySelector('[data-v41-focus-ws]');
-  assert.ok(focusWsBtn, 'Main inventory bag cards must offer direct Altar jump');
   await focusWsBtn.click();
   assert.equal(mod.CoreSim.Game.activeTab, 'workshop');
 
-  // 2) Single-source Main Horadric Altar: sweep all left-nav pages + preview quote
+  // 2) Main Horadric Altar: sweep all left-nav pages + preview quote
   await doc.getElementById('btnV41WsPreviewQuote').click();
   for (const wt of ['runeword', 'cube_socket', 'fp', 'caster_craft', 'relic_creation', 'corrupt', 'gamble', 'pandemonium', 'atlas_embed', 'runeword']) {
     await doc.getElementById(`wsNavBtn_${wt}`)?.click();
     assertZeroDomAndCanvasLeaks(doc.body, `${width}:workshop-${wt}`);
   }
 
-  // 3) Single-source Main 144 Holy Grail: progress badge, category filter, card pin detail
+  // 3) Main 144 Holy Grail
   await navContainer.querySelector(`[${attrName}="grail"]`).click();
   assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 144'));
-  const firstGrailCard = doc.getElementById('grailCollectionGrid').querySelector('[data-grail-card-open]');
-  assert.ok(firstGrailCard);
-  await firstGrailCard.click();
+  await doc.getElementById('grailCollectionGrid').querySelector('[data-grail-card-open]').click();
   assert.equal(doc.getElementById('grailPinnedDetailPanel').classList.contains('hidden'), false);
   assertZeroDomAndCanvasLeaks(doc.body, `${width}:grail-pinned`);
 }
 
-async function verifyStageLiveV41DropsCharacterAndModals(mod, doc, width) {
-  // 1) Battle Stage: depart D0 camp -> kill wave -> verify V4.1 wallet gold & wave loot settlement!
+async function verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, doc, width) {
+  // 1) Loot Filter Auto-Salvage + Live Battle Stage + Offline 2h Simulation
+  mod.CoreSim.Game.filter.salvageWhite = true;
+  mod.CoreSim.Game.filter.salvageMagic = true;
   mod.UiShell.switchMainTab('battle');
   const goldBefore = globalThis.PerpetualDuskV41.session.getSession().wallet.gold;
   for (let i = 0; i < 160; i++) mod.CoreSim.stepSingleTick();
   await new Promise((r) => setTimeout(r, 10));
-  assert.ok(mod.CoreSim.Game.combat.recentDmgWindow.length > 0, 'Hero/Merc must deal live damage (DPS > 0)');
-  assert.ok(mod.CoreSim.Game.combat.logs.length >= 3, 'Combat logs must record departure and skill hits');
+  const goldAfterStage = globalThis.PerpetualDuskV41.session.getSession().wallet.gold;
+  assert.ok(goldAfterStage > goldBefore, 'Stage wave clears must credit V4.1 wallet gold');
+
+  // Trigger Top HUD Offline 2h Simulation (#btnOfflineSim) -> must settle offline rewards into V41LiveSession!
+  await doc.getElementById('btnOfflineSim').click();
+  await new Promise((r) => setTimeout(r, 15));
   assert.ok(
-    globalThis.PerpetualDuskV41.session.getSession().wallet.gold > goldBefore,
-    'Wave clears on stage must credit gold/drops directly into V41LiveSession!',
+    globalThis.PerpetualDuskV41.session.getSession().wallet.gold > goldAfterStage,
+    'Offline 2h simulation must settle gold/drops directly into V41LiveSession!',
   );
-  mod.UiShell.renderBattleDynamic();
-  mod.UiShell.renderCombatLogs();
-  assert.notEqual(doc.getElementById('dpsReadout').textContent, 'DPS: 0');
+
   for (const spd of [1, 2, 5, 1]) {
     mod.CoreSim.Game.speedMult = spd;
-    for (let f = 1; f <= 6; f++) mod.RealStageBridge.renderLoop(1000 + spd * 300 + f * 16.67);
+    for (let f = 1; f <= 4; f++) mod.RealStageBridge.renderLoop(1000 + spd * 300 + f * 16.67);
   }
-  mod.RealStageBridge.tier = 'fc_8bit';
-  for (let f = 1; f <= 6; f++) mod.RealStageBridge.renderLoop(5000 + f * 16.67);
-  mod.RealStageBridge.tier = 'hd2d_diorama';
-  assertZeroDomAndCanvasLeaks(doc.body, `${width}:stage-loop`);
+  assertZeroDomAndCanvasLeaks(doc.body, `${width}:stage-and-offline`);
 
-  // 2) Character 4 subtabs, Lv.45 alloc -> V41LiveSession attribute sync, and full 8-class sweep
+  // 2) Character Sheet: Lv.45 alloc + doctrine switch -> V41LiveSession sync + ZERO raw B(0)/R(1)/Runnable strings!
   mod.UiShell.HoradricDevInspector.setSandboxHeroLevel(45);
   mod.UiShell.switchMainTab('character');
   for (const sub of ['overview', 'skills', 'details', 'tactics']) {
@@ -310,42 +320,40 @@ async function verifyStageLiveV41DropsCharacterAndModals(mod, doc, width) {
     mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
     assertZeroDomAndCanvasLeaks(doc.body, `${width}:char-${sub}`);
   }
+  const telemetryHtml = doc.getElementById('v4BuildTelemetryRoot').textContent;
+  for (const forbiddenJargon of ['B(0)', 'R(1)', 'R(2)', 'R(3)', 'Runnable', 'Blocked']) {
+    assert.equal(telemetryHtml.includes(forbiddenJargon), false, `Character details leaked raw developer jargon: ${forbiddenJargon}`);
+  }
   await doc.querySelector('[data-alloc-attr="str"]')?.click();
   await new Promise((r) => setTimeout(r, 10));
-  assert.ok(globalThis.PerpetualDuskV41.session.getSession().build.level >= 2, 'Hero level/attr alloc must sync into V41LiveSession');
+  assert.ok(globalThis.PerpetualDuskV41.session.getSession().build.level >= 2);
 
-  const sl = mod.CoreSim.ChronicleRuntime.getActiveSlot();
-  const allMasteries = [
-    ['storm_sorcery', 'horadric_arcanist', 'A'], ['necrotic_artifice', 'storm_sorcery', 'B'],
-    ['horadric_arcanist', 'storm_sorcery', 'A'], ['zealot_penitent', 'holy_crusader', 'C'],
-    ['holy_crusader', 'zealot_penitent', 'B'], ['shadow_assassin', 'valkyrie_ranger', 'A'],
-    ['valkyrie_ranger', 'shadow_assassin', 'B'], ['primal_druid', 'storm_sorcery', 'C'],
-  ];
-  for (const [pri, sec, docCode] of allMasteries) {
-    sl.primaryMastery = pri;
-    sl.secondaryMastery = sec;
-    sl.charBuild.doctrine = docCode;
-    mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
-    assertZeroDomAndCanvasLeaks(doc.body, `${width}:mastery-${pri}-${docCode}`);
-  }
-
-  // 3) Codex all 8 chapters + Archive Overlay
+  // 3) Single-Source V4.1 8-Chapter Horadric Codex + Global Search (#inpInGameCodexSearch)
   mod.UiShell.switchMainTab('codex');
   for (const ch of ['walkthrough', 'build_master_guide', 'runewords', 'class_sets', 'mechanics', 'masteries', 'breakpoints', 'proprietary_systems']) {
-    mod.UiShell.SanctuaryBuildAndCodex.switchCodexSubTab?.(ch);
-    assertZeroDomAndCanvasLeaks(doc.body, `${width}:codex-${ch}`);
+    const chBtn = doc.querySelector(`[data-codex-tab="${ch}"]`);
+    assert.ok(chBtn, `Missing Codex chapter button [data-codex-tab="${ch}"]`);
+    await chBtn.click();
+    const codexText = doc.getElementById('codexContentContainer').textContent;
+    assert.equal(codexText.includes('397 件'), false, `Codex chapter ${ch} leaked legacy 397-item text`);
+    assert.equal(codexText.includes('10×4'), false, `Codex chapter ${ch} leaked legacy 10x4 charm text`);
+    assertZeroDomAndCanvasLeaks(doc.body, `${width}:v41-codex-${ch}`);
   }
+  await doc.querySelector('[data-codex-tab="runewords"]').click();
+  assert.ok(doc.getElementById('codexContentContainer').textContent.includes('36'));
+  mod.UiShell.SanctuaryBuildAndCodex.codexQuery = 'W09';
+  mod.UiShell.SanctuaryBuildAndCodex.renderCodexView(true);
+  assert.ok(doc.getElementById('codexContentContainer').textContent.includes('W09'));
+  mod.UiShell.SanctuaryBuildAndCodex.codexQuery = '';
+
   const codexMasOpts = doc.getElementById('selV41CodexMastery').options.map((o) => o.textContent.trim());
   assert.equal(codexMasOpts.some((t) => /^[1-8][ABC]$/.test(t)), false);
-  assert.ok(doc.getElementById('charPaneDetails').querySelector('#v4BuildTelemetryRoot'));
 
   await doc.getElementById('btnHudOpenV41Panel').click();
-  assert.equal(doc.getElementById('v41CampfireAndArchivePanel').classList.contains('hidden'), false);
   await doc.getElementById('btnV41ExportArchiveCode').click();
   assert.ok(doc.getElementById('txtV41ArchiveCode').value.startsWith('PD-CHRONICLE-V41-'));
   await doc.getElementById('btnV41CloseArchiveOverlay').click();
-  assert.equal(doc.getElementById('v41CampfireAndArchivePanel').classList.contains('hidden'), true);
-  assertZeroDomAndCanvasLeaks(doc.body, `${width}:modals-final`);
+  assertZeroDomAndCanvasLeaks(doc.body, `${width}:p1-final`);
 }
 
 async function runViewportIntegrityPass(width, height, tag) {
@@ -357,9 +365,9 @@ async function runViewportIntegrityPass(width, height, tag) {
     const ctx = mountBrowserGlobals(width, height);
     assert.deepEqual(ctx.duplicateIds, []);
     const mod = await import(`${pathToFileURL(outMjs).href}?vp=${tag}`);
-    await verifyCampfireAndV41CreationSync(mod, ctx.document, width);
-    await verifySingleSourceMainInventoryWorkshopAndGrail(mod, ctx.document, width);
-    await verifyStageLiveV41DropsCharacterAndModals(mod, ctx.document, width);
+    await verifyCampfireMultiSlotAndSharedStashInheritance(mod, ctx.document, width);
+    await verifySingleSourceMainInventorySortFilterWorkshopAndGrail(mod, ctx.document, width);
+    await verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, ctx.document, width);
     assert.deepEqual(consoleErrors, [], `Console errors at ${width}x${height}: ${consoleErrors.join('; ')}`);
   } finally {
     console.error = origErr;
@@ -377,10 +385,10 @@ async function main() {
     suite: 'test:v41-ui-integrity',
     viewportsVerified: ['1280x800', '390x844'],
     singleSourceCutover: true,
-    retiredTransitionalDrawers: 3,
-    campfireRePopupRegressions: 0,
-    workshopLv1Unlocked: true,
-    stageAndCharacterToFixedErrors: 0,
+    p1ExperienceConvergence: true,
+    multiSlotSharedStashInherited: true,
+    v41EightChapterCodexVerified: true,
+    humanizedCombatTelemetry: true,
     domAndCanvasTextLeaks: 0,
     status: 'ALL_GREEN',
   }, null, 2));

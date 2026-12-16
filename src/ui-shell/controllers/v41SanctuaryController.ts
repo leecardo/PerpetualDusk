@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.1 · Single-Source Sanctuary Session, Archive & Main-View Orchestrator
- * Coordinates V4.1 Campfire hero creation, PerpetualDuskChronicleDB_v41 reload, PD-CHRONICLE-V41- archive import/export,
- * host ChronicleRuntime synchronization, and the unified V4.1 Inventory / Altar Workshop / Holy Grail / Codex views.
+ * PerpetualDusk V4.1 · Single-Source Sanctuary Session, Multi-Slot Roster, Shared-Domain Inheritance & Archive Orchestrator
+ * Coordinates V4.1 Campfire hero creation, multi-slot switching, same-domain Shared Stash & 144 Grail inheritance,
+ * PerpetualDuskChronicleDB_v41 persistence, PD-CHRONICLE-V41- archive import/export, and unified main views.
  */
 
 import {
@@ -12,10 +12,13 @@ import {
   projectV41LoadoutToHostGameV4,
   registerActiveV41SessionForHostV4,
   sessionFromEnvelopeV41,
+  syncV41HeroProgressionFromHostSlotV4,
   toEnvelopeDraftV41,
   V41LiveSession,
   type CharacterBuildSpecV4,
   type ClassIdV4,
+  type EquipmentInstanceV41,
+  type GrailDomainLedgerV41,
   type SaveDomainV4,
 } from '../../core-sim';
 import {
@@ -102,6 +105,75 @@ function makeGatewayForAdapter(adapter: IV41StorageAdapter) {
   };
 }
 
+function resolveV41SlotIdForHostSlot(domain: SaveDomainV4, hostSlotId?: string): string {
+  const primarySlotId = domain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1';
+  if (!hostSlotId || typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) {
+    return primarySlotId;
+  }
+  const sameDomainSlots = ChronicleRuntime.slots.filter(
+    (s: any) => s && (s.realm === 'hardcore' ? 'expert' : 'normal') === domain,
+  );
+  if (sameDomainSlots.length <= 1 || sameDomainSlots[0]?.slotId === hostSlotId) {
+    return primarySlotId;
+  }
+  return `v41_${domain}_${String(hostSlotId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
+function captureSameDomainSharedAssets(domain: SaveDomainV4): {
+  readonly sharedStash: readonly EquipmentInstanceV41[];
+  readonly sharedGrail: GrailDomainLedgerV41;
+  readonly minItemSequence: number;
+} | null {
+  const cur = getActiveV41LiveSession();
+  if (!cur) return null;
+  const s = cur.getSession();
+  if (s.domain !== domain) return null;
+  let maxSeq = s.itemSequence;
+  for (const it of s.stash ?? []) {
+    const m = /(\d+)$/.exec(it.itemUid);
+    if (m) maxSeq = Math.max(maxSeq, Number(m[1]) || 0);
+  }
+  return {
+    sharedStash: [...(s.stash ?? [])],
+    sharedGrail: {
+      domain,
+      discoveredCatalogIds: [...s.grail.discoveredCatalogIds],
+      discoveredNaturalT0Count: s.grail.discoveredNaturalT0Count,
+    },
+    minItemSequence: maxSeq + 100,
+  };
+}
+
+function mergeGrailUnion(domain: SaveDomainV4, a: GrailDomainLedgerV41, b?: GrailDomainLedgerV41 | null): GrailDomainLedgerV41 {
+  if (!b || b.domain !== domain) return a;
+  const unionIds = Array.from(new Set([...a.discoveredCatalogIds, ...b.discoveredCatalogIds])).sort();
+  return {
+    domain,
+    discoveredCatalogIds: unionIds,
+    discoveredNaturalT0Count: Math.max(a.discoveredNaturalT0Count, b.discoveredNaturalT0Count),
+  };
+}
+
+function buildFreshSpecForHostMastery(priKey: string, docCode = 'A'): CharacterBuildSpecV4 {
+  const baseMastery = HOST_PRI_TO_V41_MASTERY[priKey] ?? '4A';
+  const classPrefix = baseMastery.slice(0, 1);
+  const candidateId = `${classPrefix}${docCode === 'C' ? 'C' : docCode === 'B' ? 'B' : 'A'}`;
+  const masteryId = MASTERY_TO_HOST[candidateId] ? candidateId : baseMastery;
+  const map = MASTERY_TO_HOST[masteryId] ?? MASTERY_TO_HOST['4A'];
+  return {
+    level: 1,
+    normalMilestonesCleared: 0,
+    primaryClassId: map.classId,
+    primaryMasteryId: masteryId,
+    primaryPoints: { P: 0, Q: 0, T: 0, U: 0 },
+    branchChoice: 'none',
+    secondary: { kind: 'none', transmutationChannels: [] },
+    secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
+    allocatedAttributes: { str: 0, dex: 0, vit: 0, ene: 0 },
+    activeSlotReplacements: [],
+  };
+}
+
 export function refreshAllV41Dom(): void {
   const active = getActiveV41LiveSession();
   if (active) {
@@ -176,21 +248,16 @@ export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCam
 
 export async function syncV41SessionFromHostHero(heroName: string, realm: string, priKey: string, docCode = 'A'): Promise<void> {
   const adapter = getGlobalV41Storage();
-  const baseMastery = HOST_PRI_TO_V41_MASTERY[priKey] ?? '4A';
-  const classPrefix = baseMastery.slice(0, 1);
-  const candidateId = `${classPrefix}${docCode === 'C' ? 'C' : docCode === 'B' ? 'B' : 'A'}`;
-  const masteryId = MASTERY_TO_HOST[candidateId] ? candidateId : baseMastery;
-  const map = MASTERY_TO_HOST[masteryId] ?? MASTERY_TO_HOST['4A'];
   const domain: SaveDomainV4 = realm === 'hardcore' ? 'expert' : 'normal';
-  const slotId = domain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1';
-  const build: CharacterBuildSpecV4 = {
-    level: 1, normalMilestonesCleared: 0, primaryClassId: map.classId, primaryMasteryId: masteryId,
-    primaryPoints: { P: 0, Q: 0, T: 0, U: 0 }, branchChoice: 'none',
-    secondary: { kind: 'none', transmutationChannels: [] },
-    secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
-    allocatedAttributes: { str: 0, dex: 0, vit: 0, ene: 0 }, activeSlotReplacements: [],
-  };
-  const fresh = createFreshPioneerSessionV41({ accountId: 'local_pioneer', domain, slotId, heroName, build });
+  const shared = captureSameDomainSharedAssets(domain);
+  const activeHostSlot = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+  const slotId = resolveV41SlotIdForHostSlot(domain, activeHostSlot?.slotId);
+  const build = buildFreshSpecForHostMastery(priKey, docCode);
+  const rawFresh = createFreshPioneerSessionV41({ accountId: 'local_pioneer', domain, slotId, heroName, build });
+  const fresh = shared
+    ? { ...rawFresh, itemSequence: Math.max(rawFresh.itemSequence, shared.minItemSequence), stash: shared.sharedStash, grail: mergeGrailUnion(domain, rawFresh.grail, shared.sharedGrail) }
+    : rawFresh;
+
   let committedRev = 0;
   if (adapter) {
     const existing = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId });
@@ -207,8 +274,82 @@ export async function syncV41SessionFromHostHero(heroName: string, realm: string
     catalog: FORMAL_CATALOG_V41,
     gateway: adapter ? makeGatewayForAdapter(adapter) : null,
   });
+  resetV41MainInventoryUiState();
   setGlobalV41Session(nextLive);
   closeV41CampfireOverlay();
+  refreshAllV41Dom();
+}
+
+export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
+  if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized || !ChronicleRuntime.hasActiveCharacter()) {
+    return;
+  }
+  const sl = ChronicleRuntime.getActiveSlot();
+  if (!sl || sl.isStandbyPreview) return;
+
+  const domain: SaveDomainV4 = sl.realm === 'hardcore' ? 'expert' : 'normal';
+  const targetSlotId = resolveV41SlotIdForHostSlot(domain, sl.slotId);
+  const cur = getActiveV41LiveSession();
+  if (cur && cur.getSession().domain === domain && cur.getSession().slotId === targetSlotId) {
+    await syncV41HeroProgressionFromHostSlotV4(sl);
+    refreshAllV41Dom();
+    return;
+  }
+
+  const shared = captureSameDomainSharedAssets(domain);
+  const adapter = getGlobalV41Storage();
+  let hydratedSession = createFreshPioneerSessionV41({
+    accountId: 'local_pioneer',
+    domain,
+    slotId: targetSlotId,
+    heroName: String(sl.heroName || '先驱'),
+    build: buildFreshSpecForHostMastery(String(sl.primaryMastery || 'zealot_penitent'), String(sl.charBuild?.doctrine || 'A')),
+  });
+  let targetRev = 0;
+
+  if (adapter) {
+    const loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: targetSlotId });
+    if (loaded.envelope) {
+      hydratedSession = sessionFromEnvelopeV41(loaded.envelope);
+      targetRev = loaded.envelope.rev;
+    } else {
+      const seeded = shared
+        ? { ...hydratedSession, itemSequence: Math.max(hydratedSession.itemSequence, shared.minItemSequence), stash: shared.sharedStash, grail: mergeGrailUnion(domain, hydratedSession.grail, shared.sharedGrail) }
+        : hydratedSession;
+      const cas = await adapter.commitSlotCas(
+        { accountId: 'local_pioneer', domain, slotId: targetSlotId },
+        toEnvelopeDraftV41(seeded, 1),
+        { expectedRev: 0 },
+      );
+      hydratedSession = seeded;
+      targetRev = cas.committedRev ?? 1;
+    }
+  } else if (shared) {
+    hydratedSession = {
+      ...hydratedSession,
+      itemSequence: Math.max(hydratedSession.itemSequence, shared.minItemSequence),
+      stash: shared.sharedStash,
+      grail: mergeGrailUnion(domain, hydratedSession.grail, shared.sharedGrail),
+    };
+  }
+
+  const nextLive = new V41LiveSession({
+    initialSession: { ...hydratedSession, rev: targetRev },
+    catalog: FORMAL_CATALOG_V41,
+    gateway: adapter ? makeGatewayForAdapter(adapter) : null,
+  });
+  if (shared) {
+    await nextLive.commitIntent({
+      kind: 'sync_host_meta_v41',
+      expectedRev: nextLive.getSession().rev,
+      sharedStash: shared.sharedStash,
+      sharedGrail: mergeGrailUnion(domain, nextLive.getSession().grail, shared.sharedGrail),
+      minItemSequence: shared.minItemSequence,
+    });
+  }
+  resetV41MainInventoryUiState();
+  setGlobalV41Session(nextLive);
+  await syncV41HeroProgressionFromHostSlotV4(sl);
   refreshAllV41Dom();
 }
 
@@ -219,6 +360,7 @@ export async function initOrRestoreV41BrowserSession(): Promise<void> {
     g.PerpetualDuskV41.syncHostHeroFromV41 = (forceCreate = false, closeToTown = false) =>
       syncHostHeroFromV41Session(Boolean(forceCreate), Boolean(closeToTown));
     g.PerpetualDuskV41.syncV41FromHostHero = syncV41SessionFromHostHero;
+    g.PerpetualDuskV41.switchOrSyncActiveHostSlot = switchOrSyncActiveHostSlotToV41;
   }
   const v41 = getActiveV41LiveSession();
   if (v41) {
@@ -242,6 +384,7 @@ export function bindV41SanctuaryUiEvents(): void {
     g.PerpetualDuskV41.syncHostHeroFromV41 = (forceCreate = false, closeToTown = false) =>
       syncHostHeroFromV41Session(Boolean(forceCreate), Boolean(closeToTown));
     g.PerpetualDuskV41.syncV41FromHostHero = syncV41SessionFromHostHero;
+    g.PerpetualDuskV41.switchOrSyncActiveHostSlot = switchOrSyncActiveHostSlotToV41;
   }
 
   document.getElementById('btnCampfireOpenV41Panel')?.addEventListener('click', openV41CampfireOverlay);
@@ -276,7 +419,24 @@ export function bindV41SanctuaryUiEvents(): void {
     const domain = (((document.getElementById('selV41Domain') as HTMLSelectElement | null)?.value || 'normal') as SaveDomainV4);
     const masteryId = (document.getElementById('selV41MasteryId') as HTMLSelectElement | null)?.value || '4A';
     const map = MASTERY_TO_HOST[masteryId] ?? MASTERY_TO_HOST['4A'];
-    const slotId = domain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1';
+    const realm = domain === 'expert' ? 'hardcore' : 'softcore';
+    const shared = captureSameDomainSharedAssets(domain);
+
+    let createdHostSlotId: string | undefined;
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      const created = ChronicleRuntime.createNewCharacterSlot(
+        heroName,
+        realm,
+        map.priKey,
+        map.secKey,
+        'pure_zero_legacy_lv1',
+        map.doc,
+      );
+      createdHostSlotId = created?.slotId ?? ChronicleRuntime.getActiveSlot()?.slotId;
+      Game.paused = false;
+    }
+
+    const slotId = resolveV41SlotIdForHostSlot(domain, createdHostSlotId);
     const build: CharacterBuildSpecV4 = {
       level: 1, normalMilestonesCleared: 0, primaryClassId: map.classId, primaryMasteryId: masteryId,
       primaryPoints: { P: 0, Q: 0, T: 0, U: 0 }, branchChoice: 'none',
@@ -284,7 +444,11 @@ export function bindV41SanctuaryUiEvents(): void {
       secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
       allocatedAttributes: { str: 0, dex: 0, vit: 0, ene: 0 }, activeSlotReplacements: [],
     };
-    const fresh = createFreshPioneerSessionV41({ accountId: 'local_pioneer', domain, slotId, heroName, build });
+    const rawFresh = createFreshPioneerSessionV41({ accountId: 'local_pioneer', domain, slotId, heroName, build });
+    const fresh = shared
+      ? { ...rawFresh, itemSequence: Math.max(rawFresh.itemSequence, shared.minItemSequence), stash: shared.sharedStash, grail: mergeGrailUnion(domain, rawFresh.grail, shared.sharedGrail) }
+      : rawFresh;
+
     let committedRev = 0;
     if (adapter) {
       const cas = await adapter.commitSlotCas({ accountId: 'local_pioneer', domain, slotId }, toEnvelopeDraftV41(fresh, 1), { expectedRev: 0 });
@@ -306,9 +470,15 @@ export function bindV41SanctuaryUiEvents(): void {
     });
     resetV41MainInventoryUiState();
     setGlobalV41Session(nextLive);
-    syncHostHeroFromV41Session(true, true);
+    closeV41CampfireOverlay();
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && typeof SanctuaryBuildAndCodex?.closeCampfireHall === 'function') {
+      SanctuaryBuildAndCodex.closeCampfireHall(true);
+    } else {
+      document.getElementById('campfireHallModal')?.classList.add('hidden');
+    }
+    projectV41LoadoutToHostGameV4(nextLive);
     const banner = document.getElementById('v41ArchiveStatusBanner');
-    if (banner) banner.textContent = `已创建 V4.1 新角色 ${heroName} (${domain}/${masteryId}) · CAS Rev #${committedRev}`;
+    if (banner) banner.textContent = `已创建 V4.1 新角色 ${heroName} (${domain}/${masteryId}) · 存档版本 #${committedRev}`;
     refreshAllV41Dom();
   });
 
@@ -352,7 +522,7 @@ export function bindV41SanctuaryUiEvents(): void {
         { expectedRev: expRev },
       );
       if (cas.status !== 'COMMITTED') {
-        if (banner) banner.textContent = `[${cas.errorCode ?? cas.status}] CAS 落盘被拒绝`;
+        if (banner) banner.textContent = `[${cas.errorCode ?? cas.status}] 存档落盘被拒绝`;
         return;
       }
     }
@@ -363,9 +533,26 @@ export function bindV41SanctuaryUiEvents(): void {
     });
     setGlobalV41Session(nextLive);
     syncHostHeroFromV41Session(true, false);
-    if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (CAS Rev #${targetRev})`;
+    if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (版本 #${targetRev})`;
     refreshAllV41Dom();
   });
+
+  if (!(document as any)._v41RosterSwitchBound) {
+    (document as any)._v41RosterSwitchBound = true;
+    document.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target || !getActiveV41LiveSession()) return;
+      if (
+        target.closest('[data-switch-slot]') ||
+        target.closest('#btnCampfireRosterConfirmEnter') ||
+        target.closest('#btnConfirmRenameHero')
+      ) {
+        setTimeout(() => {
+          void switchOrSyncActiveHostSlotToV41();
+        }, 0);
+      }
+    });
+  }
 
   document.getElementById('selV41CodexSection')?.addEventListener('change', renderV41GrailAndCodexDom);
   document.getElementById('selV41CodexMastery')?.addEventListener('change', renderV41GrailAndCodexDom);

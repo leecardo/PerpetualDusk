@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Shared Stash, Item Lock, Merc Unequip, Vendor Base & Wave-Clear Loot Intents
+ * PerpetualDusk V4.1 · Shared Stash, Container Sort, Host Meta Sync, Item Lock, Merc Unequip & Wave-Clear Loot Intents
  * Pure Zero-DOM transaction handlers keeping `intentPlannerV41.ts` clean and below hygiene byte limits.
  */
 
@@ -8,9 +8,12 @@ import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
   RUNE_IDS_V41,
+  type DifficultyTierV4,
   type EquipmentInstanceV41,
   type GemGradeV41,
   type GemIdV41,
+  type GrailDomainLedgerV41,
+  type ItemRarityV41,
   type MercEquipSlotV41,
   type RuneIdV41,
 } from '../contracts/index.js';
@@ -18,6 +21,12 @@ import { drawFloat01V4 } from '../foundation/rng.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+
+export interface WaveLootFilterSpecV41 {
+  readonly salvageWhite?: boolean;
+  readonly salvageMagic?: boolean;
+  readonly salvageRare?: boolean;
+}
 
 export type StashAndCombatIntentV41 =
   | {
@@ -30,6 +39,20 @@ export type StashAndCombatIntentV41 =
       readonly kind: 'withdraw_stash_v41';
       readonly expectedRev: number;
       readonly itemUid: string;
+    }
+  | {
+      readonly kind: 'sort_container_v41';
+      readonly expectedRev: number;
+      readonly container: 'inventory' | 'stash';
+    }
+  | {
+      readonly kind: 'sync_host_meta_v41';
+      readonly expectedRev: number;
+      readonly heroName?: string;
+      readonly difficulty?: DifficultyTierV4;
+      readonly sharedStash?: readonly EquipmentInstanceV41[];
+      readonly sharedGrail?: GrailDomainLedgerV41;
+      readonly minItemSequence?: number;
     }
   | {
       readonly kind: 'toggle_lock_v41';
@@ -52,15 +75,29 @@ export type StashAndCombatIntentV41 =
       readonly emberGain?: number;
       readonly rollEquipmentDrop: boolean;
       readonly rollMaterialDrop?: boolean;
+      readonly lootFilter?: WaveLootFilterSpecV41;
     };
 
 const STASH_OR_COMBAT_KINDS = new Set<string>([
   'deposit_stash_v41',
   'withdraw_stash_v41',
+  'sort_container_v41',
+  'sync_host_meta_v41',
   'toggle_lock_v41',
   'unequip_merc_slot_v41',
   'settle_wave_loot_v41',
 ]);
+
+const RARITY_SORT_RANK: Readonly<Record<ItemRarityV41, number>> = {
+  unique: 8,
+  runeword: 7,
+  set: 6,
+  monster_infrequent: 5,
+  crafted: 4,
+  rare: 3,
+  magic: 2,
+  normal: 1,
+};
 
 export function isStashOrCombatIntentV41(intent: { readonly kind: string }): intent is StashAndCombatIntentV41 {
   return STASH_OR_COMBAT_KINDS.has(intent.kind);
@@ -153,6 +190,14 @@ function applyToggleLock(cur: V41SessionState, itemUid: string): { readonly next
   return { errorCode: 'ITEM_NOT_FOUND' };
 }
 
+function shouldAutoSalvageDroppedItem(item: EquipmentInstanceV41, flt?: WaveLootFilterSpecV41): boolean {
+  if (!flt || item.isNaturalT0) return false;
+  if (item.rarity === 'normal') return Boolean(flt.salvageWhite && item.sockets.length < 2);
+  if (item.rarity === 'magic') return Boolean(flt.salvageMagic);
+  if (item.rarity === 'rare') return Boolean(flt.salvageRare && item.affixes.length < 4);
+  return false;
+}
+
 function applySettleWaveLoot(
   cur: V41SessionState,
   intent: Extract<StashAndCombatIntentV41, { readonly kind: 'settle_wave_loot_v41' }>,
@@ -166,6 +211,9 @@ function applySettleWaveLoot(
   let nextLootProg = cur.lootProgress;
   let nextGrail = cur.grail;
   let nextInv = cur.inventory;
+  let bonusSalvageGold = 0;
+  let bonusSalvageDust = 0;
+  let bonusSalvageShard = 0;
 
   if (intent.rollEquipmentDrop) {
     const rolled = rollExpeditionLootV41({
@@ -180,7 +228,13 @@ function applySettleWaveLoot(
     nextSeq = rolled.nextItemSequence;
     nextLootProg = rolled.nextLootProgress;
     nextGrail = rolled.nextGrail;
-    nextInv = [...nextInv, rolled.item];
+    if (shouldAutoSalvageDroppedItem(rolled.item, intent.lootFilter)) {
+      bonusSalvageGold += rolled.item.dropSalvageGold;
+      bonusSalvageDust += Math.max(1, rolled.item.dropSalvageDust);
+      if (rolled.item.rarity === 'rare') bonusSalvageShard += 1;
+    } else {
+      nextInv = [...nextInv, rolled.item];
+    }
   }
 
   let nextRunes = cur.wallet.runes;
@@ -210,21 +264,19 @@ function applySettleWaveLoot(
     }
   }
 
-  const nextWallet = {
-    ...cur.wallet,
-    gold: cur.wallet.gold + clampAdd(intent.goldGain),
-    arcaneDust: cur.wallet.arcaneDust + clampAdd(intent.dustGain),
-    forgeShards: cur.wallet.forgeShards + clampAdd(intent.shardGain),
-    worldstoneEmbers: cur.wallet.worldstoneEmbers + clampAdd(intent.emberGain),
-    runes: nextRunes,
-    gems: nextGems,
-  };
-
   return {
     next: {
       ...cur,
       runtime: { ...cur.runtime, rng },
-      wallet: nextWallet,
+      wallet: {
+        ...cur.wallet,
+        gold: cur.wallet.gold + clampAdd(intent.goldGain) + bonusSalvageGold,
+        arcaneDust: cur.wallet.arcaneDust + clampAdd(intent.dustGain) + bonusSalvageDust,
+        forgeShards: cur.wallet.forgeShards + clampAdd(intent.shardGain) + bonusSalvageShard,
+        worldstoneEmbers: cur.wallet.worldstoneEmbers + clampAdd(intent.emberGain),
+        runes: nextRunes,
+        gems: nextGems,
+      },
       inventory: nextInv,
       itemSequence: nextSeq,
       lootProgress: nextLootProg,
@@ -232,6 +284,25 @@ function applySettleWaveLoot(
       claimWatermark: intent.claimId,
     },
   };
+}
+
+function sortEquipmentListDeterministic(list: readonly EquipmentInstanceV41[]): readonly EquipmentInstanceV41[] {
+  return [...list].sort((a, b) => {
+    const rDiff = (RARITY_SORT_RANK[b.rarity] ?? 0) - (RARITY_SORT_RANK[a.rarity] ?? 0);
+    if (rDiff !== 0) return rDiff;
+    if (b.itemLevel !== a.itemLevel) return b.itemLevel - a.itemLevel;
+    if (a.baseId !== b.baseId) return a.baseId.localeCompare(b.baseId);
+    return a.itemUid.localeCompare(b.itemUid);
+  });
+}
+
+function maxItemUidSeq(items: readonly EquipmentInstanceV41[]): number {
+  let maxSeq = 0;
+  for (const it of items) {
+    const m = /(\d+)$/.exec(it.itemUid);
+    if (m) maxSeq = Math.max(maxSeq, Number(m[1]) || 0);
+  }
+  return maxSeq;
 }
 
 export function applyStashOrCombatIntentV41(
@@ -260,9 +331,41 @@ export function applyStashOrCombatIntentV41(
     return { next: { ...cur, inventory: [...cur.inventory, picked], stash: nextStash } };
   }
 
-  if (intent.kind === 'toggle_lock_v41') {
-    return applyToggleLock(cur, intent.itemUid);
+  if (intent.kind === 'sort_container_v41') {
+    if (intent.container === 'stash') {
+      return { next: { ...cur, stash: sortEquipmentListDeterministic(cur.stash ?? []) } };
+    }
+    return { next: { ...cur, inventory: sortEquipmentListDeterministic(cur.inventory) } };
   }
+
+  if (intent.kind === 'sync_host_meta_v41') {
+    const nextName = intent.heroName?.trim() ? intent.heroName.trim() : cur.heroMeta.heroName;
+    const nextDiff = intent.difficulty ?? cur.difficulty;
+    const nextGrail =
+      intent.sharedGrail && intent.sharedGrail.domain === cur.domain
+        ? {
+            domain: cur.domain,
+            discoveredCatalogIds: Array.from(new Set([...cur.grail.discoveredCatalogIds, ...intent.sharedGrail.discoveredCatalogIds])),
+            discoveredNaturalT0Count: Math.max(cur.grail.discoveredNaturalT0Count, intent.sharedGrail.discoveredNaturalT0Count),
+          }
+        : cur.grail;
+    return {
+      next: {
+        ...cur,
+        difficulty: nextDiff,
+        heroMeta: { ...cur.heroMeta, heroName: nextName },
+        ...(intent.sharedStash !== undefined ? { stash: intent.sharedStash } : {}),
+        itemSequence: Math.max(
+          cur.itemSequence,
+          intent.minItemSequence ?? 0,
+          intent.sharedStash ? maxItemUidSeq(intent.sharedStash) : 0,
+        ),
+        grail: nextGrail,
+      },
+    };
+  }
+
+  if (intent.kind === 'toggle_lock_v41') return applyToggleLock(cur, intent.itemUid);
 
   if (intent.kind === 'unequip_merc_slot_v41') {
     const prev = cur.mercEquippedBySlot[intent.slot];

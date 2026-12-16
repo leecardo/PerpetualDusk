@@ -7,6 +7,7 @@ import { pushLog, renderAll, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
 import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
+import { settleOfflineTwoHoursIntoV41V4 } from './v41SingleSourceBridgeV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 let _boundChronicle: any = null;
@@ -149,6 +150,7 @@ export function getHeroXpProgressSnapshot(slot?: any): any {
 
 export function simulateOfflineTwoHours(_hours?: number) {
   const res = _getLiveSession().settleOfflineFrames(180000);
+  settleOfflineTwoHoursIntoV41V4();
   renderAll();
   return {
     castF: 12, avgClearSec: 4.5, clearWaves: Math.max(1, Math.floor(res.framesSettled / 112)),

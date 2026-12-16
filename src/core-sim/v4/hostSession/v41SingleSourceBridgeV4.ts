@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.1 · Single-Source Host Paper Doll, Combat Stats & Wave-Clear Loot Bridge
+ * PerpetualDusk V4.1 · Single-Source Host Paper Doll, Combat Stats, Progression, Loot Filter & Offline Bridge
  * Pure Zero-DOM module connecting `V41LiveSession` directly to `Game.equipped`,
- * `getHeroAggregatedStats`, `getMercAggregatedStats`, and `shellLiveCombatDriverV4`.
+ * `getHeroAggregatedStats`, `getMercAggregatedStats`, `shellLiveCombatDriverV4`, and `simulateOfflineTwoHours`.
  */
 
 import { pushLog, SoundFx, StageBridge } from '../../ports.js';
@@ -9,6 +9,7 @@ import { Game } from '../../state.js';
 import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
+  type ClassIdV4,
   type DifficultyTierV4,
   type EquipmentInstanceV41,
   type HeroEquipSlotV41,
@@ -62,62 +63,42 @@ export const RARITY_LABELS_ZH_V41: Readonly<Record<ItemRarityV41, string>> = Obj
 });
 
 const HERO_SLOT_TO_HOST: Readonly<Record<HeroEquipSlotV41, string>> = Object.freeze({
-  mainHand: 'weapon',
-  offHand: 'shield',
-  helm: 'helm',
-  bodyArmor: 'armor',
-  gloves: 'gloves',
-  belt: 'belt_eq',
-  boots: 'boots',
-  amulet: 'amulet',
-  ringLeft: 'ring',
-  ringRight: 'ring_2',
+  mainHand: 'weapon', offHand: 'shield', helm: 'helm', bodyArmor: 'armor',
+  gloves: 'gloves', belt: 'belt_eq', boots: 'boots', amulet: 'amulet',
+  ringLeft: 'ring', ringRight: 'ring_2',
 });
 
 const MERC_SLOT_TO_HOST: Readonly<Record<MercEquipSlotV41, string>> = Object.freeze({
-  mercWeapon: 'merc_weapon',
-  mercHelm: 'merc_helm',
-  mercArmor: 'merc_armor',
+  mercWeapon: 'merc_weapon', mercHelm: 'merc_helm', mercArmor: 'merc_armor',
 });
 
+const HOST_PRI_TO_CLASS_AND_PREFIX: Readonly<Record<string, { readonly classId: ClassIdV4; readonly num: string }>> = {
+  storm_sorcery: { classId: 'c1_elementalist', num: '1' },
+  necrotic_artifice: { classId: 'c2_necromancer', num: '2' },
+  horadric_arcanist: { classId: 'c3_astromancer', num: '3' },
+  zealot_penitent: { classId: 'c4_bloodsworn', num: '4' },
+  holy_crusader: { classId: 'c5_paladin', num: '5' },
+  shadow_assassin: { classId: 'c6_assassin', num: '6' },
+  valkyrie_ranger: { classId: 'c7_ranger', num: '7' },
+  primal_druid: { classId: 'c8_druid', num: '8' },
+};
+
 const CATEGORY_TO_PAPERDOLL_BASE: Readonly<Record<ItemBaseCategoryV41, string>> = Object.freeze({
-  one_hand_sword: 'phase_blade',
-  one_hand_axe: 'dimensional_blade',
-  scepter: 'flail',
-  claw: 'runic_talons',
-  dagger: 'wrist_blade',
-  two_hand_sword: 'colossus_blade',
-  two_hand_mace: 'elder_feral_staff',
-  polearm: 'primal_thunder_halberd',
-  bow: 'hydra_bow',
-  heavy_crossbow: 'repeater_xbow',
-  hand_crossbow: 'inquisitor_hand_xbow',
-  quiver: 'bladed_quiver',
-  javelin: 'titan_matriarch_jav',
-  throwing_knife: 'wrist_blade',
-  throwing_axe: 'knout',
-  wand: 'oaken_wand',
-  staff: 'elder_feral_staff',
-  caster_focus: 'dimensional_shard',
-  light_shield: 'kite_shield',
-  round_shield: 'round_shield',
-  tower_shield: 'monarch',
-  light_boot: 'battle_boots',
-  iron_boot: 'myrmidon_greaves',
-  heavy_helm: 'corona',
-  spirit_crown: 'diadem',
-  body_armor: 'archon_plate',
-  gloves: 'vampirebone_gloves',
-  belt: 'spiderweb_sash',
-  amulet: 'amulet_base',
-  ring: 'ring_base',
+  one_hand_sword: 'phase_blade', one_hand_axe: 'dimensional_blade', scepter: 'flail',
+  claw: 'runic_talons', dagger: 'wrist_blade', two_hand_sword: 'colossus_blade',
+  two_hand_mace: 'elder_feral_staff', polearm: 'primal_thunder_halberd', bow: 'hydra_bow',
+  heavy_crossbow: 'repeater_xbow', hand_crossbow: 'inquisitor_hand_xbow', quiver: 'bladed_quiver',
+  javelin: 'titan_matriarch_jav', throwing_knife: 'wrist_blade', throwing_axe: 'knout',
+  wand: 'oaken_wand', staff: 'elder_feral_staff', caster_focus: 'dimensional_shard',
+  light_shield: 'kite_shield', round_shield: 'round_shield', tower_shield: 'monarch',
+  light_boot: 'battle_boots', iron_boot: 'myrmidon_greaves', heavy_helm: 'corona',
+  spirit_crown: 'diadem', body_armor: 'archon_plate', gloves: 'vampirebone_gloves',
+  belt: 'spiderweb_sash', amulet: 'amulet_base', ring: 'ring_base',
 });
 
 export function registerActiveV41SessionForHostV4(session: V41LiveSession | null): void {
   _registeredV41Session = session;
-  if (session) {
-    projectV41LoadoutToHostGameV4(session);
-  }
+  if (session) projectV41LoadoutToHostGameV4(session);
 }
 
 export function getRegisteredV41SessionForHostV4(): V41LiveSession | null {
@@ -135,34 +116,18 @@ export function formatEquipmentDisplayNameV41(
     return `符语【${rw?.label ?? item.activeRunewordId}】·${baseName}`;
   }
   const catEntry = getEndgameCatalogEntryByIdV41(item.catalogRefId);
-  if (catEntry) {
-    return item.isNaturalT0 ? `★T0 ${catEntry.label}` : catEntry.label;
-  }
+  if (catEntry) return item.isNaturalT0 ? `★T0 ${catEntry.label}` : catEntry.label;
   const prefix =
-    item.rarity === 'crafted'
-      ? '橙铸·'
-      : item.rarity === 'rare'
-        ? '亮金·'
-        : item.rarity === 'magic'
-          ? '魔化·'
-          : item.rarity === 'monster_infrequent'
-            ? '特绿·'
-            : '';
-  const t0Tag = item.isNaturalT0 ? '★T0 ' : '';
-  return `${t0Tag}${prefix}${baseName}`;
+    item.rarity === 'crafted' ? '橙铸·' : item.rarity === 'rare' ? '亮金·' :
+    item.rarity === 'magic' ? '魔化·' : item.rarity === 'monster_infrequent' ? '特绿·' : '';
+  return `${item.isNaturalT0 ? '★T0 ' : ''}${prefix}${baseName}`;
 }
 
 function mapRarityToHostQuality(rarity: ItemRarityV41): string {
-  if (rarity === 'monster_infrequent') return 'set';
-  if (rarity === 'runeword') return 'runeword';
-  return rarity;
+  return rarity === 'monster_infrequent' ? 'set' : rarity;
 }
 
-function makePaperDollItemProxy(
-  item: EquipmentInstanceV41,
-  hostSlot: string,
-  catalog: ItemCatalogLookupV41,
-): Record<string, unknown> {
+function makePaperDollItemProxy(item: EquipmentInstanceV41, hostSlot: string, catalog: ItemCatalogLookupV41): Record<string, unknown> {
   const base = catalog.getBaseById(item.baseId);
   const cat = base?.category ?? 'one_hand_sword';
   let mappedBaseId = CATEGORY_TO_PAPERDOLL_BASE[cat] ?? 'phase_blade';
@@ -175,25 +140,12 @@ function makePaperDollItemProxy(
   const minDmg = Math.max(4, Math.round(basePhys * 0.78));
   const maxDmg = Math.max(minDmg + 4, Math.round(basePhys * 1.24));
   return {
-    uid: item.itemUid,
-    _v41ItemUid: item.itemUid,
-    baseId: mappedBaseId,
-    v41BaseId: item.baseId,
+    uid: item.itemUid, _v41ItemUid: item.itemUid, baseId: mappedBaseId, v41BaseId: item.baseId,
     displayName: formatEquipmentDisplayNameV41(item, catalog),
-    quality: mapRarityToHostQuality(item.rarity),
-    v41Rarity: item.rarity,
-    identified: true,
-    ethBroken: false,
-    locked: item.locked,
-    corrupted: item.corrupted,
-    activeRunewordId: item.activeRunewordId,
-    sockets: item.sockets.length,
-    maxSockets: item.maxSockets,
-    defense: base?.baseArmor ?? 0,
-    dmgMin: minDmg,
-    dmgMax: maxDmg,
-    weaponDamage: [minDmg, maxDmg],
-    modifiers: [],
+    quality: mapRarityToHostQuality(item.rarity), v41Rarity: item.rarity,
+    identified: true, ethBroken: false, locked: item.locked, corrupted: item.corrupted,
+    activeRunewordId: item.activeRunewordId, sockets: item.sockets.length, maxSockets: item.maxSockets,
+    defense: base?.baseArmor ?? 0, dmgMin: minDmg, dmgMax: maxDmg, weaponDamage: [minDmg, maxDmg], modifiers: [],
   };
 }
 
@@ -209,17 +161,11 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
   const nextEquipped: Record<string, any> = { ...EMPTY_EQUIPPED_TEMPLATE_V4 };
   for (const s of HERO_EQUIP_SLOTS_V41) {
     const it = sess.equippedBySlot[s];
-    if (it && activeHero.has(s)) {
-      const hostSlot = HERO_SLOT_TO_HOST[s];
-      nextEquipped[hostSlot] = makePaperDollItemProxy(it, hostSlot, catalog);
-    }
+    if (it && activeHero.has(s)) nextEquipped[HERO_SLOT_TO_HOST[s]] = makePaperDollItemProxy(it, HERO_SLOT_TO_HOST[s], catalog);
   }
   for (const ms of MERC_EQUIP_SLOTS_V41) {
     const it = sess.mercEquippedBySlot[ms];
-    if (it && activeMerc.has(ms)) {
-      const hostSlot = MERC_SLOT_TO_HOST[ms];
-      nextEquipped[hostSlot] = makePaperDollItemProxy(it, hostSlot, catalog);
-    }
+    if (it && activeMerc.has(ms)) nextEquipped[MERC_SLOT_TO_HOST[ms]] = makePaperDollItemProxy(it, MERC_SLOT_TO_HOST[ms], catalog);
   }
   Game.equipped = nextEquipped as any;
   Game.sunderEnabled = snap.sunderElements.length > 0;
@@ -253,12 +199,8 @@ export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, any>): vo
   st.magic_find = Math.round(50 + snap.magicFindPct);
   st.all_skills = snap.softSkills.allSkills;
   st.effective_skill_bonus = snap.softSkills.allSkills;
-  st.enemy_light_res_pierce = Math.round(
-    Math.max(snap.sourcePenetration[1], snap.sourcePenetration[2], snap.sourcePenetration[3], snap.sourcePenetration[4]),
-  );
-  st.enhanced_damage_pct = Math.round(
-    Math.max(...snap.globalIncByElement) * 100 + (snap.mainHandCarrier?.localEd ?? 0) * 100,
-  );
+  st.enemy_light_res_pierce = Math.round(Math.max(snap.sourcePenetration[1], snap.sourcePenetration[2], snap.sourcePenetration[3], snap.sourcePenetration[4]));
+  st.enhanced_damage_pct = Math.round(Math.max(...snap.globalIncByElement) * 100 + (snap.mainHandCarrier?.localEd ?? 0) * 100);
   st.v41WeaponPhys = Math.round(snap.mainHandCarrier?.effectivePhys ?? (8 + sess.build.level * 3));
   st.v41DisabledSlotCount = snap.heroWear.disabledSlots.length;
 
@@ -278,9 +220,7 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, any>): vo
   if (!v41) return;
   const sess = v41.getSession();
   const mercProj = projectMercenaryStatsV41({
-    mercLevel: sess.build.level,
-    mercEquippedBySlot: sess.mercEquippedBySlot,
-    catalog: v41.getCatalog(),
+    mercLevel: sess.build.level, mercEquippedBySlot: sess.mercEquippedBySlot, catalog: v41.getCatalog(),
   });
   st.maxHp = Math.max(150, mercProj.maxLife);
   st.defense = mercProj.liveArmor;
@@ -310,6 +250,16 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
     sess = v41.getSession();
   }
 
+  const hostDiff: DifficultyTierV4 =
+    (sl.hellTormentTier || 0) >= 1 ? 'torment' :
+    sl.difficulty === 'hell' ? 'hell' :
+    sl.difficulty === 'nightmare' ? 'nightmare' : 'normal';
+  const hostName = String(sl.heroName || sess.heroMeta.heroName).trim() || sess.heroMeta.heroName;
+  if (hostDiff !== sess.difficulty || hostName !== sess.heroMeta.heroName) {
+    await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sess.rev, heroName: hostName, difficulty: hostDiff });
+    sess = v41.getSession();
+  }
+
   const hostLevel = Math.max(1, Math.min(99, Math.floor(Number(sl.level || 1))));
   const hostAttrs = sl.build?.attrs ?? {};
   const nextAlloc = {
@@ -318,22 +268,84 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
     vit: Math.max(0, Math.floor(Number(hostAttrs.vit || 0))),
     ene: Math.max(0, Math.floor(Number(hostAttrs.ene || 0))),
   };
+  const mapInfo = HOST_PRI_TO_CLASS_AND_PREFIX[sl.primaryMastery];
+  const rawDoc = String(sl.charBuild?.doctrine || sl.charBuildV2?.doctrine || 'A').toUpperCase();
+  const supportsC = mapInfo?.num === '4' || mapInfo?.num === '8';
+  const docChar = rawDoc === 'C' && supportsC ? 'C' : rawDoc === 'B' ? 'B' : 'A';
+  const nextMasteryId = mapInfo ? `${mapInfo.num}${docChar}` : sess.build.primaryMasteryId;
+  const nextClassId = mapInfo ? mapInfo.classId : sess.build.primaryClassId;
+
+  const priSk = sl.build?.priSkills ?? {};
+  const nextPriPts = {
+    P: Math.min(20, Math.max(0, Math.floor(Number(priSk.light_bolt ?? sess.build.primaryPoints.P)))),
+    Q: Math.min(20, Math.max(0, Math.floor(Number(priSk.chain_light ?? sess.build.primaryPoints.Q)))),
+    T: Math.min(12, Math.max(0, Math.floor(Number(priSk.curse_lr ?? sess.build.primaryPoints.T)))),
+    U: Math.min(12, Math.max(0, Math.floor(Number(priSk.static_field ?? sess.build.primaryPoints.U)))),
+  };
+
   const curAlloc = sess.build.allocatedAttributes;
+  const curPts = sess.build.primaryPoints;
   if (
     hostLevel !== sess.build.level ||
-    nextAlloc.str !== curAlloc.str ||
-    nextAlloc.dex !== curAlloc.dex ||
-    nextAlloc.vit !== curAlloc.vit ||
-    nextAlloc.ene !== curAlloc.ene
+    nextMasteryId !== sess.build.primaryMasteryId ||
+    nextAlloc.str !== curAlloc.str || nextAlloc.dex !== curAlloc.dex ||
+    nextAlloc.vit !== curAlloc.vit || nextAlloc.ene !== curAlloc.ene ||
+    nextPriPts.P !== curPts.P || nextPriPts.Q !== curPts.Q ||
+    nextPriPts.T !== curPts.T || nextPriPts.U !== curPts.U
   ) {
     await v41.commitIntent({
       kind: 'town_update_build',
       expectedRev: sess.rev,
-      nextBuild: { ...sess.build, level: hostLevel, allocatedAttributes: nextAlloc },
+      nextBuild: {
+        ...sess.build,
+        level: hostLevel,
+        primaryClassId: nextClassId,
+        primaryMasteryId: nextMasteryId,
+        primaryPoints: nextPriPts,
+        allocatedAttributes: nextAlloc,
+      },
       confirmDisableRisk: true,
     });
   }
   projectV41LoadoutToHostGameV4(v41);
+}
+
+export function depositAllUnlockedToV41StashFromHostV4(): void {
+  const v41 = _registeredV41Session;
+  if (!v41) return;
+  void v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true }).then(() => {
+    projectV41LoadoutToHostGameV4(v41);
+  });
+}
+
+export function settleOfflineTwoHoursIntoV41V4(): void {
+  const v41 = _registeredV41Session;
+  if (!v41) return;
+  const sess = v41.getSession();
+  const alvl = Math.max(4, sess.build.level);
+  void (async () => {
+    for (let w = 0; w < 6; w++) {
+      const cur = v41.getSession();
+      await v41.commitIntent({
+        kind: 'settle_wave_loot_v41',
+        expectedRev: cur.rev,
+        claimId: cur.claimWatermark + 1,
+        areaLevel: alvl,
+        goldGain: 160 + alvl * 22,
+        dustGain: 4,
+        shardGain: 2,
+        emberGain: w === 5 && alvl >= 45 ? 1 : 0,
+        rollEquipmentDrop: true,
+        rollMaterialDrop: w % 2 === 0,
+        lootFilter: {
+          salvageWhite: Boolean(Game.filter?.salvageWhite),
+          salvageMagic: Boolean(Game.filter?.salvageMagic),
+          salvageRare: Boolean(Game.filter?.salvageRare),
+        },
+      });
+    }
+    projectV41LoadoutToHostGameV4(v41);
+  })();
 }
 
 export function settleWaveLootIntoV41SessionV4(params: {
@@ -353,18 +365,15 @@ export function settleWaveLootIntoV41SessionV4(params: {
   const emberGain = params.isBoss && mlvl >= 45 ? 1 : 0;
   const rollEquip = params.isBoss || (params.rollByte % 100) < 42;
   const rollMat = params.isBoss || (params.rollByte % 100) >= 72;
-  const nextClaimId = before.claimWatermark + 1;
   const prevInvLen = before.inventory.length;
   const prevRunes = before.wallet.runes;
   const prevGems = before.wallet.gems;
-  const hostDiff: DifficultyTierV4 = before.difficulty;
-  void hostDiff;
 
   void v41
     .commitIntent({
       kind: 'settle_wave_loot_v41',
       expectedRev: before.rev,
-      claimId: nextClaimId,
+      claimId: before.claimWatermark + 1,
       areaLevel: mlvl,
       goldGain,
       dustGain,
@@ -372,6 +381,11 @@ export function settleWaveLootIntoV41SessionV4(params: {
       emberGain,
       rollEquipmentDrop: rollEquip,
       rollMaterialDrop: rollMat,
+      lootFilter: {
+        salvageWhite: Boolean(Game.filter?.salvageWhite),
+        salvageMagic: Boolean(Game.filter?.salvageMagic),
+        salvageRare: Boolean(Game.filter?.salvageRare),
+      },
     })
     .then((res) => {
       if (!res.ok) return;
@@ -383,29 +397,21 @@ export function settleWaveLootIntoV41SessionV4(params: {
         const isUniqOrSet = dropped.rarity === 'unique' || dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent';
         if (dropped.rarity === 'unique') SoundFx.uniqueDrop();
         StageBridge.spawnLootBeam({
-          x: 7.4,
-          lane: 1,
-          label: name,
+          x: 7.4, lane: 1, label: name,
           color: dropped.rarity === 'unique' ? '#f59e0b' : dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent' ? '#22c55e' : '#fde047',
-          quality: mapRarityToHostQuality(dropped.rarity),
-          itemUid: dropped.itemUid,
+          quality: mapRarityToHostQuality(dropped.rarity), itemUid: dropped.itemUid,
         });
-        pushLog(
-          `✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`,
-          isUniqOrSet ? 'q-unique font-bold' : 'q-rare',
-        );
+        pushLog(`✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`, isUniqOrSet ? 'q-unique font-bold' : 'q-rare');
       }
       for (const [rid, cnt] of Object.entries(after.wallet.runes)) {
         if (cnt > (prevRunes[rid] ?? 0)) {
-          const rLabel = getFormalRuneByIdV41(rid as any)?.label ?? rid;
           SoundFx.runeDrop();
-          pushLog(`◈ 符文掉落：拾获【${rLabel}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
+          pushLog(`◈ 符文掉落：拾获【${getFormalRuneByIdV41(rid as any)?.label ?? rid}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
         }
       }
       for (const [gid, cnt] of Object.entries(after.wallet.gems)) {
         if (cnt > (prevGems[gid] ?? 0)) {
-          const gLabel = getFormalGemByIdV41(gid as any)?.label ?? gid;
-          pushLog(`❖ 宝石掉落：拾获【${gLabel}】×1`, 'text-sky-300');
+          pushLog(`❖ 宝石掉落：拾获【${getFormalGemByIdV41(gid as any)?.label ?? gid}】×1`, 'text-sky-300');
         }
       }
     });

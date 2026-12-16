@@ -15,6 +15,7 @@ import {
 } from '../../formulas/statsAndPierce.js';
 import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, renderAll, showToast } from '../../ports.js';
+import { depositAllUnlockedToV41StashFromHostV4, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
 import { Game } from '../../state.js';
 import {
   crc32HexV4,
@@ -414,13 +415,13 @@ export const ChronicleRuntime: any = {
   rebalanceDualSatchel() {},
   toggleAutoFollowTzWaypoint() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.autoFollowTzWaypoint = !sl.autoFollowTzWaypoint; this.syncLedgerScopesAndSave(); renderAll(); } },
   togglePinLockbox(uid: string) { const it = Game.bag.find((x: any) => x && x.uid === uid); if (it) { it._inLockbox = !it._inLockbox; it._pinnedLockbox = Boolean(it._inLockbox); this.syncLedgerScopesAndSave(); renderAll(); } },
-  depositBagToSharedStash() { extractBagToStash(); },
-  extractAtWaypointOrCamp() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { extractBagToStash(true); sl._manualCampHold = true; sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  depositBagToSharedStash() { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(); },
+  extractAtWaypointOrCamp() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); sl._manualCampHold = true; sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   triggerEmergencyTownPortal() { this.extractAtWaypointOrCamp(); },
   advanceToDagNode(nodeId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   selectDirectWaypoint(wpId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'waypoint'; sl.activeWaypointId = wpId; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   setBattleTrackMode(mode: 'expedition' | 'waypoint') { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.battleTrackMode = mode; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
-  switchSlotDifficulty(diff: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.difficulty = diff; sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff); sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  switchSlotDifficulty(diff: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.difficulty = diff; void syncV41HeroProgressionFromHostSlotV4(sl); sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff); sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); this.syncLedgerScopesAndSave(); } renderAll(); },
   settleDefeat(killerName = '深渊精英重击') {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;

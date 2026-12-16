@@ -43,7 +43,7 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <button type="button" data-tab="character" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 C：四维属性、65/35 双专精技能树与 Gambit 战术预设">
         ✦ 角色<span id="navUnspentPtsBadge" className="hidden ml-1 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num pd-tb-mini">+0</span>
       </button>
-      <button type="button" data-tab="inventory" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、10×4 护身符矩阵、随身包与共享大箱子">
+      <button type="button" data-tab="inventory" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 Alt+2：穿戴装备、3×3 圣物与破免契石匣、随身包与共享大箱子">
         ❖ 行囊
       </button>
       <button id="navTabWorkshopBtn" type="button" data-tab="workshop" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn" title="快捷键 Alt+3：符文镶嵌、打孔升阶、锻造洗练、红门讨伐与异界星盘">
@@ -100,11 +100,11 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
         <button id="btnOpenDispatchOnly" type="button" className="ruin-btn px-2.5 py-1">
           多槽驻守派遣
         </button>
-        <button id="btnOpenArchiveModal" type="button" className="ruin-btn px-2.5 py-1">
+        <button id="btnOpenArchiveModal" type="button" className="hidden ruin-btn px-2.5 py-1">
           存档库 / 导入导出 / 英灵殿
         </button>
         <button id="btnHudOpenV41Panel" type="button" className="ruin-btn px-2.5 py-1 text-amber-200">
-          V4.1 存档备份与新建角色
+          存档备份与新建角色
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
+import { renderV41MainCodexChapter } from './v41MainCodexController';
 /**
  * Campfire Lobby, 65/35 Character Skill Sheet & Official Horadric Codex UI Controller (`codexAndBuildController.ts`)
  * Extends pure headless `BuildSynergyCore` (`src/core-sim/formulas/buildSynergyEngine.ts`).
@@ -1569,6 +1570,7 @@ ${v3PriProf.twoLineStory[1]}`
       this.codexTab = 'walkthrough';
     }
     this.syncCodexTabButtonsUI();
+    if (renderV41MainCodexChapter(this.codexTab, String(this.codexQuery || ''))) return;
     const hasRealHero = Boolean(
       typeof ChronicleRuntime !== 'undefined' &&
       (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)) &&
@@ -3639,11 +3641,13 @@ ${v3PriProf.twoLineStory[1]}`
       const docBtn = target.closest('[data-switch-doctrine]');
       if (docBtn) {
         this.switchDoctrine(docBtn.getAttribute('data-switch-doctrine'));
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
       const secDocBtn = target.closest('[data-switch-sec-doctrine]');
       if (secDocBtn) {
         this.switchSecDoctrine(secDocBtn.getAttribute('data-switch-sec-doctrine'));
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
       const attrBtn = target.closest('[data-alloc-attr]');
@@ -3659,6 +3663,7 @@ ${v3PriProf.twoLineStory[1]}`
           v2SkBtn.getAttribute('data-alloc-v2-route') || 'A',
           Number(v2SkBtn.getAttribute('data-alloc-amt')) || 1
         );
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
       const skBtn = target.closest('[data-alloc-skill]');
@@ -3668,6 +3673,7 @@ ${v3PriProf.twoLineStory[1]}`
           Number(skBtn.getAttribute('data-skill-idx')) || 0,
           Number(skBtn.getAttribute('data-alloc-amt')) || 1
         );
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
       }
     });
     // 内嵌赫拉迪姆攻略圣典事件委托

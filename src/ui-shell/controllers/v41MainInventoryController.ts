@@ -5,13 +5,14 @@
 
 import {
   ALL_24_GEMS_V41,
-  ChronicleRuntime,
   ALL_24_RUNES_V41,
   ALL_90_ITEM_BASES_V41,
   ALL_RELIC_DEFINITIONS_V41,
+  ChronicleRuntime,
   compareMercSlotCandidateV41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
+  Game,
   HERO_EQUIP_SLOTS_V41,
   HERO_SLOT_LABELS_ZH_V41,
   instantiateRelicByDefIdV41,
@@ -19,7 +20,6 @@ import {
   MERC_SLOT_LABELS_ZH_V41,
   projectMercenaryStatsV41,
   projectV41LoadoutToHostGameV4,
-  RARITY_LABELS_ZH_V41,
   V41_RUNE_UPGRADE_RECIPES,
   type EquipmentInstanceV41,
   type GemIdV41,
@@ -73,6 +73,15 @@ export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): v
   if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = itemUid;
   const sel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
   if (sel && itemUid) sel.value = itemUid;
+}
+
+function formatLootFilterSummaryText(): string {
+  const flt = (Game as any)?.filter;
+  const parts: string[] = [];
+  if (flt?.salvageWhite) parts.push('无孔白');
+  if (flt?.salvageMagic) parts.push('蓝');
+  if (flt?.salvageRare) parts.push('低阶黄');
+  return parts.length > 0 ? `自动分解：${parts.join('/')} (护符语底材)` : '自动分解：未启用';
 }
 
 function classifyPartGroup(baseId: string): 'weapon' | 'offhand' | 'armor' | 'jewelry' {
@@ -304,6 +313,9 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
     btn.className = `inv-flt-btn ${on ? 'ruin-btn-ember font-semibold' : 'ruin-btn'} px-2 py-1 pd-touch-target`;
   });
 
+  const clearBtn = document.getElementById('btnClearInvSearch');
+  if (clearBtn) clearBtn.classList.toggle('hidden', uiState.searchKw.trim().length === 0);
+
   const kw = uiState.searchKw.trim().toLowerCase();
   const filtered = sourceList.filter((it) => {
     if (uiState.partFilter !== 'all' && classifyPartGroup(it.baseId) !== uiState.partFilter) return false;
@@ -337,7 +349,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
     const cards =
       filtered.length === 0
         ? `<div class="col-span-full p-6 text-center text-xs text-[#9c8d78]">
-            ${isStash ? '共享仓库为空（可将背包内战利品存入仓库跨战斗妥善保管）。' : '随身背包暂无匹配装备（可前往征战舞台刷怪掉宝，或切至「材料」页铁匠铺购入空白底材）。'}
+            ${isStash ? '共享仓库为空（可将背包内战利品存入仓库，同域多角色共享保管）。' : '随身背包暂无匹配装备（可前往征战舞台刷怪掉宝，或切至「材料」页铁匠铺购入空白底材）。'}
           </div>`
         : filtered
             .map((it) => {
@@ -374,7 +386,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   const sumStrip = document.getElementById('vaultTrophySummaryStrip');
   if (sumStrip) {
     sumStrip.textContent = isStash
-      ? `共享仓库共收藏 ${(sess.stash ?? []).length} 件装备（同域安全持久化于独立 v41 账本）`
+      ? `共享仓库共收藏 ${(sess.stash ?? []).length} 件装备（同域全角色共享 · 独立 v41 持久化）`
       : `随身背包 ${sess.inventory.length}/60 件 · 锁定保护 ${sess.inventory.filter((x) => x.locked).length} 件`;
   }
 }
@@ -567,6 +579,12 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
       `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-rose-200">世界石余烬 ${w.worldstoneEmbers}</span>`;
   }
 
+  const rulesBadge = document.getElementById('invRulesSummaryBadge');
+  if (rulesBadge) rulesBadge.textContent = formatLootFilterSummaryText();
+
+  const sortLbl = document.getElementById('invSortBtnLabel');
+  if (sortLbl) sortLbl.textContent = '一键整理';
+
   const bagCnt = document.getElementById('bagCountLabel');
   if (bagCnt) bagCnt.textContent = String(sess.inventory.length);
   const bagCap = document.getElementById('bagMaxCapLabel');
@@ -581,7 +599,7 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
   const realmTag = document.getElementById('stashRealmTag');
   if (realmTag) {
     realmTag.classList.toggle('hidden', uiState.rightPane !== 'stash');
-    realmTag.textContent = sess.domain === 'expert' ? '[专家域独立仓库]' : '[普通域共享仓库]';
+    realmTag.textContent = sess.domain === 'expert' ? '[专家域同域共享仓库]' : '[普通域同域共享仓库]';
   }
 
   const paneBtns: readonly [string, RightPaneV41][] = [
@@ -685,6 +703,22 @@ export function bindV41MainInventoryEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         uiState.matSubtab = (matTabBtn.getAttribute('data-mat-subtab') || 'runes') as MatSubtabV41;
         renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnClearInvSearch')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.searchKw = '';
+        const inp = document.getElementById('inpInventorySearch') as HTMLInputElement | null;
+        if (inp) inp.value = '';
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnOpenInvSortMenu')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const container = uiState.rightPane === 'stash' ? 'stash' : 'inventory';
+        await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container });
+        showToast(container === 'stash' ? '已按品质、等级与底材重新整理共享仓库！' : '已按品质、等级与底材重新整理随身背包！', 'gold');
+        finish();
         return;
       }
       if (target.closest('#btnSwapWeaponSet') || target.closest('#btnV41SwapRings')) {
@@ -888,4 +922,13 @@ export function bindV41MainInventoryEvents(): void {
     },
     true,
   );
+
+  document.addEventListener('change', (ev) => {
+    const t = ev.target as HTMLElement | null;
+    if (!t) return;
+    if (t.id === 'chkFilterWhite' || t.id === 'chkFilterMagic' || t.id === 'chkFilterRare') {
+      const badge = document.getElementById('invRulesSummaryBadge');
+      if (badge) badge.textContent = formatLootFilterSummaryText();
+    }
+  });
 }
