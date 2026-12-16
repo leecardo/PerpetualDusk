@@ -13,9 +13,12 @@ import * as RenderStage from './render-stage';
 import * as UiShell from './ui-shell';
 import { APP_VERSION_RAW } from './releaseVersion';
 
-const platformV4Storage = StorageLayer.createPlatformV4StorageAdapter();
+const tabLeaseWriteGate = new StorageLayer.TabLeaseWriteGateV41();
+const rawPlatformV4Storage = StorageLayer.createPlatformV4StorageAdapter();
+const platformV4Storage = StorageLayer.createGuardedV4StorageAdapter(rawPlatformV4Storage, tabLeaseWriteGate);
 const platformStorage = StorageLayer.createV4BackedPlatformStorageAdapter(platformV4Storage, {
   accountId: 'local_pioneer',
+  writeGate: tabLeaseWriteGate,
 });
 CoreSim.ChronicleRuntime.setStorageAdapter(platformStorage);
 const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
@@ -40,7 +43,8 @@ const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
   { accountId: 'local_pioneer' },
 );
 
-const platformV41Storage = StorageLayer.createPlatformV41StorageAdapter();
+const rawPlatformV41Storage = StorageLayer.createPlatformV41StorageAdapter();
+const platformV41Storage = StorageLayer.createGuardedV41StorageAdapter(rawPlatformV41Storage, tabLeaseWriteGate);
 const v41StarterBuild: CoreSim.CharacterBuildSpecV4 = {
   level: 1,
   normalMilestonesCleared: 0,
@@ -62,6 +66,11 @@ const v41LiveSession = new CoreSim.V41LiveSession({
     build: v41StarterBuild,
   }),
   catalog: CoreSim.FORMAL_CATALOG_V41,
+  captureWriteToken: () => {
+    const captured = tabLeaseWriteGate.getActiveOwnerScope();
+    if (!captured || !captured.isValid()) return null;
+    return () => captured === tabLeaseWriteGate.getActiveOwnerScope() && captured.isValid();
+  },
   gateway: {
     adapterKind: platformV41Storage.adapterKind,
     loadEnvelope: (accountId, domain, slotId) => platformV41Storage.loadSlot({ accountId, domain, slotId }),
@@ -102,6 +111,7 @@ Object.assign(g, CoreSim, UiShell, {
     envelopeMagic: StorageLayer.V41_ENVELOPE_MAGIC,
     archivePrefix: StorageLayer.V41_ARCHIVE_CODE_PREFIX,
     storageAdapter: platformV41Storage,
+    tabLeaseWriteGate,
     catalog: CoreSim.FORMAL_CATALOG_V41,
     session: v41LiveSession,
   },
@@ -134,5 +144,7 @@ Object.assign(g, CoreSim, UiShell, {
 });
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('load', () => UiShell.bootPerpetualDuskBrowserApp());
+  window.addEventListener('load', () => {
+    void UiShell.bootPerpetualDuskBrowserApp({ writeGate: tabLeaseWriteGate });
+  });
 }

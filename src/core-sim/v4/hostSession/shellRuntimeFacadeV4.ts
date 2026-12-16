@@ -18,10 +18,14 @@ import { getUiHooks, renderAll, showToast } from '../../ports.js';
 import { depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
 import { Game } from '../../state.js';
 import {
-  crc32HexV4,
   encodeChronicleArchiveStringV4,
-  tryRestoreRollingBuffersV4,
 } from './shellArchiveCodecV4.js';
+import {
+  runChronicleInitWithLeaseV4,
+  runSerializedHostFlushV4,
+  waitForPendingHostFlushesV4,
+  type ChronicleInitResultV4,
+} from './shellLeaseRuntimeHooksV4.js';
 import {
   applyEmptyLiveGameResetV4,
   captureLiveGameIntoSlotAndRealmV4,
@@ -140,32 +144,8 @@ export const ChronicleRuntime: any = {
     _liveV4Session = new V4LiveRuntimeSession({ accountId: opts?.accountId ?? 'local_pioneer', port });
     return _liveV4Session;
   },
-  async init(overrideAdapter?: IStorageAdapter) {
-    if (overrideAdapter) this.setStorageAdapter(overrideAdapter);
-    const adapter = this.getStorageAdapter();
-    const ok = await adapter.init();
-    this.backendKind = ok ? adapter.kind : 'memory';
-    const restored = await tryRestoreRollingBuffersV4(adapter);
-    if (restored.restored) {
-      this.slots = restored.bundle.slots || [];
-      for (const s of this.slots) syncSlotCharBuildV2(s);
-      this.realms = restored.bundle.realms || {};
-      this.itemsLedger = restored.bundle.itemsLedger || {};
-      this.activeSlotId = restored.bundle.activeSlotId || (this.slots[0]?.slotId ?? '');
-      this.lastCrc32 = restored.bundle.checksumCrc32;
-      this.activeBufferTag = restored.bundle.bufferTag === 'A' ? 'B' : 'A';
-      this.unclaimedOfflineSeconds = Math.max(0, Number((restored.bundle as any).unclaimedOfflineSeconds || 0));
-    } else {
-      this.slots = [];
-      this.realms = {};
-      this.itemsLedger = {};
-      this.activeSlotId = '';
-      await this.flushToIdb(true);
-    }
-    this.initialized = true;
-    this.loadSlotIntoLiveGame(this.activeSlotId, true);
-    getUiHooks().updateIdbBadgeUI(`${adapter.displayLabel} [${this.lastCrc32}]`);
-    renderAll();
+  async init(overrideAdapter?: IStorageAdapter, opts?: { readonly allowEmptyInitWrite?: boolean }): Promise<ChronicleInitResultV4> {
+    return runChronicleInitWithLeaseV4(this, overrideAdapter, opts);
   },
   bindChronicleEvents() {},
   hasActiveCharacter(): boolean { return Array.isArray(this.slots) && this.slots.length > 0; },
@@ -301,27 +281,11 @@ export const ChronicleRuntime: any = {
     if (this.hasActiveCharacter()) _liveV4Session.refreshShellBuild(this.getActiveSlot());
     void this.flushToIdb(true);
   },
-  async flushToIdb(silent = true): Promise<boolean> {
-    this.captureLiveGameIntoActiveSlot();
-    for (const s of this.slots) syncSlotCharBuildV2(s);
-    const payloadObj = { slots: this.slots, realms: this.realms, itemsLedger: this.itemsLedger, activeSlotId: this.activeSlotId };
-    const checksumCrc32 = crc32HexV4(JSON.stringify(payloadObj));
-    const tag: 'A' | 'B' = this.activeBufferTag === 'B' ? 'B' : 'A';
-    const bundle = {
-      ...payloadObj, v44CleanRosterMigrated: true, bufferTag: tag, checksumCrc32,
-      savedAt: nextLogicalClockMsV4(), unclaimedOfflineSeconds: Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0)), schemaVersion: 4,
-    };
-    const adapter = this.getStorageAdapter();
-    let saved = false;
-    try {
-      saved = Boolean(await adapter.saveRollingBuffer(tag, bundle, { slots: this.slots, realms: Object.values(this.realms), items: Object.values(this.itemsLedger) }));
-    } catch { saved = false; }
-    if (!saved) return false;
-    this.lastCrc32 = checksumCrc32;
-    this.activeBufferTag = tag === 'A' ? 'B' : 'A';
-    getUiHooks().updateIdbBadgeUI(`${adapter.displayLabel} [${tag}:${checksumCrc32}]`);
-    if (!silent) showToast(`已原子落盘至 ${adapter.displayLabel} [CRC32 ${checksumCrc32}]`, 'gold');
-    return true;
+  async flushToIdb(silent = true, opts?: { readonly isFinalSave?: boolean }): Promise<boolean> {
+    return runSerializedHostFlushV4(this, silent, opts);
+  },
+  waitForPendingHostSaves(): Promise<void> {
+    return waitForPendingHostFlushesV4();
   },
   createNewCharacterSlot(heroNameOrOpts: any, realmArg?: string, priArg?: string, secArg?: string, startModeArg?: string, docArg?: string) {
     const isObj = Boolean(heroNameOrOpts && typeof heroNameOrOpts === 'object');

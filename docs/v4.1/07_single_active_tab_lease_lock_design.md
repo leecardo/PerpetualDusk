@@ -1,283 +1,230 @@
-# 07｜PerpetualDusk V4.1 单活标签页租约接管锁（方案 A）完整架构设计规范
+# 07｜单活标签页与安全接管：A-Lite 开发规范
 
-**文档编号**：`docs/v4.1/07_SINGLE_ACTIVE_TAB_LEASE_LOCK_DESIGN.md`  
-**目标版本**：`v4.1.0.13`（基于 `v4.1.0.12` 基线演进，存档 Schema 保持 `'4.1.0'` 零破坏兼容）  
-**适用范围**：Web / PWA 多标签浏览器、离线单文件 `dist-singlefile/index.html`（`file://`）、Tauri 2.0 桌面端、Capacitor 移动端 WebView  
-**核心原则**：同一账号命名空间（`accountId`）在同一时刻至多允许 **1 个活跃主控标签页（`ACTIVE_LEADER`）** 驱动战斗时钟与双库持久化；新标签页采用 **「启动先拦截待机 → 玩家显式确认接管 → 旧主排空落盘移交 → 新主全量重水合接棒」** 的无损单活协议，从数学与工程根源彻底消灭多开回档、`REV_CONFLICT` 掉宝丢失与共享仓库分叉覆盖。
+**状态：方案已选定，待开发、待验收。** 源码基线 `v4.1.0.16` / `3583e21`。本规范取代原方案 A；保留文件名便于引用。以下新增模块、事件、测试和命令均为开发计划，不表示已经实现。遵守 [V4.1 工程红线](README.md)，不改存档 Schema `4.1.0`，不迁移旧档。
 
-## 1. 背景问题诊断与设计目标
+**决策：同一份本地存档只允许一个游戏窗口运行。** 第二个窗口默认待机，不打断挂机。玩家主动切换时，原窗口先停下、保存并释放排他锁，新窗口实际获得锁后才从磁盘启动。宁可等待或拒绝切换，也不让两个窗口同时写档。
 
-### 1.1 现网多标签并发的四大根因缺陷
+开发从 [§8](#8-开发顺序与交付条件) 开始，按 [§3](#3-启动与完整恢复) 至 [§7](#7-平台能力与降级) 实施，按 [§9](#9-验收矩阵) 逐项取证。
 
-在 `v4.1.0.12` 中，玩家若在同一浏览器打开两个标签页分别挂机不同（或相同）角色，会触发双存储引擎与后台时钟的四重竞态：
+## 1. 保护范围与承诺
 
-| 故障维度 | 触发根因（现网代码位置） | 玩家可见破坏后果 |
-| :--- | :--- | :--- |
-| **宿主名册整包回档与吞号** | `ChronicleRuntime.flushToIdb()`（`shellRuntimeFacadeV4.ts`）将内存中的完整 `this.slots` 数组整包序列化覆写至 `PerpetualDuskChronicleDB_v4` 双缓冲 `A/B`，且 `visibilitychange` / `pagehide` 切后台即自动触发写盘 | 标签 1 与标签 2 来回切换时互相用对方的旧快照覆盖角色等级、经验、技能点与推图节点；双开期间新建的角色会被旧标签后台落盘直接抹除 |
-| **V4.1 槽位 `REV_CONFLICT` 掉宝停滞** | 新开标签页默认先加载上次同一个 `activeSlotId`；只要新标签发生一次 V4.1 写盘使 `rev` 递增，原标签内存中的 `expectedRev` 即刻过期（`sessionV41.ts#commitNow`） | 原标签画面战斗仍在继续，但所有战利品结算、锻造与符文合成均被 CAS 拒绝（`结算未完成：REV_CONFLICT`），掉落装备与通货全部丢失 |
-| **同域共享仓库分叉覆盖** | 共享仓库 `stash` 与 160 圣杯并非独立跨进程表，而是依赖单标签内存 `_domainVaultByDomain`（`v41SanctuaryController.ts`）在切人时通过 `sync_host_meta_v41` 整包覆盖目标角色的 `stash` 副本 | 多标签并发自动入库或存取装备后，回到单标签切换角色时，一方的 `sharedStash` 快照会直接覆写另一方，导致入库底材蒸发或已穿戴装备出现同 `itemUid` 克隆 |
-| **离线时长重算与双倍资源消耗** | 每个标签各自运行 `Stage8Runtime` Dedicated Web Worker 25fps 时钟与 HD-2D 渲染循环，切回前台时各自根据 `lastLiveHeartbeatAtMs` 核销离线奖励 | 后台标签持续吃满双倍 CPU/GPU 与音频混叠，切前后台时心跳与离线补偿账本相互踩踏 |
+宿主滚动存档一次保存 `slots`、`realms`、`itemsLedger`、`activeSlotId` 等整包数据。V41 的 `rev` 只保护单槽提交；共享仓库还依赖页面内 `_domainVaultByDomain`。因此即便两个窗口玩不同职业、不同角色，也不能分别取得写权。
 
-### 1.2 核心设计目标与全局红线对齐
+| 场景 | 本期必须做到 | 不作的承诺 |
+| --- | --- | --- |
+| 单开、切后台、合盖 | 不因心跳中断自暂停或让权；沿用已有离线规则 | 浏览器冻结时仍实时运行、固定毫秒级启动 |
+| 正常移交 | 停止新增操作，确认所有已接受操作及最终存档成功；新窗口读回同一角色与已提交进度 | 逐帧还原战斗现场、后台无条件即时接管 |
+| 保存失败 | 原窗口保留锁和现场，展示可恢复错误；新窗口不启动 | 已成功的单库提交自动回滚 |
+| 强杀、断电、刷新中断 | 获锁后按已有校验和恢复规则读取最近可用存档；异常不覆盖原档 | 未提交掉落必然保留、两个数据库同一时刻原子提交 |
+| 不同设备、浏览器配置、存储分区、未接入协议的旧版本 | 明示保护边界；升级前关闭旧版本窗口 | 跨设备同步、旧客户端服从新锁、防人为篡改 |
 
-1. **零回档与零掉宝丢失**：移交前后双库（`PerpetualDuskChronicleDB_v4` 与 `PerpetualDuskChronicleDB_v41`）的 `CRC32`、`rev`、角色等级、随身背包、共享仓库与 160 圣杯 100% 连续无损。
-2. **僵尸标签硬隔离（Epoch Write Fence）**：已被接管或挂起的后台标签，即使因操作系统休眠唤醒（macOS App Nap / 移动端后台冻结）在异步回调中途苏醒，也必须在触碰 IndexedDB 前被同步世代栅栏（`leaseEpoch`）100% 物理拦截。
-3. **单标签玩家零感知**：仅打开 1 个标签页（含合盖休眠数小时后唤醒、F5 刷新页面、关闭后重开）时，启动耗时增加 `< 5ms`，不弹任何多余确认框，正常结算真实离线收益。
-4. **严格遵守 V4.1 六条全局工程红线（`R1–R6`）**：
-   - **R1 命名空间隔离**：租约键固定为 `pd:v41:tab_lease:<accountId>`，广播频道固定为 `pd:v41:tab_bus:<accountId>`，Web Lock 名称固定为 `pd_v41_leader_<accountId>`，零旧库读写。
-   - **R2 代码卫生**：所有新增 `.ts` / `.tsx` 文件严格 `<= 600` 行且 `<= 24 KB`，单函数 `<= 90` 行，`switch <= 20` 分支，控制流嵌套 `<= 4` 层，新增测试脚本 `<= 500` 行。
-   - **R3 Zero-DOM 内核纯净**：`BroadcastChannel`、`navigator.locks`、`localStorage` 与 `document.visibilityState` 严禁进入 `src/core-sim/v4/**`，全部封装在 `src/storage-adapter/v41/` 与 `src/ui-shell/`，向内核仅注入纯函数式同步写栅栏回调 `() => boolean`。
-   - **R4 零刷宝与零专家逃课套利**：接管移交时必须原样封存当前帧的血量、蓝量、冷却与四流 RNG 状态（`rng`），严禁因切标签接管触发专家模式（Hardcore）免费回满血或重掷掉落随机数。
+**分清两个问题。** 正常交接要验证两个存储路径都成功；崩溃时，两个独立数据库之间没有共同事务。A/B 银行与校验值只能验证各自快照，不能证明两者属于同一游戏时刻。跨库崩溃恢复、完整战斗断点、离线账本跨崩溃幂等另立需求，不借单活锁宣称已解决。
 
-## 2. 核心架构选型：为什么必须「先待机拦截、排空后再水合」
+## 2. 所有权、状态与模块边界
 
-多标签单活锁最容易踩的工程陷阱是**「新标签打开即自动强抢并立刻读盘开跑」**：
+### 2.1 一个权威，两种辅助机制
 
-- 假设标签 1 正在挂机，距离上一次 `ChronicleRuntime.flushToIdb()` 已有 35 秒内存增量，或 `v41SingleSourceBridgeV4.ts` 的 `pendingSettlement` 队列中正有一笔首领暗金掉落写入在途；
-- 若标签 2 一打开就立刻读取 IndexedDB 并抢走锁，标签 2 读到的是 **35 秒前的旧档**；哪怕同时发广播让标签 1 停机，标签 1 来不及在标签 2 读盘前完成最后一次排空写盘，照样造成 35 秒回档或 `rev` 交叉冲突。
+- **Web Locks 决定写权。** 同一存储分区内，当前本地共享档使用固定排他锁 `pd:v41:save:local_pioneer`，广播频道 `pd:v41:tab_bus:local_pioneer`。从统一配置生成，锁名不含版本补丁号、角色、模式或窗口 ID。上线前核对宿主滚动银行、V41 槽及清空操作的实际覆盖范围；未来只有共享数据已完全物理隔离时才按账号拆锁。
+- **BroadcastChannel 只传消息。** 消息丢失、乱序、重复均不能授予写权。无广播仍能通过锁判定可否启动。首版不要求 `localStorage`，不写周期租约，不使用 TTL、`steal` 或查询结果授予权限。
+- **本地会话标识阻断旧回调。** 每次实际获锁新建不可复用的会话对象。任务入队时捕获它，执行、提交及发布结果前检查仍为当前会话；不能在旧回调执行时重新取一个新标识冒充新任务。撤销后永久失效。该检查不替代排他锁，也不能撤销已发出的 IDB 事务。
 
-因此，方案 A 采用 **「启动预检拦截 + 显式三步排空移交（Drain-Flush-Rehydrate Handshake）」**：
+Web Locks 的持有期是 `navigator.locks.request` 回调返回的 Promise 的存续期，不是调用 `request` 到初始化完成的时间。使用 `{ mode: 'exclusive', ifAvailable: true }` 做一次非排队尝试。拿到 `null` 才表示忙；API 不可用、权限异常与读取失败分别处理。不得先 `query()` 再假设获锁。
 
-1. **启动预检先于一切存储水合**：在 `src/ui-shell/index.ts` 启动入口中，`TabLeaseCoordinatorV41.bootProbe()` 严格置于 `ChronicleRuntime.init()`、`initOrRestoreV41BrowserSession()` 与 `restartLoopTimer()` **之前**执行。
-2. **无主直通，有主待机**：
-   - 若当前无活跃主标签（占 99% 正常单开与 F5 刷新场景），当前标签在 `< 5ms` 内直接晋升 `ACTIVE_LEADER`，正常加载双库并启动 25fps 时钟；
-   - 若检测到已有活跃主标签，新标签**绝不启动时钟、绝不写入双库**，直接停泊于 `PARKED_STANDBY`（安全待机态），弹出庇护所接管面板展示原标签正在挂机的角色摘要。
-3. **三步原子排空接管**：唯有玩家点击「在此标签页接管征战」时，才发起 `PREEMPT_REQUEST(nextEpoch)` → 等待原主标签冻结时钟、排空在途事务、完成最后一次 `flushToIdb` 并回传 `YIELD_ACK` → 新主标签从磁盘**全新重读（Rehydrate）**双库最新状态后再启动时钟。
+```ts
+// 生命周期伪代码；不要把整个 request 当作“启动完成”的 Promise。
+await locks.request(key, { mode: 'exclusive', ifAvailable: true }, async lock => {
+  if (!lock) return showStandby();
+  const owner = createOwnerScope();
+  // 在回调内启动；初始化失败也必须收尾，不能遗留仍会写盘的任务。
+  await runOwnerUntilSafeRelease(owner);
+  // 此时入口已关闭、在途事务已结束、旧会话已撤销。回调返回才释放锁。
+});
+// 只有正常移交分支在 request 完成后发送 RELEASED；不在回调内提前宣告释锁。
+```
+
+`runOwnerUntilSafeRelease` 必须捕获初始化与运行错误。保存失败时继续持锁等待处理，不能让异常穿透导致自动释锁。启动完成通过独立状态通知 UI。若页面被销毁，走崩溃恢复规则，不模拟正常移交。
+
+### 2.2 四个界面状态
+
+| 状态 | 游戏行为 | 写入权限 | 出口 |
+| --- | --- | --- | --- |
+| `STANDBY` 待机 | 只显示等待、重试、接管或加载界面 | 未获锁零写；获锁加载期间只允许经核实的新档初始化 | 完成恢复进入 `ACTIVE`；失败停在错误页 |
+| `ACTIVE` 游戏中 | 允许输入、战斗、自动保存、离线结算 | 当前持锁会话提交 | 接受合法请求后进入 `SAVING` |
+| `SAVING` 移交中 | 禁止新操作，停钟，等待旧任务 | 只允许已登记任务及指定最终保存 | 成功撤销并转 `SUSPENDED`；失败保留锁，按 §5 处理 |
+| `SUSPENDED` 已暂停 | 无输入、战斗、渲染、音频、结算 | 永久禁止旧会话写入 | 点击继续时重新加载，不复用旧运行时 |
+
+界面状态不是授权凭据。启动、等待、失败是界面子状态；权限由实际持锁会话、任务登记及当前阶段共同决定。无有效会话默认拒绝写入。
+
+### 2.3 代码落点
+
+| 位置（相对仓库根目录） | 职责与改动 |
+| --- | --- |
+| `src/storage-adapter/v41/tabLeaseCoordinatorV41.ts`（拟新增） | 封装锁持有期、按需广播、会话撤销和请求去重；浏览器能力可注入，测试替身留在测试目录。不依赖角色 UI 或旧库标识。 |
+| `src/ui-shell/controllers/v41TabLeaseUiController.ts`（拟新增） | 待机界面、接管编排、停机/恢复、失败提示与页面生命周期；沿用现有 UI，首版不做常驻徽标和角色心跳。 |
+| `src/main.ts`、`src/ui-shell/index.ts` | 在任何游戏副作用前分流；初始会话、全局暴露的适配器和后续动态会话都受同一权限约束。 |
+| `src/storage-adapter/index.ts`、`src/storage-adapter/v4/`、`src/storage-adapter/v41/` | 核对实际持久化后端，收口修改入口，跟踪事务终态。宿主与 V41 各守各自边界，不从 V41 模块访问旧库。 |
+| `src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts`、`src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts` | 让初始化、宿主保存、结算排空返回可判定结果；只接收纯回调或任务接口，不引入浏览器对象。 |
+| `src/ui-shell/controllers/v41SanctuaryController.ts`、`src/core-sim/v4/itemization/sessionV41.ts` | 核对当前角色与槽映射、共享仓库来源、直接 CAS、会话队列及提交失败传播。 |
+| `src/ui-shell/controllers/eventRouter.ts`、`src/ui-shell/controllers/ceremonyAndStageUiController.ts` | 统一控制 Worker、定时器、舞台驱动、自动保存、切后台和恢复；禁止旧入口重启时钟。 |
+
+## 3. 启动与完整恢复
+
+### 3.1 启动前分流
+
+1. `src/main.ts` 目前在 `load` 前构造并注册会话、暴露全局对象。先审计模块顶层、适配器工厂及事件绑定：纯构造可保留；会打开存档、挂写入口或启动时钟的工作移到获锁之后。待机页仅挂载轻量界面和协调器。
+2. 在 `bootPerpetualDuskBrowserApp()` 绑定 `Stage8Runtime`、`bindAllEvents()`、订阅快照和预加载舞台**之前**尝试获锁。F5 可在加载界面内短暂有限重试；不进入无限排队，不靠窗口 ID 推断是原玩家。锁忙则待机，不运行 `ChronicleRuntime.init()`。
+3. 获锁后只执行一次原启动链。先加载宿主名册，按 `activeSlotId` 和域解析实际 V41 槽，再恢复该槽、重建共享仓库缓存，最后开放输入、渲染和 `restartLoopTimer()`。加载期间收到接管请求回复忙，不中断初始化。
+4. 区分“确认首次空档”“读失败”“已有档损坏”“暂时仅内存”。`ChronicleRuntime.init()` 当前未恢复时会调用 `flushToIdb(true)`；不能把读异常当空档写回。首次初始化须核验保存结果。`initOrRestoreV41BrowserSession()` 当前返回 `void`，需向启动编排层明确返回恢复结果，不能仅凭 Promise 完成启动游戏。
+5. 正常移交有摘要时，在任何会改变版本的动作前核对宿主角色、域、槽、已提交 `rev` 与宿主校验值。无角色按空名册处理。摘要不符先重读，仍不符则暂停并提示恢复，不以默认角色覆盖。无摘要的冷启动按现有完整性校验恢复，不宣称已验证正常交接。
+
+**特别检查：** `src/main.ts` 初始会话为 `normal / v41_normal_slot_1`，不能视为实际活动槽。复用 `resolveV41SlotIdForHostSlot` 的映射规则，覆盖第二角色和专家角色。若跨域切换后重启会丢失某域最新仓库，须先修正其持久化或恢复来源，不能靠广播传递仓库补救。
+
+### 3.2 旧窗口再次接管
+
+已移交窗口点击“切回此窗口”时，先销毁旧页面并重新走冷启动。可用一次性导航意图保留点击语义，进入新页面即消费，仅触发一次新的协商，不传递写权；失败回待机。**不要先拿锁再刷新**，刷新会丢掉锁。始终从持久化重建，不复用旧 `slots`、`_domainVaultByDomain`、旧 session、定时器或事件监听器。
+
+## 4. 主动接管协议
+
+### 4.1 定向请求与竞争处理
+
+每份页面使用新的 `tabId`，每次获锁生成 `ownerId`，每次玩家点击生成 `requestId`。消息校验频道、协议版本、类型、目标和本地未完成请求；不广播存档正文。下列为建议消息名：
+
+| 消息 | 方向与必要字段 | 接收方动作 |
+| --- | --- | --- |
+| `PROBE` / `OWNER` | 待机页携带 `requestId, requesterId` 查询；持锁页回传二者及 `ownerId` | 仅定位本次请求的原主，不作为授权；无回复仍可非排队探锁 |
+| `REQUEST` | 请求方 → 指定 `ownerId`，携带 `requestId, requesterId` | 原主同步占用唯一移交名额；同请求重复不再排空，其他请求回复忙 |
+| `REJECTED` | 原主 → 指定请求，携带三个 ID 与原因 | 忙、专家战斗、存储不可靠、保存失败分别提示；不自动改投新主 |
+| `RELEASED` | 原主实际释锁后 → 指定请求，携带三个 ID 和最终摘要 | 仅触发一次非排队获锁尝试；失败退回待机，不继续抢下一任 |
+
+1. 待机时按需 `PROBE`，只显示已确认的接管目标。点击时固定该 `ownerId`；若此前未取得目标，只做探锁和查询，确认有主后由玩家再次点击。探测不打断挂机。
+2. 点击后先尝试非排队获锁，无主则直接启动；锁忙只向固定的原主发送 `REQUEST`。若新主已替换原主，刷新目标并要求再次点击，不能把迟到的请求转给下一任。每页同时最多一个获锁尝试，成功即停止所有重试。
+3. 只接受匹配当前请求的回复。等待期间可有限次重新探锁，处理丢包或崩溃；收到拒绝、取消或停止等待即结束本次请求，忽略迟到回复。探锁先于摘要到达时按无摘要恢复。竞争不承诺指定窗口必胜；落败者必须重新点击，不得排队连续移交。
 
 ```mermaid
 sequenceDiagram
-  participant T1 as "标签页 1 (原 ACTIVE_LEADER)"
-  participant BUS as "BroadcastChannel + localStorage 租约表"
-  participant IDB as "IndexedDB (DB_v4 + DB_v41)"
-  participant T2 as "标签页 2 (新开窗口)"
-
-  T2->>BUS: "1. bootProbe() 检测存活租约 (TTL 与 Web Lock)"
-  BUS-->>T2: "发现 T1 持有 epoch=1 (Lv.42 暮影刺客 · 噩梦 D8)"
-  Note over T2: "进入 PARKED_STANDBY 待机拦截态 (0 写盘 / 0 时钟)"
-
-  Note over T2: "玩家点击 [⚡ 在此标签页接管征战]"
-  T2->>BUS: "2. 写入抢占意向并广播 PREEMPT_REQUEST(nextEpoch=2)"
-  BUS->>T1: "收到 PREEMPT_REQUEST(nextEpoch=2)"
-  Note over T1: "3. 进入 DRAINING_YIELD：立即停止 25fps 时钟与音频"
-  T1->>IDB: "等待 V41 在途队列排空 + 执行最终 flushToIdb(true)"
-  T1->>BUS: "撤销本地写权限，释放 Web Lock，发送 YIELD_ACK(epoch=2, rev)"
-  Note over T1: "切换为 YIELDED_SUSPENDED 休眠帷幕 (~0% CPU)"
-
-  BUS-->>T2: "收到 YIELD_ACK (或 800ms 超时兜底接管)"
-  T2->>BUS: "4. 正式写入 Leader 租约 (holder=T2, epoch=2) 并持有 Web Lock"
-  T2->>IDB: "5. 全新重读 DB_v4 全名册 + DB_v41 最新信封与共享仓库"
-  Note over T2: "晋升 ACTIVE_LEADER，启动 25fps 战斗时钟与渲染"
+  participant B as 新窗口 B
+  participant A as 原窗口 A
+  participant L as 浏览器排他锁
+  participant D as 两条存储路径
+  B->>L: 非排队尝试（忙）
+  B->>A: 查询原主并发送定向 REQUEST
+  A->>A: 锁定请求、封入口、停钟
+  A->>D: 排空已接受操作，确认 V41 提交及宿主最终保存
+  alt 成功
+    D-->>A: 事务完成及摘要
+    A->>A: 撤销会话并暂停
+    A->>L: 持锁回调结束
+    A-->>B: RELEASED（只作通知）
+    B->>L: 非排队尝试
+    alt 实际获锁
+      B->>D: 重读、核对活动槽和进度
+      B->>B: 恢复成功才开钟
+    else 被其他窗口先取得
+      B->>B: 回待机
+    end
+  else 保存失败
+    A-->>B: REJECTED，A 保留锁与现场
+  end
 ```
 
-## 3. 三层复合锁与四端全兼容降级矩阵
+### 4.2 玩家界面
 
-为同时满足现代桌面/移动浏览器、离线单文件 `file://`、Tauri 桌面容器与无头测试环境，协调器采用 **「Web Locks 瞬时崩溃感知 + BroadcastChannel 毫秒级信令 + localStorage 同步世代账本」** 三层复合机制：
+- 待机：“另一窗口正在征战。为保护进度，同一时间只能在一个窗口游戏。”提供 **在此窗口继续游戏**。不点击不打断原窗口。
+- 等待：“正在等待原窗口保存进度……”禁用重复提交。等待较久显示“暂时无法连接原窗口，请返回原窗口检查保存状态，或关闭原窗口后重试。”超时只更新提示，绝不改写所有权。
+- 保存失败：原窗口展示原因和下一步；新窗口显示“原窗口未完成保存，请先在原窗口处理。”不提示强关未保存的原窗口。
+- 已移交：“此窗口已暂停，可以关闭。”提供 **切回此窗口**。没有收到新窗口启动成功的证据时，不声称对方已运行。遮罩须阻断鼠标、键盘快捷键和焦点穿透，状态文字可被辅助技术读出。
 
-| 运行环境 | Web Locks (`navigator.locks`) | `BroadcastChannel` | `localStorage` + `storage` 事件 | 实际生效策略与降级行为 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Web / PWA (`https://`, `localhost`)** | 可用 | 可用 | 可用 | **完整三层模式**：Web Lock 毫秒级探测标签强杀崩溃；BC `< 2ms` 完成排空握手；LS 提供同步世代写栅栏 |
-| **单文件离线包 (`file://` 协议)** | 部分浏览器抛 `SecurityError` | 同源策略因浏览器而异 | 同目录 `file://` 多数可用（受阻时捕获异常） | **双层/单层自适应降级**：`try/catch` 探测能力；Web Lock 不可用时自动退化为 `LS 心跳租约 (脉冲 1500ms / 过期 4500ms) + storage 事件信令`；若 `LS` 亦被沙箱禁用则退化为单实例直通模式，绝不白屏报错 |
-| **Tauri 2.0 桌面端 / Capacitor 移动端** | 单窗口 WebView | 可用 | 可用 | 单主窗口天然无冲突直通；若桌面端开启多窗口则自动启用完整三层防护 |
-| **Node.js 自动化门禁测试** | 注入模拟宿主 | 注入模拟总线 | 注入内存 KV | 通过 `SimulatedMultiTabHostV41` 在单进程内确定性模拟 2～5 个并发标签页、崩溃断联与僵尸唤醒 |
+## 5. 原窗口停机、保存与失败恢复
 
-### 3.1 租约账本数据结构（`localStorage` 键：`pd:v41:tab_lease:<accountId>`）
+### 5.1 先收口写入，再开放接管
 
-```ts
-export interface TabLeaseRecordV41 {
-  readonly schema: 'PD_TAB_LEASE_V41';
-  readonly accountId: string;
-  readonly holderTabId: string;        // 形如 "tab_1734351200123_a8f3c2"
-  readonly leaseEpoch: number;         // 全局严格单调递增正整数 (1, 2, 3...)
-  readonly acquiredAtMs: number;
-  readonly heartbeatAtMs: number;
-  readonly expiresAtMs: number;        // heartbeatAtMs + LEASE_TTL_MS (4500ms)
-  readonly pendingPreempt?: {
-    readonly requesterTabId: string;
-    readonly requestedEpoch: number;
-    readonly requestedAtMs: number;
-  } | null;
-  readonly activeHeroSummary: {
-    readonly heroName: string;
-    readonly level: number;
-    readonly masteryLabelZh: string;
-    readonly domain: 'normal' | 'expert';
-    readonly locationLabelZh: string;  // 例："噩梦难度 · 第3幕 D8"
-    readonly v41Rev: number;
-  };
-}
-```
+从下表逐项追到最终持久化方法。所有生产写入口默认拒绝无效会话，不能只在 `flushToIdb()` 和一个 UI Gateway 上加判断。测试或纯内存宿主显式注入测试权限，浏览器不能因缺少注入而放行。
 
-### 3.2 关键时间常数冻结
+| 核查点 | 具体要求 |
+| --- | --- |
+| `src/main.ts` 两个初始 Gateway、`src/ui-shell/controllers/v41SanctuaryController.ts` 的 `makeGatewayForAdapter` 和直接 `adapter.commitSlotCas()` | 初始会话、切角和直接写入共用同一受保护的生产适配器；包括全局暴露的引用。拒绝后不推进 `rev`、不发布候选会话。 |
+| `src/storage-adapter/index.ts` 的 `saveRollingBuffer`、`wipeAll` 及底层滚动银行 | 拦截名册、镜像、删除和清空。当前可能先更新内存且无持久化方法时返回 `true`；需明确区分持久化成功和内存成功。 |
+| V41 槽、存档导入/覆盖、恢复、专家永久死亡、角色创建/删除 | 审计普通 CAS 之外的所有修改路径，包括绕过 Gateway 的管理操作。校验必须早于修改内存镜像或开启写事务。 |
+| `src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts` 的 `pendingSettlement` 及会话自身提交队列 | `catch` 记录日志不能吞掉交接失败。区分已拒绝且未产生变更的操作和产生未保存进度的错误；后者保留失败状态，直到核对或修复成功。 |
+| `src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts` 的 `flushToIdb` | 处理 `false` 和异常；覆盖未被调用方 `await` 的自动保存。串行化同一宿主存档的写入，最终保存必须在旧写完成之后。 |
 
-- **`HEARTBEAT_INTERVAL_MS = 1500`**：主控标签每 `1.5s` 刷新一次 `heartbeatAtMs` 与 `expiresAtMs`（由独立定时器或 Worker 脉冲顺带驱动，即使主标签切到后台仍能维持心跳）。
-- **`LEASE_TTL_MS = 4500`**：连续 3 次心跳未更新且无活跃异标签 Web Lock 持有者时，判定原主标签已崩溃或被强关。
-- **`HANDOVER_DRAIN_TIMEOUT_MS = 800`**：发起 `PREEMPT_REQUEST` 后等待原主标签排空回传 `YIELD_ACK` 的最大宽限时间；若原标签在 `15ms` 内回传 `YIELD_ACK` 则立即接管，若原标签卡死超过 `800ms` 则新主标签直接递增 `leaseEpoch` 强制夺锁并从双银行 CAS 最新完好快照恢复。
-- **F5 单标签刷新零弹窗优化**：主控标签触发 `pagehide` / `beforeunload` 时，在完成同步/最终快照标记后，将自身 `TabLeaseRecordV41` 的 `expiresAtMs` 置为 `0`（主动释权），使 F5 刷新后的新页面 `0ms` 无缝直通，绝不误弹「检测到另一标签页」提示。
+**登记规则：** 逻辑操作在被接受时登记，而不是等到最后一次写盘才登记。保留已有串行队列，补充可等待的完成结果。任务派生的写入必须纳入同一完成范围；队列读一次尾 Promise 不足以覆盖后来派生的任务。等到业务任务结束、所有存储事务 `complete` 或明确失败后才可撤销会话。IDB 单条请求 `success` 不代表事务已提交。
 
-## 4. 状态机设计与双库同步世代写栅栏（Epoch Write Fence）
+### 5.2 一次移交的执行顺序
 
-### 4.1 标签页生命周期五态机（FSM）
+1. **预检。** 只在 `ACTIVE` 且持久化后端可重读时接受；角色切换、导入、死亡处理等不可中断阶段先拒绝。专家模式只允许经过验证的安全点（首版限定非战斗、无待处理死亡的庇护所）；无法证明安全就拒绝。`shellChronicleStateSyncV4.ts` 现有路径会恢复存活角色满血，不得把普通加载当作战斗断点。
+2. **同步封入口。** 第一次 `await` 前设置 `SAVING`，记录玩家原暂停和音频状态；禁用输入、自动保存生产者、离线领取与新结算。停止 `Game.timerId`、Stage8 Worker 脉冲和舞台驱动，暂停音频；晚到 tick、渲染回调和 `restartLoopTimer()` 都要检查当前阶段。
+3. **排空。** 等待已接受的掉落、升级、买回、工坊、切角尾任务、离线核销、会话提交和旧宿主保存。允许这些任务持原凭据完成，不允许任意 `SAVING` 调用写盘。若捕获角色状态会派生 V41 同步，先执行捕获并等待同步，避免最终保存又触发未跟踪任务。
+4. **最终保存。** 固定最后活动时间与未领取离线秒数，确认 V41 已提交且最新仓库可从磁盘恢复，再执行一次宿主最终保存并检查布尔结果。复核无尾任务、无未解决失败、活动槽与摘要匹配；必要时从持久化后端回读而非读缓存。不为了交接空增 `rev` 或消费 RNG。
+5. **撤销与释放。** 失效旧会话、停用生命周期写入、进入 `SUSPENDED`，结束锁回调。确认请求完成后再发 `RELEASED`。若请求方中途关闭，仍完成已开始的安全保存；原页可重新竞争锁，不自动恢复旧内存。
 
-```mermaid
-stateDiagram-v2
-  [*] --> BOOT_PROBING
-  BOOT_PROBING --> ACTIVE_LEADER: "无存活租约 / 本标签自续期"
-  BOOT_PROBING --> PARKED_STANDBY: "检测到其他标签持有存活租约"
+### 5.3 失败分支
 
-  PARKED_STANDBY --> ACQUIRING_HANDOVER: "玩家点击 [在此标签页接管征战]"
-  ACQUIRING_HANDOVER --> ACTIVE_LEADER: "收到 YIELD_ACK 或 800ms 超时夺锁 + 双库重水合完成"
-  ACQUIRING_HANDOVER --> PARKED_STANDBY: "并发三开争抢落败"
+| 失败点 | 原窗口 | 请求窗口 |
+| --- | --- | --- |
+| 未通过预检 | 保持原状态，说明原因 | 退回待机 |
+| 队列失败、CAS 冲突、磁盘满、保存返回 `false`、内存回退 | 保留锁与现场，冻结有风险的操作；明确原因。仅重试可安全重试的保存，不重放已提交掉落、不强行覆盖冲突。核对成功后可继续移交或按原暂停状态恢复一次 | 不开钟、不读取旧档继续游戏 |
+| 事务尚未结束或页面被冻结 | 不宣布完成，不因超时撤销 | 提示等待或重试；不能把无回复当崩溃 |
+| 获锁后恢复失败 | 已移交的旧页保持暂停 | 禁写、不开钟；提供重读或已有恢复流程，清理所有任务后才能放弃锁 |
+| 真正崩溃、强杀 | 不依赖卸载回调 | 仅实际获锁后读盘；无正常交接证明时不显示“无损移交” |
 
-  ACTIVE_LEADER --> DRAINING_YIELD: "收到更高世代 PREEMPT_REQUEST"
-  DRAINING_YIELD --> YIELDED_SUSPENDED: "停钟 + 排空 V41 队列 + 最终 flushToIdb + 发送 YIELD_ACK"
+## 6. 后台挂机与页面生命周期
 
-  YIELDED_SUSPENDED --> ACQUIRING_HANDOVER: "玩家点击 [切回此标签页继续挂机]"
-```
+- `visibilitychange`：隐藏不是移交。仅当前 `ACTIVE` 会话按现有规则记录心跳、保存；可见时再次检查会话后才允许恢复音频和结算。`SAVING`、待机、已暂停均不得产生新结算。
+- 离线收益：沿用原有时长阈值和上限。统一核对 `ceremonyAndStageUiController.ts` 的启动与恢复入口；`settleOfflineSecondsIntoV41V4()` 当前返回 `void`，需把异步完成结果纳入登记。交接前已核销的区间不得再次领取，未核销的余额和时间边界一并保存。不得把等待接管时长单独再奖励一次。
+- `pagehide` / `beforeunload`：仅当前活跃页尽力保存，不假设浏览器等待异步完成，不提前释放仍有事务的锁。平时依赖已有自动保存和关键操作及时持久化。刷新按新页面重新获锁，允许短暂等待。
+- BFCache：`pagehide.persisted` 时立即禁止继续驱动游戏；若能完成安全排空再释锁，否则保留保护，不承诺冻结期间可接管。`pageshow.persisted` 恢复时先保持冻结，核对原持锁回调和会话仍有效、无未完成移交才可恢复；否则彻底重启并重新获锁。休眠恢复不根据墙钟差判断失权。
 
-各状态下子系统启停矩阵：
+## 7. 平台能力与降级
 
-| 状态 | 25fps 战斗时钟 & Worker | Canvas 舞台渲染 | Web Audio 音效 | 双库写入权限 (`canWrite`) | 切前后台离线结算 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **`BOOT_PROBING`** | 关闭 | 未启动 | 未激活 | **禁止** | 禁止 |
-| **`PARKED_STANDBY`** | 关闭 | 静态休眠 (0 FPS) | 静音挂起 | **禁止** | 禁止 |
-| **`ACQUIRING_HANDOVER`** | 关闭（等待重水合） | 过渡遮罩 | 静音挂起 | **禁止（重水合完开启）** | 禁止 |
-| **`ACTIVE_LEADER`** | **正常运行** | **正常渲染** | **正常播放** | **允许（需校验 `epoch`）** | **正常累计与核销** |
-| **`DRAINING_YIELD`** | **立即冻结停步** | 冻结末帧 | 立即 `suspend()` | **仅允许当次排空尾写** | 禁止新增累计 |
-| **`YIELDED_SUSPENDED`** | 关闭 | 静态休眠 (0 FPS) | 静音挂起 | **永久禁止（直至重接管）** | 禁止 |
+| 实际能力 | 首版行为 |
+| --- | --- |
+| 同存储分区 Web / PWA，有 Web Locks 和广播 | 完整单活与协商移交。按实际 API 调用结果判断，不能只检查属性存在。 |
+| 有 Web Locks，无广播 | 保持排他保护。第二窗口只提供“请先在原窗口保存并关闭，再重试”，不提供远程移交。 |
+| `file://`、受限 WebView 或隐私模式 | 分别验证锁、广播、持久化是否可用且覆盖同一份数据；捕获 `SecurityError` 等异常。支持时沿用上面路径，不因 URL 推断安全。 |
+| 无可靠锁且可能共享持久化数据 | 首版不提供写入型启动或主动接管；展示限制、重试及切换受支持环境的指引，不白屏、不静默放行。若该平台必须可玩，原生互斥或事务级保护是该平台发布前置条件。 |
+| Tauri / Capacitor | 验证进程、多窗口、多个 WebView 与存档目录范围。能证明原生独占才允许用原生机制替代；单窗口外观不是证明。 |
+| 仅内存后端 | 不把内存成功当作可交接存档。沿用明确标识的临时会话策略，不承诺刷新恢复或跨窗口接管。 |
 
-### 4.2 同步世代写栅栏（`assertTabLeaseWriteAllowed`）—— 封死僵尸标签的最后一道铁闸
+兼容路线：若后续需要无 Web Locks 的共享写入，必须使所有权校验与被保护数据的写入在同一存储事务或同一原生排他边界内完成，并覆盖两个存储路径。单独建立一张租约表或增加心跳不足以保护其他数据库。平台验证失败时不得把原有单文件可玩性回退当作已验收；发布前明确补齐保护或调整支持范围。
 
-浏览器异步任务（如 `IndexedDB` 事务回调、被系统挂起 10 分钟后恢复的 `Promise.then` 或定时器尾帧）可能在标签页失去 Leader 身份后才执行。为此设计**零异步间隙的同步写栅栏**：
+## 8. 开发顺序与交付条件
 
-```ts
-export function canCurrentTabWriteStorage(): boolean {
-  // 1. 内存状态机必须处于 ACTIVE_LEADER 或正在执行最终排空的 DRAINING_YIELD
-  if (this.state !== 'ACTIVE_LEADER' && this.state !== 'DRAINING_YIELD') {
-    return false;
-  }
-  // 2. 同步读取 localStorage 最新权威租约，核验 holderTabId 与 leaseEpoch
-  const latest = this.readRawLeaseSync();
-  if (!latest) return true; // 单实例无 LS 降级模式
-  if (latest.holderTabId !== this.tabId || latest.leaseEpoch !== this.currentEpoch) {
-    // 发现自身已被更高世代抢占 -> 立即自降级为 YIELDED_SUSPENDED 并阻断写盘！
-    this.forceDemoteToSuspendedSync(latest);
-    return false;
-  }
-  return true;
-}
-```
+按顺序交付，每步同时加入对应测试。**先做“关闭原窗口后重试”的安全版本，再开放主动接管按钮。** 中间版本不得出现只发消息、不持锁，或保存失败仍能交接的窗口。
 
-**四大强制挂载点**：
-1. **`ChronicleRuntime.flushToIdb()` 入口第一行**：若 `!canCurrentTabWriteStorage()`，直接 `return false`，杜绝旧 `this.slots` 覆写 `PerpetualDuskChronicleDB_v4`。
-2. **`V41PersistenceGateway.commitEnvelopeCas()` 入口第一行**：若 `!canCurrentTabWriteStorage()`，直接返回 `{ status: 'TAB_LEASE_REVOKED', errorCode: 'TAB_LEASE_REVOKED' }`，杜绝推进 `PerpetualDuskChronicleDB_v41` 的 `rev`。
-3. **`visibilitychange` 监听器**：当 `!isActiveLeader()` 时，`document.hidden` 不调用 `flushToIdb`，`document.visibilityState === 'visible'` 不调用 `accrueOfflineSecondsFromClockGap` 与 `settleOfflineSecondsIntoV41V4`。
-4. **`pagehide` / `beforeunload` 监听器**：当 `!isActiveLeader()` 时，关闭已被接管的旧标签页执行 **0 磁盘写入**，绝不在临关窗口时把旧内存刷回数据库。
+| 阶段 | 先做什么 → 再做什么 | 准出条件 |
+| --- | --- | --- |
+| M0 基线与测试夹具 | 列出所有生产写入口、共享存储范围、时钟和恢复入口 → 准备两个角色、共享物品、专家角色、可控延迟与失败的存储替身 | 能区分读/写次数、业务失败、事务完成和内存成功；记录改造前单开、重启、离线基线 |
+| M1 最小单活 | 接入持锁生命周期与启动分流 → 封住无会话写入口 → 实现待机与手动重试 | TL-01～03、TL-10；两个冷启动仅一个可操作。此阶段无远程接管按钮 |
+| M2 保存闭环 | 完成操作登记、失败传播、停钟及恢复 → 验证双路径持久化与活动槽恢复 | TL-04～06、TL-09；先用本地测试触发排空，保存失败不释锁 |
+| M3 协商移交 | 接入定向协议、拒绝和超时提示 → 开放接管、重新加载与旧页保护 | TL-07～09、TL-11；三开不连续切换，往返切角仓库守恒 |
+| M4 生命周期与发布 | 验证离线、刷新、BFCache、强杀、无广播及各平台降级 → 跑现有回归与构建 | TL-01～14 全量复验；写明浏览器、平台、实测限制和未支持范围，不以构建代替运行验证 |
 
-## 5. 五大高危边界场景处理规范
+**回退边界：** 若主动交接不稳定，撤下接管入口，保留 M1 排他锁、待机、关闭后重试和存档检查。不得通过取消写保护或放宽超时恢复可用性。发布新旧版本混用前提示保存并关闭旧页面。
 
-### 5.1 场景一：单标签玩家笔记本合盖休眠 2 小时后唤醒（防误自锁）
-- **风险**：合盖 2 小时期间定时器冻结，`localStorage` 中的 `expiresAtMs` 早已过期；唤醒瞬间若误判为租约失效自踢，会导致单标签玩家莫名被暂停。
-- **解法**：唤醒或心跳检查时，只要 `latest.holderTabId === this.tabId && latest.leaseEpoch === this.currentEpoch`（说明休眠期间**没有任何其他标签页介入抢占**），主控标签直接**原位自续期**刷新 `expiresAtMs`，随后正常执行 2 小时离线挂机收益核销。
+## 9. 验收矩阵
 
-### 5.2 场景二：A → B 接管换职业入库 → A 再次接管切回（来回乒乓接管）
-- **风险**：标签 1 原本停在法师页面（内存残留旧 `_domainVaultByDomain` 与旧 `ChronicleRuntime.slots`）；玩家在标签 2 接管后切换为刺客、刷出 3 件符语底材存入共享仓库并升了 2 级，随后又点回标签 1 点击「切回此标签页继续挂机」。
-- **解法**：`YIELDED_SUSPENDED -> ACTIVE_LEADER` 重接管时，**严禁仅恢复 `Game.paused = false`**！必须执行完整 `rehydrateAllRuntimeFromDiskV41()`：
-  1. 清空本标签内存 `_domainVaultByDomain`；
-  2. 重新执行 `ChronicleRuntime.reloadFromRollingBuffersV4()` 拉取最新 `slots`、`activeSlotId`、`realms` 与 `lastLiveHeartbeatAtMs`；
-  3. 重新从 `PerpetualDuskChronicleDB_v41` 加载当前 `activeSlotId` 的最新信封，重建 `V41LiveSession` 与 `SimBattleWorldV4`；
-  4. 刷新全量 UI 面板（行囊、共享仓库、圣杯、技能树、舞台立绘），再重启 25fps 时钟。
+确定性测试拟新增 `scripts/v41/test_v41_tab_lease_preemption.mjs`，接入 `npm run test:v41-tab-lease`。注入可控锁、消息总线和延迟事务，按事件顺序断言，不依赖真实睡眠。真实浏览器使用**同一浏览器上下文、同源、同一存储分区**的多个页面；另用独立上下文作隔离对照。测试数据只用临时档。
 
-### 5.3 场景三：三个及以上标签页在同一毫秒并发点击「接管」
-- **风险**：标签 2 与标签 3 同时向标签 1 发送 `PREEMPT_REQUEST`。
-- **解法**：
-  - 支持 `navigator.locks` 时，夺锁过程放入同一个排他锁队列串行化；
-  - 写入 `TabLeaseRecordV41` 时校验 `nextEpoch === currentRecord.leaseEpoch + 1`，写后立即回读校验 `readRawLeaseSync()?.holderTabId === this.tabId`；竞争落败方自动退回 `PARKED_STANDBY` 并刷新显示新胜出标签的角色摘要。
+| 编号 | 操作与故障注入 | 必须观察到的结果 |
+| --- | --- | --- |
+| TL-01 | 两页同时冷启动；再打开并关闭第三页 | 仅一页进入游戏；其他页零游戏存档读写、零战斗时钟、零离线核销 |
+| TL-02 | 单开新档、第二角色、专家角色；模拟读盘失败 | 真空档仅初始化一次；正确恢复实际槽；读失败不写空档 |
+| TL-03 | 待机/已移交页触发初始 Gateway、直接 CAS、清空、导入、生命周期及迟到回调 | 写入被拒，镜像、名册、`rev` 和物品均不变；同页旧任务不能借新会话执行 |
+| TL-04 | Boss 掉落、升级及旧宿主写入在途，延迟最终事务 5 秒 | 事务完成前新页不启动；事件顺序为封入口 → 排空 → 最终提交 → 释锁 → 获锁 → 重读 → 开钟 |
+| TL-05 | 分别注入结算异常被捕获、CAS 冲突、`false`、事务 abort、仅内存成功 | 均不发成功通知；原页持锁，可处理错误；重试不重复掉落或启动第二个时钟 |
+| TL-06 | V41 已成功、宿主失败；再模拟两次提交之间强杀 | 正常路径拒绝交接；强杀路径按可用快照恢复或明确报错，不自动覆盖异常档，不断言跨库原子性 |
+| TL-07 | A → B 切同域第二角色并入库 → A 重载接回；再跨域切换 | 活动槽正确；逐项比对等级、背包、钱包、圣杯、共享仓库及 `itemUid` 数量，域间不串档 |
+| TL-08 | B/C 同时请求；重复、乱序、丢弃回复；请求方中途关闭 | 同一原主只排空一次；最多一页持锁，落败方不再抢；无主后可手动重试 |
+| TL-09 | 专家残血战斗、死亡处理中、安全庇护所分别请求 | 前两者拒绝且不重置战斗或 RNG；仅已验证安全点允许切换 |
+| TL-10 | 无广播、无锁、API 抛异常、`file://` 实包 | 有锁无广播可关闭后重试；无保护不进入共享写模式；界面可解释、无白屏 |
+| TL-11 | 原窗口冻结不回消息，随后恢复；另测直接强杀 | 冻结仍持锁时不可抢占；真正释放后允许手动恢复；旧窗口恢复不能覆盖新进度 |
+| TL-12 | 后台挂机 30 分钟、模拟合盖 2 小时、交接时刚好触发离线领取 | 无心跳误踢；与单开基线对照，符合上限的同一区间只核销一次 |
+| TL-13 | 连续刷新、前进后退、`pageshow.persisted`、关闭已移交页 | 无双写、重复监听或重复时钟；确认实际命中 BFCache 才算该路径通过 |
+| TL-14 | 正常移交后故意返回错误槽、过旧版本或损坏快照 | 启动保持暂停，不发布错误会话、不写默认档；提供重读或恢复入口 |
 
-### 5.4 场景四：专家模式（Hardcore）高压战斗中途切标签接管（防强退免死套利）
-- **风险**：玩家在专家模式残血（如 15% HP）遭遇首领重击前，试图通过新标签接管重置战斗波次免费回满血。
-- **解法**：
-  - 原主标签收到 `PREEMPT_REQUEST` 时，先将当前实时战斗帧的 `Game.combat.hero.hp`、`mana`、冷却与 `V41LiveSession` 的 `runtime.life / rng` 原值同步封存落盘；
-  - 新主标签重水合后，精确继承移交帧的真实剩余生命比率与 RNG 游标，既不会在移交瞬间暴毙，也不会凭空刷满血条或改变掉落序列。
+### 发布检查
 
-### 5.5 场景五：原主标签页崩溃或进程被强杀（无 `YIELD_ACK`）
-- **解法**：
-  - 若浏览器支持 `navigator.locks`，原标签崩溃瞬间浏览器内核自动释放排他锁，新标签 `0ms` 感知无主；
-  - 若降级至 `localStorage` 模式，超过 `LEASE_TTL_MS (4500ms)` 或排空等待满 `HANDOVER_DRAIN_TIMEOUT_MS (800ms)` 无响应后，新标签直接以 `currentEpoch + 1` 覆写租约，并依靠双库既有的 Dual-Bank `A/B` `CRC32` / `SHA-256` 校验自动回退至崩溃前最后一次完整提交的事务点。
-
-## 6. 模块拆分、文件预算与核心接口契约
-
-严格遵循 `check_v4_code_hygiene.mjs`（单文件 `<= 600` 行、`<= 24 KB`，`src/core-sim/v4/**` 零 DOM 全局）：
-
-| 文件路径 | 所属层级 | 新增/修改 | 行数预算 | 核心职责 |
-| :--- | :--- | :--- | :--- | :--- |
-| `src/storage-adapter/v41/tabLeaseTypesV41.ts` | Layer 2 存储适配 | **新增** | ~95 行 | 租约状态枚举、广播消息联合类型、世代写栅栏接口 `ITabLeaseFenceV41`、时间常数定义 |
-| `src/storage-adapter/v41/tabLeaseCoordinatorV41.ts` | Layer 2 存储适配 | **新增** | ~280 行 | `BroadcastChannel` + `navigator.locks` + `localStorage` 三层协调器、同步写栅栏、多标签内存模拟宿主 `createSimulatedTabBusHostV41()` |
-| `src/ui-shell/components/TabLeaseTakeoverModal.tsx` | Layer 4 界面组件 | **新增** | ~90 行 | 哥特暗黑风「待机接管确认弹层」与「已移交休眠帷幕」双态模态框组件（无任何底层术语暴露） |
-| `src/ui-shell/controllers/v41TabLeaseUiController.ts` | Layer 4 界面控制 | **新增** | ~220 行 | 启动预检编排、排空落盘回调、双库全量重水合（`rehydrateAllFromDisk`）、时钟/音频/渲染启停控制 |
-| `src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts` | Layer 1 核心门面 | 微改 (+12 行) | 保持 `< 24 KB` | 注入纯函数 `storageWriteGuard?: () => boolean`，在 `flushToIdb()` 顶部校验栅栏，并暴露 `reloadFromStorageV4()` |
-| `src/ui-shell/controllers/v41SanctuaryController.ts` | Layer 4 界面控制 | 微改 (+28 行) | 保持合规 | 在 `makeGatewayForAdapter.commitEnvelopeCas` 接入写栅栏；导出重接管时的 `_domainVaultByDomain` 重置与会话重水合函数 |
-| `src/ui-shell/controllers/ceremonyAndStageUiController.ts` | Layer 4 界面控制 | 微改 (+8 行) | 保持合规 | `visibilitychange` 与 `pagehide` 仅在 `isTabLeaseActiveLeader()` 为 `true` 时执行落盘与离线时长核销 |
-| `src/ui-shell/index.ts` | Layer 4 启动入口 | 微改 (+15 行) | 保持合规 | 在 `ChronicleRuntime.init()` 前挂载 `bootV41TabLeaseGuard()`，按返回状态决定直通启动或停泊待机 |
-| `scripts/v41/test_v41_tab_lease_preemption.mjs` | 自动化验收门禁 | **新增** | ~360 行 | 8 大并发场景（休眠自续、排空接管、僵尸拦截、乒乓共享仓库守恒、崩溃夺锁、三开风暴、降级容错）确定性回归门禁 |
-
-### 6.1 协调器核心接口定义
-
-```ts
-export type TabLeaseLifecycleStateV41 =
-  | 'BOOT_PROBING'
-  | 'PARKED_STANDBY'
-  | 'ACQUIRING_HANDOVER'
-  | 'ACTIVE_LEADER'
-  | 'DRAINING_YIELD'
-  | 'YIELDED_SUSPENDED';
-
-export type TabBusMessageV41 =
-  | { readonly type: 'PREEMPT_REQUEST'; readonly requesterTabId: string; readonly nextEpoch: number; readonly sentAtMs: number }
-  | { readonly type: 'YIELD_ACK'; readonly fromTabId: string; readonly acceptedEpoch: number; readonly flushedV41Rev: number; readonly flushedCrc32: string }
-  | { readonly type: 'LEADER_HEARTBEAT'; readonly lease: TabLeaseRecordV41 };
-
-export interface TabLeaseCallbacksV41 {
-  /** 原主标签收到抢占时触发：冻结时钟、排空在途队列、执行最终落盘并返回最新摘要 */
-  onDrainAndFlushBeforeYield(): Promise<{ readonly flushedV41Rev: number; readonly flushedCrc32: string }>;
-  /** 新主标签获锁后触发：从双库全新重读名册、信封与共享仓库，完成后启动时钟 */
-  onRehydrateAndResumeAsLeader(leaseEpoch: number, isInitialBoot: boolean): Promise<void>;
-  /** 状态切换通知 UI 更新遮罩与顶栏徽标 */
-  onStateChanged(state: TabLeaseLifecycleStateV41, activeLeaderInfo: TabLeaseRecordV41 | null): void;
-  /** 心跳采样当前挂机角色摘要 */
-  readCurrentHeroSummary(): TabLeaseRecordV41['activeHeroSummary'];
-}
-```
-
-## 7. 交互体验与哥特视觉呈现规范
-
-面向玩家的界面严格屏蔽 `CAS`、`Epoch`、`IndexedDB`、`BroadcastChannel` 等技术词汇，保持庇护所暗金羊皮纸沉浸质感（`#0d0b09` / `#d4af37`）：
-
-1. **新开第二标签待机面板（`PARKED_STANDBY`）**：
-   - **标题**：`🕯 庇护所编年史正在另一窗口运行`
-   - **正文摘要**：动态显示原标签实时广播的角色卡片，例如：`当前征战先驱：【Lv.42 暮火刺客 · 凤凰武学】｜普通模式 · 噩梦第 3 幕（存档受单活契约保护中）`。
-   - **说明提示**：`为防止多窗口同时读写导致角色等级回档或共享仓库装备覆盖，同一时刻仅允许一个活跃征战窗口。`
-   - **操作按钮**：
-     - 主按钮（琥珀流光 `ruin-btn-ember`）：`⚡ 在此标签页接管征战（原窗口将自动安全保存并暂停）`
-     - 辅助提示：`若无需切换窗口，可直接关闭本标签页返回原挂机页面。`
-2. **原标签被接管后的休眠帷幕（`YIELDED_SUSPENDED`）**：
-   - 全屏半透明毛玻璃暗幕（`z-[98] bg-black/85 backdrop-blur-sm`），暂停舞台 Canvas 重绘与全部音效；
-   - **标题**：`🛡 征战进度已无损移交至新标签页`
-   - **正文**：`本窗口已完成最终存档封存并进入零耗电休眠态，关闭本页面不会丢失任何进度或装备。`
-   - **操作按钮**：`⚡ 切回此标签页继续挂机`（点击后反向执行同一套三步排空重水合握手，随时可在多个打开的标签间无损接力）。
-3. **顶栏存储徽标微提示**：
-   - 在现有存储状态徽标旁附加轻量状态点：`● 单活守护`，让玩家明确知晓当前窗口拥有权威写盘权。
-
-## 8. 自动化验收门禁与回归矩阵（`npm run test:v41-tab-lease`）
-
-新增独立验收脚本 `scripts/v41/test_v41_tab_lease_preemption.mjs` 并并入 `package.json`，在不依赖外部真实浏览器的前提下，通过共享 `SimulatedIdbHostV41` 与内存广播总线模拟多标签页并发时序，覆盖以下 **8 项硬性断言**：
-
-| 用例编号 | 测试场景 | 通过判据（硬断言） |
-| :--- | :--- | :--- |
-| **TL-01** | 单标签冷启动 + 模拟笔记本合盖休眠 2 小时后唤醒 | 首次启动直进 `ACTIVE_LEADER`；休眠 2h 后自续期成功（`epoch=1` 不变、零弹窗自锁），离线 2h 奖励精准核销 1 次 |
-| **TL-02** | 标签 1 挂机中，打开标签 2 不点接管直接关闭标签 2 | 标签 2 停留在 `PARKED_STANDBY`，对 `DB_v4` 与 `DB_v41` 产生 **0 次写操作**；关闭标签 2 触发 `pagehide` 亦产生 **0 次写操作**；标签 1 全程零中断 |
-| **TL-03** | 标签 1 有在途首领掉落与升级未落盘时，标签 2 点击接管 | 标签 1 先完成在途 `settle_wave_loot_v41` 与 `flushToIdb` 再发 `YIELD_ACK`；标签 2 重水合后角色等级、背包新增暗金、`rev` 与 `CRC32` 与标签 1 末帧 **100% 逐位一致** |
-| **TL-04** | 僵尸标签晚到写盘注入攻击 | 标签 1 移交进入 `YIELDED_SUSPENDED` 后，人工强行调用标签 1 的 `flushToIdb()`、`v41.commitIntent()`、`visibilitychange` 与 `pagehide` -> 同步写栅栏 **100% 拦截**，双库 `rev` 与内容零变化 |
-| **TL-05** | 双职业乒乓接力与共享仓库守恒（`Tab1 法师 -> Tab2 接管切刺客存底材 -> Tab1 重接管切回法师`） | 法师等级、刺客等级、刺客存入共享仓库的符语底材、双方各自钱包符文与圣杯并集 **100% 完整保留**，零回档、零同 `itemUid` 克隆 |
-| **TL-06** | 专家模式（Hardcore）残血帧中途接管反作弊校验 | 标签 1 专家角色在 `32% HP` 时被标签 2 接管 -> 标签 2 重水合后生命仍为 `32% HP` 且四流 `rng` 游标连续，无法通过切标签刷满血或改命重骰 |
-| **TL-07** | 标签 1 模拟崩溃失联（不回 `YIELD_ACK`）+ 三标签同时抢锁风暴 | 标签 2 在 `800ms` 超时窗口后安全夺锁恢复至最新完好 Dual-Bank 快照；`Tab 2` 与 `Tab 3` 同帧并发抢锁时严格仅 1 个晋升 `ACTIVE_LEADER`、`leaseEpoch` 严格单调递增 |
-| **TL-08** | `file://` 单文件无 `navigator.locks` / 无 `BroadcastChannel` 降级与全量 21 项既有门禁回归 | 屏蔽 `navigator.locks` 与 `BroadcastChannel` 后零异常运行；既有 `check:v4-hygiene`、`test:v41-m4`、`test:v41-regression`、`vite build` 与 `build:singlefile` 全部保持 GREEN |
+1. 在 `package.json` 注册新门禁后执行 `npm run test:v41-tab-lease`；另执行 `npm run check:v4-hygiene`、`npx tsc --noEmit`、`npm run test:v41-m4`、`npm run test:v41-regression`、`npm run build`、`npm run build:singlefile`。仓库已有发布门禁仍按原要求执行。
+2. 至少在真实 Chromium 验证多页、锁持有期、慢事务、后台、刷新与崩溃。对承诺支持的 Firefox、WebKit、PWA、离线文件和原生容器分别核对 §7。无法自动化的按表手测；模拟事件不能证明真实冻结或 BFCache 命中。
+3. 留存浏览器版本、运行协议、实际后端、持锁/释锁与提交顺序、恢复前后摘要和失败原因，不记录完整玩家存档。将每项标为通过、失败或未验证；任何共享写入绕过、正常移交丢进度、保存失败仍释锁均阻断发布。

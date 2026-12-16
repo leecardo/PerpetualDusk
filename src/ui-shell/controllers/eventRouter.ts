@@ -49,6 +49,7 @@ import {
 } from '../../core-sim';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
+import { isTabLeaseActiveForClocks, setTabLeaseRestartClockHook } from './v41TabLeaseUiController';
 
 
 function SanctuaryBuildAndexHasSuspended(sbc: any): boolean {
@@ -155,13 +156,20 @@ export function switchMainTab(tabId) {
 }
 
 export function restartLoopTimer() {
+  if (!isTabLeaseActiveForClocks()) {
+    if (Game.timerId) {
+      clearInterval(Game.timerId);
+      Game.timerId = null;
+    }
+    return;
+  }
   if (typeof Stage8Runtime !== 'undefined') {
     Stage8Runtime.restartAntiThrottleClock();
   }
   if (Game.timerId) clearInterval(Game.timerId);
   const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
   Game.timerId = setInterval(() => {
-    if (Game.paused) return;
+    if (Game.paused || !isTabLeaseActiveForClocks()) return;
     const vsyncActive = Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic';
     if (vsyncActive) return;
     const steps = Game.speedMult === 5 ? 2 : 1;
@@ -173,12 +181,13 @@ export function restartLoopTimer() {
   const intervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
   const ticksPerStep = Game.speedMult === 5 ? 2 : 1;
   Game.timerId = setInterval(() => {
-    if (Game.paused) return;
+    if (Game.paused || !isTabLeaseActiveForClocks()) return;
     for (let i = 0; i < ticksPerStep; i++) stepSingleTick();
     renderHud();
     renderBattleDynamic();
   }, intervalMs);
 }
+setTabLeaseRestartClockHook(restartLoopTimer);
 
 export function bindAllEvents() {
   // 主导航切换 + 顶栏右侧独立【📖 圣典】按钮唤醒（防止 btnTopOpenCodex 冒泡回 mainTabNav 导致切不回征战页）

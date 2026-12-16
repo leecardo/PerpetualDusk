@@ -24,15 +24,23 @@ export interface StoragePartitionMirror {
   items: any[];
 }
 
+export type RollingBufferLoadOutcome =
+  | { readonly status: 'OK'; readonly bundle: RollingBufferBundle }
+  | { readonly status: 'EMPTY' }
+  | { readonly status: 'CORRUPT'; readonly errorCode: string }
+  | { readonly status: 'READ_ERROR'; readonly errorCode: string };
+
 export interface IStorageAdapter {
   readonly kind: StorageBackendKind;
   readonly displayLabel: string;
+  readonly isPersistentBackend?: boolean;
   init(): Promise<boolean>;
   loadSlot<T = any>(slotId: string): Promise<T | null>;
   saveSlot<T = any>(slotId: string, slotData: T): Promise<boolean>;
   deleteSlot(slotId: string): Promise<boolean>;
   listSlots<T = any>(): Promise<T[]>;
   loadRollingBuffer(tag: 'A' | 'B'): Promise<RollingBufferBundle | null>;
+  loadRollingBufferDetailed?(tag: 'A' | 'B'): Promise<RollingBufferLoadOutcome>;
   saveRollingBuffer(
     tag: 'A' | 'B',
     bundle: RollingBufferBundle,

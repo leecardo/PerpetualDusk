@@ -250,6 +250,11 @@ export async function executeImportArchiveOnChronicleV4(cr: any, rawStr: string)
 }
 
 export async function executeWipeAllOnChronicleV4(cr: any): Promise<boolean> {
+  const wiped = await cr.getStorageAdapter().wipeAll();
+  if (!wiped) {
+    showToast('清空存档被拒绝或写入失败，已保留原现场', 'error');
+    return false;
+  }
   cr.armedDeleteSlotId = null;
   cr.armedPureReset = false;
   cr.unclaimedOfflineSeconds = 0;
@@ -259,7 +264,6 @@ export async function executeWipeAllOnChronicleV4(cr: any): Promise<boolean> {
   cr.activeSlotId = '';
   resetTransientStageAndGambleOnWipeV4();
   cr.loadSlotIntoLiveGame('', true);
-  await cr.getStorageAdapter().wipeAll();
   await cr.flushToIdb(true);
   getUiHooks().hideModalById('wipeAllChronicleModal');
   getUiHooks().openCampfireHall();

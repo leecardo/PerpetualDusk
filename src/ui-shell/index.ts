@@ -33,6 +33,19 @@ import {
   bindAllEvents, switchMainTab, closeTopHeaderDrawers,
   restartLoopTimer, syncWorkshopTabStyles
 } from './controllers/eventRouter';
+import {
+  bootPerpetualDuskWithTabLease,
+  evaluateTakeoverPrecheckV41,
+  getActiveTabLeaseCoordinator,
+  isTabLeaseActiveForClocks,
+  isTabLeaseOverlayBlocking,
+  resetTabLeaseUiControllerForTest,
+  runSafeHandoffDrainAndSaveV41,
+  setDeathSettlementInFlightForLease,
+  stopAllGameClocksForLease,
+  type BootWithTabLeaseOptions,
+} from './controllers/v41TabLeaseUiController';
+import type { TabLeaseUiSnapshotV41 } from '../storage-adapter';
 
 export {
   AppShell,
@@ -75,6 +88,15 @@ export {
   closeTopHeaderDrawers,
   restartLoopTimer,
   syncWorkshopTabStyles,
+  bootPerpetualDuskWithTabLease,
+  evaluateTakeoverPrecheckV41,
+  getActiveTabLeaseCoordinator,
+  isTabLeaseActiveForClocks,
+  isTabLeaseOverlayBlocking,
+  resetTabLeaseUiControllerForTest,
+  runSafeHandoffDrainAndSaveV41,
+  setDeathSettlementInFlightForLease,
+  stopAllGameClocksForLease,
 };
 
 export function renderAppShellSsrHtml(): string {
@@ -223,7 +245,11 @@ export function wireFourLayerPorts(): void {
   });
 }
 
-export async function bootPerpetualDuskBrowserApp(): Promise<void> {
+let _browserGameUiBound = false;
+
+async function runLockedBrowserGameBootOnce(
+  handoffSummary: import('../storage-adapter').TabLeaseHandoffSummaryV41 | null,
+): Promise<import('../storage-adapter').TabLeaseBootResultV41> {
   if (typeof document !== 'undefined') {
     const appRoot = document.getElementById('app');
     if (appRoot) {
@@ -231,27 +257,48 @@ export async function bootPerpetualDuskBrowserApp(): Promise<void> {
     }
   }
 
-  // Unidirectional snapshot subscription: keep auto-equip badge & progressive UI synchronized on state changes
-  subscribeSimSnapshot(() => {
-    refreshAutoEquipButtonsUI();
-  });
-
-  Stage6Runtime.bindStage6Events();
-  Stage7Runtime.bindStage7Events();
-  Stage8Runtime.bindStage8Events();
-  Stage9Runtime.bindStage9Events();
-  RuinsUxRuntime.bindRuinsUxEvents();
-  bindAllEvents();
-  ChronicleRuntime.bindChronicleEvents();
-  SanctuaryBuildAndCodex.bindEvents();
-  HoradricDevInspector.bindEvents();
-  HoradricHoverTooltip.bindEvents();
-  bindV4TelemetryUiEvents();
-  bindV41SanctuaryUiEvents();
+  if (!_browserGameUiBound) {
+    _browserGameUiBound = true;
+    subscribeSimSnapshot(() => {
+      refreshAutoEquipButtonsUI();
+    });
+    Stage6Runtime.bindStage6Events();
+    Stage7Runtime.bindStage7Events();
+    Stage8Runtime.bindStage8Events();
+    Stage9Runtime.bindStage9Events();
+    RuinsUxRuntime.bindRuinsUxEvents();
+    bindAllEvents();
+    ChronicleRuntime.bindChronicleEvents();
+    SanctuaryBuildAndCodex.bindEvents();
+    HoradricDevInspector.bindEvents();
+    HoradricHoverTooltip.bindEvents();
+    bindV4TelemetryUiEvents();
+    bindV41SanctuaryUiEvents();
+  }
 
   await RealStageBridge.preloadNanoBananaAssets();
-  await ChronicleRuntime.init();
-  await initOrRestoreV41BrowserSession();
+  const hostInit = await ChronicleRuntime.init(undefined, {
+    allowEmptyInitWrite: !handoffSummary || !handoffSummary.hasActiveCharacter,
+  });
+  if (hostInit && !hostInit.ok) {
+    return {
+      ok: false,
+      errorCode: hostInit.errorCode ?? hostInit.status,
+      summaryMismatch: hostInit.errorCode === 'UNEXPECTED_EMPTY_ON_HANDOFF_RESTORE',
+      message: `宿主存档初始化或读取失败（${hostInit.status}${hostInit.errorCode ? `: ${hostInit.errorCode}` : ''}），已暂停启动以防覆盖原档。`,
+    };
+  }
+
+  const v41Init = await initOrRestoreV41BrowserSession(handoffSummary);
+  if (!v41Init.ok) {
+    return {
+      ok: false,
+      errorCode: v41Init.errorCode ?? v41Init.status,
+      message: v41Init.message ?? `V4.1 存档恢复失败（${v41Init.status}）`,
+      summaryMismatch: v41Init.summaryMismatch,
+    };
+  }
+
   HoradricDevInspector.runInvariantAudit(true);
   const activeStorageLabel = ChronicleRuntime.getStorageAdapter().displayLabel;
   pushLog(
@@ -260,5 +307,21 @@ export async function bootPerpetualDuskBrowserApp(): Promise<void> {
   );
   renderAll();
   SanctuaryBuildAndCodex.openCampfireHall();
-  restartLoopTimer();
+  return { ok: true };
+}
+
+export async function bootPerpetualDuskBrowserApp(
+  opts?: Partial<Omit<BootWithTabLeaseOptions, 'onAcquireAndBootGame'>>,
+): Promise<TabLeaseUiSnapshotV41> {
+  const g = globalThis as Record<string, any>;
+  const writeGate = opts?.writeGate ?? g.PerpetualDuskV41?.tabLeaseWriteGate;
+  const snap = await bootPerpetualDuskWithTabLease({
+    ...opts,
+    writeGate,
+    onAcquireAndBootGame: async (_owner, handoffSummary) => runLockedBrowserGameBootOnce(handoffSummary),
+  });
+  if (snap.phase === 'ACTIVE') {
+    restartLoopTimer();
+  }
+  return snap;
 }

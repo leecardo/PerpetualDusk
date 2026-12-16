@@ -8,6 +8,8 @@ export * from './casProtocolV41.js';
 export * from './archiveCodecV41.js';
 export * from './memoryAndIdbV41Adapter.js';
 export * from './tauriAndMiniGameV41Adapter.js';
+export * from './tabLeaseWriteGuardV41.js';
+export * from './tabLeaseCoordinatorV41.js';
 
 import { IndexedDbV41StorageAdapter, MemoryV41StorageAdapter } from './memoryAndIdbV41Adapter.js';
 import { MiniGameV41StorageAdapter, TauriFsV41StorageAdapter } from './tauriAndMiniGameV41Adapter.js';

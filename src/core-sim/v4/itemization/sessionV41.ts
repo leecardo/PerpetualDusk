@@ -46,19 +46,42 @@ export class V41LiveSession {
   private world: SimBattleWorldV4;
   private readonly catalog: ItemCatalogLookupV41;
   private readonly gateway: IV41PersistenceGateway | null;
+  private writeTokenCapturer: (() => (() => boolean) | null) | null = null;
+  private pendingWriteCount = 0;
+  private lastCommitError: string | null = null;
 
   public constructor(params: {
     readonly initialSession: V41SessionState;
     readonly catalog?: ItemCatalogLookupV41;
     readonly gateway?: IV41PersistenceGateway | null;
+    readonly captureWriteToken?: () => (() => boolean) | null;
   }) {
     this.catalog = params.catalog ?? M0_TEST_FIXTURE_CATALOG_V41;
     this.gateway = params.gateway ?? null;
+    this.writeTokenCapturer = params.captureWriteToken ?? null;
     this.session = params.initialSession;
     const ev = evaluateSessionCompilationV41(this.session, this.catalog);
     this.compiledLoadout = ev.compiledLoadout;
     this.compiledBuild = ev.compiledBuild;
     this.world = this.buildWorldFromSession(this.session, this.compiledLoadout);
+  }
+
+  public bindWriteTokenCapturer(fn: (() => (() => boolean) | null) | null): void {
+    this.writeTokenCapturer = fn;
+  }
+
+  public getLastCommitError(): string | null {
+    return this.lastCommitError;
+  }
+
+  public clearLastCommitError(): void {
+    this.lastCommitError = null;
+  }
+
+  public async waitForPendingWrites(): Promise<void> {
+    while (this.pendingWriteCount > 0) {
+      await this.writes;
+    }
   }
 
   private buildWorldFromSession(sess: V41SessionState, snap: CompiledLoadoutSnapshotV41): SimBattleWorldV4 {
@@ -98,19 +121,59 @@ export class V41LiveSession {
 
   public commitIntent(intent: IntentV41) {
     const submitted = this.session;
+    const capturedValidCheck = this.writeTokenCapturer ? this.writeTokenCapturer() : null;
+    const rejectedAtEnqueue = Boolean(this.writeTokenCapturer && !capturedValidCheck);
+    this.pendingWriteCount += 1;
     const result = this.writes.then(() => {
+      if (rejectedAtEnqueue || (capturedValidCheck && !capturedValidCheck())) {
+        const planned = planIntentV41(this.session, intent, this.catalog);
+        return {
+          ok: false,
+          status: 'LEASE_CONTENTION',
+          errorCode: 'LEASE_OWNER_MISSING_OR_REVOKED',
+          committedRev: this.session.rev,
+          planned,
+        };
+      }
       // Only rebase a fresh additive reward over unrelated local writes, never a stale or replayed claim.
       if (intent.kind === 'settle_wave_loot_v41' && intent.expectedRev === submitted.rev &&
           submitted.claimWatermark === this.session.claimWatermark && submitted.difficulty === this.session.difficulty) {
-        return this.commitNow({ ...intent, expectedRev: this.session.rev });
+        return this.commitNow({ ...intent, expectedRev: this.session.rev }, capturedValidCheck);
       }
-      return this.commitNow(intent);
+      return this.commitNow(intent, capturedValidCheck);
+    }).finally(() => {
+      this.pendingWriteCount = Math.max(0, this.pendingWriteCount - 1);
     });
     this.writes = result.then(() => undefined, () => undefined);
     return result;
   }
 
-  private async commitNow(intent: IntentV41): Promise<{
+  private async performGatewayCas(
+    draft: EnvelopeDraftV41,
+    isCapturedOwnerValid: (() => boolean) | null,
+  ): Promise<{ readonly ok: boolean; readonly status: string; readonly errorCode?: string }> {
+    if (!this.gateway) return { ok: true, status: 'COMMITTED' };
+    if (isCapturedOwnerValid && !isCapturedOwnerValid()) {
+      return { ok: false, status: 'LEASE_CONTENTION', errorCode: 'LEASE_SCOPE_REVOKED_BEFORE_CAS' };
+    }
+    let casRes: Awaited<ReturnType<IV41PersistenceGateway['commitEnvelopeCas']>>;
+    try {
+      casRes = await this.gateway.commitEnvelopeCas(draft, this.session.rev);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || 'CAS_TX_ABORTED');
+      this.lastCommitError = msg;
+      return { ok: false, status: 'CRASH_ABORTED', errorCode: msg };
+    }
+    if (casRes.status !== 'COMMITTED') {
+      if (casRes.status !== 'LEASE_CONTENTION') {
+        this.lastCommitError = casRes.errorCode ?? casRes.status;
+      }
+      return { ok: false, status: casRes.status, errorCode: casRes.errorCode ?? casRes.status };
+    }
+    return { ok: true, status: 'COMMITTED' };
+  }
+
+  private async commitNow(intent: IntentV41, isCapturedOwnerValid: (() => boolean) | null): Promise<{
     readonly ok: boolean;
     readonly status: string;
     readonly errorCode?: string;
@@ -138,20 +201,21 @@ export class V41LiveSession {
       },
     };
     const draft = toEnvelopeDraftV41(candidateWithWorld, nextRev);
-
-    if (this.gateway) {
-      const casRes = await this.gateway.commitEnvelopeCas(draft, this.session.rev);
-      if (casRes.status !== 'COMMITTED') {
-        return {
-          ok: false,
-          status: casRes.status,
-          errorCode: casRes.errorCode ?? casRes.status,
-          committedRev: this.session.rev,
-          planned,
-        };
-      }
+    const cas = await this.performGatewayCas(draft, isCapturedOwnerValid);
+    if (!cas.ok) {
+      return { ok: false, status: cas.status, errorCode: cas.errorCode, committedRev: this.session.rev, planned };
+    }
+    if (isCapturedOwnerValid && !isCapturedOwnerValid()) {
+      return {
+        ok: false,
+        status: 'LEASE_CONTENTION',
+        errorCode: 'LEASE_SCOPE_REVOKED_BEFORE_PUBLISH',
+        committedRev: this.session.rev,
+        planned,
+      };
     }
 
+    this.lastCommitError = null;
     this.session = candidateWithWorld;
     this.compiledLoadout = planned.compiledLoadout;
     this.compiledBuild = planned.compiledBuild;

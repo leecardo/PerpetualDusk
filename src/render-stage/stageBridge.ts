@@ -1927,7 +1927,20 @@ export const RealStageBridge: any = {
     });
     return units;
   },
+  pausedByTabLease: false,
+  stopLoopForTabLease() {
+    this.pausedByTabLease = true;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.narrativeTimerId) {
+      clearInterval(this.narrativeTimerId);
+      this.narrativeTimerId = null;
+    }
+  },
   startLoopOnce() {
+    if (this.pausedByTabLease) return;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.resizeCanvas();
     this.renderLoop();
@@ -1947,6 +1960,10 @@ export const RealStageBridge: any = {
   },
 
   renderLoop(rafTs) {
+    if (this.pausedByTabLease) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
     const checkNowMs = (typeof rafTs === 'number' && rafTs > 0) ? rafTs : nowMonotonicMs();
     if (Game.activeTab === 'character' || Game.activeTab === 'inventory') {

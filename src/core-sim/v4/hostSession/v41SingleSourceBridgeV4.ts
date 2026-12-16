@@ -35,6 +35,12 @@ import {
   computeV41AwareHeroSkillHitV4,
 } from './v41BridgeCombatProjectionV4.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
+import {
+  clearV41SettlementFailureV4,
+  enqueueTrackedSettlementV4,
+  getV41SettlementFailureV4,
+  waitForV41SettlementDrainV4,
+} from './shellLeaseRuntimeHooksV4.js';
 import { bindV41SessionAccessorForLiveWorldV4 } from './v4LiveSession.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
@@ -45,6 +51,9 @@ export {
   applyV41FullOverlayToHeroStatsV4,
   applyV41HeroIncomingHitDefenseV4,
   computeV41AwareHeroSkillHitV4,
+  waitForV41SettlementDrainV4,
+  getV41SettlementFailureV4,
+  clearV41SettlementFailureV4,
 };
 
 export const HERO_SLOT_LABELS_ZH_V41: Readonly<Record<HeroEquipSlotV41, string>> = Object.freeze({
@@ -226,26 +235,36 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>)
   st.v41AllyAuraCount = mercProj.allyAuraCount;
 }
 
-let pendingSettlement = Promise.resolve();
-function enqueueSettlement(work: () => Promise<void>): Promise<void> {
-  pendingSettlement = pendingSettlement.then(work).catch((err) => {
-    pushLog(`结算未完成：${err instanceof Error ? err.message : '存档写入失败'}`, 'text-red-300');
-  });
-  return pendingSettlement;
+function enqueueSettlement(work: () => Promise<void>, label = 'v41_settlement'): Promise<boolean> {
+  return enqueueTrackedSettlementV4(label, work);
 }
 
 // Serialize with progression so a level-up cannot plan against a pre-payment revision.
 export function commitMercBuybackV4(v41: V41LiveSession) {
-  const expectedRev = v41.getSession().rev;
-  const result = pendingSettlement.then(() => v41.commitIntent({ kind: 'buyback_merc_v41', expectedRev }));
-  pendingSettlement = result.then(() => undefined, () => undefined);
-  return result;
+  let buybackRes: Awaited<ReturnType<V41LiveSession['commitIntent']>> | null = null;
+  const run = enqueueSettlement(async () => {
+    const expectedRev = v41.getSession().rev;
+    buybackRes = await v41.commitIntent({ kind: 'buyback_merc_v41', expectedRev });
+    if (!buybackRes.ok && buybackRes.status !== 'PLAN_REJECTED') {
+      throw new Error(buybackRes.errorCode ?? buybackRes.status);
+    }
+  }, 'merc_buyback');
+  return run.then((accepted) => {
+    if (buybackRes) return buybackRes;
+    return {
+      ok: false,
+      status: accepted ? 'CRASH_ABORTED' : 'LEASE_CONTENTION',
+      errorCode: accepted ? 'BUYBACK_ABORTED' : 'LEASE_OWNER_MISSING_OR_REVOKED',
+      committedRev: v41.getSession().rev,
+      planned: v41.dryRunIntent({ kind: 'buyback_merc_v41', expectedRev: v41.getSession().rev }),
+    };
+  });
 }
 
-export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<void> {
+export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<boolean> {
   const v41 = _registeredV41Session;
-  if (!v41 || !sl) return;
-  return enqueueSettlement(() => syncProgression(v41, sl));
+  if (!v41 || !sl) return true;
+  return enqueueSettlement(() => syncProgression(v41, sl), 'sync_progression');
 }
 
 async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
@@ -287,20 +306,23 @@ async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
   if (v41 === _registeredV41Session) projectV41LoadoutToHostGameV4(v41);
 }
 
-export function depositAllUnlockedToV41StashFromHostV4(): void {
+export function depositAllUnlockedToV41StashFromHostV4(): Promise<boolean> {
   const v41 = _registeredV41Session;
-  if (!v41) return;
-  void (async () => {
+  if (!v41) return Promise.resolve(false);
+  return enqueueSettlement(async () => {
     const beforeCnt = v41.getSession().inventory.length;
     const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
-    if (res.ok && (Game as any)?.autoSortOnDeposit !== false) {
-      await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });
+    if (!res.ok) throw new Error(res.errorCode ?? res.status);
+    if ((Game as any)?.autoSortOnDeposit !== false) {
+      const sortRes = await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });
+      if (!sortRes.ok) throw new Error(sortRes.errorCode ?? sortRes.status);
     }
     const moved = Math.max(0, beforeCnt - v41.getSession().inventory.length);
+    if (v41 !== _registeredV41Session) return;
     projectV41LoadoutToHostGameV4(v41);
-    if (res.ok && moved > 0) pushLog(`🏛 已将随身 ${moved} 件未锁定战利品转入共享仓库。`, 'text-emerald-300');
+    if (moved > 0) pushLog(`🏛 已将随身 ${moved} 件未锁定战利品转入共享仓库。`, 'text-emerald-300');
     renderAll();
-  })();
+  }, 'deposit_stash');
 }
 
 function readActiveLootFilterV41() {
@@ -328,13 +350,13 @@ export function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, cur
   return { zoneLvl, dropLvl };
 }
 
-export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?: any): void {
+export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?: any): Promise<boolean> {
   const v41 = _registeredV41Session;
-  if (!v41 || !Number.isFinite(elapsedSeconds) || elapsedSeconds < 5) return;
+  if (!v41 || !Number.isFinite(elapsedSeconds) || elapsedSeconds < 5) return Promise.resolve(false);
   const sl = chronicle?.getActiveSlot?.() ?? v41.getSession().build;
   const { dropLvl: alvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, chronicle?.getCurrentDagNode?.());
   const waveBundles = Math.max(1, Math.min(12, Math.round(elapsedSeconds / 1200)));
-  void enqueueSettlement(async () => {
+  return enqueueSettlement(async () => {
     for (let w = 0; w < waveBundles; w++) {
       const cur = v41.getSession();
       if (isEquipmentStorageFullV41(cur)) break;
@@ -360,11 +382,11 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?
     if (v41 !== _registeredV41Session) return;
     projectV41LoadoutToHostGameV4(v41);
     renderAll();
-  });
+  }, 'settle_offline');
 }
 
-export function settleOfflineTwoHoursIntoV41V4(chronicle?: any): void {
-  settleOfflineSecondsIntoV41V4(7200, chronicle);
+export function settleOfflineTwoHoursIntoV41V4(chronicle?: any): Promise<boolean> {
+  return settleOfflineSecondsIntoV41V4(7200, chronicle);
 }
 
 function announceNewlySettledEquipment(
@@ -416,7 +438,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
 }): boolean {
   const v41 = _registeredV41Session;
   if (!v41) return false;
-  void enqueueSettlement(() => commitWave(v41, params));
+  void enqueueSettlement(() => commitWave(v41, params), 'wave_loot');
   return true;
 }
 
