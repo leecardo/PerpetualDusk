@@ -252,18 +252,60 @@ for (const pm of v4.V4_PRIMARY_MASTERIES) {
   assert.ok(w4AInh.triggers.some((t) => t.triggerId === 'inh_4a_inh_combo'), 'Phase 4: 4a_inh_combo must register a real trigger');
 }
 
-// 9. H-03: V4LiveRuntimeSession.syncFromShellSlot preserves 4C, class_expertise & real points
+// 9a. H-03a: Valid v1 allocation preserves 4C, class_expertise, branchChoice R & real points
 {
-  const sess = new v4.V4LiveRuntimeSession({ accountId: 'test_pioneer' });
-  sess.syncFromShellSlot({
-    slotId: 'slot_4c_test', level: 25, realm: 'softcore', primaryMastery: 'zealot_penitent', secondaryMastery: 'zealot_penitent',
-    charBuild: { doctrine: 'C', secMode: 'class_expertise', branchChoice: 'R', str: 50, dex: 20, vit: 30, ene: 0, priSkills: [2, 8, 0, 0, 0, 0], secSkills: [2, 0, 0, 2] },
+  const validSlot = {
+    slotId: 'slot_4c_v1_test', level: 25, realm: 'softcore', primaryMastery: 'zealot_penitent', secondaryMastery: 'zealot_penitent',
+    charBuild: {
+      allocationVersion: 1, doctrine: 'C', secMode: 'class_expertise', branchChoice: 'R',
+      str: 50, dex: 20, vit: 30, ene: 0, priSkills: [2, 8, 0, 0, 0, 0], secSkills: [2, 0, 0, 2],
+    },
     charBuildV2: { priRanks: { '4c_charged_slam': 7, '4c_colossus_grip': 3 } },
-  });
+  };
+  const inspectValid = v4.inspectHostAllocationV4(validSlot);
+  assert.equal(inspectValid.errors.length, 0, `H-03a: valid allocationVersion=1 build must pass precheck (got ${inspectValid.errors.join('; ')})`);
+  const sess = new v4.V4LiveRuntimeSession({ accountId: 'test_pioneer' });
+  sess.syncFromShellSlot(validSlot);
   const snapBuild = sess.getDomainSnapshot().build;
-  assert.equal(snapBuild.primaryMasteryId, '4C', 'H-03: syncFromShellSlot must preserve 4C instead of downgrading to 4A');
-  assert.equal(snapBuild.secondary.kind, 'class_expertise', 'H-03: syncFromShellSlot must preserve class_expertise');
-  assert.equal(snapBuild.branchChoice, 'R', 'H-03: syncFromShellSlot must preserve branchChoice R');
+  assert.equal(snapBuild.primaryMasteryId, '4C', 'H-03a: syncFromShellSlot must preserve 4C instead of downgrading to 4A');
+  assert.equal(snapBuild.secondary.kind, 'class_expertise', 'H-03a: syncFromShellSlot must preserve class_expertise');
+  assert.equal(snapBuild.branchChoice, 'R', 'H-03a: syncFromShellSlot must preserve branchChoice R');
+  assert.deepEqual({ ...snapBuild.primaryPoints }, { P: 8, Q: 7, T: 2, U: 3 }, 'H-03a: primary points must be preserved');
+  assert.deepEqual({ ...snapBuild.secondaryPoints }, { r: 2, t: 0, inh: 0, k: 2 }, 'H-03a: secondary points must be preserved');
+  assert.deepEqual({ ...snapBuild.allocatedAttributes }, { str: 50, dex: 20, vit: 30, ene: 0 }, 'H-03a: attributes must be preserved');
 }
 
-console.log('[V4 Roadmap-05 Regression Gate PASSED] H-02/H-03/H-08 + K-01..K-09 + All 18 U-Slots + DefenseReaction Keystones + Stage-3 Transmutations + Secondary Inheritances 100% GREEN!');
+// 9b. H-03b: Legacy build without allocationVersion and spentSecondary > 0 triggers safe reallocation & preserves original record
+{
+  const legacyCharBuild = {
+    doctrine: 'C', secMode: 'class_expertise', branchChoice: 'R',
+    str: 50, dex: 20, vit: 30, ene: 0, priSkills: [2, 8, 0, 0, 0, 0], secSkills: [2, 0, 0, 2],
+  };
+  const legacyRanks = { '4c_charged_slam': 7, '4c_colossus_grip': 3 };
+  const legacySlot = {
+    slotId: 'slot_4c_legacy_test', level: 25, realm: 'softcore', primaryMastery: 'zealot_penitent', secondaryMastery: 'zealot_penitent',
+    charBuild: { ...legacyCharBuild },
+    charBuildV2: { priRanks: { ...legacyRanks } },
+  };
+  const inspectLegacy = v4.inspectHostAllocationV4(legacySlot);
+  assert.ok(
+    inspectLegacy.errors.includes('旧副系需重新指定共鸣、转化、传承与基石'),
+    `H-03b: legacy secondary build must trigger reallocation precheck (got ${inspectLegacy.errors.join('; ')})`,
+  );
+  const sessLegacy = new v4.V4LiveRuntimeSession({ accountId: 'test_pioneer' });
+  sessLegacy.syncFromShellSlot(legacySlot);
+  const legacySnap = sessLegacy.getDomainSnapshot().build;
+  assert.equal(legacySnap.primaryMasteryId, '4C', 'H-03b: mastery 4C identity retained during reallocation');
+  assert.equal(legacySnap.branchChoice, 'none', 'H-03b: legacy build safely enters reallocation with branchChoice none');
+  assert.deepEqual({ ...legacySnap.secondaryPoints }, { r: 0, t: 0, inh: 0, k: 0 }, 'H-03b: unconfirmed legacy secondary points cleared from live battle');
+
+  v4.prepareHostAllocationV4(legacySlot);
+  assert.ok(legacySlot.allocationReview, 'H-03b: prepareHostAllocationV4 must preserve allocationReview record');
+  assert.ok(legacySlot.allocationReview.reason.includes('旧副系需重新指定共鸣、转化、传承与基石'));
+  assert.deepEqual(JSON.parse(JSON.stringify(legacySlot.allocationReview.original)), legacyCharBuild, 'H-03b: original legacy charBuild preserved intact');
+  assert.deepEqual(JSON.parse(JSON.stringify(legacySlot.allocationReview.ranks)), legacyRanks, 'H-03b: original legacy priRanks preserved intact');
+  assert.equal(legacySlot.charBuild.branchChoice, 'none');
+  assert.equal(legacySlot.charBuild.allocationVersion, 1);
+}
+
+console.log('[V4 Roadmap-05 Regression Gate PASSED] H-02/H-03a/H-03b/H-08 + K-01..K-09 + All 18 U-Slots + DefenseReaction Keystones + Stage-3 Transmutations + Secondary Inheritances 100% GREEN!');

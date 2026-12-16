@@ -1,4 +1,4 @@
-import { settleOfflineSecondsIntoV41V4 } from '../../core-sim';
+import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 /**
@@ -1502,6 +1502,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       <!-- 2.5 真实离线挂机可领取时长账本（严格按真实离线流逝时间核销，杜绝重复刷奖） -->
       ${(() => {
         const unclaimedSec = typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
+        const claimInFlight = isOfflineClaimInFlightV4();
         const fmtUnclaimed = unclaimedSec >= 3600
           ? `${Math.floor(unclaimedSec / 3600)}小时${Math.floor((unclaimedSec % 3600) / 60)}分${unclaimedSec % 60}秒`
           : (unclaimedSec >= 60 ? `${Math.floor(unclaimedSec / 60)}分${unclaimedSec % 60}秒` : `${unclaimedSec}秒`);
@@ -1512,8 +1513,8 @@ export function attachStageAndChronicleUiExtensions(): void {
               <strong class="text-amber-300">${fmtUnclaimed}</strong>
               <span class="text-[11px] text-stone-400 ml-1.5">（关闭页面或切后台自动累计，单次最高累计 ${getGrailBonuses().offlineCapHours || 72}h）</span>
             </div>
-            <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
-              🎁 领取真实离线收益
+            <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 || claimInFlight ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
+              ${claimInFlight ? '⏳ 正在结算离线收益…' : '🎁 领取真实离线收益'}
             </button>
           </div>
         `;
@@ -1574,9 +1575,13 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     modalBody.addEventListener('click', e => {
       if ((e.target as HTMLElement).closest('#btnClaimRealOffline')) {
-        const secToClaim = typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
-        if (secToClaim >= 5) settleOfflineSecondsIntoV41V4(secToClaim, ChronicleRuntime);
-        this.claimRealOfflineRewards();
+        void claimRealOfflineRewardsUnifiedV4({
+          chronicle: ChronicleRuntime,
+          stage8: this,
+          source: 'button',
+        }).finally(() => {
+          this.renderOfflineModalContent();
+        });
         this.renderOfflineModalContent();
       } else if ((e.target as HTMLElement).closest('#btnRunParallel2h')) {
         this.executeParallelMonteCarlo(2 * 3600, false, false);
@@ -1612,10 +1617,13 @@ export function attachStageAndChronicleUiExtensions(): void {
           } else {
             ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
             const resumeSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
-            if (resumeSec >= 5) {
+            if (resumeSec >= 5 && !isOfflineClaimInFlightV4()) {
               this.catchUpCount += 1;
-              void settleOfflineSecondsIntoV41V4(resumeSec, ChronicleRuntime);
-              this.claimRealOfflineRewards();
+              void claimRealOfflineRewardsUnifiedV4({
+                chronicle: ChronicleRuntime,
+                stage8: this,
+                source: 'visibility_resume',
+              });
             }
           }
         }

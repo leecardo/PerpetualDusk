@@ -321,17 +321,29 @@ export async function runTL12OfflineAccrualAndNoDoubleClaim(mod) {
   assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 1800 * 1000), 1800);
   assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 9000 * 1000), 9000);
 
-  const settleOk = await CoreSim.settleOfflineSecondsIntoV41V4(9000, CoreSim.ChronicleRuntime);
-  assert.equal(settleOk, true);
-  CoreSim.Stage8Runtime.claimRealOfflineRewards();
-  await CoreSim.waitForV41SettlementDrainV4();
-  await CoreSim.ChronicleRuntime.flushToIdb(true);
+  const claimRes = await CoreSim.claimRealOfflineRewardsUnifiedV4({
+    chronicle: CoreSim.ChronicleRuntime,
+    stage8: CoreSim.Stage8Runtime,
+    source: 'button',
+  });
+  assert.equal(claimRes.ok, true, 'TL-12 unified offline claim must succeed');
+  assert.equal(claimRes.stopReason, 'completed');
+  assert.equal(claimRes.settledSec, 9000);
+  assert.equal(claimRes.remainingSec, 0);
+  assert.equal(claimRes.hostSaved, true);
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0, 'TL-12 claimed interval zeroed before handoff');
 
   // Restore in second tab -> unclaimed offline must stay 0 (no double award!)
   const restored = await CoreSim.ChronicleRuntime.init(stack.host);
   assert.equal(restored.ok, true);
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0, 'TL-12 no double offline claim after handoff');
+  const secondAttempt = await CoreSim.claimRealOfflineRewardsUnifiedV4({
+    chronicle: CoreSim.ChronicleRuntime,
+    stage8: CoreSim.Stage8Runtime,
+    source: 'visibility_resume',
+  });
+  assert.equal(secondAttempt.claimed, false);
+  assert.equal(secondAttempt.stopReason, 'nothing_to_claim');
   CoreSim.bindShellLeaseHooksV4(null);
 }
 
