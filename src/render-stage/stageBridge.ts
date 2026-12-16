@@ -1637,7 +1637,7 @@ export const RealStageBridge: any = {
     for (const e of Game.combat.enemies) {
       if (e.hp <= 0) continue;
       const ri = calcEnemyEffectiveLightRes(e, heroSt, mercSt);
-      if (e.rawLightRes >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
+      if ((ri.rawBase ?? e.rawLightRes) >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
         this.lastKnownBrokenIds.add(e.uid);
         this.breakFlashFrames = 14;
         const bCoord = this.resolveLiveTargetCoord(7.5, 1);

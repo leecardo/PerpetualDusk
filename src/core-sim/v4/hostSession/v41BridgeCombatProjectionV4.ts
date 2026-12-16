@@ -209,6 +209,10 @@ function projectCarriersSkillsAndPierceV41(
   st.v41SpellAddedFlat = snap.spellAddedFlat;
   st.v41SpellAddedFlatSum = Math.round(sumVecSlice(snap.spellAddedFlat, 0, 5));
   st.v41_sunder_mask = snap.sunderAuthorizedMask;
+  const sunderCn = { phys: '物', fire: '火', cold: '冰', light: '电', poison: '毒', magic: '魔' } as const;
+  st.sunderBadgeTag = snap.sunderElements.length > 0
+    ? `破${snap.sunderElements.map((el) => sunderCn[el]).join('/')}免契石`
+    : '未装破免契石';
   st.v41_stage2_conversions = snap.stage2Conversions;
 }
 

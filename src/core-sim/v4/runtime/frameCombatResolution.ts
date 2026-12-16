@@ -35,11 +35,13 @@ export function resolveSubEntityDamageAgainstEnemyV4(
   const idx = ELEMENT_INDEX_V4[element];
   const pre: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
   pre[idx] = Math.max(0, rawDamage);
+  const strip = enemy.hostResistStrip ?? 0;
   return resolveResistancesAndArmorV4({
     preMitByElement: pre,
     attackerLevel: w.build.level,
     sunderAuthorized: inheritsHeroSunder ? w.hero.sunderAuthorized : undefined,
     sourcePenetration: ownPen,
+    targetResDebuff: strip > 0 ? [strip, strip, strip, strip, strip, strip] : undefined,
     target: { isMonster: true, resistances: enemy.resistances, currentShield: 0, currentMana: 0, currentLife: enemy.life },
   }).totalMitigatedDamage;
 }

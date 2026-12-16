@@ -15,7 +15,7 @@ import type { CombatEventV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
-import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { stepKeystoneTemplateV4, type KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { repositionPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -123,7 +123,7 @@ function executeDirectionalKeystonePayoff(
     // e.g. 2A + 4C: Real +5F charge windup empowers active undead Elite Command strike!
     for (const u of world.companions) {
       if (u.category === 'Undead' && u.state === 'ACTIVE') {
-        target.life = Math.max(0, target.life - Math.round(u.attackScalar * 0.85 * kScale));
+        applySecondaryDamageV4(world, target, Math.round(u.attackScalar * 0.85 * kScale), u.attackElement ?? 'phys', u.sourcePenetration);
       }
     }
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_nonweapon_4c_elite_command' });
@@ -145,7 +145,7 @@ function executeDirectionalKeystonePayoff(
       events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'object_repositioned', actorId: activeField.uid, detail: 'keystone_7b_reposition_no_reset' });
     } else if (priClass === 'c8_druid') {
       // e.g. 8C + 7B pack focus redirect without spawning extra wolf
-      target.life = Math.max(0, target.life - Math.round(32 * kScale));
+      applySecondaryDamageV4(world, target, Math.round(32 * kScale), 'phys');
       events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_8c_7b_pack_redirect' });
     }
     return draft;
@@ -153,15 +153,18 @@ function executeDirectionalKeystonePayoff(
 
   // Reverse 7B + 8A (or 7x + 8A): Ranged projectile impact spawns localized nature burst!
   if (priClass === 'c7_ranger' && secMastery === '8A') {
-    target.life = Math.max(0, target.life - Math.round(40 * kScale));
+    applySecondaryDamageV4(world, target, Math.round(40 * kScale), 'cold');
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_7_8a_impact_nature_burst' });
     return draft;
   }
 
   // 8 + 1 (e.g. 8C + 1B): Beast pack / nature carrier imbues specified element
   if (priClass === 'c8_druid' && (secMastery === '1A' || secMastery === '1B') && activeSynergyAllies.length > 0) {
-    target.life = Math.max(0, target.life - Math.round(34 * kScale));
-    events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: activeSynergyAllies[0].uid, detail: `keystone_8_beast_carrier_${secMastery}` });
+    const lead = activeSynergyAllies[0];
+    const imbueElem = secMastery === '1A' ? 'light' : 'fire';
+    const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, Math.round(34 * kScale), imbueElem, lead.sourcePenetration, lead.category !== 'Mercenary');
+    target.life = Math.max(0, target.life - eff);
+    events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: lead.uid, detail: `keystone_8_beast_carrier_${secMastery}` });
     return draft;
   }
 
@@ -171,7 +174,8 @@ function executeDirectionalKeystonePayoff(
     const detailTag = priClass === 'c8_druid'
       ? `keystone_8_beast_carrier_${secMastery}`
       : `keystone_ally_assist_${leadAlly.uid}`;
-    target.life = Math.max(0, target.life - Math.round(34 * kScale));
+    const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, Math.round(34 * kScale), leadAlly.attackElement ?? 'phys', leadAlly.sourcePenetration, leadAlly.category !== 'Mercenary');
+    target.life = Math.max(0, target.life - eff);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: leadAlly.uid, detail: detailTag });
     return draft;
   }
@@ -255,7 +259,7 @@ export function triggerDirectedKeystoneOnDefenseEventV4(
   const hK = pools.effectiveSecondaryColumns.k;
   const kScale = 1 + hK * 0.03;
   const counterBase = Math.max(24, (22 + world.build.level * 3.8 + world.hero.liveArmor * 0.08) * kScale);
-  attacker.life = Math.max(0, attacker.life - Math.round(counterBase));
+  applySecondaryDamageV4(world, attacker, Math.round(counterBase), 'phys');
   world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round(18 * kScale));
   events.push({
     frame: world.frame,
