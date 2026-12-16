@@ -1,5 +1,6 @@
 import { h, Fragment } from '../jsx-runtime';
 import type { SimSnapshot } from '../../core-sim/types';
+import { APP_RELEASE_VERSION } from '../../releaseVersion';
 
 export interface CampfireLobbyModalProps {
   snapshot?: SimSnapshot;
@@ -21,12 +22,12 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
         aria-label="永暮残火 · 营地先驱选择"
         className="fixed inset-0 z-50 bg-[#050608] text-[#D8CEB6] overflow-y-auto overflow-x-hidden select-none flex flex-col justify-between"
       >
-        {/* 顶栏：仅留低对比题签与设置/静音，置于顶部黑框内不喧宾夺主 */}
-        <header className="relative z-20 shrink-0 px-4 sm:px-8 pt-3 pb-1 flex items-center justify-between">
-          <span className="gothic-title tracking-[0.26em] text-xs sm:text-sm text-[#D8CEB6]/65 font-semibold">
+        {/* 顶栏：仅留低对比题签、设置/静音与版本徽标，置于顶部黑框内不喧宾夺主 */}
+        <header className="relative z-20 shrink-0 px-3 sm:px-8 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
+          <span className="gothic-title tracking-[0.2em] sm:tracking-[0.26em] text-xs sm:text-sm text-[#D8CEB6]/65 font-semibold shrink-0">
             PERPETUAL DUSK
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
             <button
               id="btnCampfireToggleMute"
               type="button"
@@ -42,6 +43,13 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             >
               动效: 开
             </button>
+            <span
+              id="campfireReleaseVersion"
+              title={`当前发布版本 ${APP_RELEASE_VERSION}`}
+              className="min-h-[40px] px-2 sm:px-2.5 py-1.5 inline-flex items-center text-[11px] mono-num tracking-wider text-[#D8CEB6]/55 bg-[#0C0D10]/65 border border-[#24282A]/80 whitespace-nowrap select-text"
+            >
+              {APP_RELEASE_VERSION}
+            </span>
           </div>
         </header>
 

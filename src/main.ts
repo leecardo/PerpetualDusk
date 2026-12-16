@@ -11,6 +11,7 @@ import * as StorageLayer from './storage-adapter';
 import * as CoreSim from './core-sim';
 import * as RenderStage from './render-stage';
 import * as UiShell from './ui-shell';
+import { APP_VERSION_RAW } from './releaseVersion';
 
 const platformV4Storage = StorageLayer.createPlatformV4StorageAdapter();
 const platformStorage = StorageLayer.createV4BackedPlatformStorageAdapter(platformV4Storage, {
@@ -82,7 +83,7 @@ Object.assign(g, CoreSim, UiShell, {
   SoundFx: RenderStage.RealSoundFx,
   StorageLayer,
   PerpetualDuskV4: {
-    appVersion: '2.0.0-v102',
+    appVersion: APP_VERSION_RAW,
     engineSchemaVersion: '4.0.0',
     contentRev: CoreSim.V4_CONTENT_REV,
     storageAdapter: platformV4Storage,
@@ -96,7 +97,7 @@ Object.assign(g, CoreSim, UiShell, {
     },
   },
   PerpetualDuskV41: {
-    appVersion: '2.0.0-v102',
+    appVersion: APP_VERSION_RAW,
     engineSchemaVersion: '4.1.0',
     envelopeMagic: StorageLayer.V41_ENVELOPE_MAGIC,
     archivePrefix: StorageLayer.V41_ARCHIVE_CODE_PREFIX,

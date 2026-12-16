@@ -33,6 +33,17 @@ function loadEsbuild() {
 
 const esbuild = loadEsbuild();
 
+function resolveReleaseVersion() {
+  const envVersion = (process.env.APP_VERSION || process.env.VITE_APP_VERSION || '').trim();
+  if (envVersion) return envVersion;
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  return String(pkg.version || '0.0.0').trim();
+}
+
+const RELEASE_DEFINE = {
+  __APP_RELEASE_VERSION__: JSON.stringify(resolveReleaseVersion()),
+};
+
 function makeSpritePlugin(inlineWebp) {
   return {
     name: 'perpetual-dusk-sprites',
@@ -71,6 +82,7 @@ async function renderSsrAppShellHtml() {
     platform: 'node',
     jsxFactory: 'h',
     jsxFragment: 'Fragment',
+    define: RELEASE_DEFINE,
   });
   const ssrJsxRuntime = await esbuild.build({
     entryPoints: [path.join(ROOT, 'src/ui-shell/jsx-runtime.ts')],
@@ -115,6 +127,7 @@ async function buildStandardWebTarget() {
     target: 'es2022',
     jsxFactory: 'h',
     jsxFragment: 'Fragment',
+    define: RELEASE_DEFINE,
     loader: { '.woff2': 'file' },
     plugins: [makeSpritePlugin(false)],
   });
@@ -157,6 +170,7 @@ async function buildSingleFileTarget() {
     target: 'es2022',
     jsxFactory: 'h',
     jsxFragment: 'Fragment',
+    define: RELEASE_DEFINE,
     loader: { '.woff2': 'dataurl' },
     plugins: [makeSpritePlugin(true)],
   });
