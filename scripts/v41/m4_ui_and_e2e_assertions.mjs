@@ -106,10 +106,17 @@ async function exerciseMainInventoryStashAndSatchelUi(doc, idbHost, width) {
   await s1.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: s1.getSession().rev, clearedDifficulty: 'hell' });
   const lvBuild = { ...s1.getSession().build, level: 70, allocatedAttributes: { str: 90, dex: 90, vit: 80, ene: 60 } };
   await s1.commitIntent({ kind: 'town_update_build', expectedRev: s1.getSession().rev, nextBuild: lvBuild });
+  assert.ok((await s1.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: s1.getSession().rev, difficulty: 'hell' })).ok);
+  const sunder = () => s1.getSession().wallet.relics?.find(r => r.isSunderRelic);
+  for (let i = 0; !sunder() && i < 1000; i++) {
+    const s = s1.getSession();
+    assert.ok((await s1.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: s.rev,
+      claimId: s.claimWatermark + 1, areaLevel: 70, rollMaterialDrop: true })).ok);
+  }
+  const uid = sunder().relicUid;
   await doc.getElementById('btnV41ReloadFromIdb').triggerAsync('click');
   assert.ok(doc.getElementById('v41RelicSatchelSummary').textContent.includes('/ 9'));
-
-  doc.getElementById('selV41RelicCatalog').value = 'v41_sunder_fire';
+  doc.getElementById('selV41RelicCatalog').value = uid;
   await doc.getElementById('btnV41EquipRelic').triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().relicSatchel.equippedRelics.length, 1);
   const unRelicBtn = doc.getElementById('v41EquippedRelicsList').querySelector('[data-v41-unequip-relic]');

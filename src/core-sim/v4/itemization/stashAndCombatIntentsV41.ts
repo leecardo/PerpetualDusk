@@ -21,6 +21,8 @@ import { drawFloat01V4 } from '../foundation/rng.js';
 import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41, instantiateUniqueFacetJewelV41, rollRareJewelV41 } from './gemsAndJewelsV41.js';
+import { ALL_RELIC_DEFINITIONS_V41, instantiateRelicByDefIdV41 } from './relicSatchelAndSunderV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { ALL_24_RUNES_V41 } from './runesV41.js';
 import { simulateMercEquipmentSwapV41 } from './mercProjectionV41.js';
@@ -183,6 +185,7 @@ export function applyClaimExpeditionDropIntentV41(
   cur: V41SessionState,
   claimId: number,
   areaLevel: number,
+  magicFind: number,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
   if (!Number.isSafeInteger(claimId) || claimId <= cur.claimWatermark) {
     return { errorCode: 'DUPLICATE_OR_STALE_CLAIM_WATERMARK' };
@@ -190,6 +193,7 @@ export function applyClaimExpeditionDropIntentV41(
   if (isEquipmentStorageFullV41(cur)) return { errorCode: 'STASH_CAPACITY_FULL' };
   const rolled = rollExpeditionLootV41({
     rngStreams: cur.runtime.rng,
+    magicFind,
     difficulty: cur.difficulty,
     areaLevel,
     nextItemSequence: cur.itemSequence + 1,
@@ -263,6 +267,7 @@ function sortEquipmentListDeterministic(list: readonly EquipmentInstanceV41[]): 
 function applySettleWaveLoot(
   cur: V41SessionState,
   intent: Extract<StashAndCombatIntentV41, { readonly kind: 'settle_wave_loot_v41' }>,
+  magicFind: number,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
   if (!Number.isSafeInteger(intent.claimId) || intent.claimId <= cur.claimWatermark) {
     return { errorCode: 'DUPLICATE_OR_STALE_CLAIM_WATERMARK' };
@@ -282,6 +287,7 @@ function applySettleWaveLoot(
   if (intent.rollEquipmentDrop) {
     const rolled = rollExpeditionLootV41({
       rngStreams: rng,
+      magicFind,
       difficulty: cur.difficulty,
       areaLevel: intent.areaLevel,
       nextItemSequence: nextSeq + 1,
@@ -310,11 +316,15 @@ function applySettleWaveLoot(
 
   let nextRunes = cur.wallet.runes;
   let nextGems = cur.wallet.gems;
+  let nextJewels = cur.wallet.jewels;
+  let nextRelics = cur.wallet.relics;
   if (intent.rollMaterialDrop) {
     const kindDraw = drawFloat01V4(rng, 'lootAndForge');
     const valDraw = drawFloat01V4(kindDraw.streams, 'lootAndForge');
     rng = valDraw.streams;
     const alvl = Math.max(1, Math.min(96, Math.floor(intent.areaLevel)));
+    const endgame = cur.difficulty === 'hell' || cur.difficulty === 'torment';
+    const uid = `v41_drop_${cur.slotId}_${intent.claimId}`;
     if (kindDraw.value < 0.22) {
       const eligibleRuneCount = ALL_24_RUNES_V41.filter((r) => r.reqLevel <= alvl + 2).length;
       const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(1, eligibleRuneCount));
@@ -328,6 +338,18 @@ function applySettleWaveLoot(
         ...nextLootProg,
         highRuneMissCount: pickedIdx >= 16 ? 0 : nextLootProg.highRuneMissCount + 1,
       };
+    } else if (kindDraw.value < 0.27 && alvl >= 5) {
+      const pool = ALL_RELIC_DEFINITIONS_V41.filter(r => r.reqLevel <= alvl && (!r.isSunderRelic || endgame));
+      const def = pool[Math.floor(valDraw.value * pool.length)];
+      nextRelics = [...(nextRelics ?? []), instantiateRelicByDefIdV41(def.relicDefId, uid)];
+    } else if (kindDraw.value < 0.32 && alvl >= 24) {
+      const roll = rollRareJewelV41({ rngStreams: rng, jewelUid: uid, itemLevel: alvl });
+      rng = roll.nextRng;
+      nextJewels = [...nextJewels, roll.jewel];
+    } else if (kindDraw.value < 0.34 && endgame && alvl >= 55) {
+      const pool = ALL_18_UNIQUE_FACET_JEWELS_V41;
+      const def = pool[Math.floor(valDraw.value * pool.length)];
+      nextJewels = [...nextJewels, instantiateUniqueFacetJewelV41(def.facetDefId, uid)];
     } else {
       const color = GEM_COLORS_V41[Math.floor(valDraw.value * GEM_COLORS_V41.length) % GEM_COLORS_V41.length];
       const grade: GemGradeV41 = alvl >= 52 ? 3 : alvl >= 22 ? 2 : 1;
@@ -348,6 +370,8 @@ function applySettleWaveLoot(
         worldstoneEmbers: cur.wallet.worldstoneEmbers + clampAdd(intent.emberGain),
         runes: nextRunes,
         gems: nextGems,
+        jewels: nextJewels,
+        ...(nextRelics ? { relics: nextRelics } : {}),
       },
       inventory: nextInv,
       ...(nextStash !== undefined ? { stash: nextStash } : {}),
@@ -393,6 +417,7 @@ function normalizeOversizedInventoryAndStash(
 export function applyStashOrCombatIntentV41(
   cur: V41SessionState,
   intent: StashAndCombatIntentV41,
+  magicFind: number,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
   if (intent.kind === 'buyback_merc_v41') {
     const cost = getMercBuybackCostV41(cur.build.level);
@@ -477,7 +502,7 @@ export function applyStashOrCombatIntentV41(
     return { next: { ...cur, inventory: [...cur.inventory, prev], mercEquippedBySlot: nextMerc } };
   }
 
-  return applySettleWaveLoot(cur, intent);
+  return applySettleWaveLoot(cur, intent, magicFind);
 }
 
 export function applyEquipMercItemIntentV41(

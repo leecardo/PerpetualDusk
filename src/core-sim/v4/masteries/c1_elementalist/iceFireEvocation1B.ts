@@ -8,6 +8,7 @@
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
@@ -86,7 +87,7 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const isCold = action.nativeElement === 'cold';
       if (isCold) {
         const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4) * prismScale * uBoost;
-        target.life = Math.max(0, target.life - shatterDmg);
+        applySecondaryDamageV4(world, target, shatterDmg, 'cold');
       } else {
         target.ailments.push({
           instanceId: `ignite_${world.frame}_${world.nextEventSeq++}`,
@@ -98,7 +99,7 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     } else if (pools.activeBranch === 'L' && action.slot === 'Q') {
       const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * prismScale * uBoost;
-      target.life = Math.max(0, target.life - thermalShock);
+      applySecondaryDamageV4(world, target, thermalShock, 'fire');
       events.push({
         frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId,
         parentEventId: null, kind: 'hit_resolved', actorId: 'hero', targetId: target.id, detail: '1b_thermal_shock',

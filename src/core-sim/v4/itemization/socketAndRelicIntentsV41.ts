@@ -155,6 +155,7 @@ export function applyUnequipRelicIntentV41(
   return {
     next: {
       ...cur,
+      wallet: { ...cur.wallet, relics: [...(cur.wallet.relics ?? []), cur.relicSatchel.equippedRelics[idx]] },
       relicSatchel: {
         ...cur.relicSatchel,
         equippedRelics: cur.relicSatchel.equippedRelics.filter((_, i) => i !== idx),

@@ -33,7 +33,6 @@ export function resolveSubEntityDamageAgainstEnemyV4(
   inheritsHeroSunder: boolean,
 ): number {
   const idx = ELEMENT_INDEX_V4[element];
-  if (enemy.resistances[idx] < 100 && !ownPen && !w.hero.sunderAuthorized?.[idx]) return rawDamage;
   const pre: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
   pre[idx] = Math.max(0, rawDamage);
   return resolveResistancesAndArmorV4({
@@ -45,6 +44,11 @@ export function resolveSubEntityDamageAgainstEnemyV4(
   }).totalMitigatedDamage;
 }
 
+export function applySecondaryDamageV4(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, raw: number, element: ElementV4, pen: Vec6 | undefined = w.hero.sourcePenetration): number {
+  const lost = Math.min(enemy.life, resolveSubEntityDamageAgainstEnemyV4(w, enemy, raw, element, pen, true));
+  enemy.life -= lost;
+  return lost;
+}
 function buildDirectHitModsForWorldV4(w: SimBattleWorldV4) {
   const conversionEdges = [
     ...(w.hero.stage2Conversions ?? []),
@@ -249,8 +253,7 @@ export function resolveDefenseReactionV4(w: SimBattleWorldV4, enemy: SimEnemyEnt
   if (event !== 'on_parry') resolveGearDefenseEventV41(w, enemy, event);
   if (event === 'on_block' && w.build.primaryMasteryId === '5B') {
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
-    const counter = Math.min(enemy.life, Math.round(24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06));
-    enemy.life -= counter;
+    const counter = applySecondaryDamageV4(w, enemy, Math.round(24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06), 'phys');
     const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
     w.hero.life += heal;
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'hit_resolved',
@@ -323,7 +326,7 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
       let current: AilmentInstanceV4 | null = ail;
       while (current && progress >= 5) {
         const step = stepAilmentFiveFramesV4(current);
-        enemy.life = Math.max(0, enemy.life - step.tickDamage * (1 + (gear?.ailmentMagnitudePct ?? 0) / 100));
+        applySecondaryDamageV4(w, enemy, step.tickDamage * (1 + (gear?.ailmentMagnitudePct ?? 0) / 100), current.element);
         current = step.nextInstance;
         progress -= 5;
       }

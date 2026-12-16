@@ -6,6 +6,7 @@
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
@@ -63,7 +64,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (target && activeOrbits.length > 0) {
         repositionPersistentObjectV4(activeOrbits[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
         if (pools.awakeningUnlocked && world.hero.secondaryResource >= 35 && world.hero.secondaryResource <= 75) {
-          target.life = Math.max(0, target.life - (42 + 2.0 * world.build.level));
+          applySecondaryDamageV4(world, target, 42 + 2.0 * world.build.level, 'magic');
         }
       }
       return 'handled_instant';

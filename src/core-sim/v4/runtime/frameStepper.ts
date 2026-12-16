@@ -36,6 +36,7 @@ import {
   drainTriggerQueueV4,
   executeActionHitsOnTargetsV4,
   resolveProjectileHitsV4,
+  applySecondaryDamageV4,
   resolveSubEntityDamageAgainstEnemyV4,
   stepEnemyAilmentsV4,
   stepEnemyPressureAttacksV4,
@@ -77,8 +78,8 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
       if (sb.enemyAreaFireDamage > 0) {
         for (const e of w.enemies) {
           if (e.life <= 0) continue;
-          effects?.hits.push({ targetId: e.id, source: 'dot', damage: Math.min(e.life, sb.enemyAreaFireDamage) });
-          e.life = Math.max(0, e.life - sb.enemyAreaFireDamage);
+          const damage = applySecondaryDamageV4(w, e, sb.enemyAreaFireDamage, 'fire');
+          effects?.hits.push({ targetId: e.id, source: 'dot', damage });
         }
       }
     }

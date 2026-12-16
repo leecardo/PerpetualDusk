@@ -8,6 +8,7 @@
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
@@ -91,7 +92,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const m of mines) {
         blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale;
       }
-      target.life = Math.max(0, target.life - blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)));
+      applySecondaryDamageV4(world, target, blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)), 'fire');
       return 'handled_instant';
     }
     if (slot === 'Q' && !isMineR) {

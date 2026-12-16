@@ -5,7 +5,6 @@
 
 import {
   ALL_90_ITEM_BASES_V41,
-  ALL_RELIC_DEFINITIONS_V41,
   BAG_CAPACITY_V41,
   compareMercSlotCandidateV41,
   computeItemEffectiveReqsAndPermV41,
@@ -21,7 +20,6 @@ import {
   type HeroEquipSlotV41,
   type ItemBaseCategoryV41,
   type ItemBaseDefinitionV41,
-  type RelicCatalogDefinitionV41,
   type V41LiveSession,
 } from '../../core-sim';
 import { showToast } from './hudAndViewsController';
@@ -59,6 +57,7 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   SATCHEL_CAPACITY_EXCEEDED: '圣物匣剩余格数不足（首通噩梦扩容至 6 格，首通地狱满编 9 格）',
   SUNDER_RELIC_LIMIT_EXCEEDED: '最多同时佩挂 2 枚不同元素的破免契石',
   RELIC_FAMILY_CAP_EXCEEDED: '同类圣物已达携带上限，请先取下旧圣物',
+  RELIC_NOT_OWNED: '未持有该圣物，请先在征战中取得',
   TWO_HAND_OFFHAND_CONFLICT: '双手武器与当前副手装备冲突，请先腾出背包空位以自动卸下副手',
   UNARMED_SHIELD_UNAUTHORIZED: '当前流派不支持空主手单持盾牌，请保持主手装备武器',
   DUAL_CROSSBOW_UNAUTHORIZED: '仅逐风游侠「穿云箭术」流派支持双持手弩',
@@ -392,14 +391,9 @@ export function getProgressiveVendorBasesForHeroV41(v41: V41LiveSession): {
   return { recommended, others };
 }
 
-export function getProgressiveRelicsForHeroV41(v41: V41LiveSession): {
-  readonly wearNow: readonly RelicCatalogDefinitionV41[];
-  readonly lockedFuture: readonly RelicCatalogDefinitionV41[];
-} {
-  const lvl = v41.getSession().build.level;
-  const sorted = [...ALL_RELIC_DEFINITIONS_V41].sort((a, b) => a.reqLevel - b.reqLevel);
-  return {
-    wearNow: sorted.filter((r) => r.reqLevel <= lvl),
-    lockedFuture: sorted.filter((r) => r.reqLevel > lvl),
-  };
+export function renderOwnedRelicOptionsV41(v41: V41LiveSession, selectedUid = ''): string {
+  const { wallet, build } = v41.getSession();
+  return [...(wallet.relics ?? [])].sort((a, b) => a.reqLevel - b.reqLevel).map(r =>
+    `<option value="${escHtmlV41(r.relicUid)}" ${selectedUid === r.relicUid ? 'selected' : ''} ${r.reqLevel > build.level ? 'disabled' : ''}>${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel})</option>`
+  ).join('') || '<option value="">征战获取圣物 · 地狱 Lv.60 区域可掉落破免契石</option>';
 }

@@ -14,7 +14,6 @@ import {
   type HeroEquipSlotV41,
   type HeroMetaV41,
   type MercEquipSlotV41,
-  type RelicInstanceV41,
   type RelicSatchelV41,
   type SaveDomainV4,
   type SimRuntimeStateV41,
@@ -83,7 +82,7 @@ export type IntentV41 =
   | { readonly kind: 'unequip_hero_slot'; readonly expectedRev: number; readonly slot: HeroEquipSlotV41; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'swap_rings'; readonly expectedRev: number }
   | { readonly kind: 'equip_merc_item'; readonly expectedRev: number; readonly itemUid: string; readonly targetSlot: MercEquipSlotV41 }
-  | { readonly kind: 'equip_relic'; readonly expectedRev: number; readonly relic: RelicInstanceV41 }
+  | { readonly kind: 'equip_relic'; readonly expectedRev: number; readonly relicUid: string }
   | { readonly kind: 'unequip_relic'; readonly expectedRev: number; readonly relicUid: string; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'record_difficulty_clear_v41'; readonly expectedRev: number; readonly clearedDifficulty: DifficultyTierV4 }
   | { readonly kind: 'upgrade_item_base_tier'; readonly expectedRev: number; readonly itemUid: string; readonly goldCost: number; readonly confirmDisableRisk?: boolean }
@@ -278,11 +277,12 @@ function applyIntentToClonedSession(
   cur: V41SessionState,
   intent: IntentV41,
   catalog: ItemCatalogLookupV41,
+  magicFind: number,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  if (isStashOrCombatIntentV41(intent)) return applyStashOrCombatIntentV41(cur, intent);
+  if (isStashOrCombatIntentV41(intent)) return applyStashOrCombatIntentV41(cur, intent, magicFind);
   if (intent.kind === 'claim_starter_provision') return applyStarterProvisionIntent(cur, catalog);
   if (intent.kind === 'buy_vendor_base_v41') return applyBuyVendorBaseIntentV41(cur, intent.baseId, intent.guaranteedOpenSockets, catalog);
-  if (intent.kind === 'claim_expedition_drop_v41') return applyClaimExpeditionDropIntentV41(cur, intent.claimId, intent.areaLevel);
+  if (intent.kind === 'claim_expedition_drop_v41') return applyClaimExpeditionDropIntentV41(cur, intent.claimId, intent.areaLevel, magicFind);
   if (intent.kind === 'combine_gems_3to1_v41') return applyCombineGems3To1IntentV41(cur, intent.gemId);
   if (intent.kind === 'socket_item_v41') return applySocketItemIntentV41(cur, intent.itemUid, intent.insert, catalog);
   if (intent.kind === 'unsocket_clean_v41') return applyUnsocketCleanIntentV41(cur, intent.itemUid, intent.goldCost);
@@ -337,8 +337,13 @@ function applyIntentToClonedSession(
   }
   if (intent.kind === 'equip_merc_item') return applyEquipMercItemIntentV41(cur, intent.itemUid, intent.targetSlot, catalog);
   if (intent.kind === 'equip_relic') {
-    if (cur.relicSatchel.equippedRelics.some((r) => r.relicUid === intent.relic.relicUid)) return { errorCode: 'DUPLICATE_RELIC_UID' };
-    return { next: { ...cur, relicSatchel: { ...cur.relicSatchel, equippedRelics: [...cur.relicSatchel.equippedRelics, intent.relic] } } };
+    const relics = cur.wallet.relics ?? [];
+    const relic = relics.find(r => r.relicUid === intent.relicUid);
+    if (!relic) return { errorCode: 'RELIC_NOT_OWNED' };
+    return { next: { ...cur,
+      wallet: { ...cur.wallet, relics: relics.filter(r => r !== relic) },
+      relicSatchel: { ...cur.relicSatchel, equippedRelics: [...cur.relicSatchel.equippedRelics, relic] },
+    } };
   }
   if (intent.kind === 'upgrade_item_base_tier') return applyUpgradeBaseIntent(cur, intent.itemUid, intent.goldCost, catalog);
   return { next: { ...cur, build: intent.nextBuild } };
@@ -367,7 +372,7 @@ export function planIntentV41(
   if (current.inExpedition && intent.kind !== 'buyback_merc_v41') return makeRejectedPlan('EXPEDITION_LOCKED', [], beforeEval, false);
   if (intent.expectedRev !== current.rev) return makeRejectedPlan('STALE_REV', [], beforeEval, true);
 
-  const applied = applyIntentToClonedSession(current, intent, catalog);
+  const applied = applyIntentToClonedSession(current, intent, catalog, Math.round(50 + beforeEval.compiledLoadout.magicFindPct));
   if (!applied.next) return makeRejectedPlan(applied.errorCode ?? 'INTENT_REJECTED', [], beforeEval, true);
 
   const afterEval = evaluateSessionCompilationV41(applied.next, catalog);

@@ -8,6 +8,7 @@
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -122,7 +123,7 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         stampedeSum += b.attackScalar * symbiosisMult * packMult * awkMult * uBoost * (target.markedPrey ? 1.18 : 1.0);
         b.nextActionFrame = Math.min(b.nextActionFrame, world.frame + 3);
       }
-      target.life = Math.max(0, target.life - stampedeSum);
+      applySecondaryDamageV4(world, target, stampedeSum, 'phys', [0, 0, 0, 0, 0, 0]);
       return 'handled_instant';
     }
     return draft;

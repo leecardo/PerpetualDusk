@@ -18,6 +18,7 @@ import {
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
@@ -385,15 +386,14 @@ export function computeV41AwareHeroSkillHitV4(params: {
     if (comp <= 0) continue;
     const elKey = V4_ELEMENTS[i];
     const incMult = 1 + snap.globalIncByElement[i] + (i === 0 ? attrPhysPct : Math.max(attrPhysPct * 0.35, attrCasterPct));
-    let rawRes = baseEnemyRes;
-    if (rawRes >= 100 && snap.sunderAuthorizedMask[i]) rawRes = 95;
-    if (rawRes >= 100) continue;
+    const rawRes = targetEnemy?.resistances?.[i] ?? targetEnemy?.resProfile?.[elKey] ?? baseEnemyRes;
     const isTri = i >= 1 && i <= 3;
     const pen = Number(pierceMap[elKey] ?? snap.sourcePenetration[i]) + (isTri ? triAll : 0);
-    const netRes = Math.max(-75, rawRes - debuffStrip - pen);
+    const netRes = effectiveMonsterResistanceV4(rawRes, snap.sunderAuthorizedMask[i], debuffStrip + pen);
     mitigatedTotal += comp * incMult * (1 - netRes / 100);
   }
 
+  if (mitigatedTotal <= 0) return 0;
   let domainMult = 1.0;
   if (mCode === '2A' || mCode === '8C' || snap.commandPerm > 0 || snap.summonDamageInc > 0) {
     const isPureSummon = mCode === '2A' || mCode === '8C';

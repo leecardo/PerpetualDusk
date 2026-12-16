@@ -108,6 +108,13 @@ function validateWalletV41(wallet: EconomyWalletV41, seenUids: Set<string>): str
   for (const cnt of Object.values(wallet.gems)) {
     if (!isNonNegSafeInt(cnt)) return 'NEGATIVE_OR_UNSAFE_GEM_COUNT';
   }
+  if (wallet.relics !== undefined && !Array.isArray(wallet.relics)) return 'INVALID_WALLET_RELICS';
+  for (const r of wallet.relics ?? []) {
+    if (!isPlainObj(r) || !registerUidOnce(r.relicUid, seenUids)) return 'DUPLICATE_RELIC_UID';
+    if (!isPlainObj(r.payload) || !isNonNegSafeInt(r.reqLevel) || (r.size !== 1 && r.size !== 2) ||
+        typeof r.relicDefId !== 'string' || !r.relicDefId || typeof r.relicFamilyId !== 'string' || !r.relicFamilyId ||
+        !isNonNegSafeInt(r.maxEquippedPerFamily)) return 'INVALID_WALLET_RELIC';
+  }
   for (const j of wallet.jewels) {
     if (!isPlainObj(j) || !registerUidOnce(j.jewelUid, seenUids)) return 'DUPLICATE_WALLET_JEWEL_UID';
   }
@@ -189,6 +196,7 @@ export function validateEnvelopeStructureV41(
   if (rawObj.magic !== V41_ENVELOPE_MAGIC || rawObj.schemaVersion !== V41_SCHEMA_VERSION) {
     return { ok: false, isUnsupportedSchema: true, errorCode: 'UNSUPPORTED_SAVE_SCHEMA' };
   }
+  // SAFETY: Only narrow the schema here; validate containers and UID ownership below before accepting the envelope.
   const d = rawObj as unknown as ChronicleSaveEnvelopeV41;
   if (d.accountId !== coord.accountId || d.domain !== coord.domain || d.slotId !== coord.slotId) {
     return { ok: false, errorCode: 'COORD_DOMAIN_MISMATCH' };
