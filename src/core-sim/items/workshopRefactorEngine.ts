@@ -103,7 +103,7 @@ export const WORKSHOP_TAB_SPECS: readonly WorkshopTabSpec[] = [
     id: 'fp',
     category: 'forge',
     title: '潜能洗练',
-    tier: 'base',
+    tier: 'mid',
     entriesLabel: '锁前缀、锁后缀、重洗数值',
     summaryDesc: '消耗锻造潜能 (FP) 对亮金或手工橙装定向锁词重铸或神圣重随数值。',
     fullWidth: false,
@@ -227,14 +227,34 @@ export function evaluateWorkshopVisibility(
   const slLevel = sl ? sl.level || 1 : 85;
   const slDiff = sl ? sl.difficulty || 'normal' : 'normal';
   const isEndgame = sl
-    ? !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') ||
+    ? !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer' || sl.startMode === 'pure_zero_legacy_lv1') ||
       slLevel >= 70 ||
       Boolean(sl.clearedDifficulties && sl.clearedDifficulties.length > 0)
     : false;
 
-  const hasRunes = Object.values<number>((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
+  const v41Sess = (globalThis as any).PerpetualDuskV41?.session?.getSession?.() ?? null;
+  const v41Wallet = v41Sess?.wallet ?? null;
+  const hasV41Runes = v41Wallet ? Object.values<number>(v41Wallet.runes || {}).some(v => v > 0) : false;
+  const hasV41CraftMat = Boolean(
+    v41Wallet &&
+      ((v41Wallet.arcaneDust || 0) > 0 ||
+        (v41Wallet.forgeShards || 0) > 0 ||
+        (v41Wallet.worldstoneEmbers || 0) > 0 ||
+        (Array.isArray(v41Wallet.jewels) && v41Wallet.jewels.length > 0) ||
+        Object.values<number>(v41Wallet.gems || {}).some(v => v > 0))
+  );
+  const hasV41RareGear = Boolean(
+    v41Sess &&
+      [...(v41Sess.inventory || []), ...(v41Sess.stash || [])].some(
+        (it: any) => it && ['rare', 'unique', 'set', 'crafted', 'monster_infrequent'].includes(it.rarity),
+      )
+  );
+  const hasV41Grail = Boolean(v41Sess?.grail?.discoveredCatalogIds?.length > 0);
+
+  const hasRunes = hasV41Runes || Object.values<number>((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
   const mats = (Game.drawer && Game.drawer.materials) || ({} as any);
   const hasCraftMat =
+    hasV41CraftMat ||
     (mats.arcane_dust || 0) > 0 ||
     (mats.blacksmith_shard || 0) > 0 ||
     (mats.worldstone_shard || 0) > 0 ||
@@ -244,20 +264,20 @@ export function evaluateWorkshopVisibility(
     Object.values<number>((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0) ||
     (Array.isArray(Game.drawer?.customJewels) && Game.drawer.customJewels.length > 0);
   const hasCraftGear =
+    hasV41RareGear ||
     hasJewels ||
     (mats.gold || 0) >= 5000 ||
     allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
 
-  const hasV41Workshop = Boolean((globalThis as any).PerpetualDuskV41?.session);
   const unlockAltar = Boolean(
-    hasV41Workshop ||
-      expertShowAll ||
+    expertShowAll ||
       !hasHero ||
       isEndgame ||
       slLevel >= 6 ||
       hasRunes ||
       hasCraftMat ||
       hasCraftGear ||
+      hasV41Grail ||
       (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0))
   );
 
@@ -265,6 +285,7 @@ export function evaluateWorkshopVisibility(
     expertShowAll ||
       isEndgame ||
       slLevel >= 24 ||
+      (v41Wallet && ((v41Wallet.arcaneDust || 0) >= 12 || (v41Wallet.forgeShards || 0) >= 4)) ||
       (Game.atlasPoints || 0) > 0 ||
       Object.values<number>(Game.atlasRanks || {}).some(v => v > 0)
   );
@@ -277,6 +298,7 @@ export function evaluateWorkshopVisibility(
       isEndgame ||
       slDiff !== 'normal' ||
       slLevel >= 40 ||
+      (v41Wallet && (v41Wallet.worldstoneEmbers || 0) > 0) ||
       (mats.worldstone_shard || 0) > 0 ||
       hasKeys
   );

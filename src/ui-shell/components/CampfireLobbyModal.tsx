@@ -37,9 +37,10 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             <button
               id="btnCampfireReducedMotionToggle"
               type="button"
+              title="切换篝火动画与界面过渡精简模式"
               className="min-h-[40px] px-3 py-1.5 text-xs text-[#D8CEB6]/80 hover:text-[#FFD18A] bg-[#0C0D10]/80 border border-[#24282A] focus:outline-none focus:border-[#C6A46A]"
             >
-              设置
+              动效: 开
             </button>
           </div>
         </header>
@@ -230,13 +231,6 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                 >
                   创建先驱
                 </button>
-                <button
-                  id="btnCampfireOpenV41Panel"
-                  type="button"
-                  className="min-h-[38px] px-3 py-1 text-[#FFD18A] hover:text-amber-200 underline-offset-4 hover:underline focus:outline-none"
-                >
-                  存档管理
-                </button>
               </div>
             </div>
           </div>
@@ -269,14 +263,25 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
               </p>
               <div id="campfireStep1ClearedSecNotice" className="hidden text-[11px] text-[#FFD18A]"></div>
               <div id="campfireStep1RoutePills" className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"></div>
-              <div className="pt-0.5">
+              <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  id="btnCampfireQuickStartLv1"
+                  type="button"
+                  className="min-h-[40px] px-5 py-1.5 ruin-btn-ember font-bold text-xs tracking-wide"
+                  title="采用该职业推荐副专精与默认名号，直接以普通模式踏入罗格营地（营地可免费改名与洗点）"
+                >
+                  🔥 立即点燃篝火（推荐开局）
+                </button>
                 <button
                   id="btnCampfireConfirmStep1Primary"
                   type="button"
-                  className="min-h-[38px] px-5 py-1.5 ruin-btn-ember font-bold text-xs"
+                  className="min-h-[40px] px-4 py-1.5 bg-[#0C0D10] hover:bg-[#16191F] border border-[#C6A46A]/55 text-[#D8CEB6] hover:text-[#FFD18A] font-semibold text-xs"
                 >
-                  选择逐风游侠
+                  自定义副专精与模式 ›
                 </button>
+              </div>
+              <div className="text-[11px] text-[#D8CEB6]/60">
+                新玩家推荐直接点燃篝火；副专精、姓名与构筑路线进入营地后均可免费调整
               </div>
             </div>
 

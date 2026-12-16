@@ -71,11 +71,8 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <button id="btnCycleFontScale" type="button" className="ruin-btn pd-tb-btn px-2 py-1 font-semibold text-amber-200" title="切换 PC 护眼字号档位：舒适大字 (PC默认护眼) / 超大清晰 (2K/4K屏推荐) / 紧凑标准">
         Aa 舒适
       </button>
-      <button id="btnToggleSanctuaryMenu" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 text-[#c7b089]" title="展开帧率断点、离线模拟、音效、渐进极简/专家全显开关与存档落盘">
+      <button id="btnToggleSanctuaryMenu" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 text-[#c7b089]" title="展开界面渐进模式、离线模拟、音效与高级设置">
         ⚙
-      </button>
-      <button id="btnOpenDevInspector" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 mono-num text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">
-        🛠
       </button>
     </div>
   </div>
@@ -110,36 +107,48 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
     </div>
   </div>
 
-  {/* 按需展开抽屉 B：25fps 帧率断点明细、离线推演、声学与底层账本遥测（默认收起，消除监控仪表盘杂乱感） */}
+  {/* 按需展开抽屉 B：常用偏好、离线推演、声学控制与折叠式高级诊断（保持主界面清爽无仪表盘噪音） */}
   <div id="sanctuaryEngineDrawer" className="hidden border-t border-[#2c251e] bg-[#110f0d]/98">
-    <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div id="hudBreakpoints" className="flex flex-wrap items-center gap-1.5 text-xs mono-num"></div>
-      <div className="flex flex-wrap items-center gap-1.5 text-xs mono-num">
-        <button id="btnToggleUiCleanMode" type="button" className="ruin-btn px-2.5 py-1 text-[#e3c678]" title="在「里程碑渐进极简（按等级与进度逐步解锁高阶页签）」与「专家全显（直接展开全部页签与控件）」之间切换">
-          界面: 渐进极简
-        </button>
-        <button id="btnOfflineSim" type="button" className="ruin-btn-ember px-2.5 py-1 font-semibold">
-          离线2h模拟
-        </button>
-        <button id="btnToggleAudio" type="button" className="ruin-btn px-2.5 py-1">
-          音效: 关
-        </button>
-        <button id="btnOpenTacticalDrawerTop" type="button" className="ruin-btn px-2.5 py-1">
-          调音/快捷[D]
-        </button>
-        <span id="workerClockBadge" className="px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]">
-          Worker: 启动中...
-        </span>
-        <span id="idbStatusBadge" className="px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]">
-          IDB: 初始化中...
-        </span>
-        <button id="btnFlushSaveNow" type="button" className="ruin-btn px-2 py-1">
-          立即落盘
-        </button>
-        <button id="btnOpenWipeAllFromDrawer" type="button" className="hidden px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition" aria-hidden="true">
-          ☠ 清空全部存档
-        </button>
+    <div className="max-w-7xl mx-auto px-4 py-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div id="hudBreakpoints" className="flex flex-wrap items-center gap-1.5 text-xs mono-num"></div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs mono-num">
+          <button id="btnToggleUiCleanMode" type="button" className="ruin-btn px-2.5 py-1 text-[#e3c678]" title="在「里程碑渐进极简（按等级与进度逐步解锁高阶页签）」与「专家全显（直接展开全部页签与控件）」之间切换">
+            界面: 渐进极简
+          </button>
+          <button id="btnOfflineSim" type="button" className="ruin-btn-ember px-2.5 py-1 font-semibold">
+            离线2h模拟
+          </button>
+          <button id="btnToggleAudio" type="button" className="ruin-btn px-2.5 py-1">
+            音效: 关
+          </button>
+          <button id="btnOpenTacticalDrawerTop" type="button" className="ruin-btn px-2.5 py-1">
+            调音/快捷[D]
+          </button>
+          <button id="btnOpenWipeAllFromDrawer" type="button" className="hidden px-2 py-1 rounded bg-red-950/75 hover:bg-red-900 border border-red-700/70 text-red-200 font-semibold transition" aria-hidden="true">
+            ☠ 清空全部存档
+          </button>
+        </div>
       </div>
+      <details className="pt-1.5 border-t border-[#251f19] text-xs mono-num">
+        <summary className="cursor-pointer select-none text-[11px] text-[#8f8270] hover:text-[#c7b089]">
+          底层存储诊断与开发者调试工具（普通游玩无需关注）
+        </summary>
+        <div className="pt-2 flex flex-wrap items-center gap-1.5">
+          <span id="workerClockBadge" className="px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]">
+            Worker: 启动中...
+          </span>
+          <span id="idbStatusBadge" className="px-2 py-1 bg-[#181512] border border-[#332c24] text-[#9b8f7e]">
+            IDB: 初始化中...
+          </span>
+          <button id="btnFlushSaveNow" type="button" className="ruin-btn px-2 py-1">
+            立即落盘
+          </button>
+          <button id="btnOpenDevInspector" type="button" className="ruin-btn px-2.5 py-1 text-emerald-300 border-emerald-800/70" title="快捷键 [~]：开发者看门狗、伤害公式拆解与沙盒测试台">
+            🛠 开发者调试台 [~]
+          </button>
+        </div>
+      </details>
     </div>
   </div>
 </header>

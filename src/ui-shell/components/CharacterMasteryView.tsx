@@ -188,7 +188,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             {/* 右 62%（7/12）：四维属性表 + 推荐配点/洗点确认菜单 + 核心生存四抗摘要 */}
             <div className="lg:col-span-7 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-2">
-                <span className="gothic-title text-sm font-bold text-[#E9D8B7]">基础属性与里程碑（力量156 · 敏捷136 · 体力260 · 精力120）</span>
+                <span className="gothic-title text-sm font-bold text-[#E9D8B7]">基础属性与配点</span>
                 <div className="relative">
                   <button
                     id="btnToggleSmartAllocMenu"
@@ -249,18 +249,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
               ></div>
 
               <div id="charAttributesList" className="space-y-2"></div>
-
-              <div className="pt-2 border-t border-[#332C23] flex items-center justify-between">
-                <span className="text-xs text-[#9C907E]">生命 / 法力 / 护甲 / 主攻速度与四系净抗详见战斗详情</span>
-                <button
-                  id="btnOverviewGotoCombatDetails"
-                  type="button"
-                  data-char-nav-jump="details"
-                  className="min-h-[40px] px-3 py-1.5 text-xs text-[#D6AC61] hover:underline"
-                >
-                  查看战斗详情 →
-                </button>
-              </div>
             </div>
           </div>
         </div>

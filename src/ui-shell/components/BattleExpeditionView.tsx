@@ -53,7 +53,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                 </span>
                 <span
                   id="battleHeaderDpsBadge"
-                  className="px-2 py-0.5 text-[11px] mono-num bg-[#221A11] border border-[#9E783E] text-[#FFD18A] font-bold"
+                  className="hidden px-2 py-0.5 text-[11px] mono-num bg-[#221A11] border border-[#9E783E] text-[#FFD18A] font-bold"
                   title="近 5 秒窗口主角与契约随从合计实时秒伤 (DPS)"
                 >
                   ⚔ 实时秒伤 0 DPS
@@ -71,7 +71,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             <div className="flex items-center gap-1.5 relative">
               <span
                 id="stageTierBadge"
-                className="px-2 py-1 text-[11px] mono-num bg-[#1C1713] border border-[#80623B] text-[#E4C99B]"
+                className="hidden px-2 py-1 text-[11px] mono-num bg-[#1C1713] border border-[#80623B] text-[#E4C99B]"
                 title="按 G 切换 HD-2D / FC 8-Bit / 纯文字"
               >
                 HD-2D
@@ -95,17 +95,24 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                   >
                     切换冷铁色调
                   </button>
-                  <button
-                    id="btnPreviewLootBeams"
-                    type="button"
-                    className="w-full min-h-[36px] text-left px-2 py-1 ruin-btn text-[11px]"
-                  >
-                    试演光柱（不产生物品）
-                  </button>
-                  <div className="pt-1 border-t border-[#403427] text-[11px] mono-num text-[#A4937D] flex items-center justify-between">
-                    <span>渲染诊断:</span>
-                    <span id="stageTelemetry">60fps</span>
-                  </div>
+                  <details className="pt-1 border-t border-[#403427]">
+                    <summary className="cursor-pointer select-none text-[11px] text-[#8f8270] hover:text-[#D2C6B4] py-0.5">
+                      画面调试与诊断
+                    </summary>
+                    <div className="pt-1.5 space-y-1.5">
+                      <button
+                        id="btnPreviewLootBeams"
+                        type="button"
+                        className="w-full min-h-[34px] text-left px-2 py-1 ruin-btn text-[11px]"
+                      >
+                        试演光柱（不产生物品）
+                      </button>
+                      <div className="text-[11px] mono-num text-[#A4937D] flex items-center justify-between px-1">
+                        <span>渲染诊断:</span>
+                        <span id="stageTelemetry">60fps</span>
+                      </div>
+                    </div>
+                  </details>
                 </div>
               </details>
             </div>
@@ -253,11 +260,6 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <div id="battleGambitQuickBar" className="inline-flex items-center rounded bg-[#14100d] border border-[#3e3224] p-0.5 text-[11px] mono-num" title="一键切换挂机战术姿态（速刷清场 / 均衡推进 / 稳健保命）">
-                <button type="button" data-gambit-preset="speed" className="px-1.5 py-0.5 rounded text-stone-400 hover:text-amber-200 transition">⚡速刷</button>
-                <button type="button" data-gambit-preset="balanced" className="px-1.5 py-0.5 rounded bg-amber-900/70 text-amber-100 font-bold transition">⚖均衡</button>
-                <button type="button" data-gambit-preset="survival" className="px-1.5 py-0.5 rounded text-stone-400 hover:text-emerald-200 transition">🛡稳健</button>
-              </div>
               <button
                 id="btnQuickToggleLootFilter" 
               type="button"
@@ -355,6 +357,11 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <div id="battleGambitQuickBar" className="inline-flex items-center rounded bg-[#14100d] border border-[#3e3224] p-0.5 text-[11px] mono-num" title="一键切换挂机战术姿态（速刷清场 / 均衡推进 / 稳健保命）">
+                <button type="button" data-gambit-preset="speed" className="min-h-[34px] px-2 py-0.5 rounded text-stone-400 hover:text-amber-200 transition">⚡速刷</button>
+                <button type="button" data-gambit-preset="balanced" className="min-h-[34px] px-2 py-0.5 rounded bg-amber-900/70 text-amber-100 font-bold transition">⚖均衡</button>
+                <button type="button" data-gambit-preset="survival" className="min-h-[34px] px-2 py-0.5 rounded text-stone-400 hover:text-emerald-200 transition">🛡稳健</button>
+              </div>
               <button id="btnToggleAutoCruise" type="button" className="min-h-[38px] ruin-btn-ember px-3 py-1 text-xs font-semibold">
                 巡航: 岔路驻停
               </button>
@@ -438,9 +445,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               <button
                 id="btnBattleQuickAutoEquip"
                 type="button"
-                className="min-h-[40px] px-3 py-1.5 ruin-btn text-xs font-semibold text-[#D5A65C]"
+                className="min-h-[40px] px-3 py-1.5 ruin-btn text-xs font-semibold text-emerald-200 border-emerald-700/60"
+                title="智能流派一键换装：自动对比背包内可穿戴提升装备并换装"
               >
-                配装评估
+                ⚡ 一键换装
               </button>
               <button
                 id="btnEmergencyTp"
@@ -463,14 +471,21 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
 
           <div id="expeditionExtraDrawer" className="hidden pt-2 border-t border-[#403427] space-y-2">
             <div id="dualSatchelPreview" className="grid grid-cols-1 lg:grid-cols-12 gap-2 text-xs"></div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button id="btnSpawnPhantom" type="button" className="min-h-[36px] ruin-btn px-2.5 py-1 text-xs">
-                构筑对练模拟
-              </button>
-              <button id="btnSimulateLethal" type="button" className="min-h-[36px] ruin-btn px-2.5 py-1 text-xs text-[#CF6860]">
-                致死复盘测试
-              </button>
-              <button id="btnNewExpedition" type="button" className="min-h-[36px] ruin-btn px-2.5 py-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <details className="text-xs">
+                <summary className="cursor-pointer select-none text-[11px] text-[#8f8270] hover:text-[#D2C6B4]">
+                  进阶演练与复盘测试
+                </summary>
+                <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
+                  <button id="btnSpawnPhantom" type="button" className="min-h-[34px] ruin-btn px-2.5 py-1 text-xs">
+                    构筑对练模拟
+                  </button>
+                  <button id="btnSimulateLethal" type="button" className="min-h-[34px] ruin-btn px-2.5 py-1 text-xs text-[#CF6860]">
+                    致死复盘测试
+                  </button>
+                </div>
+              </details>
+              <button id="btnNewExpedition" type="button" className="min-h-[36px] ruin-btn px-2.5 py-1 text-xs ml-auto">
                 重置远征轮次
               </button>
             </div>

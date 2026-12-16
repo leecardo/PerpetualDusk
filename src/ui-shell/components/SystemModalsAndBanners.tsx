@@ -226,109 +226,92 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   </div>
 </div>
 
-{/* 新建角色存档弹窗 */}
+{/* 新建角色存档弹窗（统一单表单：选择名号、模式与职业流派即可开荒，或前往篝火自定义副专精） */}
 <div id="newSlotModal" className="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
   <div className="d2-card rounded-xl max-w-lg w-full p-5 border border-amber-600/60 space-y-3.5">
     <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">
-      <h2 className="gothic-title text-base font-bold text-amber-200">创建新先驱角色（V4 65/35 主副双专精）</h2>
-      <button id="btnCloseNewSlotModal" type="button" className="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
-    </div>
-    <div className="p-2.5 rounded bg-[#17130f] border border-amber-800/50 space-y-2 text-xs">
-      <div className="text-[11px] font-semibold text-amber-200">按 18 专精路线一键建角开荒</div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-        <input id="inpV41HeroName" type="text" defaultValue="暮火新先驱" aria-label="新角色名称" className="min-h-[34px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100" />
-        <select id="selV41Domain" aria-label="模式选择" className="min-h-[34px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
-          <option value="normal">普通模式</option>
-          <option value="expert">专家模式（永久死亡）</option>
-        </select>
-        <select id="selV41MasteryId" aria-label="职业与流派专精" className="min-h-[34px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
-          <option value="1A">元素法师 · 雷霆秘术</option>
-          <option value="1B">元素法师 · 冰火塑能</option>
-          <option value="2A">死灵法师 · 亡灵统御</option>
-          <option value="2B">死灵法师 · 瘟疫遗骸</option>
-          <option value="3A">星界术士 · 星轨运转</option>
-          <option value="3B">星界术士 · 引力坍缩</option>
-          <option value="4A">血誓战士 · 双刃狂舞</option>
-          <option value="4B">血誓战士 · 沸血狂战</option>
-          <option value="4C">血誓战士 · 破军巨武</option>
-          <option value="5A">圣辉骑士 · 神圣祝锤</option>
-          <option value="5B">圣辉骑士 · 圣盾裁决</option>
-          <option value="6A">暮影刺客 · 机关诡术</option>
-          <option value="6B">暮影刺客 · 凤凰武学</option>
-          <option value="7A">逐风游侠 · 穿云箭术</option>
-          <option value="7B">逐风游侠 · 裂变投掷</option>
-          <option value="8A">荒野德鲁伊 · 自然灾变</option>
-          <option value="8B">荒野德鲁伊 · 野性变形</option>
-          <option value="8C">荒野德鲁伊 · 野兽统御</option>
-        </select>
-      </div>
-      <div className="flex items-center justify-end">
-        <button id="btnV41CreateFreshHero" type="button" className="min-h-[34px] px-3 py-1 ruin-btn-ember text-xs font-bold">按所选路线立即创建并开始冒险</button>
-      </div>
+      <h2 className="gothic-title text-base font-bold text-amber-200">创建新先驱角色</h2>
+      <button id="btnCloseNewSlotModal" type="button" className="text-xs px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
     </div>
     <div className="space-y-3 text-xs">
       <div>
-        <label htmlFor="inpNewHeroName" className="block text-stone-300 mb-1">角色名号</label>
-        <input id="inpNewHeroName" type="text" maxLength="18" value="卡兰图的守望者" className="w-full rounded bg-black/80 border border-stone-700 px-2.5 py-1.5 text-amber-100 focus:outline-none focus:border-amber-500" />
+        <label htmlFor="inpV41HeroName" className="block text-stone-300 mb-1">先驱名号（1–18 字符）</label>
+        <input id="inpV41HeroName" type="text" maxLength={18} defaultValue="暮火新先驱" aria-label="新角色名称" className="min-h-[38px] w-full px-2.5 py-1.5 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100 focus:outline-none focus:border-amber-500" />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label htmlFor="selPrimaryMastery" className="block text-amber-200 font-semibold mb-1">主专精 (65% · 单槽 Lv.20 + 破格特权)</label>
-          <select id="selPrimaryMastery" className="w-full rounded bg-stone-900 border border-amber-700/60 px-2 py-1.5 text-amber-100">
-            <option value="storm_sorcery">元素法师 (雷霆秘术 · 冰火塑能)</option>
-            <option value="necrotic_artifice" selected={true}>死灵法师 (亡灵统御 · 瘟疫遗骸)</option>
-            <option value="horadric_arcanist">星界术士 (星轨运转 · 引力坍缩)</option>
-            <option value="zealot_penitent">血誓战士 (双刃狂舞 · 沸血狂战 · 破军巨武)</option>
-            <option value="holy_crusader">圣辉骑士 (神圣祝锤 · 圣盾裁决)</option>
-            <option value="shadow_assassin">暮影刺客 (机关诡术 · 凤凰武学)</option>
-            <option value="valkyrie_ranger">逐风游侠 (穿云箭术 · 裂变投掷)</option>
-            <option value="primal_druid">荒野德鲁伊 (自然灾变 · 野性变形 · 野兽统御)</option>
+          <label htmlFor="selV41MasteryId" className="block text-amber-200 font-semibold mb-1">职业与主修流派</label>
+          <select id="selV41MasteryId" aria-label="职业与流派专精" className="min-h-[38px] w-full px-2.5 py-1.5 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
+            <option value="1A">元素法师 · 雷霆秘术</option>
+            <option value="1B">元素法师 · 冰火塑能</option>
+            <option value="2A">死灵法师 · 亡灵统御</option>
+            <option value="2B">死灵法师 · 瘟疫遗骸</option>
+            <option value="3A">星界术士 · 星轨运转</option>
+            <option value="3B">星界术士 · 引力坍缩</option>
+            <option value="4A">血誓战士 · 双刃狂舞</option>
+            <option value="4B">血誓战士 · 沸血狂战</option>
+            <option value="4C">血誓战士 · 破军巨武</option>
+            <option value="5A">圣辉骑士 · 神圣祝锤</option>
+            <option value="5B">圣辉骑士 · 圣盾裁决</option>
+            <option value="6A">暮影刺客 · 机关诡术</option>
+            <option value="6B">暮影刺客 · 凤凰武学</option>
+            <option value="7A">逐风游侠 · 穿云箭术</option>
+            <option value="7B">逐风游侠 · 裂变投掷</option>
+            <option value="8A">荒野德鲁伊 · 自然灾变</option>
+            <option value="8B">荒野德鲁伊 · 野性变形</option>
+            <option value="8C">荒野德鲁伊 · 野兽统御</option>
           </select>
         </div>
         <div>
-          <label htmlFor="selSecondaryMastery" className="block text-stone-300 font-semibold mb-1">副专精 (35% · 总池 24 点封顶 · 含 A/B 倾向与 18 点二阶显化)</label>
-          <select id="selSecondaryMastery" className="w-full rounded bg-stone-900 border border-stone-700 px-2 py-1.5 text-stone-200">
-            <option value="storm_sorcery" selected={true}>元素法师 (副修：雷霆秘术 / 冰火塑能)</option>
-            <option value="necrotic_artifice">死灵法师 (副修：亡灵统御 / 瘟疫遗骸)</option>
-            <option value="horadric_arcanist">星界术士 (副修：星轨运转 / 引力坍缩)</option>
-            <option value="zealot_penitent">血誓战士 (副修：双刃狂舞 / 沸血狂战 / 破军巨武)</option>
-            <option value="holy_crusader">圣辉骑士 (副修：神圣祝锤 / 圣盾裁决)</option>
-            <option value="shadow_assassin">暮影刺客 (副修：机关诡术 / 凤凰武学)</option>
-            <option value="valkyrie_ranger">逐风游侠 (副修：穿云箭术 / 裂变投掷)</option>
-            <option value="primal_druid">荒野德鲁伊 (副修：自然灾变 / 野性变形 / 野兽统御)</option>
+          <label htmlFor="selV41Domain" className="block text-stone-300 font-semibold mb-1">规则模式</label>
+          <select id="selV41Domain" aria-label="模式选择" className="min-h-[38px] w-full px-2.5 py-1.5 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
+            <option value="normal">普通模式（同域共享仓库与圣杯）</option>
+            <option value="expert">专家模式（永久死亡 · 独立仓库）</option>
           </select>
         </div>
       </div>
-      <div id="keystonePreviewBox" className="p-2.5 rounded-lg bg-indigo-950/50 border border-indigo-600/50 text-indigo-200 space-y-1"></div>
-      <div>
-        <span className="block text-stone-300 mb-1">建号模式（V3 正式版仅开放 Lv.1 纯净先驱开荒，普通/专家双域严格物理隔离）</span>
-        <div className="grid grid-cols-1 gap-2">
-          <label className="flex items-center gap-2 p-2 rounded border border-[#5e4b32] bg-[#1a1612] cursor-pointer">
-            <input type="radio" name="newSlotStartMode" value="pure_zero_legacy_lv1" defaultChecked={true} />
-            <span><strong className="text-[#e3c678]">🔥 Lv.1 纯净零遗产开荒</strong><br /><span className="text-[10px] text-stone-400">普通域共享仓库通货，角色等级与任务独立；专家域完全物理隔离（Q130）</span></span>
-          </label>
-          <label className="hidden items-center gap-2 p-2 rounded border border-stone-700 bg-stone-900/80" aria-hidden="true">
-            <input type="radio" name="newSlotStartMode" value="lv88_endgame" disabled={true} />
-            <span>Lv.88 隔离测试沙盒</span>
-          </label>
-        </div>
+      <p className="text-[11px] text-[#b5a388] leading-relaxed">
+        新角色从 Lv.1 罗格营地启程，自动匹配对应推荐副专精；如需细致挑选 56 种双职搭配，可前往篝火选人大厅自定义创建。
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-800">
+        <button id="btnNewSlotGotoCampfireWizard" type="button" className="min-h-[38px] px-3 py-1.5 ruin-btn text-xs text-[#d8c7a8]">
+          前往篝火自选双专精 ›
+        </button>
+        <button id="btnV41CreateFreshHero" type="button" className="min-h-[38px] px-4 py-1.5 ruin-btn-ember text-xs font-bold">
+          🔥 立即创建并开始冒险
+        </button>
       </div>
-      <div>
-        <span className="block text-stone-300 mb-1">存档分区模式（同模式共享公共大箱子与通货，软硬核严格物理隔离）</span>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="flex items-center gap-2 p-2 rounded border border-emerald-700/50 bg-emerald-950/30 cursor-pointer">
-            <input type="radio" name="newSlotRealm" value="softcore" defaultChecked={true} />
-            <span><strong className="text-emerald-300">普通模式 (Softcore)</strong><br /><span className="text-[10px] text-stone-400">阵亡仅掉随身脏包与铁魔</span></span>
-          </label>
-          <label className="flex items-center gap-2 p-2 rounded border border-red-700/60 bg-red-950/40 cursor-pointer">
-            <input type="radio" name="newSlotRealm" value="hardcore" />
-            <span><strong className="text-red-300">专家级 (Hardcore)</strong><br /><span className="text-[10px] text-stone-400">一命通关 · 陨落入英灵殿留遗物</span></span>
-          </label>
-        </div>
-      </div>
-      <button id="btnConfirmCreateSlot" type="button" className="w-full py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-500 text-amber-50 transition">
-        创建角色并切换至该存档槽
-      </button>
+    </div>
+
+    {/* 隐藏的兼容表单节点（保持历史控制器引用零报错，界面不再重复展示第二套表单） */}
+    <div className="hidden" aria-hidden="true">
+      <input id="inpNewHeroName" type="text" maxLength="18" value="卡兰图的守望者" />
+      <select id="selPrimaryMastery">
+        <option value="storm_sorcery">元素法师</option>
+        <option value="necrotic_artifice" selected={true}>死灵法师</option>
+        <option value="horadric_arcanist">星界术士</option>
+        <option value="zealot_penitent">血誓战士</option>
+        <option value="holy_crusader">圣辉骑士</option>
+        <option value="shadow_assassin">暮影刺客</option>
+        <option value="valkyrie_ranger">逐风游侠</option>
+        <option value="primal_druid">荒野德鲁伊</option>
+      </select>
+      <select id="selSecondaryMastery">
+        <option value="storm_sorcery" selected={true}>元素法师</option>
+        <option value="necrotic_artifice">死灵法师</option>
+        <option value="horadric_arcanist">星界术士</option>
+        <option value="zealot_penitent">血誓战士</option>
+        <option value="holy_crusader">圣辉骑士</option>
+        <option value="shadow_assassin">暮影刺客</option>
+        <option value="valkyrie_ranger">逐风游侠</option>
+        <option value="primal_druid">荒野德鲁伊</option>
+      </select>
+      <div id="keystonePreviewBox"></div>
+      <input type="radio" name="newSlotStartMode" value="pure_zero_legacy_lv1" defaultChecked={true} />
+      <input type="radio" name="newSlotStartMode" value="lv88_endgame" disabled={true} />
+      <input type="radio" name="newSlotRealm" value="softcore" defaultChecked={true} />
+      <input type="radio" name="newSlotRealm" value="hardcore" />
+      <button id="btnConfirmCreateSlot" type="button">创建角色并切换至该存档槽</button>
     </div>
   </div>
 </div>

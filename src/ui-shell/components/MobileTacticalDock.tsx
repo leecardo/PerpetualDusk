@@ -130,7 +130,7 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
         style="padding-bottom: max(0.375rem, env(safe-area-inset-bottom));"
       >
         <div className="pd-dock-inner max-w-7xl mx-auto flex items-center justify-between gap-2 overflow-x-auto text-xs mono-num">
-          <div className="pd-dock-tabs flex items-center gap-1 shrink-0">
+          <div className="pd-dock-tabs flex items-center gap-1 shrink-0 md:hidden">
             <button
               type="button"
               data-dock-tab="battle"
@@ -143,7 +143,7 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
               data-dock-tab="character"
               className="dock-tab-btn min-h-[38px] px-2.5 py-1 bg-stone-900 text-stone-300 border border-stone-800"
             >
-              角色
+              角色<span id="dockUnspentPtsBadge" className="hidden ml-0.5 px-1 bg-[#85581a] border border-[#e3c678] text-[#fff6db] mono-num text-[10px]">+0</span>
             </button>
             <button
               type="button"
@@ -157,14 +157,14 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
               data-dock-tab="workshop"
               className="dock-tab-btn min-h-[38px] px-2.5 py-1 bg-stone-900 text-stone-300 border border-stone-800"
             >
-              工坊
+              祭坛
             </button>
             <button
               type="button"
               data-dock-tab="grail"
               className="dock-tab-btn min-h-[38px] px-2.5 py-1 bg-stone-900 text-amber-200 border border-stone-800"
             >
-              圣杯
+              圣杯<span id="dockGrailPctBadge" className="hidden ml-0.5 text-[10px] text-[#f3d796] mono-num">0%</span>
             </button>
             <button
               type="button"
