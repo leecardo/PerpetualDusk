@@ -1,0 +1,207 @@
+/**
+ * PerpetualDusk V4.1 · Minimal Zero-Dependency Chrome DevTools Protocol (CDP) Harness
+ * Launches real Chromium (`--headless=new`), manages multi-tab targets on a shared profile,
+ * supports `Page.crash`, BFCache event capture, mobile viewport emulation, and `vite preview`.
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+export function findChromiumBinary() {
+  if (process.env.CHROMIUM_BIN && fs.existsSync(process.env.CHROMIUM_BIN)) return process.env.CHROMIUM_BIN;
+  const cacheRoot = path.join(os.homedir(), '.cache', 'ms-playwright');
+  if (fs.existsSync(cacheRoot)) {
+    const dirs = fs.readdirSync(cacheRoot).filter((d) => d.startsWith('chromium-')).sort().reverse();
+    for (const d of dirs) {
+      for (const rel of ['chrome-linux/chrome', 'chrome-linux64/chrome']) {
+        const candidate = path.join(cacheRoot, d, rel);
+        if (fs.existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  for (const bin of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {
+    if (fs.existsSync(bin)) return bin;
+  }
+  throw new Error('CHROMIUM_BINARY_NOT_FOUND');
+}
+
+export function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      srv.close(() => resolve(addr.port));
+    });
+    srv.on('error', reject);
+  });
+}
+
+export async function startVitePreviewServer(cwd, port) {
+  const viteBin = path.join(cwd, 'node_modules', '.bin', 'vite');
+  const child = spawn(viteBin, ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    cwd, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const url = `http://127.0.0.1:${port}/`;
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return { url, close: () => { child.kill('SIGTERM'); } };
+    } catch {
+      // Wait for vite preview to bind.
+    }
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  child.kill('SIGKILL');
+  throw new Error(`VITE_PREVIEW_TIMEOUT:${url}`);
+}
+
+export async function startAwayOriginServer() {
+  const port = await getFreePort();
+  const srv = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-transform' });
+    res.end('<!doctype html><html><body><h1>Cross-Origin Away Page</h1></body></html>');
+  });
+  await new Promise((resolve) => srv.listen(port, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${port}/away`, close: () => srv.close() };
+}
+
+class CdpClient {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    ws.addEventListener('message', (ev) => this.handleMessage(String(ev.data)));
+  }
+
+  handleMessage(raw) {
+    const msg = JSON.parse(raw);
+    if (msg.id && this.pending.has(msg.id)) {
+      const { resolve, reject } = this.pending.get(msg.id);
+      this.pending.delete(msg.id);
+      if (msg.error) reject(new Error(`CDP ${msg.error.code}: ${msg.error.message}`));
+      else resolve(msg.result);
+      return;
+    }
+    if (msg.method) {
+      const key = `${msg.sessionId ?? ''}:${msg.method}`;
+      for (const fn of this.listeners.get(key) ?? []) fn(msg.params);
+    }
+  }
+
+  send(method, params = {}, sessionId = undefined) {
+    const id = this.nextId++;
+    const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify(payload));
+    });
+  }
+
+  on(sessionId, method, fn) {
+    const key = `${sessionId ?? ''}:${method}`;
+    const list = this.listeners.get(key) ?? [];
+    list.push(fn);
+    this.listeners.set(key, list);
+  }
+}
+
+async function openCdpTab(cdp, url, viewport = { width: 1280, height: 800, mobile: false }) {
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  await cdp.send('Page.enable', {}, sessionId);
+  await cdp.send('Runtime.enable', {}, sessionId);
+  if (viewport) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: viewport.width, height: viewport.height,
+      deviceScaleFactor: viewport.mobile ? 3 : 1, mobile: Boolean(viewport.mobile),
+    }, sessionId);
+  }
+  const bfcacheEvents = [];
+  const pageErrors = [];
+  cdp.on(sessionId, 'Page.backForwardCacheNotUsed', (p) => bfcacheEvents.push(p));
+  cdp.on(sessionId, 'Runtime.exceptionThrown', (p) => pageErrors.push(p.exceptionDetails?.text ?? 'exception'));
+  await cdp.send('Page.navigate', { url }, sessionId);
+
+  const evalJs = async (expression) => {
+    const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+    if (r.exceptionDetails) {
+      throw new Error(`EVAL_ERR: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+    }
+    return r.result?.value;
+  };
+  const waitFor = async (expression, timeoutMs = 15000) => {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      try {
+        const val = await evalJs(expression);
+        if (val) return val;
+      } catch {
+        // Page navigating or context rebuilding.
+      }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    throw new Error(`WAIT_FOR_TIMEOUT(${timeoutMs}ms): ${expression}`);
+  };
+  return {
+    targetId, sessionId, bfcacheEvents, pageErrors, evalJs, waitFor,
+    navigate: (nextUrl) => cdp.send('Page.navigate', { url: nextUrl }, sessionId),
+    crash: () => Promise.race([
+      cdp.send('Page.crash', {}, sessionId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 600)),
+    ]),
+    close: () => Promise.race([
+      cdp.send('Target.closeTarget', { targetId }).catch(() => {}),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]),
+  };
+}
+
+export async function launchChromiumCdp(userDataDir) {
+  const chromeBin = findChromiumBinary();
+  const args = [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`,
+    '--no-first-run', '--no-default-browser-check', 'about:blank',
+  ];
+  const proc = spawn(chromeBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const wsUrl = await new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new Error(`CHROME_LAUNCH_TIMEOUT: ${buf}`)), 15000);
+    proc.stderr.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      const m = /DevTools listening on (ws:\/\/[^\s]+)/.exec(buf);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    });
+    proc.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`CHROME_EXITED_${code}: ${buf}`));
+    });
+  });
+
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  const cdp = new CdpClient(ws);
+  const version = await cdp.send('Browser.getVersion');
+
+  return {
+    version,
+    openTab: (url, viewport) => openCdpTab(cdp, url, viewport),
+    async close() {
+      try { await cdp.send('Browser.close'); } catch { /* ignore */ }
+      try { ws.close(); } catch { /* ignore */ }
+      proc.kill('SIGTERM');
+    },
+  };
+}

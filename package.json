@@ -40,7 +40,10 @@
     "test:v41-gear-effects": "node scripts/v41/test_v41_gear_effects.mjs",
     "test:v41-live-rescue": "node scripts/v41/test_v41_live_rescue_regression.mjs",
     "test:v41-tab-lease": "node scripts/v41/test_v41_tab_lease_preemption.mjs",
-    "test:v41-offline-claim": "node scripts/v41/test_v41_offline_claim_safety.mjs"
+    "test:v41-offline-claim": "node scripts/v41/test_v41_offline_claim_safety.mjs",
+    "test:v41-mf-economy": "node scripts/v41/test_v41_mf_economy_stats.mjs",
+    "test:v41-jewel-relic-lifecycle": "node scripts/v41/test_v41_jewel_relic_lifecycle.mjs",
+    "test:v41-browser-lease": "node scripts/v41/verify_v41_browser_tab_lease.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"
