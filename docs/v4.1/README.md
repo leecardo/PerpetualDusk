@@ -11,6 +11,8 @@
 | [02 孔位与宝石](02_SOCKETS_GEMS_AND_JEWELS_SPEC.md) | 24宝石×5宿主语义、宝珠全身唯一、圣物3/6/9容量、六系破免及真实防御/魔力上限结算公式 |
 | [03 符文与经济](03_RUNES_RUNEWORDS_AND_WORKSHOP_ECONOMY.md) | 24符文、36符语阶梯孔顶对齐、十工艺状态表（含零金币无死锁拆解与腐化重分配）、全资产不套利 |
 | [04 路线与验收](04_V4_1_IMPLEMENTATION_ROADMAP_AND_VALIDATION.md) | M0～M4分阶段推进、先纵向闭环后扩量、M13～M22精确黄金向量、状态/存储/浏览器门禁、安全退役旧代码 |
+| [05 职业与技能历史审查](05_V4_CLASSES_SKILLS_AUDIT_AND_OPTIMIZATION_ROADMAP.md) | 基线 `94108c2` 的专精、技能与成长曲线审查 |
+| [06 实战审查与升级路线图](06_V4_1_LIVE_COMBAT_AUDIT_AND_UPGRADE_ROADMAP.md) | 基线 `b2d3cda`；v4.1.0.12～v4.1.0.16 佣兵救护、战斗结算、专精构筑、装备、掉落与分版验收 |
 
 ## 工程红线速查
 
