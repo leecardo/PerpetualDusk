@@ -1,3 +1,5 @@
+import { settleOfflineSecondsIntoV41V4 } from '../../core-sim';
+import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 /**
  * UI Shell Extensions for Progressive Milestones, T0 Grail/Forge Ceremonies,
@@ -254,6 +256,10 @@ export const HoradricCeremonyUI: any = {
       const inspectCard = bannerEl.querySelector<HTMLElement>('[data-t0-inspect]');
       if (inspectCard) {
         inspectCard.onclick = () => {
+          if (focusAndInspectV41ItemByUid(String(itemUid || ''))) {
+            bannerEl.classList.add('hidden');
+            return;
+          }
           Game.selectedItemUid = itemUid;
           Game.inventoryTab = (Array.isArray(Game.stash) && Game.stash.some(x => x && x.uid === itemUid)) ? 'stash' : 'bag';
           InventoryWorkspace.syncPaneToSelectedItemIfExternal();
@@ -1537,6 +1543,8 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     modalBody.addEventListener('click', e => {
       if ((e.target as HTMLElement).closest('#btnClaimRealOffline')) {
+        const secToClaim = typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
+        if (secToClaim >= 5) settleOfflineSecondsIntoV41V4(secToClaim);
         this.claimRealOfflineRewards();
         this.renderOfflineModalContent();
       } else if ((e.target as HTMLElement).closest('#btnRunParallel2h')) {
@@ -1570,8 +1578,10 @@ export function attachStageAndChronicleUiExtensions(): void {
             void ChronicleRuntime.settleV3OfflineOnResume(Date.now());
           } else {
             ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
-            if (ChronicleRuntime.getUnclaimedOfflineSeconds() >= 5) {
+            const resumeSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
+            if (resumeSec >= 5) {
               this.catchUpCount += 1;
+              settleOfflineSecondsIntoV41V4(resumeSec);
               this.claimRealOfflineRewards();
             }
           }

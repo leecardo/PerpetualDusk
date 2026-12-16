@@ -1,11 +1,13 @@
 /**
- * PerpetualDusk V4.1 · Single-Source Main Inventory, Shared Stash, 3x3 Relic Satchel & Materials Controller
- * Drives `#view-inventory` directly from `V41LiveSession` with zero transitional drawers.
+ * PerpetualDusk V4.1 · Single-Source Main Inventory, Shared Stash, 3x3 Relic Satchel & Materials Controller (P0 + P1 + P2)
+ * Drives `#view-inventory` directly from `V41LiveSession` with composite Hunt filters, Multi-Select,
+ * Read-Only Batch Salvage/Dedupe Preview, View Switcher, Reserve-Aware Bulk Rune Combine, and Mobile Paper-Doll Drawer.
  */
 
 import {
   ALL_24_GEMS_V41,
   ALL_24_RUNES_V41,
+  ALL_64_AFFIX_FAMILIES_V41,
   ALL_90_ITEM_BASES_V41,
   ALL_RELIC_DEFINITIONS_V41,
   ChronicleRuntime,
@@ -32,6 +34,17 @@ import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { switchMainTab } from './eventRouter';
 import { renderAll, showToast } from './hudAndViewsController';
 import {
+  bulkCombineV41RunesKeepingReserve,
+  createDefaultV41HuntState,
+  matchesV41HuntFilter,
+  openV41BatchMenuModal,
+  openV41BatchSalvagePreviewModal,
+  openV41HuntModal,
+  openV41ViewModeModal,
+  renderV41ActiveConditionsBar,
+  renderV41MultiSelectBar,
+} from './v41InventoryP2Overlays';
+import {
   escHtmlV41,
   formatCompactItemSubtitleZhV41,
   formatPayloadLinesZhV41,
@@ -51,6 +64,10 @@ const uiState = {
   partFilter: 'all' as 'all' | 'weapon' | 'offhand' | 'armor' | 'jewelry',
   qualityFilter: 'all',
   searchKw: '',
+  hunt: createDefaultV41HuntState(),
+  viewMode: 'gallery' as 'gallery' | 'detail',
+  multiSelectActive: false,
+  multiSelectedUids: new Set<string>(),
   matSubtab: 'runes' as MatSubtabV41,
   selectedItemUid: '',
   selectedVendorSpec: 'v41_base_15_throw_axe_norm:2',
@@ -64,8 +81,15 @@ export function resetV41MainInventoryUiState(): void {
   uiState.partFilter = 'all';
   uiState.qualityFilter = 'all';
   uiState.searchKw = '';
+  uiState.hunt = createDefaultV41HuntState();
+  uiState.multiSelectActive = false;
+  uiState.multiSelectedUids.clear();
   uiState.matSubtab = 'runes';
   uiState.selectedItemUid = '';
+  uiState.mobileShowEquip = false;
+  if (typeof document !== 'undefined') {
+    document.getElementById('view-inventory')?.removeAttribute('data-mob-equip-mode');
+  }
 }
 
 export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): void {
@@ -75,12 +99,34 @@ export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): v
   if (sel && itemUid) sel.value = itemUid;
 }
 
+export function focusAndInspectV41ItemByUid(itemUid: string): boolean {
+  const v41 = getActiveV41LiveSession();
+  if (!v41 || !itemUid) return false;
+  const found = findItemEverywhere(v41, itemUid);
+  if (!found) return false;
+  uiState.selectedItemUid = itemUid;
+  if (found.location === 'stash') uiState.rightPane = 'stash';
+  else if (found.location === 'bag') uiState.rightPane = 'bag';
+  else if (found.location === 'merc') uiState.actor = 'merc';
+  else uiState.actor = 'hero';
+  switchMainTab('inventory');
+  renderV41MainInventoryWorkspace(v41);
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+  return true;
+}
+
+export function syncV41RulesSummaryBadgeDom(): void {
+  if (typeof document === "undefined") return;
+  const badge = document.getElementById("invRulesSummaryBadge");
+  if (badge) badge.textContent = formatLootFilterSummaryText();
+}
+
 function formatLootFilterSummaryText(): string {
   const flt = (Game as any)?.filter;
   const parts: string[] = [];
-  if (flt?.salvageWhite) parts.push('无孔白');
+  if (flt?.ignoreWhite || flt?.salvageWhite) parts.push('无孔白');
   if (flt?.salvageMagic) parts.push('蓝');
-  if (flt?.salvageRare) parts.push('低阶黄');
+  if (flt?.salvageLowRare || flt?.salvageRare) parts.push('低阶黄');
   return parts.length > 0 ? `自动分解：${parts.join('/')} (护符语底材)` : '自动分解：未启用';
 }
 
@@ -112,6 +158,29 @@ function findItemEverywhere(v41: V41LiveSession, uid: string): {
   const stashIt = (sess.stash ?? []).find((x) => x.itemUid === uid);
   if (stashIt) return { item: stashIt, location: 'stash' };
   return null;
+}
+
+function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): EquipmentInstanceV41[] {
+  const kw = uiState.searchKw.trim().toLowerCase();
+  return sourceList.filter((it) => {
+    if (uiState.partFilter !== 'all' && classifyPartGroup(it.baseId) !== uiState.partFilter) return false;
+    if (uiState.qualityFilter !== 'all') {
+      if (uiState.qualityFilter === 'normal_superior' && it.rarity !== 'normal') return false;
+      else if (uiState.qualityFilter === 'purpose:runeword_base' && !(it.rarity === 'normal' && it.sockets.length >= 2)) return false;
+      else if (uiState.qualityFilter === 'purpose:pending_socket_base' && !(it.sockets.length === 0 && it.maxSockets >= 2 && !it.corrupted)) return false;
+      else if (!uiState.qualityFilter.startsWith('purpose:') && uiState.qualityFilter !== 'normal_superior') {
+        if (uiState.qualityFilter === 'set' && it.rarity !== 'set' && it.rarity !== 'monster_infrequent') return false;
+        else if (uiState.qualityFilter !== 'set' && it.rarity !== uiState.qualityFilter) return false;
+      }
+    }
+    if (!matchesV41HuntFilter(it, uiState.hunt)) return false;
+    if (kw) {
+      const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41).toLowerCase();
+      const sub = formatCompactItemSubtitleZhV41(it).toLowerCase();
+      if (!title.includes(kw) && !sub.includes(kw)) return false;
+    }
+    return true;
+  });
 }
 
 function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
@@ -316,28 +385,33 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   const clearBtn = document.getElementById('btnClearInvSearch');
   if (clearBtn) clearBtn.classList.toggle('hidden', uiState.searchKw.trim().length === 0);
 
-  const kw = uiState.searchKw.trim().toLowerCase();
-  const filtered = sourceList.filter((it) => {
-    if (uiState.partFilter !== 'all' && classifyPartGroup(it.baseId) !== uiState.partFilter) return false;
-    if (uiState.qualityFilter !== 'all') {
-      if (uiState.qualityFilter === 'normal_superior' && it.rarity !== 'normal') return false;
-      else if (uiState.qualityFilter === 'purpose:runeword_base' && !(it.rarity === 'normal' && it.sockets.length >= 2)) return false;
-      else if (uiState.qualityFilter === 'purpose:pending_socket_base' && !(it.sockets.length === 0 && it.maxSockets >= 2 && !it.corrupted)) return false;
-      else if (!uiState.qualityFilter.startsWith('purpose:') && uiState.qualityFilter !== 'normal_superior') {
-        if (uiState.qualityFilter === 'set' && it.rarity !== 'set' && it.rarity !== 'monster_infrequent') return false;
-        else if (uiState.qualityFilter !== 'set' && it.rarity !== uiState.qualityFilter) return false;
-      }
-    }
-    if (kw) {
-      const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41).toLowerCase();
-      const sub = formatCompactItemSubtitleZhV41(it).toLowerCase();
-      if (!title.includes(kw) && !sub.includes(kw)) return false;
-    }
-    return true;
+  const filtered = filterContainerList(sourceList);
+  for (const uid of [...uiState.multiSelectedUids]) {
+    if (!sourceList.some((x) => x.itemUid === uid)) uiState.multiSelectedUids.delete(uid);
+  }
+
+  renderV41ActiveConditionsBar({
+    hunt: uiState.hunt,
+    qualityFilter: uiState.qualityFilter,
+    partFilter: uiState.partFilter,
+    searchKw: uiState.searchKw,
+    matchedCount: filtered.length,
+    totalCount: sourceList.length,
+  });
+  renderV41MultiSelectBar({
+    isStash,
+    active: uiState.multiSelectActive,
+    selectedUids: uiState.multiSelectedUids,
+    visibleCount: filtered.length,
   });
 
   const grid = document.getElementById('inventoryItemsGrid');
   if (grid) {
+    grid.className =
+      uiState.viewMode === 'detail'
+        ? 'pd-inv-scroll-list grid grid-cols-1 gap-2 pr-1'
+        : 'pd-inv-scroll-list grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1';
+
     const starterBar =
       !isStash && !sess.heroMeta.starterProvisionClaimed
         ? `<div class="col-span-full p-2.5 rounded-lg bg-amber-950/35 border border-amber-600/60 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -349,7 +423,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
     const cards =
       filtered.length === 0
         ? `<div class="col-span-full p-6 text-center text-xs text-[#9c8d78]">
-            ${isStash ? '共享仓库为空（可将背包内战利品存入仓库，同域多角色共享保管）。' : '随身背包暂无匹配装备（可前往征战舞台刷怪掉宝，或切至「材料」页铁匠铺购入空白底材）。'}
+            ${isStash ? '共享仓库暂无匹配装备（可将背包内战利品存入仓库，同域多角色共享保管）。' : '随身背包暂无匹配装备（可前往征战舞台刷怪掉宝，或切至「材料」页铁匠铺购入空白底材）。'}
           </div>`
         : filtered
             .map((it) => {
@@ -357,16 +431,34 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
               const hSlot = base?.allowedHeroSlots[0] ?? 'mainHand';
               const mSlot = base?.allowedMercSlots?.[0] ?? '';
               const selected = uiState.selectedItemUid === it.itemUid;
-              const cls = selected
-                ? 'border-amber-400 bg-[#221a12]'
-                : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
+              const multiChecked = uiState.multiSelectedUids.has(it.itemUid);
+              const cls = multiChecked
+                ? 'border-amber-300 bg-amber-950/30'
+                : selected
+                  ? 'border-amber-400 bg-[#221a12]'
+                  : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
+              const detailAffixes =
+                uiState.viewMode === 'detail' && it.affixes.length > 0
+                  ? `<div class="text-[11px] text-sky-200/90 space-y-0.5 pt-0.5 border-t border-stone-800/70">${it.affixes
+                      .map((af) => {
+                        const fam = ALL_64_AFFIX_FAMILIES_V41.find((f) => f.affixId === af.affixId);
+                        const pTxt = formatPayloadLinesZhV41(af.payload).join('，') || fam?.label || af.affixId;
+                        return `<div>· [T${af.tier}] ${escHtmlV41(pTxt)}</div>`;
+                      })
+                      .join('')}</div>`
+                  : '';
+              const chkHtml = uiState.multiSelectActive
+                ? `<input type="checkbox" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
+                : '';
+
               return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-bold truncate ${rarityTextClassV41(it.rarity)}">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
+                  <span class="text-xs font-bold truncate flex items-center ${rarityTextClassV41(it.rarity)}">${chkHtml}${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
                   <span class="text-[10px] mono-num text-[#a9987e] shrink-0">Lv.${it.itemLevel}</span>
                 </div>
                 <div class="text-[11px] text-[#b5a388] truncate">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
                 <div class="text-[10px] text-amber-200/80 truncate">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))}</div>
+                ${detailAffixes}
                 <div class="flex flex-wrap items-center gap-1 pt-1">
                   ${
                     isStash
@@ -570,6 +662,12 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
   const sess = v41.getSession();
   const w = sess.wallet;
 
+  const sec = document.getElementById('view-inventory');
+  if (sec) {
+    if (uiState.mobileShowEquip) sec.setAttribute('data-mob-equip-mode', '1');
+    else sec.removeAttribute('data-mob-equip-mode');
+  }
+
   const strip = document.getElementById('hudCurrencyStrip');
   if (strip) {
     strip.innerHTML =
@@ -584,6 +682,9 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
 
   const sortLbl = document.getElementById('invSortBtnLabel');
   if (sortLbl) sortLbl.textContent = '一键整理';
+
+  const viewBtn = document.getElementById('btnOpenInvViewMenu');
+  if (viewBtn) viewBtn.textContent = uiState.viewMode === 'detail' ? '视图:详单 ▾' : '视图:网格 ▾';
 
   const bagCnt = document.getElementById('bagCountLabel');
   if (bagCnt) bagCnt.textContent = String(sess.inventory.length);
@@ -671,16 +772,34 @@ export function bindV41MainInventoryEvents(): void {
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
       };
 
+      // Mobile <1024px Paper-Doll Drawer toggle
+      if (target.closest('#btnOpenMobEquipPane')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.mobileShowEquip = true;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnCloseMobEquipPane')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.mobileShowEquip = false;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+
       const paneBtn = target.closest('[data-inv-pane]') as HTMLElement | null;
       if (paneBtn) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         uiState.rightPane = (paneBtn.getAttribute('data-inv-pane') || 'bag') as RightPaneV41;
+        uiState.multiSelectActive = false;
+        uiState.multiSelectedUids.clear();
+        uiState.mobileShowEquip = false;
         renderV41MainInventoryWorkspace(v41);
         return;
       }
       if (target.closest('#invLeftCharmSummaryBtn')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         uiState.rightPane = 'charms';
+        uiState.mobileShowEquip = false;
         renderV41MainInventoryWorkspace(v41);
         return;
       }
@@ -705,6 +824,144 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         return;
       }
+
+      // P2 Hunt Composite Filter Sheet & Reset All Conditions
+      if (target.closest('#btnOpenInvHuntSheet')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        openV41HuntModal(src, uiState.hunt, () => renderV41MainInventoryWorkspace(v41));
+        return;
+      }
+      if (target.closest('#btnV41ResetAllInvFilters')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.partFilter = 'all';
+        uiState.qualityFilter = 'all';
+        uiState.searchKw = '';
+        uiState.hunt = createDefaultV41HuntState();
+        const inp = document.getElementById('inpInventorySearch') as HTMLInputElement | null;
+        if (inp) inp.value = '';
+        const qSel = document.getElementById('selInvQualityOrPurpose') as HTMLSelectElement | null;
+        if (qSel) qSel.value = 'all';
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+
+      // P2 View Mode Switcher & Batch Management Menu
+      if (target.closest('#btnOpenInvViewMenu')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        openV41ViewModeModal(uiState.viewMode, (nextMode) => {
+          uiState.viewMode = nextMode;
+          renderV41MainInventoryWorkspace(v41);
+        });
+        return;
+      }
+      if (target.closest('#btnOpenInvBatchMenu')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const isStash = uiState.rightPane === 'stash';
+        const src = isStash ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        openV41BatchMenuModal({
+          v41,
+          isStash,
+          visibleItems: filterContainerList(src),
+          onCommitted: finish,
+        });
+        return;
+      }
+
+      // P2 Multi-Select Mode & Action Bar
+      if (target.closest('#btnToggleInvMultiSelect')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.multiSelectActive = !uiState.multiSelectActive;
+        if (!uiState.multiSelectActive) uiState.multiSelectedUids.clear();
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const multiChk = target.closest('[data-v41-multi-uid]') as HTMLInputElement | null;
+      if (multiChk) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = multiChk.getAttribute('data-v41-multi-uid') || '';
+        if (uiState.multiSelectedUids.has(uid)) uiState.multiSelectedUids.delete(uid);
+        else if (uid) uiState.multiSelectedUids.add(uid);
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnV41MultiSelectAllVisible')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        for (const it of filterContainerList(src)) uiState.multiSelectedUids.add(it.itemUid);
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnV41MultiClearSelection')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.multiSelectedUids.clear();
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnV41MultiToggleLock')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        for (const uid of [...uiState.multiSelectedUids]) {
+          await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        }
+        finish();
+        return;
+      }
+      if (target.closest('#btnV41MultiMoveContainer')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uids = [...uiState.multiSelectedUids];
+        if (uids.length > 0) {
+          if (uiState.rightPane === 'stash') {
+            for (const uid of uids) {
+              await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+            }
+            showToast(`已从共享仓库取回 ${uids.length} 件装备！`, 'gold');
+          } else {
+            await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: uids });
+            showToast(`已将 ${uids.length} 件勾选装备存入共享仓库！`, 'gold');
+          }
+          uiState.multiSelectedUids.clear();
+        }
+        finish();
+        return;
+      }
+      if (target.closest('#btnV41MultiSalvagePreview')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        const picked = src.filter((x) => uiState.multiSelectedUids.has(x.itemUid));
+        openV41BatchSalvagePreviewModal({
+          v41,
+          titleZh: `多选装备批量拆解预览 (共选 ${picked.length} 件)`,
+          candidates: picked,
+          onCommitted: () => {
+            uiState.multiSelectedUids.clear();
+            finish();
+          },
+        });
+        return;
+      }
+
+      // P2 Materials: Bulk Combine Runes Keeping 2 Reserve & Jewel -> Altar Quick Jump
+      if (target.closest('#btnBulkCombineRunes')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const cnt = await bulkCombineV41RunesKeepingReserve(v41, 2);
+        showToast(
+          cnt > 0 ? `⚡ 已保留每种 2 枚符语底材余量，自动完成 ${cnt} 次符文向上合阶！` : '当前各阶符文超出 2 枚保底余量的部分暂不足以继续合阶',
+          cnt > 0 ? 'gold' : 'info',
+        );
+        finish();
+        return;
+      }
+      const gotoAltar = target.closest('[data-goto-altar-create]') as HTMLElement | null;
+      if (gotoAltar) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        Game.workshopTab = 'cube_socket';
+        const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+        if (craftSel) craftSel.value = 'W05_JEWEL';
+        switchMainTab('workshop');
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        return;
+      }
+
       if (target.closest('#btnClearInvSearch')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         uiState.searchKw = '';
@@ -736,6 +993,10 @@ export function bindV41MainInventoryEvents(): void {
       if (target.closest('#btnQuickDepositAll') || target.closest('#btnQuickDepositAllMobile')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
+        const autoSort = (document.getElementById('chkAutoSortOnDeposit') as HTMLInputElement | null)?.checked ?? true;
+        if (res.ok && autoSort) {
+          await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });
+        }
         showToast(res.ok ? '已将背包内未锁定装备全部存入共享仓库！' : '背包内没有可入库的未锁定装备', 'gold');
         finish();
         return;
@@ -880,7 +1141,12 @@ export function bindV41MainInventoryEvents(): void {
       const selCard = target.closest('[data-v41-select-uid]') as HTMLElement | null;
       if (selCard) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        uiState.selectedItemUid = selCard.getAttribute('data-v41-select-uid') || '';
+        const uid = selCard.getAttribute('data-v41-select-uid') || '';
+        if (uiState.multiSelectActive && uid) {
+          if (uiState.multiSelectedUids.has(uid)) uiState.multiSelectedUids.delete(uid);
+          else uiState.multiSelectedUids.add(uid);
+        }
+        uiState.selectedItemUid = uid;
         renderV41MainInventoryWorkspace(v41);
       }
     },

@@ -4,7 +4,7 @@
  * `getHeroAggregatedStats`, `getMercAggregatedStats`, `shellLiveCombatDriverV4`, and `simulateOfflineTwoHours`.
  */
 
-import { pushLog, SoundFx, StageBridge } from '../../ports.js';
+import { getUiHooks, pushLog, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import {
   HERO_EQUIP_SLOTS_V41,
@@ -318,34 +318,44 @@ export function depositAllUnlockedToV41StashFromHostV4(): void {
   });
 }
 
-export function settleOfflineTwoHoursIntoV41V4(): void {
+function readActiveLootFilterV41() {
+  const f = (Game as any)?.filter;
+  return {
+    salvageWhite: Boolean(f?.ignoreWhite || f?.salvageWhite),
+    salvageMagic: Boolean(f?.salvageMagic),
+    salvageRare: Boolean(f?.salvageLowRare || f?.salvageRare),
+  };
+}
+
+export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
   const v41 = _registeredV41Session;
-  if (!v41) return;
+  if (!v41 || !Number.isFinite(elapsedSeconds) || elapsedSeconds < 5) return;
   const sess = v41.getSession();
   const alvl = Math.max(4, sess.build.level);
+  const waveBundles = Math.max(1, Math.min(12, Math.round(elapsedSeconds / 1200)));
   void (async () => {
-    for (let w = 0; w < 6; w++) {
+    for (let w = 0; w < waveBundles; w++) {
       const cur = v41.getSession();
       await v41.commitIntent({
         kind: 'settle_wave_loot_v41',
         expectedRev: cur.rev,
         claimId: cur.claimWatermark + 1,
         areaLevel: alvl,
-        goldGain: 160 + alvl * 22,
+        goldGain: Math.round((140 + alvl * 22) * Math.max(0.5, elapsedSeconds / (waveBundles * 1200))),
         dustGain: 4,
         shardGain: 2,
-        emberGain: w === 5 && alvl >= 45 ? 1 : 0,
+        emberGain: w === waveBundles - 1 && alvl >= 45 ? 1 : 0,
         rollEquipmentDrop: true,
         rollMaterialDrop: w % 2 === 0,
-        lootFilter: {
-          salvageWhite: Boolean(Game.filter?.salvageWhite),
-          salvageMagic: Boolean(Game.filter?.salvageMagic),
-          salvageRare: Boolean(Game.filter?.salvageRare),
-        },
+        lootFilter: readActiveLootFilterV41(),
       });
     }
     projectV41LoadoutToHostGameV4(v41);
   })();
+}
+
+export function settleOfflineTwoHoursIntoV41V4(): void {
+  settleOfflineSecondsIntoV41V4(7200);
 }
 
 export function settleWaveLootIntoV41SessionV4(params: {
@@ -366,6 +376,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
   const rollEquip = params.isBoss || (params.rollByte % 100) < 42;
   const rollMat = params.isBoss || (params.rollByte % 100) >= 72;
   const prevInvLen = before.inventory.length;
+  const prevGrailCnt = before.grail.discoveredCatalogIds.length;
   const prevRunes = before.wallet.runes;
   const prevGems = before.wallet.gems;
 
@@ -381,11 +392,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
       emberGain,
       rollEquipmentDrop: rollEquip,
       rollMaterialDrop: rollMat,
-      lootFilter: {
-        salvageWhite: Boolean(Game.filter?.salvageWhite),
-        salvageMagic: Boolean(Game.filter?.salvageMagic),
-        salvageRare: Boolean(Game.filter?.salvageRare),
-      },
+      lootFilter: readActiveLootFilterV41(),
     })
     .then((res) => {
       if (!res.ok) return;
@@ -394,19 +401,41 @@ export function settleWaveLootIntoV41SessionV4(params: {
       if (after.inventory.length > prevInvLen) {
         const dropped = after.inventory[after.inventory.length - 1];
         const name = formatEquipmentDisplayNameV41(dropped, v41.getCatalog());
-        const isUniqOrSet = dropped.rarity === 'unique' || dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent';
+        const isSet = dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent';
+        const isNotable = dropped.rarity !== 'normal' || dropped.sockets.length >= 2;
+        const newGrailLit = after.grail.discoveredCatalogIds.length > prevGrailCnt;
         if (dropped.rarity === 'unique') SoundFx.uniqueDrop();
-        StageBridge.spawnLootBeam({
-          x: 7.4, lane: 1, label: name,
-          color: dropped.rarity === 'unique' ? '#f59e0b' : dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent' ? '#22c55e' : '#fde047',
-          quality: mapRarityToHostQuality(dropped.rarity), itemUid: dropped.itemUid,
-        });
-        pushLog(`✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`, isUniqOrSet ? 'q-unique font-bold' : 'q-rare');
+        if (isNotable) {
+          StageBridge.spawnLootBeam({
+            tier: isSet ? 'set' : dropped.rarity === 'crafted' || dropped.rarity === 'runeword' ? 'keystone' : 'unique',
+            label: name,
+            subTag: RARITY_LABELS_ZH_V41[dropped.rarity],
+            itemUid: dropped.itemUid,
+            isT0: dropped.isNaturalT0 || newGrailLit,
+          });
+        }
+        if (dropped.isNaturalT0 || newGrailLit) {
+          getUiHooks().triggerT0DropCeremony?.({
+            tier: isSet ? 'set' : 'unique',
+            title: name,
+            subTag: dropped.isNaturalT0 ? '★T0 天选神恩圣物降临' : '🏆 144 赫拉迪姆圣杯新藏品首次点亮',
+            itemUid: dropped.itemUid,
+          });
+        }
+        pushLog(`✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`, isSet || dropped.rarity === 'unique' ? 'q-unique font-bold' : 'q-rare');
       }
       for (const [rid, cnt] of Object.entries(after.wallet.runes)) {
         if (cnt > (prevRunes[rid] ?? 0)) {
+          const rLabel = getFormalRuneByIdV41(rid as any)?.label ?? rid;
           SoundFx.runeDrop();
-          pushLog(`◈ 符文掉落：拾获【${getFormalRuneByIdV41(rid as any)?.label ?? rid}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
+          StageBridge.spawnLootBeam({
+            tier: 'rune',
+            label: rLabel,
+            subTag: '赫拉迪姆符文',
+            itemUid: null,
+            isT0: Number(rid.slice(1)) >= 19,
+          });
+          pushLog(`◈ 符文掉落：拾获【${rLabel}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
         }
       }
       for (const [gid, cnt] of Object.entries(after.wallet.gems)) {

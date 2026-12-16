@@ -53,8 +53,8 @@
   "goldenVectorsPassed": "V4-M01..M12 (12/12) + V4.1-M13..M22 (10/10) = 22/22",
   "v41SingleCoreThroughput": {
     "frames": 360000,
-    "elapsedSec": 0.982,
-    "singleCoreFps": 366540
+    "elapsedSec": 0.996,
+    "singleCoreFps": 361390
   },
   "uiCutoverClosure": {
     "desktopViewport": "1280x800",

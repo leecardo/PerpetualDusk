@@ -30,7 +30,7 @@ import {
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAll, showToast } from './hudAndViewsController';
 import { bindV41MainGrailEvents, renderV41MainGrailSanctuary } from './v41MainGrailController';
-import { bindV41MainInventoryEvents, renderV41MainInventoryWorkspace, resetV41MainInventoryUiState } from './v41MainInventoryController';
+import { bindV41MainInventoryEvents, focusAndInspectV41ItemByUid, renderV41MainInventoryWorkspace, resetV41MainInventoryUiState, syncV41RulesSummaryBadgeDom } from './v41MainInventoryController';
 import { bindV41MainWorkshopEvents, renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import {
   getActiveV41LiveSession,
@@ -537,15 +537,36 @@ export function bindV41SanctuaryUiEvents(): void {
     refreshAllV41Dom();
   });
 
+  document.getElementById('stageRecentDropsBar')?.addEventListener(
+    'click',
+    (ev) => {
+      if (!getActiveV41LiveSession()) return;
+      const beamBtn = (ev.target as HTMLElement | null)?.closest('[data-beam-inspect]') as HTMLElement | null;
+      if (!beamBtn) return;
+      ev.stopImmediatePropagation?.();
+      ev.stopPropagation?.();
+      const targetUid = beamBtn.getAttribute('data-beam-inspect') || '';
+      if (!focusAndInspectV41ItemByUid(targetUid)) {
+        showToast('该战利品已被拆解或不在当前角色背包与共享仓库中', 'info');
+      }
+    },
+    true,
+  );
+
   if (!(document as any)._v41RosterSwitchBound) {
     (document as any)._v41RosterSwitchBound = true;
     document.addEventListener('click', (ev) => {
       const target = ev.target as HTMLElement | null;
       if (!target || !getActiveV41LiveSession()) return;
+      if (target.closest('#btnQuickToggleLootFilter')) {
+        setTimeout(() => syncV41RulesSummaryBadgeDom(), 0);
+        return;
+      }
       if (
         target.closest('[data-switch-slot]') ||
         target.closest('#btnCampfireRosterConfirmEnter') ||
-        target.closest('#btnConfirmRenameHero')
+        target.closest('#btnConfirmRenameHero') ||
+        target.closest('#btnConfirmCreateSlot')
       ) {
         setTimeout(() => {
           void switchOrSyncActiveHostSlotToV41();

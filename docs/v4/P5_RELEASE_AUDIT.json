@@ -11,7 +11,7 @@
   "blockersCount": 0,
   "v4FilesAudited": 183,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 226,
+  "totalSrcFilesClean": 227,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 1.552,
-    "singleCoreFps": 463788
+    "elapsed8hSec": 1.517,
+    "singleCoreFps": 474763
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

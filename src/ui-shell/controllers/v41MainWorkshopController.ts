@@ -29,6 +29,7 @@ import {
   type V41LiveSession,
   type WorkshopCraftSpecV41,
 } from '../../core-sim';
+import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
 import {
   escHtmlV41,
@@ -504,6 +505,8 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsCommitCraft')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const selectedUidBefore = (document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null)?.value || '';
+        const prevItem = collectAllCraftableItems(v41).find((x) => x.uid === selectedUidBefore)?.it ?? null;
         const intent = buildMainWorkshopIntentFromDom(v41);
         const banner = document.getElementById('v41WsCommitResultBanner');
         if (!intent) return;
@@ -512,6 +515,35 @@ export function bindV41MainWorkshopEvents(): void {
           banner.textContent = res.ok
             ? `[锻造完成 · 存档版本 #${res.committedRev}] 工艺已原子生效并落盘至独立 v41 账本`
             : `[${res.status}: ${res.errorCode}] 工艺未执行，原装备、通货与随机流游标零变动`;
+        }
+        if (res.ok && selectedUidBefore && intent.kind === 'workshop_craft_v41') {
+          const afterItem = collectAllCraftableItems(v41).find((x) => x.uid === selectedUidBefore)?.it ?? null;
+          if (afterItem && afterItem.activeRunewordId && afterItem.activeRunewordId !== prevItem?.activeRunewordId) {
+            const rw = ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === afterItem.activeRunewordId);
+            HoradricCeremonyUI.triggerForgeCeremony?.({
+              kind: 'runeword',
+              title: formatEquipmentDisplayNameV41(afterItem, FORMAL_CATALOG_V41),
+              subtitle: '36 符文之语星轨序列共鸣激活',
+              runes: [...(rw?.sequence ?? [])],
+              itemUid: afterItem.itemUid,
+            });
+          } else if (afterItem && intent.craft.craftId === 'W03') {
+            HoradricCeremonyUI.triggerForgeCeremony?.({
+              kind: 'fused',
+              title: formatEquipmentDisplayNameV41(afterItem, FORMAL_CATALOG_V41),
+              subtitle: '赫拉迪姆手工橙装铸成 · 潜能重塑',
+              runes: [],
+              itemUid: afterItem.itemUid,
+            });
+          } else if (afterItem && intent.craft.craftId === 'W09') {
+            HoradricCeremonyUI.triggerForgeCeremony?.({
+              kind: 'corrupt',
+              title: formatEquipmentDisplayNameV41(afterItem, FORMAL_CATALOG_V41),
+              subtitle: '世界之石瓦尔腐化洗礼已永久铭刻',
+              runes: [],
+              itemUid: afterItem.itemUid,
+            });
+          }
         }
         projectV41LoadoutToHostGameV4(v41);
         renderV41MainInventoryWorkspace(v41);

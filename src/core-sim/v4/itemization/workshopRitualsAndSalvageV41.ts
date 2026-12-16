@@ -263,7 +263,7 @@ export function applyCraftW10SalvageV41(
   let totalGold = 0;
   let totalDust = 0;
   for (const uid of itemUids) {
-    const it = cur.inventory.find((x) => x.itemUid === uid);
+    const it = cur.inventory.find((x) => x.itemUid === uid) ?? (cur.stash ?? []).find((x) => x.itemUid === uid);
     if (!it) return { errorCode: 'ITEM_NOT_FOUND' };
     if (it.locked) return { errorCode: 'ITEM_LOCKED' };
     const hasSocketed = it.sockets.some((s) => s.kind !== 'empty');
@@ -284,6 +284,7 @@ export function applyCraftW10SalvageV41(
         arcaneDust: cur.wallet.arcaneDust + totalDust,
       },
       inventory: cur.inventory.filter((x) => !uidSet.has(x.itemUid)),
+      ...(cur.stash ? { stash: cur.stash.filter((x) => !uidSet.has(x.itemUid)) } : {}),
     },
   };
 }

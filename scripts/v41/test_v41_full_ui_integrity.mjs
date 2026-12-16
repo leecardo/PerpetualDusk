@@ -264,6 +264,47 @@ async function verifySingleSourceMainInventorySortFilterWorkshopAndGrail(mod, do
   await doc.getElementById('btnOpenInvSortMenu').click();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().rev, revBeforeSort + 1, '1-click sort must commit sort_container_v41');
 
+  // Exercise P2 Mobile <1024px Paper-Doll Drawer toggle
+  await doc.getElementById('btnOpenMobEquipPane').click();
+  assert.equal(doc.getElementById('view-inventory').getAttribute('data-mob-equip-mode'), '1');
+  await doc.getElementById('btnCloseMobEquipPane').click();
+  assert.equal(doc.getElementById('view-inventory').getAttribute('data-mob-equip-mode'), null);
+
+  // Exercise P2 Composite Hunt Modal + Active Conditions Bar + Reset
+  await doc.getElementById('btnOpenInvHuntSheet').click();
+  assert.equal(doc.getElementById('invHuntSheetModal').classList.contains('hidden'), false);
+  await doc.getElementById('invHuntModalBody').querySelector('[data-v41-hunt-val="2"]').click();
+  assert.equal(doc.getElementById('invHuntCountBadge').textContent, '1');
+  await doc.getElementById('btnApplyCloseInvHunt').click();
+  assert.equal(doc.getElementById('invHuntSheetModal').classList.contains('hidden'), true);
+  assert.equal(doc.getElementById('invActiveConditionsBar').classList.contains('hidden'), false);
+  await doc.getElementById('btnV41ResetAllInvFilters').click();
+  assert.equal(doc.getElementById('invActiveConditionsBar').classList.contains('hidden'), true);
+
+  // Exercise P2 View Mode Switcher (detail <-> gallery) & Batch Menu + Multi-Select Bar
+  await doc.getElementById('btnOpenInvViewMenu').click();
+  await doc.getElementById('invContextModalBody').querySelector('[data-v41-pick-view="detail"]').click();
+  assert.ok(doc.getElementById('btnOpenInvViewMenu').textContent.includes('详单'));
+  await doc.getElementById('btnOpenInvViewMenu').click();
+  await doc.getElementById('invContextModalBody').querySelector('[data-v41-pick-view="gallery"]').click();
+
+  await doc.getElementById('btnToggleInvMultiSelect').click();
+  assert.equal(doc.getElementById('invMultiSelectBar').classList.contains('hidden'), false);
+  await doc.getElementById('btnV41MultiSelectAllVisible').click();
+  await doc.getElementById('btnV41MultiClearSelection').click();
+  await doc.getElementById('btnToggleInvMultiSelect').click();
+  assert.equal(doc.getElementById('invMultiSelectBar').classList.contains('hidden'), true);
+
+  await doc.getElementById('btnOpenInvBatchMenu').click();
+  assert.equal(doc.getElementById('invContextActionModal').classList.contains('hidden'), false);
+  await doc.getElementById('btnCloseInvContextModal').click();
+
+  // Exercise P2 Materials Reserve-Aware Bulk Rune Combine
+  await doc.getElementById('btnShowMaterialsTab').click();
+  await doc.getElementById('btnBulkCombineRunes').click();
+  await doc.getElementById('btnShowBagTab').click();
+  assertZeroDomAndCanvasLeaks(doc.body, `${width}:p2-inventory-overlays`);
+
   await doc.getElementById('btnAutoEquipBag').click();
   assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.activeSlots.length, 3);
   assert.ok(mod.CoreSim.Game.equipped.weapon && mod.CoreSim.Game.equipped.armor && mod.CoreSim.Game.equipped.boots);
@@ -389,6 +430,7 @@ async function main() {
     multiSlotSharedStashInherited: true,
     v41EightChapterCodexVerified: true,
     humanizedCombatTelemetry: true,
+    p2AdvancedInventoryAndCeremoniesVerified: true,
     domAndCanvasTextLeaks: 0,
     status: 'ALL_GREEN',
   }, null, 2));
