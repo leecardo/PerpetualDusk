@@ -228,7 +228,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
 
   const swapBtn = document.getElementById('btnSwapWeaponSet');
   if (swapBtn) {
-    swapBtn.textContent = '⇄ 左右戒互换';
+    swapBtn.textContent = '⇄ 互换左右戒';
     swapBtn.title = '一键交换左戒与右戒槽位';
   }
 
@@ -242,7 +242,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
       const disCnt = snap.heroWear.disabledSlots.length;
       chipsEl.innerHTML =
         `<span id="v41ExpeditionGateBadge" class="px-1.5 py-0.5 rounded text-[10px] mono-num border ${plan.canStartExpedition ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200' : 'bg-red-950/70 border-red-600/60 text-red-200'}">出征:${plan.canStartExpedition ? '允许' : '阻断'}</span>` +
-        (disCnt > 0 ? `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-red-950/80 border border-red-500/70 text-red-200">[DISABLED_UNMET_REQ] ${disCnt}槽失活</span>` : `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-stone-900 border border-stone-700 text-emerald-300">10槽就绪</span>`);
+        (disCnt > 0 ? `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-red-950/80 border border-red-500/70 text-red-200">属性不足 · ${disCnt}槽失活</span>` : `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-stone-900 border border-stone-700 text-emerald-300">10槽就绪</span>`);
     }
   }
 
@@ -1063,9 +1063,15 @@ export function bindV41MainInventoryEvents(): void {
       const gotoAltar = target.closest('[data-goto-altar-create]') as HTMLElement | null;
       if (gotoAltar) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        Game.workshopTab = 'cube_socket';
+        const kind = gotoAltar.getAttribute('data-goto-altar-create') || 'jewel_socket';
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
-        if (craftSel) craftSel.value = 'W05_JEWEL';
+        if (kind === 'gem_combine') {
+          Game.workshopTab = 'relic_creation';
+          if (craftSel) craftSel.value = 'W07_GEM';
+        } else {
+          Game.workshopTab = 'runeword';
+          if (craftSel) craftSel.value = 'W05_JEWEL';
+        }
         switchMainTab('workshop');
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
         return;

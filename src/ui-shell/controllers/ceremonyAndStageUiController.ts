@@ -179,19 +179,30 @@ export const ProgressiveUiRuntime: any = {
     if (!sl) return;
     const hasHero = ChronicleRuntime.hasActiveCharacter();
     const wpInfo = ensureSlotWaypointFields(sl);
-    const isEndgame = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') || (sl.level || 1) >= 70 || (sl.clearedDifficulties && sl.clearedDifficulties.length > 0);
-    const hasRunes = Object.values<number>((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
+    const isEndgame = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer' || sl.startMode === 'pure_zero_legacy_lv1') || (sl.level || 1) >= 70 || (sl.clearedDifficulties && sl.clearedDifficulties.length > 0);
+    const v41Sess = (globalThis as any).PerpetualDuskV41?.session?.getSession?.() ?? null;
+    const v41Wallet = v41Sess?.wallet ?? null;
+    const hasV41Runes = v41Wallet ? Object.values<number>(v41Wallet.runes || {}).some(v => v > 0) : false;
+    const hasV41CraftMat = Boolean(
+      v41Wallet &&
+      ((v41Wallet.arcaneDust || 0) > 0 || (v41Wallet.forgeShards || 0) > 0 || (v41Wallet.worldstoneEmbers || 0) > 0 || (Array.isArray(v41Wallet.jewels) && v41Wallet.jewels.length > 0) || Object.values<number>(v41Wallet.gems || {}).some(v => v > 0))
+    );
+    const hasV41RareGear = Boolean(
+      v41Sess && [...(v41Sess.inventory || []), ...(v41Sess.stash || [])].some((it: any) => it && ['rare', 'unique', 'set', 'crafted', 'monster_infrequent'].includes(it.rarity))
+    );
+    const v41GrailCnt = Number(v41Sess?.grail?.discoveredCatalogIds?.length || 0);
+
+    const hasRunes = hasV41Runes || Object.values<number>((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
     const mats = (Game.drawer && Game.drawer.materials) || {};
-    const hasCraftMat = (mats.arcane_dust || 0) > 0 || (mats.blacksmith_shard || 0) > 0 || (mats.worldstone_shard || 0) > 0 || (mats.eternal_ember || 0) > 0;
+    const hasCraftMat = hasV41CraftMat || (mats.arcane_dust || 0) > 0 || (mats.blacksmith_shard || 0) > 0 || (mats.worldstone_shard || 0) > 0 || (mats.eternal_ember || 0) > 0;
     const allItems = typeof getAllOwnedItems === 'function' ? getAllOwnedItems() : [];
     const hasJewels = Object.values<number>((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0) || (Array.isArray(Game.drawer?.customJewels) && Game.drawer.customJewels.length > 0);
-    const hasCraftGear = hasJewels || (mats.gold || 0) >= 5000 || allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
+    const hasCraftGear = hasV41RareGear || hasJewels || (mats.gold || 0) >= 5000 || allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
 
-    const hasV41Workshop = Boolean((globalThis as any).PerpetualDuskV41?.session);
-    const unlockAltar = hasV41Workshop || this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
+    const unlockAltar = this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || v41GrailCnt > 0 || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
     if (unlockAltar && hasHero && !isEndgame && (sl.level || 1) < 6 && (hasRunes || hasCraftMat || hasCraftGear) && !this._notifiedAltarSlotIds.has(sl.slotId)) {
       this._notifiedAltarSlotIds.add(sl.slotId);
-      showToast('⚒ 已解锁顶栏【祭坛】：可随时进行符文之语镶嵌、打孔与圣杯收集！', 'gold');
+      showToast('⚒ 已解锁顶栏【祭坛】：可随时进行符文之语镶嵌、打孔与底材打造！', 'gold');
     }
 
     const showAltarNav = unlockAltar || Game.activeTab === 'workshop';
@@ -199,6 +210,13 @@ export const ProgressiveUiRuntime: any = {
     const wsDockBtn = document.querySelector('[data-dock-tab="workshop"]');
     if (wsTopBtn) wsTopBtn.classList.toggle('hidden', !showAltarNav);
     if (wsDockBtn) wsDockBtn.classList.toggle('hidden', !showAltarNav);
+
+    const unlockGrail = this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 12 || v41GrailCnt > 0 || (Game.grail && Game.grail.uniques.size > 0);
+    const showGrailNav = unlockGrail || Game.activeTab === 'grail';
+    const grailTopBtn = document.getElementById('navTabGrailBtn');
+    const grailDockBtn = document.querySelector('[data-dock-tab="grail"]');
+    if (grailTopBtn) grailTopBtn.classList.toggle('hidden', !showGrailNav);
+    if (grailDockBtn) grailDockBtn.classList.toggle('hidden', !showGrailNav);
 
     const showPp = this.expertShowAll || isEndgame || (sl.level || 1) >= 10 || wpInfo.unlockedActs.length > 0;
     const ppBtn = document.getElementById('btnCyclePlayersCount');
@@ -1648,7 +1666,7 @@ export const Stage9Runtime: any = {
       const act = t === tabId;
       b.className = (act
         ? 'dock-tab-btn min-h-[38px] px-2.5 py-1 rounded bg-amber-900/60 text-amber-200 border border-amber-600/60 font-semibold'
-        : 'dock-tab-btn min-h-[38px] px-2.5 py-1 rounded bg-stone-900 border border-stone-800 ' + (t === 'codex' ? 'text-[#d6be8a]' : 'text-stone-300')) + (wasHidden && !act ? ' hidden' : '');
+        : 'dock-tab-btn min-h-[38px] px-2.5 py-1 rounded bg-stone-900 border border-stone-800 ' + (t === 'codex' ? 'text-[#d6be8a]' : t === 'grail' ? 'text-amber-200' : 'text-stone-300')) + (wasHidden && !act ? ' hidden' : '');
     });
   },
 

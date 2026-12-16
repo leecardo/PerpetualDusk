@@ -25,6 +25,7 @@ const CHAPTER_BREADCRUMBS_ZH: Readonly<Record<string, string>> = {
   runewords: '装备与配方 / 36 条符文之语与 24 符文实时核对',
   class_sets: '装备与配方 / 18 套职业三件套 (54 件) 图谱',
   mechanics: '装备与配方 / W01..W10 赫拉迪姆十工艺与 3×3 破免圣物匣',
+  catalog_search: '装备与配方 / 全图鉴多条件筛选速查',
   masteries: '职业与机制 / 双专精百科（18 副修流派、元素转化与 56 双职契印）',
   breakpoints: '职业与机制 / 25fps 帧率断点与破免减抗公式',
   proprietary_systems: '职业与机制 / 十槽不动点穿戴、有限潜能与三阶原量转伤',
@@ -273,8 +274,11 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
   if (!box) return false;
 
   const bc = document.getElementById('codexActiveBreadcrumbLabel');
+  const catalogPane = document.getElementById('codexCatalogSearchPane');
   const q = rawQuery.trim();
   if (q.length > 0) {
+    box.classList.remove('hidden');
+    if (catalogPane) catalogPane.classList.add('hidden');
     if (bc) bc.textContent = `全局圣典检索 / 关键词「${q}」`;
     const matches = queryCodexEntriesV41({ section: 'all', actionBaseKind: 'all', keyword: q });
     const live = document.getElementById('codexSearchStatusLive');
@@ -299,6 +303,11 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
   if (bc) bc.textContent = CHAPTER_BREADCRUMBS_ZH[tab] ?? CHAPTER_BREADCRUMBS_ZH.walkthrough;
   const live = document.getElementById('codexSearchStatusLive');
   if (live) live.textContent = '';
+
+  const showCatalogSearch = tab === 'catalog_search';
+  box.classList.toggle('hidden', showCatalogSearch);
+  if (catalogPane) catalogPane.classList.toggle('hidden', !showCatalogSearch);
+  if (showCatalogSearch) return true;
 
   const lvl = v41.getSession().build.level;
   if (tab === 'walkthrough') box.innerHTML = renderWalkthroughHtml(lvl);

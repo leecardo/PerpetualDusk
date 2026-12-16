@@ -1425,6 +1425,23 @@ input:focus-visible {
 #bottomTacticalDock[data-active-page="battle"][data-battle-hud-visible="1"] #dockEmergencyButtonsGroup {
   display: none !important;
 }
+@media (min-width: 768px) {
+  #bottomTacticalDock .pd-dock-tabs {
+    display: none !important;
+  }
+  #bottomTacticalDock .pd-dock-actions {
+    margin-left: auto;
+  }
+  #bottomTacticalDock[data-active-page="battle"][data-battle-hud-visible="1"] {
+    left: auto;
+    right: 1rem;
+    bottom: 0.75rem;
+    border: 1px solid #3a3229;
+    border-radius: 4px;
+    padding: 0.25rem 0.4rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+  }
+}
 
 @media (prefers-reduced-motion: reduce), (update: slow) {
   #campfireHallModal *,

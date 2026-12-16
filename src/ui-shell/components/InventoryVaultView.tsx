@@ -78,10 +78,10 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                   <button
                     id="btnSwapWeaponSet"
                     type="button"
-                    className="ruin-btn-ember px-2 py-1 text-[11px] mono-num font-semibold pd-touch-target"
-                    title="快捷键 [X]：切换主战 I 套与副手战吼 II 套"
+                    className="ruin-btn px-2 py-1 text-[11px] mono-num pd-touch-target"
+                    title="一键交换左戒与右戒槽位"
                   >
-                    ⇄ I/II 套 <span className="pd-kb-hint">[X]</span>
+                    ⇄ 互换左右戒
                   </button>
                   <button
                     id="btnAutoEquipBag"
@@ -126,7 +126,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#13100c] hover:bg-[#1b1610] border border-[#3a2f21] hover:border-amber-600/60 transition flex items-center justify-between gap-2 text-[11px] mono-num pd-touch-target"
                 title="点击在右侧打开 10×4 护身符矩阵与破免管理（只读跳转，不改变当前破免开关）"
               >
-                <span id="invLeftCharmSummaryText" className="truncate text-[#d8c7a8]">🧿 护符 0/40 格 · 破免未激活</span>
+                <span id="invLeftCharmSummaryText" className="truncate text-[#d8c7a8]">🧿 圣物匣 0/3 格 · 破免未激活</span>
                 <span className="text-amber-300 font-semibold shrink-0">圣物匣 →</span>
               </button>
             </div>
@@ -236,21 +236,23 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
 
               {/* ==================== 子容器 A/B：背包 & 共享仓库共用装备工作区 ==================== */}
               <div id="invEquipmentContainerPane" className="space-y-2">
-                <div id="invDecisionFilters" className="flex flex-wrap gap-1 text-[11px]" role="group" aria-label="装备决策筛选"></div>
-                {/* 工具栏第 2 行：统一五部位分类 + PC 背包全部入库 */}
+                {/* 工具栏第 2 行：紧凑单行合并快捷决策芯片 + 五部位分类 + PC 背包全部入库 */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div id="inventoryFilterBar" className="flex flex-wrap items-center gap-1 text-[11px] mono-num" role="group" aria-label="装备部位筛选">
-                    <button type="button" data-inv-filter="all" className="inv-flt-btn ruin-btn-ember px-2 py-1 font-semibold pd-touch-target">全部</button>
-                    <button type="button" data-inv-filter="weapon" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">武器</button>
-                    <button type="button" data-inv-filter="offhand" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">副手</button>
-                    <button type="button" data-inv-filter="armor" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">防具</button>
-                    <button type="button" data-inv-filter="jewelry" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">首饰</button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <div id="invDecisionFilters" className="flex flex-wrap gap-1 text-[11px]" role="group" aria-label="装备决策筛选"></div>
+                    <div id="inventoryFilterBar" className="flex flex-wrap items-center gap-1 text-[11px] mono-num" role="group" aria-label="装备部位筛选">
+                      <button type="button" data-inv-filter="all" className="inv-flt-btn ruin-btn-ember px-2 py-1 font-semibold pd-touch-target">全部</button>
+                      <button type="button" data-inv-filter="weapon" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">武器</button>
+                      <button type="button" data-inv-filter="offhand" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">副手</button>
+                      <button type="button" data-inv-filter="armor" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">防具</button>
+                      <button type="button" data-inv-filter="jewelry" className="inv-flt-btn ruin-btn px-2 py-1 pd-touch-target">首饰</button>
+                    </div>
                   </div>
                   <button
                     id="btnQuickDepositAll"
                     type="button"
                     className="hidden lg:inline-flex ruin-btn-ember px-2.5 py-1 text-xs font-semibold items-center justify-center"
-                    title="在营地或古路点将随身背包内的全部战利品（除保险匣固定件外按规则）存入共享仓库"
+                    title="在营地或古路点将随身背包内的全部战利品存入共享仓库"
                   >
                     全部入库
                   </button>
@@ -312,12 +314,10 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                   <button
                     id="btnOpenInvSortMenu"
                     type="button"
-                    aria-haspopup="dialog"
                     className="ruin-btn px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1 pd-touch-target"
-                    title="切换整理规则或按当前规则重新整理整个容器"
+                    title="按品质、等级与底材一键整理当前容器"
                   >
-                    <span id="invSortBtnLabel">排序</span>
-                    <span aria-hidden="true">▾</span>
+                    <span id="invSortBtnLabel">⇅ 整理</span>
                   </button>
                 </div>
 
@@ -508,19 +508,19 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        data-goto-altar-create="jewel_carve"
+                        data-goto-altar-create="jewel_socket"
                         className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
-                        title="前往赫拉迪姆祭坛消耗 15 奥术粉尘雕琢宝珠（支持一键返回）"
+                        title="前往赫拉迪姆祭坛将持有宝珠镶嵌进装备空孔"
                       >
-                        ❖ 祭坛：宝珠雕琢 →
+                        ❖ 前往祭坛：镶嵌宝珠 →
                       </button>
                       <button
                         type="button"
-                        data-goto-altar-create="jewel_keystone"
-                        className="px-2.5 py-1 text-xs font-semibold rounded border border-fuchsia-500/70 bg-purple-950/80 hover:bg-purple-900 text-fuchsia-200 transition pd-touch-target"
-                        title="前往赫拉迪姆祭坛消耗 45 粉尘 + 1 世界之石碎片定向凝练基石/刻面神珠"
+                        data-goto-altar-create="gem_combine"
+                        className="px-2.5 py-1 text-xs font-semibold rounded border border-amber-600/60 bg-amber-950/70 hover:bg-amber-900 text-amber-200 transition pd-touch-target"
+                        title="前往赫拉迪姆祭坛将三颗同阶宝石 3 合 1 升阶"
                       >
-                        ★ 祭坛：基石凝练 →
+                        ★ 前往祭坛：宝石合成 →
                       </button>
                     </div>
                   </div>

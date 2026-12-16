@@ -112,6 +112,13 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
                 >
                   方块与挑战
                 </button>
+                <button
+                  type="button"
+                  data-codex-tab="catalog_search"
+                  className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
+                >
+                  全图鉴速查
+                </button>
               </div>
 
               <div className="space-y-1 pt-2 border-t border-[#403427]/60">
@@ -146,10 +153,12 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
                 <span id="codexSearchStatusLive" aria-live="polite" className="mono-num"></span>
               </div>
               <div id="codexContentContainer" className="pd-codex-content"></div>
+              <div id="codexCatalogSearchPane" className="hidden">
+                <V41CodexBidirectionalPanel />
+              </div>
             </div>
           </div>
         </div>
-        <V41CodexBidirectionalPanel />
       </section>
     </Fragment>
   );

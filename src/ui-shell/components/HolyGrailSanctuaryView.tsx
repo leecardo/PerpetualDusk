@@ -60,7 +60,7 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
             <div id="grailNextTargetHint" className="text-[#d2c6b4] mono-num">
-              下一阶 35% · 赫拉迪姆学者（符语下限提升至 6%）
+              下一阶 25% · 赫拉迪姆学者（收集满 40 件终局藏品）
             </div>
             <button
               id="btnToggleGrailBlessingsDrawer"

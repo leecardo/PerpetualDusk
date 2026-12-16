@@ -146,10 +146,10 @@ export function switchMainTab(tabId) {
     const wasHidden = btn.classList.contains('hidden');
     const t = btn.getAttribute('data-tab');
     const active = t === resolvedTab;
-    const padCls = btn.id === 'btnTopOpenCodex' ? 'px-2 py-1' : 'px-2.5 py-1';
+    const padCls = btn.id === 'btnTopOpenCodex' ? 'px-2 py-1' : 'px-2 xl:px-2.5 py-1';
     btn.className = (active
-      ? `tab-btn ${padCls} text-xs font-semibold ruin-btn-ember`
-      : `tab-btn ${padCls} text-xs font-semibold ruin-btn` + (t === 'codex' ? ' text-[#d6be8a]' : '')) + (wasHidden && !active ? ' hidden' : '');
+      ? `tab-btn pd-tb-btn ${padCls} font-semibold ruin-btn-ember`
+      : `tab-btn pd-tb-btn ${padCls} font-semibold ruin-btn` + (t === 'codex' ? ' text-[#d6be8a]' : t === 'grail' ? ' text-amber-200' : '')) + (wasHidden && !active ? ' hidden' : '');
   });
   renderAll();
 }
@@ -210,7 +210,9 @@ export function bindAllEvents() {
 
   document.getElementById('btnCycleSpeed').addEventListener('click', e => {
     Game.speedMult = Game.speedMult === 1 ? 2 : Game.speedMult === 2 ? 5 : 1;
-    (e.currentTarget as HTMLElement).textContent = `${Game.speedMult}x (${Game.speedMult * 25}fps)`;
+    const btn = e.currentTarget as HTMLElement;
+    btn.textContent = `${Game.speedMult}x`;
+    btn.title = `快捷键 S：当前 ${Game.speedMult}x 挂机倍速（点击循环切换 1x / 2x / 5x）`;
     restartLoopTimer();
   });
 

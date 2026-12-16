@@ -141,10 +141,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const sl = ChronicleRuntime.getActiveSlot();
     const pools = this.getPointPools(sl);
     const totalUnspent = pools.unspentStat + pools.unspentSkill;
-    const navBadge = document.getElementById('navUnspentPtsBadge');
-    if (navBadge) {
-      navBadge.classList.toggle('hidden', totalUnspent <= 0);
-      navBadge.textContent = `+${totalUnspent}`;
+    for (const badgeId of ['navUnspentPtsBadge', 'dockUnspentPtsBadge']) {
+      const badge = document.getElementById(badgeId);
+      if (badge) {
+        badge.classList.toggle('hidden', totalUnspent <= 0);
+        badge.textContent = `+${totalUnspent}`;
+      }
     }
   },
 
@@ -1361,22 +1363,26 @@ ${v3PriProf.twoLineStory[1]}`
         .join('');
     }
     const activeRouteView = priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A;
-    if (st1Btn) st1Btn.textContent = `选择 ${priPlugCamp.name}（${activeRouteView.name}）`;
+    const quickStartBtn = document.getElementById('btnCampfireQuickStartLv1');
+    if (quickStartBtn) quickStartBtn.textContent = `🔥 选择 ${priPlugCamp.name}（${activeRouteView.name}）立即启程`;
+    if (st1Btn) st1Btn.textContent = `自定义副专精与模式 ›`;
     if (st1Notice) {
       st1Notice.textContent = this.campfireLastClearedSecMsg || '';
       st1Notice.classList.toggle('hidden', !this.campfireLastClearedSecMsg);
     }
 
     // 步骤 2：其余七种副专精与 V3 PAIRS.md 56 有序双职预览
+    const recommendedSecId = allPluginsV2.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
     const effSecId = (this.campfireSec && this.campfireSec !== this.campfirePri)
       ? this.campfireSec
-      : (allPluginsV2.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist');
+      : recommendedSecId;
     const secBox = document.getElementById('campfireSecondaryPills');
     if (secBox) {
       secBox.innerHTML = allPluginsV2
         .filter(plug => plug.id !== this.campfirePri)
         .map(plug => {
           const on = plug.id === effSecId;
+          const isRec = plug.id === recommendedSecId;
           return `
             <button
               type="button"
@@ -1385,7 +1391,7 @@ ${v3PriProf.twoLineStory[1]}`
                 on ? 'ruin-btn-ember font-bold' : 'bg-[#080B10] border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]'
               }"
             >
-              ${on ? '◆ ' : ''}${plug.name}
+              ${on ? '◆ ' : ''}${plug.name}${isRec ? ' · 推荐' : ''}
             </button>
           `;
         }).join('');
@@ -1446,8 +1452,8 @@ ${v3PriProf.twoLineStory[1]}`
       st4Card.innerHTML = `
         <div class="font-bold text-sm text-[#FFD18A]">${nmVal.normalizedName || '未命名'} · ${dualT}</div>
         <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name}（${(priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A).name}） · 副专精：${secPlug.name}</div>
-        <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家域）' : '普通模式（Q130 普通域共享仓库与图鉴）'}</div>
-        <div class="text-[11px] text-[#D8CEB6]/65">开局状态：Lv.1 罗格营地 D0 · 零预设沙盒暗金/符文 · 初始 1 次免费洗点</div>
+        <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家仓库）' : '普通模式（同域角色共享仓库、材料与圣杯）'}</div>
+        <div class="text-[11px] text-[#D8CEB6]/65">开局状态：Lv.1 罗格营地启程 · 自带 1 次免费洗点</div>
       `;
     }
   },
@@ -1739,7 +1745,7 @@ ${v3PriProf.twoLineStory[1]}`
     if (Game.activeTab !== 'codex') return;
     const box = document.getElementById('codexContentContainer');
     if (!box) return;
-    const validTabs = ['walkthrough', 'runewords', 'masteries', 'breakpoints', 'mechanics', 'class_sets', 'build_master_guide', 'proprietary_systems'];
+    const validTabs = ['walkthrough', 'runewords', 'masteries', 'breakpoints', 'mechanics', 'catalog_search', 'class_sets', 'build_master_guide', 'proprietary_systems'];
     if (!validTabs.includes(this.codexTab)) {
       this.codexTab = 'walkthrough';
     }
@@ -3477,7 +3483,39 @@ ${v3PriProf.twoLineStory[1]}`
     document.getElementById('btnCampfireReducedMotionToggle')?.addEventListener('click', e => {
       this.campfireReducedMotion = !this.campfireReducedMotion;
       document.getElementById('campfireHallModal')?.setAttribute('data-reduced-motion', this.campfireReducedMotion ? '1' : '0');
-      (e.currentTarget as HTMLElement).textContent = this.campfireReducedMotion ? '减少动效: 开' : '设置';
+      (e.currentTarget as HTMLElement).textContent = this.campfireReducedMotion ? '动效: 精简' : '动效: 开';
+    });
+    document.getElementById('btnCampfireQuickStartLv1')?.addEventListener('click', () => {
+      if (this.campfireInFlightCreate) return;
+      const defaultName = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
+      const secId = (this.campfireSec && this.campfireSec !== this.campfirePri)
+        ? this.campfireSec
+        : (listMasteryPluginsV2().find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist');
+      const chosenRoute = this.campfireRoute || 'A';
+      this.campfireInFlightCreate = true;
+      try {
+        if (ChronicleRuntime.createNewCharacterSlot(defaultName, 'softcore', this.campfirePri, secId, 'pure_zero_legacy_lv1', chosenRoute)) {
+          const v41Bridge = (globalThis as any).PerpetualDuskV41;
+          if (v41Bridge && typeof v41Bridge.syncV41FromHostHero === 'function') {
+            void v41Bridge.syncV41FromHostHero(defaultName, 'softcore', this.campfirePri, chosenRoute);
+          }
+          if (typeof SoundFx !== 'undefined' && SoundFx.forgeAwakenChord) SoundFx.forgeAwakenChord();
+          this.closeCampfireHall();
+          switchMainTab('battle');
+          pushLog(`新先驱「${defaultName}」点燃篝火踏入罗格营地（Lv.1 推荐开局）。`, 'q-unique font-bold');
+        }
+      } finally {
+        this.campfireInFlightCreate = false;
+      }
+    });
+    document.getElementById('btnNewSlotGotoCampfireWizard')?.addEventListener('click', () => {
+      document.getElementById('newSlotModal')?.classList.add('hidden');
+      this.campfireMode = 'first_sight';
+      this.campfireWizardStep = 1;
+      this.openCampfireHall();
+      this.campfireMode = 'first_sight';
+      this.campfireWizardStep = 1;
+      this.renderCampfireSelectorUI();
     });
     const syncCampfireArchiveModalFields = () => {
       const txt = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode');

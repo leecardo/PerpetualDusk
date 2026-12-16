@@ -1302,10 +1302,15 @@ export const RealStageBridge: any = {
       hd2d_diorama: 'HD-2D 剧场'
     };
     const btn = document.getElementById('btnCycleRenderTier');
-    if (btn) btn.textContent = `视图[G]: ${names[this.tier]}`;
+    if (btn) {
+      btn.textContent = names[this.tier];
+      btn.title = `快捷键 G：当前视图 ${names[this.tier]}（点击切换 HD-2D / 8-Bit / 纯文字）`;
+    }
     const isPureText = this.tier === 'text_gothic';
     const graphBlock = document.getElementById('graphicalStageCanvasBlock');
     if (graphBlock) graphBlock.classList.toggle('hidden', isPureText);
+    const hdrDpsBadge = document.getElementById('battleHeaderDpsBadge');
+    if (hdrDpsBadge) hdrDpsBadge.classList.toggle('hidden', !isPureText);
     const hudStrip = document.getElementById('compactBattleHudStrip');
     if (hudStrip) {
       hudStrip.classList.toggle('pt-1.5', !isPureText);

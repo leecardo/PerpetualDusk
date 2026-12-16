@@ -74,17 +74,22 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
 
   const navPctEl = document.getElementById('navGrailPctBadge');
   if (navPctEl) navPctEl.textContent = `${displayPct}%`;
+  const dockPctEl = document.getElementById('dockGrailPctBadge');
+  if (dockPctEl) {
+    dockPctEl.textContent = `${displayPct}%`;
+    dockPctEl.classList.toggle('hidden', displayPct <= 0);
+  }
   if (Game.activeTab !== 'grail') return true;
 
   const domainText = sess.grail.domain === 'expert' ? '专家铁血独立圣杯域' : '普通先驱共享圣杯域';
   const crownTitle =
     displayPct === 100
       ? '永恒圣杯大圆满'
-      : displayPct >= 90
+      : displayPct >= 75
         ? '圣杯冠冕宗师'
-        : displayPct >= 65
+        : displayPct >= 50
           ? '庇护所大贤者'
-          : displayPct >= 35
+          : displayPct >= 25
             ? '赫拉迪姆学者'
             : '圣殿寻宝先驱';
 
