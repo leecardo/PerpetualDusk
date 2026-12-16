@@ -395,43 +395,60 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           {/* 第五主动跨职技能槽 */}
           <div id="gambitFifthSlotCard" className="p-3 bg-[#1B1814] border border-[#59462F] text-xs space-y-1.5"></div>
 
-          {/* S6 6 方案槽、V3 单变量扰动诊断与 PD3.1 构筑目标分享码面板 */}
-          <div
-            id="charV3PresetsAndShareBox"
-            className="p-3 bg-[#1B1814] border border-[#332C23] text-xs space-y-2.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-[#E9D8B7]">角色构筑方案槽（普通开放 1 槽 / 噩梦解锁 6 槽 · 独立确认切换）</span>
-              <span className="text-[11px] mono-num text-[#9C907E]">PD3.1 目标分享码（仅导入目标草稿，零造物）</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+            <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
+              <div className="font-bold text-amber-200">⚡ 速刷清场（推荐普通/日常割草）</div>
+              <div className="text-[#9C907E]">降低攒能门槛提前释放范围主攻，压缩增益前摇，血线 ≤35% 再饮药。</div>
             </div>
-            <div id="charV3PresetSlotsRow" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
-            <div id="charV3PerturbAndGoalRow" className="p-2 bg-[#13110E] border border-[#2C251D] text-[11px] space-y-1"></div>
-            <div className="space-y-1.5 pt-1 border-t border-[#2C251D]">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  id="btnCharExportPd31"
-                  type="button"
-                  className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  导出 PD3.1 分享码
-                </button>
-                <button
-                  id="btnCharImportPd31"
-                  type="button"
-                  className="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-emerald-200 border-emerald-800/70"
-                >
-                  校验并导入为目标草稿
-                </button>
-              </div>
-              <input
-                id="inpCharPd31ShareCode"
-                type="text"
-                placeholder="粘贴 PD3.1. 构筑目标分享码（仅创建目标草稿，非法码保留输入不清空）"
-                className="w-full bg-[#0B0908] border border-[#3B3125] px-2.5 py-1.5 text-[11px] mono-num text-[#E4C99B] focus:outline-none focus:border-[#C89D54]"
-              />
-              <div id="charPd31ValidationMsg" className="hidden text-[11px]"></div>
+            <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
+              <div className="font-bold text-[#E9D8B7]">⚖ 均衡推进（开荒默认免操心）</div>
+              <div className="text-[#9C907E]">自动维持护体增益、建势满层释放核心技能，血线 ≤48% 自动饮药。</div>
+            </div>
+            <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
+              <div className="font-bold text-emerald-300">🛡 稳健保命（推荐首领攻坚/专家模式）</div>
+              <div className="text-[#9C907E]">优先提前续满护盾与减伤战术技，血线 ≤65% 提前饮药防暴毙。</div>
             </div>
           </div>
+
+          {/* 进阶构筑多方案槽与流派分享码（普通开荒默认折叠减负，噩梦后期按需展开） */}
+          <details
+            id="charV3PresetsAndShareBox"
+            className="p-3 bg-[#1B1814] border border-[#332C23] text-xs space-y-2.5 rounded"
+          >
+            <summary className="cursor-pointer font-semibold text-[#E9D8B7] flex flex-wrap items-center justify-between gap-2">
+              <span>进阶：多套构筑方案保存与流派分享码（噩梦解锁全部 6 槽）</span>
+              <span className="text-[11px] mono-num text-[#D6AC61]">点击展开 / 收起 ▾</span>
+            </summary>
+            <div className="pt-2.5 space-y-2.5">
+              <div id="charV3PresetSlotsRow" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+              <div id="charV3PerturbAndGoalRow" className="p-2 bg-[#13110E] border border-[#2C251D] text-[11px] space-y-1"></div>
+              <div className="space-y-1.5 pt-1 border-t border-[#2C251D]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    id="btnCharExportPd31"
+                    type="button"
+                    className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold"
+                  >
+                    导出当前流派分享码
+                  </button>
+                  <button
+                    id="btnCharImportPd31"
+                    type="button"
+                    className="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-emerald-200 border-emerald-800/70"
+                  >
+                    导入流派目标参考
+                  </button>
+                </div>
+                <input
+                  id="inpCharPd31ShareCode"
+                  type="text"
+                  placeholder="粘贴流派目标分享码（仅作为配点参考草稿，不会凭空生成装备）"
+                  className="w-full bg-[#0B0908] border border-[#3B3125] px-2.5 py-1.5 text-[11px] mono-num text-[#E4C99B] focus:outline-none focus:border-[#C89D54]"
+                />
+                <div id="charPd31ValidationMsg" className="hidden text-[11px]"></div>
+              </div>
+            </div>
+          </details>
 
           <div id="charGambitRulesDrawer" className="hidden pt-2 border-t border-[#332C23]">
             <div id="gambitRulesList" className="space-y-1.5"></div>

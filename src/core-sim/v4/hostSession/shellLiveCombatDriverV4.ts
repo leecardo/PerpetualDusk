@@ -346,7 +346,13 @@ function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any
     }
   }
 
-  if (c.hero.hp > 0 && c.hero.hp <= c.hero.maxHp * 0.48) {
+  const potRule = Array.isArray(Game.gambits) ? Game.gambits.find((g: any) => g && g.kind === 'potion_hp') : null;
+  const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
+  const defaultPotPct = postureNow === 'survival' ? 65 : postureNow === 'speed' ? 35 : 48;
+  const potRatio = potRule && potRule.enabled === false
+    ? 0
+    : Math.max(15, Math.min(85, Number(potRule?.threshold || defaultPotPct))) / 100;
+  if (potRatio > 0 && c.hero.hp > 0 && c.hero.hp <= c.hero.maxHp * potRatio) {
     if (c.belt.heal > 0) {
       c.belt.heal -= 1;
       c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.48));

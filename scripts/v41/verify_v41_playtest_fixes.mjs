@@ -335,7 +335,20 @@ async function verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(m
     mod.UiShell.renderAll();
     const wsTargetText = doc.getElementById('selV41WsTargetItem')?.textContent || '';
     assert.ok(wsTargetText.includes('[共享仓库]'), 'Horadric Altar target selector must include [共享仓库] auto-stashed bases');
+    // Verify progressive Altar hides irrelevant parameter dropdowns on W04 socket craft
+    await doc.getElementById('wsNavBtn_cube_socket').click();
+    assert.equal(doc.getElementById('wsParamWrapAffixOrGem').classList.contains('hidden'), true);
+    assert.equal(doc.getElementById('wsParamWrapRuneOrJewel').classList.contains('hidden'), true);
   }
+  // 4) Battle screen 1-click Gambit posture switch updates slot posture & live combat AI
+  mod.UiShell.switchMainTab('battle');
+  const speedBtn = doc.getElementById('battleGambitQuickBar')?.querySelector('[data-gambit-preset="speed"]');
+  assert.ok(speedBtn, 'Expected 1-click [data-gambit-preset="speed"] on Battle screen');
+  await speedBtn.click();
+  assert.equal(globalThis.ChronicleRuntime.getActiveSlot().gambitPreset, 'speed');
+  const balancedBtn = doc.getElementById('battleGambitQuickBar')?.querySelector('[data-gambit-preset="balanced"]');
+  await balancedBtn.click();
+  assert.equal(globalThis.ChronicleRuntime.getActiveSlot().gambitPreset, 'balanced');
 }
 
 export async function verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC(

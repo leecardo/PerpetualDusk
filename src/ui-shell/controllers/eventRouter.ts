@@ -365,6 +365,23 @@ export function bindAllEvents() {
     Game.combat.logs = [];
     renderCombatLogs();
   });
+  document.getElementById('battleGambitQuickBar')?.addEventListener('click', (e) => {
+    const pBtn = (e.target as HTMLElement | null)?.closest('[data-gambit-preset]') as HTMLElement | null;
+    if (!pBtn) return;
+    const mode = (pBtn.getAttribute('data-gambit-preset') || 'balanced') as 'speed' | 'balanced' | 'survival';
+    const sl = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    if (sl) sl.gambitPreset = mode;
+    (Game as any).gambitPreset = mode;
+    const pri = sl?.primaryMastery || 'storm_sorcery';
+    const isHc = sl?.realm === 'hardcore';
+    Game.gambits = buildDefaultGambitsForMastery(pri, isHc, mode);
+    if (sl) sl.gambits = Game.gambits;
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
+    const labelZh = mode === 'speed' ? '⚡ 速刷清场' : mode === 'survival' ? '🛡 稳健保命' : '⚖ 均衡推进';
+    showToast(`已切换自动战术姿态为【${labelZh}】`, 'gold');
+    renderBattleDynamic();
+    renderGambitAndAtlasView();
+  });
   const btnQuickFlt = document.getElementById('btnQuickToggleLootFilter');
   if (btnQuickFlt) {
     btnQuickFlt.addEventListener('click', () => {

@@ -552,8 +552,8 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
   const renderRelicOpt = (r: any, lockedTag: string) =>
     `<option value="${escHtmlV41(r.relicDefId)}" ${uiState.selectedRelicDefId === r.relicDefId ? 'selected' : ''}>${lockedTag}${escHtmlV41(r.label)} (占${r.size}格 · 需Lv.${r.reqLevel}${r.isSunderRelic ? ' · 地狱破免契石' : ''})</option>`;
   const opts =
-    (wearNow.length > 0 ? `<optgroup label="★ 当前等级可立即佩挂">${wearNow.map((r) => renderRelicOpt(r, '')).join('')}</optgroup>` : '') +
-    (lockedFuture.length > 0 ? `<optgroup label="进阶与终局圣物（达标等级后佩挂）">${lockedFuture.map((r) => renderRelicOpt(r, '🔒 ')).join('')}</optgroup>` : '');
+    wearNow.map((r) => renderRelicOpt(r, '★ [当前可佩挂] ')).join('') +
+    lockedFuture.map((r) => renderRelicOpt(r, '🔒 [后续解锁] ')).join('');
 
   const eqList =
     sat.equippedRelics.length === 0
@@ -679,8 +679,8 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
       return `<option value="${escHtmlV41(val)}" ${uiState.selectedVendorSpec === val ? 'selected' : ''}>${prefix}${escHtmlV41(b.label)} (${openSoc > 0 ? `${openSoc}孔底材` : '无孔饰品'} · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}G)</option>`;
     };
     const vendorOpts =
-      (recommended.length > 0 ? `<optgroup label="★ 适配当前流派与等级的开荒符语底材">${recommended.map((b) => mkVendorOpt(b, '★ ')).join('')}</optgroup>` : '') +
-      (others.length > 0 ? `<optgroup label="当前阶段其他可选底材">${others.map((b) => mkVendorOpt(b)).join('')}</optgroup>` : '');
+      recommended.map((b) => mkVendorOpt(b, '★ [流派推荐] ')).join('') +
+      others.map((b) => mkVendorOpt(b)).join('');
     curBox.innerHTML = `
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>金币：</strong>${w.gold}（底材直购、干净拆孔与工艺基础费用）</div>
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22]"><strong>奥术粉尘：</strong>${w.arcaneDust}（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div>

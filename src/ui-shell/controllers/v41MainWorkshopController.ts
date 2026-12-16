@@ -322,6 +322,17 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
   const mode = craftSel?.value || 'W01';
 
+  const needTargetItem = mode !== 'W07_GEM' && mode !== 'W07_RUNE';
+  const needAffixOrGem = mode === 'W01' || mode === 'W03' || mode === 'W05_GEM' || mode === 'W07_GEM' || mode === 'W08';
+  const needRuneOrJewel = mode === 'W05_RUNE' || mode === 'W05_JEWEL' || mode === 'W07_RUNE';
+  document.getElementById('wsParamWrapTargetItem')?.classList.toggle('hidden', !needTargetItem);
+  document.getElementById('wsParamWrapAffixOrGem')?.classList.toggle('hidden', !needAffixOrGem);
+  document.getElementById('wsParamWrapRuneOrJewel')?.classList.toggle('hidden', !needRuneOrJewel);
+  const lblA = document.getElementById('lblV41WsAffixOrGemParam');
+  if (lblA) lblA.textContent = mode === 'W01' ? '选择要附加/升阶的适配词缀' : '选择六色宝石参数';
+  const lblB = document.getElementById('lblV41WsRuneOrJewelParam');
+  if (lblB) lblB.textContent = mode === 'W05_JEWEL' ? '选择待镶嵌的宝珠' : mode === 'W07_RUNE' ? '选择要合成的目标符文' : '选择要镶嵌的符文';
+
   const guide = CRAFT_MODE_GUIDES_ZH[mode] ?? CRAFT_MODE_GUIDES_ZH.W01;
   const guideTitle = document.getElementById('v41WsActiveCraftTitle');
   if (guideTitle) guideTitle.textContent = guide.title;

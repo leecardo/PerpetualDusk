@@ -199,6 +199,16 @@ export function renderBattleDynamic() {
     if (dirtyHudEl) dirtyHudEl.textContent = `${dirtyCnt}/${Math.max(16, liveMaxCap - 4)}`;
   }
   if (typeof refreshAutoEquipButtonsUI === 'function') refreshAutoEquipButtonsUI();
+  const bGamBar = document.getElementById('battleGambitQuickBar');
+  if (bGamBar) {
+    const curPreset = getActiveGambitPresetId();
+    bGamBar.querySelectorAll<HTMLElement>('[data-gambit-preset]').forEach((btn) => {
+      const on = btn.getAttribute('data-gambit-preset') === curPreset;
+      btn.className = on
+        ? 'px-1.5 py-0.5 rounded bg-amber-900/75 text-amber-100 font-bold transition'
+        : 'px-1.5 py-0.5 rounded text-stone-400 hover:text-amber-200 transition';
+    });
+  }
   document.getElementById('potCountRejuv').textContent = String(c.belt.rejuv);
   document.getElementById('potCountHeal').textContent = String(c.belt.heal);
   document.getElementById('potCountMana').textContent = String(c.belt.mana);

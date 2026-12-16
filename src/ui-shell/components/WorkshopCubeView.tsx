@@ -121,8 +121,8 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
                   {/* 右栏：W01..W10 工艺参数、安全确认框、只读预演对比与原子提交 */}
                   <div className="lg:col-span-7 space-y-2.5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <label htmlFor="selV41WsTargetItem" className="text-[11px] text-[#cbb894] font-semibold">目标装备（已穿戴 / 随从 / 背包）</label>
+                      <div id="wsParamWrapTargetItem" className="space-y-1">
+                        <label htmlFor="selV41WsTargetItem" className="text-[11px] text-[#cbb894] font-semibold">目标装备（在身 / 随从 / 背包 / 共享仓库）</label>
                         <select
                           id="selV41WsTargetItem"
                           aria-label="工坊目标装备"
@@ -130,37 +130,37 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
                         ></select>
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="selV41WsCraftId" className="text-[11px] text-[#cbb894] font-semibold">赫拉迪姆十工艺选择 (W01..W10)</label>
+                        <label htmlFor="selV41WsCraftId" className="text-[11px] text-[#cbb894] font-semibold">祭坛锻造工艺（按阶段渐进推荐）</label>
                         <select
                           id="selV41WsCraftId"
                           aria-label="选择锻造工艺"
                           className="min-h-[38px] w-full px-2.5 py-1.5 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
                         >
-                          <option value="W01">W01 · 定向附加 / 升阶词缀 (FP锻造)</option>
-                          <option value="W02">W02 · 神圣词缀数值重随</option>
-                          <option value="W03">W03 · 赫拉迪姆手工橙装铸造</option>
-                          <option value="W04">W04 · 铁匠确定性定向打孔</option>
-                          <option value="W05_RUNE">W05 · 镶嵌符文 / 激活 36 符文之语</option>
-                          <option value="W05_GEM">W05 · 镶嵌六色五宿主宝石</option>
-                          <option value="W05_JEWEL">W05 · 镶嵌亮金或独特刻面宝珠</option>
-                          <option value="W06">W06 · 干净退还宝石宝珠 / R08 洗白符语</option>
-                          <option value="W07_GEM">W07 · 三同阶宝石 3 合 1 升阶</option>
-                          <option value="W07_RUNE">W07 · R01..R24 符文零随机合成</option>
-                          <option value="W08">W08 · 装备底材阶梯晋升 (普通→扩展→精华)</option>
-                          <option value="W09">W09 · 世界之石瓦尔腐化洗礼</option>
-                          <option value="W10">W10 · 装备拆解回收金币与粉尘</option>
+                          <option value="W05_RUNE">★ [开荒常用] 镶嵌符文 / 激活符文之语</option>
+                          <option value="W05_GEM">★ [开荒常用] 镶嵌六色属性宝石</option>
+                          <option value="W04">★ [开荒常用] 铁匠定向开启镶孔</option>
+                          <option value="W06">★ [开荒常用] 无损退还宝石宝珠 / 洗白符语底材</option>
+                          <option value="W07_GEM">★ [开荒常用] 三同阶宝石 3 合 1 升阶</option>
+                          <option value="W07_RUNE">★ [开荒常用] 低阶符文向上合成</option>
+                          <option value="W10">★ [开荒常用] 拆解装备回收金币与粉尘</option>
+                          <option value="W01">◆ [进阶精铸] 定向附加 / 升阶词缀（消耗潜能）</option>
+                          <option value="W02">◆ [进阶精铸] 重随装备词缀数值区间</option>
+                          <option value="W03">◆ [进阶精铸] 完美宝石手工橙装铸造</option>
+                          <option value="W05_JEWEL">◆ [进阶精铸] 镶嵌亮金或彩虹刻面宝珠</option>
+                          <option value="W08">◆ [进阶精铸] 底材阶梯晋升（普通→扩展→精华）</option>
+                          <option value="W09">🔥 [终局秘仪] 世界之石瓦尔腐化洗礼</option>
                         </select>
                       </div>
-                      <div className="space-y-1">
-                        <label htmlFor="selV41WsAffixOrGemParam" className="text-[11px] text-[#cbb894] font-semibold">词缀族 / 六色宝石参数</label>
+                      <div id="wsParamWrapAffixOrGem" className="space-y-1">
+                        <label id="lblV41WsAffixOrGemParam" htmlFor="selV41WsAffixOrGemParam" className="text-[11px] text-[#cbb894] font-semibold">选择词缀或六色宝石</label>
                         <select
                           id="selV41WsAffixOrGemParam"
                           aria-label="选择宝石或词缀"
                           className="min-h-[38px] w-full px-2.5 py-1.5 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100"
                         ></select>
                       </div>
-                      <div className="space-y-1">
-                        <label htmlFor="selV41WsRuneOrJewelParam" className="text-[11px] text-[#cbb894] font-semibold">符文号数 (R01..R24) / 刻面宝珠</label>
+                      <div id="wsParamWrapRuneOrJewel" className="space-y-1">
+                        <label id="lblV41WsRuneOrJewelParam" htmlFor="selV41WsRuneOrJewelParam" className="text-[11px] text-[#cbb894] font-semibold">选择符文或宝珠</label>
                         <select
                           id="selV41WsRuneOrJewelParam"
                           aria-label="选择符文或宝珠"

@@ -253,8 +253,13 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              id="btnQuickToggleLootFilter"
+            <div id="battleGambitQuickBar" className="inline-flex items-center rounded bg-[#14100d] border border-[#3e3224] p-0.5 text-[11px] mono-num" title="一键切换挂机战术姿态（速刷清场 / 均衡推进 / 稳健保命）">
+                <button type="button" data-gambit-preset="speed" className="px-1.5 py-0.5 rounded text-stone-400 hover:text-amber-200 transition">⚡速刷</button>
+                <button type="button" data-gambit-preset="balanced" className="px-1.5 py-0.5 rounded bg-amber-900/70 text-amber-100 font-bold transition">⚖均衡</button>
+                <button type="button" data-gambit-preset="survival" className="px-1.5 py-0.5 rounded text-stone-400 hover:text-emerald-200 transition">🛡稳健</button>
+              </div>
+              <button
+                id="btnQuickToggleLootFilter" 
               type="button"
               className="min-h-[34px] px-2.5 py-1 bg-[#1C1713] border border-[#403427] text-[#79AD89] text-[11px]"
             >
