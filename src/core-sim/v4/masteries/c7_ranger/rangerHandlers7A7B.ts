@@ -45,6 +45,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       return 'handled_instant';
     }
+    if (slot === 'U') world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
       return {
@@ -118,6 +119,7 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
     const catchMult = 1 + Math.min(0.45, caughtAxesBonus * 0.15);
+    if (slot === 'U') world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
       return {

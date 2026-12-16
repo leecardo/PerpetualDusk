@@ -129,7 +129,7 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'Q') {
-      const heldOrbs = Math.max(1, world.hero.secondaryResource);
+      const heldOrbs = world.hero.secondaryResource;
       const retainProb = Math.min(0.85, (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012);
       let retained = 0;
       let rng = world.rng;

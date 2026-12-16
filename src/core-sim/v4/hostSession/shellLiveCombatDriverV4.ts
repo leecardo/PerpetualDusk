@@ -339,6 +339,22 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   updateLiveDpsWindowV4(c, independentDamage, mercDmgSum);
 }
 
+function projectClassResources(c: any, chronicle: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
+  const value = w.hero.secondaryResource;
+  switch (w.build.primaryMasteryId) {
+    case '2A': chronicle.boneSupply = value; break;
+    case '2B': {
+      chronicle.corpsesOnStage = w.corpses.filter(o => o.consumedByEventSeq === null && o.expireFrame > w.frame).length;
+      c.poisonLayers = w.enemies.find(e => e.life > 0)?.ailments.filter(a => a.element === 'poison').length ?? 0;
+      break;
+    }
+    case '3A': case '3B': chronicle.arcaneHeat = value; break;
+    case '5A': chronicle.orbitingHammers = (StageBridge as any).orbitingHammers = w.persistentObjects.filter(o => o.kind === 'hammer' && !o.terminationReason).length; break;
+    case '5B': chronicle.smiteCounter = value; break;
+    case '6B': chronicle.martialCharges = (StageBridge as any).martialCharges = value; break;
+    case '7A': case '7B': c.rangerPoiseStacks = value; break;
+  }
+}
 function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
   w.hero.life = c.hero.hp;
   w.hero.maxLife = c.hero.maxHp;
@@ -415,13 +431,14 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const kit = getActiveMasteryKit();
   const cast = stepCommittedActionV4(sess, c, chronicle, sl, heroSt, kit);
   const w = sess.getLiveWorld();
+  projectClassResources(c, chronicle, w);
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
   ItemProcRuntime.totalProcTriggers = cast.stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
   const independentDamage = projectHeroHits(c, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
+  const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive, w);
   for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
-  const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive);
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);

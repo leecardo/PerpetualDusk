@@ -336,6 +336,20 @@ export function validateBuildSpecV4(
     }
   }
 
+  const sec = build.secondary;
+  const expertise = bundle.classExpertises.find(e => e.classId === build.primaryClassId);
+  const def = sec.kind === 'class_expertise' ? expertise : sec.kind === 'dual_class' && sec.secondaryMasteryId ? smMap.get(sec.secondaryMasteryId) : undefined;
+  const invalid = (field: string, message: string) => issues.push({code:'INVALID_SECONDARY_CHOICE',fieldPath:`secondary.${field}`,message});
+  if (sec.kind === 'class_expertise' && (!expertise || sec.secondaryClassId || sec.secondaryMasteryId ||
+      (sec.keystoneAdaptationId && sec.keystoneAdaptationId !== expertise.keystoneAdaptations[build.primaryMasteryId]?.adaptationId))) invalid('keystoneAdaptationId','精研必须匹配主专精');
+  if (sec.kind === 'none' && Object.values(build.secondaryPoints).some(n=>n>0)) invalid('kind','副系未选择');
+  if (sec.resonanceChoiceId && !def?.resonanceChoices.some(c=>c.choiceId===sec.resonanceChoiceId)) invalid('resonanceChoiceId','共鸣不匹配');
+  if (sec.inheritanceChoiceId && !def?.inheritanceChoices.some(c=>c.choiceId===sec.inheritanceChoiceId)) invalid('inheritanceChoiceId','传承不匹配');
+  const ids = new Set<string>();
+  for (const {channelId,points} of sec.transmutationChannels) {
+    if (!Number.isInteger(points) || points <= 0 || ids.has(channelId) || !def?.transmutationChannels.some(c=>c.channelId===channelId)) invalid('transmutationChannels','转化通道或点数无效');
+    ids.add(channelId);
+  }
   if (build.secondary.transmutationChannels.length > 2) {
     issues.push({ code: 'TOO_MANY_TRANSMUTE_CHANNELS', fieldPath: 'secondary.transmutationChannels', message: 'At most 2 transmutation channels allowed' });
   }

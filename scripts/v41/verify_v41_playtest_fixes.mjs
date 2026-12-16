@@ -106,6 +106,12 @@ async function verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width) {
     assert.ok(hotbarText.includes(sk6B));
   }
 
+  // The kick requires two primary hard points; a fresh level-one hero has none.
+  const assassin = globalThis.ChronicleRuntime.getActiveSlot();
+  assassin.level = 10;
+  mod.CoreSim.BuildSynergyCore.allocateSkill('pri', 1, 2);
+  mod.CoreSim.BuildSynergyCore.allocateSkill('pri', 4, 1);
+  await mod.CoreSim.syncV41HeroProgressionFromHostSlotV4(assassin);
   globalThis.ChronicleRuntime.martialCharges = 0;
   const observedOrbs = new Set([0]);
   let sawGatherQiCast = false;
@@ -249,6 +255,9 @@ async function verifyDruidWolfBearBranchesInheritanceAndExpertise(mod, doc, widt
 
   const sl = globalThis.ChronicleRuntime.getActiveSlot();
   sl.level = 28;
+  mod.CoreSim.BuildSynergyCore.allocateSkill('pri',5,5);
+  assert.equal(sl.charBuild.priSkills[5],0,'Locked ultimate cannot consume points');
+  mod.CoreSim.BuildSynergyCore.allocateSkill('pri',1,6);
   await mod.CoreSim.syncV41HeroProgressionFromHostSlotV4(sl);
   mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
 
@@ -300,7 +309,7 @@ async function verifyDruidWolfBearBranchesInheritanceAndExpertise(mod, doc, widt
   await doc.querySelector('[data-switch-sec-mode="class_expertise"]').click();
   await new Promise((r) => setTimeout(r, 15));
   await Array.from(doc.getElementById('secondarySkillTreeGrid').querySelectorAll('[data-alloc-amt="5"]')).find((el) => el.getAttribute('data-skill-idx') === '0').click();
-  await Array.from(doc.getElementById('secondarySkillTreeGrid').querySelectorAll('[data-alloc-amt="5"]')).find((el) => el.getAttribute('data-skill-idx') === '3').click();
+  await Array.from(doc.getElementById('secondarySkillTreeGrid').querySelectorAll('[data-alloc-amt="1"]')).find((el) => el.getAttribute('data-skill-idx') === '3').click();
   await new Promise((r) => setTimeout(r, 25));
 
   const syncedBuild = globalThis.PerpetualDuskV41.session.getSession().build;

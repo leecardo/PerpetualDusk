@@ -34,8 +34,32 @@ function registerShieldCase(test, combatFixture, pm, cls, primary) {
   });
 }
 
+function registerInheritance(test, combatFixture) {
+  test('B02 same-point inheritance changes the live T, without replacing the wave', () => {
+    const {c,w,tick,sess,chronicle}=combatFixture(70,'8A','c8_druid','primal_druid','L');
+    const sl=chronicle.getActiveSlot();
+    sl.secondaryMastery='shadow_assassin';
+    Object.assign(sl.charBuild,{allocationVersion:1,secDoctrine:'B',secSkills:[0,0,10,1],secInhChoiceId:'6b_inh_boot_art'});
+    const enemies=w.enemies;
+    sess.refreshShellBuild(sl);
+    assert.equal(w.enemies,enemies);
+    assert.ok(w.keystoneConfig);
+    c.hero.mana=60; c.queuedManualSkill='curse_lr'; tick();
+    assert.equal(w.activeAction.skillId,'6b_inh_boot_art');
+    assert.equal(w.activeAction.baseKind,'K');
+    for(let i=0;i<10;i++) tick();
+    assert.ok(c.enemies[0].hp<c.enemies[0].maxHp);
+    sl.charBuild.secInhChoiceId='6b_inh_venom_strike';
+    sess.refreshShellBuild(sl);
+    assert.equal(w.build.secondaryPoints.inh,10);
+    assert.equal(w.build.activeSlotReplacements.length,0);
+    assert.ok(w.triggers.some(t=>t.triggerId==='inh_6b_inh_venom_strike'));
+  });
+}
+
 export function registerLiveSlots(test, fresh, combatFixture) {
   registerCorpseCases(test, combatFixture);
+  registerInheritance(test, combatFixture);
   const { mod } = fresh();
   const masters = mod.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries;
   const keys = Object.entries(mod.HOTBAR_TO_V4_SLOT);
@@ -56,6 +80,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
       const object = w.persistentObjects[0];
       if (relocate || reload) Object.assign(object, { kind: relocate ? 'field_hit' : 'sentry', maxCountGroup: relocate ? '8a_cataclysm_fields' : '6a_sentry', pos: { x: 99, y: 0 }, nextTickFrame: 60 });
       else w.persistentObjects.length = 0;
+      if (pm.masteryId === '6B' && slot === 'Q') w.hero.secondaryResource = 2;
       c.hero.mana = 60;
       c.queuedManualSkill = key;
       const step = sess.stepLiveFrame.bind(sess);

@@ -175,7 +175,7 @@ export function executeSingleHitAgainstEnemyV4(
   }
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
-  handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events);
+  if (!act.tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events);
   enqueueHitTriggersV4(w, act, 'direct_action', enemy, hit.isCrit, triggerQueue);
   return true;
 }
@@ -216,8 +216,23 @@ function rollHeroAvoidanceEventV4(w: SimBattleWorldV4): 'none' | 'on_block' | 'o
   return 'none';
 }
 
+export function resolveDefenseReactionV4(w: SimBattleWorldV4, enemy: SimEnemyEntityV4,
+  event: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken', events: CombatEventV4[]): void {
+  const rootId = `def_${w.nextRootSeq++}`;
+  events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null,
+    kind: event === 'on_shield_broken' ? 'shield_broken' : 'evaded_or_blocked', actorId: 'hero', targetId: enemy.id, detail: event });
+  if (event === 'on_block' && w.build.primaryMasteryId === '5B') {
+    w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
+    const counter = Math.min(enemy.life, Math.round(24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06));
+    enemy.life -= counter;
+    const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
+    w.hero.life += heal;
+    events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'hit_resolved',
+      actorId: 'hero', targetId: enemy.id, baseKind: 'B', damageByElement: [counter,0,0,0,0,0], detail: `shield_counter_heal:${heal}` });
+  }
+  triggerDirectedKeystoneOnDefenseEventV4(w, evaluateSkillPoolsV4(w.build, w.hero.softSkills), event, enemy, events);
+}
 export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEventV4[]): void {
-  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   for (const enemy of w.enemies) {
     if (enemy.life <= 0 || !enemy.attackDamage || !enemy.attackIntervalFrames) continue;
     const due = enemy.nextAttackFrame ?? enemy.attackIntervalFrames;
@@ -233,12 +248,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
 
     const avoided = rollHeroAvoidanceEventV4(w);
     if (avoided !== 'none') {
-      if (avoided === 'on_block' && w.build.primaryMasteryId === '5B') {
-        w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
-        const counter = Math.round(24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06);
-        enemy.life = Math.max(0, enemy.life - counter);
-      }
-      triggerDirectedKeystoneOnDefenseEventV4(w, pools, avoided, enemy, events);
+      resolveDefenseReactionV4(w, enemy, avoided, events);
       continue;
     }
 
@@ -270,7 +280,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     if (absorb.manaShieldLedgerRecord) w.resourceLedger.push(absorb.manaShieldLedgerRecord);
     w.hero.life = Math.max(1, w.hero.life - Math.min(w.hero.life - 1, absorb.actualLifeLost));
     if (prevShield > 0 && w.hero.shield <= 0) {
-      triggerDirectedKeystoneOnDefenseEventV4(w, pools, 'on_shield_broken', enemy, events);
+      resolveDefenseReactionV4(w, enemy, 'on_shield_broken', events);
     }
   }
 }
@@ -337,6 +347,7 @@ export function resolveProjectileHitsV4(
     events.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId: ph.rootId, parentEventId: null,
       kind: 'hit_resolved', actorId: 'hero', targetId: enemy.id, baseKind,
+      detail: ph.isReturnHit ? 'projectile_return' : 'projectile_outbound',
       damageByElement: hit.mitigation.postResByElement,
     });
     const projAct: ActiveActionInstanceV4 = {

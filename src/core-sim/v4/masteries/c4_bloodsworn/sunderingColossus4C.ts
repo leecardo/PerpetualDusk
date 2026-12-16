@@ -66,6 +66,7 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     action: ActiveActionInstanceV4,
     target: SimEnemyEntityV4,
   ): void {
+    if (action.slot === 'T' && action.targetId === target.id) world.hero.pos = { x: target.x, y: target.y };
     if (action.slot === 'P') {
       world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
     } else if (action.slot === 'Q' && (pools.activeBranch === 'R' || pools.awakeningUnlocked)) {

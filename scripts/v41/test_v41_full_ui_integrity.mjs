@@ -406,6 +406,47 @@ async function verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, doc, 
 }
 
 
+async function verifyAllocationArchive(core) {
+  const cr = globalThis.ChronicleRuntime;
+  const sl = cr.createNewCharacterSlot('存档验证', 'softcore', 'primal_druid', 'storm_sorcery');
+  sl.level = 99;
+  sl.difficulty = 'hell';
+  core.switchDoctrine('C');
+  core.smartAllocateCurrentCombo();
+  const pools = core.getPointPools(sl);
+  assert.equal(pools.spentPrimary, 65);
+  assert.equal(pools.spentSecondary, 35);
+  assert.equal(sl.charBuild.doctrine, 'C');
+  const before = JSON.stringify([sl.charBuild, sl.charBuildV2.priRanks]);
+  core.allocateSkill('pri', 1, 1);
+  assert.equal(JSON.stringify([sl.charBuild, sl.charBuildV2.priRanks]), before);
+  const archive = cr.exportArchiveString();
+  core.executeAkaraRespec();
+  assert.equal(core.getPointPools(sl).spentSkill, 0);
+  const adapter = cr.getStorageAdapter();
+  const save = adapter.saveRollingBuffer;
+  try {
+    adapter.saveRollingBuffer = async () => false;
+    assert.equal(await cr.importArchiveString(archive), false);
+    assert.equal(core.getPointPools(cr.getActiveSlot()).spentSkill, 0);
+  } finally { adapter.saveRollingBuffer = save; }
+  assert.equal(await cr.importArchiveString(archive), true);
+  const loaded = cr.getActiveSlot();
+  assert.equal(JSON.stringify([loaded.charBuild, loaded.charBuildV2.priRanks]), before);
+  loaded.charBuild.vit = 495;
+  const old = structuredClone(loaded.charBuild);
+  core.ensureBuild(loaded);
+  const review = cr.exportArchiveString();
+  assert.equal(await cr.importArchiveString(review), true);
+  const pending = cr.getActiveSlot();
+  assert.deepEqual(pending.allocationReview.original, JSON.parse(JSON.stringify(old)));
+  core.executeAkaraRespec();
+  assert.equal(pending.charBuild.respecTokens, old.respecTokens);
+  assert.equal(await cr.importArchiveString(cr.exportArchiveString()), true);
+  assert.deepEqual(cr.getActiveSlot().allocationHistory[0].original, JSON.parse(JSON.stringify(old)));
+  assert.equal(core.getPointPools(cr.getActiveSlot()).unspentStat, 490);
+}
+
 async function runViewportIntegrityPass(width, height, tag) {
   const { tmpDir, outMjs } = buildFullAppBundle(tag);
   const consoleErrors = [];
@@ -420,6 +461,7 @@ async function runViewportIntegrityPass(width, height, tag) {
     await verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, ctx.document, width);
     await verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC(mod, ctx.document, width, assertZeroDomAndCanvasLeaks);
     await verifyLargeStashProgressiveUiAndCapacity(mod, ctx.document, width);
+    await verifyAllocationArchive(mod.CoreSim.BuildSynergyCore);
     assert.deepEqual(consoleErrors, [], `Console errors at ${width}x${height}: ${consoleErrors.join('; ')}`);
   } finally {
     console.error = origErr;

@@ -296,7 +296,11 @@ export const ChronicleRuntime: any = {
     spawnWaveForCurrentNode();
     renderAll();
   },
-  syncLedgerScopesAndSave() { this.captureLiveGameIntoActiveSlot(); void this.flushToIdb(true); },
+  syncLedgerScopesAndSave() {
+    this.captureLiveGameIntoActiveSlot();
+    if (this.hasActiveCharacter()) _liveV4Session.refreshShellBuild(this.getActiveSlot());
+    void this.flushToIdb(true);
+  },
   async flushToIdb(silent = true): Promise<boolean> {
     this.captureLiveGameIntoActiveSlot();
     for (const s of this.slots) syncSlotCharBuildV2(s);

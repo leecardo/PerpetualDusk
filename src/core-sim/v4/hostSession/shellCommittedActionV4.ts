@@ -56,7 +56,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   }
   // Cast transitions run once even when damage arrives across several frames.
   const hit = previous && previous.currentSegment && decisions.has(previous) ? previous : act;
-  const decision = hit && hit.currentSegment > 0 ? decisions.get(hit) : undefined;
+  const decision = hit && !hit.tags.includes('inherited_tactic') && hit.currentSegment > 0 ? decisions.get(hit) : undefined;
   if (hit && decision) decisions.delete(hit);
   return { world: w, stepped, doctrine, decision, rootId: hit?.rootId, targetId: hit?.targetId, cap, brFeel };
 }

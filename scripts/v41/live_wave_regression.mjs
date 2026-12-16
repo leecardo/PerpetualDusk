@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { registerRoutes } from './live_route_matrix.mjs';
 
 import { registerLiveSlots } from './live_slot_matrix.mjs';
 export function registerWaveCases(test, fresh, liveFixture) {
@@ -8,7 +9,7 @@ function combatFixture(level = 1, primaryMasteryId = '6A', primaryClassId = 'c6_
   const slot = { level, primaryMastery, realm: 'normal', gambitPreset: 'survival' };
   if (level === 70) {
     const doctrine = primaryMasteryId[1];
-    slot.charBuild = { doctrine, branchChoice, priSkills: [10,10,10,10,10,10] };
+    slot.charBuild = { doctrine, branchChoice, secSkills:[0,0,0,0], priSkills: [10,10,...(doctrine==='A'?[10,10]:[0,0]),...(doctrine==='B'?[10,10]:[0,0])] };
     if (doctrine === 'C') {
       const { aoe, single } = mod.getPrimaryDoctrineV2(primaryMastery, doctrine).slots;
       slot.charBuildV2 = { priRanks: { [aoe.id]: 10, [single.id]: 10 } };
@@ -31,6 +32,7 @@ function combatFixture(level = 1, primaryMasteryId = '6A', primaryClassId = 'c6_
   for (const e of w.enemies) { e.life = e.maxLife = 100000; e.attackIntervalFrames = 999999; }
   return { chronicle, live, mod, c, w, sess, tick: () => mod.stepLiveCombatTickV4(chronicle, sess) };
 }
+registerRoutes(test, fresh().mod, combatFixture);
 test('C01 100 consecutive live waypoint waves have exactly 100 settled rewards', async () => {
   const { c, w, chronicle, mod, tick, live, sess } = combatFixture(1);
   chronicle.getActiveSlot().battleTrackMode = 'waypoint';

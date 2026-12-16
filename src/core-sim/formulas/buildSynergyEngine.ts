@@ -13,7 +13,7 @@ import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
 import { ChronicleRuntime, Stage7Runtime } from '../v4/hostSession/shellRuntimeFacadeV4';
 import { SHIELD_BASE_BLOCK_MAP, calcRequiredDexForTargetBlock } from './animBreakpoints';
-import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, ensureSlotQuestRewards, isRealBlockShieldEquipped } from './statsAndPierce';
+import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, isRealBlockShieldEquipped } from './statsAndPierce';
 import {
   activeOskillEffectsV2,
   createCombatStateV2,
@@ -29,7 +29,7 @@ import {
   syncSlotCharBuildV2,
 } from '../v4/hostSession/shellMasteryProjectionV4';
 import { computeHostSlotPrimaryHardSumV4, getMasteryDualBranchSpecsV4, resolveMasteryCodeForHostSlotV4 } from '../v4/hostSession/v4BranchIdentityV4';
-import { getClassExpertiseViewV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
+import { getClassExpertiseViewV4, inspectHostAllocationV4, prepareHostAllocationV4, emptyHostAllocationV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
 
 export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
@@ -570,128 +570,29 @@ export const BuildSynergyCore: any = {
   codexSelectedDoc: '',
   codexSelectedSecDoc: '',
 
-  SEC_NODE_CAP: 12,
-  SEC_TOTAL_CAP: 24,
+  SEC_NODE_CAP: 15,
+  SEC_TOTAL_CAP: 35,
   SEC_TIER1_REQ: 6,
   SEC_TIER2_REQ: 18,
 
   ensureBuild(sl) {
-    if (!sl) return { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', branchChoice: 'none', secMode: 'dual_class', secInhChoiceId: null, priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 };
-    if (!sl.charBuild) {
-      const lvl = sl.level || 85;
-      if (lvl <= 5) {
-        sl.charBuild = { str: 0, dex: 0, vit: 0, ene: 0, doctrine: 'A', secDoctrine: 'A', branchChoice: 'none', secMode: 'dual_class', secInhChoiceId: null, priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 3 };
-      } else {
-        const totalSt = Math.max(0, (lvl - 1) * 5 + 5 - 25);
-        const sStr = Math.min(95, Math.floor(totalSt * 0.24));
-        const sDex = (sl.primaryMastery === 'valkyrie_ranger' || sl.primaryMastery === 'holy_crusader' || sl.primaryMastery === 'shadow_assassin')
-          ? Math.min(70, Math.floor(totalSt * 0.18))
-          : Math.min(35, Math.floor(totalSt * 0.08));
-        const sEne = sl.primaryMastery === 'zealot_penitent' ? 0 : Math.min(35, Math.floor(totalSt * 0.08));
-        const sVit = Math.max(0, totalSt - sStr - sDex - sEne);
-
-        const totalSk = Math.max(0, (lvl - 1) + 1 - 4);
-        const p2 = Math.min(20, Math.floor(totalSk * 0.30));
-        const p3 = Math.min(15, Math.floor(totalSk * 0.24));
-        const p0 = Math.min(12, Math.floor(totalSk * 0.10));
-        const p1 = Math.min(12, Math.floor(totalSk * 0.10));
-        const secPool = Math.min(24, Math.max(0, totalSk - p0 - p1 - p2 - p3));
-        const sec0 = Math.min(12, Math.floor(secPool * 0.36));
-        const sec1 = Math.min(12, Math.floor(secPool * 0.32));
-        const sec3 = Math.min(12, Math.max(0, secPool - sec0 - sec1));
-        sl.charBuild = {
-          str: sStr, dex: sDex, vit: sVit, ene: sEne,
-          doctrine: 'A',
-          secDoctrine: 'A',
-          priSkills: [p0, p1, p2, p3, 0, 0],
-          secSkills: [sec0, sec1, 0, sec3],
-          respecTokens: 3
-        };
-      }
-    }
-    // 热迁移旧存档至 v43 (6+4 结构 + secDoctrine + 单槽Lv.12/总池24点无损退点守恒)
-    const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || 'storm_sorcery');
-    const secPlugV2 = getMasteryPluginV2(sl.secondaryMastery || 'horadric_arcanist');
-    if (!priPlugV2.doctrines[sl.charBuild.doctrine]) sl.charBuild.doctrine = 'A';
-    if (!secPlugV2.secDoctrines[sl.charBuild.secDoctrine]) sl.charBuild.secDoctrine = 'A';
-    if (!Array.isArray(sl.charBuild.priSkills)) sl.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
-    if (!Array.isArray(sl.charBuild.secSkills)) sl.charBuild.secSkills = [0, 0, 0, 0];
-    while (sl.charBuild.priSkills.length < 6) sl.charBuild.priSkills.push(0);
-    while (sl.charBuild.secSkills.length < 4) sl.charBuild.secSkills.push(0);
-    for (let i = 0; i < 6; i++) {
-      const v = Number(sl.charBuild.priSkills[i]);
-      const slotCap = (i === 3 || i === 5) ? 15 : 20;
-      sl.charBuild.priSkills[i] = Number.isFinite(v) ? Math.max(0, Math.min(slotCap, Math.floor(v))) : 0;
-    }
-    if (sl.charBuild.branchChoice !== 'L' && sl.charBuild.branchChoice !== 'R') sl.charBuild.branchChoice = 'none';
-    if (sl.charBuild.secMode !== 'class_expertise') sl.charBuild.secMode = 'dual_class';
-    if (typeof sl.charBuild.secInhChoiceId !== 'string') sl.charBuild.secInhChoiceId = null;
-    // v61 路线互斥防误点无损退点保护：主专精处于路线 A 时严禁驻留路线 B 专属槽 [4,5] 点数（反之处于路线 B 时自动无损退回 [2,3] 点数至可用技能池；若退回后已投点归零则同步自动解除路线定契锁！）
-    if (sl.charBuild.doctrine === 'B') {
-      sl.charBuild.priSkills[2] = 0;
-      sl.charBuild.priSkills[3] = 0;
-    } else if (sl.charBuild.doctrine === 'A') {
-      sl.charBuild.priSkills[4] = 0;
-      sl.charBuild.priSkills[5] = 0;
-    }
-    let secRunning = 0;
-    for (let j = 0; j < 4; j++) {
-      const rawV = Number(sl.charBuild.secSkills[j]);
-      const clampedNode = Number.isFinite(rawV) ? Math.max(0, Math.min(12, Math.floor(rawV))) : 0;
-      const allowed = Math.min(clampedNode, Math.max(0, 24 - secRunning));
-      sl.charBuild.secSkills[j] = allowed;
-      secRunning += allowed;
-    }
-    // 确保总已投技能点永不超过角色当前已获总技能点（超出部分无损回退以防负值可用点）
-    const lvlNow = Math.max(1, sl.level || 1);
-    const qrNow = typeof ensureSlotQuestRewards === 'function' ? ensureSlotQuestRewards(sl) : { bonusSkillPts: 0 };
-    const maxEarned = (lvlNow - 1) + 1 + (qrNow.bonusSkillPts || 0);
-    let curSpent = sl.charBuild.priSkills.reduce((a, x) => a + x, 0) + sl.charBuild.secSkills.reduce((a, x) => a + x, 0);
-    if (curSpent > maxEarned) {
-      let over = curSpent - maxEarned;
-      for (let j = 3; j >= 0 && over > 0; j--) {
-        const cut = Math.min(over, sl.charBuild.secSkills[j]);
-        sl.charBuild.secSkills[j] -= cut;
-        over -= cut;
-      }
-      for (let i = 5; i >= 0 && over > 0; i--) {
-        const cut = Math.min(over, sl.charBuild.priSkills[i]);
-        sl.charBuild.priSkills[i] -= cut;
-        over -= cut;
-      }
-    }
+    if (!sl) return emptyHostAllocationV4({});
+    const b = prepareHostAllocationV4(sl);
+    b.allocationVersion = 1;
+    b.branchChoice ??= 'none';
+    b.secMode ??= 'dual_class';
     syncSlotCharBuildV2(sl);
-    if (sl.charBuild.doctrine === 'C' && sl.charBuildV2?.priRanks) {
-      const dC = priPlugV2.doctrines.C;
-      if (dC?.slots?.single?.id && Number(sl.charBuildV2.priRanks[dC.slots.single.id]) > 15) {
-        sl.charBuildV2.priRanks[dC.slots.single.id] = 15;
-      }
-    }
-    if (computeHostSlotPrimaryHardSumV4(sl) < 10) sl.charBuild.branchChoice = 'none';
-    return sl.charBuild;
+    return b;
   },
 
   getPointPools(sl) {
-    const b = this.ensureBuild(sl);
-    const lvl = Math.max(1, sl?.level || 1);
-    const totalStatEarned = (lvl - 1) * 5 + 5; // 含阿卡拉邪恶洞穴初始 +5 赐福
-    const spentStat = (b.str || 0) + (b.dex || 0) + (b.vit || 0) + (b.ene || 0);
-    const unspentStat = Math.max(0, totalStatEarned - spentStat);
-
-    const qr = ensureSlotQuestRewards(sl);
-    const totalSkillEarned = (lvl - 1) + 1 + (qr.bonusSkillPts || 0); // 含邪恶洞穴初始 +1 + 各难度 D5 拉达曼特首通技能古卷
-    // Count extra skill ranks allocated on dynamic C+ routes in `charBuildV2.priRanks`
-    let extraRouteSpent = 0;
-    const priPlugHere = getMasteryPluginV2(sl?.primaryMastery || 'storm_sorcery');
-    const rkMapV2 = sl?.charBuildV2?.priRanks || {};
-    for (const [dCode, dSpec] of Object.entries(priPlugHere.doctrines)) {
-      if (dCode === 'A' || dCode === 'B') continue;
-      extraRouteSpent += Math.max(0, Number(rkMapV2[dSpec.slots.aoe.id]) || 0);
-      extraRouteSpent += Math.max(0, Number(rkMapV2[dSpec.slots.single.id]) || 0);
-    }
-    const spentSkill = (b.priSkills || []).reduce((a, x) => a + x, 0) + (b.secSkills || []).reduce((a, x) => a + x, 0) + extraRouteSpent;
-    const unspentSkill = Math.max(0, totalSkillEarned - spentSkill);
-    return { totalStatEarned, spentStat, unspentStat, totalSkillEarned, spentSkill, unspentSkill };
+    this.ensureBuild(sl);
+    const {budget,spentPrimary,spentSecondary,spentStat} = inspectHostAllocationV4(sl ?? {});
+    const unspentPrimary = budget.maxPrimaryPoints - spentPrimary;
+    const unspentSecondary = budget.maxSecondaryPoints - spentSecondary;
+    return {...budget, spentPrimary, spentSecondary, unspentPrimary, unspentSecondary,
+      totalStatEarned:budget.freeAttributePoints, spentStat, unspentStat:budget.freeAttributePoints-spentStat,
+      totalSkillEarned:budget.totalSkillPoints, spentSkill:spentPrimary+spentSecondary, unspentSkill:unspentPrimary+unspentSecondary};
   },
 
 
@@ -1131,7 +1032,7 @@ export const BuildSynergyCore: any = {
       return;
     }
     b.secMode = next;
-    b.secInhChoiceId = null;
+    b.secInhChoiceId = b.secResId = b.secChannelId = null;
     if (next === 'dual_class' && (!sl.secondaryMastery || sl.secondaryMastery === sl.primaryMastery)) {
       sl.secondaryMastery = sl.primaryMastery === 'horadric_arcanist' ? 'storm_sorcery' : 'horadric_arcanist';
     }
@@ -1156,7 +1057,7 @@ export const BuildSynergyCore: any = {
     b.secMode = 'dual_class';
     sl.secondaryMastery = secMasteryKey;
     b.secDoctrine = 'A';
-    b.secInhChoiceId = null;
+    b.secInhChoiceId = b.secResId = b.secChannelId = null;
     syncSlotCharBuildV2(sl);
     SoundFx.cubeTransmute();
     ChronicleRuntime.syncLedgerScopesAndSave();
@@ -1174,7 +1075,9 @@ export const BuildSynergyCore: any = {
       ? getClassExpertiseViewV4(sl.primaryMastery, b.doctrine || 'A', choiceId)
       : getSecondaryDoctrineV2(sl.secondaryMastery, b.secDoctrine || 'A', choiceId);
     const found = secDoc.inheritanceChoices?.find((x) => x.id === choiceId);
-    if (!found) return;
+    if (!found) return showToast('传承与当前副职不匹配', 'warn');
+    const {errors} = inspectHostAllocationV4({...sl,charBuild:{...b,secInhChoiceId:choiceId}});
+    if (errors.length) return showToast(errors.join('；'), 'warn');
     b.secInhChoiceId = found.id;
     SoundFx.socketClink();
     ChronicleRuntime.syncLedgerScopesAndSave();
@@ -1198,6 +1101,7 @@ export const BuildSynergyCore: any = {
       return;
     }
     b.secDoctrine = next;
+    b.secInhChoiceId = b.secResId = b.secChannelId = null;
     syncSlotCharBuildV2(sl);
     const sSpecV2 = getSecondaryDoctrineV2(sl.secondaryMastery, next);
     const sSpec = { title: sSpecV2.title, manifestTitle: sSpecV2.manifestation.title };
@@ -1212,7 +1116,7 @@ export const BuildSynergyCore: any = {
     }
     SoundFx.cubeTransmute();
     ChronicleRuntime.syncLedgerScopesAndSave();
-    pushLog(`❖ 副修支援倾向切换：【${sl.heroName}】副专精已切换至【${sSpec.title}】（18点显化：${sSpec.manifestTitle}）！`, 'text-amber-300 font-bold');
+    pushLog(`❖ 副修支援倾向切换：【${sl.heroName}】副专精已切换至【${sSpec.title}】！`, 'text-amber-300 font-bold');
     showToast(`已切换副修支援倾向为【${sSpec.title}】（投入技能点后将定契锁定）`, 'gold');
     renderAll();
   },
@@ -1274,7 +1178,8 @@ export const BuildSynergyCore: any = {
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
     const pools = this.getPointPools(sl);
-    const add = Math.min(amount, pools.unspentStat);
+    if (sl.allocationReview || !['str','dex','vit','ene'].includes(attrKey) || !Number.isInteger(amount) || amount > pools.unspentStat) return showToast('请确认旧档重分配或检查属性点余额', 'warn');
+    const add = amount;
     if (add <= 0) {
       showToast('当前没有剩余可分配的属性点，刷怪升级后每级可获 +5 点', 'info');
       return;
@@ -1286,7 +1191,6 @@ export const BuildSynergyCore: any = {
     if (attrKey === 'vit') Game.combat.hero.hp = Math.min(st.maxHp, Game.combat.hero.hp + add * 6);
     if (attrKey === 'ene') Game.combat.hero.mana = Math.min(st.maxMana, Game.combat.hero.mana + add * 5);
     SoundFx.socketClink();
-    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },
@@ -1297,7 +1201,7 @@ export const BuildSynergyCore: any = {
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
     const pools = this.getPointPools(sl);
-    if (pools.unspentStat <= 0) {
+    if (sl.allocationReview || pools.unspentStat <= 0) {
       showToast('当前没有未分配的属性点（可先点击【✦ 洗点】重置后再一键流派配点）', 'info');
       return;
     }
@@ -1354,7 +1258,8 @@ export const BuildSynergyCore: any = {
     const applySkills = opts.applySkills !== false;
 
     // 若主/副修当前尚未投点（0点未定契状态），允许从圣典第3页一键带入正在检视的 A/B 路线
-    const priSpentBefore = (b.priSkills || []).reduce((s, v) => s + (v || 0), 0);
+    if (sl.allocationReview) return showToast('请先确认历史分配差异','warn');
+    const priSpentBefore = computeHostSlotPrimaryHardSumV4(sl);
     const secSpentBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
     let routeLockWarn = '';
     if (opts.targetDoc && (opts.targetDoc === 'A' || opts.targetDoc === 'B') && b.doctrine !== opts.targetDoc) {
@@ -1371,6 +1276,7 @@ export const BuildSynergyCore: any = {
     if (opts.targetSecDoc && (opts.targetSecDoc === 'A' || opts.targetSecDoc === 'B') && b.secDoctrine !== opts.targetSecDoc) {
       if (secSpentBefore === 0) {
         b.secDoctrine = opts.targetSecDoc;
+        b.secInhChoiceId = b.secResId = b.secChannelId = null;
       } else if (!routeLockWarn) {
         routeLockWarn = `（副修已定契倾向${b.secDoctrine}，已按当前锁定倾向配点）`;
       }
@@ -1389,75 +1295,27 @@ export const BuildSynergyCore: any = {
       return { addedStat: 0, addedSkill: 0 };
     }
 
-    // v85 修复 #5：先分配技能点（使副修圣堂第 3 槽格挡节点与 18 点显化立即入账），再按最新真实持盾反算 75% 满格挡敏捷与四维属性
-    const preSkPlan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
     let addedPri = 0, addedSec = 0;
-    const secSumBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+    const secSumBefore = pools.spentSecondary;
     if (availSkill > 0) {
-      let remSk = availSkill;
-      const aoeIdx = preSkPlan.aoeIdx;
-      const sinIdx = preSkPlan.sinIdx;
-      const [tS0, tS1, tS2, tS3] = preSkPlan.secTargets;
-      const secPassiveOrder = [0, 1, 2].sort((i, j) => (preSkPlan.secTargets[j] || 0) - (preSkPlan.secTargets[i] || 0));
-
-      const tryBump = (isSecTree: boolean, idx: number, targetRk: number) => {
-        if (remSk <= 0) return;
-        const arr = isSecTree ? b.secSkills : b.priSkills;
-        const cur = arr[idx] || 0;
-        const cap = isSecTree ? Math.min(12, targetRk) : Math.min(20, targetRk);
-        if (cur >= cap) return;
-        let allow = Math.min(remSk, cap - cur);
-        if (isSecTree) {
-          const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-          allow = Math.min(allow, Math.max(0, 24 - curSecTot));
-        }
-        if (allow <= 0) return;
-        arr[idx] = cur + allow;
-        remSk -= allow;
-        if (isSecTree) addedSec += allow;
-        else addedPri += allow;
+      const slots = getPrimaryDoctrineV2(sl.primaryMastery,b.doctrine).slots;
+      const q = b.doctrine === 'B' ? 4 : 2;
+      const route = b.doctrine === 'C' ? sl.charBuildV2.priRanks : b.priSkills;
+      const qi = b.doctrine === 'C' ? slots.aoe.id : q;
+      const ui = b.doctrine === 'C' ? slots.single.id : q+1;
+      const bump = (arr, key, target) => {
+        const secondary = arr === b.secSkills;
+        const room = secondary ? pools.unspentSecondary-addedSec : pools.unspentPrimary-addedPri;
+        const delta = Math.min(room, Math.max(0,target-(arr[key] || 0)));
+        arr[key] = (arr[key] || 0)+delta;
+        if (secondary) addedSec += delta; else addedPri += delta;
       };
-
-      // 阶段 1：主修 4 个参战技能各开 1 级
-      tryBump(false, aoeIdx, 1);
-      tryBump(false, 0, 1);
-      tryBump(false, 1, 1);
-      tryBump(false, sinIdx, 1);
-
-      // 阶段 2：副修优先凑满 6 点激活【一阶双职交汇基石 (1.12x)】
-      if (tS3 > 0) tryBump(true, 3, 1);
-      for (const pIdx of secPassiveOrder) {
-        const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-        if (curSecTot >= 6 || remSk <= 0) break;
-        const roomTo6 = 6 - curSecTot;
-        const curRk = b.secSkills[pIdx] || 0;
-        tryBump(true, pIdx, Math.min(preSkPlan.secTargets[pIdx], curRk + roomTo6));
+      bump(b.priSkills,1,2); bump(route,qi,2); bump(b.priSkills,0,2);
+      bump(route,ui,15); bump(route,qi,25); bump(b.priSkills,1,25); bump(b.priSkills,0,20);
+      if (sl.level >= 10) {
+        bump(b.secSkills,0,5); bump(b.secSkills,3,1); bump(b.secSkills,2,15);
+        bump(b.secSkills,1,10); bump(b.secSkills,0,15); bump(b.secSkills,3,15);
       }
-
-      // 阶段 3：主修双主攻推进至中期成型并冲满 20+20
-      tryBump(false, aoeIdx, 10);
-      tryBump(false, sinIdx, 8);
-      tryBump(false, 0, 3);
-      tryBump(false, 1, 3);
-      tryBump(false, aoeIdx, 20);
-      tryBump(false, sinIdx, 20);
-
-      // 阶段 4：副修冲刺 18 点【二阶战场显化】并补满 24 点黄金配比
-      for (const pIdx of secPassiveOrder) {
-        const curSecTot = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
-        if (curSecTot >= 18 || remSk <= 0) break;
-        const need18 = 18 - curSecTot;
-        tryBump(true, pIdx, Math.min(preSkPlan.secTargets[pIdx], (b.secSkills[pIdx] || 0) + need18));
-      }
-      tryBump(true, 3, Math.min(tS3, 2));
-      for (const pIdx of secPassiveOrder) tryBump(true, pIdx, preSkPlan.secTargets[pIdx]);
-      tryBump(true, 3, tS3);
-
-      // 阶段 5：主修双机制槽补满 20+20 吃满 +38% 硬点互协与满级减抗/护盾
-      tryBump(false, 1, 12);
-      tryBump(false, 0, 12);
-      tryBump(false, 1, 20);
-      tryBump(false, 0, 20);
     }
 
     const plan = buildDualMasteryAllocationPlan(sl.primaryMastery, sl.secondaryMastery, b.doctrine || 'A', b.secDoctrine || 'A', sl);
@@ -1558,47 +1416,15 @@ export const BuildSynergyCore: any = {
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
     const pools = this.getPointPools(sl);
-    if (pools.unspentSkill <= 0) {
-      showToast('当前没有可用技能点，每升 1 级获得 +1 点专精技能点', 'info');
-      return;
-    }
-    const isSec = treeKind !== 'pri';
-    const isUltSlot = !isSec && (idx === 3 || idx === 5);
-    const cap = isSec ? 12 : (isUltSlot ? 15 : 20);
+    const isSec = treeKind === 'sec';
+    if (!['pri','sec'].includes(treeKind) || !Number.isInteger(idx) || !Number.isInteger(amount) || amount <= 0) return;
     const arr = isSec ? b.secSkills : b.priSkills;
     if (idx < 0 || idx >= arr.length) return;
-    if (!isSec) {
-      const curDocHere = b.doctrine === 'B' ? 'B' : 'A';
-      const isInactiveBranchSlot = (curDocHere === 'A' && (idx === 4 || idx === 5)) || (curDocHere === 'B' && (idx === 2 || idx === 3));
-      if (isInactiveBranchSlot) {
-        const targetRoute = curDocHere === 'A' ? 'B' : 'A';
-        const curPriTitle = getPrimaryDoctrineV2(sl.primaryMastery, curDocHere)?.name || `路线${curDocHere}`;
-        const priSpentHere = (b.priSkills || []).reduce((s, v) => s + (v || 0), 0);
-        SoundFx.socketClink();
-        showToast(
-          priSpentHere > 0
-            ? `🔒 当前主专精已定契为【${curPriTitle}】，无法向路线${targetRoute}专属技能加点！（如需改玩路线${targetRoute}，请先点击右上【✦ 洗点】）`
-            : `🔒 当前预选为【${curPriTitle}】，请先在上方点击切换至【路线${targetRoute}】后再为该路线技能加点！`,
-          'warn'
-        );
-        return;
-      }
-    }
-    const cur = arr[idx] || 0;
-    const secSumBefore = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
-    if (isSec && secSumBefore >= 24) {
-      showToast('35% 副专精总池已达 24 点铁律上限（已解锁 18 点二阶战场显化）！其余技能点请投入主专精协同槽', 'warn');
-      return;
-    }
-    if (cur >= cap) {
-      showToast(!isSec ? `该技能基础等级已达上限 Lv.${cap}（可通过装备+技能继续突破至最高 Lv.35）` : '副专精单槽上限 Lv.12（总池封顶 24 点，满 18 点开启战场显化）！', 'warn');
-      return;
-    }
-    const treeRem = isSec ? Math.max(0, 24 - secSumBefore) : 999;
-    const add = Math.min(Math.max(1, Math.floor(amount || 1)), pools.unspentSkill, cap - cur, treeRem);
-    if (add <= 0) return;
-    const priSumBefore = computeHostSlotPrimaryHardSumV4(sl);
-    arr[idx] = cur + add;
+    const priSumBefore = pools.spentPrimary;
+    const proposed = {...b, [isSec ? 'secSkills' : 'priSkills']:arr.map((n,i)=>i===idx ? n+amount : n)};
+    const {errors} = inspectHostAllocationV4({...sl,charBuild:proposed});
+    if (sl.allocationReview || errors.length) return showToast(errors.join('；') || '请先确认历史分配差异','warn');
+    arr[idx] += amount;
     const priSumAfter = computeHostSlotPrimaryHardSumV4(sl);
     if (!isSec && priSumBefore < 10 && priSumAfter >= 10) {
       const mCode = resolveMasteryCodeForHostSlotV4(sl);
@@ -1607,7 +1433,6 @@ export const BuildSynergyCore: any = {
       pushLog(`★ 主专精满 10 点！流派分支进阶已解锁：可在【${br.L.icon}${br.L.titleZh}】与【${br.R.icon}${br.R.titleZh}】之间择一定制形态！`, 'text-amber-300 font-bold');
       showToast(`已解锁流派分支进阶：【${br.L.titleZh} / ${br.R.titleZh}】可自由选择！`, 'gold');
     }
-    const secSumAfter = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
     const stAfter = getHeroAggregatedStats();
     if (Game.combat && Game.combat.hero) {
       Game.combat.hero.maxHp = stAfter.maxHp;
@@ -1615,14 +1440,7 @@ export const BuildSynergyCore: any = {
       Game.combat.hero.hp = Math.min(Game.combat.hero.hp, stAfter.maxHp);
       Game.combat.hero.mana = Math.min(Game.combat.hero.mana, stAfter.maxMana);
     }
-    if (isSec && secSumBefore < 18 && secSumAfter >= 18) {
-      const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine);
-      SoundFx.levelUpChime();
-      pushLog(`★ 副专精满 18 点【二阶战场显化】已降临：${sSpec.manifestTitle} — ${sSpec.manifestDesc}！`, 'q-unique font-bold');
-      showToast(`二阶战场显化已解锁：${sSpec.manifestTitle}`, 'gold');
-    }
     SoundFx.socketClink();
-    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },
@@ -1633,12 +1451,16 @@ export const BuildSynergyCore: any = {
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
     const pools = this.getPointPools(sl);
-    if (pools.spentStat === 0 && pools.spentSkill === 0) {
+    if (!sl.allocationReview && pools.spentStat === 0 && pools.spentSkill === 0) {
       showToast('当前尚未分配任何属性或技能点，无需洗点', 'info');
       return;
     }
     let usedSource = '阿卡拉任务免费洗点';
-    if ((b.respecTokens ?? 3) > 0) {
+    if (sl.allocationReview) {
+      (sl.allocationHistory ??= []).push(sl.allocationReview);
+      delete sl.allocationReview;
+      usedSource = '历史分配已保留，免费重分配';
+    } else if ((b.respecTokens ?? 3) > 0) {
       b.respecTokens = (b.respecTokens ?? 3) - 1;
       usedSource = `阿卡拉任务洗点 (剩余免费 ${b.respecTokens} 次)`;
     } else if (typeof Stage7Runtime !== 'undefined' && (Stage7Runtime.absolutionTokens || 0) > 0) {
@@ -1648,11 +1470,7 @@ export const BuildSynergyCore: any = {
       showToast('3 次阿卡拉免费洗点已用尽！请讨伐地狱四幕首领收集四色精华，在【祭坛 · 终局秘境】熔铸【赦免徽章】后再行洗点', 'warn');
       return;
     }
-    b.str = 0; b.dex = 0; b.vit = 0; b.ene = 0;
-    b.priSkills = [0, 0, 0, 0, 0, 0];
-    b.secSkills = [0, 0, 0, 0];
-    b.branchChoice = 'none';
-    b.secInhChoiceId = null;
+    sl.charBuild = emptyHostAllocationV4(sl);
     if (sl.charBuildV2) sl.charBuildV2.priRanks = {};
     syncSlotCharBuildV2(sl);
     ChronicleRuntime.activeSentries = 0;
@@ -1675,7 +1493,6 @@ export const BuildSynergyCore: any = {
     Game.combat.hero.hp = Math.min(Game.combat.hero.hp, st.maxHp);
     Game.combat.hero.mana = Math.min(Game.combat.hero.mana, st.maxMana);
     SoundFx.cubeTransmute();
-    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     showToast(`洗点重塑完成（${usedSource}）！全部属性/技能点已退回，主/副专精流派路线锁已同步解除`, 'gold');
     renderAll();
@@ -1697,22 +1514,12 @@ export const BuildSynergyCore: any = {
       return;
     }
     const pools = this.getPointPools(sl);
-    if (pools.unspentSkill <= 0) {
-      showToast('当前没有可用技能点，每升 1 级获得 +1 点专精技能点', 'info');
-      return;
-    }
-    syncSlotCharBuildV2(sl);
-    const priSumBefore = computeHostSlotPrimaryHardSumV4(sl);
-    const isUltV2 = skillId === doctrine.slots.single.id;
-    const capV2 = isUltV2 ? 15 : 20;
-    const cur = Math.max(0, Number(sl.charBuildV2.priRanks[skillId]) || 0);
-    if (cur >= capV2) {
-      showToast(`该技能基础等级已达上限 Lv.${capV2}（可通过装备+技能继续突破）`, 'warn');
-      return;
-    }
-    const add = Math.min(Math.max(1, Math.floor(amount || 1)), pools.unspentSkill, capV2 - cur);
-    if (add <= 0) return;
-    sl.charBuildV2.priRanks[skillId] = cur + add;
+    const priSumBefore = pools.spentPrimary;
+    const ranks = sl.charBuildV2.priRanks;
+    const next = {...ranks,[skillId]:(ranks[skillId] || 0)+amount};
+    const {errors} = inspectHostAllocationV4({...sl,charBuildV2:{...sl.charBuildV2,priRanks:next}});
+    if (sl.allocationReview || amount <= 0 || errors.length) return showToast(errors.join('；') || '请先确认历史分配差异','warn');
+    sl.charBuildV2.priRanks = next;
     const priSumAfter = computeHostSlotPrimaryHardSumV4(sl);
     if (priSumBefore < 10 && priSumAfter >= 10) {
       const br = getMasteryDualBranchSpecsV4(resolveMasteryCodeForHostSlotV4(sl));
@@ -1720,7 +1527,6 @@ export const BuildSynergyCore: any = {
       showToast(`已解锁流派分支进阶：【${br.L.titleZh} / ${br.R.titleZh}】可自由选择！`, 'gold');
     }
     SoundFx.socketClink();
-    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },

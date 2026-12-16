@@ -60,7 +60,9 @@ export function applyEmptyLiveGameResetV4(): void {
   Game.combat.enemies = [];
 }
 
-export function hydrateRealmAndLedgerIntoGameV4(sl: any, realmObj: any, itemsLedger: Record<string, any>): void {
+type ShellItemLedger = Record<string, { ownerScope: string; _inLockbox?: boolean }>;
+
+export function hydrateRealmAndLedgerIntoGameV4(sl: any, realmObj: any, itemsLedger: ShellItemLedger): void {
   const rKey = `${sl.realm}:${sl.seasonId || 'standard'}`;
   Game.filter = realmObj.lootFilter ? { ...Game.filter, ...realmObj.lootFilter } : Game.filter;
   Game.drawer.runes = { ...(realmObj.runes || {}) };
@@ -115,7 +117,7 @@ export function hydrateRealmAndLedgerIntoGameV4(sl: any, realmObj: any, itemsLed
 export function captureLiveGameIntoSlotAndRealmV4(
   sl: any,
   realmObj: any,
-  itemsLedger: Record<string, any>,
+  itemsLedger: ShellItemLedger,
   registerItem: (item: any, realmKey: string, ownerScope: string) => void,
 ): void {
   const rKey = `${sl.realm}:${sl.seasonId || 'standard'}`;
@@ -148,7 +150,7 @@ export function captureLiveGameIntoSlotAndRealmV4(
     despairSigils: Stage7Runtime.despairSigils || 0,
     worldEventPct: Stage7Runtime.worldEventPct || 0,
   };
-  for (const [uid, rec] of Object.entries<any>(itemsLedger)) {
+  for (const [uid, rec] of Object.entries(itemsLedger)) {
     if (!rec || typeof rec.ownerScope !== 'string') continue;
     if (rec.ownerScope.startsWith(`char:${sl.slotId}:`) || rec.ownerScope === `shared:${rKey}:stash`) {
       delete itemsLedger[uid];
@@ -168,7 +170,7 @@ export function captureLiveGameIntoSlotAndRealmV4(
 export function loadActiveSlotIntoLiveStateV4(
   sl: any,
   realmObj: any,
-  itemsLedger: Record<string, any>,
+  itemsLedger: ShellItemLedger,
   onSyncDagAndV4: () => void,
 ): void {
   syncSlotCharBuildV2(sl);
@@ -225,13 +227,21 @@ export async function executeImportArchiveOnChronicleV4(cr: any, rawStr: string)
     return false;
   }
   if (cr.hasActiveCharacter()) cr.captureLiveGameIntoActiveSlot();
-  cr.slots = parsed.data.slots;
-  cr.realms = parsed.data.realms;
-  cr.itemsLedger = parsed.data.itemsLedger;
-  cr.activeSlotId = parsed.data.activeSlotId;
-  cr.lastCrc32 = parsed.data.crc;
-  cr.loadSlotIntoLiveGame(cr.activeSlotId, true);
-  await cr.flushToIdb(false);
+  const previous = { slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger,
+    activeSlotId: cr.activeSlotId, lastCrc32: cr.lastCrc32 };
+  try {
+    cr.slots = parsed.data.slots;
+    cr.realms = parsed.data.realms;
+    cr.itemsLedger = parsed.data.itemsLedger;
+    cr.activeSlotId = parsed.data.activeSlotId;
+    cr.loadSlotIntoLiveGame(cr.activeSlotId, true);
+    if (!await cr.flushToIdb(false)) throw new Error('存档写入失败');
+  } catch {
+    Object.assign(cr, previous);
+    cr.loadSlotIntoLiveGame(cr.activeSlotId, true);
+    showToast('导入或写入失败，已保留原存档', 'error');
+    return false;
+  }
   cr.renderExpeditionAndSlotsUI?.();
   getUiHooks().renderArchiveModalIfOpen();
   renderAll();
