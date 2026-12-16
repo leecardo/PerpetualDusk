@@ -199,6 +199,24 @@ async function testRiskSeparationAndConservation(mod) {
   });
   assert.equal(occErr.errorCode, 'TWO_HAND_OFFHAND_CONFLICT');
 
+  for (const size of [47, 48]) {
+    const inventory = Array.from({ length: size }, (_, i) => mkItem(`bag_${i}`, 'm0_fix_ring'));
+    const swap = new V41LiveSession({ initialSession: {
+      ...initSess, inventory, stash: [mkItem('two', 'm0_fix_maul_exc')],
+      equippedBySlot: { mainHand: mkItem('one', 'm0_fix_sword_norm'), offHand: mkItem('shield', 'm0_fix_shield_light') },
+    } });
+    const intent = { kind: 'equip_hero_item', expectedRev: 0, itemUid: 'two', targetSlot: 'mainHand', smartSwap: true };
+    assert.equal((await swap.commitIntent(intent)).ok, true);
+    const after = swap.getSession();
+    assert.equal(after.rev, 1);
+    assert.deepEqual(after.inventory, inventory);
+    assert.deepEqual(after.stash.map(it => it.itemUid), ['one', 'shield']);
+    assert.equal(after.equippedBySlot.mainHand.itemUid, 'two');
+    assert.equal(after.equippedBySlot.offHand, undefined);
+    assert.equal((await swap.commitIntent({ ...intent, itemUid: 'shield', targetSlot: 'offHand' })).ok, false);
+    assert.equal(swap.getSession(), after);
+  }
+
   const f1 = { jewelUid: 'jf_1', label: '刻面1', rarity: 'unique', reqLevel: 1, uniqueJewelFamilyId: 'facet_light', payload: {} };
   const f2 = { jewelUid: 'jf_2', label: '刻面2', rarity: 'unique', reqLevel: 1, uniqueJewelFamilyId: 'facet_light', payload: {} };
   live.injectInventoryItemForTownTest(mkItem('ring_f1', 'm0_fix_ring', { maxSockets: 1, sockets: [{ kind: 'jewel', jewel: f1 }] }));

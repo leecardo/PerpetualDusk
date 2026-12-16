@@ -413,6 +413,37 @@ async function testCasPersistenceAndWatermarkReload(mod) {
   });
   assert.equal(dupClaim.ok, false);
   assert.equal(dupClaim.errorCode, 'DUPLICATE_OR_STALE_CLAIM_WATERMARK');
+
+  const wave = { kind: 'settle_wave_loot_v41', expectedRev: savedSnap.rev, claimId: 5, areaLevel: 23, goldGain: 100, rollEquipmentDrop: true, isBossEncounter: true };
+  const results = await Promise.all([
+    reloaded.commitIntent({ kind: 'town_update_build', expectedRev: savedSnap.rev, nextBuild: { ...savedSnap.build, level: 24 } }),
+    reloaded.commitIntent(wave),
+  ]);
+  assert.deepEqual(results.map(r => r.status), ['COMMITTED', 'COMMITTED']);
+  assert.equal((await reloaded.reloadFromGateway()).ok, true);
+  assert.equal(reloaded.getSession().wallet.gold, savedSnap.wallet.gold + 100);
+  assert.equal(reloaded.getSession().build.level, 24);
+  assert.equal(reloaded.getSession().claimWatermark, 5);
+  assert.equal((await reloaded.commitIntent(wave)).ok, false);
+
+  for (const [difficulty, areaLevel, tier] of [['normal', 34, 'exceptional'], ['nightmare', 59, 'elite']]) {
+    const inventory = Array.from({ length: 48 }, (_, i) => ({ ...savedSnap.inventory[0], itemUid: `full_${i}` }));
+    const full = new V41LiveSession({ initialSession: { ...startSess, difficulty, inventory }, catalog: FORMAL_CATALOG_V41 });
+    for (let i = 0; i < 150; i++) {
+      const result = await full.commitIntent({ ...wave, areaLevel, expectedRev: i, claimId: i + 1, isBossEncounter: false,
+        lootFilter: { salvageWhite: false, salvageMagic: false, salvageRare: false } });
+      assert.equal(result.ok, true, result.errorCode);
+    }
+    const { stash } = full.getSession();
+    assert.equal(stash.length, 150);
+    assert.ok(stash.some(it => it.rarity === 'normal' && it.sockets.length === 1));
+    const valuable = stash.filter(mod.isValuableRunewordBaseV41);
+    assert.ok(valuable.length > 0 && valuable.every(mod.isSalvageProtectedV41));
+    assert.ok(stash.some(it => !mod.isSalvageProtectedV41(it)));
+    const regular = stash.filter(it => !it.catalogRefId);
+    assert.ok(regular.every(it => FORMAL_CATALOG_V41.getBaseById(it.baseId).reqLevel <= areaLevel));
+    assert.ok(regular.some(it => FORMAL_CATALOG_V41.getBaseById(it.baseId).tier === tier));
+  }
 }
 
 async function main() {

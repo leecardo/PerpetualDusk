@@ -94,7 +94,23 @@ export class V41LiveSession {
     return planIntentV41(this.session, intent, this.catalog);
   }
 
-  public async commitIntent(intent: IntentV41): Promise<{
+  private writes = Promise.resolve();
+
+  public commitIntent(intent: IntentV41) {
+    const submitted = this.session;
+    const result = this.writes.then(() => {
+      // Only rebase a fresh additive reward over unrelated local writes, never a stale or replayed claim.
+      if (intent.kind === 'settle_wave_loot_v41' && intent.expectedRev === submitted.rev &&
+          submitted.claimWatermark === this.session.claimWatermark && submitted.difficulty === this.session.difficulty) {
+        return this.commitNow({ ...intent, expectedRev: this.session.rev });
+      }
+      return this.commitNow(intent);
+    });
+    this.writes = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async commitNow(intent: IntentV41): Promise<{
     readonly ok: boolean;
     readonly status: string;
     readonly errorCode?: string;

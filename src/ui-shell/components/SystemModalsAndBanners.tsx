@@ -46,14 +46,14 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <input id="chkFilterMagic" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-sky-200">自动分解普通魔法蓝装（化为奥术粉尘）</div>
-          <div className="text-[11px] text-stone-400">自动保护：4 孔蓝色盾牌等高价值特例底材</div>
+          <div className="text-[11px] text-stone-400">自动保留全技能、★T0 装备</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterRare" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-yellow-200">自动分解低词缀过渡亮金黄装（化为铁匠碎块）</div>
-          <div className="text-[11px] text-stone-400">阈值：普通/噩梦少于 4 词缀、地狱少于 5 词缀时自动分解；自动保留带 +全技能 的极品黄装</div>
+          <div className="text-[11px] text-stone-400">仅分解少于 4 词缀的黄装；保留全技能、★T0 装备。背包已满时，其他掉落转入仓库。</div>
         </div>
       </label>
     </div>
@@ -150,7 +150,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
     <div id="clearStashSummaryBox" className="p-3 rounded-lg bg-[#14100d] border border-[#3a2a22] space-y-1.5 mono-num text-[#d8cab4]"></div>
     <label className="flex items-center gap-2 p-2.5 rounded-lg bg-red-950/35 border border-red-800/50 text-red-200 cursor-pointer select-none">
       <input id="chkClearStashIncludeLocked" type="checkbox" className="rounded bg-stone-950 border-red-600" />
-      <span>连同 <strong>🔒 已上锁装备</strong> 及 <strong>未上锁的符文之语 / 暗金 / 套装 / 手工橙装 / 已融合与已镶嵌珍品</strong> 也一并强制清空（默认全部保护，谨慎勾选）</span>
+      <span>同时分解未锁定的珍品和符语底材。已锁定或已镶嵌装备始终保留。</span>
     </label>
     <div className="p-2 rounded bg-stone-950/90 border border-stone-800 text-[11px] text-stone-400 flex flex-wrap items-center justify-between gap-2">
       <span>提示：此处仅清理当前共享域整仓装备并折算材料（不受搜索与多选过滤限制）；如需抹除全部存档：</span>

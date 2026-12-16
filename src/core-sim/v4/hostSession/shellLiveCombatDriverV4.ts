@@ -24,6 +24,7 @@ import {
   BAG_CAPACITY_V41,
   getRegisteredV41SessionForHostV4,
   projectV41LoadoutToHostGameV4,
+  resolveEffectiveZoneAndDropLevelsV4,
   settleWaveLootIntoV41SessionV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
@@ -171,20 +172,6 @@ function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
   }
 }
 
-function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, curr: any): { readonly zoneLvl: number; readonly dropLvl: number } {
-  const heroLvl = Math.max(1, Math.floor(Number(sl?.level || 1)));
-  const rawZone = Math.max(1, Math.floor(Number(curr?.lvl || heroLvl)));
-  const tzUnlocked = Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl));
-  const inTz = tzUnlocked && (curr?.depth || 0) > 0 && ((curr?.act || 1) === chronicle?.activeTerrorAct || curr?.type === 'tz');
-  const diffId = String(sl?.difficulty || 'normal');
-  const tzCap = diffId === 'hell' ? Number(chronicle?.getActiveHellTormentSpec?.()?.tzCap || 96) : diffId === 'nightmare' ? 74 : 45;
-  const zoneLvl = inTz ? Math.min(tzCap, Math.max(rawZone, heroLvl + 2)) : rawZone;
-  // In Normal & Nightmare non-TZ onboarding, pace drop level within heroLvl + 2 when auto-cruise outpaces XP
-  const dropLvl = !inTz && (diffId === 'normal' || diffId === 'nightmare') && zoneLvl > heroLvl + 2
-    ? Math.max(1, heroLvl + 2)
-    : zoneLvl;
-  return { zoneLvl, dropLvl };
-}
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
   const { zoneLvl: mlvl, dropLvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);

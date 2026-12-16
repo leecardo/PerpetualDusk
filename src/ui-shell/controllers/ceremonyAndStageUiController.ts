@@ -1556,7 +1556,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     modalBody.addEventListener('click', e => {
       if ((e.target as HTMLElement).closest('#btnClaimRealOffline')) {
         const secToClaim = typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
-        if (secToClaim >= 5) settleOfflineSecondsIntoV41V4(secToClaim);
+        if (secToClaim >= 5) settleOfflineSecondsIntoV41V4(secToClaim, ChronicleRuntime);
         this.claimRealOfflineRewards();
         this.renderOfflineModalContent();
       } else if ((e.target as HTMLElement).closest('#btnRunParallel2h')) {
@@ -1593,7 +1593,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             const resumeSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
             if (resumeSec >= 5) {
               this.catchUpCount += 1;
-              settleOfflineSecondsIntoV41V4(resumeSec);
+              settleOfflineSecondsIntoV41V4(resumeSec, ChronicleRuntime);
               this.claimRealOfflineRewards();
             }
           }

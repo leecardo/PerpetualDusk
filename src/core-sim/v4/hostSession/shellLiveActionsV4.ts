@@ -150,7 +150,7 @@ export function getHeroXpProgressSnapshot(slot?: any): any {
 
 export function simulateOfflineTwoHours(_hours?: number) {
   const res = _getLiveSession().settleOfflineFrames(180000);
-  settleOfflineTwoHoursIntoV41V4();
+  settleOfflineTwoHoursIntoV41V4(_boundChronicle);
   renderAll();
   return {
     castF: 12, avgClearSec: 4.5, clearWaves: Math.max(1, Math.floor(res.framesSettled / 112)),

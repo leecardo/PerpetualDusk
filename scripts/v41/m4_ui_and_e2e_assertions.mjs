@@ -145,7 +145,8 @@ async function exerciseMainAltarWorkshopTenCraftsUi(uiMod, doc, idbAdapter) {
   await doc.getElementById('wsNavBtn_gamble').triggerAsync('click');
   doc.getElementById('selV41VendorBase').value = 'v41_base_15_throw_axe_norm:2';
   await doc.getElementById('btnV41BuyVendorBase').triggerAsync('click');
-  const axe = globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.baseId === 'v41_base_15_throw_axe_norm');
+  const axe = globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) =>
+    x.baseId === 'v41_base_15_throw_axe_norm' && !provisioned.inventory.some((prev) => prev.itemUid === x.itemUid));
   assert.ok(axe);
 
   // Switch to Main Altar Runeword tab (#wsNavBtn_runeword) & craft R04 + R09 runeword -> W06 wipe -> W05 gem -> W09 corrupt -> W10 salvage

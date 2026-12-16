@@ -162,7 +162,7 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
   const activeHero = new Set(snap.heroWear.activeSlots);
   const activeMerc = new Set(snap.mercWear.activeSlots);
 
-  const nextEquipped: Record<string, any> = { ...EMPTY_EQUIPPED_TEMPLATE_V4 };
+  const nextEquipped: Record<string, unknown> = { ...EMPTY_EQUIPPED_TEMPLATE_V4 };
   for (const s of HERO_EQUIP_SLOTS_V41) {
     const it = sess.equippedBySlot[s];
     if (it && activeHero.has(s)) nextEquipped[HERO_SLOT_TO_HOST[s]] = makePaperDollItemProxy(it, HERO_SLOT_TO_HOST[s], catalog);
@@ -181,7 +181,7 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
   Game.drawer.materials.eternal_ember = sess.wallet.worldstoneEmbers;
 }
 
-export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, any>): void {
+export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, unknown>): void {
   const v41 = _registeredV41Session;
   if (!v41) return;
   const sess = v41.getSession();
@@ -221,7 +221,7 @@ export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, any>): vo
   st.activeSetSummary = setTags.join(' + ');
 }
 
-export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, any>): void {
+export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>): void {
   const v41 = _registeredV41Session;
   if (!v41) return;
   const sess = v41.getSession();
@@ -241,18 +241,34 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, any>): vo
   st.v41AllyAuraCount = mercProj.allyAuraCount;
 }
 
+// Capture the owning session now, but allocate revisions and claim IDs only at execution.
+let pendingSettlement = Promise.resolve();
+function enqueueSettlement(work: () => Promise<void>): Promise<void> {
+  pendingSettlement = pendingSettlement.then(work).catch((err) => {
+    pushLog(`结算未完成：${err instanceof Error ? err.message : '存档写入失败'}`, 'text-red-300');
+  });
+  return pendingSettlement;
+}
 export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<void> {
   const v41 = _registeredV41Session;
   if (!v41 || !sl) return;
+  return enqueueSettlement(() => syncProgression(v41, sl));
+}
+
+async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
   let sess = v41.getSession();
+  const commit = async (intent: Parameters<V41LiveSession['commitIntent']>[0]) => {
+    const result = await v41.commitIntent(intent);
+    if (!result.ok) throw new Error(result.errorCode ?? result.status);
+  };
 
   const cleared: string[] = Array.isArray(sl.clearedDifficulties) ? sl.clearedDifficulties : [];
   if (cleared.includes('nightmare') && !sess.progression.nightmareCleared) {
-    await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: sess.rev, clearedDifficulty: 'nightmare' });
+    await commit({ kind: 'record_difficulty_clear_v41', expectedRev: sess.rev, clearedDifficulty: 'nightmare' });
     sess = v41.getSession();
   }
   if (cleared.includes('hell') && !sess.progression.hellCleared) {
-    await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: sess.rev, clearedDifficulty: 'hell' });
+    await commit({ kind: 'record_difficulty_clear_v41', expectedRev: sess.rev, clearedDifficulty: 'hell' });
     sess = v41.getSession();
   }
 
@@ -262,7 +278,7 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
     sl.difficulty === 'nightmare' ? 'nightmare' : 'normal';
   const hostName = String(sl.heroName || sess.heroMeta.heroName).trim() || sess.heroMeta.heroName;
   if (hostDiff !== sess.difficulty || hostName !== sess.heroMeta.heroName || sess.inventory.length > BAG_CAPACITY_V41) {
-    await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sess.rev, heroName: hostName, difficulty: hostDiff });
+    await commit({ kind: 'sync_host_meta_v41', expectedRev: sess.rev, heroName: hostName, difficulty: hostDiff });
     sess = v41.getSession();
   }
 
@@ -299,7 +315,7 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
     nextPriPts.P !== curPts.P || nextPriPts.Q !== curPts.Q ||
     nextPriPts.T !== curPts.T || nextPriPts.U !== curPts.U
   ) {
-    await v41.commitIntent({
+    await commit({
       kind: 'town_update_build',
       expectedRev: sess.rev,
       nextBuild: {
@@ -313,7 +329,7 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
       confirmDisableRisk: true,
     });
   }
-  projectV41LoadoutToHostGameV4(v41);
+  if (v41 === _registeredV41Session) projectV41LoadoutToHostGameV4(v41);
 }
 
 export function depositAllUnlockedToV41StashFromHostV4(): void {
@@ -336,7 +352,6 @@ function readActiveLootFilterV41() {
   const f = (Game as any)?.filter;
   return {
     salvageWhite: f?.ignoreWhite !== false && f?.salvageWhite !== false,
-    salvageOneSocketWhite: true,
     autoStashValuableBases: f?.autoStashValuableBases !== false,
     autoSortStash: (Game as any)?.autoSortOnDeposit !== false,
     salvageMagic: Boolean(f?.salvageMagic),
@@ -344,16 +359,31 @@ function readActiveLootFilterV41() {
   };
 }
 
-export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
+export function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, curr: any): { readonly zoneLvl: number; readonly dropLvl: number } {
+  const heroLvl = Math.max(1, Math.floor(Number(sl?.level || 1)));
+  const rawZone = Math.max(1, Math.floor(Number(curr?.lvl || heroLvl)));
+  const tzUnlocked = Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl));
+  const inTz = tzUnlocked && (curr?.depth || 0) > 0 && ((curr?.act || 1) === chronicle?.activeTerrorAct || curr?.type === 'tz');
+  const diffId = String(sl?.difficulty || 'normal');
+  const tzCap = diffId === 'hell' ? Number(chronicle?.getActiveHellTormentSpec?.()?.tzCap || 96) : diffId === 'nightmare' ? 74 : 45;
+  const zoneLvl = inTz ? Math.min(tzCap, Math.max(rawZone, heroLvl + 2)) : rawZone;
+  // In Normal & Nightmare non-TZ onboarding, pace drop level within heroLvl + 2 when auto-cruise outpaces XP
+  const dropLvl = !inTz && (diffId === 'normal' || diffId === 'nightmare') && zoneLvl > heroLvl + 2
+    ? Math.max(1, heroLvl + 2)
+    : zoneLvl;
+  return { zoneLvl, dropLvl };
+}
+
+export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?: any): void {
   const v41 = _registeredV41Session;
   if (!v41 || !Number.isFinite(elapsedSeconds) || elapsedSeconds < 5) return;
-  const sess = v41.getSession();
-  const alvl = Math.max(4, sess.build.level);
+  const sl = chronicle?.getActiveSlot?.() ?? v41.getSession().build;
+  const { dropLvl: alvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, chronicle?.getCurrentDagNode?.());
   const waveBundles = Math.max(1, Math.min(12, Math.round(elapsedSeconds / 1200)));
-  void (async () => {
+  void enqueueSettlement(async () => {
     for (let w = 0; w < waveBundles; w++) {
       const cur = v41.getSession();
-      await v41.commitIntent({
+      const result = await v41.commitIntent({
         kind: 'settle_wave_loot_v41',
         expectedRev: cur.rev,
         claimId: cur.claimWatermark + 1,
@@ -367,14 +397,16 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
         isBossEncounter: w === waveBundles - 1,
         lootFilter: readActiveLootFilterV41(),
       });
+      if (!result.ok) throw new Error(result.errorCode ?? result.status);
     }
+    if (v41 !== _registeredV41Session) return;
     projectV41LoadoutToHostGameV4(v41);
     renderAll();
-  })();
+  });
 }
 
-export function settleOfflineTwoHoursIntoV41V4(): void {
-  settleOfflineSecondsIntoV41V4(7200);
+export function settleOfflineTwoHoursIntoV41V4(chronicle?: any): void {
+  settleOfflineSecondsIntoV41V4(7200, chronicle);
 }
 
 function announceNewlySettledEquipment(
@@ -391,8 +423,8 @@ function announceNewlySettledEquipment(
   if (isNotable) {
     StageBridge.spawnLootBeam({
       tier: isSet ? 'set' : dropped.rarity === 'crafted' || dropped.rarity === 'runeword' ? 'keystone' : 'unique',
-      label: autoStashed ? `${name} [${dropped.sockets.length}孔·已入库]` : name,
-      subTag: autoStashed ? '有价值底材自动入库' : RARITY_LABELS_ZH_V41[dropped.rarity],
+      label: autoStashed ? `${name} [已入库]` : name,
+      subTag: RARITY_LABELS_ZH_V41[dropped.rarity],
       itemUid: dropped.itemUid,
       isT0: dropped.isNaturalT0 || newGrailLit,
     });
@@ -407,12 +439,12 @@ function announceNewlySettledEquipment(
   }
   if (autoStashed) {
     pushLog(
-      `✦ 有价值底材自动入库：【${name}】(${dropped.sockets.length}孔 · Lv.${dropped.itemLevel}) 已直接存入共享仓库 · 金币 +${goldGain}`,
+      `✦ 自动入库：【${name}】(${RARITY_LABELS_ZH_V41[dropped.rarity]} · 物品等级 ${dropped.itemLevel}) 已存入共享仓库 · 金币 +${goldGain}`,
       'text-emerald-300 font-semibold',
     );
   } else {
     pushLog(
-      `✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`,
+      `✦ 战利品掉落：【${name}】(物品等级 ${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`,
       isSet || dropped.rarity === 'unique' ? 'q-unique font-bold' : 'q-rare',
     );
   }
@@ -426,6 +458,11 @@ export function settleWaveLootIntoV41SessionV4(params: {
 }): boolean {
   const v41 = _registeredV41Session;
   if (!v41) return false;
+  void enqueueSettlement(() => commitWave(v41, params));
+  return true;
+}
+
+async function commitWave(v41: V41LiveSession, params: Parameters<typeof settleWaveLootIntoV41SessionV4>[0]): Promise<void> {
   const before = v41.getSession();
   const mlvl = Math.max(1, Math.floor(params.areaLevel));
   const ppMult = 1 + (Math.max(1, params.playersCount) - 1) * 0.25;
@@ -441,7 +478,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
   const prevRunes = before.wallet.runes;
   const prevGems = before.wallet.gems;
 
-  void v41
+  await v41
     .commitIntent({
       kind: 'settle_wave_loot_v41',
       expectedRev: before.rev,
@@ -457,7 +494,8 @@ export function settleWaveLootIntoV41SessionV4(params: {
       lootFilter: readActiveLootFilterV41(),
     })
     .then((res) => {
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(res.errorCode ?? res.status);
+      if (v41 !== _registeredV41Session) return;
       const after = v41.getSession();
       projectV41LoadoutToHostGameV4(v41);
       const newGrailLit = after.grail.discoveredCatalogIds.length > prevGrailCnt;
@@ -486,5 +524,4 @@ export function settleWaveLootIntoV41SessionV4(params: {
       getUiHooks().renderHud?.();
       getUiHooks().renderBattleDynamic?.();
     });
-  return true;
 }

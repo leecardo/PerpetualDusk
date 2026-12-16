@@ -8,7 +8,6 @@ import {
   ALL_24_GEMS_V41,
   ALL_24_RUNES_V41,
   ALL_64_AFFIX_FAMILIES_V41,
-  ALL_90_ITEM_BASES_V41,
   BAG_CAPACITY_V41,
   ChronicleRuntime,
   compareMercSlotCandidateV41,
@@ -134,12 +133,12 @@ export function syncV41RulesSummaryBadgeDom(): void {
 
 function formatLootFilterSummaryText(): string {
   const flt = (Game as any)?.filter;
-  const parts: string[] = ['1孔白'];
-  if (flt?.ignoreWhite !== false) parts[0] = '0~1孔白';
+  const parts: string[] = [];
+  if (flt?.ignoreWhite !== false && flt?.salvageWhite !== false) parts.push('非符语白装');
   if (flt?.salvageMagic) parts.push('蓝');
   if (flt?.salvageLowRare || flt?.salvageRare) parts.push('低阶黄');
-  const stashSuffix = flt?.autoStashValuableBases !== false ? ' · ≥2孔底材自动入库' : '';
-  return `自动分解：${parts.join('/')}${stashSuffix}`;
+  const stashSuffix = flt?.autoStashValuableBases !== false ? ' · 符语底材自动入库' : '';
+  return `自动分解：${parts.join('/') || '关闭'}${stashSuffix} · 满包转仓库`;
 }
 
 function classifyPartGroup(baseId: string): 'weapon' | 'offhand' | 'armor' | 'jewelry' {
@@ -482,7 +481,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
               return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-xs font-bold truncate flex items-center ${rarityTextClassV41(it.rarity)}">${chkHtml}${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
-                  <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">${reqUnmet ? `需Lv.${effReqLv}` : `Lv.${effReqLv}`}</span>
+                  <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
                 <div class="text-[11px] text-[#b5a388] truncate">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
                 <div class="text-[10px] text-amber-200/80 truncate">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))}</div>
@@ -775,22 +774,12 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
   return true;
 }
 
-async function autoEquipBestFromV41Bag(v41: V41LiveSession): Promise<void> {
-  let equippedCount = 0;
-  for (const it of [...v41.getSession().inventory]) {
-    if (it.rarity === 'normal' && it.sockets.length >= 2) continue;
-    const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
-    if (!base || base.allowedHeroSlots.length === 0) continue;
-    const slot = base.allowedHeroSlots.find((s) => !v41.getSession().equippedBySlot[s]) ?? base.allowedHeroSlots[0];
-    const curEq = v41.getSession().equippedBySlot[slot];
-    if (curEq && curEq.itemLevel >= it.itemLevel && curEq.rarity !== 'normal') continue;
-    const dry = v41.dryRunIntent({ kind: 'equip_hero_item', expectedRev: v41.getSession().rev, itemUid: it.itemUid, targetSlot: slot });
-    if (dry.ok && dry.compiledLoadout.heroWear.disabledSlots.length === 0) {
-      const res = await v41.commitIntent({ kind: 'equip_hero_item', expectedRev: v41.getSession().rev, itemUid: it.itemUid, targetSlot: slot });
-      if (res.ok) equippedCount++;
-    }
-  }
-  showToast(equippedCount > 0 ? `已择优穿戴 ${equippedCount} 件满足需求的装备！` : '当前背包暂无更优且满足需求的装备', 'gold');
+async function unequipWithWarning(v41: V41LiveSession, change: { kind: 'unequip_hero_slot'; slot: HeroEquipSlotV41 } | { kind: 'unequip_relic'; relicUid: string }) {
+  const intent = { ...change, expectedRev: v41.getSession().rev };
+  const disabled = v41.dryRunIntent(intent).newlyDisabledSlots ?? [];
+  if (disabled.length && !window.confirm(`卸下后，${disabled.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}将失效。仍要卸下吗？`)) return;
+  const res = await v41.commitIntent({ ...intent, confirmDisableRisk: disabled.length > 0 });
+  if (!res.ok) showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
 }
 
 export function bindV41MainInventoryEvents(): void {
@@ -1078,12 +1067,7 @@ export function bindV41MainInventoryEvents(): void {
       const unRelic = target.closest('[data-v41-unequip-relic]') as HTMLElement | null;
       if (unRelic) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        await v41.commitIntent({
-          kind: 'unequip_relic',
-          expectedRev: v41.getSession().rev,
-          relicUid: unRelic.getAttribute('data-v41-unequip-relic') || '',
-          confirmDisableRisk: true,
-        });
+        await unequipWithWarning(v41, { kind: 'unequip_relic', relicUid: unRelic.getAttribute('data-v41-unequip-relic') || '' });
         finish();
         return;
       }
@@ -1144,10 +1128,7 @@ export function bindV41MainInventoryEvents(): void {
       if (unHero) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const slot = unHero.getAttribute('data-v41-unequip-slot') as HeroEquipSlotV41;
-        const res = await v41.commitIntent({ kind: 'unequip_hero_slot', expectedRev: v41.getSession().rev, slot, confirmDisableRisk: true });
-        if (!res.ok) {
-          showToast(res.errorCode === 'BAG_CAPACITY_FULL' ? `随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先一键入库或分解杂物！` : `卸下被拒绝: ${res.errorCode}`, 'warn');
-        }
+        await unequipWithWarning(v41, { kind: 'unequip_hero_slot', slot });
         finish();
         return;
       }

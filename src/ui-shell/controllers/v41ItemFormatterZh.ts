@@ -178,12 +178,12 @@ export function renderFullItemTooltipHtmlV41(
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const catEntry = getEndgameCatalogEntryByIdV41(it.catalogRefId);
   const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41);
-  const reqLv = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41).effectiveReqLevel;
-  const reqParts = [`需等级 ${reqLv}`];
-  if (base?.reqStats.str) reqParts.push(`需力量 ${base.reqStats.str}`);
-  if (base?.reqStats.dex) reqParts.push(`需敏捷 ${base.reqStats.dex}`);
-  if (base?.reqStats.vit) reqParts.push(`需体力 ${base.reqStats.vit}`);
-  if (base?.reqStats.ene) reqParts.push(`需精力 ${base.reqStats.ene}`);
+  const { effectiveReqStats: req } = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41);
+  const reqParts = [`物品等级 ${it.itemLevel}`];
+  if (req.str) reqParts.push(`需力量 ${req.str}`);
+  if (req.dex) reqParts.push(`需敏捷 ${req.dex}`);
+  if (req.vit) reqParts.push(`需体力 ${req.vit}`);
+  if (req.ene) reqParts.push(`需精力 ${req.ene}`);
 
   const baseCarrierLines: string[] = [];
   if (base && base.basePhys > 0) baseCarrierLines.push(`基础物理伤害：${base.basePhys} (${base.baseFrames} 帧动作基底)`);
