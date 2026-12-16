@@ -117,7 +117,8 @@ export function constructCanonicalBuildForCardV4(card: ValidationCardMetaV4): Ch
       resonanceChoiceId: resChoice?.choiceId,
       transmutationChannels: transCh ? [{ channelId: transCh.channelId, points: tPts }] : [],
       inheritanceChoiceId: inhChoice?.choiceId,
-      keystoneAdaptationId: card.pairIdOrExpertiseId,
+      keystoneAdaptationId: 'keystoneAdaptations' in secContainer
+        ? secContainer.keystoneAdaptations[card.primaryMasteryId].adaptationId : card.pairIdOrExpertiseId,
       ...(is78 ? { enableSingleWolfPath: true } : {}),
     },
     secondaryPoints: { r: rPts, t: tPts, inh: inhPts, k: kPts },

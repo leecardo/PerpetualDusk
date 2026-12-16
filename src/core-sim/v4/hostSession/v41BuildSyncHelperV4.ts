@@ -4,12 +4,12 @@
  */
 
 import type {
-  BranchChoiceV4,
   CharacterBuildSpecV4,
   ClassIdV4,
   SecondaryIdentitySpecV4,
 } from '../contracts/index.js';
-import { V4_POINT_BUDGET, validateBuildSpecV4 } from '../contracts/index.js';
+import { V4_POINT_BUDGET } from '../contracts/index.js';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
 import { UI_KEY_TO_V4_CLASS_ID, type LegacyUiMasteryKey } from './campfireProfilesV4.js';
@@ -26,210 +26,133 @@ const HOST_PRI_MAP: Readonly<Record<string, { readonly classId: ClassIdV4; reado
   primal_druid: { classId: 'c8_druid', num: '8' },
 };
 
-function clampInt(val: unknown, lo: number, hi: number): number {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return lo;
-  return Math.max(lo, Math.min(hi, Math.floor(n)));
+
+export function hostBudgetV4(sl: any) {
+  // Only normal clears count. Never inherit another hero's domain-session progress.
+  const acts = sl?.unlockedActsByDiff?.normal ?? sl?.unlockedWaypointActs;
+  const count = new Set(Array.isArray(acts) ? acts.filter(a => Number.isInteger(a) && a >= 1 && a <= 5) : []).size;
+  const bosses = sl?.difficulty === 'normal' && Array.isArray(sl.dagNodes)
+    ? sl.dagNodes.filter((n: any) => n?.type === 'boss' && n.cleared).length : 0;
+  const cleared = sl?.clearedDifficulties?.includes('normal') || ['hell','nightmare'].includes(sl?.difficulty);
+  return computeSkillPointBudgetsV4(sl?.level ?? 1, cleared ? 5 : Math.max(count, bosses));
 }
 
-function extractPrimaryPoints(sl: any, docChar: string, prev: CharacterBuildSpecV4['primaryPoints'], maxPriBudget: number): { P: number; Q: number; T: number; U: number } {
-  const caps = V4_POINT_BUDGET.slotCaps;
-  const cb = sl?.charBuild;
-  let P = prev.P;
-  let Q = prev.Q;
-  let T = prev.T;
-  let U = prev.U;
+export function secondaryOptionsV4(sl: any) {
+  const b = sl.charBuild;
+  const pri = HOST_PRI_MAP[sl.primaryMastery];
+  const sec = HOST_PRI_MAP[sl.secondaryMastery];
+  const id = `${pri?.num}${b.doctrine}`;
+  const expertise = b.secMode === 'class_expertise';
+  const ce = expertise && V4_STATIC_REGISTRY_BUNDLE.classExpertises.find(x => x.classId === pri?.classId);
+  const sm = !expertise && V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find(x => x.masteryId === `${sec?.num}${b.secDoctrine}`);
+  const def = ce || sm || undefined;
+  const adaptation = ce ? ce.keystoneAdaptations[id] : undefined;
+  return { def, adaptation, sm, expertise };
+}
 
-  if (cb && Array.isArray(cb.priSkills)) {
-    T = clampInt(cb.priSkills[0], 0, caps.T);
-    P = clampInt(cb.priSkills[1], 0, caps.P);
-    if (docChar === 'C') {
-      const dView = getPrimaryDoctrineV2(sl?.primaryMastery || 'zealot_penitent', 'C');
-      const ranks = sl?.charBuildV2?.priRanks ?? {};
-      Q = clampInt(ranks[dView.slots.aoe.id] ?? 0, 0, caps.Q);
-      U = clampInt(ranks[dView.slots.single.id] ?? 0, 0, caps.U);
-    } else if (docChar === 'B') {
-      Q = clampInt(cb.priSkills[4], 0, caps.Q);
-      U = clampInt(cb.priSkills[5], 0, caps.U);
-    } else {
-      Q = clampInt(cb.priSkills[2], 0, caps.Q);
-      U = clampInt(cb.priSkills[3], 0, caps.U);
+export function emptyHostAllocationV4(sl: any) {
+  const b = sl.charBuild;
+  return { allocationVersion: 1, str: 0, dex: 0, vit: 0, ene: 0, doctrine: b?.doctrine ?? 'A',
+    secDoctrine: b?.secDoctrine ?? 'A', branchChoice: 'none', secMode: b?.secMode ?? 'dual_class',
+    priSkills: [0,0,0,0,0,0], secSkills: [0,0,0,0], respecTokens: b?.respecTokens ?? 3,
+    mountedOskillId: b?.mountedOskillId };
+}
+
+export function inspectHostAllocationV4(sl: any) {
+  const b = sl.charBuild ?? emptyHostAllocationV4(sl);
+  const budget = hostBudgetV4(sl);
+  const errors: string[] = [];
+  const pri = HOST_PRI_MAP[sl.primaryMastery];
+  const doc = b.doctrine ?? 'A';
+  const c = ['4','8'].includes(pri?.num) ? getPrimaryDoctrineV2(sl.primaryMastery,'C').slots : null;
+  const ranks = sl.charBuildV2?.priRanks;
+  const a = Array.isArray(b.priSkills) ? b.priSkills : [];
+  const s = Array.isArray(b.secSkills) ? b.secSkills : [];
+  const idx = doc === 'B' ? 4 : 2;
+  const cq = c ? ranks?.[c.aoe.id] ?? 0 : 0;
+  const cu = c ? ranks?.[c.single.id] ?? 0 : 0;
+  const primaryPoints = {P:a[1], Q:doc === 'C' ? cq : a[idx], T:a[0], U:doc === 'C' ? cu : a[idx+1]};
+  const [r,t,inh,k] = s;
+  const secondaryPoints = {r,t,inh,k};
+  const allocatedAttributes = {str:b.str ?? 0,dex:b.dex ?? 0,vit:b.vit ?? 0,ene:b.ene ?? 0};
+  const sum = (x: number[]) => x.reduce((n,v) => n + (Number.isSafeInteger(v) ? v : 0),0);
+  const spentPrimary = sum([...a,cq,cu]);
+  const spentSecondary = sum(s);
+  const spentStat = sum(Object.values(allocatedAttributes));
+  if (a.length !== 6 || s.length !== 4 || [...a,...s,cq,cu,...Object.values(allocatedAttributes)].some(x => !Number.isSafeInteger(x) || x < 0)) errors.push('分配记录格式异常');
+  if (spentPrimary > budget.maxPrimaryPoints || spentPrimary !== sum(Object.values(primaryPoints))) errors.push(`主系 ${spentPrimary}/${budget.maxPrimaryPoints}（超额或含其他路线）`);
+  if (spentSecondary > budget.maxSecondaryPoints || (spentSecondary && budget.level < 10)) errors.push(`副系 ${spentSecondary}/${budget.maxSecondaryPoints}，10级解锁`);
+  if (spentStat > budget.freeAttributePoints) errors.push(`属性 ${spentStat}/${budget.freeAttributePoints}`);
+  let earlier = 0;
+  for (const key of ['P','Q','T','U'] as const) {
+    const n = primaryPoints[key];
+    if (n > V4_POINT_BUDGET.slotCaps[key] || (n && earlier < V4_POINT_BUDGET.slotUnlockHardPoints[key])) errors.push(`${key} 超限或前置硬点不足`);
+    earlier += n;
+  }
+  if (b.branchChoice && b.branchChoice !== 'none' && (spentPrimary < 10 || !['L','R'].includes(b.branchChoice))) errors.push('分支需要主系10硬点');
+  if (s.some(x => x > 15)) errors.push('副系列上限15');
+  if (spentSecondary && !b.allocationVersion) errors.push('旧副系需重新指定共鸣、转化、传承与基石');
+  const {def,sm,adaptation,expertise} = secondaryOptionsV4({...sl,charBuild:b});
+  const resonanceChoiceId = b.secResId ?? def?.resonanceChoices[0]?.choiceId;
+  const inheritanceChoiceId = b.secInhChoiceId ?? def?.inheritanceChoices[0]?.choiceId;
+  const first = b.secChannelId ?? def?.transmutationChannels[0]?.channelId;
+  const split = b.secSplit ?? 0;
+  const channels = def?.transmutationChannels ?? [];
+  if (!['A','B',...(c ? ['C'] : [])].includes(doc)) errors.push('主路线无效');
+  if (sl.secondaryMastery || spentSecondary || expertise) {
+    if (!def || (sm && sm.classId === pri?.classId) || !['dual_class','class_expertise'].includes(b.secMode ?? 'dual_class')) errors.push('副职或精研不匹配');
+    if (!def?.resonanceChoices.some(x => x.choiceId === resonanceChoiceId)) errors.push('共鸣不匹配');
+    if (!def?.inheritanceChoices.some(x => x.choiceId === inheritanceChoiceId)) errors.push('传承不匹配');
+    if ((t || b.secChannelId) && !channels.some(x => x.channelId === first)) errors.push('转化通道无效');
+    if (b.secChannel2 || split !== 0) {
+      if (!Number.isInteger(split) || t < 10 || split < 1 || split >= t || first === b.secChannel2 || !channels.some(x => x.channelId === b.secChannel2)) errors.push('双通道需10转化硬点、不同通道且各至少1点');
     }
-  } else if (sl?.build?.priSkills) {
-    const ps = sl.build.priSkills;
-    T = clampInt(ps.curse_lr ?? prev.T, 0, caps.T);
-    P = clampInt(ps.static_field ?? prev.P, 0, caps.P);
-    Q = clampInt(ps.chain_light ?? prev.Q, 0, caps.Q);
-    U = clampInt(ps.light_bolt ?? prev.U, 0, caps.U);
   }
-
-  let over = P + Q + T + U - Math.min(V4_POINT_BUDGET.maxPrimaryHardPoints, maxPriBudget);
-  if (over > 0) {
-    const cutT = Math.min(over, T); T -= cutT; over -= cutT;
-    const cutU = Math.min(over, U); U -= cutU; over -= cutU;
-    const cutP = Math.min(over, P); P -= cutP; over -= cutP;
-    const cutQ = Math.min(over, Q); Q -= cutQ;
-  }
-  return { P, Q, T, U };
+  if (b.singleWolf && (pri?.num !== '7' || !sm || sm.classId !== 'c8_druid' || k < 5 || spentPrimary < 10 || spentSecondary < 6)) errors.push('独狼需要游侠兼修德鲁伊，主10、副6、基石5硬点');
+  if (b.sacrifice && (pri?.num !== '2' || doc !== 'A' || spentPrimary < 4)) errors.push('主动献祭仅限亡灵统御解锁战术技能后替换');
+  const replacement = inh > 0 && def?.inheritanceChoices.find(x => x.choiceId === inheritanceChoiceId)?.replacesSlot;
+  if (b.sacrifice && replacement === 'T') errors.push('战术槽已有传承替换，不能同时启用献祭');
+  const secondary: SecondaryIdentitySpecV4 = !def || budget.level < 10 ? {kind:'none',transmutationChannels:[]} : {
+    ...(sm ? {kind:'dual_class',secondaryClassId:sm.classId,secondaryMasteryId:sm.masteryId} : {kind:'class_expertise',keystoneAdaptationId:adaptation?.adaptationId}),
+    resonanceChoiceId, inheritanceChoiceId,
+    ...(b.singleWolf ? {enableSingleWolfPath:true} : {}),
+    transmutationChannels: t ? [{channelId:first,points:t-split},...(split ? [{channelId:b.secChannel2,points:split}] : [])] : [],
+  };
+  return {budget,errors,spentPrimary,spentSecondary,spentStat,primaryPoints,secondaryPoints,allocatedAttributes,secondary,replacement};
 }
 
-function extractSecondarySpecAndPoints(
-  sl: any,
-  hostLevel: number,
-  priClassId: ClassIdV4,
-  priMasteryId: string,
-  priSum: number,
-  maxSecBudget: number,
-): { readonly secondary: SecondaryIdentitySpecV4; readonly secondaryPoints: CharacterBuildSpecV4['secondaryPoints'] } {
-  const cb = sl?.charBuild;
-  const rawArr = Array.isArray(cb?.secSkills) ? cb.secSkills : [0, 0, 0, 0];
-  const s0 = clampInt(rawArr[0], 0, 12);
-  const s1 = clampInt(rawArr[1], 0, 12);
-  const s2 = clampInt(rawArr[2], 0, 12);
-  const s3 = clampInt(rawArr[3], 0, 12);
-  const totalSec = Math.min(V4_POINT_BUDGET.maxSecondaryHardPoints, maxSecBudget, s0 + s1 + s2 + s3);
-
-  if (hostLevel < V4_POINT_BUDGET.secondaryUnlockLevel && totalSec === 0) {
-    return {
-      secondary: { kind: 'none', transmutationChannels: [] },
-      secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
-    };
+export function prepareHostAllocationV4(sl: any) {
+  if (!sl.charBuild) sl.charBuild = emptyHostAllocationV4(sl);
+  const {errors,spentPrimary,spentSecondary,spentStat} = inspectHostAllocationV4(sl);
+  if (errors.length) {
+    const original = sl.charBuild;
+    const blank = emptyHostAllocationV4(sl);
+    if (!['A','B','C'].includes(blank.doctrine) || (blank.doctrine === 'C' && !['4','8'].includes(HOST_PRI_MAP[sl.primaryMastery]?.num))) blank.doctrine = 'A';
+    blank.secDoctrine = 'A';
+    blank.secMode = sl.secondaryMastery === sl.primaryMastery ? 'class_expertise' : 'dual_class';
+    sl.allocationReview ??= {original, ranks:sl.charBuildV2?.priRanks ?? {}, reason:errors.join('；'),spentPrimary,spentSecondary,spentStat};
+    sl.charBuild = blank;
+    if (sl.charBuildV2) sl.charBuildV2.priRanks = {};
   }
-
-  const colCap = V4_POINT_BUDGET.secondaryColumnCap;
-  let k = totalSec >= 6 && priSum >= 10 ? Math.min(colCap, Math.max(1, Math.floor(totalSec / 6))) : 0;
-  let rem = totalSec - k;
-  const inh = Math.min(colCap, rem, s3); rem -= inh;
-  const t = Math.min(colCap, rem, s2); rem -= t;
-  const r = Math.min(colCap, rem, s0 + s1); rem -= r;
-  k = Math.min(colCap, k + rem);
-
-  const isExpertise = cb?.secMode === 'class_expertise' || (sl?.secondaryMastery && sl.secondaryMastery === sl?.primaryMastery);
-  const wantedInh = typeof cb?.secInhChoiceId === 'string' ? cb.secInhChoiceId : undefined;
-
-  if (isExpertise) {
-    const ce = V4_STATIC_REGISTRY_BUNDLE.classExpertises.find((x) => x.classId === priClassId);
-    const inhId = ce?.inheritanceChoices.find((x) => x.choiceId === wantedInh)?.choiceId ?? ce?.inheritanceChoices[0]?.choiceId;
-    const resId = ce?.resonanceChoices[0]?.choiceId;
-    const ch0 = ce?.transmutationChannels[0]?.channelId;
-    const ksId = ce?.keystoneAdaptations[priMasteryId]?.adaptationId;
-    return {
-      secondary: {
-        kind: 'class_expertise',
-        resonanceChoiceId: resId,
-        inheritanceChoiceId: inhId,
-        keystoneAdaptationId: ksId,
-        transmutationChannels: t > 0 && ch0 ? [{ channelId: ch0, points: t }] : [],
-      },
-      secondaryPoints: { r, t, inh, k },
-    };
-  }
-
-  const secInfo = HOST_PRI_MAP[String(sl?.secondaryMastery || '')];
-  if (!secInfo || secInfo.classId === priClassId) {
-    return {
-      secondary: { kind: 'none', transmutationChannels: [] },
-      secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
-    };
-  }
-  const rawSecDoc = String(cb?.secDoctrine || sl?.build?.secDoctrine || 'A').toUpperCase();
-  const secSupportsC = secInfo.num === '4' || secInfo.num === '8';
-  const secDoc = rawSecDoc === 'C' && secSupportsC ? 'C' : rawSecDoc === 'B' ? 'B' : 'A';
-  const secMasteryId = `${secInfo.num}${secDoc}`;
-  const sm = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find((x) => x.masteryId === secMasteryId);
-  if (!sm) {
-    return {
-      secondary: { kind: 'none', transmutationChannels: [] },
-      secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
-    };
-  }
-  const inhId = sm.inheritanceChoices.find((x) => x.choiceId === wantedInh)?.choiceId ?? sm.inheritanceChoices[0]?.choiceId;
-  const resId = sm.resonanceChoices[0]?.choiceId;
-  const ch0 = sm.transmutationChannels[0]?.channelId;
-  return {
-    secondary: {
-      kind: 'dual_class',
-      secondaryClassId: secInfo.classId,
-      secondaryMasteryId: secMasteryId,
-      resonanceChoiceId: resId,
-      inheritanceChoiceId: inhId,
-      transmutationChannels: t > 0 && ch0 ? [{ channelId: ch0, points: t }] : [],
-    },
-    secondaryPoints: { r, t, inh, k },
-  };
+  return sl.charBuild;
 }
 
-export function computeSyncedV4BuildFromHostSlotV4(
-  sl: any,
-  prevBuild: CharacterBuildSpecV4,
-): { readonly nextBuild: CharacterBuildSpecV4; readonly changed: boolean } {
-  const hostLevel = clampInt(sl?.level || 1, 1, 99);
-  const cb = sl?.charBuild;
-  const hostAttrs = sl?.build?.attrs ?? {};
-  const normalUnlockedActs = Array.isArray(sl?.unlockedActsByDiff?.normal) ? sl.unlockedActsByDiff.normal.length : 0;
-  const legacyWaypointActs = Array.isArray(sl?.unlockedWaypointActs) ? sl.unlockedWaypointActs.length : 0;
-  const clearedNormalBosses = Array.isArray(sl?.dagNodes)
-    ? sl.dagNodes.filter((n: any) => n && n.type === 'boss' && n.cleared).length
-    : 0;
-  const clearedActs = Math.max(normalUnlockedActs, legacyWaypointActs, clearedNormalBosses);
-  const isBeyondNormal = sl?.difficulty === 'nightmare' || sl?.difficulty === 'hell' || (sl?.hellTormentTier || 0) >= 1;
-  const nextMilestones = clampInt(isBeyondNormal ? 5 : Math.max(prevBuild.normalMilestonesCleared, clearedActs), 0, 5);
-  const budget = computeSkillPointBudgetsV4(hostLevel, nextMilestones);
-
-  let aStr = clampInt(cb?.str ?? hostAttrs.str ?? 0, 0, 999);
-  let aDex = clampInt(cb?.dex ?? hostAttrs.dex ?? 0, 0, 999);
-  let aVit = clampInt(cb?.vit ?? hostAttrs.vit ?? 0, 0, 999);
-  let aEne = clampInt(cb?.ene ?? hostAttrs.ene ?? 0, 0, 999);
-  let attrOver = aStr + aDex + aVit + aEne - budget.freeAttributePoints;
-  if (attrOver > 0) {
-    const cV = Math.min(attrOver, aVit); aVit -= cV; attrOver -= cV;
-    const cS = Math.min(attrOver, aStr); aStr -= cS; attrOver -= cS;
-    const cD = Math.min(attrOver, aDex); aDex -= cD; attrOver -= cD;
-    const cE = Math.min(attrOver, aEne); aEne -= cE;
-  }
-  const nextAlloc = { str: aStr, dex: aDex, vit: aVit, ene: aEne };
-
-  const mapInfo = HOST_PRI_MAP[String(sl?.primaryMastery || '')];
-  const rawDoc = String(cb?.doctrine || sl?.build?.doctrine || sl?.charBuildV2?.priDoctrine || 'A').toUpperCase();
-  const supportsC = mapInfo?.num === '4' || mapInfo?.num === '8';
-  const docChar = rawDoc === 'C' && supportsC ? 'C' : rawDoc === 'B' ? 'B' : 'A';
-  const nextMasteryId = mapInfo ? `${mapInfo.num}${docChar}` : prevBuild.primaryMasteryId;
-  const nextClassId = mapInfo ? mapInfo.classId : prevBuild.primaryClassId;
-
-  const nextPriPts = extractPrimaryPoints(sl, docChar, prevBuild.primaryPoints, budget.maxPrimaryPoints);
-  const priSum = nextPriPts.P + nextPriPts.Q + nextPriPts.T + nextPriPts.U;
-  const rawBranch = cb?.branchChoice ?? sl?.build?.branchChoice;
-  const nextBranch: BranchChoiceV4 =
-    priSum >= V4_POINT_BUDGET.branchUnlockHardPoints && (rawBranch === 'L' || rawBranch === 'R') ? rawBranch : 'none';
-
-  const { secondary, secondaryPoints } = extractSecondarySpecAndPoints(sl, hostLevel, nextClassId, nextMasteryId, priSum, budget.maxSecondaryPoints);
-
-  const candidate: CharacterBuildSpecV4 = {
-    ...prevBuild,
-    level: hostLevel,
-    normalMilestonesCleared: nextMilestones,
-    primaryClassId: nextClassId,
-    primaryMasteryId: nextMasteryId,
-    primaryPoints: nextPriPts,
-    branchChoice: nextBranch,
-    secondary,
-    secondaryPoints,
-    allocatedAttributes: nextAlloc,
+export function computeSyncedV4BuildFromHostSlotV4(sl: any, prevBuild: CharacterBuildSpecV4) {
+  const host = {...sl,charBuild:sl?.charBuild ?? emptyHostAllocationV4(sl)};
+  const check = inspectHostAllocationV4(host);
+  const {budget,primaryPoints,secondaryPoints,allocatedAttributes,secondary} = check.errors.length
+    ? inspectHostAllocationV4({...host,charBuild:emptyHostAllocationV4(host),charBuildV2:null}) : check;
+  const pri = HOST_PRI_MAP[host.primaryMastery];
+  const nextBuild: CharacterBuildSpecV4 = {
+    level:budget.level, normalMilestonesCleared:budget.normalMilestonesCleared,
+    primaryClassId:pri?.classId ?? prevBuild.primaryClassId,
+    primaryMasteryId:pri ? `${pri.num}${host.charBuild.doctrine ?? 'A'}` : prevBuild.primaryMasteryId,
+    primaryPoints,secondaryPoints,allocatedAttributes,secondary,
+    activeSlotReplacements:check.errors.length ? [] : host.charBuild.sacrifice ? [ACTIVE_SACRIFICE_REPLACEMENT_ID_2A]
+      : check.replacement ? [secondary.inheritanceChoiceId!] : [],
+    branchChoice:check.errors.length ? 'none' : host.charBuild.branchChoice ?? 'none',
   };
-
-  const issues = validateBuildSpecV4(candidate, V4_STATIC_REGISTRY_BUNDLE);
-  const safeBuild = issues.length === 0 ? candidate : {
-    ...candidate,
-    secondary: prevBuild.secondary.kind === 'dual_class' && prevBuild.secondary.secondaryClassId === nextClassId
-      ? { kind: 'none' as const, transmutationChannels: [] }
-      : prevBuild.secondary,
-    secondaryPoints: prevBuild.secondary.kind === 'dual_class' && prevBuild.secondary.secondaryClassId === nextClassId
-      ? { r: 0, t: 0, inh: 0, k: 0 }
-      : prevBuild.secondaryPoints,
-  };
-
-  const changed = JSON.stringify(safeBuild) !== JSON.stringify(prevBuild);
-  return { nextBuild: safeBuild, changed };
+  return {nextBuild,changed:JSON.stringify(nextBuild)!==JSON.stringify(prevBuild),errors:check.errors};
 }
 
 export function getClassExpertiseViewV4(

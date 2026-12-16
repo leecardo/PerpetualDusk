@@ -18,21 +18,15 @@ import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
 import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf, calcHyperbolicEias, calcBowSpeedScore, calcMartialSpeedScore, SHIELD_BASE_BLOCK_MAP, calcD2ShieldBlockPct } from './animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
 import {
-  accumulateSecondaryNodeStatsV2,
-  calcSubMasteryConversionAlpha,
-  calcSubMasteryMoreMultiplier,
   classifyEquippedElemPierceAndIncV2,
-  createEmptyAggregatedStatsV2,
   extractOskillSourcesFromEquippedMapV2,
   getMasteryPluginV2,
   getPrimaryDoctrineV2,
-  getSecondaryDoctrineV2,
   resolveAvailableOskillMountsV2,
   selectMountedFifthSlotOskillV2,
-  syncSlotCharBuildV2,
 } from '../v4/hostSession/shellMasteryProjectionV4';
 import { getActiveSlotBranchProfileV4 } from '../v4/hostSession/v4BranchIdentityV4';
-import { getClassExpertiseViewV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
+import { inspectHostAllocationV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
@@ -1333,115 +1327,18 @@ export function getHeroAggregatedStats() {
       st.meditation_es_ratio = 0;
     }
 
-    // v43：副专精 (35% · 总池硬封顶 24 点 · 单槽上限 Lv.12) + A/B 支援倾向二选一 + 6点一阶觉醒 / 18点二阶战场显化
-    let s0 = Math.max(0, Math.min(12, Math.floor(b.secSkills[0] || 0)));
-    let s1 = Math.max(0, Math.min(12, Math.floor(b.secSkills[1] || 0)));
-    let s2 = Math.max(0, Math.min(12, Math.floor(b.secSkills[2] || 0)));
-    let s3 = Math.max(0, Math.min(12, Math.floor(b.secSkills[3] || 0)));
-    if (s0 + s1 + s2 + s3 > 24) {
-      let rem = 24;
-      s0 = Math.min(s0, rem); rem -= s0;
-      s1 = Math.min(s1, rem); rem -= s1;
-      s2 = Math.min(s2, rem); rem -= s2;
-      s3 = Math.min(s3, rem);
-    }
-    const secTotal = s0 + s1 + s2 + s3;
-    const rawSecDoc = String(b.secDoctrine || 'A').toUpperCase();
-    const secDoc = rawSecDoc === 'C' ? 'C' : rawSecDoc === 'B' ? 'B' : 'A';
-    const isManifest = secTotal >= 18;
+    // Secondary passives, conversion and inheritance belong to the battle world, not the legacy panel.
     const drCapHere = activeMastery === 'shadow_assassin' ? 60 : 50;
-    const secKey = activeSlotObj.secondaryMastery || 'horadric_arcanist';
-    const isExpertiseMode = b.secMode === 'class_expertise' || secKey === activeMastery;
-    syncSlotCharBuildV2(activeSlotObj);
-    const secDocV2 = isExpertiseMode
-      ? getClassExpertiseViewV4(activeMastery, b.doctrine || 'A', b.secInhChoiceId)
-      : getSecondaryDoctrineV2(secKey, secDoc);
-    const v2SecStats = createEmptyAggregatedStatsV2();
-    const secNodeRanks = [s0, s1, s2];
-    for (let ni = 0; ni < 3; ni++) {
-      accumulateSecondaryNodeStatsV2(secDocV2.passiveNodes[ni], secNodeRanks[ni], v2SecStats, hasRealShield);
-    }
-    if (isManifest) {
-      for (const b18 of secDocV2.manifestation.passiveBonusesAt18) {
-        if (b18.stat === 'shield_block_post_pct' && !hasRealShield) continue;
-        v2SecStats[b18.stat] = (v2SecStats[b18.stat] || 0) + b18.value;
-      }
-    }
-
-    // Inject declarative Core-Sim v2 100-BP secondary stats (0 points -> strictly 0 across every single stat!)
-    st.faster_cast_rate += v2SecStats.fcr_pct;
-    st.increased_attack_speed = (st.increased_attack_speed || 0) + v2SecStats.ias_pct;
-    st.faster_run_walk = (st.faster_run_walk || 0) + v2SecStats.frw_pct;
-    st.faster_hit_recovery = (st.faster_hit_recovery || 0) + v2SecStats.fhr_pct;
-    st.mana_regen_pct = (st.mana_regen_pct || 0) + v2SecStats.mana_regen_pct;
-    st.max_mana = (st.max_mana || 0) + v2SecStats.flat_mana;
-    st.max_life = (st.max_life || 0) + v2SecStats.flat_life;
-    st.life_leech_pct = (st.life_leech_pct || 0) + v2SecStats.life_leech_pct;
-    st.enhanced_defense_pct = (st.enhanced_defense_pct || 0) + v2SecStats.enhanced_defense_pct;
-    st.crit_deadly_pct = (st.crit_deadly_pct || 0) + v2SecStats.crit_pct;
-    st.crushing_blow_pct = (st.crushing_blow_pct || 0) + v2SecStats.cb_pct;
-    st.open_wounds_chance_pct = (st.open_wounds_chance_pct || 0) + v2SecStats.open_wounds_pct;
-    st.pierce_arrow_pct = (st.pierce_arrow_pct || 0) + v2SecStats.projectile_pierce_pct;
-    st.summon_pack_power_pct = (st.summon_pack_power_pct || 0) + v2SecStats.inc_minion_construct_pct;
-    st.inc_melee_lowlife_pct = v2SecStats.inc_melee_lowlife_pct;
-    st.damage_reduced_pct = Math.min(drCapHere, (st.damage_reduced_pct || 0) + v2SecStats.phys_dr_pct);
-    st.lightning_resist += v2SecStats.all_res_pct + v2SecStats.light_res_pct;
-    st.fire_resist      += v2SecStats.all_res_pct + v2SecStats.fire_res_pct;
-    st.cold_resist      += v2SecStats.all_res_pct + v2SecStats.cold_res_pct;
-    st.poison_resist    += v2SecStats.all_res_pct + v2SecStats.poison_res_pct;
-    st.max_light_res_cap_bonus = (st.max_light_res_cap_bonus || 0) + v2SecStats.max_all_res_pct;
-    if (hasRealShield && v2SecStats.shield_block_post_pct > 0) {
-      st.shield_block_pct = Math.min(75, (st.shield_block_pct || 0) + v2SecStats.shield_block_post_pct);
-    }
-
-    // Universal capability expansion stats (0-pt strictly 0; replaces hardcoded pairwise checks in combat kernel!)
-    st.v2_sec_life_more_pct = v2SecStats.life_more_aura_pct;
-    st.v2_sec_dodge_pct = v2SecStats.dodge_pct;
-    st.v2_sec_intercept_pct = v2SecStats.pack_intercept_pct;
-    st.orbit_capacity_bonus = (st.orbit_capacity_bonus || 0) + v2SecStats.orbit_capacity_bonus;
-    st.construct_tick_haste_pct = (st.construct_tick_haste_pct || 0) + v2SecStats.construct_tick_haste_pct;
-    st.finisher_extra_strikes = (st.finisher_extra_strikes || 0) + v2SecStats.finisher_extra_strikes;
-    st.corpse_blast_amp_pct = (st.corpse_blast_amp_pct || 0) + v2SecStats.corpse_blast_amp_pct;
-    st.enemy_dmg_weaken_pct = (st.enemy_dmg_weaken_pct || 0) + v2SecStats.enemy_dmg_weaken_pct;
-    st.flat_shield_ward = (st.flat_shield_ward || 0) + v2SecStats.flat_shield_ward;
-    if (v2SecStats.mana_shield_absorb_pct > 0) {
-      st.meditation_es_ratio = Math.min(0.40, (st.meditation_es_ratio || 0) + v2SecStats.mana_shield_absorb_pct / 100);
-    }
-
-    st.cross_skill_cdr_pct = Math.min(55, Math.max(0, (st.cross_skill_cdr_pct || 0) + v2SecStats.cross_skill_cdr_pct + Math.round(s3 * 2.2)));
-    st.keystone_synergy_pct = (st.keystone_synergy_pct || 0) + v2SecStats.keystone_synergy_pct + Math.round(s3 * 1.2);
-
-    // Core-Sim v2 Resonance & 4-Bucket Conversion State (ZERO artificial cross-type FCR/IAS/DR/ksSyn/34.4% freebies!)
-    const dualResProf = BuildSynergyCore.getDualMasteryResonanceProfile(activeMastery, secKey, b.doctrine || 'A', b.secDoctrine || secDoc, secTotal);
-    st.dual_resonance_mode = dualResProf.mode;
-    st.dual_resonance_profile = dualResProf;
-    st.sub_mastery_more_mult = calcSubMasteryMoreMultiplier(secTotal);
-    st.sub_conversion_alpha = calcSubMasteryConversionAlpha(secTotal);
-    st.sub_conversion_elem = secDocV2.conversionElement;
-    st.cross_elem_strike_ratio = 0;
-    st.cross_elem_key = secDocV2.conversionElement;
+    const {spentPrimary,spentSecondary,secondaryPoints} = inspectHostAllocationV4(activeSlotObj);
+    st.sub_mastery_more_mult = 1;
+    st.sub_conversion_alpha = 0;
 
     // Build strict 6-element independent pierce & additive inc% vectors
     const gearElemVectors = classifyEquippedElemPierceAndIncV2(Game.equipped || {}, (dmgProf.elem as any) || 'light');
-    st.pierce_by_elem = {
-      phys: gearElemVectors.gearPierceByElem.phys + v2SecStats.pierce_phys,
-      fire: gearElemVectors.gearPierceByElem.fire + v2SecStats.pierce_fire,
-      cold: gearElemVectors.gearPierceByElem.cold + v2SecStats.pierce_cold,
-      light: gearElemVectors.gearPierceByElem.light + v2SecStats.pierce_light,
-      magic: gearElemVectors.gearPierceByElem.magic + v2SecStats.pierce_magic,
-      poison: gearElemVectors.gearPierceByElem.poison + v2SecStats.pierce_poison,
-    };
-    st.pierce_all_elem = gearElemVectors.gearPierceAllElem + v2SecStats.pierce_all_elem;
-    st.inc_dmg_by_elem = {
-      phys: gearElemVectors.gearIncByElem.phys + v2SecStats.inc_dmg_phys,
-      fire: gearElemVectors.gearIncByElem.fire + v2SecStats.inc_dmg_fire,
-      cold: gearElemVectors.gearIncByElem.cold + v2SecStats.inc_dmg_cold,
-      light: gearElemVectors.gearIncByElem.light + v2SecStats.inc_dmg_light,
-      magic: gearElemVectors.gearIncByElem.magic + v2SecStats.inc_dmg_magic,
-      poison: gearElemVectors.gearIncByElem.poison + v2SecStats.inc_dmg_poison,
-    };
-    st.inc_dmg_all_v2 = (st.inc_dmg_all || 0) + v2SecStats.inc_dmg_all;
-    st.enhanced_damage_pct = (st.enhanced_damage_pct || 0) + v2SecStats.inc_dmg_phys + v2SecStats.inc_dmg_all;
+    st.pierce_by_elem = {...gearElemVectors.gearPierceByElem};
+    st.pierce_all_elem = gearElemVectors.gearPierceAllElem;
+    st.inc_dmg_by_elem = {...gearElemVectors.gearIncByElem};
+    st.inc_dmg_all_v2 = st.inc_dmg_all || 0;
 
     // 5th-Slot Oskill live resolution from main & weapon-swap gear
     const mainWepBaseId = mainEq?.baseId || '';
@@ -1485,11 +1382,11 @@ export function getHeroAggregatedStats() {
     const priTriAll = (priElemHere === 'fire' || priElemHere === 'cold' || priElemHere === 'light') ? (st.pierce_all_elem || 0) : 0;
     st.enemy_light_res_pierce = (st.pierce_by_elem[priElemHere] || 0) + priTriAll;
     st._syncedMainPierce = st.enemy_light_res_pierce;
-    st.sec_cross_skill_rank = s3;
-    st.sec_doctrine = secDoc;
-    st.sec_allocated_total = secTotal;
-    st.keystone_awakened = secTotal >= 6;
-    st.sec_manifested = isManifest;
+    st.sec_cross_skill_rank = secondaryPoints.inh;
+    st.sec_doctrine = b.secDoctrine;
+    st.sec_allocated_total = spentSecondary;
+    st.keystone_awakened = spentPrimary >= 10 && spentSecondary >= 6 && secondaryPoints.k >= 1;
+    st.sec_manifested = false;
   }
   st.effective_skill_bonus = getEffectiveHeroSkillBonus(st, activeSlotObj);
 

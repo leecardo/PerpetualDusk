@@ -191,6 +191,24 @@ function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createF
   return w.corpses.find(c => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
+function inheritedTactic(w: SimBattleWorldV4) {
+  if (w.build.secondaryPoints.inh < 1) return;
+  const secondary = w.build.secondary;
+  return V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find(m => m.masteryId === secondary.secondaryMasteryId)
+    ?.inheritanceChoices.find(c => c.choiceId === secondary.inheritanceChoiceId && c.replacesSlot === 'T');
+}
+
+function commitInheritedTactic(w: SimBattleWorldV4, id: string, baseDraft: CreateActionParamsV4,
+  events: CombatEventV4[], hostMultiplier = 1): void {
+  const level = evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveInheritanceLevel;
+  const baseKind = id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W';
+  if (id === '7a_inh_skirmish_step') w.hero.shield = Math.min(w.hero.maxLife, w.hero.shield + level * 2);
+  w.activeAction = createCommittedActionV4(decorateActionWithDirectedKeystoneV4(w, {
+    ...baseDraft, skillId: id, baseKind, nativeElement: 'phys', effectiveSkillLevel: level,
+    routeMultiplier: hostMultiplier, totalSegments: id === '7b_inh_throw_skill' ? 2 : 1,
+  }, events));
+  events.push({frame:w.frame,eventSeq:w.nextEventSeq++,rootId:baseDraft.rootId,parentEventId:null,kind:'action_committed',actorId:'hero',detail:id});
+}
 function commitHeroChosenSlotAction(
   w: SimBattleWorldV4,
   chosenSlot: PrimarySlotIdV4,
@@ -204,7 +222,8 @@ function commitHeroChosenSlotAction(
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const sk = pm.slots[chosenSlot];
 
-  const tags = sk.components[0].tags;
+  const replacement = chosenSlot === 'T' ? inheritedTactic(w) : undefined;
+  const tags = replacement ? ['inherited_tactic'] : sk.components[0].tags;
   let resolvedCorpseUid = targetCorpseUid;
   if (!resolvedCorpseUid && needsCorpseV4(w, tags, pools)) {
     resolvedCorpseUid = availableCorpseV4(w, lockTable)?.corpseUid ?? null;
@@ -252,6 +271,7 @@ function commitHeroChosenSlotAction(
     spawnsPersistentKind: tags.includes('persistent_field') ? 'field_hit' : undefined,
   };
 
+  if (replacement) return commitInheritedTactic(w, replacement.choiceId, baseDraft, events, hostMultiplier);
   const keystoneDecorated = decorateActionWithDirectedKeystoneV4(w, baseDraft, events);
   const secBeforeCustomize = w.hero.secondaryResource;
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
@@ -295,9 +315,10 @@ function decideAndCommitPhase7Hero(
     if (!pools.slotUnlocked[s]) return false;
     const sk = pm.slots[s];
     if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
+    if (s === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) return false;
     if (choose && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
-    if (choose && sk.skillId === '8a_storm_eye' && !w.persistentObjects.some(o => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) return false;
-    if (choose && sk.skillId === '6a_retarget_calibrate' && !w.persistentObjects.some(o => o.kind === (pools.activeBranch === 'R' ? 'mine' : 'sentry') && !o.terminationReason)) return false;
+    if (choose && !inheritedTactic(w) && sk.skillId === '8a_storm_eye' && !w.persistentObjects.some(o => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) return false;
+    if (choose && !inheritedTactic(w) && sk.skillId === '6a_retarget_calibrate' && !w.persistentObjects.some(o => o.kind === (pools.activeBranch === 'R' ? 'mine' : 'sentry') && !o.terminationReason)) return false;
     const floor = s === 'P' ? 0 : w.hero.manaTacticalFloor;
     return w.hero.mana >= sk.manaCost && (w.hero.mana - sk.manaCost) >= floor;
   };
@@ -391,7 +412,7 @@ export function stepFrameV4(
   const beforeCommit = options.shellEffects && !world.activeAction ? world.enemies.map(e => e.life) : null;
   decideAndCommitPhase7Hero(world, lockTable, events, options.choose);
   // Instant handlers can deal damage themselves (e.g. mine detonation), or only change state.
-  if (beforeCommit && world.activeAction?.currentSegment) {
+  if (beforeCommit && world.activeAction) {
     world.enemies.forEach((e, i) => {
       const damage = beforeCommit[i] - e.life;
       if (damage > 0) options.shellEffects?.hits.push({ targetId: e.id, source: 'instant', damage });

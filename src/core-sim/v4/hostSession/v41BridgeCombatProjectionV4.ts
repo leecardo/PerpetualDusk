@@ -65,8 +65,20 @@ function resolveEffectiveLocalEdV41(snap: CompiledLoadoutSnapshotV41, masteryId:
   return ohEd > 0 ? (mhEd + ohEd) * 0.5 : mhEd;
 }
 
+interface ProjectedHeroStats extends Record<string, unknown> {
+  max_fire_resist_cap?: number;
+  max_cold_resist_cap?: number;
+  max_lightning_resist_cap?: number;
+  max_poison_resist_cap?: number;
+  max_magic_resist_cap?: number;
+  all_skills?: number;
+  pierce_by_elem?: Record<string, number>;
+  inc_dmg_by_elem?: Record<string, number>;
+  totalDefense?: number;
+  v41_weapon_parry_pct?: number;
+}
 function projectAttributesAndResistancesV41(
-  st: Record<string, any>,
+  st: ProjectedHeroStats,
   sess: V41SessionState,
   snap: CompiledLoadoutSnapshotV41,
 ): void {
@@ -115,7 +127,7 @@ function projectAttributesAndResistancesV41(
 }
 
 function projectCarriersSkillsAndPierceV41(
-  st: Record<string, any>,
+  st: ProjectedHeroStats,
   sess: V41SessionState,
   snap: CompiledLoadoutSnapshotV41,
 ): void {
@@ -199,7 +211,7 @@ function projectCarriersSkillsAndPierceV41(
 }
 
 export function applyV41FullOverlayToHeroStatsV4(
-  st: Record<string, any>,
+  st: ProjectedHeroStats,
   sess: V41SessionState,
   snap: CompiledLoadoutSnapshotV41,
 ): void {
@@ -323,7 +335,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   readonly sess: V41SessionState;
   readonly snap: CompiledLoadoutSnapshotV41;
   readonly sl: any;
-  readonly heroSt: Record<string, any>;
+  readonly heroSt: Record<string, unknown>;
   readonly kit: any;
   readonly skKey: HotbarSkillSlotKey;
   readonly targetEnemy: any;
@@ -337,7 +349,6 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const pools = evaluateSkillPoolsV4(syncedBuild, snap.softSkills);
   if (!pools.slotUnlocked[slot]) return 0;
   const slotMult = pools.slotGrowthMultipliers[slot];
-  const inhMult = 1 + pools.effectiveInheritanceLevel * 0.022;
 
   const plan = compileBuildV4({ build: syncedBuild, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
@@ -394,7 +405,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
 
   const variance = 0.88 + ((nextDetUint32V4() % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;
-  const basePower = ((12 + lvl * 5.2) * slotMult + mitigatedTotal * 1.48) * inhMult * domainMult * variance * shapeFactor;
+  const basePower = ((12 + lvl * 5.2) * slotMult + mitigatedTotal * 1.48) * domainMult * variance * shapeFactor;
   const isCrit = (nextDetUint32V4() % 100) < Math.min(85, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
   const critMult = 1.55 + Math.max(0, snap.globalCritMultiBonus);
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));
@@ -403,24 +414,25 @@ export function computeV41AwareHeroSkillHitV4(params: {
 
 export function applyV41HeroIncomingHitDefenseV4(
   c: any,
-  heroSt: Record<string, any>,
+  heroSt: Record<string, unknown>,
   rawHitAfterDr: number,
-): { readonly avoided: boolean; readonly hpLost: number; readonly manaAbsorbed: number } {
+): { readonly avoided: boolean; readonly event?: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken'; readonly hpLost: number; readonly manaAbsorbed: number } {
   const blockPct = heroSt.v41_has_block_shield ? Math.min(75, Math.max(0, Number(heroSt.shield_block_pct || 0))) : 0;
   if (blockPct > 0 && (nextDetUint32V4() % 100) < blockPct) {
-    return { avoided: true, hpLost: 0, manaAbsorbed: 0 };
+    return { avoided: true, event: 'on_block', hpLost: 0, manaAbsorbed: 0 };
   }
   const parryPct = Math.min(50, Math.max(0, Number(heroSt.v41_weapon_parry_pct || 0)));
   if (parryPct > 0 && (nextDetUint32V4() % 100) < parryPct) {
-    return { avoided: true, hpLost: 0, manaAbsorbed: 0 };
+    return { avoided: true, event: 'on_parry', hpLost: 0, manaAbsorbed: 0 };
   }
   const dodgePct = Math.min(60, Math.max(5, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12)));
   if ((nextDetUint32V4() % 100) < dodgePct) {
-    return { avoided: true, hpLost: 0, manaAbsorbed: 0 };
+    return { avoided: true, event: 'on_dodge', hpLost: 0, manaAbsorbed: 0 };
   }
 
   let remDmg = Math.max(1, Math.round(rawHitAfterDr));
   let manaAbsorbed = 0;
+  const shieldBefore = c.hero.absorbShield;
   if ((c.hero.absorbShield || 0) > 0) {
     const shAbs = Math.min(c.hero.absorbShield, remDmg);
     c.hero.absorbShield -= shAbs;
@@ -436,5 +448,5 @@ export function applyV41HeroIncomingHitDefenseV4(
   if (remDmg > 0) {
     c.hero.hp = Math.max(0, c.hero.hp - remDmg);
   }
-  return { avoided: false, hpLost: remDmg, manaAbsorbed };
+  return { avoided: false, event: shieldBefore > 0 && !c.hero.absorbShield ? 'on_shield_broken' : undefined, hpLost: remDmg, manaAbsorbed };
 }

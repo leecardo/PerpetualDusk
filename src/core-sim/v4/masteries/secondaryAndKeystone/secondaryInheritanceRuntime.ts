@@ -38,6 +38,7 @@ function attachReusablePrimitiveInheritancesV4(
   inhId: string,
   tier: 0 | 1 | 5 | 10 | 15,
   factor: number,
+  refreshGear = false,
 ): void {
   if (!inhId || factor <= 0) return;
 
@@ -47,7 +48,7 @@ function attachReusablePrimitiveInheritancesV4(
     inhId === '8b_inh_stout_hide' || inhId === '4b_inh_last_stand' || inhId === '5b_inh_shield_art' ||
     inhId === 'exp5_inh_bastion' || inhId === 'exp4_inh_oath'
   ) {
-    world.hero.shield = Math.min(world.hero.maxLife * 0.5, world.hero.shield + Math.round((65 + world.build.level * 2.0) * factor));
+    if (!refreshGear) world.hero.shield = Math.min(world.hero.maxLife * 0.5, world.hero.shield + Math.round((65 + world.build.level * 2.0) * factor));
     if (inhId === '5b_inh_shield_art' || inhId === '5b_inh_bastion' || inhId === 'exp5_inh_bastion') {
       world.hero.shieldBlockChance = Math.min(0.75, world.hero.shieldBlockChance + 0.08 * Math.min(1.5, factor));
     }
@@ -76,6 +77,7 @@ function attachReusablePrimitiveInheritancesV4(
     world.hero.dodgeChance = Math.min(0.60, (world.hero.dodgeChance ?? 0) + 0.08 * Math.min(1.5, factor));
   }
 
+  if (refreshGear) return;
   // On-hit trigger inheritances (elemental enchant, bloodsworn combo/heavy/shockwave, ranger ballistic/throw, expertise procs)
   const isAlreadyHandled =
     inhId === '1a_inh_lightning_proc' || inhId === '1b_inh_evocation' || inhId === '1a_inh_mana_shield' ||
@@ -102,6 +104,11 @@ function attachReusablePrimitiveInheritancesV4(
   });
 }
 
+export function refreshInheritanceGearBonusesV4(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4): void {
+  if (!pools.inheritanceMilestoneTier) return;
+  const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
+  attachReusablePrimitiveInheritancesV4(world, world.build.secondary.inheritanceChoiceId ?? '', pools.inheritanceMilestoneTier, factor, true);
+}
 export function attachSecondaryInheritanceOnInitV4(
   world: SimBattleWorldV4,
   pools: EvaluatedSkillPoolsV4,

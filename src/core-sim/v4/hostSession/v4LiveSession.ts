@@ -21,6 +21,9 @@ import { createRngStreamsV4 } from '../foundation/rng.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
+import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4, type HostSkillChoiceV4 } from '../runtime/frameStepper.js';
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
@@ -131,6 +134,14 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.equippedBootLocalEd = snap.bootCarrier?.localBootEd ?? 0;
   h.bootFlat = snap.bootCarrier?.localBootFlat;
   h.clawBodyOverride = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale);
+  if (world.build.secondary.kind !== 'none') {
+    const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, Math.max(0, (h.summonCap - 6) * 20),
+      h.liveArmor, { fcr: h.globalFcrPct, ias: h.globalIasPct, weaponMass: h.weaponMainPhys });
+    h.manaRegenPerSec += passives.resonanceManaRegenFlat;
+    h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
+    h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);
+    refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
+  }
   h.bodyFlat = snap.clawBodyFlat;
 }
 
@@ -276,6 +287,24 @@ export class V4LiveRuntimeSession {
     syncWorldHeroFromV41Snapshot(this.liveWorld);
   }
 
+  refreshShellBuild(slot: any): void {
+    if (!slot || slot.isStandbyPreview) return;
+    const world = this.liveWorld;
+    const { nextBuild, changed, errors } = computeSyncedV4BuildFromHostSlotV4(slot, world.build);
+    if (!changed || errors.length) return;
+    const current = this.sessions[this.activeDomain];
+    this.sessions[this.activeDomain] = { ...current, build: nextBuild };
+    // Rebuild mastery state, never replace the current wave or rewind its RNG/clock.
+    const fresh = createFreshWorldForBuild(nextBuild, 1);
+    world.build = nextBuild;
+    world.hero = fresh.hero;
+    world.keystoneConfig = fresh.keystoneConfig;
+    world.companions = fresh.companions;
+    world.triggers = fresh.triggers;
+    world.activeAction = null;
+    world.persistentObjects.length = 0;
+    syncWorldHeroFromV41Snapshot(world);
+  }
   advanceLiveLevel(level: number): void {
     const current = this.sessions[this.activeDomain];
     const build = { ...this.liveWorld.build, level };

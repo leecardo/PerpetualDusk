@@ -15,7 +15,7 @@ import {
   finalizeItemDefenseAndDamage,
   mintRandomRunewordItem,
 } from '../../items/itemFactory.js';
-import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
+import { getPrimaryDoctrineV2, syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 
 let _detRngState = 0x20261215;
 let _logicalClockMs = 1765800000000;
@@ -386,7 +386,7 @@ export function createMaterializedHeroSlotV4(
     gambits: buildDefaultGambitsForMastery(validPri, cleanRealm === 'hardcore', 'balanced'),
     charBuild: isPioneer
       ? { str: 0, dex: 0, vit: 0, ene: 0, doctrine: doc, secDoctrine: 'A', priSkills: [0, 0, 0, 0, 0, 0], secSkills: [0, 0, 0, 0], respecTokens: 1 }
-      : { str: 45, dex: 45, vit: 195, ene: 35, doctrine: doc, secDoctrine: 'A', priSkills: [20, 20, 12, 8, 1, 1], secSkills: [8, 6, 4, 2], respecTokens: 3 },
+      : { str: 45, dex: 45, vit: 195, ene: 35, doctrine: doc, secDoctrine: 'A', allocationVersion: 1, priSkills: doc === 'A' ? [20,20,12,8,0,0] : doc === 'B' ? [20,20,0,0,12,8] : [20,20,0,0,0,0], secSkills: [8, 6, 4, 2], respecTokens: 3 },
     questRewards: isPioneer
       ? { completed: [], akaraAllStats: 0, bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 }
       : {
@@ -401,6 +401,10 @@ export function createMaterializedHeroSlotV4(
     battleTrackMode: 'expedition',
   };
   syncSlotCharBuildV2(slot);
+  if (!isPioneer && doc === 'C') {
+    const {aoe,single} = getPrimaryDoctrineV2(validPri, doc).slots;
+    slot.charBuildV2.priRanks = {[aoe.id]:12,[single.id]:8};
+  }
   return { slot, realmKey: rKey, isPioneer };
 }
 
