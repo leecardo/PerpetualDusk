@@ -16,10 +16,12 @@ import {
   HERO_SLOT_LABELS_ZH_V41,
   MERC_SLOT_LABELS_ZH_V41,
   RARITY_LABELS_ZH_V41,
+  type ClassIdV4,
   type ElementV4,
   type EquipmentInstanceV41,
   type EquipmentStatPayloadV41,
   type ItemTierV41,
+  type PrimarySlotIdV4,
   type SocketSlotStateV41,
 } from '../../core-sim';
 
@@ -39,6 +41,24 @@ export const ELEMENT_LABELS_ZH_V41: Readonly<Record<ElementV4, string>> = {
 };
 
 const VEC6_NAMES_ZH = ['物理', '火焰', '冰冷', '闪电', '毒素', '秘法'] as const;
+
+const CLASS_LABELS_ZH_V41: Readonly<Record<ClassIdV4, string>> = {
+  c1_elementalist: '元素法师',
+  c2_necromancer: '死灵术士',
+  c3_astromancer: '星界术士',
+  c4_bloodsworn: '血誓战士',
+  c5_paladin: '圣殿骑士',
+  c6_assassin: '暗影刺客',
+  c7_ranger: '逐风游侠',
+  c8_druid: '荒野德鲁伊',
+};
+
+const SLOT_SKILL_LABELS_ZH_V41: Readonly<Record<PrimarySlotIdV4, string>> = {
+  T: '战术槽技能',
+  P: '建势槽技能',
+  Q: '主攻槽技能',
+  U: '终极槽技能',
+};
 
 export function escHtmlV41(raw: unknown): string {
   return String(raw ?? '')
@@ -70,19 +90,45 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   if (p.localIasPct) lines.push(`攻击速度提高 +${Math.round(p.localIasPct)}%`);
   if (p.localCritChance) lines.push(`本地暴击率提高 +${(p.localCritChance * 100).toFixed(1)}%`);
   if (p.localBlockBonus) lines.push(`盾牌格挡率提高 +${Math.round(p.localBlockBonus * 100)}%`);
-  if (p.spellAddedFlat) {
-    p.spellAddedFlat.forEach((v, idx) => {
-      if (v > 0) lines.push(`法术附加 +${Math.round(v)} 点${VEC6_NAMES_ZH[idx]}伤害`);
+  if (p.clawBodyScale) lines.push(`野性变形兽爪基础倍率 +${Math.round(p.clawBodyScale * 100)}%`);
+  if (p.clawBodyFlat) {
+    p.clawBodyFlat.forEach((v, idx) => {
+      if (v > 0) lines.push(`野性变形兽爪附加 +${Math.round(v)} 点${VEC6_NAMES_ZH[idx]}伤害`);
     });
   }
+  if (p.spellAddedFlat) {
+    const sf = p.spellAddedFlat;
+    if (sf[1] > 0 && sf[1] === sf[2] && sf[2] === sf[3] && !sf[0] && !sf[4] && !sf[5]) {
+      lines.push(`法术附加 +${Math.round(sf[1])} 点火焰/冰冷/闪电伤害`);
+    } else if (sf[4] > 0 && sf[4] === sf[5] && !sf[0] && !sf[1] && !sf[2] && !sf[3]) {
+      lines.push(`法术附加 +${Math.round(sf[4])} 点毒素与秘法伤害`);
+    } else {
+      sf.forEach((v, idx) => {
+        if (v > 0) lines.push(`法术附加 +${Math.round(v)} 点${VEC6_NAMES_ZH[idx]}伤害`);
+      });
+    }
+  }
   if (p.globalIncByElement) {
-    p.globalIncByElement.forEach((v, idx) => {
-      if (v > 0) lines.push(`${VEC6_NAMES_ZH[idx]}伤害提高 +${Math.round(v * 100)}%`);
-    });
+    const inc = p.globalIncByElement;
+    if (inc[1] > 0 && inc[1] === inc[2] && inc[2] === inc[3] && !inc[0] && !inc[4] && !inc[5]) {
+      lines.push(`火焰/冰冷/闪电伤害提高 +${Math.round(inc[1] * 100)}%`);
+    } else if (inc[4] > 0 && inc[4] === inc[5] && !inc[0] && !inc[1] && !inc[2] && !inc[3]) {
+      lines.push(`毒素与秘法伤害提高 +${Math.round(inc[4] * 100)}%`);
+    } else {
+      inc.forEach((v, idx) => {
+        if (v > 0) lines.push(`${VEC6_NAMES_ZH[idx]}伤害提高 +${Math.round(v * 100)}%`);
+      });
+    }
   }
   if (p.globalIasPct) lines.push(`全局攻击速度 +${Math.round(p.globalIasPct)}%`);
   if (p.globalFcrPct) lines.push(`施法速度 +${Math.round(p.globalFcrPct)}%`);
+  if (p.globalFhrPct) lines.push(`快速打击恢复 +${Math.round(p.globalFhrPct)}%`);
   if (p.moveSpeedPct) lines.push(`移动速度 +${Math.round(p.moveSpeedPct)}%`);
+  if (p.globalCritChance) lines.push(`全局暴击率 +${(p.globalCritChance * 100).toFixed(1)}%`);
+  if (p.globalCritMultiBonus) lines.push(`全局暴击伤害 +${Math.round(p.globalCritMultiBonus * 100)}%`);
+  if (p.lifeOnHit) lines.push(`击中敌人回复 +${Math.round(p.lifeOnHit)} 点生命`);
+  if (p.lifeLeechPct) lines.push(`攻击伤害生命偷取 +${Number(p.lifeLeechPct.toFixed(1))}%`);
+  if (p.manaLeechPct) lines.push(`攻击伤害法力偷取 +${Number(p.manaLeechPct.toFixed(1))}%`);
   if (p.flatMaxLife) lines.push(`最大生命 +${Math.round(p.flatMaxLife)}`);
   if (p.flatMaxMana) lines.push(`最大法力 +${Math.round(p.flatMaxMana)}`);
   if (p.incMaxManaPct) lines.push(`最大法力上限 +${Math.round(p.incMaxManaPct * 100)}%`);
@@ -115,8 +161,25 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   }
   if (p.sunderElement) lines.push(`破除敌人【${ELEMENT_LABELS_ZH_V41[p.sunderElement]}】免疫（压至 95% 抗性上限）`);
   if (p.allPrimarySkills) lines.push(`所有主专精技能等级 +${p.allPrimarySkills}`);
+  if (p.classPrimarySkills) {
+    const entries = Object.entries(p.classPrimarySkills).filter(([, v]) => (v ?? 0) > 0) as [ClassIdV4, number][];
+    if (entries.length > 0) {
+      const names = entries.map(([cid]) => CLASS_LABELS_ZH_V41[cid] ?? cid).join('/');
+      lines.push(`${names}主专精技能等级 +${entries[0][1]}`);
+    }
+  }
+  if (p.primarySlotSkills) {
+    const entries = Object.entries(p.primarySlotSkills).filter(([, v]) => (v ?? 0) > 0) as [PrimarySlotIdV4, number][];
+    if (entries.length > 0) {
+      const names = entries.map(([sid]) => SLOT_SKILL_LABELS_ZH_V41[sid] ?? sid).join('/');
+      lines.push(`${names}等级 +${entries[0][1]}`);
+    }
+  }
   if (p.inheritanceSkillBonus) lines.push(`副专精传承技能等级 +${p.inheritanceSkillBonus}`);
   if (p.commandPerm) lines.push(`永久统御上限 +${p.commandPerm}`);
+  if (p.summonDamageInc) lines.push(`召唤物伤害提高 +${Math.round(p.summonDamageInc * 100)}%`);
+  if (p.summonIasPct) lines.push(`召唤物攻击速度 +${Math.round(p.summonIasPct)}%`);
+  if (p.summonLifeInc) lines.push(`召唤物最大生命 +${Math.round(p.summonLifeInc * 100)}%`);
   if (p.constructCapBonus) lines.push(`机关构装体上限 +${p.constructCapBonus}`);
   if (p.deploySpeedPct) lines.push(`召唤与布设速度 +${Math.round(p.deploySpeedPct)}%`);
   if (p.manaShieldRatio) lines.push(`法力护盾承伤分摊 +${Math.round(p.manaShieldRatio * 100)}%`);

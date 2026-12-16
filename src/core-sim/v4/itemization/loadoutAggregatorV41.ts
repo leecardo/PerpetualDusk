@@ -20,12 +20,13 @@ import {
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
-import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import type { RegisteredTriggerV4 } from '../runtime/triggerEngine.js';
 import { getEndgameCatalogEntryByIdV41, getThreePieceSetByIdV41 } from './catalogUniquesAndSetsV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { buildSunderAuthorizedMaskV41, type SunderAuthorizedMaskV41 } from './relicSatchelAndSunderV41.js';
 import { solveWearLeastFixedPointV41, type FixedPointWearResultV41 } from './wearFixedPointV41.js';
+
+export { applyCompiledLoadoutWithConservationV41 } from './loadoutConservationV41.js';
 
 export interface HandCarrierStatsV41 {
   readonly itemUid: string;
@@ -65,6 +66,15 @@ export interface CompiledLoadoutSnapshotV41 {
   readonly globalIasPct: number;
   readonly moveSpeedPct: number;
   readonly magicFindPct: number;
+  readonly lifeOnHit: number;
+  readonly lifeLeechPct: number;
+  readonly manaLeechPct: number;
+  readonly globalCritChance: number;
+  readonly globalCritMultiBonus: number;
+  readonly globalFhrPct: number;
+  readonly summonDamageInc: number;
+  readonly summonIasPct: number;
+  readonly summonLifeInc: number;
   readonly clawBodyScale: number;
   readonly clawBodyFlat: Vec6;
   readonly maxLife: number;
@@ -201,6 +211,9 @@ function deriveSatchelPermStats(satchel: RelicSatchelV41, heroLevel: number): Fo
 
 interface GlobalAccumV41 {
   spellAddedFlat: Vec6; globalIncByElement: Vec6; globalIas: number; moveSpeed: number; magicFind: number;
+  lifeOnHit: number; lifeLeechPct: number; manaLeechPct: number;
+  globalCritChance: number; globalCritMultiBonus: number; globalFhrPct: number;
+  summonDamageInc: number; summonIasPct: number; summonLifeInc: number;
   clawBodyScale: number; clawBodyFlat: Vec6; flatLife: number; flatMana: number;
   incManaPct: number; flatManaRegen: number; lifeRegen: number; flatArmor: number;
   rawRes: Vec6; maxResBonus: Vec6; physDr: number; physVuln: number; dodge: number;
@@ -216,6 +229,9 @@ interface GlobalAccumV41 {
 function createEmptyGlobalAccum(): GlobalAccumV41 {
   return {
     spellAddedFlat: ZERO6, globalIncByElement: ZERO6, globalIas: 0, moveSpeed: 0, magicFind: 0,
+    lifeOnHit: 0, lifeLeechPct: 0, manaLeechPct: 0,
+    globalCritChance: 0, globalCritMultiBonus: 0, globalFhrPct: 0,
+    summonDamageInc: 0, summonIasPct: 0, summonLifeInc: 0,
     clawBodyScale: 0, clawBodyFlat: ZERO6, flatLife: 0, flatMana: 0, incManaPct: 0,
     flatManaRegen: 0, lifeRegen: 6, flatArmor: 0, rawRes: ZERO6, maxResBonus: ZERO6,
     physDr: 0, physVuln: 0, dodge: 0, parry: 0, fcr: 0, msRatio: 0, resvEff: 0,
@@ -237,6 +253,15 @@ function absorbOnePayload(
   acc.globalIas += p.globalIasPct ?? 0;
   acc.moveSpeed += p.moveSpeedPct ?? 0;
   acc.magicFind += p.magicFindPct ?? 0;
+  acc.lifeOnHit += p.lifeOnHit ?? 0;
+  acc.lifeLeechPct += p.lifeLeechPct ?? 0;
+  acc.manaLeechPct += p.manaLeechPct ?? 0;
+  acc.globalCritChance += p.globalCritChance ?? 0;
+  acc.globalCritMultiBonus += p.globalCritMultiBonus ?? 0;
+  acc.globalFhrPct += p.globalFhrPct ?? 0;
+  acc.summonDamageInc += p.summonDamageInc ?? 0;
+  acc.summonIasPct += p.summonIasPct ?? 0;
+  acc.summonLifeInc += p.summonLifeInc ?? 0;
   acc.clawBodyScale += p.clawBodyScale ?? 0;
   acc.clawBodyFlat = addVec6(acc.clawBodyFlat, p.clawBodyFlat);
   acc.flatLife += p.flatMaxLife ?? 0;
@@ -415,6 +440,13 @@ export function compileLoadoutToBattleWorldV4(params: {
     mainHandCarrier: mhCarrier, offHandCarrier: ohCarrier, bootCarrier: btCarrier,
     spellAddedFlat: acc.spellAddedFlat, globalIncByElement: acc.globalIncByElement,
     globalIasPct: acc.globalIas, moveSpeedPct: acc.moveSpeed, magicFindPct: acc.magicFind,
+    lifeOnHit: acc.lifeOnHit, lifeLeechPct: acc.lifeLeechPct, manaLeechPct: acc.manaLeechPct,
+    globalCritChance: Math.min(0.85, Math.max(0, acc.globalCritChance)),
+    globalCritMultiBonus: Math.max(0, acc.globalCritMultiBonus),
+    globalFhrPct: Math.max(0, acc.globalFhrPct),
+    summonDamageInc: Math.max(0, acc.summonDamageInc),
+    summonIasPct: Math.max(0, acc.summonIasPct),
+    summonLifeInc: Math.max(0, acc.summonLifeInc),
     clawBodyScale: acc.clawBodyScale, clawBodyFlat: acc.clawBodyFlat,
     maxLife: derivedPools.maxLife, maxMana, nakedBaseMana: derivedPools.baseMana,
     manaRegenPerSec, lifeRegenPerSec: acc.lifeRegen, liveArmor: acc.flatArmor,
@@ -430,74 +462,4 @@ export function compileLoadoutToBattleWorldV4(params: {
     sunderElements, sunderAuthorizedMask: buildSunderAuthorizedMaskV41(sunderElements),
     selfBurnGranted: acc.selfBurn, activeSetCounts, equipmentTriggers: acc.triggers, sourceBreakdown: acc.breakdown,
   });
-}
-
-function evictOverflowSummonsLifo(world: SimBattleWorldV4, nextCap: number): void {
-  let usedCap = world.companions.filter((c) => c.summonCapCost > 0).reduce((sum, c) => sum + c.summonCapCost, 0);
-  while (usedCap > nextCap) {
-    let removeIdx = -1;
-    for (let i = world.companions.length - 1; i >= 0; i--) {
-      if (world.companions[i].summonCapCost > 0) { removeIdx = i; break; }
-    }
-    if (removeIdx < 0) break;
-    usedCap -= world.companions[removeIdx].summonCapCost;
-    world.companions.splice(removeIdx, 1);
-  }
-}
-
-export function applyCompiledLoadoutWithConservationV41(
-  world: SimBattleWorldV4,
-  snapshot: CompiledLoadoutSnapshotV41,
-  persistedEquipCooldowns: Readonly<Record<string, number>>,
-): Readonly<Record<string, number>> {
-  const h = world.hero;
-  h.maxLife = snapshot.maxLife;
-  h.life = Math.min(h.life, snapshot.maxLife);
-  h.maxMana = snapshot.maxMana;
-  h.mana = Math.min(h.mana, Math.max(0, snapshot.maxMana - h.reservedMana));
-  h.manaRegenPerSec = snapshot.manaRegenPerSec;
-  h.lifeRegenPerSec = snapshot.lifeRegenPerSec;
-  h.liveArmor = snapshot.liveArmor;
-  h.shieldBlockChance = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.blockChance : 0;
-  h.weaponParryChance = snapshot.weaponParryChance;
-  h.manaShieldRatio = snapshot.manaShieldRatio;
-  h.summonCap = snapshot.summonCap;
-  h.constructCap = snapshot.constructCap;
-  h.weaponMainPhys = snapshot.mainHandCarrier?.actionBaseKind === 'W' ? snapshot.mainHandCarrier.effectivePhys : 0;
-  h.weaponMainLocalFlatLight = snapshot.mainHandCarrier?.localFlat[3] ?? 0;
-  h.weaponOffPhys = snapshot.offHandCarrier?.actionBaseKind === 'W' ? snapshot.offHandCarrier.effectivePhys : 0;
-  h.weaponOffLocalFlatFire = snapshot.offHandCarrier?.localFlat[1] ?? 0;
-  h.equippedShieldPhys = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.effectivePhys : 0;
-  h.equippedBootPhys = snapshot.bootCarrier ? snapshot.bootCarrier.effectiveKickPhys : 0;
-  h.clawBodyOverride = (20 + 4.2 * (world.build.level - 1)) * (1 + snapshot.clawBodyScale) + snapshot.clawBodyFlat[0];
-  h.softSkills = snapshot.softSkills;
-  h.sunderAuthorized = snapshot.sunderAuthorizedMask;
-  h.sourcePenetration = snapshot.sourcePenetration;
-  h.spellAddedFlat = snapshot.spellAddedFlat;
-  h.physDrPct = snapshot.physDrPct;
-  h.physVuln = snapshot.physVuln;
-  h.effectiveResistances = snapshot.effectiveResistances;
-  h.maxResCaps = snapshot.maxResCaps;
-  h.v41DefenseWired = true;
-
-  if (snapshot.selfBurnGranted && !h.selfBurnEnabled) {
-    h.selfBurnEnabled = true;
-    h.selfBurnState = h.life / Math.max(1, h.maxLife) <= 0.20 ? 'PAUSED' : 'ACTIVE';
-  } else if (!snapshot.selfBurnGranted) {
-    h.selfBurnEnabled = false;
-    h.selfBurnState = 'INACTIVE';
-  }
-
-  evictOverflowSummonsLifo(world, snapshot.summonCap);
-  world.triggers = [...world.triggers.filter((t) => !t.triggerId.startsWith('hero:')), ...snapshot.equipmentTriggers];
-
-  const mergedIcds: Record<string, number> = {};
-  for (const [k, endF] of Object.entries(persistedEquipCooldowns)) {
-    if (endF > world.frame) mergedIcds[k] = endF;
-  }
-  for (const [k, endF] of Object.entries(world.triggerBook.personalIcdEnd)) {
-    if (endF > world.frame) mergedIcds[k] = Math.max(mergedIcds[k] ?? 0, endF);
-  }
-  Object.assign(world.triggerBook.personalIcdEnd, mergedIcds);
-  return mergedIcds;
 }

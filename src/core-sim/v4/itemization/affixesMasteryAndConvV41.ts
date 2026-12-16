@@ -1,13 +1,10 @@
 /**
- * PerpetualDusk V4.1 · Affix Family Catalog Part 2/2 (32 Families: Claw Body C, Soft Skills,
- * Mastery Loops, Stage 2 Conversions/Penetration, Summon/Construct Whitelists & Granted Procs)
- * Combined Total = 32 + 32 = 64 Strictly Scoped Affix Families + Static M1 Schema Auditor.
+ * PerpetualDusk V4.1 · Affix Family Catalog Part 2/3 & Unified 86-Family Registry
+ * Combined Total = 32 (Local/Core) + 32 (Mastery/Conv) + 22 (Progression/Chase) = 86 Scoped Affix Families.
  */
 
 import type { AffixScopeV41 } from '../contracts/index.js';
 import {
-  CATS_ALL_DEFENSE_AND_JEWELRY,
-  CATS_ARMOR_CORE,
   CATS_BOOT_K,
   CATS_CASTER_S,
   CATS_JEWELRY,
@@ -17,6 +14,7 @@ import {
   type AffixFamilyDefinitionV41,
   type FiveTierScalarRangesV41,
 } from './affixesLocalAndCoreV41.js';
+import { V41_AFFIXES_PROGRESSION_AND_CHASE_22 } from './affixesProgressionAndChaseV41.js';
 import { ALL_90_ITEM_BASES_V41 } from './basesArmorJewelryV41.js';
 import { assertNoTestFixturesInFormalListV41 } from './m0FixturesV41.js';
 
@@ -346,13 +344,18 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
   }),
 ]);
 
-export const ALL_64_AFFIX_FAMILIES_V41: readonly AffixFamilyDefinitionV41[] = Object.freeze([
+export const ALL_86_AFFIX_FAMILIES_V41: readonly AffixFamilyDefinitionV41[] = Object.freeze([
   ...V41_AFFIXES_LOCAL_AND_CORE_32,
   ...V41_AFFIXES_MASTERY_AND_CONV_32,
+  ...V41_AFFIXES_PROGRESSION_AND_CHASE_22,
 ]);
 
+export const ALL_AFFIX_FAMILIES_V41 = ALL_86_AFFIX_FAMILIES_V41;
+/** Backward-compatible symbol referencing the unified 86-family formal affix pool. */
+export const ALL_64_AFFIX_FAMILIES_V41 = ALL_86_AFFIX_FAMILIES_V41;
+
 const AFFIX_MAP_V41 = new Map<string, AffixFamilyDefinitionV41>(
-  ALL_64_AFFIX_FAMILIES_V41.map((a) => [a.affixId, a]),
+  ALL_86_AFFIX_FAMILIES_V41.map((a) => [a.affixId, a]),
 );
 
 export function getAffixFamilyByIdV41(affixId: string): AffixFamilyDefinitionV41 | undefined {
@@ -382,17 +385,17 @@ export function auditM1CatalogSchemaV41(): {
   const protoIds = new Set(ALL_90_ITEM_BASES_V41.map((b) => b.prototypeId));
   if (protoIds.size !== 30) errors.push(`Expected 30 prototypes, got ${protoIds.size}`);
 
-  if (ALL_64_AFFIX_FAMILIES_V41.length !== 64) {
-    errors.push(`Expected 64 affix families, got ${ALL_64_AFFIX_FAMILIES_V41.length}`);
+  if (ALL_86_AFFIX_FAMILIES_V41.length !== 86) {
+    errors.push(`Expected 86 affix families, got ${ALL_86_AFFIX_FAMILIES_V41.length}`);
   }
-  const affixIds = new Set(ALL_64_AFFIX_FAMILIES_V41.map((a) => a.affixId));
-  if (affixIds.size !== 64) errors.push(`Duplicate affixId detected (${affixIds.size}/64)`);
+  const affixIds = new Set(ALL_86_AFFIX_FAMILIES_V41.map((a) => a.affixId));
+  if (affixIds.size !== 86) errors.push(`Duplicate affixId detected (${affixIds.size}/86)`);
 
-  const scopeSet = new Set(ALL_64_AFFIX_FAMILIES_V41.map((a) => a.scope));
+  const scopeSet = new Set(ALL_86_AFFIX_FAMILIES_V41.map((a) => a.scope));
   for (const reqScope of REQUIRED_AFFIX_SCOPES_V41) {
     if (!scopeSet.has(reqScope)) errors.push(`Missing required affix scope: ${reqScope}`);
   }
-  for (const a of ALL_64_AFFIX_FAMILIES_V41) {
+  for (const a of ALL_86_AFFIX_FAMILIES_V41) {
     if (a.allowedCategories.length === 0) errors.push(`${a.affixId}: empty allowedCategories`);
     for (let t = 0; t < 5; t++) {
       const [lo, hi] = a.tierRanges[t];
@@ -408,7 +411,7 @@ export function auditM1CatalogSchemaV41(): {
     weaponAndOffhandCount: 54,
     armorAndJewelryCount: 36,
     prototypeCount: protoIds.size,
-    affixFamilyCount: ALL_64_AFFIX_FAMILIES_V41.length,
+    affixFamilyCount: ALL_86_AFFIX_FAMILIES_V41.length,
     errors,
   };
 }

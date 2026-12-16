@@ -260,6 +260,20 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   renderAll();
 }
 
+export function applyHeroHitSustainV4(c: any, heroSt: any, brFeel: any, hitCount: number, heroDmgSum: number): void {
+  if (heroDmgSum <= 0) return;
+  const lifeLeech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0) + (brFeel?.leechBonusPct ?? 0));
+  const loh = Math.max(0, Number(heroSt.v41_life_on_hit || 0)) * Math.max(1, hitCount);
+  if (lifeLeech > 0 || loh > 0) {
+    c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + heroDmgSum * (lifeLeech / 100) * 0.35 + loh));
+  }
+  const manaLeech = Math.max(0, Number(heroSt.mana_leech_pct || 0));
+  if (manaLeech > 0) {
+    c.hero.mana = Math.min(c.hero.maxMana, Math.round((c.hero.mana + heroDmgSum * (manaLeech / 100) * 0.22) * 10) / 10);
+    c.hero.mp = c.hero.mana;
+  }
+}
+
 function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, kit: any, alive: any[]): void {
   decayClassBuffTimersV4(c);
   const doctrine = String(kit?.doctrine || sl?.charBuild?.doctrine || 'A');
@@ -280,9 +294,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25);
   const lifePerTick = Math.max(0, Number(heroSt.v41_life_regen_per_sec || 0) / 25);
   c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + manaPerTick);
-  if (lifePerTick > 0 && c.hero.hp > 0) {
-    c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
-  }
+  if (lifePerTick > 0 && c.hero.hp > 0) c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
 
   for (const e of c.enemies) {
     if ((e._hitFlashFrames || 0) > 0) e._hitFlashFrames -= 1;
@@ -306,10 +318,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
       heroDmgSum += dmg;
     }
     const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, heroDmgSum);
-    const leech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0) + (brFeel?.leechBonusPct ?? 0));
-    if (leech > 0 && heroDmgSum > 0) {
-      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + heroDmgSum * (leech / 100) * 0.35));
-    }
+    applyHeroHitSustainV4(c, heroSt, brFeel, hitTargets.length, heroDmgSum);
     if (!loggedByClassLoop && c.tick % (totalF * 3) < totalF) {
       pushLog(`⚡ 【${c.hero.skillName}】命中 ${hitTargets[0].name}，造成 ${heroDmgSum} 点伤害！`, 'text-stone-300');
     }
@@ -333,9 +342,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   }
 
   const tickDmgSum = heroDmgSum + mercDmgSum;
-  if (tickDmgSum > 0) {
-    c.recentDmgWindow.push({ tick: c.tick, dmg: tickDmgSum, heroDmg: heroDmgSum, mercDmg: mercDmgSum });
-  }
+  if (tickDmgSum > 0) c.recentDmgWindow.push({ tick: c.tick, dmg: tickDmgSum, heroDmg: heroDmgSum, mercDmg: mercDmgSum });
   c.recentDmgWindow = c.recentDmgWindow.filter((x: any) => c.tick - x.tick <= 125);
   const winTotal = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.dmg || 0), 0);
   const winHero = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.heroDmg ?? x.dmg ?? 0), 0);

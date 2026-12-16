@@ -44,6 +44,7 @@ export function simulateEquipmentSwapV41(
 
 export function measureLoadoutBenefitV41(session: V41SessionState, snap: CompiledLoadoutSnapshotV41): LoadoutBenefitV41 {
   const build = session.build;
+  const isSummoner = build.primaryMasteryId === '2A' || build.primaryMasteryId === '8C';
   const plan = compileBuildV4({ build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
   const pools = evaluateSkillPoolsV4(build, snap.softSkills);
@@ -61,6 +62,8 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
   };
   const resistance = session.difficulty === 'normal' ? 8 : session.difficulty === 'nightmare' ? 22 : 45;
   const targetRes: Vec6 = [resistance, resistance, resistance, resistance, resistance, resistance];
+  const summonOffMult = (isSummoner || snap.commandPerm > 0)
+    ? 1 + (snap.summonDamageInc + snap.summonIasPct / 100 * 0.65) * (isSummoner ? 1 : 0.35) : 1;
   let damagePerSecond = 0;
   // shortcut: fixed-target skill throughput, not a full rotation/AI simulation; use replay sampling for exact encounter rankings.
   for (const slot of ['P', 'Q', 'T', 'U'] as const) {
@@ -81,13 +84,15 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     }).mitigation?.totalMitigatedDamage ?? 0;
     const kind = components[0]?.baseKind ?? 'S';
     const action = resolveIsolatedActionBaseV4(kind, actor);
-    const critChance = Math.min(0.75, Math.max(0, action.baseCritChance));
+    const critChance = Math.min(0.75, Math.max(0, action.baseCritChance + snap.globalCritChance));
+    const critHit = hit(true) * (1 + snap.globalCritMultiBonus * 0.65);
     const frames = skill.timeDomain === 'construct_deploy' ? computeDeployFramesV4(skill.baseFrames, snap.deploySpeedPct)
       : Math.max(4, skill.baseFrames + action.actionFrames - (kind === 'S' ? 14 : kind === 'C' ? 9 : kind === 'K' ? 10 : 11));
     const cycle = Math.max(frames, skill.baseCooldownFrames, 1);
     const manaDemand = skill.manaCost * 25 / cycle;
-    const sustain = manaDemand > 0 ? Math.min(1, (snap.manaRegenPerSec + snap.maxMana / 20) / manaDemand) : 1;
-    damagePerSecond += (hit(false) * (1 - critChance) + hit(true) * critChance) * 25 / cycle * sustain;
+    const manaRecover = snap.manaRegenPerSec + snap.maxMana / 20 + (kind !== 'S' ? snap.manaLeechPct * 0.45 : 0);
+    const sustain = manaDemand > 0 ? Math.min(1, manaRecover / manaDemand) : 1;
+    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * 25 / cycle * sustain;
   }
   const penalty = session.difficulty === 'torment' ? 120 : session.difficulty === 'hell' ? 100 : session.difficulty === 'nightmare' ? 40 : 0;
   const incoming: Vec6 = [40, 15, 15, 15, 15, 0];
@@ -100,8 +105,11 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
   }).totalMitigatedDamage;
   const avoidance = (1 - Math.min(0.6, snap.dodgeChance)) * (1 - Math.min(0.5, snap.weaponParryChance))
     * (1 - (snap.offHandCarrier?.blockChance ?? 0));
-  const effectiveLife = (snap.maxLife + Math.min(snap.maxLife * snap.manaShieldRatio, snap.maxMana) + snap.lifeRegenPerSec * 5)
-    * 100 / Math.max(1, mitigated * avoidance);
+  const sustainPool = snap.lifeOnHit * 3.2 + damagePerSecond * (snap.lifeLeechPct / 100) * 0.12
+    + (isSummoner ? snap.maxLife * snap.summonLifeInc * 0.2 : 0);
+  const fhrFactor = 1 + Math.min(0.25, snap.globalFhrPct * 0.004);
+  const effectiveLife = (snap.maxLife + Math.min(snap.maxLife * snap.manaShieldRatio, snap.maxMana) + snap.lifeRegenPerSec * 5 + sustainPool)
+    * fhrFactor * 100 / Math.max(1, mitigated * avoidance);
   return { damagePerSecond, effectiveLife };
 }
 export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {

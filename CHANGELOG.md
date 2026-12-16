@@ -1,3 +1,8 @@
+## v4.1.0.8-phase2 (Stratified 86-Affix Pool, Progressive alvl Gating, Caster/Chase/Sustain & Full Mastery Symmetry)
+- **蓝黄与精铸词缀池由 64 组扩充至 86 组（按 `alvl` 双层渐进解锁）**：遵循「易于上手、难于精通」曲线，普通前期（`Lv.1~18`）仅解锁直觉手感词缀（战靴 `%FRW` 移速、武器/手套/戒指击中回血 `LoH`、战靴物理踢击点伤、防具/盾牌 `%FHR` 打击恢复），确保低级词缀池干净不稀释；噩梦起（`Lv.24+`）渐进解锁高阶构筑与暗黑追逐词缀。
+- **补齐法系蓝黄武器词缀与经典手感/续航追逐词缀**：为短杖、长杖、法球及施法部位新增火/冰/电与秘法/毒素两系 `%伤害提高` 及 `法术附加点伤`；补齐手套/箭袋/项链全局攻速 `%IAS`、攻击生命偷取与法力偷取（双吸）、全局暴击率+暴击伤害、以及 `%MF` 魔法寻宝率，并完整接入实时战斗命中回血/回蓝（`applyHeroHitSustainV4`）与流派收益评估器。
+- **补全专精机制对称词缀与非套利工坊精铸闭环**：新增冰冷/闪电/毒素三系野性变形兽爪点伤（凑齐五系兽爪）、战靴火焰+闪电踢击点伤、`%召唤物伤害/攻速/生命坚韧` 复合词缀、二阶 `物理→秘法` 转伤，以及最大冰抗/电抗/毒抗上限（`+1%~+5%`）；全部 86 组词缀均通过 W01 定向精铸耗散非套利证明（`Psi(S)`）、装备中文词条渲染与悬停属性对比差值验收。
+
 ## v4.1.0.7-phase1 (P0 Five-Carrier Combat Bridge, Soft-Skill Domains, 6-Element Pierce & Class Skill Whitelists)
 - **五大隔离动作载体（W/S/B/K/C）实战与面板全链路打通**：新增零 DOM 桥接模块 `v41BridgeCombatProjectionV4.ts`，彻底解决此前实时战斗仅读取 `mainHandCarrier.effectivePhys` 的断层。圣盾裁决（`offHandCarrier` 盾击底伤+护甲协同+格挡）、凤凰武学（爪击攒球+`bootCarrier` 战靴踢伤释放与靴速）、野性变形（`clawBodyScale` 兽爪倍率与 `clawBodyFlat` 物理/元素点伤）、七大法系专精（纯法术等级基准 + `spellAddedFlat` 法术平伤，消除拿高底伤物理剑法伤反超短杖的问题）以及双持副手武器与兵刃元素平伤（`localFlat`）现已 1:1 计入实战秒伤、角色面板与装备悬停对比徽标。
 - **三系职业技能、槽位专精与传承软等级全面生效**：`classSkills`（+1~3 本职技能）、`primarySlotSoft`（建势 P / 主攻 Q 等槽位软等级）与 `inheritanceSpecificSoft`（副系传承技艺软等级）现已完整映射至角色技能树 `实战 Lv.X`、副专精跨界技等级与实时战斗技能成长乘区。

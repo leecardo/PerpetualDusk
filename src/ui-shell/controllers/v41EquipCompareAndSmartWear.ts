@@ -128,6 +128,8 @@ function collectSnapshotDeltas(
   const resAfter = sumVec(after.uncappedResistances, 1, 4);
   const iasBefore = before.globalIasPct + (before.mainHandCarrier?.localIasPct ?? 0) + (before.bootCarrier?.localBootIasPct ?? 0);
   const iasAfter = after.globalIasPct + (after.mainHandCarrier?.localIasPct ?? 0) + (after.bootCarrier?.localBootIasPct ?? 0);
+  const critBefore = (before.globalCritChance + (before.mainHandCarrier?.localCritChance ?? 0)) * 100;
+  const critAfter = (after.globalCritChance + (after.mainHandCarrier?.localCritChance ?? 0)) * 100;
 
   const priSkBefore = (before.softSkills.allSkills ?? 0) + (before.softSkills.classSkills?.[primaryClassId] ?? 0);
   const priSkAfter = (after.softSkills.allSkills ?? 0) + (after.softSkills.classSkills?.[primaryClassId] ?? 0);
@@ -146,12 +148,17 @@ function collectSnapshotDeltas(
   pushIf(formatDeltaBadge('兽爪基伤', clawAfter - clawBefore));
   pushIf(formatDeltaBadge('法术点伤', spellAfter - spellBefore));
   pushIf(formatDeltaBadge('伤害加成', incAfter - incBefore, '%'));
+  pushIf(formatDeltaBadge('暴击率', critAfter - critBefore, '%', 1));
+  pushIf(formatDeltaBadge('暴击伤害', (after.globalCritMultiBonus - before.globalCritMultiBonus) * 100, '%'));
   pushIf(formatDeltaBadge('主修技能', priSkAfter - priSkBefore, '级'));
   pushIf(formatDeltaBadge('专精槽位', slotSkSum(after) - slotSkSum(before), '级'));
   pushIf(formatDeltaBadge('传承技艺', (after.softSkills.inheritanceSpecificSoft ?? 0) - (before.softSkills.inheritanceSpecificSoft ?? 0), '级'));
   pushIf(formatDeltaBadge('本源穿透', penAfter - penBefore, '%'));
   pushIf(formatDeltaBadge('生命', after.maxLife - before.maxLife));
   pushIf(formatDeltaBadge('法力', after.maxMana - before.maxMana));
+  pushIf(formatDeltaBadge('击回', after.lifeOnHit - before.lifeOnHit));
+  pushIf(formatDeltaBadge('吸血', after.lifeLeechPct - before.lifeLeechPct, '%', 1));
+  pushIf(formatDeltaBadge('吸蓝', after.manaLeechPct - before.manaLeechPct, '%', 1));
   pushIf(formatDeltaBadge('护甲', after.liveArmor - before.liveArmor));
   pushIf(formatDeltaBadge('四抗总和', resAfter - resBefore, '%'));
   pushIf(formatDeltaBadge('格挡', blkAfter - blkBefore, '%'));
@@ -159,11 +166,14 @@ function collectSnapshotDeltas(
   pushIf(formatDeltaBadge('法盾', (after.manaShieldRatio - before.manaShieldRatio) * 100, '%'));
   pushIf(formatDeltaBadge('攻速', iasAfter - iasBefore, '%'));
   pushIf(formatDeltaBadge('施法', after.globalFcrPct - before.globalFcrPct, '%'));
+  pushIf(formatDeltaBadge('打击恢复', after.globalFhrPct - before.globalFhrPct, '%'));
+  pushIf(formatDeltaBadge('召唤增伤', (after.summonDamageInc - before.summonDamageInc) * 100, '%'));
   pushIf(formatDeltaBadge('布设速度', after.deploySpeedPct - before.deploySpeedPct, '%'));
   pushIf(formatDeltaBadge('统御', after.commandPerm - before.commandPerm));
   pushIf(formatDeltaBadge('机关容量', after.constructCap - before.constructCap));
   pushIf(formatDeltaBadge('移速', after.moveSpeedPct - before.moveSpeedPct, '%'));
   pushIf(formatDeltaBadge('物减', (after.physDrPct - before.physDrPct) * 100, '%'));
+  pushIf(formatDeltaBadge('寻宝', after.magicFindPct - before.magicFindPct, '%'));
   return badges;
 }
 

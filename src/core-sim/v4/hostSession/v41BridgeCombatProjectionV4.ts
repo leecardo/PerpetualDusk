@@ -10,7 +10,6 @@ import {
   type ConversionEdgeSpecV4,
   type ElementV4,
   type PrimarySlotIdV4,
-  type Vec6,
 } from '../contracts/index.js';
 import {
   getThreePieceSetByIdV41,
@@ -222,7 +221,11 @@ export function applyV41FullOverlayToHeroStatsV4(
     Number(st.increased_attack_speed || 0) + snap.globalIasPct + resolveEffectiveLocalIasV41(snap, mCode),
   );
   st.faster_run_walk = Math.round(Number(st.faster_run_walk || 0) + snap.moveSpeedPct);
+  st.faster_hit_recovery = Math.round(Number(st.faster_hit_recovery || 0) + snap.globalFhrPct);
   st.v41_move_speed_pct = Math.round(snap.moveSpeedPct);
+  st.v41_life_on_hit = Math.round(snap.lifeOnHit);
+  st.life_leech_pct = Number((Number(st.life_leech_pct || 0) + snap.lifeLeechPct).toFixed(2));
+  st.mana_leech_pct = Number((Number(st.mana_leech_pct || 0) + snap.manaLeechPct).toFixed(2));
   st.damage_reduced_pct = Math.max(-50, Math.min(50, Math.round((snap.physDrPct - snap.physVuln) * 100)));
   st.v41_phys_vuln_pct = Math.round(snap.physVuln * 100);
 
@@ -248,13 +251,18 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.v41_summon_cap = snap.summonCap;
   st.v41_construct_cap = snap.constructCap;
   st.v41_deploy_speed_pct = Math.round(snap.deploySpeedPct);
+  st.v41_summon_dmg_inc_pct = Math.round(snap.summonDamageInc * 100);
+  st.v41_summon_ias_pct = Math.round(snap.summonIasPct);
+  st.v41_summon_life_inc_pct = Math.round(snap.summonLifeInc * 100);
   st.summon_pack_power_pct = Math.round(
-    Number(st.summon_pack_power_pct || 0) + snap.commandPerm * 0.65 + Math.max(0, snap.summonCap - 4) * 9,
+    Number(st.summon_pack_power_pct || 0) + snap.commandPerm * 0.65 + Math.max(0, snap.summonCap - 4) * 9 +
+    snap.summonDamageInc * 100 + snap.summonIasPct * 0.8 + snap.summonLifeInc * 35,
   );
 
   const mhCrit = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localCritChance : 0;
   const ohCrit = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localCritChance * 0.5 : 0;
-  st.crit_deadly_pct = Math.min(95, Math.round(Number(st.crit_deadly_pct || 8) + (mhCrit + ohCrit) * 100));
+  st.crit_deadly_pct = Math.min(95, Math.round(Number(st.crit_deadly_pct || 8) + (mhCrit + ohCrit + snap.globalCritChance) * 100));
+  st.v41_crit_multi_bonus_pct = Math.round(snap.globalCritMultiBonus * 100);
   st.magic_find = Math.round(50 + snap.magicFindPct);
   st.v41DisabledSlotCount = snap.heroWear.disabledSlots.length;
 
@@ -427,10 +435,11 @@ export function computeV41AwareHeroSkillHitV4(params: {
   }
 
   let domainMult = 1.0;
-  if (mCode === '2A' || mCode === '8C' || snap.commandPerm > 0) {
+  if (mCode === '2A' || mCode === '8C' || snap.commandPerm > 0 || snap.summonDamageInc > 0) {
     const isPureSummon = mCode === '2A' || mCode === '8C';
-    domainMult *= 1 + snap.commandPerm * (isPureSummon ? 0.0065 : 0.0025) +
-      Math.max(0, snap.summonCap - 4) * (isPureSummon ? 0.09 : 0.03);
+    const sumFerocity = 1 + (snap.summonDamageInc + (snap.summonIasPct / 100) * 0.65) * (isPureSummon ? 1.0 : 0.35);
+    domainMult *= (1 + snap.commandPerm * (isPureSummon ? 0.0065 : 0.0025) +
+      Math.max(0, snap.summonCap - 4) * (isPureSummon ? 0.09 : 0.03)) * sumFerocity;
   }
   if (mCode === '6A' || snap.constructCap > 6 || snap.deploySpeedPct > 0) {
     const isConstruct = mCode === '6A';
@@ -441,9 +450,10 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const variance = 0.88 + ((nextDetUint32V4() % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;
   const basePower = (12 + lvl * 5.2 + mitigatedTotal * 1.48) * slotMult * inhMult * domainMult * variance * shapeFactor;
-  const isCrit = (nextDetUint32V4() % 100) < Math.min(80, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
+  const isCrit = (nextDetUint32V4() % 100) < Math.min(85, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
+  const critMult = 1.55 + Math.max(0, snap.globalCritMultiBonus);
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));
-  return Math.max(10, Math.round(basePower * subMult * (isCrit ? 1.55 : 1.0)));
+  return Math.max(10, Math.round(basePower * subMult * (isCrit ? critMult : 1.0)));
 }
 
 export function applyV41HeroIncomingHitDefenseV4(

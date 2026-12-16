@@ -118,6 +118,15 @@ export interface EquipmentStatPayloadV41 {
   readonly globalIasPct?: number;
   readonly moveSpeedPct?: number;
   readonly magicFindPct?: number;
+  readonly lifeOnHit?: number;
+  readonly lifeLeechPct?: number;
+  readonly manaLeechPct?: number;
+  readonly globalCritChance?: number;
+  readonly globalCritMultiBonus?: number;
+  readonly globalFhrPct?: number;
+  readonly summonDamageInc?: number;
+  readonly summonIasPct?: number;
+  readonly summonLifeInc?: number;
   readonly onBlockHealFlat?: number;
   readonly heatGenEfficiencyPct?: number;
   readonly heatDissipationPct?: number;
