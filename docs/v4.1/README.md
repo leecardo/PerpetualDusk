@@ -13,6 +13,7 @@
 | [04 路线与验收](04_V4_1_IMPLEMENTATION_ROADMAP_AND_VALIDATION.md) | M0～M4分阶段推进、先纵向闭环后扩量、M13～M22精确黄金向量、状态/存储/浏览器门禁、安全退役旧代码 |
 | [05 职业与技能历史审查](05_V4_CLASSES_SKILLS_AUDIT_AND_OPTIMIZATION_ROADMAP.md) | 基线 `94108c2` 的专精、技能与成长曲线审查 |
 | [06 实战审查与升级路线图](06_V4_1_LIVE_COMBAT_AUDIT_AND_UPGRADE_ROADMAP.md) | 基线 `b2d3cda`；v4.1.0.12～v4.1.0.16 佣兵救护、战斗结算、专精构筑、装备、掉落与分版验收 |
+| [07 单活标签页与安全接管](07_single_active_tab_lease_lock_design.md) | A-Lite 开发规范（待实施）：排他锁、待机与协商移交、存档失败处理、平台降级及 TL-01～14 验收 |
 
 ## 工程红线速查
 
