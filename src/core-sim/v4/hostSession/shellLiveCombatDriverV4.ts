@@ -442,7 +442,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
-  if (stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, alive)) return;
+  if (stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive)) return;
 
   w.hero.life = Math.round(c.hero.hp);
   w.hero.maxLife = c.hero.maxHp;

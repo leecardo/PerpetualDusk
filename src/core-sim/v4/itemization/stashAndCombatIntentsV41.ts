@@ -23,6 +23,7 @@ import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { ALL_24_RUNES_V41 } from './runesV41.js';
+import { simulateMercEquipmentSwapV41 } from './mercProjectionV41.js';
 import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
 
 export const BAG_CAPACITY_V41 = 48 as const;
@@ -467,4 +468,36 @@ export function applyStashOrCombatIntentV41(
   }
 
   return applySettleWaveLoot(cur, intent);
+}
+
+export function applyEquipMercItemIntentV41(
+  cur: V41SessionState,
+  itemUid: string,
+  targetSlot: MercEquipSlotV41,
+  catalog: ItemCatalogLookupV41,
+): { readonly next?: V41SessionState; readonly errorCode?: string } {
+  const inBag = cur.inventory.some((x) => x.itemUid === itemUid);
+  const fromStash = !inBag && Boolean((cur.stash ?? []).some((x) => x.itemUid === itemUid));
+  const source = fromStash ? (cur.stash ?? []) : cur.inventory;
+  const cand = source.find((x) => x.itemUid === itemUid);
+  if (!cand) return { errorCode: 'ITEM_NOT_IN_INVENTORY' };
+  const prevEq = cur.mercEquippedBySlot[targetSlot];
+  const { nextMerc, displacedExtraSlot } = simulateMercEquipmentSwapV41(cur.mercEquippedBySlot, cand, targetSlot, catalog);
+  const extraPrev = displacedExtraSlot ? cur.mercEquippedBySlot[displacedExtraSlot] : undefined;
+  const remaining = source.filter((x) => x.itemUid !== itemUid);
+  if (prevEq) remaining.push(prevEq);
+  if (extraPrev) {
+    const cap = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
+    if (remaining.length >= cap) return { errorCode: 'TWO_HAND_OFFHAND_CONFLICT' };
+    remaining.push(extraPrev);
+  }
+  const capAfter = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
+  if (remaining.length > capAfter) return { errorCode: fromStash ? 'STASH_CAPACITY_FULL' : 'BAG_CAPACITY_FULL' };
+  return {
+    next: {
+      ...cur,
+      ...(fromStash ? { stash: remaining } : { inventory: remaining }),
+      mercEquippedBySlot: nextMerc,
+    },
+  };
 }

@@ -99,7 +99,8 @@ export function simulateMercEquipmentSwapV41(
   const mw = nextMerc.mercWeapon && catalog.getBaseById(nextMerc.mercWeapon.baseId);
   const mo = nextMerc.mercOffHand && catalog.getBaseById(nextMerc.mercOffHand.baseId);
   const quiverPair = (mw?.category === 'bow' || mw?.category === 'heavy_crossbow') && mo?.category === 'quiver';
-  if (mw?.twoHanded && mo && !quiverPair) {
+  const illegalQuiver = Boolean(mw && mo?.category === 'quiver' && !quiverPair);
+  if ((mw?.twoHanded && mo && !quiverPair) || illegalQuiver) {
     displacedExtraSlot = targetSlot === 'mercOffHand' ? 'mercWeapon' : 'mercOffHand';
     delete nextMerc[displacedExtraSlot];
   }

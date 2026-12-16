@@ -37,6 +37,7 @@ import {
   applyBuyVendorBaseIntentV41,
   BAG_CAPACITY_V41,
   applyClaimExpeditionDropIntentV41,
+  applyEquipMercItemIntentV41,
   applyStashOrCombatIntentV41,
   isStashOrCombatIntentV41,
   type StashAndCombatIntentV41,
@@ -303,7 +304,13 @@ function applyIntentToClonedSession(
       const mh = catalog.getBaseById(mainHand.baseId);
       const oh = catalog.getBaseById(offHand.baseId);
       const compatible = (mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh?.category === 'quiver';
-      if (mh?.twoHanded && !compatible) {
+      const throwSet = new Set(['javelin', 'throwing_knife', 'throwing_axe']);
+      const badThrow = Boolean(
+        mh && oh && oh.actionBaseKind === 'W' && (throwSet.has(mh.category) || throwSet.has(oh.category)) &&
+        !(mh.category === 'throwing_knife' && oh.category === 'throwing_knife') &&
+        !(mh.category === 'throwing_axe' && oh.category === 'throwing_axe'),
+      );
+      if ((mh?.twoHanded && !compatible) || badThrow) {
         const extra = intent.targetSlot === 'mainHand' ? 'offHand' : 'mainHand';
         remaining.push(equippedBySlot[extra]!);
         delete equippedBySlot[extra];
@@ -329,20 +336,7 @@ function applyIntentToClonedSession(
     if (l) nextEq.ringRight = l; else delete nextEq.ringRight;
     return { next: { ...cur, equippedBySlot: nextEq } };
   }
-  if (intent.kind === 'equip_merc_item') {
-    const idx = cur.inventory.findIndex((x) => x.itemUid === intent.itemUid);
-    if (idx < 0) return { errorCode: 'ITEM_NOT_IN_INVENTORY' };
-    const prevEq = cur.mercEquippedBySlot[intent.targetSlot];
-    const { nextMerc, displacedExtraSlot } = simulateMercEquipmentSwapV41(cur.mercEquippedBySlot, cur.inventory[idx], intent.targetSlot, catalog);
-    const extraPrev = displacedExtraSlot ? cur.mercEquippedBySlot[displacedExtraSlot] : undefined;
-    const nextInv = cur.inventory.filter((_, i) => i !== idx);
-    if (prevEq) nextInv.push(prevEq);
-    if (extraPrev) {
-      if (nextInv.length >= BAG_CAPACITY_V41) return { errorCode: 'TWO_HAND_OFFHAND_CONFLICT' };
-      nextInv.push(extraPrev);
-    }
-    return { next: { ...cur, inventory: nextInv, mercEquippedBySlot: nextMerc } };
-  }
+  if (intent.kind === 'equip_merc_item') return applyEquipMercItemIntentV41(cur, intent.itemUid, intent.targetSlot, catalog);
   if (intent.kind === 'equip_relic') {
     if (cur.relicSatchel.equippedRelics.some((r) => r.relicUid === intent.relic.relicUid)) return { errorCode: 'DUPLICATE_RELIC_UID' };
     return { next: { ...cur, relicSatchel: { ...cur.relicSatchel, equippedRelics: [...cur.relicSatchel.equippedRelics, intent.relic] } } };

@@ -222,6 +222,7 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>)
   st.dmg = [Math.round(mercProj.weaponEffectivePhys * 0.85), Math.round(mercProj.weaponEffectivePhys * 1.18)];
   st.v41EstimatedDps = mercProj.estimatedDps;
   st.v41AttackFrames = mercProj.attackFrames;
+  st.v41BlockPct = Math.round(mercProj.blockChance * 100);
   st.v41AllyAuraCount = mercProj.allyAuraCount;
 }
 

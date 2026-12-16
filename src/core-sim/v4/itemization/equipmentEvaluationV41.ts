@@ -35,7 +35,13 @@ export function simulateEquipmentSwapV41(
   const mh = nextEquipped.mainHand && catalog.getBaseById(nextEquipped.mainHand.baseId);
   const oh = nextEquipped.offHand && catalog.getBaseById(nextEquipped.offHand.baseId);
   const quiverPair = (mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh?.category === 'quiver';
-  if (mh?.twoHanded && oh && !quiverPair) {
+  const throwSet = new Set(['javelin', 'throwing_knife', 'throwing_axe']);
+  const badThrow = Boolean(
+    mh && oh && oh.actionBaseKind === 'W' && (throwSet.has(mh.category) || throwSet.has(oh.category)) &&
+    !(mh.category === 'throwing_knife' && oh.category === 'throwing_knife') &&
+    !(mh.category === 'throwing_axe' && oh.category === 'throwing_axe'),
+  );
+  if ((mh?.twoHanded && oh && !quiverPair) || badThrow) {
     displacedExtraSlot = slot === 'offHand' ? 'mainHand' : 'offHand';
     delete nextEquipped[displacedExtraSlot];
   }

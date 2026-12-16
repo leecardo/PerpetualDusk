@@ -103,7 +103,7 @@ function stepTacticalPotionsAndEscapeV4(c: any, chronicle: any, sl: any, posture
   return false;
 }
 
-export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, alive: any[]): boolean {
+export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[]): boolean {
   const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
   const postureTakenMult = postureNow === 'speed' ? 1.10 : postureNow === 'survival' ? 0.88 : 1.0;
   const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
@@ -121,7 +121,11 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
       const hitMerc = c.merc.hp > 0 && (nextDetUint32V4() % 100) < 72;
       const rawHit = Math.max(1, Math.round((e.atkDmg || 4) * drMult));
       if (hitMerc) {
-        c.merc.hp = Math.max(0, c.merc.hp - rawHit);
+        const mBlk = Math.min(75, Math.max(0, Number(mercSt?.v41BlockPct || 0)));
+        if (mBlk > 0 && (nextDetUint32V4() % 100) < mBlk) continue;
+        const mDr = Math.max(0, Math.min(50, Number(mercSt?.damage_reduced_pct || 0)));
+        const mHit = Math.max(1, Math.round((e.atkDmg || 4) * (1 - mDr / 100)));
+        c.merc.hp = Math.max(0, c.merc.hp - mHit);
         if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
       } else {
         applyV41HeroIncomingHitDefenseV4(c, effectiveHeroSt, rawHit);

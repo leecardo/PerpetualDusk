@@ -21,6 +21,7 @@ export interface HardLoadoutErrorV41 {
     | 'WRONG_EQUIP_SLOT'
     | 'SOCKET_BOUNDS_EXCEEDED'
     | 'TWO_HAND_OFFHAND_CONFLICT'
+    | 'QUIVER_REQUIRES_BOW_OR_XBOW'
     | 'MAIN_HAND_SHIELD_FORBIDDEN'
     | 'UNARMED_SHIELD_UNAUTHORIZED'
     | 'DUAL_CROSSBOW_UNAUTHORIZED'
@@ -227,12 +228,18 @@ export function validateLoadoutHardConstraintsV41(params: {
     if (!base.allowedMercSlots?.includes(mSlot)) {
       errors.push({ code: 'WRONG_EQUIP_SLOT', slotOrField: mSlot, message: `${base.label} 不可穿戴于佣兵槽 ${mSlot}` });
     }
+    if (it.sockets.length > Math.min(it.maxSockets, base.maxSockets)) {
+      errors.push({ code: 'SOCKET_BOUNDS_EXCEEDED', slotOrField: mSlot, message: `${mSlot} 孔数越界` });
+    }
   }
 
   const mw = params.mercEquippedBySlot.mercWeapon && catalog.getBaseById(params.mercEquippedBySlot.mercWeapon.baseId);
   const mo = params.mercEquippedBySlot.mercOffHand && catalog.getBaseById(params.mercEquippedBySlot.mercOffHand.baseId);
-  if (mw?.twoHanded && mo && !((mw.category === 'bow' || mw.category === 'heavy_crossbow') && mo.category === 'quiver')) {
+  const mercQuiverPair = (mw?.category === 'bow' || mw?.category === 'heavy_crossbow') && mo?.category === 'quiver';
+  if (mw?.twoHanded && mo && !mercQuiverPair) {
     errors.push({ code: 'TWO_HAND_OFFHAND_CONFLICT', slotOrField: 'mercOffHand', message: '随从双手武器物理占位冲突（仅弓与重弩可搭配箭袋）' });
+  } else if (mw && mo?.category === 'quiver' && !mercQuiverPair) {
+    errors.push({ code: 'QUIVER_REQUIRES_BOW_OR_XBOW', slotOrField: 'mercOffHand', message: '随从箭袋仅可搭配猎弓或重弩' });
   }
   checkHeroHandOccupancy(params.equippedBySlot, catalog, params, errors);
   checkUniqueFacetsOnEquipped(HERO_EQUIP_SLOTS_V41.map((s) => [s, params.equippedBySlot[s]]), 'hero', errors);
