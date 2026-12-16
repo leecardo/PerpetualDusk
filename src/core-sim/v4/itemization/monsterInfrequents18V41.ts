@@ -148,7 +148,7 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
     ['v41_aff_local_shield_ed', 'v41_aff_local_shield_ias'],
     '定向词条：盾击附加 +32 局部物理伤且格挡回血 +34',
     { localFlat: [32, 0, 0, 0, 0, 0] as const, onBlockHealFlat: 34 },
-    '5B 空手或单手持盾盾击高上限可锻造盾牌底材',
+    '圣盾裁决空手或单手持盾高上限可锻造盾牌底材',
   ),
   mkMi(
     'v41_mi_6A_nightblade_claw', '特绿·影织机关战爪', 'c6_assassin', '6A',
@@ -180,7 +180,7 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_crit'],
     '定向词条：回旋弹道提速 +20% 且物理/闪电穿透 +6%',
     { projectileSpeedPct: 20, sourcePenetration: [6, 0, 0, 6, 0, 0] as const },
-    '7B 成对投掷核心可锻造飞斧，支持双持同款或配《朔风双子折返刃》',
+    '裂变投掷核心可锻造飞斧，支持双持同款或配《朔风双子折返刃》',
   ),
   mkMi(
     'v41_mi_8A_stormroot_club', '特绿·雷根古树长杖', 'c8_druid', '8A',

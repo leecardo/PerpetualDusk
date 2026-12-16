@@ -38,8 +38,8 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterWhite" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
-          <div className="font-semibold text-stone-200">自动分解普通无孔/1孔白板</div>
-          <div className="text-[11px] text-stone-400">自动保护：≥2 孔底材、无形 (Ethereal)、超强 (Superior)、暗金、套装、手工与符文之语</div>
+          <div className="font-semibold text-stone-200">自动分解普通无孔/1孔及非符语灰白底材</div>
+          <div className="text-[11px] text-stone-400">V4.1 全部 36 条符文之语均为 2~4 孔，1 孔白材无锻造价值（自动保护 ≥2 孔合法符语底材、暗金、套装、特绿与橙装）</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
@@ -60,6 +60,13 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
 
     <div className="space-y-2 border-t border-stone-800 pt-2.5">
       <div className="text-[11px] font-semibold text-amber-200/90">辨识与入库自动化</div>
+      <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-emerald-800/60 cursor-pointer">
+        <input id="chkAutoStashValuableBases" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
+        <div>
+          <div className="font-semibold text-emerald-200">有价值符语底材自动入库</div>
+          <div className="text-[11px] text-stone-400">掉落 ≥2 孔合法符语灰白底材时直接存入同域共享仓库，不占用 48 格随身背包</div>
+        </div>
+      </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkAutoIdentify" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
@@ -235,24 +242,24 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           <option value="expert">专家模式（永久死亡）</option>
         </select>
         <select id="selV41MasteryId" aria-label="职业与流派专精" className="min-h-[34px] w-full px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
-          <option value="1A">元素法师 · 1A 雷霆秘术</option>
-          <option value="1B">元素法师 · 1B 冰火塑能</option>
-          <option value="2A">死灵法师 · 2A 亡灵统御</option>
-          <option value="2B">死灵法师 · 2B 瘟疫遗骸</option>
-          <option value="3A">星界术士 · 3A 星轨运转</option>
-          <option value="3B">星界术士 · 3B 引力坍缩</option>
-          <option value="4A">血誓战士 · 4A 双刃狂舞</option>
-          <option value="4B">血誓战士 · 4B 沸血狂战</option>
-          <option value="4C">血誓战士 · 4C 破军巨武</option>
-          <option value="5A">圣辉骑士 · 5A 神圣祝锤</option>
-          <option value="5B">圣辉骑士 · 5B 圣盾裁决</option>
-          <option value="6A">暮影刺客 · 6A 机关诡术</option>
-          <option value="6B">暮影刺客 · 6B 凤凰武学</option>
-          <option value="7A">逐风游侠 · 7A 穿云箭术</option>
-          <option value="7B">逐风游侠 · 7B 裂变投掷</option>
-          <option value="8A">荒野德鲁伊 · 8A 自然灾变</option>
-          <option value="8B">荒野德鲁伊 · 8B 野性变形</option>
-          <option value="8C">荒野德鲁伊 · 8C 野兽统御</option>
+          <option value="1A">元素法师 · 雷霆秘术</option>
+          <option value="1B">元素法师 · 冰火塑能</option>
+          <option value="2A">死灵法师 · 亡灵统御</option>
+          <option value="2B">死灵法师 · 瘟疫遗骸</option>
+          <option value="3A">星界术士 · 星轨运转</option>
+          <option value="3B">星界术士 · 引力坍缩</option>
+          <option value="4A">血誓战士 · 双刃狂舞</option>
+          <option value="4B">血誓战士 · 沸血狂战</option>
+          <option value="4C">血誓战士 · 破军巨武</option>
+          <option value="5A">圣辉骑士 · 神圣祝锤</option>
+          <option value="5B">圣辉骑士 · 圣盾裁决</option>
+          <option value="6A">暮影刺客 · 机关诡术</option>
+          <option value="6B">暮影刺客 · 凤凰武学</option>
+          <option value="7A">逐风游侠 · 穿云箭术</option>
+          <option value="7B">逐风游侠 · 裂变投掷</option>
+          <option value="8A">荒野德鲁伊 · 自然灾变</option>
+          <option value="8B">荒野德鲁伊 · 野性变形</option>
+          <option value="8C">荒野德鲁伊 · 野兽统御</option>
         </select>
       </div>
       <div className="flex items-center justify-end">
@@ -268,14 +275,14 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <div>
           <label htmlFor="selPrimaryMastery" className="block text-amber-200 font-semibold mb-1">主专精 (65% · 单槽 Lv.20 + 破格特权)</label>
           <select id="selPrimaryMastery" className="w-full rounded bg-stone-900 border border-amber-700/60 px-2 py-1.5 text-amber-100">
-            <option value="storm_sorcery">元素法师 (1A雷霆秘术 · 1B冰火塑能)</option>
-            <option value="necrotic_artifice" selected={true}>死灵法师 (2A亡灵统御 · 2B瘟疫遗骸)</option>
-            <option value="horadric_arcanist">星界术士 (3A星轨运转 · 3B引力坍缩)</option>
-            <option value="zealot_penitent">血誓战士 (4A双刃狂舞 · 4B沸血狂战 · 4C破军巨武)</option>
-            <option value="holy_crusader">圣辉骑士 (5A神圣祝锤 · 5B圣盾裁决)</option>
-            <option value="shadow_assassin">暮影刺客 (6A机关诡术 · 6B凤凰武学)</option>
-            <option value="valkyrie_ranger">逐风游侠 (7A穿云箭术 · 7B裂变投掷)</option>
-            <option value="primal_druid">荒野德鲁伊 (8A自然灾变 · 8B野性变形 · 8C野兽统御)</option>
+            <option value="storm_sorcery">元素法师 (雷霆秘术 · 冰火塑能)</option>
+            <option value="necrotic_artifice" selected={true}>死灵法师 (亡灵统御 · 瘟疫遗骸)</option>
+            <option value="horadric_arcanist">星界术士 (星轨运转 · 引力坍缩)</option>
+            <option value="zealot_penitent">血誓战士 (双刃狂舞 · 沸血狂战 · 破军巨武)</option>
+            <option value="holy_crusader">圣辉骑士 (神圣祝锤 · 圣盾裁决)</option>
+            <option value="shadow_assassin">暮影刺客 (机关诡术 · 凤凰武学)</option>
+            <option value="valkyrie_ranger">逐风游侠 (穿云箭术 · 裂变投掷)</option>
+            <option value="primal_druid">荒野德鲁伊 (自然灾变 · 野性变形 · 野兽统御)</option>
           </select>
         </div>
         <div>

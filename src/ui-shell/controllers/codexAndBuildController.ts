@@ -538,18 +538,17 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const docAV2 = priPlugV2.doctrines.A;
     const docBV2 = priPlugV2.doctrines.B;
     const priEntries: Array<any> = [
-      { idx: 0, branch: 'ALL', v2Spec: curPriDocV2.slots.ward, sk: utilSk0, role: `快捷键[5] · 战术槽 [T]`, effectFn: (rk: number) => `${curPriDocV2.slots.ward.summary} · 硬点威力 +${(rk * 5).toFixed(0)}%` },
-      { idx: 1, branch: 'ALL', v2Spec: curPriDocV2.slots.core, sk: utilSk1, role: `快捷键[6] · 建势/攒能 [P]`, effectFn: (rk: number) => `${curPriDocV2.slots.core.summary} · 硬点威力 +${(rk * 6).toFixed(0)}%` },
-      { idx: 2, branch: 'A', v2Spec: docAV2.slots.aoe, sk: { name: docAV2.slots.aoe.name, mana: docAV2.slots.aoe.manaCost }, role: `路线A [7] · 核心释放 [Q]`, effectFn: (rk: number) => `${docAV2.slots.aoe.summary} · 核心伤害 +${(rk * docAV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
-      { idx: 3, branch: 'A', v2Spec: docAV2.slots.single, sk: { name: docAV2.slots.single.name, mana: docAV2.slots.single.manaCost }, role: `路线A [8] · 终极形态 [U]`, effectFn: (rk: number) => `${docAV2.slots.single.summary} · 终极增幅 +${(rk * docAV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
+      { idx: 0, branch: 'ALL', v2Spec: curPriDocV2.slots.ward, sk: utilSk0, role: `快捷键[5] · 战术技`, effectFn: (rk: number) => `${curPriDocV2.slots.ward.summary} · 投入威力 +${(rk * 5).toFixed(0)}%` },
+      { idx: 1, branch: 'ALL', v2Spec: curPriDocV2.slots.core, sk: utilSk1, role: `快捷键[6] · 建势主技`, effectFn: (rk: number) => `${curPriDocV2.slots.core.summary} · 投入威力 +${(rk * 6).toFixed(0)}%` },
+      { idx: 2, branch: 'A', v2Spec: docAV2.slots.aoe, sk: { name: docAV2.slots.aoe.name, mana: docAV2.slots.aoe.manaCost }, role: `快捷键[7] · 核心主攻`, effectFn: (rk: number) => `${docAV2.slots.aoe.summary} · 核心伤害 +${(rk * docAV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
+      { idx: 3, branch: 'A', v2Spec: docAV2.slots.single, sk: { name: docAV2.slots.single.name, mana: docAV2.slots.single.manaCost }, role: `快捷键[8] · 终极奥义`, effectFn: (rk: number) => `${docAV2.slots.single.summary} · 终极增幅 +${(rk * docAV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
     ];
     if (docBV2) {
       priEntries.push(
-        { idx: 4, branch: 'B', v2Spec: docBV2.slots.aoe, sk: { name: docBV2.slots.aoe.name, mana: docBV2.slots.aoe.manaCost }, role: `路线B [7] · 核心释放 [Q]`, effectFn: (rk: number) => `${docBV2.slots.aoe.summary} · 核心伤害 +${(rk * docBV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
-        { idx: 5, branch: 'B', v2Spec: docBV2.slots.single, sk: { name: docBV2.slots.single.name, mana: docBV2.slots.single.manaCost }, role: `路线B [8] · 终极形态 [U]`, effectFn: (rk: number) => `${docBV2.slots.single.summary} · 终极增幅 +${(rk * docBV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` }
+        { idx: 4, branch: 'B', v2Spec: docBV2.slots.aoe, sk: { name: docBV2.slots.aoe.name, mana: docBV2.slots.aoe.manaCost }, role: `快捷键[7] · 核心主攻`, effectFn: (rk: number) => `${docBV2.slots.aoe.summary} · 核心伤害 +${(rk * docBV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` },
+        { idx: 5, branch: 'B', v2Spec: docBV2.slots.single, sk: { name: docBV2.slots.single.name, mana: docBV2.slots.single.manaCost }, role: `快捷键[8] · 终极奥义`, effectFn: (rk: number) => `${docBV2.slots.single.summary} · 终极增幅 +${(rk * docBV2.synergy.mainSelfPerHardPt * 100).toFixed(1)}%` }
       );
     }
-    // Dynamic C+ doctrines automatically render their AOE & Single main skill nodes!
     for (const extraCode of allPriDocCodes) {
       if (extraCode === 'A' || extraCode === 'B') continue;
       const dExtra = priPlugV2.doctrines[extraCode];
@@ -558,14 +557,14 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           idx: -1, v2SkillId: dExtra.slots.aoe.id, branch: extraCode,
           sk: { name: dExtra.slots.aoe.name, mana: dExtra.slots.aoe.manaCost },
           v2Spec: dExtra.slots.aoe,
-          role: `路线${extraCode} [7] · 核心释放 [Q]`,
+          role: `快捷键[7] · 核心主攻`,
           effectFn: (rk: number) => `${dExtra.slots.aoe.summary} · 核心伤害 +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}%`
         },
         {
           idx: -1, v2SkillId: dExtra.slots.single.id, branch: extraCode,
           sk: { name: dExtra.slots.single.name, mana: dExtra.slots.single.manaCost },
           v2Spec: dExtra.slots.single,
-          role: `路线${extraCode} [8] · 终极形态 [U]`,
+          role: `快捷键[8] · 终极奥义`,
           effectFn: (rk: number) => `${dExtra.slots.single.summary} · 终极增幅 +${(rk * dExtra.synergy.mainSelfPerHardPt * 100).toFixed(1)}%`
         }
       );
@@ -581,7 +580,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const skEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.primaryMastery, Math.max(0, p.idx), embDoc) : '';
       const isPixEmb = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
       const [dmgLbl, dmgCls] = p.v2Spec
-        ? [Object.keys(p.v2Spec.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join('+') + ` · ${p.v2Spec.archetypeTag}`, 'text-amber-200 border-amber-500/70 bg-amber-950/80']
+        ? [Object.keys(p.v2Spec.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join('+') + '伤害', 'text-amber-200 border-amber-500/70 bg-amber-950/80']
         : this.getPrimarySkillDamageBadge(sl.primaryMastery, p.idx, curDoc);
       const disablePriBtn = !branchActive || pools.unspentSkill < 1 || baseRk >= 20;
       const allocAttrs = p.v2SkillId
@@ -628,7 +627,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 const sibName = p.v2SkillId === dEx.slots.aoe.id ? dEx.slots.single.name : dEx.slots.aoe.name;
                 const sibRk = Math.max(0, Number(sl.charBuildV2?.priRanks?.[sibId]) || 0);
                 const sibBonus = (sibRk * dEx.synergy.siblingMainPerHardPt * 100).toFixed(1);
-                return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">🔗 四桶协同：【${sibName}】+${sibBonus}% · 机制双技 +${(rk0 * 0.8 + rk1 * 1.1).toFixed(1)}% · 副修桶3 +${subMorePct}%${convPctHere > 0 ? ` · 转${convElLbl}${convPctHere}%` : ''}</div>`;
+                return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">🔗 技能协同：【${sibName}】+${sibBonus}% · 战术与建势技 +${(rk0 * 0.8 + rk1 * 1.1).toFixed(1)}% · 副修增伤 +${subMorePct}%${convPctHere > 0 ? ` · 转${convElLbl}${convPctHere}%` : ''}</div>`;
               }
               const isBNode = p.branch === 'B';
               const isAoeNode = p.idx === 2 || p.idx === 4;
@@ -642,7 +641,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               const mateSlope = isAoeNode ? pRowHere[1] : pRowHere[3];
               const mateBonus = mateRk * mateSlope * 100;
               const utilBonus = (rk0 * 0.8 + rk1 * 1.1);
-              return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">🔗 四桶拆解：【${mateName.split('·')[0]}】+${mateBonus.toFixed(1)}% · 机制双技 +${utilBonus.toFixed(1)}% · 副修桶3乘区 +${subMorePct}%${convPctHere > 0 ? ` (${convPctHere}%转${convElLbl})` : ''}</div>`;
+              return `<div class="mt-1 px-2 py-1 rounded bg-[#0e1014] border border-[#2c3545] text-[10px] mono-num text-sky-200/95 leading-snug">🔗 技能协同：【${mateName.split('·')[0]}】+${mateBonus.toFixed(1)}% · 战术与建势技 +${utilBonus.toFixed(1)}% · 副修增伤 +${subMorePct}%${convPctHere > 0 ? ` (${convPctHere}%转${convElLbl})` : ''}</div>`;
             })()}
           </div>
           <div class="flex items-center justify-between pt-1.5 border-t border-[#241e18] mono-num">
@@ -683,9 +682,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const minBp24 = Number(secAuditLive?.min24?.estimatedBp ?? secAuditLive?.min24 ?? 72);
     const maxBp24 = Number(secAuditLive?.max24?.estimatedBp ?? secAuditLive?.max24 ?? 78);
     const secDocLocked = secSum > 0;
-    document.getElementById('secTreeHeaderTitle').textContent = `副专精：${secDef.name} (35% · 总池 24 点封顶 · ${secDocLocked ? '🔒已定契' : '未加点可自由预选'}【${secDocV2Now.title}】)`;
-    document.getElementById('secInvestedCountBadge').textContent = `已投 ${secSum} / 24 点 · 24点估值 ${minBp24.toFixed(1)}–${maxBp24.toFixed(1)}BP ${secSum >= 18 ? '★二阶显化已降临' : (secSum >= 6 ? `★6点基石&转系已激活 (差 ${18 - secSum} 点显化)` : `(差 ${6 - secSum} 点开启转系与基石)`)}`;
-    document.getElementById('secKeystoneAwakenHint').textContent = `${ksTagLive.displayTitle} [${ksTagLive.matrixKey}]：${secSum >= 6 ? `◆ [≥6点] 已开启 ${Math.round((st.sub_conversion_alpha || 0.25) * 100)}% 原生转${this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || ''}` : '◇ [≥6点] 解锁 25%→30% 原生转系与跨标签基石'} · ${secSum >= 18 ? `❖ [≥18点] ${secDocV2Now.manifestation.title}已参战` : `◇ [≥18点] 解锁${secDocV2Now.manifestation.title}`}`;
+    document.getElementById('secTreeHeaderTitle').textContent = `副专精：${secDef.name} (35% · 上限 24 点 · ${secDocLocked ? '🔒已定契' : '未加点可自由预选'}【${secDocV2Now.title}】)`;
+    document.getElementById('secInvestedCountBadge').textContent = `已投入 ${secSum} / 24 点 · ${secSum >= 18 ? '★战场显化已开启' : (secSum >= 6 ? `★双职契印已激活（再投 ${18 - secSum} 点开启战场显化）` : `满 6 点开启元素转化与双职契印`)}`;
+    document.getElementById('secKeystoneAwakenHint').textContent = `双职契印【${ksTagLive.displayTitle}】：${secSum >= 6 ? `◆ 已开启 ${Math.round((st.sub_conversion_alpha || 0.25) * 100)}% ${this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || ''}伤害转化` : '◇ 投入满 6 点解锁元素伤害转化与双职契印'} · ${secSum >= 18 ? `❖ 【${secDocV2Now.manifestation.title}】常驻生效` : `◇ 投入满 18 点唤醒【${secDocV2Now.manifestation.title}】`}`;
 
     const secGuidePair = this.SEC_ROUTE_DAMAGE_GUIDE[sl.secondaryMastery] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist;
     const secDocBar = document.getElementById('secDoctrineSwitchBar');
@@ -698,13 +697,13 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const convElCn = this.ELEMENT_NAMES_CN[secDocV2Now.conversionElement] || secDocV2Now.conversionElement;
       secManCard.innerHTML = `<div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div><strong class="${secSum >= 6 ? 'text-teal-300' : 'text-[#a89a85]'}">${secSum >= 6 ? '◆ 6点跨标签基石&原生转系已激活：' : '◇ 6点跨标签基石&原生转系预览：'}${ksTagLive.displayTitle}</strong> <span class="px-1.5 py-0.2 rounded bg-black/60 border border-teal-700/60 text-[10px] mono-num text-teal-200">${ksTagLive.matrixKey} · 转${convElCn} ${secSum >= 6 ? `${Math.round((st.sub_conversion_alpha || 0.25) * 100)}%` : '25%→30%'}</span></div>
-          <span class="mono-num text-[10px] px-2 py-0.5 border border-emerald-700/60 bg-emerald-950/60 text-emerald-200">⚖ 24点可达估值: ${minBp24.toFixed(1)}–${maxBp24.toFixed(1)}BP (0点=0BP)</span>
+          <div><strong class="${secSum >= 6 ? 'text-teal-300' : 'text-[#a89a85]'}">${secSum >= 6 ? '◆ 双职契印与元素转化已激活：' : '◇ 6点双职契印预览：'}${ksTagLive.displayTitle}</strong> <span class="px-1.5 py-0.2 rounded bg-black/60 border border-teal-700/60 text-[10px] mono-num text-teal-200">${convElCn}伤害转化 ${secSum >= 6 ? `${Math.round((st.sub_conversion_alpha || 0.25) * 100)}%` : '25%~50%'}</span></div>
+          <button type="button" data-goto-codex-tab="masteries" class="px-2.5 py-0.5 rounded border border-amber-600/70 bg-amber-950/60 hover:bg-amber-900/70 text-[11px] font-semibold text-amber-200 transition">📖 前往圣典查阅双专精百科 →</button>
         </div>
         <div class="text-[11px] text-[#c7b89e]">${ksTagLive?.spec?.mechanicSummary ?? ksTagLive?.mechanicSummary ?? ''}</div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#261f17]">
-          <div><strong class="${secSum >= 18 ? 'text-[#e5c883]' : 'text-[#a89a85]'}">${secSum >= 18 ? '❖ 18点战场显化已具象化：' : '◇ 18点战场显化预览：'}${secDocV2Now.manifestation.title}</strong> — <span>${secDocV2Now.manifestation.summary}</span></div>
-          <span class="mono-num px-2 py-0.5 border ${secSum >= 18 ? 'bg-[#162418] border-[#3e6e46] text-[#9ed9a8]' : 'bg-[#1a1612] border-[#3a3024] text-[#9c8e7b]'}">${secSum >= 18 ? '战场常驻生效中 (25BP)' : `进度 ${secSum}/18 点`}</span>
+          <div><strong class="${secSum >= 18 ? 'text-[#e5c883]' : 'text-[#a89a85]'}">${secSum >= 18 ? '❖ 18点战场显化已唤醒：' : '◇ 18点战场显化预览：'}${secDocV2Now.manifestation.title}</strong> — <span>${secDocV2Now.manifestation.summary}</span></div>
+          <span class="mono-num px-2 py-0.5 border ${secSum >= 18 ? 'bg-[#162418] border-[#3e6e46] text-[#9ed9a8]' : 'bg-[#1a1612] border-[#3a3024] text-[#9c8e7b]'}">${secSum >= 18 ? '战场光环常驻生效' : `解锁进度 ${secSum}/18 点`}</span>
         </div>
       </div>`;
     }
@@ -726,7 +725,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 ${secEmblem ? `<span class="w-7 h-7 rounded bg-black/80 border ${isCross ? 'border-amber-500/70' : 'border-stone-800'} flex items-center justify-center shrink-0"><img src="${secEmblem}" alt="" class="w-6 h-6 object-contain" style="${isPixSec ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
                 <span class="text-xs font-bold truncate ${isCross ? 'text-[#e8cc88]' : 'text-[#d8c7ab]'}">${sk.name}</span>
               </div>
-              ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/60 font-semibold shrink-0 ${(secGuidePair[curSecDoc] || secGuidePair.A)[1]}">${(secGuidePair[curSecDoc] || secGuidePair.A)[0].split(' + ')[0]}</span>` : `<span class="text-[10px] px-1.5 py-0.2 rounded bg-[#181410] border border-[#342b21] text-[#9e917e] mono-num shrink-0">常驻被动 · 24.5BP</span>`}
+              ${isCross ? `<span class="text-[10px] px-1.5 py-0.2 rounded border bg-black/60 font-semibold shrink-0 ${(secGuidePair[curSecDoc] || secGuidePair.A)[1]}">${(secGuidePair[curSecDoc] || secGuidePair.A)[0].split(' + ')[0]}</span>` : `<span class="text-[10px] px-1.5 py-0.2 rounded bg-[#181410] border border-[#342b21] text-[#9e917e] mono-num shrink-0">常驻共鸣被动</span>`}
             </div>
             <div class="text-[11px] mono-num text-[#cbb489] mt-0.5">${(() => {
               if (!isCross) return `投入等级 ${rk} / 12 ${secPoolFull && rk < 12 ? '(总池24点已满)' : ''}`;
@@ -778,11 +777,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         pattern: `${v2d.slots.aoe.archetypeTag} + ${v2d.slots.single.archetypeTag}`,
         scaling: `主属性(${v2d.primaryAttribute.toUpperCase()})桶2加法池 · ${v2d.synergy.classMechSummary} (×${v2d.synergy.steadyClassMechMore.toFixed(2)})`,
       };
-      const title = `路线 ${code} · ${v2d.name}`;
-      const tag = v2d.awakeningLabel || `${v2d.slots.aoe.archetypeTag}专精`;
-      const desc = `[6]建势【${v2d.slots.core.name}】→ [7]释放【${v2d.slots.aoe.name}】· [5]战术【${v2d.slots.ward.name}】· [8]终极【${v2d.slots.single.name}】（${v2d.weaponRule.labelCn}）`;
+      const title = v2d.name;
+      const tag = v2d.awakeningLabel || '专精流派';
+      const desc = `[6]建势【${v2d.slots.core.name}】→ [7]主攻【${v2d.slots.aoe.name}】· [5]战术【${v2d.slots.ward.name}】· [8]终极【${v2d.slots.single.name}】（适用：${v2d.weaponRule.labelCn}）`;
       rg.dmgTag = Object.keys(v2d.slots.aoe.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join(' + ');
-      rg.pattern = `P:${v2d.slots.core.baseKindV4} + Q:${v2d.slots.aoe.baseKindV4}`;
+      rg.pattern = v2d.weaponRule.labelCn;
       rg.scaling = v2d.branchesSummary || v2d.synergy.classMechSummary;
       const on = curDoc === code;
       const lockedOther = !on && priDocLocked;
@@ -810,12 +809,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const v2s = secPlugV2.secDoctrines[code];
       const legacyS = secDocMap[code];
       const convCn = this.ELEMENT_NAMES_CN[v2s.conversionElement] || v2s.conversionElement;
-      const sg = secGuidePair[code] || [
-        `${convCn}转系 · [${v2s.infusionTag}]`,
-        'border-teal-500/70 text-teal-200',
+      const sg = [
+        `${convCn}伤害转化`,
+        (secGuidePair[code] && secGuidePair[code][1]) || 'border-teal-500/70 text-teal-200',
       ];
-      const title = `副修路线 ${code} · ${v2s.title}`;
-      const tag = `转${convCn} · 副专精`;
+      const title = v2s.title;
+      const tag = `副专精 · ${convCn}`;
       const desc = `${v2s.nicheSummary}`;
       const on = curSecDoc === code;
       const lockedOther = !on && secDocLocked;
@@ -872,8 +871,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       <!-- Zone 4: Core-Sim v2 六系独立个人穿抗矩阵 & 四桶防火墙仪表盘 -->
       <div class="col-span-2 p-2.5 rounded-lg bg-[#101417] border border-cyan-800/60 space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-          <span class="font-bold text-cyan-200">🧭 Core-Sim v2 六系独立个人穿抗 (负抗下界 -75% / 1.75× 封顶)</span>
-          <span class="text-[10px] mono-num text-cyan-300/90">${triAll > 0 ? `含全元素三系穿抗 -${triAll}%` : '单系严格物理隔离 · 零串系穿透'}</span>
+          <span class="font-bold text-cyan-200">🧭 六系本源抗性穿透（目标抗性最低可压至 -75%）</span>
+          <span class="text-[10px] mono-num text-cyan-300/90">${triAll > 0 ? `含全元素穿抗 -${triAll}%` : '六系独立结算'}</span>
         </div>
         <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px] mono-num">
           ${pierceCells.map(([lbl, val, cls]) => `
@@ -884,9 +883,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           `).join('')}
         </div>
         <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-stone-800/90 text-[10px] mono-num text-[#cbbba2]">
-          <span>桶2加法池: 武学ED <strong class="text-amber-200">+${st.enhanced_damage_pct || 0}%</strong> / 法系精+全 <strong class="text-purple-200">+${casterPool}%</strong></span>
-          <span>桶3副修乘区: <strong class="text-emerald-300">×${subMore}</strong> (封顶1.300× · 谐振+${st.keystone_synergy_pct || 0}%仅作用于基石/显化)</span>
-          <span>${overloadOn ? '<strong class="text-fuchsia-300">★超载×1.32(锁0%暴)</strong>' : (convPct > 0 ? `原生转系: <strong class="text-teal-300">${convPct}%→${convElCn}</strong>` : '原生转系: 满6点开启(25%→30%)')}</span>
+          <span>伤害加成: 兵刃 <strong class="text-amber-200">+${st.enhanced_damage_pct || 0}%</strong> / 法术与全伤 <strong class="text-purple-200">+${casterPool}%</strong></span>
+          <span>副修总增伤: <strong class="text-emerald-300">×${subMore}</strong>（契印强化 +${st.keystone_synergy_pct || 0}%）</span>
+          <span>${overloadOn ? '<strong class="text-fuchsia-300">★元素超载 ×1.32</strong>' : (convPct > 0 ? `副修转化: <strong class="text-teal-300">${convPct}% 转为${convElCn}</strong>` : '副修转化: 投入满 6 点开启')}</span>
         </div>
         ${mountedOsk ? `<div class="pt-1 border-t border-stone-800/80 text-[10px] mono-num text-amber-200 flex flex-wrap items-center justify-between gap-1"><span>★ 第5主动槽已挂载：【${mountedOsk.spec.name}】实战 Lv.${mountedOsk.effectiveSkillLevel}${mountedOsk.sameClassCappedBaseLevel < mountedOsk.rawGrantedLevel ? ' (同职+3软顶)' : ''}${mountedOsk.requiresWeaponSwapCast ? ` · 副手切手(${mountedOsk.swapFramePenalty}F)` : ''}</span><span class="text-[#9e907b]">${mountedOsk.spec.defaultGambitRuleDesc}</span></div>` : ''}
       </div>
@@ -1223,7 +1222,7 @@ ${v3PriProf.twoLineStory[1]}`
           const on = rc === this.campfireRoute;
           return `<button type="button" data-camp-route="${rc}" class="min-h-[34px] px-2.5 py-1 text-[11px] border transition ${
             on ? 'ruin-btn-ember font-bold' : 'bg-[#080B10] border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]'
-          }">${on ? '★ ' : ''}路线 ${rc} · ${dView.name}</button>`;
+          }">${on ? '★ ' : ''}${dView.name}</button>`;
         })
         .join('');
     }
@@ -1272,9 +1271,9 @@ ${v3PriProf.twoLineStory[1]}`
           <div class="font-bold text-xs text-[#FFD18A]">双职阶位：${p.dualClassTitle}（主修 ${p.primaryName} · 副修 ${p.secondaryName}）</div>
           <div class="text-xs text-[#D8CEB6]/85">${p.coreMechanicOneLiner}</div>
           <details class="pt-1 text-[11px] text-[#D8CEB6]/70">
-            <summary class="cursor-pointer text-[#C6A46A]">展开点池、门槛与副系转译说明（预览不等于已加点）</summary>
+            <summary class="cursor-pointer text-[#C6A46A]">展开主副专精点池与元素转化流派预览（完整数值可进游戏查阅【圣典】）</summary>
             <div class="pt-1 space-y-0.5">
-              <div>· 主池上限 ${p.pointPoolsAndThresholdsDetail.primaryMaxHardPoints} 硬点 / 副池上限 ${p.pointPoolsAndThresholdsDetail.secondaryMaxHardPoints} 硬点</div>
+              <div>· 主专精上限 ${p.pointPoolsAndThresholdsDetail.primaryMaxHardPoints} 点 / 副专精上限 ${p.pointPoolsAndThresholdsDetail.secondaryMaxHardPoints} 点</div>
               <div>· ${p.pointPoolsAndThresholdsDetail.keystoneUnlockRequirement}</div>
               <div>· ${p.pointPoolsAndThresholdsDetail.transmutationBranchA}</div>
               <div>· ${p.pointPoolsAndThresholdsDetail.transmutationBranchB}</div>
@@ -3777,6 +3776,19 @@ ${v3PriProf.twoLineStory[1]}`
         this.renderCodexView(true);
       });
     }
+    (document.body || document).addEventListener('click', e => {
+      const gotoBtn = (e.target as HTMLElement | null)?.closest?.('[data-goto-codex-tab]');
+      if (gotoBtn) {
+        const target = gotoBtn.getAttribute('data-goto-codex-tab') || 'masteries';
+        this.codexTab = target;
+        this.codexQuery = '';
+        const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch');
+        if (_codexSearchEl) _codexSearchEl.value = '';
+        switchMainTab('codex');
+        this.syncCodexTabButtonsUI();
+        this.renderCodexView(true);
+      }
+    });
     document.getElementById('view-codex').addEventListener('click', e => {
       const tabBtn = (e.target as HTMLElement).closest('[data-codex-tab]');
       if (tabBtn) {

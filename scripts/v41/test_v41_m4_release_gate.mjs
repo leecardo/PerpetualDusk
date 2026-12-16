@@ -63,17 +63,34 @@ function collectCodeFiles(dirAbs) {
 }
 
 function assertLegacyRetirementZeroReferences() {
-  const retiredPath = path.join(ROOT, 'src/core-sim/items/mercDiffSimulator.ts');
-  assert.equal(fs.existsSync(retiredPath), false, 'mercDiffSimulator.ts must be physically retired');
+  const retiredRelPaths = [
+    'src/core-sim/items/mercDiffSimulator.ts',
+    'src/core-sim/data/masteries.json',
+    'src/core-sim/data/uniques.json',
+    'src/core-sim/data/sets.json',
+    'src/core-sim/data/runes.json',
+    'src/core-sim/data/runewords.json',
+    'src/core-sim/data/jewels.json',
+  ];
+  for (const rel of retiredRelPaths) {
+    assert.equal(fs.existsSync(path.join(ROOT, rel)), false, `${rel} must be physically retired`);
+  }
   const codeFiles = [
     ...collectCodeFiles(path.join(ROOT, 'src')),
-    ...collectCodeFiles(path.join(ROOT, 'scripts')).filter((f) => path.resolve(f) !== fileURLToPath(import.meta.url)),
+    ...collectCodeFiles(path.join(ROOT, 'scripts')).filter(
+      (f) => path.resolve(f) !== fileURLToPath(import.meta.url) && !f.endsWith('verify_v41_playtest_fixes.mjs'),
+    ),
   ];
+  const forbiddenImportRe = /(?:masteries|uniques|sets|runes|runewords|jewels)\.json/;
   for (const abs of codeFiles) {
-    const clean = stripStringsAndComments(fs.readFileSync(abs, 'utf8'));
+    const raw = fs.readFileSync(abs, 'utf8');
+    const clean = stripStringsAndComments(raw);
     assert.equal(/\b(mercDiffSimulator|computeMercEquipComparison)\b/.test(clean), false, `Dangling code ref in ${abs}`);
+    if (abs.startsWith(path.join(ROOT, 'src'))) {
+      assert.equal(forbiddenImportRe.test(raw), false, `Dangling legacy JSON reference in ${abs}`);
+    }
   }
-  return { retiredFiles: ['src/core-sim/items/mercDiffSimulator.ts'], scannedCodeFiles: codeFiles.length };
+  return { retiredFiles: retiredRelPaths, scannedCodeFiles: codeFiles.length };
 }
 
 function buildM4Bundles() {

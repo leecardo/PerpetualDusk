@@ -34,6 +34,7 @@ import {
 } from './socketAndRelicIntentsV41.js';
 import {
   applyBuyVendorBaseIntentV41,
+  BAG_CAPACITY_V41,
   applyClaimExpeditionDropIntentV41,
   applyStashOrCombatIntentV41,
   isStashOrCombatIntentV41,
@@ -296,6 +297,7 @@ function applyIntentToClonedSession(
     return { next: { ...cur, inventory: nextInv, equippedBySlot: { ...cur.equippedBySlot, [intent.targetSlot]: cur.inventory[idx] } } };
   }
   if (intent.kind === 'unequip_hero_slot') {
+    if (cur.inventory.length >= BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
     const prevEq = cur.equippedBySlot[intent.slot];
     if (!prevEq) return { errorCode: 'SLOT_ALREADY_EMPTY' };
     const nextEq = { ...cur.equippedBySlot };

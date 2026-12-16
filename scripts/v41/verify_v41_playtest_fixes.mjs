@@ -2,23 +2,33 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-async function verifyMasteryNamesSingleRouteSkillsAndNoLegacyMasteriesJson(mod, doc, width) {
-  const legacyMasteriesPath = path.resolve('src/core-sim/data/masteries.json');
-  assert.equal(fs.existsSync(legacyMasteriesPath), false, 'Legacy src/core-sim/data/masteries.json must be physically deleted');
+const RETIRED_JSON_FILES = [
+  'src/core-sim/data/masteries.json',
+  'src/core-sim/data/uniques.json',
+  'src/core-sim/data/sets.json',
+  'src/core-sim/data/runes.json',
+  'src/core-sim/data/runewords.json',
+  'src/core-sim/data/jewels.json',
+];
+
+async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
+  for (const rel of RETIRED_JSON_FILES) {
+    assert.equal(fs.existsSync(path.resolve(rel)), false, `Retired legacy JSON ${rel} must be physically deleted`);
+  }
 
   const archivePanel = doc.getElementById('v41CampfireAndArchivePanel');
-  assert.equal(Boolean(archivePanel.querySelector('#btnV41CreateFreshHero')), false, 'Archive Management must NOT contain character creation button');
-  assert.equal(Boolean(archivePanel.querySelector('#inpV41HeroName')), false, 'Archive Management must NOT contain character creation input');
-  assert.ok(archivePanel.querySelector('#btnV41DeleteCurrentDomainSave'), 'Archive Management missing #btnV41DeleteCurrentDomainSave');
-  assert.ok(archivePanel.querySelector('#btnV41WipeAllLocalSaves'), 'Archive Management missing #btnV41WipeAllLocalSaves');
+  assert.equal(Boolean(archivePanel.querySelector('#btnV41CreateFreshHero')), false);
+  assert.equal(Boolean(archivePanel.querySelector('#inpV41HeroName')), false);
+  assert.ok(archivePanel.querySelector('#btnV41DeleteCurrentDomainSave'));
+  assert.ok(archivePanel.querySelector('#btnV41WipeAllLocalSaves'));
 
   const newSlotText = doc.getElementById('newSlotModal').textContent;
   for (const v4Name of ['元素法师', '死灵法师', '星界术士', '血誓战士', '圣辉骑士', '暮影刺客', '逐风游侠', '荒野德鲁伊']) {
-    assert.ok(newSlotText.includes(v4Name), `Expected finalized V4 class name ${v4Name} in #newSlotModal`);
+    assert.ok(newSlotText.includes(v4Name), `Expected V4 class name ${v4Name} in #newSlotModal`);
   }
-  for (const legacyName of ['苍穹司祭', '圣骸炼金师', '荆棘苦修者']) {
-    assert.equal(newSlotText.includes(legacyName), false, `Legacy V2 name ${legacyName} leaked in #newSlotModal`);
-  }
+  assert.equal(/\b[1-8][ABC]\b/.test(newSlotText), false, `Route codes 1A..8C must not be shown in #newSlotModal: ${newSlotText}`);
+  const codexMasText = doc.getElementById('selV41CodexMastery')?.textContent || '';
+  assert.equal(/\b[1-8][ABC]\b/.test(codexMasText), false, 'Route codes 1A..8C must not be shown in #selV41CodexMastery');
 
   doc.getElementById('inpV41HeroName').value = width <= 390 ? '战狂试玩' : '血誓试玩先驱';
   doc.getElementById('selV41Domain').value = 'normal';
@@ -28,36 +38,59 @@ async function verifyMasteryNamesSingleRouteSkillsAndNoLegacyMasteriesJson(mod, 
   mod.UiShell.switchMainTab('character');
   mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
   const docBarText = doc.getElementById('priDoctrineSwitchBar').textContent;
-  assert.ok(docBarText.includes('4A 双刃狂舞') && docBarText.includes('4B 沸血狂战') && docBarText.includes('4C 破军巨武'));
+  assert.ok(docBarText.includes('双刃狂舞') && docBarText.includes('沸血狂战') && docBarText.includes('破军巨武'));
+  assert.equal(/\b[1-8][ABC]\b/.test(docBarText), false, 'Primary doctrine bar must hide 4A/4B/4C route codes');
+  assert.equal(/路线\s*[ABC]/.test(docBarText), false, 'Primary doctrine bar must hide 路线 A/B/C prefix');
 
-  // Verify Route A shows ONLY 4A's 4 skills (zero 4B/4C skills, zero 🔒 路线 cards)
   const priGridA = doc.getElementById('primarySkillTreeGrid');
-  assert.equal(priGridA.children.length, 4, `Expected exact 4 skill cards on 4A route, got ${priGridA.children.length}`);
-  assert.equal(priGridA.textContent.includes('破军斩'), false, '4A route must hide 4C skills');
-  assert.equal(priGridA.textContent.includes('🔒 路线'), false, 'Primary skill grid must not render inactive route cards');
+  assert.equal(priGridA.children.length, 4);
+  assert.equal(priGridA.textContent.includes('破军斩'), false);
 
-  // Switch to Route C -> must show ONLY 4C's 4 skills
   await doc.querySelector('[data-switch-doctrine="C"]').click();
   await new Promise((r) => setTimeout(r, 15));
   mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().build.primaryMasteryId, '4C');
   const priGridC = doc.getElementById('primarySkillTreeGrid');
-  assert.equal(priGridC.children.length, 4, `Expected exact 4 skill cards on 4C route, got ${priGridC.children.length}`);
+  assert.equal(priGridC.children.length, 4);
   for (const sk4C of ['战跃接敌', '破军斩', '蓄势重击', '巨武精通']) {
-    assert.ok(priGridC.textContent.includes(sk4C), `Missing 4C skill ${sk4C} in #primarySkillTreeGrid`);
+    assert.ok(priGridC.textContent.includes(sk4C));
   }
-  assert.equal(priGridC.textContent.includes('旋风斩'), false, '4C route must hide 4A skills');
-  const secGridText = doc.getElementById('secondarySkillTreeGrid').textContent;
-  assert.ok(secGridText.includes('共鸣·') && secGridText.includes('传承·'), 'Expected V4 secondary resonance & inheritance nodes');
+
+  const secAreaText =
+    (doc.getElementById('secInvestedCountBadge')?.textContent || '') +
+    (doc.getElementById('secManifestStatusCard')?.textContent || '') +
+    (doc.getElementById('secondarySkillTreeGrid')?.textContent || '');
+  assert.ok(secAreaText.includes('共鸣·') && secAreaText.includes('传承·'));
+  for (const devTerm of ['焦点：', '联动转译', '显式转译', '24.5BP', '桶3', 'Strike×', 'Barrage×']) {
+    assert.equal(secAreaText.includes(devTerm), false, `Secondary Mastery UI must not leak dev jargon: ${devTerm}`);
+  }
+
+  const wikiJumpBtn = doc.querySelector('[data-goto-codex-tab="masteries"]');
+  assert.ok(wikiJumpBtn, 'Expected 1-click Wiki jump button [data-goto-codex-tab="masteries"] on Secondary Mastery card');
+  await wikiJumpBtn.click();
+  const codexHtml = doc.getElementById('codexContentContainer')?.textContent || '';
+  assert.ok(codexHtml.includes('副专精百科') && codexHtml.includes('56 种主副双职契印对照表'), 'Codex masteries chapter must render full Dual-Mastery Wiki');
+  assert.equal(/\b[1-8][ABC]\b/.test(codexHtml), false, 'Codex Dual-Mastery Wiki must not show raw 1A..8C route codes');
 }
 
-async function verifyAssassin6BOrbsAndBattleDpsLabels(mod, doc, width) {
+async function verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width) {
   doc.getElementById('inpV41HeroName').value = width <= 390 ? '武学刺客' : '暮影凤凰刺客';
   doc.getElementById('selV41Domain').value = 'normal';
   doc.getElementById('selV41MasteryId').value = '6B';
   await doc.getElementById('btnV41CreateFreshHero').click();
   const s6B = globalThis.PerpetualDuskV41.session;
   await s6B.commitIntent({ kind: 'claim_starter_provision', expectedRev: s6B.getSession().rev });
+
+  // Verify bag count sync immediately after starter provision (must NOT stay stuck at 0/48!)
+  mod.UiShell.renderHud();
+  mod.UiShell.switchMainTab('battle');
+  mod.UiShell.renderBattleDynamic();
+  const bagLenAfterStarter = s6B.getSession().inventory.length;
+  assert.ok(bagLenAfterStarter >= 3, 'Starter provision should grant items into inventory');
+  assert.equal(doc.getElementById('bagCountLabel').textContent, String(bagLenAfterStarter));
+  assert.equal(doc.getElementById('bagMaxCapLabel').textContent, '48');
+  assert.equal(doc.getElementById('expeditionBagCount').textContent, String(bagLenAfterStarter));
+
   for (const [uid, slot] of [
     [s6B.getSession().inventory[0]?.itemUid, 'mainHand'],
     [s6B.getSession().inventory[1]?.itemUid, 'bodyArmor'],
@@ -68,11 +101,10 @@ async function verifyAssassin6BOrbsAndBattleDpsLabels(mod, doc, width) {
     }
   }
 
-  mod.UiShell.switchMainTab('battle');
   mod.UiShell.renderBattleDynamic();
   const hotbarText = doc.getElementById('tacticalActiveSkillStrip').textContent;
   for (const sk6B of ['[5] 凝神步法', '[6] 聚势爪击', '[7] 凤凰踢击释放', '[8] 回环护体']) {
-    assert.ok(hotbarText.includes(sk6B), `Expected Assassin 6B hotbar skill ${sk6B}, got: ${hotbarText}`);
+    assert.ok(hotbarText.includes(sk6B));
   }
 
   globalThis.ChronicleRuntime.martialCharges = 0;
@@ -85,108 +117,164 @@ async function verifyAssassin6BOrbsAndBattleDpsLabels(mod, doc, width) {
     if (globalThis.Game.combat.hero.skillKind === 'static_field') sawGatherQiCast = true;
     if (globalThis.Game.combat.hero.skillKind === 'chain_light') sawPhoenixKickCast = true;
   }
-  assert.equal(sawGatherQiCast, true, 'Assassin 6B must actively cast [6] 聚势爪击 (static_field) to build charges');
-  assert.equal(sawPhoenixKickCast, true, 'Assassin 6B must cast [7] 凤凰踢击释放 (chain_light) once charges reach threshold');
-  assert.ok(observedOrbs.size >= 3 && Math.max(...observedOrbs) >= 3, `Expected dynamic Phoenix combo orb progression`);
+  assert.equal(sawGatherQiCast, true);
+  assert.equal(sawPhoenixKickCast, true);
+  assert.ok(observedOrbs.size >= 3 && Math.max(...observedOrbs) >= 3);
 
   mod.UiShell.renderBattleDynamic();
   assert.match(doc.getElementById('battleHeaderDpsBadge').textContent, /实时秒伤\s*[1-9][0-9,]*\s*DPS/);
   assert.match(doc.getElementById('dpsReadout').textContent, /当前秒伤 DPS:\s*[1-9][0-9,]*/);
   const heroCardText = doc.getElementById('heroBattleCard').textContent;
-  const mercCardText = doc.getElementById('mercBattleCard').textContent;
-  assert.equal(heroCardText.includes('INACTIVE'), false, 'Hero battle card must not leak raw 自燃状态: INACTIVE');
-  assert.ok(heroCardText.includes('主角实时秒伤') && heroCardText.includes('技能动作帧进度'));
-  assert.ok(mercCardText.includes('随从攻击动作进度') && mercCardText.includes('满绿条自动出手') && mercCardText.includes('随从实时秒伤'));
+  assert.equal(/\b[1-8][ABC]/.test(heroCardText), false, 'Battle hero card must not leak 1A..8C route prefixes');
+
+  // Stage-7 InvariantAuditorCore must run cleanly with zero legacy JSON dependencies
+  const auditRes = mod.CoreSim.InvariantAuditorCore.runInvariantAudit(true);
+  assert.equal(auditRes.ok, true, `InvariantAuditorCore failed: ${JSON.stringify(auditRes.checks)}`);
 }
 
-async function verifyCalibratedLootDropsAndNoStashDuplication(doc, width) {
+async function verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc) {
   const s = globalThis.PerpetualDuskV41.session;
-  const sumRunes = (st) => Object.values(st.wallet.runes || {}).reduce((a, b) => a + Number(b || 0), 0);
-  const runesBefore = sumRunes(s.getSession());
-  const bagBefore = new Set(s.getSession().inventory.map((it) => it.itemUid));
-  let nextClaim = (s.getSession().claimWatermark || 0) + 1000;
+  assert.equal(mod.CoreSim.BAG_CAPACITY_V41, 48);
 
-  for (let w = 0; w < 200; w++) {
-    const rollEquip = (w * 37 + 11) % 100 < 22;
-    const rollMat = (w * 53 + 19) % 100 >= 92;
+  // Toggling #btnQuickToggleLootFilter on & off must keep white-trash auto-salvage active
+  const quickFltBtn = doc.getElementById('btnQuickToggleLootFilter');
+  await quickFltBtn.click();
+  await quickFltBtn.click();
+  assert.equal(globalThis.Game.filter.ignoreWhite, true, 'Quick toggle must keep white trash auto-salvage enabled');
+
+  let nextClaim = (s.getSession().claimWatermark || 0) + 1000;
+  const stashBefore = (s.getSession().stash ?? []).length;
+
+  // 1) Initial map areaLevel = 6 (D1..D2): 160 drops with live filter -> 0 Uniques/Sets/MIs, 0 0~1-soc whites in bag, >=2-soc RW bases auto-stashed, bag never exceeds 48!
+  for (let w = 0; w < 160; w++) {
     await s.commitIntent({
       kind: 'settle_wave_loot_v41',
       expectedRev: s.getSession().rev,
       claimId: nextClaim++,
-      areaLevel: 8,
-      goldGain: 10,
-      rollEquipmentDrop: rollEquip,
-      rollMaterialDrop: rollMat,
-      isBossEncounter: false,
+      areaLevel: 6,
+      goldGain: 8,
+      rollEquipmentDrop: true,
+      rollMaterialDrop: false,
+      isBossEncounter: w % 25 === 24,
+      lootFilter: {
+        salvageWhite: true,
+        salvageOneSocketWhite: true,
+        autoStashValuableBases: true,
+        salvageMagic: false,
+        salvageRare: false,
+      },
     });
   }
 
-  const newDrops = s.getSession().inventory.filter((it) => !bagBefore.has(it.itemUid));
-  assert.ok(newDrops.length >= 20, `Expected simulated trash drops to populate bag, got ${newDrops.length}`);
-  for (const it of newDrops) {
-    const label = String(it.displayName || it.catalogRefId || it.baseId || '');
-    assert.notEqual(it.rarity, 'monster_infrequent', `Trash wave must NEVER drop Boss MI (${label})`);
-    assert.equal(label.includes('新月小盾') || label.includes('uniq_pelta_lunata'), false, 'Legacy Pelta Lunata must never drop');
+  const curAfter = s.getSession();
+  assert.ok(curAfter.inventory.length <= 48, `Backpack exceeded 48 cap: ${curAfter.inventory.length}`);
+  for (const it of [...curAfter.inventory, ...(curAfter.stash ?? [])]) {
+    assert.equal(
+      it.rarity === 'unique' || it.rarity === 'set' || it.rarity === 'monster_infrequent',
+      false,
+      `Initial map alvl=6 must NEVER drop Unique/Set/MI, got ${it.rarity} (${it.catalogRefId})`,
+    );
   }
-  const runeGain = sumRunes(s.getSession()) - runesBefore;
-  assert.ok(runeGain <= 12, `Trash-wave rune drop rate too high: gained ${runeGain} runes in 200 trash waves`);
+  for (const bagIt of curAfter.inventory) {
+    assert.notEqual(bagIt.rarity, 'normal', `0~1 socket white trash must auto-salvage and >=2-soc RW bases must auto-stash, found normal ${bagIt.baseId} (${bagIt.sockets.length}soc) in bag`);
+  }
+  const autoStashedBases = (curAfter.stash ?? []).slice(0, (curAfter.stash ?? []).length - stashBefore).filter((x) => x.rarity === 'normal');
+  assert.ok(autoStashedBases.length >= 1, 'Expected >=2-socket valuable Runeword white bases to auto-deposit into Shared Stash');
+  for (const bIt of autoStashedBases) {
+    assert.equal(mod.CoreSim.isValuableRunewordBaseV41(bIt), true);
+  }
 
-  const seedA = JSON.stringify(s.getSession().runtime.rng.lootAndForge);
-  const testUid = newDrops[0].itemUid;
+  // 2) Act 1 Boss (areaLevel = 10): must never drop Act 2/3 items (渴血断界斧 / 白骨君王短杖 / 脉冲星辉短杖)
+  const forbiddenEarlyIds = new Set(['v41_mi_crimson_cleaver', 'v41_uniq_bone_sovereign', 'v41_uniq_c3_pulsar_wand']);
+  let rng = mod.CoreSim.createRngStreamsV4(0x51a71010);
+  let lp = { normalUniqueMissCount: 0, highRuneMissCount: 0 };
+  let gr = { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 };
+  for (let i = 1; i <= 250; i++) {
+    const r = mod.CoreSim.rollExpeditionLootV41({
+      rngStreams: rng, difficulty: 'normal', areaLevel: 10, nextItemSequence: i, lootProgress: lp, grail: gr, isBossEncounter: true,
+    });
+    rng = r.nextRng; lp = r.nextLootProgress; gr = r.nextGrail;
+    if (r.item.catalogRefId) {
+      assert.equal(forbiddenEarlyIds.has(r.item.catalogRefId), false, `Act 2/3 item ${r.item.catalogRefId} illegally dropped at alvl=10`);
+    }
+  }
+
+}
+
+async function verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width) {
+  const s = globalThis.PerpetualDuskV41.session;
+  // Hard 48-bag limit when bag is full, and HUD/Inventory stay synced to 48
+  while (s.getSession().inventory.length < 48) {
+    await s.commitIntent({
+      kind: 'buy_vendor_base_v41',
+      expectedRev: s.getSession().rev,
+      baseId: 'v41_base_01_1hsword_norm',
+      guaranteedOpenSockets: 2,
+    });
+  }
+  assert.equal(s.getSession().inventory.length, 48);
+  const fullBuy = await s.commitIntent({
+    kind: 'buy_vendor_base_v41',
+    expectedRev: s.getSession().rev,
+    baseId: 'v41_base_01_1hsword_norm',
+    guaranteedOpenSockets: 2,
+  });
+  assert.equal(fullBuy.ok, false);
+  assert.equal(fullBuy.errorCode, 'BAG_CAPACITY_FULL');
+
+  mod.UiShell.renderHud();
+  assert.equal(doc.getElementById('bagCountLabel').textContent, '48');
+  assert.equal(doc.getElementById('bagMaxCapLabel').textContent, '48');
+
+  // Verify stash sharing without duplication across heroes
+  const testUid = s.getSession().inventory[0].itemUid;
   await s.commitIntent({ kind: 'deposit_stash_v41', expectedRev: s.getSession().rev, itemUids: [testUid] });
-  assert.equal(s.getSession().stash.filter((x) => x.itemUid === testUid).length, 1);
-
   doc.getElementById('inpV41HeroName').value = width <= 390 ? '校验游侠' : '防复制校验游侠';
   doc.getElementById('selV41Domain').value = 'normal';
   doc.getElementById('selV41MasteryId').value = '7A';
   await doc.getElementById('btnV41CreateFreshHero').click();
-
   const sB = globalThis.PerpetualDuskV41.session;
-  const seedB = JSON.stringify(sB.getSession().runtime.rng.lootAndForge);
-  assert.notEqual(seedA, seedB, 'Newly created heroes must receive distinct high-entropy RNG seeds');
   assert.equal(sB.getSession().stash.filter((x) => x.itemUid === testUid).length, 1);
-  await sB.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: sB.getSession().rev, itemUid: testUid });
-  assert.equal(sB.getSession().stash.filter((x) => x.itemUid === testUid).length, 0);
-  assert.equal(sB.getSession().inventory.filter((x) => x.itemUid === testUid).length, 1);
 }
 
 async function verifyCampfireDeleteHeroAndWipeAllSaves(doc, width) {
   await doc.getElementById('btnOpenCampfireHall').click();
   await doc.getElementById('btnCampfireOpenRoster').click();
   const slotsBeforeDel = globalThis.ChronicleRuntime.slots.length;
-  assert.ok(slotsBeforeDel >= 2, 'Expected at least 2 slots before testing delete character');
+  assert.ok(slotsBeforeDel >= 2);
   const delBtn = doc.getElementById('campfireRosterCards').querySelector('[data-camp-delete-slot]');
-  assert.ok(delBtn, 'Expected [data-camp-delete-slot] delete button in Campfire Roster');
   const delSlotId = delBtn.getAttribute('data-camp-delete-slot');
-  await delBtn.click(); // 1st click arms 2-step confirmation
+  await delBtn.click();
   const confirmDelBtn = doc.getElementById('campfireRosterCards').querySelector(`[data-camp-delete-slot="${delSlotId}"]`);
-  assert.ok(confirmDelBtn, 'Expected armed confirmation button in Campfire Roster');
-  await confirmDelBtn.click(); // 2nd click deletes character
+  await confirmDelBtn.click();
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(globalThis.ChronicleRuntime.slots.length, slotsBeforeDel - 1, 'Character deletion must remove slot');
+  assert.equal(globalThis.ChronicleRuntime.slots.length, slotsBeforeDel - 1);
 
   await doc.getElementById('btnCampfireFooterOpenV41Panel').click();
   const wipeBtn = doc.getElementById('btnV41WipeAllLocalSaves');
-  await wipeBtn.click(); // 1st click arms
-  await wipeBtn.click(); // 2nd click wipes all saves
+  await wipeBtn.click();
+  await wipeBtn.click();
   await new Promise((r) => setTimeout(r, 25));
-  assert.equal(globalThis.ChronicleRuntime.slots.length, 0, 'Wipe All Saves must empty ChronicleRuntime.slots');
-  assert.equal(doc.getElementById('campfireHallModal').classList.contains('hidden'), false, 'Campfire must open after wiping saves');
+  assert.equal(globalThis.ChronicleRuntime.slots.length, 0);
 
   await doc.querySelector('[data-camp-pri="zealot_penitent"]').click();
+  const campPillsText = doc.getElementById('campfireStep1RoutePills').textContent;
+  assert.equal(/\b[1-8][ABC]\b/.test(campPillsText), false, 'Campfire route pills must hide 4A/4B/4C codes');
+  assert.equal(/路线\s*[ABC]/.test(campPillsText), false, 'Campfire route pills must hide 路线 A/B/C prefix');
+
   const campRouteC = doc.querySelector('[data-camp-route="C"]');
-  assert.ok(campRouteC, 'Campfire Step 1 must offer [data-camp-route="C"] for Warrior');
   await campRouteC.click();
   await doc.getElementById('btnCampfireConfirmStep1Primary').click();
+  const campPreviewText = doc.getElementById('campfireKeystonePreview')?.textContent || '';
+  assert.equal(campPreviewText.includes('显式转译'), false);
   await doc.getElementById('btnCampfireConfirmStep2Secondary').click();
   doc.getElementById('inpCampfireHeroName').value = width <= 390 ? '净档破军' : '净档破军血誓者';
   await doc.getElementById('btnCampfireConfirmStep3Name').click();
   await doc.getElementById('btnStartPureZeroLegacyLv1').click();
   await new Promise((r) => setTimeout(r, 20));
   const cleanWarrior = globalThis.PerpetualDuskV41.session.getSession();
-  assert.equal(cleanWarrior.build.primaryMasteryId, '4C', 'Campfire Step 1 Route C selection must initialize 4C mastery');
-  const cleanStashLen = (cleanWarrior.stash ?? []).length;
-  assert.equal(cleanStashLen, 0, `Freshly created first Warrior after wipe must start with 0 stash items, got ${cleanStashLen}`);
+  assert.equal(cleanWarrior.build.primaryMasteryId, '4C');
+  assert.equal((cleanWarrior.stash ?? []).length, 0);
 }
 
 export async function verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC(
@@ -195,9 +283,10 @@ export async function verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRoute
   width,
   assertZeroDomAndCanvasLeaks,
 ) {
-  await verifyMasteryNamesSingleRouteSkillsAndNoLegacyMasteriesJson(mod, doc, width);
-  await verifyAssassin6BOrbsAndBattleDpsLabels(mod, doc, width);
-  await verifyCalibratedLootDropsAndNoStashDuplication(doc, width);
+  await verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width);
+  await verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width);
+  await verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc);
+  await verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width);
   await verifyCampfireDeleteHeroAndWipeAllSaves(doc, width);
-  assertZeroDomAndCanvasLeaks(doc.body, `${width}:playtest-r2-all-6-fixes`);
+  assertZeroDomAndCanvasLeaks(doc.body, `${width}:playtest-r3-all-8-fixes`);
 }

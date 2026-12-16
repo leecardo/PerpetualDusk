@@ -185,7 +185,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_con_deploy_speed'],
     '9F 极速连弩射击并协同哨卫箭塔部署',
     { projectileSpeedPct: 20, fieldAndConstructInc: 0.18 },
-    [15, 25], '双持手弩严格要求 7A 主专精双弩授权',
+    [15, 25], '双持手弩严格要求穿云箭术主专精双弩授权',
   ),
   mkUniqueV41(
     'v41_uniq_c7_skybolt_quiver', '天羽追猎圣箭袋', 'c7_ranger', ['7A'], ['W'],
@@ -243,7 +243,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     ['v41_aff_body_claw_scale', 'v41_aff_loop_phys_dr', 'v41_aff_core_max_life'],
     '大幅放大常驻兽形 C 身体基础并赋予物理与火焰双系穿透',
     { clawBodyScale: 0.52, clawBodyFlat: [34, 28, 0, 0, 0, 0] as const, sourcePenetration: [8, 8, 0, 0, 0, 0] as const },
-    [21, 31], '非 8B 兽爪 C 动作读取 clawBodyScale 为 0',
+    [21, 31], '仅野性变形狼熊形态可发挥完整兽爪威力',
   ),
   mkUniqueV41(
     'v41_uniq_c8_feral_claws_gloves', '撕裂兽魂护手', 'c8_druid', ['8B'], ['C'],

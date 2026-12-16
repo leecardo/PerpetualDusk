@@ -12,6 +12,8 @@ import {
   ALL_36_RUNEWORDS_V41,
   ALL_RELIC_DEFINITIONS_V41,
   queryCodexEntriesV41,
+  sanitizeRouteCodesForPlayerZh,
+  V4_STATIC_REGISTRY_BUNDLE,
   type V41LiveSession,
 } from '../../core-sim';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
@@ -23,7 +25,7 @@ const CHAPTER_BREADCRUMBS_ZH: Readonly<Record<string, string>> = {
   runewords: '装备与配方 / 36 条符文之语与 24 符文实时核对',
   class_sets: '装备与配方 / 18 套职业三件套 (54 件) 图谱',
   mechanics: '装备与配方 / W01..W10 赫拉迪姆十工艺与 3×3 破免圣物匣',
-  masteries: '职业与机制 / 65:35 双专精架构与有向基石',
+  masteries: '职业与机制 / 双专精百科（18 副修流派、元素转化与 56 双职契印）',
   breakpoints: '职业与机制 / 25fps 帧率断点与破免减抗公式',
   proprietary_systems: '职业与机制 / 十槽不动点穿戴、有限潜能与三阶原量转伤',
 };
@@ -180,12 +182,76 @@ function renderMechanicsAndWorkshopHtml(): string {
   </div>`;
 }
 
+const CLASS_LABELS_WIKI_ZH: Readonly<Record<string, string>> = {
+  c1_elementalist: '元素法师',
+  c2_necromancer: '死灵法师',
+  c3_astromancer: '星界术士',
+  c4_bloodsworn: '血誓战士',
+  c5_paladin: '圣辉骑士',
+  c6_assassin: '暮影刺客',
+  c7_ranger: '逐风游侠',
+  c8_druid: '荒野德鲁伊',
+};
+
+function renderDualMasteryWikiHtml(): string {
+  const secCards = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries
+    .map((sm) => {
+      const clsZh = CLASS_LABELS_WIKI_ZH[sm.classId] ?? sm.classId;
+      const cleanTitle = sanitizeRouteCodesForPlayerZh(sm.label.replace(/^副专精·/, ''));
+      const resText = sanitizeRouteCodesForPlayerZh(sm.resonanceChoices.map((r) => r.label).join(' / '));
+      const convText = sm.transmutationChannels
+        .map((c) => `${c.label}（${c.kind === 'stage3_conversion' ? '最高转化 50%' : '属性加成转化'}）`)
+        .join('、');
+      const inhText = sm.inheritanceChoices
+        .map((inh) => inh.label)
+        .join(' / ');
+      return `<div class="p-2.5 rounded-lg bg-[#14100d] border border-[#3a2f22] space-y-1 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-amber-200">${escHtmlV41(clsZh)} · ${escHtmlV41(cleanTitle)}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-teal-950/70 border border-teal-700/60 text-teal-200">副专精百科</span>
+        </div>
+        <div class="text-[11px] text-[#d5c3a3]"><strong>专精共鸣：</strong>${escHtmlV41(resText)}</div>
+        <div class="text-[11px] text-teal-200/95"><strong>元素转化：</strong>${escHtmlV41(convText)}</div>
+        <div class="text-[11px] text-amber-200/90"><strong>传承秘技：</strong>${escHtmlV41(inhText)}</div>
+      </div>`;
+    })
+    .join('');
+
+  const pairCards = V4_STATIC_REGISTRY_BUNDLE.classes
+    .map((cls) => {
+      const clsZh = CLASS_LABELS_WIKI_ZH[cls.classId] ?? cls.label;
+      const pairs = V4_STATIC_REGISTRY_BUNDLE.dualPairs.filter((p) => p.primaryClassId === cls.classId);
+      const listHtml = pairs
+        .map((p) => {
+          const secZh = CLASS_LABELS_WIKI_ZH[p.secondaryClassId] ?? p.secondaryClassId;
+          const drivers = sanitizeRouteCodesForPlayerZh(p.variants.map((v) => v.driverSummary).join('；'));
+          return `<div class="text-[11px] text-[#cbb894]">· 辅修<strong>${escHtmlV41(secZh)}</strong> → 契印【<span class="text-amber-200">${escHtmlV41(p.title)}</span>】：${escHtmlV41(drivers)}</div>`;
+        })
+        .join('');
+      return `<div class="p-2.5 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1">
+        <div class="font-bold text-amber-300 text-xs">主修【${escHtmlV41(clsZh)}】七大双职契印一览</div>
+        ${listHtml}
+      </div>`;
+    })
+    .join('');
+
+  return `<div class="space-y-3 text-xs text-[#d6c5a9] leading-relaxed">
+    <div class="p-3 rounded-lg bg-[#15110d] border border-amber-700/60 space-y-1.5">
+      <div class="font-bold text-amber-200 text-sm">65% 主专精 + 35% 副专精 · 构筑规则总览</div>
+      <div><strong>1. 主专精（上限 80 点，单技能最高 20 级）：</strong>决定角色的核心武器流派与 4 个主动战技（快捷键 [5] 战术技、[6] 建势主技、[7] 核心主攻、[8] 终极奥义）。其中血誓战士与荒野德鲁伊开放 3 条专精流派，其余修会开放 2 条专精流派；未投入技能点前可自由切换预览，加点后可通过【洗点】随时重选。</div>
+      <div><strong>2. 副专精（总池上限 24 点，单节点最高 12 级）：</strong>不可与主专精同职业，专注于强化主攻循环而非增加额外按键负担。包含 3 个<strong>常驻共鸣被动</strong>与 1 个<strong>自动协同传承秘技</strong>：</div>
+      <div class="pl-2 text-[#cbb894]">· <strong>投入满 6 点：</strong>自动激活<strong>双职协同契印</strong>与<strong>元素伤害转化</strong>（按原始基础伤害单向转化，不会发生二次折算膨胀），并免费觉醒 1 级传承秘技。<br/>· <strong>投入满 18 点：</strong>唤醒该副专精的<strong>二阶战场常驻光环显化</strong>，周期脉动打击周围敌群并提供额外全局增伤。<br/>· <strong>技能协同铁律：</strong>技能之间的互相协同百分比仅按角色亲自投入的基础技能点计算；装备词缀提供的「+技能等级」会直接提升技能实战等级与基础威力。</div>
+    </div>
+    <div class="font-bold text-amber-200">八大修会 · 18 条副专精流派完整效果速查</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${secCards}</div>
+    <div class="pt-2 border-t border-stone-800 font-bold text-amber-200">56 种主副双职契印对照表（按主修修会分组）</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${pairCards}</div>
+  </div>`;
+}
+
 function renderCoreTheoryChapterHtml(tab: string): string {
   if (tab === 'masteries') {
-    return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">
-      <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>65% 主专精 + 35% 副专精双修架构：</strong>主专精提供主攻一、主攻二、战术技与终极技四槽及二选一进阶分支；副专精通过共鸣（r）、显式第 3 阶元素转译（t）、传承技能（inh）与 56 枚有向双职契印基石（k）赋能主攻循环，硬技能点与装备软技能等级严格隔离。</div>
-      <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>第三流派专精：</strong>血誓狂战（碎岳重锤）与荒野德鲁伊（万兽古契）额外开放第三专精路线，圣堂盾击支持无主手纯盾战技，朔风苍穹支持双持手弩。</div>
-    </div>`;
+    return renderDualMasteryWikiHtml();
   }
   if (tab === 'breakpoints') {
     return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">
@@ -195,7 +261,7 @@ function renderCoreTheoryChapterHtml(tab: string): string {
   }
   return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">
     <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>十槽空集起步最小不动点穿戴（零自举死锁）：</strong>从裸装基础四维与圣物匣独立属性出发迭代求解激活槽位，严禁左右戒指或双装备互相提供力量/敏捷自举穿戴；属性不足的槽位自动标记失活（零属性贡献），城镇允许随时保存并在补足属性后自动恢复激活。</div>
-    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>三阶段原量元素转伤（零多跳膨胀）：</strong>严格按「技能内建 1 阶 → 装备词缀 2 阶 → 副专精显式转译 3 阶」单向无环结算，每阶段仅按原始未转余量抽取比例，总转出超过 100% 时按权重等比归一化。</div>
+    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>三阶段原量元素转伤（零多跳膨胀）：</strong>严格按「技能内建 1 阶 → 装备词缀 2 阶 → 副专精元素转化 3 阶」单向无环结算，每阶段仅按原始未转余量抽取比例，总转出超过 100% 时按权重等比归一化。</div>
     <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>独立 V4.1 双域持久化协议：</strong>所有角色、共享仓库、通货与 144 圣杯均采用 SHA-256 校验与 CAS 版本号原子落盘于独立 v41 存储域，普通模式与专家模式严格物理隔离。</div>
   </div>`;
 }

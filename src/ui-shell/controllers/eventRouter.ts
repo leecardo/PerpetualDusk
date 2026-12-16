@@ -354,12 +354,17 @@ export function bindAllEvents() {
   const btnQuickFlt = document.getElementById('btnQuickToggleLootFilter');
   if (btnQuickFlt) {
     btnQuickFlt.addEventListener('click', () => {
-      const nextOn = !(Game.filter.ignoreWhite && Game.filter.salvageMagic);
-      Game.filter.ignoreWhite = nextOn;
+      const nextOn = !Game.filter.salvageMagic;
+      Game.filter.ignoreWhite = true;
       Game.filter.salvageMagic = nextOn;
       syncLootFilterControlsUI();
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();
-      showToast(nextOn ? '已开启【深渊白蓝杂物秒拆】：0~1孔普通白板与非4孔蓝装将现场化为金币与粉尘（保留≥2孔底材/4孔蓝盾/无形/超强）' : '已关闭现场杂物秒拆（所有白板蓝装将正常拾取入包）', nextOn ? 'gold' : 'info');
+      showToast(
+        nextOn
+          ? '已开启【魔法蓝装现场秒拆】：0~1孔灰白底材与魔法蓝装自动拆为金币与粉尘（≥2孔合法符语底材自动入库）'
+          : '已关闭魔法蓝装秒拆（0~1孔灰白底材仍保持自动分解，≥2孔符语底材继续自动入库）',
+        nextOn ? 'gold' : 'info',
+      );
     });
   }
   const btnBulkRune = document.getElementById('btnBulkCombineRunes');
@@ -403,6 +408,7 @@ export function bindAllEvents() {
   document.getElementById('chkFilterWhite').addEventListener('change', e => { Game.filter.ignoreWhite = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
   document.getElementById('chkFilterMagic').addEventListener('change', e => { Game.filter.salvageMagic = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
   document.getElementById('chkFilterRare').addEventListener('change', e => { Game.filter.salvageLowRare = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
+  document.getElementById('chkAutoStashValuableBases')?.addEventListener('change', e => { (Game.filter as any).autoStashValuableBases = (e.target as HTMLInputElement).checked; syncLootFilterControlsUI(); if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave(); });
 
   // ==================== v101 行囊双栏四态容器、寻猎、多选与批量预览全量事件路由 ====================
   const triggerDepositAllFromBag = () => {

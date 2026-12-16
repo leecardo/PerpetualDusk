@@ -3,14 +3,13 @@
  * Deterministic seed generator & logical clock (zero Math.random / Date.now / DOM).
  */
 
-import { DIFFICULTY_TIERS, MASTERY_DEFS, UNIQUES, WAYPOINT_HUNT_ZONES } from '../../data/index.js';
+import { DIFFICULTY_TIERS, MASTERY_DEFS, WAYPOINT_HUNT_ZONES } from '../../data/index.js';
 import {
   buildDefaultGambitsForMastery,
   ensureSlotDifficultyFields,
   ensureSlotWaypointFields,
 } from '../../formulas/statsAndPierce.js';
 import {
-  createItemFromUnique,
   createRareItem,
   createSocketedBase,
   finalizeItemDefenseAndDamage,
@@ -291,8 +290,7 @@ function provisionEndgameSlotGearV4(
   pri: string,
   registerItem: (item: any, realmKey: string, ownerScope: string) => void,
 ): void {
-  const mkUniq = (uId: string, fb: string) =>
-    UNIQUES.some((u) => u.id === uId) ? createItemFromUnique(uId, true) : createRareItem(fb, 85, true, 4);
+  const mkUniq = (_uId: string, fb: string) => createRareItem(fb, 85, true, 4);
   const eqWep = pri === 'valkyrie_ranger'
     ? mkUniq('uniq_windforce', 'hydra_bow')
     : pri === 'shadow_assassin'

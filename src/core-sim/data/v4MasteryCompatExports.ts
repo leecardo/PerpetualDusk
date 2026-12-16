@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4 / V4.1 · Pure V4-Derived Mastery Compatibility Exports
- * Replaces legacy `masteries.json` (physically retired & deleted) by deriving all 8 classes,
+ * Replaces legacy `legacy-item-data` (physically retired & deleted) by deriving all 8 classes,
  * 18 primary routes (incl. 4C & 8C), 18 secondary doctrines, 56 dual-class titles, and stage FX
  * strictly from `V4_STATIC_REGISTRY_BUNDLE` (`shellMasteryProjectionV4` & `campfireProfilesV4`).
  */

@@ -4,14 +4,23 @@
  * 69 Affixes, 8 Masteries / 56 Keystones, 4 Mercenaries, and 20 Ecological Monsters.
  */
 import basesJson from './bases.json';
-import runesJson from './runes.json';
-import runewordsJson from './runewords.json';
-import uniquesJson from './uniques.json';
-import setsJson from './sets.json';
-import jewelsJson from './jewels.json';
 import affixesJson from './affixes.json';
 import mercenariesJson from './mercenaries.json';
 import monstersJson from './monsters.json';
+import {
+  HORADRIC_JEWELS,
+  JEWEL_MAP,
+  RARE_JEWEL_AFFIX_POOL,
+  RARE_JEWEL_PREFIXES,
+  RARE_JEWEL_SUFFIXES,
+  RUNE_MAP,
+  RUNES,
+  RUNEWORDS,
+  SET_FAMILIES,
+  SET_ITEMS,
+  TAL_RASHA_GLOBAL_TIERS,
+  UNIQUES,
+} from './v41ItemizationCompatExports';
 import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
 import { getDualClassTitleV4 } from '../v4/hostSession/shellMasteryProjectionV4';
 import { DUAL_CLASS_TITLES, KEYSTONE_MAP, MASTERY_DEFS } from './v4MasteryCompatExports';
@@ -274,51 +283,30 @@ export const ELITE_BASE_UPGRADE_MAP: Record<string, string> = Object.fromEntries
   Object.entries(BASE_TIER_UPGRADE_CHAIN).map(([k, v]) => [k, v.to])
 );
 
-export const RUNES: any[] = runesJson;
-export const RUNE_MAP: Record<string, any> = Object.fromEntries(RUNES.map((r: any) => [r.id, r]));
+export {
+  HORADRIC_JEWELS,
+  JEWEL_MAP,
+  RARE_JEWEL_AFFIX_POOL,
+  RARE_JEWEL_PREFIXES,
+  RARE_JEWEL_SUFFIXES,
+  RUNE_MAP,
+  RUNES,
+  RUNEWORDS,
+  SET_FAMILIES,
+  SET_ITEMS,
+  TAL_RASHA_GLOBAL_TIERS,
+  UNIQUES,
+};
 
 export function formatRunewordSeqFormula(rwOrSeq: any): string {
   const seq: string[] = Array.isArray(rwOrSeq) ? rwOrSeq : (Array.isArray(rwOrSeq?.seq) ? rwOrSeq.seq : []);
-  return seq.map((rid: string) => {
-    const r = RUNE_MAP[rid];
-    const rawEn = String(rid || '').split('_')[2] || '';
-    const en = rawEn ? (rawEn.charAt(0).toUpperCase() + rawEn.slice(1)) : rid;
-    return r ? `${r.order}# ${en}` : rid;
-  }).join(' + ');
+  return seq.map((rid: string) => RUNE_MAP[rid]?.name || rid).join(' + ');
 }
 
 export function syncRunewordDescWithSeq(rw: any): string {
   if (!rw) return '';
-  const raw = String(rw.desc || '');
-  const seqFormula = formatRunewordSeqFormula(rw);
-  if (!seqFormula) return raw;
-  const colonIdx = raw.indexOf('：');
-  if (colonIdx < 0) return raw;
-  const prefix = raw.slice(0, colonIdx);
-  const afterColon = raw.slice(colonIdx + 1).trim();
-  const effParenIdx = afterColon.indexOf('(');
-  const effectSuffix = effParenIdx >= 0 ? ` ${afterColon.slice(effParenIdx).trim()}` : '';
-  return `${prefix}：${seqFormula}${effectSuffix}`;
+  return String(rw.desc || '');
 }
-
-export const RUNEWORDS: any[] = (runewordsJson as any[]).map((rw: any) => ({
-  ...rw,
-  desc: syncRunewordDescWithSeq(rw),
-}));
-export const UNIQUES: any[] = uniquesJson;
-
-export const SET_ITEMS: any[] = setsJson.SET_ITEMS;
-export const TAL_RASHA_GLOBAL_TIERS: any[] = setsJson.TAL_RASHA_GLOBAL_TIERS;
-export const SET_FAMILIES: Record<string, any> = setsJson.SET_FAMILIES;
-
-export const HORADRIC_JEWELS: any[] = jewelsJson.HORADRIC_JEWELS;
-export const JEWEL_MAP: Record<string, any> = Object.fromEntries(HORADRIC_JEWELS.map((j: any) => [j.id, j]));
-export const RARE_JEWEL_PREFIXES: string[] = jewelsJson.RARE_JEWEL_PREFIXES;
-export const RARE_JEWEL_SUFFIXES: string[] = jewelsJson.RARE_JEWEL_SUFFIXES;
-export const RARE_JEWEL_AFFIX_POOL: any[] = jewelsJson.RARE_JEWEL_AFFIX_SPECS.map((sp: any) => ({
-  ...sp,
-  tag: (v: number) => String(sp.tagTemplate).replace('{v}', String(v)),
-}));
 
 export const STAT_LABELS: Record<string, string> = affixesJson.STAT_LABELS;
 export const AFFIX_POOL: any[] = affixesJson.AFFIX_POOL;

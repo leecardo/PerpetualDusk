@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Shared Stash, Container Sort, Host Meta Sync, Item Lock, Merc Unequip & Wave-Clear Loot Intents
+ * PerpetualDusk V4.1 · Shared Stash, 48-Slot Bag Cap, Valuable-Base Auto-Stash, 0/1-Socket White Auto-Salvage & Wave Intents
  * Pure Zero-DOM transaction handlers keeping `intentPlannerV41.ts` clean and below hygiene byte limits.
  */
 
@@ -18,12 +18,19 @@ import {
   type RuneIdV41,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
+import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
+
+export const BAG_CAPACITY_V41 = 48 as const;
 
 export interface WaveLootFilterSpecV41 {
   readonly salvageWhite?: boolean;
+  readonly salvageOneSocketWhite?: boolean;
+  readonly autoStashValuableBases?: boolean;
+  readonly autoSortStash?: boolean;
   readonly salvageMagic?: boolean;
   readonly salvageRare?: boolean;
 }
@@ -104,12 +111,36 @@ export function isStashOrCombatIntentV41(intent: { readonly kind: string }): int
   return STASH_OR_COMBAT_KINDS.has(intent.kind);
 }
 
+export function isValuableRunewordBaseV41(item: EquipmentInstanceV41): boolean {
+  if (item.rarity !== 'normal' || item.sockets.length < 2) return false;
+  const base = getFormalBaseByIdV41(item.baseId);
+  if (!base) return item.sockets.length >= 2;
+  return ALL_36_RUNEWORDS_V41.some(
+    (rw) => rw.sequence.length === item.sockets.length && rw.allowedCategories.includes(base.category),
+  );
+}
+
+function isOverflowStashProtectedItem(item: EquipmentInstanceV41): boolean {
+  if (item.isNaturalT0 || isValuableRunewordBaseV41(item)) return true;
+  if (
+    item.rarity === 'unique' ||
+    item.rarity === 'set' ||
+    item.rarity === 'monster_infrequent' ||
+    item.rarity === 'runeword' ||
+    item.rarity === 'crafted'
+  ) {
+    return true;
+  }
+  return item.rarity === 'rare' && item.affixes.length >= 4;
+}
+
 export function applyBuyVendorBaseIntentV41(
   cur: V41SessionState,
   baseId: string,
   guaranteedOpenSockets: number | undefined,
   catalog: ItemCatalogLookupV41,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
+  if (cur.inventory.length >= BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
   const b = catalog.getBaseById(baseId);
   if (!b) return { errorCode: 'UNKNOWN_BASE_ID' };
   if (cur.wallet.gold < b.vendorBuyGold) return { errorCode: 'INSUFFICIENT_WALLET' };
@@ -149,6 +180,7 @@ export function applyClaimExpeditionDropIntentV41(
     lootProgress: cur.lootProgress,
     grail: cur.grail,
   });
+  const bagFull = cur.inventory.length >= BAG_CAPACITY_V41;
   return {
     next: {
       ...cur,
@@ -157,7 +189,8 @@ export function applyClaimExpeditionDropIntentV41(
       claimWatermark: claimId,
       lootProgress: rolled.nextLootProgress,
       grail: rolled.nextGrail,
-      inventory: [...cur.inventory, rolled.item],
+      inventory: bagFull ? cur.inventory : [...cur.inventory, rolled.item],
+      ...(bagFull ? { stash: [...(cur.stash ?? []), rolled.item] } : {}),
     },
   };
 }
@@ -193,10 +226,24 @@ function applyToggleLock(cur: V41SessionState, itemUid: string): { readonly next
 
 function shouldAutoSalvageDroppedItem(item: EquipmentInstanceV41, flt?: WaveLootFilterSpecV41): boolean {
   if (!flt || item.isNaturalT0) return false;
-  if (item.rarity === 'normal') return Boolean(flt.salvageWhite && item.sockets.length < 2);
+  if (item.rarity === 'normal') {
+    if (item.sockets.length === 1 && flt.salvageOneSocketWhite !== false) return true;
+    if (flt.salvageWhite && !isValuableRunewordBaseV41(item)) return true;
+    return false;
+  }
   if (item.rarity === 'magic') return Boolean(flt.salvageMagic);
   if (item.rarity === 'rare') return Boolean(flt.salvageRare && item.affixes.length < 4);
   return false;
+}
+
+function sortEquipmentListDeterministic(list: readonly EquipmentInstanceV41[]): readonly EquipmentInstanceV41[] {
+  return [...list].sort((a, b) => {
+    const rDiff = (RARITY_SORT_RANK[b.rarity] ?? 0) - (RARITY_SORT_RANK[a.rarity] ?? 0);
+    if (rDiff !== 0) return rDiff;
+    if (b.itemLevel !== a.itemLevel) return b.itemLevel - a.itemLevel;
+    if (a.baseId !== b.baseId) return a.baseId.localeCompare(b.baseId);
+    return a.itemUid.localeCompare(b.itemUid);
+  });
 }
 
 function applySettleWaveLoot(
@@ -212,6 +259,7 @@ function applySettleWaveLoot(
   let nextLootProg = cur.lootProgress;
   let nextGrail = cur.grail;
   let nextInv = cur.inventory;
+  let nextStash = cur.stash;
   let bonusSalvageGold = 0;
   let bonusSalvageDust = 0;
   let bonusSalvageShard = 0;
@@ -230,10 +278,24 @@ function applySettleWaveLoot(
     nextSeq = rolled.nextItemSequence;
     nextLootProg = rolled.nextLootProgress;
     nextGrail = rolled.nextGrail;
-    if (shouldAutoSalvageDroppedItem(rolled.item, intent.lootFilter)) {
+    const flt = intent.lootFilter;
+
+    if (shouldAutoSalvageDroppedItem(rolled.item, flt)) {
       bonusSalvageGold += rolled.item.dropSalvageGold;
       bonusSalvageDust += Math.max(1, rolled.item.dropSalvageDust);
       if (rolled.item.rarity === 'rare') bonusSalvageShard += 1;
+    } else if (flt?.autoStashValuableBases && isValuableRunewordBaseV41(rolled.item)) {
+      const merged = [...(nextStash ?? []), rolled.item];
+      nextStash = flt.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
+    } else if (nextInv.length >= BAG_CAPACITY_V41) {
+      if (isOverflowStashProtectedItem(rolled.item)) {
+        const merged = [...(nextStash ?? []), rolled.item];
+        nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
+      } else {
+        bonusSalvageGold += rolled.item.dropSalvageGold;
+        bonusSalvageDust += Math.max(1, rolled.item.dropSalvageDust);
+        if (rolled.item.rarity === 'rare') bonusSalvageShard += 1;
+      }
     } else {
       nextInv = [...nextInv, rolled.item];
     }
@@ -280,22 +342,13 @@ function applySettleWaveLoot(
         gems: nextGems,
       },
       inventory: nextInv,
+      ...(nextStash !== undefined ? { stash: nextStash } : {}),
       itemSequence: nextSeq,
       lootProgress: nextLootProg,
       grail: nextGrail,
       claimWatermark: intent.claimId,
     },
   };
-}
-
-function sortEquipmentListDeterministic(list: readonly EquipmentInstanceV41[]): readonly EquipmentInstanceV41[] {
-  return [...list].sort((a, b) => {
-    const rDiff = (RARITY_SORT_RANK[b.rarity] ?? 0) - (RARITY_SORT_RANK[a.rarity] ?? 0);
-    if (rDiff !== 0) return rDiff;
-    if (b.itemLevel !== a.itemLevel) return b.itemLevel - a.itemLevel;
-    if (a.baseId !== b.baseId) return a.baseId.localeCompare(b.baseId);
-    return a.itemUid.localeCompare(b.itemUid);
-  });
 }
 
 function maxItemUidSeq(items: readonly EquipmentInstanceV41[]): number {
@@ -305,6 +358,28 @@ function maxItemUidSeq(items: readonly EquipmentInstanceV41[]): number {
     if (m) maxSeq = Math.max(maxSeq, Number(m[1]) || 0);
   }
   return maxSeq;
+}
+
+function normalizeOversizedInventoryAndStash(
+  cur: V41SessionState,
+  incomingSharedStash?: readonly EquipmentInstanceV41[],
+): { readonly inventory: readonly EquipmentInstanceV41[]; readonly stash?: readonly EquipmentInstanceV41[] } {
+  const trimmedInv = cur.inventory.slice(0, BAG_CAPACITY_V41);
+  const overflowFromInv = cur.inventory.slice(BAG_CAPACITY_V41);
+  if (incomingSharedStash === undefined && overflowFromInv.length === 0) {
+    return { inventory: cur.inventory, stash: cur.stash };
+  }
+  const ownedHere = new Set<string>(trimmedInv.map((x) => x.itemUid));
+  for (const eq of Object.values(cur.equippedBySlot)) if (eq) ownedHere.add(eq.itemUid);
+  for (const meq of Object.values(cur.mercEquippedBySlot)) if (meq) ownedHere.add(meq.itemUid);
+  const seen = new Set<string>();
+  const rawStash = [...(incomingSharedStash ?? cur.stash ?? []), ...overflowFromInv];
+  const dedupedStash = rawStash.filter((it) => {
+    if (!it || ownedHere.has(it.itemUid) || seen.has(it.itemUid)) return false;
+    seen.add(it.itemUid);
+    return true;
+  });
+  return { inventory: trimmedInv, stash: dedupedStash };
 }
 
 export function applyStashOrCombatIntentV41(
@@ -332,6 +407,7 @@ export function applyStashOrCombatIntentV41(
   }
 
   if (intent.kind === 'withdraw_stash_v41') {
+    if (cur.inventory.length >= BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
     const curStash = cur.stash ?? [];
     const idx = curStash.findIndex((x) => x.itemUid === intent.itemUid);
     if (idx < 0) return { errorCode: 'ITEM_NOT_IN_STASH' };
@@ -358,30 +434,18 @@ export function applyStashOrCombatIntentV41(
             discoveredNaturalT0Count: Math.max(cur.grail.discoveredNaturalT0Count, intent.sharedGrail.discoveredNaturalT0Count),
           }
         : cur.grail;
+    const normContainers = normalizeOversizedInventoryAndStash(cur, intent.sharedStash);
     return {
       next: {
         ...cur,
         difficulty: nextDiff,
         heroMeta: { ...cur.heroMeta, heroName: nextName },
-        ...(intent.sharedStash !== undefined
-          ? {
-              stash: (() => {
-                const ownedHere = new Set<string>(cur.inventory.map((x) => x.itemUid));
-                for (const eq of Object.values(cur.equippedBySlot)) if (eq) ownedHere.add(eq.itemUid);
-                for (const meq of Object.values(cur.mercEquippedBySlot)) if (meq) ownedHere.add(meq.itemUid);
-                const seen = new Set<string>();
-                return intent.sharedStash.filter((it) => {
-                  if (!it || ownedHere.has(it.itemUid) || seen.has(it.itemUid)) return false;
-                  seen.add(it.itemUid);
-                  return true;
-                });
-              })(),
-            }
-          : {}),
+        inventory: normContainers.inventory,
+        ...(normContainers.stash !== undefined ? { stash: normContainers.stash } : {}),
         itemSequence: Math.max(
           cur.itemSequence,
           intent.minItemSequence ?? 0,
-          intent.sharedStash ? maxItemUidSeq(intent.sharedStash) : 0,
+          normContainers.stash ? maxItemUidSeq(normContainers.stash) : 0,
         ),
         grail: nextGrail,
       },
@@ -391,6 +455,7 @@ export function applyStashOrCombatIntentV41(
   if (intent.kind === 'toggle_lock_v41') return applyToggleLock(cur, intent.itemUid);
 
   if (intent.kind === 'unequip_merc_slot_v41') {
+    if (cur.inventory.length >= BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
     const prev = cur.mercEquippedBySlot[intent.slot];
     if (!prev) return { errorCode: 'SLOT_ALREADY_EMPTY' };
     const nextMerc = { ...cur.mercEquippedBySlot };

@@ -35,12 +35,37 @@ export interface UnifiedEndgameCatalogEntryV41 {
   readonly setPieceId?: string;
   readonly baseId: string;
   readonly minDifficulty: DifficultyTierV4;
+  readonly minAreaLevel: number;
   readonly acquisitionSource: string;
   readonly initialSockets: 0 | 1;
   readonly miFpRange?: readonly [number, number];
   readonly fixedAffixIds: readonly string[];
   readonly mechanismLabel: string;
   readonly mechanismPayload: EquipmentStatPayloadV41;
+}
+
+function deriveCatalogMinAreaLevelV41(
+  minDifficulty: DifficultyTierV4,
+  acquisitionSource: string,
+  baseId: string,
+): number {
+  const baseReq = FORMAL_CATALOG_V41.getBaseById(baseId)?.reqLevel ?? 1;
+  const actMatch = /第\s*([1-5])\s*章/.exec(acquisitionSource);
+  const act = actMatch ? Number(actMatch[1]) : 0;
+  let floor = 12;
+  if (minDifficulty === 'normal') {
+    const byAct = [12, 9, 15, 21, 26, 32];
+    floor = byAct[act] ?? 12;
+  } else if (minDifficulty === 'nightmare') {
+    const byAct = [38, 35, 39, 43, 47, 52];
+    floor = byAct[act] ?? 38;
+  } else if (minDifficulty === 'hell') {
+    const byAct = [64, 60, 65, 70, 75, 80];
+    floor = byAct[act] ?? 64;
+  } else {
+    floor = 82;
+  }
+  return Math.max(baseReq, floor);
 }
 
 export const ALL_72_UNIQUES_V41: readonly EndgameUniqueDefinitionV41[] = Object.freeze([
@@ -61,6 +86,7 @@ export const ALL_54_SET_PIECES_V41: readonly UnifiedEndgameCatalogEntryV41[] = O
         setPieceId: p.setPieceId,
         baseId: p.baseId,
         minDifficulty: s.minDifficulty,
+        minAreaLevel: deriveCatalogMinAreaLevelV41(s.minDifficulty, s.acquisitionSource, p.baseId),
         acquisitionSource: s.acquisitionSource,
         initialSockets: p.initialSockets,
         fixedAffixIds: p.fixedAffixIds,
@@ -76,7 +102,7 @@ export const ALL_144_ENDGAME_CATALOG_ITEMS_V41: readonly UnifiedEndgameCatalogEn
     Object.freeze({
       catalogId: u.catalogId, label: u.label, rarity: 'unique' as const,
       classId: u.classId, targetMasteries: u.targetMasteries, baseId: u.baseId,
-      minDifficulty: u.minDifficulty, acquisitionSource: u.acquisitionSource,
+      minDifficulty: u.minDifficulty, minAreaLevel: deriveCatalogMinAreaLevelV41(u.minDifficulty, u.acquisitionSource, u.baseId), acquisitionSource: u.acquisitionSource,
       initialSockets: u.initialSockets, fixedAffixIds: u.fixedAffixIds,
       mechanismLabel: u.mechanismLabel, mechanismPayload: u.mechanismPayload,
     }),
@@ -86,7 +112,7 @@ export const ALL_144_ENDGAME_CATALOG_ITEMS_V41: readonly UnifiedEndgameCatalogEn
     Object.freeze({
       catalogId: m.catalogId, label: m.label, rarity: 'monster_infrequent' as const,
       classId: m.classId, targetMasteries: [m.primaryMasteryId], baseId: m.baseId,
-      minDifficulty: m.minDifficulty, acquisitionSource: m.actAndEliteSource,
+      minDifficulty: m.minDifficulty, minAreaLevel: deriveCatalogMinAreaLevelV41(m.minDifficulty, m.actAndEliteSource, m.baseId), acquisitionSource: m.actAndEliteSource,
       initialSockets: m.initialSockets, miFpRange: m.miFpRange, fixedAffixIds: m.fixedAffixIds,
       mechanismLabel: m.mechanismLabel, mechanismPayload: m.mechanismPayload,
     }),

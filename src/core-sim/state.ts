@@ -22,6 +22,7 @@ export const Game: { equipped: Record<string, ItemEntity | null>; [key: string]:
   sunderEnabled: true,
   filter: {
     ignoreWhite: true,
+    autoStashValuableBases: true,
     salvageMagic: false,
     salvageLowRare: false
   },

@@ -200,6 +200,17 @@ function pickGrailWeightedCatalogEntry(
   return pool[pool.length - 1];
 }
 
+function isCatalogEntryEligibleAtAreaLevel(
+  entry: UnifiedEndgameCatalogEntryV41,
+  rank: number,
+  alvl: number,
+  maxBaseReq: number,
+): boolean {
+  if (DIFF_RANK[entry.minDifficulty] > rank) return false;
+  if (entry.minAreaLevel > alvl) return false;
+  return (getFormalBaseByIdV41(entry.baseId)?.reqLevel ?? 1) <= maxBaseReq;
+}
+
 export function rollExpeditionLootV41(params: {
   readonly rngStreams: RngFourStreamsStateV4;
   readonly difficulty: DifficultyTierV4;
@@ -224,41 +235,47 @@ export function rollExpeditionLootV41(params: {
   const alvl = Math.max(1, Math.min(90, Math.floor(params.areaLevel)));
   const seq = Math.max(1, Math.floor(params.nextItemSequence));
   const rank = DIFF_RANK[params.difficulty];
+  const isBoss = params.isBossEncounter === true;
+  const bossBoost = isBoss ? 2.2 : 1.0;
+  const earlyScale = alvl < 9 ? 0 : rank === 1 ? (alvl < 16 ? 0.35 : alvl < 26 ? 0.65 : 1.0) : 1.0;
+  const baseUniqueChance = (rank === 4 ? 0.024 : rank === 3 ? 0.016 : rank === 2 ? 0.010 : 0.0045) * earlyScale * bossBoost;
+  const setOrMiSpan = (rank >= 3 ? 0.016 : rank === 2 ? 0.010 : 0.005) * earlyScale * bossBoost;
+  const maxBaseReq = Math.max(1, alvl + 2);
 
-  const bossBoost = params.isBossEncounter === true ? 2.5 : 1.0;
-  const baseUniqueChance = (rank === 4 ? 0.036 : rank === 3 ? 0.024 : rank === 2 ? 0.016 : 0.010) * bossBoost;
-  const setOrMiSpan = (rank >= 3 ? 0.022 : 0.014) * bossBoost;
-  const pityTriggered = params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
+  const eligibleUniques = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
+    (c) => c.rarity === 'unique' && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
+  );
+  const eligibleSetsOrMis = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
+    (c) =>
+      c.rarity !== 'unique' &&
+      (isBoss || c.rarity !== 'monster_infrequent') &&
+      isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
+  );
+
+  const pityTriggered = eligibleUniques.length > 0 && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
   const qSample = pull();
-  const hitUnique = pityTriggered || qSample < baseUniqueChance;
+  const hitUnique = eligibleUniques.length > 0 && (pityTriggered || qSample < baseUniqueChance);
+  const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && qSample < baseUniqueChance + setOrMiSpan;
   const discoveredSet = new Set(params.grail.discoveredCatalogIds);
-  const maxBaseReq = Math.max(4, alvl + 4);
 
   let rarity: ItemRarityV41;
   let base: ItemBaseDefinitionV41;
   let catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined;
 
   if (hitUnique) {
-    const diffPool = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'unique' && DIFF_RANK[c.minDifficulty] <= rank);
-    const lvlPool = diffPool.filter((c) => (getFormalBaseByIdV41(c.baseId)?.reqLevel ?? 1) <= maxBaseReq);
-    const pool = lvlPool.length > 0 ? lvlPool : diffPool;
-    catalogEntry = pickGrailWeightedCatalogEntry(pool, discoveredSet, pull()) ?? ALL_144_ENDGAME_CATALOG_ITEMS_V41[0];
+    catalogEntry = pickGrailWeightedCatalogEntry(eligibleUniques, discoveredSet, pull())!;
     rarity = 'unique';
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
-  } else if (qSample < baseUniqueChance + setOrMiSpan) {
-    const allowMi = params.isBossEncounter !== false;
-    const diffPool = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
-      (c) => c.rarity !== 'unique' && (allowMi || c.rarity !== 'monster_infrequent') && DIFF_RANK[c.minDifficulty] <= rank,
-    );
-    const lvlPool = diffPool.filter((c) => (getFormalBaseByIdV41(c.baseId)?.reqLevel ?? 1) <= maxBaseReq);
-    const pool = lvlPool.length > 0 ? lvlPool : diffPool;
-    catalogEntry = pickGrailWeightedCatalogEntry(pool, discoveredSet, pull());
-    rarity = catalogEntry ? catalogEntry.rarity : 'rare';
-    base = catalogEntry ? getFormalBaseByIdV41(catalogEntry.baseId)! : selectEligibleBases(params.difficulty, alvl)[0];
+  } else if (hitSetOrMi) {
+    catalogEntry = pickGrailWeightedCatalogEntry(eligibleSetsOrMis, discoveredSet, pull())!;
+    rarity = catalogEntry.rarity;
+    base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {
     const bases = selectEligibleBases(params.difficulty, alvl);
     base = bases[Math.floor(pull() * bases.length)];
-    rarity = qSample < 0.34 ? 'rare' : qSample < 0.74 ? 'magic' : 'normal';
+    const rareCutoff = alvl < 8 ? 0.18 : 0.32;
+    const magicCutoff = alvl < 8 ? 0.64 : 0.72;
+    rarity = qSample < rareCutoff ? 'rare' : qSample < magicCutoff ? 'magic' : 'normal';
   }
 
   const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
@@ -321,7 +338,12 @@ export function rollExpeditionLootV41(params: {
   });
 
   const nextLootProgress: LootPityProgressV41 = {
-    normalUniqueMissCount: rarity === 'unique' ? 0 : params.lootProgress.normalUniqueMissCount + 1,
+    normalUniqueMissCount:
+      rarity === 'unique'
+        ? 0
+        : eligibleUniques.length > 0
+          ? params.lootProgress.normalUniqueMissCount + 1
+          : params.lootProgress.normalUniqueMissCount,
     highRuneMissCount: params.lootProgress.highRuneMissCount,
   };
 

@@ -1,10 +1,10 @@
 /**
  * PerpetualDusk V4.1 · Single-Source Host Paper Doll, Combat Stats, Progression, Loot Filter & Offline Bridge
- * Pure Zero-DOM module connecting `V41LiveSession` directly to `Game.equipped`,
+ * Pure Zero-DOM module connecting `V41LiveSession` directly to `Game.equipped`, `Game.bag`, `Game.stash`,
  * `getHeroAggregatedStats`, `getMercAggregatedStats`, `shellLiveCombatDriverV4`, and `simulateOfflineTwoHours`.
  */
 
-import { getUiHooks, pushLog, SoundFx, StageBridge } from '../../ports.js';
+import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import {
   HERO_EQUIP_SLOTS_V41,
@@ -19,6 +19,7 @@ import {
 } from '../contracts/index.js';
 import { ALL_36_RUNEWORDS_V41 } from '../itemization/runewordsV41.js';
 import {
+  BAG_CAPACITY_V41,
   FORMAL_CATALOG_V41,
   getEndgameCatalogEntryByIdV41,
   getFormalGemByIdV41,
@@ -31,6 +32,8 @@ import {
 import { EMPTY_EQUIPPED_TEMPLATE_V4 } from './shellChronicleStateSyncV4.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
+
+export { BAG_CAPACITY_V41 };
 
 export const HERO_SLOT_LABELS_ZH_V41: Readonly<Record<HeroEquipSlotV41, string>> = Object.freeze({
   mainHand: '主手兵刃',
@@ -143,9 +146,10 @@ function makePaperDollItemProxy(item: EquipmentInstanceV41, hostSlot: string, ca
     uid: item.itemUid, _v41ItemUid: item.itemUid, baseId: mappedBaseId, v41BaseId: item.baseId,
     displayName: formatEquipmentDisplayNameV41(item, catalog),
     quality: mapRarityToHostQuality(item.rarity), v41Rarity: item.rarity,
-    identified: true, ethBroken: false, locked: item.locked, corrupted: item.corrupted,
+    identified: true, ethBroken: false, locked: item.locked, _inLockbox: item.locked, corrupted: item.corrupted,
     activeRunewordId: item.activeRunewordId, sockets: item.sockets.length, maxSockets: item.maxSockets,
-    defense: base?.baseArmor ?? 0, dmgMin: minDmg, dmgMax: maxDmg, weaponDamage: [minDmg, maxDmg], modifiers: [],
+    ilvl: item.itemLevel, defense: base?.baseArmor ?? 0, dmgMin: minDmg, dmgMax: maxDmg,
+    weaponDamage: [minDmg, maxDmg], modifiers: [],
   };
 }
 
@@ -168,6 +172,8 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
     if (it && activeMerc.has(ms)) nextEquipped[MERC_SLOT_TO_HOST[ms]] = makePaperDollItemProxy(it, MERC_SLOT_TO_HOST[ms], catalog);
   }
   Game.equipped = nextEquipped as any;
+  Game.bag = sess.inventory.map((it) => makePaperDollItemProxy(it, 'bag', catalog)) as any;
+  Game.stash = (sess.stash ?? []).map((it) => makePaperDollItemProxy(it, 'stash', catalog)) as any;
   Game.sunderEnabled = snap.sunderElements.length > 0;
   Game.drawer.materials.gold = sess.wallet.gold;
   Game.drawer.materials.arcane_dust = sess.wallet.arcaneDust;
@@ -255,7 +261,7 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
     sl.difficulty === 'hell' ? 'hell' :
     sl.difficulty === 'nightmare' ? 'nightmare' : 'normal';
   const hostName = String(sl.heroName || sess.heroMeta.heroName).trim() || sess.heroMeta.heroName;
-  if (hostDiff !== sess.difficulty || hostName !== sess.heroMeta.heroName) {
+  if (hostDiff !== sess.difficulty || hostName !== sess.heroMeta.heroName || sess.inventory.length > BAG_CAPACITY_V41) {
     await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sess.rev, heroName: hostName, difficulty: hostDiff });
     sess = v41.getSession();
   }
@@ -313,15 +319,20 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<voi
 export function depositAllUnlockedToV41StashFromHostV4(): void {
   const v41 = _registeredV41Session;
   if (!v41) return;
-  void v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true }).then(() => {
+  void v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true }).then((res) => {
     projectV41LoadoutToHostGameV4(v41);
+    if (res.ok) pushLog('🏛 已将随身未锁定战利品全部转入共享仓库。', 'text-emerald-300');
+    renderAll();
   });
 }
 
 function readActiveLootFilterV41() {
   const f = (Game as any)?.filter;
   return {
-    salvageWhite: Boolean(f?.ignoreWhite || f?.salvageWhite),
+    salvageWhite: f?.ignoreWhite !== false && f?.salvageWhite !== false,
+    salvageOneSocketWhite: true,
+    autoStashValuableBases: f?.autoStashValuableBases !== false,
+    autoSortStash: (Game as any)?.autoSortOnDeposit !== false,
     salvageMagic: Boolean(f?.salvageMagic),
     salvageRare: Boolean(f?.salvageLowRare || f?.salvageRare),
   };
@@ -352,11 +363,53 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
       });
     }
     projectV41LoadoutToHostGameV4(v41);
+    renderAll();
   })();
 }
 
 export function settleOfflineTwoHoursIntoV41V4(): void {
   settleOfflineSecondsIntoV41V4(7200);
+}
+
+function announceNewlySettledEquipment(
+  v41: V41LiveSession,
+  dropped: EquipmentInstanceV41,
+  autoStashed: boolean,
+  newGrailLit: boolean,
+  goldGain: number,
+): void {
+  const name = formatEquipmentDisplayNameV41(dropped, v41.getCatalog());
+  const isSet = dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent';
+  const isNotable = dropped.rarity !== 'normal' || dropped.sockets.length >= 2;
+  if (dropped.rarity === 'unique') SoundFx.uniqueDrop();
+  if (isNotable) {
+    StageBridge.spawnLootBeam({
+      tier: isSet ? 'set' : dropped.rarity === 'crafted' || dropped.rarity === 'runeword' ? 'keystone' : 'unique',
+      label: autoStashed ? `${name} [${dropped.sockets.length}孔·已入库]` : name,
+      subTag: autoStashed ? '有价值底材自动入库' : RARITY_LABELS_ZH_V41[dropped.rarity],
+      itemUid: dropped.itemUid,
+      isT0: dropped.isNaturalT0 || newGrailLit,
+    });
+  }
+  if (dropped.isNaturalT0 || newGrailLit) {
+    getUiHooks().triggerT0DropCeremony?.({
+      tier: isSet ? 'set' : 'unique',
+      title: name,
+      subTag: dropped.isNaturalT0 ? '★T0 天选神恩圣物降临' : '🏆 144 赫拉迪姆圣杯新藏品首次点亮',
+      itemUid: dropped.itemUid,
+    });
+  }
+  if (autoStashed) {
+    pushLog(
+      `✦ 有价值底材自动入库：【${name}】(${dropped.sockets.length}孔 · Lv.${dropped.itemLevel}) 已直接存入共享仓库 · 金币 +${goldGain}`,
+      'text-emerald-300 font-semibold',
+    );
+  } else {
+    pushLog(
+      `✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`,
+      isSet || dropped.rarity === 'unique' ? 'q-unique font-bold' : 'q-rare',
+    );
+  }
 }
 
 export function settleWaveLootIntoV41SessionV4(params: {
@@ -374,9 +427,10 @@ export function settleWaveLootIntoV41SessionV4(params: {
   const dustGain = params.isBoss ? 4 : params.rollByte % 3 === 0 ? 1 : 0;
   const shardGain = params.isBoss ? 2 : params.rollByte % 5 === 0 ? 1 : 0;
   const emberGain = params.isBoss && mlvl >= 45 ? 1 : 0;
-  const rollEquip = params.isBoss || (params.rollByte % 100) < 22;
+  const rollEquip = params.isBoss ? (params.rollByte % 100) < 42 : (params.rollByte % 100) < 20;
   const rollMat = params.isBoss ? (params.rollByte % 100) < 55 : (params.rollByte % 100) >= 92;
-  const prevInvLen = before.inventory.length;
+  const prevInvUids = new Set(before.inventory.map((x) => x.itemUid));
+  const prevStashUids = new Set((before.stash ?? []).map((x) => x.itemUid));
   const prevGrailCnt = before.grail.discoveredCatalogIds.length;
   const prevRunes = before.wallet.runes;
   const prevGems = before.wallet.gems;
@@ -400,42 +454,20 @@ export function settleWaveLootIntoV41SessionV4(params: {
       if (!res.ok) return;
       const after = v41.getSession();
       projectV41LoadoutToHostGameV4(v41);
-      if (after.inventory.length > prevInvLen) {
-        const dropped = after.inventory[after.inventory.length - 1];
-        const name = formatEquipmentDisplayNameV41(dropped, v41.getCatalog());
-        const isSet = dropped.rarity === 'set' || dropped.rarity === 'monster_infrequent';
-        const isNotable = dropped.rarity !== 'normal' || dropped.sockets.length >= 2;
-        const newGrailLit = after.grail.discoveredCatalogIds.length > prevGrailCnt;
-        if (dropped.rarity === 'unique') SoundFx.uniqueDrop();
-        if (isNotable) {
-          StageBridge.spawnLootBeam({
-            tier: isSet ? 'set' : dropped.rarity === 'crafted' || dropped.rarity === 'runeword' ? 'keystone' : 'unique',
-            label: name,
-            subTag: RARITY_LABELS_ZH_V41[dropped.rarity],
-            itemUid: dropped.itemUid,
-            isT0: dropped.isNaturalT0 || newGrailLit,
-          });
-        }
-        if (dropped.isNaturalT0 || newGrailLit) {
-          getUiHooks().triggerT0DropCeremony?.({
-            tier: isSet ? 'set' : 'unique',
-            title: name,
-            subTag: dropped.isNaturalT0 ? '★T0 天选神恩圣物降临' : '🏆 144 赫拉迪姆圣杯新藏品首次点亮',
-            itemUid: dropped.itemUid,
-          });
-        }
-        pushLog(`✦ 战利品掉落：【${name}】(Lv.${dropped.itemLevel} · ${RARITY_LABELS_ZH_V41[dropped.rarity]}) · 金币 +${goldGain}`, isSet || dropped.rarity === 'unique' ? 'q-unique font-bold' : 'q-rare');
+      const newGrailLit = after.grail.discoveredCatalogIds.length > prevGrailCnt;
+      const newInvItem = after.inventory.find((x) => !prevInvUids.has(x.itemUid));
+      const newStashItem = (after.stash ?? []).find((x) => !prevStashUids.has(x.itemUid));
+      if (newInvItem) {
+        announceNewlySettledEquipment(v41, newInvItem, false, newGrailLit, goldGain);
+      } else if (newStashItem) {
+        announceNewlySettledEquipment(v41, newStashItem, true, newGrailLit, goldGain);
       }
       for (const [rid, cnt] of Object.entries(after.wallet.runes)) {
         if (cnt > (prevRunes[rid] ?? 0)) {
           const rLabel = getFormalRuneByIdV41(rid as any)?.label ?? rid;
           SoundFx.runeDrop();
           StageBridge.spawnLootBeam({
-            tier: 'rune',
-            label: rLabel,
-            subTag: '赫拉迪姆符文',
-            itemUid: null,
-            isT0: Number(rid.slice(1)) >= 19,
+            tier: 'rune', label: rLabel, subTag: '赫拉迪姆符文', itemUid: null, isT0: Number(rid.slice(1)) >= 19,
           });
           pushLog(`◈ 符文掉落：拾获【${rLabel}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
         }
@@ -445,6 +477,8 @@ export function settleWaveLootIntoV41SessionV4(params: {
           pushLog(`❖ 宝石掉落：拾获【${getFormalGemByIdV41(gid as any)?.label ?? gid}】×1`, 'text-sky-300');
         }
       }
+      getUiHooks().renderHud?.();
+      getUiHooks().renderBattleDynamic?.();
     });
   return true;
 }

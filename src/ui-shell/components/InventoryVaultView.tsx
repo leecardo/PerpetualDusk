@@ -153,7 +153,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     aria-selected="true"
                     className="px-2.5 py-1 rounded text-xs font-semibold bg-amber-900/60 text-amber-200 border border-amber-600/60 pd-touch-target"
                   >
-                    背包 <span className="mono-num">(<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">60</span>)</span>
+                    背包 <span className="mono-num">(<span id="bagCountLabel">0</span>/<span id="bagMaxCapLabel">48</span>)</span>
                   </button>
                   <button
                     id="btnShowStashTab"

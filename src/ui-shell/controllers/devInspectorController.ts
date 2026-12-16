@@ -1,15 +1,20 @@
 /**
  * Horadric Dev Inspector Modal & Watchdog UI Controller (`devInspectorController.ts`)
- * Extends pure headless `InvariantAuditorCore` (`src/core-sim/combat/invariantAuditor.ts`).
+ * Backed strictly by V4.1 Formal Single-Source Catalogs (zero legacy uniques/sets/runes JSON imports).
  */
-import { UNIQUES, SET_ITEMS, BASES } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
-  InvariantAuditorCore, ChronicleRuntime, getHeroAggregatedStats, getMercAggregatedStats,
-  calcMasteryActionFrames
+  ALL_18_MONSTER_INFREQUENTS_V41,
+  ALL_54_SET_PIECES_V41,
+  ALL_72_UNIQUES_V41,
+  calcMasteryActionFrames,
+  ChronicleRuntime,
+  FORMAL_CATALOG_V41,
+  getHeroAggregatedStats,
+  InvariantAuditorCore,
 } from '../../core-sim';
 import { closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
-import { showToastUi as showToast, renderAllUi as renderAll } from './hudAndViewsController';
+import { renderAllUi as renderAll, showToastUi as showToast } from './hudAndViewsController';
 
 export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
   isOpen() {
@@ -36,7 +41,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     else this.openModal();
   },
 
-  pushAlert(kind, msg) {
+  pushAlert(kind: string, msg: string) {
     const stamp = `Tick #${Game?.combat?.tick ?? 0}`;
     this.alerts.unshift({ kind, msg: String(msg || '未知异常'), stamp });
     if (this.alerts.length > 30) this.alerts.length = 30;
@@ -56,6 +61,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
       btn.className = 'ruin-btn px-2 py-1 text-xs mono-num text-emerald-300 border-emerald-800/70';
     }
   },
+
   renderTracesOnly() {
     const box = document.getElementById('devFormulaTraceBox');
     if (!box) return;
@@ -63,7 +69,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
       box.innerHTML = `<div class="text-stone-500">${this.traceFormulaEnabled ? '已开启公式拆解，恢复挂机或推进一帧即可看到实时伤害与命中率拆解明细……' : '点击上方「📐 公式拆解: 关」开启后，实时记录每次出招与受击算式。'}</div>`;
       return;
     }
-    box.innerHTML = this.formulaTraces.map(t =>
+    box.innerHTML = this.formulaTraces.map((t: any) =>
       `<div class="${t.kind === 'out' ? 'text-sky-200' : 'text-amber-200'} border-b border-stone-900 pb-0.5">${t.line}</div>`
     ).join('');
   },
@@ -71,24 +77,23 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
   populateSpawnerOptions() {
     const sel = document.querySelector<HTMLSelectElement>('#selDevSpawnItem');
     if (!sel || sel.options.length > 0) return;
-    const opts = [];
-    for (const u of UNIQUES) {
-      opts.push(`<option value="uniq:${u.id}">[暗金] ${u.name} (${BASES[u.baseId]?.name || u.baseId})</option>`);
+    const opts: string[] = [];
+    for (const u of ALL_72_UNIQUES_V41) {
+      const bLbl = FORMAL_CATALOG_V41.getBaseById(u.baseId)?.label ?? u.baseId;
+      opts.push(`<option value="v41cat:${u.catalogId}">[暗金] ${u.label} (${bLbl})</option>`);
     }
-    for (const si of SET_ITEMS) {
-      opts.push(`<option value="set:${si.id}">[绿装] ${si.name}</option>`);
+    for (const si of ALL_54_SET_PIECES_V41) {
+      const bLbl = FORMAL_CATALOG_V41.getBaseById(si.baseId)?.label ?? si.baseId;
+      opts.push(`<option value="v41cat:${si.catalogId}">[套装] ${si.label} (${bLbl})</option>`);
     }
-    opts.push(`<option value="base:colossus_blade:6:eth">[底材] 无形 6孔巨神之刃 (死亡呼吸底材)</option>`);
-    opts.push(`<option value="base:war_pike:6:eth">[底材] 无形 6孔战枪 (米山死亡呼吸底材)</option>`);
-    opts.push(`<option value="base:giant_thresher:4:eth">[底材] 无形 4孔巨长斧 (无限/眼光底材)</option>`);
-    opts.push(`<option value="base:runic_talons:3:eth">[底材] 无形 3孔符文爪 (瘟疫底材)</option>`);
-    opts.push(`<option value="base:archon_plate:3:norm">[底材] 超强 3孔执政官铠甲 (谜团底材)</option>`);
-    opts.push(`<option value="base:monarch:4:norm">[底材] 4孔统治者大盾 (精神底材)</option>`);
-    opts.push(`<option value="base:phase_blade:5:norm">[底材] 5孔幻化之刃 (悔恨/CTA底材)</option>`);
-    opts.push(`<option value="base:horadric_astrolabe:3:norm">[原创底材] 3孔赫拉迪姆星盘仪 (星界超频底材)</option>`);
-    opts.push(`<option value="base:penitent_chainblade:4:eth">[原创底材] 无形 4孔苦修血誓链刃 (血誓狂歌底材)</option>`);
-    opts.push(`<option value="base:construct_core_shield:3:norm">[原创底材] 3孔拉斯玛构装魂炉 (构装神机底材)</option>`);
-    opts.push(`<option value="base:totemic_antler_pelt:3:norm">[原创底材] 3孔太古鹿角兽灵冠 (双生破界底材)</option>`);
+    for (const mi of ALL_18_MONSTER_INFREQUENTS_V41) {
+      const bLbl = FORMAL_CATALOG_V41.getBaseById(mi.baseId)?.label ?? mi.baseId;
+      opts.push(`<option value="v41cat:${mi.catalogId}">[特绿] ${mi.label} (${bLbl})</option>`);
+    }
+    opts.push(`<option value="v41base:v41_base_26_body_armor_eli:4">[符语底材] 4孔 庇护所圣铠</option>`);
+    opts.push(`<option value="v41base:v41_base_06_greatsword_eli:4">[符语底材] 4孔 诸神黄昏巨剑</option>`);
+    opts.push(`<option value="v41base:v41_base_17_staff_eli:4">[符语底材] 4孔 永恒视界长杖</option>`);
+    opts.push(`<option value="v41base:v41_base_21_shield_tower_eli:3">[符语底材] 3孔 不朽圣城巨盾</option>`);
     sel.innerHTML = opts.join('');
   },
 
@@ -101,7 +106,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     if (!repBox) return;
 
     if (stampEl) stampEl.textContent = `最近巡检: Tick #${this.lastAuditTick} · ${this.anomalyCount === 0 ? '✓ 全部通过' : `⚠ ${this.anomalyCount} 项告警`}`;
-    repBox.innerHTML = this.lastChecks.map(c => `
+    repBox.innerHTML = this.lastChecks.map((c: any) => `
       <div class="flex items-start justify-between gap-2 p-1.5 rounded ${c.ok ? 'bg-emerald-950/30 border border-emerald-800/40 text-emerald-200' : 'bg-rose-950/50 border border-rose-600/70 text-rose-200 font-bold'}">
         <span>${c.ok ? '✓' : '✗'} ${c.name}</span>
         <span class="text-right text-[10px] ${c.ok ? 'text-stone-300' : 'text-rose-200'}">${c.detail}</span>
@@ -111,14 +116,14 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     if (alertBox) {
       alertBox.innerHTML = this.alerts.length === 0
         ? '<div class="text-emerald-400/80 py-2">✓ 本次会话至今零未捕获 JS 异常、零 Promise 拒绝、零数值越界</div>'
-        : this.alerts.map(a => `<div class="p-1.5 rounded bg-rose-950/60 border border-rose-700/60 text-rose-200">[${a.stamp} · ${a.kind}] ${a.msg}</div>`).join('');
+        : this.alerts.map((a: any) => `<div class="p-1.5 rounded bg-rose-950/60 border border-rose-700/60 text-rose-200">[${a.stamp} · ${a.kind}] ${a.msg}</div>`).join('');
     }
 
     if (snapEl) {
       const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
       const st = getHeroAggregatedStats();
       const actF = calcMasteryActionFrames('chain_light', st);
-      snapEl.textContent = `当前槽: ${sl ? `${sl.heroName} (Lv.${sl.level} · ${sl.realm}/${sl.seasonId || 'standard'} · ${sl.difficulty})` : '-'} | 动作帧: ${actF}f (25fps) | 四抗(未封顶): 电${st.uncapped_lightning_resist}% 火${st.uncapped_fire_resist}% 冰${st.uncapped_cold_resist}% 毒${st.uncapped_poison_resist}% | 防御:${st.total_defense}(闪避${st.est_evade_pct}%)`;
+      snapEl.textContent = `当前槽: ${sl ? `${sl.heroName} (Lv.${sl.level} · ${sl.realm} · ${sl.difficulty})` : '-'} | 动作帧: ${actF}f (25fps) | 四抗: 电${st.lightning_resist}% 火${st.fire_resist}% 冰${st.cold_resist}% 毒${st.poison_resist}% | 防御:${st.totalDefense || 0}(闪避${st.est_evade_pct}%)`;
     }
 
     if (traceBtn) {
@@ -131,10 +136,10 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
   },
 
   bindEvents() {
-    window.addEventListener('error', ev => {
+    window.addEventListener('error', (ev) => {
       this.pushAlert('JS_ERROR', `${ev.message || 'Runtime Error'} (${ev.lineno || 0}:${ev.colno || 0})`);
     });
-    window.addEventListener('unhandledrejection', ev => {
+    window.addEventListener('unhandledrejection', (ev) => {
       this.pushAlert('PROMISE', ev.reason?.message || String(ev.reason || 'Unhandled Rejection'));
     });
 
@@ -145,7 +150,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     const auditBtn = document.getElementById('btnDevRunAudit');
     if (auditBtn) auditBtn.addEventListener('click', () => {
       const res = this.runInvariantAudit(false);
-      showToast(res.ok ? '✓ 7 大核心引擎不变量体检全部通过（0 异常）！' : `⚠ 检出 ${res.fails} 项不变量偏离，请查看报告`, res.ok ? 'gold' : 'error');
+      showToast(res.ok ? '✓ 核心引擎与 V4.1 单一数据源不变量体检全部通过（0 异常）！' : `⚠ 检出 ${res.fails} 项不变量偏离，请查看报告`, res.ok ? 'gold' : 'error');
     });
     const ffBtn = document.getElementById('btnDevFastForward1000');
     if (ffBtn) ffBtn.addEventListener('click', () => this.runFastForwardStress(1000));
@@ -162,7 +167,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
       this.renderModal();
     });
     const chkMirror = document.getElementById('chkDevMirrorCombatLog');
-    if (chkMirror) chkMirror.addEventListener('change', e => {
+    if (chkMirror) chkMirror.addEventListener('change', (e) => {
       this.mirrorToCombatLog = Boolean((e.target as HTMLInputElement).checked);
     });
     const clrTraces = document.getElementById('btnDevClearTraces');
@@ -179,7 +184,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     });
     const modal = document.getElementById('devInspectorModal');
     if (modal) {
-      modal.addEventListener('click', e => {
+      modal.addEventListener('click', (e) => {
         if (e.target === modal) { this.closeModal(); return; }
         const lvlBtn = (e.target as HTMLElement).closest('.dev-lvl-btn');
         if (lvlBtn) {
@@ -187,5 +192,5 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
         }
       });
     }
-  }
+  },
 });

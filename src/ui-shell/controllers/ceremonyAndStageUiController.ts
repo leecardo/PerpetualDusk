@@ -35,24 +35,30 @@ import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHe
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
+import { BAG_CAPACITY_V41, FORMAL_CATALOG_V41, projectV41LoadoutToHostGameV4 } from '../../core-sim';
+import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+import { syncV41RulesSummaryBadgeDom } from './v41MainInventoryController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 export function syncLootFilterControlsUI() {
   const wChk = document.querySelector<HTMLInputElement>('#chkFilterWhite');
   const mChk = document.querySelector<HTMLInputElement>('#chkFilterMagic');
   const rChk = document.querySelector<HTMLInputElement>('#chkFilterRare');
+  const sChk = document.querySelector<HTMLInputElement>('#chkAutoStashValuableBases');
   if (wChk) wChk.checked = Boolean(Game.filter.ignoreWhite);
   if (mChk) mChk.checked = Boolean(Game.filter.salvageMagic);
   if (rChk) rChk.checked = Boolean(Game.filter.salvageLowRare);
+  if (sChk) sChk.checked = (Game.filter as any).autoStashValuableBases !== false;
   const qBtn = document.getElementById('btnQuickToggleLootFilter');
   if (qBtn) {
-    const active = Boolean(Game.filter.ignoreWhite && Game.filter.salvageMagic);
+    const active = Boolean(Game.filter.salvageMagic);
     qBtn.textContent = active ? '🧹秒拆:开' : '🧹秒拆:关';
     qBtn.className = active
       ? 'px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-500/70 text-[11px] text-emerald-200 mono-num font-semibold transition'
       : 'px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-400 mono-num transition';
   }
   InventoryWorkspace.syncRulesSummaryBadge();
+  syncV41RulesSummaryBadgeDom();
 }
 
 
@@ -525,12 +531,15 @@ export function attachStageAndChronicleUiExtensions(): void {
       kBadge.title = ks.desc;
     }
 
+    const v41Cer = getActiveV41LiveSession();
     const lbCapNow = ChronicleRuntime.LOCKBOX_CAPACITY || 4;
-    const maxBagNow = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
+    const maxBagNow = v41Cer ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : BAG_CAPACITY_V41);
     const dirtyCapNow = Math.max(16, maxBagNow - lbCapNow);
-    const lbItems = Game.bag.filter(x => x._inLockbox);
-    const dirtyItems = Game.bag.filter(x => !x._inLockbox);
-    document.getElementById('expeditionBagCount').textContent = String(Game.bag.length);
+    if (v41Cer && Game.bag.length !== v41Cer.getSession().inventory.length) projectV41LoadoutToHostGameV4(v41Cer);
+    const bagItemsCer: any[] = Game.bag;
+    const lbItems = bagItemsCer.filter(x => x._inLockbox).slice(0, lbCapNow);
+    const dirtyItems = bagItemsCer.filter(x => !x._inLockbox);
+    document.getElementById('expeditionBagCount').textContent = String(bagItemsCer.length);
     document.getElementById('lockboxCountHud').textContent = `${lbItems.length}/${lbCapNow}`;
     document.getElementById('dirtyBagCountHud').textContent = `${dirtyItems.length}/${dirtyCapNow}`;
     document.getElementById('tpScrollCountLabel').textContent = String(sl.tpScrolls ?? 3);
@@ -677,7 +686,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const lbHtml = lbIndices.map(i => {
         const it = lbItems[i];
         if (!it) return `<div class="p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">保险匣空位 #${i + 1} (高价值自动晋升)</div>`;
-        const title = it.identified ? it.displayName : `未鉴定的 ${BASES[it.baseId].name}`;
+        const title = (it.identified && it.displayName) ? it.displayName : `未鉴定的 ${BASES[it.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(it.baseId)?.label || '装备'}`;
         return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">★ ${title}</span><span class="text-[10px] text-yellow-300 shrink-0">保底</span></div>`;
       }).join('');
       dualBox.innerHTML = `
@@ -694,7 +703,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             <span class="text-stone-400">${ks.name}</span>
           </div>
           <div class="text-[11px] text-stone-400 truncate mt-1">
-            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => x.identified ? x.displayName : `未鉴定${BASES[x.baseId].name}`).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : `暂无风险脏包物品（前 ${lbCapNow} 件战利品已自动护入左侧保险匣）`}
+            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => (x.identified && x.displayName) ? x.displayName : `未鉴定${BASES[x.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(x.baseId)?.label || '装备'}`).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : `暂无风险脏包物品（前 ${lbCapNow} 件战利品已自动护入左侧保险匣）`}
           </div>
         </div>
       `;
@@ -1151,10 +1160,11 @@ export function attachStageAndChronicleUiExtensions(): void {
     const sum = this.getCharmSummary();
     const tabOccEl = document.getElementById('charmTabOccLabel');
     if (tabOccEl) tabOccEl.textContent = String(sum.occupied);
+    const v41Ch = getActiveV41LiveSession();
     const bagCntEl = document.getElementById('bagCountLabel');
-    if (bagCntEl) bagCntEl.textContent = String(Game.bag.length);
+    if (bagCntEl) bagCntEl.textContent = String(v41Ch ? v41Ch.getSession().inventory.length : Game.bag.length);
     const maxCapSpan = document.getElementById('bagMaxCapLabel');
-    if (maxCapSpan) maxCapSpan.textContent = String(sum.bagCap);
+    if (maxCapSpan) maxCapSpan.textContent = String(v41Ch ? BAG_CAPACITY_V41 : sum.bagCap);
     const cubeChk = document.getElementById('chkCarryCubeInBag') as HTMLInputElement | null;
     if (cubeChk) cubeChk.checked = Boolean(this.carriesCubeInBag);
     InventoryWorkspace.syncSunderEffectiveStatusUI();

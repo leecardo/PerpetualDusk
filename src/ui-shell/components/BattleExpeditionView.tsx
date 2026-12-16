@@ -49,7 +49,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                   id="stageMasteryKitBadge"
                   className="px-2 py-0.5 text-[11px] mono-num bg-[#1C1713] border border-[#403427] text-[#D2C6B4]"
                 >
-                  元素法师 · 1A 雷霆秘术
+                  元素法师 · 雷霆秘术
                 </span>
                 <span
                   id="battleHeaderDpsBadge"

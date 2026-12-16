@@ -186,7 +186,7 @@ export function checkActionBaseLoadoutReadyV4(
   }
   if (requiredBase === 'C') {
     if (!loadout.allowShapeshiftClawBody) {
-      return { severity: 'illegal', slot: 'loadout', code: 'CLAW_BODY_UNAUTHORIZED', remediation: '兽爪身体基础 C 仅限常驻狼/熊变形主专精使用（副 8B 不授予 C 权限）' };
+      return { severity: 'illegal', slot: 'loadout', code: 'CLAW_BODY_UNAUTHORIZED', remediation: '变形兽爪仅限野性变形主专精使用（副修不授予变形兽爪权限）' };
     }
     return null;
   }

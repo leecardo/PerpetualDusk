@@ -9,6 +9,7 @@ import {
   ALL_24_RUNES_V41,
   ALL_64_AFFIX_FAMILIES_V41,
   ALL_90_ITEM_BASES_V41,
+  BAG_CAPACITY_V41,
   ALL_RELIC_DEFINITIONS_V41,
   ChronicleRuntime,
   compareMercSlotCandidateV41,
@@ -123,11 +124,12 @@ export function syncV41RulesSummaryBadgeDom(): void {
 
 function formatLootFilterSummaryText(): string {
   const flt = (Game as any)?.filter;
-  const parts: string[] = [];
-  if (flt?.ignoreWhite || flt?.salvageWhite) parts.push('无孔白');
+  const parts: string[] = ['1孔白'];
+  if (flt?.ignoreWhite !== false) parts[0] = '0~1孔白';
   if (flt?.salvageMagic) parts.push('蓝');
   if (flt?.salvageLowRare || flt?.salvageRare) parts.push('低阶黄');
-  return parts.length > 0 ? `自动分解：${parts.join('/')} (护符语底材)` : '自动分解：未启用';
+  const stashSuffix = flt?.autoStashValuableBases !== false ? ' · ≥2孔底材自动入库' : '';
+  return `自动分解：${parts.join('/')}${stashSuffix}`;
 }
 
 function classifyPartGroup(baseId: string): 'weapon' | 'offhand' | 'armor' | 'jewelry' {
@@ -479,7 +481,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   if (sumStrip) {
     sumStrip.textContent = isStash
       ? `共享仓库共收藏 ${(sess.stash ?? []).length} 件装备（同域全角色共享 · 独立 v41 持久化）`
-      : `随身背包 ${sess.inventory.length}/60 件 · 锁定保护 ${sess.inventory.filter((x) => x.locked).length} 件`;
+      : `随身背包 ${sess.inventory.length}/${BAG_CAPACITY_V41} 件 · 锁定保护 ${sess.inventory.filter((x) => x.locked).length} 件`;
   }
 }
 
@@ -689,7 +691,7 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
   const bagCnt = document.getElementById('bagCountLabel');
   if (bagCnt) bagCnt.textContent = String(sess.inventory.length);
   const bagCap = document.getElementById('bagMaxCapLabel');
-  if (bagCap) bagCap.textContent = '60';
+  if (bagCap) bagCap.textContent = String(BAG_CAPACITY_V41);
   const stashCnt = document.getElementById('stashCountLabel');
   if (stashCnt) stashCnt.textContent = String((sess.stash ?? []).length);
 
@@ -1061,7 +1063,10 @@ export function bindV41MainInventoryEvents(): void {
       if (unHero) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const slot = unHero.getAttribute('data-v41-unequip-slot') as HeroEquipSlotV41;
-        await v41.commitIntent({ kind: 'unequip_hero_slot', expectedRev: v41.getSession().rev, slot, confirmDisableRisk: true });
+        const res = await v41.commitIntent({ kind: 'unequip_hero_slot', expectedRev: v41.getSession().rev, slot, confirmDisableRisk: true });
+        if (!res.ok) {
+          showToast(res.errorCode === 'BAG_CAPACITY_FULL' ? `随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先一键入库或分解杂物！` : `卸下被拒绝: ${res.errorCode}`, 'warn');
+        }
         finish();
         return;
       }
@@ -1079,7 +1084,10 @@ export function bindV41MainInventoryEvents(): void {
       if (unMerc) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const slot = unMerc.getAttribute('data-v41-unequip-merc') as MercEquipSlotV41;
-        await v41.commitIntent({ kind: 'unequip_merc_slot_v41', expectedRev: v41.getSession().rev, slot });
+        const res = await v41.commitIntent({ kind: 'unequip_merc_slot_v41', expectedRev: v41.getSession().rev, slot });
+        if (!res.ok && res.errorCode === 'BAG_CAPACITY_FULL') {
+          showToast(`随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先一键入库或分解杂物！`, 'warn');
+        }
         finish();
         return;
       }
@@ -1095,7 +1103,10 @@ export function bindV41MainInventoryEvents(): void {
       if (wdOne) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wdOne.getAttribute('data-v41-withdraw-one') || '';
-        await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        const res = await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        if (!res.ok && res.errorCode === 'BAG_CAPACITY_FULL') {
+          showToast(`随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先清理随身背包后再从仓库取出！`, 'warn');
+        }
         finish();
         return;
       }
@@ -1192,7 +1203,7 @@ export function bindV41MainInventoryEvents(): void {
   document.addEventListener('change', (ev) => {
     const t = ev.target as HTMLElement | null;
     if (!t) return;
-    if (t.id === 'chkFilterWhite' || t.id === 'chkFilterMagic' || t.id === 'chkFilterRare') {
+    if (t.id === 'chkFilterWhite' || t.id === 'chkFilterMagic' || t.id === 'chkFilterRare' || t.id === 'chkAutoStashValuableBases') {
       const badge = document.getElementById('invRulesSummaryBadge');
       if (badge) badge.textContent = formatLootFilterSummaryText();
     }

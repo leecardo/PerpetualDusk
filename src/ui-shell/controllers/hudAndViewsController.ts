@@ -64,6 +64,9 @@ export function showToast(text, tone = 'info') {
   }, 2800);
 }
 
+import { BAG_CAPACITY_V41 } from '../../core-sim';
+import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+
 export function qualityCssClass(item) {
   if (!item) return 'text-stone-400';
   if (item.isMonsterInfrequent) return 'text-lime-300 font-bold';
@@ -72,10 +75,13 @@ export function qualityCssClass(item) {
 }
 
 export function renderHud() {
+  const v41Hud = getActiveV41LiveSession();
+  const curBagLen = v41Hud ? v41Hud.getSession().inventory.length : Game.bag.length;
+  const curBagCap = v41Hud ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : BAG_CAPACITY_V41);
   const bagCntGlobal = document.getElementById('bagCountLabel');
-  if (bagCntGlobal) bagCntGlobal.textContent = String(Game.bag.length);
+  if (bagCntGlobal) bagCntGlobal.textContent = String(curBagLen);
   const bagMaxGlobal = document.getElementById('bagMaxCapLabel');
-  if (bagMaxGlobal && typeof Stage6Runtime !== 'undefined') bagMaxGlobal.textContent = String(Stage6Runtime.getEffectiveBagCapacity());
+  if (bagMaxGlobal) bagMaxGlobal.textContent = String(curBagCap);
   const st = getHeroAggregatedStats();
   const castBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, false));
   const lightBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, true));
@@ -179,7 +185,19 @@ export function renderBattleDynamic() {
   const mercStats = getMercAggregatedStats();
 
   document.getElementById('tickCounterBadge').textContent = `Tick #${c.tick} (${(c.tick / 25).toFixed(1)}s)`;
-  document.getElementById('expeditionBagCount').textContent = String(Game.bag.length);
+  const v41Bat = getActiveV41LiveSession();
+  const liveBagItems = v41Bat ? v41Bat.getSession().inventory : Game.bag;
+  const liveMaxCap = v41Bat ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : BAG_CAPACITY_V41);
+  const expBagEl = document.getElementById('expeditionBagCount');
+  if (expBagEl) expBagEl.textContent = String(liveBagItems.length);
+  const lbHudEl = document.getElementById('lockboxCountHud');
+  const dirtyHudEl = document.getElementById('dirtyBagCountHud');
+  if (v41Bat && (lbHudEl || dirtyHudEl)) {
+    const lockedCnt = liveBagItems.filter((x: any) => Boolean(x.locked)).length;
+    const dirtyCnt = Math.max(0, liveBagItems.length - lockedCnt);
+    if (lbHudEl) lbHudEl.textContent = `${Math.min(4, lockedCnt)}/4`;
+    if (dirtyHudEl) dirtyHudEl.textContent = `${dirtyCnt}/${Math.max(16, liveMaxCap - 4)}`;
+  }
   if (typeof refreshAutoEquipButtonsUI === 'function') refreshAutoEquipButtonsUI();
   document.getElementById('potCountRejuv').textContent = String(c.belt.rejuv);
   document.getElementById('potCountHeal').textContent = String(c.belt.heal);
@@ -522,13 +540,13 @@ export function renderBattleDynamic() {
         const rage = c.penitentRage || 0;
         const slamStg = c.heavySlamStage || 0;
         const routeNote = docNow === 'C'
-          ? `4C破军巨武·蓄势阶 ${slamStg}/3`
-          : (docNow === 'B' ? '4B沸血狂战·燃血撕裂' : '4A双刃狂舞·交替旋风');
+          ? `破军巨武·蓄势阶 ${slamStg}/3`
+          : (docNow === 'B' ? '沸血狂战·燃血撕裂' : '双刃狂舞·交替旋风');
         stateHtml = `💢 战士怒气: ${rage}/100 ${rage >= 55 ? '[★高怒释放就绪!]' : '[[6]建势攒怒中]'} · 战吼护盾: ${c.hero.absorbShield || 0} (${routeNote})`;
       } else if (mk === 'holy_crusader') {
         const hamInfo = docNow === 'B'
-          ? `5B圣盾猛击连段: ${(cr?.smiteCounter || 0)}/3`
-          : `5A神圣祝锤在场: ${cr ? (cr.orbitingHammers || 0) : 0}柄`;
+          ? `圣盾猛击连段: ${(cr?.smiteCounter || 0)}/3`
+          : `神圣祝锤在场: ${cr ? (cr.orbitingHammers || 0) : 0}柄`;
         stateHtml = `✝ 圣辉护盾: ${(c.holyShieldBuffTicks || 0) > 0 ? `${(c.holyShieldBuffTicks / 25).toFixed(1)}s` : '待开启'} · ${hamInfo} · 阵地圣印: ${(c.consecrationTicks || 0) > 0 ? `${(c.consecrationTicks / 25).toFixed(1)}s` : '待铺设'}`;
       } else if (mk === 'shadow_assassin') {
         if (docNow === 'B') {
@@ -537,22 +555,22 @@ export function renderBattleDynamic() {
         } else {
           const sents = cr ? (cr.activeSentries || 0) : 0;
           const ovChg = cr ? (cr.trapOverloadCharges || 0) : 0;
-          stateHtml = `⚙ 6A机关哨卫: ${sents}/5座 · 超载齐爆充能: ${'●'.repeat(ovChg)}${'○'.repeat(Math.max(0, 3 - ovChg))} (${ovChg}/3${ovChg >= 3 ? '·★超载齐爆就绪' : ''})`;
+          stateHtml = `⚙ 机关哨卫: ${sents}/5座 · 超载齐爆充能: ${'●'.repeat(ovChg)}${'○'.repeat(Math.max(0, 3 - ovChg))} (${ovChg}/3${ovChg >= 3 ? '·★超载齐爆就绪' : ''})`;
         }
       } else if (mk === 'valkyrie_ranger') {
         const marked = c.enemies[0] && (c.enemies[0].huntersMarkTicks || 0) > 0;
         const poise = c.rangerPoiseStacks || 0;
         stateHtml = docNow === 'B'
-          ? `⚡ 7B裂变投掷 · 引索锁定: ${marked ? '已锁定' : '待标记'} · 疾掷建势 ${poise}/3 · 裂变回旋场: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待释放'}`
-          : `🏹 7A穿云箭术 · 猎物印记: ${marked ? '已标记(+暴击)' : '待标记'} · 穿云建势 ${poise}/3 · 天羽齐射: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'}`;
+          ? `⚡ 裂变投掷 · 引索锁定: ${marked ? '已锁定' : '待标记'} · 疾掷建势 ${poise}/3 · 裂变回旋场: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待释放'}`
+          : `🏹 穿云箭术 · 猎物印记: ${marked ? '已标记(+暴击)' : '待标记'} · 穿云建势 ${poise}/3 · 天羽齐射: ${(c.arrowRainTicks || 0) > 0 ? `${(c.arrowRainTicks / 25).toFixed(1)}s` : '待覆盖'}`;
       } else if (mk === 'primal_druid') {
         const pStk = c.druidPrimalStacks || 0;
         if (docNow === 'C') {
-          stateHtml = `🐺 8C野兽统御 · 猎手印记层数: ${pStk}/3 · 自然护盾: ${c.hero.absorbShield || 0} · 群兽奔袭: ${(c.packStampedeCd || 0) > 0 ? `协同冲锋中(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★奔袭就绪'}`;
+          stateHtml = `🐺 野兽统御 · 猎手印记层数: ${pStk}/3 · 自然护盾: ${c.hero.absorbShield || 0} · 群兽奔袭: ${(c.packStampedeCd || 0) > 0 ? `协同冲锋中(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★奔袭就绪'}`;
         } else if (docNow === 'B') {
-          stateHtml = `🐾 8B野性变形 · 兽击撕裂建势: ${pStk}/3 · 兽心护盾: ${c.hero.absorbShield || 0} · 狂袭震地: ${(c.packStampedeCd || 0) > 0 ? `余震(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可震地'}`;
+          stateHtml = `🐾 野性变形 · 兽击撕裂建势: ${pStk}/3 · 兽心护盾: ${c.hero.absorbShield || 0} · 狂袭震地: ${(c.packStampedeCd || 0) > 0 ? `余震(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可震地'}`;
         } else {
-          stateHtml = `🌪 8A自然灾变 · 龙卷风径建势: ${pStk}/3 · 灾变风盾: ${c.hero.absorbShield || 0} · 火山地裂: ${(c.packStampedeCd || 0) > 0 ? `持续灼烧(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可爆发'}`;
+          stateHtml = `🌪 自然灾变 · 龙卷风径建势: ${pStk}/3 · 灾变风盾: ${c.hero.absorbShield || 0} · 火山地裂: ${(c.packStampedeCd || 0) > 0 ? `持续灼烧(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可爆发'}`;
         }
       }
       return `<div class="px-2 py-1 rounded bg-stone-950/90 border border-stone-800 text-[10px] mono-num text-amber-200/90">${stateHtml}</div>`;

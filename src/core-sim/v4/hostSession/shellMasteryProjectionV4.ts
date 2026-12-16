@@ -90,33 +90,53 @@ const UI_ORDER_8: readonly LegacyUiMasteryKey[] = [
 
 const ROUTE_CODES = ['A', 'B', 'C'] as const;
 
+
+const ROUTE_CODE_NAME_ONLY_ZH: Readonly<Record<string, string>> = {
+  '1A': '雷霆秘术', '1B': '冰火塑能',
+  '2A': '亡灵统御', '2B': '瘟疫遗骸',
+  '3A': '星轨运转', '3B': '引力坍缩',
+  '4A': '双刃狂舞', '4B': '沸血狂战', '4C': '破军巨武',
+  '5A': '神圣祝锤', '5B': '圣盾裁决',
+  '6A': '机关诡术', '6B': '凤凰武学',
+  '7A': '穿云箭术', '7B': '裂变投掷',
+  '8A': '自然灾变', '8B': '野性变形', '8C': '野兽统御',
+};
+
+export function sanitizeRouteCodesForPlayerZh(raw: string): string {
+  return String(raw || '').replace(/\b([1-8][ABC])\b\s*/g, (_m, code: string, offset: number, full: string) => {
+    const zh = ROUTE_CODE_NAME_ONLY_ZH[code] ?? '';
+    const rest = full.slice(offset + _m.length);
+    return zh && rest.startsWith(zh) ? '' : zh;
+  });
+}
+
 const ELEM_ZH: Readonly<Record<string, string>> = {
   phys: '物理', fire: '火焰', cold: '冰冷', light: '闪电', poison: '毒素', magic: '秘法',
 };
 
 const BASE_KIND_ZH: Readonly<Record<string, string>> = {
-  W: '兵刃基础(W)', S: '法术基础(S)', B: '盾击基础(B)', K: '靴踢基础(K)', C: '变形爪基础(C)',
+  W: '兵刃战技', S: '法术施放', B: '圣盾猛击', K: '武道踢击', C: '变形兽爪',
 };
 
 const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: string[]; readonly labelCn: string }>> = {
-  '1A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖/法球 S法术底材' },
-  '1B': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖/法球 S法术底材' },
-  '2A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '骨杖/魂匣 S统御底材' },
-  '2B': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '骨杖/毒匕 S瘟疫底材' },
-  '3A': { tags: ['staff', 'caster_focus'], labelCn: '星杖/秘典 S星轨底材' },
-  '3B': { tags: ['staff', 'caster_focus'], labelCn: '星杖/秘典 S引力底材' },
-  '4A': { tags: ['one_hand_sword', 'one_hand_axe'], labelCn: '主副双持单手兵刃 W底材' },
-  '4B': { tags: ['one_hand_axe', 'two_hand_sword', 'two_hand_mace'], labelCn: '战斧/重剑 W燃血底材' },
-  '4C': { tags: ['two_hand_sword', 'two_hand_mace', 'polearm'], labelCn: '双手巨剑/重锤/长柄 W巨武底材' },
-  '5A': { tags: ['scepter', 'light_shield', 'tower_shield'], labelCn: '权杖+圣盾 S祝锤底材' },
-  '5B': { tags: ['scepter', 'round_shield', 'tower_shield'], labelCn: '单手兵刃+盾牌 B盾击底材' },
-  '6A': { tags: ['claw', 'dagger', 'caster_focus'], labelCn: '腕刃/短刃 S机关底材' },
-  '6B': { tags: ['claw', 'iron_boot', 'light_boot'], labelCn: '双爪(W攒球)+铁靴(K终结踢)' },
-  '7A': { tags: ['bow', 'heavy_crossbow', 'hand_crossbow'], labelCn: '长弓/重弩/双持手弩 W箭术底材' },
-  '7B': { tags: ['javelin', 'throwing_knife', 'throwing_axe'], labelCn: '投枪/飞刀/飞斧 W投掷底材' },
-  '8A': { tags: ['staff', 'wand', 'spirit_crown'], labelCn: '自然长杖/灵冠 S灾变底材' },
-  '8B': { tags: ['two_hand_mace', 'polearm', 'spirit_crown'], labelCn: '变形长杖/重兵 C兽爪底材' },
-  '8C': { tags: ['staff', 'bow', 'spirit_crown'], labelCn: '灵冠/猎弓/图腾杖 W+S兽群底材' },
+  '1A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 法球' },
+  '1B': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 法球' },
+  '2A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '骨杖 / 魂匣' },
+  '2B': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '骨杖 / 毒匕' },
+  '3A': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
+  '3B': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
+  '4A': { tags: ['one_hand_sword', 'one_hand_axe'], labelCn: '主副双持单手兵刃' },
+  '4B': { tags: ['one_hand_axe', 'two_hand_sword', 'two_hand_mace'], labelCn: '战斧 / 重剑 / 重锤' },
+  '4C': { tags: ['two_hand_sword', 'two_hand_mace', 'polearm'], labelCn: '双手巨剑 / 重锤 / 长柄' },
+  '5A': { tags: ['scepter', 'light_shield', 'tower_shield'], labelCn: '权杖 + 圣盾' },
+  '5B': { tags: ['scepter', 'round_shield', 'tower_shield'], labelCn: '单手兵刃 + 圣盾' },
+  '6A': { tags: ['claw', 'dagger', 'caster_focus'], labelCn: '腕刃 / 短刃 / 秘器' },
+  '6B': { tags: ['claw', 'iron_boot', 'light_boot'], labelCn: '聚气腕爪 + 武道战靴' },
+  '7A': { tags: ['bow', 'heavy_crossbow', 'hand_crossbow'], labelCn: '长弓 / 重弩 / 双持手弩' },
+  '7B': { tags: ['javelin', 'throwing_knife', 'throwing_axe'], labelCn: '投枪 / 飞刀 / 飞斧' },
+  '8A': { tags: ['staff', 'wand', 'spirit_crown'], labelCn: '自然长杖 / 灵冠' },
+  '8B': { tags: ['two_hand_mace', 'polearm', 'spirit_crown'], labelCn: '变形重兵 / 灵冠' },
+  '8C': { tags: ['staff', 'bow', 'spirit_crown'], labelCn: '灵冠 / 猎弓 / 图腾杖' },
 };
 
 const ZERO_STATS_TEMPLATE: Readonly<Record<string, number>> = Object.freeze({
@@ -148,9 +168,9 @@ function buildSlotSkillView(slot: SkillSlotSpecV4, uiRole: string, pmLabel: stri
   const driver: 'fcr' | 'ias' = slot.timeDomain === 'cast_fcr' || baseKind === 'S' ? 'fcr' : 'ias';
   const arch = resolveArchetypeTag(slot);
   const roleDesc =
-    slot.slot === 'P' ? '建势/攒能主槽(P)' :
-    slot.slot === 'Q' ? '核心释放/终结(Q)' :
-    slot.slot === 'T' ? '战术调度/破阵(T)' : '终极形态/护体(U)';
+    slot.slot === 'P' ? '建势主技' :
+    slot.slot === 'Q' ? '核心主攻' :
+    slot.slot === 'T' ? '战术机动' : '终极奥义';
   const cdSec = slot.baseCooldownFrames > 0 ? ` · 冷却${(slot.baseCooldownFrames / 25).toFixed(1)}s` : '';
   return {
     id: slot.skillId,
@@ -181,11 +201,11 @@ function buildSlotSkillView(slot: SkillSlotSpecV4, uiRole: string, pmLabel: stri
 function buildPrimaryDoctrineView(code: string, pm: MasteryDefinitionV4): ProjectedPrimaryDoctrineViewV4 {
   const classId = pm.classId;
   const wRule = WEAPON_RULE_BY_MASTERY[pm.masteryId] ?? { tags: ['all'], labelCn: 'V4 五基础合法底材' };
-  const branchText = pm.branches.map((b) => `${b.branch}【${b.label}】${b.summary}`).join(' ｜ ');
+  const branchText = pm.branches.map((b) => `【${b.label}】${b.summary}`).join(' ｜ ');
   return {
     code,
     masteryCodeV4: pm.masteryId,
-    name: `${pm.masteryId} ${pm.label}`,
+    name: pm.label,
     primaryAttribute: classId === 'c4_bloodsworn' || classId === 'c5_paladin' ? 'str' : classId === 'c6_assassin' || classId === 'c7_ranger' ? 'dex' : 'ene',
     weaponRule: { enforced: false, allowedWeaponTags: [...wRule.tags], labelCn: wRule.labelCn },
     branchesSummary: branchText,
@@ -233,7 +253,7 @@ function buildSecondaryDoctrineView(code: string, sm: SecondaryMasteryDefinition
   return {
     code,
     masteryCodeV4: sm.masteryId,
-    title: `${sm.masteryId} ${sm.label.replace(/^副专精·/, '')}`,
+    title: sm.label.replace(/^副专精·/, ''),
     infusionTag: infTag,
     conversionElement: convElem,
     transmutationSummary: transSummary,
@@ -245,7 +265,7 @@ function buildSecondaryDoctrineView(code: string, sm: SecondaryMasteryDefinition
         id: `${sm.masteryId}_res_${idx}`,
         slotIndex: idx as 0 | 1 | 2,
         name: `共鸣·${label}`,
-        desc: `强化【${label}】方向（焦点：${(rc?.focusTags ?? []).join('/')}），联动转译【${ch?.label ?? transSummary}】`,
+        desc: `强化【${label}】战斗加成，并协同提升【${ch?.label ?? transSummary}】伤害转化`,
         maxRank: 12 as const,
         modifiers: [{ stat: 'inc_dmg_all', mode: 'per_rank' as const, value: 3 }],
       };
@@ -270,10 +290,10 @@ function buildSecondaryDoctrineView(code: string, sm: SecondaryMasteryDefinition
       targetCap: 4,
       procCoeff: 0.5,
       passiveBonusesAt18: [{ stat: 'inc_dmg_all', value: 15 }],
-      summary: `转译【${transSummary}】 · 传承三选一【${inhSummary}】`,
+      summary: `元素转化【${transSummary}】 · 传承秘技【${inhSummary}】`,
       budgetBp: 25 as const,
     },
-    nicheSummary: `显式转译【${transSummary}】 · 传承可选【${inhSummary}】（里程碑 1/5/10/15）`,
+    nicheSummary: `元素转化【${transSummary}】 · 传承秘技【${inhSummary}】`,
   };
 }
 
@@ -349,8 +369,8 @@ export const KEYSTONE_MATRIX_16_V2: Readonly<Record<string, any>> = Object.freez
           id: `v4_ks_${d}_${inf}`,
           deliveryTag: d,
           infusionTag: inf,
-          defaultTitle: `V4 有向契印 (${d}×${inf})`,
-          mechanicSummary: '每 3 次深度 0 主修动作触发 V4 有向契印脉冲（受 25F 组间隔门控）',
+          defaultTitle: '双职协同契印',
+          mechanicSummary: '主攻连续施放或命中时周期触发双职契印爆发脉冲',
           budgetBp: 20,
           normalizedThroughputBonusPct: 18,
           normalizedProcBasePower: 48,
@@ -368,7 +388,7 @@ export function resolveKeystoneForTagsV2(priMastery: string, secMastery: string,
   const matrixKey = `${dTag}×${iTag}`;
   const cell = KEYSTONE_MATRIX_16_V2[matrixKey] ?? Object.values(KEYSTONE_MATRIX_16_V2)[0];
   const ksTitle = pair?.title ?? cell.defaultTitle;
-  const ksSummary = pair?.variants.map((v) => `副修${v.secondaryMasteryId}【${v.driverSummary}】`).join(' ｜ ') ?? cell.mechanicSummary;
+  const ksSummary = pair?.variants.map((v) => `【${sanitizeRouteCodesForPlayerZh(v.driverSummary)}】`).join(' ｜ ') ?? cell.mechanicSummary;
   return {
     ...cell,
     mechanicSummary: ksSummary,
@@ -376,7 +396,7 @@ export function resolveKeystoneForTagsV2(priMastery: string, secMastery: string,
     matrixKey,
     displayTitle: ksTitle,
     unlocked: secPts >= 6,
-    loreLine: pair ? `V4 有向双职契印 [${pair.pairId}]` : cell.mechanicSummary,
+    loreLine: pair ? `双职协同契印 · ${pair.title}` : cell.mechanicSummary,
   };
 }
 
@@ -422,7 +442,7 @@ export function calcSubMasteryMoreMultiplier(secTotal: number): number {
 }
 
 export function formatSecondaryNodeLiveTextV2(nd: any, rank: number): string {
-  return `${nd?.name ?? '共鸣节点'} (Lv.${rank || 0})：+${evalNodeModifierAtRank(nd?.modifiers?.[0], rank || 1)}% 专精共鸣与转译增益`;
+  return `${nd?.name ?? '共鸣节点'} (Lv.${rank || 0})：+${evalNodeModifierAtRank(nd?.modifiers?.[0], rank || 1)}% 专精共鸣与元素转化增益`;
 }
 
 export function auditSecondaryDoctrineBudgetV2(_masteryId: string, secDoc?: any): any {

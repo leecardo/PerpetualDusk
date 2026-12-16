@@ -21,6 +21,7 @@ import {
 } from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
 import {
+  BAG_CAPACITY_V41,
   getRegisteredV41SessionForHostV4,
   projectV41LoadoutToHostGameV4,
   settleWaveLootIntoV41SessionV4,
@@ -213,7 +214,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
     const activeV41 = getRegisteredV41SessionForHostV4();
     const curBagLen = activeV41 ? activeV41.getSession().inventory.length : Game.bag.length;
-    const bagCap = activeV41 ? 60 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48);
+    const bagCap = activeV41 ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48);
     const canAutoStep =
       AutoCruiseCore.cruiseMode !== 'manual' &&
       curBagLen < bagCap &&
