@@ -282,7 +282,7 @@ async function main() {
 
     console.log(
       `[V4.1 M4 Final Release Gate GREEN] Hygiene (${hygiene.checkedFiles} files, 0 violations) + ` +
-      `144 Endgame Catalog (72 Uniques / 18x3=54 Sets / 18 MIs, Non-Dominance Parity) + ` +
+      `160 Endgame Catalog (88 Uniques / 18x3=54 Sets / 18 MIs, Non-Dominance Parity) + ` +
       `300/300 Cards (150 C1..C4 + 150 C5..C8) + 8/8 Ablations + 22/22 Golden Vectors (M01..M22) + ` +
       `${perf.singleCoreFps.toLocaleString()} FPS + Desktop 1280px & Mobile 390px UI Closure + 0 HTTP 404 + Zero-Ref Legacy Retirement ALL PASSED!`,
     );

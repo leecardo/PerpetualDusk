@@ -150,15 +150,15 @@ export function V41CodexBidirectionalPanel() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         <select id="selV41CodexSection" aria-label="图鉴分类" className="min-h-[36px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
           <option value="all">全部分类</option>
-          <option value="unique">暗金传奇装备 (72件)</option>
+          <option value="unique">暗金传奇装备 (88件)</option>
           <option value="set">职业三件套 (18套 / 54件)</option>
           <option value="monster_infrequent">章节首领特绿 (18件)</option>
           <option value="runeword">符文之语配方 (36条)</option>
           <option value="base">三阶装备底材 (90种)</option>
-          <option value="affix">装备词缀词条 (64族)</option>
+          <option value="affix">装备词缀词条 (86族)</option>
           <option value="gem">镶嵌宝石 (24阶)</option>
           <option value="facet">彩虹刻面宝珠 (18颗)</option>
-          <option value="relic">圣物与破免契石 (14种)</option>
+          <option value="relic">圣物与破免契石 (24种)</option>
           <option value="rune">赫拉迪姆符文 (24枚)</option>
         </select>
         <select id="selV41CodexMastery" aria-label="职业与流派过滤" className="min-h-[36px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">

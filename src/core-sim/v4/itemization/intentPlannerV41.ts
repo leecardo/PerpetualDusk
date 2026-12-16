@@ -25,6 +25,7 @@ import { createRngStreamsV4 } from '../foundation/rng.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { simulateMercEquipmentSwapV41 } from './mercProjectionV41.js';
 import {
   applyCombineGems3To1IntentV41,
   applyRecordDifficultyClearIntentV41,
@@ -332,9 +333,15 @@ function applyIntentToClonedSession(
     const idx = cur.inventory.findIndex((x) => x.itemUid === intent.itemUid);
     if (idx < 0) return { errorCode: 'ITEM_NOT_IN_INVENTORY' };
     const prevEq = cur.mercEquippedBySlot[intent.targetSlot];
+    const { nextMerc, displacedExtraSlot } = simulateMercEquipmentSwapV41(cur.mercEquippedBySlot, cur.inventory[idx], intent.targetSlot, catalog);
+    const extraPrev = displacedExtraSlot ? cur.mercEquippedBySlot[displacedExtraSlot] : undefined;
     const nextInv = cur.inventory.filter((_, i) => i !== idx);
     if (prevEq) nextInv.push(prevEq);
-    return { next: { ...cur, inventory: nextInv, mercEquippedBySlot: { ...cur.mercEquippedBySlot, [intent.targetSlot]: cur.inventory[idx] } } };
+    if (extraPrev) {
+      if (nextInv.length >= BAG_CAPACITY_V41) return { errorCode: 'TWO_HAND_OFFHAND_CONFLICT' };
+      nextInv.push(extraPrev);
+    }
+    return { next: { ...cur, inventory: nextInv, mercEquippedBySlot: nextMerc } };
   }
   if (intent.kind === 'equip_relic') {
     if (cur.relicSatchel.equippedRelics.some((r) => r.relicUid === intent.relic.relicUid)) return { errorCode: 'DUPLICATE_RELIC_UID' };

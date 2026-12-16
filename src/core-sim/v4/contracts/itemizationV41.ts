@@ -23,7 +23,7 @@ export const HERO_EQUIP_SLOTS_V41 = [
 
 export type HeroEquipSlotV41 = (typeof HERO_EQUIP_SLOTS_V41)[number];
 
-export const MERC_EQUIP_SLOTS_V41 = ['mercWeapon', 'mercHelm', 'mercArmor'] as const;
+export const MERC_EQUIP_SLOTS_V41 = ['mercWeapon', 'mercOffHand', 'mercHelm', 'mercArmor'] as const;
 export type MercEquipSlotV41 = (typeof MERC_EQUIP_SLOTS_V41)[number];
 
 export type ItemTierV41 = 'normal' | 'exceptional' | 'elite';

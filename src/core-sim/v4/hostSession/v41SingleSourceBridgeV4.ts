@@ -61,6 +61,7 @@ export const HERO_SLOT_LABELS_ZH_V41: Readonly<Record<HeroEquipSlotV41, string>>
 
 export const MERC_SLOT_LABELS_ZH_V41: Readonly<Record<MercEquipSlotV41, string>> = Object.freeze({
   mercWeapon: '随从武器',
+  mercOffHand: '随从副手',
   mercHelm: '随从头盔',
   mercArmor: '随从胸甲',
 });
@@ -83,7 +84,7 @@ const HERO_SLOT_TO_HOST: Readonly<Record<HeroEquipSlotV41, string>> = Object.fre
 });
 
 const MERC_SLOT_TO_HOST: Readonly<Record<MercEquipSlotV41, string>> = Object.freeze({
-  mercWeapon: 'merc_weapon', mercHelm: 'merc_helm', mercArmor: 'merc_armor',
+  mercWeapon: 'merc_weapon', mercOffHand: 'merc_shield', mercHelm: 'merc_helm', mercArmor: 'merc_armor',
 });
 
 const CATEGORY_TO_PAPERDOLL_BASE: Readonly<Record<ItemBaseCategoryV41, string>> = Object.freeze({
@@ -379,7 +380,7 @@ function announceNewlySettledEquipment(
     getUiHooks().triggerT0DropCeremony?.({
       tier: isSet ? 'set' : 'unique',
       title: name,
-      subTag: dropped.isNaturalT0 ? '★T0 天选神恩圣物降临' : '🏆 144 赫拉迪姆圣杯新藏品首次点亮',
+      subTag: dropped.isNaturalT0 ? '★T0 天选神恩圣物降临' : '🏆 160 赫拉迪姆圣杯新藏品首次点亮',
       itemUid: dropped.itemUid,
     });
   }

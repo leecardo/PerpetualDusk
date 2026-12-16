@@ -229,6 +229,11 @@ export function validateLoadoutHardConstraintsV41(params: {
     }
   }
 
+  const mw = params.mercEquippedBySlot.mercWeapon && catalog.getBaseById(params.mercEquippedBySlot.mercWeapon.baseId);
+  const mo = params.mercEquippedBySlot.mercOffHand && catalog.getBaseById(params.mercEquippedBySlot.mercOffHand.baseId);
+  if (mw?.twoHanded && mo && !((mw.category === 'bow' || mw.category === 'heavy_crossbow') && mo.category === 'quiver')) {
+    errors.push({ code: 'TWO_HAND_OFFHAND_CONFLICT', slotOrField: 'mercOffHand', message: '随从双手武器物理占位冲突（仅弓与重弩可搭配箭袋）' });
+  }
   checkHeroHandOccupancy(params.equippedBySlot, catalog, params, errors);
   checkUniqueFacetsOnEquipped(HERO_EQUIP_SLOTS_V41.map((s) => [s, params.equippedBySlot[s]]), 'hero', errors);
   checkUniqueFacetsOnEquipped(MERC_EQUIP_SLOTS_V41.map((s) => [s, params.mercEquippedBySlot[s]]), 'merc', errors);

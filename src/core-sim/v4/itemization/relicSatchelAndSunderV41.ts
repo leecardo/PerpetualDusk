@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 · 3x3 Relic Satchel (3/6/9 Unlock), Standard Relics &
+ * PerpetualDusk V4.1 · 3x3 Relic Satchel (3/6/9 Unlock), 18 Standard & Chase Relics (24 Total) &
  * 6 Elemental Sunder Relics with Owner/Summon/Construct Independent Source Penetration (docs/v4.1/02 §4)
  */
 
@@ -105,6 +105,7 @@ export const ALL_6_SUNDER_RELICS_V41: readonly RelicCatalogDefinitionV41[] = Obj
 ]);
 
 export const V41_STANDARD_RELIC_CATALOG: readonly RelicCatalogDefinitionV41[] = Object.freeze([
+  // === Early Onboarding Small Charms (Lv.5..12, Size 1) ===
   {
     relicDefId: 'v41_relic_small_vitality', relicFamilyId: 'std_relic_life', maxEquippedPerFamily: 3,
     label: '生机护身骨片', size: 1, reqLevel: 5, payload: { flatMaxLife: 35 },
@@ -121,6 +122,42 @@ export const V41_STANDARD_RELIC_CATALOG: readonly RelicCatalogDefinitionV41[] = 
     relicDefId: 'v41_relic_small_meditation', relicFamilyId: 'std_relic_mana', maxEquippedPerFamily: 3,
     label: '静思魔泉雕文', size: 1, reqLevel: 12, payload: { manaRegenPerSec: 1.6, flatMaxMana: 25 },
   },
+
+  // === Mid-Game Chase Small Charms: Magic Find, Elemental Flat, Dual Speed & Sustain (Lv.16..22, Size 1) ===
+  {
+    relicDefId: 'v41_relic_small_fortune_mf', relicFamilyId: 'std_relic_mf', maxEquippedPerFamily: 3,
+    label: '吉运寻宝小护符', size: 1, reqLevel: 16, payload: { magicFindPct: 14 },
+  },
+  {
+    relicDefId: 'v41_relic_small_tri_elem', relicFamilyId: 'std_relic_elem_flat', maxEquippedPerFamily: 3,
+    label: '三元凝晶小护符', size: 1, reqLevel: 18,
+    payload: {
+      spellAddedFlat: [0, 12, 12, 12, 0, 0],
+      clawBodyFlat: [0, 12, 12, 12, 0, 0],
+      globalIncByElement: [0, 0.07, 0.07, 0.07, 0, 0],
+    },
+  },
+  {
+    relicDefId: 'v41_relic_small_venom_arcane', relicFamilyId: 'std_relic_arcane_flat', maxEquippedPerFamily: 3,
+    label: '冥毒秘辉小护符', size: 1, reqLevel: 18,
+    payload: {
+      spellAddedFlat: [0, 0, 0, 0, 14, 14],
+      clawBodyFlat: [0, 0, 0, 0, 14, 0],
+      globalIncByElement: [0, 0, 0, 0, 0.08, 0.08],
+    },
+  },
+  {
+    relicDefId: 'v41_relic_small_dual_haste', relicFamilyId: 'std_relic_dual_haste', maxEquippedPerFamily: 3,
+    label: '迅捷双速小护符', size: 1, reqLevel: 20,
+    payload: { globalIasPct: 6, globalFcrPct: 6, globalFhrPct: 6 },
+  },
+  {
+    relicDefId: 'v41_relic_small_crimson_edge', relicFamilyId: 'std_relic_crimson_edge', maxEquippedPerFamily: 3,
+    label: '嗜血锋锐小护符', size: 1, reqLevel: 22,
+    payload: { lifeOnHit: 8, globalCritChance: 0.02 },
+  },
+
+  // === Mid-to-Late Grand Relics: Attributes, Summon/Construct & Class Mastery Skillers (Lv.24..34, Size 2) ===
   {
     relicDefId: 'v41_relic_grand_titan', relicFamilyId: 'std_relic_attr_str', maxEquippedPerFamily: 2,
     label: '古神巨力石板', size: 2, reqLevel: 24, payload: { permStats: { str: 10, vit: 6 }, flatMaxLife: 45 },
@@ -134,8 +171,43 @@ export const V41_STANDARD_RELIC_CATALOG: readonly RelicCatalogDefinitionV41[] = 
     label: '万军统御圣碑', size: 2, reqLevel: 28, payload: { commandPerm: 16, flatMaxLife: 40 },
   },
   {
+    relicDefId: 'v41_relic_grand_summon_pack', relicFamilyId: 'std_relic_summon_pack', maxEquippedPerFamily: 2,
+    label: '群灵狂猎图腾板', size: 2, reqLevel: 28,
+    payload: { summonDamageInc: 0.18, summonIasPct: 8, summonLifeInc: 0.15 },
+  },
+  {
+    relicDefId: 'v41_relic_grand_construct_clock', relicFamilyId: 'std_relic_construct', maxEquippedPerFamily: 1,
+    label: '巧匠星轨机关板', size: 2, reqLevel: 30,
+    payload: { deploySpeedPct: 14, constructCapBonus: 1, flatMaxLife: 30 },
+  },
+  {
     relicDefId: 'v41_relic_grand_prismatic', relicFamilyId: 'std_relic_prism', maxEquippedPerFamily: 2,
     label: '赫拉迪姆棱彩方尖', size: 2, reqLevel: 32, payload: { resistances: [0, 12, 12, 12, 12, 12] },
+  },
+  {
+    relicDefId: 'v41_relic_grand_skiller_arcane', relicFamilyId: 'std_relic_skiller', maxEquippedPerFamily: 2,
+    label: '奥术秘传技能圣板', size: 2, reqLevel: 34,
+    payload: {
+      classPrimarySkills: { c1_elementalist: 1, c2_necromancer: 1, c3_astromancer: 1 },
+      flatMaxMana: 35,
+    },
+  },
+  {
+    relicDefId: 'v41_relic_grand_skiller_martial', relicFamilyId: 'std_relic_skiller', maxEquippedPerFamily: 2,
+    label: '圣武战魂技能圣板', size: 2, reqLevel: 34,
+    payload: {
+      classPrimarySkills: { c4_bloodsworn: 1, c5_paladin: 1, c6_assassin: 1 },
+      flatMaxLife: 40,
+    },
+  },
+  {
+    relicDefId: 'v41_relic_grand_skiller_wild', relicFamilyId: 'std_relic_skiller', maxEquippedPerFamily: 2,
+    label: '荒野巡猎技能圣板', size: 2, reqLevel: 34,
+    payload: {
+      classPrimarySkills: { c7_ranger: 1, c8_druid: 1 },
+      flatMaxLife: 35,
+      moveSpeedPct: 5,
+    },
   },
 ]);
 
@@ -161,11 +233,6 @@ export function buildSunderAuthorizedMaskV41(sunderElements: readonly ElementV4[
   return Object.freeze(V4_ELEMENTS.map((el) => set.has(el))) as unknown as SunderAuthorizedMaskV41;
 }
 
-/**
- * Evaluates a hit against a monster by owner ('hero'), 'summon', 'construct', or 'mercenary'.
- * Owner, summon & construct share hero's sunderAuthorizedMask (`R_base = 95`), while strictly
- * using ONLY `attackerOwnSourcePenetration` (mercenary neither inherits sunder nor hero pen).
- */
 export function resolveEntityHitAgainstMonsterWithSunderV41(params: {
   readonly attackerKind: 'hero' | 'summon' | 'construct' | 'mercenary';
   readonly attackerLevel: number;
@@ -194,10 +261,6 @@ export function resolveEntityHitAgainstMonsterWithSunderV41(params: {
   });
 }
 
-/**
- * Evaluates incoming enemy hit against the player using CompiledLoadoutSnapshotV41 defense fields.
- * Verifies V4.1-M22: physVuln multiplies `(1 - physDr) * (1 + physVuln)` at Step 9.
- */
 export function resolveIncomingPlayerHitWithLoadoutV41(params: {
   readonly preMitByElement: Vec6;
   readonly attackerLevel: number;
@@ -236,10 +299,19 @@ export function auditRelicsAndSunderCatalogV41(): {
   for (const el of V4_ELEMENTS) {
     if (!coveredElems.has(el)) errors.push(`Missing sunder relic for element ${el} (${ELEMENT_INDEX_V4[el]})`);
   }
+  const seenDefIds = new Set<string>();
   for (const r of ALL_RELIC_DEFINITIONS_V41) {
+    if (seenDefIds.has(r.relicDefId)) errors.push(`Duplicate relicDefId ${r.relicDefId}`);
+    seenDefIds.add(r.relicDefId);
     const p = r.payload;
-    if (p.allPrimarySkills || p.classPrimarySkills || p.primarySlotSkills || p.inheritanceSkillBonus) {
-      errors.push(`Relic ${r.relicDefId} must not grant skill-level affixes`);
+    if (p.allPrimarySkills || p.primarySlotSkills || p.inheritanceSkillBonus) {
+      errors.push(`Relic ${r.relicDefId} must not grant unbounded all-skill or slot-skill affixes`);
+    }
+    if (p.classPrimarySkills) {
+      const vals = Object.values(p.classPrimarySkills).filter((v): v is number => typeof v === 'number');
+      if (r.size !== 2 || r.reqLevel < 28 || r.maxEquippedPerFamily > 2 || vals.some((v) => v < 1 || v > 1)) {
+        errors.push(`Skiller relic ${r.relicDefId} must be size 2, reqLevel>=28, familyCap<=2, bonus=+1`);
+      }
     }
     for (const k of ['str', 'dex', 'vit', 'ene'] as const) {
       if ((p.permStats?.[k] ?? 0) < 0) errors.push(`Relic ${r.relicDefId} has negative permStat ${k}`);

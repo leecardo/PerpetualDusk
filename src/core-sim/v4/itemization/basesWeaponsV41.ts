@@ -112,7 +112,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '03', key: 'scepter', names: ['圣堂权杖', '炽天战杖', '神恩裁决杖'],
-    heroSlots: ['mainHand'], category: 'scepter',
+    heroSlots: ['mainHand'], mercSlots: ['mercWeapon'], category: 'scepter',
     actionBaseKind: 'W', socketHostContext: 'W_weapon', twoHanded: false,
     reqLevels: [1, 34, 62], normReqStats: { str: 10, ene: 10 }, normPhys: 82, baseFrames: 11,
     normArmor: 0, blockChance: 0, socketsByTier: [2, 3, 3], normFp: [22, 32], normGold: 130,
@@ -172,7 +172,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '10', key: 'arbalest', names: ['重装劲弩', '破城重弩', '审判巨弩'],
-    heroSlots: ['mainHand'], category: 'heavy_crossbow',
+    heroSlots: ['mainHand'], mercSlots: ['mercWeapon'], category: 'heavy_crossbow',
     actionBaseKind: 'W', socketHostContext: 'W_weapon', twoHanded: true,
     reqLevels: [6, 36, 66], normReqStats: { str: 14, dex: 16 }, normPhys: 128, baseFrames: 15,
     normArmor: 0, blockChance: 0, socketsByTier: [3, 4, 4], normFp: [24, 34], normGold: 190,
@@ -188,7 +188,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '12', key: 'quiver', names: ['风羽箭袋', '鹰眼箭匣', '天羽圣箭袋'],
-    heroSlots: ['offHand'], category: 'quiver',
+    heroSlots: ['offHand'], mercSlots: ['mercOffHand'], category: 'quiver',
     actionBaseKind: 'armor', socketHostContext: 'A_armor_jewelry', twoHanded: false,
     reqLevels: [1, 30, 58], normReqStats: { dex: 10 }, normPhys: 0, baseFrames: 0,
     normArmor: 15, blockChance: 0, socketsByTier: [1, 1, 2], normFp: [20, 28], normGold: 95,
@@ -196,7 +196,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '13', key: 'javelin', names: ['雷裂投枪', '贯星战标', '天罚雷霆标'],
-    heroSlots: ['mainHand'], category: 'javelin',
+    heroSlots: ['mainHand'], mercSlots: ['mercWeapon'], category: 'javelin',
     actionBaseKind: 'W', socketHostContext: 'W_weapon', twoHanded: false,
     reqLevels: [1, 33, 61], normReqStats: { str: 10, dex: 10 }, normPhys: 90, baseFrames: 10,
     normArmor: 0, blockChance: 0, socketsByTier: [2, 2, 3], normFp: [20, 30], normGold: 135,
@@ -220,7 +220,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '16', key: 'wand', names: ['秘术法杖', '骸骨铭文法杖', '深渊主宰短杖'],
-    heroSlots: ['mainHand'], category: 'wand',
+    heroSlots: ['mainHand'], mercSlots: ['mercWeapon'], category: 'wand',
     actionBaseKind: 'S', socketHostContext: 'S_caster', twoHanded: false,
     reqLevels: [1, 32, 60], normReqStats: { ene: 10 }, normPhys: 28, baseFrames: 14,
     normArmor: 0, blockChance: 0, socketsByTier: [2, 2, 3], normFp: [22, 34], normGold: 130,
@@ -228,7 +228,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '17', key: 'staff', names: ['星穹长杖', '司辰星轨杖', '永恒视界长杖'],
-    heroSlots: ['mainHand'], category: 'staff',
+    heroSlots: ['mainHand'], mercSlots: ['mercWeapon'], category: 'staff',
     actionBaseKind: 'S', socketHostContext: 'S_caster', twoHanded: true,
     reqLevels: [4, 35, 64], normReqStats: { ene: 15 }, normPhys: 46, baseFrames: 14,
     normArmor: 0, blockChance: 0, socketsByTier: [3, 4, 4], normFp: [24, 34], normGold: 175,
@@ -236,7 +236,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
   },
   {
     protoNum: '18', key: 'focus', names: ['聚能法球', '星魂秘典', '赫拉迪姆棱镜'],
-    heroSlots: ['offHand'], category: 'caster_focus',
+    heroSlots: ['offHand'], mercSlots: ['mercOffHand'], category: 'caster_focus',
     actionBaseKind: 'S', socketHostContext: 'S_caster', twoHanded: false,
     reqLevels: [1, 31, 59], normReqStats: { ene: 10 }, normPhys: 0, baseFrames: 0,
     normArmor: 20, blockChance: 0, socketsByTier: [1, 2, 2], normFp: [20, 30], normGold: 110,

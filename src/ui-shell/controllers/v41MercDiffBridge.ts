@@ -68,6 +68,7 @@ function summarizeV41Item(
 
 function mapMercSlotV41(rawSlot: string): MercEquipSlotV41 {
   if (rawSlot === 'mercWeapon' || rawSlot === 'merc_weapon') return 'mercWeapon';
+  if (rawSlot === 'mercOffHand' || rawSlot === 'merc_shield') return 'mercOffHand';
   if (rawSlot === 'mercHelm' || rawSlot === 'merc_helm') return 'mercHelm';
   return 'mercArmor';
 }
@@ -113,7 +114,7 @@ export function buildMercEquipComparisonUi(
         bold: true,
       });
     }
-    const slotCn = targetSlot === 'mercWeapon' ? '主手武器' : targetSlot === 'mercHelm' ? '头盔' : '胸甲';
+    const slotCn = targetSlot === 'mercWeapon' ? '主手武器' : targetSlot === 'mercOffHand' ? '副手盾匣' : targetSlot === 'mercHelm' ? '头盔' : '胸甲';
     return {
       headerTitle,
       mercShortTab: '契约随从',

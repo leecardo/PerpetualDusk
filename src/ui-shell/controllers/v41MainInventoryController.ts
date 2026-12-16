@@ -287,13 +287,13 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
   const mercBar = document.getElementById('invMercQuickSwitchBar');
   if (mercBar) {
     mercBar.innerHTML = `<div id="v41MercStatsSummary" class="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-200">
-      <span>契约随从独立三槽</span>
+      <span>契约随从独立四槽（主副手/头/甲）</span>
       <span>DPS ${mercProj.estimatedDps}/s (${mercProj.attackFrames}帧) · 护甲 ${mercProj.liveArmor} · 生命 ${mercProj.maxLife} · 光环 ${mercProj.allyAuraCount}</span>
     </div>`;
   }
   const mercHint = document.getElementById('invMercHighlightHintBar');
   if (mercHint) {
-    mercHint.textContent = '提示：随从拥有独立力量/敏捷成长与三件套装备栏；点击右侧背包中适配武器/头冠/胸甲可直接为随从换装。';
+    mercHint.textContent = '提示：随从拥有独立四维成长与四槽装备栏（支持铁狼法杖/权杖+轻盾/法球、游侠猎弓/重弩+箭袋或投枪）；点击装备即可为随从换装。';
   }
   const mercGrid = document.getElementById('equippedMercSlotsGrid');
   if (mercGrid) {

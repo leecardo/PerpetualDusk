@@ -424,7 +424,7 @@ export function renderBattleDynamic() {
     const mHlmIt = Game.equipped.merc_helm;
     const mArmIt = Game.equipped.merc_armor;
     const buyCost = Math.min(50000, 350 + (heroStats.heroLevel || 1) * 180);
-    const wepAllowedNames = { act1_rogue: '弓弩', act2_desert: '长柄/枪', act3_ironwolf: '单手剑/法球', act5_barbarian: '剑/斧/锤' };
+    const wepAllowedNames = { act1_rogue: '弓/重弩/投枪', act2_desert: '长柄/投枪', act3_ironwolf: '剑/法杖/权杖+盾球', act5_barbarian: '剑/斧/锤' };
     mercQDrawer.innerHTML = `
       <div class="p-2.5 rounded-lg bg-[#110f0c] border border-[#362e23] space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">

@@ -12,6 +12,7 @@ export * from './runesV41.js';
 export * from './runewordsV41.js';
 export * from './uniquesC1ToC4V41.js';
 export * from './uniquesC5ToC8V41.js';
+export * from './uniquesWeaponLadder16V41.js';
 export * from './sets18ThreePieceV41.js';
 export * from './monsterInfrequents18V41.js';
 export * from './catalogUniquesAndSetsV41.js';

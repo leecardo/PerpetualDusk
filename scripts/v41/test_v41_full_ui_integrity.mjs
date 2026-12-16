@@ -330,7 +330,7 @@ async function verifySingleSourceMainInventorySortFilterWorkshopAndGrail(mod, do
 
   // 3) Main 144 Holy Grail
   await navContainer.querySelector(`[${attrName}="grail"]`).click();
-  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 144'));
+  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160'));
   await doc.getElementById('grailCollectionGrid').querySelector('[data-grail-card-open]').click();
   assert.equal(doc.getElementById('grailPinnedDetailPanel').classList.contains('hidden'), false);
   assertZeroDomAndCanvasLeaks(doc.body, `${width}:grail-pinned`);

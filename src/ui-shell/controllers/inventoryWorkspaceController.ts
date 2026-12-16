@@ -2419,9 +2419,9 @@ export const InventoryWorkspace = {
       // 契约随从专属分栏
       const curMSpec = getActiveMercSpec();
       const wepHint: Record<string, string> = {
-        act1_rogue: '弓',
-        act2_desert: '长柄',
-        act3_ironwolf: '单手剑/法球',
+        act1_rogue: '弓/重弩/投枪+箭袋',
+        act2_desert: '长柄/投枪',
+        act3_ironwolf: '剑/法杖/权杖+轻盾/法球',
         act5_barbarian: '剑/斧/锤',
       };
       const invBuyCost = getMercBuybackCost();

@@ -16,14 +16,14 @@ import { getFormalRuneByIdV41 } from './runesV41.js';
 const ARMOR_JEWELRY_SEEDS_19_30: readonly ThreeTierPrototypeSeedV41[] = [
   {
     protoNum: '19', key: 'shield_light', names: ['晨曦轻盾', '疾袭猎盾', '圣羽冲锋盾'],
-    heroSlots: ['offHand'], category: 'light_shield',
+    heroSlots: ['offHand'], mercSlots: ['mercOffHand'], category: 'light_shield',
     actionBaseKind: 'B', socketHostContext: 'B_shield', twoHanded: false,
     reqLevels: [1, 31, 59], normReqStats: { str: 10 }, normPhys: 98, baseFrames: 10,
     normArmor: 95, blockChance: 0.28, socketsByTier: [2, 3, 3], normFp: [22, 32], normGold: 140,
   },
   {
     protoNum: '20', key: 'shield_round', names: ['反制圆盾', '荆棘纹章盾', '裁决反击圆盾'],
-    heroSlots: ['offHand'], category: 'round_shield',
+    heroSlots: ['offHand'], mercSlots: ['mercOffHand'], category: 'round_shield',
     actionBaseKind: 'B', socketHostContext: 'B_shield', twoHanded: false,
     reqLevels: [5, 34, 63], normReqStats: { str: 16 }, normPhys: 114, baseFrames: 11,
     normArmor: 145, blockChance: 0.34, socketsByTier: [2, 3, 3], normFp: [22, 32], normGold: 165,

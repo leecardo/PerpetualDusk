@@ -53,8 +53,8 @@ function renderWalkthroughHtml(heroLevel: number): string {
     {
       lv: 'Lv.83 – Lv.99',
       active: heroLevel >= 83,
-      title: '第四阶段：折磨深渊登顶 · 天然 ★T0 太古铭刻、W09 瓦尔腐化与 144 圣杯圆满',
-      body: '进入折磨深渊（-120% 全抗惩罚）追猎单件至多 1 条的天然 ★T0 太古越界词缀，使用 W08 将核心装备底材晋升至精华阶，并以世界石余烬执行 W09 终局瓦尔腐化洗礼，点亮本域全部 144 件终局圣杯典藏（72 暗金 + 54 绿套 + 18 特绿）。',
+      title: '第四阶段：折磨深渊登顶 · 天然 ★T0 太古铭刻、W09 瓦尔腐化与 160 圣杯圆满',
+      body: '进入折磨深渊（-120% 全抗惩罚）追猎单件至多 1 条的天然 ★T0 太古越界词缀，使用 W08 将核心装备底材晋升至精华阶，并以世界石余烬执行 W09 终局瓦尔腐化洗礼，点亮本域全部 160 件终局圣杯典藏（88 暗金 + 54 绿套 + 18 特绿）。',
     },
   ];
   return `<div class="space-y-2.5 text-xs">
@@ -262,7 +262,7 @@ function renderCoreTheoryChapterHtml(tab: string): string {
   return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">
     <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>十槽空集起步最小不动点穿戴（零自举死锁）：</strong>从裸装基础四维与圣物匣独立属性出发迭代求解激活槽位，严禁左右戒指或双装备互相提供力量/敏捷自举穿戴；属性不足的槽位自动标记失活（零属性贡献），城镇允许随时保存并在补足属性后自动恢复激活。</div>
     <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>三阶段原量元素转伤（零多跳膨胀）：</strong>严格按「技能内建 1 阶 → 装备词缀 2 阶 → 副专精元素转化 3 阶」单向无环结算，每阶段仅按原始未转余量抽取比例，总转出超过 100% 时按权重等比归一化。</div>
-    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>独立 V4.1 双域持久化协议：</strong>所有角色、共享仓库、通货与 144 圣杯均采用 SHA-256 校验与 CAS 版本号原子落盘于独立 v41 存储域，普通模式与专家模式严格物理隔离。</div>
+    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>独立 V4.1 双域持久化协议：</strong>所有角色、共享仓库、通货与 160 圣杯均采用 SHA-256 校验与 CAS 版本号原子落盘于独立 v41 存储域，普通模式与专家模式严格物理隔离。</div>
   </div>`;
 }
 

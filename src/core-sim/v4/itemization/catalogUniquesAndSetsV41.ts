@@ -24,6 +24,7 @@ import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
 import { ALL_18_THREE_PIECE_SETS_V41, type ThreePieceSetDefinitionV41 } from './sets18ThreePieceV41.js';
 import { V41_UNIQUES_C1_TO_C4_36, type EndgameUniqueDefinitionV41 } from './uniquesC1ToC4V41.js';
 import { V41_UNIQUES_C5_TO_C8_36 } from './uniquesC5ToC8V41.js';
+import { V41_UNIQUES_WEAPON_LADDER_16 } from './uniquesWeaponLadder16V41.js';
 
 export interface UnifiedEndgameCatalogEntryV41 {
   readonly catalogId: string;
@@ -68,10 +69,12 @@ function deriveCatalogMinAreaLevelV41(
   return Math.max(baseReq, floor);
 }
 
-export const ALL_72_UNIQUES_V41: readonly EndgameUniqueDefinitionV41[] = Object.freeze([
+export const ALL_88_UNIQUES_V41: readonly EndgameUniqueDefinitionV41[] = Object.freeze([
   ...V41_UNIQUES_C1_TO_C4_36,
   ...V41_UNIQUES_C5_TO_C8_36,
+  ...V41_UNIQUES_WEAPON_LADDER_16,
 ]);
+export const ALL_72_UNIQUES_V41 = ALL_88_UNIQUES_V41;
 
 export const ALL_54_SET_PIECES_V41: readonly UnifiedEndgameCatalogEntryV41[] = Object.freeze(
   ALL_18_THREE_PIECE_SETS_V41.flatMap((s) =>
@@ -97,7 +100,7 @@ export const ALL_54_SET_PIECES_V41: readonly UnifiedEndgameCatalogEntryV41[] = O
   ),
 );
 
-export const ALL_144_ENDGAME_CATALOG_ITEMS_V41: readonly UnifiedEndgameCatalogEntryV41[] = Object.freeze([
+export const ALL_160_ENDGAME_CATALOG_ITEMS_V41: readonly UnifiedEndgameCatalogEntryV41[] = Object.freeze([
   ...ALL_72_UNIQUES_V41.map((u) =>
     Object.freeze({
       catalogId: u.catalogId, label: u.label, rarity: 'unique' as const,
@@ -119,8 +122,10 @@ export const ALL_144_ENDGAME_CATALOG_ITEMS_V41: readonly UnifiedEndgameCatalogEn
   ),
 ]);
 
+export const ALL_144_ENDGAME_CATALOG_ITEMS_V41 = ALL_160_ENDGAME_CATALOG_ITEMS_V41;
+
 const CATALOG_BY_ID_V41 = new Map<string, UnifiedEndgameCatalogEntryV41>(
-  ALL_144_ENDGAME_CATALOG_ITEMS_V41.map((c) => [c.catalogId, c]),
+  ALL_160_ENDGAME_CATALOG_ITEMS_V41.map((c) => [c.catalogId, c]),
 );
 const SET_BY_ID_V41 = new Map<string, ThreePieceSetDefinitionV41>(
   ALL_18_THREE_PIECE_SETS_V41.map((s) => [s.setId, s]),
@@ -241,7 +246,7 @@ export function queryCodexEntriesV41(filter: {
 
 export function computeGrailProgressSummaryV41(grail: GrailDomainLedgerV41): {
   readonly domain: string;
-  readonly totalCatalogCount: 144;
+  readonly totalCatalogCount: 160;
   readonly discoveredCount: number;
   readonly uniqueDiscovered: number;
   readonly setPieceDiscovered: number;
@@ -257,12 +262,12 @@ export function computeGrailProgressSummaryV41(grail: GrailDomainLedgerV41): {
   }
   return {
     domain: grail.domain,
-    totalCatalogCount: 144,
+    totalCatalogCount: 160,
     discoveredCount: owned.size,
     uniqueDiscovered: u,
     setPieceDiscovered: s,
     miDiscovered: m,
-    completionPct: Math.round((owned.size / 144) * 1000) / 10,
+    completionPct: Math.round((owned.size / 160) * 1000) / 10,
     discoveredNaturalT0Count: grail.discoveredNaturalT0Count,
   };
 }
@@ -392,15 +397,15 @@ export function auditEndgameCatalogAndSameBudgetParityV41(): {
   readonly errors: readonly string[];
 } {
   const errors: string[] = [];
-  if (ALL_72_UNIQUES_V41.length !== 72) errors.push(`Expected 72 uniques, got ${ALL_72_UNIQUES_V41.length}`);
+  if (ALL_88_UNIQUES_V41.length !== 88) errors.push(`Expected 88 uniques, got ${ALL_88_UNIQUES_V41.length}`);
   if (ALL_18_THREE_PIECE_SETS_V41.length !== 18) errors.push(`Expected 18 sets, got ${ALL_18_THREE_PIECE_SETS_V41.length}`);
   if (ALL_54_SET_PIECES_V41.length !== 54) errors.push(`Expected 54 set pieces, got ${ALL_54_SET_PIECES_V41.length}`);
   if (ALL_18_MONSTER_INFREQUENTS_V41.length !== 18) errors.push(`Expected 18 MIs, got ${ALL_18_MONSTER_INFREQUENTS_V41.length}`);
-  if (ALL_144_ENDGAME_CATALOG_ITEMS_V41.length !== 144) errors.push(`Expected 144 total entries, got ${ALL_144_ENDGAME_CATALOG_ITEMS_V41.length}`);
+  if (ALL_160_ENDGAME_CATALOG_ITEMS_V41.length !== 160) errors.push(`Expected 160 total entries, got ${ALL_160_ENDGAME_CATALOG_ITEMS_V41.length}`);
 
   for (const cid of V4_CLASS_IDS) {
-    const cnt = ALL_72_UNIQUES_V41.filter((u) => u.classId === cid).length;
-    if (cnt !== 9) errors.push(`Class ${cid} expected 9 uniques, got ${cnt}`);
+    const cnt = ALL_88_UNIQUES_V41.filter((u) => u.classId === cid).length;
+    if (cnt !== 11) errors.push(`Class ${cid} expected 11 uniques, got ${cnt}`);
   }
   const setMasteries = new Set(ALL_18_THREE_PIECE_SETS_V41.map((s) => s.primaryMasteryId));
   const miMasteries = new Set(ALL_18_MONSTER_INFREQUENTS_V41.map((m) => m.primaryMasteryId));
