@@ -69,6 +69,7 @@ export interface CombatEventV4 {
     | 'ailment_consumed'
     | 'trigger_evaluated'
     | 'object_terminated'
+    | 'object_repositioned'
     | 'entity_downed'
     | 'entity_revived'
     | 'entity_destroyed'

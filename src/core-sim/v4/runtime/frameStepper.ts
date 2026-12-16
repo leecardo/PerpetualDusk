@@ -33,6 +33,7 @@ import {
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { createFrameResourceLockTableV4, isResourceLockedInFrameV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
+  type IndependentEffectsV4,
   drainTriggerQueueV4,
   executeActionHitsOnTargetsV4,
   resolveProjectileHitsV4,
@@ -47,20 +48,21 @@ import { spawnBattlefieldCorpseV4, stepDownedRevivalsAndCorpsesV4 } from './unit
 
 export * from './battleWorld.js';
 
-function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[]): void {
+function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[], effects?: IndependentEffectsV4): void {
   if (w.hero.isHardControlled && w.hero.hardControlEndFrame > 0 && w.frame >= w.hero.hardControlEndFrame) {
     w.hero.isHardControlled = false;
     w.hero.hardControlEndFrame = 0;
   }
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
-  const manaGain = w.hero.manaRegenPerSec / 25;
+  const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;
   w.hero.mana = Math.min(usableMaxMana, w.hero.mana + manaGain);
   w.totalManaSupplied += manaGain;
-  w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.lifeRegenPerSec / 25);
+  if (!effects) w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.lifeRegenPerSec / 25);
 
   if (w.frame % 5 === 0) {
     for (const enemy of w.enemies) {
       if (enemy.life <= 0) continue;
+      const before = enemy.life;
       const nextAils: AilmentInstanceV4[] = [];
       for (const ail of enemy.ailments) {
         const stepped = stepAilmentFiveFramesV4(ail);
@@ -68,6 +70,7 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
         if (stepped.nextInstance) nextAils.push(stepped.nextInstance);
       }
       enemy.ailments = nextAils;
+      if (enemy.life < before) effects?.hits.push({ targetId: enemy.id, source: 'dot', damage: before - enemy.life });
     }
     if (w.hero.selfBurnEnabled) {
       const sb = stepSelfBurnFiveFramesV4({
@@ -96,8 +99,10 @@ function runPhase3And4ActionsAndProjectiles(
   w: SimBattleWorldV4,
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
+  effects?: IndependentEffectsV4,
 ): void {
-  stepEnemyPressureAttacksV4(w, events);
+  // Live enemies attack once through the wave's counter and potion phase.
+  if (!effects) stepEnemyPressureAttacksV4(w, events);
   const act = w.activeAction;
   if (act) {
     interruptActionIfControlledV4(act, w.hero.isHardControlled);
@@ -132,6 +137,7 @@ function runPhase3And4ActionsAndProjectiles(
           effectiveness: act.effectiveness,
           segmentWeight: act.segmentWeight,
         });
+        if (effects) spawned.tracker.heroActionBatch = true;
         w.projectileBatches[batchId] = spawned.tracker;
         w.projectiles.push(...spawned.projectiles);
         effHit = true;
@@ -144,7 +150,7 @@ function runPhase3And4ActionsAndProjectiles(
         }, act.spawnsPersistentKind === 'sentry', w.terminationsLog);
         effHit = true;
       } else if (target) {
-        effHit = executeActionHitsOnTargetsV4(w, act, target, triggerQueue, events);
+        effHit = executeActionHitsOnTargetsV4(w, act, target, triggerQueue, events, effects);
       }
       advanceActionAfterSegmentV4(act, w.frame, effHit);
     }
@@ -159,6 +165,7 @@ function runPhase3And4ActionsAndProjectiles(
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
         const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar, obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
+        effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
         pulsed = true;
       }
@@ -173,7 +180,15 @@ function runPhase3And4ActionsAndProjectiles(
     enemies: w.enemies.filter((e) => e.life > 0), ownerPos: w.hero.pos,
   });
   w.projectiles = projStep.activeProjectiles;
-  resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events);
+  resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
+}
+
+function needsCorpseV4(w: SimBattleWorldV4, tags: readonly string[], pools: ReturnType<typeof evaluateSkillPoolsV4>) {
+  return tags.includes('corpse_consume') && !(w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L');
+}
+
+function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createFrameResourceLockTableV4>) {
+  return w.corpses.find(c => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
 function commitHeroChosenSlotAction(
@@ -183,19 +198,16 @@ function commitHeroChosenSlotAction(
   targetCorpseUid: string | null,
   lockTable: ReturnType<typeof createFrameResourceLockTableV4>,
   events: CombatEventV4[],
+  hostMultiplier?: number,
 ): void {
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const sk = pm.slots[chosenSlot];
 
   const tags = sk.components[0].tags;
-  const needsCorpse = tags.includes('corpse_consume') && !(w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L');
   let resolvedCorpseUid = targetCorpseUid;
-  if (needsCorpse && !resolvedCorpseUid) {
-    const avail = w.corpses.find(
-      (c) => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(lockTable, c.corpseUid),
-    );
-    resolvedCorpseUid = avail?.corpseUid ?? null;
+  if (!resolvedCorpseUid && needsCorpseV4(w, tags, pools)) {
+    resolvedCorpseUid = availableCorpseV4(w, lockTable)?.corpseUid ?? null;
     if (!resolvedCorpseUid) return;
   }
 
@@ -249,8 +261,15 @@ function commitHeroChosenSlotAction(
   if (tags.some((t) => t.endsWith('_spend')) && w.hero.secondaryResource === secBeforeCustomize) {
     w.hero.secondaryResource = 0;
   }
-  if (customized !== 'handled_instant') {
-    w.activeAction = createCommittedActionV4(customized);
+  // The live support transition follows customization, without a generic attack or on-hit procs.
+  const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
+  if (customized !== 'handled_instant' && !support) {
+    w.activeAction = createCommittedActionV4(hostMultiplier === undefined ? customized : {
+      ...customized,
+      routeMultiplier: customized.routeMultiplier * hostMultiplier,
+      effectiveness: customized.effectiveness ?? sk.components[0].effectiveness,
+      segmentWeight: customized.segmentWeight ?? sk.components[0].segmentWeight / (customized.totalSegments ?? 1),
+    });
   } else {
     const recoveryFrames = sk.baseCooldownFrames > 0
       ? Math.max(3, Math.floor(baseDraft.totalActionFrames * 0.45))
@@ -260,10 +279,12 @@ function commitHeroChosenSlotAction(
   events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'action_committed', actorId: 'hero', targetId: targetEnemyId ?? undefined });
 }
 
+export type HostSkillChoiceV4 = (ready: (slot: PrimarySlotIdV4) => boolean) => { slot: PrimarySlotIdV4; multiplier: number } | null;
 function decideAndCommitPhase7Hero(
   w: SimBattleWorldV4,
   lockTable: ReturnType<typeof createFrameResourceLockTableV4>,
   events: CombatEventV4[],
+  choose?: HostSkillChoiceV4,
 ): void {
   if (w.activeAction || w.hero.isHardControlled || w.frame < w.hero.overheatLockoutEndFrame || !w.enemies.some((e) => e.life > 0)) return;
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
@@ -274,9 +295,20 @@ function decideAndCommitPhase7Hero(
     if (!pools.slotUnlocked[s]) return false;
     const sk = pm.slots[s];
     if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
+    if (choose && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
+    if (choose && sk.skillId === '8a_storm_eye' && !w.persistentObjects.some(o => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) return false;
+    if (choose && sk.skillId === '6a_retarget_calibrate' && !w.persistentObjects.some(o => o.kind === (pools.activeBranch === 'R' ? 'mine' : 'sentry') && !o.terminationReason)) return false;
     const floor = s === 'P' ? 0 : w.hero.manaTacticalFloor;
     return w.hero.mana >= sk.manaCost && (w.hero.mana - sk.manaCost) >= floor;
   };
+  if (choose) {
+    const choice = choose(isSlotReady);
+    if (choice && isSlotReady(choice.slot)) {
+      const target = w.enemies.find(e => e.life > 0)!;
+      commitHeroChosenSlotAction(w, choice.slot, target.id, null, lockTable, events, choice.multiplier);
+    }
+    return;
+  }
 
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   const override = handler?.decideTacticsOverride?.(w, pools, isSlotReady) ?? null;
@@ -317,9 +349,17 @@ function decideAndCommitPhase7Hero(
   }
 }
 
+export function settleEnemyDeathV4(world: SimBattleWorldV4, enemy: SimBattleWorldV4['enemies'][number]): void {
+  if (!(enemy.life <= 0) || enemy.deathSettled) return;
+  enemy.deathSettled = true;
+  world.xpGained += enemy.isEliteOrBoss ? 250 : 40;
+  world.lootDropsCount += enemy.isEliteOrBoss ? 2 : 1;
+  spawnBattlefieldCorpseV4(world.corpses, `corpse_${enemy.id}_f${world.frame}`, 'natural_enemy', world.frame, { x: enemy.x, y: enemy.y });
+}
+
 export function stepFrameV4(
   world: SimBattleWorldV4,
-  options: { readonly emitStageProjection?: boolean } = {},
+  options: { readonly emitStageProjection?: boolean; readonly shellEffects?: IndependentEffectsV4; readonly choose?: HostSkillChoiceV4 } = {},
 ): {
   readonly stage: StageProjectionV4 | null;
   readonly telemetry: TelemetryProjectionV4;
@@ -329,23 +369,37 @@ export function stepFrameV4(
   const events: CombatEventV4[] = [];
   const triggerQueue: TriggerEventCandidateV4[] = [];
 
-  runPhase1And2ContinuousAndExpiry(world, events);
-  runPhase3And4ActionsAndProjectiles(world, triggerQueue, events);
-  drainTriggerQueueV4(world, triggerQueue);
+  const effects = options.shellEffects;
+  const openingLife = effects && new Map(world.enemies.map(e => [e.id, e.life]));
+  runPhase1And2ContinuousAndExpiry(world, events, effects);
+  runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
+  drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
 
-  for (const e of world.enemies) {
-    if (e.life <= 0 && !e.deathSettled) {
-      e.deathSettled = true;
-      world.xpGained += e.isEliteOrBoss ? 250 : 40;
-      world.lootDropsCount += e.isEliteOrBoss ? 2 : 1;
-      spawnBattlefieldCorpseV4(world.corpses, `corpse_${e.id}_f${world.frame}`, 'natural_enemy', world.frame, { x: e.x, y: e.y });
-    }
+  if (!options.shellEffects) {
+    for (const enemy of world.enemies) settleEnemyDeathV4(world, enemy);
   }
   const lockTable = createFrameResourceLockTableV4(world.frame);
   stepSecondaryFrameHooksV4(world, lockTable, events, world.corpseContentionOrder ?? 'hero_first');
-  decideAndCommitPhase7Hero(world, lockTable, events);
+  // Mastery and inheritance hooks can change HP outside the original hit (rend, aftershock, etc.).
+  if (effects && openingLife) {
+    for (const hit of effects.hits) openingLife.set(hit.targetId, (openingLife.get(hit.targetId) ?? 0) - hit.damage);
+    for (const e of world.enemies) {
+      const damage = (openingLife.get(e.id) ?? e.life) - e.life;
+      if (damage > 1e-8) effects.hits.push({ targetId: e.id, source: 'secondary', damage });
+    }
+  }
+  const beforeCommit = options.shellEffects && !world.activeAction ? world.enemies.map(e => e.life) : null;
+  decideAndCommitPhase7Hero(world, lockTable, events, options.choose);
+  // Instant handlers can deal damage themselves (e.g. mine detonation), or only change state.
+  if (beforeCommit && world.activeAction?.currentSegment) {
+    world.enemies.forEach((e, i) => {
+      const damage = beforeCommit[i] - e.life;
+      if (damage > 0) options.shellEffects?.hits.push({ targetId: e.id, source: 'instant', damage });
+    });
+  }
 
   for (const unit of world.companions) {
+    if (options.shellEffects && unit.category === 'Mercenary') continue;
     if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
     const tgt = world.enemies.find((e) => e.life > 0);
     if (!tgt) continue;
@@ -355,6 +409,7 @@ export function stepFrameV4(
     const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
       world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unit.sourcePenetration, unit.category !== 'Mercenary',
     );
+    options.shellEffects?.hits.push({ targetId: tgt.id, source: 'companion', damage: Math.min(tgt.life, effUnitDmg) });
     tgt.life = Math.max(0, tgt.life - effUnitDmg);
   }
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);

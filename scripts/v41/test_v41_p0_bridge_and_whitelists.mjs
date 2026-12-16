@@ -23,6 +23,7 @@ async function loadCoreSimBundle() {
     target: 'node18',
     logLevel: 'silent',
   });
+  await verifyElementMatrix(pathToFileURL(outfile).href);
   return import(pathToFileURL(outfile).href);
 }
 
@@ -245,6 +246,68 @@ function verifySoftSkillsPierceResCapsAndMechanisms(mod) {
   assert.equal(absorbedAny, true, 'Expected Mana Shield to absorb 25% incoming hit from mana');
 }
 
+async function verifyElementMatrix(url) {
+  // Separate module instances start from the same RNG state and consume two rolls per hit.
+  const [base, ...boosts] = await Promise.all(Array.from({ length: 7 }, (_, i) => import(`${url}?inc=${i}`)));
+  const elements = ['phys', 'fire', 'cold', 'light', 'poison', 'magic'];
+  const wrong = [];
+  let slots = 0, spells = 0;
+  for (const m of base.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries) {
+    const build = { ...mkTestBuild(m.classId, m.masteryId, 70), primaryPoints: { P:10, Q:10, T:10, U:10 },
+      secondary: { kind:'none', transmutationChannels:[] }, secondaryPoints: { r:0, t:0, inh:0, k:0 } };
+    const snap = base.compileLoadoutToBattleWorldV4({ build, equippedBySlot: {},
+      relicSatchel: { capacity:9, unlockedCapacity:6, equippedRelics:[] }, catalog:base.FORMAL_CATALOG_V41 });
+    for (const [slot, skKey] of Object.entries({ P:'static_field', Q:'chain_light', T:'curse_lr', U:'light_bolt' })) {
+      const { components, skillId } = m.slots[slot];
+      const isSpell = components[0].baseKind === 'S';
+      slots++; if (isSpell) spells++;
+      const native = isSpell ? components[0].nativeElement : 'phys';
+      const gear = { sourceId:'test', stage:2, from:native, to:native === 'fire' ? 'cold' : 'fire', ratio:0.5 };
+      const secondary = m.classId === 'c2_necromancer' ? ['c1_elementalist','1A','1a_t_phys_to_light','light']
+        : ['c2_necromancer','2B','2b_t_phys_to_poison','poison'];
+      const [secondaryClassId, secondaryMasteryId, channelId, to] = secondary;
+      const dual = { ...build, secondaryPoints:{ ...build.secondaryPoints, t:15 },
+        secondary:{ kind:'dual_class', secondaryClassId, secondaryMasteryId, transmutationChannels:[{ channelId, points:15 }] } };
+      for (const [spec, edges] of [[build, []], [build, [gear]], [dual, []], [dual, [gear]]]) {
+        const hit = (mod, inc) => mod.computeV41AwareHeroSkillHitV4({ sess:{ build:spec }, sl:null, heroSt:{},
+          kit:{ isCaster:!isSpell }, skKey, targetEnemy:{ rawLightRes:0 }, isAoe:false,
+          snap:{ ...snap, stage2Conversions:edges, globalIncByElement:elements.map(e => Number(e === inc)) } });
+        const plain = hit(base);
+        const deltas = elements.map((e, i) => hit(boosts[i], e) - plain);
+        const total = deltas.reduce((a, b) => a + b, 0);
+        const expected = elements.map(e => Number(e === native));
+        if (edges.length) { expected[elements.indexOf(native)] -= 0.5; expected[elements.indexOf(gear.to)] += 0.5; }
+        if (spec === dual && native === 'phys') {
+          const moved = expected[0] * 0.6;
+          expected[0] -= moved; expected[elements.indexOf(to)] += moved;
+        }
+        if (!total || deltas.some((d, i) => Math.abs(d - total * expected[i]) > 2)) {
+          wrong.push(`${skillId} ${spec.secondary.kind} gear=${edges.length}: ${expected} -> ${deltas}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual([slots, spells], [72, 40]);
+  assert.deepEqual(wrong, []);
+  // The production slots are single-component. Exercise a split skill in the isolated test modules.
+  const build = mkTestBuild('c3_astromancer', '3B', 70);
+  const snap = base.compileLoadoutToBattleWorldV4({ build, equippedBySlot:{},
+    relicSatchel:{ capacity:9, unlockedCapacity:6, equippedRelics:[] }, catalog:base.FORMAL_CATALOG_V41 });
+  const split = (mod, inc) => {
+    const { components } = mod.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === '3B').slots.Q;
+    const original = components[0];
+    components.splice(0, 1, { ...original, segmentWeight:0.25, routeMultiplier:2 },
+      { ...original, componentId:'test_second', nativeElement:'cold', segmentWeight:0.75, routeMultiplier:1 });
+    try {
+      return mod.computeV41AwareHeroSkillHitV4({ sess:{ build }, heroSt:{}, skKey:'chain_light', targetEnemy:{ rawLightRes:0 },
+        snap:{ ...snap, globalIncByElement:elements.map(e => Number(e === inc)) } });
+    } finally { components.splice(0, 2, original); }
+  };
+  const plain = split(base);
+  const cold = split(boosts[2], 'cold') - plain, magic = split(boosts[5], 'magic') - plain;
+  assert.ok(magic > 0 && Math.abs(cold - magic * 1.5) <= 2, `split: ${cold}/${magic}`);
+  console.log('C05: 72 slots × 4 conversion cases × 7 rolls + weighted split passed');
+}
 async function main() {
   const mod = await loadCoreSimBundle();
   verifyClassSkillAffixWhitelists(mod);

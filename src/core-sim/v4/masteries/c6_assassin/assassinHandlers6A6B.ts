@@ -10,7 +10,7 @@ import { rollChanceV4 } from '../../foundation/rng.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
-import { detonatePersistentObjectLossyV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
@@ -72,6 +72,9 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       // Reload active sentries (reload != new deployment)
       const bonusCharges = 10 + Math.floor(pools.effectiveSlotLevels.T / 2);
       for (const s of world.persistentObjects) {
+        if (isMineR && s.kind === 'mine' && !s.terminationReason) {
+          repositionPersistentObjectV4(s, { x: target.x, y: target.y }, world.frame, world.terminationsLog);
+        }
         if (s.kind === 'sentry' && s.terminationReason === null) {
           s.endFrame = Math.max(s.endFrame, world.frame + 150);
           s.remainingCharges = bonusCharges;

@@ -1,0 +1,58 @@
+/** Shared target validation, bottle selection and consumption for live belt actions. */
+import { SoundFx } from '../../ports.js';
+
+type PotionKind = 'heal' | 'mana' | 'rejuv';
+type PotionFailure = 'invalid_target' | 'dead' | 'invalid_kind' | 'full' | 'empty' | 'cooldown';
+export type BeltPotionResultV4 = { ok: true; kind: PotionKind } | { ok: false; reason: PotionFailure };
+
+export function useBeltPotionV4(c: any, who: string, requested: string, automatic = false): BeltPotionResultV4 {
+  if (who !== 'hero' && who !== 'merc') return { ok: false, reason: 'invalid_target' };
+  const target = c?.[who];
+  if (!target || !(target.maxHp > 0)) return { ok: false, reason: 'invalid_target' };
+  if (!(target.hp > 0)) return { ok: false, reason: 'dead' };
+  if (!['heal', 'mana', 'rejuv'].includes(requested) || (who === 'merc' && requested === 'mana')) {
+    return { ok: false, reason: 'invalid_kind' };
+  }
+  const needsHp = target.hp < target.maxHp;
+  const needsMana = who === 'hero' && target.mana < target.maxMana;
+  const choices: PotionKind[] = requested === 'rejuv' ? ['rejuv', 'heal']
+    : requested === 'heal' && automatic ? ['heal', 'rejuv'] : [requested as PotionKind];
+  const applicable = choices.filter(kind => kind === 'mana' ? needsMana : kind === 'heal' ? needsHp : needsHp || needsMana);
+  if (applicable.length === 0) return { ok: false, reason: 'full' };
+  const kind = applicable.find(kind => c?.belt?.[kind] > 0);
+  if (!kind) return { ok: false, reason: 'empty' };
+  const tick = c.tick ?? 0;
+  const restoresHp = kind !== 'mana' && needsHp;
+  const restoresMana = kind !== 'heal' && needsMana;
+  if ((restoresHp && target.healingPotionTick === tick) || (restoresMana && target.manaPotionTick === tick)) {
+    return { ok: false, reason: 'cooldown' };
+  }
+  c.belt[kind] -= 1;
+  if (restoresHp) {
+    const ratio = kind === 'rejuv' ? 0.65 : automatic && who === 'hero' ? 0.48 : 0.45;
+    target.hp = Math.min(target.maxHp, Math.round(target.hp + target.maxHp * ratio));
+    target.healingPotionTick = tick;
+  }
+  if (restoresMana) {
+    const ratio = kind === 'rejuv' ? 0.65 : automatic ? 0.52 : 0.5;
+    target.mana = Math.min(target.maxMana, Math.round(target.mana + target.maxMana * ratio));
+    target.mp = target.mana;
+    target.manaPotionTick = tick;
+  }
+  SoundFx.potionGulp();
+  return { ok: true, kind };
+}
+
+export const POTION_FAILURE_TEXT_V4: Record<PotionFailure, string> = {
+  invalid_target: '用药失败：目标无效。', dead: '用药失败：死亡目标不能靠药水复活。',
+  invalid_kind: '用药失败：该目标不能使用这种药水。', full: '用药失败：目标无需回复。',
+  empty: '用药失败：腰带中没有适用药水。', cooldown: '用药失败：该目标本帧已使用回复药水。',
+};
+
+export function resetBeltPotionUseV4(c: any): void {
+  for (const target of [c.hero, c.merc]) {
+    delete target.healingPotionTick;
+    delete target.manaPotionTick;
+  }
+  delete c.autoRescueStatus;
+}

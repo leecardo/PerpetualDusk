@@ -142,7 +142,7 @@ function executeDirectionalKeystonePayoff(
     const activeField = world.persistentObjects.find((o) => o.terminationReason === null);
     if (activeField) {
       repositionPersistentObjectV4(activeField, { x: target.x, y: target.y }, world.frame, world.terminationsLog);
-      events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'object_terminated', actorId: activeField.uid, detail: 'keystone_7b_reposition_no_reset' });
+      events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'object_repositioned', actorId: activeField.uid, detail: 'keystone_7b_reposition_no_reset' });
     } else if (priClass === 'c8_druid') {
       // e.g. 8C + 7B pack focus redirect without spawning extra wolf
       target.life = Math.max(0, target.life - Math.round(32 * kScale));

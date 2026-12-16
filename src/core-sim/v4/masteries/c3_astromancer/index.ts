@@ -41,7 +41,7 @@ export const C3_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     slots: {
       P: makeSlotSpec('3b_grav_charge', 'P', '引力积热', 'S', 'magic', 'cast_fcr', 14, 0, 6, ["spell","magic","heat_gen"]),
       Q: makeSlotSpec('3b_singularity', 'Q', '奇点坍缩', 'S', 'magic', 'cast_fcr', 16, 0, 20, ["spell","magic","aoe","heat_spend"]),
-      T: makeSlotSpec('3b_gravity_well', 'T', '引力牵引', 'S', 'magic', 'active_cooldown', 12, 140, 12, ["spell","pull","tactical"]),
+      T: makeSlotSpec('3b_gravity_well', 'T', '引力牵引', 'S', 'magic', 'active_cooldown', 12, 140, 12, ["spell","pull","tactical","support"]),
       U: makeSlotSpec('3b_entropy_shield', 'U', '熵盾转化', 'S', 'magic', 'active_cooldown', 10, 110, 12, ["spell","shield","defense"]),
     },
     branches: [

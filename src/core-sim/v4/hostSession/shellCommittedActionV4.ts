@@ -1,0 +1,62 @@
+import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
+import { decideNextHeroSkillV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
+import { HOTBAR_TO_V4_SLOT } from './v41BridgeCombatProjectionV4.js';
+import type { V4LiveRuntimeSession } from './v4LiveSession.js';
+import { Game } from '../../state.js';
+import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
+
+const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
+
+export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chronicle: any, sl: any, heroSt: any, kit: any) {
+  const w = sess.getLiveWorld();
+  const doctrine = w.build.primaryMasteryId.slice(1);
+  const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
+  for (const enemy of w.enemies) {
+    const host = c.enemies.find((e: any) => e.id === enemy.id);
+    // Import the wave snapshot once, before any kernel effect or death checks.
+    if (host) enemy.life = host.hp;
+    enemy.hostResistStrip = (host?.lowerResistTicks > 0 ? 32 : 0) + (host?.huntersMarkTicks > 0 ? 24 : 0);
+  }
+  const cap = Math.max(0, c.hero.maxMana - (w.hero.reservedMana ?? 0));
+  w.hero.maxLife = c.hero.maxHp;
+  w.hero.life = c.hero.hp;
+  w.hero.shield = c.hero.absorbShield ?? 0;
+  w.hero.maxMana = c.hero.maxMana;
+  w.hero.mana = Math.min(cap, c.hero.mana);
+  const previous = w.activeAction;
+  const selected: { decision?: ClassSkillDecisionV4 | null } = {};
+  const stepped = sess.stepLiveFrame(true, 'shell', ready => {
+    const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
+    if (!alive.length) return null;
+    selected.decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt,
+      key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
+    if (!selected.decision) return null;
+    const preset = sl?.gambitPreset || Game.gambitPreset || 'balanced';
+    const posture = preset === 'speed' ? 1.12 : preset === 'survival' ? 0.92 : 1;
+    return { slot: HOTBAR_TO_V4_SLOT[selected.decision.skKey],
+      multiplier: selected.decision.damageMult * posture * (brFeel?.damageMult ?? 1) };
+  });
+  const act = w.activeAction;
+  if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
+  c.hero.hp = w.hero.life;
+  c.hero.absorbShield = w.hero.shield;
+  c.hero.mana = w.hero.mana;
+  c.hero.state = act ? 'casting' : 'idle';
+  c.hero.elapsed = act ? w.frame - act.startFrame : 0;
+  if (act) {
+    c.hero.totalF = act.endFrame - act.startFrame;
+    if (act !== previous) {
+      c.hero.actionF = act.currentSegment ? 0 : act.nextHitFrame - act.startFrame;
+      c.hero.skillKind = selected.decision?.skKey;
+      c.hero.skillName = kit?.skills?.[c.hero.skillKind]?.name || act.skillId;
+    }
+  } else {
+    c.hero.skillKind = null;
+    c.hero.skillName = '等待';
+  }
+  // Cast transitions run once even when damage arrives across several frames.
+  const hit = previous && previous.currentSegment && decisions.has(previous) ? previous : act;
+  const decision = hit && hit.currentSegment > 0 ? decisions.get(hit) : undefined;
+  if (hit && decision) decisions.delete(hit);
+  return { world: w, stepped, doctrine, decision, rootId: hit?.rootId, targetId: hit?.targetId, cap, brFeel };
+}

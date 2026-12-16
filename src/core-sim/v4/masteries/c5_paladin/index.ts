@@ -41,7 +41,7 @@ export const C5_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     slots: {
       P: makeSlotSpec('5b_shield_bash', 'P', '圣盾猛击', 'B', 'phys', 'attack_ias', 11, 0, 0, ["shield_attack","melee","block_build"]),
       Q: makeSlotSpec('5b_verdict_smite', 'Q', '圣盾裁决', 'B', 'phys', 'attack_ias', 13, 0, 14, ["shield_attack","melee","holy"]),
-      T: makeSlotSpec('5b_bastion_guard', 'T', '坚壁防护', 'B', 'phys', 'active_cooldown', 10, 125, 10, ["shield_attack","defense","tactical"]),
+      T: makeSlotSpec('5b_bastion_guard', 'T', '坚壁防护', 'B', 'phys', 'active_cooldown', 10, 125, 10, ["shield_attack","defense","tactical","support"]),
       U: makeSlotSpec('5b_holy_thorns', 'U', '荆棘圣印', 'B', 'phys', 'active_cooldown', 12, 100, 8, ["thorns","defense","holy"]),
     },
     branches: [

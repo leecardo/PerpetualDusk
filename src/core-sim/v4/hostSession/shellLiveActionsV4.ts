@@ -3,12 +3,15 @@
  */
 
 import { sortInventoryContainer } from '../../items/itemFactory.js';
-import { pushLog, renderAll, showToast, SoundFx } from '../../ports.js';
+import { pushLog, renderAll, showToast } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
 import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
-import { getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, settleOfflineTwoHoursIntoV41V4 } from './v41SingleSourceBridgeV4.js';
+import { commitMercBuybackV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, projectV41LoadoutToHostGameV4, settleOfflineTwoHoursIntoV41V4 } from './v41SingleSourceBridgeV4.js';
+import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
+import { getMercBuybackCostV41 } from '../itemization/stashAndCombatIntentsV41.js';
+import { reviveMercenaryV4 } from './shellMercRescueV4.js';
 
 let _boundChronicle: any = null;
 let _getLiveSession: () => V4LiveRuntimeSession = () => {
@@ -26,26 +29,16 @@ export function spawnWaveForCurrentNode(): void {
 
 export function drinkBeltPotion(_whoOrKind?: string | number, kindArg?: string | boolean): boolean {
   const c = Game.combat;
-  const kind = typeof kindArg === 'string' ? kindArg : typeof _whoOrKind === 'string' ? _whoOrKind : 'heal';
-  if (c?.belt) {
-    if (kind === 'mana' && c.belt.mana > 0) {
-      c.belt.mana -= 1;
-      c.hero.mana = Math.min(c.hero.maxMana, Math.round(c.hero.mana + c.hero.maxMana * 0.5));
-      SoundFx.potionGulp();
-    } else if (kind === 'rejuv' && c.belt.rejuv > 0) {
-      c.belt.rejuv -= 1;
-      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.65));
-      c.hero.mana = Math.min(c.hero.maxMana, Math.round(c.hero.mana + c.hero.maxMana * 0.65));
-      if (_whoOrKind === 'merc' && c.merc) c.merc.hp = Math.min(c.merc.maxHp, Math.round(c.merc.hp + c.merc.maxHp * 0.65));
-      SoundFx.potionGulp();
-    } else if (c.belt.heal > 0) {
-      c.belt.heal -= 1;
-      c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.45));
-      SoundFx.potionGulp();
-    }
+  const explicitTarget = typeof kindArg === 'string';
+  const who = explicitTarget ? String(_whoOrKind) : 'hero';
+  const kind = explicitTarget ? kindArg : typeof _whoOrKind === 'string' ? _whoOrKind : 'heal';
+  const result = useBeltPotionV4(c, who, kind);
+  if (result.ok === false) {
+    showToast(POTION_FAILURE_TEXT_V4[result.reason], 'warn');
+    return false;
   }
-  const w = _getLiveSession().getLiveWorld();
-  if (c?.hero) {
+  if (who === 'hero') {
+    const w = _getLiveSession().getLiveWorld();
     w.hero.life = Math.min(w.hero.maxLife, c.hero.hp);
     w.hero.mana = Math.min(Math.max(0, w.hero.maxMana - w.hero.reservedMana), c.hero.mana);
   }
@@ -74,28 +67,40 @@ export function extractBagToStash(_auto?: boolean): number {
   return moved;
 }
 
-export function getMercBuybackCost(level = 12): number {
-  return Math.min(50000, Math.max(150, level * 180));
+export function getMercBuybackCost(level?: number): number {
+  return getMercBuybackCostV41(level ?? getRegisteredV41SessionForHostV4()?.getSession().build.level
+    ?? Number(_boundChronicle?.getActiveSlot?.()?.level || 12));
 }
 
-export function reviveMercenaryWithGold(silent?: boolean): boolean {
-  const sl = _boundChronicle?.getActiveSlot?.();
-  const lvl = Math.max(1, Number(sl?.level || 12));
-  const cost = getMercBuybackCost(lvl);
-  const availGold = Math.max(0, Number(Game.drawer?.materials?.gold || 0));
-  if (availGold < cost) {
-    if (!silent) showToast(`金币不足：复活佣兵需要 ${cost} 金币（当前 ${availGold}）。`, 'warn');
-    return false;
+export async function reviveMercenaryWithGold(silent?: boolean): Promise<boolean> {
+  const merc = Game.combat?.merc;
+  const fail = (message: string) => { if (!silent) showToast(message, 'warn'); return false; };
+  if (!merc || merc.hp > 0) return fail('仅倒下的佣兵可付费提前复活。');
+  if (merc.buybackPending) return fail('佣兵复活结算中，请勿重复支付。');
+  const v41 = getRegisteredV41SessionForHostV4();
+  const cost = getMercBuybackCost();
+  const gold = v41?.getSession().wallet.gold ?? Number(Game.drawer?.materials?.gold || 0);
+  if (!Number.isSafeInteger(gold) || gold < cost) return fail(`金币不足：复活佣兵需要 ${cost} 金币（当前 ${gold}）。`);
+  merc.buybackPending = true;
+  try {
+    if (v41) {
+      const result = await commitMercBuybackV4(v41);
+      if (!result.ok) return fail(`复活未完成，未扣款：${result.errorCode ?? result.status}`);
+    } else {
+      Game.drawer.materials.gold = gold - cost;
+    }
+  } catch {
+    return fail('复活存档写入失败，请检查存档状态后重试。');
+  } finally {
+    merc.buybackPending = false;
   }
-  if (Game.drawer?.materials) {
-    Game.drawer.materials.gold = Math.max(0, availGold - cost);
+  // A character switch must not revive or overwrite the new character's projection.
+  if (Game.combat?.merc === merc && getRegisteredV41SessionForHostV4() === v41) {
+    reviveMercenaryV4(merc);
+    if (v41) projectV41LoadoutToHostGameV4(v41);
+    if (!silent) pushLog(`🛡 支付 ${cost} 金币提前复活随行佣兵！`, 'text-amber-300');
+    renderAll();
   }
-  if (Game.combat?.merc) {
-    Game.combat.merc.hp = Game.combat.merc.maxHp || 600;
-    Game.combat.merc.reviveTicks = 0;
-  }
-  if (!silent) pushLog(`🛡 支付 ${cost} 金币复活随行佣兵重返前线！`, 'text-amber-300');
-  renderAll();
   return true;
 }
 

@@ -41,7 +41,7 @@ export const C1_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     slots: {
       P: makeSlotSpec('1b_elem_seed', 'P', '建立元素', 'S', 'cold', 'cast_fcr', 14, 0, 7, ["spell","cold","fire"]),
       Q: makeSlotSpec('1b_evocation_burst', 'Q', '塑能释放', 'S', 'fire', 'cast_fcr', 15, 0, 20, ["spell","fire","aoe"]),
-      T: makeSlotSpec('1b_phase_shift', 'T', '调相矩阵', 'S', 'cold', 'active_cooldown', 12, 125, 12, ["spell","tactical"]),
+      T: makeSlotSpec('1b_phase_shift', 'T', '调相矩阵', 'S', 'cold', 'active_cooldown', 12, 125, 12, ["spell","tactical","support"]),
       U: makeSlotSpec('1b_polarity_ward', 'U', '双极极化强化', 'S', 'fire', 'active_cooldown', 10, 100, 10, ["spell","polarity"]),
     },
     branches: [

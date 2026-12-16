@@ -41,7 +41,7 @@ export const C7_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     slots: {
       P: makeSlotSpec('7b_rapid_throw', 'P', '疾掷建势', 'W', 'phys', 'attack_ias', 10, 0, 0, ["attack","ranged","throwing","projectile","momentum_gen"]),
       Q: makeSlotSpec('7b_fission_hurl', 'Q', '裂变回旋', 'W', 'phys', 'attack_ias', 12, 0, 14, ["attack","ranged","throwing","projectile","momentum_spend"]),
-      T: makeSlotSpec('7b_tether_guide', 'T', '引索调度', 'W', 'phys', 'active_cooldown', 10, 100, 8, ["throwing","trajectory","tactical"]),
+      T: makeSlotSpec('7b_tether_guide', 'T', '引索调度', 'W', 'phys', 'active_cooldown', 10, 100, 8, ["throwing","trajectory","tactical","support"]),
       U: makeSlotSpec('7b_ballistic_mastery', 'U', '弹道精通', 'W', 'phys', 'active_cooldown', 10, 110, 8, ["throwing","projectile","buff"]),
     },
     branches: [
