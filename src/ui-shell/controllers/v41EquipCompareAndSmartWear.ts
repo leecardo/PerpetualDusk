@@ -71,6 +71,14 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   ALREADY_AT_MAX_SOCKETS: '该装备已达到当前品质允许的最大孔数',
   NO_EMPTY_SOCKET: '该装备没有空余镶孔，请先前往祭坛打孔 (W04) 或清孔 (W06)',
   NO_ITEMS_TO_DEPOSIT: '随身背包内没有可入库的未锁定装备',
+  QUIVER_REQUIRES_BOW_OR_XBOW: '箭袋仅可搭配猎弓或重弩穿戴',
+  GEM_ALREADY_MAX_GRADE: '该宝石已达完美最高阶（G4），无需继续合成',
+  INSUFFICIENT_FP: '该装备剩余锻造潜能（FP）不足以完成本次精铸',
+  AFFIX_ALREADY_MAX_TIER: '该词缀已达最高阶（T5 或天然 T0）',
+  MAX_AFFIX_SLOTS_REACHED: '该装备词缀条数已达上限（4条）',
+  AFFIX_MUTEX_CONFLICT: '与装备现有同互斥组词缀冲突',
+  PREFIX_OR_SUFFIX_SLOTS_FULL: '该装备前缀或后缀槽位已满（最多 2 前缀 + 2 后缀）',
+  ITEM_LEVEL_TOO_LOW_FOR_TIER: '该装备物品等级（ilvl）不足以解锁目标词缀阶位',
 };
 
 export function translateV41ErrorCodeZh(code?: string): string {

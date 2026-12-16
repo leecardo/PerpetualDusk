@@ -1002,6 +1002,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             `技能加成 +${st.effective_skill_bonus || 0}${(st.v41_inheritance_soft || 0) > 0 ? `(传承+${st.v41_inheritance_soft})` : ''}`,
             (st.v41_mana_shield_ratio || 0) > 0 ? `法盾吸收 ${Math.round(st.v41_mana_shield_ratio * 100)}%` : '',
             (st.v41_weapon_parry_pct || 0) > 0 ? `武器招架 ${st.v41_weapon_parry_pct}%` : '',
+            (st.v41_life_on_hit || 0) > 0 ? `击回 +${st.v41_life_on_hit}` : '',
+            (st.life_leech_pct || 0) > 0 || (st.mana_leech_pct || 0) > 0 ? `双吸 ${st.life_leech_pct || 0}%血/${st.mana_leech_pct || 0}%蓝` : '',
+            (st.v41_summon_dmg_inc_pct || 0) > 0 ? `召唤增伤 +${st.v41_summon_dmg_inc_pct}%` : '',
             (st.v41_command_perm || 0) > 0 || mId === '2A' || mId === '8C' ? `统御 ${st.v41_command_perm || 0}(召唤上限 ${st.v41_summon_cap || 4})` : '',
             (st.v41_deploy_speed_pct || 0) > 0 || (st.v41_construct_cap || 6) > 6 || mId === '6A' ? `机关上限 ${st.v41_construct_cap || 6}(布设+${st.v41_deploy_speed_pct || 0}%)` : '',
           ].filter(Boolean).join(' · ');

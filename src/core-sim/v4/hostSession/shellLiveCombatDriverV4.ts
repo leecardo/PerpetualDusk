@@ -355,7 +355,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   }
 }
 
-function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any, alive: any[]): boolean {
+function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[]): boolean {
   const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
   const netDrPct = Math.max(-50, Math.min(55, Number(heroSt.damage_reduced_pct || 0) + brDr));
   const drMult = 1 - netDrPct / 100;
@@ -367,7 +367,11 @@ function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any
       const hitMerc = c.merc.hp > 0 && (nextDetUint32V4() % 100) < 72;
       const rawHit = Math.max(1, Math.round((e.atkDmg || 4) * drMult));
       if (hitMerc) {
-        c.merc.hp = Math.max(0, c.merc.hp - rawHit);
+        const mBlk = Math.min(75, Math.max(0, Number(mercSt?.v41BlockPct || 0)));
+        if (mBlk > 0 && (nextDetUint32V4() % 100) < mBlk) continue;
+        const mDr = Math.max(0, Math.min(50, Number(mercSt?.damage_reduced_pct || 0)));
+        const mHit = Math.max(1, Math.round((e.atkDmg || 4) * (1 - mDr / 100)));
+        c.merc.hp = Math.max(0, c.merc.hp - mHit);
         if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
       } else {
         applyV41HeroIncomingHitDefenseV4(c, heroSt, rawHit);
@@ -473,7 +477,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
-  if (stepEnemyCounterAndPotions(c, chronicle, sl, heroSt, alive)) return;
+  if (stepEnemyCounterAndPotions(c, chronicle, sl, heroSt, mercSt, alive)) return;
 
   w.hero.life = Math.round(c.hero.hp);
   w.hero.maxLife = c.hero.maxHp;

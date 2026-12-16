@@ -288,7 +288,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
   if (mercBar) {
     mercBar.innerHTML = `<div id="v41MercStatsSummary" class="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-200">
       <span>契约随从独立四槽（主副手/头/甲）</span>
-      <span>DPS ${mercProj.estimatedDps}/s (${mercProj.attackFrames}帧) · 护甲 ${mercProj.liveArmor} · 生命 ${mercProj.maxLife} · 光环 ${mercProj.allyAuraCount}</span>
+      <span>DPS ${mercProj.estimatedDps}/s (${mercProj.attackFrames}帧) · 护甲 ${mercProj.liveArmor}${mercProj.blockChance > 0 ? ` · 格挡 ${Math.round(mercProj.blockChance * 100)}%` : ''} · 生命 ${mercProj.maxLife} · 光环 ${mercProj.allyAuraCount}</span>
     </div>`;
   }
   const mercHint = document.getElementById('invMercHighlightHintBar');
@@ -305,9 +305,10 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
           <span class="text-[#8e806a]">${escHtmlV41(msZh)}</span><span class="text-stone-600">未穿戴</span>
         </div>`;
       }
-      return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg bg-[#15120e] border border-teal-700/50 cursor-pointer flex items-center justify-between gap-2">
+      const mDis = mercProj.disabledSlots.includes(ms);
+      return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg bg-[#15120e] border ${mDis ? 'border-red-600/80' : 'border-teal-700/50'} cursor-pointer flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}</div>
+          <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}${mDis ? ' <span class="text-red-300 font-bold">· 失活(未达门槛)</span>' : ''}</div>
           <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
         </div>
         <button type="button" data-v41-unequip-merc="${escHtmlV41(ms)}" class="px-2 py-0.5 ruin-btn text-[10px]">卸下</button>
@@ -358,19 +359,19 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
         `<button type="button" data-v41-equip-hero="${escHtmlV41(item.itemUid)}" data-v41-slot="${escHtmlV41(hs)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hs])})</button>`,
       );
     }
+    for (const ms of base?.allowedMercSlots ?? []) {
+      const diff = compareMercSlotCandidateV41({
+        mercLevel: sess.build.level,
+        mercEquippedBySlot: sess.mercEquippedBySlot,
+        targetSlot: ms,
+        candidate: item,
+      });
+      const dTag = diff.deltaDps >= 0 ? `+${diff.deltaDps}` : `${diff.deltaDps}`;
+      actions.push(
+        `<button type="button" data-v41-equip-merc="${escHtmlV41(item.itemUid)}" data-v41-mslot="${escHtmlV41(ms)}" class="px-2.5 py-1 ruin-btn text-xs text-teal-200">随从(${escHtmlV41(MERC_SLOT_LABELS_ZH_V41[ms])} DPS ${dTag})</button>`,
+      );
+    }
     if (location === 'bag') {
-      for (const ms of base?.allowedMercSlots ?? []) {
-        const diff = compareMercSlotCandidateV41({
-          mercLevel: sess.build.level,
-          mercEquippedBySlot: sess.mercEquippedBySlot,
-          targetSlot: ms,
-          candidate: item,
-        });
-        const dTag = diff.deltaDps >= 0 ? `+${diff.deltaDps}` : `${diff.deltaDps}`;
-        actions.push(
-          `<button type="button" data-v41-equip-merc="${escHtmlV41(item.itemUid)}" data-v41-mslot="${escHtmlV41(ms)}" class="px-2.5 py-1 ruin-btn text-xs text-teal-200">随从(${escHtmlV41(MERC_SLOT_LABELS_ZH_V41[ms])} DPS ${dTag})</button>`,
-        );
-      }
       actions.push(
         `<button type="button" data-v41-deposit-one="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs">存入仓库</button>`,
       );
@@ -552,6 +553,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                     isStash
                       ? `<button type="button" data-v41-withdraw-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">取回背包</button>
                          ${base && base.allowedHeroSlots.length > 0 ? `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn text-[11px]">穿戴</button>` : ''}
+                         ${mSlot ? `<button type="button" data-v41-equip-merc="${escHtmlV41(it.itemUid)}" data-v41-mslot="${escHtmlV41(mSlot)}" class="px-2 py-0.5 ruin-btn text-[11px] text-teal-200">随从</button>` : ''}
                          <button type="button" data-v41-focus-ws="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px] text-sky-200">祭坛</button>`
                       : `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hSlot])})</button>
                          ${mSlot ? `<button type="button" data-v41-equip-merc="${escHtmlV41(it.itemUid)}" data-v41-mslot="${escHtmlV41(mSlot)}" class="px-2 py-0.5 ruin-btn text-[11px] text-teal-200">随从</button>` : ''}
@@ -587,7 +589,7 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
       cells.push(
         `<div class="p-2 rounded-lg border ${r.isSunderRelic ? 'border-rose-500/80 bg-rose-950/35 text-rose-200' : 'border-amber-500/70 bg-amber-950/30 text-amber-100'} text-xs space-y-0.5">
           <div class="font-bold truncate">${escHtmlV41(r.label)} ${r.size === 2 ? `(${k + 1}/2格)` : '(1格)'}</div>
-          <div class="text-[10px] opacity-85">${r.isSunderRelic ? '破除对应免疫 · 自身该系抗性 -70%' : '圣物常驻增益'}</div>
+          <div class="text-[10px] opacity-85 truncate">${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · ') || '圣物常驻增益')}</div>
         </div>`,
       );
       cursor++;
@@ -1216,8 +1218,22 @@ export function bindV41MainInventoryEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const itemUid = eqMerc.getAttribute('data-v41-equip-merc') || '';
         const targetSlot = (eqMerc.getAttribute('data-v41-mslot') || 'mercWeapon') as MercEquipSlotV41;
+        const dry = v41.dryRunIntent({ kind: 'equip_merc_item', expectedRev: v41.getSession().rev, itemUid, targetSlot });
+        if (!dry.candidateSession) {
+          showToast(translateV41ErrorCodeZh(dry.errorCode), 'warn');
+          return;
+        }
+        const mDiag = dry.compiledLoadout.mercWear.bySlot[targetSlot];
+        if (mDiag?.status === 'disabled_unmet_req') {
+          const miss: string[] = [];
+          if (mDiag.missingLevel > 0) miss.push(`需Lv.${mDiag.effectiveReqLevel}`);
+          if (mDiag.missingStats.str > 0) miss.push(`差力量${mDiag.missingStats.str}`);
+          if (mDiag.missingStats.dex > 0) miss.push(`差敏捷${mDiag.missingStats.dex}`);
+          showToast(`暂未满足随从穿戴条件：${miss.join('，')}`, 'warn');
+          return;
+        }
         const res = await v41.commitIntent({ kind: 'equip_merc_item', expectedRev: v41.getSession().rev, itemUid, targetSlot });
-        if (!res.ok) showToast(`随从穿戴拒绝: ${res.errorCode}`, 'warn');
+        if (!res.ok) showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         finish();
         return;
       }
@@ -1264,7 +1280,7 @@ export function bindV41MainInventoryEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const gemId = combGem.getAttribute('data-v41-comb-gem') as GemIdV41;
         const res = await v41.commitIntent({ kind: 'combine_gems_3to1_v41', expectedRev: v41.getSession().rev, gemId });
-        if (!res.ok) showToast(`宝石合成失败: ${res.errorCode}`, 'warn');
+        if (!res.ok) showToast(`宝石合成失败：${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
         finish();
         return;
       }
@@ -1277,7 +1293,7 @@ export function bindV41MainInventoryEvents(): void {
           expectedRev: v41.getSession().rev,
           craft: { craftId: 'W07', material: { kind: 'rune', outputRuneId } },
         });
-        if (!res.ok) showToast(`符文合成失败: ${res.errorCode}`, 'warn');
+        if (!res.ok) showToast(`符文合成失败：${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
         finish();
         return;
       }

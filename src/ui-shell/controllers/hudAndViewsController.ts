@@ -155,15 +155,18 @@ export function renderHud() {
            <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="跨波冲锋/折跃帧数">机动 ${mobHud.transitFrames}帧 (${mobHud.hasTeleport ? '传送' : `FRW ${mobHud.frw}%`})</span>`
         : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${mainActF}帧 (FCR ${st.faster_cast_rate || 0}%)</span>
            <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="跨波寻敌/传送折跃帧数">机动 ${mobHud.transitFrames}帧 (${mobHud.hasTeleport ? '传送' : `FRW ${mobHud.frw}%`})</span>`));
-  document.getElementById('hudBreakpoints').innerHTML = `
-    ${primaryBpPill}
-    <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-emerald-200" title="快速打击恢复档位：5/9/14/20/30/42/60/86/142">
-      FHR ${fhrBp.curF}帧 (${st.faster_hit_recovery}%)
-    </span>
-    <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-yellow-200">
-      MF ${st.magic_find}% (暗金有效+${effMf}%)
-    </span>
-  `;
+  const bpEl = document.getElementById('hudBreakpoints');
+  if (bpEl) {
+    bpEl.innerHTML = `
+      ${primaryBpPill}
+      <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-emerald-200" title="快速打击恢复档位：5/9/14/20/30/42/60/86/142">
+        FHR ${fhrBp.curF}帧 (${st.faster_hit_recovery}%)
+      </span>
+      <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-yellow-200">
+        MF ${st.magic_find}% (暗金有效+${effMf}%)
+      </span>
+    `;
+  }
 
   const m = Game.drawer.materials;
   const stripEl = document.getElementById('hudCurrencyStrip');
