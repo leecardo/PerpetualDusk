@@ -14,6 +14,7 @@
 | [05 职业与技能历史审查](05_V4_CLASSES_SKILLS_AUDIT_AND_OPTIMIZATION_ROADMAP.md) | 基线 `94108c2` 的专精、技能与成长曲线审查 |
 | [06 实战审查与升级路线图](06_V4_1_LIVE_COMBAT_AUDIT_AND_UPGRADE_ROADMAP.md) | 基线 `b2d3cda`；v4.1.0.12～v4.1.0.16 佣兵救护、战斗结算、专精构筑、装备、掉落与分版验收 |
 | [07 单活标签页与安全接管](07_single_active_tab_lease_lock_design.md) | A-Lite 开发规范（待实施）：排他锁、待机与协商移交、存档失败处理、平台降级及 TL-01～14 验收 |
+| [08 发布收口与优化路线图](08_V4_1_RELEASE_CLOSURE_AND_OPTIMIZATION_ROADMAP.md) | 基线 `6b1410d`；v4.1.0.17～v4.1.0.19 离线资产安全、H-03 回归修复、MF/珠宝圣物/真机验收及全职业平衡收口 |
 
 ## 工程红线速查
 
