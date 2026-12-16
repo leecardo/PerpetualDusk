@@ -1042,6 +1042,9 @@ export function calcMonsterHitChance(mlvl, targetLvl, targetDef, isBoss = false,
 
 export function getEffectiveHeroSkillBonus(heroStats, slOpt = null) {
   if (!heroStats) return 0;
+  if (typeof heroStats.v41_class_skill_bonus === 'number') {
+    return (heroStats.all_skills || 0) + (heroStats.charm_skills || 0) + heroStats.v41_class_skill_bonus;
+  }
   const sl = slOpt || ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null);
   const pri = sl ? sl.primaryMastery : 'storm_sorcery';
   const sec = sl ? sl.secondaryMastery : 'horadric_arcanist';
@@ -1772,8 +1775,10 @@ export function getPrimaryUtilitySkillRanks(heroStats) {
   const rawR0 = b ? (b.priSkills?.[0] || 0) : 0;
   const rawR1 = b ? (b.priSkills?.[1] || 0) : 0;
   const gearSk = getEffectiveHeroSkillBonus(heroStats, sl);
-  const eff0 = Math.min(36, rawR0 > 0 ? rawR0 + Math.floor(gearSk * 0.5) : Math.floor(gearSk * 0.25));
-  const eff1 = Math.min(36, rawR1 > 0 ? rawR1 + Math.floor(gearSk * 0.5) : Math.floor(gearSk * 0.25));
+  const slotSoftT = Math.max(0, Math.floor(Number(heroStats?.v41_slot_soft?.T || 0)));
+  const slotSoftP = Math.max(0, Math.floor(Number(heroStats?.v41_slot_soft?.P || 0)));
+  const eff0 = Math.min(36, (rawR0 > 0 ? rawR0 + Math.floor(gearSk * 0.5) : Math.floor(gearSk * 0.25)) + slotSoftT);
+  const eff1 = Math.min(36, (rawR1 > 0 ? rawR1 + Math.floor(gearSk * 0.5) : Math.floor(gearSk * 0.25)) + slotSoftP);
   return {
     r0: eff0,
     r1: eff1,
@@ -2045,7 +2050,8 @@ export function calcMasteryActionFrames(skillKind, heroStats, ignoreTempCombatDe
     else frames = 11;
   } else if (mKey === 'zealot_penitent' || mKey === 'shadow_assassin' || activeKit.isMartial) {
     // v72 双曲线 EIAS 武技/哨卫档位（12F → 6F 神域极速档：起步装约 9F，~86%IAS 进 8F，~150%IAS 进 7F，狂热灵气+瓦尔满速冲击 6F！）
-    const effScore = calcMartialSpeedScore(ias, fcr, Boolean(activeKit.isTrapRanged), hasFanat);
+    const effIas = activeKit.isTrapRanged ? ias + Math.max(0, Number(heroStats.v41_deploy_speed_pct || 0)) : ias;
+    const effScore = calcMartialSpeedScore(effIas, fcr, Boolean(activeKit.isTrapRanged), hasFanat);
     if (effScore >= 98) frames = 6;
     else if (effScore >= 75) frames = 7;
     else if (effScore >= 55) frames = 8;
@@ -2425,12 +2431,15 @@ export function computeHeroBreakpointLadder(heroStatsArg = null, slotArg = null)
   const resCapP = st.max_poison_resist_cap || 75;
   const allResCapped = (st.lightning_resist >= resCapL) && (st.fire_resist >= resCapF) && (st.cold_resist >= resCapC) && (st.poison_resist >= resCapP);
 
-  const hasShield = isRealBlockShieldEquipped();
+  const hasShield = Boolean(st.v41_has_block_shield) || isRealBlockShieldEquipped();
+  const hasV41Parry = Number(st.v41_weapon_parry_pct || 0) > 0;
   const defAvoidLabel = hasShield
     ? '圣盾格挡率'
-    : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '十字双爪格挡' : '双刃武器招架') : '身法闪避率');
+    : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? '十字双爪格挡' : (hasV41Parry ? '武器交锋招架' : '双刃武器招架')) : '身法闪避率');
   const defAvoidVal = hasShield ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0);
-  const defAvoidCap = hasShield ? 75 : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 56 : (st.dual_wield_mode === 'dual_xbow' ? 36 : 38)) : 22);
+  const defAvoidCap = hasShield
+    ? 75
+    : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 56 : (hasV41Parry ? 50 : (st.dual_wield_mode === 'dual_xbow' ? 36 : 38))) : (Number(st.v41_dodge_pct || 0) > 22 ? 60 : 22));
 
   // 综合战力阶级评定
   let powerScore = (sl ? (sl.level || 1) : 1) * 1.1

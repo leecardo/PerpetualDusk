@@ -35,10 +35,11 @@ export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal,
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
   const tot = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
   const doc = secDoc === 'B' ? 'B' : 'A';
+  const gearInhSoft = heroStats ? Math.max(0, Math.floor(Number(heroStats.v41_inheritance_soft || 0))) : 0;
   const active = s3 > 0 || tot >= 6;
   const awakenBonus = tot >= 6 ? 1 : 0;
   const manifestBonus = tot >= 18 ? 2 : 0;
-  const effRank = active ? (s3 + awakenBonus + manifestBonus) : 0; // 单调递增：1 ~ 15 级
+  const effRank = active ? Math.min(35, s3 + awakenBonus + manifestBonus + gearInhSoft) : 0;
   const r = Math.max(1, effRank);
 
   const gearCdr = heroStats ? Math.max(0, (heroStats.cross_skill_cdr_pct || 0)) : Math.min(55, Math.round(s3 * 2.5));

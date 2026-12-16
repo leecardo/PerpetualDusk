@@ -64,6 +64,7 @@ function decideMartialOrHybridSkillV4(
   doctrine: string,
   alive: any[],
   posture: TacticalPostureV4,
+  heroSt?: any,
 ): ClassSkillDecisionV4 {
   const hasBoss = alive.some((e) => e.isBoss || e.isElite);
   const fast = posture === 'speed';
@@ -79,11 +80,12 @@ function decideMartialOrHybridSkillV4(
       if (orbs < releaseThreshold) return { skKey: 'static_field', targetCount: 2, damageMult: 1.05 };
       return { skKey: 'chain_light', targetCount: 4, damageMult: 1.35 + orbs * 0.34 };
     }
+    const maxSentries = Math.max(5, Number(heroSt?.v41_construct_cap || 6) - 1);
     const sents = Math.max(0, Number(chronicle?.activeSentries || 0));
     const ov = Math.max(0, Number(chronicle?.trapOverloadCharges || 0));
-    return sents < (fast ? 3 : 5) || ov < (fast ? 2 : 3)
+    return sents < (fast ? 3 : maxSentries) || ov < (fast ? 2 : 3)
       ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 }
-      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.65 };
+      : { skKey: 'chain_light', targetCount: 4, damageMult: 1.45 + sents * 0.06 };
   }
   if (pri === 'zealot_penitent') {
     const rage = Math.max(0, Number(c.penitentRage || 0));
@@ -126,6 +128,7 @@ export function decideNextHeroSkillV4(
   sl: any,
   doctrine: string,
   alive: any[],
+  heroSt?: any,
 ): ClassSkillDecisionV4 {
   if (c.queuedManualSkill) {
     const qk = c.queuedManualSkill as HotbarSkillSlotKey;
@@ -139,7 +142,7 @@ export function decideNextHeroSkillV4(
 
   let rawDecision: ClassSkillDecisionV4;
   if (pri === 'shadow_assassin' || pri === 'zealot_penitent' || pri === 'holy_crusader' || pri === 'valkyrie_ranger') {
-    rawDecision = decideMartialOrHybridSkillV4(c, chronicle, pri, doctrine, alive, posture);
+    rawDecision = decideMartialOrHybridSkillV4(c, chronicle, pri, doctrine, alive, posture, heroSt);
   } else if (pri === 'horadric_arcanist') {
     const heat = Number(chronicle?.arcaneHeat ?? 30);
     if (doctrine === 'B') {
@@ -224,8 +227,9 @@ function applyAssassinHitResourceV4(
     }
     return false;
   }
+  const maxSentries = Math.max(5, Number(heroSt?.v41_construct_cap || 6) - 1);
   if (skKey === 'static_field') {
-    chronicle.activeSentries = Math.min(5, Number(chronicle.activeSentries || 0) + 1);
+    chronicle.activeSentries = Math.min(maxSentries, Number(chronicle.activeSentries || 0) + 1);
     chronicle.trapOverloadCharges = Math.min(3, Number(chronicle.trapOverloadCharges || 0) + 1);
     (StageBridge as any).activeSentries = chronicle.activeSentries;
     (StageBridge as any).sentryLaserFrames = 18;

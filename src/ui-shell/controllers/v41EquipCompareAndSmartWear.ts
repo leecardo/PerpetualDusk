@@ -15,6 +15,7 @@ import {
   HERO_SLOT_LABELS_ZH_V41,
   isValuableRunewordBaseV41,
   MERC_SLOT_LABELS_ZH_V41,
+  type ClassIdV4,
   type CompiledLoadoutSnapshotV41,
   type EquipmentInstanceV41,
   type HeroEquipSlotV41,
@@ -25,7 +26,6 @@ import {
 } from '../../core-sim';
 import { showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
-
 
 const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBaseCategoryV41[]>> = {
   '1A': ['wand', 'staff', 'caster_focus'],
@@ -99,30 +99,69 @@ function formatDeltaBadge(label: string, delta: number, unit = '', decimals = 0)
   return `<span class="px-1.5 py-0.5 rounded border text-[10px] mono-num ${cls}">${up ? '▲' : '▼'} ${escHtmlV41(label)} ${sign}${valTxt}${unit}</span>`;
 }
 
-function collectSnapshotDeltas(before: CompiledLoadoutSnapshotV41, after: CompiledLoadoutSnapshotV41): string[] {
+function collectSnapshotDeltas(
+  before: CompiledLoadoutSnapshotV41,
+  after: CompiledLoadoutSnapshotV41,
+  primaryClassId: ClassIdV4,
+  heroLevel: number,
+): string[] {
   const badges: string[] = [];
-  const mhBefore = (before.mainHandCarrier?.effectivePhys ?? 0) + sumVec(before.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0], 1);
-  const mhAfter = (after.mainHandCarrier?.effectivePhys ?? 0) + sumVec(after.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0], 1);
+  const mhBefore = (before.mainHandCarrier?.actionBaseKind === 'W' ? before.mainHandCarrier.effectivePhys : 0) +
+    sumVec(before.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0], 1);
+  const mhAfter = (after.mainHandCarrier?.actionBaseKind === 'W' ? after.mainHandCarrier.effectivePhys : 0) +
+    sumVec(after.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0], 1);
+  const shBefore = (before.offHandCarrier?.actionBaseKind === 'B' ? before.offHandCarrier.effectivePhys : 0) +
+    (before.offHandCarrier?.actionBaseKind === 'B' ? sumVec(before.offHandCarrier.localFlat, 1) : 0);
+  const shAfter = (after.offHandCarrier?.actionBaseKind === 'B' ? after.offHandCarrier.effectivePhys : 0) +
+    (after.offHandCarrier?.actionBaseKind === 'B' ? sumVec(after.offHandCarrier.localFlat, 1) : 0);
+  const btBefore = (before.bootCarrier?.effectiveKickPhys ?? 0) + sumVec(before.bootCarrier?.localBootFlat ?? [0, 0, 0, 0, 0, 0], 1);
+  const btAfter = (after.bootCarrier?.effectiveKickPhys ?? 0) + sumVec(after.bootCarrier?.localBootFlat ?? [0, 0, 0, 0, 0, 0], 1);
+  const clawBase = 20 + 4.2 * Math.max(0, heroLevel - 1);
+  const clawBefore = clawBase * (1 + before.clawBodyScale) + sumVec(before.clawBodyFlat);
+  const clawAfter = clawBase * (1 + after.clawBodyScale) + sumVec(after.clawBodyFlat);
+
   const spellBefore = sumVec(before.spellAddedFlat);
   const spellAfter = sumVec(after.spellAddedFlat);
   const incBefore = Math.max(...before.globalIncByElement) * 100;
   const incAfter = Math.max(...after.globalIncByElement) * 100;
   const resBefore = sumVec(before.uncappedResistances, 1, 4);
   const resAfter = sumVec(after.uncappedResistances, 1, 4);
-  const iasBefore = before.globalIasPct + (before.mainHandCarrier?.localIasPct ?? 0);
-  const iasAfter = after.globalIasPct + (after.mainHandCarrier?.localIasPct ?? 0);
+  const iasBefore = before.globalIasPct + (before.mainHandCarrier?.localIasPct ?? 0) + (before.bootCarrier?.localBootIasPct ?? 0);
+  const iasAfter = after.globalIasPct + (after.mainHandCarrier?.localIasPct ?? 0) + (after.bootCarrier?.localBootIasPct ?? 0);
+
+  const priSkBefore = (before.softSkills.allSkills ?? 0) + (before.softSkills.classSkills?.[primaryClassId] ?? 0);
+  const priSkAfter = (after.softSkills.allSkills ?? 0) + (after.softSkills.classSkills?.[primaryClassId] ?? 0);
+  const slotSkSum = (s: CompiledLoadoutSnapshotV41) =>
+    (s.softSkills.primarySlotSoft?.T ?? 0) + (s.softSkills.primarySlotSoft?.P ?? 0) +
+    (s.softSkills.primarySlotSoft?.Q ?? 0) + (s.softSkills.primarySlotSoft?.U ?? 0);
+  const penBefore = sumVec(before.sourcePenetration);
+  const penAfter = sumVec(after.sourcePenetration);
+  const blkBefore = (before.offHandCarrier?.actionBaseKind === 'B' ? before.offHandCarrier.blockChance : 0) * 100;
+  const blkAfter = (after.offHandCarrier?.actionBaseKind === 'B' ? after.offHandCarrier.blockChance : 0) * 100;
 
   const pushIf = (b: string) => { if (b) badges.push(b); };
   pushIf(formatDeltaBadge('兵刃基伤', mhAfter - mhBefore));
+  pushIf(formatDeltaBadge('圣盾猛击', shAfter - shBefore));
+  pushIf(formatDeltaBadge('战靴踢伤', btAfter - btBefore));
+  pushIf(formatDeltaBadge('兽爪基伤', clawAfter - clawBefore));
   pushIf(formatDeltaBadge('法术点伤', spellAfter - spellBefore));
   pushIf(formatDeltaBadge('伤害加成', incAfter - incBefore, '%'));
-  pushIf(formatDeltaBadge('主修技能', after.softSkills.allSkills - before.softSkills.allSkills, '级'));
+  pushIf(formatDeltaBadge('主修技能', priSkAfter - priSkBefore, '级'));
+  pushIf(formatDeltaBadge('专精槽位', slotSkSum(after) - slotSkSum(before), '级'));
+  pushIf(formatDeltaBadge('传承技艺', (after.softSkills.inheritanceSpecificSoft ?? 0) - (before.softSkills.inheritanceSpecificSoft ?? 0), '级'));
+  pushIf(formatDeltaBadge('本源穿透', penAfter - penBefore, '%'));
   pushIf(formatDeltaBadge('生命', after.maxLife - before.maxLife));
   pushIf(formatDeltaBadge('法力', after.maxMana - before.maxMana));
   pushIf(formatDeltaBadge('护甲', after.liveArmor - before.liveArmor));
   pushIf(formatDeltaBadge('四抗总和', resAfter - resBefore, '%'));
+  pushIf(formatDeltaBadge('格挡', blkAfter - blkBefore, '%'));
+  pushIf(formatDeltaBadge('招架', (after.weaponParryChance - before.weaponParryChance) * 100, '%'));
+  pushIf(formatDeltaBadge('法盾', (after.manaShieldRatio - before.manaShieldRatio) * 100, '%'));
   pushIf(formatDeltaBadge('攻速', iasAfter - iasBefore, '%'));
   pushIf(formatDeltaBadge('施法', after.globalFcrPct - before.globalFcrPct, '%'));
+  pushIf(formatDeltaBadge('布设速度', after.deploySpeedPct - before.deploySpeedPct, '%'));
+  pushIf(formatDeltaBadge('统御', after.commandPerm - before.commandPerm));
+  pushIf(formatDeltaBadge('机关容量', after.constructCap - before.constructCap));
   pushIf(formatDeltaBadge('移速', after.moveSpeedPct - before.moveSpeedPct, '%'));
   pushIf(formatDeltaBadge('物减', (after.physDrPct - before.physDrPct) * 100, '%'));
   return badges;
@@ -141,7 +180,6 @@ export function renderEquippedComparisonHtmlV41(params: {
   const base = FORMAL_CATALOG_V41.getBaseById(item.baseId);
   if (!base) return '';
 
-  // Mercenary comparison block when viewing Merc tab (or if item is merc-only)
   if ((params.actor === 'merc' && (base.allowedMercSlots?.length ?? 0) > 0) || (base.allowedHeroSlots.length === 0 && (base.allowedMercSlots?.length ?? 0) > 0)) {
     const ms = base.allowedMercSlots![0];
     const curMercEq = sess.mercEquippedBySlot[ms];
@@ -200,7 +238,7 @@ export function renderEquippedComparisonHtmlV41(params: {
       </div>`;
     }
 
-    const deltas = collectSnapshotDeltas(beforeSnap, afterSnap);
+    const deltas = collectSnapshotDeltas(beforeSnap, afterSnap, sess.build.primaryClassId, sess.build.level);
     const newlyDis = afterSnap.heroWear.disabledSlots.filter((s) => s !== slot && !beforeSnap.heroWear.disabledSlots.includes(s));
     const disWarn = newlyDis.length > 0
       ? `<div class="text-[10px] text-amber-300">⚠ 卸下旧装属性后将导致【${newlyDis.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}】属性不足失活</div>`

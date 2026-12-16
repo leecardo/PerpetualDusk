@@ -8,6 +8,7 @@ import type { AffixScopeV41 } from '../contracts/index.js';
 import {
   CATS_ALL_DEFENSE_AND_JEWELRY,
   CATS_ARMOR_CORE,
+  CATS_BOOT_K,
   CATS_CASTER_S,
   CATS_JEWELRY,
   CATS_SHIELD_B,
@@ -80,7 +81,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
   mkAdvAffix({
     affixId: 'v41_aff_soft_caster_triad', label: '奥术秘传之（元素/死灵/星界主专精技能）', slotType: 'prefix',
     mutexGroup: 'mtx_soft_class_pri', scope: 'soft_skill_bonus',
-    allowedCategories: [...CATS_CASTER_S, 'spirit_crown', 'amulet'],
+    allowedCategories: [...CATS_CASTER_S, 'dagger', 'spirit_crown', 'amulet'],
     tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {
@@ -91,7 +92,11 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
   mkAdvAffix({
     affixId: 'v41_aff_soft_martial_triad', label: '圣武战魂之（血誓/圣骑/刺客主专精技能）', slotType: 'prefix',
     mutexGroup: 'mtx_soft_class_pri', scope: 'soft_skill_bonus',
-    allowedCategories: ['scepter', 'claw', ...CATS_SHIELD_B, 'heavy_helm', 'gloves', 'amulet'],
+    allowedCategories: [
+      'one_hand_sword', 'one_hand_axe', 'scepter', 'claw', 'dagger',
+      'two_hand_sword', 'two_hand_mace', 'polearm', 'hand_crossbow',
+      ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'gloves', 'amulet',
+    ],
     tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {
@@ -102,7 +107,12 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
   mkAdvAffix({
     affixId: 'v41_aff_soft_wild_duad', label: '荒野巡猎之（游侠/德鲁伊主专精技能）', slotType: 'prefix',
     mutexGroup: 'mtx_soft_class_pri', scope: 'soft_skill_bonus',
-    allowedCategories: ['bow', 'javelin', 'staff', 'spirit_crown', 'quiver', 'amulet'],
+    allowedCategories: [
+      'bow', 'heavy_crossbow', 'hand_crossbow',
+      'javelin', 'throwing_knife', 'throwing_axe',
+      'two_hand_mace', 'polearm', 'staff', 'wand',
+      'spirit_crown', 'quiver', 'amulet',
+    ],
     tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {

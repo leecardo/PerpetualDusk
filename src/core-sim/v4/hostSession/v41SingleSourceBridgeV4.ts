@@ -24,17 +24,27 @@ import {
   getEndgameCatalogEntryByIdV41,
   getFormalGemByIdV41,
   getFormalRuneByIdV41,
-  getThreePieceSetByIdV41,
   projectMercenaryStatsV41,
   type ItemCatalogLookupV41,
   type V41LiveSession,
 } from '../itemization/index.js';
 import { EMPTY_EQUIPPED_TEMPLATE_V4 } from './shellChronicleStateSyncV4.js';
+import {
+  applyV41FullOverlayToHeroStatsV4,
+  applyV41HeroIncomingHitDefenseV4,
+  computeV41AwareHeroSkillHitV4,
+} from './v41BridgeCombatProjectionV4.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
 
-export { BAG_CAPACITY_V41, isEquipmentStorageFullV41 };
+export {
+  BAG_CAPACITY_V41,
+  isEquipmentStorageFullV41,
+  applyV41FullOverlayToHeroStatsV4,
+  applyV41HeroIncomingHitDefenseV4,
+  computeV41AwareHeroSkillHitV4,
+};
 
 export const HERO_SLOT_LABELS_ZH_V41: Readonly<Record<HeroEquipSlotV41, string>> = Object.freeze({
   mainHand: '主手兵刃',
@@ -142,7 +152,12 @@ function makePaperDollItemProxy(item: EquipmentInstanceV41, hostSlot: string, ca
     weaponDamage: [minDmg, maxDmg], modifiers: [],
   };
 }
-const containerProjectionsV41 = new WeakMap<readonly EquipmentInstanceV41[], { catalog: ItemCatalogLookupV41; slot: string; proxies: Record<string, unknown>[] }>();
+
+const containerProjectionsV41 = new WeakMap<
+  readonly EquipmentInstanceV41[],
+  { catalog: ItemCatalogLookupV41; slot: string; proxies: Record<string, unknown>[] }
+>();
+
 function projectContainerV41(items: readonly EquipmentInstanceV41[], slot: string, catalog: ItemCatalogLookupV41) {
   const cached = containerProjectionsV41.get(items);
   if (cached?.catalog === catalog && cached.slot === slot) return cached.proxies;
@@ -150,6 +165,7 @@ function projectContainerV41(items: readonly EquipmentInstanceV41[], slot: strin
   containerProjectionsV41.set(items, { catalog, slot, proxies });
   return proxies;
 }
+
 const EMPTY_CONTAINER_V41: readonly EquipmentInstanceV41[] = [];
 
 export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): void {
@@ -183,41 +199,7 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
 export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, unknown>): void {
   const v41 = _registeredV41Session;
   if (!v41) return;
-  const sess = v41.getSession();
-  const snap = v41.getCompiledLoadout();
-  const diffPen = sess.difficulty === 'torment' ? -120 : sess.difficulty === 'hell' ? -100 : sess.difficulty === 'nightmare' ? -40 : 0;
-
-  st.maxHp = Math.max(60, Math.round(snap.maxLife));
-  st.maxMana = Math.max(30, Math.round(snap.maxMana));
-  st.max_life = st.maxHp;
-  st.max_mana = st.maxMana;
-  st.totalDefense = Math.max(0, Math.round(snap.liveArmor));
-  st.flat_defense = st.totalDefense;
-  st.fire_resist = Math.round(snap.effectiveResistances[1] + diffPen);
-  st.cold_resist = Math.round(snap.effectiveResistances[2] + diffPen);
-  st.lightning_resist = Math.round(snap.effectiveResistances[3] + diffPen);
-  st.poison_resist = Math.round(snap.effectiveResistances[4] + diffPen);
-  st.faster_cast_rate = Math.round(snap.globalFcrPct);
-  st.increased_attack_speed = Math.round(snap.globalIasPct + (snap.mainHandCarrier?.localIasPct ?? 0));
-  st.damage_reduced_pct = Math.round(snap.physDrPct * 100);
-  st.est_evade_pct = Math.max(5, Math.min(75, Math.round(snap.dodgeChance * 100)));
-  st.magic_find = Math.round(50 + snap.magicFindPct);
-  st.all_skills = snap.softSkills.allSkills;
-  st.effective_skill_bonus = snap.softSkills.allSkills;
-  st.enemy_light_res_pierce = Math.round(Math.max(snap.sourcePenetration[1], snap.sourcePenetration[2], snap.sourcePenetration[3], snap.sourcePenetration[4]));
-  st.enhanced_damage_pct = Math.round(Math.max(...snap.globalIncByElement) * 100 + (snap.mainHandCarrier?.localEd ?? 0) * 100);
-  st.v41WeaponPhys = Math.round(snap.mainHandCarrier?.effectivePhys ?? (8 + sess.build.level * 3));
-  st.v41DisabledSlotCount = snap.heroWear.disabledSlots.length;
-
-  const setTags: string[] = [];
-  for (const [sid, cnt] of Object.entries(snap.activeSetCounts)) {
-    if (cnt >= 2) {
-      const def = getThreePieceSetByIdV41(sid);
-      setTags.push(`${def?.setLabel ?? sid}(${cnt}/3)`);
-      if (cnt >= 3) st.hasFullSetAura = true;
-    }
-  }
-  st.activeSetSummary = setTags.join(' + ');
+  applyV41FullOverlayToHeroStatsV4(st as Record<string, any>, v41.getSession(), v41.getCompiledLoadout());
 }
 
 export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>): void {
@@ -240,7 +222,6 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>)
   st.v41AllyAuraCount = mercProj.allyAuraCount;
 }
 
-// Capture the owning session now, but allocate revisions and claim IDs only at execution.
 let pendingSettlement = Promise.resolve();
 function enqueueSettlement(work: () => Promise<void>): Promise<void> {
   pendingSettlement = pendingSettlement.then(work).catch((err) => {
@@ -248,6 +229,7 @@ function enqueueSettlement(work: () => Promise<void>): Promise<void> {
   });
   return pendingSettlement;
 }
+
 export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<void> {
   const v41 = _registeredV41Session;
   if (!v41 || !sl) return;
@@ -328,7 +310,6 @@ export function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, cur
   const diffId = String(sl?.difficulty || 'normal');
   const tzCap = diffId === 'hell' ? Number(chronicle?.getActiveHellTormentSpec?.()?.tzCap || 96) : diffId === 'nightmare' ? 74 : 45;
   const zoneLvl = inTz ? Math.min(tzCap, Math.max(rawZone, heroLvl + 2)) : rawZone;
-  // In Normal & Nightmare non-TZ onboarding, pace drop level within heroLvl + 2 when auto-cruise outpaces XP
   const dropLvl = !inTz && (diffId === 'normal' || diffId === 'nightmare') && zoneLvl > heroLvl + 2
     ? Math.max(1, heroLvl + 2)
     : zoneLvl;

@@ -583,7 +583,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const baseRk = branchActive
         ? (p.v2SkillId ? Math.max(0, Number(sl.charBuildV2?.priRanks?.[p.v2SkillId]) || 0) : (b.priSkills[p.idx] || 0))
         : 0;
-      const effRk = branchActive ? (baseRk > 0 ? baseRk + gearBonus : gearBonus) : 0;
+      const slotCodeHere = p.idx === 0 ? 'T' : p.idx === 1 ? 'P' : (p.role && String(p.role).includes('[7]') ? 'Q' : 'U');
+      const slotSoftBonus = Math.max(0, Math.floor(Number(st.v41_slot_soft?.[slotCodeHere] || 0)));
+      const effRk = branchActive ? Math.min(35, (baseRk > 0 ? baseRk + gearBonus : gearBonus) + slotSoftBonus) : 0;
       const embDoc = (p.branch === 'ALL' ? curDoc : p.branch) === 'B' ? 'B' : 'A';
       const skEmblem = (typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(sl.primaryMastery, Math.max(0, p.idx), embDoc) : '';
       const isPixEmb = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
@@ -984,6 +986,27 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           <span>副修总增伤: <strong class="text-emerald-300">×${subMore}</strong>（契印强化 +${st.keystone_synergy_pct || 0}%）</span>
           <span>${overloadOn ? '<strong class="text-fuchsia-300">★元素超载 ×1.32</strong>' : (convPct > 0 ? `副修转化: <strong class="text-teal-300">${convPct}% 转为${convElCn}</strong>` : '副修转化: 投入满 6 点开启')}</span>
         </div>
+        ${(() => {
+          const mId = String(st.v41_active_mastery_id || '');
+          if (!mId) return '';
+          const carrierTag = mId === '5B'
+            ? `圣盾猛击底伤 ${st.v41ShieldSmitePhys || 0}${(st.v41ShieldSmiteElemFlatSum || 0) > 0 ? `+元素${st.v41ShieldSmiteElemFlatSum}` : ''}`
+            : mId === '6B'
+              ? `爪击 ${st.v41WeaponPhys || 0} / 战靴踢伤 ${st.v41BootKickPhys || 0}${(st.v41BootKickElemFlatSum || 0) > 0 ? `+元素${st.v41BootKickElemFlatSum}` : ''}`
+              : mId === '8B'
+                ? `兽爪身体底伤 ${st.v41ClawBodyPhys || 0}${(st.v41ClawBodyElemFlatSum || 0) > 0 ? `+元素${st.v41ClawBodyElemFlatSum}` : ''} (倍率+${st.v41ClawBodyScalePct || 0}%)`
+                : (priDocV2.slots.aoe.speedDriver === 'fcr' && mId !== '6A')
+                  ? `法术基准 ${st.v41SpellBaseScalar || 0}${(st.v41SpellAddedFlatSum || 0) > 0 ? ` + 附加法术点伤 ${st.v41SpellAddedFlatSum}` : ''}`
+                  : `主手兵刃 ${st.v41WeaponPhys || 0}${(st.v41WeaponElemFlatSum || 0) > 0 ? `+元素${st.v41WeaponElemFlatSum}` : ''}${(st.v41OffWeaponPhys || 0) > 0 ? ` · 副手 ${st.v41OffWeaponPhys}` : ''}`;
+          const mechTags = [
+            `技能加成 +${st.effective_skill_bonus || 0}${(st.v41_inheritance_soft || 0) > 0 ? `(传承+${st.v41_inheritance_soft})` : ''}`,
+            (st.v41_mana_shield_ratio || 0) > 0 ? `法盾吸收 ${Math.round(st.v41_mana_shield_ratio * 100)}%` : '',
+            (st.v41_weapon_parry_pct || 0) > 0 ? `武器招架 ${st.v41_weapon_parry_pct}%` : '',
+            (st.v41_command_perm || 0) > 0 || mId === '2A' || mId === '8C' ? `统御 ${st.v41_command_perm || 0}(召唤上限 ${st.v41_summon_cap || 4})` : '',
+            (st.v41_deploy_speed_pct || 0) > 0 || (st.v41_construct_cap || 6) > 6 || mId === '6A' ? `机关上限 ${st.v41_construct_cap || 6}(布设+${st.v41_deploy_speed_pct || 0}%)` : '',
+          ].filter(Boolean).join(' · ');
+          return `<div class="pt-1 border-t border-stone-800/80 text-[10px] mono-num text-emerald-200/95 flex flex-wrap items-center justify-between gap-1"><span>⚔ 实战动作载体：<strong>${carrierTag}</strong></span><span class="text-amber-200/95">${mechTags}</span></div>`;
+        })()}
         ${mountedOsk ? `<div class="pt-1 border-t border-stone-800/80 text-[10px] mono-num text-amber-200 flex flex-wrap items-center justify-between gap-1"><span>★ 第5主动槽已挂载：【${mountedOsk.spec.name}】实战 Lv.${mountedOsk.effectiveSkillLevel}${mountedOsk.sameClassCappedBaseLevel < mountedOsk.rawGrantedLevel ? ' (同职+3软顶)' : ''}${mountedOsk.requiresWeaponSwapCast ? ` · 副手切手(${mountedOsk.swapFramePenalty}F)` : ''}</span><span class="text-[#9e907b]">${mountedOsk.spec.defaultGambitRuleDesc}</span></div>` : ''}
       </div>
       <div class="p-2 rounded bg-[#12100e] border border-[#2f3b28]"><span class="text-[#8e8270]">${rGuide.isDualAoe ? '高频范围主攻协同:' : '群体主攻协同:'}</span> <strong class="text-emerald-300">×${dispAoeMult} 倍</strong> <span class="text-[10px] text-[#9c8f7d]">(${synProf.biasTag})</span></div>

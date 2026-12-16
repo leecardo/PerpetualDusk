@@ -1,7 +1,7 @@
 {
   "engineVersion": "4.1.0",
   "appVersion": "2.0.0-v102",
-  "hygieneFilesChecked": 191,
+  "hygieneFilesChecked": 193,
   "hygieneViolations": 0,
   "retiredLegacyModules": [
     "src/core-sim/items/mercDiffSimulator.ts",
@@ -59,8 +59,8 @@
   "goldenVectorsPassed": "V4-M01..M12 (12/12) + V4.1-M13..M22 (10/10) = 22/22",
   "v41SingleCoreThroughput": {
     "frames": 360000,
-    "elapsedSec": 1.245,
-    "singleCoreFps": 289245
+    "elapsedSec": 0.824,
+    "singleCoreFps": 437136
   },
   "uiCutoverClosure": {
     "desktopViewport": "1280x800",

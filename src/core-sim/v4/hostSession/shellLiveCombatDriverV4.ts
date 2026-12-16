@@ -18,10 +18,13 @@ import {
   applySkillHitResourceTransitionV4,
   decayClassBuffTimersV4,
   decideNextHeroSkillV4,
+  type HotbarSkillSlotKey,
 } from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
 import {
+  applyV41HeroIncomingHitDefenseV4,
   BAG_CAPACITY_V41,
+  computeV41AwareHeroSkillHitV4,
   getRegisteredV41SessionForHostV4,
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
@@ -145,7 +148,27 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
   sess.getLiveWorld().enemies = v4Enemies;
 }
 
-function computeHeroSkillHitDamage(sl: any, heroSt: any, kit: any, isAoe: boolean): number {
+export function computeHeroSkillHitDamageV4(
+  sl: any,
+  heroSt: any,
+  kit: any,
+  isAoe: boolean,
+  skKey: HotbarSkillSlotKey = 'chain_light',
+  targetEnemy: any = null,
+): number {
+  const activeV41 = getRegisteredV41SessionForHostV4();
+  if (activeV41) {
+    return computeV41AwareHeroSkillHitV4({
+      sess: activeV41.getSession(),
+      snap: activeV41.getCompiledLoadout(),
+      sl,
+      heroSt,
+      kit,
+      skKey,
+      targetEnemy,
+      isAoe,
+    });
+  }
   const lvl = Math.max(1, Number(sl?.level || 1));
   const v41Phys = Number(heroSt.v41WeaponPhys || 0);
   const wep = Game.equipped?.weapon;
@@ -173,7 +196,6 @@ function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
     sl.unlockedWaypointActs.push(curr.act);
   }
 }
-
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
   const { zoneLvl: mlvl, dropLvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
@@ -241,7 +263,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
 function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, kit: any, alive: any[]): void {
   decayClassBuffTimersV4(c);
   const doctrine = String(kit?.doctrine || sl?.charBuild?.doctrine || 'A');
-  const decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive);
+  const decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt);
   const skKey = decision.skKey;
   const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
   const baseF = calcMasteryActionFrames(skKey, heroSt, Boolean(kit?.isCaster));
@@ -254,7 +276,13 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   c.hero.totalF = totalF;
   c.hero.actionF = actionF;
   c.hero.elapsed = ((c.hero.elapsed || 0) + 1) % totalF;
-  c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + Math.max(0.35, c.hero.maxMana * 0.012));
+
+  const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25);
+  const lifePerTick = Math.max(0, Number(heroSt.v41_life_regen_per_sec || 0) / 25);
+  c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + manaPerTick);
+  if (lifePerTick > 0 && c.hero.hp > 0) {
+    c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
+  }
 
   for (const e of c.enemies) {
     if ((e._hitFlashFrames || 0) > 0) e._hitFlashFrames -= 1;
@@ -271,7 +299,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     const hitTargets = alive.slice(0, Math.max(1, Math.min(alive.length, effTargetCap)));
     for (const tgt of hitTargets) {
       if (skKey === 'curse_lr') tgt.lowerResistTicks = 150;
-      const rawHit = computeHeroSkillHitDamage(sl, heroSt, kit, hitTargets.length > 1);
+      const rawHit = computeHeroSkillHitDamageV4(sl, heroSt, kit, hitTargets.length > 1, skKey, tgt);
       const dmg = Math.max(8, Math.round(rawHit * decision.damageMult * (brFeel?.damageMult ?? 1)));
       tgt.hp = Math.max(0, tgt.hp - dmg);
       tgt._hitFlashFrames = 4;
@@ -322,7 +350,8 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
 
 function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any, alive: any[]): boolean {
   const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
-  const drMult = 1 - Math.min(0.55, Math.max(0, Number(heroSt.damage_reduced_pct || 0) + brDr) / 100);
+  const netDrPct = Math.max(-50, Math.min(55, Number(heroSt.damage_reduced_pct || 0) + brDr));
+  const drMult = 1 - netDrPct / 100;
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
     e.elapsed = (e.elapsed || 0) + 1;
@@ -333,8 +362,8 @@ function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any
       if (hitMerc) {
         c.merc.hp = Math.max(0, c.merc.hp - rawHit);
         if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
-      } else if ((nextDetUint32V4() % 100) >= Math.min(60, Number(heroSt.est_evade_pct || 18))) {
-        c.hero.hp = Math.max(0, c.hero.hp - rawHit);
+      } else {
+        applyV41HeroIncomingHitDefenseV4(c, heroSt, rawHit);
       }
     }
   }
@@ -403,12 +432,14 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   if (isSafeCampNode(sl, curr)) {
     c.tick = (c.tick || 0) + 1;
-    syncVitalsCapsFromGear(c, getHeroAggregatedStats(), getMercAggregatedStats(), true);
+    const heroStCamp = getHeroAggregatedStats();
+    syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
     c.enemies = [];
     if (!sl._manualCampHold && AutoCruiseCore.cruiseMode !== 'manual') {
       _campMusterTicks += 1;
+      const musterReq = Math.max(4, 8 - Math.floor(Number(heroStCamp.faster_run_walk || 0) / 20));
       const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];
-      if (_campMusterTicks >= 8 && nextIds.length > 0) {
+      if (_campMusterTicks >= musterReq && nextIds.length > 0) {
         _campMusterTicks = 0;
         sl.currentNodeId = nextIds[0];
         AutoCruiseCore.wavesClearedInCurrentNode = 0;
@@ -437,9 +468,9 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, getActiveMasteryKit(), alive);
   if (stepEnemyCounterAndPotions(c, chronicle, sl, heroSt, alive)) return;
 
-  w.hero.life = c.hero.hp;
+  w.hero.life = Math.round(c.hero.hp);
   w.hero.maxLife = c.hero.maxHp;
-  w.hero.mana = c.hero.mana;
+  w.hero.mana = Math.round(c.hero.mana);
   w.hero.maxMana = c.hero.maxMana;
   for (let i = 0; i < w.enemies.length && i < c.enemies.length; i++) w.enemies[i].life = c.enemies[i].hp;
 

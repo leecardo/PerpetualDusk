@@ -30,7 +30,8 @@
     "test:v41-m2": "node scripts/v41/test_v41_m2_gems_jewels_sunder.mjs",
     "test:v41-m3": "node scripts/v41/test_v41_m3_runes_runewords_workshop.mjs",
     "test:v41-m4": "node scripts/v41/test_v41_m4_release_gate.mjs",
-    "test:v41-ui-integrity": "node scripts/v41/test_v41_full_ui_integrity.mjs"
+    "test:v41-ui-integrity": "node scripts/v41/test_v41_full_ui_integrity.mjs",
+    "test:v41-p0-bridge": "node scripts/v41/test_v41_p0_bridge_and_whitelists.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

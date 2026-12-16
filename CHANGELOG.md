@@ -1,3 +1,9 @@
+## v4.1.0.7-phase1 (P0 Five-Carrier Combat Bridge, Soft-Skill Domains, 6-Element Pierce & Class Skill Whitelists)
+- **五大隔离动作载体（W/S/B/K/C）实战与面板全链路打通**：新增零 DOM 桥接模块 `v41BridgeCombatProjectionV4.ts`，彻底解决此前实时战斗仅读取 `mainHandCarrier.effectivePhys` 的断层。圣盾裁决（`offHandCarrier` 盾击底伤+护甲协同+格挡）、凤凰武学（爪击攒球+`bootCarrier` 战靴踢伤释放与靴速）、野性变形（`clawBodyScale` 兽爪倍率与 `clawBodyFlat` 物理/元素点伤）、七大法系专精（纯法术等级基准 + `spellAddedFlat` 法术平伤，消除拿高底伤物理剑法伤反超短杖的问题）以及双持副手武器与兵刃元素平伤（`localFlat`）现已 1:1 计入实战秒伤、角色面板与装备悬停对比徽标。
+- **三系职业技能、槽位专精与传承软等级全面生效**：`classSkills`（+1~3 本职技能）、`primarySlotSoft`（建势 P / 主攻 Q 等槽位软等级）与 `inheritanceSpecificSoft`（副系传承技艺软等级）现已完整映射至角色技能树 `实战 Lv.X`、副专精跨界技等级与实时战斗技能成长乘区。
+- **六系独立本源穿透、地狱溢出抗性与召唤/机关/防御机制闭环**：修复此前六系穿透被 `Math.max` 压成单一闪电穿透及地狱抗性先封顶 75% 再扣难度惩罚导致无法堆满的缺陷；物理与秘法等六系穿透、四系独立最大抗性上限（`maxResCaps`）、移速（`%FRW`）、盾牌格挡/武器招架/闪避/棱镜法盾抵伤、永久统御与召唤上限（`commandPerm` / `summonCap`）、机关总容量与布设速度（`constructCap` / `deploySpeedPct`）均已在面板与实战攻防循环中生效。
+- **职业技能词缀底材白名单补齐**：`圣武战魂` 补入单/双手剑、单手斧、双手重槌、长柄战戟、匕首、手弩与轻/重战靴；`荒野巡猎` 补入重弩、手弩、飞刀、飞斧、双手重槌、长柄战戟与短杖；`奥术秘传` 补入死灵毒骨常用的匕首底材。
+
 ## v4.1.0.5 (Live Tactical Gambit AI Wiring & Progressive Altar / Tactics UX)
 - **战术 AI（Gambit）与三大姿态真实驱动战斗内核**：修复 V4/V4.1 实时战斗技能循环此前未读取 `gambitPreset` 与 `Game.gambits` 的断层；`⚡速刷清场 / ⚖均衡推进 / 🛡稳健保命` 三大姿态与高级规则（技能启停、紧急饮药血线%）现已 1:1 实时改变全 8 职业的攒能释放阈值、护盾提前续杯时机与自动饮药比例。
 - **三层渐进式战术定制界面 + 战场一键切姿态**：在【征战】面板顶部新增一键切换 `⚡速刷 / ⚖均衡 / 🛡稳健` 的战术胶囊；在【角色→自动战术】按「1. 零门槛三姿态说明卡 → 2. 按需展开的高级优先级规则抽屉 → 3. 默认折叠收纳的多套方案槽与流派分享码（去除 PD3.1/V3 开发术语）」分层呈现，新手零负担、老手可深度调优。
