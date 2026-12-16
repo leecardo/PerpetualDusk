@@ -78,7 +78,7 @@ export type IntentV41 =
   | { readonly kind: 'socket_item_v41'; readonly expectedRev: number; readonly itemUid: string; readonly insert: { readonly kind: 'gem'; readonly gemId: GemIdV41 } | { readonly kind: 'jewel'; readonly jewelUid: string } }
   | { readonly kind: 'unsocket_clean_v41'; readonly expectedRev: number; readonly itemUid: string; readonly goldCost: number; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'workshop_craft_v41'; readonly expectedRev: number; readonly craft: WorkshopCraftSpecV41; readonly confirmDisableRisk?: boolean }
-  | { readonly kind: 'equip_hero_item'; readonly expectedRev: number; readonly itemUid: string; readonly targetSlot: HeroEquipSlotV41; readonly confirmDisableRisk?: boolean }
+  | { readonly kind: 'equip_hero_item'; readonly expectedRev: number; readonly itemUid: string; readonly targetSlot: HeroEquipSlotV41; readonly smartSwap?: boolean; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'unequip_hero_slot'; readonly expectedRev: number; readonly slot: HeroEquipSlotV41; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'swap_rings'; readonly expectedRev: number }
   | { readonly kind: 'equip_merc_item'; readonly expectedRev: number; readonly itemUid: string; readonly targetSlot: MercEquipSlotV41 }
@@ -289,12 +289,28 @@ function applyIntentToClonedSession(
   if (intent.kind === 'unequip_relic') return applyUnequipRelicIntentV41(cur, intent.relicUid);
   if (intent.kind === 'record_difficulty_clear_v41') return applyRecordDifficultyClearIntentV41(cur, intent.clearedDifficulty);
   if (intent.kind === 'equip_hero_item') {
-    const idx = cur.inventory.findIndex((x) => x.itemUid === intent.itemUid);
-    if (idx < 0) return { errorCode: 'ITEM_NOT_IN_INVENTORY' };
-    const prevEq = cur.equippedBySlot[intent.targetSlot];
-    const nextInv = cur.inventory.filter((_, i) => i !== idx);
-    if (prevEq) nextInv.push(prevEq);
-    return { next: { ...cur, inventory: nextInv, equippedBySlot: { ...cur.equippedBySlot, [intent.targetSlot]: cur.inventory[idx] } } };
+    const fromStash = intent.smartSwap && !cur.inventory.some((it) => it.itemUid === intent.itemUid);
+    const source = fromStash ? cur.stash ?? [] : cur.inventory;
+    const candidate = source.find((it) => it.itemUid === intent.itemUid);
+    if (!candidate) return { errorCode: 'ITEM_NOT_IN_INVENTORY' };
+    const remaining = source.filter((it) => it.itemUid !== intent.itemUid);
+    const old = cur.equippedBySlot[intent.targetSlot];
+    if (old) remaining.push(old);
+    const equippedBySlot = { ...cur.equippedBySlot, [intent.targetSlot]: candidate };
+    const { mainHand, offHand } = equippedBySlot;
+    if (intent.smartSwap && mainHand && offHand && (intent.targetSlot === 'mainHand' || intent.targetSlot === 'offHand')) {
+      const mh = catalog.getBaseById(mainHand.baseId);
+      const oh = catalog.getBaseById(offHand.baseId);
+      const compatible = (mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh?.category === 'quiver';
+      if (mh?.twoHanded && !compatible) {
+        const extra = intent.targetSlot === 'mainHand' ? 'offHand' : 'mainHand';
+        remaining.push(equippedBySlot[extra]!);
+        delete equippedBySlot[extra];
+      }
+    }
+    if (!fromStash && remaining.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
+    const container = fromStash ? { stash: remaining } : { inventory: remaining };
+    return { next: { ...cur, ...container, equippedBySlot } };
   }
   if (intent.kind === 'unequip_hero_slot') {
     if (cur.inventory.length >= BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };

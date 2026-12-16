@@ -121,8 +121,11 @@ export function isValuableRunewordBaseV41(item: EquipmentInstanceV41): boolean {
   );
 }
 
-function isOverflowStashProtectedItem(item: EquipmentInstanceV41): boolean {
+export function isSalvageProtectedV41(item: EquipmentInstanceV41): boolean {
+  if (item.locked || item.sockets.some((s) => s.kind !== 'empty')) return true;
   if (item.isNaturalT0 || isValuableRunewordBaseV41(item)) return true;
+  if (item.rarity === 'magic' && item.sockets.length >= 4) return true;
+  if (item.affixes.some((a) => (a.payload.allPrimarySkills ?? 0) > 0)) return true;
   if (
     item.rarity === 'unique' ||
     item.rarity === 'set' ||
@@ -226,11 +229,9 @@ function applyToggleLock(cur: V41SessionState, itemUid: string): { readonly next
 }
 
 function shouldAutoSalvageDroppedItem(item: EquipmentInstanceV41, flt?: WaveLootFilterSpecV41): boolean {
-  if (!flt || item.isNaturalT0) return false;
+  if (!flt || isSalvageProtectedV41(item)) return false;
   if (item.rarity === 'normal') {
-    if (item.sockets.length === 1 && flt.salvageOneSocketWhite !== false) return true;
-    if (flt.salvageWhite && !isValuableRunewordBaseV41(item)) return true;
-    return false;
+    return Boolean(flt.salvageWhite && (item.sockets.length !== 1 || flt.salvageOneSocketWhite !== false));
   }
   if (item.rarity === 'magic') return Boolean(flt.salvageMagic);
   if (item.rarity === 'rare') return Boolean(flt.salvageRare && item.affixes.length < 4);
@@ -285,18 +286,10 @@ function applySettleWaveLoot(
       bonusSalvageGold += rolled.item.dropSalvageGold;
       bonusSalvageDust += Math.max(1, rolled.item.dropSalvageDust);
       if (rolled.item.rarity === 'rare') bonusSalvageShard += 1;
-    } else if (flt?.autoStashValuableBases && isValuableRunewordBaseV41(rolled.item)) {
+    } else if (nextInv.length >= BAG_CAPACITY_V41 ||
+               (flt?.autoStashValuableBases && isValuableRunewordBaseV41(rolled.item))) {
       const merged = [...(nextStash ?? []), rolled.item];
-      nextStash = flt.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
-    } else if (nextInv.length >= BAG_CAPACITY_V41) {
-      if (isOverflowStashProtectedItem(rolled.item)) {
-        const merged = [...(nextStash ?? []), rolled.item];
-        nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
-      } else {
-        bonusSalvageGold += rolled.item.dropSalvageGold;
-        bonusSalvageDust += Math.max(1, rolled.item.dropSalvageDust);
-        if (rolled.item.rarity === 'rare') bonusSalvageShard += 1;
-      }
+      nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
     } else {
       nextInv = [...nextInv, rolled.item];
     }
@@ -308,7 +301,7 @@ function applySettleWaveLoot(
     const kindDraw = drawFloat01V4(rng, 'lootAndForge');
     const valDraw = drawFloat01V4(kindDraw.streams, 'lootAndForge');
     rng = valDraw.streams;
-    const alvl = Math.max(1, Math.min(90, Math.floor(intent.areaLevel)));
+    const alvl = Math.max(1, Math.min(96, Math.floor(intent.areaLevel)));
     if (kindDraw.value < 0.22) {
       const eligibleRuneCount = ALL_24_RUNES_V41.filter((r) => r.reqLevel <= alvl + 2).length;
       const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(1, eligibleRuneCount));

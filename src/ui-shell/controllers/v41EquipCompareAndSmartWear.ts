@@ -7,7 +7,6 @@ import {
   ALL_90_ITEM_BASES_V41,
   ALL_RELIC_DEFINITIONS_V41,
   BAG_CAPACITY_V41,
-  compileLoadoutToBattleWorldV4,
   compareMercSlotCandidateV41,
   computeItemEffectiveReqsAndPermV41,
   FORMAL_CATALOG_V41,
@@ -20,7 +19,6 @@ import {
   type HeroEquipSlotV41,
   type ItemBaseCategoryV41,
   type ItemBaseDefinitionV41,
-  type MercEquipSlotV41,
   type RelicCatalogDefinitionV41,
   type V41LiveSession,
 } from '../../core-sim';
@@ -83,39 +81,6 @@ export function computeTrueEffectiveReqLevelV41(item: EquipmentInstanceV41): num
   return computeItemEffectiveReqsAndPermV41(item, FORMAL_CATALOG_V41).effectiveReqLevel;
 }
 
-function isBowQuiverCompatible(mhBase?: ItemBaseDefinitionV41, ohBase?: ItemBaseDefinitionV41): boolean {
-  if (!mhBase || !ohBase) return true;
-  if (!mhBase.twoHanded) return true;
-  return (mhBase.category === 'bow' || mhBase.category === 'heavy_crossbow') && ohBase.category === 'quiver';
-}
-
-function buildSimulatedEquippedMap(
-  currentEquipped: Partial<Readonly<Record<HeroEquipSlotV41, EquipmentInstanceV41>>>,
-  candidate: EquipmentInstanceV41,
-  targetSlot: HeroEquipSlotV41,
-): {
-  readonly nextEquipped: Partial<Record<HeroEquipSlotV41, EquipmentInstanceV41>>;
-  readonly displacedExtraSlot: HeroEquipSlotV41 | null;
-} {
-  const next: Partial<Record<HeroEquipSlotV41, EquipmentInstanceV41>> = { ...currentEquipped, [targetSlot]: candidate };
-  const candBase = FORMAL_CATALOG_V41.getBaseById(candidate.baseId);
-  let displacedExtraSlot: HeroEquipSlotV41 | null = null;
-
-  if (targetSlot === 'mainHand' && candBase?.twoHanded && next.offHand) {
-    const ohBase = FORMAL_CATALOG_V41.getBaseById(next.offHand.baseId);
-    if (!isBowQuiverCompatible(candBase, ohBase)) {
-      delete next.offHand;
-      displacedExtraSlot = 'offHand';
-    }
-  } else if (targetSlot === 'offHand' && next.mainHand) {
-    const mhBase = FORMAL_CATALOG_V41.getBaseById(next.mainHand.baseId);
-    if (mhBase?.twoHanded && !isBowQuiverCompatible(mhBase, candBase)) {
-      delete next.mainHand;
-      displacedExtraSlot = 'mainHand';
-    }
-  }
-  return { nextEquipped: next, displacedExtraSlot };
-}
 
 function sumVec(v: readonly number[], start = 0, end = v.length - 1): number {
   let s = 0;
@@ -204,14 +169,11 @@ export function renderEquippedComparisonHtmlV41(params: {
 
   const rowsHtml = slotsToShow.map((slot) => {
     const curEq = sess.equippedBySlot[slot];
-    const { nextEquipped, displacedExtraSlot } = buildSimulatedEquippedMap(sess.equippedBySlot, item, slot);
-    const afterSnap = compileLoadoutToBattleWorldV4({
-      build: sess.build,
-      equippedBySlot: nextEquipped,
-      mercEquippedBySlot: sess.mercEquippedBySlot,
-      relicSatchel: sess.relicSatchel,
-      catalog: FORMAL_CATALOG_V41,
-    });
+    const plan = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: item.itemUid, targetSlot: slot });
+    if (!plan.candidateSession) return `<div class="text-amber-300">${escHtmlV41(translateV41ErrorCodeZh(plan.errorCode))}</div>`;
+    const afterSnap = plan.compiledLoadout;
+    const next = plan.candidateSession.equippedBySlot;
+    const displacedExtraSlot = (['mainHand', 'offHand'] as const).find((s) => sess.equippedBySlot[s] && !next[s]);
     const slotDiag = afterSnap.heroWear.bySlot[slot];
     const isUnmet = slotDiag?.status === 'disabled_unmet_req';
     const unmetParts: string[] = [];
@@ -219,14 +181,17 @@ export function renderEquippedComparisonHtmlV41(params: {
       if (slotDiag.missingLevel > 0) unmetParts.push(`差等级 ${slotDiag.missingLevel} (需Lv.${slotDiag.effectiveReqLevel})`);
       if (slotDiag.missingStats.str > 0) unmetParts.push(`差力量 ${slotDiag.missingStats.str}`);
       if (slotDiag.missingStats.dex > 0) unmetParts.push(`差敏捷 ${slotDiag.missingStats.dex}`);
+      if (slotDiag.missingStats.vit > 0) unmetParts.push(`差体力 ${slotDiag.missingStats.vit}`);
       if (slotDiag.missingStats.ene > 0) unmetParts.push(`差精力 ${slotDiag.missingStats.ene}`);
     }
 
     const extraDisplacedItem = displacedExtraSlot ? sess.equippedBySlot[displacedExtraSlot] : undefined;
-    const curLabel = curEq
-      ? `<span class="${rarityTextClassV41(curEq.rarity)} font-semibold">${escHtmlV41(formatEquipmentDisplayNameV41(curEq, FORMAL_CATALOG_V41))}</span>` +
-        (extraDisplacedItem ? ` <span class="text-stone-400">+ 卸下${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[displacedExtraSlot!])}《${escHtmlV41(formatEquipmentDisplayNameV41(extraDisplacedItem, FORMAL_CATALOG_V41))}》</span>` : '')
-      : '<span class="text-stone-400">当前空槽（直接净增益）</span>';
+    const current = curEq
+      ? `<span class="${rarityTextClassV41(curEq.rarity)} font-semibold">${escHtmlV41(formatEquipmentDisplayNameV41(curEq, FORMAL_CATALOG_V41))}</span>`
+      : '<span class="text-stone-400">当前空槽</span>';
+    const curLabel = extraDisplacedItem && displacedExtraSlot
+      ? `${current} · 同时卸下${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[displacedExtraSlot])}《${escHtmlV41(formatEquipmentDisplayNameV41(extraDisplacedItem, FORMAL_CATALOG_V41))}》`
+      : current;
 
     if (isUnmet) {
       return `<div class="p-2 rounded bg-red-950/30 border border-red-700/50 space-y-1">
@@ -259,75 +224,28 @@ export async function executeSmartHeroEquipV41(
   itemUid: string,
   targetSlot: HeroEquipSlotV41,
 ): Promise<boolean> {
-  let sess = v41.getSession();
-  const inBag = sess.inventory.find((x) => x.itemUid === itemUid);
-  const inStash = !inBag ? (sess.stash ?? []).find((x) => x.itemUid === itemUid) : undefined;
-  const candidate = inBag ?? inStash;
-  if (!candidate) {
-    showToast('未找到目标装备', 'warn');
+  const sess = v41.getSession();
+  const intent = { kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid, targetSlot } as const;
+  const plan = v41.dryRunIntent(intent);
+  if (!plan.candidateSession) {
+    showToast(translateV41ErrorCodeZh(plan.errorCode), 'warn');
     return false;
   }
-
-  // Pre-validate wear requirements so beginners never accidentally equip a disabled 0-stat weapon!
-  const { nextEquipped, displacedExtraSlot } = buildSimulatedEquippedMap(sess.equippedBySlot, candidate, targetSlot);
-  const simSnap = compileLoadoutToBattleWorldV4({
-    build: sess.build,
-    equippedBySlot: nextEquipped,
-    mercEquippedBySlot: sess.mercEquippedBySlot,
-    relicSatchel: sess.relicSatchel,
-    catalog: FORMAL_CATALOG_V41,
-  });
-  const candDiag = simSnap.heroWear.bySlot[targetSlot];
+  const candDiag = plan.compiledLoadout.heroWear.bySlot[targetSlot];
   if (candDiag?.status === 'disabled_unmet_req') {
     const reasons: string[] = [];
     if (candDiag.missingLevel > 0) reasons.push(`需等级 ${candDiag.effectiveReqLevel} (当前 Lv.${sess.build.level})`);
     if (candDiag.missingStats.str > 0) reasons.push(`还差力量 ${candDiag.missingStats.str}`);
     if (candDiag.missingStats.dex > 0) reasons.push(`还差敏捷 ${candDiag.missingStats.dex}`);
+    if (candDiag.missingStats.vit > 0) reasons.push(`还差体力 ${candDiag.missingStats.vit}`);
     if (candDiag.missingStats.ene > 0) reasons.push(`还差精力 ${candDiag.missingStats.ene}`);
     showToast(`暂未满足穿戴条件：${reasons.join('，')}`, 'warn');
     return false;
   }
 
-  // Step 1: If equipping directly from Shared Stash, withdraw to bag first
-  if (inStash) {
-    if (sess.inventory.length >= BAG_CAPACITY_V41) {
-      showToast(translateV41ErrorCodeZh('BAG_CAPACITY_FULL'), 'warn');
-      return false;
-    }
-    const wd = await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: sess.rev, itemUid });
-    if (!wd.ok) {
-      showToast(translateV41ErrorCodeZh(wd.errorCode), 'warn');
-      return false;
-    }
-    sess = v41.getSession();
-  }
-
-  // Step 2: If 2H <-> 1H+Shield conflict exists, automatically unequip the conflicting extra slot first
-  if (displacedExtraSlot && sess.equippedBySlot[displacedExtraSlot]) {
-    if (sess.inventory.length >= BAG_CAPACITY_V41) {
-      showToast(`双手/副手切换需额外腾出 1 格背包空位（当前 ${sess.inventory.length}/${BAG_CAPACITY_V41}）`, 'warn');
-      return false;
-    }
-    const un = await v41.commitIntent({
-      kind: 'unequip_hero_slot',
-      expectedRev: sess.rev,
-      slot: displacedExtraSlot,
-      confirmDisableRisk: true,
-    });
-    if (!un.ok) {
-      showToast(translateV41ErrorCodeZh(un.errorCode), 'warn');
-      return false;
-    }
-    sess = v41.getSession();
-  }
-
-  const res = await v41.commitIntent({
-    kind: 'equip_hero_item',
-    expectedRev: sess.rev,
-    itemUid,
-    targetSlot,
-    confirmDisableRisk: true,
-  });
+  const disabled = plan.newlyDisabledSlots ?? [];
+  if (disabled.length && !window.confirm(`换装后，${disabled.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}将因属性不足而失效。仍要穿戴吗？`)) return false;
+  const res = await v41.commitIntent({ ...intent, confirmDisableRisk: disabled.length > 0 });
   if (!res.ok) {
     showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
     return false;
@@ -363,18 +281,16 @@ export function countV41BagAutoEquipUpgrades(v41: V41LiveSession | null): number
   if (!v41) return 0;
   const sess = v41.getSession();
   const baseSnap = v41.getCompiledLoadout();
-  if (baseSnap.heroWear.disabledSlots.length > 0) return 0;
   const baseScore = scoreLoadoutUtilityForBuild(v41, baseSnap);
   const upgradedSlots = new Set<HeroEquipSlotV41>();
 
   for (const it of sess.inventory) {
-    if (it.locked && it.rarity === 'normal') continue;
-    if (isValuableRunewordBaseV41(it)) continue;
+    if (it.locked || isValuableRunewordBaseV41(it)) continue;
     const b = FORMAL_CATALOG_V41.getBaseById(it.baseId);
     if (!b || b.allowedHeroSlots.length === 0) continue;
     for (const slot of b.allowedHeroSlots) {
       if (upgradedSlots.has(slot)) continue;
-      const dry = v41.dryRunIntent({ kind: 'equip_hero_item', expectedRev: sess.rev, itemUid: it.itemUid, targetSlot: slot });
+      const dry = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: it.itemUid, targetSlot: slot });
       if (dry.ok && dry.compiledLoadout.heroWear.disabledSlots.length === 0) {
         if (scoreLoadoutUtilityForBuild(v41, dry.compiledLoadout) > baseScore + 4) {
           upgradedSlots.add(slot);
@@ -396,11 +312,11 @@ export async function autoEquipBestFromV41BagSmart(v41: V41LiveSession): Promise
     let bestPick: { uid: string; slot: HeroEquipSlotV41; gain: number } | null = null;
 
     for (const it of sess.inventory) {
-      if (isValuableRunewordBaseV41(it)) continue;
+      if (it.locked || isValuableRunewordBaseV41(it)) continue;
       const b = FORMAL_CATALOG_V41.getBaseById(it.baseId);
       if (!b || b.allowedHeroSlots.length === 0) continue;
       for (const slot of b.allowedHeroSlots) {
-        const dry = v41.dryRunIntent({ kind: 'equip_hero_item', expectedRev: sess.rev, itemUid: it.itemUid, targetSlot: slot });
+        const dry = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: it.itemUid, targetSlot: slot });
         if (!dry.ok || dry.compiledLoadout.heroWear.disabledSlots.length > 0) continue;
         const gain = scoreLoadoutUtilityForBuild(v41, dry.compiledLoadout) - curScore;
         if (gain > 4 && (!bestPick || gain > bestPick.gain)) {
@@ -410,7 +326,7 @@ export async function autoEquipBestFromV41BagSmart(v41: V41LiveSession): Promise
     }
     if (!bestPick) break;
     const res = await v41.commitIntent({
-      kind: 'equip_hero_item',
+      kind: 'equip_hero_item', smartSwap: true,
       expectedRev: sess.rev,
       itemUid: bestPick.uid,
       targetSlot: bestPick.slot,

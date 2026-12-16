@@ -60,8 +60,7 @@ function selectEligibleBases(difficulty: DifficultyTierV4, alvl: number): readon
   const rank = DIFF_RANK[difficulty];
   const filtered = ALL_90_ITEM_BASES_V41.filter((b) => {
     if (b.reqLevel > alvl) return false;
-    if (rank === 1) return b.tier === 'normal';
-    if (rank === 2) return b.tier === 'normal' || b.tier === 'exceptional';
+    if (rank === 1) return b.tier !== 'elite';
     return true;
   });
   return filtered.length > 0 ? filtered : ALL_90_ITEM_BASES_V41.filter((b) => b.tier === 'normal' && b.reqLevel <= 1);
@@ -79,7 +78,9 @@ function pickLevelWeightedBase(
     if (rank >= 3) {
       tierW = b.tier === 'elite' ? 10.5 : b.tier === 'exceptional' ? 2.4 : 0.35;
     } else if (rank === 2) {
-      tierW = b.tier === 'exceptional' ? 7.0 : 0.9;
+      tierW = b.tier === 'elite' ? 3.5 : b.tier === 'exceptional' ? 7 : 0.9;
+    } else if (b.tier === 'exceptional') {
+      tierW = 0.45;
     }
     const gap = Math.max(0, alvl - b.reqLevel);
     const proximityW = 1 / (1 + gap * 0.065);
@@ -148,7 +149,7 @@ function rollScopedAffixes(params: {
     const chosen = pickWeightedAffix(candidates, params.pull());
     if (!chosen) break;
     const maxTier = highestEligibleAffixTier(chosen, params.alvl) as 1 | 2 | 3 | 4 | 5;
-    const tier = Math.max(1, Math.min(maxTier, 1 + Math.floor(Math.pow(params.pull(), 0.45) * maxTier))) as 1 | 2 | 3 | 4 | 5;
+    const tier = Math.max(1, Math.min(maxTier, 1 + Math.floor(Math.pow(params.pull(), 0.32) * maxTier))) as 1 | 2 | 3 | 4 | 5;
     const [lo, hi] = chosen.tierRanges[tier - 1];
     const scalar = quantizeAffixScalarV41(lo + params.pull() * (hi - lo), chosen);
     usedMutex.add(chosen.mutexGroup);
@@ -263,7 +264,7 @@ export function rollExpeditionLootV41(params: {
     rng = d.streams;
     return d.value;
   };
-  const alvl = Math.max(1, Math.min(90, Math.floor(params.areaLevel)));
+  const alvl = Math.max(1, Math.min(96, Math.floor(params.areaLevel)));
   const seq = Math.max(1, Math.floor(params.nextItemSequence));
   const rank = DIFF_RANK[params.difficulty];
   const isBoss = params.isBossEncounter === true;

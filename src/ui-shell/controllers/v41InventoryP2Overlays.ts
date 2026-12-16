@@ -8,7 +8,7 @@ import {
   ChronicleRuntime,
   computeSalvageYieldV41,
   FORMAL_CATALOG_V41,
-  isValuableRunewordBaseV41,
+  isSalvageProtectedV41,
   formatEquipmentDisplayNameV41,
   projectV41LoadoutToHostGameV4,
   RARITY_LABELS_ZH_V41,
@@ -422,15 +422,7 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
     const eligible = stash.filter((it) => {
       if (it.sockets.some((s) => s.kind !== 'empty')) return false;
       if (includeProtected) return !it.locked;
-      const isTreasure =
-        it.locked ||
-        it.isNaturalT0 ||
-        it.rarity === 'unique' ||
-        it.rarity === 'set' ||
-        it.rarity === 'monster_infrequent' ||
-        it.rarity === 'runeword' ||
-        it.rarity === 'crafted';
-      return !isTreasure;
+      return !isSalvageProtectedV41(it);
     });
     let g = 0;
     let d = 0;
@@ -447,13 +439,19 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
     return eligible;
   };
 
-  paintSummary();
-  _clearStashChkAction = () => { paintSummary(); };
+  let preview = paintSummary();
+  _clearStashChkAction = () => { preview = paintSummary(); };
   modal.classList.remove('hidden');
 
   _clearStashCommitAction = () => {
     void (async () => {
-      const eligible = paintSummary();
+      const current = new Map((v41.getSession().stash ?? []).map((it) => [it.itemUid, it]));
+      if (preview.some((it) => current.get(it.itemUid) !== it)) {
+        preview = paintSummary();
+        showToast('仓库物品已变化，请重新核对清理范围', 'warn');
+        return;
+      }
+      const eligible = preview;
       if (eligible.length === 0) {
         showToast('当前共享仓库内没有可清理的未保护过渡装备', 'info');
         modal.classList.add('hidden');
@@ -465,6 +463,7 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
         craft: { craftId: 'W10', itemUids: eligible.map((x) => x.itemUid), confirmDestroySocketed: false },
       });
       if (res.ok) showToast(`已清理共享仓库 ${eligible.length} 件过渡装备并折算通货！`, 'gold');
+      else showToast('仓库清理未完成，请重新预览', 'warn');
       modal.classList.add('hidden');
       projectV41LoadoutToHostGameV4(v41);
       onCommitted();
@@ -486,13 +485,7 @@ export function openV41BatchMenuModal(params: {
   if (!modal || !body) return;
   if (title) title.textContent = params.isStash ? '共享仓库批量管理' : '随身背包批量管理';
 
-  const transitionItems = params.visibleItems.filter(
-    (it) =>
-      !it.locked &&
-      !it.isNaturalT0 &&
-      it.sockets.every((s) => s.kind === 'empty') &&
-      (it.rarity === 'magic' || it.rarity === 'rare' || (it.rarity === 'normal' && !isValuableRunewordBaseV41(it))),
-  );
+  const transitionItems = params.visibleItems.filter((it) => !isSalvageProtectedV41(it));
 
   const byCatalog = new Map<string, EquipmentInstanceV41[]>();
   for (const it of params.visibleItems) {
