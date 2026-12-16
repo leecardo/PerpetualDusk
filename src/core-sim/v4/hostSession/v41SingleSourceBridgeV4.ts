@@ -20,6 +20,7 @@ import {
 import { ALL_36_RUNEWORDS_V41 } from '../itemization/runewordsV41.js';
 import {
   BAG_CAPACITY_V41,
+  isEquipmentStorageFullV41,
   FORMAL_CATALOG_V41,
   getEndgameCatalogEntryByIdV41,
   getFormalGemByIdV41,
@@ -33,7 +34,7 @@ import { EMPTY_EQUIPPED_TEMPLATE_V4 } from './shellChronicleStateSyncV4.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
 
-export { BAG_CAPACITY_V41 };
+export { BAG_CAPACITY_V41, isEquipmentStorageFullV41 };
 
 export const HERO_SLOT_LABELS_ZH_V41: Readonly<Record<HeroEquipSlotV41, string>> = Object.freeze({
   mainHand: '主手兵刃',
@@ -152,6 +153,15 @@ function makePaperDollItemProxy(item: EquipmentInstanceV41, hostSlot: string, ca
     weaponDamage: [minDmg, maxDmg], modifiers: [],
   };
 }
+const containerProjectionsV41 = new WeakMap<readonly EquipmentInstanceV41[], { catalog: ItemCatalogLookupV41; slot: string; proxies: Record<string, unknown>[] }>();
+function projectContainerV41(items: readonly EquipmentInstanceV41[], slot: string, catalog: ItemCatalogLookupV41) {
+  const cached = containerProjectionsV41.get(items);
+  if (cached?.catalog === catalog && cached.slot === slot) return cached.proxies;
+  const proxies = items.map((it) => makePaperDollItemProxy(it, slot, catalog));
+  containerProjectionsV41.set(items, { catalog, slot, proxies });
+  return proxies;
+}
+const EMPTY_CONTAINER_V41: readonly EquipmentInstanceV41[] = [];
 
 export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): void {
   const v41 = v41Opt ?? _registeredV41Session;
@@ -172,8 +182,8 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
     if (it && activeMerc.has(ms)) nextEquipped[MERC_SLOT_TO_HOST[ms]] = makePaperDollItemProxy(it, MERC_SLOT_TO_HOST[ms], catalog);
   }
   Game.equipped = nextEquipped as any;
-  Game.bag = sess.inventory.map((it) => makePaperDollItemProxy(it, 'bag', catalog)) as any;
-  Game.stash = (sess.stash ?? []).map((it) => makePaperDollItemProxy(it, 'stash', catalog)) as any;
+  Game.bag = projectContainerV41(sess.inventory, 'bag', catalog) as typeof Game.bag;
+  Game.stash = projectContainerV41(sess.stash ?? EMPTY_CONTAINER_V41, 'stash', catalog) as typeof Game.stash;
   Game.sunderEnabled = snap.sunderElements.length > 0;
   Game.drawer.materials.gold = sess.wallet.gold;
   Game.drawer.materials.arcane_dust = sess.wallet.arcaneDust;
@@ -353,7 +363,8 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
   void (async () => {
     for (let w = 0; w < waveBundles; w++) {
       const cur = v41.getSession();
-      await v41.commitIntent({
+      if (isEquipmentStorageFullV41(cur)) break;
+      const result = await v41.commitIntent({
         kind: 'settle_wave_loot_v41',
         expectedRev: cur.rev,
         claimId: cur.claimWatermark + 1,
@@ -367,6 +378,7 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
         isBossEncounter: w === waveBundles - 1,
         lootFilter: readActiveLootFilterV41(),
       });
+      if (!result.ok) break;
     }
     projectV41LoadoutToHostGameV4(v41);
     renderAll();
@@ -392,7 +404,7 @@ function announceNewlySettledEquipment(
     StageBridge.spawnLootBeam({
       tier: isSet ? 'set' : dropped.rarity === 'crafted' || dropped.rarity === 'runeword' ? 'keystone' : 'unique',
       label: autoStashed ? `${name} [${dropped.sockets.length}孔·已入库]` : name,
-      subTag: autoStashed ? '有价值底材自动入库' : RARITY_LABELS_ZH_V41[dropped.rarity],
+      subTag: autoStashed ? '战利品已入共享仓库' : RARITY_LABELS_ZH_V41[dropped.rarity],
       itemUid: dropped.itemUid,
       isT0: dropped.isNaturalT0 || newGrailLit,
     });
@@ -407,7 +419,7 @@ function announceNewlySettledEquipment(
   }
   if (autoStashed) {
     pushLog(
-      `✦ 有价值底材自动入库：【${name}】(${dropped.sockets.length}孔 · Lv.${dropped.itemLevel}) 已直接存入共享仓库 · 金币 +${goldGain}`,
+      `✦ 战利品自动入库：【${name}】(${dropped.sockets.length}孔 · Lv.${dropped.itemLevel}) 已直接存入共享仓库 · 金币 +${goldGain}`,
       'text-emerald-300 font-semibold',
     );
   } else {
@@ -427,6 +439,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
   const v41 = _registeredV41Session;
   if (!v41) return false;
   const before = v41.getSession();
+  if (isEquipmentStorageFullV41(before)) return true;
   const mlvl = Math.max(1, Math.floor(params.areaLevel));
   const ppMult = 1 + (Math.max(1, params.playersCount) - 1) * 0.25;
   const goldGain = Math.round((20 + mlvl * 12 + (params.rollByte % 25)) * ppMult);

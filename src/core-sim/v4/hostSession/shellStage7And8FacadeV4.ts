@@ -4,7 +4,7 @@
  */
 
 import { BASES } from '../../data/index.js';
-import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_RUNES_V41, BAG_CAPACITY_V41, FORMAL_CATALOG_V41 } from '../itemization/index.js';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_RUNES_V41, BAG_CAPACITY_V41, isEquipmentStorageFullV41, FORMAL_CATALOG_V41 } from '../itemization/index.js';
 import { getRegisteredV41SessionForHostV4, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
 import { BuildSynergyCore } from '../../formulas/buildSynergyEngine.js';
 import {
@@ -246,6 +246,13 @@ export const Stage8Runtime: any = {
   executeParallelMonteCarlo(durationSec: number, isAutoBackgroundCatchup = false, forceHcStressTest = false) {
     const cr = _hostBridge.getChronicle();
     const isDryRun = Boolean(!isAutoBackgroundCatchup || forceHcStressTest);
+    const v41 = getRegisteredV41SessionForHostV4();
+    if (!isDryRun && v41 && isEquipmentStorageFullV41(v41.getSession())) {
+      if (cr) { cr.unclaimedOfflineSeconds = 0; cr.syncLedgerScopesAndSave?.(); }
+      this.lastReportHtml = '<p class="text-amber-200">共享仓库已满（500件），挂机已暂停，未生成额外战利品。清理后手动继续征战。</p>';
+      showToast('仓库已满，离线挂机暂停；请先清理仓库。', 'warn');
+      return { dryRun: false, claimed: false, claimedSec: 0 };
+    }
     const sec = Math.max(0, Math.min(72 * 3600, Math.floor(Number(durationSec) || 0)));
     const frames = Math.min(180000, sec * 25);
     const settled = cr?.v4Session?.settleOfflineFrames ? cr.v4Session.settleOfflineFrames(isDryRun ? Math.min(15000, frames) : frames) : { framesSettled: frames, xpGained: Math.round(sec * 8), lootDropsCount: Math.max(1, Math.round(sec / 90)) };

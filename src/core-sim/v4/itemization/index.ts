@@ -24,3 +24,4 @@ export * from './wearFixedPointV41.js';
 export * from './loadoutAggregatorV41.js';
 export * from './intentPlannerV41.js';
 export * from './sessionV41.js';
+export * from './equipmentEvaluationV41.js';
