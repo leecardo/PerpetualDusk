@@ -2,6 +2,7 @@ export * from './v4LiveSession.js';
 export * from './campfireProfilesV4.js';
 export * from './shellMasteryProjectionV4.js';
 export * from './shellArchiveCodecV4.js';
+export * from './shellLeaseRuntimeHooksV4.js';
 export * from './shellDagAndSlotsV4.js';
 export * from './shellChronicleStateSyncV4.js';
 export * from './shellLiveActionsV4.js';

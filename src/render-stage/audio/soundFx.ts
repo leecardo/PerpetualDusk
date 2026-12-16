@@ -21,7 +21,19 @@ export const RealSoundFx: any = {
   campfireNodes: null,
   campfireActive: false,
   campfireCrackleTimer: null,
+  suspendedByTabLease: false,
   userGestureUnlocked: false,
+
+  suspendForTabLease() {
+    this.suspendedByTabLease = true;
+    this._stopCampfireNodesInternal();
+    if (typeof this.setAmbientDrone === 'function') {
+      try { this.setAmbientDrone(false); } catch {}
+    }
+    if (this.ctx && typeof this.ctx.suspend === 'function' && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  },
   lastCueMs: {},
   detuneIdx: 0,
 
@@ -54,6 +66,7 @@ export const RealSoundFx: any = {
     if (!this._touchUnlockBound && typeof document !== 'undefined') {
       this._touchUnlockBound = true;
       const unlockAudio = () => {
+        if (this.suspendedByTabLease) return;
         this.userGestureUnlocked = true;
         if (this.enabled && this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
@@ -66,7 +79,7 @@ export const RealSoundFx: any = {
       document.addEventListener('touchend', unlockAudio, { passive: true });
       document.addEventListener('keydown', unlockAudio, { passive: true });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') {
+        if (this.suspendedByTabLease || document.visibilityState === 'hidden') {
           this._stopCampfireNodesInternal();
         } else if (this.campfireActive && this.enabled && this.userGestureUnlocked) {
           this._startCampfireNodesInternal();

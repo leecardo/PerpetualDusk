@@ -12,6 +12,7 @@ import {
   createFreshPioneerSessionV41,
   FORMAL_CATALOG_V41,
   Game,
+  getShellLeaseHooksV4,
   projectV41LoadoutToHostGameV4,
   registerActiveV41SessionForHostV4,
   sessionFromEnvelopeV41,
@@ -29,6 +30,7 @@ import {
   encodeEnvelopeToArchiveCodeV41,
   sealEnvelopeV41,
   type IV41StorageAdapter,
+  type TabLeaseHandoffSummaryV41,
 } from '../../storage-adapter';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAll, showToast } from './hudAndViewsController';
@@ -95,7 +97,65 @@ const HOST_PRI_TO_V41_MASTERY: Readonly<Record<string, string>> = {
 
 let _heroSeedCounter = 1;
 let _armedArchiveWipeKind: 'domain' | 'all' | null = null;
+let _uninterruptibleMutationDepth = 0;
 const _domainVaultByDomain: Partial<Record<SaveDomainV4, DomainVaultSnapshotV41>> = {};
+
+export function isV41SanctuaryMutationInFlight(): boolean {
+  return _uninterruptibleMutationDepth > 0;
+}
+
+export function resetDomainVaultCacheV41(): void {
+  delete _domainVaultByDomain.normal;
+  delete _domainVaultByDomain.expert;
+}
+
+function captureSessionWriteTokenCheck(): (() => boolean) | null {
+  const hooks = getShellLeaseHooksV4();
+  if (!hooks?.captureWriteValidityCheck) {
+    return () => true;
+  }
+  return hooks.captureWriteValidityCheck();
+}
+
+function createBoundV41LiveSession(params: {
+  readonly initialSession: ReturnType<typeof createFreshPioneerSessionV41>;
+  readonly adapter: IV41StorageAdapter | null;
+}): V41LiveSession {
+  return new V41LiveSession({
+    initialSession: params.initialSession,
+    catalog: FORMAL_CATALOG_V41,
+    gateway: params.adapter ? makeGatewayForAdapter(params.adapter) : null,
+    captureWriteToken: captureSessionWriteTokenCheck,
+  });
+}
+
+function recordAuthoritativeDomainSlotOnHostRealm(domain: SaveDomainV4, slotId: string, rev: number): void {
+  if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.realms) return;
+  const realmPrefix = domain === 'expert' ? 'hardcore:' : 'softcore:';
+  for (const [key, realmObj] of Object.entries<any>(ChronicleRuntime.realms)) {
+    if (realmObj && key.startsWith(realmPrefix)) {
+      realmObj._v41LatestSlotId = slotId;
+      realmObj._v41LatestRev = rev;
+    }
+  }
+}
+
+function readAuthoritativeDomainSlotFromHostRealm(domain: SaveDomainV4): string | null {
+  if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.realms) return null;
+  const realmPrefix = domain === 'expert' ? 'hardcore:' : 'softcore:';
+  let bestSlotId: string | null = null;
+  let bestRev = -1;
+  for (const [key, realmObj] of Object.entries<any>(ChronicleRuntime.realms)) {
+    if (realmObj && key.startsWith(realmPrefix) && typeof realmObj._v41LatestSlotId === 'string') {
+      const r = Number(realmObj._v41LatestRev || 0);
+      if (r >= bestRev) {
+        bestRev = r;
+        bestSlotId = realmObj._v41LatestSlotId;
+      }
+    }
+  }
+  return bestSlotId;
+}
 
 function generateFreshHeroSeedV41(): number {
   _heroSeedCounter += 1;
@@ -142,6 +202,7 @@ function recordDomainVaultFromSession(live: V41LiveSession): void {
     sharedGrail: mergeGrailUnion(s.domain, s.grail, prev?.sharedGrail),
     maxItemSequence: maxSeq,
   };
+  recordAuthoritativeDomainSlotOnHostRealm(s.domain, s.slotId, s.rev);
 }
 
 function attachDomainVaultSync(live: V41LiveSession): V41LiveSession {
@@ -185,7 +246,7 @@ function makeGatewayForAdapter(adapter: IV41StorageAdapter) {
   };
 }
 
-function resolveV41SlotIdForHostSlot(domain: SaveDomainV4, hostSlotId?: string): string {
+export function resolveV41SlotIdForHostSlot(domain: SaveDomainV4, hostSlotId?: string): string {
   const primarySlotId = domain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1';
   if (!hostSlotId || typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) {
     return primarySlotId;
@@ -364,50 +425,58 @@ export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCam
 }
 
 export async function syncV41SessionFromHostHero(heroName: string, realm: string, priKey: string, docCode = 'A'): Promise<void> {
-  const adapter = getGlobalV41Storage();
-  const domain: SaveDomainV4 = realm === 'hardcore' ? 'expert' : 'normal';
-  const activeHostSlot = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
-  const shared = captureSameDomainSharedAssets(domain, activeHostSlot?.slotId, false);
-  const slotId = resolveV41SlotIdForHostSlot(domain, activeHostSlot?.slotId);
-  const build = buildFreshSpecForHostMastery(priKey, docCode);
-  const rawFresh = createFreshPioneerSessionV41({
-    accountId: 'local_pioneer',
-    domain,
-    slotId,
-    heroName,
-    build,
-    seed: generateFreshHeroSeedV41(),
-    createdLogicalMs: Date.now(),
-  });
-  const fresh = shared
-    ? {
-        ...rawFresh,
-        itemSequence: Math.max(rawFresh.itemSequence, shared.minItemSequence),
-        stash: shared.sharedStash,
-        grail: mergeGrailUnion(domain, rawFresh.grail, shared.sharedGrail),
-      }
-    : rawFresh;
+  _uninterruptibleMutationDepth += 1;
+  try {
+    const adapter = getGlobalV41Storage();
+    const domain: SaveDomainV4 = realm === 'hardcore' ? 'expert' : 'normal';
+    const activeHostSlot = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+    const shared = captureSameDomainSharedAssets(domain, activeHostSlot?.slotId, false);
+    const slotId = resolveV41SlotIdForHostSlot(domain, activeHostSlot?.slotId);
+    const build = buildFreshSpecForHostMastery(priKey, docCode);
+    const rawFresh = createFreshPioneerSessionV41({
+      accountId: 'local_pioneer',
+      domain,
+      slotId,
+      heroName,
+      build,
+      seed: generateFreshHeroSeedV41(),
+      createdLogicalMs: Date.now(),
+    });
+    const fresh = shared
+      ? {
+          ...rawFresh,
+          itemSequence: Math.max(rawFresh.itemSequence, shared.minItemSequence),
+          stash: shared.sharedStash,
+          grail: mergeGrailUnion(domain, rawFresh.grail, shared.sharedGrail),
+        }
+      : rawFresh;
 
-  let committedRev = 0;
-  if (adapter) {
-    const existing = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId });
-    const expRev = existing.envelope?.rev ?? 0;
-    const cas = await adapter.commitSlotCas(
-      { accountId: 'local_pioneer', domain, slotId },
-      toEnvelopeDraftV41(fresh, expRev + 1),
-      { expectedRev: expRev },
-    );
-    committedRev = cas.committedRev ?? expRev + 1;
+    let committedRev = 0;
+    if (adapter) {
+      const existing = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId });
+      const expRev = existing.envelope?.rev ?? 0;
+      const cas = await adapter.commitSlotCas(
+        { accountId: 'local_pioneer', domain, slotId },
+        toEnvelopeDraftV41(fresh, expRev + 1),
+        { expectedRev: expRev },
+      );
+      if (cas.status !== 'COMMITTED') {
+        showToast(`角色存档写入被拒绝（${cas.errorCode ?? cas.status}）`, 'error');
+        return;
+      }
+      committedRev = cas.committedRev ?? expRev + 1;
+    }
+    const nextLive = createBoundV41LiveSession({
+      initialSession: { ...fresh, rev: committedRev },
+      adapter,
+    });
+    resetV41MainInventoryUiState();
+    setGlobalV41Session(nextLive);
+    closeV41CampfireOverlay();
+    refreshAllV41Dom();
+  } finally {
+    _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
   }
-  const nextLive = new V41LiveSession({
-    initialSession: { ...fresh, rev: committedRev },
-    catalog: FORMAL_CATALOG_V41,
-    gateway: adapter ? makeGatewayForAdapter(adapter) : null,
-  });
-  resetV41MainInventoryUiState();
-  setGlobalV41Session(nextLive);
-  closeV41CampfireOverlay();
-  refreshAllV41Dom();
 }
 
 export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
@@ -417,78 +486,90 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
   const sl = ChronicleRuntime.getActiveSlot();
   if (!sl || sl.isStandbyPreview) return;
 
-  const domain: SaveDomainV4 = sl.realm === 'hardcore' ? 'expert' : 'normal';
-  const targetSlotId = resolveV41SlotIdForHostSlot(domain, sl.slotId);
-  const cur = getActiveV41LiveSession();
-  if (cur && cur.getSession().domain === domain && cur.getSession().slotId === targetSlotId) {
+  _uninterruptibleMutationDepth += 1;
+  try {
+    const domain: SaveDomainV4 = sl.realm === 'hardcore' ? 'expert' : 'normal';
+    const targetSlotId = resolveV41SlotIdForHostSlot(domain, sl.slotId);
+    const cur = getActiveV41LiveSession();
+    if (cur && cur.getSession().domain === domain && cur.getSession().slotId === targetSlotId) {
+      await syncV41HeroProgressionFromHostSlotV4(sl);
+      refreshAllV41Dom();
+      return;
+    }
+
+    const shared = captureSameDomainSharedAssets(domain, sl.slotId, true);
+    const adapter = getGlobalV41Storage();
+    let hydratedSession = createFreshPioneerSessionV41({
+      accountId: 'local_pioneer',
+      domain,
+      slotId: targetSlotId,
+      heroName: String(sl.heroName || '先驱'),
+      build: buildFreshSpecForHostMastery(String(sl.primaryMastery || 'zealot_penitent'), String(sl.charBuild?.doctrine || 'A')),
+      seed: generateFreshHeroSeedV41(),
+      createdLogicalMs: Date.now(),
+    });
+    let targetRev = 0;
+
+    if (adapter) {
+      const loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: targetSlotId });
+      if (loaded.envelope) {
+        hydratedSession = sessionFromEnvelopeV41(loaded.envelope);
+        targetRev = loaded.envelope.rev;
+      } else {
+        const seeded = shared
+          ? {
+              ...hydratedSession,
+              itemSequence: Math.max(hydratedSession.itemSequence, shared.minItemSequence),
+              stash: shared.sharedStash,
+              grail: mergeGrailUnion(domain, hydratedSession.grail, shared.sharedGrail),
+            }
+          : hydratedSession;
+        const cas = await adapter.commitSlotCas(
+          { accountId: 'local_pioneer', domain, slotId: targetSlotId },
+          toEnvelopeDraftV41(seeded, 1),
+          { expectedRev: 0 },
+        );
+        if (cas.status !== 'COMMITTED') {
+          showToast(`切换角色写入被拒绝（${cas.errorCode ?? cas.status}）`, 'error');
+          return;
+        }
+        hydratedSession = seeded;
+        targetRev = cas.committedRev ?? 1;
+      }
+    } else if (shared) {
+      hydratedSession = {
+        ...hydratedSession,
+        itemSequence: Math.max(hydratedSession.itemSequence, shared.minItemSequence),
+        stash: shared.sharedStash,
+        grail: mergeGrailUnion(domain, hydratedSession.grail, shared.sharedGrail),
+      };
+    }
+
+    const nextLive = createBoundV41LiveSession({
+      initialSession: { ...hydratedSession, rev: targetRev },
+      adapter,
+    });
+    attachDomainVaultSync(nextLive);
+    if (shared) {
+      const syncRes = await nextLive.commitIntent({
+        kind: 'sync_host_meta_v41',
+        expectedRev: nextLive.getSession().rev,
+        sharedStash: shared.sharedStash,
+        sharedGrail: mergeGrailUnion(domain, nextLive.getSession().grail, shared.sharedGrail),
+        minItemSequence: shared.minItemSequence,
+      });
+      if (!syncRes.ok) {
+        showToast(`同步同域共享仓库失败（${syncRes.errorCode ?? syncRes.status}）`, 'error');
+        return;
+      }
+    }
+    resetV41MainInventoryUiState();
+    setGlobalV41Session(nextLive);
     await syncV41HeroProgressionFromHostSlotV4(sl);
     refreshAllV41Dom();
-    return;
+  } finally {
+    _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
   }
-
-  const shared = captureSameDomainSharedAssets(domain, sl.slotId, true);
-  const adapter = getGlobalV41Storage();
-  let hydratedSession = createFreshPioneerSessionV41({
-    accountId: 'local_pioneer',
-    domain,
-    slotId: targetSlotId,
-    heroName: String(sl.heroName || '先驱'),
-    build: buildFreshSpecForHostMastery(String(sl.primaryMastery || 'zealot_penitent'), String(sl.charBuild?.doctrine || 'A')),
-    seed: generateFreshHeroSeedV41(),
-    createdLogicalMs: Date.now(),
-  });
-  let targetRev = 0;
-
-  if (adapter) {
-    const loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: targetSlotId });
-    if (loaded.envelope) {
-      hydratedSession = sessionFromEnvelopeV41(loaded.envelope);
-      targetRev = loaded.envelope.rev;
-    } else {
-      const seeded = shared
-        ? {
-            ...hydratedSession,
-            itemSequence: Math.max(hydratedSession.itemSequence, shared.minItemSequence),
-            stash: shared.sharedStash,
-            grail: mergeGrailUnion(domain, hydratedSession.grail, shared.sharedGrail),
-          }
-        : hydratedSession;
-      const cas = await adapter.commitSlotCas(
-        { accountId: 'local_pioneer', domain, slotId: targetSlotId },
-        toEnvelopeDraftV41(seeded, 1),
-        { expectedRev: 0 },
-      );
-      hydratedSession = seeded;
-      targetRev = cas.committedRev ?? 1;
-    }
-  } else if (shared) {
-    hydratedSession = {
-      ...hydratedSession,
-      itemSequence: Math.max(hydratedSession.itemSequence, shared.minItemSequence),
-      stash: shared.sharedStash,
-      grail: mergeGrailUnion(domain, hydratedSession.grail, shared.sharedGrail),
-    };
-  }
-
-  const nextLive = new V41LiveSession({
-    initialSession: { ...hydratedSession, rev: targetRev },
-    catalog: FORMAL_CATALOG_V41,
-    gateway: adapter ? makeGatewayForAdapter(adapter) : null,
-  });
-  attachDomainVaultSync(nextLive);
-  if (shared) {
-    await nextLive.commitIntent({
-      kind: 'sync_host_meta_v41',
-      expectedRev: nextLive.getSession().rev,
-      sharedStash: shared.sharedStash,
-      sharedGrail: mergeGrailUnion(domain, nextLive.getSession().grail, shared.sharedGrail),
-      minItemSequence: shared.minItemSequence,
-    });
-  }
-  resetV41MainInventoryUiState();
-  setGlobalV41Session(nextLive);
-  await syncV41HeroProgressionFromHostSlotV4(sl);
-  refreshAllV41Dom();
 }
 
 export async function deleteSingleHeroEverywhereV41(targetHostSlotId: string): Promise<boolean> {
@@ -498,130 +579,107 @@ export async function deleteSingleHeroEverywhereV41(targetHostSlotId: string): P
   const slotObj = ChronicleRuntime.slots.find((s: any) => s && s.slotId === targetHostSlotId);
   if (!slotObj) return false;
 
-  const heroName = String(slotObj.heroName || '先驱');
-  const domain: SaveDomainV4 = slotObj.realm === 'hardcore' ? 'expert' : 'normal';
-  const v41SlotId = resolveV41SlotIdForHostSlot(domain, targetHostSlotId);
-  const adapter = getGlobalV41Storage();
-  if (adapter?.deleteSlot) {
-    await adapter.deleteSlot({ accountId: 'local_pioneer', domain, slotId: v41SlotId });
-  }
-
-  ChronicleRuntime.slots = ChronicleRuntime.slots.filter((s: any) => s && s.slotId !== targetHostSlotId);
-  const remainingSameDomain = ChronicleRuntime.slots.filter(
-    (s: any) => s && !s.isStandbyPreview && (s.realm === 'hardcore' ? 'expert' : 'normal') === domain,
-  );
-  if (remainingSameDomain.length === 0) {
-    delete _domainVaultByDomain[domain];
-    if (adapter?.wipeAllSlots) await adapter.wipeAllSlots(domain);
-  }
-
-  if (ChronicleRuntime.slots.length > 0) {
-    const nextPick = ChronicleRuntime.slots.find((s: any) => !s.isFallenHardcore) || ChronicleRuntime.slots[0];
-    ChronicleRuntime.activeSlotId = nextPick.slotId;
-    ChronicleRuntime.loadSlotIntoLiveGame(nextPick.slotId, false);
-    await ChronicleRuntime.flushToIdb?.(true);
-    await switchOrSyncActiveHostSlotToV41();
-    if (typeof SanctuaryBuildAndCodex !== 'undefined') {
-      SanctuaryBuildAndCodex.campfirePreviewSlotId = nextPick.slotId;
-      SanctuaryBuildAndCodex.renderCampfireSelectorUI?.();
-    }
-  } else {
-    ChronicleRuntime.activeSlotId = null;
-    await ChronicleRuntime.wipeAllChronicleData?.();
-    const blank = new V41LiveSession({
-      initialSession: createFreshPioneerSessionV41({
-        accountId: 'local_pioneer',
-        domain: 'normal',
-        slotId: 'v41_normal_slot_1',
-        heroName: '暮火新先驱',
-        build: buildFreshSpecForHostMastery('zealot_penitent', 'A'),
-        seed: generateFreshHeroSeedV41(),
-      }),
-      catalog: FORMAL_CATALOG_V41,
-      gateway: adapter ? makeGatewayForAdapter(adapter) : null,
-    });
-    resetV41MainInventoryUiState();
-    setGlobalV41Session(blank);
-    if (typeof SanctuaryBuildAndCodex !== 'undefined') {
-      SanctuaryBuildAndCodex.campfireMode = 'first_sight';
-      SanctuaryBuildAndCodex.campfireWizardStep = 1;
-      SanctuaryBuildAndCodex.openCampfireHall?.();
-    }
-  }
-  showToast(`已删除角色【${heroName}】`, 'gold');
-  refreshAllV41Dom();
-  return true;
-}
-
-export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<void> {
-  const adapter = getGlobalV41Storage();
-  const curDomain: SaveDomainV4 = getActiveV41LiveSession()?.getSession().domain ?? 'normal';
-  _armedArchiveWipeKind = null;
-
-  if (scope === 'all') {
-    delete _domainVaultByDomain.normal;
-    delete _domainVaultByDomain.expert;
-    if (adapter?.wipeAllSlots) await adapter.wipeAllSlots();
-    if (typeof localStorage !== 'undefined') {
-      for (const k of Object.keys(localStorage)) {
-        if (k.startsWith('pd:v41:')) localStorage.removeItem(k);
+  _uninterruptibleMutationDepth += 1;
+  try {
+    const heroName = String(slotObj.heroName || '先驱');
+    const domain: SaveDomainV4 = slotObj.realm === 'hardcore' ? 'expert' : 'normal';
+    const v41SlotId = resolveV41SlotIdForHostSlot(domain, targetHostSlotId);
+    const adapter = getGlobalV41Storage();
+    if (adapter?.deleteSlot) {
+      try {
+        await adapter.deleteSlot({ accountId: 'local_pioneer', domain, slotId: v41SlotId });
+      } catch {
+        showToast('删除角色被拒绝：当前窗口无存档写权', 'error');
+        return false;
       }
     }
-    if (typeof ChronicleRuntime !== 'undefined') {
-      await ChronicleRuntime.wipeAllChronicleData?.();
-    }
-    const blank = new V41LiveSession({
-      initialSession: createFreshPioneerSessionV41({
-        accountId: 'local_pioneer',
-        domain: 'normal',
-        slotId: 'v41_normal_slot_1',
-        heroName: '暮火新先驱',
-        build: buildFreshSpecForHostMastery('zealot_penitent', 'A'),
-        seed: generateFreshHeroSeedV41(),
-      }),
-      catalog: FORMAL_CATALOG_V41,
-      gateway: adapter ? makeGatewayForAdapter(adapter) : null,
-    });
-    resetV41MainInventoryUiState();
-    setGlobalV41Session(blank);
-    closeV41CampfireOverlay();
-    if (typeof SanctuaryBuildAndCodex !== 'undefined') {
-      SanctuaryBuildAndCodex.campfireMode = 'first_sight';
-      SanctuaryBuildAndCodex.campfireWizardStep = 1;
-      SanctuaryBuildAndCodex.openCampfireHall?.();
-    }
-    const banner = document.getElementById('v41ArchiveStatusBanner');
-    if (banner) banner.textContent = '已彻底删除全部本地存档与公共仓库，重置至初见篝火。';
-    showToast('已彻底清空全部本地存档，可重新创建先驱！', 'gold');
-    refreshAllV41Dom();
-    return;
-  }
 
-  // Wipe current domain only
-  delete _domainVaultByDomain[curDomain];
-  if (adapter?.wipeAllSlots) await adapter.wipeAllSlots(curDomain);
-  if (typeof ChronicleRuntime !== 'undefined' && Array.isArray(ChronicleRuntime.slots)) {
-    const targetRealm = curDomain === 'expert' ? 'hardcore' : 'softcore';
-    ChronicleRuntime.slots = ChronicleRuntime.slots.filter((s: any) => s && s.realm !== targetRealm);
+    ChronicleRuntime.slots = ChronicleRuntime.slots.filter((s: any) => s && s.slotId !== targetHostSlotId);
+    const remainingSameDomain = ChronicleRuntime.slots.filter(
+      (s: any) => s && !s.isStandbyPreview && (s.realm === 'hardcore' ? 'expert' : 'normal') === domain,
+    );
+    if (remainingSameDomain.length === 0) {
+      delete _domainVaultByDomain[domain];
+      if (adapter?.wipeAllSlots) await adapter.wipeAllSlots(domain);
+    }
+
     if (ChronicleRuntime.slots.length > 0) {
-      const nextPick = ChronicleRuntime.slots[0];
+      const nextPick = ChronicleRuntime.slots.find((s: any) => !s.isFallenHardcore) || ChronicleRuntime.slots[0];
       ChronicleRuntime.activeSlotId = nextPick.slotId;
       ChronicleRuntime.loadSlotIntoLiveGame(nextPick.slotId, false);
       await ChronicleRuntime.flushToIdb?.(true);
       await switchOrSyncActiveHostSlotToV41();
+      if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+        SanctuaryBuildAndCodex.campfirePreviewSlotId = nextPick.slotId;
+        SanctuaryBuildAndCodex.renderCampfireSelectorUI?.();
+      }
     } else {
+      ChronicleRuntime.activeSlotId = null;
       await ChronicleRuntime.wipeAllChronicleData?.();
-      const blank = new V41LiveSession({
+      const blank = createBoundV41LiveSession({
         initialSession: createFreshPioneerSessionV41({
           accountId: 'local_pioneer',
-          domain: curDomain,
-          slotId: curDomain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1',
+          domain: 'normal',
+          slotId: 'v41_normal_slot_1',
           heroName: '暮火新先驱',
           build: buildFreshSpecForHostMastery('zealot_penitent', 'A'),
           seed: generateFreshHeroSeedV41(),
         }),
-        catalog: FORMAL_CATALOG_V41,
-        gateway: adapter ? makeGatewayForAdapter(adapter) : null,
+        adapter,
+      });
+      resetV41MainInventoryUiState();
+      setGlobalV41Session(blank);
+      if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+        SanctuaryBuildAndCodex.campfireMode = 'first_sight';
+        SanctuaryBuildAndCodex.campfireWizardStep = 1;
+        SanctuaryBuildAndCodex.openCampfireHall?.();
+      }
+    }
+    showToast(`已删除角色【${heroName}】`, 'gold');
+    refreshAllV41Dom();
+    return true;
+  } finally {
+    _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
+  }
+}
+
+export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<void> {
+  _uninterruptibleMutationDepth += 1;
+  try {
+    const adapter = getGlobalV41Storage();
+    const curDomain: SaveDomainV4 = getActiveV41LiveSession()?.getSession().domain ?? 'normal';
+    _armedArchiveWipeKind = null;
+
+    if (scope === 'all') {
+      if (adapter?.wipeAllSlots) {
+        try {
+          await adapter.wipeAllSlots();
+        } catch {
+          showToast('清空存档被拒绝：当前窗口无存档写权', 'error');
+          return;
+        }
+      }
+      if (typeof ChronicleRuntime !== 'undefined') {
+        const hostWiped = await ChronicleRuntime.wipeAllChronicleData?.();
+        if (hostWiped === false) return;
+      }
+      delete _domainVaultByDomain.normal;
+      delete _domainVaultByDomain.expert;
+      if (typeof localStorage !== 'undefined') {
+        for (const k of Object.keys(localStorage)) {
+          if (k.startsWith('pd:v41:')) localStorage.removeItem(k);
+        }
+      }
+      const blank = createBoundV41LiveSession({
+        initialSession: createFreshPioneerSessionV41({
+          accountId: 'local_pioneer',
+          domain: 'normal',
+          slotId: 'v41_normal_slot_1',
+          heroName: '暮火新先驱',
+          build: buildFreshSpecForHostMastery('zealot_penitent', 'A'),
+          seed: generateFreshHeroSeedV41(),
+        }),
+        adapter,
       });
       resetV41MainInventoryUiState();
       setGlobalV41Session(blank);
@@ -631,13 +689,62 @@ export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<
         SanctuaryBuildAndCodex.campfireWizardStep = 1;
         SanctuaryBuildAndCodex.openCampfireHall?.();
       }
+      const banner = document.getElementById('v41ArchiveStatusBanner');
+      if (banner) banner.textContent = '已彻底删除全部本地存档与公共仓库，重置至初见篝火。';
+      showToast('已彻底清空全部本地存档，可重新创建先驱！', 'gold');
+      refreshAllV41Dom();
+      return;
     }
+
+    if (adapter?.wipeAllSlots) {
+      try {
+        await adapter.wipeAllSlots(curDomain);
+      } catch {
+        showToast('清空当前域存档被拒绝：当前窗口无存档写权', 'error');
+        return;
+      }
+    }
+    delete _domainVaultByDomain[curDomain];
+    if (typeof ChronicleRuntime !== 'undefined' && Array.isArray(ChronicleRuntime.slots)) {
+      const targetRealm = curDomain === 'expert' ? 'hardcore' : 'softcore';
+      ChronicleRuntime.slots = ChronicleRuntime.slots.filter((s: any) => s && s.realm !== targetRealm);
+      if (ChronicleRuntime.slots.length > 0) {
+        const nextPick = ChronicleRuntime.slots[0];
+        ChronicleRuntime.activeSlotId = nextPick.slotId;
+        ChronicleRuntime.loadSlotIntoLiveGame(nextPick.slotId, false);
+        await ChronicleRuntime.flushToIdb?.(true);
+        await switchOrSyncActiveHostSlotToV41();
+      } else {
+        await ChronicleRuntime.wipeAllChronicleData?.();
+        const blank = createBoundV41LiveSession({
+          initialSession: createFreshPioneerSessionV41({
+            accountId: 'local_pioneer',
+            domain: curDomain,
+            slotId: curDomain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1',
+            heroName: '暮火新先驱',
+            build: buildFreshSpecForHostMastery('zealot_penitent', 'A'),
+            seed: generateFreshHeroSeedV41(),
+          }),
+          adapter,
+        });
+        resetV41MainInventoryUiState();
+        setGlobalV41Session(blank);
+        closeV41CampfireOverlay();
+        if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+          SanctuaryBuildAndCodex.campfireMode = 'first_sight';
+          SanctuaryBuildAndCodex.campfireWizardStep = 1;
+          SanctuaryBuildAndCodex.openCampfireHall?.();
+        }
+      }
+    }
+    const domZh = curDomain === 'expert' ? '专家模式' : '普通模式';
+    const banner = document.getElementById('v41ArchiveStatusBanner');
+    if (banner) banner.textContent = `已清空【${domZh}】存档与公共仓库。`;
+    showToast(`已清空【${domZh}】全部角色与公共仓库！`, 'gold');
+    refreshAllV41Dom();
+  } finally {
+    _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
   }
-  const domZh = curDomain === 'expert' ? '专家模式' : '普通模式';
-  const banner = document.getElementById('v41ArchiveStatusBanner');
-  if (banner) banner.textContent = `已清空【${domZh}】存档与公共仓库。`;
-  showToast(`已清空【${domZh}】全部角色与公共仓库！`, 'gold');
-  refreshAllV41Dom();
 }
 
 function exposeGlobalV41Hooks(): void {
@@ -652,22 +759,282 @@ function exposeGlobalV41Hooks(): void {
   }
 }
 
-export async function initOrRestoreV41BrowserSession(): Promise<void> {
-  resetV41MainInventoryUiState();
-  exposeGlobalV41Hooks();
-  const v41 = getActiveV41LiveSession();
-  if (v41) {
-    attachDomainVaultSync(v41);
-    registerActiveV41SessionForHostV4(v41);
-    const res = await v41.reloadFromGateway();
-    if (res.ok && v41.getSession().rev >= 1) {
-      recordDomainVaultFromSession(v41);
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter()) {
-        syncHostHeroFromV41Session(false, false);
+export interface V41BrowserRestoreResult {
+  readonly ok: boolean;
+  readonly status: 'RESTORED' | 'EMPTY_NO_HERO' | 'READ_ERROR' | 'CORRUPT' | 'SUMMARY_MISMATCH';
+  readonly domain: SaveDomainV4;
+  readonly v41SlotId: string;
+  readonly v41Rev: number;
+  readonly errorCode?: string;
+  readonly message?: string;
+  readonly summaryMismatch?: boolean;
+}
+
+async function hydrateDomainVaultsFromPersistedSlots(adapter: IV41StorageAdapter): Promise<void> {
+  resetDomainVaultCacheV41();
+  if (typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) return;
+  for (const domain of ['normal', 'expert'] as const) {
+    const domainHostSlots = ChronicleRuntime.slots.filter(
+      (s: any) => s && !s.isStandbyPreview && (s.realm === 'hardcore' ? 'expert' : 'normal') === domain,
+    );
+    if (domainHostSlots.length === 0) continue;
+    const preferredV41SlotId = readAuthoritativeDomainSlotFromHostRealm(domain);
+    let chosenStash: readonly EquipmentInstanceV41[] | null = null;
+    let chosenScoreSeq = -1;
+    let chosenScoreRev = -1;
+    let unionGrail: GrailDomainLedgerV41 | null = null;
+    let maxSeq = 0;
+
+    for (const hs of domainHostSlots) {
+      const sid = resolveV41SlotIdForHostSlot(domain, hs.slotId);
+      const loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: sid });
+      if (loaded.status !== 'OK' || !loaded.envelope) continue;
+      const env = loaded.envelope;
+      const cleanStash = dedupeEquipmentByUid(env.stash);
+      unionGrail = unionGrail ? mergeGrailUnion(domain, unionGrail, env.grail) : env.grail;
+      maxSeq = Math.max(maxSeq, env.itemSequence, extractMaxUidSeq(cleanStash), extractMaxUidSeq(env.inventory));
+      const isPreferred = Boolean(preferredV41SlotId && sid === preferredV41SlotId);
+      const isNewer =
+        env.itemSequence > chosenScoreSeq ||
+        (env.itemSequence === chosenScoreSeq && env.rev >= chosenScoreRev);
+      if (isPreferred || (!preferredV41SlotId && isNewer) || chosenStash === null) {
+        chosenStash = cleanStash;
+        chosenScoreSeq = isPreferred ? Number.MAX_SAFE_INTEGER : env.itemSequence;
+        chosenScoreRev = isPreferred ? Number.MAX_SAFE_INTEGER : env.rev;
       }
     }
-    refreshAllV41Dom();
+    if (chosenStash !== null && unionGrail) {
+      _domainVaultByDomain[domain] = {
+        sharedStash: chosenStash,
+        sharedGrail: unionGrail,
+        maxItemSequence: maxSeq,
+      };
+    }
   }
+}
+
+export function buildCurrentTabLeaseHandoffSummary(): TabLeaseHandoffSummaryV41 {
+  const hasHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.hasActiveCharacter();
+  const activeHostSlot = hasHero ? ChronicleRuntime.getActiveSlot() : null;
+  const activeV41 = getActiveV41LiveSession()?.getSession() ?? null;
+  const domain: SaveDomainV4 = activeHostSlot
+    ? (activeHostSlot.realm === 'hardcore' ? 'expert' : 'normal')
+    : (activeV41?.domain ?? 'normal');
+  const v41SlotId = activeHostSlot
+    ? resolveV41SlotIdForHostSlot(domain, activeHostSlot.slotId)
+    : (activeV41?.slotId ?? (domain === 'expert' ? 'v41_expert_slot_1' : 'v41_normal_slot_1'));
+  return {
+    accountId: activeV41?.accountId ?? 'local_pioneer',
+    activeHostSlotId: hasHero ? String(ChronicleRuntime.activeSlotId || activeHostSlot?.slotId || '') : '',
+    hasActiveCharacter: hasHero,
+    domain,
+    v41SlotId,
+    v41Rev: hasHero ? (activeV41?.rev ?? 0) : 0,
+    hostCrc32: typeof ChronicleRuntime !== 'undefined' ? String(ChronicleRuntime.lastCrc32 || '00000000') : '00000000',
+    unclaimedOfflineSeconds: typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0,
+    savedAtMs: Date.now(),
+  };
+}
+
+function checkHandoffSummaryMatch(
+  summary: TabLeaseHandoffSummaryV41,
+  actual: {
+    readonly hasHero: boolean;
+    readonly activeHostSlotId: string;
+    readonly hostCrc32: string;
+    readonly domain: SaveDomainV4;
+    readonly v41SlotId: string;
+    readonly v41Rev: number;
+  },
+): string | null {
+  if (summary.hasActiveCharacter !== actual.hasHero) {
+    return `角色名册状态不符（期望 hasHero=${summary.hasActiveCharacter}，实际 ${actual.hasHero}）`;
+  }
+  if (summary.hostCrc32 && actual.hostCrc32 !== summary.hostCrc32) {
+    return `宿主存档校验值不符（期望 ${summary.hostCrc32}，实际 ${actual.hostCrc32}）`;
+  }
+  if (!summary.hasActiveCharacter) return null;
+  if (summary.activeHostSlotId !== actual.activeHostSlotId) {
+    return `活动角色槽不符（期望 ${summary.activeHostSlotId}，实际 ${actual.activeHostSlotId}）`;
+  }
+  if (summary.domain !== actual.domain || summary.v41SlotId !== actual.v41SlotId) {
+    return `V4.1 槽映射不符（期望 ${summary.domain}/${summary.v41SlotId}，实际 ${actual.domain}/${actual.v41SlotId}）`;
+  }
+  if (actual.v41Rev < summary.v41Rev) {
+    return `V4.1 存档版本过旧（期望 >= #${summary.v41Rev}，实际 #${actual.v41Rev}）`;
+  }
+  return null;
+}
+
+async function restoreActiveV41Once(
+  adapter: IV41StorageAdapter | null,
+  handoffSummary: TabLeaseHandoffSummaryV41 | null,
+): Promise<{
+  readonly result: V41BrowserRestoreResult;
+  readonly liveSession: V41LiveSession | null;
+}> {
+  const hasHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.hasActiveCharacter();
+  const activeHostSlot = hasHero ? ChronicleRuntime.getActiveSlot() : null;
+  const domain: SaveDomainV4 = activeHostSlot && !activeHostSlot.isStandbyPreview
+    ? (activeHostSlot.realm === 'hardcore' ? 'expert' : 'normal')
+    : 'normal';
+  const targetSlotId = activeHostSlot && !activeHostSlot.isStandbyPreview
+    ? resolveV41SlotIdForHostSlot(domain, activeHostSlot.slotId)
+    : 'v41_normal_slot_1';
+  const hostCrc32 = typeof ChronicleRuntime !== 'undefined' ? String(ChronicleRuntime.lastCrc32 || '00000000') : '00000000';
+
+  if (adapter) {
+    try {
+      await hydrateDomainVaultsFromPersistedSlots(adapter);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || 'V41_VAULT_READ_ERROR');
+      return {
+        liveSession: null,
+        result: { ok: false, status: 'READ_ERROR', domain, v41SlotId: targetSlotId, v41Rev: 0, errorCode: msg, message: msg },
+      };
+    }
+  }
+
+  if (!hasHero) {
+    const mismatch = handoffSummary
+      ? checkHandoffSummaryMatch(handoffSummary, {
+          hasHero: false, activeHostSlotId: '', hostCrc32, domain: 'normal', v41SlotId: targetSlotId, v41Rev: 0,
+        })
+      : null;
+    if (mismatch) {
+      return {
+        liveSession: null,
+        result: {
+          ok: false, status: 'SUMMARY_MISMATCH', domain, v41SlotId: targetSlotId, v41Rev: 0,
+          errorCode: 'HANDOFF_SUMMARY_MISMATCH', message: mismatch, summaryMismatch: true,
+        },
+      };
+    }
+    const existing = getActiveV41LiveSession();
+    if (existing) {
+      existing.bindWriteTokenCapturer(captureSessionWriteTokenCheck);
+      attachDomainVaultSync(existing);
+    }
+    return {
+      liveSession: existing,
+      result: { ok: true, status: 'EMPTY_NO_HERO', domain, v41SlotId: targetSlotId, v41Rev: existing?.getSession().rev ?? 0 },
+    };
+  }
+
+  if (!adapter) {
+    const existing = getActiveV41LiveSession();
+    if (existing) existing.bindWriteTokenCapturer(captureSessionWriteTokenCheck);
+    return {
+      liveSession: existing,
+      result: { ok: true, status: 'RESTORED', domain, v41SlotId: targetSlotId, v41Rev: existing?.getSession().rev ?? 0 },
+    };
+  }
+
+  let loaded: Awaited<ReturnType<IV41StorageAdapter['loadSlot']>>;
+  try {
+    loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: targetSlotId });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err || 'V41_LOAD_ERROR');
+    return {
+      liveSession: null,
+      result: { ok: false, status: 'READ_ERROR', domain, v41SlotId: targetSlotId, v41Rev: 0, errorCode: msg, message: msg },
+    };
+  }
+
+  if (loaded.status === 'READONLY_RECOVERY') {
+    return {
+      liveSession: null,
+      result: {
+        ok: false, status: 'CORRUPT', domain, v41SlotId: targetSlotId, v41Rev: 0,
+        errorCode: loaded.errorCode ?? 'V41_SLOT_CORRUPT',
+        message: `存档槽 ${targetSlotId} 校验损坏（${loaded.errorCode ?? 'READONLY_RECOVERY'}），已暂停启动以防覆盖。`,
+      },
+    };
+  }
+
+  const actualRev = loaded.envelope?.rev ?? 0;
+  if (handoffSummary) {
+    const mismatch = checkHandoffSummaryMatch(handoffSummary, {
+      hasHero: true,
+      activeHostSlotId: String(ChronicleRuntime.activeSlotId || activeHostSlot?.slotId || ''),
+      hostCrc32,
+      domain,
+      v41SlotId: targetSlotId,
+      v41Rev: actualRev,
+    });
+    if (mismatch) {
+      return {
+        liveSession: null,
+        result: {
+          ok: false, status: 'SUMMARY_MISMATCH', domain, v41SlotId: targetSlotId, v41Rev: actualRev,
+          errorCode: 'HANDOFF_SUMMARY_MISMATCH', message: mismatch, summaryMismatch: true,
+        },
+      };
+    }
+  }
+
+  if (loaded.status === 'OK' && loaded.envelope) {
+    const restoredSession = sessionFromEnvelopeV41(loaded.envelope);
+    const live = createBoundV41LiveSession({ initialSession: restoredSession, adapter });
+    return {
+      liveSession: live,
+      result: { ok: true, status: 'RESTORED', domain, v41SlotId: targetSlotId, v41Rev: restoredSession.rev },
+    };
+  }
+
+  // Host has active character, V41 slot is cleanly EMPTY (e.g. cold host-only save): hydrate in memory without blindly overwriting disk if handoff expected rev > 0.
+  const fresh = createFreshPioneerSessionV41({
+    accountId: 'local_pioneer',
+    domain,
+    slotId: targetSlotId,
+    heroName: String(activeHostSlot?.heroName || '先驱'),
+    build: buildFreshSpecForHostMastery(String(activeHostSlot?.primaryMastery || 'zealot_penitent'), String(activeHostSlot?.charBuild?.doctrine || 'A')),
+    seed: generateFreshHeroSeedV41(),
+    createdLogicalMs: Date.now(),
+  });
+  const live = createBoundV41LiveSession({ initialSession: fresh, adapter });
+  return {
+    liveSession: live,
+    result: { ok: true, status: 'RESTORED', domain, v41SlotId: targetSlotId, v41Rev: 0 },
+  };
+}
+
+export async function initOrRestoreV41BrowserSession(
+  handoffSummary: TabLeaseHandoffSummaryV41 | null = null,
+): Promise<V41BrowserRestoreResult> {
+  resetV41MainInventoryUiState();
+  exposeGlobalV41Hooks();
+  const adapter = getGlobalV41Storage();
+
+  let attempt = await restoreActiveV41Once(adapter, handoffSummary);
+  if (!attempt.result.ok && attempt.result.summaryMismatch && handoffSummary) {
+    // §3.1 #5: Re-read once on summary mismatch before pausing with recovery prompt.
+    if (typeof ChronicleRuntime !== 'undefined' && typeof ChronicleRuntime.init === 'function') {
+      const hostRetry = await ChronicleRuntime.init();
+      if (hostRetry && !hostRetry.ok) {
+        return {
+          ok: false,
+          status: hostRetry.status === 'CORRUPT' ? 'CORRUPT' : 'READ_ERROR',
+          domain: handoffSummary.domain,
+          v41SlotId: handoffSummary.v41SlotId,
+          v41Rev: 0,
+          errorCode: hostRetry.errorCode,
+          message: `重读宿主存档失败：${hostRetry.errorCode ?? hostRetry.status}`,
+        };
+      }
+    }
+    attempt = await restoreActiveV41Once(adapter, handoffSummary);
+  }
+
+  if (!attempt.result.ok) {
+    return attempt.result;
+  }
+
+  if (attempt.liveSession) {
+    setGlobalV41Session(attempt.liveSession);
+  }
+  refreshAllV41Dom();
+  return attempt.result;
 }
 
 export function bindV41SanctuaryUiEvents(): void {
@@ -769,19 +1136,25 @@ export function bindV41SanctuaryUiEvents(): void {
       const cas = await adapter.commitSlotCas({ accountId: 'local_pioneer', domain, slotId }, toEnvelopeDraftV41(fresh, 1), { expectedRev: 0 });
       if (cas.status === 'COMMITTED') {
         committedRev = 1;
-      } else if (cas.currentRev !== undefined) {
+      } else if (cas.status === 'STALE_REV' && cas.currentRev !== undefined) {
         const casOverwrite = await adapter.commitSlotCas(
           { accountId: 'local_pioneer', domain, slotId },
           toEnvelopeDraftV41(fresh, cas.currentRev + 1),
           { expectedRev: cas.currentRev },
         );
+        if (casOverwrite.status !== 'COMMITTED') {
+          showToast(`创建角色落盘被拒绝（${casOverwrite.errorCode ?? casOverwrite.status}）`, 'error');
+          return;
+        }
         committedRev = casOverwrite.committedRev ?? cas.currentRev + 1;
+      } else {
+        showToast(`创建角色落盘被拒绝（${cas.errorCode ?? cas.status}）`, 'error');
+        return;
       }
     }
-    const nextLive = new V41LiveSession({
+    const nextLive = createBoundV41LiveSession({
       initialSession: { ...fresh, rev: committedRev },
-      catalog: FORMAL_CATALOG_V41,
-      gateway: adapter ? makeGatewayForAdapter(adapter) : null,
+      adapter,
     });
     resetV41MainInventoryUiState();
     setGlobalV41Session(nextLive);
@@ -811,44 +1184,48 @@ export function bindV41SanctuaryUiEvents(): void {
   document.getElementById('btnV41ImportArchiveCode')?.addEventListener('click', async () => {
     const v41 = getActiveV41LiveSession();
     if (!v41) return;
-    const raw = ((document.getElementById('txtV41ArchiveCode') as HTMLTextAreaElement | null)?.value || '').trim();
-    const banner = document.getElementById('v41ArchiveStatusBanner');
-    const curSess = v41.getSession();
-    const coord = { accountId: curSess.accountId, domain: curSess.domain, slotId: curSess.slotId };
-    const decoded = decodeArchiveCodeToEnvelopeV41(raw, coord);
-    if (!decoded.ok || !decoded.envelope) {
-      const msg = decoded.isUnsupportedSchema
-        ? `[UNSUPPORTED_SAVE_SCHEMA] V4.1 全新开档：拒绝导入旧版本或非 V4.1 存档（原会话零改动）`
-        : `[${decoded.errorCode ?? 'ARCHIVE_REJECTED'}] 存档校验失败，已拒绝导入（原会话零改动）`;
-      if (banner) banner.textContent = msg;
-      showToast(msg, 'warn');
-      return;
-    }
-    const adapter = getGlobalV41Storage();
-    let targetRev = decoded.envelope.rev;
-    if (adapter) {
-      const existing = await adapter.loadSlot(coord);
-      const expRev = existing.envelope?.rev ?? 0;
-      targetRev = expRev + 1;
-      const cas = await adapter.commitSlotCas(
-        coord,
-        toEnvelopeDraftV41(sessionFromEnvelopeV41(decoded.envelope), targetRev),
-        { expectedRev: expRev },
-      );
-      if (cas.status !== 'COMMITTED') {
-        if (banner) banner.textContent = `[${cas.errorCode ?? cas.status}] 存档落盘被拒绝`;
+    _uninterruptibleMutationDepth += 1;
+    try {
+      const raw = ((document.getElementById('txtV41ArchiveCode') as HTMLTextAreaElement | null)?.value || '').trim();
+      const banner = document.getElementById('v41ArchiveStatusBanner');
+      const curSess = v41.getSession();
+      const coord = { accountId: curSess.accountId, domain: curSess.domain, slotId: curSess.slotId };
+      const decoded = decodeArchiveCodeToEnvelopeV41(raw, coord);
+      if (!decoded.ok || !decoded.envelope) {
+        const msg = decoded.isUnsupportedSchema
+          ? `[UNSUPPORTED_SAVE_SCHEMA] V4.1 全新开档：拒绝导入旧版本或非 V4.1 存档（原会话零改动）`
+          : `[${decoded.errorCode ?? 'ARCHIVE_REJECTED'}] 存档校验失败，已拒绝导入（原会话零改动）`;
+        if (banner) banner.textContent = msg;
+        showToast(msg, 'warn');
         return;
       }
+      const adapter = getGlobalV41Storage();
+      let targetRev = decoded.envelope.rev;
+      if (adapter) {
+        const existing = await adapter.loadSlot(coord);
+        const expRev = existing.envelope?.rev ?? 0;
+        targetRev = expRev + 1;
+        const cas = await adapter.commitSlotCas(
+          coord,
+          toEnvelopeDraftV41(sessionFromEnvelopeV41(decoded.envelope), targetRev),
+          { expectedRev: expRev },
+        );
+        if (cas.status !== 'COMMITTED') {
+          if (banner) banner.textContent = `[${cas.errorCode ?? cas.status}] 存档落盘被拒绝`;
+          return;
+        }
+      }
+      const nextLive = createBoundV41LiveSession({
+        initialSession: { ...sessionFromEnvelopeV41(decoded.envelope), rev: targetRev },
+        adapter,
+      });
+      setGlobalV41Session(nextLive);
+      syncHostHeroFromV41Session(true, false);
+      if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (版本 #${targetRev})`;
+      refreshAllV41Dom();
+    } finally {
+      _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
     }
-    const nextLive = new V41LiveSession({
-      initialSession: { ...sessionFromEnvelopeV41(decoded.envelope), rev: targetRev },
-      catalog: FORMAL_CATALOG_V41,
-      gateway: adapter ? makeGatewayForAdapter(adapter) : null,
-    });
-    setGlobalV41Session(nextLive);
-    syncHostHeroFromV41Session(true, false);
-    if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (版本 #${targetRev})`;
-    refreshAllV41Dom();
   });
 
   document.getElementById('stageRecentDropsBar')?.addEventListener(

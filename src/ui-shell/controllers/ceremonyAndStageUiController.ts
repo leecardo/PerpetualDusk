@@ -40,6 +40,7 @@ import { countV41BagAutoEquipUpgrades } from './v41EquipCompareAndSmartWear';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { syncV41RulesSummaryBadgeDom } from './v41MainInventoryController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
+import { isTabLeaseActiveForClocks, isTabLeaseOverlayBlocking } from './v41TabLeaseUiController';
 
 export function syncLootFilterControlsUI() {
   const wChk = document.querySelector<HTMLInputElement>('#chkFilterWhite');
@@ -1586,8 +1587,9 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     });
 
-    // 监听浏览器/移动端 WebView 前后台切换与锁屏：切后台立即原子落盘防杀进程丢档，回前台通过统一离线账本单次核销离线收益
+    // 监听浏览器/移动端 WebView 前后台切换与锁屏：仅当前持锁 ACTIVE 会话按既有规则记录心跳、保存与单次核销离线收益
     document.addEventListener('visibilitychange', () => {
+      if (!isTabLeaseActiveForClocks()) return;
       if (document.hidden) {
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           if (ChronicleRuntime.v3Session) {
@@ -1598,7 +1600,8 @@ export function attachStageAndChronicleUiExtensions(): void {
           ChronicleRuntime.flushToIdb(true);
         }
       } else {
-        if (typeof SoundFx !== 'undefined' && SoundFx.enabled && SoundFx.ctx && SoundFx.ctx.state === 'suspended') {
+        if (!isTabLeaseActiveForClocks()) return;
+        if (typeof SoundFx !== 'undefined' && SoundFx.enabled && !SoundFx.suspendedByTabLease && SoundFx.ctx && SoundFx.ctx.state === 'suspended') {
           SoundFx.ctx.resume().catch(() => {});
         }
         this.lastPulseMs = performance.now();
@@ -1611,14 +1614,16 @@ export function attachStageAndChronicleUiExtensions(): void {
             const resumeSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
             if (resumeSec >= 5) {
               this.catchUpCount += 1;
-              settleOfflineSecondsIntoV41V4(resumeSec, ChronicleRuntime);
+              void settleOfflineSecondsIntoV41V4(resumeSec, ChronicleRuntime);
               this.claimRealOfflineRewards();
             }
           }
         }
       }
     });
-    window.addEventListener('pagehide', () => {
+    window.addEventListener('pagehide', (ev: PageTransitionEvent) => {
+      if (ev?.persisted || !isTabLeaseActiveForClocks()) return;
+      if ((globalThis as any).PerpetualDuskV41?.tabLeaseCoordinator) return;
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
         ChronicleRuntime.flushToIdb(true);
       }
@@ -1815,6 +1820,7 @@ export const Stage9Runtime: any = {
 
     // 桌面端全局无冲突热键路由（v51：统一顶层弹窗 Z 栈 Esc 逐层收起、遮罩防穿透与 0 角色防呆）
     window.addEventListener('keydown', e => {
+      if (isTabLeaseOverlayBlocking() || !isTabLeaseActiveForClocks()) return;
       if (e.ctrlKey || e.metaKey) return;
       const isOpenEl = (id) => {
         const el = document.getElementById(id);

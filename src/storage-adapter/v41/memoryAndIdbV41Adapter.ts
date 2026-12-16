@@ -184,6 +184,8 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
         }
       };
       cursorReq.onerror = () => reject(cursorReq.error);
+      tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
+      tx.onabort = () => reject(tx.error ?? new Error('IDB_READ_TX_ABORTED'));
     });
   }
 
@@ -211,8 +213,10 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
           for (const [k, v] of map.entries()) st.put(v, k);
         }
       };
+      cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB_RW_CURSOR_ERROR'));
       tx.oncomplete = () => resolve(out);
-      tx.onerror = () => reject(tx.error);
+      tx.onerror = () => reject(tx.error ?? new Error('IDB_RW_TX_ERROR'));
+      tx.onabort = () => reject(tx.error ?? new Error('IDB_RW_TX_ABORTED'));
     });
   }
 }

@@ -221,24 +221,48 @@ export function decodeAndValidateChronicleArchiveV4(
   };
 }
 
+export type RollingRestoreResultV4 =
+  | { readonly restored: true; readonly status: 'RESTORED'; readonly bundle: RollingBufferBundle }
+  | { readonly restored: false; readonly status: 'CONFIRMED_EMPTY' | 'READ_ERROR' | 'CORRUPT'; readonly errorCode?: string };
+
 export async function tryRestoreRollingBuffersV4(
   adapter: IStorageAdapter,
-): Promise<{ readonly restored: true; readonly bundle: RollingBufferBundle } | { readonly restored: false }> {
-  const bA = await adapter.loadRollingBuffer('A');
-  const bB = await adapter.loadRollingBuffer('B');
-  const verify = (b: RollingBufferBundle | null): b is RollingBufferBundle => {
-    if (!b || !Array.isArray(b.slots) || !isPlainRecord(b.realms) || !isPlainRecord(b.itemsLedger)) return false;
+): Promise<RollingRestoreResultV4> {
+  const loadOne = async (tag: 'A' | 'B') => {
+    if (typeof adapter.loadRollingBufferDetailed === 'function') {
+      return adapter.loadRollingBufferDetailed(tag);
+    }
+    try {
+      const b = await adapter.loadRollingBuffer(tag);
+      return b ? ({ status: 'OK', bundle: b } as const) : ({ status: 'EMPTY' } as const);
+    } catch (err) {
+      return { status: 'READ_ERROR', errorCode: err instanceof Error ? err.message : 'ROLLING_READ_ERROR' } as const;
+    }
+  };
+  const rA = await loadOne('A');
+  const rB = await loadOne('B');
+  const verify = (res: Awaited<ReturnType<typeof loadOne>>): RollingBufferBundle | null => {
+    if (res.status !== 'OK') return null;
+    const b = res.bundle;
+    if (!b || !Array.isArray(b.slots) || !isPlainRecord(b.realms) || !isPlainRecord(b.itemsLedger)) return null;
     const raw = JSON.stringify({
       slots: b.slots,
       realms: b.realms,
       itemsLedger: b.itemsLedger,
       activeSlotId: b.activeSlotId,
     });
-    return crc32HexV4(raw) === b.checksumCrc32;
+    return crc32HexV4(raw) === b.checksumCrc32 ? b : null;
   };
-  const okA = verify(bA);
-  const okB = verify(bB);
-  const chosen = okA && okB ? (bA.savedAt >= bB.savedAt ? bA : bB) : okA ? bA : okB ? bB : null;
-  if (!chosen) return { restored: false };
-  return { restored: true, bundle: chosen };
+  const okA = verify(rA);
+  const okB = verify(rB);
+  const chosen = okA && okB ? (okA.savedAt >= okB.savedAt ? okA : okB) : okA ? okA : okB ? okB : null;
+  if (chosen) return { restored: true, status: 'RESTORED', bundle: chosen };
+  if (rA.status === 'READ_ERROR' || rB.status === 'READ_ERROR') {
+    const errCode = rA.status === 'READ_ERROR' ? rA.errorCode : (rB as { readonly errorCode: string }).errorCode;
+    return { restored: false, status: 'READ_ERROR', errorCode: errCode };
+  }
+  if (rA.status !== 'EMPTY' || rB.status !== 'EMPTY') {
+    return { restored: false, status: 'CORRUPT', errorCode: 'ROLLING_BUFFER_CRC_OR_JSON_CORRUPT' };
+  }
+  return { restored: false, status: 'CONFIRMED_EMPTY' };
 }
