@@ -28,6 +28,7 @@ import {
   settleWaveLootIntoV41SessionV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
+import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 const ACT_MONSTER_ROSTER: Readonly<Record<number, readonly string[]>> = {
@@ -241,7 +242,9 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   const doctrine = String(kit?.doctrine || sl?.charBuild?.doctrine || 'A');
   const decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive);
   const skKey = decision.skKey;
-  const totalF = Math.max(6, Math.min(20, calcMasteryActionFrames(skKey, heroSt, Boolean(kit?.isCaster))));
+  const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
+  const baseF = calcMasteryActionFrames(skKey, heroSt, Boolean(kit?.isCaster));
+  const totalF = Math.max(5, Math.min(22, baseF + (brFeel?.frameDelta ?? 0)));
   const actionF = Math.max(3, Math.floor(totalF * 0.55));
   const skSpec = kit?.skills?.[skKey] || kit?.skills?.chain_light || { name: '专精主攻', mana: 4 };
   c.hero.state = 'casting';
@@ -263,17 +266,18 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     c.queuedManualSkill = null;
     const manaCost = Math.min(14, Math.max(0, Number(skSpec.mana) ?? 4));
     if (c.hero.mana >= manaCost) c.hero.mana -= manaCost;
-    const hitTargets = alive.slice(0, Math.max(1, Math.min(alive.length, decision.targetCount)));
+    const effTargetCap = Math.max(1, decision.targetCount + (skKey === 'chain_light' ? (brFeel?.extraTargets ?? 0) : 0));
+    const hitTargets = alive.slice(0, Math.max(1, Math.min(alive.length, effTargetCap)));
     for (const tgt of hitTargets) {
       if (skKey === 'curse_lr') tgt.lowerResistTicks = 150;
       const rawHit = computeHeroSkillHitDamage(sl, heroSt, kit, hitTargets.length > 1);
-      const dmg = Math.max(8, Math.round(rawHit * decision.damageMult));
+      const dmg = Math.max(8, Math.round(rawHit * decision.damageMult * (brFeel?.damageMult ?? 1)));
       tgt.hp = Math.max(0, tgt.hp - dmg);
       tgt._hitFlashFrames = 4;
       heroDmgSum += dmg;
     }
     const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, heroDmgSum);
-    const leech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0));
+    const leech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0) + (brFeel?.leechBonusPct ?? 0));
     if (leech > 0 && heroDmgSum > 0) {
       c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + heroDmgSum * (leech / 100) * 0.35));
     }
@@ -316,7 +320,8 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
 }
 
 function stepEnemyCounterAndPotions(c: any, chronicle: any, sl: any, heroSt: any, alive: any[]): boolean {
-  const drMult = 1 - Math.min(0.5, Math.max(0, Number(heroSt.damage_reduced_pct || 0)) / 100);
+  const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
+  const drMult = 1 - Math.min(0.55, Math.max(0, Number(heroSt.damage_reduced_pct || 0) + brDr) / 100);
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
     e.elapsed = (e.elapsed || 0) + 1;

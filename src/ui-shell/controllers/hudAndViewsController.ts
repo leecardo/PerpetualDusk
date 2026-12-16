@@ -29,7 +29,7 @@ import {
   calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
   getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
   getMercBuybackCost, getGambitThresholdMeta, resolveRunewordModifierRange,
-  getMasteryPluginV2, getPrimaryDoctrineV2
+  getMasteryPluginV2, getPrimaryDoctrineV2, getActiveSlotBranchProfileV4
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
@@ -578,12 +578,18 @@ export function renderBattleDynamic() {
         if (docNow === 'C') {
           stateHtml = `🐺 野兽统御 · 猎手印记层数: ${pStk}/3 · 自然护盾: ${c.hero.absorbShield || 0} · 群兽奔袭: ${(c.packStampedeCd || 0) > 0 ? `协同冲锋中(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★奔袭就绪'}`;
         } else if (docNow === 'B') {
-          stateHtml = `🐾 野性变形 · 兽击撕裂建势: ${pStk}/3 · 兽心护盾: ${c.hero.absorbShield || 0} · 狂袭震地: ${(c.packStampedeCd || 0) > 0 ? `余震(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可震地'}`;
+          const druBr = getActiveSlotBranchProfileV4(cr?.getActiveSlot?.());
+          const formBanner = druBr?.branch === 'R' ? '🐻 撼地巨熊形态 (+14%物免·裂地重掌)' : druBr?.branch === 'L' ? '🐺 猎血狼人形态 (-2帧疾爪·嗜血连袭)' : '🐾 野性变形 (满10点可选狼/熊)';
+          stateHtml = `${formBanner} · 建势层数: ${pStk}/3 · 兽心护盾: ${c.hero.absorbShield || 0}`;
         } else {
           stateHtml = `🌪 自然灾变 · 龙卷风径建势: ${pStk}/3 · 灾变风盾: ${c.hero.absorbShield || 0} · 火山地裂: ${(c.packStampedeCd || 0) > 0 ? `持续灼烧(${(c.packStampedeCd / 25).toFixed(1)}s)` : '★可爆发'}`;
         }
       }
-      return `<div class="px-2 py-1 rounded bg-stone-950/90 border border-stone-800 text-[10px] mono-num text-amber-200/90">${stateHtml}</div>`;
+      const activeBrHud = getActiveSlotBranchProfileV4(cr?.getActiveSlot?.());
+      const brTagHtml = activeBrHud && !(mk === 'primal_druid' && docNow === 'B')
+        ? `<span class="mr-1.5 px-1.5 py-0.2 rounded bg-amber-950/90 border border-amber-500/60 text-amber-200 font-bold">${activeBrHud.icon} ${activeBrHud.titleZh}</span>`
+        : '';
+      return `<div class="px-2 py-1 rounded bg-stone-950/90 border border-stone-800 text-[10px] mono-num text-amber-200/90">${brTagHtml}${stateHtml}</div>`;
     })()}
     ${(() => {
       const ig = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot()?.ironGolem : null;

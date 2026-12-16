@@ -31,6 +31,7 @@ import {
   selectMountedFifthSlotOskillV2,
   syncSlotCharBuildV2,
 } from '../v4/hostSession/shellMasteryProjectionV4';
+import { getActiveSlotBranchProfileV4 } from '../v4/hostSession/v4BranchIdentityV4';
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
@@ -1970,19 +1971,26 @@ export function getActiveMasteryKit() {
     const isPack = mCode === '2A' || mCode === '8C';
     const isMart = !isCaster;
     const fxSource = ov || baseKit;
-    const mkSk = (baseSk: any, v4Slot: any, roleLabel: string) => ({
+    const activeSl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)))
+      ? ChronicleRuntime.getActiveSlot()
+      : null;
+    const brProf = activeSl ? getActiveSlotBranchProfileV4(activeSl) : null;
+    const mkSk = (baseSk: any, v4Slot: any, roleLabel: string, morphedName?: string) => {
+      const dispName = morphedName || v4Slot.name;
+      return {
       ...baseSk,
       id: v4Slot.id,
-      name: v4Slot.name,
+      name: dispName,
       role: roleLabel,
       mana: v4Slot.manaCost ?? baseSk?.mana ?? 4,
       cdTicks: v4Slot.cooldownTicks ?? 0,
-      gambit: `${v4Slot.name}（${v4Slot.summary}）`,
+      gambit: `${dispName}（${v4Slot.summary}）`,
       effectFn: (rk: number) => `${v4Slot.summary} · 当前投入加成 +${(Math.max(0, rk) * 6).toFixed(0)}%`,
-    });
+      };
+    };
     return {
       ...baseKit,
-      kitTitle: `${plug.name} · ${v2Doc.name}`,
+      kitTitle: brProf ? `${plug.name} · ${v2Doc.name}【${brProf.titleZh}】` : `${plug.name} · ${v2Doc.name}`,
       fxStyle: fxSource.fxStyle,
       fxColor: fxSource.fxColor,
       fxCore: fxSource.fxCore,
@@ -1996,10 +2004,10 @@ export function getActiveMasteryKit() {
       doctrine: v2Doc.code,
       masteryCodeV4: mCode,
       skills: {
-        curse_lr: mkSk(ov?.util0 || baseKit.skills.curse_lr, v2Doc.slots.ward, '战术技 [T]'),
-        static_field: mkSk(ov?.util1 || baseKit.skills.static_field, v2Doc.slots.core, '建势/攒能 [P]'),
-        chain_light: mkSk(ov?.aoe || baseKit.skills.chain_light, v2Doc.slots.aoe, '核心释放 [Q]'),
-        light_bolt: mkSk(ov?.single || baseKit.skills.light_bolt, v2Doc.slots.single, '终极形态 [U]'),
+        curse_lr: mkSk(ov?.util0 || baseKit.skills.curse_lr, v2Doc.slots.ward, '战术技 [T]', brProf?.skillNames.T),
+        static_field: mkSk(ov?.util1 || baseKit.skills.static_field, v2Doc.slots.core, '建势/攒能 [P]', brProf?.skillNames.P),
+        chain_light: mkSk(ov?.aoe || baseKit.skills.chain_light, v2Doc.slots.aoe, '核心释放 [Q]', brProf?.skillNames.Q),
+        light_bolt: mkSk(ov?.single || baseKit.skills.light_bolt, v2Doc.slots.single, '终极形态 [U]', brProf?.skillNames.U),
       },
     };
   }

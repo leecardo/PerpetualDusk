@@ -9,7 +9,6 @@ import { Game } from '../../state.js';
 import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
-  type ClassIdV4,
   type DifficultyTierV4,
   type EquipmentInstanceV41,
   type HeroEquipSlotV41,
@@ -30,6 +29,7 @@ import {
   type V41LiveSession,
 } from '../itemization/index.js';
 import { EMPTY_EQUIPPED_TEMPLATE_V4 } from './shellChronicleStateSyncV4.js';
+import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
 
@@ -74,17 +74,6 @@ const HERO_SLOT_TO_HOST: Readonly<Record<HeroEquipSlotV41, string>> = Object.fre
 const MERC_SLOT_TO_HOST: Readonly<Record<MercEquipSlotV41, string>> = Object.freeze({
   mercWeapon: 'merc_weapon', mercHelm: 'merc_helm', mercArmor: 'merc_armor',
 });
-
-const HOST_PRI_TO_CLASS_AND_PREFIX: Readonly<Record<string, { readonly classId: ClassIdV4; readonly num: string }>> = {
-  storm_sorcery: { classId: 'c1_elementalist', num: '1' },
-  necrotic_artifice: { classId: 'c2_necromancer', num: '2' },
-  horadric_arcanist: { classId: 'c3_astromancer', num: '3' },
-  zealot_penitent: { classId: 'c4_bloodsworn', num: '4' },
-  holy_crusader: { classId: 'c5_paladin', num: '5' },
-  shadow_assassin: { classId: 'c6_assassin', num: '6' },
-  valkyrie_ranger: { classId: 'c7_ranger', num: '7' },
-  primal_druid: { classId: 'c8_druid', num: '8' },
-};
 
 const CATEGORY_TO_PAPERDOLL_BASE: Readonly<Record<ItemBaseCategoryV41, string>> = Object.freeze({
   one_hand_sword: 'phase_blade', one_hand_axe: 'dimensional_blade', scepter: 'flail',
@@ -282,50 +271,12 @@ async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
     sess = v41.getSession();
   }
 
-  const hostLevel = Math.max(1, Math.min(99, Math.floor(Number(sl.level || 1))));
-  const hostAttrs = sl.build?.attrs ?? {};
-  const nextAlloc = {
-    str: Math.max(0, Math.floor(Number(hostAttrs.str || 0))),
-    dex: Math.max(0, Math.floor(Number(hostAttrs.dex || 0))),
-    vit: Math.max(0, Math.floor(Number(hostAttrs.vit || 0))),
-    ene: Math.max(0, Math.floor(Number(hostAttrs.ene || 0))),
-  };
-  const mapInfo = HOST_PRI_TO_CLASS_AND_PREFIX[sl.primaryMastery];
-  const rawDoc = String(sl.charBuild?.doctrine || sl.build?.doctrine || sl.charBuildV2?.priDoctrine || sl.charBuildV2?.doctrine || 'A').toUpperCase();
-  const supportsC = mapInfo?.num === '4' || mapInfo?.num === '8';
-  const docChar = rawDoc === 'C' && supportsC ? 'C' : rawDoc === 'B' ? 'B' : 'A';
-  const nextMasteryId = mapInfo ? `${mapInfo.num}${docChar}` : sess.build.primaryMasteryId;
-  const nextClassId = mapInfo ? mapInfo.classId : sess.build.primaryClassId;
-
-  const priSk = sl.build?.priSkills ?? {};
-  const nextPriPts = {
-    P: Math.min(20, Math.max(0, Math.floor(Number(priSk.light_bolt ?? sess.build.primaryPoints.P)))),
-    Q: Math.min(20, Math.max(0, Math.floor(Number(priSk.chain_light ?? sess.build.primaryPoints.Q)))),
-    T: Math.min(12, Math.max(0, Math.floor(Number(priSk.curse_lr ?? sess.build.primaryPoints.T)))),
-    U: Math.min(12, Math.max(0, Math.floor(Number(priSk.static_field ?? sess.build.primaryPoints.U)))),
-  };
-
-  const curAlloc = sess.build.allocatedAttributes;
-  const curPts = sess.build.primaryPoints;
-  if (
-    hostLevel !== sess.build.level ||
-    nextMasteryId !== sess.build.primaryMasteryId ||
-    nextAlloc.str !== curAlloc.str || nextAlloc.dex !== curAlloc.dex ||
-    nextAlloc.vit !== curAlloc.vit || nextAlloc.ene !== curAlloc.ene ||
-    nextPriPts.P !== curPts.P || nextPriPts.Q !== curPts.Q ||
-    nextPriPts.T !== curPts.T || nextPriPts.U !== curPts.U
-  ) {
+  const { nextBuild, changed } = computeSyncedV4BuildFromHostSlotV4(sl, sess.build);
+  if (changed) {
     await commit({
       kind: 'town_update_build',
       expectedRev: sess.rev,
-      nextBuild: {
-        ...sess.build,
-        level: hostLevel,
-        primaryClassId: nextClassId,
-        primaryMasteryId: nextMasteryId,
-        primaryPoints: nextPriPts,
-        allocatedAttributes: nextAlloc,
-      },
+      nextBuild,
       confirmDisableRisk: true,
     });
   }

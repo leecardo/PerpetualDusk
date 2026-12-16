@@ -13,3 +13,5 @@ export * from './masteries/secondaryAndKeystone/index.js';
 export * from './uiProjection/index.js';
 export * from './hostSession/index.js';
 export { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from './masteries/c2_necromancer/undeadCommand2A.js';
+export * from './hostSession/v4BranchIdentityV4.js';
+export * from './hostSession/v41BuildSyncHelperV4.js';

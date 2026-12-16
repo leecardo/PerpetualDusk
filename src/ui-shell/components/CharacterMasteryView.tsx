@@ -299,13 +299,15 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           {/* 主专精面板 */}
           <div id="charPrimaryTreeContainer" className="space-y-3">
             <div id="priDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            <div id="priBranchSwitchBar"></div>
             <div id="primarySkillTreeGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           </div>
 
           {/* 副专精面板（同位切换，不上下堆叠两棵树） */}
           <div id="charSecondaryTreeContainer" className="hidden space-y-3">
+            <div id="secModeSwitchBar"></div>
             <p id="secKeystoneAwakenHint" className="text-xs text-[#9C907E]">
-              6 点一阶觉醒 → 18 点二阶显化 → 24/35 上限（仅基础投入点解锁基石与转伤）
+              6 点一阶觉醒 → 18 点二阶显化 → 24 点上限（仅基础投入点解锁契印与转伤）
             </p>
             <div id="secDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             <div id="secManifestStatusCard" className="p-2.5 bg-[#1B1814] border border-[#332C23] text-xs"></div>

@@ -81,7 +81,6 @@ async function verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width) {
   const s6B = globalThis.PerpetualDuskV41.session;
   await s6B.commitIntent({ kind: 'claim_starter_provision', expectedRev: s6B.getSession().rev });
 
-  // Verify bag count sync immediately after starter provision (must NOT stay stuck at 0/48!)
   mod.UiShell.renderHud();
   mod.UiShell.switchMainTab('battle');
   mod.UiShell.renderBattleDynamic();
@@ -127,7 +126,6 @@ async function verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width) {
   const heroCardText = doc.getElementById('heroBattleCard').textContent;
   assert.equal(/\b[1-8][ABC]/.test(heroCardText), false, 'Battle hero card must not leak 1A..8C route prefixes');
 
-  // Stage-7 InvariantAuditorCore must run cleanly with zero legacy JSON dependencies
   const auditRes = mod.CoreSim.InvariantAuditorCore.runInvariantAudit(true);
   assert.equal(auditRes.ok, true, `InvariantAuditorCore failed: ${JSON.stringify(auditRes.checks)}`);
 }
@@ -136,7 +134,6 @@ async function verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc) {
   const s = globalThis.PerpetualDuskV41.session;
   assert.equal(mod.CoreSim.BAG_CAPACITY_V41, 48);
 
-  // Toggling #btnQuickToggleLootFilter on & off must keep white-trash auto-salvage active
   const quickFltBtn = doc.getElementById('btnQuickToggleLootFilter');
   await quickFltBtn.click();
   await quickFltBtn.click();
@@ -145,7 +142,6 @@ async function verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc) {
   let nextClaim = (s.getSession().claimWatermark || 0) + 1000;
   const stashBefore = (s.getSession().stash ?? []).length;
 
-  // 1) Initial map areaLevel = 6 (D1..D2): 160 drops with live filter -> 0 Uniques/Sets/MIs, 0 0~1-soc whites in bag, >=2-soc RW bases auto-stashed, bag never exceeds 48!
   for (let w = 0; w < 160; w++) {
     await s.commitIntent({
       kind: 'settle_wave_loot_v41',
@@ -184,7 +180,6 @@ async function verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc) {
     assert.equal(mod.CoreSim.isValuableRunewordBaseV41(bIt), true);
   }
 
-  // 2) Act 1 Boss (areaLevel = 10): must never drop Act 2/3 items (渴血断界斧 / 白骨君王短杖 / 脉冲星辉短杖)
   const forbiddenEarlyIds = new Set(['v41_mi_crimson_cleaver', 'v41_uniq_bone_sovereign', 'v41_uniq_c3_pulsar_wand']);
   let rng = mod.CoreSim.createRngStreamsV4(0x51a71010);
   let lp = { normalUniqueMissCount: 0, highRuneMissCount: 0 };
@@ -203,7 +198,6 @@ async function verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc) {
 
 async function verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width) {
   const s = globalThis.PerpetualDuskV41.session;
-  // Hard 48-bag limit when bag is full, and HUD/Inventory stay synced to 48
   let fillGuard = 0;
   while (s.getSession().inventory.length < 48) {
     assert.ok(++fillGuard <= 50, 'Fill loop guard exceeded');
@@ -229,7 +223,6 @@ async function verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width) {
   assert.equal(doc.getElementById('bagCountLabel').textContent, '48');
   assert.equal(doc.getElementById('bagMaxCapLabel').textContent, '48');
 
-  // Verify stash sharing without duplication across heroes
   const testUid = s.getSession().inventory[0].itemUid;
   await s.commitIntent({ kind: 'deposit_stash_v41', expectedRev: s.getSession().rev, itemUids: [testUid] });
   doc.getElementById('inpV41HeroName').value = width <= 390 ? '校验游侠' : '防复制校验游侠';
@@ -238,6 +231,85 @@ async function verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width) {
   await doc.getElementById('btnV41CreateFreshHero').click();
   const sB = globalThis.PerpetualDuskV41.session;
   assert.equal(sB.getSession().stash.filter((x) => x.itemUid === testUid).length, 1);
+}
+
+async function verifyDruidWolfBearBranchesInheritanceAndExpertise(mod, doc, width) {
+  await doc.getElementById('btnOpenCampfireHall').click();
+  doc.getElementById('inpV41HeroName').value = width <= 390 ? '荒野变形师' : '德鲁伊狼熊试玩';
+  doc.getElementById('selV41Domain').value = 'normal';
+  doc.getElementById('selV41MasteryId').value = '8B';
+  await doc.getElementById('btnV41CreateFreshHero').click();
+
+  mod.UiShell.switchMainTab('character');
+  mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
+
+  const brTeaser = doc.getElementById('priBranchSwitchBar').textContent;
+  assert.ok(brTeaser.includes('解锁进度 0 / 10 点') && brTeaser.includes('猎血狼人形态') && brTeaser.includes('撼地巨熊形态'));
+  assert.equal(doc.querySelector('[data-switch-branch="L"]'), null);
+
+  const sl = globalThis.ChronicleRuntime.getActiveSlot();
+  sl.level = 28;
+  await mod.CoreSim.syncV41HeroProgressionFromHostSlotV4(sl);
+  mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
+
+  const ultBtn5 = Array.from(doc.getElementById('primarySkillTreeGrid').querySelectorAll('[data-alloc-amt="5"]')).find((el) => el.getAttribute('data-skill-idx') === '5');
+  assert.ok(ultBtn5, 'Expected Route-B ultimate +5 button');
+  for (let k = 0; k < 4; k++) await ultBtn5.click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sl.charBuild.priSkills[5], 15, 'Ultimate slot U must cap at 15 matching V4_POINT_BUDGET.slotCaps.U');
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().build.primaryPoints.U, 15);
+
+  const btnWolf = doc.querySelector('[data-switch-branch="L"]');
+  const btnBear = doc.querySelector('[data-switch-branch="R"]');
+  assert.ok(btnWolf && btnBear, 'Expected L & R branch cards after 10+ primary points');
+
+  await btnWolf.click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().build.branchChoice, 'L');
+  assert.ok(doc.getElementById('primarySkillTreeGrid').textContent.includes('狂狼四连袭'));
+  const wolfPd = (globalThis.StageBridge || mod.CoreSim.StageBridge).computeHero8BitPaperDollProfile();
+  assert.equal(wolfPd.spriteKey, 'druid_werewolf');
+  assert.equal(wolfPd.formLabel, '猎血狼人形态');
+  assert.equal((globalThis.StageBridge || mod.CoreSim.StageBridge).resolveUnitAssetKey({ kind: 'sorc', mastery: 'primal_druid', doctrine: 'B', branchChoice: 'L', skillKind: 'light_bolt' }), 'druid_werewolf');
+  assert.equal((globalThis.StageBridge || mod.CoreSim.StageBridge).resolveUnitAssetKey({ kind: 'sorc', mastery: 'primal_druid', doctrine: 'B', branchChoice: 'L', skillKind: 'chain_light' }), 'druid_werewolf');
+
+  await doc.querySelector('[data-switch-branch="R"]').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().build.branchChoice, 'R');
+  assert.ok(doc.getElementById('primarySkillTreeGrid').textContent.includes('裂地熊震'));
+  const bearPd = (globalThis.StageBridge || mod.CoreSim.StageBridge).computeHero8BitPaperDollProfile();
+  assert.equal(bearPd.spriteKey, 'druid_werebear');
+  assert.equal(bearPd.formLabel, '撼地巨熊形态');
+  assert.equal((globalThis.StageBridge || mod.CoreSim.StageBridge).resolveUnitAssetKey({ kind: 'sorc', mastery: 'primal_druid', doctrine: 'B', branchChoice: 'R', skillKind: 'chain_light' }), 'druid_werebear');
+  assert.equal((globalThis.StageBridge || mod.CoreSim.StageBridge).resolveUnitAssetKey({ kind: 'sorc', mastery: 'primal_druid', doctrine: 'B', branchChoice: 'R', skillKind: 'static_field' }), 'druid_werebear');
+
+  mod.UiShell.switchMainTab('battle');
+  mod.UiShell.renderBattleDynamic();
+  assert.ok(doc.getElementById('tacticalActiveSkillStrip').textContent.includes('裂地熊震'));
+  assert.ok(doc.getElementById('heroBattleCard').textContent.includes('撼地巨熊形态'));
+  mod.UiShell.switchMainTab('character');
+  mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
+
+  await doc.querySelector('[data-char-tree-toggle="secondary"]').click();
+  const inhBtns = doc.querySelectorAll('[data-switch-sec-inh]');
+  assert.ok(inhBtns.length >= 2, 'Expected >=2 selectable inheritance choices on Secondary Mastery');
+  const secondInhId = inhBtns[1].getAttribute('data-switch-sec-inh');
+  await inhBtns[1].click();
+  await new Promise((r) => setTimeout(r, 15));
+
+  await doc.querySelector('[data-switch-sec-mode="class_expertise"]').click();
+  await new Promise((r) => setTimeout(r, 15));
+  await Array.from(doc.getElementById('secondarySkillTreeGrid').querySelectorAll('[data-alloc-amt="5"]')).find((el) => el.getAttribute('data-skill-idx') === '0').click();
+  await Array.from(doc.getElementById('secondarySkillTreeGrid').querySelectorAll('[data-alloc-amt="5"]')).find((el) => el.getAttribute('data-skill-idx') === '3').click();
+  await new Promise((r) => setTimeout(r, 25));
+
+  const syncedBuild = globalThis.PerpetualDuskV41.session.getSession().build;
+  assert.equal(syncedBuild.secondary.kind, 'class_expertise');
+  await mod.CoreSim.syncV41HeroProgressionFromHostSlotV4(sl);
+  const syncedAfter = globalThis.PerpetualDuskV41.session.getSession().build;
+  const secPtsSum = syncedAfter.secondaryPoints.r + syncedAfter.secondaryPoints.t + syncedAfter.secondaryPoints.inh + syncedAfter.secondaryPoints.k;
+  assert.ok(secPtsSum >= 6, `Expected >=6 synced secondary pts, got ${JSON.stringify({ secSkills: sl.charBuild.secSkills, sp: syncedAfter.secondaryPoints, pools: mod.CoreSim.BuildSynergyCore.getPointPools(sl) })}`);
+  assert.ok(secondInhId);
 }
 
 async function verifyCampfireDeleteHeroAndWipeAllSaves(doc, width) {
@@ -283,7 +355,6 @@ async function verifyCampfireDeleteHeroAndWipeAllSaves(doc, width) {
 
 async function verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(mod, doc) {
   const s = globalThis.PerpetualDuskV41.session;
-  // Ensure hero has starter gear equipped and at least 1 extra item in bag + 1 auto-stashed base in stash
   let claimSeq = s.getSession().claimWatermark + 5000;
   for (let i = 0; i < 35; i++) {
     await s.commitIntent({
@@ -304,7 +375,6 @@ async function verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(m
   const bagCard = doc.getElementById('inventoryItemsGrid').querySelector('[data-v41-select-uid]');
   assert.ok(bagCard, 'Expected at least 1 item card with [data-v41-select-uid] in #inventoryItemsGrid');
 
-  // 1) Mouseover hover tooltip must appear with item details & equipped comparison
   mod.UiShell.HoradricHoverTooltip._lastPointerType = 'mouse';
   mod.UiShell.HoradricHoverTooltip.showForEvent({ target: bagCard, clientX: 240, clientY: 200 });
   const tipEl = doc.getElementById('horadricHoverTooltip');
@@ -312,14 +382,12 @@ async function verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(m
   assert.ok(tipEl.textContent.includes('与当前在身装备属性对比') && tipEl.textContent.includes('对比在身'), 'Hover tooltip must show equipped comparison');
   mod.UiShell.HoradricHoverTooltip.hide();
 
-  // 2) Left-clicking bag card must update #itemInspectorBox with equipped comparison & single-item salvage button
   await bagCard.click();
   const inspText = doc.getElementById('itemInspectorBox').textContent;
   assert.ok(inspText.includes('与当前在身装备属性对比') && inspText.includes('对比在身'), 'Left Inspector must display equipped comparison');
   const salvBtn = doc.getElementById('itemInspectorBox').querySelector('[data-v41-salvage-one]');
   assert.ok(salvBtn, 'Left Inspector must provide direct single-item [data-v41-salvage-one] button');
 
-  // Test 1-click salvage on a normal/magic/rare transition item
   const bagLenBeforeSalv = s.getSession().inventory.length;
   const uidToSalv = bagCard.getAttribute('data-v41-select-uid');
   const targetIt = s.getSession().inventory.find((x) => x.itemUid === uidToSalv);
@@ -328,19 +396,16 @@ async function verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(m
     assert.equal(s.getSession().inventory.length, bagLenBeforeSalv - 1, '1-click single salvage must remove transition item and refund currency');
   }
 
-  // 3) Auto-stashed >=2-soc Runeword base in Shared Stash must be directly visible & craftable in Workshop (#selV41WsTargetItem)
   const stashedBase = (s.getSession().stash ?? []).find((x) => x.rarity === 'normal' && x.sockets.length >= 2);
   if (stashedBase) {
     mod.UiShell.switchMainTab('workshop');
     mod.UiShell.renderAll();
     const wsTargetText = doc.getElementById('selV41WsTargetItem')?.textContent || '';
     assert.ok(wsTargetText.includes('[共享仓库]'), 'Horadric Altar target selector must include [共享仓库] auto-stashed bases');
-    // Verify progressive Altar hides irrelevant parameter dropdowns on W04 socket craft
     await doc.getElementById('wsNavBtn_cube_socket').click();
     assert.equal(doc.getElementById('wsParamWrapAffixOrGem').classList.contains('hidden'), true);
     assert.equal(doc.getElementById('wsParamWrapRuneOrJewel').classList.contains('hidden'), true);
   }
-  // 4) Battle screen 1-click Gambit posture switch updates slot posture & live combat AI
   mod.UiShell.switchMainTab('battle');
   const speedBtn = doc.getElementById('battleGambitQuickBar')?.querySelector('[data-gambit-preset="speed"]');
   assert.ok(speedBtn, 'Expected 1-click [data-gambit-preset="speed"] on Battle screen');
@@ -362,6 +427,7 @@ export async function verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRoute
   await verifyValuableBaseAutoStashAndEarlyDropGates(mod, doc);
   await verifyHoverTooltipInspectorCompareStashWorkshopAndSingleSalvage(mod, doc);
   await verifyHard48BagCapacityAndZeroStashDuplication(mod, doc, width);
+  await verifyDruidWolfBearBranchesInheritanceAndExpertise(mod, doc, width);
   await verifyCampfireDeleteHeroAndWipeAllSaves(doc, width);
   assertZeroDomAndCanvasLeaks(doc.body, `${width}:playtest-r3-all-8-fixes`);
 }

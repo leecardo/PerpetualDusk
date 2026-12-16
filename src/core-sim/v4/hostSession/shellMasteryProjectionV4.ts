@@ -62,6 +62,7 @@ export interface ProjectedSecondaryDoctrineViewV4 {
   infusionTag: string;
   conversionElement: string;
   transmutationSummary: string;
+  inheritanceChoices?: Array<{ id: string; label: string; desc: string }>;
   passiveNodes: Array<{ id: string; slotIndex: 0 | 1 | 2; name: string; desc: string; maxRank: 12; modifiers: any[] }>;
   crossSkill: any;
   manifestation: any;
@@ -257,6 +258,11 @@ function buildSecondaryDoctrineView(code: string, sm: SecondaryMasteryDefinition
     infusionTag: infTag,
     conversionElement: convElem,
     transmutationSummary: transSummary,
+    inheritanceChoices: inhList.map((x) => ({
+      id: x.choiceId,
+      label: x.label,
+      desc: x.replacesSlot ? `替代并重塑 [${x.replacesSlot}] 槽战术技能` : x.requiresCompanionOrMercenary ? '与随从/召唤物协同触发战阵支援' : '副修满 6 点觉醒，随主攻周期触发跨职秘技',
+    })),
     passiveNodes: [0, 1, 2].map((idx) => {
       const rc = sm.resonanceChoices[idx];
       const ch = sm.transmutationChannels[idx % sm.transmutationChannels.length];
@@ -342,9 +348,13 @@ export function getPrimaryDoctrineV2(masteryId: string, code = 'A'): ProjectedPr
   return plug.doctrines[code] ?? plug.doctrines.A;
 }
 
-export function getSecondaryDoctrineV2(masteryId: string, code = 'A'): ProjectedSecondaryDoctrineViewV4 {
+export function getSecondaryDoctrineV2(masteryId: string, code = 'A', selectedInhId?: string | null): ProjectedSecondaryDoctrineViewV4 {
   const plug = getMasteryPluginV2(masteryId);
-  return plug.secDoctrines[code] ?? plug.secDoctrines.A;
+  const base = plug.secDoctrines[code] ?? plug.secDoctrines.A;
+  if (!selectedInhId || !base.inheritanceChoices?.length) return base;
+  const pick = base.inheritanceChoices.find((x) => x.id === selectedInhId);
+  if (!pick || pick.id === base.crossSkill.id) return base;
+  return { ...base, crossSkill: { ...base.crossSkill, id: pick.id, name: `传承·${pick.label}` } };
 }
 
 export function getDualClassTitleV4(priMastery: string, secMastery: string): string {

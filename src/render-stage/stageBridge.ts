@@ -16,7 +16,8 @@ import {
   getActiveDamageProfile, getActiveMasteryKit, getActiveDoctrineCode, getHeroAggregatedStats,
   getMercAggregatedStats, getActiveMercSpec, getActiveDifficultySpec,
   findItemAnywhere, calcEnemyEffectiveLightRes, getActiveMasteryKey,
-  BuildSynergyCore, Stage6Runtime, uid
+  BuildSynergyCore, Stage6Runtime, uid,
+  getActiveSlotBranchProfileV4, resolveEffectiveBranchChoiceV4
 } from '../core-sim';
 import { ChronicleRuntime, MonsterEcologyRuntime, Stage7Runtime, Stage8Runtime } from '../core-sim/v4/hostSession/shellRuntimeFacadeV4';
 import { renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
@@ -836,12 +837,12 @@ export const RealStageBridge: any = {
     if (u.summonKey) return u.summonKey;
     if (u.kind === 'sorc') {
       if (u.mastery === 'primal_druid' && u.doctrine === 'B') {
-        return (u.skillKind === 'light_bolt' || u.skillKind === 'static_field') ? 'druid_werebear' : 'druid_werewolf';
+        return u.branchChoice === 'R' ? 'druid_werebear' : 'druid_werewolf';
       }
       if (u.mastery === 'valkyrie_ranger' && u.doctrine === 'B') {
         return 'valkyrie_javazon';
       }
-      if (u.mastery === 'zealot_penitent' && u.doctrine === 'B') {
+      if (u.mastery === 'zealot_penitent' && (u.doctrine === 'B' || u.doctrine === 'C')) {
         return 'zealot_berserker_2h';
       }
       if (u.mastery === 'holy_crusader' && u.doctrine === 'B') {
@@ -1678,7 +1679,7 @@ export const RealStageBridge: any = {
       ? 'dead'
       : (c.merc.fhrLeft > 0 ? 'hit_stun' : (!hasEnemy ? 'idle' : (c.merc.elapsed >= Math.max(1, c.merc.actionF - 1) && c.merc.elapsed <= c.merc.actionF + 3 ? 'active' : 'windup')));
     const units: any[] = [
-      { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: heroScale },
+      { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, branchChoice: resolveEffectiveBranchChoiceV4(slotMeta), skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: mKey === 'primal_druid' && doc === 'B' ? (resolveEffectiveBranchChoiceV4(slotMeta) === 'R' ? heroScale * 1.14 : heroScale * 1.03) : (mKey === 'zealot_penitent' && doc === 'C' ? heroScale * 1.10 : heroScale) },
       { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
     ];
     if (slotMeta && slotMeta.ironGolem) {
@@ -1728,6 +1729,10 @@ export const RealStageBridge: any = {
       if (isPriDru || (!isPriDru && secManifestSnap && secDocSnap === 'B')) {
         const w2Slot = reserveAllySlot(isShapeDru ? 4.74 : 4.82, 0);
         units.push({ id: 'sum_wolf_2', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: w2Slot.x, lane: w2Slot.lane, hp: 100, maxHp: 100, phase: ((c.tick + 5) % 14 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#bbf7d0', glow: null, scale: 0.88 });
+      }
+      if (isPriDru && doc === 'C' && resolveEffectiveBranchChoiceV4(slotMeta) === 'L') {
+        const w3Slot = reserveAllySlot(4.48, 1);
+        units.push({ id: 'sum_wolf_3', kind: 'summon', summonKey: 'sum_dire_wolf', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl, x: w3Slot.x, lane: w3Slot.lane, hp: 100, maxHp: 100, phase: ((c.tick + 9) % 14 < 4) && hasEnemy ? 'active' : 'idle', prog: 0, color: '#86efac', glow: '#22c55e', scale: 0.96 });
       }
     }
     if (mKey === 'shadow_assassin' && doc !== 'B' && typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.activeSentries || 0) > 0) {
@@ -3882,26 +3887,41 @@ export const RealStageBridge: any = {
       }
 
       if (mKey === 'primal_druid' && doc === 'B') {
-        if (sk === 'chain_light') {
-          // 狂怒狼神·连环撕裂（装备墨菲斯托雷狼头特绿或原初雷戟时同步迸发憎恨苍雷爪链！）
+        const activeSlDru = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+        const isBearBranch = resolveEffectiveBranchChoiceV4(activeSlDru) === 'R';
+        if (isBearBranch) {
+          // 🐻 撼地巨熊分支：所有攻击皆为琥珀重掌裂地拍击，[7]裂地熊震额外迸发双层大地冲击环与震屏！
+          const bearRad = sk === 'chain_light' ? 46 : 36;
+          this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(bearRad * t0Anc.sc), '245,180,76', 1, 1.32);
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, Math.round((sk === 'chain_light' ? 44 : 30) * t0Anc.sc), '245,180,76', 0.95);
+          if (sk === 'chain_light' && isNewImpact) this.triggerImpactShake(3, 2.2);
+          spawnImpactSparks(hitX, hitY, t0Anc.footY, 14, '#fbbf24');
+        } else {
+          // 🐺 猎血狼人分支：疾风翠绿/雷霆多道狼爪连环撕裂，绝不混出熊掌特效！
           const hasWolfLight = Boolean(heroStVfx && ((heroStVfx.mi_meph_wolf_lightning || 0) > 0 || hasPrimal2H));
           const clawRgb = hasWolfLight ? '56,189,248' : '94,234,138';
-          for (let cl = -1; cl <= 2; cl++) {
+          const streakMax = sk === 'chain_light' ? 2 : 1;
+          for (let cl = -1; cl <= streakMax; cl++) {
             const oy = cl * 7;
             this.drawHdrCometTrail(sCtx, eCtx, hitX - 22, hitY - 16 + oy, hitX + 18, hitY + 14 + oy, 4.8, clawRgb);
           }
-          if (hasWolfLight) {
+          if (hasWolfLight && sk === 'chain_light') {
             enemies.slice(1, 4).forEach(en => {
               const ea = this.getUnitAnchors(en, projPt, false);
               this.drawHdrPlasmaBolt(sCtx, eCtx, hitX, hitY, ea.sx, ea.chestY, '56,189,248', '#e0f2fe', 0, 0.80);
             });
           }
-        } else {
-          // 太古熊神·震波碎颅：垂直重掌拍击 + 脚下地面裂地冲击环
-          this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(38 * t0Anc.sc), '245,180,76', 1, 1.25);
-          this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, Math.round(34 * t0Anc.sc), '245,180,76', 0.85);
+          spawnImpactSparks(hitX, hitY, t0Anc.footY, 12, '#6ee7b7');
         }
-        spawnImpactSparks(hitX, hitY, t0Anc.footY, 12);
+        return;
+      }
+      if (mKey === 'zealot_penitent' && doc === 'C') {
+        this.drawHdrCrescentSlash(sCtx, eCtx, hitX, hitY, Math.round(48 * t0Anc.sc), '251,146,60', 1, 1.40);
+        if (sk === 'chain_light') {
+          this.drawHdrBoostRunicCircle(sCtx, eCtx, t0Anc.sx, t0Anc.footY, Math.round(40 * t0Anc.sc), '248,113,113', 0.92);
+          if (isNewImpact) this.triggerImpactShake(3, 2.1);
+        }
+        spawnImpactSparks(hitX, hitY, t0Anc.footY, 14, '#fdba74');
         return;
       }
 
@@ -4977,28 +4997,31 @@ export const RealStageBridge: any = {
 
     // 1. 解析第 1 层基底 8-Bit 像素角色立绘键值与本命演武技能特效
     let spriteKey = pri;
-    let formLabel = (MASTERY_DEFS[pri] ? MASTERY_DEFS[pri].name : '先驱');
+    const brProfPd = sl ? getActiveSlotBranchProfileV4(sl) : null;
+    const brChoicePd = resolveEffectiveBranchChoiceV4(sl);
+    let formLabel = brProfPd ? brProfPd.combatFeel.formLabelZh : (MASTERY_DEFS[pri] ? MASTERY_DEFS[pri].name : '先驱');
     if (pri === 'primal_druid' && doc === 'B') {
-      const b = sl && sl.build ? sl.build : null;
-      const isBear = b && b.priSkills && (b.priSkills.light_bolt || 0) > (b.priSkills.chain_light || 0);
+      const isBear = brChoicePd === 'R';
       spriteKey = isBear ? 'druid_werebear' : 'druid_werewolf';
-      formLabel = isBear ? '荒野巨熊形态' : '狂怒狼人形态';
+      formLabel = isBear ? '撼地巨熊形态' : (brChoicePd === 'L' ? '猎血狼人形态' : '野性狼人形态');
+    } else if (pri === 'primal_druid' && doc === 'C') {
+      formLabel = brProfPd ? brProfPd.combatFeel.formLabelZh : '野兽统御行者';
     } else if (pri === 'valkyrie_ranger' && doc === 'B') {
       spriteKey = 'valkyrie_javazon';
-      formLabel = '雷霆标枪女武神';
-    } else if (pri === 'zealot_penitent' && doc === 'B') {
+      if (!brProfPd) formLabel = '裂变投掷女武神';
+    } else if (pri === 'zealot_penitent' && (doc === 'B' || doc === 'C')) {
       spriteKey = 'zealot_berserker_2h';
-      formLabel = '双手重武苦修狂战';
+      if (!brProfPd) formLabel = doc === 'C' ? '破军巨武重装先驱' : '沸血狂战先驱';
     } else if (pri === 'holy_crusader' && doc === 'B') {
       spriteKey = 'crusader_zeal_sword';
-      formLabel = '热诚圣剑裁决官';
+      if (!brProfPd) formLabel = '圣盾裁决骑士';
     }
 
     const sigVfxMap: Record<string, string> = {
       storm_sorcery: doc === 'B' ? 'vfx_frozen_orb' : 'vfx_lightning_arc',
       necrotic_artifice: doc === 'B' ? 'vfx_poison_corpse_blast' : 'vfx_bone_spear',
       horadric_arcanist: doc === 'B' ? 'vfx_meteor_fireball' : 'vfx_arcane_singularity',
-      zealot_penitent: doc === 'B' ? 'vfx_crimson_cleave' : 'vfx_whirlwind_warcry',
+      zealot_penitent: (doc === 'B' || doc === 'C') ? 'vfx_crimson_cleave' : 'vfx_whirlwind_warcry',
       holy_crusader: doc === 'B' ? 'vfx_holy_consecration' : 'vfx_blessed_hammer',
       shadow_assassin: doc === 'B' ? 'vfx_phoenix_dragon_claw' : 'vfx_blade_shuriken',
       valkyrie_ranger: doc === 'B' ? 'vfx_lightning_javelin' : 'vfx_golden_arrow_volley',
