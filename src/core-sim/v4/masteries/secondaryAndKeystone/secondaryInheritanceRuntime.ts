@@ -1,18 +1,16 @@
 /**
  * PerpetualDusk V4 · 18 Secondary Masteries & 8 Class Expertises Inheritance Runtime (1/5/10/15)
- * Enforces strict permission boundaries:
- *  - Secondary 8B never grants beast form or Claw base 'C';
- *  - Secondary 1A/1B procs pay independent mana via 10-gate TriggerEngine (low mana skips cleanly);
- *  - Secondary 2B Corpse Explosion competes fairly via FrameResourceLockTable;
- *  - Secondary 8C supports Mercenary collaboration for non-summoner primaries (pauses when downed, never deletes Mercenary).
+ * Wires all 53 secondary inheritances & 24 class expertise inheritances via reusable engine primitives
+ * while enforcing strict permission boundaries (zero secondary shapeshift/C-base, real 10-gate costs, fair corpse locks).
  */
 
-import type { CombatEventV4 } from '../../contracts/index.js';
+import type { CombatEventV4, ElementV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
-import { tryAcquireFrameResourceV4, type FrameResourceLockTableV4 } from '../../runtime/contentionLock.js';
+import { isResourceLockedInFrameV4, tryAcquireFrameResourceV4, type FrameResourceLockTableV4 } from '../../runtime/contentionLock.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
-import { DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
+import { computeUsedSummonCapacityV4, DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 
 export function inheritanceContinuousFactorV4(
   milestoneTier: 0 | 1 | 5 | 10 | 15,
@@ -21,6 +19,87 @@ export function inheritanceContinuousFactorV4(
   if (milestoneTier === 0 || effectiveInhLevel <= 0) return 0;
   const tierBase = milestoneTier === 15 ? 1.45 : milestoneTier === 10 ? 1.15 : milestoneTier === 5 ? 0.85 : 0.60;
   return tierBase * (1 + Math.min(20, effectiveInhLevel - 1) * 0.03);
+}
+
+function resolveInheritanceElement(inhId: string): ElementV4 {
+  if (inhId.startsWith('1a_') || inhId.startsWith('6a_')) return 'light';
+  if (inhId.startsWith('1b_') || inhId.startsWith('6b_')) return 'fire';
+  if (inhId.startsWith('2b_')) return 'poison';
+  if (inhId.startsWith('3a_') || inhId.startsWith('3b_') || inhId.startsWith('5a_')) return 'magic';
+  if (inhId.startsWith('8a_')) return 'cold';
+  if (inhId.startsWith('exp1_')) return 'light';
+  if (inhId.startsWith('exp2_')) return 'poison';
+  if (inhId.startsWith('exp3_') || inhId.startsWith('exp5_')) return 'magic';
+  return 'phys';
+}
+
+function attachReusablePrimitiveInheritancesV4(
+  world: SimBattleWorldV4,
+  inhId: string,
+  tier: 0 | 1 | 5 | 10 | 15,
+  factor: number,
+): void {
+  if (!inhId || factor <= 0) return;
+
+  // Defensive shield / ward / parry / dodge / survival inheritances
+  if (
+    inhId === '2a_inh_bone_ward' || inhId === '3b_inh_entropy_shield' || inhId === '5b_inh_bastion' ||
+    inhId === '8b_inh_stout_hide' || inhId === '4b_inh_last_stand' || inhId === '5b_inh_shield_art' ||
+    inhId === 'exp5_inh_bastion' || inhId === 'exp4_inh_oath'
+  ) {
+    world.hero.shield = Math.min(world.hero.maxLife * 0.5, world.hero.shield + Math.round((65 + world.build.level * 2.0) * factor));
+    if (inhId === '5b_inh_shield_art' || inhId === '5b_inh_bastion' || inhId === 'exp5_inh_bastion') {
+      world.hero.shieldBlockChance = Math.min(0.75, world.hero.shieldBlockChance + 0.08 * Math.min(1.5, factor));
+    }
+    return;
+  }
+
+  // Elemental Enchant inheritances add real flat elemental & inc damage (distinct from 10-gate paid spell triggers!)
+  if (inhId === '1a_inh_enchant' || inhId === '1b_inh_enchant') {
+    const flatAdd = Math.round((16 + world.build.level * 1.1) * factor);
+    const prevFlat = world.hero.spellAddedFlat ?? [0, 0, 0, 0, 0, 0];
+    const prevInc = world.hero.globalIncByElement ?? [0, 0, 0, 0, 0, 0];
+    if (inhId === '1a_inh_enchant') {
+      world.hero.weaponMainLocalFlatLight += flatAdd;
+      world.hero.spellAddedFlat = [prevFlat[0], prevFlat[1], prevFlat[2], prevFlat[3] + flatAdd, prevFlat[4], prevFlat[5]];
+      world.hero.globalIncByElement = [prevInc[0], prevInc[1], prevInc[2], prevInc[3] + 0.14 * factor, prevInc[4], prevInc[5]];
+    } else {
+      world.hero.weaponOffLocalFlatFire += flatAdd;
+      world.hero.spellAddedFlat = [prevFlat[0], prevFlat[1] + flatAdd, prevFlat[2] + flatAdd, prevFlat[3], prevFlat[4], prevFlat[5]];
+      world.hero.globalIncByElement = [prevInc[0], prevInc[1] + 0.12 * factor, prevInc[2] + 0.12 * factor, prevInc[3], prevInc[4], prevInc[5]];
+    }
+    return;
+  }
+
+  // Dodge / skirmish / martial mobility inheritances
+  if (inhId === '6b_inh_boot_art' || inhId === '7a_inh_skirmish_step' || inhId === '8b_inh_feral_chase' || inhId === 'exp6_inh_shadow') {
+    world.hero.dodgeChance = Math.min(0.60, (world.hero.dodgeChance ?? 0) + 0.08 * Math.min(1.5, factor));
+  }
+
+  // On-hit trigger inheritances (elemental enchant, bloodsworn combo/heavy/shockwave, ranger ballistic/throw, expertise procs)
+  const isAlreadyHandled =
+    inhId === '1a_inh_lightning_proc' || inhId === '1b_inh_evocation' || inhId === '1a_inh_mana_shield' ||
+    inhId === '2a_inh_undead' || inhId === '2b_inh_corpse_explosion' || inhId === '5a_inh_blessing' ||
+    inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '6a_inh_sentry' ||
+    inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field' ||
+    inhId === '8c_inh_focus_order' || inhId === '8c_inh_pack_mend' || inhId === '8c_inh_master_sync';
+  if (isAlreadyHandled) return;
+
+  const elem = resolveInheritanceElement(inhId);
+  const scaledDmg = Math.round((24 + world.build.level * 1.4) * factor);
+  world.triggers.push({
+    triggerId: `inh_${inhId}`,
+    ownerId: 'hero',
+    sourceSlotOrder: 3,
+    hook: 'on_effective_hit',
+    allowedBases: ['W', 'S', 'B', 'K', 'C'],
+    maxDepth: 1,
+    personalIcdFrames: tier >= 10 ? 10 : 15,
+    independentManaCost: inhId.startsWith('1') || inhId.startsWith('3') ? 6 : 0,
+    baseChance: tier >= 10 ? 0.65 : 0.45,
+    damageScalar: scaledDmg,
+    element: elem,
+  });
 }
 
 export function attachSecondaryInheritanceOnInitV4(
@@ -45,7 +124,7 @@ export function attachSecondaryInheritanceOnInitV4(
       personalIcdFrames: pools.inheritanceMilestoneTier >= 10 ? 6 : 10,
       independentManaCost: 14,
       baseChance: pools.inheritanceMilestoneTier >= 10 ? 0.75 : 0.55,
-      damageScalar: Math.round(44 * factor),
+      damageScalar: Math.round((32 + world.build.level * 1.2) * factor),
       element: isLight ? 'light' : 'fire',
     });
   }
@@ -56,29 +135,32 @@ export function attachSecondaryInheritanceOnInitV4(
     world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, 10);
   }
 
-  // 2A Bounded Secondary Undead Squad (max 2 skeletons) or Bone Ward
+  // 2A Bounded Secondary Undead Squad (respects shared summonCap!)
   if (inhId === '2a_inh_undead' && world.companions.filter((u) => u.category === 'Undead').length === 0) {
-    const count = pools.inheritanceMilestoneTier >= 10 ? 2 : 1;
-    for (let i = 0; i < count; i++) {
+    const want = pools.inheritanceMilestoneTier >= 10 ? 2 : 1;
+    const lvlScale = 0.65 + (world.build.level - 1) * 0.025;
+    for (let i = 0; i < want; i++) {
+      if (computeUsedSummonCapacityV4(world.companions) + 1 > world.hero.summonCap) break;
       world.companions.push({
         uid: `sec_undead_${i + 1}`, category: 'Undead', role: 'skeleton_warrior',
         summonCapCost: 1, constructCapCost: 0, state: 'ACTIVE',
-        life: Math.round(130 * factor), maxLife: Math.round(130 * factor),
-        attackScalar: Math.round(22 * factor), actionIntervalFrames: 16,
+        life: Math.round(115 * factor * lvlScale), maxLife: Math.round(115 * factor * lvlScale),
+        attackScalar: Math.round(19 * factor * lvlScale), actionIntervalFrames: 16,
         nextActionFrame: 8, reviveEndFrame: null, pos: { x: 1.2, y: 0.4 * i },
       });
     }
-  } else if (inhId === '2a_inh_bone_ward' || inhId === '3b_inh_entropy_shield' || inhId === '5b_inh_bastion' || inhId === '8b_inh_stout_hide') {
-    world.hero.shield = Math.min(world.hero.maxLife * 0.5, world.hero.shield + Math.round(85 * factor));
   }
 
-  // 5A Secondary Combat Blessing reserves real mana
+  // 5A Secondary Combat Blessing reserves real mana and grants real combat damage + armor boost
   if (inhId === '5a_inh_blessing' && !world.hero.activeAuraId) {
     const res = Math.floor(world.hero.maxMana * 0.15);
     world.hero.activeAuraId = 'sec_5a_blessing';
     world.hero.reservedMana = res;
     world.hero.mana = Math.min(world.hero.mana, Math.max(0, world.hero.maxMana - res));
+    world.hero.moreMultipliers = [...(world.hero.moreMultipliers ?? []), Math.min(0.22, 0.10 * factor)];
   }
+
+  attachReusablePrimitiveInheritancesV4(world, inhId, pools.inheritanceMilestoneTier, factor);
 
   // Non-summoner + 8C (or Mercenary-enabled setup): spawn independent 1-slot Mercenary (summonCapCost = 0)
   if (hasMercenaryRecruited && world.build.secondary.secondaryMasteryId === '8C' && !world.companions.some((u) => u.category === 'Mercenary')) {
@@ -97,10 +179,20 @@ function stepPeriodicSecondaryObjectsAnd8C(
   factor: number,
   target: SimBattleWorldV4['enemies'][number],
 ): void {
-  // Periodic secondary objects (3A orbit / 5A hammer / 6A sentry / 8A carrier field)
-  if (factor > 0 && world.frame % 50 === 10) {
-    if (inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '6a_inh_sentry' || inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field') {
-      const kind = inhId === '3a_inh_orbit_body' ? 'orbit' : inhId === '5a_inh_hammers' ? 'hammer' : inhId === '6a_inh_sentry' ? 'sentry' : 'field_dot';
+  if (factor <= 0) return;
+
+  // Periodic secondary objects (3A orbit / 5A hammer / 6A sentry & mines / 8A carrier field)
+  if (world.frame % 50 === 10) {
+    const isSecObj =
+      inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '5a_inh_sanctum' ||
+      inhId === '6a_inh_sentry' || inhId === '6a_inh_ambush_mine' || inhId === '6a_inh_blade_trap' ||
+      inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field';
+    if (isSecObj) {
+      const kind = inhId === '3a_inh_orbit_body' ? 'orbit'
+        : (inhId === '5a_inh_hammers' || inhId === '5a_inh_sanctum') ? 'hammer'
+        : inhId === '6a_inh_ambush_mine' ? 'mine'
+        : (inhId === '6a_inh_sentry' || inhId === '6a_inh_blade_trap') ? 'sentry'
+        : 'field_dot';
       const carrier = inhId === '8a_inh_carrier_field'
         ? (world.companions.find((u) => u.state === 'ACTIVE')?.uid ?? 'hero')
         : null;
@@ -108,19 +200,41 @@ function stepPeriodicSecondaryObjectsAnd8C(
         uid: `sec_${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: carrier,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 120,
         periodFrames: 20, nextTickFrame: world.frame + 20, maxCountGroup: `sec_${inhId}`, maxGroupInstances: 1,
-        element: 'magic', basePulseScalar: Math.round(24 * factor), radius: 4, remainingCharges: null, terminationReason: null,
+        element: resolveInheritanceElement(inhId), basePulseScalar: Math.round((18 + world.build.level * 0.9) * factor),
+        radius: 4, remainingCharges: null, terminationReason: null,
       }, true, world.terminationsLog);
     }
   }
 
+  // Periodic prey mark / poison / thorns / leech cadence for remaining inheritances
+  if (world.frame % 35 === 15) {
+    if (inhId === '7a_inh_prey_mark' || inhId === 'exp7_inh_mark') target.markedPrey = true;
+    if (inhId === '2b_inh_venom' || inhId === '2b_inh_toxin_extract') {
+      target.ailments.push({
+        instanceId: `sec_ven_${world.frame}_${world.nextEventSeq++}`,
+        element: 'poison', unamplifiedBasePerSec: (14 + world.build.level * 1.1) * factor,
+        remainingFrames: 75, dotMultiplier: 1.1,
+      });
+    }
+    if (inhId === '5b_inh_thorns_active') {
+      const raw = (24 + world.hero.liveArmor * 0.08) * factor;
+      const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, raw, 'phys', world.hero.sourcePenetration, true);
+      target.life = Math.max(0, target.life - eff);
+    }
+    if (inhId === '4b_inh_combat_leech' || inhId === '2a_inh_bone_salvage') {
+      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(14 * factor));
+    }
+  }
+
   // 8C Inheritance collaboration with active Companion OR Mercenary (pauses when downed!)
-  if (factor > 0 && (inhId === '8c_inh_focus_order' || inhId === '8c_inh_pack_mend' || inhId === '8c_inh_master_sync') && world.frame % 25 === 0) {
+  if ((inhId === '8c_inh_focus_order' || inhId === '8c_inh_pack_mend' || inhId === '8c_inh_master_sync') && world.frame % 25 === 0) {
     const activeAllies = world.companions.filter((u) => u.state === 'ACTIVE' && (u.category === 'Beast' || u.category === 'Undead' || u.category === 'Mercenary'));
     if (activeAllies.length > 0) {
       if (inhId === '8c_inh_pack_mend') {
         for (const a of activeAllies) a.life = Math.min(a.maxLife, a.life + Math.round(18 * factor));
       } else {
-        target.life = Math.max(0, target.life - Math.round(26 * factor));
+        const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, Math.round((20 + world.build.level * 0.8) * factor), 'phys', world.hero.sourcePenetration, true);
+        target.life = Math.max(0, target.life - eff);
       }
     }
   }
@@ -139,17 +253,18 @@ export function stepSecondaryInheritanceCadenceV4(
   const inhId = pools.secondaryIdentityUnlocked ? (world.build.secondary.inheritanceChoiceId ?? '') : '';
   const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
 
-  // Same-frame Corpse Contention Protocol (e.g. 6A Death Sentry vs 2B Corpse Explosion)
+  // Same-frame Corpse Contention Protocol (freshly finds unlocked corpse per consumer so 2 corpses never falsely collide!)
   const deathSentries = world.persistentObjects.filter((o) => o.kind === 'sentry' && o.terminationReason === null);
   const heroWantsCorpse = inhId === '2b_inh_corpse_explosion' && (world.cooldownEndFrames['sec_2b_ce'] ?? 0) <= world.frame && world.hero.mana >= 10;
   const sentryWantsCorpse = world.build.primaryMasteryId === '6A' && deathSentries.length > 0 && world.frame % 15 === 0;
-  const frameCandidateCorpse = world.corpses.find((c) => c.consumedByEventSeq === null && world.frame < c.expireFrame);
+  const findCorpseForConsumer = () =>
+    world.corpses.find((c) => c.consumedByEventSeq === null && world.frame < c.expireFrame && !isResourceLockedInFrameV4(lockTable, c.corpseUid))
+    ?? world.corpses.find((c) => world.frame < c.expireFrame && isResourceLockedInFrameV4(lockTable, c.corpseUid));
 
   const tryHeroCorpseExplosion = () => {
     if (!heroWantsCorpse) return;
-    const freeCorpse = frameCandidateCorpse;
+    const freeCorpse = findCorpseForConsumer();
     if (!freeCorpse) {
-      // Stationary add-less boss zero-corpse bounded artificial corpse generation
       if ((world.cooldownEndFrames['sec_2b_art_corpse'] ?? 0) <= world.frame) {
         world.cooldownEndFrames['sec_2b_art_corpse'] = world.frame + 75;
         spawnBattlefieldCorpseV4(world.corpses, `sec_art_f${world.frame}`, 'artificial', world.frame, { x: target.x, y: target.y });
@@ -157,27 +272,28 @@ export function stepSecondaryInheritanceCadenceV4(
       return;
     }
     const acq = tryAcquireFrameResourceV4(lockTable, freeCorpse.corpseUid, 'hero:corpse_explosion', world.nextEventSeq, '无尸回退主循环');
-    if (!acq.acquired) return; // Zero cost paid on contention loss!
+    if (!acq.acquired) return;
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
     world.hero.mana = Math.max(0, world.hero.mana - 10);
     world.cooldownEndFrames['sec_2b_ce'] = world.frame + 25;
-    target.life = Math.max(0, target.life - Math.round(72 * Math.max(0.8, factor)));
+    const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, Math.round((56 + world.build.level * 1.6) * Math.max(0.8, factor)), 'poison', world.hero.sourcePenetration, true);
+    target.life = Math.max(0, target.life - eff);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sec_2b_ce', parentEventId: null, kind: 'corpse_locked', actorId: 'hero:corpse_explosion', detail: freeCorpse.corpseUid });
   };
 
   const tryDeathSentryCorpseConsume = () => {
     if (!sentryWantsCorpse) return;
-    const freeCorpse = frameCandidateCorpse;
+    const freeCorpse = findCorpseForConsumer();
     if (!freeCorpse) return;
     const sentryId = `${deathSentries[0].uid}:death_sentry`;
     const acq = tryAcquireFrameResourceV4(lockTable, freeCorpse.corpseUid, sentryId, world.nextEventSeq, '基础雷火射击');
     if (!acq.acquired) {
-      // Fallback: normal lightning/fire shot with zero corpse cost!
       target.life = Math.max(0, target.life - 24);
       return;
     }
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
-    target.life = Math.max(0, target.life - 68);
+    const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, 54 + world.build.level * 1.4, 'fire', world.hero.sourcePenetration, true);
+    target.life = Math.max(0, target.life - eff);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sentry_ce', parentEventId: null, kind: 'corpse_locked', actorId: sentryId, detail: freeCorpse.corpseUid });
   };
 

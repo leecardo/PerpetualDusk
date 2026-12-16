@@ -32,7 +32,7 @@ export const C7_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
       { branch: 'L', branchId: '7a_L_volley_spread', label: '散羽覆盖频率', summary: '强化同批齐射与连续扫射覆盖，共享根碰撞预算' },
       { branch: 'R', branchId: '7a_R_hawkeye_snipe', label: '鹰眼精准质量', summary: '消费满层瞄准强化重弓蓄力或重弩装填的单目标贯穿直击' },
     ],
-    awakening: { awakeningId: '7a_awk_ gale_deadeye', label: '朔风神射觉醒', summary: '移动换敌不清空瞄准层且对单一标记猎物共享有界收束额外命中' },
+    awakening: { awakeningId: '7a_awk_gale_deadeye', label: '朔风神射觉醒', summary: '移动换敌不清空瞄准层且对单一标记猎物共享有界收束额外命中' },
   },
   {
     masteryId: '7B',

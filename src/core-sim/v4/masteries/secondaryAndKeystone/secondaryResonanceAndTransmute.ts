@@ -19,6 +19,11 @@ export interface EvaluatedSecondaryPassiveBonusesV4 {
   readonly transmutedFlatDamageScalar: number;
   readonly transmutedProcChanceBonus: number;
   readonly transmutedCooldownRecovery: number;
+  readonly unitLifeSurvivalBonus: number;
+  readonly pressureMitigationBonus: number;
+  readonly chargeRetainBonus: number;
+  readonly limitedChainBonus: number;
+  readonly fieldPeriodSpeedBonus: number;
   readonly stage3ConversionEdges: readonly ConversionEdgeSpecV4[];
 }
 
@@ -29,37 +34,54 @@ export function resonanceContinuousScaleV4(hardResonancePoints: number): number 
   return 0.04 + ((pts - 1) / 14) * 0.28;
 }
 
-function buildPermStatSnapshot(build: CharacterBuildSpecV4, commandPerm: number, armorPerm: number): Record<string, number> {
+function buildPermStatSnapshot(
+  build: CharacterBuildSpecV4,
+  commandPerm: number,
+  armorPerm: number,
+  permSpeeds?: Readonly<{ fcr?: number; ias?: number; weaponMass?: number }>,
+): Record<string, number> {
   const derived = deriveAttributesAndPoolsV4({ level: build.level, allocated: build.allocatedAttributes });
   const cmd = deriveCommandModelV4({ commandPerm });
+  const fcrPerm = Math.max(0, permSpeeds?.fcr ?? Math.floor(derived.perm.ene * 0.25));
+  const iasPerm = Math.max(0, permSpeeds?.ias ?? Math.floor(derived.perm.dex * 0.25));
+  const weaponMassPerm = Math.max(20, permSpeeds?.weaponMass ?? (45 + build.level * 1.8));
   return {
     perm_str: derived.perm.str, perm_dex: derived.perm.dex, perm_vit: derived.perm.vit, perm_ene: derived.perm.ene,
     perm_max_life: derived.nakedPermLife, perm_max_mana: derived.baseMana, perm_armor: armorPerm,
-    perm_command: cmd.commandPerm, perm_fcr: 25, perm_ias: 25, perm_deploy_speed: 25,
-    perm_pierce_count: 2, perm_aura_invest: 20, perm_weapon_mass: 80, perm_regen_invest: 30,
+    perm_command: cmd.commandPerm, perm_fcr: fcrPerm, perm_ias: iasPerm, perm_deploy_speed: iasPerm,
+    perm_pierce_count: Math.min(6, Math.max(1, Math.floor(build.primaryPoints.P / 5))),
+    perm_aura_invest: build.primaryPoints.U * 5,
+    perm_weapon_mass: weaponMassPerm,
+    perm_regen_invest: Math.round(derived.totalManaRegenPerSec * 2 + derived.perm.vit * 0.25),
   };
 }
+
+const EMPTY_SECONDARY_PASSIVES_V4: EvaluatedSecondaryPassiveBonusesV4 = Object.freeze({
+  activeResonanceId: null,
+  resonanceIncDamage: 0,
+  resonanceManaRegenFlat: 0,
+  resonanceLifeRegenFlat: 0,
+  resonanceShieldBonus: 0,
+  resonanceUnitDamageMult: 1,
+  transmutedFlatDamageScalar: 0,
+  transmutedProcChanceBonus: 0,
+  transmutedCooldownRecovery: 0,
+  unitLifeSurvivalBonus: 0,
+  pressureMitigationBonus: 0,
+  chargeRetainBonus: 0,
+  limitedChainBonus: 0,
+  fieldPeriodSpeedBonus: 0,
+  stage3ConversionEdges: [],
+});
 
 export function evaluateSecondaryResonanceAndTransmuteV4(
   build: CharacterBuildSpecV4,
   commandPerm = 0,
   armorPerm = 360,
+  permSpeeds?: Readonly<{ fcr?: number; ias?: number; weaponMass?: number }>,
 ): EvaluatedSecondaryPassiveBonusesV4 {
   const pools = evaluateSkillPoolsV4(build);
-  if (!pools.secondaryIdentityUnlocked) {
-    return {
-      activeResonanceId: null,
-      resonanceIncDamage: 0,
-      resonanceManaRegenFlat: 0,
-      resonanceLifeRegenFlat: 0,
-      resonanceShieldBonus: 0,
-      resonanceUnitDamageMult: 1,
-      transmutedFlatDamageScalar: 0,
-      transmutedProcChanceBonus: 0,
-      transmutedCooldownRecovery: 0,
-      stage3ConversionEdges: [],
-    };
-  }
+  if (!pools.secondaryIdentityUnlocked) return EMPTY_SECONDARY_PASSIVES_V4;
 
   const secContainer = build.secondary.kind === 'dual_class'
     ? V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find((m) => m.masteryId === build.secondary.secondaryMasteryId)
@@ -80,7 +102,7 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
   const resonanceShieldBonus = isDefTag ? hR * 8 : 0;
   const resonanceUnitDamageMult = isUnitTag ? 1 + rScale * 0.9 : 1;
 
-  const permMap = buildPermStatSnapshot(build, commandPerm, armorPerm);
+  const permMap = buildPermStatSnapshot(build, commandPerm, armorPerm, permSpeeds);
 
   const chMap = new Map((secContainer?.transmutationChannels ?? []).map((c) => [c.channelId, c]));
   const attrReqs = [];
@@ -120,6 +142,11 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
     transmutedFlatDamageScalar: flatSum,
     transmutedProcChanceBonus: (out.proc_chance_elem ?? 0) + (out.proc_chance_construct ?? 0),
     transmutedCooldownRecovery: out.cd_recovery ?? 0,
+    unitLifeSurvivalBonus: out.unit_life_survive ?? 0,
+    pressureMitigationBonus: Math.min(0.18, (out.pressure_mitigation ?? 0) / 100),
+    chargeRetainBonus: Math.min(0.15, (out.charge_retain_rate ?? 0) / 100),
+    limitedChainBonus: Math.min(2, Math.floor(out.limited_chain_bonus ?? 0)),
+    fieldPeriodSpeedBonus: Math.min(0.25, (out.field_period_speed ?? 0) / 100),
     stage3ConversionEdges,
   };
 }

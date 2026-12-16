@@ -51,15 +51,18 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (!target) return draft;
     const isMineR = pools.activeBranch === 'R';
     const awkMult = pools.awakeningUnlocked ? 1.25 : 1.0;
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
+    const capLimit = Math.max(1, Math.min(world.hero.constructCap, isMineR ? 5 : 3));
 
     if (slot === 'P') {
       const kind = isMineR ? 'mine' : 'sentry';
+      const baseScalar = (22 + world.build.level * 1.2 + pools.effectiveSlotLevels.P * 3.6 + (isMineR ? 6 : 0)) * awkMult * uBoost;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
         periodFrames: isMineR ? 20 : 12, nextTickFrame: world.frame + 12,
-        maxCountGroup: `6a_${kind}`, maxGroupInstances: isMineR ? 5 : 3,
-        element: isMineR ? 'fire' : 'light', basePulseScalar: (isMineR ? 42 : 34) * awkMult,
+        maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
+        element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
         radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
       }, !isMineR, world.terminationsLog); // Sentries maintain in-place without cap_eviction!
       return 'handled_instant';
@@ -67,10 +70,11 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     if (slot === 'T') {
       // Reload active sentries (reload != new deployment)
+      const bonusCharges = 10 + Math.floor(pools.effectiveSlotLevels.T / 2);
       for (const s of world.persistentObjects) {
         if (s.kind === 'sentry' && s.terminationReason === null) {
           s.endFrame = Math.max(s.endFrame, world.frame + 150);
-          s.remainingCharges = 10;
+          s.remainingCharges = bonusCharges;
         }
       }
       return 'handled_instant';
@@ -80,13 +84,22 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       // Synchronized blast in deterministic spawn order (supports stationary add-less bosses!)
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
       let blastTotal = 0;
+      const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
       for (const m of mines) {
-        blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog);
+        blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale;
       }
       target.life = Math.max(0, target.life - blastTotal);
       return 'handled_instant';
     }
-    return draft;
+    if (slot === 'Q' && !isMineR) {
+      // Branch L Sentry Overload: accelerate all active sentries' next volley + empower pulse
+      const sentries = world.persistentObjects.filter((o) => o.kind === 'sentry' && o.terminationReason === null);
+      for (const s of sentries) {
+        s.nextTickFrame = Math.min(s.nextTickFrame, world.frame + 1);
+      }
+      return { ...draft, routeMultiplier: draft.routeMultiplier * (1 + sentries.length * 0.12) * uBoost };
+    }
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };
 
@@ -111,9 +124,10 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'Q') {
       const heldOrbs = Math.max(1, world.hero.secondaryResource);
-      const retainProb = Math.min(0.85, pools.awakeningUnlocked ? 0.65 : 0.35);
+      const retainProb = Math.min(0.85, (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012);
       let retained = 0;
       let rng = world.rng;
       for (let i = 0; i < heldOrbs; i++) {
@@ -130,14 +144,14 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.lastRetainedOrbs = retained;
 
       // Finisher strictly uses isolated Boot base 'K' and scales by actualConsumed orbs
-      const consumedScale = 1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20);
+      const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost;
       return {
         ...draft,
         baseKind: 'K',
         routeMultiplier: draft.routeMultiplier * consumedScale,
       };
     }
-    return { ...draft, baseKind: 'W' };
+    return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * uBoost };
   },
 
   onEffectiveSegmentHit(

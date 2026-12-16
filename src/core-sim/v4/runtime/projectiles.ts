@@ -4,6 +4,8 @@
  * single-target refraction (never on air-miss), and 7B outbound -> return -> catch axe loop.
  */
 
+import type { BaseKindV4, ElementV4, PrimarySlotIdV4 } from '../contracts/index.js';
+
 export const MAX_INITIAL_PROJECTILES_V4 = 9;
 export const MAX_PIERCE_COUNT_V4 = 3;
 export const MAX_CHAIN_HOPS_V4 = 3;
@@ -41,6 +43,16 @@ export interface ProjectileEntityV4 {
   readonly allowReturnFlight: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
   readonly unusedChainSingleRefract?: boolean;
+  readonly skillId?: string;
+  readonly slot?: PrimarySlotIdV4;
+  readonly baseKind?: BaseKindV4;
+  readonly activeHand?: 'main' | 'off';
+  readonly nativeElement?: ElementV4;
+  readonly tags?: readonly string[];
+  readonly effectiveSkillLevel?: number;
+  readonly committedStartupPaid?: number;
+  readonly effectiveness?: number;
+  readonly segmentWeight?: number;
   readonly visitedEnemyIds: string[];
   expired: boolean;
 }
@@ -52,6 +64,16 @@ export interface ProjectileHitEventV4 {
   readonly damageMultiplier: number;
   readonly isReturnHit: boolean;
   readonly singleEnemyRefractBonus: number;
+  readonly skillId?: string;
+  readonly slot?: PrimarySlotIdV4;
+  readonly baseKind?: BaseKindV4;
+  readonly activeHand?: 'main' | 'off';
+  readonly nativeElement?: ElementV4;
+  readonly tags?: readonly string[];
+  readonly effectiveSkillLevel?: number;
+  readonly committedStartupPaid?: number;
+  readonly effectiveness?: number;
+  readonly segmentWeight?: number;
 }
 
 export function spawnProjectileBatchV4(params: {
@@ -71,6 +93,16 @@ export function spawnProjectileBatchV4(params: {
   readonly isThrowingAxe?: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
   readonly unusedChainSingleRefract?: boolean;
+  readonly skillId?: string;
+  readonly slot?: PrimarySlotIdV4;
+  readonly baseKind?: BaseKindV4;
+  readonly activeHand?: 'main' | 'off';
+  readonly nativeElement?: ElementV4;
+  readonly tags?: readonly string[];
+  readonly effectiveSkillLevel?: number;
+  readonly committedStartupPaid?: number;
+  readonly effectiveness?: number;
+  readonly segmentWeight?: number;
 }): {
   readonly tracker: ProjectileBatchTrackerV4;
   readonly projectiles: ProjectileEntityV4[];
@@ -116,6 +148,16 @@ export function spawnProjectileBatchV4(params: {
       allowReturnFlight: Boolean(params.returnFlight),
       allowScatterFocusExtraHit: params.allowScatterFocusExtraHit,
       unusedChainSingleRefract: params.unusedChainSingleRefract,
+      skillId: params.skillId,
+      slot: params.slot,
+      baseKind: params.baseKind,
+      activeHand: params.activeHand,
+      nativeElement: params.nativeElement,
+      tags: params.tags ? [...params.tags] : undefined,
+      effectiveSkillLevel: params.effectiveSkillLevel,
+      committedStartupPaid: params.committedStartupPaid,
+      effectiveness: params.effectiveness,
+      segmentWeight: params.segmentWeight,
       visitedEnemyIds: [],
       expired: false,
     });
@@ -253,6 +295,16 @@ export function stepProjectilesOneFrameV4(params: {
         damageMultiplier: mult,
         isReturnHit: p.isReturning,
         singleEnemyRefractBonus: refractBonus,
+        skillId: p.skillId,
+        slot: p.slot,
+        baseKind: p.baseKind,
+        activeHand: p.activeHand,
+        nativeElement: p.nativeElement,
+        tags: p.tags,
+        effectiveSkillLevel: p.effectiveSkillLevel,
+        committedStartupPaid: p.committedStartupPaid,
+        effectiveness: p.effectiveness,
+        segmentWeight: p.segmentWeight,
       });
     }
 

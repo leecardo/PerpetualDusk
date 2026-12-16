@@ -51,7 +51,7 @@ export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueI
     fallbackColorHex: '#ef4444', audioFreqHz: 185, audioSlideHz: 260, audioWave: 'sawtooth', audioDurationSec: 0.22,
   },
   morph_bear_permanent: {
-    cueId: 'morph_bear_permanent', labelZh: '常驻撼地熊形', spriteKey: 'sum_grizzly_bear',
+    cueId: 'morph_bear_permanent', labelZh: '常驻撼地熊形', spriteKey: 'sum_grizzly',
     fallbackColorHex: '#b45309', audioFreqHz: 96, audioSlideHz: 54, audioWave: 'triangle', audioDurationSec: 0.28,
   },
   feral_burst_C: {
@@ -71,7 +71,7 @@ export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueI
     fallbackColorHex: '#cbd5e1', audioFreqHz: 280, audioSlideHz: 210, audioWave: 'triangle', audioDurationSec: 0.15,
   },
   beast_bear: {
-    cueId: 'beast_bear', labelZh: '荒野巨熊', spriteKey: 'sum_grizzly_bear',
+    cueId: 'beast_bear', labelZh: '荒野巨熊', spriteKey: 'sum_grizzly',
     fallbackColorHex: '#92400e', audioFreqHz: 112, audioSlideHz: 68, audioWave: 'sawtooth', audioDurationSec: 0.21,
   },
   beast_raven: {
@@ -79,7 +79,7 @@ export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueI
     fallbackColorHex: '#38bdf8', audioFreqHz: 880, audioSlideHz: 640, audioWave: 'sine', audioDurationSec: 0.10,
   },
   beast_vine: {
-    cueId: 'beast_vine', labelZh: '荆棘毒藤', spriteKey: 'vfx_poison_nova',
+    cueId: 'beast_vine', labelZh: '荆棘毒藤', spriteKey: 'vfx_poison_corpse_blast',
     fallbackColorHex: '#22c55e', audioFreqHz: 164, audioSlideHz: 130, audioWave: 'sine', audioDurationSec: 0.16,
   },
   construct_sentry: {
@@ -87,7 +87,7 @@ export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueI
     fallbackColorHex: '#38bdf8', audioFreqHz: 740, audioSlideHz: 480, audioWave: 'square', audioDurationSec: 0.09,
   },
   construct_trap: {
-    cueId: 'construct_trap', labelZh: '烈焰捕兽阱', spriteKey: 'vfx_fire_meteor',
+    cueId: 'construct_trap', labelZh: '烈焰捕兽阱', spriteKey: 'vfx_meteor_fireball',
     fallbackColorHex: '#fb923c', audioFreqHz: 420, audioSlideHz: 220, audioWave: 'triangle', audioDurationSec: 0.11,
   },
   construct_mine: {

@@ -52,7 +52,7 @@ export interface TacticsDecisionContextV4 {
   readonly companions: readonly CompanionEntityV4[];
   readonly corpses: readonly BattlefieldCorpseV4[];
   readonly lockTable: FrameResourceLockTableV4;
-  readonly enemies: readonly { id: string; x: number; y: number; isEliteOrBoss?: boolean; life: number }[];
+  readonly enemies: readonly { id: string; x: number; y: number; isEliteOrBoss?: boolean; markedPrey?: boolean; life: number }[];
   readonly policy?: Partial<TacticsPolicyV4>;
 }
 
@@ -70,7 +70,17 @@ function selectTargetEnemyId(
 ): string | null {
   const alive = enemies.filter((e) => e.life > 0);
   if (alive.length === 0) return null;
+  const clusterScore = (target: (typeof alive)[number]): number =>
+    alive.reduce((cnt, o) => cnt + (Math.hypot(o.x - target.x, o.y - target.y) <= 3.5 ? 1 : 0), 0);
   const sorted = [...alive].sort((a, b) => {
+    if (mode === 'marked_prey' && Boolean(a.markedPrey) !== Boolean(b.markedPrey)) {
+      return a.markedPrey ? -1 : 1;
+    }
+    if (mode === 'dense_cluster') {
+      const ca = clusterScore(a);
+      const cb = clusterScore(b);
+      if (ca !== cb) return cb - ca;
+    }
     if (mode === 'elite_first' && Boolean(a.isEliteOrBoss) !== Boolean(b.isEliteOrBoss)) {
       return a.isEliteOrBoss ? -1 : 1;
     }
@@ -104,11 +114,11 @@ function resolveStep4FallbackOrWake(
   const regenFrames = ctx.manaRegenPerSec > 0
     ? Math.ceil(((cheapestMana - ctx.mana) / ctx.manaRegenPerSec) * 25)
     : Infinity;
-  const earliestCd = Math.min(
-    ...(['P', 'Q', 'T', 'U'] as const)
-      .filter((s) => ctx.slotUnlocked[s])
-      .map((s) => Math.max(1, (ctx.cooldownEndFrames[ctx.slots[s].skillId] ?? 0) - ctx.frame)),
-  );
+  const activeCdDeltas = (['P', 'Q', 'T', 'U'] as const)
+    .filter((s) => ctx.slotUnlocked[s])
+    .map((s) => (ctx.cooldownEndFrames[ctx.slots[s].skillId] ?? 0) - ctx.frame)
+    .filter((d) => d > 0);
+  const earliestCd = activeCdDeltas.length > 0 ? Math.min(...activeCdDeltas) : Infinity;
   const wakeDelta = Math.min(regenFrames, earliestCd);
   if (Number.isFinite(wakeDelta) && wakeDelta >= 1 && wakeDelta <= MAX_LEGAL_WAIT_WAKE_FRAMES_V4) {
     return {

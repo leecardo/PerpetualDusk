@@ -27,17 +27,40 @@ export function bootstrapSecondaryAndKeystoneWorldV4(
   hasMercenaryRecruited = true,
 ): EvaluatedSecondaryPassiveBonusesV4 {
   const pools = evaluateSkillPoolsV4(world.build);
-  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, (world.hero.summonCap - 6) * 20, world.hero.liveArmor);
+  const permArmor = 360 + Math.max(0, world.build.level - 1) * 14;
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(
+    world.build,
+    Math.max(0, (world.hero.summonCap - 6) * 20),
+    permArmor,
+    { fcr: world.hero.globalFcrPct, ias: world.hero.globalIasPct, weaponMass: world.hero.weaponMainPhys },
+  );
 
   world.hero.manaRegenPerSec += passives.resonanceManaRegenFlat;
   world.hero.unitDamageMult = passives.resonanceUnitDamageMult;
   world.hero.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
   world.hero.shield = Math.min(world.hero.maxLife, world.hero.shield + passives.resonanceShieldBonus);
+  if (passives.stage3ConversionEdges.length > 0) {
+    world.hero.stage3Conversions = [...passives.stage3ConversionEdges];
+  }
+  if (passives.pressureMitigationBonus > 0) {
+    world.hero.physDrPct = Math.min(0.50, (world.hero.physDrPct ?? 0) + passives.pressureMitigationBonus);
+  }
 
   if (!world.keystoneConfig) {
     world.keystoneConfig = resolveActiveKeystoneConfigV4(world, pools);
   }
   attachSecondaryInheritanceOnInitV4(world, pools, hasMercenaryRecruited);
+  if (passives.transmutedProcChanceBonus > 0 && world.triggers.length > 0) {
+    const bonus = Math.min(0.25, passives.transmutedProcChanceBonus / 100);
+    world.triggers = world.triggers.map((t) => ({ ...t, baseChance: Math.min(0.95, t.baseChance + bonus) }));
+  }
+  if (passives.unitLifeSurvivalBonus > 0) {
+    const mult = 1 + Math.min(0.35, passives.unitLifeSurvivalBonus / 100);
+    world.companions = world.companions.map((u) => {
+      const nextMax = Math.round(u.maxLife * mult);
+      return { ...u, maxLife: nextMax, life: nextMax };
+    });
+  }
   sync7Plus8SingleWolfEntityV4(world, pools);
   return passives;
 }
@@ -60,7 +83,13 @@ export function decorateActionWithDirectedKeystoneV4(
   events: CombatEventV4[],
 ): CreateActionParamsV4 {
   const pools = evaluateSkillPoolsV4(world.build);
-  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, (world.hero.summonCap - 6) * 20, world.hero.liveArmor);
+  const permArmor = 360 + Math.max(0, world.build.level - 1) * 14;
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(
+    world.build,
+    Math.max(0, (world.hero.summonCap - 6) * 20),
+    permArmor,
+    { fcr: world.hero.globalFcrPct, ias: world.hero.globalIasPct, weaponMass: world.hero.weaponMainPhys },
+  );
   const boostedDraft: CreateActionParamsV4 = {
     ...draft,
     routeMultiplier: draft.routeMultiplier * (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)),

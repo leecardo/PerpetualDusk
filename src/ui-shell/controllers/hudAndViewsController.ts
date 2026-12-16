@@ -38,6 +38,7 @@ import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace, hasInventoryUiDeps, registerInventoryUiDeps } from './inventoryWorkspaceController';
 import { WorkshopWorkspace, hasWorkshopUiDeps, registerWorkshopUiDeps } from './workshopWorkspaceController';
 import { switchMainTabUi, syncWorkshopTabStyles } from './eventRouter';
+import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
 
 export function pushLog(msg, cls = 'text-stone-300') {
   const sec = (Game.combat.tick / 25).toFixed(1);
@@ -1443,6 +1444,7 @@ export function renderAll() {
     SanctuaryBuildAndCodex.renderCharacterSheetView();
     SanctuaryBuildAndCodex.renderCodexView();
   }
+  renderV4BuildTelemetryDom();
 }
 
 

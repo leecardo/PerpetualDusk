@@ -73,10 +73,12 @@ const headlessSoundState: any = {
   corruptSlam: noop,
   socketClink: noop,
   potionGulp: noop,
+  levelUpChime: noop,
   levelUpFanfare: noop,
   holyChord: noop,
   portalHum: noop,
   playTone: noop,
+  playV4ActionCue: noop,
 };
 
 export interface UiPortHooks {

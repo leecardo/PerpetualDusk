@@ -22,9 +22,16 @@ export function decayClassBuffTimersV4(c: any): void {
     'holyShieldBuffTicks', 'consecrationTicks', 'shadowFadeTicks',
     'qiCycleTicks', 'arrowRainTicks', 'packStampedeCd',
     'hurricaneArmorTicks', 'feralRageTicks',
+    'tacticalManeuverCd', 'tacticalManeuverBuffTicks', 'absorbShieldTicks',
   ];
   for (const tk of timerKeys) {
     if ((c[tk] || 0) > 0) c[tk] -= 1;
+  }
+  if ((c.hero?.absorbShield || 0) > 0) {
+    if ((c.absorbShieldTicks || 0) <= 0) {
+      const decay = Math.max(1, Math.ceil(c.hero.absorbShield * 0.04));
+      c.hero.absorbShield = Math.max(0, c.hero.absorbShield - decay);
+    }
   }
   for (const e of c.enemies || []) {
     if ((e.huntersMarkTicks || 0) > 0) e.huntersMarkTicks -= 1;
@@ -43,18 +50,75 @@ function resolveActiveTacticalPostureV4(sl: any): TacticalPostureV4 {
   return raw === 'speed' || raw === 'survival' ? raw : 'balanced';
 }
 
-function enforceGambitSkillFiltersV4(candidate: ClassSkillDecisionV4): ClassSkillDecisionV4 {
+function isGambitSkillRuleTriggeredV4(
+  r: any,
+  c: any,
+  chronicle: any,
+  sl: any,
+  alive: any[],
+): boolean {
+  if (!r || r.enabled === false) return false;
+  const th = Number(r.threshold ?? 0);
+  const pri = String(sl?.primaryMastery || 'storm_sorcery');
+  if (r.kind === 'chain_light') {
+    if (th <= 0) return true;
+    if (pri === 'shadow_assassin' && String(sl?.charBuild?.doctrine || 'A') === 'B') {
+      return Number(chronicle?.martialCharges || 0) >= Math.min(6, th);
+    }
+    if (pri === 'horadric_arcanist') return Number(chronicle?.arcaneHeat || 0) >= Math.min(95, th);
+    if (pri === 'zealot_penitent') return Number(c.penitentRage || 0) >= Math.min(95, th);
+    return alive.length >= Math.min(4, Math.max(1, th));
+  }
+  if (r.kind === 'light_bolt') {
+    if (th > 0 && th <= 100) {
+      const hpPct = ((c.hero?.hp || 1) / Math.max(1, c.hero?.maxHp || 1)) * 100;
+      if (hpPct <= th && (c.hero?.absorbShield || 0) <= 20) return true;
+    }
+    return false;
+  }
+  if (r.kind === 'curse_lr') {
+    if (th > 0) return alive.length >= Math.min(4, Math.max(1, th)) && (alive[0]?.lowerResistTicks || 0) <= 0;
+    return false;
+  }
+  return false;
+}
+
+function enforceGambitSkillFiltersV4(
+  candidate: ClassSkillDecisionV4,
+  c: any,
+  chronicle: any,
+  sl: any,
+  alive: any[],
+): ClassSkillDecisionV4 {
   const rules: any[] = Array.isArray(Game?.gambits) ? Game.gambits : [];
   if (rules.length === 0) return candidate;
-  const matched = rules.find((r) => r && r.kind === candidate.skKey);
-  if (!matched || matched.enabled !== false) return candidate;
-  const fallbackOrder: HotbarSkillSlotKey[] = ['chain_light', 'static_field', 'light_bolt', 'curse_lr'];
-  for (const r of rules) {
-    if (r && r.enabled !== false && fallbackOrder.includes(r.kind)) {
-      return { skKey: r.kind, targetCount: r.kind === 'chain_light' ? 4 : 2, damageMult: 1.08 };
+  const hasBossOrElite = alive.some((e) => e.isBoss || e.isElite);
+  const wardRule = rules.find((r) => r && r.kind === 'anti_affix_ward' && r.enabled !== false);
+  if (wardRule && hasBossOrElite && (c.hero?.absorbShield || 0) <= 10 && (c.stormShieldTicks || 0) <= 0 && (c.holyShieldBuffTicks || 0) <= 0 && (c.gravityWardTicks || 0) <= 0) {
+    const lbRule = rules.find((r) => r && r.kind === 'light_bolt');
+    if (!lbRule || lbRule.enabled !== false) {
+      return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.02 };
     }
   }
-  return { skKey: 'static_field', targetCount: 2, damageMult: 1.05 };
+  const skillKinds: HotbarSkillSlotKey[] = ['curse_lr', 'static_field', 'chain_light', 'light_bolt'];
+  const matched = rules.find((r) => r && r.kind === candidate.skKey);
+  if (matched && matched.enabled === false) {
+    for (const r of rules) {
+      if (r && r.enabled !== false && skillKinds.includes(r.kind)) {
+        return { skKey: r.kind, targetCount: r.kind === 'chain_light' ? 4 : 2, damageMult: 1.08 };
+      }
+    }
+    return { skKey: 'static_field', targetCount: 2, damageMult: 1.05 };
+  }
+  // Honor explicit player priority rules when a higher-priority rule's threshold triggers
+  const candIdx = matched ? rules.indexOf(matched) : rules.length;
+  for (let i = 0; i < candIdx; i++) {
+    const r = rules[i];
+    if (r && skillKinds.includes(r.kind) && r.kind !== candidate.skKey && isGambitSkillRuleTriggeredV4(r, c, chronicle, sl, alive)) {
+      return { skKey: r.kind, targetCount: r.kind === 'chain_light' ? 4 : 2, damageMult: r.kind === 'chain_light' ? 1.38 : 1.05 };
+    }
+  }
+  return candidate;
 }
 
 function decideMartialOrHybridSkillV4(
@@ -181,7 +245,7 @@ export function decideNextHeroSkillV4(
       ? { skKey: 'static_field', targetCount: 2, damageMult: 1.1 }
       : { skKey: 'chain_light', targetCount: 4, damageMult: 1.4 };
   }
-  return enforceGambitSkillFiltersV4(rawDecision);
+  return enforceGambitSkillFiltersV4(rawDecision, c, chronicle, sl, alive);
 }
 
 function applyAssassinHitResourceV4(
@@ -202,6 +266,7 @@ function applyAssassinHitResourceV4(
     if (skKey === 'light_bolt') {
       c.qiCycleTicks = 200;
       c.hero.absorbShield = Math.round(c.hero.maxHp * 0.16);
+      c.absorbShieldTicks = 175;
       return false;
     }
     if (skKey === 'static_field') {
@@ -254,7 +319,7 @@ export function applySkillHitResourceTransitionV4(
   const pri = String(sl?.primaryMastery || 'storm_sorcery');
   if (pri === 'shadow_assassin') return applyAssassinHitResourceV4(c, chronicle, heroSt, doctrine, skKey, hitTargets, tickDmgSum);
   if (pri === 'zealot_penitent') {
-    if (skKey === 'light_bolt') c.hero.absorbShield = Math.round(c.hero.maxHp * 0.2);
+    if (skKey === 'light_bolt') { c.hero.absorbShield = Math.round(c.hero.maxHp * 0.2); c.absorbShieldTicks = 175; }
     else if (skKey === 'static_field') {
       c.penitentRage = Math.min(100, Number(c.penitentRage || 0) + 28);
       c.heavySlamStage = Math.min(3, Number(c.heavySlamStage || 0) + 1);
@@ -289,7 +354,7 @@ export function applySkillHitResourceTransitionV4(
     return false;
   }
   if (pri === 'necrotic_artifice') {
-    if (skKey === 'light_bolt') c.hero.absorbShield = Math.round(c.hero.maxHp * 0.22);
+    if (skKey === 'light_bolt') { c.hero.absorbShield = Math.round(c.hero.maxHp * 0.22); c.absorbShieldTicks = 175; }
     else if (skKey === 'static_field') { chronicle.corpsesOnStage = Math.min(6, Number(chronicle.corpsesOnStage || 0) + 2); for (const t of hitTargets) t.poisonDotTicks = 125; }
     else if (skKey === 'chain_light') chronicle.corpsesOnStage = Math.max(0, Number(chronicle.corpsesOnStage || 0) - 2);
     return false;
@@ -301,7 +366,7 @@ export function applySkillHitResourceTransitionV4(
     return false;
   }
   if (pri === 'primal_druid') {
-    if (skKey === 'light_bolt') c.hero.absorbShield = Math.round(c.hero.maxHp * 0.2);
+    if (skKey === 'light_bolt') { c.hero.absorbShield = Math.round(c.hero.maxHp * 0.2); c.absorbShieldTicks = 175; }
     else if (skKey === 'static_field') c.druidPrimalStacks = Math.min(3, Number(c.druidPrimalStacks || 0) + 1);
     else if (skKey === 'chain_light') { c.druidPrimalStacks = 0; c.packStampedeCd = 75; }
     return false;

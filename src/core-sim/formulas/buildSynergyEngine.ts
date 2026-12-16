@@ -1286,6 +1286,7 @@ export const BuildSynergyCore: any = {
     if (attrKey === 'vit') Game.combat.hero.hp = Math.min(st.maxHp, Game.combat.hero.hp + add * 6);
     if (attrKey === 'ene') Game.combat.hero.mana = Math.min(st.maxMana, Game.combat.hero.mana + add * 5);
     SoundFx.socketClink();
+    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },
@@ -1621,6 +1622,7 @@ export const BuildSynergyCore: any = {
       showToast(`二阶战场显化已解锁：${sSpec.manifestTitle}`, 'gold');
     }
     SoundFx.socketClink();
+    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },
@@ -1673,6 +1675,7 @@ export const BuildSynergyCore: any = {
     Game.combat.hero.hp = Math.min(Game.combat.hero.hp, st.maxHp);
     Game.combat.hero.mana = Math.min(Game.combat.hero.mana, st.maxMana);
     SoundFx.cubeTransmute();
+    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     showToast(`洗点重塑完成（${usedSource}）！全部属性/技能点已退回，主/副专精流派路线锁已同步解除`, 'gold');
     renderAll();
@@ -1717,6 +1720,7 @@ export const BuildSynergyCore: any = {
       showToast(`已解锁流派分支进阶：【${br.L.titleZh} / ${br.R.titleZh}】可自由选择！`, 'gold');
     }
     SoundFx.socketClink();
+    ChronicleRuntime.v4Session?.syncFromShellSlot?.(sl);
     ChronicleRuntime.syncLedgerScopesAndSave();
     renderAll();
   },

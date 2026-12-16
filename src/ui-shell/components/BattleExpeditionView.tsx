@@ -113,7 +113,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
 
           {/* 战斗画布 + 底部暗角不拦截指针覆盖层（左下 DPS，右下 波次/残敌） */}
           <div id="graphicalStageCanvasBlock" className="relative w-full overflow-hidden border border-[#403427] bg-[#0B0908]">
-            <canvas id="stageRenderCanvas" className="w-full h-44 sm:h-60 md:h-68 block"></canvas>
+            <canvas id="stageRenderCanvas" className="w-full h-44 sm:h-60 md:h-72 block"></canvas>
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 px-3 py-1.5 flex items-center justify-between text-xs mono-num"
               style="background: linear-gradient(to top, rgba(11,9,8,0.86), rgba(11,9,8,0));"

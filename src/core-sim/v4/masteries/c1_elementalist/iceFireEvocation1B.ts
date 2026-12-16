@@ -42,11 +42,15 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
     const isPolarizedR = pools.activeBranch === 'R';
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (isPolarizedR) {
+      // Polarized R supports mono-cold shatter (when P/T cold invested > Q fire) or mono-fire ignite
+      const preferCold = world.build.primaryPoints.P > world.build.primaryPoints.Q + 2;
+      const elem = preferCold ? 'cold' : 'fire';
       return {
         ...draft,
-        nativeElement: 'fire',
-        routeMultiplier: draft.routeMultiplier * 1.38,
+        nativeElement: elem,
+        routeMultiplier: draft.routeMultiplier * 1.38 * uBoost,
       };
     }
     const castElem = slot === 'P' ? 'cold' : 'fire';
@@ -55,7 +59,8 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     if (pools.activeBranch === 'L' && alternated && draft.committedStartupPaid > 0) {
       const usableMax = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
-      const refund = Math.min(usableMax - world.hero.mana, draft.committedStartupPaid * 0.25);
+      const refundRate = Math.min(0.40, 0.25 + pools.effectiveSlotLevels.U * 0.01);
+      const refund = Math.min(usableMax - world.hero.mana, draft.committedStartupPaid * refundRate);
       if (refund > 0) {
         const before = world.hero.mana;
         world.hero.mana += refund;
@@ -65,7 +70,7 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         }));
       }
     }
-    return { ...draft, nativeElement: castElem };
+    return { ...draft, nativeElement: castElem, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 
   onEffectiveSegmentHit(
@@ -75,17 +80,24 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     target: SimEnemyEntityV4,
     events: CombatEventV4[],
   ): void {
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
+    const prismScale = (pools.awakeningUnlocked && target.isEliteOrBoss) ? 1.30 : 1.0;
     if (pools.activeBranch === 'R' && action.slot === 'Q') {
-      target.ailments.push({
-        instanceId: `ignite_${world.frame}_${world.nextEventSeq++}`,
-        element: 'fire',
-        unamplifiedBasePerSec: 22 + 1.8 * world.build.level,
-        remainingFrames: 100,
-        dotMultiplier: 1.35,
-      });
+      const isCold = action.nativeElement === 'cold';
+      if (isCold) {
+        const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4) * prismScale * uBoost;
+        target.life = Math.max(0, target.life - shatterDmg);
+      } else {
+        target.ailments.push({
+          instanceId: `ignite_${world.frame}_${world.nextEventSeq++}`,
+          element: 'fire',
+          unamplifiedBasePerSec: (22 + 1.8 * world.build.level + pools.effectiveSlotLevels.Q * 1.6) * prismScale * uBoost,
+          remainingFrames: 100,
+          dotMultiplier: 1.35,
+        });
+      }
     } else if (pools.activeBranch === 'L' && action.slot === 'Q') {
-      const prismScale = (pools.awakeningUnlocked && target.isEliteOrBoss) ? 1.30 : 1.0;
-      const thermalShock = (26 + 2.0 * world.build.level) * prismScale;
+      const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * prismScale * uBoost;
       target.life = Math.max(0, target.life - thermalShock);
       events.push({
         frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId,

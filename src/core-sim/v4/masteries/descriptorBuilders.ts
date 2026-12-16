@@ -21,6 +21,7 @@ export function makeSlotSpec(
   baseCooldownFrames: number,
   manaCost: number,
   tags: readonly string[],
+  lifeCost?: number,
 ): SkillSlotSpecV4 {
   return {
     skillId,
@@ -30,6 +31,7 @@ export function makeSlotSpec(
     baseFrames,
     baseCooldownFrames,
     manaCost,
+    ...(lifeCost && lifeCost > 0 ? { lifeCost } : {}),
     payMode: 'startup',
     interruptibleFrames: slot === 'Q',
     allowMidSequenceRetarget: slot !== 'T',

@@ -35,8 +35,9 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'T') {
-      world.hero.weaponParryChance = 0.35;
+      world.hero.weaponParryChance = Math.min(0.48, 0.25 + pools.effectiveSlotLevels.T * 0.015);
       return 'handled_instant';
     }
     const currentHand = world.hero.activeHandToggle;
@@ -52,14 +53,14 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         totalSegments: isProcR ? 4 : 2,
         segmentIntervalFrames: 3,
         segmentWeight: isProcR ? 0.34 : 0.68,
-        routeMultiplier: pools.activeBranch === 'L' ? draft.routeMultiplier * 1.28 : draft.routeMultiplier,
+        routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.28 : draft.routeMultiplier) * uBoost,
       };
     }
     return {
       ...draft,
       baseKind: 'W',
       activeHand: currentHand,
-      routeMultiplier: pools.activeBranch === 'L' ? draft.routeMultiplier * 1.20 : draft.routeMultiplier,
+      routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.20 : draft.routeMultiplier) * uBoost,
     };
   },
 
@@ -98,6 +99,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'Q') {
       const lifeCost = Math.max(10, Math.floor(world.hero.life * 0.08));
       const spendLife = commitActiveResourceSpendV4({
@@ -109,13 +111,14 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         world.hero.life = spendLife.nextPool;
         if (spendLife.ledgerRecord) world.resourceLedger.push(spendLife.ledgerRecord);
         if (pools.activeBranch === 'R' && world.hero.life / world.hero.maxLife < 0.45) {
-          world.hero.shield = Math.min(world.hero.maxLife * 0.3, world.hero.shield + spendLife.actualPaid * 1.4);
+          world.hero.shield = Math.min(world.hero.maxLife * 0.35, world.hero.shield + spendLife.actualPaid * (1.4 + pools.effectiveSlotLevels.U * 0.05));
         }
         const paidBonus = 1 + Math.min(0.65, spendLife.actualPaid / 120);
-        return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * paidBonus };
+        return { ...draft, baseKind: 'W', tags: [...draft.tags, 'life_paid_ok'], routeMultiplier: draft.routeMultiplier * paidBonus * uBoost };
       }
+      return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * 0.7 * uBoost };
     }
-    return { ...draft, baseKind: 'W' };
+    return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * uBoost };
   },
 
   onEffectiveSegmentHit(
@@ -126,21 +129,21 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     _events: CombatEventV4[],
   ): void {
     if (action.slot === 'P') {
-      const heal = pools.activeBranch === 'L' ? 22 : 14;
+      const heal = Math.round((pools.activeBranch === 'L' ? 22 : 14) * (1 + pools.effectiveSlotLevels.U * 0.03));
       world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
       target.ailments.push({
         instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
         element: 'phys',
-        unamplifiedBasePerSec: 26 + 2.0 * world.build.level,
+        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0) * (1 + pools.effectiveSlotLevels.U * 0.025),
         remainingFrames: 125,
         dotMultiplier: 1.25,
       });
-    } else if (action.slot === 'Q') {
+    } else if (action.slot === 'Q' && action.tags.includes('life_paid_ok')) {
       const eff = pools.awakeningUnlocked ? 0.95 : 0.75;
       const nextAils = [];
       for (const ail of target.ailments) {
         if (ail.element === 'phys') {
-          const rend = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.6, extractionEfficiency: eff, consumerIncSum: 0.35 });
+          const rend = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.6, extractionEfficiency: eff, consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03 });
           target.life = Math.max(0, target.life - rend.directConsumptionDamage);
           if (rend.nextInstance) nextAils.push(rend.nextInstance);
         } else {

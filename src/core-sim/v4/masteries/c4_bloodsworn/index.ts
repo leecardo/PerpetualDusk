@@ -40,7 +40,7 @@ export const C4_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     label: '沸血狂战',
     slots: {
       P: makeSlotSpec('4b_blood_strike', 'P', '渴血猛攻', 'W', 'phys', 'attack_ias', 11, 0, 0, ["attack","melee","bleed"]),
-      Q: makeSlotSpec('4b_reckless_rend', 'Q', '舍身裂斩', 'W', 'phys', 'attack_ias', 12, 0, 4, ["attack","melee","life_pay","bleed_consume"]),
+      Q: makeSlotSpec('4b_reckless_rend', 'Q', '舍身裂斩', 'W', 'phys', 'attack_ias', 12, 0, 4, ["attack","melee","life_pay","bleed_consume"], 10),
       T: makeSlotSpec('4b_crimson_finisher', 'T', '血誓终结', 'W', 'phys', 'active_cooldown', 12, 125, 6, ["attack","melee","tactical"]),
       U: makeSlotSpec('4b_blood_oath', 'U', '血誓契约', 'W', 'phys', 'active_cooldown', 10, 100, 0, ["buff","blood_oath"]),
     },

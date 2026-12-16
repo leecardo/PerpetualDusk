@@ -46,11 +46,12 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const heat = world.hero.secondaryResource;
 
     if (slot === 'U' && target) {
+      const orbitBase = 24 + world.build.level * 1.15 + pools.effectiveSlotLevels.U * 4.5;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `orbit_f${world.frame}`, kind: 'orbit', ownerId: 'hero', carrierId: 'hero',
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 175,
         periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: '3a_orbits', maxGroupInstances: 3,
-        element: 'magic', basePulseScalar: 30 + world.build.level, radius: 4.5, remainingCharges: null, terminationReason: null,
+        element: 'magic', basePulseScalar: orbitBase, radius: 4.5, remainingCharges: null, terminationReason: null,
       }, false, world.terminationsLog);
       return 'handled_instant';
     }
@@ -73,18 +74,21 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     // Slot Q
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.02;
     const inSteady = heat >= 35 && heat <= 75;
     if (pools.activeBranch === 'R' && heat >= 85) {
-      // Overclock Surge: high burst + real 35F thermal lockout
+      // Overclock Surge: high burst + real 35F thermal lockout; 30-pt awakening empowers overclock surge too
       world.hero.secondaryResource = 20;
       world.hero.overheatLockoutEndFrame = world.frame + 35;
-      return { ...draft, routeMultiplier: draft.routeMultiplier * 2.35 };
+      const awkOverclock = pools.awakeningUnlocked ? 1.22 : 1.0;
+      return { ...draft, routeMultiplier: draft.routeMultiplier * 2.35 * awkOverclock * uBoost };
     }
     world.hero.secondaryResource = Math.min(95, heat + 12);
     return {
       ...draft,
       windupFrames: inSteady ? Math.max(2, draft.windupFrames - 2) : draft.windupFrames,
-      routeMultiplier: inSteady ? draft.routeMultiplier * 1.28 : draft.routeMultiplier,
+      totalActionFrames: inSteady ? Math.max(6, draft.totalActionFrames - 2) : draft.totalActionFrames,
+      routeMultiplier: (inSteady ? draft.routeMultiplier * 1.28 : draft.routeMultiplier) * uBoost,
     };
   },
 };
@@ -113,21 +117,23 @@ export const GRAVITY_COLLAPSE_3B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'P' || slot === 'T') {
       world.hero.secondaryResource = Math.min(100, world.hero.secondaryResource + (slot === 'P' ? 28 : 15));
-      return draft;
+      return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
     }
     if (slot === 'Q') {
       const isFullR = pools.activeBranch === 'R';
       const spentHeat = isFullR ? world.hero.secondaryResource : Math.min(world.hero.secondaryResource, 30);
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - spentHeat);
-      // Entropy shield scales strictly from real spent heat + actualPaid mana (never free)
-      const shieldGain = Math.round(spentHeat * 1.4 + draft.committedStartupPaid * 1.2);
+      // Entropy shield scales strictly from real spent heat + actualPaid mana (never free) + U mastery
+      const shieldGain = Math.round((spentHeat * 1.4 + draft.committedStartupPaid * 1.2) * (1 + pools.effectiveSlotLevels.U * 0.04));
       world.hero.shield = Math.min(world.hero.maxLife, world.hero.shield + shieldGain);
-      const horizonMult = (pools.awakeningUnlocked && world.enemies[0]?.isEliteOrBoss) ? 1.25 : 1.0;
+      const tgt = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);
+      const horizonMult = (pools.awakeningUnlocked && tgt?.isEliteOrBoss) ? 1.25 : 1.0;
       const heatScale = 1 + (spentHeat / 100) * (isFullR ? 1.45 : 0.75);
-      return { ...draft, routeMultiplier: draft.routeMultiplier * heatScale * horizonMult };
+      return { ...draft, routeMultiplier: draft.routeMultiplier * heatScale * horizonMult * uBoost };
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };

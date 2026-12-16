@@ -9,6 +9,7 @@ import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -36,25 +37,27 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
+    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'Q') {
       if (pools.activeBranch === 'R') {
         world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 3);
         const timing = computeHeavyChargeTimingV4({
           baseChargeFrames: 14, baseReleaseSwingFrames: 12,
-          chargeSpeed: 0.15, activeHandIasPct: 0, completedChargeStage: 3,
+          chargeSpeed: 0.15 + pools.effectiveSlotLevels.U * 0.01,
+          activeHandIasPct: world.hero.globalIasPct ?? 0, completedChargeStage: 3,
         });
         return {
           ...draft,
           baseKind: 'W',
           windupFrames: timing.chargeFrames,
           totalActionFrames: timing.chargeFrames + timing.releaseSwingFrames,
-          routeMultiplier: draft.routeMultiplier * timing.stageMultiplier,
+          routeMultiplier: draft.routeMultiplier * timing.stageMultiplier * uBoost,
         };
       }
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 2);
-      return { ...draft, baseKind: 'W', windupFrames: 5, totalActionFrames: 11, routeMultiplier: draft.routeMultiplier * 1.25 };
+      return { ...draft, baseKind: 'W', windupFrames: 5, totalActionFrames: 11, routeMultiplier: draft.routeMultiplier * 1.25 * uBoost };
     }
-    return { ...draft, baseKind: 'W' };
+    return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * uBoost };
   },
 
   onEffectiveSegmentHit(
@@ -68,8 +71,9 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     } else if (action.slot === 'Q' && (pools.activeBranch === 'R' || pools.awakeningUnlocked)) {
       // Single bounded aftershock (does NOT generate Rage or re-trigger startup bonuses)
       target.sunderedArmor = true;
-      const aftershock = 38 + 3.2 * world.build.level;
-      target.life = Math.max(0, target.life - aftershock);
+      const rawAftershock = (24 + world.hero.weaponMainPhys * 0.52 + pools.effectiveSlotLevels.Q * 5 + 2.2 * world.build.level) * (1 + pools.effectiveSlotLevels.U * 0.025);
+      const effAftershock = resolveSubEntityDamageAgainstEnemyV4(world, target, rawAftershock, 'phys', world.hero.sourcePenetration, true);
+      target.life = Math.max(0, target.life - effAftershock);
     }
   },
 };

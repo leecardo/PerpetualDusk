@@ -22,8 +22,14 @@ import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.
 import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4 } from '../runtime/frameStepper.js';
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
+import type { V41LiveSession } from '../itemization/index.js';
 import { evaluateV4BuildPreviewPanel, type V4BuildPreviewPanelModel } from '../uiProjection/buildPreviewAndMarginal.js';
-import { UI_KEY_TO_V4_CLASS_ID, type LegacyUiMasteryKey } from './campfireProfilesV4.js';
+import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
+
+let _v41SessionAccessor: () => V41LiveSession | null = () => null;
+export function bindV41SessionAccessorForLiveWorldV4(getter: () => V41LiveSession | null): void {
+  _v41SessionAccessor = getter;
+}
 
 export interface IV4SessionPersistencePort {
   readonly backendName: string;
@@ -70,52 +76,57 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
   };
 }
 
-function buildSpecFromShellSlot(slot: any): CharacterBuildSpecV4 {
-  const priKey = (slot?.primaryMastery as LegacyUiMasteryKey) || 'storm_sorcery';
-  const secKey = (slot?.secondaryMastery as LegacyUiMasteryKey) || 'horadric_arcanist';
-  const priClass = UI_KEY_TO_V4_CLASS_ID[priKey] ?? 'c1_elementalist';
-  const rawSecClass = UI_KEY_TO_V4_CLASS_ID[secKey] ?? 'c3_astromancer';
-  const secClass = rawSecClass === priClass ? (priClass === 'c1_elementalist' ? 'c3_astromancer' : 'c1_elementalist') : rawSecClass;
-  const doc = slot?.charBuild?.doctrine === 'B' ? 'B' : 'A';
-  const secDoc = slot?.charBuild?.secDoctrine === 'B' ? 'B' : 'A';
-  const priNum = priClass.slice(1, 2);
-  const secNum = secClass.slice(1, 2);
-  const priMasteryId = `${priNum}${doc}` as CharacterBuildSpecV4['primaryMasteryId'];
-  const secMasteryId = `${secNum}${secDoc}` as any;
-  const secDef = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find((m) => m.masteryId === secMasteryId)
-    ?? V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries[0];
-  const pairDef = V4_STATIC_REGISTRY_BUNDLE.dualPairs.find(
-    (p) => p.primaryClassId === priClass && p.secondaryClassId === secClass,
-  );
-  const level = Math.max(1, Math.min(99, Number(slot?.level || 1)));
-  const isLv1 = level <= 2;
-  return {
-    level,
-    normalMilestonesCleared: level >= 30 ? 5 : 0,
-    primaryClassId: priClass,
-    primaryMasteryId: priMasteryId,
-    primaryPoints: isLv1 ? { P: 1, Q: 0, T: 0, U: 0 } : { P: 12, Q: 10, T: 4, U: 4 },
-    branchChoice: isLv1 ? 'none' : 'L',
-    secondary: {
-      kind: 'dual_class',
-      secondaryClassId: secClass,
-      secondaryMasteryId: secDef.masteryId,
-      resonanceChoiceId: secDef.resonanceChoices[0]?.choiceId,
-      transmutationChannels: !isLv1 && secDef.transmutationChannels[0]
-        ? [{ channelId: secDef.transmutationChannels[0].channelId, points: 2 }]
-        : [],
-      inheritanceChoiceId: secDef.inheritanceChoices[0]?.choiceId,
-      keystoneAdaptationId: pairDef?.pairId,
-    },
-    secondaryPoints: isLv1 ? { r: 0, t: 0, inh: 0, k: 0 } : { r: 3, t: 2, inh: 3, k: 2 },
-    allocatedAttributes: {
-      str: Math.max(0, Number(slot?.charBuild?.str || 0)),
-      dex: Math.max(0, Number(slot?.charBuild?.dex || 0)),
-      vit: Math.max(0, Number(slot?.charBuild?.vit || 0)),
-      ene: Math.max(0, Number(slot?.charBuild?.ene || 0)),
-    },
-    activeSlotReplacements: [],
-  };
+function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
+  const v41 = _v41SessionAccessor();
+  if (!v41) return;
+  const snap = v41.getCompiledLoadout();
+  const h = world.hero;
+  h.maxLife = Math.max(60, Math.round(snap.maxLife));
+  h.maxMana = Math.max(30, Math.round(snap.maxMana));
+  h.manaRegenPerSec = Math.max(1, snap.manaRegenPerSec);
+  h.lifeRegenPerSec = Math.max(0, snap.lifeRegenPerSec);
+  h.liveArmor = Math.max(0, Math.round(snap.liveArmor));
+  h.physDrPct = snap.physDrPct;
+  h.physVuln = snap.physVuln;
+  h.dodgeChance = snap.dodgeChance;
+  h.weaponParryChance = Math.max(h.weaponParryChance, snap.weaponParryChance);
+  h.shieldBlockChance = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0;
+  h.manaShieldRatio = Math.max(h.manaShieldRatio, snap.manaShieldRatio);
+  h.globalIasPct = snap.globalIasPct + (snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localIasPct : 0);
+  h.globalFcrPct = snap.globalFcrPct;
+  h.summonCap = Math.max(4, snap.summonCap);
+  h.constructCap = Math.max(3, snap.constructCap);
+  h.softSkills = snap.softSkills;
+  h.sunderAuthorized = snap.sunderAuthorizedMask;
+  h.sourcePenetration = snap.sourcePenetration;
+  h.spellAddedFlat = snap.spellAddedFlat;
+  h.globalIncByElement = snap.globalIncByElement;
+  h.stage2Conversions = snap.stage2Conversions;
+  h.effectiveResistances = snap.uncappedResistances;
+  h.maxResCaps = snap.maxResCaps;
+  h.v41DefenseWired = true;
+  if (snap.mainHandCarrier?.actionBaseKind === 'W') {
+    h.weaponMainPhys = snap.mainHandCarrier.basePhys;
+    h.weaponMainLocalEd = snap.mainHandCarrier.localEd;
+    h.weaponMainLocalFlatLight = snap.mainHandCarrier.localFlat[3] ?? 0;
+  }
+  if (snap.offHandCarrier?.actionBaseKind === 'W') {
+    h.weaponOffPhys = snap.offHandCarrier.basePhys;
+    h.weaponOffLocalEd = snap.offHandCarrier.localEd;
+    h.weaponOffLocalFlatFire = snap.offHandCarrier.localFlat[1] ?? 0;
+  }
+  if (snap.offHandCarrier?.actionBaseKind === 'B') {
+    h.equippedShieldPhys = snap.offHandCarrier.basePhys;
+    h.equippedShieldLocalEd = snap.offHandCarrier.localEd;
+  }
+  if (snap.bootCarrier) {
+    h.equippedBootPhys = snap.bootCarrier.effectiveKickPhys;
+    h.equippedBootLocalEd = 0;
+  }
+  if (snap.clawBodyScale > 0 || snap.clawBodyFlat[0] > 0) {
+    const lvl = Math.max(1, world.build.level);
+    h.clawBodyOverride = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0];
+  }
 }
 
 function createDeterministicEquippedForMastery(masteryId: string, level: number) {
@@ -245,8 +256,10 @@ export class V4LiveRuntimeSession {
     if (!slot || slot.isStandbyPreview) return;
     const domain: SaveDomainV4 = slot.realm === 'hardcore' ? 'expert' : 'normal';
     this.activeDomain = domain;
-    const nextBuild = buildSpecFromShellSlot(slot);
     const prevSess = this.sessions[domain];
+    const v41 = _v41SessionAccessor();
+    const baseBuild = v41 ? v41.getSession().build : prevSess.build;
+    const nextBuild = computeSyncedV4BuildFromHostSlotV4(slot, baseBuild).nextBuild;
     const freshSess = createDefaultDomainSession(this.accountId, domain, nextBuild);
     this.sessions[domain] = {
       ...freshSess,
@@ -255,6 +268,11 @@ export class V4LiveRuntimeSession {
       inExpedition: false,
     };
     this.liveWorld = createFreshWorldForBuild(nextBuild, 0x4e010001 + prevSess.rev + 1);
+    syncWorldHeroFromV41Snapshot(this.liveWorld);
+  }
+
+  syncLoadoutToLiveWorld(): void {
+    syncWorldHeroFromV41Snapshot(this.liveWorld);
   }
 
   getDomainSnapshot(domain: SaveDomainV4 = this.activeDomain): V4DomainSessionState {
@@ -294,27 +312,53 @@ export class V4LiveRuntimeSession {
 
   getBuildPreviewModel(): V4BuildPreviewPanelModel {
     const sess = this.sessions[this.activeDomain];
-    const mhBase = sess.equippedBySlot.mainHand ? getItemBaseByIdV4(sess.equippedBySlot.mainHand.baseId) : undefined;
+    const v41 = _v41SessionAccessor();
+    const v41Sess = v41?.getSession();
+    const v41Catalog = v41?.getCatalog();
+    const activeBuild = v41Sess?.build ?? sess.build;
+    const v41Mh = v41Sess?.equippedBySlot.mainHand;
+    const v41MhBase = v41Mh && v41Catalog ? v41Catalog.getBaseById(v41Mh.baseId) : undefined;
+    const mhBase = v41MhBase ?? (sess.equippedBySlot.mainHand ? getItemBaseByIdV4(sess.equippedBySlot.mainHand.baseId) : undefined);
+    const v41Oh = v41Sess?.equippedBySlot.offHand;
+    const v41OhBase = v41Oh && v41Catalog ? v41Catalog.getBaseById(v41Oh.baseId) : undefined;
+    const v41Bt = v41Sess?.equippedBySlot.boots;
+    const v41BtBase = v41Bt && v41Catalog ? v41Catalog.getBaseById(v41Bt.baseId) : undefined;
     return evaluateV4BuildPreviewPanel({
       compileInput: {
-        build: sess.build,
-        loadout: mhBase
-          ? {
-              mainHand: {
-                itemId: sess.equippedBySlot.mainHand.itemUid,
+        build: activeBuild,
+        loadout: {
+          mainHand: mhBase
+            ? {
+                itemId: v41Mh?.itemUid ?? sess.equippedBySlot.mainHand?.itemUid ?? 'mh',
                 slotKind: 'weapon',
                 category: mhBase.category as any,
                 twoHanded: mhBase.twoHanded,
                 basePhys: mhBase.basePhys,
-              },
-            }
-          : undefined,
+              }
+            : undefined,
+          offHand: v41Oh && v41OhBase
+            ? {
+                itemId: v41Oh.itemUid,
+                slotKind: (v41OhBase.category.includes('shield') || v41OhBase.category === 'quiver' || v41OhBase.category === 'caster_focus') ? 'offhand' : 'weapon',
+                category: v41OhBase.category as any,
+                twoHanded: false,
+                basePhys: v41OhBase.basePhys,
+              }
+            : undefined,
+          boots: v41Bt && v41BtBase
+            ? {
+                itemId: v41Bt.itemUid,
+                bootStyle: v41BtBase.category === 'iron_boot' ? 'iron_boot' : 'light_boot',
+                baseKickPhys: v41BtBase.basePhys,
+              }
+            : undefined,
+        },
         hasCompanionOrMercenaryConfigured: true,
       },
       previewSlot: this.previewSlot,
       triggerCounters: exportTriggerTelemetryV4(this.liveWorld.triggerBook),
       inExpedition: sess.inExpedition,
-      currentRev: sess.rev,
+      currentRev: v41Sess?.rev ?? sess.rev,
       grailLedger: sess.grail,
     });
   }

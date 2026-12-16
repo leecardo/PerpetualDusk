@@ -10,6 +10,7 @@
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -31,6 +32,9 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const primaryTarget = world.enemies.find((e) => e.life > 0);
     const shockStacks = primaryTarget?.shockStacks ?? 0;
 
+    if (primaryTarget && shockStacks < 2 && isReady('T')) {
+      return { forcedSlot: 'T', reason: '1a_conductive_mark_T' };
+    }
     // Build shock/refraction stacks with cheap P before spending Q, or when mana is near tactical floor
     if (shockStacks < 2 && isReady('P')) {
       return { forcedSlot: 'P', reason: '1a_build_shock_stacks_P' };
@@ -53,28 +57,40 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
+    const effU = pools.effectiveSlotLevels.U;
+    const uPowerMult = 1 + effU * 0.025;
     if (slot === 'U') {
-      world.hero.manaShieldRatio = 0.45;
+      world.hero.manaShieldRatio = Math.min(0.65, 0.38 + effU * 0.015);
       world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, pools.awakeningUnlocked ? 12 : 8);
+      return 'handled_instant';
+    }
+    if (slot === 'T') {
+      const target = world.enemies.find((e) => e.life > 0);
+      if (target) {
+        const addStacks = 2 + (pools.effectiveSlotLevels.T >= 6 ? 1 : 0);
+        target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, (target.shockStacks ?? 0) + addStacks);
+      }
       return 'handled_instant';
     }
     if (slot === 'Q') {
       const isFocusedR = pools.activeBranch === 'R';
+      const isRapidL = pools.activeBranch === 'L';
       return {
         ...draft,
-        routeMultiplier: isFocusedR ? draft.routeMultiplier * 1.25 : draft.routeMultiplier,
+        totalActionFrames: isRapidL ? Math.max(6, draft.totalActionFrames - 1) : draft.totalActionFrames,
+        routeMultiplier: (isFocusedR ? draft.routeMultiplier * 1.25 : draft.routeMultiplier) * uPowerMult,
         spawnsProjectile: true,
         projectileConfig: {
           count: 1,
           pierce: 0,
-          chain: MAX_SHOCK_STACKS_1A > 0 ? 3 : 2,
+          chain: isRapidL ? 3 : 2,
           split: 0,
           returnFlight: false,
           unusedChainSingleRefract: isFocusedR,
         },
       };
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uPowerMult };
   },
 
   onEffectiveSegmentHit(
@@ -91,7 +107,8 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     // Branch R on Q hit: discharge shock stacks for non-rootable elemental reaction damage
     if (action.slot === 'Q' && pools.activeBranch === 'R' && curShock > 0) {
-      const dischargeDmg = curShock * (18 + 2.2 * world.build.level);
+      const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * (1 + pools.effectiveSlotLevels.U * 0.025);
+      const dischargeDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, rawDischarge, 'light', world.hero.sourcePenetration, true);
       target.life = Math.max(0, target.life - dischargeDmg);
       target.shockStacks = pools.awakeningUnlocked ? 1 : 0;
       events.push({

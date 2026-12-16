@@ -166,7 +166,12 @@ export function computeSyncedV4BuildFromHostSlotV4(
   const hostLevel = clampInt(sl?.level || 1, 1, 99);
   const cb = sl?.charBuild;
   const hostAttrs = sl?.build?.attrs ?? {};
-  const clearedActs = Array.isArray(sl?.unlockedWaypointActs) ? Math.max(0, sl.unlockedWaypointActs.length - 1) : 0;
+  const normalUnlockedActs = Array.isArray(sl?.unlockedActsByDiff?.normal) ? sl.unlockedActsByDiff.normal.length : 0;
+  const legacyWaypointActs = Array.isArray(sl?.unlockedWaypointActs) ? sl.unlockedWaypointActs.length : 0;
+  const clearedNormalBosses = Array.isArray(sl?.dagNodes)
+    ? sl.dagNodes.filter((n: any) => n && n.type === 'boss' && n.cleared).length
+    : 0;
+  const clearedActs = Math.max(normalUnlockedActs, legacyWaypointActs, clearedNormalBosses);
   const isBeyondNormal = sl?.difficulty === 'nightmare' || sl?.difficulty === 'hell' || (sl?.hellTormentTier || 0) >= 1;
   const nextMilestones = clampInt(isBeyondNormal ? 5 : Math.max(prevBuild.normalMilestonesCleared, clearedActs), 0, 5);
   const budget = computeSkillPointBudgetsV4(hostLevel, nextMilestones);

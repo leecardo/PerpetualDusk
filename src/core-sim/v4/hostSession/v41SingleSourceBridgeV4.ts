@@ -35,6 +35,7 @@ import {
   computeV41AwareHeroSkillHitV4,
 } from './v41BridgeCombatProjectionV4.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
+import { bindV41SessionAccessorForLiveWorldV4 } from './v4LiveSession.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
 
@@ -101,6 +102,7 @@ const CATEGORY_TO_PAPERDOLL_BASE: Readonly<Record<ItemBaseCategoryV41, string>> 
 
 export function registerActiveV41SessionForHostV4(session: V41LiveSession | null): void {
   _registeredV41Session = session;
+  bindV41SessionAccessorForLiveWorldV4(() => _registeredV41Session);
   if (session) projectV41LoadoutToHostGameV4(session);
 }
 

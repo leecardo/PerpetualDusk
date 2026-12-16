@@ -3,7 +3,7 @@
  */
 
 import { sortInventoryContainer } from '../../items/itemFactory.js';
-import { pushLog, renderAll, SoundFx } from '../../ports.js';
+import { pushLog, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
 import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
@@ -78,11 +78,23 @@ export function getMercBuybackCost(level = 12): number {
   return Math.min(50000, Math.max(150, level * 180));
 }
 
-export function reviveMercenaryWithGold(_silent?: boolean): boolean {
+export function reviveMercenaryWithGold(silent?: boolean): boolean {
+  const sl = _boundChronicle?.getActiveSlot?.();
+  const lvl = Math.max(1, Number(sl?.level || 12));
+  const cost = getMercBuybackCost(lvl);
+  const availGold = Math.max(0, Number(Game.drawer?.materials?.gold || 0));
+  if (availGold < cost) {
+    if (!silent) showToast(`金币不足：复活佣兵需要 ${cost} 金币（当前 ${availGold}）。`, 'warn');
+    return false;
+  }
+  if (Game.drawer?.materials) {
+    Game.drawer.materials.gold = Math.max(0, availGold - cost);
+  }
   if (Game.combat?.merc) {
     Game.combat.merc.hp = Game.combat.merc.maxHp || 600;
     Game.combat.merc.reviveTicks = 0;
   }
+  if (!silent) pushLog(`🛡 支付 ${cost} 金币复活随行佣兵重返前线！`, 'text-amber-300');
   renderAll();
   return true;
 }
@@ -95,16 +107,22 @@ export function queueManualHeroSkill(slotKey?: string): boolean {
   if (Game.combat && typeof slotKey === 'string') {
     Game.combat.queuedManualSkill = slotKey;
   }
-  stepSingleTick();
   return true;
 }
 
 export function triggerTacticalManeuver(_kind?: string): boolean {
-  if (Game.combat?.hero) {
-    Game.combat.hero.hp = Math.min(Game.combat.hero.maxHp, Math.round(Game.combat.hero.hp + Game.combat.hero.maxHp * 0.08));
-    pushLog('💨 发动战术机动：闪避敌方锁定并重整攻击节奏！', 'text-sky-300');
+  const c: any = Game.combat;
+  if (!c?.hero) return false;
+  if ((c.tacticalManeuverCd || 0) > 0) {
+    const remSec = ((c.tacticalManeuverCd || 0) / 25).toFixed(1);
+    pushLog(`⏳ 战术机动冷却中（剩余 ${remSec}s）。`, 'text-stone-400');
+    return false;
   }
-  stepSingleTick();
+  c.tacticalManeuverCd = 150;
+  c.tacticalManeuverBuffTicks = 50;
+  c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.06));
+  pushLog('💨 发动战术机动：闪避率 +35%（2s），冷却 6s，恢复 6% 生命！', 'text-sky-300');
+  renderAll();
   return true;
 }
 

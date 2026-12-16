@@ -9,6 +9,7 @@ import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
@@ -42,7 +43,7 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (isReady('P')) return { forcedSlot: 'P', reason: '2b_craft_artificial_corpse_P' };
     }
     if (availCorpses.length > 0 && isReady('Q')) {
-      return { forcedSlot: 'Q', reason: '2b_corpse_detonation_Q' };
+      return { forcedSlot: 'Q', targetCorpseUid: availCorpses[0].corpseUid, reason: '2b_corpse_detonation_Q' };
     }
     return isReady('P') ? { forcedSlot: 'P', reason: '2b_fallback_seed_P' } : null;
   },
@@ -65,14 +66,16 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return 'handled_instant';
     }
 
+    const uMult = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (pools.activeBranch === 'L') {
       // Branch L Q does NOT require corpses — strip corpse_consume behavior into direct miasma/extraction
       return {
         ...draft,
+        routeMultiplier: draft.routeMultiplier * uMult,
         tags: draft.tags.filter((t) => t !== 'corpse_consume'),
       };
     }
-    return draft;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uMult };
   },
 
   onEffectiveSegmentHit(
@@ -83,12 +86,13 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     events: CombatEventV4[],
   ): void {
     const isSingleBoss = world.enemies.filter((e) => e.life > 0).length === 1;
+    const uMult = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (action.slot === 'P') {
       const awkBoost = (pools.awakeningUnlocked && isSingleBoss) ? 1.25 : 1.0;
       target.ailments.push({
         instanceId: `plague_${world.frame}_${world.nextEventSeq++}`,
         element: 'poison',
-        unamplifiedBasePerSec: (28 + 2.4 * world.build.level) * awkBoost,
+        unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4) * awkBoost * uMult,
         remainingFrames: 125,
         dotMultiplier: pools.activeBranch === 'L' ? 1.55 : 1.15,
       });
@@ -110,20 +114,22 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const consumed = consumeAilmentRemainingBaseV4(ail, {
           consumeFractionEta: 0.75,
           extractionEfficiency: 0.85,
-          consumerIncSum: 0.40,
+          consumerIncSum: 0.35 + pools.effectiveSlotLevels.Q * 0.03 + pools.effectiveSlotLevels.U * 0.025,
         });
         totalDetonated += consumed.directConsumptionDamage;
         if (consumed.nextInstance) nextAils.push(consumed.nextInstance);
       }
       target.ailments = nextAils;
       if (totalDetonated > 0) {
-        target.life = Math.max(0, target.life - totalDetonated);
+        const effDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, totalDetonated, 'poison', world.hero.sourcePenetration, true);
+        target.life = Math.max(0, target.life - effDmg);
         events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId, parentEventId: null, kind: 'ailment_consumed', actorId: 'hero', targetId: target.id, detail: '2b_lossy_toxin_burst' });
       }
     } else if (action.slot === 'Q' && pools.activeBranch !== 'L') {
       // Fixed spell-level corpse detonation bonus (never reads enemy.maxLife!)
-      const fixedCeBonus = 55 + 4.8 * world.build.level;
-      target.life = Math.max(0, target.life - fixedCeBonus);
+      const rawCeBonus = (48 + 4.4 * world.build.level + pools.effectiveSlotLevels.Q * 4.5) * uMult;
+      const effCe = resolveSubEntityDamageAgainstEnemyV4(world, target, rawCeBonus, 'poison', world.hero.sourcePenetration, true);
+      target.life = Math.max(0, target.life - effCe);
     }
   },
 };

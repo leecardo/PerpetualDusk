@@ -4,6 +4,7 @@
 
 import type {
   CharacterBuildSpecV4,
+  ConversionEdgeSpecV4,
   ElementV4,
   ResourceDeltaRecordV4,
   RngFourStreamsStateV4,
@@ -78,16 +79,27 @@ export interface SimBattleWorldV4 {
     selfBurnEnabled: boolean;
     selfBurnState: SelfBurnHysteresisStateV4;
     weaponMainPhys: number;
+    weaponMainLocalEd?: number;
     weaponMainLocalFlatLight: number;
     weaponOffPhys: number;
+    weaponOffLocalEd?: number;
     weaponOffLocalFlatFire: number;
     equippedShieldPhys: number;
+    equippedShieldLocalEd?: number;
     equippedBootPhys: number;
+    equippedBootLocalEd?: number;
     clawBodyOverride?: number;
     softSkills?: SoftSkillBonusesV4;
     sunderAuthorized?: readonly boolean[];
     sourcePenetration?: Vec6;
     spellAddedFlat?: Vec6;
+    globalIncByElement?: Vec6;
+    moreMultipliers?: readonly number[];
+    stage2Conversions?: readonly ConversionEdgeSpecV4[];
+    stage3Conversions?: readonly ConversionEdgeSpecV4[];
+    dodgeChance?: number;
+    globalIasPct?: number;
+    globalFcrPct?: number;
     physDrPct?: number;
     physVuln?: number;
     effectiveResistances?: Vec6;

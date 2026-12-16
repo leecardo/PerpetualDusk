@@ -2,7 +2,7 @@
  * PerpetualDusk V4 / V4.1 · Player-Friendly UI Controller Bridge for Advanced Combat Breakdown
  */
 
-import { ChronicleRuntime, type V41LiveSession } from '../../core-sim';
+import { BuildSynergyCore, ChronicleRuntime, type V41LiveSession } from '../../core-sim';
 import type { PrimarySlotIdV4 } from '../../core-sim/v4';
 import { switchMainTab } from './eventRouter';
 import { showToast } from './hudAndViewsController';
@@ -160,9 +160,17 @@ export function bindV4TelemetryUiEvents(): void {
   document.getElementById('btnCancelV4TownRespec')?.addEventListener('click', closeRespecModal);
 
   document.getElementById('btnConfirmV4TownRespec')?.addEventListener('click', async () => {
+    const sl = ChronicleRuntime.getActiveSlot?.();
+    if (sl && !sl.isStandbyPreview) {
+      BuildSynergyCore.executeAkaraRespec();
+    }
     const res = await session.commitTownRespecToStarterClean();
     closeRespecModal();
-    showToast(res.ok ? '城镇构筑重置已完成并自动保存！' : `重置未执行：${res.errorCode}`, res.ok ? 'gold' : 'warn');
+    if (sl && !sl.isStandbyPreview) {
+      session.syncFromShellSlot(sl);
+    } else {
+      showToast(res.ok ? '城镇构筑重置已完成并自动保存！' : `重置未执行：${res.errorCode}`, res.ok ? 'gold' : 'warn');
+    }
     renderV4BuildTelemetryDom();
   });
 
