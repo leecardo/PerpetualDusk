@@ -331,7 +331,7 @@ export function depositAllUnlockedToV41StashFromHostV4(): Promise<boolean> {
   }, 'deposit_stash');
 }
 
-function readActiveLootFilterV41() {
+export function readActiveLootFilterV41() {
   const f = (Game as any)?.filter;
   return {
     salvageWhite: f?.ignoreWhite !== false && f?.salvageWhite !== false,
@@ -354,45 +354,6 @@ export function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, cur
     ? Math.max(1, heroLvl + 2)
     : zoneLvl;
   return { zoneLvl, dropLvl };
-}
-
-export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?: any): Promise<boolean> {
-  const v41 = _registeredV41Session;
-  if (!v41 || !Number.isFinite(elapsedSeconds) || elapsedSeconds < 5) return Promise.resolve(false);
-  const sl = chronicle?.getActiveSlot?.() ?? v41.getSession().build;
-  const { dropLvl: alvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, chronicle?.getCurrentDagNode?.());
-  const waveBundles = Math.max(1, Math.min(12, Math.round(elapsedSeconds / 1200)));
-  return enqueueSettlement(async () => {
-    for (let w = 0; w < waveBundles; w++) {
-      const cur = v41.getSession();
-      if (isEquipmentStorageFullV41(cur)) break;
-      const result = await v41.commitIntent({
-        kind: 'settle_wave_loot_v41',
-        expectedRev: cur.rev,
-        claimId: cur.claimWatermark + 1,
-        areaLevel: alvl,
-        goldGain: Math.round((140 + alvl * 22) * Math.max(0.5, elapsedSeconds / (waveBundles * 1200))),
-        dustGain: 4,
-        shardGain: 2,
-        emberGain: w === waveBundles - 1 && alvl >= 45 ? 1 : 0,
-        rollEquipmentDrop: w % 2 === 0,
-        rollMaterialDrop: w % 4 === 0,
-        isBossEncounter: w === waveBundles - 1,
-        lootFilter: readActiveLootFilterV41(),
-      });
-      if (!result.ok) {
-        if (result.errorCode === 'STASH_CAPACITY_FULL') break;
-        throw new Error(result.errorCode ?? result.status);
-      }
-    }
-    if (v41 !== _registeredV41Session) return;
-    projectV41LoadoutToHostGameV4(v41);
-    renderAll();
-  }, 'settle_offline');
-}
-
-export function settleOfflineTwoHoursIntoV41V4(chronicle?: any): Promise<boolean> {
-  return settleOfflineSecondsIntoV41V4(7200, chronicle);
 }
 
 function announceNewlySettledEquipment(

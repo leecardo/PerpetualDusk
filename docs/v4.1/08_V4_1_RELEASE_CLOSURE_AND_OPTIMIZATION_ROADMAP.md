@@ -122,10 +122,17 @@ flowchart LR
 
 ### 4.4 v4.1.0.17 退出门禁
 
-- [ ] 新增 `npm run test:v41-offline-claim` 全部通过（含首批失败、中途第 `k` 批失败重试防重放、并发单飞、满仓、移交不重领）。
-- [ ] `npm run test:v41-tab-lease`（TL-12 已改为调用正式统一领取入口）全部通过。
-- [ ] `npm run test:v4-roadmap05` 绿灯（H-03a + H-03b 均通过）。
-- [ ] 既有 19 项检查 **19/19 全绿** + `npm run build` 通过 + `npm run check:v4-hygiene` 0 违规。
+- [x] 新增 `npm run test:v41-offline-claim` 全部通过（含首批失败、中途第 `k` 批失败重试防重放、中途租约撤销、并发单飞、满仓、跨窗移交不重领）。
+- [x] `npm run test:v41-tab-lease`（TL-12 已改为调用正式统一领取入口 `claimRealOfflineRewardsUnifiedV4`）全部通过。
+- [x] `npm run test:v4-roadmap05` 绿灯（`H-03a` 合法新版构筑 + `H-03b` 旧副系重分配与原记录留存均通过，未放宽 `v41BuildSyncHelperV4.ts:94` 预检）。
+- [x] 既有 19 项检查 + 新增专项 + 仓库容量专项 **23/23 全绿** + `npm run build` / `npm run build:singlefile` 通过 + `npm run check:v4-hygiene` 0 违规（225 个文件）。
+
+> **v4.1.0.17 实测交付证据（工作区分支 `v4.1.0.17`，基线 `cb56f60`）**：
+> - **问题编号**：`R01`、`R02`、`R07`（首批）。
+> - **运行环境**：Linux / Node `v26.13.1`（未覆盖真实桌面/移动端浏览器点击与真机多窗口实测，按计划归口 `v4.1.0.18` / `.19`）。
+> - **固定种子与关键对照**：离线安全套件使用固定种子 `20261217`（7200s / 6 批）；修复前 `#btnClaimRealOffline` 与 `visibilitychange` 未 `await` 即清零 `unclaimedOfflineSeconds` 且第 `k` 批失败重试会错位重放；修复后经 `claimRealOfflineRewardsUnifiedV4` 单飞互斥 + `claimId` 奇偶对齐分批提交，第 4/6 批失败并重试（含跨窗移交续领）的钱包、背包、仓库、RNG 与 V4 离线帧/经验与无故障基准逐字段一致；`H-03` 恢复全绿并覆盖新旧双路径。
+> - **门禁结果**：`typecheck`、`check:v4-hygiene`（225 文件 0 违规）、`build`、`build:singlefile`、`test:v4-p3a`、`test:v4-roadmap05`、`live_build_regression`、`test:v41-m0`～`m4`、`test:v41-p0-bridge`、`test:v41-p2-affixes`、`test:v41-p3-uniques-relics-merc`、`test:v41-live-rescue`、`test:v41-gear-effects`、`test:v41-live-loot`、`test:v41-regression`、`test:v41-ui-integrity`、`test:v41-tab-lease`、`test:v41-offline-claim`、`test_equipment_quality_and_capacity` 共 **23/23 通过**。
+> - **回退影响**：仅涉及离线编排模块、UI 触发接线、测试与文档，不改包版本、不改存档 Schema `'4.1.0'`，回退不清空存档。
 
 ---
 
@@ -261,7 +268,7 @@ flowchart LR
 | V4 基线回归 | `npm run test:v4-p3a`<br>`npm run test:v4-roadmap05`<br>`node scripts/v41/live_build_regression.mjs` | 36 路线、Roadmap 05（`.17` 修复 H-03a/b）、构筑预算与重分配 | `.17` 恢复全绿 |
 | V4.1 装备与核心里程碑 | `npm run test:v41-m0` ～ `m4`<br>`npm run test:v41-p0-bridge`<br>`npm run test:v41-p2-affixes`<br>`npm run test:v41-p3-uniques-relics-merc` | 底座、底材词缀、宝石破免、符文工坊、M4 门禁、桥接与目录 | 既有（全版必跑） |
 | 实战与 UI 回归 | `npm run test:v41-live-rescue`<br>`npm run test:v41-gear-effects`<br>`npm run test:v41-live-loot`<br>`npm run test:v41-regression`<br>`npm run test:v41-ui-integrity`<br>`npm run test:v41-tab-lease` | 佣兵救护与单结算、296 组装备效果、L01/L03、18 专精双视口、UI 完整性、单活锁 TL-01～14 | 既有（`.17` 对齐 TL-12） |
-| **新增：离线安全** | `npm run test:v41-offline-claim`（规划） | 离线先提交后核销、中途批次失败恢复、防重放、单飞互斥、满仓 | **v4.1.0.17** |
+| **新增：离线安全** | `npm run test:v41-offline-claim` | 离线先提交后核销、中途批次失败恢复、防重放、单飞互斥、满仓 | **v4.1.0.17（已落地）** |
 | **新增：MF 经济统计** | `npm run test:v41-mf-economy`（规划） | 0/50/150/300/500/800 MF 固定种子分布、在线/离线一致、过滤/保底/满仓 | **v4.1.0.18** |
 | **新增：珠宝圣物闭环** | `npm run test:v41-jewel-relic-lifecycle`（规划） | 新档推进、镶嵌/装备/重载、CAS 失败守恒、跨角色隔离、E01 跨进程读档 | **v4.1.0.18** |
 | **新增：全职业平衡** | `npm run audit:v41-balance`（规划） | 360 基础场景、56 双职 + 8 精研、三战术、全难度/专家、在线/离线分离统计 | **v4.1.0.19** |

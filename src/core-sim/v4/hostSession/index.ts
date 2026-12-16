@@ -9,3 +9,4 @@ export * from './shellLiveActionsV4.js';
 export * from './shellStage7And8FacadeV4.js';
 export * from './shellRuntimeFacadeV4.js';
 export * from './v41SingleSourceBridgeV4.js';
+export * from './v41OfflineClaimCoordinatorV4.js';

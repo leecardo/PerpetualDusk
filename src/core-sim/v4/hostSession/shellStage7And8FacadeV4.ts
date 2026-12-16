@@ -5,7 +5,8 @@
 
 import { BASES } from '../../data/index.js';
 import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_RUNES_V41, BAG_CAPACITY_V41, isEquipmentStorageFullV41, FORMAL_CATALOG_V41 } from '../itemization/index.js';
-import { getRegisteredV41SessionForHostV4, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
+import { getRegisteredV41SessionForHostV4, projectV41LoadoutToHostGameV4, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
+import { claimRealOfflineRewardsUnifiedV4 } from './v41OfflineClaimCoordinatorV4.js';
 import { BuildSynergyCore } from '../../formulas/buildSynergyEngine.js';
 import {
   calcMasteryActionFrames,
@@ -235,21 +236,18 @@ export const Stage8Runtime: any = {
     };
   },
   claimRealOfflineRewards() {
-    const cr = _hostBridge.getChronicle();
-    const availSec = cr?.getUnclaimedOfflineSeconds?.() || 0;
-    if (availSec < 5) {
-      showToast('当前暂无待领取的真实离线挂机时长。', 'info');
-      return { claimed: false, claimedSec: 0 };
-    }
-    return this.executeParallelMonteCarlo(availSec, true, false);
+    return claimRealOfflineRewardsUnifiedV4({
+      chronicle: _hostBridge.getChronicle(),
+      stage8: this,
+      source: 'manual',
+    });
   },
   executeParallelMonteCarlo(durationSec: number, isAutoBackgroundCatchup = false, forceHcStressTest = false) {
     const cr = _hostBridge.getChronicle();
     const isDryRun = Boolean(!isAutoBackgroundCatchup || forceHcStressTest);
     const v41 = getRegisteredV41SessionForHostV4();
     if (!isDryRun && v41 && isEquipmentStorageFullV41(v41.getSession())) {
-      if (cr) { cr.unclaimedOfflineSeconds = 0; cr.syncLedgerScopesAndSave?.(); }
-      this.lastReportHtml = '<p class="text-amber-200">共享仓库已满（500件），挂机已暂停，未生成额外战利品。清理后手动继续征战。</p>';
+      this.lastReportHtml = '<p class="text-amber-200">共享仓库已满（500件），挂机已暂停，未生成额外战利品，未结算离线时长已保留。清理后手动继续征战。</p>';
       showToast('仓库已满，离线挂机暂停；请先清理仓库。', 'warn');
       return { dryRun: false, claimed: false, claimedSec: 0 };
     }
@@ -257,8 +255,9 @@ export const Stage8Runtime: any = {
     const frames = Math.min(180000, sec * 25);
     const settled = cr?.v4Session?.settleOfflineFrames ? cr.v4Session.settleOfflineFrames(isDryRun ? Math.min(15000, frames) : frames) : { framesSettled: frames, xpGained: Math.round(sec * 8), lootDropsCount: Math.max(1, Math.round(sec / 90)) };
     if (!isDryRun && cr) {
-      cr.unclaimedOfflineSeconds = 0;
-      Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + Math.round(sec * 4.5);
+      cr.unclaimedOfflineSeconds = Math.max(0, cr.getUnclaimedOfflineSeconds() - sec);
+      if (v41) projectV41LoadoutToHostGameV4(v41);
+      else Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + Math.round(sec * 4.5);
       cr.syncLedgerScopesAndSave?.();
     }
     const hrs = (sec / 3600).toFixed(1);
