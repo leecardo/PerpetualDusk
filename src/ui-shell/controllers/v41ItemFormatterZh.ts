@@ -3,6 +3,7 @@
  * Shared across Main Inventory Inspector, Main Holy Grail 144 Sanctuary, and Main W01..W10 Altar Workshop.
  */
 
+import { combatEffectLinesV41 } from '../../core-sim/v4/itemization/combatEffectsV41.js';
 import {
   getV41EquipmentIconUri,
   getV41GemIconUri,
@@ -129,6 +130,7 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
       });
     }
   }
+  lines.push(...combatEffectLinesV41(p));
   if (p.globalIasPct) lines.push(`全局攻击速度 +${Math.round(p.globalIasPct)}%`);
   if (p.globalFcrPct) lines.push(`施法速度 +${Math.round(p.globalFcrPct)}%`);
   if (p.globalFhrPct) lines.push(`快速打击恢复 +${Math.round(p.globalFhrPct)}%`);

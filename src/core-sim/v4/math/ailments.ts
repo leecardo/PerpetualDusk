@@ -14,6 +14,7 @@ export interface AilmentInstanceV4 {
   /** Snapshot unamplified B'_e * r_sec per second */
   readonly unamplifiedBasePerSec: number;
   readonly remainingFrames: number;
+  readonly tickProgress?: number;
   /** Snapshot DoT multiplier M_dot = max(0, 1 + sumIncDot) * prod(1 + moreDot) */
   readonly dotMultiplier: number;
 }

@@ -54,6 +54,7 @@ async function loadPhase2Bundle() {
     ].join('\n'),
   );
   await build({
+    alias: { 'virtual:perpetual-dusk-inline-sprites': './scripts/v41/stub_sprites.mjs' },
     entryPoints: [entry],
     outfile,
     bundle: true,

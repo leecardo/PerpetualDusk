@@ -17,6 +17,7 @@ import {
   type RelicSatchelV41,
   type Vec6,
 } from '../contracts/index.js';
+import { readCombatEffectsV41, type CombatEffectsV41 } from './combatEffectsV41.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
@@ -55,6 +56,7 @@ export interface BootCarrierStatsV41 {
 }
 
 export interface CompiledLoadoutSnapshotV41 {
+  readonly combatEffects: CombatEffectsV41;
   readonly heroWear: FixedPointWearResultV41<HeroEquipSlotV41>;
   readonly mercWear: FixedPointWearResultV41<MercEquipSlotV41>;
   readonly compilerLoadout: EquipmentLoadoutV4;
@@ -210,6 +212,7 @@ function deriveSatchelPermStats(satchel: RelicSatchelV41, heroLevel: number): Fo
 }
 
 interface GlobalAccumV41 {
+  combatEffects: CombatEffectsV41;
   spellAddedFlat: Vec6; globalIncByElement: Vec6; globalIas: number; moveSpeed: number; magicFind: number;
   lifeOnHit: number; lifeLeechPct: number; manaLeechPct: number;
   globalCritChance: number; globalCritMultiBonus: number; globalFhrPct: number;
@@ -228,6 +231,7 @@ interface GlobalAccumV41 {
 
 function createEmptyGlobalAccum(): GlobalAccumV41 {
   return {
+    combatEffects: readCombatEffectsV41({}),
     spellAddedFlat: ZERO6, globalIncByElement: ZERO6, globalIas: 0, moveSpeed: 0, magicFind: 0,
     lifeOnHit: 0, lifeLeechPct: 0, manaLeechPct: 0,
     globalCritChance: 0, globalCritMultiBonus: 0, globalFhrPct: 0,
@@ -248,6 +252,7 @@ function absorbOnePayload(
   slotOrder: number,
   triggerKeyPrefix?: string,
 ): void {
+  readCombatEffectsV41(p, acc.combatEffects);
   acc.spellAddedFlat = addVec6(acc.spellAddedFlat, p.spellAddedFlat);
   acc.globalIncByElement = addVec6(acc.globalIncByElement, p.globalIncByElement);
   acc.globalIas += p.globalIasPct ?? 0;
@@ -435,7 +440,7 @@ export function compileLoadoutToBattleWorldV4(params: {
   const sunderElements = Array.from(acc.sunderSet);
 
   return Object.freeze({
-    heroWear, mercWear,
+    heroWear, mercWear, combatEffects: acc.combatEffects,
     compilerLoadout: buildCompilerLoadoutView(build, mhCarrier, ohCarrier, btCarrier),
     mainHandCarrier: mhCarrier, offHandCarrier: ohCarrier, bootCarrier: btCarrier,
     spellAddedFlat: acc.spellAddedFlat, globalIncByElement: acc.globalIncByElement,

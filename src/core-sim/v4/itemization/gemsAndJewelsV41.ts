@@ -251,7 +251,7 @@ export const ALL_18_UNIQUE_FACET_JEWELS_V41: readonly UniqueFacetCatalogDefV41[]
   {
     facetDefId: 'v41_facet_loop_mana_floor', uniqueJewelFamilyId: 'facet_loop_mana_floor',
     label: '时序刻面·法盾战术保底', reqLevel: 52, series: 'chrono_loop',
-    payload: { manaShieldRatio: 0.08, manaTacticalFloorPct: 0.15, manaRegenPerSec: 2.2 },
+    payload: { manaShieldRatio: 0.08, manaTacticalFloorPct: 15, manaRegenPerSec: 2.2 },
   },
   {
     facetDefId: 'v41_facet_loop_ashen_burden', uniqueJewelFamilyId: 'facet_loop_ashen_burden',

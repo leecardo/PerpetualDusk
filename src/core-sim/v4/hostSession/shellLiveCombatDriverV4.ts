@@ -30,6 +30,7 @@ import {
 import { stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { settleEnemyDeathV4 } from '../runtime/frameStepper.js';
+import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
 import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
@@ -140,6 +141,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
       actBossId: isBoss ? bossMeta.bossId : null,
       bossId: isBoss ? bossMeta.bossId : null,
       combatRole: ROLES[i % ROLES.length],
+      attackElement: i === 2 ? ['fire', 'cold', 'light', 'poison', 'magic'][act - 1] : i === 3 ? 'magic' : 'phys',
       rawLightRes: resBase + (isElite ? 15 : 0),
       lowerResistTicks: 0, poisonDotTicks: 0, bleedDotTicks: 0,
       elapsed: i * 4, totalF, atkDmg: atk, _hitFlashFrames: 0,
@@ -317,12 +319,12 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   }
 
   if (c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && alive.length > 0) {
-    c.merc.totalF = Math.max(7, Number(mercSt.v41AttackFrames || c.merc.totalF || 12));
+    c.merc.totalF = Math.max(6, Number(mercSt.v41AttackFrames || c.merc.totalF || 12));
     c.merc.actionF = Math.max(3, Math.floor(c.merc.totalF * 0.5));
     c.merc.elapsed = ((c.merc.elapsed || 0) + 1) % c.merc.totalF;
     if (c.merc.elapsed === c.merc.actionF) {
-      const mDmg = mercSt.v41EstimatedDps
-        ? Math.max(8, Math.round((mercSt.v41EstimatedDps * c.merc.totalF) / 25))
+      const mDmg = mercSt.v41HitDamage != null
+        ? Math.max(1, mercSt.v41HitDamage)
         : Math.max(8, Math.round((10 + (sl.level || 1) * 6.5) * (1 + Number(mercSt.enhanced_damage_pct || 0) / 100)));
       const target = alive.find(e => e.hp > 0);
       const enemy = cast.world.enemies.find(e => e.id === target?.id);
@@ -433,11 +435,11 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const w = sess.getLiveWorld();
   projectClassResources(c, chronicle, w);
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
-  ItemProcRuntime.totalProcTriggers = cast.stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
   const independentDamage = projectHeroHits(c, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
   const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive, w);
+  ItemProcRuntime.totalProcTriggers = exportTriggerTelemetryV4(w.triggerBook).reduce((s, x) => s + x.actualExecuted, 0);
   for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);

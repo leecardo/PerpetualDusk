@@ -124,6 +124,7 @@ function projectAttributesAndResistancesV41(
   st.lightning_resist = Math.max(-100, Math.min(st.max_lightning_resist_cap, uncapL));
   st.poison_resist = Math.max(-100, Math.min(st.max_poison_resist_cap, uncapP));
   st.magic_resist = Math.max(-100, Math.min(st.max_magic_resist_cap, uncapM));
+  st.v41Res = [snap.effectiveResistances[0], st.fire_resist, st.cold_resist, st.lightning_resist, st.poison_resist, st.magic_resist];
 }
 
 function projectCarriersSkillsAndPierceV41(
@@ -223,6 +224,9 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.v41_life_regen_per_sec = Number(snap.lifeRegenPerSec.toFixed(2));
   st.v41_mana_regen_per_sec = Number(snap.manaRegenPerSec.toFixed(2));
   st.totalDefense = Math.max(0, Math.round(snap.liveArmor));
+  st.v41Effects = snap.combatEffects;
+  st.v41PhysVuln = snap.physVuln;
+  st.v41PhysDr = snap.physDrPct;
   st.total_defense = Math.max(Number(st.total_defense || 0), st.totalDefense);
   st.flat_defense = st.totalDefense;
 
@@ -416,6 +420,8 @@ export function applyV41HeroIncomingHitDefenseV4(
   c: any,
   heroSt: Record<string, unknown>,
   rawHitAfterDr: number,
+  manaFloor = 0,
+  canDodge = true,
 ): { readonly avoided: boolean; readonly event?: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken'; readonly hpLost: number; readonly manaAbsorbed: number } {
   const blockPct = heroSt.v41_has_block_shield ? Math.min(75, Math.max(0, Number(heroSt.shield_block_pct || 0))) : 0;
   if (blockPct > 0 && (nextDetUint32V4() % 100) < blockPct) {
@@ -426,21 +432,21 @@ export function applyV41HeroIncomingHitDefenseV4(
     return { avoided: true, event: 'on_parry', hpLost: 0, manaAbsorbed: 0 };
   }
   const dodgePct = Math.min(60, Math.max(5, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12)));
-  if ((nextDetUint32V4() % 100) < dodgePct) {
+  if (canDodge && (nextDetUint32V4() % 100) < dodgePct) {
     return { avoided: true, event: 'on_dodge', hpLost: 0, manaAbsorbed: 0 };
   }
 
   let remDmg = Math.max(1, Math.round(rawHitAfterDr));
   let manaAbsorbed = 0;
-  const shieldBefore = c.hero.absorbShield;
+  const shieldBefore = c.hero.absorbShield ?? 0;
   if ((c.hero.absorbShield || 0) > 0) {
     const shAbs = Math.min(c.hero.absorbShield, remDmg);
     c.hero.absorbShield -= shAbs;
     remDmg -= shAbs;
   }
-  const msRatio = Math.min(0.75, Math.max(0, Number(heroSt.v41_mana_shield_ratio || heroSt.meditation_es_ratio || 0)));
+  const msRatio = Math.min(0.75, Math.max(0, Number(heroSt.v41_mana_shield_ratio ?? heroSt.meditation_es_ratio ?? 0)));
   if (remDmg > 0 && msRatio > 0 && (c.hero.mana || 0) > 0) {
-    manaAbsorbed = Math.min(Math.floor(c.hero.mana), Math.round(remDmg * msRatio));
+    manaAbsorbed = Math.min(Math.max(0, Math.floor(c.hero.mana - manaFloor)), Math.round(remDmg * msRatio));
     c.hero.mana = Math.max(0, c.hero.mana - manaAbsorbed);
     c.hero.mp = c.hero.mana;
     remDmg = Math.max(0, remDmg - manaAbsorbed);

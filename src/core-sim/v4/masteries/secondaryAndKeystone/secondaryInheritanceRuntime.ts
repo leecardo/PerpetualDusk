@@ -139,7 +139,8 @@ export function attachSecondaryInheritanceOnInitV4(
   // 1A Mana Shield Inheritance merges into existing Mana Shield cap (<= 0.75)
   if (inhId === '1a_inh_mana_shield') {
     world.hero.manaShieldRatio = Math.min(0.75, world.hero.manaShieldRatio + 0.22 * Math.min(1.5, factor));
-    world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, 10);
+    world.hero.skillManaFloor = Math.max(world.hero.skillManaFloor ?? 0, 10);
+    world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, world.hero.skillManaFloor);
   }
 
   // 2A Bounded Secondary Undead Squad (respects shared summonCap!)

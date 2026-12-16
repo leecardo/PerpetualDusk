@@ -44,6 +44,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 | 'handled_instant' {
     const target = world.enemies.find((e) => e.life > 0);
     const heat = world.hero.secondaryResource;
+    const generation = 1 + (world.hero.combatEffects?.heatGenEfficiencyPct ?? 0) / 100;
 
     if (slot === 'U' && target) {
       const orbitBase = 24 + world.build.level * 1.15 + pools.effectiveSlotLevels.U * 4.5;
@@ -57,7 +58,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'T') {
-      world.hero.secondaryResource = Math.max(0, heat - 30);
+      world.hero.secondaryResource = Math.max(0, heat - 30 * (1 + (world.hero.combatEffects?.heatDissipationPct ?? 0) / 100));
       const activeOrbits = world.persistentObjects.filter((o) => o.kind === 'orbit' && o.terminationReason === null);
       if (target && activeOrbits.length > 0) {
         repositionPersistentObjectV4(activeOrbits[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
@@ -69,7 +70,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'P') {
-      world.hero.secondaryResource = Math.min(100, heat + 22);
+      world.hero.secondaryResource = Math.min(100, heat + 22 * generation);
       return draft;
     }
 
@@ -83,7 +84,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const awkOverclock = pools.awakeningUnlocked ? 1.22 : 1.0;
       return { ...draft, routeMultiplier: draft.routeMultiplier * 2.35 * awkOverclock * uBoost };
     }
-    world.hero.secondaryResource = Math.min(95, heat + 12);
+    world.hero.secondaryResource = Math.min(95, heat + 12 * generation);
     return {
       ...draft,
       windupFrames: inSteady ? Math.max(2, draft.windupFrames - 2) : draft.windupFrames,
@@ -119,7 +120,7 @@ export const GRAVITY_COLLAPSE_3B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'P' || slot === 'T') {
-      world.hero.secondaryResource = Math.min(100, world.hero.secondaryResource + (slot === 'P' ? 28 : 15));
+      world.hero.secondaryResource = Math.min(100, world.hero.secondaryResource + (slot === 'P' ? 28 : 15) * (1 + (world.hero.combatEffects?.heatGenEfficiencyPct ?? 0) / 100));
       return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
     }
     if (slot === 'Q') {

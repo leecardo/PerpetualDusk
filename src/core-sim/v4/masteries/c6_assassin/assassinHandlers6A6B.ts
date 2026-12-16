@@ -91,7 +91,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const m of mines) {
         blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale;
       }
-      target.life = Math.max(0, target.life - blastTotal);
+      target.life = Math.max(0, target.life - blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)));
       return 'handled_instant';
     }
     if (slot === 'Q' && !isMineR) {

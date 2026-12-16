@@ -18,7 +18,6 @@ import {
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { decorateActionWithDirectedKeystoneV4, stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
-import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
 import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
@@ -38,6 +37,7 @@ import {
   executeActionHitsOnTargetsV4,
   resolveProjectileHitsV4,
   resolveSubEntityDamageAgainstEnemyV4,
+  stepEnemyAilmentsV4,
   stepEnemyPressureAttacksV4,
 } from './frameCombatResolution.js';
 import { cleanupExpiredPersistentObjectsV4, spawnOrMaintainPersistentObjectV4 } from './persistentObjects.js';
@@ -59,30 +59,27 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
   w.totalManaSupplied += manaGain;
   if (!effects) w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.lifeRegenPerSec / 25);
 
+  stepEnemyAilmentsV4(w, effects);
   if (w.frame % 5 === 0) {
-    for (const enemy of w.enemies) {
-      if (enemy.life <= 0) continue;
-      const before = enemy.life;
-      const nextAils: AilmentInstanceV4[] = [];
-      for (const ail of enemy.ailments) {
-        const stepped = stepAilmentFiveFramesV4(ail);
-        enemy.life = Math.max(0, enemy.life - stepped.tickDamage);
-        if (stepped.nextInstance) nextAils.push(stepped.nextInstance);
-      }
-      enemy.ailments = nextAils;
-      if (enemy.life < before) effects?.hits.push({ targetId: enemy.id, source: 'dot', damage: before - enemy.life });
+    if (w.build.primaryMasteryId === '3A' || w.build.primaryMasteryId === '3B') {
+      w.hero.secondaryResource = Math.max(0, w.hero.secondaryResource - (w.hero.combatEffects?.heatDissipationPct ?? 0) / 100);
     }
     if (w.hero.selfBurnEnabled) {
       const sb = stepSelfBurnFiveFramesV4({
         frame: w.frame, eventSeq: w.nextEventSeq++, authorizedAndInCombat: w.enemies.some((e) => e.life > 0),
         prevState: w.hero.selfBurnState, currentLife: w.hero.life, maxLife: w.hero.maxLife,
-        rawSelfDrainStep: w.hero.maxLife * 0.012, playerFireResPct: 50, baseEnemyFireDotStep: 18,
+        rawSelfDrainStep: w.hero.maxLife * 0.012 * Math.max(0, 1 - (w.hero.combatEffects?.selfBurnDrainReductionPct ?? 0) / 100),
+        playerFireResPct: w.hero.effectiveResistances?.[1] ?? 50, baseEnemyFireDotStep: 18,
       });
       w.hero.life = sb.nextLife;
       w.hero.selfBurnState = sb.nextState;
       if (sb.ledgerRecord) w.resourceLedger.push(sb.ledgerRecord);
       if (sb.enemyAreaFireDamage > 0) {
-        for (const e of w.enemies) if (e.life > 0) e.life = Math.max(0, e.life - sb.enemyAreaFireDamage);
+        for (const e of w.enemies) {
+          if (e.life <= 0) continue;
+          effects?.hits.push({ targetId: e.id, source: 'dot', damage: Math.min(e.life, sb.enemyAreaFireDamage) });
+          e.life = Math.max(0, e.life - sb.enemyAreaFireDamage);
+        }
       }
     }
   }
@@ -119,6 +116,7 @@ function runPhase3And4ActionsAndProjectiles(
         const spawned = spawnProjectileBatchV4({
           batchId, rootId: act.rootId, ownerId: act.ownerId,
           origin: w.hero.pos, targetPos: { x: target.x, y: target.y },
+          speedPerFrame: 2.5 * (1 + (w.hero.combatEffects?.projectileSpeedPct ?? 0) / 100),
           count: act.projectileConfig?.count ?? 1,
           routeMultiplier: act.routeMultiplier,
           pierce: act.projectileConfig?.pierce, chain: act.projectileConfig?.chain,
@@ -164,7 +162,8 @@ function runPhase3And4ActionsAndProjectiles(
     let pulsed = false;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
-        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar, obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
+        const bonus = obj.ownerId === 'hero' && obj.kind !== 'orbit' && obj.kind !== 'hammer' ? w.hero.combatEffects?.fieldAndConstructInc ?? 0 : 0;
+        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar * (1 + bonus), obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
         effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
         pulsed = true;
