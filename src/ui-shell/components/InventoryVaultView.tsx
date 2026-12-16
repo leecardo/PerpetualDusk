@@ -236,6 +236,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
 
               {/* ==================== 子容器 A/B：背包 & 共享仓库共用装备工作区 ==================== */}
               <div id="invEquipmentContainerPane" className="space-y-2">
+                <div id="invDecisionFilters" className="flex flex-wrap gap-1 text-[11px]" role="group" aria-label="装备决策筛选"></div>
                 {/* 工具栏第 2 行：统一五部位分类 + PC 背包全部入库 */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div id="inventoryFilterBar" className="flex flex-wrap items-center gap-1 text-[11px] mono-num" role="group" aria-label="装备部位筛选">
@@ -304,7 +305,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     className="ruin-btn px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1 pd-touch-target"
                     title="按使用对象、状态、底材特性、总孔数与核心词缀组合寻猎"
                   >
-                    <span>寻猎</span>
+                    <span>高级筛选</span>
                     <span id="invHuntCountBadge" className="hidden px-1.5 py-0.2 rounded-full bg-amber-600/90 text-[#120e09] text-[10px] mono-num font-bold">0</span>
                   </button>
 
@@ -334,6 +335,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
 
                 {/* 自适应剩余视口高度的可滚动装备列表（彻底移除 max-h-[430px] 硬编码） */}
                 <div id="inventoryItemsGrid" className="pd-inv-scroll-list grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1"></div>
+                <div id="invEquipmentPager" className="flex flex-wrap items-center justify-center gap-2 text-[11px]" aria-label="装备分页"></div>
 
                 {/* 底部栏：容量/整仓收藏摘要 + 多选 / 视图 / 批量管理菜单 */}
                 <div className="pt-2 border-t border-stone-800/90 flex flex-wrap items-center justify-between gap-2">

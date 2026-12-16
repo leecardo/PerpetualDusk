@@ -7,7 +7,7 @@ import { pushLog, renderAll, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
 import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
-import { settleOfflineTwoHoursIntoV41V4 } from './v41SingleSourceBridgeV4.js';
+import { getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, settleOfflineTwoHoursIntoV41V4 } from './v41SingleSourceBridgeV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 let _boundChronicle: any = null;
@@ -149,6 +149,10 @@ export function getHeroXpProgressSnapshot(slot?: any): any {
 }
 
 export function simulateOfflineTwoHours(_hours?: number) {
+  const v41 = getRegisteredV41SessionForHostV4();
+  if (v41 && isEquipmentStorageFullV41(v41.getSession())) {
+    return { castF: 12, avgClearSec: 0, clearWaves: 0, uniquesFound: 0, runesFound: 0, wsGained: 0, dustGained: 0, shardsGained: 0 };
+  }
   const res = _getLiveSession().settleOfflineFrames(180000);
   settleOfflineTwoHoursIntoV41V4(_boundChronicle);
   renderAll();

@@ -23,6 +23,7 @@ import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
 import {
   BAG_CAPACITY_V41,
   getRegisteredV41SessionForHostV4,
+  isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
   resolveEffectiveZoneAndDropLevelsV4,
   settleWaveLootIntoV41SessionV4,
@@ -383,6 +384,21 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   const sl = chronicle.getActiveSlot();
   if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
+  const activeV41 = getRegisteredV41SessionForHostV4();
+  if (activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
+    if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
+      sl.currentNodeId = 'd0_camp';
+      sl.battleTrackMode = 'expedition';
+      sl._manualCampHold = true;
+      AutoCruiseCore.wavesClearedInCurrentNode = 0;
+      chronicle.syncDagToLegacyMapNodes();
+      chronicle.syncLedgerScopesAndSave?.();
+      pushLog('共享仓库已满（500件），已安全返营暂停挂机。装备已保留；清理仓库后可手动继续征战。', 'text-amber-200');
+      renderAll();
+    }
+    c.enemies = [];
+    return;
+  }
   const curr = chronicle.getCurrentDagNode();
 
   if (isSafeCampNode(sl, curr)) {

@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+export async function verifyLargeStashProgressiveUiAndCapacity(mod, doc, width) {
+  const core = mod.CoreSim;
+  const original = globalThis.PerpetualDuskV41.session;
+  const baseline = original.getSession();
+  const item = core.rollExpeditionLootV41({ rngStreams: baseline.runtime.rng, difficulty: baseline.difficulty,
+    areaLevel: baseline.build.level, nextItemSequence: 900000, lootProgress: baseline.lootProgress, grail: baseline.grail }).item;
+  const stash = Array.from({ length: 5000 }, (_, i) => ({ ...item, itemUid: `legacy_ui_${i}`, locked: i === 0, catalogRefId: undefined, isNaturalT0: false, activeRunewordId: null }));
+  const live = new core.V41LiveSession({ initialSession: { ...baseline, inventory: [], stash }, catalog: core.FORMAL_CATALOG_V41 });
+  try {
+    globalThis.PerpetualDuskV41.session = live;
+    core.registerActiveV41SessionForHostV4(live);
+    mod.InventoryUi.resetV41MainInventoryUiState();
+    mod.UiShell.switchMainTab('inventory');
+    const renderStart = performance.now();
+    await doc.getElementById('btnShowStashTab').click();
+    const grid = doc.getElementById('inventoryItemsGrid');
+    const coldRenderMs = performance.now() - renderStart;
+    const warmStart = performance.now();
+    mod.InventoryUi.renderV41MainInventoryWorkspace(live);
+    const warmRenderMs = performance.now() - warmStart;
+    assert.equal(grid.querySelectorAll('[data-v41-select-uid]').length, 48);
+    assert.ok(grid.textContent.includes('可穿戴') || grid.textContent.includes('未达属性'));
+    assert.ok(grid.querySelector('details'));
+    assert.equal(grid.querySelector('details').hasAttribute('open'), false, 'Crafting detail starts collapsed');
+    const firstUid = grid.querySelector('[data-v41-select-uid]').getAttribute('data-v41-select-uid');
+    await doc.querySelector('[data-v41-page="1"]').click();
+    assert.notEqual(grid.querySelector('[data-v41-select-uid]').getAttribute('data-v41-select-uid'), firstUid);
+    assert.equal(grid.querySelectorAll('[data-v41-select-uid]').length, 48);
+    await doc.querySelector('[data-v41-decision="collection"]').click();
+    assert.equal(grid.querySelectorAll('[data-v41-select-uid]').length, 1);
+    assert.ok(doc.getElementById('invEquipmentPager').textContent.includes('第 1/1 页'));
+    const filterStart = performance.now();
+    await doc.querySelector('[data-v41-decision="upgrade"]').click();
+    const coldUpgradeFilterMs = performance.now() - filterStart;
+    assert.ok(grid.querySelectorAll('[data-v41-select-uid]').length <= 48);
+    await doc.querySelector('[data-v41-decision="all"]').click();
+    await doc.getElementById('btnToggleInvMultiSelect').click();
+    await doc.getElementById('btnV41MultiSelectAllVisible').click();
+    assert.ok(doc.getElementById('invMultiSelectBar').textContent.includes('5000'), 'All-filter selection must cover every page');
+    await doc.getElementById('btnV41MultiClearSelection').click();
+    await doc.getElementById('btnToggleInvMultiSelect').click();
+    const evaluate = mod.SmartWear.getEquipmentEvaluatorForSessionV41(live);
+    const projected = core.Game.stash;
+    live.stepCombatFrames(1);
+    core.projectV41LoadoutToHostGameV4(live);
+    assert.equal(core.Game.stash, projected, 'Ticks reuse unchanged container projections');
+    assert.equal(mod.SmartWear.getEquipmentEvaluatorForSessionV41(live), evaluate, 'Ticks reuse equipment evaluation');
+    const wallet = live.getSession().wallet;
+    const xp = core.ChronicleRuntime.getActiveSlot().xp;
+    core.ChronicleRuntime.getActiveSlot().currentNodeId = 'd1_test';
+    core.stepSingleTick();
+    assert.equal(core.ChronicleRuntime.getActiveSlot().currentNodeId, 'd0_camp');
+    assert.equal(core.ChronicleRuntime.getActiveSlot()._manualCampHold, true);
+    assert.equal(core.ChronicleRuntime.getActiveSlot().xp, xp);
+    core.ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now() - 7200000;
+    assert.equal(core.ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now()), 0);
+    assert.equal(core.Stage8Runtime.executeParallelMonteCarlo(7200, true, false).claimed, false);
+    core.settleOfflineSecondsIntoV41V4(7200);
+    assert.equal(core.simulateOfflineTwoHours().clearWaves, 0);
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(live.getSession().wallet, wallet);
+    assert.equal(live.getSession().stash.length, 5000, 'Legacy oversized stash must not be truncated or grow');
+    console.log(JSON.stringify({ viewport: width, legacyStashItems: 5000, renderedCards: 48, coldRenderMs: +coldRenderMs.toFixed(1), warmRenderMs: +warmRenderMs.toFixed(1), coldUpgradeFilterMs: +coldUpgradeFilterMs.toFixed(1), fullStoragePaused: true }));
+  } finally {
+    globalThis.PerpetualDuskV41.session = original;
+    core.registerActiveV41SessionForHostV4(original);
+    mod.InventoryUi.resetV41MainInventoryUiState();
+  }
+}

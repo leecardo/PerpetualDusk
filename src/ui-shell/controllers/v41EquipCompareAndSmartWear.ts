@@ -9,6 +9,7 @@ import {
   BAG_CAPACITY_V41,
   compareMercSlotCandidateV41,
   computeItemEffectiveReqsAndPermV41,
+  createEquipmentEvaluatorV41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   HERO_SLOT_LABELS_ZH_V41,
@@ -25,7 +26,6 @@ import {
 import { showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
 
-const CASTER_MASTERIES = new Set(['1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A']);
 
 const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBaseCategoryV41[]>> = {
   '1A': ['wand', 'staff', 'caster_focus'],
@@ -50,6 +50,7 @@ const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBas
 
 const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   BAG_CAPACITY_FULL: `随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先点击「全部入库」或清理杂物`,
+  STASH_CAPACITY_FULL: '共享仓库已达500件，请先清理仓库后继续；已有装备不会自动删除',
   INSUFFICIENT_WALLET: '通货或材料不足，无法执行该操作',
   INSUFFICIENT_GOLD: '金币不足',
   INSUFFICIENT_GEMS: '背包材料库中缺少对应宝石',
@@ -81,7 +82,6 @@ export function computeTrueEffectiveReqLevelV41(item: EquipmentInstanceV41): num
   return computeItemEffectiveReqsAndPermV41(item, FORMAL_CATALOG_V41).effectiveReqLevel;
 }
 
-
 function sumVec(v: readonly number[], start = 0, end = v.length - 1): number {
   let s = 0;
   for (let i = start; i <= end; i++) s += v[i] ?? 0;
@@ -101,8 +101,8 @@ function formatDeltaBadge(label: string, delta: number, unit = '', decimals = 0)
 
 function collectSnapshotDeltas(before: CompiledLoadoutSnapshotV41, after: CompiledLoadoutSnapshotV41): string[] {
   const badges: string[] = [];
-  const mhBefore = (before.mainHandCarrier?.effectivePhys ?? 0) + sumVec(before.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0]);
-  const mhAfter = (after.mainHandCarrier?.effectivePhys ?? 0) + sumVec(after.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0]);
+  const mhBefore = (before.mainHandCarrier?.effectivePhys ?? 0) + sumVec(before.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0], 1);
+  const mhAfter = (after.mainHandCarrier?.effectivePhys ?? 0) + sumVec(after.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0], 1);
   const spellBefore = sumVec(before.spellAddedFlat);
   const spellAfter = sumVec(after.spellAddedFlat);
   const incBefore = Math.max(...before.globalIncByElement) * 100;
@@ -214,8 +214,14 @@ export function renderEquippedComparisonHtmlV41(params: {
   }).join('');
 
   return `<div class="mt-2 pt-2 border-t border-stone-800 text-left space-y-1.5">
+    <div class="text-[11px] text-emerald-200">${(() => {
+      const e = getEquipmentEvaluatorForSessionV41(v41)(item);
+      return e.wearable ? `构筑估算：输出 ${e.damageGainPct >= 0 ? '+' : ''}${e.damageGainPct.toFixed(1)}% · 生存 ${e.survivalGainPct >= 0 ? '+' : ''}${e.survivalGainPct.toFixed(1)}%（择优槽位，非实战 DPS）` : '当前属性或配装限制下不可穿戴';
+    })()}</div>
+    <details><summary class="cursor-pointer text-[11px] text-stone-400">展开详细构筑收益与属性差值</summary>
     <div class="text-[11px] font-bold text-amber-200/90">⚖ 与当前在身装备属性对比</div>
     ${rowsHtml}
+    <div class="text-[10px] text-stone-500">固定目标估算，非实战 DPS；未模拟完整战术循环、召唤与触发覆盖率。</div></details>
   </div>`;
 }
 
@@ -253,93 +259,51 @@ export async function executeSmartHeroEquipV41(
   return true;
 }
 
-function scoreLoadoutUtilityForBuild(v41: V41LiveSession, snap: CompiledLoadoutSnapshotV41): number {
-  const sess = v41.getSession();
-  const mas = sess.build.primaryMasteryId;
-  const isCaster = CASTER_MASTERIES.has(mas);
-  const prefCats = PREFERRED_WEAPON_CATS_BY_MASTERY[mas] ?? [];
-  const mhCat = snap.mainHandCarrier?.category as ItemBaseCategoryV41 | undefined;
-  const weaponFitBonus = mhCat && prefCats.includes(mhCat) ? 1.18 : 1.0;
+const evaluationCache = new WeakMap<V41LiveSession, {
+  build: object; equipped: object; merc: object; satchel: object; difficulty: string;
+  evaluate: ReturnType<typeof createEquipmentEvaluatorV41>;
+}>();
 
-  const mhPhys = ((snap.mainHandCarrier?.effectivePhys ?? 0) + sumVec(snap.mainHandCarrier?.localFlat ?? [0, 0, 0, 0, 0, 0])) * weaponFitBonus;
-  const spellFlat = sumVec(snap.spellAddedFlat);
-  const incPeak = Math.max(...snap.globalIncByElement) * 100;
-  const offense = isCaster
-    ? spellFlat * 3.4 + incPeak * 2.2 + snap.globalFcrPct * 1.8 + mhPhys * 0.45
-    : mhPhys * 2.5 + incPeak * 2.0 + (snap.globalIasPct + (snap.mainHandCarrier?.localIasPct ?? 0)) * 1.7 + spellFlat * 0.6;
-  const defense =
-    snap.maxLife * 0.85 +
-    snap.maxMana * (isCaster ? 0.45 : 0.2) +
-    snap.liveArmor * 0.32 +
-    sumVec(snap.effectiveResistances, 1, 4) * 1.6 +
-    snap.physDrPct * 350;
-  const skills = snap.softSkills.allSkills * 55 + Object.values(snap.activeSetCounts).reduce((a, c) => a + (c >= 3 ? 110 : c >= 2 ? 50 : 0), 0);
-  return offense + defense + skills;
+export function getEquipmentEvaluatorForSessionV41(v41: V41LiveSession) {
+  const s = v41.getSession();
+  let cached = evaluationCache.get(v41);
+  if (!cached || cached.build !== s.build || cached.equipped !== s.equippedBySlot || cached.merc !== s.mercEquippedBySlot || cached.satchel !== s.relicSatchel || cached.difficulty !== s.difficulty) {
+    cached = { build: s.build, equipped: s.equippedBySlot, merc: s.mercEquippedBySlot, satchel: s.relicSatchel,
+      difficulty: s.difficulty, evaluate: createEquipmentEvaluatorV41(s, v41.getCatalog()) };
+    evaluationCache.set(v41, cached);
+  }
+  return cached.evaluate;
 }
 
 export function countV41BagAutoEquipUpgrades(v41: V41LiveSession | null): number {
   if (!v41) return 0;
-  const sess = v41.getSession();
-  const baseSnap = v41.getCompiledLoadout();
-  const baseScore = scoreLoadoutUtilityForBuild(v41, baseSnap);
-  const upgradedSlots = new Set<HeroEquipSlotV41>();
-
-  for (const it of sess.inventory) {
-    if (it.locked || isValuableRunewordBaseV41(it)) continue;
-    const b = FORMAL_CATALOG_V41.getBaseById(it.baseId);
-    if (!b || b.allowedHeroSlots.length === 0) continue;
-    for (const slot of b.allowedHeroSlots) {
-      if (upgradedSlots.has(slot)) continue;
-      const dry = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: it.itemUid, targetSlot: slot });
-      if (dry.ok && dry.compiledLoadout.heroWear.disabledSlots.length === 0) {
-        if (scoreLoadoutUtilityForBuild(v41, dry.compiledLoadout) > baseScore + 4) {
-          upgradedSlots.add(slot);
-          break;
-        }
-      }
-    }
+  const evaluate = getEquipmentEvaluatorForSessionV41(v41);
+  const slots = new Set<HeroEquipSlotV41>();
+  for (const item of v41.getSession().inventory) {
+    if (isValuableRunewordBaseV41(item) || item.locked) continue;
+    const result = evaluate(item);
+    if (result.upgrade && result.bestSlot) slots.add(result.bestSlot);
   }
-  return upgradedSlots.size;
+  return slots.size;
 }
 
 export async function autoEquipBestFromV41BagSmart(v41: V41LiveSession): Promise<number> {
   let equippedCount = 0;
-  let guard = 0;
-  while (guard++ < 12) {
-    const sess = v41.getSession();
-    const curSnap = v41.getCompiledLoadout();
-    const curScore = scoreLoadoutUtilityForBuild(v41, curSnap);
+  for (let guard = 0; guard < 12; guard++) {
+    const evaluate = getEquipmentEvaluatorForSessionV41(v41);
     let bestPick: { uid: string; slot: HeroEquipSlotV41; gain: number } | null = null;
-
-    for (const it of sess.inventory) {
-      if (it.locked || isValuableRunewordBaseV41(it)) continue;
-      const b = FORMAL_CATALOG_V41.getBaseById(it.baseId);
-      if (!b || b.allowedHeroSlots.length === 0) continue;
-      for (const slot of b.allowedHeroSlots) {
-        const dry = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: it.itemUid, targetSlot: slot });
-        if (!dry.ok || dry.compiledLoadout.heroWear.disabledSlots.length > 0) continue;
-        const gain = scoreLoadoutUtilityForBuild(v41, dry.compiledLoadout) - curScore;
-        if (gain > 4 && (!bestPick || gain > bestPick.gain)) {
-          bestPick = { uid: it.itemUid, slot, gain };
-        }
+    for (const item of v41.getSession().inventory) {
+      if (isValuableRunewordBaseV41(item) || item.locked) continue;
+      const result = evaluate(item);
+      if (result.upgrade && result.bestSlot && (!bestPick || result.gain > bestPick.gain)) {
+        bestPick = { uid: item.itemUid, slot: result.bestSlot, gain: result.gain };
       }
     }
-    if (!bestPick) break;
-    const res = await v41.commitIntent({
-      kind: 'equip_hero_item', smartSwap: true,
-      expectedRev: sess.rev,
-      itemUid: bestPick.uid,
-      targetSlot: bestPick.slot,
-    });
-    if (!res.ok) break;
+    if (!bestPick || !await executeSmartHeroEquipV41(v41, bestPick.uid, bestPick.slot)) break;
     equippedCount++;
   }
-  showToast(
-    equippedCount > 0
-      ? `⚡ 已按当前流派择优换装 ${equippedCount} 件（自动保留全部 ≥2 孔符语底材）！`
-      : '当前背包内暂无比身上更优且满足穿戴条件的装备',
-    equippedCount > 0 ? 'gold' : 'info',
-  );
+  showToast(equippedCount > 0 ? `⚡ 已按当前构筑攻防收益换装 ${equippedCount} 件（保留锁定装备及符语底材）！`
+    : '当前背包暂无兼顾攻防且满足属性需求的提升装备', equippedCount > 0 ? 'gold' : 'info');
   return equippedCount;
 }
 

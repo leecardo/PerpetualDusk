@@ -42,6 +42,7 @@ export interface CompiledBuildPlanV4 {
   readonly diagnostics: readonly BuildCompilerDiagnosticV4[];
   readonly resolvedSlots: Readonly<Record<PrimarySlotIdV4, ResolvedSlotActionV4>> | null;
   readonly conversionPreviewBySlot: Readonly<Record<PrimarySlotIdV4, ThreeStageConversionLedgerV4>> | null;
+  readonly conversionEdges: readonly ConversionEdgeSpecV4[];
   readonly transmutationSummary: TransmutationEvaluationResultV4;
   readonly summonCap: number;
   readonly nextPointMarginalGainP: number;
@@ -192,10 +193,10 @@ function buildSlotConversionPreviews(
         diagnostics.push({ severity: baseIssue.severity, slotOrField: baseIssue.slot, code: baseIssue.code, remediation: baseIssue.remediation });
       }
     }
-    const previewVec = [0, 0, 0, 0, 0, 0];
+    const previewVec: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
     const elemIdx = { phys: 0, fire: 1, cold: 2, light: 3, poison: 4, magic: 5 }[comp.nativeElement];
     previewVec[elemIdx] = 100;
-    const ledger = resolveThreeStageConversionV4(previewVec as unknown as any, allEdges);
+    const ledger = resolveThreeStageConversionV4(previewVec, allEdges);
     out[s] = ledger;
     if (ledger.wastedByStage.stage2.some((w) => w > 0) || ledger.wastedByStage.stage1.some((w) => w > 0)) {
       diagnostics.push({
@@ -298,6 +299,7 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
     diagnostics,
     resolvedSlots: slotRes?.resolvedSlots ?? null,
     conversionPreviewBySlot,
+    conversionEdges: [...(input.stage1And2Conversions ?? []), ...stage3Edges],
     transmutationSummary,
     summonCap: commandModel.summonCap,
     nextPointMarginalGainP,

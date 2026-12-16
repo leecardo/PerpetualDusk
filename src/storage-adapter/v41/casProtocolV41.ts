@@ -33,6 +33,7 @@ export function extractHashablePayloadV41(draft: ChronicleEnvelopeDraftV41): Chr
     runtime: draft.runtime,
     wallet: draft.wallet,
     inventory: draft.inventory,
+    ...(draft.stash !== undefined ? { stash: draft.stash } : {}),
     equippedBySlot: draft.equippedBySlot,
     mercEquippedBySlot: draft.mercEquippedBySlot,
     relicSatchel: draft.relicSatchel,

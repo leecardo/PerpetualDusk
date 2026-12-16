@@ -19,6 +19,7 @@ import {
 import { ALL_36_RUNEWORDS_V41 } from '../itemization/runewordsV41.js';
 import {
   BAG_CAPACITY_V41,
+  isEquipmentStorageFullV41,
   FORMAL_CATALOG_V41,
   getEndgameCatalogEntryByIdV41,
   getFormalGemByIdV41,
@@ -33,7 +34,7 @@ import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
 
-export { BAG_CAPACITY_V41 };
+export { BAG_CAPACITY_V41, isEquipmentStorageFullV41 };
 
 export const HERO_SLOT_LABELS_ZH_V41: Readonly<Record<HeroEquipSlotV41, string>> = Object.freeze({
   mainHand: '主手兵刃',
@@ -141,6 +142,15 @@ function makePaperDollItemProxy(item: EquipmentInstanceV41, hostSlot: string, ca
     weaponDamage: [minDmg, maxDmg], modifiers: [],
   };
 }
+const containerProjectionsV41 = new WeakMap<readonly EquipmentInstanceV41[], { catalog: ItemCatalogLookupV41; slot: string; proxies: Record<string, unknown>[] }>();
+function projectContainerV41(items: readonly EquipmentInstanceV41[], slot: string, catalog: ItemCatalogLookupV41) {
+  const cached = containerProjectionsV41.get(items);
+  if (cached?.catalog === catalog && cached.slot === slot) return cached.proxies;
+  const proxies = items.map((it) => makePaperDollItemProxy(it, slot, catalog));
+  containerProjectionsV41.set(items, { catalog, slot, proxies });
+  return proxies;
+}
+const EMPTY_CONTAINER_V41: readonly EquipmentInstanceV41[] = [];
 
 export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): void {
   const v41 = v41Opt ?? _registeredV41Session;
@@ -161,8 +171,8 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
     if (it && activeMerc.has(ms)) nextEquipped[MERC_SLOT_TO_HOST[ms]] = makePaperDollItemProxy(it, MERC_SLOT_TO_HOST[ms], catalog);
   }
   Game.equipped = nextEquipped as any;
-  Game.bag = sess.inventory.map((it) => makePaperDollItemProxy(it, 'bag', catalog)) as any;
-  Game.stash = (sess.stash ?? []).map((it) => makePaperDollItemProxy(it, 'stash', catalog)) as any;
+  Game.bag = projectContainerV41(sess.inventory, 'bag', catalog) as typeof Game.bag;
+  Game.stash = projectContainerV41(sess.stash ?? EMPTY_CONTAINER_V41, 'stash', catalog) as typeof Game.stash;
   Game.sunderEnabled = snap.sunderElements.length > 0;
   Game.drawer.materials.gold = sess.wallet.gold;
   Game.drawer.materials.arcane_dust = sess.wallet.arcaneDust;
@@ -334,6 +344,7 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?
   void enqueueSettlement(async () => {
     for (let w = 0; w < waveBundles; w++) {
       const cur = v41.getSession();
+      if (isEquipmentStorageFullV41(cur)) break;
       const result = await v41.commitIntent({
         kind: 'settle_wave_loot_v41',
         expectedRev: cur.rev,
@@ -348,7 +359,10 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number, chronicle?
         isBossEncounter: w === waveBundles - 1,
         lootFilter: readActiveLootFilterV41(),
       });
-      if (!result.ok) throw new Error(result.errorCode ?? result.status);
+      if (!result.ok) {
+        if (result.errorCode === 'STASH_CAPACITY_FULL') break;
+        throw new Error(result.errorCode ?? result.status);
+      }
     }
     if (v41 !== _registeredV41Session) return;
     projectV41LoadoutToHostGameV4(v41);
@@ -415,6 +429,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
 
 async function commitWave(v41: V41LiveSession, params: Parameters<typeof settleWaveLootIntoV41SessionV4>[0]): Promise<void> {
   const before = v41.getSession();
+  if (isEquipmentStorageFullV41(before)) return;
   const mlvl = Math.max(1, Math.floor(params.areaLevel));
   const ppMult = 1 + (Math.max(1, params.playersCount) - 1) * 0.25;
   const goldGain = Math.round((20 + mlvl * 12 + (params.rollByte % 25)) * ppMult);

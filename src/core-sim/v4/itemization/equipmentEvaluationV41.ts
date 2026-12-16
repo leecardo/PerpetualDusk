@@ -1,0 +1,140 @@
+/** Read-only, build-aware equipment comparison using the shared wear and combat math. */
+import type { EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
+import { compileBuildV4 } from '../compiler/buildCompiler.js';
+import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/actionBases.js';
+import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
+import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
+import { computeDeployFramesV4 } from '../foundation/breakpoints.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import type { V41SessionState } from './intentPlannerV41.js';
+import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
+import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
+import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { validateLoadoutHardConstraintsV41 } from './wearFixedPointV41.js';
+
+export interface LoadoutBenefitV41 {
+  readonly damagePerSecond: number;
+  readonly effectiveLife: number;
+}
+export interface EquipmentEvaluationV41 {
+  readonly wearable: boolean;
+  readonly upgrade: boolean;
+  readonly collectible: boolean;
+  readonly bestSlot: HeroEquipSlotV41 | null;
+  readonly gain: number;
+  readonly damageGainPct: number;
+  readonly survivalGainPct: number;
+}
+
+export function simulateEquipmentSwapV41(
+  equipped: V41SessionState['equippedBySlot'], item: EquipmentInstanceV41, slot: HeroEquipSlotV41,
+  catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41,
+): { nextEquipped: Partial<Record<HeroEquipSlotV41, EquipmentInstanceV41>>; displacedExtraSlot: HeroEquipSlotV41 | null } {
+  const nextEquipped = { ...equipped, [slot]: item };
+  let displacedExtraSlot: HeroEquipSlotV41 | null = null;
+  const mh = nextEquipped.mainHand && catalog.getBaseById(nextEquipped.mainHand.baseId);
+  const oh = nextEquipped.offHand && catalog.getBaseById(nextEquipped.offHand.baseId);
+  const quiverPair = (mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh?.category === 'quiver';
+  if (mh?.twoHanded && oh && !quiverPair) {
+    displacedExtraSlot = slot === 'offHand' ? 'mainHand' : 'offHand';
+    delete nextEquipped[displacedExtraSlot];
+  }
+  return { nextEquipped, displacedExtraSlot };
+}
+
+export function measureLoadoutBenefitV41(session: V41SessionState, snap: CompiledLoadoutSnapshotV41): LoadoutBenefitV41 {
+  const build = session.build;
+  const plan = compileBuildV4({ build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+    stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
+  const pools = evaluateSkillPoolsV4(build, snap.softSkills);
+  const hand = (h: CompiledLoadoutSnapshotV41['mainHandCarrier']) => h?.actionBaseKind === 'W'
+    ? { basePhys: h.basePhys, localEd: h.localEd, localFlat: h.localFlat, localIasPct: h.localIasPct,
+      localCritChance: 0.05 + h.localCritChance } : undefined;
+  const actor: ActorSourceContextV4 = {
+    level: build.level, mainHand: hand(snap.mainHandCarrier), offHand: hand(snap.offHandCarrier),
+    shield: snap.offHandCarrier?.actionBaseKind === 'B' ? { shieldBasePhys: snap.offHandCarrier.basePhys,
+      localShieldEd: snap.offHandCarrier.localEd, shieldFlat: snap.offHandCarrier.localFlat } : undefined,
+    boots: snap.bootCarrier ? { bootBasePhys: snap.bootCarrier.baseKickPhys,
+      localBootEd: snap.bootCarrier.localBootEd, bootFlat: snap.bootCarrier.localBootFlat } : undefined,
+    clawBody: { level: build.level, bodyScale: snap.clawBodyScale, bodyFlat: snap.clawBodyFlat },
+    globalIasPct: snap.globalIasPct, globalFcrPct: snap.globalFcrPct,
+  };
+  const resistance = session.difficulty === 'normal' ? 8 : session.difficulty === 'nightmare' ? 22 : 45;
+  const targetRes: Vec6 = [resistance, resistance, resistance, resistance, resistance, resistance];
+  let damagePerSecond = 0;
+  // shortcut: fixed-target skill throughput, not a full rotation/AI simulation; use replay sampling for exact encounter rankings.
+  for (const slot of ['P', 'Q', 'T', 'U'] as const) {
+    const resolved = plan.resolvedSlots?.[slot];
+    if (!resolved || !pools.slotUnlocked[slot]) continue;
+    const skill = resolved.skill;
+    const components = skill.components.map((c) => ({ ...c, nativeSpellElement: c.nativeElement,
+      effectiveSkillLevel: pools.effectiveSlotLevels[slot],
+      addedFlatDamage: c.baseKind === 'S' ? snap.spellAddedFlat : undefined,
+      conversionEdges: plan.conversionEdges,
+    }));
+    const hit = (crit: boolean) => resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor,
+      attributes: snap.heroWear.finalPermStats, components, forceCritRoll: crit,
+      incModifiers: snap.globalIncByElement.map((value, i) => ({ effectId: `element:${i}`, value,
+        elements: [(['phys', 'fire', 'cold', 'light', 'poison', 'magic'] as const)[i]] })),
+      sourcePenetration: snap.sourcePenetration, sunderAuthorized: snap.sunderAuthorizedMask,
+      target: { isMonster: true, resistances: targetRes, currentLife: 1e12, currentMana: 0, currentShield: 0 },
+    }).mitigation?.totalMitigatedDamage ?? 0;
+    const kind = components[0]?.baseKind ?? 'S';
+    const action = resolveIsolatedActionBaseV4(kind, actor);
+    const critChance = Math.min(0.75, Math.max(0, action.baseCritChance));
+    const frames = skill.timeDomain === 'construct_deploy' ? computeDeployFramesV4(skill.baseFrames, snap.deploySpeedPct)
+      : Math.max(4, skill.baseFrames + action.actionFrames - (kind === 'S' ? 14 : kind === 'C' ? 9 : kind === 'K' ? 10 : 11));
+    const cycle = Math.max(frames, skill.baseCooldownFrames, 1);
+    const manaDemand = skill.manaCost * 25 / cycle;
+    const sustain = manaDemand > 0 ? Math.min(1, (snap.manaRegenPerSec + snap.maxMana / 20) / manaDemand) : 1;
+    damagePerSecond += (hit(false) * (1 - critChance) + hit(true) * critChance) * 25 / cycle * sustain;
+  }
+  const penalty = session.difficulty === 'torment' ? 120 : session.difficulty === 'hell' ? 100 : session.difficulty === 'nightmare' ? 40 : 0;
+  const incoming: Vec6 = [40, 15, 15, 15, 15, 0];
+  const mitigated = resolveResistancesAndArmorV4({ preMitByElement: incoming, attackerLevel: build.level,
+    target: { isMonster: false, resistances: [snap.uncappedResistances[0], snap.uncappedResistances[1] - penalty,
+      snap.uncappedResistances[2] - penalty, snap.uncappedResistances[3] - penalty,
+      snap.uncappedResistances[4] - penalty, snap.uncappedResistances[5] - penalty],
+      playerMaxResCaps: snap.maxResCaps, armor: snap.liveArmor, physDr: snap.physDrPct,
+      currentLife: snap.maxLife, currentMana: snap.maxMana, currentShield: 0 },
+  }).totalMitigatedDamage;
+  const avoidance = (1 - Math.min(0.6, snap.dodgeChance)) * (1 - Math.min(0.5, snap.weaponParryChance))
+    * (1 - (snap.offHandCarrier?.blockChance ?? 0));
+  const effectiveLife = (snap.maxLife + Math.min(snap.maxLife * snap.manaShieldRatio, snap.maxMana) + snap.lifeRegenPerSec * 5)
+    * 100 / Math.max(1, mitigated * avoidance);
+  return { damagePerSecond, effectiveLife };
+}
+export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {
+  return Boolean(item.locked || item.catalogRefId || item.isNaturalT0 || item.activeRunewordId);
+}
+
+// shortcut: full benefit filters scan all items synchronously; batch this work if larger caps or device traces show long tasks.
+export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41) {
+  const beforeSnap = compileLoadoutToBattleWorldV4({ ...session, catalog });
+  const before = measureLoadoutBenefitV41(session, beforeSnap);
+  const cache = new WeakMap<EquipmentInstanceV41, EquipmentEvaluationV41>();
+  return (item: EquipmentInstanceV41): EquipmentEvaluationV41 => {
+    const cached = cache.get(item);
+    if (cached) return cached;
+    let best: EquipmentEvaluationV41 = { wearable: false, upgrade: false, collectible: isEquipmentCollectibleV41(item),
+      bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0 };
+    for (const slot of catalog.getBaseById(item.baseId)?.allowedHeroSlots ?? []) {
+      const { nextEquipped } = simulateEquipmentSwapV41(session.equippedBySlot, item, slot, catalog);
+      const errors = validateLoadoutHardConstraintsV41({ heroLevel: session.build.level, equippedBySlot: nextEquipped,
+        mercEquippedBySlot: session.mercEquippedBySlot, relicSatchel: session.relicSatchel, catalog,
+        allowUnarmedShield: session.build.primaryMasteryId === '5B', allowDualCrossbows: session.build.primaryMasteryId === '7A' });
+      if (errors.length) continue;
+      const snap = compileLoadoutToBattleWorldV4({ ...session, equippedBySlot: nextEquipped, catalog });
+      if (snap.heroWear.bySlot[slot]?.status !== 'active' || snap.heroWear.disabledSlots.some((s) => !beforeSnap.heroWear.disabledSlots.includes(s))) continue;
+      const after = measureLoadoutBenefitV41(session, snap);
+      const damageGainPct = (after.damagePerSecond - before.damagePerSecond) / Math.max(1, before.damagePerSecond) * 100;
+      const survivalGainPct = (after.effectiveLife / Math.max(1, before.effectiveLife) - 1) * 100;
+      const gain = (Math.sqrt(Math.max(1, after.damagePerSecond) / Math.max(1, before.damagePerSecond)
+        * after.effectiveLife / Math.max(1, before.effectiveLife)) - 1) * 100;
+      if (gain > best.gain) best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct,
+        upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 };
+    }
+    cache.set(item, best);
+    return best;
+  };
+}

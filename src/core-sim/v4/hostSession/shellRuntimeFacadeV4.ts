@@ -15,7 +15,7 @@ import {
 } from '../../formulas/statsAndPierce.js';
 import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, renderAll, showToast } from '../../ports.js';
-import { depositAllUnlockedToV41StashFromHostV4, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
+import { depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
 import { Game } from '../../state.js';
 import {
   crc32HexV4,
@@ -401,6 +401,17 @@ export const ChronicleRuntime: any = {
   applyV3SessionPatchToChronicle() { return false; },
   accrueOfflineSecondsFromClockGap(nowMs?: number) {
     const cur = nextLogicalClockMsV4(nowMs);
+    const v41 = getRegisteredV41SessionForHostV4();
+    if (v41 && isEquipmentStorageFullV41(v41.getSession())) {
+      this.unclaimedOfflineSeconds = 0;
+      this.lastLiveHeartbeatAtMs = cur;
+      return 0;
+    }
+    if (this.getActiveSlot()?._manualCampHold) {
+      this.unclaimedOfflineSeconds = 0;
+      this.lastLiveHeartbeatAtMs = cur;
+      return 0;
+    }
     if (this.lastLiveHeartbeatAtMs > 0 && !Game.paused && this.hasActiveCharacter()) {
       const gap = Math.floor(Math.max(0, cur - this.lastLiveHeartbeatAtMs) / 1000);
       if (gap >= 5) this.unclaimedOfflineSeconds = Math.min(72 * 3600, (this.unclaimedOfflineSeconds || 0) + gap);

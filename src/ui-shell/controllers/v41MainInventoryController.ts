@@ -9,10 +9,12 @@ import {
   ALL_24_RUNES_V41,
   ALL_64_AFFIX_FAMILIES_V41,
   BAG_CAPACITY_V41,
+  STASH_CAPACITY_V41,
   ChronicleRuntime,
   compareMercSlotCandidateV41,
   computeSalvageYieldV41,
   isValuableRunewordBaseV41,
+  isEquipmentCollectibleV41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   Game,
@@ -60,6 +62,7 @@ import {
   getProgressiveRelicsForHeroV41,
   getProgressiveVendorBasesForHeroV41,
   renderEquippedComparisonHtmlV41,
+  getEquipmentEvaluatorForSessionV41,
   translateV41ErrorCodeZh,
 } from './v41EquipCompareAndSmartWear';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
@@ -76,6 +79,9 @@ const uiState = {
   searchKw: '',
   hunt: createDefaultV41HuntState(),
   viewMode: 'gallery' as 'gallery' | 'detail',
+  page: 0,
+  decisionFilter: 'all' as 'all' | 'upgrade' | 'wearable' | 'collection',
+  pageKey: '',
   multiSelectActive: false,
   multiSelectedUids: new Set<string>(),
   matSubtab: 'runes' as MatSubtabV41,
@@ -92,6 +98,9 @@ export function resetV41MainInventoryUiState(): void {
   uiState.qualityFilter = 'all';
   uiState.searchKw = '';
   uiState.hunt = createDefaultV41HuntState();
+  uiState.page = 0;
+  uiState.pageKey = '';
+  uiState.decisionFilter = 'all';
   uiState.multiSelectActive = false;
   uiState.multiSelectedUids.clear();
   uiState.matSubtab = 'runes';
@@ -173,6 +182,8 @@ function findItemEverywhere(v41: V41LiveSession, uid: string): {
 
 function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): EquipmentInstanceV41[] {
   const kw = uiState.searchKw.trim().toLowerCase();
+  const v41 = getActiveV41LiveSession();
+  const evaluate = v41 && (uiState.decisionFilter === 'upgrade' || uiState.decisionFilter === 'wearable') ? getEquipmentEvaluatorForSessionV41(v41) : null;
   return sourceList.filter((it) => {
     if (uiState.partFilter !== 'all' && classifyPartGroup(it.baseId) !== uiState.partFilter) return false;
     if (uiState.qualityFilter !== 'all') {
@@ -189,6 +200,12 @@ function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): Equip
       const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41).toLowerCase();
       const sub = formatCompactItemSubtitleZhV41(it).toLowerCase();
       if (!title.includes(kw) && !sub.includes(kw)) return false;
+    }
+    if (uiState.decisionFilter === 'collection' && !isEquipmentCollectibleV41(it)) return false;
+    if (evaluate) {
+      const e = evaluate(it);
+      if (uiState.decisionFilter === 'upgrade' && !e.upgrade) return false;
+      if (uiState.decisionFilter === 'wearable' && !e.wearable) return false;
     }
     return true;
   });
@@ -411,8 +428,48 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   if (clearBtn) clearBtn.classList.toggle('hidden', uiState.searchKw.trim().length === 0);
 
   const filtered = filterContainerList(sourceList);
-  for (const uid of [...uiState.multiSelectedUids]) {
-    if (!sourceList.some((x) => x.itemUid === uid)) uiState.multiSelectedUids.delete(uid);
+  const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter]);
+  if (pageKey !== uiState.pageKey) { uiState.page = 0; uiState.pageKey = pageKey; }
+  const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
+  uiState.page = Math.min(uiState.page, pageCount - 1);
+  const pageItems = filtered.slice(uiState.page * 48, (uiState.page + 1) * 48);
+  const evaluate = getEquipmentEvaluatorForSessionV41(v41);
+  const decisionBar = document.getElementById('invDecisionFilters');
+  if (decisionBar) {
+    decisionBar.replaceChildren(...[
+      ['all', '全部'], ['upgrade', '↑ 可提升'], ['wearable', '✓ 可穿戴'], ['collection', '★ 收藏'],
+    ].map(([key, label]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('data-v41-decision', key);
+      button.setAttribute('aria-pressed', String(uiState.decisionFilter === key));
+      button.className = `${uiState.decisionFilter === key ? 'ruin-btn-ember' : 'ruin-btn'} px-2 py-1 pd-touch-target`;
+      button.textContent = label;
+      return button;
+    }));
+  }
+  const pager = document.getElementById('invEquipmentPager');
+  if (pager) {
+    const previous = document.createElement('button');
+    previous.type = 'button';
+    previous.setAttribute('data-v41-page', '-1');
+    previous.disabled = uiState.page === 0;
+    previous.className = 'ruin-btn px-2 py-1';
+    previous.textContent = '上一页';
+    const status = document.createElement('span');
+    status.setAttribute('role', 'status');
+    status.textContent = `第 ${uiState.page + 1}/${pageCount} 页 · ${filtered.length} 件匹配 · 每页最多48件`;
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.setAttribute('data-v41-page', '1');
+    next.disabled = uiState.page + 1 >= pageCount;
+    next.className = 'ruin-btn px-2 py-1';
+    next.textContent = '下一页';
+    pager.replaceChildren(previous, status, next);
+  }
+  const sourceUids = new Set(sourceList.map((item) => item.itemUid));
+  for (const uid of uiState.multiSelectedUids) {
+    if (!sourceUids.has(uid)) uiState.multiSelectedUids.delete(uid);
   }
 
   renderV41ActiveConditionsBar({
@@ -450,10 +507,11 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
         ? `<div class="col-span-full p-6 text-center text-xs text-[#9c8d78]">
             ${isStash ? '共享仓库暂无匹配装备（可将背包内战利品存入仓库，同域多角色共享保管）。' : '随身背包暂无匹配装备（可前往征战舞台刷怪掉宝，或切至「材料」页铁匠铺购入空白底材）。'}
           </div>`
-        : filtered
+        : pageItems
             .map((it) => {
+              const evaluation = evaluate(it);
               const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
-              const hSlot = base?.allowedHeroSlots[0] ?? 'mainHand';
+              const hSlot = evaluation.bestSlot ?? base?.allowedHeroSlots[0] ?? 'mainHand';
               const mSlot = base?.allowedMercSlots?.[0] ?? '';
               const selected = uiState.selectedItemUid === it.itemUid;
               const multiChecked = uiState.multiSelectedUids.has(it.itemUid);
@@ -483,9 +541,12 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                   <span class="text-xs font-bold truncate flex items-center ${rarityTextClassV41(it.rarity)}">${chkHtml}${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span>
                   <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
-                <div class="text-[11px] text-[#b5a388] truncate">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
-                <div class="text-[10px] text-amber-200/80 truncate">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))}</div>
+                <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span>${evaluation.wearable ? '✓ 可穿戴' : '✕ 未达属性或配装要求'}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
+                <details><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>
+                  <div class="text-[11px] text-[#b5a388]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
+                  <div class="text-[10px] text-amber-200/80">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))} · 剩余锻造潜力 ${it.remainingFp}</div>
                 ${detailAffixes}
+                </details>
                 <div class="flex flex-wrap items-center gap-1 pt-1">
                   ${
                     isStash
@@ -507,7 +568,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   const sumStrip = document.getElementById('vaultTrophySummaryStrip');
   if (sumStrip) {
     sumStrip.textContent = isStash
-      ? `共享仓库共收藏 ${(sess.stash ?? []).length} 件装备（同域全角色共享 · 独立 v41 持久化）`
+      ? `共享仓库 ${(sess.stash ?? []).length} / ${STASH_CAPACITY_V41} 件（同域共享 · 满仓安全返营，清理后手动继续）`
       : `随身背包 ${sess.inventory.length}/${BAG_CAPACITY_V41} 件 · 锁定保护 ${sess.inventory.filter((x) => x.locked).length} 件`;
   }
 }
@@ -802,6 +863,23 @@ export function bindV41MainInventoryEvents(): void {
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
       };
 
+      const pageButton = target.closest('[data-v41-page]');
+      if (pageButton) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.page = Math.max(0, uiState.page + Number(pageButton.getAttribute('data-v41-page')));
+        renderBagOrStashGrid(v41);
+        return;
+      }
+      const decisionButton = target.closest('[data-v41-decision]');
+      if (decisionButton) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.decisionFilter = decisionButton.getAttribute('data-v41-decision') as typeof uiState.decisionFilter;
+        uiState.multiSelectedUids.clear();
+        renderBagOrStashGrid(v41);
+        return;
+      }
+      if (target.closest('summary, details')) return;
+
       // Mobile <1024px Paper-Doll Drawer toggle
       if (target.closest('#btnOpenMobEquipPane')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
@@ -868,6 +946,7 @@ export function bindV41MainInventoryEvents(): void {
         uiState.qualityFilter = 'all';
         uiState.searchKw = '';
         uiState.hunt = createDefaultV41HuntState();
+        uiState.decisionFilter = 'all';
         const inp = document.getElementById('inpInventorySearch') as HTMLInputElement | null;
         if (inp) inp.value = '';
         const qSel = document.getElementById('selInvQualityOrPurpose') as HTMLSelectElement | null;
@@ -1027,7 +1106,7 @@ export function bindV41MainInventoryEvents(): void {
         if (res.ok && autoSort) {
           await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });
         }
-        showToast(res.ok ? '已将背包内未锁定装备全部存入共享仓库！' : '背包内没有可入库的未锁定装备', 'gold');
+        showToast(res.ok ? '已将背包内未锁定装备全部存入共享仓库！' : '入库未完成：仓库最多500件，或背包内没有未锁定装备', 'gold');
         finish();
         return;
       }

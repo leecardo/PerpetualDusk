@@ -126,6 +126,10 @@ export class MiniElement {
     this.children.push(child);
     return child;
   }
+  replaceChildren(...children) {
+    this.textContent = '';
+    for (const child of children) this.appendChild(child);
+  }
   matchesSelector(sel) {
     if (sel.startsWith('#')) return this.id === sel.slice(1);
     if (sel.startsWith('[') && sel.endsWith(']')) {

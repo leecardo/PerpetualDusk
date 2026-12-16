@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC } from './verify_v41_playtest_fixes.mjs';
+import { verifyLargeStashProgressiveUiAndCapacity } from './verify_equipment_storage_ui.mjs';
 /**
  * PerpetualDusk V4.1 · Full-App Single-Source Browser Runtime & UI Functional Integrity Gate (P0 + P1)
  * (`npm run test:v41-ui-integrity`)
@@ -71,6 +72,10 @@ function installBrowserDomExtensions() {
   };
   proto.removeAttribute = function (name) { delete this.attributes[name]; };
   proto.hasAttribute = function (name) { return name in this.attributes; };
+  proto.replaceChildren = function (...children) {
+    this.textContent = '';
+    for (const child of children) this.appendChild(child);
+  };
   proto.focus = function () {};
   proto.blur = function () {};
   proto.select = function () {};
@@ -145,6 +150,8 @@ function buildFullAppBundle(tag) {
       `import ${JSON.stringify(path.join(ROOT, 'src/main.ts'))};`,
       `export * as UiShell from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/index.ts'))};`,
       `export * as CoreSim from ${JSON.stringify(path.join(ROOT, 'src/core-sim/index.ts'))};`,
+      `export * as InventoryUi from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/controllers/v41MainInventoryController.ts'))};`,
+      `export * as SmartWear from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/controllers/v41EquipCompareAndSmartWear.ts'))};`,
       `export { RealStageBridge } from ${JSON.stringify(path.join(ROOT, 'src/render-stage/stageBridge.ts'))};`,
     ].join('\n'),
     'utf8',
@@ -176,7 +183,7 @@ function mountBrowserGlobals(width, height) {
     clear: () => kv.clear(),
   };
   globalThis.sessionStorage = globalThis.localStorage;
-  globalThis.navigator = { clipboard: { writeText: async () => {} }, userAgent: 'Mozilla/5.0 V41Integrity' };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async () => {} }, userAgent: 'Mozilla/5.0 V41Integrity' } });
   globalThis.Image = class { set src(_v) { setTimeout(() => this.onload && this.onload(), 0); } };
   globalThis.HTMLCanvasElement = MiniElement;
   globalThis.HTMLElement = MiniElement;
@@ -412,6 +419,7 @@ async function runViewportIntegrityPass(width, height, tag) {
     await verifySingleSourceMainInventorySortFilterWorkshopAndGrail(mod, ctx.document, width);
     await verifyStageLootFilterOffline2hHumanizedCharAndV41Codex(mod, ctx.document, width);
     await verifyPlaytestFixesMasteriesAssassinOrbsDpsAndWarriorRouteC(mod, ctx.document, width, assertZeroDomAndCanvasLeaks);
+    await verifyLargeStashProgressiveUiAndCapacity(mod, ctx.document, width);
     assert.deepEqual(consoleErrors, [], `Console errors at ${width}x${height}: ${consoleErrors.join('; ')}`);
   } finally {
     console.error = origErr;

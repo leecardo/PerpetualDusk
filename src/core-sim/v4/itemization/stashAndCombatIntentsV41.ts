@@ -26,6 +26,11 @@ import { ALL_24_RUNES_V41 } from './runesV41.js';
 import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
 
 export const BAG_CAPACITY_V41 = 48 as const;
+export const STASH_CAPACITY_V41 = 500 as const;
+
+export function isEquipmentStorageFullV41(session: Pick<V41SessionState, 'stash'>): boolean {
+  return (session.stash?.length ?? 0) >= STASH_CAPACITY_V41;
+}
 
 export interface WaveLootFilterSpecV41 {
   readonly salvageWhite?: boolean;
@@ -176,6 +181,7 @@ export function applyClaimExpeditionDropIntentV41(
   if (!Number.isSafeInteger(claimId) || claimId <= cur.claimWatermark) {
     return { errorCode: 'DUPLICATE_OR_STALE_CLAIM_WATERMARK' };
   }
+  if (isEquipmentStorageFullV41(cur)) return { errorCode: 'STASH_CAPACITY_FULL' };
   const rolled = rollExpeditionLootV41({
     rngStreams: cur.runtime.rng,
     difficulty: cur.difficulty,
@@ -255,6 +261,7 @@ function applySettleWaveLoot(
   if (!Number.isSafeInteger(intent.claimId) || intent.claimId <= cur.claimWatermark) {
     return { errorCode: 'DUPLICATE_OR_STALE_CLAIM_WATERMARK' };
   }
+  if (isEquipmentStorageFullV41(cur)) return { errorCode: 'STASH_CAPACITY_FULL' };
   const clampAdd = (v?: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   let rng = cur.runtime.rng;
   let nextSeq = cur.itemSequence;
@@ -398,6 +405,7 @@ export function applyStashOrCombatIntentV41(
       }
     }
     if (toMove.length === 0 && kept.length === cur.inventory.length) return { errorCode: 'NO_ITEMS_TO_DEPOSIT' };
+    if ((cur.stash?.length ?? 0) + toMove.length > STASH_CAPACITY_V41) return { errorCode: 'STASH_CAPACITY_FULL' };
     return { next: { ...cur, inventory: kept, stash: [...(cur.stash ?? []), ...toMove] } };
   }
 
