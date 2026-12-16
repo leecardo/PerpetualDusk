@@ -571,7 +571,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       );
     }
     syncSlotCharBuildV2(sl);
-    document.getElementById('primarySkillTreeGrid').innerHTML = priEntries.map(p => {
+    document.getElementById('primarySkillTreeGrid').innerHTML = priEntries.filter(p => p.branch === 'ALL' || p.branch === curDoc).map(p => {
       const branchActive = p.branch === 'ALL' || p.branch === curDoc;
       const baseRk = branchActive
         ? (p.v2SkillId ? Math.max(0, Number(sl.charBuildV2?.priRanks?.[p.v2SkillId]) || 0) : (b.priSkills[p.idx] || 0))
@@ -1126,10 +1126,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             const diffMap: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
             const diffZh = diffMap[s.difficulty || 'normal'] || '普通';
             return `
-              <button
-                type="button"
-                data-camp-preview-slot="${s.slotId}"
-                class="w-full min-h-[48px] text-left p-2.5 border transition flex items-center justify-between gap-2 ${
+              <div
+                class="w-full min-h-[48px] p-2.5 border transition flex items-center justify-between gap-2 ${
                   isFallen
                     ? 'bg-[#0C0D10]/60 border-[#24282A] text-[#D8CEB6]/45'
                     : isSelected
@@ -1137,7 +1135,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                       : 'bg-[#0C0D10]/85 border-[#24282A] text-[#D8CEB6]/90 hover:border-[#C6A46A]/50'
                 }"
               >
-                <div class="min-w-0">
+                <button
+                  type="button"
+                  data-camp-preview-slot="${s.slotId}"
+                  class="min-w-0 flex-1 text-left cursor-pointer"
+                >
                   <div class="flex items-center gap-1.5">
                     <span class="font-bold text-xs truncate">${isSelected ? '◆ ' : isFallen ? '† ' : ''}${s.heroName}</span>
                     <span class="text-[11px] mono-num text-[#C6A46A]">Lv.${s.level || 1}</span>
@@ -1148,16 +1150,35 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                   <div class="text-[11px] text-[#D8CEB6]/65 mono-num truncate mt-0.5">
                     ${dualT} · ${diffZh} · ${isSelected ? '当前选中预览' : '点击预览'}
                   </div>
-                </div>
-              </button>
+                </button>
+                <button
+                  type="button"
+                  data-camp-delete-slot="${s.slotId}"
+                  class="shrink-0 min-h-[32px] px-2 py-1 text-[11px] border transition ${
+                    this.campfireArmedDeleteSlotId === s.slotId
+                      ? 'bg-red-800 border-red-300 text-white font-bold'
+                      : 'bg-[#1c1010] hover:bg-[#2b1515] border-rose-800/70 text-rose-200'
+                  }"
+                  title="点击两次确认删除该先驱角色"
+                >
+                  ${this.campfireArmedDeleteSlotId === s.slotId ? '⚠ 确认删除' : '删除'}
+                </button>
+              </div>
             `;
           }).join('');
       const confirmEnterBtn = document.getElementById('btnCampfireRosterConfirmEnter') as HTMLButtonElement | null;
+      const selObj = slots.find((x: any) => x.slotId === this.campfirePreviewSlotId) || previewSlot;
       if (confirmEnterBtn) {
-        const selObj = slots.find((x: any) => x.slotId === this.campfirePreviewSlotId) || previewSlot;
         const blocked = !selObj || (selObj.realm === 'hardcore' && Boolean(selObj.isFallenHardcore));
         confirmEnterBtn.disabled = blocked;
         confirmEnterBtn.classList.toggle('opacity-40', blocked);
+      }
+      const delSelBtn = document.getElementById('btnCampfireRosterDeleteSelected') as HTMLButtonElement | null;
+      if (delSelBtn) {
+        delSelBtn.disabled = !selObj;
+        delSelBtn.classList.toggle('opacity-40', !selObj);
+        const armedSel = Boolean(selObj && this.campfireArmedDeleteSlotId === selObj.slotId);
+        delSelBtn.textContent = armedSel ? `⚠ 确认删除【${selObj.heroName}】` : '删除角色';
       }
     }
 
@@ -1190,7 +1211,24 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 ${v3PriProf.twoLineStory[1]}`
         : (priPlugCamp.loreSummary || '');
     }
-    if (st1Btn) st1Btn.textContent = `选择${priPlugCamp.name}`;
+    const docCodesCamp = Object.keys(priPlugCamp.doctrines);
+    if (!this.campfireRoute || !priPlugCamp.doctrines[this.campfireRoute]) {
+      this.campfireRoute = docCodesCamp[0] || 'A';
+    }
+    const routePillsEl = document.getElementById('campfireStep1RoutePills');
+    if (routePillsEl) {
+      routePillsEl.innerHTML = docCodesCamp
+        .map((rc) => {
+          const dView = priPlugCamp.doctrines[rc];
+          const on = rc === this.campfireRoute;
+          return `<button type="button" data-camp-route="${rc}" class="min-h-[34px] px-2.5 py-1 text-[11px] border transition ${
+            on ? 'ruin-btn-ember font-bold' : 'bg-[#080B10] border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]'
+          }">${on ? '★ ' : ''}路线 ${rc} · ${dView.name}</button>`;
+        })
+        .join('');
+    }
+    const activeRouteView = priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A;
+    if (st1Btn) st1Btn.textContent = `选择 ${priPlugCamp.name}（${activeRouteView.name}）`;
     if (st1Notice) {
       st1Notice.textContent = this.campfireLastClearedSecMsg || '';
       st1Notice.classList.toggle('hidden', !this.campfireLastClearedSecMsg);
@@ -1274,7 +1312,7 @@ ${v3PriProf.twoLineStory[1]}`
       const dualT = getDualClassTitle(this.campfirePri, effSecId);
       st4Card.innerHTML = `
         <div class="font-bold text-sm text-[#FFD18A]">${nmVal.normalizedName || '未命名'} · ${dualT}</div>
-        <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name} · 副专精：${secPlug.name}</div>
+        <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name}（${(priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A).name}） · 副专精：${secPlug.name}</div>
         <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家域）' : '普通模式（Q130 普通域共享仓库与图鉴）'}</div>
         <div class="text-[11px] text-[#D8CEB6]/65">开局状态：Lv.1 罗格营地 D0 · 零预设沙盒暗金/符文 · 初始 1 次免费洗点</div>
       `;
@@ -3465,9 +3503,50 @@ ${v3PriProf.twoLineStory[1]}`
         this.renderCampfireSelectorUI();
         return;
       }
+      const routeBtn = (e.target as HTMLElement).closest('[data-camp-route]');
+      if (routeBtn) {
+        this.campfireRoute = routeBtn.getAttribute('data-camp-route') || 'A';
+        this.renderCampfireSelectorUI();
+        return;
+      }
+      const delSlotBtn = (e.target as HTMLElement).closest('[data-camp-delete-slot]');
+      if (delSlotBtn) {
+        const sid = delSlotBtn.getAttribute('data-camp-delete-slot') || '';
+        if (!sid) return;
+        if (this.campfireArmedDeleteSlotId !== sid) {
+          this.campfireArmedDeleteSlotId = sid;
+          this.campfirePreviewSlotId = sid;
+          this.renderCampfireSelectorUI();
+          return;
+        }
+        this.campfireArmedDeleteSlotId = null;
+        const v41Bridge = (globalThis as any).PerpetualDuskV41;
+        if (v41Bridge && typeof v41Bridge.deleteSingleHeroEverywhere === 'function') {
+          void v41Bridge.deleteSingleHeroEverywhere(sid);
+        }
+        return;
+      }
+      if ((e.target as HTMLElement).closest('#btnCampfireRosterDeleteSelected')) {
+        const slotsNow = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? (ChronicleRuntime.slots || []) : [];
+        const selObj = slotsNow.find((x: any) => x.slotId === this.campfirePreviewSlotId) || slotsNow[0];
+        if (!selObj) return;
+        if (this.campfireArmedDeleteSlotId !== selObj.slotId) {
+          this.campfireArmedDeleteSlotId = selObj.slotId;
+          this.campfirePreviewSlotId = selObj.slotId;
+          this.renderCampfireSelectorUI();
+          return;
+        }
+        this.campfireArmedDeleteSlotId = null;
+        const v41Bridge = (globalThis as any).PerpetualDuskV41;
+        if (v41Bridge && typeof v41Bridge.deleteSingleHeroEverywhere === 'function') {
+          void v41Bridge.deleteSingleHeroEverywhere(selObj.slotId);
+        }
+        return;
+      }
       const prevSlotBtn = (e.target as HTMLElement).closest('[data-camp-preview-slot]');
       if (prevSlotBtn) {
         // 单击仅更新预览，不切换实际角色槽 (F03)
+        this.campfireArmedDeleteSlotId = null;
         this.campfirePreviewSlotId = prevSlotBtn.getAttribute('data-camp-preview-slot');
         this.renderCampfireSelectorUI();
         return;
@@ -3501,10 +3580,11 @@ ${v3PriProf.twoLineStory[1]}`
         : (listMasteryPluginsV2().find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist');
       this.campfireInFlightCreate = true;
       try {
-        if (ChronicleRuntime.createNewCharacterSlot(nmVal.normalizedName, realm, this.campfirePri, secId, 'pure_zero_legacy_lv1')) {
+        const chosenRoute = this.campfireRoute || 'A';
+        if (ChronicleRuntime.createNewCharacterSlot(nmVal.normalizedName, realm, this.campfirePri, secId, 'pure_zero_legacy_lv1', chosenRoute)) {
           const v41Bridge = (globalThis as any).PerpetualDuskV41;
           if (v41Bridge && typeof v41Bridge.syncV41FromHostHero === 'function') {
-            void v41Bridge.syncV41FromHostHero(nmVal.normalizedName, realm, this.campfirePri, 'A');
+            void v41Bridge.syncV41FromHostHero(nmVal.normalizedName, realm, this.campfirePri, chosenRoute);
           }
           if (typeof SoundFx !== 'undefined' && SoundFx.forgeAwakenChord) SoundFx.forgeAwakenChord();
           this.closeCampfireHall();

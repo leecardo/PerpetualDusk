@@ -184,6 +184,22 @@ export function updateGrailForDropV41(
   };
 }
 
+function pickGrailWeightedCatalogEntry(
+  pool: readonly UnifiedEndgameCatalogEntryV41[],
+  discoveredSet: ReadonlySet<string>,
+  sample01: number,
+): UnifiedEndgameCatalogEntryV41 | undefined {
+  if (pool.length === 0) return undefined;
+  let totalW = 0;
+  for (const c of pool) totalW += discoveredSet.has(c.catalogId) ? 1 : 3;
+  let cur = sample01 * totalW;
+  for (const c of pool) {
+    cur -= discoveredSet.has(c.catalogId) ? 1 : 3;
+    if (cur <= 0) return c;
+  }
+  return pool[pool.length - 1];
+}
+
 export function rollExpeditionLootV41(params: {
   readonly rngStreams: RngFourStreamsStateV4;
   readonly difficulty: DifficultyTierV4;
@@ -191,6 +207,7 @@ export function rollExpeditionLootV41(params: {
   readonly nextItemSequence: number;
   readonly lootProgress: LootPityProgressV41;
   readonly grail: GrailDomainLedgerV41;
+  readonly isBossEncounter?: boolean;
 }): {
   readonly item: EquipmentInstanceV41;
   readonly nextRng: RngFourStreamsStateV4;
@@ -208,29 +225,40 @@ export function rollExpeditionLootV41(params: {
   const seq = Math.max(1, Math.floor(params.nextItemSequence));
   const rank = DIFF_RANK[params.difficulty];
 
-  const baseUniqueChance = rank === 4 ? 0.10 : rank === 3 ? 0.07 : rank === 2 ? 0.05 : 0.03;
+  const bossBoost = params.isBossEncounter === true ? 2.5 : 1.0;
+  const baseUniqueChance = (rank === 4 ? 0.036 : rank === 3 ? 0.024 : rank === 2 ? 0.016 : 0.010) * bossBoost;
+  const setOrMiSpan = (rank >= 3 ? 0.022 : 0.014) * bossBoost;
   const pityTriggered = params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
   const qSample = pull();
   const hitUnique = pityTriggered || qSample < baseUniqueChance;
+  const discoveredSet = new Set(params.grail.discoveredCatalogIds);
+  const maxBaseReq = Math.max(4, alvl + 4);
 
   let rarity: ItemRarityV41;
   let base: ItemBaseDefinitionV41;
   let catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined;
 
   if (hitUnique) {
-    const pool = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'unique' && DIFF_RANK[c.minDifficulty] <= rank);
-    catalogEntry = pool[Math.floor(pull() * pool.length)] ?? ALL_144_ENDGAME_CATALOG_ITEMS_V41[0];
+    const diffPool = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'unique' && DIFF_RANK[c.minDifficulty] <= rank);
+    const lvlPool = diffPool.filter((c) => (getFormalBaseByIdV41(c.baseId)?.reqLevel ?? 1) <= maxBaseReq);
+    const pool = lvlPool.length > 0 ? lvlPool : diffPool;
+    catalogEntry = pickGrailWeightedCatalogEntry(pool, discoveredSet, pull()) ?? ALL_144_ENDGAME_CATALOG_ITEMS_V41[0];
     rarity = 'unique';
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
-  } else if (qSample < baseUniqueChance + 0.06) {
-    const pool = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity !== 'unique' && DIFF_RANK[c.minDifficulty] <= rank);
-    catalogEntry = pool[Math.floor(pull() * pool.length)];
+  } else if (qSample < baseUniqueChance + setOrMiSpan) {
+    const allowMi = params.isBossEncounter !== false;
+    const diffPool = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
+      (c) => c.rarity !== 'unique' && (allowMi || c.rarity !== 'monster_infrequent') && DIFF_RANK[c.minDifficulty] <= rank,
+    );
+    const lvlPool = diffPool.filter((c) => (getFormalBaseByIdV41(c.baseId)?.reqLevel ?? 1) <= maxBaseReq);
+    const pool = lvlPool.length > 0 ? lvlPool : diffPool;
+    catalogEntry = pickGrailWeightedCatalogEntry(pool, discoveredSet, pull());
     rarity = catalogEntry ? catalogEntry.rarity : 'rare';
     base = catalogEntry ? getFormalBaseByIdV41(catalogEntry.baseId)! : selectEligibleBases(params.difficulty, alvl)[0];
   } else {
     const bases = selectEligibleBases(params.difficulty, alvl);
     base = bases[Math.floor(pull() * bases.length)];
-    rarity = qSample < 0.42 ? 'rare' : qSample < 0.78 ? 'magic' : 'normal';
+    rarity = qSample < 0.34 ? 'rare' : qSample < 0.74 ? 'magic' : 'normal';
   }
 
   const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);

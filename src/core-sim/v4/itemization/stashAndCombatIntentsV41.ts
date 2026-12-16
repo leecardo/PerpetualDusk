@@ -75,6 +75,7 @@ export type StashAndCombatIntentV41 =
       readonly emberGain?: number;
       readonly rollEquipmentDrop: boolean;
       readonly rollMaterialDrop?: boolean;
+      readonly isBossEncounter?: boolean;
       readonly lootFilter?: WaveLootFilterSpecV41;
     };
 
@@ -223,6 +224,7 @@ function applySettleWaveLoot(
       nextItemSequence: nextSeq + 1,
       lootProgress: nextLootProg,
       grail: nextGrail,
+      isBossEncounter: Boolean(intent.isBossEncounter),
     });
     rng = rolled.nextRng;
     nextSeq = rolled.nextItemSequence;
@@ -244,12 +246,12 @@ function applySettleWaveLoot(
     const valDraw = drawFloat01V4(kindDraw.streams, 'lootAndForge');
     rng = valDraw.streams;
     const alvl = Math.max(1, Math.min(90, Math.floor(intent.areaLevel)));
-    if (kindDraw.value < 0.45) {
-      const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(4, Math.floor(alvl / 3.5) + 3));
+    if (kindDraw.value < 0.22) {
+      const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(3, Math.floor(alvl / 4) + 2));
       const forceHighPity = maxRuneOrd >= 17 && nextLootProg.highRuneMissCount + 1 >= 120;
       const pickedIdx = forceHighPity
         ? 16 + Math.floor(valDraw.value * (maxRuneOrd - 16))
-        : Math.floor(valDraw.value * maxRuneOrd);
+        : Math.floor(Math.pow(valDraw.value, 1.85) * maxRuneOrd);
       const rid: RuneIdV41 = RUNE_IDS_V41[Math.min(RUNE_IDS_V41.length - 1, Math.max(0, pickedIdx))];
       nextRunes = { ...nextRunes, [rid]: (nextRunes[rid] ?? 0) + 1 };
       nextLootProg = {
@@ -311,14 +313,21 @@ export function applyStashOrCombatIntentV41(
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
   if (intent.kind === 'deposit_stash_v41') {
     const uidSet = intent.itemUids ? new Set(intent.itemUids) : null;
+    const existingStashUids = new Set((cur.stash ?? []).map((x) => x.itemUid));
     const toMove: EquipmentInstanceV41[] = [];
     const kept: EquipmentInstanceV41[] = [];
     for (const it of cur.inventory) {
       const match = uidSet ? uidSet.has(it.itemUid) : Boolean(intent.allUnlocked && !it.locked);
-      if (match) toMove.push(it);
-      else kept.push(it);
+      if (match) {
+        if (!existingStashUids.has(it.itemUid)) {
+          existingStashUids.add(it.itemUid);
+          toMove.push(it);
+        }
+      } else {
+        kept.push(it);
+      }
     }
-    if (toMove.length === 0) return { errorCode: 'NO_ITEMS_TO_DEPOSIT' };
+    if (toMove.length === 0 && kept.length === cur.inventory.length) return { errorCode: 'NO_ITEMS_TO_DEPOSIT' };
     return { next: { ...cur, inventory: kept, stash: [...(cur.stash ?? []), ...toMove] } };
   }
 
@@ -354,7 +363,21 @@ export function applyStashOrCombatIntentV41(
         ...cur,
         difficulty: nextDiff,
         heroMeta: { ...cur.heroMeta, heroName: nextName },
-        ...(intent.sharedStash !== undefined ? { stash: intent.sharedStash } : {}),
+        ...(intent.sharedStash !== undefined
+          ? {
+              stash: (() => {
+                const ownedHere = new Set<string>(cur.inventory.map((x) => x.itemUid));
+                for (const eq of Object.values(cur.equippedBySlot)) if (eq) ownedHere.add(eq.itemUid);
+                for (const meq of Object.values(cur.mercEquippedBySlot)) if (meq) ownedHere.add(meq.itemUid);
+                const seen = new Set<string>();
+                return intent.sharedStash.filter((it) => {
+                  if (!it || ownedHere.has(it.itemUid) || seen.has(it.itemUid)) return false;
+                  seen.add(it.itemUid);
+                  return true;
+                });
+              })(),
+            }
+          : {}),
         itemSequence: Math.max(
           cur.itemSequence,
           intent.minItemSequence ?? 0,

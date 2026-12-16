@@ -77,6 +77,8 @@ export interface IV41StorageAdapter {
   importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult>;
   exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null>;
   importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult>;
+  deleteSlot?(coord: V41SlotCoordinate): Promise<void>;
+  wipeAllSlots?(domain?: 'normal' | 'expert'): Promise<void>;
 }
 
 export function formatSlotStorageKeyV41(coord: V41SlotCoordinate): string {

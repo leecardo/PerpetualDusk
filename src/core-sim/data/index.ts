@@ -10,11 +10,11 @@ import uniquesJson from './uniques.json';
 import setsJson from './sets.json';
 import jewelsJson from './jewels.json';
 import affixesJson from './affixes.json';
-import masteriesJson from './masteries.json';
 import mercenariesJson from './mercenaries.json';
 import monstersJson from './monsters.json';
 import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
-import { getDualClassTitleV4, getMasteryPluginV2 } from '../v4/hostSession/shellMasteryProjectionV4';
+import { getDualClassTitleV4 } from '../v4/hostSession/shellMasteryProjectionV4';
+import { DUAL_CLASS_TITLES, KEYSTONE_MAP, MASTERY_DEFS } from './v4MasteryCompatExports';
 
 export const BASES: Record<string, any> = basesJson.BASES;
 export const CLAW_BASE_IDS: string[] = basesJson.CLAW_BASE_IDS;
@@ -328,106 +328,24 @@ export const WAYPOINT_HUNT_ZONES: any[] = affixesJson.WAYPOINT_HUNT_ZONES;
 
 export const MERC_ARCHETYPES: Record<string, any> = mercenariesJson;
 
-export const MASTERY_DEFS: Record<string, any> = masteriesJson.MASTERY_DEFS;
-for (const [mKey, mObj] of Object.entries(MASTERY_DEFS)) {
-  const v4Plug = getMasteryPluginV2(mKey);
-  if (v4Plug && mObj && typeof mObj === 'object') {
-    mObj.name = v4Plug.name;
-    mObj.short = v4Plug.shortName;
-  }
-}
-export const MASTERY_DAMAGE_PROFILES: Record<string, any> = masteriesJson.MASTERY_DAMAGE_PROFILES;
-export const DUAL_CLASS_TITLES: Record<string, string> = masteriesJson.DUAL_CLASS_TITLES;
-export const KEYSTONE_MAP: Record<string, any> = masteriesJson.KEYSTONE_MAP;
-export const SECONDARY_DOCTRINES: Record<string, any> = masteriesJson.SECONDARY_DOCTRINES;
-export const ROUTE_DAMAGE_GUIDE: Record<string, any> = masteriesJson.ROUTE_DAMAGE_GUIDE;
-export const SEC_ROUTE_DAMAGE_GUIDE: Record<string, any> = masteriesJson.SEC_ROUTE_DAMAGE_GUIDE;
-export const PRI_DOCTRINE_SYNERGY: Record<string, any> = masteriesJson.PRI_DOCTRINE_SYNERGY;
-export const SEC_PASSIVE_SYNERGY: Record<string, any> = masteriesJson.SEC_PASSIVE_SYNERGY;
-export const PRI_ROUTE_ELEMENTS: Record<string, any> = masteriesJson.PRI_ROUTE_ELEMENTS;
-export const SEC_ROUTE_ELEMENTS: Record<string, any> = masteriesJson.SEC_ROUTE_ELEMENTS;
-export const ELEMENT_NAMES_CN: Record<string, string> = masteriesJson.ELEMENT_NAMES_CN;
-
-// Hydrate dynamic effectFn formatters onto pure JSON skill kits & route overrides
-const SKILL_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> = {
-  storm_sorcery: {
-    curse_lr: (rk) => `维持 ${(14 + rk * 0.4).toFixed(1)}s 法力分担 ${24 + rk}% 受击伤，每10帧自动劈落感电雷霆 (-${26 + rk}%敌抗)`,
-    static_field: (rk) => `女巫唯一专属：瞬间按当前生命比例削减 ${(14 + rk * 0.35).toFixed(1)}% 血量 (地狱下限52%)`,
-  },
-  necrotic_artifice: {
-    curse_lr: (rk) => `死灵正统双咒：剥离敌群 -${48 + Math.round(rk * 1.2)}% 全抗并迟缓 -30% 攻速，持续 ${(20 + rk * 0.6).toFixed(1)}s`,
-    static_field: (rk) => `传染持续 8 秒剧毒蚀骨 DoT（每5帧跳毒伤并锁死回血），同时凝结 ${160 + rk * 22} 点白骨吸收盾`,
-  },
-  horadric_arcanist: {
-    curse_lr: (rk) => `展开 ${(12 + rk * 0.4).toFixed(1)}s 时空棱镜界：敌群攻速减慢 32%，并将炉温直接校准锁入 68° 恒温减2帧超频带(超频+${22 + rk}%)`,
-    static_field: (rk) => `炉温 ≥82 稳态触发：仅微泄20热量(不断档-2帧超频!)轰出必暴且无视50%正抗性的全排星霜棱镜激光(威力+${rk * 4}%)，回蓝24%`,
-  },
-  zealot_penitent: {
-    curse_lr: (rk) => `0蓝战吼 ${(16 + rk * 0.5).toFixed(1)}s：临时赋予护盾生命 +${18 + rk}%、削敌物抗 -${35 + rk}% 并标记挖尸率`,
-    static_field: (rk) => `苦修怒气 ≥55 触发：消耗55怒气轰出纯魔破物免重斩(威力+${rk * 4}%)，必出压碎CB与6秒撕裂大流血`,
-  },
-  holy_crusader: {
-    curse_lr: (rk) => `维持 ${(16 + rk * 0.5).toFixed(1)}s 神圣之盾：满格挡反震圣光新星，并在场辐射 -${34 + rk}% 信念破抗光环`,
-    static_field: (rk) => `铺设 10 秒奉献圣火（每8帧对全体恶魔跳神圣纯魔伤），并立即治疗主角与随从 ${14 + Math.floor(rk * 0.6)}% 生命`,
-  },
-  shadow_assassin: {
-    curse_lr: (rk) => `后排安全距离一次性补设 2 座独立哨卫塔(上限5座 · 哨卫威力+${rk * 4}%)，自动齐射雷光并引爆尸骸`,
-    static_field: (rk) => `攒满 3 层机关超载充能触发：远程投掷火焰爆震簇弹并号令场上全部哨卫塔立即超载齐射(威力+${rk * 5}%)`,
-  },
-  valkyrie_ranger: {
-    curse_lr: (rk) => `标记敌群死穴 ${(14 + rk * 0.4).toFixed(1)}s：受暴击率 +${20 + rk}%、抗性 -${28 + rk}% 并刷新前排女武神嘲讽`,
-    static_field: (rk) => `向敌阵倾泻持续 9 秒高空霜火箭雨（每6帧独立打击全体恶魔并迟缓25%攻速 · 箭雨威力+${rk * 4}%）`,
-  },
-  primal_druid: {
-    curse_lr: (rk) => `凝结 ${220 + rk * 28} 点极地飓风吸收护盾抵消受击伤害，并持续冻伤减抗 -${26 + rk}%`,
-    static_field: (rk) => `吹响兽王号角(5s冷却)：驱动狂狼与灰熊立即发动双倍伤害协同扑杀(威力+${rk * 5}%)、震晕推条与大流血`,
-  },
-};
-
-const DOCTRINE_B_OVERRIDE_EFFECT_FNS: Record<string, Record<string, (rk: number) => string>> = {
-  horadric_arcanist: {
-    util0: (rk) => `展开 ${(13 + rk * 0.4).toFixed(1)}s 引力折跃护盾：凝结 ${220 + rk * 28} 点视界吸收盾(+15%引力减伤)，聚拢推条敌群、剥离 -${35 + rk}% 火/物抗并猛灌 +22 炉温`,
-    util1: (rk) => `熔炉热量 ≥80 沸点触发：倾泻全部炉温引爆超新星日冕核爆(火+物取低抗 · 威力+${rk * 5}% · 附最大6.5%生命压碎重创)并凝结18%熔火护盾`,
-  },
-  shadow_assassin: {
-    util0: (rk) => `开启 ${(15 + rk * 0.5).toFixed(1)}s 影散与速度爆发：凝结暗影吸收护盾、净化诅咒并立即获得 +1 颗武学聚气球`,
-    util1: (rk) => `攒满 3 颗武学聚气球触发：消耗3球贴脸轰出5段双龙爪压碎飞踢与三系凤凰爆破(威力+${rk * 5}%)`,
-  },
-  valkyrie_ranger: {
-    util0: (rk) => `标记敌群感电死穴 ${(14 + rk * 0.4).toFixed(1)}s：受暴击率 +${20 + rk}%、抗性 -${28 + rk}% 并刷新前排女武神持矛嘲讽`,
-    util1: (rk) => `向敌阵高空投射持续 9 秒雷云风暴标（每6帧降下天罚雷矛打击全体恶魔并麻痹迟缓25%攻速 · 雷暴威力+${rk * 4}%）`,
-  },
-  primal_druid: {
-    util0: (rk) => `激发太古狼熊战躯：凝结 ${260 + rk * 32} 点野性厚皮护盾、赋予嗜血偷命并震慑敌群减抗 -${28 + rk}%`,
-  },
-};
-
-export const MASTERY_SKILL_KITS: Record<string, any> = JSON.parse(JSON.stringify(masteriesJson.MASTERY_SKILL_KITS_RAW));
-for (const [mKey, kit] of Object.entries(MASTERY_SKILL_KITS)) {
-  const fnMap = SKILL_EFFECT_FNS[mKey] || {};
-  for (const [skKey, fn] of Object.entries(fnMap)) {
-    if (kit.skills?.[skKey]) kit.skills[skKey].effectFn = fn;
-  }
-}
-
-export const MASTERY_DOCTRINES: Record<string, any> = JSON.parse(JSON.stringify(masteriesJson.MASTERY_DOCTRINES_RAW));
-for (const [mKey, docs] of Object.entries(MASTERY_DOCTRINES)) {
-  const bFns = DOCTRINE_B_OVERRIDE_EFFECT_FNS[mKey];
-  if (bFns && docs?.B?.overrideKit) {
-    for (const [uKey, fn] of Object.entries(bFns)) {
-      if (docs.B.overrideKit[uKey]) docs.B.overrideKit[uKey].effectFn = fn;
-    }
-  }
-}
-
-export function getSecondaryDoctrineSpec(sec: string, secDoc = 'A'): any {
-  const fam = SECONDARY_DOCTRINES[sec] || SECONDARY_DOCTRINES.storm_sorcery;
-  return (secDoc === 'B' ? fam.B : fam.A) || fam.A;
-}
-
-export const SECONDARY_SUPPORT_SKILLS: Record<string, any> = Object.fromEntries(
-  Object.entries(SECONDARY_DOCTRINES).map(([k, v]: [string, any]) => [k, v.A.nodes])
-);
+export {
+  DUAL_CLASS_TITLES,
+  ELEMENT_NAMES_CN,
+  getSecondaryDoctrineSpec,
+  KEYSTONE_MAP,
+  MASTERY_DAMAGE_PROFILES,
+  MASTERY_DEFS,
+  MASTERY_DOCTRINES,
+  MASTERY_SKILL_KITS,
+  PRI_DOCTRINE_SYNERGY,
+  PRI_ROUTE_ELEMENTS,
+  ROUTE_DAMAGE_GUIDE,
+  SEC_PASSIVE_SYNERGY,
+  SEC_ROUTE_DAMAGE_GUIDE,
+  SEC_ROUTE_ELEMENTS,
+  SECONDARY_DOCTRINES,
+  SECONDARY_SUPPORT_SKILLS,
+} from './v4MasteryCompatExports';
 
 export const MONSTER_ECOLOGY_DATA = monstersJson;
 

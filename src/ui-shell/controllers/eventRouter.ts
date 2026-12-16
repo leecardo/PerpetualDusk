@@ -15,7 +15,7 @@ import {
   isItemCompatibleWithActiveMercWeapon, getMercTargetSlotForHeroGear,
   switchMercenaryContract, getHeroAggregatedStats, getMercAggregatedStats,
   buildExpeditionMap, spawnWaveForCurrentNode, stepSingleTick,
-  extractBagToStash, drinkBeltPotion, reviveMercenaryWithGold, findItemAnywhere, runFpCraft,
+  extractBagToStash, depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4, drinkBeltPotion, reviveMercenaryWithGold, findItemAnywhere, runFpCraft,
   corruptWithWorldstone, simulateOfflineTwoHours,
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
   Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
@@ -284,7 +284,7 @@ export function bindAllEvents() {
     renderAll();
   });
 
-  document.getElementById('btnExtractToStash').addEventListener('click', () => extractBagToStash(false));
+  document.getElementById('btnExtractToStash').addEventListener('click', () => { if (getRegisteredV41SessionForHostV4()) { depositAllUnlockedToV41StashFromHostV4(); renderAll(); } else { extractBagToStash(false); } });
   const btnBattleAutoEq = document.getElementById('btnBattleQuickAutoEquip');
   if (btnBattleAutoEq) btnBattleAutoEq.addEventListener('click', () => autoEquipHigherIlvlFromBag());
   document.getElementById('btnSpawnPhantom').addEventListener('click', () => summonPhantomFromCode(''));
@@ -460,8 +460,8 @@ export function bindAllEvents() {
   });
 
   // 全部入库（PC 与窄屏同源执行）
-  document.getElementById('btnQuickDepositAll')?.addEventListener('click', triggerDepositAllFromBag);
-  document.getElementById('btnQuickDepositAllMobile')?.addEventListener('click', triggerDepositAllFromBag);
+  document.getElementById('btnQuickDepositAll')?.addEventListener('click', () => { if (!getRegisteredV41SessionForHostV4()) triggerDepositAllFromBag(); });
+  document.getElementById('btnQuickDepositAllMobile')?.addEventListener('click', () => { if (!getRegisteredV41SessionForHostV4()) triggerDepositAllFromBag(); });
 
   // 智能流派一键换装（PC 左列唯一按钮 / <1024px 背包工具行唯一按钮）
   document.getElementById('btnAutoEquipBag')?.addEventListener('click', () => autoEquipHigherIlvlFromBag());

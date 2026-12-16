@@ -345,8 +345,9 @@ export function settleOfflineSecondsIntoV41V4(elapsedSeconds: number): void {
         dustGain: 4,
         shardGain: 2,
         emberGain: w === waveBundles - 1 && alvl >= 45 ? 1 : 0,
-        rollEquipmentDrop: true,
-        rollMaterialDrop: w % 2 === 0,
+        rollEquipmentDrop: w % 2 === 0,
+        rollMaterialDrop: w % 4 === 0,
+        isBossEncounter: w === waveBundles - 1,
         lootFilter: readActiveLootFilterV41(),
       });
     }
@@ -373,8 +374,8 @@ export function settleWaveLootIntoV41SessionV4(params: {
   const dustGain = params.isBoss ? 4 : params.rollByte % 3 === 0 ? 1 : 0;
   const shardGain = params.isBoss ? 2 : params.rollByte % 5 === 0 ? 1 : 0;
   const emberGain = params.isBoss && mlvl >= 45 ? 1 : 0;
-  const rollEquip = params.isBoss || (params.rollByte % 100) < 42;
-  const rollMat = params.isBoss || (params.rollByte % 100) >= 72;
+  const rollEquip = params.isBoss || (params.rollByte % 100) < 22;
+  const rollMat = params.isBoss ? (params.rollByte % 100) < 55 : (params.rollByte % 100) >= 92;
   const prevInvLen = before.inventory.length;
   const prevGrailCnt = before.grail.discoveredCatalogIds.length;
   const prevRunes = before.wallet.runes;
@@ -392,6 +393,7 @@ export function settleWaveLootIntoV41SessionV4(params: {
       emberGain,
       rollEquipmentDrop: rollEquip,
       rollMaterialDrop: rollMat,
+      isBossEncounter: params.isBoss,
       lootFilter: readActiveLootFilterV41(),
     })
     .then((res) => {

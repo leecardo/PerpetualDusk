@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 1.738,
-    "singleCoreFps": 414321
+    "elapsed8hSec": 1.68,
+    "singleCoreFps": 428565
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

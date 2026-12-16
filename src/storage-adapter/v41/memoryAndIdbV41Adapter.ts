@@ -126,6 +126,20 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
   public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
     return runImportArchiveCodeOnAdapterV41(this, coord, rawCode);
   }
+
+  public async deleteSlot(coord: V41SlotCoordinate): Promise<void> {
+    this.store.delete(formatSlotStorageKeyV41(coord));
+  }
+
+  public async wipeAllSlots(domain?: 'normal' | 'expert'): Promise<void> {
+    if (!domain) {
+      this.store.clear();
+      return;
+    }
+    for (const k of [...this.store.keys()]) {
+      if (k.includes(`:${domain}:`)) this.store.delete(k);
+    }
+  }
 }
 
 export interface MinimalIdbBackendV41 {
@@ -296,5 +310,24 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
 
   public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
     return runImportArchiveCodeOnAdapterV41(this, coord, rawCode);
+  }
+
+  public async deleteSlot(coord: V41SlotCoordinate): Promise<void> {
+    const key = formatSlotStorageKeyV41(coord);
+    await this.backend.runReadWrite(V41_IDB_STORE_NAME, (map) => {
+      map.delete(key);
+    });
+  }
+
+  public async wipeAllSlots(domain?: 'normal' | 'expert'): Promise<void> {
+    await this.backend.runReadWrite(V41_IDB_STORE_NAME, (map) => {
+      if (!domain) {
+        map.clear();
+        return;
+      }
+      for (const k of [...map.keys()]) {
+        if (k.includes(`:${domain}:`)) map.delete(k);
+      }
+    });
   }
 }

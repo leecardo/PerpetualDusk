@@ -158,15 +158,24 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             <div id="campfireRosterCards" className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-[140px]"></div>
           </div>
 
-          <div className="pt-3 border-t border-[#24282A] flex items-center justify-between gap-2 mt-2">
-            <button
-              id="btnCampfireRosterCancel"
-              type="button"
-              className="min-h-[44px] px-3.5 py-2 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]"
-            >
-              取消
-            </button>
-            <div className="flex items-center gap-2">
+          <div className="pt-3 border-t border-[#24282A] flex flex-wrap items-center justify-between gap-1.5 mt-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                id="btnCampfireRosterCancel"
+                type="button"
+                className="min-h-[40px] px-3 py-1.5 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]"
+              >
+                返回
+              </button>
+              <button
+                id="btnCampfireRosterDeleteSelected"
+                type="button"
+                className="min-h-[40px] px-2.5 py-1.5 bg-[#221110] border border-rose-700/70 text-rose-200 hover:bg-[#311715]"
+              >
+                删除角色
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
               <button
                 id="btnCampfireRosterCreateNew"
                 type="button"
@@ -226,7 +235,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                   type="button"
                   className="min-h-[38px] px-3 py-1 text-[#FFD18A] hover:text-amber-200 underline-offset-4 hover:underline focus:outline-none"
                 >
-                  存档与快速建角
+                  存档管理
                 </button>
               </div>
             </div>
@@ -259,6 +268,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                 她曾在没有月亮的夜里追逐猎物。{'\n'}如今，猎物开始追逐她。
               </p>
               <div id="campfireStep1ClearedSecNotice" className="hidden text-[11px] text-[#FFD18A]"></div>
+              <div id="campfireStep1RoutePills" className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"></div>
               <div className="pt-0.5">
                 <button
                   id="btnCampfireConfirmStep1Primary"
@@ -398,7 +408,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                 type="button"
                 className="min-h-[40px] px-3.5 py-1.5 bg-[#16110B]/90 border border-[#C6A46A]/65 text-[#FFD18A] hover:border-[#FFD18A] focus:outline-none"
               >
-                存档管理与建角
+                存档管理
               </button>
               <button
                 id="btnCampfireOpenArchiveManage"

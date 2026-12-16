@@ -4,7 +4,6 @@
  * combat logs, XP/level-ups, single-source V4.1 drops (with legacy V4 fallback when unregistered), camp resting, and DAG auto-cruise.
  */
 
-import { BASES, RUNES, UNIQUES } from '../../data/index.js';
 import {
   calcMasteryActionFrames,
   getActiveMasteryKit,
@@ -12,11 +11,6 @@ import {
   getMercAggregatedStats,
 } from '../../formulas/statsAndPierce.js';
 import { Stage6Runtime } from '../../items/craftingAndCube.js';
-import {
-  createItemFromUnique,
-  createProceduralMagicItem,
-  createRareItem,
-} from '../../items/itemFactory.js';
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { calcXpRequiredForLevelV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
@@ -165,61 +159,12 @@ function computeHeroSkillHitDamage(sl: any, heroSt: any, kit: any, isAoe: boolea
 function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
   const isBoss = curr?.type === 'boss';
   const roll = nextDetUint32V4() % 100;
-  if (
-    settleWaveLootIntoV41SessionV4({
-      areaLevel: mlvl,
-      isBoss,
-      playersCount: Game.playersCount || 1,
-      rollByte: roll,
-    })
-  ) {
-    if (isBoss && curr?.act && Array.isArray(sl?.unlockedWaypointActs) && !sl.unlockedWaypointActs.includes(curr.act)) {
-      sl.unlockedWaypointActs.push(curr.act);
-    }
-    return;
-  }
-
-  const goldGain = Math.round((18 + mlvl * 11 + (nextDetUint32V4() % 24)) * (1 + ((Game.playersCount || 1) - 1) * 0.25));
-  Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + goldGain;
-  const bagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
-
-  if ((isBoss || roll < 38) && Array.isArray(Game.bag) && Game.bag.length < bagCap) {
-    const baseKeys = Object.keys(BASES).filter((k) => (BASES[k]?.qlvl || 1) <= Math.max(12, mlvl + 8));
-    const pickBase = baseKeys[(nextDetUint32V4() % Math.max(1, baseKeys.length))] || 'quilted_armor';
-    let dropped: any = null;
-    if ((isBoss && roll < 35) || roll < 6) {
-      const lowUniques = UNIQUES.filter((u) => (u.qlvl || 1) <= Math.max(18, mlvl + 12));
-      const pool = lowUniques.length > 0 ? lowUniques : UNIQUES;
-      dropped = createItemFromUnique(pool[nextDetUint32V4() % pool.length].id, true);
-    } else if (isBoss || roll < 20) {
-      dropped = createRareItem(pickBase, mlvl, true, 4);
-    } else if (!Game.filter?.salvageMagic) {
-      dropped = createProceduralMagicItem(pickBase, mlvl, true);
-    } else {
-      Game.drawer.materials.arcane_dust = (Game.drawer.materials.arcane_dust || 0) + 2;
-    }
-    if (dropped) {
-      dropped._inLockbox = Game.bag.filter((x: any) => x?._inLockbox).length < 4;
-      Game.bag.push(dropped);
-      const isUniq = dropped.quality === 'unique';
-      if (isUniq) {
-        Game.grail?.uniques?.add?.(dropped.uniqueId);
-        SoundFx.uniqueDrop();
-      }
-      StageBridge.spawnLootBeam({
-        x: 7.4, lane: 1, label: dropped.displayName,
-        color: isUniq ? '#f59e0b' : '#fde047', quality: dropped.quality, itemUid: dropped.uid,
-      });
-      pushLog(`✦ 战利品掉落：【${dropped.displayName}】(iLv.${mlvl}) · 金币 +${goldGain}`, isUniq ? 'q-unique font-bold' : 'q-rare');
-    }
-  } else if (roll >= 88) {
-    const maxRuneIdx = Math.min(RUNES.length, Math.max(4, Math.floor(mlvl / 3) + 3));
-    const rDef = RUNES[nextDetUint32V4() % maxRuneIdx] || RUNES[0];
-    Game.drawer.runes[rDef.id] = (Game.drawer.runes[rDef.id] || 0) + 1;
-    Game.grail?.runes?.add?.(rDef.id);
-    SoundFx.runeDrop();
-    pushLog(`◈ 符文掉落：拾获【${rDef.name}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
-  }
+  settleWaveLootIntoV41SessionV4({
+    areaLevel: mlvl,
+    isBoss,
+    playersCount: Game.playersCount || 1,
+    rollByte: roll,
+  });
   if (isBoss && curr?.act && Array.isArray(sl?.unlockedWaypointActs) && !sl.unlockedWaypointActs.includes(curr.act)) {
     sl.unlockedWaypointActs.push(curr.act);
   }
