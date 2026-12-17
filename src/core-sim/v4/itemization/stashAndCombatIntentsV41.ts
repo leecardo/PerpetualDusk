@@ -4,30 +4,23 @@
  */
 
 import {
-  GEM_COLORS_V41,
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
-  RUNE_IDS_V41,
   type DifficultyTierV4,
   type EquipmentInstanceV41,
-  type GemGradeV41,
-  type GemIdV41,
   type GrailDomainLedgerV41,
   type ItemRarityV41,
   type MercEquipSlotV41,
-  type RuneIdV41,
+  type WaveLootContextV42,
 } from '../contracts/index.js';
-import { drawFloat01V4 } from '../foundation/rng.js';
 import { settleTimedWavesV41 } from './waveRewardsV41.js';
 import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
-import { ALL_18_UNIQUE_FACET_JEWELS_V41, instantiateUniqueFacetJewelV41, rollRareJewelV41 } from './gemsAndJewelsV41.js';
-import { ALL_RELIC_DEFINITIONS_V41, instantiateRelicByDefIdV41 } from './relicSatchelAndSunderV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
-import { ALL_24_RUNES_V41 } from './runesV41.js';
 import { simulateMercEquipmentSwapV41 } from './mercProjectionV41.js';
 import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
+import { applySettleWaveLootV42Tail, resolveDefaultV41MaterialDrop } from './targetedLootResolverV42.js';
 
 export const BAG_CAPACITY_V41 = 48 as const;
 export const STASH_CAPACITY_V41 = 500 as const;
@@ -99,6 +92,7 @@ export type StashAndCombatIntentV41 =
       readonly rollMaterialDrop?: boolean;
       readonly isBossEncounter?: boolean;
       readonly lootFilter?: WaveLootFilterSpecV41;
+      readonly lootContextV42?: WaveLootContextV42;
     };
 
 const STASH_OR_COMBAT_KINDS = new Set<string>([
@@ -277,6 +271,8 @@ function applySettleWaveLoot(
   }
   if (isEquipmentStorageFullV41(cur)) return { errorCode: 'STASH_CAPACITY_FULL' };
   const clampAdd = (v?: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  const ctxV42 = intent.lootContextV42;
+  const flt = intent.lootFilter;
   let rng = cur.runtime.rng;
   let nextSeq = cur.itemSequence;
   let nextLootProg = cur.lootProgress;
@@ -287,79 +283,86 @@ function applySettleWaveLoot(
   let bonusSalvageDust = 0;
   let bonusSalvageShard = 0;
 
+  const routeDrop = (item: EquipmentInstanceV41) => {
+    if (shouldAutoSalvageDroppedItem(item, flt)) {
+      bonusSalvageGold += item.dropSalvageGold;
+      bonusSalvageDust += Math.max(1, item.dropSalvageDust);
+      if (item.rarity === 'rare') bonusSalvageShard += 1;
+    } else if (nextInv.length >= BAG_CAPACITY_V41 ||
+               (flt?.autoStashValuableBases && isValuableRunewordBaseV41(item))) {
+      const merged = [...(nextStash ?? []), item];
+      nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
+    } else {
+      nextInv = [...nextInv, item];
+    }
+  };
+
+  const obtainedMiIds: string[] = [];
   if (intent.rollEquipmentDrop) {
     const rolled = rollExpeditionLootV41({
-      rngStreams: rng,
-      magicFind,
-      difficulty: cur.difficulty,
-      areaLevel: intent.areaLevel,
-      nextItemSequence: nextSeq + 1,
-      lootProgress: nextLootProg,
-      grail: nextGrail,
+      rngStreams: rng, magicFind, difficulty: cur.difficulty, areaLevel: intent.areaLevel,
+      nextItemSequence: nextSeq + 1, lootProgress: nextLootProg, grail: nextGrail,
       isBossEncounter: Boolean(intent.isBossEncounter),
+      ...(ctxV42 ? { lootContextV42: ctxV42 } : {}),
     });
     rng = rolled.nextRng;
     nextSeq = rolled.nextItemSequence;
     nextLootProg = rolled.nextLootProgress;
     nextGrail = rolled.nextGrail;
-    const flt = intent.lootFilter;
-
-    if (shouldAutoSalvageDroppedItem(rolled.item, flt)) {
-      bonusSalvageGold += rolled.item.dropSalvageGold;
-      bonusSalvageDust += Math.max(1, rolled.item.dropSalvageDust);
-      if (rolled.item.rarity === 'rare') bonusSalvageShard += 1;
-    } else if (nextInv.length >= BAG_CAPACITY_V41 ||
-               (flt?.autoStashValuableBases && isValuableRunewordBaseV41(rolled.item))) {
-      const merged = [...(nextStash ?? []), rolled.item];
-      nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
-    } else {
-      nextInv = [...nextInv, rolled.item];
+    if (rolled.item.rarity === 'monster_infrequent' && rolled.item.catalogRefId) {
+      obtainedMiIds.push(rolled.item.catalogRefId);
     }
+    routeDrop(rolled.item);
   }
 
   let nextRunes = cur.wallet.runes;
   let nextGems = cur.wallet.gems;
   let nextJewels = cur.wallet.jewels;
   let nextRelics = cur.wallet.relics;
-  if (intent.rollMaterialDrop) {
-    const kindDraw = drawFloat01V4(rng, 'lootAndForge');
-    const valDraw = drawFloat01V4(kindDraw.streams, 'lootAndForge');
-    rng = valDraw.streams;
-    const alvl = Math.max(1, Math.min(96, Math.floor(intent.areaLevel)));
-    const endgame = cur.difficulty === 'hell' || cur.difficulty === 'torment';
-    const uid = ordinal ? `v41_drop_${cur.slotId}_${intent.offlinePlan!.firstClaimId}_${ordinal}` : `v41_drop_${cur.slotId}_${intent.claimId}`;
-    if (kindDraw.value < 0.22) {
-      const eligibleRuneCount = ALL_24_RUNES_V41.filter((r) => r.reqLevel <= alvl + 2).length;
-      const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(1, eligibleRuneCount));
-      const forceHighPity = maxRuneOrd >= 17 && nextLootProg.highRuneMissCount + 1 >= 120;
-      const pickedIdx = forceHighPity
-        ? 16 + Math.floor(valDraw.value * (maxRuneOrd - 16))
-        : Math.floor(Math.pow(valDraw.value, 1.85) * maxRuneOrd);
-      const rid: RuneIdV41 = RUNE_IDS_V41[Math.min(RUNE_IDS_V41.length - 1, Math.max(0, pickedIdx))];
-      nextRunes = { ...nextRunes, [rid]: (nextRunes[rid] ?? 0) + 1 };
-      nextLootProg = {
-        ...nextLootProg,
-        highRuneMissCount: pickedIdx >= 16 ? 0 : nextLootProg.highRuneMissCount + 1,
-      };
-    } else if (kindDraw.value < 0.27 && alvl >= 5) {
-      const pool = ALL_RELIC_DEFINITIONS_V41.filter(r => r.reqLevel <= alvl && (!r.isSunderRelic || endgame));
-      const def = pool[Math.floor(valDraw.value * pool.length)];
-      nextRelics = [...(nextRelics ?? []), instantiateRelicByDefIdV41(def.relicDefId, uid)];
-    } else if (kindDraw.value < 0.32 && alvl >= 24) {
-      const roll = rollRareJewelV41({ rngStreams: rng, jewelUid: uid, itemLevel: alvl });
-      rng = roll.nextRng;
-      nextJewels = [...nextJewels, roll.jewel];
-    } else if (kindDraw.value < 0.34 && endgame && alvl >= 55) {
-      const pool = ALL_18_UNIQUE_FACET_JEWELS_V41;
-      const def = pool[Math.floor(valDraw.value * pool.length)];
-      nextJewels = [...nextJewels, instantiateUniqueFacetJewelV41(def.facetDefId, uid)];
-    } else {
-      const color = GEM_COLORS_V41[Math.floor(valDraw.value * GEM_COLORS_V41.length) % GEM_COLORS_V41.length];
-      const grade: GemGradeV41 = alvl >= 52 ? 3 : alvl >= 22 ? 2 : 1;
-      const gid: GemIdV41 = `gem_${color}_g${grade}`;
-      nextGems = { ...nextGems, [gid]: (nextGems[gid] ?? 0) + 1 };
-    }
+  let goldGain = clampAdd(intent.goldGain);
+  let dustGain = clampAdd(intent.dustGain);
+  let shardGain = clampAdd(intent.shardGain);
+  let emberGain = clampAdd(intent.emberGain);
+  const uid = ordinal ? `v41_drop_${cur.slotId}_${intent.offlinePlan!.firstClaimId}_${ordinal}` : `v41_drop_${cur.slotId}_${intent.claimId}`;
+
+  if (ctxV42) {
+    const tail = applySettleWaveLootV42Tail({
+      rngStreams: rng, difficulty: cur.difficulty, classId: cur.build.primaryClassId, areaLevel: intent.areaLevel,
+      uid, nextItemSequence: nextSeq, lootProgress: nextLootProg, grail: nextGrail,
+      rollMaterialDrop: Boolean(intent.rollMaterialDrop),
+      goldGain: intent.goldGain, dustGain: intent.dustGain, shardGain: intent.shardGain, emberGain: intent.emberGain,
+      otherObtainedMiIds: obtainedMiIds, runes: nextRunes, gems: nextGems, jewels: nextJewels, relics: nextRelics,
+      equippedRelics: cur.relicSatchel.equippedRelics,
+      allEquipment: [...nextInv, ...(nextStash ?? []), ...Object.values(cur.equippedBySlot), ...Object.values(cur.mercEquippedBySlot)],
+      lootContextV42: ctxV42,
+    });
+    rng = tail.nextRng;
+    nextSeq = tail.nextItemSequence;
+    nextLootProg = tail.nextLootProgress;
+    nextGrail = tail.nextGrail;
+    nextRunes = tail.nextRunes;
+    nextGems = tail.nextGems;
+    nextJewels = tail.nextJewels;
+    nextRelics = tail.nextRelics;
+    goldGain = tail.goldGain;
+    dustGain = tail.dustGain;
+    shardGain = tail.shardGain;
+    emberGain = tail.emberGain;
+    for (const extraItem of tail.extraItems) routeDrop(extraItem);
+  } else if (intent.rollMaterialDrop) {
+    const mat = resolveDefaultV41MaterialDrop({
+      rngStreams: rng, difficulty: cur.difficulty, areaLevel: intent.areaLevel, uid,
+      lootProgress: nextLootProg, runes: nextRunes, gems: nextGems, jewels: nextJewels, relics: nextRelics,
+    });
+    rng = mat.nextRng;
+    nextLootProg = mat.nextLootProgress;
+    nextRunes = mat.nextRunes;
+    nextGems = mat.nextGems;
+    nextJewels = mat.nextJewels;
+    nextRelics = mat.nextRelics;
   }
+
+  if ((nextStash?.length ?? 0) > STASH_CAPACITY_V41) return { errorCode: 'STASH_CAPACITY_FULL' };
 
   return {
     next: {
@@ -367,21 +370,16 @@ function applySettleWaveLoot(
       runtime: { ...cur.runtime, rng },
       wallet: {
         ...cur.wallet,
-        gold: cur.wallet.gold + clampAdd(intent.goldGain) + bonusSalvageGold,
-        arcaneDust: cur.wallet.arcaneDust + clampAdd(intent.dustGain) + bonusSalvageDust,
-        forgeShards: cur.wallet.forgeShards + clampAdd(intent.shardGain) + bonusSalvageShard,
-        worldstoneEmbers: cur.wallet.worldstoneEmbers + clampAdd(intent.emberGain),
-        runes: nextRunes,
-        gems: nextGems,
-        jewels: nextJewels,
+        gold: cur.wallet.gold + goldGain + bonusSalvageGold,
+        arcaneDust: cur.wallet.arcaneDust + dustGain + bonusSalvageDust,
+        forgeShards: cur.wallet.forgeShards + shardGain + bonusSalvageShard,
+        worldstoneEmbers: cur.wallet.worldstoneEmbers + emberGain,
+        runes: nextRunes, gems: nextGems, jewels: nextJewels,
         ...(nextRelics ? { relics: nextRelics } : {}),
       },
       inventory: nextInv,
       ...(nextStash !== undefined ? { stash: nextStash } : {}),
-      itemSequence: nextSeq,
-      lootProgress: nextLootProg,
-      grail: nextGrail,
-      claimWatermark: intent.claimId,
+      itemSequence: nextSeq, lootProgress: nextLootProg, grail: nextGrail, claimWatermark: intent.claimId,
       ...(intent.offlinePlan && { offlinePlan: intent.offlinePlan }),
     },
   };
