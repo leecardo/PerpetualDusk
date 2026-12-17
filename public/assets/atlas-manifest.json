@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "engineVersion": "v4.1.0.11",
-  "totalSprites": 500,
-  "totalBinaryBytes": 1795220,
+  "engineVersion": "v4.2.0-assets",
+  "totalSprites": 564,
+  "totalBinaryBytes": 2977980,
   "banks": {
     "hd2d_units": {
       "storm_sorcery": {
@@ -318,6 +318,174 @@
         "w": 148,
         "h": 132,
         "bytes": 12962,
+        "isStage": false
+      },
+      "mob_a1_fallen_imp": {
+        "relPath": "assets/sprites/hd2d_units/mob_a1_fallen_imp.webp",
+        "w": 124,
+        "h": 132,
+        "bytes": 9688,
+        "isStage": false
+      },
+      "mob_a1_goatman_brute": {
+        "relPath": "assets/sprites/hd2d_units/mob_a1_goatman_brute.webp",
+        "w": 123,
+        "h": 132,
+        "bytes": 8934,
+        "isStage": false
+      },
+      "mob_a2_scarab_vanguard": {
+        "relPath": "assets/sprites/hd2d_units/mob_a2_scarab_vanguard.webp",
+        "w": 150,
+        "h": 132,
+        "bytes": 14346,
+        "isStage": false
+      },
+      "mob_a2_slinger_cat": {
+        "relPath": "assets/sprites/hd2d_units/mob_a2_slinger_cat.webp",
+        "w": 112,
+        "h": 132,
+        "bytes": 10020,
+        "isStage": false
+      },
+      "mob_a2_unraveler_mage": {
+        "relPath": "assets/sprites/hd2d_units/mob_a2_unraveler_mage.webp",
+        "w": 101,
+        "h": 132,
+        "bytes": 9940,
+        "isStage": false
+      },
+      "mob_a2_claw_viper": {
+        "relPath": "assets/sprites/hd2d_units/mob_a2_claw_viper.webp",
+        "w": 118,
+        "h": 132,
+        "bytes": 10204,
+        "isStage": false
+      },
+      "mob_a3_blowgun_fetish": {
+        "relPath": "assets/sprites/hd2d_units/mob_a3_blowgun_fetish.webp",
+        "w": 104,
+        "h": 132,
+        "bytes": 7514,
+        "isStage": false
+      },
+      "mob_a3_council_zealot": {
+        "relPath": "assets/sprites/hd2d_units/mob_a3_council_zealot.webp",
+        "w": 137,
+        "h": 132,
+        "bytes": 10246,
+        "isStage": false
+      },
+      "mob_a3_zakarum_hierophant": {
+        "relPath": "assets/sprites/hd2d_units/mob_a3_zakarum_hierophant.webp",
+        "w": 106,
+        "h": 132,
+        "bytes": 11136,
+        "isStage": false
+      },
+      "mob_a3_stygian_mauler": {
+        "relPath": "assets/sprites/hd2d_units/mob_a3_stygian_mauler.webp",
+        "w": 129,
+        "h": 132,
+        "bytes": 9288,
+        "isStage": false
+      },
+      "mob_a4_burning_soul": {
+        "relPath": "assets/sprites/hd2d_units/mob_a4_burning_soul.webp",
+        "w": 148,
+        "h": 132,
+        "bytes": 15302,
+        "isStage": false
+      },
+      "mob_a4_oblivion_knight": {
+        "relPath": "assets/sprites/hd2d_units/mob_a4_oblivion_knight.webp",
+        "w": 117,
+        "h": 132,
+        "bytes": 9208,
+        "isStage": false
+      },
+      "mob_a4_venom_pitlord": {
+        "relPath": "assets/sprites/hd2d_units/mob_a4_venom_pitlord.webp",
+        "w": 142,
+        "h": 132,
+        "bytes": 13646,
+        "isStage": false
+      },
+      "mob_a4_doom_knight": {
+        "relPath": "assets/sprites/hd2d_units/mob_a4_doom_knight.webp",
+        "w": 137,
+        "h": 132,
+        "bytes": 9314,
+        "isStage": false
+      },
+      "mob_a5_frenzy_minotaur": {
+        "relPath": "assets/sprites/hd2d_units/mob_a5_frenzy_minotaur.webp",
+        "w": 137,
+        "h": 132,
+        "bytes": 10468,
+        "isStage": false
+      },
+      "mob_a5_succubus_siren": {
+        "relPath": "assets/sprites/hd2d_units/mob_a5_succubus_siren.webp",
+        "w": 142,
+        "h": 132,
+        "bytes": 10974,
+        "isStage": false
+      },
+      "mob_a5_bone_javazon": {
+        "relPath": "assets/sprites/hd2d_units/mob_a5_bone_javazon.webp",
+        "w": 117,
+        "h": 132,
+        "bytes": 8888,
+        "isStage": false
+      },
+      "mob_a5_hellfire_imp": {
+        "relPath": "assets/sprites/hd2d_units/mob_a5_hellfire_imp.webp",
+        "w": 142,
+        "h": 132,
+        "bytes": 11646,
+        "isStage": false
+      },
+      "boss_mini_countess": {
+        "relPath": "assets/sprites/hd2d_units/boss_mini_countess.webp",
+        "w": 166,
+        "h": 164,
+        "bytes": 11920,
+        "isStage": false
+      },
+      "boss_mini_summoner": {
+        "relPath": "assets/sprites/hd2d_units/boss_mini_summoner.webp",
+        "w": 134,
+        "h": 164,
+        "bytes": 13298,
+        "isStage": false
+      },
+      "boss_mini_nihlathak": {
+        "relPath": "assets/sprites/hd2d_units/boss_mini_nihlathak.webp",
+        "w": 150,
+        "h": 164,
+        "bytes": 13324,
+        "isStage": false
+      },
+      "boss_cow_king": {
+        "relPath": "assets/sprites/hd2d_units/boss_cow_king.webp",
+        "w": 166,
+        "h": 164,
+        "bytes": 15336,
+        "isStage": false
+      },
+      "boss_uber_lilith": {
+        "relPath": "assets/sprites/hd2d_units/boss_uber_lilith.webp",
+        "w": 159,
+        "h": 164,
+        "bytes": 17342,
+        "isStage": false
+      },
+      "boss_pinnacle_reaper": {
+        "relPath": "assets/sprites/hd2d_units/boss_pinnacle_reaper.webp",
+        "w": 161,
+        "h": 164,
+        "bytes": 18162,
         "isStage": false
       }
     },
@@ -636,6 +804,174 @@
         "h": 80,
         "bytes": 2990,
         "isStage": false
+      },
+      "mob_a1_fallen_imp": {
+        "relPath": "assets/sprites/fc8_units/mob_a1_fallen_imp.webp",
+        "w": 75,
+        "h": 80,
+        "bytes": 1978,
+        "isStage": false
+      },
+      "mob_a1_goatman_brute": {
+        "relPath": "assets/sprites/fc8_units/mob_a1_goatman_brute.webp",
+        "w": 75,
+        "h": 80,
+        "bytes": 2182,
+        "isStage": false
+      },
+      "mob_a2_scarab_vanguard": {
+        "relPath": "assets/sprites/fc8_units/mob_a2_scarab_vanguard.webp",
+        "w": 91,
+        "h": 80,
+        "bytes": 2332,
+        "isStage": false
+      },
+      "mob_a2_slinger_cat": {
+        "relPath": "assets/sprites/fc8_units/mob_a2_slinger_cat.webp",
+        "w": 68,
+        "h": 80,
+        "bytes": 1748,
+        "isStage": false
+      },
+      "mob_a2_unraveler_mage": {
+        "relPath": "assets/sprites/fc8_units/mob_a2_unraveler_mage.webp",
+        "w": 61,
+        "h": 80,
+        "bytes": 1744,
+        "isStage": false
+      },
+      "mob_a2_claw_viper": {
+        "relPath": "assets/sprites/fc8_units/mob_a2_claw_viper.webp",
+        "w": 72,
+        "h": 80,
+        "bytes": 2228,
+        "isStage": false
+      },
+      "mob_a3_blowgun_fetish": {
+        "relPath": "assets/sprites/fc8_units/mob_a3_blowgun_fetish.webp",
+        "w": 63,
+        "h": 80,
+        "bytes": 1442,
+        "isStage": false
+      },
+      "mob_a3_council_zealot": {
+        "relPath": "assets/sprites/fc8_units/mob_a3_council_zealot.webp",
+        "w": 83,
+        "h": 80,
+        "bytes": 2086,
+        "isStage": false
+      },
+      "mob_a3_zakarum_hierophant": {
+        "relPath": "assets/sprites/fc8_units/mob_a3_zakarum_hierophant.webp",
+        "w": 64,
+        "h": 80,
+        "bytes": 1720,
+        "isStage": false
+      },
+      "mob_a3_stygian_mauler": {
+        "relPath": "assets/sprites/fc8_units/mob_a3_stygian_mauler.webp",
+        "w": 78,
+        "h": 80,
+        "bytes": 2302,
+        "isStage": false
+      },
+      "mob_a4_burning_soul": {
+        "relPath": "assets/sprites/fc8_units/mob_a4_burning_soul.webp",
+        "w": 90,
+        "h": 80,
+        "bytes": 2014,
+        "isStage": false
+      },
+      "mob_a4_oblivion_knight": {
+        "relPath": "assets/sprites/fc8_units/mob_a4_oblivion_knight.webp",
+        "w": 71,
+        "h": 80,
+        "bytes": 1832,
+        "isStage": false
+      },
+      "mob_a4_venom_pitlord": {
+        "relPath": "assets/sprites/fc8_units/mob_a4_venom_pitlord.webp",
+        "w": 86,
+        "h": 80,
+        "bytes": 2574,
+        "isStage": false
+      },
+      "mob_a4_doom_knight": {
+        "relPath": "assets/sprites/fc8_units/mob_a4_doom_knight.webp",
+        "w": 83,
+        "h": 80,
+        "bytes": 2038,
+        "isStage": false
+      },
+      "mob_a5_frenzy_minotaur": {
+        "relPath": "assets/sprites/fc8_units/mob_a5_frenzy_minotaur.webp",
+        "w": 83,
+        "h": 80,
+        "bytes": 2362,
+        "isStage": false
+      },
+      "mob_a5_succubus_siren": {
+        "relPath": "assets/sprites/fc8_units/mob_a5_succubus_siren.webp",
+        "w": 86,
+        "h": 80,
+        "bytes": 1912,
+        "isStage": false
+      },
+      "mob_a5_bone_javazon": {
+        "relPath": "assets/sprites/fc8_units/mob_a5_bone_javazon.webp",
+        "w": 71,
+        "h": 80,
+        "bytes": 1442,
+        "isStage": false
+      },
+      "mob_a5_hellfire_imp": {
+        "relPath": "assets/sprites/fc8_units/mob_a5_hellfire_imp.webp",
+        "w": 86,
+        "h": 80,
+        "bytes": 1912,
+        "isStage": false
+      },
+      "boss_mini_countess": {
+        "relPath": "assets/sprites/fc8_units/boss_mini_countess.webp",
+        "w": 97,
+        "h": 96,
+        "bytes": 2424,
+        "isStage": false
+      },
+      "boss_mini_summoner": {
+        "relPath": "assets/sprites/fc8_units/boss_mini_summoner.webp",
+        "w": 79,
+        "h": 96,
+        "bytes": 2390,
+        "isStage": false
+      },
+      "boss_mini_nihlathak": {
+        "relPath": "assets/sprites/fc8_units/boss_mini_nihlathak.webp",
+        "w": 88,
+        "h": 96,
+        "bytes": 2476,
+        "isStage": false
+      },
+      "boss_cow_king": {
+        "relPath": "assets/sprites/fc8_units/boss_cow_king.webp",
+        "w": 97,
+        "h": 96,
+        "bytes": 2746,
+        "isStage": false
+      },
+      "boss_uber_lilith": {
+        "relPath": "assets/sprites/fc8_units/boss_uber_lilith.webp",
+        "w": 93,
+        "h": 96,
+        "bytes": 2978,
+        "isStage": false
+      },
+      "boss_pinnacle_reaper": {
+        "relPath": "assets/sprites/fc8_units/boss_pinnacle_reaper.webp",
+        "w": 94,
+        "h": 96,
+        "bytes": 2968,
+        "isStage": false
       }
     },
     "hd2d_stages": {
@@ -673,6 +1009,62 @@
         "h": 272,
         "bytes": 45828,
         "isStage": true
+      },
+      "stage_a1_catacombs": {
+        "relPath": "assets/sprites/hd2d_stages/stage_a1_catacombs.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 53882,
+        "isStage": true
+      },
+      "stage_a2_arcane_tomb": {
+        "relPath": "assets/sprites/hd2d_stages/stage_a2_arcane_tomb.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 51674,
+        "isStage": true
+      },
+      "stage_a3_durance_temple": {
+        "relPath": "assets/sprites/hd2d_stages/stage_a3_durance_temple.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 57896,
+        "isStage": true
+      },
+      "stage_a4_hellforge_sanctum": {
+        "relPath": "assets/sprites/hd2d_stages/stage_a4_hellforge_sanctum.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 56268,
+        "isStage": true
+      },
+      "stage_a5_glacial_worldstone": {
+        "relPath": "assets/sprites/hd2d_stages/stage_a5_glacial_worldstone.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 61592,
+        "isStage": true
+      },
+      "stage_end_secret_cow": {
+        "relPath": "assets/sprites/hd2d_stages/stage_end_secret_cow.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 54276,
+        "isStage": true
+      },
+      "stage_end_uber_tristram": {
+        "relPath": "assets/sprites/hd2d_stages/stage_end_uber_tristram.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 50326,
+        "isStage": true
+      },
+      "stage_end_reaper_altar": {
+        "relPath": "assets/sprites/hd2d_stages/stage_end_reaper_altar.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 55390,
+        "isStage": true
       }
     },
     "fc8_stages": {
@@ -709,6 +1101,62 @@
         "w": 960,
         "h": 272,
         "bytes": 51194,
+        "isStage": true
+      },
+      "stage_a1_catacombs": {
+        "relPath": "assets/sprites/fc8_stages/stage_a1_catacombs.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 48280,
+        "isStage": true
+      },
+      "stage_a2_arcane_tomb": {
+        "relPath": "assets/sprites/fc8_stages/stage_a2_arcane_tomb.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 47718,
+        "isStage": true
+      },
+      "stage_a3_durance_temple": {
+        "relPath": "assets/sprites/fc8_stages/stage_a3_durance_temple.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 46694,
+        "isStage": true
+      },
+      "stage_a4_hellforge_sanctum": {
+        "relPath": "assets/sprites/fc8_stages/stage_a4_hellforge_sanctum.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 55336,
+        "isStage": true
+      },
+      "stage_a5_glacial_worldstone": {
+        "relPath": "assets/sprites/fc8_stages/stage_a5_glacial_worldstone.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 61912,
+        "isStage": true
+      },
+      "stage_end_secret_cow": {
+        "relPath": "assets/sprites/fc8_stages/stage_end_secret_cow.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 50890,
+        "isStage": true
+      },
+      "stage_end_uber_tristram": {
+        "relPath": "assets/sprites/fc8_stages/stage_end_uber_tristram.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 47330,
+        "isStage": true
+      },
+      "stage_end_reaper_altar": {
+        "relPath": "assets/sprites/fc8_stages/stage_end_reaper_altar.webp",
+        "w": 960,
+        "h": 272,
+        "bytes": 51322,
         "isStage": true
       }
     },
