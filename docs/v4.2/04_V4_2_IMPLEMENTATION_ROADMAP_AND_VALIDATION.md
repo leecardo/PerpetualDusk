@@ -14,15 +14,15 @@ flowchart LR
   P3 --> P4["P4 四大秘境状态机 + 工坊UI统一 + 离线对齐 + 全量验收"]
 ```
 
-### V4.2-P0：卫生红灯归零与素材包纯净入库
+### V4.2-P0：`.21` 前置止血、卫生归零与素材包纯净入库
 
 - **任务清单**：
-  1. 拆分 [catalogUniquesAndSetsV41.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/itemization/catalogUniquesAndSetsV41.ts)（当前 `24,639 B`），迁出只读审计逻辑至 `catalogAuditHelpersV41.ts`，使其回落至 `≤ 20 KB`。
-  2. 编写一次性/可复用资产同步校验脚本，按 `03 §2` 将 ZIP 中 64 张 `.webp` 写入 `public/assets/sprites/<bank>/`，覆盖 `public/assets/atlas-manifest.json` 与 `src/render-stage/assets/spriteAtlasMeta.json`，严格跳过两张 `preview_*.png`。
-  3. 新增资产完整性测试脚本 `scripts/v42/test_v42_p0_atlas_integrity.mjs`，校验 564 条目存在性、磁盘字节一致、`public/` 无预览图残留。
+  1. **卫生红灯归零（`F-03`）**：拆分 [catalogUniquesAndSetsV41.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/itemization/catalogUniquesAndSetsV41.ts)（`24,639 B → < 20 KB`），并同步瘦身 `frameStepper.ts`（`24,521 B → < 22 KB`）与 `sets18ThreePieceV41.ts`（`24,433 B → < 22 KB`）；在 `check_v4_code_hygiene.mjs:297` 按 `\r\n → \n` 归一化字节体积并增补 `.gitattributes`。
+  2. **`.21` 高危回归止血（`F-01 / F-02(止血) / F-05 / F-06 / F-08(版本基线)`）**：详见 [05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md](05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md)——恢复《破界奥术契石》“破免”检索并补全 `playerCatalog.ts` 属性展开；关闭 `shellArchiveCodecV4.ts` 旧 V2 前缀、修正备份 FAQ 并解除 `v41SanctuaryController.ts` 跨模式/次槽导入硬卡死；修正圣典破免自损 `-70% → -35%`；离线战报改用 `reconcileOfflinePlan` 真实 `wavesSettled`；对齐 `package.json#version` 与 `src/releaseVersion.ts`。
+  3. **64 图集纯净入库**：编写资产同步校验脚本，按 `03 §2` 将 ZIP 中 64 张 `.webp` 写入 `public/assets/sprites/<bank>/`，覆盖 `public/assets/atlas-manifest.json` 与 `src/render-stage/assets/spriteAtlasMeta.json`，严格跳过两张 `preview_*.png`，新增 `scripts/v42/test_v42_p0_atlas_integrity.mjs`。
 - **准出门禁**：
-  - `node scripts/check_v4_code_hygiene.mjs` 输出 `0 violations`；
-  - `npx tsc --noEmit` 通过；
+  - `node scripts/check_v4_code_hygiene.mjs`（LF 与模拟 CRLF）输出 `0 violations`；
+  - `npx tsc --noEmit`、`npm run test:v41-m4`、`npm run test:v41-offline-claim` 与 `V4.2-M01 / F01 / F02(止血) / F03 / F05 / F06` 全绿；
   - `npm run build` 与 `npm run build:singlefile` 零缺图通过，并记录 SingleFile 实测体积。
 
 ### V4.2-P1：舞台渲染桥接与全图集激活
@@ -56,16 +56,17 @@ flowchart LR
   - `scripts/v42/test_v42_p3_targeted_loot.mjs` 全绿（覆盖 `V4.2-M05`～`M07`，含全部 18 件 MI 在各自 `minDifficulty` 路点的实测可掉落证明）；
   - 既有 `test:v41-jewel-relic-lifecycle` 与 `test:v41-mf-economy` 全绿（证明未破坏既有掉落分布与资产守恒）。
 
-### V4.2-P4：四大终局秘境状态机、工坊 UI 统一、离线对齐与发布验收
+### V4.2-P4：四大终局秘境状态机、工坊 UI 统一、双库整档与工程收口
 
 - **任务清单**：
   1. 重写 [shellStage7And8FacadeV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/shellStage7And8FacadeV4.ts#L99-L174) 秘境入口与 `zoneEcologyAndRealmsV42.ts` 清关状态机（按 `02 §4`：开门只扣票、按波次刷奶牛/三魔窟/三魔神/玛瑟伊尔、清关后才发器官/破免契石/`★T0`/刻面珠并清空 `activeSpecialEncounter`、撤退/重载自动清态）。
   2. 同步更新 [workshopWorkspaceController.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/ui-shell/controllers/workshopWorkspaceController.ts#L2969-L3125) 全部秘境门票、波数、等级与奖励文案，消除与内核的每一处冲突。
   3. 对齐 [waveProgressionV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/waveProgressionV4.ts) 与 [v41OfflineClaimCoordinatorV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/v41OfflineClaimCoordinatorV4.ts)：常规路点离线携带 `waypointId` 偏置与经验折减，秘境状态严格禁入离线采样。
-  4. 完整运行全量回归矩阵、Chromium 桌面 + `390px` 移动端实机验证与双端构建，输出 `V42_RELEASE_AUDIT.json`。
+  4. **收口 [05](05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md) 剩余 P0/P1/P2 工程项（`F-02(整档码) / F-07 / F-08 / F-09 / F-10`）**：上线 `PD-CHRONICLE-V41-BUNDLE-` 双库整档备份/导入；加固 `tabLeaseWriteGuardV41.ts` 的 `SAVING` 阶段上下文隔离；4 个发布/平衡脚本动态取版本号并给 `git status` 补 `try/catch`；统一 `tauri.conf.json`、`CHANGELOG.md`、`build_targets.mjs` 动态图集数与 8 职业译名；补齐 `engines.node >= 22`、`--no-proxy-server`、`retryDelay` 与 `test_fonts.mjs` 缺参提示。
+  5. 完整运行全量回归矩阵、Chromium 桌面 + `390px` 移动端实机验证与双端构建，输出 `V42_RELEASE_AUDIT.json`。
 - **准出门禁**：
-  - `scripts/v42/test_v42_p4_endgame_realms.mjs` 全绿（覆盖 `V4.2-M08`～`M10`）；
-  - 既有 `test:v41-offline-claim`、`test:v41-browser-lease`、全量 `test:v41-*` 与 `check:v4-hygiene` 全绿；
+  - `scripts/v42/test_v42_p4_endgame_realms.mjs` 全绿（覆盖 `V4.2-M08`～`M10` 与 `V4.2-F02 / F07 / F08 / F09 / F10`）；
+  - 既有 `test:v41-tab-lease`、`test:v41-offline-claim`、`test:v41-browser-lease`、全量 `test:v41-*` 与 `check:v4-hygiene` 全绿；
   - 浏览器实机验证无控制台错误、无 404、双端构建后记得按发布规范执行干净的 `rm -rf dist && npm run build`。
 
 ---
