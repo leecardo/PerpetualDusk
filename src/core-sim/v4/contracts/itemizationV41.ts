@@ -327,6 +327,8 @@ export interface GrailDomainLedgerV41 {
 export interface LootPityProgressV41 {
   readonly normalUniqueMissCount: number;
   readonly highRuneMissCount: number;
+  readonly miMissCounts?: Readonly<Record<string, number>>;
+  readonly collectedSunderElements?: readonly ElementV4[];
 }
 
 export interface SimRuntimeStateV41 {

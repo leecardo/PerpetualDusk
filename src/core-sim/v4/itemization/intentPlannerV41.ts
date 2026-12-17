@@ -13,6 +13,7 @@ import {
   type GemIdV41,
   type HeroEquipSlotV41,
   type HeroMetaV41,
+  type LootPityProgressV41,
   type MercEquipSlotV41,
   type RelicSatchelV41,
   type SaveDomainV4,
@@ -63,7 +64,7 @@ export interface V41SessionState {
   readonly relicSatchel: RelicSatchelV41;
   readonly progression: { readonly nightmareCleared: boolean; readonly hellCleared: boolean; readonly tormentCleared: boolean };
   readonly grail: { readonly domain: SaveDomainV4; readonly discoveredCatalogIds: readonly string[]; readonly discoveredNaturalT0Count: number };
-  readonly lootProgress: { readonly normalUniqueMissCount: number; readonly highRuneMissCount: number };
+  readonly lootProgress: LootPityProgressV41;
   readonly itemSequence: number;
   readonly equipmentCooldownEndFrames: Readonly<Record<string, number>>;
   readonly expertPermadeathFrozen: boolean;
