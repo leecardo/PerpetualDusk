@@ -85,12 +85,15 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     if (slot === 'P') {
       const cap = pools.activeBranch === 'R' ? 5 : 3;
-      const hammerBase = (24 + 1.4 * world.build.level + pools.effectiveSlotLevels.P * 3.8) * auraMult * awkMult;
+      const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
+      const magicFlat = world.hero.spellAddedFlat?.[5] ?? 0;
+      const hammerBase = (28 + 1.8 * world.build.level + pools.effectiveSlotLevels.P * 4.8 + magicFlat * 0.75) * magicInc * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (pools.activeBranch === 'R' ? 200 : 125),
         periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: '5a_hammers', maxGroupInstances: cap,
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
+        sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
       return 'handled_instant';
     }

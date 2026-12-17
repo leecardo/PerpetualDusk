@@ -135,7 +135,11 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.equippedBootPhys = snap.bootCarrier?.baseKickPhys ?? 12 + lvl * 2;
   h.equippedBootLocalEd = snap.bootCarrier?.localBootEd ?? 0;
   h.bootFlat = snap.bootCarrier?.localBootFlat;
-  h.clawBodyOverride = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale);
+  const rawClawScale = Math.max(0, snap.clawBodyScale);
+  const effClawScale = rawClawScale <= 0.6
+    ? rawClawScale
+    : 0.6 + (rawClawScale - 0.6) / (1 + (rawClawScale - 0.6) * 1.4);
+  h.clawBodyOverride = (18 + 2.7 * (lvl - 1)) * (1 + effClawScale);
   if (world.build.secondary.kind !== 'none') {
     const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, Math.max(0, (h.summonCap - 6) * 20),
       h.liveArmor, { fcr: h.globalFcrPct, ias: h.globalIasPct, weaponMass: h.weaponMainPhys });

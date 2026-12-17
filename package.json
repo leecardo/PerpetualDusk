@@ -39,7 +39,10 @@
     "test:v41-live-loot": "node scripts/v41/test_v41_live_loot.mjs",
     "test:v41-gear-effects": "node scripts/v41/test_v41_gear_effects.mjs",
     "test:v41-live-rescue": "node scripts/v41/test_v41_live_rescue_regression.mjs",
-    "test:v41-tab-lease": "node scripts/v41/test_v41_tab_lease_preemption.mjs"
+    "test:v41-tab-lease": "node scripts/v41/test_v41_tab_lease_preemption.mjs",
+    "audit:v41-balance": "node scripts/v41/benchmark_v41_balance_matrix.mjs",
+    "test:v41-browser-e2e": "node scripts/v41/test_v41_browser_e2e_journey.mjs",
+    "audit:v41-release": "node scripts/v41/audit_v41_release.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

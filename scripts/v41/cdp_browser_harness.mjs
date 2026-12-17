@@ -1,0 +1,208 @@
+/**
+ * PerpetualDusk V4.1.0.19 · Zero-Dependency Headless Chromium CDP Harness & Static Dist Server
+ * Drives local Chromium via built-in Node WebSocket + fetch for genuine browser E2E verification.
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const MIME = Object.freeze({
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+});
+
+export function findLocalChromiumBinary() {
+  const candidates = [
+    process.env.CHROME_BIN,
+    path.join(os.homedir(), '.cache/ms-playwright/chromium-1223/chrome-linux/chrome'),
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error('No local Chromium binary found (checked ms-playwright cache & system paths).');
+}
+
+export async function startStaticDistServer(distDir) {
+  const server = http.createServer((req, res) => {
+    const cleanUrl = (req.url || '/').split('?')[0];
+    const rel = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
+    const full = path.join(distDir, rel);
+    if (!full.startsWith(distDir) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(full).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    fs.createReadStream(full).pipe(res);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  return {
+    server,
+    origin: `http://127.0.0.1:${addr.port}`,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
+
+class CdpSession {
+  constructor(wsUrl) {
+    this.wsUrl = wsUrl;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.events = [];
+    this.ws = null;
+  }
+
+  async connect() {
+    this.ws = new WebSocket(this.wsUrl);
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true });
+      this.ws.addEventListener('error', (e) => reject(new Error(`CDP WS error: ${e.message || 'unknown'}`)), { once: true });
+    });
+    this.ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(`CDP ${msg.error.code}: ${msg.error.message}`));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        this.events.push(msg);
+      }
+    });
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evalAsync(expr) {
+    const res = await this.send('Runtime.evaluate', {
+      expression: `(async () => { ${expr} })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      const txt = res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'JS exception';
+      throw new Error(`Page eval failed: ${txt}`);
+    }
+    return res.result?.value;
+  }
+
+  async waitFor(checkExpr, timeoutMs = 15000, pollMs = 120) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const val = await this.evalAsync(`return (${checkExpr});`);
+      if (val) return val;
+      await new Promise((r) => setTimeout(r, pollMs));
+    }
+    throw new Error(`waitFor timeout (${timeoutMs}ms): ${checkExpr}`);
+  }
+
+  getPageErrors() {
+    const errs = [];
+    for (const ev of this.events) {
+      if (ev.method === 'Runtime.exceptionThrown') {
+        errs.push(ev.params?.exceptionDetails?.exception?.description || ev.params?.exceptionDetails?.text || 'Runtime exception');
+      }
+    }
+    return errs;
+  }
+
+  close() {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.close();
+  }
+}
+
+export async function launchChromiumBrowser() {
+  const chromeBin = findLocalChromiumBinary();
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v41-e2e-chrome-'));
+  const proc = spawn(chromeBin, [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--disable-dev-shm-usage',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    'about:blank',
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  const port = await new Promise((resolve, reject) => {
+    let stderrBuf = '';
+    const timer = setTimeout(() => reject(new Error(`Chromium startup timeout. stderr=${stderrBuf}`)), 15000);
+    proc.stderr.on('data', (chunk) => {
+      stderrBuf += String(chunk);
+      const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderrBuf);
+      if (m) {
+        clearTimeout(timer);
+        resolve(Number(m[1]));
+      }
+    });
+    proc.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Chromium exited early (${code}). stderr=${stderrBuf}`));
+    });
+  });
+
+  const verResp = await fetch(`http://127.0.0.1:${port}/json/version`);
+  const versionInfo = await verResp.json();
+
+  async function openTab(url, viewport) {
+    const resp = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' });
+    const target = await resp.json();
+    const cdp = new CdpSession(target.webSocketDebuggerUrl);
+    await cdp.connect();
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    if (viewport) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: Boolean(viewport.mobile),
+      });
+      if (viewport.mobile) {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      }
+    }
+    return { targetId: target.id, cdp };
+  }
+
+  async function closeTab(targetId, cdp) {
+    cdp?.close();
+    await fetch(`http://127.0.0.1:${port}/json/close/${targetId}`).catch(() => {});
+  }
+
+  async function shutdown() {
+    proc.kill('SIGTERM');
+    await new Promise((r) => setTimeout(r, 300));
+    if (!proc.killed) proc.kill('SIGKILL');
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+
+  return {
+    browserVersion: versionInfo.Browser || 'Chromium',
+    openTab,
+    closeTab,
+    shutdown,
+  };
+}
