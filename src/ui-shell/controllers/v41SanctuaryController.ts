@@ -394,19 +394,59 @@ export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCam
   const heroName = (sess.heroMeta.heroName || '暮火新先驱').trim();
 
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+    const slots = Array.isArray(ChronicleRuntime.slots) ? ChronicleRuntime.slots : [];
+    const mappedSlot = !forceCreateNewSlot
+      ? slots.find(
+          (s: any) =>
+            s &&
+            !s.isStandbyPreview &&
+            !s.isFallenHardcore &&
+            s.realm === realm &&
+            resolveV41SlotIdForHostSlot(sess.domain, s.slotId) === sess.slotId,
+        )
+      : null;
     const existingMatch =
-      !forceCreateNewSlot && Array.isArray(ChronicleRuntime.slots)
-        ? ChronicleRuntime.slots.find(
+      mappedSlot ??
+      (!forceCreateNewSlot
+        ? slots.find(
             (s: any) => !s.isFallenHardcore && s.realm === realm && s.heroName === heroName && s.primaryMastery === map.priKey,
           )
-        : null;
+        : null);
+    const hasSameDomainHostSlot = slots.some(
+      (s: any) => s && !s.isStandbyPreview && !s.isFallenHardcore && s.realm === realm,
+    );
 
+    let createdNewSlot = false;
     if (existingMatch) {
-      ChronicleRuntime.loadSlotIntoLiveGame(existingMatch.slotId, false);
-    } else if (forceCreateNewSlot || !ChronicleRuntime.hasActiveCharacter()) {
+      let hostMetaChanged = false;
+      if (existingMatch.heroName !== heroName) {
+        existingMatch.heroName = heroName;
+        hostMetaChanged = true;
+      }
+      if (existingMatch.primaryMastery !== map.priKey) {
+        existingMatch.primaryMastery = map.priKey;
+        if (existingMatch.secondaryMastery === map.priKey) {
+          existingMatch.secondaryMastery = map.secKey;
+        }
+        hostMetaChanged = true;
+      }
+      if (existingMatch.charBuild && existingMatch.charBuild.doctrine !== map.doc) {
+        existingMatch.charBuild.doctrine = map.doc;
+        hostMetaChanged = true;
+      }
+      if (ChronicleRuntime.activeSlotId !== existingMatch.slotId || hostMetaChanged) {
+        ChronicleRuntime.loadSlotIntoLiveGame(existingMatch.slotId, false);
+      }
+      if (hostMetaChanged) {
+        void ChronicleRuntime.flushToIdb?.(true);
+      }
+    } else if (forceCreateNewSlot || !ChronicleRuntime.hasActiveCharacter() || !hasSameDomainHostSlot) {
       ChronicleRuntime.createNewCharacterSlot(heroName, realm, map.priKey, map.secKey, 'pure_zero_legacy_lv1', map.doc);
+      createdNewSlot = true;
     }
-    Game.paused = false;
+    if (closeCampfireToTown || createdNewSlot) {
+      Game.paused = false;
+    }
   }
 
   if (closeCampfireToTown && typeof document !== 'undefined') {
@@ -1220,9 +1260,13 @@ export function bindV41SanctuaryUiEvents(): void {
         adapter,
       });
       setGlobalV41Session(nextLive);
-      syncHostHeroFromV41Session(true, false);
-      if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (版本 #${targetRev})`;
+      syncHostHeroFromV41Session(false, false);
+      recordDomainVaultFromSession(nextLive);
       refreshAllV41Dom();
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+        await ChronicleRuntime.flushToIdb?.(true);
+      }
+      if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (版本 #${targetRev})`;
     } finally {
       _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
     }

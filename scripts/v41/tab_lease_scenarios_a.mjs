@@ -138,8 +138,23 @@ export async function runTL02EmptySecondHeroExpertAndReadFailure(mod) {
   owner.setPhase('ACTIVE');
   const h1 = CoreSim.ChronicleRuntime.createNewCharacterSlot(specs.normalHero1.heroName, specs.normalHero1.realm, specs.normalHero1.primaryMastery, specs.normalHero1.secondaryMastery);
   await V41Sanctuary.syncV41SessionFromHostHero(specs.normalHero1.heroName, specs.normalHero1.realm, specs.normalHero1.primaryMastery);
+  // Regression: archive import / in-place host sync must reuse the mapped host slot instead of spawning a duplicate slot_sc_2_*.
+  CoreSim.Game.paused = true;
+  V41Sanctuary.syncHostHeroFromV41Session(false, false);
+  assert.equal(CoreSim.ChronicleRuntime.slots.length, 1);
+  assert.equal(CoreSim.ChronicleRuntime.activeSlotId, h1.slotId);
+  assert.equal(CoreSim.Game.paused, true);
+  await CoreSim.ChronicleRuntime.flushToIdb(true);
+  const restore1AfterSync = await V41Sanctuary.initOrRestoreV41BrowserSession(null);
+  assert.equal(restore1AfterSync.ok, true);
+  assert.equal(restore1AfterSync.v41SlotId, 'v41_normal_slot_1');
+  assert.ok(restore1AfterSync.v41Rev >= 1);
+
   const h2 = CoreSim.ChronicleRuntime.createNewCharacterSlot(specs.normalHero2.heroName, specs.normalHero2.realm, specs.normalHero2.primaryMastery, specs.normalHero2.secondaryMastery);
   await V41Sanctuary.syncV41SessionFromHostHero(specs.normalHero2.heroName, specs.normalHero2.realm, specs.normalHero2.primaryMastery);
+  V41Sanctuary.syncHostHeroFromV41Session(false, false);
+  assert.equal(CoreSim.ChronicleRuntime.slots.length, 2);
+  assert.equal(CoreSim.ChronicleRuntime.activeSlotId, h2.slotId);
   const hc1 = CoreSim.ChronicleRuntime.createNewCharacterSlot(specs.expertHero1.heroName, specs.expertHero1.realm, specs.expertHero1.primaryMastery, specs.expertHero1.secondaryMastery);
   await V41Sanctuary.syncV41SessionFromHostHero(specs.expertHero1.heroName, specs.expertHero1.realm, specs.expertHero1.primaryMastery);
   assert.ok(h1 && h2 && hc1);
