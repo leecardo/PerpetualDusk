@@ -8,7 +8,7 @@ import { HoradricHoverTooltip } from './hoverTooltipController';
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
-  WAYPOINT_HUNT_ZONES, formatStatLine, getDualClassTitle, getKeystoneInfo
+  formatStatLine, getDualClassTitle, getKeystoneInfo
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
@@ -41,6 +41,10 @@ import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { syncV41RulesSummaryBadgeDom } from './v41MainInventoryController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 import { isTabLeaseActiveForClocks, isTabLeaseOverlayBlocking } from './v41TabLeaseUiController';
+import {
+  getWaypointUiStateV42,
+  renderWaypointDirectPanelHtmlV42,
+} from './waypointAndCodexUiV42';
 
 export function syncLootFilterControlsUI() {
   const wChk = document.querySelector<HTMLInputElement>('#chkFilterWhite');
@@ -589,21 +593,21 @@ export function attachStageAndChronicleUiExtensions(): void {
     // 双轨模式按钮状态、古路点直传矩阵与 15 层紧凑步进条
     const wpInfoNow = ensureSlotWaypointFields(sl);
     const isWpMode = wpInfoNow.mode === 'waypoint';
+    const wpUiState = getWaypointUiStateV42();
+    const showWpPanel = isWpMode || wpUiState.previewPanelOpen;
     const btnExpTrack = document.getElementById('btnTrackModeExpedition');
     const btnWpTrack = document.getElementById('btnTrackModeWaypoint');
     const wpCntBadge = document.getElementById('waypointUnlockCountBadge');
     if (wpCntBadge) wpCntBadge.textContent = `(${wpInfoNow.unlockedActs.length}/5幕)`;
     if (btnExpTrack) {
-      btnExpTrack.className = !isWpMode
+      btnExpTrack.className = !showWpPanel
         ? 'px-2.5 py-1 font-semibold bg-amber-900/85 text-amber-100 transition'
         : 'px-2.5 py-1 font-semibold text-stone-400 hover:text-amber-200 transition';
     }
     if (btnWpTrack) {
-      btnWpTrack.className = isWpMode
+      btnWpTrack.className = showWpPanel
         ? 'px-2.5 py-1 font-semibold bg-sky-900/85 text-sky-100 transition'
-        : (wpInfoNow.unlockedActs.length > 0
-          ? 'px-2.5 py-1 font-semibold text-stone-300 hover:text-sky-200 transition'
-          : 'px-2.5 py-1 font-semibold text-stone-600 transition');
+        : 'px-2.5 py-1 font-semibold text-stone-300 hover:text-sky-200 transition';
     }
     const cruiseBtnEl = document.getElementById('btnToggleAutoCruise');
     const tpBtnEl = document.getElementById('btnEmergencyTp');
@@ -611,59 +615,27 @@ export function attachStageAndChronicleUiExtensions(): void {
     const mapGridEl = document.getElementById('roguelikeMapGrid');
     if (cruiseBtnEl) cruiseBtnEl.classList.toggle('hidden', isWpMode);
     if (tpBtnEl) tpBtnEl.classList.toggle('hidden', isWpMode);
-    if (wpPanel) wpPanel.classList.toggle('hidden', !isWpMode);
-    if (mapGridEl) mapGridEl.classList.toggle('hidden', isWpMode);
+    if (wpPanel) wpPanel.classList.toggle('hidden', !showWpPanel);
+    if (mapGridEl) mapGridEl.classList.toggle('hidden', showWpPanel);
 
-    if (isWpMode && wpPanel) {
+    if (showWpPanel && wpPanel) {
       const diffSpecWp = ensureSlotDifficultyFields(sl);
       const tzUnlockedWpUi = this.isTerrorZoneUnlockedForSlot(sl);
       const hellOathWpUi = this.getActiveHellTormentSpec(sl);
-      const hellAlvl85IdsUi = ['wp_a2_tunnels', 'wp_a4_river', 'wp_a4_diablo', 'wp_a5_nihlathak', 'wp_a5_worldstone', 'wp_a5_baal'];
-      const actTitles = { 1: 'A1 修道院', 2: 'A2 鲁高因', 3: 'A3 库拉斯特', 4: 'A4 混沌城', 5: 'A5 亚瑞特' };
       const cowReady = typeof Stage7Runtime !== 'undefined' && Stage7Runtime.canOpenSecretCowLevel();
-      wpPanel.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <div class="flex flex-wrap items-center gap-1.5 text-[11px] mono-num">
-            ${[1, 2, 3, 4, 5].map(a => {
-              const unl = wpInfoNow.unlockedActs.includes(a);
-              const isTzA = tzUnlockedWpUi && (this.activeTerrorAct === a);
-              return `<span class="px-2 py-0.5 rounded border ${unl ? (isTzA ? 'bg-purple-950/80 border-purple-400 text-purple-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-300') : 'bg-stone-950 border-stone-800 text-stone-600'}">${unl ? '' : '🔒'}${actTitles[a]}${isTzA ? ' ⚡TZ' : ''}</span>`;
-            }).join('')}
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 text-xs">
-            <button type="button" data-toggle-tz-follow="1" class="px-2.5 py-1 rounded border text-[11px] font-semibold transition ${sl.autoFollowTzWaypoint ? 'bg-purple-900/80 border-purple-400 text-purple-100' : 'bg-stone-900 border-stone-700 text-stone-300 hover:border-purple-500/60'}" title="开启后每当恐怖地带轮换至已解锁章节，清完当前波自动跃迁至该幕最高阶古路点">
-              ⚡ 自动追随TZ: ${sl.autoFollowTzWaypoint ? '开' : '关'}
-            </button>
-            ${cowReady ? `<button type="button" data-open-cow-level="1" class="px-2.5 py-1 rounded border border-amber-400/70 bg-amber-950/50 hover:bg-amber-900/60 text-[11px] font-bold text-amber-200">🐄 秘密奶牛关</button>` : ''}
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          ${WAYPOINT_HUNT_ZONES.map(w => {
-            const unl = wpInfoNow.unlockedActs.includes(w.act);
-            const isSel = sl.activeWaypointId === w.id;
-            const isTzW = tzUnlockedWpUi && (this.activeTerrorAct === w.act);
-            const wpCapUi = diffSpecWp.id === 'hell' ? (hellOathWpUi.tzCap || 96) : (diffSpecWp.id === 'nightmare' ? 74 : 45);
-            let baseLvl = Math.round(diffSpecWp.lvlBase + w.depth * diffSpecWp.lvlStep);
-            if (diffSpecWp.id === 'hell' && (hellAlvl85IdsUi.includes(w.id) || w.depth >= 12)) baseLvl = Math.max(85, baseLvl);
-            baseLvl = Math.min(wpCapUi, baseLvl);
-            const effLvl = isTzW ? Math.min(wpCapUi, Math.max(baseLvl, (sl.level || 1) + 2)) : baseLvl;
-            const cls = !unl
-              ? 'border-stone-800/70 bg-stone-950/60 opacity-50 cursor-not-allowed'
-              : isSel
-                ? 'border-2 border-sky-400 bg-sky-950/45 shadow-inner'
-                : (w.type === 'boss' ? 'border-[#5c2c28] bg-[#171110] hover:border-red-400/70' : 'border-[#332c24] bg-[#141210] hover:border-sky-400/60');
-            return `
-              <button type="button" data-select-waypoint="${w.id}" class="text-left p-2 rounded-lg border transition ${cls}" title="${unl ? w.mod : `需先在${diffSpecWp.name}深渊远征击败第${w.act}幕守关魔神 (D${w.act * 3}) 解锁`}">
-                <div class="flex items-center justify-between gap-1 text-xs">
-                  <span class="font-semibold truncate ${isSel ? 'text-sky-200' : (w.type === 'boss' ? 'text-red-200' : 'text-[#e5d4b7]')}">${isSel ? '▶ ' : (!unl ? '🔒 ' : '')}${w.name}</span>
-                  <span class="text-[10px] mono-num px-1 rounded bg-black/60 ${isTzW ? 'text-purple-300 font-bold' : 'text-stone-400'}">${isTzW ? '⚡' : ''}Lv.${effLvl}</span>
-                </div>
-                <div class="text-[10px] mono-num text-[#b8a27e] truncate mt-0.5">${w.tag}</div>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      `;
+      const discovered = new Set<string>(v41Cer?.getSession().grail.discoveredCatalogIds ?? []);
+      wpPanel.innerHTML = renderWaypointDirectPanelHtmlV42({
+        sl,
+        difficulty: diffSpecWp.id,
+        tormentTier: hellOathWpUi?.tier ?? 0,
+        heroLevel: Number(sl?.level || 1),
+        tzUnlocked: tzUnlockedWpUi,
+        activeTerrorAct: Number(this.activeTerrorAct || 1),
+        discoveredCatalogIds: discovered,
+        activeSpecialEncounter: typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null,
+        cowReady,
+        isPreviewOverlay: !isWpMode && wpUiState.previewPanelOpen,
+      });
     }
 
     // 15 层进度步进条（古路点直传模式下隐藏，远征模式下显示紧凑节点）
