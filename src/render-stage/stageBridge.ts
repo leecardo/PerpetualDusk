@@ -25,6 +25,46 @@ import { createRuntimeNanoBananaBank } from './assets/assetProvider';
 import { HD2D_QUAD_VERT_GLSL, HD2D_COMPOSITE_FRAG_GLSL } from './webgl/hd2dShaders';
 import { RealSoundFx as SoundFx } from './audio/soundFx';
 
+const stageScenes = new Map<string, { horizon: number; decor: number; floorEnd?: number }>([
+  ['stage_a1_catacombs', { horizon: 0.725, decor: 1 }],
+  ['stage_a2_arcane_tomb', { horizon: 0.720, decor: 2, floorEnd: 0.84 }], // 平台下方是垂直立面，不是战道。
+  ['stage_a3_durance_temple', { horizon: 0.730, decor: 3 }],
+  ['stage_a4_hellforge_sanctum', { horizon: 0.755, decor: 4 }],
+  ['stage_a5_glacial_worldstone', { horizon: 0.765, decor: 5 }],
+  ['stage_end_secret_cow', { horizon: 0.690, decor: 1 }],
+  ['stage_end_uber_tristram', { horizon: 0.750, decor: 4 }],
+  ['stage_end_reaper_altar', { horizon: 0.740, decor: 5 }],
+]);
+const bossSprites = new Map([
+  ['matrons_den', 'boss_uber_lilith'], ['furnace_of_pain', 'boss_uber_izual'],
+  ['wt3_pinnacle_malthael', 'boss_pinnacle_reaper'], ['forgotten_sands', 'boss_act2_duriel'],
+  ['uber_mephisto', 'boss_act3_mephisto'], ['wt3_reaper_guard', 'boss_act3_mephisto'],
+  ['uber_diablo_pandemonium', 'boss_act4_diablo'], ['uber_diablo_clone', 'boss_act4_diablo'], ['uber_baal', 'boss_act5_baal'],
+]);
+const actBossSprites = new Map<string, string>();
+['andariel', 'duriel', 'mephisto', 'diablo', 'baal'].forEach((name, i) => {
+  const key = `boss_act${i + 1}_${name}`;
+  actBossSprites.set(String(i + 1), key);
+  actBossSprites.set(`act_${i + 1}_${name}`, key);
+});
+
+function roleSprite(role) {
+  return ['ranged_archer', 'ranged_caster', 'hexer_curser', 'dot_inflictor'].includes(role) ? `mob_${role}` : 'mob_melee_bruiser';
+}
+
+function imageReady(img) {
+  return img?.complete && img.naturalWidth > 0;
+}
+
+function enemySlot(e, idx, count) {
+  if (count >= 6) {
+    const col = idx % 3;
+    return { lane: [1, 0, 2][col], x: Math.min(11.1, 7.25 + Math.floor(idx / 3) * 1.15 + [0, 0.28, 0.52][col]) };
+  }
+  const offset = e.isBoss ? 0 : MonsterEcologyRuntime.ROLE_META[e.combatRole]?.stageXOffset || 0;
+  return { lane: [1, 0, 2, 0, 2][idx], x: Math.min(11.18, idx === 0 ? 7.38 + offset * 0.42 : 8.15 + idx * 0.45 + offset) };
+}
+
 export const ChronicleStageOverlayRenderer: any = {
   drawStageOverlays(ctx, w, h, mode) {
     const sl = this.getActiveSlot();
@@ -425,6 +465,19 @@ export const RealStageBridge: any = {
     return 1;
   },
 
+  getActiveStageKey(forceAct = null, is8Bit = this.tier === 'fc_8bit') {
+    if (forceAct != null) return String(forceAct);
+    const bank = is8Bit ? this.nanoBananaRaw.fc8_stages : this.nanoBananaRaw.hd2d_stages;
+    const curr = Game.mapNodes?.[Game.currentNodeIndex || 0];
+    for (const key of [Stage7Runtime.activeSpecialEncounter?.stageKey, curr?.stageKey]) {
+      if (typeof key === 'string' && Object.prototype.hasOwnProperty.call(bank, key)) return key;
+    }
+    return String(this.getActiveSceneActNum());
+  },
+  getStageDecorAct(forceAct = null, is8Bit = this.tier === 'fc_8bit') {
+    return stageScenes.get(this.getActiveStageKey(forceAct, is8Bit))?.decor ?? Number(this.getActiveSceneActNum(forceAct));
+  },
+
   smoothHeroX: null,
   lastFormationSig: '',
   liveHeroPos: { x: 2.15, lane: 1 },
@@ -523,7 +576,7 @@ export const RealStageBridge: any = {
 
   // v39：五幕专属冷峻邪典建筑前景视差与环境微细节层（HD-2D 矢量明暗剪影 + FC 8-Bit 整数像素阶梯块）
   drawCultArchitecturalOverlay(ctx, w, h, shake = 0, is8Bit = false, forceAct = null) {
-    const actNum = Number(this.getActiveSceneActNum(forceAct)) || 1;
+    const actNum = this.getStageDecorAct(forceAct, is8Bit);
     const t = this.frameSeq || 0;
     ctx.save();
     if (is8Bit) {
@@ -798,13 +851,13 @@ export const RealStageBridge: any = {
     if (is8Bit) {
       const hMult = isBoss ? 1.62 : ((u.isElite || u.kind === 'golem' || u.mercType === 'act5_barbarian' || u.summonKey === 'sum_grizzly') ? 1.16 : (u.isSummon ? 0.86 : 1.0));
       drawH = Math.min(isBoss ? 94 : 78, Math.round(55 * hMult));
-      drawW = Math.round(drawH * 0.68);
     } else {
       const baseTall = u.hideOverheadBars ? 72 : (isBoss ? 132 : (u.isElite ? 94 : (u.isTurret ? 54 : 84)));
       drawH = Math.min(isBoss ? 162 : 122, Math.round(baseTall * sc));
-      drawW = Math.round(drawH * 0.68);
     }
     const cx = p.sx + lungePx;
+    if (u.denseHeight) drawH = Math.min(drawH, u.denseHeight);
+    drawW = Math.round(drawH * 0.68);
     const footY = p.sy + (is8Bit ? 2 : (isBoss ? 8 : 5));
     const chestY = Math.round(footY - drawH * 0.54);
     const muzzleY = Math.round(footY - drawH * (u.isTurret ? 0.66 : 0.63));
@@ -832,8 +885,17 @@ export const RealStageBridge: any = {
     return { x: rawX, lane: rawLane };
   },
 
-  resolveUnitAssetKey(u) {
+  getUnitSprite(u, is8Bit) {
+    const bank = is8Bit ? this.imgCache.fc8_units : this.imgCache.hd2d_units;
+    const key = this.resolveUnitAssetKey(u, is8Bit);
+    const sp = key && bank[key];
+    if (imageReady(sp?.img)) return sp;
+    return u.team === 'enemy' ? bank[roleSprite(u.combatRole)] : null;
+  },
+  resolveUnitAssetKey(u, is8Bit = this.tier === 'fc_8bit') {
     if (!u) return null;
+    const assets = is8Bit ? this.nanoBananaRaw.fc8_units : this.nanoBananaRaw.hd2d_units;
+    if (typeof u.spriteKey === 'string' && Object.prototype.hasOwnProperty.call(assets, u.spriteKey)) return u.spriteKey;
     if (u.summonKey) return u.summonKey;
     if (u.kind === 'sorc') {
       if (u.mastery === 'primal_druid' && u.doctrine === 'B') {
@@ -862,19 +924,9 @@ export const RealStageBridge: any = {
     if (u.kind === 'merc') return u.mercType || 'act2_desert';
     if (u.kind === 'golem') return 'iron_golem';
     if (u.team === 'enemy') {
-      if (u.isCow || u.bossId === 'boss_cow_king') return 'mob_hell_cow';
-      if (u.actBossId === 1 || u.bossId === 'matrons_den') return 'boss_act1_andariel';
-      if (u.actBossId === 2 || u.bossId === 'forgotten_sands') return 'boss_act2_duriel';
-      if (u.actBossId === 3 || u.bossId === 'uber_mephisto') return 'boss_act3_mephisto';
-      if (u.actBossId === 4 || u.bossId === 'uber_diablo_pandemonium' || u.bossId === 'uber_diablo_clone') return 'boss_act4_diablo';
-      if (u.actBossId === 5 || u.bossId === 'uber_baal') return 'boss_act5_baal';
-      if (u.bossId === 'wt3_pinnacle_malthael' || u.bossId === 'furnace_of_pain') return 'boss_uber_izual';
-      if (u.bossId === 'wt3_reaper_guard') return 'boss_act3_mephisto';
-      if (u.combatRole === 'ranged_archer') return 'mob_ranged_archer';
-      if (u.combatRole === 'ranged_caster') return 'mob_ranged_caster';
-      if (u.combatRole === 'hexer_curser') return 'mob_hexer_curser';
-      if (u.combatRole === 'dot_inflictor') return 'mob_dot_inflictor';
-      return 'mob_melee_bruiser';
+      if (typeof u.bossId === 'string' && u.bossId.startsWith('boss_') && assets[u.bossId]) return u.bossId;
+      return bossSprites.get(u.bossId) ?? actBossSprites.get(String(u.actBossId ?? u.bossId))
+        ?? (u.isCow ? 'mob_hell_cow' : roleSprite(u.combatRole));
     }
     return null;
   },
@@ -1345,21 +1397,22 @@ export const RealStageBridge: any = {
   drawStageBackdropImage(ctx, w, h, shake = 0, mode = 'hd2d_diorama', forceAct = null) {
     const actNum = String(this.getActiveSceneActNum(forceAct));
     const grp = mode === 'fc_8bit' ? 'fc8_stages' : 'hd2d_stages';
-    const im = this.imgCache[grp] ? this.imgCache[grp][actNum] : null;
+    const bank = this.imgCache[grp];
+    const key = this.getActiveStageKey(forceAct, mode === 'fc_8bit');
+    const drawnKey = imageReady(bank[key]) ? key : actNum;
+    const im = bank[drawnKey];
     if (!im || !im.complete || !im.naturalWidth) return false;
     const iw = im.naturalWidth;
     const ih = im.naturalHeight;
 
-    // v41 双区地平线锚定投射：无论超宽屏还是窄屏，绝不裁掉下半幅石板地面！
-    // 原画 0..68% 为哥特拱廊/星盘/日蚀建筑立面 -> 映射至画布上半 0..53%
-    // 原画 68%..100% 为透视裂隙石板/砂岩/铁格地面 -> 完整映射至画布下半 53%..100%（47% 纵深实体战道地面！）
-    // 按各幕建筑栏杆/墙基真实像素分界线精确切分（第4幕骸骨栏杆与第5幕冻土石栏位于 0.755*ih 下方），确保地面区 100% 纯净无栏杆！
+    // 分别把墙面和可站立地面投射到上下半幅，回退时使用实际绘制背景的分界。
     const actHorMap = { '1': 0.685, '2': 0.690, '3': 0.690, '4': 0.755, '5': 0.760 };
-    const horFrac = actHorMap[actNum] || 0.690;
+    const scene = stageScenes.get(drawnKey);
+    const horFrac = scene?.horizon ?? actHorMap[drawnKey] ?? 0.690;
     const srcWallTop = Math.round(ih * 0.025);
     const srcHorizon = Math.round(ih * horFrac);
     const srcWallH = Math.max(1, srcHorizon - srcWallTop);
-    const srcFloorH = Math.max(1, ih - srcHorizon);
+    const srcFloorH = Math.max(1, Math.round(ih * (scene?.floorEnd ?? 1)) - srcHorizon);
 
     const dstHorizon = Math.round(h * 0.50);
     const dstFloorH = h - dstHorizon;
@@ -1377,7 +1430,7 @@ export const RealStageBridge: any = {
     ctx.imageSmoothingEnabled = (mode !== 'fc_8bit');
     // 1) 绘制上半区哥特建筑背景立面
     ctx.drawImage(im, wx, srcWallTop, ww, srcWallH, shake, 0, w, dstHorizon + 2);
-    // 2) 绘制下半区完整透视石板战斗地面（覆盖 y = 53%..100%，全三战道脚踏实地！）
+    // 2) 地面覆盖全部三条战道。
     ctx.drawImage(im, 0, srcHorizon, iw, srcFloorH, shake, dstHorizon, w, dstFloorH);
 
     // 3) 墙基与地面交界处自然接触暗影带（消除拼缝并强化地面折角立体纵深）
@@ -1640,7 +1693,7 @@ export const RealStageBridge: any = {
       if ((ri.rawBase ?? e.rawLightRes) >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
         this.lastKnownBrokenIds.add(e.uid);
         this.breakFlashFrames = 14;
-        const bCoord = this.resolveLiveTargetCoord(7.5, 1);
+        const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.uid ?? e.id)) ?? this.resolveLiveTargetCoord(7.5, 1);
         this.lastBrokenEnemyPos = bCoord;
         SoundFx.breakShatter();
         this.pops.push({ text: '✦ 破免 BREAK!', x: bCoord.x, lane: bCoord.lane, color: '#f0abfc', ttl: 34, maxTtl: 34, big: true });
@@ -1652,7 +1705,8 @@ export const RealStageBridge: any = {
       const liveTargets = (this.liveEnemyPositions && this.liveEnemyPositions.length > 0)
         ? this.liveEnemyPositions
         : [{ x: 7.45, lane: 1 }];
-      const pick = liveTargets[Game.combat.tick % liveTargets.length];
+      const hit = Game.combat.enemies.find(e => e._hitFlashFrames > 0);
+      const pick = liveTargets.find(p => p.uid === (hit?.uid ?? hit?.id)) ?? liveTargets[0];
       this.pops.push({ text: `-${latestDmg.dmg.toLocaleString()}`, x: pick.x, lane: pick.lane, color: kit.fxColor, ttl: 28, maxTtl: 28 });
     }
   },
@@ -1703,22 +1757,25 @@ export const RealStageBridge: any = {
     const heroLvl = slotMeta ? (slotMeta.level || 1) : (getHeroAggregatedStats().heroLevel || 1);
     const curSk = c.hero.skillKind || 'light_bolt';
     const heroProg = c.hero.totalF ? Math.max(0, Math.min(1, (c.hero.elapsed + alpha) / c.hero.totalF)) : 0;
-    const enemyLaneCyclePre = [1, 0, 2, 0, 2, 1];
+    const dense = c.enemies.length >= 6;
+    const w = this.logicalW || 960, h = this.logicalH || 272;
+    const multiBoss = !dense && c.enemies.filter(e => e.isBoss || e.isUber).length > 1;
+    const denseHeight = dense ? Math.round(Math.min(68, w / 11, h * 0.28))
+      : multiBoss ? Math.round(Math.min(114, w / 6, h * 0.46)) : 0;
+    const targetId = ChronicleRuntime.v4Session?.getLiveWorld?.()?.activeAction?.targetId;
     const computedEnemies = [];
     c.enemies.forEach((e, idx) => {
       if (e.hp <= 0) return;
-      const lane = enemyLaneCyclePre[idx % enemyLaneCyclePre.length];
-      const roleOff = (!e.isBoss && typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.ROLE_META[e.combatRole])
-        ? (idx === 0 ? MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset * 0.42 : MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset)
-        : 0;
-      const baseEx = Math.min(11.18, (idx === 0 ? 7.38 : 8.15 + idx * 0.45) + roleOff);
-      const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * 0.12;
-      const knockOff = e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0;
-      computedEnemies.push({ e, idx, lane, x: baseEx + sway + knockOff });
+      const slot = enemySlot(e, idx, c.enemies.length);
+      const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * (dense ? 0.045 : 0.14);
+      const knock = e.elapsed < 0 ? Math.min(dense ? 0.22 : 1.15, -e.elapsed * 0.14) : 0;
+      const x = slot.x + sway + knock + (e._hitFlashFrames > 0 ? 0.065 : 0);
+      computedEnemies.push({ e, lane: slot.lane, x: dense ? Math.min(11.1, x) : x });
     });
-    this.liveEnemyPositions = computedEnemies.map(ce => ({ uid: ce.e.uid, x: ce.x, lane: ce.lane, isBoss: Boolean(ce.e.isBoss) }));
+    this.liveEnemyPositions = computedEnemies.map(ce => ({ uid: ce.e.uid ?? ce.e.id, x: ce.x, lane: ce.lane, isBoss: Boolean(ce.e.isBoss) }));
     const hasEnemy = computedEnemies.length > 0;
-    const leadEnemy = hasEnemy ? computedEnemies[0] : { x: 7.38, lane: 1 };
+    const leadEnemy = computedEnemies.find(({ e }) => targetId != null && (e.uid ?? e.id) === targetId)
+      ?? computedEnemies[0] ?? { x: 7.38, lane: 1 };
     const leadEnemyX = leadEnemy.x;
     const isVanguard = this.isHeroMeleeVanguard(mKey, kit);
     const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk);
@@ -1910,20 +1967,24 @@ export const RealStageBridge: any = {
       units[1].isCursed = Boolean(c.mercCurses && (c.mercCurses.amplify > 0 || c.mercCurses.decrepify > 0 || c.mercCurses.lower_resist > 0));
       units[1].dotColor = c.mercDots ? (c.mercDots.poisonTicks > 0 ? '#84cc16' : (c.mercDots.burnTicks > 0 ? '#f97316' : (c.mercDots.bleedTicks > 0 ? '#ef4444' : null))) : null;
     }
-    const enemyLaneCycle = [1, 0, 2, 0, 2, 1];
-    c.enemies.forEach((e, idx) => {
-      if (e.hp <= 0) return;
-      const lane = enemyLaneCycle[idx % enemyLaneCycle.length];
-      const roleOff = (!e.isBoss && typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.ROLE_META[e.combatRole])
-        ? (idx === 0 ? MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset * 0.42 : MonsterEcologyRuntime.ROLE_META[e.combatRole].stageXOffset)
-        : 0;
-      const baseX = Math.min(11.18, (idx === 0 ? 7.38 : 8.15 + idx * 0.45) + roleOff);
-      const sway = Math.sin((c.tick + alpha) * 0.12 + idx) * 0.14;
+    computedEnemies.forEach(({ e, x, lane }) => {
       const eEnergy = e.elapsed < 0 ? 0.12 : Math.max(0.14, Math.min(1, (e.elapsed + alpha) / Math.max(1, e.totalF)));
       const roleColor = e.isBoss ? '#ef4444' : (e.isElite ? '#eab308' : (e.combatRole === 'hexer_curser' ? '#e879f9' : (e.combatRole === 'ranged_caster' ? '#38bdf8' : (e.combatRole === 'ranged_archer' ? '#fbbf24' : (e.combatRole === 'dot_inflictor' ? '#84cc16' : '#a8a096')))));
-      const hitJoltX = (e._hitFlashFrames || 0) > 0 ? 0.065 : 0;
       const isMalthael = e.bossId === 'wt3_pinnacle_malthael';
-      units.push({ id: e.uid, kind: (e.isBoss || e.isElite) ? 'boss' : 'mob', combatRole: e.combatRole || 'melee_bruiser', actBossId: e.actBossId || null, bossId: e.bossId || null, isCow: Boolean(e.isCow), isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber), isWt3Pinnacle: Boolean(e.isWt3Pinnacle), reaperPhase2: Boolean(e._reaperPhase2Triggered), hitFlashFrames: e._hitFlashFrames || 0, isCursed: (e.lowerResistTicks || 0) > 0, dotColor: (e.poisonDotTicks || 0) > 0 ? '#84cc16' : ((e.bleedDotTicks || 0) > 0 ? '#ef4444' : null), lvl: e.lvl || 1, team: 'enemy', x: baseX + sway + hitJoltX + (e.elapsed < 0 ? Math.min(1.15, Math.abs(e.elapsed) * 0.14) : 0), lane, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1, phase: e.elapsed + 1 >= e.totalF ? 'active' : 'idle', prog: eEnergy, color: isMalthael ? '#22d3ee' : roleColor, glow: isMalthael ? '#06b6d4' : (e.isBoss ? '#dc2626' : (e.isElite ? '#d97706' : (e.combatRole === 'hexer_curser' ? '#c084fc' : null))), scale: isMalthael ? 1.44 : (e.isBoss ? 1.34 : (e.isElite ? 1.16 : 0.98)) });
+      units.push({
+        id: e.uid ?? e.id, kind: (e.isBoss || e.isElite) ? 'boss' : 'mob', team: 'enemy', x, lane, denseHeight,
+        isTarget: targetId != null && (e.uid ?? e.id) === targetId,
+        spriteKey: e.spriteKey || null, isNamedMiElite: Boolean(e.isNamedMiElite), name: e.name,
+        combatRole: e.combatRole || 'melee_bruiser', actBossId: e.actBossId || null, bossId: e.bossId || null,
+        isCow: Boolean(e.isCow), isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber),
+        isWt3Pinnacle: Boolean(e.isWt3Pinnacle), reaperPhase2: Boolean(e._reaperPhase2Triggered),
+        hitFlashFrames: e._hitFlashFrames || 0, isCursed: (e.lowerResistTicks || 0) > 0,
+        dotColor: (e.poisonDotTicks || 0) > 0 ? '#84cc16' : ((e.bleedDotTicks || 0) > 0 ? '#ef4444' : null),
+        lvl: e.lvl || 1, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1,
+        phase: e.elapsed + 1 >= e.totalF ? 'active' : 'idle', prog: eEnergy, color: isMalthael ? '#22d3ee' : roleColor,
+        glow: isMalthael ? '#06b6d4' : (e.isBoss ? '#dc2626' : (e.isElite ? '#d97706' : (e.combatRole === 'hexer_curser' ? '#c084fc' : null))),
+        scale: isMalthael ? 1.44 : (e.isBoss ? 1.34 : (e.isElite ? 1.16 : 0.98)),
+      });
     });
     return units;
   },
@@ -2151,6 +2212,8 @@ export const RealStageBridge: any = {
     const fcProj = (x, lane) => this.projectStagePoint(w, h, x, lane, true);
     this.drawGroundRelicAurasLayer(ctx, null, w, h, fcProj, true);
     this.drawLootBeamsLayer(ctx, w, h, fcProj, true);
+    const enemies = units.filter(u => u.team === 'enemy').sort((a, b) => Number(b.isTarget) - Number(a.isTarget));
+    const plates = [];
     units.sort((a, b) => (a.lane - b.lane) || (a.x - b.x)).forEach(u => {
       if (u.phase === 'dead') return;
       const fp = fcProj(u.x, u.lane);
@@ -2164,11 +2227,10 @@ export const RealStageBridge: any = {
         ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
         ctx.fillRect(Math.min(ox, sx), sy - 22, Math.max(8, Math.abs(sx - ox)), 7);
       }
-      const assetKey = this.resolveUnitAssetKey(u);
-      const sp = assetKey ? this.imgCache.fc8_units[assetKey] : null;
+      const sp = this.getUnitSprite(u, true);
       if (sp && sp.img && sp.img.complete && sp.img.naturalWidth > 0) {
         const hMult = (u.isPrimeBoss || u.isUber) ? 1.62 : ((u.isElite || u.kind === 'golem' || u.mercType === 'act5_barbarian' || u.summonKey === 'sum_grizzly') ? 1.16 : (u.isSummon ? (u.scale || 0.92) * 0.88 : 1.0));
-        const drawH = Math.min((u.isPrimeBoss || u.isUber) ? 94 : 78, Math.round(55 * hMult));
+        const drawH = Math.min((u.isPrimeBoss || u.isUber) ? 94 : 78, u.denseHeight || 94, Math.round(55 * hMult));
         const drawW = Math.round(drawH * (sp.w / sp.h));
         const cx = sx + (u.isTurret ? 0 : lunge);
         const floatLift = u.isFloatingTotem ? Math.round(-16 + Math.sin(this.frameSeq * 0.11) * 4) : 0;
@@ -2193,7 +2255,7 @@ export const RealStageBridge: any = {
         ctx.drawImage(sp.img, -halfW8 + wholeStepX, -drawH + wholeStepY, drawW, drawH);
         // v76 移除 8-Bit 单位身旁悬空的黄色/灰白小方块配饰（攻击动作由武器特效精灵完整呈现）
         ctx.restore();
-        if (!u.hideOverheadBars) this.drawOverheadStatusPlate(ctx, u, cx, footY - drawH + 2, 1.0, true);
+        if (!u.hideOverheadBars) plates.push({ u, cx, top: footY - drawH + 2 });
       } else {
         const sc = u.kind === 'boss' ? 5 : 4;
         const rows = this.sprites8x8[u.kind] || this.sprites8x8.mob;
@@ -2204,11 +2266,11 @@ export const RealStageBridge: any = {
             if ((rows[r] >> bit) & 1) ctx.fillRect(sx - 4 * sc + col * sc + lunge, sy - 8 * sc + r * sc + bob, sc, sc);
           }
         }
-        this.drawOverheadStatusPlate(ctx, u, sx + lunge, sy - 8 * sc + bob, 1.0, true);
+        plates.push({ u, cx: sx + lunge, top: sy - 8 * sc + bob });
       }
     });
+    for (const { u, cx, top } of plates) this.drawOverheadStatusPlate(ctx, u, cx, top, 1, true);
     const sorc = units.find(u => u.id === 'sorc');
-    const enemies = units.filter(u => u.team === 'enemy');
     if (sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94) {
       this.drawMasterySkillFx(ctx, sorc, enemies, fcProj, kit, true);
     }
@@ -2384,14 +2446,13 @@ export const RealStageBridge: any = {
     const cx = p.sx + lungeX;
     const cy = p.sy + bobY;
 
-    const assetKey = this.resolveUnitAssetKey(u);
-    const useFc8InCamp = u.hideOverheadBars && this.tier === 'fc_8bit';
-    const sp = assetKey ? (useFc8InCamp ? this.imgCache.fc8_units[assetKey] : this.imgCache.hd2d_units[assetKey]) : null;
+    const useFc8InCamp = (u.hideOverheadBars && this.tier === 'fc_8bit') || this.hd2dSpriteStyle === 'octopath_pixel';
+    const sp = this.getUnitSprite(u, useFc8InCamp);
     if (sp && sp.img && sp.img.complete && sp.img.naturalWidth > 0) {
       const isColossalBoss = !u.hideOverheadBars && Boolean(u.isPrimeBoss || u.isUber);
       const baseTall = u.hideOverheadBars ? (useFc8InCamp ? 54 : 66) : (isColossalBoss ? 114 : (u.isElite ? 82 : 72));
       const maxTallCap = isColossalBoss ? 136 : 104;
-      const drawH = Math.min(maxTallCap, Math.round(baseTall * sc));
+      const drawH = Math.min(u.denseHeight || maxTallCap, Math.round(baseTall * sc));
       const drawW = Math.round(drawH * (sp.w / sp.h));
       const footY = cy + (isColossalBoss ? 7 : 4);
       ctx.save();
@@ -2821,7 +2882,36 @@ export const RealStageBridge: any = {
     const rankPrefix = u.isUber ? '☠' : (u.isPrimeBoss ? '★' : (u.isElite ? '◆' : ''));
     const lvlText = `${rankPrefix}Lv.${u.lvl || 1}`;
     ctx.save();
-    if (is8Bit) {
+    if (u.isNamedMiElite || u.denseHeight) {
+      const width = u.denseHeight ? Math.round(u.denseHeight * 0.56) : 42;
+      const y = Math.max(12, Math.round(unitTopY - 8));
+      const left = Math.round(cx - width / 2);
+      if (u.isNamedMiElite) {
+        ctx.strokeStyle = '#c084fc';
+        ctx.shadowColor = '#a855f7';
+        ctx.shadowBlur = is8Bit ? 0 : 5;
+        ctx.beginPath();
+        ctx.ellipse(cx, y + 2, width * 0.65, 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = u.isNamedMiElite ? '#fcd34d' : '#241916';
+      ctx.fillRect(left - 1, y - 1, width + 2, 7);
+      ctx.fillStyle = '#250a12';
+      ctx.fillRect(left, y, width, 5);
+      ctx.fillStyle = u.isNamedMiElite ? '#a855f7' : '#ce4545';
+      ctx.fillRect(left, y, Math.round(width * hpRatio), 3);
+      ctx.fillStyle = '#60a5fa';
+      ctx.fillRect(left, y + 4, Math.round(width * mpRatio), 1);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde68a';
+      const label = u.isNamedMiElite ? `◆${u.name || lvlText}` : rankPrefix;
+      ctx.fillText(label, cx, y - 3, width + 6);
+      if (u.isCursed || u.dotColor) {
+        ctx.fillStyle = u.isCursed ? '#f0abfc' : u.dotColor;
+        ctx.fillText('✦', left - 4, y + 5);
+      }
+    } else if (is8Bit) {
       const bw = u.isPrimeBoss ? 40 : (u.isElite || u.id === 'sorc' ? 36 : 32);
       const bx = Math.round(cx - bw / 2);
       const by = Math.max(14, Math.round(unitTopY - 12));
@@ -2899,8 +2989,14 @@ export const RealStageBridge: any = {
       ctx.fillText(lvlText, lx, ly);
       ctx.restore();
     }
+    if (u.isTarget || u.hitFlashFrames > 0) {
+      ctx.textAlign = 'center';
+      ctx.font = '10px sans-serif';
+      ctx.fillStyle = '#fff3ad';
+      ctx.fillText('▼', cx, Math.max(10, unitTopY - 21));
+    }
     // 头顶诅咒紫红咒印环 & 身周持续 DoT 侵蚀微粒（8-Bit 与 HD-2D 双模式同步可见）
-    if (u.isCursed) {
+    if (u.isCursed && !u.denseHeight && !u.isNamedMiElite) {
       const cyTop = is8Bit ? Math.max(10, Math.round(unitTopY - 24)) : Math.max(12, Math.round(unitTopY - 27));
       const drewCurse = this.drawVfxSprite(ctx, 'vfx_necrotic_curse', cx, cyTop, {
         is8Bit,
@@ -2923,11 +3019,8 @@ export const RealStageBridge: any = {
   enemyProjectiles: [],
   pushEnemyProjectileFx(enemy, targetWho, style, color) {
     const idx = (Game.combat && Game.combat.enemies) ? Math.max(0, Game.combat.enemies.indexOf(enemy)) : 0;
-    const enemyLaneCycle = [1, 0, 2, 0, 2, 1];
-    const fromLane = enemyLaneCycle[idx % enemyLaneCycle.length];
-    const roleOff = (!enemy.isBoss && typeof MonsterEcologyRuntime !== 'undefined' && MonsterEcologyRuntime.ROLE_META[enemy.combatRole])
-      ? MonsterEcologyRuntime.ROLE_META[enemy.combatRole].stageXOffset : 0;
-    const fromX = Math.min(11.1, (idx === 0 ? 7.38 : 8.15 + idx * 0.45) + roleOff);
+    const { lane: fromLane, x: fromX } = this.liveEnemyPositions.find(p => p.uid === (enemy.uid ?? enemy.id))
+      ?? enemySlot(enemy, idx, Game.combat?.enemies?.length || 0);
     const toX = targetWho === 'merc' ? (this.liveMercPos?.x || getActiveMercSpec().stageX) : (this.liveHeroPos?.x || this.getBaseFormationHeroX(getActiveMasteryKey(), getActiveMasteryKit()));
     const toLane = targetWho === 'merc' ? (this.liveMercPos?.lane ?? 1) : (this.liveHeroPos?.lane ?? 1);
     this.enemyProjectiles.push({ fromX, fromLane, toX, toLane, style: style || 'orb', color: color || '#f87171', age: 0, maxAge: style === 'beam' ? 9 : 13 });
@@ -3704,7 +3797,7 @@ export const RealStageBridge: any = {
 
   seedActEnvironmentLights(w, h, eCtx, shake = 0) {
     this.frameLights = [];
-    const actNum = Number(this.getActiveSceneActNum()) || 1;
+    const actNum = this.getStageDecorAct();
     const flick = 0.88 + Math.sin(this.frameSeq * 0.19) * 0.12;
     const addEnv = (fx, fy, rad, r, g, b, inten, drawHdr = true) => {
       const lx = fx * w + shake;
@@ -4593,10 +4686,8 @@ export const RealStageBridge: any = {
     const cx = p.sx + lungeX;
     const cy = p.sy + bobY;
 
-    const assetKey = this.resolveUnitAssetKey(u);
     const useOctoPixel = (this.hd2dSpriteStyle === 'octopath_pixel') || (u.hideOverheadBars && this.tier === 'fc_8bit');
-    const bank = useOctoPixel ? this.imgCache.fc8_units : this.imgCache.hd2d_units;
-    const sp = (assetKey && bank) ? bank[assetKey] : null;
+    const sp = this.getUnitSprite(u, useOctoPixel);
     if (!sp || !sp.img || !sp.img.complete || !sp.img.naturalWidth) {
       this.drawPaperStandee(sCtx, u, p);
       return null;
@@ -4605,7 +4696,7 @@ export const RealStageBridge: any = {
     const isColossalBoss = !u.hideOverheadBars && Boolean(u.isPrimeBoss || u.isUber);
     const baseTall = u.hideOverheadBars ? 72 : (isColossalBoss ? 132 : (u.isElite ? 94 : 84));
     const maxTallCap = isColossalBoss ? 162 : 122;
-    const drawH = Math.min(maxTallCap, Math.round(baseTall * sc));
+    const drawH = Math.min(u.denseHeight || maxTallCap, Math.round(baseTall * sc));
     const drawW = Math.max(16, Math.round(drawH * (sp.w / sp.h)));
     const footY = cy + (isColossalBoss ? 8 : 5);
 
@@ -4835,7 +4926,7 @@ export const RealStageBridge: any = {
       gl.uniform1f(glSt.uTime, typeof this.smoothTimeSec === 'number' ? this.smoothTimeSec : ((this.frameSeq || 0) * 0.016));
       gl.uniform1f(glSt.uGrimMode, this.cultVisualGrade === 'grim_cult' ? 1.0 : 0.0);
 
-      const actNum = Number(this.getActiveSceneActNum()) || 1;
+      const actNum = this.getStageDecorAct();
       const origX = actNum === 5 ? 0.67 : (actNum === 1 ? 0.48 : 0.50);
       gl.uniform2f(glSt.uLightOrigin, origX, 0.08);
 
@@ -4938,7 +5029,7 @@ export const RealStageBridge: any = {
 
     const sorc = units.find(u => u.id === 'sorc');
     const mercUnit = units.find(u => u.id === 'merc');
-    const enemies = units.filter(u => u.team === 'enemy');
+    const enemies = units.filter(u => u.team === 'enemy').sort((a, b) => Number(b.isTarget) - Number(a.isTarget));
 
     // 2. 地面圣物与满套法阵（严格先于角色精灵绘制在石板地砖底层，并同步注入 eCtx 参与湿石倒影与 HDR 辉光！）
     this.drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, false);
@@ -5296,7 +5387,7 @@ export const RealStageBridge: any = {
     const mercSpriteKey = mercSpec ? mercSpec.id : 'act2_desert';
     const mercShortName = mercSpec ? mercSpec.shortTab : 'A2米山';
     const hasIronGolem = Boolean(sl && sl.ironGolem);
-    const actNum = this.getActiveSceneActNum();
+    const actNum = this.getStageDecorAct(null, true);
 
     // 5. 检测第 3 层「核心神装与毕业里程碑」专属 8-Bit 像素特效列表
     const hasUniq = (uidKey: string) => allEquipped.some(it => it.uniqueId === uidKey);
@@ -5498,7 +5589,9 @@ export const RealStageBridge: any = {
     px(3, 3, GW - 6, GH - 6, '#110e0b');
 
     // 嵌入当前章节 fc8_stages 真实 8-Bit 像素场景作为石拱窗远景（带暗角沉浸压暗）
-    const stageImg = (this.imgCache && this.imgCache.fc8_stages) ? this.imgCache.fc8_stages[String(prof.actNum || 1)] : null;
+    const stages = this.imgCache.fc8_stages;
+    const active = stages[this.getActiveStageKey(null, true)];
+    const stageImg = imageReady(active) ? active : stages[this.getActiveSceneActNum()];
     if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
       ctx.save();
       ctx.globalAlpha = 0.28;
